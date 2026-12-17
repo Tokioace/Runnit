@@ -1,10 +1,18 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V390 · Zwei Bahnen auf einer Uhr und Bewegungsbelege · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V391 · Der vollständige 60-m-Ablauf als Beta-Kriterium · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V390
+## Aktueller Prüfstand V391
+
+**60 m im 1v1 bleiben auf RUNNIT-BETA offen.** Am 17. Dezember entsprachen 16 von 16 Katalogmerkmalen dem alten Eingangszustand. Die Prüfung identifiziert die bisherige Logik. Deren Zielmeldung, Rangliste und Rekorde schließen 60 m aus. Die normale App schützt auf diesem Ziel vor einem Start ohne speicherbares Ergebnis. Die [Duellwahl und Kontoprobe](street-qa.md#v391--kontowechsel-und-duellwahl) ergänzen den alten Bildschirm. Die [neue isolierte Probe](fresh-database-rehearsal.md#v391--paired-60-m-finish-on-the-restored-copy) verwendet die vier historischen Funktionskörper aus Git und die unveränderten Prüfsummen. Eine Freigabe erfordert weiterhin gesicherte Wiederherstellung am Ziel, die genehmigte Umstellung, zwei Geräte und eine erneute Kontrolle im selben TestFlight-Kanal.
+
+Lokal 2.573 Tests in 406 Dateien, 67 iOS-Projektprüfungen, 42 Python-Tests und zehn paketierte API-Tests bestanden. TypeScript sowie beide Builds erfolgreich. Die PostGIS-Ausführung und die Chromium-Probe laufen separat in CI.
+
+[V390](https://github.com/Tokioace/Runnit/commit/f39d03d274c57b3484b4a9444d49a40d6bc4239d) bestand alle sechs Workflows einschließlich [Browser](https://github.com/Tokioace/Runnit/actions/runs/50130982215/job/154577913502) und [iOS-Prüfprojekt 1.1 (1172)](https://github.com/Tokioace/Runnit/actions/runs/50130981928/job/154577915800). Das [Paket der isolierten SQL-Probe](https://github.com/Tokioace/Runnit/actions/runs/50130982281) stimmt mit dem Quellstand überein. Kein TestFlight-Upload.
+
+### V390
 
 [Distanzwahl je Bahn](street-qa.md#v390--getrennte-distanzwahl-im-gemeinsamen-replay) im großen Ghost- und 1v1-Replay. Oben die Distanz des Vergleichslaufs wählen, unten die eigene. Beide Läufer bleiben auf einer gemeinsamen Zeitachse. [U09-Auswertung](ghost-native-acceptance.md#v390--plausibilität-der-web-bewegungsspur) schließt Widersprüche zwischen einer vorliegenden Bewegungsspur und dem gemeldeten Umfang aus beiden Schrittvergleichen aus. Lokal 2.570 Tests, 67 iOS-Projektprüfungen, 41 Python- und zehn paketierte API-Tests.
 

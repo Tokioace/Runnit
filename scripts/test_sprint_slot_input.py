@@ -76,11 +76,11 @@ class SprintInputTest(unittest.TestCase):
         self.assertIn('CREATE TEMP VIEW sprint_street_contract AS\n' + inventory, fixture_probe())
         self.assertNotIn('sprint_street_contract', real + synthetic)
 
-    def test_recovered_copy_uses_the_same_candidates_and_only_the_isolated_digest_guard(self):
+    def test_recovered_copy_uses_original_rpc_digests_and_unchanged_upgrade(self):
         source = builder['SOURCE']
         recovery = (source / 'test_sprint_restored_upgrade.sql').read_text(encoding='utf-8')
         self.assertEqual(re.findall(r'^\\ir (.+)$', recovery, re.M),
-                         ['upgrade_sprint_slots_fixture.sql', *street_order])
+                         ['upgrade_sprint_slots.sql', *street_order])
         self.assertTrue(recovery.endswith('COMMIT;\n'))
         self.assertIn("current_database()<>'runnit_951_restored'", recovery)
         self.assertIn("current_database()<>'runnit_951_restored'", synthetic)
@@ -89,7 +89,7 @@ class SprintInputTest(unittest.TestCase):
         self.assertIn("current_setting('test.upgrade_restored_xid',true) IS DISTINCT FROM pg_current_xact_id()::text",
                       synthetic)
         self.assertLess(recovery.index("set_config('test.upgrade_restored_xid'"),
-                        recovery.index(r'\ir upgrade_sprint_slots_fixture.sql'))
+                        recovery.index(r'\ir upgrade_sprint_slots.sql'))
         self.assertNotIn('runnit_951_source', synthetic + recovery)
         for name in street_order:
             read_candidate(source, name)
@@ -98,6 +98,22 @@ class SprintInputTest(unittest.TestCase):
         self.assertIn('for client in legacy current;', caller)
         self.assertLess(caller.index('COMMIT;', caller.index('INSERT INTO public.ghost_run_sessions')),
                         caller.index('test_sprint_reconnect.sql'))
+
+    def test_restore_checks_archived_git_sources_against_every_real_rpc_pin(self):
+        source = builder['SOURCE']
+        archive = (source / 'test_sprint_inline_951.sql').read_bytes()
+        for signature, digest, replacements in builder['CONTRACT']:
+            if replacements:
+                tag = ('$' + signature.split('.')[1].split('(')[0] + '$').encode()
+                _, body, _ = archive.split(tag)
+                self.assertEqual(sha256(body).hexdigest(), digest)
+        caller = (source / 'test_sprint_restore.sh').read_text()
+        steps = [r'\ir test_seed_951.sql', r'\ir test_sprint_inline_951.sql', 'pg_dump --format=custom',
+                 'check_contract sprint_slot_input_preflight.sql', '-f test_sprint_restored_upgrade.sql',
+                 'check_contract sprint_transition_preflight.sql', '-f test_sprint_reconnect.sql']
+        positions = [caller.index(step) for step in steps]
+        self.assertEqual(positions, sorted(positions))
+        self.assertNotIn('upgrade_sprint_slots_fixture.sql', (source / 'test_sprint_restored_upgrade.sql').read_text())
 
     def test_duel_pair_probe_checks_exact_bodies_inside_rollback_only(self):
         source = builder['SOURCE']

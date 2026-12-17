@@ -173,7 +173,14 @@ async function inspectTrainingBoard(page,withGhost){
   }
   for(const size of sizes){
     await page.setViewportSize(size)
+    const duels=page.locator('.ranking-duel-options a')
+    assert.deepEqual(await duels.evaluateAll(links=>links.map(el=>el.getAttribute('href'))),['/map?distance=50','/map?distance=100'])
     await capture(page,'rankings')
+    assert.ok(await duels.evaluateAll(links=>links.every(el=>{
+      const r=el.getBoundingClientRect()
+      return r.height>=44 && el.scrollWidth<=el.clientWidth+1 &&
+        el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+    })), '1v1 shortcuts must fit at '+size.width)
   }
   await page.goto(origin+'/leaderboard?view=records&distance=60')
   await page.getByRole('link',{name:'Zum 60-m-Training'}).waitFor()

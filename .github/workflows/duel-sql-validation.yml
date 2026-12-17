@@ -108,6 +108,7 @@ jobs:
           python3 -B scripts/test_sprint_slot_input.py --print-fixture > "$RUNNER_TEMP/sprint_slot_input_fixture.sql"
           docker cp "$RUNNER_TEMP/sprint_slot_input_fixture.sql" "$DB_CONTAINER:/tmp/db/release-candidates/sprint_slot_input_fixture.sql"
           python3 scripts/build-sprint-slot-upgrade.py --output "$RUNNER_TEMP/upgrade_sprint_slots.sql" --fixture-output "$RUNNER_TEMP/upgrade_sprint_slots_fixture.sql"
+          docker cp "$RUNNER_TEMP/upgrade_sprint_slots.sql" "$DB_CONTAINER:/tmp/db/release-candidates/upgrade_sprint_slots.sql"
           docker cp "$RUNNER_TEMP/upgrade_sprint_slots_fixture.sql" "$DB_CONTAINER:/tmp/db/release-candidates/upgrade_sprint_slots_fixture.sql"
           bash db/release-candidates/test_sprint_transition_preflight.sh "$DB_CONTAINER"
           bash db/release-candidates/test_duel_slot_race.sh "$DB_CONTAINER"

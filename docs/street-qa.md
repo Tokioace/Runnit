@@ -1453,3 +1453,9 @@ Mit der Tastatur auf jeder Bahn Ende und Pos1 prüfen. Auch nach dem späteren Z
 ### Sichtprüfung V389
 
 [Chromium](https://github.com/Tokioace/Runnit/actions/runs/50128287841/job/154568386944) bestand den kompletten simulierten 60-m-Ablauf mit der zusätzlichen Wartebedingung. [390 Pixel](review/v389-training.webp) oben V386 mit allgemeinem Vertrag, unten V389 mit expliziter 951-Simulation. Die getesteten Zustände wechseln zwischen Startseite mit lokalem Ghost, leerem Ghost-Menü und Kartendialog. [320 Pixel](review/v389-small.webp) mit Speicherwahl und erneutem Aufruf. Der Ghost bleibt auf dem Gerät. Auf dem kleinen Bildschirm steht das „m“ der zweiten Home-Aktion allein in der letzten Zeile. Im nächsten Durchgang kürzen. Getrennte Kontoverträge und synthetische Laufdaten, keine echte GPS- oder Geräteabnahme.
+
+## V391 · Kontowechsel und Duellwahl
+
+Die reguläre Offline-Probe in `scripts/qa-account-login.mjs` erhält in Chromium einen eigenen Auftrag. Bei Web- und simuliertem iOS-Einstieg mit erfundener Sitzung den sechsstelligen E-Mail-Code mit Trennzeichen einfügen. Überlange Codes dürfen keine gekürzte Anfrage auslösen. Im Profil die abweichende Wiederholung des neuen Passworts abweisen, danach genau eine Änderung und die erneute Anmeldung mit neuem Passwort prüfen. Der Anbieter ist simuliert. Kein E-Mail-Versand, keine echten Kennwörter, keine Veröffentlichung der Kontoaufnahmen.
+
+In der 951-Simulation bei 320 und 390 Pixeln die 60-m-Rangliste mit angemeldetem Konto öffnen. Direkte 1v1-Wahl für 50 m und 100 m prüfen, auf Home die Einheit am Zahlenwert halten. Keine automatische Änderung der 60-m-Wahl. Für die spätere Freigabe zählen die Daten beider Geräte, die serverseitige Speicherung, Wiederanmeldung und freiwillige Ranglistenfreigabe einschließlich Widerruf. Das bisherige Ziel scheitert noch an der serverseitigen Distanzprüfung.

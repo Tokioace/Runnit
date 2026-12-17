@@ -15,7 +15,7 @@ BEGIN
  PERFORM set_config('test.upgrade_restored_xid',pg_current_xact_id()::text,true);
 END
 $restore$;
-\ir upgrade_sprint_slots_fixture.sql
+\ir upgrade_sprint_slots.sql
 \ir route_training_slots.sql
 \ir private_courses.sql
 \ir rival_contacts.sql

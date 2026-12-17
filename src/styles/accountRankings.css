@@ -160,3 +160,12 @@
   .account-records .record-picker select {padding-inline:2px}
   .record-totals dt {font-size:.77rem}
 }
+.account-rankings .ranking-duel-options {
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(7rem,100%),1fr));
+  gap:8px;margin-top:12px;
+}
+.account-rankings .ranking-duel-options .aero-button {
+  min-height:46px;min-width:0;padding:6px;gap:4px;
+  font:italic 850 .93rem/1.12 var(--aero-font);
+}
+.account-rankings .ranking-duel-options svg {color:var(--aero-lime);flex:none}

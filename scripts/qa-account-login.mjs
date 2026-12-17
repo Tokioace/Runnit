@@ -6,6 +6,7 @@
 import { settleStudioImages } from './qa-studio-images.mjs'
 import { inboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
 import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { resolve, sep } from 'node:path'
@@ -62,6 +63,9 @@ try {
       timezoneId:'UTC',isMobile:true,hasTouch:true,deviceScaleFactor:1,reducedMotion:'reduce'})
     const errors=[], calls=[], surfaces=[]
     const vault=new Map()
+    const replacement=randomUUID(), mismatch=randomUUID()
+    const passwords=[password,replacement,mismatch]
+    let activeSession=session, allowUpdate=false, checkedIdentity=false, updates=0
     let vaultReads=0, vaultWrites=0, smoke, releaseIntro
     const introCaptured=new Promise(resolve=>{releaseIntro=resolve})
     if (native) {
@@ -99,7 +103,12 @@ try {
         if(url.origin!==origin||plugin!=='RunnitSessionVault'||key!==sessionKey)
           throw Error('Unexpected simulated vault request')
         if(method==='readSession'){vaultReads++;return {value:vault.get(key)??null}}
-        if(method==='writeSession'){vaultWrites++;vault.set(key,value);return {}}
+        if(method==='writeSession'){
+          if(passwords.some(text=>value.includes(text)))errors.push('Password in simulated vault write')
+          vaultWrites++
+          vault.set(key,value)
+          return {}
+        }
         if(method==='removeSession'){vault.delete(key);return {}}
         throw Error('Unexpected simulated vault method')
       })
@@ -117,7 +126,7 @@ try {
     await context.routeWebSocket('**/*',socket=>socket.close())
     await context.route('**/*',async route=>{
       const req=route.request(), url=new URL(req.url()), path=url.pathname
-      if (path===inboxRPC) return unavailableInbox(route, session, 'summary', errors)
+      if (path===inboxRPC) return unavailableInbox(route, activeSession, 'summary', errors)
       if (url.origin===origin&&req.method()==='GET'&&!path.startsWith('/api/')) {
         if (native && path===entry) return route.fulfill({contentType:'application/javascript',body:iosEntry})
         const file=resolve(root,req.isNavigationRequest()?'index.html':'.'+path)
@@ -140,10 +149,14 @@ try {
           return route.fulfill({status:503,json:{message:'Offline'}})
         }
         if(body.email===email) {
-          if(path==='/auth/v1/token' && url.searchParams.get('grant_type')==='password' && body.password===password){
+          if(path==='/auth/v1/token' && url.searchParams.get('grant_type')==='password' &&
+             (!calls.length ? body.password===password : calls.at(-1)==='update' && body.password===replacement)){
             calls.push('password')
             if(calls.length===1)return route.fulfill({status:400,json:{message:'Invalid login credentials'}})
-            return route.fulfill({json:session})
+            const fresh={...claims,session_id:randomUUID()}
+            activeSession={...session,access_token:'header.'+Buffer.from(JSON.stringify(fresh)).toString('base64url')+'.fixture',
+              refresh_token:'synthetic-refresh-'+randomUUID()}
+            return route.fulfill({json:activeSession})
           }
           if(path==='/auth/v1/signup' && callback===expectedCallback && body.password===password &&
              body.data?.display_name==='AeroPilot'){
@@ -167,9 +180,23 @@ try {
         if(Object.keys(body).length===3 && body.p_metric==='times' && (body.p_limit===3 || (body.p_limit===100 && new URL(req.frame().url()).pathname==='/leaderboard')) &&
           [50,60,100].includes(body.p_distance_m)) return route.fulfill({json:[]})
       }
-      if(url.origin===backend && req.headers().authorization==='Bearer '+session.access_token){
+      if(url.origin===backend && req.headers().authorization==='Bearer '+activeSession.access_token){
+        if(req.method()==='PUT' && url.href===backend+'/auth/v1/user'){
+          updates++
+          const {password:submitted,code_challenge,code_challenge_method,...extra}=req.postDataJSON()
+          // The SDK may attach null PKCE fields. Only allow the password
+          // action after the successful OTP and a fresh authenticated read.
+          if(allowUpdate && checkedIdentity && calls.at(-1)==='verify' && updates===1 &&
+             submitted===replacement && code_challenge==null && code_challenge_method==null && !Object.keys(extra).length){
+            calls.push('update')
+            return route.fulfill({json:user})
+          }
+        }
         if(req.method()==='GET'){
-          if(path==='/auth/v1/user')return route.fulfill({json:user})
+          if(path==='/auth/v1/user'){
+            if(allowUpdate)checkedIdentity=true
+            return route.fulfill({json:user})
+          }
           if(path==='/rest/v1/users')return route.fulfill({json:[{id:user.id,leaderboard_opt_in:false}]})
           if(path==='/rest/v1/duels' && url.searchParams.get('or')?.includes(user.id))return route.fulfill({json:[]})
           if(['/rest/v1/ghost_run_sessions','/rest/v1/duel_results'].includes(path) &&
@@ -188,6 +215,16 @@ try {
     const pass=page.locator('#account-password')
     const emailBox=page.locator('#account-email')
     const storage=key=>page.evaluate(key=>localStorage.getItem(key),key)
+    async function checkPasswordStorage(){
+      const clean=await page.evaluate(values=>[localStorage,sessionStorage].every(store=>
+        Object.entries(store).every(([key,value])=>values.every(text=>!key.includes(text)&&!value.includes(text)))),passwords)
+      assert.ok(clean,'Password in browser storage')
+      assert.ok([...vault.values()].every(value=>passwords.every(text=>!value.includes(text))),'Password in simulated vault')
+    }
+    // Keep generated values out of the Playwright call log on failure.
+    async function fillPassword(field,value){
+      try{await field.fill(value)}catch{throw Error('Could not fill synthetic password field')}
+    }
     async function expectSmoke(surface,trigger){
       if(!native)return trigger()
       const bridge='RunnitSessionVault'
@@ -233,7 +270,9 @@ try {
         assert.ok(vaultReads>0 && vaultWrites>0)
         assert.equal(stored===null,true,'Native Auth must not use localStorage')
       }
-      assert.equal(JSON.parse(native?vault.get(sessionKey):stored)?.user?.id,user.id)
+      const persisted=JSON.parse(native?vault.get(sessionKey):stored)
+      assert.equal(persisted?.user?.id,user.id)
+      assert.ok(persisted.access_token===activeSession.access_token,'Unexpected stored test session')
       assert.deepEqual(errors,[])
     }
     if(retryOnly){
@@ -560,7 +599,21 @@ try {
     assert.ok(await button('Mit Code anmelden').isDisabled())
     assert.deepEqual(calls,['password','signup','request'])
     await loggedOut()
-    await code.fill(otp)
+    const pasteCode=text=>code.evaluate((input,text)=>{
+      const clipboardData=new DataTransfer()
+      clipboardData.setData('text/plain',text)
+      input.dispatchEvent(new ClipboardEvent('paste',{clipboardData,bubbles:true,cancelable:true}))
+    },text)
+    await code.clear()
+    await pasteCode(otp+'9')
+    const invalidPaste=page.getByRole('alert').filter({hasText:'Füge nur den sechsstelligen Code aus der E-Mail ein.'})
+    await invalidPaste.waitFor()
+    assert.ok((await code.inputValue())==='')
+    assert.ok(await button('Mit Code anmelden').isDisabled())
+    await pasteCode(otp.slice(0,3)+' '+otp.slice(3))
+    await invalidPaste.waitFor({state:'hidden'})
+    assert.ok(await code.inputValue()===otp,'Formatted code should paste in full')
+    assert.deepEqual(calls,['password','signup','request'])
     await button('Mit Code anmelden').click()
     await signedIn()
     await page.reload()
@@ -574,6 +627,46 @@ try {
       await signedIn()
     }
 
+    // The member's tutorial covers Home after the first OTP sign-in.
+    // Follow the same profile and account links a returning runner sees.
+    await button('Tutorial überspringen').click()
+    await lesson.waitFor({state:'hidden'})
+    await page.locator('.aero-dock a[href="/profile"]').click()
+    const account=page.locator('.st-session a[href="/profile?classic=1"]')
+    await account.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
+    await account.click()
+    await button('Kontoeinstellungen öffnen').click()
+    const modal=page.locator('dialog.rp-modal-backdrop[open]')
+    const edit=modal.getByRole('button',{name:'Passwort ändern',exact:true})
+    const save=modal.getByRole('button',{name:'Passwort speichern',exact:true})
+    const newPassword=modal.locator('#new-account-password')
+    const confirm=modal.locator('#confirm-account-password')
+    await edit.click()
+    for(const input of [newPassword,confirm]){
+      assert.equal(await input.getAttribute('type'),'password')
+      assert.equal(await input.getAttribute('autocomplete'),'new-password')
+    }
+    await fillPassword(newPassword,replacement)
+    await fillPassword(confirm,mismatch)
+    await save.click()
+    await modal.getByRole('alert').filter({hasText:'Die Passwörter stimmen nicht überein.'}).waitFor()
+    assert.equal(updates,0)
+    assert.deepEqual(errors,[])
+    await checkPasswordStorage()
+    await fillPassword(confirm,replacement)
+    allowUpdate=true
+    try{
+      await save.click()
+      await modal.getByRole('status').filter({hasText:'Dein Passwort wurde erfolgreich geändert.'}).waitFor()
+    }finally{allowUpdate=false}
+    assert.equal(updates,1)
+    assert.deepEqual(calls,['password','signup','request','verify','update'])
+    await edit.click()
+    assert.ok(await newPassword.inputValue()==='' && await confirm.inputValue()==='','Password editor retained a draft')
+    await modal.getByRole('button',{name:'Dialog schließen',exact:true}).click()
+    await modal.waitFor({state:'hidden'})
+    await checkPasswordStorage()
+
     // Start a fresh synthetic session for successful password login.
     // These are isolated Chromium context fixtures, never a real Keychain.
     vault.clear()
@@ -584,8 +677,10 @@ try {
     await page.goto(origin+'/profile')
     await page.getByRole('link',{name:'Anmelden oder registrieren'}).click()
     await button('Anmelden').waitFor()
+    await loggedOut()
+    assert.ok(await pass.inputValue()==='')
     await emailBox.fill(email)
-    await pass.fill(password)
+    await fillPassword(pass,replacement)
     await button('Anmelden').click()
     await page.waitForURL(origin+'/profile')
     await page.locator('.st-entry h1').filter({hasText:'AeroPilot'}).waitFor()
@@ -596,13 +691,17 @@ try {
     assert.equal(await storage(outfit(user.id)),null)
     await page.goto(origin+'/home')
     await signedIn()
-    await button('Tutorial überspringen').click()
+    assert.ok(activeSession!==session,'Expected a new login after the password change')
+    await checkPasswordStorage()
+    assert.equal(await storage('runnit:street:v1:'+JSON.stringify([user.id,'tour'])),'done')
+    assert.equal(await lesson.count(),0)
     await checkEmptyBoard('member-ranking')
-    assert.deepEqual(calls,['password','signup','request','verify','password'])
+    assert.equal(updates,1)
+    assert.deepEqual(calls,['password','signup','request','verify','update','password'])
     await context.close()
     assert.deepEqual(surfaces,native?['intro','home','home']:[])
     assert.deepEqual(errors,[])
-    console.log(mode,'password, signup, guest, OTP, session restore and safe return ok')
+    console.log(mode,'password, signup, guest, OTP, session restore, password change and safe return ok')
   }
   // The PR login job also exercises the gated account request in its
   // own disposable, fully intercepted build. Never modify the preview.

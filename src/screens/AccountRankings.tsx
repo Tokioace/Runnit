@@ -54,6 +54,10 @@ export default function AccountRankings({userId,sessionSignal}:Props) {
       <section className="aero-glass soc-league ranking-request">
         <header><h2>60 m</h2></header>
         <p role="status"><strong>Nur Solo und Ghost</strong> Für 1v1 und Rangliste wähle 50 m oder 100 m.</p>
+        {viewer && <div className="ranking-duel-options">
+          {[50,100].map(m=><Link className="aero-button" key={m} to={'/map?distance='+m}
+            aria-label={'Duellkarte für '+m+' m öffnen'}><Swords aria-hidden size={17}/>1v1 · {m} m</Link>)}
+        </div>}
       </section>
     </div> : <Results key={JSON.stringify([viewer,distance])} viewer={viewer} sessionSignal={sessionSignal} distance={distance} selected={selected}
       remember={id=>{

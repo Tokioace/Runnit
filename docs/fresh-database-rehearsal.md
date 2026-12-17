@@ -103,7 +103,7 @@ Generate the partial-install read-only preflight with `python3 scripts/build-rel
 
 Run `python3 -B scripts/test_sprint_slot_upgrade.py` offline to check the review and synthetic SQL outputs. The generator leaves transaction ownership with the caller. Both outputs require an explicit transaction, set local timeouts and record its transaction ID in a local setting. Autocommit loses that setting before the guarded statement and raises SQLSTATE `25P01`. The guards, locks, RPC replacements, constraint, policies and grants share one PostgreSQL statement. Even a client that continues after a failed check cannot apply subsequent DDL separately.
 
-Only the synthetic output belongs in the disposable PostGIS rehearsal. `test_upgrade_sprint_slots.sql` includes it inside a savepoint, checks the original transaction ID and verifies restoration of local settings, catalog state and synthetic rows after rollback. This rehearsal does not authorize a hosted rollout.
+Use the synthetic output only for the savepoint rehearsal with four stub bodies. The separate restored copy now uses the original pinned contract as described under V391. `test_upgrade_sprint_slots.sql` includes it inside a savepoint, checks the original transaction ID and verifies restoration of local settings, catalog state and synthetic rows after rollback. This rehearsal does not authorize a hosted rollout.
 
 ### Legacy sprint inventory and transition
 
@@ -136,3 +136,11 @@ The job compares digests of the seven original sets of rows after commit. A fres
 The database connections use simulated claims on one isolated cluster. They do not prove hosted backups, PostgREST header propagation, a real sign-in, a Keychain upgrade, or two-device acceptance.
 
 [The V383 disposable PostgreSQL 17 run](https://github.com/Tokioace/Runnit/actions/runs/50111142296/job/154508121919) completed the restore, reconnect and mixed-client checks. The archived rehearsal manifest, install and rollback files were verified against commit `54f8e5a57a0bae172376953d11cdad2f9cdf2c5a`.
+
+## V391 · Paired 60 m finish on the restored copy
+
+The rollback branch keeps its four small guard probes. On the separate disposable source, `test_sprint_inline_951.sql` replaces these probes before the dump with four verbatim function bodies from [the Git archive](https://github.com/Tokioace/Runnit/tree/26f8e91fb0ccf81095501cf7af7ef8f83ef7a227/db/release-candidates). Python compares each SHA-256 with the generator pins. The restored database must pass all 16 original input checks before running the unmodified generated upgrade and the Street candidates inside the guarded transaction. The 16 transition checks and the original row fingerprints must pass after commit.
+
+`test_sprint_duel.sh` uses separate simulated sessions for create, join, both Ready calls, a rejected early submission and two overlapping finishes after the server countdown. The test observes both RPCs waiting on locks before release. At 60 m, the expected times are 9,001 and 9,002 ms. GPS overshoot of 61.4 and 60.3 m must leave the race category unchanged. A retry of the second submission claiming 8,600 ms must return the original time. Check both accounts with both client headers in fresh connections. Check the 60 m and archived 75 m boards, opt-in and withdrawal from both accounts and as a guest. Revert consent changes.
+
+All inputs other than the archived logic are local test fixtures. The simulator still includes candidate RPCs such as the batched history read absent from the hosted target. This checks selected SQL paths in a disposable database. Auth, network transport, device timing, hosted recovery and operator approval remain separate.

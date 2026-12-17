@@ -1,3 +1,4 @@
+import { pastedEmailCode } from '../../lib/pastedEmailCode';
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import {
   ArrowLeft, ArrowRight, CheckCircle2, ChevronLeft,
@@ -184,7 +185,7 @@ export default function WelcomeAuthScreen({ signInWithProvider, sendMagicLink, v
                 <ChevronLeft className="h-4 w-4" aria-hidden="true" /> Zur Anmeldung mit Passwort
               </button>
               <h2 className="text-lg font-extrabold">Ohne Passwort anmelden</h2>
-              <p className="text-xs leading-5 text-white/60">{nativeAuth ? 'Melde dich mit dem sechsstelligen E-Mail-Code in deinem bestehenden Konto an. Danach kannst du unter Profil → Konto → Passwort ändern ein neues Passwort setzen. Der direkte Anmeldelink wird in der iOS-Vorschau noch nicht unterstützt.' : 'Du erhältst einen Anmeldelink. Alternativ kannst du den sechsstelligen Code eingeben, falls er in der E-Mail steht.'}</p>
+              <p className="text-xs leading-5 text-white/60">{nativeAuth ? 'Melde dich mit dem sechsstelligen E-Mail-Code in deinem bestehenden Konto an. Danach kannst du unter Profil → Konto → Passwort ändern ein neues Passwort setzen. Der direkte Anmeldelink wird in der iOS-Vorschau noch nicht unterstützt.' : 'Nutze deinen Anmeldelink oder den sechsstelligen Code aus der E-Mail. Mit einer neuen Adresse kann ein Konto entstehen.'}</p>
               <form onSubmit={event => { void submitEmail(event); }} className="auth-form">
                 <label htmlFor="welcome-email" className="block text-xs font-bold text-white/75">E-Mail-Adresse</label>
                 <input id="welcome-email" type="email" required autoComplete="email" inputMode="email"
@@ -206,14 +207,25 @@ export default function WelcomeAuthScreen({ signInWithProvider, sendMagicLink, v
                   <input id="welcome-otp" name="one-time-code" type="text" inputMode="numeric"
                     autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required
                     value={otpCode} disabled={Boolean(pending)}
-                    onChange={event => setOtpCode(event.target.value.replace(/[^0-9]/g, ''))}
+                    onPaste={event => {
+                      event.preventDefault();
+                      if (pending || submitting.current) return;
+                      const field = event.currentTarget;
+                      const next = pastedEmailCode(event.clipboardData.getData('text/plain'), field.value, field.selectionStart, field.selectionEnd);
+                      setOtpCode(next ?? '');
+                      setError(next === null ? 'Füge nur den sechsstelligen Code aus der E-Mail ein.' : null);
+                    }}
+                    onChange={event => {
+                      setError(null);
+                      setOtpCode(event.target.value.replace(/[^0-9]/g, ''));
+                    }}
                     placeholder="123456"
                     className="min-h-14 w-full rounded-2xl border border-emerald-300/20 bg-[#0d1322] px-4 text-center text-lg font-black tracking-[0.2em] text-white outline-none placeholder:text-white/20 focus:ring-2 focus:ring-emerald-300/50" />
                   <button type="submit" disabled={Boolean(pending) || otpCode.length !== 6}
                     className="aero-cta">
                     {pending === 'otp' ? 'Code wird geprüft …' : 'Mit Code anmelden'}
                   </button>
-                  <p className="text-[11px] leading-5 text-white/55">{nativeAuth ? 'Falls du nur einen Link erhältst, muss die E-Mail-Code-Vorlage zuerst eingerichtet werden. Ohne Code oder gültiges Passwort kannst du dich in dieser iOS-Vorschau noch nicht anmelden.' : 'Der Code funktioniert im selben Browser. Falls du nur einen Link erhältst, muss die Supabase-Mailvorlage einen Code enthalten.'}</p>
+                  <p className="text-[11px] leading-5 text-white/55">{nativeAuth ? 'Falls du nur einen Link erhältst, muss die E-Mail-Code-Vorlage zuerst eingerichtet werden. Ohne Code oder gültiges Passwort kannst du dich in dieser iOS-Vorschau noch nicht anmelden.' : 'Kein Code in der E-Mail? Öffne den Link in diesem Browser. Dein Passwort änderst du danach unter Profil → Konto → Passwort ändern.'}</p>
                 </form>
               )}
             </section>

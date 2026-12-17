@@ -14,6 +14,9 @@ createdb --template=runnit_schema_test "$source_db"
 BEGIN;
 SET LOCAL test.seed_951='runnit_951_source';
 \ir test_seed_951.sql
+\ir test_sprint_inline_951.sql
+UPDATE public.users SET leaderboard_opt_in=false WHERE id IN
+ ('00000000-0000-4000-8000-000000000071','00000000-0000-4000-8000-000000000072');
 SET LOCAL ROLE authenticated;
 INSERT INTO public.runner_stats_preferences(user_id,weekly_distance_goal_m) VALUES(auth.uid(),3000);
 COMMIT;
@@ -33,14 +36,25 @@ if [[ "$actual" != "$expected" ]]; then
 fi
 echo '[sprint-restore] committed 951 fixture restored into an empty database and verified'
 
-# Exercise the generated fixture and all Street dependencies on the restored
+# Exercise the real generated upgrade and all Street dependencies on the restored
 # copy. Each phase opens a new connection. No request claims or temp views
 # can carry over from the upgrade or from another simulated client.
 history() {
   "${sql[@]}" -d "$1" -c "SET timezone='UTC'" -f test_sprint_history_rows.sql | sha256sum
 }
 before=$(history "$source_db")
+check_contract() {
+  local result
+  result=$("${sql[@]}" -d "$restored_db" -f "$1")
+  if [[ "$result" != 't|t|t|t|t|t|t|t|t|t|t|t|t|t|t|t' ]]; then
+    echo "$1 failed on the restored fixture: $result" >&2
+    exit 1
+  fi
+}
+check_contract sprint_slot_input_preflight.sql
 "${sql[@]}" -d "$restored_db" -f test_sprint_restored_upgrade.sql >/dev/null
+check_contract sprint_transition_preflight.sql
+echo '[sprint-inline] original seven function digests and both unmodified contracts verified'
 if [[ $(history "$restored_db") != "$before" ]]; then
   echo 'The committed upgrade altered restored 951 records' >&2
   exit 1
@@ -59,6 +73,7 @@ SQL
 for client in legacy current; do
   "${sql[@]}" -d "$restored_db" -v client="$client" -f test_sprint_reconnect.sql
 done
+bash test_sprint_duel.sh
 if [[ $(fingerprint "$source_db") != "$expected" ]]; then
   echo 'The source backup fixture changed during the recovery drill' >&2
   exit 1

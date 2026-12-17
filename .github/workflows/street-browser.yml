@@ -186,3 +186,32 @@ jobs:
           retention-days: 3
           if-no-files-found: error
           path: studio-review/
+
+  recovery:
+    name: Offline email code and password recovery in Chromium
+    if: github.event.repository.visibility == 'public'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            public
+            src
+            scripts
+            native/ios-preview
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Build a separate offline candidate
+        run: |
+          npm ci --ignore-scripts --no-fund --no-audit
+          npm install --prefix "$RUNNER_TEMP/browser" --ignore-scripts --no-fund --no-audit --no-save playwright-core@1.56.1
+          node scripts/build-native-preview-web.mjs
+      - name: Check both login journeys without retaining account captures
+        env:
+          STREET_QA_BROWSER: /usr/bin/google-chrome
+          STREET_QA_PLAYWRIGHT: ${{ runner.temp }}/browser/node_modules/playwright-core
+        run: node scripts/qa-account-login.mjs dist "$RUNNER_TEMP/login"

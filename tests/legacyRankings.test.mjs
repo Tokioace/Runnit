@@ -42,7 +42,8 @@ test('951 keeps 60 m selected without mounting the standings loader or offering 
     assert.match(html,/Nur Solo und Ghost.*50 m oder 100 m/)
     for(const mode of ['solo','ghost'])assert.ok(html.includes('/races?mode='+mode+'&amp;distance=60'))
     assert.match(html,/privacy=ranking&amp;distance=60/)
-    assert.doesNotMatch(html,/Ranglistenergebnisse|Rangliste wird geladen|Duell finden|Noch keine öffentliche|\/map\?|view=records|private-runner/)
+    assert.deepEqual([...html.matchAll(/href="(\/map\?[^"]*)"/g)].map(hit=>hit[1]),['/map?distance=50','/map?distance=100'])
+    assert.doesNotMatch(html,/Ranglistenergebnisse|Rangliste wird geladen|Duell finden|Noch keine öffentliche|\/map\?distance=60|view=records|private-runner/)
   }
   for(const props of [{},{...member,sessionSignal:AbortSignal.abort()}]){
     const html=render('?distance=60',props)

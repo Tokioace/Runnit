@@ -173,7 +173,7 @@ function TrainingBoard({userId,sessionSignal}:HomeProps){
         <strong>{run ? formatRaceTime(run.timeMs) : 'Solo starten'}</strong>
         <span>{run ? 'Dein Ghost auf diesem Gerät' : '60 m ohne Kontoeintrag'}</span>
       </Link>
-      <Link className="sr-local-duel" to="/races?mode=live&distance=60">1v1 · 50 oder 100 m <ChevronRight aria-hidden/></Link>
+      <Link className="sr-local-duel" to="/races?mode=live&distance=60" aria-label="1v1 · 50 oder 100 m wählen"><span>1v1 · 50 / 100 m</span><ChevronRight aria-hidden/></Link>
     </div>
     <Link className="sr-lights" to="/start?distance=60">
       <span className="sr-lamps" aria-hidden><i/><i/><i/></span>
