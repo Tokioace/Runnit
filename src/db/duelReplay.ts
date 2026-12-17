@@ -11,7 +11,7 @@ export type DuelReplayScope = {
 export type DuelReplayAction = 'status'|'share'|'take'|'revoke';
 export type DuelReplayResult = {
   remainingMs?:number;
-  state:'available'|'waiting'|'ready'|'closed'; mine:SprintGhost|null; peer:SprintGhost|null;
+  state:'available'|'waiting'|'ready'|'closed'|'unavailable'; mine:SprintGhost|null; peer:SprintGhost|null;
 };
 
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -55,7 +55,13 @@ export async function duelReplay(client:SupabaseClient, scope:DuelReplayScope, a
       const {status,error,data}=await client.rpc('duel_replay',{
         p_user_id:userId,p_duel_id:duelId,p_action:action,p_run:action==='share'?mine:null,
       }).setHeader('Authorization','Bearer '+token).abortSignal(request);
-      if (request.aborted || token!==await current() || status!==200 || error!==null) throw failed();
+      if (request.aborted || token!==await current()) throw failed();
+      // A missing status endpoint is neither a withdrawal receipt nor a
+      // server-confirmed closure. Only this exact transport response qualifies.
+      if (action==='status' && status===404 && data===null && error?.code==='PGRST202' &&
+          error.message==='Could not find the function public.duel_replay(p_action, p_duel_id, p_run, p_user_id) in the schema cache')
+        return {state:'unavailable',mine:null,peer:null};
+      if (status!==200 || error!==null) throw failed();
       if (action==='take' && mine && fields(data,'mine,peer,remainingMs,state') && data.state==='ready') {
         const own=trace(data.mine,distance,ms);
         const peer=trace(data.peer,distance,opponentMs);

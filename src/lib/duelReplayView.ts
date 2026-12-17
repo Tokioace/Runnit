@@ -1,7 +1,7 @@
 import type { DuelReplayAction, DuelReplayResult } from '../db/duelReplay.ts';
 import type { SprintGhost } from './sprintGhost.ts';
 
-type Phase='idle'|'checking'|'available'|'sharing'|'waiting'|'ready'|'revoking'|'uncertain'|'closed'|'paused'|'error';
+type Phase='idle'|'checking'|'available'|'sharing'|'waiting'|'ready'|'revoking'|'uncertain'|'closed'|'paused'|'unavailable'|'error';
 export type ReplayView={phase:Phase; peer?:SprintGhost; canRevoke:boolean};
 type Call=(op:DuelReplayAction,signal:AbortSignal)=>Promise<DuelReplayResult>;
 type Action='status'|'share'|'revoke'|'close';
@@ -72,6 +72,8 @@ export function openDuelReplayView(session:AbortSignal,duelId:string,call:Call,s
         if(result.state!=='closed')return present('uncertain');
         withdrawn.delete(duelId);
       }
+      // A disappearing endpoint must not hide a prior or pending consent.
+      if(result.state==='unavailable')return present(shared?'error':'unavailable');
       if(result.state==='waiting'||result.state==='ready')shared=true;
       if(result.state==='ready'&&!peer)result=await call('take',task.signal);
       if(!active())return;

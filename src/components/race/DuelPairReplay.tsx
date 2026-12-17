@@ -28,6 +28,7 @@ const notice = {
   uncertain: 'Widerruf nicht bestätigt. Versuche erneut, die Freigabe zu widerrufen.',
   closed: 'Das gemeinsame Replay ist nicht verfügbar. Deine eigene Spur bleibt hier.',
   paused: 'Vergleich pausiert. Sobald die Verbindung wieder da ist, prüfen wir die Freigabe.',
+  unavailable: 'Dieser Server bietet noch kein gemeinsames Replay an. Dein eigener Lauf ist hier abspielbar.',
   error: 'Freigabe konnte nicht geprüft werden. Deine eigene Spur bleibt hier.',
 };
 
@@ -90,7 +91,7 @@ export default function DuelPairReplay({supabase,session,duelId,userId,distance,
           aria-describedby={id+'-notice'} onClick={()=>issue.current?.('share')}>Meine Spur freigeben</button>}
         {shared&&<p>Schließen beendet nur die Ansicht. Die Freigabe bleibt bis zum Ablauf oder Widerruf aktiv.</p>}
         {current?.canRevoke&&<button type="button" onClick={()=>issue.current?.('revoke')}>Freigabe widerrufen</button>}
-        {phase==='error'&&<button type="button" onClick={()=>issue.current?.('status')}>Erneut prüfen</button>}
+        {(phase==='error'||phase==='unavailable')&&<button type="button" onClick={()=>issue.current?.('status')}>Erneut prüfen</button>}
       </div>
     </div>}
     <AccountReplay key={current?.peer?'pair':'own'} userId={userId} distance={distance} ms={ms}

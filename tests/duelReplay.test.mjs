@@ -32,7 +32,7 @@ function fixture(){
         assert.equal(value,'Bearer '+mock.session.access_token)
         return {async abortSignal(signal){
           mock.onSend?.(signal)
-          return {data:await mock.reply,status:200,error:null}
+          return mock.transport??{data:await mock.reply,status:200,error:null}
         }}
       }}
     },
@@ -142,5 +142,22 @@ test('round trip time counts against the remaining display time',async t=>{
     const response=await f.call('take')
     if(elapsed>=300)assert.deepEqual(response,result('closed'))
     else assert.equal(response.remainingMs,215)
+  }
+})
+
+test('only an exact missing replay status RPC is unavailable, never a successful withdrawal',async()=>{
+  const error={code:'PGRST202',message:'Could not find the function public.duel_replay(p_action, p_duel_id, p_run, p_user_id) in the schema cache'}
+  const f=fixture()
+  f.transport={status:404,error,data:null}
+  assert.deepEqual(await f.call('status'),result('unavailable'))
+  assert.equal(f.calls[0].p_run,null)
+  for(const action of ['share','take','revoke'])await assert.rejects(f.call(action))
+  for(const transport of [
+    {status:500,error,data:null},{status:404,error:{...error,code:'PGRST203'},data:null},
+    {status:404,error:{...error,message:error.message.replace('duel_replay','other')},data:null},
+    {status:404,error,data:result('closed')},{status:200,error:null,data:result('unavailable')},
+  ]){
+    f.transport=transport
+    await assert.rejects(f.call('status'))
   }
 })

@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V392 · Zwei Clients und ein Ergebnis · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V393 · Status gemeinsamer Replays und 60-m-Geräteprüfung · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V392
+## Aktueller Prüfstand V393
+
+[Status der gemeinsamen Wiedergabe](duel-replay.md#v393--fehlende-schnittstelle-bei-der-freigabe) bei fehlender Schnittstelle. Ohne Freigabe bleibt die eigene Spur direkt abspielbar. Eine ungeklärte Zustimmung bleibt widerrufbar. Die neue [60-m-Geräteprüfung](duel-two-device-recovery-matrix.md#60-m-im-1v1-auf-zwei-iphones) verbindet D04 bis D06 mit Replay, Wiederanmeldung und den fünf Zuständen der Ranglistenfreigabe. Lokal 2.576 Tests, TypeScript, beide Builds, 67 iOS-Projektprüfungen, 43 Python-Prüfungen und zehn paketierte API-Tests bestanden.
+
+[V392](https://github.com/Tokioace/Runnit/commit/7148cc87e9852879904faaba9961b1129b893e42) bestand die [isolierte Übergangsprüfung](https://github.com/Tokioace/Runnit/actions/runs/50136032660/job/154595694259) einschließlich gemeinsamer Uhr, Einwilligung, Widerruf und beider TypeScript-Verläufe. Beim [60-m-Replay in Chromium](street-qa.md#zieleinlauf-während-der-wiedergabe) war der Dialog bei der Fehlerauswertung geschlossen. V393 trennt die Vollbildprüfungen der beiden angemeldeten Konten. Das [iOS-Prüfprojekt 1.1 (1174)](https://github.com/Tokioace/Runnit/actions/runs/50136032279/job/154595691982) ist unsigniert. Die Prüfung umfasst weder das Upgrade auf dem echten Ziel noch die Verfügbarkeit für TestFlight-Gruppen.
+
+### V392
 
 [Alte und neue Verlaufslogik](street-qa.md#v392--zwei-clients-und-ein-ergebnis) mit denselben SQL-Daten überprüfen. Der vorherige [PostGIS-Test](https://github.com/Tokioace/Runnit/actions/runs/50133284954/job/154586041269) hat den 60-m-Start, die überlappenden Zielmeldungen in 9,001 und 9,002 Sekunden, erneuten Abruf, Rekorde und Widerruf geprüft. Die Wiederherstellung muss jetzt auch ohne bereits installierte Sammelabfrage funktionieren. Der neue Test ergänzt den Serverzeitabgleich, die gemeinsamen Replays und die Auswertung durch den bestehenden und neuen TypeScript-Code.
 

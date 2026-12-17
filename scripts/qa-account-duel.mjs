@@ -170,7 +170,7 @@ export async function inspectFinishJumps(theater,ownMs,rivalMs,mode){
           const track=el.nextElementSibling.getBoundingClientRect()
           const slider=el.closest('.st-lane').querySelector('input').getBoundingClientRect()
           const events=[]
-          el.jumpEvents=events
+          el.jumpEvents=window.qaJumpEvents=events
           for(const type of ['pointerdown','pointerup','pointercancel','click'])
             el.addEventListener(type,e=>events.push([type,e.target===el,e.pointerType]),{once:true})
           return r.width>=44&&r.height>=44&&r.top>=0&&r.bottom<=innerHeight&&r.left>=0&&
@@ -191,8 +191,12 @@ export async function inspectFinishJumps(theater,ownMs,rivalMs,mode){
         }catch(error){
           console.error('Replay jump',mode,side,width,touch?'touch':'mouse',await page.evaluate(()=>{
             const dialog=document.querySelector('dialog[open].st-theater')
-            return {open:!!dialog,playing:!!dialog?.querySelector('button[aria-label="Pause"]'),
-              events:Array.from(dialog?.querySelectorAll('button.st-pair-label')??[],el=>el.jumpEvents)}
+            const controls=document.querySelector('.duel-pair-controls')
+            return {visible:document.visibilityState,online:navigator.onLine,
+              result:!!document.querySelector('.st-result'),pair:!!document.querySelector('.st-lane[data-pair]'),
+              status:controls?.querySelector('[role=status]')?.textContent,
+              open:!!dialog,playing:!!dialog?.querySelector('button[aria-label="Pause"]'),
+              events:window.qaJumpEvents}
           }))
           throw error
         }
@@ -974,6 +978,16 @@ function sharedDuelReplay(duel,results,output){
       opened.add(actor)
       await button(page,'Gemeinsames Replay').click()
       const share=button(page,'Meine Spur freigeben')
+      if(actor===host){
+        const controls=page.locator('.duel-pair-controls')
+        await controls.getByRole('status').filter({hasText:'Dieser Server bietet noch kein gemeinsames Replay an.'}).waitFor()
+        assert.equal(await share.count(),0)
+        assert.equal(await button(page,'Freigabe widerrufen').count(),0)
+        assert.equal(available.size,0)
+        assert.equal(runs.size,0)
+        await localOnly(actor)
+        await button(controls,'Erneut prüfen').click()
+      }
       await share.waitFor()
       assert.ok(available.has(actor))
       assert.equal(runs.size,consent.size)
@@ -984,7 +998,11 @@ function sharedDuelReplay(duel,results,output){
       assert.ok(runs.has(actor))
       if(actor===host)assert.equal(await page.locator(pair).count(),0)
     }
-    await Promise.all([host,peer].map(actor=>inspect(actor)))
+    // Both sessions stay connected and polling. Check their fullscreen
+    // controls in turn so one CI renderer only draws one pair at a time.
+    await Promise.all([host,peer].map(id=>clients.get(id).locator(pair).waitFor({timeout:15000})))
+    await inspect(peer)
+    await inspect(host)
     await Promise.all([host,peer].map(suspend))
     // Online can precede pageshow. A cached page remains suspended even
     // if Chromium still reports visibilityState=visible during this event.
@@ -1079,6 +1097,7 @@ async function exerciseDuels(browser,root,output) {
       }
       let hideDuel=false,resultsOffline=false
       let planning=false, ranking=false, rankingReads=0
+      let missingReplay=!!shared&&actor===host
       page.on('pageerror', e=>failures.push(e.message))
       await page.routeWebSocket('**/*', socket=>socket.close())
       // An outage interrupts local playback evidence, not the other
@@ -1217,6 +1236,13 @@ async function exerciseDuels(browser,root,output) {
               try{
                 assert.equal(url.search,'')
                 requireAuth()
+                if(missingReplay){
+                  assert.ok(shared.opened.has(actor)&&duel.status==='completed')
+                  assert.deepEqual(req.postDataJSON(),{p_action:'status',p_user_id:actor,p_duel_id:duel.id,p_run:null})
+                  missingReplay=false
+                  return route.fulfill({status:404,json:{code:'PGRST202',
+                    message:'Could not find the function public.duel_replay(p_action, p_duel_id, p_run, p_user_id) in the schema cache'}})
+                }
                 const json=shared.rpc(actor,req.postDataJSON())
                 return route.fulfill({json,headers:{'cache-control':'no-store'}})
               }catch{

@@ -45,3 +45,11 @@ Die isolierte SQL-Probe wiederholt denselben gültigen Upload mit einer über zw
 Für eine bislang nicht geteilte Spur prüfen Status, Abruf und Übermittlung denselben aktuellen Bereinigungsnachweis. Ein fehlender, über zwei Minuten alter oder in der Zukunft liegender Nachweis ergibt `closed`. Dadurch bietet die App keine neue Zustimmung an, wenn sie die Spur aktuell nicht speichern könnte. Die Prüfung beim Schreiben bleibt notwendig, da der Dienst nach der Statusabfrage ausfallen kann. Wer bereits zugestimmt hat, muss weiterhin den Wartezustand sehen und seine Spur widerrufen können. Die [isolierte SQL-Probe](../db/release-candidates/test_duel_replay.sql) prüft dafür beide Rollen, den leeren Widerrufsbeleg und die Rückkehr nach einer erfolgreichen Bereinigung.
 
 Die Änderung betrifft den Installationskandidaten. Der gemeinsame 1v1-Abruf bleibt auf die isolierte Kontoprobe beschränkt, bis die Installation, der Betrieb des Bereinigungsdienstes, der Widerruf auf zwei Geräten und der Datenschutz nachgewiesen sind. Das lokale Replay der eigenen Spur ist unabhängig davon verfügbar.
+
+## V393 · Fehlende Schnittstelle bei der Freigabe
+
+Nur die genaue PostgREST-Antwort auf die Statusfrage mit HTTP 404, leerem Datenteil, PGRST202 und der erwarteten Funktionssignatur bedeutet, dass der Server das gemeinsame Replay zurzeit nicht anbietet. Die eigene Spur bleibt verfügbar. Ein bewusster erneuter Abruf kann nach der Umstellung die normale Einwilligung anbieten. Die App überträgt dabei keine Punkte.
+
+Fehlt die Funktion während einer bestehenden Freigabe, die fremde Spur aus der Ansicht nehmen und den Widerruf weiter anbieten. Nach einer verlorenen Widerrufsantwort gilt die Freigabe als ungeklärt, bis der Dienst die Schließung bestätigt. Ein fehlender Endpunkt liefert keine Bestätigung. Beim erneuten Öffnen mit derselben Sitzung keine fremde Spur wiederherstellen, solange die Antwort aussteht.
+
+Die [V392-Probe](https://github.com/Tokioace/Runnit/actions/runs/50136032660/job/154595694259) hat die gemeinsame Freigabe und den Widerruf am selben synthetischen 60-m-Duell wie die Ergebnis- und Historienprobe geprüft. Die wiederhergestellte Kopie begann ohne Serveruhr, Sammelabfrage und gemeinsames Replay. Eine aktive Bereinigung auf dem vorgesehenen Dienst oder ein Test auf zwei iPhones ist damit nicht belegt.
