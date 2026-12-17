@@ -70,12 +70,18 @@ WITH roles AS (
  ('fresh','public.list_beta_duel_leaderboard(integer,integer)',true,true,true,'33f71f896061d53de833f89ff743bd6a48740a6b0e6975f025b502754e6a80fc'),
  ('fresh','public.list_beta_runnit_records(text,integer,integer)',true,true,true,'e8bbde73e6e0dbb780254dbe09285fb0e78aff34975d945341a201c10b67221a'),
  ('fresh','public.list_beta_runnit_regional_records(text,integer,integer,text,text,text)',true,true,true,'badaeee030dc462317210c50b3a64245a980c1a30ba172f60a3a0f1b5ebcb9cc'),
+ ('fresh','runnit_private.replay_beta_elo()',false,false,false,'8d014900c03241c887eccee1eb27c13d377f9d864f7340b002d76f6fa0dcd291'),
+ ('fresh','runnit_private.validate_ranking_scope(text,text,text)',false,false,false,'232e6ada5ca8e810c5f894dcec63db20df6129a7fdf8c3f0f886a811087018bd'),
+ ('fresh','public.list_beta_runnit_elo(integer)',true,true,true,'e9dce5f322a71a229ec282cca9bbe977da8a208c17aa9ec658f3bf96fcf7dbf0'),
+ ('fresh','public.list_beta_runnit_regional_elo(integer,text,text,text)',true,true,true,'8db4aea1f8fa4abbaffd4b35fd1018efd3437d4bcf58894d6ff697eff57b37be'),
  -- For the older inline implementation only, undo the exact reviewed
  -- distance substitution in memory and compare build-sprint-slot-upgrade.py.
  ('inline','public.submit_duel_result(uuid,integer,integer,double precision,double precision,double precision,double precision,jsonb)',true,true,false,'143db5872dc16b5d499d760e496bbdac345f537acfa4ea55b143354983c0198c'),
  ('inline','public.list_beta_duel_leaderboard(integer,integer)',true,true,true,'57f166517a8d6504c6979b77d33adf5b2f44756d8b595934a38eb8691beddb48'),
  ('inline','public.list_beta_runnit_records(text,integer,integer)',true,true,true,'c67f56b6c99c6435b09023d1bce90788634eec9233f466e0502ebde7d799e3f2'),
- ('inline','public.list_beta_runnit_regional_records(text,integer,integer,text,text,text)',true,true,true,'17b02217826acf2f7ff85132865f65d97bb4ddee50d9d4e24390533ccb7bd4d8')
+ ('inline','public.list_beta_runnit_regional_records(text,integer,integer,text,text,text)',true,true,true,'17b02217826acf2f7ff85132865f65d97bb4ddee50d9d4e24390533ccb7bd4d8'),
+ ('inline','public.list_beta_runnit_elo(integer)',true,true,true,'3710b036d8867eb78f152c0867841691794d7476ecd8b0a73e87eee33c700b4f'),
+ ('inline','public.list_beta_runnit_regional_elo(integer,text,text,text)',true,true,true,'947fd2e935f72bdbbb87f50986cc4549815a6c3ea1beff4626530a0426477c1b')
 ), checked AS (
  SELECT kind, bool_and((
    p.prokind='f' AND p.prosecdef=e.definer AND p.proowner=to_regrole('postgres')
@@ -87,7 +93,10 @@ WITH roles AS (
    AND (kind='inline' OR p.proconfig=CASE WHEN kind='entry' THEN ARRAY['search_path=pg_catalog, public'] ELSE ARRAY['search_path=pg_catalog'] END)
    AND encode(sha256(convert_to(CASE WHEN kind<>'inline' THEN p.prosrc
      WHEN cardinality(string_to_array(p.prosrc,'(50, 60, 75, 100)'))=1+x.spaced_count
-      AND cardinality(string_to_array(p.prosrc,'(50,60,75,100)'))=(CASE WHEN guest_exec THEN 3 ELSE 2 END)-x.spaced_count
+      -- Only the distance leaderboard repeats the compact list. Both
+      -- record RPCs have a second, spaced list. Elo has no distance input.
+      AND cardinality(string_to_array(p.prosrc,'(50,60,75,100)'))=
+       CASE WHEN e.signature='public.list_beta_duel_leaderboard(integer,integer)' THEN 3 ELSE 2 END
      THEN replace(replace(p.prosrc,'(50, 60, 75, 100)','(50, 75, 100)'),'(50,60,75,100)','(50,75,100)') END,'UTF8')),'hex')=digest
  ) IS TRUE) AS ok
  FROM expected e CROSS JOIN roles r LEFT JOIN pg_proc p ON p.oid=to_regprocedure(e.signature)

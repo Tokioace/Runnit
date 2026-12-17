@@ -12,7 +12,9 @@ WITH expected(signature,hash,occurrences) AS (
    ('public.submit_duel_result(uuid,integer,integer,double precision,double precision,double precision,double precision,jsonb)','143db5872dc16b5d499d760e496bbdac345f537acfa4ea55b143354983c0198c',1),
    ('public.list_beta_duel_leaderboard(integer,integer)','57f166517a8d6504c6979b77d33adf5b2f44756d8b595934a38eb8691beddb48',2),
    ('public.list_beta_runnit_records(text,integer,integer)','c67f56b6c99c6435b09023d1bce90788634eec9233f466e0502ebde7d799e3f2',2),
-   ('public.list_beta_runnit_regional_records(text,integer,integer,text,text,text)','17b02217826acf2f7ff85132865f65d97bb4ddee50d9d4e24390533ccb7bd4d8',2)
+   ('public.list_beta_runnit_regional_records(text,integer,integer,text,text,text)','17b02217826acf2f7ff85132865f65d97bb4ddee50d9d4e24390533ccb7bd4d8',2),
+   ('public.list_beta_runnit_elo(integer)','3710b036d8867eb78f152c0867841691794d7476ecd8b0a73e87eee33c700b4f',1),
+   ('public.list_beta_runnit_regional_elo(integer,text,text,text)','947fd2e935f72bdbbb87f50986cc4549815a6c3ea1beff4626530a0426477c1b',1)
 ), roles AS (
  SELECT pg_catalog.to_regrole('authenticated')::oid AS app,pg_catalog.to_regrole('anon')::oid AS guest,
         pg_catalog.to_regnamespace('runnit_session_private')::oid AS session_schema
@@ -24,7 +26,7 @@ WITH expected(signature,hash,occurrences) AS (
     AND NOT EXISTS(SELECT 1 FROM pg_catalog.aclexplode(coalesce(p.proacl,pg_catalog.acldefault('f',p.proowner))) a WHERE a.grantee=0)
     AND pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(p.prosrc,'UTF8')),'hex')=e.hash
     AND r.app IS NOT NULL AND r.guest IS NOT NULL
-    AND pg_catalog.has_function_privilege(r.guest,p.oid,'EXECUTE')=(e.occurrences=2)
+    AND pg_catalog.has_function_privilege(r.guest,p.oid,'EXECUTE')=pg_catalog.starts_with(e.signature,'public.list_beta_')
     AND pg_catalog.has_function_privilege(r.app,p.oid,'EXECUTE')
    THEN CASE WHEN e.occurrences=0 THEN true ELSE
     pg_catalog.cardinality(pg_catalog.string_to_array(p.prosrc,'(50, 75, 100)'))=1+spacing.spaced_count
@@ -78,5 +80,7 @@ SELECT
  EXISTS(SELECT 1 FROM checked WHERE rpc='submit_duel_result' AND ok) AS submit_duel_result,
  EXISTS(SELECT 1 FROM checked WHERE rpc='list_beta_duel_leaderboard' AND ok) AS list_beta_duel_leaderboard,
  EXISTS(SELECT 1 FROM checked WHERE rpc='list_beta_runnit_records' AND ok) AS list_beta_runnit_records,
- EXISTS(SELECT 1 FROM checked WHERE rpc='list_beta_runnit_regional_records' AND ok) AS list_beta_runnit_regional_records
+ EXISTS(SELECT 1 FROM checked WHERE rpc='list_beta_runnit_regional_records' AND ok) AS list_beta_runnit_regional_records,
+ EXISTS(SELECT 1 FROM checked WHERE rpc='list_beta_runnit_elo' AND ok) AS list_beta_runnit_elo,
+ EXISTS(SELECT 1 FROM checked WHERE rpc='list_beta_runnit_regional_elo' AND ok) AS list_beta_runnit_regional_elo
 FROM roles r;

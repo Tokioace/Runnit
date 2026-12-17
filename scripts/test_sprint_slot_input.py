@@ -180,19 +180,44 @@ class SprintInputTest(unittest.TestCase):
         transition = (builder['SOURCE'] / 'sprint_transition_preflight.sql').read_text()
         self.assertIn("replace(replace(p.prosrc,'(50, 60, 75, 100)','(50, 75, 100)'),'(50,60,75,100)','(50,75,100)')", transition)
         self.assertIn("string_to_array(p.prosrc,'(50, 60, 75, 100)'))=1+x.spaced_count", transition)
-        self.assertIn("string_to_array(p.prosrc,'(50,60,75,100)'))=(CASE WHEN guest_exec THEN 3 ELSE 2 END)-x.spaced_count", transition)
+        self.assertIn("string_to_array(p.prosrc,'(50,60,75,100)'))=\n"
+                      "       CASE WHEN e.signature='public.list_beta_duel_leaderboard(integer,integer)' THEN 3 ELSE 2 END", transition)
+        self.assertIn("('public.list_beta_runnit_records','public.list_beta_runnit_regional_records') THEN 1 ELSE 0 END", transition)
         fixture = fixture_probe().split('CREATE TEMP VIEW sprint_fixture_transition AS')[1]
         for _, digest, count in builder['CONTRACT']:
             if count:
                 self.assertIn(digest, transition)
                 self.assertNotIn(digest, fixture)
 
-    def test_exact_seven_reviewed_input_contracts(self):
+    def test_elo_eligibility_and_grants_in_both_transition_paths(self):
+        source = builder['SOURCE']
+        transition = (source / 'sprint_transition_preflight.sql').read_text()
+        # Both Elo readers contain one compact list, like submit_duel_result,
+        # yet only the public readers may be called by guests.
+        for signature, digest, count in builder['CONTRACT']:
+            if count:
+                guest = 'true' if signature.startswith('public.list_beta_') else 'false'
+                self.assertIn(f"('inline','{signature}',true,true,{guest},'{digest}')", transition)
+                if '_elo(' in signature:
+                    self.assertEqual(count, 1)
+        files = {name: (source / name).read_bytes() for name in ('beta_elo.sql', 'regional_elo.sql')}
+        for file, signature, tag, grants in (
+            ('beta_elo.sql', 'runnit_private.replay_beta_elo()', b'$fn$', 'false,false,false'),
+            ('beta_elo.sql', 'public.list_beta_runnit_elo(integer)', b'$fn$', 'true,true,true'),
+            ('regional_elo.sql', 'runnit_private.validate_ranking_scope(text,text,text)', b'$scope$', 'false,false,false'),
+            ('regional_elo.sql', 'public.list_beta_runnit_regional_elo(integer,text,text,text)', b'$fn$', 'true,true,true'),
+        ):
+            with self.subTest(signature=signature):
+                declaration = ('CREATE OR REPLACE FUNCTION ' + signature.split('(')[0] + '(').encode()
+                body = files[file].split(declaration)[1].split(tag)[1]
+                self.assertIn(f"('fresh','{signature}',{grants},'{sha256(body).hexdigest()}')", transition)
+
+    def test_exact_nine_reviewed_input_contracts(self):
         self.assertEqual(query.split(' VALUES\n')[1].split('\n), roles AS')[0], contract(real))
-        self.assertEqual(len(set(rpc_names)), 7)
-        self.assertEqual(len(re.findall(r"'[0-9a-f]{64}'", query)), 7)
+        self.assertEqual(len(set(rpc_names)), 9)
+        self.assertEqual(len(re.findall(r"'[0-9a-f]{64}'", query)), 9)
         fixture = set(re.findall(r"'[0-9a-f]{64}'", contract(synthetic)))
-        self.assertEqual(len(fixture.difference(re.findall(r"'[0-9a-f]{64}'", query))), 4)
+        self.assertEqual(len(fixture.difference(re.findall(r"'[0-9a-f]{64}'", query))), 6)
         for name in rpc_names:
             self.assertIn(f"EXISTS(SELECT 1 FROM checked WHERE rpc='{name}' AND ok) AS {name}", query)
 
@@ -225,7 +250,8 @@ class SprintInputTest(unittest.TestCase):
                       "('public.list_beta_runnit_records','public.list_beta_runnit_regional_records') THEN 1 ELSE 0 END"):
             self.assertIn(guard, original)
             self.assertIn(guard, normalized)
-        self.assertIn("has_function_privilege(r.guest,p.oid,'EXECUTE')=(e.occurrences=2)", checked)
+        self.assertIn("has_function_privilege(r.guest,p.oid,'EXECUTE')=starts_with(e.signature,'public.list_beta_')", checked)
+        self.assertIn("has_function_privilege('anon',fn,'EXECUTE') IS DISTINCT FROM starts_with(entry.signature,'public.list_beta_')", original)
         self.assertIn("has_function_privilege(r.app,p.oid,'EXECUTE')", checked)
         self.assertIn('THEN CASE WHEN e.occurrences=0 THEN true ELSE', checked)
         self.assertIn("string_to_array(p.prosrc,'(50, 75, 100)'))=1+spacing.spaced_count", checked)
@@ -241,7 +267,7 @@ class SprintInputTest(unittest.TestCase):
         # prerequisite, including the nested policy block imported from disk.
         before_ddl = real[real.index(' LOCK TABLE'):real.index('   changed:=')]
         self.assertEqual(sha256(before_ddl.encode()).hexdigest(),
-                         'aa069ece412092431d288fc92fc36144056ad40786fe11951bb7d069ba87f17a')
+                         'f6a8eb12bd5da1e75edb3941cb11f30a43ad3af3615fff49542b95383eeac635')
         tables = before_ddl.split('FOREACH tab IN ARRAY ')[1].split(' LOOP')[0]
         self.assertIn('unnest(' + tables + ')', query)
         self.assertEqual(query.count("'(SELECTrunnit_session_private.has_live_session()AShas_live_session)'"), 2)
@@ -279,7 +305,7 @@ def fixture_probe():
     stub_query = query.replace(baseline, contract(synthetic))
     if '$active_probe$' in synthetic:
         raise ValueError('Unexpected active probe delimiter')
-    # Exactly four stub bodies must be refused by the unmodified inventory.
+    # Exactly six stub bodies must be refused by the unmodified inventory.
     # Run both queries directly, without copying stored procedure definitions.
     transition = (builder['SOURCE'] / 'sprint_transition_preflight.sql').read_text()
     for signature, digest, count in builder['CONTRACT']:
@@ -298,13 +324,13 @@ BEGIN
 {query.rstrip()[:-1]}
  ) probe;
  IF (SELECT array_agg(key ORDER BY key) FROM jsonb_each(status) WHERE value IS DISTINCT FROM 'true'::jsonb)
-    IS DISTINCT FROM ARRAY['list_beta_duel_leaderboard','list_beta_runnit_records',
-                           'list_beta_runnit_regional_records','submit_duel_result']::text[]
+    IS DISTINCT FROM ARRAY['list_beta_duel_leaderboard','list_beta_runnit_elo','list_beta_runnit_records',
+                           'list_beta_runnit_regional_elo','list_beta_runnit_regional_records','submit_duel_result']::text[]
  THEN RAISE EXCEPTION 'Incorrect legacy / synthetic distinction %',status; END IF;
  SELECT to_jsonb(probe) INTO STRICT status FROM (
 {stub_query.rstrip()[:-1]}
  ) probe;
- IF (SELECT count(*) FROM jsonb_each(status) WHERE value='true'::jsonb)<>16
+ IF (SELECT count(*) FROM jsonb_each(status) WHERE value='true'::jsonb)<>18
  THEN RAISE EXCEPTION 'Incorrect legacy sprint input status %',status; END IF;
 END
 $slot_input$;
@@ -323,7 +349,7 @@ BEGIN
  THEN RAISE EXCEPTION 'Pre-upgrade fixture passed post-upgrade ranking checks'; END IF;
 END
 $before_slots$;
-\\echo [sprint-input] 16 checks passed with pinned fixture, four synthetic bodies rejected by real contract
+\\echo [sprint-input] 18 checks passed with pinned fixture, six synthetic bodies rejected by real contract
 """
 
 

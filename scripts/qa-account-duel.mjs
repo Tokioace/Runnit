@@ -449,6 +449,9 @@ async function inspectTeamReplay(page,actor,distance,capture){
     await capture('line-'+name)
     await theater.locator('.st-cuts button').nth(1).click()
     await page.waitForFunction(count=>window.teamDraws.length>count,draws.length)
+    // Do not synchronously query five GL uniforms on every later animation
+    // frame. The next wardrobe capture arms its own short sample.
+    await page.evaluate(()=>{delete window.teamDraws})
     assert.ok(Math.abs(Number(await lane.inputValue())-distance/4)<.1)
     await theater.locator('.st-cuts button').first().click()
     const first=await stripe.getAttribute('transform')
@@ -527,7 +530,12 @@ async function inspectTeamReplay(page,actor,distance,capture){
       await page.emulateMedia({reducedMotion:'no-preference'})
       await replay.getByRole('button',{name:'Replay vergrößern'}).click()
       await theater.locator('canvas.st-replay-runner[data-live="true"][data-team="Zoe"]').waitFor()
-      assert.deepEqual(await page.evaluate(()=>window.teamDraws.at(-1)),{...draws.at(-1),style:0,offset:4*(51120+4032)})
+      const lastDraw=await page.evaluate(()=>{
+        const last=window.teamDraws.at(-1)
+        delete window.teamDraws
+        return last
+      })
+      assert.deepEqual(lastDraw,{...draws.at(-1),style:0,offset:4*(51120+4032)})
       assert.equal(await time(theater).inputValue(),'0')
       assert.equal(await page.evaluate(key=>localStorage.getItem(key),key),plain)
 
@@ -572,7 +580,10 @@ async function inspectTeamReplay(page,actor,distance,capture){
     }
   }finally{
     page.off('request',monitor)
-    await page.evaluate(([key,value])=>localStorage.setItem(key,value),[key,previous])
+    await page.evaluate(([key,value])=>{
+      delete window.teamDraws
+      localStorage.setItem(key,value)
+    },[key,previous])
   }
   await theater.getByRole('button',{name:'Replay schließen'}).click()
   await theater.waitFor({state:'hidden'})
@@ -703,7 +714,22 @@ function sharedDuelReplay(duel,results,output){
     page.on('request',monitor)
     try{
       await page.evaluate(([key,value])=>value===null?localStorage.removeItem(key):localStorage.setItem(key,value),[key,outfit])
-      await inspectPair(page,actor,compact)
+      assert.equal(await page.evaluate(()=>window.teamDraws),undefined)
+      try{
+        await inspectPair(page,actor,compact)
+      }catch(error){
+        console.error('Full-screen duel',actor===host?'host':'guest',compact?'compact':'standard',await page.evaluate(()=>{
+          const controls=document.querySelector('.duel-pair-controls')
+          const dialog=document.querySelector('dialog.st-theater')
+          const checks=performance.getEntriesByType('resource')
+            .filter(r=>r.name.endsWith('/rpc/duel_replay')||r.name.endsWith('/auth/v1/user'))
+            .slice(-6).map(r=>[r.name.endsWith('/user')?'login':'consent',Math.round(performance.now()-r.startTime),Math.round(r.duration)])
+          return {visibility:document.visibilityState,online:navigator.onLine,controls:!!controls,
+            status:controls?.querySelector('[role=status]')?.textContent,dialog:dialog?.open,
+            pair:!!document.querySelector('.st-lane[data-pair=duel]'),checks}
+        }))
+        throw error
+      }
       if(actor===peer&&!compact){
         // Returning to the result keeps the recorded gap and both kits,
         // with transparent side views in place of another pair of canvases.

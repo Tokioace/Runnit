@@ -44,22 +44,23 @@ history() {
 }
 before=$(history "$source_db")
 check_contract() {
-  local result
+  local result expected_flags=t i
+  for ((i=1;i<$2;i++)); do expected_flags+='|t'; done
   result=$("${sql[@]}" -d "$restored_db" -f "$1")
-  if [[ "$result" != 't|t|t|t|t|t|t|t|t|t|t|t|t|t|t|t' ]]; then
+  if [[ "$result" != "$expected_flags" ]]; then
     echo "$1 failed on the restored fixture: $result" >&2
     exit 1
   fi
 }
-check_contract sprint_slot_input_preflight.sql
+check_contract sprint_slot_input_preflight.sql 18
 "${sql[@]}" -d "$restored_db" -f test_sprint_restored_upgrade.sql >/dev/null
-check_contract sprint_transition_preflight.sql
+check_contract sprint_transition_preflight.sql 16
 # Run the catalog query unchanged, then perturb only the isolated restored
 # copy inside the rollback-only test. The duel simulation needs pristine ACLs.
 { echo 'CREATE TEMP VIEW replay_report AS'; cat duel_replay_preflight.sql; } > replay_preflight_ci.sql
 "${sql[@]}" -d "$restored_db" -f test_duel_replay_preflight.sql
 echo '[sprint-consent] replay catalog and rollback-only negative controls verified'
-echo '[sprint-inline] original seven function digests and both unmodified contracts verified'
+echo '[sprint-inline] original nine function digests and both unmodified contracts verified'
 if [[ $(history "$restored_db") != "$before" ]]; then
   echo 'The committed upgrade altered restored 951 records' >&2
   exit 1

@@ -13,6 +13,11 @@ DECLARE
  archive constant uuid := '30000000-0000-4000-8000-000000000075';
  viewer record;
  race record;
+ region record;
+ expected_elo jsonb;
+ expected_local jsonb;
+ elo jsonb;
+ local_records jsonb;
  expected_board jsonb;
  expected_records jsonb;
  board jsonb;
@@ -29,6 +34,19 @@ BEGIN
      JOIN public.duel_results ra ON ra.duel_id=d.id AND ra.user_id=a AND ra.time_ms=v.ms_a
      JOIN public.duel_results rb ON rb.duel_id=d.id AND rb.user_id=b AND rb.time_ms=v.ms_b)<>2
  THEN RAISE EXCEPTION 'Expected two private runners and the completed restored 951 fixtures'; END IF;
+
+ -- Use the normal account policy, not owner writes. Two fictional cities
+ -- in the same country make a wrong city filter distinguishable from the
+ -- correct country filter. No device coordinates or real locations.
+ FOR viewer IN SELECT * FROM (VALUES
+   (a,login_a,'osm:N:71','Slot A'),(b,login_b,'osm:N:72','Slot B')
+ ) v(actor,login,city_id,city_name) LOOP
+  SET LOCAL ROLE authenticated;
+  PERFORM set_config('test.actor',viewer.actor::text,true);
+  PERFORM set_config('test.session',viewer.login,true);
+  INSERT INTO public.runner_ranking_regions(user_id,country_code,city_id,city_name)
+   VALUES(auth.uid(),'ZZ',viewer.city_id,viewer.city_name);
+ END LOOP;
 
  -- Neither, A only, both, B only (now first), neither. Each change must
  -- go through the runner's own session and the regular account policy.
@@ -58,7 +76,9 @@ BEGIN
     OR runnit_session_private.supports_sprint_60() IS NOT TRUE
     OR NOT EXISTS(SELECT FROM public.users WHERE id=auth.uid() AND leaderboard_opt_in=viewer.visible)
     OR (SELECT count(*) FROM public.duel_results WHERE user_id=auth.uid() AND duel_id IN (sprint,archive))<>2
-    THEN RAISE EXCEPTION 'Own profile or history unavailable in phase %',phase; END IF;
+    OR (SELECT count(*) FROM public.runner_ranking_regions)<>1
+    OR NOT EXISTS(SELECT FROM public.runner_ranking_regions WHERE user_id=viewer.actor)
+    THEN RAISE EXCEPTION 'Own profile, region or history unavailable in phase %',phase; END IF;
    END IF;
 
    FOR race IN SELECT * FROM (VALUES (60,9001,9002),(75,12581,12582)) d(m,ms_a,ms_b) LOOP
@@ -78,8 +98,45 @@ BEGIN
     THEN RAISE EXCEPTION 'Incorrect % m ranking in phase % for % (board %, records %)',
       race.m,phase,COALESCE(viewer.actor::text,'guest'),board,records; END IF;
    END LOOP;
+
+   -- Both one-millisecond wins count once for Elo (1000 + 16 + 15).
+   -- Include the account's own position below the one-row cutoff. A guest
+   -- or the winner must never receive the second row via this exception.
+   FOR region IN SELECT * FROM (VALUES
+     ('global',NULL::text,NULL::text,true,true),
+     ('country','ZZ',NULL,true,true),
+     ('city','ZZ','osm:N:71',true,false),
+     ('city','ZZ','osm:N:72',false,true),
+     ('city','YY','osm:N:71',false,false)
+   ) s(scope_name,country,city,allow_a,allow_b) LOOP
+    WITH visible AS (
+      SELECT row_number() OVER (ORDER BY ms) AS pos,* FROM (VALUES
+        (a,'SlotA',9001,1031,2,region.allow_a AND phase IN (1,2)),
+        (b,'SlotB',9002,969,0,region.allow_b AND phase IN (2,3))
+      ) row_data(runner,nickname,ms,points,wins,show_row) WHERE show_row
+    )
+    SELECT jsonb_agg(jsonb_build_array(pos,runner,nickname,points,2,wins,0) ORDER BY pos)
+             FILTER (WHERE pos=1 OR runner=viewer.actor),
+           jsonb_agg(jsonb_build_array(pos,runner,nickname,ms,2,wins) ORDER BY pos)
+      INTO expected_elo,expected_local FROM visible;
+    SELECT jsonb_agg(jsonb_build_array(rank_position,user_id,username,rating,races_count,wins_count,upset_wins)
+                     ORDER BY rank_position) INTO elo
+      FROM public.list_beta_runnit_regional_elo(1,region.scope_name,region.country,region.city);
+    SELECT jsonb_agg(jsonb_build_array(rank_position,user_id,username,metric_value,races_count,wins_count)
+                     ORDER BY rank_position) INTO local_records
+      FROM public.list_beta_runnit_regional_records('times',60,100,region.scope_name,region.country,region.city);
+    IF elo IS DISTINCT FROM expected_elo OR local_records IS DISTINCT FROM expected_local
+    THEN RAISE EXCEPTION 'Regional 60 m or Elo mismatch in phase % for scope % and viewer %',
+      phase,region.scope_name,COALESCE(viewer.actor::text,'guest'); END IF;
+    IF region.scope_name='global' THEN
+     SELECT jsonb_agg(jsonb_build_array(rank_position,user_id,username,rating,races_count,wins_count,upset_wins)
+                      ORDER BY rank_position) INTO elo FROM public.list_beta_runnit_elo(1);
+     IF elo IS DISTINCT FROM expected_elo THEN RAISE EXCEPTION 'Global Elo mismatch in phase %',phase; END IF;
+    END IF;
+   END LOOP;
   END LOOP;
  END LOOP;
 END
 $ranking$;
 ROLLBACK;
+\echo [sprint-regions] global and regional Elo, own rank and 60 m visibility verified for two sessions and guest

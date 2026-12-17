@@ -52,6 +52,23 @@ BEGIN
 END
 $check$;
 SAVEPOINT drift;
+-- The fresh catalog must include the reader and its private implementation.
+REVOKE EXECUTE ON FUNCTION public.list_beta_runnit_regional_elo(integer,text,text,text) FROM anon;
+DO $elo$
+BEGIN
+ IF (SELECT distance_result_and_ranking_rpcs FROM transition_report) IS DISTINCT FROM false
+ THEN RAISE EXCEPTION 'Incomplete regional Elo access passed'; END IF;
+END
+$elo$;
+ROLLBACK TO drift;
+GRANT EXECUTE ON FUNCTION runnit_private.replay_beta_elo() TO authenticated;
+DO $elo$
+BEGIN
+ IF (SELECT distance_result_and_ranking_rpcs FROM transition_report) IS DISTINCT FROM false
+ THEN RAISE EXCEPTION 'Exposed private Elo calculation passed'; END IF;
+END
+$elo$;
+ROLLBACK TO drift;
 GRANT INSERT(start_at) ON public.duels TO authenticated;
 SELECT pg_temp.check_slot_report(false,false);
 ROLLBACK TO drift;

@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V394 · Freigabe und Abstand im gemeinsamen Replay · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V395 · Elo und regionale Wertungen für 60 m · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V394
+## Aktueller Prüfstand V395
+
+[Globale und regionale Elo-Wertung](fresh-database-rehearsal.md#v395--global-and-regional-elo-for-the-60-m-transition). Die archivierten Elo-Funktionen enthalten zwei weitere Distanzfilter. Auf RUNNIT-BETA stimmten am 17. Dezember um 19:54 UTC alle 18 Merkmale der erweiterten Eingangsprüfung mit dem alten Kontenstand überein. Das Upgrade wurde dort nicht ausgeführt. Deshalb bleiben 60-m-Duelle und Ranglisten auf dem bisherigen Dienst gesperrt. Lokal 2.581 Tests in 406 Dateien, TypeScript, beide Builds, 67 iOS-Projektprüfungen, 46 Python-Tests und zehn paketierte API-Tests bestanden.
+
+[V394](https://github.com/Tokioace/Runnit/commit/d7b270dfd9a1568b6c2a84b7bc404b05f7557c1b) bestand fünf GitHub-Prüfungen einschließlich der [unsignierten iOS-Vorbereitung 1.1 (1176)](https://github.com/Tokioace/Runnit/actions/runs/50142530538/job/154618395632). Im [Browser](street-qa.md#v395--wiederaufnahme-des-60-m-duells) war die eigene Bahn nach der Wiederaufnahme nicht mehr erreichbar.
+
+### V394
 
 [Unbestätigter Widerruf](duel-replay.md#v394--widerruf-bei-ausbleibender-antwort) und [Vorsprung im Vollbild](street-qa.md#v394--vorsprung-im-vollbild). Drei der neuen Regressionstests schlugen mit der früheren Logik fehl. Alle 14 Tests der Freigabeansicht bestehen nach der Änderung. Lokal 2.581 Tests in 406 Dateien, TypeScript, beide Builds, 67 iOS-Projektprüfungen, 44 Python-Tests und zehn paketierte API-Tests bestanden.
 

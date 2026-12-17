@@ -19,6 +19,9 @@ CONTRACT = (
     ('public.list_beta_runnit_records(text,integer,integer)', 'c67f56b6c99c6435b09023d1bce90788634eec9233f466e0502ebde7d799e3f2', 2),
     ('public.list_beta_runnit_regional_records(text,integer,integer,text,text,text)',
      '17b02217826acf2f7ff85132865f65d97bb4ddee50d9d4e24390533ccb7bd4d8', 2),
+    ('public.list_beta_runnit_elo(integer)', '3710b036d8867eb78f152c0867841691794d7476ecd8b0a73e87eee33c700b4f', 1),
+    ('public.list_beta_runnit_regional_elo(integer,text,text,text)',
+     '947fd2e935f72bdbbb87f50986cc4549815a6c3ea1beff4626530a0426477c1b', 1),
 )
 
 PREFLIGHT = """-- Review candidate only. Supply ONE explicit transaction and fail-fast execution.
@@ -84,7 +87,9 @@ BEGIN
     AND (SELECT count(*) FROM pg_proc other WHERE other.pronamespace=p.pronamespace AND other.proname=p.proname)=1
     AND NOT EXISTS(SELECT 1 FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.grantee=0);
    IF NOT FOUND OR encode(sha256(convert_to(src,'UTF8')),'hex') IS DISTINCT FROM entry.hash
-      OR has_function_privilege('anon',fn,'EXECUTE') IS DISTINCT FROM (entry.occurrences=2)
+      -- Both Elo readers and the private finish RPC contain one list.
+      -- Only the pinned public ranking readers may be called by guests.
+      OR has_function_privilege('anon',fn,'EXECUTE') IS DISTINCT FROM starts_with(entry.signature,'public.list_beta_')
       OR NOT has_function_privilege('authenticated',fn,'EXECUTE')
    THEN RAISE EXCEPTION 'Unexpected sprint RPC or grants: %',entry.signature; END IF;
    IF entry.occurrences=0 THEN CONTINUE; END IF;

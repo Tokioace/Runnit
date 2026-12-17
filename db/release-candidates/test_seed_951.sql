@@ -68,7 +68,19 @@ BEGIN
  IF p_distance_m IN (50,75,100) THEN RETURN; END IF;
  RAISE EXCEPTION 'Regional eligibility';
 END;
-$list_beta_runnit_regional_records$)
+$list_beta_runnit_regional_records$),
+ ('list_beta_runnit_elo',$list_beta_runnit_elo$
+BEGIN
+ IF 60 NOT IN (50,75,100) THEN RAISE EXCEPTION 'Elo eligibility'; END IF;
+ RETURN;
+END;
+$list_beta_runnit_elo$),
+ ('list_beta_runnit_regional_elo',$list_beta_runnit_regional_elo$
+BEGIN
+ IF 60 NOT IN (50,75,100) THEN RAISE EXCEPTION 'Regional Elo eligibility'; END IF;
+ RETURN;
+END;
+$list_beta_runnit_regional_elo$)
  ) AS fixture(name,body) LOOP
    SELECT replace(pg_get_functiondef(p.oid),p.prosrc,item.body) INTO STRICT ddl
    FROM pg_proc p WHERE p.pronamespace='public'::regnamespace AND p.proname=item.name;

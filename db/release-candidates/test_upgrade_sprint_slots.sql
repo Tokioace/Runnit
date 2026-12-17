@@ -1,5 +1,5 @@
 -- Disposable PostGIS after test_fresh_schema.sql. Never use hosted function
--- bodies or user data. The four RPCs in test_seed_951.sql are synthetic guard probes,
+-- bodies or user data. The six RPCs in test_seed_951.sql are synthetic guard probes,
 -- not implementations of ranking, performance validation or score storage.
 \set ON_ERROR_STOP on
 BEGIN ISOLATION LEVEL READ COMMITTED;
@@ -19,7 +19,8 @@ SELECT
  (SELECT jsonb_agg(to_jsonb(p) ORDER BY oid) FROM pg_proc p
   WHERE pronamespace IN ('public'::regnamespace,'runnit_session_private'::regnamespace)
   AND proname IN ('join_duel','ready_for_duel','submit_duel_result','list_beta_duel_leaderboard',
-  'list_beta_runnit_records','list_beta_runnit_regional_records','has_live_session','supports_sprint_60','can_enter_duel',
+  'list_beta_runnit_records','list_beta_runnit_regional_records','list_beta_runnit_elo','list_beta_runnit_regional_elo',
+  'has_live_session','supports_sprint_60','can_enter_duel',
   'runnit_duel_lifecycle_guard')) AS functions,
  (SELECT jsonb_agg(to_jsonb(t) ORDER BY oid) FROM pg_trigger t WHERE tgrelid='public.duels'::regclass) AS triggers,
  (SELECT jsonb_agg(to_jsonb(p) ORDER BY oid) FROM pg_policy p WHERE polrelid IN
@@ -70,6 +71,36 @@ SELECT pg_temp.expect_busy('matched',50);
 ROLLBACK TO SAVEPOINT active_probe;
 RELEASE SAVEPOINT active_probe;
 \echo [sprint-input] open 75 m and matched 50 m blocked under lock
+-- One distance list does not determine the RPC's access policy. Force
+-- each mismatch through the exact generator and reject any partial edits.
+CREATE FUNCTION pg_temp.expect_sprint_acl_refusal(signature text)
+RETURNS void LANGUAGE plpgsql AS $refusal$
+DECLARE prior jsonb;
+BEGIN
+ SELECT to_jsonb(s) INTO STRICT prior FROM sprint_snapshot s;
+ BEGIN
+  EXECUTE (SELECT candidate FROM sprint_refusal_sql);
+  RAISE EXCEPTION 'Upgrade accepted changed RPC privileges';
+ EXCEPTION WHEN raise_exception THEN
+  IF SQLERRM IS DISTINCT FROM 'Unexpected sprint RPC or grants: '||signature THEN RAISE; END IF;
+ END;
+ IF (SELECT to_jsonb(s) FROM sprint_snapshot s) IS DISTINCT FROM prior
+ OR coalesce(current_setting('runnit.sprint_upgrade_xid',true),'') IS DISTINCT FROM (SELECT previous_marker FROM sprint_caller)
+ THEN RAISE EXCEPTION 'Rejected ACL changed the fixture'; END IF;
+END
+$refusal$;
+SAVEPOINT check_elo_acl;
+REVOKE EXECUTE ON FUNCTION public.list_beta_runnit_elo(integer) FROM anon;
+SELECT pg_temp.expect_sprint_acl_refusal('public.list_beta_runnit_elo(integer)');
+ROLLBACK TO SAVEPOINT check_elo_acl;
+REVOKE EXECUTE ON FUNCTION public.list_beta_runnit_regional_elo(integer,text,text,text) FROM anon;
+SELECT pg_temp.expect_sprint_acl_refusal('public.list_beta_runnit_regional_elo(integer,text,text,text)');
+ROLLBACK TO SAVEPOINT check_elo_acl;
+GRANT EXECUTE ON FUNCTION public.submit_duel_result(uuid,integer,integer,double precision,double precision,double precision,double precision,jsonb) TO anon;
+SELECT pg_temp.expect_sprint_acl_refusal('public.submit_duel_result(uuid,integer,integer,double precision,double precision,double precision,double precision,jsonb)');
+ROLLBACK TO SAVEPOINT check_elo_acl;
+RELEASE SAVEPOINT check_elo_acl;
+\echo [sprint-elo-acl] two restricted readers and one exposed finish rejected
 SAVEPOINT before_upgrade;
 \ir upgrade_sprint_slots_fixture.sql
 DO $preserved$
@@ -336,6 +367,8 @@ BEGIN
  OR (SELECT results FROM public.get_duel_history_pairs(ARRAY[current_setting('test.history')::uuid]))
     IS DISTINCT FROM current_setting('test.previous_pair')::jsonb
  THEN RAISE EXCEPTION 'Existing pair changed during compatibility upgrade'; END IF;
+ PERFORM public.list_beta_runnit_elo(1);
+ PERFORM public.list_beta_runnit_regional_elo(1,'global',NULL,NULL);
  FOREACH distance IN ARRAY ARRAY[50,60,75,100] LOOP
   PERFORM public.list_beta_duel_leaderboard(distance);
   PERFORM public.list_beta_runnit_records('times',distance);

@@ -55,6 +55,28 @@ class SprintTransactionTest(unittest.TestCase):
                 with self.assertRaises(FileNotFoundError):
                     sprint.upgrade(fixture=True)
 
+    def test_single_distance_lists_do_not_imply_guest_access(self):
+        seed = (sprint.SOURCE / 'test_seed_951.sql').read_text()
+        fixture = (sprint.SOURCE / 'test_upgrade_sprint_slots.sql').read_text()
+        singles = {signature.split('(')[0]: signature
+                   for signature, _, count in sprint.CONTRACT if count == 1}
+        self.assertEqual(set(singles), {'public.submit_duel_result', 'public.list_beta_runnit_elo',
+                                       'public.list_beta_runnit_regional_elo'})
+        for name, signature in singles.items():
+            with self.subTest(signature=signature):
+                _, body, _ = seed.split('$' + name.split('.')[1] + '$')
+                self.assertEqual(body.count('(50,75,100)'), 1)
+                self.assertNotIn('(50, 75, 100)', body)
+                self.assertIn(f"SELECT pg_temp.expect_sprint_acl_refusal('{signature}');", fixture)
+                if name == 'public.submit_duel_result':
+                    self.assertIn(f'GRANT EXECUTE ON FUNCTION {signature} TO anon;', fixture)
+                else:
+                    self.assertIn(f'REVOKE EXECUTE ON FUNCTION {signature} FROM anon;', fixture)
+        for output in (sprint.upgrade(), sprint.upgrade(fixture=True)):
+            self.assertIn("has_function_privilege('anon',fn,'EXECUTE') IS DISTINCT FROM "
+                          "starts_with(entry.signature,'public.list_beta_')", output)
+            self.assertNotIn('expect_sprint_acl_refusal', output)
+
     def test_source_cannot_end_the_guard_early(self):
         with tempfile.TemporaryDirectory() as tmp:
             source = Path(tmp)
