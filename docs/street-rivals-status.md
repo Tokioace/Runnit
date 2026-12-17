@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V335 · Start bei Grafikausfall · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V336 · Armschwung beim Abdruck · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V335
+## Aktueller Prüfstand V336
+
+[Armschwung beim Abdruck](street-studio.md#v336--armschwung-beim-abdruck). [Zwei Momente mit beiden Modellen](review/v336-arms.webp) in der lokalen Simulation. 2.345 lokale Tests in 392 Dateien, 46 iOS-Projektprüfungen, zehn paketierte API-Tests im Prozess, TypeScript und beide Web-Builds bestanden. In der App noch auf dem iPhone zu prüfen.
+
+### V335
+
+Alle sechs GitHub-Prüfungen einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49977707289) bestanden. Die reguläre Kontowiederholung mit synthetischem 60-m-Lauf überstand den simulierten Grafikverlust und die Wiederherstellung.
 
 [Start bei Grafikausfall](street-studio.md#v335--start-bei-grafikausfall). Bei einer bestätigten Störung der 3D-Darstellung entfällt die verbleibende Wartezeit am Start. Der unabhängige Review hatte auch das erneute Anheben nach Rückkehr der Grafik bei pausiertem Start benannt. 2.341 lokale Tests in 392 Dateien, 46 iOS-Projektprüfungen, zehn paketierte API-Tests im Prozess, TypeScript und beide Web-Builds bestanden. Offene Abnahme auf dem Gerät samt Rückkehr aus dem Hintergrund.
 

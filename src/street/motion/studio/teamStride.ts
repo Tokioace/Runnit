@@ -199,8 +199,13 @@ export function teamStride(id:0|1,meters:number,total:number,palette:Float32Arra
   // The optional lead-in ends at set. Key push and acceleration to distance
   // so slowing, pausing and seeking never move an athlete off their trace.
   const setPose=ease(.06,.68,ready),drive=ease(0,.78,meters);
-  const armDrive=ease(0,.54,meters);
+  const armDrive=ease(.02,.62,meters);
+  // Let the shoulders travel over the fingertips until the hands clear
+  // the surface. The small counter-rotation acts on both segments.
+  const catchAngle=meters<.14?meters/(id?.6:.66)/rad*(1-ease(.012,.14,meters)):0;
   const run=ease(.47,1.46,meters),free=ease(0,.48,meters);
+  // Flex both elbows briefly as the hands release.
+  const lift=6*ease(0,.036,meters)*(1-ease(.035,.19,meters));
   const launch=1/(1+meters*.076)*(1-ease(10,32,meters));
   // Let the arms open before the chest dips. Both motions use remaining
   // distance only, without shifting the hips, feet or recorded finish.
@@ -209,6 +214,8 @@ export function teamStride(id:0|1,meters:number,total:number,palette:Float32Arra
   const phase=stridePhase(meters);
   const path=(id?.789:.813)+.065*(.5-.5*Math.cos((phase-.077)*Math.PI*4));
   const p=filmPose(phase,0,0);
+  // Flatten the extra elbow rotation as the arms pass the waist.
+  const swing=Math.cos((phase-.83)*Math.PI*2)**3;
   const twist=(p.near.shoulder-p.far.shoulder)*.0015*free;
   const hip:V=[0,r.hip[1],r.hip[2]];
   const root:V=[free*.012*Math.sin(phase*Math.PI*2),0,0];
@@ -217,8 +224,14 @@ export function teamStride(id:0|1,meters:number,total:number,palette:Float32Arra
     const hip=side(r.hip,s),knee=side(r.knee,s),ankle=side(r.ankle,s);
     const leg=run<1?startLeg(id,near,setPose,meters,drive,run,a):
       {pitch:a.hip,shin:a.knee,foot:a.foot};
-    const arm=mix((near?-41:105)*armDrive,a.shoulder,run);
-    const forearm=mix(mix(-3,near?-132:0,armDrive),a.elbow,run);
+    // Open the elbow on the backswing and bring the returning hand
+    // toward the cheek. Keep the first, longer push and finish distinct.
+    const stroke=.5+.5*s*swing;
+    const open=stroke*(1-sweep);
+    const high=(1-stroke)*(1-sweep);
+    const arm=mix((near?-54:104)*armDrive,a.shoulder-5*high,run);
+    const lower=a.elbow+(23+9*launch)*open-12*high;
+    const forearm=mix(mix(-3,near?-151:54,armDrive),lower,run);
     const start:V=[root[0]+hip[0],0,s*.14*twist*ease(.5,.91,meters)];
     const {pitch,shin,foot,thighRoll,calfRoll}=stance(id,phase,meters,s,start,path,leg);
     const thigh=hinge(hip,knee,pitch,thighRoll*free);
@@ -258,12 +271,16 @@ export function teamStride(id:0|1,meters:number,total:number,palette:Float32Arra
   set(2,axis(0,mix(.92,braid,drive)),tie,add(head,rotate(nod,sub(tie,r.neck))));
   // Clear the sides of the shorts only after releasing the start pose.
   const release=ease(.35,1.12,meters);
-  const spread=mix(.12+(id?.119:.091)*release,.38,sweep);
+  // Zoe needs a little more space between the fingers and the shorts.
+  const clearance=id?.058*ease(.15,.33,meters):0;
+  const spread=mix(.12+clearance+(id?.119:.091)*release,.38,sweep);
+  const offset=armPitch*(1-armDrive)+catchAngle;
   for(const {s,j,arm,forearm} of [near,far]){
     const shoulder=side(r.shoulder,s),elbow=side(r.elbow,s),wrist=side(r.wrist,s);
     const socket=track(shoulder);
-    const upperPitch=mix(arm+armPitch*(1-armDrive),65+.39*arm,sweep);
-    const lowerPitch=mix(forearm+armPitch*(1-armDrive),39+.40*forearm,sweep);
+    const upperPitch=mix(arm+offset+lift,65+.39*arm,sweep);
+    // Let the forearms trail the shoulders into the finish dip.
+    const lowerPitch=mix(forearm+offset-.8*lift,39+.40*forearm,.5*sweep*(1+sweep));
     const fold=-.035+.075*release-.31*ease(-35,-116,forearm);
     const upper=hinge(shoulder,elbow,upperPitch,s*spread);
     const lower=hinge(elbow,wrist,lowerPitch,s*mix(fold,.28,sweep));

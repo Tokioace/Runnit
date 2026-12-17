@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V335
+Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V336
 
 ## Jetzt einsteigen
 
@@ -16,6 +16,7 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritte. Die [Entwicklung V173 bis V259](docs/archive/agents-v173-v259.md) enthält die bisherigen Entscheidungen, Risiken und Nachweise. Die darin benannten Abnahmen gelten fort, soweit sie nicht inzwischen belegt oder durch eine neuere Entscheidung ersetzt sind.
 
+- V336 [Armschwung beim Abdruck](docs/street-studio.md#v336--armschwung-beim-abdruck). Im Browserarchiv replay-drive und replay-team gegen V335 vergleichen. Der [lokale Vergleich](docs/review/v336-arms.webp) zeigt den maximalen Rückschwung beim Antritt. V335 `63646e4b` bestand alle sechs Prüfungen einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49977707289) mit Grafikverlust und Wiederherstellung. Start, Abdruck, halbe Strecke und Ziel gesichtet. Geräteleistung und echte Unterbrechungen bleiben offen.
 - V335 [Start bei Grafikausfall](docs/street-studio.md#v335--start-bei-grafikausfall). Die Browserprüfung soll den Verlust und die Rückkehr des 3D-Kontexts bei pausiertem Tiefstart abdecken. V334 `5c9dfed7` mit sechs erfolgreichen Prüfungen einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49976534799). [Vorher und nachher](docs/review/v334-replay.webp) sowie die Bedienelemente bei 320 und 390 Pixeln gesichtet. Auf echten Geräten bleiben die Unterbrechungen zu prüfen.
 - V334 [Start in Zeitlupe](docs/street-studio.md#v334--start-in-zeitlupe). Im großen Replay von Zak und Zoe die Tasten Start und Ziel sowie den Wechsel auf die Ersatzfigur prüfen. V333 `8837aead` bestand alle sechs Prüfungen einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49974649829). Creator und Replay mit Sprint und Alpine sowie die Phasen vom Start bis zum Ziel gesichtet. Echte Geräteprüfung weiter offen.
 - V333 [Sportbrillen vom Creator bis ins Replay](docs/street-studio.md#v333--sportbrillen-vom-creator-bis-ins-replay). In der Browserprüfung team-colors und replay-team bei Zak mit Sprint und Zoe mit Alpine vergleichen. Ältere Clients können die zwei neuen Werte nicht aus einem Kontobackup laden. Die alten Werte 0 bis 5 bleiben unverändert. V332 `a92eb0e8` hat alle sechs Prüfungen bestanden, inklusive [Chromium und Galerieexport](https://github.com/Tokioace/Runnit/actions/runs/49972653260). Auswahlleiste und Kontostart gesichtet. Signierte Geräteabnahmen stehen aus.

@@ -20,6 +20,7 @@ function project(points,palette,center,contact){
     low=height
     if(contact){
       const dz=(a*c-d*w)*x+(d*c+a*w)*y-(a*a+d*d)*z+w*q(6)-c*q(7)+a*q(5)-d*q(4)
+      contact.x=x+scale*((a*d-c*w)*y+(a*c+d*w)*z-(d*d+c*c)*x+w*q(4)-a*q(7)+d*q(6)-c*q(5))
       contact.z=z+scale*dz
       contact.point=[x,y,z,i,j,t]
     }
@@ -71,6 +72,73 @@ for(const [id,name] of ['zak','zoe'].entries()){
         // The lowest point can move to the adjacent vertex on a fingertip.
         assert.ok(Math.abs(contact.z-initial.get(group))<.003)
       }
+    }
+  })
+
+  test(name+' releases the fingertips without sliding along the start line',()=>{
+    const palette=new Float32Array(104)
+    // Mirror the replay shader at the actual contact vertices. The hands
+    // are single-bone here, with fingers gradually curling into the palm.
+    function curled([x,y,z,i,j,t],m){
+      const side=Math.sign(x)
+      const kx=side*(id?.251:.296),ky=id?.754:.765
+      const u=Math.min(1,Math.max(0,(ky-y+.018)/.08))
+      const bend=side*.73*Math.min(1,m/.63)*u*u*(3-2*u)
+      const c=Math.cos(bend),s=Math.sin(bend)
+      return [kx+c*(x-kx)+s*(y-ky),ky-s*(x-kx)+c*(y-ky),z,i,j,t]
+    }
+    for(const group of hands){
+      const tip={}
+      const {center}=teamStride(id,0,100,palette)
+      project(group,palette,center,tip)
+      assert.ok(tip.point[1]<.79)
+      const path=[]
+      for(let mm=0;mm<=100;mm++){
+        const m=mm/1000
+        const frame=teamStride(id,m,100,palette)
+        const contact={}
+        const height=project([curled(tip.point,m)],palette,frame.center,contact)
+        assert.ok(height>-.001,'hand below surface at '+m)
+        if(height<=.001)assert.ok(Math.abs(contact.z+m-tip.z)<.002,'finger slip at '+m)
+        path.push(height)
+      }
+      assert.ok(path[25]>.003&&path[100]>.03,'hand release')
+    }
+  })
+
+  test(name+' extends the rear arm and drives the other hand toward the face',()=>{
+    const palette=new Float32Array(104)
+    // Bind-space landmarks in metres, tracked via the actual arm palette.
+    const arm=id?[[.176,1.286,-.007],[.211,1.035,-.033],[.231,.849,.023]]:
+      [[.211,1.321,-.012],[.256,1.032,-.011],[.274,.841,.069]]
+    function reach(side){
+      const [shoulder,elbow,wrist]=arm.map(([x,y,z],index)=>{
+        const joint=8*((side>0?6:11)+Number(index===2))
+        const contact={}
+        const height=project([[x*side,y,z,joint,joint,0]],palette,0,contact)
+        return {height,x:contact.x,z:contact.z}
+      })
+      return {lift:wrist.height-shoulder.height,sweep:elbow.z-wrist.z,lateral:side*wrist.x}
+    }
+    teamStride(id,.62,100,palette)
+    assert.ok(reach(-1).sweep>.13)
+    assert.ok(Math.abs(reach(1).lift)<.035)
+    // Guard the narrow passes identified in the separate triangle check.
+    // This wrist envelope is a regression check, not a collision solver.
+    if(id===1)for(const [m,side] of [[.41,-1],[43.64,1],[45.6,-1]]){
+      teamStride(id,m,100,palette)
+      assert.ok(reach(side).lateral>.24,'wrist too close to shorts at '+m)
+    }
+    for(const side of [-1,1]){
+      const cycle=[]
+      for(let i=0;i<96;i++){
+        teamStride(id,40+i*3.8/96,100,palette)
+        cycle.push(reach(side))
+      }
+      const back=Math.max(...cycle.map(p=>p.sweep))
+      const high=Math.max(...cycle.map(p=>p.lift))
+      assert.ok(back>.035&&back<.095,'backswing '+back)
+      assert.ok(high>-.03&&high<.035,'forward wrist '+high)
     }
   })
 
