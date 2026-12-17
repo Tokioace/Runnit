@@ -76,3 +76,24 @@ test('reuse within one phase is rejected while a later capture with identical re
  plan[1].report.recorded_at='2026-12-10T09:30:45.124Z';
  assert.equal(summarizeShortRhythmTrials(plan).groups[0].captured,2);
 });
+test('archived stopped Ghosts with a missing Web GO prefix cannot score either phase',()=>{
+ // Build 951 reports internal gaps only and has no rhythm_diagnostic block.
+ const plan=createShortRhythmPlan();
+ for(const [slot,delay] of [[0,250],[1,251],[8,2600],[9,null]]){
+  const report=capture();
+  for(const s of report.motion)s.t_ms+=delay;
+  if(delay===null)report.motion[0].t_ms=null;
+  Object.assign(plan[slot],{outcome:'captured',reference:{web:0,native:null},report});
+ }
+ const {results,groups}=summarizeShortRhythmTrials(plan);
+ assert.equal(results[0].web.paired,true);
+ for(const i of [1,8]){
+  const web=results[i].web;
+  assert.equal(web.baseline.status,'partial');assert.equal(web.candidate.status,'partial');
+  assert.equal(web.paired,false);assert.equal(web.baselineError,null);assert.equal(web.candidateError,null);
+ }
+ assert.equal(results[9].outcome,'failed-invalid-export');
+ assert.equal(groups[0].clocks.web.paired,1);assert.equal(groups[0].clocks.web.unevaluable,1);
+ assert.equal(groups[2].attempted,2);assert.equal(groups[2].clocks.web.unevaluable,2);
+ assert.equal(groups[2].clocks.web.candidateAbsoluteError,null);
+});

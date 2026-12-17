@@ -3,6 +3,7 @@ import { isRecordedDistance } from '../src/lib/sprintDistance.ts';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { replayRhythmPrefix } from '../src/lib/rhythmStream.ts';
+import { stoppedGhostGapCount } from '../src/lib/rhythmRaceDiagnostic.ts';
 import { MAX_RACE_MOTION_SAMPLES, motionWindowGapCount } from '../src/lib/motionGap.ts';
 import { validateNativeOrientationTrace } from './summarize-gps-field-trials.mjs';
 import { referenceMotion } from './rhythm-reference-orientation.mjs';
@@ -97,6 +98,11 @@ export function replayGhostRhythm(report,mode='v8',includeNativeMotionContext=fa
   const web=report.interrupted?unavailable(webOrigin,'explicit-interruption-without-boundaries'):
     report.diagnostics.motionTraceTruncated?unavailable(webOrigin,'truncated-trace'):
     localReplay(report.motion,report.elapsed_ms??report.motion.at(-1)?.t_ms??0,webOrigin,report.motion_gaps,mode);
+  if(report.run_state==='stopped'&&web.status!=='unavailable'){
+    web.gapCount=stoppedGhostGapCount(report.motion[0].t_ms,web.finishedAtOffsetMs,
+      web.sampleCount,web.gapCount,report.motion_gaps);
+    if(web.gapCount>0)web.status='partial';
+  }
   const trace=report.native_orientation_trace;
   const nativeOrigin='native_arm';
   let native=unavailable(nativeOrigin,report.native_diagnostic_pending===true?'pending':'not-exported');

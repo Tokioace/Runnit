@@ -1,6 +1,6 @@
 import type { RaceMotionSample } from './duelMotionEvidence.ts';
 import type { SprintMotionSample } from './sprintCadence.ts';
-import { motionCaptureTruncatedAt, MAX_RACE_MOTION_SAMPLES } from './motionGap.ts';
+import { motionCaptureTruncatedAt, motionWindowGapCount, MAX_RACE_MOTION_SAMPLES } from './motionGap.ts';
 import { replayRhythmPrefix, RHYTHM_STREAM_VERSION } from './rhythmStream.ts';
 
 type UnavailableReason = 'no-samples' | 'interrupted' | 'truncated' | 'invalid-or-capacity';
@@ -25,10 +25,19 @@ function unavailable(reason: UnavailableReason): LocalRhythmDiagnostic {
     sampleCount:null,gapCount:null,minFrequencyHz:null,maxFrequencyHz:null};
 }
 
+/** A stopped Ghost has a known Web GO but no measured stop timestamp.
+ * Build 951 reports only intersample gaps. Derive the leading edge from
+ * the validated prefix and keep any higher reported total, without adding
+ * the same gap twice or inferring silence after the last sample. */
+export function stoppedGhostGapCount(firstMs: number, lastMs: number, samples: number,
+  internal: number, reported: number): number {
+  return Math.max(reported,motionWindowGapCount(0,lastMs,firstMs,lastMs,samples,internal));
+}
+
 /** Aggregate-only local research evidence. Missing axes fail closed in the
  * canonical replay. A diagnostic failure must not block the original export. */
 export function summarizeCapturedRhythm(samples: readonly SprintMotionSample[], startMs: number,
-  finishMs: number, interrupted: boolean, truncated: boolean, reportedGaps: number): LocalRhythmDiagnostic {
+  finishMs: number, interrupted: boolean, truncated: boolean, reportedGaps: number, stoppedGhost=false): LocalRhythmDiagnostic {
   if(interrupted)return unavailable('interrupted');
   if(truncated)return unavailable('truncated');
   if(samples.length===0)return unavailable('no-samples');
@@ -43,7 +52,9 @@ export function summarizeCapturedRhythm(samples: readonly SprintMotionSample[], 
       max=max===null?e.frequencyHz:Math.max(max,e.frequencyHz);
       harmonics+=Number(e.harmonicSelected);
     }
-    const gaps=Math.max(reportedGaps,r.gapCount);
+    const gaps=stoppedGhost?
+      stoppedGhostGapCount(samples[0].timestampMs-startMs,finishMs-startMs,r.sampleCount,r.gapCount,reportedGaps):
+      Math.max(reportedGaps,r.gapCount);
     return {version:RHYTHM_STREAM_VERSION,diagnosticOnly:true,timeOrigin:'web_go',
       status:gaps>0?'partial':'observed-prefix',reason:null,candidateCount:r.candidateEvents.length,
       harmonicCandidateCount:harmonics,sampleCount:r.sampleCount,gapCount:gaps,
@@ -61,7 +72,7 @@ export function ghostRhythmDiagnostic(trace: readonly {t_ms:number;ax:number;ay:
   const cutoff=finishOffsetMs??trace[trace.length-1]?.t_ms??0;
   return summarizeCapturedRhythm(trace.map(s=>({timestampMs:s.t_ms,ax:s.ax,ay:s.ay,az:s.az,
     accelerationMagnitudeMps2:s.magnitude})),0,cutoff,interrupted,
-    motionCaptureTruncatedAt(firstOmittedMs,finishOffsetMs??Infinity),gaps);
+    motionCaptureTruncatedAt(firstOmittedMs,finishOffsetMs??Infinity),gaps,finishOffsetMs===null);
 }
 
 /** Strict allowlist for the optional local export field. Not ground truth. */

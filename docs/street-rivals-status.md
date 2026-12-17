@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V317 · Modellpaket und Handhaltung · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V318 · Gestoppte Ghost-Läufe · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V317
+## Aktueller Prüfstand V318
+
+[Fehlende IMU-Daten ab GO](ghost-native-acceptance.md) werden beim gestoppten Ghost auch im privaten Kurzversuch erkannt. Drei Fehlerproben vor der Änderung reproduziert. 2.289 Tests in 388 Dateien, 46 iOS-Projektprüfungen, zehn API-Tests im Prozess, TypeScript und beide Web-Builds lokal erfolgreich. [Creator-Galerie V315 und V317 in Chromium](review/v317-creator-gallery.webp) verglichen. In beiden Bildern dieselbe Kamera und Bildschirmgröße. Keine Gerätefreigabe.
+
+### V317
 
 [Zwei alte Körper aus den App-Paketen entfernt](athlete-models.md) und Abstand der Hände zu den Shorts in der Standpose geprüft. Die Entwicklungstests behalten ihre Vergleichsdaten. 2.286 lokale Tests in 388 Dateien, 46 iOS-Projektprüfungen, zehn API-Tests im Prozess, TypeScript, Street-Build und Offline-Webvorbereitung bestanden. In beiden lokalen Ausgaben sind alle verbliebenen Dateien bytegleich mit V316. Die zusätzlichen Aufnahmen von Sprint und Alpine liegen ab V317 als gallery-*-visor.png im Browserarchiv, da das Studioarchiv bei V316 die lokale Übertragungsgrenze von 32 MiB überschritt. Noch keine Geräte- oder TestFlight-Abnahme.
 
