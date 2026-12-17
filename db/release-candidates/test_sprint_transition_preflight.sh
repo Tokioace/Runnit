@@ -139,3 +139,8 @@ $races$;
 ROLLBACK;
 SQL
 } | docker exec -i "$db" psql -X -q -U postgres -d runnit_schema_test -v ON_ERROR_STOP=1
+
+# A successful ROLLBACK does not test the backup media. Exercise a separate
+# committed copy before the next test uses the unchanged schema database.
+[[ $(docker inspect --format '{{.HostConfig.NetworkMode}}' "$db") == none ]]
+docker exec "$db" bash /tmp/db/release-candidates/test_sprint_restore.sh

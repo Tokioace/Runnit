@@ -141,6 +141,15 @@ const duelKeys = new Set([
   'acceptedSamples','rejectedSamples','maxSpeedMps','finished','observationMs','crossingIntervalMs',
   'gpsObservationGapCount','gpsLongestObservationGapMs','finishTimingMethod','recoveryEpisodes'
 ]);
+// No runner IDs or timestamps are exported. All slots sharing an
+// indistinguishable report are ambiguous, regardless of key order or
+// separate external references. The pair comparison also checks across plans.
+export function repeatedDuelTrials(trials) {
+  const rows = trials.filter(row => row?.report);
+  return new Set(rows.filter((row,i) => rows.some((other,j) =>
+    i !== j && isDeepStrictEqual(row.report, other.report))));
+}
+
 function validateDuelReport(report, distance, referenceSeconds) {
   requireThat(report && typeof report === 'object' && !Array.isArray(report) &&
     Object.keys(report).every(k => duelKeys.has(k) || k === 'performance' || k === 'rhythm_diagnostic') && [...duelKeys].every(k => Object.hasOwn(report,k)) &&
@@ -152,6 +161,10 @@ function validateDuelReport(report, distance, referenceSeconds) {
   if (Object.hasOwn(report,'rhythm_diagnostic')) requireThat(isLocalRhythmDiagnostic(report.rhythm_diagnostic), 'Invalid rhythm diagnostic');
   const recovered = report.recoveryEpisodes > 0;
   const result = validateMeasurement(report, distance, recovered);
+  // Match duelReferenceReport's integer-ms / 1000 projection. Multiplying
+  // the exported seconds back by 1000 alone can leave a binary fraction.
+  requireThat(Math.round(report.durationSeconds * 1000) / 1000 === report.durationSeconds,
+    'Invalid duel millisecond precision');
   validateReference(referenceSeconds);
   return {...result, recovered, error: referenceSeconds === null ? null : report.durationSeconds-referenceSeconds, stopReason:'finish'};
 }
@@ -307,10 +320,12 @@ export function summarizeFieldTrials(trials, mode = 'browser', rhythmComparison 
   const withPerformance = (ghost || duel) && trials.some(t=>t && Object.hasOwn(t,'referencePerformance'));
   const seen = new Set();
   const ghostCaptures = new Map();
+  const repeated = duel ? repeatedDuelTrials(trials) : null;
   // Legacy manifests are evaluated separately, never pooled with 60 m.
   const archived = trials.some(trial => trial?.distanceMeters === 75);
   const planDistances = archived ? [50, 75, 100] : distances;
   const groups = planDistances.map(distance => ({distance,planned:0,attempted:0,notRun:0,
+    ...(duel ? {identicalReports:0} : {}),
     noExport:0,invalidExport:0,referencesWithoutReport:0,unfinished:0,finished:0,withoutReference:0,withObservationGap:0,
     interpolated:0,observedAfterGap:0,stopReasons:{},errors:[],gapErrors:[],continuousErrors:[],
     explicitRecoveries:0,recoveryErrors:[],noRecoveryErrors:[],
@@ -326,7 +341,13 @@ export function summarizeFieldTrials(trials, mode = 'browser', rhythmComparison 
     group.planned++;
     const referencePerformance=Object.hasOwn(trial,'referencePerformance')?trial.referencePerformance:null;
     if(referencePerformance!==null)validatePerformanceReference(referencePerformance);
-    if (['not-run','failed-no-export','failed-invalid-export'].includes(trial.outcome)) {
+    let result = null;
+    if (trial.outcome === 'report') {
+      result = ghost ? validateGhostReport(trial.report, group.distance, trial.referenceSeconds) :
+        duel ? validateDuelReport(trial.report, group.distance, trial.referenceSeconds) : validateReport(trial.report, group.distance);
+      if (ghost) checkGhostCapture(ghostCaptures, trial.report);
+    } else {
+      requireThat(['not-run','failed-no-export','failed-invalid-export'].includes(trial.outcome), 'Invalid trial outcome');
       // Invalid originals stay outside the manifest; explicitly account for
       // the attempt rather than silently accepting or repairing its report.
       requireThat(trial.report === null, 'Unexpected report for missing trial');
@@ -335,23 +356,23 @@ export function summarizeFieldTrials(trials, mode = 'browser', rhythmComparison 
         requireThat(!(ghost || duel) || trial.referenceSeconds===null,'Unexpected reference for unrun trial');
         requireThat(referencePerformance===null || performanceKeys.every(k=>referencePerformance[k]===null),'Unexpected performance reference for unrun trial');
         group.notRun++;
-      } else {
-        group.attempted++;
-        if(trial.outcome==='failed-no-export')group.noExport++;
-        else group.invalidExport++;
-        if((ghost || duel) && trial.referenceSeconds!==null)group.referencesWithoutReport++;
-        if(referencePerformance)for(const k of performanceKeys)if(referencePerformance[k]!==null)group.performance[k].provided++;
-        if(rhythmComparison&&referencePerformance?.steps!=null){
-          group.rhythm.provided++;group.rhythm.neither++;
-        }
+        continue;
+      }
+      if(trial.outcome==='failed-no-export')group.noExport++;
+      else group.invalidExport++;
+    }
+    group.attempted++;
+    // Validate even ambiguous exports, then keep the attempt and any
+    // independent references without attributing a finish to either slot.
+    if (!result || repeated?.has(trial)) {
+      if (result) group.identicalReports++;
+      if((ghost || duel) && trial.referenceSeconds!==null)group.referencesWithoutReport++;
+      if(referencePerformance)for(const k of performanceKeys)if(referencePerformance[k]!==null)group.performance[k].provided++;
+      if(rhythmComparison&&referencePerformance?.steps!=null){
+        group.rhythm.provided++;group.rhythm.neither++;
       }
       continue;
     }
-    requireThat(trial.outcome === 'report', 'Invalid trial outcome');
-    const result = ghost ? validateGhostReport(trial.report, group.distance, trial.referenceSeconds) :
-      duel ? validateDuelReport(trial.report, group.distance, trial.referenceSeconds) : validateReport(trial.report, group.distance);
-    if (ghost) checkGhostCapture(ghostCaptures, trial.report);
-    group.attempted++;
     if(referencePerformance){
       const errors=performanceErrors(trial.report,mode,referencePerformance,result);
       for(const k of performanceKeys){
@@ -441,7 +462,7 @@ export function summarizeFieldTrials(trials, mode = 'browser', rhythmComparison 
         rhythm:errorSummary(rhythm.pairedRhythm,'Steps'),
         pairedUnevaluableRate:g.attempted?(g.attempted-rhythm.pairedLegacy.length)/g.attempted:null
       }}:{}),
-      unconfirmedFinishRate:g.attempted ? (g.noExport+g.invalidExport+g.unfinished)/g.attempted : null,
+      unconfirmedFinishRate:g.attempted ? (g.attempted-g.finished)/g.attempted : null,
       unevaluableRate:g.attempted ? (g.attempted-errors.length)/g.attempted : null
     }))
   };

@@ -35,6 +35,26 @@ class SprintTransactionTest(unittest.TestCase):
                 positions = [body.index(text) for text in order]
                 self.assertEqual(positions, sorted(positions))
 
+    def test_restore_and_upgrade_use_the_same_isolated_seed(self):
+        seed = 'test_seed_951.sql'
+        for caller in ('test_upgrade_sprint_slots.sql', 'test_sprint_restore.sh'):
+            self.assertEqual((sprint.SOURCE / caller).read_text().count(r'\ir ' + seed), 1)
+        baseline = sprint.upgrade()
+        synthetic = sprint.upgrade(fixture=True)
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp)
+            for name in ('session_access_guard.sql', 'verify_installed_session_policies.sql', seed):
+                (source / name).write_bytes((sprint.SOURCE / name).read_bytes())
+            with patch.object(sprint, 'SOURCE', source):
+                body = (source / seed).read_text()
+                (source / seed).write_text(body.replace('$submit_duel_result$\nBEGIN', '$submit_duel_result$\n BEGIN'))
+                self.assertNotEqual(sprint.upgrade(fixture=True), synthetic)
+                self.assertEqual(sprint.upgrade(), baseline)
+                (source / seed).unlink()
+                self.assertEqual(sprint.upgrade(), baseline)
+                with self.assertRaises(FileNotFoundError):
+                    sprint.upgrade(fixture=True)
+
     def test_source_cannot_end_the_guard_early(self):
         with tempfile.TemporaryDirectory() as tmp:
             source = Path(tmp)

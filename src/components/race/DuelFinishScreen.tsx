@@ -10,7 +10,7 @@ import { sessionOwner } from '../../street/api';
 import DuelReceipt from '../../street/live/DuelReceipt';
 import AccountDuelFinish from './AccountDuelFinish';
 import { duelComparison, formatRaceSeconds } from '../../lib/raceTimeDisplay';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { createMeasurementLifetime } from '../../lib/measurementLifetime';
 import { exportRaceDiagnostic, diagnosticExportMessage } from '../../lib/ghostDiagnosticExport';
 import type { DuelReferenceReport } from '../../lib/duelGpsMeasurement';
@@ -21,7 +21,7 @@ import { playArcadeFinishSfx } from '../../lib/arcadeRaceAudio';
 
 import { determineDuelOutcome, validateDuelResultRows } from '../../lib/duelOutcome';
 import type { createDuelStartLatch } from '../../lib/duelStartLatch';
-import { createDuelFinishEvidence } from '../../lib/duelFinishEvidence';
+import { createDuelFinishEvidence, nextDuelReadFailure } from '../../lib/duelFinishEvidence';
 import { createFinishRefresh } from '../../lib/finishRefresh';
 import { subscribeVisibleRefresh } from '../../lib/visibleRefresh';
 import { withRequestDeadline } from '../../lib/requestDeadline';
@@ -84,7 +84,8 @@ export default function DuelFinishScreen({
   const [rows, setRows] = useState<DuelResultRow[]>([]);
   const [hostId, setHostId] = useState<string | null>(null);
   const [challengerId, setChallengerId] = useState<string | null>(null);
-  const [fetchError, setFetchError] = useState<string | null>(null);
+  const [readFailure, setFetchError] = useReducer(nextDuelReadFailure, null);
+  const fetchError = readFailure?.message;
   const [retryBusy, setRetryBusy] = useState(false);
   const [abortBusy, setAbortBusy] = useState(false);
   const streetFinish = import.meta.env.MODE === 'street' && !isDemo;
@@ -135,14 +136,14 @@ export default function DuelFinishScreen({
         .abortSignal(signal).eq('id', duelId).maybeSingle(), 15000, recoveryController.signal);
       if (!active) return;
       if (duelResponse.error) {
-        setFetchError('Rennstatus konnte nicht geladen werden. Die Anzeige versucht es erneut.');
+        setFetchError('Rennstatus konnte nicht geladen werden.');
         return;
       }
       const duel = duelResponse.data;
       // A mismatched response is a read failure, not confirmed access loss
       // or a terminal transition for the requested duel.
       if (duel && duel.id !== duelId) {
-        setFetchError('Rennstatus konnte nicht eindeutig bestätigt werden. Die Anzeige versucht es erneut.');
+        setFetchError('Rennstatus konnte nicht eindeutig bestätigt werden.');
         return;
       }
       if (!duel || (duel.host_user_id !== userId && duel.challenger_user_id !== userId)) {
@@ -159,7 +160,7 @@ export default function DuelFinishScreen({
       // Terminal server states are mutually exclusive. Retain the exact first
       // confirmed state on any contradictory read, including the other terminal state.
       if (terminalConfirmed && duel.status !== terminalConfirmed) {
-        setFetchError('Der Rennstatus ist widersprüchlich. Die Anzeige versucht es erneut.');
+        setFetchError('Der Rennstatus ist widersprüchlich.');
         return;
       }
       if (duel.status !== 'matched' && duel.status !== 'completed' && duel.status !== 'abandoned') {
@@ -200,20 +201,20 @@ export default function DuelFinishScreen({
       const resultsResponse = await getDuelResults(supabase, duelId, recoveryController.signal);
       if (!active) return;
       if (resultsResponse.error) {
-        setFetchError('Rennstatus konnte nicht geladen werden. Die Anzeige versucht es erneut.');
+        setFetchError('Rennstatus konnte nicht geladen werden.');
         return;
       }
       if (!Array.isArray(resultsResponse.data)) {
-        setFetchError('Rennergebnisse konnten nicht eindeutig geladen werden. Die Anzeige versucht es erneut.');
+        setFetchError('Rennergebnisse konnten nicht eindeutig geladen werden.');
         return;
       }
       // Do not replace a confirmed snapshot with contradictory participant rows.
       if (validateDuelResultRows(resultsResponse.data as DuelResultRow[], duel.host_user_id, duel.challenger_user_id) === null) {
-        setFetchError('Widersprüchliche Rennergebnisse. Die Anzeige versucht es erneut.');
+        setFetchError('Widersprüchliche Rennergebnisse.');
         return;
       }
       if (!evidence.acceptsTimes(resultsResponse.data)) {
-        setFetchError('Bereits bestätigte Zeiten fehlen oder weichen ab. Erneute Prüfung läuft.');
+        setFetchError('Bereits bestätigte Zeiten fehlen oder weichen ab.');
         return;
       }
       setHostId(duel.host_user_id);
@@ -226,7 +227,7 @@ export default function DuelFinishScreen({
       setRows(resultsResponse.data as DuelResultRow[]);
       setFetchError(null);
     }, () => {
-      if (active) setFetchError('Rennstatus konnte nicht geladen werden. Die Anzeige versucht es erneut.');
+      if (active) setFetchError('Rennstatus konnte nicht geladen werden.');
     });
     const refresh = request.refresh;
     refreshResults.current = request.refreshAndWait;
@@ -447,7 +448,8 @@ export default function DuelFinishScreen({
             </div>
             <div className="race-arcade-result-vs">VS</div>
             <div className={'race-arcade-result-runner ' + (outcome === 'lost' ? 'winner' : '')}>
-              <span>GEGNER · {regular && !other ? 'OFFEN' : displayRunnerName(other?.username)}</span>
+              <span>{awaitingResult && readFailure && !other ? 'GEGNER' :
+                <>GEGNER · {regular && !other ? 'OFFEN' : displayRunnerName(other?.username)}</>}</span>
               <strong>{pendingTimes?.rival ?? (regular ? displayTime(other?.time_ms).replace('.', ',') : displayTime(other?.time_ms))}</strong>
               <small>{outcome === 'lost' ? '1. PLATZ' : outcome === 'tie' ? 'GLEICHSTAND' : 'GEGNERZEIT'}</small>
             </div>
@@ -456,8 +458,13 @@ export default function DuelFinishScreen({
 
         {awaitingResult && (
           <div className="duel-status">
-            <p role="status">{awaitingVerdict ? 'Wir warten auf das Endergebnis.' : 'Die Zielzeit deines Gegners steht noch aus.'}
-              {' '}Die Anzeige aktualisiert sich automatisch.</p>
+            {readFailure ? <p role="alert">
+              Letzter bestätigter Stand. {readFailure.message}{' '}
+              {readFailure.repeated ? 'Tippe auf „Status prüfen“.' : 'Wir prüfen automatisch erneut.'}
+            </p> : <p role="status">
+              {awaitingVerdict ? 'Wir warten auf das Endergebnis.' : 'Die Zielzeit deines Gegners steht noch aus.'}
+              {' '}Die Anzeige aktualisiert sich automatisch.
+            </p>}
             <button ref={statusButton} type="button" disabled={checking || abortBusy || retryBusy} aria-busy={checking} onClick={checkStatus}>
               <RefreshCw size={17} aria-hidden/>{checking ? 'Prüfe Status …' : 'Status prüfen'}
             </button>
@@ -478,7 +485,9 @@ export default function DuelFinishScreen({
             {traceAtRisk ? 'Warte auf die Bestätigung deiner Laufspur.' : 'Du kannst zur Karte zurückkehren, ohne das Rennen abzubrechen.'}
           </p>
         )}
-        {(fetchError || resultDataError) && <p className="race-arcade-error" role="alert">{fetchError || resultDataError}</p>}
+        {!awaitingResult && (fetchError || resultDataError) && <p className="race-arcade-error" role="alert">
+          {fetchError || resultDataError}{fetchError && status !== 'unavailable' && ' Die Anzeige versucht es erneut.'}
+        </p>}
         {submissionError && !completed && !terminalWithoutResult && !ownTimeConfirmed &&
           status === 'matched' && !fetchError && !resultDataError && (
           <div className="race-arcade-result-retry">

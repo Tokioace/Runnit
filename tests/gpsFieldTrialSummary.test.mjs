@@ -362,6 +362,30 @@ test('duel reference support ending at the reported millisecond finish is not lo
  assert.equal(summarizeFieldTrials(trials,'duel').distances[0].performance.speedInterval.compared,1);
 });
 
+test('duel timing accepts exported milliseconds and preserves finer external references in both readers',()=>{
+ const a=createFieldTrialPlan('duel'),b=createFieldTrialPlan('duel');
+ const start=1700000000000;
+ let duel=createDuelGpsMeasurement(60,start,syntheticPoint(0,start));
+ for(let i=1;i<=10;i++){
+  const stamp=start+1001*i;
+  duel=advanceDuelGpsMeasurement(duel,syntheticPoint(i*7.5,stamp),stamp);
+ }
+ const exported=JSON.parse(JSON.stringify(duelReferenceReport(duel)));
+ assert.equal(exported.durationSeconds,8.008);
+ assert.ok(!Number.isInteger(exported.durationSeconds*1000));
+ attach(a[10],exported);a[10].referenceSeconds=8.0081;
+ attach(b[10],duelReport(60,8.008));b[10].referenceSeconds=8.0084;
+ assert.equal(summarizeFieldTrials(a,'duel').distances[1].meanSignedErrorSeconds,8.008-8.0081);
+ const pair=compareDuelTrials(a,b).distances[1].continuous;
+ assert.equal(pair.deviceTieOnly,1);
+ assert.equal(pair.maxAbsoluteGapErrorMs,0.3);
+ for(const durationSeconds of [8.0081,8.0079,0.0004]){
+  a[10].report.durationSeconds=durationSeconds;
+  assert.throws(()=>summarizeFieldTrials(a,'duel'),/millisecond precision/);
+  assert.throws(()=>compareDuelTrials(b,a),/millisecond precision/);
+ }
+});
+
 test('current browser peak diagnostic additions remain compatible with historical minimal reports',()=>{
  const trials=plan();
  const basic=finished(50);
@@ -877,4 +901,44 @@ test('copying a duel to another slot cannot inflate the number of timing compari
  assert.equal(compareDuelTrials(a,b).distances[0].continuous.reversed,2);
  b[0].report=structuredClone(a[1].report);
  assert.equal(compareDuelTrials(a,b).distances[0].identicalReports,2);
+});
+
+test('reordered copies are ambiguous in single and paired duel plans, even with separate references',()=>{
+ const a=createFieldTrialPlan('duel'),b=createFieldTrialPlan('duel');
+ const report={...performanceReport('duel'),rhythm_diagnostic:{
+  version:'v8-rhythm-diagnostic-v1',diagnosticOnly:true,timeOrigin:'web_go',
+  status:'observed-prefix',reason:null,candidateCount:30,harmonicCandidateCount:0,
+  sampleCount:100,gapCount:0,minFrequencyHz:1.5,maxFrequencyHz:1.5}};
+ const reverse=object=>Object.fromEntries(Object.entries(object).reverse());
+ const copy=reverse(report);
+ copy.performance=reverse(report.performance);
+ attach(a[0],report);
+ attach(a[1],copy);
+ attach(a[2],{...report,acceptedSamples:13}); // same time, distinct evidence
+ for(const i of [0,1,2]){
+  a[i].referenceSeconds=8+i;
+  a[i].referencePerformance=referencePerformance(28+i);
+  attach(b[i],duelReport(50,11+i));b[i].referenceSeconds=11+i;
+ }
+ const result=summarizeFieldTrials(a,'duel',true);
+ assert.deepEqual(result.coverage,{planned:30,attempted:3,timedWithReference:1,withoutTimingComparison:2,notRun:27});
+ const g=result.distances[0];
+ assert.deepEqual([g.identicalReports,g.invalidExport,g.referencesWithoutReport],[2,0,2]);
+ assert.deepEqual([g.finished,g.interpolated,g.stopReasons.finish,g.meanAbsoluteErrorSeconds],[1,1,1,0]);
+ assert.equal(g.unconfirmedFinishRate,2/3);
+ assert.equal(g.unevaluableRate,2/3);
+ for(const metric of Object.values(g.performance)){
+  assert.equal(metric.providedReferences,3);
+  assert.equal(metric.compared,1);
+ }
+ assert.equal(g.rhythmComparison.paired,1);
+ assert.equal(g.rhythmComparison.neither,2);
+ const pairs=compareDuelTrials(a,b).distances[0];
+ assert.equal(pairs.identicalReports,2);
+ assert.equal(pairs.continuous.compared,1);
+ assert.deepEqual(summarizeFieldTrials(a.reverse(),'duel',true),result);
+ // A duplicate must still pass every validation check.
+ report.unexpected=copy.unexpected=true;
+ assert.throws(()=>summarizeFieldTrials(a,'duel'),/Incompatible duel/);
+ assert.throws(()=>compareDuelTrials(a,b),/Incompatible duel/);
 });

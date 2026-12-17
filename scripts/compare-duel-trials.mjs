@@ -2,8 +2,7 @@
 // establish a shared start, two distinct devices or independent timing.
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { isDeepStrictEqual } from 'node:util';
-import { summarizeFieldTrials } from './summarize-gps-field-trials.mjs';
+import { repeatedDuelTrials, summarizeFieldTrials } from './summarize-gps-field-trials.mjs';
 
 function series() {
   return {sameOrder:0, reversed:0, bothTied:0, deviceTieOnly:0, referenceTieOnly:0, errors:[]};
@@ -38,12 +37,7 @@ export function compareDuelTrials(first, second) {
   const right = summarizeFieldTrials(second,'duel');
   if (left.distanceSet !== right.distanceSet || first.length !== second.length)
     throw Error('Incompatible plans');
-  // The diagnostics deliberately carry no permanent runner identifier.
-  // Flag all uses of an indistinguishable export, including copied rows
-  // on the same phone or in a different slot on the other phone.
-  const reports = [...first,...second].filter(row=>row.report);
-  const repeated = new Set(reports.filter((row,i)=>reports.some((other,j)=>
-    i!==j && isDeepStrictEqual(row.report,other.report))));
+  const repeated = repeatedDuelTrials([...first,...second]);
   const bySlot = new Map(second.map(row=>[row.id,row]));
   const distances = left.distances.map(({distance,planned})=>{
     const counts = {notRun:0,oneSideOnly:0,incompleteReports:0,identicalReports:0,missingReference:0};

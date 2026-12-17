@@ -3,6 +3,13 @@ import { isRecordedDistance } from './sprintDistance.ts';
 type Race = {host_user_id:unknown; challenger_user_id:unknown; target_distance_m:unknown};
 type Time = {user_id:string; time_ms:number};
 
+type ReadFailure = {message:string; repeated:boolean} | null;
+
+// Count completed reads, not timer ticks or concurrent requests for a refresh.
+export function nextDuelReadFailure(previous:ReadFailure, message:string|null):ReadFailure {
+  return message === null ? null : {message, repeated:previous !== null};
+}
+
 // One instance per mounted duel and authenticated runner. A later read may
 // add a finisher, but it must include every time already confirmed. Never
 // manufacture a two-player result by joining separate partial reads.

@@ -1361,3 +1361,11 @@ Alle sechs Prüfungen auf `b5d715d9` bestanden. Im [Browserlauf](https://github.
 ## V379 · Profil auf kurzen Bildschirmen
 
 Bei 320 × 568 und normaler Schrift ein Konto mit zwei letzten Läufen laden. Einmal dieselbe Distanz mit 23 ms Zeitunterschied und Formdiagramm prüfen, einmal unterschiedliche Distanzen ohne Diagramm. Vor jedem Scrollen müssen Rekord, Creator, letzte Rennen, Schnellzugriffe und die Profiloptionen mit Coach und Sound, Tutorial und Intro oberhalb der Navigation erreichbar sein. An beiden Rändern der mindestens 44 × 44 Pixel großen Tasten die Berührungsziele kontrollieren. Die Kontoeinstellungen darunter bleiben durch Scrollen erreichbar. Große Schrift und lange Namen dürfen den Inhalt weiterhin verlängern.
+
+Alle sechs Prüfungen auf `adc3e1e2` bestanden. Im [Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/50099326858) waren in beiden Varianten alle geprüften Touchflächen vor dem Scrollen erreichbar. Im [Profilvergleich](review/v379-profil.webp) zeigen die unteren Aufnahmen bei 320 × 568 den vollständigen Zugang zu Coach und Sound, Tutorial und Intro. Das [iOS-Projekt 1.1 (1161)](https://github.com/Tokioace/Runnit/actions/runs/50099326973) wurde aus dem temporären Merge `a98486bf` vorbereitet. Kein signiertes Archiv und kein Upload.
+
+## V380 · Verbindung nach dem Zieleinlauf
+
+Eine vorhandene eigene Duellzeit von 8,21 s bestätigen und die nächste Abfrage der Ergebnisse scheitern lassen. Die eigene Zeit muss lesbar bleiben. Jetzt ist unklar, ob die zweite Zeit inzwischen eingetroffen ist. Deshalb darf der Bildschirm den zuletzt bestätigten Stand zeigen, aber keine aktuelle Aussage über eine fehlende Gegenzeit treffen. Den nächsten Abruf ohne Antippen abwarten. Bei erneutem Fehler die manuelle Statusprüfung anbieten. Das automatische Aktualisieren bei sichtbarer Seite bleibt erhalten. Bei erfolgreichem Lesen muss die Warnung verschwinden. Solange das Paar und der Abschluss nicht bestätigt sind, darf keine Platzierung erscheinen.
+
+Die [Wiederherstellungsprobe](fresh-database-rehearsal.md#v380--restoring-the-synthetic-951-account-history) und die [Auswertung der privaten Versuche](duel-two-device-recovery-matrix.md#v380--mehrfach-verwendete-berichte) decken unterschiedliche Risiken ab. Sie liefern keine echten Referenzläufe.

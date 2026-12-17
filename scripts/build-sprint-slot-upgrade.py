@@ -123,7 +123,7 @@ def upgrade(*, fixture=False):
     signatures = []
     for signature, digest, count in CONTRACT:
         if fixture and count:
-            test = (SOURCE / 'test_upgrade_sprint_slots.sql').read_text(encoding='utf-8')
+            test = (SOURCE / 'test_seed_951.sql').read_text(encoding='utf-8')
             tag = '$' + signature.split('(')[0].split('.')[1] + '$'
             if test.count(tag) != 2:
                 raise ValueError(f'Synthetic RPC body missing: {signature}')

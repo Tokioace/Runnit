@@ -1,5 +1,5 @@
 import {displayRunnerName as display} from '../src/lib/displayRunnerName.ts';
-import {createDuelFinishEvidence} from '../src/lib/duelFinishEvidence.ts';
+import {createDuelFinishEvidence,nextDuelReadFailure} from '../src/lib/duelFinishEvidence.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -333,15 +333,39 @@ function finishHarness(target=60) {
  const block=source.slice(start,end).replace('const request = createFinishRefresh(async () => {','return async () => {').replaceAll(' as DuelResultRow[]','')+'};';
  const createRead=new Function('supabase','duelId','userId','getDuelResults','withRequestDeadline','validateDuelResultRows','setRows','setHostId','setChallengerId','setStatus','setFetchError','setConfirmedTarget','createDuelFinishEvidence','targetDistanceM','matchesStartedRace','let active = true;'+block);
  const state={duel:{id:'duel',host_user_id:'host',challenger_user_id:'rival',status:'matched',target_distance_m:target},
-   status:'loading',error:null,shown:[],reads:0,results:[]};
+   status:'loading',error:null,readFailure:null,shown:[],reads:0,results:[]};
  const supabase={from:()=>({select:()=>({abortSignal:()=>({eq:()=>({maybeSingle:async()=>({data:state.duel,error:null})})})})})};
  state.read=createRead(supabase,'duel','host',async()=>{
    state.reads++;
    return state.rpc ? state.rpc() : {data:state.results,error:null};
  },fn=>fn(new AbortController().signal),validateDuelResultRows,x=>{state.shown=x;},x=>{state.host=x;},x=>{state.rival=x;},
-   x=>{state.status=x;},x=>{state.error=x;},x=>{state.distance=x;},createDuelFinishEvidence,target,()=>true);
+   x=>{state.status=x;},x=>{state.error=x;state.readFailure=nextDuelReadFailure(state.readFailure,x);},
+   x=>{state.distance=x;},createDuelFinishEvidence,target,()=>true);
  return state;
 }
+
+test('waiting for an opponent or a verdict keeps the last snapshot until a valid refresh',async()=>{
+ const pair=[{user_id:'host',time_ms:8214},{user_id:'rival',time_ms:8213}];
+ for(const rows of [pair.slice(0,1),pair]){
+  const s=finishHarness();
+  s.results=rows;await s.read();
+  assert.equal(s.readFailure,null);
+  s.rpc=async()=>({error:{message:'unavailable'}});
+  await s.read();
+  assert.equal(s.readFailure.repeated,false);
+  assert.match(s.readFailure.message,/Rennstatus konnte nicht geladen werden/);
+  assert.deepEqual(s.shown,rows);
+  // A contradictory response is another failure, not a recovery.
+  s.rpc=undefined;s.results=[];await s.read();
+  assert.equal(s.readFailure.repeated,true);
+  assert.match(s.readFailure.message,/bestätigte Zeiten fehlen/);
+  assert.deepEqual(s.shown,rows);assert.equal(s.status,'matched');
+  s.results=pair;await s.read();
+  assert.equal(s.readFailure,null);assert.deepEqual(s.shown,pair);
+  s.results=null;await s.read();
+  assert.equal(s.readFailure.repeated,false);
+ }
+});
 
 test('a matched pair cannot become a win on a mismatched completion or a stalled final read',async()=>{
  const rows=[{user_id:'host',time_ms:9000},{user_id:'rival',time_ms:10000}];

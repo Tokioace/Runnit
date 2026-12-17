@@ -116,3 +116,11 @@ For the disposable fixture, run `python3 -B scripts/test_sprint_slot_input.py` a
 ### V369 · Unresolved races during the legacy transition
 
 The separately run inventory can go stale. After acquiring the exclusive table locks the generated candidate now refuses a filtered view of duels and any nonterminal or unknown state. The disposable fixture inserts an open archival-distance lobby and a matched 50 m race in separate savepoints after the input check. Each execution must return SQLSTATE `RN951` and leave the fixture snapshot and transaction marker unchanged. The fixture then rolls back its own inserts and continues the existing preservation test. No test creates a lobby on a hosted project. The maintenance window, write stop and recovery proof are still required.
+
+## V380 · Restoring the synthetic 951 account history
+
+The existing networkless PostGIS job runs `test_sprint_restore.sh` after the transition preflight has rolled back. It creates a separate copy of the empty rehearsal database. Both the upgrade probe and the restore probe load `test_seed_951.sql`. Only the disposable copy commits the synthetic accounts and their history. The generated upgrade SQL remains separate.
+
+The test streams a custom-format dump into a second database created from template0 in the same PostgreSQL 17 cluster. It compares the ordered account, session, profile, training, goal, duel and result rows, RLS flags, policies, table grants and column grants before and after the restore. It also checks the Realtime publication, private training visibility, two results one millisecond apart and rejection of an account paired with the other runner's session. Both databases disappear with the job container. Neither the dump nor the rows are published.
+
+The cluster already has the simulated database roles and PostGIS binaries. This test does not exercise disaster recovery of a hosted project, real Auth credentials, Keychain, storage objects or recovery to a different cluster. The backup, recovery and maintenance requirements for the hosted project remain open.

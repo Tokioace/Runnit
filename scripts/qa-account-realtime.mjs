@@ -28,8 +28,8 @@ const topic='realtime:duels-realtime'
 const changes={event:'*',schema:'public',table:'duels'}
 const errors=[],reads=[],joins=[]
 let confirmedFinish
-let opponentMs,resultsOffline=false
-const holdResults=Promise.withResolvers()
+let opponentMs,resultsOffline=false,failedReads=0
+const holdResults=Promise.withResolvers(),holdRepeat=Promise.withResolvers()
 const tie=process.env.STREET_QA_DUEL_TIE==='1'
 const admission=Promise.withResolvers(),terminal=Promise.withResolvers(),manual=Promise.withResolvers()
 let phase='initial'
@@ -112,7 +112,8 @@ async function respond(route){
     if(phase==='list-unavailable'&&path==='/rest/v1/rpc/get_duel_results'){
       assert.deepEqual(req.postDataJSON(),{p_duel_id:duel.id})
       if(resultsOffline){
-        await holdResults.promise
+        failedReads++
+        await (failedReads===1?holdResults:holdRepeat).promise
         return route.fulfill({status:503,json:{message:'Results unavailable'}})
       }
       return send([
@@ -364,14 +365,25 @@ try{
     await refresh.click()
     assert.ok(await abort.isDisabled())
     holdResults.resolve()
-    await waiting.getByRole('alert').waitFor()
+    const stale=waiting.getByRole('alert')
+    await stale.filter({hasText:'Wir prüfen automatisch erneut.'}).waitFor()
+    assert.match(await stale.innerText(),/Letzter bestätigter Stand/)
+    assert.doesNotMatch(await waiting.innerText(),/steht noch aus|GEGNER · OFFEN/i)
     await waiting.getByText('Deine Zeit ist gespeichert',{exact:true}).waitFor()
     assert.deepEqual(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key),pending)
     assert.equal(await active(),otherDuel)
     assert.equal(await waiting.locator('.st-result,.winner').count(),0)
+    // Let the visible result screen poll on its own, without a click or reconnect.
+    await until(()=>failedReads>=2,'automatic result check after the first failed read')
+    holdRepeat.resolve()
+    await stale.filter({hasText:'Tippe auf „Status prüfen“.'}).waitFor()
+    assert.doesNotMatch(await waiting.innerText(),/automatisch|steht noch aus/i)
+    assert.deepEqual(await times.allTextContents(),['8,21s','—'])
+    await capture('finish-stale')
     resultsOffline=false
     await refresh.click()
-    await waiting.getByRole('alert').waitFor({state:'detached'})
+    await stale.waitFor({state:'detached'})
+    await waiting.getByRole('status').filter({hasText:'steht noch aus'}).waitFor()
     // A second time retires the closed abort action too. Only transfer
     // keyboard focus if it was still on that action at removal.
     for(const keepFocus of [false,true]){
