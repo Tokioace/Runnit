@@ -5,8 +5,9 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ChartNoAxesColumn, ChevronsRight, RotateCcw, Route, Trophy, Zap, SkipForward, Volume2, VolumeX } from 'lucide-react';
 import { raceSoundAllowed, sharedRaceAudioContext } from '../../lib/arcadeRaceAudio';
 import { getMusicPreferences, setMusicPreferences } from '../../lib/backgroundMusic';
-import Sprinter, { animateSprinter, type Rig } from './Sprinter';
-import { getLook, writePref, type Identity, type Look } from './settings';
+import type {TrackAthlete} from './studio/teamStadium';
+import {openSavedAthlete} from './studio/savedAthlete';
+import { profileLook, matchesArt, writePref, type Identity, type Look } from './settings';
 import { openTrack } from './introTrack';
 import { openingTrack, prepareFans, entrance } from './openingAudio'
 import { hearCut, hearLogo } from './introSound';
@@ -68,29 +69,54 @@ function Monogram(){
 }
 
 function Sprint({shot,look,visible,elapsed}:{
-  shot:number;look:Look;visible:boolean;elapsed:React.MutableRefObject<number>;
+  shot:number;look:Look|undefined;visible:boolean;elapsed:React.MutableRefObject<number>;
 }) {
   const stage=useRef<HTMLDivElement>(null);
   const surface=useRef<HTMLCanvasElement>(null);
   const track=useRef<ReturnType<typeof openTrack>>(null);
-  const [backup,fallback]=useState(false);
-  // Prepare the track while the camera is on the starting line. No simulation
-  // is running at this point. Device motion and the race clock are not involved.
+  const athlete=useRef<TrackAthlete>();
+  const [armed,setArmed]=useState(false);
+  const [backup,fallback]=useState(true);
+  // The film retains its edit points. The athlete comes from the same
+  // profile as the race. Keep the original scenic plate until a real draw.
   useEffect(()=>{
     const canvas=surface.current;
-    if(!canvas)return;
-    const lost=()=>fallback(true);
+    if(!canvas||!look)return;
+    let request:AbortController|undefined;
+    function stop(){
+      request?.abort()
+      athlete.current?.close()
+      athlete.current=undefined
+      track.current?.close()
+      track.current=null
+      setArmed(false)
+      fallback(true)
+    }
+    function lost(event:Event){event.preventDefault();stop()}
+    function prepare(){
+      stop()
+      const active=new AbortController()
+      request=active
+      try{track.current=openTrack(canvas,look)}catch{return}
+      if(!track.current)return
+      void openSavedAthlete(canvas,look,active).then(runner=>{
+        if(active.signal.aborted){runner?.close();return}
+        if(!runner)return
+        athlete.current=runner
+        setArmed(true)
+      }).catch(()=>{if(!active.signal.aborted)stop()})
+    }
     canvas.addEventListener('webglcontextlost',lost);
-    try { track.current=openTrack(canvas,look); } catch { track.current=null; }
-    if(!track.current)fallback(true);
+    canvas.addEventListener('webglcontextrestored',prepare);
+    prepare()
     return ()=>{
       canvas.removeEventListener('webglcontextlost',lost);
-      track.current?.close();
-      track.current=null;
+      canvas.removeEventListener('webglcontextrestored',prepare);
+      stop()
     };
   },[look]);
   useEffect(()=>{
-    if(!visible||shot===4||(backup&&shot!==3))return;
+    if(!visible||shot===4||!armed)return;
     const start=performance.now()-elapsed.current;
     const canvas=surface.current,scene=stage.current;
     if(!scene||!canvas)return;
@@ -102,7 +128,6 @@ function Sprint({shot,look,visible,elapsed}:{
     const observer=typeof ResizeObserver==='undefined'?null:new ResizeObserver(resize);
     observer?.observe(scene);
     window.addEventListener('resize',resize);
-    const rigs=scene.querySelectorAll<Rig>('.stride');
     let frame=0,lastPaint=-Infinity;
     const paint=(now:number)=>{
       // A frame may already be queued when React removes this shot. Stop
@@ -113,7 +138,7 @@ function Sprint({shot,look,visible,elapsed}:{
       // between the start, aerial finish and the silhouettes in the flash.
       if(shot===5&&t>1.17)return;
       if((shot!==2||t>=1.49)&&now-lastPaint>=1000/30-1){
-        if(!backup){
+        if(athlete.current&&track.current){
           if(resizePending){
             const {clientWidth:w,clientHeight:h}=scene;
             const scale=Math.min(1.6,window.devicePixelRatio||1,940/h,1320/w);
@@ -122,9 +147,11 @@ function Sprint({shot,look,visible,elapsed}:{
             if(canvas.height!==height)canvas.height=height;
             resizePending=false;
           }
-          track.current?.paint(shot,t);
+          try{track.current.paint(shot,t,undefined,athlete.current)}
+          catch{fallback(true);return}
+          fallback(!athlete.current.live)
+          if(!athlete.current.live)return
         }
-        else rigs.forEach((rig,n)=>animateSprinter(rig,t/[.49,.51,.5][n]+[.09,.62,.22][n],0,Math.max(0,1-t*.7)));
         lastPaint=now;
       }
       frame=requestAnimationFrame(paint);
@@ -136,14 +163,10 @@ function Sprint({shot,look,visible,elapsed}:{
       observer?.disconnect();
       window.removeEventListener('resize',resize);
     };
-  },[shot,visible,backup,elapsed]);
+  },[shot,visible,armed,elapsed]);
   return <div className="run-camera" ref={stage} data-fallback={backup}>
     <div className="run-coast" />
-    <canvas ref={surface}/>
-    {backup && <div className="run-shadowplay">
-      {(['Zak','Zoe',look] as const).map((athlete,n)=>
-        <div key={n}><Sprinter athlete={athlete}/></div>)}
-    </div>}
+    <canvas ref={surface} style={{visibility:backup?'hidden':'visible'}}/>
     <div className="run-streaks"/>
     <div className="run-streaks run-near"/>
     <div className="run-sun"/>
@@ -178,7 +201,22 @@ export default function Intro({ userId }: Identity) {
   const elapsed = useRef(0);
   const started = useRef(0);
   const [blocked, setBlocked] = useState(false);
-  const look = useMemo(() => getLook(userId), [userId]);
+  const [look,wear]=useState(()=>profileLook(userId));
+  useEffect(()=>{
+    const sync=()=>{
+      const next=profileLook(userId)
+      wear(current=>current&&matchesArt(current,next,null)?current:next)
+    }
+    sync()
+    window.addEventListener('runnit:outfit',sync)
+    window.addEventListener('storage',sync)
+    window.addEventListener('pageshow',sync)
+    return ()=>{
+      window.removeEventListener('runnit:outfit',sync)
+      window.removeEventListener('storage',sync)
+      window.removeEventListener('pageshow',sync)
+    }
+  },[userId])
   useEffect(() => {
     if(!cityMode)writePref(undefined, 'intro', 'seen');
     const onVisibility = () => show(!document.hidden);

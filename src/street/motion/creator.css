@@ -718,3 +718,12 @@
 
 .run-atelier .kit-pose {flex-direction:column;gap:0;font:italic 780 .76rem/1 var(--aero-font)}
 .run-atelier .kit-pose[aria-pressed=true] {background:var(--aero-lime);color:#031e3f}
+
+.kit-recover {
+  min-height:100dvh;display:grid;place-items:center;padding:calc(env(safe-area-inset-top) + 20px) 18px 110px;
+  color:white;background:linear-gradient(#00203880,#031938de),#031938 url('/street/locker.webp') center/cover
+}
+.kit-recover section {display:grid;gap:14px;max-width:360px;padding:22px}
+.kit-recover h1 {margin:0;font:italic 900 1.4rem var(--aero-font);text-transform:uppercase}
+.kit-recover p {margin:0;line-height:1.42}
+.kit-recover :is(button,a) {min-height:48px;display:flex;align-items:center;justify-content:center}

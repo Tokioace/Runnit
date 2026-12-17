@@ -13,7 +13,7 @@ type Props={
   model:ReplayStart
   ready:number
   expanded:boolean
-  outfit:Look
+  outfit:Look|undefined
   rivalLook?:Look
   distance:number
   goTo:(m:number)=>void
@@ -27,7 +27,7 @@ type Props={
 }
 
 const number=(n:number)=>n.toFixed(1).replace('.',',')
-function Athlete({assets,model,ready,expanded,outfit,distance,m,position}:Pick<Props,'model'|'ready'|'expanded'|'outfit'|'distance'>&{assets:PairAssets,m:number,position:number}){
+function Athlete({assets,model,ready,expanded,outfit,distance,m,position}:Pick<Props,'model'|'ready'|'expanded'|'distance'>&{outfit:Look,assets:PairAssets,m:number,position:number}){
   const canvas=useRef<HTMLCanvasElement>(null)
   return <div className="st-pacer" aria-hidden style={{transform:'translateX('+100*position+'%)'}}>
     <ReplayRunner compact={!expanded} pair={assets} model={model} canvas={canvas} look={outfit} ready={ready} m={m} distance={distance}/>
@@ -36,7 +36,7 @@ function Athlete({assets,model,ready,expanded,outfit,distance,m,position}:Pick<P
 
 // Never infer a competitor's appearance from the viewer's body or palette.
 // A private trace shows only a position marker.
-export function replayRival(mode:Props['mode'],outfit:Look,shared?:Look){
+export function replayRival(mode:Props['mode'],outfit:Look|undefined,shared?:Look){
   return mode==='ghost'?outfit:shared
 }
 
@@ -77,6 +77,7 @@ export default function PairLane({model,ready,expanded,outfit,rivalLook:shared,d
       const chase=frame.closing===lane.side
       const trend=frame.gaining===lane.side
       const mine=lane.side==='own'
+      const look=mine?outfit:rivalLook
       const hint=chase?(mine?'Holst auf':'Holt auf'):trend?(mine?'Legst zu':'Legt zu'):''
       const extra=trend&&chase?(mine?' und legst zu':' und legt zu'):''
       const pace=lane.speed!==null?'Ø '+number(lane.speed)+' m/s':''
@@ -104,9 +105,9 @@ export default function PairLane({model,ready,expanded,outfit,rivalLook:shared,d
         <div className="st-pair-track">
           {frame.finishRemainingM!==null&&<i className="st-pair-line" aria-hidden
             style={{transform:'translateX('+100*finishX+'%)'}}/>}
-          {!mine&&!rivalLook?<div className="st-pacer" aria-hidden style={{transform:'translateX('+100*lane.position+'%)'}}>
+          {!look?<div className="st-pacer" aria-hidden style={{transform:'translateX('+100*lane.position+'%)'}}>
             <span className="st-profile-marker"/>
-          </div>:<Athlete assets={assets} model={model} {...{ready,expanded,distance}} outfit={mine?outfit:rivalLook!} m={poseM} position={lane.position}/>}
+          </div>:<Athlete assets={assets} model={model} {...{ready,expanded,distance}} outfit={look} m={poseM} position={lane.position}/>}
           <i className="st-pair-bar"><i style={{width:100*lane.m/distance+'%'}}/></i>
         </div>
       </div>

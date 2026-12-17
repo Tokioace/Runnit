@@ -1562,3 +1562,13 @@ Für das modulare Profil den Lauf mit dem originalen Creator vergleichen. Je ein
 Unter /demo das Profil während der Pause über ein zweites Fenster wechseln und zurückwechseln. Die Uhr bleibt stehen. Bei fehlender Teamdatei ist eine Aufnahme desselben Modells nur mit vollständiger Übereinstimmung des Looks zulässig. Ohne passenden Frame bleibt der Positionspunkt. Die Darstellung im Creator bei einer unterbrochenen Anfrage, fehlendem Kopf und verlorenem Grafikkontext prüfen. Keine automatisch gespeicherten Ersatzbilder.
 
 Der CPU-Vergleich prüft Vertex- und Indexdaten vor der Bewegung. Die Kontaktproben berücksichtigen Schuhe und die Stofftiefe an den Knien. Keine dieser Prüfungen ersetzt die visuelle Abnahme oder die Probe auf physischen Geräten.
+
+## V409
+
+[Browser V408](https://github.com/Tokioace/Runnit/actions/runs/50174910148) hat die beiden modularen 60-m-Profile im Creator, bei 30 m sowie nach Wiederherstellung der Grafik verglichen. In den Bildern sind Haare, Visier, Schuhe, Court Jersey und Speed Suit zu erkennen. Die hinteren Ellenbogen wirken in der Seitenansicht kantig. Das Einzelbild belegt keine durchgehend natürliche Bewegung. Deshalb die Startposition zusätzlich aufnehmen. Die Zeit bleibt eine synthetische Testuhr.
+
+In der laufenden Stadionvorschau nach dem Wechsel von Zak zu Zoe ein individuelles Outfit auswählen und auf unveränderte Pausenzeit prüfen. Die WebGL-Oberfläche muss die vollständige modulare Figur zeichnen. Die Kamera darf auch bei fehlenden Materialien keinen alten Körper verwenden. Die Modellprüfung kontrolliert zusätzlich, dass die Geometrie der Umgebung keinen eigenen Figurenbereich mehr enthält.
+
+Im Profil ohne gespeichertes Vorschaubild zwei individuelle Outfits nacheinander öffnen. Den sichtbaren Bildinhalt und den unveränderten lokalen Speicher prüfen. Ein fehlendes Bild darf im Speicher des geöffneten Fensters neu gerendert werden. Speichern bleibt eine ausdrückliche Aktion. Bei Lesefehlern oder ungültigen Feldern weder den Standardläufer einblenden noch stellvertretend freigeben. Ein neu eingerichtetes Profil ohne Datensatz behält die ursprüngliche Startauswahl.
+
+V408 bestand alle sechs ausgeführten Workflows. Die acht Hinweise aus der statischen Analyse betrafen die Exportreihenfolge in teamStride und die doppelte Bedingung in RacePreview. V409 ordnet die Exporte nach den Deklarationen an und entfernt die redundante Verzweigung. Lokal 2.650 Tests in 413 Dateien, 67 iOS-Projektprüfungen, zehn paketierte API-Tests und 52 Python-Prüfungen bestanden. Nach dem Verschieben der Exporte nochmals 51 gezielte Tests bestanden. Die GitHub-Prüfung muss den neuen Commit bestätigen.

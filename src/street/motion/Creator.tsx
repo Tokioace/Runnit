@@ -5,7 +5,7 @@ import { type CSSProperties, type MouseEvent, useEffect, useLayoutEffect, useRef
 import { ArrowLeft, Columns2, Sparkles, Cloud, GraduationCap, X, Check, ChevronLeft, ChevronRight, Glasses, Palette, PersonStanding, Scissors,
   Rotate3D, Shirt, Shuffle, Smile, Undo2, Hand, ZoomIn, ZoomOut, type LucideIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { catalogueKey, choices, getLook, hasVisor, parseLook, saveLook, switchModel, type Identity, type Look } from './settings';
+import { catalogueKey, choices, profileLook, teamLook, hasVisor, parseLook, saveLook, switchModel, type Identity, type Look } from './settings';
 import {type Frame} from './Runner';
 import './motion.css';
 import './creator.css';
@@ -89,15 +89,28 @@ export type OutfitBackup = {
 };
 type Props = Identity & { service?: OutfitBackup };
 export default function Creator(props: Props) {
-  return <Editor key={props.userId} {...props}/>;
+  return <ProfileEditor key={props.userId} {...props}/>;
 }
-function Editor({ userId, service }: Props) {
+function ProfileEditor(props:Props){
+  const [initial,choose]=useState(()=>profileLook(props.userId));
+  if(initial)return <Editor initial={initial} {...props}/>;
+  return <main className="kit-recover">
+    <section className="aero-glass">
+      <h1>Runner Creator</h1>
+      <p role="status">Dein Look konnte nicht geladen werden. Er bleibt bis zum Speichern unverändert.</p>
+      <button className="aero-cta" onClick={()=>choose(profileLook(props.userId))}>Erneut laden</button>
+      <button className="aero-button" onClick={()=>choose(teamLook(0,false))}>Neuen Look entwerfen</button>
+      <Link className="aero-button" to="/profile">Zurück zum Profil</Link>
+    </section>
+  </main>;
+}
+function Editor({ userId, service, initial }: Props & {initial:Look}) {
   const backup=useRef<HTMLDialogElement>(null);
   const studio=useRef<Capture>(null);
   const [covered,cover]=useState(false);
   const [canTurn,enable]=useState(false);
   const [teamLoading,setTeamLoading]=useState(false);
-  const [look, set] = useState(() => getLook(userId));
+  const [look, set] = useState(initial);
   // Match the gallery entry. The first swatch changes the team palette
   // without replacing the athlete with a different garment's modular rig.
   const [field, select] = useState<keyof Look>(() => teamModel(look)===undefined?'top':'accent');

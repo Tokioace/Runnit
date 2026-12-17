@@ -21,9 +21,9 @@ await page.addInitScript(()=>{
   window.reads=0
   window.kitUploads=0
   const gl=WebGL2RenderingContext.prototype
-  const upload=gl.texSubImage3D
-  gl.texSubImage3D=function(...args){
-    if(this.canvas.closest('.demo-pacer')&&args[0]===this.TEXTURE_2D_ARRAY)window.kitUploads++
+  const upload=gl.bufferData
+  gl.bufferData=function(...args){
+    if(this.canvas.closest('.demo-pacer')&&args[0]===this.ELEMENT_ARRAY_BUFFER&&args[1] instanceof Uint32Array)window.kitUploads++
     return upload.apply(this,args)
   }
   for(const key of ['getCurrentPosition','watchPosition'])navigator.geolocation[key]=()=>{window.reads++}
@@ -124,7 +124,8 @@ try {
   await page.locator('[data-sprint=running][data-paused=true]').waitFor()
   const readout=page.locator('.runnit-ghost-timer')
   const paused=await readout.innerText()
-  const ghost=page.locator('.demo-pacer canvas')
+  const ghost=page.locator('.demo-pacer>canvas')
+  await page.waitForSelector('.demo-pacer>canvas[data-live]')
   assert.equal(await ghost.getAttribute('data-live'),'true')
   assert.match(await page.locator('.demo-splits').innerText(),/km\/h/)
   const split=await page.locator('.demo-splits').innerText()

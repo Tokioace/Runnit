@@ -473,3 +473,19 @@ test('eight modular leg cuts stay distinct on both runners at every build',()=>{
     }
   }
 })
+
+test('live track contains the stadium and effects with zero legacy runner indices',()=>{
+  for(const ghost of [true,false]){
+    const stage=look=>introKit(look,ghost,undefined,false,false,undefined,undefined,true);
+    const track=stage(initialLook);
+    assert.equal(track.trailStart,0);
+    assert.equal(track.opponentStart,0);
+    assert.ok(track.splashStart>0&&track.gateStart>track.railStart);
+    assert.equal(track.roadStart>track.gateStart,!ghost);
+    assert.ok(track.indices.every(index=>index<track.vertices.length/10));
+    assert.ok(track.vertices.every(Number.isFinite));
+    const alternate=stage({...initialLook,model:1,hair:5,top:8,legs:7,accessory:7});
+    assert.deepEqual(alternate.indices,track.indices);
+    assert.deepEqual(alternate.vertices,track.vertices);
+  }
+})

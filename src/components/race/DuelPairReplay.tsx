@@ -3,7 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { duelReplay } from '../../db/duelReplay';
 import { decodeGhost, type SprintGhost } from '../../lib/sprintGhost';
 import { openDuelReplayView, type ReplayView } from '../../lib/duelReplayView';
-import { getLook } from '../../street/motion/settings';
+import { profileLook } from '../../street/motion/settings';
 import AccountReplay from './AccountReplay';
 import '../../styles/duelPairReplay.css';
 
@@ -55,7 +55,7 @@ export default function DuelPairReplay({supabase,session,duelId,userId,distance,
     const {supabase,session,run,...race}=scope;
     const controller=openDuelReplayView(session,race.duelId,(op,signal)=>duelReplay(supabase,{
       ...race,session,signal,run:op==='share'||op==='take'||op==='share_look'||op==='take_look'?run:undefined,
-      look:op==='share_look'?getLook(race.userId):undefined,
+      look:op==='share_look'?profileLook(race.userId):undefined,
     },op),next=>{
       if(!next.peer&&root.current?.querySelector('dialog[open] .st-lane[data-pair=duel]'))
         restoreFocus.current=true;
@@ -92,7 +92,7 @@ export default function DuelPairReplay({supabase,session,duelId,userId,distance,
         {phase==='available'&&<>
           <button type="button" className="duel-pair-consent"
             aria-describedby={id+'-notice'} onClick={()=>issue.current?.('share')}>Meine Spur freigeben</button>
-          {current?.canShareLook&&<>
+          {current?.canShareLook&&profileLook(userId)&&<>
             <p id={id+'-look'}>Mit Look teilst du auch die 12 Creator-Einstellungen für Körper, Gesicht und Outfit
               deines Runners auf diesem Gerät. Spätere Änderungen bleiben bei dir. Dein Profilfoto bleibt privat.</p>
             <button type="button" aria-describedby={id+'-notice '+id+'-look'}

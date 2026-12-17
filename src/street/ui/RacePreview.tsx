@@ -6,7 +6,7 @@ import { startCall, announce } from '../motion/announcer'
 import { requestedSprint } from '../../lib/sprintDistance'
 import type { Point } from '../geometry'
 import type { TrackAthlete } from '../motion/studio/teamStadium'
-import { getLook, matchesArt, teamModel, type Look } from '../motion/settings'
+import { profileLook, matchesArt, teamModel, type Look } from '../motion/settings'
 import { openTrack } from '../motion/introTrack'
 import Runner from '../motion/Runner'
 import ReplayRunner from '../motion/ReplayRunner'
@@ -64,12 +64,12 @@ function Pacer({userId,opponent,...frame}:DemoFrame & {userId?:string,opponent?:
   const athlete=useRef<TrackAthlete>()
   const latest=useRef(frame)
   const wide=useRef(false)
-  const [look,wear]=useState(()=>getLook(userId))
+  const [look,wear]=useState(()=>profileLook(userId))
   const [substitute,show]=useState<'still'|'motion'|null>('still')
   useLayoutEffect(()=>{
     function sync(){
-      const next=getLook(userId)
-      wear(current=>matchesArt(current,next,null)?current:next)
+      const next=profileLook(userId)
+      wear(current=>current&&matchesArt(current,next,null)?current:next)
     }
     window.addEventListener('runnit:outfit',sync)
     window.addEventListener('storage',sync)
@@ -103,6 +103,7 @@ function Pacer({userId,opponent,...frame}:DemoFrame & {userId?:string,opponent?:
       request?.abort()
       athlete.current?.close()
       athlete.current=undefined
+      delete node.dataset.profile
       delete node.dataset.team
       delete node.dataset.live
       track.current?.close()
@@ -114,16 +115,21 @@ function Pacer({userId,opponent,...frame}:DemoFrame & {userId?:string,opponent?:
       close()
       fallback()
     }
-    async function fit(look:Look,id:0|1,signal:AbortSignal){
+    async function fit(look:Look,controller:AbortController){
+      const {signal}=controller
       try{
-        const {openTrackAthlete}=await import('../motion/studio/teamStadium')
+        const {openSavedAthlete}=await import('../motion/studio/savedAthlete')
         if(signal.aborted)return
-        const runner=await openTrackAthlete(node,look,id,signal)
+        const runner=await openSavedAthlete(node,look,controller)
         if(!runner)return
         if(signal.aborted){runner.close();return}
         athlete.current=runner
         activate()
-        if(runner.live)node.dataset.team=id?'Zoe':'Zak'
+        const id=teamModel(look)
+        if(runner.live){
+          if(id===undefined)node.dataset.profile='true'
+          else node.dataset.team=id?'Zoe':'Zak'
+        }
       }catch{
         if(!signal.aborted){close();fallback()}
       }
@@ -131,17 +137,12 @@ function Pacer({userId,opponent,...frame}:DemoFrame & {userId?:string,opponent?:
     function prepare(){
       close()
       fallback()
-      if(media.matches||teamModel(look)===undefined||opponent||cityMode)return
-      try{track.current=openTrack(node,look,true,opponent)}
+      if(media.matches||!look||opponent||cityMode)return
+      try{track.current=openTrack(node,look,true)}
       catch{return}
       if(track.current){
-        const id=teamModel(look)
-        if(!cityMode&&!opponent&&id!==undefined){
-          // The 3D canvas stays hidden until the full team rig has
-          // drawn. Loading time must never change athlete identity.
-          request=new AbortController()
-          void fit(look,id,request.signal)
-        }
+        request=new AbortController()
+        void fit(look,request)
       }
     }
     orient()
@@ -167,7 +168,7 @@ function Pacer({userId,opponent,...frame}:DemoFrame & {userId?:string,opponent?:
   },[frame.distance,frame.elapsed,frame.rivalElapsed,frame.stadium,frame.leadM,frame.remaining,frame.photo])
   const approach=Math.min(1,Math.max(0,1-leadM/2.08))
   const local=!!substitute
-  const sheetOnly=!opponent&&!cityMode&&teamModel(look)!==undefined&&substitute==='motion'
+  const sheetOnly=!opponent&&!cityMode&&substitute==='motion'
   const meters=Math.max(0,frame.distance-frame.remaining)
   const rival=Math.max(0,Math.min(frame.distance,meters+leadM))
   // Limit the camera spread without changing either stride clock.
@@ -176,8 +177,9 @@ function Pacer({userId,opponent,...frame}:DemoFrame & {userId?:string,opponent?:
     transform:'translateX('+Math.round(approach*12)+'%) scale('+(1+.48*approach)+')',
   }}>
     <canvas ref={canvas}/>
-    {local&&<LocalPacer sheetOnly={sheetOnly} ghost distance={frame.distance} still={substitute==='still'} look={opponent??look} offset={gap} meters={substitute==='still'?17:rival}/>}
-    {local&&frame.stadium&&<LocalPacer sheetOnly={sheetOnly} ghost={false} distance={frame.distance} still={substitute==='still'} look={look} offset={-gap} meters={substitute==='still'?18:meters}/>}
+    {local&&look&&<LocalPacer sheetOnly={sheetOnly} ghost distance={frame.distance} still={substitute==='still'} look={opponent??look} offset={gap} meters={substitute==='still'?17:rival}/>}
+    {local&&!look&&<span className="st-profile-marker"/>}
+    {local&&look&&frame.stadium&&<LocalPacer sheetOnly={sheetOnly} ghost={false} distance={frame.distance} still={substitute==='still'} look={look} offset={-gap} meters={substitute==='still'?18:meters}/>}
   </div>
 }
 

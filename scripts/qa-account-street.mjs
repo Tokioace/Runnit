@@ -201,6 +201,19 @@ async function inspectStadium(page){
     await stadium.locator('canvas[data-live=true][data-team=Zoe]').waitFor({timeout:15000})
     assert.equal(await timer.textContent(),time)
     await captureGhost(page,'stadium-zoe')
+    // A modular outfit must get both 3D lanes in the same stadium
+    // without changing the paused time or leaving the team rig behind.
+    await page.evaluate(([k,kit])=>{
+      localStorage.setItem(k,JSON.stringify(kit))
+      window.dispatchEvent(new Event('runnit:outfit'))
+    },[key,{...teamLook(1,false),top:8,legs:7,fabric:2,skin:5,accent:0}])
+    const profile=stadium.locator(':scope >canvas[data-live=true][data-profile=true]')
+    await profile.waitFor({timeout:15000})
+    assert.equal(await profile.getAttribute('data-team'),null)
+    assert.equal(await profile.evaluate(node=>node.getContext('webgl2').getError()),0)
+    assert.equal(await stadium.locator('.demo-local-pacer').count(),0)
+    assert.equal(await timer.textContent(),time)
+    await captureGhost(page,'stadium-profile')
   }finally{
     await page.evaluate(([k,v])=>{
       if(v===null)localStorage.removeItem(k)

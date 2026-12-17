@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V408 · Creator und Replay · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V409 · Persönlicher Runner in der Stadionkamera · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V408
+## Aktueller Prüfstand V409
+
+[Einheitliche Modellwahl](street-qa.md#v409) für Vorschaubilder und Stadion einschließlich der 3D-Einstellung im bisherigen Vorspann. Die redaktionellen Bilder von Zak und Zoe bleiben erhalten. Kein neuer Film. Keine neue Speicherung oder Änderung an Rennwerten.
+
+[V408](https://github.com/Tokioace/Runnit/commit/396950d5a04b2ef9409d3aee75be56b137c7c050) bestand lokal 2.647 Tests, 67 iOS-Projektprüfungen, 52 Python-Tests und zehn paketierte API-Tests. Der [iOS-Lauf](https://github.com/Tokioace/Runnit/actions/runs/50174910122) bereitete 1.1 (1189) vor. Kein signierter Build. Das [SQL-Paket](https://github.com/Tokioace/Runnit/actions/runs/50174910565) stimmte mit dem geprüften Quellstand überein. Der Dienst für die echte Beta wurde nicht verändert.
+
+## V408
 
 [Profilmodell im Replay](street-studio.md#v408). Die eigene Figur und der Ghost verwenden dasselbe Profil. Ein fremder Look setzt die Freigabe des Gegners voraus. Der Vergleich umfasst den gezeichneten Körper und die Materialdaten. Zeitmessung, gespeicherte Resultate und die Vertragsprüfung für 60 m bleiben unverändert.
 

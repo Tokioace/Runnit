@@ -421,3 +421,19 @@ test('each expanded lane offers its own recorded finish even at a one millisecon
     }
   }
 })
+
+test('storage failure and corrupt kits never put a mascot on the account or Ghost lane',t=>{
+  const original=Object.getOwnPropertyDescriptor(globalThis,'localStorage')
+  t.after(()=>original?Object.defineProperty(globalThis,'localStorage',original):delete globalThis.localStorage)
+  for(const raw of [null,'{','{}','{"model":29}','{"hair":"0","model":0}']){
+    Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
+      getItem(){if(raw===null)throw Error('no access');return raw}
+    }})
+    for(const mode of ['solo','ghost','duel']){
+      const html=render(t,{mode,ghost:opponent,onGhostClose:()=>{}})
+      assert.equal(html.match(/class="st-profile-marker"/g)?.length,mode==='solo'?1:2)
+      assert.doesNotMatch(html,/<canvas |<img |class="stride"/)
+      assert.match(html,/Streckenposition im Replay|Zeit im Replay/)
+    }
+  }
+})

@@ -5,8 +5,8 @@ import { changedTiles, paint, tiles } from './garments';
 import { palette, sameCut, stride, tailor, type Model, type Sample, type Stance } from './mesh';
 
 // Single draw call. Shared pose indices keep the hood, face, gloves and
-// equipment aligned. The recorded replay reuses the wardrobe material and
-// exact vertex data. Live measurement never opens this renderer.
+// equipment aligned. Replay and stadium preview reuse the wardrobe
+// material and exact vertex data. Live measurement never opens this renderer.
 const vertex=`#version 300 es
 layout(location=0) in vec3 p;
 layout(location=1) in vec3 n;
@@ -15,7 +15,15 @@ layout(location=3) in vec3 seam;
 #ifdef PROFILE_RACE
 layout(location=4) in vec3 weights;
 uniform vec4 strideBones[50];
+#ifdef PROFILE_STADIUM
+uniform mat3 trackView;
+uniform vec2 trackLens;
+uniform vec3 trackTarget;
+uniform bool mirror;
+out float opacity;
+#else
 uniform vec2 strideTarget;
+#endif
 // Normalized dual-quaternion blending matches the team stride. Keep
 // place and seam in bind space for the original Studio shading.
 void stridePose(inout vec3 q,inout vec3 norm){
@@ -31,8 +39,10 @@ void stridePose(inout vec3 q,inout vec3 norm){
   q*=.01;
   q+=2.*(cross(u.xyz,cross(u.xyz,q)+u.w*q)+u.w*d.xyz-d.w*u.xyz+cross(u.xyz,d.xyz));
   norm+=2.*cross(u.xyz,cross(u.xyz,norm)+u.w*norm);
+#ifndef PROFILE_STADIUM
   q.yz-=strideTarget;
   q*=100.;
+#endif
 }
 #endif
 uniform vec3 dyes[5];
@@ -75,6 +85,18 @@ void main(){
   float w=smoothstep(60.,147.,q.y);
   q.x+=.51*w*idle.z;
 #endif
+#ifdef PROFILE_STADIUM
+  // Studio runs down +Z in metres. Use the track's +X axis and the
+  // same projection as teamStadium, including the wet-track reflection.
+  q=vec3(q.z,q.y+trackTarget.x,-q.x)*190.+vec3(trackTarget.y,0.,trackTarget.z);
+  vec3 view=trackView*(q-camera);
+  eye=vec3(-view.xy,view.z);
+  normal=trackView*vec3(norm.z,norm.y,-norm.x);
+  normal.z=-normal.z;
+  opacity=mirror?.53*(1.-smoothstep(0.,177.,q.y)):1.;
+  if(mirror)view=trackView*(vec3(q.x,-q.y,q.z)-camera);
+  gl_Position=vec4(view.xy*trackLens,view.z-14.,view.z);
+#else
   q.xz=turn(camera.x)*q.xz;
   norm.xz=turn(camera.x)*norm.xz;
   q.xy-=crop.xy;
@@ -85,6 +107,8 @@ void main(){
   norm.yz=turn(-tilt)*norm.yz;
   eye=vec3(-q.x,-q.y,camera.y-q.z);
   normal=norm;
+  gl_Position=vec4(q.xy*(2.*camera.y)/vec2(camera.z,crop.z),-q.z,eye.z);
+#endif
   cloth=color;
   if(finish==13&&joint==2)cloth.b=1.;
   if(color.r<0.)cloth=dyes[int(-color.r)-1];
@@ -108,7 +132,6 @@ void main(){
   }
   uv=seam.xy;
   place=p;
-  gl_Position=vec4(q.xy*(2.*camera.y)/vec2(camera.z,crop.z),-q.z,eye.z);
 }`;
 const fragment=`#version 300 es
 precision highp float;
@@ -125,8 +148,15 @@ uniform vec3 dyes[5];
 #endif
 uniform float hem;
 uniform float closing;
+#ifdef PROFILE_STADIUM
+in float opacity;
+uniform bool ghost;
+#endif
 out vec4 pixel;
 void main(){
+#ifdef PROFILE_STADIUM
+  if(opacity<=0.)discard;
+#endif
   if(finish==9){
     float d=length((uv-.5)*2.);
     float a=.82*(1.-smoothstep(.42,1.,d));
@@ -564,6 +594,14 @@ void main(){
   vec3 shoulder=max(c-.76,vec3(0.));
   c=clamp(c,0.,.76)+.24*shoulder/(shoulder+.24);
   pixel=vec4(c,1.);
+#ifdef PROFILE_STADIUM
+  pixel.rgb+=vec3(.08,.39,.57)*rim+.027*vec3(.12,.7,1.);
+  if(ghost){
+    vec3 ice=mix(vec3(.015,.19,.61),vec3(.09,.71,.96),clamp(.41+.49*dot(N,sun),0.,1.));
+    pixel.rgb=ice+.34*pixel.rgb+vec3(.8,1.,1.)*pow(1.-facing,1.8);
+  }
+  pixel.a=opacity;
+#endif
 }`;
 
 // Half-close in roughly one 30 Hz frame, reopen more gradually.
@@ -661,7 +699,7 @@ export function turningLens(lens:Lens,yaw:number):Lens{
   return {...lens,x,y:lens.y-7*reach,width:lens.width*scale,height:lens.height*scale};
 }
 
-export function renderer(canvas:HTMLCanvasElement,portraitsReady:boolean|readonly boolean[]=false,exportCatalogue=false,reference?:Model,heads?:ReadonlyArray<Model|undefined>,running?:{weights:Uint8Array;fitted:boolean}) {
+export function renderer(canvas:HTMLCanvasElement,portraitsReady:boolean|readonly boolean[]=false,exportCatalogue=false,reference?:Model,heads?:ReadonlyArray<Model|undefined>,running?:{weights:Uint8Array;fitted:boolean;stadium?:boolean}) {
   // Keep geometry, paint and blinking on the same readiness snapshot. A
   // retry in another view must not change an already-fitted fallback.
   const ready=typeof portraitsReady==='boolean'?[portraitsReady,portraitsReady]:[!!portraitsReady[0],!!portraitsReady[1]];
@@ -675,7 +713,8 @@ export function renderer(canvas:HTMLCanvasElement,portraitsReady:boolean|readonl
     const shader=gl.createShader(type);
     if(!shader){gl.deleteProgram(program);return null;}
     const studioHead=running?running.fitted:reference||fittedHeads;
-    const flag=type===gl.FRAGMENT_SHADER?(studioHead?'ATHLETE':''):(running?'PROFILE_RACE':'');
+    const variant=type===gl.FRAGMENT_SHADER?(studioHead?'ATHLETE':''):(running?'PROFILE_RACE':'');
+    const flag=running?.stadium?variant+'\n#define PROFILE_STADIUM':variant;
     gl.shaderSource(shader,flag?source.replace('#version 300 es','#version 300 es\n#define '+flag):source);
     gl.compileShader(shader);
     gl.attachShader(program,shader);
@@ -684,7 +723,7 @@ export function renderer(canvas:HTMLCanvasElement,portraitsReady:boolean|readonl
   gl.linkProgram(program);
   if(!gl.getProgramParameter(program,gl.LINK_STATUS)){gl.deleteProgram(program);return null;}
   gl.useProgram(program);
-  gl.enable(gl.DEPTH_TEST);
+  if(!running?.stadium)gl.enable(gl.DEPTH_TEST);
   const camera=gl.getUniformLocation(program,'camera'), crop=gl.getUniformLocation(program,'crop'), idle=gl.getUniformLocation(program,'idle');
 
   const pivot=gl.getUniformLocation(program,'pivot');
@@ -864,13 +903,33 @@ export function renderer(canvas:HTMLCanvasElement,portraitsReady:boolean|readonl
     draw(view,angle,t,canvas.width,canvas.height,full.elements,shoe,uncovered?full.opticsCount:0,greeting?welcomeTilt:0);
   }
   const bones=running?gl.getUniformLocation(program,'strideBones[0]'):null;
-  const target=running?gl.getUniformLocation(program,'strideTarget'):null;
+  const target=running&&!running.stadium?gl.getUniformLocation(program,'strideTarget'):null;
   function sprint(transforms:Float32Array,frame:{height:number;distance:number;yaw:number;center:number;lead:number}){
     gl.uniform4fv(bones,transforms);
     gl.uniform2f(target,frame.center,frame.lead);
     const size=frame.height*100;
     draw({x:0,y:0,width:size,height:size,distance:frame.distance*100},frame.yaw,0);
   }
+  const track=running?.stadium?{
+    view:gl.getUniformLocation(program,'trackView'),lens:gl.getUniformLocation(program,'trackLens'),
+    target:gl.getUniformLocation(program,'trackTarget'),mirror:gl.getUniformLocation(program,'mirror'),
+    ghost:gl.getUniformLocation(program,'ghost'),
+  }:undefined;
+  // The track owns its viewport, blending, depth and all clears.
+  function stadium(transforms:Float32Array,rise:number,shot:{eye:number[];view:number[];focus:number;aspect:number},
+    reflection:boolean,ghost:boolean,x:number,lane:number){
+    if(!track||!bones||!full.elements)throw Error('Missing stadium profile');
+    gl.useProgram(program);
+    live.bind();
+    gl.uniform4fv(bones,transforms);
+    gl.uniform3fv(camera,shot.eye);
+    gl.uniform3f(track.target,rise,x,lane);
+    gl.uniformMatrix3fv(track.view,false,shot.view);
+    gl.uniform2f(track.lens,shot.focus/shot.aspect,shot.focus);
+    gl.uniform1i(track.mirror,reflection?1:0);
+    gl.uniform1i(track.ghost,ghost?1:0);
+    gl.drawElements(gl.TRIANGLES,full.elements,gl.UNSIGNED_SHORT,0);
+  }
   const hasFittedHead=(model:number)=>!!fittedHeads?.[model];
-  return {fit,draw,copy,dispose,sample,preview,hasFittedHead,sprint};
+  return {fit,draw,copy,dispose,sample,preview,hasFittedHead,sprint,stadium};
 }

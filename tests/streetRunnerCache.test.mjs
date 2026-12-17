@@ -132,3 +132,21 @@ test('first visits, missing captures and locker previews use the matching team r
     assert.ok(!render({frame:'body',look:teamLook(id,true)}).includes(name+'-body.webp'))
   }
 })
+
+test('missing captures never paint a substitute body or disclose a different account',t=>{
+  const original=Object.getOwnPropertyDescriptor(globalThis,'localStorage')
+  t.after(()=>original?Object.defineProperty(globalThis,'localStorage',original):delete globalThis.localStorage)
+  const kit={...teamLook(1,false),top:8,legs:7}
+  for(const raw of [undefined,JSON.stringify(kit),'{',JSON.stringify({...kit,top:-1})]){
+    Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
+      getItem(key){if(!raw)throw Error('denied');return key.includes('runnerArt')?null:raw}
+    }})
+    for(const props of [{},{portrait:true},{head:true},{frame:'body',look:kit}]){
+      const render=imageOnly=>renderToStaticMarkup(h(Runner,{userId:'private-owner',imageOnly,...props}))
+      const html=render(false)
+      assert.match(html,/data-unavailable="true"/)
+      assert.doesNotMatch(html,/private-owner|<image |linearGradient|<ellipse|<circle|zak-|zoe-/)
+      assert.equal(render(true),'')
+    }
+  }
+})

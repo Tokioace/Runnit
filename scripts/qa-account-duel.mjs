@@ -386,6 +386,15 @@ export async function inspectAccountReplay(page,ms,distance,capture,touch=false,
       assert.ok(await shadow.evaluate(el=>el.children.length===3&&
         [...el.children].every(layer=>layer.style.transform&&Number(layer.style.opacity)>0)))
     }
+    if(width===390&&distance===60&&replayKit&&kit){
+      const paused=await observeStart(theater,'lead',true)
+      assert.equal(paused.lead.elapsed,0)
+      await compare(theater)
+      await capture('start-replay-390')
+      await cuts(theater).nth(2).click()
+      assert.equal(Number(await time(theater).inputValue()),split)
+      await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
+    }
     await capture('replay-'+width)
     assert.ok(await theater.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Replay overflow at '+width)
     assert.equal(Number(await time(theater).inputValue()),split)

@@ -745,7 +745,7 @@ export function replayPrintLength(look:Look){
 // Sweep tailored cross-sections around each segment. Keep the runner's kit
 // and player palette separate from the coaches' fixed uniforms. Bone space
 // is in the existing introPose units, Y up, X down the lane.
-export function introKit(userLook:Look,ghost:boolean,opponent?:Look,replay=false,printed=ghost||replay,head?:ReplayHead,shoes?:ReplayShoes) {
+export function introKit(userLook:Look,ghost:boolean,opponent?:Look,replay=false,printed=ghost||replay,head?:ReplayHead,shoes?:ReplayShoes,stageOnly=false) {
   const vertices:number[]=[], indices:number[]=[];
   function form(bone:number,color:string,...rings:Ring[]){
     sweep(12,bone,color,rings);
@@ -850,8 +850,11 @@ export function introKit(userLook:Look,ghost:boolean,opponent?:Look,replay=false
   let opponentStart=0;
   const detailed=replay&&printed?head:undefined;
   const footwear=detailed?shoes:undefined;
-  const first=ghost||replay?1:0;
-  for(let n=first;n<(replay?2:3);n++){
+  // Live cameras get the track only. The legacy body builder remains for
+  // historical mesh exports, never for a draw in the running app.
+  const first=stageOnly||ghost||replay?1:0;
+  const lanes=stageOnly&&!ghost?2:3;
+  for(let n=first;!stageOnly&&n<(replay?2:3);n++){
     if(n===2)opponentStart=indices.length;
     const rival=n===2&&!!opponent;
     const look=rival?opponent:userLook;
@@ -1298,7 +1301,7 @@ export function introKit(userLook:Look,ghost:boolean,opponent?:Look,replay=false
       opponentStart:trailStart,roadStart:trailStart,gateStart:trailStart,railStart:trailStart,ribbonStart:trailStart,splashStart:trailStart};
   }
   const trailStart=indices.length;
-  for(let n=first;n<3;n++)for(const side of [-1,1]){
+  for(let n=first;n<lanes;n++)for(const side of [-1,1]){
     const tint=pigment(['#01cfff',choices.accent[userLook.accent],opponent?choices.accent[opponent.accent]:'#f330bf'][n]);
     for(let i=0;i<=36;i++){
       const a=vertices.length/10;
@@ -1308,7 +1311,7 @@ export function introKit(userLook:Look,ghost:boolean,opponent?:Look,replay=false
     }
   }
   const splashStart=indices.length;
-  for(let n=first;n<3;n++)for(let i=0;i<78;i++){
+  for(let n=first;n<lanes;n++)for(let i=0;i<78;i++){
     const a=vertices.length/10;
     const phase=(i*.618+n*.081)%1;
     const side=Math.sin(i*37+n),rise=160+Math.cos(i*13.8)*120;
@@ -1570,7 +1573,7 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false,opponen
   const studio=replay&&head&&head.vertices.length<=25000*10?head:undefined;
   let shoes:ReplayShoes|undefined;
   try{shoes=studio?.shoes();}catch{/* Preserve the compact shoe if Studio cannot build the pair. */}
-  let jerseys=ghost||replay?uploadKit(gl,canvas,look,replay,opponent,!!shoes):null;
+  let jerseys=replay?uploadKit(gl,canvas,look,replay,opponent,!!shoes):null;
   if(!jerseys&&shoes){
     // A refused third layer must not cost the runner their portrait.
     shoes=undefined;
@@ -1606,7 +1609,7 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false,opponen
     return null;
   }
   gl.useProgram(program);
-  const {opponentStart,vertices,indices,roadStart,gateStart,railStart,ribbonStart,splashStart,trailStart}=introKit(look,ghost,opponent,replay,!!jerseys,detailed,footwear);
+  const {vertices,indices,roadStart,gateStart,railStart,ribbonStart,splashStart,trailStart}=introKit(look,ghost,opponent,replay,!!jerseys,detailed,footwear,!replay);
   // The animation needs only this tiny profile after the mesh upload.
   const sole=footwear?.sole;
   const data=gl.createBuffer(),elements=gl.createBuffer();
@@ -1644,7 +1647,7 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false,opponen
   const joints=new Float32Array(4*42);
   const take=uniform('take'),angles=uniform('twist'),cadence=uniform('cadence');
   const twist=new Float32Array(2*42),phases=new Float32Array(3);
-  const paint=(shot:number,seconds:number,preview?:{athlete?:TrackAthlete;distance:number;leadM:number;rivalElapsed:number;remaining:number;photo:boolean})=>{
+  const paint=(shot:number,seconds:number,preview?:{athlete?:TrackAthlete;distance:number;leadM:number;rivalElapsed:number;remaining:number;photo:boolean},film?:TrackAthlete)=>{
     // Use the same world scale for the finish stripe and both running lanes.
     const unitsPerMeter=190
     const leadX=preview?preview.leadM*unitsPerMeter:0
@@ -1656,7 +1659,8 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false,opponen
       const laneTime=preview&&i===2?preview.rivalElapsed:t
       phases[i]=pose(joints,twist,i,laneTime,shot,lead);
     }
-    const athlete=preview?.athlete?.step(preview.distance-preview.remaining,preview.distance);
+    const filmMeters=finish?55.2+finishTravel(t)/unitsPerMeter:walk?62+t*204/unitsPerMeter:motionTime(t)*1370/unitsPerMeter;
+    const athlete=preview?preview.athlete?.step(preview.distance-preview.remaining,preview.distance):film?.step(filmMeters,60);
     const rival=opponent?undefined:preview?.athlete?.step(Math.max(0,preview.distance-preview.remaining+preview.leadM),preview.distance,true);
     if(athlete)phases[1]=athlete.phase;
     if(rival)phases[2]=rival.phase;
@@ -1736,12 +1740,12 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false,opponen
     gl.uniform1f(pass,0);
     gl.drawElements(gl.TRIANGLES,6,gl.UNSIGNED_SHORT,roadStart*2);
     gl.clear(gl.DEPTH_BUFFER_BIT);
-    const shotView={view,eye:here,focus,aspect};
+    const shotView={view,eye:here,focus,aspect:finish||walk?-aspect:aspect};
     const runners=(reflection:boolean)=>{
       gl.uniform1f(pass,reflection?1:2);
-      const start=athlete?.draw(shotView,reflection)?opponentStart:0;
-      const end=rival?.draw(shotView,reflection,leadX,172)?opponentStart:trailStart;
-      if(end>start)gl.drawElements(gl.TRIANGLES,end-start,gl.UNSIGNED_SHORT,start*2);
+      // Never draw the film's legacy body, even for one failed pass.
+      athlete?.draw(shotView,reflection);
+      rival?.draw(shotView,reflection,leadX,172);
     };
     runners(true);
     gl.clear(gl.DEPTH_BUFFER_BIT);
@@ -1790,12 +1794,9 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false,opponen
     gl.viewport(0,0,canvas.width,canvas.height);
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     gl.uniform1f(pass,2);
-    if(rival?.draw({
+    rival?.draw({
       eye:here,focus:3.04-.6*pushOff,aspect:canvas.width/canvas.height,view
-    },false))return;
-    const start=opponent?opponentStart:0;
-    const end=opponent?trailStart:opponentStart;
-    gl.drawElements(gl.TRIANGLES,end-start,gl.UNSIGNED_SHORT,start*2);
+    },false);
   };
   // The trace owns horizontal position. Distance also drives the joints
   // and camera, so pausing or seeking does not advance another clock.

@@ -4,9 +4,6 @@ import {filmPose} from '../introPose.ts';
 // The two bodies have different limb lengths and foot turnout.
 type V=[number,number,number];
 type Q=[number,number,number,number];
-// Reuse the same lane, anatomical axes and joint math when retargeting
-// the motion to the asymmetric Creator bind pose.
-export {type V,type Q,rigs,ease,mix,add,sub,side,mul,axis,rotate,hinge,soleDepth,legAngles,laneMatrix};
 type Rig={hip:V;knee:V;ankle:V;turn:number;shoulder:V;elbow:V;wrist:V;neck:V};
 const rigs:Rig[]=[
   {hip:[.093,.838,.006],knee:[.132,.448,-.007],ankle:[.1736,.069,-.0533],turn:.334,
@@ -441,3 +438,7 @@ export function teamStride(id:0|1,meters:number,total:number,palette:Float32Arra
     {...body,angle:0,width:1.13*body.scale,height:.186*body.scale,opacity:.56},foot(near),foot(far)
   ]};
 }
+
+// Reuse the same lane, anatomical axes and joint math when retargeting
+// the motion to the asymmetric Creator bind pose.
+export {type V,type Q,rigs,ease,mix,add,sub,side,mul,axis,rotate,hinge,soleDepth,legAngles,laneMatrix};

@@ -340,6 +340,38 @@ try {
   }
   await defaultRender('.st-plinth','body')
   await capture('profile')
+  // A look restored without runnerArt must paint its real 3D thumbnail.
+  // This is a read-only UI recovery path, even with multiple badges.
+  const runnerKey='runnit:street:v1:'+JSON.stringify([owner.user.id,'runner'])
+  const artKey='runnit:street:v1:'+JSON.stringify([owner.user.id,'runnerArt'])
+  const before=await page.evaluate(([k,a])=>[localStorage.getItem(k),localStorage.getItem(a)],[runnerKey,artKey])
+  try{
+    const preview=page.locator('.st-plinth svg[data-view=body] image')
+    for(const kit of [{...coachLooks.Zoe,top:8,legs:7}, {...coachLooks.Zak,top:6,legs:4}]){
+      await page.evaluate(([k,kit])=>{
+        localStorage.setItem(k,JSON.stringify(kit))
+        window.dispatchEvent(new Event('runnit:outfit'))
+      },[runnerKey,kit])
+      await page.waitForFunction(()=>document.querySelector('.st-plinth image')?.getAttribute('href')?.startsWith('data:image/'),null,{timeout:15000})
+      const pixels=await preview.evaluate(async el=>{
+        const img=new Image()
+        img.src=el.getAttribute('href')
+        await img.decode()
+        const ctx=document.createElement('canvas').getContext('2d')
+        ctx.drawImage(img,0,0,100,140)
+        return ctx.getImageData(0,0,100,140).data.filter((v,i)=>i%4===3&&v>100).length
+      })
+      assert.ok(pixels>900,'Expected the complete profile runner')
+      assert.equal(await page.evaluate(k=>localStorage.getItem(k),artKey),before[1])
+    }
+  }finally{
+    await page.evaluate(([k,v])=>{
+      if(v===null)localStorage.removeItem(k)
+      else localStorage.setItem(k,v)
+      window.dispatchEvent(new Event('runnit:outfit'))
+    },[runnerKey,before[0]])
+  }
+  await defaultRender('.st-plinth','body')
   await page.locator('.st-options a[href="/settings"]').click()
   await page.locator('.run-prefs').waitFor()
   await pressed('Zoe')

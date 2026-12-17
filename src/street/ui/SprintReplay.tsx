@@ -12,7 +12,7 @@ import { formatRaceTime } from '../../lib/runnerHistory'
 import { isRecordedDistance } from '../../lib/sprintDistance'
 import { comparisonSeconds, duelComparison, raceCentiseconds, formatRaceClock } from '../../lib/raceTimeDisplay'
 import type { SprintGhost } from '../../lib/sprintGhost'
-import { getLook, type Look } from '../motion/settings'
+import { profileLook, type Look } from '../motion/settings'
 import './timing.css'
 import './finish.css'
 
@@ -33,7 +33,7 @@ export type SprintReplayProps = {
 
 const replayDistance=(m:number)=>m.toFixed(1).replace('.',',')+' m'
 
-function SprintLane({outfit,m,distance,goTo,expanded,follow,ready,model}:{model:ReplayStart,ready:number,follow:boolean,expanded:boolean,outfit:Look,m:number,distance:number,goTo:(m:number)=>void}){
+function SprintLane({outfit,m,distance,goTo,expanded,follow,ready,model}:{model:ReplayStart,ready:number,follow:boolean,expanded:boolean,outfit:Look|undefined,m:number,distance:number,goTo:(m:number)=>void}){
   const canvas=useRef<HTMLCanvasElement>(null)
   // Horizontal position is trace data. The joint cycle is an illustration,
   // locked to displacement so a stationary sample holds the exact same pose.
@@ -52,7 +52,7 @@ function SprintLane({outfit,m,distance,goTo,expanded,follow,ready,model}:{model:
       </div>
       <div className="st-progress" style={{transform:'scaleX('+fraction+')'}}/>
       <div className="st-pacer" data-moving={m>0} style={{transform:'translateX('+camera*100+'%)'}}>
-        <ReplayRunner compact={!expanded} model={model} canvas={canvas} look={outfit} ready={ready} m={m} distance={distance}/>
+        {outfit?<ReplayRunner compact={!expanded} model={model} canvas={canvas} look={outfit} ready={ready} m={m} distance={distance}/>:<span className="st-profile-marker" aria-hidden/>}
       </div>
       {expanded&&<div className="st-cursor" aria-hidden style={{transform:'translateX('+fraction*100+'%)'}}/>}
       <input type="range" min={0} max={distance} step={.1} value={m}
@@ -116,7 +116,7 @@ export default function SprintReplay({points,distance,ms,ghost,rivalLook,userId,
   },[userId])
   // Recheck the saved look on expansion. A quick tap before the model finishes
   // loading must use the same start sequence as a tap after the first draw.
-  const outfit=useMemo(()=>getLook(userId),[userId,expanded,revision])
+  const outfit=useMemo(()=>profileLook(userId),[userId,expanded,revision])
   const model=useMemo(()=>new ReplayStart(),[userId])
   const loading=useSyncExternalStore(model.listen,model.loading,model.loading)
   const pos=useRef(0)
@@ -173,7 +173,7 @@ export default function SprintReplay({points,distance,ms,ghost,rivalLook,userId,
     seek(time)
   }
   function startTime(){
-    return theater.current?.open&&!model.unavailable&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches?-leadIn:0
+    return outfit&&theater.current?.open&&!model.unavailable&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches?-leadIn:0
   }
   function slowMotion(part:'start'|'finish'|'pass'){
     if(part==='pass'){

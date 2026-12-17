@@ -175,7 +175,8 @@ try{
   await panorama.close()
   const fallback=await open(375,667,'fallback')
   for(let i=1;i<=3;i++)await advance(fallback,i,2000)
-  assert.equal(await fallback.locator('.stride').count(),3)
+  assert.equal(await fallback.locator('.stride').count(),0)
+  assert.equal(await fallback.locator('.run-camera[data-fallback=true] canvas:visible').count(),0)
   await advance(fallback,3,600)
   await capture(fallback,'fallback')
   await advance(fallback,4,1400)
@@ -220,7 +221,7 @@ try{
     await small.close()
   }
   assert.deepEqual(errors,[])
-  console.log('PASS nine cuts, monogram, music, replay, skip, WebGL, finish tape, articulated fallback, reduced motion and CTA',output)
+  console.log('PASS nine cuts, monogram, music, replay, skip, WebGL, finish tape, scenic fallback, reduced motion and CTA',output)
 }finally{
   await browser.close()
 }
