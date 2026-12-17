@@ -4,6 +4,7 @@ import { createDistrict } from './street-qa-district.mjs'
 import { inboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
 import { checkInPageChoices } from './qa-in-page-choice.mjs'
 import assert from 'node:assert/strict'
+import { statSync } from 'node:fs'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { resolve, sep } from 'node:path'
@@ -38,6 +39,7 @@ async function inspectGhostMenu(menu,seed){
     window.gpsRequests=0
     navigator.geolocation.getCurrentPosition=navigator.geolocation.watchPosition=()=>++window.gpsRequests
   })
+  console.log('Checking Ghost ownership')
   await store(foreign)
   await menu.goto(origin+'/races?distance=60&mode=ghost')
   await menu.getByText('Solo für Ghost starten').waitFor()
@@ -52,6 +54,7 @@ async function inspectGhostMenu(menu,seed){
   await menu.locator('.sr-race-hero[data-mode=live]').waitFor()
   assert.equal(await open.count(),0)
   for(const [name,width,height] of [['Solo',320,568],['Ghost',390,844]]){
+    console.log('Checking saved Ghost',name,width)
     await menu.setViewportSize({width,height})
     await choose(name)
     await menu.locator('.sr-race-hero[data-mode='+name.toLowerCase()+']').waitFor()
@@ -101,6 +104,7 @@ async function inspectGhostMenu(menu,seed){
     assert.equal(await seed.evaluate(()=>window.ghostChanges),0)
     assert.equal(await menu.evaluate(id=>localStorage.getItem(id),mine),trace)
   }
+  console.log('Checking Ghost replacement')
   await open.tap()
   await dialog.waitFor()
   await dialog.locator('.st-cuts button').last().tap()
@@ -153,7 +157,15 @@ try {
     if (path===inboxRPC) return unavailableInbox(route, owner, 'summary', errors)
     if(url.origin===origin&&req.method()==='GET'&&!path.startsWith('/api/')){
       const file=resolve(root,req.isNavigationRequest()?'index.html':'.'+path)
-      if(file.startsWith(root+sep))return route.fulfill({path:file}).catch(()=>route.abort())
+      if(file.startsWith(root+sep)){
+        // A fulfill attempt consumes the route even when Playwright fails
+        // to read the asset. Never mask that failure with a second handler.
+        if(!statSync(file,{throwIfNoEntry:false})?.isFile()){
+          errors.push('Missing local asset '+path)
+          return route.abort()
+        }
+        return route.fulfill({path:file})
+      }
     }
     if(url.origin==='https://runnit-preview.invalid'&&req.headers().authorization==='Bearer '+owner.access_token){
       if(req.method()==='GET'){
@@ -545,7 +557,12 @@ try {
   const menu=await context.newPage()
   menu.setDefaultTimeout(7500)
   menu.on('pageerror',err=>errors.push(err.message))
-  await inspectGhostMenu(menu,tour)
+  try{
+    await inspectGhostMenu(menu,tour)
+  }catch(error){
+    console.error('Ghost menu check failed',error.message,errors)
+    throw error
+  }
   await menu.close()
   assert.deepEqual(errors,[])
   await context.close()

@@ -8,6 +8,8 @@ Stand 17. Dezember 2026 · V338 · Lokales Ghost-Replay · Branch `experiment/ru
 
 [Eigenen Ghost erneut ansehen](street-studio.md#v338--eigenen-ghost-erneut-ansehen) in Solo und Ghost der regulären App. Die komplette Spur bleibt lokal und an das Konto und die Distanz gebunden. 2.347 lokale Tests in 392 Dateien, 46 iOS-Projektprüfungen, zehn paketierte API-Tests im Prozess, TypeScript und beide Web-Builds bestanden. Der lokale Lauf enthält keine Browser- oder Geräteabnahme.
 
+Der [erste Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/49983912857) brach nach dem Streckenentwurf bei einer doppelt behandelten Dateianfrage ab. Fünf weitere GitHub-Prüfungen erfolgreich. Die Korrektur prüft die Datei vor der einmaligen Antwort und erhält den ursprünglichen Fehler. Syntax und sechs lokale Testfälle für die Dateianfragen geprüft. Die Browserabnahme bleibt bis zum erfolgreichen vollständigen Lauf offen.
+
 ### V337
 
 Alle sechs GitHub-Prüfungen einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49982265937) bestanden. [Bildvergleich](review/v337-replay.webp) bei 30 m sowie separate Sichtung von Start, Ziel und Bedienung bei 320 und 390 Pixeln Breite. Die Streckensprünge mit Touch und Maus sowie die Pfeiltasten wurden mit synthetischen Konten geprüft.
