@@ -64,7 +64,7 @@ export default function ReplayRunner({model,canvas,poseVector,look,m,distance,re
     }
     function failed(){
       retire()
-      if(team!==undefined)model.fail()
+      if(team!==undefined)model.fail(node)
     }
     function lost(event:Event){
       event.preventDefault()
@@ -88,7 +88,7 @@ export default function ReplayRunner({model,canvas,poseVector,look,m,distance,re
     async function prepare(){
       retire()
       if(away||contextLost.current||media.matches||document.hidden)return
-      model.prepare(team!==undefined)
+      model.prepare(team!==undefined,node)
       const token=generation
       try{
         const active=new AbortController()
@@ -126,7 +126,7 @@ export default function ReplayRunner({model,canvas,poseVector,look,m,distance,re
         }
         if(team!==undefined)node.dataset.team=team?'Zoe':'Zak'
         node.dataset.live='true'
-        model.prepare(false)
+        model.prepare(false,node)
       }catch{if(token===generation)failed()}
     }
     window.addEventListener('pagehide',leave)
@@ -144,7 +144,7 @@ export default function ReplayRunner({model,canvas,poseVector,look,m,distance,re
       node.removeEventListener('webglcontextlost',lost)
       node.removeEventListener('webglcontextrestored',restored)
       retire(false)
-      model.prepare(false)
+      model.prepare(false,node)
     }
   },[look,distance,canvas,poseVector,model,pair])
   return <>

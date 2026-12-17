@@ -131,3 +131,7 @@ Unter **Profil → Konto & Datenschutz → Kontoeinstellungen** und unter dem An
 Die Projektvorbereitung schreibt `runnit-ios-build.json` vor der Prüfsummenbildung in beide privaten Paketkopien. Sie verwendet die Versionskonstante, die Workflow-Laufnummer und den Git-Stand des Workflows. Vorhandene oder verlinkte Dateien werden abgelehnt. Projektvorgaben, kompilierte Versionsangaben und Dateiinhalt müssen zusammenpassen. Die lokale Offline-Vorgabe 952 erhält keine solche Kennzeichnung. Der alte Simulator-Vorgänger 951 bleibt unverändert.
 
 Der Abruf geht ausschließlich an den lokalen Capacitor-Host und überträgt keine Kontodaten. Bei fehlender oder fehlerhafter Datei entfällt die Anzeige. Eine sichtbare Nummer belegt weder Signierung noch TestFlight-Verfügbarkeit. Die Browserprobe verwendet die erfundene Nummer 1234 und eine künstliche Revision.
+
+### V371 · Vorbereitete Eingaben abgleichen
+
+Nach erfolgreichem Vergleich der Projektdateien und Prüfsummen gibt `--verify` bei Workflow-Builds die drei öffentlichen Felder der tatsächlich vorbereiteten JSON-Datei und deren SHA-256 aus. Die Reihenfolge für den Vergleich ist `version`, `build`, `commit`. Alle drei Werte sind Zeichenketten. Kompaktes JSON ohne Leerzeichen und ohne abschließenden Zeilenumbruch verwenden. Die Prüfsumme betrifft diese kleine Datei, nicht das vollständige App-Paket oder die Signatur.

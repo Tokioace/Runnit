@@ -27,7 +27,7 @@ const hooks=registerHooks({
     return next(url,context)
   },
 })
-const {default:Replay}=await import('../src/street/ui/SprintReplay.tsx')
+const {default:Replay,comparisonLabel}=await import('../src/street/ui/SprintReplay.tsx')
 const {default:PairLane,replayRival}=await import('../src/street/ui/PairLane.tsx')
 const {replayComparison}=await import('../src/street/motion/replayComparison.ts')
 const {teamLook,teamModel,initialLook,choices}=await import('../src/street/motion/settings.ts')
@@ -127,6 +127,24 @@ for(const [mode,label] of [['ghost','Ghost'],['duel','Rivale']]){
   })
 }
 
+test('the first arrival retains a moving distance gap until both lanes finish',()=>{
+  const fast={timeMs:7500,points}
+  for(const label of ['Ghost','Rivale']){
+    for(const [a,b] of [[fast,opponent],[opponent,fast]]){
+      const pair=replayComparison(60,a,b)
+      const winner=a===fast?'Du':label
+      for(const t of [7500,7800,8000]){
+        const frame=pair.at(t)
+        assert.ok(frame.gapM>.1)
+        assert.equal(comparisonLabel(pair,frame,t,label),winner+' +'+frame.gapM.toFixed(1).replace('.',',')+' m')
+      }
+      assert.equal(comparisonLabel(pair,pair.at(8200),8200,label),winner+' +700 ms')
+    }
+    const tie=replayComparison(60,fast,fast)
+    assert.equal(comparisonLabel(tie,tie.at(7500),7500,label),'Zeitgleich')
+  }
+})
+
 test('a photo finish keeps each finish split distinct and only the first runner at the line',t=>{
   const run=timeMs=>({timeMs,points:[...points.slice(0,-1),{ms:timeMs,m:60}]})
   const first=run(7501),last=run(7504)
@@ -139,6 +157,12 @@ test('a photo finish keeps each finish split distinct and only the first runner 
       const log=t.mock.method(console,'error',warning=>assert.match(warning,/useLayoutEffect does nothing on the server/))
       const draw=elapsed=>renderToStaticMarkup(h(PairLane,{mode,pair,frame:pair.at(elapsed),elapsed,
         expanded:false,outfit:teamLook(0,false),distance:60,ownMs:own.timeMs,rivalMs:ghost.timeMs}))
+      const winner=own===first?'Du':label
+      const describe=t=>comparisonLabel(pair,pair.at(t),t,label)
+      assert.equal(describe(7501),winner+' im Ziel')
+      assert.equal(describe(7503),winner+' im Ziel')
+      assert.equal(describe(7504),winner+' +3 ms')
+      assert.equal(describe(7502),winner+' im Ziel')
       const line=draw(first.timeMs)
       assert.equal(line.match(/Im Ziel/g)?.length,1)
       assert.match(line,/7,501 s/)

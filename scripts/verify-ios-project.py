@@ -343,6 +343,13 @@ if __name__ == "__main__":
     elif sys.argv[1:] == ["--verify"]:
         validate()
         assert json.loads(MANIFEST.read_text()) == hashes(), "prepared project input changed"
+        # Compare this digest with the three public fields displayed on
+        # the phone. This is a prepared input, never a signing receipt.
+        identity = workflow_identity()
+        if identity:
+            receipt = (APP / "public" / BUILD_METADATA).read_bytes()
+            assert receipt == metadata_bytes(identity), "build receipt changed"
+            print("Prepared iOS input only", receipt.decode("ascii"), "sha256", hashlib.sha256(receipt).hexdigest())
     elif sys.argv[1:] == ["--verify-built-app"] or (len(sys.argv) == 4 and sys.argv[1] == "--verify-signed-app"):
         signed = sys.argv[1] == "--verify-signed-app"
         product = Path(sys.argv[2]) if signed else ROOT / "derived/Build/Products/Debug-iphonesimulator/App.app"

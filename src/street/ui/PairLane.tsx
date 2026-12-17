@@ -1,7 +1,7 @@
 import type {PairAssets} from '../motion/studio/athleteSource'
 import {memo, useCallback, useLayoutEffect, useMemo, useRef} from 'react'
 import {duelComparison} from '../../lib/raceTimeDisplay'
-import {ReplayStart} from '../motion/replayClock'
+import type {ReplayStart} from '../motion/replayClock'
 import type {replayComparison} from '../motion/replayComparison'
 import ReplayRunner, {CompactRunner} from '../motion/ReplayRunner'
 import Sprinter, {animateSprinter} from '../motion/Sprinter'
@@ -58,7 +58,6 @@ export function replayRival(mode:Props['mode'],outfit:Look):Look{
 // camera keeps small overtakes visible. The two rails retain the full scale.
 export default function PairLane({model,ready,expanded,outfit,distance,goTo,mode,pair,frame,elapsed,ownMs,rivalMs}:Props){
   const assets=useMemo<PairAssets>(()=>new Map(),[pair,expanded])
-  const second=useMemo(()=>new ReplayStart(),[pair])
   const rivalLook=useMemo(()=>replayRival(mode,outfit),[mode,outfit])
   const middle=(frame.ownM+frame.rivalM)/2
   const camera=.35+.30*middle/distance
@@ -70,8 +69,8 @@ export default function PairLane({model,ready,expanded,outfit,distance,goTo,mode
     return number(m)+' m'
   }
   const lanes=[
-    {side:'rival',label:mode==='ghost'?'Ghost':'Rivale',m:frame.rivalM,speed:frame.rivalSpeedMps,position:camera-offset,clock:second,finish:rivalMs,time:times.rival},
-    {side:'own',label:'Du',m:frame.ownM,speed:frame.ownSpeedMps,position:camera+offset,clock:model,finish:ownMs,time:times.mine}
+    {side:'rival',label:mode==='ghost'?'Ghost':'Rivale',m:frame.rivalM,speed:frame.rivalSpeedMps,position:camera-offset,finish:rivalMs,time:times.rival},
+    {side:'own',label:'Du',m:frame.ownM,speed:frame.ownSpeedMps,position:camera+offset,finish:ownMs,time:times.mine}
   ]
   return <div className="st-lane" data-pair={mode}>
     <div className="st-stadium" style={{transform:'translateX('+(-middle/distance*18)+'%)'}}/>
@@ -97,7 +96,7 @@ export default function PairLane({model,ready,expanded,outfit,distance,goTo,mode
           </div>
         </div>
         <div className="st-pair-track">
-          <Athlete assets={assets} model={lane.clock} {...{ready,expanded,distance}} outfit={lane.side==='own'?outfit:rivalLook} m={lane.m} position={lane.position}/>
+          <Athlete assets={assets} model={model} {...{ready,expanded,distance}} outfit={lane.side==='own'?outfit:rivalLook} m={lane.m} position={lane.position}/>
           <i className="st-pair-bar"><i style={{width:100*lane.m/distance+'%'}}/></i>
         </div>
       </div>

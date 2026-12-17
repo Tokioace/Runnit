@@ -29,29 +29,36 @@ function advance(initial:number,wallTime:number,rate:ReplayRate){
 // Loading can still deliver a set pose. Only a confirmed failure cancels
 // the prelude. Notify the active clock without restarting a race in flight.
 export class ReplayStart extends EventTarget {
-  unavailable=false
-  private pending=false
+  // One clock per replay. An early paint in one lane cannot release a
+  // second lane that is still preparing its own mesh or WebGL context.
+  private pending=new Set<object>()
+  private failed=new Set<object>()
   private deadline?:number
-  loading=()=>this.pending
+  get unavailable(){return this.failed.size>0}
+  loading=()=>this.pending.size>0&&!this.unavailable
   listen=(refresh:()=>void)=>{
     this.addEventListener('loading',refresh)
     return ()=>this.removeEventListener('loading',refresh)
   }
-  prepare(loading:boolean){
-    this.unavailable=false
-    this.deadline=undefined
-    if(this.pending===loading)return
-    this.pending=loading
-    this.dispatchEvent(new Event('loading'))
+  private update(lane:object,state:'pending'|'ready'|'failed'){
+    const previous=this.loading()
+    if(state==='pending')this.pending.add(lane)
+    else this.pending.delete(lane)
+    if(state==='failed')this.failed.add(lane)
+    else this.failed.delete(lane)
+    if(!this.pending.size)this.deadline=undefined
+    if(previous!==this.loading())this.dispatchEvent(new Event('loading'))
+  }
+  prepare(loading:boolean,lane:object=this){
+    this.update(lane,loading?'pending':'ready')
   }
   // Only a request to play starts the bounded wait. A speed change
   // during the same load must not buy another full waiting interval.
   waitUntil(now:number){
     return this.deadline??=now+800
   }
-  fail(){
-    this.prepare(false)
-    this.unavailable=true
+  fail(lane:object=this){
+    this.update(lane,'failed')
     this.dispatchEvent(new Event('unavailable'))
   }
 }

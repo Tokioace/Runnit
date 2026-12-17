@@ -352,3 +352,58 @@ test('a player mounted in the background never starts a playback loop',t=>{
   assert.deepEqual(r.stopped,[false])
   r.close()
 })
+
+test('both runners finish loading before the same set pose, regardless of paint order',t=>{
+  for(const ownFirst of [true,false]){
+    const r=replay(t,{loading:true})
+    const other={}
+    r.model.prepare(true,other)
+    r.advance(150)
+    r.model.prepare(false,ownFirst?r.model:other)
+    r.advance(260)
+    assert.equal(r.model.loading(),true)
+    assert.deepEqual(r.painted,[])
+    r.model.prepare(false,ownFirst?other:r.model)
+    r.advance(10)
+    assert.deepEqual(r.painted,[-780])
+    r.advance(780)
+    assert.equal(r.position.current,0)
+    r.close()
+  }
+})
+
+test('the second model shares the existing wait budget even if the first finishes early',t=>{
+  const r=replay(t,{loading:true})
+  const other={}
+  r.model.prepare(true,other)
+  r.advance(500)
+  r.model.prepare(false)
+  assert.equal(r.model.waitUntil(1500),1800)
+  r.advance(300)
+  assert.deepEqual(r.painted,[0])
+  r.advance(50)
+  r.model.prepare(false,other)
+  r.advance(50)
+  assert.equal(r.position.current,100)
+  r.close()
+})
+
+test('a failed lane cancels only the set pose and the other lane cannot clear that failure',t=>{
+  const r=replay(t,{loading:true})
+  const other={}
+  r.model.prepare(true,other)
+  r.advance(200)
+  r.model.fail(other)
+  assert.deepEqual(r.painted,[0])
+  r.model.prepare(false)
+  assert.equal(r.model.unavailable,true)
+  assert.equal(r.model.loading(),false)
+  r.advance(300)
+  assert.equal(r.position.current,300)
+  r.model.prepare(true,other)
+  assert.equal(r.model.unavailable,false)
+  r.model.prepare(false,other)
+  r.advance(100)
+  assert.equal(r.position.current,400)
+  r.close()
+})

@@ -90,14 +90,16 @@ function SprintLane({outfit,m,distance,goTo,expanded,follow,ready,model}:{model:
 const tempo=(value:number)=>String(value).replace('.',',')+'×'
 
 type Pair=NonNullable<ReturnType<typeof replayComparison>>
-function comparisonLabel(pair:Pair,frame:ReturnType<Pair['at']>,elapsed:number,rival:string){
-  // After the first arrival the distance gap shrinks to zero. Keep the
-  // recorded time difference visible as the other runner finishes.
-  if(elapsed>=pair.firstFinishMs){
+export function comparisonLabel(pair:Pair,frame:ReturnType<Pair['at']>,elapsed:number,rival:string){
+  // Keep the live gap in metres until both recorded finishes have passed.
+  // Near the line a sub-decimetre gap must not turn a finish into a tie.
+  if(elapsed>=pair.durationMs){
     if(!pair.winner)return 'Zeitgleich'
     const {gap}=duelComparison(pair.firstFinishMs,pair.durationMs)
     return (pair.winner==='own'?'Du':rival)+' +'+gap
   }
+  if(elapsed>=pair.firstFinishMs&&pair.winner&&!frame.leader)
+    return (pair.winner==='own'?'Du':rival)+' im Ziel'
   const {leader,gapM}=frame
   return leader?(leader==='own'?'Du':rival)+' +'+replayDistance(gapM):'Gleichauf'
 }

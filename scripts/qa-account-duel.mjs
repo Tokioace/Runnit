@@ -575,10 +575,41 @@ function sharedDuelReplay(duel,results,output){
     }
   }
   async function inspectPair(page,actor,compact){
-    await button(page,'Replay vergrößern').click()
     const theater=page.getByRole('dialog',{name:'Sprint-Replay',exact:true})
     const lane=theater.locator(pair)
     const clock=theater.getByRole('slider',{name:'Zeit im Replay',exact:true})
+    if(compact){
+      // Hold only the second runner. Pause on the first committed clock
+      // update so the test is independent of the software renderer's FPS.
+      assert.equal(actor,peer)
+      const delayed='**/street/athletes/zoe-comic.bin'
+      let release
+      const gate=new Promise(resolve=>{release=resolve})
+      const hold=async route=>{await gate;await route.fallback()}
+      await page.route(delayed,hold)
+      try{
+        await button(page,'Replay vergrößern').click()
+        await lane.locator('[data-side=own] canvas[data-live=true]').waitFor({timeout:15000})
+        await theater.evaluate(el=>{
+          const status=el.querySelector('.st-clock span')
+          const observer=new MutationObserver(()=>{
+            observer.disconnect()
+            el.querySelector('button[aria-label="Pause"]').click()
+          })
+          observer.observe(status,{childList:true,subtree:true,characterData:true})
+        })
+        await button(theater,'Replay starten').click()
+        await button(theater,'Replay starten').waitFor()
+        assert.equal(await theater.locator('.st-clock span').textContent(),'3D lädt …')
+        assert.equal(await clock.inputValue(),'0')
+      }finally{
+        release()
+        await page.unroute(delayed,hold)
+      }
+      await lane.locator('[data-side=rival] canvas[data-live=true]').waitFor({timeout:15000})
+      await theater.locator('.st-clock span').filter({hasText:'Startposition'}).waitFor()
+      assert.equal(await clock.inputValue(),'0')
+    }else await button(page,'Replay vergrößern').click()
     const first=runs.get(host).timeMs,last=runs.get(peer).timeMs
     assert.ok(first<last)
     assert.equal(await clock.getAttribute('max'),String(last))
@@ -622,6 +653,9 @@ function sharedDuelReplay(duel,results,output){
         assert.equal(await arriving.locator('.st-pair-label b').textContent(),expected)
         assert.equal(await theater.locator('.st-clock b').textContent(),expected)
         assert.ok((await clock.getAttribute('aria-valuetext')).startsWith(expected+' · '))
+        const leader=actor===host?'Du':'Rivale'
+        const liveGap=Math.abs(positions[0]-positions[1]).toFixed(1).replace('.',',')+' m'
+        assert.equal(await theater.locator('.st-clock span').textContent(),leader+' +'+(t===first?liveGap:displayed.gap))
         if(t===first){
           const behind=sides[ids.indexOf(peer)]
           assert.notEqual(await behind.locator('.st-pair-pace small').textContent(),'Im Ziel')
