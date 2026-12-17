@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V324 · Perspektive im Sprint · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V325 · Referenzvergleich · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V324
+## Aktueller Prüfstand V325
+
+[Widersprüchliche Referenzdaten](ghost-native-acceptance.md#v325--widersprüchliche-referenzdaten) bei unterbrochenen Ghost-Läufen und unvollständiger Bewegungserfassung in beiden Rennmodi geprüft. Die lokale Feldanalyse übernimmt nur belegte Schrittwerte und behält unabhängige GPS-Vergleiche bei. Die drei neuen Tests reproduzieren das bisherige Fehlverhalten. Die Live-Wertung ist unverändert. Lokal sind 2.311 Tests in 390 Dateien, 46 iOS-Projektprüfungen, zehn API-Tests im Prozess, TypeScript und beide Web-Builds bestanden. Die 377 Dateien des Street-Builds stimmen mit V324 überein.
+
+### V324
+
+Sechs GitHub-Prüfungen einschließlich der [Browserprüfung](https://github.com/Tokioace/Runnit/actions/runs/49962141658) bestanden. [V323](review/v323-browser.webp) und [V324](review/v324-browser.webp) bei 0, 0,3 und 30 m verglichen. Die Linien liegen im vergrößerten Team-Replay perspektivisch unter der Figur. Rückwärtssuche und Wechsel zu reduzierter Bewegung bestanden.
 
 [Bahn und Kamera](street-studio.md#v324--bahn-und-kamera) teilen die Projektion in den vergrößerten Team-Replays. Die vorherige feste Verschiebung der Bahneinteilung passte bei unterschiedlichen Bildschirmgrößen und Kamerawinkeln nicht zum Fußaufsatz. Lokal sind 2.308 Tests in 390 Dateien, 46 iOS-Projektprüfungen, zehn API-Tests im Prozess, TypeScript und beide Web-Builds bestanden.
 

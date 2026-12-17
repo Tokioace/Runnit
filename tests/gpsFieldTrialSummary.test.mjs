@@ -742,3 +742,73 @@ test('current trial plans and archived records stay distinct in every measuremen
   }
  }
 })
+
+test('interrupted Ghost finishes cannot contribute timing or performance references',()=>{
+ const trials=ghostPlan(),first=trials[0];
+ attach(first,{...performanceReport('ghost'),interrupted:true});
+ for(const rhythm of [false,true]){
+  first.referenceSeconds=null;
+  delete first.referencePerformance;
+  assert.throws(()=>summarizeFieldTrials(trials,'ghost',rhythm),/Invalid Ghost finish status/);
+  first.referenceSeconds=10;
+  first.referencePerformance=referencePerformance(30);
+  assert.throws(()=>summarizeFieldTrials(trials,'ghost',rhythm),/Invalid Ghost finish status/);
+ }
+ first.outcome='failed-invalid-export';
+ first.report=null;
+ for(const [i,interrupted] of [true,false].entries()){
+  const stopped={...ghostReport(50),run_state:'stopped',interrupted,elapsed_ms:null};
+  Object.assign(stopped.diagnostics,{crossingIntervalMs:null,finishTimingMethod:null});
+  attach(trials[i+1],stopped);
+ }
+ const g=summarizeFieldTrials(trials,'ghost',true).distances[0];
+ assert.equal(g.attempted,3);
+ assert.equal(g.unfinished,2);
+ assert.equal(g.invalidExport,1);
+ assert.equal(g.compared,0);
+ assert.equal(g.performance.steps.compared,0);
+ assert.equal(g.rhythmComparison.neither,1);
+});
+
+test('rhythm cannot restore missing motion evidence from a contradictory aggregate',()=>{
+ for(const mode of ['ghost','duel']){
+  const trials=ghostPlan();
+  const cases=mode==='ghost'?[r=>r.motion_gaps=1,r=>r.motion_permission='denied',
+     r=>r.diagnostics.motionTraceTruncated=true]:
+    [r=>r.performance.motionGapCount=1,r=>r.performance.motionEvidence='incomplete'];
+  for(const [i,alter] of cases.entries()){
+   const report=performanceReport(mode);
+   report.rhythm_diagnostic={version:'v8-rhythm-diagnostic-v1',diagnosticOnly:true,timeOrigin:'web_go',
+    status:'observed-prefix',reason:null,candidateCount:30,harmonicCandidateCount:0,
+    sampleCount:100,gapCount:0,minFrequencyHz:1.5,maxFrequencyHz:1.5};
+   alter(report);
+   attach(trials[i],report);
+   trials[i].referenceSeconds=10;
+   trials[i].referencePerformance=referencePerformance(30);
+  }
+  const g=summarizeFieldTrials(trials,mode,true).distances[0];
+  assert.equal(g.compared,cases.length);
+  assert.equal(g.rhythmComparison.neither,cases.length);
+  assert.equal(g.rhythmComparison.rhythmOnly,0);
+  assert.equal(g.performance.speedInterval.compared,cases.length);
+ }
+});
+
+test('step comparisons respect the capture limits without dropping independent GPS results',()=>{
+ for(const mode of ['ghost','duel']){
+  const trials=ghostPlan();
+  const minimum=mode==='duel'?10:1;
+  for(const [i,n] of [minimum-1,minimum,30000,30001].entries()){
+   const report=performanceReport(mode);
+   if(mode==='ghost')report.motion_samples=n;
+   else report.performance.motionSamples=n;
+   attach(trials[i],report);
+   trials[i].referencePerformance=referencePerformance(30);
+   trials[i].referenceSeconds=10;
+  }
+  const g=summarizeFieldTrials(trials,mode).distances[0];
+  assert.equal(g.performance.steps.compared,2);
+  assert.equal(g.compared,4);
+  assert.equal(g.performance.speedInterval.compared,4);
+ }
+});
