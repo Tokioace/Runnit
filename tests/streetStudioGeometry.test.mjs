@@ -293,6 +293,7 @@ test('switching models keeps blinks and fitted geometry tied to the same decoded
     ready.fill(true);
     for(const model of [available,1-available,available]){
       assert.equal(countHead(fit({...initialLook,model})[0])>4400,model===available);
+      assert.equal(device.hasFittedHead(model),model===available);
       device.preview(frameFor('portrait',.8),0,3.30,false,true);
     }
     assert.deepEqual(lids,[1,0,1]);

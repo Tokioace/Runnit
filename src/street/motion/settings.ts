@@ -52,11 +52,13 @@ export function parseLook(data: unknown): Look {
 export type Identity = { userId?: string };
 // Discard demo outfits and coach choices together with the fictional runner.
 const previewPrefs=new Map<string,string>()
-export function readPref(userId: string | undefined, field: string) {
+function loadPref(userId: string | undefined, field: string) {
   if(userId==='street-luca')return previewPrefs.get(field)??null
-  try {
-    return localStorage.getItem('runnit:street:v1:' + JSON.stringify([userId ?? null, field]));
-  } catch { return null; }
+  return localStorage.getItem('runnit:street:v1:' + JSON.stringify([userId ?? null, field]));
+}
+export function readPref(userId: string | undefined, field: string) {
+  try { return loadPref(userId,field); }
+  catch { return null; }
 }
 export function writePref(userId: string | undefined, field: string, value: string) {
   try {
@@ -77,6 +79,51 @@ export function saveLook(userId: string | undefined, look: Look) {
   if (saved) window.dispatchEvent(new Event('runnit:outfit'));
   return saved;
 }
+const fields=Object.keys(choices) as (keyof Look)[];
+export function matchesArt(kit:Look, cached:Partial<Look>|undefined, stored:string|null){
+  if(!cached || typeof cached!=='object')return false;
+  // Single-model versions saved both records before the model field existed.
+  // Only pair those records with each other. A newer look can share the same
+  // colours and clothes without belonging to that original model.
+  if(cached.model===undefined){
+    if(!stored || kit.model!==0)return false;
+    const original=JSON.parse(stored);
+    if(!original || original.model!==undefined || Object.keys(original).length!==fields.length-1 ||
+      fields.some(key=>original[key]!==cached[key]))return false;
+    cached={...cached,model:0};
+  }
+  return Object.keys(cached).length===fields.length && fields.every(key=>kit[key]===cached[key]);
+}
+
+export function isRunnerImage(src:unknown):src is string {
+  return typeof src==='string' && src.length<=300000 && /^data:image\/(?:webp|png);base64,[A-Za-z0-9+/]+=*$/.test(src);
+}
+
+type RunnerImages=Record<'body'|'portrait'|'head',string>;
+function complete(images:RunnerImages){
+  return isRunnerImage(images?.body)&&isRunnerImage(images?.portrait)&&isRunnerImage(images?.head);
+}
+
+// Only called by an explicit save. If a texture, head or shader was unavailable,
+// preserve a complete set for this same owner and cut before doing GPU readback.
+export function rememberLookArt(userId:string|undefined,look:Look,fitted:boolean,capture:()=>RunnerImages){
+  try{
+    const saved=JSON.parse(readPref(userId,'runner')||'null');
+    if(!matchesArt(look,saved,null))return;
+  }catch{return;}
+  if(!fitted){
+    // A storage exception cannot establish that the previous set is missing.
+    let raw:string|null;
+    try{raw=loadPref(userId,'runnerArt');}catch{return;}
+    try{
+      const cached=JSON.parse(raw||'null');
+      if(matchesArt(look,cached?.look,null)&&complete(cached))return;
+    }catch{ /* A broken cache can be replaced. */ }
+  }
+  const images=capture();
+  if(complete(images))writePref(userId,'runnerArt',JSON.stringify({...images,look}));
+}
+
 export function shouldPlayIntro() {
   return readPref(undefined, 'intro') !== 'seen'
     && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;

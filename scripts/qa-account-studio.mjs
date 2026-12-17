@@ -37,11 +37,16 @@ try {
   const context = await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block',
     timezoneId:'UTC',isMobile:true,hasTouch:true,deviceScaleFactor:1,reducedMotion:'reduce'})
   const errors = []
+  let corruptSplitOnce=false
   await context.routeWebSocket('**/*', socket=>socket.close())
   await context.route('**/*',async route=>{
     const req=route.request(),url=new URL(req.url()),path=url.pathname
     if (path===inboxRPC) return unavailableInbox(route, current, 'summary', errors)
     if(url.origin===origin&&req.method()==='GET'&&!path.startsWith('/api/')){
+      if(corruptSplitOnce&&path==='/street/athlete-split.webp'&&req.resourceType()==='image'){
+        corruptSplitOnce=false
+        return route.fulfill({status:200,contentType:'image/webp',body:'invalid WebP'})
+      }
       const file=resolve(root,req.isNavigationRequest()?'index.html':'.'+path)
       if(file.startsWith(root+sep))return route.fulfill({path:file}).catch(async()=>{
         // Navigation can cancel background music or a catalogue tile.
@@ -604,6 +609,36 @@ try {
       assert.deepEqual(await locker(),before)
     }
     assert.deepEqual(await deviceLook(),look)
+    assert.equal(writes,2)
+
+    // Re-saving this exact look during a transient decode failure must
+    // keep all three existing images. The other model still loads fully.
+    const art=JSON.parse(before[2])
+    assert.deepEqual(art.look,look)
+    for(const key of ['body','portrait','head'])assert.ok(/^data:image\/(webp|png);base64,./.test(art[key]))
+    const ownerPortrait=async (name,head)=>{
+      await page.reload()
+      await canvas.waitFor()
+      await pressed('Frau')
+      await category('Gesicht').click()
+      await checkAngle(-.39)
+      assert.equal(await page.evaluate(()=>window.fittedHead),head)
+      await saveFrame('owner-face-'+name)
+    }
+    corruptSplitOnce=true
+    await ownerPortrait('fallback',null)
+    assert.equal(corruptSplitOnce,false)
+    assert.deepEqual(await page.evaluate(()=>window.portraitSources),[])
+    await button('Look speichern').click()
+    await page.getByText('Auf diesem Gerät gespeichert.',{exact:true}).waitFor()
+    assert.ok(isDeepStrictEqual(await locker(),before),'Fallback save changed the existing look, art or locker')
+    await button('Mann').click()
+    await page.waitForFunction(()=>window.fittedHead===0)
+    assert.equal(await page.evaluate(()=>window.portraitSources.at(-1)?.[0]),'/street/athlete-track.webp')
+    await ownerPortrait('restored',1)
+    assert.deepEqual(await page.evaluate(()=>window.portraitSources.at(-1)),['/street/athlete-split.webp',look.face])
+    assert.ok(isDeepStrictEqual(await locker(),before),'Recovery changed stored images or selections')
+    assert.deepEqual(owner.user.user_metadata,original)
     assert.equal(writes,2)
   }
   await context.close()

@@ -886,5 +886,6 @@ export function renderer(canvas:HTMLCanvasElement,portraitsReady:boolean|readonl
     const view=greeting?turningLens(lens,angle):lens;
     draw(view,angle,t,canvas.width,canvas.height,full.elements,shoe,uncovered?full.opticsCount:0,greeting?welcomeTilt:0);
   }
-  return {fit,draw,copy,dispose,sample,preview};
+  const hasFittedHead=(model:number)=>!!fittedHeads?.[model];
+  return {fit,draw,copy,dispose,sample,preview,hasFittedHead};
 }

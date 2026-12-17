@@ -1,5 +1,5 @@
 import { useId, useMemo, useSyncExternalStore } from 'react';
-import { choices, getLook, readPref, type Identity, type Look } from './settings';
+import { choices, getLook, readPref, isRunnerImage, matchesArt, type Identity, type Look } from './settings';
 
 let revision = 0;
 function subscribe(repaint: () => void) {
@@ -12,22 +12,6 @@ function subscribe(repaint: () => void) {
   };
 }
 const snapshot = () => revision;
-const fields=Object.keys(choices) as (keyof Look)[];
-function matchesArt(kit:Look, cached:Partial<Look>|undefined, stored:string|null){
-  if(!cached || typeof cached!=='object')return false;
-  // Single-model versions saved both records before the model field existed.
-  // Only pair those records with each other. A newer look can share the same
-  // colours and clothes without belonging to that original model.
-  if(cached.model===undefined){
-    if(!stored || kit.model!==0)return false;
-    const original=JSON.parse(stored);
-    if(!original || original.model!==undefined || Object.keys(original).length!==fields.length-1 ||
-      fields.some(key=>original[key]!==cached[key]))return false;
-    cached={...cached,model:0};
-  }
-  return Object.keys(cached).length===fields.length && fields.every(key=>kit[key]===cached[key]);
-}
-
 // Lightweight fallback when a device cannot render or cache the local kit.
 // No image or identifying data is sent to another account.
 export type Frame = 'head' | 'portrait' | 'body' | 'top' | 'legs' | 'shoes';
@@ -63,7 +47,7 @@ export default function Runner({ userId, look, portrait, head, className, frame 
       const art=JSON.parse(readPref(userId,'runnerArt') || 'null');
       if(!matchesArt(kit,art?.look,stored))return;
       const src=art[camera];
-      if(typeof src!=='string' || src.length>300000 || !/^data:image\/(?:webp|png);base64,[A-Za-z0-9+/]+=*$/.test(src))return;
+      if(!isRunnerImage(src))return;
       const width=camera==='body'?176:160, height=camera==='body'?376:160;
       return {viewport:'0 0 '+width+' '+height, width,height,src};
     } catch { return; }

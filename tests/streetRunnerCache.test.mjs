@@ -5,7 +5,7 @@ import { registerHooks } from 'node:module'
 import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import ts from 'typescript'
-import { initialLook } from '../src/street/motion/settings.ts'
+import { initialLook, rememberLookArt, coachLooks } from '../src/street/motion/settings.ts'
 
 const source=new URL('../src/street/motion/Runner.tsx',import.meta.url)
 const hooks=registerHooks({
@@ -51,5 +51,54 @@ test('profile renders matching local images across the single-model upgrade with
   for(const look of [{...initialLook,skin:4},{...initialLook,hair:undefined},{...initialLook,unknown:1}]){
     put('runnerArt',{...art,look})
     assert.doesNotMatch(render(),/<image /)
+  }
+})
+
+test('an explicit save during a portrait outage preserves only the matching complete owner cache',t=>{
+  const storage=new Map()
+  const original=Object.getOwnPropertyDescriptor(globalThis,'localStorage')
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
+    getItem:key=>storage.get(key)??null,setItem:(key,value)=>storage.set(key,value)
+  }})
+  t.after(()=>{
+    if(original)Object.defineProperty(globalThis,'localStorage',original)
+    else delete globalThis.localStorage
+  })
+  const key=(id,field)=>'runnit:street:v1:'+JSON.stringify([id,field])
+  const runner=key('owner','runner'),art=key('owner','runnerArt')
+  const images={body:'data:image/webp;base64,AAAA',portrait:'data:image/webp;base64,BBBB',head:'data:image/png;base64,CCCC'}
+  const changed={...images,head:'data:image/webp;base64,DDDD'}
+  let reads=0
+  const capture=()=>{reads++;return changed}
+  for(const look of Object.values(coachLooks)){
+    const original=JSON.stringify({...images,look})
+    storage.set(runner,JSON.stringify(look))
+    storage.set(art,original)
+    reads=0
+    rememberLookArt('owner',{...look},false,capture)
+    rememberLookArt('owner',{...look,skin:5},true,capture)
+    rememberLookArt('other',look,false,capture)
+    const get=localStorage.getItem
+    localStorage.getItem=key=>{
+      if(key===art)throw Error('Temporary read error')
+      return get(key)
+    }
+    try{rememberLookArt('owner',look,false,capture)}
+    finally{localStorage.getItem=get}
+    assert.equal(reads,0)
+    assert.equal(storage.has(key('other','runnerArt')),false)
+    for(const bad of ['data:,','https://invalid.example','data:image/png;base64,'+'A'.repeat(300000)]){
+      rememberLookArt('owner',look,true,()=>({...changed,body:bad}))
+    }
+    assert.equal(storage.get(art),original)
+    rememberLookArt('owner',look,true,capture)
+    assert.equal(reads,1)
+    const expected=JSON.stringify({...changed,look})
+    assert.equal(storage.get(art),expected)
+    for(const stale of ['bad json',null,{...images,head:null,look},{...images,look:{...look,build:0}}]){
+      storage.set(art,typeof stale==='string'?stale:JSON.stringify(stale))
+      rememberLookArt('owner',look,false,capture)
+      assert.equal(storage.get(art),expected)
+    }
   }
 })

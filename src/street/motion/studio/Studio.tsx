@@ -1,6 +1,6 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import Runner, {type Frame} from '../Runner';
-import { writePref, type Identity, type Look } from '../settings';
+import { rememberLookArt, type Identity, type Look } from '../settings';
 import { prepareHeads } from './athleteModel';
 import { preparePortrait } from './garments';
 import { frameFor, renderer, studioAngle, type Lens, type StudioFrame, type CataloguePart } from './renderer';
@@ -239,10 +239,11 @@ const Studio=forwardRef<Capture,Props>(function Studio({frame,look,hairTool,user
       // Cache art locally, keyed to this exact appearance. Lists and races
       // consume only the resulting portrait, with no extra WebGL context.
       try {
-        const body=capture('body',176,376);
-        const portrait=capture('portrait',160,160);
-        const head=capture('head',144,144);
-        writePref(userId,'runnerArt',JSON.stringify({body,portrait,head,look}));
+        rememberLookArt(userId,look,gpu.hasFittedHead(look.model),()=>({
+          body:capture('body',176,376),
+          portrait:capture('portrait',160,160),
+          head:capture('head',144,144)
+        }));
       }catch{ /* Artwork is an optional cache. The preference has already been saved. */ }
       finally{ restore(); }
     }

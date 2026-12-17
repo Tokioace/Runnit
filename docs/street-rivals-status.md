@@ -1,12 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 16. Dezember 2026 · V309 · Ausdruck und unabhängiges Laden der Porträts · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V310 · Schutz der Profilbilder bei einem Ladefehler · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V309
+## Aktueller Prüfstand V310
 
-[Modellvergleich](review/v309-portrait.webp) und [Prüfmethode](athlete-models.md#v309--ausdruck-und-ausfallsicherheit). Bei einem Fehler einer Porträtdatei behält die zweite Figur ihr vollständiges Gesicht. Der Creator berücksichtigt beim Zwischenspeichern der Kopfansichten auch die Halsbreite. Die stilisierte Mimik und die Übereinstimmung mit den Welcome-Bildern bleiben offen. Im nächsten Browserlauf den Wechsel der Figur und die Auswirkungen eines einzelnen Ladefehlers auf das gespeicherte Profil prüfen. Keine Änderung am Kontospeicher oder an der Wertung.
+Das erneute Speichern desselben Looks bei fehlendem Kopf oder fehlender Textur erhält den vollständigen Bildsatz des aktiven Kontos. [Fehlerprobe und Voraussetzungen](street-qa.md#v310--porträt-bei-einem-ladefehler-erhalten). Lokal bestanden 2.268 Einzeltests in 387 Dateien, 46 iOS-Projektprüfungen und zehn API-Fälle im Prozess. TypeScript, der Street-Build und das reguläre Offline-Webpaket liefen durch. Auch in der separaten Webvorbereitung für den Offline-Simulator stimmten die beiden Kopfdateien und die Porträttexturen bytegenau mit den Quelldateien überein. Die vier vorübergehend geänderten Quelldateien des Testaufbaus waren nach der Vorbereitung wieder identisch. Keine Xcode-Ausführung oder Auslieferung in diesem Schritt.
+
+### V309
+
+[Chromium-Ausschnitte](review/v309-app.webp) mit V308 oben und V309 unten, [Modellvergleich](review/v309-portrait.webp) und [Prüfmethode](athlete-models.md#v309--ausdruck-und-ausfallsicherheit). Bei einem Fehler einer Porträtdatei behält die zweite Figur ihr vollständiges Gesicht. Der Creator berücksichtigt beim Zwischenspeichern der Kopfansichten auch die Halsbreite. Die stilisierte Mimik und die Übereinstimmung mit den Welcome-Bildern bleiben offen. V310 ergänzt eine Fehlerprobe beim Wechsel der Figur. Keine Änderung am Kontospeicher oder an der Wertung.
 
 ### V308
 

@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 16.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V309
+Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V310
 
 ## Jetzt einsteigen
 
@@ -16,6 +16,7 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritte. Die [Entwicklung V173 bis V259](docs/archive/agents-v173-v259.md) enthält die bisherigen Entscheidungen, Risiken und Nachweise. Die darin benannten Abnahmen gelten fort, soweit sie nicht inzwischen belegt oder durch eine neuere Entscheidung ersetzt sind.
 
+- V310 [Profilbilder bei einem Ladefehler](docs/street-qa.md#v310--porträt-bei-einem-ladefehler-erhalten). V309 `83b60bfc` mit sechs erfolgreichen GitHub-Prüfungen einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49935971668). [Porträts im Creator](docs/review/v309-app.webp) oben V308, unten V309. Die Augenbrauen und Kieferlinien sind verändert. Der Übergang zwischen Hals und Kapuze und die Haaransätze bleiben sichtbar künstlich. Die Fehlerprobe im Browser und die zugehörigen Aufnahmen aus V310 prüfen. Kein neuer Apple-Upload.
 - V309 [Mimik, Kiefer und Ladefehler](docs/athlete-models.md#v309--ausdruck-und-ausfallsicherheit). V308 `bb18a18e` mit sechs erfolgreichen GitHub-Prüfungen einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49934624366). [Creator](docs/review/v308-app.webp) und [Galerie](docs/review/v308-app-gallery.webp) im Browser gesichtet. Die Abstände an Augen und Mund als Modellmaße behandeln. Als Nächstes die V309-Porträts in Chromium untersuchen und den Ausfall einer einzelnen Porträtdatei im regulären Kontoablauf prüfen. Geräteabnahme offen.
 - V308 [Galerie](docs/review/v308-gallery.webp) mit gemeinsamer Mimik und Frisur sowie [Reflexionen an den Augen](docs/review/v308-eyes.webp). V307 `d4c82056` mit sechs grünen GitHub-Prüfungen einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49932768599). [Creator im Browser](docs/review/v307-app.webp). Alle acht Originaldateien aus diesem Browserlauf in Blender 4.3.2 geprüft. Die neuen Galeriedateien erneut aus den geprüften CC0-Quellen erzeugt. Offene Prüfpunkte sind die Darstellung und die Blinksteuerung auf echten Geräten.
 - V307 [Anatomie im Modelltransfer](docs/runner-3d.md#v307--anatomie-im-externen-vergleich), [Arm- und Beinprofile](docs/review/v307-proportions.webp) und 39 lokale Katalogbilder aus V306. V306 `a0b61db7` mit sechs grünen GitHub-Prüfungen einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49931022841). [Creator im Browser](docs/review/v306-app.webp). Alle acht endgültigen GLBs aus dem aktuellen Browserlauf in Blender prüfen. Die UE5-Übergabe bleibt vom iPhone-Paket getrennt.
