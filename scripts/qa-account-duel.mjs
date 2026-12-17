@@ -482,15 +482,21 @@ async function inspectDuelCard(page,result,time,distance,capture){
 // opens sharing. No stored traces, account metadata or consent on entry.
 function sharedDuelReplay(duel,results,output){
   const clients=new Map(),runs=new Map(),done=Promise.withResolvers()
-  const opened=new Set(),verified=new Set(),available=new Set(),consent=new Set(),taken=new Set()
+  const opened=new Set(),available=new Set(),consent=new Set(),taken=new Set()
+  const suspended=new Set(),resuming=new Map()
   const distance=duel.target_distance_m
   let revoking=false,closed=false
   function rpc(actor,body){
-    assert.ok(opened.has(actor)&&verified.delete(actor)&&results.size===2&&duel.status==='completed')
+    assert.ok(opened.has(actor)&&!suspended.has(actor)&&results.size===2&&duel.status==='completed')
     const {p_action:action,p_run:run}=body
     assert.equal(Object.keys(body).sort().join(','),'p_action,p_duel_id,p_run,p_user_id')
     assert.ok(body.p_user_id===actor&&body.p_duel_id===duel.id)
     assert.ok(['status','share','take','revoke'].includes(action))
+    if(resuming.has(actor)){
+      assert.equal(action,resuming.get(actor))
+      if(action==='status')resuming.set(actor,'take')
+      else resuming.delete(actor)
+    }
     if(action==='share'){
       assert.ok(!closed&&consent.has(actor)&&!runs.has(actor))
       const clean=decodeGhost(distance,run)
@@ -505,8 +511,9 @@ function sharedDuelReplay(duel,results,output){
     }
     if(action==='take'){
       assert.equal(runs.size,2)
+      assert.ok(!taken.has(actor))
       taken.add(actor)
-      return {state:'ready',mine:runs.get(actor),peer:runs.get(actor===host?peer:host)}
+      return {state:'ready',mine:runs.get(actor),peer:runs.get(actor===host?peer:host),remainingMs:480000}
     }
     const state=closed?'closed':!runs.has(actor)?'available':runs.size===1?'waiting':'ready'
     if(state==='available')available.add(actor)
@@ -514,7 +521,7 @@ function sharedDuelReplay(duel,results,output){
   }
   const button=(page,name)=>page.getByRole('button',{name,exact:true})
   const pair='.st-lane[data-pair=duel]'
-  async function inspect(actor){
+  async function inspect(actor,compact=false){
     const page=clients.get(actor)
     await page.locator(pair).waitFor({timeout:15000})
     assert.ok(taken.has(actor))
@@ -541,22 +548,45 @@ function sharedDuelReplay(duel,results,output){
       const ids=actor===host?[host,peer]:[peer,host]
       assert.ok(positions.every((m,i)=>Math.abs(m-atTime(runs.get(ids[i]).points,t))<.001))
     }
-    if(actor===host){
+    if(actor===host||compact){
       const cdp=await page.context().newCDPSession(page)
       try{
         for(const quality of [68,48,28]){
           const {data}=await cdp.send('Page.captureScreenshot',{format:'webp',quality})
           const image=Buffer.from(data,'base64')
-          if(image.length<90000){
-            await writeFile(resolve(output,'../duel-pair.webp'),image)
+          if(image.length<(compact?70000:90000)){
+            await writeFile(resolve(output,compact?'../duel-pair-320.webp':'../duel-pair.webp'),image)
             break
           }
           assert.ok(quality>28,'Shared replay image exceeds review budget')
         }
       }finally{await cdp.detach()}
     }
-    await button(theater,'Replay schließen').click()
-    await theater.waitFor({state:'hidden'})
+  }
+  async function localOnly(actor){
+    const page=clients.get(actor)
+    await page.locator(pair).waitFor({state:'detached'})
+    assert.equal(await page.locator('dialog[open].st-theater,[data-side=rival]').count(),0)
+    const local=page.locator('section.account-replay').getByRole('slider',{name:'Zeit im Replay'})
+    assert.equal(await local.getAttribute('max'),String(results.get(actor).time_ms))
+  }
+  async function suspend(actor){
+    const page=clients.get(actor)
+    if(actor===host)await page.context().setOffline(true)
+    else await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true})))
+    await page.getByText(/Vergleich pausiert/).waitFor()
+    await localOnly(actor)
+    suspended.add(actor)
+    taken.delete(actor)
+  }
+  async function resume(actor){
+    const page=clients.get(actor)
+    suspended.delete(actor)
+    resuming.set(actor,'status')
+    if(actor===host)await page.context().setOffline(false)
+    else await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})))
+    await page.locator(pair).waitFor({timeout:15000})
+    assert.ok(taken.has(actor)&&!resuming.has(actor))
   }
   async function compare(){
     assert.equal(runs.size,0)
@@ -575,21 +605,33 @@ function sharedDuelReplay(duel,results,output){
       assert.ok(runs.has(actor))
       if(actor===host)assert.equal(await page.locator(pair).count(),0)
     }
-    await Promise.all([host,peer].map(inspect))
+    await Promise.all([host,peer].map(actor=>inspect(actor)))
+    await Promise.all([host,peer].map(suspend))
+    // Online can precede pageshow. A cached page remains suspended even
+    // if Chromium still reports visibilityState=visible during this event.
+    await clients.get(peer).evaluate(()=>window.dispatchEvent(new Event('online')))
+    await resume(host)
+    await localOnly(peer)
+    assert.ok(await clients.get(peer).getByText(/Vergleich pausiert/).isVisible())
+    assert.ok(!taken.has(peer))
+    await resume(peer)
+    const guest=clients.get(peer)
+    await guest.setViewportSize({width:320,height:568})
+    await inspect(peer,true)
+    // The guest is still viewing both lanes when the host withdraws.
     revoking=true
     await button(clients.get(host),'Freigabe widerrufen').click()
     for(const [id,page] of clients){
       await page.getByText('Das gemeinsame Replay ist nicht verfügbar. Deine eigene Spur bleibt hier.',{exact:true})
         .waitFor({timeout:15000})
-      await page.locator(pair).waitFor({state:'detached',timeout:15000})
-      assert.equal(await page.locator('[data-side=rival]').count(),0)
-      const local=page.locator('section.account-replay').getByRole('slider',{name:'Zeit im Replay'})
-      assert.equal(await local.getAttribute('max'),String(results.get(id).time_ms))
+      await localOnly(id)
+      if(id===peer)assert.ok(await button(page,'Vergleich schließen').evaluate(el=>el===document.activeElement))
     }
+    await guest.setViewportSize({width:390,height:844})
     assert.ok(closed&&runs.size===0)
     opened.clear()
   }
-  return {opened,verified,rpc,join(actor,page){
+  return {opened,rpc,join(actor,page){
     clients.set(actor,page)
     if(clients.size===2)done.resolve(compare())
     return done.promise
@@ -636,6 +678,13 @@ async function exerciseDuels(browser,root,output) {
       const user={id:actor,user_metadata:{display_name:names[actor]},app_metadata:{provider:'email'},aud:'authenticated'}
       const reads=[]
       const recovery=new Set()
+      // A BFCache return revalidates both the rematch contact and replay.
+      // Their two authenticated reads can interleave before either RPC.
+      let verified=0
+      function requireAuth(){
+        assert.ok(verified>0)
+        verified--
+      }
       let hideDuel=false
       let planning=false, ranking=false, rankingReads=0
       page.on('pageerror', e=>failures.push(e.message))
@@ -745,7 +794,7 @@ async function exerciseDuels(browser,root,output) {
           if (req.method()==='GET') {
             if (paired && path==='/auth/v1/user') {
               if(duel.status!=='completed')failures.push('Premature contact lookup')
-              if(!planning&&shared?.opened.has(actor))shared.verified.add(actor)
+              if(!planning&&shared?.opened.has(actor))verified++
               else reads.push('auth')
               return route.fulfill({json:user})
             }
@@ -767,6 +816,7 @@ async function exerciseDuels(browser,root,output) {
             if(shared&&path==='/rest/v1/rpc/duel_replay'){
               try{
                 assert.equal(url.search,'')
+                requireAuth()
                 const json=shared.rpc(actor,req.postDataJSON())
                 return route.fulfill({json,headers:{'cache-control':'no-store'}})
               }catch{
@@ -789,6 +839,10 @@ async function exerciseDuels(browser,root,output) {
               try{
                 assert.equal(duel.status,'completed')
                 assert.equal(url.search,'')
+                if(shared?.opened.has(actor)&&actor===peer&&path.endsWith('/rival_contacts')){
+                  requireAuth()
+                  reads.push('auth')
+                }
                 assert.equal(reads.at(-1),'auth')
                 const base={p_user_id:actor,p_action:'list'}
                 if(path.endsWith('/rival_contacts')){
@@ -1011,7 +1065,7 @@ async function exerciseDuels(browser,root,output) {
             assert.equal(diagnostic.targetMeters,distance)
             assert.equal(Math.round(diagnostic.durationSeconds*1000),mine)
             assert.doesNotMatch(report.bytes.toString('utf8'),/AeroPilot|NeonRush|latitude|longitude|user_id/i)
-            assert.deepEqual(reads,['auth','contacts'])
+            assert.deepEqual(reads,shared&&actor===peer?['auth','contacts','auth','contacts']:['auth','contacts'])
             assert.equal(await result.getByRole('button',{name:/Revanche/i}).count(),accepted?1:0)
             assert.equal(await result.getByRole('button',{name:/Zur Karte/i}).count(),accepted?0:1)
             if(accepted){

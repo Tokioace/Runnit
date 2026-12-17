@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {duelReplay} from '../src/db/duelReplay.ts'
 
+import {createAuthSessionLifetime} from '../src/lib/authSessionLifetime.ts'
+
 const uuid=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0')
 const userId=uuid(1),duelId=uuid(2)
 const snapshot=n=>({
@@ -10,9 +12,10 @@ const snapshot=n=>({
 })
 const run=(timeMs,m=42)=>({timeMs,points:[{ms:0,m:0},{ms:2000,m:16},{ms:4600,m},{ms:timeMs,m:60}]})
 const result=state=>({state,mine:null,peer:null})
-const ready=()=>({state:'ready',mine:run(6800),peer:run(7300)})
+const ready=()=>({state:'ready',mine:run(6800),peer:run(7300),remainingMs:580000})
 function fixture(){
-  const login=new AbortController(),view=new AbortController()
+  const lifetime=createAuthSessionLifetime(),view=new AbortController()
+  const login={signal:lifetime.update(snapshot(10)),abort:()=>lifetime.close()}
   const scope={session:login.signal,signal:view.signal,userId,duelId,distance:60,ms:6800,opponentMs:7300,run:run(6800)}
   const calls=[]
   const mock={session:snapshot(10),reply:result('available'),calls,login,view,scope}
@@ -43,7 +46,10 @@ test('only a deliberate share sends the runner’s allowlisted progress',async()
   for(const [action,state] of [['status','available'],['share','waiting'],['status','ready'],['take','ready'],['revoke','closed']]){
     f.reply=action==='take'?ready():result(state)
     const response=await f.call(action)
-    assert.deepEqual(response,f.reply)
+    if(action==='take'){
+      assert.ok(response.remainingMs>0&&response.remainingMs<=f.reply.remainingMs)
+      assert.deepEqual({...response,remainingMs:f.reply.remainingMs},f.reply)
+    }else assert.deepEqual(response,f.reply)
     assert.deepEqual(f.calls.at(-1),{p_duel_id:duelId,p_user_id:userId,p_action:action,p_run:action==='share'?f.scope.run:null})
     if(action==='take')assert.notEqual(response.peer.points,f.reply.peer.points)
   }
@@ -102,5 +108,39 @@ test('view or login cancellation retires even a transport ignoring abort',async(
     await assert.rejects(f.call('take'))
     await assert.rejects(f.call('status'))
     assert.equal(f.calls.length,1)
+  }
+})
+
+test('the first share cannot attach to a replacement session while Auth notifications are pending',async()=>{
+  for(const key of ['session','signal']){
+    const f=fixture()
+    if(key==='session')f.session=snapshot(22)
+    else f.scope.session=new AbortController().signal
+    f.reply=result('waiting')
+    await assert.rejects(f.call('share'))
+    assert.equal(f.calls.length,0)
+  }
+})
+
+test('only a bounded server lifetime can release the second lane',async()=>{
+  for(const ttl of [0,600001,1.5,'10000',null,undefined]){
+    const f=fixture()
+    f.reply=ready()
+    if(ttl===undefined)delete f.reply.remainingMs
+    else f.reply.remainingMs=ttl
+    await assert.rejects(f.call('take'))
+  }
+})
+
+test('round trip time counts against the remaining display time',async t=>{
+  let now=1000
+  t.mock.method(performance,'now',()=>now)
+  for(const elapsed of [84.5,300,340]){
+    const f=fixture()
+    f.reply={...ready(),remainingMs:300}
+    f.onSend=()=>{now+=elapsed}
+    const response=await f.call('take')
+    if(elapsed>=300)assert.deepEqual(response,result('closed'))
+    else assert.equal(response.remainingMs,215)
   }
 })

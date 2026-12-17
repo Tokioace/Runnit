@@ -1,0 +1,152 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {openDuelReplayView} from '../src/lib/duelReplayView.ts'
+
+const answer=state=>({state,mine:null,peer:null})
+const tick=()=>new Promise(resolve=>setImmediate(resolve))
+function fixture(t){
+  t.mock.timers.enable({apis:['setTimeout']})
+  t.after(()=>view.dispose())
+  const globals={
+    window:new EventTarget(),
+    document:Object.assign(new EventTarget(),{visibilityState:'visible'}),
+    navigator:{onLine:true}
+  }
+  for(const [key,value] of Object.entries(globals)){
+    const prior=Object.getOwnPropertyDescriptor(globalThis,key)
+    Object.defineProperty(globalThis,key,{value,configurable:true})
+    t.after(()=>prior?Object.defineProperty(globalThis,key,prior):delete globalThis[key])
+  }
+  const login=new AbortController()
+  const f={calls:[],states:[],login,ttl:60000}
+  const attach=()=>openDuelReplayView(login.signal,'race',async(op,signal)=>{
+    f.calls.push(op)
+    if(f[op])return f[op](signal)
+    if(op==='take')return {...answer('ready'),peer:{timeMs:8200},remainingMs:f.ttl}
+    return answer(op==='revoke'?'closed':'ready')
+  },next=>{f.current=next;f.states.push(next.phase)})
+  let view=attach()
+  f.issue=action=>view.issue(action)
+  f.event=name=>window.dispatchEvent(new Event(name))
+  f.replace=()=>{view.dispose();view=attach()}
+  return f
+}
+
+test('returning online before pageshow cannot fetch or reveal a cached opponent',async t=>{
+  const f=fixture(t)
+  assert.deepEqual(f.calls,[])
+  f.issue('status')
+  await tick()
+  assert.ok(f.current.peer)
+  f.event('pagehide')
+  assert.equal(f.current.peer,undefined)
+  f.event('online')
+  document.dispatchEvent(new Event('visibilitychange'))
+  t.mock.timers.tick(10000)
+  await tick()
+  assert.deepEqual(f.calls,['status','take'])
+  assert.equal(f.current.phase,'paused')
+  f.event('pageshow')
+  await tick()
+  assert.deepEqual(f.calls,['status','take','status','take'])
+  assert.ok(f.current.peer)
+})
+
+test('a late read cannot revive an offline or closed view',async t=>{
+  const f=fixture(t)
+  const late=Promise.withResolvers()
+  f.take=()=>late.promise
+  f.issue('status')
+  await tick()
+  f.event('offline')
+  late.resolve({...answer('ready'),peer:{timeMs:1},remainingMs:100})
+  await tick()
+  assert.equal(f.current.phase,'paused')
+  assert.equal(f.current.peer,undefined)
+  f.issue('close')
+  f.event('online')
+  await tick()
+  assert.equal(f.current.phase,'idle')
+  assert.deepEqual(f.calls,['status','take'])
+})
+
+test('polling and pending responses cannot extend the server display limit',async t=>{
+  const f=fixture(t)
+  f.ttl=11000
+  f.issue('status')
+  await tick()
+  t.mock.timers.tick(5000)
+  await tick()
+  const poll=Promise.withResolvers()
+  let signal
+  f.status=s=>{signal=s;return poll.promise}
+  t.mock.timers.tick(5000)
+  await tick()
+  t.mock.timers.tick(999)
+  assert.ok(f.current.peer)
+  t.mock.timers.tick(1)
+  assert.equal(f.current.phase,'closed')
+  assert.ok(signal.aborted)
+  poll.resolve(answer('ready'))
+  await tick()
+  assert.equal(f.current.peer,undefined)
+  assert.deepEqual(f.calls,['status','take','status','status'])
+})
+
+test('acknowledged consent can still be withdrawn after a failed download',async t=>{
+  const f=fixture(t)
+  f.take=()=>Promise.reject(new Error('offline'))
+  f.issue('status')
+  await tick()
+  assert.equal(f.current.phase,'error')
+  assert.ok(f.current.canRevoke)
+  f.issue('revoke')
+  await tick()
+  assert.deepEqual(f.calls,['status','take','revoke'])
+  assert.equal(f.current.phase,'closed')
+})
+
+test('withdrawal survives page exit and an uncertain response cannot restore the peer',async t=>{
+  const f=fixture(t)
+  f.issue('status')
+  await tick()
+  const mutation=Promise.withResolvers()
+  let signal
+  f.revoke=s=>{signal=s;return mutation.promise}
+  f.issue('revoke')
+  assert.equal(f.current.peer,undefined)
+  f.event('pagehide')
+  f.issue('close')
+  f.replace()
+  assert.equal(signal.aborted,false)
+  mutation.reject(new Error('unknown'))
+  await tick()
+  f.issue('status')
+  await tick()
+  assert.equal(f.current.phase,'uncertain')
+  assert.ok(f.current.canRevoke)
+  assert.equal(f.current.peer,undefined)
+  assert.deepEqual(f.calls,['status','take','revoke','status'])
+  f.revoke=undefined
+  f.issue('revoke')
+  await tick()
+  assert.equal(f.current.phase,'closed')
+})
+
+test('session retirement cancels even a withdrawal and discards late replies',async t=>{
+  const f=fixture(t)
+  f.issue('status')
+  await tick()
+  const mutation=Promise.withResolvers()
+  let signal
+  f.revoke=s=>{signal=s;return mutation.promise}
+  f.issue('revoke')
+  f.login.abort()
+  assert.ok(signal.aborted)
+  mutation.resolve(answer('closed'))
+  await tick()
+  f.event('pageshow')
+  assert.equal(f.current.phase,'idle')
+  assert.equal(f.current.peer,undefined)
+  assert.deepEqual(f.calls,['status','take','revoke'])
+})

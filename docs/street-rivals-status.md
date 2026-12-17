@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V355 · Gemeinsames 1v1-Replay in der Offline-Probe · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V356 · Widerruf und Unterbrechungen beim 1v1-Replay · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V355
+## Aktueller Prüfstand V356
+
+[1v1 nach Unterbrechungen](street-qa.md#v356--unterbrechungen-beim-1v1-vergleich). Die gegnerische Spur verschwindet nach Ablauf, beim Pausieren und bei einem Widerruf. Beim Wiederöffnen muss der Server die Freigabe bestätigen. Ein angeforderter Widerruf bleibt bis zum Ende der Anfrage an den Login gebunden. 2.428 lokale Tests in 397 Dateien, TypeScript, beide Web-Builds, 46 iOS-Projektprüfungen und zehn paketierte API-Tests bestanden. Im Browser den Widerruf bei geöffnetem Dialog und die schmale Darstellung sichten. SQL-Probe mit begrenzter Sitzung separat prüfen.
+
+### V355
+
+Die sechs GitHub-Prüfungen bei `08322cf2` einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/50020982044) und [PostGIS](https://github.com/Tokioace/Runnit/actions/runs/50020982047) bestanden. Keine offenen Prüfdiskussionen beim Abgleich. Der [Vergleich der Bahnen](review/v355-pair.webp) zeigt die korrigierte Position der Laufbahn. Simulator und signiertes Archiv übersprungen.
 
 [1v1 mit zwei unabhängigen Verläufen](street-qa.md#v355--gemeinsames-1v1-replay-im-isolierten-test) und gemeinsamer Boden unter beiden Läufern. Der [SQL-Kandidat](duel-replay.md) ist noch nicht installiert. 2.419 lokale Tests in 396 Dateien, beide Web-Builds, TypeScript, 46 iOS-Projektprüfungen und zehn paketierte API-Tests bestanden. Separat die Chromium-Probe und die SQL-Prüfung im frischen CI-Schema auswerten.
 

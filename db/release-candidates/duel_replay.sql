@@ -137,6 +137,7 @@ DECLARE
  own_end timestamptz; other_end timestamptz; checked_at timestamptz;
  started timestamptz; target integer; profiles integer; result_row record;
  own_ms integer; other_ms integer; latest timestamptz; deadline timestamptz;
+ remaining_ms numeric;
  pair runnit_private.duel_replays; present boolean; own_run jsonb; other_run jsonb;
  denied constant jsonb:='{"state":"closed","mine":null,"peer":null}';
 BEGIN
@@ -243,9 +244,12 @@ BEGIN
  IF p_action<>'take' THEN RETURN '{"state":"ready","mine":null,"peer":null}'; END IF;
  IF NOT runnit_private.valid_duel_replay(own_run,target,own_ms)
  OR NOT runnit_private.valid_duel_replay(other_run,target,other_ms)
- OR deadline<=clock_timestamp() OR own_end<=clock_timestamp() OR other_end<=clock_timestamp()
  THEN RETURN denied; END IF;
- RETURN jsonb_build_object('state','ready','mine',own_run,'peer',other_run);
+ -- Sample after validation. PostgreSQL LEAST ignores unbounded (NULL)
+ -- session ends. A retry cannot extend the original result deadline.
+ remaining_ms:=floor(extract(epoch FROM (least(deadline,own_end,other_end)-clock_timestamp()))*1000);
+ IF remaining_ms IS NULL OR remaining_ms NOT BETWEEN 1 AND 600000 THEN RETURN denied; END IF;
+ RETURN jsonb_build_object('state','ready','mine',own_run,'peer',other_run,'remainingMs',remaining_ms::integer);
 END
 $rpc$;
 REVOKE ALL ON FUNCTION public.duel_replay(uuid,uuid,text,jsonb) FROM PUBLIC,anon,authenticated,service_role;

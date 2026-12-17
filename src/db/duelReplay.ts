@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { createAuthSessionLifetime } from '../lib/authSessionLifetime.ts';
+import { matchesRaceSession } from '../lib/authSessionLifetime.ts';
 import { withRequestDeadline } from '../lib/requestDeadline.ts';
 import { isSprintDistance } from '../lib/sprintDistance.ts';
 import { decodeGhost, sameSprintGhost, type SprintGhost } from '../lib/sprintGhost.ts';
@@ -10,6 +10,7 @@ export type DuelReplayScope = {
 };
 export type DuelReplayAction = 'status'|'share'|'take'|'revoke';
 export type DuelReplayResult = {
+  remainingMs?:number;
   state:'available'|'waiting'|'ready'|'closed'; mine:SprintGhost|null; peer:SprintGhost|null;
 };
 
@@ -26,11 +27,6 @@ function trace(raw:unknown,distance:number,time:number) {
   return run;
 }
 
-// Correlate successive calls with the same Auth lifetime. A token refresh
-// for this session is allowed between calls. Store neither tokens nor runs.
-type Lifetime={userId:string;client:SupabaseClient;auth:ReturnType<typeof createAuthSessionLifetime>;identity?:AbortSignal};
-const lifetimes=new WeakMap<AbortSignal,Lifetime>();
-
 export async function duelReplay(client:SupabaseClient, scope:DuelReplayScope, action:DuelReplayAction):Promise<DuelReplayResult> {
   const {userId,duelId,distance,session,signal,ms,opponentMs}=scope;
   if (!session || !signal || session.aborted || signal.aborted || !uuid.test(userId) || !uuid.test(duelId) ||
@@ -38,9 +34,6 @@ export async function duelReplay(client:SupabaseClient, scope:DuelReplayScope, a
   const mine=action==='share'||action==='take'?trace(scope.run,distance,ms):null;
   const operation=new AbortController();
   const cancel=()=>operation.abort();
-  const lifetime:Lifetime=lifetimes.get(session)??{userId,client,auth:createAuthSessionLifetime()};
-  if (lifetime.client!==client || lifetime.userId!==userId || lifetime.identity?.aborted) throw failed();
-  lifetimes.set(session,lifetime);
   session.addEventListener('abort',cancel);
   signal.addEventListener('abort',cancel);
   try {
@@ -51,31 +44,38 @@ export async function duelReplay(client:SupabaseClient, scope:DuelReplayScope, a
         const active=data.session;
         if (request.aborted || error || active?.user?.id!==userId || !Number.isFinite(active.expires_at) ||
             !active.expires_at || active.expires_at*1000<=Date.now()) throw failed();
-        const identity=lifetime.auth.update(active);
-        if (!identity || (lifetime.identity && lifetime.identity!==identity)) throw failed();
-        lifetime.identity=identity;
+        if (!matchesRaceSession(session,active)) throw failed();
         return active.access_token;
       };
       const token=await current();
       const verified=await client.auth.getUser(token);
       if (request.aborted || verified.error || verified.data.user?.id!==userId || token!==await current()) throw failed();
+      if (request.aborted) throw failed();
+      const sent=performance.now();
       const {status,error,data}=await client.rpc('duel_replay',{
         p_user_id:userId,p_duel_id:duelId,p_action:action,p_run:action==='share'?mine:null,
       }).setHeader('Authorization','Bearer '+token).abortSignal(request);
-      if (request.aborted || token!==await current() || status!==200 || error!==null ||
-          !fields(data,'mine,peer,state')) throw failed();
-      const {state}=data;
-      if (state==='ready' && action==='take' && mine) {
+      if (request.aborted || token!==await current() || status!==200 || error!==null) throw failed();
+      if (action==='take' && mine && fields(data,'mine,peer,remainingMs,state') && data.state==='ready') {
         const own=trace(data.mine,distance,ms);
-        if (!sameSprintGhost(mine,own)) throw failed();
-        return {state,mine:own,peer:trace(data.peer,distance,opponentMs)};
+        const peer=trace(data.peer,distance,opponentMs);
+        const ttl=data.remainingMs;
+        if (!sameSprintGhost(mine,own) || typeof ttl!=='number' || !Number.isSafeInteger(ttl) ||
+            ttl<1 || ttl>600000) throw failed();
+        // Subtract the entire round trip conservatively. Never restart a
+        // full ten-minute window on a late response or foreground resume.
+        const remainingMs=ttl-Math.ceil(performance.now()-sent);
+        if (remainingMs<=0) return {state:'closed',mine:null,peer:null};
+        return {state:'ready',mine:own,peer,remainingMs};
       }
-      if (data.mine!==null || data.peer!==null ||
+      if (!fields(data,'mine,peer,state')) throw failed();
+      const {state}=data;
+      if (data.mine!==null || data.peer!==null || (action==='take' && state==='ready') ||
           (state!=='closed' && state!=='waiting' && state!=='available' && state!=='ready') ||
           (action==='revoke' && state!=='closed') || (action==='share' && state==='available')) throw failed();
       return {state,mine:null,peer:null};
     },8000,operation.signal);
-    if (operation.signal.aborted || lifetime.identity?.aborted) throw failed();
+    if (operation.signal.aborted) throw failed();
     return result;
   } catch {
     throw failed();

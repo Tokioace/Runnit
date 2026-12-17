@@ -148,7 +148,10 @@ DO $pair$
 DECLARE a uuid:=auth.uid(); b uuid:=current_setting('test.b')::uuid; d uuid:=current_setting('test.d')::uuid;
  ra jsonb:=current_setting('test.run_a')::jsonb; rb jsonb:=current_setting('test.run_b')::jsonb;
  waiting jsonb:=current_setting('test.waiting')::jsonb; ready jsonb:=current_setting('test.ready')::jsonb;
- closed jsonb:=current_setting('test.closed')::jsonb; expected jsonb;
+ closed jsonb:=current_setting('test.closed')::jsonb; expected jsonb; response jsonb;
+ -- Duel 91 began 50 seconds before transaction start. B finished 11 seconds later.
+ deadline timestamptz:=now()-interval '39 seconds'+interval '10 minutes';
+ before_take timestamptz; remaining integer; previous integer:=600000;
 BEGIN
  IF public.duel_replay(a,d,'share',ra) IS DISTINCT FROM waiting THEN RAISE EXCEPTION 'First consent'; END IF;
  IF public.duel_replay(a,d,'status',NULL) IS DISTINCT FROM waiting
@@ -162,10 +165,20 @@ BEGIN
  THEN RAISE EXCEPTION 'One-sided disclosure'; END IF;
  IF public.duel_replay(b,d,'share',rb) IS DISTINCT FROM ready THEN RAISE EXCEPTION 'Second consent'; END IF;
  expected:=jsonb_build_object('state','ready','mine',rb,'peer',ra);
- IF public.duel_replay(b,d,'status',NULL) IS DISTINCT FROM ready
- OR public.duel_replay(b,d,'take',NULL) IS DISTINCT FROM expected
- OR public.duel_replay(b,d,'take',NULL) IS DISTINCT FROM expected
- THEN RAISE EXCEPTION 'Second runner cannot recover an identical response'; END IF;
+ FOR attempt IN 1..2 LOOP
+  IF public.duel_replay(b,d,'status',NULL) IS DISTINCT FROM ready
+  OR public.duel_replay(b,d,'share',rb) IS DISTINCT FROM ready
+  THEN RAISE EXCEPTION 'Status or repeated consent disclosed replay data'; END IF;
+  before_take:=clock_timestamp();
+  response:=public.duel_replay(b,d,'take',NULL);
+  remaining:=(response->>'remainingMs')::integer;
+  IF remaining IS NULL OR remaining NOT BETWEEN 1 AND previous
+  OR response IS DISTINCT FROM (expected||jsonb_build_object('remainingMs',remaining))
+  OR remaining NOT BETWEEN floor(extract(epoch FROM (deadline-clock_timestamp()))*1000)
+                        AND floor(extract(epoch FROM (deadline-before_take))*1000)
+  THEN RAISE EXCEPTION 'Repeated take changed the pair or its original deadline'; END IF;
+  previous:=remaining;
+ END LOOP;
  PERFORM set_config('test.actor','00000000-0000-4000-8000-000000000093',true);
  PERFORM set_config('test.session','10000000-0000-4000-8000-000000000093',true);
  IF public.duel_replay(auth.uid(),d,'take',NULL) IS DISTINCT FROM closed
@@ -175,15 +188,80 @@ BEGIN
  PERFORM set_config('test.session','10000000-0000-4000-8000-000000000094',true);
  IF public.duel_replay(a,d,'take',NULL) IS DISTINCT FROM closed THEN RAISE EXCEPTION 'Replaced session read'; END IF;
  PERFORM set_config('test.session','10000000-0000-4000-8000-000000000091',true);
- IF public.duel_replay(a,d,'take',NULL) IS DISTINCT FROM jsonb_build_object('state','ready','mine',ra,'peer',rb)
+ response:=public.duel_replay(a,d,'take',NULL);
+ remaining:=(response->>'remainingMs')::integer;
+ IF remaining IS NULL OR remaining NOT BETWEEN 1 AND previous
+ OR response IS DISTINCT FROM jsonb_build_object('state','ready','mine',ra,'peer',rb,'remainingMs',remaining)
  THEN RAISE EXCEPTION 'First runner did not get original pair'; END IF;
+END
+$pair$;
+RESET ROLE;
+
+-- The earlier session expiry caps both perspectives without changing the
+-- retention deadline. Exercise either side as the owner of that session.
+SAVEPOINT session_limit;
+UPDATE auth.sessions SET not_after=now()+interval '3 minutes'
+ WHERE id='10000000-0000-4000-8000-000000000091';
+UPDATE auth.sessions SET not_after=now()+interval '5 minutes'
+ WHERE id='10000000-0000-4000-8000-000000000092';
+SET LOCAL ROLE authenticated;
+DO $limited$
+DECLARE d uuid:=current_setting('test.d')::uuid; response jsonb;
+ deadline timestamptz:=now()+interval '3 minutes'; before_take timestamptz; remaining integer;
+BEGIN
+ FOR attempt IN 1..2 LOOP
+  IF attempt=2 THEN
+   PERFORM set_config('test.actor',current_setting('test.b'),true);
+   PERFORM set_config('test.session','10000000-0000-4000-8000-000000000092',true);
+  END IF;
+  before_take:=clock_timestamp();
+  response:=public.duel_replay(auth.uid(),d,'take',NULL);
+  remaining:=(response->>'remainingMs')::integer;
+  IF response->>'state' IS DISTINCT FROM 'ready' OR remaining IS NULL OR remaining<1
+  OR remaining NOT BETWEEN floor(extract(epoch FROM (deadline-clock_timestamp()))*1000)
+                        AND floor(extract(epoch FROM (deadline-before_take))*1000)
+  THEN RAISE EXCEPTION 'Take ignored the earlier session expiry'; END IF;
+ END LOOP;
+END
+$limited$;
+RESET ROLE;
+DO $expiry$
+BEGIN
+ IF (SELECT expires_at FROM runnit_private.duel_replays WHERE duel_id=current_setting('test.d')::uuid)
+    IS DISTINCT FROM (SELECT max(created_at)+interval '10 minutes' FROM public.duel_results
+                      WHERE duel_id=current_setting('test.d')::uuid)
+ THEN RAISE EXCEPTION 'Consent or take changed the stored expiry'; END IF;
+END
+$expiry$;
+-- B remains signed in. A's session can have at most a fraction of a
+-- millisecond left when the RPC runs, so no pair may be disclosed.
+UPDATE auth.sessions SET not_after=clock_timestamp()+interval '500 microseconds'
+ WHERE id='10000000-0000-4000-8000-000000000091';
+SET LOCAL ROLE authenticated;
+SET LOCAL test.actor='00000000-0000-4000-8000-000000000092';
+SET LOCAL test.session='10000000-0000-4000-8000-000000000092';
+DO $too_late$
+BEGIN
+ IF public.duel_replay(auth.uid(),current_setting('test.d')::uuid,'take',NULL)
+    IS DISTINCT FROM current_setting('test.closed')::jsonb
+ THEN RAISE EXCEPTION 'Replay disclosed without a full remaining millisecond'; END IF;
+END
+$too_late$;
+RESET ROLE;
+ROLLBACK TO session_limit;
+
+SET LOCAL ROLE authenticated;
+DO $revoke$
+DECLARE a uuid:=auth.uid(); b uuid:=current_setting('test.b')::uuid; d uuid:=current_setting('test.d')::uuid;
+ ra jsonb:=current_setting('test.run_a')::jsonb; closed jsonb:=current_setting('test.closed')::jsonb;
+BEGIN
  IF public.duel_replay(a,d,'revoke',NULL) IS DISTINCT FROM closed THEN RAISE EXCEPTION 'Revocation'; END IF;
  IF public.duel_replay(a,d,'share',ra) IS DISTINCT FROM closed THEN RAISE EXCEPTION 'Late upload revived consent'; END IF;
  PERFORM set_config('test.actor',b::text,true);
  PERFORM set_config('test.session','10000000-0000-4000-8000-000000000092',true);
  IF public.duel_replay(b,d,'take',NULL) IS DISTINCT FROM closed THEN RAISE EXCEPTION 'Peer read after revoke'; END IF;
 END
-$pair$;
+$revoke$;
 RESET ROLE;
 DO $erase$
 BEGIN
