@@ -5,6 +5,7 @@ import { registerHooks } from 'node:module';
 import test from 'node:test';
 import { coachLooks,initialLook } from '../src/street/motion/settings.ts';
 import { tiles } from '../src/street/motion/studio/garments.ts';
+import { fitBody } from '../src/street/motion/studio/fitBody.ts';
 
 const studio=new URL('../src/street/motion/studio/',import.meta.url);
 const catalogue=new URL('useCatalogue.ts',studio);
@@ -24,7 +25,7 @@ const hooks=registerHooks({
 });
 const {photoKey}=await import(catalogue);
 const { renderer,frameFor,turningLens,studioAngle,welcomeTilt }=await import(new URL('renderer.ts',studio));
-const { palette, poseStudy, tailor }=await import(new URL('mesh.ts',studio));
+const { palette, poseStudy, relaxedArm, tailor }=await import(new URL('mesh.ts',studio));
 hooks.deregister();
 
 test('portrait thumbnails distinguish neck builds and reuse the same cut after a fabric change',()=>{
@@ -437,5 +438,41 @@ test('the hoodie piping meets both collar edges and its shadow stops at the uppe
     // Head-only thumbnails have no collar and may be reused across tops.
     const sample=top=>tailor({...look,build,top},'face','idle',heads[look.model]).vertices;
     assert.deepEqual(sample(3),sample(0));
+  }
+});
+
+test('relaxed athlete joints follow the two reference skeletons without a step at the elbow',()=>{
+  // Reference joint centres from the CC0 input after the gallery arm and
+  // leg rotations, in model cm at the same 180 cm barefoot scale.
+  const targets=[
+    {upper:26.18,forearm:27.61,span:38.75,knee:53.08,wrist:91.87},
+    {upper:26.27,forearm:23.86,span:34.8,knee:50.53,wrist:94.45},
+  ];
+  const distance=(a,b)=>Math.hypot(...a.map((x,i)=>x-b[i]));
+  for(const [model,target] of targets.entries()){
+    const kit={...(model?coachLooks.Zoe:coachLooks.Zak),top:1};
+    const {vertices:v}=tailor(kit,undefined,'idle',heads[model]);
+    let crown=0;
+    for(let i=0;i<v.length;i+=12)if(v[i+11]===45)crown=Math.max(crown,v[i+1]);
+    const sole=[2.9,4.6,3.6][kit.shoes],scale=180/(crown-sole);
+    function fit(p,tag){
+      const q=new Float32Array([...p,0,0,1,0,0,0,0,0,tag]);
+      fitBody(q,kit);
+      return [q[0]*scale,(q[1]-sole)*scale,q[2]*scale];
+    }
+    const arms=[-1,1].map(side=>{
+      const centre=relaxedArm(kit,side);
+      const at=y=>fit(centre(0,y,0),56);
+      assert.ok(distance(at(116.99),at(117.01))<.05);
+      const shoulder=at(143),elbow=at(117),wrist=at(92);
+      return {shoulder,upper:distance(shoulder,elbow),forearm:distance(elbow,wrist),wrist:wrist[1]};
+    });
+    const mean=field=>(arms[0][field]+arms[1][field])/2;
+    assert.ok(Math.abs(mean('upper')-target.upper)<1);
+    assert.ok(Math.abs(mean('forearm')-target.forearm)<.9);
+    assert.ok(Math.abs(mean('wrist')-target.wrist)<.8);
+    assert.ok(Math.abs(arms[1].shoulder[0]-arms[0].shoulder[0]-target.span)<1);
+    assert.ok(Math.abs(fit([10,49,0],8)[1]-target.knee)<.5);
+    assert.equal(fit([10,10,0],8)[1],(10-sole)*scale);
   }
 });

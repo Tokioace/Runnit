@@ -168,6 +168,31 @@ export function poseStudy(model:Model,kit:Look){
   }
 }
 
+function bodyRatios(kit:Look){
+  const femme=kit.model===1;
+  const size=[.91,1,1.11][kit.build], breadth=size*(femme?.884:1.08);
+  const fit=1+(size-1)*.52, shoulder=fit*(femme?.83:1.035);
+  return {femme,size,breadth,fit,shoulder};
+}
+
+// Share the actual centreline with the offline proportion checks. The
+// lower arm turns gradually through the elbow instead of stepping in Z.
+export function relaxedArm(kit:Look,s:number){
+  const {femme,size,breadth,shoulder}=bodyRatios(kit);
+  return (x:number,y:number,z:number):Point=>{
+    const cx=s*(y>=117?21.15+(143-y)*.255:27.78+(117-y)*.095);
+    const cz=y>=117?.3-(143-y)*.14:-3.34+(117-y)*.34+s*.86*Math.min(1,(117-y)/8);
+    const wrist=Math.min(1,Math.max(0,(103-y)/15));
+    const reach=cx*breadth+x*shoulder-.56+(femme?s*1.35*Math.min(1,Math.max(0,(126-y)/26)):0);
+    const lift=Math.min(1,Math.max(0,(145-y)/38));
+    const bend=Math.max(0,115-y)/34;
+    const cap=Math.exp(-((y-138)**2)/64);
+    return [reach-wrist*(femme?1.33:3.64+14*(size-1))*s+lift*s*1.55+wrist*.12*x,
+      y-1.33*s+1.5*bend+cap*1.55,
+      z*(femme?.9:1)+cz-s*3.36*lift+bend*4.18+wrist*.14*z];
+  };
+}
+
 export type Stance='idle'|'welcome';
 export function tailor(kit:Look, sample?:Sample, stance:Stance|'sprint'|'gallery'='idle',head?:Model):Model {
   // The replay supplies its own neck, head pose and moving tail joint.
@@ -190,9 +215,7 @@ export function tailor(kit:Look, sample?:Sample, stance:Stance|'sprint'|'gallery
     vertices=v;
     indices=t;
   }
-  const femme=kit.model===1;
-  const size=[.91,1,1.11][kit.build], breadth=size*(femme?.884:1.08);
-  const fit=1+(size-1)*.52, shoulder=fit*(femme?.83:1.035);
+  const {femme,size,breadth,fit,shoulder}=bodyRatios(kit);
   const hoodie=kit.top===3, shell=kit.top===4, varsity=kit.top===5;
   const fitted=kit.top===6, crew=kit.top===7;
   const jacket=kit.top===0 || varsity || fitted, team=kit.top===2 || hoodie || crew;
@@ -1213,9 +1236,7 @@ export function tailor(kit:Look, sample?:Sample, stance:Stance|'sprint'|'gallery
   for(const s of [-1,1]){
     panel='top';
     joint=3;
-    // A higher shoulder, full deltoid and a slight elbow bend.
-    const arm=(y:number)=>[s*(y>=117?21.15+(143-y)*.255:27.78+(117-y)*.095),y,
-      y>=117?.3-(143-y)*.14:-3.34+(117-y)*.34+s*.86] as Point;
+    const rest=relaxedArm(kit,s);
     const wave=s<0&&greet;
     pose=([x,y,z])=>{
       if(wave){
@@ -1265,15 +1286,7 @@ export function tailor(kit:Look, sample?:Sample, stance:Stance|'sprint'|'gallery
           142.9-upper*(greet?.71:.755)-down*(greet?.802:.73)+grip*Math.max(0,h-56)*.258+u*sin(tilt)+v*sin(lean)*cos(tilt),
           .3-upper*(greet?.15:.27)+down*(greet?.44:.50)+v*cos(lean)-grip*(femme?1.78:.83)];
       }
-      const [cx,,cz]=arm(y);
-      const wrist=Math.min(1,Math.max(0,(103-y)/15));
-      const reach=cx*breadth+x*shoulder-.56+(femme?s*1.35*Math.min(1,Math.max(0,(126-y)/26)):0);
-      const lift=Math.min(1,Math.max(0,(145-y)/38));
-      const bend=Math.max(0,115-y)/34;
-      const cap=Math.exp(-((y-138)**2)/64);
-      return [reach-wrist*(femme?1.33:3.64+14*(size-1))*s+lift*s*1.55+wrist*.12*x,
-        y-1.33*s+1.5*bend+cap*1.55,
-        z*(femme?.9:1)+cz-s*3.36*lift+bend*4.18+wrist*.14*z];
+      return rest(x,y,z);
     };
     if(!jacket){
       const light:number[]=[];
@@ -1318,10 +1331,11 @@ export function tailor(kit:Look, sample?:Sample, stance:Stance|'sprint'|'gallery
           // forearm. Carry the elbow into the triceps and wrist taper.
           const elbow=ridge(y-117,36),bicep=ridge(y-125,79),lower=ridge(y-105,69);
           const bent=hoodie&&(s>0||greet);
+          const peak=wave&&!femme?.17*ridge(y-123,40):0;
           const width=femme?1+.32*elbow+.10*lower:
-            1+.17*elbow-.11*bicep-.17*lower-(bent?.075:0);
+            1+.17*elbow-.11*bicep-.17*lower-(bent?.075:0)+peak;
           const depth=femme?1+.15*elbow-.12*bicep:
-            1+.13*elbow-.24*bicep-.16*lower-(bent?.065:0);
+            1+.13*elbow-.24*bicep-.16*lower-(bent?.065:0)+peak;
           return [(x*strength+r*sin(a))*width,y,(z*strength+r*front)*depth];
         });
       for(let j=0,k=start;j<light.length;j+=2,k+=stride){
@@ -1594,11 +1608,21 @@ export function tailor(kit:Look, sample?:Sample, stance:Stance|'sprint'|'gallery
         const shin=ridge(35,75)*Math.max(0,front+.14*side)**8;
         const r=(femme?.79:1)*(.88*outer+.96*inner+.75*patella+1.29*calf+.44*shin);
         if(!fittedHead)return [x+sin(a)*r,y,z+front*r];
-        // Balance quadriceps and calf volume about the original knee.
+        // Ease the two calf heads down into the upper sock. Carry
+        // most of the volume behind the shin rather than bowing it.
         const thigh=ridge(65,63),knee=ridge(49,17),bell=ridge(36,58);
-        const width=1-.088*thigh+(femme?.077:.01)*knee-.035*bell;
-        const depth=1-(femme?.01:.095)*thigh-(femme?.12:.17)*bell-.038*knee;
-        return [(x+sin(a)*r)*width,y,(z+front*r)*depth];
+        const soleus=ridge(femme?26:28,52)*unit((y-22)/4);
+        const width=1-.052*thigh+(femme?.115:.082)*knee-.032*bell
+          +.195*soleus-(femme?.059:.091)*ridge(41,29);
+        const depth=1+(femme?.016:-.024)*thigh-(femme?.133:.124)*bell-.038*knee
+          +(femme?.118:.17)*ridge(46,10)-.077*ridge(51,10)
+          +(femme?.142:.01)*soleus-.072*ridge(33,38)
+          +(femme?.065*ridge(58,31):-.034*ridge(56,18));
+        const groove=ridge(37,56)*Math.max(0,-front)**6;
+        const tibia=ridge(34,72)*Math.max(0,front-.26*side)**10;
+        const relief=.28*tibia-.32*groove;
+        const dz=-.54*ridge(49,18)-.23*soleus+.12*ridge(56,24);
+        return [(x+sin(a)*(r+relief))*width,y,(z+front*(r+relief))*depth+dz];
       });
       const hem=split?73:basket?51:63;
       const shape:Shape=([x,y,z],a,v)=>{
@@ -1638,9 +1662,18 @@ export function tailor(kit:Look, sample?:Sample, stance:Stance|'sprint'|'gallery
       strand([s*8.46,88,5.63],[s*1.06,72.56,12.26],.92,ice,0,[s*1.23,.55,1],.11);
     }
     panel='body';
-    const cuff=jog&&!high?5.43:4.2;
-    cut([[jog?16:24,cuff,5.14],[13,cuff,4.71],[7.81,3.95,4.36]],jog?ink:ice);
-    for(const n of [19.9,21.8])if(!jog)cut([[n,4.34,5.31],[n-1.11,4.33,5.26]],n<20?ink:trim);
+    if(fittedHead&&shorts){
+      // Turn the top of the knit inside the shin. Taper toward the
+      // Achilles, leaving a little room at the ankle above a low shoe.
+      cut([[24.5,3.24,3.86],[23.8,4.28,5.21],[23.36,4.32,5.25],
+        [20.9,4.03,4.88],[16,3.42,4.25],[13,3.51,4.36],[9,3.52,4.13],[7.81,3.37,4.13]],ice,0,24,24);
+      cut([[22.73,4.33,5.26],[21.67,4.21,5.11]],trim,0,24,1);
+      cut([[20.93,4.09,4.97],[20.42,4.04,4.9]],ink,0,24,1);
+    }else{
+      const cuff=jog&&!high?5.43:4.2;
+      cut([[jog?16:24,cuff,5.14],[13,cuff,4.71],[7.81,3.95,4.36]],jog?ink:ice);
+      for(const n of [19.9,21.8])if(!jog)cut([[n,4.34,5.31],[n-1.11,4.33,5.26]],n<20?ink:trim);
+    }
 
     panel='shoes';
     if(sample && (sample!=='shoes'||s<0))continue;

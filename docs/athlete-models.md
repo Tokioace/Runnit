@@ -63,3 +63,24 @@ Die beiden lächelnden Schnitte bekommen eine schmalere Kieferkontur und leicht 
 Im ungedrehten Kopf aus `tailor(look,'face','sprint',head)` misst der Abstand zwischen den Oberflächenpunkten bei (92,222) und (228,222) im 320er Porträt entlang der X-Achse bei Zak jetzt 6,34 statt 6,07 Modellzentimeter, bei Zoe 5,90 statt 5,54. Die Höhenunterschiede zwischen diesen Punkten betragen jetzt 2,13 bzw. 1,59 Modellmillimeter, vorher jeweils null. Das sind Modellmaße für die Regression, keine Vermessung realer Personen oder Abnahme der Ähnlichkeit. Das Lächeln ist statisch. Zähne und Lippenfarbe stammen aus der Textur.
 
 Jede Figur lädt ihre Porträtdatei separat. Der Creator kann bei einem Ausfall die andere Figur vollständig darstellen. Für die aktuelle Sitzung stimmen Kopfgeometrie, Textur und Blinzeln überein, selbst wenn später ein weiterer Ladevorgang gelingt. Galerie und vergrößertes Replay benötigen nur die ausgewählte Datei. Der Katalogexport und der glTF-Export setzen weiterhin beide Dateien voraus. Nach Änderung des Körperbaus erhält auch die Miniatur des Kopfes die passende Halsbreite. Die Grenze von 40 zwischengespeicherten Miniaturen bleibt bestehen.
+
+## V312 · Körperproportionen
+
+[Hoodie](review/v312-hoodie.webp) und [Laufset](review/v312-race.webp). Je Paar links V311, rechts V312. Lokale Mesa-Renderings der editierbaren Modelle mit gleicher Kamera, gleichem Licht und gleicher Pose, vereinfachtem Stoffatlas und neutralem Hintergrund. Die Galerie liefert die Vergleichsgeometrie. Sie wurde für diese Änderung ebenso wenig verändert wie die Bewegungsdaten der Rennen.
+
+### Gelenke und Silhouette
+
+Der Creator passt die Länge der Oberarme, die Höhe der Handgelenke und die Form von Rumpf und Becken an beide Ausgangsmodelle an. Die Knie sitzen höher. Der Wadenmuskel geht in eine verjüngte Achillessehne über. Die Strümpfe der kurzen Hosen schließen innerhalb der Wade ab. An der Seite des Hosenbunds ist die Tiefenänderung gleichmäßiger verteilt. Die Kleidung bleibt anpassbar.
+
+| Vergleich bei gleicher Körperhöhe | Zak V311 | Zak V312 | Vorlage Zak | Zoe V311 | Zoe V312 | Vorlage Zoe |
+|---|---:|---:|---:|---:|---:|---:|
+| Schultermitte bis Ellenbogen | 31,15 | 26,69 | 26,18 | 31,15 | 26,62 | 26,27 |
+| Ellenbogen bis Handgelenk | 27,94 | 27,36 | 27,61 | 28,33 | 24,21 | 23,86 |
+| Abstand der Schultergelenke | 40,74 | 39,17 | 38,75 | 35,87 | 35,02 | 34,80 |
+| Höhe des Knies | 48,34 | 53,08 | 53,08 | 47,82 | 50,51 | 50,53 |
+
+Alle Werte sind gerundete Modellzentimeter, auf 180 cm barfuß normiert. Das sind Vergleichspunkte zweier synthetischer Körper, keine allgemeinen Idealmaße oder Messungen echter Sportler. Die Vorlage stammt aus den geprüften MakeHuman-Dateien. Der Körper in der App hat keine getrackten anatomischen Gelenke. Für das Laufset verwendet der Test die Mittellinie des entspannten Arms bei 143, 117 und 92 sowie die Beinachse bei 49 vor der Anpassung. Gemittelt wird über beide Arme. Der Maßstab ergibt sich aus dem höchsten Schädelpunkt ohne Haare und dem Fußbett der gewählten Schuhe. Die Zielkoordinaten stammen aus den Gelenkmarken von `source.load` nach den Rotationen aus `arms.py` und `legs.stance`. Der freie Unterarm von Zoe bleibt im Modell etwa 0,35 Modellzentimeter länger als in der Vorlage.
+
+### Nachprüfung
+
+`node tests/streetStudioGeometry.test.mjs` prüft die Bezugspunkte und den Übergang am Ellenbogen. `node scripts/athletes/sections.mjs` vergleicht zusätzlich die bekleideten Oberflächen der Standardfigur mit 30 Querschnitten am Arm und 42 am Bein. Für diese zweite Prüfung bleibt die feste Studioskala aus V307 erhalten. Die mittlere absolute Differenz von Breite und Tiefe am Arm sinkt bei Zak von 0,823 auf 0,372 und bei Zoe von 0,508 auf 0,413 Modellzentimeter. Am Bein sinkt sie von 0,523 auf 0,151 und von 0,424 auf 0,204. Abweichungen enthalten auch den Stoff und den Handschuh. Die beweglichen Replay-Körper und die Hautmaterialien sind weiterhin separat zu prüfen. Aus den Zahlen ergibt sich keine Fotorealismus-Abnahme.

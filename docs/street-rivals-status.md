@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V311 · Kapuze und Halsausschnitt · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V312 · Proportionen im Creator · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V311
+## Aktueller Prüfstand V312
+
+[Arme, Rumpf und Beine](athlete-models.md#v312--körperproportionen) beider editierbarer Figuren folgen den jeweiligen synthetischen Vorlagen. [Laufset](review/v312-race.webp) und [Hoodie](review/v312-hoodie.webp) im Modellvergleich. 126 Kombinationen aus beiden Figuren, drei Körperformen, drei kurzen Hosen und sieben Paar Schuhen geprüft. Lokal bestanden 2.270 Tests in 387 Dateien, 46 iOS-Projektprüfungen und zehn API-Tests im Prozess. TypeScript, Street-Build und Offline-Webvorbereitung erfolgreich. Armansätze am ärmellosen Shirt und Ellenbogen im Browser nachprüfen. Die Messwerte belegen keine Fotorealistik.
+
+Für V311 `f2d1bb54` waren alle sechs GitHub-Prüfungen einschließlich CodeQL und [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49938603444) grün. [Defektes Porträt und Wiederherstellung](review/v311-recovery.webp) im Testkonto geprüft. Vier Studio- und vier Replay-Exporte wurden in Blender 4.3.2 erfolgreich importiert und geprüft.
+
+### V311
 
 [Die Kapuze sitzt an der Halsöffnung](street-studio.md#v311--kragen-und-hals). Zwei Stoffkanten teilen sich die Positionen mit der Einfassung. Beide Modelle wurden mit allen drei Körperformen geprüft. Lokal bestanden 2.269 Einzeltests in 387 Dateien, 46 iOS-Projektprüfungen und zehn API-Fälle im Prozess. TypeScript, Street-Build und reguläre Offline-Webvorbereitung erfolgreich. Im nächsten Schritt die Browserergebnisse einschließlich des Schattenverlaufs an der Halsöffnung prüfen.
 
