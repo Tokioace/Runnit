@@ -1,6 +1,7 @@
 import { memo, useState, useEffect, useRef, useMemo, useLayoutEffect } from 'react'
 import { Flag, Maximize2, X, Pause, Play } from 'lucide-react'
 import { ReplayStart, replaySpeed, watchReplay, type ReplayRate } from '../motion/replayClock'
+import { replayLaunch } from '../motion/replayLaunch'
 import ReplayRunner from '../motion/ReplayRunner'
 import RouteTrace from '../RouteTrace'
 import { atTime, type Progress, type Point } from '../geometry'
@@ -109,6 +110,7 @@ export default function SprintReplay({points,distance,ms,userId,path,mode,label=
   const onCourse=path?.length>1
   const replayTime=(t:number)=>onCourse||mode==='route'?formatRaceClock(t):t?formatRaceTime(t):'0,00 s'
   const canExpand=!onCourse&&mode!=='route'&&isRecordedDistance(distance)
+  const launch=useMemo(()=>canExpand&&points?replayLaunch(points):undefined,[canExpand,points])
   const splits=useMemo(()=>{
     if(onCourse||!points||points.length<2)return []
     return [0,1,2,3,4].flatMap(index=>{
@@ -143,7 +145,7 @@ export default function SprintReplay({points,distance,ms,userId,path,mode,label=
     }
   }),[model,playing,rate,ms,cut,pausedLeadIn])
   if(!points || points.length<2)return <p>Keine vollständige Spur für das Replay.</p>
-  const m=atTime(points,elapsed)
+  const m=launch?.metersAt(elapsed)??atTime(points,elapsed)
   const jump=(time:number)=>{
     toggle(false)
     markStarted(false)
@@ -164,7 +166,7 @@ export default function SprintReplay({points,distance,ms,userId,path,mode,label=
     toggle(true)
   }
   const jumpDistance=(target:number)=>{
-    const time=crossing(points,distance,ms,target)
+    const time=launch?.timeAt(target)??crossing(points,distance,ms,target)
     if(time!==null)jump(time)
   }
   const readout=<span>{replayTime(elapsed)} · {replayDistance(m)}</span>

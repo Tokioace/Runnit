@@ -96,6 +96,17 @@ async function inspectGhostMenu(menu,seed){
     assert.ok(await dialog.evaluate(el=>el.matches(':modal')&&el.contains(document.activeElement)&&el.scrollWidth<=el.clientWidth+1))
     const time=dialog.getByRole('slider',{name:'Zeit im Replay'})
     assert.equal(await time.inputValue(),'0')
+    const lane=dialog.getByRole('slider',{name:'Streckenposition im Replay'})
+    // The first stored point is 15 m at 2 s. The illustration reaches
+    // 0.3 m at 115 ms and rejoins the trace at 4.5 m after 600 ms.
+    for(let i=0;i<3;i++)await lane.press('ArrowRight')
+    assert.equal(await time.inputValue(),'115')
+    assert.equal(await lane.inputValue(),'0.3')
+    await time.press('Home')
+    assert.equal(await lane.inputValue(),'0')
+    await dialog.locator('.st-cuts button').nth(1).tap()
+    assert.equal(await time.inputValue(),'2000')
+    assert.equal(await lane.inputValue(),'15')
     await dialog.locator('.st-cuts button').last().tap()
     assert.equal(await time.inputValue(),'8000')
     assert.equal(await dialog.getByRole('slider',{name:'Streckenposition im Replay'}).inputValue(),'60')

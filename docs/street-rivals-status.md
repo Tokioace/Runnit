@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V338 · Lokales Ghost-Replay · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V339 · Beschleunigung im Sprint-Replay · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V338
+## Aktueller Prüfstand V339
+
+[Beschleunigung beim ersten Abdruck](street-studio.md#v339--beschleunigung-beim-ersten-abdruck) für Sprints mit zeitlich weit auseinanderliegenden ersten Messpunkten. [Lokaler Modellvergleich](review/v339-launch.webp) mit synthetischen 100 m. Alle 2.353 lokalen Tests in 393 Dateien im erneuten Gesamtlauf bestanden. Zuvor blieb die Auswertung von iosPreviewBuild.test.mjs unvollständig. Alle 21 Fälle bestanden auch separat. 46 iOS-Projektprüfungen, zehn paketierte API-Tests im Prozess, TypeScript und beide Web-Builds bestanden. Gerätebildrate, signierte Installation und reale Messabnahme bleiben offen.
+
+### V338
+
+Alle sechs GitHub-Prüfungen bei `6bfce479` einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49985065100) bestanden. [Sprintmenü ohne und mit lokalem Ghost](review/v338-ghost.webp). Der Test verwendete eine synthetische Spur im lokalen Speicher. Laden abbrechen, Ziel erreichen, Schließen, Fokus, Datenwechsel mit gleicher Endzeit und Entfernen der Spur geprüft. Keine zusätzliche Standortanfrage beim Ansehen.
 
 [Eigenen Ghost erneut ansehen](street-studio.md#v338--eigenen-ghost-erneut-ansehen) in Solo und Ghost der regulären App. Die komplette Spur bleibt lokal und an das Konto und die Distanz gebunden. 2.347 lokale Tests in 392 Dateien, 46 iOS-Projektprüfungen, zehn paketierte API-Tests im Prozess, TypeScript und beide Web-Builds bestanden. Der lokale Lauf enthält keine Browser- oder Geräteabnahme.
 

@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V338
+Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V339
 
 ## Jetzt einsteigen
 
@@ -16,6 +16,7 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritte. Die [Entwicklung V173 bis V259](docs/archive/agents-v173-v259.md) enthält die bisherigen Entscheidungen, Risiken und Nachweise. Die darin benannten Abnahmen gelten fort, soweit sie nicht inzwischen belegt oder durch eine neuere Entscheidung ersetzt sind.
 
+- V339 [Beschleunigung beim ersten Abdruck](docs/street-studio.md#v339--beschleunigung-beim-ersten-abdruck). Im Browser den Distanzsprung auf 0,3 m und die Rückkehr zur ersten Zwischenzeit prüfen. V338c `6bfce479` mit sechs erfolgreichen Prüfungen einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49985065100). [Sprintmenü](docs/review/v338-ghost.webp) bei 390 Pixeln mit und ohne gespeicherte Spur gesichtet. Als Nächstes die Aufzeichnung eines kompletten synthetischen Solo-Laufs bis zur erneuten Wiedergabe prüfen. Auf dem iPhone weiterhin offen.
 - V338 [Wiederholung](https://github.com/Tokioace/Runnit/actions/runs/49984455289) bei `01f17e3a` bis Solo 320. Die Verzögerung für den Abbruchtest läuft jetzt direkt im vorhandenen Offline-Handler. Browserlauf erneut prüfen. Fünf weitere Prüfungen bestanden.
 - V338 [Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/49983912857) bei `0be5db07` mit doppelter Behandlung einer Dateianfrage abgebrochen, fünf weitere Prüfungen erfolgreich. Korrektur im Test prüft lokale Dateien vor dem Antworten. Wiederholung bis einschließlich Austausch und Entfernung der Spur prüfen.
 - V338 [Eigenen Ghost erneut ansehen](docs/street-studio.md#v338--eigenen-ghost-erneut-ansehen). Chromium für Solo und Ghost prüfen und ghost-menu mit dem bisherigen Sprintmenü vergleichen. V337 `30a9af0a` bestand alle sechs Prüfungen inklusive [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49982265937). [Streckenleiste](docs/review/v337-replay.webp) sowie Start, Ziel und beide Breiten gesichtet. Geräteeinsatz und signierter Test bleiben offen.
