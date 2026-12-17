@@ -13,7 +13,7 @@ const hooks = registerHooks({
   }
 })
 const { replayHead } = await import('../src/street/motion/studio/replayHead.ts').finally(()=>hooks.deregister())
-const { tailor, stride } = await import(mesh.href)
+const { tailor, stride, palette } = await import(mesh.href)
 
 const bytes=['zak','zoe'].map(name=>new Uint8Array(readFileSync(new URL('../public/street/athletes/'+name+'-head.bin',import.meta.url))).buffer)
 const heads=bytes.map((data,id)=>headModel(data,id))
@@ -190,23 +190,92 @@ test('enlarged replay binds exactly one Studio head and tapers only the neck on 
   }
 })
 
-test('a denied Studio buffer retries once with the compact geometry, releasing both attempts',t=>{
+test('both replay feet wear the selected Studio shoe with the original panels, trim and mirrored winding',()=>{
+  for(const model of [0,1])for(const shoes of choices.shoes.keys()){
+    const look={...initialLook,model,shoes,build:shoes%3,top:shoes,hair:5,accent:3}
+    const head=replayHead(look,heads[model]),pair=head.shoes()
+    const {vertices:source,indices:faces}=tailor(look,'shoes')
+    const {vertices:v,indices}=pair,count=source.length/stride,dyes=palette(look)
+    assert.equal(v.length,20*count)
+    assert.equal(indices.length,2*faces.length)
+    assert.ok(v.every(Number.isFinite))
+    let floor=Infinity,painted=0
+    for(let p=1;p<source.length;p+=stride)floor=Math.min(floor,source[p])
+    for(const foot of [0,1]){
+      const joint=foot?24:19
+      for(let p=0,q=foot*count*10;p<source.length;p+=stride,q+=10){
+        assert.equal(v[q],Math.fround(2*(source[p+2]+1)))
+        assert.equal(v[q+1],Math.fround(2*(source[p+1]-floor)-16))
+        assert.equal(v[q+2],(foot?-2:2)*source[p])
+        assert.ok(Math.abs(Math.hypot(v[q+3],v[q+4],v[q+5])-1)<.001)
+        if(source[p+11]%16===10){
+          assert.equal(v[q+9],joint+.9375)
+          assert.equal(v[q+6],source[p+9])
+          assert.equal(v[q+7],source[p+10])
+          painted++
+        }else{
+          assert.equal(v[q+9],joint)
+          const red=source[p+6]
+          for(let k=0;k<3;k++)assert.equal(v[q+6+k],red<0?dyes[(-red-1)*3+k]:source[p+6+k])
+        }
+      }
+      for(let i=0;i<faces.length;i+=3){
+        const j=i+foot*faces.length
+        assert.equal(indices[j],faces[i]+foot*count)
+        assert.equal(indices[j+1],faces[i+(foot?1:2)]+foot*count)
+        assert.equal(indices[j+2],faces[i+(foot?2:1)]+foot*count)
+      }
+    }
+    assert.ok(painted>0)
+    const kit=introKit(look,false,undefined,true,true,head,pair)
+    assert.ok(kit.vertices.length/10<=65535)
+    assert.ok(kit.indices.every(i=>i<kit.vertices.length/10))
+    assert.deepEqual(kit.vertices.subarray(-v.length-head.vertices.length,-head.vertices.length),v)
+    const feet=kit.vertices.filter((n,i)=>i%10===9&&[19,24].includes(Math.floor(n)))
+    assert.equal(feet.length,2*count)
+  }
+})
+
+test('shoe hulls give the same clearance as every vertex from the blocks through the finish',()=>{
+  const joints=new Float32Array(42*4),twist=new Float32Array(42*2)
+  for(const shoes of choices.shoes.keys()){
+    const {vertices:v,sole}=replayHead({...initialLook,shoes}).shoes()
+    assert.ok(sole.length>4&&sole.length<=128)
+    for(const distance of [0,.08,.25,.7,1.5,2,3,4,5,7,12,18,35,49.9,50,59.9,60,100]){
+      const {near,far,floor}=replayPose(joints,twist,distance,sole)
+      for(const [foot,leg] of [near,far].entries()){
+        const {j,clearance,c,s}=leg
+        let low=Infinity
+        for(let i=foot*v.length/2;i<(foot+1)*v.length/2;i+=10)low=Math.min(low,s*v[i]+c*v[i+1])
+        assert.ok(Math.abs(joints[j+1]+low-(clearance-Math.min(0,floor)))<.0001)
+        assert.ok(joints[j+1]+low>=-.0001)
+      }
+    }
+  }
+})
+
+test('a denied shoe texture keeps the portrait and a denied Studio buffer retries compact geometry once',t=>{
   globalThis.Path2D=class {}
   t.after(()=>{delete globalThis.Path2D})
   const stub=methods=>new Proxy(methods,{get:(target,key)=>target[key]??(()=>{})})
   const tile={getContext:()=>stub({canvas:tile,createLinearGradient:()=>stub({}),createRadialGradient:()=>stub({})})}
   const head=replayHead(coachLooks.Zak)
-  for(const failures of [0,1,2]){
+  for(const [failures,denyShoes] of [[0,false],[1,false],[2,false],[0,true]]){
     let attempts=0,deleted=0,buffers=0,textures=0,error=0
-    const defines=[],geometry=[]
+    const defines=[],geometry=[],uploads=[],pairs=[]
     const gl=stub({
       NO_ERROR:0,getError(){const previous=error;error=0;return previous},
       createProgram(){attempts++;return {}},getProgramParameter:()=>true,createBuffer:()=>({}),
       createTexture:()=>({}),createShader:()=>({}),
+      texSubImage3D(...args){
+        uploads.push(args[4])
+        if(denyShoes&&args[4]===2)error=0x0505
+      },
       shaderSource(_,text){defines.push(text.includes('#define STUDIO_HEAD'))},
       bufferData(_,data){
         if(data instanceof Float32Array){
           geometry.push(data.some((v,i)=>i%10===9&&v===15.1875))
+          pairs.push(data.some((v,i)=>i%10===9&&v===19.9375)&&data.some((v,i)=>i%10===9&&v===24.9375))
           if(attempts<=failures)error=0x0505
         }
       },
@@ -217,13 +286,15 @@ test('a denied Studio buffer retries once with the compact geometry, releasing b
     assert.equal(!!scene,failures<2)
     assert.equal(attempts,failures?2:1)
     assert.deepEqual(geometry,failures?[true,false]:[true])
+    assert.deepEqual(pairs,denyShoes?[false]:geometry)
+    assert.deepEqual(uploads,failures||denyShoes?[0,1,2,0,1]:[0,1,2])
     assert.deepEqual(defines,geometry.flatMap(d=>[d,d]))
     assert.equal(deleted,failures)
     scene?.paint(18,60)
     scene?.close()
     assert.equal(deleted,attempts)
     assert.equal(buffers,attempts*2)
-    assert.equal(textures,attempts)
+    assert.equal(textures,attempts+Number(denyShoes))
   }
 })
 

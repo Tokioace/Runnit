@@ -1517,3 +1517,7 @@ In der isolierten Neuinstallation vor der ersten Zielzeit das Duell sperren, Tei
 ## V400
 
 Nach Start ohne bestätigten 60-m-Vertrag über Home, Rennmenü und Rekorde die Serverprüfung mit derselben Distanz erreichen. Keine alternative Distanz vorwählen und keine Aufgabe eines gemeinsamen Laufs vorschlagen. Keine private Einladung, GPS-Auswahl oder lokale Zielzeit beim Prüfen überschreiben. Im Kartenlauf dasselbe offene Angebot zunächst ohne Beitrittsrecht laden, dann im selben Build mit bestätigtem Vertrag erneut aufrufen. Bei 320 und 390 Pixeln auf die aktive 60-m-Auswahl, funktionierende Trefferflächen für Erstellen und Beitreten und ausbleibende unbeabsichtigte Schreibzugriffe prüfen. Die Konfiguration des echten Servers bleibt gesondert nachzuweisen.
+
+## V401
+
+Zwei individuelle Team-Looks mit unterschiedlicher Brille, Haut, Haaren und Kleidung über die ausdrückliche Freigabe austauschen. Pro Kamera dieselben Shaderwerte für dieselbe Figur in kleiner Ansicht und Vollbild verlangen. Der Spurwechsel darf weder die Identität noch die Farben tauschen. Auch zwei identische Profile zulassen. Bei fehlendem Look die Kennzeichnung der Silhouette prüfen. Für den Ghost dieselbe Profilfigur und identische Brille auf beiden Bahnen prüfen. Bei reduzierter Bewegung bleibt das Profil erhalten, während die zusätzliche Startanimation entfällt. Startzeiten, Abstände und Zielwertung bleiben von den grafischen Einstellungen unabhängig. Bei Offline-Wechsel, Kontowechsel oder Widerruf die fremde Figur zusammen mit der Spur ausblenden.

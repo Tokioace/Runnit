@@ -440,6 +440,13 @@ function validTraining(run){
 }
 
 async function inspectGhostPair(page,best,ms){
+  // Both inline lanes must have already drawn the profile visor before
+  // measuring the separate, shared request for the enlarged race.
+  const panel=page.locator('[data-sprint=finished] section.account-replay')
+  const small=panel.locator('canvas[data-mini][data-live][data-team=Zoe]')
+  await panel.scrollIntoViewIfNeeded()
+  await small.nth(1).waitFor({timeout:15000})
+  await verifyGhostProfiles(small,192)
   const requests=[]
   const monitor=req=>{
     const path=new URL(req.url()).pathname
@@ -447,11 +454,22 @@ async function inspectGhostPair(page,best,ms){
   }
   page.on('request',monitor)
   try{
-    await inspectGhostDialog(page,best,ms)
+    await inspectGhostDialog(page,best,ms,()=>page.off('request',monitor))
     assert.deepEqual(requests,['/street/athletes/zoe-comic.bin'])
   }finally{page.off('request',monitor)}
 }
-async function inspectGhostDialog(page,best,ms){
+async function verifyGhostProfiles(nodes,size){
+  const actual=await nodes.evaluateAll(list=>list.map(node=>{
+    const gl=node.getContext('webgl2')
+    const program=gl.getParameter(gl.CURRENT_PROGRAM)
+    const uniform=name=>gl.getUniform(program,gl.getUniformLocation(program,name))
+    return [node.width,node.height,uniform('model'),uniform('style'),
+      ...Array.from(uniform('accentColor'),x=>Math.round(x*255))]
+  }))
+  const expected=[size,size,1,2,254,68,163]
+  assert.deepEqual(actual,[expected,expected])
+}
+async function inspectGhostDialog(page,best,ms,stopCounting){
   const panel=page.locator('[data-sprint=finished] section.account-replay')
   await panel.getByRole('button',{name:'Replay vergrößern',exact:true}).tap()
   const theater=page.locator('dialog[open][aria-label="Sprint-Replay"]')
@@ -460,6 +478,7 @@ async function inspectGhostDialog(page,best,ms){
   const rival=lane.locator('[data-side=rival]')
   await Promise.all([own,rival].map(side=>side.locator('canvas[data-live=true][data-team=Zoe]').waitFor({timeout:15000})))
   assert.equal(await lane.locator('canvas[data-live=true]').count(),2)
+  await verifyGhostProfiles(lane.locator('canvas[data-live=true]'),288)
   assert.deepEqual(await Promise.all([own.count(),rival.count()]),[1,1])
   const time=theater.getByRole('slider',{name:'Zeit im Replay',exact:true})
   assert.equal(await time.getAttribute('max'),String(ms))
@@ -491,6 +510,7 @@ async function inspectGhostDialog(page,best,ms){
   await theater.locator('.st-cuts button').nth(2).tap()
   assert.equal(await time.inputValue(),sectionTime)
   assert.ok(Number(sectionTime)>0&&Number(sectionTime)<best)
+  stopCounting()
   await theater.getByRole('button',{name:'Replay schließen',exact:true}).tap()
   await theater.waitFor({state:'hidden'})
 }

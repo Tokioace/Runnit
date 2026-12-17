@@ -1,10 +1,11 @@
 import type { DuelReplayAction, DuelReplayResult } from '../db/duelReplay.ts';
+import type { Look } from '../street/motion/settings.ts';
 import type { SprintGhost } from './sprintGhost.ts';
 
 type Phase='idle'|'checking'|'available'|'sharing'|'waiting'|'ready'|'revoking'|'uncertain'|'closed'|'paused'|'unavailable'|'error';
-export type ReplayView={phase:Phase; peer?:SprintGhost; canRevoke:boolean};
+export type ReplayView={phase:Phase; peer?:SprintGhost; canRevoke:boolean; canShareLook?:boolean; rivalLook?:Look};
 type Call=(op:DuelReplayAction,signal:AbortSignal)=>Promise<DuelReplayResult>;
-type Action='status'|'share'|'revoke'|'close';
+type Action='status'|'share'|'share_look'|'revoke'|'close';
 
 // A request may commit even after closing the view or losing the reply.
 // Keep only the duel ID and intent for this login, never a trace or token.
@@ -19,16 +20,18 @@ export function openDuelReplayView(session:AbortSignal,duelId:string,call:Call,s
   let expiry:ReturnType<typeof setTimeout>|undefined;
   let pending:AbortController|undefined;
   let phase:Phase='idle',peer:SprintGhost|undefined;
+  let supportsLook:boolean|undefined;
   let disposed=false,away=false;
   const visible=()=>!away&&document.visibilityState==='visible'&&navigator.onLine!==false;
-  function present(next:Phase,trace?:SprintGhost){
+  function present(next:Phase,trace?:SprintGhost,rivalLook?:Look){
     if(disposed)return;
     if(!trace)clearTimeout(expiry);
     phase=next;
     peer=trace;
     const canRevoke=next==='uncertain'||next==='waiting'||next==='ready'||
       ((next==='error'||next==='closed')&&intent()==='shared');
-    show({phase,peer,canRevoke});
+    show({phase,peer,canRevoke,...(phase==='available'&&supportsLook?{canShareLook:true}:{}),
+      ...(peer&&rivalLook?{rivalLook}:{})});
   }
   function cancel(){
     clearTimeout(poll);
@@ -36,6 +39,7 @@ export function openDuelReplayView(session:AbortSignal,duelId:string,call:Call,s
     pending=undefined;
   }
   function close(){
+    supportsLook=undefined;
     cancel();
     present('idle');
   }
@@ -53,12 +57,17 @@ export function openDuelReplayView(session:AbortSignal,duelId:string,call:Call,s
     if(action==='revoke')races.set(duelId,'withdrawing');
     if(!visible())return pause();
     if(pending&&action!=='revoke')return;
+    // A second controller can still display an old consent prompt.
+    // Recheck the login-wide intent before either upload can replace it.
+    const sharing=action==='share'||action==='share_look';
+    if(sharing&&intent()==='withdrawing')return present('uncertain');
+    if(sharing&&intent()==='shared')return present('error');
     cancel();
     const task=pending=new AbortController();
     const active=()=>pending===task&&!session.aborted&&!task.signal.aborted&&visible();
     if(action==='revoke'){
       present('revoking');
-    }else if(action==='share'){
+    }else if(sharing){
       races.set(duelId,'shared');
       present('sharing');
     }else if(phase!=='ready'&&phase!=='waiting')present('checking');
@@ -67,7 +76,7 @@ export function openDuelReplayView(session:AbortSignal,duelId:string,call:Call,s
       // even on pagehide, close or unmount. The login and RPC timeout
       // still bound it. Never replay a mutation on an ambiguous response.
       let result=await call(action,action==='revoke'?session:task.signal).catch(error=>{
-        if(action!=='share'||!active())throw error;
+        if(!sharing||!active())throw error;
         return call('status',task.signal);
       });
       if(!active())return;
@@ -82,7 +91,17 @@ export function openDuelReplayView(session:AbortSignal,duelId:string,call:Call,s
       }
       if(result.state==='unavailable')return present(intent()==='shared'?'error':'unavailable');
       if(result.state==='waiting'||result.state==='ready')races.set(duelId,'shared');
-      if(result.state==='ready'&&!peer)result=await call('take',task.signal);
+      // An old server rejects unknown actions with 'closed'. This private
+      // capability query must never change consent or retire the old replay.
+      if(supportsLook===undefined && (result.state==='ready'||result.state==='waiting'||
+          (result.state==='available'&&!intent()))){
+        const capability=await call('look_support',task.signal).catch(()=>undefined);
+        if(!active())return;
+        if(intent()==='closed')return present('closed');
+        if(intent()==='withdrawing')return present('uncertain');
+        supportsLook=capability?.state==='available';
+      }
+      if(result.state==='ready'&&!peer)result=await call(supportsLook?'take_look':'take',task.signal);
       if(!active())return;
       if(intent()==='closed')return present('closed');
       if(intent()==='withdrawing')return present('uncertain');
@@ -97,7 +116,7 @@ export function openDuelReplayView(session:AbortSignal,duelId:string,call:Call,s
             cancel();
             present('closed');
           },remainingMs);
-          present('ready',trace);
+          present('ready',trace,result.rivalLook);
         }
       }else present(result.state);
       if(result.state==='ready'||result.state==='waiting'){
@@ -118,7 +137,8 @@ export function openDuelReplayView(session:AbortSignal,duelId:string,call:Call,s
   function issue(action:Action){
     if(disposed||session.aborted)return;
     if(action==='close')return close();
-    if(action==='share'&&phase!=='available')return;
+    if((action==='share'||action==='share_look')&&phase!=='available')return;
+    if(action==='share_look'&&!supportsLook)return;
     if(action==='status'&&phase==='idle'&&!visible())return present('paused');
     void request(action);
   }

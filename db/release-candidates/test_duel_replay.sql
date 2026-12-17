@@ -84,6 +84,7 @@ SET LOCAL test.d='20000000-0000-4000-8000-000000000091';
 SET LOCAL test.closed='{"state":"closed","mine":null,"peer":null}';
 SET LOCAL test.available='{"state":"available","mine":null,"peer":null}';
 SET LOCAL test.waiting='{"state":"waiting","mine":null,"peer":null}';
+SET LOCAL test.look='[1,2,5,6,5,2,8,7,6,7,5,5]';
 SET LOCAL test.ready='{"state":"ready","mine":null,"peer":null}';
 SET LOCAL test.run_a='{"timeMs":10000,"points":[{"ms":0,"m":0},{"ms":2500,"m":23.5},{"ms":5000,"m":48},{"ms":7500,"m":75},{"ms":10000,"m":100}]}';
 SET LOCAL test.run_b='{"timeMs":11000,"points":[{"ms":0,"m":0},{"ms":3000,"m":25},{"ms":5500,"m":50},{"ms":8200,"m":76},{"ms":11000,"m":100}]}';
@@ -97,6 +98,9 @@ BEGIN
  IF public.duel_replay(a,d,'status',NULL) IS DISTINCT FROM closed
  OR public.duel_replay(a,d,'take',NULL) IS DISTINCT FROM closed
  OR public.duel_replay(a,d,'share',current_setting('test.run_a')::jsonb) IS DISTINCT FROM closed
+ OR public.duel_replay(a,d,'look_support',NULL) IS DISTINCT FROM closed
+ OR public.duel_replay(a,d,'share_look',current_setting('test.run_a')::jsonb||
+     jsonb_build_object('look',current_setting('test.look')::jsonb)) IS DISTINCT FROM closed
  THEN RAISE EXCEPTION 'Stored data without a cleanup worker'; END IF;
  BEGIN
   PERFORM public.duel_replay(current_setting('test.b')::uuid,d,'status',NULL);
@@ -201,6 +205,10 @@ BEGIN
   IF public.duel_replay(a,('20000000-0000-4000-8000-0000000000'||suffix)::uuid,'status',NULL)
    IS DISTINCT FROM closed THEN RAISE EXCEPTION 'Unsupported, historical or incomplete pair %',suffix; END IF;
  END LOOP;
+ IF public.duel_replay(a,'20000000-0000-4000-8000-000000000097','look_support',NULL) IS DISTINCT FROM closed
+ OR public.duel_replay(a,'20000000-0000-4000-8000-000000000097','share_look',
+    body||jsonb_build_object('look',current_setting('test.look')::jsonb)) IS DISTINCT FROM closed
+ THEN RAISE EXCEPTION 'Expired look exchange opened'; END IF;
  IF public.duel_replay(a,d,'take',body) IS DISTINCT FROM closed
  OR public.duel_replay(a,d,'share',NULL) IS DISTINCT FROM closed
  OR public.duel_replay(a,d,'unknown',NULL) IS DISTINCT FROM closed
@@ -222,6 +230,83 @@ BEGIN
  THEN RAISE EXCEPTION 'Malformed request wrote state'; END IF;
 END
 $invalid$;
+
+-- A look cannot be added by accident, hidden in a normal share or changed
+-- after a lost response. Both users decide separately in this one duel.
+SAVEPOINT look_pair;
+DO $look_pair$
+DECLARE a uuid:=auth.uid(); b uuid:=current_setting('test.b')::uuid; d uuid:=current_setting('test.d')::uuid;
+ ra jsonb:=current_setting('test.run_a')::jsonb; rb jsonb:=current_setting('test.run_b')::jsonb;
+ hi jsonb:=current_setting('test.look')::jsonb; bad jsonb; res jsonb;
+ styled_a jsonb:=ra||jsonb_build_object('look',hi);
+ styled_b jsonb:=rb||'{"look":[0,0,0,0,0,0,0,0,0,0,0,0]}'::jsonb;
+ waiting jsonb:=current_setting('test.waiting')::jsonb; ready jsonb:=current_setting('test.ready')::jsonb;
+ closed jsonb:=current_setting('test.closed')::jsonb; available jsonb:=current_setting('test.available')::jsonb;
+BEGIN
+ IF public.duel_replay(a,d,'look_support',NULL) IS DISTINCT FROM available
+ OR public.duel_replay(a,d,'look_support',styled_a) IS DISTINCT FROM closed
+ OR public.duel_replay(a,d,'take_look',styled_a) IS DISTINCT FROM closed
+ OR public.duel_replay(a,d,'share',styled_a) IS DISTINCT FROM closed
+ OR public.duel_replay(a,d,'share_look',ra) IS DISTINCT FROM closed
+ OR public.duel_replay(a,d,'share_look',styled_a||'{"image":"x"}'::jsonb) IS DISTINCT FROM closed
+ THEN RAISE EXCEPTION 'Invalid look action or payload accepted'; END IF;
+ FOREACH bad IN ARRAY ARRAY['null'::jsonb,'{}'::jsonb,hi-11,hi||'[0]'::jsonb,
+    jsonb_set(hi,'{1}','-1'),jsonb_set(hi,'{1}','0.5'),jsonb_set(hi,'{1}','"1"'),
+    jsonb_set(hi,'{1}','true'),jsonb_set(hi,'{1}','null'),jsonb_set(hi,'{1}','{"id":1}')] LOOP
+  IF public.duel_replay(a,d,'share_look',jsonb_set(styled_a,'{look}',bad)) IS DISTINCT FROM closed
+  THEN RAISE EXCEPTION 'Malformed replay look accepted'; END IF;
+ END LOOP;
+ FOR n IN 0..11 LOOP
+  bad:=jsonb_set(styled_a,ARRAY['look',n::text],to_jsonb((hi->>n)::integer+1));
+  IF public.duel_replay(a,d,'share_look',bad) IS DISTINCT FROM closed
+  THEN RAISE EXCEPTION 'Creator index % accepted out of bounds',n; END IF;
+ END LOOP;
+ IF public.duel_replay(a,d,'status',NULL) IS DISTINCT FROM available THEN RAISE EXCEPTION 'Implicit share'; END IF;
+ IF public.duel_replay(a,d,'share_look',styled_a) IS DISTINCT FROM waiting THEN RAISE EXCEPTION 'First look'; END IF;
+ IF public.duel_replay(a,d,'share_look',styled_a) IS DISTINCT FROM waiting
+ OR public.duel_replay(a,d,'share_look',jsonb_set(styled_a,'{look,0}','0')) IS DISTINCT FROM closed
+ OR public.duel_replay(a,d,'share',ra) IS DISTINCT FROM closed
+ OR public.duel_replay(a,d,'take_look',NULL) IS DISTINCT FROM waiting
+ THEN RAISE EXCEPTION 'First look consent changed'; END IF;
+ PERFORM set_config('test.actor',b::text,true);
+ PERFORM set_config('test.session','10000000-0000-4000-8000-000000000092',true);
+ IF public.duel_replay(b,d,'take_look',NULL) IS DISTINCT FROM available
+ THEN RAISE EXCEPTION 'One-sided look disclosure'; END IF;
+ IF public.duel_replay(b,d,'share_look',styled_b) IS DISTINCT FROM ready THEN RAISE EXCEPTION 'Second look'; END IF;
+ IF public.duel_replay(b,d,'status',NULL) IS DISTINCT FROM ready
+ OR public.duel_replay(b,d,'look_support',NULL) IS DISTINCT FROM available
+ OR (public.duel_replay(b,d,'take',NULL)-'remainingMs') IS DISTINCT FROM
+    jsonb_build_object('state','ready','mine',rb,'peer',ra)
+ THEN RAISE EXCEPTION 'Look disclosed over legacy channel'; END IF;
+ res:=public.duel_replay(b,d,'take_look',NULL);
+ IF (res-'remainingMs') IS DISTINCT FROM jsonb_build_object('state','ready','mine',styled_b,'peer',styled_a)
+ OR ((res->>'remainingMs')::integer BETWEEN 1 AND 561000) IS NOT TRUE
+ THEN RAISE EXCEPTION 'Wrong look pair or deadline'; END IF;
+ PERFORM set_config('test.actor','00000000-0000-4000-8000-000000000093',true);
+ PERFORM set_config('test.session','10000000-0000-4000-8000-000000000093',true);
+ IF public.duel_replay(auth.uid(),d,'take_look',NULL) IS DISTINCT FROM closed
+ OR public.duel_replay(auth.uid(),d,'look_support',NULL) IS DISTINCT FROM closed
+ OR public.duel_replay(auth.uid(),d,'share_look',styled_a) IS DISTINCT FROM closed
+ THEN RAISE EXCEPTION 'Third party reached a look'; END IF;
+ PERFORM set_config('test.actor',a::text,true);
+ PERFORM set_config('test.session','10000000-0000-4000-8000-000000000094',true);
+ IF public.duel_replay(a,d,'take_look',NULL) IS DISTINCT FROM closed THEN RAISE EXCEPTION 'Replaced login'; END IF;
+ IF public.duel_replay(a,d,'revoke',NULL) IS DISTINCT FROM closed THEN RAISE EXCEPTION 'Look withdrawal'; END IF;
+ PERFORM set_config('test.session','10000000-0000-4000-8000-000000000091',true);
+ IF public.duel_replay(a,d,'share_look',styled_a) IS DISTINCT FROM closed
+ OR public.duel_replay(a,d,'take_look',NULL) IS DISTINCT FROM closed THEN RAISE EXCEPTION 'Revived look'; END IF;
+END
+$look_pair$;
+RESET ROLE;
+DO $cleared_looks$
+BEGIN
+ IF NOT EXISTS(SELECT FROM runnit_private.duel_replays WHERE duel_id=current_setting('test.d')::uuid
+   AND run_lo IS NULL AND run_hi IS NULL AND tag_lo IS NULL AND tag_hi IS NULL)
+ THEN RAISE EXCEPTION 'Look withdrawal retained data'; END IF;
+END
+$cleared_looks$;
+ROLLBACK TO SAVEPOINT look_pair;
+RELEASE SAVEPOINT look_pair;
 
 -- Two independent decisions with no contact row. The first response is
 -- treated as lost. A read recovers it, never substituting a new trace.
@@ -368,7 +453,9 @@ BEGIN
                     ELSE '20000000-0000-4000-8000-000000000093'::uuid END;
   body:='{"timeMs":10000,"points":[{"ms":0,"m":0},{"ms":2500,"m":18},{"ms":5000,"m":18},{"ms":7500,"m":16},{"ms":10000,"m":50}]}';
   body:=jsonb_set(body,'{points,4,m}',to_jsonb(m));
-  IF public.duel_replay(a,d,'share',body) IS DISTINCT FROM waiting
+  -- Carry a pending 50 m look through the account deletion and stop tests.
+  IF m=50 THEN body:=body||jsonb_build_object('look',current_setting('test.look')::jsonb); END IF;
+  IF public.duel_replay(a,d,CASE WHEN m=50 THEN 'share_look' ELSE 'share' END,body) IS DISTINCT FROM waiting
   THEN RAISE EXCEPTION 'Valid trace rejected for %',m; END IF;
   IF m=60 THEN PERFORM set_config('test.run_a60',body::text,true); END IF;
  END LOOP;
@@ -377,7 +464,8 @@ BEGIN
  IF public.duel_replay(a,d,'share',current_setting('test.run_a')::jsonb) IS DISTINCT FROM closed
  THEN RAISE EXCEPTION 'Out-of-order consent'; END IF;
  d:='20000000-0000-4000-8000-000000000099';
- IF public.duel_replay(a,d,'share',current_setting('test.run_a')::jsonb) IS DISTINCT FROM waiting
+ IF public.duel_replay(a,d,'share_look',current_setting('test.run_a')::jsonb||
+    jsonb_build_object('look',current_setting('test.look')::jsonb)) IS DISTINCT FROM waiting
  THEN RAISE EXCEPTION 'Expected waiting session'; END IF;
 END
 $modern$;
@@ -397,6 +485,9 @@ DECLARE d uuid:='20000000-0000-4000-8000-000000000092';
 BEGIN
  PERFORM set_config('request.headers','{}',true);
  IF public.duel_replay(auth.uid(),d,'share',rb) IS DISTINCT FROM closed
+ OR public.duel_replay(auth.uid(),d,'look_support',NULL) IS DISTINCT FROM closed
+ OR public.duel_replay(auth.uid(),d,'share_look',rb||jsonb_build_object('look',current_setting('test.look')::jsonb))
+    IS DISTINCT FROM closed
  THEN RAISE EXCEPTION 'Headerless 60 m consent accepted'; END IF;
  PERFORM set_config('request.headers',modern,true);
  IF public.duel_replay(auth.uid(),d,'take',NULL) IS DISTINCT FROM current_setting('test.available')::jsonb
@@ -420,6 +511,7 @@ BEGIN
  IF public.duel_replay(auth.uid(),d,'status',NULL) IS DISTINCT FROM closed
  OR public.duel_replay(auth.uid(),d,'take',NULL) IS DISTINCT FROM closed
  OR public.duel_replay(auth.uid(),d,'share',ra) IS DISTINCT FROM closed
+ OR public.duel_replay(auth.uid(),d,'take_look',NULL) IS DISTINCT FROM closed
  THEN RAISE EXCEPTION 'Headerless request accessed the 60 m pair'; END IF;
  PERFORM set_config('request.headers',modern,true);
  IF public.duel_replay(auth.uid(),d,'status',NULL) IS DISTINCT FROM ready

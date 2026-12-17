@@ -48,7 +48,7 @@ jobs:
     name: Offline 951 upgrade and Street Routes in Chromium
     if: github.event.repository.visibility == 'public'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -120,13 +120,32 @@ jobs:
           retention-days: 3
           if-no-files-found: error
           path: screens/legacy/*.png
-      - name: Check the account path and the regular training build
+      - name: Compare both profile runners with the 60 m replay
         working-directory: candidate
         env:
           STREET_QA_BROWSER: /usr/bin/google-chrome
           STREET_QA_PLAYWRIGHT: ${{ runner.temp }}/browser/node_modules/playwright-core
         run: |
           RUNNIT_QA_951_CONTRACT=true STREET_QA_DUEL_60=1 STREET_QA_ACCOUNT_REPLAY_KIT=1 node scripts/qa-account-duel.mjs "$RUNNER_TEMP/legacy-web" ../screens/duel
+      - name: Keep synthetic runner comparisons
+        if: success() || failure()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: street-runners-review
+          retention-days: 3
+          if-no-files-found: error
+          path: |
+            screens/duel-profile-*.webp
+            screens/duel-expanded-*.webp
+            screens/duel-inline-*.webp
+            screens/duel/60-*failure.png
+            screens/duel/60-*replay-390.png
+      - name: Check the account path and the regular training build
+        working-directory: candidate
+        env:
+          STREET_QA_BROWSER: /usr/bin/google-chrome
+          STREET_QA_PLAYWRIGHT: ${{ runner.temp }}/browser/node_modules/playwright-core
+        run: |
           node scripts/qa-ios-session-upgrade.mjs ../predecessor/dist "$RUNNER_TEMP/upgrade-web" ../screens/account dist
           STREET_QA_LOGIN_RETRY=1 node scripts/qa-account-login.mjs dist ../screens/login
           node scripts/qa-route-training.mjs dist ../screens/training

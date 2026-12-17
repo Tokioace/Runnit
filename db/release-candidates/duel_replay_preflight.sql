@@ -10,9 +10,9 @@ WITH roles AS (
  -- in duel_replay.sql. Only the public function runs as its owner.
  VALUES
  ('public','duel_replay','(uuid,uuid,text,jsonb)',ARRAY['p_user_id','p_duel_id','p_action','p_run'],
-  'jsonb','v',0,'7fa1fe34e02eee377015cc40c5a5bd537fc6f3a43d93bda81373694589390596'),
+  'jsonb','v',0,'3e9ef40b7ba651d63d0fd5ea1bd8e2392debbf3e1d36f5386351a95f2ce42432'),
  ('runnit_private','valid_duel_replay','(jsonb,integer,integer)',ARRAY['body','target','expected_ms'],
-  'boolean','i',0,'2c98c5ee5a3e392254afb8557822f686e1e57e2c418835ff8138aac7670cac62'),
+  'boolean','i',0,'0d9c76f931081b5ac612e9ea066d10ac43d6486fe70fc52127c7950458a8bdb6'),
  ('runnit_private','cleanup_duel_replays','(integer)',ARRAY['p_limit'],
   'integer','v',1,'62b4e4148325cc3f3c3f57abecadf381fc2c395c0363ae220f79eb7493b63446'),
  ('runnit_private','stop_duel_replays','()',NULL::text[],

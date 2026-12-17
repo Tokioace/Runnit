@@ -22,6 +22,7 @@ function fixture(t){
   const attach=()=>openDuelReplayView(login.signal,'race',async(op,signal)=>{
     f.calls.push(op)
     if(f[op])return f[op](signal)
+    if(op==='look_support')return answer('closed')
     if(op==='take')return {...answer('ready'),peer:{timeMs:8200},remainingMs:f.ttl}
     return answer(op==='revoke'?'closed':'ready')
   },next=>{f.current=next;f.states.push(next.phase)})
@@ -44,11 +45,11 @@ test('returning online before pageshow cannot fetch or reveal a cached opponent'
   document.dispatchEvent(new Event('visibilitychange'))
   t.mock.timers.tick(10000)
   await tick()
-  assert.deepEqual(f.calls,['status','take'])
+  assert.deepEqual(f.calls,['status','look_support','take'])
   assert.equal(f.current.phase,'paused')
   f.event('pageshow')
   await tick()
-  assert.deepEqual(f.calls,['status','take','status','take'])
+  assert.deepEqual(f.calls,['status','look_support','take','status','take'])
   assert.ok(f.current.peer)
 })
 
@@ -67,7 +68,7 @@ test('a late read cannot revive an offline or closed view',async t=>{
   f.event('online')
   await tick()
   assert.equal(f.current.phase,'idle')
-  assert.deepEqual(f.calls,['status','take'])
+  assert.deepEqual(f.calls,['status','look_support','take'])
 })
 
 test('polling and pending responses cannot extend the server display limit',async t=>{
@@ -90,7 +91,7 @@ test('polling and pending responses cannot extend the server display limit',asyn
   poll.resolve(answer('ready'))
   await tick()
   assert.equal(f.current.peer,undefined)
-  assert.deepEqual(f.calls,['status','take','status','status'])
+  assert.deepEqual(f.calls,['status','look_support','take','status','status'])
 })
 
 test('acknowledged consent can still be withdrawn after a failed download',async t=>{
@@ -102,7 +103,7 @@ test('acknowledged consent can still be withdrawn after a failed download',async
   assert.ok(f.current.canRevoke)
   f.issue('revoke')
   await tick()
-  assert.deepEqual(f.calls,['status','take','revoke'])
+  assert.deepEqual(f.calls,['status','look_support','take','revoke'])
   assert.equal(f.current.phase,'closed')
 })
 
@@ -123,11 +124,11 @@ test('a withdrawal tapped before the offline event blocks redisplay until confir
   assert.equal(f.current.phase,'uncertain')
   assert.equal(f.current.peer,undefined)
   assert.ok(f.current.canRevoke)
-  assert.deepEqual(f.calls,['status','take','status'])
+  assert.deepEqual(f.calls,['status','look_support','take','status'])
   f.issue('revoke')
   await tick()
   assert.equal(f.current.phase,'closed')
-  assert.deepEqual(f.calls,['status','take','status','revoke'])
+  assert.deepEqual(f.calls,['status','look_support','take','status','revoke'])
 })
 
 test('withdrawal survives page exit and an uncertain response cannot restore the peer',async t=>{
@@ -150,7 +151,7 @@ test('withdrawal survives page exit and an uncertain response cannot restore the
   assert.equal(f.current.phase,'uncertain')
   assert.ok(f.current.canRevoke)
   assert.equal(f.current.peer,undefined)
-  assert.deepEqual(f.calls,['status','take','revoke','status'])
+  assert.deepEqual(f.calls,['status','look_support','take','revoke','status'])
   f.revoke=undefined
   f.issue('revoke')
   await tick()
@@ -172,7 +173,7 @@ test('session retirement cancels even a withdrawal and discards late replies',as
   f.event('pageshow')
   assert.equal(f.current.phase,'idle')
   assert.equal(f.current.peer,undefined)
-  assert.deepEqual(f.calls,['status','take','revoke'])
+  assert.deepEqual(f.calls,['status','look_support','take','revoke'])
 })
 
 test('missing replay service keeps the local run private and permits an explicit status recheck',async t=>{
@@ -189,7 +190,7 @@ test('missing replay service keeps the local run private and permits an explicit
   f.issue('status')
   await tick()
   assert.equal(f.current.phase,'available')
-  assert.deepEqual(f.calls,['status','status'])
+  assert.deepEqual(f.calls,['status','status','look_support'])
 })
 
 test('losing replay status clears peer data and cannot confirm an uncertain withdrawal',async t=>{
@@ -223,7 +224,7 @@ test('a closed status without a sprint header cannot confirm a lost withdrawal',
   f.issue('revoke')
   await tick()
   assert.deepEqual(f.current,{phase:'uncertain',peer:undefined,canRevoke:true})
-  assert.deepEqual(f.calls,['status','take','revoke'])
+  assert.deepEqual(f.calls,['status','look_support','take','revoke'])
   f.replace()
   f.issue('status')
   await tick()
@@ -257,7 +258,7 @@ test('waiting consent survives a remount and a missing status endpoint',async t=
   assert.deepEqual(f.current,{phase:'error',peer:undefined,canRevoke:true})
   f.issue('revoke')
   await tick()
-  assert.deepEqual(f.calls,['status','status','revoke'])
+  assert.deepEqual(f.calls,['status','look_support','status','revoke'])
 })
 
 test('a status read overtaking a lost share cannot invite another submission',async t=>{
@@ -274,7 +275,7 @@ test('a status read overtaking a lost share cannot invite another submission',as
   await tick()
   f.issue('share')
   await tick()
-  assert.deepEqual(f.calls,['status','share','status','status'])
+  assert.deepEqual(f.calls,['status','look_support','share','status','status'])
   f.status=async()=>answer('waiting')
   f.issue('status')
   await tick()
@@ -301,7 +302,7 @@ test('a read-only closure hides the peer but retains consent controls for this l
   try{
     other.issue('status')
     await tick()
-    assert.deepEqual(current,{phase:'available',peer:undefined,canRevoke:false})
+    assert.deepEqual(current,{phase:'available',peer:undefined,canRevoke:false,canShareLook:true})
   }finally{other.dispose()}
 })
 
@@ -322,5 +323,135 @@ test('closing a pending share cannot lose the option to withdraw a late commit',
   share.resolve(answer('ready'))
   await tick()
   assert.deepEqual(f.current,{phase:'closed',peer:undefined,canRevoke:false})
-  assert.deepEqual(f.calls,['status','share','status','revoke'])
+  assert.deepEqual(f.calls,['status','look_support','share','status','revoke'])
 })
+
+test('legacy or unavailable Look negotiation still permits only the original trace exchange',async t=>{
+  const f=fixture(t)
+  f.status=async()=>answer('available')
+  for(const failure of [false,true]){
+    f.look_support=async()=>{
+      if(failure)throw Error('missing')
+      return answer('closed')
+    }
+    f.issue('status')
+    await tick()
+    assert.deepEqual(f.current,{phase:'available',peer:undefined,canRevoke:false})
+    f.issue('share_look')
+    await tick()
+    assert.deepEqual(f.calls,['status','look_support'])
+    if(!failure){
+      f.issue('close')
+      f.calls.length=0
+    }
+  }
+  f.issue('share')
+  await tick()
+  assert.deepEqual(f.calls,['status','look_support','share','take'])
+  assert.equal(f.current.phase,'ready')
+  assert.equal(f.current.rivalLook,undefined)
+})
+
+for(const action of ['share','share_look']){
+  test('the rival independently selects a Look and it expires with the paired run after '+action,async t=>{
+    const f=fixture(t)
+    const {teamLook}=await import('../src/street/motion/settings.ts')
+    const rivalLook=teamLook(1,false,2)
+    f.status=async()=>answer('available')
+    f.look_support=async()=>answer('available')
+    f.take_look=async()=>({...answer('ready'),peer:{timeMs:8200},remainingMs:8000,rivalLook})
+    f.issue('share_look')
+    assert.deepEqual(f.calls,[])
+    f.issue('status')
+    await tick()
+    assert.equal(f.current.canShareLook,true)
+    f.issue(action)
+    await tick()
+    assert.deepEqual(f.calls,['status','look_support',action,'take_look'])
+    assert.deepEqual(f.current.rivalLook,rivalLook)
+    f.status=async()=>answer('ready')
+    t.mock.timers.tick(5000)
+    await tick()
+    assert.deepEqual(f.current.rivalLook,rivalLook)
+    t.mock.timers.tick(3000)
+    assert.equal(f.current.phase,'closed')
+    assert.equal(f.current.rivalLook,undefined)
+    assert.equal(f.current.peer,undefined)
+    assert.deepEqual(f.calls,['status','look_support',action,'take_look','status'])
+  })
+}
+
+test('a Look probe cannot outlive the login or revive an abandoned view',async t=>{
+  const f=fixture(t)
+  const held=Promise.withResolvers()
+  f.look_support=()=>held.promise
+  f.issue('status')
+  await tick()
+  assert.deepEqual(f.calls,['status','look_support'])
+  f.login.abort()
+  held.resolve(answer('available'))
+  await tick()
+  assert.equal(f.current.phase,'idle')
+  assert.deepEqual(f.calls,['status','look_support'])
+})
+
+test('unknown Look upload never retries with or without a Look and withdrawal stays available',async t=>{
+  const f=fixture(t)
+  f.status=async()=>answer('available')
+  f.look_support=async()=>answer('available')
+  f.share_look=async()=>{throw Error('lost')}
+  f.issue('status')
+  await tick()
+  f.issue('share_look')
+  await tick()
+  assert.deepEqual(f.current,{phase:'error',peer:undefined,canRevoke:true})
+  f.issue('share')
+  f.issue('share_look')
+  f.issue('revoke')
+  await tick()
+  assert.deepEqual(f.calls,['status','look_support','share_look','status','revoke'])
+  assert.equal(f.current.phase,'closed')
+})
+
+for(const action of ['share','share_look']){
+  test('a second open view cannot replace consent or an unresolved withdrawal with '+action,async t=>{
+    const dispose=[]
+    t.after(()=>dispose.forEach(close=>close()))
+    const f=fixture(t)
+    f.status=f.look_support=async()=>answer('available')
+    f.share_look=async()=>answer('waiting')
+    f.revoke=async()=>{throw Error('unknown')}
+    const stale=()=>{
+      const state={calls:[]}
+      const view=openDuelReplayView(f.login.signal,'race',async op=>{
+        state.calls.push(op)
+        return answer(op==='status'||op==='look_support'?'available':'ready')
+      },next=>{state.current=next})
+      dispose.push(view.dispose)
+      view.issue('status')
+      return {...view,state}
+    }
+    f.issue('status')
+    const before=stale(),after=stale()
+    await tick()
+    for(const view of [before,after])assert.equal(view.state.current.canShareLook,true)
+    f.issue('share_look')
+    await tick()
+    assert.equal(f.current.phase,'waiting')
+    before.issue(action)
+    await tick()
+    assert.deepEqual(before.state.current,{phase:'error',peer:undefined,canRevoke:true})
+    f.issue('revoke')
+    await tick()
+    assert.equal(f.current.phase,'uncertain')
+    after.issue(action)
+    await tick()
+    assert.deepEqual(after.state.current,{phase:'uncertain',peer:undefined,canRevoke:true})
+    for(const view of [before,after])assert.deepEqual(view.state.calls,['status','look_support'])
+    f.status=async()=>answer('ready')
+    f.issue('status')
+    await tick()
+    assert.equal(f.current.phase,'uncertain')
+    assert.deepEqual(f.calls,['status','look_support','share_look','revoke','status'])
+  })
+}

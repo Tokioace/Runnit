@@ -3,6 +3,7 @@
 import { duelComparison, formatRaceSeconds } from '../src/lib/raceTimeDisplay.ts'
 import { decodeGhost } from '../src/lib/sprintGhost.ts'
 import { atTime } from '../src/street/geometry.ts'
+import { inboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
 import { teamLook } from '../src/street/motion/studio/teamLook.ts'
 import assert from 'node:assert/strict'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
@@ -14,6 +15,13 @@ const replayKit=process.env.STREET_QA_ACCOUNT_REPLAY_KIT==='1'
 const origin = 'http://127.0.0.1:4173'
 const host = '10000000-0000-4000-8000-000000000001'
 const peer = '10000000-0000-4000-8000-000000000002'
+// Fixed, distinct Creator choices. Neither runner has a matching sprite.
+// The two clients must draw these exact colours on either side of the race.
+function sharedLook(actor){
+  return actor===host ? {...teamLook(1,false),accessory:7,skin:1,tint:4,accent:2,fabric:2}
+    : {...teamLook(0,false),accessory:6,skin:4,tint:3,accent:0,fabric:5}
+}
+const runnerKey=id=>'runnit:street:v1:'+JSON.stringify([id,'runner'])
 // Snapshot just the animated joints. Inline and enlarged SVGs have different
 // identifiers, and their parent containers follow different cameras.
 function stridePose(svg) {
@@ -267,6 +275,10 @@ export async function inspectAccountReplay(page,ms,distance,capture,touch=false)
   assert.ok(split>0 && split<ms)
   assert.ok(Math.abs(Number(await lane(replay).inputValue())-distance/2)<.1)
   await replay.evaluate(el=>el.scrollIntoView({block:'center'}))
+  if(replayKit){
+    await replay.locator('canvas[data-mini][data-live=true]').waitFor()
+    assert.equal(await replay.locator('svg.stride').isVisible(),false)
+  }
   await capture('replay')
   if(replayKit)await page.emulateMedia({reducedMotion:'no-preference'})
   await button(replay,'Replay vergrößern').click()
@@ -396,7 +408,7 @@ async function inspectSlowStart(theater,model,split,finish){
 
 // A second expansion mounts a fresh SprintLane with this synthetic account's
 // Team look. Keep the modular replay, lost-context and atlas checks above.
-async function inspectTeamReplay(page,actor,distance,capture){
+async function inspectTeamReplay(page,actor,distance,capture,shared){
   const model=actor===host?1:0,name=model?'Zoe':'Zak'
   const key='runnit:street:v1:'+JSON.stringify([actor,'runner'])
   // The same non-default colours used in the Creator try-on.
@@ -503,9 +515,11 @@ async function inspectTeamReplay(page,actor,distance,capture){
     assert.deepEqual(await theater.locator('svg.stride').evaluate(stridePose),hidden)
     assert.equal(await page.evaluate(()=>window.endStrideWatch()),0)
     await page.emulateMedia({reducedMotion:'reduce'})
-    await marks.waitFor({state:'hidden'})
-    assert.ok(await theater.locator('.stride').isVisible())
-    assert.notEqual(await theater.locator('.st-hashmarks').evaluate(el=>getComputedStyle(el).backgroundImage),'none')
+    // Reduced motion skips the lead-in, but keeps the same paused 3D athlete.
+    await marks.waitFor()
+    assert.ok(await theater.locator('canvas[data-live=true][data-team="'+name+'"]').isVisible())
+    assert.equal(await theater.locator('.stride').isVisible(),false)
+    assert.equal(await theater.locator('.st-hashmarks').evaluate(el=>getComputedStyle(el).backgroundImage),'none')
     if(model===1){
       await theater.locator('.st-clock span').filter({hasText:/^0,0 m$/}).waitFor()
       assert.equal(await theater.locator('.st-clock b').textContent(),'0,00 s')
@@ -517,11 +531,12 @@ async function inspectTeamReplay(page,actor,distance,capture){
     if(model===1){
       // Re-open Zoe at the same position with the saved "Ohne" option.
       // The live draw must skip all 51120 visor and 4032 hoop indices.
-      const visible=await theater.locator('svg.stride').evaluate(stridePose)
-      assert.notDeepEqual(visible,hidden)
       await theater.getByRole('button',{name:'Replay schließen'}).click()
       await time(replay).waitFor()
-      assert.deepEqual(visible,await replay.locator('svg.stride').evaluate(stridePose))
+      await replay.scrollIntoViewIfNeeded()
+      await replay.locator('canvas[data-live=true][data-team="Zoe"]').waitFor()
+      assert.equal(await replay.locator('svg.stride').isVisible(),false)
+      assert.equal(await time(replay).inputValue(),'0')
       const plain=JSON.stringify({...JSON.parse(outfit),accessory:1})
       await page.evaluate(([key,value])=>{
         window.teamDraws=[]
@@ -556,6 +571,9 @@ async function inspectTeamReplay(page,actor,distance,capture){
       }
       await lose()
       await theater.locator('svg.stride').waitFor()
+      await marks.waitFor({state:'hidden'})
+      assert.notEqual(await theater.locator('.st-hashmarks').evaluate(el=>getComputedStyle(el).backgroundImage),'none')
+      assert.notDeepEqual(await theater.locator('svg.stride').evaluate(stridePose),hidden)
       await position.filter({hasText:/^0,0 m$/}).waitFor()
       assert.equal(await time(theater).inputValue(),'0')
       assert.equal(await theater.locator('.st-clock b').textContent(),'0,00 s')
@@ -583,7 +601,8 @@ async function inspectTeamReplay(page,actor,distance,capture){
     await page.evaluate(([key,value])=>{
       delete window.teamDraws
       localStorage.setItem(key,value)
-    },[key,previous])
+      window.dispatchEvent(new Event('runnit:outfit'))
+    },[key,shared?JSON.stringify(sharedLook(actor)):previous])
   }
   await theater.getByRole('button',{name:'Replay schließen'}).click()
   await theater.waitFor({state:'hidden'})
@@ -645,7 +664,7 @@ async function inspectDuelCard(page,result,time,distance,capture){
 // opens sharing. No stored traces, account metadata or consent on entry.
 function sharedDuelReplay(duel,results,output){
   const clients=new Map(),runs=new Map(),done=Promise.withResolvers()
-  const opened=new Set(),available=new Set(),consent=new Set(),taken=new Set()
+  const opened=new Set(),available=new Set(),supported=new Set(),consent=new Set(),taken=new Set()
   const suspended=new Set(),resuming=new Map()
   const distance=duel.target_distance_m
   let revoking=false,closed=false,withdrawals=0,uncertainReads=0
@@ -654,19 +673,27 @@ function sharedDuelReplay(duel,results,output){
     const {p_action:action,p_run:run}=body
     assert.equal(Object.keys(body).sort().join(','),'p_action,p_duel_id,p_run,p_user_id')
     assert.ok(body.p_user_id===actor&&body.p_duel_id===duel.id)
-    assert.ok(['status','share','take','revoke'].includes(action))
+    assert.ok(['status','look_support','share_look','take_look','revoke'].includes(action))
     if(resuming.has(actor)){
       assert.equal(action,resuming.get(actor))
-      if(action==='status')resuming.set(actor,'take')
+      if(action==='status')resuming.set(actor,'take_look')
       else resuming.delete(actor)
     }
-    if(action==='share'){
-      assert.ok(!closed&&consent.has(actor)&&!runs.has(actor))
-      const clean=decodeGhost(distance,run)
-      assert.ok(clean&&isDeepStrictEqual(run,clean)&&clean.timeMs===results.get(actor).time_ms)
+    if(action==='share_look'){
+      assert.ok(!closed&&supported.has(actor)&&consent.has(actor)&&!runs.has(actor))
+      const {look,...trace}=run
+      const clean=decodeGhost(distance,trace)
+      assert.ok(clean&&isDeepStrictEqual(trace,clean)&&clean.timeMs===results.get(actor).time_ms)
       assert.ok(clean.points.slice(0,-1).every(point=>point.m<distance))
-      runs.set(actor,clean)
+      // Explicit wire order, independent of the app's codec and object ordering.
+      assert.deepEqual(look,actor===host?[1,1,1,5,4,1,2,3,0,7,2,2]:[0,0,4,0,3,1,2,3,0,6,0,5])
+      runs.set(actor,{...clean,look})
     }else assert.equal(run,null)
+    if(action==='look_support'){
+      assert.ok(available.has(actor)&&!supported.has(actor)&&!consent.has(actor))
+      supported.add(actor)
+      return {state:'available',mine:null,peer:null}
+    }
     if(action==='revoke'){
       assert.ok(actor===host&&revoking)
       // The first request fails before the server has changed either consent.
@@ -683,7 +710,7 @@ function sharedDuelReplay(duel,results,output){
       // consent. The next read sees the real state again.
       if(++uncertainReads===1)return {state:'closed',mine:null,peer:null}
     }
-    if(action==='take'){
+    if(action==='take_look'){
       assert.equal(runs.size,2)
       assert.ok(!taken.has(actor))
       taken.add(actor)
@@ -695,17 +722,78 @@ function sharedDuelReplay(duel,results,output){
   }
   const button=(page,name)=>page.getByRole('button',{name,exact:true})
   const pair='.st-lane[data-pair=duel]'
+  async function assertPairKits(lane,actor,size){
+    if(size===192)await lane.scrollIntoViewIfNeeded()
+    const sides=['own','rival'].map(side=>lane.locator('[data-side='+side+']'))
+    await Promise.all(sides.map(async(side,i)=>{
+      const model=actor===host?1-i:i
+      const canvas=side.locator('canvas[data-live=true][data-team="'+(model?'Zoe':'Zak')+'"]')
+      await canvas.waitFor({timeout:15000})
+      const paint=await canvas.evaluate(node=>{
+        const gl=node.getContext('webgl2')
+        const program=gl.getParameter(gl.CURRENT_PROGRAM)
+        const uniform=name=>gl.getUniform(program,gl.getUniformLocation(program,name))
+        const color=name=>Array.from(uniform(name),c=>Math.round(c*255))
+        return {size:[node.width,node.height],model:uniform('model'),style:uniform('style'),
+          accent:color('accentColor'),fabric:color('fabricColor'),skin:color('skinColor'),hair:color('hairColor')}
+      })
+      // The same outfit must be drawn on both screens, regardless of lane.
+      assert.deepEqual(paint,{size:[size,size],model,style:model+1,
+        accent:model?[255,136,74]:[189,255,0],fabric:model?[32,110,218]:[11,118,111],
+        skin:model?[223,147,93]:[88,42,38],hair:model?[16,85,121]:[230,232,237]})
+      assert.equal(await side.locator('svg.stride').isVisible(),false)
+    }))
+    assert.equal(await lane.locator('canvas[data-live=true]').count(),2)
+    assert.equal(await lane.locator('.st-compact-runner').count(),0)
+    return sides
+  }
+  async function review(page,file){
+    const cdp=await page.context().newCDPSession(page)
+    try{
+      const {data}=await cdp.send('Page.captureScreenshot',{format:'webp',quality:84})
+      await writeFile(resolve(output,'../'+file+'.webp'),Buffer.from(data,'base64'))
+    }finally{await cdp.detach()}
+  }
+  async function profile(actor){
+    // The race and consent are already closed. Save the existing choice via
+    // the actual Creator so the profile can display its fitted local render.
+    const page=clients.get(actor)
+    const name=actor===host?'Zoe':'Zak'
+    const entry=page.locator('.aero-dock a[href="/profile"]')
+    await entry.click()
+    await page.locator('.st-entry a[href="/runner"]').click()
+    await page.locator('.kit-preview canvas.kit-canvas[data-team="'+name+'"]').waitFor({timeout:15000})
+    await button(page,'Look speichern').click()
+    await page.getByText('Auf diesem Gerät gespeichert.',{exact:true}).waitFor()
+    await entry.click()
+    await page.locator('.st-entry progress').waitFor()
+    const preview=page.locator('.st-plinth svg[data-view=body] image')
+    await preview.waitFor()
+    const saved=await preview.evaluate(async(el,id)=>{
+      const art=JSON.parse(localStorage.getItem('runnit:street:v1:'+JSON.stringify([id,'runnerArt'])))
+      if(!art?.body || el.getAttribute('href')!==art.body)return null
+      const img=new Image()
+      img.src=art.body
+      await img.decode()
+      return art.look
+    },actor)
+    assert.deepEqual(saved,sharedLook(actor))
+    await review(page,'duel-profile-'+name.toLowerCase())
+  }
   async function inspect(actor,compact=false){
     const page=clients.get(actor)
-    await page.locator(pair).waitFor({timeout:15000})
+    const lane=page.locator('.st-timeline.aero-glass '+pair)
+    const name=actor===host?'zoe':'zak'
+    await lane.waitFor({timeout:15000})
     assert.ok(taken.has(actor))
+    // Custom kits have no exact sheet. Check the actual inline WebGL draw
+    // before changing the motion preference or opening the large player.
+    await assertPairKits(lane,actor,192)
+    if(actor===host)await review(page,'duel-inline-'+name)
     await page.emulateMedia({reducedMotion:'no-preference'})
-    // One saved, customized Zoe and one new account without a runner.
-    const outfit=actor===host?JSON.stringify({...teamLook(1,false),accessory:7,skin:1,tint:4}):null
-    const key='runnit:street:v1:'+JSON.stringify([actor,'runner'])
-    const previous=await page.evaluate(key=>localStorage.getItem(key),key)
-    assert.ok(previous)
-    // Each distinct model is loaded once per expansion, including the 320px reopen.
+    assert.equal(await page.evaluate(()=>window.teamDraws),undefined)
+    // Count requests for expansion only. Returning to the smaller canvas
+    // may separately load assets for its two newly mounted renderers.
     const requests=[]
     const monitor=req=>{
       const path=new URL(req.url()).pathname
@@ -713,56 +801,32 @@ function sharedDuelReplay(duel,results,output){
     }
     page.on('request',monitor)
     try{
-      await page.evaluate(([key,value])=>value===null?localStorage.removeItem(key):localStorage.setItem(key,value),[key,outfit])
-      assert.equal(await page.evaluate(()=>window.teamDraws),undefined)
-      try{
-        await inspectPair(page,actor,compact)
-      }catch(error){
-        console.error('Full-screen duel',actor===host?'host':'guest',compact?'compact':'standard',await page.evaluate(()=>{
-          const controls=document.querySelector('.duel-pair-controls')
-          const dialog=document.querySelector('dialog.st-theater')
-          const checks=performance.getEntriesByType('resource')
-            .filter(r=>r.name.endsWith('/rpc/duel_replay')||r.name.endsWith('/auth/v1/user'))
-            .slice(-6).map(r=>[r.name.endsWith('/user')?'login':'consent',Math.round(performance.now()-r.startTime),Math.round(r.duration)])
-          return {visibility:document.visibilityState,online:navigator.onLine,controls:!!controls,
-            status:controls?.querySelector('[role=status]')?.textContent,dialog:dialog?.open,
-            pair:!!document.querySelector('.st-lane[data-pair=duel]'),checks}
-        }))
-        throw error
-      }
-      if(actor===peer&&!compact){
-        // Returning to the result keeps the recorded gap and both kits,
-        // with transparent side views in place of another pair of canvases.
-        await button(page,'Replay schließen').click()
-        const lane=page.locator('.st-timeline.aero-glass '+pair)
-        await lane.locator('.st-compact-runner img[data-ready]').nth(1).waitFor()
-        assert.equal(await lane.locator('canvas').count(),0)
-        assert.equal(await lane.getByRole('button').count(),0)
-        for(const [side,file] of [['own','zak-0'],['rival','zoe-1']]){
-          const row=lane.locator('[data-side='+side+']')
-          const image=row.locator('.st-compact-runner img')
-          assert.equal(await image.getAttribute('src'),'/street/replay/'+file+'.webp')
-          assert.equal(await row.locator('svg.stride').isVisible(),false)
-          assert.ok(await image.evaluate(el=>{
-            const cell=el.parentElement.getBoundingClientRect()
-            const img=el.getBoundingClientRect()
-            return cell.height>0 && Math.abs(cell.width-cell.height)<.3 &&
-              Math.abs(img.width-cell.width*12)<1 && Math.abs(img.height-cell.height*8)<1
-          }))
-        }
-        await lane.scrollIntoViewIfNeeded()
-        const cdp=await page.context().newCDPSession(page)
-        try{
-          const {data}=await cdp.send('Page.captureScreenshot',{format:'webp',quality:84})
-          await writeFile(resolve(output,'../duel-inline.webp'),Buffer.from(data,'base64'))
-        }finally{await cdp.detach()}
-      }
-      assert.deepEqual(requests.sort(),['/street/athletes/zak-comic.bin','/street/athletes/zoe-comic.bin'])
-      assert.equal(await page.evaluate(key=>localStorage.getItem(key),key),outfit)
+      await inspectPair(page,actor,compact)
+    }catch(error){
+      console.error('Full-screen duel',name,compact?'compact':'standard',await page.evaluate(()=>{
+        const controls=document.querySelector('.duel-pair-controls')
+        const dialog=document.querySelector('dialog.st-theater')
+        const checks=performance.getEntriesByType('resource')
+          .filter(r=>r.name.endsWith('/rpc/duel_replay')||r.name.endsWith('/auth/v1/user'))
+          .slice(-6).map(r=>[r.name.endsWith('/user')?'login':'consent',Math.round(performance.now()-r.startTime),Math.round(r.duration)])
+        return {visibility:document.visibilityState,online:navigator.onLine,controls:!!controls,
+          status:controls?.querySelector('[role=status]')?.textContent,dialog:dialog?.open,
+          pair:!!document.querySelector('.st-lane[data-pair=duel]'),checks}
+      }))
+      throw error
     }finally{
       page.off('request',monitor)
-      await page.evaluate(([key,value])=>localStorage.setItem(key,value),[key,previous])
     }
+    assert.deepEqual(requests.sort(),['/street/athletes/zak-comic.bin','/street/athletes/zoe-comic.bin'])
+    if(!compact)await review(page,'duel-expanded-'+name)
+    if(actor===peer&&!compact){
+      await button(page,'Replay schließen').click()
+      await assertPairKits(lane,actor,192)
+      assert.equal(await lane.getByRole('button').count(),0)
+      await review(page,'duel-inline-'+name)
+      await review(page,'duel-inline')
+    }
+    assert.deepEqual(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),runnerKey(actor)),sharedLook(actor))
   }
   async function inspectPair(page,actor,compact){
     const theater=page.getByRole('dialog',{name:'Sprint-Replay',exact:true})
@@ -803,25 +867,7 @@ function sharedDuelReplay(duel,results,output){
     const first=runs.get(host).timeMs,last=runs.get(peer).timeMs
     assert.ok(first<last)
     assert.equal(await clock.getAttribute('max'),String(last))
-    const sides=['own','rival'].map(side=>lane.locator('[data-side='+side+']'))
-    await Promise.all(sides.map(async(side,i)=>{
-      const model=actor===host?1-i:i
-      const canvas=side.locator('canvas[data-live=true][data-team="'+(model?'Zoe':'Zak')+'"]')
-      await canvas.waitFor({timeout:15000})
-      const paint=await canvas.evaluate(node=>{
-        const gl=node.getContext('webgl2')
-        const program=gl.getParameter(gl.CURRENT_PROGRAM)
-        const uniform=name=>gl.getUniform(program,gl.getUniformLocation(program,name))
-        const color=name=>Array.from(uniform(name),c=>Math.round(c*255))
-        return {size:[node.width,node.height],model:uniform('model'),style:uniform('style'),
-          accent:color('accentColor'),fabric:color('fabricColor'),skin:color('skinColor'),hair:color('hairColor')}
-      })
-      const custom=actor===host&&i===0
-      assert.deepEqual(paint,{size:[288,288],model,style:custom?2:0,
-        accent:model?[254,68,163]:[0,220,255],fabric:i?[227,239,252]:[16,40,74],
-        skin:custom?[223,147,93]:[0,0,0],hair:custom?[16,85,121]:[0,0,0]})
-    }))
-    assert.equal(await lane.locator('canvas[data-live=true]').count(),2)
+    const sides=await assertPairKits(lane,actor,288)
     // Check both arrivals, a completed pass and the earlier pursuit
     // from both perspectives against the submitted observations.
     const chase=5250
@@ -1039,11 +1085,14 @@ function sharedDuelReplay(duel,results,output){
       const page=clients.get(actor)
       opened.add(actor)
       await button(page,'Gemeinsames Replay').click()
-      const share=button(page,'Meine Spur freigeben')
+      const traceOnly=button(page,'Meine Spur freigeben')
+      const share=button(page,'Spur mit Look freigeben')
       if(actor===host){
         const controls=page.locator('.duel-pair-controls')
         await controls.getByRole('status').filter({hasText:'Dieser Server bietet noch kein gemeinsames Replay an.'}).waitFor()
         assert.equal(await share.count(),0)
+        assert.equal(await traceOnly.count(),0)
+        assert.equal(supported.size,0)
         assert.equal(await button(page,'Freigabe widerrufen').count(),0)
         assert.equal(available.size,0)
         assert.equal(runs.size,0)
@@ -1051,7 +1100,11 @@ function sharedDuelReplay(duel,results,output){
         await button(controls,'Erneut prüfen').click()
       }
       await share.waitFor()
-      assert.ok(available.has(actor))
+      assert.ok(available.has(actor)&&supported.has(actor))
+      assert.ok(await traceOnly.isVisible())
+      assert.ok(await share.evaluate(el=>el.getAttribute('aria-describedby')?.split(' ')
+        .some(id=>document.getElementById(id)?.textContent.includes('Profilfoto bleibt privat'))))
+      assert.deepEqual(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),runnerKey(actor)),sharedLook(actor))
       assert.equal(runs.size,consent.size)
       assert.equal(await page.locator(pair).count(),0)
       consent.add(actor)
@@ -1106,7 +1159,7 @@ function sharedDuelReplay(duel,results,output){
     assert.ok(closed&&runs.size===0&&withdrawals===2)
     opened.clear()
   }
-  return {opened,suspended,rpc,join(actor,page){
+  return {opened,suspended,rpc,profile,join(actor,page){
     clients.set(actor,page)
     if(clients.size===2)done.resolve(compare())
     return done.promise
@@ -1192,10 +1245,11 @@ async function exerciseDuels(browser,root,output) {
       const speed=actor===host?8:paired60?5:6
       // Separate local Creator choices for the two synthetic accounts. Neither
       // the replay nor the duel API may replace them with a shared default.
-      const kit=actor===host?{model:1,top:8,hair:5,accent:0,fabric:2,accessory:1,face:1,skin:5}:{model:0,top:6,accent:3,fabric:1}
+      const kit=actor===host?{model:1,top:8,hair:5,accent:0,fabric:2,accessory:1,face:1,skin:5,shoes:2}:{model:0,top:6,accent:3,fabric:1}
       await page.addInitScript(([user,token,denied,speed,failureCode,outfit,pairedReplay])=>{
         if(outfit){
-          localStorage.setItem('runnit:street:v1:'+JSON.stringify([user.id,'runner']),JSON.stringify(outfit))
+          const key='runnit:street:v1:'+JSON.stringify([user.id,'runner'])
+          if(localStorage.getItem(key)===null)localStorage.setItem(key,JSON.stringify(outfit))
           // Inspect the 2D source at upload time, never read back the GPU.
           const upload=WebGL2RenderingContext.prototype.texSubImage3D
           window.replayTiles=[]
@@ -1204,7 +1258,7 @@ async function exerciseDuels(browser,root,output) {
           const elements=WebGL2RenderingContext.prototype.drawElements
           WebGL2RenderingContext.prototype.drawElements=function(mode,count,...rest){
             const result=elements.call(this,mode,count,...rest)
-            if(window.teamDraws&&count>200000&&this.canvas.matches('.st-replay-runner')){
+            if(window.teamDraws&&count>200000&&this.canvas.matches('.st-theater .st-replay-runner')){
               const program=this.getParameter(this.CURRENT_PROGRAM)
               const color=name=>{
                 const loc=this.getUniformLocation(program,name)
@@ -1219,7 +1273,7 @@ async function exerciseDuels(browser,root,output) {
           // Verify the live runner, not just the prepared portrait texture.
           const send=WebGL2RenderingContext.prototype.bufferData
           WebGL2RenderingContext.prototype.bufferData=function(target,data,...rest){
-            if(this.canvas.matches('.st-replay-runner') && target===this.ARRAY_BUFFER && data instanceof Float32Array){
+            if(this.canvas.matches('.st-theater .st-replay-runner') && target===this.ARRAY_BUFFER && data instanceof Float32Array){
               window.replayAnatomy=data.some((v,i)=>i%10===9&&v===15.8125)
             }
             return send.call(this,target,data,...rest)
@@ -1227,6 +1281,9 @@ async function exerciseDuels(browser,root,output) {
           WebGL2RenderingContext.prototype.texSubImage3D=function(...args){
             const tile=args.at(-1)
             if(this.canvas.matches('.st-replay-runner') && tile instanceof HTMLCanvasElement){
+              const large=this.canvas.matches('.st-theater .st-replay-runner')
+              if(!large && args[4]===0)window.inlineTiles=[]
+              const tiles=large?window.replayTiles:window.inlineTiles
               const pixel=(x,y)=>Array.from(tile.getContext('2d').getImageData(x,y,1,1).data.slice(0,3))
               if(args[4]===1){
                 // Each iris is 16px off centre on the 128px portrait.
@@ -1238,8 +1295,11 @@ async function exerciseDuels(browser,root,output) {
                   // exposure. Measure the local contrast after downsampling.
                   return Math.min(...green)<55&&Math.max(...green)-Math.min(...green)>90
                 }
-                window.replayTiles.push({skin:pixel(1,1),eyes:[eye(48),eye(80)]})
-              }else window.replayTiles.push([pixel(59,52),pixel(64,100)])
+                tiles.push({skin:pixel(1,1),eyes:[eye(48),eye(80)]})
+              }else if(args[4]===2){
+                // Lower quarter of the 128px atlas: heel stripe and shell.
+                tiles.push({trim:pixel(2,101),shoe:pixel(31,98)})
+              }else tiles.push([pixel(59,52),pixel(64,100)])
             }
             return upload.apply(this,args)
           }
@@ -1294,6 +1354,8 @@ async function exerciseDuels(browser,root,output) {
             probes++
             return route.fulfill({json:'runnit/sprint-60-v1'})
           }
+          if(shared && ranking && path===inboxRPC)
+            return unavailableInbox(route,{user,access_token:token},'summary',failures)
           if (ranking && req.method()==='GET') {
             if(path==='/rest/v1/users' && url.searchParams.get('id')==='eq.'+actor)
               return route.fulfill({json:[{id:actor,leaderboard_opt_in:actor===host}]})
@@ -1360,7 +1422,7 @@ async function exerciseDuels(browser,root,output) {
                 if(json===null)return route.fulfill({status:502,json:{message:'No receipt'}})
                 return route.fulfill({json,headers:{'cache-control':'no-store'}})
               }catch{
-                failures.push('Unexpected shared replay request')
+                failures.push('Unexpected shared replay request: '+req.postDataJSON()?.p_action)
                 return route.abort()
               }
             }
@@ -1788,8 +1850,10 @@ async function exerciseDuels(browser,root,output) {
               if(replayKit)assert.equal(await page.evaluate(()=>window.replayAnatomy),true)
               if(replayKit)assert.deepEqual(await page.evaluate(()=>window.replayTiles),
                 [actor===host?[[237,250,255],[32,110,218]]:[[6,18,40],[6,18,40]],
-                  {skin:actor===host?[59,33,31]:[223,147,93],eyes:[true,true]}])
-              if(replayKit)await inspectTeamReplay(page,actor,distance,capture)
+                  {skin:actor===host?[59,33,31]:[223,147,93],eyes:[true,true]},
+                  {trim:actor===host?[189,255,0]:[254,68,163],shoe:actor===host?[32,110,218]:[148,171,198]}])
+              if(replayKit)assert.ok(await page.evaluate(()=>JSON.stringify(window.inlineTiles)===JSON.stringify(window.replayTiles)))
+              if(replayKit)await inspectTeamReplay(page,actor,distance,capture,shared)
               if(shared)await shared.join(actor,page)
             }
             const report=await download(page,finish.getByRole('button',{name:/Diagnose exportieren/i}))
@@ -1850,6 +1914,7 @@ async function exerciseDuels(browser,root,output) {
               assert.doesNotMatch(await rows.first().textContent(),/NeonRush/)
               assert.equal(await board.locator('.soc-tabs button[aria-pressed="true"]').filter({hasText:/^60\s*m$/i}).count(),1)
               await capture('rankings')
+              if(shared)await shared.profile(actor)
             }
             assert.deepEqual(mutations,['/rest/v1/rpc/ready_for_duel','/rest/v1/rpc/submit_duel_result'])
             assert.deepEqual(failures,[])

@@ -161,3 +161,84 @@ test('only an exact missing replay status RPC is unavailable, never a successful
     await assert.rejects(f.call('status'))
   }
 })
+
+const look={model:1,face:2,skin:5,hair:6,tint:5,build:2,top:8,legs:7,shoes:6,accessory:7,accent:5,fabric:5}
+const indices=[1,2,5,6,5,2,8,7,6,7,5,5]
+
+test('the optional Creator exchange serializes exactly twelve indices on explicit consent only',async()=>{
+  const f=fixture()
+  f.scope.look=Object.fromEntries(Object.entries(look).reverse())
+  const probe=await f.call('look_support')
+  assert.deepEqual(probe,result('available'))
+  assert.equal(f.calls[0].p_run,null)
+  f.reply=result('waiting')
+  await f.call('share')
+  assert.deepEqual(f.calls[1].p_run,f.scope.run)
+  await f.call('share_look')
+  assert.deepEqual(f.calls[2].p_run,{...f.scope.run,look:indices})
+  assert.deepEqual(f.calls[2].p_action,'share_look')
+  f.reply=result('closed')
+  assert.deepEqual(await f.call('look_support'),f.reply)
+  await f.call('revoke')
+  assert.equal(f.calls[3].p_run,null)
+  assert.equal(f.calls[4].p_run,null)
+})
+
+test('invalid or unrelated profile fields and a replacement login never reach the wire',async()=>{
+  const {choices}=await import('../src/street/motion/settings.ts')
+  assert.deepEqual(Object.keys(choices),Object.keys(look))
+  for(const invalid of [undefined,null,{},indices,{...look,picture:'data:'},{...look,skin:false},
+    {...look,hair:2.2},{...look,legs:null},{...look,top:'1'},{...look,face:-1},
+    ...Object.entries(choices).map(([key,options])=>({...look,[key]:options.length}))]){
+    const f=fixture()
+    f.scope.look=invalid
+    await assert.rejects(f.call('share_look'))
+    assert.equal(f.calls.length,0)
+  }
+  const f=fixture()
+  f.scope.look=look
+  f.session=snapshot(11)
+  for(const action of ['share_look','take_look','look_support'])await assert.rejects(f.call(action))
+  assert.equal(f.calls.length,0)
+})
+
+test('both lanes accept optional Looks independently without touching the timing data',async()=>{
+  for(const mine of [true,false])for(const peer of [true,false]){
+    const f=fixture()
+    f.reply=ready()
+    if(mine)f.reply.mine.look=Array(12).fill(0)
+    if(peer)f.reply.peer.look=[...indices]
+    const received=await f.call('take_look')
+    assert.deepEqual(received.mine,run(6800))
+    assert.deepEqual(received.peer,run(7300))
+    assert.deepEqual(received.rivalLook,peer?look:undefined)
+    assert.equal(f.calls[0].p_run,null)
+    if(mine||peer)await assert.rejects(f.call('take'))
+    if(peer){
+      f.reply.peer.look[0]=0
+      assert.equal(received.rivalLook.model,1)
+    }
+  }
+})
+
+test('a corrupted Look rejects the entire pair and cannot smuggle metadata through a capability probe',async()=>{
+  for(const key of ['mine','peer']){
+    for(const invalid of [look,[],[...indices,0],indices.slice(1),[2,...indices.slice(1)],
+       [...indices.slice(0,11),'1'],[false,...indices.slice(1)],null,undefined]){
+      const f=fixture()
+      f.reply=ready()
+      f.reply[key].look=invalid
+      await assert.rejects(f.call('take_look'))
+    }
+  }
+  for(const data of [result('ready'),result('waiting'),ready(),{...result('available'),look:indices}]){
+    const f=fixture()
+    f.reply=data
+    await assert.rejects(f.call('look_support'))
+  }
+  const f=fixture()
+  f.reply=ready()
+  f.reply.peer.look=indices
+  f.reply.peer.picture='data:'
+  await assert.rejects(f.call('take_look'))
+})

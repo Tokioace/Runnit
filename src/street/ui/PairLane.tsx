@@ -4,9 +4,9 @@ import {Flag} from 'lucide-react'
 import {duelComparison} from '../../lib/raceTimeDisplay'
 import type {ReplayStart} from '../motion/replayClock'
 import type {replayComparison} from '../motion/replayComparison'
-import ReplayRunner, {CompactRunner} from '../motion/ReplayRunner'
+import ReplayRunner from '../motion/ReplayRunner'
 import Sprinter, {animateSprinter} from '../motion/Sprinter'
-import {teamLook, teamModel, type Look} from '../motion/settings'
+import {teamLook, type Look} from '../motion/settings'
 import './pairLane.css'
 
 type Pair=NonNullable<ReturnType<typeof replayComparison>>
@@ -15,6 +15,7 @@ type Props={
   ready:number
   expanded:boolean
   outfit:Look
+  rivalLook?:Look
   distance:number
   goTo:(m:number)=>void
   jumpToTime:(ms:number)=>void
@@ -39,21 +40,16 @@ function Athlete({assets,model,ready,expanded,outfit,distance,m,position}:Pick<P
     if(!canvas.current?.dataset.live)poseVector(m)
   },[m,outfit,distance,expanded,poseVector])
   return <div className="st-pacer" ref={rig} aria-hidden style={{transform:'translateX('+100*position+'%)'}}>
-    {expanded?<ReplayRunner pair={assets} model={model} canvas={canvas} poseVector={poseVector} look={outfit} ready={ready} m={m} distance={distance}/>:<CompactRunner look={outfit} m={m}/>}
+    <ReplayRunner compact={!expanded} pair={assets} model={model} canvas={canvas} poseVector={poseVector} look={outfit} ready={ready} m={m} distance={distance}/>
     <Vector athlete={outfit} replay/>
   </div>
 }
 
-// A shared trace carries no outfit. Use a local stand-in with a distinct
-// silhouette and contrasting shirt. A Ghost keeps the owner's exact kit.
-export function replayRival(mode:Props['mode'],outfit:Look):Look{
-  if(mode==='ghost')return outfit
-  const team=teamModel(outfit)
-  if(team===undefined)return {...outfit,accent:outfit.accent===1?3:1,fabric:outfit.fabric===0?3:0}
-  const rival=teamLook(team===0?1:0,false)
-  if(rival.accent===outfit.accent)rival.accent=outfit.accent===1?3:1
-  rival.fabric=outfit.fabric===1?0:1
-  return rival
+// Never infer a competitor's appearance from the viewer's body or palette.
+// A private trace has only a monochrome pacing silhouette, not a profile.
+const silhouette=teamLook(0,false)
+export function replayRival(mode:Props['mode'],outfit:Look,shared?:Look){
+  return mode==='ghost'?outfit:shared
 }
 
 // Magnify close passes until the first crossing. Then lock the stadium
@@ -70,9 +66,9 @@ function view(distance:number,pair:Pair,frame:Props['frame']){
   return {middle,own:pair.winner==='own'?line:behind,rival:pair.winner==='rival'?line:behind}
 }
 
-export default function PairLane({model,ready,expanded,outfit,distance,goTo,jumpToTime,mode,pair,frame,elapsed,ownMs,rivalMs}:Props){
+export default function PairLane({model,ready,expanded,outfit,rivalLook:shared,distance,goTo,jumpToTime,mode,pair,frame,elapsed,ownMs,rivalMs}:Props){
   const assets=useMemo<PairAssets>(()=>new Map(),[pair,expanded])
-  const rivalLook=useMemo(()=>replayRival(mode,outfit),[mode,outfit])
+  const rivalLook=replayRival(mode,outfit,shared)
   const positions=view(distance,pair,frame)
   const finishX=pair.winner==='rival'?positions.rival:positions.own
   const times=duelComparison(ownMs,rivalMs)
@@ -109,7 +105,7 @@ export default function PairLane({model,ready,expanded,outfit,distance,goTo,jump
           </span>}
         </span>
       </>
-      return <div key={lane.side} data-side={lane.side} data-m={lane.m} className="st-pair-row">
+      return <div key={lane.side} data-side={lane.side} data-private={!mine&&!rivalLook||undefined} data-m={lane.m} className="st-pair-row">
         {expanded?<button type="button" className="st-pair-label"
           aria-label={lane.label+' – zum Zieleinlauf springen'}
           aria-description={'Pausiert bei '+lane.time+'. '+(arrived?'Im Ziel':progress(lane.m,lane.finish,true)+' '+pace+' '+hint+extra)}
@@ -120,7 +116,7 @@ export default function PairLane({model,ready,expanded,outfit,distance,goTo,jump
         <div className="st-pair-track">
           {frame.finishRemainingM!==null&&<i className="st-pair-line" aria-hidden
             style={{transform:'translateX('+100*finishX+'%)'}}/>}
-          <Athlete assets={assets} model={model} {...{ready,expanded,distance}} outfit={lane.side==='own'?outfit:rivalLook} m={poseM} position={lane.position}/>
+          <Athlete assets={assets} model={model} {...{ready,expanded,distance}} outfit={mine?outfit:rivalLook??silhouette} m={poseM} position={lane.position}/>
           <i className="st-pair-bar"><i style={{width:100*lane.m/distance+'%'}}/></i>
         </div>
       </div>

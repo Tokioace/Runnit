@@ -29,8 +29,73 @@ function poles(v:Float32Array,indices:Uint16Array){
   }
 }
 
-// Build once for the explicitly enlarged replay. Only joint 15's portrait
-// stores (u, v, hairline or projection mask) in the colour slot. Every other slot is sRGB.
+// The foot pitches about its ankle. Only the convex hull of the side view
+// can touch the track, even when the ankle folds past vertical on recovery.
+function soleProfile(v:Float32Array,count:number){
+  const points=Array.from({length:count},(_,i)=>10*i);
+  points.sort((a,b)=>v[a]-v[b]||v[a+1]-v[b+1]);
+  const hull:number[]=[];
+  for(let side=0;side<2;side++){
+    const start=hull.length;
+    for(const i of points){
+      while(hull.length>=start+2){
+        const a=hull[hull.length-2],b=hull[hull.length-1];
+        if((v[b]-v[a])*(v[i+1]-v[a+1])>(v[b+1]-v[a+1])*(v[i]-v[a]))break;
+        hull.pop();
+      }
+      hull.push(i);
+    }
+    hull.pop();
+    points.reverse();
+  }
+  return new Float32Array(hull.flatMap(i=>[v[i],v[i+1]]));
+}
+
+// Use the actual catalogue shoe twice. Convert Studio centimetres to the
+// replay's half-centimetres, keeping each buckle on the outside of its ankle.
+function replayShoes(look:Look,dyes:Float32Array){
+  const {vertices:v,indices:faces}=tailor(look,'shoes');
+  poles(v,faces);
+  const count=v.length/stride;
+  if(count>8192)throw Error('Replay shoe vertex budget');
+  const vertices=new Float32Array(count*20),indices=new Uint16Array(faces.length*2);
+  let floor=Infinity;
+  for(let p=1;p<v.length;p+=stride)floor=Math.min(floor,v[p]);
+  for(let foot=0;foot<2;foot++){
+    const side=foot?-1:1,joint=foot?24:19;
+    for(let p=0,q=foot*count*10;p<v.length;p+=stride,q+=10){
+      vertices[q]=2*(v[p+2]+1);
+      vertices[q+1]=2*(v[p+1]-floor)-16;
+      vertices[q+2]=side*2*v[p];
+      vertices[q+3]=v[p+5];
+      vertices[q+4]=v[p+4];
+      vertices[q+5]=side*v[p+3];
+      if(!v[p+3]&&!v[p+4]&&!v[p+5])vertices[q+4]=1;
+      const finish=v[p+11]%16;
+      if(finish===10){
+        vertices[q+6]=v[p+9];
+        vertices[q+7]=v[p+10];
+        vertices[q+9]=joint+.9375;
+      }else{
+        const red=v[p+6];
+        for(let k=0;k<3;k++)vertices[q+6+k]=red<0?dyes[(-red-1)*3+k]:v[p+6+k];
+        vertices[q+9]=joint;
+      }
+    }
+    // Swapping the forward and lateral axes reverses the near winding.
+    for(let i=0;i<faces.length;i+=3){
+      const j=foot*faces.length+i;
+      indices[j]=foot*count+faces[i];
+      indices[j+1]=foot*count+faces[i+(foot?1:2)];
+      indices[j+2]=foot*count+faces[i+(foot?2:1)];
+    }
+  }
+  if(!vertices.every(Number.isFinite))throw Error('Invalid replay shoe vertex');
+  return {vertices,indices,sole:soleProfile(vertices,count)};
+}
+
+// Build once for the explicitly enlarged replay. Joint 15's portrait
+// stores (u, v, hairline or projection mask) in the colour slot.
 export function replayHead(look:Look,head?:Model){
   for(const key of Object.keys(choices) as (keyof Look)[]){
     const value=look[key];
@@ -100,5 +165,5 @@ export function replayHead(look:Look,head?:Model){
     vertices[q+9]=(tail?16:15)+tag;
   }
   if(!vertices.every(Number.isFinite))throw Error('Invalid replay head vertex');
-  return {vertices,indices};
+  return {vertices,indices,shoes:()=>replayShoes(look,dyes)};
 }

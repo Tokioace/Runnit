@@ -93,13 +93,26 @@ CREATE FUNCTION runnit_private.valid_duel_replay(body jsonb,target integer,expec
 RETURNS boolean LANGUAGE plpgsql IMMUTABLE SECURITY INVOKER SET search_path='pg_catalog'
 AS $validate$
 DECLARE point jsonb; pos numeric; stamp numeric; previous_ms integer:=0; i integer:=0; n integer;
+ -- Frozen zero-based Creator indices: model, face, skin, hair, tint, build,
+ -- top, legs, shoes, accessory, accent, fabric. No identity or media fields.
+ sizes constant integer[]:=ARRAY[2,3,6,7,6,3,9,8,7,8,6,6];
+ outfit jsonb:=body->'look';
 BEGIN
  IF body IS NULL OR target IS NULL OR target NOT IN (50,60,100)
  OR expected_ms IS NULL OR expected_ms NOT BETWEEN 1 AND 300000
  OR jsonb_typeof(body)<>'object' OR octet_length(body::text)>196608 THEN RETURN false; END IF;
- IF body-ARRAY['timeMs','points']<>'{}'::jsonb
+ IF body-ARRAY['timeMs','points','look']<>'{}'::jsonb
  OR body->'timeMs' IS DISTINCT FROM to_jsonb(expected_ms)
  OR jsonb_typeof(body->'points') IS DISTINCT FROM 'array' THEN RETURN false; END IF;
+ IF body ? 'look' THEN
+  IF jsonb_typeof(outfit) IS DISTINCT FROM 'array' THEN RETURN false; END IF;
+  IF jsonb_array_length(outfit)<>cardinality(sizes) THEN RETURN false; END IF;
+  FOR slot IN 1..cardinality(sizes) LOOP
+   IF jsonb_typeof(outfit->(slot-1)) IS DISTINCT FROM 'number'
+   OR (outfit->>(slot-1)) !~ '^[0-9]$' THEN RETURN false; END IF;
+   IF (outfit->>(slot-1))::integer>=sizes[slot] THEN RETURN false; END IF;
+  END LOOP;
+ END IF;
  n:=jsonb_array_length(body->'points');
  IF n NOT BETWEEN 3 AND 3002 THEN RETURN false; END IF;
  FOR point IN SELECT value FROM jsonb_array_elements(body->'points') LOOP
@@ -125,9 +138,10 @@ REVOKE ALL ON FUNCTION runnit_private.valid_duel_replay(jsonb,integer,integer)
  FROM PUBLIC,anon,authenticated,service_role;
 
 -- "Gemeinsames Replay" is affirmative, per participant and per duel.
--- share alone accepts a SprintGhost. status/take/revoke require SQL NULL.
--- Only take may disclose the pair. It is repeatable until the original
--- expiry so a lost response never requires another upload or race write.
+-- Only share_look accepts a look, explicitly sent with that runner's trace.
+-- Legacy share/take keep the exact two-field SprintGhost wire format.
+-- Both take variants require mutual replay consent. The optional look
+-- shares the trace's immutable slot, revocation, expiry and deletion.
 CREATE FUNCTION public.duel_replay(p_user_id uuid,p_duel_id uuid,p_action text,p_run jsonb)
 RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path='pg_catalog'
 AS $rpc$
@@ -145,8 +159,10 @@ BEGIN
  OR NOT runnit_session_private.has_live_session()
  OR current_setting('transaction_isolation')<>'read committed'
  THEN RAISE EXCEPTION 'Login required' USING ERRCODE='42501'; END IF;
- IF p_duel_id IS NULL OR p_action IS NULL OR p_action NOT IN ('share','status','take','revoke')
- OR (p_action='share')<>(p_run IS NOT NULL) THEN RETURN denied; END IF;
+ IF p_duel_id IS NULL OR p_action IS NULL
+ OR p_action NOT IN ('share','status','take','revoke','look_support','share_look','take_look')
+ OR (p_action IN ('share','share_look'))<>(p_run IS NOT NULL) THEN RETURN denied; END IF;
+ IF p_run IS NOT NULL AND (p_action='share_look')<>(p_run ? 'look') THEN RETURN denied; END IF;
 
  -- Discover only a recent completed match before locking either profile.
  SELECT CASE WHEN actor=d.host_user_id THEN d.challenger_user_id ELSE d.host_user_id END
@@ -186,7 +202,7 @@ BEGIN
  END LOOP;
  IF own_ms IS NULL OR other_ms IS NULL THEN RETURN denied; END IF;
  deadline:=latest+interval '10 minutes';
- IF p_action='share' AND NOT runnit_private.valid_duel_replay(p_run,target,own_ms)
+ IF p_run IS NOT NULL AND NOT runnit_private.valid_duel_replay(p_run,target,own_ms)
  THEN RETURN denied; END IF;
  SELECT * INTO pair FROM runnit_private.duel_replays r WHERE r.duel_id=p_duel_id FOR UPDATE;
  present:=FOUND;
@@ -226,7 +242,10 @@ BEGIN
  IF own_run IS NULL AND NOT EXISTS(SELECT FROM runnit_private.duel_replay_sweep
     WHERE last_ok BETWEEN checked_at-interval '2 minutes' AND checked_at)
  THEN RETURN denied; END IF;
- IF p_action='share' THEN
+ -- A previous server rejects this probe as closed. Never disclose whether
+ -- either participant shared a look or alter an active consent on a probe.
+ IF p_action='look_support' THEN RETURN '{"state":"available","mine":null,"peer":null}'; END IF;
+ IF p_action IN ('share','share_look') THEN
   IF own_run IS NOT NULL THEN
    IF own_run<>p_run THEN RETURN denied; END IF;
   ELSE
@@ -244,10 +263,14 @@ BEGIN
  END IF;
  IF own_run IS NULL THEN RETURN '{"state":"available","mine":null,"peer":null}'; END IF;
  IF other_run IS NULL THEN RETURN '{"state":"waiting","mine":null,"peer":null}'; END IF;
- IF p_action<>'take' THEN RETURN '{"state":"ready","mine":null,"peer":null}'; END IF;
+ IF p_action NOT IN ('take','take_look') THEN RETURN '{"state":"ready","mine":null,"peer":null}'; END IF;
  IF NOT runnit_private.valid_duel_replay(own_run,target,own_ms)
  OR NOT runnit_private.valid_duel_replay(other_run,target,other_ms)
  THEN RETURN denied; END IF;
+ IF p_action='take' THEN
+  own_run:=own_run-'look';
+  other_run:=other_run-'look';
+ END IF;
  -- Sample after validation. PostgreSQL LEAST ignores unbounded (NULL)
  -- session ends. A retry cannot extend the original result deadline.
  remaining_ms:=floor(extract(epoch FROM (least(deadline,own_end,other_end)-clock_timestamp()))*1000);

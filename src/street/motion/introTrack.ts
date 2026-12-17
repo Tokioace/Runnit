@@ -4,6 +4,7 @@ import { filmPose, victoryPose, victoryArm, heelRecovery } from './introPose.ts'
 import { choices, hasVisor, initialLook, type Look } from './settings.ts';
 
 type ReplayHead=ReturnType<typeof import('./studio/replayHead').replayHead>;
+type ReplayShoes=ReturnType<ReplayHead['shoes']>;
 
 // A backlit travelling shot. Real depth, foreshortening, occlusion and a
 // mirrored track. The same gait drives the cutaway on non-WebGL devices.
@@ -60,6 +61,10 @@ void main(){
   if(finishKind==.0625||finishKind==.8125){
     cut=pigment;
     tint=complexion;
+  }else if(finishKind==.9375){
+    // Studio footwear carries the wrap-around print coordinates.
+    cut=pigment;
+    tint=vec3(0.);
   }
 #endif
   if(finishKind==.5)team=tint;
@@ -364,6 +369,13 @@ vec3 details(vec3 c){
 #ifdef KIT
 #ifdef STUDIO_HEAD
   if(finishKind==.1875)return c;
+#ifdef STUDIO_SHOES
+  if(part==5||part==10){
+    if(finishKind!=.9375)return c;
+    vec2 uv=vec2(0.,.75)+clamp(cut.xy,.014,.986)*vec2(1.,.25);
+    return c+textileLight*textureLod(jerseys,vec3(uv,2.),.35).rgb;
+  }
+#endif
   if(part==1||part==2){
     if(finishKind==.0625||finishKind==.8125){
       vec3 skin=textureLod(jerseys,vec3(clamp(cut.xy,.004,.996),1.),.35).rgb;
@@ -706,7 +718,7 @@ export function replayPrintLength(look:Look){
 // Sweep tailored cross-sections around each segment. Keep the runner's kit
 // and player palette separate from the coaches' fixed uniforms. Bone space
 // is in the existing introPose units, Y up, X down the lane.
-export function introKit(userLook:Look,ghost:boolean,opponent?:Look,replay=false,printed=ghost||replay,head?:ReplayHead) {
+export function introKit(userLook:Look,ghost:boolean,opponent?:Look,replay=false,printed=ghost||replay,head?:ReplayHead,shoes?:ReplayShoes) {
   const vertices:number[]=[], indices:number[]=[];
   function form(bone:number,color:string,...rings:Ring[]){
     sweep(12,bone,color,rings);
@@ -810,6 +822,7 @@ export function introKit(userLook:Look,ghost:boolean,opponent?:Look,replay=false
   // from the same buffer, without rebuilding the kit or moving the athlete.
   let opponentStart=0;
   const detailed=replay&&printed?head:undefined;
+  const footwear=detailed?shoes:undefined;
   const first=ghost||replay?1:0;
   for(let n=first;n<(replay?2:3);n++){
     if(n===2)opponentStart=indices.length;
@@ -841,7 +854,8 @@ export function introKit(userLook:Look,ghost:boolean,opponent?:Look,replay=false
     else form(b,cloth,[-18,0,0,-6],[-8,18,30,-3],[3,22,33,-1],[17,24,33],[21,19,29]);
     const shoulderWidth=ghost?42*w:32+13*w;
     const crop=replay&&replayPrintLength(look)===61;
-    const frame=player?[.92,1,1.09][look.build]:1;
+    // Use Studio's build multipliers on the moving replay rig.
+    const frame=replay?[.91,1,1.11][look.build]:player?[.92,1,1.09][look.build]:1;
     if(replay){
       // In the enlarged view the two patterns carry the same print as
       // Studio. The short hem ends at the rib cage, above the waistband.
@@ -1109,17 +1123,19 @@ export function introKit(userLook:Look,ghost:boolean,opponent?:Look,replay=false
       }
       form(leg+1,white,[-85,10,9],[-64,9,10]);
       form(leg+1,trim,[-70,10,10],[-67,10,10]);
-      form(leg+2,player&&look.shoes===1?cloth:white,[-15,25,11,14],[-10,29,12,15],[-3,27,11,15],[3,18,10,6],[11,10,9],[12,0,0]);
-      form(leg+2,trim,[-15.9,0,0,14],[-15.9,25,12,14],[-11,30,13,15]);
-      form(leg+2,cloth,[-6,21,12,12],[0,16,12,8]);
-      // Flex grooves in the coloured outsole read from the low chase camera.
-      for(let groove=0;groove<6;groove++){
-        const start=vertices.length/10;
-        const x=groove*7-5;
-        for(const [dx,dz] of [[0,-7],[4,-7],[4,7],[0,7]]){
-          vertices.push(x+dx+dz*.23,-16,dz,0,-1,0,...pigment(dark),leg+2);
+      if(!footwear){
+        form(leg+2,player&&look.shoes===1?cloth:white,[-15,25,11,14],[-10,29,12,15],[-3,27,11,15],[3,18,10,6],[11,10,9],[12,0,0]);
+        form(leg+2,trim,[-15.9,0,0,14],[-15.9,25,12,14],[-11,30,13,15]);
+        form(leg+2,cloth,[-6,21,12,12],[0,16,12,8]);
+        // Flex grooves in the coloured outsole read from the low chase camera.
+        for(let groove=0;groove<6;groove++){
+          const start=vertices.length/10;
+          const x=groove*7-5;
+          for(const [dx,dz] of [[0,-7],[4,-7],[4,7],[0,7]]){
+            vertices.push(x+dx+dz*.23,-16,dz,0,-1,0,...pigment(dark),leg+2);
+          }
+          indices.push(start,start+1,start+2,start,start+2,start+3);
         }
-        indices.push(start,start+1,start+2,start,start+2,start+3);
       }
       if(replay&&!longSleeves){
         // Deltoid, biceps and triceps taper into the shared elbow.
@@ -1197,18 +1213,20 @@ export function introKit(userLook:Look,ghost:boolean,opponent?:Look,replay=false
     }
   }
   if(replay){
-    // Keep the large head out of growable JS arrays. Rebase once and
+    // Keep Studio meshes out of growable JS arrays. Rebase once and
     // draw the complete athlete with the original joint palette.
-    const start=vertices.length/10;
-    const size=vertices.length+(detailed?.vertices.length??0);
+    const size=vertices.length+(detailed?.vertices.length??0)+(footwear?.vertices.length??0);
     if(size>65535*10)throw Error('Replay vertex budget');
-    const trailStart=indices.length+(detailed?.indices.length??0);
+    const trailStart=indices.length+(detailed?.indices.length??0)+(footwear?.indices.length??0);
     const data=new Float32Array(size),elements=new Uint16Array(trailStart);
     data.set(vertices);
     elements.set(indices);
-    if(detailed){
-      data.set(detailed.vertices,vertices.length);
-      for(let i=0;i<detailed.indices.length;i++)elements[indices.length+i]=start+detailed.indices[i];
+    let offset=vertices.length,index=indices.length;
+    for(const mesh of [footwear,detailed])if(mesh){
+      data.set(mesh.vertices,offset);
+      const start=offset/10;
+      for(let i=0;i<mesh.indices.length;i++)elements[index++]=start+mesh.indices[i];
+      offset+=mesh.vertices.length;
     }
     return {vertices:data,indices:elements,trailStart,
       opponentStart:trailStart,roadStart:trailStart,gateStart:trailStart,railStart:trailStart,ribbonStart:trailStart,splashStart:trailStart};
@@ -1404,14 +1422,17 @@ function pose(joints:Float32Array,twist:Float32Array,n:number,t:number,shot:numb
 // Share the exact distance-driven joint transforms and shoe clearance
 // between the live replay and the offline rig review. Slots 14..26
 // belong to the centre athlete in the film palette.
-export function replayPose(joints:Float32Array,twist:Float32Array,meters:number){
+export function replayPose(joints:Float32Array,twist:Float32Array,meters:number,profile?:Float32Array){
   const phase=pose(joints,twist,1,meters/7,3,0,meters);
-  // The film rig estimates reach. In close-up, include the two outsole
-  // rings and the low edges of the flex grooves as the shoe rolls over.
+  // Project the Studio hull or the compact outsole rings and flex grooves
+  // onto the track normal as the shoe rolls over.
   function sole(bone:number){
     const j=4*bone, pitch=joints[j+3], c=Math.cos(pitch), s=Math.sin(pitch);
-    const clearance=joints[j+1]+Math.min(
-      (s<0?39:-11)*s-15.9*c, (s<0?45:-15)*s-11*c, (s<0?35.61:-6.61)*s-16*c);
+    let low=Infinity;
+    if(profile){
+      for(let i=0;i<profile.length;i+=2)low=Math.min(low,profile[i]*s+profile[i+1]*c);
+    }else low=Math.min((s<0?39:-11)*s-15.9*c, (s<0?45:-15)*s-11*c, (s<0?35.61:-6.61)*s-16*c);
+    const clearance=joints[j+1]+low;
     return {j,clearance,c,s,yaw:twist[bone*2]};
   }
   const near=sole(19),far=sole(24);
@@ -1431,7 +1452,7 @@ export function openReplayTrack(canvas:HTMLCanvasElement,look:Look,head?:ReplayH
 
 // Layer one holds the opponent's shirt in a duel or the portrait in the
 // single-runner replay. A generic cyan ghost needs no second layer.
-function uploadKit(gl:WebGL2RenderingContext,canvas:HTMLCanvasElement,look:Look,replay:boolean,opponent?:Look){
+function uploadKit(gl:WebGL2RenderingContext,canvas:HTMLCanvasElement,look:Look,replay:boolean,opponent?:Look,shoes=false){
   const tile=canvas.ownerDocument.createElement('canvas');
   tile.width=tile.height=128;
   const ctx=tile.getContext('2d',{alpha:false});
@@ -1442,7 +1463,7 @@ function uploadKit(gl:WebGL2RenderingContext,canvas:HTMLCanvasElement,look:Look,
   const target=gl.TEXTURE_2D_ARRAY;
   try{
     gl.bindTexture(target,texture);
-    gl.texStorage3D(target,6,gl.RGBA8,tile.width,tile.height,replay?2:kits.length);
+    gl.texStorage3D(target,6,gl.RGBA8,tile.width,tile.height,shoes?3:replay?2:kits.length);
     gl.texParameteri(target,gl.TEXTURE_MAX_LEVEL,5);
     gl.texParameteri(target,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
     gl.texParameteri(target,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
@@ -1453,6 +1474,10 @@ function uploadKit(gl:WebGL2RenderingContext,canvas:HTMLCanvasElement,look:Look,
     if(replay){
       paintGarment(ctx,look,'face','head');
       gl.texSubImage3D(target,0,0,0,1,tile.width,tile.height,1,gl.RGBA,gl.UNSIGNED_BYTE,tile);
+      if(shoes){
+        paintGarment(ctx,look,'shoes','lower');
+        gl.texSubImage3D(target,0,0,0,2,tile.width,tile.height,1,gl.RGBA,gl.UNSIGNED_BYTE,tile);
+      }
     }
     gl.generateMipmap(target);
     // Allocation errors can arrive as GL status instead of a JS exception.
@@ -1476,12 +1501,22 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false,opponen
   if(!gl)return null;
   const program=gl.createProgram();
   if(!program)return null;
-  const jerseys=ghost||replay?uploadKit(gl,canvas,look,replay,opponent):null;
-  const detailed=replay&&jerseys&&head&&head.vertices.length<=25000*10?head:undefined;
+  const studio=replay&&head&&head.vertices.length<=25000*10?head:undefined;
+  let shoes:ReplayShoes|undefined;
+  try{shoes=studio?.shoes()}catch{/* Preserve the compact shoe if Studio cannot build the pair. */}
+  let jerseys=ghost||replay?uploadKit(gl,canvas,look,replay,opponent,!!shoes):null;
+  if(!jerseys&&shoes){
+    // A refused third layer must not cost the runner their portrait.
+    shoes=undefined;
+    jerseys=uploadKit(gl,canvas,look,replay,opponent);
+  }
+  const detailed=jerseys?studio:undefined;
+  const footwear=detailed?shoes:undefined;
   let defines=replay?'\n#define REPLAY':'';
   if(replay&&look.fabric===1)defines+='\n#define LIGHT_KIT';
   if(jerseys)defines+='\n#define KIT\n#define PRINT_LENGTH '+(replay?replayPrintLength(look):101)+'.0';
   if(detailed)defines+='\n#define STUDIO_HEAD';
+  if(footwear)defines+='\n#define STUDIO_SHOES';
   const closeProgram=()=>{
     gl.deleteTexture(jerseys);
     gl.deleteProgram(program);
@@ -1500,7 +1535,9 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false,opponen
     return null;
   }
   gl.useProgram(program);
-  const {opponentStart,vertices,indices,roadStart,gateStart,railStart,ribbonStart,splashStart,trailStart}=introKit(look,ghost,opponent,replay,!!jerseys,detailed);
+  const {opponentStart,vertices,indices,roadStart,gateStart,railStart,ribbonStart,splashStart,trailStart}=introKit(look,ghost,opponent,replay,!!jerseys,detailed,footwear);
+  // The animation needs only this tiny profile after the mesh upload.
+  const sole=footwear?.sole;
   const data=gl.createBuffer(),elements=gl.createBuffer();
   function release(){
     gl.deleteBuffer(data);
@@ -1692,7 +1729,7 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false,opponen
   // The trace owns horizontal position. Distance also drives the joints
   // and camera, so pausing or seeking does not advance another clock.
   const paintReplay=(meters:number,total:number)=>{
-    const {phase,near,far,floor}=replayPose(joints,twist,meters);
+    const {phase,near,far,floor}=replayPose(joints,twist,meters,sole);
     gl.uniform2fv(angles,twist);
     gl.uniform3f(cadence,0,phase,0);
     const launch=1-easeBetween(meters,0,5);

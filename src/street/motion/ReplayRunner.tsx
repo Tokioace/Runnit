@@ -24,13 +24,22 @@ function paint(scene:ReplayScene,ground:HTMLDivElement,m:number,distance:number,
   })
 }
 
-// The vector rig remains mounted underneath. Only an explicitly enlarged
-// sprint gets a context. No independent animation clock or GPU readback.
-export default function ReplayRunner({model,canvas,poseVector,look,m,distance,ready,pair}:{
-  model:ReplayStart,pair?:PairAssets,
+type Props={
+  model:ReplayStart,pair?:PairAssets,compact:boolean,
   canvas:RefObject<HTMLCanvasElement>,poseVector:(meters:number)=>void,
   look:Look,m:number,distance:number,ready:number
-}){
+}
+
+// The four baked sheets use the identical rig, but only match four
+// specific looks. Never cover a custom profile with the default kit.
+export default function ReplayRunner(props:Props){
+  const {look,compact,m}=props
+  const src=useMemo(()=>compact?compactSheet(look):undefined,[compact,look])
+  if(src)return <CompactRunner src={src} m={m}/>
+  return <ProfileRunner {...props}/>
+}
+
+function ProfileRunner({model,canvas,poseVector,look,m,distance,ready,pair,compact}:Props){
   const marks=useRef<SVGPathElement>(null)
   const ground=useRef<HTMLDivElement>(null)
   const redraw=useRef<()=>void>()
@@ -43,12 +52,16 @@ export default function ReplayRunner({model,canvas,poseVector,look,m,distance,re
   useLayoutEffect(()=>{
     const node=canvas.current!
     const team=teamModel(look)
-    const media=window.matchMedia('(prefers-reduced-motion: reduce)')
+    // Reduced motion affects the playback clock and lead-in, never identity.
+    const lazy=compact&&typeof IntersectionObserver!=='undefined'
+    let visible=!lazy
+    let revealTimer:number|undefined
     let generation=0,away=false
     let request:AbortController|undefined
     let scene:ReplayScene|undefined
     function retire(reveal=true){
       generation++
+      window.clearTimeout(revealTimer)
       request?.abort()
       request=undefined
       const wasLive=node.dataset.live
@@ -64,7 +77,8 @@ export default function ReplayRunner({model,canvas,poseVector,look,m,distance,re
     }
     function failed(){
       retire()
-      if(team!==undefined)model.fail(node)
+      delete node.dataset.loading
+      if(!compact&&team!==undefined)model.fail(node)
     }
     function lost(event:Event){
       event.preventDefault()
@@ -87,8 +101,12 @@ export default function ReplayRunner({model,canvas,poseVector,look,m,distance,re
     }
     async function prepare(){
       retire()
-      if(away||contextLost.current||media.matches||document.hidden)return
-      model.prepare(team!==undefined,node)
+      if(away||contextLost.current||!visible||document.hidden)return
+      if(!compact)model.prepare(team!==undefined,node)
+      // Do not flash a different body during the first frame. If loading
+      // stalls, restore a usable pose while keeping the original timeline.
+      node.dataset.loading='true'
+      revealTimer=window.setTimeout(()=>{delete node.dataset.loading},1200)
       const token=generation
       try{
         const active=new AbortController()
@@ -99,7 +117,7 @@ export default function ReplayRunner({model,canvas,poseVector,look,m,distance,re
           // to the vector runner if this optional model cannot load.
           const {openTeamReplay}=await import('./studio/teamReplay')
           if(token!==generation)return
-          node.width=node.height=pair?288:448
+          node.width=node.height=compact?192:pair?288:448
           current=await openTeamReplay(node,look,team,active.signal,marks.current!,pair)
           if(token!==generation){current?.close();return}
         }else{
@@ -110,7 +128,7 @@ export default function ReplayRunner({model,canvas,poseVector,look,m,distance,re
             import('./studio/athleteModel').then(({prepareHeads})=>prepareHeads(active,look.model)).catch(()=>null),
           ])
           if(token!==generation)return
-          node.width=node.height=pair?288:448
+          node.width=node.height=compact?192:pair?288:448
           let head
           if(ready&&studio){
             try{head=studio.replayHead(look,heads?.[look.model])}catch{/* Keep the lightweight head. */}
@@ -126,12 +144,20 @@ export default function ReplayRunner({model,canvas,poseVector,look,m,distance,re
         }
         if(team!==undefined)node.dataset.team=team?'Zoe':'Zak'
         node.dataset.live='true'
-        model.prepare(false,node)
+        window.clearTimeout(revealTimer)
+        delete node.dataset.loading
+        if(!compact)model.prepare(false,node)
       }catch{if(token===generation)failed()}
     }
     window.addEventListener('pagehide',leave)
     window.addEventListener('pageshow',resume)
-    media.addEventListener('change',prepare)
+    const observer=lazy?new IntersectionObserver(([entry])=>{
+      if(!entry||visible===entry.isIntersecting)return
+      visible=entry.isIntersecting
+      if(visible)void prepare()
+      else retire()
+    },{rootMargin:'96px'}):undefined
+    observer?.observe(node)
     document.addEventListener('visibilitychange',prepare)
     node.addEventListener('webglcontextlost',lost)
     node.addEventListener('webglcontextrestored',restored)
@@ -139,28 +165,27 @@ export default function ReplayRunner({model,canvas,poseVector,look,m,distance,re
     return ()=>{
       window.removeEventListener('pagehide',leave)
       window.removeEventListener('pageshow',resume)
-      media.removeEventListener('change',prepare)
+      observer?.disconnect()
+      away=true
       document.removeEventListener('visibilitychange',prepare)
       node.removeEventListener('webglcontextlost',lost)
       node.removeEventListener('webglcontextrestored',restored)
       retire(false)
-      model.prepare(false,node)
+      if(!compact)model.prepare(false,node)
     }
-  },[look,distance,canvas,poseVector,model,pair])
+  },[look,distance,canvas,poseVector,model,pair,compact])
   return <>
-    <svg className="st-replay-marks" viewBox="-0.5 -0.5 1 1" aria-hidden focusable="false">
+    <svg data-mini={compact||undefined} className="st-replay-marks" viewBox="-0.5 -0.5 1 1" aria-hidden focusable="false">
       <path ref={marks} d={stripes} fill="none" stroke="#adf0ff" strokeWidth="1.5" vectorEffect="non-scaling-stroke"/>
     </svg>
     <div className="st-replay-ground" ref={ground} aria-hidden><i/><i/><i/></div>
-    <canvas className="st-replay-runner" ref={canvas} aria-hidden/>
+    <canvas className="st-replay-runner" data-mini={compact||undefined} data-loading="true" ref={canvas} aria-hidden/>
   </>
 }
 
-// No second clock or WebGL context on a compact result. The vector
+// No second clock or WebGL context for an exact sheet. The vector
 // fallback remains visible until this particular sheet has loaded.
-export function CompactRunner({look,m}:{look:Look,m:number}){
-  const src=useMemo(()=>compactSheet(look),[look])
-  if(!src)return null
+function CompactRunner({src,m}:{src:string,m:number}){
   const frame=compactFrame(m)
   return <span key={src} className="st-compact-runner" aria-hidden>
     <img alt="" src={src} draggable={false}

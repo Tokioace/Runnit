@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V400 · 60 m im bestehenden Client · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V401 · Profil und Wiederholung · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V400
+## Aktueller Prüfstand V401
+
+[Profil und gemeinsame Wiederholung](duel-replay.md#v401). Bisher erhielt der Rivale im 1v1 einen lokal gewählten Ersatzlook. Individuelle Outfits ohne passende Bildfolge zeigten in der kleinen Ansicht eine vereinfachte Zeichnung. Beide Ansichten sollen dieselben Einstellungen für Zak, Zoe und modulare Runner verwenden. Nur die bestätigte Freigabe für dieses Rennen darf das gegnerische Aussehen liefern.
+
+[V400](https://github.com/Tokioace/Runnit/commit/910481795f947d984b6ccf8cab43ef0d504cc0c8) bestand alle sechs Workflows einschließlich der [isolierten SQL-Prüfung](https://github.com/Tokioace/Runnit/actions/runs/50157968815) mit Abweichungen bei Laufzeit, Berechtigung und Sitzung und der [unsignierten iOS-Vorbereitung 1.1 (1182)](https://github.com/Tokioace/Runnit/actions/runs/50157968829). Der reguläre Build zeigte in Chromium nach bestätigter Testantwort das Erstellen und Beitreten über 60 m bei 320 und 390 Pixeln. Live-Datenbank und TestFlight blieben unverändert.
+
+## V400
 
 [60-m-Wege](street-qa.md#v400) und [Abgleich einer getrennten Wiederherstellung](fresh-database-rehearsal.md#v400). Bei fehlender Bestätigung erhalten die Einstiege die Distanz. Für die Sicherungsprobe müssen auch Abweichungen bei gleicher Zahl von Läufen auffallen.
 

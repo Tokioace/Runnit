@@ -1,5 +1,6 @@
 import { lazy, Suspense, useMemo } from 'react';
 import { decodeGhost, type SprintGhost } from '../../lib/sprintGhost';
+import type { Look } from '../../street/motion/settings';
 import '../../styles/accountReplay.css';
 
 const SprintReplay = lazy(() => import('../../street/ui/SprintReplay').catch(() => ({
@@ -13,17 +14,18 @@ type Props = {
   mode: 'solo' | 'ghost' | 'duel';
   run: SprintGhost;
   ghost?: SprintGhost;
+  rivalLook?: Look;
 };
 
 // The confirmed run owns the timeline. A peer or Ghost supplies only the comparison lane.
-export default function AccountReplay({userId, distance, ms, mode, run, ghost}: Props) {
+export default function AccountReplay({userId, distance, ms, mode, run, ghost, rivalLook}: Props) {
   const trace = useMemo(() => decodeGhost(distance, run), [distance, run]);
   if (!trace || trace.timeMs !== ms) return null;
-  // V172 starts paused at the line. Only expanding the theater loads 3D.
+  // Start paused at the line. Visible inline runners may already use WebGL.
   return <section className="account-replay" aria-label="Rennwiederholung">
     <Suspense fallback={<p role="status">Wiedergabe lädt …</p>}>
       <SprintReplay userId={userId} distance={distance} ms={ms} mode={mode} points={trace.points}
-        ghost={mode === 'solo' ? undefined : ghost}/>
+        ghost={mode === 'solo' ? undefined : ghost} rivalLook={mode === 'duel' && ghost ? rivalLook : undefined}/>
     </Suspense>
   </section>;
 }

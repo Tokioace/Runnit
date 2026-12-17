@@ -932,7 +932,17 @@ body:has(.st-theater[open]) {overflow:hidden}
 }
 .st-theater .st-replay-runner[data-live],
 .st-theater .st-replay-ground:has(+.st-replay-runner[data-live]) {visibility:visible}
-.dark .st-pacer .st-replay-runner[data-live] + .stride {visibility:hidden}
+.dark .st-pacer .st-replay-runner:is([data-live],[data-loading]) + .stride {visibility:hidden}
+/* A custom look uses the same profile mesh in the small lane. Keep
+   the compact track's ground treatment and a single centered shadow. */
+.st-pacer .st-replay-marks[data-mini],
+.st-pacer .st-replay-ground:has(+canvas[data-mini]) {display:none}
+.dark .st-pacer .st-replay-runner[data-mini] {
+  position:absolute;left:0;bottom:3%;transform:translateX(-50%);
+  width:auto;height:99%;max-width:none;aspect-ratio:1;pointer-events:none;
+  visibility:hidden;filter:drop-shadow(0 1px 1px #00102cda);
+}
+.dark .st-pacer .st-replay-runner[data-mini][data-live] {visibility:visible}
 .dark .st-theater .st-pacer:has(.st-replay-runner[data-live])::before {content:none}
 .st-theater .st-replay-ground i {
   position:absolute;inset:0;

@@ -87,22 +87,34 @@ const opponent={
   points:[[0,0],[1000,4],[2500,15],[4500,30],[6400,45],[8200,60]].map(([ms,m])=>({ms,m})),
 }
 
-test('duels use the other local team athlete and a contrasting shirt, Ghosts keep the exact outfit',()=>{
+test('both runners remain exactly as selected, even with matching models and palettes',()=>{
   for(const id of [0,1]){
-    const other=teamLook(1-id,false)
     for(const accent of choices.accent.keys())for(const fabric of choices.fabric.keys()){
       const own=Object.freeze({...teamLook(id,false),accent,fabric,skin:5,tint:4,accessory:7})
-      const rival=replayRival('duel',own)
-      assert.equal(teamModel(rival),1-id)
-      assert.notEqual(rival.accent,accent)
-      assert.notEqual(rival.fabric,fabric)
-      assert.deepEqual(rival,{...other,accent:rival.accent,fabric:rival.fabric})
+      for(const shared of [own,teamLook(1-id,false),{...initialLook,top:8,hair:5,accessory:1}]){
+        Object.freeze(shared)
+        assert.equal(replayRival('duel',own,shared),shared)
+        assert.equal(replayRival('ghost',own,shared),own)
+      }
+      assert.equal(replayRival('duel',own),undefined)
       assert.equal(replayRival('ghost',own),own)
     }
   }
-  const legacy=Object.freeze({...initialLook,top:8,hair:5,accessory:1,skin:4})
-  assert.deepEqual(replayRival('duel',legacy),{...legacy,accent:1,fabric:3})
-  assert.equal(replayRival('ghost',legacy),legacy)
+})
+
+test('an unshared look gets a disclosed silhouette without guessing an opposite-sex rival',t=>{
+  const privateLane=render(t,{mode:'duel',ghost:opponent})
+  assert.match(privateLane,/data-side="rival" data-private="true"/)
+  assert.match(privateLane,/Look des Rivalen privat/)
+  assert.doesNotMatch(privateLane,/zoe-1.webp/)
+  const custom={...teamLook(1,false),skin:1,tint:4,accessory:7}
+  for(const opened of [false,true]){
+    const html=render(t,{mode:'duel',ghost:opponent,rivalLook:custom,onGhostClose:opened?()=>{}:undefined})
+    assert.doesNotMatch(html,/data-private|Look des Rivalen privat|zoe-1.webp/)
+    assert.equal(html.match(/<canvas /g)?.length,opened?2:1)
+    assert.equal(html.includes('data-mini="true"'),!opened)
+    assert.match(html,/data-side="rival".*?st-replay-runner/)
+  }
 })
 
 function sharedClock(html,ms){
@@ -285,7 +297,7 @@ test('reopening a saved team replay keeps the original visor independent of the 
     for(const mode of ['solo','ghost','duel']){
       const expected=mode==='solo'?[model]:[mode==='ghost'?model:1-model,model]
       for(const opened of [false,true,false]){
-        const html=render(t,{mode,ghost:opponent,onGhostClose:opened?()=>{}:undefined})
+        const html=render(t,{mode,ghost:opponent,rivalLook:teamLook(1-model,false),onGhostClose:opened?()=>{}:undefined})
         const glass=[...html.matchAll(/<linearGradient id="[^"]+glass"[^>]*>(.*?)<\/linearGradient>/g)]
         assert.deepEqual(glass.map(match=>match[1].match(/#229cff|#fe39ef/)?.[0]),expected.map(id=>lenses[id]))
         assert.ok(html.includes(choices.accent[outfit.accent]))
@@ -325,7 +337,7 @@ test('compact runners use the current team sheets only for exact palettes and ne
   for(const m of [-1,0,Infinity,NaN])assert.equal(compactFrame(m),0)
   assert.equal(compactFrame(13.99),64)
   for(const mode of ['solo','ghost','duel']){
-    const html=render(t,{mode,ghost:opponent})
+    const html=render(t,{mode,ghost:opponent,rivalLook:{...teamLook(1,false),fabric:1}})
     assert.equal(html.match(/st-compact-runner/g)?.length,mode==='solo'?1:2)
     assert.equal(html.match(/zak-0.webp/g)?.length,mode==='ghost'?2:1)
     assert.equal(html.includes('zoe-1.webp'),mode==='duel')

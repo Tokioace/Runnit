@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { duelReplay } from '../../db/duelReplay';
 import { decodeGhost, type SprintGhost } from '../../lib/sprintGhost';
 import { openDuelReplayView, type ReplayView } from '../../lib/duelReplayView';
+import { getLook } from '../../street/motion/settings';
 import AccountReplay from './AccountReplay';
 import '../../styles/duelPairReplay.css';
 
@@ -20,7 +21,7 @@ type Props = {
 const notice = {
   idle: '',
   checking: 'Freigabe wird geprüft …',
-  available: 'Du gibst deine Zeit- und Streckenpunkte nur für dieses Duell frei. Ihr seht beide Läufe, sobald ihr beide zugestimmt habt. Die Freigabe endet spätestens zehn Minuten nach dem zweiten Zieleintrag. Du kannst sie vorher widerrufen. Bereits gesehene oder kopierte Daten bleiben beim Gegenüber.',
+  available: 'Ihr seht beide Laufspuren mit Zeit und Strecke, sobald ihr beide zustimmt. Die Freigabe endet spätestens 10 Minuten nach Eingang der zweiten Zielzeit beim Server. Du kannst sie vorher widerrufen. Bereits erstellte Kopien bleiben erhalten.',
   sharing: 'Deine Spur wird freigegeben …',
   waiting: 'Deine Spur ist freigegeben. Wir warten auf die zweite Zustimmung.',
   ready: 'Beide Spuren sind freigegeben.',
@@ -53,7 +54,8 @@ export default function DuelPairReplay({supabase,session,duelId,userId,distance,
     if(!scope||scope.session.aborted)return;
     const {supabase,session,run,...race}=scope;
     const controller=openDuelReplayView(session,race.duelId,(op,signal)=>duelReplay(supabase,{
-      ...race,session,signal,run:op==='share'||op==='take'?run:undefined,
+      ...race,session,signal,run:op==='share'||op==='take'||op==='share_look'||op==='take_look'?run:undefined,
+      look:op==='share_look'?getLook(race.userId):undefined,
     },op),next=>{
       if(!next.peer&&root.current?.querySelector('dialog[open] .st-lane[data-pair=duel]'))
         restoreFocus.current=true;
@@ -87,14 +89,22 @@ export default function DuelPairReplay({supabase,session,duelId,userId,distance,
       </button>
       <div id={id} hidden={!open}>
         <p id={id+'-notice'} role="status">{notice[phase]}</p>
-        {phase==='available'&&<button type="button" className="duel-pair-consent"
-          aria-describedby={id+'-notice'} onClick={()=>issue.current?.('share')}>Meine Spur freigeben</button>}
+        {phase==='available'&&<>
+          <button type="button" className="duel-pair-consent"
+            aria-describedby={id+'-notice'} onClick={()=>issue.current?.('share')}>Meine Spur freigeben</button>
+          {current?.canShareLook&&<>
+            <p id={id+'-look'}>Mit Look teilst du auch die 12 Creator-Einstellungen für Körper, Gesicht und Outfit
+              deines Runners auf diesem Gerät. Spätere Änderungen bleiben bei dir. Dein Profilfoto bleibt privat.</p>
+            <button type="button" aria-describedby={id+'-notice '+id+'-look'}
+              onClick={()=>issue.current?.('share_look')}>Spur mit Look freigeben</button>
+          </>}
+        </>}
         {shared&&<p>Schließen beendet nur die Ansicht. Die Freigabe bleibt bis zum Ablauf oder Widerruf aktiv.</p>}
         {current?.canRevoke&&<button type="button" onClick={()=>issue.current?.('revoke')}>Freigabe widerrufen</button>}
         {(phase==='error'||phase==='unavailable')&&<button type="button" onClick={()=>issue.current?.('status')}>Erneut prüfen</button>}
       </div>
     </div>}
     <AccountReplay key={current?.peer?'pair':'own'} userId={userId} distance={distance} ms={ms}
-      mode="duel" run={run} ghost={current?.peer}/>
+      mode="duel" run={run} ghost={current?.peer} rivalLook={current?.rivalLook}/>
   </div>;
 }
