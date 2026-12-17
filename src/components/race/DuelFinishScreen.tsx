@@ -2,7 +2,7 @@ import { displayRunnerName } from '../../lib/displayRunnerName';
 import { useDuelRematch, type DuelRematch } from '../../hooks/useDuelRematch';
 import AccountReplay from './AccountReplay';
 import DuelPairReplay from './DuelPairReplay';
-import type { ReplayIssue, SprintGhost } from '../../lib/sprintGhost';
+import { confirmedDuelReplay, type ReplayIssue, type SprintGhost } from '../../lib/sprintGhost';
 import { ArrowLeft, Info, RefreshCw } from 'lucide-react';
 import Result from '../../street/Result';
 import { pendingTrace } from '../../street/live/pendingTrace';
@@ -311,7 +311,10 @@ export default function DuelFinishScreen({
   };
   const pair = regular && status === 'completed' && confirmedTarget === targetDistanceM &&
     outcome !== 'pending' && mine && other;
-  const pairReplay = pair && consistent && !replayIssue ? liveReplay : undefined;
+  const [lastReplay, rememberReplay] = useState<SprintGhost>();
+  const ownReplay = regular && !replayIssue
+    ? confirmedDuelReplay(status, targetDistanceM, mine?.time_ms, liveReplay, lastReplay) : undefined;
+  useLayoutEffect(() => { rememberReplay(ownReplay); }, [ownReplay]);
   const measurementNotice = 'GPS und Zeitmessung experimentell · Keine offizielle Wertung';
   const rematch=useDuelRematch(supabase,userId,rematchSession,
     pair && onRematch ? other.user_id : undefined,targetDistanceM);
@@ -486,7 +489,7 @@ export default function DuelFinishScreen({
             </button>
           </div>
         )}
-        {pair && !pairReplay ? <div className="duel-result-note" role="note">
+        {pair && !ownReplay ? <div className="duel-result-note" role="note">
           <Info size={18} aria-hidden/>
           <p>{measurementNotice}</p>
           <p>Kein vollständiger GPS-Verlauf für das Replay. {replayIssue && replayHelp[replayIssue]}</p>
@@ -495,13 +498,13 @@ export default function DuelFinishScreen({
             'GPS- und Zeitmessung sind experimentell. Ergebnisse gelten nicht als verifizierte Ranglistenwertung.'}
         </p>}
         {/* Exchange stays in the isolated offline exercise until the RPC and its expiry sweep are approved. */}
-        {pairReplay && mine && (
+        {ownReplay && (
           import.meta.env.VITE_IOS_PREVIEW_SMOKE === 'true' &&
           import.meta.env.VITE_SUPABASE_URL === 'https://runnit-preview.invalid' &&
-          other && rematchSession && !rematchSession.aborted ?
+          rematchSession && !rematchSession.aborted ?
             <DuelPairReplay key={duelId} supabase={supabase} session={rematchSession} duelId={duelId}
-              userId={userId} distance={targetDistanceM} ms={mine.time_ms} rivalMs={other.time_ms} run={pairReplay}/> :
-            <AccountReplay userId={userId} distance={targetDistanceM} ms={mine.time_ms} mode="duel" run={pairReplay}/>
+              userId={userId} distance={targetDistanceM} ms={ownReplay.timeMs} rivalMs={pair ? other.time_ms : undefined} run={ownReplay}/> :
+            <AccountReplay userId={userId} distance={targetDistanceM} ms={ownReplay.timeMs} mode="duel" run={ownReplay}/>
         )}
         {canExportDiagnostic && (
           <button type="button" className="race-arcade-link" disabled={exportPending} aria-busy={exportPending} onClick={exportJson}>

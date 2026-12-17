@@ -828,6 +828,8 @@ async function exerciseDuels(browser,root,output) {
     const paired = paired60 || distance === 100
     const results = new Map()
     const hiddenStatus=paired60 && process.env.STREET_QA_DUEL_HIDDEN==='1' ? Promise.withResolvers() : null
+    const waitingReplay=paired60?Promise.withResolvers():null
+    const finalRead=paired60?Promise.withResolvers():null
     const names = {[host]:'AeroPilot',[peer]:'NeonRush'}
     const duel = {id:'20000000-0000-4000-8000-000000000001',host_user_id:host,challenger_user_id:peer,
       status:'matched',target_distance_m:distance,host_ready:false,challenger_ready:!paired,start_at:null}
@@ -854,7 +856,7 @@ async function exerciseDuels(browser,root,output) {
         assert.ok(verified>0)
         verified--
       }
-      let hideDuel=false
+      let hideDuel=false,resultsOffline=false
       let planning=false, ranking=false, rankingReads=0
       page.on('pageerror', e=>failures.push(e.message))
       await page.routeWebSocket('**/*', socket=>socket.close())
@@ -1054,6 +1056,8 @@ async function exerciseDuels(browser,root,output) {
               return route.fulfill({json:Date.now()})
             }
             if (path==='/rest/v1/rpc/get_duel_results' && req.postDataJSON().p_duel_id===duel.id) {
+              if(resultsOffline)return route.fulfill({status:502,json:{message:'gateway'}})
+              if(finalRead&&actor===host&&results.size===2)await finalRead.promise
               if (paired && results.size===1 && results.has(actor)) recovery.add('receipt')
               if (paired && results.size===2) recovery.add('pair')
               return route.fulfill({json:[...results.values()]})
@@ -1076,6 +1080,7 @@ async function exerciseDuels(browser,root,output) {
                 // Delay the second confirmation until the first runner has
                 // recovered the pending time through the normal status reads.
                 if(hiddenStatus && actor===peer)await hiddenStatus.promise
+                if(waitingReplay && actor===peer)await waitingReplay.promise
                 results.set(actor,{user_id:actor,username:names[actor],time_ms,distance_m})
                 if (results.size===2) duel.status='completed'
                 // Simulate a lost response after committing the first time.
@@ -1136,11 +1141,13 @@ async function exerciseDuels(browser,root,output) {
           if (paired) {
             const finish=page.locator('.race-arcade-finish')
             await finish.waitFor({timeout:30000})
+            let checkReplay
             if (actor===host) {
               await finish.getByText('Deine Zeit ist gespeichert',{exact:true}).waitFor()
               assert.equal(await finish.getAttribute('data-verdict'),'pending')
               assert.equal(await finish.locator('.race-arcade-result-runner.winner').count(),0)
               assert.equal(await finish.locator('.st-result').count(),0)
+              if(interrupt)assert.equal(await finish.locator('.account-replay').count(),0)
               await capture('waiting')
               if(hiddenStatus){
                 const readLocal=()=>page.evaluate(id=>[
@@ -1154,6 +1161,7 @@ async function exerciseDuels(browser,root,output) {
                 await page.evaluate(()=>window.dispatchEvent(new Event('online')))
                 const minimize=finish.getByRole('button',{name:/Zur Karte .*weiter prüfen/i})
                 await minimize.waitFor()
+                assert.equal(await finish.locator('.account-replay').count(),0)
                 assert.doesNotMatch(await finish.innerText(),/AeroPilot|NeonRush|Zielzeit erneut speichern/i)
                 await capture('hidden')
                 await minimize.click()
@@ -1182,10 +1190,43 @@ async function exerciseDuels(browser,root,output) {
                 assert.deepEqual(await readLocal(),before)
                 hiddenStatus.resolve()
               }
+              if(waitingReplay){
+                // The local replay survives a failed refresh, the temporary
+                // empty result snapshot at completion and the final pair.
+                const panel=finish.locator('.account-replay')
+                const clock=panel.getByRole('slider',{name:'Zeit im Replay'})
+                assert.equal(await clock.getAttribute('max'),String(results.get(actor).time_ms))
+                await panel.locator('.st-cuts button').nth(2).click()
+                const paused=await clock.inputValue()
+                assert.ok(Number(paused)>0)
+                resultsOffline=true
+                await finish.getByRole('button',{name:'Status prüfen',exact:true}).click()
+                await finish.getByRole('alert').waitFor()
+                resultsOffline=false
+                assert.equal(await finish.getAttribute('data-awaiting'),'opponent')
+                assert.equal(await finish.locator('.duel-pair-controls,.st-result').count(),0)
+                await clock.focus()
+                const input=await clock.elementHandle()
+                checkReplay=async()=>{
+                  assert.ok(await input.evaluate((el,time)=>el===document.activeElement&&el.value===time,paused))
+                  assert.equal(await panel.locator('.st-lane[data-pair]').count(),0)
+                }
+                await checkReplay()
+                await capture('waiting-replay')
+                waitingReplay.resolve()
+                await finish.getByText(/RENNEN ABGESCHLOSSEN. Die vollständigen Ergebnisse/).waitFor({timeout:15000})
+                await checkReplay()
+                assert.equal(await finish.locator('.duel-pair-controls,.st-result').count(),0)
+                finalRead.resolve()
+              }
             }
             const result=finish.locator('.st-result')
             const title=result.locator('.st-verdict h2#duel-finish-title')
             await title.waitFor({timeout:15000})
+            if(checkReplay){
+              await checkReplay()
+              await page.keyboard.press('Home')
+            }
             assert.equal(results.size,2)
             if(paired)assert.deepEqual(recovery,new Set(actor===host
               ? ['matched','receipt','completed','pair'] : ['matched','completed','pair']))
@@ -1331,6 +1372,8 @@ async function exerciseDuels(browser,root,output) {
         console.log(distance,'ok')
       } catch (error) {
         hiddenStatus?.resolve()
+        waitingReplay?.resolve()
+        finalRead?.resolve()
         await capture('failure')
         console.error(failures,mutations)
         throw error

@@ -137,6 +137,17 @@ export function sprintDeltaSeconds(ghost: SprintGhost, live: GpsSprintState, ela
 
 export type ReplayIssue = 'start' | 'interrupted' | 'background' | 'location' | 'permission' | 'gap' | 'incomplete';
 
+// Completion clears the displayed rows before fetching the final pair.
+// Keep only this mounted race's previously confirmed local trace across
+// that gap. Never use it to reconstruct a result or authorize sharing.
+export function confirmedDuelReplay(status:string, distance:number, ownMs:number | undefined,
+  live:SprintGhost | null | undefined, previous?:SprintGhost):SprintGhost | undefined {
+  if (!live || (status !== 'matched' && status !== 'completed') ||
+      live.points[live.points.length - 1]?.m !== distance) return;
+  if (ownMs === undefined) return status === 'completed' && previous === live ? live : undefined;
+  return ownMs === live.timeMs ? live : undefined;
+}
+
 /** In-memory, per-duel display data. Never appended to PendingFinish or
  * the diagnostic report. An interrupted or unprimed run has no full replay. */
 export function createDuelReplay() {

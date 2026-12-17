@@ -1,0 +1,169 @@
+// Final browser-only leg of the 951 upgrade. Same storage and vault, new login,
+// regular offline entry. There is no simulator account overlay in this build.
+import assert from 'node:assert/strict'
+import {readFile,writeFile} from 'node:fs/promises'
+import {resolve} from 'node:path'
+import {getOfflineSession,offlineFetch,assertOfflineAccount} from './ios-offline-account.ts'
+import {settleStudioImages} from './qa-studio-images.mjs'
+
+const backend='https://runnit-preview.invalid'
+const owner='00000000-0000-4000-8000-000000000953'
+const email='aeropilot@example.invalid'
+const password='Only-Fixture-42'
+const claims=token=>JSON.parse(Buffer.from(token.split('.')[1],'base64url'))
+const field=name=>'runnit:street:v1:'+JSON.stringify([owner,name])
+
+// Use the original synthetic owner's archived row. The additional cloud
+// record and the faster on-device Ghost deliberately have different times.
+export async function reloginAccount(original){
+  const next=getOfflineSession()
+  const fresh=claims(next.access_token)
+  const previous=JSON.parse(original)
+  assert.equal(fresh.sub,owner)
+  assert.equal(previous.user.id,owner)
+  assert.notEqual(fresh.session_id,claims(previous.access_token).session_id)
+  const user={...previous.user,email}
+  const session={...next,user,token_type:'bearer',expires_in:fresh.exp-fresh.iat,expires_at:fresh.exp}
+  const headers={apikey:'preview-not-a-real-key',authorization:'Bearer '+next.access_token}
+  const query=new URLSearchParams({select:'id,user_id,created_at,target_distance_m,run_state,elapsed_ms,steps_count,observed_distance_m',
+    user_id:'eq.'+owner,order:'created_at.desc,id.desc',limit:'6'})
+  const result=await offlineFetch(backend+'/rest/v1/ghost_run_sessions?'+query,{headers})
+  const [history]=await result.json()
+  assert.deepEqual([history.user_id,history.target_distance_m,history.elapsed_ms],[owner,75,12340])
+  const motion={motion_permission:'granted',motion_samples:300,motion_gaps:0,interrupted:false,max_speed_mps:8,max_accel_mps2:2}
+  const archive={...history,...motion}
+  const current={...archive,id:'10000000-0000-4000-8000-000000000960',created_at:'2026-09-11T12:00:00Z',
+    target_distance_m:60,observed_distance_m:60,elapsed_ms:8120,steps_count:30}
+  let login=false,profiles=0,consents=0
+  async function respond(req){
+    const url=new URL(req.url()),path=url.pathname
+    assert.equal(url.origin,backend)
+    const h=req.headers()
+    assert.ok(h.apikey===headers.apikey)
+    if(path==='/auth/v1/token'){
+      const body=req.postDataJSON()
+      assert.ok(!login && req.method()==='POST' && url.search==='?grant_type=password' &&
+        body.email===email && body.password===password)
+      login=true
+      return {json:session}
+    }
+    assert.ok(login && h.authorization===headers.authorization)
+    if(path.startsWith('/rest/v1/'))assert.equal(h['x-client-info'],'runnit/sprint-60-v1')
+    if(path==='/rest/v1/ghost_run_sessions'){
+      assert.equal(req.method(),'GET')
+      const q=url.searchParams
+      assert.equal(q.get('user_id'),'eq.'+owner)
+      assert.equal(q.get('order'),'created_at.desc,id.desc')
+      assert.equal(q.get('limit'),'150')
+      assert.equal(q.size,4)
+      assert.equal(q.get('select'),'id,user_id,created_at,target_distance_m,run_state,elapsed_ms,observed_distance_m,steps_count,motion_permission,motion_samples,max_speed_mps,motion_gaps,interrupted,max_accel_mps2')
+      profiles++
+      return {json:[current,archive]}
+    }
+    const reply=await offlineFetch(req.url(),{method:req.method(),headers:h,body:req.postData()})
+    if(path==='/rest/v1/users'&&reply.ok)consents++
+    return {status:reply.status,contentType:'application/json',body:await reply.text()}
+  }
+  return {respond,stored:raw=>JSON.parse(raw??'null')?.access_token===next.access_token,
+    counts:()=>({profiles,consents})}
+}
+
+export async function checkRelogin({ctx,root,out,vault,key,proof,original,ghostKey,savedGhost,origin,serve}){
+  const html=await readFile(resolve(root,'index.html'),'utf8')
+  const entry=html.match(/<script type="module"[^>]+src="(\/assets\/[\w.-]+\.js)"/)?.[1]
+  assert.ok(entry&&!html.includes('Content-Security-Policy'))
+  const bundle=await readFile(resolve(root,'.'+entry),'utf8')
+  assert.ok(bundle.includes(backend)&&!bundle.includes('runnit-ios-offline-account-v1'))
+  const account=await reloginAccount(original)
+  const legacy=vault.get(proof)
+  const page=await ctx.newPage()
+  const failures=[]
+  page.setDefaultTimeout(12000)
+  page.on('pageerror',()=>failures.push('page'))
+  await page.routeWebSocket('**/*',ws=>{failures.push('socket');ws.close()})
+  await page.route('**/*',async route=>{
+    const url=new URL(route.request().url())
+    if(url.origin===origin)return serve(root,route,()=>failures.push('unexpected local request'))
+    let reply
+    try{reply=await account.respond(route.request())}
+    catch{failures.push('unexpected API request');return route.abort()}
+    return route.fulfill(reply)
+  })
+  await page.exposeFunction('qaReloginVault',(plugin,method,options)=>{
+    if(plugin==='RunnitSensorProbe'&&method==='previewPing')return {ready:false}
+    if(plugin==='RunnitSessionVault'){
+      if(method==='readSession'&&[key,key+'-code-verifier'].includes(options.key))
+        return {value:vault.get(options.key)??null}
+      if(method==='writeSession'&&options.key===key&&account.stored(options.value)){
+        vault.set(key,options.value)
+        return {}
+      }
+    }
+    failures.push('unexpected bridge request')
+    throw Error('Unexpected relogin bridge operation')
+  })
+  await page.addInitScript(()=>{
+    const request=window.fetch.bind(window)
+    window.fetch=(url,options)=>url==='capacitor://localhost/runnit-ios-build.json'
+      ? Promise.resolve(new Response(null,{status:404})):request(url,options)
+    window.Capacitor={nativePromise:window.qaReloginVault,isNativePlatform:()=>true,getPlatform:()=>'ios',
+      isPluginAvailable:name=>['RunnitHaptics','RunnitSessionVault'].includes(name)}
+  })
+  const local=k=>page.evaluate(k=>localStorage.getItem(k),k)
+  await page.setViewportSize({width:390,height:844})
+  await page.goto(origin+'/login?next=%2Fprofile')
+  await page.locator('#account-email').waitFor()
+  assert.ok(!vault.has(key))
+  const priorLook=await local(field('runner'))
+  assert.equal(JSON.parse(priorLook).model,1)
+  assert.equal(await local(field('pulse')),'off')
+  assert.equal(await local(ghostKey),savedGhost)
+  await page.locator('#account-email').fill(email)
+  await page.locator('#account-password').fill(password)
+  await page.getByRole('button',{name:'Anmelden',exact:true}).click()
+  await page.waitForURL(origin+'/profile')
+  async function checkProfile(){
+    await page.locator('.st-identity h1').filter({hasText:'AeroPilot'}).waitFor()
+    await page.locator('.st-last a').nth(1).waitFor()
+    assert.equal(await page.locator('.st-records dt').first().textContent(),'Bestzeit · 60 m')
+    assert.equal(await page.locator('.st-records dd').first().textContent(),'8,12 s')
+    assert.deepEqual(await page.locator('.st-last a strong').allTextContents(),['8,12 s','12,34 s'])
+    assert.match(await page.locator('.st-last a').nth(1).textContent(),/Archiv.*75 m/)
+    assert.equal(await local(field('runner')),priorLook)
+    assert.ok(await page.evaluate(k=>{
+      const stored=JSON.parse(localStorage.getItem(k))
+      return !!stored?.body&&document.querySelector('.st-plinth svg[data-view=body] image')?.href.baseVal===stored.body
+    },field('runnerArt')))
+    assert.ok(account.stored(vault.get(key)))
+    assert.ok(await page.evaluate(k=>localStorage.getItem(k)===null&&sessionStorage.getItem(k)===null,key))
+  }
+  await checkProfile()
+  const first=account.counts().profiles
+  assert.ok(first>0)
+  await page.reload()
+  await checkProfile()
+  assert.ok(account.counts().profiles>first)
+  await page.evaluate(settleStudioImages)
+  const cdp=await ctx.newCDPSession(page)
+  try{
+    const {data}=await cdp.send('Page.captureScreenshot',{format:'webp',quality:86})
+    await writeFile(resolve(out,'../account-relogin.webp'),Buffer.from(data,'base64'))
+  }finally{await cdp.detach()}
+  await page.goto(origin+'/settings')
+  const haptics=page.getByRole('checkbox',{name:'Haptik · Reaktion & Ziel'})
+  await haptics.waitFor()
+  assert.equal(await haptics.isChecked(),false)
+  const reads=account.counts().consents
+  await page.goto(origin+'/profile?classic=1&privacy=ranking&distance=60')
+  await page.locator('.ranking-consent [role=status]').filter({hasText:'Privat'}).waitFor()
+  assert.ok(account.counts().consents>reads)
+  assert.equal(await page.locator('.ranking-consent input[type=checkbox]').isChecked(),false)
+  await page.goto(origin+'/races?distance=60&mode=ghost')
+  assert.equal(await page.locator('#ghost-summary b').textContent(),'8,00 s')
+  assert.equal(await local(ghostKey),savedGhost)
+  assert.ok(vault.get(proof)===legacy&&account.stored(vault.get(key)))
+  assertOfflineAccount()
+  await page.close()
+  assert.deepEqual(failures,[])
+  console.log('951 account re-login, restored 60 m best, local Ghost, archive, kit, haptics and ranking privacy ok')
+}

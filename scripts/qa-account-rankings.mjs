@@ -142,9 +142,16 @@ try {
         },meters),'Unexpected gap or heading at '+width+' in '+scene)
       }
       if(scene==='rankings-loading'||scene==='rankings-error'){
-        const box=await board.locator('.ranking-request').boundingBox()
+        const card=board.locator('.ranking-request')
+        const box=await card.boundingBox()
         if(scene==='rankings-loading')requestBounds.set(width,box)
         else assert.deepEqual(box,requestBounds.get(width),'Request card moved at '+width)
+        assert.match(await card.textContent(),scene==='rankings-loading'?/freigegebene 1v1-Zeiten/:/Prüfe deine Verbindung/)
+        assert.ok(await card.evaluate(el=>{
+          const panel=el.closest('.soc-results')
+          return panel.scrollWidth===panel.clientWidth &&
+            el.getBoundingClientRect().bottom<=panel.getBoundingClientRect().bottom+1
+        }),'Clipped ranking status at '+width)
       }
       if(scene==='rankings-error'){
         assert.ok(await page.locator('.ranking-retry').evaluate(panel=>{
@@ -188,6 +195,19 @@ try {
         }),scene+' return link clipped at '+width)
       }
       await page.screenshot({path:resolve(output,scene+'-'+width+'.png'),animations:'disabled'})
+      if(scene==='rankings-error'&&width===320){
+        assert.ok(await board.locator('.ranking-retry').evaluate(panel=>{
+          const root=document.documentElement
+          const previous=root.style.fontSize
+          try {
+            root.style.fontSize='130%'
+            const message=panel.querySelector('p')
+            const retry=panel.querySelector('button').getBoundingClientRect()
+            return message.clientWidth>=panel.clientWidth*.9 && message.scrollWidth<=message.clientWidth+1 &&
+              retry.top>=message.getBoundingClientRect().bottom+8 && retry.height>=44
+          } finally { root.style.fontSize=previous }
+        }),'Enlarged text lost space to the artwork or covered retry')
+      }
       assert.deepEqual(errors,[])
     }
     await page.setViewportSize({width:390,height:844})

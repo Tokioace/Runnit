@@ -59,24 +59,47 @@
   }
 }
 .account-rankings .soc .ranking-request {
-  background:linear-gradient(107deg,#031f40f7,#023962ed 44%,#01285390),
-    url('/street/spikes.webp') 80% 47% / cover;
+  --message-width:65%;
+  --message-shade:linear-gradient(98deg,#021b39 4%,#023866f5 42%,#03244bd6 60%,transparent 83%);
+  display:grid;
+  grid-template-rows:auto 1fr;
+  min-height:clamp(210px,28.5dvh,258px);
+  background:linear-gradient(0deg,#00183af5,transparent 55%),var(--message-shade),
+    #02264a url('/street/duel.webp') right top / cover no-repeat;
 }
+.account-rankings .ranking-request header {width:var(--message-width)}
 .account-rankings :is(.ranking-retry,.soc-rank-loading) {
   display:grid;
-  grid-template-rows:auto 48px;
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:1fr minmax(48px,auto);
   align-items:center;
   gap:10px;
-  padding-top:clamp(7px,2dvh,20px);
 }
 .account-rankings .ranking-request p {
+  width:var(--message-width);
   margin:0;
-  font-weight:660;
+  color:#e0f6ff;
+  font-size:.95rem;
+  font-weight:550;
+  text-wrap:balance;
   text-shadow:0 2px 4px #00142e;
-  line-height:1.3;
+  line-height:1.22;
 }
-@container standings (max-width:350px) {
-  .account-rankings .ranking-request p { min-height:2.6em; text-wrap:balance; }
+.account-rankings .ranking-request p strong {
+  display:block;margin-bottom:7px;color:white;
+  font:italic 850 clamp(1.05rem,5.25cqw,1.35rem)/1.12 var(--aero-font);
+}
+@media (orientation:landscape) and (max-height:460px) {
+  .account-rankings .soc .ranking-request {min-height:196px}
+  .account-rankings .ranking-request p strong {font-size:1.05rem;margin-bottom:4px}
+}
+/* When enlarged text leaves too little room next to the runner,
+   let the message use the whole row over darker artwork. */
+@container standings (max-width:16rem) {
+  .account-rankings .soc .ranking-request {
+    --message-width:100%;
+    --message-shade:linear-gradient(105deg,#021b39f5,#03244bc9);
+  }
 }
 .account-rankings .ranking-retry button {min-height:48px;width:100%}
 .account-rankings .run-loading-track {width:94%;justify-self:center}

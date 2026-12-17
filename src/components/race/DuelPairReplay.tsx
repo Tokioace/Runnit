@@ -13,7 +13,7 @@ type Props = {
   userId: string;
   distance: number;
   ms: number;
-  rivalMs: number;
+  rivalMs?: number;
   run: SprintGhost;
 };
 
@@ -37,6 +37,9 @@ export default function DuelPairReplay({supabase,session,duelId,userId,distance,
   const toggle=useRef<HTMLButtonElement>(null);
   const restoreFocus=useRef(false);
   const scope=useMemo(()=>{
+    // Keep the same player mounted while waiting. The comparison only
+    // exists once both results and the final verdict are confirmed.
+    if(rivalMs===undefined)return;
     const clean=decodeGhost(distance,run);
     if(!session||!clean||clean.timeMs!==ms||clean.points.slice(0,-1).some(p=>p.m===distance))return;
     return {supabase,session,userId,duelId,distance,ms,opponentMs:rivalMs,run:clean};

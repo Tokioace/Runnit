@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V373 · Feste Ziellinie und Web-Einstieg · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V374 · Konto nach der Rückkehr und Replay im 1v1 · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V373
+## Aktueller Prüfstand V374
+
+[Anmeldung nach dem Upgrade, wartendes 1v1 und Rangliste](street-qa.md#v374--erneut-anmelden-und-auf-den-gegner-warten). Ein bestätigter eigener Lauf ist während der Wartezeit lokal abspielbar. Der Vergleich bleibt bis zur endgültigen Bestätigung beider Zeiten gesperrt. Lokal 2.526 Tests in 403 Dateien, TypeScript, beide Builds, 53 iOS-Projektprüfungen, zehn API-Tests im Prozess und 39 Python-Tests zur Datenbankvorbereitung bestanden. Der Browser prüft mit synthetischen Daten. Auf echten Geräten stehen die Anmeldung nach dem Upgrade sowie der Zwei-Geräte-Vergleich weiterhin aus.
+
+### V373
 
 [Feste Ziellinie für beide Bahnen](street-studio.md#v373--feste-ziellinie-für-beide-bahnen), [Coach und Sound sowie installierte Web-App](street-qa.md#v373--coach-und-sound-installierte-web-app). Lokal 2.523 Tests in 402 Dateien, TypeScript, beide Builds, 53 iOS-Projektprüfungen, zehn API-Tests im Prozess und 39 Python-Tests zur Datenbankvorbereitung bestanden. Die neue Animationsprobe prüft auch einen rückläufigen GPS-Wert nach dem ersten Ziel. Die reale Zwei-Geräte-Abnahme steht aus.
 

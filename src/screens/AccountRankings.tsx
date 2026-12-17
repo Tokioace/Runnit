@@ -86,11 +86,11 @@ function Results({viewer,sessionSignal,distance,selected,remember}:{
     {board===undefined || board===null ? <section className="aero-glass soc-league ranking-request">
       <header><h2><Globe2 size={20} aria-hidden/> Global · {distance} m</h2></header>
       {board===undefined ? <div className="soc-rank-loading" role="status">
-        <p>Rangliste wird geladen …</p>
+        <p><strong>Rangliste wird geladen …</strong> Nur freigegebene 1v1-Zeiten zählen.</p>
         <span aria-hidden="true" className="run-loading-track"/>
       </div> : <div className="ranking-retry">
-        <p role="alert">Rangliste konnte nicht geladen werden.</p>
-        <button className="aero-button" onClick={()=>{
+        <p role="alert"><strong>Rangliste konnte nicht geladen werden.</strong> Prüfe deine Verbindung und versuche es erneut.</p>
+        <button className="aero-cta" onClick={()=>{
           // Keep keyboard focus inside this region when the button disappears.
           panel.current?.focus({preventScroll:true});
           setBoard(undefined);

@@ -2,13 +2,14 @@
 // transport, SDK, React entry and history remain real. The bridge and the URL
 // scheme are local stand-ins. This does not certify Keychain or an iOS build.
 import assert from 'node:assert/strict'
+import {checkRelogin} from './qa-ios-relogin.mjs'
 import {mkdir,readFile} from 'node:fs/promises'
 import {createRequire} from 'node:module'
 import {resolve,sep} from 'node:path'
 
 const {chromium}=createRequire(import.meta.url)(process.env.STREET_QA_PLAYWRIGHT||'playwright')
-const [before,after,out]=process.argv.slice(2)
-assert.ok(before&&after&&out,'Expected 951 dist, simulator dist and output directory')
+const [before,after,out,regular]=process.argv.slice(2)
+assert.ok(before&&after&&out&&regular,'Expected 951 dist, simulator dist, output directory and regular dist')
 await mkdir(out,{recursive:true})
 for(const build of [before,after]){
   const html=await readFile(resolve(build,'index.html'),'utf8')
@@ -23,6 +24,24 @@ const smoke='sb-runnit-preview-smoke-auth-token'
 const vault=new Map()
 const origin='http://localhost'
 let original
+async function serve(root,route,onFailure){
+  const request=route.request()
+  const url=new URL(request.url())
+  const file=resolve(root,request.isNavigationRequest()?'index.html':'.'+url.pathname)
+  if(!file.startsWith(root+sep)||url.origin!==origin||request.method()!=='GET'){
+    onFailure()
+    return route.abort()
+  }
+  if(!file.endsWith('.js'))return route.fulfill({path:file})
+  // Chromium cannot navigate to an iOS custom scheme. Only adapt
+  // the exact local scheme comparisons in the intercepted JS response.
+  const body=(await readFile(file,'utf8'))
+    .replaceAll('`capacitor:`','`http:`')
+    .replaceAll('`capacitor://localhost`','`http://localhost`')
+    .replaceAll('`capacitor://localhost/`','`http://localhost/`')
+    .replaceAll('`capacitor://localhost/native-sensors`','`http://localhost/native-sensors`')
+  return route.fulfill({contentType:'text/javascript',body})
+}
 const browser=await chromium.launch({executablePath:process.env.STREET_QA_BROWSER||undefined})
 try{
   const ctx=await browser.newContext({viewport:{width:402,height:874},serviceWorkers:'block',reducedMotion:'no-preference'})
@@ -69,24 +88,7 @@ try{
     let errors=0
     page.on('pageerror',()=>errors++)
     await page.routeWebSocket('**/*',s=>{errors++;s.close()})
-    await page.route('**/*',async route=>{
-      const request=route.request()
-      const url=new URL(request.url())
-      const file=resolve(root,request.isNavigationRequest()?'index.html':'.'+url.pathname)
-      if(!file.startsWith(root+sep)||url.origin!==origin||request.method()!=='GET'){
-        errors++
-        return route.abort()
-      }
-      if(!file.endsWith('.js'))return route.fulfill({path:file})
-      // Chromium cannot navigate to an iOS custom scheme. Only adapt
-      // the exact local scheme comparisons in the intercepted JS response.
-      const body=(await readFile(file,'utf8'))
-        .replaceAll('`capacitor:`','`http:`')
-        .replaceAll('`capacitor://localhost`','`http://localhost`')
-        .replaceAll('`capacitor://localhost/`','`http://localhost/`')
-        .replaceAll('`capacitor://localhost/native-sensors`','`http://localhost/native-sensors`')
-      return route.fulfill({contentType:'text/javascript',body})
-    })
+    await page.route('**/*',route=>serve(root,route,()=>{errors++}))
     const done=Promise.withResolvers()
     let pendingStart=Promise.withResolvers()
     let holdSensors=false, completeNextRead=false
@@ -497,5 +499,6 @@ try{
     await page.close()
   }
   assert.deepEqual([...vault.keys()],[proof])
+  await checkRelogin({ctx,root:resolve(regular),out,vault,key,proof,original,ghostKey,savedGhost,origin,serve})
   await ctx.close()
 }finally{await browser.close()}

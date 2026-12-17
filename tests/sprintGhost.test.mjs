@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { advanceLiveGpsSprint, createGpsSprint, syntheticPoint } from '../src/lib/sprintGps.ts';
 import { primeGpsSprint } from '../src/lib/gpsField.ts';
-import { recordedSprint, sprintDeltaSeconds, keepSprintGhost, getSprintGhost, sameSprintGhost, replayOpponent, ghostKey, removeAccountGhost } from '../src/lib/sprintGhost.ts';
+import { confirmedDuelReplay, recordedSprint, sprintDeltaSeconds, keepSprintGhost, getSprintGhost, sameSprintGhost, replayOpponent, ghostKey, removeAccountGhost } from '../src/lib/sprintGhost.ts';
 
 function finish(distance) {
   const start = 100000;
@@ -124,6 +124,33 @@ test('an explicit location failure survives recovery without retaining any parti
     replay.locationError(code===1?2:1);
     replay.observe(state,1);
     assert.deepEqual(JSON.parse(JSON.stringify(replay)),{result:null,issue});
+  }
+});
+
+test('an own result unlocks only the matching live trace and keeps it through the final result read',()=>{
+  const {state,trace}=finish(60);
+  const run=recordedSprint(state,trace);
+  assert.equal(confirmedDuelReplay('matched',60,undefined,run),undefined);
+  assert.equal(confirmedDuelReplay('completed',60,undefined,run),undefined);
+  const waiting=confirmedDuelReplay('matched',60,run.timeMs,run);
+  assert.equal(waiting,run);
+  const reading=confirmedDuelReplay('completed',60,undefined,run,waiting);
+  assert.equal(reading,run);
+  assert.equal(confirmedDuelReplay('completed',60,run.timeMs,run,reading),run);
+  assert.equal(confirmedDuelReplay('completed',60,undefined,structuredClone(run),waiting),undefined);
+  assert.equal(confirmedDuelReplay('matched',60,undefined,run,waiting),undefined);
+});
+
+test('a time alone, a mismatch, lost access or an aborted race cannot retain a personal replay',()=>{
+  const {state,trace}=finish(60);
+  const run=recordedSprint(state,trace);
+  for(const status of ['matched','completed']){
+    assert.equal(confirmedDuelReplay(status,60,run.timeMs,null,run),undefined);
+    assert.equal(confirmedDuelReplay(status,60,run.timeMs+1,run,run),undefined);
+    assert.equal(confirmedDuelReplay(status,100,run.timeMs,run,run),undefined);
+  }
+  for(const status of ['loading','abandoned','unavailable','unexpected']){
+    assert.equal(confirmedDuelReplay(status,60,run.timeMs,run,run),undefined);
   }
 });
 
