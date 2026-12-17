@@ -156,3 +156,43 @@
   font-size:1.25em;
   font-variant-numeric:tabular-nums;
 }
+
+/* Account controls keep the same order with a hardware keyboard or touch. */
+.rp-account-audio {
+  border-radius:17px;border:1px solid #8cc9ee;background:#04284e;
+  color:#edfbff;box-shadow:inset 0 1px 5px #8cd8ff54;
+}
+.rp-account-audio summary {
+  display:flex;align-items:center;gap:9px;min-height:46px;padding:7px 12px;
+  list-style:none;cursor:pointer;background:var(--aero-glass);border-radius:16px;
+  font:750 .94rem/1.2 var(--aero-font);
+}
+.rp-account-audio summary::-webkit-details-marker {display:none}
+.rp-account-audio summary:focus-visible {outline:3px solid var(--aero-lime);outline-offset:2px}
+.rp-account-audio summary svg {flex:none;color:#b9f4ff}
+.rp-account-audio summary svg:last-child {margin-left:auto}
+.rp-account-audio[open] summary svg:last-child {transform:rotate(180deg)}
+.rp-account-audio .rp-modal-form {padding:4px 12px 12px}
+.rp-login-card {
+  display:grid;grid-template-columns:clamp(62px,19vw,84px) 1fr;gap:12px;align-items:center;
+  text-align:left;padding-block:2px 12px;overflow-wrap:anywhere;
+}
+.rp-login-portrait {
+  aspect-ratio:1;border:1px solid #baf5ff;border-radius:22px 10px;overflow:hidden;
+  box-shadow:var(--aero-rim);background:radial-gradient(ellipse at 76% 32%,#8bfdff,#06659f 55%,#032548);
+}
+.rp-login-portrait svg {display:block;width:100%;height:100%}
+.rp-hub[data-account] .rp-modal :is(.rp-login-card,.rp-login-email) p {
+  margin:0;color:#a6eaff;font:800 .73rem/1.35 var(--aero-font);
+  text-transform:uppercase;letter-spacing:.07em;
+}
+.rp-login-card h2 {margin:3px 0;color:white;font:italic 900 1.3rem/1.12 var(--aero-font)}
+.rp-login-card small,.rp-login-email small {display:block;color:#c9e6f4;font:550 .77rem/1.38 var(--aero-font)}
+.rp-login-email {
+  display:flex;align-items:flex-start;gap:9px;border-top:1px solid #94d8ff47;
+  padding-top:12px;text-align:left;color:#b9f4ff;
+}
+.rp-login-email svg {flex:none}
+.rp-login-email strong {display:block;color:#fff;overflow-wrap:anywhere;font-size:.9rem;line-height:1.4}
+.rp-login-email small {display:flex;align-items:center;gap:5px;margin-top:5px;color:#93ffd6}
+.rp-login-email small[data-unconfirmed] {color:#ffe598}

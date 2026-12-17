@@ -91,12 +91,12 @@ function Drafts({id, editing, owner, sessionSignal, training, beginAccountMutati
       try {
         let rows: DraftCourse[] = [];
         if (id !== null && !local) {
-          const saved = await getPrivateCourse(supabase, owner, id, signal);
+          const saved = await getPrivateCourse(supabase, owner, sessionSignal, id, signal);
           if (saved) rows = [saved];
         } else if (editing) {
-          await checkPrivateCourses(supabase, owner, signal);
+          await checkPrivateCourses(supabase, owner, sessionSignal, signal);
         } else {
-          rows = await listPrivateCourses(supabase, owner, signal);
+          rows = await listPrivateCourses(supabase, owner, sessionSignal, signal);
         }
         if (signal.aborted) return;
         setRemote(rows);
@@ -119,9 +119,10 @@ function Drafts({id, editing, owner, sessionSignal, training, beginAccountMutati
     setError('');
     try {
       if (local) deleteDraft(sessionSignal, course.id);
-      else await deletePrivateCourse(supabase, owner, course.id, request.signal);
+      else await deletePrivateCourse(supabase, owner, sessionSignal, course.id, request.signal);
+      if (request.signal.aborted || sessionSignal.aborted) return;
       clearRouteHistory(sessionSignal,course.id);
-      if (!request.signal.aborted) navigate('/routes', {replace:true});
+      navigate('/routes', {replace:true});
     } catch {
       if (request.signal.aborted) return;
       deletion.current = undefined;

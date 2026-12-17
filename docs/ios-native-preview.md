@@ -115,3 +115,11 @@ The startup check now supersedes the stage 9 welcome marker. The signed build pa
 ## V361 · TestFlight upload retries
 
 A workflow rerun keeps the original build number. The dispatch validator and the signed archive job therefore require the first run attempt for an upload. Rehearsals without upload can still be repeated. If Apple’s response was unclear, check processing and the existing build in App Store Connect. If another upload is needed, start a new approved dispatch from the verified develop commit and check its new build number. Retain the current tester assignments until the replacement has been processed and verified. The current internal diagnostic path does not authorize external distribution.
+
+## V368 · Offline-Prüfung der Webinhalte für Geräte
+
+`node scripts/qa-device-web.mjs` baut den regulären Einstieg vorübergehend mit Testtexten und der Oberfläche zur Kontoanfrage. Das Skript verlangt einen Checkout ohne lokale Vite-Konfiguration. Der Build übernimmt nur den Suchpfad für Programme und die expliziten Testwerte. Das Ziel bleibt `runnit-preview.invalid`. Der Simulatorstart und die experimentelle Streckenfreigabe sind ausgeschaltet. Es entsteht keine Vercel-Identität. Nach der Prüfung der Dateien wird das temporäre Verzeichnis entfernt.
+
+Die Browserprobe für die Wiederherstellung der Anmeldung startet diese Prüfung mit einem separaten Chromium-Kontext. Anfragen werden lokal beantwortet oder verworfen. Die Probe prüft drei öffentliche Seiten und die Statusabfrage nach einer mehrdeutigen Antwort auf eine einzelne synthetische Löschanfrage. Der eingegebene Bestätigungstext darf nach dem Fehler nicht mehr im Formular stehen.
+
+Die Aktivierung in der regulären iOS-Pipeline bleibt unverändert. Dieses Verfahren erzeugt weder ein natives Archiv noch eine Bestätigung über eine ausgeführte Kontolöschung. Vor einer externen Freigabe bleiben die [Betriebsprüfung](account-deletion-release-gate.md), geprüfte Rechtstexte, Gerätetests und die Apple-Prüfung erforderlich.

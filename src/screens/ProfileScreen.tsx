@@ -6,7 +6,7 @@ import { pendingConsentWrite, privacyReturn, withConsentWrite } from '../lib/ran
 import '../street/ui/aero.css';
 import '../styles/rankingPrivacy.css';
 import {
-  Activity, ArrowLeft, Copy, Dna,
+  Activity, ArrowLeft, ChevronDown, Copy, Dna, Headphones,
   Dumbbell, Footprints, Gauge,
   Pencil, Settings, ShieldCheck, Shirt,
   Target, Trophy, UserRound, Zap,
@@ -521,7 +521,7 @@ function ProfileHub({ auth }: { auth: UseSupabaseUserReturn }) {
         onKeyDown={event => {
           if (event.key !== 'Tab' || event.defaultPrevented) return;
           const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(
-            'a[href],button,input,textarea,select,[tabindex]'
+            'a[href],button,input,textarea,select,summary,[tabindex]'
           )).filter(el => el.tabIndex >= 0 && !el.matches(':disabled') && el.getClientRects().length);
           const first = controls[0];
           const last = controls[controls.length - 1];
@@ -540,7 +540,10 @@ function ProfileHub({ auth }: { auth: UseSupabaseUserReturn }) {
             <button type="button" className="rp-modal-save rp-account-privacy" onClick={() => open('privacy')}>
               <ShieldCheck size={17} /> RANGLISTEN-DATENSCHUTZ
             </button>}
-          {pane === 'account' && <AudioSettings />}
+          {pane === 'account' && <details className="rp-account-audio">
+            <summary><Headphones aria-hidden="true" size={20} />Musik &amp; Rennsignale<ChevronDown aria-hidden="true" size={20} /></summary>
+            <AudioSettings />
+          </details>}
           {pane === 'account' && (user ?
             <AccountDetailsPanel user={user} updateDisplayName={updateDisplayName}
               changePassword={changePassword} signOut={signOut} /> :

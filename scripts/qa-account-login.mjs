@@ -558,4 +558,10 @@ try {
     assert.deepEqual(errors,[])
     console.log(mode,'password, signup, guest, OTP, session restore and safe return ok')
   }
+  // The PR login job also exercises the gated account request in its
+  // own disposable, fully intercepted build. Never modify the preview.
+  if(retryOnly){
+    const {checkAccountRequest}=await import('./qa-device-web.mjs')
+    await checkAccountRequest(browser,output,session)
+  }
 } finally { await browser.close() }

@@ -46,9 +46,30 @@ async function inspectLoginChange(page){
       return r.top>=0 && r.bottom<=innerHeight && [r.top+5,r.bottom-5].every(y=>
         el.contains(document.elementFromPoint(r.left+r.width/2,y)))
     }),'Privacy unavailable without scrolling at '+width)
+    await modal.locator('.rp-login-portrait svg[data-view=portrait]').waitFor()
+    assert.equal(await modal.locator('.rp-login-email small').count(),0,'No verification status without an address')
+    const audio=modal.locator('.rp-account-audio summary')
+    const effects=modal.getByRole('slider',{name:'Rennsignale'})
+    assert.equal(await effects.isVisible(),false)
+    const rename=modal.getByRole('button',{name:'Anzeigenamen bearbeiten'})
+    assert.ok(await rename.evaluate(el=>{
+      const r=el.getBoundingClientRect()
+      return r.bottom<=innerHeight && el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+    }),'Nickname control should be reachable before scrolling at '+width)
     await captureGhost(page,'account-privacy-'+width)
     await page.keyboard.press('Tab')
     assert.ok(await entry.evaluate(el=>document.activeElement===el))
+    await page.keyboard.press('Tab')
+    assert.ok(await audio.evaluate(el=>document.activeElement===el))
+    await page.keyboard.press('Enter')
+    await effects.waitFor()
+    const value=await effects.inputValue()
+    await captureGhost(page,'account-sound-'+width)
+    await audio.click()
+    await effects.waitFor({state:'hidden'})
+    await audio.click()
+    assert.equal(await effects.inputValue(),value)
+    await audio.click()
     await entry.click()
     await page.getByRole('dialog',{name:/Privatsphäre/i}).waitFor()
     await page.waitForFunction(()=>document.querySelector('dialog input[type=checkbox]:enabled'))
@@ -65,7 +86,8 @@ async function inspectLoginChange(page){
     const claims={sub:owner.user.id,session_id:'20000000-0000-4000-8000-00000000000'+n,iat:1}
     const access_token='header.'+Buffer.from(JSON.stringify(claims)).toString('base64url')+'.fixture'
     owner.access_token=access_token
-    owner.user={...owner.user,user_metadata:{display_name:label}}
+    owner.user={...owner.user,user_metadata:{display_name:label},email:'synthetic-runner-at-the-finish-line@fixture.invalid',
+      email_confirmed_at:'2026-02-01T10:00:00Z'}
     await page.evaluate(([key,event,session])=>{
       localStorage.setItem(key,JSON.stringify(session))
       const channel=new BroadcastChannel(key)
@@ -78,7 +100,11 @@ async function inspectLoginChange(page){
   assert.equal(await input.inputValue(),'fixture-draft')
   await notifyLogin('SIGNED_IN',3,'NeonReturn')
   await modal.waitFor({state:'hidden'})
+  await page.setViewportSize({width:320,height:568})
   await trigger.click()
+  await modal.getByText('E-Mail-Adresse bestätigt',{exact:true}).waitFor()
+  assert.ok(await modal.locator('.rp-login-email').evaluate(el=>el.scrollWidth<=el.clientWidth+1))
+  await captureGhost(page,'account-email-320')
   await edit.click()
   assert.equal(await input.inputValue(),'')
 }

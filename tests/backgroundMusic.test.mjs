@@ -47,7 +47,7 @@ test('profile gear opens sound settings and music slider is visible only when en
   const profile=read('src/screens/ProfileScreen.tsx');
   const settings=read('src/components/ui/AudioSettings.tsx');
   assert.match(profile,/onClick=\{\(\) => open\('account'\)\} aria-label="Kontoeinstellungen öffnen"/);
-  assert.match(profile,/pane === 'account' && <AudioSettings \/>/);
+  assert.match(profile,/pane === 'account' && <details className="rp-account-audio">\s*<summary>[^\n]+<\/summary>\s*<AudioSettings \/>\s*<\/details>/);
   assert.match(settings,/checked=\{music.enabled\}/);
   assert.match(settings,/music.enabled && <label>Musiklautstärke/);
   assert.match(settings,/step="1" value=\{Math.round\(music.volume \* 100\)\}/);

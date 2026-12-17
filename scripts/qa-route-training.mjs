@@ -42,6 +42,23 @@ try {
     page.setDefaultTimeout(7500)
     const errors = [], checks = []
     let reads = 0, attempt, generation=8, documents=0
+    // Each navigation gets exactly one fresh identity check before its
+    // private GET. Keep those separate from admission after explicit start.
+    let pendingRead
+    const verifiedReads=[]
+    function expectPrivate(kind) {
+      assert.equal(pendingRead,undefined,'Unfinished private course read')
+      pendingRead={kind,verified:false}
+    }
+    function privateReply(route,kind) {
+      if(pendingRead?.kind!==kind || !pendingRead.verified) {
+        errors.push('Private course read without its own login verification')
+        return route.abort()
+      }
+      verifiedReads.push(kind)
+      pendingRead=undefined
+      return route.fulfill({json:[course]})
+    }
     const profileReads=[]
     const attempts=[]
     const claimGate=Promise.withResolvers()
@@ -88,14 +105,15 @@ try {
               return route.fulfill({json:[]})
             }
             if(history && path==='/rest/v1/private_courses' && !query.has('id') && query.get('limit')==='100')
-              return route.fulfill({json:[course]})
+              return privateReply(route,'directory')
           }
           if (path==='/rest/v1/private_courses' && query.get('id')==='eq.'+id && query.get('user_id')==='eq.'+owner) {
             reads++
-            return route.fulfill({json:[course]})
+            return privateReply(route,'detail')
           }
           if (path==='/auth/v1/user') {
-            checks.push('identity')
+            if(pendingRead && !pendingRead.verified) pendingRead.verified=true
+            else checks.push('identity')
             return route.fulfill({json:session.user})
           }
           if (path==='/rest/v1/duels' && query.get('select')==='id' && query.get('limit')==='1' &&
@@ -266,6 +284,7 @@ try {
     }
     async function detail(){
       const before=reads
+      expectPrivate('detail')
       await back.click()
       await page.waitForURL(origin+'/routes?id='+id)
       await page.getByRole('heading',{name:course.name,exact:true}).waitFor()
@@ -275,6 +294,7 @@ try {
     }
     async function training(){
       const before=reads
+      expectPrivate('detail')
       await train.click()
       await page.waitForURL(origin+'/routes?run='+id)
       await phase('idle')
@@ -349,9 +369,13 @@ try {
       await verifyProfile(earned)
       if(earned){
         await shots('history-explorer-profile',pin)
+        expectPrivate('directory')
         await profile.locator('.st-shortcuts a[href="/routes"]').click()
         const detailReads=reads
-        await page.locator('.rt-course[href="/routes?id='+id+'"]').click()
+        const entry=page.locator('.rt-course[href="/routes?id='+id+'"]')
+        await entry.waitFor()
+        expectPrivate('detail')
+        await entry.click()
         await train.waitFor()
         assert.ok(reads>detailReads)
         await erase.waitFor()
@@ -364,6 +388,7 @@ try {
       assert.deepEqual(errors,[])
     }
 
+    expectPrivate('detail')
     await page.goto(origin+'/routes?run='+id)
     await phase('idle')
     assert.ok(reads>0)
@@ -570,6 +595,10 @@ try {
     assert.equal(await page.locator('.rt-history').count(),0)
     assert.equal(await page.locator('.rt-times em').textContent(),'Noch keine Zeit')
     if(completes)await explorer(false)
+    assert.equal(pendingRead,undefined)
+    assert.deepEqual(verifiedReads,history
+      ? ['detail','detail','detail','detail','directory','detail','detail','detail']
+      : ['detail','detail'])
     assert.deepEqual(errors,[])
     await page.close()
     console.log(scenario,'ok')

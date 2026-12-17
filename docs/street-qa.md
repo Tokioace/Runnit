@@ -1263,3 +1263,11 @@ V366 `291f33b8` mit sechs erfolgreichen Prüfungen und beiden geschlossenen Code
 - Alle sieben Aktionen für geteilte Strecken berücksichtigen die Anmeldung der geöffneten Ansicht und den Abbruch der jeweiligen Aktion. Die SDK-Prüfung mit synthetischen Konten trennt einen regulären Tokenwechsel von der erneuten Anmeldung desselben Nutzers.
 - [Kurze Bewegungskontrollen](ghost-native-acceptance.md#v367--zu-kurze-kontrollen) mit fehlender Auswertung zählen nicht als fehlerfreie Messung.
 - Die neue [Paarprüfung](duel-replay.md#prüfung-vor-der-beta) ergab in RUNNIT-BETA zweimal `missing-signature`. Nur Metadaten gelesen. Kein Funktionsaufruf auf Anwendungsdaten, keine Migration. In der Testdatenbank sollen bestehende Ergebnisse lesbar bleiben, der historische Lauf keine fremde Spur liefern und eine abgelaufene Anmeldung keinen Replay-Status erhalten. Alle Änderungen am Testbestand werden zurückgerollt.
+
+- Für `fc43ef5c5b679c577471c3349bf751d2c4fa1745` bestanden alle sechs GitHub-Prüfungen einschließlich der [Browserprobe](https://github.com/Tokioace/Runnit/actions/runs/50067749417). [Standort vorher und nachher](review/v367-standort.webp) mit 320 und 390 Pixeln. Die künstliche Küste gehört nur zur Offline-Prüfung.
+
+## V368 · Profil und private Strecken
+
+- Die Kontoansicht verwendet das zum gespeicherten Outfit gehörende Porträt. Ohne hinterlegte E-Mail-Adresse entfällt die widersprüchliche Warnung über eine fehlende Bestätigung. Musik und Rennsignale lassen sich im Kontodialog aufklappen. Die Browserprobe prüft die Tastaturreihenfolge und den Wert nach erneutem Öffnen.
+- Der gemeinsame Streckenzugriff prüft die beim Öffnen verwendete Anmeldung und trennt deren Lebensdauer von der gerade sichtbaren Ansicht. Private Listen, Details, Änderungen und Rücklesen verwenden diesen Schutz ebenfalls. Die Trainingsprobe zählt die zusätzlichen Identitätsprüfungen für den Streckenabruf getrennt von der Startfreigabe.
+- [Temporärer Webbuild für die Geräteprüfung](ios-native-preview.md#v368--offline-prüfung-der-webinhalte-für-geräte) mit langen Testtexten und bewusst verlorener Antwort auf die Kontoanfrage. Keine Änderung der Freigabeschalter.
