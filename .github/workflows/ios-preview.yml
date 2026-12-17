@@ -343,28 +343,8 @@ jobs:
           apps=("$checked/Payload/"*.app)
           [[ ${#apps[@]} -eq 1 && -d "${apps[0]}" ]]
           app="${apps[0]}"
-          codesign --verify --deep --strict "$app"
-          codesign -d --entitlements :- "$app" > "$checked/entitlements.plist"
-          security cms -D -i "$app/embedded.mobileprovision" > "$checked/profile.plist"
-          python3 - "$app" "$checked" <<'PY'
-          import os, plistlib, runpy, sys
-          from pathlib import Path
-          app, checked = map(Path, sys.argv[1:])
-          team = os.environ["APPLE_TEAM_ID"]
-          def load(path):
-              return plistlib.loads(path.read_bytes())
-          info = load(app / "Info.plist")
-          ent = load(checked / "entitlements.plist")
-          profile = load(checked / "profile.plist")
-          previous = os.environ["PREVIOUS_APP_ID"]
-          if not previous and os.environ["UPLOAD_TESTFLIGHT"] == "false":
-              print("::warning::Export rehearsal only. Keychain continuity with 951 is unverified.")
-              previous = ent.get("application-identifier")
-          verify_access = runpy.run_path("verify-ios-project.py")["verify_signed_access"]
-          verify_access(info, ent, profile, team, previous)
-          PY
-          # Apply the same asset/config/privacy integrity checks as the simulator
-          # to the actual signed export, not just its prepared input or archive.
+          # Verify the IPA's main signer against its distribution profile, the
+          # independent 951 Keychain identity, the build receipt and all assets.
           python3 verify-ios-project.py --verify-signed-app "$app" "$GITHUB_RUN_NUMBER"
           printf 'Signed candidate source: %s run=%s attempt=%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT"
           echo "Internal mixed-data beta: ${{ inputs.internal_beta }}"

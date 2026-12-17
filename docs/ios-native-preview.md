@@ -166,3 +166,9 @@ python3 -B scripts/verify-ios-project.py --verify-951 "$APP_951" "${APPLE_TEAM_I
 ```
 
 Bei fehlendem Original oder fehlgeschlagener Prüfung den Wert offenlassen. Ein positives Ergebnis belegt die Eigenschaften der vorgelegten Datei. Ob genau diese Datei hochgeladen wurde, ob TestFlight sie noch anbietet und ob die Sitzung auf dem Gerät erhalten bleibt, ist separat zu belegen. Die automatisierten Tests verwenden synthetische Plists und simulierte Werkzeugantworten.
+
+## V412 · Signatur des TestFlight-Exports
+
+Die bisherige Prüfung des neuen Exports kontrollierte die signierte App-Kennung, das Team und die Keychain-Gruppen. Den Abgleich des tatsächlichen Apple-Verteilungszertifikats mit dem eingebetteten Profil führte nur die lokale Prüfung von 951 aus. Jetzt prüft derselbe Code beide entpackten Apps. Er validiert alle Architekturen und eingebetteten Komponenten. Nur die Haupt-App muss die Kennung `app.runnit.ios` und ein im iOS-Verteilungsprofil aufgeführtes Apple-Distribution-Zertifikat des erwarteten Teams tragen. Das Profil muss TestFlight unterstützen.
+
+Vor dem Upload verlangt `--verify-signed-app` zwingend die unabhängig bestätigte Kennung von 951. Nur ein ausdrücklich ausgewählter Probelauf ohne Upload darf bei fehlendem Altbeleg mit Warnung fortfahren. Ein widersprüchlicher Beleg sperrt auch den Probelauf. Buildnummer, Version, Workflow-Commit und gebündelte Webdateien bleiben separat geprüft. Der signierte Schritt läuft weiterhin ausschließlich bei manueller Anforderung auf develop. Die Linux-Tests simulieren die Antworten der macOS-Werkzeuge. Ein realer Zertifikatsabgleich und die Geräteabnahme bleiben offen.

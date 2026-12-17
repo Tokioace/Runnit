@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V410 · Die neuen Körper für alle Outfits · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V412 · Prüfung des signierten Exports · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V410
+## Aktueller Prüfstand V412
+
+Der [Signaturabgleich](ios-native-preview.md#v412--signatur-des-testflight-exports) gilt auch für das neue IPA vor dem Upload. Die schreibgeschützte Katalogprüfung von RUNNIT-BETA am 17. Dezember fand weiterhin weder `runnit_sprint_capability()` noch `duel_replay`. Keine Änderung am Server.
+
+[V411](https://github.com/Tokioace/Runnit/commit/2a7e662dc159d32c2821ccf32e22f77b96d50bcb) bestand alle sechs Prüfungen. Im [Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/50179989631) stimmten die RCB2-Körper und Looks von Zak und Zoe im Creator, beim Start, bei 30 m und nach Wiederherstellung des Grafikkontexts überein. Beide Perspektiven des synthetischen 1v1 zeigten bei 5,25 s denselben Vorsprung von 4,8 m. Beim Wechsel der Stadionfigur blieben 1,44 s erhalten. [iOS 1.1 (1192)](https://github.com/Tokioace/Runnit/actions/runs/50179989520) wurde ausschließlich vorbereitet.
+
+## V410
 
 Die [Körperwahl im Profil](street-studio.md#v410) gilt auch für individuelle Kleidung. V408 und V409 konnten denselben alten Körper an mehreren Stellen zeigen. Der [Vergleich](street-qa.md#v410) muss deshalb zusätzlich die tatsächlich gezeichneten Modelldaten verifizieren.
 

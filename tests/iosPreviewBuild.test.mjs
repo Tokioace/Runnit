@@ -529,10 +529,15 @@ test('upload requires an independent 951 identity before macOS and checks the si
  assert.ok(prepare.includes(binding)&&archive.includes(binding));
  assert.match(prepare,/if: github.event_name == 'workflow_dispatch' && inputs.upload_testflight\s+env:\s+PREVIOUS_APP_ID:/);
  assert.ok(prepare.indexOf(binding)<prepare.indexOf('run: npm ci'));
- assert.match(archive,/if not previous and os.environ\["UPLOAD_TESTFLIGHT"\] == "false":\s+print\([^\n]+\)\s+previous = ent.get\("application-identifier"\)/);
- const order=['codesign --verify','security cms -D','previous = os.environ["PREVIOUS_APP_ID"]',
-  'runpy.run_path("verify-ios-project.py")["verify_signed_access"]',
-  'verify_access(info, ent, profile, team, previous)','--verify-signed-app','xcrun altool --upload-app'];
+ assert.ok(archive.includes('UPLOAD_TESTFLIGHT: ${{ inputs.upload_testflight }}'));
+ assert.ok(archive.includes('APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}'));
+ const verifier=read('scripts/verify-ios-project.py');
+ const cli=verifier.slice(verifier.indexOf('if __name__ == "__main__"'));
+ const check=cli.indexOf('verify_candidate_signature(product, sys.argv[3])');
+ assert.ok(check>0&&check<cli.indexOf('signed_build_identity(product, sys.argv[3])'));
+ const order=['ditto -x -k "${ipas[0]}"','app="${apps[0]}"',
+  'python3 verify-ios-project.py --verify-signed-app "$app" "$GITHUB_RUN_NUMBER"',
+  'xcrun altool --upload-app --type ios --file "${ipas[0]}"'];
  let last=-1;
  for(const step of order){
   const next=archive.indexOf(step);

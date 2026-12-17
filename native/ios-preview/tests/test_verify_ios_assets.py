@@ -319,6 +319,56 @@ class HistoricalExportTest(unittest.TestCase):
                      'certificate leaf = H"a9993e364706816aba3e25717850c26c9cd0d89d"'):
             self.assertIn(part, requirement)
 
+    def candidate(self, **overrides):
+        self.info.update(CFBundleShortVersionString="1.1", CFBundleVersion="1002")
+        self.write_info()
+        env = {"UPLOAD_TESTFLIGHT": "true", "APPLE_TEAM_ID": self.team, "PREVIOUS_APP_ID": self.app_id}
+        with patch.dict(verifier.os.environ, {**env, **overrides}, clear=True):
+            verifier.verify_candidate_signature(self.app, "1002")
+
+    def test_candidate_requires_apple_distribution_signer_from_its_own_profile(self):
+        self.profile["DeveloperCertificates"].append(b"second certificate")
+        self.candidate()
+        self.assertEqual(len(self.calls), 4)
+        self.assertIn("--deep", self.calls[0])
+        self.assertIn("--all-architectures", self.calls[-1])
+        self.assertNotIn("--deep", self.calls[-1])
+        requirement = self.calls[-1][-2]
+        self.assertIn('certificate leaf = H"a9993e364706816aba3e25717850c26c9cd0d89d" or certificate leaf = H"', requirement)
+        self.assertIn('entitlement[application-identifier] = "' + self.app_id + '"', requirement)
+        self.assertEqual(self.stdout.getvalue(), "")
+
+    def test_candidate_rejects_unrelated_or_incomplete_distribution_profiles(self):
+        for source, field, value in (
+                (self.profile, "Platform", ["macOS"]), (self.profile, "DeveloperCertificates", []),
+                (self.profile, "DeveloperCertificates", [b"abc", b""]),
+                (self.profile["Entitlements"], "beta-reports-active", False),
+                (self.profile["Entitlements"], "com.apple.developer.team-identifier", "OTHER00001"),
+                (self.info, "CFBundleSupportedPlatforms", ["iPhoneSimulator"]),
+                (self.info, "CFBundlePackageType", "FMWK")):
+            with self.subTest(field=field), patch.dict(source, {field: value}), self.assertRaises(ValueError):
+                self.candidate()
+
+    def test_candidate_fails_closed_when_signer_is_not_in_profile(self):
+        self.fail_step = 4
+        with self.assertRaisesRegex(ValueError, "signer and profile match failed") as failure:
+            self.candidate()
+        for private in (self.team, self.app_id, str(self.app), "certificate leaf"):
+            self.assertNotIn(private, str(failure.exception))
+        self.assertEqual(self.stdout.getvalue(), "")
+
+    def test_candidate_upload_never_infers_historical_identifier(self):
+        for env in ({"PREVIOUS_APP_ID": ""}, {"PREVIOUS_APP_ID": "ALTID00001.app.runnit.ios"},
+                    {"UPLOAD_TESTFLIGHT": ""}, {"UPLOAD_TESTFLIGHT": "FALSE"},
+                    {"PREVIOUS_APP_ID": "ALTID00001.app.runnit.ios", "UPLOAD_TESTFLIGHT": "false"}):
+            with self.subTest(fields=list(env)), self.assertRaises(ValueError):
+                self.candidate(**env)
+        self.assertEqual(self.stdout.getvalue(), "")
+        self.calls.clear()
+        self.candidate(PREVIOUS_APP_ID="", UPLOAD_TESTFLIGHT="false")
+        self.assertIn("Keychain continuity with 951 is unverified", self.stdout.getvalue())
+        self.assertEqual(len(self.calls), 4)
+
     def test_only_explicit_output_discloses_the_confirmed_identifier(self):
         self.reject("--show")
         self.reject("--show-identifier", "extra")

@@ -332,7 +332,7 @@ def verify_signed_access(info, ent, profile, team, previous_app_id):
             or not (previous_app_id in grants or prefix + ".*" in grants)):
         raise ValueError("Profile does not authorize the signed Keychain group")
 
-def _read_951_tool(label, *command):
+def _read_signing_tool(label, *command):
     # Keep certificate details, identifiers and local paths out of diagnostics.
     try:
         return subprocess.run(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
@@ -340,22 +340,22 @@ def _read_951_tool(label, *command):
     except (OSError, subprocess.SubprocessError):
         raise ValueError(label + " failed") from None
 
-def _read_951_plist(data):
+def _read_signing_plist(data):
     try:
         value = plistlib.loads(data)
     except Exception:
         # XML and binary decoders raise different errors, including errors
         # that repeat offending data. Never forward their raw messages.
-        raise ValueError("Invalid 951 signing metadata") from None
+        raise ValueError("Invalid signing metadata") from None
     if not isinstance(value, dict):
-        raise ValueError("Invalid 951 signing metadata")
+        raise ValueError("Invalid signing metadata")
     return value
 
-def verify_951_app(app: Path, team: str):
-    """Inspect an original signed export locally, independent of the current build."""
+def _verify_distribution_app(app: Path, team: str, version: str, build: str, previous_app_id):
+    """Bind the actual main signer to the profile in the extracted IPA."""
     if sys.platform != "darwin":
-        raise ValueError("The original export must be checked on macOS")
-    if not re.fullmatch(r"[A-Z0-9]{10}", team):
+        raise ValueError("The signed export must be checked on macOS")
+    if not isinstance(team, str) or not re.fullmatch(r"[A-Z0-9]{10}", team):
         raise ValueError("Expected the independently confirmed Apple team")
     app = app.absolute()
     info_path = app / "Info.plist"
@@ -364,17 +364,17 @@ def verify_951_app(app: Path, team: str):
             or any(p.is_symlink() or not p.is_file() for p in (info_path, mobile))):
         raise ValueError("Expected an extracted signed iPhone app with an embedded profile")
     verify = ("/usr/bin/codesign", "--verify", "--strict", "--all-architectures")
-    _read_951_tool("Bundle signature check", *verify, "--deep", str(app))
-    info = _read_951_plist(info_path.read_bytes())
-    if (info.get("CFBundleShortVersionString") != "1.0" or info.get("CFBundleVersion") != "951"
+    _read_signing_tool("Bundle signature check", *verify, "--deep", str(app))
+    info = _read_signing_plist(info_path.read_bytes())
+    if (info.get("CFBundleShortVersionString") != version or info.get("CFBundleVersion") != build
             or info.get("CFBundlePackageType") != "APPL" or info.get("CFBundleSupportedPlatforms") != ["iPhoneOS"]):
-        raise ValueError("Expected the original iPhone release 1.0 (951)")
-    ent = _read_951_plist(_read_951_tool("Reading signed entitlements", "/usr/bin/codesign",
+        raise ValueError("Expected the selected iPhone release")
+    ent = _read_signing_plist(_read_signing_tool("Reading signed entitlements", "/usr/bin/codesign",
                                         "--display", "--entitlements", "-", str(app)))
-    profile = _read_951_plist(_read_951_tool("Decoding distribution profile", "/usr/bin/security",
+    profile = _read_signing_plist(_read_signing_tool("Decoding distribution profile", "/usr/bin/security",
                                             "cms", "-D", "-i", str(mobile)))
     app_id = ent.get("application-identifier")
-    verify_signed_access(info, ent, profile, team, app_id)
+    verify_signed_access(info, ent, profile, team, app_id if previous_app_id is None else previous_app_id)
     allowed = profile["Entitlements"]
     platforms = profile.get("Platform")
     certs = profile.get("DeveloperCertificates")
@@ -394,8 +394,25 @@ def verify_951_app(app: Path, team: str):
                    ' and certificate leaf[field.1.2.840.113635.100.6.1.4] exists'
                    f' and certificate leaf[subject.OU] = "{team}"'
                    f' and entitlement[application-identifier] = "{app_id}" and ({signers})')
-    _read_951_tool("Apple distribution signer and profile match", *verify, "-R=" + requirement, str(app))
+    _read_signing_tool("Apple distribution signer and profile match", *verify, "-R=" + requirement, str(app))
     return app_id
+
+def verify_951_app(app: Path, team: str):
+    """Inspect an original signed export locally, independent of the current build."""
+    return _verify_distribution_app(app, team, "1.0", "951", None)
+
+def verify_candidate_signature(app: Path, expected_build: str):
+    check_build_number(expected_build)
+    upload = os.getenv("UPLOAD_TESTFLIGHT")
+    previous = os.getenv("PREVIOUS_APP_ID")
+    if upload not in ("true", "false"):
+        raise ValueError("Missing or invalid TestFlight upload selection")
+    if not previous:
+        if upload != "false":
+            raise ValueError("Missing independently confirmed 951 App ID")
+        print("::warning::Export rehearsal only. Keychain continuity with 951 is unverified.")
+        previous = None
+    _verify_distribution_app(app, os.getenv("APPLE_TEAM_ID"), MARKETING_VERSION, expected_build, previous)
 
 def check_951_cli(args):
     if len(args) not in (2, 3) or (len(args) == 3 and args[2] != "--show-identifier"):
@@ -471,6 +488,13 @@ if __name__ == "__main__":
     elif sys.argv[1:] == ["--verify-built-app"] or (len(sys.argv) == 4 and sys.argv[1] == "--verify-signed-app"):
         signed = sys.argv[1] == "--verify-signed-app"
         product = Path(sys.argv[2]) if signed else ROOT / "derived/Build/Products/Debug-iphonesimulator/App.app"
+        if signed:
+            try:
+                verify_candidate_signature(product, sys.argv[3])
+            except ValueError as error:
+                raise SystemExit(str(error)) from None
+            except OSError:
+                raise SystemExit("Could not read the exported iPhone app") from None
         validate()
         verify_prepared_build_inputs(json.loads(MANIFEST.read_text()), hashes())
         validate_compiled_app(ROOT / "www", product, ROOT / "capacitor.config.json", APP / "capacitor.config.json")
