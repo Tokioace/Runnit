@@ -8,6 +8,7 @@ import { createRequire } from 'node:module'
 import { resolve, sep } from 'node:path'
 import { lengthOf } from '../src/street/geometry.ts'
 import { MAX_LIVE_FIX_AGE_MS } from '../src/lib/sprintGps.ts'
+import { inspectRouteStorageRetry } from './qa-route-storage-retry.mjs'
 
 const { chromium } = createRequire(import.meta.url)(process.env.STREET_QA_PLAYWRIGHT || 'playwright')
 const [dist, output] = process.argv.slice(2)
@@ -32,6 +33,7 @@ const preflight = ['identity','duel','identity']
 const sent = action => req => req.url()===slotUrl && req.method()==='POST' && req.postDataJSON().p_action===action
 const browser = await chromium.launch({executablePath:process.env.STREET_QA_BROWSER})
 try {
+  await inspectRouteStorageRetry(browser,root,output,{session,origin,backend})
   for (const scenario of ['finish','duel','missing-slot','claim-denied','renew-denied','expired-slot','lost','cancel','background','history']) {
     const history=scenario==='history'
     const completes=history || scenario==='finish'

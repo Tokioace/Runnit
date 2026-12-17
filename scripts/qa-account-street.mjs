@@ -165,6 +165,70 @@ async function inspectGhostMenu(menu,seed){
   await dialog.waitFor({state:'hidden'})
   await menu.getByText('Solo für Ghost starten').waitFor()
   assert.equal(await open.count(),0)
+  await inspectGhostRemoval(menu,seed,mine,foreign,trace)
+}
+
+async function inspectGhostRemoval(menu,seed,mine,foreign,trace){
+  console.log('Checking local-only Ghost removal')
+  const remove=menu.getByRole('button',{name:'Lokalen Ghost entfernen',exact:true})
+  const modal=menu.getByRole('dialog',{name:'Ghost von diesem Gerät entfernen?',exact:true})
+  const cancel=modal.getByRole('button',{name:'Abbrechen',exact:true})
+  const confirm=modal.getByRole('button',{name:'Ghost entfernen',exact:true})
+  const short=JSON.stringify({timeMs:8000,points:[0,1,2,3,4].map(i=>({ms:i*2000,m:i*12.5}))})
+  const untouched={[foreign]:trace,[mine.replace(':account:',':street:')]:trace,
+    [mine.replace(/:60$/,':50')]:short,[foreign.replace(/:60$/,':50')]:short}
+  const keys=[mine,...Object.keys(untouched)]
+  const snapshot=()=>menu.evaluate(keys=>Object.fromEntries(keys.map(k=>[k,localStorage.getItem(k)])),keys)
+  const original={[mine]:trace,...untouched}
+  await seed.evaluate(rows=>Object.entries(rows).forEach(([k,v])=>localStorage.setItem(k,v)),original)
+  await remove.waitFor()
+  const begin=async()=>{
+    await remove.tap()
+    await cancel.and(menu.locator(':focus')).waitFor()
+    assert.ok(await modal.evaluate(el=>el.matches(':modal')&&el.scrollWidth<=el.clientWidth+1))
+  }
+  const writes=[]
+  const observe=req=>{
+    const url=new URL(req.url())
+    if(url.pathname.startsWith('/api/')||url.origin!==origin&&req.method()!=='GET')writes.push(url.pathname)
+  }
+  menu.on('request',observe)
+  try{
+    await menu.setViewportSize({width:320,height:568})
+    await begin()
+    await captureGhost(menu,'ghost-remove')
+    await cancel.tap()
+    await remove.and(menu.locator(':focus')).waitFor()
+    await begin()
+    await menu.keyboard.press('Escape')
+    await modal.waitFor({state:'hidden'})
+    assert.deepEqual(await snapshot(),original)
+    // Keep the finish time identical. A pending removal must not follow
+    // a replaced reference even if no storage event reached this page.
+    for(const [writer,m] of [[seed,13],[menu,14]]){
+      const replacement=JSON.parse(trace)
+      replacement.points[1].m=m
+      const changed=JSON.stringify(replacement)
+      await begin()
+      await writer.evaluate(([k,v])=>localStorage.setItem(k,v),[mine,changed])
+      if(writer===menu)await confirm.tap()
+      await modal.waitFor({state:'hidden'})
+      assert.deepEqual(await snapshot(),{...original,[mine]:changed})
+    }
+    await begin()
+    await confirm.tap()
+    await menu.getByText('Lokaler Ghost entfernt. Deine Rekorde bleiben erhalten.',{exact:true}).waitFor()
+    await menu.getByText('Solo für Ghost starten').waitFor()
+    assert.equal(await remove.count(),0)
+    assert.deepEqual(await snapshot(),{...original,[mine]:null})
+    assert.equal(await menu.evaluate(()=>window.gpsRequests),0)
+    assert.deepEqual(writes,[])
+  }finally{menu.off('request',observe)}
+  await menu.reload()
+  await menu.getByText('Solo für Ghost starten').waitFor()
+  assert.equal(await remove.count(),0)
+  assert.deepEqual(await snapshot(),{...original,[mine]:null})
+  await seed.evaluate(keys=>keys.forEach(k=>localStorage.removeItem(k)),keys)
 }
 
 // Accept the measurement summary only. Coordinates, traces and extra

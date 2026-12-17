@@ -100,6 +100,24 @@ export function keepSprintGhost(userId: string, distance: number, run: SprintGho
   } catch { return false; }
 }
 
+// Only the account reference shown when confirmation opened. A replacement
+// can have the same finish time but different intermediate observations.
+export function removeAccountGhost(owner:string,distance:SprintDistance,session:AbortSignal,pinned:SprintOpponent|null) {
+  const expected=replayOpponent(owner,distance,session,pinned);
+  if (!expected) return 'changed';
+  const key=ghostKey(owner,distance,'account');
+  try {
+    const raw=localStorage.getItem(key);
+    if (!raw || !sameSprintGhost(expected,localGhost(distance,JSON.parse(raw),'account'))) return 'changed';
+    // Storage events can arrive late. Re-read immediately before removing
+    // and never retry a removal if another page has written a new run.
+    if (localStorage.getItem(key)!==raw || session.aborted) return 'changed';
+    localStorage.removeItem(key);
+    const after=localStorage.getItem(key);
+    return after===null?'removed':after===raw?'failed':'changed';
+  } catch { return 'failed'; }
+}
+
 /** Compare at the runner's latest *fix time*. Callback latency must not
  * count as a deficit. Positive means the runner is behind the first split. */
 export function sprintDeltaSeconds(ghost: SprintGhost, live: GpsSprintState, elapsedMs: number): number | null {

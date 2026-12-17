@@ -19,6 +19,7 @@ type EditorProps = {
   saveLocal:(name:string,points:Point[],parent?:string)=>{id:string}
   saveRoute?:(draft:{name:string;points:Point[];public:boolean;parent?:string},signal:AbortSignal)=>Promise<{id:string}>
   accountStorage?:'loading' | 'ready' | 'unavailable' | 'failed'
+  retryStorage?:()=>void
   allowPublic?:boolean
   allowStart?:boolean
   preloadMap?:boolean
@@ -26,7 +27,7 @@ type EditorProps = {
 
 // The host supplies account persistence. Without it only a temporary,
 // account-scoped draft can be saved. Remount for each owner and course.
-export default function RouteEditor({course,userId,sessionSignal,saveLocal,saveRoute,accountStorage,allowPublic,allowStart,preloadMap}:EditorProps){
+export default function RouteEditor({course,userId,sessionSignal,saveLocal,saveRoute,accountStorage,retryStorage,allowPublic,allowStart,preloadMap}:EditorProps){
   const [expired,expire]=useState(false)
   const [draft,move]=useState<Point[]>(course?.points||[])
   const [manual,draw]=useState(!!course)
@@ -173,7 +174,11 @@ export default function RouteEditor({course,userId,sessionSignal,saveLocal,saveR
           {allowPublic&&<button aria-pressed={visibility==='public'} disabled={busy} onClick={()=>{share('public');warn('')}}><Globe size={17}/>Öffentlich</button>}
         </div>}
         {accountStorage==='loading'&&<p role="status">Privater Speicher wird geprüft …</p>}
-        {accountStorage==='failed'&&<p role="alert">Privater Speicher nicht erreichbar. Lokales Zeichnen bleibt möglich.</p>}
+        {accountStorage==='failed'&&<>
+          <p role="alert">Privater Speicher nicht erreichbar. Dein Entwurf bleibt in diesem Tab.</p>
+          {retryStorage&&<button type="button" className="aero-button" disabled={busy}
+            onClick={retryStorage}><RotateCcw size={17} aria-hidden/>Speicher erneut prüfen</button>}
+        </>}
         {visibility==='public'?<p role="alert">Alle sehen den genauen Verlauf inklusive Start und Ziel. Vermeide private Adressen. Frühere Versionen bleiben bestehen.</p>:
          visibility==='device'?<p>{allowStart?'Beim Schließen des Tabs verfallen Strecke und Zeiten.':'Nur im Arbeitsspeicher. Beim Neuladen oder Abmelden geht der Entwurf verloren.'}</p>:
          accountStorage?<p>Name und genauer Verlauf werden privat in deinem RUNNIT-Konto gespeichert.</p>:

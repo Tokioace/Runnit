@@ -100,7 +100,8 @@ test('closing before deferred preparation dispatch never starts native sensors',
 test('new preparation waits for retired outstanding read',async()=>{
  let starts=0;let resolve;
  const armed={runId:'a',status:'running',elapsedMs:100,sprint:{targetM:50,invalid:false,finishMs:null}};
- const owner=createGhostNativePreparation({start:async()=>{starts++;return {runId:'a'};},arm:async()=>armed,read:()=>new Promise(r=>{resolve=r}),stop:async()=>{}});
+ const owner=createGhostNativePreparation({start:async()=>{starts++;return {runId:'a'};},arm:async()=>armed,
+  read:()=>new Promise(r=>{resolve=r}),stop:async runId=>({runId,status:'stopped'})});
  await owner.prepare();await owner.arm(50);
  const pending=owner.read();owner.close();
  await Promise.resolve();await Promise.resolve();await Promise.resolve();
@@ -111,7 +112,8 @@ test('new preparation waits for retired outstanding read',async()=>{
 
 test('retired GO request blocks new preparation until settled',async()=>{
  let starts=0;let resolve;
- const owner=createGhostNativePreparation({start:async()=>({runId:String(++starts)}),arm:()=>new Promise(r=>{resolve=r}),stop:async()=>{}});
+ const owner=createGhostNativePreparation({start:async()=>({runId:String(++starts)}),arm:()=>new Promise(r=>{resolve=r}),
+  stop:async runId=>({runId,status:'stopped'})});
  await owner.prepare();
  const pending=owner.arm(60);
  owner.close();
@@ -121,6 +123,111 @@ test('retired GO request blocks new preparation until settled',async()=>{
  resolve({runId:'1',status:'running',sprint:{targetM:60,invalid:false,finishMs:null}});
  assert.equal(await pending,null);
  assert.equal((await owner.prepare()).runId,'2');
+});
+
+test('a lost arm reply expires without releasing an outstanding stop or disturbing the next GO',async t=>{
+ t.mock.timers.enable({apis:['setTimeout']});
+ for(const target of [50,60,100])for(const retire of [false,true]){
+  const started={runId:'old',status:'running',elapsedMs:100};
+  const armed={...started,elapsedMs:500,sprint:{targetM:target,startOffsetMs:500,invalid:false,finishMs:null}};
+  const next={...armed,runId:'next'};
+  const calls=[];
+  let starts=0,resolveArm,rejectArm,resolveStop;
+  const owner=createGhostNativePreparation({
+   start:async()=>({...started,runId:++starts===1?'old':'next'}),
+   arm:(id,m)=>{
+    calls.push(['arm',id,m]);
+    return id==='old'?new Promise((resolve,reject)=>{resolveArm=resolve;rejectArm=reject;}):Promise.resolve(next);
+   },
+   stop:(id,discard)=>{calls.push(['stop',id,discard]);return new Promise(r=>{resolveStop=r;});},
+  },()=>1000);
+  await owner.prepare();
+  const pending=owner.arm(target,950);
+  const terminal=retire?owner.finish():null;
+  t.mock.timers.tick(14999);
+  assert.equal(await owner.prepare(),null);
+  t.mock.timers.tick(1);
+  assert.equal(await pending,null);
+  assert.equal(owner.current(),null);
+  assert.equal(owner.armTiming(),null);
+  assert.deepEqual(calls,[['arm','old',target],['stop','old',true]]);
+  t.mock.timers.tick(30000);
+  assert.equal(await owner.prepare(),null);
+  assert.equal(starts,1);
+  if(terminal)assert.equal(terminal.pending,true);
+  resolveStop({...armed,status:'stopped'});
+  if(terminal)assert.equal(await terminal.settled,null);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal((await owner.prepare()).runId,'next');
+  assert.equal(await owner.arm(target,980),next);
+  if(retire)rejectArm(Error('retired bridge'));else resolveArm(armed);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(owner.current(),next);
+  assert.deepEqual(owner.armTiming(),{earliest_offset_ms:20,latest_offset_ms:20});
+  if(terminal)assert.equal(terminal.report,null);
+  assert.deepEqual(calls,[['arm','old',target],['stop','old',true],['arm','next',target]]);
+ }
+});
+
+test('failed arm and unconfirmed stop require a matching terminal stop before another native start',async()=>{
+ const calls=[];
+ let starts=0,stops=0,release;
+ const owner=createGhostNativePreparation({
+  start:async()=>({runId:++starts===1?'old':'next',status:'running',elapsedMs:0}),
+  arm:async()=>{throw Error('arm acknowledgement lost');},
+  stop:async(id,discard)=>{
+   calls.push([id,discard]);
+   switch(++stops){
+    case 1:throw Error('stop acknowledgement lost');
+    case 2:return {runId:'other',status:'stopped'};
+    case 3:return {runId:id,status:'running'};
+    case 4:return new Promise(resolve=>{release=resolve;});
+    default:return {runId:id,status:'completed'};
+   }
+  },
+ });
+ await owner.prepare();
+ assert.equal(await owner.arm(60),null);
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(await owner.prepare(),null);
+ assert.equal(await owner.prepare(),null);
+ const deferred=owner.prepare();
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(starts,1);
+ // A Web GO during cleanup must not start a delayed native probe.
+ assert.equal(await owner.arm(60),null);
+ release({runId:'old',status:'stopped'});
+ assert.equal(await deferred,null);
+ assert.equal(starts,1);
+ assert.equal((await owner.prepare()).runId,'next');
+ assert.deepEqual(calls,Array(4).fill(['old',true]));
+});
+
+test('a failed read after GO cannot release a live probe on a failed or foreign stop',async()=>{
+ const started={runId:'old',status:'running',elapsedMs:100};
+ const armed={...started,elapsedMs:500,sprint:{targetM:60,startOffsetMs:500,invalid:false,finishMs:null}};
+ const ids=[];
+ let starts=0;
+ const owner=createGhostNativePreparation({
+  start:async()=>({...started,runId:++starts===1?'old':'next'}),
+  arm:async()=>armed,
+  read:async()=>{throw Error('read failed');},
+  stop:async(id,discard)=>{
+   ids.push([id,discard]);
+   if(ids.length<=2)throw Error('stop failed');
+   return {...armed,runId:ids.length===3?'foreign':'old',status:'stopped'};
+  },
+ });
+ await owner.prepare();
+ assert.equal(await owner.arm(60),armed);
+ assert.equal(await owner.read(),null);
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(owner.current(),null);
+ assert.equal(await owner.prepare(),null);
+ assert.equal(await owner.prepare(),null);
+ assert.equal(starts,1);
+ assert.equal((await owner.prepare()).runId,'next');
+ assert.deepEqual(ids,Array(4).fill(['old',true]));
 });
 
 test('native arm delay is bounded by monotonic dispatch and response, and retired with ownership',async()=>{

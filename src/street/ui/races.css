@@ -319,6 +319,9 @@ body:has(.sr-search[open]) {overflow:hidden}
 .sr-loc-detail input {accent-color:var(--aero-lime)}
 .sr-loc-detail>.aero-button:enabled {color:#052140;text-shadow:none;background:var(--aero-press)}
 
+.sr-ghost-actions {display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:6px}
+.sr-ghost-actions .sr-ghost-remove {display:grid;place-items:center;min-height:44px;border-radius:15px;color:#dbf7ff}
+.sr-ghost-remove:disabled {opacity:.45}
 .sr-race-setup .sr-ghost-replay {
   display:flex;align-items:center;gap:6px;min-height:44px;padding:4px 6px 4px 10px;
   color:#defaff;background:linear-gradient(105deg,#042447e8,#064672a6);
@@ -333,3 +336,16 @@ body:has(.sr-search[open]) {overflow:hidden}
 }
 .sr-ghost-replay strong svg {color:var(--aero-cyan)}
 .sr-ghost-replay:is(:focus-visible,:hover) {border-color:var(--aero-cyan)}
+.sr-ghost-confirm {
+  margin:auto;width:min(370px,calc(100% - 24px));max-height:calc(100dvh - 24px);
+  padding:18px 14px;overscroll-behavior:contain;border-radius:24px 14px;border:1px solid #9adfff;
+  background:linear-gradient(166deg,#075694,#042151 60%,#001432);color:white;
+  box-shadow:var(--aero-rim),0 12px 38px #000d2e9e;text-align:center;text-wrap:balance;
+}
+.sr-ghost-confirm::backdrop {background:#000f29c9}
+body:has(.sr-ghost-confirm[open]) {overflow:hidden}
+.sr-ghost-confirm h3 {font:italic 850 1.25rem/1.1 var(--aero-font);text-shadow:0 2px 2px #00214e}
+.sr-ghost-confirm b {display:flex;align-items:center;justify-content:center;gap:6px;color:var(--aero-lime);font-size:1.15rem;margin:12px 0 8px}
+.sr-ghost-confirm>div {display:flex;flex-wrap:wrap;gap:7px;margin-top:16px}
+.sr-ghost-confirm button {flex:1 0 auto;min-height:46px;padding:6px 10px;font-size:.9rem;font-weight:750}
+.sr-ghost-confirm button:last-child {color:#ffe5ee;border:1px solid #ffa9c7;border-radius:20px;background:#6c173d}

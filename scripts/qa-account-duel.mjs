@@ -618,6 +618,7 @@ function sharedDuelReplay(duel,results,output){
     else await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true})))
     await page.getByText(/Vergleich pausiert/).waitFor()
     await localOnly(actor)
+    await button(page.locator('.st-result'),'Zur Karte').waitFor()
     suspended.add(actor)
     taken.delete(actor)
   }
@@ -628,6 +629,7 @@ function sharedDuelReplay(duel,results,output){
     if(actor===host)await page.context().setOffline(false)
     else await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})))
     await page.locator(pair).waitFor({timeout:15000})
+    await page.locator('.st-result').getByRole('button',{name:/Revanche/i}).waitFor()
     assert.ok(taken.has(actor)&&!resuming.has(actor))
   }
   async function compare(){
@@ -654,6 +656,7 @@ function sharedDuelReplay(duel,results,output){
     await clients.get(peer).evaluate(()=>window.dispatchEvent(new Event('online')))
     await resume(host)
     await localOnly(peer)
+    assert.ok(await button(clients.get(peer).locator('.st-result'),'Zur Karte').isVisible())
     assert.ok(await clients.get(peer).getByText(/Vergleich pausiert/).isVisible())
     assert.ok(!taken.has(peer))
     await resume(peer)
@@ -673,7 +676,7 @@ function sharedDuelReplay(duel,results,output){
     assert.ok(closed&&runs.size===0)
     opened.clear()
   }
-  return {opened,rpc,join(actor,page){
+  return {opened,suspended,rpc,join(actor,page){
     clients.set(actor,page)
     if(clients.size===2)done.resolve(compare())
     return done.promise
@@ -720,7 +723,7 @@ async function exerciseDuels(browser,root,output) {
       const user={id:actor,user_metadata:{display_name:names[actor]},app_metadata:{provider:'email'},aud:'authenticated'}
       const reads=[]
       const recovery=new Set()
-      // A BFCache return revalidates both the rematch contact and replay.
+      // Both reconnect and BFCache return revalidate the contact and replay.
       // Their two authenticated reads can interleave before either RPC.
       let verified=0
       function requireAuth(){
@@ -889,7 +892,8 @@ async function exerciseDuels(browser,root,output) {
               try{
                 assert.equal(duel.status,'completed')
                 assert.equal(url.search,'')
-                if(shared?.opened.has(actor)&&actor===peer&&path.endsWith('/rival_contacts')){
+                if(shared?.opened.has(actor)&&path.endsWith('/rival_contacts')){
+                  assert.ok(!shared.suspended.has(actor))
                   requireAuth()
                   reads.push('auth')
                 }
@@ -1115,7 +1119,7 @@ async function exerciseDuels(browser,root,output) {
             assert.equal(diagnostic.targetMeters,distance)
             assert.equal(Math.round(diagnostic.durationSeconds*1000),mine)
             assert.doesNotMatch(report.bytes.toString('utf8'),/AeroPilot|NeonRush|latitude|longitude|user_id/i)
-            assert.deepEqual(reads,shared&&actor===peer?['auth','contacts','auth','contacts']:['auth','contacts'])
+            assert.deepEqual(reads,shared?['auth','contacts','auth','contacts']:['auth','contacts'])
             assert.equal(await result.getByRole('button',{name:/Revanche/i}).count(),accepted?1:0)
             assert.equal(await result.getByRole('button',{name:/Zur Karte/i}).count(),accepted?0:1)
             if(accepted){

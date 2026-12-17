@@ -553,14 +553,14 @@ try {
         for(const [width,height] of [[320,504],[568,320],[390,844]]){
           await page.setViewportSize({width,height})
           await saveFrame('coach-locker-'+width)
-          const fits=await closet.evaluate(el=>[...el.querySelectorAll('.kit-inspiration button')].every(node=>{
+          const fits=await closet.evaluate(el=>el.scrollHeight===el.clientHeight&&el.scrollWidth===el.clientWidth&&[...el.querySelectorAll('button')].every(node=>{
             const r=node.getBoundingClientRect()
             return r.width>=43&&r.height>=43&&node.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
           }))
           assert.ok(fits,'Coach previews need a usable target at '+width)
         }
       }
-      await button(name+' anprobieren').click()
+      await button(name+' im Hoodie anprobieren').click()
       await closet.waitFor({state:'hidden'})
       await pressed(label)
       // Open the same stance as the coach card. The normal body and
@@ -692,6 +692,24 @@ try {
     await page.locator('.kit-preview canvas.kit-canvas[data-team="Zak"]').waitFor({state:'visible'})
     await page.waitForFunction(()=>window.teamDraw?.style===0&&window.teamDraw.offset===0)
     assert.ok(isDeepStrictEqual(await locker(),baseline),'Original preview modified storage')
+    // Both shortcuts must select the gallery's original kit, including the
+    // visor. Undo twice to leave the gallery selection and history intact.
+    const checkOriginal=async name=>{
+      await page.locator('.kit-preview canvas.kit-canvas[data-team="'+name+'"]').waitFor({state:'visible'})
+      await page.waitForFunction(name=>window.teamDraw?.name===name&&window.teamDraw.style===0&&window.teamDraw.offset===0,name)
+      await pressed(name==='Zak'?'Mann':'Frau')
+      await pressed(name==='Zak'?'Cyan':'Pink')
+      assert.ok(isDeepStrictEqual(await locker(),baseline),'Team shortcut or undo modified storage')
+    }
+    for(const name of ['Zoe','Zak']){
+      await button('Meine Looks').click()
+      await button(name+' Team-Look anprobieren').click()
+      await checkOriginal(name)
+    }
+    for(const name of ['Zoe','Zak']){
+      await button('Änderung rückgängig machen').click()
+      await checkOriginal(name)
+    }
     for(const [model,name] of ['Zak','Zoe'].entries()){
       const style=model+1,accessory=model+6
       await button('Meine Looks').click()

@@ -35,5 +35,5 @@ export function useLocalGhost(userId:string|undefined,distance:SprintDistance,sc
     refresh()
     return false
   },[userId,distance,scope,session,run,refresh])
-  return {run,verify}
+  return {run,verify,refresh}
 }

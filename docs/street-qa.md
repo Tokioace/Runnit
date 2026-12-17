@@ -1163,3 +1163,28 @@ Die vergrößerte Ansicht und das kleine Replay verwenden pro Bild denselben Ver
 Der Vergleich prüft jeden Messzeitpunkt beider Spuren in der letzten Sekunde. Wenn sich der Abstand zwischendurch vergrößert, die Führung wechselt oder beide gleichauf sind, entfällt der Aufholhinweis. Der Nettogewinn muss mindestens einen Meter betragen. Die geglättete Startbewegung kann den Hinweis zusätzlich unterdrücken, wenn die Figuren zuletzt sichtbar auseinanderlaufen. Die Glättung liefert selbst keine Tempowerte. Gleichauf bedeutet weniger als 0,1 m Abstand im Replay. Für den Zieleinlauf gelten die erfassten Zeiten.
 
 Die isolierte Browserprobe für 60 m simuliert einen späteren Sieger, der erst zurückliegt, nach drei Sekunden Tempo zulegt und überholt. Nach 5,25 s beide Geschwindigkeiten gegen die Rohspuren prüfen und sicherstellen, dass der Zusatz in die linke Spalte passt. Nach 7,60 s muss sich die Führung gedreht haben. Am ersten und letzten Zielzeitpunkt darf kein Aufholhinweis erscheinen. Zusätzlich lokal mit 10.000 synthetischen Paaren bei versetzten Abtastungen geprüft. Startversatz je 0 bis 499 ms, Intervalle 460 bis 540 ms. Keine Geräte- oder GNSS-Messung.
+
+[Beide Perspektiven in Chromium](review/v358-aufholen.webp). In der synthetischen 60-m-Probe bei 5,25 s lag der spätere Sieger mit 24,3 m noch 4,2 m zurück. Beide Ansichten zeigten 9,5 und 5,0 m/s und den Aufholhinweis unter dem höheren Wert. Bei 7,60 s bestätigte die Prüfung die umgekehrte Reihenfolge. Die Werte stammen aus der Probe und sind keine Messung der Ortungsgenauigkeit.
+
+## V359 · Externe Beta und Unterbrechungen
+
+### Bestandsprüfung vom 17.12.2026
+
+RUNNIT-BETA, PostgreSQL 17. Nur Katalogabfragen. Keine Daten aus Profilen, Sitzungen, Meldungen oder Läufen gelesen. Keine Installation oder Änderung. Die tatsächliche Laufumgebung bleibt für die externe Freigabe offen.
+
+| Prüfung | Beobachtung | Auswirkung |
+| --- | --- | --- |
+| [Eingang des Sprint-Upgrades](../db/release-candidates/sprint_slot_input_preflight.sql) | Eine Ergebniszeile, alle 16 Werte wahr. | Der geprüfte Altstand stimmt mit dem Eingang der [Upgrade-Probe](fresh-database-rehearsal.md#legacy-sprint-inventory-and-transition) überein. Die Speicherregel für Ghost-Läufe enthält noch 50, 75 und 100 m. Die neue 60-m-Ablage ist nicht verfügbar. |
+| [Street-Schnittstellen](../db/release-candidates/street_contract_preflight.sql) | Für alle 16 Einträge fehlt die erwartete Signatur. | Private und geteilte Strecken, reserviertes Training, Kontakte, Nachrichten, Crew, Kalender und Meldefunktionen sind gegen diesen Stand nicht vollständig nutzbar. |
+| Zusätzlicher Namensabgleich der vom Client verwendeten Funktionen in `pg_catalog.pg_proc` für `public` | Unter anderem fehlen `duel_server_clock`, `duel_replay`, `street_private_duel` und `get_duel_history_pairs`. | Die getrennten Browser- und SQL-Proben sind keine verbundenen 1v1-Nachweise. Es gilt weiterhin die [Freigabegrenze des Replay-Kandidaten](duel-replay.md). |
+| [Bestehende iOS-Pipeline](../.github/workflows/ios-preview.yml) | Der verbundene signierte Modus für das bekannte Projekt ist auf die interne Beta begrenzt. | Vor externem Test die echte Kontenumgebung, Freigaben, Löschweg und Rechtsinformationen prüfen. Keine Umdeklaration als synthetisches Projekt. Kein neuer Apple-Upload. |
+
+Die 35 lokalen Python-Tests der vier Werkzeuge für Eingang, Sprint-Upgrade, Probelauf und Rivalen bestehen. Das ersetzt weder eine Wiederherstellungsprobe noch die Prüfung des Mischbetriebs. Keine Sammelinstallation der für Wegwerfdatenbanken vorgesehenen SQL-Pakete.
+
+### Prüfungen im regulären Einstieg
+
+- Ghost auf diesem Gerät nach ausdrücklicher Bestätigung entfernen. Bei Abbruch, Escape, Konto- oder Spurwechsel die gespeicherten Werte erhalten. Die Browserprobe ersetzt bei gleicher Endzeit einen Zwischenwert aus demselben und aus einem zweiten Tab. Nach bestätigter Entfernung müssen ein zweites Konto, eine andere Distanz und der Street-Testbereich unverändert sein. Web Storage bietet kein atomisches Vergleichen und Löschen über mehrere Tabs.
+- Native Diagnose bei fehlender Armierungsantwort nach 15 s auslaufen lassen. Ein später Bericht darf den Nachfolger nicht beeinflussen. Bei unbestätigtem Stopp nur den Stopp der alten Kennung nachprüfen. Keine Änderung der Rennwertung oder der U09-Abnahme.
+- Revanche bei Netzverlust und beim Verlassen ausblenden. Bei Rückkehr erst nach neuer Kontaktprüfung anbieten. Kein Abruf bei verfrühtem Online-Ereignis aus einer pausierten Seite.
+- Street Routes nach einem simulierten HTTP 503 erneut prüfen. Name und zweite Fußwegalternative bleiben erhalten. Nur die bewusste Auswahl des privaten Speichers mit anschließendem Speichern darf eine Schreibanfrage auslösen.
+- In „Meine Looks“ führen die Team-Schaltflächen direkt zu Zak und Zoe mit Visier. Hoodie-Varianten und drei Speicherplätze bleiben erhalten. Die Vorschau und zweimaliges Rückgängigmachen dürfen den gespeicherten Look nicht ändern.

@@ -36,13 +36,19 @@ export function createGhostNativePreparation(probe: Probe, monotonicNow = () => 
  let armTiming: NativeArmTiming | null = null;
  let reading = false;
  let arming = false;
+ let unconfirmedStop: string | null = null;
  let pending: Promise<ProbeReport | null> | null = null;
  let active: ProbeReport | null = null;
  let cleanup: Promise<unknown> | null = null;
  const stop = (id: string, discardOrientation = true) => {
   const task = Promise.resolve().then(() => discardOrientation ? probe.stop(id, true) : probe.stop(id)).catch(() => null);
   cleanup = task;
-  void task.then(() => { if (cleanup === task) cleanup = null; });
+  void task.then(report => {
+   if (cleanup !== task) return;
+   cleanup = null;
+   if (unconfirmedStop === id && report?.runId === id &&
+       ['stopped', 'completed', 'interrupted', 'sensor-error'].includes(report.status)) unconfirmedStop = null;
+  });
   return task;
  };
  return {
@@ -52,9 +58,22 @@ export function createGhostNativePreparation(probe: Probe, monotonicNow = () => 
    if (pending || cleanup || reading || arming) return Promise.resolve(null);
    if (active) return Promise.resolve(active);
    const token = generation;
-   const task = Promise.resolve().then(() => token === generation ? probe.start() : null).then(async result => {
+   const task = Promise.resolve().then(async () => {
+    if (token !== generation) return null;
+    // A failed bridge call does not prove that native capture ended.
+    // Retry only the owned run's stop, never an ID from a failed reply.
+    if (unconfirmedStop) {
+     await stop(unconfirmedStop);
+     if (unconfirmedStop || token !== generation) return null;
+    }
+    return probe.start();
+   }).then(async result => {
     if (result === null || typeof result === 'string') return null;
-    if (token !== generation) { await stop(result.runId); return null; }
+    if (token !== generation) {
+     unconfirmedStop = result.runId;
+     await stop(result.runId);
+     return null;
+    }
     active = result;
     return result;
    }).catch(() => null);
@@ -71,7 +90,9 @@ export function createGhostNativePreparation(probe: Probe, monotonicNow = () => 
    arming = true;
    try {
     const sent = monotonicNow();
-    const result = await probe.arm(started.runId, target);
+    // Bound the bridge reply, not the native operation. iOS serializes
+    // arm and stop on the main queue and rejects a retired run ID.
+    const result = await withRequestDeadline(() => probe.arm!(started.runId, target));
     const received = monotonicNow();
     if (token !== generation) return null;
     if (result.runId !== started.runId || result.status !== 'running' ||
@@ -146,6 +167,7 @@ export function createGhostNativePreparation(probe: Probe, monotonicNow = () => 
    generation++;
    const old = active;
    active = null;
+   if (old && (arming || old.status === 'running')) unconfirmedStop = old.runId;
    if (old) void stop(old.runId, discardOrientation);
   },
  };

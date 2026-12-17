@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { advanceLiveGpsSprint, createGpsSprint, syntheticPoint } from '../src/lib/sprintGps.ts';
 import { primeGpsSprint } from '../src/lib/gpsField.ts';
-import { recordedSprint, sprintDeltaSeconds, keepSprintGhost, getSprintGhost, sameSprintGhost, replayOpponent } from '../src/lib/sprintGhost.ts';
+import { recordedSprint, sprintDeltaSeconds, keepSprintGhost, getSprintGhost, sameSprintGhost, replayOpponent, ghostKey, removeAccountGhost } from '../src/lib/sprintGhost.ts';
 
 function finish(distance) {
   const start = 100000;
@@ -204,3 +204,93 @@ test('equal finish times do not identify the same training ghost',()=>{
   shorter.points.splice(2,1);
   assert.equal(sameSprintGhost(run,shorter),false);
 });
+
+function removalFixture(t,distance=60){
+  const {state,trace}=finish(distance)
+  const run=recordedSprint(state,trace)
+  const login=new AbortController()
+  const pinned={owner:'one',distance,session:login.signal,run}
+  const key=ghostKey('one',distance,'account')
+  const local=new Map([[key,JSON.stringify(run)]])
+  const calls=[]
+  const storage={
+    getItem:k=>local.get(k)??null,
+    removeItem:k=>{calls.push(k);local.delete(k)}
+  }
+  const previous=Object.getOwnPropertyDescriptor(globalThis,'localStorage')
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:storage})
+  t.after(()=>{if(previous)Object.defineProperty(globalThis,'localStorage',previous);else delete globalThis.localStorage})
+  const remove=()=>removeAccountGhost('one',distance,login.signal,pinned)
+  return {key,local,calls,storage,login,pinned,remove}
+}
+
+for(const distance of [50,60,100])test('remove just the confirmed account Ghost at '+distance+' m',t=>{
+  const {key,local,calls,remove}=removalFixture(t,distance)
+  for(const untouched of [ghostKey('two',distance,'account'),ghostKey('one',distance,'street'),
+    ghostKey('one',distance===50?60:50,'account'),ghostKey('one',75,'account'),'records']){
+    local.set(untouched,local.get(key))
+  }
+  const expected=new Map(local)
+  expected.delete(key)
+  assert.equal(remove(),'removed')
+  assert.deepEqual(local,expected)
+  assert.equal(remove(),'changed')
+  assert.deepEqual(calls,[key])
+})
+
+test('confirmation cannot transfer to another runner, login, distance or replacement with equal time',t=>{
+  const {pinned,login,local,key,calls,remove}=removalFixture(t)
+  local.set(ghostKey('two',60,'account'),local.get(key))
+  assert.equal(removeAccountGhost('two',60,login.signal,pinned),'changed')
+  assert.equal(removeAccountGhost('one',60,new AbortController().signal,pinned),'changed')
+  assert.equal(removeAccountGhost('one',100,login.signal,pinned),'changed')
+  assert.equal(removeAccountGhost('one',60,login.signal,null),'changed')
+  for(const field of ['m','ms']){
+    const replacement=structuredClone(pinned.run)
+    replacement.points[1][field]++
+    local.set(key,JSON.stringify(replacement))
+    assert.equal(remove(),'changed')
+    assert.deepEqual(getSprintGhost('one',60,'account'),replacement)
+  }
+  local.set(key,JSON.stringify(pinned.run))
+  login.abort()
+  assert.equal(remove(),'changed')
+  assert.deepEqual(calls,[])
+})
+
+test('recheck storage before removal, then never delete a replacement during readback',t=>{
+  const {local,key,calls,storage,pinned,remove}=removalFixture(t)
+  const original=local.get(key)
+  const replacement=structuredClone(pinned.run)
+  replacement.points[2].m++
+  const read=storage.getItem
+  storage.getItem=k=>{
+    const value=read(k)
+    local.set(key,JSON.stringify(replacement))
+    return value
+  }
+  assert.equal(remove(),'changed')
+  assert.deepEqual(calls,[])
+  storage.getItem=read
+  local.set(key,original)
+  storage.removeItem=k=>{calls.push(k);local.set(key,JSON.stringify(replacement))}
+  assert.equal(remove(),'changed')
+  assert.deepEqual(calls,[key])
+  assert.deepEqual(getSprintGhost('one',60,'account'),replacement)
+})
+
+test('unreadable storage, refused writes and silent failures never report successful removal',t=>{
+  const {local,key,storage,remove}=removalFixture(t)
+  const original=local.get(key)
+  local.set(key,'{broken')
+  assert.equal(remove(),'failed')
+  assert.equal(local.get(key),'{broken')
+  local.set(key,original)
+  storage.removeItem=()=>{}
+  assert.equal(remove(),'failed')
+  storage.removeItem=()=>{throw Error('denied')}
+  assert.equal(remove(),'failed')
+  storage.getItem=()=>{throw Error('denied')}
+  assert.equal(remove(),'failed')
+  assert.equal(local.get(key),original)
+})

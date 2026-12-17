@@ -1,0 +1,162 @@
+// Exercise the regular editor after a failed private-storage metadata probe.
+// Only the explicit save may send a draft to the synthetic account.
+import assert from 'node:assert/strict'
+import {writeFile} from 'node:fs/promises'
+import {resolve,sep} from 'node:path'
+import {isDeepStrictEqual} from 'node:util'
+import {lengthOf} from '../src/street/geometry.ts'
+
+export async function inspectRouteStorageRetry(browser,root,output,{session,origin,backend}){
+  const page=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block',reducedMotion:'reduce'})
+  page.setDefaultTimeout(7500)
+  const key='sb-runnit-preview-auth-token'
+  const owner=session.user.id
+  const otherId='10000000-0000-4000-8000-000000000002'
+  const token=Buffer.from(JSON.stringify({sub:otherId,session_id:'20000000-0000-4000-8000-000000000002'})).toString('base64url')
+  const other={...session,access_token:'header.'+token+'.sig',refresh_token:'fixture-2',
+    user:{...session.user,id:otherId,user_metadata:{display_name:'NeonRush'}}}
+  const name='Aero Park'
+  const start=[0,10],end=[.002,10.002]
+  const selected=[start,[0,10.002],end]
+  const errors=[]
+  let probes=0,searches=0,writes=0,reads=0,allowWrite=false,saved
+  const release=Promise.withResolvers()
+  const held=Promise.withResolvers()
+  const button=name=>page.getByRole('button',{name,exact:true})
+  const retry=button('Speicher erneut prüfen')
+  await page.addInitScript(([key,session])=>{
+    if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify(session))
+    Object.defineProperty(navigator,'geolocation',{value:{
+      getCurrentPosition(){throw Error('Unexpected location read')},
+      watchPosition(){throw Error('Unexpected location watch')}
+    }})
+  },[key,session])
+  page.on('pageerror',error=>errors.push(error.message))
+  await page.routeWebSocket('**/*',socket=>socket.close())
+  await page.route('**/*',async route=>{
+    const req=route.request(),url=new URL(req.url()),path=url.pathname,q=url.searchParams
+    const get=req.method()==='GET'
+    if(get&&url.origin===origin&&!path.startsWith('/api/')){
+      const file=resolve(root,req.isNavigationRequest()?'index.html':'.'+path)
+      if(file.startsWith(root+sep))return route.fulfill({path:file}).catch(()=>route.abort())
+    }
+    if(get&&url.origin==='https://routing.openstreetmap.de'&&!req.headers().authorization&&
+        path==='/routed-foot/route/v1/driving/0.000000,10.000000;0.002000,10.002000'){
+      searches++
+      const routes=[[start,end],selected].map((coordinates,i)=>({duration:230+i*100,
+        distance:lengthOf(coordinates),geometry:{type:'LineString',coordinates}}))
+      return route.fulfill({headers:{'access-control-allow-origin':origin},json:{code:'Ok',routes}})
+    }
+    if(get&&url.origin===backend&&req.headers().authorization==='Bearer '+other.access_token){
+      if(path==='/auth/v1/user')return route.fulfill({json:other.user})
+      if(path==='/rest/v1/private_courses'&&q.get('user_id')==='eq.'+otherId&&q.get('select')==='id,user_id'){
+        return route.fulfill({json:[]})
+      }
+    }
+    if(url.origin===backend&&req.headers().authorization==='Bearer '+session.access_token){
+      if(get&&path==='/auth/v1/user')return route.fulfill({json:session.user})
+      if(get&&path==='/rest/v1/private_courses'&&q.get('user_id')==='eq.'+owner){
+        if(q.get('select')==='id,user_id'&&q.get('limit')==='1'&&!q.has('id')){
+          probes++
+          if(probes===1||probes===3)return route.fulfill({status:503,json:{message:'Offline'}})
+          if(probes===4){held.resolve();await release.promise}
+          return route.fulfill({json:[]}).catch(()=>{})
+        }
+        if(saved&&q.get('id')==='eq.'+saved.id){
+          reads++
+          return route.fulfill({json:[saved]})
+        }
+      }
+      if(saved&&req.method()==='POST'&&path==='/rest/v1/rpc/shared_courses'&&
+         isDeepStrictEqual(req.postDataJSON(),{p_action:'mine',p_id:null,p_course:null}))
+        return route.fulfill({status:404,json:{code:'PGRST202',message:'Missing sharing interface'}})
+      if(req.method()==='POST'&&path==='/rest/v1/rpc/save_private_course'){
+        const body=req.postDataJSON()
+        if(++writes===1&&allowWrite&&isDeepStrictEqual(body,{p_user_id:owner,p_name:name,
+          p_id:body.p_id,p_parent_id:null,p_points:selected})){
+          saved={id:body.p_id,user_id:owner,name,points:selected,meters:lengthOf(selected),
+            parent_id:null,created_at:'2026-03-01T10:00:00Z'}
+          return route.fulfill({json:saved.id})
+        }
+      }
+    }
+    errors.push(req.method()+' '+req.resourceType())
+    return route.abort()
+  })
+  async function capture(state){
+    const cdp=await page.context().newCDPSession(page)
+    try{
+      await page.evaluate(async()=>document.fonts.ready)
+      const clip=await page.locator('.rt-summary').evaluate(el=>{
+        const {x,y,width,height}=el.getBoundingClientRect()
+        return {x:x+scrollX,y:y+scrollY,width,height,scale:1}
+      })
+      assert.ok(clip.x>=0&&clip.x+clip.width<=390)
+      for(const quality of [72,51,32,15]){
+        const {data}=await cdp.send('Page.captureScreenshot',{format:'webp',quality,clip,captureBeyondViewport:true})
+        const image=Buffer.from(data,'base64')
+        if(image.length<=18*1024)return await writeFile(resolve(output,'../route-storage-'+state+'.webp'),image)
+      }
+      assert.fail('Editor review image exceeds budget')
+    }finally{await cdp.detach()}
+  }
+  async function edit(){
+    await page.goto(origin+'/routes?create=1')
+    await page.getByText('Lokale Skizze',{exact:true}).waitFor()
+    const manual=page.getByText('Wegpunkt per Koordinaten')
+    await manual.click()
+    for(const [lon,lat] of [start,end]){
+      await page.getByLabel('Breitengrad, Längengrad').fill(lat+', '+lon)
+      await button('Wegpunkt hinzufügen').click()
+    }
+    await manual.click()
+    await button('Schnellsten Fußweg suchen').click()
+    await page.locator('.rt-choices button').nth(1).click()
+    await page.getByLabel('Streckenname').fill(name)
+    await retry.waitFor()
+  }
+  try{
+    await edit()
+    assert.equal(probes,1)
+    assert.equal(await button('Privat').count(),0)
+    await capture('failed')
+    await retry.click()
+    await button('Privat').waitFor()
+    assert.equal(await page.getByLabel('Streckenname').inputValue(),name)
+    assert.equal(await page.locator('.rt-choices button').nth(1).getAttribute('aria-pressed'),'true')
+    assert.equal(await button('Dieser Tab').getAttribute('aria-pressed'),'true')
+    assert.equal(await button('Privat').getAttribute('aria-pressed'),'false')
+    await capture('restored')
+    await button('Privat').click()
+    assert.deepEqual([probes,searches,writes],[2,1,0])
+    allowWrite=true
+    await button('Strecke speichern').click()
+    await page.getByRole('heading',{name,exact:true}).waitFor()
+    assert.equal(page.url(),origin+'/routes?id='+saved.id)
+    assert.ok(reads>=2)
+    // A second probe retires with its editor. Delay its response until
+    // another account has opened a fresh page without the draft.
+    await edit()
+    const pending=page.waitForRequest(req=>req.url().startsWith(backend+'/rest/v1/private_courses?'))
+    await Promise.all([pending,retry.click()])
+    await page.getByText('Privater Speicher wird geprüft …').waitFor()
+    let timer
+    try{
+      await Promise.race([held.promise,new Promise((_,reject)=>{
+        timer=setTimeout(()=>reject(new Error('Retry never reached the private storage probe')),7500)
+      })])
+    }finally{clearTimeout(timer)}
+    assert.equal(probes,4)
+    await page.evaluate(([key,other])=>localStorage.setItem(key,JSON.stringify(other)),[key,other])
+    await Promise.all([page.waitForRequest(req=>req.url().startsWith(backend+'/rest/v1/private_courses?')&&
+      new URL(req.url()).searchParams.get('user_id')==='eq.'+otherId),page.reload()])
+    await page.getByText('Lokale Skizze',{exact:true}).waitFor()
+    release.resolve()
+    assert.equal(await page.locator('.rt-editor').getAttribute('data-step'),'0')
+    assert.equal(await page.evaluate(()=>[localStorage,sessionStorage].some(s=>Object.values(s)
+      .some(value=>String(value).includes('Aero Park')))),false)
+    assert.equal(writes,1)
+    assert.deepEqual(errors,[])
+    console.log('route storage retry ok')
+  }finally{release.resolve();await page.close()}
+}

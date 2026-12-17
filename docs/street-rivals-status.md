@@ -1,12 +1,18 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V358 · Aufholen und Tempo im Sprintvergleich · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V359 · Externe Beta, Speicher und Wiederaufnahme · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V358
+## Aktueller Prüfstand V359
 
-[Aufholen und Tempo](street-qa.md#v358--aufholen-und-tempo). 2.441 Tests in 398 Dateien, TypeScript, beide Web-Builds, 46 iOS-Projektprüfungen und zehn paketierte API-Tests im Prozess bestanden. Die neue Browserprobe mit Aufholen und Führungswechsel steht aus. Die externe Beta setzt die ausstehenden Geräte-, Betriebs- und Apple-Prüfungen voraus.
+[Geprüfter Bestand von RUNNIT-BETA](street-qa.md#v359--externe-beta-und-unterbrechungen). 16 von 16 Voraussetzungen für die Prüfung des alten Sprint-Schemas erfüllt. 0 von 16 Street-Schnittstellen installiert. 60-m-Speicherung, Übernahme von Strecken und Community in den bestehenden Dienst, Betrieb und echte Geräte bleiben vor einer externen Freigabe offen.
+
+Revanche nach Netzwechsel, manueller Speichercheck im Streckeneditor, gezieltes Entfernen des eigenen Ghosts, direkte Team-Looks und Neustart der nativen Diagnose. 2.452 Tests in 399 Dateien, TypeScript, beide Web-Builds, 46 iOS-Projektprüfungen und zehn paketierte API-Tests im Prozess bestanden. Die neue Browserprobe und die kombinierte SQL-Prüfung stehen aus.
+
+### V358
+
+[Aufholen und Tempo](street-qa.md#v358--aufholen-und-tempo). 2.441 Tests in 398 Dateien, TypeScript, beide Web-Builds, 46 iOS-Projektprüfungen und zehn paketierte API-Tests im Prozess bestanden. Sechs erfolgreiche Prüfungen bei `ad345deb`, inklusive [Chromium](https://github.com/Tokioace/Runnit/actions/runs/50028018013) mit [Aufholen und Führungswechsel](review/v358-aufholen.webp). Die externe Beta setzt die ausstehenden Geräte-, Betriebs- und Apple-Prüfungen voraus.
 
 ### V357
 

@@ -2,10 +2,10 @@ import { primeStadium } from './Celebration';
 import { sprintSelection, rememberSprint, sprintMenuDistance } from './sprintSelection';
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { X, ArrowLeft, ChevronRight, ChevronsRight, Crosshair, Ghost, Map as MapIcon, Play, ShieldCheck, MapPin, Route, UserRound, UsersRound, Zap } from 'lucide-react';
+import { X, ArrowLeft, ChevronRight, ChevronsRight, Crosshair, Ghost, Map as MapIcon, Play, ShieldCheck, MapPin, Route, Trash2, UserRound, UsersRound, Zap } from 'lucide-react';
 import { SprintNumber, Wordmark } from './Home';
 import { useLocalGhost } from '../../hooks/useLocalGhost'
-import { sameSprintGhost, type SprintGhost } from '../../lib/sprintGhost'
+import { removeAccountGhost, sameSprintGhost, type SprintGhost, type SprintOpponent } from '../../lib/sprintGhost'
 import { formatRaceTime } from '../../lib/runnerHistory'
 import { streetAuthPulse } from '../sessionPulse';
 import SprintPicker from './SprintPicker';
@@ -204,16 +204,62 @@ function Locations({distance,userId,action,sessionSignal}: {distance:Distance;us
   </section>;
 }
 
-function GhostReplayEntry({run,userId,distance,session,verify}:{
-  run:SprintGhost;userId:string;distance:Distance;session:AbortSignal;verify:()=>boolean
+function GhostReplayEntry({run,userId,distance,session,verify,refresh,hint}:{
+  run:SprintGhost|null;userId:string;distance:Distance;session:AbortSignal;verify:()=>boolean
+  refresh:()=>void;hint:React.ReactNode
 }){
   const trigger=useRef<HTMLButtonElement>(null)
+  const dialog=useRef<HTMLDialogElement>(null)
+  const notice=useRef<HTMLParagraphElement>(null)
+  const pending=useRef<SprintOpponent|null>(null)
+  const away=useRef(false)
+  const [removal,report]=useState<ReturnType<typeof removeAccountGhost>>()
   const [selected,select]=useState<SprintGhost|null>(null)
   const [failed,fail]=useState(false)
   const [Player,loaded]=useState<typeof import('./SprintReplay').default|null>(null)
   // Keep playback when returning to the same trace. A replacement with
   // identical finish time but different splits must retire the old view.
   const current=selected && sameSprintGhost(selected,run) ? selected : null
+  useLayoutEffect(()=>{
+    const dismiss=()=>{
+      pending.current=null
+      dialog.current?.close()
+    }
+    const hide=()=>{away.current=true;dismiss()}
+    const restore=()=>{away.current=false}
+    const changed=()=>{if(document.visibilityState!=='visible')dismiss()}
+    window.addEventListener('pagehide',hide)
+    window.addEventListener('pageshow',restore)
+    document.addEventListener('visibilitychange',changed)
+    session.addEventListener('abort',dismiss)
+    return ()=>{
+      dismiss()
+      window.removeEventListener('pagehide',hide)
+      window.removeEventListener('pageshow',restore)
+      document.removeEventListener('visibilitychange',changed)
+      session.removeEventListener('abort',dismiss)
+    }
+  },[session])
+  useLayoutEffect(()=>{
+    if(pending.current&&!sameSprintGhost(pending.current.run,run)){
+      pending.current=null
+      dialog.current?.close()
+      report('changed')
+    }
+    if(run&&removal==='removed')report(undefined)
+  },[run,removal])
+  useLayoutEffect(()=>{
+    if(removal&&!run)notice.current?.focus({preventScroll:true})
+  },[removal,run])
+  function remove(){
+    const confirmed=pending.current
+    pending.current=null
+    if(!dialog.current?.open)return
+    dialog.current.close()
+    if(!confirmed||away.current||session.aborted||document.visibilityState!=='visible')return
+    report(removeAccountGhost(userId,distance,session,confirmed))
+    refresh()
+  }
   useLayoutEffect(()=>{
     if(!current && selected){
       select(null)
@@ -233,20 +279,50 @@ function GhostReplayEntry({run,userId,distance,session,verify}:{
     return ()=>{active=false}
   },[current,Player,session])
   const loading=!!current&&!Player
+  const message=removal==='failed'?'Entfernen nicht bestätigt. Prüfe den Gerätespeicher.':
+    removal==='changed'?'Ghost hat sich geändert. Bitte prüfe deine Auswahl.':null
+  if(!run)return <p ref={notice} role="status" tabIndex={-1} aria-live="polite"><span>
+    {removal==='removed'?'Lokaler Ghost entfernt. Deine Rekorde bleiben erhalten.':message??hint}
+  </span></p>
   return <>
-    <button ref={trigger} type="button" className="sr-ghost-replay" aria-haspopup="dialog"
-      aria-label={loading?'Laden abbrechen':'Ghost-Replay ansehen'} aria-describedby="ghost-summary"
-      onClick={event=>{
-        if(loading)return select(null)
-        if(!verify())return
-        event.currentTarget.focus({preventScroll:true})
-        fail(false)
-        select(run)
-      }}>
-      <Ghost aria-hidden size={18}/>
-      <span id="ghost-summary">Lokaler Ghost <b>{formatRaceTime(run.timeMs)}</b></span>
-      <strong>{loading?<><X aria-hidden size={15}/>Abbrechen</>:<><Play aria-hidden size={14} fill="currentColor"/>Replay</>}</strong>
-    </button>
+    <div className="sr-ghost-actions">
+      <button ref={trigger} type="button" className="sr-ghost-replay" aria-haspopup="dialog"
+        aria-label={loading?'Laden abbrechen':'Ghost-Replay ansehen'} aria-describedby="ghost-summary"
+        onClick={event=>{
+          if(loading)return select(null)
+          if(!verify())return
+          event.currentTarget.focus({preventScroll:true})
+          fail(false)
+          select(run)
+        }}>
+        <Ghost aria-hidden size={18}/>
+        <span id="ghost-summary">Lokaler Ghost <b>{formatRaceTime(run.timeMs)}</b></span>
+        <strong>{loading?<><X aria-hidden size={15}/>Abbrechen</>:<><Play aria-hidden size={14} fill="currentColor"/>Replay</>}</strong>
+      </button>
+      <button type="button" className="sr-ghost-remove aero-glass" disabled={loading}
+        aria-label="Lokalen Ghost entfernen" aria-describedby="ghost-summary" aria-haspopup="dialog"
+        onClick={event=>{
+          if(away.current||document.visibilityState!=='visible'||!verify())return
+          event.currentTarget.focus({preventScroll:true})
+          fail(false)
+          report(undefined)
+          pending.current={owner:userId,distance,session,run}
+          dialog.current?.showModal()
+        }}>
+        <Trash2 aria-hidden size={19}/>
+      </button>
+    </div>
+    <dialog ref={dialog} className="sr-ghost-confirm" aria-labelledby="ghost-confirm-title"
+      aria-describedby="ghost-confirm-detail" onClose={event=>{if(!event.currentTarget.open)pending.current=null}}>
+      <h3 id="ghost-confirm-title">Ghost von diesem Gerät entfernen?</h3>
+      <p id="ghost-confirm-detail"><b><Ghost size={18} aria-hidden/>{distance} m · {formatRaceTime(run.timeMs)}</b>
+        Deine Rekorde und Statistiken bleiben erhalten. Diese lokale Spur kannst du danach nicht wiederherstellen.</p>
+      <div>
+        <button type="button" className="aero-button" onClick={()=>dialog.current?.close()}>Abbrechen</button>
+        <button type="button" onClick={remove}>Ghost entfernen</button>
+      </div>
+    </dialog>
+    {message&&<p role="alert">{message}</p>}
     {failed&&<p role="status">Replay konnte nicht geladen werden. Bitte erneut versuchen.</p>}
     {current&&Player&&<Player mode="ghost" label="Auf diesem Gerät" userId={userId} distance={distance}
       points={current.points} ms={current.timeMs} onGhostClose={()=>select(null)}/>}
@@ -285,7 +361,7 @@ export function SprintMenu({userId,sessionSignal,preview}:{
   },[distance,mode.id,previewOnly]);
 
   const map = '/map?distance='+distance;
-  const {run,verify} = useLocalGhost(cityMode ? undefined : userId,distance,preview?'street':'account',sessionSignal);
+  const {run,verify,refresh} = useLocalGhost(cityMode ? undefined : userId,distance,preview?'street':'account',sessionSignal);
   const localTime = run?.timeMs;
   const firstSolo = !cityMode && !!userId && mode.id==='ghost' && !localTime;
   const live = mode.id==='live';
@@ -325,9 +401,9 @@ export function SprintMenu({userId,sessionSignal,preview}:{
                 <m.icon size={24} aria-hidden />{m.name}
               </button>)}
             </div>
-            {!preview && !live && userId && sessionSignal && !sessionSignal.aborted && run ?
+            {!preview && !live && userId && sessionSignal && !sessionSignal.aborted ?
               <GhostReplayEntry key={raceSessionKey({id:userId,sessionSignal})+mode.id+distance}
-                userId={userId} session={sessionSignal} distance={distance} run={run} verify={verify}/> :
+                userId={userId} session={sessionSignal} distance={distance} run={run} verify={verify} refresh={refresh} hint={hint}/> :
               <p aria-live="polite"><span>{hint}</span></p>}
             {preview ? preview.actions({...choice,start}) : practiceActions({...choice,start})}
             <p><ShieldCheck size={18} aria-hidden /> {cityMode?'Simulation · Ohne GPS und Wertung':'Prüfe Bahn und Auslauf vor dem Start.'}</p>
