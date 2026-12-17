@@ -22,7 +22,7 @@ export async function captureMapStates(page,origin,capture,factory) {
   await page.addInitScript(position=>{
     if(location.pathname!=='/map')return
     const watches=new Map()
-    let last=0,accuracy='denied'
+    let last=0,accuracy=new URLSearchParams(location.search).get('view')==='list'?4:'denied'
     const send=(ok,fail)=>{
       if(accuracy==='denied')return fail({code:1})
       if(accuracy===null)return
@@ -40,6 +40,7 @@ export async function captureMapStates(page,origin,capture,factory) {
       getCurrentPosition(ok,fail){setTimeout(()=>send(ok,fail),0)}
     }})
     window.qaMapAccuracy=next=>{accuracy=next}
+    window.qaMapWatches=()=>[...watches.keys()]
   },center)
 
   const button=name=>page.getByRole('button',{name,exact:true})
@@ -62,9 +63,14 @@ export async function captureMapStates(page,origin,capture,factory) {
       return document.activeElement===el
     }),false,'The map behind the race list took keyboard focus')
   }
-  const mutations=[]
+  const feed=backend+'/rest/v1/rpc/get_duels_nearby'
+  const own=url=>url.origin===backend && url.pathname==='/rest/v1/duels' &&
+    url.searchParams.get('status')==='eq.open' && url.searchParams.has('host_user_id')
+  const mutations=[],mapRequests=[]
   const guard=req=>{
     const url=new URL(req.url())
+    if(url.hostname.endsWith('.openfreemap.org') || url.pathname.startsWith('/qa/') ||
+      /\/assets\/(ArcadeMapLibreView|maplibre-gl)-[^/]+\.js$/.test(url.pathname))mapRequests.push(url.href)
     if(req.method()==='GET')return
     if(url.origin===origin && url.pathname==='/api/street'){
       const {action,data}=req.postDataJSON()
@@ -76,6 +82,39 @@ export async function captureMapStates(page,origin,capture,factory) {
   }
   page.on('request',guard)
   try {
+    if(!factory){
+      // Enter the list cold. Both account reads and live GPS must work before
+      // any renderer, worker, map style or tile is requested.
+      await Promise.all([
+        page.waitForResponse(r=>r.url()===feed && r.ok()),
+        page.waitForResponse(r=>own(new URL(r.url())) && r.ok()),
+        page.goto(origin+'/map?view=list',{waitUntil:'domcontentloaded'})
+      ])
+      await status('NOCH KEINE RENNEN')
+      assert.equal(await button('LISTE').getAttribute('aria-pressed'),'true')
+      const watches=await page.evaluate(()=>window.qaMapWatches())
+      assert.equal(watches.length,1)
+      assert.equal(await page.locator('.runnit-gl-canvas').count(),0)
+      assert.deepEqual(mapRequests,[],'Cold list loaded map assets')
+
+      await button('Zur Karte').click()
+      await status('GPS ± 4 m')
+      await choose.waitFor()
+      await mapLayers(true)
+      assert.ok(mapRequests.includes(style) && district.buildings>0,'Missing map after list entry')
+      const canvas=await page.locator('.maplibregl-canvas').elementHandle()
+      await button('Zur flachen 2D-Karte wechseln').click()
+      const flat=button('Zur schrägen 3D-Karte wechseln')
+      await flat.waitFor()
+      await button('LISTE').click()
+      await mapLayers(false)
+      await button('KARTE').click()
+      await mapLayers(true)
+      await flat.waitFor()
+      assert.ok(await canvas.evaluate(node=>node===document.querySelector('.maplibregl-canvas')),'Map was recreated')
+      assert.deepEqual(await page.evaluate(()=>window.qaMapWatches()),watches,'List switch restarted GPS')
+    }
+    const {coasts,buildings,tiles}=district
     await page.goto(origin+'/map?distance=60',{waitUntil:'domcontentloaded'})
     await status('GPS nicht verfügbar')
     await button('Standort erneut prüfen').waitFor()
@@ -85,8 +124,8 @@ export async function captureMapStates(page,origin,capture,factory) {
     assert.equal(await choose.count(),0)
     if(!factory){
       const deadline=Date.now()+8000
-      while(!district.coasts && Date.now()<deadline)await page.waitForTimeout(100)
-      assert.ok(district.coasts>0,'Missing synthetic world-view tiles')
+      while(district.coasts===coasts && Date.now()<deadline)await page.waitForTimeout(100)
+      assert.ok(district.coasts>coasts,'Missing synthetic world-view tiles')
       assert.equal(await page.locator('.st-map-preview').getAttribute('href'),'/demo?distance=60&view=stadium')
     }
     await capture('map-missing')
@@ -97,9 +136,9 @@ export async function captureMapStates(page,origin,capture,factory) {
     await page.locator('.runnit-gl-gps[data-warning="weak"]').waitFor()
     // Let the camera and tile requests settle before comparing 3D geometry.
     const deadline=Date.now()+10000
-    while(!district.buildings && Date.now()<deadline)await page.waitForTimeout(100)
+    while(district.buildings===buildings && Date.now()<deadline)await page.waitForTimeout(100)
     await page.waitForTimeout(1000)
-    assert.ok(district.tiles>0 && district.buildings>0,'Missing synthetic building footprints')
+    assert.ok(district.tiles>tiles && district.buildings>buildings,'Missing synthetic building footprints')
     await capture('map-poor')
 
     await fix(4)
@@ -174,10 +213,7 @@ export async function captureMapStates(page,origin,capture,factory) {
       await button('LISTE').click()
       await status('STANDORT FEHLT')
       await button('Zur Karte').click()
-      const feed=backend+'/rest/v1/rpc/get_duels_nearby'
       const unavailable=route=>route.fulfill({status:503,json:{message:'Offline fixture'}})
-      const own=url=>url.origin===backend && url.pathname==='/rest/v1/duels' &&
-        url.searchParams.get('status')==='eq.open' && url.searchParams.has('host_user_id')
       await page.route(feed,unavailable)
       await page.route(own,unavailable)
       await page.evaluate(()=>window.dispatchEvent(new Event('online')))

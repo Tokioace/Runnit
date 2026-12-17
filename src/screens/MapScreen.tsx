@@ -20,7 +20,6 @@ import { createDuelStartLatch, isDuelStartRecoverable } from '../lib/duelStartLa
 import { createDuelWriteGate } from '../lib/duelWriteGate';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import ArcadeMapLibreView from '../components/map/ArcadeMapLibreView';
 import { isOpenEventAvailable } from '../lib/duelExpiry.ts';
 import { Globe2, LocateFixed, LockKeyhole, Play, RefreshCw } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
@@ -951,6 +950,19 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
   const [arcadeMapView, setArcadeMapView] = useState<ArcadeMapView>(() =>
     typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('view') === 'list'
       ? 'list' : 'map');
+  // The account list needs GPS and duel discovery, but no WebGL worker or tiles.
+  // Once opened, keep the same map mounted so list visits preserve its camera.
+  const [ArcadeMapLibreView, setMapRenderer] = useState<typeof import('../components/map/ArcadeMapLibreView').default>();
+  useEffect(() => {
+    if (ArcadeMapLibreView || mapTilesUnavailable || (!street && arcadeMapView === 'list')) return;
+    let active = true;
+    void import('../components/map/ArcadeMapLibreView').then(({ default: View }) => {
+      if (active) setMapRenderer(() => View);
+    }, () => {
+      if (active) setMapTilesUnavailable(true);
+    });
+    return () => { active = false; };
+  }, [ArcadeMapLibreView, arcadeMapView, mapTilesUnavailable]);
   const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
   // Own live lobby is visible even when its map popup is closed or GPS changes.
   const [hostedOpenDuels, setHostedOpenDuels] = useState<HostedOpenDuel[]>([]);
@@ -2695,7 +2707,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
     ? requestedSprint(window.location.search) : null;
   return (
     <div data-street-map={streetRace || undefined} className="runnit-map runnit-map-arcade relative h-[100dvh] w-full max-w-full overflow-hidden bg-[#090b13] text-white">
-      <ArcadeMapLibreView
+      {ArcadeMapLibreView && <ArcadeMapLibreView
         streetMap={streetRace}
         initialCenter={center}
         initialZoom={initialZoom}
@@ -2734,7 +2746,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
         onInvalidHostAt={setRaceNotice}
         onTilesLoaded={() => setMapTilesUnavailable(false)}
         onTilesError={() => setMapTilesUnavailable(true)}
-      />
+      />}
 
       {hotspotTestAvailable && arcadeMapView === 'map' && !hostOpen && (
         <section className={'runnit-hotspot-test-console' + (hotspotLabExpanded ? ' is-expanded' : '')}
@@ -2842,7 +2854,10 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
                 <div role="alert" style={{ bottom: 'calc(130px + env(safe-area-inset-bottom,0px))' }}
                   className="runnit-tile-alert pointer-events-auto absolute inset-x-3 z-[940] mx-auto flex max-w-sm items-center justify-between gap-2 rounded-xl border border-cyan-300/60 bg-[#092c55]/95 px-3 py-1 text-xs text-white shadow-lg">
                   <span>Kartendaten fehlen.</span>
-                  <button type="button" onClick={() => { setMapTilesUnavailable(false); setTileRetryCount(count => count + 1); }}
+                  <button type="button" onClick={() => {
+                    setMapTilesUnavailable(false);
+                    if (ArcadeMapLibreView) setTileRetryCount(count => count + 1);
+                  }}
                     className="min-h-11 px-2 font-bold text-lime-200">Karte neu laden</button>
                 </div>
               )}

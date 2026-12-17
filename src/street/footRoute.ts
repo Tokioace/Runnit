@@ -98,7 +98,10 @@ export async function planWalk(stops:Point[],signal:AbortSignal){
   lastRequest=performance.now()
   let response:Response
   try{
-    response=await fetch(url,{signal,credentials:'omit',cache:'no-store',referrerPolicy:'strict-origin-when-cross-origin'})
+    // The chosen stops are in the URL. Only the provider named in the
+    // editor should receive them, even if its endpoint moves.
+    response=await fetch(url,{signal,credentials:'omit',cache:'no-store',redirect:'error',
+      referrerPolicy:'strict-origin-when-cross-origin'})
   }catch{
     throw Error('Fußwegdienst nicht erreichbar. Erneut versuchen oder manuell planen.')
   }

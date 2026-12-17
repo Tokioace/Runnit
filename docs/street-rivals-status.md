@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V376 · Wochenziel und Zwei-Geräte-Auswertung · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V377 · Duellliste und Bahnsuche · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V376
+## Aktueller Prüfstand V377
+
+[Duellliste und Bahnsuche](street-qa.md#v377--duellliste-und-bahnsuche). Die direkte Liste spart den ersten Kartenabruf. Bei Rückkehr zur Bahnsuche werden überholte Entfernungen und Bestätigungen verworfen. Der Fußwegdienst darf Anfragen mit Koordinaten nicht umleiten. Lokal 2.535 Tests in 403 Dateien, TypeScript, beide Builds, 53 iOS-Projektprüfungen, zehn API-Tests im Prozess und 39 Python-Tests zur Datenbankvorbereitung bestanden. Der [Datenschutzentwurf](legal-release-drafts.md) enthält offene Betreiberfragen. Weder Rechtsfreigabe noch Wechsel der bisherigen Beta.
+
+### V376
 
 [Statistik nach der Rückkehr und passende Coach-Ansagen](street-qa.md#v376--wochenziel-nach-der-rückkehr-und-coach-ansagen). Die lokale Auswertung von zwei Versuchsplänen trennt Reihenfolge, vertauschte Ergebnisse, Gleichstände und Fälle mit Messlücken. Keine echten Gerätemessungen. Lokal 2.535 Tests in 403 Dateien, TypeScript, beide Builds, 53 iOS-Projektprüfungen, zehn API-Tests im Prozess und 39 Python-Tests zur Datenbankvorbereitung bestanden. Die gemischte Beta-Datenbank und die bisherige Beta bleiben unverändert.
 

@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V376
+Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V377
 
 ## Jetzt einsteigen
 
@@ -18,6 +18,7 @@ Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritt
 
 - Vorrang seit 17.12. hat die externe Beta. Die Überarbeitung der Hände ist beendet. Creator und Replay parallel zur Integration weiterentwickeln. Die bisherige interne TestFlight-Diagnose ist keine externe Freigabe.
 - Eine eigene Art Direction prüft den vollständigen Ablauf mit der Referenzmatrix und realen Renderings, schlägt konkrete Verbesserungen vor und setzt die ausgewählten Entwürfe um. Regelmäßig die Übersicht aktualisieren und kleine Bildschirme, Fehlerzustände und Zwischenansichten einschließen.
+- V377 [Duellliste und Bahnsuche](docs/street-qa.md#v377--duellliste-und-bahnsuche). Beim direkten Listeneinstieg GPS und Umkreissuche von der Kartendarstellung trennen. Nach Unterbrechung die Laufbahn erneut vor Ort prüfen. [Datenschutzentwurf](docs/legal-release-drafts.md) vor einer Freigabe mit Betreiber und Diensten abgleichen.
 - V376 [Kontorückkehr bis zum Wochenziel und Coach-Aufnahmen](docs/street-qa.md#v376--wochenziel-nach-der-rückkehr-und-coach-ansagen). [Gerätepaar](docs/duel-two-device-recovery-matrix.md#v376--zielreihenfolge-auf-zwei-geräten-vergleichen) nur mit unabhängig gemessenen Start- und Zielzeiten auswerten. V375 alle sechs Prüfungen grün und CodeQL 133 ohne offenen Thread.
 - V375 [Reaktionstest und Abschnittszeiten](docs/street-qa.md#v375--reaktionstest-und-abschnittszeiten). Beide Zeiten bei 320 und 390 Pixeln vergleichen. CodeQL 133 nach neuer Auswertung prüfen. [Coach-Aufnahmen](docs/street-voices.md) auf Übereinstimmung mit den sichtbaren Hinweisen prüfen.
 - V374 [Erneute Anmeldung nach 951, Wartezeit im 1v1 und Rangliste](docs/street-qa.md#v374--erneut-anmelden-und-auf-den-gegner-warten). Gespeicherten Look, Archiv, lokale Ghost-Zeit und Kontobestzeit getrennt abgleichen. Simulator und Browser ersetzen keine Prüfung mit realer Keychain.

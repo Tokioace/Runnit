@@ -86,11 +86,15 @@ test('long densely sampled route keeps exact endpoints and bends',()=>{
   assert.deepEqual(route.points,primary)
 })
 test('provider failure does not silently substitute the straight line',async t=>{
-  t.mock.method(globalThis,'fetch',async(url,init)=>{
-    assert.equal(init.credentials,'omit')
-    throw new Error('offline')
-  })
-  await assert.rejects(planWalk(stops,new AbortController().signal),/nicht erreichbar/)
+  const send=t.mock.method(globalThis,'fetch',async()=>{throw new Error('offline')})
+  const {signal}=new AbortController()
+  await assert.rejects(planWalk(stops,signal),/nicht erreichbar/)
+  // Assert outside the mock. planWalk translates all transport errors.
+  assert.equal(send.mock.calls.length,1)
+  const [url,init]=send.mock.calls[0].arguments
+  assert.equal(url.href,footURL(stops).href)
+  assert.deepEqual(init,{signal,credentials:'omit',cache:'no-store',redirect:'error',
+    referrerPolicy:'strict-origin-when-cross-origin'})
 })
 test('tab training is isolated by account and removable, keeps only progress for the replay',()=>{
   const storage=new Map()

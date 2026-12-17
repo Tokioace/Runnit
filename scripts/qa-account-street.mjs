@@ -1204,7 +1204,11 @@ try {
   // map and inspection on site are separate from creating the local draft.
   await page.goto(origin+'/races?distance=60&mode=solo')
   await page.evaluate(coords=>{
-    navigator.geolocation.getCurrentPosition=success=>success({coords:{...coords,accuracy:3},timestamp:Date.now()})
+    window.trackFixes=0
+    navigator.geolocation.getCurrentPosition=success=>{
+      window.trackFixes++
+      success({coords:{...coords,accuracy:3},timestamp:Date.now()})
+    }
   },center)
   looking=true
   await page.locator('.sr-loc>button').click()
@@ -1215,6 +1219,37 @@ try {
   assert.equal(queries,1)
   assert.equal(styles,0)
   assert.equal(await draft.count(),0)
+  const searchDialog=page.locator('dialog.sr-search')
+  const retrySearch=searchDialog.getByRole('button',{name:'Erneut suchen',exact:true})
+  const searchCounts=async()=>[await page.evaluate(()=>window.trackFixes),queries,styles,district.tiles]
+  async function resumeSearch(){
+    await retrySearch.waitFor()
+    assert.equal(await detail.count(),0)
+    assert.ok(await searchDialog.evaluate(el=>el.matches(':modal')&&el.contains(document.activeElement)))
+    assert.ok(await retrySearch.evaluate(button=>{
+      const notice=document.getElementById(button.getAttribute('aria-describedby'))
+      const r=button.getBoundingClientRect()
+      return notice?.innerText.includes('OSM Overpass')&&notice.getBoundingClientRect().top>=0&&
+        r.height>=44&&r.bottom<=innerHeight&&button.contains(document.elementFromPoint(r.left+r.width/2,r.top+3))
+    }))
+    await searchDialog.getByRole('status').filter({hasText:'Suche pausiert'}).waitFor()
+  }
+  // A finished search has no active fetch. Its stale distance still
+  // needs to disappear without reading GPS or loading tiles again.
+  const beforeHide=await searchCounts()
+  await load.focus()
+  await page.evaluate(()=>{
+    Object.defineProperty(document,'visibilityState',{configurable:true,value:'hidden'})
+    document.dispatchEvent(new Event('visibilitychange'))
+    delete document.visibilityState
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await resumeSearch()
+  assert.deepEqual(await searchCounts(),beforeHide)
+  await retrySearch.click()
+  await load.waitFor()
+  assert.equal(queries,2)
+  assert.equal(styles,0)
   consent=true
   await load.click()
   await detail.locator('.rt-map[data-map=mapped]').waitFor({timeout:20000})
@@ -1232,6 +1267,30 @@ try {
     assert.ok(await detail.evaluate(el=>el.scrollWidth<=el.clientWidth))
     await page.screenshot({path:resolve(output,'track-confirm-'+width+'.png'),animations:'disabled'})
   }
+  // A page-cache restoration also drops the map and its on-site
+  // confirmation, even when the next search returns the very same way.
+  const beforeRestore=await searchCounts()
+  consent=false
+  await draft.focus()
+  await page.evaluate(()=>{
+    window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}))
+    window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}))
+  })
+  await resumeSearch()
+  await page.setViewportSize({width:320,height:568})
+  await resumeSearch()
+  await captureGhost(page,'track-paused-320')
+  assert.deepEqual(await searchCounts(),beforeRestore)
+  await retrySearch.tap()
+  await load.waitFor()
+  assert.deepEqual(await searchCounts(),[3,3,beforeRestore[2],beforeRestore[3]])
+  assert.equal(await draft.count(),0)
+  consent=true
+  await load.tap()
+  await detail.locator('.rt-map[data-map=mapped]').waitFor({timeout:20000})
+  assert.equal(await detail.getByRole('checkbox').isChecked(),false)
+  assert.ok(await draft.isDisabled())
+  await detail.getByRole('checkbox').check()
   await draft.click()
   await page.waitForURL(/^http:\/\/127\.0\.0\.1:4173\/routes\?id=local-[a-f0-9-]{36}$/)
   await page.getByRole('heading',{name:'60 m · Testoval',exact:true}).waitFor()

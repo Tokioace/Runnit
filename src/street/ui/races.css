@@ -149,6 +149,7 @@
 .sr-search::backdrop {background:#001125ab}
 .sr-search header {position:sticky;top:0;z-index:5;padding:9px 0;margin:0;background:#0a3b63}
 .sr-search header button {width:44px;padding:0}
+.sr-search > p {color:#dcf6ff;font-size:.88rem;text-align:center;text-wrap:balance;padding:4px}
 .sr-search select {margin-top:5px}
 body:has(.sr-search[open]) {overflow:hidden}
 .sr-loc-detail {padding:8px}

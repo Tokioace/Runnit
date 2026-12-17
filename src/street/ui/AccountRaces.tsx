@@ -99,6 +99,7 @@ function TrackDetail({ track, distance, dismiss, userId, action:Action, sessionS
 
 function Locations({distance,userId,action,sessionSignal}: {distance:Distance;userId?:string;action?:TrackAction;sessionSignal?:AbortSignal}) {
   const dialog=useRef<HTMLDialogElement>(null);
+  const closeButton=useRef<HTMLButtonElement>(null);
   const [open,show]=useState(false);
   const [tracks, setTracks] = useState<Track[]>();
   const [selected, select] = useState<number>();
@@ -109,15 +110,19 @@ function Locations({distance,userId,action,sessionSignal}: {distance:Distance;us
   const away = useRef(false);
   const resumeAt = useRef(0);
   useLayoutEffect(() => {
-    // A one-shot GPS callback cannot be cancelled. Retire the entire search,
-    // including any in-flight Overpass request, before accepting another tap.
+    // The distance is relative to the original search fix. Drop completed
+    // results too, including the map permission and the on-site check.
     const retire = () => {
       resumeAt.current = Date.now();
-      if (!request.current) return;
-      request.current.abort();
+      // The separate preview can be saving a track to its test server.
+      if (!request.current && (action || !dialog.current?.open)) return;
+      request.current?.abort();
       request.current = undefined;
+      setTracks(undefined);
+      select(undefined);
       setBusy(false);
-      setError('Suche pausiert. Starte sie bei Bedarf erneut.');
+      setError(previous => previous || 'Suche pausiert. Prüfe deinen Standort erneut.');
+      closeButton.current?.focus({preventScroll:true});
     };
     const visibility = () => {
       if (document.visibilityState !== 'visible') retire();
@@ -142,11 +147,12 @@ function Locations({distance,userId,action,sessionSignal}: {distance:Distance;us
       window.removeEventListener('pageshow',restore);
       window.removeEventListener('storage',account);
     };
-  }, [sessionSignal]);
+  }, [sessionSignal,action]);
   function closeSearch() {
     request.current?.abort();
     request.current = undefined;
     setBusy(false);
+    setTracks(undefined);
     show(false);
     dialog.current?.close();
   }
@@ -155,6 +161,7 @@ function Locations({distance,userId,action,sessionSignal}: {distance:Distance;us
     const controller = request.current = new AbortController();
     setBusy(true);
     if(!dialog.current?.open)dialog.current?.showModal();
+    else closeButton.current?.focus({preventScroll:true});
     show(true);
     setTracks(undefined);
     setError('');
@@ -184,12 +191,13 @@ function Locations({distance,userId,action,sessionSignal}: {distance:Distance;us
       onCancel={closeSearch} onClose={()=>{ if (!dialog.current?.open) closeSearch(); }}>
       <header>
         <h2 className="aero-title" id="sr-search-title"><MapPin aria-hidden/>{distance} m · Laufbahnen</h2>
-        <button type="button" className="aero-button" aria-label="Suche schließen" onClick={closeSearch}><X size={20}/></button>
+        <button ref={closeButton} type="button" className="aero-button" aria-label="Suche schließen" onClick={closeSearch}><X size={20}/></button>
       </header>
       <div role="status">{busy?'Suche Bahnen mit mindestens '+(distance+20)+' m Länge …':error || (tracks && !track ? 'Keine passenden Kartendaten für '+distance+' m. Nutze nur eine dir bekannte freie Bahn.' : '')}</div>
       {busy&&<button className="aero-button" onClick={closeSearch}>Suche abbrechen</button>}
       {!busy&&!track&&<>
-        <button className="aero-button" onClick={search}><Crosshair size={18}/>Erneut suchen</button>
+        <p id="sr-retry-location">Gerundeter Standort geht an OSM Overpass.</p>
+        <button className="aero-button" aria-describedby="sr-retry-location" onClick={search}><Crosshair size={18} aria-hidden/>Erneut suchen</button>
         <Link className="sr-race-alt" to="/routes?create=1"><Route aria-hidden />Eigene Street Route planen<ChevronRight aria-hidden /></Link>
       </>}
     {open && track && <>
