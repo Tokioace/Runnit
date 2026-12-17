@@ -104,15 +104,29 @@ jobs:
           RUNNIT_QA_951_CONTRACT=true node scripts/build-native-preview-web.mjs
           mv dist "$RUNNER_TEMP/legacy-web"
           node scripts/build-native-preview-web.mjs
+      - name: Verify 60 m activation in the regular beta build
+        working-directory: candidate
+        env:
+          STREET_QA_BROWSER: /usr/bin/google-chrome
+          STREET_QA_PLAYWRIGHT: ${{ runner.temp }}/browser/node_modules/playwright-core
+        run: |
+          node scripts/qa-legacy-sprint.mjs "$RUNNER_TEMP/legacy-web" ../screens/legacy
+      - name: Keep synthetic activation screens independently of the race checks
+        if: success() || failure()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: street-activation-review
+          retention-days: 3
+          if-no-files-found: error
+          path: screens/legacy/*.png
       - name: Check the account path and the regular training build
         working-directory: candidate
         env:
           STREET_QA_BROWSER: /usr/bin/google-chrome
           STREET_QA_PLAYWRIGHT: ${{ runner.temp }}/browser/node_modules/playwright-core
         run: |
-          STREET_QA_DUEL_60=1 STREET_QA_ACCOUNT_REPLAY_KIT=1 node scripts/qa-account-duel.mjs dist ../screens/duel
+          RUNNIT_QA_951_CONTRACT=true STREET_QA_DUEL_60=1 STREET_QA_ACCOUNT_REPLAY_KIT=1 node scripts/qa-account-duel.mjs "$RUNNER_TEMP/legacy-web" ../screens/duel
           node scripts/qa-ios-session-upgrade.mjs ../predecessor/dist "$RUNNER_TEMP/upgrade-web" ../screens/account dist
-          node scripts/qa-legacy-sprint.mjs "$RUNNER_TEMP/legacy-web" ../screens/legacy
           STREET_QA_LOGIN_RETRY=1 node scripts/qa-account-login.mjs dist ../screens/login
           node scripts/qa-route-training.mjs dist ../screens/training
           node scripts/qa-account-street.mjs dist ../screens/menus

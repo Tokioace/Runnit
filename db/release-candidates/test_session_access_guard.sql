@@ -97,7 +97,7 @@ SELECT set_config('test.session','10000000-0000-4000-8000-000000000011',true);
 DO $mixed$
 DECLARE
  before_ready timestamptz;
- race uuid:=current_setting('test.mixed')::uuid; result public.duels;
+ race uuid:=current_setting('test.mixed')::uuid; result public.duels; marker text;
 BEGIN
  PERFORM set_config('request.headers','{"x-client-info":"supabase-js-web/legacy"}',true);
  IF EXISTS(SELECT 1 FROM public.duels WHERE id=race) THEN
@@ -127,7 +127,22 @@ BEGIN
   RAISE EXCEPTION 'Repeated Ready moved the scheduled start'; END IF;
  IF NOT EXISTS(SELECT 1 FROM public.duels WHERE id=race AND start_at=result.start_at) THEN
   RAISE EXCEPTION 'Compatible client cannot recover its own start'; END IF;
- PERFORM set_config('request.headers','{}',true);
+ -- During the countdown only a compatible client may reach the core.
+ BEGIN
+  PERFORM public.submit_duel_result(race,9001,p_distance_m=>60);
+  RAISE EXCEPTION 'Early 60 m finish accepted';
+ EXCEPTION WHEN check_violation THEN
+  IF SQLERRM IS DISTINCT FROM 'Duel has not started or is no longer active' THEN RAISE; END IF;
+ END;
+ FOREACH marker IN ARRAY ARRAY['{"x-client-info":"supabase-js-web/legacy"}','{}'] LOOP
+  PERFORM set_config('request.headers',marker,true);
+  BEGIN
+   PERFORM public.submit_duel_result(race,9001,p_distance_m=>50);
+   RAISE EXCEPTION 'Legacy 60 m finish reached the core';
+  EXCEPTION WHEN check_violation THEN
+   IF SQLERRM IS DISTINCT FROM 'Update RUNNIT for 60 m' THEN RAISE; END IF;
+  END;
+ END LOOP;
  IF EXISTS(SELECT 1 FROM public.duels WHERE id=race) THEN
   RAISE EXCEPTION 'Legacy device can auto-start a 60 m duel'; END IF;
  -- An invisible match is still active, so an older client cannot double-book.
@@ -191,6 +206,9 @@ BEGIN
     OR NOT EXISTS(SELECT 1 FROM public.get_duel_results(current_setting('test.completed')::uuid)) THEN
   RAISE EXCEPTION 'valid session denied';
  END IF;
+ PERFORM set_config('request.headers','{}',true);
+ IF (public.submit_duel_result(current_setting('test.completed')::uuid,7000)).time_ms IS DISTINCT FROM 5500 THEN
+  RAISE EXCEPTION 'Retry lost the original host time'; END IF;
  IF (SELECT jsonb_array_length(results) FROM public.get_duel_history_pairs(ARRAY[current_setting('test.completed')::uuid])) IS DISTINCT FROM
     (SELECT count(*)::integer FROM public.get_duel_results(current_setting('test.completed')::uuid)) THEN
   RAISE EXCEPTION 'Valid session history batch mismatch';

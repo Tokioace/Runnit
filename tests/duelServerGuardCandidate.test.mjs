@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const read = p => readFileSync(new URL('../'+p,import.meta.url),'utf8');
@@ -35,17 +36,41 @@ test('staged duel creation grants exclude client-controlled clock and ready stat
 
 const sessionCandidate = read('db/release-candidates/session_access_guard.sql');
 test('session-gated finish delegates to the single private canonical implementation', () => {
-  const wrapper = sessionCandidate.slice(sessionCandidate.indexOf('CREATE OR REPLACE FUNCTION public.submit_duel_result('));
+  const wrapper = sessionCandidate.split('$finish$')[1];
   assert.match(candidate,/CREATE OR REPLACE FUNCTION runnit_private\.submit_duel_result_core\(/);
   assert.match(candidate,/REVOKE ALL ON FUNCTION runnit_private\.submit_duel_result_core\([^\n]+\)\s+FROM PUBLIC, anon, authenticated/);
   assert.match(wrapper,/IF NOT runnit_session_private\.has_live_session\(\) THEN/);
   assert.ok(wrapper.indexOf('has_live_session()') < wrapper.indexOf('RETURN runnit_private.submit_duel_result_core('));
-  assert.doesNotMatch(wrapper,/INSERT INTO public\.duel_results|jsonb_each\(p_metrics_json\)|FOR UPDATE/);
+  assert.doesNotMatch(wrapper,/\b(?:INSERT INTO|UPDATE public\.|DELETE FROM|jsonb_each\()/i);
+  assert.equal(wrapper.split('RETURN runnit_private.submit_duel_result_core(').length,2);
   assert.equal((candidate.match(/INSERT INTO public\.duel_results/g)||[]).length,1);
   assert.match(candidate,/RETURN runnit_private\.submit_duel_result_core\(/);
   assert.match(candidate,/e\.key = 'stepCounterVersion' AND e\.value = '"live-peak-sprint-v1"'/);
 });
 
+
+test('fresh finish checks the session after the duel lock and gates only new results', () => {
+  const wrapper = sessionCandidate.split('$finish$')[1];
+  const order = [
+    'has_live_session()', 'FROM public.duels WHERE id = p_duel_id FOR UPDATE;',
+    'Not a duel participant', 'u.id = v_actor FOR KEY SHARE NOWAIT;',
+    "s.id = (auth.jwt()->>'session_id')::uuid AND s.user_id = v_actor", 'FOR SHARE NOWAIT;',
+    'IF NOT FOUND OR v_session_end <= clock_timestamp() THEN',
+    'IF NOT EXISTS(SELECT FROM public.duel_results WHERE duel_id=p_duel_id AND user_id=v_actor) THEN',
+    'v_duel.target_distance_m = 60 AND NOT runnit_session_private.supports_sprint_60()',
+    "v_duel.start_at <= clock_timestamp() - interval '4 hours'",
+    'RETURN runnit_private.submit_duel_result_core(',
+  ];
+  let last = -1;
+  for (const step of order) {
+    const offset = wrapper.indexOf(step);
+    assert.ok(offset > last, step);
+    last = offset;
+  }
+  const transition = read('db/release-candidates/sprint_transition_preflight.sql');
+  const digest = createHash('sha256').update(wrapper).digest('hex');
+  assert.ok(transition.includes("('fresh','public.submit_duel_result(uuid,integer,integer,double precision,double precision,double precision,double precision,jsonb)',true,true,false,'" + digest + "')"));
+});
 
 test('new finishes respect the existing cleanup deadline without losing idempotent retries', () => {
   const cleanup = read('db/one_active_event_60min_cron.sql');

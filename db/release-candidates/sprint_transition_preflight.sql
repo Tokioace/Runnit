@@ -63,7 +63,7 @@ WITH roles AS (
  ('courses','runnit_private.lock_course_owner(uuid)',false,false,false,'466813a7d611014c128c7cc7ad2ed6d4cb3b6379b81941cfe89d33f0c9548f35'),
  ('courses','public.save_private_course(uuid,uuid,text,jsonb,uuid)',true,true,false,'f84bd45312407a1ef581b3209d1488ab0f1a85690173373489c51dcf7c54369b'),
  ('courses','public.delete_private_course(uuid,uuid)',true,true,false,'ed6bb2f0a446fc52c8fc9e9215d525e86b7d6b63939d2b807cdd4e12abf52ea2'),
- ('fresh','public.submit_duel_result(uuid,integer,integer,double precision,double precision,double precision,double precision,jsonb)',true,true,false,'31777c3ffca0e98912957ad6880a222cdc7f44be30188f7c9ecfaf47744ad6a5'),
+ ('fresh','public.submit_duel_result(uuid,integer,integer,double precision,double precision,double precision,double precision,jsonb)',true,true,false,'4b3be9507ffba6f033783e050e8790720192cdf48021a0c3c5a1796afc2e4243'),
  ('fresh','runnit_private.submit_duel_result_core(uuid,integer,integer,double precision,double precision,double precision,double precision,jsonb)',false,false,false,'a44aba76007af7c066278bb19bd5bf08e103c6e36391eea6ed09c23606538521'),
  ('fresh','runnit_private.beta_eligible_pairs()',false,false,false,'e800a54f321ed633e4e383eb1325bf64af94417ec911601dc162ef4f09e68b11'),
  ('fresh','runnit_private.beta_record_scores(integer)',false,false,false,'95dd2005b7c03b54408b9cb391b92ae54fb16a68c53a8b631e80fd65e2868062'),

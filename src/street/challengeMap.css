@@ -56,6 +56,19 @@
      url('/street/deck.webp') center bottom/cover no-repeat;
   box-shadow:var(--aero-rim);padding:17px 11px;
 }
+/* A single public offer leaves room for the sunlit bend below the card.
+   Keep the darker backdrop for scrolling lists, retries and host guidance. */
+@media (orientation:portrait) {
+  .dark [data-street-map] .runnit-arcade-map-list:has(.st-map-entries > .is-list-card:first-child + .st-offer-guide:last-child) {
+    background:linear-gradient(#044e84,#04234a 45%,#04234aa6 58%,#06326a14 79%),
+      url('/street/deck.webp') 88% bottom / auto max(50vw,55%) no-repeat,#04234a;
+  }
+  .dark [data-street-map] .st-map-entries > .is-list-card:first-child + .st-offer-guide:last-child {
+    background:linear-gradient(110deg,#042343f5,#07375ce6);
+    box-shadow:inset 0 1px #b2eeff88,inset 0 -1px #5fb4e688;
+    border-radius:15px 7px;
+  }
+}
 .dark [data-street-map] .runnit-arcade-map-list-heading {
   flex:none;flex-wrap:wrap;font-size:clamp(.89rem,3.8vw,1.22rem);letter-spacing:-.01em;line-height:1.13
 }

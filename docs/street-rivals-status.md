@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V398 · 60 m im bestehenden Client · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V399 · 60 m im bestehenden Client · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V398
+## Aktueller Prüfstand V399
+
+[60-m-Start und Ziel](street-qa.md#v399). [V398](https://github.com/Tokioace/Runnit/commit/189ffba90a061039f815f17a5196079111bbbb65) bestand fünf von sechs Workflows einschließlich [SQL](https://github.com/Tokioace/Runnit/actions/runs/50154241236) und [unsignierter iOS-Vorbereitung 1.1 (1180)](https://github.com/Tokioace/Runnit/actions/runs/50154240590). Im [Browser](https://github.com/Tokioace/Runnit/actions/runs/50154240921) fanden beide Konten den gemeinsamen Start nach verlorenen Ready-Antworten. Die Prüfung des Abschlusses lief in ein Zeitlimit. V399 trennt die Aufnahmen der Umschaltung von der Rennprüfung und beseitigt eine mögliche gegenseitige Blockade im Test. Die Einzelansicht eines offenen Duells zeigt mehr von der Bahn. Die gemeinsame Beta benötigt weiterhin die kontrollierte Umstellung des Servers.
+
+## V398
 
 [Umschaltung im vorhandenen Client](street-qa.md#v398) und [Kontrollen bei der Zielwertung](fresh-database-rehearsal.md#v398). Der Nutzer hat die Freischaltung ausdrücklich beauftragt. Die URL des gemeinsamen Servers wählt die Prüfung beim Start. Für ein 60-m-Duell gilt die erfolgreiche Antwort des umgestellten Servers. Keine gespeicherte Freigabe, keine Änderung der Distanz und keine neue App.
 

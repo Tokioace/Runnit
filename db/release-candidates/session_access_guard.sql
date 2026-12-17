@@ -405,9 +405,42 @@ CREATE OR REPLACE FUNCTION public.submit_duel_result(
 LANGUAGE plpgsql SECURITY DEFINER
 SET search_path TO 'pg_catalog'
 AS $finish$
+DECLARE
+  v_duel public.duels;
+  v_actor uuid := auth.uid();
+  v_session_end timestamptz;
 BEGIN
   IF NOT runnit_session_private.has_live_session() THEN
     RAISE EXCEPTION 'Login required' USING ERRCODE='42501';
+  END IF;
+  -- Take the core's duel lock before checking current session and wall time.
+  -- The core reuses it for the original receipt or the single result write.
+  SELECT * INTO v_duel FROM public.duels WHERE id = p_duel_id FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Duel not found' USING ERRCODE='P0002';
+  END IF;
+  IF v_actor IS DISTINCT FROM v_duel.host_user_id
+     AND v_actor IS DISTINCT FROM v_duel.challenger_user_id THEN
+    RAISE EXCEPTION 'Not a duel participant' USING ERRCODE='42501';
+  END IF;
+  PERFORM 1 FROM public.users u WHERE u.id = v_actor FOR KEY SHARE NOWAIT;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Login required' USING ERRCODE='42501';
+  END IF;
+  SELECT s.not_after INTO v_session_end FROM auth.sessions s
+    WHERE s.id = (auth.jwt()->>'session_id')::uuid AND s.user_id = v_actor
+    FOR SHARE NOWAIT;
+  IF NOT FOUND OR v_session_end <= clock_timestamp() THEN
+    RAISE EXCEPTION 'Login required' USING ERRCODE='42501';
+  END IF;
+
+  IF NOT EXISTS(SELECT FROM public.duel_results WHERE duel_id=p_duel_id AND user_id=v_actor) THEN
+    IF v_duel.target_distance_m = 60 AND NOT runnit_session_private.supports_sprint_60() THEN
+      RAISE EXCEPTION 'Update RUNNIT for 60 m' USING ERRCODE='23514';
+    END IF;
+    IF v_duel.start_at <= clock_timestamp() - interval '4 hours' THEN
+      RAISE EXCEPTION 'Duel finish recovery window expired' USING ERRCODE='23514';
+    END IF;
   END IF;
   RETURN runnit_private.submit_duel_result_core(p_duel_id,p_time_ms,p_steps_count,
     p_step_length_m_avg,p_max_speed_mps,p_max_accel_mps2,p_distance_m,p_metrics_json);
