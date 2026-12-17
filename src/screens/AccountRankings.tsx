@@ -2,9 +2,10 @@ import { rankingSelection, selectedRival } from '../lib/rankingSelection';
 import { rankingPrivacy } from '../lib/rankingPrivacy';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
-import { CalendarDays, ChevronRight, Crown, Flag, Globe2, LockKeyhole, MapPin, RefreshCw, Swords, Trophy } from 'lucide-react';
+import { CalendarDays, ChevronRight, Crown, Flag, Ghost, Globe2, LockKeyhole, MapPin, RefreshCw, Swords, Trophy, UserRound } from 'lucide-react';
 import { createAccountRankingsLoader, rankedOpponent, type PublicStandings } from '../db/homeStandings';
 import { requestedSprint, SPRINT_DISTANCES, type SprintDistance } from '../lib/sprintDistance';
+import { legacySprint60 } from '../lib/legacySprint60';
 import { supabase } from '../lib/supabaseClient';
 import { subscribeVisibleRefresh } from '../lib/visibleRefresh';
 import Runner from '../street/motion/Runner';
@@ -27,6 +28,7 @@ export default function AccountRankings({userId,sessionSignal}:Props) {
   // Public reading remains available after sign-out. Drop all personalization.
   const viewer = expired ? undefined : userId || undefined;
   const distance = query.has('distance') ? requestedSprint(query.toString()) : 60;
+  const trainingOnly = legacySprint60(distance);
   // An expired choice is different from opening the board without a
   // choice. Never silently substitute the nearest rival after a reload.
   const selected = viewer && state?.rankingTicket!==undefined
@@ -40,12 +42,20 @@ export default function AccountRankings({userId,sessionSignal}:Props) {
       if (meters && meters!==distance) update({tab:'records',distance:String(meters)},{replace:true});
     }}/>
     <div className="soc-tabs aero-glass ranking-tools">
-      <Link to={'/leaderboard?view=records&distance='+distance}><Trophy size={17} aria-hidden/>Rekorde</Link>
+      {trainingOnly ? <Link to="/races?mode=solo&distance=60"><UserRound size={17} aria-hidden/>Solo</Link> :
+        <Link to={'/leaderboard?view=records&distance='+distance}><Trophy size={17} aria-hidden/>Rekorde</Link>}
       {viewer ? <Link to={rankingPrivacy(distance)}><LockKeyhole size={17} aria-hidden/>Freigaben</Link> :
         <Link to={'/login?next='+encodeURIComponent('/leaderboard?distance='+distance)}>Anmelden</Link>}
-      <Link to={'/map?distance='+distance}><Swords size={17} aria-hidden/>1v1</Link>
+      {trainingOnly ? <Link to="/races?mode=ghost&distance=60"><Ghost size={17} aria-hidden/>Ghost</Link> :
+        <Link to={'/map?distance='+distance}><Swords size={17} aria-hidden/>1v1</Link>}
     </div>
-    <Results key={JSON.stringify([viewer,distance])} viewer={viewer} sessionSignal={sessionSignal} distance={distance} selected={selected}
+    {/* The 951 records RPC rejects 60 m for all metrics. Keep the chosen tab and skip the request. */}
+    {trainingOnly ? <div className="soc-results">
+      <section className="aero-glass soc-league ranking-request">
+        <header><h2>60 m</h2></header>
+        <p role="status"><strong>Nur Solo und Ghost</strong> Für 1v1 und Rangliste wähle 50 m oder 100 m.</p>
+      </section>
+    </div> : <Results key={JSON.stringify([viewer,distance])} viewer={viewer} sessionSignal={sessionSignal} distance={distance} selected={selected}
       remember={id=>{
         if (!viewer || !sessionSignal || sessionSignal.aborted) return;
         // Keep the current response and focus. Replace only this history entry.
@@ -53,7 +63,7 @@ export default function AccountRankings({userId,sessionSignal}:Props) {
         if (!ticket) return;
         update(query,{replace:true,state:ticket});
         return ticket.rankingTicket ?? undefined;
-      }}/>
+      }}/>}
   </Screen>;
 }
 

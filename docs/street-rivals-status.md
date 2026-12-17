@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V388 · 60 m und der bisherige Kontospeicher · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V389 · Training auf Home, Ranglisten und Karte · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V388
+## Aktueller Prüfstand V389
+
+[Lokales Training und Distanzwahl](street-qa.md#v389--lokales-training-und-distanzwahl) für den bisherigen Dienst. Home zeigt für 60 m den örtlichen Ghost des angemeldeten Kontos oder den Solo-Einstieg. Beide Ranglisten lassen die gewählte Distanz stehen, ohne eine nicht unterstützte Abfrage zu senden. Kartendialog mit gesperrtem Start, lesbarem Hinweis und manueller Auswahl von 50 oder 100 m.
+
+[V388](https://github.com/Tokioace/Runnit/commit/ace5a3811666eabbdd2d8455158e2aebe9700f9c) bestand die [unsignierte iOS-Vorbereitung 1.1 (1170)](https://github.com/Tokioace/Runnit/actions/runs/50127620126/job/154566037347). Die [erste Browserprobe](https://github.com/Tokioace/Runnit/actions/runs/50127620803/job/154566041521) brach beim sofortigen Auslesen von `aria-pressed` nach dem Tippen ab. Der erneute Test wartet auf die konkrete neue Auswahl und prüft anschließend auch die Verlinkung. Lokal 2.566 Tests in 405 Dateien, 67 iOS-Projektprüfungen, 41 Python- und zehn paketierte API-Tests.
+
+### V388
 
 [60 m auf dem bisherigen Server](street-qa.md#v388--60-m-auf-dem-bisherigen-server) bleiben für Solo und Ghost nutzbar. Es gibt keinen Kontoeintrag. Der beste Ghost bleibt auf Wunsch auf diesem Gerät. Die App verhindert hier neue 60-m-Duelle und unzulässige Schreibversuche. Für die vollständige externe Beta bleiben das nachgewiesene Server-Upgrade und die echten 60-m-Kontoläufe erforderlich. Lokale Prüfung mit 2.565 Tests, zwei regulären Buildvarianten, Street-Build, 67 iOS-Projektprüfungen, 41 Python-Tests und zehn paketierten API-Tests.
 

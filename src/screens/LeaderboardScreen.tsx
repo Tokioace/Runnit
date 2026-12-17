@@ -1,3 +1,4 @@
+import {legacySprint60} from '../lib/legacySprint60';
 import { RECORDED_DISTANCES, type RecordedDistance } from '../lib/sprintDistance.ts';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
@@ -214,7 +215,8 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
  const currentBoard=currentLeaderboardSnapshot(board,boardKey);
  const rows=currentBoard?.rows??[];
  const error=currentBoard?.error??null;
- const loading=tab!=='rivals'&&!currentBoard;
+ const trainingOnly=tab==='records' && metric==='times' && legacySprint60(distance);
+ const loading=tab!=='rivals'&&!trainingOnly&&!currentBoard;
  const consent=currentLeaderboardSnapshot(consentResult,consentKey)?.value??null;
  const contentRef=useRef<HTMLDivElement>(null);
  const history=useRunnerHistory(tab==='records'?undefined:userId, false, sessionSignal);
@@ -225,7 +227,7 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
  const resetScroll=()=>{if(contentRef.current)contentRef.current.scrollTop=0;};
 
  useEffect(()=>{
-  if(tab==='rivals'){setBoard(null);return;}
+  if(tab==='rivals'||trainingOnly){setBoard(null);return;}
   let active=true;setBoard(null);
   if(regional&&!regionArgs){setBoard({key:boardKey,rows:[],error:'Bitte eine Stadt oder ein Land auswählen.'});return;}
   const controller=new AbortController();
@@ -270,7 +272,7 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
    }catch{if(active)setBoard({key:boardKey,rows:[],error:'Wertung konnte nicht geladen werden.'});}
   }
   void load();return()=>{active=false;controller.abort();};
- },[tab,metric,distance,boardKey,sessionSignal]);
+ },[tab,metric,distance,boardKey,sessionSignal,trainingOnly]);
  useEffect(()=>{
   if(!userId){setConsentResult(null);return;}
   let active=true;setConsentResult(null);
@@ -373,8 +375,11 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
        {RECORDED_DISTANCES.map(d=><button key={d} type="button" aria-pressed={distance===d}
         onClick={()=>{setDistance(d);resetScroll();}}>{d===75?'Archiv':d+' m'}</button>)}
      </div>}
-     <Board title={metricLabel(metric)+(metric==='times'?' · '+distance+' m'+(distance===75?' (Archiv)':''):'')}
-      rows={rows} metric={metric} userId={userId} loading={loading} error={error} refresh={refresh} scopeLabel={scopeLabel}/>
+     {trainingOnly ? <div className="aero-glass soc-league">
+       <p role="status">60 m · Training ohne Wertung. Für die Rangliste wähle 50 oder 100 m.</p>
+       <Link className="aero-cta" to="/races?distance=60&mode=solo">Zum 60-m-Training</Link>
+     </div> : <Board title={metricLabel(metric)+(metric==='times'?' · '+distance+' m'+(distance===75?' (Archiv)':''):'')}
+      rows={rows} metric={metric} userId={userId} loading={loading} error={error} refresh={refresh} scopeLabel={scopeLabel}/>}
      {metric==='times'&&distance===75&&<p className="soc-note">Das Archiv zeigt frühere 75-m-Duelle. Neue Sprints gibt es über 50, 60 und 100 m.</p>}
     </>}
     {tab==='rivals'

@@ -95,12 +95,17 @@ async function capture(page,scene,focus){
 }
 
 async function selectDistance(group,meters){
-  const choice=group.getByRole('button',{name:new RegExp('^'+meters+'\\s*m$','i')})
+  const name=new RegExp('^'+meters+'\\s*m$','i')
+  const choice=group.getByRole('button',{name})
   await choice.tap()
+  // Router transitions can commit after the touch event has returned.
+  // Wait for this specific distance, never re-tap or accept the old toggle.
+  await group.getByRole('button',{name,pressed:true}).waitFor()
   assert.equal(await choice.getAttribute('aria-pressed'),'true')
 }
 
 async function inspectMenu(page,mode){
+  console.log('Legacy training menu',mode)
   await page.goto(menu(mode))
   const picker=page.getByRole('group',{name:'Sprintdistanz',exact:true})
   const action=page.locator('.sr-race-setup > a.aero-cta')
@@ -133,7 +138,50 @@ async function inspectMenu(page,mode){
   assert.equal(await page.evaluate(()=>window.gpsRequests),0)
 }
 
+async function inspectTrainingBoard(page,withGhost){
+  console.log('Legacy training board',withGhost?'stored':'empty')
+  await page.goto(origin+'/home?distance=60&mode=solo')
+  const board=page.locator('[data-local-board]')
+  await board.waitFor()
+  const choice=board.locator('.sr-best-local')
+  const mode=withGhost?'ghost':'solo'
+  assert.equal(await choice.getAttribute('href'),'/races?distance=60&mode='+mode)
+  if(withGhost){
+    const trace=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key)
+    assert.equal(await choice.locator('strong').textContent(),formatRaceSeconds(trace.timeMs).replace('.',',')+' s')
+  }else{
+    assert.match(await choice.textContent(),/ohne Kontoeintrag/)
+  }
+  for(const size of sizes){
+    await page.setViewportSize(size)
+    await capture(page,withGhost?'home-ghost':'home')
+    const issues=await board.locator('a').evaluateAll(links=>links.flatMap(link=>{
+      const r=link.getBoundingClientRect()
+      const dock=document.querySelector('.aero-dock').getBoundingClientRect()
+      return r.height>=43.9 && r.width>=43.9 && r.bottom<=dock.top+1 &&
+        link.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))?[]:
+        [[link.className,r.width,r.height,r.bottom,dock.top]]
+    }))
+    assert.deepEqual(issues,[],'Home controls '+size.width+' '+JSON.stringify(issues))
+  }
+  await page.goto(origin+'/leaderboard?distance=60')
+  await page.getByText('Nur Solo und Ghost',{exact:true}).waitFor()
+  const tools=page.locator('.ranking-tools')
+  assert.equal(await tools.locator('a[href*="/map"]').count(),0)
+  for(const target of ['solo','ghost']){
+    assert.equal(await tools.locator('a[href="/races?mode='+target+'&distance=60"]').count(),1)
+  }
+  for(const size of sizes){
+    await page.setViewportSize(size)
+    await capture(page,'rankings')
+  }
+  await page.goto(origin+'/leaderboard?view=records&distance=60')
+  await page.getByRole('link',{name:'Zum 60-m-Training'}).waitFor()
+  await capture(page,'records')
+}
+
 async function inspectStart(page){
+  console.log('Legacy training opt-in')
   await page.goto(origin+solo)
   const picker=page.getByRole('group',{name:'Distanz',exact:true})
   const hint=page.locator('[data-legacy-sprint]')
@@ -163,6 +211,7 @@ async function inspectStart(page){
 }
 
 async function inspectRun(page){
+  console.log('Legacy training run')
   await page.getByRole('button',{name:/Sensoren freigeben/i}).tap()
   const start=page.getByRole('button',{name:/Solo starten/i})
   const confirm=page.getByRole('button',{name:/GPS aktivieren/i})
@@ -201,7 +250,7 @@ async function inspectRun(page){
 }
 
 const browser=await chromium.launch({executablePath:process.env.STREET_QA_BROWSER})
-const timeout=setTimeout(()=>void browser.close({reason:'Legacy sprint rehearsal exceeded 44 seconds'}),44000)
+const timeout=setTimeout(()=>void browser.close({reason:'Legacy sprint rehearsal exceeded 60 seconds'}),60000)
 try{
   const context=await browser.newContext({viewport:sizes[0],serviceWorkers:'block',timezoneId:'UTC',
     isMobile:true,hasTouch:true,deviceScaleFactor:1,reducedMotion:'reduce',
@@ -214,8 +263,10 @@ try{
   page.setDefaultTimeout(7500)
   try{
     for(const mode of ['ghost','live','solo'])await inspectMenu(page,mode)
+    await inspectTrainingBoard(page,false)
     await inspectStart(page)
     await inspectRun(page)
+    await inspectTrainingBoard(page,true)
     assert.deepEqual(errors,[])
     console.log('Legacy 60 m · local replay and Ghost after reload · no account writes')
   }catch(error){

@@ -122,6 +122,7 @@ jobs:
           STREET_QA_DUEL_60=1 STREET_QA_ACCOUNT_REPLAY_KIT=1 node scripts/qa-account-duel.mjs dist ../screens/duel
           STREET_QA_REPLAY_GAP=both node scripts/qa-account-duel.mjs dist ../screens/duel
           node scripts/qa-account-map.mjs dist ../screens/map
+          RUNNIT_QA_951_CONTRACT=true node scripts/qa-account-map.mjs "$RUNNER_TEMP/legacy-web" ../screens/legacy
           node scripts/qa-street-sheets.mjs ../screens
       - name: Keep synthetic browser captures for visual review
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6

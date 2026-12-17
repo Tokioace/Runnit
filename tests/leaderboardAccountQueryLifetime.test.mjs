@@ -26,7 +26,7 @@ test('Legends remounts with account and scopes async state before rendering',()=
  assert.ok(app.includes("<LeaderboardScreen key={raceSessionKey(auth.user)}"));
  assert.ok(screen.includes('currentLeaderboardSnapshot(board,boardKey)'));
  assert.ok(screen.includes('currentLeaderboardSnapshot(consentResult,consentKey)'));
- assert.ok(screen.includes('const loading=tab!==\'rivals\'&&!currentBoard;'));
+ assert.ok(screen.includes('const loading=tab!==\'rivals\'&&!trainingOnly&&!currentBoard;'));
  assert.ok(screen.includes('if(active)setBoard({key:boardKey'));
  assert.ok(screen.includes('if(active)setConsentResult({key:consentKey'));
  assert.ok(screen.includes('return()=>{active=false;controller.abort();};'));
@@ -81,7 +81,7 @@ test('Legends ranking and consent effects bound reads and abort retired transpor
  const src=read('src/screens/LeaderboardScreen.tsx');
  assert.match(src,/\.eq\('id',userId!\)\.abortSignal\(signal\)\.maybeSingle\(\)/);
  assert.doesNotMatch(src,/\.maybeSingle\(\)\.abortSignal\(/);
- const start=src.indexOf(" useEffect(()=>{\n  if(tab==='rivals')");
+ const start=src.indexOf(" useEffect(()=>{\n  if(tab==='rivals'||trainingOnly)");
  const end=src.indexOf(" useEffect(()=>{\n  return subscribeVisibleRefresh(",start);
  assert.ok(start>=0&&end>start);
  const body=src.slice(start,end)
@@ -110,8 +110,8 @@ test('Legends ranking and consent effects bound reads and abort retired transpor
    const hold=Promise.withResolvers();
    const pending=userId?undefined:withConsentWrite(session.signal,()=>hold.promise);
    if(!userId)session.abort();
-   new Function('pendingConsentWrite','sessionSignal','useEffect','tab','eloEnabled','regional','regionArgs','supabase','withRequestDeadline','userId','boardKey','consentKey','metric','distance','setBoard','setConsentResult','assertLeaderboardRows',body)(
-    pendingConsentWrite,session.signal,fn=>cleanups.push(fn()),tab,eloEnabled,regional,{p_scope:'global'},supabase,bounded,userId,'board','consent','times',50,v=>boards.push(v),v=>consents.push(v),assertLeaderboardRows);
+   new Function('trainingOnly','pendingConsentWrite','sessionSignal','useEffect','tab','eloEnabled','regional','regionArgs','supabase','withRequestDeadline','userId','boardKey','consentKey','metric','distance','setBoard','setConsentResult','assertLeaderboardRows',body)(
+    false,pendingConsentWrite,session.signal,fn=>cleanups.push(fn()),tab,eloEnabled,regional,{p_scope:'global'},supabase,bounded,userId,'board','consent','times',50,v=>boards.push(v),v=>consents.push(v),assertLeaderboardRows);
    assert.equal(calls.length,Number(tab!=='rivals')+Number(Boolean(userId)));
    hold.resolve();await pending;
    if(outcome==='retired')for(const cleanup of cleanups)cleanup?.();

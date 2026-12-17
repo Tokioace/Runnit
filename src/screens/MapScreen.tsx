@@ -625,17 +625,21 @@ function HostRunDialog({
             {!streetLayout && <small>01 / DISTANZ</small>}
           </div>
           <div className="runnit-host-setup-distances" role="group" aria-labelledby="runnit-host-distance-label">
-            {SPRINT_DISTANCES.map(value => (
-              <button type="button" key={value} disabled={submitting || legacySprint60(value)}
+            {SPRINT_DISTANCES.map(value => {
+              const trainingOnly = legacySprint60(value);
+              return <button type="button" key={value} disabled={submitting || trainingOnly}
                 aria-pressed={distance === value}
+                data-training-only={trainingOnly || undefined}
+                aria-label={trainingOnly ? '60 m · nur Solo und Ghost' : undefined}
                 className={distance === value ? 'is-selected' : ''}
                 onClick={() => setDistance(value)}>
+                {trainingOnly && <LockKeyhole size={14} aria-hidden/>}
                 <strong>{value}</strong><span>M</span>
-              </button>
-            ))}
+              </button>;
+            })}
           </div>
           </>}
-          {unavailable && <p role="status" className="runnit-host-setup-error">
+          {unavailable && <p role="status" id="runnit-training-only" className="runnit-host-setup-note">
             {plannedPeer ? '60 m sind im 1v1 noch nicht verfügbar. Bitte neuen Termin vereinbaren.' :
               '60 m sind im 1v1 noch nicht verfügbar. Wähle 50 m oder 100 m.'}
           </p>}
@@ -656,8 +660,11 @@ function HostRunDialog({
             recovery.retry?.();
           }}>{recovery.label}</button> :
         <button type="button" className="runnit-host-setup-create" onClick={() => { void submitHost(); }}
+          data-training-only={unavailable || undefined}
+          aria-describedby={unavailable ? 'runnit-training-only' : undefined}
           disabled={submitting || retryAt !== null || (!street && streetLayout && lastPosition) || unavailable}>
-          {submitting ? 'RENNEN WIRD GESPEICHERT …' : !street && streetLayout && lastPosition ? 'AKTUELLES GPS NÖTIG' : plannedPeer?'PRIVAT EINLADEN ›':'CHALLENGE ERSTELLEN  ›'}</button>}
+          {unavailable ? <><LockKeyhole size={16} aria-hidden/> 60 M · NUR TRAINING</> :
+            submitting ? 'RENNEN WIRD GESPEICHERT …' : !street && streetLayout && lastPosition ? 'AKTUELLES GPS NÖTIG' : plannedPeer?'PRIVAT EINLADEN ›':'CHALLENGE ERSTELLEN  ›'}</button>}
         <div className="runnit-host-setup-bottom">
           <button type="button" onClick={onClose} disabled={submitting}>ABBRECHEN</button>
           {!streetLayout && <button type="button" onClick={onDemo} disabled={submitting}>SIMULATION TESTEN ↗</button>}

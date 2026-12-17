@@ -1,4 +1,5 @@
 // node scripts/qa-account-map.mjs dist /tmp/account-map
+// RUNNIT_QA_951_CONTRACT=true selects only the legacy 60 m admission check.
 // Offline production entry. Use the same fictional district and sensor sequence
 // for both builds. No device position, external tiles or live account service.
 import assert from 'node:assert/strict'
@@ -12,17 +13,17 @@ const backend='https://runnit-preview.invalid'
 
 // The pinned reference harness can pass its archived district factory, which
 // resolves the vector-tile libraries from the isolated lockfile installation.
-export async function captureMapStates(page,origin,capture,factory) {
+export async function captureMapStates(page,origin,capture,factory,legacy=false) {
   const createDistrict=factory??(await import('./street-qa-district.mjs')).createDistrict
   const district=createDistrict(origin,center,{overview:!factory})
   const context=page.context()
   const fixture=route=>district.handle(route)
   await context.route(style,fixture)
   await context.route(origin+'/qa/**',fixture)
-  await page.addInitScript(position=>{
+  await page.addInitScript(({position,legacy})=>{
     if(location.pathname!=='/map')return
     const watches=new Map()
-    let last=0,accuracy=new URLSearchParams(location.search).get('view')==='list'?4:'denied'
+    let last=0,accuracy=legacy||new URLSearchParams(location.search).get('view')==='list'?4:'denied'
     const send=(ok,fail)=>{
       if(accuracy==='denied')return fail({code:1})
       if(accuracy===null)return
@@ -41,7 +42,7 @@ export async function captureMapStates(page,origin,capture,factory) {
     }})
     window.qaMapAccuracy=next=>{accuracy=next}
     window.qaMapWatches=()=>[...watches.keys()]
-  },center)
+  },{position:center,legacy})
 
   const button=name=>page.getByRole('button',{name,exact:true})
   const fix=accuracy=>page.evaluate(value=>window.qaMapAccuracy(value),accuracy)
@@ -82,6 +83,42 @@ export async function captureMapStates(page,origin,capture,factory) {
   }
   page.on('request',guard)
   try {
+    if(legacy){
+      await page.goto(origin+'/map?distance=60',{waitUntil:'domcontentloaded'})
+      await status('GPS ± 4 m')
+      await choose.click()
+      await page.getByRole('button',{name:/Startpunkt übernehmen/}).click()
+      const host=page.locator('.runnit-host-setup-panel')
+      const options=host.locator('.runnit-host-setup-distances')
+      const selected=options.locator('[aria-pressed=true] strong')
+      const reason=host.locator('#runnit-training-only[role=status]')
+      const locked=host.locator('.runnit-host-setup-create[data-training-only]')
+      await reason.waitFor()
+      assert.match(await reason.textContent(),/60 m sind im 1v1 noch nicht verfügbar.*50 m oder 100 m/)
+      assert.equal(await selected.textContent(),'60')
+      assert.ok(await options.getByRole('button',{name:'60 m · nur Solo und Ghost',pressed:true}).isDisabled())
+      assert.ok(await locked.isDisabled())
+      assert.equal(await locked.getAttribute('aria-describedby'),'runnit-training-only')
+      assert.match(await locked.textContent(),/60 M · NUR TRAINING/)
+      await capture('legacy-host')
+      await locked.tap({force:true})
+      for(const meters of ['50','100']){
+        await options.getByRole('button',{name:new RegExp('^'+meters+'\\s*m$','i')}).tap()
+        assert.equal(await selected.textContent(),meters)
+        assert.equal(await reason.count(),0)
+        assert.equal(await locked.count(),0)
+        const create=host.getByRole('button',{name:/Challenge erstellen/i})
+        assert.ok(await create.isEnabled())
+        assert.equal(await create.getAttribute('aria-describedby'),null)
+      }
+      await button('Rennen-Dialog schließen').click()
+      await button('LISTE').click()
+      const stale=page.getByRole('article',{name:'1v1-Duell, 60 Meter'})
+      await stale.getByText('Nur Solo und Ghost',{exact:true}).waitFor()
+      assert.equal(await stale.getByRole('button').count(),0)
+      assert.deepEqual(mutations,[],'Legacy host setup and stale offer must not create or join a duel')
+      return
+    }
     if(!factory){
       // Enter the list cold. Both account reads and live GPS must work before
       // any renderer, worker, map style or tile is requested.
@@ -262,6 +299,7 @@ export async function captureMapStates(page,origin,capture,factory) {
 }
 
 async function main(){
+  const legacy=process.env.RUNNIT_QA_951_CONTRACT==='true'
   const { chromium }=createRequire(import.meta.url)(process.env.STREET_QA_PLAYWRIGHT||'playwright')
   const [dist,output]=process.argv.slice(2)
   assert.ok(dist&&output,'Expected offline preview dist and output directory')
@@ -300,6 +338,11 @@ async function main(){
         if(req.method()==='POST'){
           if(path==='/rest/v1/rpc/get_duels_nearby'){
             nearby++
+            // Even a stale foreign offer must not expose a 60 m join action.
+            if(legacy)return route.fulfill({json:[{id:'30000000-0000-4000-8000-000000000001',
+              host_user_id:'10000000-0000-4000-8000-000000000002',status:'open',target_distance_m:60,
+              location:{type:'Point',coordinates:[center.longitude,center.latitude+.01]},
+              expires_at:new Date(Date.now()+3600000).toISOString()}]})
             return route.fulfill({json:[]})
           }
           if(path==='/rest/v1/rpc/get_top_ghost_runs'){
@@ -331,6 +374,15 @@ async function main(){
           await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))
         })
         assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),scene+' overflow at '+width)
+        if(scene==='legacy-host'){
+          const controls=page.locator('.runnit-host-setup-distances button,#runnit-training-only,.runnit-host-setup-create[data-training-only]')
+          assert.ok(await controls.evaluateAll(nodes=>nodes.length===5&&nodes.every(el=>{
+            const r=el.getBoundingClientRect()
+            return r.left>=0 && r.right<=innerWidth && r.top>=0 && r.bottom<=innerHeight &&
+              (!el.matches('button') || r.height>=44) &&
+              el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+          })),'Legacy setup or reason obscured at '+width)
+        }
         if(scene==='map-missing'||scene==='map-classic-denied'){
           const retry=page.getByRole('button',{name:'Standort erneut prüfen',exact:true})
           const preview=page.locator('.st-map-preview')
@@ -360,7 +412,7 @@ async function main(){
       console.log(scene,'ok')
     }
     try {
-      await captureMapStates(page,origin,capture)
+      await captureMapStates(page,origin,capture,undefined,legacy)
       assert.equal(lookups,0,'Map entry must not query IP geolocation, reverse geocoding or city rankings')
       assert.ok(nearby>0,'Missing intercepted duel discovery')
     } catch (error) {

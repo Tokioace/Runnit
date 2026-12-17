@@ -1,3 +1,6 @@
+import { legacySprint60 } from '../../lib/legacySprint60';
+import { useLocalGhost } from '../../hooks/useLocalGhost';
+import { Ghost } from 'lucide-react';
 import { km } from '../courseUnits';
 import { letsRace } from '../motion/announcer'
 import { disciplines, sprintSelection, rememberSprint } from './sprintSelection';
@@ -156,6 +159,29 @@ const previewBoard:BoardLoader=async(userId,distance,signal)=>{
           }))};
 };
 
+// Keep the same grid footprint as the leaderboard. On the 951 service
+// there is no 60 m table, and a local trace never belongs in the rankings.
+function TrainingBoard({userId,sessionSignal}:HomeProps){
+  const {run}=useLocalGhost(sessionSignal ? userId : undefined,60,'account',sessionSignal);
+  return <section className="aero-glass sr-standings" data-local-board>
+    <Link className="sr-board-title" to="/races?distance=60&mode=ghost">
+      <h2><Ghost aria-hidden/>Ghost Run <span>60 m</span></h2>
+      <ChevronRight aria-hidden/>
+    </Link>
+    <div className="sr-board-body">
+      <Link className="sr-best-local" to={'/races?distance=60&mode='+(run?'ghost':'solo')}>
+        <strong>{run ? formatRaceTime(run.timeMs) : 'Solo starten'}</strong>
+        <span>{run ? 'Dein Ghost auf diesem Gerät' : '60 m ohne Kontoeintrag'}</span>
+      </Link>
+      <Link className="sr-local-duel" to="/races?mode=live&distance=60">1v1 · 50 oder 100 m <ChevronRight aria-hidden/></Link>
+    </div>
+    <Link className="sr-lights" to="/start?distance=60">
+      <span className="sr-lamps" aria-hidden><i/><i/><i/></span>
+      Reaktionsstart
+    </Link>
+  </section>;
+}
+
 function Standings({userId,distance,load,account,sessionSignal}:HomeProps & {distance:SprintDistance;load:BoardLoader;account:boolean}){
   const navigate = useNavigate();
   const records = '/leaderboard?tab=records&distance='+distance;
@@ -239,6 +265,7 @@ export function HomeView({userId,name,sessionSignal,snapshot,failed,refresh,load
   const { profile, inbox } = guest ? {} : snapshot ?? {};
   const { search } = useLocation();
   const [{ distance, mode }, choose] = useState(() => sprintSelection(search));
+  const localOnly = account && legacySprint60(distance);
   const race = 'distance='+distance+'&mode='+mode.id;
   useEffect(() => rememberSprint(race), [race]);
   const next = inbox?.next && (inbox.next.startUntil ?? inbox.next.time) > Date.now() ? inbox.next : null;
@@ -311,7 +338,7 @@ export function HomeView({userId,name,sessionSignal,snapshot,failed,refresh,load
                 {SPRINT_DISTANCES.map(m => <button key={m} aria-label={m+' Meter'} aria-pressed={distance===m}
                   onClick={() => choose({ distance: m, mode })}>{m}<small> m</small></button>)}
               </div>
-              <Link to={'/races?'+race} onClick={letsRace} className="aero-cta"><Play size={16} fill="currentColor" aria-hidden /> Zum Rennen <ChevronsRight size={18} aria-hidden /></Link>
+              <Link to={'/races?'+race} onClick={letsRace} className="aero-cta"><Play size={16} fill="currentColor" aria-hidden /> {localOnly && mode.id==='live' ? 'Distanz wählen' : 'Zum Rennen'} <ChevronsRight size={18} aria-hidden /></Link>
             </div>
           </section>
           <Link className="aero-glass sr-tile sr-rivals" to={next ? eventPath(next) : rivals}
@@ -349,7 +376,8 @@ export function HomeView({userId,name,sessionSignal,snapshot,failed,refresh,load
             <h2><MapPin aria-hidden />Street Routes</h2>
             <strong>Strecken finden<ChevronRight aria-hidden /></strong>
           </Link>
-          <Standings userId={userId} sessionSignal={sessionSignal} distance={distance} load={load} account={account}/>
+          {localOnly ? <TrainingBoard userId={userId} sessionSignal={sessionSignal}/> :
+            <Standings userId={userId} sessionSignal={sessionSignal} distance={distance} load={load} account={account}/>}
         </div>
       </div>
     </main>

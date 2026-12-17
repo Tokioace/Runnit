@@ -1,3 +1,4 @@
+import {legacySprint60} from '../lib/legacySprint60';
 import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ChartNoAxesCombined, ChevronRight, Crown, Flag, History, Play, RotateCcw } from 'lucide-react';
@@ -23,6 +24,7 @@ const status=(run:HistoryRun)=>archived(run)?'Archiv':run.outcome==='won'?'Sieg'
   run.outcome==='tie'?'Gleichstand':'Persönlich';
 function next(run:HistoryRun){
   if(!isSprintDistance(run.distance))return '/races';
+  if(run.mode==='duel' && legacySprint60(run.distance))return '/races?mode=live&distance=60';
   return run.mode==='duel'?'/map?distance='+run.distance:'/races?mode=solo&distance='+run.distance;
 }
 
@@ -49,7 +51,7 @@ function HistoricalFinish({run,gap}:{run:HistoryRun;gap:number}){
         run.mode==='duel'?<ResultCard duel event={'1V1  /  '+distance+' M'} art="duel" time={finishTime(ms)}/>:
         <ResultCard training event={'TRAINING  /  '+distance+' M'} art="finish" time={finishTime(ms)}/>}
       <Link className="aero-cta" to={next(run)}><RotateCcw size={16}/>
-        {distance===75?'Sprint wählen':run.mode==='duel'?'Neues 1v1':'Nochmal'}</Link>
+        {distance===75?'Sprint wählen':run.mode==='duel'&&legacySprint60(distance)?'Distanz wählen':run.mode==='duel'?'Neues 1v1':'Nochmal'}</Link>
     </div>
   </section>;
 }
@@ -191,7 +193,7 @@ function PersonalRuns({userId,session}:Props){
             </>}
           </button>)}
           {feature&&<Link className="aero-cta" to={next(feature)}><RotateCcw size={19} aria-hidden/>
-            {feature.distance===75?'Sprint wählen':feature.mode==='duel'?'Neues 1v1 · '+feature.distance+' m':feature.distance+' m erneut laufen'}
+            {feature.distance===75?'Sprint wählen':feature.mode==='duel'&&legacySprint60(feature.distance)?'Distanz für 1v1 wählen':feature.mode==='duel'?'Neues 1v1 · '+feature.distance+' m':feature.distance+' m erneut laufen'}
             <ChevronRight size={18} aria-hidden/>
           </Link>}
         </section>}

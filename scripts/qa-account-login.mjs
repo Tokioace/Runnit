@@ -330,6 +330,8 @@ try {
           assert.ok(await note.evaluate(el=>{
             const box=el.getBoundingClientRect()
             const lights=document.querySelector('.sr-lights').getBoundingClientRect()
+            const board=document.querySelector('.sr-board-title').getBoundingClientRect()
+            if(lights.height<43.9||board.height<43.9)return false
             return el.scrollWidth<=el.clientWidth&&el.scrollHeight<=el.clientHeight&&
               (box.right<=lights.left||box.bottom<=lights.top||lights.bottom<=box.top)
           }),scene+' ranking text overlaps at '+width)
