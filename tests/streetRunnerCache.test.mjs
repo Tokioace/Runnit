@@ -5,7 +5,7 @@ import { registerHooks } from 'node:module'
 import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import ts from 'typescript'
-import { initialLook, rememberLookArt, coachLooks } from '../src/street/motion/settings.ts'
+import { initialLook, teamLook, rememberLookArt, coachLooks } from '../src/street/motion/settings.ts'
 
 const source=new URL('../src/street/motion/Runner.tsx',import.meta.url)
 const hooks=registerHooks({
@@ -40,8 +40,8 @@ test('profile renders matching local images across the single-model upgrade with
   assert.ok(render().includes(art.body))
   assert.ok(render({head:true}).includes(art.head))
   assert.ok(render({portrait:true}).includes(art.portrait))
-  assert.match(render({userId:'other'}),/debut\.webp/)
-  for(const saved of [{...old,model:1},initialLook,{...old,face:1},{...old,hair:undefined},{}]){
+  assert.match(render({userId:'other'}),/athletes\/zak-body\.webp/)
+  for(const saved of [{...old,model:1},initialLook,{...old,face:1},{...old,hair:undefined}]){
     put('runner',saved)
     assert.doesNotMatch(render(),/<image /)
   }
@@ -100,5 +100,35 @@ test('an explicit save during a portrait outage preserves only the matching comp
       rememberLookArt('owner',look,false,capture)
       assert.equal(storage.get(art),expected)
     }
+  }
+})
+
+test('first visits, missing captures and locker previews use the matching team render without saving a look',t=>{
+  const original=Object.getOwnPropertyDescriptor(globalThis,'localStorage')
+  const storage=new Map()
+  const put=(field,data)=>storage.set('runnit:street:v1:'+JSON.stringify(['owner',field]),JSON.stringify(data))
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:key=>storage.get(key)??null}})
+  t.after(()=>{if(original)Object.defineProperty(globalThis,'localStorage',original)
+    else delete globalThis.localStorage})
+  const render=props=>renderToStaticMarkup(h(Runner,{userId:'owner',...props}))
+  assert.ok(render({}).includes('/street/athletes/zak-body.webp'))
+  assert.equal(storage.size,0)
+  for(const [id,name] of ['zak','zoe'].entries()){
+    const look=teamLook(id,false)
+    const cache='data:image/webp;base64,AAAA'
+    storage.clear()
+    put('runnerArt',{look,body:cache})
+    assert.ok(!render({}).includes(cache))
+    put('runner',look)
+    assert.ok(render({}).includes(cache))
+    put('runnerArt',null)
+    for(const frame of ['body','head','portrait']){
+      const path='/street/athletes/'+name+'-'+(frame==='body'?'body':'portrait')+'.webp'
+      assert.equal(readFileSync(new URL('../public'+path,import.meta.url)).toString('ascii',8,12),'WEBP')
+      assert.ok(render({[frame]:true}).includes(path))
+      assert.ok(render({frame,look}).includes(path))
+      assert.ok(!render({frame,look:{...look,accent:4}}).includes(path))
+    }
+    assert.ok(!render({frame:'body',look:teamLook(id,true)}).includes(name+'-body.webp'))
   }
 })

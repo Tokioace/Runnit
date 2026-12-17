@@ -4,7 +4,7 @@ import { createNativeAuthStorage } from '../src/lib/nativeAuthStorage.ts';
 import { nativeHapticsAvailable } from '../src/lib/nativeHaptics.ts';
 import * as sprintGhost from '../src/lib/sprintGhost.ts';
 import { supabase } from '../src/lib/supabaseClient.ts';
-import {initialLook,switchModel,type Look} from '../src/street/motion/settings.ts';
+import {teamLook,type Look} from '../src/street/motion/settings.ts';
 import { runPreviewSmoke, waitForEntry, checkDeniedLocation, verifyUpgrade951 } from '../src/lib/nativePreviewSmoke.ts';
 import { assertOfflineAccount, hasFullBoard, rankingConsentReads } from './ios-candidate-transport.ts';
 
@@ -19,8 +19,9 @@ const wait=(ms:number)=>new Promise(resolve=>window.setTimeout(resolve,ms));
 
 // Only the Creator may write the fixture. A bare default would also pass
 // after losing WebView storage, so save the runner without the visor.
-const personal={...initialLook,accessory:1};
-const second=switchModel(initialLook,1);
+// Expect each team kit independently of the Creator's switchModel implementation.
+const personal=teamLook(0,true);
+const second=teamLook(1,false);
 type Camera='body'|'portrait'|'head';
 const sizes={body:[176,376],portrait:[160,160],head:[144,144]} as const;
 const cameras=Object.keys(sizes) as Camera[];
@@ -174,6 +175,14 @@ export async function startAccountSmoke():Promise<void>{
   const accountProof={id:accountId,proof:legacy};
   const backToProfile=()=>ready('a[aria-label="Zurück zum Profil"][href="/profile"]');
   const model=(index:1|2)=>ready('.kit-models button:nth-child('+index+')[aria-pressed=true]');
+  const active=(field:'accent'|'accessory',label:string)=>
+    ready('.kit-samples[data-section="'+field+'"] button[aria-label="'+label+'"][aria-pressed=true]');
+  const team=(name:'Zak'|'Zoe')=>{
+    const preview=document.querySelector('canvas.kit-canvas[data-team="'+name+'"][tabindex="0"]');
+    const box=preview?.getBoundingClientRect();
+    return !!model(name==='Zak'?1:2) && !!ready('.kit-spin') && !!preview &&
+      getComputedStyle(preview).visibility==='visible' && !!box && box.width>0 && box.height>0;
+  };
   function rendered(surface:Surface,rankingSearch:''|'?distance=60'=''){
     if(surface==='account-exit' || surface==='account-verify')return true;
     if(document.visibilityState!=='visible' || document.querySelector('main[role="status"]'))return false;
@@ -208,10 +217,8 @@ export async function startAccountSmoke():Promise<void>{
         !!ready('.soc-results a.soc-board-lock[href="'+privacyPath+'"]');
     }
     if(surface==='account-creator'){
-      const preview=document.querySelector('svg.kit-model') ?? document.querySelector('canvas.kit-canvas');
-      const box=preview?.getBoundingClientRect();
-      return location.pathname==='/runner' && !!backToProfile() && !!model(2) &&
-        !!preview && getComputedStyle(preview).visibility==='visible' && !!box && box.width>0 && box.height>0 && !!ready('button.aero-cta') &&
+      return location.pathname==='/runner' && !!backToProfile() && team('Zoe') &&
+        !!active('accent','Pink') && !!ready('button.aero-cta') &&
         readCreatorEvidence(second).look.model===1;
     }
     return location.pathname==='/profile' && !!ready('.st-identity a.aero-cta') &&
@@ -289,11 +296,11 @@ export async function startAccountSmoke():Promise<void>{
     await until(()=>rendered('account-profile'));
   };
   const visor=async(on:boolean)=>{
+    await until(()=>team('Zak') && active('accent','Cyan'));
     (await until(()=>ready('.kit-options button:nth-child(7)'))).click();
-    const active=(label:string)=>ready('.kit-samples[data-section="accessory"] button[aria-label="'+label+'"][aria-pressed=true]');
-    await until(()=>active(on?'Ohne':'Visier'));
+    await until(()=>active('accessory',on?'Ohne':'Visier'));
     (await until(()=>ready('.kit-current button[aria-label="'+(on?'Vorige':'Nächste')+' Variante"]'))).click();
-    await until(()=>active(on?'Visier':'Ohne'));
+    await until(()=>team('Zak') && active('accessory',on?'Visier':'Ohne'));
   };
   const saveCreator=async(expected:Look)=>{
     const save=await until(()=>ready('button.aero-cta'));
@@ -309,7 +316,6 @@ export async function startAccountSmoke():Promise<void>{
     (await until(()=>ready('.sr-portrait[href="/profile"]'))).click();
     await until(()=>rendered('account-profile'));
     await openCreator();
-    await until(()=>model(1));
     await visor(false);
     if(preference(accountId,'runner')!==null||preference(accountId,'runnerArt')!==null)throw failure();
     const art=await saveCreator(personal);
@@ -367,11 +373,11 @@ export async function startAccountSmoke():Promise<void>{
   await until(()=>wearing('body',prior));
   await marker('account-profile');
   await openCreator();
-  await until(()=>model(1));
   await visor(true);
   (await until(()=>ready('.kit-models button:nth-child(2)'))).click();
-  await until(()=>model(2));
-  if(readCreatorEvidence(personal).portrait!==prior.portrait)throw failure();
+  await until(()=>team('Zoe') && active('accessory','Visier'));
+  const unsaved=readCreatorEvidence(personal);
+  if(cameras.some(camera=>unsaved[camera]!==prior[camera]))throw failure();
   const changed=await saveCreator(second);
   if(cameras.some(camera=>changed[camera]===prior[camera]))throw failure();
   await returnToProfile();

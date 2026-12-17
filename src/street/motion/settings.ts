@@ -28,8 +28,30 @@ export const initialLook: Look = {
   model: 0, face: 0, skin: 1, hair: 0, tint: 0, build: 1, top: 0, legs: 0, shoes: 0,
   accessory: 0, accent: 0, fabric: 0,
 };
-// The switch offers matching starting looks until the first manual edit.
-// Subsequent model changes preserve every selected garment and colour.
+// A team kit uses the existing 12 appearance fields. No coach identity,
+// extra storage flag or local variant number travels to the account.
+export function teamLook(id:0|1, hidden:boolean,style=0):Look{
+  return {
+    model:id,face:id,skin:id?3:2,hair:id?5:0,tint:id,build:1,
+    top:2,legs:3,shoes:0,accessory:hidden?(id?4:1):(visorAccessories[style]??0),accent:id?3:1,fabric:0
+  };
+}
+
+export function teamModel(look:Look):0|1|undefined{
+  const id=look.model;
+  if(id!==0&&id!==1)return;
+  const preset=teamLook(id,look.accessory!==0);
+  // The cut determines the rig. All four palettes are independent.
+  for(const key of Object.keys(preset) as (keyof Look)[]){
+    if(key==='accessory'&&(look.accessory===1||hasVisor(look.accessory)))continue;
+    if(key==='accent'||key==='fabric'||key==='skin'||key==='tint'){
+      if(!Number.isInteger(look[key])||!choices[key][look[key]])return;
+    }else if(look[key]!==preset[key])return;
+  }
+  return id;
+}
+
+// Keep the original modular presets for earlier device and account looks.
 const secondLook: Look = { ...initialLook, model:1, face:1, skin:2,
   hair:5, tint:1, top:3, legs:3, shoes:2, accent:3, fabric:3 };
 // These are explicit full-character choices. The collection changes clothes
@@ -40,6 +62,21 @@ export const coachLooks = {
 } satisfies Record<'Zak'|'Zoe', Look>;
 export type CoachName = keyof typeof coachLooks;
 export function switchModel(look: Look, model: number) {
+  const team = teamModel(look);
+  if (team !== undefined && (model === 0 || model === 1)) {
+    if (model === team) return {...look};
+    const original = teamLook(team, false);
+    const next = teamLook(model, false);
+    // Keep an explicit "Ohne" choice and alternate lenses. Only Zoe wears hoops.
+    next.accessory = look.accessory === 4 ? 1 : look.accessory;
+    // Once edited the palette belongs to the runner, including colours that
+    // happen to coincide with a default on either model.
+    const palette = ['accent', 'fabric', 'skin', 'tint'] as const;
+    if (palette.some(key => look[key] !== original[key])) {
+      for (const key of palette) next[key] = look[key];
+    }
+    return next;
+  }
   const preset = look.model ? secondLook : initialLook;
   return (Object.keys(choices) as (keyof Look)[]).every(k=>look[k]===preset[k])
     ? { ...(model ? secondLook : initialLook) } : {...look,model};
@@ -81,8 +118,15 @@ export function writePref(userId: string | undefined, field: string, value: stri
   } catch { return false; }
 }
 export function getLook(userId?: string) {
-  try { return parseLook(JSON.parse(readPref(userId, 'runner') || 'null')); }
-  catch { return { ...initialLook }; }
+  try {
+    const saved = JSON.parse(readPref(userId, 'runner') || 'null');
+    // Keep the original parser defaults for partial, pre-model records.
+    if (saved && typeof saved === 'object' && !Array.isArray(saved)) {
+      const clean = parseLook(saved);
+      if (fields.some(key => clean[key] === saved[key])) return clean;
+    }
+  } catch { /* Leave unreadable preferences untouched. */ }
+  return teamLook(0, false);
 }
 export function saveLook(userId: string | undefined, look: Look) {
   const saved = writePref(userId, 'runner', JSON.stringify(parseLook(look)));

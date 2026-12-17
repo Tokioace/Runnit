@@ -526,11 +526,12 @@ function sharedDuelReplay(duel,results,output){
     await page.locator(pair).waitFor({timeout:15000})
     assert.ok(taken.has(actor))
     await page.emulateMedia({reducedMotion:'no-preference'})
-    const model=actor===host?1:0,name=model?'Zoe':'Zak'
+    // One saved, customized Zoe and one new account without a runner.
+    const outfit=actor===host?JSON.stringify({...teamLook(1,false),accessory:7,skin:1,tint:4}):null
     const key='runnit:street:v1:'+JSON.stringify([actor,'runner'])
     const previous=await page.evaluate(key=>localStorage.getItem(key),key)
     assert.ok(previous)
-    // Each expansion must fetch its own model once, including the 320px reopen.
+    // Each distinct model is loaded once per expansion, including the 320px reopen.
     const requests=[]
     const monitor=req=>{
       const path=new URL(req.url()).pathname
@@ -538,15 +539,16 @@ function sharedDuelReplay(duel,results,output){
     }
     page.on('request',monitor)
     try{
-      await page.evaluate(([key,look])=>localStorage.setItem(key,JSON.stringify(look)),[key,teamLook(model,false)])
-      await inspectPair(page,actor,compact,name)
-      assert.deepEqual(requests,['/street/athletes/'+name.toLowerCase()+'-comic.bin'])
+      await page.evaluate(([key,value])=>value===null?localStorage.removeItem(key):localStorage.setItem(key,value),[key,outfit])
+      await inspectPair(page,actor,compact)
+      assert.deepEqual(requests.sort(),['/street/athletes/zak-comic.bin','/street/athletes/zoe-comic.bin'])
+      assert.equal(await page.evaluate(key=>localStorage.getItem(key),key),outfit)
     }finally{
       page.off('request',monitor)
       await page.evaluate(([key,value])=>localStorage.setItem(key,value),[key,previous])
     }
   }
-  async function inspectPair(page,actor,compact,name){
+  async function inspectPair(page,actor,compact){
     await button(page,'Replay vergrößern').click()
     const theater=page.getByRole('dialog',{name:'Sprint-Replay',exact:true})
     const lane=theater.locator(pair)
@@ -555,7 +557,23 @@ function sharedDuelReplay(duel,results,output){
     assert.ok(first<last)
     assert.equal(await clock.getAttribute('max'),String(last))
     const sides=['own','rival'].map(side=>lane.locator('[data-side='+side+']'))
-    await Promise.all(sides.map(side=>side.locator('canvas[data-live=true][data-team="'+name+'"]').waitFor({timeout:15000})))
+    await Promise.all(sides.map(async(side,i)=>{
+      const model=actor===host?1-i:i
+      const canvas=side.locator('canvas[data-live=true][data-team="'+(model?'Zoe':'Zak')+'"]')
+      await canvas.waitFor({timeout:15000})
+      const paint=await canvas.evaluate(node=>{
+        const gl=node.getContext('webgl2')
+        const program=gl.getParameter(gl.CURRENT_PROGRAM)
+        const uniform=name=>gl.getUniform(program,gl.getUniformLocation(program,name))
+        const color=name=>Array.from(uniform(name),c=>Math.round(c*255))
+        return {size:[node.width,node.height],model:uniform('model'),style:uniform('style'),
+          accent:color('accentColor'),fabric:color('fabricColor'),skin:color('skinColor'),hair:color('hairColor')}
+      })
+      const custom=actor===host&&i===0
+      assert.deepEqual(paint,{size:[288,288],model,style:custom?2:0,
+        accent:model?[254,68,163]:[0,220,255],fabric:i?[227,239,252]:[16,40,74],
+        skin:custom?[223,147,93]:[0,0,0],hair:custom?[16,85,121]:[0,0,0]})
+    }))
     assert.equal(await lane.locator('canvas[data-live=true]').count(),2)
     // Check both arrivals, a completed pass and the earlier pursuit
     // from both perspectives against the submitted observations.

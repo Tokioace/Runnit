@@ -3,7 +3,64 @@ import assert from 'node:assert/strict'
 import {teamLook,teamModel,teamColors} from '../src/street/motion/studio/teamLook.ts'
 import {readFileSync} from 'node:fs'
 import {comicModel,teamLens} from '../src/street/motion/studio/comicModel.ts'
-import {choices,coachLooks,initialLook,parseLook,switchModel,hasVisor,visorStyle} from '../src/street/motion/settings.ts'
+import {choices,coachLooks,getLook,initialLook,parseLook,switchModel,hasVisor,visorStyle} from '../src/street/motion/settings.ts'
+
+test('new runners start with Zak without writing over a guest, legacy outfit or partial record',t=>{
+  const saved = new Map()
+  const original=Object.getOwnPropertyDescriptor(globalThis,'localStorage')
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
+    getItem:key=>saved.get(key)??null,
+    setItem:(key,value)=>saved.set(key,value)
+  }})
+  t.after(()=>{
+    if(original)Object.defineProperty(globalThis,'localStorage',original)
+    else delete globalThis.localStorage
+  })
+  const first=getLook('new')
+  assert.deepEqual(first,teamLook(0,false))
+  first.accent=5
+  assert.deepEqual(getLook('new'),teamLook(0,false))
+  assert.deepEqual(getLook(),teamLook(0,false))
+  assert.equal(saved.size,0)
+  const key='runnit:street:v1:'+JSON.stringify(['old','runner'])
+  for(const raw of ['null','[]','{}','{"skin":-1}', '{"other":1}']){
+    saved.set(key,raw)
+    assert.deepEqual(getLook('old'),teamLook(0,false))
+    assert.equal(saved.get(key),raw)
+  }
+  for(const outfit of [initialLook,coachLooks.Zoe,{hair:2,skin:99},teamLook(1,false,2)]){
+    const raw=JSON.stringify(outfit)
+    saved.set(key,raw)
+    assert.deepEqual(getLook('old'),parseLook(outfit))
+    assert.equal(saved.get(key),raw)
+    assert.deepEqual(getLook('new'),teamLook(0,false))
+  }
+  assert.deepEqual(parseLook(null),initialLook)
+  assert.deepEqual(parseLook({hair:2,skin:99}),{...initialLook,hair:2})
+})
+
+test('switching a team model fits both athletes and keeps a chosen visor and personal palette',()=>{
+  for(const id of [0,1])for(const style of [0,1,2]){
+    const original=teamLook(id,false,style)
+    const paired=teamLook(1-id,false,style)
+    assert.deepEqual(switchModel(original,1-id),paired)
+    assert.deepEqual(switchModel(paired,id),original)
+    for(const accessory of [original.accessory,1]){
+      for(const field of ['skin','tint','accent','fabric']){
+        const custom={...original,accessory,[field]:5}
+        const next=switchModel(custom,1-id)
+        assert.equal(teamModel(next),1-id)
+        assert.equal(next.accessory,accessory)
+        for(const key of ['skin','tint','accent','fabric'])assert.equal(next[key],custom[key])
+        assert.deepEqual(switchModel(next,id),custom)
+      }
+    }
+    const tailored={...original,shoes:4}
+    assert.deepEqual(switchModel(tailored,1-id),{...tailored,model:1-id})
+  }
+  assert.deepEqual(switchModel(initialLook,1),coachLooks.Zoe)
+  assert.deepEqual(switchModel(coachLooks.Zoe,0),initialLook)
+})
 
 test('existing coach hoodies, default identities and custom outfits stay modular',()=>{
   for(const look of [initialLook,switchModel(initialLook,1),coachLooks.Zak,coachLooks.Zoe]){

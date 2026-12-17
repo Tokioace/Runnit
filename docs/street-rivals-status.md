@@ -1,12 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V362 · Ghost-Hinweis und Serveruhr · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V363 · Team-Runner ab Einstieg · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V362
+## Aktueller Prüfstand V363
 
-[Ghost-Hinweis und Serveruhr](street-qa.md#v362--ghost-hinweis-und-serveruhr). Lesende Katalogprüfung der Uhr in RUNNIT-BETA ergibt `missing`. 2.454 lokale Tests, TypeScript, beide Builds, 46 iOS-Projektprüfungen, zehn API-Tests im Prozess und 37 Python-Tests bestanden. CI und kompakte Ghost-Ansicht prüfen. Die neuen Team-Modelle sollen jetzt bereits beim ersten Einstieg sichtbar sein.
+[Team-Runner ab Einstieg](street-studio.md#v363--team-runner-ab-einstieg). 2.460 lokale Tests, TypeScript, beide Builds, 46 iOS-Projektprüfungen und zehn API-Tests im Prozess bestanden. Im regulären Browserlauf beide Modelle, frühere Outfits und das geteilte 1v1 prüfen. Keine Freigabe auf einem Gerät.
+
+### V362
+
+[Ghost-Hinweis und Serveruhr](street-qa.md#v362--ghost-hinweis-und-serveruhr). Lesende Katalogprüfung der Uhr in RUNNIT-BETA ergibt `missing`. 2.454 lokale Tests, TypeScript, beide Builds, 46 iOS-Projektprüfungen, zehn API-Tests im Prozess und 37 Python-Tests bestanden. Sechs Prüfungen auf GitHub erfolgreich. Ghost-Hinweis und Standortsuche bei 320 Pixeln visuell geprüft.
 
 ### V361
 

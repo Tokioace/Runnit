@@ -1,5 +1,5 @@
 import { useId, useMemo, useSyncExternalStore } from 'react';
-import { choices, getLook, hasVisor, readPref, isRunnerImage, matchesArt, type Identity, type Look } from './settings';
+import { choices, getLook, teamLook, hasVisor, readPref, isRunnerImage, matchesArt, type Identity, type Look } from './settings';
 
 let revision = 0;
 function subscribe(repaint: () => void) {
@@ -37,20 +37,27 @@ export default function Runner({ userId, look, portrait, head, className, frame 
   const scale = [.88, 1, 1.14][kit.build]*(kit.model?.87:1);
   const camera = frame ?? (head ? 'head' : portrait ? 'portrait' : 'body');
   const image = useMemo(() => {
-    if (frame || !['body','portrait','head'].includes(camera)) return;
-    const stored=look?null:readPref(userId,'runner');
-    if (!look && !stored) {
-      const viewport = camera==='body'?'0 0 464 1000':camera==='portrait'?'45 0 300 292':'105 0 167 144';
-      return {viewport, width:464, height:1000, src:'/street/debut.webp'};
+    if(camera!=='body'&&camera!=='portrait'&&camera!=='head')return;
+    // A personal capture belongs to the saved outfit, never to an unrelated
+    // slot, the default after logout, or a temporarily unreadable preference.
+    if(!frame&&!look){
+      const stored=readPref(userId,'runner');
+      if(stored)try{
+        const art=JSON.parse(readPref(userId,'runnerArt') || 'null');
+        if(matchesArt(kit,art?.look,stored)&&isRunnerImage(art[camera])){
+          const width=camera==='body'?176:160, height=camera==='body'?376:160;
+          return {viewport:'0 0 '+width+' '+height, width,height,src:art[camera]};
+        }
+      }catch{ /* Ignore incomplete image caches. */ }
     }
-    try {
-      const art=JSON.parse(readPref(userId,'runnerArt') || 'null');
-      if(!matchesArt(kit,art?.look,stored))return;
-      const src=art[camera];
-      if(!isRunnerImage(src))return;
-      const width=camera==='body'?176:160, height=camera==='body'?376:160;
-      return {viewport:'0 0 '+width+' '+height, width,height,src};
-    } catch { return; }
+    // Same geometry, visor, palette and camera as the first TeamStudio draw.
+    // These local stills also cover first paint and devices without WebGL.
+    const preset=teamLook(kit.model===1?1:0,false);
+    if(!matchesArt(kit,preset,null))return;
+    const source='/street/athletes/'+(kit.model===1?'zoe':'zak');
+    return camera==='body'
+      ? {viewport:'0 0 464 1000',width:464,height:1000,src:source+'-body.webp'}
+      : {viewport:camera==='head'?'40 6 280 280':'0 0 360 360',width:360,height:360,src:source+'-portrait.webp'};
   },[frame,camera,userId,look,kit,change]);
   if(image)return <svg viewBox={image.viewport} role="img" aria-label="Persönlicher Runner" className={className}
     data-view={camera} xmlns="http://www.w3.org/2000/svg"><image href={image.src} width={image.width} height={image.height}/></svg>;

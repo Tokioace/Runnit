@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {registerHooks} from 'node:module'
-import {initialLook,switchModel} from '../src/street/motion/settings.ts'
+import {getLook,initialLook,switchModel,teamLook,teamModel} from '../src/street/motion/settings.ts'
 
 // Only load the readback logic and real Creator settings. Never create an SDK
 // client, native bridge or browser session for these fault injection cases.
@@ -19,8 +19,8 @@ const {readCreatorEvidence}=await import(script).finally(()=>hooks.deregister())
 const owner='00000000-0000-4000-8000-000000000953'
 const scope=(id,key)=>'runnit:street:v1:'+JSON.stringify([id,key])
 const runner=scope(owner,'runner'),cache=scope(owner,'runnerArt')
-const personal={...initialLook,accessory:1}
-const changed=switchModel(initialLook,1)
+const personal=teamLook(0,true)
+const changed=teamLook(1,false)
 const artwork=look=>({look,body:'data:image/webp;base64,AAAA',portrait:'data:image/png;base64,BBBB',head:'data:image/webp;base64,CCCC'})
 
 function fixture(t){
@@ -33,6 +33,37 @@ function fixture(t){
   })
   return values
 }
+
+test('a fresh 951 owner can remove the visor and switch team models without losing the choice',t=>{
+  const values=fixture(t)
+  values.clear()
+  const fresh=getLook(owner)
+  assert.deepEqual(fresh,teamLook(0,false))
+  assert.equal(values.size,0)
+  assert.deepEqual({...fresh,accessory:1},personal)
+  values.set(runner,JSON.stringify(personal))
+  values.set(cache,JSON.stringify(artwork(personal)))
+  const restored=getLook(owner)
+  assert.deepEqual(restored,personal)
+  assert.equal(teamModel(restored),0)
+  const withoutVisor=switchModel(restored,1)
+  assert.deepEqual(withoutVisor,{...changed,accessory:1})
+  assert.equal(teamModel(withoutVisor),1)
+  assert.deepEqual(switchModel(withoutVisor,0),personal)
+  assert.deepEqual(switchModel({...restored,accessory:0},1),changed)
+  assert.deepEqual(readCreatorEvidence(personal),artwork(personal))
+})
+
+test('legacy modular looks remain readable but cannot substitute for either team kit',t=>{
+  const values=fixture(t)
+  for(const [prior,expected] of [[{...initialLook,accessory:1},personal],[switchModel(initialLook,1),changed]]){
+    values.set(runner,JSON.stringify(prior))
+    values.set(cache,JSON.stringify(artwork(prior)))
+    assert.deepEqual(getLook(owner),prior)
+    assert.deepEqual(readCreatorEvidence(prior),artwork(prior))
+    assert.throws(()=>readCreatorEvidence(expected),/Offline account evidence unavailable/)
+  }
+})
 
 test('offline 951 restart requires the complete owner look and its three matching images',t=>{
   const values=fixture(t)

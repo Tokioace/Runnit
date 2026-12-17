@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  choices, getCoach, getLook, initialLook, matchesArt, parseLook, readPref, saveLook, shouldPlayIntro, writePref,
+  choices, getCoach, getLook, initialLook, teamLook, matchesArt, parseLook, readPref, saveLook, shouldPlayIntro, writePref,
 } from '../src/street/motion/settings.ts';
 import { courseBends, distanceCue, initialCueState } from '../src/street/motion/cues.ts';
 
@@ -36,7 +36,7 @@ test('Runner, coach and audio changes survive a reload, without crossing account
   assert.equal(readPref('one', 'audio'), 'on');
   assert.equal(readPref('one', 'pulse'), 'on');
   for (const other of ['two', undefined]) {
-    assert.deepEqual(getLook(other), initialLook);
+    assert.deepEqual(getLook(other), teamLook(0, false));
     assert.equal(getCoach(other), 'Zoe');
     assert.equal(readPref(other, 'audio'), null);
     assert.equal(readPref(other, 'pulse'), null);
@@ -59,7 +59,7 @@ test('a visor edit keeps legacy device looks and never reuses a different lens p
     assert.equal(matchesArt(current, previous, readPref('one', 'runner')), false);
     assert.equal(matchesArt(current, next, readPref('one', 'runner')), true);
     assert.equal(readPref('other', 'runner'), stored);
-    assert.deepEqual(getLook(undefined), initialLook);
+    assert.deepEqual(getLook(undefined), teamLook(0, false));
     previous = next;
   }
 });
@@ -68,9 +68,9 @@ test('Invalid cached cosmetics and disabled storage fall back safely without a f
   const { localStorage } = installBrowser(t);
   assert.deepEqual(parseLook({ hair: 1, skin: -1, tint: 1.5, legs: '2', shoes: 99, extra: 1 }), { ...initialLook, hair: 1 });
   writePref('one', 'runner', '{');
-  assert.deepEqual(getLook('one'), initialLook);
+  assert.deepEqual(getLook('one'), teamLook(0, false));
   localStorage.getItem = localStorage.setItem = () => { throw new Error('disabled'); };
-  assert.deepEqual(getLook('one'), initialLook);
+  assert.deepEqual(getLook('one'), teamLook(0, false));
   assert.equal(saveLook('one', initialLook), false);
   assert.equal(writePref('one', 'pulse', 'on'), false);
 });

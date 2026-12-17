@@ -461,3 +461,13 @@ Beim vergrößerten Vergleich mit zwei gleichen Team-Modellen hat bisher jede Ba
 Die lokalen Tests prüfen beide echten RCB2-Dateien, einzelne und gemeinsame Abbrüche, ein vertauschtes Modell, getrennte Dialoge und erneutes Öffnen. Die zusätzliche Vorbereitung eines Satzes aus Quelldatei, dekodierten Indizes und Bindungsdaten entfällt. Diese Arrays umfassen bei Zak 4.304.558 Bytes und bei Zoe 5.190.257 Bytes. Das ist keine Messung des Gesamtspeichers, der Netzübertragung oder der GPU.
 
 Zeitprobe unter Node 24.22.3 auf der Cloud-CPU mit den gebündelten Dateien im Arbeitsspeicher. Je fünf Aufwärmrunden und 21 abwechselnde Paarmessungen, jeweils zwei Aufrufe von `athleteSource` mit separaten Signalen und `teamBindings`. Einmal ohne und einmal mit gemeinsamer Map. Median vom Kopieren der Bytes bis zu den fertigen Bindungen für beide Figuren. Zak 28,68 auf 12,41 ms, Zoe 22,49 auf 11,38 ms. Keine Netzlaufzeit, Shaderkompilierung oder Zeichnung enthalten. Auf dem iPhone sind Zeit bis zum ersten Bild, Bildrate, Wärme und Kontextverluste weiterhin zu messen.
+
+## V363 · Team-Runner ab Einstieg
+
+![Zak und Zoe in Körper- und Porträtansicht](review/v363-team.webp)
+
+Ohne verwendbaren gespeicherten Look erscheint Zak mit blauem Visier. Der Modellwechsel im Creator öffnet Zoe mit pinkem Visier. Die Akzentfarbe ist zuerst ausgewählt. Wer einen anderen Schnitt wählt, gelangt zum modularen Modell. Die originalen modularen Vorlagen und alle zwölf Felder der bestehenden Looks bleiben lesbar. Ein Trainerwechsel verändert das eigene Outfit nicht. Vorschauen legen keinen Datensatz an.
+
+Home und Profil verwenden lokale, transparente Renderings derselben Geometrie, wenn der Team-Look exakt passt. Die Körperansicht hat 464 × 1000 Pixel, das Porträt 360 × 360 Pixel. Bei gespeicherten Outfits hat eine passende persönliche Aufnahme Vorrang. Individuelle Looks ohne passende Aufnahme behalten die Vektordarstellung. Die Abbildung hier zeigt die vier gerenderten Vorlagen, keine iPhone-Aufnahme.
+
+Im vergrößerten 1v1-Replay trägt die zweite Figur den jeweils anderen Team-Look mit kontrastierendem Trikot. Das ist eine lokale Stellvertretung. Der geteilte Rennverlauf enthält kein Outfit. Der Ghost behält den eigenen Look. Kompakte Wiedergabe und Rückfall bei fehlendem WebGL bleiben leichtgewichtig. Die Übernahme ins Stadion und danach ins Intro wird getrennt geprüft.

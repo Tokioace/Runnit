@@ -10,6 +10,7 @@ import {type Frame} from './Runner';
 import './motion.css';
 import './creator.css';
 import Looks from './studio/Looks';
+import { teamModel } from './studio/teamLook';
 import { useCatalogue } from './studio/useCatalogue';
 import Studio, {type Capture} from './studio/Studio';
 
@@ -97,7 +98,9 @@ function Editor({ userId, service }: Props) {
   const [canTurn,enable]=useState(false);
   const [teamLoading,setTeamLoading]=useState(false);
   const [look, set] = useState(() => getLook(userId));
-  const [field, select] = useState<keyof Look>('top');
+  // Match the gallery entry. The first swatch changes the team palette
+  // without replacing the athlete with a different garment's modular rig.
+  const [field, select] = useState<keyof Look>(() => teamModel(look)===undefined?'top':'accent');
   const [history,remember] = useState<Look[]>([]);
   const [message, notify] = useState('');
   const [backupNotice,report]=useState('');

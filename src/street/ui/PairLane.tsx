@@ -5,7 +5,7 @@ import {ReplayStart} from '../motion/replayClock'
 import type {replayComparison} from '../motion/replayComparison'
 import ReplayRunner from '../motion/ReplayRunner'
 import Sprinter, {animateSprinter} from '../motion/Sprinter'
-import type {Look} from '../motion/settings'
+import {teamLook, teamModel, type Look} from '../motion/settings'
 import './pairLane.css'
 
 type Pair=NonNullable<ReturnType<typeof replayComparison>>
@@ -42,13 +42,24 @@ function Athlete({assets,model,ready,expanded,outfit,distance,m,position}:Pick<P
   </div>
 }
 
+// A shared trace carries no outfit. Use a local stand-in with a distinct
+// silhouette and contrasting shirt. A Ghost keeps the owner's exact kit.
+export function replayRival(mode:Props['mode'],outfit:Look):Look{
+  if(mode==='ghost')return outfit
+  const team=teamModel(outfit)
+  if(team===undefined)return {...outfit,accent:outfit.accent===1?3:1,fabric:outfit.fabric===0?3:0}
+  const rival=teamLook(team===0?1:0,false)
+  if(rival.accent===outfit.accent)rival.accent=outfit.accent===1?3:1
+  rival.fabric=outfit.fabric===1?0:1
+  return rival
+}
+
 // One elapsed timestamp feeds both independent poses. A shared tracking
 // camera keeps small overtakes visible. The two rails retain the full scale.
 export default function PairLane({model,ready,expanded,outfit,distance,goTo,mode,pair,frame,elapsed,ownMs,rivalMs}:Props){
   const assets=useMemo<PairAssets>(()=>new Map(),[pair,expanded])
   const second=useMemo(()=>new ReplayStart(),[pair])
-  const rivalLook=useMemo(()=>mode==='ghost'?outfit:
-    {...outfit,accent:outfit.accent===1?3:1,fabric:outfit.fabric===0?3:0},[mode,outfit])
+  const rivalLook=useMemo(()=>replayRival(mode,outfit),[mode,outfit])
   const middle=(frame.ownM+frame.rivalM)/2
   const camera=.35+.30*middle/distance
   const offset=.335*Math.tanh((frame.ownM-frame.rivalM)/7)

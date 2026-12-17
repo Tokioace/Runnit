@@ -166,7 +166,16 @@ test('Zoe keeps a relaxed arm line and the revised silhouette on both sides',()=
   }
 })
 
-test('only live comic models and the separate runner heads ship with the app',()=>{
+test('only live team meshes, separate heads and their first-paint renders ship in the athlete folder',()=>{
   const files=readdirSync(new URL('../public/street/athletes/',import.meta.url)).sort()
-  assert.deepEqual(files,['zak-comic.bin','zak-head.bin','zoe-comic.bin','zoe-head.bin'])
+  const names=['zak','zoe']
+  assert.deepEqual(files,names.flatMap(id=>['body.webp','comic.bin','head.bin','portrait.webp'].map(file=>id+'-'+file)))
+  for(const name of names)for(const [part,width,height] of [['body',464,1000],['portrait',360,360]]){
+    const data=readFileSync(new URL('../public/street/athletes/'+name+'-'+part+'.webp',import.meta.url))
+    assert.equal(data.toString('ascii',8,16),'WEBPVP8X')
+    assert.ok(data[20]&16,'Transparent background required')
+    assert.equal(data.readUIntLE(24,3)+1,width)
+    assert.equal(data.readUIntLE(27,3)+1,height)
+    assert.ok(data.byteLength<80000)
+  }
 })

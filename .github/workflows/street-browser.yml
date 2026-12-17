@@ -134,7 +134,6 @@ jobs:
             screens/studio/*-three-quarter.png
             screens/studio/*-visor.png
             screens/studio/deep-skin.png
-            screens/account/account-*.png
             screens/training/history-ghost-finish-*.png
             screens/training/route-card-*.png
       - name: Keep matched small and standard screens for art direction
@@ -143,7 +142,12 @@ jobs:
           name: street-design-review
           retention-days: 3
           if-no-files-found: error
-          path: screens/design/*.webp
+          path: |
+            screens/design/*.webp
+            screens/account/account-*.png
+            screens/studio/profile-390.png
+            screens/studio/creator-390.png
+            screens/studio/creator-second-390.png
       - name: Export synthetic portraits and runner models outside the app
         working-directory: candidate
         env:

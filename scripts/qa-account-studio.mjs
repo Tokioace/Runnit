@@ -1,5 +1,5 @@
 import { settleStudioImages } from './qa-studio-images.mjs'
-import { choices } from '../src/street/motion/settings.ts'
+import { choices, coachLooks } from '../src/street/motion/settings.ts'
 // node scripts/qa-account-studio.mjs dist /tmp/account-studio
 // Match the V172 profile, creator and intro-title captures from qa-v172-reference.mjs.
 // Settings and a second model are additional views. No external HTTP or WebSockets.
@@ -227,9 +227,40 @@ try {
     await button('Privates Outfit im Konto').click()
     await backup.waitFor()
   }
-  const deviceLook=()=>page.evaluate(id=>JSON.parse(localStorage.getItem('runnit:street:v1:'+JSON.stringify([id,'runner']))),owner.user.id)
+  const deviceLook=(account=owner)=>page.evaluate(id=>JSON.parse(localStorage.getItem('runnit:street:v1:'+JSON.stringify([id,'runner']))),account.user.id)
+  async function checkDefault(account,name){
+    const zoe=name==='Zoe'
+    await pressed(zoe?'Frau':'Mann')
+    await page.locator('.kit-preview canvas.kit-canvas[data-team="'+name+'"]').waitFor({state:'visible'})
+    await pressed(zoe?'Pink':'Cyan')
+    if(process.env.STREET_QA_STUDIO_FACE==='1'){
+      // Check the visible framebuffer, not the catalogue or a fallback portrait.
+      const draw=await page.evaluate(()=>window.teamDraw)
+      const mesh=await readFile(resolve(root,'street/athletes/'+name.toLowerCase()+'-comic.bin'))
+      assert.equal(draw?.name,name)
+      assert.equal(draw.count,mesh.readUInt32LE(8))
+      assert.equal(draw.offset,0)
+      assert.equal(draw.style,0)
+      assert.deepEqual(draw.accent,zoe?[254,68,163]:[0,220,255])
+      assert.deepEqual(draw.skin,[0,0,0])
+      assert.deepEqual(draw.hair,[0,0,0])
+    }
+    assert.equal(await deviceLook(account),null,'A default preview must not save a look')
+  }
   await page.goto(origin+'/?classic=1')
   await switchSession(owner)
+  const defaultRender=async(root,part)=>{
+    const image=page.locator(root+' svg image')
+    await image.waitFor({state:'visible'})
+    const path='/street/athletes/zak-'+part+'.webp'
+    assert.equal(await image.getAttribute('href'),path)
+    await page.evaluate(async path=>{
+      const asset=new Image()
+      asset.src=path
+      await asset.decode()
+    },path)
+  }
+  await defaultRender('.st-plinth','body')
   await capture('profile')
   await page.locator('.st-options a[href="/settings"]').click()
   await page.locator('.run-prefs').waitFor()
@@ -276,13 +307,22 @@ try {
   assert.equal(await page.evaluate(key=>localStorage.getItem(key),coachKey),'Zoe')
   await tutorial.getByRole('button',{name:'Tutorial überspringen'}).click()
   await tutorial.waitFor({state:'hidden'})
+  await defaultRender('.sr-portrait','portrait')
   await page.locator('.sr-portrait').click()
   await openCreator()
-  await pressed('Mann')
+  await checkDefault(owner,'Zak')
   await capture('creator')
   await button('Frau').click()
-  await pressed('Frau')
+  await checkDefault(owner,'Zoe')
   await capture('creator-second')
+  // Select the previous modular outfit through the normal wardrobe.
+  // The atlas, private backup and decode recovery tests depend on it.
+  await button('Meine Looks').click()
+  await button('Zoe im Hoodie anprobieren').click()
+  await page.locator('.kit-preview canvas.kit-canvas:not([data-team])').waitFor({state:'visible'})
+  await button('Oberteil').click()
+  await pressed('Street Hoodie')
+  assert.equal(await deviceLook(),null)
   if(process.env.STREET_QA_STUDIO_TURN==='1'){
     // Review both idle rigs with the narrow shorts fit on the second model.
     // Restore the preset before testing the private backup.
@@ -326,6 +366,7 @@ try {
   assert.equal(writes,0,'Local save must not back up automatically')
   assert.deepEqual(errors,[])
   const look=await deviceLook()
+  assert.deepEqual(look,coachLooks.Zoe)
   assert.equal(look.model,1)
   assert.ok(Object.values(look).every(Number.isInteger))
   await openBackup()
@@ -355,7 +396,7 @@ try {
   await switchSession(other)
   await page.locator('.st-sound').filter({hasText:'Zoe'}).waitFor()
   await openCreator()
-  await pressed('Mann')
+  await checkDefault(other,'Zak')
   await openBackup()
   await button('Vorschau laden').click()
   await backup.getByText('Noch kein Look im Konto.',{exact:true}).waitFor()

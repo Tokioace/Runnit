@@ -28,9 +28,9 @@ const hooks=registerHooks({
   },
 })
 const {default:Replay}=await import('../src/street/ui/SprintReplay.tsx')
-const {default:PairLane}=await import('../src/street/ui/PairLane.tsx')
+const {default:PairLane,replayRival}=await import('../src/street/ui/PairLane.tsx')
 const {replayComparison}=await import('../src/street/motion/replayComparison.ts')
-const {teamLook}=await import('../src/street/motion/studio/teamLook.ts')
+const {teamLook,teamModel,initialLook,choices}=await import('../src/street/motion/settings.ts')
 hooks.deregister()
 
 const points=[[0,0],[1000,10],[2000,20],[3000,17],[4000,30],[5000,30],[6000,45],[7500,60]]
@@ -86,6 +86,24 @@ const opponent={
   timeMs:8200,
   points:[[0,0],[1000,4],[2500,15],[4500,30],[6400,45],[8200,60]].map(([ms,m])=>({ms,m})),
 }
+
+test('duels use the other local team athlete and a contrasting shirt, Ghosts keep the exact outfit',()=>{
+  for(const id of [0,1]){
+    const other=teamLook(1-id,false)
+    for(const accent of choices.accent.keys())for(const fabric of choices.fabric.keys()){
+      const own=Object.freeze({...teamLook(id,false),accent,fabric,skin:5,tint:4,accessory:7})
+      const rival=replayRival('duel',own)
+      assert.equal(teamModel(rival),1-id)
+      assert.notEqual(rival.accent,accent)
+      assert.notEqual(rival.fabric,fabric)
+      assert.deepEqual(rival,{...other,accent:rival.accent,fabric:rival.fabric})
+      assert.equal(replayRival('ghost',own),own)
+    }
+  }
+  const legacy=Object.freeze({...initialLook,top:8,hair:5,accessory:1,skin:4})
+  assert.deepEqual(replayRival('duel',legacy),{...legacy,accent:1,fabric:3})
+  assert.equal(replayRival('ghost',legacy),legacy)
+})
 
 function sharedClock(html,ms){
   const sliders=html.match(/<input\b[^>]*aria-label="Zeit im Replay"[^>]*>/g)??[]
