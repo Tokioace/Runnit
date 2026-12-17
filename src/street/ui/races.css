@@ -104,6 +104,8 @@
   .sr-races .sr-wordmark {max-width:164px}
   .sr-races .sr-race-hero {min-height:142px}
   .sr-race-setup {gap:4px}
+  /* Keep the full keyboard outline in the narrow gap above the hint. */
+  .sr-races .sr-race-setup :focus-visible {outline-offset:0}
   .sr-race-setup p[aria-live] {font-size:.84rem}
   .sr-loc>p {max-width:84%}
 }
@@ -365,8 +367,7 @@ body:has(.sr-ghost-confirm[open]) {overflow:hidden}
     left:auto;width:min(90%,40svh);mask-image:linear-gradient(90deg,transparent,#000 29%);
   }
 }
-/* Keep the privacy notice beside its action, above the dock. A saved
-   Ghost or larger type may scroll the complete panel into view. */
+/* Keep the privacy notice beside its action, above the dock. */
 @media (orientation:portrait) and (max-height:620px) {
   .sr-races .sr-loc {
     grid-template-columns:minmax(0,1fr) auto;gap:2px 6px;align-items:center;
@@ -378,4 +379,17 @@ body:has(.sr-ghost-confirm[open]) {overflow:hidden}
   .sr-races .sr-loc>h2,.sr-races .sr-loc>p {grid-column:1}
   .sr-races .sr-loc>p {grid-row:2;text-wrap:balance;color:#e3f8ff}
   .sr-races .sr-loc>button {grid-column:2;grid-row:1/3;min-height:44px;max-width:40vw;padding:4px}
+}
+
+/* A saved trace replaces one line with a 44px replay and removal row.
+   Reclaim the space around the tabs and pin before cropping any art.
+   These remain minimum heights so large type can still scroll. */
+@media (orientation:portrait) and (max-height:595px) {
+  .sr-races.aero-page:has(.sr-ghost-actions) {--race-gap:4px}
+  .sr-races:not([data-city]):has(.sr-ghost-actions) .aero-wrap>header {min-height:54px;margin-bottom:2px}
+  .dark:has(.sr-ghost-actions) .run-tip[data-view="/races"] {top:max(2px,env(safe-area-inset-top,0px))}
+  .sr-races:has(.sr-ghost-actions) .sr-race-tabs {padding-block:1px}
+  .sr-race-card:has(.sr-ghost-actions) .sr-race-hero {min-height:111px;padding-top:5px}
+  .sr-race-card:has(.sr-ghost-actions) + .sr-loc {padding-block:4px}
+  .sr-race-card:has(.sr-ghost-actions) + .sr-loc h2 svg {height:17px}
 }

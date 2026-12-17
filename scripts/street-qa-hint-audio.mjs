@@ -1,4 +1,4 @@
-// Loopback only. Real Zoe audio and browser clock, synthetic Rivals inbox.
+// Loopback only. Real Zoe audio and browser clock, synthetic inbox and Ghost.
 import assert from 'node:assert/strict'
 
 const origin=new URL(process.env.STREET_QA_ORIGIN??'http://127.0.0.1:5173').origin
@@ -7,16 +7,26 @@ const {chromium}=await import(process.env.STREET_QA_PLAYWRIGHT??'playwright')
 const browser=await chromium.launch({executablePath:process.env.STREET_QA_BROWSER,
   args:['--autoplay-policy=no-user-gesture-required']})
 const errors=[]
-async function check(manual,switchDistance=false){
+async function check(manual,sprintMode){
+  const switchDistance=!!sprintMode
+  const ghost=sprintMode==='ghost'
   const clip='/street/voice/Zoe-'+(switchDistance?'solo':'rivals')+'.mp3'
   const page=await browser.newPage({baseURL:origin,isMobile:true,hasTouch:true,viewport:{width:390,height:844},
     serviceWorkers:'block',reducedMotion:'reduce'})
   page.setDefaultTimeout(11000)
   page.on('pageerror',err=>errors.push(err.message))
-  let requests=0
+  let requests=0,ghostRequests=0
+  const pendingGhost=Promise.withResolvers()
+  const releaseGhost=Promise.withResolvers()
   await page.route('**/*',async route=>{
     const req=route.request(),url=new URL(req.url())
     if(url.origin!==origin)return route.abort()
+    if(ghost&&url.pathname==='/street/voice/Zoe-ghost.mp3'){
+      ghostRequests++
+      pendingGhost.resolve()
+      await releaseGhost.promise
+      return route.continue().catch(()=>{}) // cancellation is expected
+    }
     if(url.pathname===clip){
       requests++
       if(!manual)await new Promise(resolve=>setTimeout(resolve,2000))
@@ -32,7 +42,10 @@ async function check(manual,switchDistance=false){
     errors.push('Unexpected request: '+action)
     return route.abort()
   })
-  await page.addInitScript(()=>{
+  await page.addInitScript(ghost=>{
+    if(ghost)localStorage.setItem('runnit:street:sprint:v1:qa:100',JSON.stringify({
+      timeMs:12000,points:Array.from({length:13},(_,i)=>({ms:i*1000,m:i*100/12}))
+    }))
     for(const [key,value] of [['tour','done'],['audio','on'],['coach','Zoe']])
       localStorage.setItem('runnit:street:v1:'+JSON.stringify(['qa',key]),value)
     localStorage.setItem('runnit:music-enabled','0')
@@ -59,19 +72,29 @@ async function check(manual,switchDistance=false){
       }
       return start.apply(this,args)
     }
-  })
+  },ghost)
   const hint=page.locator('.run-tip')
-  await page.goto(switchDistance?'/races?distance=60&mode=solo':'/rivals')
-  await hint.waitFor()
-  if(switchDistance)await page.locator('.sr-race-card').getByRole('button',{name:'100 m',exact:true}).tap()
+  try{
+    await page.goto(switchDistance?'/races?distance=60&mode='+sprintMode:'/rivals')
+    await hint.waitFor()
+    if(ghost){
+      assert.match(await hint.innerText(),/passende Aufzeichnung/)
+      await Promise.race([pendingGhost.promise,hint.waitFor({state:'detached'})])
+      assert.equal(ghostRequests,1)
+    }
+    if(switchDistance)await page.locator('.sr-race-card').getByRole('button',{name:'100 m',exact:true}).tap()
+    if(ghost)await hint.filter({hasText:'Warte auf guten GPS-Empfang.'}).waitFor()
+  }finally{releaseGhost.resolve()}
   await page.waitForFunction(()=>window.lines.length>0)
   if(manual)await hint.getByRole('button',{name:'Hinweis schließen'}).tap()
   await hint.waitFor({state:'detached'})
   await page.waitForFunction(()=>window.lines[0].ended!==null)
   const lines=await page.evaluate(()=>window.lines)
-  console.log(manual?'Manual dismissal':switchDistance?'Same mode, 60 → 100 m':'2 s delayed Zoe hint',lines)
+  console.log(manual?'Manual dismissal':switchDistance?sprintMode+' 60 → 100 m':'2 s delayed Zoe hint',lines)
   assert.equal(requests,1)
   assert.equal(lines.length,1)
+  if(ghost)assert.deepEqual(await page.evaluate(()=>['ghost','solo'].map(mode=>
+    localStorage.getItem('runnit:street:v1:'+JSON.stringify(['qa','tip:/races?mode='+mode])))),['seen',null])
   const line=lines[0]
   assert.ok(line.duration>3 && line.duration<(switchDistance?3.7:3.3),'Expected the bundled Zoe clip')
   assert.notEqual(line.hidden,null)
@@ -86,7 +109,8 @@ async function check(manual,switchDistance=false){
   await page.close()
 }
 try{
-  await check(false,true)
+  await check(false,'solo')
+  await check(false,'ghost')
   await check(false)
   await check(true)
   assert.deepEqual(errors,[])

@@ -37,6 +37,19 @@ async function captureGhost(page,name){
   }finally{await session.detach()}
 }
 
+async function checkTrackSearch(page,scene){
+  const valid=await page.locator('.sr-loc').evaluate(section=>{
+    const dock=document.querySelector('.aero-base').getBoundingClientRect()
+    const notice=section.querySelector(':scope > p').getBoundingClientRect()
+    const button=section.querySelector(':scope > button')
+    const rect=button.getBoundingClientRect()
+    return notice.height>0&&notice.bottom<=dock.top-2&&notice.right<=rect.left&&
+      rect.height>=44&&rect.width>=44&&rect.bottom<=dock.top-2&&
+      button.contains(document.elementFromPoint(rect.x+rect.width/2,rect.bottom-3))
+  })
+  assert.ok(valid,'Location notice or search clipped by dock in '+scene)
+}
+
 // Gate the existing offline handler. A second page-level handler with
 // times:1 can race its own removal when falling back to the context.
 let replayDelay,teamDelay,dropDuringCheck
@@ -54,11 +67,24 @@ async function inspectGhostMenu(menu,seed){
   })
   console.log('Checking Ghost ownership')
   await store(foreign)
+  // Previous menu fixtures can dismiss the tip. Start a fresh lesson in
+  // this synthetic account and change only the ghost in a second tab.
+  await seed.evaluate(id=>localStorage.removeItem('runnit:street:v1:'+JSON.stringify([id,'tip:/races?mode=ghost'])),owner.user.id)
+  const tip=menu.locator('.run-tip[data-view="/races"]')
+  const missing=tip.filter({hasText:'Ein Ghost braucht eine passende Aufzeichnung.'})
+  const ready=tip.filter({hasText:'Warte auf guten GPS-Empfang.'})
   await menu.goto(origin+'/races?distance=60&mode=ghost')
   await menu.getByText('Solo für Ghost starten').waitFor()
   assert.equal(await open.count(),0,'Another account’s Ghost must stay private')
+  await missing.waitFor()
   await store(mine)
   await open.waitFor()
+  await ready.waitFor()
+  await seed.evaluate(id=>localStorage.removeItem(id),mine)
+  await missing.waitFor()
+  await store(mine)
+  await open.waitFor()
+  await ready.waitFor()
   await seed.evaluate(ids=>{
     window.ghostChanges=0
     window.addEventListener('storage',e=>{if(e.key===null||ids.includes(e.key))window.ghostChanges++})
@@ -96,6 +122,18 @@ async function inspectGhostMenu(menu,seed){
       }
     }
     if(width===390)await captureGhost(menu,'ghost-menu')
+    // A saved trace adds a second action beside Replay. Do not let the
+    // extra height hide the location notice behind the fixed navigation.
+    if(width!==320)await menu.setViewportSize({width:320,height:568})
+    await menu.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
+    await checkTrackSearch(menu,'saved '+name)
+    assert.ok(await menu.locator('.sr-ghost-actions').evaluate(el=>{
+      const [play,remove]=[...el.querySelectorAll('button')].map(btn=>btn.getBoundingClientRect())
+      return play.right<=remove.left&&[play,remove].every(r=>r.height>=44&&r.width>=44)&&
+        el.scrollWidth<=el.clientWidth
+    }))
+    await menu.screenshot({path:resolve(output,'saved-'+name.toLowerCase()+'-320.png'),animations:'disabled'})
+    if(width!==320)await menu.setViewportSize({width,height})
     await open.tap()
     await dialog.getByRole('heading',{name:'Ghost-Replay',exact:true}).waitFor()
     assert.ok(await dialog.evaluate(el=>el.matches(':modal')&&el.contains(document.activeElement)&&el.scrollWidth<=el.clientWidth+1))
@@ -684,16 +722,7 @@ try {
       })
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
       if(width===320&&scene.startsWith('races-')){
-        const valid=await page.locator('.sr-loc').evaluate(section=>{
-          const dock=document.querySelector('.aero-base').getBoundingClientRect()
-          const notice=section.querySelector(':scope > p').getBoundingClientRect()
-          const button=section.querySelector(':scope > button')
-          const rect=button.getBoundingClientRect()
-          return notice.height>0&&notice.bottom<=dock.top-2&&notice.right<=rect.left&&
-            rect.height>=44&&rect.width>=44&&rect.bottom<=dock.top-2&&
-            button.contains(document.elementFromPoint(rect.x+rect.width/2,rect.bottom-3))
-        })
-        assert.ok(valid,'Location notice or search clipped by dock in '+scene)
+        await checkTrackSearch(page,scene)
       }
       await page.screenshot({path:resolve(output,scene+'-'+width+'.png'),animations:'disabled'})
       assert.deepEqual(errors,[])

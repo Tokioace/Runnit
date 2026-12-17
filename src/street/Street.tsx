@@ -88,6 +88,7 @@ export default function Street(){
 
 function Session(){
   const auth=useSupabaseUser()
+  const [ghostReady,reportGhost]=useState<boolean>()
   const {pathname,search,state}=useLocation()
   const [launch]=useState(()=>!cityMode&&pathname==='/'&&shouldPlayIntro())
   const [first,mark]=useState(launch)
@@ -135,7 +136,7 @@ function Session(){
         <Route path="/profile" element={<Profile {...account}/>}/>
         <Route path="/runner" element={<Creator {...account}/>}/>
         <Route path="/stats" element={auth.user?<HistoryView {...account}/>:login}/>
-        <Route path="/races" element={<Sprint {...account}/>}/>
+        <Route path="/races" element={<Sprint {...account} reportGhost={reportGhost}/>}/>
         <Route path="/routes" element={cityMode?city:<Streets key={JSON.stringify([account.userId,search])} {...account}/>}/>
         <Route path="/rivals" element={cityMode?city:<Rivals {...account}/>}/>
         <Route path="/community-profile/:id" element={auth.user?<CommunityProfile key={pathname} {...account}/>:login}/>
@@ -147,6 +148,6 @@ function Session(){
       </Routes>
     </Suspense>
     {!fullscreen && <Nav userId={account.userId}/>}
-    {!cityMode&&<Coach userId={account.userId}/>}
+    {!cityMode&&<Coach userId={account.userId} ghostReady={ghostReady}/>}
   </div>
 }

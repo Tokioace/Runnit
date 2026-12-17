@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { cityMode } from '../city/mode';
 import { useRouteSave } from '../useRouteSave';
 import { sprintFinish } from './sprintLocations';
-import { SprintMenu, type TrackActionProps, practiceActions } from './AccountRaces';
+import { SprintMenu, type SprintMenuProps, type TrackActionProps, practiceActions } from './AccountRaces';
 
 const CityTarget = lazy(() => import('../city/CityTarget'));
 
@@ -42,8 +42,8 @@ function SaveTrack({userId,track,distance,mapped}:TrackActionProps) {
   </> : null;
 }
 
-export default function Races({userId}:{userId?:string}) {
-  return <SprintMenu userId={userId} preview={{
+export default function Races({userId,reportGhost}:Pick<SprintMenuProps,'userId'|'reportGhost'>) {
+  return <SprintMenu userId={userId} reportGhost={reportGhost} preview={{
     trackAction:SaveTrack,
     actions:choice => cityMode ? <>{choice.start}<Link className="sr-demo-link" to={'/start?distance='+choice.distance}>Reaktionsstart trainieren</Link></> : practiceActions(choice),
     cityTarget:cityMode ? distance => <Suspense fallback={<div className="sr-city-targets" role="status">Rangliste wird geladen …</div>}><CityTarget distance={distance}/></Suspense> : undefined,

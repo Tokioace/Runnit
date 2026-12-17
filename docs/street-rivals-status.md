@@ -1,12 +1,18 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V361 · Bildvergleich und Mischbetrieb · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V362 · Ghost-Hinweis und Serveruhr · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V361
+## Aktueller Prüfstand V362
 
-[Bildvergleich und Mischbetrieb](street-qa.md#v361--bildvergleich-und-mischbetrieb). Neuer Hinweis bei fehlender Zeitkalibrierung im 1v1, getrennte Aktionen im Streckeneditor und ausgerichtete Plätze im Creator. Wiederholte TestFlight-Uploads mit derselben Workflow-Nummer gesperrt. Lokal 2.454 Tests, TypeScript, beide Web-Builds, 46 iOS-Projektprüfungen, zehn paketierte API-Tests im Prozess und 37 Python-Tests bestanden. Browserbilder und kombinierte Zwei-Sitzungs-Probe in CI prüfen. Der Serverabgleich auf zwei iPhones bleibt vor externer Freigabe offen.
+[Ghost-Hinweis und Serveruhr](street-qa.md#v362--ghost-hinweis-und-serveruhr). Lesende Katalogprüfung der Uhr in RUNNIT-BETA ergibt `missing`. 2.454 lokale Tests, TypeScript, beide Builds, 46 iOS-Projektprüfungen, zehn API-Tests im Prozess und 37 Python-Tests bestanden. CI und kompakte Ghost-Ansicht prüfen. Die neuen Team-Modelle sollen jetzt bereits beim ersten Einstieg sichtbar sein.
+
+### V361
+
+Sechs erfolgreiche Prüfungen bei `92ea561b`. Die Browserprobe und die kombinierte SQL-Probe mit zwei Testlogins liefen durch.
+
+[Bildvergleich und Mischbetrieb](street-qa.md#v361--bildvergleich-und-mischbetrieb). Neuer Hinweis bei fehlender Zeitkalibrierung im 1v1, getrennte Aktionen im Streckeneditor und ausgerichtete Plätze im Creator. Wiederholte TestFlight-Uploads mit derselben Workflow-Nummer gesperrt. Lokal 2.454 Tests, TypeScript, beide Web-Builds, 46 iOS-Projektprüfungen, zehn paketierte API-Tests im Prozess und 37 Python-Tests bestanden. Der Serverabgleich auf zwei iPhones bleibt vor externer Freigabe offen.
 
 ### V360
 

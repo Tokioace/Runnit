@@ -57,21 +57,25 @@ const contextual: Record<string, string> = {
   '/leaderboard':'Vergleiche Zeiten über dieselbe Distanz.',
 };
 
-type CoachProps = Identity & { hintsReady?: boolean };
-export default function Coach({ userId, hintsReady }: CoachProps) {
-  return <Guide key={userId} userId={userId} hintsReady={hintsReady} />;
+type CoachProps = Identity & { hintsReady?: boolean; ghostReady?: boolean };
+export default function Coach(props: CoachProps) {
+  return <Guide key={props.userId} {...props} />;
 }
 
 type HintVoice = {key:string; playing:boolean; dismiss:VoidFunction; onEnd?:VoidFunction};
 
-function Guide({ userId, hintsReady = true }: CoachProps) {
+function Guide({ userId, hintsReady = true, ghostReady }: CoachProps) {
   const { pathname, search } = useLocation();
   const go = useNavigate();
   const home = import.meta.env.MODE==='street' ? '/' : '/home';
   const welcome = pathname===home && !search;
   const mode = new URLSearchParams(search).get('mode');
   const tipKey = pathname === '/races' && mode ? '/races?mode=' + mode : pathname;
-  const allowTip = hintsReady && (!search || pathname === '/races');
+  // Wait for the matching menu, including a lazy first visit. A ready Ghost
+  // uses the same GPS line and recording as Solo, but keeps its own seen flag.
+  const ghostTip = tipKey === '/races?mode=ghost';
+  const allowTip = hintsReady && (!search || pathname === '/races') && (!ghostTip || ghostReady !== undefined);
+  const cueKey = ghostTip && ghostReady ? '/races?mode=solo' : tipKey;
   const [step, setStep] = useState<number | null>(null);
   const { coach, audio, haptic, hapticLabel, notice, store, chooseCoach, toggleAudio, toggleHaptics } = useCoachSettings(userId);
   const greeting = `Hey, ich bin ${coach}! Ich zeige dir, wie du dein erstes Rennen startest. Mit wem möchtest du trainieren?`;
@@ -173,7 +177,7 @@ function Guide({ userId, hintsReady = true }: CoachProps) {
   // Leave navigation available and narrate only the chapter that made it on screen.
   const clip = step !== null
     ? (hintsReady && onLessonPage(step) ? String(step) : '')
-    : (hint === tipKey && allowTip ? hint.replace(/^\/races\?mode=|^\//, '') : '');
+    : (hint === tipKey && allowTip ? cueKey.replace(/^\/races\?mode=|^\//, '') : '');
   useEffect(() => {
     if (content.current) content.current.scrollTop = 0;
     if (jumped.current) content.current?.querySelector('h2')?.focus({preventScroll:true});
@@ -184,6 +188,7 @@ function Guide({ userId, hintsReady = true }: CoachProps) {
     voiceError('');
     if (!clip || !audio) return;
     const voice = step === null && hintVoice.current?.key === hint ? hintVoice.current : undefined;
+    if (step === null && !voice) return;
     if (voice) voice.playing = true;
     const finished = () => {
       if (!voice) return;
@@ -201,7 +206,7 @@ function Guide({ userId, hintsReady = true }: CoachProps) {
   if (step === null) return hint && hint === tipKey && allowTip ?
     <aside className="run-tip aero-glass" role="status" data-view={pathname}>
       <Mascot name={coach} className="run-tip-coach" pointing/>
-      {contextual[hint]}
+      {contextual[cueKey]}
       <button aria-label="Hinweis schließen" onClick={()=>hintVoice.current?.dismiss()}><X size={18}/></button>
     </aside> : null;
   const [, title, text] = steps[step];

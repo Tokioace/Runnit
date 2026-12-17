@@ -132,6 +132,7 @@ function RouteReady({onReady}: {onReady: (path:string|null)=>void}) {
 
 export default function App() {
   const [readyRoute, setReadyRoute] = useState<string|null>(null);
+  const [ghostReady, reportGhost] = useState<boolean>();
   const auth = useSupabaseUser();
   const location = useLocation();
   const navigate = useNavigate();
@@ -306,7 +307,7 @@ export default function App() {
             <Nav userId={auth.user?.id} account/>
           </>} />
           <Route path="/races" element={<>
-            <AccountRaces key={auth.user?.id ?? 'guest'} userId={auth.user?.id} sessionSignal={auth.user?.sessionSignal}/>
+            <AccountRaces key={auth.user?.id ?? 'guest'} userId={auth.user?.id} sessionSignal={auth.user?.sessionSignal} reportGhost={reportGhost}/>
             <Nav userId={auth.user?.id} account/>
           </>} />
           <Route path="/rivals" element={auth.user ? <>
@@ -358,7 +359,7 @@ export default function App() {
         </Routes>
       </Suspense>
       {!(location.pathname==='/routes' && new URLSearchParams(location.search).has('run')) && ['/races','/coach','/home','/routes','/rivals','/leaderboard','/profile','/runner'].includes(location.pathname) &&
-        <Suspense fallback={null}><Coach hintsReady={readyRoute===location.pathname} key={raceSessionKey(auth.user)} userId={auth.user?.id}/></Suspense>}
+        <Suspense fallback={null}><Coach hintsReady={readyRoute===location.pathname} ghostReady={ghostReady} key={raceSessionKey(auth.user)} userId={auth.user?.id}/></Suspense>}
     </div>
   );
 }

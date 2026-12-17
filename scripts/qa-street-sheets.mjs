@@ -64,6 +64,7 @@ try{
       await sheet('design/'+String(index+1).padStart(2,'0')+'-'+area+'-'+width,files,width)
     }
   }
+  await sheet('design/ghost-compact',['races-solo','saved-solo','races-ghost','saved-ghost'].map(name=>'menus/'+name+'-320'),320)
   // Compare unavailable and healthy clock probes before the shared start.
   await sheet('design/duel-60',['lobby','peer-lobby','countdown','live','waiting','result'].map(name=>'duel/60-'+name),390)
 }finally{await browser.close()}

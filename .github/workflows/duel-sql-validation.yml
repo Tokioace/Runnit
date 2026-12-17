@@ -33,6 +33,8 @@ jobs:
           bash db/release-candidates/test_duel_integration.sh "$DB_CONTAINER"
       - name: Verify staged duel server clock
         run: |
+          sed '1i CREATE TEMP VIEW clock_preflight AS' db/release-candidates/duel_server_clock_preflight.sql > "$RUNNER_TEMP/clock_preflight_ci.sql"
+          docker cp "$RUNNER_TEMP/clock_preflight_ci.sql" "$DB_CONTAINER:/tmp/clock_preflight_ci.sql"
           docker cp db/release-candidates/duel_server_clock.sql "$DB_CONTAINER:/tmp/duel_server_clock.sql"
           docker cp db/release-candidates/test_duel_server_clock.sql "$DB_CONTAINER:/tmp/test_duel_server_clock.sql"
           docker exec "$DB_CONTAINER" psql -X -U postgres -d runnit_test -v ON_ERROR_STOP=1 -f /tmp/test_duel_server_clock.sql

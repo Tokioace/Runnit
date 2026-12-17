@@ -342,13 +342,16 @@ export function practiceActions({userId, distance, mode, start}:SprintChoice) {
   return userId ? <>{start}{preview}</> : <>{preview}{start}</>;
 }
 
-export default function AccountRaces({userId,sessionSignal}:{userId:string;sessionSignal?:AbortSignal}) {
-  return <SprintMenu key={raceSessionKey({id:userId,sessionSignal})} userId={userId} sessionSignal={sessionSignal}/>;
+export type SprintMenuProps = {
+  userId?:string;sessionSignal?:AbortSignal;reportGhost?:(ready:boolean|undefined)=>void;
+};
+
+export default function AccountRaces(props:SprintMenuProps) {
+  const session=props.userId?{id:props.userId,sessionSignal:props.sessionSignal}:null;
+  return <SprintMenu key={raceSessionKey(session)} {...props}/>;
 }
 
-export function SprintMenu({userId,sessionSignal,preview}:{
-  userId?:string;sessionSignal?:AbortSignal;preview?:Preview;
-}) {
+export function SprintMenu({userId,sessionSignal,preview,reportGhost}:SprintMenuProps & {preview?:Preview}) {
   const cityMode=!!preview?.cityTarget;
   const [params, setParams] = useSearchParams();
   const {distance,mode:selected}=sprintSelection(params.toString(),sprintMenuDistance);
@@ -362,6 +365,14 @@ export function SprintMenu({userId,sessionSignal,preview}:{
 
   const map = '/map?distance='+distance;
   const {run,verify,refresh} = useLocalGhost(cityMode ? undefined : userId,distance,preview?'street':'account',sessionSignal);
+  // The coach shares the menu's validated decision, never a second storage
+  // read. Preserve the same cue on distance changes with equal availability.
+  const ghostReady = mode.id==='ghost' && userId && !cityMode && !sessionSignal?.aborted ? !!run : undefined;
+  useLayoutEffect(()=>{
+    if(ghostReady===undefined||!reportGhost)return;
+    reportGhost(ghostReady);
+    return ()=>reportGhost(undefined);
+  },[ghostReady,reportGhost,userId,sessionSignal]);
   const localTime = run?.timeMs;
   const firstSolo = !cityMode && !!userId && mode.id==='ghost' && !localTime;
   const live = mode.id==='live';
