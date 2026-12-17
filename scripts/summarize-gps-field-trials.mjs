@@ -159,6 +159,19 @@ export function repeatedDuelTrials(trials) {
     i !== j && sameDuelEvidence(row.report, other.report))));
 }
 
+// The browser can export one finish again after a reference correction.
+// Compare the entire device record, preserving optional diagnostic fields
+// and ignoring key order. There is no timestamp to identify an original.
+function repeatedBrowserFinishes(trials) {
+  const rows = trials.filter(row => row?.report?.finished === true);
+  const captures = rows.map(({report}) => {
+    const {referenceSeconds, differenceSeconds, ...measurement} = report;
+    return measurement;
+  });
+  return new Set(rows.filter((row,i) => captures.some((other,j) =>
+    i !== j && isDeepStrictEqual(captures[i],other))));
+}
+
 function validateDuelReport(report, distance, referenceSeconds) {
   requireThat(report && typeof report === 'object' && !Array.isArray(report) &&
     Object.keys(report).every(k => duelKeys.has(k) || k === 'performance' || k === 'rhythm_diagnostic') && [...duelKeys].every(k => Object.hasOwn(report,k)) &&
@@ -358,12 +371,12 @@ export function summarizeFieldTrials(trials, mode = 'browser', rhythmComparison 
   const withPerformance = (ghost || duel) && trials.some(t=>t && Object.hasOwn(t,'referencePerformance'));
   const seen = new Set();
   const ghostCaptures = new Map();
-  const repeated = duel ? repeatedDuelTrials(trials) : null;
+  const repeated = duel ? repeatedDuelTrials(trials) : ghost ? null : repeatedBrowserFinishes(trials);
   // Legacy manifests are evaluated separately, never pooled with 60 m.
   const archived = trials.some(trial => trial?.distanceMeters === 75);
   const planDistances = archived ? [50, 75, 100] : distances;
   const groups = planDistances.map(distance => ({distance,planned:0,attempted:0,notRun:0,
-    ...(duel ? {identicalReports:0} : {}),
+    ...(duel || repeated?.size ? {identicalReports:0} : {}),
     noExport:0,invalidExport:0,referencesWithoutReport:0,unfinished:0,finished:0,withoutReference:0,withObservationGap:0,
     interpolated:0,observedAfterGap:0,stopReasons:{},errors:[],gapErrors:[],continuousErrors:[],
     explicitRecoveries:0,recoveryErrors:[],noRecoveryErrors:[],
@@ -404,7 +417,8 @@ export function summarizeFieldTrials(trials, mode = 'browser', rhythmComparison 
     // independent references without attributing a finish to either slot.
     if (!result || repeated?.has(trial)) {
       if (result) group.identicalReports++;
-      if((ghost || duel) && trial.referenceSeconds!==null)group.referencesWithoutReport++;
+      const reference = ghost || duel ? trial.referenceSeconds : trial.report?.referenceSeconds;
+      if(reference!=null)group.referencesWithoutReport++;
       if(referencePerformance)for(const k of performanceKeys)if(referencePerformance[k]!==null)group.performance[k].provided++;
       if(rhythmComparison&&referencePerformance?.steps!=null){
         group.rhythm.provided++;group.rhythm.neither++;

@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V416 · Profilfarben und Rückkehr ins Replay · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V417 · Messabdeckung und Profil im Replay · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V416
+## Aktueller Prüfstand V417
+
+Die [Offline-Auswertung](gps-field-validation.md#v417) zählt wiederholte identische Browseraufnahmen auch nach Korrektur der Referenzzeit als nicht auswertbar. [V416](https://github.com/Tokioace/Runnit/commit/4c006807fb2556dc284ea01a29b94dbbdc9d7968) und V417 werden zusammen im PR geprüft. Erneut auf beide Profilmodelle, die Rückkehr zur Gastansicht und den Ghost-Fokus achten. Die reale 60-m-Umstellung, die Abnahme auf iPhones, der signierte Build und der Nachweis für die externe Testgruppe stehen aus.
+
+## V416
 
 [Profilfarben](street-studio.md#v416) für Capri und weiße Akzente sowie [Anmeldung und Ghost-Fokus](street-qa.md#v416) in der regulären App prüfen. [V415](https://github.com/Tokioace/Runnit/commit/e45b344393f0f31da277e803bccd91ddf63d34c0) bestand 2.670 lokale Tests, 71 iOS-Projektprüfungen, 52 Python-Tests und zehn paketierte API-Tests. Der 60-m-Vergleich und die Kontoübernahme bestanden, der Browserlauf stoppte beim Ghost-Fokus. [iOS 1.1 (1196)](https://github.com/Tokioace/Runnit/actions/runs/50186333706) wurde nur vorbereitet.
 

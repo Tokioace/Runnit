@@ -32,7 +32,7 @@ test('includes aborted and missing-export attempts in denominator and distinguis
  const trials=plan();
  attach(trials[0],finished(50,10,9));
  attach(trials[1],finished(50,8,9));
- attach(trials[2],finished(50,10,null));
+ attach(trials[2],{...finished(50,10,null),acceptedSamples:13});
  attach(trials[3],{...finished(50),finished:false,stopReason:'background',durationSeconds:null,referenceSeconds:null,differenceSeconds:null,finishTimingMethod:null,crossingIntervalMs:null});
  trials[4].outcome='failed-no-export';
  const g=summarizeFieldTrials(trials).distances[0];
@@ -49,6 +49,42 @@ test('rejects duplicate IDs and unbalanced or incomplete plans',()=>{
  const mixed=plan();mixed[10].distanceMeters=75;
  assert.throws(()=>summarizeFieldTrials(mixed),/Invalid trial distance/);
  assert.throws(()=>summarizeFieldTrials(other),/ten slots/);
+});
+test('three browser finishes cannot fill 30 slots, even after changing the external timing references',()=>{
+ const trials=createFieldTrialPlan('browser');
+ for(const t of trials){
+  const seconds=t.distanceMeters/5;
+  attach(t,finished(t.distanceMeters,seconds,seconds));
+ }
+ const summary=summarizeFieldTrials(trials);
+ assert.equal(summary.acceptance,'not-assessed');
+ assert.deepEqual(summary.coverage,{planned:30,attempted:30,timedWithReference:0,withoutTimingComparison:30,notRun:0});
+ for(const g of summary.distances){
+  assert.deepEqual([g.identicalReports,g.referencesWithoutReport,g.attempted],[10,10,10]);
+  assert.deepEqual([g.finished,g.compared,g.unevaluableRate,g.meanAbsoluteErrorSeconds],[0,0,1,null]);
+ }
+ // Each adjacent pair has its own measured sample count. The second copy
+ // differs only by the reference and object order, including nested keys.
+ for(const [i,t] of trials.entries()){
+  const seconds=t.distanceMeters/5;
+  const interval={startOffsetMs:1000,endOffsetMs:2000,durationMs:1000,startAccuracyM:3,endAccuracyM:4};
+  const reverse=obj=>Object.fromEntries(Object.entries(obj).reverse());
+  const report={...finished(t.distanceMeters,seconds,seconds+(i%2)/4),acceptedSamples:12+Math.floor(i/2),
+    peakSpeedInterval:i%2?reverse(interval):interval};
+  attach(t,i%2?reverse(report):report);
+ }
+ assert.deepEqual(summarizeFieldTrials(trials.toReversed()),summary);
+ // A missing reference does not turn the copy into a second device run.
+ Object.assign(trials[1].report,{referenceSeconds:null,differenceSeconds:null});
+ const ambiguous=summarizeFieldTrials(trials).distances[0];
+ assert.deepEqual([ambiguous.identicalReports,ambiguous.referencesWithoutReport,ambiguous.compared],[10,9,0]);
+ // A real tie with distinct measured data is still evaluable.
+ trials[1].report.peakSpeedInterval.endAccuracyM++;
+ const distinct=summarizeFieldTrials(trials).distances[0];
+ assert.deepEqual([distinct.identicalReports,distinct.finished,distinct.withoutReference,distinct.compared],[8,2,1,1]);
+ // Ambiguous copies still require complete and consistent references.
+ trials[3].report.differenceSeconds=99;
+ assert.throws(()=>summarizeFieldTrials(trials),/Inconsistent reference difference/);
 });
 test('rejects simulated, mismatched, contradictory or coordinate-containing reports',()=>{
  for(const changes of [{source:'simulation'},{targetMeters:100},{eligibility:'verified'},{differenceSeconds:8},{latitude:50},{durationSeconds:-1},{stopReason:'manual'}]){
@@ -115,7 +151,7 @@ test('clock-interrupted trials remain unsuccessful attempted runs',()=>{
 test('absolute time error median and nearest-rank p95 preserve signs only in the signed mean',()=>{
  const trials=plan();
  for(const [i,error] of [3,-1,0,-2].entries())attach(trials[i],finished(50,10+error,10));
- attach(trials[4],finished(50,10,null));
+ attach(trials[4],{...finished(50,10,null),acceptedSamples:13});
  trials[5].outcome='failed-no-export';
  const g=summarizeFieldTrials(trials).distances[0];
  assert.equal(g.compared,4);
