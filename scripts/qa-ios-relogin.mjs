@@ -48,15 +48,27 @@ function afterPause(original,runs,rejected){
     access_token:[encode({typ:'JWT',alg:'none'}),encode({...claims(prior.access_token),iat,exp:iat+1200}),
       encode(['synthetic-rotated',iat])].join('.')}
   let refreshes=0,profiles=0,duels=0
+  let loggedOut=false,guestBoard=false
   function respond(req){
     const url=new URL(req.url()),h=req.headers()
     assert.ok(url.origin===backend && h.apikey===publicKey)
+    if(loggedOut){
+      // Missing session redirects to Home. Its public podium may load once,
+      // with the anonymous key only and no account-specific arguments.
+      assert.ok(!guestBoard && req.method()==='POST' &&
+        url.href===backend+'/rest/v1/rpc/list_beta_runnit_records' &&
+        h.authorization==='Bearer '+publicKey && h['x-client-info']==='runnit/sprint-60-v1')
+      assert.deepEqual(req.postDataJSON(),{p_metric:'times',p_distance_m:100,p_limit:3})
+      guestBoard=true
+      return {json:[]}
+    }
     if(url.pathname==='/auth/v1/token'){
       assert.ok(req.method()==='POST' && url.search==='?grant_type=refresh_token' &&
         h.authorization==='Bearer '+publicKey)
       const body=req.postDataJSON()
       assert.ok(Object.keys(body).length===1 && body.refresh_token===prior.refresh_token)
-      assert.equal(++refreshes,1)
+      assert.equal(refreshes,0)
+      refreshes++
       if(rejected)return {status:400,json:{code:'refresh_token_not_found',message:'Invalid Refresh Token'}}
       return {json:next}
     }
@@ -78,6 +90,11 @@ function afterPause(original,runs,rejected){
       value.refresh_token===next.refresh_token && value.expires_at===next.expires_at && value.user?.id===owner
   }
   return {respond,stored,clock:new Date(iat*1000),counts:()=>({refreshes,profiles,duels}),
+    endSession(){
+      assert.ok(!loggedOut && !rejected && refreshes===1 && profiles>0)
+      loggedOut=true
+    },
+    guestBoardRead:()=>guestBoard,
     canRemove:()=>rejected && refreshes===1}
 }
 
@@ -241,7 +258,7 @@ async function checkTimes(page){
 
 // Simulate a WebView whose cached document missed a sign-out. Hold only
 // the synthetic vault read, never the network or a real Keychain item.
-async function checkCachedProfile(page,vault,key,out){
+async function checkCachedProfile(page,vault,key,out,account,origin){
   const member=page.locator('[data-profile=member]')
   for(const signedOut of [false,true]){
     await member.waitFor()
@@ -269,7 +286,10 @@ async function checkCachedProfile(page,vault,key,out){
     assert.equal(await page.locator('#root').evaluate(node=>getComputedStyle(node).opacity),'0')
     const portal=page.locator('#qa-region-portal')
     assert.equal(await portal.evaluate(node=>getComputedStyle(node).opacity),'0')
-    if(signedOut)assert.ok(vault.delete(key))
+    if(signedOut){
+      assert.ok(vault.delete(key))
+      account.endSession()
+    }
     await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})))
     try{
       await page.waitForFunction(()=>window.qaVaultPending)
@@ -291,6 +311,11 @@ async function checkCachedProfile(page,vault,key,out){
       assert.equal(await page.locator('.st-last').count(),0)
       assert.doesNotMatch(await page.locator('#root').innerText(),/AeroPilot|12,34 s|8,12 s/)
       assert.ok(!vault.has(key))
+      await page.waitForURL(origin+'/home')
+      await page.locator('.sr-welcome h1').filter({hasText:'GAST'}).waitFor()
+      await page.locator('.sr-board-body p').filter({hasText:'Noch keine öffentliche 1v1-Zeit.'}).waitFor()
+      assert.ok(account.guestBoardRead())
+      await page.screenshot({path:resolve(out,'account-after-logout.png'),animations:'disabled'})
     }else{
       assert.ok(await prior.evaluate(node=>node.isConnected))
       await checkTimes(page)
@@ -333,7 +358,7 @@ async function checkPause({browser,root,out,pausedVault,key,proof,origin,serve,a
       assert.ok(await page.evaluate(k=>localStorage.getItem(k)===null&&sessionStorage.getItem(k)===null,key))
       assert.ok(vault.get(proof)===pausedVault.get(proof))
       if(start===1&&!rejected){
-        await checkCachedProfile(page,vault,key,out)
+        await checkCachedProfile(page,vault,key,out,account,origin)
         assert.ok(vault.get(proof)===pausedVault.get(proof))
       }
       await page.close()

@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V414 · Zeitabgleich und Kontoschutz · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V415 · Gastansicht nach Abmeldung · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V414
+## Aktueller Prüfstand V415
+
+Die [Gastansicht nach der Abmeldung](street-qa.md#v415) gehört zur Prüfung des Kontowechsels. [V414](https://github.com/Tokioace/Runnit/actions/runs/50184668394) bestand den 60-m-Vergleich beider Profilfiguren und die Kontrolle der verdeckten Profilansicht. Die nachfolgende Prüfung meldete eine unerwartete Anfrage. Lokal bestanden 2.670 Tests, 71 iOS-Projektprüfungen, 52 Python-Tests und zehn paketierte API-Tests. [iOS 1.1 (1195)](https://github.com/Tokioace/Runnit/actions/runs/50184668351) wurde vorbereitet. Die echte Datenbank und die TestFlight-Verteilung blieben unverändert.
+
+## V414
 
 Die [Start- und Sitzungsprüfung](street-qa.md#v414) ergänzt die Rückkehr aus dem Seiten-Cache. [V413](https://github.com/Tokioace/Runnit/commit/3430af7627f7ae85450256cd64c1387cdee7db31) bestand 2.667 lokale Tests, 71 iOS-Projektprüfungen, 52 Python-Tests und zehn paketierte API-Tests. Der Browserlauf scheiterte beim Zeitabgleich. [iOS 1.1 (1194)](https://github.com/Tokioace/Runnit/actions/runs/50183818790) wurde nur vorbereitet.
 

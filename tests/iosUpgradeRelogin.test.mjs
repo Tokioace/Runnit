@@ -105,6 +105,23 @@ test('951 re-login fixture enforces a fresh session and separates 60 m from arch
     const refresh=token=>paused.respond(request('/auth/v1/token?grant_type=refresh_token',{refresh_token:token}))
     assert.throws(()=>refresh(json.refresh_token))
     assert.throws(()=>refresh(prior.refresh_token))
+    const publicBoard={p_metric:'times',p_distance_m:100,p_limit:3}
+    const board=(body=publicBoard)=>paused.respond(request('/rest/v1/rpc/list_beta_runnit_records',body))
+    assert.throws(()=>board())
+    if(rejected)assert.throws(()=>paused.endSession())
+    else{
+      paused.endSession()
+      headers.authorization='Bearer '+JSON.parse(vault.get(key)).access_token
+      assert.throws(()=>board())
+      assert.throws(()=>paused.respond(request('/rest/v1/ghost_run_sessions?'+q)))
+      headers.authorization='Bearer '+headers.apikey
+      assert.throws(()=>board({...publicBoard,user_id:id}))
+      assert.throws(()=>board({...publicBoard,p_limit:100}))
+      assert.equal(paused.guestBoardRead(),false)
+      assert.deepEqual(board().json,[])
+      assert.equal(paused.guestBoardRead(),true)
+      assert.throws(()=>board())
+    }
   })
 })
 
