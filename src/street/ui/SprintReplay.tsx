@@ -9,7 +9,7 @@ import RouteTrace from '../RouteTrace'
 import { atTime, type Progress, type Point } from '../geometry'
 import { formatRaceTime } from '../../lib/runnerHistory'
 import { isRecordedDistance } from '../../lib/sprintDistance'
-import { duelComparison, raceCentiseconds, formatRaceClock } from '../../lib/raceTimeDisplay'
+import { comparisonSeconds, duelComparison, raceCentiseconds, formatRaceClock } from '../../lib/raceTimeDisplay'
 import type { SprintGhost } from '../../lib/sprintGhost'
 import Sprinter, { animateSprinter } from '../motion/Sprinter'
 import { getLook, type Look } from '../motion/settings'
@@ -135,6 +135,10 @@ export default function SprintReplay({points,distance,ms,ghost,userId,path,mode,
   // runner's own trace, including a finish before the second lane.
   const duration=pair?.durationMs??ms
   const elapsed=Math.min(duration,Math.max(0,stamp))
+  // Match the precision of the two lane times on the shared clock and
+  // the runner's finish split. A few milliseconds can decide the result.
+  const pairTime=pair&&comparisonSeconds(pair.firstFinishMs,duration,duration-pair.firstFinishMs<1000)
+  const clockTime=pairTime&&elapsed>0?pairTime(elapsed):replayTime(elapsed)
   const launch=useMemo(()=>canExpand&&points?replayLaunch(points):undefined,[canExpand,points])
   const splits=useMemo(()=>{
     if(onCourse||!points||points.length<2)return []
@@ -197,7 +201,7 @@ export default function SprintReplay({points,distance,ms,ghost,userId,path,mode,
     const time=launch?.timeAt(target)??crossing(points,distance,ms,target)
     if(time!==null)jump(time)
   }
-  const readout=<span>{replayTime(elapsed)} · {position}</span>
+  const readout=<span>{clockTime} · {position}</span>
   function play(){
     if(!playing&&(elapsed>=duration||(stamp===0&&!started))){
       markStarted(true)
@@ -219,7 +223,7 @@ export default function SprintReplay({points,distance,ms,ghost,userId,path,mode,
           return <button key={index} onClick={()=>jump(split.time)}
             aria-current={elapsed>=split.time&&(!next||elapsed<next.time)?'step':undefined}>
             <small>{String(split.m).replace('.',',')} m</small>
-            <span>{replayTime(split.time)}</span>
+            <span>{pairTime&&split.m===distance?pairTime(split.time):replayTime(split.time)}</span>
           </button>
         })}
       </div>
@@ -228,7 +232,7 @@ export default function SprintReplay({points,distance,ms,ghost,userId,path,mode,
       <button aria-label={playing?'Pause':'Replay starten'} onClick={play}>{playing?<Pause/>:<Play/>}</button>
       <input type="range" min={0} max={duration} step={1} aria-label="Zeit im Replay"
         style={{backgroundSize:(elapsed/duration*100)+'% 6px,100% 6px'}}
-        aria-valuetext={replayTime(elapsed)+' · '+position} value={elapsed} onChange={e=>jump(Number(e.target.value))}/>
+        aria-valuetext={clockTime+' · '+position} value={elapsed} onChange={e=>jump(Number(e.target.value))}/>
       <button aria-label="Wiedergabetempo" aria-description={tempoHint} title={tempoHint}
         onClick={()=>speed(nextPace)}>{tempo(pace)}</button>
       {expanded>0&&<button className="st-slo" aria-label="Start in Zeitlupe" title="Start und erste 1,5 Sekunden mit Vierteltempo"
@@ -262,7 +266,7 @@ export default function SprintReplay({points,distance,ms,ghost,userId,path,mode,
           <button type="button" aria-label="Replay schließen" className="st-close aero-glass" onClick={()=>theater.current?.close()}><X/></button>
         </div>
         <div role="status" className="sr-only">{stamp<0&&loading?'3D-Start wird geladen.':''}</div>
-        <div className="st-clock" data-set={stamp<0} data-pair={!!pair}><b>{replayTime(elapsed)}</b><span>{stamp<0?(loading?'3D lädt …':ready<.45?'Startposition':'Fertig'):position}</span></div>
+        <div className="st-clock" data-set={stamp<0} data-pair={!!pair}><b>{clockTime}</b><span>{stamp<0?(loading?'3D lädt …':ready<.45?'Startposition':'Fertig'):position}</span></div>
         {controls}
         {sectors.length>0&&<section className="st-sectors" aria-label="Abschnittszeiten">
           <div><h3>Abschnitte</h3><span>{sectors.some(s=>s.fastest)?<><Flag size={14} aria-hidden/> Schnellste Zeit</>:'Zeitgleich'}</span></div>

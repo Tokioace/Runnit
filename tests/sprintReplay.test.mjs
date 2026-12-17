@@ -127,6 +127,34 @@ for(const [mode,label] of [['ghost','Ghost'],['duel','Rivale']]){
   })
 }
 
+test('a photo finish keeps each finish split distinct and only the first runner at the line',t=>{
+  const run=timeMs=>({timeMs,points:[...points.slice(0,-1),{ms:timeMs,m:60}]})
+  const first=run(7501),last=run(7504)
+  for(const [mode,label] of [['ghost','Ghost'],['duel','Rivale']]){
+    for(const [own,ghost] of [[first,last],[last,first]]){
+      const html=render(t,{mode,ms:own.timeMs,points:own.points,ghost})
+      const finish=own===first?'7,501':'7,504'
+      assert.ok(html.includes('<small>60 m</small><span>'+finish+' s</span>'))
+      const pair=replayComparison(60,own,ghost)
+      const log=t.mock.method(console,'error',warning=>assert.match(warning,/useLayoutEffect does nothing on the server/))
+      const draw=elapsed=>renderToStaticMarkup(h(PairLane,{mode,pair,frame:pair.at(elapsed),elapsed,
+        expanded:false,outfit:teamLook(0,false),distance:60,ownMs:own.timeMs,rivalMs:ghost.timeMs}))
+      const line=draw(first.timeMs)
+      assert.equal(line.match(/Im Ziel/g)?.length,1)
+      assert.match(line,/7,501 s/)
+      assert.match(line,/&lt;60 m/)
+      const ownPosition=own===first?'60,0 m':'unter 60 m'
+      const rivalPosition=ghost===first?'60,0 m':'unter 60 m'
+      assert.ok(line.includes('aria-valuetext="Du '+ownPosition+', '+label+' '+rivalPosition+'"'))
+      const end=draw(last.timeMs)
+      assert.equal(end.match(/Im Ziel/g)?.length,2)
+      assert.match(end,/7,504 s/)
+      assert.doesNotMatch(end,/unter 60 m|&lt;60 m/)
+      log.mock.restore()
+    }
+  }
+})
+
 test('solo ignores an opponent and a finish time alone cannot supply a second lane',t=>{
   for(const props of [{mode:'solo',ghost:opponent},{mode:'duel',ghost:{timeMs:8200}}]){
     const html=render(t,props)

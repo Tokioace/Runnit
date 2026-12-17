@@ -614,6 +614,27 @@ function sharedDuelReplay(duel,results,output){
       assert.equal(Number(await clock.inputValue()),t)
       const positions=await Promise.all(sides.map(side=>side.evaluate(el=>Number(el.dataset.m))))
       assert.ok(positions.every((m,i)=>Math.abs(m-atTime(runs.get(ids[i]).points,t))<.001))
+      if(t===first||t===last){
+        const winner=t===first?host:peer
+        const displayed=duelComparison(first,last)
+        const expected=t===first?displayed.mine:displayed.rival
+        const arriving=sides[ids.indexOf(winner)]
+        assert.equal(await arriving.locator('.st-pair-label b').textContent(),expected)
+        assert.equal(await theater.locator('.st-clock b').textContent(),expected)
+        assert.ok((await clock.getAttribute('aria-valuetext')).startsWith(expected+' · '))
+        if(t===first){
+          const behind=sides[ids.indexOf(peer)]
+          assert.notEqual(await behind.locator('.st-pair-pace small').textContent(),'Im Ziel')
+          assert.notEqual(await behind.locator('.st-pair-label b').textContent(),'60,0 m')
+          if(compact){
+            const cdp=await page.context().newCDPSession(page)
+            try{
+              const {data}=await cdp.send('Page.captureScreenshot',{format:'webp',quality:80})
+              await writeFile(resolve(output,'../duel-arrival-320.webp'),Buffer.from(data,'base64'))
+            }finally{await cdp.detach()}
+          }
+        }
+      }
       if(t===7600||t===chase){
         const ahead=positions[0]>positions[1]?ids[0]:ids[1]
         assert.equal(ahead,t===chase?peer:host)

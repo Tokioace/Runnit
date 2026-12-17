@@ -59,6 +59,10 @@
   background:linear-gradient(transparent,#083c6188);
   border-radius:12px;color:#c8ebff;text-align:center;font-size:.78rem;font-weight:760;
 }
+.week-chart-label {
+  grid-column:1/-1;color:var(--aero-cyan);font-size:.86rem;line-height:1.2;
+  margin-bottom:2px;
+}
 .week-chart b {font-size:.9rem;color:white}
 .week-chart>div>div {
   display:flex;align-items:end;justify-content:center;
@@ -136,6 +140,7 @@
 /* Keep the goal controls above the dock on compact portrait screens, even
    with the last few metres and a partial step count visible together. */
 @media (orientation:portrait) and (max-height:620px) {
+  .account-week.soc-standings .soc-head {min-height:0}
   .account-week .soc :is(.week-activity,section[aria-labelledby="stats-form"]) {padding-block:7px}
   .account-week .week-metrics div {padding-block:5px}
   .account-week .week-chart {margin-top:4px}

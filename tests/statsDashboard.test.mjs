@@ -107,6 +107,8 @@ test('entry transitions respect reduced motion and expose all seven server-backe
  assert.match(screen,/useEffect\(\(\)=>\{\s*setActive\(false\);\s*if\(!userId \|\| loading \|\| error\)return;\s*const frame=requestAnimationFrame\(\(\)=>setActive\(true\)\);\s*return\(\)=>cancelAnimationFrame\(frame\);\s*\},\[userId,loading,error\]\);/);
  assert.ok(screen.includes("d.sessions?Math.max(9,Math.round(d.sessions/high*100))+'%':'0%'"));
  assert.match(screen,/aria-label=\{'Abgeschlossene Läufe je Wochentag: '\+days.map/);
+ assert.match(screen,/<span className="week-chart-label">Läufe pro Tag<\/span>\s*\{days.map/);
+ assert.match(css,/\.week-chart-label\s*\{[^}]*grid-column:1\/-1/);
  assert.match(css,/\.week-chart i\s*\{[^}]*transform:scaleY\(0\)/);
  assert.match(css,/\.week-activity\[data-active=true\] \.week-chart i\s*\{transform:scaleY\(1\)/);
  const [base,motion]=css.split('@media(prefers-reduced-motion:no-preference)');

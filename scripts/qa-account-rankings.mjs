@@ -114,6 +114,16 @@ try {
         await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))
       })
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+      if(scene==='rankings-ladder'||scene==='rankings-rivals'){
+        const note=page.locator('.account-records .soc-results > .soc-note')
+        assert.ok(await note.evaluate(el=>{
+          const panel=el.closest('.soc-results').getBoundingClientRect()
+          const range=document.createRange()
+          range.selectNodeContents(el)
+          const text=range.getBoundingClientRect()
+          return text.top>=panel.top-1 && text.bottom<=panel.bottom+1
+        }),'Clipped record note at '+width+' in '+scene)
+      }
       if(['rankings','rankings-picked','rankings-versus'].includes(scene)){
         assert.ok(await board.locator('.soc-results > .soc-note').evaluate(note=>
           note.getBoundingClientRect().bottom<=note.closest('.soc-results').getBoundingClientRect().bottom+1),

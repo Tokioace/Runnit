@@ -65,7 +65,11 @@ void main(){
  art+=vec3(.29,.26,.23)*smoothstep(.46,.51,spec)*(.2+.53*lum);
  vec2 grid=mat2(.866,.5,-.5,.866)*gl_FragCoord.xy/6.;
  float spots=1.-smoothstep(.019,.169,length(fract(grid)-.5)-.20*(1.-band)-.055*shadow);
- art=mix(art,ink,spots*.43);
+ // At phone scale the six-pixel screen can bury facial features.
+ // Keep the print on the kit and a quieter pattern in skin shadows.
+ float skin=tag==1?1.:covered;
+ float skinInk=.16*(1.-smoothstep(-.30,.15,lit));
+ art=mix(art,ink,spots*mix(.43,skinInk,skin));
  art=mix(art,ink,key*.94);
  if(tag==4||tag==9||tag==10)art=mix(art,a,.63*(1.-covered));
  if(tag==8)art=vec3(.98,.5,.024)+vec3(.1,.39,.29)*step(.3,lit)+vec3(.18,.21,.6)*step(.5,spec);

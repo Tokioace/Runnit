@@ -135,6 +135,38 @@ CREATE TEMP TABLE sprint_before AS SELECT * FROM sprint_snapshot;
 CREATE TEMP TABLE sprint_caller AS SELECT pg_current_xact_id() AS caller_xid,
  coalesce(current_setting('runnit.sprint_upgrade_xid',true),'') AS previous_marker;
 \ir sprint_slot_input_fixture.sql
+-- The input catalog passed. A lobby can still arrive before the upgrade
+-- takes its lock. Exercise the generated statement, not a copy of its IF.
+CREATE FUNCTION pg_temp.expect_busy(phase text, meters integer)
+RETURNS void LANGUAGE plpgsql AS $busy$
+DECLARE race uuid; prior jsonb;
+BEGIN
+ INSERT INTO public.duels(host_user_id,location,max_distance_km,target_distance_m,status)
+ VALUES(auth.uid(),'SRID=4326;POINT(0 0)',1,meters,'open') RETURNING id INTO race;
+ IF phase='matched' THEN
+  UPDATE public.duels SET status='matched',challenger_user_id='00000000-0000-4000-8000-000000000072'
+   WHERE id=race;
+ END IF;
+ IF NOT EXISTS(SELECT FROM public.duels WHERE id=race AND status=phase AND target_distance_m=meters)
+ THEN RAISE EXCEPTION 'Missing synthetic active duel'; END IF;
+ SELECT to_jsonb(s) INTO STRICT prior FROM sprint_snapshot s;
+ BEGIN
+  EXECUTE (SELECT candidate FROM sprint_refusal_sql);
+  RAISE EXCEPTION 'Upgrade accepted an unresolved duel';
+ EXCEPTION WHEN SQLSTATE 'RN951' THEN NULL;
+ END;
+ IF (SELECT to_jsonb(s) FROM sprint_snapshot s) IS DISTINCT FROM prior
+ OR coalesce(current_setting('runnit.sprint_upgrade_xid',true),'') IS DISTINCT FROM (SELECT previous_marker FROM sprint_caller)
+ THEN RAISE EXCEPTION 'Refused upgrade changed the fixture'; END IF;
+END
+$busy$;
+SAVEPOINT active_probe;
+SELECT pg_temp.expect_busy('open',75);
+ROLLBACK TO SAVEPOINT active_probe;
+SELECT pg_temp.expect_busy('matched',50);
+ROLLBACK TO SAVEPOINT active_probe;
+RELEASE SAVEPOINT active_probe;
+\echo [sprint-input] open 75 m and matched 50 m blocked under lock
 SAVEPOINT before_upgrade;
 \ir upgrade_sprint_slots_fixture.sql
 DO $preserved$

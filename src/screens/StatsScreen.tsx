@@ -37,6 +37,7 @@ function ActivityChart({days}:{days:{key:string;label:string;sessions:number}[]}
  const high=Math.max(1,...days.map(d=>d.sessions));
  return <div className="week-chart" role="img"
      aria-label={'Abgeschlossene Läufe je Wochentag: '+days.map(d=>d.label+': '+d.sessions).join(', ')}>
+   <span className="week-chart-label">Läufe pro Tag</span>
    {days.map(d=><div aria-hidden key={d.key}>
      <b>{d.sessions}</b>
      <div><i className={d.sessions===high&&d.sessions?'is-peak':undefined}

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import postcss from 'postcss';
 
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const styles = read('src/styles/accountRankings.css');
@@ -12,6 +13,21 @@ test('results use content-sized rows inside a scrollable street panel', () => {
   assert.match(screen, /rows\.filter\(row=>row\.rank_position<=10\)\.slice\(0,10\)/);
   assert.match(screen, /className="soc-results" role="tabpanel" tabIndex=\{0\}/);
   assert.match(styles, /\.record-board \.soc-grow b \{[^}]*text-overflow:ellipsis/);
+});
+
+test('compact public and private ranking notes wrap inside the scrolling results in either orientation', () => {
+  const compact = new Set();
+  postcss.parse(styles).walkRules(/\.soc-results > \.soc-note$/, rule => {
+    if (rule.parent.params?.replaceAll(' ', '') !== '(max-height:690px)') return;
+    rule.walkDecls('padding', decl => {
+      if (parseFloat(decl.value) <= 4) {
+        for (const selector of rule.selector.match(/\.account-\w+/g) ?? []) compact.add(selector);
+      }
+    });
+  });
+  assert.deepEqual(compact, new Set(['.account-rankings', '.account-records']));
+  assert.match(screen, /<p className="soc-note">\{historyScope\}<\/p>/);
+  assert.match(screen, /<p className="soc-note">Öffentliche Rangliste .*Noch nicht manipulationssicher/);
 });
 
 test('rival summaries show recorded races and skip empty rows', () => {

@@ -1271,3 +1271,10 @@ V366 `291f33b8` mit sechs erfolgreichen Prüfungen und beiden geschlossenen Code
 - Die Kontoansicht verwendet das zum gespeicherten Outfit gehörende Porträt. Ohne hinterlegte E-Mail-Adresse entfällt die widersprüchliche Warnung über eine fehlende Bestätigung. Musik und Rennsignale lassen sich im Kontodialog aufklappen. Die Browserprobe prüft die Tastaturreihenfolge und den Wert nach erneutem Öffnen.
 - Der gemeinsame Streckenzugriff prüft die beim Öffnen verwendete Anmeldung und trennt deren Lebensdauer von der gerade sichtbaren Ansicht. Private Listen, Details, Änderungen und Rücklesen verwenden diesen Schutz ebenfalls. Die Trainingsprobe zählt die zusätzlichen Identitätsprüfungen für den Streckenabruf getrennt von der Startfreigabe.
 - [Temporärer Webbuild für die Geräteprüfung](ios-native-preview.md#v368--offline-prüfung-der-webinhalte-für-geräte) mit langen Testtexten und bewusst verlorener Antwort auf die Kontoanfrage. Keine Änderung der Freigabeschalter.
+
+- Die erste Probe hat nach genau einer Anfrage einen fehlenden Testabruf für das persönliche Duellarchiv gemeldet. V368.1 prüft die Eigentümerbindung auch dafür. Bei `8a28adc8ff9d4d249f671b560d3a82fba5b07fa3` alle sechs Prüfungen erfolgreich. [Chromium](https://github.com/Tokioace/Runnit/actions/runs/50070473695), [Konto vorher und nachher](review/v368-konto.webp) und [synthetische Rechtstexte und Statusabfrage](review/v368-geraeteprobe.webp). Kein echtes Konto betroffen. Beim Scrollen verschwindet der Dialogkopf noch.
+
+## V369 · Wochenansicht und Zielvergleich
+
+- Die Balken über dem Wochenziel zählen abgeschlossene Läufe. Die Einheit ist jetzt direkt über der Grafik sichtbar. In der kleinen Rangliste müssen die letzten Textzeilen unter „Wertung“ und „Rivalen“ vollständig im sichtbaren Bereich liegen. Der Browsertest misst dafür den Text selbst.
+- Im gemeinsamen [Replay](street-studio.md#v369--haut-und-knappe-zieleinläufe) werden die Anzeige der Bahn, die eingeblendete Zeit und die Sprachausgabe des Zeitreglers bei beiden Ankünften miteinander abgeglichen. Der erste Zieleinlauf darf für die andere Bahn noch keinen Zieleinlauf anzeigen.

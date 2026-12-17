@@ -65,6 +65,13 @@ BEGIN
      AND i.indexrelid=to_regclass('public.duels_one_inflight_host_uidx') AND i.indisvalid AND i.indisunique)
  THEN RAISE EXCEPTION 'Duel lifecycle enforcement missing'; END IF;
 @SESSION_POLICY@
+ -- Keep RLS enabled. A filtered operator view cannot establish that all
+ -- duels are terminal, including lobbies awaiting expiry reconciliation.
+ IF pg_catalog.row_security_active('public.duels'::regclass) IS NOT FALSE
+ THEN RAISE EXCEPTION 'Unfiltered duel inventory required' USING ERRCODE='42501'; END IF;
+ IF EXISTS(SELECT 1 FROM public.duels
+           WHERE status IS NULL OR status NOT IN ('completed','cancelled','expired','abandoned'))
+ THEN RAISE EXCEPTION 'Unresolved duels prevent sprint upgrade' USING ERRCODE='RN951'; END IF;
  -- Deparse only pinned PL/pgSQL bodies. Keep the original argument names,
  -- defaults, ownership, security settings and grants. No new ranking RPC.
  FOR entry IN SELECT * FROM (VALUES

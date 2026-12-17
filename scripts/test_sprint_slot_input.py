@@ -28,13 +28,32 @@ class SprintInputTest(unittest.TestCase):
     def test_fixture_runs_once_before_install_and_preserves_rollback(self):
         fixture = (builder['SOURCE'] / 'test_upgrade_sprint_slots.sql').read_text()
         self.assertEqual(fixture.count(r'\ir sprint_slot_input_fixture.sql'), 1)
-        self.assertIn('\\ir sprint_slot_input_fixture.sql\nSAVEPOINT before_upgrade;\n'
-                      '\\ir upgrade_sprint_slots_fixture.sql', fixture)
+        self.assertIn('SAVEPOINT before_upgrade;\n\\ir upgrade_sprint_slots_fixture.sql', fixture)
         self.assertIn('ROLLBACK TO SAVEPOINT before_upgrade;', fixture)
         probe = fixture_probe()
         self.assertEqual(probe.count(contract(real)), 1)
-        self.assertEqual(probe.count(contract(synthetic)), 1)
+        self.assertEqual(probe.split('$active_probe$')[0].count(contract(synthetic)), 1)
         self.assertIn('INTO STRICT status', probe)
+
+    def test_locked_upgrade_rejects_unresolved_duels_before_any_replacement(self):
+        fixture = (builder['SOURCE'] / 'test_upgrade_sprint_slots.sql').read_text()
+        _, candidate, _ = fixture_probe().split('$active_probe$')
+        self.assertEqual(candidate, synthetic)
+        checks = [r'\ir sprint_slot_input_fixture.sql', 'SAVEPOINT active_probe;',
+                  "SELECT pg_temp.expect_busy('open',75);", 'ROLLBACK TO SAVEPOINT active_probe;',
+                  "SELECT pg_temp.expect_busy('matched',50);", 'RELEASE SAVEPOINT active_probe;',
+                  'SAVEPOINT before_upgrade;', r'\ir upgrade_sprint_slots_fixture.sql']
+        positions = [fixture.index(item) for item in checks]
+        self.assertEqual(positions, sorted(positions))
+        self.assertEqual(fixture.count('ROLLBACK TO SAVEPOINT active_probe;'), 2)
+        self.assertIn("EXCEPTION WHEN SQLSTATE 'RN951' THEN NULL;", fixture)
+        for output in (real, synthetic):
+            locked = output[output.index(' LOCK TABLE'):output.index('   changed:=')]
+            self.assertIn("pg_catalog.row_security_active('public.duels'::regclass) IS NOT FALSE", locked)
+            self.assertIn("WHERE status IS NULL OR status NOT IN ('completed','cancelled','expired','abandoned')", locked)
+            self.assertEqual(locked.count("ERRCODE='RN951'"), 1)
+            self.assertNotIn('DISABLE ROW LEVEL SECURITY', output)
+            self.assertNotIn('expect_busy', output)
 
     def test_street_candidates_only_inside_nested_disposable_savepoint(self):
         source = builder['SOURCE']
@@ -148,7 +167,7 @@ class SprintInputTest(unittest.TestCase):
         # prerequisite, including the nested policy block imported from disk.
         before_ddl = real[real.index(' LOCK TABLE'):real.index('   changed:=')]
         self.assertEqual(sha256(before_ddl.encode()).hexdigest(),
-                         '63b2015678a8c650c88ee4bd001e258c5ebddbb4164297286300dcc8da85e904')
+                         'aa069ece412092431d288fc92fc36144056ad40786fe11951bb7d069ba87f17a')
         tables = before_ddl.split('FOREACH tab IN ARRAY ')[1].split(' LOOP')[0]
         self.assertIn('unnest(' + tables + ')', query)
         self.assertEqual(query.count("'(SELECTrunnit_session_private.has_live_session()AShas_live_session)'"), 2)
@@ -184,6 +203,8 @@ def fixture_probe():
     if query.count(baseline) != 1:
         raise ValueError('Preflight no longer matches generator')
     stub_query = query.replace(baseline, contract(synthetic))
+    if '$active_probe$' in synthetic:
+        raise ValueError('Unexpected active probe delimiter')
     # Exactly four stub bodies must be refused by the unmodified inventory.
     # Run both queries directly, without copying stored procedure definitions.
     transition = (builder['SOURCE'] / 'sprint_transition_preflight.sql').read_text()
@@ -217,6 +238,9 @@ CREATE TEMP VIEW sprint_street_contract AS
 {inventory}
 CREATE TEMP VIEW pair_preflight AS
 {pairs}
+-- Run the identical synthetic upgrade inside an exception block without
+-- switching off psql's fail-fast behavior or changing its success path.
+CREATE TEMP VIEW sprint_refusal_sql AS SELECT $active_probe${synthetic}$active_probe$ AS candidate;
 CREATE TEMP VIEW sprint_fixture_transition AS
 {transition}
 DO $before_slots$

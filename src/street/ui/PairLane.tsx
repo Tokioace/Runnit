@@ -64,6 +64,11 @@ export default function PairLane({model,ready,expanded,outfit,distance,goTo,mode
   const camera=.35+.30*middle/distance
   const offset=.335*Math.tanh((frame.ownM-frame.rivalM)/7)
   const times=duelComparison(ownMs,rivalMs)
+  // Tenths of a metre can round up to the line before the recorded finish.
+  function progress(m:number,finish:number,spoken=false){
+    if(elapsed<finish&&number(m)===number(distance))return (spoken?'unter ':'<')+distance+' m'
+    return number(m)+' m'
+  }
   const lanes=[
     {side:'rival',label:mode==='ghost'?'Ghost':'Rivale',m:frame.rivalM,speed:frame.rivalSpeedMps,position:camera-offset,clock:second,finish:rivalMs,time:times.rival},
     {side:'own',label:'Du',m:frame.ownM,speed:frame.ownSpeedMps,position:camera+offset,clock:model,finish:ownMs,time:times.mine}
@@ -80,7 +85,7 @@ export default function PairLane({model,ready,expanded,outfit,distance,goTo,mode
       return <div key={lane.side} data-side={lane.side} data-m={lane.m} className="st-pair-row">
         <div className="st-pair-label">
           <strong>{lane.label}</strong>
-          <b>{arrived?lane.time:number(lane.m)+' m'}</b>
+          <b>{arrived?lane.time:progress(lane.m,lane.finish)}</b>
           <div className="st-pair-pace">
             <small title={pace?'Durchschnitt der letzten Sekunde':undefined}>{arrived?'Im Ziel':pace}</small>
             {hint&&<span className="st-pair-cue">
@@ -98,7 +103,7 @@ export default function PairLane({model,ready,expanded,outfit,distance,goTo,mode
       </div>
     })}
     <input type="range" min={0} max={distance} step={.1} value={frame.ownM} aria-label="Streckenposition im Replay"
-      aria-valuetext={'Du '+number(frame.ownM)+' m, '+lanes[0].label+' '+number(frame.rivalM)+' m'}
+      aria-valuetext={'Du '+progress(frame.ownM,ownMs,true)+', '+lanes[0].label+' '+progress(frame.rivalM,rivalMs,true)}
       title="Zur eigenen ersten Überquerung springen" onChange={e=>goTo(Number(e.target.value))}/>
   </div>
 }
