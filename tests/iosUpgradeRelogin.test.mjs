@@ -1,12 +1,17 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
+import {createClient} from '@supabase/supabase-js'
+import {createNativeAuthStorage} from '../src/lib/nativeAuthStorage.ts'
 import {reloginAccount,checkRegularEntry} from '../scripts/qa-ios-relogin.mjs'
 import {accountHistory} from '../src/lib/accountHistory.ts'
 import {calculateStatsOverview} from '../src/lib/statsDashboard.ts'
 
-test('951 re-login fixture enforces a fresh session and separates 60 m from archive history',async()=>{
+test('951 re-login fixture enforces a fresh session and separates 60 m from archive history',async t=>{
   const id='00000000-0000-4000-8000-000000000953'
-  const original=JSON.stringify({user:{id},access_token:'test.'+Buffer.from(JSON.stringify({session_id:'old'})).toString('base64url')+'.test'})
+  const {getOfflineSession}=await import('../scripts/ios-offline-account.ts?predecessor')
+  const prior=getOfflineSession()
+  const claims=token=>JSON.parse(Buffer.from(token.split('.')[1],'base64url'))
+  const original=JSON.stringify({...prior,user:{id},expires_at:claims(prior.access_token).exp,token_type:'bearer'})
   const account=await reloginAccount(original)
   const headers={apikey:'preview-not-a-real-key','x-client-info':'runnit/sprint-60-v1'}
   const request=(path,body)=>({url:()=>'https://runnit-preview.invalid'+path,headers:()=>headers,method:()=>body?'POST':'GET',
@@ -45,6 +50,62 @@ test('951 re-login fixture enforces a fresh session and separates 60 m from arch
   const consent=await account.respond(request('/rest/v1/users?id=eq.'+id+'&select=id,leaderboard_opt_in'))
   assert.deepEqual(JSON.parse(consent.body),[{id,leaderboard_opt_in:false}])
   assert.deepEqual(account.counts(),{profiles:1,consents:1,goals:1})
+
+  for(const rejected of [false,true])await t.test(rejected?'expired refresh denied':'expired session refreshed once',async t=>{
+    const paused=account.afterPause(rejected)
+    const key='sb-runnit-preview-auth-token'
+    const vault=new Map([[key,original]])
+    const calls=[]
+    t.mock.method(Date,'now',()=>paused.clock.getTime())
+    if(rejected)t.mock.method(console,'error',()=>{}) // The SDK reports the simulated 400.
+    const storage=createNativeAuthStorage({nativePromise:async(plugin,method,{key:k,value})=>{
+      assert.equal(plugin,'RunnitSessionVault')
+      if(method==='readSession')return {value:vault.get(k)??null}
+      if(method==='writeSession' && k===key && paused.stored(value))vault.set(k,value)
+      else if(method==='removeSession' && paused.canRemove())vault.delete(k)
+      else throw Error('Unexpected vault mutation')
+    }})
+    const fetch=async(url,init)=>{
+      const req=new Request(url,init)
+      calls.push(req.method)
+      const body=await req.text()
+      try{
+        const reply=paused.respond({url:()=>req.url,headers:()=>Object.fromEntries(req.headers),
+          method:()=>req.method,postDataJSON:()=>JSON.parse(body)})
+        return Response.json(reply.json,{status:reply.status??200})
+      }catch{
+        calls.push('unexpected')
+        return Response.json({message:'unexpected'},{status:403})
+      }
+    }
+    for(let start=0;start<2;start++){
+      const sdk=createClient('https://runnit-preview.invalid',headers.apikey,{
+        global:{fetch,headers:{'X-Client-Info':headers['x-client-info']}},
+        auth:{storage,autoRefreshToken:true,persistSession:true,detectSessionInUrl:false},
+      })
+      try{
+        const {data:{session}}=await sdk.auth.getSession()
+        if(rejected){
+          assert.ok(!session && !vault.has(key))
+        }else{
+          assert.ok(paused.stored(vault.get(key)) && paused.stored(JSON.stringify(session)))
+          assert.ok(session.access_token!==prior.access_token && session.refresh_token!==prior.refresh_token)
+          assert.ok(claims(session.access_token).session_id===claims(prior.access_token).session_id)
+          const result=await sdk.from('ghost_run_sessions').select(q.get('select')).eq('user_id',id)
+            .order('created_at',{ascending:false}).order('id',{ascending:false}).limit(150)
+          assert.deepEqual(result.data?.map(row=>row.elapsed_ms),[8120,12340])
+        }
+      }finally{await sdk.auth.stopAutoRefresh()}
+    }
+    assert.deepEqual(calls,rejected?['POST']:['POST','GET','GET'])
+    assert.deepEqual(paused.counts(),{refreshes:1,profiles:rejected?0:2,duels:0})
+    headers.authorization='Bearer '+prior.access_token
+    assert.throws(()=>paused.respond(request('/rest/v1/ghost_run_sessions?'+q)))
+    headers.authorization='Bearer '+headers.apikey
+    const refresh=token=>paused.respond(request('/auth/v1/token?grant_type=refresh_token',{refresh_token:token}))
+    assert.throws(()=>refresh(json.refresh_token))
+    assert.throws(()=>refresh(prior.refresh_token))
+  })
 })
 
 test('regular re-login rehearsal requires the sole configured offline endpoint',()=>{

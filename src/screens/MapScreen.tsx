@@ -869,7 +869,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
   // Legacy links use the same presentation in place. Only the build mode
   // controls the isolated preview's client and demo behavior.
   const streetRace = true;
-  const [matchOverlay, setMatchOverlay] = useState<{ duelId: string; startsAt: number; targetDistanceM: number; measurementStartedAt?: number; monotonicDeadline: number; clockEpochOffsetMs: number; lobby?: MatchedDuelState } | null>(null);
+  const [matchOverlay, setMatchOverlay] = useState<{ duelId: string; startsAt: number; targetDistanceM: number; measurementStartedAt?: number; monotonicDeadline: number; clockEpochOffsetMs: number; lobby?: MatchedDuelState; usesDeviceClock?: boolean } | null>(null);
   const countdownDeadline = street && matchOverlay?.lobby ? matchOverlay.monotonicDeadline : null;
   const { coords, mapPin, recentFixes, sampleStart, locationError, locating, requestOnce: locate, suspendLocation, insecureContext, unsupported } = useUserLocation(countdownDeadline !== null);
   const [sessionProblem, setSessionProblem] = useState(false);
@@ -1413,7 +1413,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
         setMatchOverlay({ duelId: row.id, startsAt, targetDistanceM, measurementStartedAt, monotonicDeadline: deadline, clockEpochOffsetMs: localNow - monoNow, lobby: {
           id: row.id, hostUserId: row.host_user_id, challengerUserId: row.challenger_user_id,
           targetDistanceM, hostReady: row.host_ready === true, challengerReady: row.challenger_ready === true, startAt,
-        } });
+        }, usesDeviceClock: calibratedDeadline === null });
         setRace({ status: 'countdown', duelId: row.id, startsAt, targetDistanceM });
       } else if (matchStartHandledRef.current !== key) {
         // Do not start an hours-old duel from a resumed Safari tab.
@@ -2979,7 +2979,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
         </button>
       )}
 
-      {/* Server-synchronized countdown, never triggered before both READY. */}
+      {/* Keep the clock choice made at admission even after the lobby is gone. */}
       {matchOverlay && (
         <RaceCountdown
           rivalName={streetRace && matchOverlay.lobby && authUser ?
@@ -2992,6 +2992,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
           wakeStatus={wakeStatus}
           startsAt={matchOverlay.measurementStartedAt ?? matchOverlay.startsAt}
           monotonicDeadline={matchOverlay.monotonicDeadline}
+          usesDeviceClock={!street && matchOverlay.usesDeviceClock}
           targetDistanceM={matchOverlay.targetDistanceM}
           soundEnabled={raceSoundEnabled && !sessionChecking && !sessionProblem}
           onAbort={() => confirmAbortMatchedDuel(matchOverlay.duelId)}

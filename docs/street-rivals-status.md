@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V386 · Zielzeit im Replay und native Kurzversuche · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V387 · Startuhr und Rückkehr nach einer Pause · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V386
+## Aktueller Prüfstand V387
+
+[Gerätezeit und Wiederanmeldung](street-qa.md#v387--gerätezeit-und-wiederanmeldung) ergänzen die regulären Abläufe für beide Läufer und für eine ältere, inzwischen abgelaufene Testsitzung. Der fehlende Zeitdienst auf der bisherigen Beta und die noch ausstehende Bestätigung der Keychain-Gruppe von 951 bleiben offen.
+
+[V386](https://github.com/Tokioace/Runnit/commit/beaf21684ffbd1692ebe7bbc77de4e1c57f5cf12) bestand alle sechs ausgeführten Workflows. [Vergleich bei 320 Pixeln](review/v386-time.webp) und [Replay](review/v386-replay.webp) aus der [Browserprüfung](https://github.com/Tokioace/Runnit/actions/runs/50119817985/job/154538688162). Das [iOS-Prüfprojekt 1.1 (1168)](https://github.com/Tokioace/Runnit/actions/runs/50119817956/job/154538687933) blieb unsigniert.
+
+### V386
 
 Die [Zielzeit im Replay](street-qa.md#v386--zielzeit-im-schmalen-replay) muss mit drei Nachkommastellen und Einheit auch bei 320 Pixel Breite in eine Zeile passen. Die [lokale U09-Auswertung](ghost-native-acceptance.md#v386--native-kurzversuche-mit-widersprüchlicher-spur) schließt widersprüchliche native Beobachtungen aus. Lokal bestanden 2.553 Tests in 403 Dateien, TypeScript, beide Builds, 67 iOS-Projektprüfungen, 41 Python-Tests und zehn API-Tests im Prozess. Keine neue Sensormessung und keine Änderung der Wertung.
 

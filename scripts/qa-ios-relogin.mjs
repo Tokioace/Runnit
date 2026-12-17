@@ -10,6 +10,7 @@ const backend='https://runnit-preview.invalid'
 const owner='00000000-0000-4000-8000-000000000953'
 const email='aeropilot@example.invalid'
 const password='Only-Fixture-42'
+const publicKey='preview-not-a-real-key'
 const claims=token=>JSON.parse(Buffer.from(token.split('.')[1],'base64url'))
 const field=name=>'runnit:street:v1:'+JSON.stringify([owner,name])
 
@@ -19,6 +20,65 @@ export function checkRegularEntry(bundle){
   const configured=[...bundle.matchAll(/VITE_SUPABASE_URL:(["'`])([^"'`]+)\1/g)]
   assert.ok(configured.length===1&&configured[0][2]===backend,'Expected exactly one offline preview endpoint')
   assert.ok(!bundle.includes('runnit-ios-offline-account-v1'),'Simulator transport in regular entry')
+}
+
+function checkHistoryRead(req,url,duels=false){
+  const q=url.searchParams
+  assert.equal(req.method(),'GET')
+  assert.equal(q.get('user_id'),'eq.'+owner)
+  assert.equal(q.get('order'),duels?'created_at.desc,duel_id.desc':'created_at.desc,id.desc')
+  assert.equal(q.get('limit'),'150')
+  assert.equal(q.size,4)
+  assert.equal(q.get('select'),duels?
+    'duel_id,user_id,time_ms,steps_count,distance_m,created_at,max_speed_mps,max_accel_mps2,metrics_json':
+    'id,user_id,created_at,target_distance_m,run_state,elapsed_ms,observed_distance_m,steps_count,motion_permission,motion_samples,max_speed_mps,motion_gaps,interrupted,max_accel_mps2')
+}
+
+// Separate from the simulator transport. Advance only the new WebView clock,
+// never edit the initial SDK session. A refresh preserves the login identity.
+function afterPause(original,runs,rejected){
+  const prior=JSON.parse(original)
+  const {iss,sub,session_id,exp}=claims(prior.access_token)
+  assert.ok(iss==='runnit-ios-offline-account-v1' && sub===owner && prior.user.id===owner &&
+    session_id && prior.refresh_token===iss+'-'+session_id && Number.isSafeInteger(exp) && exp===prior.expires_at)
+  const iat=exp+60
+  const encode=data=>Buffer.from(JSON.stringify(data)).toString('base64url')
+  const next={user:prior.user,token_type:'bearer',expires_at:iat+1200,expires_in:1200,
+    refresh_token:'synthetic-rotated-'+session_id,
+    access_token:[encode({typ:'JWT',alg:'none'}),encode({...claims(prior.access_token),iat,exp:iat+1200}),
+      encode(['synthetic-rotated',iat])].join('.')}
+  let refreshes=0,profiles=0,duels=0
+  function respond(req){
+    const url=new URL(req.url()),h=req.headers()
+    assert.ok(url.origin===backend && h.apikey===publicKey)
+    if(url.pathname==='/auth/v1/token'){
+      assert.ok(req.method()==='POST' && url.search==='?grant_type=refresh_token' &&
+        h.authorization==='Bearer '+publicKey)
+      const body=req.postDataJSON()
+      assert.ok(Object.keys(body).length===1 && body.refresh_token===prior.refresh_token)
+      assert.equal(++refreshes,1)
+      if(rejected)return {status:400,json:{code:'refresh_token_not_found',message:'Invalid Refresh Token'}}
+      return {json:next}
+    }
+    assert.ok(!rejected && refreshes===1 && h.authorization==='Bearer '+next.access_token &&
+      h['x-client-info']==='runnit/sprint-60-v1')
+    if(url.pathname==='/rest/v1/duel_results'){
+      checkHistoryRead(req,url,true)
+      duels++
+      return {json:[]}
+    }
+    assert.equal(url.pathname,'/rest/v1/ghost_run_sessions')
+    checkHistoryRead(req,url)
+    profiles++
+    return {json:runs}
+  }
+  function stored(raw){
+    const value=JSON.parse(raw??'null')
+    return !rejected && refreshes===1 && value?.access_token===next.access_token &&
+      value.refresh_token===next.refresh_token && value.expires_at===next.expires_at && value.user?.id===owner
+  }
+  return {respond,stored,clock:new Date(iat*1000),counts:()=>({refreshes,profiles,duels}),
+    canRemove:()=>rejected && refreshes===1}
 }
 
 // Use the original synthetic owner's archived row. The additional cloud
@@ -32,7 +92,7 @@ export async function reloginAccount(original){
   assert.notEqual(fresh.session_id,claims(previous.access_token).session_id)
   const user={...previous.user,email}
   const session={...next,user,token_type:'bearer',expires_in:fresh.exp-fresh.iat,expires_at:fresh.exp}
-  const headers={apikey:'preview-not-a-real-key',authorization:'Bearer '+next.access_token}
+  const headers={apikey:publicKey,authorization:'Bearer '+next.access_token}
   const query=new URLSearchParams({select:'id,user_id,created_at,target_distance_m,run_state,elapsed_ms,steps_count,observed_distance_m',
     user_id:'eq.'+owner,order:'created_at.desc,id.desc',limit:'6'})
   const result=await offlineFetch(backend+'/rest/v1/ghost_run_sessions?'+query,{headers})
@@ -67,13 +127,7 @@ export async function reloginAccount(original){
       return {json:[{user_id:owner,weekly_distance_goal_m:3000}]}
     }
     if(path==='/rest/v1/ghost_run_sessions'){
-      assert.equal(req.method(),'GET')
-      const q=url.searchParams
-      assert.equal(q.get('user_id'),'eq.'+owner)
-      assert.equal(q.get('order'),'created_at.desc,id.desc')
-      assert.equal(q.get('limit'),'150')
-      assert.equal(q.size,4)
-      assert.equal(q.get('select'),'id,user_id,created_at,target_distance_m,run_state,elapsed_ms,observed_distance_m,steps_count,motion_permission,motion_samples,max_speed_mps,motion_gaps,interrupted,max_accel_mps2')
+      checkHistoryRead(req,url)
       profiles++
       return {json:[current,archive]}
     }
@@ -82,6 +136,7 @@ export async function reloginAccount(original){
     return {status:reply.status,contentType:'application/json',body:await reply.text()}
   }
   return {respond,stored:raw=>JSON.parse(raw??'null')?.access_token===next.access_token,
+    afterPause:rejected=>afterPause(original,[current,archive],rejected),
     counts:()=>({profiles,consents,goals})}
 }
 
@@ -133,16 +188,8 @@ async function checkArchiveAndStats(page,origin,account,capture){
   assert.doesNotMatch(await records.textContent(),/75 m|00:12,34/)
 }
 
-export async function checkRelogin({ctx,root,out,vault,key,proof,original,ghostKey,savedGhost,origin,serve}){
-  const html=await readFile(resolve(root,'index.html'),'utf8')
-  const entry=html.match(/<script type="module"[^>]+src="(\/assets\/[\w.-]+\.js)"/)?.[1]
-  assert.ok(entry&&!html.includes('Content-Security-Policy'))
-  const bundle=await readFile(resolve(root,'.'+entry),'utf8')
-  checkRegularEntry(bundle)
-  const account=await reloginAccount(original)
-  const legacy=vault.get(proof)
+async function regularPage({ctx,root,vault,key,origin,serve,account,failures}){
   const page=await ctx.newPage()
-  const failures=[]
   page.setDefaultTimeout(12000)
   page.on('pageerror',()=>failures.push('page'))
   await page.routeWebSocket('**/*',ws=>{failures.push('socket');ws.close()})
@@ -163,6 +210,11 @@ export async function checkRelogin({ctx,root,out,vault,key,proof,original,ghostK
         vault.set(key,options.value)
         return {}
       }
+      if(method==='removeSession' && account.canRemove?.() &&
+          [key,key+'-code-verifier',key+'-user'].includes(options.key)){
+        vault.delete(options.key)
+        return {}
+      }
     }
     failures.push('unexpected bridge request')
     throw Error('Unexpected relogin bridge operation')
@@ -174,8 +226,73 @@ export async function checkRelogin({ctx,root,out,vault,key,proof,original,ghostK
     window.Capacitor={nativePromise:window.qaReloginVault,isNativePlatform:()=>true,getPlatform:()=>'ios',
       isPluginAvailable:name=>['RunnitHaptics','RunnitSessionVault'].includes(name)}
   })
-  const local=k=>page.evaluate(k=>localStorage.getItem(k),k)
   await page.setViewportSize({width:390,height:844})
+  return page
+}
+
+async function checkTimes(page){
+  await page.locator('.st-identity h1').filter({hasText:'AeroPilot'}).waitFor()
+  await page.locator('.st-last a').nth(1).waitFor()
+  assert.equal(await page.locator('.st-records dt').first().textContent(),'Bestzeit · 60 m')
+  assert.equal(await page.locator('.st-records dd').first().textContent(),'8,12 s')
+  assert.deepEqual(await page.locator('.st-last a strong').allTextContents(),['8,12 s','12,34 s'])
+  assert.match(await page.locator('.st-last a').nth(1).textContent(),/Archiv.*75 m/)
+}
+
+async function checkPause({browser,root,pausedVault,key,proof,origin,serve,account,rejected}){
+  const vault=new Map(pausedVault),failures=[]
+  const ctx=await browser.newContext({serviceWorkers:'block'})
+  try{
+    await ctx.clock.setFixedTime(account.clock)
+    for(let start=0;start<2;start++){
+      const before=account.counts()
+      const page=await regularPage({ctx,root,vault,key,origin,serve,account,failures})
+      if(rejected)await page.addInitScript(()=>{
+        window.qaMemberShown=false
+        new MutationObserver(records=>{
+          for(const record of records)for(const node of record.addedNodes){
+            const member='[data-profile="member"],.st-last'
+            if(node.matches?.(member)||node.querySelector?.(member))window.qaMemberShown=true
+          }
+        }).observe(document,{childList:true,subtree:true})
+      })
+      await page.goto(origin+'/profile')
+      if(rejected){
+        await page.locator('[data-profile=guest] .st-identity h1').filter({hasText:'Gast'}).waitFor()
+        assert.equal(await page.evaluate(()=>window.qaMemberShown),false)
+        assert.ok(!vault.has(key))
+        assert.deepEqual(account.counts(),{refreshes:1,profiles:0,duels:0})
+      }else{
+        await checkTimes(page)
+        assert.ok(account.stored(vault.get(key)))
+        const reads=account.counts()
+        assert.ok(reads.refreshes===1 && reads.profiles>before.profiles && reads.duels>before.duels)
+      }
+      assert.equal(page.url(),origin+'/profile')
+      assert.ok(await page.evaluate(k=>localStorage.getItem(k)===null&&sessionStorage.getItem(k)===null,key))
+      assert.ok(vault.get(proof)===pausedVault.get(proof))
+      await page.close()
+    }
+  }finally{await ctx.close()}
+  assert.deepEqual(failures,[])
+}
+
+export async function checkRelogin({ctx,root,out,vault,pausedVault,key,proof,original,ghostKey,savedGhost,origin,serve}){
+  const html=await readFile(resolve(root,'index.html'),'utf8')
+  const entry=html.match(/<script type="module"[^>]+src="(\/assets\/[\w.-]+\.js)"/)?.[1]
+  assert.ok(entry&&!html.includes('Content-Security-Policy'))
+  const bundle=await readFile(resolve(root,'.'+entry),'utf8')
+  checkRegularEntry(bundle)
+  const account=await reloginAccount(original)
+  const legacy=vault.get(proof)
+  assert.ok(pausedVault.get(key)===original && pausedVault.get(proof)===legacy)
+  for(const rejected of [false,true]){
+    await checkPause({browser:ctx.browser(),root,pausedVault,key,proof,origin,serve,
+      account:account.afterPause(rejected),rejected})
+  }
+  const failures=[]
+  const page=await regularPage({ctx,root,vault,key,origin,serve,account,failures})
+  const local=k=>page.evaluate(k=>localStorage.getItem(k),k)
   await page.goto(origin+'/login?next=%2Fprofile')
   await page.locator('#account-email').waitFor()
   assert.ok(!vault.has(key))
@@ -188,12 +305,7 @@ export async function checkRelogin({ctx,root,out,vault,key,proof,original,ghostK
   await page.getByRole('button',{name:'Anmelden',exact:true}).click()
   await page.waitForURL(origin+'/profile')
   async function checkProfile(){
-    await page.locator('.st-identity h1').filter({hasText:'AeroPilot'}).waitFor()
-    await page.locator('.st-last a').nth(1).waitFor()
-    assert.equal(await page.locator('.st-records dt').first().textContent(),'Bestzeit · 60 m')
-    assert.equal(await page.locator('.st-records dd').first().textContent(),'8,12 s')
-    assert.deepEqual(await page.locator('.st-last a strong').allTextContents(),['8,12 s','12,34 s'])
-    assert.match(await page.locator('.st-last a').nth(1).textContent(),/Archiv.*75 m/)
+    await checkTimes(page)
     assert.equal(await local(field('runner')),priorLook)
     assert.ok(await page.evaluate(k=>{
       const stored=JSON.parse(localStorage.getItem(k))

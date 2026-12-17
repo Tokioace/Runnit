@@ -1015,10 +1015,11 @@ async function exerciseDuels(browser,root,output) {
       const beforeCommit=paired60&&actor===host?Promise.withResolvers():null
       const failRead=beforeCommit?Promise.withResolvers():null
       const confirmTime=beforeCommit?Promise.withResolvers():null
-      // The regular 60 m host can still choose Ready. A denied GPS
-      // permission in the separate 50 m case must still block that action.
-      const checkClock=actor===host && (paired60 || distance===50)
-      let clockMissing=checkClock,clockFailures=0,clockSamples=0
+      // At 100 m the host sees the missing RPC in the lobby. The guest
+      // enters countdown with a request still pending. Both use device time.
+      // At 60 m both clocks recover before Ready.
+      const lateClock=distance===100 && actor===peer ? Promise.withResolvers() : null
+      let clockMissing=paired || distance===50,clockFailures=0,clockSamples=0
       // Both reconnect and BFCache return revalidate the contact and replay.
       // Their two authenticated reads can interleave before either RPC.
       let verified=0
@@ -1220,6 +1221,7 @@ async function exerciseDuels(browser,root,output) {
             if (path==='/rest/v1/rpc/duel_server_clock'){
               if(clockMissing){
                 clockFailures++
+                if(lateClock)await lateClock.promise
                 return route.fulfill({status:404,json:{code:'PGRST202',message:'Clock RPC unavailable'}})
               }
               clockSamples++
@@ -1292,7 +1294,7 @@ async function exerciseDuels(browser,root,output) {
         if (distance===50) await page.locator('.race-arcade-primary').filter({hasText:/Standort gesperrt/i}).waitFor()
         const lobby=page.locator('.race-arcade-lobby')
         const notice=lobby.locator('.race-arcade-help[role=status][data-caution]').filter({hasText:/Ohne Zeitabgleich/})
-        if(checkClock){
+        if(clockMissing && !lateClock){
           await notice.waitFor()
           assert.ok(clockFailures>=3 && clockSamples===0)
           if(distance===50)assert.match(await notice.innerText(),/Standort in den Einstellungen erlauben/i)
@@ -1301,7 +1303,7 @@ async function exerciseDuels(browser,root,output) {
           assert.deepEqual(mutations,[])
         }
         await capture('lobby')
-        if(checkClock && paired60){
+        if(paired60){
           clockMissing=false
           await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')))
           await notice.waitFor({state:'hidden'})
@@ -1319,8 +1321,36 @@ async function exerciseDuels(browser,root,output) {
           await page.locator('.race-arcade-lobby .race-arcade-danger-link').click()
         } else {
           await page.locator('.race-arcade-lobby .race-arcade-primary').click()
-          await page.locator('.race-arcade-countdown').waitFor()
+          const countdown=page.locator('.race-arcade-countdown')
+          await countdown.waitFor()
+          lateClock?.resolve()
           await capture('countdown')
+          if(paired){
+            await page.setViewportSize({width:320,height:568})
+            assert.ok(await countdown.locator('.race-arcade-danger-link').evaluate(button=>{
+              const r=button.getBoundingClientRect()
+              return r.height>=44 && r.bottom<=innerHeight &&
+                button.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+            }),'Countdown abort is obscured')
+            const warning=countdown.locator('[data-device-clock]')
+            if(distance===100){
+              assert.ok(clockFailures>0 && clockSamples===0)
+              await warning.waitFor()
+              assert.equal(await warning.innerText(),'Gerätezeit · Start kann abweichen')
+              assert.ok(await warning.evaluate(el=>{
+                const caption=el.closest('.race-arcade-caption[role=status][data-caution]')
+                const r=el.getBoundingClientRect()
+                return caption && r.width>0 && r.height>0 && r.left>=0 && r.right<=innerWidth &&
+                  r.top>=0 && r.bottom<=document.querySelector('.race-arcade-time-ring').getBoundingClientRect().top &&
+                  el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+              }),'Device clock warning is obscured')
+            }else{
+              assert.ok(clockSamples>=3)
+              assert.equal(await warning.count(),0)
+            }
+            await capture('countdown-320')
+            await page.setViewportSize({width:390,height:844})
+          }
           await page.locator('.race-arcade-live').waitFor({timeout:15000})
           await capture('live')
           if (paired) {
@@ -1580,6 +1610,7 @@ async function exerciseDuels(browser,root,output) {
         assert.deepEqual(failures,[])
         console.log(distance,'ok')
       } catch (error) {
+        lateClock?.resolve()
         beforeCommit?.resolve()
         failRead?.resolve()
         confirmTime?.resolve()

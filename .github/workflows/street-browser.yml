@@ -45,7 +45,7 @@ jobs:
     name: Offline 951 upgrade and Street Routes in Chromium
     if: github.event.repository.visibility == 'public'
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -150,6 +150,7 @@ jobs:
             screens/duel/60-waiting-replay.png
             screens/duel/60-replay-390.png
             screens/duel/60-peer-replay-390.png
+            screens/duel/*-countdown*.png
             screens/account/account-*.png
             screens/studio/profile-390.png
             screens/studio/creator-320.png

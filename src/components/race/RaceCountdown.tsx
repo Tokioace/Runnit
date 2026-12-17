@@ -19,10 +19,10 @@ function countdownSecond(startsAt: number, now: number): number {
   return Math.max(0, Math.min(ARCADE_COUNTDOWN_SECONDS, Math.ceil((startsAt - now) / 1000)));
 }
 
-type Props = { gpsUncertain?:boolean; gpsSignal?: React.ReactNode; startsAt: number; monotonicDeadline?: number; targetDistanceM: number; soundEnabled: boolean;
+type Props = { gpsUncertain?:boolean; gpsSignal?: React.ReactNode; startsAt: number; monotonicDeadline?: number; usesDeviceClock?: boolean; targetDistanceM: number; soundEnabled: boolean;
   rivalName?:string; ghostTimeMs?:number; runnerId?:string; sprintMode?: 'solo' | 'ghost'; mode?: 'duel' | 'ghost'; wakeStatus: ScreenWakeLockStatus | 'idle'; onDone: () => boolean | 'defer'; onAbort: () => Promise<void> };
 
-export default function RaceCountdown({ rivalName, ghostTimeMs, gpsUncertain, gpsSignal, startsAt, monotonicDeadline, targetDistanceM, soundEnabled, wakeStatus, onDone, onAbort, runnerId, sprintMode, mode = 'duel' }: Props) {
+export default function RaceCountdown({ rivalName, ghostTimeMs, gpsUncertain, gpsSignal, startsAt, monotonicDeadline, usesDeviceClock, targetDistanceM, soundEnabled, wakeStatus, onDone, onAbort, runnerId, sprintMode, mode = 'duel' }: Props) {
   const [remaining, setRemaining] = useState(() => countdownSecond(monotonicDeadline ?? startsAt, monotonicDeadline === undefined ? Date.now() : performance.now()));
   const [checking, setChecking] = useState(false);
   const [confirmAbort, setConfirmAbort] = useState(false);
@@ -137,6 +137,7 @@ export default function RaceCountdown({ rivalName, ghostTimeMs, gpsUncertain, gp
     if (!session.isArmed()) { setArmed(false); setVisualOnly(true); }
   }, [remaining, street, armed]);
   const paired = Boolean(runnerId && (rivalName || ghostTimeMs));
+  const warnClock = !checking && mode === 'duel' && usesDeviceClock;
   const color = ARCADE_COUNTDOWN_COLORS[ARCADE_COUNTDOWN_SECONDS - Math.max(1, remaining)];
   const progress = Math.max(0, Math.min(100, ((monotonicDeadline ?? startsAt) - (monotonicDeadline === undefined ? Date.now() : performance.now())) / (ARCADE_COUNTDOWN_SECONDS * 1000) * 100));
   return (
@@ -150,8 +151,10 @@ export default function RaceCountdown({ rivalName, ghostTimeMs, gpsUncertain, gp
           <div className="race-arcade-duel-tag">{sprintMode === 'solo' ? 'SOLO' : mode === 'ghost' ? 'GHOST RUN' : '1V1 DUELL'} <b>· {targetDistanceM} M</b>{gpsSignal}</div>
         </div>
         <div className="race-arcade-count-center">
-          <p className="race-arcade-caption" role="status" data-caution={!checking && gpsUncertain || undefined}>
-            {checking ? 'SITZUNG PRÜFEN' : gpsUncertain ? 'GPS am Start unsicher' : 'RENNEN STARTET IN'}
+          <p className="race-arcade-caption text-center" role="status" data-caution={!checking && (gpsUncertain || warnClock) || undefined}>
+            {warnClock && <span data-device-clock>Gerätezeit · Start kann abweichen</span>}
+            {warnClock && gpsUncertain && <br/>}
+            {checking ? 'SITZUNG PRÜFEN' : gpsUncertain ? 'GPS am Start unsicher' : !warnClock && 'RENNEN STARTET IN'}
           </p>
           <div className="race-arcade-time-ring" role="status"
             aria-label={checking ? 'Rennstart wird geprüft' : remaining ? `Rennstart in ${remaining} ${remaining === 1 ? 'Sekunde' : 'Sekunden'}` : 'Los!'}

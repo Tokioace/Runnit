@@ -23,7 +23,7 @@ let savedGhost
 const smoke='sb-runnit-preview-smoke-auth-token'
 const vault=new Map()
 const origin='http://localhost'
-let original
+let original,pausedVault
 async function serve(root,route,onFailure){
   const request=route.request()
   const url=new URL(request.url())
@@ -175,6 +175,9 @@ try{
         if(label==='legacy'){
           assert.ok(vault.has(proof)&&vault.has(key))
           original=vault.get(key)
+          // Fork the actual SDK-written session before the simulator checks
+          // recover it unchanged and eventually sign out.
+          pausedVault=new Map(vault)
           assert.equal(JSON.parse(original).user.id,'00000000-0000-4000-8000-000000000953')
         }
         assert.ok(label==='account-exit'?!vault.has(key):vault.get(key)===original)
@@ -499,6 +502,6 @@ try{
     await page.close()
   }
   assert.deepEqual([...vault.keys()],[proof])
-  await checkRelogin({ctx,root:resolve(regular),out,vault,key,proof,original,ghostKey,savedGhost,origin,serve})
+  await checkRelogin({ctx,root:resolve(regular),out,vault,pausedVault,key,proof,original,ghostKey,savedGhost,origin,serve})
   await ctx.close()
 }finally{await browser.close()}
