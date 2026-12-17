@@ -116,7 +116,8 @@ SELECT
  (SELECT jsonb_agg(to_jsonb(p) ORDER BY oid) FROM pg_proc p
   WHERE pronamespace IN ('public'::regnamespace,'runnit_session_private'::regnamespace)
   AND proname IN ('join_duel','ready_for_duel','submit_duel_result','list_beta_duel_leaderboard',
-  'list_beta_runnit_records','list_beta_runnit_regional_records','has_live_session','supports_sprint_60','can_enter_duel')) AS functions,
+  'list_beta_runnit_records','list_beta_runnit_regional_records','has_live_session','supports_sprint_60','can_enter_duel',
+  'runnit_duel_lifecycle_guard')) AS functions,
  (SELECT jsonb_agg(to_jsonb(t) ORDER BY oid) FROM pg_trigger t WHERE tgrelid='public.duels'::regclass) AS triggers,
  (SELECT jsonb_agg(to_jsonb(p) ORDER BY oid) FROM pg_policy p WHERE polrelid IN
   ('public.duels'::regclass,'public.ghost_run_sessions'::regclass)) AS policies,
@@ -159,6 +160,80 @@ BEGIN
  THEN RAISE EXCEPTION 'Unexpected upgrade side effects'; END IF;
 END
 $preserved$;
+-- The separate partial-beta rehearsal does not run the legacy inline RPC
+-- upgrade. Exercise the exact Street dependencies here before undoing it.
+CREATE TEMP TABLE sprint_street_before AS
+ SELECT to_jsonb(s) AS snapshot,c.function_status AS contracts,to_jsonb(t) AS transition_checks
+ FROM sprint_snapshot s CROSS JOIN sprint_street_contract c CROSS JOIN sprint_fixture_transition t;
+DO $street_absent$
+BEGIN
+ IF (SELECT all_signatures_match FROM sprint_street_contract) IS DISTINCT FROM false
+ OR (SELECT count(*) FROM sprint_street_before,LATERAL jsonb_each_text(contracts))<>16
+ OR EXISTS(SELECT FROM sprint_street_before,LATERAL jsonb_each_text(contracts)
+           WHERE value IS DISTINCT FROM 'missing-signature')
+ THEN RAISE EXCEPTION 'Unexpected Street API before combined upgrade'; END IF;
+ IF (SELECT count(*) FROM sprint_street_before,LATERAL jsonb_each(transition_checks))<>16
+ OR EXISTS(SELECT FROM sprint_street_before,LATERAL jsonb_each(transition_checks)
+           WHERE value IS DISTINCT FROM to_jsonb(key NOT IN ('private_courses','training_slot_guards')))
+ THEN RAISE EXCEPTION 'Unexpected sprint checks before Street upgrade'; END IF;
+END
+$street_absent$;
+SAVEPOINT street_upgrade;
+\ir route_training_slots.sql
+\ir private_courses.sql
+\ir rival_contacts.sql
+\ir rival_messages.sql
+\ir rival_reports.sql
+\ir rival_duel_plans.sql
+\ir rival_duel_start.sql
+\ir rival_inbox.sql
+\ir rival_calendar.sql
+\ir rival_crews.sql
+\ir rival_crew_reporting.sql
+\ir rival_crew_messages.sql
+\ir shared_courses.sql
+DO $street_installed$
+BEGIN
+ IF (SELECT all_signatures_match FROM sprint_street_contract) IS DISTINCT FROM true
+ THEN RAISE EXCEPTION 'Street API after sprint upgrade: %',(SELECT function_status FROM sprint_street_contract); END IF;
+ IF (SELECT count(*) FROM sprint_fixture_transition t,LATERAL jsonb_each(to_jsonb(t))
+     WHERE value='true'::jsonb)<>16
+ THEN RAISE EXCEPTION 'Combined upgrade failed sprint checks: %',(SELECT to_jsonb(t) FROM sprint_fixture_transition t); END IF;
+ -- Route slots and private matching intentionally replace can_enter_duel
+ -- and the lifecycle guard. Rows, triggers, constraints and policies stay.
+ IF pg_current_xact_id() IS DISTINCT FROM (SELECT caller_xid FROM sprint_caller)
+ OR (SELECT to_jsonb(s)-'functions' FROM sprint_snapshot s)
+    IS DISTINCT FROM (SELECT snapshot-'functions' FROM sprint_street_before)
+ THEN RAISE EXCEPTION 'Combined upgrade changed sprint evidence or transaction'; END IF;
+END
+$street_installed$;
+SET LOCAL ROLE authenticated;
+DO $street_owner$
+BEGIN
+ IF public.route_training_slot(auth.uid(),'probe',NULL,NULL)
+      IS DISTINCT FROM '{"ok":true,"generation":1,"ttl_ms":0}'::jsonb
+ OR (SELECT results FROM public.get_duel_history_pairs(ARRAY[current_setting('test.history')::uuid]))
+      IS DISTINCT FROM current_setting('test.previous_pair')::jsonb
+ OR NOT EXISTS(SELECT FROM public.ghost_run_sessions WHERE target_distance_m=75 AND elapsed_ms=12340)
+ THEN RAISE EXCEPTION 'Existing runner lost training access or historical results'; END IF;
+END
+$street_owner$;
+RESET ROLE;
+ROLLBACK TO SAVEPOINT street_upgrade;
+RELEASE SAVEPOINT street_upgrade;
+DO $street_restored$
+BEGIN
+ IF pg_current_xact_id() IS DISTINCT FROM (SELECT caller_xid FROM sprint_caller)
+ OR (SELECT function_status FROM sprint_street_contract) IS DISTINCT FROM (SELECT contracts FROM sprint_street_before)
+ OR (SELECT to_jsonb(t) FROM sprint_fixture_transition t) IS DISTINCT FROM (SELECT transition_checks FROM sprint_street_before)
+ OR (SELECT to_jsonb(s) FROM sprint_snapshot s) IS DISTINCT FROM (SELECT snapshot FROM sprint_street_before)
+ OR to_regclass('runnit_private.route_training_slots') IS NOT NULL
+ OR to_regclass('public.private_courses') IS NOT NULL
+ OR EXISTS(SELECT FROM pg_class WHERE relnamespace='runnit_private'::regnamespace AND relname ~ '^(rival_|shared_course)')
+ THEN RAISE EXCEPTION 'Street rollback failed to restore upgraded sprint fixture'; END IF;
+END
+$street_restored$;
+\echo [sprint-street] 16 missing, 16 matched, historical access and nested rollback verified
 SET LOCAL ROLE authenticated;
 SET LOCAL request.headers='{"x-client-info":"runnit/sprint-60-v1"}';
 DO $owner$

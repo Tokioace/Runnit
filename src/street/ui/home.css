@@ -170,6 +170,25 @@
   font-size:clamp(.79rem,3.4vw,.98rem);
   text-shadow:0 1px 2px #012046; overflow-wrap:anywhere;
 }
+/* The four shortcuts share one sloping top edge. Keep these reflections
+   lighter than the chrome on the start panel and away from the faces. */
+.sr-panels>.sr-tile {
+  border-radius:var(--aero-radius) 7px;
+  border-color:#a2e3ffba #6ab9de91 #78dcffbf;
+  box-shadow:inset 0 1px 1px #efffff, inset 0 -3px 4px #042452b8,0 2px 3px #001532b3;
+}
+.sr-panels>.sr-tile::after {
+  background:
+    radial-gradient(ellipse 32% 5px at 32% 0,#eaffff,#a3faffaa 44%,transparent),
+    linear-gradient(168deg,#a4f5ff49,transparent 28%),
+    linear-gradient(118deg,transparent 74%,#b1fdff1f 75%,transparent 80%);
+  box-shadow:inset 0 -1px 1px #97eeff6e;
+}
+.sr-tile :is(p,strong):has(>svg) {
+  display:flex;align-items:center;gap:2px;color:var(--aero-cyan);font-weight:770;
+}
+.sr-tile :is(p,strong)>svg {flex:none;width:.94em;height:.94em;stroke-width:3}
+.sr-dna strong:has(>svg) {justify-content:flex-end}
 .sr-panels h2:not(.aero-title) {
   display:flex; align-items:center; gap:.35em; font:italic 850 var(--label)/1.13 var(--aero-font);
   text-transform:uppercase;
@@ -202,8 +221,7 @@
 .sr-rivals[data-art=pair] p {white-space:nowrap}
 .sr-rivals[data-art=rivals] :is(strong,p) {width:max-content;max-width:70%}
 .sr-rivals[data-art=rivals] strong {font-size:clamp(.94rem,11.3cqi,1.45rem)}
-.sr-rivals[data-art=rivals] p {font-size:clamp(.76rem,8.5cqi,.97rem)}
-.sr-rivals[data-art=rivals] > svg {filter:drop-shadow(0 1px 3px #00102c)}
+.sr-rivals[data-art=rivals] p {font-size:clamp(.76rem,8.5cqi,.97rem);max-width:74%}
 .sr-rivals[data-art=record] {
   container-type:inline-size;
   background:
@@ -219,13 +237,12 @@
 .sr-rivals[data-art=record] strong {max-width:70%;font-size:clamp(.94rem,10.8cqi,1.35rem)}
 .sr-rivals[data-art=record] p {font-variant-numeric:tabular-nums;font-size:clamp(.75rem,8.5cqi,.94rem)}
 .sr-panels .sr-rivals[data-art=record] h2 {font-size:clamp(.75rem,8.35cqi,1rem);flex-wrap:nowrap}
-.sr-rivals > svg { position:absolute; right:1px; bottom:6px; height:18px; }
 .sr-rivals h2 { flex-wrap:wrap; }
 .sr-rivals h2 span { color:var(--aero-cyan); font-size:.91em; text-transform:none; white-space:nowrap; }
 .sr-rivals strong { color:white; text-shadow:0 1px 4px #001837,0 0 8px #002345; }
 .sr-rivals[data-art=crew] { background-image:linear-gradient(90deg,#042548fa,#002844ab 54%,#07345638),url('/street/bay-crew.webp'); background-size:cover; background-position:center; }
 .sr-rivals:has(h2 span) strong { font-size:clamp(1rem,4.5vw,1.5rem); }
-.sr-rivals p { color:var(--aero-lime);font-weight:680; }
+.sr-rivals p { color:#e4faff;font-weight:680; }
 .sr-records {
   background:linear-gradient(95deg,#0c3251 5%,#022a54 28%,#00142b);
 }
@@ -237,8 +254,7 @@
 .sr-records strong[data-record=true] {
   color:var(--aero-lime);
 }
-.sr-records strong[data-record=true] + p { color:white; }
-.sr-records p { color:var(--aero-lime); font-weight:750; max-width:76%; }
+.sr-records p { color:white; font-weight:750; max-width:80%; }
 .sr-dna,.sr-routes { min-height:clamp(118px,32vw,180px); }
 .sr-dna {
   text-align:right;
@@ -272,16 +288,17 @@
 }
 .sr-dna small svg {color:var(--aero-lime); flex:none}
 .sr-dna:has(small)::before {top:18%;bottom:16%;width:48%}
-.sr-panels .sr-dna h2 svg,.sr-standings h2 svg { color:var(--aero-cyan); }
+.sr-panels .sr-tile h2 svg,.sr-standings h2 svg { color:var(--aero-cyan); }
+.sr-panels .sr-records:has([data-record=true]) h2 svg {color:var(--aero-lime)}
 .sr-routes {
   justify-content:space-between;
   background:linear-gradient(#012043fc 1%,#012043c2 22%,#01204300 43%,#01204318 60%,#012043e0),
     url('/street/course.webp') center / cover, #062850;
 }
 .sr-routes strong {
-  display:flex; align-items:center; gap:5px; background:var(--aero-press);
-  color:#012446; border-radius:12px; font-size:.98em; padding:5px 8px; text-shadow:none;
-  width:fit-content;
+  background:linear-gradient(170deg,#074981eb,#021b3bf5 68%,#004978);
+  border-radius:10px 4px; font-size:1em; padding:5px 7px; width:fit-content;
+  box-shadow:inset 0 1px 1px #ccfaffac,0 1px 2px #0017359c;
 }
 .sr-standings.aero-glass {
   --board-row:clamp(33px,4.25dvh,44px);

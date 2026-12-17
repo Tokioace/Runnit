@@ -116,7 +116,28 @@
 .st-entry {position:relative; isolation:isolate}
 .st-entry>small {display:inline-flex;transform:skew(-12deg);padding:.32em .8em;
   color:var(--aero-navy);background:var(--aero-press);letter-spacing:.045em;font-style:italic;font-weight:900;text-shadow:none}
-.st-entry>h1 {padding-block:3px}
+.st-entry h1 {padding-block:3px}
+/* A sloped chromed edge ties the name to the real level and XP bar.
+   The plate follows the name even if it wraps onto several lines. */
+.st-identity-band {position:relative;isolation:isolate}
+.st-identity-band::before {
+  content:"";position:absolute;inset:-1px -6px -2px -10px;z-index:-1;
+  clip-path:polygon(11px 0,100% 0,100% 100%,0 100%,0 15px);
+  background:
+    linear-gradient(90deg,transparent 3%,#cbffff 17%,#63eaff 50%,transparent 99%) top / 100% 2px no-repeat,
+    linear-gradient(168deg,#117ca4ba,#073961d4 29%,#051b39c7 56%,transparent 97%);
+}
+.st-identity-band .sr-welcome span {color:#b4faff;font-weight:730;font-variant-numeric:tabular-nums}
+.st-identity-band .sr-welcome progress {
+  max-width:none;border-radius:6px 2px;
+  mask-image:repeating-linear-gradient(90deg,#000 0 calc(10% - 1px),#0005 calc(10% - 1px) 10%);
+}
+@media (orientation:portrait) and (min-height:741px) {
+  .st-identity-band:has(+.st-first-time) {
+    padding-block:14px 5px;
+    background:repeating-linear-gradient(116deg,var(--aero-cyan) 0 5px,transparent 5px 8px) left 4px top 5px / 36px 6px no-repeat;
+  }
+}
 .st-entry::before {
   content:"";position:absolute;inset:-1rem -12px -1rem -9vw;z-index:-1;
   background:radial-gradient(ellipse at 63% 50%,#011c3ac9, #06274991 54%, transparent 74%);

@@ -115,9 +115,11 @@ export function ProfileView({userId,name,data,failed,refresh,account=false,sessi
       <div className="st-plinth"><Runner userId={userId} className="st-me"/></div>
       <div className="st-entry">
         {!userId&&<small>RUNNER PROFIL</small>}
-        <h1 className={(name?.length??0)>11?'st-long':''}>{name||'Gast'}</h1>
+        <div className={data?'st-identity-band':undefined}>
+          <h1 className={(name?.length??0)>11?'st-long':''}>{name||'Gast'}</h1>
+          {data && <div className="sr-welcome"><Level {...data}/></div>}
+        </div>
         {!userId&&<p className="st-guest">{account?'Gestalte deinen Runner. Dein Look bleibt auf diesem Gerät.':'Gestalte deinen Runner. Mit einem Testkonto kannst du Bestzeiten sammeln und Rivalen herausfordern.'}</p>}
-        {data && <div className="sr-welcome"><Level {...data}/></div>}
         {pin?<Link className="st-award" to={dna+'&tab=awards'}>
           <Crest award={pin}/>
           <span><small>Mein Abzeichen</small>{pin.name}</span>

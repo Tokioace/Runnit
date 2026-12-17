@@ -114,6 +114,21 @@ function requireTraining(){
 async function inspectTrainingReplay(){
   requireTraining();
   const launch=()=>ready('.sr-race-setup button[aria-label="Ghost-Replay ansehen"]');
+  // After restart both controls must remain reachable. Dismissing the
+  // destructive choice must return focus and leave the exact trace intact.
+  const removal=()=>ready('.sr-race-setup button[aria-label="Lokalen Ghost entfernen"]');
+  const remove=await until(removal);
+  const bounds=remove.getBoundingClientRect();
+  const play=(await until(launch)).getBoundingClientRect();
+  if(bounds.width<44 || bounds.height<44 || play.right>bounds.left)throw failure();
+  remove.click();
+  const prompt='dialog.sr-ghost-confirm[open]';
+  const cancel=await until(()=>ready(prompt+' button:first-child:focus'));
+  if(cancel.textContent!=='Abbrechen' || !ready(prompt+' button:last-child') ||
+     !document.querySelector(prompt+' b')?.textContent?.includes('60 m'))throw failure();
+  cancel.click();
+  await until(()=>!document.querySelector(prompt) && removal()?.matches(':focus'));
+  requireTraining();
   (await until(launch)).click();
   const modal='dialog[open][aria-label="Ghost-Replay"]';
   const button=(name:string)=>ready(modal+' button[aria-label="'+name+'"]');

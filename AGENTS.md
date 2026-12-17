@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V359
+Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V360
 
 ## Jetzt einsteigen
 
@@ -18,7 +18,8 @@ Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritt
 
 - Vorrang seit 17.12. hat die externe Beta. Die Überarbeitung der Hände ist beendet. Creator und Replay parallel zur Integration weiterentwickeln. Die bisherige interne TestFlight-Diagnose ist keine externe Freigabe.
 - Eine eigene Art Direction prüft den vollständigen Ablauf mit der Referenzmatrix und realen Renderings, schlägt konkrete Verbesserungen vor und setzt die ausgewählten Entwürfe um. Regelmäßig die Übersicht aktualisieren und kleine Bildschirme, Fehlerzustände und Zwischenansichten einschließen.
-- V359 [Beta-Bestand und Unterbrechungen](docs/street-qa.md#v359--externe-beta-und-unterbrechungen). RUNNIT-BETA entspricht laut Katalog der 951-Eingangslage. Alle 16 geprüften Street-Signaturen fehlen. Den kombinierten Übergang zuerst auf Wegwerfdaten mit Rücknahme testen. Keine Änderung des bestehenden Projekts. Ghost-Entfernen, Revanche, Street Routes und Team-Looks im Browser sichten.
+- V360 [Home, Sprint und Profil](docs/street-qa.md#v360--home-sprint-und-profil). Als Nächstes Browserbilder bei 320 und 390 px sowie die kombinierte SQL-Probe mit Rücknahme prüfen. Weiterhin keine Freigabe zur Installation der Wegwerfskripte im Bestand.
+- V359 [Beta-Bestand und Unterbrechungen](docs/street-qa.md#v359--externe-beta-und-unterbrechungen). RUNNIT-BETA entspricht laut Katalog der 951-Eingangslage. Alle 16 geprüften Street-Signaturen fehlen. Den kombinierten Übergang zuerst auf Wegwerfdaten mit Rücknahme testen. Keine Änderung des bestehenden Projekts. Sechs erfolgreiche Prüfungen bei `36a2d156`. Browserbilder von Ghost, Street Routes und Team-Looks gesichtet.
 - V358 [Aufholen und Tempo](docs/street-qa.md#v358--aufholen-und-tempo). Sechs PR-Prüfungen bei `ad345deb` bestanden. Im simulierten 60-m-Lauf beide Geschwindigkeiten und Wechsel der Führung bestätigt.
 - V357 [Modelldaten beider Bahnen](docs/street-studio.md#v357--gemeinsame-modelldaten-auf-zwei-bahnen). Sechs erfolgreiche Prüfungen für `2270f6bf`, je eine Anfrage pro Dialog bei zwei aktiven Team-Figuren in Chromium. Zeit bis zum ersten Bild und Bildrate am Gerät offen.
 - V356 [Unterbrechungen beim 1v1-Vergleich](docs/street-qa.md#v356--unterbrechungen-beim-1v1-vergleich). Sechs erfolgreiche PR-Prüfungen auf `77af8e69`, inklusive Wiederaufnahme und Widerruf in Chromium und der separaten SQL-Probe. V355 `08322cf2` mit sechs erfolgreichen GitHub-Prüfungen.

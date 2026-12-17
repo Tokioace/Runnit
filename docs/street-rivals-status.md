@@ -1,14 +1,20 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V359 · Externe Beta, Speicher und Wiederaufnahme · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V360 · Home, Sprint, Profil und Upgrade-Probe · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V359
+## Aktueller Prüfstand V360
+
+[Home, Sprint und Profil](street-qa.md#v360--home-sprint-und-profil) mit gemeinsamer Bildsprache und neuer Prüfung der Standortsuche bei 320 px. Erstmals im selben SQL-Test von 951 über das Sprint-Upgrade zu allen 16 Street-Signaturen und wieder zurück. Lokal 2.452 Tests in 399 Dateien, 46 iOS-Projektprüfungen, zehn paketierte API-Tests im Prozess, 36 Python-Tests, TypeScript und beide Web-Builds bestanden. CI und neue Bildprüfung stehen aus.
+
+### V359
+
+Sechs GitHub-Prüfungen bei `36a2d156` bestanden. [Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/50029936135) mit synthetischen Konten, keine Gerätefreigabe.
 
 [Geprüfter Bestand von RUNNIT-BETA](street-qa.md#v359--externe-beta-und-unterbrechungen). 16 von 16 Voraussetzungen für die Prüfung des alten Sprint-Schemas erfüllt. 0 von 16 Street-Schnittstellen installiert. 60-m-Speicherung, Übernahme von Strecken und Community in den bestehenden Dienst, Betrieb und echte Geräte bleiben vor einer externen Freigabe offen.
 
-Revanche nach Netzwechsel, manueller Speichercheck im Streckeneditor, gezieltes Entfernen des eigenen Ghosts, direkte Team-Looks und Neustart der nativen Diagnose. 2.452 Tests in 399 Dateien, TypeScript, beide Web-Builds, 46 iOS-Projektprüfungen und zehn paketierte API-Tests im Prozess bestanden. Die neue Browserprobe und die kombinierte SQL-Prüfung stehen aus.
+Revanche nach Netzwechsel, manueller Speichercheck im Streckeneditor, gezieltes Entfernen des eigenen Ghosts, direkte Team-Looks und Neustart der nativen Diagnose. 2.452 Tests in 399 Dateien, TypeScript, beide Web-Builds, 46 iOS-Projektprüfungen und zehn paketierte API-Tests im Prozess bestanden.
 
 ### V358
 

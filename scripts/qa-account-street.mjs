@@ -683,6 +683,18 @@ try {
         await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))
       })
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+      if(width===320&&scene.startsWith('races-')){
+        const valid=await page.locator('.sr-loc').evaluate(section=>{
+          const dock=document.querySelector('.aero-base').getBoundingClientRect()
+          const notice=section.querySelector(':scope > p').getBoundingClientRect()
+          const button=section.querySelector(':scope > button')
+          const rect=button.getBoundingClientRect()
+          return notice.height>0&&notice.bottom<=dock.top-2&&notice.right<=rect.left&&
+            rect.height>=44&&rect.width>=44&&rect.bottom<=dock.top-2&&
+            button.contains(document.elementFromPoint(rect.x+rect.width/2,rect.bottom-3))
+        })
+        assert.ok(valid,'Location notice or search clipped by dock in '+scene)
+      }
       await page.screenshot({path:resolve(output,scene+'-'+width+'.png'),animations:'disabled'})
       assert.deepEqual(errors,[])
     }

@@ -8,6 +8,9 @@ import unittest
 
 
 builder = runpy.run_path(str(Path(__file__).with_name('build-sprint-slot-upgrade.py')))
+read_candidate = runpy.run_path(str(Path(__file__).with_name('build-release-rehearsal.py')))['read_candidate']
+street_order = ('route_training_slots.sql', 'private_courses.sql',
+                *runpy.run_path(str(Path(__file__).with_name('rival_upgrade_probe.py')))['ORDER'])
 query = (builder['SOURCE'] / 'sprint_slot_input_preflight.sql').read_text(encoding='utf-8')
 real = builder['upgrade']()
 synthetic = builder['upgrade'](fixture=True)
@@ -32,6 +35,27 @@ class SprintInputTest(unittest.TestCase):
         self.assertEqual(probe.count(contract(real)), 1)
         self.assertEqual(probe.count(contract(synthetic)), 1)
         self.assertIn('INTO STRICT status', probe)
+
+    def test_street_candidates_only_inside_nested_disposable_savepoint(self):
+        source = builder['SOURCE']
+        fixture = (source / 'test_upgrade_sprint_slots.sql').read_text(encoding='utf-8')
+        before, inside = fixture.split('SAVEPOINT street_upgrade;\n', 1)
+        inside, after = inside.split('ROLLBACK TO SAVEPOINT street_upgrade;\n')
+        self.assertIn('\\ir upgrade_sprint_slots_fixture.sql\nDO $preserved$', before)
+        self.assertIn('DO $street_absent$', before)
+        self.assertIn("WHERE value IS DISTINCT FROM 'missing-signature'", before)
+        self.assertEqual(re.findall(r'^\\ir (.+)$', inside, re.M), list(street_order))
+        self.assertIn('SELECT all_signatures_match FROM sprint_street_contract', inside)
+        self.assertIn('DO $street_owner$', inside)
+        self.assertTrue(after.startswith('RELEASE SAVEPOINT street_upgrade;\nDO $street_restored$'))
+        self.assertLess(after.index('DO $owner$'), after.index('ROLLBACK TO SAVEPOINT before_upgrade;'))
+        self.assertEqual(after.count('\nROLLBACK;'), 1)
+        for name in street_order:
+            self.assertEqual(fixture.count('\\ir ' + name + '\n'), 1)
+            self.assertNotIn(name, real + synthetic)
+        inventory = (source / 'street_contract_preflight.sql').read_text(encoding='utf-8').strip()
+        self.assertIn('CREATE TEMP VIEW sprint_street_contract AS\n' + inventory, fixture_probe())
+        self.assertNotIn('sprint_street_contract', real + synthetic)
 
     def test_transition_reverses_both_spellings_and_preserves_real_pins(self):
         transition = (builder['SOURCE'] / 'sprint_transition_preflight.sql').read_text()
@@ -124,6 +148,11 @@ class SprintInputTest(unittest.TestCase):
 
 def fixture_probe():
     """Only for the guarded, disposable sprint fixture in test_upgrade_sprint_slots.sql."""
+    # Apply the same transaction and psql boundary checks as the separate
+    # partial-beta rehearsal before letting the fixture include these files.
+    for name in street_order:
+        read_candidate(builder['SOURCE'], name)
+    _, inventory = read_candidate(builder['SOURCE'], 'street_contract_preflight.sql')
     baseline = contract(real)
     if query.count(baseline) != 1:
         raise ValueError('Preflight no longer matches generator')
@@ -157,6 +186,8 @@ BEGIN
  THEN RAISE EXCEPTION 'Incorrect legacy sprint input status %',status; END IF;
 END
 $slot_input$;
+CREATE TEMP VIEW sprint_street_contract AS
+{inventory}
 CREATE TEMP VIEW sprint_fixture_transition AS
 {transition}
 DO $before_slots$

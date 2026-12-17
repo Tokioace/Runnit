@@ -4,7 +4,7 @@ import { disciplines, sprintSelection, rememberSprint } from './sprintSelection'
 import { useEffect, useId, useState } from 'react';
 import { rankingSelection } from '../../lib/rankingSelection';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Bell, ChartNoAxesColumnIncreasing, ChevronDown, ChevronRight, ChevronsRight, Crown, Dna, LockKeyhole, MapPin, Play, Route, UserRoundPlus, Zap } from 'lucide-react';
+import { Bell, ChartNoAxesColumnIncreasing, ChevronDown, ChevronRight, ChevronsRight, Crown, Dna, LockKeyhole, MapPin, Play, UserRoundPlus, Zap } from 'lucide-react';
 import { api } from '../api';
 import Runner from '../motion/Runner';
 import { Badge, noticeTime, boardClock, boardMargin, eventPath, profilePath, planTime } from '../social/shared';
@@ -319,15 +319,18 @@ export function HomeView({userId,name,sessionSignal,snapshot,failed,refresh,load
             <h2>{next?.privateDuel?<LockKeyhole aria-hidden />:<Zap fill="currentColor" aria-hidden />}{next ? (next.privateDuel?'Privat 1v1':'Crew-Event') : takeover?'Rekord-Alarm':'Rivalen'}{next?.distance ? <span>{next.distance} m</span> : null}</h2>
             {!next && takeover && <Badge name={takeover.name}/>}
             <strong>{next ? next.title : takeover ? takeover.name : alerts ? (account && alerts>99?'99+':alerts)+' neu' : guest ? 'Duelle' : 'Deine Crew'}</strong>
-            <p>{next ? planTime(next) : takeover ? km(takeover.distance)+' · '+noticeTime(takeover) : alerts ? 'Zum Postfach' : guest ? 'Anmelden' : 'Duell planen'}</p>
-            {(next || !takeover) && <ChevronRight aria-hidden />}
+            <p>{next ? planTime(next) : takeover ? km(takeover.distance)+' · '+noticeTime(takeover) : alerts ? 'Zum Postfach' : guest ? 'Anmelden' : 'Duell planen'}
+              {!next && !takeover && <ChevronRight aria-hidden />}
+            </p>
           </Link>
           <Link className="aero-glass sr-tile sr-records"
             to={userId ? '/stats?distance='+distance : records}
             state={userId ? {fromHome:true} : undefined}>
             <h2><Crown fill="currentColor" aria-hidden />{userId ? 'Bestzeit' : 'Rekorde'}</h2>
             <strong data-record={!!best}>{best ? formatRaceTime(best) : distance+' m'}</strong>
-            <p>{best ? distance+' m · Sprint' : userId ? 'Deine Läufe' : 'Zur Rangliste'}</p>
+            <p>{best ? distance+' m · Sprint' : userId ? 'Deine Läufe' : 'Zur Rangliste'}
+              {!best && <ChevronRight aria-hidden />}
+            </p>
           </Link>
           <Link className="aero-glass sr-tile sr-dna" to={dna}>
             <h2><Dna aria-hidden />Runner DNA</h2>
@@ -335,14 +338,16 @@ export function HomeView({userId,name,sessionSignal,snapshot,failed,refresh,load
               {userId && <span>{distance} m</span>}
             </p>
             <strong>{speed ? (speed*3.6).toFixed(1).replace('.',',')+' km/h'
-              : last ? formatRaceTime(last.ms) : userId || guest ? 'Ansehen' : 'Erstellen'}</strong>
+              : last ? formatRaceTime(last.ms) : userId || guest ? 'Ansehen' : 'Erstellen'}
+              {!speed && !last && <ChevronRight aria-hidden />}
+            </strong>
             {balance && balance.duels>0 && <small><Crown size={13} aria-hidden />
               {account ? '1v1-Siege '+balance.wins+'/'+balance.duels : balance.wins+' von '+balance.duels+' gewonnen'}
             </small>}
           </Link>
           <Link className="aero-glass sr-tile sr-routes" to="/routes">
             <h2><MapPin aria-hidden />Street Routes</h2>
-            <strong><Route size={16} aria-hidden /> Strecken finden</strong>
+            <strong>Strecken finden<ChevronRight aria-hidden /></strong>
           </Link>
           <Standings userId={userId} sessionSignal={sessionSignal} distance={distance} load={load} account={account}/>
         </div>

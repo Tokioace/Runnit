@@ -1188,3 +1188,19 @@ Die 35 lokalen Python-Tests der vier Werkzeuge für Eingang, Sprint-Upgrade, Pro
 - Revanche bei Netzverlust und beim Verlassen ausblenden. Bei Rückkehr erst nach neuer Kontaktprüfung anbieten. Kein Abruf bei verfrühtem Online-Ereignis aus einer pausierten Seite.
 - Street Routes nach einem simulierten HTTP 503 erneut prüfen. Name und zweite Fußwegalternative bleiben erhalten. Nur die bewusste Auswahl des privaten Speichers mit anschließendem Speichern darf eine Schreibanfrage auslösen.
 - In „Meine Looks“ führen die Team-Schaltflächen direkt zu Zak und Zoe mit Visier. Hoodie-Varianten und drei Speicherplätze bleiben erhalten. Die Vorschau und zweimaliges Rückgängigmachen dürfen den gespeicherten Look nicht ändern.
+
+[Chromium 50029936135](https://github.com/Tokioace/Runnit/actions/runs/50029936135) und fünf weitere Prüfungen bei `36a2d156` bestanden. Sichtprüfung mit synthetischen Daten.
+
+- [Ghost](review/v359-ghost.webp) zeigt vorher, nachher und die Rückfrage mit Distanz und Zeit. Entfernen und Abspielen bleiben getrennt.
+- [Street Routes](review/v359-routes.webp) zeigt den erneuten Versuch und die wieder verfügbare Speicherwahl mit unverändertem Namen und 441 m. Die Ausschnitte zeigen die Bedienelemente im Editor.
+- [Meine Looks](review/v359-looks.webp) zeigt vorher und nachher bei 390 px und die schmale Fassung bei 320 px. Die Team- und Hoodie-Varianten sind getrennt beschriftet.
+
+## V360 · Home, Sprint und Profil
+
+Aus dem Überblick über 156 Ansichten ausgewählt.
+
+- Home bündelt die sekundären Ziele mit cyanfarbenen Pfeilen und schrägen Chromkanten. Die primäre Aktion behält das leuchtende Grün.
+- Sprint rückt die Athleten oberhalb der Distanzen ins Bild. Bei 320 × 568 px prüft Chromium für Solo, Ghost und 1v1 den vollständigen Standort-Hinweis neben der mindestens 44 × 44 px großen Suche, den Abstand zur Navigation und den Treffer am unteren Tastenrand.
+- Profil zeigt Name, Level und segmentierten XP-Fortschritt mit den vorhandenen Kontowerten. Keine zusätzliche Rangwertung.
+
+Die Konto-Upgrade-Probe öffnet die Rückfrage für den gespeicherten 60-m-Ghost, bricht ab und prüft Fokus und unveränderte Spur. Die isolierte PostGIS-Probe führt im 951-Test nach dem Sprint-Upgrade die Street-Skripte an einem Speicherpunkt aus. Erwartet werden 16 fehlende und danach 16 passende Signaturen, Zugriff auf das historische Duell und den alten Ghost als Eigentümer und Rücknahme auf den Sprint-Zwischenstand. Nur synthetische Testdaten. Die Transaktionsprüfung belegt keine Wiederherstellung aus einem Backup.
