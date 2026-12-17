@@ -295,3 +295,11 @@ Bei der unabhängigen Prüfung der Netzflächen traten in der bisherigen Bewegun
 Bisher bewirkte „Ohne“ bei Zoe einen Wechsel zum modularen Modell. Das exportierte Modell enthält die Kreolen unmittelbar hinter den drei Visieren. Der Decoder bestimmt einmalig, wo die 4.032 Indizes der Kreolen enden. Creator, Bildspeicherung und großes Replay überspringen mit „Ohne“ beide Abschnitte in einem Zeichenaufruf. Zaks Modell enthält keine Kreolen. Die vorübergehende Ansicht des Gesichts blendet weiterhin nur die Brille aus.
 
 Alle zwölf Felder bleiben erhalten. Die vorhandene Auswahl 1 gilt auch für ältere gespeicherte Teamkombinationen. Bereits gespeicherte lokale Vorschaubilder bleiben bis zum nächsten Speichern erhalten. Andere Kleidungsstücke und nicht unterstützte Accessoires verwenden weiterhin die modulare Darstellung. Das Verhalten der echten Kontosicherung und des iPhones ist separat zu prüfen.
+
+## V331 · Porträts in der Auswahlleiste
+
+In der [bisherigen Seitenleiste](review/v329-extras.webp) war Zoes Haar auch bei der Farbe Petrol noch braun. Der Creator zeichnet nun die mit der aktuellen Teamfigur verfügbaren Gesichts-, Haar- und Accessoirekacheln mit den gewählten Farben. Zak unterstützt Visier und „Ohne“, Zoe zusätzlich Kreolen. Die Gesichtsansicht zeigt die Augen. Die Haaransicht dreht die Figur etwas weiter zur Seite. Nicht verfügbare Schnitte und Accessoires behalten ihre mitgelieferten Katalogbilder.
+
+Beide Renderer teilen sich die Logik für die asynchrone Übertragung. Der Team-Creator verwendet die bereits geladenen Geometriedaten und einen eigenen Bildpuffer für 112 × 140 Pixel im vorhandenen WebGL-Kontext. Das Scrollen löst weiter höchstens eine Übertragung pro Ruheintervall aus. Der Ausschnitt der Hauptansicht bleibt unverändert. Gespeicherte Looks, Galerie und Laufdaten erhalten keine neuen Felder.
+
+Die lokale Prüfung deckt den Wechsel zwischen modularen und Team-Porträts, die vier Farben, die größere Exportauflösung, verzögerte Übertragung, Kontextverlust, Abbruch und einen fehlgeschlagenen Kopiervorgang ab. Bei fehlgeschlagener Übertragung darf das letzte Porträt im Puffer nicht als Bild für den nächsten Gegenstand veröffentlicht werden. Speicher und Bildrate auf dem iPhone bleiben zu messen.

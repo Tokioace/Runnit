@@ -118,9 +118,11 @@ export default forwardRef<Capture,StudioProps & {id:0|1}>(function TeamStudio(
     return target.toDataURL('image/webp',.94);
   }
   useImperativeHandle(ref,()=>({
-    // Keep neutral catalogue thumbnails for items with a different cut.
     ready:()=>active&&!covered&&!drag.current,
-    sample:()=>undefined,
+    sample(field,kit){
+      try{return gpu.current?.sample(field,kit);}
+      catch{return undefined;}
+    },
     rotate,
     center(){yaw.current=0;refresh.current?.();},
     thumbnail(){

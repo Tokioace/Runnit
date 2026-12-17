@@ -5,6 +5,7 @@ import { registerHooks } from 'node:module';
 import test from 'node:test';
 import { coachLooks,initialLook } from '../src/street/motion/settings.ts';
 import { tiles } from '../src/street/motion/studio/garments.ts';
+import { teamLook } from '../src/street/motion/studio/teamLook.ts';
 import { fitBody } from '../src/street/motion/studio/fitBody.ts';
 
 const studio=new URL('../src/street/motion/studio/',import.meta.url);
@@ -35,6 +36,21 @@ test('portrait thumbnails distinguish neck builds and reuse the same cut after a
       const keys=[0,1,2].map(build=>key({...look,build}));
       assert.equal(new Set(keys).size,3,field);
       assert.equal(key({...look,fabric:look.fabric===0?1:0}),key(look));
+    }
+  }
+});
+
+test('team portrait tiles never reuse a modular head or a stale palette',()=>{
+  for(const model of [0,1]){
+    const team=teamLook(model,false);
+    for(const field of ['face','hair','accessory']){
+      const key=look=>photoKey(field,look,team[field]);
+      for(const color of ['skin','tint','fabric','accent']){
+        assert.notEqual(key(team),key({...team,[color]:(team[color]+1)%6}));
+      }
+      assert.notEqual(key(team),key({...team,top:3}));
+      if(field==='accessory'||field==='face')assert.equal(key(team),key({...team,accessory:1}));
+      else assert.notEqual(key(team),key({...team,accessory:1}));
     }
   }
 });

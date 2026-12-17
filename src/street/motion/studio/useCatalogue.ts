@@ -1,6 +1,7 @@
 import {useEffect, useRef, useState, type RefObject} from 'react';
 import {choices, type Look} from '../settings';
 import type {Capture} from './Studio';
+import {teamModel} from './teamLook.ts';
 import type {CataloguePart} from './renderer';
 
 function photoKey(field:CataloguePart,look:Look,index:number) {
@@ -8,6 +9,11 @@ function photoKey(field:CataloguePart,look:Look,index:number) {
     const face=field==='face'?index:look.face;
     const hair=field==='hair'?index:look.hair;
     const accessory=field==='accessory'?index:field==='face'?1:look.accessory;
+    // Team portraits also show the shoulders. Keep them separate from
+    // the modular catalogue even if the same head and dyes are selected.
+    if(teamModel(look)!==undefined){
+      return ['team',field,look.model,face,hair,accessory,look.tint,look.skin,look.accent,look.fabric].join('-');
+    }
     // All three portrait crops include part of the build-dependent neck.
     return [field,look.model,look.build,face,hair,accessory,look.tint,look.skin,look.accent].join('-');
   }
@@ -21,7 +27,9 @@ export function useCatalogue(
 ){
   const cache=useRef(new Map<string,string>());
   const [,refresh]=useState(0);
-  const part=field==='accessory'||field==='hair'||field==='face'||field==='top'||field==='legs'||field==='shoes'?field:null;
+  const team=teamModel(look)!==undefined;
+  const part=field==='accessory'||field==='hair'||field==='face'||
+    (!team&&(field==='top'||field==='legs'||field==='shoes'))?field:null;
   useEffect(()=>{
     const rail=strip.current;
     if(!active){cache.current.clear();return;}
@@ -57,6 +65,9 @@ export function useCatalogue(
       const current=look[part];
       const next=Array.from(rail.children).map((child,index)=>({node:child as HTMLElement,index}))
         .filter(({node,index})=>{
+          // Skip unsupported cuts here. A missing image inside develop()
+          // represents a failed transfer and would stop the whole rail.
+          if(team&&teamModel({...look,[part]:index})===undefined)return false;
           if(loaded.has(photoKey(part,look,index)))return false;
           const y=node.offsetTop-rail.scrollTop;
           return index===current || (y<rail.clientHeight && y+node.offsetHeight>0);
@@ -97,6 +108,6 @@ export function useCatalogue(
       clearTimeout(timer);
       if(idle!==undefined)cancelIdleCallback(idle);
     };
-  },[active,part,look,strip,studio,covered]);
+  },[active,part,look,strip,studio,covered,team]);
   return part&&active?choices[part].map((_,index)=>cache.current.get(photoKey(part,look,index))):[];
 }

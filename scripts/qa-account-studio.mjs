@@ -822,6 +822,37 @@ try {
         await team.press('ArrowLeft')
         const angle=-.39-Math.PI/4
         await checkAngle(angle)
+        // Only visible items are sampled, one idle readback at a time.
+        // Wait for each supported tile without changing the selected look.
+        const extras=page.locator('.kit-samples[data-section="accessory"] button')
+        const checkTiles=async()=>{
+          for(const index of [0,1,4]){
+            const tile=extras.nth(index)
+            await tile.scrollIntoViewIfNeeded()
+            await tile.locator('img[src^="data:image/"]').waitFor()
+          }
+          await page.evaluate(settleStudioImages)
+          assert.ok(await extras.locator('img').evaluateAll(images=>{
+            const tiles=[0,1,4].map(index=>images[index])
+            if(images.length!==6||new Set(tiles.map(img=>img.src)).size!==3)return false
+            if(![2,3,5].every(i=>images[i].getAttribute('src')==='/street/kit/f-accessory-'+i+'.webp'))return false
+            const canvas=document.createElement('canvas')
+            canvas.width=112
+            canvas.height=140
+            const ctx=canvas.getContext('2d',{willReadFrequently:true})
+            return tiles.every(img=>{
+              if(!img.src.startsWith('data:image/')||img.naturalWidth!==112||img.naturalHeight!==140)return false
+              ctx.clearRect(0,0,112,140)
+              ctx.drawImage(img,0,0)
+              const pixels=ctx.getImageData(0,0,112,140).data
+              let solid=0
+              for(let i=3;i<pixels.length;i+=4)if(pixels[i]>200)solid++
+              return solid>112*140*.05
+            })
+          }),'Expected three distinct Zoe portraits and three packaged accessories')
+        }
+        await checkTiles()
+        await pressed('Visier')
         // Zoe's packed mesh puts 4032 hoop indices directly after the visor.
         const visor=mesh.readUInt32LE(12),both=visor+4032
         const checkExtra=async (label,skip)=>{
@@ -835,6 +866,7 @@ try {
         await checkExtra('Kreolen',visor)
         await saveFrame('team-Zoe-hoops')
         await button('Ohne').click()
+        await checkTiles()
         await checkExtra('Ohne',both)
         await saveFrame('team-Zoe-plain')
         await button('Änderung rückgängig machen').click()

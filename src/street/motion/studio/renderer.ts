@@ -1,3 +1,4 @@
+import { catalogueTarget } from './catalogueTarget.ts';
 import type { Frame } from '../Runner';
 import type {Look} from '../settings';
 import { changedTiles, paint, tiles } from './garments';
@@ -785,83 +786,22 @@ export function renderer(canvas:HTMLCanvasElement,portraitsReady:boolean|readonl
     out.drawImage(canvas,0,canvas.height-height,width,height,0,0,width,height);
     if(gl.isContextLost())throw Error('Studio image unavailable');
   }
-  // One lazily allocated 112 × 140 target. Never interrupt the live view,
-  // re-upload the athlete or create another WebGL context for a thumbnail.
   function catalogue(){
-    const target=document.createElement('canvas');
-    // Only the offline gallery exports larger clothing thumbnails.
-    const width=target.width=exportCatalogue?192:112, height=target.height=exportCatalogue?240:140;
-    const view=target.getContext('2d');
-    const frame=gl.createFramebuffer(),color=gl.createRenderbuffer(),depth=gl.createRenderbuffer();
-    const product=layer(true), pack=gl.createBuffer();
-    let cancel:(()=>void)|undefined;
-    function dispose(){
-      cancel?.();
-      gl.deleteBuffer(pack);
-      gl.deleteFramebuffer(frame);
-      gl.deleteRenderbuffer(color);
-      gl.deleteRenderbuffer(depth);
-      product?.dispose();
-      target.width=target.height=1;
-    }
-    if(!frame||!color||!depth||!product||!pack||!view){dispose();return null;}
-    gl.bindFramebuffer(gl.FRAMEBUFFER,frame);
-    for(const [buffer,format,attachment] of [
-      [color,gl.RGBA8,gl.COLOR_ATTACHMENT0],[depth,gl.DEPTH_COMPONENT16,gl.DEPTH_ATTACHMENT]
-    ] as const){
-      gl.bindRenderbuffer(gl.RENDERBUFFER,buffer);
-      gl.renderbufferStorage(gl.RENDERBUFFER,format,width,height);
-      gl.framebufferRenderbuffer(gl.FRAMEBUFFER,attachment,gl.RENDERBUFFER,buffer);
-    }
-    gl.bindRenderbuffer(gl.RENDERBUFFER,null);
-    if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE){dispose();return null;}
-    const picture=view.createImageData(width,height);
-    const bytes=new Uint8Array(picture.data.buffer);
-    gl.bindBuffer(gl.PIXEL_PACK_BUFFER,pack);
-    gl.bufferData(gl.PIXEL_PACK_BUFFER,bytes.byteLength,gl.STREAM_READ);
-    gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);
-    function take(field:CataloguePart,look:Look){
-      cancel?.();
-      gl.bindFramebuffer(gl.FRAMEBUFFER,frame);
-      product.bind();
-      const {elements}=product.upload(look,field==='hair'||field==='accessory'?'face':field);
-      const [lens,angle]=productLens(field,look);
-      draw(lens,angle,0,width,height,elements);
-      // Do not wait on this frame or on earlier athlete draws. Transfer only
-      // after the GPU signals completion. The next request reuses this PBO.
-      gl.bindBuffer(gl.PIXEL_PACK_BUFFER,pack);
-      gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,0);
-      gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);
-      const fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
-      if(!fence)return;
-      gl.flush();
-      return new Promise<string|undefined>(resolve=>{
-        // A stalled driver must not keep scheduling frames for a thumbnail.
-        // Leave the packaged product image visible until a later visit.
-        const deadline=performance.now()+1500;
-        let raf=requestAnimationFrame(collect);
-        function finish(image?:string){
-          cancel=undefined;
-          gl.deleteSync(fence);
-          resolve(image);
-        }
-        cancel=()=>{ cancelAnimationFrame(raf); finish(); };
-        function collect(){
-          if(performance.now()>deadline||gl.isContextLost()){finish();return;}
-          const status=gl.clientWaitSync(fence,0,0);
-          if(status===gl.TIMEOUT_EXPIRED){raf=requestAnimationFrame(collect);return;}
-          if(status===gl.WAIT_FAILED||gl.isContextLost()){finish();return;}
-          try{
-            gl.bindBuffer(gl.PIXEL_PACK_BUFFER,pack);
-            gl.getBufferSubData(gl.PIXEL_PACK_BUFFER,0,bytes);
-            view.putImageData(picture,0,0);
-            finish(target.toDataURL('image/webp',.94));
-          }catch{finish();}
-          finally{gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);}
-        }
-      });
-    }
-    return {take,dispose};
+    const product=layer(true);
+    if(!product)return null;
+    const target=catalogueTarget(gl,exportCatalogue);
+    if(!target){product.dispose();return null;}
+    return {
+      dispose(){target.dispose();product.dispose();},
+      take(field:CataloguePart,look:Look){
+        return target.take((width,height)=>{
+          product.bind();
+          const {elements}=product.upload(look,field==='hair'||field==='accessory'?'face':field);
+          const [lens,angle]=productLens(field,look);
+          draw(lens,angle,0,width,height,elements);
+        });
+      }
+    };
   }
   let shelf:ReturnType<typeof catalogue>|undefined;
   function sample(field:CataloguePart,look:Look){
@@ -869,9 +809,6 @@ export function renderer(canvas:HTMLCanvasElement,portraitsReady:boolean|readonl
       if(shelf===undefined)shelf=catalogue();
       return shelf?.take(field,look);
     } finally {
-      gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);
-      gl.bindFramebuffer(gl.FRAMEBUFFER,null);
-      gl.viewport(0,0,canvas.width,canvas.height);
       live.bind();
     }
   }

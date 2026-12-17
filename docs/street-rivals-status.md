@@ -1,12 +1,18 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V330 · Sitzung nach Verbindungsfehler erneut laden · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V331 · Teamfigur in der Auswahlleiste · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V330
+## Aktueller Prüfstand V331
 
-Beim Start kann ein abgelaufener Zugang nach einem vorübergehenden Fehler [erneut geladen](ios-native-preview.md#v330--retry-after-session-restore-failure) werden. Die Prüfung mit dem installierten Supabase-SDK und einer synthetischen Sitzung bildet einen Fehler 503 beim Aktualisieren nach. 2.324 lokale Tests in 391 Dateien, 46 iOS-Projektprüfungen, zehn API-Tests im Prozess, TypeScript und beide Web-Builds bestanden. Ausstehend sind die Browserprüfung und ein tatsächlicher Netzwechsel am iPhone.
+[Porträts in der Auswahlleiste](street-studio.md#v331--porträts-in-der-auswahlleiste) nutzen den aktiven Teamkörper und dessen Farben für passende Gesichts-, Haar- und Accessoirevarianten. Lokal bestanden 2.329 Tests in 392 Dateien, 46 iOS-Projektprüfungen, zehn API-Tests im Prozess, TypeScript und beide Web-Builds. Im aktuellen Browserlauf die drei sichtbaren Zubehörbilder der Teamfigur mit V329 vergleichen.
+
+### V330
+
+Alle sechs GitHub-Prüfungen inklusive [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49970699911) bestanden. [Start nach Fehler 503](review/v330-retry.webp) bei 320 und 390 Pixeln Breite gesichtet. Der Test prüfte die Schaltflächen zusätzlich bei 440 Pixeln und im Querformat. Nach dem erneuten Versuch wurde das ursprüngliche Testprofil im selben Dokument angezeigt.
+
+Beim Start kann ein abgelaufener Zugang nach einem vorübergehenden Fehler [erneut geladen](ios-native-preview.md#v330--retry-after-session-restore-failure) werden. Die Prüfung mit dem installierten Supabase-SDK und einer synthetischen Sitzung bildet einen Fehler 503 beim Aktualisieren nach. 2.324 lokale Tests in 391 Dateien, 46 iOS-Projektprüfungen, zehn API-Tests im Prozess, TypeScript und beide Web-Builds bestanden. Ausstehend ist der tatsächliche Netzwechsel am iPhone.
 
 ### V329
 
