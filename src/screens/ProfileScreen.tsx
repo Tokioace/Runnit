@@ -378,12 +378,8 @@ function ProfileHub({ auth }: { auth: UseSupabaseUserReturn }) {
             <div className="rp-hub-ring" aria-hidden="true" />
             <div className="rp-holo-stage rp-holo-stage-static">
               <div className="rp-holo-center rp-holo-center-static">
-                {user ? <Runner userId={user.id} className="rp-account-runner" /> : <img
-                  className="rp-runner-reference-art rp-runner-reference-art-static"
-                  src="/assets/runnit-reference-runner.webp"
-                  alt="Originaler RUNNIT-Runner mit braunen Haaren, blauer Sportbrille, dunklem Shirt, Shorts und Laufschuhen"
-                  draggable={false}
-                />}
+                <Runner userId={user?.id}
+                  className={user ? 'rp-account-runner' : 'rp-runner-reference-art rp-runner-reference-art-static'} />
               </div>
               <div className="rp-scan-line" aria-hidden="true" />
             </div>

@@ -286,10 +286,18 @@ try{
         if(label==='account-creator'){
           assert.equal(new URL(page.url()).pathname,'/runner')
           assert.equal(await page.locator('.kit-models [aria-pressed=true]').innerText().then(s=>s.toLowerCase()),'frau')
+          const artKey='runnit:street:v1:'+JSON.stringify(['00000000-0000-4000-8000-000000000953','runnerArt'])
+          assert.deepEqual(await page.evaluate(key=>{
+            const saved=JSON.parse(localStorage.getItem(key))
+            return [saved?.rig,saved?.look?.model]
+          },artKey),['rcb2',1])
           const preview=page.locator('.kit-preview')
           await preview.locator('canvas.kit-canvas:visible,.kit-render-status[data-failed]').waitFor({state:'visible'})
           assert.equal(await preview.locator('svg').count(),0)
+          assert.equal(await preview.locator('canvas.kit-canvas').count(),1)
+          assert.equal(await preview.locator('canvas.kit-canvas').getAttribute('data-team'),'Zoe')
           if(await preview.locator('.kit-render-status[data-failed]').count()){
+            assert.equal(await preview.locator('canvas:visible').count(),0)
             assert.ok(await preview.getByRole('button',{name:'3D erneut laden'}).isVisible())
           }
         }

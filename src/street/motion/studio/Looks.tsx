@@ -20,7 +20,7 @@ function readSlot(userId:string|undefined,id:number):Entry|null {
     if(!data?.look)return null;
     const look=parseLook(data.look);
     if(!same(look,data.look))return null;
-    const art=data.art;
+    const art=data.rig==='rcb2'?data.art:undefined;
     return typeof art==='string' && art.length<300000 && /^data:image\/(webp|png);base64,[a-zA-Z0-9+/]+=*$/.test(art)
       ? {look,art} : {look};
   } catch {return null;}
@@ -44,7 +44,7 @@ export default function Looks({cover,userId,look,thumbnail,apply,shuffle}:Props)
   }
   function store(id:number,clear=false){
     const name='locker-'+id;
-    const value=clear?'':JSON.stringify({look,art:thumbnail()});
+    const value=clear?'':JSON.stringify({look,art:thumbnail(),rig:'rcb2'});
     const ok=writePref(userId,name,value)||(!clear&&writePref(userId,name,JSON.stringify({look})));
     remove(undefined);
     refresh();
@@ -81,7 +81,7 @@ export default function Looks({cover,userId,look,thumbnail,apply,shuffle}:Props)
               }}>
               <b>0{id} {current&&<Check size={17} strokeWidth={3}/>}</b>
               <span className="kit-stage" aria-hidden>
-                {item?item.art?<img src={item.art} alt=""/>:<Runner look={item.look} frame="body"/>:<Plus size={32}/>}
+                {item?item.art?<img src={item.art} alt=""/>:<Runner userId={userId} look={item.look} frame="body"/>:<Plus size={32}/>}
               </span>
               <strong>{item?choices.top[item.look.top]:'Ablegen'}</strong>
               {item&&<span className="kit-stripes" style={{backgroundColor:choices.fabric[item.look.fabric],

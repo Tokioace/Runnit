@@ -1,6 +1,7 @@
-// Monitor only the live WebGL layer. The thumbnail catalogue owns an offscreen
-// framebuffer and must still be free to create its own product meshes.
+// RCB2 keeps the same athlete buffers when the player changes dyes or cuts.
+// Isolate live uploads from the catalogue's offscreen framebuffer.
 import assert from 'node:assert/strict'
+import { choices } from '../src/street/motion/settings.ts'
 import { mkdir, mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -23,9 +24,9 @@ try{
     for(const method of ['texImage2D','texSubImage2D']){
       const original=proto[method]
       proto[method]=function(...args){
-        if(args[0]===this.TEXTURE_2D&&!this.getParameter(this.FRAMEBUFFER_BINDING)){
+        if(this.canvas.matches('.kit-canvas')&&args[0]===this.TEXTURE_2D&&!this.getParameter(this.FRAMEBUFFER_BINDING)){
           const source=args.at(-1),sub=method==='texSubImage2D'
-          window.atlas.push([method,sub?args[2]:0,sub?args[3]:0,source.width,source.height])
+          window.atlas.push([method,sub?args[2]:0,sub?args[3]:0,source?.width,source?.height])
         }
         return original.apply(this,args)
       }
@@ -33,7 +34,7 @@ try{
     for(const method of ['bufferData','bufferSubData']){
       const original=proto[method]
       proto[method]=function(target,...args){
-        if((target===this.ARRAY_BUFFER||target===this.ELEMENT_ARRAY_BUFFER)&&!this.getParameter(this.FRAMEBUFFER_BINDING)){
+        if(this.canvas.matches('.kit-canvas')&&(target===this.ARRAY_BUFFER||target===this.ELEMENT_ARRAY_BUFFER)&&!this.getParameter(this.FRAMEBUFFER_BINDING)){
           const data=args[method==='bufferData'?0:1]
           window.uploads.push(data.byteLength??data)
         }
@@ -46,27 +47,38 @@ try{
   const capture=async()=>{
     await choose('Look speichern')
     await page.getByText('Auf diesem Gerät gespeichert.',{exact:true}).waitFor()
-    return page.evaluate(()=>JSON.parse(localStorage.getItem('runnit:street:v1:'+JSON.stringify([null,'runnerArt']))))
+    const art=await page.evaluate(()=>JSON.parse(localStorage.getItem('runnit:street:v1:'+JSON.stringify([null,'runnerArt']))))
+    assert.equal(art?.rig,'rcb2')
+    assert.equal(art.look.model,1)
+    return art
   }
   const take=async name=>{
     await settle()
     await page.screenshot({path:join(output,name+'.jpg'),quality:94})
   }
+  const canvas=page.locator('.kit-canvas[data-team=Zoe]')
+  const uniform=name=>canvas.evaluate((el,name)=>{
+    const gl=el.getContext('webgl2')
+    const program=gl.getParameter(gl.CURRENT_PROGRAM)
+    const location=gl.getUniformLocation(program,name)
+    if(!location||gl.getVertexAttrib(0,gl.VERTEX_ATTRIB_ARRAY_STRIDE)!==14)throw Error('Missing RCB2 '+name)
+    return Array.from(gl.getUniform(program,location))
+  },name)
   const read=()=>page.evaluate(()=>window.uploads.splice(0))
   const atlas=()=>page.evaluate(()=>window.atlas.splice(0))
   await page.goto('/runner')
   await page.locator('.kit-spin').waitFor()
   await choose('Frau')
+  await canvas.waitFor()
   await settle()
   assert.ok((await read()).length>=2)
-  const data={},bytes={}
-  const head=[[0,0]],clothes=[[512,0],[0,512],[512,512]]
+  const data={}
   let last=await capture()
-  for(const [section,sub,color,field,value,expected] of [
-    ['Farben',null,'Lime','accent',0,clothes],['Farben',null,'Pink','accent',3,clothes],
-    ['Farben','Stofffarbe','Bordeaux','fabric',4,clothes],
-    ['Farben','Stofffarbe','Eisweiß','fabric',1,[...head,...clothes]],
-    ['Haare','Haarfarbe','Silber','tint',3,head],['Gesicht','Hautton','Tiefbraun','skin',5,head]
+  for(const [section,sub,color,field,value] of [
+    ['Farben',null,'Lime','accent',0],['Farben',null,'Pink','accent',3],
+    ['Farben','Stofffarbe','Bordeaux','fabric',4],
+    ['Farben','Stofffarbe','Eisweiß','fabric',1],
+    ['Haare','Haarfarbe','Silber','tint',3],['Gesicht','Hautton','Tiefbraun','skin',5]
   ]){
     await choose(section)
     if(sub)await choose(sub)
@@ -76,9 +88,10 @@ try{
     await choose(color)
     await take(color)
     data[color]=await read()
-    const uploads=await atlas()
-    assert.deepEqual(uploads,expected.map(([x,y])=>['texSubImage2D',x,y,512,512]),color+' atlas regions')
-    bytes[color]=uploads.reduce((sum,[,,,w,h])=>sum+w*h*4,0)
+    assert.deepEqual(await atlas(),[],color+' must not repaint an atlas')
+    const dye=await uniform((field==='tint'?'hair':field)+'Color')
+    const rgb=dye.map(channel=>Math.round(channel*255))
+    assert.deepEqual(rgb,choices[field][value].slice(1).match(/../g).map(v=>parseInt(v,16)),color+' shader colour')
     const art=await capture()
     assert.equal(art.look[field],value)
     assert.notEqual(art.body,last.body,color+' must change the rendered figure')
@@ -89,6 +102,7 @@ try{
   await take('catalogue')
   const afterShelf=await capture()
   await page.reload()
+  await canvas.waitFor()
   await page.locator('.kit-spin').waitFor()
   await settle()
   const restored=await capture()
@@ -97,13 +111,18 @@ try{
     assert.ok(last[frame]===afterShelf[frame],frame+' palette after sampling')
     assert.ok(last[frame]===restored[frame],frame+' palette after full reload')
   }
+  await choose('Oberteil')
+  await page.locator('.kit-samples img[src^="data:"]').first().waitFor()
   await read()
   await choose('Singlet')
   await settle()
-  assert.ok((await read()).length>=2,'a structural change must upload new buffers')
+  assert.deepEqual(await read(),[],'a clothing change must reuse the athlete buffers')
+  assert.deepEqual(await uniform('outfit'),[1,last.look.legs,last.look.shoes,1])
+  const changed=await capture()
+  assert.equal(changed.look.top,1)
+  assert.notEqual(changed.body,restored.body,'Singlet and Team Shirt must render differently')
   console.log('Live geometry bytes by colour',JSON.stringify(data))
-  console.log('Live RGBA8 level 0 bytes by colour',JSON.stringify(bytes))
   assert.deepEqual(errors,[])
   assert.equal(Object.values(data).flat().length,0,'colour changes must reuse live geometry')
-  console.log('PASS 6 palette changes, atlas regions, apparel change, catalogue isolation and restored portraits')
+  console.log('PASS 6 RCB2 palette uniforms, apparel change, catalogue isolation and restored portraits')
 }finally{await browser.close()}

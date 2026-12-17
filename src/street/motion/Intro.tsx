@@ -216,7 +216,7 @@ export default function Intro({ userId }: Identity) {
       window.removeEventListener('storage',sync)
       window.removeEventListener('pageshow',sync)
     }
-  },[userId])
+  },[userId]);
   useEffect(() => {
     if(!cityMode)writePref(undefined, 'intro', 'seen');
     const onVisibility = () => show(!document.hidden);

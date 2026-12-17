@@ -34,9 +34,9 @@ const seconds = (ms: number) => (ms / 1000).toFixed(2).replace('.', ',');
 // Synthetic runner positions are expressed as percentages of track width.
 // Translation by the same percentage of the marker's width keeps both start
 // and finish markers entirely inside a clipped lane, even on narrow iPhones.
-function RaceTrackLane({ title, distanceM, targetMeters, finished, moving, rival }: {
+function RaceTrackLane({ title, distanceM, targetMeters, finished, moving, rival, userId }: {
   title: string; distanceM: number; targetMeters: DemoRaceMeters;
-  finished: boolean; moving: boolean; rival?: boolean;
+  finished: boolean; moving: boolean; rival?: boolean; userId?: string;
 }) {
   const progress = percent(distanceM, targetMeters);
   return (
@@ -58,7 +58,7 @@ function RaceTrackLane({ title, distanceM, targetMeters, finished, moving, rival
           style={{ width: `${progress}%` }} />
         <span aria-hidden="true" className={`absolute top-1.5 flex h-10 w-10 items-center justify-center rounded-full border shadow-[0_0_18px_rgba(0,0,0,.35)] transition-[left,transform] duration-75 ease-linear motion-reduce:transition-none ${rival ? 'border-fuchsia-300/70 bg-fuchsia-700' : 'border-cyan-200/70 bg-blue-700'} ${finished ? 'ring-2 ring-emerald-300/50' : ''}`}
           style={{ left: `${progress}%`, transform: `translateX(-${progress}%)` }}>
-          <AnimatedRunner moving={moving} rival={rival} cycleMs={rival ? 395 : 355} />
+          <AnimatedRunner moving={moving} rival={rival} userId={userId} />
         </span>
       </div>
       <div className="flex items-center justify-between gap-2 px-1 text-[10px] font-black uppercase tracking-[0.14em]" aria-hidden="true">
@@ -73,7 +73,7 @@ function RaceTrackLane({ title, distanceM, targetMeters, finished, moving, rival
   );
 }
 
-export default function SprintArenaLabScreen() {
+export default function SprintArenaLabScreen({ userId }: { userId?: string }) {
   const [cadenceMode, setCadenceMode] = useState<SyntheticSprintMode>('running-225');
   const [distance, setDistance] = useState<DemoRaceMeters>(100);
   const [raceScenario, setRaceScenario] = useState<DemoRaceScenario>('balanced');
@@ -151,7 +151,7 @@ export default function SprintArenaLabScreen() {
                 ZIEL {distance} M
               </span>
             </div>
-            <RaceTrackLane title="YOU" distanceM={race.youMeters} targetMeters={distance} finished={race.youFinished} moving={isRunning && !race.youFinished} />
+            <RaceTrackLane title="YOU" userId={userId} distanceM={race.youMeters} targetMeters={distance} finished={race.youFinished} moving={isRunning && !race.youFinished} />
             <RaceTrackLane title="RIVAL · SIM" distanceM={race.rivalMeters} targetMeters={distance} finished={race.rivalFinished} moving={isRunning && !race.rivalFinished} rival />
             <div className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-3 text-xs font-bold text-white/70" aria-live="polite">
               {race.firstFinisher !== null
@@ -164,7 +164,7 @@ export default function SprintArenaLabScreen() {
                       {race.finishMarginMs !== null && ` · Zeitunterschied: ${seconds(race.finishMarginMs)} s`}
                     </p>
                   </div>
-                : active && !isCountdown ? liveLead : 'Beide Figuren warten am Start'}
+                : active && !isCountdown ? liveLead : 'Beide Bahnen sind startklar'}
             </div>
           </div>
           <div className="mt-5 flex min-h-20 items-center justify-center rounded-2xl border border-emerald-300/25 bg-[#08182a]/70 p-4 text-center" aria-live="polite">

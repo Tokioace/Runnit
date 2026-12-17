@@ -58,3 +58,9 @@ export function teamLens(id:0|1,frame:ComicFrame,aspect:number){
     case 'shoes':return {height:Math.max(.425,.63/aspect),y:.095,depth:.035,distance:1.5};
   }
 }
+
+// Custom eyewear reuses the fitted shield geometry. The original Zoe
+// hoops are a separate range. A bare face skips both ranges.
+export function hideShield(id:0|1,accessory:number){
+  return accessory===1||(accessory===4&&id===1);
+}

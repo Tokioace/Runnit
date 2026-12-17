@@ -1,11 +1,12 @@
 import { settleStudioImages } from './qa-studio-images.mjs'
-import { choices, coachLooks } from '../src/street/motion/settings.ts'
+import { choices, coachLooks, teamModel, teamLook, switchModel } from '../src/street/motion/settings.ts'
 // node scripts/qa-account-studio.mjs dist /tmp/account-studio
 // Match the V172 profile, creator and intro-title captures from qa-v172-reference.mjs.
 // Settings and a second model are additional views. No external HTTP or WebSockets.
 import { inboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
 import assert from 'node:assert/strict'
 import { isDeepStrictEqual } from 'node:util'
+import {createHash} from 'node:crypto'
 import { access, mkdir, readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { resolve, sep } from 'node:path'
@@ -38,15 +39,15 @@ try {
   const context = await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block',
     timezoneId:'UTC',isMobile:true,hasTouch:true,deviceScaleFactor:1,reducedMotion:'reduce'})
   const errors = []
-  let corruptSplitOnce=false
+  let corruptZoe=false,brokenRequests=0
   await context.routeWebSocket('**/*', socket=>socket.close())
   await context.route('**/*',async route=>{
     const req=route.request(),url=new URL(req.url()),path=url.pathname
     if (path===inboxRPC) return unavailableInbox(route, current, 'summary', errors)
     if(url.origin===origin&&req.method()==='GET'&&!path.startsWith('/api/')){
-      if(corruptSplitOnce&&path==='/street/athlete-split.webp'&&req.resourceType()==='image'){
-        corruptSplitOnce=false
-        return route.fulfill({status:200,contentType:'image/webp',body:'invalid WebP'})
+      if(corruptZoe&&path==='/street/athletes/zoe-comic.bin'){
+        brokenRequests++
+        return route.fulfill({status:200,contentType:'application/octet-stream',body:'invalid RCB2'})
       }
       const file=resolve(root,req.isNavigationRequest()?'index.html':'.'+path)
       if(file.startsWith(root+sep))return route.fulfill({path:file}).catch(async()=>{
@@ -93,9 +94,9 @@ try {
   const page=await context.newPage()
   if(process.env.STREET_QA_STUDIO_FACE==='1'){
     await page.addInitScript(()=>{
-      // Confirm a decoded tile reaches the live 512px atlas. A successful
-      // image request alone would also pass when the old fallback is drawn.
-      window.portraitSources=[]
+      // Verify the full RCB2 vertex upload used by the actual on-screen
+      // draw. A successfully fetched model might never reach the canvas.
+      const uploads=new WeakMap(),attributes=new WeakMap()
       // Capture the angle of the live portrait. Product thumbnails use a
       // separate framebuffer and must not affect the observed direction.
       const proto=WebGL2RenderingContext.prototype
@@ -121,7 +122,12 @@ try {
         if(loc&&name==='camera')cameras.add(loc)
         if(loc&&name==='closing')lids.add(loc)
         if(loc&&name==='style')styles.add(loc)
-        if(loc&&['accentColor','skinColor','hairColor'].includes(name))channels.set(loc,name.slice(0,-5))
+        if(loc&&['accentColor','fabricColor','skinColor','hairColor'].includes(name))channels.set(loc,name.slice(0,-5))
+        if(loc&&['features','outfit','welcome'].includes(name)){
+          const uniforms=attributes.get(program)??{}
+          uniforms[name]=loc
+          attributes.set(program,uniforms)
+        }
         return loc
       }
       proto.uniform3f=function(loc,x,y,z){
@@ -138,11 +144,12 @@ try {
       const upload=proto.bufferData
       proto.bufferData=function(target,array,...rest){
         const result=upload.call(this,target,array,...rest)
-        if(target===this.ARRAY_BUFFER && array instanceof Float32Array && this.canvas.matches('.kit-canvas') && array.length>30000*12){
-          window.fittedHead=null
-          for(let i=0;i<array.length;i+=12){
-            if(array[i+11]===45){window.fittedHead=array[i+6];break}
-          }
+        if(target===this.ARRAY_BUFFER&&array instanceof Uint8Array&&this.canvas.matches('.kit-canvas')){
+          const offset=rest[1]??0
+          const view=array.subarray(offset,rest[2]?offset+rest[2]:undefined)
+          const signature=crypto.subtle.digest('SHA-256',view).then(bytes=>
+            Array.from(new Uint8Array(bytes),x=>x.toString(16).padStart(2,'0')).join(''))
+          uploads.set(this.getParameter(this.ARRAY_BUFFER_BINDING),signature)
         }
         return result
       }
@@ -152,17 +159,14 @@ try {
         if(this.canvas.matches('.athlete-scene canvas'))window.athleteDraw={count,offset,
           model:this.canvas.parentElement.dataset.model,style:visorStyle.get(this)}
         if(this.canvas.matches('.kit-preview canvas.kit-canvas[data-team]')&&this.getParameter(this.FRAMEBUFFER_BINDING)===null){
+          const program=this.getParameter(this.CURRENT_PROGRAM)
+          const uniforms=attributes.get(program)
+          const value=key=>uniforms?.[key]?this.getUniform(program,uniforms[key]):undefined
+          window.profileHash=uploads.get(this.getVertexAttrib(0,this.VERTEX_ATTRIB_ARRAY_BUFFER_BINDING))
           window.teamDraw={count,offset,name:this.canvas.dataset.team,...teamColor.get(this),
+            packed:type===this.UNSIGNED_INT&&this.getVertexAttrib(0,this.VERTEX_ATTRIB_ARRAY_STRIDE)===14,
+            outfit:Array.from(value('outfit')??[]),features:Array.from(value('features')??[]),welcome:value('welcome'),
             style:visorStyle.get(this),yaw:window.portraitYaw}
-        }
-        return result
-      }
-      const draw=CanvasRenderingContext2D.prototype.drawImage
-      CanvasRenderingContext2D.prototype.drawImage=function(image,...args){
-        const result=draw.call(this,image,...args)
-        if(image instanceof HTMLImageElement && image.naturalWidth===960 && image.naturalHeight===1920 &&
-            this.canvas.width===512 && this.getTransform().a===1 && args[6]===320 && args[7]===320){
-          window.portraitSources.push([new URL(image.src).pathname,Math.floor(args[1]/640)])
         }
         return result
       }
@@ -306,6 +310,27 @@ try {
     await backup.waitFor()
   }
   const deviceLook=(account=owner)=>page.evaluate(id=>JSON.parse(localStorage.getItem('runnit:street:v1:'+JSON.stringify([id,'runner']))),account.user.id)
+  async function verifyModel(kit){
+    const name=kit.model?'Zoe':'Zak'
+    await page.locator('.kit-preview canvas.kit-canvas[data-team="'+name+'"]').waitFor({state:'visible'})
+    await page.waitForFunction(name=>window.teamDraw?.name===name,name)
+    const {draw,hash}=await page.evaluate(async()=>({draw:window.teamDraw,hash:await window.profileHash}))
+    const mesh=await readFile(resolve(root,'street/athletes/'+name.toLowerCase()+'-comic.bin'))
+    assert.equal(mesh.toString('ascii',0,4),'RCB2')
+    const vertices=mesh.subarray(16,16+14*mesh.readUInt32LE(4))
+    assert.equal(hash,createHash('sha256').update(vertices).digest('hex'),'Wrong body on '+name)
+    assert.ok(draw.packed)
+    assert.equal(draw.count+draw.offset/4,mesh.readUInt32LE(8))
+    assert.deepEqual(draw.outfit,[kit.top,kit.legs,kit.shoes,Number(teamModel(kit)===undefined)])
+    assert.deepEqual(draw.features,[kit.hair,kit.face,kit.build,kit.accessory])
+    const original=teamLook(kit.model,false)
+    const rgb=hex=>Array.from(Buffer.from(hex.slice(1),'hex'))
+    assert.deepEqual(draw.fabric,rgb(choices.fabric[kit.fabric]))
+    assert.deepEqual(draw.accent,rgb(choices.accent[kit.accent]))
+    assert.deepEqual(draw.skin,kit.skin===original.skin?[0,0,0]:rgb(choices.skin[kit.skin]))
+    assert.deepEqual(draw.hair,kit.tint===original.tint?[0,0,0]:rgb(choices.tint[kit.tint]))
+    return draw
+  }
   async function checkDefault(account,name){
     const zoe=name==='Zoe'
     await pressed(zoe?'Frau':'Mann')
@@ -313,10 +338,7 @@ try {
     await pressed(zoe?'Pink':'Cyan')
     if(process.env.STREET_QA_STUDIO_FACE==='1'){
       // Check the visible framebuffer, not the catalogue or a fallback portrait.
-      const draw=await page.evaluate(()=>window.teamDraw)
-      const mesh=await readFile(resolve(root,'street/athletes/'+name.toLowerCase()+'-comic.bin'))
-      assert.equal(draw?.name,name)
-      assert.equal(draw.count,mesh.readUInt32LE(8))
+      const draw=await verifyModel(teamLook(zoe?1:0,false))
       assert.equal(draw.offset,0)
       assert.equal(draw.style,0)
       assert.deepEqual(draw.accent,zoe?[254,68,163]:[0,220,255])
@@ -348,11 +370,20 @@ try {
   try{
     const preview=page.locator('.st-plinth svg[data-view=body] image')
     for(const kit of [{...coachLooks.Zoe,top:8,legs:7}, {...coachLooks.Zak,top:6,legs:4}]){
-      await page.evaluate(([k,kit])=>{
+      // The second fixture intentionally has a valid image with matching
+      // fields but no rig marker. Do not show it, even while rebuilding.
+      await page.evaluate(([k,art,kit])=>{
+        const old=document.querySelector('.st-plinth image')?.getAttribute('href')
+        window.oldBody=old
+        if(old?.startsWith('data:image/'))localStorage.setItem(art,JSON.stringify({look:kit,body:old,portrait:old,head:old}))
+        window.originalArt=localStorage.getItem(art)
         localStorage.setItem(k,JSON.stringify(kit))
         window.dispatchEvent(new Event('runnit:outfit'))
-      },[runnerKey,kit])
-      await page.waitForFunction(()=>document.querySelector('.st-plinth image')?.getAttribute('href')?.startsWith('data:image/'),null,{timeout:15000})
+      },[runnerKey,artKey,kit])
+      await page.waitForFunction(()=>{
+        const src=document.querySelector('.st-plinth image')?.getAttribute('href')
+        return src?.startsWith('data:image/')&&src!==window.oldBody
+      },null,{timeout:15000})
       const pixels=await preview.evaluate(async el=>{
         const img=new Image()
         img.src=el.getAttribute('href')
@@ -362,14 +393,18 @@ try {
         return ctx.getImageData(0,0,100,140).data.filter((v,i)=>i%4===3&&v>100).length
       })
       assert.ok(pixels>900,'Expected the complete profile runner')
-      assert.equal(await page.evaluate(k=>localStorage.getItem(k),artKey),before[1])
+      assert.ok(await page.evaluate(k=>localStorage.getItem(k)===window.originalArt,artKey))
     }
   }finally{
-    await page.evaluate(([k,v])=>{
-      if(v===null)localStorage.removeItem(k)
-      else localStorage.setItem(k,v)
+    await page.evaluate(entries=>{
+      for(const [key,value] of entries){
+        if(value===null)localStorage.removeItem(key)
+        else localStorage.setItem(key,value)
+      }
+      delete window.oldBody
+      delete window.originalArt
       window.dispatchEvent(new Event('runnit:outfit'))
-    },[runnerKey,before[0]])
+    },[[runnerKey,before[0]],[artKey,before[1]]])
   }
   await defaultRender('.st-plinth','body')
   await page.locator('.st-options a[href="/settings"]').click()
@@ -425,13 +460,16 @@ try {
   await button('Frau').click()
   await checkDefault(owner,'Zoe')
   await capture('creator-second')
-  // Select the previous modular outfit through the normal wardrobe.
-  // The atlas, private backup and decode recovery tests depend on it.
+  // An outfit saved before the new rig must still open on that rig.
   await button('Meine Looks').click()
   await button('Zoe im Hoodie anprobieren').click()
-  await page.locator('.kit-preview canvas.kit-canvas:not([data-team])').waitFor({state:'visible'})
+  await page.locator('.kit-preview canvas.kit-canvas[data-team=Zoe]').waitFor({state:'visible'})
   await button('Oberteil').click()
   await pressed('Street Hoodie')
+  if(process.env.STREET_QA_STUDIO_FACE==='1'){
+    await page.evaluate(settleStudioImages)
+    await verifyModel(coachLooks.Zoe)
+  }
   assert.equal(await deviceLook(),null)
   if(process.env.STREET_QA_STUDIO_TURN==='1'){
     // Review both idle rigs with the narrow shorts fit on the second model.
@@ -440,6 +478,7 @@ try {
     await button('Körper').click()
     for(const [label,prefix] of [['Mann','first'],['Frau','second']]){
       await button(label).click()
+      await page.locator('canvas.kit-canvas:visible').waitFor()
       if(label==='Frau'){
         await button('Schlank').click()
         await button('Hose').click()
@@ -551,6 +590,7 @@ try {
     const category=name=>page.locator('.kit-options').getByRole('button',{name,exact:true})
     for(const [label,prefix] of [['Mann','first'],['Frau','second']]){
       await button(label).click()
+      await page.locator('canvas.kit-canvas:visible').waitFor()
       await category('Gesicht').click()
       const optics=button('Brille in der Vorschau')
       if(await optics.getAttribute('aria-pressed')==='true')await optics.click()
@@ -566,11 +606,11 @@ try {
       assert.ok(visible,'The glasses toggle needs an unobstructed compact tap target')
       await page.setViewportSize({width:390,height:844})
       await page.evaluate(settleStudioImages)
-      const atlas='/street/athlete-'+(prefix==='first'?'track':'split')+'.webp'
+      const selected=switchModel(look,prefix==='first'?0:1)
       const faces=page.locator('.kit-samples[data-section="face"] button')
       const start=await faces.evaluateAll(nodes=>nodes.findIndex(n=>n.getAttribute('aria-pressed')==='true'))
       assert.notEqual(start,-1)
-      assert.deepEqual(await page.evaluate(()=>window.portraitSources.at(-1)),[atlas,start])
+      assert.equal((await verifyModel(selected)).features[1],start)
       const model=page.locator('canvas.kit-canvas:visible')
       await model.press('ArrowRight')
       await saveFrame(prefix+'-three-quarter')
@@ -582,7 +622,7 @@ try {
         if(face===start)continue
         await faces.nth(face).click()
         await saveFrame(prefix+'-cut-'+face)
-        assert.deepEqual(await page.evaluate(()=>window.portraitSources.at(-1)),[atlas,face])
+        await verifyModel({...selected,face})
       }
       await faces.nth(start).click()
     }
@@ -723,6 +763,7 @@ try {
       await button(name+' im Hoodie anprobieren').click()
       await closet.waitFor({state:'hidden'})
       await pressed(label)
+      await canvas.waitFor()
       // Open the same stance as the coach card. The normal body and
       // saved thumbnail stay one tap away, without changing the account.
       await pressed('Begrüßungspose')
@@ -730,7 +771,7 @@ try {
       await button('Begrüßungspose').click()
       await checkAngle(-.55)
       await saveFrame('coach-'+name+'-body')
-      assert.equal(await page.evaluate(()=>window.fittedHead),name==='Zak'?0:1,'Expected anatomical head on the live runner')
+      assert.equal((await verifyModel(coachLooks[name])).welcome,0)
       assert.deepEqual(await locker(),before)
       const slot=async n=>{
         await button('Meine Looks').click()
@@ -743,6 +784,7 @@ try {
       await button('Begrüßungspose').click()
       await pressed('Begrüßungspose')
       await saveFrame('coach-'+name+'-pose')
+      assert.equal((await verifyModel(coachLooks[name])).welcome,1)
       await checkAngle(.61)
       await canvas.press('ArrowLeft')
       await checkAngle(.61-Math.PI/4)
@@ -816,31 +858,31 @@ try {
     const art=JSON.parse(before[2])
     assert.deepEqual(art.look,look)
     for(const key of ['body','portrait','head'])assert.ok(/^data:image\/(webp|png);base64,./.test(art[key]))
-    corruptSplitOnce=true
+    assert.equal(art.rig,'rcb2')
+    corruptZoe=true
     await page.reload()
     await interruptedPreview()
     await pressed('Frau')
     await category('Gesicht').click()
     await saveFrame('owner-cut-fallback')
-    assert.equal(corruptSplitOnce,false)
-    // No full mesh upload, including the old unfit body (which sets null).
-    assert.equal(await page.evaluate(()=>window.fittedHead),undefined)
-    assert.deepEqual(await page.evaluate(()=>window.portraitSources),[])
+    assert.ok(brokenRequests>0)
+    assert.equal(await page.evaluate(()=>window.teamDraw),undefined)
     await button('Look speichern').click()
     await page.getByText('Auf diesem Gerät gespeichert.',{exact:true}).waitFor()
     assert.ok(isDeepStrictEqual(await locker(),before),'Fallback save changed the existing look, art or locker')
     await button('Mann').click()
-    await page.waitForFunction(()=>window.fittedHead===0)
-    assert.equal(await page.evaluate(()=>window.portraitSources.at(-1)?.[0]),'/street/athlete-track.webp')
+    await verifyModel(switchModel(look,0))
+    const misses=brokenRequests
     await button('Änderung rückgängig machen').click()
     await pressed('Frau')
     await interruptedPreview()
+    assert.ok(brokenRequests>misses,'Undo must request the correct body again')
+    corruptZoe=false
     await button('3D erneut laden').click()
     await canvas.waitFor()
-    await page.waitForFunction(()=>window.fittedHead===1)
     await checkAngle(-.39)
     await saveFrame('owner-cut-restored')
-    assert.deepEqual(await page.evaluate(()=>window.portraitSources.at(-1)),['/street/athlete-split.webp',look.face])
+    await verifyModel(look)
     assert.ok(isDeepStrictEqual(await locker(),before),'Recovery changed stored images or selections')
     // Exercise the new full-body path only after the owner's recovery test.
     // Try-on, palette edits and rotation are ephemeral until an explicit save.
@@ -988,6 +1030,7 @@ try {
       const images=JSON.parse(saved[2])
       assert.deepEqual(JSON.parse(saved[1]),entry.look)
       assert.deepEqual(images.look,entry.look)
+      assert.equal(images.rig,'rcb2')
       assert.ok(images.body===entry.art,'Saved body differs from the slot preview')
       assert.ok(await page.evaluate(async images=>{
         for(const [key,width,height] of [['body',176,376],['portrait',160,160],['head',144,144]]){
@@ -1032,7 +1075,7 @@ try {
         // Wait for each supported tile without changing the selected look.
         const extras=page.locator('.kit-samples[data-section="accessory"] button')
         const checkTiles=async()=>{
-          for(const index of [0,1,4,6,7]){
+          for(const index of choices.accessory.keys()){
             const tile=extras.nth(index)
             await tile.scrollIntoViewIfNeeded()
             await tile.locator('img[src^="data:image/"]').waitFor()
@@ -1040,9 +1083,8 @@ try {
           await page.locator('.kit-samples[data-section="accessory"] button[aria-pressed=true]').scrollIntoViewIfNeeded()
           await page.evaluate(settleStudioImages)
           assert.ok(await extras.locator('img').evaluateAll(images=>{
-            const tiles=[0,1,4,6,7].map(index=>images[index])
-            if(images.length!==8||new Set(tiles.map(img=>img.src)).size!==5)return false
-            if(![2,3,5].every(i=>images[i].getAttribute('src')==='/street/kit/f-accessory-'+i+'.webp'))return false
+            const tiles=images
+            if(tiles.length!==8||new Set(tiles.map(img=>img.src)).size!==8)return false
             const canvas=document.createElement('canvas')
             canvas.width=112
             canvas.height=140
@@ -1056,7 +1098,7 @@ try {
               for(let i=3;i<pixels.length;i+=4)if(pixels[i]>200)solid++
               return solid>112*140*.05
             })
-          }),'Expected five distinct Zoe portraits and three packaged accessories')
+          }),'Expected eight distinct Zoe accessory portraits on the live rig')
         }
         await checkTiles()
         // Zoe's packed mesh puts 4032 hoop indices directly after the visor.

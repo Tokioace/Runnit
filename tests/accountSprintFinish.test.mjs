@@ -82,13 +82,15 @@ test('Solo, Ghost and duel keep the exact local portrait inside the decorative h
     save('other-owner','runner',custom)
     save('other-owner','runnerArt',{look:custom,portrait:other})
     save('private-owner','runner',preset)
-    save('private-owner','runnerArt',{look:custom,portrait})
+    save('private-owner','runnerArt',{look:custom,portrait,rig:'rcb2'})
     check('/street/athletes/'+name+'-portrait.webp')
     save('private-owner','runner',custom)
     check(portrait)
-    save('private-owner','runnerArt',{look:{...custom,model:1-model},portrait})
+    save('private-owner','runnerArt',{look:custom,portrait})
     check('')
-    save('private-owner','runnerArt',{look:{...custom,shoes:2},portrait})
+    save('private-owner','runnerArt',{rig:'rcb2',look:{...custom,model:1-model},portrait})
+    check('')
+    save('private-owner','runnerArt',{rig:'rcb2',look:{...custom,shoes:2},portrait})
     check('')
   }
   for(const props of [{completeTrace:false},{interrupted:true}]){

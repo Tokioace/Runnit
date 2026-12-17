@@ -177,6 +177,11 @@ async function inspectStadium(page){
   await canvas.evaluate((node,count)=>{
     const gl=node.getContext('webgl2')
     const draw=gl.drawElements
+    const uniform=gl.uniform4f
+    gl.uniform4f=function(location,...values){
+      if(values.length===4&&values[0]===8&&values[1]===7)window.stadiumOutfit=values
+      return uniform.call(this,location,...values)
+    }
     window.fullRunnerDraws=0
     gl.drawElements=function(mode,n,type,offset){
       const result=draw.call(this,mode,n,type,offset)
@@ -207,9 +212,9 @@ async function inspectStadium(page){
       localStorage.setItem(k,JSON.stringify(kit))
       window.dispatchEvent(new Event('runnit:outfit'))
     },[key,{...teamLook(1,false),top:8,legs:7,fabric:2,skin:5,accent:0}])
-    const profile=stadium.locator(':scope >canvas[data-live=true][data-profile=true]')
+    const profile=stadium.locator(':scope >canvas[data-live=true][data-team=Zoe]')
     await profile.waitFor({timeout:15000})
-    assert.equal(await profile.getAttribute('data-team'),null)
+    await page.waitForFunction(()=>window.stadiumOutfit?.join(',')==='8,7,2,1')
     assert.equal(await profile.evaluate(node=>node.getContext('webgl2').getError()),0)
     assert.equal(await stadium.locator('.demo-local-pacer').count(),0)
     assert.equal(await timer.textContent(),time)

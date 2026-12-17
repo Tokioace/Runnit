@@ -34,7 +34,7 @@ test('profile renders matching local images across the single-model upgrade with
   const put=(key,data)=>storage.set('runnit:street:v1:'+JSON.stringify(['owner',key]),JSON.stringify(data))
   const render=(props={})=>renderToStaticMarkup(h(Runner,{userId:'owner',...props}))
   const {model,...old}=initialLook
-  const art={look:old,body:'data:image/webp;base64,AAAA',head:'data:image/png;base64,BBBB',portrait:'data:image/webp;base64,CCCC'}
+  const art={rig:'rcb2',look:old,body:'data:image/webp;base64,AAAA',head:'data:image/png;base64,BBBB',portrait:'data:image/webp;base64,CCCC'}
   put('runner',old)
   put('runnerArt',art)
   assert.ok(render().includes(art.body))
@@ -93,12 +93,12 @@ test('an explicit save during a portrait outage preserves only the matching comp
     assert.equal(storage.get(art),original)
     rememberLookArt('owner',look,true,capture)
     assert.equal(reads,1)
-    const expected=JSON.stringify({...changed,look})
+    const expected=JSON.stringify({...changed,look,rig:'rcb2'})
     assert.equal(storage.get(art),expected)
     for(const stale of ['bad json',null,{...images,head:null,look},{...images,look:{...look,build:0}}]){
       storage.set(art,typeof stale==='string'?stale:JSON.stringify(stale))
       rememberLookArt('owner',look,false,capture)
-      assert.equal(storage.get(art),expected)
+      assert.equal(storage.get(art),JSON.stringify({...changed,look}))
     }
   }
 })
@@ -117,7 +117,7 @@ test('first visits, missing captures and locker previews use the matching team r
     const look=teamLook(id,false)
     const cache='data:image/webp;base64,AAAA'
     storage.clear()
-    put('runnerArt',{look,body:cache})
+    put('runnerArt',{look,body:cache,rig:'rcb2'})
     assert.ok(!render({}).includes(cache))
     put('runner',look)
     assert.ok(render({}).includes(cache))

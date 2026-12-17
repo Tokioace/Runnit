@@ -1,23 +1,22 @@
 import {useEffect, useRef, useState, type RefObject} from 'react';
 import {choices, type Look} from '../settings';
 import type {Capture} from './Studio';
-import {teamModel} from './teamLook.ts';
 import type {CataloguePart} from './renderer';
 
+const keys=Object.keys(choices) as (keyof Look)[];
+
+function candidate(field:CataloguePart,look:Look,index:number) {
+  const item={...look,[field]:index};
+  // Only the preview tile reveals the face beneath the eyewear.
+  if(field==='face')item.accessory=1;
+  return item;
+}
+
 function photoKey(field:CataloguePart,look:Look,index:number) {
-  if(field==='face'||field==='hair'||field==='accessory'){
-    const face=field==='face'?index:look.face;
-    const hair=field==='hair'?index:look.hair;
-    const accessory=field==='accessory'?index:field==='face'?1:look.accessory;
-    // Team portraits also show the shoulders. Keep them separate from
-    // the modular catalogue even if the same head and dyes are selected.
-    if(teamModel(look)!==undefined){
-      return ['team',field,look.model,face,hair,accessory,look.tint,look.skin,look.accent,look.fabric].join('-');
-    }
-    // All three portrait crops include part of the build-dependent neck.
-    return [field,look.model,look.build,face,hair,accessory,look.tint,look.skin,look.accent].join('-');
-  }
-  return [field,index,look.model,look.build,look.fabric,look.accent].join('-');
+  // Even the portrait shows part of the shoulders. Cache the exact look
+  // we render, including the candidate rather than the currently worn cut.
+  const item=candidate(field,look,index);
+  return [field,...keys.map(key=>item[key])].join('-');
 }
 
 // At most one small readback per idle interval. Keep the existing neutral
@@ -27,9 +26,8 @@ export function useCatalogue(
 ){
   const cache=useRef(new Map<string,string>());
   const [,refresh]=useState(0);
-  const team=teamModel(look)!==undefined;
   const part=field==='accessory'||field==='hair'||field==='face'||
-    (!team&&(field==='top'||field==='legs'||field==='shoes'))?field:null;
+    field==='top'||field==='legs'||field==='shoes'?field:null;
   useEffect(()=>{
     const rail=strip.current;
     if(!active){cache.current.clear();return;}
@@ -65,9 +63,6 @@ export function useCatalogue(
       const current=look[part];
       const next=Array.from(rail.children).map((child,index)=>({node:child as HTMLElement,index}))
         .filter(({node,index})=>{
-          // Skip unsupported cuts here. A missing image inside develop()
-          // represents a failed transfer and would stop the whole rail.
-          if(team&&teamModel({...look,[part]:index})===undefined)return false;
           if(loaded.has(photoKey(part,look,index)))return false;
           const y=node.offsetTop-rail.scrollTop;
           return index===current || (y<rail.clientHeight && y+node.offsetHeight>0);
@@ -75,9 +70,7 @@ export function useCatalogue(
       if(!next)return;
       pending=true;
       resumed=false;
-      const item={...look,[part]:next.index};
-      // Make the facial geometry readable without removing the athlete's visor.
-      if(part==='face')item.accessory=1;
+      const item=candidate(part,look,next.index);
       const image=await studio.current.sample(part,item);
       pending=false;
       if(stopped)return;
@@ -108,6 +101,6 @@ export function useCatalogue(
       clearTimeout(timer);
       if(idle!==undefined)cancelIdleCallback(idle);
     };
-  },[active,part,look,strip,studio,covered,team]);
+  },[active,part,look,strip,studio,covered]);
   return part&&active?choices[part].map((_,index)=>cache.current.get(photoKey(part,look,index))):[];
 }

@@ -4,8 +4,7 @@ import type {PairAssets} from './studio/athleteSource'
 import { useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
 import type { openTeamReplay } from './studio/teamReplay'
 import type { ReplayStart } from './replayClock'
-import type { Look } from './settings'
-import { teamModel } from './studio/teamLook'
+import { profileBody,type Look } from './settings'
 
 type Track=NonNullable<Awaited<ReturnType<typeof openTeamReplay>>>
 type ReplayScene={close:Track['close'];paint:(m:number,distance:number,ready:number)=>ReturnType<Track['paint']>}
@@ -54,7 +53,7 @@ function ProfileRunner({model,canvas,look,m,distance,ready,pair,compact}:Props){
   },[m,ready])
   useLayoutEffect(()=>{
     const node=canvas.current!
-    const team=teamModel(look)
+    const team=profileBody(look)
     // Reduced motion affects the playback clock and lead-in, never identity.
     const lazy=compact&&typeof IntersectionObserver!=='undefined'
     let visible=!lazy
@@ -69,7 +68,6 @@ function ProfileRunner({model,canvas,look,m,distance,ready,pair,compact}:Props){
       request?.abort()
       request=undefined
       delete node.dataset.live
-      delete node.dataset.profile
       delete node.dataset.team
       redraw.current=undefined
       if(gpu)model.release(gpu)
@@ -113,21 +111,11 @@ function ProfileRunner({model,canvas,look,m,distance,ready,pair,compact}:Props){
       try{
         const active=new AbortController()
         request=active
-        let current:ReplayScene|undefined
-        if(team!==undefined){
-          // Never substitute a modular body for a missing team model.
-          const {openTeamReplay}=await import('./studio/teamReplay')
-          if(token!==generation)return
-          node.width=node.height=compact?192:pair?288:448
-          current=await openTeamReplay(node,look,team,active.signal,marks.current!,pair)
-          if(token!==generation){current?.close();return}
-        }else{
-          const {openProfileReplay}=await import('./studio/profileReplay')
-          if(token!==generation)return
-          node.width=node.height=compact?192:pair?288:448
-          current=await openProfileReplay(node,look,active,marks.current!)
-          if(token!==generation){current?.close();return}
-        }
+        const {openTeamReplay}=await import('./studio/teamReplay')
+        if(token!==generation)return
+        node.width=node.height=compact?192:pair?288:448
+        const current=await openTeamReplay(node,look,team,active.signal,marks.current!,pair)
+        if(token!==generation){current?.close();return}
         if(!current)return failed()
         scene=current
         if(pair)gpu=node.getContext('webgl2')
@@ -140,8 +128,7 @@ function ProfileRunner({model,canvas,look,m,distance,ready,pair,compact}:Props){
           try{draw()}
           catch{failed()}
         }
-        if(team!==undefined)node.dataset.team=team?'Zoe':'Zak'
-        else node.dataset.profile='true'
+        node.dataset.team=team?'Zoe':'Zak'
         node.dataset.live='true'
         window.clearTimeout(revealTimer)
         delete node.dataset.loading

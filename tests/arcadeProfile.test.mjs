@@ -68,9 +68,9 @@ test('Profile uses no-scroll body with accessible, internally scrollable dialogs
   assert.match(css, /env\(safe-area-inset-bottom/);
 });
 
-test('Account uses the local Runner and keeps original 2D artwork for guests', () => {
+test('Account and guest share the active Runner while legacy 3D code stays unmounted', () => {
   const scene = read('src/screens/ProfileScreen.tsx');
-  assert.ok(scene.includes('<Runner userId={user.id} className="rp-account-runner" />'));
+  assert.match(scene, /<Runner userId=\{user\?\.id\}\s+className=\{user \? 'rp-account-runner'/);
   assert.ok(scene.includes('<Nav userId={user.id} account />'));
   const source = read('src/components/profile/RunnerHologram3D.tsx');
   const model = read('src/components/profile/RunnerHologramModel.tsx');
@@ -156,15 +156,15 @@ test('Full-body scan framing leaves clear head and foot room at iPhone aspect ra
 });
 
 
-test('Profile reference artwork is a real imported image; data and controls stay live', () => {
+test('The classic profile uses the shared runner for signed in and guest identities', () => {
   const source = read('src/screens/ProfileScreen.tsx');
   const styles = read('src/styles/profileY2k.css');
   const model = read('src/components/profile/RunnerHologramModel.tsx');
-  const image = readFileSync(new URL('../public/assets/runnit-reference-runner.webp', import.meta.url));
-  assert.equal(image.subarray(0,4).toString('ascii'),'RIFF');
-  assert.equal(image.subarray(8,12).toString('ascii'),'WEBP');
+  const hero = source.slice(source.indexOf('className="rp-holo-center rp-holo-center-static"'), source.indexOf('className="rp-scan-line"'));
+  assert.match(hero, /<Runner userId=\{user\?\.id\}/);
+  assert.doesNotMatch(hero, /<img|RunnerHologram|user \? <Runner/);
   assert.match(source, /rp-runner-reference-art/);
-  assert.match(source, /runnit-reference-runner\.webp/);
+  assert.doesNotMatch(source, /runnit-reference-runner\.webp/);
   assert.doesNotMatch(source, /runnerView/);
   assert.match(source, /rp-hub-runner-static/);
   assert.doesNotMatch(source, /<RunnerHologramModel/);
@@ -265,10 +265,10 @@ test('Fidelity tabs have real-content actions, avatar images, keyboard navigatio
   assert.match(screen, /<BottomNav \/>/);
 });
 
-test('Static original 2D runner is centered full-height at normal and small iPhone sizes', () => {
+test('Profile runner keeps both body frames centered on normal and small iPhone sizes', () => {
   const source = read('src/screens/ProfileScreen.tsx');
   const css = read('src/styles/profileHub.css');
-  assert.match(source, /src="\/assets\/runnit-reference-runner\.webp"/);
+  assert.match(source, /className=\{user \? 'rp-account-runner' : 'rp-runner-reference-art rp-runner-reference-art-static'\}/);
   assert.match(source, /rp-runner-reference-art-static/);
   assert.match(source, /rp-holo-stage-static/);
   assert.match(source, /rp-holo-center-static/);
@@ -315,5 +315,5 @@ test('official Zak and Zoe portraits are selectable and survive metadata decodin
   assert.equal(art.toString('ascii',0,4),'RIFF');
   assert.equal(art.toString('ascii',8,12),'WEBP');
  }
- assert.match(s,/src="\/assets\/runnit-reference-runner\.webp"/);
+ assert.match(s, /<Runner userId=\{user\?\.id\}/);
 });

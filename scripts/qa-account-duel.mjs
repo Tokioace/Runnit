@@ -4,7 +4,10 @@ import { duelComparison, formatRaceSeconds } from '../src/lib/raceTimeDisplay.ts
 import { decodeGhost } from '../src/lib/sprintGhost.ts'
 import { atTime } from '../src/street/geometry.ts'
 import { inboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
-import { teamLook } from '../src/street/motion/studio/teamLook.ts'
+import { parseLook,visorStyle } from '../src/street/motion/settings.ts'
+import { comicModel } from '../src/street/motion/studio/comicModel.ts'
+import { createHash } from 'node:crypto'
+import { teamLook,teamColors } from '../src/street/motion/studio/teamLook.ts'
 import assert from 'node:assert/strict'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { isDeepStrictEqual } from 'node:util'
@@ -27,9 +30,8 @@ const runnerKey=id=>'runnit:street:v1:'+JSON.stringify([id,'runner'])
 // Only fingerprints leave the page, including across the race navigation.
 function watchProfileUploads(){
   const gl=WebGL2RenderingContext.prototype
-  const buffer=gl.bufferData,tile=gl.texSubImage2D,draw=gl.drawElements
-  const vertices=new WeakMap(),indices=new WeakMap(),atlases=new WeakMap()
-  const dirty=new WeakSet()
+  const buffer=gl.bufferData,draw=gl.drawElements
+  const uploaded=new WeakMap()
   window.qaProfiles=new WeakMap()
   const subject=canvas=>canvas.matches('.kit-preview .kit-canvas,.st-replay-runner')
   async function hash(data){
@@ -38,61 +40,32 @@ function watchProfileUploads(){
   }
   gl.bufferData=function(target,data,...args){
     const result=buffer.call(this,target,data,...args)
-    if(!subject(this.canvas)||this.isContextLost()||this.getParameter(this.DRAW_FRAMEBUFFER_BINDING))return result
-    const vertex=target===this.ARRAY_BUFFER&&data instanceof Float32Array
-    const index=target===this.ELEMENT_ARRAY_BUFFER&&data instanceof Uint16Array
+    if(!subject(this.canvas)||this.isContextLost())return result
+    const vertex=target===this.ARRAY_BUFFER&&data instanceof Uint8Array
+    const index=target===this.ELEMENT_ARRAY_BUFFER&&data instanceof Uint32Array
     if(vertex||index){
       const binding=this.getParameter(vertex?this.ARRAY_BUFFER_BINDING:this.ELEMENT_ARRAY_BUFFER_BINDING)
-      const store=vertex?vertices:indices
-      // The WebGL2 overload can specify a source range in elements.
-      const offset=args[1]??0
-      const view=data.subarray(offset,args[2]?offset+args[2]:undefined)
-      store.set(binding,{length:view.length,hash:hash(view)})
-      dirty.add(this)
-    }
-    return result
-  }
-  gl.texSubImage2D=function(...args){
-    const result=tile.apply(this,args)
-    const source=args.at(-1)
-    if(subject(this.canvas)&&source instanceof HTMLCanvasElement&&source.width===512&&source.height===512&&
-        args[0]===this.TEXTURE_2D&&args[1]===0&&!this.isContextLost()){
-      const texture=this.getParameter(this.TEXTURE_BINDING_2D)
-      const atlas=atlases.get(texture)??{}
-      const pixels=source.getContext('2d').getImageData(0,0,512,512).data
-      const rgb=(x,y)=>Array.from(pixels.subarray((y*512+x)*4,(y*512+x)*4+3))
-      const eye=x=>{
-        let low=255,high=0
-        for(let y=232;y<272;y++)for(let i=x-20;i<x+24;i++){
-          const green=pixels[(y*512+i)*4+1]
-          low=Math.min(green,low)
-          high=Math.max(green,high)
-        }
-        return low<55&&high-low>90
-      }
-      const key=args[2]+','+args[3]
-      const sample=key==='0,0'?{skin:rgb(4,4),eyes:[eye(192),eye(320)]}:
-        key==='512,0'?[rgb(238,210),rgb(258,402)]:
-        key==='512,512'?{trim:rgb(10,406),shoe:rgb(126,394),legs:rgb(6,14)}:null
-      atlas[key]=hash(pixels).then(hash=>({hash,sample}))
-      atlases.set(texture,atlas)
-      dirty.add(this)
+      const start=args[1]??0
+      const view=data.subarray(start,args[2]?start+args[2]:undefined)
+      if(binding)uploaded.set(binding,hash(view))
     }
     return result
   }
   gl.drawElements=function(mode,count,type,offset){
     const result=draw.call(this,mode,count,type,offset)
-    if(!dirty.has(this)||mode!==this.TRIANGLES||type!==this.UNSIGNED_SHORT||offset||
-       this.isContextLost()||this.getParameter(this.DRAW_FRAMEBUFFER_BINDING))return result
-    const points=vertices.get(this.getVertexAttrib(0,this.VERTEX_ATTRIB_ARRAY_BUFFER_BINDING))
-    const faces=indices.get(this.getParameter(this.ELEMENT_ARRAY_BUFFER_BINDING))
-    const atlas=atlases.get(this.getParameter(this.TEXTURE_BINDING_2D))
-    if(!points||!faces||!atlas||count!==faces.length)return result
+    if(window.qaProfiles.has(this.canvas)||!subject(this.canvas)||mode!==this.TRIANGLES||type!==this.UNSIGNED_INT||
+        this.isContextLost()||this.getParameter(this.DRAW_FRAMEBUFFER_BINDING))return result
+    const points=uploaded.get(this.getVertexAttrib(0,this.VERTEX_ATTRIB_ARRAY_BUFFER_BINDING))
+    const faces=uploaded.get(this.getParameter(this.ELEMENT_ARRAY_BUFFER_BINDING))
     const stride=this.getVertexAttrib(0,this.VERTEX_ATTRIB_ARRAY_STRIDE)
-    const tiles=Object.entries(atlas).map(async([key,value])=>[key,await value])
-    window.qaProfiles.set(this.canvas,Promise.all([points.hash,faces.hash,Promise.all(tiles)])
-      .then(([vertices,indices,tiles])=>({vertices,indices,count,stride,floats:points.length,tiles:Object.fromEntries(tiles)})))
-    dirty.delete(this)
+    const program=this.getParameter(this.CURRENT_PROGRAM)
+    const value=name=>this.getUniform(program,this.getUniformLocation(program,name))
+    const model=value('model'),style=value('style')
+    const outfit=Array.from(value('outfit')),features=Array.from(value('features'))
+    const rgb=name=>Array.from(value(name+'Color'),x=>Math.round(x*255))
+    const colors=['accent','fabric','skin','hair'].map(rgb)
+    window.qaProfiles.set(this.canvas,Promise.all([points,faces]).then(([vertices,indices])=>
+      ({vertices,indices,count,offset,stride,model,style,outfit,features,colors})))
     return result
   }
 }
@@ -103,16 +76,15 @@ async function profileUpload(canvas,kit){
   await canvas.page().waitForFunction(el=>window.qaProfiles.has(el),node,{timeout:20000})
   const profile=await node.evaluate(el=>window.qaProfiles.get(el))
   await node.dispose()
-  assert.equal(profile.stride,12*Float32Array.BYTES_PER_ELEMENT)
-  assert.ok(profile.floats>0&&profile.floats%12===0&&profile.count>0&&profile.count%3===0)
-  assert.deepEqual(Object.keys(profile.tiles).sort(),['0,0','0,512','512,0','512,512'])
-  // Number 13 on the blue court shirt versus the Speed Suit centre,
-  // both pupils, the trouser colour and the actual shoe panel.
-  const court=kit.top===8
-  assert.deepEqual(profile.tiles['512,0'].sample,court?[[237,250,255],[32,110,218]]:[[6,18,40],[6,18,40]])
-  assert.deepEqual(profile.tiles['0,0'].sample,{skin:court?[59,33,31]:[223,147,93],eyes:[true,true]})
-  assert.deepEqual(profile.tiles['512,512'].sample,
-    {trim:court?[189,255,0]:[254,68,163],shoe:court?[32,110,218]:[148,171,198],legs:court?[12,21,48]:[227,239,252]})
+  const look=parseLook(kit)
+  const {model,accessory,top,legs,shoes,hair,face,build}=look
+  const bytes=await readFile(new URL('../public/street/athletes/'+(model?'zoe':'zak')+'-comic.bin',import.meta.url))
+  const mesh=comicModel(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),model)
+  const hash=data=>createHash('sha256').update(data).digest('hex')
+  const palette=teamColors(look)
+  const colors=['accent','fabric','skin','hair'].map(key=>Array.from(Buffer.from((palette[key]??'#000000').slice(1),'hex')))
+  assert.deepEqual(profile,{vertices:hash(mesh.vertices),indices:hash(mesh.indices),count:mesh.indices.length,
+    offset:0,stride:14,model,style:visorStyle(accessory),outfit:[top,legs,shoes,1],features:[hair,face,build,accessory],colors})
   return profile
 }
 
@@ -355,12 +327,12 @@ export async function inspectAccountReplay(page,ms,distance,capture,touch=false,
   assert.ok(split>0 && split<ms)
   assert.ok(Math.abs(Number(await lane(replay).inputValue())-distance/2)<.1)
   await replay.evaluate(el=>el.scrollIntoView({block:'center'}))
-  const profile='canvas.st-replay-runner[data-live=true][data-profile=true]'
+  const profile='canvas.st-replay-runner[data-live=true][data-team]'
   let reference=studio
   async function compare(view,mini=false){
     const upload=await profileUpload(view.locator(profile+(mini?'[data-mini]':'')),kit)
     reference??=upload
-    assert.deepEqual(upload,reference,'Profile geometry and atlas must match the complete Creator draw')
+    assert.deepEqual(upload,reference,'RCB2 geometry and appearance must match the complete Creator draw')
     await checkRunner(view)
   }
   if(replayKit&&kit)await compare(replay,true)
@@ -387,11 +359,14 @@ export async function inspectAccountReplay(page,ms,distance,capture,touch=false,
         [...el.children].every(layer=>layer.style.transform&&Number(layer.style.opacity)>0)))
     }
     if(width===390&&distance===60&&replayKit&&kit){
+      await theater.locator(profile).evaluate(canvas=>window.qaProfiles.delete(canvas))
       const paused=await observeStart(theater,'lead',true)
       assert.equal(paused.lead.elapsed,0)
       await compare(theater)
       await capture('start-replay-390')
+      await theater.locator(profile).evaluate(canvas=>window.qaProfiles.delete(canvas))
       await cuts(theater).nth(2).click()
+      await compare(theater)
       assert.equal(Number(await time(theater).inputValue()),split)
       await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
     }
@@ -1653,7 +1628,7 @@ async function exerciseDuels(browser,root,output) {
           // Inspect the unsaved Studio preview without changing the team
           // portrait cache used later by the two-lane comparison.
           await page.reload({waitUntil:'domcontentloaded'})
-          studio=await profileUpload(page.locator('.kit-preview canvas.kit-canvas:not([data-team])'),kit)
+          studio=await profileUpload(page.locator('.kit-preview canvas.kit-canvas[data-team="'+team+'"]'),kit)
           await capture('modular-creator')
           fitting=false
           probes=0

@@ -82,7 +82,7 @@ test('diagnostic and calibration routes load on demand without changing their ro
     ['/gps-field-test', 'GpsFieldTestScreen', false],
     ['/calibration', 'StrideCalibrationScreen', true],
     ['/fusion-lab', 'FusionLabScreen', false],
-    ['/sprint-lab', 'SprintArenaLabScreen', false],
+    ['/sprint-lab', 'SprintArenaLabScreen', true],
     ['/native-sensors', 'NativeSensorScreen', false],
   ];
   const routes = collectRoutes();
@@ -91,7 +91,8 @@ test('diagnostic and calibration routes load on demand without changing their ro
     assert.ok(!source.includes("import " + screen + " from"));
     const route = routes.find(r => r.get('path') === path);
     assert.ok(route, path);
-    const props = accountKey ? " key={raceSessionKey(auth.user)} auth={auth}" : "";
+    const props = !accountKey ? "" : " key={raceSessionKey(auth.user)} " +
+      (path === '/sprint-lab' ? "userId={auth.user?.id}" : "auth={auth}");
     assert.equal(route.get('element'), "{<" + screen + props + " />}");
   }
   assert.match(source, /isNativeAuthRuntime\(\) && <Route path="\/native-sensors"/);

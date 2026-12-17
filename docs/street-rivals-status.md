@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V409 · Persönlicher Runner in der Stadionkamera · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V410 · Die neuen Körper für alle Outfits · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V409
+## Aktueller Prüfstand V410
+
+Die [Körperwahl im Profil](street-studio.md#v410) gilt auch für individuelle Kleidung. V408 und V409 konnten denselben alten Körper an mehreren Stellen zeigen. Der [Vergleich](street-qa.md#v410) muss deshalb zusätzlich die tatsächlich gezeichneten Modelldaten verifizieren.
+
+Alle sechs ausgeführten Prüfungen von [V409](https://github.com/Tokioace/Runnit/commit/5cf356a1c292d2b33897eae0a81d7bbb4b04acce) einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/50176863591) bestanden. Die [iOS-Vorbereitung](https://github.com/Tokioace/Runnit/actions/runs/50176863725) erzeugte die Eingaben für 1.1 (1190). Zwei CodeQL-Hinweise zu Leerzeichen und automatischer Semikolonsetzung wurden in V410 bearbeitet. Kein Upload und keine Änderung an der Beta-Datenbank.
+
+## V409
 
 [Einheitliche Modellwahl](street-qa.md#v409) für Vorschaubilder und Stadion einschließlich der 3D-Einstellung im bisherigen Vorspann. Die redaktionellen Bilder von Zak und Zoe bleiben erhalten. Kein neuer Film. Keine neue Speicherung oder Änderung an Rennwerten.
 

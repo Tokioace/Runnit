@@ -101,7 +101,7 @@ test('sprint page and model are separate from GPS, live sensors, Supabase and ra
   assert.match(screen, /demoRaceSnapshot/);
   assert.match(screen, /countdownNumber/);
   assert.match(screen, /Gegner/);
-  assert.match(app, /<Route path="\/sprint-lab" element=\{<SprintArenaLabScreen \/>\}/);
+  assert.match(app, /<Route path="\/sprint-lab" element=\{<SprintArenaLabScreen key=\{raceSessionKey\(auth\.user\)\} userId=\{auth\.user\?\.id\} \/>\}/);
   assert.match(profile, /to="\/sprint-lab"/);
   for (const prohibited of ['navigator.geolocation', 'devicemotion', 'supabase.auth',
     'supabase.from(', 'submitDuelResult(', 'saveRaceResult(', 'createDuel(']) {

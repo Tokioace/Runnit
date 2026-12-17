@@ -8,6 +8,7 @@ layout(location=4) in float design;
 uniform float style;
 uniform vec3 accentColor;
 uniform vec3 fabricColor;
+uniform highp vec4 outfit;
 uniform vec3 skinColor;
 uniform vec3 hairColor;
 uniform float model;
@@ -25,6 +26,8 @@ out vec3 eye;
 out vec3 base;
 out vec3 local;
 flat out int tag;
+flat out int shoePart;
+// IDENTITY_VERTEX
 #ifdef TEAM_REPLAY
 layout(location=5) in vec3 joints;
 layout(location=6) in vec3 supportOffset;
@@ -35,8 +38,9 @@ uniform float grip;
 uniform vec4 bones[50];
 void pose(inout vec3 p,inout vec3 normal){
   int i=2*int(joints.x),j=2*int(joints.y);
-  vec4 a=bones[i],b=bones[j];
   float t=joints.z/255.;
+  // IDENTITY_POSE
+  vec4 a=bones[i],b=bones[j];
   float u=dot(a,b)<0.?-t:t;
   vec4 q=a*(1.-t)+b*u;
   vec4 d=bones[i+1]*(1.-t)+bones[j+1]*u;
@@ -54,6 +58,9 @@ void main(){
     return;
   }
   local=point/14500.;
+  // The shoe panels are separate painted triangles. Retain their material
+  // before applying the team palette, including the matching heel and lace.
+  shoePart=outfit.w>0. && tag==3 ? int(rgb.r*255.+.5) : -1;
   if(tag==10){
     float lid=clamp(1.-pow(abs(abs(local.x)-.034)*61.,2.),0.,1.);
     local.y-=.0108*lid*closing;
@@ -61,6 +68,7 @@ void main(){
   }
   vec3 p=local;
   n=norm;
+  // APPLY_IDENTITY
 #ifdef TEAM_REPLAY
   // Release the pads into a relaxed, open hand. These independent
   // corrections share the forearm frame and never move the arm itself.
@@ -99,6 +107,7 @@ void main(){
     vec3 silver=mix(vec3(1.),vec3(.79,1.,1.13),smoothstep(.72,.90,hairColor.b));
     base=hairColor*silver*mix(.45,1.12,strand)+vec3(.085,.055,.045)*strand;
   }
+  // IDENTITY_COLOR
   // An unset uniform leaves inspection mode in its original colours.
   // Change jersey, shorts and shoe trim without recolouring the lenses.
   if((tag==2||tag==3)&&max(accentColor.r,accentColor.g)>0.){

@@ -517,3 +517,9 @@ In der regulären 1v1-Warteansicht dasselbe gespeicherte Porträt wie im Ergebni
 Die Darstellung aus V406 enthielt trotz gleicher Kleidungswahl noch zwei abweichende Körper. Die modulare Wiederholung verwendet jetzt die vollständige Geometrie aus dem Creator mit demselben angepassten Kopf, denselben Texturen und demselben Materialshader. Die Bindung an die Sprintbewegung erfolgt über zusätzliche Gelenkgewichte. Die Handschuhe bewegen sich als Einheit. Die Teammodelle verwenden weiterhin ihre gemeinsamen Originaldaten. Es gibt im Replay keinen Wechsel auf die frühere Zeichnung.
 
 [Prüfablauf für Creator und Replay](street-qa.md#v408). Die 1.008 lokal verglichenen Kombinationen umfassen beide Modelle, neun Oberteile, acht Hosen und sieben Schuhe. Das ist ein Geometrievergleich vor der Bewegung. Die Pose im Sprint und die Kamerawirkung erfordern gerenderte Ansichten.
+
+## V410
+
+Die zwölf Felder des gespeicherten Looks bleiben erhalten. Allein das Feld `model` wählt über `profileBody` die RCB2-Datei für Zak oder Zoe aus. `teamModel` erkennt nur die Originalausstattung für die Farbgebung. Auch mit Court Jersey und Speed Suit übernimmt der Creator dieselben Körperdaten wie Profil, Stadion, Ghost und Replay. Die zweite Bahn zeigt nur einen freigegebenen Rivalen oder eine neutrale Positionsmarke. Ein Grafikfehler darf keine andere Person zeigen.
+
+Die Formänderungen für Gesicht, Haare, Körper und Extras entstehen im gemeinsamen Vertex-Shader. Die 9 Oberteile, 8 Hosen und 7 Paar Schuhe verwenden die vorhandenen Oberflächen. Weite Stoffteile und Kapuzen haben keine eigenständige Geometrie. Alte lokale Bilder ohne `rig: "rcb2"` werden übergangen. Vorschaubilder lassen sich aus den Einstellungen neu zeichnen, ohne das Konto oder dessen Werte zu überschreiben. Reine Bildfelder können bis zur nächsten Aufnahme leer bleiben.

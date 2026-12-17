@@ -24,8 +24,10 @@ try{
   const save=async()=>{
     await click('Look speichern')
     await page.getByText('Auf diesem Gerät gespeichert.',{exact:true}).waitFor()
-    return page.evaluate(()=>['runner','runnerArt'].map(field=>
+    const pair=await page.evaluate(()=>['runner','runnerArt'].map(field=>
       JSON.parse(localStorage.getItem('runnit:street:v1:'+JSON.stringify([null,field])))))
+    assert.equal(pair[1]?.rig,'rcb2')
+    return pair
   }
   const shot=async label=>{
     await page.evaluate(()=>document.fonts.ready)
@@ -41,11 +43,14 @@ try{
     await page.goto('/runner')
     await page.locator('.kit-spin').waitFor()
     await click(model)
+    const team=model==='Frau'?'Zoe':'Zak'
+    const canvas=preview.locator('.kit-canvas[data-team="'+team+'"]')
+    await canvas.waitFor()
     await click('Extras')
     await click(extra)
     await click('Gesicht')
     await click(width===390?'Schmal':'Markant')
-    await preview.locator('.kit-canvas').waitFor({state:'visible'})
+    await canvas.waitFor()
     assert.equal(await toggle.getAttribute('aria-pressed'),'false')
     assert.equal(await preview.getAttribute('data-uncovered'),'true')
     await shot('face-'+width)
@@ -84,7 +89,7 @@ try{
   await page.locator('.kit-spin').waitFor()
   await click('Frau')
   await click('Gesicht')
-  await preview.locator('.kit-canvas').waitFor({state:'visible'})
+  await preview.locator('.kit-canvas[data-team=Zoe]').waitFor()
   await page.locator('.kit-canvas').evaluate(el=>el.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext())
   const failed=preview.locator('.kit-render-status[data-failed]')
   await failed.waitFor()
@@ -95,7 +100,7 @@ try{
   assert.equal(await preview.getAttribute('data-uncovered'),null)
   assert.ok(await failed.isVisible())
   await click('3D erneut laden')
-  await preview.locator('.kit-canvas').waitFor({state:'visible'})
+  await preview.locator('.kit-canvas[data-team=Zoe]').waitFor()
   assert.equal(await failed.count(),0)
   assert.equal(await toggle.getAttribute('aria-pressed'),'true')
   await shot('restored-with-glasses')
@@ -109,6 +114,7 @@ try{
       await page.goto('/runner')
       await page.locator('.kit-spin').waitFor()
       await click(model)
+      await preview.locator('.kit-canvas[data-team="'+(model==='Frau'?'Zoe':'Zak')+'"]').waitFor()
       await click('Extras')
       await click('Visier')
       await click('Gesicht')

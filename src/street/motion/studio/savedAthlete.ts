@@ -1,15 +1,8 @@
-import {teamModel,type Look} from '../settings'
-import type {TrackAthlete} from './teamStadium'
+import {profileBody,type Look} from '../settings'
+import {openTrackAthlete} from './teamStadium'
 
-// Both the existing film stage and the race camera draw in track space.
-// Select the exact same renderer as the Creator, including custom colours.
-export async function openSavedAthlete(canvas:HTMLCanvasElement,look:Look,request:AbortController):Promise<TrackAthlete|undefined>{
-  const id=teamModel(look)
-  if(id===undefined){
-    const {openProfileAthlete}=await import('./profileStadium')
-    if(!request.signal.aborted)return openProfileAthlete(canvas,look,request)
-  }else{
-    const {openTrackAthlete}=await import('./teamStadium')
-    if(!request.signal.aborted)return openTrackAthlete(canvas,look,id,request.signal)
-  }
+// Only the saved body selection can change the athlete. Garments,
+// accessories and palettes are part of the same fitted draw.
+export function openSavedAthlete(canvas:HTMLCanvasElement,look:Look,request:AbortController){
+  return openTrackAthlete(canvas,look,profileBody(look),request.signal)
 }

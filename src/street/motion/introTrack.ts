@@ -1655,7 +1655,7 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false,opponen
     const walk=shot===6, finish=shot===5;
     for(let i=0;i<3;i++){
       // Keep the unused lane (including its projected shadow) off the track.
-      const lead=preview?[-5000,0,leadX][i]:undefined;
+      const lead=preview?[-5000,0,leadX][i]:film&&i!==1?-5000:undefined;
       const laneTime=preview&&i===2?preview.rivalElapsed:t
       phases[i]=pose(joints,twist,i,laneTime,shot,lead);
     }

@@ -1,3 +1,4 @@
+import {hideShield} from './comicModel';
 import {visorStyle,type Look} from '../settings';
 import {athleteDevice} from './athleteDevice';
 import {bindTeam} from './teamReplay';
@@ -17,7 +18,7 @@ export async function openTrackAthlete(canvas:HTMLCanvasElement,look:Look,id:0|1
   const lens=gl.getUniformLocation(program,'trackLens');
   const mirror=gl.getUniformLocation(program,'mirror');
   const style=visorStyle(look.accessory);
-  const skip=firstIndex(style<0,look.accessory);
+  const skip=firstIndex(hideShield(id,look.accessory),look.accessory);
   const body=firstIndex(true,1);
   const ghost=gl.getUniformLocation(program,'ghost');
   const poses=[new Float32Array(teamPaletteSize),new Float32Array(teamPaletteSize)];

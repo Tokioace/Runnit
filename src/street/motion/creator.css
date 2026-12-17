@@ -727,3 +727,6 @@
 .kit-recover h1 {margin:0;font:italic 900 1.4rem var(--aero-font);text-transform:uppercase}
 .kit-recover p {margin:0;line-height:1.42}
 .kit-recover :is(button,a) {min-height:48px;display:flex;align-items:center;justify-content:center}
+
+.kit-index {font:italic 900 .9rem var(--aero-font);color:#c8f5ff}
+.kit-sets button>svg {position:absolute;filter:drop-shadow(0 1px 2px #011534)}

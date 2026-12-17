@@ -23,7 +23,7 @@ await page.addInitScript(()=>{
   const gl=WebGL2RenderingContext.prototype
   const upload=gl.bufferData
   gl.bufferData=function(...args){
-    if(this.canvas.closest('.demo-pacer')&&args[0]===this.ELEMENT_ARRAY_BUFFER&&args[1] instanceof Uint32Array)window.kitUploads++
+    if(this.canvas.closest('.demo-pacer') && args[0]===this.ELEMENT_ARRAY_BUFFER && args[1] instanceof Uint32Array)window.kitUploads++
     return upload.apply(this,args)
   }
   for(const key of ['getCurrentPosition','watchPosition'])navigator.geolocation[key]=()=>{window.reads++}

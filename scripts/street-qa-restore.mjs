@@ -38,7 +38,10 @@ try {
     window.count=0
     const draw=WebGL2RenderingContext.prototype.drawElements
     WebGL2RenderingContext.prototype.drawElements=function(...args){
-      if(this.canvas.classList?.contains('kit-canvas'))window.count++
+      if(this.canvas.classList?.contains('kit-canvas')&&!this.getParameter(this.FRAMEBUFFER_BINDING)){
+        if(args[2]!==this.UNSIGNED_INT)throw Error('Expected full RCB2 index buffer')
+        window.count++
+      }
       return draw.apply(this,args)
     }
   })
@@ -50,11 +53,12 @@ try {
   }
 
   await tap('Frau')
-  // The default team rig has its own camera and recovery test. Exercise
-  // the modular renderer whose camera uniform is observed above.
+  // Clothing edits and recovery must stay on the same RCB2 athlete.
+  const zoe=page.locator('.kit-canvas[data-team=Zoe]')
+  await zoe.waitFor()
   await tap('Oberteil')
   await tap('Track Jacket')
-  await page.locator('.kit-canvas:not([data-team])').waitFor({state:'visible'})
+  await zoe.waitFor()
   const spin=page.locator('.kit-spin')
   await spin.tap()
   await spin.tap()
@@ -62,9 +66,10 @@ try {
   const angle=await page.evaluate(()=>window.angle)
   await capture('rotated')
   async function lose(){
-    await page.locator('.kit-canvas').evaluate(canvas=>{
+    await zoe.evaluate(canvas=>{
       window.extension=canvas.getContext('webgl2').getExtension('WEBGL_lose_context')
       window.angle=null
+      window.count=0
       window.extension.loseContext()
     })
     await page.locator('.kit-preview .kit-render-status[data-failed]').waitFor()
@@ -74,7 +79,8 @@ try {
     await page.evaluate(()=>window.extension.restoreContext())
     await spin.waitFor()
     assert.equal(await page.locator('.kit-render-status').count(),0)
-    await page.waitForFunction(()=>window.angle!=null)
+    await zoe.waitFor()
+    await page.waitForFunction(()=>window.angle!=null&&window.count>0)
   }
   await lose()
   await capture('fallback')

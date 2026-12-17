@@ -5,7 +5,7 @@ import { type CSSProperties, type MouseEvent, useEffect, useLayoutEffect, useRef
 import { ArrowLeft, Columns2, Sparkles, Cloud, GraduationCap, X, Check, ChevronLeft, ChevronRight, Glasses, Palette, PersonStanding, Scissors,
   Rotate3D, Shirt, Shuffle, Smile, Undo2, Hand, ZoomIn, ZoomOut, type LucideIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { catalogueKey, choices, profileLook, teamLook, hasVisor, parseLook, saveLook, switchModel, type Identity, type Look } from './settings';
+import { choices, profileLook, teamLook, hasVisor, parseLook, saveLook, switchModel, type Identity, type Look } from './settings';
 import {type Frame} from './Runner';
 import './motion.css';
 import './creator.css';
@@ -261,7 +261,7 @@ function Editor({ userId, service, initial }: Props & {initial:Look}) {
         {fitting&&<div className="kit-sets" role="group" aria-label="Outfits">
           {collection.map(({name,outfit:set},id)=><button key={name} aria-label={name} aria-pressed={!comparing&&fitting.index===id}
             style={{'--cloth':choices.fabric[set.fabric],'--trim':choices.accent[set.accent]} as CSSProperties}
-            onClick={()=>outfit(id)}><img alt="" src={`/street/kit/set-${set.top}.webp`}/><span aria-hidden>{'0'+(id+1)}</span></button>)}
+            onClick={()=>outfit(id)}><Shirt aria-hidden size={30} fill={choices.fabric[set.fabric]} color={choices.accent[set.accent]}/><span aria-hidden>{'0'+(id+1)}</span></button>)}
         </div>}
         <div ref={categories} className="kit-options" role="group" aria-label="Kategorien">
           {sections.map(({title,icon:Icon,fields})=><button key={title} aria-pressed={fields.includes(field)}
@@ -294,7 +294,7 @@ function Editor({ userId, service, initial }: Props & {initial:Look}) {
               return <button key={value} aria-pressed={active} onClick={()=>pick(i)}
                 className={swatch?'kit-colour':field==='face'?'kit-piece kit-face':'kit-piece'} aria-label={swatch?.[i]??value}>
                 {swatch?<span aria-hidden style={{backgroundColor:value}}/>:
-                  <span aria-hidden><img src={samples[i]??`/street/kit/${catalogueKey(field,i,look.model)}.webp`} alt=""/>
+                  <span aria-hidden>{samples[i]?<img src={samples[i]} alt=""/>:<i className="kit-index">{String(i+1).padStart(2,'0')}</i>}
                     {field==='face'&&<b>{value}</b>}</span>}
                 {active&&<Check size={16} aria-hidden/>}
               </button>;

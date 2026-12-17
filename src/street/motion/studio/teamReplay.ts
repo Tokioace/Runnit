@@ -1,3 +1,4 @@
+import {hideShield} from './comicModel';
 import type {PairAssets} from './athleteSource';
 import zak from './zak-support.bin?url&inline';
 import zoe from './zoe-support.bin?url&inline';
@@ -18,7 +19,7 @@ export async function openTeamReplay(canvas:HTMLCanvasElement,look:Look,id:0|1,s
   const {gl,dispose,indexCount,firstIndex,camera,target,bones}=device;
   if(signal.aborted||!bones){dispose();return;}
   const style=visorStyle(look.accessory);
-  const skip=firstIndex(style<0,look.accessory);
+  const skip=firstIndex(hideShield(id,look.accessory),look.accessory);
   gl.uniform1f(device.design,Math.max(0,style));
   const palette=new Float32Array(teamPaletteSize);
   device.palette(look);

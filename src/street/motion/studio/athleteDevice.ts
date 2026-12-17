@@ -1,5 +1,6 @@
-import type {Look} from '../settings';
-import {teamColors} from './teamLook';
+import {profileBody,type Look} from '../settings';
+import {identityVertex} from './identity.ts';
+import {teamModel,teamColors} from './teamLook';
 import {athleteSource,type PairAssets} from './athleteSource';
 import vertex from './comic.vert?raw';
 import fragment from './comic.frag?raw';
@@ -51,7 +52,8 @@ export async function athleteDevice(canvas:HTMLCanvasElement,id:0|1,signal:Abort
   if(!program||!points||!triangles||(weights&&!joints)||(stadium&&(!vao||!track))){dispose();return;}
   try{
     if(vao)gl.bindVertexArray(vao);
-    const sourceCode=weights?vertex.replace('#version 300 es','#version 300 es\n#define TEAM_REPLAY'):vertex;
+    const body=identityVertex(vertex);
+    const sourceCode=weights?body.replace('#version 300 es','#version 300 es\n#define TEAM_REPLAY'):body;
     for(const [type,source] of [[gl.VERTEX_SHADER,sourceCode],[gl.FRAGMENT_SHADER,fragment]] as const){
       const shader=gl.createShader(type);
       if(!shader)throw Error('Missing shader');
@@ -97,7 +99,17 @@ export async function athleteDevice(canvas:HTMLCanvasElement,id:0|1,signal:Abort
       const value=hex?Number.parseInt(hex.slice(1),16):0;
       gl.uniform3f(location,(value>>16)/255,((value>>8)&255)/255,(value&255)/255);
     }
+    const outfit=gl.getUniformLocation(program,'outfit');
+    const features=gl.getUniformLocation(program,'features');
     function palette(look?:Look){
+      if(look){
+        if(profileBody(look)!==id)throw Error('Wrong athlete for the active profile');
+        gl.uniform4f(outfit,look.top,look.legs,look.shoes,teamModel(look)===undefined?1:0);
+        gl.uniform4f(features,look.hair,look.face,look.build,look.accessory);
+      }else{
+        gl.uniform4f(outfit,2,3,0,0);
+        gl.uniform4f(features,id?5:0,id,1,0);
+      }
       const colors=look&&teamColors(look);
       color(accent,colors?.accent);
       color(fabric,colors?.fabric);

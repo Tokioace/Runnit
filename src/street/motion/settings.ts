@@ -37,11 +37,18 @@ export function teamLook(id:0|1, hidden:boolean,style=0):Look{
   };
 }
 
+// The profile selects the rig. Clothing never selects a second body.
+export function profileBody(look:Look):0|1{
+  return look.model===1?1:0;
+}
+
+// This predicate recognises the original kit for authored colours and
+// exact catalogues. It is deliberately not a renderer switch.
 export function teamModel(look:Look):0|1|undefined{
   const id=look.model;
   if(id!==0&&id!==1)return;
   const preset=teamLook(id,look.accessory!==0);
-  // The cut determines the rig. All four palettes are independent.
+  // Recognise the original cut independently of the four palettes.
   for(const key of Object.keys(preset) as (keyof Look)[]){
     if(key==='accessory'&&(look.accessory===1||hasVisor(look.accessory)))continue;
     if(key==='accent'||key==='fabric'||key==='skin'||key==='tint'){
@@ -189,7 +196,7 @@ export function rememberLookArt(userId:string|undefined,look:Look,fitted:boolean
     }catch{ /* A broken cache can be replaced. */ }
   }
   const images=capture();
-  if(complete(images))writePref(userId,'runnerArt',JSON.stringify({...images,look}));
+  if(complete(images))writePref(userId,'runnerArt',JSON.stringify({...images,look,...fitted?{rig:'rcb2'}:{}}));
 }
 
 export function shouldPlayIntro() {

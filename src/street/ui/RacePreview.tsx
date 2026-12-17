@@ -6,7 +6,7 @@ import { startCall, announce } from '../motion/announcer'
 import { requestedSprint } from '../../lib/sprintDistance'
 import type { Point } from '../geometry'
 import type { TrackAthlete } from '../motion/studio/teamStadium'
-import { profileLook, matchesArt, teamModel, type Look } from '../motion/settings'
+import { profileLook, matchesArt, type Look } from '../motion/settings'
 import { openTrack } from '../motion/introTrack'
 import Runner from '../motion/Runner'
 import ReplayRunner from '../motion/ReplayRunner'
@@ -103,7 +103,6 @@ function Pacer({userId,opponent,...frame}:DemoFrame & {userId?:string,opponent?:
       request?.abort()
       athlete.current?.close()
       athlete.current=undefined
-      delete node.dataset.profile
       delete node.dataset.team
       delete node.dataset.live
       track.current?.close()
@@ -125,11 +124,7 @@ function Pacer({userId,opponent,...frame}:DemoFrame & {userId?:string,opponent?:
         if(signal.aborted){runner.close();return}
         athlete.current=runner
         activate()
-        const id=teamModel(look)
-        if(runner.live){
-          if(id===undefined)node.dataset.profile='true'
-          else node.dataset.team=id?'Zoe':'Zak'
-        }
+        if(runner.live)node.dataset.team=look.model===1?'Zoe':'Zak'
       }catch{
         if(!signal.aborted){close();fallback()}
       }

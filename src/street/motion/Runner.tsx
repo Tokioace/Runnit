@@ -32,7 +32,7 @@ export default function Runner({ userId, imageOnly, look, portrait, head, classN
       const stored=readPref(userId,'runner');
       if(stored)try{
         const art=JSON.parse(readPref(userId,'runnerArt') || 'null');
-        if(matchesArt(kit,art?.look,stored)&&isRunnerImage(art[camera])){
+        if(art?.rig==='rcb2'&&matchesArt(kit,art.look,stored)&&isRunnerImage(art[camera])){
           const width=camera==='body'?176:160, height=camera==='body'?376:160;
           return {viewport:'0 0 '+width+' '+height, width,height,src:art[camera]};
         }

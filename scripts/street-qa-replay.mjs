@@ -11,7 +11,6 @@ const {chromium}=await import(process.env.STREET_QA_PLAYWRIGHT??'playwright')
 const gpu=process.env.STREET_QA_REPLAY_GL==='1'
 const extra=process.env.STREET_QA_REPLAY_ACCESSORY
 const team=extra||process.env.STREET_QA_REPLAY_KIT==='1'?'Zoe':'Zak'
-const modular=['Stirnband','Headset','Pulse Shades'].includes(extra)
 const sheet=!extra||extra==='Visier'
 const browser=await chromium.launch({executablePath:process.env.STREET_QA_BROWSER,args:gpu?['--enable-unsafe-swiftshader']:[]})
 const page=await browser.newPage({baseURL:origin,viewport:{width:390,height:844},reducedMotion:'reduce',
@@ -71,7 +70,7 @@ async function runner(root,failed=false){
   const useSheet=mini&&sheet
   const marker=failed||(!useSheet&&!gpu)
   await root.locator('.st-lane').scrollIntoViewIfNeeded()
-  const match=modular?'[data-profile=true]:not([data-team])':'[data-team="'+team+'"]:not([data-profile])'
+  const match='[data-team="'+team+'"]:not([data-profile])'
   const target=marker?'.st-profile-marker':useSheet?'.st-compact-runner img[data-ready]':
     'canvas.st-replay-runner[data-live=true]'+match+(mini?'[data-mini]':':not([data-mini])')
   const selected=root.locator(target)
@@ -83,7 +82,7 @@ async function runner(root,failed=false){
   if(!marker&&useSheet){
     assert.equal(await selected.getAttribute('src'),'/street/replay/'+team.toLowerCase()+'-0.webp')
   }else if(!marker){
-    assert.equal(await selected.evaluate(node=>node.drawType),modular?'profile':'team')
+    assert.equal(await selected.evaluate(node=>node.drawType),'team')
     assert.equal(await selected.evaluate(node=>node.width),mini?192:448)
   }
 }

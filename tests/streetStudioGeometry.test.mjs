@@ -3,7 +3,7 @@ import {athleteModel,headModel} from '../src/street/motion/studio/athleteModel.t
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import test from 'node:test';
-import { coachLooks,initialLook } from '../src/street/motion/settings.ts';
+import { choices,coachLooks,initialLook } from '../src/street/motion/settings.ts';
 import { tiles } from '../src/street/motion/studio/garments.ts';
 import { teamLook } from '../src/street/motion/studio/teamLook.ts';
 import { fitBody } from '../src/street/motion/studio/fitBody.ts';
@@ -29,18 +29,18 @@ const { renderer,frameFor,turningLens,studioAngle,welcomeTilt }=await import(new
 const { palette, poseStudy, relaxedArm, tailor }=await import(new URL('mesh.ts',studio));
 hooks.deregister();
 
-test('portrait thumbnails distinguish neck builds and reuse the same cut after a fabric change',()=>{
+test('portrait thumbnails distinguish neck builds and visible shoulder fabric',()=>{
   for(const look of [coachLooks.Zak,coachLooks.Zoe]){
     for(const field of ['face','hair','accessory']){
       const key=next=>photoKey(field,next,look[field]);
       const keys=[0,1,2].map(build=>key({...look,build}));
       assert.equal(new Set(keys).size,3,field);
-      assert.equal(key({...look,fabric:look.fabric===0?1:0}),key(look));
+      assert.notEqual(key({...look,fabric:look.fabric===0?1:0}),key(look));
     }
   }
 });
 
-test('team portrait tiles never reuse a modular head or a stale palette',()=>{
+test('team portrait tiles never reuse a stale garment or palette',()=>{
   for(const model of [0,1]){
     const team=teamLook(model,false);
     for(const field of ['face','hair','accessory']){
@@ -51,6 +51,24 @@ test('team portrait tiles never reuse a modular head or a stale palette',()=>{
       assert.notEqual(key(team),key({...team,top:3}));
       if(field==='accessory'||field==='face')assert.equal(key(team),key({...team,accessory:1}));
       else assert.notEqual(key(team),key({...team,accessory:1}));
+    }
+  }
+});
+
+test('both athletes cache the six catalogue categories by the exact candidate outfit',()=>{
+  const all=new Set();
+  for(const look of [teamLook(0,false),teamLook(1,false)]){
+    for(const field of ['face','hair','accessory','top','legs','shoes']){
+      for(const index of choices[field].keys()){
+        const key=photoKey(field,look,index);
+        assert.equal(all.has(key),false,field+' '+index);
+        all.add(key);
+        for(const part of Object.keys(choices)){
+          const next={...look,[part]:(look[part]+1)%choices[part].length};
+          const overridden=part===field||(field==='face'&&part==='accessory');
+          assert.equal(photoKey(field,next,index)===key,overridden,field+' '+part);
+        }
+      }
     }
   }
 });

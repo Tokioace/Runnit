@@ -366,7 +366,7 @@ export default function App() {
           {isNativeAuthRuntime() && <Route path="/native-sensors" element={<NativeSensorScreen />} />}
           <Route path="/calibration" element={<StrideCalibrationScreen key={raceSessionKey(auth.user)} auth={auth} />} />
           <Route path="/fusion-lab" element={<FusionLabScreen />} />
-          <Route path="/sprint-lab" element={<SprintArenaLabScreen />} />
+          <Route path="/sprint-lab" element={<SprintArenaLabScreen key={raceSessionKey(auth.user)} userId={auth.user?.id} />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>
