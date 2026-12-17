@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V348 · Ghost vor der Startfreigabe · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V349 · Antritt im Sprint-Replay · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V348
+## Aktueller Prüfstand V349
+
+[Gleichmäßiger Antritt](street-studio.md#v349--gleichmäßiger-antritt-im-sprint-replay). Beide Modelle durchlaufen die ersten geeigneten Messpunkte mit stetiger Bewegung. Die Änderung wirkt ausschließlich auf die Darstellung im Replay. 2.385 lokale Tests in 394 Dateien, 46 iOS-Projektprüfungen, zehn paketierte API-Tests im Prozess, TypeScript und beide Web-Builds bestanden. Als Nächstes [Bestzeit im Ghost-Lauf](street-qa.md#v349--bestzeit-beim-ghost-lauf) in Chromium prüfen. Reale Startmessung und signierte Freigabe bleiben offen.
+
+### V348
+
+Alle sechs GitHub-Prüfungen bei `46dfe739` einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/50001824291) bestanden. [Start mit und ohne Spur](review/v348-ghost.webp). In der Ansicht ohne gespeicherten Ghost bleibt GPS inaktiv. Die Haupttaste führt zum Solo-Lauf.
 
 [Ghost vor der Startfreigabe](street-qa.md#v348--ghost-vor-der-startfreigabe). Die Vorbereitung prüft vor dem GPS-Start und dem Countdown, ob die gewählte Spur noch verfügbar und unverändert ist. Vom Countdown bis zum Ergebnis bleibt derselbe Gegner erhalten. 2.381 lokale Tests in 394 Dateien, 46 iOS-Projektprüfungen, zehn paketierte API-Tests im Prozess, TypeScript und beide Web-Builds bestanden. Die Geräteprüfung und die signierte Freigabe bleiben offen.
 

@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V348
+Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V349
 
 ## Jetzt einsteigen
 
@@ -16,6 +16,7 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritte. Die [Entwicklung V173 bis V259](docs/archive/agents-v173-v259.md) enthält die bisherigen Entscheidungen, Risiken und Nachweise. Die darin benannten Abnahmen gelten fort, soweit sie nicht inzwischen belegt oder durch eine neuere Entscheidung ersetzt sind.
 
+- V349 [Gleichmäßiger Antritt](docs/street-studio.md#v349--gleichmäßiger-antritt-im-sprint-replay). In Chromium den ersten Schritt und die [Bestzeit im Ghost-Lauf](docs/street-qa.md#v349--bestzeit-beim-ghost-lauf) prüfen. V348 `46dfe739` mit sechs erfolgreichen Prüfungen einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/50001824291). [Start mit und ohne Spur](docs/review/v348-ghost.webp).
 - V348 [Ghost vor der Startfreigabe](docs/street-qa.md#v348--ghost-vor-der-startfreigabe). In Chromium die Vorbereitung mit und ohne gespeicherte Spur prüfen. V347 `75d4e8a9` mit sechs erfolgreichen Prüfungen einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49999351172). [Vergleich](docs/review/v347-restart.webp) nach simuliertem Neustart.
 - V347 [Ghost nach Neustart und App-Wechsel](docs/street-qa.md#v347--ghost-nach-neustart-und-app-wechsel). In Chromium das Sprintmenü mit lokalem Ghost nach dem simulierten Upgrade mit V346 vergleichen. Die 100-m-Rückkehr mit pausierter Uhr und geladenem Modell prüfen. V346 `440cc049` mit sechs erfolgreichen Prüfungen einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49997113598) und ohne offene Review-Kommentare. Die Unterbrechung in WKWebView bleibt auf dem iPhone zu prüfen.
 - V346 [Integrität der lokalen Testergebnisse](docs/street-qa.md#v346--integrität-der-lokalen-testergebnisse). GitHub-Prüfungen und CodeQL-Kommentare des neuen Stands abgleichen. V345 `d233d182` mit sechs erfolgreichen Prüfungen einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49995935131). [Erste Flugphase und Vierteltempo](docs/review/v345-browser.webp) im gespeicherten Ghost mit V344 verglichen. Reale iPhones, VoiceOver und signierte Abnahme bleiben offen.

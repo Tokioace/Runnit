@@ -86,3 +86,61 @@ for(const [id,name] of ['Zak','Zoe'].entries()){
     assert.deepEqual(eased.last,linear.last)
   })
 }
+
+test('the first steps share a speed across fixes and scrub back to the same trace',()=>{
+  const points=trace([0,0],[250,0],[750,.71],[1250,2.57],[1750,5.24],[2250,8.51],[2750,12.19],[13000,100])
+  const launch=replayLaunch(points)
+  const meters=t=>launch.metersAt(t)??atTime(points,t)
+  for(const {ms,m} of points){
+    assert.equal(launch.metersAt(ms),undefined)
+    assert.equal(launch.timeAt(m),undefined)
+  }
+  for(const ms of [750,1250,1750]){
+    const before=meters(ms)-meters(ms-1)
+    const after=meters(ms+1)-meters(ms)
+    assert.ok(Math.abs(after-before)<.00001)
+  }
+  assert.ok(Math.abs(1000*(meters(751)-meters(749))/2-2.57)<.01)
+  for(let t=251;t<2250;t++){
+    const m=meters(t)
+    assert.ok(m>meters(t-1))
+    assert.equal(launch.timeAt(m)??t,t)
+  }
+  assert.equal(launch.metersAt(2251),undefined)
+  assert.equal(launch.timeAt(12.5),undefined)
+})
+
+test('the launch curve stops at holds, reversals, spikes and the first split boundary',()=>{
+  for(const [ms,m] of [[1100,2],[1100,1],[1100,2.001],[1100,6],[1200,7],[1601,5],[900,3]]){
+    const launch=replayLaunch(trace([0,0],[800,2],[ms,m],[13000,100]))
+    assert.equal(launch.metersAt(400),.75)
+    assert.equal(launch.metersAt(850),undefined)
+  }
+  const tiny=replayLaunch(trace([0,0],[800,Number.MIN_VALUE],[1175,3],[13000,100]))
+  assert.ok(Number.isFinite(tiny.metersAt(400)))
+  assert.equal(tiny.metersAt(900),undefined)
+  const short=replayLaunch(trace([0,0],[750,4],[1500,8],[2250,12],[2500,13],[6000,50]))
+  assert.equal(short.metersAt(2375),undefined)
+  assert.equal(short.timeAt(12.5),undefined)
+})
+
+for(const [id,name] of ['Zak','Zoe'].entries()){
+  test(name+' carries the arm swing through the first sparse fix at quarter speed',()=>{
+    const points=trace([0,0],[250,0],[750,.71],[1250,2.57],[1750,5.24],[2250,8.51],[13000,100])
+    const launch=replayLaunch(points)
+    // Same fix and first interval, but no neighbouring sample to blend.
+    const single=replayLaunch([...points.slice(0,3),points.at(-1)])
+    function armChange(curve){
+      const poses=[-1,0,1].map(frame=>{
+        const ms=750+frame*1000/240
+        const pose=new Float32Array(104)
+        teamStride(id,curve.metersAt(ms)??atTime(points,ms),100,pose)
+        return pose
+      })
+      const [a,b,c]=poses
+      const step=(u,v,j)=>Math.hypot(...[0,1,2,3].map(k=>u[j*8+k]-v[j*8+k]))
+      return Math.max(...[6,7,11,12].map(j=>Math.abs(step(a,b,j)-step(b,c,j))))
+    }
+    assert.ok(armChange(launch)<armChange(single)*.5)
+  })
+}

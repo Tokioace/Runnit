@@ -1,5 +1,6 @@
 // node scripts/qa-account-street.mjs dist /tmp/account-street
 // Production entry, synthetic sessions, intercepted HTTP only. No live map or routing service.
+import { comparisonSeconds, formatRaceSeconds } from '../src/lib/raceTimeDisplay.ts'
 import { teamLook } from '../src/street/motion/studio/teamLook.ts'
 import { createDistrict } from './street-qa-district.mjs'
 import { inboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
@@ -168,21 +169,21 @@ async function inspectGhostMenu(menu,seed){
 
 // Accept the measurement summary only. Coordinates, traces and extra
 // objects must never cross the simulated account transport.
-const soloFields=new Set([
+const trainingFields=new Set([
   'id','user_id','target_distance_m','run_state','elapsed_ms','observed_distance_m',
   'steps_count','gps_accepted','gps_rejected','motion_samples','motion_gaps','max_speed_mps',
   'motion_permission','interrupted','source','max_accel_mps2'
 ])
-function validSolo(run){
+function validTraining(run){
   return run?.user_id===owner.user.id && run.target_distance_m===100 && run.run_state==='finished' &&
     Number.isSafeInteger(run.elapsed_ms) && run.elapsed_ms>0 && run.interrupted===false &&
     run.source==='ios-web-beta' && Object.entries(run).every(([field,value])=>
-      soloFields.has(field)&&typeof value!=='object')
+      trainingFields.has(field)&&typeof value!=='object')
 }
 
 // Separate from the seeded checks. Only a confirmed Solo insert can
 // provide the local trace for a fresh visit to the Ghost menu.
-async function inspectSavedSolo(page,readSaved,seed){
+async function inspectSavedTraining(page,runs,seed){
   const key='runnit:account:sprint:v1:'+owner.user.id+':100'
   const menu=origin+'/races?distance=100&mode=ghost'
   await page.addInitScript(()=>{
@@ -194,7 +195,7 @@ async function inspectSavedSolo(page,readSaved,seed){
       if(document.querySelector('[data-sprint=running]'))start??=now
       // Synthetic displacement with a smooth acceleration from rest.
       const t=start===undefined?0:(now-start)/1000
-      const m=9.5*(t-1.5*(1-Math.exp(-t/1.5)))
+      const m=(window.ghostSpeed??9.5)*(t-1.5*(1-Math.exp(-t/1.5)))
       return {timestamp:Date.now(),coords:{latitude:10+m/111195,longitude:0,accuracy:3,
         altitude:null,altitudeAccuracy:null,heading:null,speed:null}}
     }
@@ -224,7 +225,7 @@ async function inspectSavedSolo(page,readSaved,seed){
   await page.locator('[data-sprint=running]').waitFor({timeout:15000})
   await page.getByText(/Messzusammenfassung privat im Konto gespeichert/).waitFor({timeout:24000})
   assert.ok(await page.evaluate(()=>window.gpsRequests>0))
-  const ms=readSaved().elapsed_ms
+  const ms=runs[0].elapsed_ms
   await page.waitForFunction(([k,ms])=>JSON.parse(localStorage.getItem(k))?.timeMs===ms,[key,ms])
   const raw=await page.evaluate(k=>localStorage.getItem(k),key)
   const trace=JSON.parse(raw)
@@ -271,6 +272,7 @@ async function inspectSavedSolo(page,readSaved,seed){
     await document.fonts.ready
     await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
   })
+  await captureGhost(page,'ghost-drive')
   // Both shoes clear the track near the top of the first flight.
   for(let i=0;i<3;i++)await lane.press('ArrowRight')
   assert.equal(await lane.inputValue(),'0.9')
@@ -338,7 +340,8 @@ async function inspectSavedSolo(page,readSaved,seed){
   const reference=idle.locator('.st-reference')
   const sensors=idle.getByRole('button',{name:/Sensoren freigeben/i})
   const fallback=idle.getByRole('button',{name:/Zum Solo-Lauf/i})
-  const original=(Math.round(ms/10)/100).toFixed(2).replace('.',',')+' s'
+  const seconds=time=>formatRaceSeconds(time).replace('.',',')+' s'
+  const original=seconds(ms)
   await reference.filter({hasText:original}).waitFor()
   await sensors.waitFor()
   const foreign='runnit:account:sprint:v1:'+account(2,'NeonRush').user.id+':100'
@@ -346,14 +349,12 @@ async function inspectSavedSolo(page,readSaved,seed){
   const faster=JSON.stringify({timeMs:11000,points:[0,1,2,3,4,5].map(i=>({ms:i*2200,m:i*20}))})
   await seed.evaluate(([id,data])=>localStorage.setItem(id,data),[key,faster])
   await reference.filter({hasText:'11,00 s'}).waitFor()
-  await captureGhost(page,'ghost-preflight')
   await seed.evaluate(([other,id,data])=>{
     localStorage.setItem(other,data)
     localStorage.removeItem(id)
   },[foreign,key,raw])
   await reference.filter({hasText:'Noch kein Ghost für 100 m'}).waitFor()
   await fallback.waitFor()
-  await captureGhost(page,'ghost-missing')
   assert.ok(await fallback.isEnabled())
   assert.equal(await sensors.count(),0)
   assert.equal(await page.evaluate(()=>window.gpsRequests),0)
@@ -387,19 +388,57 @@ async function inspectSavedSolo(page,readSaved,seed){
   await missing.waitFor()
   assert.equal(dropDuringCheck,undefined)
   assert.equal(await page.evaluate(()=>window.gpsRequests),0)
-  await seed.evaluate(([id,data])=>localStorage.setItem(id,data),[key,raw])
-  await page.getByRole('button',{name:/Sensoren freigeben/i}).tap()
-  const ready=page.locator('[data-sprint=ready]')
-  const startGhost=ready.getByRole('button',{name:/Ghost starten/i})
-  await startGhost.or(gps).waitFor({timeout:11000})
-  if(await gps.isVisible())await gps.tap()
-  await startGhost.waitFor({timeout:11000})
-  assert.ok(await page.evaluate(()=>window.watches.size>0))
+  const restore=()=>seed.evaluate(([k,v])=>localStorage.setItem(k,v),[key,raw])
+  const startGhost=page.locator('[data-sprint=ready]').getByRole('button',{name:/Ghost starten/i})
+  async function prepareGhost(){
+    await restore()
+    await page.locator('.st-reference').filter({hasText:original}).waitFor()
+    await page.getByRole('button',{name:/Sensoren freigeben/i}).tap()
+    await startGhost.or(gps).waitFor({timeout:11000})
+    if(await gps.isVisible())await gps.tap()
+    await startGhost.waitFor({timeout:11000})
+    assert.ok(await page.evaluate(()=>window.watches.size>0))
+  }
+  await prepareGhost()
   // Remove the ghost at the last possible tap. No countdown and no orphaned watch.
   await startGhost.evaluate((el,k)=>{localStorage.removeItem(k);el.click()},key)
   await page.locator('[data-sprint=error]').getByRole('button',{name:/Zum Solo-Lauf/i}).waitFor()
   assert.equal(await page.evaluate(()=>window.watches.size),0)
   assert.equal(await page.locator('[data-sprint=countdown]').count(),0)
+
+  // Once armed, another tab's change must not swap the running opponent.
+  assert.equal(runs.length,1)
+  await page.evaluate(()=>{window.ghostSpeed=11})
+  await prepareGhost()
+  await startGhost.tap()
+  await page.locator('[data-sprint=countdown]').waitFor()
+  await seed.evaluate(([k,v])=>localStorage.setItem(k,v),[key,faster])
+  const opponent=page.locator('[data-sprint=running] .st-sprint-versus span')
+  await opponent.waitFor({timeout:15000})
+  assert.equal(await opponent.textContent(),'Ghost · '+original)
+  await restore()
+  await page.getByText(/Messzusammenfassung privat im Konto gespeichert/).waitFor({timeout:24000})
+  assert.equal(runs.length,2)
+  const best=runs[0].elapsed_ms
+  assert.ok(best<ms)
+  await page.waitForFunction(([k,t])=>JSON.parse(localStorage.getItem(k))?.timeMs===t,[key,best])
+  assert.equal(await page.evaluate(()=>window.watches.size),0)
+  const result=page.locator('[data-sprint=finished] .st-result')
+  const time=comparisonSeconds(best,ms)
+  assert.equal(await result.locator('.st-verdict h2').textContent(),'Sieg!')
+  assert.deepEqual(await result.locator('.st-split b').allTextContents(),[time(best),time(ms)])
+  await captureGhost(page,'ghost-finish')
+  // Only the next race and its replay should target the new personal best.
+  await result.getByRole('button',{name:/Nochmal/i}).tap()
+  await reference.filter({hasText:seconds(best)}).waitFor()
+  await page.goto(menu)
+  assert.equal(await page.locator('#ghost-summary b').textContent(),seconds(best))
+  await page.getByRole('button',{name:'Ghost-Replay ansehen',exact:true}).tap()
+  await dialog.locator('.st-cuts button').last().tap()
+  assert.equal(Number(await clock.inputValue()),best)
+  await dialog.getByRole('button',{name:'Replay schließen'}).tap()
+  await dialog.waitFor({state:'hidden'})
+  assert.equal(await page.evaluate(()=>window.gpsRequests),0)
 }
 
 const browser = await chromium.launch({executablePath:process.env.STREET_QA_BROWSER,args:['--enable-unsafe-swiftshader']})
@@ -411,7 +450,8 @@ try {
   let looking=false,consent=false,queries=0,styles=0
   const errors = []
   const socialReads = []
-  let soloPage,savedSolo
+  let soloPage
+  const runs=[]
   await context.routeWebSocket('**/*', socket=>socket.close())
   await context.route('**/*',async route=>{
     const req=route.request(),url=new URL(req.url()),path=url.pathname
@@ -445,14 +485,14 @@ try {
       }
     }
     if(url.origin==='https://runnit-preview.invalid'&&req.headers().authorization==='Bearer '+owner.access_token){
-      if(soloPage && req.frame().page()===soloPage && !savedSolo && req.method()==='POST' &&
+      if(soloPage && req.frame().page()===soloPage && runs.length<2 && req.method()==='POST' &&
           path==='/rest/v1/ghost_run_sessions' && req.headers()['x-client-info']==='runnit/sprint-60-v1'){
         const run=req.postDataJSON()
-        if(!validSolo(run)){
-          errors.push('Unexpected Solo summary')
+        if(!validTraining(run)||!run.id||runs.some(row=>row.id===run.id)){
+          errors.push('Unexpected training summary')
           return route.abort()
         }
-        savedSolo={...run,created_at:new Date().toISOString()}
+        runs.unshift({...run,created_at:new Date().toISOString()})
         return route.fulfill({status:201,body:''})
       }
       if(req.method()==='GET'){
@@ -467,7 +507,7 @@ try {
         }
         if(['/rest/v1/ghost_run_sessions','/rest/v1/duel_results'].includes(path)&&
           url.searchParams.get('user_id')==='eq.'+owner.user.id)
-          return route.fulfill({json:savedSolo&&path==='/rest/v1/ghost_run_sessions'?[savedSolo]:[]})
+          return route.fulfill({json:path==='/rest/v1/ghost_run_sessions'?runs:[]})
       }
       if(req.method()==='POST'&&path.startsWith('/rest/v1/rpc/rival_')){
         const name=path.split('/').at(-1)
@@ -862,7 +902,7 @@ try {
   soloPage=await context.newPage()
   soloPage.setDefaultTimeout(7500)
   soloPage.on('pageerror',err=>errors.push(err.message))
-  await inspectSavedSolo(soloPage,()=>savedSolo,tour)
+  await inspectSavedTraining(soloPage,runs,tour)
   await soloPage.close()
   assert.deepEqual(errors,[])
   await context.close()
