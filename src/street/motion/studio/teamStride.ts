@@ -184,6 +184,16 @@ function stance(id:0|1,phase:number,meters:number,side:number,origin:V,rise:numb
     foot:mix(leg.foot,foot,weight),thighRoll,calfRoll:mix(calfRoll,abduction,weight)};
 }
 
+// On the ground plane the shader projection of a transverse mark at
+// z is X = (z - d*cos(yaw))*Y/(eyeHeight*sin(yaw)) + d*cot(yaw)/height.
+// The SVG stores all metre marks as X=n*Y. One affine transform per
+// frame places them in the same camera as the feet, including on seeks.
+function laneMatrix(m:number,lead:number,eyeHeight:number,height:number,d:number,c:number,s:number){
+  const scale=1/(eyeHeight*s);
+  const phase=m-Math.floor(m);
+  return [scale,0,(-d*c-lead-phase)*scale,1,d*c/(s*height),0];
+}
+
 export function teamStride(id:0|1,meters:number,total:number,palette:Float32Array,ready=1){
   const r=rigs[id];
   // The optional lead-in ends at set. Key push and acceleration to distance
@@ -262,7 +272,7 @@ export function teamStride(id:0|1,meters:number,total:number,palette:Float32Arra
       height:(.07+.09*air)*point.scale,opacity:.94-.87*air};
   }
   const body=project(root[0],-.04);
-  return {yaw,height,distance,center:center-rise,lead,shadows:[
+  return {yaw,height,distance,center:center-rise,lead,marks:laneMatrix(meters,lead,center,height,distance,c,s),shadows:[
     {...body,angle:0,width:1.13*body.scale,height:.186*body.scale,opacity:.56},foot(near),foot(far)
   ]};
 }

@@ -857,10 +857,16 @@ body:has(.st-theater[open]) {overflow:hidden}
   }
 }
 
-.st-theater :is(.st-replay-runner,.st-replay-ground) {
+.st-theater :is(.st-replay-runner,.st-replay-ground,.st-replay-marks) {
   position:absolute;bottom:6%;left:0;transform:translateX(-50%);
   width:auto;height:95%;max-width:none;aspect-ratio:1;
   pointer-events:none;visibility:hidden;
+}
+.st-theater .st-replay-marks {overflow:visible;opacity:.68}
+.st-theater .st-replay-marks:has(~.st-replay-runner[data-team]) {visibility:visible}
+.dark .st-theater .st-lane:has(.st-replay-runner[data-team]) .st-hashmarks {
+  background:none;
+  transform:none!important;
 }
 .st-theater .st-replay-runner[data-live],
 .st-theater .st-replay-ground:has(+.st-replay-runner[data-live]) {visibility:visible}

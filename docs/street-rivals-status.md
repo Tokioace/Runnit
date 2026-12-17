@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V323 · Sprintbewegung · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V324 · Perspektive im Sprint · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V323
+## Aktueller Prüfstand V324
+
+[Bahn und Kamera](street-studio.md#v324--bahn-und-kamera) teilen die Projektion in den vergrößerten Team-Replays. Die vorherige feste Verschiebung der Bahneinteilung passte bei unterschiedlichen Bildschirmgrößen und Kamerawinkeln nicht zum Fußaufsatz. Lokal sind 2.308 Tests in 390 Dateien, 46 iOS-Projektprüfungen, zehn API-Tests im Prozess, TypeScript und beide Web-Builds bestanden.
+
+### V323
+
+Alle sechs GitHub-Prüfungen einschließlich des [Kontoreplays](https://github.com/Tokioace/Runnit/actions/runs/49961123361) erfolgreich. [Browseransichten](review/v323-browser.webp) mit V321 verglichen. Die Laufzeiten der synthetischen Konten können sich zwischen den Durchgängen unterscheiden. Verglichen wurden dieselben Streckenpositionen.
 
 [Abrollen im Sprint](street-studio.md#v323--abrollen-im-sprint) für Zak und Zoe. Beim vollständigen Bodenkontakt im simulierten Sprint verschiebt sich der jeweils belastete Sohlenpunkt jetzt über den Kontakt insgesamt um rund 4 mm. Die Bewegung in der Beschleunigung und in voller Fahrt ist unabhängig geprüft. [Vergleich bei gleicher Strecke](review/v323-stance.webp). Lokal sind 2.307 Tests in 390 Dateien, 46 iOS-Projektprüfungen, zehn API-Tests im Prozess, TypeScript und beide Web-Builds bestanden. Die Bildrate auf dem iPhone bleibt offen.
 

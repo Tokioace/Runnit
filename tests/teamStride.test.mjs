@@ -182,3 +182,24 @@ for(const [id,name] of ['zak','zoe'].entries()){
     }
   })
 }
+
+test('metre marks share the camera projection of a planted shoe through turns and seeks',()=>{
+  const palette=new Float32Array(104)
+  for(const distance of [50,60,75,100]){
+    for(const m of [0,.3,.99999,1,1.00001,distance*.3,distance,distance-.6,1.24]){
+      const frame=teamStride(1,m,distance,palette)
+      const [a,b,c,d,e,f]=frame.marks
+      const cos=Math.cos(frame.yaw),sin=Math.sin(frame.yaw)
+      for(const x of [-.048,.048]){
+        for(const n of [-1,0,1]){
+          const z=Math.floor(m)+n-m-frame.lead
+          const depth=1-(cos*z-sin*x)/frame.distance
+          const X=(cos*x+sin*z)/(frame.height*depth)
+          const Y=.89/(frame.height*depth)
+          assert.ok(Math.abs((a*n+c)*Y+e-X)<1e-6,'track and shoe diverged at '+m)
+          assert.ok(Math.abs((b*n+d)*Y+f-Y)<1e-6)
+        }
+      }
+    }
+  }
+})

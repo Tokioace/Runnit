@@ -44,7 +44,7 @@ function SprintLane({outfit,m,distance,goTo,expanded,follow,ready}:{ready:number
   // locked to displacement so a stationary sample holds the exact same pose.
   const fraction=Math.min(1,Math.max(0,m/distance))
   useLayoutEffect(()=>{
-    const svg=rig.current?.querySelector('svg')
+    const svg=rig.current?.querySelector<SVGSVGElement>('svg.stride')
     if(!svg)return
     const launch=Math.max(0,1-m/2)
     animateSprinter(svg,.08+m/3.8,launch*launch,Math.max(0,1-m/16))

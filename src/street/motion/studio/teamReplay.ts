@@ -2,7 +2,7 @@ import {choices,type Look} from '../settings';
 import {athleteDevice} from './athleteDevice';
 import {teamStride,teamWeights} from './teamStride';
 
-export async function openTeamReplay(canvas:HTMLCanvasElement,look:Look,id:0|1,signal:AbortSignal){
+export async function openTeamReplay(canvas:HTMLCanvasElement,look:Look,id:0|1,signal:AbortSignal,marks:SVGPathElement){
   const device=await athleteDevice(canvas,id,signal,teamWeights);
   if(!device)return;
   const {gl,dispose,indices,visor,camera,target,accent,fabric,color,bones}=device;
@@ -24,6 +24,7 @@ export async function openTeamReplay(canvas:HTMLCanvasElement,look:Look,id:0|1,s
       gl.drawElements(gl.TRIANGLES,indices.length-skip,gl.UNSIGNED_INT,4*skip);
       if(first&&gl.getError()!==gl.NO_ERROR)throw Error('Replay unavailable');
       first=false;
+      marks.setAttribute('transform','matrix('+frame.marks.join(' ')+')');
       return frame.shadows;
     },
     close(){

@@ -6,6 +6,13 @@ import { teamModel } from './studio/teamLook'
 type Track=NonNullable<ReturnType<typeof openReplayTrack>>
 type ReplayScene={close:Track['close'];paint:(m:number,distance:number,ready:number)=>ReturnType<Track['paint']>}
 
+// Normalized ground coordinates, centered on the replay camera.
+// Extra marks extend beyond the clipped lane even in landscape.
+const stripes=Array.from({length:21},(_,i)=>{
+  const n=i-10
+  return 'M'+(n*.355)+' .355L'+(n*.445)+' .445'
+}).join('')
+
 function paint(scene:ReplayScene,ground:HTMLDivElement,m:number,distance:number,ready:number){
   scene.paint(m,distance,ready).forEach(({x,y,angle,width,height,opacity},index)=>{
     const shadow=ground.children[index] as HTMLElement
@@ -18,6 +25,7 @@ function paint(scene:ReplayScene,ground:HTMLDivElement,m:number,distance:number,
 // sprint gets a context. No independent animation clock or GPU readback.
 export default function ReplayRunner({look,m,distance,ready}:{look:Look,m:number,distance:number,ready:number}){
   const canvas=useRef<HTMLCanvasElement>(null)
+  const marks=useRef<SVGPathElement>(null)
   const ground=useRef<HTMLDivElement>(null)
   const redraw=useRef<()=>void>()
   const contextLost=useRef(false)
@@ -68,7 +76,7 @@ export default function ReplayRunner({look,m,distance,ready}:{look:Look,m:number
           const {openTeamReplay}=await import('./studio/teamReplay')
           if(token!==generation)return
           node.width=node.height=448
-          current=await openTeamReplay(node,look,team,active.signal)
+          current=await openTeamReplay(node,look,team,active.signal,marks.current!)
           if(token!==generation){current?.close();return}
         }else{
           const [{openReplayTrack},ready,studio,heads]=await Promise.all([
@@ -110,6 +118,9 @@ export default function ReplayRunner({look,m,distance,ready}:{look:Look,m:number
     }
   },[look,distance])
   return <>
+    <svg className="st-replay-marks" viewBox="-0.5 -0.5 1 1" aria-hidden focusable="false">
+      <path ref={marks} d={stripes} fill="none" stroke="#adf0ff" strokeWidth="1.5" vectorEffect="non-scaling-stroke"/>
+    </svg>
     <div className="st-replay-ground" ref={ground} aria-hidden><i/><i/><i/></div>
     <canvas className="st-replay-runner" ref={canvas} aria-hidden/>
   </>
