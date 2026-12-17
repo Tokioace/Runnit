@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V404 · 60 m und Wiederherstellung · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V406 · Profil im 1v1 und modulare Kleidung · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V404
+## Aktueller Prüfstand V406
+
+[Die modulare Laufkleidung](street-studio.md#v406) übernimmt für die Beine das Muster aus dem Creator. Auch der Zwischenstand nach dem Zieleinlauf soll keine fremde Person zeigen. Alle sechs Abläufe unter V405 bestanden. [V405 im Browser](https://github.com/Tokioace/Runnit/actions/runs/50169045141) erreichte in der regulären App mit synthetischem Dienst die Freischaltung in der Rangliste, die lokale Nachsicherung der Zielzeit und den Vergleich beider Teamprofile. [iOS 1187](https://github.com/Tokioace/Runnit/actions/runs/50169045102) ist ein geprüfter unsignierter Projekteingang. Die [SQL-Probe](https://github.com/Tokioace/Runnit/actions/runs/50169045152) betrifft ein isoliertes System.
+
+## V404
 
 [Prüfablauf](street-qa.md#v404) für den Wechsel zur bestätigten 60-m-Wertung in derselben Rangliste, eine fehlgeschlagene lokale Sicherung und die Profilbrillen im Ersatzbild. Der [Widerruf](duel-replay.md#v404) erreicht weitere offene Ansichten derselben Sitzung. Für die reale Beta fehlen weiterhin der Wiederherstellungsnachweis und die kontrollierte Serverumstellung.
 

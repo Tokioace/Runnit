@@ -422,3 +422,54 @@ test('shorts follow the two thighs and the split hem rises only on the outer sid
     }
   }
 })
+
+test('eight modular leg cuts stay distinct on both runners at every build',()=>{
+  for(const model of [0,1])for(const build of choices.build.keys()){
+    const variants=[]
+    for(const legs of choices.legs.keys()){
+      const look={...switchModel(initialLook,model),legs,build}
+      const {vertices:v,indices}=introKit(look,false,undefined,true)
+      assert.ok(v.every(Number.isFinite)&&v.length/10<65536)
+      assert.ok(indices.every(i=>i<v.length/10))
+      const cut=[]
+      for(const bone of [18,23]){
+        const rows=new Map()
+        for(let i=0;i<v.length;i+=10){
+          const joint=v[i+9]
+          if(joint>=bone-1&&joint<bone+1)cut.push(...v.subarray(i,i+10))
+          if(joint!==bone+.125)continue
+          const height=v[i+1]
+          if(!rows.has(height))rows.set(height,[])
+          rows.get(height).push(v.subarray(i,i+10))
+          assert.ok(Math.abs(Math.hypot(...v.subarray(i+3,i+6))-1)<1e-5)
+        }
+        const heights=[...rows.keys()]
+        assert.equal(heights[0],-91)
+        assert.equal(heights.at(-1),[2,4,5,7].includes(legs)?105:79)
+        assert.ok(heights.includes(0)&&heights.every((y,i)=>!i||y>heights[i-1]))
+        if(legs===7||legs===5){
+          const color=y=>Array.from(rows.get(y)[0].slice(6,9),n=>Math.round(255*n))
+          assert.deepEqual(color(-45),legs===7?choices.skin[look.skin].slice(1).match(/../g).map(x=>parseInt(x,16)):color(0))
+          if(legs===7){
+            const edge=rows.get(-32)
+            assert.equal(edge.length,32)
+            const cuff=[]
+            for(let i=0;i<v.length;i+=10){
+              if(v[i+9]===bone&&v[i+1]===Math.fround(-32.4))cuff.push(v.subarray(i,i+3))
+            }
+            assert.equal(cuff.length,16)
+            for(let i=0;i<16;i++){
+              assert.deepEqual(edge[i].subarray(0,3),edge[i+16].subarray(0,3))
+              const angle=i*Math.PI/8
+              const clearance=(cuff[i][0]-edge[i][0])*Math.cos(angle)+(cuff[i][2]-edge[i][2])*Math.sin(angle)
+              assert.ok(clearance>.49,'shin protrudes through Capri cuff')
+            }
+          }
+        }
+      }
+      const bytes=Buffer.from(new Float32Array(cut).buffer)
+      assert.ok(!variants.some(previous=>bytes.equals(previous)),'duplicate '+choices.legs[legs])
+      variants.push(bytes)
+    }
+  }
+})

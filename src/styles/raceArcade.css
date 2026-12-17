@@ -214,11 +214,8 @@
 /* Signed-in 1v1. The authoritative verdict is also the visual state.
    Keep the waiting controls in flow for long names and dynamic text. */
 [data-street-map] .race-arcade-finish[data-verdict]{
-  --photo:url('/street/finish.webp');
   background:linear-gradient(#06285500,#02163c 78%),url('/street/podium.webp') center / cover #032a56
 }
-[data-verdict=won]{--trophy:url('/street/cup.webp')}
-[data-verdict=lost]{--trophy:url('/street/duel.webp')}
 [data-verdict] .race-arcade-light,[data-verdict].race-arcade-screen:after{display:none}
 [data-verdict] .race-arcade-shell{gap:12px;min-height:0}
 .duel-finish-brand{display:flex;align-items:center;justify-content:space-between}
@@ -230,8 +227,23 @@
 .duel-finish-hero{
   min-height:clamp(170px,41dvh,385px);display:flex;flex-direction:column;align-items:center;
   justify-content:flex-end;gap:12px;padding:12px 5px 16px;
-  background:linear-gradient(transparent 40%,#002756ac 72%,#001f49),var(--trophy,var(--photo)) center / cover;
+  isolation:isolate;overflow:hidden;position:relative;
+  background:linear-gradient(transparent 30%,#00275699 64%,#001f49),url('/street/intro-arena.webp') center 36% / cover;
   border:1px solid #bbf7ff;border-radius:26px 8px;box-shadow:inset 0 2px 2px #fff9,0 6px 12px #00234e75
+}
+.duel-arrival-portrait{
+  position:absolute;inset:0;z-index:-1;pointer-events:none;
+  display:flex;justify-content:center;align-items:flex-start
+}
+.duel-arrival-portrait svg{
+  margin-top:1%;height:79%;width:auto;max-width:72%;
+  filter:drop-shadow(0 2px 2px #00173f) drop-shadow(0 0 7px #bcfaff);
+  mask-image:linear-gradient(#000 58%,transparent 100%)
+}
+.duel-arrival-portrait:empty::before{
+  content:"";position:absolute;inset:0;opacity:.82;
+  background:repeating-conic-gradient(#edfaff 0 25%,#051c40 0 50%) top center / 24px 24px;
+  mask-image:linear-gradient(#000 10px,transparent 34px)
 }
 .duel-finish-hero h2{
   text-align:center;font:italic 1000 clamp(2rem,10vw,3rem)/.97 var(--aero-font,system-ui);
@@ -249,8 +261,6 @@
 [data-verdict] .race-arcade-result-versus{align-items:stretch}
 [data-verdict] .race-arcade-result-vs{align-self:center}
 [data-verdict] .race-arcade-result-runner span{flex:1}
-[data-verdict=lost] .duel-finish-hero{background-position:78% center}
-[data-verdict=won] .duel-finish-hero{background-position:80% center}
 @media(min-width:650px) and (orientation:landscape) {
   .race-arcade-finish[data-verdict] .race-arcade-shell {
     width:min(940px,100%);display:grid;grid-template-columns: minmax(0,1fr) minmax(0,1.14fr);

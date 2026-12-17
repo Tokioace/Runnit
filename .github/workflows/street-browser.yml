@@ -141,6 +141,8 @@ jobs:
             screens/duel/60-*failure.png
             screens/duel/60-*replay-390.png
             screens/duel/60-*visor-390.png
+            screens/duel/60-*modular-creator.png
+            screens/duel/60-*replay-320.png
             screens/duel/60-save-local*.png
       - name: Check the account path and the regular training build
         working-directory: candidate

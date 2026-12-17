@@ -503,3 +503,11 @@ Alle sechs Prüfungen bei `6d99a96ceee323dde65b1146b2da46b2b106ba86` bestanden. 
 Bei einem deutlichen Vorsprung wanderte der erste Runner nach seiner Zielzeit im Bild zurück, während die zweite Bahn aufholte. Die Kamera hielt beide Figuren bis zuletzt in der Bildmitte. Jetzt bleibt das Stadion ab dem ersten Zieleinlauf stehen. Ein kariertes Zielband steht auf beiden Bahnen an der Position des ersten Runners. Die zweite Figur legt den restlichen Weg im Verhältnis zur verbleibenden Strecke zurück.
 
 Bei einem rückläufigen GPS-Wert hält die Illustration nach dem ersten Zieleinlauf kurz die weiteste erreichte Position. Meteranzeige, Fortschrittsbalken, Uhr, Rohwerte und Ergebnis bleiben unverändert. Ein Sprung zu einer anderen Zeit berechnet dieselbe Position wie die fortlaufende Wiedergabe. Die Tests umfassen beide Perspektiven, Ghost, 1v1, Gleichstand und zwei Millisekunden Abstand. Der geteilte 1v1-Vergleich bleibt in der isolierten Probe, bis Einwilligung, Datenbank, Bereinigung und Geräteverhalten nachgewiesen sind.
+
+## V406
+
+Die Teamfiguren behalten ihren eigenen gemeinsamen Modellsatz für Profil und Lauf. Bei den modularen Outfits waren Tights, Jogger, Cargo, Compression und Capri im 3D-Replay unterhalb der Hüfte identisch. Der bewegliche Schnitt unterscheidet nun alle acht Varianten. Die vorhandene dritte Texturebene enthält oberhalb des Schuhs bereits das untere Creator-Muster. Die Abbildung folgt der gestreckten Beinachse über das Knie. Es gibt keine zusätzliche Textur oder Übertragung pro Bild.
+
+Bei fehlender Texturebene bleiben Schnitt und Grundfarbe erhalten. Die vereinfachte Vektorgrafik unterscheidet die acht Varianten bei Verlust des Grafikkontexts. Beide Stufen bleiben eigenständige Darstellungen. Insbesondere der modulare Körper ist weiter an das Laufskelett angepasst. Die Pose im Stand und die Geometrie im Sprint sind nicht deckungsgleich.
+
+In der regulären 1v1-Warteansicht dasselbe gespeicherte Porträt wie im Ergebnis verwenden. Ohne passendes Bild die Arena mit Zielflagge zeigen. Der lokale Zwischenspeicher darf kein altes Outfit in eine neue Anprobe oder einen anderen Account übertragen.

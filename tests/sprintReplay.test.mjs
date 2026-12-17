@@ -331,6 +331,47 @@ test('fallback visor follows the kit type through a shared duel on both models',
   }
 })
 
+test('the vector replay keeps the Studio trouser cut and calf coverage on both legs of either model',t=>{
+  for(const model of [0,1]){
+    const variants=new Set()
+    for(const legs of choices.legs.keys()){
+      const look={...initialLook,model,legs,top:8,skin:model?1:4,fabric:model?2:5,accent:model?2:0}
+      const html=render(t,{mode:'duel',ghost:opponent,rivalLook:look})
+      const rival=html.split('data-side="rival"')[1].split('data-side="own"')[0]
+      const svg=rival.match(/<svg class="stride".*?<\/svg>/)?.[0]
+      assert.ok(svg)
+      // Compare geometry independently of React's paint identifiers.
+      const paths=[...svg.matchAll(/<path [^>]*>/g)].map(match=>match[0])
+      variants.add(paths.map(path=>path.match(/ d="([^"]+)"/)?.[1]).join('|'))
+      const both=(start,material)=>{
+        const pair=paths.filter(path=>path.startsWith('<path d="'+start))
+        assert.equal(pair.length,2,choices.legs[legs]+' '+start)
+        assert.ok(pair.every(path=>path.includes(material)),choices.legs[legs]+' '+material)
+      }
+      const loose=legs===2||legs===4
+      const skin=[1,3,6,7].includes(legs)
+      both('M-11 0Q-10-10',skin?'skin)':loose?'top)':'dark)')
+      both(loose?'M-14 66L':'M-15 58L',loose?'dark)':'boot)')
+      const trim='stroke="'+choices.accent[look.accent]+'"'
+      if(legs===0)both('M-19 33L','fill="'+choices.fabric[look.fabric]+'"')
+      if(legs===1)both('M-24-8L','dark)')
+      if(legs===2)both('M-12-5L-4 0','fill="'+choices.accent[look.accent]+'"')
+      if(legs===3)both('M-24 53L',trim)
+      if(legs===4){
+        both('M-23 26L','top)') // Cargo pocket and knee band
+        both('M-14 5L',trim)
+      }
+      if(legs===5)both('M-11 51L','fill="'+choices.fabric[look.fabric]+'"')
+      if(legs===6)both('M-23 47L','stroke="#edfeff"')
+      if(legs===7){
+        both('M-13-3Q6-19','dark)')
+        both('M-19 34L',trim)
+      }
+    }
+    assert.equal(variants.size,8)
+  }
+})
+
 test('compact runners use the current team sheets only for exact palettes and never need a second clock',async t=>{
   const {compactFrame,compactSheet}=await import('../src/street/motion/compactStride.ts')
   for(const [id,name] of ['zak','zoe'].entries()){

@@ -1546,3 +1546,11 @@ Lokal sind nach Eingrenzen des Testausschnitts für den Rennabbruch 2.638 Fälle
 ## V405
 
 [Chromium V404](https://github.com/Tokioace/Runnit/actions/runs/50168601505) erreichte die Offline- und Ladebilder. Beim Freigeben der verzögerten Versionsantwort behandelten zwei Playwright-Routen dieselbe Anfrage. Der vorhandene Handler wartet jetzt erst nach Prüfung von Konto, URL, Methode und Inhalt. Alle Aufrufzähler, das Zeitlimit und die Anforderungen an Freischaltung und Neustart bleiben erhalten. Keine Änderung am App-Code.
+
+## V406
+
+- V405 zeigte in Chrome ein fremdes Zielfoto während der ungeklärten Speicherung. Der endgültige Vergleich beider Teamprofile war korrekt. Bei der erneuten Probe die ausstehende 60-m-Zeit mit absichtlich unpassendem Porträt bei 320 und 390 Pixeln prüfen.
+- Die beiden modularen Figuren zuerst in der ungespeicherten Vorschau aufnehmen. Dadurch bleibt das gespeicherte Teamporträt für den anschließenden Vergleich erhalten. Capri und Cargo im geladenen 3D-Puffer auf **beiden** Beinen prüfen. Das untere Muster, die Schuhe und den Kopf in der kleinen und großen Ansicht vergleichen. Bei Grafikverlust denselben Streckenpunkt wie zuvor anwählen.
+- Für je zwei Modelle, drei Körperformen und acht Schnitte im Netztest die Knieübergänge und gültige Dreiecksindizes verlangen. Die unabhängige Prüfung fand einen seitlichen Überstand am Capri-Saum. Ein Regressionstest vergleicht die 16 Punkte beider Seiten mit dem versetzten Rand der Wade.
+
+Der lokale Stand einschließlich Saumkorrektur besteht 2.640 Tests in 411 Dateien, beide Web-Builds und die Typprüfung, 67 iOS-Projektprüfungen, zehn API-Fälle im Prozess und 52 Python-Tests. Es fehlen physische iPhones und der 60-m-Nachweis auf dem umgestellten Beta-Server. Bei der erneuten Katalogabfrage am 17.12.2026 waren dort weder die Versionsfunktion noch die Funktion für geteilte Replays vorhanden.

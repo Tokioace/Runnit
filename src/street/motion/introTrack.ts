@@ -370,6 +370,33 @@ vec3 details(vec3 c){
 #ifdef STUDIO_HEAD
   if(finishKind==.1875)return c;
 #ifdef STUDIO_SHOES
+  // The upper three quarters of the Studio shoe layer already carry
+  // the selected lower garment. Wrap in knee space so the two sides of
+  // a bent leg always sample the same continuous print.
+  bool shortsPanel=finishKind==.4375||finishKind==.5625||finishKind==.6875;
+  bool legPanel=false;
+#ifdef LONG_LEGS
+  legPanel=finishKind==.125;
+#endif
+#ifdef CAPRI
+  legPanel=legPanel&&y>=-123.;
+#endif
+  if(shortsPanel||legPanel){
+    float depth=finishKind==.4375?39.:finishKind==.5625?53.:finishKind==.6875?67.:158.;
+#ifdef CAPRI
+    depth=123.;
+#endif
+    float outer=(part==3||part==4)?z:-z;
+    float angle=atan(outer,abs(x)+abs(outer)<.0001?.001:x)/6.2831853;
+    // Studio keeps the outside stripe off the inner face of loose cuts.
+#ifdef LOOSE_LEGS
+    angle=max(-.083,angle);
+#endif
+    float v=clamp(-y/depth,.01,.99);
+    vec2 uv=vec2(.5+angle,.75*v);
+    vec3 dye=textureLod(jerseys,vec3(uv,2.),.35).rgb;
+    return c+textileLight*dye;
+  }
   if(part==5||part==10){
     if(finishKind!=.9375)return c;
     vec2 uv=vec2(0.,.75)+clamp(cut.xy,.014,.986)*vec2(1.,.25);
@@ -848,8 +875,11 @@ export function introKit(userLook:Look,ghost:boolean,opponent?:Look,replay=false
     const w=zoe?.86:player?[.93,1,1.08][look.build]*(slim?.88:1):1;
     const b=14*n;
     // Pelvis, waist, rib cage, collar and rolled hood.
+    const fitted=replay&&(look.legs===5||look.legs===7);
+    const loose=replay&&(look.legs===2||look.legs===4);
+    const capri=replay&&look.legs===7;
     if(ghost)form(b,rival?cloth:dark,[-24,0,0],[-13,23,31],[4,25,34],[26,19,29]);
-    else if(replay)sweep(24,b,cloth,[[-13,1,2,-3],[-10,11,20,-4],[-6,18,28,-3],
+    else if(replay)sweep(24,b,fitted?dark:cloth,[[-13,1,2,-3],[-10,11,20,-4],[-6,18,28,-3],
       [-1,20,32,-1],[5,22,34,-1],[13,24.5,34],[18,23,32]]);
     else form(b,cloth,[-18,0,0,-6],[-8,18,30,-3],[3,22,33,-1],[17,24,33],[21,19,29]);
     const shoulderWidth=ghost?42*w:32+13*w;
@@ -1101,13 +1131,49 @@ export function introKit(userLook:Look,ghost:boolean,opponent?:Look,replay=false
           [-5,12,11.8,.1],[-2,12.5,12,.8],[0,12.6,12.3,1.1],
           [3,12.4,12.1,.9],[6,12.4,12.2,.6],[13,13.4,12.6,.4],
           [23,16.6,14.8,1.1,.4*out],[35,18.3,16.3,1.7,.85*out],[43,17.1,14.9,.35],[50,16,14],[62,15,14],[79,14,13]];
-        // Retire hidden thigh rings inside the fabric. The long court
-        // shorts cover the widest part of the quadriceps in full drive.
-        sweep(16,leg+1.125,bare?skin:dark,outline.map(([y,x,z,a,c])=>{
-          const covered=look.legs===6&&y>=35||look.legs===1&&y>=43||look.legs===3&&y>=62;
-          const fit=thigh*(covered?.82:1);
-          return [y,x*fit,z*fit,a,c];
-        }));
+        // A close fit and a loose drape both continue up to the hip.
+        // Keep the existing knee pivot and the ankle in the same place.
+        if(fitted||loose){
+          const bag=look.legs===4?5.8:4.25;
+          const fabric:Ring[]=outline.filter(([y])=>y<43).map(([y,x,z,a,c])=>{
+            const ease=loose?bag*Math.min(1,Math.max(0,(y+83)/24)):0;
+            return [y,x*thigh+ease,z*thigh+ease,a,c];
+          });
+          const extra=loose?bag:0;
+          for(const [y,x,z] of [[43,18.6,16.8],[55,20,17],[68,21,17.2],[82,21,17.5],
+              [91,19.5,16.5],[98,14,13],[104,5,6],[105,0,0]]){
+            const drape=extra*Math.min(1,Math.max(0,(90-y)/23));
+            fabric.push([y,thigh*x+drape,thigh*z+drape,-1]);
+          }
+          const weight=leg+1.125;
+          if(capri){
+            const edge:Ring=[-32,14.45*thigh,12.6*thigh,-4,-.55*out];
+            sweep(16,weight,skin,[...fabric.filter(([y])=>y<-32),edge]);
+            fabric.splice(0,fabric.findIndex(([y])=>y>-32),edge);
+            // Align the cuff with all 16 vertices of the offset calf.
+            sweep(16,leg+1,trim,[[-32.4,15.1*thigh,13.2*thigh,-4,-.55*out],
+              [-29.8,15.6*thigh,13.5*thigh,-4,-.55*out]]);
+          }
+          sweep(16,weight,footwear?'#000000':fitted?dark:cloth,fabric);
+          if(loose){
+            form(leg+1,dark,[-78,10.8,10.4],[-70,11.6,11.1],[-68,11.7,11.3]);
+            if(look.legs===4){
+              // Outer cargo pocket, flap and zipper follow the thigh.
+              const offset=(16.4*thigh+extra)*out;
+              form(leg,cloth,[-60,8,1,-1,offset],[-57,11,5,-1,offset],[-36,12,5,-1,offset],[-31,10,1,-1,offset]);
+              form(leg,dark,[-39,12,5.8,-1,offset],[-33,12,5.7,-1,offset],[-31,10,2,-1,offset]);
+              form(leg,trim,[-55,1.2,1.3,3,offset+4.7*out],[-40,1.2,1.3,3,offset+4.7*out]);
+            }
+          }
+        }else{
+          // Retire hidden thigh rings inside the fabric. The long court
+          // shorts cover the widest part of the quadriceps in full drive.
+          sweep(16,leg+1.125,bare?skin:footwear?'#000000':dark,outline.map(([y,x,z,a,c])=>{
+            const covered=look.legs===6&&y>=35||look.legs===1&&y>=43||look.legs===3&&y>=62;
+            const fit=thigh*(covered?.82:1);
+            return [y,x*fit,z*fit,a,c];
+          }));
+        }
       }else{
         form(leg+1.125,bare?skin:dark,[-91,8,8],[-69,7,8],[-55,8.5,8.5,-1],
           [-45,11,10,-2],[-32,14.5,12.6,-4.2,-.55*out],[-25,14.8,12.8,-4.3,-.55*out],
@@ -1116,8 +1182,8 @@ export function introKit(userLook:Look,ghost:boolean,opponent?:Look,replay=false
           [35,18.3,16.6,1.8,.85*out],[50,20,17.4,1],[62,19,17],[79,20,17]);
       }
       if(replay&&bare){
-        shorts(leg,out,look,(slim?.96:1.04)*Math.sqrt(frame),cloth);
-      }else{
+        shorts(leg,out,look,(slim?.96:1.04)*Math.sqrt(frame),footwear?'#000000':cloth);
+      }else if(!fitted&&!loose){
         form(leg,cloth,[-51,18,18],[-47,22,18],[-32,22,18],[-17,24,18],[-4,24,18],[6,21,17],[16,12,13],[22,0,0]);
         form(leg,trim,[-48,22,18.5],[-44,23,19]);
       }
@@ -1516,7 +1582,12 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false,opponen
   if(replay&&look.fabric===1)defines+='\n#define LIGHT_KIT';
   if(jerseys)defines+='\n#define KIT\n#define PRINT_LENGTH '+(replay?replayPrintLength(look):101)+'.0';
   if(detailed)defines+='\n#define STUDIO_HEAD';
-  if(footwear)defines+='\n#define STUDIO_SHOES';
+  if(footwear){
+    defines+='\n#define STUDIO_SHOES';
+    if(![1,3,6].includes(look.legs))defines+='\n#define LONG_LEGS';
+    if([1,2,3,4,6].includes(look.legs))defines+='\n#define LOOSE_LEGS';
+    if(look.legs===7)defines+='\n#define CAPRI';
+  }
   const closeProgram=()=>{
     gl.deleteTexture(jerseys);
     gl.deleteProgram(program);

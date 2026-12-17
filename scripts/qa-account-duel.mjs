@@ -1273,7 +1273,8 @@ async function exerciseDuels(browser,root,output) {
       const speed=actor===host?8:paired60?5:6
       // Separate local Creator choices for the two synthetic accounts. Neither
       // the replay nor the duel API may replace them with a shared default.
-      const kit=actor===host?{model:1,top:8,hair:5,accent:0,fabric:2,accessory:7,face:1,skin:5,shoes:2}:{model:0,top:6,accent:3,fabric:1,accessory:6}
+      const kit=actor===host?{model:1,top:8,hair:5,accent:0,fabric:2,accessory:7,face:1,skin:5,shoes:2,legs:7}
+        :{model:0,top:6,accent:3,fabric:1,accessory:6,legs:4}
       await page.addInitScript(([user,token,denied,speed,failureCode,outfit,pairedReplay])=>{
         if(outfit){
           const key='runnit:street:v1:'+JSON.stringify([user.id,'runner'])
@@ -1302,6 +1303,17 @@ async function exerciseDuels(browser,root,output) {
           const send=WebGL2RenderingContext.prototype.bufferData
           WebGL2RenderingContext.prototype.bufferData=function(target,data,...rest){
             if(this.canvas.matches('.st-theater .st-replay-runner') && target===this.ARRAY_BUFFER && data instanceof Float32Array){
+              // Read back the chosen cut from the actual knee buffer.
+              // Both legs use the skin-coloured shin under a Capri hem
+              // or a cargo pocket outboard of the regular thigh.
+              window.replayLegs=[18,23].map((bone,index)=>{
+                let skin=false,pocket=false
+                for(let i=0;i<data.length;i+=10){
+                  if(data[i+9]===bone+.125&&data[i+1]===-45&&data[i+6]>0)skin=true
+                  if(data[i+9]===bone-1&&data[i+1]===-39&&data[i+2]*(index?-1:1)>24)pocket=true
+                }
+                return {skin,pocket}
+              })
               window.replayAnatomy=data.some((v,i)=>i%10===9&&v===15.8125)
             }
             return send.call(this,target,data,...rest)
@@ -1326,7 +1338,7 @@ async function exerciseDuels(browser,root,output) {
                 tiles.push({skin:pixel(1,1),eyes:[eye(48),eye(80)]})
               }else if(args[4]===2){
                 // Lower quarter of the 128px atlas: heel stripe and shell.
-                tiles.push({trim:pixel(2,101),shoe:pixel(31,98)})
+                tiles.push({trim:pixel(2,101),shoe:pixel(31,98),legs:pixel(1,3)})
               }else tiles.push([pixel(59,52),pixel(64,100)])
             }
             return upload.apply(this,args)
@@ -1594,6 +1606,11 @@ async function exerciseDuels(browser,root,output) {
           await page.getByRole('button',{name:'Look speichern',exact:true}).click()
           await page.getByText('Auf diesem Gerät gespeichert.',{exact:true}).waitFor()
           await page.evaluate(([key,kit])=>localStorage.setItem(key,JSON.stringify(kit)),[runnerKey(actor),kit])
+          // Inspect the unsaved Studio preview without changing the team
+          // portrait cache used later by the two-lane comparison.
+          await page.reload({waitUntil:'domcontentloaded'})
+          await page.locator('.kit-preview canvas.kit-canvas:not([data-team])').waitFor({timeout:20000})
+          await capture('modular-creator')
           fitting=false
           probes=0
         }
@@ -1726,6 +1743,9 @@ async function exerciseDuels(browser,root,output) {
                 const local=finish.getByRole('button',{name:'Lokal erneut sichern',exact:true})
                 const key='runnit:pending-finish:v2:'+actor
                 await local.waitFor()
+                const arrival=finish.locator('.duel-finish-hero')
+                if(shared)assert.equal(await arrival.locator('.duel-arrival-portrait:empty').count(),1)
+                assert.ok(await arrival.evaluate(el=>getComputedStyle(el).backgroundImage.includes('/street/intro-arena.webp')))
                 await finish.getByRole('alert').filter({hasText:'Zielzeit nicht lokal gesichert.'}).waitFor()
                 assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),null)
                 assert.equal(await page.evaluate(()=>window.failedLocalStart),Date.parse(readStart))
@@ -1926,10 +1946,12 @@ async function exerciseDuels(browser,root,output) {
               await inspectAccountReplay(page,results.get(actor).time_ms,distance,capture,touch,kit)
               // Number 13 on blue court kit vs. the dark Speed Suit centre.
               if(replayKit)assert.equal(await page.evaluate(()=>window.replayAnatomy),true)
+              if(replayKit)assert.deepEqual(await page.evaluate(()=>window.replayLegs),
+                Array(2).fill({skin:actor===host,pocket:actor===peer}))
               if(replayKit)assert.deepEqual(await page.evaluate(()=>window.replayTiles),
                 [actor===host?[[237,250,255],[32,110,218]]:[[6,18,40],[6,18,40]],
                   {skin:actor===host?[59,33,31]:[223,147,93],eyes:[true,true]},
-                  {trim:actor===host?[189,255,0]:[254,68,163],shoe:actor===host?[32,110,218]:[148,171,198]}])
+                  {trim:actor===host?[189,255,0]:[254,68,163],shoe:actor===host?[32,110,218]:[148,171,198],legs:actor===host?[12,21,48]:[227,239,252]}])
               if(replayKit)assert.ok(await page.evaluate(()=>JSON.stringify(window.inlineTiles)===JSON.stringify(window.replayTiles)))
               if(shared)assert.equal(await page.locator('.st-result .st-finish-portrait image').count(),0)
               if(replayKit)await inspectTeamReplay(page,actor,distance,capture,shared)

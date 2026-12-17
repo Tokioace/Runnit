@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V405
+Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V406
 
 ## Jetzt einsteigen
 
@@ -18,6 +18,7 @@ Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritt
 
 - Vorrang seit 17.12. hat die externe Beta. Die Überarbeitung der Hände ist beendet. Creator und Replay parallel zur Integration weiterentwickeln. Die bisherige interne TestFlight-Diagnose ist keine externe Freigabe.
 - Eine eigene Art Direction prüft den vollständigen Ablauf mit der Referenzmatrix und realen Renderings, schlägt konkrete Verbesserungen vor und setzt die ausgewählten Entwürfe um. Regelmäßig die Übersicht aktualisieren und kleine Bildschirme, Fehlerzustände und Zwischenansichten einschließen.
+- V406 [Modulare Kleidung](docs/street-studio.md#v406) im Creator, auf beiden Replay-Bahnen und nach WebGL-Verlust vergleichen. Vorläufiger 1v1-Status nur mit passendem lokalen Porträt oder neutraler Arena. V405 hat die 60-m-Aktivierungsprobe und den Doppelfehler bei der Zielsicherung im Browser bestanden. Die echte Datenbank ist weiterhin unverändert.
 - V405 [Browserprobe](docs/street-qa.md#v405). Die verzögerte Antwort im bereits geprüften Serverhandler halten. V404 scheiterte im Testaufbau an einer doppelt behandelten Browseranfrage.
 - V404 [60 m und Wiederherstellung](docs/street-qa.md#v404). Nur bei offener 60-m-Rangliste nachprüfen. Lokale Zielsicherung unabhängig vom Versand wiederholen. Widerruf sofort in allen Ansichten derselben Sitzung anwenden. Modulare Brillen auch bei WebGL-Verlust mit dem Profil vergleichen. Sicherung, Rücksicherung und reale Geräte bleiben offen.
 - V403 [Wiedergabe mit zwei belegten Grafikbahnen](docs/street-qa.md#v403). Beide 3D-Figuren bei Last gemeinsam aktualisieren. Wettkampfuhr, Zielgrenzen und Freigabefristen unabhängig vom Rendering erhalten. CodeQL 135 und 136 unter V402 erledigt, erneute Browserprüfung nach dem Abbruch auf 320 Pixeln erforderlich.

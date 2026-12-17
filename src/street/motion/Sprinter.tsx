@@ -41,10 +41,12 @@ export default function Sprinter({ athlete, replay=false }: { athlete: CoachName
   const cloth = look ? choices.fabric[look.fabric] : '#151834';
   // A modular replay borrows its visor colours from the Studio. Only
   // the team rig keeps Zak's or Zoe's visor after changing the accent.
-  const teamVisor=!!look&&(replay ? hasVisor(look.accessory)&&teamModel(look)!==undefined
+  const modularReplay=replay&&!!look&&teamModel(look)===undefined;
+  const teamVisor=!!look&&(replay ? hasVisor(look.accessory)&&!modularReplay
     : look.accessory===6||look.accessory===7);
   const paint = (key:string) => 'url(#'+id+key+')';
   const jersey=look?.top, pants=look?.legs, shoe=look?.shoes;
+  const cut=modularReplay?pants:undefined;
   const exposed=pants===1||pants===3||pants===6;
   const jog=pants===2||pants===4;
   const long=jersey===0||jersey===5||jersey===6;
@@ -89,19 +91,50 @@ export default function Sprinter({ athlete, replay=false }: { athlete: CoachName
     </g>;
   }
   function foot(far:boolean) {
+    const loose=cut===2||cut===4;
     return <g opacity={far ? .94 : 1}>
       <g transform={fit}>
-      <path d="M-24-4Q-20-26 8-20 25-14 25 14Q28 40 19 58L14 95Q-4 106-12 95L-16 62-22 44Z" fill={leg}/>
+      <path d={loose?'M-26-4Q-20-26 8-20 28-15 27 14L29 39 23 63 24 69 19 76 18 95Q-2 110-17 94L-21 76-19 70-26 45Z'
+        :'M-24-4Q-20-26 8-20 25-14 25 14Q28 40 19 58L14 95Q-4 106-12 95L-16 62-22 44Z'} fill={leg}/>
       <path d="M-14 47Q-4 64 2 88L-9 91Z" stroke="none" fill="#061a37" opacity=".58"/>
       <path d="M18 45Q26 57 9 83Z" stroke="none" fill="#eaffff" opacity=".56"/>
-      {pants===5||pants===7 ? <path d="M-22 8L8 16-10 38 8 24-10 79-6 44-15 51Z" fill={trim} stroke="none"/> :
+      {loose ? <>
+        <path d="M-20-11L-6-14 9 32-4 71-12 84-5 35Z M-20 69L11 73-17 76Z" fill="#051334" opacity=".8" stroke="none"/>
+        {cut===4 ? <>
+          <path d="M-23 26L7 22 11 58-18 62-24 57Z" fill={jacket}/>
+          <path d="M-25 25L9 21 10 32-23 37Z" fill={paint('dark')}/>
+          <path d="M-16 36L-14 59" stroke={trim} strokeWidth="3"/>
+          <circle cx="-7" cy="29" r="2.5" fill={white}/>
+        </> : <>
+          <path d="M-12-5L-4 0 5 32-5 55 2 50-12 83-3 42-9 47 1 30Z" fill={trim} stroke="none"/>
+          <path d="M-5 2L9 18" stroke={white} strokeWidth="2.5"/>
+        </>}
+      </> : pants===5||pants===7 ? <path d="M-22 8L8 16-10 38 8 24-10 79-6 44-15 51Z" fill={trim} stroke="none"/> :
       <g transform={look?'scale(1 '+[.55,1,1.16,.71,1.21,.96,1.43][pants]+')':undefined}>
-      <path d="M-24-8L-11-18 16-18Q27-13 30 18L28 26 32 39 29 44 30 52-24 56-23 42-29 34-25 21Q-31 6-24-8" fill={jacket}/>
+      <path d={cut===3?'M-24-8L-11-18 16-18Q26-13 30 18L28 26 31 49 0 55-8 38-15 54-25 55-24 41-29 34-25 21Q-31 6-24-8'
+        :'M-24-8L-11-18 16-18Q27-13 30 18L28 26 32 39 29 44 30 52-24 56-23 42-29 34-25 21Q-31 6-24-8'} fill={cut===1?paint('dark'):jacket}/>
+      {cut===1||cut===3||cut===6 ? <>
+        {cut===1&&<>
+          <path d="M-22-7L2 0-14 24-5 21-18 47-13 29-21 33-9 7Z M23 27L9 45 26 39Z" fill={cloth} stroke="none"/>
+          <path d="M-11-5L-3 10-9 22 0 18-16 40-13 25-18 28Z" fill={trim} stroke="none"/>
+        </>}
+        {cut===3&&<>
+          <path d="M-22-7L-7-14-4 14-14 49-15 20-21 29Z" fill={trim} stroke="none"/>
+          <path d="M-18 51L-8 32 2 51 30 46" stroke={white} fill="none" strokeWidth="3"/>
+        </>}
+        {cut===6&&<>
+          <path d="M-23-8L-5-14-4 52-22 54Z" fill="#091432" stroke="none"/>
+          <path d="M-18-9L-13-11-12 52-17 53Z M-10-12L-8-13-7 52-9 52Z" fill={trim} stroke="none"/>
+          <path d="M-23 47L30 44" stroke={white} strokeWidth="3"/>
+        </>}
+        <path d={cut===3?'M-24 53L-16 52-8 36 1 53 30 48':'M-23 54L29 50'} fill="none" stroke={trim} strokeWidth="3"/>
+      </> : <>
       <path d="M-21-9Q-19 9-9 24L-1 35 24 11 14 38-20 44Z" fill="#050c22" opacity=".58" stroke="none"/>
       <path d="M-19-13L-8-16-8 23 0 38 25 36 0 44-16 30Z" fill={trim} stroke="none"/>
       <path d="M-14 7L-8 17-4 28 9 29-7 31Z M-23 48L30 44 29 48-23 52Z" fill={white} stroke="none"/>
       <path d="M19-8L27 17 16 12Z" fill={white} stroke="none" opacity=".62"/>
-      <g transform={pants===0?'translate(11 19) scale(.7 1.15)':'translate(11 22) scale(.8)'}>{look?.fabric===1?mark('#0a2043'):R}</g>
+      </>}
+      <g transform={pants===0?'translate(11 19) scale(.7 1.15)':'translate(11 22) scale(.8)'}>{look?.fabric===1&&cut!==1?mark('#0a2043'):R}</g>
       {pants===4&&<>
         <path d="M-20 19L6 17 10 39-16 44Z" fill={jacket}/>
         <path d="M-21 17L8 15 10 22-20 27Z" fill={paint('dark')}/>
@@ -120,9 +153,20 @@ export default function Sprinter({ athlete, replay=false }: { athlete: CoachName
         {jog&&<path d="M-14-2L14-6 15 16 11 22 15 30 9 61 12 69-14 70-18 50-16 43-21 37Z" fill={jacket}/>}
         <path d="M-13 9L-4 23-10 43-7 75-17 30Z" fill="#050d2d" stroke="none" opacity=".7"/>
         <path d="M7 5L13 2 6 50 0 70Z" fill={white} stroke="none" opacity=".5"/>
+        {(cut===5||cut===7)&&<path d={cut===7?'M-14 27L2 9-4 24 3 22-10 33Z':'M-11 51L5 12-1 34 7 30-5 52Z'} fill={cut===7?white:cloth} stroke="none"/>}
+        {cut===7&&<path d="M-19 34L12 30" stroke={trim} strokeWidth="3"/>}
+        {loose ? <>
+          {cut===4 ? <>
+            <path d="M-14 1L14-3 15 9-15 12Z" fill={paint('dark')}/>
+            <path d="M-14 5L14 1" stroke={trim} strokeWidth="2.5"/>
+            <path d="M-14 31L4 21-5 39 7 36-12 56-5 42-13 45Z" fill={trim} stroke="none"/>
+          </> : <path d="M-6 25L-1 17-5 36 5 32-6 61-2 40-10 44Z" fill={trim} stroke="none"/>}
+          <path d="M-14 66L11 64 10 81-12 82Z" fill={paint('dark')}/>
+        </> : <>
         <path d="M-15 58L10 55 9 83-12 85Z" fill={paint('boot')}/>
         <path d="M-13 63L9 61" stroke={trim} strokeWidth="4"/>
         <g transform="translate(-2 72) scale(.6)" fill="#091737">{R}</g>
+        </>}
         <g>
           {heel&&<path d="M-14-18L9-16 14-7 1-3-15-4Z" fill={trainer} stroke={trim}/>}
           <path d="M-14-6L-7-10 3-5 11-11 23-2 36 2Q48 3 43 12L27 16 1 14-14 16Z" fill={look?trainer:paint('boot')}/>
