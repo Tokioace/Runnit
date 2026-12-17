@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react'
 import type { openReplayTrack } from './introTrack'
+import type { ReplayStart } from './replayClock'
 import type { Look } from './settings'
 import { teamModel } from './studio/teamLook'
 
@@ -23,7 +24,8 @@ function paint(scene:ReplayScene,ground:HTMLDivElement,m:number,distance:number,
 
 // The vector rig remains mounted underneath. Only an explicitly enlarged
 // sprint gets a context. No independent animation clock or GPU readback.
-export default function ReplayRunner({canvas,poseVector,look,m,distance,ready}:{
+export default function ReplayRunner({model,canvas,poseVector,look,m,distance,ready}:{
+  model:ReplayStart,
   canvas:RefObject<HTMLCanvasElement>,poseVector:(meters:number)=>void,
   look:Look,m:number,distance:number,ready:number
 }){
@@ -58,10 +60,14 @@ export default function ReplayRunner({canvas,poseVector,look,m,distance,ready}:{
       // pose synchronously, before the browser can show a stale silhouette.
       if(reveal&&wasLive)poseVector(position.current.m)
     }
+    function failed(){
+      retire()
+      if(team!==undefined)model.fail()
+    }
     function lost(event:Event){
       event.preventDefault()
       contextLost.current=true
-      retire()
+      failed()
     }
     function restored(){
       if(!contextLost.current)return
@@ -99,16 +105,17 @@ export default function ReplayRunner({canvas,poseVector,look,m,distance,ready}:{
           }
           current=openReplayTrack(node,look,head)
         }
-        if(!current)return
+        if(!current)return failed()
         scene=current
         paint(current,ground.current!,position.current.m,distance,position.current.ready)
         redraw.current=()=>{
           try{paint(current,ground.current!,position.current.m,distance,position.current.ready)}
-          catch{retire()}
+          catch{failed()}
         }
         if(team!==undefined)node.dataset.team=team?'Zoe':'Zak'
+        model.unavailable=false
         node.dataset.live='true'
-      }catch{if(token===generation)retire()}
+      }catch{if(token===generation)failed()}
     }
     media.addEventListener('change',prepare)
     document.addEventListener('visibilitychange',prepare)
@@ -121,8 +128,9 @@ export default function ReplayRunner({canvas,poseVector,look,m,distance,ready}:{
       node.removeEventListener('webglcontextlost',lost)
       node.removeEventListener('webglcontextrestored',restored)
       retire(false)
+      model.unavailable=false
     }
-  },[look,distance,canvas,poseVector])
+  },[look,distance,canvas,poseVector,model])
   return <>
     <svg className="st-replay-marks" viewBox="-0.5 -0.5 1 1" aria-hidden focusable="false">
       <path ref={marks} d={stripes} fill="none" stroke="#adf0ff" strokeWidth="1.5" vectorEffect="non-scaling-stroke"/>

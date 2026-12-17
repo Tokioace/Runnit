@@ -321,3 +321,11 @@ Im vergrößerten Sprint-Replay spielt **Start** die ersten 1,5 Rennsekunden mit
 Die Wiedergabe rechnet einen verspäteten Bildwechsel über die Tempogrenze hinweg mit derselben Zeitbasis weiter. Pausieren hält die Position. Ein Sprung über Strecke, Zeit oder Abschnitt beendet die Startzeitlupe. Das manuell gewählte Wiedergabetempo und die Zielzeitlupe bleiben beim Spulen wie bisher erhalten. Die kompakte Ergebnisanzeige und Street Routes behalten ihre bisherigen Tasten. Die Animationsdaten sind eine Illustration auf Grundlage der Strecke und enthalten keine Erfassung der Körperhaltung.
 
 Sobald der 3D-Renderer sichtbar ist, entfallen die laufenden Gelenktransformationen des verdeckten SVG. Verliert WebGL den Kontext oder schaltet das System auf reduzierte Bewegung, übernimmt die Ersatzfigur synchron die aktuelle Streckenposition, auch bei Pause. Die Chromium-Prüfung zählt Änderungen der verdeckten Gelenke und vergleicht die sichtbare Pose mit der kompakten Ansicht. Diese Prüfung liefert keine Bildratenmessung auf einem iPhone.
+
+## V335 · Start bei Grafikausfall
+
+[Startansicht im regulären Kontoreplay](review/v334-replay.webp) im Chromium-Test mit synthetischen 60-m-Läufen. Oben V333, unten V334. Die neue Starttaste und die Zieltaste liegen in der vorhandenen Bedienleiste. Zusätzliche Kontrolle der kompakten Ansicht bei 320 und 390 Pixeln Breite. Die Zeiten der synthetischen Läufe variieren zwischen den Prüfungen.
+
+Bei verlorenem WebGL-Kontext, einem fehlgeschlagenen Ladevorgang oder einem Zeichenfehler konnte die Vektorfigur bis zu 3,12 Sekunden vor dem Start warten. Die Ersatzfigur kann diesen Tiefstart nicht zeigen. Bei bestätigtem Ausfall überspringt die Wiedergabe jetzt den verbleibenden Vorlauf. Eine Pause bleibt bestehen. Das Rennen bleibt bei null oder an der bereits erreichten positiven Zeit. Der laufende Ladevorgang allein gilt weiterhin nicht als Fehler.
+
+Bei Rückkehr der 3D-Grafik bleibt die Wiedergabe an der aktuellen Position. Fortsetzen nach einem übersprungenen Tiefstart beginnt direkt am Startsignal. Ein bewusster Sprung auf 0 m ermöglicht erneut den Tiefstart. Die Browserprüfung unterbricht das pausierte Replay von Zoe bei Vierteltempo und normalem Tempo und prüft nach dem Wiederherstellen die Fortsetzung. Auf dem iPhone stehen dieser Wechsel und Hintergrundunterbrechungen noch aus.

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {replaySpeed,watchReplay} from '../src/street/motion/replayClock.ts'
+import {ReplayStart,replaySpeed,watchReplay} from '../src/street/motion/replayClock.ts'
 
 function replay(t,{playing=true,time=-780,reduced=false,rate=1}={}){
   const media=Object.assign(new EventTarget(),{matches:reduced})
@@ -19,7 +19,8 @@ function replay(t,{playing=true,time=-780,reduced=false,rate=1}={}){
     t.after(()=>{if(old)Object.defineProperty(globalThis,name,old);else delete globalThis[name]})
   }
   const position={current:time}
-  const close=watchReplay({position,playing,duration:9000,rate,expanded:()=>true,
+  const model=new ReplayStart()
+  const close=watchReplay({model,position,playing,duration:9000,rate,expanded:()=>true,
     seek:value=>painted.push(value),stop:done=>stopped.push(done)})
   function advance(ms){
     now+=ms
@@ -31,7 +32,7 @@ function replay(t,{playing=true,time=-780,reduced=false,rate=1}={}){
     media.matches=matches
     media.dispatchEvent(new Event('change'))
   }
-  return {position,advance,change,painted,stopped,queue,close,page}
+  return {model,position,advance,change,painted,stopped,queue,close,page}
 }
 
 test('reduced motion drops the remaining start animation without advancing race time',t=>{
@@ -153,4 +154,30 @@ test('finish slowdown remains at quarter speed even after a seek to the start',t
   assert.equal(r.painted.at(-1),2000)
   assert.equal(replaySpeed(.25,r.position.current),.25)
   r.close()
+})
+
+test('failed model loading cancels the lead-in and keeps quarter speed from zero',t=>{
+  const r=replay(t,{rate:'start'})
+  r.advance(800)
+  assert.equal(r.position.current,-580)
+  r.model.fail()
+  assert.equal(r.painted.at(-1),0)
+  r.advance(100)
+  assert.equal(r.painted.at(-1),25)
+  r.model.fail()
+  r.advance(100)
+  assert.equal(r.position.current,50)
+  r.close()
+})
+
+test('context loss leaves a paused start at zero without scheduling a frame',t=>{
+  const r=replay(t,{rate:'start',playing:false,time:-345})
+  r.model.fail()
+  assert.deepEqual(r.painted,[0])
+  assert.equal(r.position.current,0)
+  assert.equal(r.queue.size,0)
+  r.close()
+  r.position.current=-345
+  r.model.fail()
+  assert.equal(r.position.current,-345)
 })

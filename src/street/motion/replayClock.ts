@@ -16,7 +16,18 @@ function advance(initial:number,wallTime:number,rate:ReplayRate){
   return initial+wallTime*speed
 }
 
+// Loading can still deliver a set pose. Only a confirmed failure cancels
+// the prelude. Notify the active clock without restarting a race in flight.
+export class ReplayStart extends EventTarget {
+  unavailable=false
+  fail(){
+    this.unavailable=true
+    this.dispatchEvent(new Event('unavailable'))
+  }
+}
+
 type Playback={
+  model?:ReplayStart
   position:{current:number}
   playing:boolean
   duration:number
@@ -28,7 +39,7 @@ type Playback={
 
 // The signed position includes only the optional lead-in before Web GO.
 // Seeking, speed changes and pause retain a single source of playback time.
-export function watchReplay({position,playing,duration,rate,expanded,seek,stop}:Playback){
+export function watchReplay({model,position,playing,duration,rate,expanded,seek,stop}:Playback){
   if(!playing&&position.current>=0)return
   let frame:number|undefined,last=0,next=0
   let start=performance.now(),initial=position.current
@@ -52,16 +63,17 @@ export function watchReplay({position,playing,duration,rate,expanded,seek,stop}:
     if(position.current<duration)frame=requestAnimationFrame(render)
     else stop(true)
   }
-  // The supporting 3D pose disappears when motion is reduced. Drop
+  // The supporting pose disappears on failure or reduced motion. Drop
   // only the remaining lead-in, even while paused. Rebase the next
   // animation frame so it cannot put the clock back below zero.
   function skipLeadIn(){
-    if(!reduced.matches||position.current>=0)return
+    if(position.current>=0||(!reduced.matches&&!model?.unavailable))return
     start=performance.now()
     initial=position.current=0
     seek(0)
   }
   if(initial<0){
+    model?.addEventListener('unavailable',skipLeadIn)
     reduced.addEventListener('change',skipLeadIn)
     skipLeadIn()
   }
@@ -72,6 +84,7 @@ export function watchReplay({position,playing,duration,rate,expanded,seek,stop}:
   }
   return ()=>{
     if(frame!==undefined)cancelAnimationFrame(frame)
+    model?.removeEventListener('unavailable',skipLeadIn)
     reduced.removeEventListener('change',skipLeadIn)
     document.removeEventListener('visibilitychange',hide)
   }

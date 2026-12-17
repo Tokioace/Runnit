@@ -112,6 +112,39 @@ export async function inspectAccountReplay(page,ms,distance,capture) {
   if(replayKit)assert.deepEqual(visible,await replay.locator('svg.stride').evaluate(stridePose))
 }
 
+// Record the first committed frame of each phase. Polling the clock and
+// speed separately can combine two different poses on a busy GPU runner.
+async function observeStart(theater,until,pause=false,action='Start in Zeitlupe'){
+  await theater.evaluate((el,{until,pause})=>{
+    const frames={}
+    window.slowFrames=frames
+    const observer=new MutationObserver(()=>{
+      const stop=el.querySelector('button[aria-label="Pause"]')
+      if(!stop)return
+      const label=el.querySelector('.st-clock span').textContent
+      const elapsed=Number(el.querySelector('.st-transport input').value)
+      const rate=el.querySelector('button[aria-label="Wiedergabetempo"]').textContent
+      const phase=label==='Startposition'||label==='Fertig'?'lead':
+        elapsed>0?(rate==='1×'?'normal':'go'):null
+      if(!phase||frames[phase])return
+      frames[phase]={elapsed,rate,label}
+      if(phase===until){
+        observer.disconnect()
+        if(pause)stop.click()
+      }
+    })
+    observer.observe(el,{subtree:true,characterData:true,childList:true,
+      attributes:true,attributeFilter:['aria-label','aria-valuetext']})
+  },{until,pause})
+  await theater.getByRole('button',{name:action,exact:true}).click()
+  const page=theater.page()
+  // Real frames. The 780 ms lead-in and first 1.5 s at quarter speed
+  // together take longer than the suite's 9 s timeout.
+  await page.waitForFunction(phase=>window.slowFrames[phase],until,{timeout:20000})
+  if(pause)await theater.getByRole('button',{name:'Replay starten',exact:true}).waitFor()
+  return page.evaluate(()=>window.slowFrames)
+}
+
 async function inspectSlowStart(theater,model,split,finish){
   const button=name=>theater.getByRole('button',{name,exact:true})
   const start=button('Start in Zeitlupe')
@@ -119,18 +152,12 @@ async function inspectSlowStart(theater,model,split,finish){
   const time=theater.getByRole('slider',{name:'Zeit im Replay',exact:true})
   const mid=theater.locator('.st-cuts button').nth(2)
   assert.match((await start.textContent()).trim(),/^Start\s*0,25×$/)
-  await start.click()
-  await rate.filter({hasText:'0,25×'}).waitFor()
-  assert.equal(await time.inputValue(),'0')
-  assert.match(await theater.locator('.st-clock span').textContent(),/^(Startposition|Fertig)$/)
+  const {lead,go,normal}=await observeStart(theater,model?'lead':'normal')
+  assert.deepEqual(lead,{elapsed:0,rate:'0,25×',label:'Startposition'})
   if(model===0){
-    // Use real animation frames. The 780 ms lead-in and first 1.5 s at
-    // quarter speed together take longer than the suite's 9 s timeout.
-    await theater.locator('.st-clock span').filter({hasText:/ m$/}).waitFor()
-    assert.equal(await rate.textContent(),'0,25×')
-    await rate.filter({hasText:/^1×$/}).waitFor({timeout:20000})
-    const elapsed=Number(await time.inputValue())
-    assert.ok(elapsed>=1500&&elapsed<Number(finish))
+    assert.equal(go.rate,'0,25×')
+    assert.ok(go.elapsed>0&&go.elapsed<=1500)
+    assert.ok(normal.elapsed>=1500&&normal.elapsed<Number(finish))
     assert.ok(await button('Pause').isVisible())
   }
   await mid.click()
@@ -290,6 +317,45 @@ async function inspectTeamReplay(page,actor,distance,capture){
       assert.deepEqual(await page.evaluate(()=>window.teamDraws.at(-1)),{...draws.at(-1),style:0,offset:4*(51120+4032)})
       assert.equal(await time(theater).inputValue(),'0')
       assert.equal(await page.evaluate(key=>localStorage.getItem(key),key),plain)
+
+      // Lose WebGL while paused in the slow lead-in. There is no pending
+      // animation frame that could repair a stale clock after this handoff.
+      const pausedStart=await observeStart(theater,'lead',true)
+      assert.deepEqual(pausedStart.lead,{elapsed:0,rate:'0,25×',label:'Startposition'})
+      const position=theater.locator('.st-clock span')
+      assert.equal(await position.textContent(),'Startposition')
+      const canvas=theater.locator('canvas.st-replay-runner')
+      const lose=()=>canvas.evaluate(el=>{
+        window.lostReplay=el.getContext('webgl2').getExtension('WEBGL_lose_context')
+        window.lostReplay.loseContext()
+      })
+      const restore=async()=>{
+        await page.evaluate(()=>window.lostReplay.restoreContext())
+        await theater.locator('canvas.st-replay-runner[data-live="true"][data-team="Zoe"]').waitFor()
+      }
+      await lose()
+      await theater.locator('svg.stride').waitFor()
+      await position.filter({hasText:/^0,0 m$/}).waitFor()
+      assert.equal(await time(theater).inputValue(),'0')
+      assert.equal(await theater.locator('.st-clock b').textContent(),'0,00 s')
+      assert.ok(await theater.getByRole('button',{name:'Replay starten',exact:true}).isVisible())
+      const vector=await observeStart(theater,'go',true)
+      assert.equal(vector.lead,undefined,'The vector runner cannot show the 3D lead-in')
+      assert.ok(vector.go.elapsed>0)
+      assert.equal(vector.go.rate,'0,25×')
+      assert.ok(await theater.locator('svg.stride').isVisible())
+      await restore()
+      // An explicit seek to zero re-arms the normal start. A resume at
+      // zero after a context failure must not replay the set a second time.
+      await theater.locator('.st-cuts button').first().click()
+      const normal=await observeStart(theater,'lead',true,'Replay starten')
+      assert.equal(normal.lead.rate,'1×')
+      await lose()
+      await position.filter({hasText:/^0,0 m$/}).waitFor()
+      await restore()
+      const resumed=await observeStart(theater,'normal',true,'Replay starten')
+      assert.equal(resumed.lead,undefined)
+      assert.ok(resumed.normal.elapsed>0)
     }
   }finally{
     page.off('request',monitor)

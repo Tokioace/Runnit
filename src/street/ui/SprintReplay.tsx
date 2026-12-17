@@ -1,6 +1,6 @@
 import { memo, useState, useEffect, useRef, useMemo, useLayoutEffect } from 'react'
 import { Flag, Maximize2, X, Pause, Play } from 'lucide-react'
-import { replaySpeed, watchReplay, type ReplayRate } from '../motion/replayClock'
+import { ReplayStart, replaySpeed, watchReplay, type ReplayRate } from '../motion/replayClock'
 import ReplayRunner from '../motion/ReplayRunner'
 import RouteTrace from '../RouteTrace'
 import { atTime, type Progress, type Point } from '../geometry'
@@ -39,7 +39,7 @@ function crossing(points:Progress[],distance:number,ms:number,m:number){
 const Athlete=memo(Sprinter)
 const replayDistance=(m:number)=>m.toFixed(1).replace('.',',')+' m'
 
-function SprintLane({outfit,m,distance,goTo,expanded,follow,ready}:{ready:number,follow:boolean,expanded:boolean,outfit:Look,m:number,distance:number,goTo:(m:number)=>void}){
+function SprintLane({outfit,m,distance,goTo,expanded,follow,ready,model}:{model:ReplayStart,ready:number,follow:boolean,expanded:boolean,outfit:Look,m:number,distance:number,goTo:(m:number)=>void}){
   const rig=useRef<HTMLDivElement>(null)
   const canvas=useRef<HTMLCanvasElement>(null)
   // Horizontal position is trace data. The joint cycle is an illustration,
@@ -70,7 +70,7 @@ function SprintLane({outfit,m,distance,goTo,expanded,follow,ready}:{ready:number
       </div>
       <div className="st-progress" style={{transform:'scaleX('+fraction+')'}}/>
       <div className="st-pacer" data-moving={m>0} style={{transform:'translateX('+camera*100+'%)'}} ref={rig}>
-        {expanded&&<ReplayRunner canvas={canvas} poseVector={poseVector} look={outfit} ready={ready} m={m} distance={distance}/>}
+        {expanded&&<ReplayRunner model={model} canvas={canvas} poseVector={poseVector} look={outfit} ready={ready} m={m} distance={distance}/>}
         <Athlete athlete={outfit}/>
       </div>
       <input type="range" min={0} max={distance} step={.1} value={m}
@@ -88,7 +88,9 @@ export default function SprintReplay({points,distance,ms,userId,path,mode,label=
   const [stamp,seek]=useState(0)
   const elapsed=Math.max(0,stamp)
   const [rate,speed]=useState<ReplayRate>(1)
-  const ready=stamp<0?1+stamp/leadIn:Number(stamp>0||playing||rate==='start')
+  // A paused GO after a skipped set is distinct from a seek to zero.
+  const [started,markStarted]=useState(false)
+  const ready=stamp<0?1+stamp/leadIn:Number(stamp>0||started)
   const pace=replaySpeed(rate,stamp)
   const [cut,recut]=useState(0)
   const theater=useRef<HTMLDialogElement>(null)
@@ -100,6 +102,7 @@ export default function SprintReplay({points,distance,ms,userId,path,mode,label=
   // Freeze one outfit per view. A quick tap before the model finishes
   // loading must use the same start sequence as a tap after the first draw.
   const outfit=useMemo(()=>getLook(userId),[userId,expanded])
+  const model=useMemo(()=>new ReplayStart(),[userId])
   const pos=useRef(0)
   const onCourse=path?.length>1
   const replayTime=(t:number)=>onCourse||mode==='route'?formatRaceClock(t):t?formatRaceTime(t):'0,00 s'
@@ -131,27 +134,29 @@ export default function SprintReplay({points,distance,ms,userId,path,mode,label=
   },[splits,points])
   const pausedLeadIn=!playing&&stamp<0
   useEffect(()=>watchReplay({
-    position:pos,playing,duration:ms,rate,expanded:()=>!!theater.current?.open,seek,
+    model,position:pos,playing,duration:ms,rate,expanded:()=>!!theater.current?.open,seek,
     stop:finished=>{
       toggle(false)
       if(finished&&(rate===.25||rate==='start'))speed(1)
     }
-  }),[playing,rate,ms,cut,pausedLeadIn])
+  }),[model,playing,rate,ms,cut,pausedLeadIn])
   if(!points || points.length<2)return <p>Keine vollständige Spur für das Replay.</p>
   const m=atTime(points,elapsed)
   const jump=(time:number)=>{
     toggle(false)
+    markStarted(false)
     if(rate==='start')speed(1)
     pos.current=time
     seek(time)
   }
   function startTime(){
     const team=theater.current?.open&&teamModel(outfit)!==undefined
-    return team&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches?-leadIn:0
+    return team&&!model.unavailable&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches?-leadIn:0
   }
   function slowMotion(part:'start'|'finish'){
     pos.current=part==='start'?startTime():Math.max(0,ms-1500)
     seek(pos.current)
+    markStarted(true)
     speed(part==='start'?'start':.25)
     recut(n=>n+1)
     toggle(true)
@@ -162,7 +167,8 @@ export default function SprintReplay({points,distance,ms,userId,path,mode,label=
   }
   const readout=<span>{replayTime(elapsed)} · {replayDistance(m)}</span>
   function play(){
-    if(!playing&&(elapsed>=ms||(stamp===0&&rate!=='start'))){
+    if(!playing&&(elapsed>=ms||(stamp===0&&!started))){
+      markStarted(true)
       pos.current=startTime()
       seek(pos.current)
     }
@@ -170,7 +176,7 @@ export default function SprintReplay({points,distance,ms,userId,path,mode,label=
   }
   const controls=<>
     {onCourse?<RouteTrace path={path} progress={m}/>:<>
-      <SprintLane ready={ready} follow={canExpand&&!expanded} expanded={expanded>0} outfit={outfit} m={m} distance={distance} goTo={jumpDistance}/>
+      <SprintLane model={model} ready={ready} follow={canExpand&&!expanded} expanded={expanded>0} outfit={outfit} m={m} distance={distance} goTo={jumpDistance}/>
       <div className="st-cuts" aria-label="Zur Zwischenzeit springen" role="group">
         {splits.map((split,index)=>{
           const next=splits[index+1]

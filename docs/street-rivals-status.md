@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V334 · Start in Zeitlupe · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V335 · Start bei Grafikausfall · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V334
+## Aktueller Prüfstand V335
+
+[Start bei Grafikausfall](street-studio.md#v335--start-bei-grafikausfall). Bei einer bestätigten Störung der 3D-Darstellung entfällt die verbleibende Wartezeit am Start. Der unabhängige Review hatte auch das erneute Anheben nach Rückkehr der Grafik bei pausiertem Start benannt. 2.341 lokale Tests in 392 Dateien, 46 iOS-Projektprüfungen, zehn paketierte API-Tests im Prozess, TypeScript und beide Web-Builds bestanden. Offene Abnahme auf dem Gerät samt Rückkehr aus dem Hintergrund.
+
+### V334
+
+Alle sechs GitHub-Prüfungen einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49976534799) bestanden. [Vergleich der Startansicht](review/v334-replay.webp). Bei sichtbarer 3D-Figur zählte der Test keine Änderungen an den verdeckten SVG-Gelenken. Die Umschaltung nach der Startzeitlupe wurde im synthetischen Kontoreplay geprüft.
 
 [Start in Zeitlupe](street-studio.md#v334--start-in-zeitlupe) und weniger verdeckte Animation im vergrößerten Sprint-Replay. 2.339 lokale Tests in 392 Dateien, 46 iOS-Projektprüfungen, zehn paketierte API-Tests im Prozess, TypeScript und beide Web-Builds bestanden. Reale Bildrate auf dem iPhone und signierte Geräteprüfungen bleiben offen.
 
