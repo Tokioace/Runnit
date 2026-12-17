@@ -32,6 +32,35 @@ try{
     if(phase==='restore'){
       const cdp=await ctx.newCDPSession(page)
       await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{top:62,bottom:34,left:0,right:0}})
+      // Only the regular account restart gets stale WebView entries. The
+      // preceding verify launch saved the owner's haptic preference as off.
+      await page.addInitScript(({origin,key})=>{
+        if(window!==window.top||location.origin!==origin)return
+        const pulse='runnit:street:v1:'+JSON.stringify(['00000000-0000-4000-8000-000000000953','pulse'])
+        const display='runnit:qa:display'
+        sessionStorage.setItem(display,'compact')
+        const legacy=[key,key+'-code-verifier',key+'-user']
+        const stores=[localStorage,sessionStorage]
+        const names=store=>Array.from({length:store.length},(_,i)=>store.key(i))
+        for(const store of stores)for(const name of legacy)store.setItem(name,'synthetic-stale-entry')
+        const seeded=stores.every(store=>legacy.every(name=>names(store).includes(name)))
+        // Check key names only. Allow the simulator's absence checks after
+        // removal, but fail even if the SDK catches an earlier read attempt.
+        let attempted=false
+        const get=Storage.prototype.getItem
+        Storage.prototype.getItem=function(name){
+          if(legacy.includes(name)&&names(this).includes(name)){
+            attempted=true
+            throw Error('Unexpected legacy auth read')
+          }
+          return get.call(this,name)
+        }
+        window.qaLegacyState=()=>({
+          seeded,attempted,
+          cleared:stores.every(store=>names(store).every(name=>!legacy.includes(name))),
+          settings:localStorage.getItem(pulse)==='off'&&sessionStorage.getItem(display)==='compact'
+        })
+      },{origin,key})
     }
     const root=resolve(phase==='951'?before:after)
     const steps=[], impacts=[]
@@ -145,7 +174,10 @@ try{
           assert.equal(JSON.parse(original).user.id,'00000000-0000-4000-8000-000000000953')
         }
         assert.ok(label==='account-exit'?!vault.has(key):vault.get(key)===original)
-        assert.ok(!await page.evaluate(k=>localStorage.getItem(k)!==null||sessionStorage.getItem(k)!==null,key))
+        if(phase==='restore'){
+          assert.deepEqual(await page.evaluate(()=>window.qaLegacyState()),
+            {seeded:true,attempted:false,cleared:true,settings:true})
+        }else assert.ok(!await page.evaluate(k=>localStorage.getItem(k)!==null||sessionStorage.getItem(k)!==null,key))
         if(label==='home'||label==='account-home'){
           assert.match(await page.locator('.sr-home h1').innerText(),/AeroPilot/)
           assert.equal(await page.locator('.sr-distances [aria-pressed=true]').getAttribute('aria-label'),

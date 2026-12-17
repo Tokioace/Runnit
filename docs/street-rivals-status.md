@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V321 · Erster Abdruck im Sprint-Replay · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V322 · Native Kontoübernahme · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V321
+## Aktueller Prüfstand V322
+
+Beim [nativen Kontostart](ios-native-preview.md#v322--legacy-session-cleanup) entfernt die App alte Supabase-Anmeldeschlüssel aus beiden Webspeichern. Vorher blieben die Schlüssel im Sitzungsspeicher erhalten. Bei einer Änderung der Schlüsselreihenfolge während des Löschens konnten auch Einträge im lokalen Speicher übrig bleiben. Die Tests reproduzieren beide Fehler. Der neue Ablauf sammelt ausschließlich die passenden Schlüsselnamen. Ein gesperrter Speicher blockiert den anderen nicht. Die vorhandene Sitzung kommt weiterhin aus dem Vault. Web-Anmeldung und Archivdaten bleiben unberührt. Lokal sind 2.305 Tests in 390 Dateien, 46 iOS-Projektprüfungen, zehn API-Tests im Prozess, TypeScript und beide Web-Builds bestanden.
+
+### V321
 
 [Zwei 60-m-Replays in Chromium](review/v320-browser.webp) am Start und bei 30 m. [Kontakt beim Abdruck](street-studio.md#v321--kontakt-beim-abdruck) korrigiert. Das hintere Bein streckt sich vor dem ersten Kniehub, die Vorneigung hält länger an. Die [gerenderte Schrittfolge](review/v321-stride.webp) zeigt die Korrektur im Modell. Lokal sind 2.303 Tests in 390 Dateien, 46 iOS-Projektprüfungen, zehn API-Tests im Prozess, TypeScript und beide Web-Builds bestanden. Die zehn Tests zur Bewegung umfassen nun auch Längsverschiebung und Kniestreckung. Die Browserprüfung springt über den Streckenregler zusätzlich zum ersten Abdruck. Echte Bildrate und optische Beurteilung am Gerät bleiben offen.
 

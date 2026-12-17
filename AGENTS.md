@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V321
+Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V322
 
 ## Jetzt einsteigen
 
@@ -16,6 +16,7 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritte. Die [Entwicklung V173 bis V259](docs/archive/agents-v173-v259.md) enthält die bisherigen Entscheidungen, Risiken und Nachweise. Die darin benannten Abnahmen gelten fort, soweit sie nicht inzwischen belegt oder durch eine neuere Entscheidung ersetzt sind.
 
+- V322 [Kontoübernahme](docs/ios-native-preview.md#v322--legacy-session-cleanup) bereinigt beide Webspeicher beim Start des nativen Adapters. Wiederherstellung mit synthetischen Altschlüsseln im Chromium-Lauf prüfen. Echte Keychain- und Gerätemigration bleiben offen. V321 `af7e48a2` mit sechs erfolgreichen Prüfungen einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49957740093). Start, Abdruck und halbe Strecke beider Team-Looks gesichtet. Als Nächstes das Abrollen nach dem Start prüfen.
 - V321 [Kontakt beim Abdruck](docs/street-studio.md#v321--kontakt-beim-abdruck) für Zak und Zoe auf beiden Seiten geprüft. Vor der nächsten Änderung Browserlauf einschließlich replay-drive prüfen. V320 `68db3d57` mit sechs erfolgreichen Prüfungen einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49955915633). [Start und halbe Distanz](docs/review/v320-browser.webp) mit der modularen Ansicht bei gleicher Zwischenzeit verglichen. Bewegungsstudie und Gerätemessung getrennt halten.
 - V320 [Tiefstart und Sprint](docs/street-studio.md#v320--tiefstart-und-sprint) im vergrößerten Team-Replay. [Lokale Bewegungsstudie](docs/review/v320-stride.webp) mit synthetischer Distanzkurve. Im Chromium-Artefakt replay-start und replay-team gegen das reguläre Replay vergleichen. Echte Bildrate und Bewegungsqualität am Gerät prüfen. V319 `ae09328b` mit sechs erfolgreichen Prüfungen einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49952669012), [beide Team-Looks im Creator](docs/review/v319-team.webp) gesichtet.
 - V319 [Team-Look im regulären Creator](docs/street-studio.md#v319--team-look-im-regulären-creator) für beide Charaktere und sechs mal sechs [Farbvarianten](docs/review/v319-colors.webp). Die vorhandenen zwölf Felder bleiben erhalten. Die vollständige Garderobe, alle Brillen und die Bewegung im Replay sind noch nicht auf den neuen Körpern verfügbar. Im Browserarchiv team-Zak-face und team-Zoe-face mit dem bisherigen Creator vergleichen.

@@ -7,11 +7,17 @@ function checkKey(key:string) {
   if (!keyPattern.test(key)) throw new Error('Unsupported native auth storage key');
 }
 export function purgeLegacyNativeAuth(storage:StorageLike):void {
+  // Storage.key(i) may change order after any removal. Snapshot only
+  // matching names and never retrieve legacy session values.
+  const legacy:string[]=[];
   for(let i=storage.length-1;i>=0;i--){
     try {
       const key=storage.key(i);
-      if(key && keyPattern.test(key)) storage.removeItem(key);
-    } catch { /* A blocked key must not prevent removal of the others. */ }
+      if(key && keyPattern.test(key))legacy.push(key);
+    } catch { /* Continue with the remaining names. */ }
+  }
+  for(const key of legacy){
+    try{storage.removeItem(key);}catch{/* One blocked key must not stop the rest. */}
   }
 }
 export function createNativeAuthStorage(bridge?:Bridge) {
@@ -48,7 +54,10 @@ export function createNativeAuthStorage(bridge?:Bridge) {
 }
 export function nativeAuthStorageForWindow(){
   const nativeWindow=window as Window & {Capacitor?:Partial<Bridge>};
-  try{purgeLegacyNativeAuth(nativeWindow.localStorage);}catch{/* Storage can be unavailable; never read legacy tokens. */}
+  // WebKit can deny access to either storage getter independently.
+  for(const area of ['localStorage','sessionStorage'] as const){
+    try{purgeLegacyNativeAuth(nativeWindow[area]);}catch{/* Never read or import legacy tokens. */}
+  }
   const cap=nativeWindow.Capacitor;
   const bridge=typeof cap?.nativePromise==='function'?cap as Bridge:undefined;
   return createNativeAuthStorage(bridge);

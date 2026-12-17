@@ -16,6 +16,7 @@ import { SPRINT_DISTANCES, RECORDED_DISTANCES } from '../src/lib/sprintDistance.
 const id = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
 const owner = id(1), other = id(2), duel = id(3), ghost = id(4), pending = id(5);
 const key = 'sb-upgrade-auth-token';
+const authKeys=[key,key+'-code-verifier',key+'-user'];
 const created_at = '2026-11-18T10:00:00Z';
 const asOf = new Date('2026-11-19T10:00:00Z');
 
@@ -38,8 +39,18 @@ function install(t) {
     ['runnit:music-enabled', '0'], ['runnit:music-volume-v2', '0.25'], ['runnit:sfx-volume', '0.5'],
   ]);
   const local = new Map(saved);
-  // A stale WebView session must never win over the existing Keychain entry.
-  local.set(key, session(other, id(7)));
+  const tab = new Map([['runnit:tab', 'profile']]);
+  // Neither stale WebView copy may win over the existing Keychain entry.
+  for(const area of [local,tab]){
+    area.set(key, session(other, id(7)));
+    area.set(key+'-code-verifier', 'synthetic-code');
+    area.set(key+'-user', 'synthetic-user');
+  }
+  const sessionStorage = {
+    get length() { return tab.size; },
+    key: i => [...tab.keys()][i] ?? null,
+    removeItem: k => tab.delete(k),
+  };
   const localStorage = {
     get length() { return local.size; },
     key: i => [...local.keys()][i] ?? null,
@@ -63,7 +74,7 @@ function install(t) {
     assert.equal(requests, 0, 'Offline restore attempted a network request');
   });
   async function boot() {
-    globalThis.window = { location: { href: 'capacitor://localhost/' }, localStorage, Capacitor };
+    globalThis.window = { location: { href: 'capacitor://localhost/' }, localStorage, sessionStorage, Capacitor };
     assert.ok(isNativeAuthRuntime());
     const storage = nativeAuthStorageForWindow();
     pruneRaceRecoveryStorage();
@@ -75,10 +86,51 @@ function install(t) {
     const { data, error } = await client.auth.getSession();
     assert.equal(error, null);
     assert.deepEqual(local, saved);
+    assert.deepEqual([...tab], [['runnit:tab','profile']]);
     return { storage, session: data.session };
   }
   return { boot, vault, finish, existing };
 }
+
+test('native startup purges only SDK keys without reading them despite individual storage failures',async t=>{
+  const original=Object.getOwnPropertyDescriptor(globalThis,'window');
+  t.after(()=>{
+    if(original)Object.defineProperty(globalThis,'window',original);
+    else delete globalThis.window;
+  });
+  const stale=[...authKeys,'sb-former-auth-token','sb-former-auth-token-user','sb-former-auth-token-code-verifier'];
+  const unrelated=[key+'-backup',key+'-user-code-verifier','runnit:music-volume-v2'];
+  for(const blocked of ['localStorage','sessionStorage',null]){
+    const reads=[];
+    const areas=['localStorage','sessionStorage'];
+    const retained=new Map(areas.map(name=>[name,new Set([...stale,...unrelated])]));
+    const win={Capacitor:{async nativePromise(plugin,method,options){
+      assert.deepEqual([plugin,method,options],['RunnitSessionVault','readSession',{key}]);
+      return {value:'synthetic-vault'};
+    }}};
+    for(const name of areas)Object.defineProperty(win,name,{get(){
+      if(name===blocked)throw new Error('Storage unavailable');
+      const keys=retained.get(name);
+      return {
+        get length(){return keys.size},
+        key:i=>[...keys][i]??null,
+        getItem:k=>{reads.push(k);return null},
+        removeItem:k=>{
+          if(!blocked&&name==='localStorage'&&k===key+'-code-verifier')throw new Error('Blocked removal');
+          keys.delete(k);
+        },
+      };
+    }});
+    globalThis.window=win;
+    const adapter=nativeAuthStorageForWindow();
+    for(const name of areas){
+      const expected=name===blocked?stale:!blocked&&name==='localStorage'?[key+'-code-verifier']:[];
+      assert.deepEqual(retained.get(name),new Set([...expected,...unrelated]));
+    }
+    assert.equal(await adapter.getItem(key),'synthetic-vault');
+    assert.deepEqual(reads,[]);
+  }
+});
 
 test('951 vault survives upgrade and restart, pending 75 m finish follows only its owner', async t => {
   const { boot, vault, finish, existing } = install(t);
