@@ -21,7 +21,8 @@ import { confirmMutationIdentity } from '../lib/accountMutationGuard';
 import { withRequestDeadline } from '../lib/requestDeadline';
 import { subscribeVisibleRefresh } from '../lib/visibleRefresh';
 import { createStatsGoalRequests } from '../lib/statsGoalRequests';
-import { supabase } from '../lib/supabaseClient';
+import { accountRow } from '../lib/accountRow';
+import { accountAuthTransport, supabase } from '../lib/supabaseClient';
 import { useRunnerHistory } from '../hooks/useRunnerHistory';
 import { completeStatisticsEnabled } from '../lib/completeStatisticsMode';
 import { formatRaceTime, personalBest50, hasUniqueOwnedHistoryRows } from '../lib/runnerHistory';
@@ -277,9 +278,13 @@ function ProfileHub({ auth }: { auth: UseSupabaseUserReturn }) {
       });
       if (!write.current()) return false;
       assertCurrent();
-      const { data, error: saveError } = await supabase.auth.updateUser({
-        data: { runnit_profile_v1: next },
-      });
+      const { data, error: saveError } = await accountAuthTransport.run(user.id, user.sessionSignal, () => {
+        assertCurrent();
+        if (!write.current()) throw new Error('Profile form closed');
+      },
+        () => supabase.auth.updateUser({
+          data: { runnit_profile_v1: next },
+        }));
       if (!write.current()) return false;
       assertCurrent();
       if (saveError || data.user?.id !== user.id) throw saveError || new Error('profile');
@@ -531,13 +536,14 @@ function ProfileHub({ auth }: { auth: UseSupabaseUserReturn }) {
           <div className="rp-modal-heading"><h2 id="rp-modal-title">{labelForPane[pane]}</h2>
             <button ref={closeRef} type="button" className="rp-modal-secondary" aria-label="Dialog schließen" onClick={() => changePane(null)}>✕</button>
           </div>
+          {pane === 'account' && user &&
+            <button type="button" className="rp-modal-save rp-account-privacy" onClick={() => open('privacy')}>
+              <ShieldCheck size={17} /> RANGLISTEN-DATENSCHUTZ
+            </button>}
           {pane === 'account' && <AudioSettings />}
           {pane === 'account' && (user ?
-            <><AccountDetailsPanel user={user} updateDisplayName={updateDisplayName}
-              changePassword={changePassword} signOut={signOut} />
-              <button type="button" className="rp-modal-save rp-account-privacy" onClick={() => open('privacy')}>
-                <ShieldCheck size={17} /> RANGLISTEN-DATENSCHUTZ
-              </button></> :
+            <AccountDetailsPanel user={user} updateDisplayName={updateDisplayName}
+              changePassword={changePassword} signOut={signOut} /> :
             <Link to="/login?next=%2Fprofile" className="rp-modal-save">ANMELDEN / REGISTRIEREN</Link>)}
           {pane === 'privacy' && <div className="rp-modal-form">
             <p className="rp-mini-note">Körperdaten, Profil-Bio und persönliche Einstellungen bleiben in deinem Konto. Nur freigegebene Ranglistenleistungen können öffentlich angezeigt werden.</p>
@@ -700,9 +706,12 @@ function useRankingConsent({user, beginAccountMutation}:UseSupabaseUserReturn, p
     setConsentSaving(true); setConsentError('');
     try {
       const assertCurrent = beginAccountMutation();
-      const { data, error: updateError } = await withConsentWrite(user.sessionSignal, () => withRequestDeadline(signal => supabase.from('users')
-        .update({ leaderboard_opt_in: next }).eq('id', user.id)
-        .select('id,leaderboard_opt_in').abortSignal(signal).single(), 15000, user.sessionSignal));
+      const { data, error: updateError } = await withConsentWrite(user.sessionSignal, () => withRequestDeadline(async signal => {
+        const update = await accountRow(supabase, user.id, user.sessionSignal, signal);
+        assertCurrent();
+        if (!write.current()) throw new Error('Consent form closed');
+        return update({ leaderboard_opt_in: next }).select('id,leaderboard_opt_in').abortSignal(signal).single();
+      }, 15000, user.sessionSignal));
       if (!write.current()) return;
       assertCurrent();
       if (updateError || data?.id !== user.id || data?.leaderboard_opt_in !== next) throw updateError || new Error('not confirmed');

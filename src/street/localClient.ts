@@ -108,3 +108,9 @@ export const supabase = {
   auth:{getSession,async getUser(){return {data:{user:(await getSession()).data.session?.user},error:null}},
     onAuthStateChange(){return {data:{subscription:{unsubscribe(){}}}}}}
 }
+
+// The isolated demo has no account-management endpoint. Never fall back
+// to the application client for profile or password changes.
+export const accountAuthTransport = {
+  async run(): Promise<never> { throw new Error('Account updates unavailable in this demo'); }
+}

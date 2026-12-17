@@ -140,7 +140,7 @@
   display:flex;align-items:center;justify-content:center;gap:6px;width:100%;
   background:var(--aero-press);color:var(--aero-navy);font-weight:850;
 }
-.rp-hub[data-account] .rp-account-privacy {margin-top:12px}
+.rp-hub[data-account] .rp-account-privacy {margin-bottom:12px}
 .rp-hub[data-account] .rp-notice {font-size:.9rem;max-width:90%;width:max-content;overflow-wrap:anywhere}
 .profile-recent-sprint {
   display:flex;

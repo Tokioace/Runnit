@@ -25,7 +25,7 @@ test('private dashboard, stats and ghost measurement remount by account identity
  const app=read('src/App.tsx');
  assert.ok(app.includes('<GhostRunScreen key={raceSessionKey(auth.user)}'));
  for(const screen of ['DashboardScreen','StatsScreen']){
-  assert.ok(app.includes("<"+screen+" key={auth.user?.id ?? 'guest'}"));
+  assert.ok(app.includes("<"+screen+" key={raceSessionKey(auth.user)}"));
  }
  const ghost=read('src/screens/GhostRunScreen.tsx');
  assert.match(ghost,/const \{ user, loading, beginAccountMutation \} = auth;/);

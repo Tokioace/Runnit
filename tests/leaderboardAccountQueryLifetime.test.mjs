@@ -23,7 +23,7 @@ test('old errors and ranking consent do not follow the new query or account',()=
 });
 test('Legends remounts with account and scopes async state before rendering',()=>{
  const app=read('src/App.tsx'),screen=read('src/screens/LeaderboardScreen.tsx');
- assert.ok(app.includes("<LeaderboardScreen key={auth.user?.id ?? 'guest'}"));
+ assert.ok(app.includes("<LeaderboardScreen key={raceSessionKey(auth.user)}"));
  assert.ok(screen.includes('currentLeaderboardSnapshot(board,boardKey)'));
  assert.ok(screen.includes('currentLeaderboardSnapshot(consentResult,consentKey)'));
  assert.ok(screen.includes('const loading=tab!==\'rivals\'&&!currentBoard;'));

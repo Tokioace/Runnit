@@ -1,0 +1,193 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createClient } from '@supabase/supabase-js';
+import { accountRow } from '../src/lib/accountRow.ts';
+import { createAccountAuthTransport } from '../src/lib/accountAuthTransport.ts';
+import { createAuthSessionLifetime } from '../src/lib/authSessionLifetime.ts';
+import { createAccountMutationGuard } from '../src/lib/accountMutationGuard.ts';
+
+const id = '10000000-0000-4000-8000-000000000001';
+const origin = 'https://account.invalid';
+const endpoint = origin + '/auth/v1/user';
+function login(n = 1, iat = 1, owner = id) {
+  const session_id = '20000000-0000-4000-8000-00000000000' + n;
+  const claims = Buffer.from(JSON.stringify({sub:owner,session_id,iat})).toString('base64url');
+  return {
+    access_token:'synthetic.' + claims + '.fixture', refresh_token:'fixture',
+    expires_at:Math.floor(Date.now()/1000)+3600, user:{id:owner,user_metadata:{favorite:60}},
+  };
+}
+
+async function setup(t) {
+  const auth = createAuthSessionLifetime();
+  const account = createAccountMutationGuard();
+  account.setAccount(id);
+  const session = auth.update(login());
+  const check = account.begin(id, session);
+  const f = {auth, account, session, stored:login(), writes:0, events:0};
+  const transport = createAccountAuthTransport(async (url, init) => {
+    if (url === origin + '/auth/v1/token?grant_type=password' && init.method === 'POST') {
+      return Response.json({...login(2),expires_in:3600,token_type:'bearer'});
+    }
+    assert.equal(url, endpoint);
+    const user = f.stored.user;
+    if (init.method === 'GET') return Response.json(user);
+    f.writes++;
+    assert.equal(init.method, 'PUT');
+    assert.equal(init.redirect, 'error');
+    assert.ok(new Headers(init.headers).get('authorization') === 'Bearer ' + f.stored.access_token);
+    if (f.response) return f.response;
+    const {data} = JSON.parse(init.body);
+    return Response.json({...user,user_metadata:{...user.user_metadata,...data}});
+  }, origin);
+  const sdk = createClient(origin, 'synthetic', {
+    auth:{detectSessionInUrl:false,autoRefreshToken:false,persistSession:true,storage:{
+      getItem:async () => { if (f.read) await f.read(); return JSON.stringify(f.stored); },
+      setItem:(_,s) => { f.stored = JSON.parse(s); }, removeItem:() => { f.stored = null; },
+    }},
+    global:{fetch:transport.fetch},
+  });
+  const {data} = sdk.auth.onAuthStateChange((event, current) => {
+    auth.update(current);
+    if (event === 'USER_UPDATED') f.events++;
+  });
+  t.after(() => { data.subscription.unsubscribe(); auth.close(); });
+  assert.equal((await sdk.auth.getUser()).data.user.id, id);
+  f.update = () => sdk.auth.updateUser({data:{display_name:'Runner'}});
+  f.signIn = () => sdk.auth.signInWithPassword({email:'runner@example.invalid',password:'fixture'});
+  f.run = () => transport.run(id, session, check, f.update);
+  return f;
+}
+
+test('the SDK keeps its normal metadata, storage and event flow after token refresh', async t => {
+  const f = await setup(t);
+  f.stored = login(1,2);
+  assert.equal(f.auth.update(f.stored), f.session);
+  assert.equal((await f.run()).error, null);
+  assert.equal(f.writes, 1);
+  assert.equal(f.events, 1);
+  assert.deepEqual(f.stored.user.user_metadata, {favorite:60,display_name:'Runner'});
+});
+
+test('the SDK cannot dispatch an unbound update or use a replacement login before its auth event', async t => {
+  const f = await setup(t);
+  assert.ok((await f.update()).error);
+  for (const other of [login(2), login(1,1,'other')]) {
+    f.stored = other;
+    assert.ok((await f.run()).error);
+    assert.equal(f.session.aborted, false);
+    assert.equal(f.stored, other);
+  }
+  assert.equal(f.writes, 0);
+  assert.equal(f.events, 0);
+});
+
+test('the dispatch guard reruns after SDK storage waits and refuses overlapping actions', async t => {
+  const f = await setup(t);
+  const waiting = Promise.withResolvers(), resume = Promise.withResolvers();
+  f.read = () => { waiting.resolve(); return resume.promise; };
+  const pending = f.run();
+  await waiting.promise;
+  await assert.rejects(f.run());
+  f.account.setAccount(null);
+  resume.resolve();
+  await assert.rejects(pending);
+  assert.equal(f.writes, 0);
+  assert.equal(f.events, 0);
+});
+
+test('a late response cannot restore a retired login or send another update', async t => {
+  const f = await setup(t);
+  const delayed = Promise.withResolvers();
+  f.response = delayed.promise;
+  const pending = f.run();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(f.writes, 1);
+  f.stored = login(2);
+  f.auth.update(f.stored);
+  delayed.resolve(Response.json(login().user));
+  await assert.rejects(pending);
+  assert.equal(f.writes, 1);
+  assert.equal(f.events, 0);
+  assert.ok(f.stored.access_token === login(2).access_token);
+});
+
+test('a second sign-in while the SDK waits for the PUT body survives the old response', async t => {
+  const f = await setup(t);
+  const reading = Promise.withResolvers();
+  f.response = new Response(new ReadableStream({
+    pull(controller) { reading.resolve(controller); },
+  }, {highWaterMark:0}));
+  const pending = f.run();
+  const stream = await reading.promise;
+  assert.equal((await f.signIn()).error, null);
+  assert.equal(f.session.aborted, true);
+  assert.ok(f.stored.access_token === login(2).access_token);
+  stream.enqueue(new TextEncoder().encode(JSON.stringify(login().user)));
+  stream.close();
+  await assert.rejects(pending);
+  assert.equal(f.writes, 1);
+  assert.equal(f.events, 0);
+  assert.ok(f.stored.access_token === login(2).access_token);
+});
+
+test('only the exact Auth update is gated, and its permit can be used once', async () => {
+  const session = createAuthSessionLifetime().update(login());
+  let calls = 0;
+  const transport = createAccountAuthTransport(async () => { calls++; return Response.json({}); }, origin);
+  const put = {method:'PUT',headers:{authorization:'Bearer ' + login().access_token}};
+  const run = fn => transport.run(id, session, () => {}, fn);
+  await transport.fetch(endpoint);
+  await transport.fetch(origin + '/auth/v1/token', {method:'POST'});
+  await transport.fetch(origin + '/storage/v1/object/assets/auth/v1/user', put);
+  assert.equal(calls, 3);
+  const request = new Request(endpoint + '?redirect_to=ignored', put);
+  await run(async () => {
+    assert.ok((await transport.fetch(request)).ok);
+    assert.ok(!(await transport.fetch(request)).ok);
+  });
+  for (const authorization of ['', 'Bearer malformed', 'Basic fixture']) {
+    assert.ok(!(await run(() => transport.fetch(endpoint, {method:'put',headers:{authorization}}))).ok);
+  }
+  await assert.rejects(transport.run(id, undefined, () => {}, assert.fail), /Account update unavailable/);
+  await assert.rejects(transport.run(undefined, session, () => {}, assert.fail), /Account update unavailable/);
+  assert.equal(calls, 4);
+});
+
+test('nickname and ranking consent cannot migrate to a later login during PostgREST dispatch',async t=>{
+  const auth=createAuthSessionLifetime(), session=auth.update(login());
+  const controller=new AbortController();
+  const writes=[];
+  let stored=login(1,2);
+  const sdk=createClient(origin,'synthetic',{
+    auth:{detectSessionInUrl:false,autoRefreshToken:false,persistSession:true,storage:{
+      getItem:()=>JSON.stringify(stored),setItem:()=>{},removeItem:()=>{},
+    }},
+    global:{fetch:async(url,init)=>{
+      const target=new URL(url);
+      assert.equal(target.pathname,'/rest/v1/users');
+      assert.equal(target.searchParams.get('id'),'eq.'+id);
+      assert.equal(init.method,'PATCH');
+      assert.equal(new Headers(init.headers).get('authorization'),'Bearer '+login(1,2).access_token);
+      const data=JSON.parse(init.body);
+      writes.push(data);
+      return Response.json({id,...data});
+    }},
+  });
+  t.after(()=>auth.close());
+  for(const payload of [{username:'Sky'},{leaderboard_opt_in:true}]){
+    stored=login(1,2);
+    const update=await accountRow(sdk,id,session,controller.signal);
+    stored=login(2);
+    const result=await update(payload).select('id').single();
+    assert.equal(result.error,null);
+    await assert.rejects(accountRow(sdk,id,session,controller.signal));
+  }
+  assert.deepEqual(writes,[{username:'Sky'},{leaderboard_opt_in:true}]);
+  stored=login();
+  const update=await accountRow(sdk,id,session,controller.signal);
+  auth.update(login(2));
+  assert.throws(()=>update({username:'Stale'}));
+  await assert.rejects(accountRow(sdk,id,undefined,controller.signal));
+  assert.equal(writes.length,2);
+});

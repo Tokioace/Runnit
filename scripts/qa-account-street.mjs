@@ -29,6 +29,60 @@ function account(n, display_name) {
 }
 const owner = account(1, 'AeroPilot')
 
+async function inspectLoginChange(page){
+  // One live tab, same user. A token refresh may retain the draft, a new
+  // login must discard it. No password is ever submitted in this probe.
+  await page.goto(origin+'/profile?classic=1')
+  const trigger=page.getByRole('button',{name:'Kontoeinstellungen öffnen'})
+  const modal=page.locator('dialog.rp-modal-backdrop')
+  for(const [width,height] of [[320,568],[390,844]]){
+    await page.setViewportSize({width,height})
+    await trigger.press('Enter')
+    const entry=modal.getByRole('button',{name:/Ranglisten-Datenschutz/i})
+    await entry.waitFor()
+    await page.evaluate(()=>document.fonts.ready.then(()=>true))
+    assert.ok(await entry.evaluate(el=>{
+      const r=el.getBoundingClientRect()
+      return r.top>=0 && r.bottom<=innerHeight && [r.top+5,r.bottom-5].every(y=>
+        el.contains(document.elementFromPoint(r.left+r.width/2,y)))
+    }),'Privacy unavailable without scrolling at '+width)
+    await captureGhost(page,'account-privacy-'+width)
+    await page.keyboard.press('Tab')
+    assert.ok(await entry.evaluate(el=>document.activeElement===el))
+    await entry.click()
+    await page.getByRole('dialog',{name:/Privatsphäre/i}).waitFor()
+    await page.waitForFunction(()=>document.querySelector('dialog input[type=checkbox]:enabled'))
+    assert.equal(await modal.getByRole('checkbox').isChecked(),false)
+    await page.keyboard.press('Escape')
+    await modal.waitFor({state:'hidden'})
+  }
+  await trigger.click()
+  const edit=modal.getByRole('button',{name:'Passwort ändern'})
+  await edit.click()
+  const input=modal.locator('#new-account-password')
+  await input.fill('fixture-draft')
+  async function notifyLogin(event,n,label) {
+    const claims={sub:owner.user.id,session_id:'20000000-0000-4000-8000-00000000000'+n,iat:1}
+    const access_token='header.'+Buffer.from(JSON.stringify(claims)).toString('base64url')+'.fixture'
+    owner.access_token=access_token
+    owner.user={...owner.user,user_metadata:{display_name:label}}
+    await page.evaluate(([key,event,session])=>{
+      localStorage.setItem(key,JSON.stringify(session))
+      const channel=new BroadcastChannel(key)
+      channel.postMessage({event,session})
+      channel.close()
+    },[sessionKey,event,owner])
+    await page.locator('.rp-hub-name').filter({hasText:label}).waitFor()
+  }
+  await notifyLogin('TOKEN_REFRESHED',1,'NeonRefresh')
+  assert.equal(await input.inputValue(),'fixture-draft')
+  await notifyLogin('SIGNED_IN',3,'NeonReturn')
+  await modal.waitFor({state:'hidden'})
+  await trigger.click()
+  await edit.click()
+  assert.equal(await input.inputValue(),'')
+}
+
 async function captureGhost(page,name){
   const session=await page.context().newCDPSession(page)
   try{
@@ -1155,6 +1209,11 @@ try {
   soloPage.on('pageerror',err=>errors.push(err.message))
   await inspectSavedTraining(soloPage,runs,tour)
   await soloPage.close()
+  const profilePage=await context.newPage()
+  profilePage.setDefaultTimeout(7500)
+  profilePage.on('pageerror',err=>errors.push(err.message))
+  for(const other of context.pages())if(other!==profilePage)await other.close()
+  await inspectLoginChange(profilePage)
   assert.deepEqual(errors,[])
   await context.close()
 } finally { await browser.close() }

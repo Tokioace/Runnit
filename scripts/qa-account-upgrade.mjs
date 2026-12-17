@@ -112,13 +112,22 @@ try {
     await page.getByRole('dialog',{name:/Konto & Einstellungen/i}).waitFor()
     const close=settings.getByRole('button',{name:'Dialog schließen'})
     assert.ok(await close.evaluate(el=>el===document.activeElement),'Close should receive initial focus')
+    const privacyEntry=settings.getByRole('button',{name:/Ranglisten-Datenschutz/i})
+    assert.ok(await privacyEntry.evaluate(el=>{
+      const r=el.getBoundingClientRect()
+      return r.top>=0 && r.bottom<=innerHeight && [r.top+5,r.bottom-5].every(y=>
+        el.contains(document.elementFromPoint(r.left+r.width/2,y)))
+    }),'Privacy entry hidden before scrolling at '+width)
     await capture('account-dialog-'+width)
+    await page.keyboard.press('Tab')
+    assert.ok(await privacyEntry.evaluate(el=>el===document.activeElement))
+    await page.keyboard.press('Shift+Tab')
     if(width===390){
       await page.keyboard.press('Shift+Tab')
       assert.ok(await dialog.evaluate(el=>el.contains(document.activeElement)),'Focus escaped the modal')
       await page.keyboard.press('Tab')
       assert.ok(await close.evaluate(el=>el===document.activeElement),'Tab should cycle back to the close button')
-      await settings.getByRole('button',{name:/Ranglisten-Datenschutz/i}).click()
+      await privacyEntry.click()
       const privacy=page.getByRole('dialog',{name:/Privatsphäre/i})
       await privacy.waitFor()
       await page.waitForFunction(()=>document.querySelector('dialog input[type=checkbox]:enabled'))

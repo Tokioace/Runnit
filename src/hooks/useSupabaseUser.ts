@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
-import { supabase } from '../lib/supabaseClient';
+import { accountRow } from '../lib/accountRow';
+import { accountAuthTransport, supabase } from '../lib/supabaseClient';
 import { createAuthSnapshotGuard, shareSessionRead } from '../lib/authSnapshotGuard';
 import { createAuthSessionLifetime } from '../lib/authSessionLifetime';
 import { withRequestDeadline } from '../lib/requestDeadline';
@@ -167,7 +168,8 @@ export function useSupabaseUser() {
     const assertCurrent = beginAccountMutation();
     await confirmMutationIdentity(user?.id ?? null, assertCurrent, readAuthenticatedUserId);
     assertCurrent();
-    const { data, error } = await supabase.auth.updateUser({ password });
+    const { data, error } = await accountAuthTransport.run(user?.id, user?.sessionSignal, assertCurrent,
+      () => supabase.auth.updateUser({ password }));
     assertCurrent();
     if (error) throw error;
     if (data.user?.id !== user?.id) throw new Error('Passwortänderung nicht für dieses Konto bestätigt.');
@@ -180,19 +182,22 @@ export function useSupabaseUser() {
     const assertCurrent = beginAccountMutation();
     await confirmMutationIdentity(user?.id ?? null, assertCurrent, readAuthenticatedUserId);
     assertCurrent();
-    const { data, error } = await supabase.auth.updateUser({ data: { display_name: nickname } });
+    const { data, error } = await accountAuthTransport.run(user?.id, user?.sessionSignal, assertCurrent,
+      () => supabase.auth.updateUser({ data: { display_name: nickname } }));
     assertCurrent();
     if (error) throw error;
     if (!data.user || data.user.id !== user?.id) throw new Error('Profiländerung nicht für dieses Konto bestätigt.');
     // Keep the public leaderboard and private profile using the same nickname.
     // RLS restricts the write to the authenticated user's own row.
-    const synced = await supabase.from('users')
-      .update({ username: nickname }).eq('id', data.user.id)
-      .select('username').single();
+    const synced = await withRequestDeadline(async signal => {
+      const update = await accountRow(supabase, data.user.id, user.sessionSignal, signal);
+      assertCurrent();
+      return update({ username: nickname }).select('id,username').abortSignal(signal).single();
+    }, 15000, user.sessionSignal);
     assertCurrent();
     // USER_UPDATED already updates every mounted consumer. Do not restore
     // the older identity here after the asynchronous profile row sync.
-    if (synced.error || synced.data?.username !== nickname) {
+    if (synced.error || synced.data?.id !== user.id || synced.data?.username !== nickname) {
       throw new Error('Profilname geändert, aber die Rangliste konnte nicht synchronisiert werden. Bitte erneut speichern.');
     }
     return data;

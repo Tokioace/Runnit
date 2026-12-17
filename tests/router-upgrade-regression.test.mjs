@@ -91,7 +91,7 @@ test('diagnostic and calibration routes load on demand without changing their ro
     assert.ok(!source.includes("import " + screen + " from"));
     const route = routes.find(r => r.get('path') === path);
     assert.ok(route, path);
-    const props = accountKey ? " key={auth.user?.id ?? 'guest'} auth={auth}" : "";
+    const props = accountKey ? " key={raceSessionKey(auth.user)} auth={auth}" : "";
     assert.equal(route.get('element'), "{<" + screen + props + " />}");
   }
   assert.match(source, /isNativeAuthRuntime\(\) && <Route path="\/native-sensors"/);
@@ -112,12 +112,12 @@ test('secondary account views load on demand with their original account props a
     assert.ok(!source.includes("import " + screen + " from"));
     const route = routes.find(r => r.get('path') === path);
     assert.ok(route, path);
-    const original = "<" + screen + " key={auth.user?.id ?? 'guest'} " + props + " />";
+    const original = "<" + screen + " key={raceSessionKey(auth.user)} " + props + " />";
     if (path === '/profile') {
       assert.ok(source.includes("const AccountProfile = lazy(() => import('./screens/AccountProfile'));"));
       assert.equal(route.get('element').replace(/\s+/g,' '),
         "{new URLSearchParams(location.search).get('classic') !== '1' ? <> " +
-        "{auth.user ? <AccountProfile key={auth.user.id} userId={auth.user.id} name={auth.user.displayName || 'Runner'} " +
+        "{auth.user ? <AccountProfile key={raceSessionKey(auth.user)} userId={auth.user.id} name={auth.user.displayName || 'Runner'} " +
         "sessionSignal={auth.user.sessionSignal} signOut={auth.signOut}/> : <GuestProfile/>} " +
         "<Nav userId={auth.user?.id} account/> </> : " + original + "}");
     } else if (path === '/stats' || path === '/leaderboard') {
@@ -127,8 +127,8 @@ test('secondary account views load on demand with their original account props a
       const element = route.get('element').replace(/\s+/g,' ');
       assert.ok(element.includes(original));
       assert.ok(element.includes(history
-        ? "<AccountHistory key={auth.user.id} userId={auth.user.id} session={auth.user.sessionSignal}/>"
-        : "<AccountRankings key={auth.user?.id ?? 'guest'} userId={auth.user?.id} sessionSignal={auth.user?.sessionSignal}/>"));
+        ? "<AccountHistory key={raceSessionKey(auth.user)} userId={auth.user.id} session={auth.user.sessionSignal}/>"
+        : "<AccountRankings key={raceSessionKey(auth.user)} userId={auth.user?.id} sessionSignal={auth.user?.sessionSignal}/>"));
       assert.ok(element.includes(history
         ? "auth.user?.sessionSignal && menu.get('view') !== 'week' && menu.get('classic') !== '1' ? <AccountHistory"
         : "menu.get('view') === 'records' || menu.get('classic') === '1' || menu.get('distance') === '75' ? <LeaderboardScreen"));

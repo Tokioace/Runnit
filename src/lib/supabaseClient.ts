@@ -1,5 +1,6 @@
 /// <reference types="vite/client" />
 import { createClient } from '@supabase/supabase-js';
+import { createAccountAuthTransport } from './accountAuthTransport.ts';
 import { isNativeAuthRuntime } from './authRedirect';
 import { nativeAuthStorageForWindow } from './nativeAuthStorage';
 
@@ -30,13 +31,18 @@ if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
   console.warn('[Supabase] Missing public URL/anon key. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY');
 }
 
+// The offline simulator supplies its own fetch here, behind the same guard.
+// The standard SDK header is a compatibility hint, never a permission.
+const transport: { global: { fetch?: typeof fetch; headers: Record<string, string> } } = {
+  global: { headers: { 'X-Client-Info': 'runnit/sprint-60-v1' } },
+};
+export const accountAuthTransport = createAccountAuthTransport(transport.global.fetch, SUPABASE_URL);
+
 // Persist the Supabase session in this browser across refreshes and restarts.
 // Keep the SDK's default storage key so existing users remain signed in.
 // Browser storage is isolated between Safari, in-app browsers and URL origins.
 export const supabase = createClient(SUPABASE_URL || '', SUPABASE_ANON_KEY || '', {
-  // Compatibility hint for mixed TestFlight builds, never an identity or permission.
-  // Use the standard SDK header so existing PostgREST CORS rules still apply.
-  global: { headers: { 'X-Client-Info': 'runnit/sprint-60-v1' } },
+  global: { ...transport.global, fetch: accountAuthTransport.fetch },
   auth: {
     persistSession: true,
     ...(isNativeAuthRuntime() ? { storage: nativeAuthStorageForWindow() } : {}),

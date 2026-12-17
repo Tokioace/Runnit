@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V365
+Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V366
 
 ## Jetzt einsteigen
 
@@ -18,7 +18,8 @@ Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritt
 
 - Vorrang seit 17.12. hat die externe Beta. Die Überarbeitung der Hände ist beendet. Creator und Replay parallel zur Integration weiterentwickeln. Die bisherige interne TestFlight-Diagnose ist keine externe Freigabe.
 - Eine eigene Art Direction prüft den vollständigen Ablauf mit der Referenzmatrix und realen Renderings, schlägt konkrete Verbesserungen vor und setzt die ausgewählten Entwürfe um. Regelmäßig die Übersicht aktualisieren und kleine Bildschirme, Fehlerzustände und Zwischenansichten einschließen.
-- V365 [Beta und Sitzungswechsel](docs/street-qa.md#v365--beta-und-sitzungswechsel). V364 bei `47d2b58b` sechs grüne Prüfungen, [Stadionvergleich](docs/review/v364-stadion.webp). Der Eigentümer schneidet das Intro separat. Die Integration des Films ist bis zur Übergabe zurückgestellt. Als Nächstes Kontodialoge beim Wechsel der Anmeldung prüfen.
+- V366 [Kontodialoge und Datenschutz](docs/street-qa.md#v366--kontodialoge-und-datenschutz). Vor einer Beta-Freigabe die reguläre Kontoansicht bei erneuter Anmeldung und die Dateiprüfung im iOS-Build kontrollieren. Die offene Geräteabnahme und der Datenbankstand aus V359 bleiben maßgeblich.
+- V365 [Beta und Sitzungswechsel](docs/street-qa.md#v365--beta-und-sitzungswechsel). V364 bei `47d2b58b` sechs grüne Prüfungen, [Stadionvergleich](docs/review/v364-stadion.webp). Der Eigentümer schneidet das Intro separat. Die Integration des Films ist bis zur Übergabe zurückgestellt.
 - V364 [Stadion und kleine Replays](docs/street-studio.md#v364--stadion-und-kleine-replays), [Creator-Sitzung und Bedienung](docs/street-qa.md#v364--sitzungsschutz-und-visuelle-proben). V363 bei `45c16283` sechs grüne Prüfungen, [Bildvergleich](docs/review/v363-einstieg.webp).
 - V363 [Team-Runner ab Einstieg](docs/street-studio.md#v363--team-runner-ab-einstieg). Standardfiguren im regulären Konto, Creator und großen Replay prüfen. Danach Stadion. Laut Eigentümer die gleichen Modelle zuletzt ins Intro übernehmen.
 - V362 [Ghost-Hinweis und Serveruhr](docs/street-qa.md#v362--ghost-hinweis-und-serveruhr). V361 `92ea561b` sechs grüne Prüfungen einschließlich Mischbetrieb. Neuer Eigentümerauftrag zur Übernahme der neuen Zak- und Zoe-Modelle in die regulären Standardansichten. Bestehende eigene Looks erhalten.

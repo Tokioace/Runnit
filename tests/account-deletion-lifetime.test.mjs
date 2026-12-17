@@ -14,7 +14,7 @@ test('deletion panel retires old read and submit continuations',()=>{
  assert.match(source,/lifetime\.open\(\);\s*const controller = new AbortController\(\);\s*requestController\.current = controller;\s*const current = lifetime\.capture\(\);/);
  assert.match(source,/if \(current\(\)\) setRequest\(value\)/);
  assert.match(source,/if \(pendingRef.current \|\| !isDeletionConfirmation\(confirmation\)\) return;/);
- assert.match(source,/await requestAccountDeletion\(userId, confirmation, controller\.signal\);\s*if \(current\(\)\)/);
+ assert.match(source,/await requestAccountDeletion\(userId, confirmation, session, controller\.signal\);\s*if \(current\(\)\)/);
  assert.match(source,/lifetime\.close\(\);\s*controller\.abort\(\);/);
 });
 
@@ -24,7 +24,7 @@ const load = new Function('exports','require',ts.transpileModule(source,{
   compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX},
 }).outputText);
 
-function mount(t, read) {
+function mount(t, read, session = new AbortController().signal) {
   const slots = [];
   let index = 0, writes = 0;
   const ref = initial => slots[index++] ??= {current:initial};
@@ -53,7 +53,7 @@ function mount(t, read) {
   })[name]);
   function render() {
     index=0;
-    return exports.default({userId:'owner'});
+    return exports.default({userId:'owner',session});
   }
   function find(type,node=render()) {
     if (node?.type===type) return node.props;
@@ -96,4 +96,24 @@ test('uncertain submission replaces the form with a read-only retry and clears t
   assert.match(view.html(),/type="submit" disabled/);
   assert.equal(view.writes(),1);
   assert.equal(replies.length,0);
+});
+
+test('retiring the login aborts the panel and invalidates a previously confirmed form synchronously',async t=>{
+  const login = new AbortController();
+  let panel;
+  const view = mount(t,async (owner,session,signal)=>{
+    assert.equal(session,login.signal);
+    panel=signal;
+    return null;
+  },login.signal);
+  view.render();
+  await setImmediate();
+  view.find('button').onClick();
+  view.find('input').onChange({target:{value:'LÖSCHEN'}});
+  const form=view.find('form');
+  login.abort();
+  assert.equal(panel.aborted,true);
+  form.onSubmit({preventDefault(){}});
+  assert.equal(view.writes(),0);
+  assert.equal(view.html(),'');
 });

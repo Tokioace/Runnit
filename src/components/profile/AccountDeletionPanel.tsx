@@ -3,7 +3,7 @@ import { createMeasurementLifetime } from '../../lib/measurementLifetime';
 import { readAccountDeletionRequest, requestAccountDeletion } from '../../db/accountDeletionRequest';
 import { isDeletionConfirmation, type DeletionRequest } from '../../lib/accountDeletionRequest';
 
-export default function AccountDeletionPanel({ userId }: { userId: string }) {
+export default function AccountDeletionPanel({ userId, session }: { userId: string; session: AbortSignal }) {
   const [request, setRequest] = useState<DeletionRequest | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -16,27 +16,39 @@ export default function AccountDeletionPanel({ userId }: { userId: string }) {
   const requestController = useRef<AbortController | null>(null);
   const [lifetime] = useState(() => createMeasurementLifetime());
   useEffect(() => {
+    if (session.aborted) return;
     lifetime.open();
     const controller = new AbortController();
     requestController.current = controller;
     const current = lifetime.capture();
     setLoading(true); setLoadFailed(false);
-    void readAccountDeletionRequest(userId, controller.signal).then(value => {
+    const retire = () => {
+      lifetime.close();
+      controller.abort();
+      if (requestController.current === controller) requestController.current = null;
+    };
+    const onLogout = () => {
+      retire();
+      setConfirmation(''); setOpen(false); setRequest(null);
+    };
+    session.addEventListener('abort', onLogout);
+    void readAccountDeletionRequest(userId, session, controller.signal).then(value => {
       if (current()) setRequest(value);
     }).catch(() => { if (current()) setLoadFailed(true); })
       .finally(() => { if (current()) setLoading(false); });
-    return () => { lifetime.close(); controller.abort(); if (requestController.current === controller) requestController.current = null; };
-  }, [userId, revision, lifetime]);
+    return () => { session.removeEventListener('abort', onLogout); retire(); };
+  }, [userId, session, revision, lifetime]);
+  if (session.aborted) return null;
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (pendingRef.current || !isDeletionConfirmation(confirmation)) return;
     const current = lifetime.capture();
     const controller = requestController.current;
-    if (!current() || !controller || controller.signal.aborted) return;
+    if (session.aborted || !current() || !controller || controller.signal.aborted) return;
     pendingRef.current = true;
     setBusy(true);
     try {
-      const value = await requestAccountDeletion(userId, confirmation, controller.signal);
+      const value = await requestAccountDeletion(userId, confirmation, session, controller.signal);
       if (current()) setRequest(value);
     } catch {
       if (current()) { setUnconfirmed(true); setLoadFailed(true); }

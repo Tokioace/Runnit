@@ -5,6 +5,7 @@ import {createAccountMutationGuard,confirmMutationIdentity} from '../src/lib/acc
 import {createMeasurementLifetime} from '../src/lib/measurementLifetime.ts';
 import {withRequestDeadline} from '../src/lib/requestDeadline.ts';
 import {createStatsGoalRequests} from '../src/lib/statsGoalRequests.ts';
+const transport={run:(id,signal,current,update)=>{assert.equal(id,'A');current();return update();}};
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 test('account mutation guard rejects guest and other identities',()=>{
  const g=createAccountMutationGuard();
@@ -27,9 +28,9 @@ test('identity preflight refuses stale UI before a write can begin',async()=>{
 });
 test('profile account switch remounts draft, history and password form state',()=>{
  const app=read('src/App.tsx'),screen=read('src/screens/ProfileScreen.tsx');
- assert.match(app,/<ProfileScreen key=\{auth\.user\?\.id \?\? 'guest'\} auth=\{auth\}/);
+ assert.match(app,/<ProfileScreen key=\{raceSessionKey\(auth\.user\)\} auth=\{auth\}/);
  assert.doesNotMatch(screen,/useSupabaseUser\(\)/);
- assert.match(screen,/const assertCurrent = beginAccountMutation\(\);\s*await confirmMutationIdentity\(user\.id, assertCurrent, async \(\) => \{\s*const \{ data, error \} = await supabase.auth.getUser\(\);\s*return error \? null : data.user\?\.id \?\? null;\s*\}\);\s*if \(!write.current\(\)\) return false;\s*assertCurrent\(\);\s*const \{ data, error: saveError \} = await supabase.auth.updateUser/);
+ assert.match(screen,/const assertCurrent = beginAccountMutation\(\);\s*await confirmMutationIdentity\(user\.id, assertCurrent, async \(\) => \{\s*const \{ data, error \} = await supabase.auth.getUser\(\);\s*return error \? null : data.user\?\.id \?\? null;\s*\}\);\s*if \(!write.current\(\)\) return false;\s*assertCurrent\(\);\s*const \{ data, error: saveError \} = await accountAuthTransport\.run\(user\.id, user\.sessionSignal, \(\) => \{\s*assertCurrent\(\);\s*if \(!write\.current\(\)\) throw new Error\('Profile form closed'\);\s*\},\s*\(\) => supabase\.auth\.updateUser/);
  assert.match(screen,/if \(!write.current\(\)\) return false;\s*assertCurrent\(\);\s*if \(saveError \|\| data.user\?\.id !== user.id\)/);
  assert.match(screen,/assertCurrent\(\);\s*if \(updateError \|\| data\?\.id !== user\.id \|\| data\?\.leaderboard_opt_in !== next\)/);
 });
@@ -38,7 +39,7 @@ test('password and name mutations verify identity before write and returned iden
  for(const [start,end] of [['const changePassword','const updateDisplayName'],['const updateDisplayName','const signOut']]){
   const block=hook.slice(hook.indexOf(start),hook.indexOf(end));
   assert.match(block,/confirmMutationIdentity\(user\?\.id \?\? null, assertCurrent/);
-  assert.match(block,/assertCurrent\(\);\s*const \{ data, error \} = await supabase.auth.updateUser/);
+  assert.match(block,/assertCurrent\(\);\s*const \{ data, error \} = await accountAuthTransport\.run\(user\?\.id, user\?\.sessionSignal, assertCurrent,\s*\(\) => supabase\.auth\.updateUser/);
   assert.match(block,/assertCurrent\(\);\s*if \(error\) throw error/);
   assert.match(block,/data.user(?:\?|)\.id !== user\?\.id/);
  }
@@ -163,8 +164,8 @@ test('profile metadata save excludes synchronous duplicates and retires prefligh
   }};
   const set=name=>value=>updates.push([name,value]);
   const user=scenario==='guest'?null:{id:'A'};
-  const save=new Function('useCallback','user','validateProfile','saving','profileLoading','profileReadError','profileRequests','setSaving','setError','beginAccountMutation','confirmMutationIdentity','supabase','setProfile','setDraft','setNotice',body+'\nreturn saveProfile;')(
-   fn=>fn,user,()=>scenario==='invalid'?'invalid':null,false,scenario==='loading',scenario==='read-error',{current:gate},set('saving'),set('error'),()=>account.begin('A'),confirmMutationIdentity,supabase,set('profile'),set('draft'),set('notice'));
+  const save=new Function('useCallback','user','validateProfile','saving','profileLoading','profileReadError','profileRequests','setSaving','setError','beginAccountMutation','confirmMutationIdentity','accountAuthTransport','supabase','setProfile','setDraft','setNotice',body+'\nreturn saveProfile;')(
+   fn=>fn,user,()=>scenario==='invalid'?'invalid':null,false,scenario==='loading',scenario==='read-error',{current:gate},set('saving'),set('error'),()=>account.begin('A'),confirmMutationIdentity,transport,supabase,set('profile'),set('draft'),set('notice'));
   const next={avatar:'zak',bio:'Runner'},other={avatar:'zoe'};
   const pending=save(next);
   if(['guest','invalid','loading','read-error'].includes(scenario)){
@@ -236,8 +237,8 @@ test('profile dialog transitions share the existing write gate and close only be
   const states=[],calls=[];let resolve;
   const response=new Promise(yes=>{resolve=yes;});
   const setter=name=>value=>states.push([name,value,request.canRefresh()]);
-  const api=new Function('useCallback','user','validateProfile','saving','profileLoading','profileReadError','profileRequests','setSaving','setError','beginAccountMutation','confirmMutationIdentity','supabase','setProfile','setDraft','setNotice','setPane','draft',saveBody+'\nreturn {saveProfile,submitProfile};')(
-   fn=>fn,{id:'A'},()=>null,false,false,false,{current:request},setter('saving'),setter('error'),()=>()=>{},async()=>{}, {auth:{updateUser:payload=>{calls.push(payload);return response;}}},setter('profile'),setter('draft'),setter('notice'),setter('pane'),profile);
+  const api=new Function('useCallback','user','validateProfile','saving','profileLoading','profileReadError','profileRequests','setSaving','setError','beginAccountMutation','confirmMutationIdentity','accountAuthTransport','supabase','setProfile','setDraft','setNotice','setPane','draft',saveBody+'\nreturn {saveProfile,submitProfile};')(
+   fn=>fn,{id:'A'},()=>null,false,false,false,{current:request},setter('saving'),setter('error'),()=>()=>{},async()=>{},transport,{auth:{updateUser:payload=>{calls.push(payload);return response;}}},setter('profile'),setter('draft'),setter('notice'),setter('pane'),profile);
   const pending=mode==='toggle-success'?api.saveProfile(profile):api.submitProfile({preventDefault(){}});
   for(let i=0;i<10;i++)await Promise.resolve();
   assert.equal(calls.length,1);assert.equal(request.canRefresh(),false);

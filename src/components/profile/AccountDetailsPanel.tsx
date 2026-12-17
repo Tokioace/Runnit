@@ -5,6 +5,7 @@ import { getAccountDisplayNameError } from '../../lib/accountProfile';
 import AccountDeletionPanel from './AccountDeletionPanel';
 import RankingRegionPanel from './RankingRegionPanel';
 import { createMeasurementLifetime } from '../../lib/measurementLifetime';
+import { raceSessionKey } from '../../lib/authSessionLifetime';
 
 type Props = {
   user: AuthUser;
@@ -224,7 +225,8 @@ export default function AccountDetailsPanel({ user, updateDisplayName, changePas
         </button>
       )}
       {import.meta.env.VITE_BETA_REGIONS_ENABLED === 'true' && <RankingRegionPanel key={user.id} userId={user.id} />}
-      {import.meta.env.VITE_ACCOUNT_DELETION_REQUESTS_ENABLED === 'true' && <AccountDeletionPanel key={user.id} userId={user.id} />}
+      {import.meta.env.VITE_ACCOUNT_DELETION_REQUESTS_ENABLED === 'true' && user.sessionSignal &&
+        <AccountDeletionPanel key={raceSessionKey(user)} userId={user.id} session={user.sessionSignal} />}
     </section>
   );
 }

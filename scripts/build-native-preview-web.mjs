@@ -1,7 +1,7 @@
 // Build-time guard only. Never output credentials or accept admin keys.
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
-import { lstatSync, readdirSync, readFileSync } from 'node:fs';
+import { closeSync, constants, fstatSync, lstatSync, openSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import {PRODUCTION_REF,MIXED_BETA_REF,isSyntheticTestProjectRef} from './synthetic-test-target.mjs';
@@ -156,20 +156,34 @@ export function verifyStreetAssets(directory,source='public'){
    expected.add('athletes/'+id+'-'+part);
   for(const fabric of [0,1])expected.add('replay/'+id+'-'+fabric+'.webp');
  }
- function compare(relative){
-  const origin=join(source,'street',relative),output=join(directory,'street',relative);
-  const a=lstatSync(origin,{throwIfNoEntry:false}),b=lstatSync(output,{throwIfNoEntry:false});
-  if(a?.isDirectory()&&b?.isDirectory()){
-   const names=readdirSync(origin);
-   if(names.length!==readdirSync(output).length)throw Error('Street asset inventory differs: '+relative);
-   for(const name of names)compare(relative?relative+'/'+name:name);
-   return;
-  }
-  if(!a?.isFile()||!b?.isFile()||!a.size||a.size!==b.size||!readFileSync(origin).equals(readFileSync(output)))
-   throw Error('Invalid or mismatched Street asset: '+relative);
-  expected.delete(relative);
+ // Inspect and read the same open object. A link or named pipe cannot
+ // substitute a different file or leave the build waiting for input.
+ function inspect(path,relative,check){
+  let fd;
+  try{
+   fd=openSync(path,constants.O_RDONLY|constants.O_NOFOLLOW|constants.O_NONBLOCK);
+  }catch{throw Error('Invalid or mismatched Street asset: '+relative)}
+  try{
+   const info=fstatSync(fd);
+   // Linux CI can traverse the pinned directory even if its name changes.
+   const folder=process.platform==='linux'?'/proc/self/fd/'+fd:path;
+   check(fd,info,folder);
+  }finally{closeSync(fd)}
  }
- compare('');
+ function compare(origin,output,relative){
+  inspect(origin,relative,(src,a,left)=>inspect(output,relative,(dst,b,right)=>{
+   if(a.isDirectory()&&b.isDirectory()){
+    const names=readdirSync(left);
+    if(names.length!==readdirSync(right).length)throw Error('Street asset inventory differs: '+relative);
+    for(const name of names)compare(join(left,name),join(right,name),relative?relative+'/'+name:name);
+    return;
+   }
+   if(!a.isFile()||!b.isFile()||!a.size||a.size!==b.size||!readFileSync(src).equals(readFileSync(dst)))
+    throw Error('Invalid or mismatched Street asset: '+relative);
+   expected.delete(relative);
+  }));
+ }
+ compare(join(source,'street'),join(directory,'street'),'');
  if(expected.size)throw Error('Missing Street asset: '+expected.values().next().value);
 }
 async function main(){

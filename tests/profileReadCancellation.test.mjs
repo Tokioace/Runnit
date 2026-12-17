@@ -1,3 +1,5 @@
+import {accountRow} from '../src/lib/accountRow.ts';
+import {createAuthSessionLifetime} from '../src/lib/authSessionLifetime.ts';
 import { pendingConsentWrite, withConsentWrite } from '../src/lib/rankingPrivacy.ts';
 import {subscribeVisibleRefresh} from '../src/lib/visibleRefresh.ts';
 import test from 'node:test';
@@ -172,11 +174,17 @@ test('profile consent save confirms both owner and value and leaves uncertain re
  ]){
   let value=prior,message='',saving=false;const calls=[];
   const gate=createStatsGoalRequests();gate.open();
-  const supabase={from:table=>({update:payload=>({eq:(key,id)=>({select:columns=>({abortSignal:signal=>({single:async()=>{
-   calls.push({table,payload,key,id,columns});return {data,error};
-  }})})})})})};
-  const save=new Function('withConsentWrite','user','consentSaving','consentLoading','optedIn','setConsentSaving','setConsentError','setOptedIn','beginAccountMutation','supabase','consentRequests','withRequestDeadline',body+'\nreturn saveConsent;')(
-   withConsentWrite,{id:'A',sessionSignal:new AbortController().signal},false,false,prior,v=>{saving=v;},v=>{message=v;},v=>{value=v;},()=>()=>{},supabase,{current:gate},withRequestDeadline);
+  const session={user:{id:'A'},access_token:'h.'+Buffer.from(JSON.stringify({sub:'A',session_id:'00000000-0000-4000-8000-000000000001'})).toString('base64url')+'.s'};
+  const sessionSignal=createAuthSessionLifetime().update(session);
+  const supabase={auth:{getSession:async()=>({data:{session}})},from:table=>({update:payload=>({eq:(key,id)=>({
+   setHeader(header,value){
+    assert.equal(header,'Authorization');assert.equal(value,'Bearer '+session.access_token);return this;
+   },
+   select:columns=>({abortSignal:signal=>({single:async()=>{
+    calls.push({table,payload,key,id,columns});return {data,error};
+   }})})})})})};
+  const save=new Function('accountRow','withConsentWrite','user','consentSaving','consentLoading','optedIn','setConsentSaving','setConsentError','setOptedIn','beginAccountMutation','supabase','consentRequests','withRequestDeadline',body+'\nreturn saveConsent;')(
+   accountRow,withConsentWrite,{id:'A',sessionSignal},false,false,prior,v=>{saving=v;},v=>{message=v;},v=>{value=v;},()=>()=>{},supabase,{current:gate},withRequestDeadline);
   await save(!prior);
   assert.equal(value,expected);assert.equal(saving,false);
   assert.equal(calls.length,prior===null?0:1);

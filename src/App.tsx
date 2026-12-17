@@ -299,33 +299,33 @@ export default function App() {
         <RouteReady onReady={setReadyRoute}/>
         <Routes>
           <Route path="/" element={<HomeScreen isSignedIn={Boolean(auth.user)} guestAccess={guestAccess} onStart={enterApp} onContinueAsGuest={enterGuestMode} />} />
-          <Route path="/home" element={<DashboardScreen key={auth.user?.id ?? 'guest'} displayName={auth.user?.displayName} userId={auth.user?.id} sessionSignal={auth.user?.sessionSignal} />} />
+          <Route path="/home" element={<DashboardScreen key={raceSessionKey(auth.user)} displayName={auth.user?.displayName} userId={auth.user?.id} sessionSignal={auth.user?.sessionSignal} />} />
           <Route path="/stats" element={<>
             {auth.user?.sessionSignal && menu.get('view') !== 'week' && menu.get('classic') !== '1'
-              ? <AccountHistory key={auth.user.id} userId={auth.user.id} session={auth.user.sessionSignal}/>
-              : <StatsScreen key={auth.user?.id ?? 'guest'} userId={auth.user?.id} sessionSignal={auth.user?.sessionSignal} />}
+              ? <AccountHistory key={raceSessionKey(auth.user)} userId={auth.user.id} session={auth.user.sessionSignal}/>
+              : <StatsScreen key={raceSessionKey(auth.user)} userId={auth.user?.id} sessionSignal={auth.user?.sessionSignal} />}
             <Nav userId={auth.user?.id} account/>
           </>} />
           <Route path="/races" element={<>
-            <AccountRaces key={auth.user?.id ?? 'guest'} userId={auth.user?.id} sessionSignal={auth.user?.sessionSignal} reportGhost={reportGhost}/>
+            <AccountRaces key={raceSessionKey(auth.user)} userId={auth.user?.id} sessionSignal={auth.user?.sessionSignal} reportGhost={reportGhost}/>
             <Nav userId={auth.user?.id} account/>
           </>} />
           <Route path="/rivals" element={auth.user ? <>
-            <AccountRivals rematch={atPlan?rematch:undefined} key={auth.user.id} userId={auth.user.id} sessionSignal={auth.user.sessionSignal}/>
+            <AccountRivals rematch={atPlan?rematch:undefined} key={raceSessionKey(auth.user)} userId={auth.user.id} sessionSignal={auth.user.sessionSignal}/>
             <Nav userId={auth.user.id} account/>
           </> : <Navigate to="/login?next=/rivals" replace/>} />
-          <Route path="/demo" element={<RacePreview key={auth.user?.id ?? 'guest'} userId={auth.user?.id}/>} />
-          <Route path="/coach" element={<DashboardScreen key={auth.user?.id ?? 'guest'} displayName={auth.user?.displayName} userId={auth.user?.id} sessionSignal={auth.user?.sessionSignal}/>} />
-          <Route path="/start" element={<Reaction key={auth.user?.id ?? 'guest'} userId={auth.user?.id}/>} />
+          <Route path="/demo" element={<RacePreview key={raceSessionKey(auth.user)} userId={auth.user?.id}/>} />
+          <Route path="/coach" element={<DashboardScreen key={raceSessionKey(auth.user)} displayName={auth.user?.displayName} userId={auth.user?.id} sessionSignal={auth.user?.sessionSignal}/>} />
+          <Route path="/start" element={<Reaction key={raceSessionKey(auth.user)} userId={auth.user?.id}/>} />
           <Route path="/routes" element={auth.user?.sessionSignal
-            ? <StreetRoutesScreen key={auth.user.id} userId={auth.user.id} beginAccountMutation={auth.beginAccountMutation} sessionSignal={auth.user.sessionSignal} />
+            ? <StreetRoutesScreen key={raceSessionKey(auth.user)} userId={auth.user.id} beginAccountMutation={auth.beginAccountMutation} sessionSignal={auth.user.sessionSignal} />
             : <Navigate to={auth.user ? '/home' : '/login?next=/routes'} replace />} />
           <Route path="/map" element={<MapScreen key={raceSessionKey(auth.user)} auth={auth} onRematch={openRematch} />} />
           <Route path="/ghost-run" element={<GhostRunScreen key={raceSessionKey(auth.user)} auth={auth} />} />
           <Route path="/leaderboard" element={<>
             {menu.get('view') === 'records' || menu.get('classic') === '1' || menu.get('distance') === '75'
-              ? <LeaderboardScreen key={auth.user?.id ?? 'guest'} userId={auth.user?.id} displayName={auth.user?.displayName} sessionSignal={auth.user?.sessionSignal} />
-              : <AccountRankings key={auth.user?.id ?? 'guest'} userId={auth.user?.id} sessionSignal={auth.user?.sessionSignal}/>}
+              ? <LeaderboardScreen key={raceSessionKey(auth.user)} userId={auth.user?.id} displayName={auth.user?.displayName} sessionSignal={auth.user?.sessionSignal} />
+              : <AccountRankings key={raceSessionKey(auth.user)} userId={auth.user?.id} sessionSignal={auth.user?.sessionSignal}/>}
             <Nav userId={auth.user?.id} account/>
           </>} />
           <Route path="/intro" element={<Intro key={auth.user?.id ?? 'guest'} userId={auth.user?.id}/>} />
@@ -341,18 +341,18 @@ export default function App() {
             <Nav userId={auth.user?.id} account/>
           </>} />
           <Route path="/dna" element={auth.user ? <>
-            <AccountDNA key={auth.user.id} userId={auth.user.id} name={auth.user.displayName || 'Runner'} sessionSignal={auth.user.sessionSignal}/>
+            <AccountDNA key={raceSessionKey(auth.user)} userId={auth.user.id} name={auth.user.displayName || 'Runner'} sessionSignal={auth.user.sessionSignal}/>
             <Nav userId={auth.user.id} account/>
           </> : <Navigate to="/home" replace/>} />
           <Route path="/profile" element={new URLSearchParams(location.search).get('classic') !== '1' ? <>
-            {auth.user ? <AccountProfile key={auth.user.id} userId={auth.user.id} name={auth.user.displayName || 'Runner'}
+            {auth.user ? <AccountProfile key={raceSessionKey(auth.user)} userId={auth.user.id} name={auth.user.displayName || 'Runner'}
               sessionSignal={auth.user.sessionSignal} signOut={auth.signOut}/> : <GuestProfile/>}
             <Nav userId={auth.user?.id} account/>
-          </> : <ProfileScreen key={auth.user?.id ?? 'guest'} auth={auth} />} />
+          </> : <ProfileScreen key={raceSessionKey(auth.user)} auth={auth} />} />
           <Route path="/gps-lab" element={<GpsLabScreen />} />
           <Route path="/gps-field-test" element={<GpsFieldTestScreen />} />
           {isNativeAuthRuntime() && <Route path="/native-sensors" element={<NativeSensorScreen />} />}
-          <Route path="/calibration" element={<StrideCalibrationScreen key={auth.user?.id ?? 'guest'} auth={auth} />} />
+          <Route path="/calibration" element={<StrideCalibrationScreen key={raceSessionKey(auth.user)} auth={auth} />} />
           <Route path="/fusion-lab" element={<FusionLabScreen />} />
           <Route path="/sprint-lab" element={<SprintArenaLabScreen />} />
           <Route path="*" element={<Navigate to="/" replace />} />

@@ -291,6 +291,16 @@ test('device package keeps exact Street assets including dynamic voice, runner a
  rmSync(orphan);
  const source=join(dir,'synthetic');
  cpSync(out,join(source,'street'),{recursive:true});
+ for(const [root,other] of [[source,dir],[dir,source]]){
+  for(const name of ['replay/zak-1.webp','voice']){
+   const target=join(root,'street',name),original=join(other,'street',name);
+   rmSync(target,{recursive:true});
+   symlinkSync(original,target);
+   assert.throws(()=>verifyStreetAssets(dir,source),/mismatched Street asset/);
+   rmSync(target);
+   cpSync(original,target,{recursive:true});
+  }
+ }
  for(const root of [source,dir])rmSync(join(root,'street','replay','zak-1.webp'));
  assert.throws(()=>verifyStreetAssets(dir,source),/Missing Street asset: replay\/zak-1/);
 });

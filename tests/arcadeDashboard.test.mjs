@@ -54,6 +54,6 @@ test('Stats still owns personal weekly steps, and uses the shared account dock',
  assert.match(home,/LETZTES DUELL/);
  assert.match(stats,/Diese Woche/i);
  assert.match(stats,/Duellbilanz/i);
- assert.match(app,/<StatsScreen key=\{auth\.user\?\.id \?\? 'guest'\} userId=\{auth\.user\?\.id\}/);
+ assert.match(app,/<StatsScreen key=\{raceSessionKey\(auth\.user\)\} userId=\{auth\.user\?\.id\}/);
  assert.doesNotMatch(home,/SCHRITTE|KALORIEN|runnit-game-activity/);
 });
