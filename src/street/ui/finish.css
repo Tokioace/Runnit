@@ -474,6 +474,12 @@ body:has(.st-theater[open]) {overflow:hidden}
 .dark .st-clock span {display:flex;align-items:center;gap:6px}
 .dark .st-clock span:before {content:"";width:21px;height:.68em;transform:skewX(-20deg);background:repeating-linear-gradient(90deg,transparent 0 2px,currentColor 2px 6px)}
 .dark .st-theater .st-transport {background:var(--aero-glass);border:1px solid #abeaff8a;border-radius:26px;padding:2px 6px}
+/* Retain the slider and two full tap targets on short phones. */
+.dark .st-theater .st-transport .st-slo {
+  flex-direction:column;gap:1px;line-height:1.05;padding-inline:4px;min-width:clamp(44px,14vw,58px);
+}
+.dark .st-theater .st-transport .st-slo::before {inset-block:2px}
+.dark .st-theater .st-transport .st-slo small {font-size:.72rem;color:#e3fffc;font-variant-numeric:tabular-nums}
 .dark .st-transport input[type=range] {
   appearance:none;-webkit-appearance:none;background:linear-gradient(#e9ff9b,#9cfa12) no-repeat left center,linear-gradient(#001838,#0b325f) no-repeat left center;
 }
@@ -482,6 +488,7 @@ body:has(.st-theater[open]) {overflow:hidden}
   background:radial-gradient(circle at 32% 28%,white,#a9ecff 25%,#0785e7 56%,#052955);box-shadow:0 2px 4px #011b44;
 }
 .dark .st-clock span {font-size:.58em;color:var(--aero-lime)}
+.dark .st-clock[data-set=true] span {font-size:.43em}
 .dark .st-theater .st-lane {
   --frame:clamp(155px,min(69vw,35dvh),345px);margin:0;border-radius:24px 12px;
   box-shadow:0 6px 12px #00102c99,var(--aero-rim);flex:none;

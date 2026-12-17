@@ -1,6 +1,6 @@
 import { memo, useState, useEffect, useRef, useMemo, useLayoutEffect } from 'react'
 import { Flag, Maximize2, X, Pause, Play } from 'lucide-react'
-import { watchReplay } from '../motion/replayClock'
+import { replaySpeed, watchReplay, type ReplayRate } from '../motion/replayClock'
 import ReplayRunner from '../motion/ReplayRunner'
 import RouteTrace from '../RouteTrace'
 import { atTime, type Progress, type Point } from '../geometry'
@@ -41,15 +41,21 @@ const replayDistance=(m:number)=>m.toFixed(1).replace('.',',')+' m'
 
 function SprintLane({outfit,m,distance,goTo,expanded,follow,ready}:{ready:number,follow:boolean,expanded:boolean,outfit:Look,m:number,distance:number,goTo:(m:number)=>void}){
   const rig=useRef<HTMLDivElement>(null)
+  const canvas=useRef<HTMLCanvasElement>(null)
   // Horizontal position is trace data. The joint cycle is an illustration,
   // locked to displacement so a stationary sample holds the exact same pose.
   const fraction=Math.min(1,Math.max(0,m/distance))
-  useLayoutEffect(()=>{
+  const poseVector=useMemo(()=>(meters:number)=>{
     const svg=rig.current?.querySelector<SVGSVGElement>('svg.stride')
     if(!svg)return
-    const launch=Math.max(0,1-m/2)
-    animateSprinter(svg,.08+m/3.8,launch*launch,Math.max(0,1-m/16))
-  },[m])
+    const launch=Math.max(0,1-meters/2)
+    animateSprinter(svg,.08+meters/3.8,launch*launch,Math.max(0,1-meters/16))
+  },[])
+  useLayoutEffect(()=>{
+    // The same flag hides the SVG in CSS. Inline and loading views always
+    // have a current vector pose, even if WebGL never becomes available.
+    if(!canvas.current?.dataset.live)poseVector(m)
+  },[m,outfit,distance,expanded,poseVector])
   // A tracking shot in the result leaves the narrow space between the
   // two readouts clear for the head. Markers always use the full distance.
   const camera=follow?.45+fraction*.04:fraction
@@ -64,7 +70,7 @@ function SprintLane({outfit,m,distance,goTo,expanded,follow,ready}:{ready:number
       </div>
       <div className="st-progress" style={{transform:'scaleX('+fraction+')'}}/>
       <div className="st-pacer" data-moving={m>0} style={{transform:'translateX('+camera*100+'%)'}} ref={rig}>
-        {expanded&&<ReplayRunner look={outfit} ready={ready} m={m} distance={distance}/>}
+        {expanded&&<ReplayRunner canvas={canvas} poseVector={poseVector} look={outfit} ready={ready} m={m} distance={distance}/>}
         <Athlete athlete={outfit}/>
       </div>
       <input type="range" min={0} max={distance} step={.1} value={m}
@@ -81,8 +87,9 @@ export default function SprintReplay({points,distance,ms,userId,path,mode,label=
   const [playing,toggle]=useState(false)
   const [stamp,seek]=useState(0)
   const elapsed=Math.max(0,stamp)
-  const ready=stamp<0?1+stamp/leadIn:stamp>0||playing?1:0
-  const [rate,speed]=useState(1)
+  const [rate,speed]=useState<ReplayRate>(1)
+  const ready=stamp<0?1+stamp/leadIn:Number(stamp>0||playing||rate==='start')
+  const pace=replaySpeed(rate,stamp)
   const [cut,recut]=useState(0)
   const theater=useRef<HTMLDialogElement>(null)
   const inline=useRef<HTMLElement>(null)
@@ -127,16 +134,25 @@ export default function SprintReplay({points,distance,ms,userId,path,mode,label=
     position:pos,playing,duration:ms,rate,expanded:()=>!!theater.current?.open,seek,
     stop:finished=>{
       toggle(false)
-      if(finished&&rate===.25)speed(1)
+      if(finished&&(rate===.25||rate==='start'))speed(1)
     }
   }),[playing,rate,ms,cut,pausedLeadIn])
   if(!points || points.length<2)return <p>Keine vollständige Spur für das Replay.</p>
   const m=atTime(points,elapsed)
-  const jump=(time:number)=>{toggle(false);pos.current=time;seek(time)}
-  function finale(){
-    pos.current=Math.max(0,ms-1500)
+  const jump=(time:number)=>{
+    toggle(false)
+    if(rate==='start')speed(1)
+    pos.current=time
+    seek(time)
+  }
+  function startTime(){
+    const team=theater.current?.open&&teamModel(outfit)!==undefined
+    return team&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches?-leadIn:0
+  }
+  function slowMotion(part:'start'|'finish'){
+    pos.current=part==='start'?startTime():Math.max(0,ms-1500)
     seek(pos.current)
-    speed(.25)
+    speed(part==='start'?'start':.25)
     recut(n=>n+1)
     toggle(true)
   }
@@ -146,9 +162,8 @@ export default function SprintReplay({points,distance,ms,userId,path,mode,label=
   }
   const readout=<span>{replayTime(elapsed)} · {replayDistance(m)}</span>
   function play(){
-    if(!playing&&(elapsed>=ms||stamp===0)){
-      const team=theater.current?.open&&teamModel(outfit)!==undefined
-      pos.current=team&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches?-leadIn:0
+    if(!playing&&(elapsed>=ms||(stamp===0&&rate!=='start'))){
+      pos.current=startTime()
       seek(pos.current)
     }
     toggle(!playing)
@@ -172,9 +187,11 @@ export default function SprintReplay({points,distance,ms,userId,path,mode,label=
       <input type="range" min={0} max={ms} step={1} aria-label="Zeit im Replay"
         style={{backgroundSize:(elapsed/ms*100)+'% 6px,100% 6px'}}
         aria-valuetext={replayTime(elapsed)+' · '+replayDistance(m)} value={elapsed} onChange={e=>jump(Number(e.target.value))}/>
-      <button aria-label="Wiedergabetempo" onClick={()=>speed(rate===1?2:rate===2?5:rate===5?0.5:1)}>{String(rate).replace('.',',')}×</button>
-      <button className="st-slo" aria-label="Zielsprint in Zeitlupe" title="Letzte 1,5 Sekunden mit Vierteltempo" onClick={finale}>
-        <Flag size={14} aria-hidden/>Zeitlupe
+      <button aria-label="Wiedergabetempo" onClick={()=>speed(pace===1?2:pace===2?5:pace===5?0.5:1)}>{String(pace).replace('.',',')}×</button>
+      {expanded>0&&<button className="st-slo" aria-label="Start in Zeitlupe" title="Start und erste 1,5 Sekunden mit Vierteltempo"
+        onClick={()=>slowMotion('start')}>Start<small>0,25×</small></button>}
+      <button className="st-slo" aria-label="Zielsprint in Zeitlupe" title="Letzte 1,5 Sekunden mit Vierteltempo" onClick={()=>slowMotion('finish')}>
+        {expanded>0?<>Ziel<small>0,25×</small></>:<><Flag size={14} aria-hidden/>Zeitlupe</>}
       </button>
     </div>
     <span className="st-reconstruction">{onCourse?'Rekonstruktion':'Illustration'} · Zwischenwerte interpoliert</span>
@@ -197,7 +214,7 @@ export default function SprintReplay({points,distance,ms,userId,path,mode,label=
           <div><small>{label} · {distance} m</small><h2>Sprint Replay</h2></div>
           <button type="button" aria-label="Replay schließen" className="st-close aero-glass" onClick={()=>theater.current?.close()}><X/></button>
         </div>
-        <div className="st-clock"><b>{replayTime(elapsed)}</b><span>{stamp<0?(ready<.45?'Startposition':'Fertig'):replayDistance(m)}</span></div>
+        <div className="st-clock" data-set={stamp<0}><b>{replayTime(elapsed)}</b><span>{stamp<0?(ready<.45?'Startposition':'Fertig'):replayDistance(m)}</span></div>
         {controls}
         {sectors.length>0&&<section className="st-sectors" aria-label="Abschnittszeiten">
           <div><h3>Abschnitte</h3><span>{sectors.some(s=>s.fastest)?<><Flag size={14} aria-hidden/> Schnellste Zeit</>:'Zeitgleich'}</span></div>

@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V333 · Sprint und Alpine im Team-Look · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V334 · Start in Zeitlupe · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V333
+## Aktueller Prüfstand V334
+
+[Start in Zeitlupe](street-studio.md#v334--start-in-zeitlupe) und weniger verdeckte Animation im vergrößerten Sprint-Replay. 2.339 lokale Tests in 392 Dateien, 46 iOS-Projektprüfungen, zehn paketierte API-Tests im Prozess, TypeScript und beide Web-Builds bestanden. Reale Bildrate auf dem iPhone und signierte Geräteprüfungen bleiben offen.
+
+### V333
+
+Alle sechs GitHub-Prüfungen einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49974649829) bestanden. Die Aufnahmen der beiden Team-Looks mit den neuen Brillen im Creator und bei Start, Abdruck, halber Strecke und Ziel wurden verglichen.
 
 [Sportbrillen vom Creator bis ins Replay](street-studio.md#v333--sportbrillen-vom-creator-bis-ins-replay). Die Galerie übergibt die gewählte Brille. Die sechs bisherigen Optionen und zwölf Felder sind erhalten. Die beiden neuen Werte sind für ältere Apps unbekannt. [Lokaler Formvergleich](review/v333-visors.webp). 2.333 lokale Tests in 392 Dateien, 46 iOS-Projektprüfungen, zehn API-Tests im Prozess, TypeScript und beide Web-Builds bestanden. Die Prüfung auf dem iPhone und die Wiederherstellung mit einem realen Konto stehen noch aus.
 

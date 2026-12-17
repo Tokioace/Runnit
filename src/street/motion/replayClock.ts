@@ -1,8 +1,26 @@
+export type ReplayRate=number|'start'
+const firstSteps=1500
+
+export function replaySpeed(rate:ReplayRate,stamp:number){
+  return rate==='start'?(stamp<firstSteps ? .25 : 1):rate
+}
+
+// Keep a single time origin across the transition, even if a frame
+// straddles the last slow step or arrives late after a stall.
+function advance(initial:number,wallTime:number,rate:ReplayRate){
+  const speed=replaySpeed(rate,initial)
+  if(rate==='start'&&initial<firstSteps){
+    const remaining=(firstSteps-initial)/speed
+    if(wallTime>=remaining)return firstSteps+(wallTime-remaining)
+  }
+  return initial+wallTime*speed
+}
+
 type Playback={
   position:{current:number}
   playing:boolean
   duration:number
-  rate:number
+  rate:ReplayRate
   expanded:()=>boolean
   seek:(time:number)=>void
   stop:(finished:boolean)=>void
@@ -17,13 +35,14 @@ export function watchReplay({position,playing,duration,rate,expanded,seek,stop}:
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)')
   const interval=1000/60
   function render(now:number){
-    const leadIn=position.current<0
-    position.current=Math.min(duration,initial+Math.max(0,now-start)*rate)
+    const previous=position.current
+    position.current=Math.min(duration,advance(initial,Math.max(0,now-start),rate))
     // Opening the dialog changes only the paint cadence.
     const smooth=expanded()&&!reduced.matches
-    // Publish GO even on a normally skipped high-refresh frame. A pause
-    // directly afterwards must not retain a stale pre-start label.
-    const crossed=leadIn&&position.current>=0
+    // Publish GO and the return to normal speed even on skipped frames.
+    // A pause immediately afterwards must not retain a stale label.
+    const crossed=(previous<0&&position.current>=0)||
+      (rate==='start'&&previous<firstSteps&&position.current>=firstSteps)
     if(crossed||position.current===duration||(smooth?now+1>=next:now-last>=30)){
       seek(position.current)
       last=now

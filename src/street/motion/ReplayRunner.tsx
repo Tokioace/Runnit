@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react'
+import { useLayoutEffect, useRef, type RefObject } from 'react'
 import type { openReplayTrack } from './introTrack'
 import type { Look } from './settings'
 import { teamModel } from './studio/teamLook'
@@ -21,10 +21,12 @@ function paint(scene:ReplayScene,ground:HTMLDivElement,m:number,distance:number,
   })
 }
 
-// The vector rig is always ready underneath. Only an explicitly enlarged
+// The vector rig remains mounted underneath. Only an explicitly enlarged
 // sprint gets a context. No independent animation clock or GPU readback.
-export default function ReplayRunner({look,m,distance,ready}:{look:Look,m:number,distance:number,ready:number}){
-  const canvas=useRef<HTMLCanvasElement>(null)
+export default function ReplayRunner({canvas,poseVector,look,m,distance,ready}:{
+  canvas:RefObject<HTMLCanvasElement>,poseVector:(meters:number)=>void,
+  look:Look,m:number,distance:number,ready:number
+}){
   const marks=useRef<SVGPathElement>(null)
   const ground=useRef<HTMLDivElement>(null)
   const redraw=useRef<()=>void>()
@@ -41,16 +43,20 @@ export default function ReplayRunner({look,m,distance,ready}:{look:Look,m:number
     let generation=0
     let request:AbortController|undefined
     let scene:ReplayScene|undefined
-    function retire(){
+    function retire(reveal=true){
       generation++
       request?.abort()
       request=undefined
+      const wasLive=node.dataset.live
       delete node.dataset.live
       delete node.dataset.team
       redraw.current=undefined
       const previous=scene
       scene=undefined
       try{previous?.close()}catch{/* A lost context may already be gone. */}
+      // A paused replay may have no further frames. Hand back the current
+      // pose synchronously, before the browser can show a stale silhouette.
+      if(reveal&&wasLive)poseVector(position.current.m)
     }
     function lost(event:Event){
       event.preventDefault()
@@ -114,9 +120,9 @@ export default function ReplayRunner({look,m,distance,ready}:{look:Look,m:number
       document.removeEventListener('visibilitychange',prepare)
       node.removeEventListener('webglcontextlost',lost)
       node.removeEventListener('webglcontextrestored',restored)
-      retire()
+      retire(false)
     }
-  },[look,distance])
+  },[look,distance,canvas,poseVector])
   return <>
     <svg className="st-replay-marks" viewBox="-0.5 -0.5 1 1" aria-hidden focusable="false">
       <path ref={marks} d={stripes} fill="none" stroke="#adf0ff" strokeWidth="1.5" vectorEffect="non-scaling-stroke"/>

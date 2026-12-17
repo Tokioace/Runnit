@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {watchReplay} from '../src/street/motion/replayClock.ts'
+import {replaySpeed,watchReplay} from '../src/street/motion/replayClock.ts'
 
 function replay(t,{playing=true,time=-780,reduced=false,rate=1}={}){
   const media=Object.assign(new EventTarget(),{matches:reduced})
@@ -88,4 +88,69 @@ test('a pause just after GO cannot leave the last pre-start label visible at 120
   r.close()
   assert.equal(r.position.current,4)
   assert.equal(r.painted.at(-1),4)
+})
+
+test('quarter-speed set and first steps run on one clock before the return to 1×',t=>{
+  const r=replay(t,{rate:'start'})
+  r.advance(3112)
+  assert.equal(r.painted.at(-1),-2)
+  r.advance(8)
+  assert.equal(r.painted.at(-1),0)
+  r.advance(5992)
+  assert.equal(r.painted.at(-1),1498)
+  assert.equal(replaySpeed('start',r.position.current),.25)
+  r.advance(8)
+  assert.equal(r.painted.at(-1),1500)
+  assert.equal(replaySpeed('start',r.position.current),1)
+  r.advance(120)
+  assert.equal(r.painted.at(-1),1620)
+  r.advance(7380)
+  assert.deepEqual(r.stopped,[true])
+  assert.equal(r.painted.at(-1),9000)
+  r.close()
+})
+
+test('a late frame accounts for both speed changes without replaying missed frames',t=>{
+  const r=replay(t,{rate:'start'})
+  r.advance(9220)
+  assert.deepEqual(r.painted,[1600])
+  assert.equal(r.queue.size,1)
+  r.close()
+})
+
+test('resuming during the first steps slows only the remaining fraction',t=>{
+  const r=replay(t,{rate:'start',time:1350})
+  r.advance(500)
+  assert.equal(r.painted.at(-1),1475)
+  r.advance(145)
+  assert.equal(r.painted.at(-1),1545)
+  r.close()
+})
+
+test('resuming after the first steps proceeds at normal pace',t=>{
+  const r=replay(t,{rate:'start',time:3100})
+  r.advance(80)
+  assert.equal(r.painted.at(-1),3180)
+  r.close()
+})
+
+test('a change to reduced motion skips only the set and keeps the requested slow start',t=>{
+  const r=replay(t,{rate:'start'})
+  r.advance(2000)
+  assert.equal(r.position.current,-280)
+  r.change(true)
+  assert.equal(r.painted.at(-1),0)
+  r.advance(4000)
+  assert.equal(r.painted.at(-1),1000)
+  r.advance(2200)
+  assert.equal(r.painted.at(-1),1700)
+  r.close()
+})
+
+test('finish slowdown remains at quarter speed even after a seek to the start',t=>{
+  const r=replay(t,{time:0,rate:.25})
+  r.advance(8000)
+  assert.equal(r.painted.at(-1),2000)
+  assert.equal(replaySpeed(.25,r.position.current),.25)
+  r.close()
 })

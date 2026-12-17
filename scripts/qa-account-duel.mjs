@@ -11,6 +11,27 @@ const replayKit=process.env.STREET_QA_ACCOUNT_REPLAY_KIT==='1'
 const origin = 'http://127.0.0.1:4173'
 const host = '10000000-0000-4000-8000-000000000001'
 const peer = '10000000-0000-4000-8000-000000000002'
+// Snapshot just the animated joints. Inline and enlarged SVGs have different
+// identifiers, and their parent containers follow different cameras.
+function stridePose(svg) {
+  const root=svg.lastElementChild
+  return [root,...Array.from(root.children,joint=>[joint,joint.lastElementChild]).flat()]
+    .map(node=>node.getAttribute('transform'))
+}
+
+async function watchFallback(theater){
+  const svg=theater.locator('svg.stride')
+  assert.equal(await svg.isVisible(),false)
+  const pose=await svg.evaluate(stridePose)
+  await svg.evaluate(el=>{
+    window.hiddenWrites=0
+    const writes=new MutationObserver(records=>{window.hiddenWrites+=records.length})
+    writes.observe(el,{attributes:true,subtree:true,attributeFilter:['transform']})
+    window.endStrideWatch=()=>{writes.disconnect();return window.hiddenWrites}
+  })
+  return pose
+}
+
 // Exercise the exact result shown to this runner. The browser harnesses
 // intercept every request. Neither waveform nor opponent motion is supplied.
 export async function inspectAccountReplay(page,ms,distance,capture) {
@@ -63,16 +84,22 @@ export async function inspectAccountReplay(page,ms,distance,capture) {
     assert.ok(await theater.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Replay overflow at '+width)
     assert.equal(Number(await time(theater).inputValue()),split)
   }
+  const hidden=replayKit?await watchFallback(theater):null
+  let visible
   await cuts(theater).last().click()
   assert.equal(Number(await time(theater).inputValue()),ms)
   assert.equal(Number(await lane(theater).inputValue()),distance)
   const expected=formatRaceSeconds(ms).replace('.',',')+' s · '+distance+',0 m'
   assert.equal(await time(theater).getAttribute('aria-valuetext'),expected)
   if(replayKit){
+    assert.deepEqual(await theater.locator('svg.stride').evaluate(stridePose),hidden)
+    assert.equal(await page.evaluate(()=>window.endStrideWatch()),0)
     await theater.locator('.st-replay-runner').evaluate(canvas=>{
       canvas.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()
     })
     await theater.locator('.stride').waitFor()
+    visible=await theater.locator('svg.stride').evaluate(stridePose)
+    assert.notDeepEqual(visible,hidden)
     assert.equal(await theater.locator('.st-replay-ground').isVisible(),false)
     assert.equal(await time(theater).getAttribute('aria-valuetext'),expected)
   }
@@ -82,6 +109,49 @@ export async function inspectAccountReplay(page,ms,distance,capture) {
   await page.setViewportSize(box)
   assert.equal(await time(replay).getAttribute('aria-valuetext'),expected)
   assert.equal(await replay.isVisible(),true)
+  if(replayKit)assert.deepEqual(visible,await replay.locator('svg.stride').evaluate(stridePose))
+}
+
+async function inspectSlowStart(theater,model,split,finish){
+  const button=name=>theater.getByRole('button',{name,exact:true})
+  const start=button('Start in Zeitlupe')
+  const rate=button('Wiedergabetempo')
+  const time=theater.getByRole('slider',{name:'Zeit im Replay',exact:true})
+  const mid=theater.locator('.st-cuts button').nth(2)
+  assert.match((await start.textContent()).trim(),/^Start\s*0,25×$/)
+  await start.click()
+  await rate.filter({hasText:'0,25×'}).waitFor()
+  assert.equal(await time.inputValue(),'0')
+  assert.match(await theater.locator('.st-clock span').textContent(),/^(Startposition|Fertig)$/)
+  if(model===0){
+    // Use real animation frames. The 780 ms lead-in and first 1.5 s at
+    // quarter speed together take longer than the suite's 9 s timeout.
+    await theater.locator('.st-clock span').filter({hasText:/ m$/}).waitFor()
+    assert.equal(await rate.textContent(),'0,25×')
+    await rate.filter({hasText:/^1×$/}).waitFor({timeout:20000})
+    const elapsed=Number(await time.inputValue())
+    assert.ok(elapsed>=1500&&elapsed<Number(finish))
+    assert.ok(await button('Pause').isVisible())
+  }
+  await mid.click()
+  assert.equal(await time.inputValue(),split)
+  assert.equal(await rate.textContent(),'1×')
+  assert.ok(await button('Replay starten').isVisible())
+  if(model===1){
+    // At the midpoint even an uncancelled start cut would report 1×.
+    // Jump back into its slow interval to prove that the cut was dropped.
+    await theater.locator('.st-cuts button').first().click()
+    assert.equal(await rate.textContent(),'1×')
+    // Run the other slow cut on the second account in parallel.
+    await button('Zielsprint in Zeitlupe').click()
+    await rate.filter({hasText:'0,25×'}).waitFor()
+    const elapsed=Number(await time.inputValue())
+    assert.ok(elapsed>=Number(finish)-1500&&elapsed<Number(finish))
+    await button('Replay starten').waitFor({timeout:15000})
+    assert.equal(await time.inputValue(),finish)
+    assert.equal(await rate.textContent(),'1×')
+    await mid.click()
+  }
 }
 
 // A second expansion mounts a fresh SprintLane with this synthetic account's
@@ -96,6 +166,7 @@ async function inspectTeamReplay(page,actor,distance,capture){
   const time=within=>within.getByRole('slider',{name:'Zeit im Replay',exact:true})
   await replay.locator('.st-cuts button').nth(2).click()
   const split=await time(replay).inputValue()
+  assert.equal(await replay.getByRole('button',{name:'Start in Zeitlupe'}).count(),0)
   const previous=await page.evaluate(key=>localStorage.getItem(key),key)
   assert.ok(previous)
   const requests=[]
@@ -115,6 +186,7 @@ async function inspectTeamReplay(page,actor,distance,capture){
     await theater.getByRole('button',{name:'Replay starten'}).waitFor()
     const lane=theater.getByRole('slider',{name:'Streckenposition im Replay'})
     assert.ok(Math.abs(Number(await lane.inputValue())-distance/2)<.1)
+    const hidden=await watchFallback(theater)
     const marks=theater.locator('.st-replay-marks')
     const stripe=marks.locator('path')
     assert.ok(await marks.isVisible())
@@ -167,6 +239,7 @@ async function inspectTeamReplay(page,actor,distance,capture){
     await capture('drive-'+name)
     await theater.locator('.st-cuts button').nth(2).click()
     assert.equal(await stripe.getAttribute('transform'),mid)
+    await inspectSlowStart(theater,model,split,finish)
     if(model===1){
       // Pause on the very first lead-in render. Do not rely on the CI
       // renderer completing any particular number of frames in 780 ms.
@@ -184,6 +257,8 @@ async function inspectTeamReplay(page,actor,distance,capture){
       await theater.getByRole('button',{name:'Replay starten'}).waitFor()
       assert.equal(await theater.locator('.st-clock span').textContent(),'Startposition')
     }
+    assert.deepEqual(await theater.locator('svg.stride').evaluate(stridePose),hidden)
+    assert.equal(await page.evaluate(()=>window.endStrideWatch()),0)
     await page.emulateMedia({reducedMotion:'reduce'})
     await marks.waitFor({state:'hidden'})
     assert.ok(await theater.locator('.stride').isVisible())
@@ -199,8 +274,11 @@ async function inspectTeamReplay(page,actor,distance,capture){
     if(model===1){
       // Re-open Zoe at the same position with the saved "Ohne" option.
       // The live draw must skip all 51120 visor and 4032 hoop indices.
+      const visible=await theater.locator('svg.stride').evaluate(stridePose)
+      assert.notDeepEqual(visible,hidden)
       await theater.getByRole('button',{name:'Replay schließen'}).click()
       await time(replay).waitFor()
+      assert.deepEqual(visible,await replay.locator('svg.stride').evaluate(stridePose))
       const plain=JSON.stringify({...JSON.parse(outfit),accessory:1})
       await page.evaluate(([key,value])=>{
         window.teamDraws=[]
