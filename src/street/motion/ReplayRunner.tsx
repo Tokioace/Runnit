@@ -1,11 +1,13 @@
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import type { openReplayTrack } from './introTrack'
 import type { Look } from './settings'
+import { teamModel } from './studio/teamLook'
 
-type ReplayScene=NonNullable<ReturnType<typeof openReplayTrack>>
+type Track=NonNullable<ReturnType<typeof openReplayTrack>>
+type ReplayScene={close:Track['close'];paint:(m:number,distance:number,ready:number)=>ReturnType<Track['paint']>}
 
-function paint(scene:ReplayScene,ground:HTMLDivElement,m:number,distance:number){
-  scene.paint(m,distance).forEach(({x,y,angle,width,height,opacity},index)=>{
+function paint(scene:ReplayScene,ground:HTMLDivElement,m:number,distance:number,ready:number){
+  scene.paint(m,distance,ready).forEach(({x,y,angle,width,height,opacity},index)=>{
     const shadow=ground.children[index] as HTMLElement
     shadow.style.transform=`translate(${x*100}%,${y*100}%) rotate(${angle}rad) scale(${width},${height})`
     shadow.style.opacity=String(opacity)
@@ -14,28 +16,33 @@ function paint(scene:ReplayScene,ground:HTMLDivElement,m:number,distance:number)
 
 // The vector rig is always ready underneath. Only an explicitly enlarged
 // sprint gets a context. No independent animation clock or GPU readback.
-export default function ReplayRunner({look,m,distance}:{look:Look,m:number,distance:number}){
+export default function ReplayRunner({look,m,distance,ready}:{look:Look,m:number,distance:number,ready:number}){
   const canvas=useRef<HTMLCanvasElement>(null)
   const ground=useRef<HTMLDivElement>(null)
-  const scene=useRef<ReplayScene|null>(null)
+  const redraw=useRef<()=>void>()
   const contextLost=useRef(false)
-  const position=useRef(m)
+  const position=useRef({m,ready})
   useLayoutEffect(()=>{
-    position.current=m
-    if(scene.current)paint(scene.current,ground.current!,m,distance)
-  },[m,distance])
-  useEffect(()=>{
+    position.current={m,ready}
+    redraw.current?.()
+  },[m,ready])
+  useLayoutEffect(()=>{
     const node=canvas.current!
+    const team=teamModel(look)
     const media=window.matchMedia('(prefers-reduced-motion: reduce)')
     let generation=0
     let request:AbortController|undefined
+    let scene:ReplayScene|undefined
     function retire(){
       generation++
       request?.abort()
       request=undefined
       delete node.dataset.live
-      scene.current?.close()
-      scene.current=null
+      delete node.dataset.team
+      redraw.current=undefined
+      const previous=scene
+      scene=undefined
+      try{previous?.close()}catch{/* A lost context may already be gone. */}
     }
     function lost(event:Event){
       event.preventDefault()
@@ -52,26 +59,40 @@ export default function ReplayRunner({look,m,distance}:{look:Look,m:number,dista
       if(contextLost.current||media.matches||document.hidden)return
       const token=generation
       try{
-        // Only a visible, enlarged replay needs the optional face art.
-        // Decode it while the track loads, falling back to the painted face.
         const active=new AbortController()
         request=active
-        const [{openReplayTrack},ready,studio,heads]=await Promise.all([
-          import('./introTrack'),
-          import('./studio/garments').then(({preparePortrait})=>preparePortrait(look.model)).catch(()=>false),
-          import('./studio/replayHead').catch(()=>null),
-          import('./studio/athleteModel').then(({prepareHeads})=>prepareHeads(active,look.model)).catch(()=>null),
-        ])
-        if(token!==generation)return
-        node.width=node.height=448
-        let head
-        if(ready&&studio){
-          try{head=studio.replayHead(look,heads?.[look.model])}catch{/* Keep the lightweight head. */}
+        let current:ReplayScene|undefined
+        if(team!==undefined){
+          // A team kit already includes its own head. Fall back directly
+          // to the vector runner if this optional model cannot load.
+          const {openTeamReplay}=await import('./studio/teamReplay')
+          if(token!==generation)return
+          node.width=node.height=448
+          current=await openTeamReplay(node,look,team,active.signal)
+          if(token!==generation){current?.close();return}
+        }else{
+          const [{openReplayTrack},ready,studio,heads]=await Promise.all([
+            import('./introTrack'),
+            import('./studio/garments').then(({preparePortrait})=>preparePortrait(look.model)).catch(()=>false),
+            import('./studio/replayHead').catch(()=>null),
+            import('./studio/athleteModel').then(({prepareHeads})=>prepareHeads(active,look.model)).catch(()=>null),
+          ])
+          if(token!==generation)return
+          node.width=node.height=448
+          let head
+          if(ready&&studio){
+            try{head=studio.replayHead(look,heads?.[look.model])}catch{/* Keep the lightweight head. */}
+          }
+          current=openReplayTrack(node,look,head)
         }
-        const current=openReplayTrack(node,look,head)
         if(!current)return
-        scene.current=current
-        paint(current,ground.current!,position.current,distance)
+        scene=current
+        paint(current,ground.current!,position.current.m,distance,position.current.ready)
+        redraw.current=()=>{
+          try{paint(current,ground.current!,position.current.m,distance,position.current.ready)}
+          catch{retire()}
+        }
+        if(team!==undefined)node.dataset.team=team?'Zoe':'Zak'
         node.dataset.live='true'
       }catch{if(token===generation)retire()}
     }

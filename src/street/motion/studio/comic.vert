@@ -16,6 +16,25 @@ out vec3 eye;
 out vec3 base;
 out vec3 local;
 flat out int tag;
+#ifdef TEAM_REPLAY
+layout(location=5) in vec3 joints;
+uniform float grip;
+uniform float model;
+uniform vec4 bones[26];
+void pose(inout vec3 p,inout vec3 normal){
+  int i=2*int(joints.x),j=2*int(joints.y);
+  vec4 a=bones[i],b=bones[j];
+  float t=joints.z/255.;
+  float u=dot(a,b)<0.?-t:t;
+  vec4 q=a*(1.-t)+b*u;
+  vec4 d=bones[i+1]*(1.-t)+bones[j+1]*u;
+  float k=inversesqrt(dot(q,q));
+  q*=k;
+  d*=k;
+  p+=2.*(cross(q.xyz,cross(q.xyz,p)+q.w*p)+q.w*d.xyz-d.w*q.xyz+cross(q.xyz,d.xyz));
+  normal+=2.*cross(q.xyz,cross(q.xyz,normal)+q.w*normal);
+}
+#endif
 void main(){
   tag=int(kind+.5);
   if((tag==6||tag==7)&&abs(design-style)>.5){
@@ -30,9 +49,23 @@ void main(){
   }
   float c=cos(camera.x),s=sin(camera.x);
   mat2 spin=mat2(c,-s,s,c);
-  vec3 p=local-vec3(0.,target.x,target.y);
-  p.xz=spin*p.xz;
+  vec3 p=local;
   n=norm;
+#ifdef TEAM_REPLAY
+  // Fold the relaxed fingers toward the palm once the track releases.
+  if(tag==1&&abs(p.x)>mix(.238,.212,model)&&p.y<.79){
+    float y=mix(.765,.754,model);
+    float bend=grip*sign(p.x)*smoothstep(-.018,.062,y-p.y);
+    float c=cos(bend),s=sin(bend);
+    mat2 curl=mat2(c,-s,s,c);
+    vec2 knuckle=vec2(sign(p.x)*mix(.296,.251,model),y);
+    p.xy=knuckle+curl*(p.xy-knuckle);
+    n.xy=curl*n.xy;
+  }
+  pose(p,n);
+#endif
+  p-=vec3(0.,target.x,target.y);
+  p.xz=spin*p.xz;
   n.xz=spin*n.xz;
   base=rgb;
   // An unset uniform leaves inspection mode in its original colours.

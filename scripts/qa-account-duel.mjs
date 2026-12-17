@@ -1,6 +1,7 @@
 // Recovered 1v1 on the normal entry. Intercept all HTTP and WebSocket traffic.
 // Use a synthetic PostgREST peer and server clock, not the Street preview API.
 import { duelComparison, formatRaceSeconds } from '../src/lib/raceTimeDisplay.ts'
+import { teamLook } from '../src/street/motion/studio/teamLook.ts'
 import assert from 'node:assert/strict'
 import { mkdir, readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
@@ -81,6 +82,76 @@ export async function inspectAccountReplay(page,ms,distance,capture) {
   await page.setViewportSize(box)
   assert.equal(await time(replay).getAttribute('aria-valuetext'),expected)
   assert.equal(await replay.isVisible(),true)
+}
+
+// A second expansion mounts a fresh SprintLane with this synthetic account's
+// Team look. Keep the modular replay, lost-context and atlas checks above.
+async function inspectTeamReplay(page,actor,distance,capture){
+  const model=actor===host?1:0,name=model?'Zoe':'Zak'
+  const key='runnit:street:v1:'+JSON.stringify([actor,'runner'])
+  const outfit=JSON.stringify(teamLook(model,false))
+  const replay=page.locator('section.account-replay section.st-timeline').first()
+  const theater=page.getByRole('dialog',{name:'Sprint-Replay',exact:true})
+  const time=within=>within.getByRole('slider',{name:'Zeit im Replay',exact:true})
+  await replay.locator('.st-cuts button').nth(2).click()
+  const split=await time(replay).inputValue()
+  const previous=await page.evaluate(key=>localStorage.getItem(key),key)
+  assert.ok(previous)
+  const requests=[]
+  const monitor=req=>{
+    const path=new URL(req.url()).pathname
+    if(path.startsWith('/street/athletes/'))requests.push(path)
+  }
+  page.on('request',monitor)
+  try{
+    await page.evaluate(([key,outfit])=>{
+      window.teamDraws=[]
+      localStorage.setItem(key,outfit)
+    },[key,outfit])
+    await page.emulateMedia({reducedMotion:'no-preference'})
+    await replay.getByRole('button',{name:'Replay vergrößern'}).click()
+    await theater.locator('canvas.st-replay-runner[data-live="true"][data-team="'+name+'"]').waitFor()
+    await theater.getByRole('button',{name:'Replay starten'}).waitFor()
+    const lane=theater.getByRole('slider',{name:'Streckenposition im Replay'})
+    assert.ok(Math.abs(Number(await lane.inputValue())-distance/2)<.1)
+    const draws=await page.evaluate(()=>window.teamDraws)
+    assert.deepEqual(draws.at(-1),{accent:model?[254,68,163]:[0,220,255],fabric:[16,40,74]})
+    // Keep the 390px full screens for one compact review sheet.
+    await capture('team-'+name)
+    assert.equal(await time(theater).inputValue(),split)
+    await theater.locator('.st-cuts button').nth(1).click()
+    await page.waitForFunction(count=>window.teamDraws.length>count,draws.length)
+    assert.ok(Math.abs(Number(await lane.inputValue())-distance/4)<.1)
+    await theater.locator('.st-cuts button').first().click()
+    await capture('start-'+name)
+    // Observe the lead-in as it is committed, independent of how fast
+    // SwiftShader can draw a frame under load on the browser runner.
+    await theater.evaluate(el=>{
+      const clock=el.querySelector('.st-clock')
+      const observer=new MutationObserver(()=>{
+        if(clock.querySelector('span').textContent!=='Startposition')return
+        window.startTime=[clock.querySelector('b').textContent,el.querySelector('.st-transport input').value]
+        observer.disconnect()
+      })
+      observer.observe(clock,{childList:true,subtree:true,characterData:true})
+    })
+    await theater.getByRole('button',{name:'Replay starten'}).click()
+    await page.waitForFunction(()=>window.startTime)
+    assert.deepEqual(await page.evaluate(()=>window.startTime),['0,00 s','0'])
+    await page.waitForFunction(()=>Number(document.querySelector('.st-theater .st-transport input')?.value)>0)
+    await theater.getByRole('button',{name:'Pause',exact:true}).click()
+    const paused=await time(theater).inputValue()
+    assert.ok(Number(paused)>0)
+    assert.deepEqual(requests,['/street/athletes/'+name.toLowerCase()+'-comic.bin'])
+    assert.equal(await page.evaluate(key=>localStorage.getItem(key),key),outfit)
+  }finally{
+    page.off('request',monitor)
+    await page.evaluate(([key,value])=>localStorage.setItem(key,value),[key,previous])
+  }
+  await theater.getByRole('button',{name:'Replay schließen'}).click()
+  await theater.waitFor({state:'hidden'})
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await replay.locator('.st-cuts button').last().click()
 }
 
 async function download(page,control){
@@ -186,6 +257,21 @@ async function exerciseDuels(browser,root,output) {
           // Inspect the 2D source at upload time, never read back the GPU.
           const upload=WebGL2RenderingContext.prototype.texSubImage3D
           window.replayTiles=[]
+          // Check the colors bound at the actual Team draw. A successful
+          // download or data attribute alone would also pass on a fallback.
+          const elements=WebGL2RenderingContext.prototype.drawElements
+          WebGL2RenderingContext.prototype.drawElements=function(mode,count,...rest){
+            const result=elements.call(this,mode,count,...rest)
+            if(window.teamDraws&&count>200000&&this.canvas.matches('.st-replay-runner')){
+              const program=this.getParameter(this.CURRENT_PROGRAM)
+              const color=name=>{
+                const loc=this.getUniformLocation(program,name)
+                return loc&&Array.from(this.getUniform(program,loc),c=>Math.round(c*255))
+              }
+              window.teamDraws.push({accent:color('accentColor'),fabric:color('fabricColor')})
+            }
+            return result
+          }
           // Verify the live runner, not just the prepared portrait texture.
           const send=WebGL2RenderingContext.prototype.bufferData
           WebGL2RenderingContext.prototype.bufferData=function(target,data,...rest){
@@ -498,6 +584,7 @@ async function exerciseDuels(browser,root,output) {
               if(replayKit)assert.deepEqual(await page.evaluate(()=>window.replayTiles),
                 [actor===host?[[237,250,255],[32,110,218]]:[[6,18,40],[6,18,40]],
                   {skin:actor===host?[59,33,31]:[223,147,93],eyes:[true,true]}])
+              if(replayKit)await inspectTeamReplay(page,actor,distance,capture)
             }
             const report=await download(page,finish.getByRole('button',{name:/Diagnose exportieren/i}))
             assert.equal(report.name,'runnit-duel-run-'+distance+'m.json')

@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V319 · Team-Look im Creator · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V320 · Tiefstart im Sprint-Replay · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V319
+## Aktueller Prüfstand V320
+
+[Zak und Zoe im regulären Creator](review/v319-team.webp) und [Tiefstart und Sprint](street-studio.md#v320--tiefstart-und-sprint) mit den gleichen Team-Modellen im vergrößerten Replay. Lokale [Bewegungsstudie](review/v320-stride.webp). Im Vorlauf hebt sich das Becken. Beim Abdruck lösen sich die Hände vom Boden und die Arme schwingen gegengleich zum Kniehub. Die Zeiten der aufgezeichneten Spur bleiben unverändert. Die modulare Garderobe wird weiterhin getrennt animiert.
+
+2.299 lokale Tests in 390 Dateien, 46 iOS-Projektprüfungen, zehn API-Tests im Prozess, TypeScript und beide Web-Builds bestanden. Die unabhängige Prüfung führte zur Freigabe der Vertex-Attribute beim Abbau und zu einem vom Ladezustand unabhängigen Vorlauf. Die Geräteabnahme einschließlich Bildzeiten bleibt offen.
+
+### V319
 
 Über **Meine Looks → Athleten in 3D → Team-Look anprobieren** die festen 3D-Körper mit dem Team Shirt im regulären Creator ausprobieren. [Farben](review/v319-colors.webp) sowie [Speicherregeln und Grenzen](street-studio.md#v319--team-look-im-regulären-creator). Die Originalbrille sowie die Variante ohne Visier nutzen bestehende Werte. Sprint und Alpine bleiben Vorschauvarianten. Weitere Kleidungsstücke, Körperformen und das animierte Replay verwenden weiterhin die modulare Darstellung.
 

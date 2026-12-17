@@ -7,7 +7,8 @@ import { formatRaceTime } from '../../lib/runnerHistory'
 import { isRecordedDistance } from '../../lib/sprintDistance'
 import { raceCentiseconds, formatRaceClock } from '../../lib/raceTimeDisplay'
 import Sprinter, { animateSprinter } from '../motion/Sprinter'
-import { getLook } from '../motion/settings'
+import { getLook, type Look } from '../motion/settings'
+import { teamModel } from '../motion/studio/teamLook'
 import './timing.css'
 import './finish.css'
 
@@ -37,9 +38,8 @@ function crossing(points:Progress[],distance:number,ms:number,m:number){
 const Athlete=memo(Sprinter)
 const replayDistance=(m:number)=>m.toFixed(1).replace('.',',')+' m'
 
-function SprintLane({userId,m,distance,goTo,expanded,follow}:{follow:boolean,expanded:boolean,userId:string,m:number,distance:number,goTo:(m:number)=>void}){
+function SprintLane({outfit,m,distance,goTo,expanded,follow,ready}:{ready:number,follow:boolean,expanded:boolean,outfit:Look,m:number,distance:number,goTo:(m:number)=>void}){
   const rig=useRef<HTMLDivElement>(null)
-  const outfit=useMemo(()=>getLook(userId),[userId])
   // Horizontal position is trace data. The joint cycle is an illustration,
   // locked to displacement so a stationary sample holds the exact same pose.
   const fraction=Math.min(1,Math.max(0,m/distance))
@@ -63,7 +63,7 @@ function SprintLane({userId,m,distance,goTo,expanded,follow}:{follow:boolean,exp
       </div>
       <div className="st-progress" style={{transform:'scaleX('+fraction+')'}}/>
       <div className="st-pacer" data-moving={m>0} style={{transform:'translateX('+camera*100+'%)'}} ref={rig}>
-        {expanded&&<ReplayRunner look={outfit} m={m} distance={distance}/>}
+        {expanded&&<ReplayRunner look={outfit} ready={ready} m={m} distance={distance}/>}
         <Athlete athlete={outfit}/>
       </div>
       <input type="range" min={0} max={distance} step={.1} value={m}
@@ -74,8 +74,13 @@ function SprintLane({userId,m,distance,goTo,expanded,follow}:{follow:boolean,exp
 }
 
 export default function SprintReplay({points,distance,ms,userId,path,mode,label='RUNNIT'}:SprintReplayProps){
-  const [elapsed,seek]=useState(0)
+  // The set animation is a visual lead-in only. Never pass negative
+  // time to the trace, controls, split selection or race clock.
+  const leadIn=780
   const [playing,toggle]=useState(false)
+  const [stamp,seek]=useState(0)
+  const elapsed=Math.max(0,stamp)
+  const ready=stamp<0?1+stamp/leadIn:stamp>0||playing?1:0
   const [rate,speed]=useState(1)
   const [cut,recut]=useState(0)
   const theater=useRef<HTMLDialogElement>(null)
@@ -84,6 +89,9 @@ export default function SprintReplay({points,distance,ms,userId,path,mode,label=
   useLayoutEffect(()=>{
     if(expanded && !theater.current?.open)theater.current?.showModal()
   },[expanded])
+  // Freeze one outfit per view. A quick tap before the model finishes
+  // loading must use the same start sequence as a tap after the first draw.
+  const outfit=useMemo(()=>getLook(userId),[userId,expanded])
   const pos=useRef(0)
   const onCourse=path?.length>1
   const replayTime=(t:number)=>onCourse||mode==='route'?formatRaceClock(t):t?formatRaceTime(t):'0,00 s'
@@ -115,13 +123,21 @@ export default function SprintReplay({points,distance,ms,userId,path,mode,label=
   },[splits,points])
   useEffect(()=>{
     if(!playing)return
-    let frame:number, last=0
+    let frame:number, last=0, next=0
     const start=performance.now(), initial=pos.current
+    const reduced=window.matchMedia('(prefers-reduced-motion: reduce)')
+    const interval=1000/60
     function render(now:number){
       pos.current=Math.min(ms,initial+Math.max(0,now-start)*rate)
-      if(pos.current===ms||now-last>=30){
+      // The dialog may open or close mid-run. Change only the paint
+      // cadence, keeping the same playback clock and exact finish time.
+      const smooth=theater.current?.open&&!reduced.matches
+      if(pos.current===ms||(smooth?now+1>=next:now-last>=30)){
         seek(pos.current)
         last=now
+        // Keep sub-millisecond rounding from dropping every other frame
+        // at 60 Hz. After a stall, skip missed frames instead of queuing.
+        next=smooth&&next&&now-next<interval?next+interval:now+interval
       }
       if(pos.current<ms)frame=requestAnimationFrame(render)
       else {
@@ -149,9 +165,17 @@ export default function SprintReplay({points,distance,ms,userId,path,mode,label=
     if(time!==null)jump(time)
   }
   const readout=<span>{replayTime(elapsed)} · {replayDistance(m)}</span>
+  function play(){
+    if(!playing&&(elapsed>=ms||stamp===0)){
+      const team=theater.current?.open&&teamModel(outfit)!==undefined
+      pos.current=team&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches?-leadIn:0
+      seek(pos.current)
+    }
+    toggle(!playing)
+  }
   const controls=<>
     {onCourse?<RouteTrace path={path} progress={m}/>:<>
-      <SprintLane follow={canExpand&&!expanded} expanded={expanded>0} userId={userId} m={m} distance={distance} goTo={jumpDistance}/>
+      <SprintLane ready={ready} follow={canExpand&&!expanded} expanded={expanded>0} outfit={outfit} m={m} distance={distance} goTo={jumpDistance}/>
       <div className="st-cuts" aria-label="Zur Zwischenzeit springen" role="group">
         {splits.map((split,index)=>{
           const next=splits[index+1]
@@ -164,7 +188,7 @@ export default function SprintReplay({points,distance,ms,userId,path,mode,label=
       </div>
     </>}
     <div className="st-transport">
-      <button aria-label={playing?'Pause':'Replay starten'} onClick={()=>{if(elapsed>=ms)pos.current=0;toggle(!playing)}}>{playing?<Pause/>:<Play/>}</button>
+      <button aria-label={playing?'Pause':'Replay starten'} onClick={play}>{playing?<Pause/>:<Play/>}</button>
       <input type="range" min={0} max={ms} step={1} aria-label="Zeit im Replay"
         style={{backgroundSize:(elapsed/ms*100)+'% 6px,100% 6px'}}
         aria-valuetext={replayTime(elapsed)+' · '+replayDistance(m)} value={elapsed} onChange={e=>jump(Number(e.target.value))}/>
@@ -187,13 +211,13 @@ export default function SprintReplay({points,distance,ms,userId,path,mode,label=
       </div>
       {!expanded&&controls}
     </section>
-    {canExpand&&<dialog className="st-theater" ref={theater} aria-label="Sprint-Replay" onClose={()=>expand(0)}>
+    {canExpand&&<dialog className="st-theater" ref={theater} aria-label="Sprint-Replay" onClose={()=>{if(pos.current<0)jump(0);expand(0)}}>
       {expanded>0&&<section className="st-timeline">
         <div className="st-cut-title">
           <div><small>{label} · {distance} m</small><h2>Sprint Replay</h2></div>
           <button type="button" aria-label="Replay schließen" className="st-close aero-glass" onClick={()=>theater.current?.close()}><X/></button>
         </div>
-        <div className="st-clock"><b>{replayTime(elapsed)}</b><span>{replayDistance(m)}</span></div>
+        <div className="st-clock"><b>{replayTime(elapsed)}</b><span>{stamp<0?(ready<.45?'Startposition':'Fertig'):replayDistance(m)}</span></div>
         {controls}
         {sectors.length>0&&<section className="st-sectors" aria-label="Abschnittszeiten">
           <div><h3>Abschnitte</h3><span>{sectors.some(s=>s.fastest)?<><Flag size={14} aria-hidden/> Schnellste Zeit</>:'Zeitgleich'}</span></div>
