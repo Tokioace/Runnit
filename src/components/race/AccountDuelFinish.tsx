@@ -21,7 +21,7 @@ export default function AccountDuelFinish({userId,distance,ms,opponentMs,opponen
   const speed=Number.isFinite(peakMps) && peakMps>0 ? peakMps*3.6 : null;
   const active=isSprintDistance(distance);
   return <section className="st-result" data-podium={win?'win':undefined}>
-    <FinishHero mode="1v1" distance={distance} label={active?'Beta':'Archiv'} time={mine}
+    <FinishHero owner={active?userId:undefined} mode="1v1" distance={distance} label={active?'Beta':'Archiv'} time={mine}
       headingId="duel-finish-title" heading={!gap?'Gleichstand':win?'Sieg!':'Niederlage'}
       win={win} compared place={place}
       focus={gap ? gap+(win?' Vorsprung':' Rückstand') : 'Auf die Millisekunde gleich'}>

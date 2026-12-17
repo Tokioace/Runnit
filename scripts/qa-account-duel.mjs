@@ -755,17 +755,11 @@ function sharedDuelReplay(duel,results,output){
     }finally{await cdp.detach()}
   }
   async function profile(actor){
-    // The race and consent are already closed. Save the existing choice via
-    // the actual Creator so the profile can display its fitted local render.
+    // Reopen the same local render after the revoke. Do not save it
+    // again here, since doing so could hide damage to the original.
     const page=clients.get(actor)
     const name=actor===host?'Zoe':'Zak'
-    const entry=page.locator('.aero-dock a[href="/profile"]')
-    await entry.click()
-    await page.locator('.st-entry a[href="/runner"]').click()
-    await page.locator('.kit-preview canvas.kit-canvas[data-team="'+name+'"]').waitFor({timeout:15000})
-    await button(page,'Look speichern').click()
-    await page.getByText('Auf diesem Gerät gespeichert.',{exact:true}).waitFor()
-    await entry.click()
+    await page.locator('.aero-dock a[href="/profile"]').click()
     await page.locator('.st-entry progress').waitFor()
     const preview=page.locator('.st-plinth svg[data-view=body] image')
     await preview.waitFor()
@@ -789,6 +783,12 @@ function sharedDuelReplay(duel,results,output){
     // Custom kits have no exact sheet. Check the actual inline WebGL draw
     // before changing the motion preference or opening the large player.
     await assertPairKits(lane,actor,192)
+    const portrait=page.locator('.st-result .st-finish-portrait svg[data-view=portrait] image')
+    await portrait.waitFor()
+    assert.equal(await portrait.evaluate((el,id)=>{
+      const art=JSON.parse(localStorage.getItem('runnit:street:v1:'+JSON.stringify([id,'runnerArt'])))
+      return !!art?.portrait&&el.getAttribute('href')===art.portrait
+    },actor),true)
     if(actor===host)await review(page,'duel-inline-'+name)
     await page.emulateMedia({reducedMotion:'no-preference'})
     assert.equal(await page.evaluate(()=>window.teamDraws),undefined)
@@ -1233,7 +1233,7 @@ async function exerciseDuels(browser,root,output) {
       }
       let finishStatus=null,finishReads=0,probes=0
       let hideDuel=false,resultsOffline=false
-      let planning=false, ranking=false, rankingReads=0
+      let planning=false, ranking=false, rankingReads=0, fitting=!!shared
       let missingReplay=!!shared&&actor===host
       page.on('pageerror', e=>failures.push(e.message))
       await page.routeWebSocket('**/*', socket=>socket.close())
@@ -1338,7 +1338,7 @@ async function exerciseDuels(browser,root,output) {
           },
           clearWatch(id){clearInterval(id)}
         }})
-      },[user,token,distance===50,speed,interrupt?(actor===host?2:3):null,replayKit?kit:null,shared?(actor===host?'chaser':'leader'):null])
+      },[user,token,distance===50,speed,interrupt?(actor===host?2:3):null,shared?sharedLook(actor):replayKit?kit:null,shared?(actor===host?'chaser':'leader'):null])
       await page.route('**/*',async route=>{
         const req=route.request(), url=new URL(req.url()), path=url.pathname
         if (url.origin===origin && !path.startsWith('/api/')) {
@@ -1354,7 +1354,7 @@ async function exerciseDuels(browser,root,output) {
             probes++
             return route.fulfill({json:'runnit/sprint-60-v1'})
           }
-          if(shared && ranking && path===inboxRPC)
+          if(shared && (ranking||fitting) && path===inboxRPC)
             return unavailableInbox(route,{user,access_token:token},'summary',failures)
           if (ranking && req.method()==='GET') {
             if(path==='/rest/v1/users' && url.searchParams.get('id')==='eq.'+actor)
@@ -1555,6 +1555,19 @@ async function exerciseDuels(browser,root,output) {
       page.setDefaultTimeout(9000)
       const capture = async name=>page.screenshot({path:resolve(output,distance+'-'+(actor===peer?'peer-':'')+name+'.png'),animations:'disabled'})
       try {
+        if(shared){
+          // Create the actual portrait on this device first. Then use a
+          // modular kit to check the earlier single-runner replay. Its
+          // cache must stay hidden until the matching team look returns.
+          await page.goto(origin+'/runner',{waitUntil:'domcontentloaded'})
+          const team=actor===host?'Zoe':'Zak'
+          await page.locator('.kit-preview canvas.kit-canvas[data-team="'+team+'"]').waitFor({timeout:20000})
+          await page.getByRole('button',{name:'Look speichern',exact:true}).click()
+          await page.getByText('Auf diesem Gerät gespeichert.',{exact:true}).waitFor()
+          await page.evaluate(([key,kit])=>localStorage.setItem(key,JSON.stringify(kit)),[runnerKey(actor),kit])
+          fitting=false
+          probes=0
+        }
         await page.goto(origin+'/map?distance='+distance,{waitUntil:'domcontentloaded'})
         await page.locator('.race-arcade-lobby').waitFor({timeout:20000})
         if(checkActivation)assert.equal(probes,1)
@@ -1853,6 +1866,7 @@ async function exerciseDuels(browser,root,output) {
                   {skin:actor===host?[59,33,31]:[223,147,93],eyes:[true,true]},
                   {trim:actor===host?[189,255,0]:[254,68,163],shoe:actor===host?[32,110,218]:[148,171,198]}])
               if(replayKit)assert.ok(await page.evaluate(()=>JSON.stringify(window.inlineTiles)===JSON.stringify(window.replayTiles)))
+              if(shared)assert.equal(await page.locator('.st-result .st-finish-portrait image').count(),0)
               if(replayKit)await inspectTeamReplay(page,actor,distance,capture,shared)
               if(shared)await shared.join(actor,page)
             }

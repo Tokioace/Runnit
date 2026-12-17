@@ -184,13 +184,19 @@ function ProfileRunner({model,canvas,poseVector,look,m,distance,ready,pair,compa
 }
 
 // No second clock or WebGL context for an exact sheet. The vector
-// fallback remains visible until this particular sheet has loaded.
+// fallback should only appear if the local sheet fails or stalls.
 function CompactRunner({src,m}:{src:string,m:number}){
+  const image=useRef<HTMLImageElement>(null)
+  useLayoutEffect(()=>{
+    const node=image.current!
+    const timer=window.setTimeout(()=>{delete node.dataset.loading},1200)
+    return ()=>window.clearTimeout(timer)
+  },[src])
   const frame=compactFrame(m)
   return <span key={src} className="st-compact-runner" aria-hidden>
-    <img alt="" src={src} draggable={false}
+    <img alt="" ref={image} src={src} draggable={false} data-loading="true"
       style={{left:-(frame%12)*100+'%',top:-Math.floor(frame/12)*100+'%'}}
-      onLoad={e=>{e.currentTarget.dataset.ready='true'}}
-      onError={e=>{delete e.currentTarget.dataset.ready}}/>
+      onLoad={e=>{e.currentTarget.dataset.ready='true';delete e.currentTarget.dataset.loading}}
+      onError={e=>{delete e.currentTarget.dataset.loading;delete e.currentTarget.dataset.ready}}/>
   </span>
 }

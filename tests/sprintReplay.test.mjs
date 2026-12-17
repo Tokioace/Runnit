@@ -315,6 +315,7 @@ test('compact runners use the current team sheets only for exact palettes and ne
   for(const [id,name] of ['zak','zoe'].entries()){
     for(const fabric of [0,1]){
       const outfit={...teamLook(id,false),fabric}
+      assert.equal(teamModel(outfit),id)
       const path=compactSheet(outfit)
       assert.equal(path,'/street/replay/'+name+'-'+fabric+'.webp')
       const data=readFileSync(new URL('../public'+path,import.meta.url))
@@ -339,6 +340,7 @@ test('compact runners use the current team sheets only for exact palettes and ne
   for(const mode of ['solo','ghost','duel']){
     const html=render(t,{mode,ghost:opponent,rivalLook:{...teamLook(1,false),fabric:1}})
     assert.equal(html.match(/st-compact-runner/g)?.length,mode==='solo'?1:2)
+    assert.equal(html.match(/<img [^>]*data-loading="true"/g)?.length,mode==='solo'?1:2)
     assert.equal(html.match(/zak-0.webp/g)?.length,mode==='ghost'?2:1)
     assert.equal(html.includes('zoe-1.webp'),mode==='duel')
     assert.doesNotMatch(html,/<canvas/)

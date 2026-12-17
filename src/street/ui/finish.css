@@ -15,6 +15,27 @@
 .dark .st-result .st-victory { --finish:url('/street/finish.webp'); }
 .dark .st-result .st-chase { --finish:url('/street/duel.webp'); }
 .dark .st-result .st-chase::before { background-position:0 0,0 0,right center; }
+/* Keep the race identity above the replay. The portrait is a local
+   Creator render. An unreadable or mismatched cache leaves an empty
+   stadium, never the finish photograph of an unrelated athlete. */
+.dark .st-result header:has(>.st-finish-portrait) {
+  --finish:url('/street/intro-arena.webp');
+}
+.dark .st-result .st-finish-portrait {
+  position:absolute;inset:0;pointer-events:none;z-index:-1;
+  display:flex;justify-content:center;align-items:flex-start;
+  background:radial-gradient(ellipse at 50% 46%,#cefbffeb,transparent 50%),
+    linear-gradient(114deg,#00357475,transparent 42% 67%,#0625636b);
+}
+.dark .st-finish-portrait svg {
+  height:88%;width:auto;max-width:74%;margin-top:2%;
+  filter:drop-shadow(0 1px 2px #002557) drop-shadow(0 0 7px #dffeff);
+  mask-image:linear-gradient(#000 78%,transparent 100%);
+}
+.dark .st-finish-portrait:empty {background:none}
+@media (orientation:portrait) {
+  .dark .runnit-ghost-page[data-sprint=finished] .st-finish-portrait {top:calc(46px + var(--finish-safe))}
+}
 .dark .st-result header small {
   padding:5px 12px 5px 9px; color:white; background:linear-gradient(149deg,#214876de,#001c3ad1);
   border-radius:0 18px 18px 0; border:1px solid #c6f3ffb0; border-left:none;
@@ -967,7 +988,7 @@ body:has(.st-theater[open]) {overflow:hidden}
   visibility:hidden;
 }
 .dark .st-compact-runner img[data-ready] {visibility:visible}
-.dark .st-pacer .st-compact-runner:has(img[data-ready]) + .stride {visibility:hidden}
+.dark .st-pacer .st-compact-runner:has(img:is([data-ready],[data-loading])) + .stride {visibility:hidden}
 
 /* The paired replay compares elapsed time over identical distances.
    Keep the same column order as the readout when the two lanes cross. */

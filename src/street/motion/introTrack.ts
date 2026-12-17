@@ -1503,7 +1503,7 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false,opponen
   if(!program)return null;
   const studio=replay&&head&&head.vertices.length<=25000*10?head:undefined;
   let shoes:ReplayShoes|undefined;
-  try{shoes=studio?.shoes()}catch{/* Preserve the compact shoe if Studio cannot build the pair. */}
+  try{shoes=studio?.shoes();}catch{/* Preserve the compact shoe if Studio cannot build the pair. */}
   let jerseys=ghost||replay?uploadKit(gl,canvas,look,replay,opponent,!!shoes):null;
   if(!jerseys&&shoes){
     // A refused third layer must not cost the runner their portrait.

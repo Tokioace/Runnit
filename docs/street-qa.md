@@ -1521,3 +1521,9 @@ Nach Start ohne bestätigten 60-m-Vertrag über Home, Rennmenü und Rekorde die 
 ## V401
 
 Zwei individuelle Team-Looks mit unterschiedlicher Brille, Haut, Haaren und Kleidung über die ausdrückliche Freigabe austauschen. Pro Kamera dieselben Shaderwerte für dieselbe Figur in kleiner Ansicht und Vollbild verlangen. Der Spurwechsel darf weder die Identität noch die Farben tauschen. Auch zwei identische Profile zulassen. Bei fehlendem Look die Kennzeichnung der Silhouette prüfen. Für den Ghost dieselbe Profilfigur und identische Brille auf beiden Bahnen prüfen. Bei reduzierter Bewegung bleibt das Profil erhalten, während die zusätzliche Startanimation entfällt. Startzeiten, Abstände und Zielwertung bleiben von den grafischen Einstellungen unabhängig. Bei Offline-Wechsel, Kontowechsel oder Widerruf die fremde Figur zusammen mit der Spur ausblenden.
+
+## V402
+
+Bei zwei getrennten Konten vor dem 60-m-Lauf im echten Creator speichern. Für die Einzelansicht zuerst ein abweichendes modulares Outfit laden. Dessen Ergebnis darf das frühere Porträt nicht anzeigen. Danach zum gespeicherten Team-Look zurückkehren. Das Brustbild im eigenen Zielbild muss exakt der lokalen Aufnahme entsprechen. Im gemeinsamen Replay bei beiden Teilnehmern die beiden Laufbahnen mit dem jeweiligen Profil vergleichen. Nach dem Widerruf ohne erneutes Speichern die ursprüngliche Ganzkörperansicht öffnen. Der Bildcache bleibt lokal. Kein Bild gelangt in eine Freigabe oder auf eine geteilte Karte.
+
+Für das Training Solo und Ghost auf 320 und 390 Pixeln prüfen. Auf ausreichenden Platz zwischen Visier, Zeit und Jubelknopf achten. Bei ausbleibendem WebGL oder fehlenden Ressourcen ist eine vereinfachte Laufdarstellung möglich. Der 60-m-Test mit isoliertem Server ersetzt keine Freigabe auf dem echten Projekt.

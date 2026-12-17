@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V401
+Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V402
 
 ## Jetzt einsteigen
 
@@ -18,6 +18,7 @@ Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritt
 
 - Vorrang seit 17.12. hat die externe Beta. Die Überarbeitung der Hände ist beendet. Creator und Replay parallel zur Integration weiterentwickeln. Die bisherige interne TestFlight-Diagnose ist keine externe Freigabe.
 - Eine eigene Art Direction prüft den vollständigen Ablauf mit der Referenzmatrix und realen Renderings, schlägt konkrete Verbesserungen vor und setzt die ausgewählten Entwürfe um. Regelmäßig die Übersicht aktualisieren und kleine Bildschirme, Fehlerzustände und Zwischenansichten einschließen.
+- V402 [Profil zwischen Zielbild und Replay](docs/street-qa.md#v402). Für die Ergebnisansicht nur das passende lokale Creator-Porträt verwenden. Die geteilte Karte und das Profilfoto bleiben getrennt. Im 60-m-Vergleich vor dem Lauf speichern und nach dem Widerruf dieselbe Figur prüfen. CodeQL 135 und 136 in der neuen Auswertung prüfen.
 - V401 [Profil im Replay](docs/duel-replay.md#v401). Eigene Figur und Ghost aus dem aktiven Profil übernehmen. Im 1v1 nie den anderen Coach, ein Geschlecht oder neue Farben aus dem eigenen Look ableiten. Nur den ausdrücklich für dieses Replay geteilten Look zeigen. Sonst die Spur als private Silhouette kennzeichnen. Der Serverteil bleibt bis zur gesicherten Umstellung ein Kandidat.
 - V400 [60-m-Wege](docs/street-qa.md#v400). Bei ungeklärter Serverantwort die Distanz beibehalten. Kein erzwungener Wechsel oder Abbruch. Umschaltung bis zu Erstellen und Beitreten prüfen. [Inventarvergleich](docs/fresh-database-rehearsal.md#v400) erst nach gesicherter Wiederherstellung auf getrenntem System nutzen. Die Prüfung erzeugt keine Sicherung oder Freigabe.
 - V399 [60-m-Abnahme](docs/street-qa.md#v399). Umschaltung im regulären Build vor dem Zweikontolauf prüfen. Im Browser nur die erste Antwort nach bestätigtem Abschluss zurückhalten. Beim Neuaufbau dieselben Prüfungen für Ziel, Sitzung und Wiederholung wie beim 951-Upgrade verlangen. Reale Beta bleibt bis zur gesicherten Wiederherstellung und kontrollierten Umstellung auf dem alten Vertrag.

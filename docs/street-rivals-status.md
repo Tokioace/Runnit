@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V401 · Profil und Wiederholung · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V402 · Profil im Ziel und in der Wiederholung · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V401
+## Aktueller Prüfstand V402
+
+[Lokales Zielbild](street-qa.md#v402). Im [60-m-Browservergleich V401](https://github.com/Tokioace/Runnit/actions/runs/50160836431) behielten beide Konten bei 5,250 s ihre Farben und Brillen in beiden Perspektiven. Die großen Ergebnisfotos darüber zeigten andere Personen. Nun stammen die Porträts aus dem eigenen Creator. Eine unpassende Aufnahme bleibt verborgen. Auch beim Laden der vier lokalen Laufbildfolgen soll keine Ersatzzeichnung aufblitzen.
+
+## V401
 
 [Profil und gemeinsame Wiederholung](duel-replay.md#v401). Bisher erhielt der Rivale im 1v1 einen lokal gewählten Ersatzlook. Individuelle Outfits ohne passende Bildfolge zeigten in der kleinen Ansicht eine vereinfachte Zeichnung. Beide Ansichten sollen dieselben Einstellungen für Zak, Zoe und modulare Runner verwenden. Nur die bestätigte Freigabe für dieses Rennen darf das gegnerische Aussehen liefern.
 

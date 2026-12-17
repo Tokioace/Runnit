@@ -519,6 +519,23 @@ async function inspectGhostDialog(page,best,ms,stopCounting){
 // provide the local trace for a fresh visit to the Ghost menu.
 async function inspectSavedTraining(page,training,seed){
   const {runs}=training
+  async function captureResult(mode){
+    const portrait=page.locator('[data-sprint=finished] .st-result header .st-finish-portrait')
+    await portrait.waitFor()
+    // The default character has a local still. The later visor edit
+    // deliberately has none and must not show the previous portrait.
+    if(mode==='solo')await portrait.locator('image[href="/street/athletes/zak-portrait.webp"]').waitFor()
+    else assert.equal(await portrait.locator('svg').count(),0)
+    const viewport=page.viewportSize()
+    try{
+      for(const [width,height] of [[320,568],[390,844]]){
+        await page.setViewportSize({width,height})
+        await portrait.evaluate(el=>el.scrollIntoView({block:'start',behavior:'instant'}))
+        await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
+        await captureGhost(page,mode+'-portrait-'+width)
+      }
+    }finally{await page.setViewportSize(viewport)}
+  }
   const key='runnit:account:sprint:v1:'+owner.user.id+':100'
   const menu=origin+'/races?distance=100&mode=ghost'
   await page.addInitScript(()=>{
@@ -594,6 +611,7 @@ async function inspectSavedTraining(page,training,seed){
   await saved.waitFor()
   assert.equal(new URL(page.url()).pathname,'/ghost-run')
   await captureGhost(page,'ghost-save-confirmed')
+  await captureResult('solo')
   assert.ok(training.reads>=3&&training.reads>before)
   assert.equal(training.posts,1)
   assert.equal(await retry.count(),0)
@@ -826,6 +844,7 @@ async function inspectSavedTraining(page,training,seed){
   })
   await page.waitForTimeout(450)
   await captureGhost(page,'ghost-finish')
+  await captureResult('ghost')
   await inspectGhostPair(page,best,ms)
   await page.emulateMedia({reducedMotion:'reduce'})
   await confetti.waitFor({state:'detached'})

@@ -48,7 +48,7 @@ export default function AccountSprintFinish({userId,mode,distance,ms,completeTra
 
   return <div>
     <section className="st-result" data-podium={kind}>
-      <FinishHero mode={mode==='ghost'?'Ghost':'Solo'} distance={distance} label="Training"
+      <FinishHero owner={completeTrace&&!interrupted?userId:undefined} mode={mode==='ghost'?'Ghost':'Solo'} distance={distance} label="Training"
         heading={heading} time={time(ms)} focus={focus} win={win} compared={opponent!==null}>
         {kind && <Celebration kind={kind} userId={userId} repeatable race sound={sound}/>}
       </FinishHero>

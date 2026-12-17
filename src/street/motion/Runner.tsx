@@ -25,8 +25,8 @@ const faces = [
   'M127 49Q156 15 198 47L200 65 206 77 199 80 197 94 183 116 171 116 153 104 130 82Z',
 ];
 
-type Props = Identity & { look?: Look; portrait?: boolean; head?: boolean; className?: string; frame?:Frame };
-export default function Runner({ userId, look, portrait, head, className, frame }: Props) {
+type Props = Identity & { imageOnly?: boolean; look?: Look; portrait?: boolean; head?: boolean; className?: string; frame?:Frame };
+export default function Runner({ userId, imageOnly, look, portrait, head, className, frame }: Props) {
   const change = useSyncExternalStore(subscribe, snapshot, snapshot);
   const saved = useMemo(() => getLook(userId), [userId, change]);
   const kit = look ?? saved;
@@ -61,6 +61,7 @@ export default function Runner({ userId, look, portrait, head, className, frame 
   },[frame,camera,userId,look,kit,change]);
   if(image)return <svg viewBox={image.viewport} role="img" aria-label="Persönlicher Runner" className={className}
     data-view={camera} xmlns="http://www.w3.org/2000/svg"><image href={image.src} width={image.width} height={image.height}/></svg>;
+  if(imageOnly)return null;
   const legs = camera === 'body' || camera === 'legs' || camera === 'shoes';
   const upper = camera !== 'head' && camera !== 'shoes';
   const ink='#060f26', light='#e7faff', blue='#5ddaff';

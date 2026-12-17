@@ -2,16 +2,20 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { ChevronRight, Crown, Flag, Timer, Trophy } from 'lucide-react'
 import { km } from '../courseUnits'
+import Runner from '../motion/Runner'
 import './finish.css'
 
 // V172 visual components only. Callers decide which results have evidence,
 // where the athlete may navigate, and whether the celebration may play.
 type Hero = {
-  mode:string; distance:number; label:string; time:string; heading:string; headingId?:string;
+  owner?:string; mode:string; distance:number; label:string; time:string; heading:string; headingId?:string;
   win:boolean; compared:boolean; focus:string; place?:number|null; children?:ReactNode
 }
-export function FinishHero({mode,distance,label,time,heading,headingId,win,compared,focus,place,children}:Hero) {
+export function FinishHero({owner,mode,distance,label,time,heading,headingId,win,compared,focus,place,children}:Hero) {
   return <header data-place={place??undefined} className={win||!compared?'st-victory':'st-chase'}>
+    {owner&&<div className="st-finish-portrait" aria-hidden="true">
+      <Runner userId={owner} portrait imageOnly/>
+    </div>}
     <small><Flag size={15} aria-hidden/><span><span className="st-event-mode">{mode} · </span>{km(distance)} · {label}</span></small>
     {children}
     <div className="st-verdict" role="status" aria-atomic="true">
