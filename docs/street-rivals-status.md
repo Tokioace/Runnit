@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V339 · Beschleunigung im Sprint-Replay · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V340 · Vom Solo-Lauf ins Ghost-Replay · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V339
+## Aktueller Prüfstand V340
+
+[100-m-Probe mit simuliertem Standort](street-qa.md#v340--vom-solo-lauf-ins-ghost-replay). Der Browserablauf ergänzt die Prüfung des Sprintmenüs um den Weg vom ersten Solo-Lauf bis zur Wiederholung nach einem Neustart der Seite. Ohne Änderung an der App. Die lokale Vorprüfung umfasste die Skriptsyntax, 500 synthetische Startversätze und zwölf Prüfungen der übertragenen Felder. Der Browserlauf und die echte Geräteprüfung sind separat nachzuweisen.
+
+### V339
+
+Sechs GitHub-Prüfungen einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49986276253) bestanden. [Bei 0,3 m](review/v339-browser.webp) in den synthetischen Kontoläufen, oben V338c und unten V339. Die Schrittphase bleibt bei derselben Distanz erhalten. In der separaten festen Ghost-Spur erreichte der Regler bei 0,3 m die berechneten 115 ms und bei 15 m die unveränderten 2.000 ms.
 
 [Beschleunigung beim ersten Abdruck](street-studio.md#v339--beschleunigung-beim-ersten-abdruck) für Sprints mit zeitlich weit auseinanderliegenden ersten Messpunkten. [Lokaler Modellvergleich](review/v339-launch.webp) mit synthetischen 100 m. Alle 2.353 lokalen Tests in 393 Dateien im erneuten Gesamtlauf bestanden. Zuvor blieb die Auswertung von iosPreviewBuild.test.mjs unvollständig. Alle 21 Fälle bestanden auch separat. 46 iOS-Projektprüfungen, zehn paketierte API-Tests im Prozess, TypeScript und beide Web-Builds bestanden. Gerätebildrate, signierte Installation und reale Messabnahme bleiben offen.
 

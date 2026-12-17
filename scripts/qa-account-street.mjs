@@ -1,5 +1,6 @@
 // node scripts/qa-account-street.mjs dist /tmp/account-street
 // Production entry, synthetic sessions, intercepted HTTP only. No live map or routing service.
+import { teamLook } from '../src/street/motion/studio/teamLook.ts'
 import { createDistrict } from './street-qa-district.mjs'
 import { inboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
 import { checkInPageChoices } from './qa-in-page-choice.mjs'
@@ -26,6 +27,14 @@ function account(n, display_name) {
   }
 }
 const owner = account(1, 'AeroPilot')
+
+async function captureGhost(page,name){
+  const session=await page.context().newCDPSession(page)
+  try{
+    const {data}=await session.send('Page.captureScreenshot',{format:'webp',quality:74})
+    await writeFile(resolve(output,'../'+name+'.webp'),Buffer.from(data,'base64'))
+  }finally{await session.detach()}
+}
 
 // Gate the existing offline handler. A second page-level handler with
 // times:1 can race its own removal when falling back to the context.
@@ -85,12 +94,7 @@ async function inspectGhostMenu(menu,seed){
         replayDelay=undefined
       }
     }
-    if(width===390){
-      const session=await menu.context().newCDPSession(menu)
-      const {data}=await session.send('Page.captureScreenshot',{format:'webp',quality:74})
-      await session.detach()
-      await writeFile(resolve(output,'../ghost-menu.webp'),Buffer.from(data,'base64'))
-    }
+    if(width===390)await captureGhost(menu,'ghost-menu')
     await open.tap()
     await dialog.getByRole('heading',{name:'Ghost-Replay',exact:true}).waitFor()
     assert.ok(await dialog.evaluate(el=>el.matches(':modal')&&el.contains(document.activeElement)&&el.scrollWidth<=el.clientWidth+1))
@@ -141,6 +145,91 @@ async function inspectGhostMenu(menu,seed){
   assert.equal(await open.count(),0)
 }
 
+// Accept the measurement summary only. Coordinates, traces and extra
+// objects must never cross the simulated account transport.
+const soloFields=new Set([
+  'id','user_id','target_distance_m','run_state','elapsed_ms','observed_distance_m',
+  'steps_count','gps_accepted','gps_rejected','motion_samples','motion_gaps','max_speed_mps',
+  'motion_permission','interrupted','source','max_accel_mps2'
+])
+function validSolo(run){
+  return run?.user_id===owner.user.id && run.target_distance_m===100 && run.run_state==='finished' &&
+    Number.isSafeInteger(run.elapsed_ms) && run.elapsed_ms>0 && run.interrupted===false &&
+    run.source==='ios-web-beta' && Object.entries(run).every(([field,value])=>
+      soloFields.has(field)&&typeof value!=='object')
+}
+
+// Separate from the seeded checks. Only a confirmed Solo insert can
+// provide the local trace for a fresh visit to the Ghost menu.
+async function inspectSavedSolo(page,readSaved){
+  const key='runnit:account:sprint:v1:'+owner.user.id+':100'
+  const menu=origin+'/races?distance=100&mode=ghost'
+  await page.addInitScript(()=>{
+    window.gpsRequests=0
+    let start
+    const fix=()=>{
+      const now=performance.now()
+      if(document.querySelector('[data-sprint=running]'))start??=now
+      // Synthetic displacement with a smooth acceleration from rest.
+      const t=start===undefined?0:(now-start)/1000
+      const m=9.5*(t-1.5*(1-Math.exp(-t/1.5)))
+      return {timestamp:Date.now(),coords:{latitude:10+m/111195,longitude:0,accuracy:3,
+        altitude:null,altitudeAccuracy:null,heading:null,speed:null}}
+    }
+    Object.defineProperty(navigator,'geolocation',{value:{
+      getCurrentPosition(cb){window.gpsRequests++;setTimeout(()=>cb(fix()),0)},
+      watchPosition(cb){window.gpsRequests++;return setInterval(()=>cb(fix()),500)},
+      clearWatch(id){clearInterval(id)}
+    }})
+  })
+  await page.goto(menu)
+  const solo=page.getByRole('link',{name:'Solo für Ghost starten',exact:true})
+  await solo.waitFor()
+  assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),null)
+  assert.equal(await solo.getAttribute('href'),'/ghost-run?mode=solo&distance=100')
+  await solo.tap()
+  await page.getByRole('button',{name:/Sensoren freigeben/i}).tap()
+  const start=page.getByRole('button',{name:/Solo starten/i})
+  const gps=page.getByRole('button',{name:/GPS aktivieren/i})
+  await start.or(gps).waitFor({timeout:11000})
+  if(await gps.isVisible())await gps.tap()
+  await start.tap({timeout:11000})
+  await page.locator('[data-sprint=running]').waitFor({timeout:15000})
+  await page.getByText(/Messzusammenfassung privat im Konto gespeichert/).waitFor({timeout:24000})
+  assert.ok(await page.evaluate(()=>window.gpsRequests>0))
+  const ms=readSaved().elapsed_ms
+  await page.waitForFunction(([k,ms])=>JSON.parse(localStorage.getItem(k))?.timeMs===ms,[key,ms])
+  const raw=await page.evaluate(k=>localStorage.getItem(k),key)
+  const trace=JSON.parse(raw)
+  assert.deepEqual(Object.keys(trace).sort(),['points','timeMs'])
+  assert.ok(trace.points.length>2 && trace.points.every(p=>Object.keys(p).sort().join(',')==='m,ms'))
+  assert.deepEqual(trace.points.at(-1),{m:100,ms})
+  // A later change to the runner's kit must not change the stored run.
+  const lookKey='runnit:street:v1:'+JSON.stringify([owner.user.id,'runner'])
+  await page.evaluate(([k,v])=>localStorage.setItem(k,JSON.stringify(v)),[lookKey,teamLook(1,false,2)])
+  await page.emulateMedia({reducedMotion:'no-preference'})
+  await page.goto(menu)
+  // The init script resets the counter on this full navigation.
+  await page.getByRole('button',{name:'Ghost-Replay ansehen',exact:true}).tap()
+  const dialog=page.getByRole('dialog',{name:'Ghost-Replay',exact:true})
+  await dialog.locator('canvas.st-replay-runner[data-live="true"][data-team="Zoe"]').waitFor({timeout:15000})
+  const lane=dialog.getByRole('slider',{name:'Streckenposition im Replay'})
+  for(let i=0;i<6;i++)await lane.press('ArrowRight')
+  assert.equal(await lane.inputValue(),'0.6')
+  await page.evaluate(async()=>{
+    await document.fonts.ready
+    await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
+  })
+  await captureGhost(page,'ghost-100m')
+  await dialog.locator('.st-cuts button').last().tap()
+  assert.equal(Number(await dialog.getByRole('slider',{name:'Zeit im Replay'}).inputValue()),ms)
+  assert.equal(await dialog.getByRole('slider',{name:'Streckenposition im Replay'}).inputValue(),'100')
+  await dialog.getByRole('button',{name:'Replay schließen'}).tap()
+  await dialog.waitFor({state:'hidden'})
+  assert.equal(await page.evaluate(()=>window.gpsRequests),0)
+  assert.ok(await page.evaluate(([k,raw])=>localStorage.getItem(k)===raw,[key,raw]))
+}
+
 const browser = await chromium.launch({executablePath:process.env.STREET_QA_BROWSER,args:['--enable-unsafe-swiftshader']})
 try {
   const context = await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block',
@@ -150,6 +239,7 @@ try {
   let looking=false,consent=false,queries=0,styles=0
   const errors = []
   const socialReads = []
+  let soloPage,savedSolo
   await context.routeWebSocket('**/*', socket=>socket.close())
   await context.route('**/*',async route=>{
     const req=route.request(),url=new URL(req.url()),path=url.pathname
@@ -182,12 +272,23 @@ try {
       }
     }
     if(url.origin==='https://runnit-preview.invalid'&&req.headers().authorization==='Bearer '+owner.access_token){
+      if(soloPage && req.frame().page()===soloPage && !savedSolo && req.method()==='POST' &&
+          path==='/rest/v1/ghost_run_sessions' && req.headers()['x-client-info']==='runnit/sprint-60-v1'){
+        const run=req.postDataJSON()
+        if(!validSolo(run)){
+          errors.push('Unexpected Solo summary')
+          return route.abort()
+        }
+        savedSolo={...run,created_at:new Date().toISOString()}
+        return route.fulfill({status:201,body:''})
+      }
       if(req.method()==='GET'){
         if(path==='/auth/v1/user')return route.fulfill({json:owner.user})
         if(path==='/rest/v1/users')return route.fulfill({json:[{id:owner.user.id,leaderboard_opt_in:false}]})
         if(path==='/rest/v1/duels'&&url.searchParams.get('or')?.includes(owner.user.id))return route.fulfill({json:[]})
         if(['/rest/v1/ghost_run_sessions','/rest/v1/duel_results'].includes(path)&&
-          url.searchParams.get('user_id')==='eq.'+owner.user.id)return route.fulfill({json:[]})
+          url.searchParams.get('user_id')==='eq.'+owner.user.id)
+          return route.fulfill({json:savedSolo&&path==='/rest/v1/ghost_run_sessions'?[savedSolo]:[]})
       }
       if(req.method()==='POST'&&path.startsWith('/rest/v1/rpc/rival_')){
         const name=path.split('/').at(-1)
@@ -578,6 +679,12 @@ try {
     throw error
   }
   await menu.close()
+  console.log('Checking saved 100 m Solo → Ghost menu')
+  soloPage=await context.newPage()
+  soloPage.setDefaultTimeout(7500)
+  soloPage.on('pageerror',err=>errors.push(err.message))
+  await inspectSavedSolo(soloPage,()=>savedSolo)
+  await soloPage.close()
   assert.deepEqual(errors,[])
   await context.close()
 } finally { await browser.close() }
