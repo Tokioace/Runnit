@@ -28,7 +28,7 @@ export default function AccountRankings({userId,sessionSignal}:Props) {
   // Public reading remains available after sign-out. Drop all personalization.
   const viewer = expired ? undefined : userId || undefined;
   const distance = query.has('distance') ? requestedSprint(query.toString()) : 60;
-  const trainingOnly = legacySprint60(distance);
+  const pendingServer = legacySprint60(distance);
   // An expired choice is different from opening the board without a
   // choice. Never silently substitute the nearest rival after a reload.
   const selected = viewer && state?.rankingTicket!==undefined
@@ -42,26 +42,25 @@ export default function AccountRankings({userId,sessionSignal}:Props) {
       if (meters && meters!==distance) update({tab:'records',distance:String(meters)},{replace:true});
     }}/>
     <div className="soc-tabs aero-glass ranking-tools">
-      {trainingOnly ? <Link to="/races?mode=solo&distance=60"><UserRound size={17} aria-hidden/>Solo</Link> :
+      {pendingServer ? <Link to="/races?mode=solo&distance=60"><UserRound size={17} aria-hidden/>Solo</Link> :
         <Link to={'/leaderboard?view=records&distance='+distance}><Trophy size={17} aria-hidden/>Rekorde</Link>}
       {viewer ? <Link to={rankingPrivacy(distance)}><LockKeyhole size={17} aria-hidden/>Freigaben</Link> :
         <Link to={'/login?next='+encodeURIComponent('/leaderboard?distance='+distance)}>Anmelden</Link>}
-      {trainingOnly ? <Link to="/races?mode=ghost&distance=60"><Ghost size={17} aria-hidden/>Ghost</Link> :
-        <Link to={'/map?distance='+distance}><Swords size={17} aria-hidden/>1v1</Link>}
+      {pendingServer ? <Link to="/races?mode=ghost&distance=60"><Ghost size={17} aria-hidden/>Ghost</Link> :
+        <Link className="ranking-duel" to={'/map?distance='+distance}
+          aria-label={'1v1 · '+distance+' Meter – Duellkarte öffnen'}><Swords size={17} aria-hidden/>1v1</Link>}
     </div>
-    {/* The 951 records RPC rejects 60 m for all metrics. Keep the chosen tab and skip the request. */}
-    {trainingOnly ? <div className="soc-results">
-      <section className="aero-glass soc-league ranking-request">
-        <header><h2>60 m</h2></header>
-        <p role="status" aria-atomic="true">
-          <strong>Nur Solo und Ghost</strong>
-          <span className="ranking-reason">Der Server wertet 60 m noch nicht.</span>
-          Für 1v1 und Rangliste wähle 50 m oder 100 m.
+    {/* Recheck on a fresh boot. Keep the selected distance and default to no public requests. */}
+    {pendingServer ? <div className="soc-results">
+      <section className="aero-glass soc-league ranking-request ranking-sprint">
+        <h2 className="aero-title"><Swords aria-hidden size={23}/>1v1 · 60 m</h2>
+        <p id="ranking-sprint-status" role="status" aria-atomic="true">
+          Der Server hat 1v1 und Rangliste für 60 m noch nicht bestätigt.
         </p>
-        {viewer && <div className="ranking-duel-options">
-          {[50,100].map(m=><Link className="aero-button" key={m} to={'/map?distance='+m}
-            aria-label={'1v1 · '+m+' Meter – Duellkarte öffnen'}><Swords aria-hidden size={17}/>1v1 · {m} m</Link>)}
-        </div>}
+        <button type="button" className="aero-cta" aria-describedby="ranking-sprint-status"
+          onClick={()=>window.location.reload()}>
+          <RefreshCw size={18} aria-hidden/>Server erneut prüfen
+        </button>
       </section>
     </div> : <Results key={JSON.stringify([viewer,distance])} viewer={viewer} sessionSignal={sessionSignal} distance={distance} selected={selected}
       remember={id=>{

@@ -1140,6 +1140,10 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
     ? matchedDuel.hostReady : matchedDuel.challengerReady);
   const { busy: readyBusy, error: readyRequestError } = readyRequestView(
     matchedDuel?.id ?? null, ownReady, readyBusyDuelId, readyErrorForDuel);
+  // A slow list request can otherwise occupy the entire countdown. A
+  // local Ready attempt only affects where we read, never who is ready.
+  const readyLobbyId = !street && matchedDuel && matchedDuel.startAt === null &&
+    (ownReady || readyBusy || readyRequestError) ? matchedDuel.id : null;
   const [raceSoundEnabled, setRaceSoundEnabled] = useState(true);
   React.useLayoutEffect(() => { setRaceAudioMuted(!raceSoundEnabled); }, [raceSoundEnabled]);
   React.useLayoutEffect(() => () => setRaceAudioMuted(false), []);
@@ -1870,7 +1874,12 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
       const current = () => isCurrentRecovery(active, finishAccountRef.current, authUser.id,
         recoveryRevisionRef.current, revision);
       if (!current()) return;
-      const { data: candidate, error } = await withRequestDeadline(signal => supabase.from('duels')
+      // Switching to the exact lobby retires any older discovery request.
+      // Saved IDs remain untrusted until a matching row has been validated.
+      const direct = readyLobbyId !== null && readyLobbyId === activeDuelIdRef.current &&
+        unconfirmedRecoveryHintRef.current !== readyLobbyId;
+      const { data: candidate, error } = direct ? { data: null, error: null }
+        : await withRequestDeadline(signal => supabase.from('duels')
         .select('id, status, host_user_id, challenger_user_id, target_distance_m, host_ready, challenger_ready, start_at')
         .eq('status', 'matched')
         .or(`host_user_id.eq.${authUser.id},challenger_user_id.eq.${authUser.id}`)
@@ -1906,7 +1915,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
       }
       const { data: latest, error: statusError } = await withRequestDeadline(signal => supabase.from('duels')
         .select('id, status, host_user_id, challenger_user_id, start_at, target_distance_m, host_ready, challenger_ready')
-        .abortSignal(signal).eq('id', activeId).maybeSingle(), 15000, recoveryController.signal);
+        .abortSignal(signal).eq('id', activeId).maybeSingle(), direct ? 3000 : 15000, recoveryController.signal);
       if (current()) reserveStoredDuel();
       if (!current() || statusError || activeDuelIdRef.current !== activeId) return;
       // A different row cannot confirm the state of this active duel.
@@ -1962,7 +1971,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
         checkRecoveryRef.current = null;
       }
     };
-  }, [authUser?.id, applyMatchedDuel, clearAbortedDuel, showCompletedDuel, reserveStoredDuel]);
+  }, [authUser?.id, readyLobbyId, applyMatchedDuel, clearAbortedDuel, showCompletedDuel, reserveStoredDuel]);
 
   // No Realtime subscription while exploring as an unauthenticated guest.
   // Realtime updates for duels

@@ -1,4 +1,5 @@
 """Offline checks for transaction boundaries in both legacy upgrade outputs."""
+from hashlib import sha256
 import importlib.util
 from pathlib import Path
 import tempfile
@@ -35,6 +36,42 @@ class SprintTransactionTest(unittest.TestCase):
                 positions = [body.index(text) for text in order]
                 self.assertEqual(positions, sorted(positions))
 
+    def test_capability_is_created_last_and_visible_only_with_the_upgrade(self):
+        signature = 'public.runnit_sprint_capability()'
+        value = "SELECT 'runnit/sprint-60-v1'::text"
+        transition = (sprint.SOURCE / 'sprint_transition_preflight.sql').read_text()
+        self.assertIn(f"('capability','{signature}',false,true,true,'{sha256(value.encode()).hexdigest()}')", transition)
+        for fixture in (False, True):
+            sql = sprint.upgrade(fixture=fixture)
+            guard, body, final = sql.split('$capability$')
+            self.assertEqual(body, value)
+            self.assertNotIn(f'CREATE OR REPLACE FUNCTION {signature}', sql)
+            self.assertEqual(sql.count(f'CREATE FUNCTION {signature}'), 1)
+            self.assertLess(guard.index("proname='runnit_sprint_capability'"), guard.index('EXECUTE replace'))
+            self.assertLess(guard.index('REVOKE DELETE ON TABLE public.duels FROM authenticated;'),
+                            guard.index(f'CREATE FUNCTION {signature}'))
+            self.assertNotIn('DELETE FROM public.duels', guard)
+            self.assertLess(guard.index('GRANT EXECUTE ON FUNCTION public.ready_for_duel'),
+                            guard.index(f'CREATE FUNCTION {signature}'))
+            self.assertTrue(guard.endswith(f"CREATE FUNCTION {signature} RETURNS text\n"
+                                          " LANGUAGE sql STABLE SECURITY INVOKER SET search_path TO 'pg_catalog'\n AS "))
+            self.assertTrue(final.startswith(f";\n REVOKE ALL ON FUNCTION {signature} FROM PUBLIC, anon, authenticated, service_role;\n"
+                                             f" GRANT EXECUTE ON FUNCTION {signature} TO anon, authenticated;"))
+            self.assertIn("a.grantee NOT IN ('anon'::regrole,'authenticated'::regrole) OR a.is_grantable", final)
+            self.assertNotRegex(final, r'(?i)\b(?:CREATE|ALTER|DROP)\b')
+        fixture = (sprint.SOURCE / 'test_upgrade_sprint_slots.sql').read_text()
+        before, rest = fixture.split('\nSAVEPOINT before_upgrade;')
+        during, after = rest.split('ROLLBACK TO SAVEPOINT before_upgrade;')
+        for part in (before, after):
+            self.assertIn("EXISTS(SELECT FROM pg_proc WHERE pronamespace='public'::regnamespace "
+                          "AND proname='runnit_sprint_capability')", part)
+        self.assertIn('CREATE FUNCTION public.runnit_sprint_capability(integer)', before)
+        self.assertIn(f'REVOKE EXECUTE ON FUNCTION {signature} FROM anon;', during)
+        reconnect = (sprint.SOURCE / 'test_sprint_reconnect.sql').read_text()
+        for role in ('anon', 'authenticated'):
+            section = reconnect.split(f'SET LOCAL ROLE {role};')[1].split('END\n')[0]
+            self.assertIn(f"{signature} IS DISTINCT FROM 'runnit/sprint-60-v1'", section)
+
     def test_restore_and_upgrade_use_the_same_isolated_seed(self):
         seed = 'test_seed_951.sql'
         for caller in ('test_upgrade_sprint_slots.sql', 'test_sprint_restore.sh'):
@@ -47,13 +84,44 @@ class SprintTransactionTest(unittest.TestCase):
                 (source / name).write_bytes((sprint.SOURCE / name).read_bytes())
             with patch.object(sprint, 'SOURCE', source):
                 body = (source / seed).read_text()
-                (source / seed).write_text(body.replace('$submit_duel_result$\nBEGIN', '$submit_duel_result$\n BEGIN'))
+                (source / seed).write_text(body.replace('$submit_duel_result$\nDECLARE', '$submit_duel_result$\n DECLARE'))
                 self.assertNotEqual(sprint.upgrade(fixture=True), synthetic)
                 self.assertEqual(sprint.upgrade(), baseline)
                 (source / seed).unlink()
                 self.assertEqual(sprint.upgrade(), baseline)
                 with self.assertRaises(FileNotFoundError):
                     sprint.upgrade(fixture=True)
+
+    def test_pinned_finish_edits_bracket_the_private_retry(self):
+        for fixture, filename in ((False, 'test_sprint_inline_951.sql'), (True, 'test_seed_951.sql')):
+            with self.subTest(fixture=fixture):
+                _, original, _ = (sprint.SOURCE / filename).read_text().split('$submit_duel_result$')
+                changed = sprint.patched_finish(original)
+                digest = sha256(changed.encode()).hexdigest()
+                self.assertEqual(digest == sprint.FINISH_POST, not fixture)
+                sql = sprint.upgrade(fixture=fixture)
+                guard = sql.split(f"IF entry.signature='{sprint.FINISH}' THEN")[1].split('EXECUTE replace')[0]
+                self.assertIn(f"sha256(convert_to(changed,'UTF8')),'hex') IS DISTINCT FROM '{digest}'", guard)
+                self.assertNotIn(original, sql)
+                for anchor, edit in sprint.FINISH_EDITS:
+                    old, new = '$anchor$' + anchor + '$anchor$', '$patch$' + edit + '$patch$'
+                    self.assertEqual(guard.count(f'cardinality(string_to_array(changed,{old}))<>2'), 1)
+                    self.assertEqual(guard.count(f'changed:=replace(changed,{old},{new})'), 1)
+                    for broken in ('', anchor * 2):
+                        with self.assertRaisesRegex(ValueError, 'finish anchors'):
+                            sprint.patched_finish(original.replace(anchor, broken))
+                with self.assertRaisesRegex(ValueError, 'finish anchors'):
+                    sprint.patched_finish(original.replace(sprint.ACTOR, '') + sprint.ACTOR)
+                sequence = ('has_live_session()', 'FOR UPDATE;', 'Not a duel participant',
+                            'FOR KEY SHARE NOWAIT;', 's.user_id = v_actor', 'FOR SHARE NOWAIT;',
+                            'v_session_end <= clock_timestamp()', sprint.RETRY,
+                            'v_duel.target_distance_m = 60 AND NOT runnit_session_private.supports_sprint_60()',
+                            "v_duel.start_at <= clock_timestamp() - interval '4 hours'", '(50,60,75,100)')
+                positions = [changed.index(part) for part in sequence]
+                self.assertEqual(positions, sorted(positions))
+                if not fixture:
+                    self.assertIn('v_duel.start_at > statement_timestamp()', changed)
+                    self.assertIn('statement_timestamp() - v_duel.start_at', changed)
 
     def test_single_distance_lists_do_not_imply_guest_access(self):
         seed = (sprint.SOURCE / 'test_seed_951.sql').read_text()

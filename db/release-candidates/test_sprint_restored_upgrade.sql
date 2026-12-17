@@ -7,6 +7,7 @@ BEGIN
  IF current_database()<>'runnit_951_restored' OR current_user<>'postgres'
  OR to_regnamespace('runnit_rehearsal_fixture') IS NULL OR public.runnit_test_erasure_gate() IS NOT TRUE
  OR (SELECT count(*) FROM auth.users)<>2 OR (SELECT count(*) FROM auth.sessions)<>2
+ OR EXISTS(SELECT FROM pg_proc WHERE pronamespace='public'::regnamespace AND proname='runnit_sprint_capability')
  OR (SELECT count(*) FROM public.users)<>2 OR (SELECT count(*) FROM public.duels)<>1
  OR (SELECT count(*) FROM public.duel_results)<>2 OR (SELECT count(*) FROM public.ghost_run_sessions)<>1
  OR NOT EXISTS(SELECT FROM public.ghost_run_sessions WHERE id='20000000-0000-4000-8000-000000000075'

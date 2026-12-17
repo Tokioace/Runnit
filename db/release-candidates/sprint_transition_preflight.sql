@@ -74,9 +74,10 @@ WITH roles AS (
  ('fresh','runnit_private.validate_ranking_scope(text,text,text)',false,false,false,'232e6ada5ca8e810c5f894dcec63db20df6129a7fdf8c3f0f886a811087018bd'),
  ('fresh','public.list_beta_runnit_elo(integer)',true,true,true,'e9dce5f322a71a229ec282cca9bbe977da8a208c17aa9ec658f3bf96fcf7dbf0'),
  ('fresh','public.list_beta_runnit_regional_elo(integer,text,text,text)',true,true,true,'8db4aea1f8fa4abbaffd4b35fd1018efd3437d4bcf58894d6ff697eff57b37be'),
- -- For the older inline implementation only, undo the exact reviewed
- -- distance substitution in memory and compare build-sprint-slot-upgrade.py.
- ('inline','public.submit_duel_result(uuid,integer,integer,double precision,double precision,double precision,double precision,jsonb)',true,true,false,'143db5872dc16b5d499d760e496bbdac345f537acfa4ea55b143354983c0198c'),
+ ('capability','public.runnit_sprint_capability()',false,true,true,'f812a05116787f6250401aec1c741dae58319499dc794ab6799af131c6c57807'),
+ -- Pin the full upgraded inline finish, including session and first-write guards.
+ -- Only the five readers reverse distance substitutions for comparison.
+ ('inline','public.submit_duel_result(uuid,integer,integer,double precision,double precision,double precision,double precision,jsonb)',true,true,false,'cb30f2f86bd9e86aded5d8ed4488f4343d16888b1cbda3b2b894e6403ecf91c6'),
  ('inline','public.list_beta_duel_leaderboard(integer,integer)',true,true,true,'57f166517a8d6504c6979b77d33adf5b2f44756d8b595934a38eb8691beddb48'),
  ('inline','public.list_beta_runnit_records(text,integer,integer)',true,true,true,'c67f56b6c99c6435b09023d1bce90788634eec9233f466e0502ebde7d799e3f2'),
  ('inline','public.list_beta_runnit_regional_records(text,integer,integer,text,text,text)',true,true,true,'17b02217826acf2f7ff85132865f65d97bb4ddee50d9d4e24390533ccb7bd4d8'),
@@ -90,8 +91,13 @@ WITH roles AS (
    AND NOT EXISTS(SELECT 1 FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.grantee=0)
    AND NOT EXISTS(SELECT 1 FROM pg_proc q WHERE q.pronamespace=p.pronamespace AND q.proname=p.proname AND q.oid<>p.oid)
    AND (kind NOT IN ('slot','training','entry') OR p.provolatile='v')
+   AND (kind<>'capability' OR (p.provolatile='s' AND p.prorettype='text'::regtype AND NOT p.proretset
+     AND p.prolang=(SELECT oid FROM pg_language WHERE lanname='sql')
+     AND NOT EXISTS(SELECT FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a
+        WHERE a.grantee<>p.proowner AND (a.grantee NOT IN (r.app,r.guest) OR a.is_grantable))))
+   AND (p.proname<>'submit_duel_result' OR p.provolatile='v')
    AND (kind='inline' OR p.proconfig=CASE WHEN kind='entry' THEN ARRAY['search_path=pg_catalog, public'] ELSE ARRAY['search_path=pg_catalog'] END)
-   AND encode(sha256(convert_to(CASE WHEN kind<>'inline' THEN p.prosrc
+   AND encode(sha256(convert_to(CASE WHEN kind<>'inline' OR p.proname='submit_duel_result' THEN p.prosrc
      WHEN cardinality(string_to_array(p.prosrc,'(50, 60, 75, 100)'))=1+x.spaced_count
       -- Only the distance leaderboard repeats the compact list. Both
       -- record RPCs have a second, spaced list. Elo has no distance input.
@@ -150,7 +156,9 @@ WITH roles AS (
      AND regexp_replace(pg_get_expr(k.conbin,k.conrelid),'[[:space:]]','','g')='(target_distance_m=ANY(ARRAY[50,60,75,100]))') AS ghost_history_domain,
    sprint_writes AS active_distance_policies,
    mixed_reads AND (SELECT ok FROM checked WHERE kind='header') AS build_951_read_guards,
-   (SELECT bool_or(ok) FROM checked WHERE kind IN ('fresh','inline')) AS distance_result_and_ranking_rpcs,
+   ((SELECT ok FROM checked WHERE kind='fresh') OR
+    ((SELECT ok FROM checked WHERE kind='inline') AND (SELECT ok FROM checked WHERE kind='capability'))
+   ) IS TRUE AS distance_result_and_ranking_rpcs,
    (SELECT count(*) FROM pg_trigger t WHERE t.tgrelid='public.duels'::regclass
      AND NOT t.tgisinternal AND t.tgenabled IN ('O','A') AND t.tgqual IS NULL
      AND (t.tgname,t.tgfoid,t.tgtype) IN (

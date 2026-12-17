@@ -78,6 +78,7 @@ export async function captureMapStates(page,origin,capture,factory,legacy=false)
       if(action==='run.save'||(action==='sprint'&&data.method!=='GET'&&
          !['rpc/street_duel_feed','rpc/get_duels_nearby','rpc/get_top_ghost_runs'].includes(data.path)))mutations.push(action)
     }
+    if(legacy && url.origin===backend && url.pathname==='/rest/v1/rpc/runnit_sprint_capability' && req.method()==='POST')return
     if(url.origin===backend && !['/rest/v1/rpc/get_duels_nearby','/rest/v1/rpc/get_top_ghost_runs',
       '/rest/v1/rpc/duel_server_clock'].includes(url.pathname))mutations.push(req.method())
   }
@@ -299,6 +300,7 @@ export async function captureMapStates(page,origin,capture,factory,legacy=false)
 }
 
 async function main(){
+  let capabilities=0
   const legacy=process.env.RUNNIT_QA_951_CONTRACT==='true'
   const { chromium }=createRequire(import.meta.url)(process.env.STREET_QA_PLAYWRIGHT||'playwright')
   const [dist,output]=process.argv.slice(2)
@@ -336,6 +338,12 @@ async function main(){
           if(path==='/rest/v1/duels')return route.fulfill({json:[]})
         }
         if(req.method()==='POST'){
+          if(legacy && path==='/rest/v1/rpc/runnit_sprint_capability'){
+            assert.deepEqual(req.postDataJSON(),{})
+            assert.equal(req.headers()['x-client-info'],'runnit/sprint-60-v1')
+            capabilities++
+            return route.fulfill({status:404,json:{code:'PGRST202',message:'Missing capability'}})
+          }
           if(path==='/rest/v1/rpc/get_duels_nearby'){
             nearby++
             // Even a stale foreign offer must not expose a 60 m join action.
@@ -413,6 +421,7 @@ async function main(){
     }
     try {
       await captureMapStates(page,origin,capture,undefined,legacy)
+      assert.equal(capabilities,legacy?1:0)
       assert.equal(lookups,0,'Map entry must not query IP geolocation, reverse geocoding or city rankings')
       assert.ok(nearby>0,'Missing intercepted duel discovery')
     } catch (error) {

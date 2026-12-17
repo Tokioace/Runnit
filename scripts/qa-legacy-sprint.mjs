@@ -26,6 +26,8 @@ const owner={
 const key=ghostKey(id,60,'account')
 const sizes=[{width:320,height:568},{width:390,height:844}]
 const errors=[]
+const capability='runnit/sprint-60-v1'
+let upgraded=false,checks=0,boards=0
 const menu=mode=>origin+'/races?distance=60&mode='+mode
 const solo='/ghost-run?mode=solo&distance=60'
 
@@ -38,8 +40,22 @@ async function intercept(route){
   }
   if(url.origin===backend&&req.headers().apikey==='preview-not-a-real-key'&&
       req.headers().authorization==='Bearer '+owner.access_token){
-    // The inbox badge sends a read-only RPC via POST. Reject all other
-    // POSTs, including any attempt to insert into ghost_run_sessions.
+    // Only allow the read-only probe, inbox and explicitly enabled board.
+    // Race and training writes must still fail the entire rehearsal.
+    if(req.method()==='POST' && req.headers()['x-client-info']===capability && !url.search){
+      if(path==='/rest/v1/rpc/runnit_sprint_capability' && req.postData()==='{}'){
+        checks++
+        return upgraded ? route.fulfill({json:capability}) :
+          route.fulfill({status:404,json:{code:'PGRST202',message:'Function not found'}})
+      }
+      if(upgraded && path==='/rest/v1/rpc/list_beta_runnit_records'){
+        const body=req.postDataJSON()
+        if(body.p_distance_m===60 && body.p_limit===100 && body.p_metric==='times' && Object.keys(body).length===3){
+          boards++
+          return route.fulfill({json:[]})
+        }
+      }
+    }
     if(path===inboxRPC)return unavailableInbox(route,owner,'summary',errors)
     if(req.method()==='GET'){
       if(path==='/auth/v1/user')return route.fulfill({json:owner.user})
@@ -164,26 +180,24 @@ async function inspectTrainingBoard(page,withGhost){
     }))
     assert.deepEqual(issues,[],'Home controls '+size.width+' '+JSON.stringify(issues))
   }
+  const before=checks
   await page.goto(origin+'/leaderboard?distance=60')
-  await page.getByText('Nur Solo und Ghost',{exact:true}).waitFor()
-  const status=page.locator('.ranking-request').getByRole('status')
+  const panel=page.locator('.ranking-sprint')
+  const status=panel.getByRole('status')
+  const retry=panel.getByRole('button',{name:'Server erneut prüfen',exact:true})
+  await retry.waitFor()
+  assert.equal(checks,before+1)
   assert.equal(await status.getAttribute('aria-atomic'),'true')
+  assert.equal(await retry.getAttribute('aria-describedby'),await status.getAttribute('id'))
   assert.equal((await status.innerText()).replace(/\s+/g,' '),
-    'Nur Solo und Ghost Der Server wertet 60 m noch nicht. Für 1v1 und Rangliste wähle 50 m oder 100 m.')
+    'Der Server hat 1v1 und Rangliste für 60 m noch nicht bestätigt.')
+  assert.equal(await page.locator('.account-rankings a[href^="/map"]').count(),0)
   const tools=page.locator('.ranking-tools')
-  assert.equal(await tools.locator('a[href*="/map"]').count(),0)
   for(const target of ['solo','ghost']){
     assert.equal(await tools.locator('a[href="/races?mode='+target+'&distance=60"]').count(),1)
   }
-  const duels=page.locator('.ranking-duel-options a')
-  assert.deepEqual(await duels.evaluateAll(links=>links.map(el=>el.getAttribute('href'))),['/map?distance=50','/map?distance=100'])
-  for(const meters of [50,100]){
-    const link=page.getByRole('link',{name:'1v1 · '+meters+' Meter – Duellkarte öffnen',exact:true})
-    assert.equal(await link.getAttribute('href'),'/map?distance='+meters)
-  }
   for(const size of sizes){
     await page.setViewportSize(size)
-    // The second trip to the same screen also exercises larger text.
     for(const large of withGhost?[false,true]:[false]){
       const previous=await page.evaluate(enlarge=>{
         const style=document.documentElement.style
@@ -197,23 +211,71 @@ async function inspectTrainingBoard(page,withGhost){
         assert.ok(await status.evaluate(el=>{
           const actions=el.nextElementSibling.getBoundingClientRect()
           return el.scrollWidth<=el.clientWidth+1 && actions.top>=el.getBoundingClientRect().bottom+8
-        }),scene+' explanation overlaps the duel links at '+size.width)
-        assert.ok(await duels.evaluateAll((links,scroll)=>links.every(el=>{
-          if(scroll)el.scrollIntoView({block:'nearest',behavior:'instant'})
-          const r=el.getBoundingClientRect()
-          const dock=document.querySelector('.aero-dock').getBoundingClientRect()
-          return r.width>=44 && r.height>=44 && el.scrollWidth<=el.clientWidth+1 &&
-            r.top>=0 && r.bottom<=dock.top+1 &&
-            el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
-        }),large),scene+' 1v1 shortcuts must fit at '+size.width)
+        }),scene+' explanation overlaps the retry button at '+size.width)
+        if(large)await retry.scrollIntoViewIfNeeded()
+        assert.ok(await retry.evaluate(reachable),scene+' retry button must fit at '+size.width)
       }finally{
-        if(large)await page.evaluate(size=>{document.documentElement.style.fontSize=size},previous)
+        if(large)await page.evaluate(value=>{document.documentElement.style.fontSize=value},previous)
       }
     }
   }
+  assert.equal(boards,0)
+  if(withGhost)await inspectUpgrade(page,retry)
   await page.goto(origin+'/leaderboard?view=records&distance=60')
   await page.getByRole('link',{name:'Zum 60-m-Training'}).waitFor()
   await capture(page,'records')
+}
+
+function reachable(el){
+  const r=el.getBoundingClientRect()
+  const dock=document.querySelector('.aero-dock').getBoundingClientRect()
+  return r.width>=44 && r.height>=44 && el.scrollWidth<=el.clientWidth+1 &&
+    r.top>=0 && r.bottom<=dock.top+1 &&
+    el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+}
+
+async function inspectUpgrade(page,retry){
+  const before=checks
+  const reload=async()=>{
+    await Promise.all([page.waitForEvent('domcontentloaded'),retry.tap()])
+    assert.equal(page.url(),origin+'/leaderboard?distance=60')
+    assert.equal(await page.evaluate(()=>performance.getEntriesByType('navigation')[0].type),'reload')
+  }
+  await reload()
+  await retry.waitFor()
+  assert.equal(checks,before+1)
+  assert.equal(boards,0)
+  assert.equal(await page.locator('.account-rankings a[href^="/map"]').count(),0)
+  try{
+    upgraded=true
+    await reload()
+    const card=page.locator('.soc-unclaimed')
+    await card.waitFor()
+    assert.equal(checks,before+2)
+    assert.equal(boards,1)
+    assert.equal(await retry.count(),0)
+    assert.equal(await page.locator('.account-rankings .soc-row').count(),0)
+    assert.match(await card.textContent(),/Noch keine öffentliche Zeit über 60 m/)
+    const direct=page.getByRole('link',{name:'1v1 · 60 Meter – Duellkarte öffnen',exact:true})
+    const empty=card.getByRole('link',{name:'60 m · Duell finden',exact:true})
+    for(const size of sizes){
+      await page.setViewportSize(size)
+      await capture(page,'rankings-live')
+      for(const entry of [direct,empty]){
+        assert.equal(await entry.getAttribute('href'),'/map?distance=60')
+        assert.ok(await entry.evaluate(reachable),'60 m duel link must fit at '+size.width)
+      }
+    }
+    assert.ok(await page.evaluate(k=>!!localStorage.getItem(k),key))
+  }finally{
+    upgraded=false
+  }
+  // No positive capability may leak to a later boot on the old server.
+  await page.reload()
+  await retry.waitFor()
+  assert.equal(checks,before+3)
+  assert.equal(boards,1)
+  assert.equal(await page.locator('.account-rankings a[href^="/map"]').count(),0)
 }
 
 async function inspectStart(page){

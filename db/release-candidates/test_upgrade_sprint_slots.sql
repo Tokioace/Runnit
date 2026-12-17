@@ -8,6 +8,7 @@ BEGIN
  IF current_database()<>'runnit_schema_test' OR current_user<>'postgres'
  OR to_regnamespace('runnit_rehearsal_fixture') IS NULL OR NOT public.runnit_test_erasure_gate()
  OR EXISTS(SELECT 1 FROM auth.users) OR EXISTS(SELECT 1 FROM public.users)
+ OR EXISTS(SELECT FROM pg_proc WHERE pronamespace='public'::regnamespace AND proname='runnit_sprint_capability')
  OR EXISTS(SELECT 1 FROM public.duels) OR EXISTS(SELECT 1 FROM public.ghost_run_sessions)
  THEN RAISE EXCEPTION 'Fresh isolated sprint fixture required'; END IF;
 END
@@ -20,7 +21,7 @@ SELECT
   WHERE pronamespace IN ('public'::regnamespace,'runnit_session_private'::regnamespace)
   AND proname IN ('join_duel','ready_for_duel','submit_duel_result','list_beta_duel_leaderboard',
   'list_beta_runnit_records','list_beta_runnit_regional_records','list_beta_runnit_elo','list_beta_runnit_regional_elo',
-  'has_live_session','supports_sprint_60','can_enter_duel',
+  'has_live_session','supports_sprint_60','can_enter_duel','runnit_sprint_capability',
   'runnit_duel_lifecycle_guard')) AS functions,
  (SELECT jsonb_agg(to_jsonb(t) ORDER BY oid) FROM pg_trigger t WHERE tgrelid='public.duels'::regclass) AS triggers,
  (SELECT jsonb_agg(to_jsonb(p) ORDER BY oid) FROM pg_policy p WHERE polrelid IN
@@ -99,13 +100,40 @@ ROLLBACK TO SAVEPOINT check_elo_acl;
 GRANT EXECUTE ON FUNCTION public.submit_duel_result(uuid,integer,integer,double precision,double precision,double precision,double precision,jsonb) TO anon;
 SELECT pg_temp.expect_sprint_acl_refusal('public.submit_duel_result(uuid,integer,integer,double precision,double precision,double precision,double precision,jsonb)');
 ROLLBACK TO SAVEPOINT check_elo_acl;
+ALTER FUNCTION public.submit_duel_result(uuid,integer,integer,double precision,double precision,double precision,double precision,jsonb) STABLE;
+SELECT pg_temp.expect_sprint_acl_refusal('public.submit_duel_result(uuid,integer,integer,double precision,double precision,double precision,double precision,jsonb)');
+ROLLBACK TO SAVEPOINT check_elo_acl;
 RELEASE SAVEPOINT check_elo_acl;
-\echo [sprint-elo-acl] two restricted readers and one exposed finish rejected
+\echo [sprint-elo-acl] two restricted readers, exposed and nonvolatile finish rejected
+-- Even an overload created after the input check must abort the entire upgrade.
+SAVEPOINT capability_collision;
+CREATE FUNCTION public.runnit_sprint_capability(integer) RETURNS text LANGUAGE sql AS $$SELECT 'existing'::text$$;
+DO $collision$
+DECLARE prior jsonb;
+BEGIN
+ SELECT to_jsonb(s) INTO STRICT prior FROM sprint_snapshot s;
+ BEGIN
+  EXECUTE (SELECT candidate FROM sprint_refusal_sql);
+  RAISE EXCEPTION 'Upgrade accepted an overloaded capability';
+ EXCEPTION WHEN raise_exception THEN
+  IF SQLERRM IS DISTINCT FROM 'Unexpected sprint baseline, role or private schema access' THEN RAISE; END IF;
+ END;
+ IF (SELECT to_jsonb(s) FROM sprint_snapshot s) IS DISTINCT FROM prior
+ OR public.runnit_sprint_capability(1) IS DISTINCT FROM 'existing'
+ OR to_regprocedure('public.runnit_sprint_capability()') IS NOT NULL
+ THEN RAISE EXCEPTION 'Capability collision changed the fixture'; END IF;
+END
+$collision$;
+ROLLBACK TO SAVEPOINT capability_collision;
+RELEASE SAVEPOINT capability_collision;
 SAVEPOINT before_upgrade;
 \ir upgrade_sprint_slots_fixture.sql
 DO $preserved$
 DECLARE prior record; upgraded record;
 BEGIN
+ IF has_table_privilege('authenticated','public.duels','DELETE')
+ OR (SELECT duel_client_acl FROM sprint_fixture_transition) IS DISTINCT FROM true
+ THEN RAISE EXCEPTION 'Sprint upgrade failed to restrict legacy duel grants'; END IF;
  IF pg_current_xact_id() IS DISTINCT FROM (SELECT caller_xid FROM sprint_caller)
  OR current_setting('runnit.sprint_upgrade_xid',true) IS DISTINCT FROM pg_current_xact_id()::text
  THEN RAISE EXCEPTION 'Sprint upgrade left its caller transaction'; END IF;
@@ -120,12 +148,48 @@ BEGIN
  OR NOT upgraded.policies @> prior.policies
  OR jsonb_array_length(upgraded.policies)<>jsonb_array_length(prior.policies)+4
  OR NOT upgraded.functions @> (SELECT jsonb_agg(f - 'prosrc') FROM jsonb_array_elements(prior.functions) f)
- OR jsonb_array_length(upgraded.functions)<>jsonb_array_length(prior.functions)+2
+ OR jsonb_array_length(upgraded.functions)<>jsonb_array_length(prior.functions)+3
  OR has_function_privilege('anon','runnit_session_private.can_enter_duel()','EXECUTE')
  OR has_function_privilege('anon','runnit_session_private.supports_sprint_60()','EXECUTE')
  THEN RAISE EXCEPTION 'Unexpected upgrade side effects'; END IF;
 END
 $preserved$;
+DO $capability_acl$
+BEGIN
+ IF NOT EXISTS(SELECT FROM pg_proc p WHERE p.oid=to_regprocedure('public.runnit_sprint_capability()')
+   AND p.prokind='f' AND NOT p.prosecdef AND p.provolatile='s' AND p.proowner='postgres'::regrole
+   AND p.prolang=(SELECT oid FROM pg_language WHERE lanname='sql')
+   AND p.prorettype='text'::regtype AND NOT p.proretset AND p.proconfig=ARRAY['search_path=pg_catalog']
+   AND p.prosrc=$body$SELECT 'runnit/sprint-60-v1'::text$body$
+   AND NOT EXISTS(SELECT FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a
+      WHERE a.grantee<>p.proowner AND (a.grantee NOT IN ('anon'::regrole,'authenticated'::regrole) OR a.is_grantable)))
+ THEN RAISE EXCEPTION 'Unexpected sprint capability signature or grants'; END IF;
+END
+$capability_acl$;
+SAVEPOINT capability_drift;
+REVOKE EXECUTE ON FUNCTION public.runnit_sprint_capability() FROM anon;
+DO $drift_capability$
+BEGIN
+ IF (SELECT distance_result_and_ranking_rpcs FROM sprint_fixture_transition) IS DISTINCT FROM false
+ THEN RAISE EXCEPTION 'Missing guest capability passed sprint postflight'; END IF;
+END
+$drift_capability$;
+ROLLBACK TO SAVEPOINT capability_drift;
+RELEASE SAVEPOINT capability_drift;
+-- A distance-only or weakened finish must not pass the combined postflight.
+SAVEPOINT finish_drift;
+DO $finish_drift$
+DECLARE ddl text;
+BEGIN
+ SELECT pg_get_functiondef(p.oid) INTO STRICT ddl FROM pg_proc p
+ WHERE p.pronamespace='public'::regnamespace AND p.proname='submit_duel_result';
+ EXECUTE replace(ddl,'v_session_end <= clock_timestamp()', 'v_session_end <= statement_timestamp()');
+ IF (SELECT distance_result_and_ranking_rpcs FROM sprint_fixture_transition) IS DISTINCT FROM false
+ THEN RAISE EXCEPTION 'Weakened session check passed sprint postflight'; END IF;
+END
+$finish_drift$;
+ROLLBACK TO SAVEPOINT finish_drift;
+RELEASE SAVEPOINT finish_drift;
 -- The separate partial-beta rehearsal does not run the legacy inline RPC
 -- upgrade. Exercise the exact Street dependencies here before undoing it.
 CREATE TEMP TABLE sprint_street_before AS
@@ -404,7 +468,17 @@ INSERT INTO public.duels(host_user_id,location,max_distance_km,target_distance_m
 SET LOCAL test.race=:'race_id';
 SET LOCAL request.headers='{}';
 DO $legacy$
+DECLARE previous public.duel_results;
 BEGIN
+ previous:=public.submit_duel_result(current_setting('test.history')::uuid,9000,p_distance_m=>50);
+ IF previous.user_id IS DISTINCT FROM auth.uid() OR previous.time_ms IS DISTINCT FROM 12581
+ THEN RAISE EXCEPTION 'Headerless retry lost the original result'; END IF;
+ BEGIN
+  PERFORM public.submit_duel_result(current_setting('test.race')::uuid,9000,p_distance_m=>50);
+  RAISE EXCEPTION 'Legacy client bypassed the stored 60 m target';
+ EXCEPTION WHEN check_violation THEN
+  IF SQLERRM IS DISTINCT FROM 'Update RUNNIT for 60 m' THEN RAISE; END IF;
+ END;
  IF (SELECT count(*) FROM public.ghost_run_sessions)<>1
  OR NOT EXISTS(SELECT 1 FROM public.ghost_run_sessions WHERE target_distance_m=75 AND elapsed_ms=12340)
  OR EXISTS(SELECT 1 FROM public.duels WHERE id=current_setting('test.race')::uuid)
@@ -449,12 +523,15 @@ RESET ROLE;
 ROLLBACK TO SAVEPOINT before_upgrade;
 DO $restored$
 BEGIN
+ IF NOT has_table_privilege('authenticated','public.duels','DELETE')
+ THEN RAISE EXCEPTION 'Legacy fixture grants were not restored'; END IF;
  IF pg_current_xact_id() IS DISTINCT FROM (SELECT caller_xid FROM sprint_caller)
  OR coalesce(current_setting('runnit.sprint_upgrade_xid',true),'') IS DISTINCT FROM (SELECT previous_marker FROM sprint_caller)
  THEN RAISE EXCEPTION 'Sprint rollback failed to restore caller transaction settings'; END IF;
  IF (SELECT distance_result_and_ranking_rpcs FROM sprint_fixture_transition) IS DISTINCT FROM false
  THEN RAISE EXCEPTION 'Ranking transition remained active after rollback'; END IF;
  IF (SELECT to_jsonb(s) FROM sprint_snapshot s) IS DISTINCT FROM (SELECT to_jsonb(b) FROM sprint_before b)
+ OR EXISTS(SELECT FROM pg_proc WHERE pronamespace='public'::regnamespace AND proname='runnit_sprint_capability')
  OR (SELECT count(*) FROM public.duels)<>1 OR (SELECT count(*) FROM public.duel_results)<>2
  THEN RAISE EXCEPTION 'Sprint rollback left catalog or data changes'; END IF;
 END

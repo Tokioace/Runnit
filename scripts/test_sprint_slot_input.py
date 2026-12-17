@@ -191,8 +191,14 @@ class SprintInputTest(unittest.TestCase):
                       "       CASE WHEN e.signature='public.list_beta_duel_leaderboard(integer,integer)' THEN 3 ELSE 2 END", transition)
         self.assertIn("('public.list_beta_runnit_records','public.list_beta_runnit_regional_records') THEN 1 ELSE 0 END", transition)
         fixture = fixture_probe().split('CREATE TEMP VIEW sprint_fixture_transition AS')[1]
-        for _, digest, count in builder['CONTRACT']:
+        self.assertIn("kind<>'inline' OR p.proname='submit_duel_result' THEN p.prosrc", transition)
+        for signature, digest, count in builder['CONTRACT']:
             if count:
+                if signature == builder['FINISH']:
+                    self.assertNotIn(digest, transition)
+                    digest = builder['FINISH_POST']
+                    stub = builder['patched_finish'](builder['fixture_body'](signature))
+                    self.assertIn(sha256(stub.encode()).hexdigest(), fixture)
                 self.assertIn(digest, transition)
                 self.assertNotIn(digest, fixture)
 
@@ -203,6 +209,8 @@ class SprintInputTest(unittest.TestCase):
         # yet only the public readers may be called by guests.
         for signature, digest, count in builder['CONTRACT']:
             if count:
+                if signature == builder['FINISH']:
+                    digest = builder['FINISH_POST']
                 guest = 'true' if signature.startswith('public.list_beta_') else 'false'
                 self.assertIn(f"('inline','{signature}',true,true,{guest},'{digest}')", transition)
                 if '_elo(' in signature:
@@ -249,6 +257,7 @@ class SprintInputTest(unittest.TestCase):
         checked = checked.replace('pg_catalog.', '')
         normalized = checked.replace('p.prosrc', 'src').replace('e.signature', 'entry.signature')
         for guard in ("p.prokind='f' AND p.prosecdef", 'p.proowner=current_user::regrole',
+                      "(split_part(entry.signature,'(',1)<>'public.submit_duel_result' OR p.provolatile='v')",
                       "p.prolang=(SELECT oid FROM pg_language WHERE lanname='plpgsql')",
                       '(SELECT count(*) FROM pg_proc other WHERE other.pronamespace=p.pronamespace AND other.proname=p.proname)=1',
                       "NOT EXISTS(SELECT 1 FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.grantee=0)",
@@ -274,7 +283,7 @@ class SprintInputTest(unittest.TestCase):
         # prerequisite, including the nested policy block imported from disk.
         before_ddl = real[real.index(' LOCK TABLE'):real.index('   changed:=')]
         self.assertEqual(sha256(before_ddl.encode()).hexdigest(),
-                         '839e1dae4cdf0e43bca1e65543db3db746eb85382861a36c20702a46dcdfb9db')
+                         '43e3ba52fec8ab707c624a1517acf90dda95a3f1c8b10b2eaaffb9e64c93987c')
         tables = before_ddl.split('FOREACH tab IN ARRAY ')[1].split(' LOOP')[0]
         self.assertIn('unnest(' + tables + ')', query)
         self.assertEqual(query.count("'(SELECTrunnit_session_private.has_live_session()AShas_live_session)'"), 2)
@@ -288,6 +297,7 @@ class SprintInputTest(unittest.TestCase):
                       "('runnit_duel_lifecycle_guard',to_regprocedure('public.runnit_duel_lifecycle_guard()'),23)"):
             self.assertIn(guard, query.replace('pg_catalog.', ''))
         for guard in ("('supports_sprint_60','can_enter_duel')",
+                      "proname='runnit_sprint_capability'",
                       "('submit_duel_result_core','beta_eligible_pairs','beta_record_scores')",
                       "('runnit_active_distance','runnit_compatible_read')",
                       "c.contype='c' AND c.convalidated", "'(target_distance_m=ANY(ARRAY[50,75,100]))'",
@@ -318,9 +328,14 @@ def fixture_probe():
     for signature, digest, count in builder['CONTRACT']:
         if not count:
             continue
+        if signature == builder['FINISH']:
+            digest = builder['FINISH_POST']
+            stub = builder['patched_finish'](builder['fixture_body'](signature))
+            fixture_digest = sha256(stub.encode()).hexdigest()
+        else:
+            fixture_digest = contract(synthetic).split(f"('{signature}','")[1].split("'")[0]
         if transition.count(digest) != 1:
             raise ValueError(f'Legacy transition digest missing or ambiguous: {signature}')
-        fixture_digest = contract(synthetic).split(f"('{signature}','")[1].split("'")[0]
         transition = transition.replace(digest, fixture_digest)
     return f"""DO $slot_input$
 DECLARE status jsonb;

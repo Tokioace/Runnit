@@ -24,6 +24,39 @@ CONTRACT = (
      '947fd2e935f72bdbbb87f50986cc4549815a6c3ea1beff4626530a0426477c1b', 1),
 )
 
+# Apply only these two exact edits to the legacy finish body in addition
+# to the distance list. Check both the input and complete output digests.
+FINISH = 'public.submit_duel_result(uuid,integer,integer,double precision,double precision,double precision,double precision,jsonb)'
+FINISH_POST = 'cb30f2f86bd9e86aded5d8ed4488f4343d16888b1cbda3b2b894e6403ecf91c6'
+ACTOR = '  v_actor uuid := auth.uid();\n'
+RETRY = """  SELECT * INTO v_result FROM public.duel_results
+   WHERE duel_id=p_duel_id AND user_id=v_actor;
+  IF FOUND THEN RETURN v_result; END IF;
+"""
+FINISH_EDITS = (
+    (ACTOR, ACTOR + '  v_session_end timestamptz;\n'),
+    (RETRY, """  -- Pin the actor FK and session without waiting behind an erasure.
+  PERFORM 1 FROM public.users u WHERE u.id = v_actor FOR KEY SHARE NOWAIT;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Login required' USING ERRCODE='42501';
+  END IF;
+  SELECT s.not_after INTO v_session_end FROM auth.sessions s
+    WHERE s.id = (auth.jwt()->>'session_id')::uuid AND s.user_id = v_actor
+    FOR SHARE NOWAIT;
+  IF NOT FOUND OR v_session_end <= clock_timestamp() THEN
+    RAISE EXCEPTION 'Login required' USING ERRCODE='42501';
+  END IF;
+""" + RETRY + """
+  -- Only new finishes require a compatible client and an open recovery window.
+  IF v_duel.target_distance_m = 60 AND NOT runnit_session_private.supports_sprint_60() THEN
+    RAISE EXCEPTION 'Update RUNNIT for 60 m' USING ERRCODE='23514';
+  END IF;
+  IF v_duel.start_at <= clock_timestamp() - interval '4 hours' THEN
+    RAISE EXCEPTION 'Duel finish recovery window expired' USING ERRCODE='23514';
+  END IF;
+"""),
+)
+
 PREFLIGHT = """-- Review candidate only. Supply ONE explicit transaction and fail-fast execution.
 -- Transaction ownership remains with the caller, including a rehearsal savepoint.
 -- Autocommit loses the local marker. Keep all guards and DDL in ONE statement
@@ -50,6 +83,8 @@ BEGIN
  OR has_schema_privilege('authenticated','runnit_session_private','CREATE')
  OR EXISTS(SELECT 1 FROM pg_proc WHERE pronamespace='runnit_session_private'::regnamespace
            AND proname IN ('supports_sprint_60','can_enter_duel'))
+ OR EXISTS(SELECT 1 FROM pg_proc WHERE pronamespace='public'::regnamespace
+           AND proname='runnit_sprint_capability')
  OR EXISTS(SELECT 1 FROM pg_proc WHERE pronamespace IN (to_regnamespace('runnit_private'),'public'::regnamespace)
            AND proname IN ('submit_duel_result_core','beta_eligible_pairs','beta_record_scores'))
  OR EXISTS(SELECT 1 FROM pg_policy WHERE polrelid IN ('public.duels'::regclass,'public.ghost_run_sessions'::regclass)
@@ -85,6 +120,7 @@ BEGIN
    fn:=to_regprocedure(entry.signature);
    SELECT p.prosrc, pg_get_functiondef(p.oid) INTO src,ddl
    FROM pg_proc p WHERE p.oid=fn AND p.prokind='f' AND p.prosecdef
+    AND (split_part(entry.signature,'(',1)<>'public.submit_duel_result' OR p.provolatile='v')
     AND p.proowner=current_user::regrole AND p.prolang=(SELECT oid FROM pg_language WHERE lanname='plpgsql')
     AND (SELECT count(*) FROM pg_proc other WHERE other.pronamespace=p.pronamespace AND other.proname=p.proname)=1
     AND NOT EXISTS(SELECT 1 FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.grantee=0);
@@ -104,11 +140,31 @@ BEGIN
       cardinality(string_to_array(ddl,src))<>2
    THEN RAISE EXCEPTION 'Unexpected sprint distance expression: %',entry.signature; END IF;
    changed:=replace(replace(src,'(50, 75, 100)','(50, 60, 75, 100)'),'(50,75,100)','(50,60,75,100)');
+@FINISH_GUARDS@
    EXECUTE replace(ddl,src,changed);
    IF (SELECT prosrc FROM pg_proc WHERE oid=fn) IS DISTINCT FROM changed
    THEN RAISE EXCEPTION 'Sprint RPC replacement failed: %',entry.signature; END IF;
  END LOOP;
 @DELTA@
+ -- The mixed 951 project still grants DELETE to authenticated. The
+ -- original and upgraded clients cancel by UPDATE or a checked RPC.
+ REVOKE DELETE ON TABLE public.duels FROM authenticated;
+ IF has_table_privilege('authenticated','public.duels','DELETE')
+    OR has_table_privilege('anon','public.duels','DELETE')
+ THEN RAISE EXCEPTION 'Unexpected inherited duel removal privilege'; END IF;
+ -- Advertise support only with the completed upgrade. Never replace an
+ -- existing endpoint or allow extra EXECUTE grants from default privileges.
+ CREATE FUNCTION public.runnit_sprint_capability() RETURNS text
+ LANGUAGE sql STABLE SECURITY INVOKER SET search_path TO 'pg_catalog'
+ AS $capability$SELECT 'runnit/sprint-60-v1'::text$capability$;
+ REVOKE ALL ON FUNCTION public.runnit_sprint_capability() FROM PUBLIC, anon, authenticated, service_role;
+ GRANT EXECUTE ON FUNCTION public.runnit_sprint_capability() TO anon, authenticated;
+ IF (SELECT count(*) FROM pg_proc WHERE pronamespace='public'::regnamespace
+     AND proname='runnit_sprint_capability')<>1
+ OR EXISTS(SELECT 1 FROM pg_proc p, LATERAL aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a
+           WHERE p.oid='public.runnit_sprint_capability()'::regprocedure AND a.grantee<>p.proowner
+           AND (a.grantee NOT IN ('anon'::regrole,'authenticated'::regrole) OR a.is_grantable))
+ THEN RAISE EXCEPTION 'Unexpected sprint capability overload or grants'; END IF;
 END
 $sprint$;
 """
@@ -129,15 +185,53 @@ def section(source, start, end):
     return source[source.index(start):source.index(end)].strip() + '\n'
 
 
+def patched_finish(source):
+    """Offline mirror for the archived Git input and disposable test double."""
+    if (source.count('(50,75,100)') != 1 or '(50, 75, 100)' in source
+            or any(source.count(anchor) != 1 for anchor, _ in FINISH_EDITS)
+            or source.index(ACTOR) >= source.index(RETRY)):
+        raise ValueError('Unexpected sprint finish anchors')
+    changed = source.replace('(50,75,100)', '(50,60,75,100)')
+    for anchor, replacement in FINISH_EDITS:
+        changed = changed.replace(anchor, replacement)
+    return changed
+
+
+def finish_guards(digest):
+    edits = []
+    for anchor, replacement in FINISH_EDITS:
+        if '$' in anchor + replacement:
+            raise ValueError('Unexpected sprint finish delimiter')
+        old = '$anchor$' + anchor + '$anchor$'
+        new = '$patch$' + replacement + '$patch$'
+        edits.append(f"""     IF cardinality(string_to_array(changed,{old}))<>2
+     THEN RAISE EXCEPTION 'Unexpected sprint finish anchor'; END IF;
+     changed:=replace(changed,{old},{new});""")
+    guard = '\n'.join(edits)
+    return f"""   IF entry.signature='{FINISH}' THEN
+{guard}
+     IF encode(sha256(convert_to(changed,'UTF8')),'hex') IS DISTINCT FROM '{digest}'
+     THEN RAISE EXCEPTION 'Unexpected sprint finish output'; END IF;
+   END IF;"""
+
+
+def fixture_body(signature):
+    test = (SOURCE / 'test_seed_951.sql').read_text(encoding='utf-8')
+    tag = '$' + signature.split('(')[0].split('.')[1] + '$'
+    if test.count(tag) != 2:
+        raise ValueError(f'Synthetic RPC body missing: {signature}')
+    return test.split(tag)[1]
+
+
 def upgrade(*, fixture=False):
+    finish_post = FINISH_POST
     signatures = []
     for signature, digest, count in CONTRACT:
         if fixture and count:
-            test = (SOURCE / 'test_seed_951.sql').read_text(encoding='utf-8')
-            tag = '$' + signature.split('(')[0].split('.')[1] + '$'
-            if test.count(tag) != 2:
-                raise ValueError(f'Synthetic RPC body missing: {signature}')
-            digest = sha256(test.split(tag)[1].encode()).hexdigest()
+            body = fixture_body(signature)
+            digest = sha256(body.encode()).hexdigest()
+            if signature == FINISH:
+                finish_post = sha256(patched_finish(body).encode()).hexdigest()
         signatures.append(f"   ('{signature}','{digest}',{count})")
     guard = PREFLIGHT.replace('@CONTRACT@', ',\n'.join(signatures))
     policies = (SOURCE / 'verify_installed_session_policies.sql').read_text(encoding='utf-8')
@@ -157,6 +251,7 @@ def upgrade(*, fixture=False):
     if not policy_block or '$sprint$' in policies + delta:
         raise ValueError('Unexpected sprint transaction boundary')
     return (guard.replace('@FIXTURE_GUARD@', FIXTURE_ONLY if fixture else '')
+            .replace('@FINISH_GUARDS@', finish_guards(finish_post))
             .replace('@SESSION_POLICY@', policy_block[1] + ';')
             .replace('@DELTA@', delta.rstrip()))
 

@@ -12,6 +12,8 @@ BEGIN
  THEN RAISE EXCEPTION 'Isolated empty 951 fixture required'; END IF;
 END
 $guard_seed$;
+-- Model the observed legacy ACL on the synthetic fixture only.
+GRANT DELETE ON TABLE public.duels TO authenticated;
 -- Remove dependent policies before rolling the two private functions back.
 DROP POLICY runnit_active_distance ON public.duels;
 DROP POLICY runnit_active_distance ON public.ghost_run_sessions;
@@ -45,11 +47,26 @@ BEGIN
 
  FOR item IN SELECT * FROM (VALUES
  ('submit_duel_result',$submit_duel_result$
+DECLARE
+  v_actor uuid := auth.uid();
+  v_duel public.duels;
+  v_result public.duel_results;
 BEGIN
  IF NOT runnit_session_private.has_live_session() THEN
   RAISE EXCEPTION 'Login required' USING ERRCODE='42501';
  END IF;
- IF p_distance_m NOT IN (50,75,100) THEN RAISE EXCEPTION 'Distance' USING ERRCODE='23514'; END IF;
+ -- No writes. A missing synthetic duel only exercises the distance list.
+ SELECT * INTO v_duel FROM public.duels WHERE id=p_duel_id FOR UPDATE;
+ IF NOT FOUND THEN
+  v_duel.target_distance_m:=p_distance_m;
+ ELSIF v_actor IS DISTINCT FROM v_duel.host_user_id
+    AND v_actor IS DISTINCT FROM v_duel.challenger_user_id THEN
+  RAISE EXCEPTION 'Not a duel participant' USING ERRCODE='42501';
+ END IF;
+  SELECT * INTO v_result FROM public.duel_results
+   WHERE duel_id=p_duel_id AND user_id=v_actor;
+  IF FOUND THEN RETURN v_result; END IF;
+ IF v_duel.target_distance_m NOT IN (50,75,100) THEN RAISE EXCEPTION 'Distance' USING ERRCODE='23514'; END IF;
  RETURN NULL;
 END;
 $submit_duel_result$),

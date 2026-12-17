@@ -61,6 +61,7 @@ check_contract sprint_transition_preflight.sql 16
 "${sql[@]}" -d "$restored_db" -f test_duel_replay_preflight.sql
 echo '[sprint-consent] replay catalog and rollback-only negative controls verified'
 bash test_ready_wait.sh
+bash test_finish_wait.sh
 echo '[sprint-inline] original nine function digests and both unmodified contracts verified'
 if [[ $(history "$restored_db") != "$before" ]]; then
   echo 'The committed upgrade altered restored 951 records' >&2

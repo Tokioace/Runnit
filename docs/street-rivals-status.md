@@ -1,10 +1,20 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V397 · Gemeinsamer Start und Suche · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V398 · 60 m im bestehenden Client · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V397
+## Aktueller Prüfstand V398
+
+[Umschaltung im vorhandenen Client](street-qa.md#v398) und [Kontrollen bei der Zielwertung](fresh-database-rehearsal.md#v398). Der Nutzer hat die Freischaltung ausdrücklich beauftragt. Die URL des gemeinsamen Servers wählt die Prüfung beim Start. Für ein 60-m-Duell gilt die erfolgreiche Antwort des umgestellten Servers. Keine gespeicherte Freigabe, keine Änderung der Distanz und keine neue App.
+
+Am 17. Dezember ergaben sich auf RUNNIT-BETA bei der lesenden Kontrolle keine offenen oder gematchten Duelle. Alle 18 Merkmale des alten Eingangsstands einschließlich Sperrrechten und Volatilität stimmten, der neue Endpunkt fehlte. Diese Momentaufnahme sichert kein Wartungsfenster. Für die echte Umstellung fehlen der Wiederherstellungsnachweis für den gemischten Datenbestand und die abgesicherte Schreibpause.
+
+Lokal bestanden TypeScript, beide Builds, 2.606 Tests in 410 Dateien, 49 Python-Tests, 67 iOS-Projektprüfungen und 10 paketierte API-Tests. Die reale Rollenprüfung zeigt noch das Tabellenrecht DELETE für angemeldete Konten auf public.duels. Das ist keine Aussage über löschbare Zeilen, da zusätzlich RLS gilt. Die Upgrade-Probe bildet den Altstand ab und entzieht genau dieses Recht ohne Datenlöschung.
+
+[V397](https://github.com/Tokioace/Runnit/commit/72e11e3b4014acced9d059842504ba0053581226) bestand alle sechs ausgeführten GitHub-Workflows einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/50151818869/job/154651210908), [SQL-Parallelprobe](https://github.com/Tokioace/Runnit/actions/runs/50151819369/job/154651214021) und [iOS-Vorbereitung 1.1 (1179)](https://github.com/Tokioace/Runnit/actions/runs/50151819109/job/154651212198). Die Sitzung wurde nach der Wartezeit erneut geprüft. Die zweite gültige Bestätigung ließ zehn Sekunden bis zum Start. Keine Aussage über Geräteverzögerungen oder Verteilung.
+
+### V397
 
 [Alle sechs Aktionen eines Kartenduells](street-qa.md#v397) verwenden bei Supabase die Anmeldung, aus der die Anfrage stammt. Auf dem vorbereiteten Server muss eine gültige zweite Bereitschaft nach Wartezeit weiterhin zehn Sekunden bis zum Start lassen. [Parallelprobe](fresh-database-rehearsal.md#v397) und stille Nahsuche bleiben von echten Geräteaufnahmen getrennt.
 

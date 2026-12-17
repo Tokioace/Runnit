@@ -2,6 +2,15 @@
 \set ON_ERROR_STOP on
 BEGIN READ ONLY;
 SET LOCAL test.client=:'client';
+SET LOCAL ROLE anon;
+DO $guest$
+BEGIN
+ IF current_database()<>'runnit_951_restored' OR current_setting('request.headers',true) IS NOT NULL
+ OR public.runnit_sprint_capability() IS DISTINCT FROM 'runnit/sprint-60-v1'
+ THEN RAISE EXCEPTION 'Anonymous sprint capability unavailable after commit'; END IF;
+END
+$guest$;
+RESET ROLE;
 SET LOCAL ROLE authenticated;
 SET LOCAL test.actor='00000000-0000-4000-8000-000000000071';
 SET LOCAL test.session='10000000-0000-4000-8000-000000000071';
@@ -13,6 +22,8 @@ BEGIN
  IF current_database()<>'runnit_951_restored' OR current_setting('test.client') NOT IN ('legacy','current')
  OR current_setting('request.headers',true) IS NOT NULL
  THEN RAISE EXCEPTION 'Expected an independent restore client'; END IF;
+ IF public.runnit_sprint_capability() IS DISTINCT FROM 'runnit/sprint-60-v1'
+ THEN RAISE EXCEPTION 'Authenticated sprint capability unavailable after commit'; END IF;
  modern := current_setting('test.client')='current';
  IF modern THEN
   PERFORM set_config('request.headers','{"x-client-info":"runnit/sprint-60-v1"}',true);

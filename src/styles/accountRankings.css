@@ -160,16 +160,26 @@
   .account-records .record-picker select {padding-inline:2px}
   .record-totals dt {font-size:.77rem}
 }
-.account-rankings .ranking-reason {
-  display:block;
-  margin-bottom:.35em;
+/* Keep the active distance visible on both sides of the server transition. */
+.account-rankings .ranking-tools a.ranking-duel {
+  color:var(--aero-navy);
+  background:var(--aero-press);
+  box-shadow:var(--aero-rim);
+  font-weight:900;
 }
-.account-rankings .ranking-duel-options {
-  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(7rem,100%),1fr));
-  gap:8px;margin-top:12px;
+.account-rankings .soc .ranking-sprint {
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:auto 1fr auto;
+  gap:12px;
+  padding:12px;
 }
-.account-rankings .ranking-duel-options .aero-button {
-  min-height:46px;min-width:0;padding:6px;gap:4px;
-  font:italic 850 .93rem/1.12 var(--aero-font);
+.account-rankings .ranking-sprint h2 {
+  display:flex;
+  align-items:center;
+  gap:.3em;
+  color:var(--aero-lime);
+  font-size:clamp(1.55rem,8.6cqw,2.3rem);
+  text-shadow:0 2px 0 #115085,0 4px 5px #00142e;
 }
-.account-rankings .ranking-duel-options svg {color:var(--aero-lime);flex:none}
+.account-rankings .ranking-sprint p {align-self:center}
+.account-rankings .ranking-sprint .aero-cta {min-height:48px}

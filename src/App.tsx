@@ -3,6 +3,8 @@ import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 're
 import { Link } from 'react-router-dom';
 import { ArrowLeft, RotateCcw } from 'lucide-react';
 import { Wordmark } from './street/ui/Home';
+import { legacySprint60, resolveSprintContract } from './lib/legacySprint60';
+import { supabase } from './lib/supabaseClient';
 import { launchDestination } from './lib/launchDestination';
 import { shouldPlayIntro } from './street/motion/settings';
 import { mountButtonSounds } from './street/motion/interfaceSound';
@@ -134,6 +136,15 @@ export default function App() {
   const [readyRoute, setReadyRoute] = useState<string|null>(null);
   const [ghostReady, reportGhost] = useState<boolean>();
   const auth = useSupabaseUser();
+  // Resolve in parallel with auth. Do not mount a race until the contract
+  // is fixed for this document. Legal and auth callbacks remain accessible.
+  const [sprintChecked, setSprintChecked] = useState(() => !legacySprint60(60));
+  useEffect(() => {
+    if (sprintChecked) return;
+    let mounted = true;
+    void resolveSprintContract(supabase).then(() => { if (mounted) setSprintChecked(true); });
+    return () => { mounted = false; };
+  }, [sprintChecked]);
   const location = useLocation();
   const navigate = useNavigate();
   // The route contains no participant, duel or contact identifier. Discard
@@ -230,6 +241,7 @@ export default function App() {
   if (location.pathname === AUTH_CALLBACK_PATH) {
     return auth.user ? <Navigate to="/home" replace /> : <AuthCallbackScreen onContinueAsGuest={enterGuestMode} />;
   }
+  if (!sprintChecked) return <AppLoadingScreen message="Sprint wird vorbereitet …" />;
 
   // Installed web apps may relaunch at manifest start_url while the user
   // checks mail. Restore only the non-secret waiting screen, never a session.

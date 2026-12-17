@@ -6,8 +6,8 @@ export function isSyntheticTestProjectRef(ref){
  return typeof ref==='string'&&/^[a-z0-9]{20}$/.test(ref)&&ref!==PRODUCTION_REF&&ref!==MIXED_BETA_REF;
 }
 
-// The mixed project's known 951 schema cannot persist a new 60 m session.
-// Retire this compatibility branch only after the actual transition is verified.
+// Require the server capability check on the mixed project's URL.
+// The flag selects a guarded boot, not a permanent distance restriction.
 // The isolated browser rehearsal uses a reserved offline URL and fake key.
 export function legacySprintBuild(system,config){
  const url=config.VITE_SUPABASE_URL;

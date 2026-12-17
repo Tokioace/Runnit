@@ -1137,6 +1137,8 @@ async function exerciseDuels(browser,root,output) {
   for (const distance of distances) {
     const paired = paired60 || distance === 100
     const results = new Map()
+    const peerPrimed=paired60?Promise.withResolvers():null
+    const hostConfirmed=paired60?Promise.withResolvers():null
     const hiddenStatus=paired60 && process.env.STREET_QA_DUEL_HIDDEN==='1' ? Promise.withResolvers() : null
     const waitingReplay=paired60?Promise.withResolvers():null
     const finalRead=paired60?Promise.withResolvers():null
@@ -1155,6 +1157,8 @@ async function exerciseDuels(browser,root,output) {
       const user={id:actor,user_metadata:{display_name:names[actor]},app_metadata:{provider:'email'},aud:'authenticated'}
       const reads=[]
       const recovery=new Set()
+      const showReadyError=paired60?Promise.withResolvers():null
+      let readyLost=false,readyReads=0,readyLists=0,readStart=null
       // The first result snapshot predates the 502 on the host's write.
       // A fresh successful read is available only on the manual status check.
       const beforeCommit=paired60&&actor===host?Promise.withResolvers():null
@@ -1301,7 +1305,23 @@ async function exerciseDuels(browser,root,output) {
               if (paired && matched) {
                 if (url.searchParams.get('or')!=='(host_user_id.eq.'+actor+',challenger_user_id.eq.'+actor+')' ||
                     url.searchParams.get('limit')!=='1') failures.push('Unscoped match recovery')
+                // Once our Ready write commits, discovery cannot supply the
+                // acknowledgement or the start. Count calls until recovery.
+                if(readyLost && duel.status==='matched'){
+                  if(!readStart)readyLists++
+                  return route.fulfill({status:503,json:{message:'discovery unavailable'}})
+                }
                 if(duel.status==='matched')recovery.add('matched')
+              }
+              if(readyLost && exact && !readStart && duel.status==='matched'){
+                const row={...duel}
+                const columns=url.searchParams.get('select')?.split(',')
+                if(!['host_ready','challenger_ready','start_at'].every(key=>columns?.includes(key)))
+                  failures.push('Incomplete Ready recovery query')
+                await showReadyError.promise
+                readyReads++
+                readStart=row.start_at
+                return route.fulfill({json:[row]})
               }
               if (paired && exact && duel.status==='completed') recovery.add('completed')
               return route.fulfill({json:exact || (matched && duel.status==='matched') ? [duel] : []})
@@ -1408,6 +1428,10 @@ async function exerciseDuels(browser,root,output) {
                 if (req.headers()['x-client-info']!=='runnit/sprint-60-v1') failures.push('Missing client capability')
                 duel[actor===host?'host_ready':'challenger_ready']=true
                 if (duel.host_ready && duel.challenger_ready) duel.start_at ??= new Date(Date.now()+10000).toISOString()
+                if(paired60){
+                  readyLost=true
+                  return route.fulfill({status:502,json:{message:'gateway'}})
+                }
                 return route.fulfill({json:duel})
               }
               if (paired && path==='/rest/v1/rpc/submit_duel_result' && duel.start_at) {
@@ -1417,6 +1441,10 @@ async function exerciseDuels(browser,root,output) {
                 // The confirming GPS fix can be beyond the target line.
                 if (!Number.isFinite(distance_m) || distance_m<distance)
                   failures.push('Missing or short GPS finish')
+                if(paired60){
+                  const start=await page.evaluate(id=>JSON.parse(localStorage.getItem('runnit:pending-finish:v2:'+id))?.startedAt,actor)
+                  if(start!==Date.parse(readStart))failures.push('Finish used a different start than the recovered duel')
+                }
                 // Delay the second confirmation until the first runner has
                 // recovered the pending time through the normal status reads.
                 if(hiddenStatus && actor===peer)await hiddenStatus.promise
@@ -1464,6 +1492,13 @@ async function exerciseDuels(browser,root,output) {
           assert.ok(clockSamples>=3)
           assert.ok(await lobby.isVisible())
           assert.deepEqual(mutations,[])
+          // Both clocks are ready. Let only the host commit first, so we can
+          // observe 1/2 without relying on relative browser scheduling.
+          if(actor===host)await peerPrimed.promise
+          else{
+            peerPrimed.resolve()
+            await hostConfirmed.promise
+          }
         }
         if (distance===75) {
           assert.equal(await page.locator('.race-arcade-lobby .race-arcade-primary').count(),0)
@@ -1476,7 +1511,32 @@ async function exerciseDuels(browser,root,output) {
         } else {
           await page.locator('.race-arcade-lobby .race-arcade-primary').click()
           const countdown=page.locator('.race-arcade-countdown')
+          if(paired60){
+            const error=lobby.locator('.race-arcade-error[role=alert]').filter({hasText:/Bereitschaft noch nicht bestätigt/})
+            await error.waitFor()
+            assert.ok(readyLost)
+            assert.deepEqual(mutations,['/rest/v1/rpc/ready_for_duel'])
+            assert.equal(await countdown.count(),0)
+            showReadyError.resolve()
+            if(actor===host){
+              await lobby.getByText('1 / 2 bereit',{exact:true}).waitFor()
+              const confirmed=lobby.locator('.race-arcade-primary').filter({hasText:'DU BIST READY'})
+              assert.ok(await confirmed.isDisabled())
+              assert.equal(await error.count(),0)
+              assert.ok(readyReads>0 && !duel.challenger_ready && duel.start_at===null)
+              assert.equal(readyLists,0)
+              hostConfirmed.resolve()
+            }
+          }
           await countdown.waitFor()
+          if(paired60){
+            console.log(distance,names[actor],'Ready recovery',{readyReads,readyLists})
+            assert.equal(readyLists,0)
+            assert.ok(readyReads>=(actor===host?2:1))
+            assert.equal(readStart,duel.start_at)
+            assert.ok(Date.parse(readStart)>Date.now())
+            assert.deepEqual(mutations,['/rest/v1/rpc/ready_for_duel'])
+          }
           lateClock?.resolve()
           await capture('countdown')
           if(paired){
@@ -1777,6 +1837,9 @@ async function exerciseDuels(browser,root,output) {
         assert.deepEqual(failures,[])
         console.log(distance,'ok')
       } catch (error) {
+        peerPrimed?.resolve()
+        hostConfirmed?.resolve()
+        showReadyError?.resolve()
         lateClock?.resolve()
         beforeCommit?.resolve()
         failRead?.resolve()

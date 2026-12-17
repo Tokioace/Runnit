@@ -21,6 +21,7 @@ WITH expected(signature,hash,occurrences) AS (
 ), checked AS (
  SELECT pg_catalog.split_part(pg_catalog.split_part(e.signature,'(',1),'.',2) AS rpc,
    CASE WHEN p.prokind='f' AND p.prosecdef
+    AND (pg_catalog.split_part(e.signature,'(',1)<>'public.submit_duel_result' OR p.provolatile='v')
     AND p.proowner=current_user::regrole AND p.prolang=(SELECT oid FROM pg_catalog.pg_language WHERE lanname='plpgsql')
     AND (SELECT pg_catalog.count(*) FROM pg_catalog.pg_proc other WHERE other.pronamespace=p.pronamespace AND other.proname=p.proname)=1
     AND NOT EXISTS(SELECT 1 FROM pg_catalog.aclexplode(coalesce(p.proacl,pg_catalog.acldefault('f',p.proowner))) a WHERE a.grantee=0)
@@ -50,8 +51,9 @@ SELECT
    AND NOT pg_catalog.has_schema_privilege(r.guest,r.session_schema,'USAGE')
    AND pg_catalog.has_schema_privilege(r.app,r.session_schema,'USAGE')
    AND NOT pg_catalog.has_schema_privilege(r.app,r.session_schema,'CREATE')) IS TRUE AS session_schema_acl,
- NOT EXISTS(SELECT 1 FROM pg_catalog.pg_proc WHERE pronamespace=r.session_schema
-           AND proname IN ('supports_sprint_60','can_enter_duel')) AS no_slot_helpers,
+ NOT EXISTS(SELECT 1 FROM pg_catalog.pg_proc WHERE
+           (pronamespace=r.session_schema AND proname IN ('supports_sprint_60','can_enter_duel'))
+           OR (pronamespace=pg_catalog.to_regnamespace('public') AND proname='runnit_sprint_capability')) AS no_slot_helpers,
  NOT EXISTS(SELECT 1 FROM pg_catalog.pg_proc WHERE pronamespace IN (pg_catalog.to_regnamespace('runnit_private'),pg_catalog.to_regnamespace('public'))
            AND proname IN ('submit_duel_result_core','beta_eligible_pairs','beta_record_scores')) AS inline_baseline,
  NOT EXISTS(SELECT 1 FROM pg_catalog.pg_policy WHERE polrelid IN (pg_catalog.to_regclass('public.duels'),pg_catalog.to_regclass('public.ghost_run_sessions'))

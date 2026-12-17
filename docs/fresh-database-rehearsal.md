@@ -175,3 +175,13 @@ For the committed 60 m lobby use separate connections at open, challenger ready 
 After acquiring the duel row, Join and Ready validate the original session again. A conflicting session lock can return 55P03. Check the existing session and profile privileges before any rollout. There are no new grants. Only the second valid Ready schedules a start, relative to the decision time.
 
 In a separate disposable clone, test_ready_wait.sh observes a real row wait through pg_blocking_pids. Invalidate one synthetic session, expire another, then retry with the live session. Both denials must leave the challenger alone ready. Bound the scheduled start by server timestamps on either side of the lock release and the successful RPC, plus ten seconds. Read and retry as both runners. These checks do not measure the first frame of a countdown on either phone.
+
+## V398
+
+The mixed-server upgrade now checks the complete output digest of the pinned inline submission function. Verify VOLATILE semantics. After acquiring the row, recheck the live session. Return an existing receipt unchanged before applying the new 60 m header requirement and four-hour cutoff to first submissions. Keep the statement timestamp for the prestart check. Test both deadlines with real lock contention in a disposable clone. Only newly seeded synthetic races use backdated starts.
+
+Create public.runnit_sprint_capability() last inside the same guarded transaction, with no replacement, table reads or elevated privileges. Require one scalar SQL function, pinned body and grants limited to the owner plus anon and authenticated. A positive result identifies a compatible deployment. It grants no user access. A missing, conflicting or modified function fails the corresponding rollout check. The read-only input and transition checks retain 18 and 16 columns respectively. Only the five inline ranking readers still use reverse distance substitutions for digest comparison.
+
+The existing mixed-data backup, restore and maintenance conditions still apply. A passing rehearsal on synthetic records does not prove recoverability of the hosted accounts.
+
+The hosted read-only ACL check on 17 December still reported DELETE on public.duels for authenticated. Model the grant only in the synthetic seed. Revoke that table privilege during upgrade and fail on residual effective DELETE rights. Verify restored grants after rollback. This changes no records. Existing cancellation uses an UPDATE on status and the checked abandon RPC.
