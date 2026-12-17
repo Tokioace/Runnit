@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { introKit } from '../src/street/motion/introTrack.ts'
-import { coachLooks, initialLook, switchModel } from '../src/street/motion/settings.ts'
+import { coachLooks, initialLook } from '../src/street/motion/settings.ts'
 import { replayGeometry } from '../scripts/ue5/replayMesh.mjs'
 import { buildRig } from '../scripts/ue5/replayRig.mjs'
 import { bindReplay } from '../scripts/ue5/skin.mjs'

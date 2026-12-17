@@ -177,7 +177,7 @@ export async function runPreviewSmoke(bridge:Bridge,probe=waitForEntry,offlineCh
    if((await probe()).surface!=='home')throw new Error('Start did not open Home');
  }else if(entry.surface!=='home')throw new Error('Unexpected preview surface');
  const home=await bridge.nativePromise('RunnitSessionVault','previewSmokeComplete',{surface:'home'});
- if(home&&typeof home==='object'&&'checkDeniedLocation' in home&&home.checkDeniedLocation===true){
+ if(home && typeof home==='object' && 'checkDeniedLocation' in home && home.checkDeniedLocation===true){
    if(!offlineCheck)throw new Error('Offline simulator required');
    await offlineCheck();
    await bridge.nativePromise('RunnitSessionVault','previewSmokeComplete',{surface:'denied'});

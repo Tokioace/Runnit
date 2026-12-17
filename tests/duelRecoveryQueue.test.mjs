@@ -203,4 +203,4 @@ test('manual verification waits for one fresh read after an in-flight poll',asyn
  queue.close()
  await queue.requestAndWait()
  assert.equal(requests.length,2)
-})
+});

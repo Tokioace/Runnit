@@ -257,4 +257,4 @@ test('Solo and Ghost stop for an unresolved own finish before sensors, after the
    assert.ok(start>=0 && end>start)
    assert.match(src.slice(start,end),/if \(pendingDuel\(\)\) return(?: false)?;/)
  }
-})
+});

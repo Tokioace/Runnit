@@ -272,7 +272,7 @@ try {
     const badge=page.locator('[data-sprint=finished] .runnit-ghost-top .runnit-ghost-beta')
     assert.ok(await badge.isVisible())
     assert.equal(await badge.innerText(),mode.toUpperCase())
-    assert.match(await result.locator('header > small').innerText(),new RegExp(meters+' m · Training','i'))
+    assert.ok((await result.locator('header > small').innerText()).toLowerCase().includes(meters+' m · training'))
     assert.equal(await result.locator('.st-verdict h2').textContent(),verdict)
     assert.equal(await result.locator('.st-verdict b').textContent(),clock(ms))
     const splits=result.locator('.st-race-pair .st-split')

@@ -23,7 +23,7 @@ function host(pathname = '/home') {
 
 function unavailable() {
   assert.equal(nativeHapticsAvailable(), false);
-  for (const kind of kinds) assert.equal(nativeHaptic(kind), undefined);
+  for (const kind of kinds) assert.doesNotThrow(() => { nativeHaptic(kind); });
 }
 
 describe('native feedback', () => {
@@ -55,7 +55,7 @@ describe('native feedback', () => {
         assert.equal(nativeHapticsAvailable(), true);
         assert.equal(calls.length, 0);
         for (const kind of [...kinds, 'unknown', null, ['finish'], {kind:expected}]) {
-          assert.equal(nativeHaptic(kind), undefined);
+          assert.doesNotThrow(() => { nativeHaptic(kind); });
         }
         assert.deepEqual(calls.splice(0), [['RunnitHaptics','feedback',{kind:expected, page}]]);
       }
@@ -115,7 +115,7 @@ describe('native feedback', () => {
       if (count === 2) return Promise.reject(Error('busy'));
       return new Promise(done=>{ resolve = done; });
     };
-    for (let i=0; i<3; i++) assert.equal(nativeHaptic('finish'), undefined);
+    for (let i=0; i<3; i++) assert.doesNotThrow(() => { nativeHaptic('finish'); });
     assert.equal(count, 3);
     win.document.hidden = true;
     nativeHaptic('finish');

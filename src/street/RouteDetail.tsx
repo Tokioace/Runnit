@@ -8,7 +8,7 @@ import RaceCrest from './ui/RaceCrest'
 import { Replay } from './Result'
 import RouteMap from './RouteMap'
 import Elevation from './ui/Elevation'
-import { km, type Course, type Entry } from './Routes'
+import type { Course, Entry } from './Routes'
 import { closestTimeGap, courseTime } from './resultPrecision'
 
 export default function Detail({course:c,userId}:{course:Course,userId?:string}){

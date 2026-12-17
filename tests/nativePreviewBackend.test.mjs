@@ -245,7 +245,7 @@ test('device artifacts reject simulator code even in an unreferenced lazy asset'
 test('community course access is limited to offline fixtures and the synthetic project',()=>{
  for(const env of [{},testEnv])assert.equal(previewEnvironment(env).VITE_SHARED_COURSES_TEST,'true')
  assert.equal(previewEnvironment({...internalEnv,VITE_SHARED_COURSES_TEST:'true'}).VITE_SHARED_COURSES_TEST,'false')
-})
+});
 
 test('a public flag alone cannot enable community routes against an unverified backend',()=>{
  const offline=previewEnvironment({})
@@ -260,4 +260,4 @@ test('a public flag alone cannot enable community routes against an unverified b
   [{...verified,RUNNIT_VERIFIED_COURSE_REF:'other'},connected],
   [{...verified,RUNNIT_EXTERNAL_BETA:'true'},connected],[internalEnv,offline]])
    assert.throws(()=>assertSharedCourseBuild(system,config),/verified synthetic project/)
-})
+});

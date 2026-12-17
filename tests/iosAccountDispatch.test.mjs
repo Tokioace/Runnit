@@ -185,6 +185,6 @@ test('a failed restore preserves the build error and cleans up the remaining fil
   assert.throws(()=>withAccountSimulator(root,()=>{
     t.mock.method(fs,'writeSync',()=>{throw restore},{times:1})
     throw build
-  }),error=>error instanceof AggregateError&&error.errors[0]===build&&error.errors[1]===restore)
+  }),error=>error instanceof AggregateError && error.errors[0]===build && error.errors[1]===restore)
   assert.deepEqual(files.slice(1).map(f=>readFileSync(f,'utf8')),originals.slice(1))
 })

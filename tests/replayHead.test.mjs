@@ -93,7 +93,7 @@ test('Replay head fits 16-bit vertex addresses and keeps triangle materials acro
     const look={...initialLook,hair,accessory,model:hair%2,face:hair%3}
     const {vertices:v,indices}=replayHead(look)
     assert.ok(v.every(Number.isFinite)&&v.length%10===0&&v.length/10<65536)
-    assert.ok(indices instanceof Uint16Array&&indices.length%3===0)
+    assert.ok(indices instanceof Uint16Array && indices.length%3===0)
     assert.ok(indices.every((index,i)=>index<v.length/10&&v[index*10+9]===v[indices[i-i%3]*10+9]))
     const tags=new Set()
     for(let i=0;i<v.length;i+=10){

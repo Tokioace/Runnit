@@ -312,7 +312,7 @@ test('each studio mesh owns its exact-size buffers across catalogue, sprint and 
   const triangles=prior.indices.slice();
   for(const [sample,stance] of [[undefined,'idle'],['face','sprint'],['face','idle'],['top'],['legs'],['shoes']]){
     const {vertices,indices}=tailor(kit,sample,stance);
-    assert.ok(vertices instanceof Float32Array&&indices instanceof Uint16Array);
+    assert.ok(vertices instanceof Float32Array && indices instanceof Uint16Array);
     for(const data of [vertices,indices]){
       assert.equal(data.byteOffset,0);
       assert.equal(data.byteLength,data.buffer.byteLength);

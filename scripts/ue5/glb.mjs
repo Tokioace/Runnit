@@ -55,7 +55,7 @@ function encode(model,atlas,motion) {
     return accessors.push({bufferView:view(bytes,target),componentType,count,type,...range})-1
   }
   for(const {indices,name,textured,metallic,roughness} of groups) {
-    assert.ok(indices.length&&indices.length%3===0&&indices instanceof Uint16Array)
+    assert.ok(indices.length && indices.length%3===0 && indices instanceof Uint16Array)
     assert.ok(/^[A-Za-z0-9_]+$/.test(name))
     assert.ok([metallic,roughness].every(v=>v>=0&&v<=1))
     const local=new Map()
@@ -123,7 +123,7 @@ function attachStride(doc,accessor,{rig:{times,bones},binding}){
     const node=children[i]
     doc.nodes.push({name,translation:Array.from(translations.slice(0,3)),rotation:Array.from(rotations.slice(0,4))})
     for(const [path,data,width] of [['translation',translations,3],['rotation',rotations,4]]){
-      assert.ok(data instanceof Float32Array&&data.length===width*times.length&&data.every(Number.isFinite))
+      assert.ok(data instanceof Float32Array && data.length===width*times.length && data.every(Number.isFinite))
       const output=accessor(data,'VEC'+width,{},null)
       const sampler=samplers.push({input,output,interpolation:'LINEAR'})-1
       channels.push({sampler,target:{node,path}})

@@ -303,7 +303,7 @@ function simulate({mode='offline',upgrade=true,fault='',old='951',next='952',sou
    try{
      result=spawnSync('bash',['-c',simulatorDouble+read('scripts/smoke-ios-preview.sh')],
        {cwd,env,stdio:['ignore',log,log],timeout:15000});
-   }finally{closeSync(log)}
+   }finally{closeSync(log);}
    assert.equal(result.error?.code,undefined);
    const get=name=>existsSync(file(name))?readFileSync(file(name),'utf8'):'';
    const report=get('smoke/result.json'),evidence=get('smoke/account.json');
@@ -311,7 +311,7 @@ function simulate({mode='offline',upgrade=true,fault='',old='951',next='952',sou
    assert.ok(!/private-|nonce|token|[a-f0-9]{8}-[a-f0-9]{4}-/i.test(report+evidence));
    return {status:result.status,steps:get('steps').trim().split('\n').filter(Boolean),
      report:report&&JSON.parse(report),evidence:evidence&&JSON.parse(evidence)};
- }finally{rmSync(cwd,{recursive:true,force:true})}
+ }finally{rmSync(cwd,{recursive:true,force:true});}
 }
 
 test('offline simulator overlays the pinned predecessor in place before the three v4 receipts',()=>{

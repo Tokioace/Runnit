@@ -176,7 +176,7 @@ test('late replies after screen, contact, login or token changes are discarded w
     else if(event==='version')rows[0].version=id(22);
     else if(event==='blocked')rows[0].state='blocked';
     else if(event==='replacement')rows[0]={...a};
-    else {f[event].abort();assert.ok(f.calls[0].aborted)}
+    else {f[event].abort();assert.ok(f.calls[0].aborted);}
     late.resolve(reply(list));
     await result;
     if(event==='login' || event==='account'){

@@ -138,7 +138,7 @@ try {
       const upload=proto.bufferData
       proto.bufferData=function(target,array,...rest){
         const result=upload.call(this,target,array,...rest)
-        if(target===this.ARRAY_BUFFER&&array instanceof Float32Array&&this.canvas.matches('.kit-canvas')&&array.length>30000*12){
+        if(target===this.ARRAY_BUFFER && array instanceof Float32Array && this.canvas.matches('.kit-canvas') && array.length>30000*12){
           window.fittedHead=null
           for(let i=0;i<array.length;i+=12){
             if(array[i+11]===45){window.fittedHead=array[i+6];break}

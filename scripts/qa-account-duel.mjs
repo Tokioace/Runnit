@@ -549,7 +549,7 @@ async function exerciseDuels(browser,root,output) {
           // Verify the live runner, not just the prepared portrait texture.
           const send=WebGL2RenderingContext.prototype.bufferData
           WebGL2RenderingContext.prototype.bufferData=function(target,data,...rest){
-            if(this.canvas.matches('.st-replay-runner')&&target===this.ARRAY_BUFFER&&data instanceof Float32Array){
+            if(this.canvas.matches('.st-replay-runner') && target===this.ARRAY_BUFFER && data instanceof Float32Array){
               window.replayAnatomy=data.some((v,i)=>i%10===9&&v===15.8125)
             }
             return send.call(this,target,data,...rest)

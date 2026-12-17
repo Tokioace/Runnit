@@ -227,4 +227,4 @@ test('sharing an immutable route never mixes its training history with a private
  finish(session,version)
  assert.equal(readRouteHistory(session,version).best.ms,10000)
  for(const prefix of ['','local-'])assert.equal(readRouteHistory(session,{id:prefix+id,meters:100}).best,undefined)
-})
+});

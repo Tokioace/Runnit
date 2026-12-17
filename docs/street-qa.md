@@ -1071,3 +1071,11 @@ Der Build öffnet alle vier Dateien vor dem ersten Schreibvorgang. Jeder Deskrip
 Die acht Tests in `tests/iosAccountDispatch.test.mjs` prüfen unter anderem Links, Pfadtausch, unvollständige Schreibvorgänge und Fehler während der Wiederherstellung. Bei 28 ergänzenden lokalen Fehlersimulationen waren alle 106 geprüften Deskriptoren danach geschlossen. Im vollständigen Offline-Web-Build war die Sicherheitsrichtlinie vor dem ersten Script eingetragen. Anschließend stimmten die vier SHA-256-Prüfsummen der Quellen wieder mit den Ausgangswerten überein. Auch der folgende reguläre Web-Build gelang.
 
 Die privaten Elternverzeichnisse bleiben Voraussetzung. O_NOFOLLOW schützt die letzte Pfadkomponente. Die Prüfung betrifft den lokalen Build und seine Browserprobe. Das verwendete Testkonto bleibt auf die isolierte Umgebung beschränkt. Geräte-Upgrade, Schlüsselbund und reale Konten sind weiterhin gesondert zu prüfen.
+
+## V346 · Integrität der lokalen Testergebnisse
+
+Der Offline-Lauf prüft jede TAP-Zusammenfassung einzeln. Der Testprozess schreibt nun in eine exklusiv erzeugte und vor dem Start aus dem Verzeichnis entfernte Datei. Der Prüfer liest über denselben offenen Deskriptor ab Byte null. Der Prozess erhält keinen geerbten Binärmodus des übergeordneten Node-Testläufers. Der Abschluss wartet auf alle vier Arbeiter, bevor das temporäre Verzeichnis entfernt wird.
+
+Der neue Test `tests/offlineSuite.test.mjs` führt eine isolierte Mini-Suite mit vollständigem, unvollständigem, übersprungenem und abgebrochenem Ergebnis aus. Nur der vollständige Durchlauf darf Erfolg melden. Das temporäre Verzeichnis muss jeweils leer zurückbleiben. Die Probe bestand auch bei einem übergeordneten Testprozess mit binärer Ausgabe.
+
+Die Überprüfung der 26 bei V345 offenen CodeQL-Kommentare umfasst außerdem eine feste Textsuche im Upgrade-Test, die Auswertung der Aufrufe an die Haptik-Bridge und die markierten Importe, Operatorabstände und Anweisungsenden. Die regulären Build-Ziele, das Messverfahren und die Freigaberegeln bleiben bestehen. Den Status der Kommentare am neuen GitHub-Stand getrennt vom Workflow-Ergebnis prüfen.

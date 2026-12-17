@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V345
+Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V346
 
 ## Jetzt einsteigen
 
@@ -16,6 +16,7 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritte. Die [Entwicklung V173 bis V259](docs/archive/agents-v173-v259.md) enthält die bisherigen Entscheidungen, Risiken und Nachweise. Die darin benannten Abnahmen gelten fort, soweit sie nicht inzwischen belegt oder durch eine neuere Entscheidung ersetzt sind.
 
+- V346 [Integrität der lokalen Testergebnisse](docs/street-qa.md#v346--integrität-der-lokalen-testergebnisse). GitHub-Prüfungen und CodeQL-Kommentare des neuen Stands abgleichen. V345 `d233d182` mit sechs erfolgreichen Prüfungen einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49995935131). [Erste Flugphase und Vierteltempo](docs/review/v345-browser.webp) im gespeicherten Ghost mit V344 verglichen. Reale iPhones, VoiceOver und signierte Abnahme bleiben offen.
 - V345 [Erste Flugphase und freies Vierteltempo](docs/street-studio.md#v345--erste-flugphase-und-freies-vierteltempo). Im regulären Browser-Ghost die Aufnahmen ghost-flight und ghost-stride bei 0,9 und 49,1 m prüfen. Bei 49,1 m Tempo und Bedienung mit V344 vergleichen. V344 `95fecb29` mit sechs erfolgreichen Prüfungen einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49994538216). Geräte und VoiceOver weiter offen.
 - V344 [Quelldateien des iOS-Simulators](docs/street-qa.md#v344--quelldateien-des-ios-simulators). Offline-Upgrade im Browser erneut prüfen. V343 `254b0e82` mit sechs erfolgreichen Prüfungen einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49993351040). [Ghost bei 0,6 und 49,1 m](docs/review/v343-browser.webp) gesichtet. Als Nächstes den Höhenverlauf nach dem ersten Abdruck bei Zak und Zoe prüfen. Die signierte Geräteabnahme bleibt offen.
 - V343 [Fußführung im Sprint](docs/street-studio.md#v343--fußführung-im-sprint). Die Browseraufnahme ghost-stride bei 49,1 m im 100-m-Ghost prüfen. V342 `709389ac` mit sechs erfolgreichen Prüfungen einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49990655363). [Abdruck im Browser](docs/review/v342-browser.webp) gesichtet. Die Zeitabstände auf echten iPhones und die signierte Abnahme bleiben offen.

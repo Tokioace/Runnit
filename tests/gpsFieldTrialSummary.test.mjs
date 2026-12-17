@@ -741,7 +741,7 @@ test('current trial plans and archived records stay distinct in every measuremen
    assert.throws(()=>summarizeFieldTrials(trials,mode),/Invalid trial distance/)
   }
  }
-})
+});
 
 test('interrupted Ghost finishes cannot contribute timing or performance references',()=>{
  const trials=ghostPlan(),first=trials[0];

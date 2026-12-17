@@ -128,4 +128,4 @@ test('Realtime cannot erase a recovered pending finish based on the ID alone',()
     {current:'race'},{id:'me'},{current:hint},{current:()=>calls.push('read')},()=>calls.push('retire'))
    assert.deepEqual(calls,['read'])
  }
-})
+});

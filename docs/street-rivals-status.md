@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V345 · Freies Vierteltempo im Sprint · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V346 · Nachweise der Offline-Prüfung · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V345
+## Aktueller Prüfstand V346
+
+[Integrität der lokalen Testergebnisse](street-qa.md#v346--integrität-der-lokalen-testergebnisse). 2.376 lokale Tests in 394 Dateien, 46 iOS-Projektprüfungen, zehn paketierte API-Tests im Prozess, TypeScript und beide Web-Builds bestanden. GitHub-Workflows und CodeQL-Kommentare separat prüfen. Geräteabnahme und signierte Freigabe bleiben offen.
+
+### V345
+
+Alle sechs GitHub-Prüfungen für `d233d182` bestanden, einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49995935131). [Gespeicherter Ghost bei 0,9 und 49,1 m](review/v345-browser.webp). Der Vergleich mit V344 bei 49,1 m zeigt die neue Tempostufe an der bisherigen Stelle. Innerhalb des pausierten Replays blieben Zeit und Position beim Tempowechsel gleich. Der anschließende Sprung zu 50 m behielt Vierteltempo bei.
 
 [Erste Flugphase und freies Vierteltempo](street-studio.md#v345--erste-flugphase-und-freies-vierteltempo). [Vorher und nachher mit Höhenverlauf](review/v345-flight.webp). Bei der Sprintwiedergabe ist 0,25× auch direkt über das Tempo erreichbar. 2.375 lokale Tests in 393 Dateien, 46 iOS-Projektprüfungen, zehn paketierte API-Tests im Prozess, TypeScript und beide Web-Builds bestanden. Die Probe wechselt im pausierten Ghost das Tempo und springt mit 0,25× zur Streckenmitte. VoiceOver, Geräteleistung und signierte Freigabe bleiben offen.
 

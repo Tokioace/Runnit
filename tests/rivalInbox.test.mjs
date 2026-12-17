@@ -231,7 +231,7 @@ test('aborted screens, changed logins and chat refreshes suppress late responses
     await flush();
     if(event==='refresh')await f.load();
     else if(event==='login')f.active=login(id(12));
-    else {f[event].abort();assert.ok(f.calls[0].signal.aborted)}
+    else {f[event].abort();assert.ok(f.calls[0].signal.aborted);}
     late.resolve(reply({ok:true}));
     await operation;
     assert.equal(f.calls.length,1);
