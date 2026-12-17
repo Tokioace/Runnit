@@ -5,7 +5,7 @@ import { settleStudioImages } from './qa-studio-images.mjs'
 import { inboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
 import assert from 'node:assert/strict'
 import { isDeepStrictEqual } from 'node:util'
-import { access, mkdir } from 'node:fs/promises'
+import { access, mkdir, readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { resolve, sep } from 'node:path'
 
@@ -479,13 +479,17 @@ try {
       await saveFrame('coach-'+name+'-athlete')
       await page.waitForFunction(id=>window.athleteDraw?.model===id,name==='Zak'?'0':'1')
       const complete=await page.evaluate(()=>window.athleteDraw)
+      const mesh=await readFile(resolve(root,'street/athletes/'+name.toLowerCase()+'-comic.bin'))
+      assert.equal(complete.count,mesh.readUInt32LE(8))
       assert.ok(complete.count>100000&&complete.offset===0)
       await canvas.press('ArrowRight')
       await toggle('Porträt')
+      await saveFrame('coach-'+name+'-comic')
       await toggle('Visier')
       await page.waitForFunction(()=>window.athleteDraw.offset>0)
       const bare=await page.evaluate(()=>window.athleteDraw)
-      assert.equal(bare.count+bare.offset/2,complete.count)
+      assert.equal(bare.offset,4*mesh.readUInt32LE(12))
+      assert.equal(bare.count+bare.offset/4,complete.count)
       await saveFrame('coach-'+name+'-portrait')
       if(name==='Zak'){
         assert.equal(await page.evaluate(()=>window.studyBlink.moved),false)

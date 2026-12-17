@@ -1,5 +1,21 @@
 # Anatomiestudie für Zak und Zoe
 
+## V315 · Neue Körper für die Galerie
+
+Im Creator **Meine Looks → Athleten in 3D** öffnen. [Lokale Ansichten](review/v315-athletes.webp) aus Mesa mit den WebGL-Shadern, engerer Porträtkamera und neutralem Hintergrund. Finger, Schulterstellung, Sportset, Schuhe, Frisuren, Gesichtszüge und Visier wurden für diese Körper ausgearbeitet. Die Galerie verwendet zwei feste, bekleidete Modelle. Sie ändert keine gespeicherten Looks. Für frei kombinierbare Körper und das Replay steht der Austausch noch aus. Die alten Modellquellen darunter sind historisch dokumentiert.
+
+Quelle der Körper ist [Blender Studio Human Base Meshes 1.4.1](https://download.blender.org/demo/asset-bundles/human-base-meshes/) von Dan Ulrich und weiteren Mitwirkenden, CC0 1.0, Body Male und Body Female jeweils Realistic. Die verwendeten GLB-Exporte und [Quellennachweis](https://github.com/GilHyeonSoo/HealthAPP/blob/09b0e4af53d3e9436be5e37d9aefa3c5e882b272/assets/models/BLENDER_HUMAN_BASE_MESHES_LICENSE.md) liegen bei GilHyeonSoo/HealthAPP im selben Ordner. Nur die beiden Exporte verwenden, keinen fremden Programmcode. Die App liefert ausschließlich die verarbeiteten Modelle.
+
+Zum Nachbau die beiden Dateien aus diesem Stand extern als male.glb und female.glb ablegen. Mit Python und NumPy 2.3.5 im Repository ausführen.
+
+```sh
+python3 -B scripts/comic-athletes/make.py INPUT NEW_OUTPUT
+```
+
+Der Import vergleicht zuerst die Git-Blob-IDs. Beide erzeugten RCB2-Dateien wurden byteweise mit den gelieferten Dateien verglichen. 14 Byte pro Punkt, 32-Bit-Indizes aus vorzeichenbehafteten Differenzen, separates Visier am Anfang. Die Laufzeit prüft Größen, Prüfsummen, Indexgrenzen und die Zuordnung zur Figur. Der Kameratest deckt auch die Kopfoberkante bei vollständiger Drehung ab.
+
+## Früherer Stand bis V314
+
 [Vergleich vorher und nachher](review/v304-anatomy.webp) und [Porträts ohne Visier](review/v303-faces.webp). Lokale Aufnahmen des WebGL-Modells über Mesa mit neutralem Hintergrund. Die frühere Figur trägt einen Hoodie, die neue ein anliegendes Laufset. Kleidung und Haltung sind deshalb kein kontrollierter Vergleich. Für beide wurde dieselbe Kameraperspektive genutzt.
 
 ## In der App

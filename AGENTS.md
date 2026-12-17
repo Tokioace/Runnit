@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V314
+Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V315
 
 ## Jetzt einsteigen
 
@@ -16,6 +16,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritte. Die [Entwicklung V173 bis V259](docs/archive/agents-v173-v259.md) enthält die bisherigen Entscheidungen, Risiken und Nachweise. Die darin benannten Abnahmen gelten fort, soweit sie nicht inzwischen belegt oder durch eine neuere Entscheidung ersetzt sind.
 
+- V315 [neue Galeriemodelle](docs/athlete-models.md) auf Basis Blender Studio CC0. [Ansichten](docs/review/v315-athletes.webp). V314 `45ff4e6a` mit sechs grünen Prüfungen inkl. [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49943217735). Nächster Auftrag des Eigentümers sind eng anliegende Brillenvarianten nach den Originalbildern sowie stärker ausgearbeitete athletische Silhouetten. Die Galerie hat noch keine Laufanimation und keine modularen Outfits.
+- Designentscheidung des Eigentümers nach V314. Beide bisherigen Körpergrundlagen sind abgelehnt, einschließlich der MakeHuman-Galerie. Keine weiteren Varianten auf diesen Modellen aufbauen. Der unveröffentlichte Comicversuch wurde zurückgenommen. Für die gewünschte 2D/3D-Comicgestaltung von Zak und Zoe zuerst eine eigenständige neue Athletengeometrie mit glaubwürdigen Händen, Gelenken und neutralem Stand nachweisen. Die Identität der Figuren bleibt erhalten. Bestehende Konten und Looks beim späteren Austausch bewahren.
 - V314 [Rhythmus-Kurzprüfung](docs/ghost-native-acceptance.md) verhindert die doppelte Verwendung derselben Ghost-Aufnahme. Der Eigentümer hat die bisherigen Körperproportionen ausdrücklich abgelehnt. Keine weiteren Versuche mit einzelnen Querschnitten. Vor einer Integration die durchgehende Anatomie mit Kleidung, Händen, Körperformen und Bewegungen zusammen prüfen. [Festes Modell und Creator](docs/athlete-models.md) unterscheiden. Keine Abnahme der Figuren oder Umstellung auf Unreal.
 - V313 `171ad9ae` [Schultern und Unterarme](docs/athlete-models.md#v313--schulter-und-freier-unterarm). Alle sechs GitHub-Prüfungen grün, einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49942102183).
 - V312 `4555af56` [Körperproportionen](docs/athlete-models.md#v312--körperproportionen). Alle sechs GitHub-Prüfungen bestanden, einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49940791633). [Creator oben V311 und unten V312](docs/review/v312-creator.webp), acht GLB-Dateien in Blender geprüft.

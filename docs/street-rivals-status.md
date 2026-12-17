@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V314 · Unabhängige Kurzversuche · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V315 · Comicfiguren in der Galerie · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V314
+## Aktueller Prüfstand V315
+
+[Neue 3D-Galerie für Zak und Zoe](athlete-models.md) mit CC0-Körpern von Blender Studio und getrenntem Visier. Die aktive Figur, die gespeicherten Looks und das Replay sind noch nicht umgestellt. Lokal 2.280 Tests in 388 Dateien, 46 iOS-Projektprüfungen, zehn API-Tests im Prozess, TypeScript, Street-Build und Offline-Webvorbereitung bestanden. Zweiter Export beider Figuren bytegleich. Die unabhängige Prüfung und der Kameratest fanden dieselbe Beschneidung an Zoes Haaren. Die Porträtkamera wurde korrigiert. Geräteprüfung und TestFlight bleiben offen.
+
+### V314
 
 In der [lokalen Schrittanalyse](ghost-native-acceptance.md) konnte zuvor ein gestoppter Ghost-Lauf gleichzeitig Kalibrierung und Validierung füllen. Der Regressionstest reproduzierte das mit S01 und S09. Der Kurzplan prüft die Aufnahme jetzt nach der Validierung des Exports über beide Phasen hinweg. Die Kommandozeilenprobe hat die Wiederholung ohne Ergebnisdatei-Inhalt abgewiesen. Sie hat einen getrennten Versuch mit einer Millisekunde Abstand angenommen. Keine Änderung an Live-Messung, Wertung oder Figuren.
 
