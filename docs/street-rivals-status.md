@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V378 · Trainingstage und Creator · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V379 · Profil auf kurzen Bildschirmen · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V378
+## Aktueller Prüfstand V379
+
+[Profil auf kurzen Bildschirmen](street-qa.md#v379--profil-auf-kurzen-bildschirmen). Kompaktere Abstände bei zwei letzten Rennen. Lokal 2.536 Tests in 403 Dateien, TypeScript, beide Builds, 53 iOS-Projektprüfungen, zehn API-Tests im Prozess und 39 Python-Tests zur Datenbankvorbereitung bestanden. Der [Creator](review/v378-creator.webp) und das [Archiv](review/v378-archiv.webp) wurden in Chromium mit synthetischen Konten geprüft. Gerätemessungen, echte Umstellung und Freigabe der externen Beta bleiben offen.
+
+### V378
 
 [Trainingstage und Creator](street-qa.md#v378--trainingstage-und-creator). Archivzeiten sind sofort lesbar. Die Statistik trennt Trainingstage von Laufzahlen. Die Farbpalette im Creator nutzt den Platz über dem Menü auf kurzen Bildschirmen. Für 60-m-Replays prüft der isolierte SQL-Test beide Perspektiven und den Widerruf ohne 60-m-Kennung. Lokal 2.536 Tests in 403 Dateien, TypeScript, beide Builds, 53 iOS-Projektprüfungen, zehn API-Tests im Prozess und 39 Python-Tests zur Datenbankvorbereitung bestanden. Keine Umstellung der Beta-Datenbank oder der TestFlight-Gruppe.
 

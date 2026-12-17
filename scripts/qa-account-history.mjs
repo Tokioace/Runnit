@@ -143,6 +143,22 @@ try{
       })
       await frame()
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),name+' overflow '+width)
+      if(width===320&&(name==='profile-clock'||name==='history-profile')){
+        // Check both layouts (with and without the form chart) before any scrolling.
+        assert.equal(await recent.count(),2)
+        assert.equal(await page.locator('.st-options a').count(),3)
+        assert.equal(await page.locator('.st-shortcuts a').count(),3)
+        const blocked=await page.locator('.st-entry a,.st-highlight a,.st-shortcuts a,.st-options a').evaluateAll(links=>{
+          const dock=document.querySelector('.aero-base').getBoundingClientRect().top
+          return links.filter(el=>{
+            const box=el.getBoundingClientRect()
+            return box.width<44||box.height<44||box.top<0||box.bottom>dock||box.left<0||box.right>innerWidth||
+              [box.top+4,box.bottom-4].some(y=>!el.contains(document.elementFromPoint(box.x+box.width/2,y)))
+          }).map(el=>el.innerText)
+        })
+        assert.deepEqual(blocked,[],name+' profile controls at 320×568')
+        assert.equal(await page.evaluate(()=>scrollY),0)
+      }
       await page.screenshot({path:resolve(output,name+'-'+width+'.png'),animations:'disabled'})
       if(name==='history-goal-close'){
         assert.ok(await page.locator('.week-goal summary').evaluate(el=>{
