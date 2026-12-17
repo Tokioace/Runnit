@@ -5,12 +5,14 @@ import './athletes.css';
 
 type Props={back:()=>void; close:()=>void};
 const names=['Zak','Zoe'] as const;
+const visors=['Original','Sprint','Alpine'] as const;
 type Model=0|1;
 
 export default function Athletes({back,close}:Props){
   const [model,select]=useState<Model>(0);
   const [portrait,zoom]=useState(false);
   const [hidden,hide]=useState(false);
+  const [style,choose]=useState(0);
   const [attempt,retry]=useState(0);
   const [status,report]=useState<'loading'|'ready'|'failed'>('loading');
   const canvas=useRef<HTMLCanvasElement>(null);
@@ -18,12 +20,12 @@ export default function Athletes({back,close}:Props){
   const yaw=useRef(0);
   const drag=useRef<{id:number;x:number}>();
   const redraw=useRef<()=>void>();
-  const options=useRef({portrait,hidden});
+  const options=useRef({portrait,hidden,style});
   useLayoutEffect(()=>exit.current?.focus({preventScroll:true}),[]);
   useLayoutEffect(()=>{
-    options.current={portrait,hidden};
+    options.current={portrait,hidden,style};
     redraw.current?.();
-  },[portrait,hidden]);
+  },[portrait,hidden,style]);
 
   useLayoutEffect(()=>{
     const el=canvas.current!;
@@ -76,11 +78,11 @@ export default function Athletes({back,close}:Props){
           frame=0;
           if(signal.aborted||document.hidden||!el.clientWidth||!el.clientHeight)return;
           try{
-            const {portrait,hidden}=options.current;
+            const {portrait,hidden,style}=options.current;
             const awake=portrait&&hidden&&!reduced.matches;
             const age=blinkStart===undefined?Infinity:time-blinkStart;
             const closing=awake&&age<blinkSpan*1000;
-            view.draw(yaw.current,portrait,hidden,closing?blinkOnset+Math.max(0,age)/1000:0);
+            view.draw(yaw.current,portrait,hidden,closing?blinkOnset+Math.max(0,age)/1000:0,style);
             if(closing)redraw.current?.();
             else{
               blinkStart=undefined;
@@ -147,9 +149,13 @@ export default function Athletes({back,close}:Props){
         <button className="kit-glass" aria-pressed={!portrait} onClick={()=>zoom(false)}>Ganzer Körper</button>
         <button className="kit-glass" aria-pressed={portrait} onClick={()=>zoom(true)}>Porträt</button>
       </div>
-      <button className="kit-glass" aria-label="Visier" aria-pressed={!hidden} onClick={()=>hide(v=>!v)}>
-        <Glasses size={19} aria-hidden/> Visier {hidden?'aus':'an'}
-      </button>
+      <div className="athlete-visors" role="group" aria-label="Sportbrille">
+        <button className="kit-glass" aria-label="Visier" aria-pressed={!hidden} onClick={()=>hide(v=>!v)}>
+          <Glasses size={19} aria-hidden/> {hidden?'Aus':'An'}
+        </button>
+        {visors.map((label,id)=><button className="kit-glass" key={label}
+          aria-pressed={!hidden&&style===id} onClick={()=>{choose(id);hide(false);}}>{label}</button>)}
+      </div>
     </div>
   </>;
 }

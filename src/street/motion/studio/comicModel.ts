@@ -12,7 +12,7 @@ export function comicModel(data:ArrayBuffer,id:0|1){
   let hash=2166136261;
   for(let i=0;i<bytes.length;i++)hash=Math.imul(hash^bytes[i],16777619);
   // Detect stale files, including accidental model swaps. This is not a signature.
-  if((hash>>>0)!==(id?0x651ddc7c:0x3ed905e0))throw Error('Unexpected athlete revision');
+  if((hash>>>0)!==(id?0xfb9247b9:0x4e11f85c))throw Error('Unexpected athlete revision');
   const indices=new Uint32Array(count);
   let cursor=start,index=0;
   for(let i=0;i<count;i++){

@@ -42,13 +42,15 @@ export async function openAthlete(canvas:HTMLCanvasElement,id:0|1,signal:AbortSi
     gl.vertexAttribPointer(1,3,gl.BYTE,true,14,6);
     gl.vertexAttribPointer(2,3,gl.UNSIGNED_BYTE,true,14,9);
     gl.vertexAttribPointer(3,1,gl.UNSIGNED_BYTE,false,14,12);
-    for(let i=0;i<4;i++)gl.enableVertexAttribArray(i);
+    gl.vertexAttribPointer(4,1,gl.UNSIGNED_BYTE,false,14,13);
+    for(let i=0;i<5;i++)gl.enableVertexAttribArray(i);
     const camera=gl.getUniformLocation(program,'camera'),target=gl.getUniformLocation(program,'target');
+    const design=gl.getUniformLocation(program,'style');
     const closing=gl.getUniformLocation(program,'closing');
     gl.uniform1f(gl.getUniformLocation(program,'model'),id);
     return {
       dispose,
-      draw(yaw:number,portrait:boolean,withoutVisor:boolean,time=0){
+      draw(yaw:number,portrait:boolean,withoutVisor:boolean,time=0,style=0){
         const w=canvas.clientWidth,h=canvas.clientHeight;
         if(signal.aborted||!w||!h)return;
         const ratio=Math.min(window.devicePixelRatio||1,3,1380/Math.max(w,h));
@@ -60,6 +62,7 @@ export async function openAthlete(canvas:HTMLCanvasElement,id:0|1,signal:AbortSi
         gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
         gl.uniform3f(camera,yaw,lens.height,lens.distance);
         gl.uniform3f(target,lens.y,lens.depth,aspect);
+        gl.uniform1f(design,style);
         const t=time-blinkOnset;
         gl.uniform1f(closing,Math.max(0,Math.min(1,t/.078,(blinkSpan-t)/.132)));
         gl.drawElements(gl.TRIANGLES,indices.length-skip,gl.UNSIGNED_INT,4*skip);

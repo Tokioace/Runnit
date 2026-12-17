@@ -8,16 +8,51 @@ for(const [id,name] of ['zak','zoe'].entries()){
   test(name+' keeps the visor removable without cutting the face or kit',()=>{
     const {vertices,indices,visor}=comicModel(data,id)
     const tags=new Set()
+    const variants=[new Set(),new Set(),new Set()]
     const tag=i=>vertices[14*i+12]
     for(let i=0;i<indices.length;i+=3){
       const kind=tag(indices[i])
       assert.equal(tag(indices[i+1]),kind)
       assert.equal(tag(indices[i+2]),kind)
       assert.equal(i<visor,kind===6||kind===7)
+      const design=vertices[14*indices[i]+13]
+      assert.equal(vertices[14*indices[i+1]+13],design)
+      assert.equal(vertices[14*indices[i+2]+13],design)
+      if(i<visor)variants[design].add(kind)
+      else assert.equal(design,0)
       tags.add(kind)
     }
     for(const kind of [1,2,3,4,5,6,7,9,10])assert.ok(tags.has(kind))
+    for(const style of variants)assert.deepEqual(style,new Set([6,7]))
     assert.ok(data.byteLength<2_000_000)
+  })
+  test(name+' fits three wraparound lenses and mirrored arm tips',()=>{
+    const {vertices:v}=comicModel(data,id)
+    const points=new DataView(v.buffer,v.byteOffset,v.byteLength)
+    const mm=i=>points.getInt16(i,true)/14.5
+    const lensHeights=[]
+    for(let style=0;style<3;style++){
+      let bridge=Infinity,top=-Infinity,bottom=Infinity
+      const arms=[false,false]
+      for(let i=0;i<v.length;i+=14){
+        if(v[i+13]!==style)continue
+        const x=mm(i),y=mm(i+2)-(id?1534.4:1573.7),z=mm(i+4)
+        if(v[i+12]===7){
+          top=Math.max(top,y)
+          bottom=Math.min(bottom,y)
+          if(Math.abs(x)<1&&y<0)bridge=Math.min(bridge,z)
+        }
+        if(v[i+12]===6&&z<26&&Math.abs(x)>74&&Math.abs(y)<14)
+          arms[Number(x>0)]=true
+      }
+      assert.deepEqual(arms,[true,true])
+      // Model space in mm. Bound the lens depth above the nasal bridge.
+      const clearance=bridge-(id?149:145)
+      assert.ok(clearance>=7&&clearance<=17)
+      lensHeights.push(top-bottom)
+    }
+    const [original,sprint,alpine]=lensHeights
+    assert.ok(sprint<original-2&&alpine>original+3)
   })
   test(name+' rejects a stale, damaged or swapped model',()=>{
     assert.throws(()=>comicModel(data,1-id))
@@ -50,3 +85,34 @@ for(const [id,name] of ['zak','zoe'].entries()){
     }
   })
 }
+
+test('Zoe keeps a relaxed arm line and the revised silhouette on both sides',()=>{
+  const data=new Uint8Array(readFileSync(new URL('../public/street/athletes/zoe-comic.bin',import.meta.url))).buffer
+  const {vertices:v}=comicModel(data,1)
+  const points=new DataView(v.buffer,v.byteOffset,v.byteLength)
+  const mm=i=>points.getInt16(i,true)/14.5
+  for(const sign of [-1,1]){
+    let thigh=0,hip=0,chest=0,shoulder=0,elbow=0,wrist=0,fingers=Infinity
+    for(let i=0;i<v.length;i+=14){
+      const x=sign*mm(i),y=mm(i+2),z=mm(i+4)
+      if(x<0)continue
+      if(v[i+12]===1){
+        if(Math.abs(y-630)<14)thigh=Math.max(thigh,x)
+        if(Math.abs(y-1020)<18)elbow=Math.max(elbow,x)
+        if(Math.abs(y-840)<18)wrist=Math.max(wrist,x)
+        if(x>212&&y>630)fingers=Math.min(fingers,y)
+      }
+      if(v[i+12]===2&&Math.abs(y-1280)<18)shoulder=Math.max(shoulder,x)
+      if(v[i+12]===2&&x<150){
+        if(Math.abs(y-810)<18)hip=Math.max(hip,-z)
+        if(Math.abs(y-1200)<20)chest=Math.max(chest,z)
+      }
+    }
+    assert.ok(thigh>189&&thigh<197)
+    assert.ok(hip>143&&hip<155)
+    assert.ok(shoulder>245&&shoulder<260)
+    assert.ok(elbow>250&&elbow<270&&Math.abs(wrist-elbow)<10)
+    assert.ok(fingers>686&&fingers<706)
+    assert.ok(chest>189&&chest<210)
+  }
+})

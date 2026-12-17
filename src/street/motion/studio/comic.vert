@@ -4,6 +4,8 @@ layout(location=0) in vec3 point;
 layout(location=1) in vec3 norm;
 layout(location=2) in vec3 rgb;
 layout(location=3) in float kind;
+layout(location=4) in float design;
+uniform float style;
 uniform vec3 camera;
 uniform float closing;
 uniform vec3 target;
@@ -14,6 +16,10 @@ out vec3 local;
 flat out int tag;
 void main(){
   tag=int(kind+.5);
+  if((tag==6||tag==7)&&abs(design-style)>.5){
+    gl_Position=vec4(0.,0.,2.,1.);
+    return;
+  }
   local=point/14500.;
   if(tag==10){
     float lid=clamp(1.-pow(abs(abs(local.x)-.034)*61.,2.),0.,1.);

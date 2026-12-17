@@ -19,9 +19,11 @@ def build(m, directory):
         p=np.asarray(p,dtype=float);t=np.asarray(t,dtype=int).reshape(-1,3)
         if not len(t):return
         assert p.ndim==2 and p.shape[1]==3 and t.min()>=0 and t.max()<len(p) and np.isfinite(p).all(),name
-        parts.append([name,p,t,col,role])
+        parts.append([name,p,t,col,role,variant])
     role=6
-    optics.build(m,v,f,add)
+    for variant in range(3):
+        optics.build(m,add,variant)
+    variant=0
     visor=0
     parts.sort(key=lambda r:r[0]=='Hoop')
     hands.relax(m,v,f)
@@ -41,7 +43,7 @@ def build(m, directory):
     role=5
     hair.build(m,v,f,add)
     verts=[];indices=[];k=0
-    for name,p,t,col,role in parts:
+    for name,p,t,col,role,variant in parts:
         if role in [1,2]:p=stand(m,p)
         xyz=np.rint(p*14500).astype(np.int64)
         A,B,C=xyz[t].transpose(1,0,2)
@@ -54,6 +56,7 @@ def build(m, directory):
         d[:,6:9]=np.round(normals(p,t)[ids]*127).astype('i1').view('u1')
         d[:,9:12]=np.array(list(bytes.fromhex(col.lstrip('#'))))
         d[:,12]=7 if name=='Lens' else 8 if name=='Hoop' else role
+        d[:,13]=variant
         if role==4 and name.startswith(('Sclera','Limbus','Iris','Pupil','Catch','Gleam')):d[:,12]=9
         if name.startswith('Lash'):d[:,12]=10
         verts.append(d)

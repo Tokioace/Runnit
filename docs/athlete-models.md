@@ -1,5 +1,14 @@
 # Anatomiestudie für Zak und Zoe
 
+## V316 · Sportbrillen und Silhouetten
+
+[Original, Sprint und Alpine](review/v316-Visors.webp) sowie [V315 und V316 aus gleicher Perspektive](review/v316-Body.webp). Lokale Renderings mit Mesa. Die erste Spalte der Körperstudie zeigt V315. Die Ansichten daneben zeigen V316. Grundlage bleiben ausschließlich die neuen Körper von Blender Studio. Zum Vergleich dienen die Illustrationen `zak-welcome.webp`, `zoe-welcome.webp` und `face-off.webp`.
+
+- In **Meine Looks → Athleten in 3D** zwischen drei gewölbten Gläsern umschalten. Original hat eine dunkle, schmale Fassung. Sprint verläuft außen höher und hat eine helle Oberkante. Alpine hat die größte Glasfläche und einen stärkeren Rahmen. Die Brillen haben eine Nasenauflage und hinter dem Ohr abfallende Bügel. Die Spiegelung ist stilisiert und reagiert auf die Drehung.
+- Die Positionen für Augen, Steg und Ohren sind je Figur auf das Modell abgestimmt. Das letzte Byte des RCB2-Punkts wählt das Design. Alle drei Varianten sind lokal in derselben Datei. Die Auswahl verändert den gespeicherten Look nicht. Beim Abnehmen der Brille entfallen alle drei Varianten aus dem Zeichenbereich.
+- Zak hat kräftigere Oberarme, ausgeprägtere Schultern und einen V-förmigen Oberkörper. Bei Zoe sind Taille, Hüften und Beine stärker ausgeformt. [Feinkorrektur innerhalb von V316](review/v316-zoe.webp) mit vorherigem Entwurf oben und aktueller Fassung unten. Die Finger enden am 3D-Modell rund 35 mm höher. Die Unterarme hängen näher am Körper. Die Schulterkappen sind etwas runder, die Beine und die Gesäßpartie gegenüber dem Zwischenstand etwas schlanker. Gesicht, Visier und Brustform blieben bei dieser Korrektur gleich. Körper und Kleidung folgen denselben Verformungen. Die Übergänge an Ellbogen und Handgelenken werden geglättet. Die Figuren stehen weiterhin in einer festen Haltung.
+- Die Tests prüfen unter anderem die getrennten Glasflächen, den Abstand am Nasensteg im Modell, die beidseitigen Bügel und die Sichtbarkeit beim Drehen. Das belegt keine Passform einer realen Sportbrille und keine Leistung auf iPhones.
+
 ## V315 · Neue Körper für die Galerie
 
 Im Creator **Meine Looks → Athleten in 3D** öffnen. [Lokale Ansichten](review/v315-athletes.webp) aus Mesa mit den WebGL-Shadern, engerer Porträtkamera und neutralem Hintergrund. Finger, Schulterstellung, Sportset, Schuhe, Frisuren, Gesichtszüge und Visier wurden für diese Körper ausgearbeitet. Die Galerie verwendet zwei feste, bekleidete Modelle. Sie ändert keine gespeicherten Looks. Für frei kombinierbare Körper und das Replay steht der Austausch noch aus. Die alten Modellquellen darunter sind historisch dokumentiert.

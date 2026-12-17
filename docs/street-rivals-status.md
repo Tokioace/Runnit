@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V315 · Comicfiguren in der Galerie · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V316 · Sportbrillen und Silhouetten · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V315
+## Aktueller Prüfstand V316
+
+In der 3D-Galerie drei verschiedene [Sportbrillen](review/v316-Visors.webp) für Zak und Zoe anprobieren. [Körpervergleich V315 und V316](review/v316-Body.webp) und [Zoes korrigierte Haltung](review/v316-zoe.webp). Der Wechsel läuft lokal und ändert weder Kontodaten noch gespeicherte Looks. 2.283 lokale Tests in 388 Dateien, 46 iOS-Projektprüfungen, zehn API-Tests im Prozess, TypeScript, Street-Build und Offline-Webvorbereitung bestanden. Zwei bytegleich reproduzierte Modelle. Die Bilder zeigen lokale Renderings. Noch keine Geräte- oder TestFlight-Abnahme.
+
+### V315
 
 [Neue 3D-Galerie für Zak und Zoe](athlete-models.md) mit CC0-Körpern von Blender Studio und getrenntem Visier. Die aktive Figur, die gespeicherten Looks und das Replay sind noch nicht umgestellt. Lokal 2.280 Tests in 388 Dateien, 46 iOS-Projektprüfungen, zehn API-Tests im Prozess, TypeScript, Street-Build und Offline-Webvorbereitung bestanden. Zweiter Export beider Figuren bytegleich. Die unabhängige Prüfung und der Kameratest fanden dieselbe Beschneidung an Zoes Haaren. Die Porträtkamera wurde korrigiert. Geräteprüfung und TestFlight bleiben offen.
 

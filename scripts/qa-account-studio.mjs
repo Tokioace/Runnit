@@ -100,9 +100,11 @@ try {
       const proto=WebGL2RenderingContext.prototype
       const location=proto.getUniformLocation, uniform=proto.uniform3f
       const cameras=new WeakSet(),lids=new WeakSet()
+      const styles=new WeakSet(),visorStyle=new WeakMap()
       window.studyBlink={moved:false,open:true,whileReduced:false}
       const scalar=proto.uniform1f
       proto.uniform1f=function(loc,v){
+        if(styles.has(loc)&&this.canvas.matches('.athlete-scene canvas'))visorStyle.set(this,v)
         if(lids.has(loc)&&this.canvas.matches('.athlete-scene canvas')){
           if(v>0){
             window.studyBlink.moved=true
@@ -116,6 +118,7 @@ try {
         const loc=location.call(this,program,name)
         if(loc&&name==='camera')cameras.add(loc)
         if(loc&&name==='closing')lids.add(loc)
+        if(loc&&name==='style')styles.add(loc)
         return loc
       }
       proto.uniform3f=function(loc,x,y,z){
@@ -138,7 +141,8 @@ try {
       const elements=proto.drawElements
       proto.drawElements=function(mode,count,type,offset){
         const result=elements.call(this,mode,count,type,offset)
-        if(this.canvas.matches('.athlete-scene canvas'))window.athleteDraw={count,offset,model:this.canvas.parentElement.dataset.model}
+        if(this.canvas.matches('.athlete-scene canvas'))window.athleteDraw={count,offset,
+          model:this.canvas.parentElement.dataset.model,style:visorStyle.get(this)}
         return result
       }
       const draw=CanvasRenderingContext2D.prototype.drawImage
@@ -481,10 +485,19 @@ try {
       const complete=await page.evaluate(()=>window.athleteDraw)
       const mesh=await readFile(resolve(root,'street/athletes/'+name.toLowerCase()+'-comic.bin'))
       assert.equal(complete.count,mesh.readUInt32LE(8))
+      assert.equal(complete.style,0)
       assert.ok(complete.count>100000&&complete.offset===0)
       await canvas.press('ArrowRight')
       await toggle('Porträt')
       await saveFrame('coach-'+name+'-comic')
+      await toggle('Visier')
+      await page.waitForFunction(()=>window.athleteDraw.offset>0)
+      for(const [label,style] of [['Sprint',1],['Alpine',2],['Original',0]]){
+        await toggle(label)
+        await page.waitForFunction(id=>window.athleteDraw.style===id&&window.athleteDraw.offset===0,style)
+        assert.equal(await gallery.getByRole('button',{name:label,exact:true}).getAttribute('aria-pressed'),'true')
+        if(style)await saveFrame('coach-'+name+'-'+label.toLowerCase())
+      }
       await toggle('Visier')
       await page.waitForFunction(()=>window.athleteDraw.offset>0)
       const bare=await page.evaluate(()=>window.athleteDraw)

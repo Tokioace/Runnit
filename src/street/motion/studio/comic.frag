@@ -21,7 +21,7 @@ void main(){
  float shadow=1.-smoothstep(-.32-aa,-.32+aa,lit);
  vec3 ink=vec3(.018,.014,.078);
  vec3 amber=vec3(1.,.51,.07),aqua=vec3(.06,.76,1.);
- vec3 edge=mix(amber,aqua,step(0.,N.x));
+ vec3 edge=mix(tag==2?vec3(.18,.44,1.):amber,aqua,step(0.,N.x));
  float key=1.-smoothstep(.085,.19,facing);
  float rim=(1.-smoothstep(.20,.32,facing))*smoothstep(.2,.48,abs(N.x));
  float spec=pow(max(0.,dot(H,N)),23.);
@@ -59,17 +59,32 @@ void main(){
  if(tag==4||tag==9||tag==10)art=mix(art,a,.63*(1.-covered));
  if(tag==8)art=vec3(.98,.5,.024)+vec3(.1,.39,.29)*step(.3,lit)+vec3(.18,.21,.6)*step(.5,spec);
  if(tag==7){
+    // Mirrored shield. Reflected skyline, horizon and vertical softbox
+    // move across the glass with the viewer, anchored in world space.
+    vec3 R=reflect(-V,N);
     float violet=step(.5,base.r);
-    vec3 cyan=mix(vec3(.015,.84,1.),vec3(1.,.019,.72),violet);
-    vec3 blue=mix(vec3(.035,.12,.87),vec3(.56,.008,.82),violet);
-    float h=local.y-mix(1.5737,1.5344,violet);
-    float stripe=N.x+.2*N.z+h*6.;
-    float pulse=pow(max(0.,cos(stripe*9.3-.34)),6.);
-    art=mix(blue,cyan,smoothstep(-.029,.026,h));
-    art*=.31+.64*smoothstep(-.92,.1,-stripe)+pulse*.62;
-    art+=vec3(.83,.97,1.)*(smoothstep(.71,.74,pulse)*.35+.91*spec);
-    art+=cyan*.67*step(.22,h*12.+.2*stripe);
-    art=mix(art,ink,.75*key);
+    float y=(local.y-mix(1.5737,1.5344,violet))*32.;
+    float x=atan(R.x,R.z);
+    float sky=R.y+.28*y-.045;
+    vec3 neon=mix(vec3(.015,.74,1.),vec3(1.,.04,.63),violet);
+    vec3 deep=mix(vec3(.015,.08,.56),vec3(.39,.008,.59),violet);
+    vec3 light=mix(vec3(.68,1.,1.),vec3(1.,.7,.98),violet);
+    float orbit=cos(x*3.+1.45);
+    float glow=pow(max(0.,orbit),4.);
+    float strip=pow(max(0.,orbit),42.);
+    float horizon=exp(-abs(sky+.11)*13.);
+    float u=fract(x*9.);
+    float line=.055+.19*fract(sin(floor(x*9.)*5.72)*41.3);
+    float city=(1.-smoothstep(line-.02,line+.02,sky)) * smoothstep(-.12,-.06,sky);
+    art=mix(deep,neon,.88*smoothstep(-.46,.48,sky));
+    art*=.36+.48*glow+.21*sky+.14*cos(x*9.);
+    art+=neon*(.45*horizon+.51*glow+.33*smoothstep(.35,.76,sky));
+    art=mix(art,deep*.26,.38*city);
+    art+=light*city*step(.74,u)*step(.77,fract(sky*29.))*.31;
+    art+=light*(.28*strip+.57*strip*smoothstep(-.24,.26,sky)+.84*spec);
+    art+=light*.84*step(.988,cos(6.*x+1.55))*smoothstep(.15,.43,sky);
+    art+=neon*.43*step(.965,cos(6.*x+1.55))*smoothstep(-.6,.15,sky);
+    art=mix(art,ink,.82*key);
  }
  pixel=vec4(clamp(art,0.,1.),1.);
 }

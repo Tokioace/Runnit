@@ -54,13 +54,13 @@ def build(m,v,f,add):
     def ramp(t): return np.clip(t,0,1)
     # Relax the fabric in the waist and over the chest. Keep hems near skin.
     low=91 if m else 92
-    side=(15.25 if m else 19.25)+5*ramp((109-y)/13)
-    cuff=y-(113.9 if m else 115.4)-.44*(x-(15.25 if m else 19.25))
+    side=(16.8 if m else 19.25)+5*ramp((109-y)/13)
+    cuff=y-(113.9 if m else 119.9)-.44*(x-(16.8 if m else 19.25))
     sleeve=np.maximum(side-x,cuff)
     neck=(141 if m else 144)-6.2*ramp((z-1.2)/6.2)+.052*np.minimum(56,X**2)-y
     waist=y-low+.65*np.cos(X*.28)+.5*np.sin(z*.52)
     # Overall hem. The side vents rise towards the outer quadriceps.
-    hem=y-(62.5 if m else 63.8)-2.25*ramp((x-12)/6)**2+.35*np.sin(X*.72)
+    hem=y-(66.1 if m else 64.9)-2.25*ramp((x-12)/6)**2+.35*np.sin(X*.72)
     foot=low+2.5-y
     ds=np.minimum.reduce([hem,foot,25-x])
     dt=np.minimum.reduce([neck,waist,sleeve])
@@ -105,7 +105,7 @@ def build(m,v,f,add):
             # Cut cuffs and drape after smoothing, so the hem stays continuous.
             xx,yy,zz=cloth.T
             dtop=(141 if m else 144)-5.5*ramp((zz-1.2)/7.6)+.042*np.minimum(60,xx**2)-yy
-            arm=np.maximum(side-x,yy-(113.9 if m else 115.4)-.44*(abs(xx)-(15.25 if m else 19.25)))
+            arm=np.maximum(side-x,yy-(113.9 if m else 119.9)-.44*(abs(xx)-(16.8 if m else 19.25)))
             dh=yy-low+.39*np.cos(xx*.39)+.47*np.sin(zz*.24)
             d=np.minimum.reduce([dtop,arm,dh])
         else:
@@ -120,7 +120,7 @@ def build(m,v,f,add):
                 soft=bell(X,8.4)*ramp((y-72)/7)*ramp((92-y)/5)*ramp(extent/5)
                 cloth[:,2]+=direction*soft*np.maximum(0,guide+.012*X**2-extent)
             xx,yy,zz=cloth.T
-            leg=yy-(62.3 if m else 63.7)-2.6*ramp((abs(xx)-14)/7)**2+.29*np.sin(xx*.53)
+            leg=yy-(65.9 if m else 64.8)-2.6*ramp((abs(xx)-14)/7)**2+.29*np.sin(xx*.53)
             d=np.minimum.reduce([leg,foot,25-x])
         attrib=np.column_stack([cloth,p,nr,d,neck,sleeve,waist,hem,foot])
         if top: attrib[:,10:13]=np.stack([dtop,arm,dh],1)

@@ -39,6 +39,13 @@
 .run-atelier .athlete-note .kit-glass {max-width:165px}
 .athlete-controls,.athlete-controls>div {display:grid;gap:6px}
 .athlete-controls>div {grid-template-columns:1fr 1fr}
+.athlete-controls>.athlete-visors {
+  grid-template-columns:44px minmax(44px,1.17fr) repeat(2,minmax(44px,1fr));gap:4px;
+}
+.run-atelier .athlete-visors .kit-glass {padding:2px;letter-spacing:0}
+.run-atelier .athlete-visors .kit-glass:first-child {
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;
+}
 .run-atelier .athlete-controls .kit-glass[aria-pressed=true] {background:var(--aero-press);color:var(--aero-navy)}
 @media (max-height:550px) {
   .athlete-launch {margin:3px 0}
