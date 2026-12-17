@@ -1,0 +1,181 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import test from 'node:test';
+import {watchAuthPageCache} from '../src/lib/authPageCache.ts';
+import {createAuthSnapshotGuard, shareSessionRead} from '../src/lib/authSnapshotGuard.ts';
+import {createAuthSessionLifetime, raceSessionKey} from '../src/lib/authSessionLifetime.ts';
+import {withRequestDeadline} from '../src/lib/requestDeadline.ts';
+
+const hook=readFileSync(new URL('../src/hooks/useSupabaseUser.ts',import.meta.url),'utf8');
+const effect=hook.slice(hook.indexOf('  useEffect(() => {'),hook.indexOf('\n  const signIn ='));
+const tick=()=>new Promise(resolve=>setImmediate(resolve));
+function login(id='a',ordinal=1,version=1){
+  const claims={sub:id,session_id:'00000000-0000-0000-0000-'+String(ordinal).padStart(12,'0')};
+  return {user:{id},access_token:'test.'+Buffer.from(JSON.stringify(claims)).toString('base64url')+'.'+version,
+    expires_at:Math.ceil(Date.now()/1000)+300};
+}
+function mount(t,timeout=15000,preview=false){
+  const state={user:null,loading:true,error:false,account:null},reads=[],retry={},events=[];
+  const page=new EventTarget(),nodes={};
+  const container={append(node){node.isConnected=true;}};
+  const control=Object.assign(new EventTarget(),{isConnected:true,focus(){document.activeElement=control;}});
+  const document={head:container,body:container,activeElement:control,querySelector(){},createElement(tag){
+    return nodes[tag]=Object.assign(new EventTarget(),{
+      isConnected:false,style:{},setAttribute(){},open:false,
+      showModal(){this.open=true;document.activeElement=this;events.push('block');},
+      close(){this.open=false;document.activeElement=container;events.push('unblock');},
+      remove(){if(this.isConnected)events.push('remove:'+tag);this.isConnected=false;},
+    });
+  }};
+  let event,unmount;
+  t.after(()=>unmount?.());
+  for(const [key,value] of Object.entries({window:page,document,HTMLElement:EventTarget})){
+    const prior=Object.getOwnPropertyDescriptor(globalThis,key);
+    Object.defineProperty(globalThis,key,{value,configurable:true});
+    t.after(()=>prior?Object.defineProperty(globalThis,key,prior):delete globalThis[key]);
+  }
+  const auth={
+    getSession(){
+      return new Promise((resolve,reject)=>reads.push({
+        finish:session=>resolve({data:{session},error:null}),fail:()=>reject(Error('SDK unavailable')),
+      }));
+    },
+    onAuthStateChange(fn){
+      event=fn;
+      return {data:{subscription:{unsubscribe(){}}}};
+    }
+  };
+  const run=new Function('window','retry','shareSessionRead','useEffect','createAuthSnapshotGuard',
+    'createAuthSessionLifetime','withRequestDeadline','supabase','mutationGuard','setUser','toAuthUser',
+    'setLoadError','setLoading','watchAuthPageCache','streetPreview',effect);
+  run(page,retry,shareSessionRead,fn=>{unmount=fn();},createAuthSnapshotGuard,createAuthSessionLifetime,
+    (request,limit,parent)=>withRequestDeadline(request,Math.min(timeout,limit),parent),{auth},
+    {current:{setAccount(id){state.account=id;}}},
+    user=>{state.user=user;events.push('owner:'+(user?.id??'none'));},
+    (user,sessionSignal)=>user?{...user,sessionSignal}:null,
+    error=>{state.error=error;},loading=>{state.loading=loading;},watchAuthPageCache,preview);
+  function fire(name,persisted=true){
+    page.dispatchEvent(Object.assign(new Event(name),{persisted}));
+  }
+  return {state,reads,retry,nodes,events,event,unmount,fire,control,document,
+    cycle(){fire('pagehide');fire('pageshow');},
+    async start(){reads[0].finish(login());await tick();return state.user.sessionSignal;}};
+}
+
+test('persisted return sees a missed logout and replaces the old owner before revealing the page',async t=>{
+  const f=mount(t),signal=await f.start();
+  f.fire('pagehide');
+  assert.ok(f.nodes.style.isConnected);
+  f.fire('pageshow');
+  assert.ok(f.nodes.dialog.open);
+  f.reads[1].finish(null);
+  await tick();
+  assert.deepEqual(f.state,{user:null,loading:false,error:false,account:null});
+  assert.ok(signal.aborted);
+  assert.deepEqual(f.events.slice(-4),['owner:none','unblock','remove:dialog','remove:style']);
+  f.event('INITIAL_SESSION',login());
+  assert.equal(f.state.user,null);
+});
+
+test('normal page events do not read again, same login preserves the race even with a refreshed token',async t=>{
+  const f=mount(t),signal=await f.start(),key=raceSessionKey(f.state.user);
+  f.fire('pagehide',false);
+  f.fire('pageshow',false);
+  assert.equal(f.reads.length,1);
+  assert.equal(f.nodes.style.isConnected,false);
+  assert.equal(f.document.activeElement,f.control);
+  f.cycle();
+  assert.equal(f.state.loading,false);
+  f.reads[1].finish(login('a',1,2));
+  await tick();
+  assert.equal(f.state.user.sessionSignal,signal);
+  assert.equal(raceSessionKey(f.state.user),key);
+  assert.equal(signal.aborted,false);
+  assert.equal(f.nodes.style.isConnected,false);
+  assert.equal(f.document.activeElement,f.control);
+  f.cycle();
+  f.reads[2].finish(login('a',2));
+  await tick();
+  assert.ok(signal.aborted);
+  assert.notEqual(raceSessionKey(f.state.user),key);
+});
+
+test('only the isolated street build accepts its owner-only session after a cache return',async t=>{
+  const f=mount(t,15000,true);
+  f.reads[0].finish({user:{id:'preview'}});
+  await tick();
+  f.cycle();
+  f.reads[1].finish({user:{id:'preview'}});
+  await tick();
+  assert.equal(f.state.user.id,'preview');
+  assert.equal(f.state.error,false);
+  assert.equal(f.state.user.sessionSignal,undefined);
+});
+
+test('a page-cache read supersedes initial work and is itself superseded by a second restore or Auth event',async t=>{
+  const f=mount(t);
+  f.cycle();
+  f.cycle();
+  assert.equal(f.reads.length,3);
+  f.reads[0].finish(login());
+  f.reads[1].fail();
+  await tick();
+  assert.ok(f.nodes.dialog.open);
+  assert.equal(f.state.user,null);
+  f.reads[2].finish(login('b'));
+  await tick();
+  const signal=f.state.user.sessionSignal;
+  f.cycle();
+  f.event('SIGNED_OUT',null);
+  f.reads[3].finish(login('b'));
+  await tick();
+  assert.equal(f.state.user,null);
+  assert.ok(signal.aborted);
+  f.cycle();
+  f.event('SIGNED_IN',login('c'));
+  f.reads[4].fail();
+  await tick();
+  assert.equal(f.state.account,'c');
+  assert.equal(f.state.error,false);
+  assert.equal(f.nodes.style.isConnected,false);
+});
+
+test('failed, expired and malformed restores drop the local account and provide a bounded retry',async t=>{
+  const f=mount(t,30),signal=await f.start();
+  for(const response of ['fail',{...login(),expires_at:1},{...login(),access_token:'broken'},'timeout']){
+    f.cycle();
+    const read=f.reads.at(-1);
+    if(response==='timeout')await new Promise(resolve=>setTimeout(resolve,50));
+    else if(response==='fail')read.fail();
+    else read.finish(response);
+    await tick();
+    assert.ok(signal.aborted);
+    assert.equal(f.state.user,null);
+    assert.equal(f.state.error,true);
+    assert.equal(f.state.account,null);
+    assert.equal(f.nodes.dialog.open,false);
+    assert.equal(typeof f.retry.current,'function');
+  }
+  f.reads.at(-1).finish(login());
+  await tick();
+  assert.equal(f.state.user,null);
+  f.retry.current();
+  f.reads.at(-1).finish(login('b'));
+  await tick();
+  assert.equal(f.state.user.id,'b');
+  assert.equal(f.state.error,false);
+});
+
+test('unmount while checking removes both listeners and blocks late user restoration',async t=>{
+  const f=mount(t),signal=await f.start();
+  f.cycle();
+  f.unmount();
+  f.cycle();
+  f.reads[1].finish(login('b'));
+  await tick();
+  assert.equal(f.reads.length,2);
+  assert.equal(f.nodes.style.isConnected,false);
+  assert.equal(f.nodes.dialog.open,false);
+  assert.ok(signal.aborted);
+  assert.equal(f.state.account,null);
+});

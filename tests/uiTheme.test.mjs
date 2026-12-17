@@ -67,7 +67,7 @@ test('GPS lab separates opt-in walking sensors from synthetic race simulations',
   assert.match(source, /Zwei klar getrennte Testbereiche/);
   assert.match(source, /Sprint-Szenarien darunter verwenden ausschließlich künstliche Daten/);
   assert.match(source, /REAL DATA LAB/);
-  assert.match(source, /<WalkingLab\s*\/>/);
+  assert.match(source, /<WalkingLab walkingCalibration=\{walkingCalibration\}\s*\/>/);
   assert.match(source, /watchPosition\s*\(/);
   assert.match(source, /clearWatch\s*\(/);
   assert.match(source, /requestPermission\s*\(/);

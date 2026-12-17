@@ -78,7 +78,7 @@ test('both race routes defer their modules, preserve account keys and share the 
 
 test('diagnostic and calibration routes load on demand without changing their route contracts', () => {
   const expected = [
-    ['/gps-lab', 'GpsLabScreen', false],
+    ['/gps-lab', 'GpsLabScreen', true],
     ['/gps-field-test', 'GpsFieldTestScreen', false],
     ['/calibration', 'StrideCalibrationScreen', true],
     ['/fusion-lab', 'FusionLabScreen', false],
@@ -92,9 +92,12 @@ test('diagnostic and calibration routes load on demand without changing their ro
     const route = routes.find(r => r.get('path') === path);
     assert.ok(route, path);
     const props = !accountKey ? "" : " key={raceSessionKey(auth.user)} " +
-      (path === '/sprint-lab' ? "userId={auth.user?.id}" : "auth={auth}");
+      (path === '/gps-lab' ? 'walkingCalibration={auth.user?.walkingCalibration}' :
+        path === '/sprint-lab' ? 'userId={auth.user?.id}' : 'auth={auth}');
     assert.equal(route.get('element'), "{<" + screen + props + " />}");
   }
+  const lab=readFileSync(new URL('../src/screens/GpsLabScreen.tsx',import.meta.url),'utf8');
+  assert.doesNotMatch(lab,/useSupabaseUser/);
   assert.match(source, /isNativeAuthRuntime\(\) && <Route path="\/native-sensors"/);
   for (const screen of ['HomeScreen', 'DashboardScreen', 'LegalScreen']) {
     assert.ok(source.includes("import " + screen + " from"), screen);

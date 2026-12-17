@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback, useRef } from 'react';
 import { accountRow } from '../lib/accountRow';
 import { accountAuthTransport, supabase } from '../lib/supabaseClient';
 import { createAuthSnapshotGuard, shareSessionRead } from '../lib/authSnapshotGuard';
+import { watchAuthPageCache } from '../lib/authPageCache';
 import { createAuthSessionLifetime } from '../lib/authSessionLifetime';
 import { withRequestDeadline } from '../lib/requestDeadline';
 import { createAccountMutationGuard, confirmMutationIdentity } from '../lib/accountMutationGuard';
@@ -10,6 +11,9 @@ import {
 } from '../lib/accountProfile';
 import { authCallbackUrl, emailLoginOptions, isNativeAuthRuntime, type SocialProvider } from '../lib/authRedirect';
 import { getWalkingCalibration, type WalkingCalibration } from '../lib/strideCalibration';
+
+// Only vite.street.ts substitutes a local owner read without JWT fields.
+const streetPreview = import.meta.env?.MODE === 'street';
 
 export type AuthUser = {
   id: string;
@@ -52,18 +56,36 @@ export function useSupabaseUser() {
   useEffect(() => {
     const guard = createAuthSnapshotGuard();
     const sessionLifetime = createAuthSessionLifetime();
-    const initialRevision = guard.capture();
-    const initialController = new AbortController();
-    const readSession = shareSessionRead(() => supabase.auth.getSession());
+    let initialController = new AbortController();
+    let readSession = shareSessionRead(() => supabase.auth.getSession());
+    const retire = () => {
+      guard.invalidate();
+      retry.current = undefined;
+      initialController.abort();
+    };
+    const cache = typeof window === 'undefined' ? undefined : watchAuthPageCache(retire, () => {
+      retire();
+      // Never join a pending SDK read from before the page was cached.
+      initialController = new AbortController();
+      readSession = shareSessionRead(() => supabase.auth.getSession());
+      void init();
+    });
+    const commit = cache?.commit ?? (update => update());
     const init = async () => {
+      const initialRevision = guard.capture();
       try {
         // Bound the caller only: the SDK may continue recovering its session.
         const { data, error } = await withRequestDeadline(readSession, 15000, initialController.signal);
         if (!guard.isCurrent(initialRevision)) return;
         if (error) throw error;
-        mutationGuard.current.setAccount(data.session?.user.id ?? null);
-        setUser(toAuthUser(data.session?.user, sessionLifetime.update(data.session)));
-        setLoadError(false);
+        const signal = sessionLifetime.update(data.session);
+        if (initialRevision && !streetPreview && data.session && (!signal || !Number.isFinite(data.session.expires_at) ||
+            data.session.expires_at * 1000 <= Date.now())) throw Error('Session unavailable');
+        commit(() => {
+          mutationGuard.current.setAccount(data.session?.user.id ?? null);
+          setUser(toAuthUser(data.session?.user, signal));
+          setLoadError(false);
+        });
       } catch {
         if (!guard.isCurrent(initialRevision)) return;
         mutationGuard.current.setAccount(null);
@@ -72,10 +94,13 @@ export function useSupabaseUser() {
           retry.current = undefined;
           setLoading(true);
           setLoadError(false);
+          if (initialRevision) readSession = shareSessionRead(() => supabase.auth.getSession());
           void init();
         };
-        setLoadError(true);
-        setUser(null);
+        commit(() => {
+          setLoadError(true);
+          setUser(null);
+        });
       } finally {
         if (guard.isCurrent(initialRevision)) setLoading(false);
       }
@@ -86,14 +111,17 @@ export function useSupabaseUser() {
       if (!guard.acceptEvent(event, Boolean(session))) return;
       retry.current = undefined;
       initialController.abort();
-      mutationGuard.current.setAccount(session?.user.id ?? null);
-      setUser(toAuthUser(session?.user, sessionLifetime.update(session)));
-      setLoading(false);
-      setLoadError(false);
+      commit(() => {
+        mutationGuard.current.setAccount(session?.user.id ?? null);
+        setUser(toAuthUser(session?.user, sessionLifetime.update(session)));
+        setLoading(false);
+        setLoadError(false);
+      });
     });
 
     return () => {
       retry.current = undefined;
+      cache?.close();
       guard.close();
       sessionLifetime.close();
       mutationGuard.current.setAccount(null);

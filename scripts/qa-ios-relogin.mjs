@@ -239,7 +239,59 @@ async function checkTimes(page){
   assert.match(await page.locator('.st-last a').nth(1).textContent(),/Archiv.*75 m/)
 }
 
-async function checkPause({browser,root,pausedVault,key,proof,origin,serve,account,rejected}){
+// Simulate a WebView whose cached document missed a sign-out. Hold only
+// the synthetic vault read, never the network or a real Keychain item.
+async function checkCachedProfile(page,vault,key,out){
+  const member=page.locator('[data-profile=member]')
+  for(const signedOut of [false,true]){
+    await member.waitFor()
+    const prior=await member.elementHandle()
+    await page.evaluate(()=>{
+      const bridge=window.Capacitor
+      const call=bridge.nativePromise
+      const hold=new Promise(resolve=>{window.qaReleaseVault=resolve})
+      window.qaVaultPending=false
+      bridge.nativePromise=async(plugin,method,options)=>{
+        if(plugin==='RunnitSessionVault'&&method==='readSession'){
+          bridge.nativePromise=call
+          window.qaVaultPending=true
+          await hold
+        }
+        return call(plugin,method,options)
+      }
+      window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}))
+    })
+    assert.equal(await page.locator('#root').evaluate(node=>getComputedStyle(node).opacity),'0')
+    if(signedOut)assert.ok(vault.delete(key))
+    await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})))
+    try{
+      await page.waitForFunction(()=>window.qaVaultPending)
+      const shield=page.getByRole('dialog',{name:'Anmeldung prüfen'})
+      await shield.waitFor()
+      assert.ok(await shield.evaluate(node=>node.matches(':modal')))
+      await page.keyboard.press('Escape')
+      assert.equal(await page.locator('#root').evaluate(node=>getComputedStyle(node).opacity),'0')
+      assert.ok(await shield.isVisible())
+      if(signedOut)await page.screenshot({path:resolve(out,'account-session-check.png'),animations:'disabled'})
+    }finally{
+      await page.evaluate(()=>window.qaReleaseVault())
+    }
+    await page.waitForFunction(()=>getComputedStyle(document.getElementById('root')).opacity==='1')
+    if(signedOut){
+      assert.equal(await member.count(),0)
+      assert.equal(await page.locator('.st-last').count(),0)
+      assert.doesNotMatch(await page.locator('#root').innerText(),/AeroPilot|12,34 s|8,12 s/)
+      assert.ok(!vault.has(key))
+    }else{
+      assert.ok(await prior.evaluate(node=>node.isConnected))
+      await checkTimes(page)
+    }
+    await prior.dispose()
+  }
+  console.log('Cached profile retained for the same login and cleared after missed sign-out')
+}
+
+async function checkPause({browser,root,out,pausedVault,key,proof,origin,serve,account,rejected}){
   const vault=new Map(pausedVault),failures=[]
   const ctx=await browser.newContext({serviceWorkers:'block'})
   try{
@@ -271,6 +323,10 @@ async function checkPause({browser,root,pausedVault,key,proof,origin,serve,accou
       assert.equal(page.url(),origin+'/profile')
       assert.ok(await page.evaluate(k=>localStorage.getItem(k)===null&&sessionStorage.getItem(k)===null,key))
       assert.ok(vault.get(proof)===pausedVault.get(proof))
+      if(start===1&&!rejected){
+        await checkCachedProfile(page,vault,key,out)
+        assert.ok(vault.get(proof)===pausedVault.get(proof))
+      }
       await page.close()
     }
   }finally{await ctx.close()}
@@ -287,7 +343,7 @@ export async function checkRelogin({ctx,root,out,vault,pausedVault,key,proof,ori
   const legacy=vault.get(proof)
   assert.ok(pausedVault.get(key)===original && pausedVault.get(proof)===legacy)
   for(const rejected of [false,true]){
-    await checkPause({browser:ctx.browser(),root,pausedVault,key,proof,origin,serve,
+    await checkPause({browser:ctx.browser(),root,out,pausedVault,key,proof,origin,serve,
       account:account.afterPause(rejected),rejected})
   }
   const failures=[]

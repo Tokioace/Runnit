@@ -1582,3 +1582,9 @@ Lokal bestanden 2.661 Tests in 416 Dateien, 67 iOS-Projektprüfungen, 52 Python-
 ## V411
 
 Beide Creator-Aufnahmen aus [V410](https://github.com/Tokioace/Runnit/actions/runs/50179445635) zeigten die neuen Körper. Die 60-m-Probe stoppte beim Gast in der Lobby an der Zahl fehlgeschlagener Zeitabfragen. Das Replay war noch nicht geprüft. Vor der Navigation nun auf die sichtbaren 3D-Katalogbilder warten und die Abfragezahlen bei einem Fehler ausgeben. Die Anforderungen an Warnung und Zeitsynchronisation bleiben bestehen. Die Stadionprobe wählt die erwarteten High-Tops ausdrücklich.
+
+## V413
+
+Im regulären Einstieg die Wiederherstellung aus dem Seiten-Cache mit zwei synthetischen Kontozuständen prüfen. Die Probe im 951-Upgrade hält die Antwort von `RunnitSessionVault` an. Beim Wechsel in den Cache deckt die App den Inhalt ab. Bei der Rückkehr bleibt ein modaler Hinweis bis zur Klärung sichtbar. Escape darf ihn nicht schließen. Bei identischer Anmeldung soll dieselbe Profilansicht bestehen bleiben. Fehlt die Sitzung ohne vorheriges Abmeldeereignis, müssen privates Profil, Archivzeiten und Name verschwinden. Der zweite simulierte Speichereintrag muss unverändert bleiben.
+
+Die Browserprobe löst die beiden Seitenereignisse ausdrücklich aus. Eine tatsächliche Wiederherstellung durch Safari oder WKWebView samt echter Keychain muss weiterhin auf dem Gerät geprüft werden. Dasselbe gilt für den Wechsel zu einem anderen Konto und die Rückkehr aus einer gesperrten Bildschirmanzeige. Nur synthetische Belege archivieren.

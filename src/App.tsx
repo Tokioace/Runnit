@@ -361,7 +361,7 @@ export default function App() {
               sessionSignal={auth.user.sessionSignal} signOut={auth.signOut}/> : <GuestProfile/>}
             <Nav userId={auth.user?.id} account/>
           </> : <ProfileScreen key={raceSessionKey(auth.user)} auth={auth} />} />
-          <Route path="/gps-lab" element={<GpsLabScreen />} />
+          <Route path="/gps-lab" element={<GpsLabScreen key={raceSessionKey(auth.user)} walkingCalibration={auth.user?.walkingCalibration} />} />
           <Route path="/gps-field-test" element={<GpsFieldTestScreen />} />
           {isNativeAuthRuntime() && <Route path="/native-sensors" element={<NativeSensorScreen />} />}
           <Route path="/calibration" element={<StrideCalibrationScreen key={raceSessionKey(auth.user)} auth={auth} />} />

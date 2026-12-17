@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V412 · Prüfung des signierten Exports · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V413 · Privates Profil nach der Rückkehr zur App · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V412
+## Aktueller Prüfstand V413
+
+Die [erneute Sitzungsprüfung](street-qa.md#v413) schützt gespeicherte Profilbilder und Zeiten, wenn eine Seite im Cache die Abmeldung verpasst. Laufende Prüfungen aus der vorherigen Ansicht dürfen die Identität nicht wiederherstellen. Das GPS-Labor bezieht seine Gehkalibrierung direkt aus der zentralen Sitzung und verwirft den lokalen Bericht beim Kontowechsel.
+
+[V412](https://github.com/Tokioace/Runnit/commit/1acdbeb224c2e71855ef421b9265b85727476890) bestand 71 iOS-Projektprüfungen, 52 Python-Tests und 2.661 lokale Tests. [iOS 1.1 (1193)](https://github.com/Tokioace/Runnit/actions/runs/50183073827) wurde vorbereitet. Ein signierter Build wurde nicht ausgelöst.
+
+## V412
 
 Der [Signaturabgleich](ios-native-preview.md#v412--signatur-des-testflight-exports) gilt auch für das neue IPA vor dem Upload. Die schreibgeschützte Katalogprüfung von RUNNIT-BETA am 17. Dezember fand weiterhin weder `runnit_sprint_capability()` noch `duel_replay`. Keine Änderung am Server.
 

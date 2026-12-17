@@ -5,6 +5,9 @@ export function createAuthSnapshotGuard() {
   let revision = 0;
   return {
     capture: () => revision,
+    // No result or INITIAL_SESSION from before a page-cache transition
+    // may re-establish the login once the document has resumed.
+    invalidate: () => { revision += 1; },
     isCurrent: (captured: number) => active && captured === revision,
     acceptEvent: (event: string, hasSession: boolean) => {
       if (!active) return false;
