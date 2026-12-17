@@ -34,12 +34,13 @@ for(const [id,name] of ['zak','zoe'].entries()){
   const weights=teamWeights(vertices,id)
   const view=new DataView(vertices.buffer,vertices.byteOffset,vertices.length)
   const xyz=i=>view.getInt16(i,true)/14500
-  const hands=[[],[]],soles=[[],[]],knee=[],chest=[],shorts=[]
+  const innerThighs=[[],[]],hands=[[],[]],soles=[[],[]],knee=[],chest=[],shorts=[]
   for(let i=0,k=0;i<vertices.length;i+=14,k+=3){
     const x=xyz(i),y=xyz(i+2),z=xyz(i+4),side=Number(x>0)
     const point=[x,y,z,8*weights[k],8*weights[k+1],weights[k+2]/255]
     if(vertices[i+12]===2&&Math.abs(x)<.025&&y>1.17&&y<1.24&&z>.04)chest.push(point)
     if(vertices[i+12]===2&&y>.7&&y<.84&&z<-.07)shorts.push(point)
+    if(vertices[i+12]===1&&y>.39&&y<.72&&Math.abs(x)<.095)innerThighs[side].push(point)
     if(vertices[i+12]===3&&y<.098)soles[side].push(point)
     if(weights[k]===7||weights[k]===12)hands[side].push(point)
     if(weights[k]===8&&weights[k+1]===9)knee.push(point)
@@ -80,11 +81,11 @@ for(const [id,name] of ['zak','zoe'].entries()){
     const palette=new Float32Array(104)
     // Mirror the replay shader at the actual contact vertices. The hands
     // are single-bone here, with fingers gradually curling into the palm.
-    function curled([x,y,z,i,j,t],m){
+    function curled([x,y,z,i,j,t],grip){
       const side=Math.sign(x)
       const kx=side*(id?.251:.296),ky=id?.754:.765
       const u=Math.min(1,Math.max(0,(ky-y+.018)/.08))
-      const bend=side*.73*Math.min(1,m/.63)*u*u*(3-2*u)
+      const bend=side*grip*u*u*(3-2*u)
       const c=Math.cos(bend),s=Math.sin(bend)
       return [kx+c*(x-kx)+s*(y-ky),ky-s*(x-kx)+c*(y-ky),z,i,j,t]
     }
@@ -98,12 +99,62 @@ for(const [id,name] of ['zak','zoe'].entries()){
         const m=mm/1000
         const frame=teamStride(id,m,100,palette)
         const contact={}
-        const height=project([curled(tip.point,m)],palette,frame.center,contact)
+        const height=project([curled(tip.point,frame.grip)],palette,frame.center,contact)
         assert.ok(height>-.001,'hand below surface at '+m)
         if(height<=.001)assert.ok(Math.abs(contact.z+m-tip.z)<.002,'finger slip at '+m)
         path.push(height)
       }
       assert.ok(path[25]>.003&&path[100]>.03,'hand release')
+    }
+  })
+
+  test(name+' clears the inner thighs as the rear knee comes through',()=>{
+    const palette=new Float32Array(104)
+    for(const points of innerThighs)assert.ok(points.length)
+    // A separating plane for the inner thigh surfaces during the crossover.
+    for(let mm=320;mm<=485;mm+=4){
+      const {center}=teamStride(id,mm/1000,100,palette)
+      const edges=innerThighs.map((points,side)=>{
+        let edge=Infinity
+        for(const point of points){
+          const contact={}
+          project([point],palette,center,contact)
+          edge=Math.min(edge,side?contact.x:-contact.x)
+        }
+        return edge
+      })
+      assert.ok(edges[0]+edges[1]>.002,'thigh clearance at '+mm)
+    }
+  })
+
+  test(name+' transfers support without a jump in shoulder speed',()=>{
+    const palette=new Float32Array(104)
+    const socket=id?[.176,1.286,-.007]:[.211,1.321,-.012]
+    for(const side of [-1,1]){
+      const joint=8*(side>0?6:11)
+      const point=[socket[0]*side,socket[1],socket[2],joint,joint,0]
+      let last=0,slope=0
+      for(let mm=340;mm<=550;mm++){
+        const {center}=teamStride(id,mm/1000,100,palette)
+        const y=project([point],palette,center)
+        if(mm>341)assert.ok(Math.abs(y-last-slope)<.000025,'shoulder at '+mm)
+        slope=y-last
+        last=y
+      }
+    }
+  })
+
+  test(name+' eases the fingers to rest at full grip',()=>{
+    const palette=new Float32Array(104)
+    let last=0,slope=0
+    for(let mm=0;mm<=650;mm++){
+      const {grip}=teamStride(id,mm/1000,100,palette)
+      if(mm<=420)assert.ok(Math.abs(grip-.73*(mm/1000)/.63)<1e-9)
+      if(mm>=630)assert.equal(grip,.73)
+      assert.ok(grip>=last)
+      if(mm>1)assert.ok(Math.abs(grip-last-slope)<.00003,'finger speed at '+mm)
+      slope=grip-last
+      last=grip
     }
   })
 
@@ -154,10 +205,11 @@ for(const [id,name] of ['zak','zoe'].entries()){
         for(const side of [0,1]){
           const contact={}
           const ground=project(soles[side],palette,center,contact)
-          if(!i)toes[side]=contact.z
+          if(!i)toes[side]=contact
           if(i<=(side?500:100)){
             assert.ok(Math.abs(ground)<.003,'missing support at '+m)
-            assert.ok(Math.abs(contact.z+m-toes[side])<.003,'slipping at '+m)
+            assert.ok(Math.abs(contact.x-toes[side].x)<.001,'lateral slip at '+m)
+            assert.ok(Math.abs(contact.z+m-toes[side].z)<.003,'slipping at '+m)
           }
           if(!side&&i===300)assert.ok(ground>.025)
         }

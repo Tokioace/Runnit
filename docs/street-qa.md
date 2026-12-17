@@ -1101,3 +1101,9 @@ In der Browserprobe zuerst 100 m solo mit synthetischen Sensorwerten absolvieren
 ## V349 · Bestzeit beim Ghost-Lauf
 
 Im Anschluss an die Starttests aus V348 den lokalen 100-m-Ghost mit einer schnelleren simulierten Spur schlagen. Während des Countdowns ersetzt ein zweiter Tab den Ghost. Die Zeit während des Laufs muss zur ursprünglich angezeigten Spur gehören. Vor dem Zieleinlauf stellt der zweite Tab die ursprüngliche Spur wieder her. Der Test prüft beide Zeiten im Ergebnis nach dem Speichern und die neue Bestzeit bei „Nochmal“, im Sprintmenü und im Replay. Das simulierte Konto akzeptiert nur zwei unterschiedliche, vollständige Messzusammenfassungen und keine GPS-Spur.
+
+## V350 · Zielbild und Jubel
+
+[Aufnahme aus V349](review/v349-ghost.webp). Im 100-m-Test blieb der Gegner mit 12,45 s im Ergebnis erhalten. Bei „Nochmal“, im Sprintmenü und im neuen Replay galt die Bestzeit von 11,01 s. Das bildschirmfüllende Konfetti überdeckte Teile der Wertung und der Tasten.
+
+Bei einem Rennen im regulären Zielbild sitzt die Feier jetzt im Foto hinter der Wertung. Das eigenständige Finale und die Reaktionsübung behalten ihre bisherigen Flächen. Die Browserprobe prüft die Grenzen des Canvas, die Zeichenreihenfolge, die Wiederholung per Jubeltaste, sichtbare Pixeldaten und das Abschalten bei reduzierter Bewegung. Die Aufnahme entsteht nach dem Einblenden des Ergebnisses.

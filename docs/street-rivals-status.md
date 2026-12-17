@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V349 · Antritt im Sprint-Replay · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V350 · Tiefstart und Zielbild · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V349
+## Aktueller Prüfstand V350
+
+[Standfläche beim Tiefstart](street-studio.md#v350--standfläche-beim-tiefstart). Die Schuhe halten beim Antritt die Spur. Zak führt sein hinteres Knie am Standbein vorbei. [Zielbild und Jubel](street-qa.md#v350--zielbild-und-jubel). 2.391 lokale Tests in 394 Dateien, 46 iOS-Projektprüfungen, zehn paketierte API-Tests im Prozess, TypeScript und beide Web-Builds bestanden. Im Browser das Foto beim Jubel und die Zeiten im Ergebnis kontrollieren. Kontakte mit dem Trikot bei starker Hüftbeugung, Geräteprüfung und signierte Freigabe bleiben offen.
+
+### V349
+
+Alle sechs GitHub-Prüfungen bei `297c602a` einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/50003567689) bestanden. [Erster Schritt und Ergebnis](review/v349-ghost.webp). Der gespeicherte Gegner blieb bis zur Auswertung erhalten. Das nächste Replay endete bei der neuen Bestzeit.
 
 [Gleichmäßiger Antritt](street-studio.md#v349--gleichmäßiger-antritt-im-sprint-replay). Beide Modelle durchlaufen die ersten geeigneten Messpunkte mit stetiger Bewegung. Die Änderung wirkt ausschließlich auf die Darstellung im Replay. 2.385 lokale Tests in 394 Dateien, 46 iOS-Projektprüfungen, zehn paketierte API-Tests im Prozess, TypeScript und beide Web-Builds bestanden. Als Nächstes [Bestzeit im Ghost-Lauf](street-qa.md#v349--bestzeit-beim-ghost-lauf) in Chromium prüfen. Reale Startmessung und signierte Freigabe bleiben offen.
 

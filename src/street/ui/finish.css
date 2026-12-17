@@ -8,7 +8,7 @@
   background:#012345; border:1px solid #caf3ff; box-shadow:var(--aero-rim); overflow:hidden; isolation:isolate;
 }
 .dark .st-result header::before {
-  content:""; position:absolute; inset:0; z-index:-1;
+  content:""; position:absolute; inset:0; z-index:-2;
   background:linear-gradient(156deg,#003d7991,transparent 28%),linear-gradient(transparent 62%,#022349af 80%,#031734),
     var(--finish) center 36% / cover;
 }
@@ -322,6 +322,10 @@
 }
 /* A replayable celebration sits inside the photo, above the verdict.
    It never covers the race controls or blocks leaving a result. */
+.dark .st-result header>.sr-confetti {
+  position:absolute;z-index:-1;
+  mask-image:linear-gradient(to bottom,#000 36%,transparent 68%);
+}
 .dark .st-result header>.sr-roar {
   position:absolute;right:6px;top:5px;padding:4px 10px;z-index:2
 }
@@ -337,7 +341,7 @@
 }
 @media (prefers-reduced-motion:no-preference) {
  .st-result[data-podium] header::after {
-   content:"";position:absolute;inset:0;pointer-events:none;
+   content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;
    background:linear-gradient(108deg,transparent 30%,#fff5 49%,#bef9ff90 50%,transparent 57%);
    animation:st-glitter .74s .21s ease both
  }

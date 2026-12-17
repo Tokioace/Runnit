@@ -245,8 +245,17 @@ export function teamStride(id:0|1,meters:number,total:number,palette:Float32Arra
     // before the forward sweep, with no change to the planted sole.
     const flex=Math.max(0,shin-angleInCycle-12);
     const foot=angleInCycle+run*ease(67,95,shin)*flex*flex/(flex+8);
-    const thigh=hinge(hip,knee,pitch,thighRoll*free);
-    const calf=hinge(knee,ankle,shin,calfRoll*free);
+    // Keep the shoe in its starting lane until the toes leave the track.
+    // Counter the hip sway with both leg segments, then blend into swing.
+    const swingOut=near?ease(.53,.95,meters):ease(.115,.48,meters);
+    // Zak needs extra clearance as the rear thigh passes the planted leg.
+    const widen=id===0 && !near ? .16*ease(.115,.38,meters)*(1-ease(.455,.79,meters)) : 0;
+    const thighAngle=(thighRoll-s*.015*(1-swingOut))*free-widen;
+    const brace=swingOut<1
+      ? -Math.asin((root[0]+Math.hypot(...sub(knee,hip))*Math.sin(thighAngle))/Math.hypot(...sub(ankle,knee)))
+      : 0;
+    const thigh=hinge(hip,knee,pitch,thighAngle);
+    const calf=hinge(knee,ankle,shin,mix(brace,calfRoll*free,swingOut));
     const joint=add(start,rotate(thigh,sub(knee,hip)));
     const end=add(joint,rotate(calf,sub(ankle,knee)));
     set(j,thigh,hip,start);
@@ -257,15 +266,23 @@ export function teamStride(id:0|1,meters:number,total:number,palette:Float32Arra
     return {end,c,sn,y,s,arm,forearm,j};
   }
   const near=action(1,p.near,3),far=action(-1,p.far,8);
-  // Keep the arm release tied to the original support height. After
-  // toe-off, join the running arc before touchdown, matching both slope
-  // and curvature at each end of the blend.
-  const supportHeight=(id?.82:.84)*ease(.02,.39,meters);
   const ground=Math.max(-near.y,-far.y);
+  let supportHeight=id?.82:.84;
+  if(meters<.54){
+    // Follow the planted shoe into the launch. Round the maximum
+    // where shoe support and launch height meet, lifting by at most
+    // one quarter of the band without sinking below the ground.
+    const band=.0018;
+    const gap=Math.max(0,band-Math.abs(supportHeight-ground));
+    const rounded=Math.max(ground,supportHeight)+gap*gap/(4*band);
+    supportHeight=mix(ground,rounded,ease(.37,.39,meters));
+  }
+  // Keep arm release tied to support. After toe-off, join the running
+  // arc matching both slope and curvature at each end of the blend.
   const t=Math.max(0,Math.min(1,(meters-.54)/.54));
   const flight=mix(supportHeight,path,t*t*t*(10+t*(6*t-15)));
   const rise=Math.max(ground,flight);
-  const {support,armPitch}=drive<1?startHands(id,Math.max(ground,supportHeight)):{support:0,armPitch:0};
+  const {support,armPitch}=drive<1?startHands(id,supportHeight):{support:0,armPitch:0};
   const lean=mix(support,(p.tilt-5+launch*36+25*finish)*rad,ease(0,.665,meters));
   const trunk=mul(axis(1,twist),mul(axis(0,lean),axis(2,.037*Math.cos(phase*Math.PI*2)*free)));
   const track=(v:V)=>add(root,rotate(trunk,sub(v,hip)));
@@ -316,7 +333,12 @@ export function teamStride(id:0|1,meters:number,total:number,palette:Float32Arra
       height:(.07+.09*air)*point.scale,opacity:.94-.87*air};
   }
   const body=project(root[0],-.04);
-  return {yaw,height,distance,center:center-rise,lead,marks:laneMatrix(meters,lead,center,height,distance,c,s),shadows:[
+  // Match the original release until 42 cm, then ease the end
+  // of finger flexion to rest with no snap at full grip.
+  const curl=Math.min(1,meters/.63);
+  const u=Math.max(0,3*curl-2);
+  const grip=.73*(curl+u*u*(1-curl));
+  return {yaw,height,distance,grip,center:center-rise,lead,marks:laneMatrix(meters,lead,center,height,distance,c,s),shadows:[
     {...body,angle:0,width:1.13*body.scale,height:.186*body.scale,opacity:.56},foot(near),foot(far)
   ]};
 }

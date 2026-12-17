@@ -29,9 +29,9 @@ export function Celebration({kind,userId,sound,race=false,preview=false,repeatab
     const media=matchMedia('(prefers-reduced-motion: reduce)')
     const update=()=>animate(!media.matches)
     media.addEventListener('change',update)
-    // A native dialog has its own top layer. Outside it avoid transformed
-    // ancestors, which would otherwise clip fixed-position confetti.
-    mount(marker.current?.closest('dialog[open]')??document.body)
+    // Keep the finish celebration inside the photo. A standalone preview
+    // still needs its own dialog's top layer, or the page outside a dialog.
+    mount(marker.current?.closest('.st-result header, dialog[open]')??document.body)
     return ()=>media.removeEventListener('change',update)
   },[])
   const active=auto||replay>0

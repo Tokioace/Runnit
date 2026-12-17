@@ -427,7 +427,32 @@ async function inspectSavedTraining(page,runs,seed){
   const time=comparisonSeconds(best,ms)
   assert.equal(await result.locator('.st-verdict h2').textContent(),'Sieg!')
   assert.deepEqual(await result.locator('.st-split b').allTextContents(),[time(best),time(ms)])
+  // Keep the celebration behind the result and entirely inside the photo.
+  const confetti=result.locator('header > canvas.sr-confetti[data-event=win]')
+  await confetti.waitFor()
+  assert.ok(await confetti.evaluate(canvas=>{
+    const box=canvas.getBoundingClientRect()
+    const header=canvas.parentElement.getBoundingClientRect()
+    const style=getComputedStyle(canvas)
+    return box.width>0&&box.height>0&&box.left>=header.left&&box.right<=header.right&&
+      box.top>=header.top&&box.bottom<=header.bottom&&style.pointerEvents==='none'&&
+      style.maskImage!=='none'&&Number(style.zIndex)<0&&
+      Number(getComputedStyle(canvas.parentElement,'::before').zIndex)<Number(style.zIndex)
+  }))
+  // Wait for buffer release so the automatic burst cannot pass the repeat check.
+  await page.waitForFunction(()=>{
+    const canvas=document.querySelector('.st-result header > canvas.sr-confetti')
+    return canvas?.width===1&&canvas.height===1
+  })
+  await result.getByRole('button',{name:'Jubel wiederholen'}).tap()
+  await page.waitForFunction(()=>{
+    const canvas=document.querySelector('.st-result header > canvas.sr-confetti')
+    return canvas?.width>1 && canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data.some(v=>v)
+  })
+  await page.waitForTimeout(450)
   await captureGhost(page,'ghost-finish')
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await confetti.waitFor({state:'detached'})
   // Only the next race and its replay should target the new personal best.
   await result.getByRole('button',{name:/Nochmal/i}).tap()
   await reference.filter({hasText:seconds(best)}).waitFor()

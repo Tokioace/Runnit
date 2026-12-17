@@ -18,7 +18,7 @@ export async function openTeamReplay(canvas:HTMLCanvasElement,look:Look,id:0|1,s
     paint(meters:number,total:number,ready=1){
       const frame=teamStride(id,meters,total,palette,ready);
       gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-      gl.uniform1f(device.grip,.73*Math.min(1,meters/.63));
+      gl.uniform1f(device.grip,frame.grip);
       gl.uniform4fv(bones,palette);
       gl.uniform3f(camera,frame.yaw,frame.height,frame.distance);
       gl.uniform3f(target,frame.center,frame.lead,1);
