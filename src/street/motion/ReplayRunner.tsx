@@ -42,7 +42,7 @@ export default function ReplayRunner({model,canvas,poseVector,look,m,distance,re
     const node=canvas.current!
     const team=teamModel(look)
     const media=window.matchMedia('(prefers-reduced-motion: reduce)')
-    let generation=0
+    let generation=0,away=false
     let request:AbortController|undefined
     let scene:ReplayScene|undefined
     function retire(reveal=true){
@@ -74,9 +74,18 @@ export default function ReplayRunner({model,canvas,poseVector,look,m,distance,re
       contextLost.current=false
       void prepare()
     }
+    function leave(){
+      away=true
+      retire()
+    }
+    function resume(){
+      if(!away)return
+      away=false
+      void prepare()
+    }
     async function prepare(){
       retire()
-      if(contextLost.current||media.matches||document.hidden)return
+      if(away||contextLost.current||media.matches||document.hidden)return
       model.prepare(team!==undefined)
       const token=generation
       try{
@@ -118,12 +127,16 @@ export default function ReplayRunner({model,canvas,poseVector,look,m,distance,re
         model.prepare(false)
       }catch{if(token===generation)failed()}
     }
+    window.addEventListener('pagehide',leave)
+    window.addEventListener('pageshow',resume)
     media.addEventListener('change',prepare)
     document.addEventListener('visibilitychange',prepare)
     node.addEventListener('webglcontextlost',lost)
     node.addEventListener('webglcontextrestored',restored)
     void prepare()
     return ()=>{
+      window.removeEventListener('pagehide',leave)
+      window.removeEventListener('pageshow',resume)
       media.removeEventListener('change',prepare)
       document.removeEventListener('visibilitychange',prepare)
       node.removeEventListener('webglcontextlost',lost)

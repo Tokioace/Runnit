@@ -1079,3 +1079,13 @@ Der Offline-Lauf prüft jede TAP-Zusammenfassung einzeln. Der Testprozess schrei
 Der neue Test `tests/offlineSuite.test.mjs` führt eine isolierte Mini-Suite mit vollständigem, unvollständigem, übersprungenem und abgebrochenem Ergebnis aus. Nur der vollständige Durchlauf darf Erfolg melden. Das temporäre Verzeichnis muss jeweils leer zurückbleiben. Die Probe bestand auch bei einem übergeordneten Testprozess mit binärer Ausgabe.
 
 Die Überprüfung der 26 bei V345 offenen CodeQL-Kommentare umfasst außerdem eine feste Textsuche im Upgrade-Test, die Auswertung der Aufrufe an die Haptik-Bridge und die markierten Importe, Operatorabstände und Anweisungsenden. Die regulären Build-Ziele, das Messverfahren und die Freigaberegeln bleiben bestehen. Den Status der Kommentare am neuen GitHub-Stand getrennt vom Workflow-Ergebnis prüfen.
+
+## V347 · Ghost nach Neustart und App-Wechsel
+
+Der gepinnte Build 951 hält seine GPS- und IMU-Punkte im Arbeitsspeicher. Die Kontoübersicht enthält den archivierten 75-m-Abschluss ohne Streckenpunkte. Der Upgrade-Test prüft diesen Abschluss weiterhin separat. Erst der Kandidat speichert für das wiederhergestellte Testkonto einen synthetischen 60-m-Ghost mit fünf Punkten und 8,00 s. Bereits vorhandene Daten lassen die Probe abbrechen.
+
+Nach einem Neustart den Ghost über die sichtbare Taste im Sprintmenü öffnen. Bei 15 m alle Tempowechsel bis zum Vierteltempo durchlaufen. Auf 30 m springen, das Tempo bestätigen, auf Normaltempo wechseln und bei 60 m die Zielzeit prüfen. Nach dem Schließen muss die Taste den Fokus zurückerhalten. Vor und nach dem Besuch bleibt die Spur unverändert. Die Browserprobe beobachtet die Schlüssel unabhängig vom Simulatorcode.
+
+Ein zweiter Test verwendet das reguläre Konto mit dem aufgezeichneten synthetischen 100-m-Lauf. Bei Vierteltempo nach der Hälfte einen Seitenwechsel ohne Sichtbarkeitsmeldung nachstellen. Während der Unterbrechung darf kein aktives 3D-Bild verbleiben. Nach Rückkehr muss Zoe an der pausierten Zeit stehen. Ein im Hintergrund ersetzter oder gelöschter Ghost muss das veraltete Replay schließen, auch wenn kein Speicherereignis angekommen ist.
+
+Lokal sprang die Wiedergabe bei einem simulierten Seitenwechsel nach 16 Sekunden von 2,1 s ins Ziel. Jetzt bricht das Verlassen der Seite den laufenden Bildauftrag sofort ab. In der Wiederholung blieb die Uhr bei 2,1 s. Bei fünffachem Tempo zeigten Anzeige und Wiedergabeposition beide 2.540 ms. Vier zusätzliche Uhrentests schlugen am vorherigen Stand fehl. Die lokalen Animationstests und die Chromium-Ereignisse ersetzen keine Unterbrechung in WKWebView auf einem realen iPhone.

@@ -215,11 +215,15 @@ function useLocalGhost(userId:string|undefined,distance:Distance,scope:'street'|
     const changed=(e:StorageEvent)=>{
       if(e.key===null||e.key===key)refresh()
     }
+    // A frozen page can miss a storage event for a replaced or deleted run.
+    const restore=(e:PageTransitionEvent)=>{if(e.persisted)refresh()}
+    window.addEventListener('pageshow',restore)
     const stop=subscribeVisibleRefresh(refresh,window,document)
     session?.addEventListener('abort',refresh)
     window.addEventListener('storage',changed)
     return ()=>{
       stop()
+      window.removeEventListener('pageshow',restore)
       session?.removeEventListener('abort',refresh)
       window.removeEventListener('storage',changed)
     }

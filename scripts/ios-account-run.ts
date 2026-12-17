@@ -2,6 +2,7 @@
 import { isBundledIosLocation } from '../src/lib/authRedirect.ts';
 import { createNativeAuthStorage } from '../src/lib/nativeAuthStorage.ts';
 import { nativeHapticsAvailable } from '../src/lib/nativeHaptics.ts';
+import * as sprintGhost from '../src/lib/sprintGhost.ts';
 import { supabase } from '../src/lib/supabaseClient.ts';
 import {initialLook,switchModel,type Look} from '../src/street/motion/settings.ts';
 import { runPreviewSmoke, waitForEntry, checkDeniedLocation, verifyUpgrade951 } from '../src/lib/nativePreviewSmoke.ts';
@@ -100,6 +101,45 @@ async function until<T>(read:()=>T | null | false | undefined):Promise<T> {
     await wait(100);
   }
   throw failure();
+}
+
+// A new local training trace in the disposable candidate. The archived
+// 75 m finish and its original account are still supplied solely by 951.
+const training={timeMs:8000,points:[0,2300,4200,6100,8000].map((ms,i)=>({ms,m:i*15}))};
+const trainingKey=()=>sprintGhost.ghostKey(accountId,60,'account');
+function requireTraining(){
+  if(localStorage.getItem(trainingKey())!==JSON.stringify(training))throw failure();
+}
+
+async function inspectTrainingReplay(){
+  requireTraining();
+  const launch=()=>ready('.sr-race-setup button[aria-label="Ghost-Replay ansehen"]');
+  (await until(launch)).click();
+  const modal='dialog[open][aria-label="Ghost-Replay"]';
+  const button=(name:string)=>ready(modal+' button[aria-label="'+name+'"]');
+  const value=(name:string)=>document.querySelector<HTMLInputElement>(modal+' input[aria-label="'+name+'"]')?.valueAsNumber;
+  const position=(index:number,pace:string)=>until(()=>{
+    const speed=button('Wiedergabetempo');
+    const {m,ms}=training.points[index];
+    return speed?.textContent===pace && button('Replay starten') &&
+      value('Zeit im Replay')===ms && value('Streckenposition im Replay')===m ? speed : null;
+  });
+  const jump=async(index:number)=>{
+    (await until(()=>ready(modal+' .st-cuts button:nth-child('+(index+1)+')'))).click();
+  };
+  await position(0,'1×');
+  await jump(1);
+  for(const pace of ['1×','2×','5×','0,5×'])(await position(1,pace)).click();
+  await position(1,'0,25×');
+  await jump(2);
+  (await position(2,'0,25×')).click();
+  await position(2,'1×');
+  await jump(4);
+  await position(4,'1×');
+  (await until(()=>button('Replay schließen'))).click();
+  await until(()=>!document.querySelector(modal) && launch()?.matches(':focus'));
+  requireTraining();
+  assertOfflineAccount();
 }
 
 export async function startAccountSmoke():Promise<void>{
@@ -263,6 +303,10 @@ export async function startAccountSmoke():Promise<void>{
     (await until(()=>ready('.st-sign a[href="/home"]'))).click();
     await authenticatedHome();
     await until(()=>wearing('portrait',art));
+    // Fail closed even for a malformed pre-existing record.
+    if(localStorage.getItem(trainingKey())!==null ||
+       !sprintGhost.keepSprintGhost(accountId,60,training,'account'))throw failure();
+    requireTraining();
     return marker('account-verify');
   }
   // A separate process must already have the same outfit and render it
@@ -283,6 +327,7 @@ export async function startAccountSmoke():Promise<void>{
   if(picks.map(b=>b.textContent).join(',')!=='50 m,60 m,100 m' ||
      picks[1].getAttribute('aria-pressed')!=='true')throw failure();
   await marker('account-sprint');
+  await inspectTrainingReplay();
   (await until(()=>ready('.sr-race-tabs a[href="/routes"]'))).click();
   await marker('account-routes');
   (await until(()=>ready('.aero-dock a[href="/leaderboard"]'))).click();

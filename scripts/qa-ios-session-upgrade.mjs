@@ -17,6 +17,8 @@ for(const build of [before,after]){
 }
 const key='sb-runnit-preview-auth-token'
 const proof='sb-runnit-upgrade951-auth-token'
+const ghostKey='runnit:account:sprint:v1:00000000-0000-4000-8000-000000000953:60'
+let savedGhost
 const smoke='sb-runnit-preview-smoke-auth-token'
 const vault=new Map()
 const origin='http://localhost'
@@ -183,7 +185,25 @@ try{
           assert.equal(await page.locator('.sr-distances [aria-pressed=true]').getAttribute('aria-label'),
             label==='home'?'100 Meter':'60 Meter')
         }
+        // No replay in the legacy installation. Only the first candidate
+        // launch after the upgrade creates this synthetic training ghost.
+        if(label==='legacy'||label==='home'){
+          assert.equal(await page.evaluate(k=>localStorage.getItem(k),ghostKey),null)
+        }
+        if(label==='account-verify'){
+          savedGhost=await page.evaluate(k=>localStorage.getItem(k),ghostKey)
+          const trace=JSON.parse(savedGhost)
+          assert.deepEqual(Object.keys(trace).sort(),['points','timeMs'])
+          assert.equal(trace.timeMs,8000)
+          assert.deepEqual(trace.points.map(p=>[p.m,p.ms]),[[0,0],[15,2300],[30,4200],[45,6100],[60,8000]])
+          assert.ok(trace.points.every(p=>Object.keys(p).sort().join(',')==='m,ms'))
+        }
+        if(label==='account-sprint'||label==='account-routes'){
+          assert.ok(savedGhost)
+          assert.equal(await page.evaluate(k=>localStorage.getItem(k),ghostKey),savedGhost)
+        }
         if(label==='account-sprint'){
+          assert.ok(await page.getByRole('button',{name:'Ghost-Replay ansehen',exact:true}).isVisible())
           assert.equal(await page.locator('.sr-races').evaluate(el=>getComputedStyle(el).paddingTop),'62px')
           const button=await page.getByRole('button',{name:'In der Nähe suchen'}).boundingBox()
           const dock=await page.locator('.aero-base').boundingBox()

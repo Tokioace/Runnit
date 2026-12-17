@@ -73,10 +73,14 @@ export function watchReplay({model,position,playing,duration,rate,expanded,seek,
   if(!playing&&position.current>=0)return
   let frame:number|undefined,last=0,next=0
   let start=performance.now(),initial=position.current
+  let retired=false,published=initial
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)')
   const interval=1000/60
   let waiting=playing&&initial<0&&expanded()&&model?.loading()?model.waitUntil(start):0
   function render(now:number){
+    if(retired)return
+    frame=undefined
+    if(document.hidden)return pause()
     if(waiting){
       if(model?.loading()&&now<waiting){
         frame=requestAnimationFrame(render)
@@ -99,13 +103,14 @@ export function watchReplay({model,position,playing,duration,rate,expanded,seek,
     // Allow a quarter of the 60 Hz interval for timestamp jitter. That
     // is half a 120 Hz tick. Keep the target on the original timeline.
     if(crossed||position.current===duration||(smooth?now+interval/4>=next:now-last>=30)){
-      seek(position.current)
+      published=position.current
+      seek(published)
       last=now
       // After a stall, skip missed frames instead of queuing.
       next=!crossed&&smooth&&next&&now-next<interval?next+interval:now+interval
     }
     if(position.current<duration)frame=requestAnimationFrame(render)
-    else stop(true)
+    else {retire();stop(true)}
   }
   // The supporting pose disappears on failure or reduced motion. Drop
   // only the remaining lead-in, even while paused. Rebase the next
@@ -114,7 +119,7 @@ export function watchReplay({model,position,playing,duration,rate,expanded,seek,
     if(position.current>=0||(!reduced.matches&&!model?.unavailable))return
     waiting=0
     start=performance.now()
-    initial=position.current=0
+    published=initial=position.current=0
     seek(0)
   }
   if(initial<0){
@@ -122,15 +127,28 @@ export function watchReplay({model,position,playing,duration,rate,expanded,seek,
     reduced.addEventListener('change',skipLeadIn)
     skipLeadIn()
   }
-  const hide=()=>{if(document.hidden)stop(false)}
-  if(playing){
-    frame=requestAnimationFrame(render)
-    document.addEventListener('visibilitychange',hide)
+  // A page may enter the back-forward cache before React gets another
+  // turn. Retire synchronously, including any already dispatched callback.
+  function pause(){
+    if(retired)return
+    retire()
+    if(published!==position.current)seek(position.current)
+    stop(false)
   }
-  return ()=>{
+  function hide(){if(document.hidden)pause()}
+  function retire(){
+    retired=true
     if(frame!==undefined)cancelAnimationFrame(frame)
     model?.removeEventListener('unavailable',skipLeadIn)
     reduced.removeEventListener('change',skipLeadIn)
     document.removeEventListener('visibilitychange',hide)
+    window.removeEventListener('pagehide',pause)
   }
+  if(playing){
+    window.addEventListener('pagehide',pause)
+    document.addEventListener('visibilitychange',hide)
+    if(document.hidden)pause()
+    else frame=requestAnimationFrame(render)
+  }
+  return retire
 }

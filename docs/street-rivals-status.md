@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V346 · Nachweise der Offline-Prüfung · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V347 · Ghost nach Neustart und App-Wechsel · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V346
+## Aktueller Prüfstand V347
+
+[Ghost nach Neustart und App-Wechsel](street-qa.md#v347--ghost-nach-neustart-und-app-wechsel). 2.380 lokale Tests in 394 Dateien, 46 iOS-Projektprüfungen, zehn paketierte API-Tests im Prozess, TypeScript mit und ohne Simulatorcode, beide Web-Builds und die isolierte iOS-Webprobe bestanden. Die vier im Testbuild verwendeten Quelldateien wurden bytegenau wiederhergestellt. Gerätemessungen und die signierte Freigabe bleiben offen.
+
+### V346
+
+Alle sechs GitHub-Prüfungen bei `440cc049` einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49997113598) bestanden. Nach [CodeQL](https://github.com/Tokioace/Runnit/actions/runs/49997113482) waren alle 64 Review-Threads in PR #914 geschlossen. Kein manuelles Schließen. Die [iOS-Vorbereitung](https://github.com/Tokioace/Runnit/actions/runs/49997113579) prüfte das generierte Projekt. Die Jobs für Simulatorstart und signiertes Archiv waren übersprungen.
 
 [Integrität der lokalen Testergebnisse](street-qa.md#v346--integrität-der-lokalen-testergebnisse). 2.376 lokale Tests in 394 Dateien, 46 iOS-Projektprüfungen, zehn paketierte API-Tests im Prozess, TypeScript und beide Web-Builds bestanden. GitHub-Workflows und CodeQL-Kommentare separat prüfen. Geräteabnahme und signierte Freigabe bleiben offen.
 

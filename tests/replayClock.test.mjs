@@ -2,14 +2,14 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {ReplayStart,nextReplaySpeed,replaySpeed,watchReplay} from '../src/street/motion/replayClock.ts'
 
-function replay(t,{playing=true,time=-780,reduced=false,rate=1,loading=false}={}){
+function replay(t,{playing=true,time=-780,reduced=false,rate=1,loading=false,hidden=false}={}){
   const media=Object.assign(new EventTarget(),{matches:reduced})
-  const page=Object.assign(new EventTarget(),{hidden:false})
+  const page=Object.assign(new EventTarget(),{hidden})
   let now=1000,frame=0
   const queue=new Map(),painted=[],stopped=[]
   t.mock.method(performance,'now',()=>now)
   const globals={
-    window:{matchMedia:()=>media},document:page,
+    window:Object.assign(new EventTarget(),{matchMedia:()=>media}),document:page,
     requestAnimationFrame:cb=>{queue.set(++frame,cb);return frame},
     cancelAnimationFrame:id=>queue.delete(id)
   }
@@ -300,5 +300,55 @@ test('manual quarter speed spans the sprint and leaves the route cycle unchanged
   const r=replay(t,{time:1400,rate:nextReplaySpeed(.5,true)})
   r.advance(2000)
   assert.equal(r.position.current,1900)
+  r.close()
+})
+
+for(const event of ['pagehide','visibilitychange']){
+  test(event+' freezes the last tick before cleanup and never resumes on its own',t=>{
+    const r=replay(t,{time:2000,rate:5})
+    r.advance(100)
+    r.advance(8)
+    assert.deepEqual(r.painted,[2500])
+    const queued=[...r.queue.values()][0]
+    if(event==='pagehide')window.dispatchEvent(new Event(event))
+    else {
+      r.page.hidden=true
+      r.page.dispatchEvent(new Event(event))
+    }
+    assert.deepEqual(r.painted,[2500,2540])
+    assert.equal(r.queue.size,0)
+    window.dispatchEvent(new Event('pagehide'))
+    r.page.hidden=false
+    r.page.dispatchEvent(new Event('visibilitychange'))
+    window.dispatchEvent(new Event('pageshow'))
+    queued(18000)
+    r.advance(16000)
+    assert.equal(r.position.current,2540)
+    assert.deepEqual(r.stopped,[false])
+    assert.equal(r.queue.size,0)
+    r.close()
+  })
+}
+
+test('hiding during a cold start cannot skip to GO or schedule a late model',t=>{
+  const r=replay(t,{rate:'start',loading:true})
+  r.advance(120)
+  window.dispatchEvent(new Event('pagehide'))
+  r.model.prepare(false)
+  window.dispatchEvent(new Event('pageshow'))
+  r.advance(16000)
+  assert.equal(r.position.current,-780)
+  assert.deepEqual(r.painted,[])
+  assert.deepEqual(r.stopped,[false])
+  assert.equal(r.queue.size,0)
+  r.close()
+})
+
+test('a player mounted in the background never starts a playback loop',t=>{
+  const r=replay(t,{time:2000,hidden:true})
+  assert.equal(r.queue.size,0)
+  r.advance(20000)
+  assert.equal(r.position.current,2000)
+  assert.deepEqual(r.stopped,[false])
   r.close()
 })

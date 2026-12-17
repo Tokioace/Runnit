@@ -139,6 +139,27 @@ async function inspectGhostMenu(menu,seed){
   await open.and(menu.locator(':focus')).waitFor()
   await open.tap()
   await dialog.waitFor()
+  // Same-document writes produce no storage event in this tab. Mimic a
+  // suspended WebView that missed both a replacement and then a deletion.
+  for(const remove of [false,true]){
+    await menu.evaluate(([key,remove])=>{
+      window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}))
+      if(remove)localStorage.removeItem(key)
+      else {
+        const run=JSON.parse(localStorage.getItem(key))
+        run.points[1].m=14
+        localStorage.setItem(key,JSON.stringify(run))
+      }
+      window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}))
+    },[mine,remove])
+    await dialog.waitFor({state:'hidden'})
+    if(remove){
+      await menu.getByText('Solo für Ghost starten').waitFor()
+      await store(mine)
+    }else await open.and(menu.locator(':focus')).waitFor()
+    await open.tap()
+    await dialog.waitFor()
+  }
   await seed.evaluate(ids=>ids.forEach(id=>localStorage.removeItem(id)),[mine,foreign])
   await dialog.waitFor({state:'hidden'})
   await menu.getByText('Solo für Ghost starten').waitFor()
@@ -274,11 +295,28 @@ async function inspectSavedSolo(page,readSaved){
   await dialog.locator('.st-cuts button').nth(2).tap()
   assert.equal(await lane.inputValue(),'50')
   assert.equal(await tempo.textContent(),'0,25×')
-  const half=await clock.inputValue()
+  // Simulate a cached page transition without a visibilitychange event.
+  // A delayed model or frame must not resume the replay on return.
+  const halfway=Number(await clock.inputValue())
+  await paused.tap()
+  await page.waitForFunction(t=>Number(document.querySelector(
+    'dialog[open] input[aria-label="Zeit im Replay"]').value)>t,halfway)
+  const canvas=dialog.locator('canvas.st-replay-runner')
+  await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true})))
+  await paused.waitFor()
+  assert.equal(await canvas.getAttribute('data-live'),null)
+  const held=await clock.inputValue()
+  assert.ok(Number(held)>halfway&&Number(held)<ms)
+  await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})))
+  await dialog.locator('canvas.st-replay-runner[data-live="true"][data-team="Zoe"]').waitFor({timeout:15000})
+  await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
+  assert.ok(await paused.isVisible())
+  assert.equal(await clock.inputValue(),held)
+  assert.equal(await tempo.textContent(),'0,25×')
   await tempo.tap()
   assert.equal(await tempo.textContent(),'1×')
   assert.ok(await paused.isVisible())
-  assert.equal(await clock.inputValue(),half)
+  assert.equal(await clock.inputValue(),held)
   await dialog.locator('.st-cuts button').last().tap()
   assert.equal(Number(await dialog.getByRole('slider',{name:'Zeit im Replay'}).inputValue()),ms)
   assert.equal(await dialog.getByRole('slider',{name:'Streckenposition im Replay'}).inputValue(),'100')
