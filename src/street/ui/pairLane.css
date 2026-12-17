@@ -15,7 +15,7 @@
 }
 .dark [data-pair=duel] [data-side=rival] :is(.st-replay-runner,.stride) {filter:drop-shadow(0 0 2px #062554)}
 .dark .st-pair-label {
-  display:flex;flex-direction:column;align-items:flex-start;justify-content:center;
+  position:relative;container-type:size;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;
   padding-left:9px;line-height:1.22;text-shadow:0 1px 3px #00173e;
   background:linear-gradient(90deg,#021935f5 56%,#021935d9 82%,transparent);
 }
@@ -23,7 +23,19 @@
   color:var(--tone);font:italic 950 .85rem/1.25 var(--aero-font);text-transform:uppercase;
 }
 .dark .st-pair-label b {color:white;font:bold .91rem/1.4 var(--aero-font)}
-.dark .st-pair-label small {font:700 .68rem/1.35 var(--aero-font);color:#ccf8ff;min-height:1.35em}
+.dark .st-pair-pace {position:relative}
+.dark .st-pair-label small {display:block;font:700 .68rem/1.35 var(--aero-font);color:#ccf8ff;min-height:1.35em}
+/* Keep the pace in place while the cue appears below it. On shorter
+   rows use tighter line spacing for all four lines, even before a chase. */
+.dark .st-pair-cue {
+  position:absolute;top:100%;display:flex;align-items:center;gap:3px;
+  color:var(--tone);font:italic 850 .7rem/1.2 var(--aero-font);white-space:nowrap;
+}
+@container (height < 86px) {
+  .dark .st-pair-label :is(strong,b,.st-pair-pace) {transform:translateY(-5px)}
+  .dark .st-pair-label :is(strong,b,small) {line-height:1.13}
+  .dark .st-pair-label small {min-height:1.13em}
+}
 .dark .st-pair-track {position:relative;min-width:0;container-type:size}
 .dark .st-lane[data-pair] .st-pair-track .st-pacer {inset:0 min(38cqh,24cqw);pointer-events:none}
 .dark .st-lane[data-pair] .st-pair-track .stride {height:90%;bottom:6%}

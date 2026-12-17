@@ -6,6 +6,8 @@ type Side='own'|'rival'
 const windowMs=1000
 // Allow up to 100 ms of jitter on half-second observations.
 const maxGapMs=600
+const levelM=.1
+const epsilonM=1e-9
 
 // Equal GO origin, independent finish times. Only use the two traces
 // selected for this run. A result time alone cannot supply a missing lane.
@@ -50,7 +52,32 @@ function lane(distance:number,run:SprintGhost){
       sparse:points[i].ms-points[i-1].ms>maxGapMs,speed:current,
       change:current===null||previous===null?null:current-previous}
   }
-  return {timeMs,sample,meters}
+  return {timeMs,sample,meters,points,nextPoint}
+}
+
+type Lane=NonNullable<ReturnType<typeof lane>>
+
+// Raw progress is linear between consecutive fixes. Check every change
+// of slope on either lane, including unsynchronised observations. A pass
+// and a pass back can otherwise look like one uninterrupted chase.
+function closingGap(ahead:Lane,behind:Lane,t:number,visibleGap:number){
+  const gap=(ms:number)=>atTime(ahead.points,ms)-atTime(behind.points,ms)
+  const start=t-windowMs,first=gap(start),last=gap(t)
+  if(last<levelM-epsilonM||first-last<1-epsilonM)return false
+  let i=ahead.nextPoint(start),j=behind.nextPoint(start),previous=first
+  while(ahead.points[i].ms<t||behind.points[j].ms<t){
+    const a=ahead.points[i].ms,b=behind.points[j].ms
+    const ms=Math.min(a,b)
+    const current=gap(ms)
+    if(current<levelM-epsilonM||current>previous+epsilonM)return false
+    if(ms===a)i++
+    if(ms===b)j++
+    previous=current
+  }
+  if(last>previous+epsilonM)return false
+  // Easing can briefly pull the two runners apart during launch.
+  // Never infer a chase from the drawing, only veto a contradictory cue.
+  return visibleGap<=ahead.meters(t-100)-behind.meters(t-100)+epsilonM
 }
 
 // For illustration only. The server result remains authoritative in a duel.
@@ -65,14 +92,12 @@ export function replayComparison(distance:number,own:SprintGhost,rival:SprintGho
     const t=Number.isFinite(ms)?Math.min(durationMs,Math.max(0,ms)):0
     const x=a.sample(t),y=b.sample(t)
     const gapM=Math.abs(x.m-y.m)
-    const leader:Side|null=gapM<.1?null:x.m>y.m?'own':'rival'
+    const leader:Side|null=gapM<levelM-epsilonM?null:x.m>y.m?'own':'rival'
     // Show a chase only with two supported windows, a continuing lead,
     // and at least one metre recovered. Stop when either athlete finishes.
     let closing:Side|null=null
     if(leader&&t<firstFinishMs&&x.speed!==null&&y.speed!==null){
-      const direction=leader==='own'?1:-1
-      const before=a.meters(t-windowMs)-b.meters(t-windowMs)
-      if(direction*before-gapM>=1&&direction*(y.speed-x.speed)>0)
+      if(leader==='own'?closingGap(a,b,t,gapM):closingGap(b,a,t,gapM))
         closing=leader==='own'?'rival':'own'
     }
     // A relative trend in two adjacent one-second averages. Compare

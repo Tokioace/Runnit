@@ -8,6 +8,7 @@ import Sprinter, {animateSprinter} from '../motion/Sprinter'
 import type {Look} from '../motion/settings'
 import './pairLane.css'
 
+type Pair=NonNullable<ReturnType<typeof replayComparison>>
 type Props={
   model:ReplayStart
   ready:number
@@ -16,7 +17,8 @@ type Props={
   distance:number
   goTo:(m:number)=>void
   mode:'ghost'|'duel'
-  pair:NonNullable<ReturnType<typeof replayComparison>>
+  pair:Pair
+  frame:ReturnType<Pair['at']>
   elapsed:number
   ownMs:number
   rivalMs:number
@@ -42,12 +44,11 @@ function Athlete({assets,model,ready,expanded,outfit,distance,m,position}:Pick<P
 
 // One elapsed timestamp feeds both independent poses. A shared tracking
 // camera keeps small overtakes visible. The two rails retain the full scale.
-export default function PairLane({model,ready,expanded,outfit,distance,goTo,mode,pair,elapsed,ownMs,rivalMs}:Props){
+export default function PairLane({model,ready,expanded,outfit,distance,goTo,mode,pair,frame,elapsed,ownMs,rivalMs}:Props){
   const assets=useMemo<PairAssets>(()=>new Map(),[pair,expanded])
   const second=useMemo(()=>new ReplayStart(),[pair])
   const rivalLook=useMemo(()=>mode==='ghost'?outfit:
     {...outfit,accent:outfit.accent===1?3:1,fabric:outfit.fabric===0?3:0},[mode,outfit])
-  const frame=pair.at(elapsed)
   const middle=(frame.ownM+frame.rivalM)/2
   const camera=.35+.30*middle/distance
   const offset=.335*Math.tanh((frame.ownM-frame.rivalM)/7)
@@ -62,12 +63,22 @@ export default function PairLane({model,ready,expanded,outfit,distance,goTo,mode
       const arrived=elapsed>=lane.finish
       const chase=frame.closing===lane.side
       const trend=frame.gaining===lane.side
-      const hint=chase?'Holt auf':trend?'Legt zu':lane.speed!==null?'Ø '+number(lane.speed)+' m/s':''
+      const mine=lane.side==='own'
+      const hint=chase?(mine?'Holst auf':'Holt auf'):trend?(mine?'Legst zu':'Legt zu'):''
+      const pace=lane.speed!==null?'Ø '+number(lane.speed)+' m/s':''
       return <div key={lane.side} data-side={lane.side} data-m={lane.m} className="st-pair-row">
         <div className="st-pair-label">
           <strong>{lane.label}</strong>
           <b>{arrived?lane.time:number(lane.m)+' m'}</b>
-          <small>{arrived?'Im Ziel':hint}</small>
+          <div className="st-pair-pace">
+            <small title={pace?'Durchschnitt der letzten Sekunde':undefined}>{arrived?'Im Ziel':pace}</small>
+            {hint&&<span className="st-pair-cue">
+              {trend&&<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+                <path d="M1 13 6 8 9 10 15 3M8 3H15V10" fill="none" stroke="currentColor" strokeWidth="2"/>
+              </svg>}
+              {hint}{trend&&chase&&<span className="sr-only">{mine?' und legst zu':' und legt zu'}</span>}
+            </span>}
+          </div>
         </div>
         <div className="st-pair-track">
           <Athlete assets={assets} model={lane.clock} {...{ready,expanded,distance}} outfit={lane.side==='own'?outfit:rivalLook} m={lane.m} position={lane.position}/>

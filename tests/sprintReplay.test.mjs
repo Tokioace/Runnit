@@ -28,6 +28,9 @@ const hooks=registerHooks({
   },
 })
 const {default:Replay}=await import('../src/street/ui/SprintReplay.tsx')
+const {default:PairLane}=await import('../src/street/ui/PairLane.tsx')
+const {replayComparison}=await import('../src/street/motion/replayComparison.ts')
+const {teamLook}=await import('../src/street/motion/studio/teamLook.ts')
 hooks.deregister()
 
 const points=[[0,0],[1000,10],[2000,20],[3000,17],[4000,30],[5000,30],[6000,45],[7500,60]]
@@ -113,4 +116,31 @@ test('solo ignores an opponent and a finish time alone cannot supply a second la
     assert.doesNotMatch(html,/st-pair-row|Gleichauf|Rivale|Ghost/)
     assert.match(html,/aria-valuetext="0,00 s · 0,0 m"/)
   }
+})
+
+test('both average speeds stay visible through a chase and a simultaneous pace increase',t=>{
+  const log=t.mock.method(console,'error',warning=>assert.match(warning,/useLayoutEffect does nothing on the server/))
+  const run=meters=>({timeMs:8000,points:meters.map((m,i)=>({ms:[0,500,1000,1500,2000,2500,3000,5000,7000,8000][i],m}))})
+  const fast=run([0,1,2,3,6,10,14,30,46,50])
+  const ahead=run([0,4,6,8,10,12,14,30,46,50])
+  for(const mode of ['duel','ghost']){
+    for(const mine of [true,false]){
+      const pair=replayComparison(50,mine?fast:ahead,mine?ahead:fast)
+      function draw(elapsed){
+        return renderToStaticMarkup(h(PairLane,{mode,pair,frame:pair.at(elapsed),elapsed,
+          expanded:false,outfit:teamLook(0,false),distance:50,ownMs:8000,rivalMs:8000}))
+      }
+      const chase=draw(2500)
+      assert.match(chase,/Ø 7,0 m\/s/)
+      assert.match(chase,/Ø 4,0 m\/s/)
+      assert.match(chase,mine?/Holst auf.* und legst zu/:/Holt auf.* und legt zu/)
+      assert.equal(chase.match(/class="st-pair-cue"/g)?.length,1)
+      assert.doesNotMatch(draw(3000),/Holst auf|Holt auf/)
+      assert.match(draw(3000),mine?/Legst zu/:/Legt zu/)
+      assert.doesNotMatch(draw(5000),/st-pair-cue| m\/s/)
+      assert.doesNotMatch(draw(8000),/st-pair-cue| m\/s/)
+      assert.equal(draw(8000).match(/Im Ziel/g)?.length,2)
+    }
+  }
+  log.mock.restore()
 })

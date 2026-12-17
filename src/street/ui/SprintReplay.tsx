@@ -89,7 +89,8 @@ function SprintLane({outfit,m,distance,goTo,expanded,follow,ready,model}:{model:
 
 const tempo=(value:number)=>String(value).replace('.',',')+'×'
 
-function comparisonLabel(pair:NonNullable<ReturnType<typeof replayComparison>>,elapsed:number,rival:string){
+type Pair=NonNullable<ReturnType<typeof replayComparison>>
+function comparisonLabel(pair:Pair,frame:ReturnType<Pair['at']>,elapsed:number,rival:string){
   // After the first arrival the distance gap shrinks to zero. Keep the
   // recorded time difference visible as the other runner finishes.
   if(elapsed>=pair.firstFinishMs){
@@ -97,7 +98,7 @@ function comparisonLabel(pair:NonNullable<ReturnType<typeof replayComparison>>,e
     const {gap}=duelComparison(pair.firstFinishMs,pair.durationMs)
     return (pair.winner==='own'?'Du':rival)+' +'+gap
   }
-  const {leader,gapM}=pair.at(elapsed)
+  const {leader,gapM}=frame
   return leader?(leader==='own'?'Du':rival)+' +'+replayDistance(gapM):'Gleichauf'
 }
 
@@ -169,8 +170,10 @@ export default function SprintReplay({points,distance,ms,ghost,userId,path,mode,
     }
   }),[model,playing,rate,duration,cut,pausedLeadIn])
   if(!points || points.length<2)return <p>Keine vollständige Spur für das Replay.</p>
-  const m=launch?.metersAt(elapsed)??atTime(points,elapsed)
-  const position=pair?comparisonLabel(pair,elapsed,mode==='duel'?'Rivale':'Ghost'):replayDistance(m)
+  // Use one observation for the lead, both readouts and both poses.
+  const frame=pair?.at(elapsed)
+  const m=frame?.ownM??launch?.metersAt(elapsed)??atTime(points,elapsed)
+  const position=pair&&frame?comparisonLabel(pair,frame,elapsed,mode==='duel'?'Rivale':'Ghost'):replayDistance(m)
   const jump=(time:number)=>{
     toggle(false)
     markStarted(false)
@@ -207,7 +210,7 @@ export default function SprintReplay({points,distance,ms,ghost,userId,path,mode,
   const tempoHint='Aktuell '+tempo(pace)+', nächstes Tempo '+tempo(nextPace)
   const controls=<>
     {onCourse?<RouteTrace path={path} progress={m}/>:<>
-      {pair&&ghost?<PairLane model={model} ready={ready} expanded={expanded>0} outfit={outfit} distance={distance}
+      {pair&&frame&&ghost?<PairLane frame={frame} model={model} ready={ready} expanded={expanded>0} outfit={outfit} distance={distance}
         goTo={jumpDistance} mode={mode==='duel'?'duel':'ghost'} pair={pair} elapsed={elapsed} ownMs={ms} rivalMs={ghost.timeMs}/>:
         <SprintLane model={model} ready={ready} follow={canExpand&&!expanded} expanded={expanded>0} outfit={outfit} m={m} distance={distance} goTo={jumpDistance}/>}
       <div className="st-cuts" aria-label="Zur Zwischenzeit springen" role="group">

@@ -63,6 +63,42 @@ test('the chase uses two supported raw progress windows, never the eased launch 
   assert.equal(pair.at(6500).ownSpeedMps,null)
 })
 
+test('a tie, a double pass or a widening gap cancels the chase in either lane',()=>{
+  const ahead=run([0,0],[500,4],[1000,5],[1500,9],[3500,25],[5500,42],[6500,50])
+  for(const m of [5,6,4.8]){
+    const behind=run([0,0],[500,1],[1000,m],[1500,8],[3500,24],[5500,40],[7000,50])
+    for(const [a,b] of [[ahead,behind],[behind,ahead]]){
+      const frame=replayComparison(50,a,b).at(1500)
+      assert.equal(frame.gapM,1)
+      assert.equal(Math.abs(frame.ownSpeedMps-frame.rivalSpeedMps),2)
+      assert.equal(frame.closing,null)
+    }
+  }
+})
+
+test('check staggered observations on both traces even when the lead has recovered',()=>{
+  const ahead=run([0,0],[500,4],[900,5.6],[1400,7.6],[1500,8],[3500,25],[5500,42],[6500,50])
+  const behind=run([0,0],[500,1],[1000,6.1],[1100,6.2],[1500,7.8],[3500,24],[5500,40],[7000,50])
+  for(const [a,b] of [[ahead,behind],[behind,ahead]]){
+    const pair=replayComparison(50,a,b)
+    assert.equal(pair.at(1500).closing,null)
+  }
+})
+
+test('staggered observations tolerate a rounding ripple but not a sub-metre gain',()=>{
+  const ahead=run([0,0],[500,4],[900,6],[1400,8.5],[1500,9],[3500,25],[5500,42],[6500,50])
+  const behind=m=>run([0,0],[500,1],[1000,3.5-1e-12],[1500,m],[3500,23],[5500,40],[7000,50])
+  assert.equal(replayComparison(50,ahead,behind(7)).at(1500).closing,'rival')
+  assert.equal(replayComparison(50,ahead,behind(6.999)).at(1500).closing,null)
+})
+
+test('an exact one metre gain survives launch easing, decimal rounding and backwards seeks',()=>{
+  const ahead=run([0,0],[500,3.1],[1000,5.1],[1500,7.1],[2000,10.1],[4000,27],[6000,43],[7000,50])
+  const behind=run([0,0],[500,1.2],[1000,3.7],[1500,6.2],[2000,9.7],[4000,24],[6000,40],[7400,50])
+  const pair=replayComparison(50,ahead,behind)
+  for(const t of [1500,1750,1900,2000,1700.25,1500])assert.equal(pair.at(t).closing,'rival')
+})
+
 test('holds, reversals and suspect jumps are preserved but unsupported as pace evidence',()=>{
   for(const m of [3,2,12]){
     const altered=structuredClone(own)
@@ -122,4 +158,21 @@ test('snapshot independent of mutable account inputs without persisting or forwa
   previous.points[1].m=30
   assert.equal(pair.at(500).ownM,1)
   assert.doesNotMatch(JSON.stringify([pair,pair.at(500)]),/private|not replay data|points/)
+})
+
+test('a decimal tenth is a lead in both directions, a smaller gap stays level',()=>{
+  const trace=m=>run([0,0],[500,3],[1000,m],[3000,24],[5000,42],[6000,50])
+  assert.equal(replayComparison(50,trace(7),trace(6.9)).at(1000).leader,'own')
+  assert.equal(replayComparison(50,trace(6.9),trace(7)).at(1000).leader,'rival')
+  assert.equal(replayComparison(50,trace(7),trace(6.901)).at(1000).leader,null)
+})
+
+test('the eased launch can suppress a visibly contradictory pursuit cue',()=>{
+  const ahead=run([0,0],[500,3],[1000,4],[1500,6],[2000,10],[4000,28],[6000,46],[7000,50])
+  const behind=run([0,0],[500,1],[1000,3],[1500,5],[2000,6],[4000,24],[6000,42],[7000,50])
+  for(const [a,b] of [[ahead,behind],[behind,ahead]]){
+    const pair=replayComparison(50,a,b)
+    assert.ok(pair.at(1400).gapM<pair.at(1500).gapM)
+    assert.equal(pair.at(1500).closing,null)
+  }
 })

@@ -557,9 +557,11 @@ function sharedDuelReplay(duel,results,output){
     const sides=['own','rival'].map(side=>lane.locator('[data-side='+side+']'))
     await Promise.all(sides.map(side=>side.locator('canvas[data-live=true][data-team="'+name+'"]').waitFor({timeout:15000})))
     assert.equal(await lane.locator('canvas[data-live=true]').count(),2)
-    // Check the same three timestamps from both perspectives against the
-    // uploaded observations, well past the visual launch interpolation.
-    for(const t of [first,last,Math.round(first*.55)]){
+    // Check both arrivals, a completed pass and the earlier pursuit
+    // from both perspectives against the submitted observations.
+    const chase=5250
+    const ids=actor===host?[host,peer]:[peer,host]
+    for(const t of [first,last,7600,chase]){
       await clock.evaluate((input,t)=>{
         input.valueAsNumber=t
         input.dispatchEvent(new Event('input',{bubbles:true}))
@@ -567,9 +569,27 @@ function sharedDuelReplay(duel,results,output){
       },t)
       assert.equal(Number(await clock.inputValue()),t)
       const positions=await Promise.all(sides.map(side=>side.evaluate(el=>Number(el.dataset.m))))
-      const ids=actor===host?[host,peer]:[peer,host]
       assert.ok(positions.every((m,i)=>Math.abs(m-atTime(runs.get(ids[i]).points,t))<.001))
+      if(t===7600||t===chase){
+        const ahead=positions[0]>positions[1]?ids[0]:ids[1]
+        assert.equal(ahead,t===chase?peer:host)
+      }
+      if(t!==chase)assert.equal(await lane.locator('.st-pair-cue').count(),0)
     }
+    for(const [i,side] of sides.entries()){
+      const at=t=>atTime(runs.get(ids[i]).points,t)
+      const speed=(at(chase)-at(chase-1000)).toFixed(1).replace('.',',')
+      assert.equal(await side.locator('.st-pair-pace small').textContent(),'Ø '+speed+' m/s')
+    }
+    const cue=sides[ids.indexOf(host)].locator('.st-pair-cue')
+    assert.equal(await cue.textContent(),actor===host?'Holst auf und legst zu':'Holt auf und legt zu')
+    assert.ok(await cue.locator('svg').isVisible())
+    assert.ok(await cue.evaluate(el=>{
+      const row=el.closest('.st-pair-label').getBoundingClientRect()
+      const pace=el.previousElementSibling.getBoundingClientRect()
+      const box=el.getBoundingClientRect()
+      return box.top>=pace.bottom-.1&&box.bottom<=row.bottom&&box.right<=row.right
+    }),'Chase must fit below the average pace and outside the track')
     if(actor===host||compact){
       const cdp=await page.context().newCDPSession(page)
       try{
@@ -720,7 +740,7 @@ async function exerciseDuels(browser,root,output) {
       // Separate local Creator choices for the two synthetic accounts. Neither
       // the replay nor the duel API may replace them with a shared default.
       const kit=actor===host?{model:1,top:8,hair:5,accent:0,fabric:2,accessory:1,face:1,skin:5}:{model:0,top:6,accent:3,fabric:1}
-      await page.addInitScript(([user,token,denied,speed,failureCode,outfit])=>{
+      await page.addInitScript(([user,token,denied,speed,failureCode,outfit,pairedReplay])=>{
         if(outfit){
           localStorage.setItem('runnit:street:v1:'+JSON.stringify([user.id,'runner']),JSON.stringify(outfit))
           // Inspect the 2D source at upload time, never read back the GPU.
@@ -777,7 +797,15 @@ async function exerciseDuels(browser,root,output) {
         let start
         const fix = ()=>{
           if (document.querySelector('.race-arcade-live')) start ??= performance.now()
-          const m = start===undefined ? 0 : (performance.now()-start)*speed/1000
+          const t=start===undefined?0:(performance.now()-start)/1000
+          // Only the shared replay fixture starts the eventual winner
+          // behind. Ramp from 2.5 to 9.5 m/s between seconds 3 and 4.
+          const ramp=Math.max(0,Math.min(1,t-3))
+          // The other runner banks a 3 m lead over their usual pace
+          // and gives it back after 7 s, preserving the original finish.
+          let m=t*speed
+          if(pairedReplay==='chaser')m=2.5*t+3.5*ramp*ramp+7*Math.max(0,t-4)
+          if(pairedReplay==='leader')m+=Math.min(t,3,Math.max(0,10-t))
           return {timestamp:Date.now(),coords:{latitude:10+m/111195,longitude:0,accuracy:3,
             altitude:null,altitudeAccuracy:null,heading:null,speed:null}}
         }
@@ -797,7 +825,7 @@ async function exerciseDuels(browser,root,output) {
           },
           clearWatch(id){clearInterval(id)}
         }})
-      },[user,token,distance===50,speed,interrupt?(actor===host?2:3):null,replayKit?kit:null])
+      },[user,token,distance===50,speed,interrupt?(actor===host?2:3):null,replayKit?kit:null,shared?(actor===host?'chaser':'leader'):null])
       await page.route('**/*',async route=>{
         const req=route.request(), url=new URL(req.url()), path=url.pathname
         if (url.origin===origin && !path.startsWith('/api/')) {

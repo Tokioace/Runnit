@@ -1,12 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V357 · Gemeinsame Modelldaten beim Replay · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V358 · Aufholen und Tempo im Sprintvergleich · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V357
+## Aktueller Prüfstand V358
 
-[Zwei Bahnen mit gemeinsam vorbereitetem Team-Modell](street-studio.md#v357--gemeinsame-modelldaten-auf-zwei-bahnen). Lokal 2.434 Tests in 398 Dateien, TypeScript, beide Web-Builds, 46 iOS-Projektprüfungen und zehn paketierte API-Tests bestanden. Browserprobe mit beiden Team-Modellen und getrennten Dialogen ausstehend. Die Messung unter Node belegt keine iPhone-Bildrate.
+[Aufholen und Tempo](street-qa.md#v358--aufholen-und-tempo). 2.441 Tests in 398 Dateien, TypeScript, beide Web-Builds, 46 iOS-Projektprüfungen und zehn paketierte API-Tests im Prozess bestanden. Die neue Browserprobe mit Aufholen und Führungswechsel steht aus. Die externe Beta setzt die ausstehenden Geräte-, Betriebs- und Apple-Prüfungen voraus.
+
+### V357
+
+[Zwei Bahnen mit gemeinsam vorbereitetem Team-Modell](street-studio.md#v357--gemeinsame-modelldaten-auf-zwei-bahnen). Lokal 2.434 Tests in 398 Dateien, TypeScript, beide Web-Builds, 46 iOS-Projektprüfungen und zehn paketierte API-Tests bestanden. Sechs erfolgreiche Prüfungen, darunter [Browserprobe mit beiden Team-Modellen und getrennten Dialogen](review/v357-replay.webp). Die Messung unter Node belegt keine iPhone-Bildrate.
 
 ### V356
 

@@ -1153,3 +1153,13 @@ Der Abruf hat ein eigenes Zeitlimit für die Anzeige. Nach Ablauf entfernt die A
 ## V357 · Teambesetzung im vergrößerten Vergleich
 
 Beim Öffnen jeweils zwei aktive Team-Canvas und nur einen Abruf des passenden Modells erwarten. Auch nach dem Schließen und erneuten Öffnen muss die gemeinsame Vorbereitung wieder funktionieren. Die synthetische 1v1-Probe prüft für beide Seiten lokal gewählte Körper und getrennte Trikotfarben. Sie überträgt keinen gegnerischen Look.
+
+[Gerenderte Vergleiche mit Zak und Zoe](review/v357-replay.webp). [Chromium](https://github.com/Tokioace/Runnit/actions/runs/50026231469) bestand die Prüfung auf je einen Abruf pro Dialog. Auf 320 und 390 px sind beide Figuren, der Vorsprung und die Bedienung vollständig sichtbar. Der 100-m-Ghost hat eine eigene cyanfarbene Silhouette.
+
+## V358 · Aufholen und Tempo
+
+Die vergrößerte Ansicht und das kleine Replay verwenden pro Bild denselben Vergleich für Position, Bewegung, Abstand und beide Geschwindigkeiten. Die Geschwindigkeiten zeigen die mittlere Vorwärtsbewegung der vergangenen Sekunde. „Holst auf“ bzw. „Holt auf“ steht darunter. Der ansteigende Pfeil bedeutet, dass die eigene Bahn im Vergleich zur vorigen Sekunde mindestens 1 m/s zugelegt hat und ihre Zunahme mindestens 1 m/s stärker ausfällt als auf der anderen Bahn. Bei gleichzeitigem Aufholen ist beides auch als Text für die Sprachausgabe vorhanden. Keine Aussage über die momentane Beschleunigung.
+
+Der Vergleich prüft jeden Messzeitpunkt beider Spuren in der letzten Sekunde. Wenn sich der Abstand zwischendurch vergrößert, die Führung wechselt oder beide gleichauf sind, entfällt der Aufholhinweis. Der Nettogewinn muss mindestens einen Meter betragen. Die geglättete Startbewegung kann den Hinweis zusätzlich unterdrücken, wenn die Figuren zuletzt sichtbar auseinanderlaufen. Die Glättung liefert selbst keine Tempowerte. Gleichauf bedeutet weniger als 0,1 m Abstand im Replay. Für den Zieleinlauf gelten die erfassten Zeiten.
+
+Die isolierte Browserprobe für 60 m simuliert einen späteren Sieger, der erst zurückliegt, nach drei Sekunden Tempo zulegt und überholt. Nach 5,25 s beide Geschwindigkeiten gegen die Rohspuren prüfen und sicherstellen, dass der Zusatz in die linke Spalte passt. Nach 7,60 s muss sich die Führung gedreht haben. Am ersten und letzten Zielzeitpunkt darf kein Aufholhinweis erscheinen. Zusätzlich lokal mit 10.000 synthetischen Paaren bei versetzten Abtastungen geprüft. Startversatz je 0 bis 499 ms, Intervalle 460 bis 540 ms. Keine Geräte- oder GNSS-Messung.
