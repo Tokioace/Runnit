@@ -347,6 +347,9 @@
  }
  .dark .st-result[data-podium=win] .st-verdict h2 {animation:sr-stamp .58s .06s both}
  .dark .st-result .st-gap {animation:st-cross-line .38s .17s ease-out backwards}
+ /* Keep saved times legible from the first frame when browsing history. */
+ .dark .account-history .st-result :is(.st-verdict,.st-gap),
+ .dark .account-history .st-result header::before {animation:none}
  @keyframes st-glitter {from{transform:translateX(-95%)}to{transform:translateX(95%)}}
 }
 

@@ -19,7 +19,7 @@
   /* Clear the title, 46px model switch and its focus ring. */
   --studio-start:calc(.5rem + 1.32 * var(--studio-title) + 3px + 46px + 8px);
   min-height:max(465px,29rem);
-  height:min(850px,calc(100svh - env(safe-area-inset-top,0px) - var(--aero-bottom) - 5.4rem));
+  height:min(850px,calc(100svh - env(safe-area-inset-top,0px) - var(--aero-bottom) - var(--studio-footer,5.4rem)));
   background:
     linear-gradient(#001435bd,#09356f42 11%,transparent 22%,transparent 82%,#02285988 91%,#021b3e),
     url('/street/locker.webp') center / 100% 100% no-repeat,
@@ -451,6 +451,13 @@
   .run-atelier .kit-tabs button {padding-inline:6px}
   .run-atelier .kit-preview:where([data-frame="body"]) {bottom:max(13.7%,59px)}
   .run-atelier .kit-studio:has(.kit-tabs button) .kit-preview[data-frame="body"] {bottom:26%}
+}
+/* Six 44px colours fit between zoom and rotation at 320 × 568.
+   Keep both rails scrollable when the available height shrinks. */
+@media (max-height:590px) and (orientation:portrait) {
+  .run-atelier .kit-studio {--studio-footer:4.25rem}
+  .run-atelier .kit-gallery .kit-samples:has(.kit-colour) {gap:1px}
+  .run-atelier .kit-options button {flex-grow:1}
 }
 .run-atelier .kit-fit {
   position:absolute; z-index:1; top:max(var(--studio-start),16% + 24px); left:50%; transform:translateX(-50%);

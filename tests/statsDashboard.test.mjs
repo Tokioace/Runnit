@@ -170,9 +170,22 @@ test('goal selector is unavailable for an unconfirmed read or while saving',()=>
 test('duel and training sections expose the separate counts and correct win rate',()=>{
  const screen=read('src/screens/StatsScreen.tsx');
  assert.match(screen,/stats\.completedDuels\?Math\.round\(stats\.wins\/stats\.completedDuels\*100\):null/);
- for(const field of ['completedDuels','wins','losses','ties','soloTrainings','ghostTrainings'])assert.ok(screen.includes('{stats.'+field+'}'));
+ for(const field of ['completedDuels','wins','losses','ties','soloTrainings','trainingDays'])assert.ok(screen.includes('{stats.'+field+'}'));
  assert.match(screen,/winRate===null\?'—':winRate\+'%'/);
- assert.match(screen,/Ghost zählt als Solo-Training/);
+ assert.doesNotMatch(screen,/stats\.ghostTrainings/)
+ assert.match(screen,/Solo und Ghost/)
+});
+test('training days count each local day once across solo and Ghost, independently of duels',()=>{
+ const run=(day,hour,id,extra={})=>({...ghost,id,created_at:new Date(2026,10,day,hour,0).toISOString(),...extra});
+ const runs=[ghost,run(19,0,'morning',{target_distance_m:60}),run(18,23,'late',{observed_distance_m:null}),
+   run(16,12,'stop',{run_state:'stopped'}),run(20,1,'future'),run(15,9,'invalid',{elapsed_ms:0}),
+   run(14,9,'invalid-date',{created_at:'unknown'})];
+ const data=calculateStatsOverview([owner],runs,when);
+ assert.equal(data.soloTrainings,3);
+ assert.equal(data.trainingDays,2);
+ assert.equal(data.soloMeasuredDistanceM,149.6);
+ assert.equal(data.activeDaysThisWeek,3);
+ assert.equal(calculateStatsOverview([owner],[],when).trainingDays,0);
 });
 test('gauge arc and needle agree at start, midpoint and finish',()=>{
  const screen=read('src/screens/StatsScreen.tsx');

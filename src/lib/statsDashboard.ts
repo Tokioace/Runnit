@@ -6,7 +6,7 @@ type StatsDay = { key: string; label: string; sessions: number; measuredDistance
 type StatsOverview = {
   days: StatsDay[];
   completedDuels: number; wins: number; losses: number; ties: number;
-  ghostTrainings: number; soloTrainings: number;
+  ghostTrainings: number; soloTrainings: number; trainingDays: number;
   soloMeasuredDistanceM: number | null;
   totalRecordedDistanceM: number | null;
   weeklyMeasuredDistanceM: number | null;
@@ -59,6 +59,7 @@ export function calculateStatsOverview(
   const byKey = new Map(days.map(day=>[day.key,day]));
   const activeDates = new Set<string>();
   let totalDistance = 0, totalMeasurements = 0;
+  const trainingDates = new Set<string>();
   let soloDistance = 0, soloMeasurements = 0;
   const add = (stamp:string, distance:number|null|undefined) => {
     const key=dateKey(stamp);
@@ -75,6 +76,8 @@ export function calculateStatsOverview(
   completed.forEach(r=>add(r.occurredAt,r.measuredDistanceM));
   finishedGhosts.forEach(g=>{
     add(g.created_at,g.observed_distance_m);
+    const date = dateKey(g.created_at);
+    if(date)trainingDates.add(date);
     if(finiteNonnegative(g.observed_distance_m)){
       soloDistance+=g.observed_distance_m;
       soloMeasurements++;
@@ -97,6 +100,7 @@ export function calculateStatsOverview(
     ties:totals.ties,
     ghostTrainings:finishedGhosts.length,
     soloTrainings:finishedGhosts.length,
+    trainingDays:trainingDates.size,
     soloMeasuredDistanceM:soloMeasurements?soloDistance:null,
     totalRecordedDistanceM:totalMeasurements?totalDistance:null,
     weeklyMeasuredDistanceM:totals.weeklyDistanceM,

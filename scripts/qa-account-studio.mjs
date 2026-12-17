@@ -170,6 +170,36 @@ try {
   }
   page.on('pageerror',err=>errors.push(err.message))
   page.setDefaultTimeout(15000)
+  async function checkAccentRail(scene,width){
+    const rail=page.locator('.kit-samples[data-section="accent"]')
+    const {centres,active,clear}=await rail.evaluate(el=>{
+      const bounds=el.getBoundingClientRect()
+      const dock=document.querySelector('.aero-base').getBoundingClientRect()
+      const note=document.querySelector('.kit-actions + [role=status]').getBoundingClientRect()
+      const buttons=[...el.querySelectorAll('button')]
+      const centres=buttons.map(button=>{
+        const r=button.getBoundingClientRect()
+        const x=r.left+r.width/2
+        if(r.width<44||r.height<44||r.top<bounds.top||r.bottom>bounds.bottom||
+          r.left<bounds.left||r.right>bounds.right||
+          ![r.top+3,r.bottom-3].every(y=>button.contains(document.elementFromPoint(x,y))))return null
+        return [x,r.top+r.height/2]
+      })
+      return {centres,active:buttons.findIndex(b=>b.getAttribute('aria-pressed')==='true'),
+        clear:scrollY===0&&el.scrollTop===0&&el.scrollHeight===el.clientHeight&&note.bottom<=dock.top}
+    })
+    assert.ok(clear&&centres.length===6&&centres.every(Boolean)&&active>=0,
+      scene+' palette or save notice clipped at '+width+' '+JSON.stringify({centres,active,clear}))
+    if(width!==320)return
+    // Touch fixed screen coordinates. Locator.tap() would scroll a
+    // partially hidden swatch into view and conceal the regression.
+    for(let step=1;step<=centres.length;step++){
+      const index=(active+step)%centres.length
+      await page.touchscreen.tap(...centres[index])
+      await rail.locator('button:nth-child('+(index+1)+')[aria-pressed=true]').waitFor()
+      assert.ok(await rail.evaluate(el=>scrollY===0&&el.scrollTop===0))
+    }
+  }
   async function capture(scene){
     const creator=scene.startsWith('creator')
     const sizes=[[390,844],[320,568]]
@@ -191,6 +221,7 @@ try {
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),scene+' overflow at '+width)
       const suffix=height===504?'compact':width
       await page.screenshot({path:resolve(output,scene+'-'+suffix+'.png'),animations:'disabled',timeout:20000})
+      if(creator&&(height===568||height===844))await checkAccentRail(scene,width)
       if(scene==='settings'){
         // Check the initial 390px view. On the short phone use only normal
         // page scrolling, after capturing the same initial state.

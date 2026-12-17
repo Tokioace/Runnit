@@ -99,6 +99,10 @@ async function checkArchiveAndStats(page,origin,account,capture){
   assert.equal(await rows.count(),2)
   assert.match(await rows.first().textContent(),/60 m.*8,12 s/)
   assert.equal(await rows.nth(1).getAttribute('aria-pressed'),'true')
+  assert.deepEqual(await result.locator('.st-verdict').evaluate(el=>{
+    const style=getComputedStyle(el)
+    return [style.animationName,style.opacity,style.transform]
+  }),['none','1','none'])
   await capture('archive')
   const archive=account.counts()
   assert.ok(archive.profiles>before.profiles)
@@ -108,7 +112,7 @@ async function checkArchiveAndStats(page,origin,account,capture){
   await page.waitForURL(origin+'/stats?view=week')
   const stats=page.locator('.account-week')
   const records=stats.locator('section[aria-labelledby=stats-records]')
-  await records.getByRole('button',{name:'Ghost',pressed:true}).waitFor()
+  await records.getByRole('button',{name:'Training',pressed:true}).waitFor()
   // The saved goal arrives independently of the history and its initial value is 1 km.
   await stats.locator('#stats-goal-select option[value="3000"]:checked').waitFor({state:'attached'})
   assert.ok(account.counts().goals>archive.goals && account.counts().profiles>archive.profiles)
@@ -117,7 +121,12 @@ async function checkArchiveAndStats(page,origin,account,capture){
   assert.deepEqual(await records.locator('.week-metrics strong').allTextContents(),['—','00:08,12','—'])
   assert.equal(await records.getByText('Archiv · 75 m · 00:12,34',{exact:true}).count(),1)
   await records.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
+  const training=stats.locator('section[aria-labelledby=stats-duel] .week-metrics').last()
+  assert.deepEqual(await training.locator('span').allTextContents(),['Läufe','Tage','Strecke'])
+  assert.deepEqual(await training.locator('strong').allTextContents(),['2','2','0,14 km'])
   await capture('records')
+  await training.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
+  await capture('training-days')
   await records.getByRole('button',{name:'1v1'}).click()
   await records.getByRole('button',{name:'1v1',pressed:true}).waitFor()
   assert.deepEqual(await records.locator('.week-metrics strong').allTextContents(),['—','—','—'])

@@ -20,7 +20,7 @@ type Props = { userId?: string | null; sessionSignal?: AbortSignal };
 const goals = [1000,3000,5000,10000] as const;
 
 function ModeTabs({mode,set}:{mode:'duel'|'ghost';set:(mode:'duel'|'ghost')=>void}){
-  return <Tabs options={['1v1','Ghost']} current={mode==='duel'?'1v1':'Ghost'}
+  return <Tabs options={['1v1','Training']} current={mode==='duel'?'1v1':'Training'}
     set={label=>set(label==='1v1'?'duel':'ghost')}/>;
 }
 
@@ -138,11 +138,11 @@ function WeeklyStats({userId,sessionSignal}:Props){
  const saved=goalReady&&!goal.saving&&savedGoal===goal.goalM&&savedGoal===goalDraft;
  const allEntries=useMemo(()=>[
    ...races.map(r=>({id:'d-'+r.id,at:r.occurredAt,
-     title:'1V1 · '+r.distanceM+' M',time:formatStatsTime(r.timeMs),
+     title:(r.archivedPersonal?'ARCHIV':'1V1')+' · '+r.distanceM+' M',time:formatStatsTime(r.timeMs),
      sub:r.archivedPersonal?'PRIVATE LAUFZEIT · OHNE WERTUNG':r.completed?r.outcome==='won'?'DUELL GEWONNEN':r.outcome==='lost'?'DUELL VERLOREN':r.outcome==='tie'?'REMIS':'ERGEBNIS GESPEICHERT':'DUELL NICHT ABGESCHLOSSEN'})),
    ...ghostSessions.map(g=>({id:'g-'+g.id,at:g.created_at,
-     title:'GHOST · '+g.target_distance_m+' M',time:formatStatsTime(g.elapsed_ms),
-     sub:g.run_state==='finished'?'SOLO-TRAINING · ABGESCHLOSSEN':'TRAINING ABGEBROCHEN'})),
+     title:'TRAINING · '+g.target_distance_m+' M',time:formatStatsTime(g.elapsed_ms),
+     sub:g.run_state==='finished'?'ABGESCHLOSSEN':'TRAINING ABGEBROCHEN'})),
  ].sort((a,b)=>Date.parse(b.at)-Date.parse(a.at)||a.id.localeCompare(b.id)),[races,ghostSessions]);
  const entries=useMemo(()=>allEntries.slice(0,historyLimit),[allEntries,historyLimit]);
  const weekly=weeklyGoalDisplay(stats.weeklyMeasuredDistanceM,goalReady?goal.goalM:null);
@@ -223,7 +223,7 @@ function WeeklyStats({userId,sessionSignal}:Props){
        </div>
        {(recordMode==='duel'?stats.bestTimes[75]:stats.ghostBestTimes[75])!==null&&
          <p>Archiv · 75 m · {formatStatsTime(recordMode==='duel'?stats.bestTimes[75]:stats.ghostBestTimes[75])}</p>}
-       <p>{recordMode==='duel'?'Nur Duelle mit beiden Zeiten.':'Private Ghost-Zeiten ohne Ranglistenwertung.'}</p>
+       <p>{recordMode==='duel'?'Nur Duelle mit beiden Zeiten.':'Solo und Ghost · privat, ohne Rangliste.'}</p>
      </section>
 
      <section className="aero-glass" aria-labelledby="stats-duel">
@@ -234,13 +234,13 @@ function WeeklyStats({userId,sessionSignal}:Props){
          <div><span>Siegquote</span><strong>{winRate===null?'—':winRate+'%'}</strong></div>
        </div>
        <p>Niederlagen · {stats.losses} &nbsp; Remis · {stats.ties}</p>
-       <h2><Activity size={22} aria-hidden/>Solo</h2>
+       <h2><Activity size={22} aria-hidden/>Training</h2>
        <div className="week-metrics">
-         <div><span>Trainings</span><strong>{stats.soloTrainings}</strong></div>
-         <div><span>Ghost</span><strong>{stats.ghostTrainings}</strong></div>
+         <div><span>Läufe</span><strong>{stats.soloTrainings}</strong></div>
+         <div><span>Tage</span><strong>{stats.trainingDays}</strong></div>
          <div><span>Strecke</span><strong>{formatStatsDistance(stats.soloMeasuredDistanceM)}</strong></div>
        </div>
-       <p>Ghost zählt als Solo-Training.</p>
+       <p>Jeder Tag mit Solo- oder Ghost-Lauf zählt einmal.</p>
      </section>
 
      <details className="aero-glass week-history" open={historyOpen} onToggle={event=>setHistoryOpen(event.currentTarget.open)}>
@@ -249,7 +249,7 @@ function WeeklyStats({userId,sessionSignal}:Props){
          <ol>{entries.map(e=><li key={e.id}><span><strong>{e.title}</strong><small>{e.sub} · {Number.isFinite(Date.parse(e.at))?new Date(e.at).toLocaleDateString('de-DE'):''}</small></span><b>{e.time}</b></li>)}</ol>}
        {entries.length<allEntries.length&&<button type="button" className="aero-button" onClick={()=>setHistoryLimit(n=>n+12)}>Ältere Läufe anzeigen ({allEntries.length-entries.length})</button>}
        {entries.length>12&&<button type="button" className="aero-button" onClick={()=>setHistoryLimit(12)}>Weniger anzeigen</button>}
-       {allEntries.length>0&&<p>Bis zu 150 Duell- und Archiveinträge und 150 Ghost Runs. Ältere Daten können fehlen.</p>}
+       {allEntries.length>0&&<p>Bis zu 150 Duell- und Archiveinträge und 150 Trainings. Ältere Daten können fehlen.</p>}
      </details>
      <details className="aero-glass week-history">
        <summary id="stats-performance"><Gauge size={21} aria-hidden/>Leistungsverlauf<ChevronDown aria-hidden/></summary>

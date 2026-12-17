@@ -101,7 +101,7 @@ export async function captureMapStates(page,origin,capture,factory) {
       await status('GPS ± 4 m')
       await choose.waitFor()
       await mapLayers(true)
-      assert.ok(mapRequests.includes(style) && district.buildings>0,'Missing map after list entry')
+      assert.ok(mapRequests.some(href=>href===style) && district.buildings>0,'Missing map after list entry')
       const canvas=await page.locator('.maplibregl-canvas').elementHandle()
       await button('Zur flachen 2D-Karte wechseln').click()
       const flat=button('Zur schrägen 3D-Karte wechseln')

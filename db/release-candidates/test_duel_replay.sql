@@ -326,8 +326,10 @@ BEGIN
   d:=CASE WHEN m=60 THEN '20000000-0000-4000-8000-000000000092'::uuid
                     ELSE '20000000-0000-4000-8000-000000000093'::uuid END;
   body:='{"timeMs":10000,"points":[{"ms":0,"m":0},{"ms":2500,"m":18},{"ms":5000,"m":18},{"ms":7500,"m":16},{"ms":10000,"m":50}]}';
-  IF public.duel_replay(a,d,'share',jsonb_set(body,'{points,4,m}',to_jsonb(m))) IS DISTINCT FROM waiting
+  body:=jsonb_set(body,'{points,4,m}',to_jsonb(m));
+  IF public.duel_replay(a,d,'share',body) IS DISTINCT FROM waiting
   THEN RAISE EXCEPTION 'Valid trace rejected for %',m; END IF;
+  IF m=60 THEN PERFORM set_config('test.run_a60',body::text,true); END IF;
  END LOOP;
  d:='20000000-0000-4000-8000-000000000098';
  IF public.duel_replay(a,d,'revoke',NULL) IS DISTINCT FROM closed THEN RAISE EXCEPTION 'Early revoke'; END IF;
@@ -338,6 +340,71 @@ BEGIN
  THEN RAISE EXCEPTION 'Expected waiting session'; END IF;
 END
 $modern$;
+
+-- Keep A's waiting trace for the contact-block test below. Simulate 951
+-- by dropping only the capability header, keeping both live logins intact.
+SAVEPOINT mixed_replay;
+SET LOCAL test.actor='00000000-0000-4000-8000-000000000092';
+SET LOCAL test.session='10000000-0000-4000-8000-000000000092';
+DO $mixed_replay$
+DECLARE d uuid:='20000000-0000-4000-8000-000000000092';
+ modern text:=current_setting('request.headers');
+ ra jsonb:=current_setting('test.run_a60')::jsonb;
+ rb jsonb:='{"timeMs":11000,"points":[{"ms":0,"m":0},{"ms":3000,"m":15},{"ms":5500,"m":30},{"ms":8200,"m":45},{"ms":11000,"m":60}]}';
+ ready jsonb:=current_setting('test.ready')::jsonb; closed jsonb:=current_setting('test.closed')::jsonb;
+ response jsonb; remaining integer; previous integer:=600000;
+BEGIN
+ PERFORM set_config('request.headers','{}',true);
+ IF public.duel_replay(auth.uid(),d,'share',rb) IS DISTINCT FROM closed
+ THEN RAISE EXCEPTION 'Headerless 60 m consent accepted'; END IF;
+ PERFORM set_config('request.headers',modern,true);
+ IF public.duel_replay(auth.uid(),d,'take',NULL) IS DISTINCT FROM current_setting('test.available')::jsonb
+ THEN RAISE EXCEPTION 'Rejected consent changed the 60 m exchange'; END IF;
+ IF public.duel_replay(auth.uid(),d,'share',rb) IS DISTINCT FROM ready
+ THEN RAISE EXCEPTION 'Second 60 m consent failed'; END IF;
+ FOR perspective IN 1..2 LOOP
+  IF perspective=2 THEN
+   PERFORM set_config('test.actor',current_setting('test.a'),true);
+   PERFORM set_config('test.session','10000000-0000-4000-8000-000000000091',true);
+  END IF;
+  response:=public.duel_replay(auth.uid(),d,'take',NULL);
+  remaining:=(response->>'remainingMs')::integer;
+  IF remaining IS NULL OR remaining NOT BETWEEN 1 AND previous
+  OR response IS DISTINCT FROM jsonb_build_object('state','ready','remainingMs',remaining,
+     'mine',CASE WHEN perspective=1 THEN rb ELSE ra END,'peer',CASE WHEN perspective=1 THEN ra ELSE rb END)
+  THEN RAISE EXCEPTION 'Incorrect 60 m replay for perspective %',perspective; END IF;
+  previous:=remaining;
+ END LOOP;
+ PERFORM set_config('request.headers','{}',true);
+ IF public.duel_replay(auth.uid(),d,'status',NULL) IS DISTINCT FROM closed
+ OR public.duel_replay(auth.uid(),d,'take',NULL) IS DISTINCT FROM closed
+ OR public.duel_replay(auth.uid(),d,'share',ra) IS DISTINCT FROM closed
+ THEN RAISE EXCEPTION 'Headerless request accessed the 60 m pair'; END IF;
+ PERFORM set_config('request.headers',modern,true);
+ IF public.duel_replay(auth.uid(),d,'status',NULL) IS DISTINCT FROM ready
+ THEN RAISE EXCEPTION 'Missing header invalidated 60 m consent'; END IF;
+ PERFORM set_config('request.headers','{}',true);
+ IF public.duel_replay(auth.uid(),d,'revoke',NULL) IS DISTINCT FROM closed
+ THEN RAISE EXCEPTION 'Headerless revocation disclosed data'; END IF;
+ PERFORM set_config('request.headers',modern,true);
+ IF public.duel_replay(auth.uid(),d,'share',ra) IS DISTINCT FROM closed
+ THEN RAISE EXCEPTION '60 m consent revived after headerless revocation'; END IF;
+ PERFORM set_config('test.actor',current_setting('test.b'),true);
+ PERFORM set_config('test.session','10000000-0000-4000-8000-000000000092',true);
+ IF public.duel_replay(auth.uid(),d,'take',NULL) IS DISTINCT FROM closed
+ THEN RAISE EXCEPTION 'Peer retrieved 60 m replay after headerless revocation'; END IF;
+END
+$mixed_replay$;
+RESET ROLE;
+DO $mixed_erasure$
+BEGIN
+ IF NOT EXISTS(SELECT FROM runnit_private.duel_replays WHERE duel_id='20000000-0000-4000-8000-000000000092'
+    AND run_lo IS NULL AND run_hi IS NULL AND tag_lo IS NULL AND tag_hi IS NULL)
+ THEN RAISE EXCEPTION 'Headerless 60 m revocation did not leave a cleared receipt'; END IF;
+END
+$mixed_erasure$;
+ROLLBACK TO SAVEPOINT mixed_replay;
+RELEASE SAVEPOINT mixed_replay;
 RESET ROLE;
 SAVEPOINT erase_profile;
 DELETE FROM auth.users WHERE id=current_setting('test.b')::uuid;
