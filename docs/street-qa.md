@@ -1061,3 +1061,13 @@ Der Ablauf in `scripts/qa-account-street.mjs` beginnt auf dem regulären Einstie
 Den lokalen Datensatz mit den Feldern Zeit, Zeitpunkte und Distanzen prüfen und die Seite neu laden. Bei der Wiedergabe trägt Zoe das im Test nach dem Lauf ausgewählte Team-Outfit. Bei 0,6 m die Ansicht für die Sichtprüfung sichern, ins Ziel springen und die Millisekunden mit der gespeicherten Zusammenfassung vergleichen. Die lokale Spur muss unverändert sein. Beim erneuten Ansehen darf keine Standortanfrage ausgelöst werden.
 
 Lokale Vorprüfung mit dem GPS-Evaluator und der Speicherung des Geräte-Ghosts. 500 Zeitabstände von 1 bis 500 ms zwischen Start und erstem simuliertem Punkt. Alle 500 Wiedergabezeiten entsprachen der jeweils bestätigten Zusammenfassung. Zusätzlich zwei zulässige Varianten der Zusammenfassung und zehn Gegenproben im simulierten Transport. Die Tests ersetzen keine Laufmessung auf dem Gerät und keine serverseitige Rechteprüfung.
+
+## V344 · Quelldateien des iOS-Simulators
+
+Der isolierte Upgrade-Test überlagert vier Quelldateien in einer privaten Arbeitskopie. In der Fehlerprobe konnte die vorherige Fassung eine Datei mit zweitem Hardlink ändern. Tauschte die Probe den Pfad während des Builds durch einen symbolischen Link aus, schrieb die Wiederherstellung auf das neue Ziel.
+
+Der Build öffnet alle vier Dateien vor dem ersten Schreibvorgang. Jeder Deskriptor muss eine reguläre Datei mit einem einzigen Link bezeichnen. Die Prüfung des Inhalts, das Schreiben und das Wiederherstellen verwenden denselben Deskriptor. Auch nach einem Teilfehler beginnt die Wiederherstellung bei Byte null und setzt die Dateilänge zurück. Schlägt sie selbst fehl, werden die übrigen Dateien weiter bearbeitet und die Fehler gemeinsam gemeldet. Eine solche Arbeitskopie verwerfen.
+
+Die acht Tests in `tests/iosAccountDispatch.test.mjs` prüfen unter anderem Links, Pfadtausch, unvollständige Schreibvorgänge und Fehler während der Wiederherstellung. Bei 28 ergänzenden lokalen Fehlersimulationen waren alle 106 geprüften Deskriptoren danach geschlossen. Im vollständigen Offline-Web-Build war die Sicherheitsrichtlinie vor dem ersten Script eingetragen. Anschließend stimmten die vier SHA-256-Prüfsummen der Quellen wieder mit den Ausgangswerten überein. Auch der folgende reguläre Web-Build gelang.
+
+Die privaten Elternverzeichnisse bleiben Voraussetzung. O_NOFOLLOW schützt die letzte Pfadkomponente. Die Prüfung betrifft den lokalen Build und seine Browserprobe. Das verwendete Testkonto bleibt auf die isolierte Umgebung beschränkt. Geräte-Upgrade, Schlüsselbund und reale Konten sind weiterhin gesondert zu prüfen.

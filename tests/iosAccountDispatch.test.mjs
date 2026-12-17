@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {mkdtempSync,readFileSync,writeFileSync,mkdirSync,rmSync} from 'node:fs'
+import fs,{mkdtempSync,readFileSync,writeFileSync,mkdirSync,rmSync,renameSync,symlinkSync,linkSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {pathToFileURL} from 'node:url'
@@ -27,14 +27,8 @@ test('only the selected offline simulator may build the account test',()=>{
 })
 
 test('the offline overlay blocks remote traffic, keeps native storage, and restores sources after failure',t=>{
-  const root=mkdtempSync(join(tmpdir(),'runnit-sim-'))
-  t.after(()=>rmSync(root,{recursive:true,force:true}))
-  mkdirSync(join(root,'src/lib'),{recursive:true})
-  mkdirSync(join(root,'scripts'))
-  const files=['index.html','src/lib/supabaseClient.ts','src/main.tsx','scripts/ios-offline-account.ts']
-  const originals=files.map(f=>readFileSync(new URL('../'+f,import.meta.url),'utf8'))
-  files.forEach((name,i)=>writeFileSync(join(root,name),originals[i]))
-  const read=()=>files.map(f=>readFileSync(join(root,f),'utf8'))
+  const {root,files,originals}=simulatorSources(t)
+  const read=()=>files.map(f=>readFileSync(f,'utf8'))
   for(const fail of [false,true]){
     const build=()=>withAccountSimulator(root,()=>{
       const [html,client,entry,fixture]=read()
@@ -55,7 +49,7 @@ test('the offline overlay blocks remote traffic, keeps native storage, and resto
     else build()
     assert.deepEqual(read(),originals)
   }
-  writeFileSync(join(root,files[2]),'modified')
+  writeFileSync(files[2],'modified')
   assert.throws(()=>withAccountSimulator(root,()=>{}),/Unexpected account simulator source/)
   assert.deepEqual(read().slice(0,2),originals.slice(0,2))
 })
@@ -128,4 +122,69 @@ test('full 60 m rankings and fresh owner consent require separate authenticated 
   }
   writeFileSync(join(root,'scripts',fixture),read('scripts/'+fixture)+'\n')
   assert.throws(()=>withAccountSimulator(root,()=>{}),/Unexpected account simulator source/)
+})
+
+function simulatorSources(t){
+  const dir=mkdtempSync(join(tmpdir(),'runnit-links-'))
+  t.after(()=>rmSync(dir,{recursive:true,force:true}))
+  const root=join(dir,'source')
+  mkdirSync(join(root,'src/lib'),{recursive:true})
+  mkdirSync(join(root,'scripts'))
+  const names=['index.html','src/lib/supabaseClient.ts','src/main.tsx','scripts/ios-offline-account.ts']
+  const files=names.map(name=>join(root,name))
+  const originals=names.map(name=>readFileSync(new URL('../'+name,import.meta.url),'utf8'))
+  files.forEach((file,i)=>writeFileSync(file,originals[i]))
+  return {root,files,originals,last:files.at(-1),outside:join(dir,'outside')}
+}
+
+for(const [kind,link] of [['symlink',symlinkSync],['hardlink',linkSync]]){
+  test('the simulator rejects a '+kind+' in the final source before building',t=>{
+    const {root,files,originals,last,outside}=simulatorSources(t)
+    renameSync(last,outside)
+    link(outside,last)
+    assert.throws(()=>withAccountSimulator(root,()=>assert.fail('unexpected build')),/Expected regular source|ELOOP/)
+    assert.deepEqual(files.map(file=>readFileSync(file,'utf8')),originals)
+    assert.equal(readFileSync(outside,'utf8'),originals.at(-1))
+  })
+}
+
+test('failed build restores the original source without following a replacement symlink',t=>{
+  const {root,files,originals,last,outside}=simulatorSources(t)
+  const moved=last+'.moved'
+  writeFileSync(outside,'untouched')
+  assert.throws(()=>withAccountSimulator(root,()=>{
+    assert.notEqual(readFileSync(last,'utf8'),originals.at(-1))
+    renameSync(last,moved)
+    symlinkSync(outside,last)
+    throw Error('synthetic build failure')
+  }),/synthetic build failure/)
+  assert.equal(readFileSync(outside,'utf8'),'untouched')
+  assert.deepEqual([...files.slice(0,-1),moved].map(file=>readFileSync(file,'utf8')),originals)
+})
+
+test('a partial simulator write is rolled back even before build starts',t=>{
+  const {root,files,originals}=simulatorSources(t)
+  const {writeSync}=fs
+  let calls=0
+  t.mock.method(fs,'writeSync',(fd,bytes,offset,count,pos)=>{
+    if(calls++===0)return writeSync(fd,bytes,offset,17,pos)
+    if(calls===2){
+      assert.equal(offset,17)
+      assert.equal(pos,17)
+      throw Error('synthetic partial write')
+    }
+    return writeSync(fd,bytes,offset,count,pos)
+  })
+  assert.throws(()=>withAccountSimulator(root,()=>assert.fail('unexpected build')),/synthetic partial write/)
+  assert.deepEqual(files.map(f=>readFileSync(f,'utf8')),originals)
+})
+
+test('a failed restore preserves the build error and cleans up the remaining files',t=>{
+  const {root,files,originals}=simulatorSources(t)
+  const build=Error('synthetic build failure'),restore=Error('synthetic restore failure')
+  assert.throws(()=>withAccountSimulator(root,()=>{
+    t.mock.method(fs,'writeSync',()=>{throw restore},{times:1})
+    throw build
+  }),error=>error instanceof AggregateError&&error.errors[0]===build&&error.errors[1]===restore)
+  assert.deepEqual(files.slice(1).map(f=>readFileSync(f,'utf8')),originals.slice(1))
 })

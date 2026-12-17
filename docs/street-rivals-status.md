@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V343 · Fußführung im Sprint · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V344 · Wiederherstellung beim iOS-Testbuild · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V343
+## Aktueller Prüfstand V344
+
+[Quelldateien des iOS-Simulators](street-qa.md#v344--quelldateien-des-ios-simulators). Der lokale Testbuild hat nach der Wiederherstellung für alle vier Quellen dieselben SHA-256-Prüfsummen ergeben. 2.372 lokale Tests in 393 Dateien, 46 iOS-Projektprüfungen, zehn paketierte API-Tests im Prozess, TypeScript und beide Web-Builds bestanden. Geräteprüfung und signierte Freigabe bleiben offen.
+
+### V343
+
+Sechs erfolgreiche Prüfungen für `254b0e82` einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49993351040). [Zoe im Geräte-Ghost bei 0,6 und 49,1 m](review/v343-browser.webp) im regulären Einstieg mit synthetischem Lauf. Die erste Ansicht wurde mit V342 bei gleicher Distanz verglichen. Die angezeigten Zeiten stammen aus unabhängigen Testläufen.
 
 [Fußführung im Sprint](street-studio.md#v343--fußführung-im-sprint). [Zak und Zoe im Vergleich](review/v343-stride.webp). 2.367 lokale Tests in 393 Dateien, 46 iOS-Projektprüfungen, zehn paketierte API-Tests im Prozess, TypeScript und beide Web-Builds bestanden. Die Browserprobe springt im gespeicherten 100-m-Ghost nach dem Antritt bis 50 m und von dort zurück auf 49,1 m. Bildrate und Bedienung auf dem iPhone bleiben offen.
 

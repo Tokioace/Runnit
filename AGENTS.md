@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V343
+Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V344
 
 ## Jetzt einsteigen
 
@@ -16,6 +16,7 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritte. Die [Entwicklung V173 bis V259](docs/archive/agents-v173-v259.md) enthält die bisherigen Entscheidungen, Risiken und Nachweise. Die darin benannten Abnahmen gelten fort, soweit sie nicht inzwischen belegt oder durch eine neuere Entscheidung ersetzt sind.
 
+- V344 [Quelldateien des iOS-Simulators](docs/street-qa.md#v344--quelldateien-des-ios-simulators). Offline-Upgrade im Browser erneut prüfen. V343 `254b0e82` mit sechs erfolgreichen Prüfungen einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49993351040). [Ghost bei 0,6 und 49,1 m](docs/review/v343-browser.webp) gesichtet. Als Nächstes den Höhenverlauf nach dem ersten Abdruck bei Zak und Zoe prüfen. Die signierte Geräteabnahme bleibt offen.
 - V343 [Fußführung im Sprint](docs/street-studio.md#v343--fußführung-im-sprint). Die Browseraufnahme ghost-stride bei 49,1 m im 100-m-Ghost prüfen. V342 `709389ac` mit sechs erfolgreichen Prüfungen einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49990655363). [Abdruck im Browser](docs/review/v342-browser.webp) gesichtet. Die Zeitabstände auf echten iPhones und die signierte Abnahme bleiben offen.
 - V342 [Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/49990014909) bei `7d2cdcb9` nach erfolgreicher 100-m-Probe im Verlauf abgebrochen. Der Test wartet nach dem Filterwechsel die abschließende Scrollkorrektur der Navigation ab und prüft die Sichtbarkeit vor dem Klick. Die Grenze von drei Pixeln bleibt bestehen. Fünf weitere Prüfungen bestanden. Vollständige Wiederholung prüfen.
 - V342 [Kniestreckung beim Antritt](docs/street-studio.md#v342--kniestreckung-beim-antritt). Die Browserbilder ghost-100m und ghost-push bei 0,6 und 1,7 m im 100-m-Ghost prüfen. V341 `adbdbb64` mit sechs erfolgreichen Prüfungen einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49988797985). Beim verzögerten Modell während des Ladens pausiert. Nach der Freigabe blieb Zoe bei null in der Startposition. Den anschließenden Abdruck mit V340 verglichen. Reale Geräte und VoiceOver weiter offen.
