@@ -102,9 +102,13 @@ function legAngles(back:number,down:number,upper:number,lower:number,margin:numb
   return {pitch:(aim-bend(upper,lower))/rad,shin:(aim+bend(lower,upper))/rad};
 }
 
-function startLeg(id:0|1,near:boolean,setPose:number,meters:number,drive:number,run:number,cycle:Limb){
+function startLeg(id:0|1,near:boolean,opening:number,setPose:number,meters:number,drive:number,run:number,cycle:Limb){
   const r=rigs[id];
-  const preFoot=near?mix(36,46,setPose):mix(85,70,setPose);
+  // Zoe needs a flatter shoe while kneeling to clear the shorts.
+  // Roll over the front toe only as the body starts moving forward.
+  const preFoot=near
+    ? mix(id?29:36,36,setPose)+10*setPose*ease(0,.35,meters)
+    : mix(85,70,setPose);
   const foot=mix(mix(preFoot,near?74:25,drive),cycle.foot,run);
   // Keep both forefeet planted as the pelvis rises. Solve the knee
   // using the actual shoe toe and both segment lengths in bind space.
@@ -114,10 +118,15 @@ function startLeg(id:0|1,near:boolean,setPose:number,meters:number,drive:number,
   const down=lift-toe*s0-.0821*c0;
   const back=meters+toe*c0-.0821*s0-(near?(id?.109:.09):(id?-.406:-.425));
   const upper=Math.hypot(...sub(r.hip,r.knee)),lower=Math.hypot(...sub(r.knee,r.ankle));
-  const angles=legAngles(back,down,upper,lower,.026);
+  // The lead knee sits just outside the hip in the crouch. Project
+  // both segments onto the lane plane before solving for the toe.
+  const offset=upper*Math.sin(opening);
+  const angles=legAngles(back,down,upper*Math.cos(opening),Math.sqrt(lower*lower-offset*offset),.026);
   const release=near?ease(.51,.68,meters):ease(.095,.25,meters);
   const recovery=ease(.235,.786,meters);
-  const backLeg=mix(31,-79,recovery);
+  // The first knee drive stays lower than the upright sprint cycle
+  // while the chest is still pitched forward.
+  const backLeg=mix(31,-59,recovery);
   const backShin=mix(53,31,recovery)+22*Math.sin(recovery*Math.PI);
   const pitch=mix(mix(angles.pitch,near?39:backLeg,release),cycle.hip,run*release);
   const shin=mix(mix(angles.shin,near?49:backShin,release),cycle.knee,run*release);
@@ -227,7 +236,8 @@ export function teamStride(id:0|1,meters:number,total:number,palette:Float32Arra
   function action(s:number,a:typeof p.near,j:number){
     const near=s===1;
     const hip=side(r.hip,s),knee=side(r.knee,s),ankle=side(r.ankle,s);
-    const leg=run<1?startLeg(id,near,setPose,meters,drive,run,a):
+    const opening=near && meters<.34 ? 7*rad*(1-ease(.06,.34,meters)) : 0;
+    const leg=run<1?startLeg(id,near,opening,setPose,meters,drive,run,a):
       {pitch:a.hip,shin:a.knee,foot:a.foot};
     // Open the elbow on the backswing and bring the returning hand
     // toward the cheek. Keep the first, longer push and finish distinct.
@@ -250,7 +260,7 @@ export function teamStride(id:0|1,meters:number,total:number,palette:Float32Arra
     const swingOut=near?ease(.53,.95,meters):ease(.115,.48,meters);
     // Zak needs extra clearance as the rear thigh passes the planted leg.
     const widen=id===0 && !near ? .16*ease(.115,.38,meters)*(1-ease(.455,.79,meters)) : 0;
-    const thighAngle=(thighRoll-s*.015*(1-swingOut))*free-widen;
+    const thighAngle=(thighRoll-s*.015*(1-swingOut))*free-widen+opening;
     const brace=swingOut<1
       ? -Math.asin((root[0]+Math.hypot(...sub(knee,hip))*Math.sin(thighAngle))/Math.hypot(...sub(ankle,knee)))
       : 0;

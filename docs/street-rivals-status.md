@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V350 · Tiefstart und Zielbild · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V351 · Erster Kniehub und Schuhkontakt · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V350
+## Aktueller Prüfstand V351
+
+[Erster Kniehub und Schuhkontakt](street-studio.md#v351--erster-kniehub-und-schuhkontakt). Die beiden neuen Modelltests erkennen die vorherigen Überschneidungen am ersten Schritt bei Zak und am Schuh in Zoes Startposition. 2.393 lokale Tests in 394 Dateien, 46 iOS-Projektprüfungen, zehn paketierte API-Tests im Prozess, TypeScript und beide Web-Builds bestanden. Als Nächstes die neue Browseraufnahme bei 0,6 m prüfen. Verdeckte Kontakte zwischen vorderem Bein und Trikot, die Geräteprüfung und die signierte Freigabe bleiben offen.
+
+### V350
+
+Alle sechs GitHub-Prüfungen bei `44aed533` einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/50005372581) bestanden. [Zielbild vorher und nachher](review/v350-ziel.webp). Die erneut ausgelöste Feier blieb im Foto. Die Zeiten und Bedienelemente darunter blieben frei.
 
 [Standfläche beim Tiefstart](street-studio.md#v350--standfläche-beim-tiefstart). Die Schuhe halten beim Antritt die Spur. Zak führt sein hinteres Knie am Standbein vorbei. [Zielbild und Jubel](street-qa.md#v350--zielbild-und-jubel). 2.391 lokale Tests in 394 Dateien, 46 iOS-Projektprüfungen, zehn paketierte API-Tests im Prozess, TypeScript und beide Web-Builds bestanden. Im Browser das Foto beim Jubel und die Zeiten im Ergebnis kontrollieren. Kontakte mit dem Trikot bei starker Hüftbeugung, Geräteprüfung und signierte Freigabe bleiben offen.
 

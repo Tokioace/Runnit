@@ -34,10 +34,16 @@ for(const [id,name] of ['zak','zoe'].entries()){
   const weights=teamWeights(vertices,id)
   const view=new DataView(vertices.buffer,vertices.byteOffset,vertices.length)
   const xyz=i=>view.getInt16(i,true)/14500
+  const collar=[],hem=[],thigh=[],jersey=[]
   const innerThighs=[[],[]],hands=[[],[]],soles=[[],[]],knee=[],chest=[],shorts=[]
   for(let i=0,k=0;i<vertices.length;i+=14,k+=3){
     const x=xyz(i),y=xyz(i+2),z=xyz(i+4),side=Number(x>0)
     const point=[x,y,z,8*weights[k],8*weights[k+1],weights[k+2]/255]
+    const tag=vertices[i+12]
+    if(tag===3&&x>0&&z<-.04&&y>.14)collar.push(point)
+    if(tag===2&&x>0&&y<.75&&z<-.05)hem.push(point)
+    if(tag===1&&x<0&&y>.56&&y<.72&&z>0)thigh.push(point)
+    if(tag===2&&y>.945&&y<1.14&&z>.07)jersey.push(point)
     if(vertices[i+12]===2&&Math.abs(x)<.025&&y>1.17&&y<1.24&&z>.04)chest.push(point)
     if(vertices[i+12]===2&&y>.7&&y<.84&&z<-.07)shorts.push(point)
     if(vertices[i+12]===1&&y>.39&&y<.72&&Math.abs(x)<.095)innerThighs[side].push(point)
@@ -65,16 +71,56 @@ for(const [id,name] of ['zak','zoe'].entries()){
   test(name+' plants hands and feet throughout the set',()=>{
     const palette=new Float32Array(104)
     const initial=new Map()
+    const previous=new Float32Array(104),mid=new Float32Array(104)
+    const slip=[0,0]
     for(let i=0;i<=48;i++){
       const {center}=teamStride(id,0,100,palette,i/48)
-      for(const group of [...hands,...soles]){
+      for(const group of hands){
         const contact={}
         project(group,palette,center,contact)
         if(!i)initial.set(group,contact.z)
         // The lowest point can move to the adjacent vertex on a fingertip.
         assert.ok(Math.abs(contact.z-initial.get(group))<.003)
       }
+      if(i){
+        // A rolling shoe can move from one supporting vertex to another.
+        // Track the same vertex at both ends and sum all travel, even
+        // when it reverses or moves sideways.
+        const middle=teamStride(id,0,100,mid,(i-.5)/48)
+        for(const [side,sole] of soles.entries()){
+          const support={},a={},b={}
+          const h=project(sole,mid,middle.center,support)
+          assert.ok(h>=-.001&&h<.006)
+          project([support.point],previous,0,a)
+          project([support.point],palette,0,b)
+          slip[side]+=Math.hypot(a.x-b.x,a.z-b.z)
+        }
+      }
+      previous.set(palette)
     }
+    for(const distance of slip)assert.ok(distance<.003,'sole slip '+distance)
+  })
+
+  test(name+' keeps the shoe collar and first driving thigh clear of the kit',()=>{
+    const palette=new Float32Array(104)
+    // Mesh samples at the observed pinch points, alongside the independent
+    // triangle intersection check. All distances are in model metres.
+    function clearance(m,ready,limb,fabric){
+      assert.ok(limb.length&&fabric.length)
+      const {center}=teamStride(id,m,100,palette,ready)
+      function world(point){
+        const hit={}
+        hit.y=project([point],palette,center,hit)
+        return hit
+      }
+      const cloth=fabric.map(world)
+      for(const a of limb.map(world))for(const b of cloth){
+        const d=(a.x-b.x)**2+(a.y-b.y)**2+(a.z-b.z)**2
+        if(d<.005**2)assert.fail('kit clearance at '+m+' m: '+Math.sqrt(d))
+      }
+    }
+    for(const ready of [0,.12,.18])clearance(0,ready,collar,hem)
+    for(const m of [.68,.7,.75,.76,.8,.84])clearance(m,1,thigh,jersey)
   })
 
   test(name+' releases the fingertips without sliding along the start line',()=>{
