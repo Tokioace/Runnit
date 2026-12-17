@@ -1,3 +1,5 @@
+import TeamStudio from './TeamStudio';
+import {teamModel} from './teamLook';
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import Runner, {type Frame} from '../Runner';
 import { rememberLookArt, type Identity, type Look } from '../settings';
@@ -5,7 +7,7 @@ import { prepareHeads } from './athleteModel';
 import { preparePortrait } from './garments';
 import { frameFor, renderer, studioAngle, type Lens, type StudioFrame, type CataloguePart } from './renderer';
 
-type Props = Identity & { look:Look; frame:StudioFrame; hairTool:boolean; covered:boolean; uncovered:boolean; onAvailable:(enabled:boolean)=>void };
+export type StudioProps = Identity & { look:Look; frame:StudioFrame; hairTool:boolean; covered:boolean; uncovered:boolean; onAvailable:(enabled:boolean)=>void; onTeamLoading:(loading:boolean)=>void };
 type Device = ReturnType<typeof renderer>;
 export type Capture = { ready:()=>boolean; sample:(field:CataloguePart,look:Look)=>Promise<string|undefined>|undefined; remember:()=>void; rotate:()=>void; center:(frame:'body'|'welcome')=>void; thumbnail:()=>string|undefined };
 
@@ -137,7 +139,7 @@ function animate(canvas:HTMLCanvasElement,gpu:Device,resume?:Viewpoint){
   };
 }
 
-const Studio=forwardRef<Capture,Props>(function Studio({frame,look,hairTool,userId,onAvailable,uncovered,covered},ref){
+const ModularStudio=forwardRef<Capture,StudioProps>(function Studio({frame,look,hairTool,userId,onAvailable,uncovered,covered},ref){
   const canvas=useRef<HTMLCanvasElement>(null);
   const device=useRef<Device>();
   const camera=useRef<ReturnType<typeof animate>>();
@@ -255,4 +257,7 @@ const Studio=forwardRef<Capture,Props>(function Studio({frame,look,hairTool,user
     {!active&&<Runner key={frame} look={uncovered?{...look,accessory:look.model===1&&look.accessory===0?4:1}:look} frame={frame==='welcome'?'body':frame} className="kit-model"/>}
   </div>;
 });
-export default Studio;
+export default forwardRef<Capture,StudioProps>(function StudioChoice(props,ref){
+  const id=teamModel(props.look);
+  return id===undefined?<ModularStudio ref={ref} {...props}/>:<TeamStudio key={id} id={id} ref={ref} {...props}/>;
+});

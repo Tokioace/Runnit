@@ -1,11 +1,12 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Check, Shuffle, Layers, Plus, Trash2, X } from 'lucide-react';
 import Athletes from './Athletes';
+import { teamLook } from './teamLook';
 import Runner from '../Runner';
 import { choices, coachLooks, parseLook, readPref, writePref, type CoachName, type Identity, type Look } from '../settings';
 
 type Entry = {look: Look; art?: string};
-type Props = Identity & {cover:(active:boolean)=>void; look:Look; shuffle:()=>void; thumbnail:()=>string|undefined; apply:(next:Look,id:number|CoachName)=>void};
+type Props = Identity & {cover:(active:boolean)=>void; look:Look; shuffle:()=>void; thumbnail:()=>string|undefined; apply:(next:Look,id:number|CoachName|'team',replaceVisor?:boolean)=>void};
 const slots=[1,2,3];
 const fields=Object.keys(choices) as (keyof Look)[];
 const same=(a:Look,b:Look)=>fields.every(key=>a[key]===b[key]);
@@ -50,7 +51,12 @@ export default function Looks({cover,userId,look,thumbnail,apply,shuffle}:Props)
     </button>
     <dialog ref={dialog} onClose={()=>{if(!dialog.current?.open){show(false);cover(false);}}}
       className="kit-looks aero-glass" data-athletes={preview||undefined} aria-label={preview?'Athleten in 3D':'Meine Looks'}>
-      {preview?<Athletes back={()=>show(false)} close={()=>dialog.current?.close()}/>:<>
+      {preview?<Athletes back={()=>show(false)} close={()=>dialog.current?.close()}
+        tryTeam={(model,hidden,replaceVisor)=>{
+          dialog.current?.close();
+          cover(false);
+          apply(teamLook(model,hidden),'team',replaceVisor);
+        }}/>:<>
       <div className="kit-title">
         <h2 className="aero-title">Meine Looks</h2>
         <button className="kit-glass" aria-label="Looks schließen" onClick={()=>dialog.current?.close()}><X/></button>

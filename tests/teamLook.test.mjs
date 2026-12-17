@@ -1,0 +1,72 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {teamLook,teamModel} from '../src/street/motion/studio/teamLook.ts'
+import {readFileSync} from 'node:fs'
+import {comicModel,teamLens} from '../src/street/motion/studio/comicModel.ts'
+import {choices,coachLooks,initialLook,parseLook,switchModel} from '../src/street/motion/settings.ts'
+
+test('existing coach hoodies, default identities and custom outfits stay modular',()=>{
+  for(const look of [initialLook,switchModel(initialLook,1),coachLooks.Zak,coachLooks.Zoe]){
+    assert.equal(teamModel(look),undefined)
+  }
+  for(const id of [0,1]){
+    const team=teamLook(id,false)
+    for(const field of ['top','legs','shoes','face','skin','hair','tint','model','build']){
+      const value=(team[field]+1)%choices[field].length
+      assert.equal(teamModel({...team,[field]:value}),undefined,field)
+    }
+    for(const accessory of [2,3,5])assert.equal(teamModel({...team,accessory}),undefined)
+  }
+})
+
+test('all team palettes and both supported visor states round-trip through the same twelve preferences',()=>{
+  for(const model of [0,1])for(const hidden of [false,true]){
+    const look=teamLook(model,hidden)
+    assert.equal(look.accessory,hidden?(model?4:1):0)
+    assert.equal(choices.top[look.top],'Team Shirt')
+    assert.equal(choices.legs[look.legs],'Race Split')
+    assert.equal(choices.shoes[look.shoes],'Sprint')
+    assert.equal(Object.keys(look).length,12)
+    for(const accent of choices.accent.keys())for(const fabric of choices.fabric.keys()){
+      const input={...look,accent,fabric}
+      const saved=parseLook(JSON.parse(JSON.stringify(input)))
+      assert.deepEqual(saved,input)
+      assert.equal(teamModel(saved),model)
+    }
+  }
+})
+
+test('team crops include the face centre, chest, shorts and shoe plane on tall and wide screens',()=>{
+  for(const model of [0,1])for(const aspect of [.39,.48,.8,1,1.9]){
+    for(const [frame,range] of Object.entries({
+      body:[0,1.74],portrait:[1.42,1.68],head:[1.4,1.73],
+      top:[.92,1.4],legs:[.3,.91],shoes:[0,.16]
+    })){
+      const {height,y,distance}=teamLens(model,frame,aspect)
+      assert.ok(Number.isFinite(distance)&&distance>1)
+      for(const point of range)assert.ok(Math.abs(point-y)<height/2,frame)
+    }
+  }
+})
+
+test('rotating a team shirt keeps the crown visible and the shoe view fits both soles',()=>{
+  for(const [id,name] of ['zak','zoe'].entries()){
+    const data=new Uint8Array(readFileSync(new URL('../public/street/athletes/'+name+'-comic.bin',import.meta.url))).buffer
+    const {vertices}=comicModel(data,id)
+    const view=new DataView(vertices.buffer,vertices.byteOffset,vertices.length)
+    const val=i=>view.getInt16(i,true)/14500
+    for(const frame of ['top','head','shoes'])for(const aspect of [.39,.53,.76,1,1.9]){
+      const {height,y,depth,distance}=teamLens(id,frame,aspect)
+      let vertical=0,horizontal=0
+      for(let i=0;i<vertices.byteLength;i+=14){
+        const shoes=frame==='shoes'
+        if(shoes&&vertices[i+12]!==3)continue
+        const dy=val(i+2)-y,r=Math.hypot(val(i),val(i+4)-depth)
+        const ratio=r/distance
+        vertical=Math.max(vertical,(shoes?Math.abs(dy):dy)*2/(height*(1-ratio)))
+        if(shoes)horizontal=Math.max(horizontal,r*2/(height*aspect*Math.sqrt(1-ratio*ratio)))
+      }
+      assert.ok(vertical>0&&vertical<1&&horizontal<1,JSON.stringify({name,aspect,frame,vertical,horizontal}))
+    }
+  }
+})

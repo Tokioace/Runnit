@@ -1,18 +1,19 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { ArrowLeft, Glasses, Rotate3D, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Glasses, Rotate3D, X } from 'lucide-react';
 import { blinkOnset, blinkSpan } from './renderer';
 import './athletes.css';
 
-type Props={back:()=>void; close:()=>void};
+type Props={back:()=>void; close:()=>void; tryTeam:(model:Model,hidden:boolean,replaceVisor:boolean)=>void};
 const names=['Zak','Zoe'] as const;
 const visors=['Original','Sprint','Alpine'] as const;
 type Model=0|1;
 
-export default function Athletes({back,close}:Props){
+export default function Athletes({back,close,tryTeam}:Props){
   const [model,select]=useState<Model>(0);
   const [portrait,zoom]=useState(false);
   const [hidden,hide]=useState(false);
   const [style,choose]=useState(0);
+  const replaceVisor=!hidden&&style!==0;
   const [attempt,retry]=useState(0);
   const [status,report]=useState<'loading'|'ready'|'failed'>('loading');
   const canvas=useRef<HTMLCanvasElement>(null);
@@ -156,6 +157,11 @@ export default function Athletes({back,close}:Props){
         {visors.map((label,id)=><button className="kit-glass" key={label}
           aria-pressed={!hidden&&style===id} onClick={()=>{choose(id);hide(false);}}>{label}</button>)}
       </div>
+      <button type="button" className="kit-glass athlete-try" disabled={status!=='ready'}
+        onClick={()=>tryTeam(model,hidden,replaceVisor)}>
+        {replaceVisor?'Team-Look mit Originalvisier':'Team-Look anprobieren'}
+        <ArrowRight size={18} aria-hidden/>
+      </button>
     </div>
   </>;
 }

@@ -37,3 +37,16 @@ export function comicLens(id:0|1,portrait:boolean,aspect:number){
   const y=portrait?(id?1.509:1.52)-Math.min(.11,(height-.565)*.39):.864;
   return {height,y,depth:portrait?.04:0,distance:portrait?1.32:5.1};
 }
+
+export type ComicFrame='body'|'portrait'|'head'|'top'|'legs'|'shoes';
+
+export function teamLens(id:0|1,frame:ComicFrame,aspect:number){
+  switch(frame){
+    case 'body':return comicLens(id,false,aspect);
+    case 'portrait':return comicLens(id,true,aspect);
+    case 'head':return {height:Math.max(.47,.38/aspect),y:id?1.555:1.565,depth:.045,distance:1.45};
+    case 'top':return {height:Math.max(1.02,.92/aspect),y:1.285,depth:.015,distance:2.55};
+    case 'legs':return {height:Math.max(1.14,.77/aspect),y:.578,depth:0,distance:2.85};
+    case 'shoes':return {height:Math.max(.425,.63/aspect),y:.095,depth:.035,distance:1.5};
+  }
+}

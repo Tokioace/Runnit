@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V318 · Gestoppte Ghost-Läufe · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V319 · Team-Look im Creator · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V318
+## Aktueller Prüfstand V319
+
+Über **Meine Looks → Athleten in 3D → Team-Look anprobieren** die festen 3D-Körper mit dem Team Shirt im regulären Creator ausprobieren. [Farben](review/v319-colors.webp) sowie [Speicherregeln und Grenzen](street-studio.md#v319--team-look-im-regulären-creator). Die Originalbrille sowie die Variante ohne Visier nutzen bestehende Werte. Sprint und Alpine bleiben Vorschauvarianten. Weitere Kleidungsstücke, Körperformen und das animierte Replay verwenden weiterhin die modulare Darstellung.
+
+2.293 lokale Tests in 389 Dateien, 46 iOS-Projektprüfungen, zehn API-Tests im Prozess, TypeScript und beide Web-Builds bestanden. Lokale Renderings mit Mesa. Die unabhängige Prüfung fand eine zu niedrige Kamera, zu frühes Speichern und die Wiederverwendung einer ausgefallenen Zeichenfläche. Diese Stellen sind angepasst. Die Browserprüfung erfasst die Anprobe, Farbänderung, Rückgängig, lokale Plätze, das Speichern mit drei Bildgrößen und erneutes Öffnen. Keine Geräte- oder TestFlight-Abnahme.
+
+### V318
 
 [Fehlende IMU-Daten ab GO](ghost-native-acceptance.md) werden beim gestoppten Ghost auch im privaten Kurzversuch erkannt. Drei Fehlerproben vor der Änderung reproduziert. 2.289 Tests in 388 Dateien, 46 iOS-Projektprüfungen, zehn API-Tests im Prozess, TypeScript und beide Web-Builds lokal erfolgreich. [Creator-Galerie V315 und V317 in Chromium](review/v317-creator-gallery.webp) verglichen. In beiden Bildern dieselbe Kamera und Bildschirmgröße. Keine Gerätefreigabe.
 

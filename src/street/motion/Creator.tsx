@@ -95,6 +95,7 @@ function Editor({ userId, service }: Props) {
   const studio=useRef<Capture>(null);
   const [covered,cover]=useState(false);
   const [canTurn,enable]=useState(false);
+  const [teamLoading,setTeamLoading]=useState(false);
   const [look, set] = useState(() => getLook(userId));
   const [field, select] = useState<keyof Look>('top');
   const [history,remember] = useState<Look[]>([]);
@@ -156,15 +157,15 @@ function Editor({ userId, service }: Props) {
     tryOn({index,look:{...look,...collection[index].outfit}});
     compare(false);
   }
-  // The new Save and Undo targets sit under the two fitting actions.
+  // Save and Undo can sit under fitting actions or the open locker.
   // Ignore only a second pointer click in the same spot during the change.
   const lastTap=useRef<{x:number;y:number;at:number}>();
   function guard(event:MouseEvent){
     if(!event.detail)return;
     const tap={x:event.clientX,y:event.clientY,at:performance.now()};
     const recent=lastTap.current;
-    lastTap.current=styling?tap:undefined;
-    if(!styling&&recent&&tap.at-recent.at<320&&Math.hypot(recent.x-tap.x,recent.y-tap.y)<14){
+    lastTap.current=styling||covered?tap:undefined;
+    if(!styling&&!covered&&recent&&tap.at-recent.at<320&&Math.hypot(recent.x-tap.x,recent.y-tap.y)<14){
       event.preventDefault();
       event.stopPropagation();
     }
@@ -252,7 +253,7 @@ function Editor({ userId, service }: Props) {
             <Icon aria-hidden/><span>{title}</span>
           </button>)}
         </div>
-        <Studio hairTool={!styling&&(field==='hair'||field==='tint')} covered={covered} ref={studio} onAvailable={enable} userId={userId} look={present} frame={frame} uncovered={inspectFace&&!showOptics}/>
+        <Studio hairTool={!styling&&(field==='hair'||field==='tint')} covered={covered} ref={studio} onAvailable={enable} onTeamLoading={setTeamLoading} userId={userId} look={present} frame={frame} uncovered={inspectFace&&!showOptics}/>
         {inspectFace&&<button type="button" className="kit-fit kit-optics" aria-label="Brille in der Vorschau"
           aria-pressed={showOptics} onClick={()=>setOptics(!showOptics)}>
           <Glasses size={18} aria-hidden/>Brille<span className="kit-switch" aria-hidden/>
@@ -311,18 +312,19 @@ function Editor({ userId, service }: Props) {
           <button className="aero-cta" disabled={comparing||parts.every(([key])=>present[key]===look[key])}
             onClick={()=>finish(true)}>{fitting.newRunner?'Runner übernehmen':'Set übernehmen'}<Check size={20}/></button>
         </>:<><button className="kit-glass" disabled={!history.length} onClick={undo} aria-label="Änderung rückgängig machen"><Undo2/></button>
-        <Looks cover={cover} shuffle={()=>randomize(true)} userId={userId} look={look} thumbnail={()=>studio.current?.thumbnail()} apply={(next,id)=>{
+        <Looks cover={cover} shuffle={()=>randomize(true)} userId={userId} look={look} thumbnail={()=>studio.current?.thumbnail()} apply={(next,id,replaceVisor)=>{
           update(next);
-          const coach=typeof id!=='number';
+          const coach=id==='Zak'||id==='Zoe';
           if(coach){
             openPart('build');
             pose(true);
-          }
+          }else if(id==='team')openPart('accent');
           zoom(false);
           studio.current?.center(coach?'welcome':'body');
-          notify((typeof id==='number'?'Look '+id:id)+' anprobiert · Mit „Look speichern“ übernehmen');
+          const title=id==='team'?(replaceVisor?'Originalvisier':'Team-Look'):typeof id==='number'?'Look '+id:id;
+          notify(title+' anprobiert · Mit „Look speichern“ übernehmen');
         }}/>
-        <button className="aero-cta" onClick={() => {
+        <button className="aero-cta" disabled={teamLoading} aria-busy={teamLoading} onClick={() => {
           if(!saveLook(userId,look)){notify('Speichern nicht möglich. Prüfe deinen Browserspeicher.');return;}
           studio.current?.remember();
           notify(cityMode?'Für diese Demo übernommen.':'Auf diesem Gerät gespeichert.');

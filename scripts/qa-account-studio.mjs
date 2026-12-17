@@ -101,10 +101,11 @@ try {
       const location=proto.getUniformLocation, uniform=proto.uniform3f
       const cameras=new WeakSet(),lids=new WeakSet()
       const styles=new WeakSet(),visorStyle=new WeakMap()
+      const accents=new WeakSet(),teamColor=new WeakMap()
       window.studyBlink={moved:false,open:true,whileReduced:false}
       const scalar=proto.uniform1f
       proto.uniform1f=function(loc,v){
-        if(styles.has(loc)&&this.canvas.matches('.athlete-scene canvas'))visorStyle.set(this,v)
+        if(styles.has(loc))visorStyle.set(this,v)
         if(lids.has(loc)&&this.canvas.matches('.athlete-scene canvas')){
           if(v>0){
             window.studyBlink.moved=true
@@ -119,9 +120,11 @@ try {
         if(loc&&name==='camera')cameras.add(loc)
         if(loc&&name==='closing')lids.add(loc)
         if(loc&&name==='style')styles.add(loc)
+        if(loc&&name==='accentColor')accents.add(loc)
         return loc
       }
       proto.uniform3f=function(loc,x,y,z){
+        if(accents.has(loc))teamColor.set(this,[x,y,z].map(c=>Math.round(c*255)))
         if(cameras.has(loc)&&this.canvas.matches('.kit-canvas')&&this.getParameter(this.FRAMEBUFFER_BINDING)===null){
           window.portraitYaw=Math.atan2(Math.sin(x),Math.cos(x))
         }
@@ -143,6 +146,10 @@ try {
         const result=elements.call(this,mode,count,type,offset)
         if(this.canvas.matches('.athlete-scene canvas'))window.athleteDraw={count,offset,
           model:this.canvas.parentElement.dataset.model,style:visorStyle.get(this)}
+        if(this.canvas.matches('.kit-preview canvas.kit-canvas[data-team]')&&this.getParameter(this.FRAMEBUFFER_BINDING)===null){
+          window.teamDraw={count,offset,name:this.canvas.dataset.team,accent:teamColor.get(this),
+            style:visorStyle.get(this),yaw:window.portraitYaw}
+        }
         return result
       }
       const draw=CanvasRenderingContext2D.prototype.drawImage
@@ -665,6 +672,102 @@ try {
     await ownerPortrait('restored',1)
     assert.deepEqual(await page.evaluate(()=>window.portraitSources.at(-1)),['/street/athlete-split.webp',look.face])
     assert.ok(isDeepStrictEqual(await locker(),before),'Recovery changed stored images or selections')
+    // Exercise the new full-body path only after the owner's recovery test.
+    // Try-on, accent edits and rotation are ephemeral until an explicit save.
+    assert.equal(before[4],null)
+    for(const [model,name] of ['Zak','Zoe'].entries()){
+      await button('Meine Looks').click()
+      await button('Athleten in 3D').click()
+      if(model)await toggle(name)
+      await gallery.locator('.athlete-scene canvas[aria-label^="'+name+' "]').waitFor({state:'visible'})
+      if(model)await toggle('Alpine')
+      await toggle(model?'Team-Look mit Originalvisier':'Team-Look anprobieren')
+      await gallery.waitFor({state:'hidden'})
+      const team=page.locator('.kit-preview canvas.kit-canvas[data-team="'+name+'"]')
+      await team.waitFor({state:'visible'})
+      await page.waitForFunction(name=>window.teamDraw?.name===name,name)
+      const start=await page.evaluate(()=>window.teamDraw)
+      const mesh=await readFile(resolve(root,'street/athletes/'+name.toLowerCase()+'-comic.bin'))
+      assert.equal(start.count,mesh.readUInt32LE(8))
+      assert.equal(start.offset,0)
+      assert.equal(start.style,0)
+      assert.deepEqual(start.accent,model?[254,68,163]:[0,220,255])
+      await pressed(model?'Frau':'Mann')
+      await pressed(model?'Pink':'Cyan')
+      assert.ok(isDeepStrictEqual(await locker(),before),'Team preview modified storage')
+      // Route these two full-body captures to browser review, outside the GLB archive.
+      await saveFrame('team-'+name+'-face')
+      if(!model){
+        await team.evaluate(el=>{
+          window.lostTeamCanvas=el
+          el.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()
+        })
+        await button('3D erneut laden').click()
+        await team.waitFor({state:'visible'})
+        assert.ok(await team.evaluate(el=>el!==window.lostTeamCanvas))
+      }
+      await team.press('ArrowRight')
+      await page.waitForFunction(yaw=>Math.abs(window.teamDraw.yaw-yaw)>.2,start.yaw)
+      await team.press('Home')
+      await page.locator('.kit-samples[data-section="accent"]').getByRole('button',{name:'Orange',exact:true}).click()
+      await page.waitForFunction(()=>window.teamDraw.accent?.join()==='255,136,74')
+      await pressed('Orange')
+      await button('Änderung rückgängig machen').click()
+      await page.waitForFunction(rgb=>window.teamDraw.accent?.join()===rgb,start.accent.join())
+      await pressed(model?'Pink':'Cyan')
+      assert.ok(isDeepStrictEqual(await locker(),before),'Accent edit or undo modified storage')
+      await button('Meine Looks').click()
+      await button('Look 2 ablegen').click()
+      const slot=button('Look 2 anprobieren').locator('.kit-stage img')
+      await slot.waitFor({state:'visible'})
+      const entry=JSON.parse((await locker())[4])
+      assert.equal(Object.keys(entry.look).length,12)
+      assert.ok(Object.values(entry.look).every(Number.isInteger))
+      for(const [field,value] of Object.entries({model,top:2,legs:3,shoes:0,accessory:0,accent:model?3:1}))assert.equal(entry.look[field],value)
+      assert.ok(entry.art?.startsWith('data:image/'))
+      assert.ok(await slot.evaluate(async(img,src)=>{
+        await img.decode()
+        return img.src===src&&img.naturalWidth===176&&img.naturalHeight===376
+      },entry.art),'Unexpected team slot thumbnail')
+      await button('Look 2 entfernen').click()
+      await button('Ja').click()
+      await button('Looks schließen').click()
+      assert.ok(isDeepStrictEqual(await locker(),before),'Team slot affected other preferences')
+      if(model===1){
+        await button('Look speichern').click()
+        await page.getByText('Auf diesem Gerät gespeichert.',{exact:true}).waitFor()
+        const saved=await locker()
+        const images=JSON.parse(saved[2])
+        assert.deepEqual(JSON.parse(saved[1]),entry.look)
+        assert.deepEqual(images.look,entry.look)
+        assert.ok(images.body===entry.art,'Saved body differs from the slot preview')
+        assert.ok(await page.evaluate(async images=>{
+          for(const [key,width,height] of [['body',176,376],['portrait',160,160],['head',144,144]]){
+            if(!images[key]?.startsWith('data:image/'))return false
+            const image=new Image()
+            image.src=images[key]
+            await image.decode()
+            if(image.naturalWidth!==width||image.naturalHeight!==height)return false
+            // A correctly sized transparent canvas also encodes a valid WebP.
+            const canvas=document.createElement('canvas')
+            canvas.width=width
+            canvas.height=height
+            const ctx=canvas.getContext('2d')
+            ctx.drawImage(image,0,0)
+            const pixels=ctx.getImageData(0,0,width,height).data
+            let solid=0
+            for(let i=3;i<pixels.length;i+=4)if(pixels[i]>200)solid++
+            if(solid<width*height*.05)return false
+          }
+          return true
+        },images),'Incomplete team art')
+        assert.equal(saved[0],before[0])
+        assert.ok(isDeepStrictEqual(saved.slice(3),before.slice(3)),'Save modified a slot or another owner')
+        await page.reload()
+        await team.waitFor({state:'visible'})
+        assert.ok(isDeepStrictEqual(await locker(),saved),'Reload changed saved team look')
+      }
+    }
     assert.deepEqual(owner.user.user_metadata,original)
     assert.equal(writes,2)
   }
