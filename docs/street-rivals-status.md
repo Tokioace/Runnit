@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V336 · Armschwung beim Abdruck · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V337 · Bedienung der Replay-Bahn · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V336
+## Aktueller Prüfstand V337
+
+[Streckenleiste im großen Replay](street-studio.md#v337--streckenleiste-im-großen-replay). Kamerarand und Bedienfläche sind getrennt. Die Zielfahne sitzt am Ende der Streckenleiste. 2.345 lokale Tests in 392 Dateien, 46 iOS-Projektprüfungen, zehn paketierte API-Tests im Prozess, TypeScript und beide Web-Builds bestanden. Tests auf dem iPhone und der separate City-Browsertest stehen aus.
+
+### V336
+
+Alle sechs GitHub-Prüfungen einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49979725685) bestanden. [Vorher und nachher](review/v336-browser.webp) beim ersten Abdruck und auf halber Strecke in der regulären App mit synthetischen Daten verglichen.
 
 [Armschwung beim Abdruck](street-studio.md#v336--armschwung-beim-abdruck). [Zwei Momente mit beiden Modellen](review/v336-arms.webp) in der lokalen Simulation. 2.345 lokale Tests in 392 Dateien, 46 iOS-Projektprüfungen, zehn paketierte API-Tests im Prozess, TypeScript und beide Web-Builds bestanden. In der App noch auf dem iPhone zu prüfen.
 

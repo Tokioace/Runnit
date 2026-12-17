@@ -64,7 +64,7 @@ function SprintLane({outfit,m,distance,goTo,expanded,follow,ready,model}:{model:
     <div className="st-stadium" style={{transform:'translateX('+(-fraction*18)+'%)'}}/>
     <div className="st-hashmarks" style={{transform:'translateX('+(-m*31%88)+'px)'}}/>
     <div className="st-straight">
-      <div className="st-finish-post" style={{left:flag*100+'%'}}/>
+      {!expanded&&<div className="st-finish-post" style={{left:flag*100+'%'}}/>}
       <div className="st-gates">
         {[0,.25,.5,.75,1].map(gate=><i key={gate} data-cleared={m+.01>=distance*gate}/>)}
       </div>
@@ -73,6 +73,7 @@ function SprintLane({outfit,m,distance,goTo,expanded,follow,ready,model}:{model:
         {expanded&&<ReplayRunner model={model} canvas={canvas} poseVector={poseVector} look={outfit} ready={ready} m={m} distance={distance}/>}
         <Athlete athlete={outfit}/>
       </div>
+      {expanded&&<div className="st-cursor" aria-hidden style={{transform:'translateX('+fraction*100+'%)'}}/>}
       <input type="range" min={0} max={distance} step={.1} value={m}
         aria-label="Streckenposition im Replay" aria-valuetext={replayDistance(m)}
         title="Zur ersten Überquerung springen" onChange={e=>goTo(Number(e.target.value))}/>

@@ -179,6 +179,17 @@ try{
     for(const [width,height] of [[320,504],[390,844]]){
       await inspect(distance,width,height)
       assert.deepEqual(await position(large),paused,'Resizing changed the replay')
+      // Both outside ends must remain touchable after a viewport change.
+      // The camera itself stays inset by nearly half the athlete's height.
+      const seek=lane(large)
+      const box=await seek.boundingBox()
+      assert.ok(box.width>width*.80)
+      for(const [x,metres] of [[3,0],[box.width-3,distance]]){
+        await seek.tap({position:{x,y:box.height/2}})
+        assert.equal(Number((await position(large)).metres),metres)
+      }
+      await cuts(large).nth(2).tap()
+      assert.deepEqual(await position(large),paused)
       if(width===320){
         // The last sector can sit below the fold on a short phone.
         await large.locator('.st-sectors button').last().tap()

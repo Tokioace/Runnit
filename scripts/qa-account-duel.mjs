@@ -32,9 +32,63 @@ async function watchFallback(theater){
   return pose
 }
 
+async function inspectLaneSeek(theater,slider,distance,touch){
+  const {width,height,rail,marks}=await slider.evaluate(input=>{
+    const lane=input.closest('.st-lane')
+    const edge=lane.getBoundingClientRect().left+lane.clientLeft
+    const gates=lane.querySelector('.st-gates').getBoundingClientRect()
+    const box=input.getBoundingClientRect()
+    return {width:box.width,height:box.height,
+      rail:[box.left-edge,lane.clientWidth-box.width,gates.left-edge,lane.clientWidth-gates.width],
+      marks:Array.from(lane.querySelectorAll('.st-gates i'),mark=>{
+        const rect=mark.getBoundingClientRect()
+        return rect.left+rect.width/2-gates.left
+      })}
+  })
+  assert.deepEqual(rail.map(Math.round),[6,12,16,32])
+  const span=width-20
+  assert.equal(marks.length,5)
+  marks.forEach((x,i)=>assert.ok(Math.abs(x-span*i/4)<.5,'Misaligned replay gate '+i))
+  const verifyPosition=async (m,step)=>{
+    const {fill,cursor,visible,current,cleared}=await theater.evaluate(el=>{
+      const rect=selector=>el.querySelector(selector).getBoundingClientRect()
+      const left=rect('.st-gates').left
+      return {fill:rect('.st-progress').right-left,cursor:rect('.st-cursor').left-left,
+        visible:getComputedStyle(el.querySelector('.st-cursor')).visibility==='visible',
+        current:[...el.querySelectorAll('.st-cuts button')].findIndex(b=>b.getAttribute('aria-current')==='step'),
+        cleared:el.querySelectorAll('.st-gates i[data-cleared=true]').length}
+    })
+    assert.equal(current,step)
+    assert.equal(cleared,step+1)
+    assert.equal(visible,m<distance)
+    // Native input values snap to tenths. The visual stroke keeps the
+    // exact interpolated distance, including sub-step fractions.
+    assert.ok(Math.abs(fill-m/distance*span)<.05/distance*span+.02)
+    assert.ok(Math.abs(cursor-fill)<.1)
+  }
+  // Hit the native thumb track, including both end caps. Aim just past
+  // quarter splits so pixel rounding cannot select the preceding sector.
+  for(const i of [0,1,3,4]){
+    const x=i===0?3:i===4?width-3:10+marks[i]+1.5
+    const position={x,y:height/2}
+    if(touch)await slider.tap({position})
+    else await slider.click({position})
+    const m=Number(await slider.inputValue())
+    if(i===0||i===4)assert.equal(m,distance*i/4)
+    else assert.ok(Math.abs(m/distance*span-marks[i])<2.5,'Replay seek missed gate '+i)
+    await verifyPosition(m,i)
+  }
+  await theater.locator('.st-cuts button').nth(2).click()
+  for(const [key,m,step] of [[null,distance/2,2],['ArrowLeft',distance/2-.1,1],['ArrowRight',distance/2,2]]){
+    if(key)await slider.press(key)
+    assert.equal(Number(await slider.inputValue()),m)
+    await verifyPosition(m,step)
+  }
+}
+
 // Exercise the exact result shown to this runner. The browser harnesses
 // intercept every request. Neither waveform nor opponent motion is supplied.
-export async function inspectAccountReplay(page,ms,distance,capture) {
+export async function inspectAccountReplay(page,ms,distance,capture,touch=false) {
   const panel=page.locator('section.account-replay')
   assert.equal(await panel.getAttribute('aria-label'),'Rennwiederholung')
   const replay=panel.locator('section.st-timeline').first()
@@ -83,6 +137,10 @@ export async function inspectAccountReplay(page,ms,distance,capture) {
     await capture('replay-'+width)
     assert.ok(await theater.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Replay overflow at '+width)
     assert.equal(Number(await time(theater).inputValue()),split)
+    if(replayKit){
+      await inspectLaneSeek(theater,lane(theater),distance,touch)
+      assert.equal(Number(await time(theater).inputValue()),split)
+    }
   }
   const hidden=replayKit?await watchFallback(theater):null
   let visible
@@ -442,7 +500,8 @@ async function exerciseDuels(browser,root,output) {
     const duel = {id:'20000000-0000-4000-8000-000000000001',host_user_id:host,challenger_user_id:peer,
       status:'matched',target_distance_m:distance,host_ready:false,challenger_ready:!paired,start_at:null}
     async function participant(actor) {
-      const page = await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block',reducedMotion:'reduce'})
+      const touch=replayKit&&actor===peer
+      const page = await browser.newPage({hasTouch:touch,viewport:{width:390,height:844},serviceWorkers:'block',reducedMotion:'reduce'})
       const failures = [], mutations = []
       const other=actor===host?peer:host
       const version='30000000-0000-4000-8000-000000000001'
@@ -793,7 +852,7 @@ async function exerciseDuels(browser,root,output) {
               assert.match(await finish.innerText(),/kein.*(Replay|Wiederholung)|unvollständig|unterbrochen/i)
               await capture('no-replay')
             }else{
-              await inspectAccountReplay(page,results.get(actor).time_ms,distance,capture)
+              await inspectAccountReplay(page,results.get(actor).time_ms,distance,capture,touch)
               // Number 13 on blue court kit vs. the dark Speed Suit centre.
               if(replayKit)assert.equal(await page.evaluate(()=>window.replayAnatomy),true)
               if(replayKit)assert.deepEqual(await page.evaluate(()=>window.replayTiles),

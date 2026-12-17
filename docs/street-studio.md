@@ -341,3 +341,11 @@ Im ersten Entwurf schnitt Zoes Hand beim Vorbeischwingen durch die Shorts. Die s
 Bei der Messung am Modell wanderte die anfangs tiefste Fingerspitze je Hand bis zur letzten Probe mit höchstens 1 mm Abstand zur Bahn um etwa 0,3 bis 1,2 mm in Laufrichtung. Zuvor waren es rund 13 bis 16 mm. Die lokale Prüfung mit der Fingerbeugung des Shaders zeigt noch eine vertikale Abweichung bis etwa 0,5 mm unter die virtuelle Oberfläche. Die Werte beschreiben die Geometrie der Figuren. Sie erlauben keine Rückschlüsse auf die Körperbewegungen oder Messgenauigkeit eines realen Sprints.
 
 Die ergänzende lokale Abstandsprüfung nutzte elf Posen vor GO und Abstände von 5 mm in den vier Bereichen 0–4, 10–14, 42–46 und 96–100 m. In den 3.215 Stichproben je Figur betrug der geringste Abstand der geprüften Handdreiecke zu den Shorts bei Zoe 6,89 mm und bei Zak 35,76 mm. Die Stichprobe deckt die untersuchten Bereiche ab. Die übrigen Distanzen und alle dazwischenliegenden Positionen wurden nicht lückenlos vermessen.
+
+## V337 · Streckenleiste im großen Replay
+
+[Chromium-Vergleich der Armbewegung](review/v336-browser.webp) im synthetischen 60-m-Kontoreplay. In den beiden Bildpaaren bei 0,3 und 30 m jeweils V335 oben und V336 unten. Die alte Zielfahne steht bei jeder Aufnahme an derselben Stelle im Stadion. Die beiden äußeren Bereiche der Bahn reagieren noch nicht auf einen Sprung zu einer anderen Distanz.
+
+Ab V337 bleibt die Kamera im großen Replay weiterhin um 41 % der Bildhöhe eingerückt, damit die Figuren an beiden Enden im Bild bleiben. Der Distanzregler verwendet unabhängig davon die Breite zwischen den 16 Pixel eingerückten Endpunkten. Der sichtbare Positionspunkt bewegt sich auf der Leiste mit den vier Teilstrecken. Am Ende übernimmt die karierte Zielmarke die Hervorhebung. Die kompakte Ergebnisansicht, die Zeitsteuerung und die erste Überquerung beim Sprung zu einer Distanz behalten ihre bisherige Funktion.
+
+Der Kontotest prüft bei 320 und 390 Pixeln Breite beide Enden, Zwischenmarkierungen, aktive Teilstrecke, Position, Füllstand sowie Pfeiltasten in 0,1-m-Schritten. Die zwei simulierten Konten verwenden Maus und Touch in Chromium. Ein zusätzlicher lokaler Test in scripts/street-qa-replay.mjs prüft Berührungen im City-Verlauf für 50 und 100 m. Die Geräteabnahme in der iOS-Webansicht bleibt separat erforderlich.

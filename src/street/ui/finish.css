@@ -494,10 +494,50 @@ body:has(.st-theater[open]) {overflow:hidden}
   box-shadow:0 6px 12px #00102c99,var(--aero-rim);flex:none;
 }
 .dark .st-theater .st-stadium {background-size:cover;background-position:center}
-.dark .st-theater .st-straight {inset-inline:calc(var(--frame)*.41)}
+/* Only the camera needs room for the athlete at either end. Keep the
+   distance thumb and the five stops on the same full-width rail. */
+.dark .st-theater .st-straight {
+  --edge:16px;
+  --rail:max(7px,5%);
+  inset-inline:var(--edge);
+}
+.dark .st-theater .st-pacer {
+  inset-inline:calc(var(--frame)*.41 - var(--edge));
+  pointer-events:none;
+}
+.dark .st-theater .st-straight input[type=range] {
+  inset-inline:-10px;width:calc(100% + 20px);border:0;
+  appearance:none;-webkit-appearance:none;touch-action:pan-y;
+}
+.dark .st-theater .st-straight input::-webkit-slider-thumb {
+  -webkit-appearance:none;appearance:none;width:20px;height:20px;border:0;
+}
+.dark .st-theater .st-straight input::-moz-range-thumb {
+  width:20px;height:20px;border:0;
+}
+.dark .st-theater :is(.st-gates,.st-progress,.st-cursor) {bottom:var(--rail)}
+.dark .st-theater .st-gates {background:#6bcaff95;box-shadow:0 0 0 1px #001f47;pointer-events:none}
+.dark .st-theater .st-gates i {box-sizing:border-box;margin-inline:-3.5px}
+.dark .st-theater .st-gates i:last-child {
+  position:relative;z-index:1;width:16px;height:12px;margin-inline:-8px;
+  border-radius:2px;border-color:white;transform:skewX(-10deg);
+  background:repeating-conic-gradient(#fff 0 25%,#001737 25% 50%) center / 8px 8px;
+}
+.dark .st-theater .st-cursor {
+  position:absolute;inset-inline:0;height:3px;pointer-events:none;z-index:2;
+}
+.dark .st-theater .st-cursor::before {
+  content:"";position:absolute;left:0;top:50%;transform:translate(-50%,-50%);
+  box-sizing:border-box;width:13px;height:13px;border:2px solid white;border-radius:50%;
+  background:radial-gradient(circle at 35% 25%,white,var(--aero-lime) 42%,#63a000);
+  box-shadow:0 0 0 1px #06264c,0 0 7px #c3ff5a;
+}
+.dark .st-theater .st-gates i:last-child[data-cleared=true] {
+  border-color:var(--aero-lime);box-shadow:0 0 0 1px var(--aero-lime),0 0 8px #c3ff5a;
+}
+.dark .st-theater .st-gates:has(i:last-child[data-cleared=true])~.st-cursor {visibility:hidden}
 .dark .st-theater .st-pacer::before {width:calc(var(--frame)*.66);left:calc(var(--frame)*-.33)}
 .dark .st-theater .st-pacer .stride {height:89%;filter:drop-shadow(0 1px 2px #002439b3)}
-.dark .st-theater .st-lane[data-photo=true] .st-finish-post::before {visibility:hidden}
 .dark .st-theater .st-cuts button {min-height:48px;font-variant-numeric:tabular-nums}
 .dark .st-cuts button[aria-current] {background:var(--aero-press);color:#082043;box-shadow:var(--aero-rim)}
 .dark .st-cuts button[aria-current] small {color:inherit}
