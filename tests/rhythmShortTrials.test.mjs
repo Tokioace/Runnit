@@ -10,7 +10,7 @@ function withClocks(webMs,nativeMs){
   t_ms:100+Math.round(i*duration/150),ax:0,ay:0,az:0,magnitude:0}));
  const web=samples(webMs),native=samples(nativeMs);
  return {...capture(),motion_permission:'granted',motion_samples:web.length,motion:web,
-  native_diagnostic:{diagnostic_only:true,status:'stopped',elapsedMs:5000,
+  native_diagnostic:{diagnostic_only:true,status:'stopped',elapsedMs:500+native.at(-1).t_ms,
    sprint:{targetM:50,invalid:false,startOffsetMs:500}},
   native_orientation_trace:{schema:'runnit-native-orientation-v1',attitude_frame:'reference-to-device-v1',
    time_origin:'native_arm',diagnostic_only:true,reference_frame:'xArbitraryZVertical',
@@ -153,4 +153,90 @@ test('archived stopped Ghosts with a missing Web GO prefix cannot score either p
  assert.equal(groups[0].clocks.web.paired,1);assert.equal(groups[0].clocks.web.unevaluable,1);
  assert.equal(groups[2].attempted,2);assert.equal(groups[2].clocks.web.unevaluable,2);
  assert.equal(groups[2].clocks.web.candidateAbsoluteError,null);
+});
+
+function nativeControl(change){
+ const plan=createShortRhythmPlan(),report=withClocks(2500,2500);
+ const d=report.native_diagnostic;
+ d.motionAvailable=true;
+ // Whole probe includes pre-arm observations. Only the sprint window matches the trace.
+ d.motionSamples=225;
+ d.motionAnalysis={window:'sprint',samples:151,gaps:0};
+ change(d,report);
+ Object.assign(plan[0],{outcome:'captured',reference:{web:0,native:0},report});
+ const {groups,results}=summarizeShortRhythmTrials(plan);
+ assert.equal(results[0].web.paired,true);
+ assert.equal(results[0].web.candidateError,0);
+ return {row:results[0],summary:groups[0].clocks.native};
+}
+
+test('contradictory native summaries cannot count as zero-error control trials',()=>{
+ for(const patch of [
+  {motionAvailable:false},{motionSamples:150},{motionSamples:null},
+  {motionAnalysis:{window:'probe',samples:151,gaps:0}},
+  {motionAnalysis:{window:'sprint',samples:225,gaps:1}},
+  {motionAnalysis:{window:'sprint',samples:150,gaps:0}},
+  {motionAnalysis:{window:'sprint',samples:151,gaps:-1}},
+  {motionAnalysis:{window:'sprint',samples:151,gaps:152}},
+ ]){
+  const {row,summary}=nativeControl(d=>Object.assign(d,patch));
+  assertUnevaluable(row.native);
+  assert.equal(summary.baselineAbsoluteError,null);
+  assert.equal(summary.candidateAbsoluteError,null);
+  assert.equal(row.nativeMotionContext.status,'unavailable');
+ }
+});
+
+test('native sprint gaps demote both counts without importing pre-arm probe gaps',()=>{
+ const clean=nativeControl(d=>{d.motionGaps=3;});
+ assert.equal(clean.row.native.paired,true);
+ assert.equal(clean.summary.candidateAbsoluteError,0);
+ const {row,summary}=nativeControl(d=>{d.motionAnalysis.gaps=1;});
+ assert.equal(row.native.paired,false);
+ assert.equal(row.native.baseline.status,'partial');
+ assert.equal(row.native.candidate.status,'partial');
+ assert.equal(row.nativeMotionContext.status,'partial');
+ assert.equal(summary.candidateAbsoluteError,null);
+});
+
+test('stopped native clock ends at stop, completed probes may hide an earlier crossing',()=>{
+ const {row}=nativeControl(d=>{d.elapsedMs=5000;});
+ assertUnevaluable(row.native);
+ assert.equal(nativeControl(d=>{d.elapsedMs+=0.0005;}).row.native.paired,true);
+ assert.equal(nativeControl(d=>{d.elapsedMs+=0.002;}).row.native.paired,false);
+ for(const [distanceM,accepted,paired] of [[51,2,true],[49,2,false],[51,1,false],[0,0,false]]){
+  const sample=nativeControl(d=>{
+   d.status='completed';
+   d.elapsedMs=5000;
+   Object.assign(d.sprint,{distanceM,accepted,finishMs:null});
+  });
+  assert.equal(sample.row.native.paired,paired);
+ }
+ const full=nativeControl(d=>{
+  d.status='completed';
+  Object.assign(d.sprint,{distanceM:0,accepted:0,finishMs:null});
+ });
+ assert.equal(full.row.native.paired,true);
+ assert.equal(nativeControl(d=>{d.status='completed';d.elapsedMs=5000;d.sprint.finishMs=2600;}).row.native.paired,true);
+ assert.equal(nativeControl(d=>{d.status='completed';d.elapsedMs=5000;d.sprint.finishMs=3000;}).row.native.paired,false);
+ assert.equal(nativeControl(d=>{d.sprint.finishMs=2600;}).row.native.paired,false);
+});
+
+test('short trials distinguish a pending share and a terminal summary without disclosing its contents',()=>{
+ for(const [patch,label] of [
+  [{},'terminal-summary-without-trace'],
+  [{native_diagnostic_pending:true},'pending'],
+  [{native_diagnostic:null},'not-exported']
+ ]){
+  const {row}=nativeControl((d,report)=>{
+   d.status='completed';
+   d.runId='private-identifier';
+   d.motionAnalysis.extra='private-measurement';
+   Object.assign(report,{native_orientation_trace:null,...patch});
+  });
+  assertUnevaluable(row.native);
+  assert.equal(row.nativeTraceStatus,label);
+  assert.doesNotMatch(JSON.stringify(row),/private-/);
+ }
+ assert.equal(nativeControl(d=>{d.motionSamples=0;}).row.nativeTraceStatus,'inconsistent-native-capture');
 });

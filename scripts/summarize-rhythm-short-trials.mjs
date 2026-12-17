@@ -32,6 +32,16 @@ function pair(base,next,reference,permitted=true){
  return {reference,baseline:a,candidate:b,paired:complete,
   baselineError:complete?a.candidates-reference:null,candidateError:complete?b.candidates-reference:null};
 }
+// Describe only what the export contains. A terminal aggregate cannot
+// explain why a local orientation trace was not attached.
+function nativeTraceStatus(report,replay){
+ const d=report.native_diagnostic;
+ if(report.native_orientation_trace==null&&report.native_diagnostic_pending===false&&
+    d?.diagnostic_only===true&&d.sprint?.targetM===report.target_distance_m&&
+    (d.status==='completed'||d.status==='stopped')&&d.motionAnalysis?.window==='sprint')
+  return 'terminal-summary-without-trace';
+ return replay.nativeCorrected.reason??replay.nativePreflight.status;
+}
 export function summarizeShortRhythmTrials(trials){
  const plan=createShortRhythmPlan();
  requireThat(Array.isArray(trials)&&trials.length===plan.length);
@@ -71,6 +81,7 @@ export function summarizeShortRhythmTrials(trials){
   const webPermitted=!Object.hasOwn(slot.report,'motion_permission')||slot.report.motion_permission==='granted';
   results.push({...info,reference:slot.reference,web:pair(baseline.web,candidate.web,slot.reference.web,webPermitted),
    native:pair(baseline.nativeCorrected,candidate.nativeCorrected,slot.reference.native),
+   nativeTraceStatus:nativeTraceStatus(slot.report,candidate),
    nativeMotionContext:candidate.nativeMotionContext});
  }
  results.sort((a,b)=>a.id.localeCompare(b.id));

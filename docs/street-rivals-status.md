@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V385 · Zieleinläufe vergleichen und Duellabbruch wiederherstellen · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V386 · Zielzeit im Replay und native Kurzversuche · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V385
+## Aktueller Prüfstand V386
+
+Die [Zielzeit im Replay](street-qa.md#v386--zielzeit-im-schmalen-replay) muss mit drei Nachkommastellen und Einheit auch bei 320 Pixel Breite in eine Zeile passen. Die [lokale U09-Auswertung](ghost-native-acceptance.md#v386--native-kurzversuche-mit-widersprüchlicher-spur) schließt widersprüchliche native Beobachtungen aus. Lokal bestanden 2.553 Tests in 403 Dateien, TypeScript, beide Builds, 67 iOS-Projektprüfungen, 41 Python-Tests und zehn API-Tests im Prozess. Keine neue Sensormessung und keine Änderung der Wertung.
+
+[V385](https://github.com/Tokioace/Runnit/commit/dca454fec84cf6c76f12e26afe7bec7ff12b7223) bestand alle sechs Workflows. [Vergleich der Zielflaggen](review/v385-replay.webp) und [Abbruchmeldung](review/v385-abort.webp) aus der [Browserprobe](https://github.com/Tokioace/Runnit/actions/runs/50117089425/job/154529090642). [iOS 1.1 (1167)](https://github.com/Tokioace/Runnit/actions/runs/50117088923/job/154529088653) wurde ohne Signatur und Upload vorbereitet. Die historische App-ID und die Abnahmen auf iPhones stehen weiter aus.
+
+### V385
 
 Im großen Replay zeigen die [beiden Zielflaggen](street-qa.md#v385--beide-zieleinläufe-direkt-ansehen) jeden Zieleinlauf einzeln. Nach einem [Abbruch mit verlorener Antwort](street-qa.md#v385--duellabbruch-nach-verbindungsverlust) meldet die App den bestätigten Status ohne Schuldzuweisung. Die [lokale Prüfung für 951](ios-native-preview.md#historische-app-id-auf-dem-mac-prüfen) benötigt den signierten Originalexport. Lokal bestanden 2.549 Tests in 403 Dateien, TypeScript, beide Builds, 67 iOS-Projektprüfungen, 41 Python-Tests und zehn API-Tests im Prozess. Die Signaturtests simulieren die Apple-Werkzeuge. Gemeinsame 1v1-Spuren weiterhin nur in der isolierten Probe.
 

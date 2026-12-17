@@ -214,6 +214,14 @@
   color:white; background:#092648ba; border-radius:9px; border:1px solid #86d5f377;
 }
 .dark .st-cuts button small { display:block; font-size:.78rem; color:#d5eeff; letter-spacing:0; padding-bottom:2px; }
+/* Only a paired finish can add a third decimal. Keep the unit beside
+   the time even when the five split buttons share a narrow track. */
+.dark .st-lane[data-pair] + .st-cuts button:last-child {
+  container-type:inline-size;padding-inline:0;
+}
+.dark .st-lane[data-pair] + .st-cuts button:last-child span {
+  white-space:nowrap;font-size:min(1em,21cqi);letter-spacing:-.02em;
+}
 .dark .st-transport { display:flex; align-items:center; gap:9px; }
 .dark .st-transport button { min-width:44px; min-height:44px; display:grid; place-items:center; font-weight:800; position:relative; isolation:isolate; }
 .dark .st-transport button::before {

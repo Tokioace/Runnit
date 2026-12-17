@@ -1412,3 +1412,11 @@ Im [60-m-Testduell](../scripts/qa-account-duel.mjs) den Sprung von beiden Konten
 [Zielzustände aus V384](review/v384-duel.webp). Die drei Bilder zeigen eine unbestätigte Speicherung sowie den eigenen Zieleinlauf mit und ohne aktuelle Gegnerabfrage. Aus keiner dieser Ansichten ist erkennbar, wer ein Duell beendet hat. Auch der serverseitige Status `abandoned` enthält keine Angabe zum Verursacher.
 
 Die [Realtime-Probe](../scripts/qa-account-realtime.mjs) prüft den verpassten Abbruch auf der Gegenseite und einen eigenen Abbruch mit verlorener Antwort. Nach dem eigenen Zieleinlauf den bestätigten Abbruch einmal serverseitig anwenden, eine 502-Antwort simulieren und den erneuten Statusabruf mit 503 beantworten. Nach dem Neuladen die Antwort für genau dieses Duell zurückhalten. Lokaler Zielbeleg und Duell-ID müssen bis zur Bestätigung erhalten bleiben. Erst danach die Meldung „Duell abgebrochen“ zeigen und beide lokalen Einträge entfernen. Die Zahl der Abbruchaufrufe muss bei eins bleiben.
+
+## V386 · Zielzeit im schmalen Replay
+
+Im [Vergleich der Vollbild-Replays](review/v385-replay.webp) stehen je zwei Browserbilder nebeneinander, zuerst das 60-m-Duell bei 320 × 568, dann der 100-m-Ghost bei 390 × 844. Innerhalb jedes Paars steht links V384 und rechts V385. Die synthetischen Testläufe können unterschiedliche Zeiten und Positionen haben. Im zweiten Bild rutschte die Einheit der Zielzeit „12,085 s“ auf eine eigene Zeile.
+
+Nur das letzte Zeitfeld im gemeinsamen Replay richtet seine Schriftgröße jetzt nach dem Platz in der Taste. Die [Browserprüfung](../scripts/qa-account-duel.mjs) misst den Text der echten Zielzeit sowie den festen Grenzfall „12,085 s“ in einer unsichtbaren Kopie derselben Zeile. Beides muss einzeilig bleiben und in der mindestens 44 Pixel hohen Taste Platz haben. Die gemessenen Zeiten und ihre Rundung bleiben unverändert.
+
+Der [Abbruchvergleich](review/v385-abort.webp) zeigt die Meldung vor und nach V385. Die [Chromium-Prüfung](https://github.com/Tokioace/Runnit/actions/runs/50117089425/job/154529090642) bestätigt beim simulierten eigenen Abbruch genau einen Schreibaufruf und den Erhalt des lokalen Belegs bis zur Bestätigung nach dem Neustart.
