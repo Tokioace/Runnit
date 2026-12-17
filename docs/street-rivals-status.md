@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V347 · Ghost nach Neustart und App-Wechsel · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V348 · Ghost vor der Startfreigabe · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V347
+## Aktueller Prüfstand V348
+
+[Ghost vor der Startfreigabe](street-qa.md#v348--ghost-vor-der-startfreigabe). Die Vorbereitung prüft vor dem GPS-Start und dem Countdown, ob die gewählte Spur noch verfügbar und unverändert ist. Vom Countdown bis zum Ergebnis bleibt derselbe Gegner erhalten. 2.381 lokale Tests in 394 Dateien, 46 iOS-Projektprüfungen, zehn paketierte API-Tests im Prozess, TypeScript und beide Web-Builds bestanden. Die Geräteprüfung und die signierte Freigabe bleiben offen.
+
+### V347
+
+Alle sechs GitHub-Prüfungen bei `75d4e8a9` einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49999351172) bestanden. [Sprintmenü nach dem simulierten Neustart](review/v347-restart.webp).
 
 [Ghost nach Neustart und App-Wechsel](street-qa.md#v347--ghost-nach-neustart-und-app-wechsel). 2.380 lokale Tests in 394 Dateien, 46 iOS-Projektprüfungen, zehn paketierte API-Tests im Prozess, TypeScript mit und ohne Simulatorcode, beide Web-Builds und die isolierte iOS-Webprobe bestanden. Die vier im Testbuild verwendeten Quelldateien wurden bytegenau wiederhergestellt. Gerätemessungen und die signierte Freigabe bleiben offen.
 

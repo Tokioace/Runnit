@@ -1,7 +1,8 @@
 import { readPendingDuelId } from '../lib/pendingDuelFinish';
 import AccountSprintFinish from '../components/race/AccountSprintFinish';
 import AccountReplay from '../components/race/AccountReplay';
-import { type SprintGhost, getSprintGhost, keepSprintGhost, recordedSprint, sprintDeltaSeconds } from '../lib/sprintGhost';
+import { useLocalGhost } from '../hooks/useLocalGhost';
+import { type SprintGhost, keepSprintGhost, recordedSprint, sprintDeltaSeconds } from '../lib/sprintGhost';
 import { readPosition } from '../street/position';
 import LiveSprint from '../street/ui/LiveSprint';
 import { useRaceCoach } from '../street/motion/useRaceCoach';
@@ -9,7 +10,7 @@ import Result from '../street/Result';
 import { requestedSprint, SPRINT_DISTANCES, type SprintDistance } from '../lib/sprintDistance.ts';
 import { formatRaceSeconds } from '../lib/raceTimeDisplay';
 import { raceMonotonicElapsedMs } from '../lib/raceClockIntegrity';
-import { hasUniqueOwnedHistoryRows, hasValidGhostHistoryMeasurements } from '../lib/runnerHistory';
+import { formatRaceTime, hasUniqueOwnedHistoryRows, hasValidGhostHistoryMeasurements } from '../lib/runnerHistory';
 import { exportGhostDiagnostic, diagnosticExportMessage } from '../lib/ghostDiagnosticExport';
 import { ghostNativeDiagnostic } from '../lib/ghostNativeDiagnostic';
 import { createGhostNativePreparation, type NativeTerminalResult } from '../lib/ghostNativePreparation';
@@ -66,10 +67,14 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
   const [target, setTarget] = useState<SprintDistance>(() => requestedSprint(window.location.search));
   const [mode, setMode] = useState<'solo' | 'ghost'>(() =>
     street && new URLSearchParams(window.location.search).get('mode') === 'ghost' ? 'ghost' : 'solo');
-  const [attempt, setAttempt] = useState(0);
-  // Pin the original reference through the result, even if this run replaces it.
-  const rival = useMemo(() => street && user && mode === 'ghost' ? shared ?? getSprintGhost(user.id, target, scope) : null,
-    [user?.id, mode, target, attempt,shared]);
+  // Follow the selected account's best trace until the countdown. From
+  // then on even a new personal best must not replace its own opponent.
+  const pinned = phase === 'countdown' || phase === 'running' || phase === 'finished' || phase === 'stopped';
+  const [opponent, setOpponent] = useState<{owner:string; distance:SprintDistance; run:SprintGhost} | null>(null);
+  const localOwner = street && mode === 'ghost' && !shared && !pinned ? user?.id : undefined;
+  const local = useLocalGhost(localOwner, target, scope, user?.sessionSignal);
+  const prior = opponent && opponent.owner === user?.id && opponent.distance === target ? opponent.run : null;
+  const rival = street && user && mode === 'ghost' ? shared ?? (pinned ? prior : local.run) : null;
   const needsGhost = mode === 'ghost' && !rival;
   const [storageFailed, setStorageFailed] = useState(false);
   const [notice, setNotice] = useState(street ? 'Bitte wähle eine freie Strecke mit Platz zum Auslaufen.' : 'Ghost Run: allein laufen und echte Sensordaten sammeln.');
@@ -354,6 +359,29 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
     setNotice(message);
   }, [stopGps, setCurrentPhase]);
 
+  // Losing the selected reference must not leave a hidden GPS watch
+  // running behind the fallback to Solo.
+  useLayoutEffect(() => {
+    if (!needsGhost || !lifetime.current.isActive()) return;
+    const current = phaseRef.current;
+    if (current === 'checking' || current === 'confirm-gps' || current === 'acquiring' || current === 'ready') {
+      failGpsPreparation('Ghost nicht mehr verfügbar. Vorbereitung beendet.');
+    }
+  }, [needsGhost, phase, failGpsPreparation]);
+
+  // A permission prompt or the duel check can outlive the current mode
+  // and distance. The watch must use the most recently committed choice.
+  const watchReference = useRef<(() => boolean) | undefined>(undefined);
+  useLayoutEffect(() => {
+    watchReference.current = localOwner ? local.verify : undefined;
+  }, [localOwner, local.verify]);
+
+  function referenceCurrent() {
+    if (!localOwner || local.verify()) return true;
+    setNotice('Ghost hat sich geändert. Prüfe deine Auswahl und tippe erneut.');
+    return false;
+  }
+
   const onGps = useCallback((pos: GeolocationPosition) => {
     if (unmountedRef.current) return;
     const sample: GpsSample = {
@@ -492,6 +520,7 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
     if (document.visibilityState !== 'visible' ||
         (phaseRef.current !== 'idle' && phaseRef.current !== 'error')) return;
     if (pendingDuel()) return;
+    if (!referenceCurrent()) return;
     const isScreenLive = lifetime.current.capture();
     let assertAccount: () => void;
     try { assertAccount = beginAccountMutation(); } catch {
@@ -541,6 +570,10 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
     const startWatch = (after: number | null = null) => {
       if (!measurementAccountCurrent(isLive, assertAccount)) return;
       confirmGpsRef.current = null;
+      if (watchReference.current && !watchReference.current()) {
+        failGpsPreparation('Ghost hat sich geändert. Bitte Sensoren erneut freigeben.');
+        return;
+      }
       stopGps();
       latestPreparationFixMs.current = after;
       gpsSearchStart.current = Date.now();
@@ -708,6 +741,8 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
     if (!gpsLifetime.current.isActive() || document.visibilityState !== 'visible') return;
     if (pendingDuel()) return;
     if (expireReadyFix(Date.now())) return;
+    if (!referenceCurrent()) return;
+    setOpponent(localOwner && rival ? {owner:localOwner, distance:target, run:rival} : null);
     if (soundEnabledRef.current) unlockRaceAudio(); // User gesture; do not require sound permission later.
     // Optional native diagnostic preparation; never delay the existing GO clock.
     if (!nativePreparation.current) {
@@ -1123,7 +1158,7 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
     exportPendingRef.current = false;
     setExportPending(false);
     if (street) window.scrollTo(0, 0);
-    setAttempt(value => value + 1);
+    setOpponent(null);
     setStorageFailed(false);
     setCurrentPhase('idle'); setNotice(street ? 'Bereit für deinen nächsten Sprint.' : 'Bereit für deinen nächsten Ghost Run.');
   };
@@ -1246,7 +1281,7 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
               <>
                 {street && mode === 'ghost' && <p className="st-reference" role="status">{needsGhost
                     ? 'Noch kein Ghost für ' + target + ' m. Laufe die Strecke zuerst solo.'
-                    : rival ? (shared?'Ghost von '+shared.name+' · ':'Dein schnellster Ghost auf diesem Gerät · ') + formatRaceSeconds(rival.timeMs) + ' s'
+                    : rival ? (shared?'Ghost von '+shared.name+' · ':'Dein schnellster Ghost auf diesem Gerät · ') + formatRaceTime(rival.timeMs)
                     : ''}</p>}
                 <section className="runnit-ghost-card">
                   {!street && <p className="runnit-ghost-kicker">01 // WÄHLE DEINE DISTANZ</p>}
@@ -1293,7 +1328,7 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
                     </button>
                   ) : phase === 'confirm-gps' ? (
                     <button className="race-arcade-primary" type="button" disabled={needsGhost}
-                      onClick={() => confirmGpsRef.current?.()}>GPS AKTIVIEREN »</button>
+                      onClick={() => { if (referenceCurrent()) confirmGpsRef.current?.(); }}>GPS AKTIVIEREN »</button>
                   ) : phase === 'checking' ? (
                     <button className="race-arcade-primary" type="button" disabled aria-busy="true">VORBEREITUNG …</button>
                   ) : phase === 'error' && recovery === 'duel' ? (
@@ -1302,7 +1337,7 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
                     <button className="race-arcade-primary" type="button" onClick={() => window.location.reload()}>ANMELDUNG NEU LADEN »</button>
                   ) : phase !== 'ready' ? (
                     <button className="race-arcade-primary" type="button"
-                      disabled={needsGhost} onClick={() => { if (phase === 'acquiring') requestGpsRefresh(); else void prepare(); }}>
+                      disabled={needsGhost} onClick={() => { if (phase !== 'acquiring') void prepare(); else if (referenceCurrent()) requestGpsRefresh(); }}>
                       {phase === 'acquiring' ? street ? 'GPS ERNEUT PRÜFEN »' : 'FRISCHEN GPS-FIX ANFORDERN »' : 'SENSOREN FREIGEBEN »'}
                     </button>
                   ) : (

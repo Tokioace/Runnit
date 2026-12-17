@@ -38,7 +38,7 @@ async function captureGhost(page,name){
 
 // Gate the existing offline handler. A second page-level handler with
 // times:1 can race its own removal when falling back to the context.
-let replayDelay,teamDelay
+let replayDelay,teamDelay,dropDuringCheck
 async function inspectGhostMenu(menu,seed){
   const key=id=>'runnit:account:sprint:v1:'+id+':60'
   const mine=key(owner.user.id),foreign=key(account(2,'NeonRush').user.id)
@@ -182,11 +182,12 @@ function validSolo(run){
 
 // Separate from the seeded checks. Only a confirmed Solo insert can
 // provide the local trace for a fresh visit to the Ghost menu.
-async function inspectSavedSolo(page,readSaved){
+async function inspectSavedSolo(page,readSaved,seed){
   const key='runnit:account:sprint:v1:'+owner.user.id+':100'
   const menu=origin+'/races?distance=100&mode=ghost'
   await page.addInitScript(()=>{
     window.gpsRequests=0
+    window.watches=new Set()
     let start
     const fix=()=>{
       const now=performance.now()
@@ -199,8 +200,13 @@ async function inspectSavedSolo(page,readSaved){
     }
     Object.defineProperty(navigator,'geolocation',{value:{
       getCurrentPosition(cb){window.gpsRequests++;setTimeout(()=>cb(fix()),0)},
-      watchPosition(cb){window.gpsRequests++;return setInterval(()=>cb(fix()),500)},
-      clearWatch(id){clearInterval(id)}
+      watchPosition(cb){
+        window.gpsRequests++
+        const id=setInterval(()=>cb(fix()),500)
+        window.watches.add(id)
+        return id
+      },
+      clearWatch(id){window.watches.delete(id);clearInterval(id)}
     }})
   })
   await page.goto(menu)
@@ -269,7 +275,6 @@ async function inspectSavedSolo(page,readSaved){
   for(let i=0;i<3;i++)await lane.press('ArrowRight')
   assert.equal(await lane.inputValue(),'0.9')
   await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
-  await captureGhost(page,'ghost-flight')
   // Inspect the first loaded step just before the shoe leaves the lane.
   for(let i=0;i<8;i++)await lane.press('ArrowRight')
   assert.equal(await lane.inputValue(),'1.7')
@@ -324,6 +329,77 @@ async function inspectSavedSolo(page,readSaved){
   await dialog.waitFor({state:'hidden'})
   assert.equal(await page.evaluate(()=>window.gpsRequests),0)
   assert.ok(await page.evaluate(([k,raw])=>localStorage.getItem(k)===raw,[key,raw]))
+
+  // The race screen must keep its local reference current until arming.
+  const race=page.getByRole('link',{name:'Ghost starten',exact:true})
+  assert.equal(await race.getAttribute('href'),'/ghost-run?mode=ghost&distance=100')
+  await race.tap()
+  const idle=page.locator('[data-sprint=idle]')
+  const reference=idle.locator('.st-reference')
+  const sensors=idle.getByRole('button',{name:/Sensoren freigeben/i})
+  const fallback=idle.getByRole('button',{name:/Zum Solo-Lauf/i})
+  const original=(Math.round(ms/10)/100).toFixed(2).replace('.',',')+' s'
+  await reference.filter({hasText:original}).waitFor()
+  await sensors.waitFor()
+  const foreign='runnit:account:sprint:v1:'+account(2,'NeonRush').user.id+':100'
+  assert.equal(await seed.evaluate(id=>localStorage.getItem(id),foreign),null)
+  const faster=JSON.stringify({timeMs:11000,points:[0,1,2,3,4,5].map(i=>({ms:i*2200,m:i*20}))})
+  await seed.evaluate(([id,data])=>localStorage.setItem(id,data),[key,faster])
+  await reference.filter({hasText:'11,00 s'}).waitFor()
+  await captureGhost(page,'ghost-preflight')
+  await seed.evaluate(([other,id,data])=>{
+    localStorage.setItem(other,data)
+    localStorage.removeItem(id)
+  },[foreign,key,raw])
+  await reference.filter({hasText:'Noch kein Ghost für 100 m'}).waitFor()
+  await fallback.waitFor()
+  await captureGhost(page,'ghost-missing')
+  assert.ok(await fallback.isEnabled())
+  assert.equal(await sensors.count(),0)
+  assert.equal(await page.evaluate(()=>window.gpsRequests),0)
+  // No storage event in the writing tab. Resume must re-read the saved run.
+  await page.evaluate(([id,data])=>{
+    window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}))
+    localStorage.setItem(id,data)
+    window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}))
+  },[key,raw])
+  await reference.filter({hasText:original}).waitFor()
+  await sensors.waitFor()
+  assert.equal(await fallback.count(),0)
+  assert.equal(await page.evaluate(()=>window.gpsRequests),0)
+  await seed.evaluate(id=>localStorage.removeItem(id),foreign)
+  // Another run with the same time, written in this tab immediately before
+  // the tap. Neither a storage event nor a finish-time comparison can help.
+  await sensors.evaluate((el,k)=>{
+    const changed=JSON.parse(localStorage.getItem(k))
+    changed.points[1].m+=0.01
+    localStorage.setItem(k,JSON.stringify(changed))
+    el.click()
+  },key)
+  await idle.getByText(/Ghost hat sich geändert/).waitFor()
+  assert.equal(await page.evaluate(()=>window.gpsRequests),0)
+  // The motion prompt or the duel read may complete after a local deletion.
+  dropDuringCheck=key
+  await sensors.tap()
+  const missing=page.getByRole('button',{name:/Zum Solo-Lauf/i})
+  await missing.or(gps).waitFor({timeout:11000})
+  if(await gps.isVisible())await gps.tap()
+  await missing.waitFor()
+  assert.equal(dropDuringCheck,undefined)
+  assert.equal(await page.evaluate(()=>window.gpsRequests),0)
+  await seed.evaluate(([id,data])=>localStorage.setItem(id,data),[key,raw])
+  await page.getByRole('button',{name:/Sensoren freigeben/i}).tap()
+  const ready=page.locator('[data-sprint=ready]')
+  const startGhost=ready.getByRole('button',{name:/Ghost starten/i})
+  await startGhost.or(gps).waitFor({timeout:11000})
+  if(await gps.isVisible())await gps.tap()
+  await startGhost.waitFor({timeout:11000})
+  assert.ok(await page.evaluate(()=>window.watches.size>0))
+  // Remove the ghost at the last possible tap. No countdown and no orphaned watch.
+  await startGhost.evaluate((el,k)=>{localStorage.removeItem(k);el.click()},key)
+  await page.locator('[data-sprint=error]').getByRole('button',{name:/Zum Solo-Lauf/i}).waitFor()
+  assert.equal(await page.evaluate(()=>window.watches.size),0)
+  assert.equal(await page.locator('[data-sprint=countdown]').count(),0)
 }
 
 const browser = await chromium.launch({executablePath:process.env.STREET_QA_BROWSER,args:['--enable-unsafe-swiftshader']})
@@ -382,7 +458,13 @@ try {
       if(req.method()==='GET'){
         if(path==='/auth/v1/user')return route.fulfill({json:owner.user})
         if(path==='/rest/v1/users')return route.fulfill({json:[{id:owner.user.id,leaderboard_opt_in:false}]})
-        if(path==='/rest/v1/duels'&&url.searchParams.get('or')?.includes(owner.user.id))return route.fulfill({json:[]})
+        if(path==='/rest/v1/duels'&&url.searchParams.get('or')?.includes(owner.user.id)){
+          if(dropDuringCheck && req.frame().page()===soloPage && url.searchParams.get('select')==='id'){
+            await soloPage.evaluate(k=>localStorage.removeItem(k),dropDuringCheck)
+            dropDuringCheck=undefined
+          }
+          return route.fulfill({json:[]})
+        }
         if(['/rest/v1/ghost_run_sessions','/rest/v1/duel_results'].includes(path)&&
           url.searchParams.get('user_id')==='eq.'+owner.user.id)
           return route.fulfill({json:savedSolo&&path==='/rest/v1/ghost_run_sessions'?[savedSolo]:[]})
@@ -780,7 +862,7 @@ try {
   soloPage=await context.newPage()
   soloPage.setDefaultTimeout(7500)
   soloPage.on('pageerror',err=>errors.push(err.message))
-  await inspectSavedSolo(soloPage,()=>savedSolo)
+  await inspectSavedSolo(soloPage,()=>savedSolo,tour)
   await soloPage.close()
   assert.deepEqual(errors,[])
   await context.close()

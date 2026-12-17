@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { advanceLiveGpsSprint, createGpsSprint, syntheticPoint } from '../src/lib/sprintGps.ts';
 import { primeGpsSprint } from '../src/lib/gpsField.ts';
-import { recordedSprint, sprintDeltaSeconds, keepSprintGhost, getSprintGhost } from '../src/lib/sprintGhost.ts';
+import { recordedSprint, sprintDeltaSeconds, keepSprintGhost, getSprintGhost, sameSprintGhost } from '../src/lib/sprintGhost.ts';
 
 function finish(distance) {
   const start = 100000;
@@ -152,3 +152,17 @@ test('account Ghost rejects a premature finish on read and write and preserves p
   assert.equal(keepSprintGhost('runner',60,valid,'account'),true)
   assert.deepEqual(getSprintGhost('runner',60,'account'),valid)
 })
+
+test('equal finish times do not identify the same training ghost',()=>{
+  const run={timeMs:8000,points:[0,15,30,45,60].map((m,i)=>({m,ms:i*2000}))};
+  assert.ok(sameSprintGhost(run,structuredClone(run)));
+  assert.equal(sameSprintGhost(run,null),false);
+  for(const field of ['m','ms']){
+    const changed=structuredClone(run);
+    changed.points[1][field]++;
+    assert.equal(sameSprintGhost(run,changed),false);
+  }
+  const shorter=structuredClone(run);
+  shorter.points.splice(2,1);
+  assert.equal(sameSprintGhost(run,shorter),false);
+});

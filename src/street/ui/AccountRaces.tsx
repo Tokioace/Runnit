@@ -1,11 +1,11 @@
 import { primeStadium } from './Celebration';
 import { sprintSelection, rememberSprint, sprintMenuDistance } from './sprintSelection';
-import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { X, ArrowLeft, ChevronRight, ChevronsRight, Crosshair, Ghost, Map as MapIcon, Play, ShieldCheck, MapPin, Route, UserRound, UsersRound, Zap } from 'lucide-react';
 import { SprintNumber, Wordmark } from './Home';
-import { subscribeVisibleRefresh } from '../../lib/visibleRefresh'
-import { getSprintGhost, ghostKey, type SprintGhost } from '../../lib/sprintGhost'
+import { useLocalGhost } from '../../hooks/useLocalGhost'
+import { sameSprintGhost, type SprintGhost } from '../../lib/sprintGhost'
 import { formatRaceTime } from '../../lib/runnerHistory'
 import { streetAuthPulse } from '../sessionPulse';
 import SprintPicker from './SprintPicker';
@@ -204,42 +204,8 @@ function Locations({distance,userId,action,sessionSignal}: {distance:Distance;us
   </section>;
 }
 
-// The local training ghost can change in another tab without a server
-// event. Refresh only the matching record and never cache it across owners.
-function useLocalGhost(userId:string|undefined,distance:Distance,scope:'street'|'account',session?:AbortSignal){
-  const [revision,update] = useState(0)
-  const refresh=()=>update(n=>n+1)
-  useLayoutEffect(()=>{
-    if(!userId)return
-    const key=ghostKey(userId,distance,scope)
-    const changed=(e:StorageEvent)=>{
-      if(e.key===null||e.key===key)refresh()
-    }
-    // A frozen page can miss a storage event for a replaced or deleted run.
-    const restore=(e:PageTransitionEvent)=>{if(e.persisted)refresh()}
-    window.addEventListener('pageshow',restore)
-    const stop=subscribeVisibleRefresh(refresh,window,document)
-    session?.addEventListener('abort',refresh)
-    window.addEventListener('storage',changed)
-    return ()=>{
-      stop()
-      window.removeEventListener('pageshow',restore)
-      session?.removeEventListener('abort',refresh)
-      window.removeEventListener('storage',changed)
-    }
-  },[userId,distance,scope,session])
-  const run=useMemo(()=>userId && !session?.aborted ? getSprintGhost(userId,distance,scope) : null,
-    [userId,distance,scope,session,revision])
-  return {run,refresh}
-}
-
-function sameRun(a:SprintGhost,b:SprintGhost|null){
-  return a===b || !!b && a.timeMs===b.timeMs && a.points.length===b.points.length &&
-    a.points.every(({m,ms},i)=>m===b.points[i].m && ms===b.points[i].ms)
-}
-
-function GhostReplayEntry({run,userId,distance,session,refresh}:{
-  run:SprintGhost;userId:string;distance:Distance;session:AbortSignal;refresh:()=>void
+function GhostReplayEntry({run,userId,distance,session,verify}:{
+  run:SprintGhost;userId:string;distance:Distance;session:AbortSignal;verify:()=>boolean
 }){
   const trigger=useRef<HTMLButtonElement>(null)
   const [selected,select]=useState<SprintGhost|null>(null)
@@ -247,7 +213,7 @@ function GhostReplayEntry({run,userId,distance,session,refresh}:{
   const [Player,loaded]=useState<typeof import('./SprintReplay').default|null>(null)
   // Keep playback when returning to the same trace. A replacement with
   // identical finish time but different splits must retire the old view.
-  const current=selected && sameRun(selected,run) ? selected : null
+  const current=selected && sameSprintGhost(selected,run) ? selected : null
   useLayoutEffect(()=>{
     if(!current && selected){
       select(null)
@@ -272,7 +238,7 @@ function GhostReplayEntry({run,userId,distance,session,refresh}:{
       aria-label={loading?'Laden abbrechen':'Ghost-Replay ansehen'} aria-describedby="ghost-summary"
       onClick={event=>{
         if(loading)return select(null)
-        if(session.aborted||!sameRun(run,getSprintGhost(userId,distance,'account')))return refresh()
+        if(!verify())return
         event.currentTarget.focus({preventScroll:true})
         fail(false)
         select(run)
@@ -319,7 +285,7 @@ export function SprintMenu({userId,sessionSignal,preview}:{
   },[distance,mode.id,previewOnly]);
 
   const map = '/map?distance='+distance;
-  const {run,refresh} = useLocalGhost(cityMode ? undefined : userId,distance,preview?'street':'account',sessionSignal);
+  const {run,verify} = useLocalGhost(cityMode ? undefined : userId,distance,preview?'street':'account',sessionSignal);
   const localTime = run?.timeMs;
   const firstSolo = !cityMode && !!userId && mode.id==='ghost' && !localTime;
   const live = mode.id==='live';
@@ -361,7 +327,7 @@ export function SprintMenu({userId,sessionSignal,preview}:{
             </div>
             {!preview && !live && userId && sessionSignal && !sessionSignal.aborted && run ?
               <GhostReplayEntry key={raceSessionKey({id:userId,sessionSignal})+mode.id+distance}
-                userId={userId} session={sessionSignal} distance={distance} run={run} refresh={refresh}/> :
+                userId={userId} session={sessionSignal} distance={distance} run={run} verify={verify}/> :
               <p aria-live="polite"><span>{hint}</span></p>}
             {preview ? preview.actions({...choice,start}) : practiceActions({...choice,start})}
             <p><ShieldCheck size={18} aria-hidden /> {cityMode?'Simulation · Ohne GPS und Wertung':'Prüfe Bahn und Auslauf vor dem Start.'}</p>

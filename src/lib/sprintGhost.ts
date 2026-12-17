@@ -51,8 +51,15 @@ export function recordedSprint(state: GpsSprintState, trace: readonly Fix[]): Sp
   return decodeGhost(state.targetMeters, { timeMs, points });
 }
 
-type GhostScope = 'street' | 'account';
+export type GhostScope = 'street' | 'account';
 export const ghostKey = (userId: string, distance: number, scope: GhostScope = 'street') => `runnit:${scope}:sprint:v1:${userId}:${distance}`;
+
+// Finish time alone does not identify a ghost. The intermediate crossings
+// determine the live gap, including pauses or brief reversals.
+export function sameSprintGhost(a: SprintGhost, b: SprintGhost | null): boolean {
+  return a === b || (!!b && a.timeMs === b.timeMs && a.points.length === b.points.length &&
+    a.points.every(({m, ms}, i) => m === b.points[i].m && ms === b.points[i].ms));
+}
 
 // Account ghosts come from recordedSprint. Reject a second finish in
 // damaged local data without deleting it or changing the shared decoder.
