@@ -1542,3 +1542,7 @@ Im Gast-Tutorial bei „Ranglisten“ die öffentliche 60-m-Antwort im Hintergru
 - Feldberichte mit unbekannten Feldern in Geschwindigkeits- oder Beschleunigungsintervallen zurückweisen. Zwei ansonsten identische Berichte mit und ohne optionale Nachweise reichen nicht als zwei unabhängige Aufzeichnungen. Dies ändert keine Messung.
 
 Lokal sind nach Eingrenzen des Testausschnitts für den Rennabbruch 2.638 Fälle aus 411 Dateien bestanden. Beide Builds, TypeScript, 67 iOS-Projektprüfungen, zehn API-Fälle im Prozess und 52 Python-Fälle liefen erfolgreich. Die API-Prüfung im Prozess deckt den HTTP-Transport nicht ab.
+
+## V405
+
+[Chromium V404](https://github.com/Tokioace/Runnit/actions/runs/50168601505) erreichte die Offline- und Ladebilder. Beim Freigeben der verzögerten Versionsantwort behandelten zwei Playwright-Routen dieselbe Anfrage. Der vorhandene Handler wartet jetzt erst nach Prüfung von Konto, URL, Methode und Inhalt. Alle Aufrufzähler, das Zeitlimit und die Anforderungen an Freischaltung und Neustart bleiben erhalten. Keine Änderung am App-Code.

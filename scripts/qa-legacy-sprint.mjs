@@ -27,7 +27,7 @@ const key=ghostKey(id,60,'account')
 const sizes=[{width:320,height:568},{width:390,height:844}]
 const errors=[]
 const capability='runnit/sprint-60-v1'
-let upgraded=false,checks=0,boards=0
+let upgraded=false,checks=0,boards=0,heldCapability
 const menu=mode=>origin+'/races?distance=60&mode='+mode
 const solo='/ghost-run?mode=solo&distance=60'
 
@@ -45,6 +45,7 @@ async function intercept(route){
     if(req.method()==='POST' && req.headers()['x-client-info']===capability && !url.search){
       if(path==='/rest/v1/rpc/runnit_sprint_capability' && req.postData()==='{}'){
         checks++
+        if(heldCapability)await heldCapability
         return upgraded ? route.fulfill({json:capability}) :
           route.fulfill({status:404,json:{code:'PGRST202',message:'Function not found'}})
       }
@@ -264,15 +265,11 @@ async function inspectUpgrade(page,retry){
   assert.equal(await page.locator('.account-rankings a[href^="/map"]').count(),0)
   const held=Promise.withResolvers()
   const endpoint=backend+'/rest/v1/rpc/runnit_sprint_capability'
-  let reads=0
-  const wait=async route=>{
-    reads++
-    await held.promise
-    await route.fallback()
-  }
+  // Delay the validated response in its sole route handler. A page
+  // fallback racing unroute can otherwise complete the request twice.
   try{
     upgraded=true
-    await page.route(endpoint,wait)
+    heldCapability=held.promise
     try{
       await Promise.all([page.waitForRequest(endpoint),retry.tap()])
       const busy=page.locator('.ranking-sprint button[aria-busy=true]')
@@ -280,11 +277,11 @@ async function inspectUpgrade(page,retry){
       assert.ok(await busy.isDisabled())
       await page.evaluate(()=>window.dispatchEvent(new Event('online')))
       await capture(page,'rankings-checking')
-      assert.equal(reads,1)
+      assert.equal(checks,before+2)
       assert.equal(boards,0)
     }finally{
+      heldCapability=undefined
       held.resolve()
-      await page.unroute(endpoint,wait)
     }
     const card=page.locator('.soc-unclaimed')
     await card.waitFor()
