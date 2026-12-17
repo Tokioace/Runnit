@@ -39,7 +39,7 @@ export async function checkAccountRequest(browser,output,session){
       isMobile:true,hasTouch:true,deviceScaleFactor:1,reducedMotion:'reduce'})
     const errors=[]
     const owner=session.user.id
-    let requests=0,unconfirmed=false,confirmed=false
+    let requests=0,unconfirmed=false,confirmed=false,archiveRead=false
     await context.routeWebSocket('**/*',socket=>socket.close())
     await context.route('**/*',async route=>{
       const req=route.request(),url=new URL(req.url()),path=url.pathname
@@ -62,6 +62,12 @@ export async function checkAccountRequest(browser,output,session){
             return route.fulfill({status:502,json:{message:'Response lost'}})
         }
         if(req.method()==='GET'){
+          // Enabling deletion also loads the surviving runner's private archive.
+          if(path==='/rest/v1/archived_personal_duel_times'&&url.searchParams.get('user_id')==='eq.'+owner&&
+             url.searchParams.get('select')==='id,user_id,occurred_at,target_distance_m,time_ms,steps_count,distance_m'){
+            archiveRead=true
+            return route.fulfill({json:[]})
+          }
           if(path==='/auth/v1/user')return route.fulfill({json:session.user})
           if(path==='/rest/v1/users')return route.fulfill({json:[{id:owner,leaderboard_opt_in:false}]})
           if(['/rest/v1/ghost_run_sessions','/rest/v1/duel_results','/rest/v1/duels'].includes(path))
@@ -127,6 +133,7 @@ export async function checkAccountRequest(browser,output,session){
       await capture('receipt')
       assert.equal(requests,1)
       assert.deepEqual(errors,[])
+      assert.equal(archiveRead,true)
       console.log('Offline legal pages and ambiguous account request verified. No hosted service used.')
     }finally{await context.close()}
   })
