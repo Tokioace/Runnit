@@ -238,7 +238,13 @@ export function teamStride(id:0|1,meters:number,total:number,palette:Float32Arra
     const lower=a.elbow+(23+9*launch)*open-12*high;
     const forearm=mix(mix(-3,near?-151:54,armDrive),lower,run);
     const start:V=[root[0]+hip[0],0,s*.14*twist*ease(.5,.91,meters)];
-    const {pitch,shin,foot,thighRoll,calfRoll}=stance(id,phase,meters,s,start,path,leg);
+    const {pitch,shin:calfPitch,foot:angleInCycle,thighRoll,calfRoll}=stance(id,phase,meters,s,start,path,leg);
+    // Keep the heel behind the shorts at maximum knee flexion.
+    const shin=calfPitch-(id?6*run*ease(113,150,calfPitch-pitch):0);
+    // As the heel folds up, let the shoe follow the shin. Blend out
+    // before the forward sweep, with no change to the planted sole.
+    const flex=Math.max(0,shin-angleInCycle-12);
+    const foot=angleInCycle+run*ease(67,95,shin)*flex*flex/(flex+8);
     const thigh=hinge(hip,knee,pitch,thighRoll*free);
     const calf=hinge(knee,ankle,shin,calfRoll*free);
     const joint=add(start,rotate(thigh,sub(knee,hip)));

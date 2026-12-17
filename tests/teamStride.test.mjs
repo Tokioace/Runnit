@@ -34,11 +34,12 @@ for(const [id,name] of ['zak','zoe'].entries()){
   const weights=teamWeights(vertices,id)
   const view=new DataView(vertices.buffer,vertices.byteOffset,vertices.length)
   const xyz=i=>view.getInt16(i,true)/14500
-  const hands=[[],[]],soles=[[],[]],knee=[],chest=[]
+  const hands=[[],[]],soles=[[],[]],knee=[],chest=[],shorts=[]
   for(let i=0,k=0;i<vertices.length;i+=14,k+=3){
     const x=xyz(i),y=xyz(i+2),z=xyz(i+4),side=Number(x>0)
     const point=[x,y,z,8*weights[k],8*weights[k+1],weights[k+2]/255]
     if(vertices[i+12]===2&&Math.abs(x)<.025&&y>1.17&&y<1.24&&z>.04)chest.push(point)
+    if(vertices[i+12]===2&&y>.7&&y<.84&&z<-.07)shorts.push(point)
     if(vertices[i+12]===3&&y<.098)soles[side].push(point)
     if(weights[k]===7||weights[k]===12)hands[side].push(point)
     if(weights[k]===8&&weights[k+1]===9)knee.push(point)
@@ -260,6 +261,50 @@ for(const [id,name] of ['zak','zoe'].entries()){
         }
       }
       assert.ok(contacts>=2)
+    }
+  })
+
+  test(name+' carries the shoe with the folded shin in flight',()=>{
+    const palette=new Float32Array(104)
+    const leg=id?[[.105,.438,-.003],[.1224,.077,-.038]]:[[.132,.448,-.007],[.1736,.069,-.0533]]
+    for(const side of [0,1]){
+      const flat=soles[side].filter(p=>p[1]<.011).sort((a,b)=>a[2]-b[2])
+      const joint=8*(side?4:9)
+      for(const m of [43.25,43.42,43.6,43.75]){
+        const {center}=teamStride(id,m-side*1.9,100,palette)
+        const [knee,ankle,heel,toe]=[
+          ...leg.map(([x,y,z])=>[side?x:-x,y,z,joint,joint,0]),flat[0],flat.at(-1)
+        ].map(p=>{
+          const hit={}
+          return [project([p],palette,center,hit),hit.z]
+        })
+        // Sagittal angle between ankle-to-knee and the actual sole.
+        const angle=([y,z],[a,b])=>Math.atan2(y-a,z-b)
+        const bend=(angle(knee,ankle)-angle(toe,heel))*180/Math.PI
+        assert.ok(bend>65&&bend<95,'folded ankle '+bend)
+      }
+    }
+  })
+
+  test(name+' keeps both heels clear of the shorts on recovery',()=>{
+    const palette=new Float32Array(104)
+    for(const side of [0,1]){
+      const heel=soles[side].filter(p=>p[1]>.05&&p[2]<-.07)
+      assert.ok(heel.length&&shorts.length)
+      for(const m of [43.78,43.86,43.9,43.98,44.02]){
+        const {center}=teamStride(id,m-side*1.9,100,palette)
+        const world=p=>{
+          const hit={}
+          hit.y=project([p],palette,center,hit)
+          return hit
+        }
+        // Sample mesh clearance at the observed contact, not a triangle solver.
+        const seat=shorts.map(world)
+        for(const a of heel.map(world))for(const b of seat){
+          const d=(a.x-b.x)**2+(a.y-b.y)**2+(a.z-b.z)**2
+          assert.ok(d>.01**2,'heel within 1 cm of shorts')
+        }
+      }
     }
   })
 

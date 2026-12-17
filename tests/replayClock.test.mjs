@@ -266,3 +266,25 @@ test('the loading state is observable and a rate change cannot extend the wait',
   model.prepare(true)
   assert.deepEqual(states,[true,false,true,false])
 })
+
+for(const hz of [60,90,120]){
+  test('expanded replay keeps its 60 Hz cadence on a jittered '+hz+' Hz display',t=>{
+    const r=replay(t,{time:0,rate:.25})
+    let previous=0
+    const frames=[]
+    for(let frame=1;frame<=hz*3;frame++){
+      // An early tick can be 2 ms ahead of the first tick's phase.
+      const now=frame*1000/hz+[1,1,-1,-1][(frame-1)%4]
+      const before=r.painted.length
+      r.advance(now-previous)
+      previous=now
+      if(r.painted.length>before)frames.push(frame)
+    }
+    assert.equal(frames.length,180)
+    assert.deepEqual(frames,Array.from({length:180},(_,i)=>1+Math.ceil(i*hz/60)))
+    assert.ok(Math.abs(r.position.current-previous*.25)<1e-7)
+    r.close()
+    r.advance(500)
+    assert.equal(r.painted.length,180)
+  })
+}

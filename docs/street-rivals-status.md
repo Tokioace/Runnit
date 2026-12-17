@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V342 · Abdruck in den ersten Schritten · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V343 · Fußführung im Sprint · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V342
+## Aktueller Prüfstand V343
+
+[Fußführung im Sprint](street-studio.md#v343--fußführung-im-sprint). [Zak und Zoe im Vergleich](review/v343-stride.webp). 2.367 lokale Tests in 393 Dateien, 46 iOS-Projektprüfungen, zehn paketierte API-Tests im Prozess, TypeScript und beide Web-Builds bestanden. Die Browserprobe springt im gespeicherten 100-m-Ghost nach dem Antritt bis 50 m und von dort zurück auf 49,1 m. Bildrate und Bedienung auf dem iPhone bleiben offen.
+
+### V342
+
+Bei `709389ac` bestanden alle sechs GitHub-Prüfungen einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49990655363). [Start und erster Abdruck im Browser](review/v342-browser.webp).
 
 [Kniestreckung beim Antritt](street-studio.md#v342--kniestreckung-beim-antritt). [Modellvergleich bei 1,69 m](review/v342-stance.webp). 2.360 lokale Tests in 393 Dateien, 46 iOS-Projektprüfungen, zehn paketierte API-Tests im Prozess, TypeScript und beide Web-Builds bestanden. Die Browserprobe enthält eine weitere Aufnahme bei 1,7 m. Die signierte Geräteprüfung steht aus.
 

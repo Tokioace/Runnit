@@ -86,7 +86,9 @@ export function watchReplay({model,position,playing,duration,rate,expanded,seek,
     // A pause immediately afterwards must not retain a stale label.
     const crossed=(previous<0&&position.current>=0)||
       (rate==='start'&&previous<firstSteps&&position.current>=firstSteps)
-    if(crossed||position.current===duration||(smooth?now+1>=next:now-last>=30)){
+    // Allow a quarter of the 60 Hz interval for timestamp jitter. That
+    // is half a 120 Hz tick. Keep the target on the original timeline.
+    if(crossed||position.current===duration||(smooth?now+interval/4>=next:now-last>=30)){
       seek(position.current)
       last=now
       // After a stall, skip missed frames instead of queuing.

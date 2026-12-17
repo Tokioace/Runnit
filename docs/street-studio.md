@@ -389,3 +389,13 @@ Der Vorfuß setzte zu weit vor der Hüfte auf. Beim ersten Abheben blieb das Kni
 In der Modellprobe in 2-mm-Schritten lag der letzte Kontakt der ersten Stützphase bei rund 1,71 m. Der Winkel zwischen Oberschenkel und Unterschenkel stieg dort von rund 120° auf 156° bei Zak und Zoe. Zwei zusätzliche Tests beobachten die ersten beiden Stützphasen beider Figuren anhand der tatsächlichen Sohle und der Gelenkpositionen. Beide Tests schlugen in V341 fehl. In V342 bestanden alle 21 Prüfungen in teamStride.test.mjs einschließlich der bisherigen Grenzen für das Rutschen der Sohle.
 
 Die separate Prüfung von je 3.215 Posen fand keine Überschneidung der Hand- und Unterarmflächen mit Trikot oder Shorts. Die Stichprobe umfasst die Startpositionen und Abschnitte bei 0–4, 10–14, 42–46 und 96–100 m. Diese Modellwerte liefern keine Aussage über die Lauftechnik einer Person.
+
+## V343 · Fußführung im Sprint
+
+[Vergleich V342 und V343](review/v343-stride.webp) bei 43,417 m für Zak und 43,90 m für Zoe. Lokale Modellprobe mit dem Replay-Shader auf vereinfachter Bahn. [Chromium bei 0,6 und 1,7 m vor der Änderung](review/v342-browser.webp).
+
+Im Rücklauf knickte der Fuß zu weit zum Schienbein ab. Der Schuh folgt jetzt dem angehobenen Unterschenkel. Bei Zoe öffnet sich das stark gebeugte Knie im Lauf um bis zu sechs Grad. Die Stützphase und der Tiefstart behalten ihre eigenen Winkel. Die kleinsten projizierten Winkel zwischen Unterschenkel und Sohle in der untersuchten hohen Rückführung lagen zuvor bei rund 48° für Zak und 50° für Zoe, danach bei 71° und 73°.
+
+Im separaten Dreiecksvergleich zwischen Ferse und Shorts je 36 Stichproben pro Seite in Beschleunigung und Sprint. Bei Zoe gab es vorher in 34 von 144 Posen Überschneidungen, danach in keiner dieser Posen. Bei Zak blieben alle 144 Proben frei. Die vier neuen automatisierten Modelltests prüfen Winkel und punktuelle Abstände beider Seiten. Sie decken keine beliebigen Kamerawinkel oder Körpermodelle ab.
+
+Die Uhr des vergrößerten Replays toleriert eine Abweichung von einem Viertel des 60-Hz-Intervalls. Bei zehn simulierten Sekunden mit periodisch um ±1 ms versetzten Zeitstempeln stieg die Zahl der Aktualisierungen bei 60 Hz von 564 auf 600. Bei 120 Hz lagen nun gleichmäßig zwei Takte zwischen den Aktualisierungen. Bei 90 Hz wechselten sich ein und zwei Takte ab. Größere Schwankungen können weiterhin zu unregelmäßigen Abständen führen. Die Tests zählen Aufrufe der Wiedergabe, die Bildrate auf dem iPhone bleibt zu messen. Die sportlichen Daten bleiben unverändert.
