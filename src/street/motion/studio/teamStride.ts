@@ -83,6 +83,25 @@ function hinge(a:V,b:V,pitch:number,roll:number){
 const mix=(a:number,b:number,t:number)=>a+(b-a)*t;
 type Limb=ReturnType<typeof filmPose>['near'];
 
+function soleDepth(id:0|1,c:number,sn:number){
+  // Convex support points of the soles in shoes.py, heel to toe.
+  const z=sn*(id?.954:1);
+  return Math.max(-.048*z+.0963*c,-.035*z+.0971*c,.156*z+.097*c,
+    .175*z+.0948*c,.19*z+.091*c,.202*z+.0869*c,.21*z+.0821*c,.212*z+.037*c);
+}
+
+function legAngles(back:number,down:number,upper:number,lower:number,margin:number){
+  const aim=Math.atan2(back,down);
+  const reach=Math.hypot(back,down);
+  // Ease out before the fully extended knee reaches the singularity.
+  const limit=upper+lower-margin;
+  const span=reach<=limit?reach:limit+margin*(1-Math.exp((limit-reach)/margin));
+  function bend(u:number,v:number){
+    return Math.acos(Math.max(-1,Math.min(1,(span*span+u*u-v*v)/(2*u*span))));
+  }
+  return {pitch:(aim-bend(upper,lower))/rad,shin:(aim+bend(lower,upper))/rad};
+}
+
 function startLeg(id:0|1,near:boolean,setPose:number,meters:number,drive:number,run:number,cycle:Limb){
   const r=rigs[id];
   const preFoot=near?mix(36,46,setPose):mix(85,70,setPose);
@@ -94,21 +113,14 @@ function startLeg(id:0|1,near:boolean,setPose:number,meters:number,drive:number,
   const lift=mix(id?.442:.439,id?.734:.752,setPose)+.088*ease(0,.39,meters);
   const down=lift-toe*s0-.0821*c0;
   const back=meters+toe*c0-.0821*s0-(near?(id?.109:.09):(id?-.406:-.425));
-  const aim=Math.atan2(back,down);
-  const reach=Math.hypot(back,down);
   const upper=Math.hypot(...sub(r.hip,r.knee)),lower=Math.hypot(...sub(r.knee,r.ankle));
-  // Ease out before the fully extended knee reaches the singularity.
-  const limit=upper+lower-.026;
-  const span=reach<=limit?reach:limit+.026*(1-Math.exp((limit-reach)/.026));
-  function bend(u:number,v:number){
-    return Math.acos(Math.max(-1,Math.min(1,(span*span+u*u-v*v)/(2*u*span))));
-  }
+  const angles=legAngles(back,down,upper,lower,.026);
   const release=near?ease(.51,.68,meters):ease(.095,.25,meters);
   const recovery=ease(.235,.786,meters);
   const backLeg=mix(31,-79,recovery);
   const backShin=mix(53,31,recovery)+22*Math.sin(recovery*Math.PI);
-  const pitch=mix(mix((aim-bend(upper,lower))/rad,near?39:backLeg,release),cycle.hip,run*release);
-  const shin=mix(mix((aim+bend(lower,upper))/rad,near?49:backShin,release),cycle.knee,run*release);
+  const pitch=mix(mix(angles.pitch,near?39:backLeg,release),cycle.hip,run*release);
+  const shin=mix(mix(angles.shin,near?49:backShin,release),cycle.knee,run*release);
   return {pitch,shin,foot};
 }
 
@@ -132,6 +144,46 @@ function startHands(id:0|1,rise:number){
   return {support,armPitch};
 }
 
+// A stride is shorter while driving out of the start. Invert the
+// phase at touchdown, so a seek always finds the same planted shoe.
+function stridePhase(m:number){
+  return .34+(m-.76)/3.8+.39*(1-Math.exp((.76-m)/3));
+}
+function landing(phase:number){
+  let m=.76+3.8*(phase-.73);
+  for(let i=0;i<4;i++){
+    const slope=1/3.8+.13*Math.exp((.76-m)/3);
+    m-=(stridePhase(m)-phase)/slope;
+  }
+  return m;
+}
+
+function stance(id:0|1,phase:number,meters:number,side:number,origin:V,rise:number,leg:{pitch:number;shin:number;foot:number}){
+  const rig=rigs[id];
+  const cycle=phase+(side===1?0:.5);
+  const t=cycle-Math.floor(cycle+.16);
+  const weight=ease(-.092,-.002,t)*(1-ease(.19,.315,t))*ease(.91,1.14,meters);
+  const thighRoll=-.058*side;
+  const calfRoll=side*(-.078+.2*ease(38,107,leg.shin));
+  if(!weight)return {...leg,thighRoll,calfRoll};
+  const travel=meters-landing(phase-t);
+  const scale=id?.954:1;
+  const foot=8-5*ease(0,.067,t)+61*ease(.08,.247,t);
+  const angle=foot*rad,c=Math.cos(angle),sn=Math.sin(angle);
+  // Keep the forefoot fixed in lane coordinates while the heel rises.
+  const extent=soleDepth(id,c,sn);
+  const up=.11*ease(-.001,-.095,t)+.27*ease(.19,.31,t);
+  const back=origin[2]+travel-.352+.21*scale*c-.0821*sn;
+  const down=rise-extent-up;
+  const a=Math.hypot(...sub(rig.knee,rig.hip));
+  const b=Math.hypot(...sub(rig.ankle,rig.knee));
+  const abduction=Math.asin((side*.048-origin[0]-a*Math.sin(thighRoll))/b);
+  const u=a*Math.cos(thighRoll),v=b*Math.cos(abduction);
+  const angles=legAngles(back,down,u,v,.018);
+  return {pitch:mix(leg.pitch,angles.pitch,weight),shin:mix(leg.shin,angles.shin,weight),
+    foot:mix(leg.foot,foot,weight),thighRoll,calfRoll:mix(calfRoll,abduction,weight)};
+}
+
 export function teamStride(id:0|1,meters:number,total:number,palette:Float32Array,ready=1){
   const r=rigs[id];
   // The optional lead-in ends at set. Key push and acceleration to distance
@@ -140,7 +192,8 @@ export function teamStride(id:0|1,meters:number,total:number,palette:Float32Arra
   const armDrive=ease(0,.54,meters);
   const run=ease(.47,1.46,meters),free=ease(0,.48,meters);
   const launch=1/(1+meters*.076)*(1-ease(10,32,meters));
-  const phase=.34+(meters-.76)/3.8+.39*(1-Math.exp((.76-meters)/3));
+  const phase=stridePhase(meters);
+  const path=(id?.789:.813)+.065*(.5-.5*Math.cos((phase-.077)*Math.PI*4));
   const p=filmPose(phase,0,0);
   const twist=(p.near.shoulder-p.far.shoulder)*.0015*free;
   const hip:V=[0,r.hip[1],r.hip[2]];
@@ -148,29 +201,27 @@ export function teamStride(id:0|1,meters:number,total:number,palette:Float32Arra
   function action(s:number,a:typeof p.near,j:number){
     const near=s===1;
     const hip=side(r.hip,s),knee=side(r.knee,s),ankle=side(r.ankle,s);
-    const {pitch,shin,foot}=run<1?startLeg(id,near,setPose,meters,drive,run,a):
+    const leg=run<1?startLeg(id,near,setPose,meters,drive,run,a):
       {pitch:a.hip,shin:a.knee,foot:a.foot};
     const arm=mix((near?-41:105)*armDrive,a.shoulder,run);
     const forearm=mix(mix(-3,near?-132:0,armDrive),a.elbow,run);
     const start:V=[root[0]+hip[0],0,s*.14*twist*ease(.5,.91,meters)];
-    const thigh=hinge(hip,knee,pitch,-s*.058*free);
-    const calf=hinge(knee,ankle,shin,s*(-.078+.2*ease(38,107,shin))*free);
+    const {pitch,shin,foot,thighRoll,calfRoll}=stance(id,phase,meters,s,start,path,leg);
+    const thigh=hinge(hip,knee,pitch,thighRoll*free);
+    const calf=hinge(knee,ankle,shin,calfRoll*free);
     const joint=add(start,rotate(thigh,sub(knee,hip)));
     const end=add(joint,rotate(calf,sub(ankle,knee)));
     set(j,thigh,hip,start);
     set(j+1,calf,knee,joint);
     const angle=foot*rad,c=Math.cos(angle),sn=Math.sin(angle);
     set(j+2,mul(axis(0,angle),axis(1,-s*r.turn)),ankle,end);
-    // Convex support points of the soles in shoes.py, heel to toe.
-    const z=sn*(id?.954:1);
-    const y=end[1]-Math.max(-.048*z+.0963*c,-.035*z+.0971*c,.156*z+.097*c,
-      .175*z+.0948*c,.19*z+.091*c,.202*z+.0869*c,.21*z+.0821*c,.212*z+.037*c);
+    const y=end[1]-soleDepth(id,c,sn);
     return {end,c,sn,y,s,arm,forearm,j};
   }
   const near=action(1,p.near,3),far=action(-1,p.far,8);
   // Release the first toe before the lead foot lands. Otherwise the
   // pelvis follows the tucked leg down during the first flight.
-  const flight=mix((id?.82:.84)*ease(.02,.39,meters),(376-p.y)*(id?.00442:.00453),ease(.9,1.55,meters));
+  const flight=mix((id?.82:.84)*ease(.02,.39,meters),path,ease(.9,1.14,meters));
   const rise=Math.max(-near.y,-far.y,flight);
   const {support,armPitch}=drive<1?startHands(id,rise):{support:0,armPitch:0};
   const lean=mix(support,(p.tilt-5+launch*36)*rad,ease(0,.665,meters));

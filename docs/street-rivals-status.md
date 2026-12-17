@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V322 · Native Kontoübernahme · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V323 · Sprintbewegung · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V322
+## Aktueller Prüfstand V323
+
+[Abrollen im Sprint](street-studio.md#v323--abrollen-im-sprint) für Zak und Zoe. Beim vollständigen Bodenkontakt im simulierten Sprint verschiebt sich der jeweils belastete Sohlenpunkt jetzt über den Kontakt insgesamt um rund 4 mm. Die Bewegung in der Beschleunigung und in voller Fahrt ist unabhängig geprüft. [Vergleich bei gleicher Strecke](review/v323-stance.webp). Lokal sind 2.307 Tests in 390 Dateien, 46 iOS-Projektprüfungen, zehn API-Tests im Prozess, TypeScript und beide Web-Builds bestanden. Die Bildrate auf dem iPhone bleibt offen.
+
+### V322
+
+Alle sechs GitHub-Prüfungen einschließlich der [synthetischen Migration ab 951](https://github.com/Tokioace/Runnit/actions/runs/49959668150) erfolgreich.
 
 Beim [nativen Kontostart](ios-native-preview.md#v322--legacy-session-cleanup) entfernt die App alte Supabase-Anmeldeschlüssel aus beiden Webspeichern. Vorher blieben die Schlüssel im Sitzungsspeicher erhalten. Bei einer Änderung der Schlüsselreihenfolge während des Löschens konnten auch Einträge im lokalen Speicher übrig bleiben. Die Tests reproduzieren beide Fehler. Der neue Ablauf sammelt ausschließlich die passenden Schlüsselnamen. Ein gesperrter Speicher blockiert den anderen nicht. Die vorhandene Sitzung kommt weiterhin aus dem Vault. Web-Anmeldung und Archivdaten bleiben unberührt. Lokal sind 2.305 Tests in 390 Dateien, 46 iOS-Projektprüfungen, zehn API-Tests im Prozess, TypeScript und beide Web-Builds bestanden.
 

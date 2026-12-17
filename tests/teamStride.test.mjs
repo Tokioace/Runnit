@@ -21,6 +21,7 @@ function project(points,palette,center,contact){
     if(contact){
       const dz=(a*c-d*w)*x+(d*c+a*w)*y-(a*a+d*d)*z+w*q(6)-c*q(7)+a*q(5)-d*q(4)
       contact.z=z+scale*dz
+      contact.point=[x,y,z,i,j,t]
     }
   }
   return low
@@ -121,6 +122,47 @@ for(const [id,name] of ['zak','zoe'].entries()){
     assert.deepEqual(teamStride(id,15,60,palette),middle)
     assert.deepEqual(palette,snapshot)
     function shouldClear(shadows){return shadows.slice(1).every(s=>s.opacity<.65)}
+  })
+
+  test(name+' rolls over the forefoot without dragging the shoe in acceleration or at speed',()=>{
+    const palette=new Float32Array(104)
+    function world(m,point){
+      const {center}=teamStride(id,m,100,palette)
+      const contact={}
+      project([point],palette,center,contact)
+      return contact.z+m
+    }
+    // A rolling sole changes the supporting vertex. Measure the same
+    // vertex on both sides of each sample, in track coordinates.
+    for(const start of [1,41]){
+      let contacts=0,previous=-1
+      const active=[null,null]
+      const dx=.008
+      for(let i=0;i<500;i++){
+        const m=start+i*dx
+        for(const side of [0,1]){
+          const {center}=teamStride(id,m,100,palette)
+          const contact={}
+          const h=project(soles[side],palette,center,contact)
+          if(h<.002){
+            if(!active[side]){
+              assert.notEqual(side,previous)
+              previous=side
+              active[side]={m,slip:0}
+            }
+            const dz=world(m+.0005,contact.point)-world(m-.0005,contact.point)
+            active[side].slip+=Math.abs(dz)*dx/.001
+          }else if(active[side]){
+            const stance=active[side]
+            assert.ok(stance.slip<.01,'sole slid '+stance.slip+' at '+stance.m)
+            assert.ok(m-stance.m>.49&&m-stance.m<.84,'stance at '+stance.m)
+            active[side]=null
+            contacts++
+          }
+        }
+      }
+      assert.ok(contacts>=2)
+    }
   })
 
   test(name+' alternates support and recovery without planting a shoe below the surface',()=>{
