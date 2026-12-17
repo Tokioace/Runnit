@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V313 · Schulter und Unterarm · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V314 · Unabhängige Kurzversuche · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V313
+## Aktueller Prüfstand V314
+
+In der [lokalen Schrittanalyse](ghost-native-acceptance.md) konnte zuvor ein gestoppter Ghost-Lauf gleichzeitig Kalibrierung und Validierung füllen. Der Regressionstest reproduzierte das mit S01 und S09. Der Kurzplan prüft die Aufnahme jetzt nach der Validierung des Exports über beide Phasen hinweg. Die Kommandozeilenprobe hat die Wiederholung ohne Ergebnisdatei-Inhalt abgewiesen. Sie hat einen getrennten Versuch mit einer Millisekunde Abstand angenommen. Keine Änderung an Live-Messung, Wertung oder Figuren.
+
+Lokal 2.274 Tests in 387 Dateien, 46 iOS-Projektprüfungen, zehn API-Tests im Prozess, TypeScript, Street-Build und Offline-Webvorbereitung erfolgreich. Sechs GitHub-Prüfungen für V313 `171ad9ae` bestanden, darunter [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49942102183). [Singlet im Creator](review/v313-studio.webp) und zehn GLB-Importe in Blender 4.3.2 geprüft. Die Körper sind gestalterisch nicht abgenommen. U09, U10 und die physischen Geräteprüfungen bleiben offen.
+
+### V313
 
 [Schulter und Unterarm](athlete-models.md#v313--schulter-und-freier-unterarm) für die frei kombinierbaren Figuren angepasst. 2.271 lokale Tests in 387 Dateien, 46 iOS-Projektprüfungen und zehn API-Tests im Prozess bestanden. TypeScript, Street-Build und Offline-Webvorbereitung erfolgreich. Die anschließend ergänzten Skripte für Browseraufnahmen und GLB-Export sind syntaktisch geprüft. Die Ausgabe im [Studio-Artefakt](runner-3d.md) prüfen.
 

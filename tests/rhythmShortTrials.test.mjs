@@ -40,3 +40,39 @@ test('validation separate, missing or partial observations never score',()=>{
  plan[8].reference.web=1;
  assert.throws(()=>summarizeShortRhythmTrials(plan));
 });
+test('a stopped Ghost capture cannot serve as both calibration and validation',()=>{
+ const plan=createShortRhythmPlan();
+ const first={...capture(),recorded_at:'2026-12-10T09:30:45.123Z',native_diagnostic_pending:true};
+ const again=Object.fromEntries(Object.entries(structuredClone(first)).reverse());
+ again.native_diagnostic_pending=false;
+ again.native_diagnostic=null;
+ Object.assign(plan[0],{outcome:'captured',reference:{web:0,native:null},report:first});
+ Object.assign(plan[8],{outcome:'captured',report:again});
+ for(const rows of [plan,[...plan].reverse()]){
+  assert.throws(()=>summarizeShortRhythmTrials(rows),{message:'Repeated Ghost capture'});
+ }
+ // Independent devices can stop in the same millisecond.
+ again.motion.at(-1).t_ms++;
+ const result=summarizeShortRhythmTrials(plan);
+ assert.equal(result.groups[0].captured,1);
+ assert.equal(result.groups[2].captured,1);
+ assert.doesNotMatch(JSON.stringify(result),/recorded_at|2026-12-10|t_ms/);
+});
+test('invalid exports neither reserve the capture nor hide valid attempts',()=>{
+ const plan=createShortRhythmPlan();
+ const report={...capture(),recorded_at:'2026-12-10T09:30:45.123Z'};
+ Object.assign(plan[0],{outcome:'captured',report:{...report,native_orientation_trace:{}}});
+ Object.assign(plan[1],{outcome:'captured',report});
+ const result=summarizeShortRhythmTrials(plan);
+ assert.equal(result.groups[0].failed,1);
+ assert.equal(result.groups[0].captured,1);
+ assert.equal(result.results[0].outcome,'failed-invalid-export');
+});
+test('reuse within one phase is rejected while a later capture with identical readings is allowed',()=>{
+ const plan=createShortRhythmPlan();
+ const report={...capture(),recorded_at:'2026-12-10T09:30:45.123Z'};
+ for(const slot of plan.slice(0,2))Object.assign(slot,{outcome:'captured',report:structuredClone(report)});
+ assert.throws(()=>summarizeShortRhythmTrials(plan),{message:'Repeated Ghost capture'});
+ plan[1].report.recorded_at='2026-12-10T09:30:45.124Z';
+ assert.equal(summarizeShortRhythmTrials(plan).groups[0].captured,2);
+});

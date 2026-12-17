@@ -84,7 +84,7 @@ const ghostKeys = new Set([
 // Compare the Web capture only on an exact timestamp match. Parallel devices
 // can finish in the same millisecond with distinct samples. Never infer an
 // identity for older reports without the producer's precise timestamp.
-function checkGhostCapture(captures, report) {
+export function checkGhostCapture(captures, report) {
   const stamp=report.recorded_at;
   if(typeof stamp!=='string' || stamp.length!==24 || !Number.isFinite(Date.parse(stamp)) ||
      new Date(stamp).toISOString()!==stamp)return;

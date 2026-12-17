@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V313
+Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V314
 
 ## Jetzt einsteigen
 
@@ -16,7 +16,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritte. Die [Entwicklung V173 bis V259](docs/archive/agents-v173-v259.md) enthält die bisherigen Entscheidungen, Risiken und Nachweise. Die darin benannten Abnahmen gelten fort, soweit sie nicht inzwischen belegt oder durch eine neuere Entscheidung ersetzt sind.
 
-- V313 [Schultern und Unterarme](docs/athlete-models.md#v313--schulter-und-freier-unterarm), [Nahvergleich](docs/review/v313-shoulder.webp). Im Studio-Artefakt die neuen Bilder der ärmellosen Sets und die beiden zusätzlichen [3D-Exporte](docs/runner-3d.md) prüfen. Haut, Stoff und Falten bleiben stilisiert. Keine visuelle Freigabe allein aufgrund der Messwerte.
+- V314 [Rhythmus-Kurzprüfung](docs/ghost-native-acceptance.md) verhindert die doppelte Verwendung derselben Ghost-Aufnahme. Der Eigentümer hat die bisherigen Körperproportionen ausdrücklich abgelehnt. Keine weiteren Versuche mit einzelnen Querschnitten. Vor einer Integration die durchgehende Anatomie mit Kleidung, Händen, Körperformen und Bewegungen zusammen prüfen. [Festes Modell und Creator](docs/athlete-models.md) unterscheiden. Keine Abnahme der Figuren oder Umstellung auf Unreal.
+- V313 `171ad9ae` [Schultern und Unterarme](docs/athlete-models.md#v313--schulter-und-freier-unterarm). Alle sechs GitHub-Prüfungen grün, einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49942102183).
 - V312 `4555af56` [Körperproportionen](docs/athlete-models.md#v312--körperproportionen). Alle sechs GitHub-Prüfungen bestanden, einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49940791633). [Creator oben V311 und unten V312](docs/review/v312-creator.webp), acht GLB-Dateien in Blender geprüft.
 - V311 [Hals und Kapuze](docs/street-studio.md#v311--kragen-und-hals), [Vergleich](docs/review/v311-collar.webp). Sechs grüne Prüfungen für `f2d1bb54` inkl. [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49938603444). [Bildausfall und Wiederherstellung](docs/review/v311-recovery.webp) kontrolliert, acht GLB-Dateien in Blender geprüft.
 - V310 [Profilbilder bei einem Ladefehler](docs/street-qa.md#v310--porträt-bei-einem-ladefehler-erhalten). V309 `83b60bfc` mit sechs erfolgreichen GitHub-Prüfungen einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49935971668). [Porträts im Creator](docs/review/v309-app.webp) oben V308, unten V309. Die Augenbrauen und Kieferlinien sind verändert. Der Übergang zwischen Hals und Kapuze und die Haaransätze bleiben sichtbar künstlich. Die Fehlerprobe im Browser und die zugehörigen Aufnahmen aus V310 prüfen. Kein neuer Apple-Upload.
