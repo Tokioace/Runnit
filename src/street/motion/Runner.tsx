@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { profileLook, teamLook, readPref, isRunnerImage, matchesArt, type Identity, type Look } from './settings';
+import { currentRunnerArt, profileLook, teamLook, readPref, isRunnerImage, matchesArt, type Identity, type Look } from './settings';
 
 let revision = 0;
 function subscribe(repaint: () => void) {
@@ -32,7 +32,7 @@ export default function Runner({ userId, imageOnly, renderMissing=true, look, po
       const stored=readPref(userId,'runner');
       if(stored)try{
         const art=JSON.parse(readPref(userId,'runnerArt') || 'null');
-        if(art?.rig==='rcb2'&&matchesArt(kit,art.look,stored)&&isRunnerImage(art[camera])){
+        if(currentRunnerArt(kit,art,camera)&&matchesArt(kit,art.look,stored)&&isRunnerImage(art[camera])){
           const width=camera==='body'?176:160, height=camera==='body'?376:160;
           return {viewport:'0 0 '+width+' '+height, width,height,src:art[camera]};
         }

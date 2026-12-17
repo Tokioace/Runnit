@@ -59,7 +59,7 @@ test('hook guards all initial result paths and does not restore identities after
  const hook=readFileSync(new URL('../src/hooks/useSupabaseUser.ts',import.meta.url),'utf8');
  const init=hook.slice(hook.indexOf('const init = async'),hook.indexOf('const { data: sub }'));
  assert.equal((init.match(/if \(!guard\.isCurrent\(initialRevision\)\) return;/g)||[]).length,2);
- assert.match(init,/if \(guard\.isCurrent\(initialRevision\)\) setLoading\(false\)/);
+ assert.match(init,/if \(guard\.isCurrent\(initialRevision\)\) \{\s*confirming = false;\s*setLoading\(false\)/);
  assert.match(hook,/onAuthStateChange\(\(event, session\) => \{[\s\S]*?if \(!guard\.acceptEvent\(event, Boolean\(session\)\)\) return;/);
  assert.match(hook,/guard.close\(\);\s*sessionLifetime.close\(\);\s*mutationGuard.current.setAccount\(null\);\s*initialController.abort\(\);\s*sub.subscription.unsubscribe\(\)/);
  const mutations=hook.slice(hook.indexOf('const updateDisplayName = useCallback'));

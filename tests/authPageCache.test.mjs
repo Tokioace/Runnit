@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
-import {watchAuthPageCache} from '../src/lib/authPageCache.ts';
+import {createClient} from '@supabase/supabase-js';
+import {focusAfterSessionCheck, watchAuthPageCache} from '../src/lib/authPageCache.ts';
 import {createAuthSnapshotGuard, shareSessionRead} from '../src/lib/authSnapshotGuard.ts';
 import {createAuthSessionLifetime, raceSessionKey} from '../src/lib/authSessionLifetime.ts';
 import {withRequestDeadline} from '../src/lib/requestDeadline.ts';
@@ -14,12 +15,14 @@ function login(id='a',ordinal=1,version=1){
   return {user:{id},access_token:'test.'+Buffer.from(JSON.stringify(claims)).toString('base64url')+'.'+version,
     expires_at:Math.ceil(Date.now()/1000)+300};
 }
-function mount(t,timeout=15000,preview=false){
+function mount(t,timeout=15000,preview=false,sdk){
   const state={user:null,loading:true,error:false,account:null},reads=[],retry={},events=[];
   const page=new EventTarget(),nodes={};
   const container={append(node){node.isConnected=true;}};
   const control=Object.assign(new EventTarget(),{isConnected:true,focus(){document.activeElement=control;}});
-  const document={head:container,body:container,activeElement:control,querySelector(){},createElement(tag){
+  const document={head:container,body:container,activeElement:control,querySelector(selector){
+    return selector==='dialog.runnit-session-check[open]'&&nodes.dialog?.open?nodes.dialog:null;
+  },createElement(tag){
     return nodes[tag]=Object.assign(new EventTarget(),{
       isConnected:false,style:{},setAttribute(){},open:false,
       showModal(){this.open=true;document.activeElement=this;events.push('block');},
@@ -36,12 +39,14 @@ function mount(t,timeout=15000,preview=false){
   }
   const auth={
     getSession(){
+      if(sdk)return sdk.getSession();
       return new Promise((resolve,reject)=>reads.push({
         finish:session=>resolve({data:{session},error:null}),fail:()=>reject(Error('SDK unavailable')),
       }));
     },
     onAuthStateChange(fn){
       event=fn;
+      if(sdk)return sdk.onAuthStateChange(fn);
       return {data:{subscription:{unsubscribe(){}}}};
     }
   };
@@ -216,4 +221,144 @@ test('a second change during the verification read fails closed without an endle
   assert.ok(f.state.error);
   assert.equal(f.reads.length,3);
   assert.equal(typeof f.retry.current,'function');
+});
+
+test('late positive notifications after sign-out or a cache return cannot restore the retired account',async t=>{
+  const f=mount(t), prior=await f.start();
+  f.cycle();
+  f.reads[1].finish(null);
+  await tick();
+  assert.ok(prior.aborted);
+  for(const [event,data] of [['TOKEN_REFRESHED',{...login(),expires_at:1}],['SIGNED_IN',login()],['USER_UPDATED',login()]]){
+    const count=f.reads.length;
+    f.event(event,data);
+    assert.equal(f.reads.length,count,'no SDK call inside the callback');
+    await tick();
+    assert.equal(f.reads.length,count+1);
+    assert.equal(f.state.user,null);
+    f.reads.at(-1).finish(null);
+    await tick();
+    assert.equal(f.state.account,null);
+    f.event('SIGNED_OUT',null);
+  }
+  f.event('SIGNED_IN',login('b'));
+  await tick();
+  f.reads.at(-1).finish(login('b'));
+  await tick();
+  assert.equal(f.state.account,'b');
+  f.event('SIGNED_IN',login());
+  await tick();
+  f.reads.at(-1).finish(login('b'));
+  await tick();
+  assert.equal(f.state.account,'b');
+});
+
+test('sign-out cancels both queued and pending confirmations even without a cache transition',async t=>{
+  const f=mount(t), prior=await f.start();
+  f.event('SIGNED_OUT',null);
+  f.event('SIGNED_IN',login());
+  f.event('SIGNED_OUT',null);
+  await tick();
+  assert.ok(prior.aborted);
+  assert.equal(f.reads.length,1);
+  f.event('SIGNED_IN',login('b'));
+  await tick();
+  assert.equal(f.reads.length,2);
+  f.event('SIGNED_OUT',null);
+  f.reads[1].finish(login('b'));
+  await tick();
+  assert.equal(f.state.account,null);
+  assert.equal(f.state.user,null);
+});
+
+test('a late refresh after the restore deadline still needs a current unexpired vault session',async t=>{
+  const f=mount(t,30);
+  await f.start();
+  f.cycle();
+  await new Promise(resolve=>setTimeout(resolve,50));
+  assert.equal(f.state.error,true);
+  f.event('TOKEN_REFRESHED',login());
+  await tick();
+  assert.equal(f.state.user,null);
+  f.reads[2].finish({...login(),expires_at:1});
+  await tick();
+  assert.equal(f.state.user,null);
+  assert.equal(f.state.error,true);
+  assert.equal(typeof f.retry.current,'function');
+});
+
+test('SDK password login after a missed logout survives delayed refreshes from the retired login',{timeout:5000},async t=>{
+  const session=(id,n)=>({...login(id,n),refresh_token:'synthetic-'+n,token_type:'bearer',expires_in:300});
+  const prior=session('a',1), next=session('b',2);
+  const key='sb-upgrade-auth-token',vault=new Map([[key,JSON.stringify(prior)]]);
+  const calls=[];
+  const {auth}=createClient('https://upgrade.invalid','synthetic',{
+    auth:{storageKey:key,persistSession:true,autoRefreshToken:false,detectSessionInUrl:false,
+      storage:{getItem:k=>vault.get(k)??null,setItem:(k,v)=>{vault.set(k,v);},removeItem:k=>{vault.delete(k);}}},
+    global:{fetch:async(url,options)=>{
+      calls.push([options.method,String(url)]);
+      return Response.json(next);
+    }},
+  });
+  await auth.getSession();
+  const f=mount(t,15000,false,auth);
+  await tick();
+  assert.equal(f.state.account,'a');
+  const oldSignal=f.state.user.sessionSignal;
+  f.fire('pagehide');
+  assert.ok(vault.delete(key));
+  f.fire('pageshow');
+  await tick();
+  assert.ok(oldSignal.aborted);
+  assert.equal(f.state.account,null);
+  f.events.length=0;
+  f.event('TOKEN_REFRESHED',{...prior,expires_at:1});
+  await tick();
+  assert.equal(f.state.account,null);
+
+  // The SDK saves the new session and publishes SIGNED_IN itself.
+  const result=await auth.signInWithPassword({email:'b@example.invalid',password:'synthetic'});
+  assert.equal(result.error,null);
+  await tick();
+  assert.equal(f.state.account,'b');
+  const current=f.state.user.sessionSignal;
+  f.event('TOKEN_REFRESHED',prior);
+  await tick();
+  assert.equal(f.state.account,'b');
+  assert.equal(f.state.user.sessionSignal,current);
+  assert.ok(!current.aborted);
+  assert.ok(!f.events.includes('owner:a'));
+  assert.deepEqual(calls,[['POST','https://upgrade.invalid/auth/v1/token?grant_type=password']]);
+});
+
+test('Ghost replacement returns focus after the account shield, only for the same login',async t=>{
+  const f=mount(t),signal=await f.start();
+  let calls=0;
+  const trigger={isConnected:true,focus(options){
+    assert.equal(f.nodes.dialog.open,false);
+    assert.equal(f.nodes.style.isConnected,false);
+    assert.ok(options.preventScroll);
+    calls++;
+  }};
+  focusAfterSessionCheck(trigger,signal);
+  assert.equal(calls,1);
+  f.cycle();
+  focusAfterSessionCheck(trigger,signal);
+  assert.equal(calls,1);
+  f.reads[1].finish(login());
+  await tick();
+  assert.equal(calls,2);
+  f.cycle();
+  focusAfterSessionCheck(trigger,signal);
+  trigger.isConnected=false;
+  f.reads[2].finish(login());
+  await tick();
+  assert.equal(calls,2);
+  f.cycle();
+  trigger.isConnected=true;
+  focusAfterSessionCheck(trigger,signal);
+  f.reads[3].finish(login('b'));
+  await tick();
+  assert.ok(signal.aborted);
+  assert.equal(calls,2);
 });

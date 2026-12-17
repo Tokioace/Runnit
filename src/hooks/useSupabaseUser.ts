@@ -59,17 +59,24 @@ export function useSupabaseUser() {
     let initialController = new AbortController();
     let readSession = shareSessionRead(() => supabase.auth.getSession());
     let authUpdates = 0;
+    let verifyNotifications = false;
+    let confirming = false;
     const retire = () => {
       guard.invalidate();
+      verifyNotifications = true;
+      confirming = false;
       retry.current = undefined;
       initialController.abort();
     };
-    const cache = typeof window === 'undefined' ? undefined : watchAuthPageCache(retire, () => {
-      retire();
-      // Never join a pending SDK read from before the page was cached.
+    const freshRead = () => {
+      // Never join an SDK read from before the last login or page boundary.
       initialController = new AbortController();
       readSession = shareSessionRead(() => supabase.auth.getSession());
       void init();
+    };
+    const cache = typeof window === 'undefined' ? undefined : watchAuthPageCache(retire, () => {
+      retire();
+      freshRead();
     });
     const commit = cache?.commit ?? (update => update());
     const init = async () => {
@@ -112,7 +119,10 @@ export function useSupabaseUser() {
           setUser(null);
         });
       } finally {
-        if (guard.isCurrent(initialRevision)) setLoading(false);
+        if (guard.isCurrent(initialRevision)) {
+          confirming = false;
+          setLoading(false);
+        }
       }
     };
     void init();
@@ -120,13 +130,27 @@ export function useSupabaseUser() {
     const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
       // A late positive notification cannot uncover a suspended profile.
       // Sign-out still wins immediately. Ignore old initial notifications.
-      if (session && event !== 'INITIAL_SESSION' && cache?.checking()) {
+      if (session && event !== 'INITIAL_SESSION' && (confirming || cache?.checking())) {
         authUpdates++;
         return;
       }
       if (!guard.acceptEvent(event, Boolean(session))) return;
       retry.current = undefined;
       initialController.abort();
+      confirming = false;
+      if (!session) verifyNotifications = true;
+      if (session && verifyNotifications && !streetPreview) {
+        // After logout or a cache boundary another tab may still deliver
+        // a positive event for the previous login. Use only a fresh SDK
+        // snapshot. Return from the SDK callback before asking for its lock.
+        confirming = true;
+        const revision = guard.capture();
+        queueMicrotask(() => {
+          if (!guard.isCurrent(revision)) return;
+          freshRead();
+        });
+        return;
+      }
       commit(() => {
         mutationGuard.current.setAccount(session?.user.id ?? null);
         setUser(toAuthUser(session?.user, sessionLifetime.update(session)));

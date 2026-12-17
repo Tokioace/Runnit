@@ -1,5 +1,15 @@
 import { flushSync } from 'react-dom';
 
+// A replacement Ghost can unmount its player while the session modal
+// makes its trigger inert. Keep only the focus intent for that modal.
+const pendingFocus = new WeakMap<HTMLDialogElement, {target:HTMLElement; session:AbortSignal}>();
+export function focusAfterSessionCheck(target:HTMLElement|null, session:AbortSignal) {
+  if (!target || session.aborted) return;
+  const modal = document.querySelector<HTMLDialogElement>('dialog.runnit-session-check[open]');
+  if (modal) pendingFocus.set(modal,{target,session});
+  else target.focus({preventScroll:true});
+}
+
 // A restored document can have missed SIGNED_OUT in a different tab.
 // Cover the cached frame, including dialogs in the browser's top layer.
 // Keep the React tree mounted so a matching login retains its race and forms.
@@ -47,12 +57,16 @@ export function watchAuthPageCache(retire: () => void, restore: () => void) {
   }
   function release() {
     const wasOpen = status.open;
+    const pending = pendingFocus.get(status);
+    pendingFocus.delete(status);
     if (wasOpen) status.close();
     status.remove();
     cover.remove();
     // Native close normally returns focus. A paused map or replay can
     // replace the old control while keeping its enclosing dialog open.
-    if (wasOpen && document.activeElement === document.body) {
+    if (wasOpen && pending?.target.isConnected && !pending.session.aborted) {
+      pending.target.focus({preventScroll:true});
+    } else if (wasOpen && document.activeElement === document.body) {
       const target = focused?.isConnected ? focused : document.querySelector<HTMLDialogElement>('#root dialog:modal');
       target?.focus({ preventScroll: true });
     }

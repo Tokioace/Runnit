@@ -1598,3 +1598,11 @@ Eine verspätete positive Anmeldemeldung darf die Verdeckung bei der Rückkehr n
 ## V415
 
 Nach einer verpassten Abmeldung leitet die App auf die Startseite weiter. Im neuen Browserfenster ohne vorherige Streckenwahl lädt die Gastansicht die öffentliche Top 3 über 100 m. Die Offline-Probe erwartet diese einzelne Anfrage nach Entfernung des synthetischen Sitzungsschlüssels und wartet auf die fertige leere Liste. Alter Zugang, zusätzliche Argumente, private Lesezugriffe und Wiederholungen müssen fehlschlagen. Das Kontoprofil und die Zeiten müssen schon bei der Freigabe der Oberfläche verschwunden sein. Keine tatsächliche Abmeldung oder Netzwerkverbindung.
+
+## V416
+
+Nach einer Abmeldung oder Rückkehr aus dem Seiten-Cache kann noch eine positive Meldung der vorigen Sitzung eintreffen. Der Zugang wird dann mit einer neuen SDK-Abfrage geprüft, auch wenn der Hinweis bereits verschwunden ist. Abmeldung und erneuter Seitenwechsel verwerfen geplante und laufende Prüfungen. Die Abfrage wartet nicht innerhalb der Supabase-Benachrichtigung auf das SDK. Überlappende Meldungen bleiben an dieselbe Frist gebunden.
+
+Die Regression mit echtem Supabase-JavaScript-SDK und lokaler Testantwort entfernt die erste Sitzung während der Pause. Eine verspätete Aktualisierung darf weder den leeren Zustand noch die anschließende Passwortanmeldung des zweiten Kontos überschreiben. Nur der simulierte Passwortaufruf darf den Testtransport erreichen. Keine echten Zugangsdaten, keine Freigabe für Geräte.
+
+Der [V415-Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/50186333667) bestätigte den anonymen Abruf nach der Abmeldung und die Rückkehr zum eigenen Profil. Beim Austausch der lokalen Ghost-Spur blieb der Auslöser während des Sitzungsdialogs ohne Fokus. Die App merkt sich jetzt das Ziel bis zum Ende der Prüfung. Nur ein noch verbundener Knopf derselben Anmeldung darf den Fokus zurückbekommen. Die bestehende Prüfung im 60-m-Menü bleibt unverändert.

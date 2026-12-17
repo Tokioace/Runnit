@@ -174,6 +174,16 @@ export function isRunnerImage(src:unknown):src is string {
   return typeof src==='string' && src.length<=300000 && /^data:image\/(?:webp|png);base64,[A-Za-z0-9+/]+=*$/.test(src);
 }
 
+// Version local images separately from the account's 12 saved choices.
+// Earlier RCB2 captures remain valid unless a visible material changed.
+export const runnerArtVersion={rig:'rcb2',materials:2} as const;
+export function currentRunnerArt(look:Look,art:{rig?:unknown;materials?:unknown}|null,frame='body'){
+  if(art?.rig!==runnerArtVersion.rig)return false;
+  if(art.materials!==undefined)return art.materials===runnerArtVersion.materials;
+  if(look.accent===4&&look.fabric===1)return false;
+  return frame!=='body'||look.legs!==7;
+}
+
 type RunnerImages=Record<'body'|'portrait'|'head',string>;
 function complete(images:RunnerImages){
   return isRunnerImage(images?.body)&&isRunnerImage(images?.portrait)&&isRunnerImage(images?.head);
@@ -196,7 +206,7 @@ export function rememberLookArt(userId:string|undefined,look:Look,fitted:boolean
     }catch{ /* A broken cache can be replaced. */ }
   }
   const images=capture();
-  if(complete(images))writePref(userId,'runnerArt',JSON.stringify({...images,look,...fitted?{rig:'rcb2'}:{}}));
+  if(complete(images))writePref(userId,'runnerArt',JSON.stringify({...images,look,...fitted?runnerArtVersion:{}}));
 }
 
 export function shouldPlayIntro() {

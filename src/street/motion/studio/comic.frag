@@ -29,6 +29,15 @@ float paint(float distanceToEdge){
 float stripe(float d,float radius){
   return paint(abs(d)-radius);
 }
+// White tape on pale fabric needs separation only along its edge.
+// Use the pattern's existing antialias coverage so even wide stripes
+// retain their chosen centre colour without another texture lookup.
+vec3 binding(vec3 under,float coverage){
+  vec3 colour=mix(under,accentColor,coverage);
+  if(fabricColor.r>.78&&accentColor.r>.9&&accentColor.b>.9)
+    colour=mix(colour,navy,1.25*coverage*(1.-coverage));
+  return colour;
+}
 float panelBox(vec2 uv,vec2 size){
   vec2 d=abs(uv)-size;
   return max(d.x,d.y);
@@ -74,7 +83,7 @@ vec3 jersey(vec3 p,int cut,vec3 cloth,vec3 trim,vec3 print){
     c=mix(c,navy,paint(-side-3.));
     c=mix(c,pearl,paint(12.-x+.34*(140.-y)));
     float streak=y-110.-.92*x;
-    c=mix(c,trim,stripe(streak,1.+.145*x));
+    c=binding(c,stripe(streak,1.+.145*x));
     c=mix(c,pearl,stripe(streak-1.7-.12*x,.36+.062*x));
     if(front){
       c=mix(c,navy,paint(max(abs(x+.32*(y-103.)-8.)-.63,abs(y-103.)-5.)));
@@ -82,18 +91,18 @@ vec3 jersey(vec3 p,int cut,vec3 cloth,vec3 trim,vec3 print){
     }
   }else if(cut==1){ // Singlet: contrasting shoulder yoke and side vents.
     c=mix(c,navy,paint(-side-2.7));
-    c=mix(c,trim,stripe(side+2.8,1.));
-    c=mix(c,trim,paint(max(115.-y,-side-1.3+.27*(y-115.))));
+    c=binding(c,stripe(side+2.8,1.));
+    c=binding(c,paint(max(115.-y,-side-1.3+.27*(y-115.))));
     if(front){
       c=mix(c,print,insignia(vec2(p.x,y-122.),10.));
-      c=mix(c,trim,paint(max(abs(y-114.7-.19*p.x)-.87-.07*p.x,x-6.)));
+      c=binding(c,paint(max(abs(y-114.7-.19*p.x)-.87-.07*p.x,x-6.)));
     }
   }else if(cut==3){ // Hoodie: crossed binding, drawcords, kangaroo pocket.
     float pocket=max(abs(y-102.)-7.,x-9.8+.49*(y-102.));
     c=mix(c,cloth*.62,paint(pocket));
-    c=mix(c,trim,stripe(pocket,.38)*paint(6.-x));
+    c=binding(c,stripe(pocket,.38)*paint(6.-x));
     c=mix(c,navy,paint(129.+.76*x-y));
-    c=mix(c,trim,stripe(y-130.-.76*x,.56));
+    c=binding(c,stripe(y-130.-.76*x,.56));
     if(front){
       c=mix(c,print,insignia(vec2(p.x,y-117.),8.1));
       float cord=max(abs(x-4.35-.08*(133.-y))-.34,abs(y-127.)-6.-step(0.,p.x)*1.8);
@@ -103,15 +112,15 @@ vec3 jersey(vec3 p,int cut,vec3 cloth,vec3 trim,vec3 print){
     float slash=y-116.-.83*p.x;
     c=mix(c,pearl,paint(-slash));
     c=mix(c,navy,paint(max(side+5.,-slash))*paint(115.-y));
-    c=mix(c,trim,stripe(slash-1.,2.1));
+    c=binding(c,stripe(slash-1.,2.1));
     if(front)c=mix(c,navy,insignia(vec2(p.x-6.,y-129.6),5.));
   }else if(cut==5){ // Varsity: contrast sleeves, snaps, collegiate patch.
     c=mix(c,pearl,paint(16.-model*2.-x));
     c=mix(c,navy,paint(hem-4.));
-    c=mix(c,trim,stripe(hem-2.3,.6));
+    c=binding(c,stripe(hem-2.3,.6));
     if(front){
       vec2 crest=vec2(p.x-7.,y-125.);
-      c=mix(c,trim,insignia(crest+vec2(-.5,.65),8.5));
+      c=binding(c,insignia(crest+vec2(-.5,.65),8.5));
       c=mix(c,print,insignia(crest,7.6));
       c=mix(c,navy,paint(x-1.4));
       c=mix(c,pearl,paint(length(vec2(x,mod(y,6.)-3.))-.73));
@@ -120,15 +129,15 @@ vec3 jersey(vec3 p,int cut,vec3 cloth,vec3 trim,vec3 print){
   }else if(cut==6){ // Speed Suit: paired arrowheads taper into the waist.
     c=mix(navy,cloth,paint(-side-.7));
     float wing=y-124.-.63*x;
-    c=mix(c,trim,paint(max(abs(wing)-3.7,x-13.-.22*(y-116.))));
+    c=binding(c,paint(max(abs(wing)-3.7,x-13.-.22*(y-116.))));
     c=mix(c,pearl,paint(max(abs(wing-3.5)-.13*x,x-12.)));
-    c=mix(c,trim,paint(max(abs(x-9.-.22*(y-110.))-.092*(y-99.),y-130.)));
+    c=binding(c,paint(max(abs(x-9.-.22*(y-110.))-.092*(y-99.),y-130.)));
     c=mix(c,pearl,paint(max(side+.3,abs(y-115.)-16.))*paint(-side-2.5));
     if(front)c=mix(c,pearl,insignia(vec2(p.x,y-114.7),7.2));
   }else if(cut==7){ // Pit Crew: wraparound sash and racing checks.
     float sash=y-120.-.19*p.x;
     c=mix(c,pearl,paint(-sash-3.6));
-    c=mix(c,trim,stripe(sash,2.2));
+    c=binding(c,stripe(sash,2.2));
     c=mix(c,navy,stripe(sash-2.7,.63));
     if(front){
       c=mix(c,navy,insignia(vec2(p.x,y-130.),6.));
@@ -137,42 +146,42 @@ vec3 jersey(vec3 p,int cut,vec3 cloth,vec3 trim,vec3 print){
   }else if(cut==8){ // Court Jersey: bound armholes, twin tape, varsity 13.
     float panel=side+2.5;
     c=mix(c,cloth*.57,paint(-panel));
-    c=mix(c,trim,stripe(abs(panel)-.96,.44));
+    c=binding(c,stripe(abs(panel)-.96,.44));
     vec2 num=vec2(p.x,y-115.9);
     float d=court(num);
     c=mix(c,navy,paint(d+.44));
     reflectivePrint=paint(d);
     c=mix(c,print,reflectivePrint);
-    c=mix(c,trim,insignia(vec2(p.x,y-130.9),5.2));
+    c=binding(c,insignia(vec2(p.x,y-130.9),5.2));
     c=mix(c,print,checks(vec2(p.x,y-103.9),1.51));
   }
   if(front&&(cut==0||cut==4)){
     c=mix(c,navy,paint(x-.82));
     c=mix(c,pearl,paint(x-.18));
-    c=mix(c,trim,paint(max(x-.61,abs(y-132.)-2.3)));
+    c=binding(c,paint(max(x-.61,abs(y-132.)-2.3)));
   }
   if(z<0.&&cut!=8){
     c=mix(c,cut==4||cut==7?navy:print,insignia(vec2(-p.x,y-129.4),7.7));
   }
-  c=mix(c,trim,paint(max(neck-1.58,x-10.1)));
-  return mix(c,trim,paint(hem-.82));
+  c=binding(c,paint(max(neck-1.58,x-10.1)));
+  return binding(c,paint(hem-.82));
 }
 
-vec3 sleeve(vec3 p,int cut,vec3 cloth,vec3 trim){
+vec3 sleeve(vec3 p,int cut,vec3 cloth){
   float y=p.y-85.,d=y+.53*p.z;
   vec3 c=cut==5||cut==0?pearl:cut==6?navy:cloth;
   if(cut==6||cut==4){
-    c=mix(c,trim,stripe(d-12.,1.)*paint(abs(p.z+2.)-6.));
+    c=binding(c,stripe(d-12.,1.)*paint(abs(p.z+2.)-6.));
     c=mix(c,pearl,paint(max(abs(p.z+2.)-.09*(y-4.),y-27.)));
   }else if(cut==0){
     c=mix(c,cloth,stripe(d-17.,4.7));
-    c=mix(c,trim,stripe(d-12.,1.1));
+    c=binding(c,stripe(d-12.,1.1));
   }else if(cut==3){
-    c=mix(c,trim,stripe(y-26.,2.4));
+    c=binding(c,stripe(y-26.,2.4));
     c=mix(c,pearl,insignia(vec2(sign(p.x)*p.z,y-17.),4.5));
   }
   c=mix(c,navy,paint(y-5.2));
-  return mix(c,trim,stripe(abs(y-2.5)-1.2,.46));
+  return binding(c,stripe(abs(y-2.5)-1.2,.46));
 }
 vec3 lower(vec3 p,int cut,vec3 cloth,vec3 trim,vec3 print){
   float x=abs(p.x),y=p.y;
@@ -185,18 +194,18 @@ vec3 lower(vec3 p,int cut,vec3 cloth,vec3 trim,vec3 print){
   vec3 c=cloth;
   if(cut==0){ // Tights
     c=mix(navy,cloth,paint(edge-4.-.13*abs(y-51.))*outer);
-    c=mix(c,trim,stripe(edge-3.-.13*abs(y-51.),.53)*outer);
+    c=binding(c,stripe(edge-3.-.13*abs(y-51.),.53)*outer);
     c=mix(c,pearl,paint(max(abs(y-32.+.52*rail)-1.,axis-x)));
   }else if(cut==1){ // Shorts
     float flash=y-75.-1.23*rail;
     c=mix(navy,cloth,outer);
     c=mix(c,pearl,stripe(flash,2.8)*outer);
-    c=mix(c,trim,stripe(flash-3.,1.5)*outer);
-    c=mix(c,trim,paint(hem-1.5));
+    c=binding(c,stripe(flash-3.,1.5)*outer);
+    c=binding(c,paint(hem-1.5));
   }else if(cut==2){ // Jogger
     float panel=edge-4.-.084*abs(y-50.);
     c=mix(c,navy,paint(panel)*outer);
-    c=mix(c,trim,stripe(panel+1.,.61)*outer);
+    c=binding(c,stripe(panel+1.,.61)*outer);
     c=mix(c,pearl,checks(vec2(p.x-sign(p.x)*axis,y-28.),.94));
     c=mix(c,navy,paint(y-24.));
   }else if(cut==4){ // Cargo pocket, flap, tabs and shin darts.
@@ -204,19 +213,26 @@ vec3 lower(vec3 p,int cut,vec3 cloth,vec3 trim,vec3 print){
     float pocket=panelBox(vec2(rail,y-74.),vec2(6.,6.8));
     c=mix(c,cloth*.72,paint(pocket)*outer);
     c=mix(c,print,stripe(pocket,.27)*outer);
-    c=mix(c,trim,stripe(y-77.-.25*edge,1.)*paint(pocket)*outer);
-    c=mix(c,trim,stripe(y-34.-.69*rail,1.3)*outer);
+    c=binding(c,stripe(y-77.-.25*edge,1.)*paint(pocket)*outer);
+    c=binding(c,stripe(y-34.-.69*rail,1.3)*outer);
   }else if(cut==5||cut==7){ // Compression and Capri
     float wave=rail-2.7+abs(y-70.)*.43;
-    c=mix(navy,trim,paint(abs(wave)-1.55)*outer);
+    // Keep the dark Capri base and white knee flash. The outer panel
+    // follows the selected fabric beneath the continuous accent tape.
+    c=navy;
+    if(cut==7){
+      float panel=edge-3.4-.075*abs(y-51.);
+      c=mix(c,cloth,paint(panel)*outer);
+    }
+    c=binding(c,paint(abs(wave)-1.55)*outer);
     c=mix(c,cut==7?pearl:cloth,paint(abs(y-48.+1.04*rail)-2.45)*outer);
-    c=mix(c,trim,stripe(y-(cut==7?38.5:23.),1.));
+    c=binding(c,stripe(y-(cut==7?38.5:23.),1.));
     print=trim;
   }else if(cut==6){ // Basketball
     c=mix(c,navy,paint(edge-5.6)*outer);
-    c=mix(c,trim,stripe(edge-2.4,.91)*outer);
+    c=binding(c,stripe(edge-2.4,.91)*outer);
     c=mix(c,pearl,stripe(hem-2.9,1.));
-    c=mix(c,trim,paint(hem-1.5));
+    c=binding(c,paint(hem-1.5));
   }
   if(p.x<0.&&p.z>4.)c=mix(c,print,insignia(vec2(p.x+9.6,y-77.),5.2));
   return mix(c,navy,stripe(y-90.5,.71));
@@ -233,7 +249,7 @@ vec3 footwear(vec3 p,int cut,vec3 cloth,vec3 trim){
     if(high&&y<(cut==6?16.:14.))sock=cut==2?cloth:navy;
     if(panel)return navy;
     if(!lace)return trim;
-    if(high)sock=mix(sock,trim,stripe(y-(cut==6?14.9:13.),.43));
+    if(high)sock=binding(sock,stripe(y-(cut==6?14.9:13.),.43));
     return sock;
   }
   vec3 shell=pearl,rail=navy,cap=vec3(.64,.78,.93),stitch=trim;
@@ -249,7 +265,7 @@ vec3 footwear(vec3 p,int cut,vec3 cloth,vec3 trim){
   if(!lace)return stitch;
   if(y<.1+.67*model)return cut==4?navy:pearl;
   float sweep=along-.53*y;
-  if(cut==4||cut==6)shell=mix(shell,trim,stripe(abs(sweep-11.)-1.74,.61));
+  if(cut==4||cut==6)shell=binding(shell,stripe(abs(sweep-11.)-1.74,.61));
   return shell;
 }
 void main(){
@@ -279,7 +295,7 @@ void main(){
    bool bright=fabricColor.r>.78;
    vec3 cloth=bright?fabricColor*.8:fabricColor;
    vec3 print=bright?navy:pearl;
-   vec3 trim=bright&&accentColor.b>.9&&accentColor.r>.9?navy:accentColor;
+   vec3 trim=accentColor;
    // Both calves extend past 21 cm from the centre. The closest finger
    // below 72 cm lies outside 22 cm on both bind meshes.
    bool leg=tag==1&&p.y<72.&&abs(p.x)<22.;
@@ -292,7 +308,7 @@ void main(){
      }else if(legs!=3)a=lower(p,legs,cloth,trim,print);
    }else if(arm&&(top==0||top==3||top==4||top==5||top==6)){
      textile=true;
-     a=sleeve(p,top,cloth,trim);
+     a=sleeve(p,top,cloth);
    }else if(leg&&(legs==0||legs==2||legs==4||legs==5||(legs==7&&p.y>=37.))){
      textile=true;
      a=lower(p,legs,cloth,trim,print);

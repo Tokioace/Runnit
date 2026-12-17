@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V415
+Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V416
 
 ## Jetzt einsteigen
 
@@ -18,6 +18,7 @@ Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritt
 
 - Vorrang seit 17.12. hat die externe Beta. Die Überarbeitung der Hände ist beendet. Creator und Replay parallel zur Integration weiterentwickeln. Die bisherige interne TestFlight-Diagnose ist keine externe Freigabe.
 - Eine eigene Art Direction prüft den vollständigen Ablauf mit der Referenzmatrix und realen Renderings, schlägt konkrete Verbesserungen vor und setzt die ausgewählten Entwürfe um. Regelmäßig die Übersicht aktualisieren und kleine Bildschirme, Fehlerzustände und Zwischenansichten einschließen.
+- V416 [Sitzungswechsel](docs/street-qa.md#v416) auch nach Ende des Hinweises absichern. [Materialwahl](docs/street-studio.md#v416) im gerenderten Profil mit dem Replay vergleichen. Veraltete Bilder gezielt übergehen.
 - V415 [Abmeldung bis zur Gastansicht](docs/street-qa.md#v415). Im 951-Test nach dem fehlenden Sitzungsschlüssel nur die öffentliche Top 3 mit anonymem Schlüssel erwarten.
 - V414 [Zeitabgleich und Kontoschutz](docs/street-qa.md#v414). Keine neue GPU-Porträtaufnahme im Startfenster. Eine positive Meldung während der Wiederherstellung muss durch eine neue Sitzungsauskunft bestätigt werden.
 - V413 [Rückkehr zur App](docs/street-qa.md#v413). Bei Rückkehr aus dem Seiten-Cache den privaten Inhalt bis zur erneuten Sitzungsprüfung verdecken. Identische Sitzung und verpasste Abmeldung getrennt prüfen.

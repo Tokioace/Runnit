@@ -93,7 +93,7 @@ test('an explicit save during a portrait outage preserves only the matching comp
     assert.equal(storage.get(art),original)
     rememberLookArt('owner',look,true,capture)
     assert.equal(reads,1)
-    const expected=JSON.stringify({...changed,look,rig:'rcb2'})
+    const expected=JSON.stringify({...changed,look,rig:'rcb2',materials:2})
     assert.equal(storage.get(art),expected)
     for(const stale of ['bad json',null,{...images,head:null,look},{...images,look:{...look,build:0}}]){
       storage.set(art,typeof stale==='string'?stale:JSON.stringify(stale))
@@ -168,5 +168,24 @@ test('the starting clock can use a verified portrait but never an obsolete captu
   for(const [name,count] of [['ReadyLobby',1],['RaceCountdown',3]]){
     const component=readFileSync(new URL('../src/components/race/'+name+'.tsx',import.meta.url),'utf8')
     assert.equal(component.match(/<Runner [^>]+renderMissing=\{false\}/g)?.length,count)
+  }
+})
+
+test('updated clothing bypasses stale full-body captures while retaining unaffected portraits',t=>{
+  const original=Object.getOwnPropertyDescriptor(globalThis,'localStorage')
+  t.after(()=>original?Object.defineProperty(globalThis,'localStorage',original):delete globalThis.localStorage)
+  const src='data:image/webp;base64,AAAA'
+  for(const look of [{...initialLook,legs:7},{...initialLook,fabric:1,accent:4}]){
+    const art={look,body:src,portrait:src,rig:'rcb2'}
+    Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
+      getItem:key=>JSON.stringify(key.includes('runnerArt')?art:look)
+    }})
+    const render=portrait=>renderToStaticMarkup(h(Runner,{userId:'owner',portrait}))
+    assert.doesNotMatch(render(false),/<image /)
+    assert.equal(render(true).includes(src),look.legs===7)
+    art.materials=2
+    assert.ok(render(false).includes(src)&&render(true).includes(src))
+    art.materials=3
+    assert.doesNotMatch(render(false),/<image /)
   }
 })

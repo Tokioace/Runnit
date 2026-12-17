@@ -369,13 +369,14 @@ try {
   const before=await page.evaluate(([k,a])=>[localStorage.getItem(k),localStorage.getItem(a)],[runnerKey,artKey])
   try{
     const preview=page.locator('.st-plinth svg[data-view=body] image')
-    for(const kit of [{...coachLooks.Zoe,top:8,legs:7}, {...coachLooks.Zak,top:6,legs:4}]){
-      // The second fixture intentionally has a valid image with matching
-      // fields but no rig marker. Do not show it, even while rebuilding.
+    const capri={...coachLooks.Zoe,top:8,legs:7}
+    for(const kit of [capri, {...capri,fabric:2}, {...coachLooks.Zak,top:6,legs:4}]){
+      // Neither an outdated material pass nor an unmarked body should
+      // appear, even if the cached preferences match the requested kit.
       await page.evaluate(([k,art,kit])=>{
         const old=document.querySelector('.st-plinth image')?.getAttribute('href')
         window.oldBody=old
-        if(old?.startsWith('data:image/'))localStorage.setItem(art,JSON.stringify({look:kit,body:old,portrait:old,head:old}))
+        if(old?.startsWith('data:image/'))localStorage.setItem(art,JSON.stringify({look:kit,body:old,portrait:old,head:old,rig:kit.legs===7?'rcb2':undefined}))
         window.originalArt=localStorage.getItem(art)
         localStorage.setItem(k,JSON.stringify(kit))
         window.dispatchEvent(new Event('runnit:outfit'))
@@ -393,6 +394,31 @@ try {
         return ctx.getImageData(0,0,100,140).data.filter((v,i)=>i%4===3&&v>100).length
       })
       assert.ok(pixels>900,'Expected the complete profile runner')
+      if(kit.legs===7 && kit.fabric===2){
+        // Only fabric changed. Compare the same opaque thigh/knee pixels
+        // below the jersey, ignoring small WebP quantisation differences.
+        const blue=await preview.evaluate(async el=>{
+          async function crop(src){
+            const img=new Image()
+            img.src=src
+            await img.decode()
+            const canvas=document.createElement('canvas')
+            canvas.width=176
+            canvas.height=60
+            const ctx=canvas.getContext('2d')
+            ctx.drawImage(img,0,220,176,60,0,0,176,60)
+            return ctx.getImageData(0,0,176,60).data
+          }
+          const before=await crop(window.oldBody),after=await crop(el.getAttribute('href'))
+          let changed=0
+          for(let i=0;i<after.length;i+=4){
+            if(before[i+3]>230 && after[i+3]>230 && after[i+2]>before[i+2]+45 && after[i+2]>after[i]+55)changed++
+          }
+          return changed
+        })
+        assert.ok(blue>20,'Missing blue Capri panel, changed pixels: '+blue)
+        console.log('Capri fabric change, blue pixels:',blue)
+      }
       assert.ok(await page.evaluate(k=>localStorage.getItem(k)===window.originalArt,artKey))
     }
   }finally{

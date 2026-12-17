@@ -11,6 +11,7 @@ import { streetAuthPulse } from '../sessionPulse';
 import SprintPicker from './SprintPicker';
 import { type SprintDistance as Distance } from '../../lib/sprintDistance';
 import { legacySprint60 } from '../../lib/legacySprint60';
+import { focusAfterSessionCheck } from '../../lib/authPageCache';
 import { raceSessionKey } from '../../lib/authSessionLifetime';
 import { saveTrackDraft } from '../../lib/trackDraft';
 import { nearbyTracks, type Track } from './sprintLocations';
@@ -272,7 +273,7 @@ function GhostReplayEntry({run,userId,distance,session,verify,refresh,hint}:{
   useLayoutEffect(()=>{
     if(!current && selected){
       select(null)
-      if(!session.aborted)trigger.current?.focus({preventScroll:true})
+      focusAfterSessionCheck(trigger.current,session)
     }
   },[current,selected,session])
   useEffect(()=>{

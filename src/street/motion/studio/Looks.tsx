@@ -3,7 +3,7 @@ import { Check, Shuffle, Layers, Plus, Shirt, Trash2, X } from 'lucide-react';
 import Athletes from './Athletes';
 import { teamLook } from './teamLook';
 import Runner from '../Runner';
-import { choices, coachLooks, parseLook, readPref, writePref, type CoachName, type Identity, type Look } from '../settings';
+import { currentRunnerArt, runnerArtVersion, choices, coachLooks, parseLook, readPref, writePref, type CoachName, type Identity, type Look } from '../settings';
 
 type Entry = {look: Look; art?: string};
 type Props = Identity & {cover:(active:boolean)=>void; look:Look; shuffle:()=>void; thumbnail:()=>string|undefined; apply:(next:Look,id:number|CoachName|'team')=>void};
@@ -20,7 +20,7 @@ function readSlot(userId:string|undefined,id:number):Entry|null {
     if(!data?.look)return null;
     const look=parseLook(data.look);
     if(!same(look,data.look))return null;
-    const art=data.rig==='rcb2'?data.art:undefined;
+    const art=currentRunnerArt(look,data)?data.art:undefined;
     return typeof art==='string' && art.length<300000 && /^data:image\/(webp|png);base64,[a-zA-Z0-9+/]+=*$/.test(art)
       ? {look,art} : {look};
   } catch {return null;}
@@ -44,7 +44,7 @@ export default function Looks({cover,userId,look,thumbnail,apply,shuffle}:Props)
   }
   function store(id:number,clear=false){
     const name='locker-'+id;
-    const value=clear?'':JSON.stringify({look,art:thumbnail(),rig:'rcb2'});
+    const value=clear?'':JSON.stringify({look,art:thumbnail(),...runnerArtVersion});
     const ok=writePref(userId,name,value)||(!clear&&writePref(userId,name,JSON.stringify({look})));
     remove(undefined);
     refresh();

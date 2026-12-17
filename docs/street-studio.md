@@ -523,3 +523,9 @@ Die Darstellung aus V406 enthielt trotz gleicher Kleidungswahl noch zwei abweich
 Die zwölf Felder des gespeicherten Looks bleiben erhalten. Allein das Feld `model` wählt über `profileBody` die RCB2-Datei für Zak oder Zoe aus. `teamModel` erkennt nur die Originalausstattung für die Farbgebung. Auch mit Court Jersey und Speed Suit übernimmt der Creator dieselben Körperdaten wie Profil, Stadion, Ghost und Replay. Die zweite Bahn zeigt nur einen freigegebenen Rivalen oder eine neutrale Positionsmarke. Ein Grafikfehler darf keine andere Person zeigen.
 
 Die Formänderungen für Gesicht, Haare, Körper und Extras entstehen im gemeinsamen Vertex-Shader. Die 9 Oberteile, 8 Hosen und 7 Paar Schuhe verwenden die vorhandenen Oberflächen. Weite Stoffteile und Kapuzen haben keine eigenständige Geometrie. Alte lokale Bilder ohne `rig: "rcb2"` werden übergangen. Vorschaubilder lassen sich aus den Einstellungen neu zeichnen, ohne das Konto oder dessen Werte zu überschreiben. Reine Bildfelder können bis zur nächsten Aufnahme leer bleiben.
+
+## V416
+
+Die Capri behält den dunklen Grund und die weiße Kniekante. Ein Seitenstreifen verwendet den gewählten Stoff. Bei weißen Details auf hellem Stoff bleibt die Mitte weiß, der dunkle Saum folgt der geglätteten Kante. Das gemeinsame Material gilt im Creator, im Profil, im Stadion und bei der Wiederholung.
+
+Die zwölf gespeicherten Werte und das Modellformat bleiben gleich. Lokale Aufnahmen erhalten zusätzlich zur Körperkennung eine Materialversion. Ältere RCB2-Ansichten der Capri bleiben für Kopf und Porträt verwendbar. Bei Weiß auf hellem Stoff die Aufnahme neu zeichnen. Die Korrektur berührt weder die Slot-Auswahl noch das Konto. Der Browsertest wechselt ausschließlich den Stoff einer Capri und vergleicht den gerenderten Ausschnitt zwischen Trikot und Schuhen.
