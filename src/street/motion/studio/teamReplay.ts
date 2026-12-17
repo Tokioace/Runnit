@@ -7,10 +7,13 @@ import {visorStyle,type Look} from '../settings';
 import {athleteDevice} from './athleteDevice';
 import {teamStride,teamBindings,teamPaletteSize} from './teamStride';
 
-export async function openTeamReplay(canvas:HTMLCanvasElement,look:Look,id:0|1,signal:AbortSignal,marks:SVGPathElement,pair?:PairAssets){
+export function bindTeam(vertices:Uint8Array,id:0|1){
   const decode=(encoded:string)=>Uint8Array.from(atob(encoded.slice(encoded.indexOf(',')+1)),c=>c.charCodeAt(0));
-  const device=await athleteDevice(canvas,id,signal,vertices=>
-    teamBindings(vertices,id,decode(id?zoe:zak),decode(id?zoeRun:zakRun)),pair);
+  return teamBindings(vertices,id,decode(id?zoe:zak),decode(id?zoeRun:zakRun));
+}
+
+export async function openTeamReplay(canvas:HTMLCanvasElement,look:Look,id:0|1,signal:AbortSignal,marks:SVGPathElement,pair?:PairAssets){
+  const device=await athleteDevice(canvas,id,signal,bindTeam,pair);
   if(!device)return;
   const {gl,dispose,indexCount,firstIndex,camera,target,bones}=device;
   if(signal.aborted||!bones){dispose();return;}

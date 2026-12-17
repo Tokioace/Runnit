@@ -7,6 +7,9 @@ import {createHomeStandingsLoader} from '../src/db/homeStandings.ts';
 import {rivalInbox,RivalInboxUnavailable} from '../src/db/rivalInbox.ts';
 import {hasValidGhostHistoryMeasurements} from '../src/lib/runnerHistory.ts';
 import {createAuthSessionLifetime} from '../src/lib/authSessionLifetime.ts';
+import {createAccountMutationGuard} from '../src/lib/accountMutationGuard.ts';
+import {outfitTransport,transferOutfit} from '../src/lib/accountOutfit.ts';
+import {teamLook} from '../src/street/motion/settings.ts';
 
 const host='https://runnit-preview.invalid';
 const key='preview-not-a-real-key';
@@ -61,6 +64,13 @@ test('the SDK loads guest ranking, logs in, reads its own 75 m archive and resta
   assert.equal(boot.error,null);
   assert.equal(lifetime.update(boot.data.session),scope);
   assert.equal((await restored.auth.getUser()).data.user.id,owner);
+  const guard=createAccountMutationGuard();
+  guard.setAccount(owner);
+  const backup=outfitTransport(restored.auth,host,key,next.offlineFetch);
+  assert.equal(await transferOutfit(backup,{
+    userId:owner,session:scope,signal,beginAccountMutation:()=>guard.begin(owner,scope),
+  },'load',teamLook(0,false)),null);
+  assert.equal(vault.get(vaultKey),previous);
   for(const distance of [50,60,100])
     assert.deepEqual(await createHomeStandingsLoader(restored)(owner,distance,signal),{scores:[],mine:undefined});
   await assert.rejects(rivalInbox(restored,{userId:owner,session:scope,signal},'summary'),RivalInboxUnavailable);

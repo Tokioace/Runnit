@@ -3,7 +3,7 @@ import {memo, useCallback, useLayoutEffect, useMemo, useRef} from 'react'
 import {duelComparison} from '../../lib/raceTimeDisplay'
 import {ReplayStart} from '../motion/replayClock'
 import type {replayComparison} from '../motion/replayComparison'
-import ReplayRunner from '../motion/ReplayRunner'
+import ReplayRunner, {CompactRunner} from '../motion/ReplayRunner'
 import Sprinter, {animateSprinter} from '../motion/Sprinter'
 import {teamLook, teamModel, type Look} from '../motion/settings'
 import './pairLane.css'
@@ -37,7 +37,7 @@ function Athlete({assets,model,ready,expanded,outfit,distance,m,position}:Pick<P
     if(!canvas.current?.dataset.live)poseVector(m)
   },[m,outfit,distance,expanded,poseVector])
   return <div className="st-pacer" ref={rig} aria-hidden style={{transform:'translateX('+100*position+'%)'}}>
-    {expanded&&<ReplayRunner pair={assets} model={model} canvas={canvas} poseVector={poseVector} look={outfit} ready={ready} m={m} distance={distance}/>}
+    {expanded?<ReplayRunner pair={assets} model={model} canvas={canvas} poseVector={poseVector} look={outfit} ready={ready} m={m} distance={distance}/>:<CompactRunner look={outfit} m={m}/>}
     <Vector athlete={outfit}/>
   </div>
 }

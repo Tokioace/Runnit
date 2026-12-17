@@ -471,3 +471,13 @@ Ohne verwendbaren gespeicherten Look erscheint Zak mit blauem Visier. Der Modell
 Home und Profil verwenden lokale, transparente Renderings derselben Geometrie, wenn der Team-Look exakt passt. Die Körperansicht hat 464 × 1000 Pixel, das Porträt 360 × 360 Pixel. Bei gespeicherten Outfits hat eine passende persönliche Aufnahme Vorrang. Individuelle Looks ohne passende Aufnahme behalten die Vektordarstellung. Die Abbildung hier zeigt die vier gerenderten Vorlagen, keine iPhone-Aufnahme.
 
 Im vergrößerten 1v1-Replay trägt die zweite Figur den jeweils anderen Team-Look mit kontrastierendem Trikot. Das ist eine lokale Stellvertretung. Der geteilte Rennverlauf enthält kein Outfit. Der Ghost behält den eigenen Look. Kompakte Wiedergabe und Rückfall bei fehlendem WebGL bleiben leichtgewichtig. Die Übernahme ins Stadion und danach ins Intro wird getrennt geprüft.
+
+## V364 · Stadion und kleine Replays
+
+Die GPS-freie Rennvorschau zeichnet den gewählten Team-Runner und sein cyanfarbenes Abbild im WebGL2-Kontext des Stadions. Beide haben einen eigenen Fortschritt, eine eigene Pose und einen gemeinsamen Geometriepuffer. Für die Reflexion ab 1,5 m werden nur untere Dreiecke gezeichnet. Dieser Ausschnitt verändert weder die vollständige Figur noch den Puffer des geteilten Replays. Der Startwinkel hebt sich aus dem Tiefstart in die Verfolgung. Beim Umschalten der Kamera bleibt der Bewegungsstand erhalten. Die Vorschau erzeugt keine Messung.
+
+Während des ersten Ladens bleibt das Ghost-Motiv sichtbar. Kommt das Modell nach 900 ms noch nicht an oder schlägt die Anfrage fehl, kann die bisherige Stadionfigur übernehmen. Bei reduzierter Bewegung bleibt die Vorschau ohne WebGL. Die fiktive City-Besetzung und andere Kleidungsschnitte behalten ihre eigene Darstellung.
+
+Die kleinen Ergebnisansichten haben je zwei transparente Bildfolgen für Zak und Zoe in dunklem und hellem Teamtrikot. Jedes Bild stammt aus der Bewegung des 3D-Replays bei einem seitlichen Kamerawinkel von 1,28 rad. Pro Variante 12 × 8 Zellen zu 128 Pixeln, dreifach gerendert und als WebP verkleinert. Die ersten 16 Posen folgen 0,125-m-Schritten ab null, die nächsten 48 folgen 0,25-m-Schritten ab 2 m. Ab 14 m wird ein Zyklus von 32 Posen über 3,8 m verwendet, aufgenommen ab 21,6 m. Die Bildauswahl folgt dem Weg der jeweiligen Spur, auch beim Zurückspulen. Der Abstand stammt unverändert aus beiden Zeitreihen. Die Schritte bleiben eine Illustration. Keine neue Uhr und kein weiterer WebGL-Kontext.
+
+Nur ein exakt passendes Outfit darf die Bildfolge verwenden. Sonst und bei Bildfehlern bleibt der Vektor-Runner sichtbar. Im großen Replay bleibt die vollständige 3D-Pose mit individuellen Farben und Visieren verfügbar.

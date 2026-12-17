@@ -1,12 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V363 · Team-Runner ab Einstieg · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V364 · Stadion und kleine Replays · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V363
+## Aktueller Prüfstand V364
 
-[Team-Runner ab Einstieg](street-studio.md#v363--team-runner-ab-einstieg). 2.460 lokale Tests, TypeScript, beide Builds, 46 iOS-Projektprüfungen und zehn API-Tests im Prozess bestanden. Im regulären Browserlauf beide Modelle, frühere Outfits und das geteilte 1v1 prüfen. Keine Freigabe auf einem Gerät.
+[Stadion und kleine Replays](street-studio.md#v364--stadion-und-kleine-replays) und [Sitzungsschutz](street-qa.md#v364--sitzungsschutz-und-visuelle-proben). 2.464 lokale Tests, TypeScript, beide Builds, 46 iOS-Projektprüfungen und zehn API-Tests im Prozess bestanden. Stadion, kleine 1v1-Ansicht und die Navigation von Duellen und Rivals im Browser prüfen. Danach die Filmsequenz mit denselben Team-Modellen ausstatten.
+
+### V363
+
+[Team-Runner ab Einstieg](street-studio.md#v363--team-runner-ab-einstieg). 2.460 lokale Tests, TypeScript, beide Builds, 46 iOS-Projektprüfungen und zehn API-Tests im Prozess bestanden. Sechs erfolgreiche Prüfungen. [Einstieg](review/v363-einstieg.webp) und [1v1 und Ghost](review/v363-duell-ghost.webp) im regulären Browserlauf überprüft. Keine Freigabe auf einem Gerät.
 
 ### V362
 

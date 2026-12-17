@@ -1,4 +1,5 @@
 import { confirmMutationIdentity } from './accountMutationGuard.ts';
+import { matchesRaceSession } from './authSessionLifetime.ts';
 import { choices, parseLook, type Look } from '../street/motion/settings.ts';
 import { withRequestDeadline } from './requestDeadline.ts';
 import type { SupabaseClientType } from './supabaseClient.ts';
@@ -7,8 +8,8 @@ type Auth = Pick<SupabaseClientType['auth'], 'getUser' | 'getSession'>;
 type User = {id:string;user_metadata:unknown};
 type Reply = {data:{user:User|null};error:unknown};
 type Client = {
-  getUser:()=>Promise<Reply>;
-  updateUser:(attributes:{data:Record<string,Look|null>})=>Promise<Reply>;
+  getUser:(session:AbortSignal)=>Promise<Reply>;
+  updateUser:(attributes:{data:Record<string,Look|null>},session:AbortSignal)=>Promise<Reply>;
 };
 type Scope = {
   userId: string;
@@ -45,21 +46,26 @@ export function outfitTransport(auth:Auth, url:string, key:string, request:typeo
   const endpoint=new URL('/auth/v1/user',url);
   if(endpoint.protocol!=='https:' || !key)throw new Error('Outfit service unavailable');
   let bearer:string|undefined;
-  async function current() {
+  async function current(session:AbortSignal) {
     const {data,error}=await withRequestDeadline(()=>auth.getSession());
     if(error || !data.session?.access_token)throw new Error('Missing outfit session');
+    // SDK storage may already reflect a second login for this same owner
+    // before React receives the auth event, even on the first read.
+    if(!matchesRaceSession(session,data.session))throw new Error('Outfit session changed');
     return data.session.access_token;
   }
   return {
-    async getUser(){
-      const token=await current();
+    async getUser(session){
+      const token=await current(session);
       if(bearer && bearer!==token)throw new Error('Outfit session changed');
       bearer=token;
-      return auth.getUser(token);
+      const reply=await auth.getUser(token);
+      await current(session);
+      return reply;
     },
-    async updateUser(attributes){
+    async updateUser(attributes,session){
       const token=bearer;
-      if(!token || token!==await current())throw new Error('Outfit session changed');
+      if(!token || token!==await current(session))throw new Error('Outfit session changed');
       const body=JSON.stringify({data:attributes.data});
       const user:User=await withRequestDeadline(async signal=>{
         const response=await request(endpoint.href,{
@@ -69,6 +75,7 @@ export function outfitTransport(auth:Auth, url:string, key:string, request:typeo
         if(!response.ok)throw new Error('Outfit response unavailable');
         return response.json();
       });
+      await current(session);
       return {data:{user},error:null};
     },
   };
@@ -88,7 +95,7 @@ export async function transferOutfit(client: Client, scope: Scope, action: 'save
     let current: unknown;
     async function read() {
       await confirmMutationIdentity(userId, assertCurrent, async () => {
-        const { data, error } = await client.getUser();
+        const { data, error } = await client.getUser(session);
         if (error || data.user?.id !== userId) return null;
         current = data.user.user_metadata;
         return data.user.id;
@@ -107,7 +114,7 @@ export async function transferOutfit(client: Client, scope: Scope, action: 'save
         assertCurrent();
         return { [field]: next };
       },
-    }).catch(() => null);
+    },session).catch(() => null);
     assertCurrent();
     if (result?.data.user && result.data.user.id !== userId) throw new Error('Wrong outfit owner');
     if (!result || result.error || !result.data.user) {

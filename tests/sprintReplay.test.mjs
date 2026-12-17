@@ -162,3 +162,39 @@ test('both average speeds stay visible through a chase and a simultaneous pace i
   }
   log.mock.restore()
 })
+
+test('compact runners use the current team sheets only for exact palettes and never need a second clock',async t=>{
+  const {compactFrame,compactSheet}=await import('../src/street/motion/compactStride.ts')
+  for(const [id,name] of ['zak','zoe'].entries()){
+    for(const fabric of [0,1]){
+      const outfit={...teamLook(id,false),fabric}
+      const path=compactSheet(outfit)
+      assert.equal(path,'/street/replay/'+name+'-'+fabric+'.webp')
+      const data=readFileSync(new URL('../public'+path,import.meta.url))
+      assert.equal(data.toString('ascii',8,16),'WEBPVP8X')
+      assert.ok(data[20]&16)
+      assert.equal(data.readUIntLE(24,3)+1,12*128)
+      assert.equal(data.readUIntLE(27,3)+1,8*128)
+      assert.ok(data.length<240000)
+      for(const field of Object.keys(choices).filter(field=>field!=='fabric')){
+        assert.equal(compactSheet({...outfit,[field]:(outfit[field]+1)%choices[field].length}),undefined)
+      }
+      assert.equal(compactSheet({...outfit,fabric:2}),undefined)
+    }
+  }
+  for(let i=0;i<96;i++){
+    const m=i<16?i/8:i<64?2+(i-16)/4:14+(i-64)*3.8/32
+    assert.equal(compactFrame(m),i)
+    if(i>=64)assert.equal(compactFrame(m+3.8*17),i)
+  }
+  for(const m of [-1,0,Infinity,NaN])assert.equal(compactFrame(m),0)
+  assert.equal(compactFrame(13.99),64)
+  for(const mode of ['solo','ghost','duel']){
+    const html=render(t,{mode,ghost:opponent})
+    assert.equal(html.match(/st-compact-runner/g)?.length,mode==='solo'?1:2)
+    assert.equal(html.match(/zak-0.webp/g)?.length,mode==='ghost'?2:1)
+    assert.equal(html.includes('zoe-1.webp'),mode==='duel')
+    assert.doesNotMatch(html,/<canvas/)
+  }
+  assert.doesNotMatch(render(t,{mode:'ghost',onGhostClose:()=>{}}),/st-compact-runner/)
+})

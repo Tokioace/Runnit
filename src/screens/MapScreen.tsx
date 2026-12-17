@@ -2885,6 +2885,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
       {/* KARTE stays unobstructed. LISTE contains the interactive run cards. */}
       <ArcadeMapChrome
         street={streetRace}
+        listNotice={streetRace ? raceNotice : null}
         view={arcadeMapView}
         onViewChange={setArcadeMapView}
         cityName={cityName}
@@ -3133,7 +3134,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
           }}>{checkingFinish ? 'Prüfe Rennstatus …' : 'Zielzeit lokal · Prüfen'}</button>
       )}
 
-      {raceNotice && (
+      {raceNotice && (!streetRace || arcadeMapView !== 'list') && (
         <div role="status" className="runnit-arcade-race-notice pointer-events-none absolute inset-x-4 top-[calc(145px+env(safe-area-inset-top,0px))] z-[938] mx-auto max-w-sm rounded-xl border border-amber-300/25 bg-[#191827]/90 px-3 py-2 text-center text-xs leading-5 text-amber-100 shadow-lg">
           {raceNotice}
         </div>

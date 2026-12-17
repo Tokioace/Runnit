@@ -42,26 +42,44 @@
 .dark [data-street-map] .st-gps-refresh:focus-visible {outline:3px solid white;outline-offset:2px}
 .dark [data-street-map] .runnit-arcade-map-list {
   /* The Street shell already reserves the dock and bottom inset. */
-  bottom:8px;
+  display:flex;flex-direction:column;bottom:8px;
   border-radius:25px;border-color:#c5edff;
   background:linear-gradient(157deg,#044e84df,#021c37eb 45%,#021c37df 78%,#095281b0),
      url('/street/deck.webp') center bottom/cover no-repeat;
   box-shadow:var(--aero-rim);padding:17px 11px;
 }
-.dark [data-street-map] .runnit-arcade-map-list-heading {font-size:clamp(.89rem,3.8vw,1.22rem);letter-spacing:-.01em;line-height:1.13}
+.dark [data-street-map] .runnit-arcade-map-list-heading {
+  flex:none;flex-wrap:wrap;font-size:clamp(.89rem,3.8vw,1.22rem);letter-spacing:-.01em;line-height:1.13
+}
+.dark [data-street-map] .runnit-arcade-map-list-heading h2 {font:inherit;overflow-wrap:anywhere}
 .dark [data-street-map] .runnit-arcade-map-list-heading small {font-size:.82rem}
 .dark [data-street-map] :is(.runnit-arcade-map-list-hint,.runnit-arcade-map-empty p) {
   font-size:.94rem;line-height:1.32;color:#e3f7ff;
 }
-/* Fit the artwork to the actual list between the map tools and the dock.
-   Keep the existing scroll owner when the copy needs more height. */
-.dark [data-street-map] .runnit-arcade-map-list:has(> .runnit-arcade-map-empty) {
-  display:flex;flex-direction:column;container-type:size;padding:0;
+/* The announcement has a reserved position in the layout, even if a
+   runner has scrolled down to join a duel. Never cover the next action. */
+.dark [data-street-map] .st-list-status {flex:none}
+.dark [data-street-map] .st-list-status p {
+  margin:0;padding:8px 12px;border-block:1px solid #ffc96e90;
+  background:linear-gradient(112deg,#30233a,#151d39);color:#fff1c8;
+  font:650 .9rem/1.28 var(--aero-font);text-align:center;text-wrap:balance;overflow-wrap:anywhere
+}
+.dark [data-street-map] .st-map-entries {
+  display:block;flex:auto;min-height:44px;overflow-y:auto;overscroll-behavior:contain;
+  overflow-anchor:none;scrollbar-width:thin;
+}
+.dark [data-street-map] .st-map-entries:has(> .runnit-arcade-map-empty) {
+  display:flex;flex-direction:column;
+}
+.dark [data-street-map] .st-list-status:has(p)+.st-map-entries:not(:has(> .runnit-arcade-map-empty)) {padding-top:8px}
+/* Fit the artwork to the actual list between the map tools and the dock. */
+.dark [data-street-map] .runnit-arcade-map-list:has(.runnit-arcade-map-empty) {
+  container-type:size;padding:0;
   inset-inline:max(10px,env(safe-area-inset-left)) max(10px,env(safe-area-inset-right));
   background:var(--aero-glass);
 }
-.dark [data-street-map] .runnit-arcade-map-list-heading:has(+ .runnit-arcade-map-empty) {
-  margin:0;padding:12px;overflow-wrap:anywhere;flex:none;border-bottom:1px solid #95d7f094;
+.dark [data-street-map] .runnit-arcade-map-list:has(.runnit-arcade-map-empty) .runnit-arcade-map-list-heading {
+  margin:0;padding:12px;border-bottom:1px solid #95d7f094;
 }
 .dark [data-street-map] .runnit-arcade-map-empty {
   flex:1 0 auto;gap:8px;padding:12px clamp(14px,5vw,32px);border-radius:0;
@@ -89,6 +107,16 @@
   .dark [data-street-map] .runnit-arcade-map-empty::before,
   .dark [data-street-map] .runnit-arcade-map-empty::after {content:none}
   .dark [data-street-map] .runnit-arcade-map-empty h2 {font-size:clamp(1.2rem,4cqw,1.66rem)}
+}
+@container (max-height:230px) and (min-aspect-ratio:6/5) {
+  .dark [data-street-map] .runnit-arcade-map-list:has(.runnit-arcade-map-empty) .runnit-arcade-map-list-heading {padding-block:6px}
+  .dark [data-street-map] .st-list-status p {padding-block:5px}
+  .dark [data-street-map] .runnit-arcade-map-empty:has(h2) {
+    display:grid;grid-template-columns:minmax(0,1fr) 32%;align-content:center;
+    padding:8px 12px;gap:4px 12px;
+  }
+  .dark [data-street-map] .runnit-arcade-map-empty:has(h2) p {justify-self:center}
+  .dark [data-street-map] .runnit-arcade-map-empty:has(h2) button {grid-area:1/2/3/3;margin:0}
 }
 .dark [data-street-map] .is-list-card {
   position:relative;display:grid;grid-template-columns:1fr auto;align-items:end;gap:4px;

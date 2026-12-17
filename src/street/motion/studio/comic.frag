@@ -9,6 +9,10 @@ uniform vec3 skinColor;
 uniform float closing;
 uniform float model;
 out vec4 pixel;
+#ifdef STADIUM
+in float opacity;
+uniform bool ghost;
+#endif
 void main(){
  vec3 N=normalize(n),V=normalize(eye);
  if(dot(N,V)<0.) N=-N;
@@ -94,4 +98,13 @@ void main(){
     art=mix(art,ink,.82*key);
  }
  pixel=vec4(clamp(art,0.,1.),1.);
+#ifdef STADIUM
+ // Keep the near shoulder legible underneath the stadium lights.
+ pixel.rgb+=vec3(.08,.39,.57)*rim+.027*vec3(.12,.7,1.);
+ if(ghost){
+   vec3 ice=mix(vec3(.015,.19,.61),vec3(.09,.71,.96),clamp(.41+.49*lit,0.,1.));
+   pixel.rgb=ice+.34*pixel.rgb+vec3(.8,1.,1.)*pow(1.-facing,1.8);
+ }
+ pixel.a=opacity;
+#endif
 }

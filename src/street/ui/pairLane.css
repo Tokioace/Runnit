@@ -10,10 +10,10 @@
 .dark .st-pair-row[data-side=rival] {
   --tone:#75faff;border-bottom:1px solid #abf7ffba;
 }
-.dark [data-pair=ghost] [data-side=rival] :is(.st-replay-runner,.stride) {
+.dark [data-pair=ghost] [data-side=rival] :is(.st-replay-runner,.st-compact-runner,.stride) {
   opacity:.83;filter:grayscale(1) sepia(1) hue-rotate(139deg) saturate(3) brightness(1.38) drop-shadow(0 0 3px #58eaff);
 }
-.dark [data-pair=duel] [data-side=rival] :is(.st-replay-runner,.stride) {filter:drop-shadow(0 0 2px #062554)}
+.dark [data-pair=duel] [data-side=rival] :is(.st-replay-runner,.st-compact-runner,.stride) {filter:drop-shadow(0 0 2px #062554)}
 .dark .st-pair-label {
   position:relative;container-type:size;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;
   padding-left:9px;line-height:1.22;text-shadow:0 1px 3px #00173e;

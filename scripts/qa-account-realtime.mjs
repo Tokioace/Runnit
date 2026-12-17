@@ -169,7 +169,9 @@ try{
   async function capture(scene){
     const result=scene==='realtime-list-unavailable'
     const sizes=result||scene.startsWith('finish-')?[[390,844],[320,568],[440,956],[844,390],[393,852]]:[[390,844],[320,568]]
-    const cdp=sizes.length>2?await context.newCDPSession(page):null
+    const checkingList=scene==='realtime-list'||scene==='realtime-abandoned'
+    if(checkingList)sizes.push([568,320])
+    const cdp=sizes.some(([width])=>width===393)?await context.newCDPSession(page):null
     for(const [width,height] of sizes){
       if(width===393)await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{top:59,bottom:34,left:0,right:0}})
       await page.setViewportSize({width,height})
@@ -178,6 +180,29 @@ try{
         await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))
       })
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+      if(checkingList){
+        const valid=await page.locator('.runnit-arcade-map-list').evaluate((panel,abandoned)=>{
+          const heading=panel.querySelector('.runnit-arcade-map-list-heading h2')
+          const status=panel.querySelector('.st-list-status[role=status]')
+          const notice=status?.querySelector('.runnit-arcade-race-notice')
+          const rect=panel.getBoundingClientRect()
+          const title=heading.getBoundingClientRect()
+          const feed=panel.querySelector('.st-map-entries')
+          const start=feed.getBoundingClientRect().top
+          if(heading.textContent.trim()!=='OFFENE DUELLE'||title.height>24||
+             panel.scrollWidth>panel.clientWidth||feed.scrollWidth>feed.clientWidth||!!notice!==abandoned)return false
+          if(notice){
+            const r=notice.getBoundingClientRect()
+            if(r.top<title.bottom||r.bottom>start+1||r.bottom>rect.bottom||r.height===0||
+              !notice.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)))return false
+          }
+          const button=feed.querySelector('button')
+          const b=button.getBoundingClientRect()
+          return b.height>=44&&b.top>=start&&b.bottom<=rect.bottom&&
+            button.contains(document.elementFromPoint(b.x+b.width/2,b.bottom-3))
+        },scene==='realtime-abandoned')
+        assert.ok(valid,'Inaccessible header, notice or map action at '+width+' in '+scene)
+      }
       await page.screenshot({path:resolve(output,scene+'-'+width+'.png'),animations:'disabled'})
       assert.deepEqual(errors,[])
       if(scene.startsWith('finish-')){

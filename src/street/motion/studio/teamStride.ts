@@ -434,7 +434,7 @@ export function teamStride(id:0|1,meters:number,total:number,palette:Float32Arra
   const curl=Math.min(1,meters/.63);
   const u=Math.max(0,3*curl-2);
   const grip=.73*(curl+u*u*(1-curl));
-  return {yaw,height,distance,grip,center:center-rise,lead,marks:laneMatrix(meters,lead,center,height,distance,c,s),shadows:[
+  return {yaw,height,distance,rise,phase,grip,center:center-rise,lead,marks:laneMatrix(meters,lead,center,height,distance,c,s),shadows:[
     {...body,angle:0,width:1.13*body.scale,height:.186*body.scale,opacity:.56},foot(near),foot(far)
   ]};
 }

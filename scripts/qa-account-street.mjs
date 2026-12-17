@@ -7,7 +7,7 @@ import { inboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
 import { checkInPageChoices } from './qa-in-page-choice.mjs'
 import assert from 'node:assert/strict'
 import { statSync } from 'node:fs'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { resolve, sep } from 'node:path'
 
@@ -35,6 +35,63 @@ async function captureGhost(page,name){
     const {data}=await session.send('Page.captureScreenshot',{format:'webp',quality:74})
     await writeFile(resolve(output,'../'+name+'.webp'),Buffer.from(data,'base64'))
   }finally{await session.detach()}
+}
+
+// One paused, unscored frame for both captures. Keep the same camera,
+// progress and account through the unavailable asset and GPU restart.
+async function inspectStadium(page){
+  const preview=page.locator('.sr-preview[data-sprint=running]')
+  const stadium=preview.locator('.demo-pacer[data-stadium=true]')
+  const canvas=stadium.locator('canvas')
+  const still=stadium.locator('canvas:not([data-live]):not([data-team])')
+  const team=stadium.locator('canvas[data-live=true][data-team=Zak]')
+  await page.waitForFunction(()=>Number(document.querySelector('.sr-preview [role=progressbar]')?.getAttribute('aria-valuenow'))>=10)
+  await preview.getByRole('button',{name:'Pause',exact:true}).tap()
+  await preview.getByRole('button',{name:'Fortsetzen',exact:true}).waitFor()
+  const timer=preview.locator('.runnit-ghost-timer')
+  const time=await timer.textContent()
+  await still.waitFor()
+  const path='/street/athletes/zak-comic.bin'
+  const missing=route=>route.fulfill({status:404,body:''})
+  await page.route(origin+path,missing)
+  try{
+    const [response]=await Promise.all([
+      page.waitForResponse(origin+path),
+      page.emulateMedia({reducedMotion:'no-preference'})
+    ])
+    assert.equal(response.status(),404)
+    await stadium.locator('canvas[data-live=true]:not([data-team])').waitFor()
+    await captureGhost(page,'stadium-before')
+  }finally{await page.unroute(origin+path,missing)}
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await still.waitFor()
+  const count=(await readFile(resolve(root,'.'+path))).readUInt32LE(8)
+  await canvas.evaluate((node,count)=>{
+    const gl=node.getContext('webgl2')
+    const draw=gl.drawElements
+    window.fullRunnerDraws=0
+    gl.drawElements=function(mode,n,type,offset){
+      const result=draw.call(this,mode,n,type,offset)
+      if(type===this.UNSIGNED_INT&&n===count&&offset===0)window.fullRunnerDraws++
+      return result
+    }
+  },count)
+  await page.emulateMedia({reducedMotion:'no-preference'})
+  await team.waitFor({timeout:15000})
+  assert.ok(await page.evaluate(()=>window.fullRunnerDraws>=2))
+  assert.equal(await timer.textContent(),time)
+  await captureGhost(page,'stadium-after')
+  await team.evaluate(node=>{
+    window.stadiumContext=node.getContext('webgl2').getExtension('WEBGL_lose_context')
+    window.stadiumContext.loseContext()
+  })
+  await still.waitFor()
+  await page.evaluate(()=>{window.fullRunnerDraws=0;window.stadiumContext.restoreContext()})
+  await team.waitFor({timeout:15000})
+  assert.ok(await page.evaluate(()=>window.fullRunnerDraws>=2))
+  assert.equal(await timer.textContent(),time)
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await still.waitFor()
 }
 
 async function checkTrackSearch(page,scene){
@@ -712,7 +769,9 @@ try {
   page.on('pageerror',err=>errors.push(err.message))
   page.setDefaultTimeout(7500)
   async function capture(scene){
-    for(const [width,height] of [[390,844],[320,568]]){
+    const sizes=[[390,844],[320,568]]
+    if(scene==='rivals')sizes.push([568,320])
+    for(const [width,height] of sizes){
       await page.setViewportSize({width,height})
       await page.evaluate(async()=>{
         scrollTo(0,0)
@@ -721,6 +780,20 @@ try {
         await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))
       })
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+      if(scene==='rivals'){
+        const fits=await page.locator('.account-rivals .soc-head .soc-caption').evaluate(el=>{
+          const links=[...el.querySelectorAll('a')]
+          const first=links[0].getBoundingClientRect()
+          const destinations=['/rivals?tab=contacts','/stats','/leaderboard?tab=records']
+          return links.length===3&&el.scrollWidth<=el.clientWidth&&links.every((link,i)=>{
+            const r=link.getBoundingClientRect()
+            const aligned=innerHeight>innerWidth?r.y===first.y:r.x===first.x
+            return link.getAttribute('href')===destinations[i]&&aligned&&r.height>=44&&r.width>=44&&
+              [r.top+3,r.bottom-3].every(y=>link.contains(document.elementFromPoint(r.x+r.width/2,y)))
+          })
+        })
+        assert.ok(fits,'Rivals destinations must stay together above the dock at '+width)
+      }
       if(width===320&&scene.startsWith('races-')){
         await checkTrackSearch(page,scene)
       }
@@ -969,6 +1042,7 @@ try {
   await page.getByLabel('Rennvorschau ohne GPS').click()
   await page.locator('.sr-preview').waitFor()
   await capture('stadium')
+  await inspectStadium(page)
   await page.goto(origin+'/start?distance=60')
   await page.locator('.rx-pad').click()
   await page.locator('.rx-pad').click()

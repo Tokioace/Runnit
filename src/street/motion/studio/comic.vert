@@ -14,6 +14,12 @@ uniform float model;
 uniform vec3 camera;
 uniform float closing;
 uniform vec3 target;
+#ifdef STADIUM
+uniform mat3 trackView;
+uniform vec2 trackLens;
+uniform bool mirror;
+out float opacity;
+#endif
 out vec3 n;
 out vec3 eye;
 out vec3 base;
@@ -53,8 +59,6 @@ void main(){
     local.y-=.0108*lid*closing;
     local.z+=.0009*lid*closing;
   }
-  float c=cos(camera.x),s=sin(camera.x);
-  mat2 spin=mat2(c,-s,s,c);
   vec3 p=local;
   n=norm;
 #ifdef TEAM_REPLAY
@@ -68,9 +72,24 @@ void main(){
   }
   pose(p,n);
 #endif
+#ifdef STADIUM
+  // RCB2 travels down +Z in metres. Track lanes travel down +X.
+  p=vec3(p.z,p.y+target.x,-p.x)*190.+vec3(target.y,0.,target.z);
+  vec3 view=trackView*(p-camera);
+  eye=-view;
+  n=trackView*vec3(n.z,n.y,-n.x);
+  n.z=-n.z;
+  eye.z=-eye.z;
+  opacity=mirror?.53*(1.-smoothstep(0.,177.,p.y)):1.;
+  if(mirror)view=trackView*(vec3(p.x,-p.y,p.z)-camera);
+  gl_Position=vec4(view.xy*trackLens,view.z-14.,view.z);
+#else
+  float c=cos(camera.x),s=sin(camera.x);
+  mat2 spin=mat2(c,-s,s,c);
   p-=vec3(0.,target.x,target.y);
   p.xz=spin*p.xz;
   n.xz=spin*n.xz;
+#endif
   base=rgb;
   if(tag==1&&skinColor.r>0.)base=skinColor;
   // Preserve the baked strand contrast. The gold cuffs woven through
@@ -91,6 +110,8 @@ void main(){
     else if(tag==2&&abs(srgb.r-12.)<.5)base=fabric*.73;
     else if(tag==2&&light>.65&&srgb.r>233.)base=vec3(.05,.085,.19);
   }
+#ifndef STADIUM
   eye=vec3(-p.xy,camera.z-p.z);
   gl_Position=vec4(p.xy*2./vec2(camera.y*target.z,camera.y),-p.z,1.-p.z/camera.z);
+#endif
 }

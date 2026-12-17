@@ -1,5 +1,6 @@
+import {compactFrame,compactSheet} from './compactStride'
 import type {PairAssets} from './studio/athleteSource'
-import { useLayoutEffect, useRef, type RefObject } from 'react'
+import { useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
 import type { openReplayTrack } from './introTrack'
 import type { ReplayStart } from './replayClock'
 import type { Look } from './settings'
@@ -153,4 +154,18 @@ export default function ReplayRunner({model,canvas,poseVector,look,m,distance,re
     <div className="st-replay-ground" ref={ground} aria-hidden><i/><i/><i/></div>
     <canvas className="st-replay-runner" ref={canvas} aria-hidden/>
   </>
+}
+
+// No second clock or WebGL context on a compact result. The vector
+// fallback remains visible until this particular sheet has loaded.
+export function CompactRunner({look,m}:{look:Look,m:number}){
+  const src=useMemo(()=>compactSheet(look),[look])
+  if(!src)return null
+  const frame=compactFrame(m)
+  return <span key={src} className="st-compact-runner" aria-hidden>
+    <img alt="" src={src} draggable={false}
+      style={{left:-(frame%12)*100+'%',top:-Math.floor(frame/12)*100+'%'}}
+      onLoad={e=>{e.currentTarget.dataset.ready='true'}}
+      onError={e=>{delete e.currentTarget.dataset.ready}}/>
+  </span>
 }

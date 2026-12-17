@@ -337,7 +337,7 @@ export default function App() {
             <Nav userId={auth.user?.id} account/>
           </>} />
           <Route path="/runner" element={<>
-            <AccountCreator key={auth.user?.id ?? 'guest'} auth={auth}/>
+            <AccountCreator key={raceSessionKey(auth.user)} auth={auth}/>
             <Nav userId={auth.user?.id} account/>
           </>} />
           <Route path="/dna" element={auth.user ? <>

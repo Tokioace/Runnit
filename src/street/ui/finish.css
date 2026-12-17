@@ -933,3 +933,17 @@ body:has(.st-theater[open]) {overflow:hidden}
 .st-theater .st-replay-runner {
   filter:drop-shadow(0 1px 2px #011534d4);
 }
+
+/* The miniature has square cells with their feet 7% above the floor.
+   Align this point to the existing lane shadow at any track height. */
+.dark .st-pacer .st-compact-runner {
+  position:absolute; left:0; bottom:1%; height:104%; aspect-ratio:1;
+  transform:translateX(-50%); overflow:hidden; pointer-events:none;
+  filter:drop-shadow(0 1px 1px #00102cda);
+}
+.dark .st-compact-runner img {
+  position:absolute; width:1200%; height:800%; max-width:none; max-height:none;
+  visibility:hidden;
+}
+.dark .st-compact-runner img[data-ready] {visibility:visible}
+.dark .st-pacer .st-compact-runner:has(img[data-ready]) + .stride {visibility:hidden}

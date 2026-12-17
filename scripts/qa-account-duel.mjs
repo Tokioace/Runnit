@@ -541,6 +541,32 @@ function sharedDuelReplay(duel,results,output){
     try{
       await page.evaluate(([key,value])=>value===null?localStorage.removeItem(key):localStorage.setItem(key,value),[key,outfit])
       await inspectPair(page,actor,compact)
+      if(actor===peer&&!compact){
+        // Returning to the result keeps the recorded gap and both kits,
+        // with transparent side views in place of another pair of canvases.
+        await button(page,'Replay schließen').click()
+        const lane=page.locator('.st-timeline.aero-glass '+pair)
+        await lane.locator('.st-compact-runner img[data-ready]').nth(1).waitFor()
+        assert.equal(await lane.locator('canvas').count(),0)
+        for(const [side,file] of [['own','zak-0'],['rival','zoe-1']]){
+          const row=lane.locator('[data-side='+side+']')
+          const image=row.locator('.st-compact-runner img')
+          assert.equal(await image.getAttribute('src'),'/street/replay/'+file+'.webp')
+          assert.equal(await row.locator('svg.stride').isVisible(),false)
+          assert.ok(await image.evaluate(el=>{
+            const cell=el.parentElement.getBoundingClientRect()
+            const img=el.getBoundingClientRect()
+            return cell.height>0 && Math.abs(cell.width-cell.height)<.3 &&
+              Math.abs(img.width-cell.width*12)<1 && Math.abs(img.height-cell.height*8)<1
+          }))
+        }
+        await lane.scrollIntoViewIfNeeded()
+        const cdp=await page.context().newCDPSession(page)
+        try{
+          const {data}=await cdp.send('Page.captureScreenshot',{format:'webp',quality:84})
+          await writeFile(resolve(output,'../duel-inline.webp'),Buffer.from(data,'base64'))
+        }finally{await cdp.detach()}
+      }
       assert.deepEqual(requests.sort(),['/street/athletes/zak-comic.bin','/street/athletes/zoe-comic.bin'])
       assert.equal(await page.evaluate(key=>localStorage.getItem(key),key),outfit)
     }finally{

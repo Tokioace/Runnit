@@ -5,7 +5,8 @@ import { raceSoundAllowed, sharedRaceAudioContext } from '../../lib/arcadeRaceAu
 import { startCall, announce } from '../motion/announcer'
 import { requestedSprint } from '../../lib/sprintDistance'
 import type { Point } from '../geometry'
-import { getLook, type Look } from '../motion/settings'
+import type { TrackAthlete } from '../motion/studio/teamStadium'
+import { getLook, teamModel, type Look } from '../motion/settings'
 import { openTrack } from '../motion/introTrack'
 import Runner from '../motion/Runner'
 import RouteTrace from '../RouteTrace'
@@ -24,8 +25,8 @@ type PreviewProps = { distance:number, path?:Point[], userId?:string }
 
 // The local demo reuses the film rig. Its clock only advances while the
 // preview is running. Context loss and reduced motion keep a still reference.
-type DemoFrame={elapsed:number, rivalElapsed:number, leadM:number, remaining:number, stadium:boolean, photo:boolean}
-function render(track:NonNullable<ReturnType<typeof openTrack>>,node:HTMLCanvasElement,frame:DemoFrame,wide:boolean) {
+type DemoFrame={distance:number, elapsed:number, rivalElapsed:number, leadM:number, remaining:number, stadium:boolean, photo:boolean}
+function render(track:NonNullable<ReturnType<typeof openTrack>>,node:HTMLCanvasElement,frame:DemoFrame,wide:boolean,athlete?:TrackAthlete) {
   const {stadium,elapsed}=frame
   // Reframe both lanes with a wider lens surface on rotation. Keep
   // the same pixel budget and the same pose, even when paused.
@@ -34,24 +35,39 @@ function render(track:NonNullable<ReturnType<typeof openTrack>>,node:HTMLCanvasE
     node.width=w
     node.height=stadium?(wide?690:920):430
   }
-  if(stadium)track.paint(4,elapsed,frame)
-  else track.paintGhost(frame.rivalElapsed)
+  if(stadium)track.paint(4,elapsed,{...frame,athlete})
+  else track.paintGhost(frame.rivalElapsed,athlete,
+    Math.max(0,frame.distance-frame.remaining+frame.leadM),frame.distance)
+  if(athlete&&!athlete.live)delete node.dataset.team
 }
 function Pacer({userId,opponent,...frame}:DemoFrame & {userId?:string,opponent?:Look}) {
   const {leadM}=frame
   const canvas=useRef<HTMLCanvasElement>(null)
   const track=useRef<ReturnType<typeof openTrack>>(null)
+  const athlete=useRef<TrackAthlete>()
   const latest=useRef(frame)
   const wide=useRef(false)
   useEffect(()=>{
     const node=canvas.current!
     const media=window.matchMedia('(prefers-reduced-motion: reduce)')
     const layout=window.matchMedia('(min-width:540px) and (max-height:500px)')
+    let request:AbortController|undefined
+    let fallback:number|undefined
     function orient(){
       wide.current=layout.matches
-      if(track.current)render(track.current,node,latest.current,wide.current)
+      if(track.current&&node.dataset.live)render(track.current,node,latest.current,wide.current,athlete.current)
+    }
+    function activate(){
+      window.clearTimeout(fallback)
+      node.dataset.live='true'
+      orient()
     }
     function close(){
+      window.clearTimeout(fallback)
+      request?.abort()
+      athlete.current?.close()
+      athlete.current=undefined
+      delete node.dataset.team
       delete node.dataset.live
       track.current?.close()
       track.current=null
@@ -61,13 +77,35 @@ function Pacer({userId,opponent,...frame}:DemoFrame & {userId?:string,opponent?:
       event.preventDefault()
       close()
     }
+    async function fit(look:Look,id:0|1,signal:AbortSignal){
+      try{
+        const {openTrackAthlete}=await import('../motion/studio/teamStadium')
+        if(signal.aborted)return
+        const runner=await openTrackAthlete(node,look,id,signal)
+        if(!runner)return
+        if(signal.aborted){runner.close();return}
+        athlete.current=runner
+        activate()
+        if(runner.live)node.dataset.team=id?'Zoe':'Zak'
+      }catch{ /* Use the film rig if the optional model cannot load. */ }
+      finally{if(!signal.aborted&&!node.dataset.live)activate()}
+    }
     function prepare(){
       close()
       if(media.matches)return
-      track.current=openTrack(node,getLook(userId),true,opponent)
+      const look=getLook(userId)
+      try{track.current=openTrack(node,look,true,opponent)}
+      catch{return}
       if(track.current){
-        node.dataset.live='true'
-        render(track.current,node,latest.current,wide.current)
+        const id=teamModel(look)
+        if(!cityMode&&!opponent&&id!==undefined){
+          // Hold the existing Ghost artwork for the first draw so the
+          // runner doesn't change bodies on fast local loads. Never hold
+          // the preview clock or hide the track on a stalled request.
+          fallback=window.setTimeout(activate,900)
+          request=new AbortController()
+          void fit(look,id,request.signal)
+        }else activate()
       }
     }
     orient()
@@ -86,8 +124,8 @@ function Pacer({userId,opponent,...frame}:DemoFrame & {userId?:string,opponent?:
   },[userId,opponent])
   useEffect(()=>{
     latest.current=frame
-    if(track.current && canvas.current)render(track.current,canvas.current,frame,wide.current)
-  },[frame.elapsed,frame.rivalElapsed,frame.stadium,frame.leadM,frame.remaining,frame.photo])
+    if(track.current && canvas.current?.dataset.live)render(track.current,canvas.current,frame,wide.current,athlete.current)
+  },[frame.distance,frame.elapsed,frame.rivalElapsed,frame.stadium,frame.leadM,frame.remaining,frame.photo])
   const approach=Math.min(1,Math.max(0,1-leadM/2.08))
   return <div className="demo-pacer" data-stadium={frame.stadium} aria-hidden style={{
     transform:'translateX('+Math.round(approach*12)+'%) scale('+(1+.48*approach)+')',
@@ -237,7 +275,7 @@ function Playback({distance,path,userId,exit,trial}:PreviewProps & {exit:()=>voi
             <div><span>Zum Ghost</span><b data-lead={'ahead' in frame?frame.ahead:drawGame?undefined:won}>{'label' in frame?frame.label:drawGame?'Gleich':(won?'+':'−')+Math.abs(frame.delta)+' ms'}</b></div>
           </div>}
       </div>
-      {!path&&<Pacer opponent={challenge?.look} photo={photo} remaining={distance*(1-progress)} stadium={stadium} elapsed={seconds-reaction/1000} rivalElapsed={trial?Math.max(0,seconds-trial.ghost.ms/1000):seconds} leadM={lead*distance} userId={userId}/>}
+      {!path&&<Pacer distance={distance} opponent={challenge?.look} photo={photo} remaining={distance*(1-progress)} stadium={stadium} elapsed={seconds-reaction/1000} rivalElapsed={trial?Math.max(0,seconds-trial.ghost.ms/1000):seconds} leadM={lead*distance} userId={userId}/>}
       <div className="demo-road" aria-hidden><i/><i/><i/></div>
       {path&&<div className="aero-glass demo-path"><RouteTrace path={path} progress={distance*progress}/></div>}
       {photo&&<label className="demo-jog">

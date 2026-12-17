@@ -3,12 +3,25 @@ import assert from 'node:assert/strict';
 import { createClient } from '@supabase/supabase-js';
 import { transferOutfit, outfitTransport } from '../src/lib/accountOutfit.ts';
 import { createAccountMutationGuard } from '../src/lib/accountMutationGuard.ts';
+import { createAuthSessionLifetime, raceSessionKey } from '../src/lib/authSessionLifetime.ts';
 import { choices, initialLook } from '../src/street/motion/settings.ts';
 
 const id = '10000000-0000-4000-8000-000000000001';
 const look = { ...initialLook, model:1, top:2, hair:5 };
 const key = 'runnit_outfit_v1';
 const reply = (value, owner = id) => ({data:{user:{id:owner,user_metadata:{[key]:value}}},error:null});
+function login(n=1,iat=1) {
+  const session_id='20000000-0000-4000-8000-00000000000'+n;
+  const claims=Buffer.from(JSON.stringify({sub:id,session_id,iat})).toString('base64url');
+  return {user:{id},access_token:'synthetic.'+claims+'.invalid'};
+}
+
+function sdkSetup() {
+  const {scope}=setup();
+  const lifetime=createAuthSessionLifetime();
+  scope.session=lifetime.update(login());
+  return {scope,lifetime};
+}
 
 function setup() {
   const guard = createAccountMutationGuard();
@@ -20,16 +33,16 @@ function setup() {
 }
 
 test('real SDK sends only outfit indices on explicit backup and clears only that field', async () => {
-  const { scope } = setup();
+  const { scope } = sdkSetup();
   const baseline = {display_name:'Runner', runnit_profile_v1:{favorite:100}, walking_calibration:{version:1}};
   const user = {id, user_metadata:{...baseline}};
-  let value = JSON.stringify({user, access_token:'synthetic',refresh_token:'fixture',expires_at:Math.floor(Date.now()/1000)+3600});
+  let value = JSON.stringify({...login(),user,refresh_token:'fixture',expires_at:Math.floor(Date.now()/1000)+3600});
   const writes = [];
   const request = async (url,init)=>{
     assert.equal(new URL(url).pathname,'/auth/v1/user');
     if(init.method==='PUT'){
       assert.equal(init.redirect,'error');
-      assert.equal(init.headers.Authorization,'Bearer synthetic');
+      assert.equal(init.headers.Authorization,'Bearer '+login().access_token);
       const {data}=JSON.parse(init.body);
       writes.push(data);
       if(data[key]===null) delete user.user_metadata[key];
@@ -160,14 +173,14 @@ test('closing a dialog cannot duplicate a pending write or apply a stale respons
 
 test('a different session in SDK storage before the auth event cannot receive a backup or deletion',async()=>{
   for(const action of ['save','clear']) {
-    const {scope}=setup();
+    const {scope}=sdkSetup();
     const session=(owner,token)=>JSON.stringify({access_token:token,refresh_token:'fixture',
       expires_at:Math.floor(Date.now()/1000)+3600,user:{id:owner,user_metadata:{}}});
-    let storage=session(id,'A'),writes=0,reads=0;
+    let storage=session(id,login().access_token),writes=0,reads=0;
     async function request(url,init){
       if(init.method==='PUT'){writes++;return Response.json({id:'B',user_metadata:{}})}
       reads++;
-      assert.equal(new Headers(init.headers).get('authorization'),'Bearer A');
+      assert.equal(new Headers(init.headers).get('authorization'),'Bearer '+login().access_token);
       storage=session('other','B');
       return Response.json({id,user_metadata:{[key]:look}});
     }
@@ -180,4 +193,60 @@ test('a different session in SDK storage before the auth event cannot receive a 
     await assert.rejects(transferOutfit(transport,scope,action,look));
     assert.deepEqual({writes,reads},{writes:0,reads:1});
   }
+});
+
+test('a second login of the same owner cannot inherit a pending Creator action before the auth event',async()=>{
+  for(const action of ['load','save','clear'])for(const stage of ['before','during']){
+    const {scope}=sdkSetup();
+    let active=stage==='before'?login(2):login(),reads=0,writes=0;
+    const auth={
+      getSession:async()=>({data:{session:active},error:null}),
+      getUser:async()=>{reads++;active=login(2);return reply(look)},
+    };
+    const request=async()=>{writes++;return Response.json(reply(look).data.user)};
+    const transport=outfitTransport(auth,'https://outfit.invalid','synthetic',request);
+    await assert.rejects(transferOutfit(transport,scope,action,look),/Outfit session changed/);
+    assert.equal(scope.session.aborted,false);
+    assert.equal(reads,stage==='before'?0:1);
+    assert.equal(writes,0);
+  }
+});
+
+test('a late PUT response cannot confirm an action or cause a retry under a newer login',async()=>{
+  const {scope}=sdkSetup();
+  let active=login(),reads=0,writes=0;
+  const auth={
+    getSession:async()=>({data:{session:active},error:null}),
+    getUser:async()=>{reads++;return reply(null)},
+  };
+  const transport=outfitTransport(auth,'https://outfit.invalid','synthetic',async()=>{
+    writes++;
+    active=login(2);
+    return Response.json(reply(look).data.user);
+  });
+  await assert.rejects(transferOutfit(transport,scope,'save',look),/Outfit session changed/);
+  assert.deepEqual({reads,writes},{reads:1,writes:1});
+});
+
+test('token refresh preserves the Creator and permits the next verified action, a new login resets it',async()=>{
+  const {scope,lifetime}=sdkSetup();
+  const creatorKey=sessionSignal=>raceSessionKey({id,sessionSignal});
+  const original=creatorKey(scope.session);
+  const refreshed=login(1,2);
+  assert.notEqual(refreshed.access_token,login().access_token);
+  assert.equal(creatorKey(lifetime.update(refreshed)),original);
+  let verified,headers;
+  const auth={
+    getSession:async()=>({data:{session:refreshed},error:null}),
+    getUser:async token=>{verified=token;return reply(null)},
+  };
+  const transport=outfitTransport(auth,'https://outfit.invalid','synthetic',async(_,init)=>{
+    headers=init.headers;
+    return Response.json(reply(look).data.user);
+  });
+  assert.deepEqual(await transferOutfit(transport,scope,'save',look),look);
+  assert.equal(verified,refreshed.access_token);
+  assert.equal(headers.Authorization,'Bearer '+verified);
+  assert.notEqual(creatorKey(lifetime.update(login(2))),original);
+  assert.equal(scope.session.aborted,true);
 });

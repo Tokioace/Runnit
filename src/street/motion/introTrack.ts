@@ -1,3 +1,4 @@
+import type {TrackAthlete} from './studio/teamStadium';
 import { paint as paintGarment } from './studio/garments.ts';
 import { filmPose, victoryPose, victoryArm, heelRecovery } from './introPose.ts';
 import { choices, hasVisor, initialLook, type Look } from './settings.ts';
@@ -1535,7 +1536,7 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false,opponen
   const joints=new Float32Array(4*42);
   const take=uniform('take'),angles=uniform('twist'),cadence=uniform('cadence');
   const twist=new Float32Array(2*42),phases=new Float32Array(3);
-  const paint=(shot:number,seconds:number,preview?:{leadM:number;rivalElapsed:number;remaining:number;photo:boolean})=>{
+  const paint=(shot:number,seconds:number,preview?:{athlete?:TrackAthlete;distance:number;leadM:number;rivalElapsed:number;remaining:number;photo:boolean})=>{
     // Use the same world scale for the finish stripe and both running lanes.
     const unitsPerMeter=190
     const leadX=preview?preview.leadM*unitsPerMeter:0
@@ -1547,6 +1548,10 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false,opponen
       const laneTime=preview&&i===2?preview.rivalElapsed:t
       phases[i]=pose(joints,twist,i,laneTime,shot,lead);
     }
+    const athlete=preview?.athlete?.step(preview.distance-preview.remaining,preview.distance);
+    const rival=opponent?undefined:preview?.athlete?.step(Math.max(0,preview.distance-preview.remaining+preview.leadM),preview.distance,true);
+    if(athlete)phases[1]=athlete.phase;
+    if(rival)phases[2]=rival.phase;
     gl.uniform2fv(angles,twist);
     gl.uniform3fv(cadence,phases);
     // Continuous crane drop into a shoulder-height pursuit. Ramp the
@@ -1569,8 +1574,10 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false,opponen
     gl.uniform1i(finishCamera,photo?1:0)
     const action=photo?Math.max(0,1-preview.remaining/12):0
     const tilt=action*action*(3-2*action)
+    // Open over the sprinter’s shoulder, then ease into the chase.
+    const pushOff=athlete&&!photo?1-easeBetween(t,.02,.92):0;
     const here:Vector=photo?[875-480*tilt,495+285*tilt,305+565*tilt]:
-      preview?[-930+88*dive,307-94*dive,48+92*Math.sin(t*.66)]:
+      preview?[-930+88*dive+286*pushOff,307-94*dive+319*pushOff,48+92*Math.sin(t*.66)-400*pushOff]:
       walk?[788-132*t,82+56*t,107-199*t]:
       finish?[483+302*descend-119*push,1115-972*descend-26*push,289-237*descend-63*push]:
       [4+dist*Math.sin(theta),69+144*pan+386*crane,dist*Math.cos(theta)];
@@ -1595,14 +1602,15 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false,opponen
     const wide=easeBetween(aspect,.72,1.52);
     // Frame the crest as the camera drops, then follow the winner.
     const lift=finish?easeBetween(t,.38,.58)*(1-easeBetween(t,.61,.855))*66:0;
-    const aim=photo?229:preview?235:walk?196+14*t:finish?101+83*descend+39*push+lift+wide*descend*36:171-39*crane;
+    const aim=photo?229:preview?235-102*pushOff:walk?196+14*t:finish?101+83*descend+39*push+lift+wide*descend*36:171-39*crane;
     const f=unit([(finish?24:44)+center-here[0],aim-here[1],(preview?78:0)-here[2]]);
     const r=unit(cross(f,[0,1,0]));
     const u=cross(r,f);
     const bank=photo?-.089+.11*tilt:preview?.023*Math.sin(t*.66):walk?.036-.06*t:finish?-.17+.195*descend-.055*push:-.11*Math.sin(sweep*Math.PI)+crane*.055;
     const right=add(r,u,bank),up=add(u,r,-bank);
     gl.uniform3fv(eye,here);
-    gl.uniformMatrix3fv(camera,false,[right[0],up[0],f[0],right[1],up[1],f[1],right[2],up[2],f[2]]);
+    const view=[right[0],up[0],f[0],right[1],up[1],f[1],right[2],up[2],f[2]];
+    gl.uniformMatrix3fv(camera,false,view);
     // Reverse the frontal camera's screen axis across the portrait cut,
     // keeping Zak on the left and Zoe on the right without changing lanes.
     // A landscape film cut needs a closer lens on the three lanes.
@@ -1620,8 +1628,14 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false,opponen
     gl.uniform1f(pass,0);
     gl.drawElements(gl.TRIANGLES,6,gl.UNSIGNED_SHORT,roadStart*2);
     gl.clear(gl.DEPTH_BUFFER_BIT);
-    gl.uniform1f(pass,1);
-    gl.drawElements(gl.TRIANGLES,trailStart,gl.UNSIGNED_SHORT,0);
+    const shotView={view,eye:here,focus,aspect};
+    const runners=(reflection:boolean)=>{
+      gl.uniform1f(pass,reflection?1:2);
+      const start=athlete?.draw(shotView,reflection)?opponentStart:0;
+      const end=rival?.draw(shotView,reflection,leadX,172)?opponentStart:trailStart;
+      if(end>start)gl.drawElements(gl.TRIANGLES,end-start,gl.UNSIGNED_SHORT,start*2);
+    };
+    runners(true);
     gl.clear(gl.DEPTH_BUFFER_BIT);
     if(!walk){
       gl.uniform1f(pass,6);
@@ -1630,8 +1644,7 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false,opponen
       const end=finish&&travelled>596&&travelled<1052?roadStart:gateStart;
       gl.drawElements(gl.TRIANGLES,end-railStart,gl.UNSIGNED_SHORT,railStart*2);
     }
-    gl.uniform1f(pass,2);
-    gl.drawElements(gl.TRIANGLES,trailStart,gl.UNSIGNED_SHORT,0);
+    runners(false);
     if(finish||(preview&&preview.remaining<9)){
       gl.uniform1f(pass,5);
       gl.drawElements(gl.TRIANGLES,railStart-ribbonStart,gl.UNSIGNED_SHORT,ribbonStart*2);
@@ -1649,16 +1662,19 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false,opponen
     gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
   };
   // A cutout for the local ghost preview. No per-frame reads or extra clock.
-  const paintGhost=(seconds:number)=>{
+  const paintGhost=(seconds:number,rig?:TrackAthlete,meters=0,total=1)=>{
     const lane=opponent?172:0;
     if(opponent)pose(joints,twist,2,seconds,4,0);
     else pose(joints,twist,1,seconds,3);
     gl.uniform2fv(angles,twist);
-    const here:Vector=[-630,232,lane-158];
-    const f=unit([-here[0],162-here[1],lane-here[2]]);
+    const rival=opponent?undefined:rig?.step(meters,total,true);
+    const pushOff=rival?1-easeBetween(meters,0,2.05):0;
+    const here:Vector=[-630+225*pushOff,232+210*pushOff,lane-158-340*pushOff];
+    const f=unit([-here[0],162-51*pushOff-here[1],lane-here[2]]);
     const right=unit(cross(f,[0,1,0])),up=cross(right,f);
     gl.uniform3fv(eye,here);
-    gl.uniformMatrix3fv(camera,false,[right[0],up[0],f[0],right[1],up[1],f[1],right[2],up[2],f[2]]);
+    const view=[right[0],up[0],f[0],right[1],up[1],f[1],right[2],up[2],f[2]];
+    gl.uniformMatrix3fv(camera,false,view);
     gl.uniform2f(focal,3.04*canvas.height/canvas.width,3.04);
     gl.uniform4fv(bones,joints);
     gl.uniform1f(take,-1);
@@ -1666,6 +1682,9 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false,opponen
     gl.viewport(0,0,canvas.width,canvas.height);
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     gl.uniform1f(pass,2);
+    if(rival?.draw({
+      eye:here,focus:3.04-.6*pushOff,aspect:canvas.width/canvas.height,view
+    },false))return;
     const start=opponent?opponentStart:0;
     const end=opponent?trailStart:opponentStart;
     gl.drawElements(gl.TRIANGLES,end-start,gl.UNSIGNED_SHORT,start*2);

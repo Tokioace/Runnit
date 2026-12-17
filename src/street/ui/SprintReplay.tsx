@@ -4,7 +4,7 @@ import { ReplayStart, nextReplaySpeed, replaySpeed, watchReplay, type ReplayRate
 import { replayLaunch } from '../motion/replayLaunch'
 import { replayComparison } from '../motion/replayComparison'
 import PairLane from './PairLane.tsx'
-import ReplayRunner from '../motion/ReplayRunner'
+import ReplayRunner, {CompactRunner} from '../motion/ReplayRunner'
 import RouteTrace from '../RouteTrace'
 import { atTime, type Progress, type Point } from '../geometry'
 import { formatRaceTime } from '../../lib/runnerHistory'
@@ -76,7 +76,7 @@ function SprintLane({outfit,m,distance,goTo,expanded,follow,ready,model}:{model:
       </div>
       <div className="st-progress" style={{transform:'scaleX('+fraction+')'}}/>
       <div className="st-pacer" data-moving={m>0} style={{transform:'translateX('+camera*100+'%)'}} ref={rig}>
-        {expanded&&<ReplayRunner model={model} canvas={canvas} poseVector={poseVector} look={outfit} ready={ready} m={m} distance={distance}/>}
+        {expanded?<ReplayRunner model={model} canvas={canvas} poseVector={poseVector} look={outfit} ready={ready} m={m} distance={distance}/>:<CompactRunner look={outfit} m={m}/>}
         <Athlete athlete={outfit}/>
       </div>
       {expanded&&<div className="st-cursor" aria-hidden style={{transform:'translateX('+fraction*100+'%)'}}/>}
