@@ -194,6 +194,32 @@ for(const [id,name] of ['zak','zoe'].entries()){
     function shouldClear(shadows){return shadows.slice(1).every(s=>s.opacity<.65)}
   })
 
+  test(name+' rises and settles once between the first push and landing',()=>{
+    const palette=new Float32Array(104)
+    const heights=[]
+    for(let mm=540;mm<=1210;mm+=5){
+      const {center}=teamStride(id,mm/1000,100,palette)
+      heights.push(.89-center)
+      if(mm<=1140&&mm%20===0)for(const shoe of soles){
+        assert.ok(project(shoe,palette,center)>.002,'early contact at '+mm)
+      }
+      if(mm===1170)assert.ok(Math.abs(project(soles[0],palette,center))<.002)
+    }
+    const top=Math.max(...heights)
+    const peak=heights.indexOf(top)
+    assert.ok(top-heights[0]>.015&&top-heights[0]<.035,'first flight lift')
+    assert.ok(540+5*peak>750&&540+5*peak<960,'late or early peak')
+    for(let i=1;i<heights.length;i++){
+      const step=heights[i]-heights[i-1]
+      assert.ok(i<=peak?step>0:step<0,'unexpected flat spot or reversal')
+      // Bound changes in slope against distance, independently of playback rate.
+      if(i>1&&540+5*i>=1080){
+        const previous=heights[i-1]-heights[i-2]
+        assert.ok(Math.abs(step-previous)<.7*.005**2,'sharp landing')
+      }
+    }
+  })
+
   test(name+' extends the knee before toe-off on both first contacts',()=>{
     const palette=new Float32Array(104)
     const leg=id?[[.094,.833,.009],[.105,.438,-.003],[.1224,.077,-.038]]:

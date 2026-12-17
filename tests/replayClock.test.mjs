@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {ReplayStart,replaySpeed,watchReplay} from '../src/street/motion/replayClock.ts'
+import {ReplayStart,nextReplaySpeed,replaySpeed,watchReplay} from '../src/street/motion/replayClock.ts'
 
 function replay(t,{playing=true,time=-780,reduced=false,rate=1,loading=false}={}){
   const media=Object.assign(new EventTarget(),{matches:reduced})
@@ -288,3 +288,17 @@ for(const hz of [60,90,120]){
     assert.equal(r.painted.length,180)
   })
 }
+
+test('manual quarter speed spans the sprint and leaves the route cycle unchanged',t=>{
+  for(const sprint of [true,false]){
+    let pace=1
+    for(const expected of sprint?[2,5,.5,.25,1]:[2,5,.5,1]){
+      pace=nextReplaySpeed(pace,sprint)
+      assert.equal(pace,expected)
+    }
+  }
+  const r=replay(t,{time:1400,rate:nextReplaySpeed(.5,true)})
+  r.advance(2000)
+  assert.equal(r.position.current,1900)
+  r.close()
+})

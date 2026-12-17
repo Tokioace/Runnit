@@ -5,6 +5,16 @@ export function replaySpeed(rate:ReplayRate,stamp:number){
   return rate==='start'?(stamp<firstSteps ? .25 : 1):rate
 }
 
+// Manual quarter speed follows the runner through the whole sprint.
+// Both automatic slow cuts can still be exited in a single tap.
+export function nextReplaySpeed(pace:number,sprint:boolean){
+  if(pace===1)return 2
+  if(pace===2)return 5
+  if(pace===5)return .5
+  if(pace===.5&&sprint)return .25
+  return 1
+}
+
 // Keep a single time origin across the transition, even if a frame
 // straddles the last slow step or arrives late after a stall.
 function advance(initial:number,wallTime:number,rate:ReplayRate){

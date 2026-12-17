@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V344 · Wiederherstellung beim iOS-Testbuild · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V345 · Freies Vierteltempo im Sprint · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V344
+## Aktueller Prüfstand V345
+
+[Erste Flugphase und freies Vierteltempo](street-studio.md#v345--erste-flugphase-und-freies-vierteltempo). [Vorher und nachher mit Höhenverlauf](review/v345-flight.webp). Bei der Sprintwiedergabe ist 0,25× auch direkt über das Tempo erreichbar. 2.375 lokale Tests in 393 Dateien, 46 iOS-Projektprüfungen, zehn paketierte API-Tests im Prozess, TypeScript und beide Web-Builds bestanden. Die Probe wechselt im pausierten Ghost das Tempo und springt mit 0,25× zur Streckenmitte. VoiceOver, Geräteleistung und signierte Freigabe bleiben offen.
+
+### V344
+
+Alle sechs GitHub-Prüfungen für `95fecb29` bestanden. [Offline-Upgrade in Chromium](https://github.com/Tokioace/Runnit/actions/runs/49994538216) einschließlich des erneuten Builds mit den wiederhergestellten Quellen. Die Browserbilder des gespeicherten 100-m-Ghosts bei 0,6 und 49,1 m wurden mit V343 verglichen.
 
 [Quelldateien des iOS-Simulators](street-qa.md#v344--quelldateien-des-ios-simulators). Der lokale Testbuild hat nach der Wiederherstellung für alle vier Quellen dieselben SHA-256-Prüfsummen ergeben. 2.372 lokale Tests in 393 Dateien, 46 iOS-Projektprüfungen, zehn paketierte API-Tests im Prozess, TypeScript und beide Web-Builds bestanden. Geräteprüfung und signierte Freigabe bleiben offen.
 

@@ -257,11 +257,15 @@ export function teamStride(id:0|1,meters:number,total:number,palette:Float32Arra
     return {end,c,sn,y,s,arm,forearm,j};
   }
   const near=action(1,p.near,3),far=action(-1,p.far,8);
-  // Release the first toe before the lead foot lands. Otherwise the
-  // pelvis follows the tucked leg down during the first flight.
-  const flight=mix((id?.82:.84)*ease(.02,.39,meters),path,ease(.9,1.14,meters));
-  const rise=Math.max(-near.y,-far.y,flight);
-  const {support,armPitch}=drive<1?startHands(id,rise):{support:0,armPitch:0};
+  // Keep the arm release tied to the original support height. After
+  // toe-off, join the running arc before touchdown, matching both slope
+  // and curvature at each end of the blend.
+  const supportHeight=(id?.82:.84)*ease(.02,.39,meters);
+  const ground=Math.max(-near.y,-far.y);
+  const t=Math.max(0,Math.min(1,(meters-.54)/.54));
+  const flight=mix(supportHeight,path,t*t*t*(10+t*(6*t-15)));
+  const rise=Math.max(ground,flight);
+  const {support,armPitch}=drive<1?startHands(id,Math.max(ground,supportHeight)):{support:0,armPitch:0};
   const lean=mix(support,(p.tilt-5+launch*36+25*finish)*rad,ease(0,.665,meters));
   const trunk=mul(axis(1,twist),mul(axis(0,lean),axis(2,.037*Math.cos(phase*Math.PI*2)*free)));
   const track=(v:V)=>add(root,rotate(trunk,sub(v,hip)));

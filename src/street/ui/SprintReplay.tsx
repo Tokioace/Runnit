@@ -1,6 +1,6 @@
 import { memo, useSyncExternalStore, useState, useEffect, useRef, useMemo, useLayoutEffect } from 'react'
 import { Flag, Maximize2, X, Pause, Play } from 'lucide-react'
-import { ReplayStart, replaySpeed, watchReplay, type ReplayRate } from '../motion/replayClock'
+import { ReplayStart, nextReplaySpeed, replaySpeed, watchReplay, type ReplayRate } from '../motion/replayClock'
 import { replayLaunch } from '../motion/replayLaunch'
 import ReplayRunner from '../motion/ReplayRunner'
 import RouteTrace from '../RouteTrace'
@@ -82,6 +82,8 @@ function SprintLane({outfit,m,distance,goTo,expanded,follow,ready,model}:{model:
     </div>
   </div>
 }
+
+const tempo=(value:number)=>String(value).replace('.',',')+'×'
 
 export default function SprintReplay({points,distance,ms,userId,path,mode,label='RUNNIT',onGhostClose}:SprintReplayProps){
   // The set animation is a visual lead-in only. Never pass negative
@@ -179,6 +181,8 @@ export default function SprintReplay({points,distance,ms,userId,path,mode,label=
     }
     toggle(!playing)
   }
+  const nextPace=nextReplaySpeed(pace,canExpand)
+  const tempoHint='Aktuell '+tempo(pace)+', nächstes Tempo '+tempo(nextPace)
   const controls=<>
     {onCourse?<RouteTrace path={path} progress={m}/>:<>
       <SprintLane model={model} ready={ready} follow={canExpand&&!expanded} expanded={expanded>0} outfit={outfit} m={m} distance={distance} goTo={jumpDistance}/>
@@ -198,7 +202,8 @@ export default function SprintReplay({points,distance,ms,userId,path,mode,label=
       <input type="range" min={0} max={ms} step={1} aria-label="Zeit im Replay"
         style={{backgroundSize:(elapsed/ms*100)+'% 6px,100% 6px'}}
         aria-valuetext={replayTime(elapsed)+' · '+replayDistance(m)} value={elapsed} onChange={e=>jump(Number(e.target.value))}/>
-      <button aria-label="Wiedergabetempo" onClick={()=>speed(pace===1?2:pace===2?5:pace===5?0.5:1)}>{String(pace).replace('.',',')}×</button>
+      <button aria-label="Wiedergabetempo" aria-description={tempoHint} title={tempoHint}
+        onClick={()=>speed(nextPace)}>{tempo(pace)}</button>
       {expanded>0&&<button className="st-slo" aria-label="Start in Zeitlupe" title="Start und erste 1,5 Sekunden mit Vierteltempo"
         onClick={()=>slowMotion('start')}>Start<small>0,25×</small></button>}
       <button className="st-slo" aria-label="Zielsprint in Zeitlupe" title="Letzte 1,5 Sekunden mit Vierteltempo" onClick={()=>slowMotion('finish')}>

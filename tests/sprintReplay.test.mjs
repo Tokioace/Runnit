@@ -73,6 +73,7 @@ test('the saved account Ghost opens a single full player with start slow motion 
   assert.match(html,/<h2>Ghost-Replay<\/h2>/)
   assert.equal(html.match(/aria-label="Zeit im Replay"/g)?.length,1)
   assert.match(html,/Start in Zeitlupe/)
+  assert.match(html,/aria-description="Aktuell 1×, nächstes Tempo 2×"/)
   assert.match(html,/Illustration · Zwischenwerte interpoliert/)
   assert.match(html,/45–60 m/)
   assert.doesNotMatch(html,/Replay vergrößern|private-owner/)

@@ -399,3 +399,13 @@ Im Rücklauf knickte der Fuß zu weit zum Schienbein ab. Der Schuh folgt jetzt d
 Im separaten Dreiecksvergleich zwischen Ferse und Shorts je 36 Stichproben pro Seite in Beschleunigung und Sprint. Bei Zoe gab es vorher in 34 von 144 Posen Überschneidungen, danach in keiner dieser Posen. Bei Zak blieben alle 144 Proben frei. Die vier neuen automatisierten Modelltests prüfen Winkel und punktuelle Abstände beider Seiten. Sie decken keine beliebigen Kamerawinkel oder Körpermodelle ab.
 
 Die Uhr des vergrößerten Replays toleriert eine Abweichung von einem Viertel des 60-Hz-Intervalls. Bei zehn simulierten Sekunden mit periodisch um ±1 ms versetzten Zeitstempeln stieg die Zahl der Aktualisierungen bei 60 Hz von 564 auf 600. Bei 120 Hz lagen nun gleichmäßig zwei Takte zwischen den Aktualisierungen. Bei 90 Hz wechselten sich ein und zwei Takte ab. Größere Schwankungen können weiterhin zu unregelmäßigen Abständen führen. Die Tests zählen Aufrufe der Wiedergabe, die Bildrate auf dem iPhone bleibt zu messen. Die sportlichen Daten bleiben unverändert.
+
+## V345 · Erste Flugphase und freies Vierteltempo
+
+[Beckenhöhe beider Figuren und Vergleich bei 0,87 m](review/v345-flight.webp). Lokale Darstellung der Replay-Modelle auf vereinfachter Bahn. Die Kurven zeigen die Höhenänderung relativ zum Stand bei 0,54 m. Bisher blieben beide Becken von 0,54 bis 0,90 m auf einer konstanten Höhe, obwohl die Schuhe die Bahn verlassen hatten. Die neue Überblendung führt bis 1,08 m stetig in den normalen Schritt. Die Hände lösen sich weiter nach der ursprünglichen Stützhöhe.
+
+Im Modell liegt der erste Scheitelpunkt für Zak bei 0,886 m und rund 21,4 mm Anhebung, für Zoe bei 0,878 m und 18,5 mm. Die Landung ab 1,14 m blieb im Vergleich mit V344 unverändert. Die beiden neuen Tests prüfen freie Sohlen, einen einzelnen Scheitel, einen sanften Übergang zur Landung und den anschließenden Kontakt. Die unabhängige Gegenprobe hat die Höhe in Schritten von 0,1 mm ausgewertet. Das sind Animationswerte.
+
+Die Tempo-Taste ist jetzt auch zwischen Start und Ziel für Vierteltempo verfügbar. Im Sprint durchläuft sie 1×, 2×, 5×, 0,5×, 0,25× und wieder 1×. Ein Sprung behält manuell gewähltes Vierteltempo bei. Nach dem Zieleinlauf schaltet dieses zurück auf 1×. Die Starttaste bleibt auf die Vorbereitung und die ersten 1,5 Sekunden in Zeitlupe begrenzt. Das Tempo der Routen bleibt unverändert. Die Beschreibung der Taste nennt das aktuelle und das nächste Tempo.
+
+Die Browserprobe prüft im gespeicherten 100-m-Ghost den Zeitstand bei jedem Tempowechsel auf 49,1 m, den Sprung zu 50 m bei Vierteltempo und die Rückkehr zu Normaltempo. Die Aufnahmen zeigen die erste Flugphase bei 0,9 m und den Rücklauf bei 49,1 m. VoiceOver und die Bildrate auf dem Gerät bleiben offen.
