@@ -296,6 +296,41 @@ def validate_compiled_app(web: Path, app: Path, source_config: Path, generated_c
     validate_compiled_config(source_config, generated_config, app / "capacitor.config.json")
     validate_preview_privacy(source_config.parent / PRIVACY_NAME, app / PRIVACY_NAME)
 
+def verify_signed_access(info, ent, profile, team, previous_app_id):
+    """Check the signed export against the independently confirmed 951 App ID."""
+    if not all(isinstance(item, dict) for item in (info, ent, profile)):
+        raise ValueError("Invalid signing metadata")
+    # Older App ID prefixes can differ from the signing team. Never derive
+    # the previous Keychain identity from the candidate's own profile.
+    if not isinstance(previous_app_id, str) or not re.fullmatch(r"[A-Z0-9]{10}\.app\.runnit\.ios", previous_app_id):
+        raise ValueError("Missing or invalid previous App ID")
+    prefix = previous_app_id.split(".", 1)[0]
+    allowed = profile.get("Entitlements")
+    teams = profile.get("TeamIdentifier")
+    if (not isinstance(team, str) or not re.fullmatch(r"[A-Z0-9]{10}", team)
+            or ent.get("com.apple.developer.team-identifier") != team
+            or not isinstance(teams, list) or team not in teams):
+        raise ValueError("Signing team mismatch")
+    if (info.get("CFBundleIdentifier") != "app.runnit.ios"
+            or ent.get("application-identifier") != previous_app_id
+            or not isinstance(allowed, dict) or allowed.get("application-identifier") != previous_app_id
+            or profile.get("ApplicationIdentifierPrefix") != [prefix]):
+        raise ValueError("Signed app or profile differs from previous App ID")
+    if (ent.get("get-task-allow", False) is not False or allowed.get("get-task-allow", False) is not False
+            or profile.get("ProvisionedDevices") or profile.get("ProvisionsAllDevices")):
+        raise ValueError("Expected an App Store distribution profile and signature")
+
+    # The vault uses the default group. Only the profile can use a wildcard.
+    groups = ent.get("keychain-access-groups", [])
+    if groups == []:
+        return
+    if groups != [previous_app_id]:
+        raise ValueError("Unexpected signed Keychain access groups")
+    grants = allowed.get("keychain-access-groups")
+    if (not isinstance(grants, list) or not all(isinstance(group, str) for group in grants)
+            or not (previous_app_id in grants or prefix + ".*" in grants)):
+        raise ValueError("Profile does not authorize the signed Keychain group")
+
 def signed_build_identity(app: Path, expected_build: str):
     """The exported build number must match the exact authorized workflow run."""
     check_build_number(expected_build)

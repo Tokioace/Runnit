@@ -39,6 +39,9 @@ export type DuelResultRow = {
 };
 
 type Status = 'loading' | 'matched' | 'completed' | 'abandoned' | 'unavailable' | 'unexpected';
+// Each uncertain write (including a restored payload) gets a new identity.
+// A read started before that attempt cannot authorize a manual retry.
+export type FinishSubmissionError = string | { unconfirmed: true } | null;
 type Props = {
   supabase: SupabaseClient;
   duelId: string;
@@ -47,7 +50,7 @@ type Props = {
   isDemo: boolean;
   streetRace: boolean;
   audioEnabled: boolean;
-  submissionError: string | null;
+  submissionError: FinishSubmissionError;
   startedAt: number;
   replay?: SprintGhost | null;
   replayIssue?: ReplayIssue | null;
@@ -110,6 +113,10 @@ export default function DuelFinishScreen({
     return () => lifetime.close();
   }, [duelId, userId, referenceReport, rhythmDiagnosticReader]);
   const refreshResults = useRef<() => Promise<void>>(async () => {});
+  const uncertain = typeof submissionError === 'object' ? submissionError : null;
+  const uncertainRef = useRef(uncertain);
+  const [verifiedAttempt, setVerifiedAttempt] = useState<typeof uncertain>(null);
+  useLayoutEffect(() => { uncertainRef.current = uncertain; }, [uncertain]);
   const playedRef = useRef(false);
   const pendingActionRef = useRef<'retry' | 'abort' | null>(null);
 
@@ -125,12 +132,17 @@ export default function DuelFinishScreen({
   }, [status]);
 
   useEffect(() => {
+    if (uncertain && !isDemo) void refreshResults.current();
+  }, [uncertain, isDemo]);
+
+  useEffect(() => {
     if (isDemo) return;
     let active = true;
     let terminalConfirmed = '';
     const evidence = createDuelFinishEvidence(targetDistanceM);
     const recoveryController = new AbortController();
     const request = createFinishRefresh(async () => {
+      const attemptAtReadStart = uncertainRef.current;
       const duelResponse = await withRequestDeadline(signal => supabase.from('duels')
         .select('id, status, host_user_id, challenger_user_id, target_distance_m, start_at')
         .abortSignal(signal).eq('id', duelId).maybeSingle(), 15000, recoveryController.signal);
@@ -225,6 +237,7 @@ export default function DuelFinishScreen({
       // duel itself defines the target at the interpolated finish time.
       setConfirmedTarget(duel.status === 'completed' ? duel.target_distance_m : undefined);
       setRows(resultsResponse.data as DuelResultRow[]);
+      setVerifiedAttempt(attemptAtReadStart);
       setFetchError(null);
     }, () => {
       if (active) setFetchError('Rennstatus konnte nicht geladen werden.');
@@ -283,7 +296,10 @@ export default function DuelFinishScreen({
   // Only the validated two-row snapshot can award a podium. Keep the
   // preview receipt and its test-service calls entirely separate.
   const regular = streetRace && !isDemo && !streetFinish;
+  const verifySave = !!uncertain && !ownTimeConfirmed && !completed && !terminalWithoutResult;
+  const mayRetry = !uncertain || verifiedAttempt === uncertain;
   const awaitingResult = regular && ownTimeConfirmed;
+  const showStatus = awaitingResult || verifySave;
   // A results read can already contain both times while the preceding
   // duel read still says matched. Never offer cancellation in this gap.
   const awaitingVerdict = awaitingResult && other !== undefined;
@@ -305,7 +321,7 @@ export default function DuelFinishScreen({
     returnFocus.current = false;
   }, [awaitingVerdict, checking]);
   const checkStatus = async () => {
-    if (checking || !awaitingResult || pendingActionRef.current !== null) return;
+    if (checking || !showStatus || pendingActionRef.current !== null) return;
     setChecking(true);
     try { await refreshResults.current(); }
     finally { setChecking(false); }
@@ -339,7 +355,7 @@ export default function DuelFinishScreen({
   };
   const retrySubmission = async () => {
     if (retryBusy || completed || terminalWithoutResult || ownTimeConfirmed) return;
-    if (status !== 'matched' || fetchError || resultDataError) return;
+    if (status !== 'matched' || fetchError || resultDataError || !mayRetry || checking) return;
     if (pendingActionRef.current !== null) return;
     pendingActionRef.current = 'retry';
     setRetryBusy(true);
@@ -375,7 +391,7 @@ export default function DuelFinishScreen({
 
   return (
     <div className="race-arcade-screen race-arcade-finish"
-      data-awaiting={awaitingResult ? (awaitingVerdict ? 'verdict' : 'opponent') : undefined}
+      data-awaiting={verifySave ? 'save' : awaitingResult ? (awaitingVerdict ? 'verdict' : 'opponent') : undefined}
       data-verdict={regular ? outcome : undefined}
       data-podium={podium || (pair ? true : undefined)} data-waiting={showFinishStage || undefined} role="dialog" aria-modal="true" aria-labelledby="duel-finish-title">
       <div className="race-arcade-light race-arcade-light-a" aria-hidden="true" />
@@ -448,7 +464,7 @@ export default function DuelFinishScreen({
             </div>
             <div className="race-arcade-result-vs">VS</div>
             <div className={'race-arcade-result-runner ' + (outcome === 'lost' ? 'winner' : '')}>
-              <span>{awaitingResult && readFailure && !other ? 'GEGNER' :
+              <span>{(verifySave || (awaitingResult && readFailure)) && !other ? 'GEGNER' :
                 <>GEGNER · {regular && !other ? 'OFFEN' : displayRunnerName(other?.username)}</>}</span>
               <strong>{pendingTimes?.rival ?? (regular ? displayTime(other?.time_ms).replace('.', ',') : displayTime(other?.time_ms))}</strong>
               <small>{outcome === 'lost' ? '1. PLATZ' : outcome === 'tie' ? 'GLEICHSTAND' : 'GEGNERZEIT'}</small>
@@ -456,9 +472,13 @@ export default function DuelFinishScreen({
           </div>
         )}
 
-        {awaitingResult && (
+        {showStatus && (
           <div className="duel-status">
-            {readFailure ? <p role="alert">
+            {verifySave ? <p role="status">
+              Speicherung noch nicht bestätigt.{' '}
+              {fetchError ? 'Abruf fehlgeschlagen. Wir prüfen erneut.' :
+                mayRetry ? 'Deine Zeit fehlt beim letzten Abruf.' : 'Wir prüfen deine Zeit automatisch.'}
+            </p> : readFailure ? <p role="alert">
               Letzter bestätigter Stand. {readFailure.message}{' '}
               {readFailure.repeated ? 'Tippe auf „Status prüfen“.' : 'Wir prüfen automatisch erneut.'}
             </p> : <p role="status">
@@ -470,7 +490,7 @@ export default function DuelFinishScreen({
             </button>
           </div>
         )}
-        {!awaitingResult && !waiting && !completed && !terminalWithoutResult && (
+        {!showStatus && !waiting && !completed && !terminalWithoutResult && (
           <p className="race-arcade-finish-note" role="status">
             {status === 'matched'
               ? mine ? 'DEINE ZEIT GESPEICHERT. WIR WARTEN AUF DEN ZIELLAUF DEINES GEGNERS.'
@@ -485,14 +505,14 @@ export default function DuelFinishScreen({
             {traceAtRisk ? 'Warte auf die Bestätigung deiner Laufspur.' : 'Du kannst zur Karte zurückkehren, ohne das Rennen abzubrechen.'}
           </p>
         )}
-        {!awaitingResult && (fetchError || resultDataError) && <p className="race-arcade-error" role="alert">
+        {!showStatus && (fetchError || resultDataError) && <p className="race-arcade-error" role="alert">
           {fetchError || resultDataError}{fetchError && status !== 'unavailable' && ' Die Anzeige versucht es erneut.'}
         </p>}
         {submissionError && !completed && !terminalWithoutResult && !ownTimeConfirmed &&
-          status === 'matched' && !fetchError && !resultDataError && (
+          status === 'matched' && !fetchError && !resultDataError && mayRetry && (
           <div className="race-arcade-result-retry">
-            <p className="race-arcade-error" role="alert">{submissionError}</p>
-            <button type="button" onClick={() => { void retrySubmission(); }} disabled={retryBusy || abortBusy}
+            {typeof submissionError === 'string' && <p className="race-arcade-error" role="alert">{submissionError}</p>}
+            <button type="button" onClick={() => { void retrySubmission(); }} disabled={retryBusy || abortBusy || checking}
               className="race-arcade-danger-link">
               {retryBusy ? 'ERNEUTER VERSUCH …' : 'ZIELZEIT ERNEUT SPEICHERN'}
             </button>

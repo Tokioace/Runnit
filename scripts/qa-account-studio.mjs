@@ -200,6 +200,27 @@ try {
       assert.ok(await rail.evaluate(el=>scrollY===0&&el.scrollTop===0))
     }
   }
+  async function checkPlatform(scene,width){
+    const stage=page.locator('.kit-studio')
+    const placement=await stage.evaluate(el=>{
+      const style=getComputedStyle(el)
+      const room=el.getBoundingClientRect()
+      // The second layer is locker.webp. Its illuminated surface spans
+      // 80–88% of the artwork, independent of the canvas's aspect ratio.
+      const layer=style.backgroundSize.split(',')[1].trim().split(/\s+/)
+      const height=room.height*parseFloat(layer[1])/100
+      const inset=(room.height-height)*parseFloat(style.backgroundPositionY.split(',')[1])/100
+      const podium=room.top+inset+height*.84
+      const shadow=el.querySelector('.kit-preview[data-frame="body"] .kit-shadow').getBoundingClientRect()
+      const tabs=el.querySelector('.kit-tabs button').getBoundingClientRect()
+      const model=el.querySelector('.kit-preview canvas[data-team]')
+      return {team:model.dataset.team,podium,sole:shadow.top+shadow.height/2,
+        clear:shadow.height>0&&shadow.bottom<=tabs.top&&podium<tabs.top}
+    })
+    assert.equal(placement.team,scene==='creator'?'Zak':'Zoe')
+    assert.ok(placement.clear&&Math.abs(placement.sole-placement.podium)<=8,
+      scene+' platform at '+width+' '+JSON.stringify(placement))
+  }
   async function capture(scene){
     const creator=scene.startsWith('creator')
     const sizes=[[390,844],[320,568]]
@@ -221,7 +242,10 @@ try {
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),scene+' overflow at '+width)
       const suffix=height===504?'compact':width
       await page.screenshot({path:resolve(output,scene+'-'+suffix+'.png'),animations:'disabled',timeout:20000})
-      if(creator&&(height===568||height===844))await checkAccentRail(scene,width)
+      if(creator&&(height===568||height===844)){
+        await checkPlatform(scene,width)
+        await checkAccentRail(scene,width)
+      }
       if(scene==='settings'){
         // Check the initial 390px view. On the short phone use only normal
         // page scrolling, after capturing the same initial state.

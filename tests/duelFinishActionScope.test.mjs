@@ -103,7 +103,7 @@ test('timed-out finish preserves the exact payload, requests recovery and permit
   assert.equal(submitting.current,null);
   assert.equal(calls.length,1);
   assert.deepEqual(recoveries,retire?[]:['race']);
-  assert.deepEqual(errors,retire?[]:['Netzwerkfehler. Bitte Zielzeit erneut speichern.']);
+  assert.deepEqual(errors,retire?[]:[{unconfirmed:true}]);
   assert.equal(latest.current,retire?null:payload);
   const unlock=gate.tryAcquire('race');assert.ok(unlock);unlock();
   release({data:{id:'late'},error:null});

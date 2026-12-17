@@ -86,7 +86,9 @@ test('concurrent result submissions lock the duel, are idempotent and complete o
 test('failed finish submission has an explicit retry and does not score an unverified leaderboard win', () => {
   const map = read('src/screens/MapScreen.tsx');
   const finish = read('src/components/race/DuelFinishScreen.tsx');
-  assert.match(map, /setFinishSubmissionError\('Zielzeit nicht gespeichert\. Bitte erneut versuchen\.'/);
+  assert.doesNotMatch(map, /Zielzeit nicht gespeichert/);
+  assert.match(map, /setFinishSubmissionError\(\{ unconfirmed: true \}\)/);
+  assert.match(finish, /verifiedAttempt === uncertain/);
   const retry = map.slice(map.indexOf('const retryFinishedTime ='), map.indexOf('const confirmAbortMatchedDuel ='));
   assert.match(retry, /const retryFinishedTime = async \(duelId: string\) =>/);
   assert.match(retry, /if \(payload\?\.duelId === duelId\) await sendFinishedTime\(payload\);/);

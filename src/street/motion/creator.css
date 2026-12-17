@@ -1,5 +1,4 @@
-/* One continuous scene. The figure's sole line coincides with the room's
-   platform at 85% of the viewport, independent of the canvas aspect ratio. */
+/* The turntable is painted at 84% of the locker image's height. */
 .aero-page.run-atelier {
   --studio-rim:inset 0 1px 1px #efffff, inset 0 0 0 1px #8ae5ff87,
     inset 0 4px 8px #9edeff44,inset 0 -3px 6px #19caff47,0 3px 9px #00164088;
@@ -20,9 +19,11 @@
   --studio-start:calc(.5rem + 1.32 * var(--studio-title) + 3px + 46px + 8px);
   min-height:max(465px,29rem);
   height:min(850px,calc(100svh - env(safe-area-inset-top,0px) - var(--aero-bottom) - var(--studio-footer,5.4rem)));
+  --room-height:100%;
   background:
-    linear-gradient(#001435bd,#09356f42 11%,transparent 22%,transparent 82%,#02285988 91%,#021b3e),
-    url('/street/locker.webp') center / 100% 100% no-repeat,
+    linear-gradient(#001435bd,#09356f42 11%,transparent 22%,transparent calc(var(--room-height)*.82),
+      #02285988 calc(var(--room-height)*.91),#021b3e var(--room-height)),
+    url('/street/locker.webp') center top / 100% var(--room-height) no-repeat,
     url('/street/blocks.webp') center / cover no-repeat;
 }
 .run-atelier header {
@@ -451,6 +452,15 @@
   .run-atelier .kit-tabs button {padding-inline:6px}
   .run-atelier .kit-preview:where([data-frame="body"]) {bottom:max(13.7%,59px)}
   .run-atelier .kit-studio:has(.kit-tabs button) .kit-preview[data-frame="body"] {bottom:26%}
+}
+/* The stacked colour tabs lift the full-body preview. Move the painted
+   turntable with the shoes, leaving the controls and close-ups in place. */
+@media (orientation:portrait) and (max-height:833px) {
+  .run-atelier .kit-studio:has(.kit-tabs button):has(.kit-preview[data-frame="body"]) {
+    --room-height:96%;
+    @media (max-height:745px) {--room-height:91%}
+    @media (max-height:590px) {--room-height:85.5%}
+  }
 }
 /* Six 44px colours fit between zoom and rotation at 320 × 568.
    Keep both rails scrollable when the available height shrinks. */

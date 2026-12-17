@@ -870,6 +870,11 @@ async function exerciseDuels(browser,root,output) {
       const user={id:actor,user_metadata:{display_name:names[actor]},app_metadata:{provider:'email'},aud:'authenticated'}
       const reads=[]
       const recovery=new Set()
+      // The first result snapshot predates the 502 on the host's write.
+      // A fresh successful read is available only on the manual status check.
+      const beforeCommit=paired60&&actor===host?Promise.withResolvers():null
+      const failRead=beforeCommit?Promise.withResolvers():null
+      const confirmTime=beforeCommit?Promise.withResolvers():null
       // The regular 60 m host can still choose Ready. A denied GPS
       // permission in the separate 50 m case must still block that action.
       const checkClock=actor===host && (paired60 || distance===50)
@@ -1081,6 +1086,20 @@ async function exerciseDuels(browser,root,output) {
               return route.fulfill({json:Date.now()})
             }
             if (path==='/rest/v1/rpc/get_duel_results' && req.postDataJSON().p_duel_id===duel.id) {
+              if(beforeCommit&&!recovery.has('receipt')){
+                if(!results.has(actor)){
+                  await route.fulfill({json:[]})
+                  beforeCommit.resolve()
+                  return
+                }
+                if(!await page.evaluate(()=>window.qaCheckDuel===true)){
+                  // Inspect the stale empty snapshot before a fetch error can
+                  // mask a retry button that should never have been offered.
+                  await failRead.promise
+                  return route.fulfill({status:502,json:{message:'gateway'}})
+                }
+                await confirmTime.promise
+              }
               if(resultsOffline)return route.fulfill({status:502,json:{message:'gateway'}})
               if(finalRead&&actor===host&&results.size===2)await finalRead.promise
               if (paired && results.size===1 && results.has(actor)) recovery.add('receipt')
@@ -1106,6 +1125,7 @@ async function exerciseDuels(browser,root,output) {
                 // recovered the pending time through the normal status reads.
                 if(hiddenStatus && actor===peer)await hiddenStatus.promise
                 if(waitingReplay && actor===peer)await waitingReplay.promise
+                if(beforeCommit)await beforeCommit.promise
                 results.set(actor,{user_id:actor,username:names[actor],time_ms,distance_m})
                 if (results.size===2) duel.status='completed'
                 // Simulate a lost response after committing the first time.
@@ -1168,6 +1188,30 @@ async function exerciseDuels(browser,root,output) {
             await finish.waitFor({timeout:30000})
             let checkReplay
             if (actor===host) {
+              if(beforeCommit){
+                const check=finish.getByRole('button',{name:'Status prüfen',exact:true})
+                await finish.getByText(/Speicherung noch nicht bestätigt/i).first().waitFor()
+                await check.waitFor()
+                assert.ok(await check.isEnabled()&&results.has(actor))
+                assert.equal(await finish.getAttribute('data-verdict'),'pending')
+                assert.doesNotMatch(await finish.innerText(),/Zielzeit nicht gespeichert|Deine Zeit ist gespeichert/i)
+                const retry=finish.getByRole('button',{name:/Zielzeit erneut speichern/i})
+                assert.equal(await retry.count(),0)
+                assert.doesNotMatch(await finish.innerText(),/Abruf fehlgeschlagen/i)
+                failRead.resolve()
+                await finish.getByText(/Abruf fehlgeschlagen/i).waitFor()
+                assert.equal(await retry.count(),0)
+                await capture('save-unknown')
+                await check.evaluate(el=>el.addEventListener('click',()=>{window.qaCheckDuel=true},{capture:true,once:true}))
+                await Promise.all([
+                  page.waitForRequest('https://runnit-preview.invalid/rest/v1/rpc/get_duel_results'),
+                  check.click()
+                ])
+                await finish.locator('button[aria-busy=true]').filter({hasText:/Prüfe Status/i}).waitFor()
+                assert.equal(await retry.count(),0)
+                assert.deepEqual(mutations,['/rest/v1/rpc/ready_for_duel','/rest/v1/rpc/submit_duel_result'])
+                confirmTime.resolve()
+              }
               await finish.getByText('Deine Zeit ist gespeichert',{exact:true}).waitFor()
               assert.equal(await finish.getAttribute('data-verdict'),'pending')
               assert.equal(await finish.locator('.race-arcade-result-runner.winner').count(),0)
@@ -1396,6 +1440,9 @@ async function exerciseDuels(browser,root,output) {
         assert.deepEqual(failures,[])
         console.log(distance,'ok')
       } catch (error) {
+        beforeCommit?.resolve()
+        failRead?.resolve()
+        confirmTime?.resolve()
         hiddenStatus?.resolve()
         waitingReplay?.resolve()
         finalRead?.resolve()

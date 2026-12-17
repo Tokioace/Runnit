@@ -520,3 +520,23 @@ test('offline account screenshots have a separate download and keep the original
  assert.ok(account.includes('path: '+folder+'account-*.png'));
  assert.equal(diagnostics.match(/retention-days: 7/g)?.length,2);
 });
+
+test('upload requires an independent 951 identity before macOS and checks the signed IPA before altool',()=>{
+ const flow=read('.github/workflows/ios-preview.yml');
+ const prepare=flow.split('  prepare:')[1].split('  simulator:')[0];
+ const archive=flow.split('  testflight_archive:')[1];
+ const binding='PREVIOUS_APP_ID: ${{ vars.RUNNIT_SIGNED_IDENTIFIER_951 }}';
+ assert.ok(prepare.includes(binding)&&archive.includes(binding));
+ assert.match(prepare,/if: github.event_name == 'workflow_dispatch' && inputs.upload_testflight\s+env:\s+PREVIOUS_APP_ID:/);
+ assert.ok(prepare.indexOf(binding)<prepare.indexOf('run: npm ci'));
+ assert.match(archive,/if not previous and os.environ\["UPLOAD_TESTFLIGHT"\] == "false":\s+print\([^\n]+\)\s+previous = ent.get\("application-identifier"\)/);
+ const order=['codesign --verify','security cms -D','previous = os.environ["PREVIOUS_APP_ID"]',
+  'runpy.run_path("verify-ios-project.py")["verify_signed_access"]',
+  'verify_access(info, ent, profile, team, previous)','--verify-signed-app','xcrun altool --upload-app'];
+ let last=-1;
+ for(const step of order){
+  const next=archive.indexOf(step);
+  assert.ok(next>last,step);
+  last=next;
+ }
+});

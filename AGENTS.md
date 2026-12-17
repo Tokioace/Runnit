@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V381
+Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V382
 
 ## Jetzt einsteigen
 
@@ -18,6 +18,7 @@ Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritt
 
 - Vorrang seit 17.12. hat die externe Beta. Die Überarbeitung der Hände ist beendet. Creator und Replay parallel zur Integration weiterentwickeln. Die bisherige interne TestFlight-Diagnose ist keine externe Freigabe.
 - Eine eigene Art Direction prüft den vollständigen Ablauf mit der Referenzmatrix und realen Renderings, schlägt konkrete Verbesserungen vor und setzt die ausgewählten Entwürfe um. Regelmäßig die Übersicht aktualisieren und kleine Bildschirme, Fehlerzustände und Zwischenansichten einschließen.
+- V382 [Unbestätigte 1v1-Zeit](docs/street-qa.md#v382--1v1-nach-unterbrochener-bestätigung), [Creator-Standfläche](docs/street-qa.md#v382--standfläche-im-runner-creator) und [Keychain beim Update](docs/ios-native-preview.md#v382--keychain-zugriff-beim-update-von-951). Vor Upload die vollständige historische App-ID und Standardgruppe unabhängig belegen. V381 hat sechs grüne Workflows, [Doppeltipp im Browser](docs/review/v381-speicherstatus.webp) bestätigt, 1.1 (1163) nur vorbereitet.
 - V381 [Speicherstatus nach dem Sprint](docs/street-qa.md#v381--speicherstatus-nach-dem-sprint). Bei fehlender Bestätigung genau denselben Lauf aus demselben Konto zurücklesen. Auch nach Doppeltipp keinen zweiten Schreibversuch auslösen. V380 hat alle sechs Workflows bestanden, inklusive isolierter Wiederherstellungsprobe. 1.1 (1162) war eine Projektprüfung ohne Upload.
 - V380 [1v1 bei Verbindungsfehlern](docs/street-qa.md#v380--verbindung-nach-dem-zieleinlauf), [Wiederherstellung](docs/fresh-database-rehearsal.md#v380--restoring-the-synthetic-951-account-history) nur im isolierten CI-Container und [Mehrfachzählung](docs/duel-two-device-recovery-matrix.md#v380--mehrfach-verwendete-berichte). V379 hatte sechs grüne Prüfungen, iOS 1.1 (1161) nur vorbereitet. Kein Ersatz für gehostete Wiederherstellung oder Gerätemessungen.
 - V379 [Profil auf kurzen Bildschirmen](docs/street-qa.md#v379--profil-auf-kurzen-bildschirmen). Beide Darstellungen mit zwei letzten Rennen bei 320 × 568 vor dem Scrollen prüfen. V378 hat alle sechs Prüfungen bestanden, CodeQL 134 ist geschlossen.

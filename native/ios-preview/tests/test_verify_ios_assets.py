@@ -157,6 +157,87 @@ class BundledAssetsTest(unittest.TestCase):
             self.verify()
 
 
+class SignedAccessTest(unittest.TestCase):
+    def setUp(self):
+        self.team = "TEAM000001"
+        self.prefix = "OLDID00001"
+        self.app_id = self.prefix + ".app.runnit.ios"
+        self.info = {"CFBundleIdentifier": "app.runnit.ios"}
+        self.ent = {"application-identifier": self.app_id, "com.apple.developer.team-identifier": self.team}
+        self.allowed = {"application-identifier": self.app_id}
+        self.profile = {"TeamIdentifier": [self.team], "ApplicationIdentifierPrefix": [self.prefix],
+                        "Entitlements": self.allowed}
+
+    def verify(self, **changes):
+        args = dict(info=self.info, ent=self.ent, profile=self.profile, team=self.team, previous_app_id=self.app_id)
+        verifier.verify_signed_access(**{**args, **changes})
+
+    def reject(self, **changes):
+        with self.assertRaises(ValueError) as failure:
+            self.verify(**changes)
+        for value in (self.prefix, self.team):
+            self.assertNotIn(value, str(failure.exception))
+
+    def test_implicit_default_group_and_distinct_historical_prefix(self):
+        self.verify()
+        self.ent["keychain-access-groups"] = []
+        self.verify()
+
+    def test_explicit_default_group_requires_profile_permission(self):
+        self.ent["keychain-access-groups"] = [self.app_id]
+        self.reject()
+        for grant in ([self.app_id], [self.prefix + ".*", "com.apple.token"]):
+            self.allowed["keychain-access-groups"] = grant
+            self.verify()
+        for grant in ([], self.app_id, ["*"], [self.team + ".*"], [self.prefix + ".app.*"], [self.app_id, 1]):
+            self.allowed["keychain-access-groups"] = grant
+            self.reject()
+
+    def test_profile_wildcard_does_not_authorize_an_extra_signed_group(self):
+        self.allowed["keychain-access-groups"] = [self.prefix + ".*"]
+        other = self.prefix + ".other"
+        for groups in (None, self.app_id, [other], [self.prefix + ".*"], [self.app_id, other],
+                       [other, self.app_id], [self.app_id, self.app_id]):
+            self.ent["keychain-access-groups"] = groups
+            self.reject()
+
+    def test_matching_new_signature_and_profile_cannot_replace_previous_app_id(self):
+        changed = self.team + ".app.runnit.ios"
+        self.ent["application-identifier"] = self.allowed["application-identifier"] = changed
+        self.profile["ApplicationIdentifierPrefix"] = [self.team]
+        self.reject()
+        self.verify(previous_app_id=changed)
+
+    def test_missing_or_malformed_previous_app_id_fails_even_if_repeated(self):
+        for candidate in (None, "", self.app_id.lower(), self.app_id + "\n", self.app_id[1:],
+                          "A" + self.app_id, self.app_id.replace(".app.", ".other.")):
+            self.ent["application-identifier"] = self.allowed["application-identifier"] = candidate
+            self.profile["ApplicationIdentifierPrefix"] = [candidate.split(".")[0] if candidate else ""]
+            self.reject(previous_app_id=candidate)
+
+    def test_bundle_team_profile_and_app_id_checks(self):
+        self.reject(info={"CFBundleIdentifier": "app.other.ios"})
+        self.reject(team="")
+        for field in ("application-identifier", "com.apple.developer.team-identifier"):
+            self.reject(ent={**self.ent, field: "other"})
+        for key, bad in (("TeamIdentifier", [self.prefix]), ("TeamIdentifier", self.team),
+                         ("ApplicationIdentifierPrefix", [self.team]), ("ApplicationIdentifierPrefix", self.prefix),
+                         ("ApplicationIdentifierPrefix", [self.prefix, self.team]), ("Entitlements", {}),
+                         ("Entitlements", {"application-identifier": self.prefix + ".*"})):
+            self.reject(profile={**self.profile, key: bad})
+        for key in ("info", "ent", "profile"):
+            self.reject(**{key: None})
+
+    def test_development_ad_hoc_and_enterprise_exports_rejected(self):
+        self.ent["get-task-allow"] = self.allowed["get-task-allow"] = False
+        self.verify()
+        for bad in (True, 0, "false"):
+            self.reject(ent={**self.ent, "get-task-allow": bad})
+            self.reject(profile={**self.profile, "Entitlements": {**self.allowed, "get-task-allow": bad}})
+        self.reject(profile={**self.profile, "ProvisionedDevices": ["test-device"]})
+        self.reject(profile={**self.profile, "ProvisionsAllDevices": True})
+
+
 class CompiledAppTest(unittest.TestCase):
     def setUp(self):
         env = patch.dict(verifier.os.environ, {}, clear=True)

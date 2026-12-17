@@ -61,7 +61,7 @@ import { canHostAt, HOST_PLACEMENT_RADIUS_METERS, mapDistanceMeters, validMapPoi
 import type { HotspotTestCity } from '../lib/mapHotspotSignals';
 import ReadyLobby from '../components/race/ReadyLobby';
 import RaceCountdown, { ARCADE_COUNTDOWN_SECONDS } from '../components/race/RaceCountdown';
-import DuelFinishScreen from '../components/race/DuelFinishScreen';
+import DuelFinishScreen, { type FinishSubmissionError } from '../components/race/DuelFinishScreen';
 import { unlockRaceAudio, setRaceAudioMuted } from '../lib/arcadeRaceAudio';
 
 // Types
@@ -1086,7 +1086,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
   }, [authUser?.id, locate, suspendLocation]);
 
   const [discoveryRefreshTick, setDiscoveryRefreshTick] = useState(0);
-  const [finishSubmissionError, setFinishSubmissionError] = useState<string | null>(null);
+  const [finishSubmissionError, setFinishSubmissionError] = useState<FinishSubmissionError>(null);
   const latestFinishPayloadRef = useRef<PendingFinish | null>(null);
   const finishSubmittingRef = useRef<PendingFinish | null>(null);
   const duelWriteGate = useRef(createDuelWriteGate());
@@ -1389,7 +1389,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
         matchStartHandledRef.current = key;
         setMatchedDuel(null);
         setMatchOverlay(null);
-        setFinishSubmissionError('Zielzeit lokal wiederhergestellt. Falls sie noch fehlt, erneut speichern.');
+        setFinishSubmissionError({ unconfirmed: true });
         setRace({ status: 'finished', duelId: row.id, startedAt: pending.startedAt,
           endedAt: pending.startedAt + pending.timeMs, targetDistanceM });
         return;
@@ -2445,7 +2445,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
         if (error.code === '23514') {
           setFinishSubmissionError('Der Server hat die Messung nicht akzeptiert. Bitte Rennstatus prüfen.');
         } else {
-          setFinishSubmissionError('Zielzeit nicht gespeichert. Bitte erneut versuchen.');
+          setFinishSubmissionError({ unconfirmed: true });
         }
         return;
       }
@@ -2453,7 +2453,8 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
       // abandoned. A lost response/reload can safely retry the same payload.
       setFinishSubmissionError(null);
     } catch {
-      if (stillCurrent()) setFinishSubmissionError('Netzwerkfehler. Bitte Zielzeit erneut speichern.');
+      if (stillCurrent()) setFinishSubmissionError(writeAttempted
+        ? { unconfirmed: true } : 'Netzwerkfehler. Bitte Zielzeit erneut speichern.');
       if (writeAttempted && stillCurrent()) requestMatchRecoveryRef.current?.();
     } finally {
       if (finishSubmittingRef.current === payload) finishSubmittingRef.current = null;

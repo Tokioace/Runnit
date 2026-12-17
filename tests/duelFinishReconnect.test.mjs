@@ -42,7 +42,7 @@ test('finish retry and abort synchronously exclude one another before either asy
  assert.match(abort,/if \(awaitingVerdict \|\| checking\) return;/);
  assert.match(abort,/if \(pendingActionRef.current !== null\) return;\s*pendingActionRef.current = 'abort';\s*setAbortBusy\(true\);/);
  assert.match(abort,/catch \{\s*pendingActionRef.current = null;\s*setAbortError/);
- assert.match(source,/void retrySubmission\(\); \}\} disabled=\{retryBusy \|\| abortBusy\}/);
+ assert.match(source,/void retrySubmission\(\); \}\} disabled=\{retryBusy \|\| abortBusy \|\| checking\}/);
  assert.match(source,/disabled=\{abortBusy \|\| retryBusy \|\| checking\} onClick=\{\(\) => \{ void abort\(\); \}\}/);
  assert.match(source,/disabled=\{retryBusy \|\| abortBusy \|\| checking\} onClick=\{\(\) => setConfirmAbort\(true\)\}/);
 });

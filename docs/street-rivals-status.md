@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V381 · Speicherstatus nach dem Sprint · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V382 · Zielzeit im Duell, Creator und Keychain · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V381
+## Aktueller Prüfstand V382
+
+[1v1](street-qa.md#v382--1v1-nach-unterbrochener-bestätigung) unterscheidet einen verlorenen Speichernachweis von einer abgelehnten Messung. [Creator](street-qa.md#v382--standfläche-im-runner-creator) richtet das Podest auf kurzen Displays aus. Der [Signaturvergleich](ios-native-preview.md#v382--keychain-zugriff-beim-update-von-951) prüft vor einem Upload die historische Identität. Der unabhängige Beleg aus 951 steht aus. Lokal bestanden 2.542 Tests in 403 Dateien, TypeScript, beide Builds, 60 iOS-Projektprüfungen, 40 Python-Tests und zehn API-Tests im Prozess.
+
+[V381](https://github.com/Tokioace/Runnit/commit/253857e2b5fcd7e5c180767ef27e94053332db15) bestand alle sechs Workflows. [Speicherstatus vor und nach dem Doppeltipp](review/v381-speicherstatus.webp). 1.1 (1163) wurde ohne Signatur und Upload vorbereitet.
+
+### V381
 
 [Speicherstatus nach dem Sprint](street-qa.md#v381--speicherstatus-nach-dem-sprint). Bei einer unterbrochenen Bestätigung kann der Läufer seinen gespeicherten Lauf gezielt prüfen. Ein passender Eintrag bestätigt Distanz und Zeit. Lokal bestanden 2.540 Tests in 403 Dateien, TypeScript, beide Builds, 53 iOS-Projektprüfungen, 40 Python-Tests und zehn API-Tests im Prozess. [V380](https://github.com/Tokioace/Runnit/commit/d0696462ecff3ae26999199010ee6b812b63aa02) bestand alle sechs Workflows. 1.1 (1162) wurde ohne Signatur und Upload vorbereitet. Der Datenbanktest nutzte synthetische Konten im isolierten Container. Der Nachweis einer Wiederherstellung auf dem Zielsystem steht aus.
 
