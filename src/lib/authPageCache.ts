@@ -6,7 +6,9 @@ import { flushSync } from 'react-dom';
 export function watchAuthPageCache(retire: () => void, restore: () => void) {
   const cover = document.createElement('style');
   cover.textContent = `
-    #root, #root dialog[open], #root [popover] { opacity:0!important; transition:none!important }
+    #root, body > :not(.runnit-session-check), dialog[open]:not(.runnit-session-check), [popover] {
+      opacity:0!important; transition:none!important
+    }
     .runnit-session-check::backdrop { background:#03142d }
   `;
   const status = document.createElement('dialog');
@@ -60,6 +62,7 @@ export function watchAuthPageCache(retire: () => void, restore: () => void) {
   window.addEventListener('pagehide', hide, capture);
   window.addEventListener('pageshow', show, capture);
   return {
+    checking: () => status.open && !away,
     commit(update: () => void) {
       if (!cover.isConnected || away) return update();
       // A batched setUser alone could uncover the previous account for

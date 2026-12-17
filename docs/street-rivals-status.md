@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V413 · Privates Profil nach der Rückkehr zur App · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V414 · Zeitabgleich und Kontoschutz · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V413
+## Aktueller Prüfstand V414
+
+Die [Start- und Sitzungsprüfung](street-qa.md#v414) ergänzt die Rückkehr aus dem Seiten-Cache. [V413](https://github.com/Tokioace/Runnit/commit/3430af7627f7ae85450256cd64c1387cdee7db31) bestand 2.667 lokale Tests, 71 iOS-Projektprüfungen, 52 Python-Tests und zehn paketierte API-Tests. Der Browserlauf scheiterte beim Zeitabgleich. [iOS 1.1 (1194)](https://github.com/Tokioace/Runnit/actions/runs/50183818790) wurde nur vorbereitet.
+
+## V413
 
 Die [erneute Sitzungsprüfung](street-qa.md#v413) schützt gespeicherte Profilbilder und Zeiten, wenn eine Seite im Cache die Abmeldung verpasst. Laufende Prüfungen aus der vorherigen Ansicht dürfen die Identität nicht wiederherstellen. Das GPS-Labor bezieht seine Gehkalibrierung direkt aus der zentralen Sitzung und verwirft den lokalen Bericht beim Kontowechsel.
 

@@ -17,8 +17,8 @@ const snapshot = () => revision;
 // Only a capture of this exact outfit may represent the user.
 // No image or identifying data is sent to another account.
 export type Frame = 'head' | 'portrait' | 'body' | 'top' | 'legs' | 'shoes';
-type Props = Identity & { imageOnly?: boolean; look?: Look; portrait?: boolean; head?: boolean; className?: string; frame?:Frame };
-export default function Runner({ userId, imageOnly, look, portrait, head, className, frame }: Props) {
+type Props = Identity & { imageOnly?: boolean; renderMissing?:boolean; look?: Look; portrait?: boolean; head?: boolean; className?: string; frame?:Frame };
+export default function Runner({ userId, imageOnly, renderMissing=true, look, portrait, head, className, frame }: Props) {
   const change = useSyncExternalStore(subscribe, snapshot, snapshot);
   const saved = useMemo(() => profileLook(userId), [userId, change]);
   const kit = look ?? saved;
@@ -49,7 +49,9 @@ export default function Runner({ userId, imageOnly, look, portrait, head, classN
   },[frame,camera,userId,look,kit,change]);
   const [rendered,setRendered]=useState<{kit:Look,owner?:string,src:string,cut:Frame}>();
   useEffect(()=>{
-    if(cached||!kit||imageOnly||(camera!=='head'&&camera!=='portrait'&&camera!=='body'))return;
+    // Do not compile a shader and synchronously read three images while
+    // acquiring the server clock or counting down to a measured start.
+    if(cached||!kit||imageOnly||!renderMissing||(camera!=='head'&&camera!=='portrait'&&camera!=='body'))return;
     let active=true,release:(()=>void)|undefined;
     void import('./studio/profileStill').then(async({requestStills})=>{
       if(!active)return;
@@ -59,7 +61,7 @@ export default function Runner({ userId, imageOnly, look, portrait, head, classN
       if(active&&images)setRendered({kit,owner:userId,src:images[camera],cut:camera});
     }).catch(()=>{ /* Keep the mark on a device without a matching 3D frame. */ });
     return ()=>{active=false;release?.();};
-  },[kit,userId,cached,camera,imageOnly]);
+  },[kit,userId,cached,camera,imageOnly,renderMissing]);
   const width=camera==='body'?176:160,height=camera==='body'?376:160;
   const image=cached??(rendered&&rendered.kit===kit&&rendered.owner===userId&&rendered.cut===camera?
     {src:rendered.src,width,height,viewport:'0 0 '+width+' '+height}:undefined);

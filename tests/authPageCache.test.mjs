@@ -133,7 +133,11 @@ test('a page-cache read supersedes initial work and is itself superseded by a se
   assert.ok(signal.aborted);
   f.cycle();
   f.event('SIGNED_IN',login('c'));
-  f.reads[4].fail();
+  f.reads[4].finish(login('b'));
+  await tick();
+  assert.ok(f.nodes.dialog.open);
+  assert.equal(f.state.account,null);
+  f.reads[5].finish(login('c'));
   await tick();
   assert.equal(f.state.account,'c');
   assert.equal(f.state.error,false);
@@ -178,4 +182,38 @@ test('unmount while checking removes both listeners and blocks late user restora
   assert.equal(f.nodes.dialog.open,false);
   assert.ok(signal.aborted);
   assert.equal(f.state.account,null);
+});
+
+test('expired sign-in and malformed refresh cannot reveal a cached account after vault removal',async t=>{
+  const f=mount(t), prior=await f.start();
+  f.cycle();
+  f.event('SIGNED_IN',{...login(),expires_at:1});
+  f.event('TOKEN_REFRESHED',{...login(),access_token:'broken'});
+  assert.ok(f.nodes.dialog.open);
+  assert.equal(f.reads.length,2);
+  f.reads[1].finish(login());
+  await tick();
+  assert.ok(f.nodes.dialog.open);
+  assert.equal(f.reads.length,3);
+  f.reads[2].finish(null);
+  await tick();
+  assert.ok(prior.aborted);
+  assert.equal(f.state.account,null);
+  assert.equal(f.nodes.dialog.open,false);
+});
+
+test('a second change during the verification read fails closed without an endless refresh loop',async t=>{
+  const f=mount(t), prior=await f.start();
+  f.cycle();
+  f.event('TOKEN_REFRESHED',login('b'));
+  f.reads[1].finish(login());
+  await tick();
+  f.event('SIGNED_IN',login('c'));
+  f.reads[2].finish(login('b'));
+  await tick();
+  assert.ok(prior.aborted);
+  assert.equal(f.state.account,null);
+  assert.ok(f.state.error);
+  assert.equal(f.reads.length,3);
+  assert.equal(typeof f.retry.current,'function');
 });

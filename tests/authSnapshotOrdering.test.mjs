@@ -60,7 +60,7 @@ test('hook guards all initial result paths and does not restore identities after
  const init=hook.slice(hook.indexOf('const init = async'),hook.indexOf('const { data: sub }'));
  assert.equal((init.match(/if \(!guard\.isCurrent\(initialRevision\)\) return;/g)||[]).length,2);
  assert.match(init,/if \(guard\.isCurrent\(initialRevision\)\) setLoading\(false\)/);
- assert.match(hook,/onAuthStateChange\(\(event, session\) => \{\s*if \(!guard\.acceptEvent\(event, Boolean\(session\)\)\) return;/);
+ assert.match(hook,/onAuthStateChange\(\(event, session\) => \{[\s\S]*?if \(!guard\.acceptEvent\(event, Boolean\(session\)\)\) return;/);
  assert.match(hook,/guard.close\(\);\s*sessionLifetime.close\(\);\s*mutationGuard.current.setAccount\(null\);\s*initialController.abort\(\);\s*sub.subscription.unsubscribe\(\)/);
  const mutations=hook.slice(hook.indexOf('const updateDisplayName = useCallback'));
  assert.doesNotMatch(mutations,/setUser\(/);
@@ -73,7 +73,7 @@ test('initial session deadline releases the app without inventing an account; la
  const end=hook.indexOf('\n  const signIn =',start);
  assert.ok(start>=0&&end>start);
  const effect=hook.slice(start,end);
- assert.match(effect,/withRequestDeadline\(readSession, 15000, initialController.signal\)/);
+ assert.match(effect,/withRequestDeadline\(async signal => \{[^]*?await readSession\(\)[^]*?\}, 15000, initialController\.signal\)/);
  for(const scenario of ['timeout-success','timeout-error','event-first','refreshed','closed','success','error','empty','logout','initial-first','slow-retry','fresh-retry']){
   const request=deferred();
   let callback,cleanup,signal,unsubscribed=0,dispatches=0,settled;

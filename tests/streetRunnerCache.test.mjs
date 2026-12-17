@@ -150,3 +150,23 @@ test('missing captures never paint a substitute body or disclose a different acc
     }
   }
 })
+
+test('the starting clock can use a verified portrait but never an obsolete capture or a new GPU readback',t=>{
+  const original=Object.getOwnPropertyDescriptor(globalThis,'localStorage')
+  const look={...teamLook(1,false),top:8,legs:7,shoes:2}
+  const cache={look,portrait:'data:image/webp;base64,AAAA'}
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
+    getItem:key=>JSON.stringify(key.includes('runnerArt')?cache:look)
+  }})
+  t.after(()=>original?Object.defineProperty(globalThis,'localStorage',original):delete globalThis.localStorage)
+  const render=()=>renderToStaticMarkup(h(Runner,{userId:'owner',portrait:true,renderMissing:false}))
+  assert.match(render(),/data-unavailable="true"/)
+  cache.rig='rcb2'
+  assert.ok(render().includes(cache.portrait))
+  cache.look={...look,model:0}
+  assert.doesNotMatch(render(),/<image /)
+  for(const [name,count] of [['ReadyLobby',1],['RaceCountdown',3]]){
+    const component=readFileSync(new URL('../src/components/race/'+name+'.tsx',import.meta.url),'utf8')
+    assert.equal(component.match(/<Runner [^>]+renderMissing=\{false\}/g)?.length,count)
+  }
+})

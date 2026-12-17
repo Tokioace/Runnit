@@ -40,6 +40,10 @@ function watchProfileUploads(){
   }
   gl.bufferData=function(target,data,...args){
     const result=buffer.call(this,target,data,...args)
+    if(!this.canvas.isConnected && target===this.ARRAY_BUFFER && data instanceof Uint8Array &&
+        data.length>400000 && data.length%14===0 && document.querySelector('.race-arcade-lobby,.race-arcade-count-center')){
+      window.qaStartPortraitUpload=true
+    }
     if(!subject(this.canvas)||this.isContextLost())return result
     const vertex=target===this.ARRAY_BUFFER&&data instanceof Uint8Array
     const index=target===this.ELEMENT_ARRAY_BUFFER&&data instanceof Uint32Array
@@ -384,6 +388,7 @@ export async function inspectAccountReplay(page,ms,distance,capture,touch=false,
   const expected=formatRaceSeconds(ms).replace('.',',')+' s · '+distance+',0 m'
   assert.equal(await time(theater).getAttribute('aria-valuetext'),expected)
   if(replayKit&&kit){
+    assert.ok(await page.evaluate(()=>!window.qaStartPortraitUpload),'Unexpected offscreen athlete upload during start')
     // Lose the actual paused model at the same split captured above.
     // Restoration must draw a fresh copy before we compare either buffer.
     await page.setViewportSize({width:390,height:844})

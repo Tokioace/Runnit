@@ -159,21 +159,21 @@ export default function RaceCountdown({ rivalName, ghostTimeMs, gpsUncertain, gp
           <div className="race-arcade-time-ring" role="status"
             aria-label={checking ? 'Rennstart wird geprüft' : remaining ? `Rennstart in ${remaining} ${remaining === 1 ? 'Sekunde' : 'Sekunden'}` : 'Los!'}
             style={{ '--count-glow': color } as React.CSSProperties}>
-            {runnerId&&!paired&&<Runner userId={runnerId} className="st-clock-runner" portrait/>}
+            {runnerId&&!paired&&<Runner userId={runnerId} className="st-clock-runner" portrait renderMissing={false}/>}
             <div className="race-arcade-number" key={remaining} style={{ color }}>{checking ? '…' : remaining || 'GO!'}</div>
           </div>
           <div className="race-arcade-phase">{checking ? 'BITTE WARTEN' : remaining > 3 ? 'GET READY' : remaining > 1 ? 'READY' : remaining === 1 ? (import.meta.env.MODE === 'street' ? 'SET' : 'STEADY') : 'GO!'}</div>
           <div className="race-arcade-timer-track" aria-hidden="true"><span style={{ width: `${progress}%` }} /></div>
         </div>
         {paired && <div className="st-start-pair">
-          <Runner userId={runnerId} className="st-start-self" portrait/>
+          <Runner userId={runnerId} className="st-start-self" portrait renderMissing={false}/>
           <b>Du</b><i>VS</i>
           <div className="st-start-rival">
             <bdi dir={rivalName && /^Runner[a-zA-Z0-9]{5,}$/.test(rivalName) ? 'rtl' : 'auto'}>{rivalName || 'Dein Ghost'}</bdi>
             {ghostTimeMs && <strong>{formatRaceSeconds(ghostTimeMs).replace('.',',')} s</strong>}
           </div>
           {rivalName ? <RaceCrest name={rivalName}/> :
-            <Runner userId={runnerId} className="st-start-ghost" portrait/>}
+            <Runner userId={runnerId} className="st-start-ghost" portrait renderMissing={false}/>}
         </div>}
         <div className="race-arcade-count-footer">
           <div className="race-arcade-color-strip" aria-hidden="true">

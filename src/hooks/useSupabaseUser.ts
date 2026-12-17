@@ -58,6 +58,7 @@ export function useSupabaseUser() {
     const sessionLifetime = createAuthSessionLifetime();
     let initialController = new AbortController();
     let readSession = shareSessionRead(() => supabase.auth.getSession());
+    let authUpdates = 0;
     const retire = () => {
       guard.invalidate();
       retry.current = undefined;
@@ -75,8 +76,17 @@ export function useSupabaseUser() {
       const initialRevision = guard.capture();
       try {
         // Bound the caller only: the SDK may continue recovering its session.
-        const { data, error } = await withRequestDeadline(readSession, 15000, initialController.signal);
+        let observed = authUpdates;
+        const { data, error } = await withRequestDeadline(async signal => {
+          const snapshot = await readSession();
+          if (observed === authUpdates || signal.aborted) return snapshot;
+          // A refresh may emit an event under the SDK lock. Read again only
+          // after it releases that lock, within the original time budget.
+          observed = authUpdates;
+          return supabase.auth.getSession();
+        }, 15000, initialController.signal);
         if (!guard.isCurrent(initialRevision)) return;
+        if (observed !== authUpdates) throw Error('Session changed during restoration');
         if (error) throw error;
         const signal = sessionLifetime.update(data.session);
         if (initialRevision && !streetPreview && data.session && (!signal || !Number.isFinite(data.session.expires_at) ||
@@ -108,6 +118,12 @@ export function useSupabaseUser() {
     void init();
 
     const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+      // A late positive notification cannot uncover a suspended profile.
+      // Sign-out still wins immediately. Ignore old initial notifications.
+      if (session && event !== 'INITIAL_SESSION' && cache?.checking()) {
+        authUpdates++;
+        return;
+      }
       if (!guard.acceptEvent(event, Boolean(session))) return;
       retry.current = undefined;
       initialController.abort();

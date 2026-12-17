@@ -41,7 +41,7 @@ function RunnerCard({ name, role, ready, isMe, number, runnerId, missed }: {
     <div className={'race-arcade-player ' + (ready && !missed ? 'is-ready' : '')}>
       <div className="race-arcade-avatar" aria-hidden="true">
         {runnerId
-          ? isMe ? <Runner userId={runnerId} portrait/> : <RaceCrest name={name}/>
+          ? isMe ? <Runner userId={runnerId} portrait renderMissing={false}/> : <RaceCrest name={name}/>
           : name.trim().slice(0, 1).toUpperCase() || 'R'}
       </div>
       <div className="race-arcade-player-info">

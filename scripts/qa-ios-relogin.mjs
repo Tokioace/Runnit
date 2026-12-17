@@ -247,6 +247,11 @@ async function checkCachedProfile(page,vault,key,out){
     await member.waitFor()
     const prior=await member.elementHandle()
     await page.evaluate(()=>{
+      // Like the regional search dialog, this element lives outside #root.
+      const probe=document.createElement('div')
+      probe.setAttribute('role','dialog')
+      probe.id='qa-region-portal'
+      document.body.append(probe)
       const bridge=window.Capacitor
       const call=bridge.nativePromise
       const hold=new Promise(resolve=>{window.qaReleaseVault=resolve})
@@ -262,6 +267,8 @@ async function checkCachedProfile(page,vault,key,out){
       window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}))
     })
     assert.equal(await page.locator('#root').evaluate(node=>getComputedStyle(node).opacity),'0')
+    const portal=page.locator('#qa-region-portal')
+    assert.equal(await portal.evaluate(node=>getComputedStyle(node).opacity),'0')
     if(signedOut)assert.ok(vault.delete(key))
     await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})))
     try{
@@ -277,6 +284,8 @@ async function checkCachedProfile(page,vault,key,out){
       await page.evaluate(()=>window.qaReleaseVault())
     }
     await page.waitForFunction(()=>getComputedStyle(document.getElementById('root')).opacity==='1')
+    assert.equal(await portal.evaluate(node=>getComputedStyle(node).opacity),'1')
+    await portal.evaluate(node=>node.remove())
     if(signedOut){
       assert.equal(await member.count(),0)
       assert.equal(await page.locator('.st-last').count(),0)
