@@ -1,4 +1,5 @@
 import { settleStudioImages } from './qa-studio-images.mjs'
+import { choices } from '../src/street/motion/settings.ts'
 // node scripts/qa-account-studio.mjs dist /tmp/account-studio
 // Match the V172 profile, creator and intro-title captures from qa-v172-reference.mjs.
 // Settings and a second model are additional views. No external HTTP or WebSockets.
@@ -101,7 +102,7 @@ try {
       const location=proto.getUniformLocation, uniform=proto.uniform3f
       const cameras=new WeakSet(),lids=new WeakSet()
       const styles=new WeakSet(),visorStyle=new WeakMap()
-      const accents=new WeakSet(),teamColor=new WeakMap()
+      const channels=new WeakMap(),teamColor=new WeakMap()
       window.studyBlink={moved:false,open:true,whileReduced:false}
       const scalar=proto.uniform1f
       proto.uniform1f=function(loc,v){
@@ -120,11 +121,15 @@ try {
         if(loc&&name==='camera')cameras.add(loc)
         if(loc&&name==='closing')lids.add(loc)
         if(loc&&name==='style')styles.add(loc)
-        if(loc&&name==='accentColor')accents.add(loc)
+        if(loc&&['accentColor','skinColor','hairColor'].includes(name))channels.set(loc,name.slice(0,-5))
         return loc
       }
       proto.uniform3f=function(loc,x,y,z){
-        if(accents.has(loc))teamColor.set(this,[x,y,z].map(c=>Math.round(c*255)))
+        if(channels.has(loc)){
+          const palette=teamColor.get(this)??{}
+          palette[channels.get(loc)]=[x,y,z].map(c=>Math.round(c*255))
+          teamColor.set(this,palette)
+        }
         if(cameras.has(loc)&&this.canvas.matches('.kit-canvas')&&this.getParameter(this.FRAMEBUFFER_BINDING)===null){
           window.portraitYaw=Math.atan2(Math.sin(x),Math.cos(x))
         }
@@ -147,7 +152,7 @@ try {
         if(this.canvas.matches('.athlete-scene canvas'))window.athleteDraw={count,offset,
           model:this.canvas.parentElement.dataset.model,style:visorStyle.get(this)}
         if(this.canvas.matches('.kit-preview canvas.kit-canvas[data-team]')&&this.getParameter(this.FRAMEBUFFER_BINDING)===null){
-          window.teamDraw={count,offset,name:this.canvas.dataset.team,accent:teamColor.get(this),
+          window.teamDraw={count,offset,name:this.canvas.dataset.team,...teamColor.get(this),
             style:visorStyle.get(this),yaw:window.portraitYaw}
         }
         return result
@@ -387,7 +392,7 @@ try {
   await button('Sicherung schließen').click()
   assert.deepEqual(await deviceLook(),look)
   if(process.env.STREET_QA_STUDIO_FACE==='1'){
-    // All changes are previews on synthetic accounts, never a new saved look.
+    // Synthetic accounts only. Save the final team look locally to check reload.
     const saveFrame=async name=>{
       await page.evaluate(settleStudioImages)
       await page.screenshot({path:resolve(output,name+'.png'),animations:'disabled',timeout:20000})
@@ -673,8 +678,10 @@ try {
     assert.deepEqual(await page.evaluate(()=>window.portraitSources.at(-1)),['/street/athlete-split.webp',look.face])
     assert.ok(isDeepStrictEqual(await locker(),before),'Recovery changed stored images or selections')
     // Exercise the new full-body path only after the owner's recovery test.
-    // Try-on, accent edits and rotation are ephemeral until an explicit save.
+    // Try-on, palette edits and rotation are ephemeral until an explicit save.
     assert.equal(before[4],null)
+    const rgb=hex=>Array.from(Buffer.from(hex.slice(1),'hex'))
+    const originalColor=[0,0,0]
     for(const [model,name] of ['Zak','Zoe'].entries()){
       await button('Meine Looks').click()
       await button('Athleten in 3D').click()
@@ -692,6 +699,8 @@ try {
       assert.equal(start.offset,0)
       assert.equal(start.style,0)
       assert.deepEqual(start.accent,model?[254,68,163]:[0,220,255])
+      assert.deepEqual(start.skin,originalColor)
+      assert.deepEqual(start.hair,originalColor)
       await pressed(model?'Frau':'Mann')
       await pressed(model?'Pink':'Cyan')
       assert.ok(isDeepStrictEqual(await locker(),before),'Team preview modified storage')
@@ -716,6 +725,41 @@ try {
       await page.waitForFunction(rgb=>window.teamDraw.accent?.join()===rgb,start.accent.join())
       await pressed(model?'Pink':'Cyan')
       assert.ok(isDeepStrictEqual(await locker(),before),'Accent edit or undo modified storage')
+      const skin=model?1:4,tint=model?4:3
+      const skinRGB=rgb(choices.skin[skin]),hairRGB=rgb(choices.tint[tint])
+      await team.evaluate(el=>{window.colorTeamCanvas=el})
+      const checkPalette=async (skin,hair,yaw)=>{
+        await page.evaluate(settleStudioImages)
+        const draw=await team.evaluate(el=>el===window.colorTeamCanvas?window.teamDraw:null)
+        assert.equal(draw?.name,name,'Changing a color replaced the team canvas')
+        assert.ok(Math.abs(draw.yaw-yaw)<.002,'Changing a color reset the team camera')
+        assert.deepEqual(draw.skin,skin)
+        assert.deepEqual(draw.hair,hair)
+        assert.deepEqual(draw.accent,start.accent)
+      }
+      await category('Gesicht').click()
+      await button('Hautton').click()
+      await team.press('ArrowRight')
+      await checkAngle(-.39+Math.PI/4)
+      await button(model?'Goldbraun':'Dunkelbraun').click()
+      await pressed(model?'Goldbraun':'Dunkelbraun')
+      await checkPalette(skinRGB,originalColor,-.39+Math.PI/4)
+      await category('Haare').click()
+      await button('Haarfarbe').click()
+      const turned=(model?-.93:-.67)+Math.PI/4
+      await team.press('ArrowRight')
+      await checkAngle(turned)
+      await button(model?'Petrol':'Silber').click()
+      await pressed(model?'Petrol':'Silber')
+      await checkPalette(skinRGB,hairRGB,turned)
+      await saveFrame('team-'+name+'-color')
+      if(!model){
+        await button('Änderung rückgängig machen').click()
+        await checkPalette(skinRGB,originalColor,turned)
+        await button('Änderung rückgängig machen').click()
+        await checkPalette(originalColor,originalColor,turned)
+      }
+      assert.ok(isDeepStrictEqual(await locker(),before),'Team colors modified storage before save')
       await button('Meine Looks').click()
       await button('Look 2 ablegen').click()
       const slot=button('Look 2 anprobieren').locator('.kit-stage img')
@@ -723,7 +767,8 @@ try {
       const entry=JSON.parse((await locker())[4])
       assert.equal(Object.keys(entry.look).length,12)
       assert.ok(Object.values(entry.look).every(Number.isInteger))
-      for(const [field,value] of Object.entries({model,top:2,legs:3,shoes:0,accessory:0,accent:model?3:1}))assert.equal(entry.look[field],value)
+      for(const [field,value] of Object.entries({model,skin:model?skin:2,tint:model?tint:0,
+        top:2,legs:3,shoes:0,accessory:0,accent:model?3:1}))assert.equal(entry.look[field],value)
       assert.ok(entry.art?.startsWith('data:image/'))
       assert.ok(await slot.evaluate(async(img,src)=>{
         await img.decode()
@@ -765,6 +810,10 @@ try {
         assert.ok(isDeepStrictEqual(saved.slice(3),before.slice(3)),'Save modified a slot or another owner')
         await page.reload()
         await team.waitFor({state:'visible'})
+        const restored=await page.evaluate(()=>window.teamDraw)
+        assert.deepEqual(restored.skin,skinRGB)
+        assert.deepEqual(restored.hair,hairRGB)
+        assert.deepEqual(restored.accent,start.accent)
         assert.ok(isDeepStrictEqual(await locker(),saved),'Reload changed saved team look')
       }
     }

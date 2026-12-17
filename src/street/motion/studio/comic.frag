@@ -5,6 +5,7 @@ in vec3 eye;
 in vec3 base;
 in vec3 local;
 flat in int tag;
+uniform vec3 skinColor;
 uniform float closing;
 uniform float model;
 out vec4 pixel;
@@ -31,7 +32,13 @@ void main(){
     float eyeY=mix(1.57316,1.53495,model);
     float lid=mix(.006,-.007,closing)-.003*smoothstep(.004,.016,abs(abs(local.x)-.033));
     covered=smoothstep(lid-.0007,lid+.0007,local.y-eyeY);
-    a=mix(a,mix(vec3(.74,.41,.25),vec3(.66,.34,.22),model),covered);
+    vec3 lidColor=skinColor.r>0.?skinColor:mix(vec3(.74,.41,.25),vec3(.66,.34,.22),model);
+    a=mix(a,lidColor,covered);
+ }
+ // Preserve midtones on lighter palettes under the two bright toon bands.
+ if(tag==1||covered>0.){
+   float tone=smoothstep(.72,1.,skinColor.r)*(tag==1?1.:covered);
+   a*=mix(vec3(1.),vec3(.858,.858,.88),tone);
  }
  vec3 dark=a*vec3(.54,.31,.63)+vec3(.046,.014,.09);
  vec3 sun=a*vec3(1.15,.99,.96)+vec3(.047,.018,.02);

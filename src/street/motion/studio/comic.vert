@@ -8,6 +8,9 @@ layout(location=4) in float design;
 uniform float style;
 uniform vec3 accentColor;
 uniform vec3 fabricColor;
+uniform vec3 skinColor;
+uniform vec3 hairColor;
+uniform float model;
 uniform vec3 camera;
 uniform float closing;
 uniform vec3 target;
@@ -19,7 +22,6 @@ flat out int tag;
 #ifdef TEAM_REPLAY
 layout(location=5) in vec3 joints;
 uniform float grip;
-uniform float model;
 uniform vec4 bones[26];
 void pose(inout vec3 p,inout vec3 normal){
   int i=2*int(joints.x),j=2*int(joints.y);
@@ -68,6 +70,14 @@ void main(){
   p.xz=spin*p.xz;
   n.xz=spin*n.xz;
   base=rgb;
+  if(tag==1&&skinColor.r>0.)base=skinColor;
+  // Preserve the baked strand contrast. The gold cuffs woven through
+  // Zoe's braids share tag 5 but sit above the strand colour range.
+  if(tag==5&&hairColor.r>0.&&rgb.r<.5){
+    float strand=smoothstep(.08+.08*model,.35+.10*model,rgb.r);
+    vec3 silver=mix(vec3(1.),vec3(.79,1.,1.13),smoothstep(.72,.90,hairColor.b));
+    base=hairColor*silver*mix(.45,1.12,strand)+vec3(.085,.055,.045)*strand;
+  }
   // An unset uniform leaves inspection mode in its original colours.
   // Change jersey, shorts and shoe trim without recolouring the lenses.
   if((tag==2||tag==3)&&max(accentColor.r,accentColor.g)>0.){

@@ -1,5 +1,5 @@
 import {forwardRef, useImperativeHandle, useLayoutEffect, useRef, useState} from 'react';
-import {choices, rememberLookArt} from '../settings';
+import {rememberLookArt} from '../settings';
 import Runner from '../Runner';
 import type {ComicFrame} from './comicModel';
 import type {Capture, StudioProps} from './Studio';
@@ -22,17 +22,16 @@ export default forwardRef<Capture,StudioProps & {id:0|1}>(function TeamStudio(
   const drag=useRef<{id:number;x:number}>();
   const refresh=useRef<()=>void>();
   const cut:ComicFrame=frame==='welcome'?'body':frame;
-  const accent=choices.accent[look.accent],fabric=choices.fabric[look.fabric];
-  const options=useRef({accent,fabric,cut,covered,hidden:uncovered||look.accessory!==0});
+  const options=useRef({look,cut,covered,hidden:uncovered||look.accessory!==0});
 
   useLayoutEffect(()=>{
     yaw.current=angle;
     refresh.current?.();
   },[angle,cut]);
   useLayoutEffect(()=>{
-    options.current={accent,fabric,cut,covered,hidden:uncovered||look.accessory!==0};
+    options.current={look,cut,covered,hidden:uncovered||look.accessory!==0};
     refresh.current?.();
-  },[accent,fabric,cut,covered,uncovered,look.accessory]);
+  },[look,cut,covered,uncovered]);
   useLayoutEffect(()=>onAvailable(active),[active,onAvailable]);
   // Do not save an incomplete set during the first draw. A failed
   // device still lets the owner save the preferences with a 2D preview.
@@ -69,10 +68,10 @@ export default forwardRef<Capture,StudioProps & {id:0|1}>(function TeamStudio(
       if(pending||signal.aborted||!gpu.current||options.current.covered||document.hidden)return;
       pending=requestAnimationFrame(()=>{
         pending=0;
-        const {cut,accent,fabric,hidden,covered}=options.current;
+        const {cut,look,hidden,covered}=options.current;
         if(!gpu.current||covered||document.hidden||signal.aborted)return;
         try{
-          if(gpu.current.draw(yaw.current,false,hidden,0,0,{frame:cut,accent,fabric})){
+          if(gpu.current.draw(yaw.current,false,hidden,0,0,{frame:cut,look})){
             window.clearTimeout(timeout);
             enable(true);
           }
@@ -113,7 +112,7 @@ export default forwardRef<Capture,StudioProps & {id:0|1}>(function TeamStudio(
     const target=document.createElement('canvas');
     target.width=width;target.height=height;
     const ctx=target.getContext('2d');
-    if(!ctx||!gpu.current?.draw(-.32,false,look.accessory!==0,0,0,{frame,accent,fabric,width,height}))
+    if(!ctx||!gpu.current?.draw(-.32,false,look.accessory!==0,0,0,{frame,look,width,height}))
       throw Error('Team capture unavailable');
     ctx.drawImage(canvas.current!,0,0,width,height);
     return target.toDataURL('image/webp',.94);

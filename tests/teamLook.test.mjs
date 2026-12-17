@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {teamLook,teamModel} from '../src/street/motion/studio/teamLook.ts'
+import {teamLook,teamModel,teamColors} from '../src/street/motion/studio/teamLook.ts'
 import {readFileSync} from 'node:fs'
 import {comicModel,teamLens} from '../src/street/motion/studio/comicModel.ts'
 import {choices,coachLooks,initialLook,parseLook,switchModel} from '../src/street/motion/settings.ts'
@@ -11,7 +11,7 @@ test('existing coach hoodies, default identities and custom outfits stay modular
   }
   for(const id of [0,1]){
     const team=teamLook(id,false)
-    for(const field of ['top','legs','shoes','face','skin','hair','tint','model','build']){
+    for(const field of ['top','legs','shoes','face','hair','model','build']){
       const value=(team[field]+1)%choices[field].length
       assert.equal(teamModel({...team,[field]:value}),undefined,field)
     }
@@ -68,5 +68,27 @@ test('rotating a team shirt keeps the crown visible and the shoe view fits both 
       }
       assert.ok(vertical>0&&vertical<1&&horizontal<1,JSON.stringify({name,aspect,frame,vertical,horizontal}))
     }
+  }
+})
+
+test('skin and hair changes keep the same team rig across a round trip',()=>{
+  for(const id of [0,1])for(const hidden of [false,true]){
+    const team=teamLook(id,hidden)
+    for(const skin of choices.skin.keys())for(const tint of choices.tint.keys()){
+      const look={...team,skin,tint}
+      assert.equal(teamModel(parseLook(JSON.parse(JSON.stringify(look)))),id)
+      assert.equal(teamModel({...look,top:0}),undefined)
+      assert.deepEqual(teamColors(look),{
+        accent:choices.accent[look.accent],fabric:choices.fabric[look.fabric],
+        skin:skin===team.skin?undefined:choices.skin[skin],
+        hair:tint===team.tint?undefined:choices.tint[tint]
+      })
+    }
+  }
+})
+
+test('malformed colour indices cannot select a team model',()=>{
+  for(const field of ['skin','tint','accent','fabric']){
+    for(const value of [-1,6,'1',1.5,undefined])assert.equal(teamModel({...teamLook(0,false),[field]:value}),undefined)
   }
 })

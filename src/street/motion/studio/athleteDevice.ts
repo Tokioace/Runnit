@@ -1,3 +1,5 @@
+import type {Look} from '../settings';
+import {teamColors} from './teamLook';
 import {comicModel} from './comicModel';
 import vertex from './comic.vert?raw';
 import fragment from './comic.frag?raw';
@@ -55,13 +57,21 @@ export async function athleteDevice(canvas:HTMLCanvasElement,id:0|1,signal:Abort
     const camera=gl.getUniformLocation(program,'camera'),target=gl.getUniformLocation(program,'target');
     const design=gl.getUniformLocation(program,'style');
     const accent=gl.getUniformLocation(program,'accentColor'),fabric=gl.getUniformLocation(program,'fabricColor');
+    const skin=gl.getUniformLocation(program,'skinColor'),hair=gl.getUniformLocation(program,'hairColor');
     function color(location:WebGLUniformLocation|null,hex?:string){
       const value=hex?Number.parseInt(hex.slice(1),16):0;
       gl.uniform3f(location,(value>>16)/255,((value>>8)&255)/255,(value&255)/255);
     }
+    function palette(look?:Look){
+      const colors=look&&teamColors(look);
+      color(accent,colors?.accent);
+      color(fabric,colors?.fabric);
+      color(skin,colors?.skin);
+      color(hair,colors?.hair);
+    }
     const closing=gl.getUniformLocation(program,'closing');
     gl.uniform1f(gl.getUniformLocation(program,'model'),id);
-    return {gl,dispose,indices,visor,camera,target,accent,fabric,design,closing,color,
+    return {gl,dispose,indices,visor,camera,target,design,closing,palette,
       grip:weights?gl.getUniformLocation(program,'grip'):null,
       bones:weights?gl.getUniformLocation(program,'bones[0]'):null};
   }catch(error){dispose();throw error;}

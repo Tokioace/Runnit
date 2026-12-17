@@ -1,4 +1,4 @@
-import type {Look} from '../settings';
+import {choices,type Look} from '../settings.ts';
 
 // A team kit uses the existing 12 appearance fields. No coach identity,
 // extra storage flag or local variant number travels to the account.
@@ -13,10 +13,22 @@ export function teamModel(look:Look):0|1|undefined{
   const id=look.model;
   if(id!==0&&id!==1)return;
   const preset=teamLook(id,look.accessory!==0);
-  // Only cloth and trim are variable. Editing an unsupported cut returns
-  // to the modular studio, where the actual selected piece can be fitted.
+  // The cut determines the rig. All four palettes are independent.
   for(const key of Object.keys(preset) as (keyof Look)[]){
-    if(key!=='accent'&&key!=='fabric'&&look[key]!==preset[key])return;
+    if(key==='accent'||key==='fabric'||key==='skin'||key==='tint'){
+      if(!Number.isInteger(look[key])||!choices[key][look[key]])return;
+    }else if(look[key]!==preset[key])return;
   }
   return id;
+}
+
+// Preserve the artist-authored skin and strand values at the original
+// palette indices. The gallery also draws with these overrides disabled.
+export function teamColors(look:Look){
+  const original=teamLook(look.model===1?1:0,false);
+  return {
+    accent:choices.accent[look.accent],fabric:choices.fabric[look.fabric],
+    skin:look.skin===original.skin?undefined:choices.skin[look.skin],
+    hair:look.tint===original.tint?undefined:choices.tint[look.tint]
+  };
 }

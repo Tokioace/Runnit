@@ -89,7 +89,8 @@ export async function inspectAccountReplay(page,ms,distance,capture) {
 async function inspectTeamReplay(page,actor,distance,capture){
   const model=actor===host?1:0,name=model?'Zoe':'Zak'
   const key='runnit:street:v1:'+JSON.stringify([actor,'runner'])
-  const outfit=JSON.stringify(teamLook(model,false))
+  // The same non-default colours used in the Creator try-on.
+  const outfit=JSON.stringify({...teamLook(model,false),skin:model?1:4,tint:model?4:3})
   const replay=page.locator('section.account-replay section.st-timeline').first()
   const theater=page.getByRole('dialog',{name:'Sprint-Replay',exact:true})
   const time=within=>within.getByRole('slider',{name:'Zeit im Replay',exact:true})
@@ -124,7 +125,8 @@ async function inspectTeamReplay(page,actor,distance,capture){
     assert.match(mid,/^matrix\(/)
     assert.equal(await theater.locator('.st-hashmarks').evaluate(el=>getComputedStyle(el).backgroundImage),'none')
     const draws=await page.evaluate(()=>window.teamDraws)
-    assert.deepEqual(draws.at(-1),{accent:model?[254,68,163]:[0,220,255],fabric:[16,40,74]})
+    assert.deepEqual(draws.at(-1),{accent:model?[254,68,163]:[0,220,255],fabric:[16,40,74],
+      skin:model?[223,147,93]:[88,42,38],hair:model?[16,85,121]:[230,232,237]})
     // Keep the 390px full screens for one compact review sheet.
     await capture('team-'+name)
     assert.equal(await time(theater).inputValue(),split)
@@ -313,7 +315,7 @@ async function exerciseDuels(browser,root,output) {
                 const loc=this.getUniformLocation(program,name)
                 return loc&&Array.from(this.getUniform(program,loc),c=>Math.round(c*255))
               }
-              window.teamDraws.push({accent:color('accentColor'),fabric:color('fabricColor')})
+              window.teamDraws.push({accent:color('accentColor'),fabric:color('fabricColor'),skin:color('skinColor'),hair:color('hairColor')})
             }
             return result
           }

@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V326 · Pause im Tiefstart · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V327 · Farbwahl im Team-Look · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V326
+## Aktueller Prüfstand V327
+
+[Haut und Haare](street-studio.md#v327--haut-und-haare-im-team-look) beim Wechsel der Farbwahl auf den beiden Teamkörpern erhalten. [Alle 72 Kombinationen](review/v327-team-colors.webp) lokal gerendert. Bestehende Standardfarben und Kontofelder erhalten. Lokal sind 2.317 Tests in 391 Dateien, 46 iOS-Projektprüfungen, zehn API-Tests im Prozess, TypeScript und beide Web-Builds bestanden.
+
+### V326
+
+Sechs GitHub-Prüfungen samt [Browserprüfung](https://github.com/Tokioace/Runnit/actions/runs/49964329841) erfolgreich. Die Aufnahmen von Start, Abdruck und 30 m mit V324 verglichen.
 
 [Vorlauf und reduzierte Bewegung](street-studio.md#v326--vorlauf-und-reduzierte-bewegung) für Zak und Zoe. Eine Pause beim Wechsel zu reduzierter Bewegung behält keine unsichtbare restliche Startanimation mehr. Der Wechsel über GO wird auch bei kurzen Bildabständen sofort angezeigt. Vier Fehlerproben vor der jeweiligen Änderung reproduziert. Lokal sind 2.315 Tests in 391 Dateien, 46 iOS-Projektprüfungen, zehn API-Tests im Prozess, TypeScript und beide Web-Builds bestanden.
 

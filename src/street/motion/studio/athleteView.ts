@@ -1,14 +1,15 @@
+import type {Look} from '../settings';
 import {comicLens,teamLens,type ComicFrame} from './comicModel';
 import {blinkOnset,blinkSpan} from './renderer';
 import {athleteDevice} from './athleteDevice';
 
 // The gallery and the Team outfit each own their canvas. Explicit captures
 // are synchronous so the buffer can be read before the browser discards it.
-type Outfit={frame:ComicFrame;accent:string;fabric:string;width?:number;height?:number};
+type Outfit={frame:ComicFrame;look:Look;width?:number;height?:number};
 export async function openAthlete(canvas:HTMLCanvasElement,id:0|1,signal:AbortSignal){
   const device=await athleteDevice(canvas,id,signal);
   if(!device)return;
-  const {gl,dispose,indices,visor,camera,target,accent,fabric,design,closing,color}=device;
+  const {gl,dispose,indices,visor,camera,target,design,closing,palette}=device;
   return {
     dispose,
     draw(yaw:number,portrait:boolean,withoutVisor:boolean,time=0,style=0,outfit?:Outfit){
@@ -24,8 +25,7 @@ export async function openAthlete(canvas:HTMLCanvasElement,id:0|1,signal:AbortSi
       gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
       gl.uniform3f(camera,yaw,lens.height,lens.distance);
       gl.uniform3f(target,lens.y,lens.depth,aspect);
-      color(accent,outfit?.accent);
-      color(fabric,outfit?.fabric);
+      palette(outfit?.look);
       gl.uniform1f(design,style);
       const t=time-blinkOnset;
       gl.uniform1f(closing,Math.max(0,Math.min(1,t/.078,(blinkSpan-t)/.132)));
