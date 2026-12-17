@@ -1,16 +1,14 @@
 import type {Look} from '../settings';
 import {teamColors} from './teamLook';
-import {comicModel} from './comicModel';
+import {athleteSource,type PairAssets} from './athleteSource';
 import vertex from './comic.vert?raw';
 import fragment from './comic.frag?raw';
 
 export async function athleteDevice(canvas:HTMLCanvasElement,id:0|1,signal:AbortSignal,
-  weights?:(vertices:Uint8Array,id:0|1)=>Uint8Array){
-  const response=await fetch('/street/athletes/'+(id?'zoe':'zak')+'-comic.bin',{signal});
-  if(!response.ok||signal.aborted)return;
-  const bytes=await response.arrayBuffer();
-  if(signal.aborted)return;
-  const {vertices,indices,firstIndex}=comicModel(bytes,id);
+  weights?:(vertices:Uint8Array,id:0|1)=>Uint8Array,pair?:PairAssets){
+  const source=await athleteSource(id,signal,weights,pair);
+  if(!source||signal.aborted)return;
+  const {vertices,indices,firstIndex,bindings}=source;
   const gl=canvas.getContext('webgl2',{alpha:true,antialias:true,powerPreference:'low-power'});
   if(!gl)return;
   const program=gl.createProgram(),points=gl.createBuffer(),triangles=gl.createBuffer();
@@ -48,9 +46,9 @@ export async function athleteDevice(canvas:HTMLCanvasElement,id:0|1,signal:Abort
     gl.vertexAttribPointer(3,1,gl.UNSIGNED_BYTE,false,14,12);
     gl.vertexAttribPointer(4,1,gl.UNSIGNED_BYTE,false,14,13);
     for(let i=0;i<5;i++)gl.enableVertexAttribArray(i);
-    if(weights){
+    if(bindings){
       gl.bindBuffer(gl.ARRAY_BUFFER,joints);
-      gl.bufferData(gl.ARRAY_BUFFER,weights(vertices,id),gl.STATIC_DRAW);
+      gl.bufferData(gl.ARRAY_BUFFER,bindings,gl.STATIC_DRAW);
       gl.vertexAttribPointer(5,3,gl.UNSIGNED_BYTE,false,15,0);
       gl.vertexAttribPointer(6,3,gl.BYTE,false,15,3);
       gl.vertexAttribPointer(7,3,gl.BYTE,true,15,6);
@@ -79,7 +77,7 @@ export async function athleteDevice(canvas:HTMLCanvasElement,id:0|1,signal:Abort
     }
     const closing=gl.getUniformLocation(program,'closing');
     gl.uniform1f(gl.getUniformLocation(program,'model'),id);
-    return {gl,dispose,indices,firstIndex,camera,target,design,closing,palette,
+    return {gl,dispose,indexCount:indices.length,firstIndex,camera,target,design,closing,palette,
       grip:weights?gl.getUniformLocation(program,'grip'):null,
       bones:weights?gl.getUniformLocation(program,'bones[0]'):null};
   }catch(error){dispose();throw error;}

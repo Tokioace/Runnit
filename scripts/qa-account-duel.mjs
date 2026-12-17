@@ -526,6 +526,27 @@ function sharedDuelReplay(duel,results,output){
     await page.locator(pair).waitFor({timeout:15000})
     assert.ok(taken.has(actor))
     await page.emulateMedia({reducedMotion:'no-preference'})
+    const model=actor===host?1:0,name=model?'Zoe':'Zak'
+    const key='runnit:street:v1:'+JSON.stringify([actor,'runner'])
+    const previous=await page.evaluate(key=>localStorage.getItem(key),key)
+    assert.ok(previous)
+    // Each expansion must fetch its own model once, including the 320px reopen.
+    const requests=[]
+    const monitor=req=>{
+      const path=new URL(req.url()).pathname
+      if(path.endsWith('-comic.bin'))requests.push(path)
+    }
+    page.on('request',monitor)
+    try{
+      await page.evaluate(([key,look])=>localStorage.setItem(key,JSON.stringify(look)),[key,teamLook(model,false)])
+      await inspectPair(page,actor,compact,name)
+      assert.deepEqual(requests,['/street/athletes/'+name.toLowerCase()+'-comic.bin'])
+    }finally{
+      page.off('request',monitor)
+      await page.evaluate(([key,value])=>localStorage.setItem(key,value),[key,previous])
+    }
+  }
+  async function inspectPair(page,actor,compact,name){
     await button(page,'Replay vergrößern').click()
     const theater=page.getByRole('dialog',{name:'Sprint-Replay',exact:true})
     const lane=theater.locator(pair)
@@ -534,7 +555,8 @@ function sharedDuelReplay(duel,results,output){
     assert.ok(first<last)
     assert.equal(await clock.getAttribute('max'),String(last))
     const sides=['own','rival'].map(side=>lane.locator('[data-side='+side+']'))
-    await Promise.all(sides.map(side=>side.locator('canvas[data-live=true]').waitFor({timeout:15000})))
+    await Promise.all(sides.map(side=>side.locator('canvas[data-live=true][data-team="'+name+'"]').waitFor({timeout:15000})))
+    assert.equal(await lane.locator('canvas[data-live=true]').count(),2)
     // Check the same three timestamps from both perspectives against the
     // uploaded observations, well past the visual launch interpolation.
     for(const t of [first,last,Math.round(first*.55)]){

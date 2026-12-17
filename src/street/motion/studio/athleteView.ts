@@ -11,7 +11,7 @@ type Outfit={frame:ComicFrame;look:Look;width?:number;height?:number};
 export async function openAthlete(canvas:HTMLCanvasElement,id:0|1,signal:AbortSignal){
   const device=await athleteDevice(canvas,id,signal);
   if(!device)return;
-  const {gl,dispose,indices,firstIndex,camera,target,design,closing,palette}=device;
+  const {gl,dispose,indexCount,firstIndex,camera,target,design,closing,palette}=device;
   let shelf:ReturnType<typeof catalogueTarget>|undefined;
   function paint(width:number,height:number,lens:ReturnType<typeof teamLens>,yaw:number,
     withoutVisor:boolean,time:number,style:number,look?:Look,tile=false){
@@ -26,7 +26,7 @@ export async function openAthlete(canvas:HTMLCanvasElement,id:0|1,signal:AbortSi
     gl.uniform1f(design,look?Math.max(0,visorStyle(look.accessory)):style);
     const t=time-blinkOnset;
     gl.uniform1f(closing,Math.max(0,Math.min(1,t/.078,(blinkSpan-t)/.132)));
-    gl.drawElements(gl.TRIANGLES,indices.length-skip,gl.UNSIGNED_INT,4*skip);
+    gl.drawElements(gl.TRIANGLES,indexCount-skip,gl.UNSIGNED_INT,4*skip);
     if(gl.isContextLost()||gl.getError()!==gl.NO_ERROR)throw Error('Athlete draw unavailable');
   }
   return {

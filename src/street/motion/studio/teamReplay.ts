@@ -1,3 +1,4 @@
+import type {PairAssets} from './athleteSource';
 import zak from './zak-support.bin?url&inline';
 import zoe from './zoe-support.bin?url&inline';
 import zakRun from './zak-run.bin?url&inline';
@@ -6,12 +7,12 @@ import {visorStyle,type Look} from '../settings';
 import {athleteDevice} from './athleteDevice';
 import {teamStride,teamBindings,teamPaletteSize} from './teamStride';
 
-export async function openTeamReplay(canvas:HTMLCanvasElement,look:Look,id:0|1,signal:AbortSignal,marks:SVGPathElement){
+export async function openTeamReplay(canvas:HTMLCanvasElement,look:Look,id:0|1,signal:AbortSignal,marks:SVGPathElement,pair?:PairAssets){
   const decode=(encoded:string)=>Uint8Array.from(atob(encoded.slice(encoded.indexOf(',')+1)),c=>c.charCodeAt(0));
   const device=await athleteDevice(canvas,id,signal,vertices=>
-    teamBindings(vertices,id,decode(id?zoe:zak),decode(id?zoeRun:zakRun)));
+    teamBindings(vertices,id,decode(id?zoe:zak),decode(id?zoeRun:zakRun)),pair);
   if(!device)return;
-  const {gl,dispose,indices,firstIndex,camera,target,bones}=device;
+  const {gl,dispose,indexCount,firstIndex,camera,target,bones}=device;
   if(signal.aborted||!bones){dispose();return;}
   const style=visorStyle(look.accessory);
   const skip=firstIndex(style<0,look.accessory);
@@ -28,7 +29,7 @@ export async function openTeamReplay(canvas:HTMLCanvasElement,look:Look,id:0|1,s
       gl.uniform4fv(bones,palette);
       gl.uniform3f(camera,frame.yaw,frame.height,frame.distance);
       gl.uniform3f(target,frame.center,frame.lead,1);
-      gl.drawElements(gl.TRIANGLES,indices.length-skip,gl.UNSIGNED_INT,4*skip);
+      gl.drawElements(gl.TRIANGLES,indexCount-skip,gl.UNSIGNED_INT,4*skip);
       if(first&&gl.getError()!==gl.NO_ERROR)throw Error('Replay unavailable');
       first=false;
       marks.setAttribute('transform','matrix('+frame.marks.join(' ')+')');

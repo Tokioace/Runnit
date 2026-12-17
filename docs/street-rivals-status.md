@@ -1,12 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V356 · Widerruf und Unterbrechungen beim 1v1-Replay · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V357 · Gemeinsame Modelldaten beim Replay · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V356
+## Aktueller Prüfstand V357
 
-[1v1 nach Unterbrechungen](street-qa.md#v356--unterbrechungen-beim-1v1-vergleich). Die gegnerische Spur verschwindet nach Ablauf, beim Pausieren und bei einem Widerruf. Beim Wiederöffnen muss der Server die Freigabe bestätigen. Ein angeforderter Widerruf bleibt bis zum Ende der Anfrage an den Login gebunden. 2.428 lokale Tests in 397 Dateien, TypeScript, beide Web-Builds, 46 iOS-Projektprüfungen und zehn paketierte API-Tests bestanden. Im Browser den Widerruf bei geöffnetem Dialog und die schmale Darstellung sichten. SQL-Probe mit begrenzter Sitzung separat prüfen.
+[Zwei Bahnen mit gemeinsam vorbereitetem Team-Modell](street-studio.md#v357--gemeinsame-modelldaten-auf-zwei-bahnen). Lokal 2.434 Tests in 398 Dateien, TypeScript, beide Web-Builds, 46 iOS-Projektprüfungen und zehn paketierte API-Tests bestanden. Browserprobe mit beiden Team-Modellen und getrennten Dialogen ausstehend. Die Messung unter Node belegt keine iPhone-Bildrate.
+
+### V356
+
+[1v1 nach Unterbrechungen](street-qa.md#v356--unterbrechungen-beim-1v1-vergleich). Die gegnerische Spur verschwindet nach Ablauf, beim Pausieren und bei einem Widerruf. Beim Wiederöffnen muss der Server die Freigabe bestätigen. Ein angeforderter Widerruf bleibt bis zum Ende der Anfrage an den Login gebunden. 2.428 lokale Tests in 397 Dateien, TypeScript, beide Web-Builds, 46 iOS-Projektprüfungen und zehn paketierte API-Tests bestanden. Sechs PR-Prüfungen bestanden, darunter [Chromium](https://github.com/Tokioace/Runnit/actions/runs/50024060022) und [PostGIS](https://github.com/Tokioace/Runnit/actions/runs/50024059275). [Beide Perspektiven](review/v356-replay.webp).
 
 ### V355
 

@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V356
+Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V357
 
 ## Jetzt einsteigen
 
@@ -16,7 +16,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritte. Die [Entwicklung V173 bis V259](docs/archive/agents-v173-v259.md) enthält die bisherigen Entscheidungen, Risiken und Nachweise. Die darin benannten Abnahmen gelten fort, soweit sie nicht inzwischen belegt oder durch eine neuere Entscheidung ersetzt sind.
 
-- V356 [Unterbrechungen beim 1v1-Vergleich](docs/street-qa.md#v356--unterbrechungen-beim-1v1-vergleich). In Chromium Wiederaufnahme und Widerruf mit 320 und 390 px prüfen, zusätzlich die Ablaufgrenzen der SQL-Probe. Die beiden Bahnen laden aktuell dasselbe Grundmodell doppelt. Bei einer Optimierung Abbruch, Kontextverlust und reduzierte Bewegung erhalten. V355 `08322cf2` mit sechs erfolgreichen GitHub-Prüfungen.
+- V357 [Modelldaten beider Bahnen](docs/street-studio.md#v357--gemeinsame-modelldaten-auf-zwei-bahnen). Im Browser je eine Anfrage pro Dialog mit zwei aktiven Team-Figuren für Ghost und 1v1 prüfen. Zeit bis zum ersten Bild und Bildrate am Gerät offen.
+- V356 [Unterbrechungen beim 1v1-Vergleich](docs/street-qa.md#v356--unterbrechungen-beim-1v1-vergleich). Sechs erfolgreiche PR-Prüfungen auf `77af8e69`, inklusive Wiederaufnahme und Widerruf in Chromium und der separaten SQL-Probe. V355 `08322cf2` mit sechs erfolgreichen GitHub-Prüfungen.
 - V355 [Gemeinsames 1v1-Replay im isolierten Test](docs/street-qa.md#v355--gemeinsames-1v1-replay-im-isolierten-test). Freigabe, Zieleinläufe, Widerruf sowie Boden in duel-pair und ghost-pair prüfen. [SQL-Kandidat](docs/duel-replay.md) erfordert vor Aktivierung einen überwachten Löschlauf. Keine Installation oder Freischaltung für echte Konten. V354 `4de8c7f7` mit sechs erfolgreichen GitHub-Prüfungen.
 - V354 [Offene Hände im Armschwung](docs/street-studio.md#v354--offene-hände-im-armschwung) und [Ghost auf zwei Bahnen](docs/street-qa.md#v354--zwei-bahnen-im-ghost-replay). Im Browser beide Zieleinläufe und den Rücksprung in ghost-pair prüfen. Für die gemeinsame 1v1-Wiedergabe nur zwei vollständige, für dieses Duell freigegebene Spuren verwenden. V353 `9582e937` mit sechs erfolgreichen GitHub-Prüfungen. Keine neue Apple-Freigabe.
 - V353 [Hände beim Tiefstart](docs/street-studio.md#v353--hände-beim-tiefstart). Die aufgezeichnete Ghost-Spur und den neuen Lauf ab GO auf zwei Bahnen derselben Uhr zuordnen. Für 1v1 nur mit zweiter freigegebener Spur, nie aus einer Endzeit eine Bewegung ableiten. V352 `2772508a` mit sechs erfolgreichen Prüfungen einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/50010698352). [Beide Zielkarten](docs/review/v352-duell.webp) mit korrekt erklärter Ortungslücke.

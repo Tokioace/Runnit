@@ -182,6 +182,18 @@ function validTraining(run){
 }
 
 async function inspectGhostPair(page,best,ms){
+  const requests=[]
+  const monitor=req=>{
+    const path=new URL(req.url()).pathname
+    if(path.endsWith('-comic.bin'))requests.push(path)
+  }
+  page.on('request',monitor)
+  try{
+    await inspectGhostDialog(page,best,ms)
+    assert.deepEqual(requests,['/street/athletes/zoe-comic.bin'])
+  }finally{page.off('request',monitor)}
+}
+async function inspectGhostDialog(page,best,ms){
   const panel=page.locator('[data-sprint=finished] section.account-replay')
   await panel.getByRole('button',{name:'Replay vergrößern',exact:true}).tap()
   const theater=page.locator('dialog[open][aria-label="Sprint-Replay"]')
@@ -189,6 +201,7 @@ async function inspectGhostPair(page,best,ms){
   const own=lane.locator('[data-side=own]')
   const rival=lane.locator('[data-side=rival]')
   await Promise.all([own,rival].map(side=>side.locator('canvas[data-live=true][data-team=Zoe]').waitFor({timeout:15000})))
+  assert.equal(await lane.locator('canvas[data-live=true]').count(),2)
   assert.deepEqual(await Promise.all([own.count(),rival.count()]),[1,1])
   const time=theater.getByRole('slider',{name:'Zeit im Replay',exact:true})
   assert.equal(await time.getAttribute('max'),String(ms))

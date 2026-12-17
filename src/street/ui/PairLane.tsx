@@ -1,3 +1,4 @@
+import type {PairAssets} from '../motion/studio/athleteSource'
 import {memo, useCallback, useLayoutEffect, useMemo, useRef} from 'react'
 import {duelComparison} from '../../lib/raceTimeDisplay'
 import {ReplayStart} from '../motion/replayClock'
@@ -23,7 +24,7 @@ type Props={
 
 const number=(n:number)=>n.toFixed(1).replace('.',',')
 const Vector=memo(Sprinter)
-function Athlete({model,ready,expanded,outfit,distance,m,position}:Pick<Props,'model'|'ready'|'expanded'|'outfit'|'distance'>&{m:number,position:number}){
+function Athlete({assets,model,ready,expanded,outfit,distance,m,position}:Pick<Props,'model'|'ready'|'expanded'|'outfit'|'distance'>&{assets:PairAssets,m:number,position:number}){
   const rig=useRef<HTMLDivElement>(null)
   const canvas=useRef<HTMLCanvasElement>(null)
   const poseVector=useCallback((meters:number)=>{
@@ -34,7 +35,7 @@ function Athlete({model,ready,expanded,outfit,distance,m,position}:Pick<Props,'m
     if(!canvas.current?.dataset.live)poseVector(m)
   },[m,outfit,distance,expanded,poseVector])
   return <div className="st-pacer" ref={rig} aria-hidden style={{transform:'translateX('+100*position+'%)'}}>
-    {expanded&&<ReplayRunner compact model={model} canvas={canvas} poseVector={poseVector} look={outfit} ready={ready} m={m} distance={distance}/>}
+    {expanded&&<ReplayRunner pair={assets} model={model} canvas={canvas} poseVector={poseVector} look={outfit} ready={ready} m={m} distance={distance}/>}
     <Vector athlete={outfit}/>
   </div>
 }
@@ -42,6 +43,7 @@ function Athlete({model,ready,expanded,outfit,distance,m,position}:Pick<Props,'m
 // One elapsed timestamp feeds both independent poses. A shared tracking
 // camera keeps small overtakes visible. The two rails retain the full scale.
 export default function PairLane({model,ready,expanded,outfit,distance,goTo,mode,pair,elapsed,ownMs,rivalMs}:Props){
+  const assets=useMemo<PairAssets>(()=>new Map(),[pair,expanded])
   const second=useMemo(()=>new ReplayStart(),[pair])
   const rivalLook=useMemo(()=>mode==='ghost'?outfit:
     {...outfit,accent:outfit.accent===1?3:1,fabric:outfit.fabric===0?3:0},[mode,outfit])
@@ -68,7 +70,7 @@ export default function PairLane({model,ready,expanded,outfit,distance,goTo,mode
           <small>{arrived?'Im Ziel':hint}</small>
         </div>
         <div className="st-pair-track">
-          <Athlete model={lane.clock} {...{ready,expanded,distance}} outfit={lane.side==='own'?outfit:rivalLook} m={lane.m} position={lane.position}/>
+          <Athlete assets={assets} model={lane.clock} {...{ready,expanded,distance}} outfit={lane.side==='own'?outfit:rivalLook} m={lane.m} position={lane.position}/>
           <i className="st-pair-bar"><i style={{width:100*lane.m/distance+'%'}}/></i>
         </div>
       </div>
