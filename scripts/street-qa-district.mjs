@@ -52,14 +52,28 @@ const roads=(kind,width)=>[true,false].map(casing=>({
   paint:{'line-width':['interpolate',['exponential',2],['zoom'],13,1,16,width+(casing?2:0)]}
 }))
 
-export function createDistrict(origin,center){
+// A fictional coastline for the no-fix camera (zoom 2). The local district
+// covers only a few city blocks and is invisible at that scale. Never add
+// a runner, location marker or GPS fix to represent this reference view.
+function overviewWater(){
+  const coast=[[-75,77],[-30,77],[-28,66],[-18,60],[-20,53],[-29,45],[-18,40],
+    [-10,42],[-12,34],[-6,30],[3,33],[12,27],[24,32],[17,39],[25,44],
+    [40,35],[35,22],[22,20],[12,12],[0,9],[-6,14],[-20,12],[-14,1],
+    [-6,-5],[2,-3],[8,-13],[21,-16],[26,-26],[12,-34],[5,-32],
+    [-2,-44],[12,-58],[-15,-67],[-75,-67],[-75,77]]
+  return new GeoJSONVT({type:'Feature',properties:{class:'ocean'},
+    geometry:{type:'Polygon',coordinates:[coast]}},{maxZoom:5})
+}
+
+export function createDistrict(origin,center,{overview=false}={}){
   assert.match(origin,/^http:\/\/127\.0\.0\.1:\d+$/)
   const indexes=district(center)
+  const world=overview?overviewWater():null
   const style={version:8,name:'QA district',sources:{
-    openmaptiles:{type:'vector',attribution:'RUNNIT · Synthetische Vektorkarte',tiles:[origin+'/qa/{z}/{x}/{y}.pbf'],minzoom:13,maxzoom:16}
+    openmaptiles:{type:'vector',attribution:'RUNNIT · Synthetische Vektorkarte',tiles:[origin+'/qa/{z}/{x}/{y}.pbf'],minzoom:overview?0:13,maxzoom:16}
   },layers:[{id:'background',type:'background'},fill('landuse_residential','landuse'),fill('park','park'),
     fill('water','water'),fill('building','building'),...roads('path',2),...roads('minor',6),...roads('primary',11)]}
-  const fixture={style,tiles:0,buildings:0,handle}
+  const fixture={style,tiles:0,buildings:0,coasts:0,handle}
   function handle(route){
     const url=new URL(route.request().url())
     if(url.href==='https://tiles.openfreemap.org/styles/liberty')
@@ -68,7 +82,13 @@ export function createDistrict(origin,center){
     const tile=url.pathname.match(/^\/qa\/(\d+)\/(\d+)\/(\d+)\.pbf$/)
     if(tile){
       const layers={}
-      for(const [name,index] of indexes){
+      if(world&&Number(tile[1])<=5){
+        const water=world.getTile(...tile.slice(1).map(Number))
+        if(water){
+          layers.water=water
+          fixture.coasts+=water.features.length
+        }
+      }else if(Number(tile[1])>=13)for(const [name,index] of indexes){
         const part=index.getTile(...tile.slice(1).map(Number))
         if(part)layers[name]=part
       }

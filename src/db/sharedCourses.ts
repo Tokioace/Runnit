@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { matchesRaceSession } from '../lib/authSessionLifetime.ts';
 import { withRequestDeadline } from '../lib/requestDeadline.ts';
 import type { DraftCourse } from '../lib/sessionCourses.ts';
 import { routeIssue } from '../street/footRoute.ts';
@@ -95,35 +96,45 @@ function decode(data:unknown, {p_action,p_id,p_course}:ReturnType<typeof paramet
 }
 
 export async function sharedCourses(
-  supabase:SupabaseClient, userId:string, request:SharedRequest, signal:AbortSignal,
+  supabase:SupabaseClient, userId:string, sessionSignal:AbortSignal, request:SharedRequest, signal:AbortSignal,
 ):Promise<SharedResponse> {
-  if (typeof userId !== 'string' || !uuid.test(userId) || !signal || signal.aborted) throw failed();
+  if (typeof userId !== 'string' || !uuid.test(userId) || !sessionSignal || sessionSignal.aborted ||
+      !signal || signal.aborted) throw failed();
   const args = parameters(request);
-  // The RPC identifies the caller only from Auth. Pin the verified bearer
-  // even if the SDK changes accounts while preparing its POST.
-  const response = await withRequestDeadline(async inner => {
-    async function bearer() {
-      const {data,error} = await supabase.auth.getSession();
-      const session = data.session;
-      if (inner.aborted || error || session?.user?.id !== userId ||
-          typeof session.access_token !== 'string' || !session.access_token ||
-          typeof session.expires_at !== 'number' || !Number.isFinite(session.expires_at) ||
-          session.expires_at*1000 <= Date.now()) throw failed();
-      return session.access_token;
-    }
-    const token = await bearer();
-    if (inner.aborted) throw failed();
-    const verified = await supabase.auth.getUser(token);
-    if (inner.aborted || verified.error || verified.data.user?.id !== userId ||
-        token !== await bearer() || inner.aborted) throw failed();
-    const result = await supabase.rpc('shared_courses', args)
-      .setHeader('Authorization','Bearer '+token).abortSignal(inner);
-    if (inner.aborted || token !== await bearer()) throw failed();
-    return result;
-  }, undefined, signal).catch(()=>{ throw failed(); });
-  if (signal.aborted) throw failed();
-  const {status,data,error} = response;
-  if (status === 404 && data === null && error?.code === 'PGRST202') throw new SharedCoursesUnavailable();
-  if (status !== 200 || error !== null) throw failed();
-  return decode(data,args);
+  // The panel may retire independently of the login that opened it.
+  const operation = new AbortController();
+  const cancel = () => operation.abort();
+  sessionSignal.addEventListener('abort',cancel);
+  signal.addEventListener('abort',cancel);
+  try {
+    // The RPC identifies the caller only from Auth. Pin the verified bearer
+    // even if the SDK changes accounts while preparing its POST.
+    const response = await withRequestDeadline(async inner => {
+      async function bearer() {
+        const {data,error} = await supabase.auth.getSession();
+        const session = data.session;
+        if (inner.aborted || error || session?.user?.id !== userId || !matchesRaceSession(sessionSignal, session) ||
+            typeof session.expires_at !== 'number' || !Number.isFinite(session.expires_at) ||
+            session.expires_at*1000 <= Date.now()) throw failed();
+        return session.access_token;
+      }
+      const token = await bearer();
+      if (inner.aborted) throw failed();
+      const verified = await supabase.auth.getUser(token);
+      if (inner.aborted || verified.error || verified.data.user?.id !== userId ||
+          token !== await bearer() || inner.aborted) throw failed();
+      const result = await supabase.rpc('shared_courses', args)
+        .setHeader('Authorization','Bearer '+token).abortSignal(inner);
+      if (inner.aborted || token !== await bearer()) throw failed();
+      return result;
+    }, undefined, operation.signal).catch(()=>{ throw failed(); });
+    if (operation.signal.aborted) throw failed();
+    const {status,data,error} = response;
+    if (status === 404 && data === null && error?.code === 'PGRST202') throw new SharedCoursesUnavailable();
+    if (status !== 200 || error !== null) throw failed();
+    return decode(data,args);
+  } finally {
+    sessionSignal.removeEventListener('abort',cancel);
+    signal.removeEventListener('abort',cancel);
+  }
 }

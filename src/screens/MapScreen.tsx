@@ -2850,14 +2850,15 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
           )}
         </>
       )}
-      {/* Background updates are silent; a fixed LIVE chip never shifts content. */}
-      {arcadeMapView === 'map' && wideMapView && !hotspotDemoEnabled && !(street && (sessionProblem || mapTilesUnavailable)) && (
+      {/* An empty snapshot during GPS recovery doesn't establish that no duels exist. */}
+      {arcadeMapView === 'map' && wideMapView && !hotspotDemoEnabled && !sessionProblem && !mapTilesUnavailable &&
+        (!authUser || !locationProblem || regionalRuns.length > 0) && (
         <div className="runnit-community-map-legend" aria-label="Übersicht über echte offene Rennen">
           <span className="runnit-community-map-signal" aria-hidden="true" />
-          {!authUser ? 'NETWORK · LIVE-RENNEN NACH ANMELDUNG'
+          {!authUser ? 'Anmelden für Live-Rennen'
             : regionalRuns.length > 0
               ? `LIVE SIGNAL · ${regionalRuns.length} ${regionalRuns.length === 1 ? 'CHALLENGE' : 'CHALLENGES'}`
-              : 'NETWORK · KEINE LIVE-CHALLENGES'}
+              : 'Keine Duelle angezeigt'}
         </div>
       )}
 

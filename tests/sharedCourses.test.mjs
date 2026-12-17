@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { sharedCourses, SharedCoursesUnavailable } from '../src/db/sharedCourses.ts';
+import { createAuthSessionLifetime } from '../src/lib/authSessionLifetime.ts';
 import { lengthOf } from '../src/street/geometry.ts';
 
 const key = n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
@@ -13,17 +14,22 @@ const publish = {action:'publish',id,course};
 const get = {action:'get',id}, list = {action:'list'}, mine = {action:'mine'};
 const empty = {links:[],courses:[]};
 const ok = items=>({status:200,error:null,data:{ok:true,items}});
-const session = {access_token:'fixture',expires_at:Math.floor(Date.now()/1000)+3600,user:{id:user}};
+function login(n=6, revision=0) {
+  const payload = Buffer.from(JSON.stringify({sub:user,session_id:key(n)})).toString('base64url');
+  return {access_token:'fixture.'+payload+'.'+revision,expires_at:Math.floor(Date.now()/1000)+3600,user:{id:user}};
+}
+const session = login();
 const next = ()=>new Promise(resolve=>setImmediate(resolve));
 
 function client(reply) {
   const calls = [];
+  const owner = createAuthSessionLifetime();
   const sdk = {
-    calls,session,
+    calls,session,owner,sessionSignal:owner.update(session),
     auth:{
       async getSession(){return {data:{session:sdk.session},error:null};},
       async getUser(token){
-        assert.equal(token,session.access_token);
+        assert.equal(token,sdk.session.access_token);
         return {data:{user:session.user},error:null};
       },
     },
@@ -37,7 +43,7 @@ function client(reply) {
         },
       };
     },
-    run:(request,signal=new AbortController().signal)=>sharedCourses(sdk,user,request,signal),
+    run:(request,signal=new AbortController().signal)=>sharedCourses(sdk,user,sdk.sessionSignal,request,signal),
   };
   return sdk;
 }
@@ -59,7 +65,7 @@ test('one pinned request per action transmits only explicit share keys and retur
     assert.equal(sdk.calls.length,1);
     const {signal,...rpc} = sdk.calls[0];
     assert.ok(signal instanceof AbortSignal);
-    assert.deepEqual(rpc,{name:'shared_courses',headers:{Authorization:'Bearer fixture'},
+    assert.deepEqual(rpc,{name:'shared_courses',headers:{Authorization:'Bearer '+session.access_token},
       args:{p_action:request.action,p_id:request.id??null,p_course:request.course??null}});
   }
 });
@@ -71,7 +77,7 @@ test('malformed intent, private metadata, invalid UUIDs and retired logins canno
     {...publish,course:id}, {...publish,course:course.replace('8000','7000')}, {...publish,points}])
     await assert.rejects(sdk.run(bad));
   await assert.rejects(sdk.run(publish,AbortSignal.abort()));
-  await assert.rejects(sharedCourses(sdk,'',mine,new AbortController().signal));
+  await assert.rejects(sharedCourses(sdk,'',sdk.sessionSignal,mine,new AbortController().signal));
   assert.equal(sdk.calls.length,0);
 });
 
@@ -154,6 +160,65 @@ test('one shared deadline and session cancellation retire pending verification a
     if (timeout) t.mock.timers.tick(15000);
     else controller.abort();
     await assert.rejects(response);
+    if (!auth) assert.equal(sdk.calls[0].signal.aborted,true);
+    deferred.resolve(auth?{data:{user:session.user},error:null}:ok([link]));
+    await next();
+    assert.equal(sdk.calls.length,auth?0:1);
+  }
+});
+
+test('a later login to the same account cannot authorize the first action from an old route screen',async()=>{
+  for (const action of [mine,list,get,publish,{action:'withdraw',id},{action:'report',id}]) {
+    const sdk = client(ok([]));
+    sdk.session = login(7); // SDK has changed before the Auth callback updates React.
+    let verified = 0;
+    sdk.auth.getUser = async()=>{ verified++; return {data:{user:session.user},error:null}; };
+    await assert.rejects(sdk.run(action));
+    assert.equal(verified,0);
+    assert.equal(sdk.calls.length,0);
+  }
+  const sdk = client(ok([own]));
+  for (const unbound of [undefined,AbortSignal.abort(),new AbortController().signal])
+    await assert.rejects(sharedCourses(sdk,user,unbound,mine,new AbortController().signal));
+  assert.equal(sdk.calls.length,0);
+});
+
+test('same-owner logins cannot take over verification, a private directory reply or publication readback',async()=>{
+  const verifying = client(ok([link]));
+  verifying.auth.getUser = async()=>{
+    verifying.session = login(7);
+    return {data:{user:session.user},error:null};
+  };
+  await assert.rejects(verifying.run(publish));
+  assert.equal(verifying.calls.length,0);
+  for (const request of [mine,publish]) {
+    const sdk = client(()=>{ sdk.session=login(7); return ok([request===mine?own:link]); });
+    await assert.rejects(sdk.run(request));
+    await assert.rejects(sdk.run(mine));
+    assert.equal(sdk.calls.length,1);
+  }
+});
+
+test('a refresh keeps the screen login and pins the new bearer on the next route query',async()=>{
+  const sdk = client(ok([own]));
+  await sdk.run(mine);
+  sdk.session = login(6,1);
+  assert.equal(sdk.owner.update(sdk.session),sdk.sessionSignal);
+  assert.deepEqual((await sdk.run(mine)).links,[own]);
+  assert.deepEqual(sdk.calls.map(call=>call.headers.Authorization),
+    ['Bearer '+session.access_token,'Bearer '+sdk.session.access_token]);
+});
+
+test('revoking the owning login retires pending verification and transport even while the screen stays open',async()=>{
+  for (const auth of [true,false]) {
+    const deferred = Promise.withResolvers(), screen = new AbortController();
+    const sdk = client(()=>deferred.promise);
+    if (auth) sdk.auth.getUser = ()=>deferred.promise;
+    const pending = sdk.run(publish,screen.signal);
+    await next();
+    sdk.owner.update(login(7));
+    await assert.rejects(pending);
+    assert.equal(screen.signal.aborted,false);
     if (!auth) assert.equal(sdk.calls[0].signal.aborted,true);
     deferred.resolve(auth?{data:{user:session.user},error:null}:ok([link]));
     await next();

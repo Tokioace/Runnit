@@ -207,9 +207,57 @@ BEGIN
  THEN RAISE EXCEPTION 'Combined upgrade changed sprint evidence or transaction'; END IF;
 END
 $street_installed$;
+-- Exercise the exact inventory before installation, after installation
+-- and with reversible configuration drift in the synthetic 951 upgrade.
+DO $before$
+BEGIN
+ IF NOT EXISTS(SELECT FROM pair_preflight WHERE NOT pairs_match
+    AND pair_status->>'duel_replay'='missing-signature'
+    AND pair_status->>'get_duel_history_pairs'='matched') THEN
+   RAISE EXCEPTION 'Unexpected pair preflight before installation: %',(SELECT pair_status FROM pair_preflight);
+ END IF;
+END
+$before$;
+\ir duel_replay.sql
+SAVEPOINT pair_contract;
+DO $installed$
+BEGIN
+ IF NOT EXISTS(SELECT FROM pair_preflight WHERE pairs_match) THEN
+   RAISE EXCEPTION 'Incompatible pair RPCs: %',(SELECT pair_status FROM pair_preflight);
+ END IF;
+END
+$installed$;
+REVOKE EXECUTE ON FUNCTION public.duel_replay(uuid,uuid,text,jsonb) FROM authenticated;
+ALTER FUNCTION public.get_duel_history_pairs(uuid[]) VOLATILE;
+DO $drift$
+BEGIN
+ IF NOT EXISTS(SELECT FROM pair_preflight WHERE NOT pairs_match
+    AND pair_status->>'duel_replay'='unexpected-grants'
+    AND pair_status->>'get_duel_history_pairs'='incompatible') THEN
+   RAISE EXCEPTION 'Missing privileges or wrong volatility went undetected';
+ END IF;
+END
+$drift$;
+ROLLBACK TO SAVEPOINT pair_contract;
+ALTER FUNCTION public.duel_replay(uuid,uuid,text,jsonb) SECURITY INVOKER;
+ALTER FUNCTION public.get_duel_history_pairs(uuid[]) RESET search_path;
+DO $boundary$
+BEGIN
+ IF NOT EXISTS(SELECT FROM pair_preflight WHERE NOT pairs_match
+    AND pair_status->>'duel_replay'='unsafe-definition'
+    AND pair_status->>'get_duel_history_pairs'='unsafe-definition') THEN
+   RAISE EXCEPTION 'Unexpected execution role or search path went undetected';
+ END IF;
+END
+$boundary$;
+ROLLBACK TO SAVEPOINT pair_contract;
+RELEASE SAVEPOINT pair_contract;
 SET LOCAL ROLE authenticated;
 DO $street_owner$
 BEGIN
+ IF public.duel_replay(auth.uid(),current_setting('test.history')::uuid,'take',NULL)
+      IS DISTINCT FROM '{"state":"closed","mine":null,"peer":null}'::jsonb
+ THEN RAISE EXCEPTION 'Historical race unexpectedly yielded a replay'; END IF;
  IF public.route_training_slot(auth.uid(),'probe',NULL,NULL)
       IS DISTINCT FROM '{"ok":true,"generation":1,"ttl_ms":0}'::jsonb
  OR (SELECT results FROM public.get_duel_history_pairs(ARRAY[current_setting('test.history')::uuid]))
@@ -277,6 +325,10 @@ SET LOCAL ROLE authenticated;
 SET LOCAL request.headers='{"x-client-info":"runnit/sprint-60-v1"}';
 DO $mixed_expired$
 BEGIN
+ BEGIN
+  PERFORM public.duel_replay(auth.uid(),current_setting('test.history')::uuid,'status',NULL);
+  RAISE EXCEPTION 'Expired login queried replay state';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  IF runnit_session_private.supports_sprint_60() IS NOT TRUE
  OR runnit_session_private.has_live_session() IS NOT FALSE
  OR EXISTS(SELECT FROM public.duels) OR EXISTS(SELECT FROM public.ghost_run_sessions)
@@ -322,6 +374,12 @@ ROLLBACK TO SAVEPOINT street_upgrade;
 RELEASE SAVEPOINT street_upgrade;
 DO $street_restored$
 BEGIN
+ IF to_regclass('runnit_private.duel_replays') IS NOT NULL
+ OR to_regclass('runnit_private.duel_replay_sweep') IS NOT NULL
+ OR NOT EXISTS(SELECT FROM pair_preflight WHERE NOT pairs_match
+    AND pair_status->>'duel_replay'='missing-signature'
+    AND pair_status->>'get_duel_history_pairs'='matched')
+ THEN RAISE EXCEPTION 'Pair contract not restored after rollback'; END IF;
  IF pg_current_xact_id() IS DISTINCT FROM (SELECT caller_xid FROM sprint_caller)
  OR (SELECT function_status FROM sprint_street_contract) IS DISTINCT FROM (SELECT contracts FROM sprint_street_before)
  OR (SELECT to_jsonb(t) FROM sprint_fixture_transition t) IS DISTINCT FROM (SELECT transition_checks FROM sprint_street_before)

@@ -10,7 +10,7 @@ import unittest
 builder = runpy.run_path(str(Path(__file__).with_name('build-sprint-slot-upgrade.py')))
 read_candidate = runpy.run_path(str(Path(__file__).with_name('build-release-rehearsal.py')))['read_candidate']
 street_order = ('route_training_slots.sql', 'private_courses.sql',
-                *runpy.run_path(str(Path(__file__).with_name('rival_upgrade_probe.py')))['ORDER'])
+                *runpy.run_path(str(Path(__file__).with_name('rival_upgrade_probe.py')))['ORDER'], 'duel_replay.sql')
 query = (builder['SOURCE'] / 'sprint_slot_input_preflight.sql').read_text(encoding='utf-8')
 real = builder['upgrade']()
 synthetic = builder['upgrade'](fixture=True)
@@ -56,6 +56,17 @@ class SprintInputTest(unittest.TestCase):
         inventory = (source / 'street_contract_preflight.sql').read_text(encoding='utf-8').strip()
         self.assertIn('CREATE TEMP VIEW sprint_street_contract AS\n' + inventory, fixture_probe())
         self.assertNotIn('sprint_street_contract', real + synthetic)
+
+    def test_duel_pair_probe_checks_exact_bodies_inside_rollback_only(self):
+        source = builder['SOURCE']
+        query = (source / 'duel_pair_preflight.sql').read_text().strip()
+        self.assertIn('CREATE TEMP VIEW pair_preflight AS\n' + query, fixture_probe())
+        for name, tag in [('duel_replay.sql', '$rpc$'), ('history_pair_batch.sql', '$batch$')]:
+            _, body, _ = (source / name).read_bytes().split(tag.encode())
+            self.assertEqual(query.count(sha256(body).hexdigest()), 1)
+        for output in (real, synthetic):
+            self.assertNotIn('pair_preflight', output)
+            self.assertNotIn('public.duel_replay(', output)
 
     def test_mixed_logins_remain_inside_combined_rollback(self):
         fixture = (builder['SOURCE'] / 'test_upgrade_sprint_slots.sql').read_text(encoding='utf-8')
@@ -168,6 +179,7 @@ def fixture_probe():
     for name in street_order:
         read_candidate(builder['SOURCE'], name)
     _, inventory = read_candidate(builder['SOURCE'], 'street_contract_preflight.sql')
+    _, pairs = read_candidate(builder['SOURCE'], 'duel_pair_preflight.sql')
     baseline = contract(real)
     if query.count(baseline) != 1:
         raise ValueError('Preflight no longer matches generator')
@@ -203,6 +215,8 @@ END
 $slot_input$;
 CREATE TEMP VIEW sprint_street_contract AS
 {inventory}
+CREATE TEMP VIEW pair_preflight AS
+{pairs}
 CREATE TEMP VIEW sprint_fixture_transition AS
 {transition}
 DO $before_slots$

@@ -203,8 +203,8 @@
 .dark [data-street-map] .st-map-preview {
   display:flex;align-items:center;gap:10px;flex:none;margin:0 10px 6px;min-height:60px;
   padding:6px 12px;color:#fff;text-decoration:none;border:1px solid #abeaff;
-  background:linear-gradient(99deg,#022043 17%,#023466ef 49%,transparent 80%),
-    #00447d url('/street/spikes.webp') right 58% / 55% auto no-repeat;
+  background:linear-gradient(105deg,#022043 28%,#023466f5 51%,transparent 76%),
+    #00447d url('/street/skyline-sprint.webp') right top / 60% auto no-repeat;
   border-radius:21px 10px;box-shadow:var(--aero-rim);font:italic 870 18px/1.1 var(--aero-font);
 }
 .dark [data-street-map] .st-map-preview svg {color:var(--aero-lime)}
@@ -212,6 +212,24 @@
   display:block;font:720 13px/1.3 var(--aero-font);color:#ccf2ff;margin-top:2px
 }
 .dark [data-street-map] .st-map-preview:focus-visible {outline:3px solid white;outline-offset:1px}
+/* Keep the real map exposed below the GPS notice. Only the unranked
+   preview carries runner art. Its gap replaces the previous bottom inset. */
+@media (orientation:portrait) {
+  .dark [data-street-map] .runnit-map-alerts[data-preview]:not(:has(.runnit-tile-alert)) {
+    gap:6px;border:0;border-radius:0;background:none;box-shadow:none;
+  }
+  .dark [data-street-map] .runnit-map-alerts[data-preview]:not(:has(.runnit-tile-alert)) > div {
+    border:1px solid #aff1ff;border-radius:19px;background:var(--aero-glass);box-shadow:var(--aero-rim);
+  }
+  .dark [data-street-map] .runnit-map-alerts[data-preview]:not(:has(.runnit-tile-alert)) .st-map-preview {
+    margin:0;outline-offset:-4px;
+  }
+}
+@media (orientation:portrait) and (min-height:700px) {
+  .dark [data-street-map] .runnit-map-alerts:has(.runnit-tile-alert) .st-map-preview {
+    min-height:clamp(88px,13dvh,118px);
+  }
+}
 @media (orientation:landscape) and (min-width:540px) and (max-height:430px) {
   .dark [data-street-map] .runnit-map-alerts[data-preview] {
     display:grid;max-width:620px;grid-template-columns:1.25fr 1fr;align-items:center;
@@ -467,7 +485,12 @@
    The Street dock is already outside the map. */
 .dark [data-street-map] .maplibregl-control-container {position:absolute;inset:0;pointer-events:none}
 .dark [data-street-map] .maplibregl-ctrl-bottom-right {bottom:0;right:5px}
-.dark [data-street-map]:has(.st-spot,.runnit-tile-alert) .maplibregl-ctrl-bottom-right {bottom:72px}
+.dark [data-street-map]:has(.st-spot,.runnit-tile-alert:only-child,.runnit-map-alerts[data-provisional]) .maplibregl-ctrl-bottom-right {bottom:72px}
+/* With GPS and tile errors together the retry is in the top panel.
+   Leave the credits below it, including when a partial map is loaded. */
+.dark [data-street-map]:where(:has(.maplibregl-ctrl-attrib-inner:not(:empty))) .runnit-map-alerts[data-preview] {
+  max-height:calc(100% - var(--runnit-map-tools-top) - 100px)
+}
 .dark [data-street-map] .maplibregl-ctrl-attrib {max-width:calc(100vw - 24px);font:500 11px/1.35 var(--aero-font)}
 @media (orientation:landscape) and (max-height:490px) {
   .dark [data-street-map] {

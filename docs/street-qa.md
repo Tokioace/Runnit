@@ -1254,3 +1254,12 @@ V365 `7dca6174` bestand alle sechs Prüfungen. Im [Chromium-Lauf](https://github
 - Namensabgleich und Ranglistenfreigabe verwenden das beim Abgleich gewählte Token. Löschanfragen bleiben deaktiviert. Ihre synthetischen Tests decken den Wechsel beim Öffnen, während der Identitätsprüfung und vor der Bestätigung ab. Keine echten Konten verändert.
 - Die CodeQL-Hinweise 131 und 132 zu V365 betrafen den Vergleich der Street-Dateien. Der Build öffnet jetzt ohne Linkverfolgung, prüft und liest denselben Dateideskriptor. Die lokalen Tests weisen Verknüpfungen zu inhaltsgleichen Dateien und Verzeichnissen auf beiden Seiten zurück.
 - Für den regulären privaten Terminstart gilt der Weg über `AccountDuelCheckIn` und `rival_duel_start`. Die Bestandsprüfung V359 unterscheidet nun ausdrücklich den isolierten Testadapter.
+
+V366 `291f33b8` mit sechs erfolgreichen Prüfungen und beiden geschlossenen CodeQL-Hinweisen. [Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/50065583760) mit Erneuerung und neuer Anmeldung. [Kontodialoge](review/v366-datenschutz.webp) links V279b und rechts V366 bei 320 und 390 Pixeln. Die synthetische Lautstärke der Rennsignale unterscheidet sich zwischen den Testkonten.
+
+## V367 · Standort und Beta-Probe
+
+- Ohne GPS bleiben Standortprüfung und ungewertete Rennvorschau klar getrennt. Eine leere Antwort während der Standortsuche belegt keine Abwesenheit von Duellen. Die bisherige Testkarte enthielt bei Zoomstufe 2 keine Kacheln. Die neue Testansicht zeigt eine fiktive Küste. Sie gehört ausschließlich in die Bildschirmprüfung. Der Vergleich mit V365 enthält damit einen Wechsel der Kartengrundlage.
+- Alle sieben Aktionen für geteilte Strecken berücksichtigen die Anmeldung der geöffneten Ansicht und den Abbruch der jeweiligen Aktion. Die SDK-Prüfung mit synthetischen Konten trennt einen regulären Tokenwechsel von der erneuten Anmeldung desselben Nutzers.
+- [Kurze Bewegungskontrollen](ghost-native-acceptance.md#v367--zu-kurze-kontrollen) mit fehlender Auswertung zählen nicht als fehlerfreie Messung.
+- Die neue [Paarprüfung](duel-replay.md#prüfung-vor-der-beta) ergab in RUNNIT-BETA zweimal `missing-signature`. Nur Metadaten gelesen. Kein Funktionsaufruf auf Anwendungsdaten, keine Migration. In der Testdatenbank sollen bestehende Ergebnisse lesbar bleiben, der historische Lauf keine fremde Spur liefern und eine abgelaufene Anmeldung keinen Replay-Status erhalten. Alle Änderungen am Testbestand werden zurückgerollt.

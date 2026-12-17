@@ -56,7 +56,7 @@ function OwnerAccess({course,userId,sessionSignal,beginAccountMutation}:Owner) {
 
   async function read(signal:AbortSignal,expected?:string|null) {
     try {
-      const {links}=await sharedCourses(supabase,userId,{action:'mine'},signal);
+      const {links}=await sharedCourses(supabase,userId,sessionSignal,{action:'mine'},signal);
       if(signal.aborted)return;
       const current=links.find(item=>item.course_id===course.id)?.id??null;
       if(expected && !current){
@@ -91,7 +91,7 @@ function OwnerAccess({course,userId,sessionSignal,beginAccountMutation}:Owner) {
       const request=published?{action:'withdraw' as const,id}:{action:'publish' as const,id,course:course.id};
       // A timeout is ambiguous. Read ownership after either outcome and
       // never replay a publication or withdrawal automatically.
-      try {await sharedCourses(supabase,userId,request,signal);} catch { /* read back below */ }
+      try {await sharedCourses(supabase,userId,sessionSignal,request,signal);} catch { /* read back below */ }
       if(signal.aborted)return;
       current();
       await read(signal,published?null:id);
@@ -133,7 +133,7 @@ function MyShares({userId,sessionSignal}:{userId:string;sessionSignal:AbortSigna
     const controller=new AbortController();
     const stop=()=>controller.abort();
     sessionSignal.addEventListener('abort',stop);
-    sharedCourses(supabase,userId,{action:'mine'},controller.signal).then(
+    sharedCourses(supabase,userId,sessionSignal,{action:'mine'},controller.signal).then(
       result=>{if(!controller.signal.aborted)setLinks(result.links);},
       ()=>{if(!controller.signal.aborted)fail(true);}
     );
@@ -181,10 +181,10 @@ function Community({userId,sessionSignal,id,training,beginAccountMutation,retry}
     sessionSignal.addEventListener('abort',stop);
     async function fetchCourses(){
       try{
-        const {courses}=await sharedCourses(supabase,userId,id===null?{action:'list'}:{action:'get',id:publicId!},signal);
+        const {courses}=await sharedCourses(supabase,userId,sessionSignal,id===null?{action:'list'}:{action:'get',id:publicId!},signal);
         if(signal.aborted)return;
         if(id && !training){
-          const {links}=await sharedCourses(supabase,userId,{action:'mine'},signal);
+          const {links}=await sharedCourses(supabase,userId,sessionSignal,{action:'mine'},signal);
           if(signal.aborted)return;
           manage(links.find(link=>link.id===publicId)?.course_id);
         }
@@ -219,7 +219,7 @@ function Community({userId,sessionSignal,id,training,beginAccountMutation,retry}
       // The owner can withdraw while the runner reads the safety notice.
       // Discard the old preview before any GPS or slot request on failure.
       try{
-        const {courses}=await sharedCourses(supabase,userId,{action:'get',id:publicId!},signal);
+        const {courses}=await sharedCourses(supabase,userId,sessionSignal,{action:'get',id:publicId!},signal);
         const latest=courses[0];
         if(latest.name===course.name && latest.meters===course.meters &&
            JSON.stringify(latest.points)===JSON.stringify(course.points))return true;
@@ -236,7 +236,7 @@ function Community({userId,sessionSignal,id,training,beginAccountMutation,retry}
     confirm('busy');
     try{
       const current=beginAccountMutation();
-      await sharedCourses(supabase,userId,{action:'report',id:publicId},signal);
+      await sharedCourses(supabase,userId,sessionSignal,{action:'report',id:publicId},signal);
       if(signal.aborted)return;
       current();
       clearRouteHistory(sessionSignal,'shared-'+publicId);

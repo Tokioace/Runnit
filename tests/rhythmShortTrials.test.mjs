@@ -5,6 +5,63 @@ const capture=()=>({schema:'runnit-ghost-diagnostic-v1',target_distance_m:50,raw
  run_state:'stopped',elapsed_ms:null,motion_samples:241,motion_gaps:0,steps_count:0,interrupted:false,
  diagnostics:{motionTraceTruncated:false},native_diagnostic_pending:false,native_orientation_trace:null,
  motion:Array.from({length:241},(_,i)=>({t_ms:Math.round(i*1000/60),ax:0,ay:0,az:0,magnitude:0}))});
+function withClocks(webMs,nativeMs){
+ const samples=duration=>Array.from({length:duration===0?1:151},(_,i)=>({
+  t_ms:100+Math.round(i*duration/150),ax:0,ay:0,az:0,magnitude:0}));
+ const web=samples(webMs),native=samples(nativeMs);
+ return {...capture(),motion_permission:'granted',motion_samples:web.length,motion:web,
+  native_diagnostic:{diagnostic_only:true,status:'stopped',elapsedMs:5000,
+   sprint:{targetM:50,invalid:false,startOffsetMs:500}},
+  native_orientation_trace:{schema:'runnit-native-orientation-v1',attitude_frame:'reference-to-device-v1',
+   time_origin:'native_arm',diagnostic_only:true,reference_frame:'xArbitraryZVertical',
+   duration_ms:native.at(-1).t_ms,retained_samples:native.length,missing_orientation_samples:0,truncated:false,
+   motion:native.map(s=>({...s,attitude_t_ms:s.t_ms,gravity_mps2:[0,0,9.81],
+    rotation_rate_rad_s:[0,0,0],attitude_matrix:[1,0,0,0,1,0,0,0,1]}))}};
+}
+function assertUnevaluable(clock){
+ assert.equal(clock.paired,false);
+ assert.equal(clock.baselineError,null);
+ assert.equal(clock.candidateError,null);
+ for(const result of [clock.baseline,clock.candidate])
+  assert.deepEqual(result,{status:'unavailable',candidates:null});
+}
+test('a single observation or only short segments cannot prove zero error',()=>{
+ const plan=createShortRhythmPlan();
+ for(const [i,duration] of [0,2499].entries())
+  Object.assign(plan[i],{outcome:'captured',reference:{web:0,native:0},report:withClocks(duration,2500)});
+ const {groups,results}=summarizeShortRhythmTrials(plan);
+ assert.equal(groups[0].attempted,2);
+ assert.equal(groups[0].captured,2);
+ assert.deepEqual(groups[0].clocks.web,{paired:0,unevaluable:2,baselineAbsoluteError:null,candidateAbsoluteError:null});
+ for(const row of results.slice(0,2)){
+  assertUnevaluable(row.web);
+  assert.equal(row.native.paired,true);
+  assert.equal(row.native.candidateError,0);
+ }
+});
+test('a short native segment leaves a complete Web control at exactly 2500 ms evaluable',()=>{
+ const plan=createShortRhythmPlan();
+ Object.assign(plan[8],{outcome:'captured',reference:{web:0,native:0},report:withClocks(2500,2499)});
+ const {groups,results}=summarizeShortRhythmTrials(plan);
+ assertUnevaluable(results[8].native);
+ assert.equal(groups[2].clocks.native.unevaluable,1);
+ assert.equal(results[8].web.paired,true);
+ assert.equal(results[8].web.baselineError,0);
+});
+test('explicit Web motion denial excludes the Web count but preserves native evidence',()=>{
+ const plan=createShortRhythmPlan();
+ for(const [i,permission] of ['denied','unavailable'].entries()){
+  const report={...withClocks(2500,2500),motion_permission:permission};
+  Object.assign(plan[4+i],{outcome:'captured',reference:{web:3,native:3},report});
+ }
+ const {groups,results}=summarizeShortRhythmTrials(plan);
+ assert.equal(groups[1].clocks.web.unevaluable,2);
+ assert.equal(groups[1].clocks.native.paired,2);
+ for(const row of results.slice(4,6)){
+  assertUnevaluable(row.web);
+  assert.equal(row.native.candidateError,-3);
+ }
+});
 test('fixed phases and conditions; all unrun slots retained without fabricated zero error',()=>{
  const plan=createShortRhythmPlan(),result=summarizeShortRhythmTrials(plan);
  assert.equal(plan.length,16);assert.equal(result.groups.length,4);

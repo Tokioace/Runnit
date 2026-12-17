@@ -17,12 +17,17 @@ export function createShortRhythmPlan(){
 // An independently observed zero is evidence, an absent reference is not.
 // For positive contacts the observer must cover that exact clock's full
 // observed prefix; the native window may end before the Web capture.
-function countContext(replay){
- return replay.status==='observed-prefix'||replay.status==='partial'?
-  {status:replay.status,candidates:replay.candidateCount}: {status:'unavailable',candidates:null};
+function countContext(replay,permitted){
+ // A gap-free prefix can end before the detector evaluates any segment.
+ // Use its own decisions so an evaluated, inactive segment still counts.
+ const evaluated=replay.status==='observed-prefix'&&
+  Object.entries(replay.activityAudit.counts).some(([reason,n])=>reason!=='short-segment'&&n>0);
+ if(permitted&&(replay.status==='partial'||evaluated))
+  return {status:replay.status,candidates:replay.candidateCount};
+ return {status:'unavailable',candidates:null};
 }
-function pair(base,next,reference){
- const a=countContext(base),b=countContext(next);
+function pair(base,next,reference,permitted=true){
+ const a=countContext(base,permitted),b=countContext(next,permitted);
  const complete=a.status==='observed-prefix'&&b.status==='observed-prefix'&&reference!==null;
  return {reference,baseline:a,candidate:b,paired:complete,
   baselineError:complete?a.candidates-reference:null,candidateError:complete?b.candidates-reference:null};
@@ -61,7 +66,10 @@ export function summarizeShortRhythmTrials(trials){
   // Reject the whole plan on reuse. Input order must never decide
   // whether the shared capture counts as calibration or validation.
   checkGhostCapture(captures,slot.report);
-  results.push({...info,reference:slot.reference,web:pair(baseline.web,candidate.web,slot.reference.web),
+  // Older exports can omit Web permission. An explicit denial applies
+  // only to the Web capture, independently of native Core Motion.
+  const webPermitted=!Object.hasOwn(slot.report,'motion_permission')||slot.report.motion_permission==='granted';
+  results.push({...info,reference:slot.reference,web:pair(baseline.web,candidate.web,slot.reference.web,webPermitted),
    native:pair(baseline.nativeCorrected,candidate.nativeCorrected,slot.reference.native),
    nativeMotionContext:candidate.nativeMotionContext});
  }

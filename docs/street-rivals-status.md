@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V366 · Kontodialoge und Datenschutz · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V367 · Standort und Beta-Probe · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V366
+## Aktueller Prüfstand V367
+
+[Standort und Beta-Probe](street-qa.md#v367--standort-und-beta-probe). 2.499 lokale Tests in 400 Dateien, TypeScript, beide Builds, 46 iOS-Projektprüfungen, zehn API-Tests im Prozess und 38 Python-Prüfungen zur Datenbankvorbereitung bestanden. Der [Katalogabgleich für den Verlauf und das gemeinsame Replay](duel-replay.md#prüfung-vor-der-beta) zeigt zwei fehlende Funktionen. Keine Datenänderung und kein neuer TestFlight-Upload.
+
+### V366
 
 [Kontodialoge und Datenschutz](street-qa.md#v366--kontodialoge-und-datenschutz). 2.492 lokale Tests in 400 Dateien, TypeScript, beide Builds, 46 iOS-Projektprüfungen und zehn API-Tests im Prozess bestanden. Die neue Browserprobe behält Passwortentwürfe bei einer Token-Erneuerung und erwartet bei Neuanmeldung ein leeres Formular. Keine Änderungen an der Beta-Verteilung.
 

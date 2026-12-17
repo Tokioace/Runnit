@@ -14,7 +14,7 @@ const backend='https://runnit-preview.invalid'
 // resolves the vector-tile libraries from the isolated lockfile installation.
 export async function captureMapStates(page,origin,capture,factory) {
   const createDistrict=factory??(await import('./street-qa-district.mjs')).createDistrict
-  const district=createDistrict(origin,center)
+  const district=createDistrict(origin,center,{overview:!factory})
   const context=page.context()
   const fixture=route=>district.handle(route)
   await context.route(style,fixture)
@@ -83,6 +83,12 @@ export async function captureMapStates(page,origin,capture,factory) {
     await page.locator('.maplibregl-ctrl-attrib').filter({hasText:'Synthetische Vektorkarte'}).first().waitFor({state:'attached'})
     assert.equal(await marker.count(),0)
     assert.equal(await choose.count(),0)
+    if(!factory){
+      const deadline=Date.now()+8000
+      while(!district.coasts && Date.now()<deadline)await page.waitForTimeout(100)
+      assert.ok(district.coasts>0,'Missing synthetic world-view tiles')
+      assert.equal(await page.locator('.st-map-preview').getAttribute('href'),'/demo?distance=60&view=stadium')
+    }
     await capture('map-missing')
 
     await fix(38)
@@ -124,6 +130,7 @@ export async function captureMapStates(page,origin,capture,factory) {
     await choose.waitFor()
     assert.equal(await page.locator('.runnit-tile-alert').count(),0)
     await mapLayers(true)
+    if(!factory)assert.equal(await page.locator('.st-map-preview').count(),0)
     await capture('map-ready')
     await button('LISTE').click()
     await page.locator('.runnit-arcade-map-empty').waitFor()
@@ -159,7 +166,10 @@ export async function captureMapStates(page,origin,capture,factory) {
         assert.equal(await page.locator('.st-map-preview').getAttribute('href'),'/demo?distance='+meters+'&view=stadium')
         assert.equal(await marker.count(),0)
         assert.equal(await choose.count(),0)
-        if(!suffix)await capture('map-classic-denied')
+        if(!suffix){
+          await mapLayers(true)
+          await capture('map-classic-denied')
+        }
       }
       await button('LISTE').click()
       await status('STANDORT FEHLT')
@@ -278,6 +288,20 @@ async function main(){
           await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))
         })
         assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),scene+' overflow at '+width)
+        if(scene==='map-missing'||scene==='map-classic-denied'){
+          const retry=page.getByRole('button',{name:'Standort erneut prüfen',exact:true})
+          const preview=page.locator('.st-map-preview')
+          const credits=page.locator('.maplibregl-ctrl-attrib').filter({hasText:'Synthetische Vektorkarte'}).first()
+          for(const action of [retry,preview]){
+            assert.ok(await action.evaluate(el=>{
+              const r=el.getBoundingClientRect()
+              return r.height>=44 && el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+            }),scene+' action obscured at '+width)
+          }
+          const [a,b,c]=await Promise.all([retry,preview,credits].map(el=>el.boundingBox()))
+          assert.ok(b.y>=a.y+a.height+5 && b.y+b.height<c.y,'GPS / preview / attribution overlap at '+width)
+          assert.equal(await page.locator('.runnit-community-map-legend').count(),0)
+        }
         if(list){
           const action=page.locator('.runnit-arcade-map-empty button')
           await action.scrollIntoViewIfNeeded()

@@ -262,3 +262,9 @@ Bei einem Abbruch durch Hintergrundwechsel, Verlassen der Seite, Uhrsprung oder 
 Auch für die optionale Rhythmusanalyse muss die zugrunde liegende Bewegungsaufzeichnung vollständig sein. Eine zusammengefasste Kandidatenzahl kann widersprechende Angaben zu Sensorberechtigung, Lücken oder abgeschnittener Spur nicht ersetzen. Wie bei der Erfassung gelten maximal 30.000 Beobachtungen pro Modus und für die vollständige 1v1-Auswertung mindestens zehn. Eine unbekannte alte Zählerversion allein schließt die separate Rhythmusauswertung nicht aus. Fehlende Schrittdaten lassen unabhängig gültige GPS- und Zeitvergleiche bestehen.
 
 Die Änderung betrifft ausschließlich die lokale Auswertung. Die drei Regressionstests arbeiten mit synthetischen Berichten. Die 30–50 realen Referenzsprints, ein signierter Gerätevergleich und die Abnahme der Messgenauigkeit stehen weiterhin aus.
+
+## V367 · Zu kurze Kontrollen
+
+Ein einzelnes Sample oder ein Abschnitt von 2.499 ms bei null beobachteten Schritten konnte zuvor als fehlerfreie Kontrolle erscheinen. Die Auswertung der Kurzversuche verlangt nun eine tatsächliche Entscheidung beider Verfahren pro Zeitbasis. Die bestehende Mindestdauer von 2.500 ms gilt ab Abschnittsbeginn. Auch ein als inaktiv bewerteter Abschnitt ist eine Entscheidung.
+
+Fehlt diese Entscheidung, bleiben die Fehlerwerte leer und der Versuch zählt als nicht auswertbar. Ein ausdrücklicher Widerspruch bei der Web-Sensorfreigabe entwertet die Web-Auswertung. Eine unabhängig gültige native Aufzeichnung bleibt erhalten. Die Grenzfälle wurden mit synthetischen Daten geprüft. Keine Änderung der Live-Schritterkennung oder der Wettkampfwertung.
