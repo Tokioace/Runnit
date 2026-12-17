@@ -6,6 +6,8 @@ on:
       - '.github/workflows/street-browser.yml'
       - 'src/**'
       - 'public/street/**'
+      - 'index.html'
+      - 'public/manifest.webmanifest'
       - 'scripts/qa-route-training.mjs'
       - 'scripts/qa-route-storage-retry.mjs'
       - 'scripts/qa-inbox-unavailable.mjs'

@@ -1,12 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V372 · Ghost-Verlauf und Streckendetails · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V373 · Feste Ziellinie und Web-Einstieg · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V372
+## Aktueller Prüfstand V373
 
-[Streckendetails, Visier und Ghost-Verlauf](street-qa.md#v372--streckendetails-und-ghost-verlauf). 2.519 lokale Tests in 402 Dateien, TypeScript, beide Builds, 53 iOS-Projektprüfungen, zehn API-Tests im Prozess und 39 Python-Tests zur Datenbankvorbereitung bestanden. Der [Replay-Test](duel-replay.md#v372--ausfall-der-bereinigung) benötigt die isolierte PostGIS-Prüfung. Das bestehende TestFlight-Angebot bleibt unverändert.
+[Feste Ziellinie für beide Bahnen](street-studio.md#v373--feste-ziellinie-für-beide-bahnen), [Coach und Sound sowie installierte Web-App](street-qa.md#v373--coach-und-sound-installierte-web-app). Lokal 2.523 Tests in 402 Dateien, TypeScript, beide Builds, 53 iOS-Projektprüfungen, zehn API-Tests im Prozess und 39 Python-Tests zur Datenbankvorbereitung bestanden. Die neue Animationsprobe prüft auch einen rückläufigen GPS-Wert nach dem ersten Ziel. Die reale Zwei-Geräte-Abnahme steht aus.
+
+### V372
+
+[Streckendetails, Visier und Ghost-Verlauf](street-qa.md#v372--streckendetails-und-ghost-verlauf). 2.519 lokale Tests in 402 Dateien, TypeScript, beide Builds, 53 iOS-Projektprüfungen, zehn API-Tests im Prozess und 39 Python-Tests zur Datenbankvorbereitung bestanden. Der [Replay-Test](duel-replay.md#v372--ausfall-der-bereinigung) bestand in der isolierten PostGIS-Prüfung. Alle sechs GitHub-Prüfungen bei `e2c94dc8` erfolgreich. Das bestehende TestFlight-Angebot bleibt unverändert.
 
 ### V371
 

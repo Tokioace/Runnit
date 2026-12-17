@@ -1294,3 +1294,11 @@ V366 `291f33b8` mit sechs erfolgreichen Prüfungen und beiden geschlossenen Code
 - Im Entwurf bei 320 × 568 Pixeln war das Höhenprofil hinter der Navigation halb verdeckt. Die Taste „Karte laden“ darf bei schmalen Hochformaten zweizeilig sein. Den vollständigen Hinweis vor der Kartenfreigabe beibehalten. Die Browserprobe prüft die Fläche von Kartentaste und Höhenprofil sowie die Position beider Bedienelemente oberhalb der Navigation.
 - Die [REST-Probe](hosted-auth-smoke.md#v372--compatibility-during-the-951-upgrade) für ein isoliertes Testprojekt unterscheidet den fehlenden, älteren und aktuellen Client-Hinweis. Alle drei Varianten sind lokal mit simulierten Antworten geprüft. Keine Ausführung an echten Konten.
 - Zak behält das blaue, Zoe das pinke Standardvisier der Teammodelle auch im Vektorreplay mit geändertem Trikotakzent. Die Prüfung umfasst das erneute Öffnen bei Solo, Ghost und 1v1. Die früheren modularen Looks behalten ihre Akzentwahl.
+
+Bei `e2c94dc800dddf9723a107b36e5adc02ca0b208d` alle sechs Prüfungen erfolgreich. [320 × 568 vorher und nachher](review/v372-strecke.webp), [Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/50079557782), [isolierte SQL-Probe](https://github.com/Tokioace/Runnit/actions/runs/50079557764). Das Höhenprofil ist rechts vollständig zugänglich.
+
+## V373 · Coach und Sound, installierte Web-App
+
+Bei 390 × 844 Pixeln soll die unterste Reihe mit Tutorial und Intro in der eingeklappten Soundansicht schon beim Öffnen vollständig sichtbar sein. Die Kopfzeile und die Abstände im Hochformat sind dafür insgesamt 30 Pixel kürzer. Bei 320 × 568 Pixeln bleiben beide Links nach Scrollen erreichbar. In der Browserprobe zählen neben der Höhe von mindestens 44 Pixeln auch die Trefferflächen an beiden Rändern.
+
+Der reguläre Web-Einstieg nutzt das lokale R-Symbol der Street-Ansichten, das Touch-Symbol für iOS und Schnellzugriffe auf Reaktionsstart, Sprint und Street Routes. Die bestehende Manifest-ID, der Startpfad und der Geltungsbereich bleiben gleich. Die beiden Web-Builds verweisen weiterhin auf ihre jeweiligen Manifeste. Die native App behält ihr bisheriges App-Symbol und die Bundle-ID. Die lokal geprüften Dateien belegen keine Installation auf dem Homescreen.

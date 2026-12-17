@@ -37,7 +37,17 @@
   .dark .st-pair-label small {min-height:1.13em}
 }
 .dark .st-pair-track {position:relative;min-width:0;container-type:size}
-.dark .st-lane[data-pair] .st-pair-track .st-pacer {inset:0 min(38cqh,24cqw);pointer-events:none}
+.dark .st-lane[data-pair] .st-pair-track :is(.st-pacer,.st-pair-line) {
+  position:absolute;inset:0 min(38cqh,24cqw);pointer-events:none;
+}
+/* Use the athletes' origin and inset. The flag only appears at the first
+   finish, when the camera locks and both lanes share a finish plane. */
+.dark .st-pair-line::before {
+  content:"";position:absolute;inset:0 auto 0 -4px;width:8px;
+  background:conic-gradient(#e7feff 25%,#023064 0 50%,#e7feff 0 75%,#023064 0) 0 0/8px 8px;
+  box-shadow:0 0 7px #36eeff,0 0 0 1px #e0ffff90;
+  opacity:.86;mask-image:linear-gradient(transparent,#000 22%,#000 85%,transparent);
+}
 .dark .st-lane[data-pair] .st-pair-track .stride {height:90%;bottom:6%}
 .dark .st-lane[data-pair] .st-pair-track .st-replay-marks {visibility:hidden}
 .dark .st-pair-bar {

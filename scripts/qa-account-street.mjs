@@ -984,6 +984,22 @@ try {
     const style=getComputedStyle(el)
     return style.fill===style.color && style.fill!=='none'
   }),'The active Home icon should have the original filled door')
+  // Check the installed web entry against the packaged account build.
+  const shortcut=await page.evaluate(async()=>{
+    const manifest=document.querySelector('link[rel=manifest]')
+    if(manifest?.getAttribute('href')!=='/manifest.webmanifest')throw Error('Missing account manifest')
+    const data=await (await fetch(manifest.href)).json()
+    const touch=document.querySelector('link[rel=apple-touch-icon]')
+    const images=[{src:touch?.getAttribute('href'),sizes:'180x180'},...data.icons]
+    for(const {src,sizes} of images){
+      const icon=new Image()
+      icon.src=src
+      await icon.decode()
+      if(icon.naturalWidth+'x'+icon.naturalHeight!==sizes)throw Error('Invalid launcher image')
+    }
+    return data.shortcuts.map(item=>item.url)
+  })
+  assert.deepEqual(shortcut,['/start?distance=60','/races','/routes'])
   await capture('home')
   const crew=page.getByRole('link',{name:'Crew finden',exact:true})
   const planning=page.locator('a.sr-rivals')
@@ -1144,7 +1160,7 @@ try {
   await page.locator('.sr-preview').waitFor()
   await capture('stadium')
   await inspectStadium(page)
-  await page.goto(origin+'/start?distance=60')
+  await page.goto(origin+shortcut[0])
   await page.locator('.rx-pad').click()
   await page.locator('.rx-pad').click()
   await page.getByText('Fehlstart',{exact:true}).waitFor()

@@ -44,6 +44,20 @@ test('first finish gap survives the second finish, independent of which lane won
   assert.equal(tie.finishInterpolated,false)
 })
 
+test('only the illustration holds the closest post-finish position on GPS reversals and seeks',()=>{
+  const late=run([0,0],[2000,12],[4000,28],[6000,49],[6500,46],[6750,45],[7000,48],
+    [7250,48],[7500,47],[8000,50])
+  for(const [a,b] of [[own,late],[late,own]]){
+    const pair=replayComparison(50,a,b)
+    assert.equal(pair.at(6499).finishRemainingM,null)
+    for(const [t,gap,visible] of [[6500,4,4],[6750,5,4],[6875,3.5,3.5],[7000,2,2],
+      [7250,2,2],[7500,3,2],[7750,1.5,1.5],[8000,0,0],[7500,3,2],[6750,5,4],[6500,4,4]]){
+      assert.equal(pair.at(t).gapM,gap)
+      assert.equal(pair.at(t).finishRemainingM,visible)
+    }
+  }
+})
+
 test('the chase uses two supported raw progress windows, never the eased launch derivative',()=>{
   const pair=replayComparison(50,own,rival)
   assert.equal(pair.at(1000).ownSpeedMps,null)

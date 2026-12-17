@@ -191,6 +191,21 @@ try {
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),scene+' overflow at '+width)
       const suffix=height===504?'compact':width
       await page.screenshot({path:resolve(output,scene+'-'+suffix+'.png'),animations:'disabled',timeout:20000})
+      if(scene==='settings'){
+        // Check the initial 390px view. On the short phone use only normal
+        // page scrolling, after capturing the same initial state.
+        assert.ok(await page.locator('.st-settings .run-prefs').evaluate((panel,compact)=>{
+          if(compact)window.scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'})
+          const dock=document.querySelector('.aero-base').getBoundingClientRect()
+          const links=[...panel.querySelectorAll('.run-replay a')]
+          return panel.getBoundingClientRect().bottom<=dock.top && links.length===2 && links.every(link=>{
+            const box=link.getBoundingClientRect()
+            return box.width>=44 && box.height>=44 && [box.top+3,box.bottom-3].every(y=>
+              link.contains(document.elementFromPoint(box.x+box.width/2,y)))
+          })
+        },width===320),'Settings links obscured at '+width+'×'+height)
+        if(width===320)await page.evaluate(()=>window.scrollTo(0,0))
+      }
       if(creator && width===390){
         const model=page.locator('canvas.kit-canvas:visible')
         await model.press('ArrowRight')

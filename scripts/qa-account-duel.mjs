@@ -636,7 +636,8 @@ function sharedDuelReplay(duel,results,output){
     // from both perspectives against the submitted observations.
     const chase=5250
     const ids=actor===host?[host,peer]:[peer,host]
-    for(const t of [first,last,7600,chase]){
+    let finishView
+    for(const t of [first,Math.round((first+last)/2),last,7600,chase]){
       await clock.evaluate((input,t)=>{
         input.valueAsNumber=t
         input.dispatchEvent(new Event('input',{bubbles:true}))
@@ -645,6 +646,24 @@ function sharedDuelReplay(duel,results,output){
       assert.equal(Number(await clock.inputValue()),t)
       const positions=await Promise.all(sides.map(side=>side.evaluate(el=>Number(el.dataset.m))))
       assert.ok(positions.every((m,i)=>Math.abs(m-atTime(runs.get(ids[i]).points,t))<.001))
+      if(t>=first){
+        const [line,behind,stadium,...flags]=await lane.evaluate((el,winner)=>{
+          const x=selector=>el.querySelector(selector).getBoundingClientRect().left
+          return [x('[data-side='+winner+'] .st-pacer'),x('[data-side]:not([data-side='+winner+']) .st-pacer'),x('.st-stadium'),
+            ...Array.from(el.querySelectorAll('.st-pair-line'),flag=>flag.getBoundingClientRect().left)]
+        },ids[0]===host?'own':'rival')
+        assert.equal(flags.length,2)
+        assert.ok(flags.every(x=>Math.abs(x-line)<1),'Both finish flags should align with the winner')
+        const gap=60-positions[ids.indexOf(peer)]
+        if(t===first){
+          assert.ok(line>behind&&gap>0)
+          finishView={line,behind,stadium,gap}
+        }
+        assert.equal(line,finishView.line)
+        assert.equal(stadium,finishView.stadium)
+        const expected=(finishView.line-finishView.behind)*gap/finishView.gap
+        assert.ok(Math.abs(line-behind-expected)<1,'Trailing athlete must close the measured gap to the fixed line')
+      }
       if(t===first||t===last){
         const winner=t===first?host:peer
         const displayed=duelComparison(first,last)
@@ -660,16 +679,18 @@ function sharedDuelReplay(duel,results,output){
           const behind=sides[ids.indexOf(peer)]
           assert.notEqual(await behind.locator('.st-pair-pace small').textContent(),'Im Ziel')
           assert.notEqual(await behind.locator('.st-pair-label b').textContent(),'60,0 m')
-          if(compact){
-            const cdp=await page.context().newCDPSession(page)
-            try{
-              const {data}=await cdp.send('Page.captureScreenshot',{format:'webp',quality:80})
-              await writeFile(resolve(output,'../duel-arrival-320.webp'),Buffer.from(data,'base64'))
-            }finally{await cdp.detach()}
-          }
+        }
+        if(compact){
+          const cdp=await page.context().newCDPSession(page)
+          try{
+            const {data}=await cdp.send('Page.captureScreenshot',{format:'webp',quality:80})
+            const file=t===first?'../duel-arrival-320.webp':'../duel-second-arrival-320.webp'
+            await writeFile(resolve(output,file),Buffer.from(data,'base64'))
+          }finally{await cdp.detach()}
         }
       }
       if(t===7600||t===chase){
+        assert.equal(await lane.locator('.st-pair-line').count(),0)
         const ahead=positions[0]>positions[1]?ids[0]:ids[1]
         assert.equal(ahead,t===chase?peer:host)
       }

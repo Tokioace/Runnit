@@ -2,11 +2,38 @@
   "id": "/",
   "name": "RUNNIT",
   "short_name": "RUNNIT",
-  "description": "Fordere echte Leute zu Sprint-Duellen heraus.",
+  "description": "Trainiere Sprints gegen deinen Ghost, fordere Rivalen heraus und plane eigene Strecken.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#070d21",
-  "theme_color": "#070d21"
+  "background_color": "#031e3f",
+  "theme_color": "#031e3f",
+  "lang": "de",
+  "icons": [
+    {
+      "src": "/street/mark-192.png",
+      "type": "image/png",
+      "sizes": "192x192"
+    },
+    {
+      "src": "/street/mark-512.png",
+      "type": "image/png",
+      "sizes": "512x512"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Reaktionsstart",
+      "url": "/start?distance=60"
+    },
+    {
+      "name": "Sprint",
+      "url": "/races"
+    },
+    {
+      "name": "Street Routes",
+      "url": "/routes"
+    }
+  ]
 }

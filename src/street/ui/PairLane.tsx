@@ -54,14 +54,25 @@ export function replayRival(mode:Props['mode'],outfit:Look):Look{
   return rival
 }
 
-// One elapsed timestamp feeds both independent poses. A shared tracking
-// camera keeps small overtakes visible. The two rails retain the full scale.
+// Magnify close passes until the first crossing. Then lock the stadium
+// and the winner in that exact frame, with a fixed scale to the line.
+function view(distance:number,pair:Pair,frame:Props['frame']){
+  const remaining=frame.finishRemainingM
+  const middle=remaining===null?(frame.ownM+frame.rivalM)/2:distance-pair.finishGapM/2
+  const camera=.35+.30*middle/distance
+  const gap=remaining===null?frame.ownM-frame.rivalM:pair.finishGapM
+  const offset=.335*Math.tanh(gap/7)
+  if(remaining===null)return {middle,own:camera+offset,rival:camera-offset}
+  const line=camera+offset
+  const behind=gap>0?line-2*offset*(remaining/gap):line
+  return {middle,own:pair.winner==='own'?line:behind,rival:pair.winner==='rival'?line:behind}
+}
+
 export default function PairLane({model,ready,expanded,outfit,distance,goTo,mode,pair,frame,elapsed,ownMs,rivalMs}:Props){
   const assets=useMemo<PairAssets>(()=>new Map(),[pair,expanded])
   const rivalLook=useMemo(()=>replayRival(mode,outfit),[mode,outfit])
-  const middle=(frame.ownM+frame.rivalM)/2
-  const camera=.35+.30*middle/distance
-  const offset=.335*Math.tanh((frame.ownM-frame.rivalM)/7)
+  const positions=view(distance,pair,frame)
+  const finishX=pair.winner==='rival'?positions.rival:positions.own
   const times=duelComparison(ownMs,rivalMs)
   // Tenths of a metre can round up to the line before the recorded finish.
   function progress(m:number,finish:number,spoken=false){
@@ -69,13 +80,14 @@ export default function PairLane({model,ready,expanded,outfit,distance,goTo,mode
     return number(m)+' m'
   }
   const lanes=[
-    {side:'rival',label:mode==='ghost'?'Ghost':'Rivale',m:frame.rivalM,speed:frame.rivalSpeedMps,position:camera-offset,finish:rivalMs,time:times.rival},
-    {side:'own',label:'Du',m:frame.ownM,speed:frame.ownSpeedMps,position:camera+offset,finish:ownMs,time:times.mine}
+    {side:'rival',label:mode==='ghost'?'Ghost':'Rivale',m:frame.rivalM,speed:frame.rivalSpeedMps,position:positions.rival,finish:rivalMs,time:times.rival},
+    {side:'own',label:'Du',m:frame.ownM,speed:frame.ownSpeedMps,position:positions.own,finish:ownMs,time:times.mine}
   ]
   return <div className="st-lane" data-pair={mode}>
-    <div className="st-stadium" style={{transform:'translateX('+(-middle/distance*18)+'%)'}}/>
+    <div className="st-stadium" style={{transform:'translateX('+(-positions.middle/distance*18)+'%)'}}/>
     {lanes.map(lane=>{
       const arrived=elapsed>=lane.finish
+      const poseM=!arrived&&frame.finishRemainingM!==null?distance-frame.finishRemainingM:lane.m
       const chase=frame.closing===lane.side
       const trend=frame.gaining===lane.side
       const mine=lane.side==='own'
@@ -96,7 +108,9 @@ export default function PairLane({model,ready,expanded,outfit,distance,goTo,mode
           </div>
         </div>
         <div className="st-pair-track">
-          <Athlete assets={assets} model={model} {...{ready,expanded,distance}} outfit={lane.side==='own'?outfit:rivalLook} m={lane.m} position={lane.position}/>
+          {frame.finishRemainingM!==null&&<i className="st-pair-line" aria-hidden
+            style={{transform:'translateX('+100*finishX+'%)'}}/>}
+          <Athlete assets={assets} model={model} {...{ready,expanded,distance}} outfit={lane.side==='own'?outfit:rivalLook} m={poseM} position={lane.position}/>
           <i className="st-pair-bar"><i style={{width:100*lane.m/distance+'%'}}/></i>
         </div>
       </div>

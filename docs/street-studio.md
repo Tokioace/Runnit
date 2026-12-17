@@ -497,3 +497,9 @@ Beide WebGL-Flächen melden ihre Bereitschaft getrennt an dieselbe Wiedergabeuhr
 Die Unit-Tests spielen beide Ladereihenfolgen, Fehler und Zeitüberschreitung durch. Die Chromium-Probe verzögert gezielt den zweiten Runner im 320-Pixel-Duell, pausiert bei null und prüft nach dem Laden den gemeinsamen Übergang in die Startposition. Der einmalige Wechsel bei laufender Uhr ist gesondert auf dem iPhone zu überprüfen.
 
 Alle sechs Prüfungen bei `6d99a96ceee323dde65b1146b2da46b2b106ba86` bestanden. Im [Chromium-Vergleich](review/v371-ziel.webp) beim ersten Zieleinlauf zeigt V370 links schon die spätere Zeitdifferenz. Rechts weist V371 die aktuellen 14,3 m Abstand aus, wenn die hintere Bahn bei 45,7 m ist. Zwei getrennte synthetische Rennen mit abweichenden Zeiten, jeweils 320 × 568. [Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/50077039626).
+
+## V373 · Feste Ziellinie für beide Bahnen
+
+Bei einem deutlichen Vorsprung wanderte der erste Runner nach seiner Zielzeit im Bild zurück, während die zweite Bahn aufholte. Die Kamera hielt beide Figuren bis zuletzt in der Bildmitte. Jetzt bleibt das Stadion ab dem ersten Zieleinlauf stehen. Ein kariertes Zielband steht auf beiden Bahnen an der Position des ersten Runners. Die zweite Figur legt den restlichen Weg im Verhältnis zur verbleibenden Strecke zurück.
+
+Bei einem rückläufigen GPS-Wert hält die Illustration nach dem ersten Zieleinlauf kurz die weiteste erreichte Position. Meteranzeige, Fortschrittsbalken, Uhr, Rohwerte und Ergebnis bleiben unverändert. Ein Sprung zu einer anderen Zeit berechnet dieselbe Position wie die fortlaufende Wiedergabe. Die Tests umfassen beide Perspektiven, Ghost, 1v1, Gleichstand und zwei Millisekunden Abstand. Der geteilte 1v1-Vergleich bleibt in der isolierten Probe, bis Einwilligung, Datenbank, Bereinigung und Geräteverhalten nachgewiesen sind.

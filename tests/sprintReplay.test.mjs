@@ -145,6 +145,61 @@ test('the first arrival retains a moving distance gap until both lanes finish',(
   }
 })
 
+test('the first arrival fixes both the winner and the stadium while the other lane closes proportionally',t=>{
+  t.mock.method(console,'error',warning=>assert.match(warning,/useLayoutEffect does nothing on the server/))
+  const first={timeMs:7500,points}
+  const close={timeMs:7502,points:[...points.slice(0,-1),{ms:7502,m:60}]}
+  for(const mode of ['ghost','duel'])for(const last of [opponent,close,first]){
+    for(const [own,ghost] of [[first,last],[last,first]]){
+      const pair=replayComparison(60,own,ghost)
+      const draw=elapsed=>{
+        const html=renderToStaticMarkup(h(PairLane,{mode,pair,frame:pair.at(elapsed),elapsed,
+          expanded:false,outfit:teamLook(0,false),distance:60,ownMs:own.timeMs,rivalMs:ghost.timeMs}))
+        const values=Array.from(html.matchAll(/class="st-(?:stadium|pacer)"[^>]*transform:translateX\(([^%]+)%\)/g),m=>Number(m[1]))
+        assert.equal(values.length,3)
+        assert.ok(values.every(Number.isFinite))
+        const [stadium,rivalX,ownX]=values
+        return own===first?[stadium,ownX,rivalX]:[stadium,rivalX,ownX]
+      }
+      const start=draw(7500),[stadium,line,behind]=start
+      const before=draw(7499.999)
+      assert.ok(before.every((x,i)=>Math.abs(x-start[i])<.001))
+      if(last===first)assert.equal(line,behind)
+      else assert.ok(line>behind)
+      const mid=(7500+last.timeMs)/2
+      for(const elapsed of [mid,mid,last.timeMs,mid,7500]){
+        const [background,winner,trailer]=draw(elapsed)
+        assert.equal(background,stadium)
+        assert.equal(winner,line)
+        const fraction=pair.finishGapM?pair.at(elapsed).gapM/pair.finishGapM:0
+        assert.ok(Math.abs((line-trailer)-(line-behind)*fraction)<1e-9)
+      }
+    }
+  }
+})
+
+test('GPS reversal after the first finish holds the stride with the illustration but keeps measured labels',t=>{
+  t.mock.method(console,'error',warning=>assert.match(warning,/useLayoutEffect does nothing on the server/))
+  const run=(...rows)=>({timeMs:rows.at(-1)[0],points:rows.map(([ms,m])=>({ms,m}))})
+  const fast=run([0,0],[2000,10],[4000,28],[6000,46],[6500,50])
+  const late=run([0,0],[2000,12],[4000,28],[6000,49],[6500,46],[6750,45],[7000,48],[8000,50])
+  for(const [a,b] of [[fast,late],[late,fast]]){
+    const pair=replayComparison(50,a,b)
+    const draw=elapsed=>{
+      const html=renderToStaticMarkup(h(PairLane,{mode:'ghost',pair,frame:pair.at(elapsed),elapsed,
+        expanded:false,outfit:teamLook(0,false),distance:50,ownMs:a.timeMs,rivalMs:b.timeMs}))
+      const poses=Array.from(html.matchAll(/class="st-compact-runner"[^>]*><img [^>]*style="([^"]+)"/g),m=>m[1])
+      assert.equal(poses.length,2)
+      if(elapsed===6750)assert.match(html,/45,0 m/)
+      return poses
+    }
+    const before=draw(6500)
+    assert.deepEqual(draw(6750),before)
+    assert.notDeepEqual(draw(7000),before)
+    assert.deepEqual(draw(6750),before)
+  }
+})
+
 test('a photo finish keeps each finish split distinct and only the first runner at the line',t=>{
   const run=timeMs=>({timeMs,points:[...points.slice(0,-1),{ms:timeMs,m:60}]})
   const first=run(7501),last=run(7504)

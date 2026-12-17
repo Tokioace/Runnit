@@ -222,7 +222,14 @@
   .st-club .st-options {gap:5px;min-height:111px}
   .st-settings .run-prefs {gap:4px}
 }
-@media(max-height:645px) {
+/* Keep the last links above the dock on a standard phone. Expanded
+   options and smaller portrait screens use the page's normal scroll. */
+@media(orientation:portrait) and (max-height:900px) {
+  .st-settings .run-prefs > h2 {min-height:30px}
+  .st-settings .run-prefs .run-names {margin-block:5px}
+  .st-settings .run-replay {margin-top:4px}
+}
+@media(orientation:landscape) and (max-height:645px) {
   .st-settings .run-prefs .run-names {margin-block:5px}
   .st-settings .run-replay {display:none} /* Both actions are on the parent profile. */
 }

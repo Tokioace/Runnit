@@ -48,7 +48,7 @@ function lane(distance:number,run:SprintGhost){
     const index=nextPoint(t),i=Math.max(1,index)
     const current=speed(index,t)
     const previous=current===null?null:speed(nextPoint(t-windowMs),t-windowMs)
-    return {m:meters(t),interpolated:points[index].ms!==t,
+    return {index,m:meters(t),interpolated:points[index].ms!==t,
       sparse:points[i].ms-points[i-1].ms>maxGapMs,speed:current,
       change:current===null||previous===null?null:current-previous}
   }
@@ -88,10 +88,21 @@ export function replayComparison(distance:number,own:SprintGhost,rival:SprintGho
   const firstFinishMs=Math.min(a.timeMs,b.timeMs)
   const durationMs=Math.max(a.timeMs,b.timeMs)
   const winner:Side|null=a.timeMs===b.timeMs?null:a.timeMs<b.timeMs?'own':'rival'
+  // Only the illustration holds its ground through a GPS reversal after
+  // the first finish. Index the closest approach before each fix so a
+  // seek gives the same pose as continuous playback, even mid-segment.
+  const trailer=winner==='own'?b:a
+  const closestBefore:number[]=[]
+  let remaining=distance-trailer.meters(firstFinishMs)
+  for(let i=trailer.nextPoint(firstFinishMs);i<trailer.points.length;i++){
+    closestBefore[i]=remaining
+    remaining=Math.min(remaining,distance-trailer.points[i].m)
+  }
   const at=(ms:number)=>{
     const t=Number.isFinite(ms)?Math.min(durationMs,Math.max(0,ms)):0
     const x=a.sample(t),y=b.sample(t)
     const gapM=Math.abs(x.m-y.m)
+    const finishRemainingM=t<firstFinishMs?null:Math.min(gapM,closestBefore[winner==='own'?y.index:x.index])
     const leader:Side|null=gapM<levelM-epsilonM?null:x.m>y.m?'own':'rival'
     // Show a chase only with two supported windows, a continuing lead,
     // and at least one metre recovered. Stop when either athlete finishes.
@@ -107,7 +118,7 @@ export function replayComparison(distance:number,own:SprintGhost,rival:SprintGho
       if(x.change>=1&&x.change-y.change>=1)gaining='own'
       if(y.change>=1&&y.change-x.change>=1)gaining='rival'
     }
-    return {ownM:x.m,rivalM:y.m,gapM,leader,closing,gaining,
+    return {ownM:x.m,rivalM:y.m,gapM,finishRemainingM,leader,closing,gaining,
       ownSpeedMps:x.speed,rivalSpeedMps:y.speed,
       sparse:x.sparse||y.sparse,interpolated:x.interpolated||y.interpolated}
   }
