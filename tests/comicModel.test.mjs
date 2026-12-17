@@ -1,4 +1,4 @@
-import {readFileSync} from 'node:fs'
+import {readdirSync,readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {comicModel,comicLens} from '../src/street/motion/studio/comicModel.ts'
@@ -53,6 +53,42 @@ for(const [id,name] of ['zak','zoe'].entries()){
     }
     const [original,sprint,alpine]=lensHeights
     assert.ok(sprint<original-2&&alpine>original+3)
+  })
+  test(name+' keeps relaxed fingers clear of the shorts on both sides',()=>{
+    const {vertices:v,indices}=comicModel(data,id)
+    const points=new DataView(v.buffer,v.byteOffset,v.byteLength)
+    const point=i=>[0,2,4].map(axis=>points.getInt16(i*14+axis,true)/14.5)
+    const hands=[],shorts=[]
+    for(let i=0;i<indices.length;i+=3){
+      const kind=v[indices[i]*14+12]
+      if(kind!==1&&kind!==2)continue
+      const tri=[point(indices[i]),point(indices[i+1]),point(indices[i+2])]
+      const [x,y,z]=[0,1,2].map(k=>tri.map(p=>p[k]))
+      if(Math.max(...y)<630||Math.min(...y)>925)continue
+      if(kind===1&&Math.min(...x.map(Math.abs))<207)continue
+      const box={tri,left:Math.min(...x),right:Math.max(...x),bottom:Math.min(...y),
+        top:Math.max(...y),back:Math.min(...z),front:Math.max(...z)}
+      if(kind===1)hands.push(box)
+      else if(Math.max(...x.map(Math.abs))>195)shorts.push(box)
+    }
+    assert.ok(hands.some(t=>t.left>0)&&hands.some(t=>t.right<0)&&shorts.length>0)
+    // Quickly reject separated boxes. For close pairs require a separating
+    // plane with at least two model millimetres between their projections.
+    const cross=([x,y,z],[a,b,c])=>[y*c-z*b,z*a-x*c,x*b-y*a]
+    const edges=t=>t.map((p,i)=>p.map((x,k)=>x-t[(i+1)%3][k]))
+    for(const a of hands)for(const b of shorts){
+      if(a.left>=b.right+2||b.left>=a.right+2||a.bottom>=b.top+2||b.bottom>=a.top+2||
+        a.back>=b.front+2||b.back>=a.front+2)continue
+      const e=edges(a.tri),f=edges(b.tri)
+      const axes=[cross(e[0],e[1]),cross(f[0],f[1]),...e.flatMap(s=>f.map(t=>cross(s,t)))]
+      assert.ok(axes.some(([x,y,z])=>{
+        const length=Math.hypot(x,y,z)
+        if(length<1e-8)return false
+        const dot=p=>x*p[0]+y*p[1]+z*p[2]
+        const u=a.tri.map(dot),w=b.tri.map(dot)
+        return Math.max(Math.min(...u)-Math.max(...w),Math.min(...w)-Math.max(...u))>=2*length
+      }),name+' hand near shorts at '+Math.round(a.bottom)+' mm')
+    }
   })
   test(name+' rejects a stale, damaged or swapped model',()=>{
     assert.throws(()=>comicModel(data,1-id))
@@ -115,4 +151,9 @@ test('Zoe keeps a relaxed arm line and the revised silhouette on both sides',()=
     assert.ok(fingers>686&&fingers<706)
     assert.ok(chest>189&&chest<210)
   }
+})
+
+test('only live comic models and the separate runner heads ship with the app',()=>{
+  const files=readdirSync(new URL('../public/street/athletes/',import.meta.url)).sort()
+  assert.deepEqual(files,['zak-comic.bin','zak-head.bin','zoe-comic.bin','zoe-head.bin'])
 })

@@ -1,4 +1,6 @@
-# Zak und Zoe offline erzeugen
+# Historische Vergleichsmodelle für Tests
+
+Die beiden RNH1-Dateien unter `fixtures` dienen nur den bisherigen Geometrieprüfungen und dem Nachbau der Kopfdateien. Für die aktuellen Galeriemodelle gelten die [Anweisungen für RCB2](../../docs/athlete-models.md).
 
 Das Werkzeug erstellt die beiden bekleideten 3D-Modelle im Format RNH1.
 Es nutzt die lokalen Studio-Schnittmuster und benötigt keine Netzwerkverbindung.
@@ -20,8 +22,8 @@ die Pfade und Git-Blob-Kennungen der sieben CC0-Dateien.
 
 ```sh
 python3 -B scripts/athletes/bake.py ../athlete-input ../athlete-review
-cmp public/street/athletes/zak.bin ../athlete-review/zak.bin
-cmp public/street/athletes/zoe.bin ../athlete-review/zoe.bin
+cmp scripts/athletes/fixtures/zak.bin ../athlete-review/zak.bin
+cmp scripts/athletes/fixtures/zoe.bin ../athlete-review/zoe.bin
 ```
 
 Bei identischen Dateien geben beide Vergleiche den Status 0 zurück.

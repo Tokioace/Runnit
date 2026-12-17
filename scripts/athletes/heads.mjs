@@ -30,7 +30,7 @@ if(import.meta.main){
   const out=process.argv[2]
   mkdirSync(out,{recursive:true})
   for(const [id,name] of ['zak','zoe'].entries()){
-    const file=new URL('../../public/street/athletes/'+name+'.bin',import.meta.url)
+    const file=new URL('./fixtures/'+name+'.bin',import.meta.url)
     writeFileSync(join(out,name+'-head.bin'),extractHead(new Uint8Array(readFileSync(file)).buffer,id),{flag:'wx'})
   }
 }

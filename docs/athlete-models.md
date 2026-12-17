@@ -1,5 +1,11 @@
 # Anatomiestudie für Zak und Zoe
 
+## V317 · Paketumfang und Handhaltung
+
+Die historischen Komplettmodelle liegen unter `scripts/athletes/fixtures`. Die Tests für den bisherigen Creator und die Extraktion der Köpfe verwenden weiterhin dieselben Dateien. In `public/street/athletes` bleiben ausschließlich die beiden neuen Comicmodelle und die beiden separaten Kopfdateien. In den lokalen Builds von V316 und V317 wurden alle Dateinamen und SHA-256-Werte verglichen. In beiden Ausgaben entfielen nur die zwei früheren Körper mit zusammen 2.063.492 Byte. Die verbleibenden 374 Dateien der iOS-Webvorbereitung und 324 Dateien des Street-Builds waren jeweils bytegleich.
+
+Der Geometrietest prüft beide Seiten der festen Haltung. Er vergleicht die Dreiecke im äußeren Handbereich mit den seitlichen Flächen der Shorts. Überlappen sich die um zwei Modellmillimeter erweiterten Begrenzungen, muss eine trennende Ebene mit entsprechendem Abstand existieren. In einer lokalen Fehlerprobe mit um 30 Modellmillimeter nach außen verschobenen Shorts meldete der Test bei Zoe einen Kontaktbereich. Die Probe ändert die ausgelieferten Daten nicht. Eine Prüfung von Laufposen steht separat aus.
+
 ## V316 · Sportbrillen und Silhouetten
 
 [Original, Sprint und Alpine](review/v316-Visors.webp) sowie [V315 und V316 aus gleicher Perspektive](review/v316-Body.webp). Lokale Renderings mit Mesa. Die erste Spalte der Körperstudie zeigt V315. Die Ansichten daneben zeigen V316. Grundlage bleiben ausschließlich die neuen Körper von Blender Studio. Zum Vergleich dienen die Illustrationen `zak-welcome.webp`, `zoe-welcome.webp` und `face-off.webp`.
@@ -51,7 +57,7 @@ Die beiden Basisformen pro Modell wurden mit Gewichten 0,27/0,73 für Zak bzw. 0
 
 ## Daten und Prüfung
 
-Pro Modell eine Datei in `public/street/athletes`. RNH1 hat einen 16-Byte-Kopf mit ASCII-Kennung und drei vorzeichenlosen 32-Bit-Werten in Little Endian für Punktzahl, Indexzahl und die Länge des vorderen Visierbereichs. Je Punkt folgen zwölf vorzeichenbehaftete 16-Bit-Werte, abschließend 16-Bit-Indizes ohne Vorzeichen. Die Entpackung in `athleteModel.ts` erhält die Studio-Reihenfolge. Material 12 enthält die Koordinaten des Stoffs vor der Gelenktransformation. Material 13 enthält die Kennung der Figur und die Deckkraft der Gesichtsprojektion. Der Creator nutzt Material 13 auch für den beweglichen Kopf.
+Pro Modell eine Vergleichsdatei in `scripts/athletes/fixtures` außerhalb des App-Pakets. RNH1 hat einen 16-Byte-Kopf mit ASCII-Kennung und drei vorzeichenlosen 32-Bit-Werten in Little Endian für Punktzahl, Indexzahl und die Länge des vorderen Visierbereichs. Je Punkt folgen zwölf vorzeichenbehaftete 16-Bit-Werte, abschließend 16-Bit-Indizes ohne Vorzeichen. Die Entpackung in `athleteModel.ts` erhält die Studio-Reihenfolge. Material 12 enthält die Koordinaten des Stoffs vor der Gelenktransformation. Material 13 enthält die Kennung der Figur und die Deckkraft der Gesichtsprojektion. Der Creator nutzt Material 13 auch für den beweglichen Kopf.
 
 | Modell | Punkte | Dreiecke | Bytes |
 | --- | ---: | ---: | ---: |

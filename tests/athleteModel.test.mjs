@@ -5,7 +5,7 @@ import {extractHead} from '../scripts/athletes/heads.mjs'
 import {athleteLens, athleteModel, headModel, prepareHeads} from '../src/street/motion/studio/athleteModel.ts'
 
 for(const [id,name] of ['zak','zoe'].entries()){
-  const bytes=new Uint8Array(readFileSync(new URL('../public/street/athletes/'+name+'.bin',import.meta.url))).buffer
+  const bytes=new Uint8Array(readFileSync(new URL('../scripts/athletes/fixtures/'+name+'.bin',import.meta.url))).buffer
   test(name+' has finite surfaces, fitted kit and a separate visor',()=>{
     const {vertices:v,indices:f,opticsCount}=athleteModel(bytes,id)
     assert.ok(v.every(Number.isFinite))
@@ -94,7 +94,7 @@ for(const [id,name] of ['zak','zoe'].entries()){
 const heads=['zak','zoe'].map(name=>new Uint8Array(readFileSync(new URL('../public/street/athletes/'+name+'-head.bin',import.meta.url))).buffer)
 test('compact Creator heads reproduce the shipped study and reject stale or malformed data',()=>{
   for(const [id,name] of ['zak','zoe'].entries()){
-    const full=new Uint8Array(readFileSync(new URL('../public/street/athletes/'+name+'.bin',import.meta.url))).buffer
+    const full=new Uint8Array(readFileSync(new URL('../scripts/athletes/fixtures/'+name+'.bin',import.meta.url))).buffer
     const bytes=heads[id]
     assert.deepEqual(Buffer.from(bytes),extractHead(full,id))
     const head=headModel(bytes,id)

@@ -52,10 +52,10 @@ function sections({vertices:v,indices},scale,reference){
 }
 
 for(const [id,name] of ['zak','zoe'].entries()){
-  const data=suffix=>new Uint8Array(readFileSync(new URL('../../public/street/athletes/'+name+suffix+'.bin',import.meta.url))).buffer
-  const reference=sections(athleteModel(data(''),id),180/(id?170:180),true)
+  const data=path=>new Uint8Array(readFileSync(new URL(path,import.meta.url))).buffer
+  const reference=sections(athleteModel(data('./fixtures/'+name+'.bin'),id),180/(id?170:180),true)
   const kit={...switchModel(initialLook,id),top:1,legs:3,build:1}
-  const fitted=sections(tailor(kit,undefined,'idle',headModel(data('-head'),id)),1,false)
+  const fitted=sections(tailor(kit,undefined,'idle',headModel(data('../../public/street/athletes/'+name+'-head.bin'),id)),1,false)
   for(const [part,low,high] of [['arm',95,124],['leg',27,68]]){
     let sum=0
     for(let h=low;h<=high;h++)for(let axis=0;axis<2;axis++)sum+=Math.abs(fitted[h][axis]-reference[h][axis])

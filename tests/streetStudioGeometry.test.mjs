@@ -362,9 +362,9 @@ test('coach expressions lift both corners with a different leading cheek and cle
   }
 });
 
-test('gallery preserves the CC0 body and shares the fitted coach smile and hair',()=>{
+test('archived fixture preserves the CC0 body and shares the fitted coach smile and hair',()=>{
   for(const [id,name] of ['zak','zoe'].entries()){
-    const file=new URL('../public/street/athletes/'+name+'.bin',import.meta.url);
+    const file=new URL('../scripts/athletes/fixtures/'+name+'.bin',import.meta.url);
     const model=athleteModel(new Uint8Array(readFileSync(file)).buffer,id);
     const look=id?coachLooks.Zoe:coachLooks.Zak;
     const accessories=tailor(look,'face','gallery').vertices;
@@ -399,8 +399,8 @@ test('gallery preserves the CC0 body and shares the fitted coach smile and hair'
   }
 });
 
-test('the study blinks without moving the unrigged body or replacing its buffers',t=>{
-  const bytes=readFileSync(new URL('../public/street/athletes/zoe.bin',import.meta.url));
+test('the archived study blinks without moving the unrigged body or replacing its buffers',t=>{
+  const bytes=readFileSync(new URL('../scripts/athletes/fixtures/zoe.bin',import.meta.url));
   const model=athleteModel(new Uint8Array(bytes).buffer,1);
   poseStudy(model,coachLooks.Zoe);
   const {fit,device,gl,uploads,lids}=surface(t,true,undefined,model);

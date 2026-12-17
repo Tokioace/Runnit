@@ -496,7 +496,9 @@ try {
         await toggle(label)
         await page.waitForFunction(id=>window.athleteDraw.style===id&&window.athleteDraw.offset===0,style)
         assert.equal(await gallery.getByRole('button',{name:label,exact:true}).getAttribute('aria-pressed'),'true')
-        if(style)await saveFrame('coach-'+name+'-'+label.toLowerCase())
+        // The workflow collects *-visor.png in browser review. Keep these
+        // four extra captures out of the studio archive with the GLBs.
+        if(style)await saveFrame('gallery-'+name+'-'+label.toLowerCase()+'-visor')
       }
       await toggle('Visier')
       await page.waitForFunction(()=>window.athleteDraw.offset>0)
