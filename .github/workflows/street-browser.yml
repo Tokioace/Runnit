@@ -109,6 +109,7 @@ jobs:
           node scripts/qa-account-rankings.mjs dist ../screens/rankings
           node scripts/qa-account-realtime.mjs dist ../screens/realtime
           STREET_QA_DUEL_60=1 STREET_QA_ACCOUNT_REPLAY_KIT=1 node scripts/qa-account-duel.mjs dist ../screens/duel
+          STREET_QA_REPLAY_GAP=both node scripts/qa-account-duel.mjs dist ../screens/duel
           node scripts/qa-account-map.mjs dist ../screens/map
           node scripts/qa-street-sheets.mjs ../screens
       - name: Keep synthetic browser captures for visual review
@@ -125,8 +126,8 @@ jobs:
             screens/rankings/rankings-loading-*.png
             screens/rankings/rankings-error-*.png
             screens/realtime/*.png
-            screens/duel/60-replay-*.png
-            screens/duel/60-peer-replay-*.png
+            screens/duel/60-replay-390.png
+            screens/duel/60-peer-replay-390.png
             screens/studio/*-face.png
             screens/studio/*-three-quarter.png
             screens/studio/*-visor.png

@@ -104,7 +104,7 @@ test('short background intervals retire queued IMU samples and preserve pre-inte
   const finishedRef = {current:false}, abortBusyRef = {current:false};
   const doc = {visibilityState:'hidden'};
   const visibility = new Function('document','performance','Date','isLive','finishedRef','abortBusyRef',
-    'motionEpoch','measurementClockInvalid','liveStepCounter','motionCapture','pageHiddenRef','measurementRef','resumeDuelGpsMeasurement',
+    'motionEpoch','measurementClockInvalid','liveStepCounter','motionCapture','pageHiddenRef','measurementRef','resumeDuelGpsMeasurement','replay',
     'let wasVisible = true; return () => {'+effect.slice(from,to)+'};')(
       doc,{now:()=>mono},{now:()=>start+mono},()=>live,finishedRef,abortBusyRef,
       start,()=>false,{current:steps},{current:c},{current:false},{current:createDuelGpsMeasurement(50,start,null)},resumeDuelGpsMeasurement);
@@ -188,7 +188,7 @@ test('duel page suspension shares the visibility boundary without accepting cach
   const boundaries=[];
   let mono=0, live=true;
   const setup=new Function('document','window','performance','Date','measurementLifetime','finishedRef','abortBusyRef',
-    'motionEpoch','measurementClockInvalid','motionEventSample','motionCapture','liveStepCounter','setLiveStepCount','pageHiddenRef','measurementRef','resumeDuelGpsMeasurement',
+    'motionEpoch','measurementClockInvalid','motionEventSample','motionCapture','liveStepCounter','setLiveStepCount','pageHiddenRef','measurementRef','resumeDuelGpsMeasurement','replay',
     effect.slice(from,to).replace('event: DeviceMotionEvent','event'));
   const cleanup=setup(doc,win,{now:()=>mono},{now:()=>start+mono},{current:{capture:()=>()=>live}},
     {current:false},{current:false},start,()=>false,motionEventSample,{current:c},
@@ -274,6 +274,7 @@ test('actual duel GPS watch shares both foreground edges with IMU and cannot fin
   const observe=(m,t)=>{const p=fix(m,t);watch.success({timestamp:p.timestampMs,coords:{
     latitude:p.latitude,longitude:p.longitude,accuracy:p.accuracyM}});};
   win.emit('pagehide'); // No visibilitychange yet.
+  assert.equal(replay.issue,'background');
   assert.equal(pageHiddenRef.current,true);
   assert.equal(measurementRef.current.resumeAfterMs,start+6100);
   assert.equal(measurementRef.current.sprint.crossingTimestampMs,null);
@@ -300,6 +301,7 @@ test('actual duel GPS watch shares both foreground edges with IMU and cannot fin
   mono=7500;observe(60,7500);
   assert.equal(finishes,1);
   assert.equal(replay.result,null); // the outage invalidated any replay
+  assert.equal(replay.issue,'background'); // ignored GPS errors while hidden
   const completed=measurementRef.current;
   mono=7600;win.emit('pagehide');observe(62,7600);
   assert.equal(measurementRef.current,completed);

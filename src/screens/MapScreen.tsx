@@ -3358,6 +3358,7 @@ function RaceOverlay({ replay, streetRace, runnerId, audioEnabled, startedAt, cl
       // A reported GPS outage invalidates any unconfirmed crossing. The
       // next accepted observation must be newer than the validated boundary.
       measurementRef.current = resumeDuelGpsMeasurement(measurementRef.current, errorAtMs);
+      replay?.locationError(error.code);
     };
     try {
       watchIdRef.current = navigator.geolocation.watchPosition(handle, handleError, {
@@ -3406,6 +3407,7 @@ function RaceOverlay({ replay, streetRace, runnerId, audioEnabled, startedAt, cl
       // GPS acquisition uses wall time; do not interpolate or confirm across
       // either edge of a suspension. Reuse the existing outage recovery.
       measurementRef.current = resumeDuelGpsMeasurement(measurementRef.current, wallNow);
+      if (!visible) replay?.leaveForeground();
       // Use the fixed GO epoch, exactly as for IMU event timestamps.
       // Cut both edges of a background interval, even if it is brief.
       const boundary = motionEpoch + monoNow;

@@ -62,7 +62,10 @@ type Props = {
 
 const replayHelp: Record<ReplayIssue, string> = {
   start: 'Die GPS-Position zum Start fehlt. Warte vor dem nächsten Ready-Check auf ein stabiles Signal.',
-  interrupted: 'Die Aufzeichnung wurde unterbrochen. Lass RUNNIT während des Duells im Vordergrund.',
+  interrupted: 'Für ein Replay braucht RUNNIT eine durchgehende Aufzeichnung.',
+  background: 'RUNNIT war im Hintergrund. Lass die App beim nächsten Duell geöffnet.',
+  location: 'Die Ortung war unterbrochen. Prüfe vor dem nächsten Start das GPS-Signal.',
+  permission: 'Standortzugriff verweigert. Prüfe vor dem nächsten Start die Freigabe für RUNNIT.',
   gap: 'Das GPS-Signal ist zu lange ausgefallen. Versuche es unter freiem Himmel erneut.',
   incomplete: 'Die aufgezeichneten Messpunkte reichen für eine zuverlässige Rekonstruktion nicht aus.',
 };

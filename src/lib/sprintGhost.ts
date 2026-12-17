@@ -106,7 +106,7 @@ export function sprintDeltaSeconds(ghost: SprintGhost, live: GpsSprintState, ela
   return null;
 }
 
-export type ReplayIssue = 'start' | 'interrupted' | 'gap' | 'incomplete';
+export type ReplayIssue = 'start' | 'interrupted' | 'background' | 'location' | 'permission' | 'gap' | 'incomplete';
 
 /** In-memory, per-duel display data. Never appended to PendingFinish or
  * the diagnostic report. An interrupted or unprimed run has no full replay. */
@@ -114,20 +114,28 @@ export function createDuelReplay() {
   const trace: Fix[] = [];
   let result: SprintGhost | null = null;
   let issue: ReplayIssue | null = null;
+  // The first missing section makes the trace unusable. Keep only its
+  // explanation, independently of whether the race later finishes.
+  function stop(reason: ReplayIssue) {
+    if (result || issue) return;
+    issue = reason;
+    trace.length = 0;
+  }
   return {
+    leaveForeground() { stop('background'); },
+    locationError(code: number) {
+      stop(code === 1 ? 'permission' : 'location');
+    },
     observe(state: GpsSprintState, recoveryEpisodes = 0) {
-      if (state.lastDecision !== 'accepted' || !state.lastAccepted || result) return;
-      if (recoveryEpisodes || state.observationGapCount || trace.length >= 3000) {
-        issue = recoveryEpisodes ? 'interrupted' : state.observationGapCount ? 'gap' : 'incomplete';
-        return;
-      }
+      if (state.lastDecision !== 'accepted' || !state.lastAccepted || result || issue) return;
+      if (recoveryEpisodes) return stop('interrupted');
+      if (state.observationGapCount) return stop('gap');
+      if (trace.length >= 3000) return stop('incomplete');
       trace.push({ t_ms: state.lastAccepted.timestampMs - state.startedAtMs,
         distance_m: state.distanceM, decision: state.lastDecision });
       if (state.finishTimestampMs !== null) {
         result = recordedSprint(state, trace);
-        if (result) issue = null;
-        else if (!state.origin || state.origin.timestampMs > state.startedAtMs) issue = 'start';
-        else issue ??= 'incomplete';
+        if (!result) stop(!state.origin || state.origin.timestampMs > state.startedAtMs ? 'start' : 'incomplete');
       }
     },
     get result() { return result; },

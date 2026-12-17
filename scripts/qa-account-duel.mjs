@@ -492,7 +492,11 @@ async function exerciseDuels(browser,root,output) {
   // STREET_QA_DUEL_60=1 isolates the two-account 60 m race. Keep the default
   // 60 m abort case intact and use a separate output directory for this run.
   const paired60=process.env.STREET_QA_DUEL_60==='1'
-  for (const distance of (paired60?[60]:accepted?[75,50,60,100]:[100])) {
+  const gaps=process.env.STREET_QA_REPLAY_GAP
+  const both=gaps==='both'
+  assert.ok(!both||!paired60,'Select either the isolated 60 m duel or the interrupted 100 m duel')
+  const distances=paired60?[60]:both||!accepted?[100]:[75,50,60,100]
+  for (const distance of distances) {
     const paired = paired60 || distance === 100
     const results = new Map()
     const hiddenStatus=paired60 && process.env.STREET_QA_DUEL_HIDDEN==='1' ? Promise.withResolvers() : null
@@ -514,16 +518,16 @@ async function exerciseDuels(browser,root,output) {
       let planning=false, ranking=false, rankingReads=0
       page.on('pageerror', e=>failures.push(e.message))
       await page.routeWebSocket('**/*', socket=>socket.close())
-      // Optional negative run. One interrupted participant still finishes,
-      // but their own summary cannot support a full replay.
-      const interrupt=paired && actor===peer && process.env.STREET_QA_REPLAY_GAP==='1'
+      // An outage interrupts local playback evidence, not the other
+      // runner or the server's subsequent confirmation of both times.
+      const interrupt=both || (paired && actor===peer && gaps==='1')
       // Allow time for the first runner's lost response and subsequent
       // authenticated read before the shorter race is complete.
       const speed=actor===host?8:paired60?5:6
       // Separate local Creator choices for the two synthetic accounts. Neither
       // the replay nor the duel API may replace them with a shared default.
       const kit=actor===host?{model:1,top:8,hair:5,accent:0,fabric:2,accessory:1,face:1,skin:5}:{model:0,top:6,accent:3,fabric:1}
-      await page.addInitScript(([user,token,denied,speed,interrupt,outfit])=>{
+      await page.addInitScript(([user,token,denied,speed,failureCode,outfit])=>{
         if(outfit){
           localStorage.setItem('runnit:street:v1:'+JSON.stringify([user.id,'runner']),JSON.stringify(outfit))
           // Inspect the 2D source at upload time, never read back the GPU.
@@ -590,17 +594,17 @@ async function exerciseDuels(browser,root,output) {
             let sent=false
             return setInterval(()=>{
               if(denied)return fail({code:1})
-              if(interrupt && !sent && options?.timeout===5000 && performance.now()-start>2000){
+              if(failureCode && !sent && options?.timeout===5000 && performance.now()-start>2000){
                 sent=true
-                window.qaInterrupted=true
-                return fail({code:2})
+                window.qaInterrupted=failureCode
+                return fail({code:failureCode})
               }
               cb(fix())
             },500)
           },
           clearWatch(id){clearInterval(id)}
         }})
-      },[user,token,distance===50,speed,interrupt,replayKit?kit:null])
+      },[user,token,distance===50,speed,interrupt?(actor===host?2:3):null,replayKit?kit:null])
       await page.route('**/*',async route=>{
         const req=route.request(), url=new URL(req.url()), path=url.pathname
         if (url.origin===origin && !path.startsWith('/api/')) {
@@ -626,12 +630,12 @@ async function exerciseDuels(browser,root,output) {
               const exact=url.searchParams.get('id')==='eq.'+duel.id
               const matched=url.searchParams.get('status')==='eq.matched'
               if (hideDuel && (exact || matched)) return route.fulfill({json:[]})
-              if (paired60 && matched) {
+              if (paired && matched) {
                 if (url.searchParams.get('or')!=='(host_user_id.eq.'+actor+',challenger_user_id.eq.'+actor+')' ||
                     url.searchParams.get('limit')!=='1') failures.push('Unscoped match recovery')
                 if(duel.status==='matched')recovery.add('matched')
               }
-              if (paired60 && exact && duel.status==='completed') recovery.add('completed')
+              if (paired && exact && duel.status==='completed') recovery.add('completed')
               return route.fulfill({json:exact || (matched && duel.status==='matched') ? [duel] : []})
             }
             if (path==='/rest/v1/users') return route.fulfill({json:[host,peer].map(id=>({id,username:names[id]}))})
@@ -678,8 +682,8 @@ async function exerciseDuels(browser,root,output) {
             if (['/rest/v1/rpc/get_duels_nearby','/rest/v1/rpc/get_top_ghost_runs'].includes(path)) return route.fulfill({json:[]})
             if (path==='/rest/v1/rpc/duel_server_clock') return route.fulfill({json:Date.now()})
             if (path==='/rest/v1/rpc/get_duel_results' && req.postDataJSON().p_duel_id===duel.id) {
-              if (paired60 && results.size===1 && results.has(actor)) recovery.add('receipt')
-              if (paired60 && results.size===2) recovery.add('pair')
+              if (paired && results.size===1 && results.has(actor)) recovery.add('receipt')
+              if (paired && results.size===2) recovery.add('pair')
               return route.fulfill({json:[...results.values()]})
             }
             mutations.push(path)
@@ -695,7 +699,7 @@ async function exerciseDuels(browser,root,output) {
                 if (results.has(actor) || !Number.isInteger(time_ms) || time_ms<=0 || Date.now()<Date.parse(duel.start_at))
                   failures.push('Invalid or duplicate finish')
                 // The confirming GPS fix can be beyond the target line.
-                if (paired60 && (!Number.isFinite(distance_m) || distance_m<distance))
+                if (!Number.isFinite(distance_m) || distance_m<distance)
                   failures.push('Missing or short GPS finish')
                 // Delay the second confirmation until the first runner has
                 // recovered the pending time through the normal status reads.
@@ -721,7 +725,7 @@ async function exerciseDuels(browser,root,output) {
       try {
         await page.goto(origin+'/map?distance='+distance,{waitUntil:'domcontentloaded'})
         await page.locator('.race-arcade-lobby').waitFor({timeout:20000})
-        if(paired60)assert.equal(await page.locator('#arcade-lobby-title b').textContent(),'1v1 · 60 m')
+        if(paired)assert.equal(await page.locator('#arcade-lobby-title b').textContent(),'1v1 · '+distance+' m')
         if (distance!==75) await page.locator('.race-arcade-lobby').getByText(names[actor===host?peer:host]).first().waitFor()
         if (distance===50) await page.locator('.race-arcade-primary').filter({hasText:/Standort gesperrt/i}).waitFor()
         await capture('lobby')
@@ -793,7 +797,7 @@ async function exerciseDuels(browser,root,output) {
             const title=result.locator('.st-verdict h2#duel-finish-title')
             await title.waitFor({timeout:15000})
             assert.equal(results.size,2)
-            if(paired60)assert.deepEqual(recovery,new Set(actor===host
+            if(paired)assert.deepEqual(recovery,new Set(actor===host
               ? ['matched','receipt','completed','pair'] : ['matched','completed','pair']))
             const mine=results.get(actor).time_ms
             const rival=results.get(actor===host?peer:host).time_ms
@@ -847,9 +851,14 @@ async function exerciseDuels(browser,root,output) {
             await page.setViewportSize({width:390,height:844})
             await inspectDuelCard(page,result,pair.mine,distance,capture)
             if(interrupt){
-              assert.equal(await page.evaluate(()=>window.qaInterrupted),true)
+              assert.equal(await page.evaluate(()=>window.qaInterrupted),actor===host?2:3)
               assert.equal(await finish.locator('section.account-replay').count(),0)
-              assert.match(await finish.innerText(),/kein.*(Replay|Wiederholung)|unvollständig|unterbrochen/i)
+              const note=finish.locator('.duel-result-note')
+              await note.waitFor()
+              assert.match(await note.innerText(),/Kein vollständiger GPS-Verlauf für das Replay/)
+              assert.match(await note.innerText(),/Ortung war unterbrochen/)
+              assert.doesNotMatch(await note.innerText(),/Vordergrund|Hintergrund|verweigert/)
+              assert.equal(await finish.getByRole('button',{name:'Replay starten'}).count(),0)
               await capture('no-replay')
             }else{
               await inspectAccountReplay(page,results.get(actor).time_ms,distance,capture,touch)
@@ -887,7 +896,7 @@ async function exerciseDuels(browser,root,output) {
             }
             await action.click()
             await finish.waitFor({state:'hidden'})
-            if(paired60)assert.deepEqual(await page.evaluate(id=>[
+            if(paired)assert.deepEqual(await page.evaluate(id=>[
               localStorage.getItem('runnit:active-duel:v1:'+id),
               localStorage.getItem('runnit:pending-finish:v1:'+id)
             ],actor),[null,null])

@@ -84,9 +84,23 @@ test('duel replay is local to one uninterrupted run and never extrapolated from 
   assert.deepEqual(clean.result.points.at(-1),{ms:6500,m:60});
   assert.equal(resumed.result,null);
   assert.equal(untouched.result,null);
+  clean.locationError(2); // A late callback cannot revoke a complete replay.
   assert.equal(clean.issue,null);
+  assert.equal(clean.result.timeMs,6500);
   assert.equal(resumed.issue,'interrupted');
   assert.equal(untouched.issue,null);
+});
+
+test('an explicit location failure survives recovery without retaining any partial replay',async()=>{
+  const {createDuelReplay}=await import('../src/lib/sprintGhost.ts');
+  const {state}=finish(100);
+  for(const [code,issue] of [[1,'permission'],[2,'location'],[3,'location'],[0,'location']]){
+    const replay=createDuelReplay();
+    replay.locationError(code);
+    replay.locationError(code===1?2:1);
+    replay.observe(state,1);
+    assert.deepEqual(JSON.parse(JSON.stringify(replay)),{result:null,issue});
+  }
 });
 
 test('missing replay explains start evidence, GPS gaps and missing samples without exporting fixes',async()=>{

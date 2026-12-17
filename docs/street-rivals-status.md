@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V351 · Erster Kniehub und Schuhkontakt · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V352 · Duell bei unterbrochener Ortung · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V351
+## Aktueller Prüfstand V352
+
+[Unterbrochene Ortung](street-qa.md#v352--duell-bei-unterbrochener-ortung). Im Duell erklärt die App den ersten Ausfallgrund. Das lokale Replay bleibt bei einer Lücke gesperrt. Die Bestätigung der Zeiten läuft weiter. 2.394 lokale Tests in 394 Dateien, 46 iOS-Projektprüfungen, zehn paketierte API-Tests im Prozess, TypeScript und beide Web-Builds bestanden. Die Browserprobe mit zwei 100-m-Läufern und die Geräteabnahme stehen noch aus.
+
+### V351
+
+Alle sechs GitHub-Prüfungen bei `bc8b8e48` einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/50008471469) bestanden. [Erster Schritt von Zoe](review/v351-replay.webp) mit tieferem Schuh bei gleichem Messpunkt.
 
 [Erster Kniehub und Schuhkontakt](street-studio.md#v351--erster-kniehub-und-schuhkontakt). Die beiden neuen Modelltests erkennen die vorherigen Überschneidungen am ersten Schritt bei Zak und am Schuh in Zoes Startposition. 2.393 lokale Tests in 394 Dateien, 46 iOS-Projektprüfungen, zehn paketierte API-Tests im Prozess, TypeScript und beide Web-Builds bestanden. Als Nächstes die neue Browseraufnahme bei 0,6 m prüfen. Verdeckte Kontakte zwischen vorderem Bein und Trikot, die Geräteprüfung und die signierte Freigabe bleiben offen.
 

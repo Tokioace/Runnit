@@ -1107,3 +1107,11 @@ Im Anschluss an die Starttests aus V348 den lokalen 100-m-Ghost mit einer schnel
 [Aufnahme aus V349](review/v349-ghost.webp). Im 100-m-Test blieb der Gegner mit 12,45 s im Ergebnis erhalten. Bei „Nochmal“, im Sprintmenü und im neuen Replay galt die Bestzeit von 11,01 s. Das bildschirmfüllende Konfetti überdeckte Teile der Wertung und der Tasten.
 
 Bei einem Rennen im regulären Zielbild sitzt die Feier jetzt im Foto hinter der Wertung. Das eigenständige Finale und die Reaktionsübung behalten ihre bisherigen Flächen. Die Browserprobe prüft die Grenzen des Canvas, die Zeichenreihenfolge, die Wiederholung per Jubeltaste, sichtbare Pixeldaten und das Abschalten bei reduzierter Bewegung. Die Aufnahme entsteht nach dem Einblenden des Ergebnisses.
+
+## V352 · Duell bei unterbrochener Ortung
+
+[Chromium-Vergleich des ersten Schritts](review/v351-replay.webp) bei 0,88 s und 0,6 m. V350 links, V351 rechts. Zoe führt den Schuh im ersten Kniehub tiefer. Strecke, Abschnittszeiten und Wiedergabeposition bleiben gleich.
+
+Bei einem 1v1 hatte die Zielkarte auch nach einem GPS-Fehler in der sichtbaren App empfohlen, RUNNIT im Vordergrund zu lassen. Die lokale Wiedergabe merkt sich jetzt nur den ersten Ausfallgrund und verwirft die unvollständige Spur. Standortfreigabe, Ortungsausfall, Hintergrund und sonstige Unterbrechung haben eigene Hinweise. Ein verspäteter Fehler ändert ein fertiges Replay nicht. Die App sendet keinen neuen Fehlerbericht. Zeitmessung, erneute Zielbestätigung und Serverwertung bleiben unverändert.
+
+Die synthetische Browserprobe mit `STREET_QA_REPLAY_GAP=both` prüft zwei Konten über 100 m. Beide bleiben im Vordergrund. Nach zwei Sekunden fällt auf einer Seite die Ortung aus, auf der anderen läuft die Anfrage in ein Zeitlimit. Die erste Antwort zum gespeicherten Ergebnis geht verloren. Beide müssen ihre Zeiten bestätigt sehen, ohne doppelte Übermittlung und ohne Wiedergabe aus lückenhaften Daten. Zusätzlich die Hinweise und die Bedienelemente beider Zielkarten sichten. Das ungestörte 60-m-Duell behält seine Wiedergabeprüfung. Beides sind lokale Testdaten ohne Aussage zur GPS-Genauigkeit auf iPhones.
