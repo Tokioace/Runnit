@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { RivalContact } from './rivalContacts.ts';
 import { decodeRivalDuelPlan, type RivalDuelPlan } from './rivalDuelPlans.ts';
-import { createAuthSessionLifetime } from '../lib/authSessionLifetime.ts';
+import { createAuthSessionLifetime, matchesRaceSession } from '../lib/authSessionLifetime.ts';
 import { withRequestDeadline } from '../lib/requestDeadline.ts';
 
 export type RivalCalendarEntry=Readonly<{peer:RivalContact;plan:RivalDuelPlan}>;
@@ -91,7 +91,7 @@ export async function rivalCalendar(client:SupabaseClient,{userId,session,signal
         if(request.aborted || error)throw failed();
         const active=data.session;
         const identity=binding.auth.update(active);
-        if(!identity || (binding.identity && binding.identity!==identity) || active?.user?.id!==userId ||
+        if(!identity || !matchesRaceSession(session,active) || (binding.identity && binding.identity!==identity) || active?.user?.id!==userId ||
             typeof active.expires_at!=='number' || !Number.isFinite(active.expires_at) ||
             active.expires_at*1000<=Date.now())throw failed();
         binding.identity=identity;

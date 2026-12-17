@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { rivalLogin } from './helpers/rivalLogin.mjs';
 import assert from 'node:assert/strict';
 import { createClient } from '@supabase/supabase-js';
 import { isCurrentRivalContact, rivalContacts } from '../src/db/rivalContacts.ts';
@@ -26,7 +27,7 @@ function login(session_id=id(11),sub=userId,rotation=0){
 }
 
 function fixture(...crews){
-  const auth=new AbortController(),screen=new AbortController();
+  const auth=rivalLogin(login()),screen=new AbortController();
   const scope={userId,session:auth.signal,signal:screen.signal};
   const f={active:login(),auth,screen,scope,calls:[],answer:list(...crews),contacts:[peer]};
   f.client={
@@ -396,7 +397,7 @@ test('only an exact denial or missing RPC is classified, all ambiguous responses
 });
 
 test('expired, mismatched, unverified and rotated bearers cannot dispatch an unverified command',async()=>{
-  for(const active of [null,login(id(11),other),{...login(),expires_at:0},{...login(),access_token:'private'}]){
+  for(const active of [null,login(id(23)),login(id(11),other),{...login(),expires_at:0},{...login(),access_token:'private'}]){
     const f=fixture();
     f.active=active;
     await assert.rejects(f.read(),generic);

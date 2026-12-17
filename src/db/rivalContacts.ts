@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { createAuthSessionLifetime } from '../lib/authSessionLifetime.ts';
+import { createAuthSessionLifetime, matchesRaceSession } from '../lib/authSessionLifetime.ts';
 import { withRequestDeadline } from '../lib/requestDeadline.ts';
 
 export type RivalState = 'available'|'outgoing'|'incoming'|'accepted'|'blocked';
@@ -101,7 +101,7 @@ export async function rivalContacts(
         if (request.aborted || error || active?.user?.id!==userId ||
             typeof active.expires_at!=='number' || !Number.isFinite(active.expires_at) || active.expires_at*1000<=Date.now()) throw failed();
         const identity = state.auth.update(active);
-        if (!identity || (state.identity && identity!==state.identity)) throw failed();
+        if (!identity || !matchesRaceSession(session,active) || (state.identity && identity!==state.identity)) throw failed();
         state.identity = identity;
         return active.access_token;
       }

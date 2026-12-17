@@ -1,7 +1,7 @@
 import test from 'node:test';
 import { raceMonotonicElapsedMs } from '../src/lib/raceClockIntegrity.ts';
 import assert from 'node:assert/strict';
-import { estimateDuelClock, duelServerNow, sampleDuelClock, requestDuelClock, fetchDuelClock, duelMonotonicDeadline, duelClockDiscontinuous } from '../src/lib/duelClock.ts';
+import { estimateDuelClock, duelServerNow, sampleDuelClock, requestDuelClock, fetchDuelClock, watchDuelClock, duelMonotonicDeadline, duelClockDiscontinuous } from '../src/lib/duelClock.ts';
 
 test('independent monotonic origins converge on the same server clock', () => {
   const epoch = 1800000000000;
@@ -112,15 +112,147 @@ test('deadline conversion rejects stale calibration and preserves missed starts'
   assert.equal(duelMonotonicDeadline(sample, 101000, 2010), 1010);
 });
 
-test('lobby calibration is scoped to account and duel and cancels on cleanup', async () => {
+// Exercise the actual MapScreen effect with the normal RPC adapter and a
+// frozen monotonic clock, including transports that ignore cancellation.
+const flush = () => new Promise(resolve => setImmediate(resolve));
+async function lobbyClock(t) {
   const {readFileSync} = await import('node:fs');
+  const {isSprintDistance} = await import('../src/lib/sprintDistance.ts');
   const source = readFileSync(new URL('../src/screens/MapScreen.tsx', import.meta.url), 'utf8');
   const block = source.slice(source.indexOf('// Calibrate only while'), source.indexOf('// Display only profile nicknames'));
-  assert.match(block, /matchedDuel.startAt !== null/);
-  assert.match(block, /fetchDuelClock\(supabase, controller.signal\)/);
-  assert.match(block, /finishAccountRef.current !== accountId/);
-  assert.match(block, /activeDuelIdRef.current !== duelId/);
-  assert.match(block, /controller.abort\(\)/);
+  const bind = new Function('useEffect', 'authUser', 'matchedDuel', 'watchDuelClock', 'supabase',
+    'finishAccountRef', 'activeDuelIdRef', 'lobbyClockRef', 'setClockWarning', 'street',
+    'isSprintDistance', 'duelMonotonicDeadline', block);
+  t.mock.method(performance, 'now', () => 1000);
+  t.mock.timers.enable({apis:['setInterval']});
+  globalThis.window = Object.assign(new EventTarget(), {setInterval, clearInterval});
+  globalThis.document = Object.assign(new EventTarget(), {visibilityState:'visible'});
+  t.after(() => { delete globalThis.window; delete globalThis.document; });
+  const session = new AbortController();
+  const f = {
+    session, clock:{current:null}, account:{current:'a'}, duel:{current:'d'}, calls:[], warnings:[],
+    reply:async () => ({data:1800000000000, error:null}),
+    visible(state) {
+      document.visibilityState = state;
+      document.dispatchEvent(new Event('visibilitychange'));
+    },
+    page(name) { window.dispatchEvent(new Event(name)); },
+  };
+  const client = {rpc:() => ({abortSignal(signal) { f.calls.push(signal); return f.reply(); }})};
+  const mount = startAt => bind(effect => { f.close = effect(); }, {id:'a', sessionSignal:session.signal},
+    {id:'d', startAt, targetDistanceM:60}, watchDuelClock, client, f.account, f.duel, f.clock,
+    warning => f.warnings.push(warning), false, isSprintDistance, duelMonotonicDeadline);
+  mount('2026-01-01T00:00:00Z');
+  assert.equal(f.close, undefined);
+  f.warnings.length = 0;
+  mount(null);
+  await flush();
+  assert.equal(f.calls.length, 3);
+  assert.equal(f.clock.current.sample.anchorServerMs, 1800000000000);
+  return f;
+}
+
+test('pagehide retires a partial calibration until pageshow, even if visibility stays visible', async t => {
+  const f = await lobbyClock(t);
+  const old = Promise.withResolvers(), fresh = Promise.withResolvers();
+  f.reply = () => f.calls.length === 4 ? {data:1800000000010} : old.promise;
+  t.mock.timers.tick(30000);
+  await flush();
+  assert.equal(f.calls.length, 5);
+  f.page('pagehide');
+  assert.equal(f.calls.at(-1).aborted, true);
+  assert.equal(f.clock.current, null);
+  f.visible('visible');
+  t.mock.timers.tick(30000);
+  await flush();
+  assert.equal(f.calls.length, 5);
+  f.reply = () => fresh.promise;
+  f.page('pageshow');
+  f.visible('visible');
+  old.resolve({data:1800000000011});
+  await flush();
+  t.mock.timers.tick(30000);
+  await flush();
+  assert.equal(f.calls.length, 6);
+  assert.equal(f.clock.current, null);
+  assert.deepEqual(f.warnings, [null,null]);
+  fresh.resolve({data:1800000900000});
+  await flush();
+  assert.equal(f.calls.length, 8);
+  assert.equal(f.clock.current.sample.anchorServerMs, 1800000900000);
+  f.close();
+  assert.equal(f.clock.current, null);
+  f.page('pageshow');
+  f.visible('visible');
+  t.mock.timers.tick(30000);
+  await flush();
+  assert.equal(f.calls.length, 8);
+});
+
+test('failed polling preserves a fresh clock, but hidden pages must recalibrate before reuse', async t => {
+  const f = await lobbyClock(t);
+  const prior = f.clock.current;
+  f.reply = async () => ({data:null, error:'offline'});
+  t.mock.timers.tick(30000);
+  await flush();
+  assert.equal(f.clock.current, prior);
+  assert.equal(f.warnings.at(-1), null);
+  const delayed = Promise.withResolvers();
+  f.reply = () => delayed.promise;
+  f.visible('visible');
+  await flush();
+  f.visible('hidden');
+  assert.equal(f.calls.at(-1).aborted, true);
+  assert.equal(f.clock.current, null);
+  f.page('pagehide');
+  f.page('pageshow');
+  await flush();
+  assert.equal(f.calls.length, 7);
+  f.reply = async () => ({data:null, error:'offline'});
+  f.visible('visible');
+  await flush();
+  assert.deepEqual(f.warnings.at(-1), {accountId:'a', duelId:'d'});
+  delayed.resolve({data:1800000000001});
+  await flush();
+  assert.equal(f.clock.current, null);
+  f.reply = async () => ({data:1800000900000});
+  f.visible('visible');
+  await flush();
+  assert.equal(f.warnings.at(-1), null);
+  assert.equal(f.clock.current.sample.anchorServerMs, 1800000900000);
+  f.close();
+});
+
+test('account, duel and login changes retire lobby clock results', async t => {
+  const f = await lobbyClock(t);
+  f.visible('hidden');
+  f.account.current = 'other';
+  f.visible('visible');
+  await flush();
+  f.account.current = 'a';
+  f.duel.current = 'other';
+  t.mock.timers.tick(30000);
+  await flush();
+  assert.equal(f.clock.current, null);
+  f.duel.current = 'd';
+  const delayed = Promise.withResolvers();
+  f.reply = () => delayed.promise;
+  t.mock.timers.tick(30000);
+  await flush();
+  f.session.abort();
+  assert.equal(f.calls.at(-1).aborted, true);
+  delayed.resolve({data:1800000000001});
+  f.page('pageshow');
+  t.mock.timers.tick(30000);
+  await flush();
+  assert.equal(f.calls.length, 10);
+  assert.deepEqual(f.warnings, [null,null]);
+  assert.equal(f.clock.current, null);
+  // React cleanup of the retired session must not clear its replacement.
+  const replacement = {accountId:'a', duelId:'d', sample:estimateDuelClock(0,0,1800000900000)};
+  f.clock.current = replacement;
+  f.close();
+  assert.equal(f.clock.current, replacement);
 });
 
 test('duel measurement epoch is separate from persisted server start', async () => {
@@ -139,16 +271,6 @@ test('calibrated countdown and measurement share the same local start', async ()
   assert.ok(source.includes('calibratedDeadline === null ? serverStart : localNow + (deadline - monoNow)'));
   assert.ok(source.includes('startsAt={matchOverlay.measurementStartedAt ?? matchOverlay.startsAt}'));
   assert.ok(source.includes('startedAt: race.startsAt, measurementStartedAt: handoffWall + (deadline - handoffMono)'));
-});
-
-test('lobby refresh avoids overlapping requests and cleans up timer and visibility listener', async () => {
-  const {readFileSync} = await import('node:fs');
-  const source = readFileSync(new URL('../src/screens/MapScreen.tsx', import.meta.url), 'utf8');
-  const block = source.slice(source.indexOf('// Calibrate only while'), source.indexOf('// Display only profile nicknames'));
-  assert.match(block, /if \(refreshing \|\| controller.signal.aborted/);
-  assert.match(block, /if \(sample\) lobbyClockRef.current/);
-  assert.match(block, /window.clearInterval\(timer\)/);
-  assert.match(block, /document.removeEventListener\('visibilitychange', onVisible\)/);
 });
 
 test('calibrated countdown uses monotonic deadline and preserves legacy fallback', async () => {

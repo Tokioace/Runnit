@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { rivalLogin } from './helpers/rivalLogin.mjs';
 import assert from 'node:assert/strict';
 import { createClient } from '@supabase/supabase-js';
 import {
@@ -21,7 +22,7 @@ function session(sessionId=id(8),userId=owner,refresh=0) {
 }
 
 function fixture(){
-  const screen=new AbortController(),auth=new AbortController();
+  const screen=new AbortController(),auth=rivalLogin(session());
   const scope={userId:owner,session:auth.signal,signal:screen.signal};
   const calls=[];
   const f={active:session(),response:reply([ack]),scope,auth,screen,calls};
@@ -49,6 +50,13 @@ function fixture(){
   f.run=(command,target=peer)=>rivalMessages(f.client,scope,target,command);
   return f;
 }
+
+test('a different login for the same account cannot authorize the first send',async()=>{
+  const f=fixture();
+  f.active=session(id(23));
+  await assert.rejects(f.run(send));
+  assert.equal(f.calls.length,0);
+});
 
 test('real SDK pins the verified bearer and sends only the pair, revision and explicit RPC arguments',async()=>{
   const {scope}=fixture();

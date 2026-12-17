@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { isCurrentRivalContact, type RivalContact } from './rivalContacts.ts';
 import type { RivalReportReason } from './rivalReporting.ts';
-import { createAuthSessionLifetime } from '../lib/authSessionLifetime.ts';
+import { createAuthSessionLifetime, matchesRaceSession } from '../lib/authSessionLifetime.ts';
 import { withRequestDeadline } from '../lib/requestDeadline.ts';
 
 type Role='owner'|'invited'|'member';
@@ -196,7 +196,7 @@ async function invoke(client:SupabaseClient,{userId,session,signal}:Scope,
         if(request.aborted || error)throw failed();
         const active=data.session;
         const identity=binding.auth.update(active);
-        if(!identity || (binding.identity && binding.identity!==identity) || active?.user?.id!==userId ||
+        if(!identity || !matchesRaceSession(session,active) || (binding.identity && binding.identity!==identity) || active?.user?.id!==userId ||
             typeof active.expires_at!=='number' || !Number.isFinite(active.expires_at) ||
             active.expires_at*1000<=Date.now() || !current(active))throw failed();
         binding.identity=identity;

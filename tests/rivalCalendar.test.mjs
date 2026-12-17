@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { rivalLogin } from './helpers/rivalLogin.mjs';
 import assert from 'node:assert/strict';
 import { createClient } from '@supabase/supabase-js';
 import { rivalCalendar, RivalCalendarDenied, RivalCalendarUnavailable } from '../src/db/rivalCalendar.ts';
@@ -28,7 +29,7 @@ function login(session_id=id(11),sub=owner,rotation=0){
 }
 
 function fixture(){
-  const auth=new AbortController(),screen=new AbortController();
+  const auth=rivalLogin(login()),screen=new AbortController();
   const scope={userId:owner,session:auth.signal,signal:screen.signal};
   const f={active:login(),auth,screen,scope,calls:[],answer:reply(list)};
   f.client={
@@ -141,7 +142,7 @@ test('only exact denial or missing RPC responses are classified, all other error
 });
 
 test('session, account, client and proof are checked before dispatch and after response',async()=>{
-  for(const active of [null,login(id(11),a.id),{...login(),expires_at:0},{...login(),access_token:'private'}]){
+  for(const active of [null,login(id(23)),login(id(11),a.id),{...login(),expires_at:0},{...login(),access_token:'private'}]){
     const f=fixture();
     f.active=active;
     await assert.rejects(f.read(),generic);

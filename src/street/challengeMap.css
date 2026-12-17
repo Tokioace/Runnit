@@ -40,6 +40,14 @@
 .dark [data-street-map] .st-gps-refresh b {display:block;color:#ffdfa7;font-weight:650}
 .dark [data-street-map] .st-gps-refresh:active {background:#052849}
 .dark [data-street-map] .st-gps-refresh:focus-visible {outline:3px solid white;outline-offset:2px}
+/* Keep MapLibre sized for the return to the map. The list replaces the
+   whole map, including its focusable controls, markers and credits. */
+.dark [data-street-map]:has(> .runnit-arcade-map-list) {
+  background:linear-gradient(155deg,#146898,#042c58 42%,#031e3f);
+}
+.dark [data-street-map]:has(> .runnit-arcade-map-list) > .runnit-gl-canvas {
+  visibility:hidden;
+}
 .dark [data-street-map] .runnit-arcade-map-list {
   /* The Street shell already reserves the dock and bottom inset. */
   display:flex;flex-direction:column;bottom:8px;

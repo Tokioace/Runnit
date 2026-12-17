@@ -1234,3 +1234,13 @@ V362 `3970ecd0` bestand alle sechs Prüfungen. Im [Chromium-Lauf](https://github
 - Im regulären Browserlauf wird die Demo bei identischem Zeitstand mit fehlendem und verfügbarem Zak-Modell aufgenommen. Danach Kontextverlust und Wiederherstellung prüfen. Beim Schließen der großen 1v1-Wiedergabe beide Bildfolgen in der kleinen Ansicht prüfen.
 
 V363 `45c16283` bestand alle sechs Prüfungen. Die [Chromium-Prüfung](https://github.com/Tokioace/Runnit/actions/runs/50038424965) zeigte die neuen Modelle bereits beim Einstieg und beim Wechsel im Creator. Der gezielte Wechsel zurück zum Hoodie sowie die private Sicherung und der Kontowechsel liefen durch. [Vorher und nachher](review/v363-einstieg.webp) sowie [1v1 und Ghost](review/v363-duell-ghost.webp) aus dem regulären Build mit synthetischen Konten, ohne Apple-Gerät.
+
+V364 `47d2b58b` bestand alle sechs Prüfungen. [Stadion im regulären Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/50040725084) und [Bildvergleich](review/v364-stadion.webp).
+
+## V365 · Beta und Sitzungswechsel
+
+- 1v1 merkt sich den Widerruf auch dann, wenn der Browser bereits offline ist und die Benachrichtigung noch fehlt. Nach Rückkehr wird der Status geprüft. Der erneute Widerruf bleibt eine bewusste Aktion. Lokal gesperrte Daten gelten damit noch nicht als serverseitig widerrufen.
+- Nach dem Ausblenden der Lobby wird die Serverzeit neu abgeglichen. Der Test simuliert auch einen verspäteten Zeitstempel bei eingefrorener Uhr. Der echte Geräteversuch bleibt offen.
+- Streckentraining und Community prüfen bereits vor dem ersten Zugriff die Anmeldung der geöffneten Ansicht. Bei Abmeldung endet die Reservierung lokal. Eine laufende Aufräumanfrage behält ihre ursprüngliche Berechtigung.
+- Im weiterhin deaktivierten Löschdialog muss eine zum Konto passende Zeile den Eingang belegen. Bei unklarem Ausgang nach dem Absenden bleibt nur die Statusabfrage. Vor Freigabe zusätzlich den Austausch der Anmeldung bei gleicher Konto-ID absichern.
+- Beim Wechsel zur Liste werden Karteninhalt und Kartensteuerung gemeinsam verborgen. Die Browserprobe prüft Anzeige, Tastaturfokus und Rückkehr samt Quellenangabe. Der native Webbuild vergleicht den vollständigen Street-Ordner byteweise mit der Vorlage und verlangt beide Athleten, Replay-Varianten und Stimmen.

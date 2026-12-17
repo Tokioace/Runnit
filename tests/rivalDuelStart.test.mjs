@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { rivalLogin } from './helpers/rivalLogin.mjs';
 import assert from 'node:assert/strict';
 import { createClient } from '@supabase/supabase-js';
 import { rivalDuelPlans, isCurrentRivalPlan } from '../src/db/rivalDuelPlans.ts';
@@ -22,7 +23,7 @@ function login(session=id(7),user=owner,rotation=0){
   })).toString('base64url')+'.'+rotation,refresh_token:'fixture',expires_at:Math.floor(Date.now()/1000)+86400};
 }
 function scope(){
-  const auth=new AbortController(),screen=new AbortController();
+  const auth=rivalLogin(login()),screen=new AbortController();
   return {auth,screen,scope:{userId:owner,session:auth.signal,signal:screen.signal}};
 }
 function storage(t){

@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { rivalLogin } from './helpers/rivalLogin.mjs';
 import assert from 'node:assert/strict';
 import { createClient } from '@supabase/supabase-js';
 import { rivalReportingAvailable, reportRivalMessage } from '../src/db/rivalReporting.ts';
@@ -15,7 +16,7 @@ function login(sessionId=id(5),userId=owner,refresh=0) {
 }
 
 function fixture() {
-  const auth=new AbortController(),screen=new AbortController();
+  const auth=rivalLogin(login()),screen=new AbortController();
   const scope={userId:owner,session:auth.signal,signal:screen.signal};
   const f={auth,screen,scope,active:login(),calls:[],response:success};
   f.client={
@@ -42,6 +43,13 @@ function fixture() {
   f.report=(target=peer,row=message,reason='spam')=>reportRivalMessage(f.client,scope,target,row,reason);
   return f;
 }
+
+test('a different login for the same account cannot authorize the first moderation check',async()=>{
+  const f=fixture();
+  f.active=login(id(23));
+  await assert.rejects(f.probe());
+  assert.equal(f.calls.length,0);
+});
 
 test('the real SDK posts only the foreign sender, revision, client UUID and reason with the verified bearer',async()=>{
   const {scope,active}=fixture(),seen=[];

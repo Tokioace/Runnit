@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { rivalLogin } from './helpers/rivalLogin.mjs';
 import assert from 'node:assert/strict';
 import { createClient } from '@supabase/supabase-js';
 import { isCurrentCrew, rivalCrews } from '../src/db/rivalCrews.ts';
@@ -30,10 +31,10 @@ function login(session_id=id(12),sub=userId,rotation=0){
   return {user:{id:sub},access_token:'fixture.'+claims+'.'+rotation,refresh_token:'fixture',
     expires_at:Math.floor(Date.now()/1000)+3600};
 }
-const scope=()=>({userId,session:new AbortController().signal,signal:new AbortController().signal});
+const scope=()=>({userId,session:rivalLogin(login()).signal,signal:new AbortController().signal});
 
 async function fixture(){
-  const auth=new AbortController(),screen=new AbortController();
+  const auth=rivalLogin(login()),screen=new AbortController();
   const scope={userId,session:auth.signal,signal:screen.signal};
   const f={scope,auth,screen,active:login(),calls:[],answer:page([ack,incoming])};
   f.client={

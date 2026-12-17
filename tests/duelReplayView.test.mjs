@@ -106,6 +106,30 @@ test('acknowledged consent can still be withdrawn after a failed download',async
   assert.equal(f.current.phase,'closed')
 })
 
+test('a withdrawal tapped before the offline event blocks redisplay until confirmed',async t=>{
+  const f=fixture(t)
+  f.issue('status')
+  await tick()
+  assert.ok(f.current.peer)
+  // The connection flag can change before the browser delivers the event
+  // that removes the withdrawal button.
+  navigator.onLine=false
+  f.issue('revoke')
+  assert.equal(f.current.peer,undefined)
+  f.event('offline')
+  navigator.onLine=true
+  f.event('online')
+  await tick()
+  assert.equal(f.current.phase,'uncertain')
+  assert.equal(f.current.peer,undefined)
+  assert.ok(f.current.canRevoke)
+  assert.deepEqual(f.calls,['status','take','status'])
+  f.issue('revoke')
+  await tick()
+  assert.equal(f.current.phase,'closed')
+  assert.deepEqual(f.calls,['status','take','status','revoke'])
+})
+
 test('withdrawal survives page exit and an uncertain response cannot restore the peer',async t=>{
   const f=fixture(t)
   f.issue('status')

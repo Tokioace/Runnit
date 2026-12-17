@@ -44,13 +44,16 @@ export function openDuelReplayView(session:AbortSignal,duelId:string,call:Call,s
   }
   async function request(action:Exclude<Action,'close'>){
     if(disposed||session.aborted)return;
+    // A tap can beat the offline or visibility event while the browser
+    // already reports us away. Remember the withdrawal even if we cannot
+    // send it. On return, check status and require an explicit retry.
+    if(action==='revoke')withdrawn.add(duelId);
     if(!visible())return pause();
     if(pending&&action!=='revoke')return;
     cancel();
     const task=pending=new AbortController();
     const active=()=>pending===task&&!session.aborted&&!task.signal.aborted&&visible();
     if(action==='revoke'){
-      withdrawn.add(duelId);
       present('revoking');
     }else if(action==='share'){
       shared=true;

@@ -198,7 +198,7 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
       // A lookup cannot exclude a duel opened concurrently on a second device.
       // Acquire the session-bound slot before requesting any location data.
       issue = 'Trainingsplatz nicht verfügbar. Prüfe deine Verbindung und aktive Läufe auf anderen Geräten.';
-      slot = await acquireRouteTrainingSlot(supabase, userId, signal, () => {
+      slot = await acquireRouteTrainingSlot(supabase, userId, sessionSignal, signal, () => {
         if (!signal.aborted && current.current === attempt) reset(slotError);
       });
       if (!valid()) return;

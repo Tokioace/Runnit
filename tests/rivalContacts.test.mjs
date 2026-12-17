@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { rivalLogin } from './helpers/rivalLogin.mjs';
 import assert from 'node:assert/strict';
 import { createClient } from '@supabase/supabase-js';
 import { allowedRivalActions, rivalContacts, RivalContactsUnavailable } from '../src/db/rivalContacts.ts';
@@ -13,7 +14,7 @@ function session(sessionId=id(3), userId=owner, sequence=0) {
     expires_at:Math.floor(Date.now()/1000)+3600};
 }
 function fixture() {
-  const screen = new AbortController(), auth = new AbortController();
+  const screen = new AbortController(), auth = rivalLogin(session());
   const scope = {userId:owner,session:auth.signal,signal:screen.signal};
   const calls = [];
   const f = {active:session(), response:reply(row), calls, auth, screen, scope};
@@ -41,6 +42,13 @@ function fixture() {
   f.run=(action,contact)=>rivalContacts(f.client,scope,action,contact);
   return f;
 }
+
+test('a different login for the same account cannot authorize the first contact list',async()=>{
+  const f=fixture();
+  f.active=session(id(23));
+  await assert.rejects(f.run());
+  assert.equal(f.calls.length,0);
+});
 
 test('real SDK sends one verified bearer, actor and exact peer revision without public lookup',async()=>{
   const active=session();

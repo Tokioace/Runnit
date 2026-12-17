@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { rivalLogin } from './helpers/rivalLogin.mjs';
 import assert from 'node:assert/strict';
 import { createClient } from '@supabase/supabase-js';
 import { rivalDuelPlans, RivalPlanDenied, RivalPlansUnavailable } from '../src/db/rivalDuelPlans.ts';
@@ -21,7 +22,7 @@ function login(session=id(7),user=owner,sequence=0){
 }
 
 function fixture(plan=null){
-  const auth=new AbortController(),screen=new AbortController();
+  const auth=rivalLogin(login()),screen=new AbortController();
   const scope={userId:owner,session:auth.signal,signal:screen.signal};
   const f={active:login(),calls:[],auth,screen,scope,response:reply(plan)};
   f.client={
@@ -48,6 +49,13 @@ function fixture(plan=null){
   f.run=(command,contact=peer)=>rivalDuelPlans(f.client,scope,contact,command);
   return f;
 }
+
+test('a different login for the same account cannot authorize the first plan read',async()=>{
+  const f=fixture(accepted);
+  f.active=login(id(23));
+  await assert.rejects(f.run());
+  assert.equal(f.calls.length,0);
+});
 
 test('Supabase transport posts only the verified pair, requested operation and applicable fields',async()=>{
   const {scope,active}=fixture(), seen=[];

@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { createAuthSessionLifetime } from '../lib/authSessionLifetime.ts';
+import { matchesRaceSession } from '../lib/authSessionLifetime.ts';
 import { duelClockDiscontinuous } from '../lib/duelClock.ts';
 import { withRequestDeadline } from '../lib/requestDeadline.ts';
 
@@ -28,19 +28,17 @@ function confirm(action: Action, expected: number|null, data: unknown) {
  * release() retires locally immediately. Network cleanup is best effort only.
  */
 export async function acquireRouteTrainingSlot(
-  supabase: SupabaseClient, userId: string, signal: AbortSignal, onLost: () => void,
+  supabase: SupabaseClient, userId: string, session: AbortSignal, signal: AbortSignal, onLost: () => void,
 ): Promise<RouteTrainingSlot> {
-  if (typeof userId !== 'string' || !uuid.test(userId) || !signal || signal.aborted ||
+  if (typeof userId !== 'string' || !uuid.test(userId) || !session || session.aborted || !signal || signal.aborted ||
       typeof onLost !== 'function') throw unavailable();
   const attempt = crypto.randomUUID();
   if (!uuid.test(attempt) || attempt[14] !== '4' || !'89ab'.includes(attempt[19])) throw unavailable();
-  const lifetime = createAuthSessionLifetime();
   const operation = new AbortController();
   const epoch = Date.now()-performance.now();
   let last = 0;
   let expires = 0;
   let generation: number|null = null;
-  let session: AbortSignal|undefined;
   let renewTimer: ReturnType<typeof setTimeout>;
   let expireTimer: ReturnType<typeof setTimeout>;
   let cleanup: (() => Promise<unknown>)|undefined;
@@ -55,9 +53,9 @@ export async function acquireRouteTrainingSlot(
   async function bearer(request: AbortSignal) {
     const {data,error} = await supabase.auth.getSession();
     if (request.aborted || error || data.session?.user?.id !== userId) throw unavailable();
-    const identity = lifetime.update(data.session);
-    if (!identity || identity.aborted || (session && identity !== session)) throw unavailable();
-    session = identity;
+    // The SDK may already see another login for this user before the
+    // screen receives an Auth notification. Bind even the first probe.
+    if (!matchesRaceSession(session,data.session)) throw unavailable();
     return data.session.access_token;
   }
 
@@ -78,21 +76,21 @@ export async function acquireRouteTrainingSlot(
     cleanup = undefined;
     released = Promise.resolve().then(finish).then(()=>{},()=>{});
     signal.removeEventListener('abort',release);
+    session.removeEventListener('abort',release);
     clearTimeout(renewTimer);
     clearTimeout(expireTimer);
-    lifetime.close();
     operation.abort();
     return released;
   }
   function lost() {
     if (released) return;
     void release();
-    if (!signal.aborted) onLost();
+    if (!signal.aborted && !session.aborted) onLost();
   }
   function valid() {
-    if (released || signal.aborted) return false;
+    if (released || signal.aborted || session.aborted) return false;
     try {
-      if (session && !session.aborted && now() < expires) return true;
+      if (now() < expires) return true;
     } catch { /* Treat a clock discontinuity as loss even if the timer slept. */ }
     lost();
     return false;
@@ -112,7 +110,7 @@ export async function acquireRouteTrainingSlot(
     }, deadlineMs, operation.signal);
     const received = now();
     const until = sent+answer.ttl_ms-marginMs;
-    if (released || signal.aborted || received-sent >= deadlineMs || until <= received ||
+    if (released || signal.aborted || session.aborted || received-sent >= deadlineMs || until <= received ||
         (action === 'renew' && received >= expires)) throw unavailable();
     expires = until;
     clearTimeout(expireTimer);
@@ -123,6 +121,7 @@ export async function acquireRouteTrainingSlot(
   }
 
   signal.addEventListener('abort',release,{once:true});
+  session.addEventListener('abort',release,{once:true});
   try {
     const probe = await withRequestDeadline(async request => {
       const token = await bearer(request);

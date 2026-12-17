@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { RivalContact } from './rivalContacts.ts';
-import { createAuthSessionLifetime } from '../lib/authSessionLifetime.ts';
+import { createAuthSessionLifetime, matchesRaceSession } from '../lib/authSessionLifetime.ts';
 import { withRequestDeadline } from '../lib/requestDeadline.ts';
 
 export type RivalMessage = Readonly<{
@@ -142,7 +142,7 @@ export async function rivalMessages(
             typeof active.expires_at!=='number' || !Number.isFinite(active.expires_at) ||
             active.expires_at*1000<=Date.now()) throw failed();
         const identity=binding.auth.update(active);
-        if (!identity || (binding.identity && binding.identity!==identity)) throw failed();
+        if (!identity || !matchesRaceSession(session,active) || (binding.identity && binding.identity!==identity)) throw failed();
         binding.identity=identity;
         return active.access_token;
       }

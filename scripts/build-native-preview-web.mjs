@@ -145,6 +145,33 @@ export function verifyPreviewBundle(directory,config,{externalBeta=false,interna
  walk(directory);
  if(!hasUrl||!hasKey)throw Error('Expected preview backend configuration missing from JavaScript');
 }
+// Vite copies public/ without an import graph. Runtime-selected kits, voices
+// and replay strips can otherwise disappear before Capacitor takes its copy.
+export function verifyStreetAssets(directory,source='public'){
+ const expected=new Set(['voice/arcade-en.mp3','murr-rush.mp3']);
+ for(const coach of ['Zak','Zoe']){
+  const id=coach.toLowerCase();
+  expected.add('voice/'+coach+'-route.mp3');
+  for(const part of ['body.webp','portrait.webp','comic.bin','head.bin'])
+   expected.add('athletes/'+id+'-'+part);
+  for(const fabric of [0,1])expected.add('replay/'+id+'-'+fabric+'.webp');
+ }
+ function compare(relative){
+  const origin=join(source,'street',relative),output=join(directory,'street',relative);
+  const a=lstatSync(origin,{throwIfNoEntry:false}),b=lstatSync(output,{throwIfNoEntry:false});
+  if(a?.isDirectory()&&b?.isDirectory()){
+   const names=readdirSync(origin);
+   if(names.length!==readdirSync(output).length)throw Error('Street asset inventory differs: '+relative);
+   for(const name of names)compare(relative?relative+'/'+name:name);
+   return;
+  }
+  if(!a?.isFile()||!b?.isFile()||!a.size||a.size!==b.size||!readFileSync(origin).equals(readFileSync(output)))
+   throw Error('Invalid or mismatched Street asset: '+relative);
+  expected.delete(relative);
+ }
+ compare('');
+ if(expected.size)throw Error('Missing Street asset: '+expected.values().next().value);
+}
 async function main(){
  if(process.argv[2]==='--validate-dispatch'){
   const checkout=spawnSync('git',['rev-parse','HEAD'],{encoding:'utf8'});
@@ -170,6 +197,7 @@ async function main(){
  if(run.error||run.status!==0)throw Error('Native preview web build failed');
  try{verifyPreviewBundle('dist',config,{internalBeta});}
  catch{throw Error('Native preview output validation failed; check expected backend and readable assets');}
+ verifyStreetAssets('dist');
  console.log(internalBeta ? 'Internal mixed-data RUNNIT-BETA build verified; not synthetic evidence.' :
   'Preview output contains expected backend configuration and no known production reference.');
 }

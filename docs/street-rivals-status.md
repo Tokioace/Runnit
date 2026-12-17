@@ -1,10 +1,17 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V364 · Stadion und kleine Replays · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V365 · Beta und Sitzungswechsel · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V364
+## Aktueller Prüfstand V365
+
+[Beta und Sitzungswechsel](street-qa.md#v365--beta-und-sitzungswechsel). 2.479 lokale Tests, TypeScript, beide Builds, 46 iOS-Projektprüfungen und zehn API-Tests im Prozess bestanden. Die neue Anmeldung desselben Kontos muss auch offene Kontodialoge zurücksetzen. Der Eigentümer übernimmt den Filmschnitt. Keine Änderung am Intro oder an der Verteilung.
+
+### V364
+
+Sechs erfolgreiche Prüfungen bei `47d2b58b`, darunter der [Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/50040725084).
+
 
 [Stadion und kleine Replays](street-studio.md#v364--stadion-und-kleine-replays) und [Sitzungsschutz](street-qa.md#v364--sitzungsschutz-und-visuelle-proben). 2.464 lokale Tests, TypeScript, beide Builds, 46 iOS-Projektprüfungen und zehn API-Tests im Prozess bestanden. Stadion, kleine 1v1-Ansicht und die Navigation von Duellen und Rivals im Browser prüfen. Danach die Filmsequenz mit denselben Team-Modellen ausstatten.
 

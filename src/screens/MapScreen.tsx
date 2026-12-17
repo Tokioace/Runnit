@@ -24,7 +24,7 @@ import ArcadeMapLibreView from '../components/map/ArcadeMapLibreView';
 import { isOpenEventAvailable } from '../lib/duelExpiry.ts';
 import { Globe2, LocateFixed, LockKeyhole, Play, RefreshCw } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
-import { fetchDuelClock, duelMonotonicDeadline, duelClockDiscontinuous } from '../lib/duelClock';
+import { fetchDuelClock, watchDuelClock, duelMonotonicDeadline, duelClockDiscontinuous } from '../lib/duelClock';
 import { raceMonotonicElapsedMs } from '../lib/raceClockIntegrity';
 import type { UseSupabaseUserReturn } from '../hooks/useSupabaseUser';
 import { createDuel } from '../db/createDuel';
@@ -1423,44 +1423,23 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
   useEffect(() => {
     setClockWarning(null);
     if (!authUser || authUser.sessionSignal?.aborted || !matchedDuel || matchedDuel.startAt !== null) return;
-    const controller = new AbortController();
-    const cancel = () => controller.abort();
-    authUser.sessionSignal?.addEventListener('abort', cancel, { once: true });
     const accountId = authUser.id;
     const duelId = matchedDuel.id;
-    let refreshing = false;
-    const refresh = async () => {
-      if (refreshing || controller.signal.aborted || document.visibilityState !== 'visible') return;
-      refreshing = true;
-      try {
-        const sample = await fetchDuelClock(supabase, controller.signal);
-        if (controller.signal.aborted || finishAccountRef.current !== accountId ||
-            activeDuelIdRef.current !== duelId) return;
-        if (sample) lobbyClockRef.current = { accountId, duelId, sample };
-        if (!street && isSprintDistance(matchedDuel.targetDistanceM)) {
-          // A failed refresh can still leave a usable previous sample.
-          // Apply the same freshness check used at countdown admission.
-          const last = lobbyClockRef.current;
-          const usable = last?.accountId === accountId && last.duelId === duelId &&
-            duelMonotonicDeadline(last.sample, last.sample.anchorServerMs, performance.now()) !== null;
-          setClockWarning(usable ? null : { accountId, duelId });
-        }
-      } finally {
-        refreshing = false;
+    return watchDuelClock(supabase, authUser.sessionSignal, sample => {
+      if (finishAccountRef.current !== accountId || activeDuelIdRef.current !== duelId) return;
+      if (sample) lobbyClockRef.current = { accountId, duelId, sample };
+      if (!street && isSprintDistance(matchedDuel.targetDistanceM)) {
+        // A failed refresh can still leave a usable previous sample.
+        // Apply the same freshness check used at countdown admission.
+        const last = lobbyClockRef.current;
+        const usable = last?.accountId === accountId && last.duelId === duelId &&
+          duelMonotonicDeadline(last.sample, last.sample.anchorServerMs, performance.now()) !== null;
+        setClockWarning(usable ? null : { accountId, duelId });
       }
-    };
-    void refresh();
-    const timer = window.setInterval(() => { void refresh(); }, 30000);
-    const onVisible = () => { void refresh(); };
-    document.addEventListener('visibilitychange', onVisible);
-    return () => {
-      authUser.sessionSignal?.removeEventListener('abort', cancel);
-      controller.abort();
-      window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', onVisible);
+    }, () => {
       if (lobbyClockRef.current?.accountId === accountId &&
           lobbyClockRef.current.duelId === duelId) lobbyClockRef.current = null;
-    };
+    });
   }, [authUser?.id, authUser?.sessionSignal, matchedDuel?.id, matchedDuel?.startAt]);
 
   // Display only profile nicknames (never email addresses). Names are optional:

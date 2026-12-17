@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createClient } from '@supabase/supabase-js';
 import { acquireRouteTrainingSlot } from '../src/db/routeTrainingSlot.ts';
+import { createAuthSessionLifetime } from '../src/lib/authSessionLifetime.ts';
 
 const user = '00000000-0000-4000-8000-000000000001';
 const other = '00000000-0000-4000-8000-000000000002';
@@ -20,6 +21,8 @@ function setup(t, answer=()=>undefined) {
   const controller = new AbortController();
   const calls = [];
   const state = {session:session(),lost:0,drift(ms){ drift=ms; }};
+  const login = createAuthSessionLifetime();
+  const sessionSignal = login.update(state.session);
   const sdk = {
     auth:{getSession:async()=>({data:{session:state.session},error:null})},
     rpc(name,args) {
@@ -33,9 +36,20 @@ function setup(t, answer=()=>undefined) {
       };
     },
   };
-  return {state,controller,calls,actions:()=>calls.map(c=>c.p_action),
-    acquire:(id=user)=>acquireRouteTrainingSlot(sdk,id,controller.signal,()=>state.lost++)};
+  return {state,controller,login,calls,actions:()=>calls.map(c=>c.p_action),
+    acquire:(id=user,scope=sessionSignal)=>acquireRouteTrainingSlot(sdk,id,scope,controller.signal,()=>state.lost++)};
 }
+
+test('the first probe requires the login that opened training, even before Auth reports a change',async t=>{
+  const {acquire,state,login,calls}=setup(t);
+  state.session=session(user,other);
+  await assert.rejects(acquire());
+  state.session=session();
+  await assert.rejects(acquire(user,new AbortController().signal));
+  login.close();
+  await assert.rejects(acquire());
+  assert.equal(calls.length,0);
+});
 
 test('probe and unique claim bind a single attempt through renewal, refresh and one release', async t=>{
   const {acquire,state,calls,actions,controller}=setup(t);
@@ -94,12 +108,13 @@ test('an unconfirmed claim is retired, never retried, even when the response is 
   assert.equal(new Set(ids).size,ids.length);
 });
 
-for (const reason of ['abort','timeout']) test('late claim cannot start after '+reason,async t=>{
+for (const reason of ['abort','logout','timeout']) test('late claim cannot start after '+reason,async t=>{
   const pending = Promise.withResolvers();
-  const {acquire,controller,calls,actions,state}=setup(t,action=>action==='claim'?pending.promise:undefined);
+  const {acquire,controller,login,calls,actions,state}=setup(t,action=>action==='claim'?pending.promise:undefined);
   const rejected = assert.rejects(acquire());
   await flush();
   if(reason==='abort') controller.abort();
+  else if(reason==='logout') login.close();
   else t.mock.timers.tick(10000);
   await rejected;
   pending.resolve(ok(60000));
@@ -107,6 +122,7 @@ for (const reason of ['abort','timeout']) test('late claim cannot start after '+
   assert.deepEqual(actions(),['probe','claim','release']);
   assert.equal(calls[1].signal.aborted,true);
   assert.equal(calls[2].signal.aborted,false);
+  assert.equal(calls[2].Authorization,'Bearer '+session().access_token);
   assert.equal(state.lost,0);
 });
 
@@ -216,7 +232,8 @@ test('SDK request bearer stays bound through a storage switch before release',as
       return Response.json(ok(action==='claim'?60000:0).data);
     }},
   });
-  const slot=await acquireRouteTrainingSlot(client,user,new AbortController().signal,()=>assert.fail());
+  const sessionSignal=createAuthSessionLifetime().update(current);
+  const slot=await acquireRouteTrainingSlot(client,user,sessionSignal,new AbortController().signal,()=>assert.fail());
   current=session(other);
   await slot.release();
   assert.deepEqual(actions,[['probe',true],['claim',true],['release',true]]);

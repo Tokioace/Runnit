@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { rivalLogin } from './helpers/rivalLogin.mjs';
 import assert from 'node:assert/strict';
 import { createClient } from '@supabase/supabase-js';
 import { rivalMessages } from '../src/db/rivalMessages.ts';
@@ -25,7 +26,7 @@ function login(session_id=id(9),sub=owner,rotation=0){
     expires_at:Math.floor(Date.now()/1000)+3600};
 }
 function fixture(){
-  const auth=new AbortController(),screen=new AbortController();
+  const auth=rivalLogin(login()),screen=new AbortController();
   const scope={userId:owner,session:auth.signal,signal:screen.signal};
   const f={scope,auth,screen,calls:[],active:login(),answer:reply({ok:true})};
   f.client={
@@ -55,6 +56,14 @@ function fixture(){
   f.mark=(message=f.rows[1],contact=peer)=>markRivalSeen(f.client,scope,contact,message);
   return f;
 }
+
+test('a different login for the same account cannot authorize the first inbox summary',async()=>{
+  const f=fixture();
+  f.active=login(id(23));
+  f.answer=reply({ok:true,...summary});
+  await assert.rejects(f.read('summary'));
+  assert.equal(f.calls.length,0);
+});
 
 test('real SDK verifies each bearer and sends only the requested mode or the foreign cursor',async()=>{
   const active=login(),calls=[],proofs=[];

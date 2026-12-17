@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync,mkdirSync,writeFileSync,rmSync,symlinkSync} from 'node:fs';
+import {cpSync,copyFileSync,mkdtempSync,mkdirSync,writeFileSync,rmSync,symlinkSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {assertSharedCourseBuild,previewEnvironment,checkTestBackend,verifyPreviewBundle,validateNativeDispatch} from '../scripts/build-native-preview-web.mjs';
+import {assertSharedCourseBuild,previewEnvironment,checkTestBackend,verifyPreviewBundle,verifyStreetAssets,validateNativeDispatch} from '../scripts/build-native-preview-web.mjs';
 const testEnv={RUNNIT_NATIVE_BACKEND_MODE:'test',GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_REF:'refs/heads/develop',RUNNIT_NATIVE_TEST_REF:'abcdefghijklmnopqrst',RUNNIT_NATIVE_TEST_PUBLISHABLE_KEY:'sb_publishable_synthetic_test_key_123456',RUNNIT_NATIVE_TEST_DATA_CONFIRMED:'synthetic-only'};
 test('default build uses offline preview even if other test variables exist',()=>{
  const out=previewEnvironment({...testEnv,RUNNIT_NATIVE_BACKEND_MODE:'offline'});
@@ -271,4 +271,26 @@ test('a public flag alone cannot enable community routes against an unverified b
   [{...verified,RUNNIT_VERIFIED_COURSE_REF:'other'},connected],
   [{...verified,RUNNIT_EXTERNAL_BETA:'true'},connected],[internalEnv,offline]])
    assert.throws(()=>assertSharedCourseBuild(system,config),/verified synthetic project/)
+});
+
+test('device package keeps exact Street assets including dynamic voice, runner and replay files',t=>{
+ const {dir}=bundleFixture(t,previewEnvironment({}));
+ const out=join(dir,'street');
+ cpSync('public/street',out,{recursive:true});
+ verifyStreetAssets(dir);
+ const file=join(out,'athletes','zoe-comic.bin');
+ copyFileSync(join(out,'athletes','zak-comic.bin'),file);
+ assert.throws(()=>verifyStreetAssets(dir),/mismatched Street asset: athletes\/zoe-comic/);
+ copyFileSync('public/street/athletes/zoe-comic.bin',file);
+ writeFileSync(join(out,'voice','Zak-route.mp3'),'');
+ assert.throws(()=>verifyStreetAssets(dir),/mismatched Street asset: voice/);
+ copyFileSync('public/street/voice/Zak-route.mp3',join(out,'voice','Zak-route.mp3'));
+ const orphan=join(out,'replay','unused.webp');
+ writeFileSync(orphan,'stale');
+ assert.throws(()=>verifyStreetAssets(dir),/inventory differs: replay/);
+ rmSync(orphan);
+ const source=join(dir,'synthetic');
+ cpSync(out,join(source,'street'),{recursive:true});
+ for(const root of [source,dir])rmSync(join(root,'street','replay','zak-1.webp'));
+ assert.throws(()=>verifyStreetAssets(dir,source),/Missing Street asset: replay\/zak-1/);
 });

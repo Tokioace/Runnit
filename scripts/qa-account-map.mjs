@@ -47,6 +47,21 @@ export async function captureMapStates(page,origin,capture,factory) {
   const status=text=>page.getByText(text,{exact:true}).first().waitFor()
   const marker=page.locator('.runnit-gl-gps')
   const choose=button('Startpunkt wählen')
+  const mapLayers=async visible=>{
+    // The pinned historical build keeps its original layout.
+    if(factory)return
+    const map=page.locator('[data-street-map] > .runnit-gl-canvas')
+    const canvas=map.locator('.maplibregl-canvas')
+    const credits=map.locator('.maplibregl-ctrl-attrib').filter({hasText:'Synthetische Vektorkarte'}).first()
+    for(const node of [map,canvas,credits]){
+      await node.waitFor({state:'attached'})
+      assert.equal(await node.isVisible(),visible,'Map and credits must follow the map/list switch')
+    }
+    if(!visible)assert.equal(await canvas.evaluate(el=>{
+      el.focus({preventScroll:true})
+      return document.activeElement===el
+    }),false,'The map behind the race list took keyboard focus')
+  }
   const mutations=[]
   const guard=req=>{
     const url=new URL(req.url())
@@ -108,13 +123,16 @@ export async function captureMapStates(page,origin,capture,factory) {
     await page.locator('.runnit-gl-gps:not([data-warning])').waitFor()
     await choose.waitFor()
     assert.equal(await page.locator('.runnit-tile-alert').count(),0)
+    await mapLayers(true)
     await capture('map-ready')
     await button('LISTE').click()
     await page.locator('.runnit-arcade-map-empty').waitFor()
     assert.equal(await button('LISTE').getAttribute('aria-pressed'),'true')
     assert.equal(await choose.count(),0)
+    await mapLayers(false)
     await capture('map-list')
     await button('KARTE').click()
+    await mapLayers(true)
     await choose.click()
     await page.locator('.st-aim').waitFor()
     await page.getByRole('button',{name:/Startpunkt übernehmen/}).click()
@@ -164,6 +182,7 @@ export async function captureMapStates(page,origin,capture,factory) {
       await button('LISTE').click()
       await button('Rennen erneut suchen').waitFor()
       assert.equal(await page.getByText('NOCH KEINE RENNEN').count(),0)
+      await mapLayers(false)
       await capture('map-retry')
       await page.unroute(own,unavailable)
       const rechecked=page.waitForResponse(response=>own(new URL(response.url())) && response.ok())
