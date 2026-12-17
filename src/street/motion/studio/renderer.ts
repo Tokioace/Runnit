@@ -59,8 +59,8 @@ void main(){
   if(color.r<0.)cloth=dyes[int(-color.r)-1];
   // The uncovered ridge is brighter than the crossing underneath.
   if(finish==7 && color.r==-4.)cloth=min(vec3(1.),cloth+color.g*(1.01*cloth*(1.-cloth)+vec3(.09,.034,.009)));
-  // Contact and raised muscle planes stay attached to the rotating arm.
-  if(finish==8&&joint==3)cloth*=1.-color.g+color.b;
+  // Keep contact shading on the neck, forearm and fingers as they turn.
+  if(finish==8&&(joint==3||joint==1))cloth*=1.-color.g+color.b;
   if(finish==8 && joint==1 && p.y<120.){
     // Shade beneath the cropped rib knit and within the abdominal folds.
     float x=abs(seam.x-.5)*96.;

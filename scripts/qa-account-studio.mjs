@@ -623,7 +623,7 @@ try {
       await category('Gesicht').click()
       await checkAngle(-.39)
       assert.equal(await page.evaluate(()=>window.fittedHead),head)
-      await saveFrame('owner-face-'+name)
+      await saveFrame('owner-cut-'+name)
     }
     corruptSplitOnce=true
     await ownerPortrait('fallback',null)

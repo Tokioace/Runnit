@@ -413,3 +413,29 @@ test('the study blinks without moving the unrigged body or replacing its buffers
   assert.equal(uploads.length,0);
   device.dispose();
 });
+
+test('the hoodie piping meets both collar edges and its shadow stops at the upper neck',()=>{
+  for(const look of [coachLooks.Zak,coachLooks.Zoe])for(const build of [0,1,2]){
+    const {vertices:v}=tailor({...look,build},undefined,build===1?'welcome':'idle',heads[look.model]);
+    const seams=new Set(),piping=[];
+    let shaded=0;
+    for(let i=0;i<v.length;i+=12){
+      const tag=v[i+11],y=v[i+1];
+      if(tag===16&&y>143){
+        const key=v[i]+','+y+','+v[i+2];
+        if(v[i+6]===-2)piping.push(key);
+        else seams.add(key);
+      }
+      if(tag===24){
+        const shadow=v[i+7];
+        if(y>155.4||y<120)assert.equal(shadow,0);
+        if(shadow>.1&&y>149)shaded++;
+      }
+    }
+    assert.ok(piping.length>100&&piping.every(key=>seams.has(key)));
+    assert.ok(shaded>20);
+    // Head-only thumbnails have no collar and may be reused across tops.
+    const sample=top=>tailor({...look,build,top},'face','idle',heads[look.model]).vertices;
+    assert.deepEqual(sample(3),sample(0));
+  }
+});

@@ -205,3 +205,11 @@ Die vorhandenen Kleidungsstücke und Gliedmaßen werden nach dem Zusammenbau üb
 Der [Augenvergleich](review/v308-eyes.webp) zeigt oben die bisherige Beleuchtung und unten die neue. Die Reflexionen folgen den Normalen der vorhandenen Augäpfel. Eine zusätzliche Halbkuppel brachte im Versuch keinen sichtbaren Vorteil. Die Lidkante erhält keine direkten Reflexe der Fenster mehr. Eine weiche Lichtquelle von vorn hebt in den dunkleren [Hauttonvarianten](review/v308-tones.webp) verschattete Bereiche an.
 
 Die [Galerie](review/v308-gallery.webp) nutzt die gleiche Gesichtsverformung, Frisur und Brillenform wie der Creator. Sie behält ihren durchgängigen Hals und das anliegende Laufset. Die Figur lässt sich weiterhin durch Wischen drehen. Im sichtbaren Porträt ohne Visier ruht die Wiedergabe zwischen den Blinzlern. Bei reduzierter Bewegung bleibt der Blick offen. Alle drei Vergleichsbilder stammen aus lokalen Mesa-Renderings mit neutralem Hintergrund.
+
+## V311 · Kragen und Hals
+
+[Vergleich der beiden Hoodies](review/v311-collar.webp) oben vor und unten nach der Änderung. Beide Ansichten stammen aus lokalen Mesa-Renderings mit den App-Modellen und den Studio-Shadern. Der neutrale Hintergrund und der vereinfachte Stoffatlas dienen dem Vergleich der Geometrie. Die Aufnahmen sind keine Gerätebilder.
+
+Die innere Falte der Kapuze folgt dem Hals. Eine schmale Paspel verbindet Futter und Außenkante mit geteilten Positionen und separaten Normalen. So kann das Licht an der Kante brechen. Bei Zoe lag vorher ein Stück des Oberteils vor der Kapuze. Die vordere Falte verdeckt diesen Bereich nun in der Frontalansicht. Die Schatten am Hals sind an die Vertices gebunden und folgen dem Oberkörper auch bei einer Drehung. Die reine Kopfminiatur behält bei jedem Oberteil das gleiche Licht.
+
+Die Einfassung kostet 171 zusätzliche Vertices und 112 Dreiecke pro vollständigem Hoodie. Der Renderer zeichnet weiter in einem Aufruf. Der statische glTF-Export verwendet dieselbe Schattierung. Der Test in `tests/streetStudioGeometry.test.mjs` prüft beide Nähte, die Begrenzung des Schattens und den Wechsel des Oberteils für beide Modelle in allen drei Körperformen. Offen bleiben die Kantenqualität auf dem iPhone und die Bewegung der Kleidung im Replay.

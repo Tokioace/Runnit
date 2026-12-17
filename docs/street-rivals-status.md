@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V310 · Schutz der Profilbilder bei einem Ladefehler · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V311 · Kapuze und Halsausschnitt · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V310
+## Aktueller Prüfstand V311
+
+[Die Kapuze sitzt an der Halsöffnung](street-studio.md#v311--kragen-und-hals). Zwei Stoffkanten teilen sich die Positionen mit der Einfassung. Beide Modelle wurden mit allen drei Körperformen geprüft. Lokal bestanden 2.269 Einzeltests in 387 Dateien, 46 iOS-Projektprüfungen und zehn API-Fälle im Prozess. TypeScript, Street-Build und reguläre Offline-Webvorbereitung erfolgreich. Im nächsten Schritt die Browserergebnisse einschließlich des Schattenverlaufs an der Halsöffnung prüfen.
+
+[Chromium in V310](https://github.com/Tokioace/Runnit/actions/runs/49937314389) bestätigte die Wiederherstellung nach einer defekten Porträtdatei, die Wahl der richtigen Textur und des richtigen Kopfes sowie den unveränderten Bildsatz. Die beiden zusätzlichen Bilder wurden in V310 nicht vom Dateifilter erfasst. V311 verwendet die bestehenden Dateinamenmuster des Studio-Artefakts.
+
+### V310
 
 Das erneute Speichern desselben Looks bei fehlendem Kopf oder fehlender Textur erhält den vollständigen Bildsatz des aktiven Kontos. [Fehlerprobe und Voraussetzungen](street-qa.md#v310--porträt-bei-einem-ladefehler-erhalten). Lokal bestanden 2.268 Einzeltests in 387 Dateien, 46 iOS-Projektprüfungen und zehn API-Fälle im Prozess. TypeScript, der Street-Build und das reguläre Offline-Webpaket liefen durch. Auch in der separaten Webvorbereitung für den Offline-Simulator stimmten die beiden Kopfdateien und die Porträttexturen bytegenau mit den Quelldateien überein. Die vier vorübergehend geänderten Quelldateien des Testaufbaus waren nach der Vorbereitung wieder identisch. Keine Xcode-Ausführung oder Auslieferung in diesem Schritt.
 

@@ -263,9 +263,14 @@ export function tailor(kit:Look, sample?:Sample, stance:Stance|'sprint'|'gallery
       const folded=finish===trouser&&y>=81&&abs(x-1.5)<.8;
       const red=roots?Math.min(1,Math.max(0,.25+.36*(roots[j]-headRings[i][0]))):r;
       // Skin reads its colour from the palette. The spare green
-      // channel carries the contact from glove to individual finger.
-      const shade=finish===dermis&&joint===3&&panel==='body'?
+      // channel carries contact shading at gloves and inside the hood.
+      let shade=finish===dermis&&joint===3&&panel==='body'?
         .42*Math.max(0,1-3*i/n)+.15*abs(cos(tau*u))**4:g;
+      if(!sample&&hoodie&&panel==='face'&&joint===1&&finish===dermis){
+        const edge=152.3-1.86*Math.max(0,cos(tau*(u-.5)))**2;
+        const contact=unit((edge+3.1-y)/3.5);
+        shade=.76*contact*contact;
+      }
       let lipU=tex,lipV=i/n;
       if(finish===face&&smile){
         const band=Math.max(0,1-((lipV-.76)/.137)**2)*Math.max(0,1-((tex-.5)/.263)**2);
@@ -1099,8 +1104,8 @@ export function tailor(kit:Look, sample?:Sample, stance:Stance|'sprint'|'gallery
     // Each contour gives side radius and height, centre front height/depth,
     // centre back height/depth. Inside and outside share the rolled edge.
     const folds=[
-      [4.81,151.5,149.8,5,150,-5],[6.7,152,149.1,7.2,152,-7],
-      [8.4,152.6,147.8,9.3,152.5,-8.9],[10.3,153.2,145.7,11.4,153,-12],
+      [4.12,151,148.4,4.46,151,-5.1],[6.15,152.12,149.66,6.65,152.2,-6.89],
+      [7.12,152.29,149.71,7.52,152.5,-7.55],[9.68,152.37,147,10.69,152.96,-11.65],
       [11.8,154,144.6,12.5,156,-14],[13.6,155,144,13.1,157,-16],
       [14.9,155.3,143.6,13.5,157.2,-18],[16.2,155,143,13.8,156.7,-20],
       [17,154,142.4,13.9,155.8,-21],[17.4,153,141.7,13.8,154.6,-21.6],
@@ -1124,17 +1129,27 @@ export function tailor(kit:Look, sample?:Sample, stance:Stance|'sprint'|'gallery
       const seam=.42*Math.exp(-((PI-abs(a))**2)/.008);
       const returnFold=1.14*sin(4*a+.42*i)*Math.exp(-((i-16)**2)/26)*b;
       const tuck=Math.min(1,Math.max(0,(i-10)/5));
-      const frontZ=z+(.51-4.1*tuck)*loose;
+      const drape=.98*f**5*Math.exp(-((i-5)**2)/4);
+      const frontZ=z+(.51-4.1*tuck)*loose+drape;
       // The two rolls pull down at the drawcord and open towards the jaw.
       const hollow=(1.7*notch+.67*f)*edge;
+      const neck=Math.exp(-((i-1.67)**2)/1.7);
       const crown=Math.exp(-((i-9)**2)/4)*sin(a)**2;
       const backZ=depth+loose*(rumple+2.01+returnFold+seam);
       const lift=.73*Math.exp(-((i-8)**2)/5)*sin(2*a)**2;
       return [sin(a)*(w-.81*edge+loose*rumple+returnFold+.91*crown),
-        y+lift+1.51*crown-hollow-.63*notch*Math.max(0,1-i/5)+(front-y)*f**1.74+(back-y)*b**2+loose*(rumple+.84*sin(2*a))-.7*b*edge-.62*edge+.44*sin(3*a)*edge,
+        y+lift+1.51*crown-hollow+neck*(.49*f+.46*sin(a)**2)-.18*notch*Math.max(0,1-i/5)+(front-y)*f**1.74+(back-y)*b**2+loose*(rumple+.84*sin(2*a))-.7*b*edge-.62*edge+.44*sin(3*a)*edge,
         side+(frontZ-side)*f+(backZ-side)*b+.85*edge*f];
     };
-    surface((a,v)=>hood(a,Math.round(v*5)),ink,0,56,5);
+    // Join the rolled lining, narrow piping and return edge at
+    // identical points. Each side has its own fabric normal.
+    const piping=(a:number):Point=>{
+      const [x,y,z]=hood(a,2);
+      return [x+.198*sin(a),y-.115,z+.198*cos(a)];
+    };
+    surface((a,v)=>hood(a,Math.round(v*2)),ink,0,56,2);
+    surface((a,v)=>v?piping(a):hood(a,2),trim,0,56,1);
+    surface((a,v)=>v?hood(a,2+Math.round(v*3)):piping(a),ink,0,56,3);
     surface((a,v)=>hood(a,5+Math.round(v*(folds.length-6))),base,0,56,folds.length-6);
     for(const s of [-1,1]){
       const eyelet=hood(s*PI/8,8);
