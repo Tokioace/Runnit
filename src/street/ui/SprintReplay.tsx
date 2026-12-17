@@ -130,6 +130,8 @@ export default function SprintReplay({points,distance,ms,ghost,userId,path,mode,
   // Match the precision of the two lane times on the shared clock and
   // the runner's finish split. A few milliseconds can decide the result.
   const pairTime=pair&&comparisonSeconds(pair.firstFinishMs,duration,duration-pair.firstFinishMs<1000)
+  // Reserve a stable width through the finish, even across 9,999 → 10,000.
+  const longClock=pairTime&&pairTime(duration).length>=8
   const clockTime=pairTime&&elapsed>0?pairTime(elapsed):replayTime(elapsed)
   const launch=useMemo(()=>canExpand&&points?replayLaunch(points):undefined,[canExpand,points])
   const splits=useMemo(()=>onCourse||!points||points.length<2?[]:replaySplits(points,distance,ms),[onCourse,points,distance,ms])
@@ -257,7 +259,7 @@ export default function SprintReplay({points,distance,ms,ghost,userId,path,mode,
           <button type="button" aria-label="Replay schließen" className="st-close aero-glass" onClick={()=>theater.current?.close()}><X/></button>
         </div>
         <div role="status" className="sr-only">{stamp<0&&loading?'3D-Start wird geladen.':''}</div>
-        <div className="st-clock" data-set={stamp<0} data-pair={!!pair}><b>{clockTime}</b><span>{stamp<0?(loading?'3D lädt …':ready<.45?'Startposition':'Fertig'):position}</span></div>
+        <div className="st-clock" data-set={stamp<0} data-pair={!!pair} data-long={longClock}><b>{clockTime}</b><span>{stamp<0?(loading?'3D lädt …':ready<.45?'Startposition':'Fertig'):position}</span></div>
         {controls}
         {paired.some(row=>row.duration!==null||row.other!==null)&&
           <section className="st-sectors st-pair-times" aria-label="Abschnittszeiten im Vergleich">

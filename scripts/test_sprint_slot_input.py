@@ -115,6 +115,27 @@ class SprintInputTest(unittest.TestCase):
         self.assertEqual(positions, sorted(positions))
         self.assertNotIn('upgrade_sprint_slots_fixture.sql', (source / 'test_sprint_restored_upgrade.sql').read_text())
 
+    def test_replay_check_pins_all_four_bodies_and_reads_catalogs_only(self):
+        source = builder['SOURCE']
+        sql = (source / 'duel_replay.sql').read_bytes()
+        report = (source / 'duel_replay_preflight.sql').read_text()
+        for tag in (b'$rpc$', b'$cleanup$', b'$validate$', b'$stop$'):
+            with self.subTest(tag=tag):
+                _, body, _ = sql.split(tag)
+                digest = sha256(body).hexdigest()
+                self.assertIn(digest, report)
+                if tag == b'$rpc$':
+                    self.assertIn(digest, (source / 'duel_pair_preflight.sql').read_text())
+        statement = re.sub(r'--[^\n]*', '', report).strip()
+        self.assertRegex(statement, r'(?i)^WITH\s')
+        self.assertEqual(statement.count(';'), 1)
+        self.assertTrue(statement.endswith(';'))
+        self.assertNotRegex(statement, r'(?i)\b(?:FROM|JOIN)\s+(?:public|runnit_private|auth)\.')
+        caller = (source / 'test_sprint_restore.sh').read_text()
+        step = caller.index('-d "$restored_db" -f test_duel_replay_preflight.sql')
+        self.assertLess(caller.index('check_contract sprint_transition_preflight.sql'), step)
+        self.assertLess(step, caller.index('bash test_sprint_duel.sh'))
+
     def test_clock_remains_in_the_same_recovery_transaction(self):
         source = builder['SOURCE']
         clock = (source / 'duel_server_clock.sql').read_text()

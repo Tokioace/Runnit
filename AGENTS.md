@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V393
+Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V394
 
 ## Jetzt einsteigen
 
@@ -18,6 +18,7 @@ Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritt
 
 - Vorrang seit 17.12. hat die externe Beta. Die Überarbeitung der Hände ist beendet. Creator und Replay parallel zur Integration weiterentwickeln. Die bisherige interne TestFlight-Diagnose ist keine externe Freigabe.
 - Eine eigene Art Direction prüft den vollständigen Ablauf mit der Referenzmatrix und realen Renderings, schlägt konkrete Verbesserungen vor und setzt die ausgewählten Entwürfe um. Regelmäßig die Übersicht aktualisieren und kleine Bildschirme, Fehlerzustände und Zwischenansichten einschließen.
+- V394 [Widerruf bei ausbleibender Antwort](docs/duel-replay.md#v394--widerruf-bei-ausbleibender-antwort) und [Abstand auf kleinen Bildschirmen](docs/street-qa.md#v394--vorsprung-im-vollbild). Bei fehlender Kennung kann der Status trotz aktiver Freigabe geschlossen erscheinen. Den Widerruf nie allein aus einem Lesezugriff ableiten. Nach ungeklärtem Versand in derselben Sitzung keinen zweiten Upload anbieten.
 - V393 [Fehlender Replay-Dienst](docs/duel-replay.md#v393--fehlende-schnittstelle-bei-der-freigabe) und [60-m-Geräteprüfung](docs/duel-two-device-recovery-matrix.md#60-m-im-1v1-auf-zwei-iphones). V392 prüft den SQL-Weg auf einem isolierten PostGIS-System und liest die Testverläufe mit beiden Versionen. Das echte Projekt ist weiterhin vor dem Upgrade. Ein fehlender Statusdienst darf nie als bestätigter Widerruf gelten.
 - V392 [Uhr, Verlauf und Replay](docs/fresh-database-rehearsal.md#v392--from-the-old-single-result-read-to-the-paired-replay). Die isolierte 951-Kopie startet ohne diese drei neuen Schnittstellen. Die alte App liest ein abgeschlossenes 60-m-Duell korrekt. Ihr Ghost-Validator lehnt eine Liste mit 60-m-Training ab. Darum beim Kontoupgrade beide Datenarten getrennt mit den Originalmodulen überprüfen. Nur die simulierten Gerätesichten vergleichen. Keine echte Anmeldung oder Umstellung daraus ableiten.
 - V391 [60-m-Duell auf der wiederhergestellten Testkopie](docs/fresh-database-rehearsal.md#v391--paired-60-m-finish-on-the-restored-copy) sowie [Kontowechsel und Duellwahl](docs/street-qa.md#v391--kontowechsel-und-duellwahl). 60 m im 1v1 als Pflicht für die externe Beta. Am 17.12. ergab die reine Katalogprüfung am bisherigen Ziel alle 16 Voraussetzungen des alten Vertrags. Das Ziel lehnt 60 m beim Zieleinlauf und in den Wertungen weiter ab. Vor Umschaltung den vollständigen Ablauf mit zwei Konten inklusive Wiederanmeldung, Freigabe und Widerruf auf dem vorgesehenen Dienst und zwei iPhones nachweisen. 50/100 m bleiben wählbar.

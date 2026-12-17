@@ -6,26 +6,28 @@ export type ReplayView={phase:Phase; peer?:SprintGhost; canRevoke:boolean};
 type Call=(op:DuelReplayAction,signal:AbortSignal)=>Promise<DuelReplayResult>;
 type Action='status'|'share'|'revoke'|'close';
 
-// A withdrawal belongs to the login, not the dialog. Keep only the duel ID
-// until confirmed, so reopening after a lost response cannot redisplay a peer.
-const withdrawals=new WeakMap<AbortSignal,Set<string>>();
+// A request may commit even after closing the view or losing the reply.
+// Keep only the duel ID and intent for this login, never a trace or token.
+type Intent='shared'|'withdrawing'|'closed';
+const intents=new WeakMap<AbortSignal,Map<string,Intent>>();
 
 export function openDuelReplayView(session:AbortSignal,duelId:string,call:Call,show:(view:ReplayView)=>void) {
-  const withdrawn=withdrawals.get(session)??new Set<string>();
-  withdrawals.set(session,withdrawn);
+  const races=intents.get(session)??new Map<string,Intent>();
+  intents.set(session,races);
+  const intent=()=>races.get(duelId);
   let poll:ReturnType<typeof setTimeout>|undefined;
   let expiry:ReturnType<typeof setTimeout>|undefined;
   let pending:AbortController|undefined;
   let phase:Phase='idle',peer:SprintGhost|undefined;
-  let disposed=false,away=false,shared=false;
+  let disposed=false,away=false;
   const visible=()=>!away&&document.visibilityState==='visible'&&navigator.onLine!==false;
   function present(next:Phase,trace?:SprintGhost){
     if(disposed)return;
     if(!trace)clearTimeout(expiry);
     phase=next;
     peer=trace;
-    if(next==='closed'||next==='available')shared=false;
-    const canRevoke=next==='uncertain'||next==='waiting'||next==='ready'||(next==='error'&&shared);
+    const canRevoke=next==='uncertain'||next==='waiting'||next==='ready'||
+      ((next==='error'||next==='closed')&&intent()==='shared');
     show({phase,peer,canRevoke});
   }
   function cancel(){
@@ -47,7 +49,8 @@ export function openDuelReplayView(session:AbortSignal,duelId:string,call:Call,s
     // A tap can beat the offline or visibility event while the browser
     // already reports us away. Remember the withdrawal even if we cannot
     // send it. On return, check status and require an explicit retry.
-    if(action==='revoke')withdrawn.add(duelId);
+    if(intent()==='closed')return present('closed');
+    if(action==='revoke')races.set(duelId,'withdrawing');
     if(!visible())return pause();
     if(pending&&action!=='revoke')return;
     cancel();
@@ -56,7 +59,7 @@ export function openDuelReplayView(session:AbortSignal,duelId:string,call:Call,s
     if(action==='revoke'){
       present('revoking');
     }else if(action==='share'){
-      shared=true;
+      races.set(duelId,'shared');
       present('sharing');
     }else if(phase!=='ready'&&phase!=='waiting')present('checking');
     try{
@@ -64,19 +67,27 @@ export function openDuelReplayView(session:AbortSignal,duelId:string,call:Call,s
       // even on pagehide, close or unmount. The login and RPC timeout
       // still bound it. Never replay a mutation on an ambiguous response.
       let result=await call(action,action==='revoke'?session:task.signal).catch(error=>{
-        if(action==='status'||!active())throw error;
+        if(action!=='share'||!active())throw error;
         return call('status',task.signal);
       });
       if(!active())return;
-      if(withdrawn.has(duelId)){
-        if(result.state!=='closed')return present('uncertain');
-        withdrawn.delete(duelId);
+      // A status read can say 'closed' while consent is active, e.g. a
+      // missing 60 m version header. Only a direct withdrawal can end a
+      // pending withdrawal. Never reopen this duel after that response.
+      if(intent()==='closed')return present('closed');
+      if(intent()==='withdrawing'){
+        if(action!=='revoke'||result.state!=='closed')return present('uncertain');
+        races.set(duelId,'closed');
+        return present('closed');
       }
-      // A disappearing endpoint must not hide a prior or pending consent.
-      if(result.state==='unavailable')return present(shared?'error':'unavailable');
-      if(result.state==='waiting'||result.state==='ready')shared=true;
+      if(result.state==='unavailable')return present(intent()==='shared'?'error':'unavailable');
+      if(result.state==='waiting'||result.state==='ready')races.set(duelId,'shared');
       if(result.state==='ready'&&!peer)result=await call('take',task.signal);
       if(!active())return;
+      if(intent()==='closed')return present('closed');
+      if(intent()==='withdrawing')return present('uncertain');
+      // A read can overtake an upload. Do not invite a duplicate.
+      if(result.state==='available'&&intent()==='shared')return present('error');
       if(result.state==='ready'){
         if(!peer){
           const {peer:trace,remainingMs}=result;
@@ -93,7 +104,7 @@ export function openDuelReplayView(session:AbortSignal,duelId:string,call:Call,s
         poll=setTimeout(()=>void request('status'),5000);
       }
     }catch{
-      if(active())present(withdrawn.has(duelId)?'uncertain':'error');
+      if(active())present(intent()==='withdrawing'?'uncertain':'error');
     }finally{
       if(pending===task)pending=undefined;
     }

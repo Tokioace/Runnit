@@ -81,10 +81,13 @@
   position:absolute;inset:0 14px 0 var(--label);width:calc(100% - var(--label) - 14px);
   height:100%;opacity:0;margin:0;cursor:ew-resize;touch-action:pan-y;
 }
-.dark .st-theater .st-clock[data-pair=true] span {font-size:.4em;white-space:nowrap}
-@media(max-width:355px){
-  .dark .st-theater .st-clock[data-pair=true] span {font-size:.34em}
+.dark .st-theater .st-clock[data-pair=true] {container-type:inline-size;min-height:1em}
+.dark .st-theater .st-clock[data-long=true] b {font-size:min(1em,10.8cqw)}
+.dark .st-theater .st-clock[data-pair=true] span {
+  font-size:min(.4em,4.6cqw);white-space:nowrap;letter-spacing:normal;word-spacing:.06em;gap:4px;
 }
+.dark .st-theater .st-clock[data-pair=true] span::before {width:min(21px,4.5cqw)}
+.dark .st-theater .st-clock[data-long=true] span::before {display:none}
 
 /* One continuous arena. Join the skyline and the track at the top
    edge of the blue surface (71% down intro-arena), above both shoes. */

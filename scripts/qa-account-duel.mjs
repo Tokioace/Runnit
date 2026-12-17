@@ -126,6 +126,31 @@ export async function inspectFinishJumps(theater,ownMs,rivalMs,mode){
         finally{probe.remove()}
       })
       assert.ok(fits,'A millisecond finish must fit on one line at '+width)
+      const clockFits=await theater.locator('.st-clock').evaluate(clock=>{
+        // Exercise the same width, font and track spacing as the actual
+        // paired clock without altering the running time or the controls.
+        const probe=clock.cloneNode(true)
+        probe.setAttribute('aria-hidden','true')
+        Object.assign(probe.style,{position:'absolute',visibility:'hidden',width:clock.getBoundingClientRect().width+'px'})
+        clock.before(probe)
+        try{
+          const time=probe.querySelector('b'),lead=probe.querySelector('span')
+          const line=el=>{
+            const range=document.createRange()
+            range.selectNodeContents(el)
+            return range.getClientRects().length===1&&range.getBoundingClientRect()
+          }
+          return [['12,08 s','Rivale +14,6 m'],['12,085 s','Rivale +1 ms'],['120,085 s','Rivale +110,081 s']].every(([a,b])=>{
+            probe.dataset.long=String(a.length>=8)
+            time.textContent=a
+            lead.textContent=b
+            const t=line(time),l=line(lead),box=probe.getBoundingClientRect()
+            return t&&l&&t.left>=box.left-.1&&t.right+6<=l.left&&l.right<=box.right+.1&&
+              getComputedStyle(lead).letterSpacing==='normal'&&Math.abs(box.height-clock.getBoundingClientRect().height)<1
+          })
+        }finally{probe.remove()}
+      })
+      assert.ok(clockFits,'Leader and time must remain legible at '+width)
       for(const [i,name] of names.entries()){
         const jump=lane.getByRole('button',{name:name+' – zum Zieleinlauf springen',exact:true})
         const seek=lane.getByRole('slider',{name:i?'Streckenposition '+name:'Streckenposition im Replay',exact:true})
@@ -612,7 +637,7 @@ function sharedDuelReplay(duel,results,output){
   const opened=new Set(),available=new Set(),consent=new Set(),taken=new Set()
   const suspended=new Set(),resuming=new Map()
   const distance=duel.target_distance_m
-  let revoking=false,closed=false
+  let revoking=false,closed=false,withdrawals=0,uncertainReads=0
   function rpc(actor,body){
     assert.ok(opened.has(actor)&&!suspended.has(actor)&&results.size===2&&duel.status==='completed')
     const {p_action:action,p_run:run}=body
@@ -633,8 +658,19 @@ function sharedDuelReplay(duel,results,output){
     }else assert.equal(run,null)
     if(action==='revoke'){
       assert.ok(actor===host&&revoking)
+      // The first request fails before the server has changed either consent.
+      if(++withdrawals===1)return null
+      assert.equal(withdrawals,2)
+      assert.equal(uncertainReads,2)
       closed=true
       runs.clear()
+    }
+    if(actor===host&&withdrawals===1){
+      assert.equal(action,'status')
+      assert.equal(runs.size,2)
+      // The 60 m SQL contract can return closed despite an active
+      // consent. The next read sees the real state again.
+      if(++uncertainReads===1)return {state:'closed',mine:null,peer:null}
     }
     if(action==='take'){
       assert.equal(runs.size,2)
@@ -1018,7 +1054,22 @@ function sharedDuelReplay(duel,results,output){
     await inspect(peer,true)
     // The guest is still viewing both lanes when the host withdraws.
     revoking=true
-    await button(clients.get(host),'Freigabe widerrufen').click()
+    const owner=clients.get(host)
+    const retry=button(owner,'Freigabe widerrufen')
+    await retry.click()
+    const uncertain=owner.getByText(/Widerruf nicht bestätigt/)
+    await uncertain.waitFor()
+    await localOnly(host)
+    for(const expected of [1,2]){
+      await button(owner,'Vergleich schließen').click()
+      await button(owner,'Gemeinsames Replay').click()
+      await uncertain.waitFor()
+      assert.equal(uncertainReads,expected)
+      assert.equal(withdrawals,1)
+      await localOnly(host)
+      assert.ok(await guest.locator('dialog[open] '+pair).isVisible())
+    }
+    await retry.click()
     for(const [id,page] of clients){
       await page.getByText('Das gemeinsame Replay ist nicht verfügbar. Deine eigene Spur bleibt hier.',{exact:true})
         .waitFor({timeout:15000})
@@ -1026,7 +1077,7 @@ function sharedDuelReplay(duel,results,output){
       if(id===peer)assert.ok(await button(page,'Vergleich schließen').evaluate(el=>el===document.activeElement))
     }
     await guest.setViewportSize({width:390,height:844})
-    assert.ok(closed&&runs.size===0)
+    assert.ok(closed&&runs.size===0&&withdrawals===2)
     opened.clear()
   }
   return {opened,suspended,rpc,join(actor,page){
@@ -1244,6 +1295,7 @@ async function exerciseDuels(browser,root,output) {
                     message:'Could not find the function public.duel_replay(p_action, p_duel_id, p_run, p_user_id) in the schema cache'}})
                 }
                 const json=shared.rpc(actor,req.postDataJSON())
+                if(json===null)return route.fulfill({status:502,json:{message:'No receipt'}})
                 return route.fulfill({json,headers:{'cache-control':'no-store'}})
               }catch{
                 failures.push('Unexpected shared replay request')

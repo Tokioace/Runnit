@@ -53,3 +53,23 @@ Nur die genaue PostgREST-Antwort auf die Statusfrage mit HTTP 404, leerem Datent
 Fehlt die Funktion während einer bestehenden Freigabe, die fremde Spur aus der Ansicht nehmen und den Widerruf weiter anbieten. Nach einer verlorenen Widerrufsantwort gilt die Freigabe als ungeklärt, bis der Dienst die Schließung bestätigt. Ein fehlender Endpunkt liefert keine Bestätigung. Beim erneuten Öffnen mit derselben Sitzung keine fremde Spur wiederherstellen, solange die Antwort aussteht.
 
 Die [V392-Probe](https://github.com/Tokioace/Runnit/actions/runs/50136032660/job/154595694259) hat die gemeinsame Freigabe und den Widerruf am selben synthetischen 60-m-Duell wie die Ergebnis- und Historienprobe geprüft. Die wiederhergestellte Kopie begann ohne Serveruhr, Sammelabfrage und gemeinsames Replay. Eine aktive Bereinigung auf dem vorgesehenen Dienst oder ein Test auf zwei iPhones ist damit nicht belegt.
+
+## V394 · Widerruf bei ausbleibender Antwort
+
+Ein Statusabruf kann bei einem 60-m-Duell ohne Versionskennung `closed` ergeben, obwohl der Dienst mit gültiger Kennung weiter `ready` liefert. Das prüft [der SQL-Test zum Mischbetrieb](../db/release-candidates/test_duel_replay.sql). Das bloße Nachlesen darf daher niemals einen ausgebliebenen Widerrufsbeleg ersetzen.
+
+- Beim Absenden einer Freigabe merkt sich die App pro aktiver Anmeldung die Duell-ID und den Zustand. Eine fehlende Statusfunktion oder ein überholender Lesezugriff darf nach dem Neuaufbau der Ansicht weder eine zweite Übermittlung anbieten noch die Widerrufsoption verlieren.
+- Beim Widerruf verschwindet die Gegenspur sofort. Bleibt die Antwort aus, bleibt der Widerruf ungeklärt und kann ausdrücklich wiederholt werden. Keine automatische Wiederholung. Weder ein späteres `closed` noch ein späteres `ready` über den Leseweg dürfen die Sperre entfernen.
+- Nach einer gültigen direkten `revoke`-Antwort bleibt das Duell in dieser Anmeldung für die Wiedergabe gesperrt. Die allgemeine Antwort `closed` verspricht keine physische Löschung. Die Zustandsdaten enthalten keine Spuren und werden weder im Browser-Speicher noch in der Keychain abgelegt. Nach dem Ende des Prozesses gibt es keine Zustellgarantie.
+
+Im Zwei-Konten-Test den ersten Widerruf vor der Verarbeitung mit HTTP 502 scheitern lassen. Die Ansicht zweimal schließen und erneut öffnen. Trotz der unterschiedlichen Statusantworten darf der erste Runner nur seine eigene Spur sehen. Der zweite sieht beide, bis der erste den Widerruf wiederholt und die nächste Berechtigungsprüfung die Gegenansicht beendet. Auf zwei iPhones mit einem dafür eingerichteten Testdienst wiederholen.
+
+### Installation und Berechtigungen prüfen
+
+Die [Katalogprüfung für Replay-Daten](../db/release-candidates/duel_replay_preflight.sql) ergänzt die [Prüfung der beiden öffentlichen Duellfunktionen](../db/release-candidates/duel_pair_preflight.sql). Auf PostgreSQL 17 genau eine Zeile mit `replay_match=true` und siebenmal `matched` erwarten. Fehler oder fehlende Werte offenlassen. Die Abfrage ruft keine App-Funktion auf und liest weder Sitzungen noch Laufdaten.
+
+Sie vergleicht die vier geprüften Funktionskörper, Parameter, Rückgabetypen, Ausführungsrechte und den Standardwert der Bereinigung. Für beide privaten Tabellen kontrolliert sie unter anderem Spaltenrechte, RLS und den Ausschluss aus der Realtime-Publikation. Der Sperrtrigger muss nach neuen oder geänderten Kontakten auf die vorgesehene Funktion verweisen und aktiv sein.
+
+Die getrennte [isolierte Gegenprobe](../db/release-candidates/test_duel_replay_preflight.sql) verwendet nur die wiederhergestellte 951-Kopie in CI. Sie verändert nacheinander zwölf Eigenschaften in einer zurückgerollten Transaktion. Den Test und die Installationsskripte niemals auf dem gehosteten Projekt ausführen.
+
+Am 17. Dezember 2026 um 19:43 UTC lieferte die rein lesende Katalogprüfung auf RUNNIT-BETA vier fehlende Signaturen, zwei fehlende Tabellen und einen fehlenden Sperrtrigger. Die individuelle Wiedergabe bleibt möglich. Ein späterer positiver Katalogvergleich allein belegt weder das regelmäßige Löschen noch die Wirkung von Widerruf und Sperre über zwei Geräte.

@@ -1,10 +1,18 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V393 · Status gemeinsamer Replays und 60-m-Geräteprüfung · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V394 · Freigabe und Abstand im gemeinsamen Replay · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V393
+## Aktueller Prüfstand V394
+
+[Unbestätigter Widerruf](duel-replay.md#v394--widerruf-bei-ausbleibender-antwort) und [Vorsprung im Vollbild](street-qa.md#v394--vorsprung-im-vollbild). Drei der neuen Regressionstests schlugen mit der früheren Logik fehl. Alle 14 Tests der Freigabeansicht bestehen nach der Änderung. Lokal 2.581 Tests in 406 Dateien, TypeScript, beide Builds, 67 iOS-Projektprüfungen, 44 Python-Tests und zehn paketierte API-Tests bestanden.
+
+[Katalogprüfung der Replay-Rechte](duel-replay.md#installation-und-berechtigungen-prüfen) auf RUNNIT-BETA am 17. Dezember. Die vier erwarteten Funktionen, zwei Tabellen und der Sperrtrigger fehlen. Nur Metadaten gelesen. Keine Freigabe oder Installation.
+
+[V393](https://github.com/Tokioace/Runnit/commit/abe0f42073fe1ab090ab831f358ed477fc900a73) hat das [unsignierte iOS-Projekt 1.1 (1175)](https://github.com/Tokioace/Runnit/actions/runs/50139969830/job/154609507154) und die [SQL-Probe](https://github.com/Tokioace/Runnit/actions/runs/50139970223/job/154609509464) erfolgreich durchlaufen. 60 m bleiben auf dem bisherigen Kontendienst bis zum tatsächlichen Übergang für 1v1 und Ranglisten gesperrt.
+
+### V393
 
 [Status der gemeinsamen Wiedergabe](duel-replay.md#v393--fehlende-schnittstelle-bei-der-freigabe) bei fehlender Schnittstelle. Ohne Freigabe bleibt die eigene Spur direkt abspielbar. Eine ungeklärte Zustimmung bleibt widerrufbar. Die neue [60-m-Geräteprüfung](duel-two-device-recovery-matrix.md#60-m-im-1v1-auf-zwei-iphones) verbindet D04 bis D06 mit Replay, Wiederanmeldung und den fünf Zuständen der Ranglistenfreigabe. Lokal 2.576 Tests, TypeScript, beide Builds, 67 iOS-Projektprüfungen, 43 Python-Prüfungen und zehn paketierte API-Tests bestanden.
 
