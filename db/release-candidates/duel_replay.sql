@@ -220,13 +220,16 @@ BEGIN
   RETURN denied;
  END IF;
  IF old_tag<>own_tag THEN RETURN denied; END IF;
+ -- 'available' offers consent in the app. Do not invite a transmission
+ -- that cannot be stored, including when a peer has already consented.
+ -- Keep existing consent visible and revocable even during an outage.
+ IF own_run IS NULL AND NOT EXISTS(SELECT FROM runnit_private.duel_replay_sweep
+    WHERE last_ok BETWEEN checked_at-interval '2 minutes' AND checked_at)
+ THEN RETURN denied; END IF;
  IF p_action='share' THEN
   IF own_run IS NOT NULL THEN
    IF own_run<>p_run THEN RETURN denied; END IF;
   ELSE
-   IF NOT EXISTS(SELECT FROM runnit_private.duel_replay_sweep
-                 WHERE last_ok BETWEEN checked_at-interval '2 minutes' AND checked_at)
-   THEN RETURN denied; END IF;
    IF NOT present THEN
     INSERT INTO runnit_private.duel_replays(duel_id,lo,hi,expires_at,run_lo,run_hi,tag_lo,tag_hi)
     VALUES(p_duel_id,lower_id,upper_id,deadline,CASE WHEN is_lower THEN p_run END,

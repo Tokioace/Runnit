@@ -359,3 +359,24 @@ test('interpolated sections never award a tie or a missing measurement',t=>{
   assert.ok(tied.includes('0–15 Meter. Du 1,50 s, Rivale 1,50 s. Zeitgleich.'))
   assert.doesNotMatch(render(t,{mode:'duel',onGhostClose:()=>{}}),/st-pair-times/)
 })
+
+test('only an expanded pair with a sustained change of lead offers the slow pass',t=>{
+  const trace=(faster=false)=>Array.from({length:21},(_,i)=>{
+    const ms=i*500
+    const lead=faster?Math.min(i,2)-Math.max(0,Math.min(i-8,4))+Math.max(0,i-18):0
+    return {ms,m:i*3+lead}
+  })
+  const a=trace(true),b=trace()
+  for(const mode of ['ghost','duel']){
+    const props={mode,points:a,ms:10000,ghost:{timeMs:10000,points:b}}
+    const expanded={...props,onGhostClose:()=>{}}
+    const label='aria-label="Überholen in Zeitlupe"'
+    const html=render(t,expanded)
+    assert.equal(html.split(label).length,2)
+    assert.ok(html.includes('geschätzten Führungswechsel'))
+    assert.ok(!render(t,props).includes(label))
+    assert.ok(!render(t,{...expanded,points:b}).includes(label))
+    assert.ok(!render(t,{...expanded,mode:'solo'}).includes(label))
+    assert.ok(!render(t,{...expanded,ghost:undefined}).includes(label))
+  }
+})

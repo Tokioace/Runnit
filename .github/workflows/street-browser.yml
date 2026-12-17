@@ -131,11 +131,6 @@ jobs:
             screens/rankings/rankings-loading-*.png
             screens/rankings/rankings-error-*.png
             screens/realtime/*.png
-            screens/duel/60-save-unknown.png
-            screens/duel/60-waiting.png
-            screens/duel/60-waiting-replay.png
-            screens/duel/60-replay-390.png
-            screens/duel/60-peer-replay-390.png
             screens/studio/*-face.png
             screens/studio/*-three-quarter.png
             screens/studio/*-visor.png
@@ -150,6 +145,11 @@ jobs:
           if-no-files-found: error
           path: |
             screens/design/*.webp
+            screens/duel/60-save-unknown.png
+            screens/duel/60-waiting.png
+            screens/duel/60-waiting-replay.png
+            screens/duel/60-replay-390.png
+            screens/duel/60-peer-replay-390.png
             screens/account/account-*.png
             screens/studio/profile-390.png
             screens/studio/creator-320.png

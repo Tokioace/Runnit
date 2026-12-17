@@ -39,3 +39,9 @@ Der Wegwerftest `test_upgrade_sprint_slots.sql` bindet den Replay-Kandidaten nac
 ## V372 · Ausfall der Bereinigung
 
 Die isolierte SQL-Probe wiederholt denselben gültigen Upload mit einer über zwei Minuten alten Bestätigung, einer Bestätigung aus der Zukunft und nach erfolgreicher Bereinigung. In den ersten beiden Fällen muss der Speicher leer bleiben. Erst nach der Wiederherstellung wird die erste Einwilligung angenommen. Der Versuch wird über einen Savepoint zurückgesetzt. Am Ende darf eine Teilbereinigung von zwei der fünf abgelaufenen Belege die Bestätigung nicht erneuern. Der letzte Durchgang muss sie erneuern. Diese Prüfung startet keinen Dienst und belegt keinen laufenden Betrieb.
+
+## V384 · Neue Freigaben bei unterbrochener Bereinigung
+
+Für eine bislang nicht geteilte Spur prüfen Status, Abruf und Übermittlung denselben aktuellen Bereinigungsnachweis. Ein fehlender, über zwei Minuten alter oder in der Zukunft liegender Nachweis ergibt `closed`. Dadurch bietet die App keine neue Zustimmung an, wenn sie die Spur aktuell nicht speichern könnte. Die Prüfung beim Schreiben bleibt notwendig, da der Dienst nach der Statusabfrage ausfallen kann. Wer bereits zugestimmt hat, muss weiterhin den Wartezustand sehen und seine Spur widerrufen können. Die [isolierte SQL-Probe](../db/release-candidates/test_duel_replay.sql) prüft dafür beide Rollen, den leeren Widerrufsbeleg und die Rückkehr nach einer erfolgreichen Bereinigung.
+
+Die Änderung betrifft den Installationskandidaten. Der gemeinsame 1v1-Abruf bleibt auf die isolierte Kontoprobe beschränkt, bis die Installation, der Betrieb des Bereinigungsdienstes, der Widerruf auf zwei Geräten und der Datenschutz nachgewiesen sind. Das lokale Replay der eigenen Spur ist unabhängig davon verfügbar.

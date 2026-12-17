@@ -80,3 +80,20 @@
 .dark .st-lane[data-pair] .st-stadium::after {
   inset-block:calc(36% - 1px) 0;background-size:100% 345%;background-position:center bottom;
 }
+
+/* Keep the transport and both lanes stationary when a pass is available. */
+.dark .st-cut-title:has(.st-pass) {container-type:inline-size}
+.dark .st-cut-title .st-pass {
+  display:flex;align-items:center;justify-content:center;gap:2px;min-height:44px;
+  margin-left:auto;padding:0 10px 0 6px;border-radius:22px;flex-shrink:0;
+  color:var(--aero-lime);font:italic 870 .84rem/1.1 var(--aero-font);
+  text-shadow:0 2px 2px #00133e;
+}
+.dark .st-cut-title .st-pass:active {filter:brightness(1.2)}
+.dark .st-cut-title .st-pass:focus-visible {outline:2px solid white;outline-offset:2px}
+@container (width < 340px) {
+  .dark .st-cut-title:has(.st-pass) h2 {font-size:clamp(.94rem,6.1cqw,1.25rem)}
+  .dark .st-cut-title:has(.st-pass) small {font-size:.7rem;letter-spacing:.04em}
+  .dark .st-cut-title .st-pass {padding-inline:7px;font-size:.8rem}
+  .dark .st-cut-title .st-pass svg {display:none}
+}

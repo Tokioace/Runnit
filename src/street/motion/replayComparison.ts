@@ -28,7 +28,7 @@ function lane(distance:number,run:SprintGhost){
     for(let j=i;points[j].ms>start;j--){
       const dt=points[j].ms-points[j-1].ms
       const dm=points[j].m-points[j-1].m
-      if(dt>maxGapMs||dm<=0||dm*1000>12*dt)return null
+      if(dt>maxGapMs||dm<=0||dm>12*dt/1000+epsilonM)return null
     }
     return (atTime(points,ms)-atTime(points,start))*1000/windowMs
   }
@@ -80,6 +80,59 @@ function closingGap(ahead:Lane,behind:Lane,t:number,visibleGap:number){
   return visibleGap<=ahead.meters(t-100)-behind.meters(t-100)+epsilonM
 }
 
+// A replay bookmark, not a measured split. Walk both piecewise-linear
+// traces once, excluding the synthetic start/finish anchors. Check every
+// knot so a brief pass back cannot disappear between two display frames.
+function firstPass(a:Lane,b:Lane){
+  const valid=(points:SprintGhost['points'],i:number)=>{
+    const dt=points[i].ms-points[i-1].ms,dm=points[i].m-points[i-1].m
+    return dt<=maxGapMs&&dm>0&&dm<=12*dt/1000+epsilonM
+  }
+  let t=Math.max(2500,a.points[1].ms,b.points[1].ms)
+  const end=Math.min(a.points[a.points.length-2].ms,b.points[b.points.length-2].ms)
+  if(end<=t)return null
+  let i=a.nextPoint(t+1),j=b.nextPoint(t+1)
+  let gap=atTime(a.points,t)-atTime(b.points,t)
+  const strong=(value:number)=>Math.abs(value)>=1-epsilonM?Math.sign(value):0
+  let side=strong(gap),since=t
+  let prior=0,lastLead=t,pass:number|null=null
+  while(t<end){
+    const u=Math.min(a.points[i].ms,b.points[j].ms)
+    const next=atTime(a.points,u)-atTime(b.points,u)
+    const nextSide=strong(next)
+    if(!valid(a.points,i)||!valid(b.points,j)){
+      prior=0
+      pass=null
+      since=u
+    }else{
+      if(nextSide!==side)since=u
+      if(prior){
+        // A second reversal, long dead heat or prolonged uncertainty
+        // invalidates this candidate. Require a new sustained lead.
+        if((!nextSide&&u-lastLead>2000)||(gap===0&&next===0)||
+           (pass!==null&&next*prior>=0)){
+          prior=0
+          pass=null
+        }else if(gap*prior>0&&next*prior<=0){
+          pass=Math.round(t+(u-t)*gap/(gap-next))
+        }
+      }
+      if(nextSide&&u-since>=500){
+        if(prior===-nextSide&&pass!==null&&since-lastLead<=2000)return pass
+        prior=nextSide
+        lastLead=u
+        pass=null
+      }
+    }
+    t=u
+    gap=next
+    side=nextSide
+    if(a.points[i].ms===t)i++
+    if(b.points[j].ms===t)j++
+  }
+  return null
+}
+
 // For illustration only. The server result remains authoritative in a duel.
 // Build once per pair and account lifetime, not on every animation frame.
 export function replayComparison(distance:number,own:SprintGhost,rival:SprintGhost){
@@ -123,6 +176,6 @@ export function replayComparison(distance:number,own:SprintGhost,rival:SprintGho
       sparse:x.sparse||y.sparse,interpolated:x.interpolated||y.interpolated}
   }
   const finish=at(firstFinishMs)
-  return {durationMs,firstFinishMs,winner,finishGapM:finish.gapM,
+  return {durationMs,firstFinishMs,winner,passMs:firstPass(a,b),finishGapM:finish.gapM,
     finishInterpolated:finish.interpolated,finishSparse:finish.sparse,at}
 }

@@ -94,7 +94,9 @@ SET LOCAL test.session='10000000-0000-4000-8000-000000000091';
 DO $preflight$
 DECLARE a uuid:=auth.uid(); d uuid:=current_setting('test.d')::uuid; closed jsonb:=current_setting('test.closed')::jsonb;
 BEGIN
- IF public.duel_replay(a,d,'share',current_setting('test.run_a')::jsonb) IS DISTINCT FROM closed
+ IF public.duel_replay(a,d,'status',NULL) IS DISTINCT FROM closed
+ OR public.duel_replay(a,d,'take',NULL) IS DISTINCT FROM closed
+ OR public.duel_replay(a,d,'share',current_setting('test.run_a')::jsonb) IS DISTINCT FROM closed
  THEN RAISE EXCEPTION 'Stored data without a cleanup worker'; END IF;
  BEGIN
   PERFORM public.duel_replay(current_setting('test.b')::uuid,d,'status',NULL);
@@ -117,7 +119,9 @@ UPDATE runnit_private.duel_replay_sweep SET last_ok=clock_timestamp()-interval '
 SET LOCAL ROLE authenticated;
 DO $stale_worker$
 BEGIN
- IF public.duel_replay(auth.uid(),current_setting('test.d')::uuid,'share',current_setting('test.run_a')::jsonb)
+ IF public.duel_replay(auth.uid(),current_setting('test.d')::uuid,'status',NULL)
+    IS DISTINCT FROM current_setting('test.closed')::jsonb
+ OR public.duel_replay(auth.uid(),current_setting('test.d')::uuid,'share',current_setting('test.run_a')::jsonb)
     IS DISTINCT FROM current_setting('test.closed')::jsonb
  THEN RAISE EXCEPTION 'Stale worker allowed new traces'; END IF;
 END
@@ -127,7 +131,9 @@ UPDATE runnit_private.duel_replay_sweep SET last_ok=clock_timestamp()+interval '
 SET LOCAL ROLE authenticated;
 DO $future_worker$
 BEGIN
- IF public.duel_replay(auth.uid(),current_setting('test.d')::uuid,'share',current_setting('test.run_a')::jsonb)
+ IF public.duel_replay(auth.uid(),current_setting('test.d')::uuid,'status',NULL)
+    IS DISTINCT FROM current_setting('test.closed')::jsonb
+ OR public.duel_replay(auth.uid(),current_setting('test.d')::uuid,'share',current_setting('test.run_a')::jsonb)
     IS DISTINCT FROM current_setting('test.closed')::jsonb
  THEN RAISE EXCEPTION 'Future worker receipt allowed new traces'; END IF;
 END
@@ -142,11 +148,46 @@ $no_storage$;
 SET LOCAL ROLE authenticated;
 DO $restored_worker$
 BEGIN
+ IF public.duel_replay(auth.uid(),current_setting('test.d')::uuid,'status',NULL)
+    IS DISTINCT FROM current_setting('test.available')::jsonb
+ THEN RAISE EXCEPTION 'Healthy worker failed to restore the consent offer'; END IF;
  IF public.duel_replay(auth.uid(),current_setting('test.d')::uuid,'share',current_setting('test.run_a')::jsonb)
     IS DISTINCT FROM current_setting('test.waiting')::jsonb
  THEN RAISE EXCEPTION 'Healthy worker failed to restore sharing'; END IF;
 END
 $restored_worker$;
+-- Stop cleanup after one runner has consented. The other runner must
+-- not be invited to send data. The first runner must still be able to
+-- confirm and withdraw the pending consent without a working scheduler.
+RESET ROLE;
+UPDATE runnit_private.duel_replay_sweep SET last_ok=clock_timestamp()-interval '121 seconds';
+SET LOCAL ROLE authenticated;
+DO $partial_outage$
+DECLARE a uuid:=auth.uid(); b uuid:=current_setting('test.b')::uuid; d uuid:=current_setting('test.d')::uuid;
+ closed jsonb:=current_setting('test.closed')::jsonb;
+BEGIN
+ PERFORM set_config('test.actor',b::text,true);
+ PERFORM set_config('test.session','10000000-0000-4000-8000-000000000092',true);
+ IF public.duel_replay(b,d,'status',NULL) IS DISTINCT FROM closed
+ OR public.duel_replay(b,d,'take',NULL) IS DISTINCT FROM closed
+ OR public.duel_replay(b,d,'share',current_setting('test.run_b')::jsonb) IS DISTINCT FROM closed
+ THEN RAISE EXCEPTION 'One-sided consent invited an upload during a cleanup outage'; END IF;
+ PERFORM set_config('test.actor',a::text,true);
+ PERFORM set_config('test.session','10000000-0000-4000-8000-000000000091',true);
+ IF public.duel_replay(a,d,'status',NULL) IS DISTINCT FROM current_setting('test.waiting')::jsonb
+ THEN RAISE EXCEPTION 'Waiting runner lost sight of pending consent'; END IF;
+ IF public.duel_replay(a,d,'revoke',NULL) IS DISTINCT FROM closed
+ THEN RAISE EXCEPTION 'Consent unavailable for withdrawal during a cleanup outage'; END IF;
+END
+$partial_outage$;
+RESET ROLE;
+DO $cleared$
+BEGIN
+ IF NOT EXISTS(SELECT FROM runnit_private.duel_replays WHERE duel_id=current_setting('test.d')::uuid
+   AND run_lo IS NULL AND run_hi IS NULL AND tag_lo IS NULL AND tag_hi IS NULL)
+ THEN RAISE EXCEPTION 'Revocation must leave only an empty receipt'; END IF;
+END
+$cleared$;
 ROLLBACK TO SAVEPOINT worker_outage;
 RELEASE SAVEPOINT worker_outage;
 SET LOCAL ROLE authenticated;

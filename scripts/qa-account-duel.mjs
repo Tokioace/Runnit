@@ -661,8 +661,69 @@ function sharedDuelReplay(duel,results,output){
     }
     assert.ok(await comparison.evaluate(el=>[...el.querySelectorAll('button,b')].every(cell=>
       cell.scrollWidth<=cell.clientWidth+1&&cell.getBoundingClientRect().right<=el.getBoundingClientRect().right)))
+    // Locate the interpolated crossover independently of the bookmark.
+    // The host is behind at 5.25 s and clearly ahead at 7.6 s.
+    const delta=t=>atTime(runs.get(host).points,t)-atTime(runs.get(peer).points,t)
+    let low=chase,high=7600
+    assert.ok(delta(low)<0&&delta(high)>0)
+    for(let i=0;i<32;i++){
+      const mid=(low+high)/2
+      if(delta(mid)>0)high=mid
+      else low=mid
+    }
+    const passMs=Math.round((low+high)/2)
+    const pass=theater.getByRole('button',{name:'Überholen in Zeitlupe',exact:true})
+    await pass.waitFor({timeout:5000})
+    assert.ok(await pass.evaluate(el=>{
+      const r=el.getBoundingClientRect(),title=el.previousElementSibling,close=el.nextElementSibling
+      return r.height>=44&&r.width>=44&&r.left>=title.getBoundingClientRect().right&&
+        r.right<=close.getBoundingClientRect().left&&close.getBoundingClientRect().right<=innerWidth&&
+        title.scrollWidth<=title.clientWidth+1&&el.scrollWidth<=el.clientWidth+1
+    }),'Overtake shortcut fits between the heading and close button')
+    // Pause on the first committed UI change before frame rate affects
+    // the clock. A restart from either perspective uses the same stamp.
+    await pass.evaluate(el=>{
+      const dialog=el.closest('dialog')
+      const observer=new MutationObserver(()=>{
+        const pause=dialog.querySelector('button[aria-label="Pause"]')
+        if(!pause)return
+        observer.disconnect()
+        pause.click()
+      })
+      observer.observe(dialog,{subtree:true,attributes:true,attributeFilter:['aria-label']})
+    })
+    await pass.click()
+    await button(theater,'Replay starten').waitFor()
+    assert.equal(Number(await clock.inputValue()),passMs-750)
+    if(compact){
+      // Restart the cut while it is actually playing. Let the app clock,
+      // not a slider seek, carry both runners past the crossover.
+      await pass.click()
+      const progress=async target=>page.waitForFunction(t=>{
+        const bar=document.querySelector('dialog[open] input[aria-label="Zeit im Replay"]')
+        return bar&&Number(bar.value)>=t
+      },target,{timeout:10000})
+      await progress(passMs-540)
+      await button(theater,'Pause').waitFor()
+      assert.equal(await pass.evaluate(el=>new Promise(resolve=>{
+        const bar=el.closest('dialog').querySelector('input[aria-label="Zeit im Replay"]')
+        const observer=new MutationObserver(()=>{
+          observer.disconnect()
+          resolve(Number(bar.value))
+        })
+        observer.observe(bar,{attributes:true,attributeFilter:['aria-valuetext']})
+        el.click()
+      })),passMs-750)
+      await progress(passMs+200)
+      await button(theater,'Pause').click()
+      const after=await Promise.all(sides.map(side=>side.evaluate(el=>Number(el.dataset.m))))
+      assert.ok(after[1]>after[0],'The guest must see the host go ahead in continuous playback')
+    }
+    assert.equal(await button(theater,'Wiedergabetempo').textContent(),'0,25×')
+    await button(theater,'Wiedergabetempo').click()
+    assert.equal(await button(theater,'Wiedergabetempo').textContent(),'1×')
     let finishView
-    for(const t of [first,Math.round((first+last)/2),last,7600,chase]){
+    for(const t of [passMs,first,Math.round((first+last)/2),last,7600,chase]){
       await clock.evaluate((input,t)=>{
         input.valueAsNumber=t
         input.dispatchEvent(new Event('input',{bubbles:true}))
@@ -671,6 +732,10 @@ function sharedDuelReplay(duel,results,output){
       assert.equal(Number(await clock.inputValue()),t)
       const positions=await Promise.all(sides.map(side=>side.evaluate(el=>Number(el.dataset.m))))
       assert.ok(positions.every((m,i)=>Math.abs(m-atTime(runs.get(ids[i]).points,t))<.001))
+      if(t===passMs){
+        assert.ok(Math.abs(positions[0]-positions[1])<.01)
+        assert.equal(await theater.locator('.st-clock span').textContent(),'Gleichauf')
+      }
       if(t>=first){
         const [line,behind,stadium,...flags]=await lane.evaluate((el,winner)=>{
           const x=selector=>el.querySelector(selector).getBoundingClientRect().left

@@ -5,7 +5,7 @@ WITH expected(fn, signature, args, returns, volatility, definer, body_digest) AS
  VALUES
  ('duel_replay','(uuid,uuid,text,jsonb)',
    ARRAY['p_user_id','p_duel_id','p_action','p_run'],'jsonb','v',true,
-   '11c501b898008158389a5f4238879a4724b4183f13029cb61b49bd7b552d5b95'),
+   '7fa1fe34e02eee377015cc40c5a5bd537fc6f3a43d93bda81373694589390596'),
  ('get_duel_history_pairs','(uuid[])',
    ARRAY['p_duel_ids','duel_id','results'],'TABLE(duel_id uuid, results jsonb)','s',false,
    '912023a80ba574ed96fa571e40cbaabe70dffecff2a9d91f0bb60309a5a83d0f')

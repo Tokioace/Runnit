@@ -190,3 +190,92 @@ test('the eased launch can suppress a visibly contradictory pursuit cue',()=>{
     assert.equal(pair.at(1500).closing,null)
   }
 })
+
+// Half-second fixes against a 6 m/s lane. Offsets describe the signed
+// lead at each observation, before any presentation easing.
+function passLane(distance,offset=()=>0,first=500){
+  const rows=[[0,0]]
+  for(let ms=first;;ms+=500){
+    const m=ms*.006+offset(ms)
+    if(m>=distance)break
+    rows.push([ms,m])
+  }
+  const [ms,m]=rows.at(-1)
+  return run(...rows,[ms+Math.round((distance-m)/.006),distance])
+}
+const fading=ms=>Math.min(2,ms*.002)-Math.max(0,Math.min(ms-4000,1500))*.003
+function expectPass(distance,a,b,expected){
+  for(const [x,y] of [[a,b],[b,a]]){
+    const pair=replayComparison(distance,x,y)
+    assert.ok(pair)
+    assert.equal(pair.passMs,expected)
+  }
+}
+
+test('jump to the first sustained pass on staggered raw lanes, independent of side and eventual winner',()=>{
+  for(const distance of [50,60,100]){
+    const b=passLane(distance,undefined,200)
+    const a=passLane(distance,fading)
+    // At 4 s the lead is 2 m, then closes at 3 m/s until 5.5 s.
+    expectPass(distance,a,b,4667)
+    const pair=replayComparison(distance,a,b)
+    assert.equal(pair.at(4000).leader,'own')
+    assert.equal(pair.at(5500).leader,'rival')
+    assert.equal(pair.at(pair.passMs).leader,null)
+    const comeback=passLane(distance,ms=>fading(ms)+Math.max(0,Math.min(ms-6500,1000))*.004)
+    assert.equal(replayComparison(distance,comeback,b).winner,'own')
+    expectPass(distance,comeback,b,4667)
+  }
+})
+
+test('each metre lead needs half a second and the intervening change must fit in two seconds',()=>{
+  const b=passLane(60)
+  const check=(offsets,expected)=>expectPass(60,passLane(60,ms=>offsets[(ms-3000)/500]??0),b,expected)
+  check([1,1,.5,0,-.5,-1,-1],4500)
+  check([.999,.999,.5,0,-.5,-1,-1],null)
+  check([1,1,.5,0,-.5,-.999,-.999],null)
+  check([0,1,.5,0,-.5,-1,-1],null)
+  check([1,1,.5,0,-.5,-1,0],null)
+  check([1,1,.6,.2,-.2,-.6,-1,-1],null)
+  expectPass(60,b,structuredClone(b),null)
+})
+
+test('the pass excludes the launch, a synthetic finish supporting the lead, and a brief pass back',()=>{
+  const early=passLane(50,ms=>ms<=1500?1.5:-1)
+  expectPass(50,early,passLane(50),null)
+  const tail=passLane(50,ms=>ms<=7000?1:ms===7500?0:ms===8000?-1.5:-3)
+  const line=passLane(50)
+  // Only the added finish point could extend the new lead to 500 ms.
+  line.timeMs=line.points.at(-1).ms=8500
+  expectPass(50,line,tail,null)
+  const b=passLane(60,undefined,200)
+  // Two extra fixes between the other lane's 4.5 s and 5 s observations
+  // briefly reverse the lead twice. Both lanes still move forward.
+  b.points.splice(b.points.findIndex(p=>p.ms===4700),0,{ms:4550,m:27.8},{ms:4660,m:27.85})
+  expectPass(60,passLane(60,fading),b,null)
+})
+
+test('a pass needs forward fixes at most 600 ms apart and at most 12 m/s on both lanes',()=>{
+  const a=passLane(60,fading)
+  for(const gap of [600,601]){
+    const b=passLane(60,undefined,200)
+    const ms=4200+gap
+    Object.assign(b.points.find(p=>p.ms===4700),{ms,m:ms*.006})
+    expectPass(60,a,b,gap===600?4667:null)
+  }
+  for(const m of [25.2,25.1,26.4,26.41]){
+    const b=passLane(60,undefined,200)
+    // At 12 m/s the extra knot moves the crossing to 4633.33 ms.
+    // A hold, reversal or 12.1 m/s step instead rules out the jump.
+    b.points.splice(b.points.findIndex(p=>p.ms===4700),0,{ms:4300,m})
+    expectPass(60,a,b,m===26.4?4633:null)
+  }
+})
+
+test('decimal distance rounding at exactly 12 m/s does not hide a pass',()=>{
+  for(const m of [28.8,28.80001]){
+    const b=passLane(60)
+    b.points.splice(10,0,{ms:4650,m})
+    expectPass(60,passLane(60,fading),b,m===28.8?4556:null)
+  }
+})

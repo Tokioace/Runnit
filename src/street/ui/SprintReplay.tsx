@@ -1,5 +1,5 @@
 import { memo, useSyncExternalStore, useState, useEffect, useRef, useMemo, useLayoutEffect } from 'react'
-import { Flag, Maximize2, X, Pause, Play } from 'lucide-react'
+import { ChevronsRight, Flag, Maximize2, X, Pause, Play } from 'lucide-react'
 import { ReplayStart, nextReplaySpeed, replaySpeed, watchReplay, type ReplayRate } from '../motion/replayClock'
 import { replayLaunch } from '../motion/replayLaunch'
 import { replayComparison } from '../motion/replayComparison'
@@ -172,8 +172,11 @@ export default function SprintReplay({points,distance,ms,ghost,userId,path,mode,
     const team=theater.current?.open&&teamModel(outfit)!==undefined
     return team&&!model.unavailable&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches?-leadIn:0
   }
-  function slowMotion(part:'start'|'finish'){
-    pos.current=part==='start'?startTime():Math.max(0,(pair?.firstFinishMs??ms)-1500)
+  function slowMotion(part:'start'|'finish'|'pass'){
+    if(part==='pass'){
+      if(pair?.passMs==null)return
+      pos.current=Math.max(0,pair.passMs-750)
+    }else pos.current=part==='start'?startTime():Math.max(0,(pair?.firstFinishMs??ms)-1500)
     seek(pos.current)
     markStarted(true)
     speed(part==='start'?'start':.25)
@@ -246,6 +249,11 @@ export default function SprintReplay({points,distance,ms,ghost,userId,path,mode,
       {expanded>0&&<section className="st-timeline">
         <div className="st-cut-title">
           <div><small>{label} · {distance} m</small><h2>{onGhostClose?'Ghost-Replay':'Sprint Replay'}</h2></div>
+          {pair?.passMs!=null&&<button type="button" className="st-pass aero-glass"
+            aria-label="Überholen in Zeitlupe" aria-description="Zum ersten geschätzten Führungswechsel im Replay. Vierteltempo."
+            title="Geschätzter Führungswechsel in Zeitlupe" onClick={()=>slowMotion('pass')}>
+            <ChevronsRight size={17} aria-hidden/>Überholen
+          </button>}
           <button type="button" aria-label="Replay schließen" className="st-close aero-glass" onClick={()=>theater.current?.close()}><X/></button>
         </div>
         <div role="status" className="sr-only">{stamp<0&&loading?'3D-Start wird geladen.':''}</div>

@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V383 · Konto nach Wiederherstellung und Upgrade · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V384 · Überholen im Replay und private Freigaben · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V383
+## Aktueller Prüfstand V384
+
+[Überholen in Zeitlupe](street-qa.md#v384--überholen-in-zeitlupe) nutzt zwei ausreichend dichte Spuren im gemeinsamen Replay. [Neue Freigaben](duel-replay.md#v384--neue-freigaben-bei-unterbrochener-bereinigung) benötigen bereits für das Angebot einen aktuellen Bereinigungsnachweis. Das gemeinsame 1v1-Replay ist weiterhin nur in der isolierten Probe verfügbar. Lokal bestanden 2.548 Tests in 403 Dateien, TypeScript, beide Builds, 60 iOS-Projektprüfungen, 41 Python-Tests und zehn API-Tests im Prozess.
+
+[V383](https://github.com/Tokioace/Runnit/commit/54f8e5a57a0bae172376953d11cdad2f9cdf2c5a) bestand alle sechs Workflows, einschließlich [PostGIS mit getrennten Verbindungen](https://github.com/Tokioace/Runnit/actions/runs/50111142296/job/154508121919). Das archivierte Paket stimmt mit dem Quellstand überein. 1.1 (1165) wurde ohne Signatur und Upload vorbereitet.
+
+### V383
 
 [Probe mit frischen Datenbankverbindungen](fresh-database-rehearsal.md#v383--reconnecting-after-upgrading-a-restored-copy). Die wiederhergestellte 951-Kopie erhält das Upgrade und einen neuen 60-m-Testlauf. Beide Clients sollen den historischen Lauf und beide Seiten des Duells weiter finden. Die generierte SQL-Prüfvorlage für den echten Bestand blieb bytegleich. Lokal bestanden 2.542 Tests in 403 Dateien, TypeScript, beide Builds, 60 iOS-Projektprüfungen, 41 Python-Tests und zehn API-Tests im Prozess.
 
