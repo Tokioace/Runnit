@@ -21,7 +21,7 @@ try{
     if(['street/athletes/zak-head.bin','street/athletes/zoe-head.bin'].includes(file)){
       return route.fulfill({contentType:'application/octet-stream',body:readFileSync('public/'+file)})
     }
-    if(!['settings','studio/athleteModel','studio/mesh','studio/fitBody','studio/replayHead','studio/renderer','studio/garments','introPose','introTrack'].includes(file))return route.abort()
+    if(!['settings','studio/athleteModel','studio/mesh','studio/fitBody','studio/replayHead','studio/renderer','studio/catalogueTarget','studio/garments','introPose','introTrack'].includes(file))return route.abort()
     const source=readFileSync('src/street/motion/'+file+'.ts','utf-8')
     const {outputText}=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ESNext,module:ts.ModuleKind.ESNext}})
     // Use one instance of the decoded portraits for Studio and replay,

@@ -1,12 +1,18 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V331 · Teamfigur in der Auswahlleiste · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V332 · Offline-Export der Auswahlbilder · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V331
+## Aktueller Prüfstand V332
 
-[Porträts in der Auswahlleiste](street-studio.md#v331--porträts-in-der-auswahlleiste) nutzen den aktiven Teamkörper und dessen Farben für passende Gesichts-, Haar- und Accessoirevarianten. Lokal bestanden 2.329 Tests in 392 Dateien, 46 iOS-Projektprüfungen, zehn API-Tests im Prozess, TypeScript und beide Web-Builds. Im aktuellen Browserlauf die drei sichtbaren Zubehörbilder der Teamfigur mit V329 vergleichen.
+Das lokale Galerieprogramm darf die neue Bildpufferlogik laden. Der Abgleich der vom Galerieprogramm genutzten TypeScript-Importe reproduzierte den Abbruch vor der Änderung. Mit dem ergänzten Eintrag sind alle zehn Module erreichbar. Die App und die gespeicherten Einstellungen bleiben gegenüber V331 unverändert.
+
+### V331
+
+Fünf GitHub-Prüfungen bestanden. Die [Browserprüfung](https://github.com/Tokioace/Runnit/actions/runs/49971763447) lieferte die Aufnahmen der regulären App, brach aber beim folgenden Galerieexport ab. [Drei angepasste Kacheln](review/v331-extras.webp) gegen [dieselben Ansichten in V329](review/v329-extras.webp) geprüft. Die anderen drei Kacheln zeigen die vorhandenen modularen Accessoires.
+
+[Porträts in der Auswahlleiste](street-studio.md#v331--porträts-in-der-auswahlleiste) nutzen den aktiven Teamkörper und dessen Farben für passende Gesichts-, Haar- und Accessoirevarianten. Lokal bestanden 2.329 Tests in 392 Dateien, 46 iOS-Projektprüfungen, zehn API-Tests im Prozess, TypeScript und beide Web-Builds.
 
 ### V330
 
