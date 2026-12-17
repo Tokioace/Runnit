@@ -72,7 +72,7 @@ try{
   await page.clock.install({time:new Date('2026-01-03T00:00:00Z')})
   await page.clock.pauseAt(new Date('2026-01-03T00:00:01Z'))
   await page.goto('/races?distance=100')
-  await page.getByText('Ghost-Duell',{exact:true}).click()
+  await page.getByRole('link',{name:/^Reaktionstest\s*Ohne GPS$/i}).click()
   await step('idle')
   const baseline=requests.length
   await page.getByText('Arcade · 100 m · Ohne GPS').waitFor()

@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V374
+Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V375
 
 ## Jetzt einsteigen
 
@@ -18,6 +18,7 @@ Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritt
 
 - Vorrang seit 17.12. hat die externe Beta. Die Überarbeitung der Hände ist beendet. Creator und Replay parallel zur Integration weiterentwickeln. Die bisherige interne TestFlight-Diagnose ist keine externe Freigabe.
 - Eine eigene Art Direction prüft den vollständigen Ablauf mit der Referenzmatrix und realen Renderings, schlägt konkrete Verbesserungen vor und setzt die ausgewählten Entwürfe um. Regelmäßig die Übersicht aktualisieren und kleine Bildschirme, Fehlerzustände und Zwischenansichten einschließen.
+- V375 [Reaktionstest und Abschnittszeiten](docs/street-qa.md#v375--reaktionstest-und-abschnittszeiten). Beide Zeiten bei 320 und 390 Pixeln vergleichen. CodeQL 133 nach neuer Auswertung prüfen. [Coach-Aufnahmen](docs/street-voices.md) auf Übereinstimmung mit den sichtbaren Hinweisen prüfen.
 - V374 [Erneute Anmeldung nach 951, Wartezeit im 1v1 und Rangliste](docs/street-qa.md#v374--erneut-anmelden-und-auf-den-gegner-warten). Gespeicherten Look, Archiv, lokale Ghost-Zeit und Kontobestzeit getrennt abgleichen. Simulator und Browser ersetzen keine Prüfung mit realer Keychain.
 - V373 [Ziellinie](docs/street-studio.md#v373--feste-ziellinie-für-beide-bahnen) an beiden Zielzeiten vergleichen. [Coach und Sound](docs/street-qa.md#v373--coach-und-sound-installierte-web-app) bei 320 und 390 Pixeln prüfen. Die Web-Schnellzugriffe erfordern weiterhin eine echte Installationsprobe. Intro separat beim Eigentümer.
 - V372 [Streckendetails und Ghost-Verlauf](docs/street-qa.md#v372--streckendetails-und-ghost-verlauf). [Ausfall der Replay-Bereinigung](docs/duel-replay.md#v372--ausfall-der-bereinigung) und Höhenprofil in CI prüfen. Der echte REST-Nachweis braucht ein genehmigtes synthetisches Projekt. Kein Lauf mit den gemischten Daten von RUNNIT-BETA. Intro bleibt beim Eigentümer.

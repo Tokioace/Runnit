@@ -636,6 +636,31 @@ function sharedDuelReplay(duel,results,output){
     // from both perspectives against the submitted observations.
     const chase=5250
     const ids=actor===host?[host,peer]:[peer,host]
+    const comparison=theater.locator('.st-pair-times')
+    const rows=comparison.locator('button')
+    assert.deepEqual(await comparison.locator('div span').allTextContents(),['Du','Rivale'])
+    assert.equal(await rows.count(),4)
+    for(const [laneIndex,id] of ids.entries()){
+      const {timeMs,points}=runs.get(id)
+      // Independent interpolation by searching recorded time. Compare
+      // section durations for both clients, never cumulative timestamps.
+      let previous=0
+      for(let i=0;i<4;i++){
+        let lo=0,hi=timeMs
+        const target=(i+1)*15
+        for(let step=0;step<40;step++){
+          const mid=(hi+lo)/2
+          if(atTime(points,mid)<target)lo=mid
+          else hi=mid
+        }
+        const stamp=i===3?timeMs:Math.round(hi)
+        const expected=(Math.round((stamp-previous)/10)/100).toFixed(2).replace('.',',')+' s'
+        assert.equal(await rows.nth(i).locator('b').nth(laneIndex).textContent(),expected)
+        previous=stamp
+      }
+    }
+    assert.ok(await comparison.evaluate(el=>[...el.querySelectorAll('button,b')].every(cell=>
+      cell.scrollWidth<=cell.clientWidth+1&&cell.getBoundingClientRect().right<=el.getBoundingClientRect().right)))
     let finishView
     for(const t of [first,Math.round((first+last)/2),last,7600,chase]){
       await clock.evaluate((input,t)=>{

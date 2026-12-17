@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {reloginAccount} from '../scripts/qa-ios-relogin.mjs'
+import {reloginAccount,checkRegularEntry} from '../scripts/qa-ios-relogin.mjs'
 
 test('951 re-login fixture enforces a fresh session and separates 60 m from archive history',async()=>{
   const id='00000000-0000-4000-8000-000000000953'
@@ -27,4 +27,14 @@ test('951 re-login fixture enforces a fresh session and separates 60 m from arch
   const consent=await account.respond(request('/rest/v1/users?id=eq.'+id+'&select=id,leaderboard_opt_in'))
   assert.deepEqual(JSON.parse(consent.body),[{id,leaderboard_opt_in:false}])
   assert.deepEqual(account.counts(),{profiles:1,consents:1})
+})
+
+test('regular re-login rehearsal requires the sole configured offline endpoint',()=>{
+  const domain='https://runnit-preview.invalid'
+  const config=url=>'VITE_SUPABASE_URL:"'+url+'"'
+  checkRegularEntry(config(domain))
+  for(const sample of [domain,config(domain+'.other.invalid'),config('https://other.invalid/?to='+domain),
+      config(domain)+';'+config(domain),config(domain)+';runnit-ios-offline-account-v1']){
+    assert.throws(()=>checkRegularEntry(sample))
+  }
 })

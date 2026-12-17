@@ -90,8 +90,8 @@ function isApprovedTestConfig(config,{externalBeta=false,internalBeta=false}={})
 }
 export async function checkTestBackend(config,request=fetch,{internalBeta=false}={}){
  if(!isApprovedTestConfig(config,{internalBeta}))throw Error('Invalid test backend configuration');
- // Read-only Auth settings endpoint; this validates API reachability, not RLS
- // or whether the operator actually populated the approved project safely.
+ // The app signs in with email. Existing invitees can still sign in when
+ // signup is disabled. This read-only check cannot verify RLS or test data.
  let response;
  try{
   response=await request(config.VITE_SUPABASE_URL+'/auth/v1/settings',{
@@ -100,6 +100,11 @@ export async function checkTestBackend(config,request=fetch,{internalBeta=false}
   });
  }catch{throw Error('Test backend unreachable');}
  if(!response.ok)throw Error('Test backend rejected public credential');
+ if(response.status!==200||response.redirected)throw Error('Invalid test backend Auth settings');
+ let settings;
+ try{settings=await response.json();}catch{throw Error('Invalid test backend Auth settings');}
+ if(typeof settings?.external?.email!=='boolean')throw Error('Invalid test backend Auth settings');
+ if(!settings.external.email)throw Error('Test backend email sign-in disabled');
 }
 // Inspect the actual build output, not only the environment supplied to Vite.
 // The Swift preview methods verify their runtime independently. No simulator
@@ -151,7 +156,8 @@ export function verifyStreetAssets(directory,source='public'){
  const expected=new Set(['voice/arcade-en.mp3','murr-rush.mp3']);
  for(const coach of ['Zak','Zoe']){
   const id=coach.toLowerCase();
-  expected.add('voice/'+coach+'-route.mp3');
+  for(const clip of [0,1,2,3,4,5,6,7,8,9,'races','routes','solo','ghost','live','rivals','leaderboard','route'])
+   expected.add('voice/'+coach+'-'+clip+'.mp3');
   for(const part of ['body.webp','portrait.webp','comic.bin','head.bin'])
    expected.add('athletes/'+id+'-'+part);
   for(const fabric of [0,1])expected.add('replay/'+id+'-'+fabric+'.webp');

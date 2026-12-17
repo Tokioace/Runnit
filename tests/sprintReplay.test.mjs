@@ -333,3 +333,29 @@ test('compact runners use the current team sheets only for exact palettes and ne
   }
   assert.doesNotMatch(render(t,{mode:'ghost',onGhostClose:()=>{}}),/st-compact-runner/)
 })
+
+test('two-lane theatre compares matching sections, not cumulative leads',t=>{
+  for(const [mode,name] of [['ghost','Ghost'],['duel','Rivale']]){
+    const html=render(t,{mode,ghost:opponent,onGhostClose:()=>{}})
+    assert.match(html,/Abschnittszeiten im Vergleich/)
+    assert.equal(html.match(/data-faster="true"/g).length,4)
+    assert.ok(html.includes('0–15 Meter. Du 1,50 s, '+name+' 2,50 s. Du schneller.'))
+    assert.ok(html.includes('15–30 Meter. Du 2,50 s, '+name+' 2,00 s. '+name+' schneller.'))
+    assert.ok(html.includes('45–60 Meter. Du 1,50 s, '+name+' 1,80 s. Du schneller.'))
+    assert.doesNotMatch(html,/Schnellste Zeit/)
+  }
+})
+
+test('interpolated sections never award a tie or a missing measurement',t=>{
+  const sparse={timeMs:8200,points:[{ms:0,m:0},{ms:2250,m:19},{ms:4250,m:31},{ms:6250,m:43},{ms:8200,m:60}]}
+  const html=render(t,{mode:'ghost',ghost:sparse,onGhostClose:()=>{}})
+  assert.equal(html.match(/Vergleich offen/g)?.length,2)
+  assert.ok(html.includes('45–60 Meter. Du 1,50 s, Ghost —. Vergleich offen.'))
+  assert.ok(html.includes('0–15 Meter. Du 1,50 s, Ghost —. Vergleich offen.'))
+  assert.match(html,/<button[^>]+aria-label="0–15 Meter[^>]*><span>0–15 m<\/span><b data-faster="false">1,50 s<\/b><b data-faster="false">—<\/b>/)
+  const close=structuredClone(opponent)
+  close.points[2].ms=1503
+  const tied=render(t,{mode:'duel',ghost:close,onGhostClose:()=>{}})
+  assert.ok(tied.includes('0–15 Meter. Du 1,50 s, Rivale 1,50 s. Zeitgleich.'))
+  assert.doesNotMatch(render(t,{mode:'duel',onGhostClose:()=>{}}),/st-pair-times/)
+})

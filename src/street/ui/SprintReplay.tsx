@@ -3,6 +3,7 @@ import { Flag, Maximize2, X, Pause, Play } from 'lucide-react'
 import { ReplayStart, nextReplaySpeed, replaySpeed, watchReplay, type ReplayRate } from '../motion/replayClock'
 import { replayLaunch } from '../motion/replayLaunch'
 import { replayComparison } from '../motion/replayComparison'
+import { crossing, replaySplits, sectionTimes, pairedSections } from '../motion/replaySections'
 import PairLane from './PairLane.tsx'
 import ReplayRunner, {CompactRunner} from '../motion/ReplayRunner'
 import RouteTrace from '../RouteTrace'
@@ -29,17 +30,6 @@ export type SprintReplayProps = {
   mode?:'solo'|'ghost'|'duel'|'route'
   label?:string
   onGhostClose?:()=>void
-}
-
-// Sprint traces can pause or move backwards. A distance jump seeks its
-// first crossing, while time scrubbing preserves every reversal and hold.
-function crossing(points:Progress[],distance:number,ms:number,m:number){
-  if(m<=0)return 0
-  if(m>=distance)return ms
-  const i=points.findIndex(p=>p.m>=m)
-  if(i<=0)return null
-  const a=points[i-1],b=points[i]
-  return Math.round(a.ms+(m-a.m)/(b.m-a.m)*(b.ms-a.ms))
 }
 
 const Athlete=memo(Sprinter)
@@ -142,31 +132,21 @@ export default function SprintReplay({points,distance,ms,ghost,userId,path,mode,
   const pairTime=pair&&comparisonSeconds(pair.firstFinishMs,duration,duration-pair.firstFinishMs<1000)
   const clockTime=pairTime&&elapsed>0?pairTime(elapsed):replayTime(elapsed)
   const launch=useMemo(()=>canExpand&&points?replayLaunch(points):undefined,[canExpand,points])
-  const splits=useMemo(()=>{
-    if(onCourse||!points||points.length<2)return []
-    return [0,1,2,3,4].flatMap(index=>{
-      const m=distance*index/4
-      const time=crossing(points,distance,ms,m)
-      return time===null?[]:[{m,time}]
-    })
-  },[points,distance,ms,onCourse])
-  // Four equal distances. Never award a section to a missing first
-  // crossing or separate times that tie at the displayed precision.
+  const splits=useMemo(()=>onCourse||!points||points.length<2?[]:replaySplits(points,distance,ms),[onCourse,points,distance,ms])
+  const sections=useMemo(()=>points?sectionTimes(splits,points):[],[splits,points])
+  const paired=useMemo(()=>pair&&ghost
+    ?pairedSections(sections,sectionTimes(replaySplits(ghost.points,distance,ghost.timeMs),ghost.points))
+    :[],[pair,ghost,distance,sections])
   const sectors=useMemo(()=>{
-    if(splits.length!==5)return []
-    const rows=splits.slice(1).map(({m,time},i)=>({
-      label:[splits[i].m,m].map(x=>String(x).replace('.',',')).join('–'),
-      from:splits[i].time,to:time,duration:time-splits[i].time
-    }))
-    // A trace containing only its endpoints supports an interpolated
-    // illustration, not a meaningful comparison of four sections.
-    if(rows.some(row=>row.duration<=0||!points?.some(p=>p.ms>row.from&&p.ms<=row.to)))return []
+    if(paired.length)return []
+    const rows=sections.flatMap(row=>row.duration===null?[]:[{...row,duration:row.duration}])
+    if(rows.length!==4)return []
     const best=Math.min(...rows.map(row=>raceCentiseconds(row.duration)))
     const slowest=Math.max(...rows.map(row=>row.duration))
     const tied=best===raceCentiseconds(slowest)
     return rows.map(row=>({...row,fastest:!tied&&best===raceCentiseconds(row.duration),
       width:row.duration/slowest*100+'%'}))
-  },[splits,points])
+  },[sections,paired])
   const pausedLeadIn=!playing&&stamp<0
   useEffect(()=>watchReplay({
     model,position:pos,playing,duration,rate,expanded:()=>!!theater.current?.open,seek,
@@ -179,7 +159,8 @@ export default function SprintReplay({points,distance,ms,ghost,userId,path,mode,
   // Use one observation for the lead, both readouts and both poses.
   const frame=pair?.at(elapsed)
   const m=frame?.ownM??launch?.metersAt(elapsed)??atTime(points,elapsed)
-  const position=pair&&frame?comparisonLabel(pair,frame,elapsed,mode==='duel'?'Rivale':'Ghost'):replayDistance(m)
+  const rivalLabel=mode==='duel'?'Rivale':'Ghost'
+  const position=pair&&frame?comparisonLabel(pair,frame,elapsed,rivalLabel):replayDistance(m)
   const jump=(time:number)=>{
     toggle(false)
     markStarted(false)
@@ -270,6 +251,22 @@ export default function SprintReplay({points,distance,ms,ghost,userId,path,mode,
         <div role="status" className="sr-only">{stamp<0&&loading?'3D-Start wird geladen.':''}</div>
         <div className="st-clock" data-set={stamp<0} data-pair={!!pair}><b>{clockTime}</b><span>{stamp<0?(loading?'3D lädt …':ready<.45?'Startposition':'Fertig'):position}</span></div>
         {controls}
+        {paired.some(row=>row.duration!==null||row.other!==null)&&
+          <section className="st-sectors st-pair-times" aria-label="Abschnittszeiten im Vergleich">
+            <div><h3>Abschnitt</h3><span>Du</span><span>{rivalLabel}</span></div>
+            {paired.map(({label,from,to,duration,other,faster},i)=>{
+              const a=duration===null?'—':replayTime(duration)
+              const b=other===null?'—':replayTime(other)
+              const lead=faster==='own'?'Du schneller':faster?rivalLabel+' schneller':duration===null||other===null?'Vergleich offen':'Zeitgleich'
+              return <button type="button" key={label} aria-current={elapsed>=from&&(elapsed<to||i===3)?'step':undefined}
+                aria-label={label+' Meter. Du '+a+', '+rivalLabel+' '+b+'. '+lead+'. Zum Abschnitt springen'}
+                onClick={()=>jump(from)}>
+                <span>{label} m</span>
+                <b data-faster={faster==='own'}>{faster==='own'&&<Flag size={13} aria-hidden/>}{a}</b>
+                <b data-faster={faster==='other'}>{faster==='other'&&<Flag size={13} aria-hidden/>}{b}</b>
+              </button>
+            })}
+          </section>}
         {sectors.length>0&&<section className="st-sectors" aria-label="Abschnittszeiten">
           <div><h3>Abschnitte</h3><span>{sectors.some(s=>s.fastest)?<><Flag size={14} aria-hidden/> Schnellste Zeit</>:'Zeitgleich'}</span></div>
           {sectors.map((sector,i)=><button type="button" key={sector.label} data-fast={sector.fastest}

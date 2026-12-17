@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V374 · Konto nach der Rückkehr und Replay im 1v1 · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V375 · Abschnittsvergleich und Reaktionstest · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V374
+## Aktueller Prüfstand V375
+
+[Vergleich pro Abschnitt und Reaktionstest](street-qa.md#v375--reaktionstest-und-abschnittszeiten). Der native Build prüft zusätzlich die E-Mail-Einstellung und die Dateinamen der Coach-Ansagen. Der Generator erfasst wieder zehn Kapitel für beide Ansichten. Die bekannten Unterschiede zwischen gesprochenem und angezeigtem Text stehen im [Stimmenprotokoll](street-voices.md). Lokal 2.532 Tests in 403 Dateien, TypeScript, beide Builds, 53 iOS-Projektprüfungen, zehn API-Tests im Prozess und 39 Python-Tests zur Datenbankvorbereitung bestanden. Das gemeinsame 1v1-Replay bleibt im isolierten Versuch. Der reguläre Ghost-Vergleich arbeitet mit der vorhandenen lokalen Spur.
+
+### V374
 
 [Anmeldung nach dem Upgrade, wartendes 1v1 und Rangliste](street-qa.md#v374--erneut-anmelden-und-auf-den-gegner-warten). Ein bestätigter eigener Lauf ist während der Wartezeit lokal abspielbar. Der Vergleich bleibt bis zur endgültigen Bestätigung beider Zeiten gesperrt. Lokal 2.526 Tests in 403 Dateien, TypeScript, beide Builds, 53 iOS-Projektprüfungen, zehn API-Tests im Prozess und 39 Python-Tests zur Datenbankvorbereitung bestanden. Der Browser prüft mit synthetischen Daten. Auf echten Geräten stehen die Anmeldung nach dem Upgrade sowie der Zwei-Geräte-Vergleich weiterhin aus.
 

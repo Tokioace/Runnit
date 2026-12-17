@@ -333,7 +333,7 @@ export function practiceActions({userId, distance, mode, start}:SprintChoice) {
   const solo = mode.id === 'solo';
   const preview = <div className="sr-practice">
     <Link className={!userId&&mode.id==='ghost'?'aero-cta':'sr-demo-link'} to={'/demo?distance='+distance+'&duel=1'} state={{fromPicker:true}}>
-      <Zap size={18} fill="currentColor" aria-hidden/> <span><span>Ghost-Duell</span><small>Reaktionstest</small></span>
+      <Zap size={18} fill="currentColor" aria-hidden/> <span><span>Reaktionstest</span><small>Ohne GPS</small></span>
     </Link>
     <Link onClick={primeStadium} className={!userId&&solo?'aero-cta':'sr-demo-link'} to={'/demo?distance='+distance+'&view=stadium'} state={{fromPicker:true}} aria-label="Rennvorschau ohne GPS">
       <Play size={16}/> <span>Vorschau<small>Ohne GPS</small></span>

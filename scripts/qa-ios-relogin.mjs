@@ -13,6 +13,14 @@ const password='Only-Fixture-42'
 const claims=token=>JSON.parse(Buffer.from(token.split('.')[1],'base64url'))
 const field=name=>'runnit:street:v1:'+JSON.stringify([owner,name])
 
+// A copy of the expected hostname anywhere in the bundle does not prove
+// that the SDK was configured for that endpoint.
+export function checkRegularEntry(bundle){
+  const configured=[...bundle.matchAll(/VITE_SUPABASE_URL:(["'`])([^"'`]+)\1/g)]
+  assert.ok(configured.length===1&&configured[0][2]===backend,'Expected exactly one offline preview endpoint')
+  assert.ok(!bundle.includes('runnit-ios-offline-account-v1'),'Simulator transport in regular entry')
+}
+
 // Use the original synthetic owner's archived row. The additional cloud
 // record and the faster on-device Ghost deliberately have different times.
 export async function reloginAccount(original){
@@ -73,7 +81,7 @@ export async function checkRelogin({ctx,root,out,vault,key,proof,original,ghostK
   const entry=html.match(/<script type="module"[^>]+src="(\/assets\/[\w.-]+\.js)"/)?.[1]
   assert.ok(entry&&!html.includes('Content-Security-Policy'))
   const bundle=await readFile(resolve(root,'.'+entry),'utf8')
-  assert.ok(bundle.includes(backend)&&!bundle.includes('runnit-ios-offline-account-v1'))
+  checkRegularEntry(bundle)
   const account=await reloginAccount(original)
   const legacy=vault.get(proof)
   const page=await ctx.newPage()

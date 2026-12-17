@@ -947,3 +947,35 @@ body:has(.st-theater[open]) {overflow:hidden}
 }
 .dark .st-compact-runner img[data-ready] {visibility:visible}
 .dark .st-pacer .st-compact-runner:has(img[data-ready]) + .stride {visibility:hidden}
+
+/* The paired replay compares elapsed time over identical distances.
+   Keep the same column order as the readout when the two lanes cross. */
+.dark .st-theater .st-pair-times {container-type:inline-size}
+.dark .st-theater .st-pair-times>:is(div,button) {
+  display:grid;grid-template-columns:1.16fr 1fr 1fr;gap:3px;align-items:center;
+  font-size:clamp(.76rem,4.7cqw,1.04rem);
+}
+.dark .st-theater .st-pair-times h3 {font-size:.94em}
+.dark .st-theater .st-pair-times>div span {
+  color:#b5efff;text-transform:uppercase;justify-content:center;font-size:.92em;
+}
+.dark .st-theater .st-pair-times b {
+  justify-content:center;gap:3px;min-height:1.9em;border-radius:10px;
+  background:linear-gradient(#00214977,#00153899);white-space:nowrap;
+}
+.dark .st-theater .st-pair-times b[data-faster=true] {
+  color:var(--aero-lime);box-shadow:inset 0 0 0 1px #b7fa473d;
+  background:linear-gradient(160deg,#688e3c88,#134446a8);
+}
+@container(max-width:236px){
+  .dark .st-theater .st-pair-times b svg {width:10px}
+  .dark .st-theater .st-pair-times b {gap:1px}
+}
+@media(max-height:620px) and (orientation:portrait){
+  .dark .st-theater .st-pair-times>div {display:flex;justify-content:start;gap:6px}
+  .dark .st-theater .st-pair-times h3 {margin-right:auto}
+  .dark .st-theater .st-pair-times>div span+span::before {content:'/';color:#72b4dc}
+  .dark .st-theater .st-pair-times button {grid-template-columns:1fr 1fr;gap:1px}
+  .dark .st-theater .st-pair-times button span {grid-column:1/-1;text-align:center}
+  .dark .st-theater .st-pair-times button b {grid-row:2;grid-column:auto}
+}

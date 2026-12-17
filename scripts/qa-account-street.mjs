@@ -174,6 +174,20 @@ async function inspectStadium(page){
   await still.waitFor()
 }
 
+const reactionTest=page=>page.getByRole('link',{name:/^Reaktionstest\s*Ohne GPS$/i})
+async function checkReactionTest(page,distance){
+  const link=reactionTest(page)
+  assert.equal(await link.getAttribute('href'),'/demo?distance='+distance+'&duel=1')
+  assert.ok(await link.evaluate(el=>{
+    const r=el.getBoundingClientRect()
+    const icon=el.querySelector('svg').getBoundingClientRect()
+    const label=el.querySelector('span').getBoundingClientRect()
+    return r.height>=44&&r.width>=44&&el.scrollWidth<=el.clientWidth&&
+      icon.width>=16&&icon.left>=r.left&&icon.right<=label.left&&label.right<=r.right&&
+      [r.top+3,r.bottom-3].every(y=>el.contains(document.elementFromPoint(r.left+r.width/2,y)))
+  }),'Reaction test must fit beside the preview at '+page.viewportSize().width)
+}
+
 async function checkTrackSearch(page,scene){
   const valid=await page.locator('.sr-loc').evaluate(section=>{
     const dock=document.querySelector('.aero-base').getBoundingClientRect()
@@ -258,12 +272,16 @@ async function inspectGhostMenu(menu,seed){
         replayDelay=undefined
       }
     }
-    if(width===390)await captureGhost(menu,'ghost-menu')
+    if(width===390){
+      await checkReactionTest(menu,60)
+      await captureGhost(menu,'ghost-menu')
+    }
     // A saved trace adds a second action beside Replay. Do not let the
     // extra height hide the location notice behind the fixed navigation.
     if(width!==320)await menu.setViewportSize({width:320,height:568})
     await menu.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
     await checkTrackSearch(menu,'saved '+name)
+    await checkReactionTest(menu,60)
     assert.ok(await menu.locator('.sr-ghost-actions').evaluate(el=>{
       const [play,remove]=[...el.querySelectorAll('button')].map(btn=>btn.getBoundingClientRect())
       return play.right<=remove.left&&[play,remove].every(r=>r.height>=44&&r.width>=44)&&
@@ -460,7 +478,15 @@ async function inspectGhostDialog(page,best,ms){
   assert.deepEqual(await seek(ms),[100,100])
   const middle=await seek(Math.round(ms*.45))
   assert.ok(middle.every(m=>m>0 && m<100))
+  const summary=theater.locator('.st-pair-times')
+  assert.deepEqual(await summary.locator('div span').allTextContents(),['Du','Ghost'])
+  assert.equal(await summary.locator('button b').count(),8)
   await captureGhost(page,'ghost-pair')
+  await summary.locator('button').nth(2).tap()
+  const sectionTime=await time.inputValue()
+  await theater.locator('.st-cuts button').nth(2).tap()
+  assert.equal(await time.inputValue(),sectionTime)
+  assert.ok(Number(sectionTime)>0&&Number(sectionTime)<best)
   await theater.getByRole('button',{name:'Replay schließen',exact:true}).tap()
   await theater.waitFor({state:'hidden'})
 }
@@ -499,6 +525,7 @@ async function inspectSavedTraining(page,runs,seed){
   await solo.waitFor()
   assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),null)
   assert.equal(await solo.getAttribute('href'),'/ghost-run?mode=solo&distance=100')
+  await checkReactionTest(page,100)
   await solo.tap()
   await page.getByRole('button',{name:/Sensoren freigeben/i}).tap()
   const start=page.getByRole('button',{name:/Solo starten/i})
@@ -619,6 +646,7 @@ async function inspectSavedTraining(page,runs,seed){
   // The race screen must keep its local reference current until arming.
   const race=page.getByRole('link',{name:'Ghost starten',exact:true})
   assert.equal(await race.getAttribute('href'),'/ghost-run?mode=ghost&distance=100')
+  await checkReactionTest(page,100)
   await race.tap()
   const idle=page.locator('[data-sprint=idle]')
   const reference=idle.locator('.st-reference')
@@ -895,8 +923,9 @@ try {
         })
         assert.ok(fits,'Rivals destinations must stay together above the dock at '+width)
       }
-      if(width===320&&scene.startsWith('races-')){
-        await checkTrackSearch(page,scene)
+      if(scene.startsWith('races-')){
+        await checkReactionTest(page,60)
+        if(width===320)await checkTrackSearch(page,scene)
       }
       await page.screenshot({path:resolve(output,scene+'-'+width+'.png'),animations:'disabled'})
       assert.deepEqual(errors,[])
@@ -1152,7 +1181,7 @@ try {
   }
   await cdp.detach()
   assert.deepEqual(obscured,[],'Location search behind the dock')
-  await page.getByRole('link',{name:/Ghost-Duell/}).click()
+  await reactionTest(page).click()
   await page.locator('.gt-pad').waitFor()
   await capture('trial')
   await page.getByLabel('Zurück zur Auswahl').click()

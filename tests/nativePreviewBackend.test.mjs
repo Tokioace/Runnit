@@ -25,10 +25,10 @@ test('backend preflight is a bounded read-only Auth settings request without red
   assert.equal(url,'https://abcdefghijklmnopqrst.supabase.co/auth/v1/settings');
   assert.equal(options.method,'GET');assert.equal(options.redirect,'error');assert.equal(options.cache,'no-store');
   assert.equal(options.headers.apikey,config.VITE_SUPABASE_ANON_KEY);
-  assert.ok(options.signal);return {ok:true};
+  assert.ok(options.signal);return Response.json({external:{email:true}});
  });
- await assert.rejects(checkTestBackend(config,async()=>({ok:false})),/rejected/);
- await assert.rejects(checkTestBackend(config,async()=>{throw Error('private details');}),/unreachable/);
+ await assert.rejects(checkTestBackend(config,async()=>new Response('private details',{status:401})),{message:'Test backend rejected public credential'});
+ await assert.rejects(checkTestBackend(config,async()=>{throw Error('private details');}),{message:'Test backend unreachable'});
 });
 
 function bundleFixture(t,config){
@@ -81,7 +81,7 @@ test('direct preflight rejects unapproved targets and credentials before network
   {VITE_SUPABASE_ANON_KEY:'sb_secret_never'},
  ]){
   let calls=0;
-  await assert.rejects(checkTestBackend({...config,...patch},async()=>{calls++;return {ok:true};}),/Invalid test backend configuration/);
+  await assert.rejects(checkTestBackend({...config,...patch},async()=>{calls++;return Response.json({external:{email:true}});}),/Invalid test backend configuration/);
   assert.equal(calls,0);
  }
 });
@@ -204,7 +204,7 @@ test('explicit internal signed beta permits only exact mixed-data project and ke
 test('internal beta preflight and bundle permit only exact mixed-data target, not production',async t=>{
  const config=previewEnvironment(internalEnv);
  let calls=0;
- const request=async(url,options)=>{calls++;assert.equal(url,config.VITE_SUPABASE_URL+'/auth/v1/settings');assert.equal(options.method,'GET');assert.equal(options.redirect,'error');return {ok:true};};
+ const request=async(url,options)=>{calls++;assert.equal(url,config.VITE_SUPABASE_URL+'/auth/v1/settings');assert.equal(options.method,'GET');assert.equal(options.redirect,'error');return Response.json({external:{email:true},disable_signup:true});};
  await checkTestBackend(config,request,{internalBeta:true});
  assert.equal(calls,1);
  await assert.rejects(checkTestBackend(config,request));
@@ -219,6 +219,23 @@ test('internal beta preflight and bundle permit only exact mixed-data target, no
  assert.equal(calls,1);
  writeFileSync(join(fixture.dir,'assets','extra.bin'),'fcbffqcmvgdojsdfwgyt');
  assert.throws(()=>verifyPreviewBundle(fixture.dir,config,{internalBeta:true}),/Production project reference/);
+});
+test('both connected previews require email sign-in and allow invitation-only projects',async()=>{
+ for(const env of [testEnv,internalEnv]){
+  const config=previewEnvironment(env);
+  const check=response=>checkTestBackend(config,async()=>response,{internalBeta:env===internalEnv});
+  const allowed={external:{email:true},disable_signup:true};
+  await check(Response.json(allowed));
+  await assert.rejects(check(Response.json({external:{email:false,google:true},disable_signup:false})),
+   {message:'Test backend email sign-in disabled'});
+  const redirected=Object.defineProperty(Response.json(allowed),'redirected',{value:true});
+  for(const response of [
+   redirected,new Response(null,{status:204}),Response.json(allowed,{status:206}),
+   new Response(''),new Response('<html>private details</html>'),new Response('{"private details":'),
+   {ok:true,status:200,json:async()=>{throw Error('private details');}},
+   ...[null,[],{}, {email:true},{external:{google:true}},{external:{email:'true'}},{external:{email:1}}].map(value=>Response.json(value))
+  ])await assert.rejects(check(response),{message:'Invalid test backend Auth settings'});
+ }
 });
 test('only offline and explicitly unsigned simulator previews arm the native smoke',()=>{
  assert.equal(previewEnvironment({}).VITE_IOS_PREVIEW_SMOKE,'true');
@@ -300,6 +317,12 @@ test('device package keeps exact Street assets including dynamic voice, runner a
    rmSync(target);
    cpSync(original,target,{recursive:true});
   }
+ }
+ for(const name of ['Zak-6.mp3','Zoe-solo.mp3']){
+  const relative='voice/'+name;
+  for(const root of [source,dir])rmSync(join(root,'street',relative));
+  assert.throws(()=>verifyStreetAssets(dir,source),{message:'Missing Street asset: '+relative});
+  for(const root of [source,dir])copyFileSync(join('public/street',relative),join(root,'street',relative));
  }
  for(const root of [source,dir])rmSync(join(root,'street','replay','zak-1.webp'));
  assert.throws(()=>verifyStreetAssets(dir,source),/Missing Street asset: replay\/zak-1/);
