@@ -42,7 +42,7 @@ export async function reloginAccount(original){
   const archive={...history,...motion}
   const current={...archive,id:'10000000-0000-4000-8000-000000000960',created_at:'2026-09-11T12:00:00Z',
     target_distance_m:60,observed_distance_m:60,elapsed_ms:8120,steps_count:30}
-  let login=false,profiles=0,consents=0
+  let login=false,profiles=0,consents=0,goals=0
   async function respond(req){
     const url=new URL(req.url()),path=url.pathname
     assert.equal(url.origin,backend)
@@ -57,6 +57,15 @@ export async function reloginAccount(original){
     }
     assert.ok(login && h.authorization===headers.authorization)
     if(path.startsWith('/rest/v1/'))assert.equal(h['x-client-info'],'runnit/sprint-60-v1')
+    if(path==='/rest/v1/runner_stats_preferences'){
+      const q=url.searchParams
+      assert.equal(req.method(),'GET')
+      assert.equal(q.size,2)
+      assert.equal(q.get('user_id'),'eq.'+owner)
+      assert.equal(q.get('select'),'user_id,weekly_distance_goal_m')
+      goals++
+      return {json:[{user_id:owner,weekly_distance_goal_m:3000}]}
+    }
     if(path==='/rest/v1/ghost_run_sessions'){
       assert.equal(req.method(),'GET')
       const q=url.searchParams
@@ -73,7 +82,46 @@ export async function reloginAccount(original){
     return {status:reply.status,contentType:'application/json',body:await reply.text()}
   }
   return {respond,stored:raw=>JSON.parse(raw??'null')?.access_token===next.access_token,
-    counts:()=>({profiles,consents})}
+    counts:()=>({profiles,consents,goals})}
+}
+
+async function checkArchiveAndStats(page,origin,account,capture){
+  const before=account.counts()
+  await page.locator('.st-last a').nth(1).click()
+  await page.waitForURL(origin+'/stats?history=1')
+  const ledger=page.locator('.account-history')
+  const result=ledger.locator('.st-result')
+  assert.equal(await result.locator('.st-verdict b').textContent(),'12,34 s')
+  assert.match(await result.locator('header small').textContent(),/75 m · Archiv/)
+  assert.equal(await result.getByRole('link',{name:'Sprint wählen'}).getAttribute('href'),'/races')
+  assert.equal(await ledger.locator('a[href*="distance=75"]').count(),0)
+  const rows=ledger.locator('.st-ledger .st-row')
+  assert.equal(await rows.count(),2)
+  assert.match(await rows.first().textContent(),/60 m.*8,12 s/)
+  assert.equal(await rows.nth(1).getAttribute('aria-pressed'),'true')
+  await capture('archive')
+  const archive=account.counts()
+  assert.ok(archive.profiles>before.profiles)
+  await ledger.getByRole('button',{name:'Zurück zum Verlauf'}).click()
+  await result.waitFor({state:'detached'})
+  await ledger.getByRole('link',{name:'Statistik und Wochenziel'}).click()
+  await page.waitForURL(origin+'/stats?view=week')
+  const stats=page.locator('.account-week')
+  const records=stats.locator('section[aria-labelledby=stats-records]')
+  await records.getByRole('button',{name:'Ghost',pressed:true}).waitFor()
+  // The saved goal arrives independently of the history and its initial value is 1 km.
+  await stats.locator('#stats-goal-select option[value="3000"]:checked').waitFor({state:'attached'})
+  assert.ok(account.counts().goals>archive.goals && account.counts().profiles>archive.profiles)
+  assert.equal(await stats.locator('[role=alert],a[href*="distance=75"]').count(),0)
+  assert.deepEqual(await records.locator('.week-metrics span').allTextContents(),['50 m','60 m','100 m'])
+  assert.deepEqual(await records.locator('.week-metrics strong').allTextContents(),['—','00:08,12','—'])
+  assert.equal(await records.getByText('Archiv · 75 m · 00:12,34',{exact:true}).count(),1)
+  await records.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
+  await capture('records')
+  await records.getByRole('button',{name:'1v1'}).click()
+  await records.getByRole('button',{name:'1v1',pressed:true}).waitFor()
+  assert.deepEqual(await records.locator('.week-metrics strong').allTextContents(),['—','—','—'])
+  assert.doesNotMatch(await records.textContent(),/75 m|00:12,34/)
 }
 
 export async function checkRelogin({ctx,root,out,vault,key,proof,original,ghostKey,savedGhost,origin,serve}){
@@ -153,9 +201,14 @@ export async function checkRelogin({ctx,root,out,vault,key,proof,original,ghostK
   assert.ok(account.counts().profiles>first)
   await page.evaluate(settleStudioImages)
   const cdp=await ctx.newCDPSession(page)
-  try{
+  const capture=async name=>{
+    await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
     const {data}=await cdp.send('Page.captureScreenshot',{format:'webp',quality:86})
-    await writeFile(resolve(out,'../account-relogin.webp'),Buffer.from(data,'base64'))
+    await writeFile(resolve(out,'../account-'+name+'.webp'),Buffer.from(data,'base64'))
+  }
+  try{
+    await capture('relogin')
+    await checkArchiveAndStats(page,origin,account,capture)
   }finally{await cdp.detach()}
   await page.goto(origin+'/settings')
   const haptics=page.getByRole('checkbox',{name:'Haptik · Reaktion & Ziel'})
@@ -173,5 +226,5 @@ export async function checkRelogin({ctx,root,out,vault,key,proof,original,ghostK
   assertOfflineAccount()
   await page.close()
   assert.deepEqual(failures,[])
-  console.log('951 account re-login, restored 60 m best, local Ghost, archive, kit, haptics and ranking privacy ok')
+  console.log('951 account re-login, restored 60 m best, local Ghost, archive, weekly stats, kit, haptics and ranking privacy ok')
 }

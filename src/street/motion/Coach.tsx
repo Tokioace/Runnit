@@ -20,7 +20,7 @@ const steps = [
   ['/races?mode=solo', 'Solo', 'Im Solo-Modus läufst du ohne Gegner. Warte vor dem Start auf guten GPS-Empfang.'],
   ['/races?mode=ghost', 'Ghost', 'Miss dich mit einer aufgezeichneten Leistung. Vergleiche nur Läufe über dieselbe Distanz.'],
   ['/races?mode=live', '1v1 auf der Karte', 'Finde ein Duell auf der Karte. Sobald beide bereit sind, startet der gemeinsame Countdown.'],
-  ['/rivals', 'Rivalen', import.meta.env.MODE!=='street'?'Vergleiche deine Duelle und finde Gegner auf der Karte.':'Verabrede dich im Chat mit deiner Crew zu einem Lauf.'],
+  ['/rivals', 'Rivalen', 'Verabrede dich im Chat mit deiner Crew zu einem Lauf.'],
   ['/leaderboard', 'Ranglisten', 'Vergleiche Zeiten in deiner Stadt und weltweit. Achte immer auf die gewählte Distanz.'],
   ['/profile', 'Profil', 'Deine Läufe, Einstellungen und dein Profil findest du hier.'],
   ['/runner', 'Runner Creator', 'Gestalte deinen Runner. Speichere dein Outfit, damit es dich auf diesem Gerät begleitet.'],
@@ -75,7 +75,10 @@ function Guide({ userId, hintsReady = true, ghostReady }: CoachProps) {
   // uses the same GPS line and recording as Solo, but keeps its own seen flag.
   const ghostTip = tipKey === '/races?mode=ghost';
   const allowTip = hintsReady && (!search || pathname === '/races') && (!ghostTip || ghostReady !== undefined);
-  const cueKey = ghostTip && ghostReady ? '/races?mode=solo' : tipKey;
+  // Regular contacts are previous opponents. Only the standalone Street
+  // directory has a lookup by name. Reuse a matching recorded hint here.
+  const cueKey = ghostTip && ghostReady ? '/races?mode=solo'
+    : import.meta.env.MODE!=='street' && tipKey==='/rivals' ? '/leaderboard' : tipKey;
   const [step, setStep] = useState<number | null>(null);
   const { coach, audio, haptic, hapticLabel, notice, store, chooseCoach, toggleAudio, toggleHaptics } = useCoachSettings(userId);
   const greeting = `Hey, ich bin ${coach}! Ich zeige dir, wie du dein erstes Rennen startest. Mit wem möchtest du trainieren?`;
@@ -245,6 +248,9 @@ function Guide({ userId, hintsReady = true, ghostReady }: CoachProps) {
         <div ref={content} aria-live="polite" aria-atomic="true" tabIndex={0}>
           <h2 tabIndex={-1}>{title}</h2>
           <p>{step===0?greeting:text}</p>
+          {step===6&&import.meta.env.MODE!=='street'&&<small>
+            {userId?'Deine Bilanz siehst du hier. Zur Crew kommst du über Home.':'Melde dich für Duelle und den Crew-Chat an.'}
+          </small>}
           {step === 0 && (
             <div className="run-names">
               {(['Zak','Zoe'] as const).map(name => <button key={name} aria-pressed={name === coach} onClick={() => {

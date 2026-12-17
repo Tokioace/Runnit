@@ -14,13 +14,15 @@ Die Datenquellen beider Piper-Stimmen sind laut beiliegender MODEL_CARD unter CC
 - Zoe nutzt [Kerstin](https://github.com/rhasspy/dataset-voice-kerstin) mit [Kerstin low int8](https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-de_DE-kerstin-low-int8.tar.bz2).
 - Lokale Werkzeuge sind Python 3.12 mit NumPy und sherpa-onnx 1.12.40 sowie FFmpeg mit libmp3lame. Der Erzeuger benötigt weder Zugangsdaten noch eine Netzwerkverbindung.
 
-Vor der Aufnahme zeigt `python3 scripts/street-coach-voices.py --plan tour race` die Dateinamen und Texte der regulären App als JSON. Dafür genügt die Python-Standardbibliothek. Die Vorschau schreibt keine Dateien. `--mode street` wählt den alternativen Rivalen-Text der separaten Street-Version. Beide Varianten verwenden für Schritt 6 dieselben Dateinamen. Eine zweite Erzeugung im selben Verzeichnis überschreibt daher die erste.
+Vor der Aufnahme zeigt `python3 scripts/street-coach-voices.py --plan tour race` Dateinamen und Textvorlagen als JSON. Dafür genügt die Python-Standardbibliothek. Die Vorschau schreibt keine Dateien. `--mode street` prüft die Variante für die isolierte Webansicht. Seit V376 nutzen beide Varianten dieselbe Ansage für das Rivalen-Kapitel.
 
 Zur Erzeugung beide Archive in einen temporären Ordner entpacken. Dort `python /Pfad/zu/Runnit/scripts/street-coach-voices.py tour race` aufrufen. Das optionale Werkzeug ersetzt die Audiodateien im Repository und erzeugt die Zeitmarken neu. Für Tutorial und Tipps genügt `tour`. `race` allein erzeugt die beiden Streckenpakete unabhängig vom Tutorial. Einzelne Varianten können zeitlich abweichen. Bei Änderungen des Streckentextes die Zuordnung in `voice.ts` und die Audiodaten gemeinsam prüfen.
 
 ### Abgleich der vorhandenen Aufnahmen
 
-Die 36 deutschen MP3s stimmen byteweise mit dem Erzeugungsstand `480d0198` überein. Die damaligen Textvorlagen weichen an zwei Stellen vom heutigen regulären Tutorial und seinen Tipps ab. Bei Zak und Zoe enthielt Schritt 6 die Verabredung im Crew-Chat. Der Solo-Hinweis begann mit „Du läufst allein. Warte vor dem Start auf guten GPS-Empfang.“ Die kürzere aktuelle Fassung „Warte auf guten GPS-Empfang.“ ist auch für den Ghost mit gespeicherter Spur vorgesehen. Die Dateiprüfung belegt weder eine Neuaufnahme noch die Aussprache.
+V376 verwendet für Solo und den Ghost mit gespeicherter Spur nur den zweiten Satz der vorhandenen Aufnahme. Aus `480d0198` wurden die Originaldateien vor dem GPS-Hinweis in der Sprechpause geschnitten, bei Zak nach 0,914 s und bei Zoe nach 1,154 s. Beide Ausschnitte wurden mit FFmpeg und libmp3lame bei 64 kbit/s exportiert und angehört. Der gesprochene Satz „Warte vor dem Start auf guten GPS-Empfang“ und der kürzere Bildschirmtext meinen dasselbe. Die Angabe „Du läufst allein“ entfällt. Die übrigen 34 deutschen MP3s sind unverändert.
+
+Schritt 6 zeigt jetzt den gesprochenen Hinweis zum Crew-Chat. Die reguläre App ergänzt den Weg über Home oder den Hinweis zur Anmeldung. Die Namenssuche gibt es nur im separaten Street-Verzeichnis. Die reguläre Duellbilanz verwendet für den kurzen Hinweis stattdessen den vorhandenen Vergleich nach Distanz aus `-leaderboard.mp3`. Der Merker bleibt an die besuchte Seite gebunden.
 
 `node --experimental-strip-types --test tests/streetCoachMute.test.mjs` prüft offline die Textvorlagen beider Modi, die von der Audiowiedergabe angefragten Pfade, die MP3-Dateiköpfe und die Zuordnung aller 150 Streckenbausteine.
 

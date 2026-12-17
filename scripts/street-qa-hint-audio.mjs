@@ -96,7 +96,8 @@ async function check(manual,sprintMode){
   if(ghost)assert.deepEqual(await page.evaluate(()=>['ghost','solo'].map(mode=>
     localStorage.getItem('runnit:street:v1:'+JSON.stringify(['qa','tip:/races?mode='+mode])))),['seen',null])
   const line=lines[0]
-  assert.ok(line.duration>3 && line.duration<(switchDistance?3.7:3.3),'Expected the bundled Zoe clip')
+  const expected=switchDistance?2.346:3.1
+  assert.ok(Math.abs(line.duration-expected)<.14,'Expected the bundled Zoe clip')
   assert.notEqual(line.hidden,null)
   // An ended event is also dispatched after stop(). Check the earliest
   // actual interruption or removal against decoded audio time.

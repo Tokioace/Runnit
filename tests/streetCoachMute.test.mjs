@@ -87,7 +87,7 @@ test('both coach versions keep all ten chapters and seven hints on the expected 
       3:'Im Solo-Modus läufst du ohne Gegner. Warte vor dem Start auf guten GPS-Empfang.',
       4:'Miss dich mit einer aufgezeichneten Leistung. Vergleiche nur Läufe über dieselbe Distanz.',
       5:'Finde ein Duell auf der Karte. Sobald beide bereit sind, startet der gemeinsame Countdown.',
-      6:'Vergleiche deine Duelle und finde Gegner auf der Karte.',
+      6:'Verabrede dich im Chat mit deiner Crew zu einem Lauf.',
       7:'Vergleiche Zeiten in deiner Stadt und weltweit. Achte immer auf die gewählte Distanz.',
       8:'Deine Läufe, Einstellungen und dein Profil findest du hier.',
       9:'Gestalte deinen Runner. Speichere dein Outfit, damit es dich auf diesem Gerät begleitet.',
@@ -102,7 +102,7 @@ test('both coach versions keep all ten chapters and seven hints on the expected 
     for (const [key,text] of Object.entries(lines)) {
       const file = coach+'-'+key+'.mp3';
       assert.equal(account[file],text);
-      assert.equal(street[file],key==='6'?'Verabrede dich im Chat mit deiner Crew zu einem Lauf.':text);
+      assert.equal(street[file],text);
       const cancel = narrate(coach,key,assert.fail);
       await settle();
       cancel();

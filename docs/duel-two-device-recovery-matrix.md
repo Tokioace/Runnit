@@ -68,3 +68,17 @@ SQL-Evidenz stammt aus synthetischem PostgreSQL mit Release-Kandidaten (siehe [R
 ## Ergänzung für den nativen Test ab V370
 
 Vor D01 bis D12 die [Buildangaben](ios-native-preview.md#v370--build-auf-dem-iphone-erkennen) auf beiden iPhones getrennt erfassen. Version, Build und vollständigen Commit mit dem für die Abnahme ausgewählten Workflow abgleichen. Nur diese drei Angaben übertragen. Ein Bild des ganzen Kontobereichs kann Namen und E-Mail-Adresse offenlegen. Bei fehlender Kennzeichnung den Paketnachweis über App Store Connect und den zugehörigen Workflow herstellen. Ein erfolgreicher simulierter Durchlauf ist kein physischer Zwei-Geräte-Test.
+
+## V376 · Zielreihenfolge auf zwei Geräten vergleichen
+
+Für D04 und D05 beide Pläne vor dem ersten Lauf anlegen. Eine gemeinsame Versuchsnummer steht für genau ein Duell gleicher Distanz. Erst die installierten Builds und den tatsächlichen Start beider Geräte gegen dieselbe externe Zeitbasis kontrollieren. Die unabhängigen Zielzeiten beider Läufer müssen ab demselben Start gemessen sein. Den sichtbaren Ausgang beider Ergebnisansichten separat protokollieren. Die lokalen Berichte enthalten keine Angaben, aus denen sich ein gemeinsamer Start, die Identität eines Duells oder das Serverurteil nachträglich beweisen ließe.
+
+Nach den [Einzelauswertungen](gps-field-validation.md) beide lokalen Duellpläne über ihre Versuchsnummern verknüpfen. Keine ausgefüllten Pläne in das Repository übernehmen.
+
+```sh
+node scripts/compare-duel-trials.mjs /lokal/A.json /lokal/B.json
+```
+
+Der Vergleich verlangt dieselben Versuchsnummern und Distanzen, die Zeilenreihenfolge ist beliebig. Beide Dateien werden vorab vollständig nach dem bestehenden Berichtsschema validiert. Aktuelle und archivierte Distanzpläne dürfen nicht vermischt werden. Je Distanz gibt die Auswertung nur Summen aus. Sie trennt beidseitig nicht gestartete Versuche, einseitige Versuche, unvollständige Berichte, identische Exporte und fehlende Referenzen. Beim selben Export unter mehreren Versuchsnummern bleiben sämtliche betroffenen Paare von der Zeitwertung ausgenommen. Auch identische Exporte beider Geräte für ein Duell sind mehrdeutig und dürfen keinen Gleichstand belegen. Die übrigen Paare mit GPS-Lücke oder Wiederaufnahme auf mindestens einem Gerät erscheinen gesondert.
+
+Bei den vergleichbaren Paaren sind gleiche und vertauschte Reihenfolge, beidseitiger Gleichstand und Gleichstand nur in der App oder nur bei der Referenz getrennt gezählt. Der Abstandsfehler ist der Betrag der Differenz zwischen den beiden vorzeichenbehafteten Zeitabständen A minus B. Beispiel mit vertauschter Reihenfolge. Die App sieht A um 3 ms hinten, die Referenz sieht A um 1 ms vorn. Das ergibt 4 ms Fehler. Fehlende Vergleiche liefern `null` für die Fehlermaße. Die Messunsicherheit der Referenz bleibt gesondert zu beurteilen. Auch vollständig ausgefüllte Pläne setzen keine Freigabe.

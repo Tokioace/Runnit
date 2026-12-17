@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { compareDuelTrials } from '../scripts/compare-duel-trials.mjs';
 import { summarizeFieldTrials, createFieldTrialPlan } from '../scripts/summarize-gps-field-trials.mjs';
 import {readFileSync} from 'node:fs';
 import {createExperimentalRunReport,compareWithReferenceSeconds,gpsFieldObservationMs} from '../src/lib/gpsField.ts';
@@ -811,4 +812,69 @@ test('step comparisons respect the capture limits without dropping independent G
   assert.equal(g.compared,4);
   assert.equal(g.performance.speedInterval.compared,4);
  }
+});
+
+test('two-device timing pairs match by slot and separate gaps, reversals and ties',()=>{
+ const a=createFieldTrialPlan('duel'),b=createFieldTrialPlan('duel');
+ function pair(i,x,y,r,s,extra={}){
+  attach(a[i],{...duelReport(50,x),acceptedSamples:12+2*i}); a[i].referenceSeconds=r;
+  attach(b[i],{...duelReport(50,y),acceptedSamples:13+2*i,...extra}); b[i].referenceSeconds=s;
+ }
+ pair(0,8.12,8.123,8.120,8.121);
+ pair(1,8.123,8.12,8.120,8.121);
+ pair(2,8,8,8,8);
+ pair(3,8,8,8,8.001);
+ pair(4,8.001,8,8,8);
+ pair(5,8,9,10,9,{recoveryEpisodes:1});
+ pair(6,9,10,9,10,{gpsObservationGapCount:1,gpsLongestObservationGapMs:4100});
+ pair(7,8,9,null,9);
+ a[8].outcome='failed-no-export';
+ a[9].outcome='failed-invalid-export'; b[9].outcome='failed-no-export';
+ const report=compareDuelTrials(a,b.reverse());
+ assert.equal(report.acceptance,'not-assessed');
+ const [group,empty]=report.distances;
+ assert.deepEqual(group.continuous,{compared:5,sameOrder:1,reversed:1,bothTied:1,deviceTieOnly:1,referenceTieOnly:1,
+  meanAbsoluteGapErrorMs:1.6,maxAbsoluteGapErrorMs:4});
+ assert.equal(group.gapOrRecovery.compared,2);
+ assert.equal(group.gapOrRecovery.reversed,1);
+ assert.equal(group.gapOrRecovery.maxAbsoluteGapErrorMs,2000);
+ assert.deepEqual([group.missingReference,group.oneSideOnly,group.incompleteReports],[1,1,1]);
+ assert.equal(empty.notRun,10);
+ assert.equal(empty.continuous.meanAbsoluteGapErrorMs,null);
+ assert.deepEqual(report,compareDuelTrials(b,a));
+ assert.doesNotMatch(JSON.stringify(report),/T01|durationSeconds|acceptedSamples|referenceSeconds|8\.123/);
+});
+
+test('two-device diagnostics reject mismatched or invalid plans and never score a duplicate export',()=>{
+ const a=createFieldTrialPlan('duel');
+ attach(a[0],duelReport(50,9)); a[0].referenceSeconds=9;
+ const b=structuredClone(a);
+ assert.equal(compareDuelTrials(a,b).distances[0].identicalReports,1);
+ assert.equal(compareDuelTrials(a,b).distances[0].continuous.compared,0);
+ b[0].report.privateData='must never be included';
+ assert.throws(()=>compareDuelTrials(a,b));
+ assert.throws(()=>compareDuelTrials(b,a));
+ const wrong=createFieldTrialPlan('duel');
+ ;[wrong[0].id,wrong[10].id]=[wrong[10].id,wrong[0].id];
+ assert.throws(()=>compareDuelTrials(a,wrong),/Incompatible slots/);
+ assert.throws(()=>compareDuelTrials(a,createFieldTrialPlan('duel',[11,10,10])),/Incompatible plans/);
+ for(const slot of wrong)if(slot.distanceMeters===60)slot.distanceMeters=75;
+ assert.throws(()=>compareDuelTrials(a,wrong),/Incompatible plans/);
+});
+
+test('copying a duel to another slot cannot inflate the number of timing comparisons',()=>{
+ const a=createFieldTrialPlan('duel'),b=createFieldTrialPlan('duel');
+ for(const i of [0,1]){
+  attach(a[i],duelReport(50,9)); a[i].referenceSeconds=11;
+  attach(b[i],duelReport(50,10)); b[i].referenceSeconds=10;
+ }
+ const result=compareDuelTrials(a,b).distances[0];
+ assert.equal(result.identicalReports,2);
+ assert.equal(result.continuous.compared,0);
+ b[1].report.acceptedSamples++;
+ assert.equal(compareDuelTrials(a,b).distances[0].identicalReports,2);
+ a[1].report.acceptedSamples++;
+ assert.equal(compareDuelTrials(a,b).distances[0].continuous.reversed,2);
+ b[0].report=structuredClone(a[1].report);
+ assert.equal(compareDuelTrials(a,b).distances[0].identicalReports,2);
 });

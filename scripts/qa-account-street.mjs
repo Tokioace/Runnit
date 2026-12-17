@@ -1194,8 +1194,11 @@ try {
   await page.locator('.rx-pad').click()
   await page.getByText('Fehlstart',{exact:true}).waitFor()
   await capture('reaction')
+  await page.evaluate(id=>localStorage.removeItem('runnit:street:v1:'+JSON.stringify([id,'tip:/rivals'])),owner.user.id)
   await page.goto(origin+'/rivals')
   await page.getByRole('heading',{name:/Rivals/i}).first().waitFor()
+  const rivalTip=page.locator('.run-tip')
+  await rivalTip.filter({hasText:'Vergleiche Zeiten über dieselbe Distanz.'}).waitFor()
   await capture('rivals')
   // Only a rounded search point may leave the picker. Consent to load the
   // map and inspection on site are separate from creating the local draft.
@@ -1256,8 +1259,11 @@ try {
     const start=AudioBufferSourceNode.prototype.start
     AudioBufferSourceNode.prototype.start=function(...args){
       const result=start.apply(this,args)
-      if(this.buffer?.duration>1 && !args.length)
-        window.tutorialStarts.push(document.querySelector('.sr-race-hero')?.dataset.mode ?? 'welcome')
+      if(this.buffer?.duration>1 && !args.length){
+        const chapter=location.pathname==='/rivals'&&document.querySelector('.account-rivals')&&
+          document.querySelector('dialog.run-coach[open] h2')?.textContent==='Rivalen'
+        window.tutorialStarts.push(chapter?'rivals':document.querySelector('.sr-race-hero')?.dataset.mode ?? 'welcome')
+      }
       return result
     }
   })
@@ -1283,8 +1289,32 @@ try {
   await tour.waitForFunction(()=>window.tutorialStarts.length>=2)
   assert.deepEqual(await tour.evaluate(()=>window.tutorialStarts),['welcome','ghost'])
   assert.deepEqual(chapters,['0','4'])
+  await tap('Weiter')
+  await tour.waitForFunction(()=>window.tutorialStarts[2]==='live')
+  await tap('Weiter')
+  await lesson.getByRole('heading',{name:'Rivalen',exact:true}).waitFor()
+  await tour.waitForFunction(()=>window.tutorialStarts.length===4)
+  assert.deepEqual(chapters,['0','4','5','6'])
+  assert.deepEqual(await tour.evaluate(()=>window.tutorialStarts),['welcome','ghost','live','rivals'])
+  assert.match(await lesson.innerText(),/Verabrede dich im Chat mit deiner Crew zu einem Lauf\./)
+  await captureGhost(tour,'coach-rivals')
+  const cues=await tour.evaluate(async()=>{
+    const ctx=new OfflineAudioContext(1,1,24000)
+    return Promise.all(['Zak','Zoe'].map(async name=>{
+      const response=await fetch('/street/voice/'+name+'-solo.mp3')
+      return (await ctx.decodeAudioData(await response.arrayBuffer())).duration
+    }))
+  })
+  assert.ok(cues.every((duration,i)=>Math.abs(duration-[2.38,2.346][i])<.1))
   await tap('Tutorial überspringen')
   await lesson.waitFor({state:'hidden'})
+  await tour.evaluate(id=>localStorage.removeItem('runnit:street:v1:'+JSON.stringify([id,'tip:/rivals'])),owner.user.id)
+  const [hintRequest]=await Promise.all([
+    tour.waitForRequest(req=>/\/street\/voice\/(Zak|Zoe)-(leaderboard|rivals)\.mp3$/.test(new URL(req.url()).pathname)),
+    tour.reload()
+  ])
+  assert.match(new URL(hintRequest.url()).pathname,/-leaderboard\.mp3$/)
+  await tour.locator('.run-tip').filter({hasText:'Vergleiche Zeiten über dieselbe Distanz.'}).waitFor()
   const menu=await context.newPage()
   menu.setDefaultTimeout(7500)
   menu.on('pageerror',err=>errors.push(err.message))
