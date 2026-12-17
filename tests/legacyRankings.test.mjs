@@ -39,7 +39,8 @@ test('951 keeps 60 m selected without mounting the standings loader or offering 
     const html=render(query,member)
     assert.match(html,/aria-pressed="true">60 m</)
     for(const meters of [50,100])assert.ok(html.includes('aria-pressed="false">'+meters+' m<'))
-    assert.match(html,/Nur Solo und Ghost.*50 m oder 100 m/)
+    assert.match(html,/role="status" aria-atomic="true".*Nur Solo und Ghost.*Der Server wertet 60\s+m noch nicht\..*Für 1v1 und Rangliste wähle 50\s+m oder 100\s+m\./)
+    for(const meters of [50,100])assert.ok(html.includes('aria-label="1v1 · '+meters+' Meter – Duellkarte öffnen"'))
     for(const mode of ['solo','ghost'])assert.ok(html.includes('/races?mode='+mode+'&amp;distance=60'))
     assert.match(html,/privacy=ranking&amp;distance=60/)
     assert.deepEqual([...html.matchAll(/href="(\/map\?[^"]*)"/g)].map(hit=>hit[1]),['/map?distance=50','/map?distance=100'])
@@ -47,7 +48,7 @@ test('951 keeps 60 m selected without mounting the standings loader or offering 
   }
   for(const props of [{},{...member,sessionSignal:AbortSignal.abort()}]){
     const html=render('?distance=60',props)
-    assert.match(html,/Anmelden.*Nur Solo und Ghost/)
+    assert.match(html,/Anmelden.*Nur Solo und Ghost.*Der Server wertet 60\s+m noch nicht\./)
     for(const mode of ['solo','ghost'])assert.ok(html.includes('/races?mode='+mode+'&amp;distance=60'))
     assert.doesNotMatch(html,/Freigaben|private-runner|\/map\?|view=records|Ranglistenergebnisse/)
   }
@@ -56,6 +57,6 @@ test('951 keeps 60 m selected without mounting the standings loader or offering 
     const html=render('?distance='+meters,member)
     for(const text of ['Rangliste wird geladen','/map?distance='+meters,'view=records&amp;distance='+meters])
       assert.ok(html.includes(text),text)
-    assert.doesNotMatch(html,/Nur Solo und Ghost|\/races\?mode=/)
+    assert.doesNotMatch(html,/Nur Solo und Ghost|Der Server wertet|\/races\?mode=/)
   }
 })

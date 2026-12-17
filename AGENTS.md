@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V395
+Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V396
 
 ## Jetzt einsteigen
 
@@ -18,6 +18,7 @@ Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritt
 
 - Vorrang seit 17.12. hat die externe Beta. Die Überarbeitung der Hände ist beendet. Creator und Replay parallel zur Integration weiterentwickeln. Die bisherige interne TestFlight-Diagnose ist keine externe Freigabe.
 - Eine eigene Art Direction prüft den vollständigen Ablauf mit der Referenzmatrix und realen Renderings, schlägt konkrete Verbesserungen vor und setzt die ausgewählten Entwürfe um. Regelmäßig die Übersicht aktualisieren und kleine Bildschirme, Fehlerzustände und Zwischenansichten einschließen.
+- V396 [Zielzeiten und Rückwechsel](docs/street-qa.md#v396). Die App bindet den Versand an die geprüfte Anmeldung. Nur offene 60-m-Zeiten haben einen eigenen v2-Schlüssel. 951 räumt v1-60 beim Start ab. Mischbetrieb mit 50/100 und abgeschirmte 60 m im isolierten Restore prüfen. Der reale 951-Server bleibt für 60-m-Duelle und Wertungen gesperrt.
 - V395 [60 m und Elo](docs/fresh-database-rehearsal.md#v395--global-and-regional-elo-for-the-60-m-transition). Zum alten Stand gehören zwei eigene Elo-Filter. Eingang ab jetzt 18, Übergang 16 Prüfwerte. [Wiederaufnahme](docs/street-qa.md#v395--wiederaufnahme-des-60-m-duells) mit abgeschalteter Farbmessung nach der Trikotprobe kontrollieren.
 - V394 [Widerruf bei ausbleibender Antwort](docs/duel-replay.md#v394--widerruf-bei-ausbleibender-antwort) und [Abstand auf kleinen Bildschirmen](docs/street-qa.md#v394--vorsprung-im-vollbild). Bei fehlender Kennung kann der Status trotz aktiver Freigabe geschlossen erscheinen. Den Widerruf nie allein aus einem Lesezugriff ableiten. Nach ungeklärtem Versand in derselben Sitzung keinen zweiten Upload anbieten.
 - V393 [Fehlender Replay-Dienst](docs/duel-replay.md#v393--fehlende-schnittstelle-bei-der-freigabe) und [60-m-Geräteprüfung](docs/duel-two-device-recovery-matrix.md#60-m-im-1v1-auf-zwei-iphones). V392 prüft den SQL-Weg auf einem isolierten PostGIS-System und liest die Testverläufe mit beiden Versionen. Das echte Projekt ist weiterhin vor dem Upgrade. Ein fehlender Statusdienst darf nie als bestätigter Widerruf gelten.

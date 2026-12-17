@@ -137,7 +137,8 @@ export async function verifyUpgrade951(storage:ReturnType<typeof createNativeAut
    for(const id of account?[other,account.id]:[other]){
      if(readActiveDuelId(id)!==null||readPendingDuelId(id)!==null||
         local.getItem('runnit:active-duel:v1:'+id)!==null||
-        local.getItem('runnit:pending-finish:v1:'+id)!==null)throw failed();
+        local.getItem('runnit:pending-finish:v1:'+id)!==null||
+        local.getItem('runnit:pending-finish:v2:'+id)!==null)throw failed();
    }
    const raw=JSON.parse(local.getItem('runnit:pending-finish:v1:'+owner)??'null');
    const finish=parsePendingFinish(raw,owner,vault.duelId);

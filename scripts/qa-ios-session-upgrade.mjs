@@ -42,6 +42,56 @@ async function serve(root,route,onFailure){
     .replaceAll('`capacitor://localhost/native-sensors`','`http://localhost/native-sensors`')
   return route.fulfill({contentType:'text/javascript',body})
 }
+// A distinct account from the 951 archive and simulator login. Model an
+// older 60 m candidate's v1 receipt alongside 951's actual 75 m receipt.
+// Neither the upgraded key nor its contents are supplied by this test.
+const runner='00000000-0000-4000-8000-000000000954'
+const race='20000000-0000-4000-8000-000000000954'
+const previousKey='runnit:pending-finish:v1:'+runner
+const currentKey='runnit:pending-finish:v2:'+runner
+const activeKey='runnit:active-duel:v1:'+runner
+const archiveKey='runnit:pending-finish:v1:00000000-0000-4000-8000-000000000951'
+const control='runnit:pending-finish:v1:00000000-0000-4000-8000-000000000955'
+const pending=JSON.stringify({userId:runner,duelId:race,startedAt:Date.now()-30000,timeMs:9001,targetDistanceM:60})
+let archive
+const stored=(page,...keys)=>page.evaluate(keys=>keys.map(k=>localStorage.getItem(k)),keys)
+async function assertReceipts(page){
+  assert.deepEqual(await stored(page,archiveKey,activeKey,previousKey,currentKey,control),
+    [archive,race,null,pending,null])
+}
+async function rollback951(ctx){
+  // Run the original bootstrap and its local storage sweep without
+  // rerunning the simulator's first-install login/seed bridge.
+  const page=await ctx.newPage()
+  let errors=0,restored=false
+  page.on('pageerror',()=>errors++)
+  await page.exposeFunction('qaRollbackVault',(plugin,method,options)=>{
+    if(plugin==='RunnitSessionVault'&&method==='readSession'&&
+       [key,key+'-code-verifier',key+'-user'].includes(options.key)){
+      if(options.key===key)restored=true
+      return {value:vault.get(options.key)??null}
+    }
+    errors++
+    throw Error('Rollback must use only the existing session')
+  })
+  await page.addInitScript(()=>{
+    window.Capacitor={nativePromise:window.qaRollbackVault,isNativePlatform:()=>true,getPlatform:()=>'ios',
+      isPluginAvailable:name=>name==='RunnitSessionVault'}
+  })
+  await page.routeWebSocket('**/*',s=>{errors++;s.close()})
+  await page.route('**/*',route=>serve(resolve(before),route,()=>{errors++}))
+  try{
+    await page.goto(origin+'/')
+    await page.locator('nav [aria-label="Angemeldet"]').first().waitFor({timeout:8000})
+    // The disposable 60 m control must disappear without a v2 copy.
+    // A candidate boot instead of the 951 sweep would migrate it.
+    await assertReceipts(page)
+    assert.deepEqual(await stored(page,control.replace(':v1:',':v2:'),key),[null,null])
+    assert.equal(errors,0)
+    assert.ok(restored&&vault.get(key)===original)
+  }finally{await page.close()}
+}
+
 const browser=await chromium.launch({executablePath:process.env.STREET_QA_BROWSER||undefined})
 try{
   const ctx=await browser.newContext({viewport:{width:402,height:874},serviceWorkers:'block',reducedMotion:'no-preference'})
@@ -499,7 +549,28 @@ try{
       await page.screenshot({path:resolve(out,phase+'-failure.png')}).catch(()=>{})
       throw error
     }finally{clearTimeout(timer)}
+    if(phase==='951'){
+      const [saved,...empty]=await stored(page,archiveKey,activeKey,previousKey,currentKey,control)
+      archive=saved
+      assert.equal(JSON.parse(archive).targetDistanceM,75)
+      assert.deepEqual(empty,[null,null,null,null])
+      await page.evaluate(([a,r,k,p])=>{
+        localStorage.setItem(a,r)
+        localStorage.setItem(k,p)
+      },[activeKey,race,previousKey,pending])
+      assert.deepEqual(await stored(page,previousKey,currentKey),[pending,null])
+    }else{
+      await assertReceipts(page)
+      if(phase==='upgrade'){
+        const legacyControl=JSON.stringify({...JSON.parse(pending),userId:control.split(':').at(-1),
+          duelId:'20000000-0000-4000-8000-000000000955'})
+        await page.evaluate(([k,p])=>localStorage.setItem(k,p),[control,legacyControl])
+        assert.deepEqual(await stored(page,control),[legacyControl])
+      }
+      if(phase==='verify')console.log('951 → candidate → 951 → candidate: 75 m and 60 m recovery records preserved')
+    }
     await page.close()
+    if(phase==='upgrade')await rollback951(ctx)
   }
   assert.deepEqual([...vault.keys()],[proof])
   await checkRelogin({ctx,root:resolve(regular),out,vault,pausedVault,key,proof,original,ghostKey,savedGhost,origin,serve})

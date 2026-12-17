@@ -1542,14 +1542,26 @@ async function exerciseDuels(browser,root,output) {
               assert.equal(await finish.locator('.st-result').count(),0)
               if(interrupt)assert.equal(await finish.locator('.account-replay').count(),0)
               await capture('waiting')
+              // The synthetic GPS run must have reached the actual pending
+              // store. A 951 restart would prune a 60 m record in v1.
+              const readLocal=()=>page.evaluate(id=>[
+                localStorage.getItem('runnit:active-duel:v1:'+id),
+                localStorage.getItem('runnit:pending-finish:v1:'+id),
+                localStorage.getItem('runnit:pending-finish:v2:'+id)
+              ],actor)
+              const before=await readLocal()
+              assert.equal(before[0],duel.id)
+              assert.equal(before[paired60?1:2],null)
+              const raw=before[paired60?2:1]
+              assert.ok(raw && !raw.includes(token) && !/"(?:latitude|longitude|coords|trace|points|access_token|refresh_token)"\s*:/i.test(raw),
+                'Pending finish must contain only the measurement summary')
+              const pending=JSON.parse(raw)
+              assert.equal(pending.userId,actor)
+              assert.equal(pending.duelId,duel.id)
+              assert.equal(pending.targetDistanceM,distance)
+              assert.equal(pending.timeMs,results.get(actor).time_ms)
+              assert.equal(pending.startedAt,Date.parse(duel.start_at))
               if(hiddenStatus){
-                const readLocal=()=>page.evaluate(id=>[
-                  localStorage.getItem('runnit:active-duel:v1:'+id),
-                  localStorage.getItem('runnit:pending-finish:v1:'+id)
-                ],actor)
-                const before=await readLocal()
-                assert.equal(before[0],duel.id)
-                assert.equal(JSON.parse(before[1]).timeMs,results.get(actor).time_ms)
                 hideDuel=true
                 await page.evaluate(()=>window.dispatchEvent(new Event('online')))
                 const minimize=finish.getByRole('button',{name:/Zur Karte .*weiter prüfen/i})
@@ -1723,8 +1735,9 @@ async function exerciseDuels(browser,root,output) {
             await finish.waitFor({state:'hidden'})
             if(paired)assert.deepEqual(await page.evaluate(id=>[
               localStorage.getItem('runnit:active-duel:v1:'+id),
-              localStorage.getItem('runnit:pending-finish:v1:'+id)
-            ],actor),[null,null])
+              localStorage.getItem('runnit:pending-finish:v1:'+id),
+              localStorage.getItem('runnit:pending-finish:v2:'+id)
+            ],actor),[null,null,null])
             if(accepted){
               const planner=page.locator('.account-plans')
               await planner.locator('form').waitFor()

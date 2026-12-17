@@ -1,10 +1,18 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V395 · Elo und regionale Wertungen für 60 m · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V396 · Sichere Zielzeiten und Mischbetrieb · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V395
+## Aktueller Prüfstand V396
+
+[Zielzeiten und Rückwechsel](street-qa.md#v396) sowie [gemischte Clients](fresh-database-rehearsal.md#v396). Wechselt das Konto zwischen Sitzungsprüfung und der internen Abfrage des SDK, darf der zweite Teilnehmer keine fremde Zeit erhalten. Die Rangliste erklärt bei altem Server die Einschränkung für 60 m. Solo und Ghost bleiben verfügbar.
+
+Lokal bestanden TypeScript, beide Webbuilds, 2.591 Testfälle in 408 Dateien, 46 Python-Tests, 67 iOS-Projektprüfungen und 10 paketierte API-Tests. Die neue SQL- und Browserprobe läuft separat auf GitHub.
+
+[V395](https://github.com/Tokioace/Runnit/commit/729c35e2ed3317727ff76e9874feed2910b898b2) bestand alle sechs ausgeführten GitHub-Workflows einschließlich [SQL](https://github.com/Tokioace/Runnit/actions/runs/50144068259/job/154623851568), [Chromium](https://github.com/Tokioace/Runnit/actions/runs/50144068239/job/154623851319) und [unsignierter iOS-Vorbereitung 1.1 (1177)](https://github.com/Tokioace/Runnit/actions/runs/50144068468/job/154623852243). Die echte Datenbank entspricht weiter dem alten Eingangsstand. Geschützter Merge, Geräteprüfung und TestFlight bleiben offen.
+
+### V395
 
 [Globale und regionale Elo-Wertung](fresh-database-rehearsal.md#v395--global-and-regional-elo-for-the-60-m-transition). Die archivierten Elo-Funktionen enthalten zwei weitere Distanzfilter. Auf RUNNIT-BETA stimmten am 17. Dezember um 19:54 UTC alle 18 Merkmale der erweiterten Eingangsprüfung mit dem alten Kontenstand überein. Das Upgrade wurde dort nicht ausgeführt. Deshalb bleiben 60-m-Duelle und Ranglisten auf dem bisherigen Dienst gesperrt. Lokal 2.581 Tests in 406 Dateien, TypeScript, beide Builds, 67 iOS-Projektprüfungen, 46 Python-Tests und zehn paketierte API-Tests bestanden.
 

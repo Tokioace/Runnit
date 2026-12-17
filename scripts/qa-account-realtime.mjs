@@ -321,7 +321,9 @@ try{
     phase='another-tab'
     duel.id=id(8)
     const pending={userId:viewer,duelId:duel.id,startedAt:Date.now()-15000,timeMs:8214,targetDistanceM:60}
-    const key='runnit:pending-finish:v1:'+viewer
+    const key='runnit:pending-finish:v2:'+viewer
+    const legacy=()=>page.evaluate(id=>localStorage.getItem('runnit:pending-finish:v1:'+id),viewer)
+    assert.equal(await legacy(),null)
     await page.evaluate(({key,pending})=>localStorage.setItem(key,JSON.stringify(pending)),{key,pending})
     const completed={...duel,status:'completed',start_at:new Date(pending.startedAt).toISOString(),
       host_ready:true,challenger_ready:true}
@@ -486,6 +488,7 @@ try{
     await neutralNotice.waitFor()
     assert.doesNotMatch(await neutralNotice.innerText(),/Gegner/i)
     assert.equal(await receipt(),null)
+    assert.equal(await legacy(),null)
     assert.equal(await active(),null)
     assert.equal(abortWrites,1)
     assert.deepEqual(errors,[])

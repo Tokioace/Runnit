@@ -261,6 +261,28 @@ test('a duel discovered during verification stops arrival but still allows recov
   assert.equal(f.storage.get(key),id(10));
 });
 
+test('a 60 m finish saved during identity verification still blocks arrival after a fresh probe',async t=>{
+  const f=await setup(t);
+  const key='runnit:pending-finish:v2:'+owner;
+  const pending=JSON.stringify({userId:owner,duelId:id(10),startedAt:now-20000,timeMs:8200,targetDistanceM:60});
+  await f.run();
+  const verify=f.client.auth.getUser;
+  f.client.auth.getUser=async token=>{
+    f.storage.set(key,pending);
+    return verify(token);
+  };
+  await assert.rejects(f.run(arrive));
+  f.client.auth.getUser=verify;
+  await f.run();
+  await assert.rejects(f.run(arrive));
+  assert.equal(f.storage.get(key),pending);
+  assert.deepEqual(f.actions(),['probe','probe']);
+  f.storage.delete(key);
+  f.answer=reply(waiting);
+  await f.run(arrive);
+  assert.deepEqual(f.actions(),['probe','probe','arrive']);
+});
+
 test('a pending finish, unavailable storage or a time outside the open ±1h window prevents arrival',async t=>{
   const f=await setup(t);
   await f.run();

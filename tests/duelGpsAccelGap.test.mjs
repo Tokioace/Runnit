@@ -155,7 +155,7 @@ test('Ghost save and duel RPC use the same unrounded acceleration storage bounda
   // A legacy recovered pending result may still carry an out-of-range value.
   let sent;
   const client={rpc:(name,args)=>({abortSignal:async signal=>{assert.ok(signal instanceof AbortSignal);sent=args;return {data:null,error:null};}})};
-  await submitDuelResult(client,'d',6000,{...metrics,maxAccelMps2:observedGpsAcceleration(sprint)??undefined});
+  await submitDuelResult(client,'d',6000,{...metrics,maxAccelMps2:observedGpsAcceleration(sprint)??undefined},{signal:new AbortController().signal,preview:true});
   assert.equal(sent.p_max_accel_mps2,expected);
   assert.equal(sent.p_time_ms,6000);
   const g={...ghost,created_at:at,target_distance_m:50,run_state:'finished',elapsed_ms:6000,max_speed_mps:8};

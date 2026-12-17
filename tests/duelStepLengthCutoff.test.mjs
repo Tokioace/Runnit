@@ -75,7 +75,7 @@ test('RPC applies the same evidence rule to recovered older pending results',asy
     metricsJson:{motionEvidence:evidence,motionSamples:samples}}};
   const recovered=parsePendingFinish(legacy,userId,duelId,now);
   assert.ok(recovered);
-  await submitDuelResult(client,duelId,recovered.timeMs,recovered.metrics);
+  await submitDuelResult(client,duelId,recovered.timeMs,recovered.metrics,{signal:new AbortController().signal,preview:true});
   const {name,args}=calls.at(-1);
   assert.equal(name,'submit_duel_result');
   assert.equal(args.p_steps_count,expectedCount);
@@ -95,7 +95,7 @@ test('malformed optional steps cannot poison live or recovered integer RPC argum
  const supabase={rpc:(name,args)=>({abortSignal:async()=>{calls.push(args);return {data:null,error:null};}})};
  for(const count of [NaN,Infinity,-1,1.5,10001,2147483648,'25',null,undefined]){
   assert.deepEqual(duelObservedStepMetrics(count,2,{}),{stepsCount:undefined,stepLengthAvgM:undefined});
-  await submitDuelResult(supabase,'duel',6000,{stepsCount:count,stepLengthAvgM:2,maxSpeedMps:8});
+  await submitDuelResult(supabase,'duel',6000,{stepsCount:count,stepLengthAvgM:2,maxSpeedMps:8},{signal:new AbortController().signal,preview:true});
   assert.equal(calls.at(-1).p_time_ms,6000);
   assert.equal(calls.at(-1).p_steps_count,null);
   assert.equal(calls.at(-1).p_step_length_m_avg,null);
@@ -124,7 +124,7 @@ test('contradictory allowlisted motion aggregates retain partial counts but neve
    const pending=parsePendingFinish({userId,duelId,startedAt:now-10000,timeMs:9000,targetDistanceM:target,metrics:{stepsCount:25,stepLengthAvgM:2,maxSpeedMps:8,metricsJson:evidence}},userId,duelId,now);
    assert.equal(pending.metrics.stepLengthAvgM,undefined);
    assert.equal(pending.metrics.stepsCount,25);
-   await submitDuelResult(client,duelId,9000,{stepsCount:25,stepLengthAvgM:2,maxSpeedMps:8,metricsJson:evidence});
+   await submitDuelResult(client,duelId,9000,{stepsCount:25,stepLengthAvgM:2,maxSpeedMps:8,metricsJson:evidence},{signal:new AbortController().signal,preview:true});
    assert.equal(calls.at(-1).p_step_length_m_avg,null);
    assert.equal(calls.at(-1).p_steps_count,25);
    assert.equal(calls.at(-1).p_time_ms,9000);

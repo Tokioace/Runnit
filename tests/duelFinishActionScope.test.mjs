@@ -1,7 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {createAuthSessionLifetime} from '../src/lib/authSessionLifetime.ts';
+import {duelWriteAccess} from '../src/lib/duelWriteAccess.ts';
+const claims={sub:'runner',session_id:'40000000-0000-4000-8000-000000000071'};
+const token='test.'+Buffer.from(JSON.stringify(claims)).toString('base64url')+'.fixture';
+const sessionData={user:{id:'runner'},access_token:token,expires_at:Math.floor(Date.now()/1000)+600};
+const authUser={sessionSignal:createAuthSessionLifetime().update(sessionData)};
 const source=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8');
+
+const block=source.slice(source.indexOf('const sendFinishedTime ='),source.indexOf('const retryFinishedTime =')).replace('(payload: PendingFinish)','(payload)').replace('true as const','true');
+const setup=new Function('street','authUser','duelWriteAccess','finishAccountRef','latestFinishPayloadRef','activeDuelIdRef','endedDuelIdsRef','completedDuelIdsRef','finishSubmittingRef','duelWriteGate','setFinishSubmissionError','supabase','submitDuelResult','requestMatchRecoveryRef','withRequestDeadline',block+'return sendFinishedTime;').bind(null,false,authUser,duelWriteAccess);
 
 test('finish retry is bound to the visible duel, not the most recent arbitrary payload',()=>{
  const retry=source.slice(source.indexOf('const retryFinishedTime ='),source.indexOf('const confirmAbortMatchedDuel ='));
@@ -13,7 +22,7 @@ test('finish writes require the current account, active duel and nonterminal pay
  const send=source.slice(source.indexOf('const sendFinishedTime ='),source.indexOf('const retryFinishedTime ='));
  assert.match(send,/const stillCurrent = \(\) => finishAccountRef.current === payload.userId &&\s*latestFinishPayloadRef.current === payload &&\s*activeDuelIdRef.current === payload.duelId &&\s*!endedDuelIdsRef.current.has\(payload.duelId\) &&\s*!completedDuelIdsRef.current.has\(payload.duelId\);/);
  assert.match(send,/if \(finishSubmittingRef.current\?\.duelId === payload.duelId \|\| !stillCurrent\(\)\) return;\s*const releaseWrite/);
- assert.match(send,/await withRequestDeadline\(\(\) => supabase.auth.getSession\(\)\);\s*if \(!stillCurrent\(\)\) return;/);
+ assert.match(send,/await withRequestDeadline\(\(\) => supabase.auth.getSession\(\), undefined, login\);\s*if \(!stillCurrent\(\) \|\| login\?\.aborted\) return;/);
  assert.match(send,/await submitDuelResult\([^;]*\);\s*if \(!stillCurrent\(\)\) return;/);
  assert.match(send,/if \(stillCurrent\(\)\) setFinishSubmissionError/);
 });
@@ -35,14 +44,12 @@ test('finish submission requests immediate read-only recovery only after attempt
 
 test('retired duel write cannot suppress a new finish or release its gate',async()=>{
  const {createDuelWriteGate}=await import('../src/lib/duelWriteGate.ts');
- const block=source.slice(source.indexOf('const sendFinishedTime ='),source.indexOf('const retryFinishedTime =')).replace('(payload: PendingFinish)','(payload)');
- const setup=new Function('finishAccountRef','latestFinishPayloadRef','activeDuelIdRef','endedDuelIdsRef','completedDuelIdsRef','finishSubmittingRef','duelWriteGate','setFinishSubmissionError','supabase','submitDuelResult','requestMatchRecoveryRef','withRequestDeadline',block+'return sendFinishedTime;');
  for(const target of [50,60,100]) for(const failure of [false,true]) for(const retirement of ['completed','abandoned']){
   const old={userId:'runner',duelId:'old',timeMs:8000,targetDistanceM:target};
   const next={...old,duelId:'next'};
   const latest={current:old},active={current:old.duelId},ended={current:new Set()},completed={current:new Set()},submitting={current:null};
   const gate=createDuelWriteGate(),pending=[],errors=[],recoveries=[];
-  const supabase={auth:{getSession:async()=>({data:{session:{user:{id:'runner'}}},error:null})}};
+  const supabase={auth:{getSession:async()=>({data:{session:sessionData},error:null})}};
   const send=setup({current:'runner'},latest,active,ended,completed,submitting,{current:gate},v=>errors.push(v),supabase,
    (_client,id)=>new Promise((resolve,reject)=>pending.push({id,resolve,reject})),{current:()=>recoveries.push(active.current)},fn=>fn());
   const first=send(old);await Promise.resolve();
@@ -76,18 +83,18 @@ test('timed-out finish preserves the exact payload, requests recovery and permit
  const {duelObservedStepMetrics}=await import('../src/lib/duelMotionEvidence.ts');
  const {gpsAccelerationForStorage}=await import('../src/lib/sprintGps.ts');
  const db=readFileSync(new URL('../src/db/submitDuelResult.ts',import.meta.url),'utf8');
- const js=db.slice(db.indexOf('export async function')).replace(/export async function submitDuelResult\([\s\S]*?\n\) \{/,'async function submitDuelResult(supabase, duelId, timeMs, metrics) {');
+ const js=db.slice(db.indexOf('export async function')).replace(/export async function submitDuelResult\([\s\S]*?\n\) \{/,'async function submitDuelResult(supabase, duelId, timeMs, metrics, access) {');
  const submit=new Function('withRequestDeadline','duelObservedStepMetrics','gpsAccelerationForStorage',js+'return submitDuelResult;')(fn=>withRequestDeadline(fn,25),duelObservedStepMetrics,gpsAccelerationForStorage);
- const block=source.slice(source.indexOf('const sendFinishedTime ='),source.indexOf('const retryFinishedTime =')).replace('(payload: PendingFinish)','(payload)');
- const setup=new Function('finishAccountRef','latestFinishPayloadRef','activeDuelIdRef','endedDuelIdsRef','completedDuelIdsRef','finishSubmittingRef','duelWriteGate','setFinishSubmissionError','supabase','submitDuelResult','requestMatchRecoveryRef','withRequestDeadline',block+'return sendFinishedTime;');
  for(const target of [50,60,100])for(const retire of [false,true]){
   const metrics={stepsCount:25,stepLengthAvgM:target/25,maxSpeedMps:9.125,maxAccelMps2:4.125,distanceM:target+1,metricsJson:{motionSamples:100,motionEvidence:'uncertain'}};
   const payload={userId:'runner',duelId:'race',timeMs:8000,startedAt:1700000000000,targetDistanceM:target,metrics};
   const latest={current:payload},active={current:'race'},ended={current:new Set()},completed={current:new Set()},submitting={current:null};
   const gate=createDuelWriteGate(),errors=[],recoveries=[],calls=[];
   let release,signal;
-  const supabase={auth:{getSession:async()=>({data:{session:{user:{id:'runner'}}},error:null})},
-   rpc:(name,args)=>({abortSignal:s=>{
+  const supabase={auth:{getSession:async()=>({data:{session:sessionData},error:null})},
+   rpc:(name,args)=>({setHeader(key,value){
+    assert.equal(key,'Authorization');assert.equal(value,'Bearer '+token);return this;
+   },abortSignal:s=>{
     calls.push({name,args});signal=s;
     return calls.length===1?new Promise(resolve=>{release=resolve;}):Promise.resolve({data:null,error:null});
    }})};
@@ -124,14 +131,12 @@ test('timed-out finish preserves the exact payload, requests recovery and permit
 test('stalled session validation cannot submit a late finish or hold its gate indefinitely',{timeout:3000},async()=>{
  const {withRequestDeadline}=await import('../src/lib/requestDeadline.ts');
  const {createDuelWriteGate}=await import('../src/lib/duelWriteGate.ts');
- const block=source.slice(source.indexOf('const sendFinishedTime ='),source.indexOf('const retryFinishedTime =')).replace('(payload: PendingFinish)','(payload)');
- const setup=new Function('finishAccountRef','latestFinishPayloadRef','activeDuelIdRef','endedDuelIdsRef','completedDuelIdsRef','finishSubmittingRef','duelWriteGate','setFinishSubmissionError','supabase','submitDuelResult','requestMatchRecoveryRef','withRequestDeadline',block+'return sendFinishedTime;');
  for(const target of [50,60,100])for(const retire of [false,true]){
   const payload={userId:'runner',duelId:'race',timeMs:8000,targetDistanceM:target,metrics:{maxSpeedMps:8.125}};
   const account={current:'runner'},latest={current:payload},active={current:'race'},ended={current:new Set()},completed={current:new Set()},submitting={current:null};
   const gate=createDuelWriteGate(),errors=[],recoveries=[],writes=[];
   let release,checks=0;
-  const session={data:{session:{user:{id:'runner'}}},error:null};
+  const session={data:{session:sessionData},error:null};
   const supabase={auth:{getSession:()=>++checks===1?new Promise(r=>{release=r;}):Promise.resolve(session)}};
   const send=setup(account,latest,active,ended,completed,submitting,{current:gate},v=>errors.push(v),supabase,async(_client,...args)=>{writes.push(args);return {error:null};},{current:()=>recoveries.push(active.current)},fn=>withRequestDeadline(fn,25));
   const first=send(payload);
@@ -144,7 +149,7 @@ test('stalled session validation cannot submit a late finish or hold its gate in
   const unlock=gate.tryAcquire('race');assert.ok(unlock);unlock();
   release(session);await Promise.resolve();await Promise.resolve();
   assert.deepEqual(writes,[]);assert.deepEqual(recoveries,[]);
-  if(!retire){assert.equal(latest.current,payload);await send(payload);assert.deepEqual(writes,[['race',8000,payload.metrics]]);assert.equal(checks,2);assert.deepEqual(recoveries,['race']);}
+  if(!retire){assert.equal(latest.current,payload);await send(payload);assert.deepEqual(writes,[['race',8000,payload.metrics,{signal:authUser.sessionSignal,token}]]);assert.equal(checks,2);assert.deepEqual(recoveries,['race']);}
   else {await send(payload);assert.equal(checks,1);assert.deepEqual(writes,[]);}
  }
 });

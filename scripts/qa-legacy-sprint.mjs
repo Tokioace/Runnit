@@ -166,21 +166,50 @@ async function inspectTrainingBoard(page,withGhost){
   }
   await page.goto(origin+'/leaderboard?distance=60')
   await page.getByText('Nur Solo und Ghost',{exact:true}).waitFor()
+  const status=page.locator('.ranking-request').getByRole('status')
+  assert.equal(await status.getAttribute('aria-atomic'),'true')
+  assert.equal((await status.innerText()).replace(/\s+/g,' '),
+    'Nur Solo und Ghost Der Server wertet 60 m noch nicht. Für 1v1 und Rangliste wähle 50 m oder 100 m.')
   const tools=page.locator('.ranking-tools')
   assert.equal(await tools.locator('a[href*="/map"]').count(),0)
   for(const target of ['solo','ghost']){
     assert.equal(await tools.locator('a[href="/races?mode='+target+'&distance=60"]').count(),1)
   }
+  const duels=page.locator('.ranking-duel-options a')
+  assert.deepEqual(await duels.evaluateAll(links=>links.map(el=>el.getAttribute('href'))),['/map?distance=50','/map?distance=100'])
+  for(const meters of [50,100]){
+    const link=page.getByRole('link',{name:'1v1 · '+meters+' Meter – Duellkarte öffnen',exact:true})
+    assert.equal(await link.getAttribute('href'),'/map?distance='+meters)
+  }
   for(const size of sizes){
     await page.setViewportSize(size)
-    const duels=page.locator('.ranking-duel-options a')
-    assert.deepEqual(await duels.evaluateAll(links=>links.map(el=>el.getAttribute('href'))),['/map?distance=50','/map?distance=100'])
-    await capture(page,'rankings')
-    assert.ok(await duels.evaluateAll(links=>links.every(el=>{
-      const r=el.getBoundingClientRect()
-      return r.height>=44 && el.scrollWidth<=el.clientWidth+1 &&
-        el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
-    })), '1v1 shortcuts must fit at '+size.width)
+    // The second trip to the same screen also exercises larger text.
+    for(const large of withGhost?[false,true]:[false]){
+      const previous=await page.evaluate(enlarge=>{
+        const style=document.documentElement.style
+        const original=style.fontSize
+        if(enlarge)style.fontSize='125%'
+        return original
+      },large)
+      try{
+        const scene=large?'rankings-125':'rankings'
+        await capture(page,scene)
+        assert.ok(await status.evaluate(el=>{
+          const actions=el.nextElementSibling.getBoundingClientRect()
+          return el.scrollWidth<=el.clientWidth+1 && actions.top>=el.getBoundingClientRect().bottom+8
+        }),scene+' explanation overlaps the duel links at '+size.width)
+        assert.ok(await duels.evaluateAll((links,scroll)=>links.every(el=>{
+          if(scroll)el.scrollIntoView({block:'nearest',behavior:'instant'})
+          const r=el.getBoundingClientRect()
+          const dock=document.querySelector('.aero-dock').getBoundingClientRect()
+          return r.width>=44 && r.height>=44 && el.scrollWidth<=el.clientWidth+1 &&
+            r.top>=0 && r.bottom<=dock.top+1 &&
+            el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+        }),large),scene+' 1v1 shortcuts must fit at '+size.width)
+      }finally{
+        if(large)await page.evaluate(size=>{document.documentElement.style.fontSize=size},previous)
+      }
+    }
   }
   await page.goto(origin+'/leaderboard?view=records&distance=60')
   await page.getByRole('link',{name:'Zum 60-m-Training'}).waitFor()

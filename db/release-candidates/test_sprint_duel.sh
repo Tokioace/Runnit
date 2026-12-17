@@ -46,12 +46,31 @@ $clock_probe$;
 SQL
 done
 echo '[sprint-clock] restored with no paired RPCs, checked clock and both pair definitions, sampled both clients'
+for meters in 50 100; do
+  "${sql[@]}" -v phase="$meters" -v client=mixed -v race='' -v fingerprint='' -f test_sprint_duel_mixed.sql
+done
+echo '[sprint-mixed] 951 hosted 50 m and joined 100 m, nearby discovery and shared countdown verified, both rolled back'
+# Record a digest only. Each client reads the committed match over its own
+# connection. The supported client must recover the same row after both denials.
+probe_active() {
+  local phase=$1 fingerprint client
+  fingerprint=$(request 71 -v race="$race" <<'SQL'
+SELECT encode(sha256(convert_to(to_jsonb(d)::text,'UTF8')),'hex') FROM public.duels d WHERE d.id=:'race';
+SQL
+)
+  [[ "$fingerprint" =~ ^[0-9a-f]{64}$ ]]
+  for client in legacy missing current; do
+    "${sql[@]}" -v phase="$phase" -v race="$race" -v fingerprint="$fingerprint" -v client="$client" \
+      -f test_sprint_duel_mixed.sql
+  done
+}
 race=$(request 71 <<'SQL'
 INSERT INTO public.duels(host_user_id,location,max_distance_km,target_distance_m,status)
  VALUES(auth.uid(),'SRID=4326;POINT(0 0)',1,60,'open') RETURNING id;
 SQL
 )
 [[ "$race" =~ ^[0-9a-f-]{36}$ ]]
+probe_active open
 [[ $(request 72 -v race="$race" <<'SQL'
 SELECT (public.join_duel(:'race')).target_distance_m;
 SQL
@@ -61,6 +80,7 @@ SELECT challenger_ready AND NOT host_ready AND start_at IS NULL
  FROM public.ready_for_duel(:'race');
 SQL
 ) == t ]]
+probe_active waiting
 request 71 -v race="$race" <<'SQL'
 SET test.race=:'race';
 DO $ready$
@@ -84,6 +104,8 @@ EXCEPTION WHEN check_violation THEN
 END
 $early$;
 SQL
+probe_active countdown
+echo '[sprint-compat] 60 m hidden from 951 and headerless clients, Join and Ready denied, current client recovered all three snapshots'
 
 # Use actual SQL time, independent autocommits and GPS overshoot on both lanes.
 "${sql[@]}" -v race="$race" <<'SQL'

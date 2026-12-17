@@ -160,6 +160,10 @@
   .account-records .record-picker select {padding-inline:2px}
   .record-totals dt {font-size:.77rem}
 }
+.account-rankings .ranking-reason {
+  display:block;
+  margin-bottom:.35em;
+}
 .account-rankings .ranking-duel-options {
   display:grid;grid-template-columns:repeat(auto-fit,minmax(min(7rem,100%),1fr));
   gap:8px;margin-top:12px;

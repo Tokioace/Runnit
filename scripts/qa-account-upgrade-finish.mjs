@@ -29,6 +29,7 @@ const owner=account(1,'AeroPilot'), peer=account(2,'NeonRush'), stranger=account
 const duel={id:'20000000-0000-4000-8000-000000000001',host_user_id:owner.user.id,challenger_user_id:peer.user.id,
   target_distance_m:75,status:'matched',host_ready:false,challenger_ready:true,start_at:null}
 const pendingKey='runnit:pending-finish:v1:'+owner.user.id
+const sprint60Key='runnit:pending-finish:v2:'+owner.user.id
 const activeKey='runnit:active-duel:v1:'+owner.user.id
 const writes=[], failures=[], results=[]
 const browser=await chromium.launch({executablePath:process.env.STREET_QA_BROWSER})
@@ -161,6 +162,7 @@ try {
   await page.locator('.race-arcade-error').first().waitFor()
   assert.equal(results.length,1,'951 finish must be committed with no acknowledgement')
   assert.equal(await storage(activeKey),duel.id)
+  assert.equal(await storage(sprint60Key),null)
   const original=await storage(pendingKey)
   assert.doesNotMatch(original,/"(?:latitude|longitude|lat|lng|coords|trace|points|access_token|refresh_token)"\s*:/i)
   const pending=JSON.parse(original)
@@ -209,6 +211,7 @@ try {
     assert.equal(await page.locator('.race-arcade-countdown,.race-arcade-lobby,.race-arcade-live').count(),0)
     assert.equal(await storage(activeKey),duel.id)
     assert.equal(await storage(pendingKey),original)
+    assert.equal(await storage(sprint60Key),null)
     await capture(stage+'-confirmed')
     return finish
   }
@@ -219,6 +222,7 @@ try {
   assert.equal(other.reads,0)
   assert.equal(await page.locator('.race-arcade-finish,.race-arcade-lobby,.race-arcade-live').count(),0)
   assert.equal(await storage('runnit:pending-finish:v1:'+stranger.user.id),null)
+  assert.equal(await storage('runnit:pending-finish:v2:'+stranger.user.id),null)
   assert.equal(await storage('runnit:active-duel:v1:'+stranger.user.id),null)
   assert.equal(await storage(pendingKey),original)
   assert.equal(await storage(activeKey),duel.id)
@@ -248,6 +252,7 @@ try {
   assert.equal(await page.locator('.race-arcade-finish').count(),0)
   assert.equal(await storage(activeKey),null)
   assert.equal(await storage(pendingKey),null)
+  assert.equal(await storage(sprint60Key),null)
   assert.deepEqual(writes,['/rest/v1/rpc/ready_for_duel','/rest/v1/rpc/submit_duel_result'])
   assert.deepEqual(failures,[])
   console.log('951 → candidate: one 75 m finish, lost response, solo guard, authenticated recovery, account isolation, completion and restart passed')

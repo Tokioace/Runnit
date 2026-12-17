@@ -163,3 +163,9 @@ The earlier inventory missed two independent filters in the original public Elo 
 The expanded catalog check returned all 18 expected **input** values on RUNNIT-BETA on 17 December 2026. This identifies the pre-upgrade state. The isolated restore requires those same 18 values, applies the guarded candidate and checks all 16 transition conditions. The fresh-schema path must also verify the private Elo implementation, its scope validator and both public readers.
 
 On the restored fixture, A wins the archived race and the new 60 m duel by one millisecond each. With K = 32 the first win transfers 16 points and the second 15. Expect 1,031 and 969 points, two races per account and zero upsets. A failed attempt to replace a finish must have no scoring effect. The test uses two fictional cities in the same country and checks country, city, wrong country, global results and the own-rank exception beyond a one-row cutoff. Run all five visibility combinations as both users and a guest, then roll back the temporary region choices.
+
+## V396
+
+The restored fixture exercises mixed clients with the 951 capability absent on the host for 50 m and on the challenger for 100 m. Check nearby discovery, joining, both Ready calls, one shared ten-second countdown and idempotent recovery before rolling back each probe.
+
+For the committed 60 m lobby use separate connections at open, challenger ready and countdown. Both participants must see the same committed row with the modern header. Older and headerless requests must neither discover the lobby nor join or schedule it. This probes PostgreSQL policies and functions directly. The header signals compatibility only. Device, HTTP and Realtime delivery still require separate evidence.

@@ -39,6 +39,7 @@ test('storage is account scoped, and a late cleanup cannot erase a newer finish'
 });
 test('a missing active key can recover only the signed-in runner’s pending duel ID without writing storage',()=>{
  const prefix='runnit:pending-finish:v1:';
+ const sprint='runnit:pending-finish:v2:';
  const localStart=Date.now()-10000;
  const own={...payload,startedAt:localStart,targetDistanceM:75};
  const store=new Map([[prefix+userId,JSON.stringify(own)]]);
@@ -51,7 +52,7 @@ test('a missing active key can recover only the signed-in runner’s pending due
   assert.equal(readPendingDuelId(userId),duelId);
   assert.equal(readPendingDuelId(other),null);
   assert.equal(readPendingDuelId('invalid'),null);
-  assert.deepEqual(calls,[prefix+userId,prefix+other]);
+  assert.deepEqual(calls,[prefix+userId,sprint+userId,prefix+other,sprint+other]);
   // Another tab can replace a pending measurement while the status read is in flight.
   for(const targetDistanceM of [50,60,100]){
    store.set(prefix+userId,JSON.stringify({...own,duelId:newer,targetDistanceM,
@@ -60,7 +61,7 @@ test('a missing active key can recover only the signed-in runner’s pending due
    assert.equal(readPendingDuelId(userId),newer);
    assert.equal(readPendingFinish(userId,newer).targetDistanceM,targetDistanceM);
   }
-  assert.ok(calls.every(key=>key===prefix+userId || key===prefix+other));
+  assert.ok(calls.every(key=>[prefix+userId,sprint+userId,prefix+other,sprint+other].includes(key)));
  } finally {delete globalThis.window;}
 });
 test('a pending hint never deletes malformed, foreign or expired records or trusts partial IDs',()=>{
@@ -76,7 +77,7 @@ test('a pending hint never deletes malformed, foreign or expired records or trus
    {...payload,targetDistanceM:'75'}, {...payload,timeMs:0},
   ].map(value=>JSON.stringify(value))];
   for(raw of inputs) assert.equal(readPendingDuelId(userId),null);
-  assert.equal(reads,inputs.length);
+  assert.equal(reads,2*inputs.length);
   assert.equal(writes,0);
   globalThis.window.localStorage.getItem=()=>{throw Error('denied');};
   assert.equal(readPendingDuelId(userId),null);
@@ -212,7 +213,7 @@ test('live handoff records the actual GPS epoch while retry keeps canonical serv
  assert.match(source,/const timeMs = Math.max\(1, endedAt - \(race.measurementStartedAt \?\? race.startedAt\)\);/);
  assert.match(source,/timeMs: Math.round\(timeMs\), startedAt: race.startedAt,\s*measurementStartedAt: race.measurementStartedAt \?\? race.startedAt,/);
  assert.match(source,/serverStart === pending.startedAt &&\s*pending.targetDistanceM === targetDistanceM/);
- assert.match(source,/submitDuelResult\(supabase, payload.duelId, payload.timeMs, payload.metrics\)/);
+ assert.match(source,/submitDuelResult\(supabase, payload.duelId, payload.timeMs, payload.metrics, access\)/);
 });
 
 

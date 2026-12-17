@@ -12,7 +12,11 @@ export type PendingFinish = Readonly<{
   measurementStartedAt?: number;
   targetDistanceM: number; metrics?: DuelMetrics;
 }>;
+// Build 951 sweeps all v1 keys at startup and deletes unknown distances.
+// Keep its 50/75/100 m recovery path intact across both upgrade directions.
 const PREFIX = 'runnit:pending-finish:v1:';
+const SPRINT_60 = 'runnit:pending-finish:v2:';
+const PREFIXES = [PREFIX, SPRINT_60];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MAX_AGE_MS = 4 * 60 * 60 * 1000;
 
@@ -64,8 +68,22 @@ export function rememberPendingFinish(payload: PendingFinish): boolean {
   if (typeof window === 'undefined') return false;
   const clean = parsePendingFinish(payload, payload.userId, payload.duelId);
   if (!clean) return false;
-  try { window.localStorage.setItem(PREFIX + payload.userId, JSON.stringify(clean)); return true; }
-  catch { return false; }
+  try {
+    const storage = window.localStorage;
+    const key = (clean.targetDistanceM === 60 ? SPRINT_60 : PREFIX) + clean.userId;
+    if (clean.targetDistanceM !== 60) {
+      // A failed upgrade copy must not be overwritten by a later v1 save.
+      const raw = storage.getItem(key);
+      const previous = decodeStoredFinish(raw, clean.userId, Date.now());
+      if (previous?.targetDistanceM === 60) {
+        migrateSprint60(storage, previous, raw);
+        if (storage.getItem(key) !== null) return false;
+      }
+    }
+    const encoded = JSON.stringify(clean);
+    storage.setItem(key, encoded);
+    return storage.getItem(key) === encoded;
+  } catch { return false; }
 }
 function decodeStoredFinish(raw: string | null, userId: string, now: number): PendingFinish | null {
   if (raw === null) return null;
@@ -75,33 +93,57 @@ function decodeStoredFinish(raw: string | null, userId: string, now: number): Pe
   } catch { return null; }
 }
 
+// Copy only validated aggregates. Never trade one outstanding duel for
+// another or delete the old entry before the new copy can be read back.
+function migrateSprint60(storage: Storage, finish: PendingFinish, source: string | null): void {
+  const from = PREFIX + finish.userId;
+  const to = SPRINT_60 + finish.userId;
+  const encoded = JSON.stringify(finish);
+  if (storage.getItem(from) !== source) return;
+  if (storage.getItem(to) === null) storage.setItem(to, encoded);
+  if (storage.getItem(to) === encoded && storage.getItem(from) === source) storage.removeItem(from);
+}
+
+function readSlot(storage: Storage, prefix: string, userId: string, now: number, prune: boolean): PendingFinish | null {
+  const key = prefix + userId;
+  const raw = storage.getItem(key);
+  const clean = decodeStoredFinish(raw, userId, now);
+  if (clean && (prefix === PREFIX || clean.targetDistanceM === 60)) return clean;
+  if (prune && raw !== null && storage.getItem(key) === raw) storage.removeItem(key);
+  return null;
+}
+
+// Different duels can coexist after a rollback. Pick the newer local
+// measurement for discovery, but allow exact recovery of either duel.
+function findFinish(userId: string, duelId?: string): PendingFinish | null {
+  const now = Date.now();
+  let found: PendingFinish | null = null;
+  for (const prefix of PREFIXES) {
+    try {
+      const item = readSlot(window.localStorage, prefix, userId, now, duelId !== undefined);
+      if (!item || (duelId !== undefined && item.duelId !== duelId)) continue;
+      if (!found || item.duelId === found.duelId ||
+          (item.measurementStartedAt ?? item.startedAt) >= (found.measurementStartedAt ?? found.startedAt)) {
+        found = item;
+      }
+    } catch { /* An unreadable slot must not hide its sibling. */ }
+  }
+  return found;
+}
+
 /** Read-only fallback when the active-duel key is missing. The ID only
  * selects the server row to check. Re-read the matching finish after
  * confirming membership, start and distance, even if this hint was valid. */
 export function readPendingDuelId(userId: string): string | null {
   if (typeof userId !== 'string' || !UUID.test(userId) || typeof window === 'undefined') return null;
-  try {
-    const raw = window.localStorage.getItem(PREFIX + userId);
-    return decodeStoredFinish(raw, userId, Date.now())?.duelId ?? null;
-  } catch { return null; }
-}
-
-// Validate the stored identity before matching the requested duel. Expired
-// or malformed records must not survive merely because another duel is read.
-function readStoredPendingFinish(storage: Storage, userId: string, now: number): PendingFinish | null {
-  const key = PREFIX + userId;
-  const raw = storage.getItem(key);
-  if (raw === null) return null;
-  const clean = decodeStoredFinish(raw, userId, now);
-  // Best effort: do not intentionally remove a replacement from another tab.
-  if (!clean && storage.getItem(key) === raw) storage.removeItem(key);
-  return clean;
+  return findFinish(userId)?.duelId ?? null;
 }
 
 /** A new route attempt must never take precedence over a pending finish. */
 export function hasPendingDuelFinish(userId: string): boolean {
   if (!UUID.test(userId)) return true;
-  try { return readStoredPendingFinish(window.localStorage, userId, Date.now()) !== null; }
+  const now = Date.now();
+  try { return PREFIXES.some(prefix => readSlot(window.localStorage, prefix, userId, now, true) !== null); }
   catch { return true; }
 }
 
@@ -119,9 +161,18 @@ export function pruneRaceRecoveryStorage(now = Date.now()): void {
     for (const key of keys) {
       // A failure on one record must not prevent cleanup of subsequent ones.
       try {
-        if (key.startsWith(PREFIX)) {
-          const userId = key.slice(PREFIX.length);
-          if (UUID.test(userId)) readStoredPendingFinish(storage, userId, now);
+        const prefix = PREFIXES.find(p => key.startsWith(p));
+        if (prefix) {
+          const userId = key.slice(prefix.length);
+          if (!UUID.test(userId)) continue;
+          const item = readSlot(storage, prefix, userId, now, true);
+          if (prefix === PREFIX && item?.targetDistanceM === 60) {
+            // Prune an expired destination regardless of enumeration order.
+            readSlot(storage, SPRINT_60, userId, now, true);
+            const raw = storage.getItem(key);
+            const current = decodeStoredFinish(raw, userId, now);
+            if (current?.targetDistanceM === 60) migrateSprint60(storage, current, raw);
+          }
         } else {
           pruneInvalidActiveDuelId(storage, key);
         }
@@ -132,15 +183,16 @@ export function pruneRaceRecoveryStorage(now = Date.now()): void {
 
 export function readPendingFinish(userId: string, duelId: string): PendingFinish | null {
   if (!UUID.test(userId) || !UUID.test(duelId) || typeof window === 'undefined') return null;
-  try {
-    const clean = readStoredPendingFinish(window.localStorage, userId, Date.now());
-    return clean?.duelId === duelId ? clean : null;
-  } catch { return null; }
+  return findFinish(userId, duelId);
 }
 export function forgetPendingFinish(userId: string, duelId: string): void {
   if (!UUID.test(userId) || !UUID.test(duelId) || typeof window === 'undefined') return;
-  try {
-    const raw = window.localStorage.getItem(PREFIX + userId);
-    if (raw && JSON.parse(raw)?.duelId === duelId) window.localStorage.removeItem(PREFIX + userId);
-  } catch { /* storage may be unavailable */ }
+  for (const prefix of PREFIXES) {
+    try {
+      const storage = window.localStorage;
+      const key = prefix + userId;
+      const raw = storage.getItem(key);
+      if (raw && JSON.parse(raw)?.duelId === duelId && storage.getItem(key) === raw) storage.removeItem(key);
+    } catch { /* storage may be unavailable */ }
+  }
 }

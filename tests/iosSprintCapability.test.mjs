@@ -1,3 +1,5 @@
+import {createAuthSessionLifetime} from '../src/lib/authSessionLifetime.ts'
+import {duelWriteAccess} from '../src/lib/duelWriteAccess.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {registerHooks} from 'node:module'
@@ -115,7 +117,12 @@ test('the bundled client restores the vault and sends its 60 m capability on rea
   // Each operation below has an independent response fixture, not a live pair.
   assert.equal((await joinDuel(sdk,duel)).id,duel)
   assert.equal((await readyForDuel(sdk,duel)).error,null)
-  assert.equal((await submitDuelResult(sdk,duel,8123,{distanceM:60})).error,null)
+  const login=createAuthSessionLifetime()
+  t.after(()=>login.close())
+  const stored=JSON.parse(session)
+  const access=duelWriteAccess(login.update(stored),id,stored)
+  assert.ok(access)
+  assert.equal((await submitDuelResult(sdk,duel,8123,{distanceM:60},access)).error,null)
   assert.equal((await getDuelResults(sdk,duel)).error,null)
   assert.deepEqual(calls,['/rest/v1/rpc/list_beta_runnit_records','/rest/v1/ghost_run_sessions',
     '/rest/v1/duels','/rest/v1/duels','/rest/v1/rpc/join_duel','/rest/v1/rpc/ready_for_duel','/rest/v1/rpc/submit_duel_result','/rest/v1/rpc/get_duel_results'])

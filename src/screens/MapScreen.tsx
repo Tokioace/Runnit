@@ -18,6 +18,7 @@ import { classifyDuelJoinError } from '../lib/duelJoinError';
 import { canReleaseUnconfirmedDuelHint } from '../lib/duelRecoveryHint';
 import { mergeDuelReadiness, clearReadyRequest, readyRequestView } from '../lib/duelReadiness';
 import { createDuelStartLatch, isDuelStartRecoverable } from '../lib/duelStartLatch';
+import { duelWriteAccess } from '../lib/duelWriteAccess';
 import { createDuelWriteGate } from '../lib/duelWriteGate';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -2449,14 +2450,18 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
     finishSubmittingRef.current = payload;
     let writeAttempted = false;
     try {
-      const { data: sessionData, error: sessionError } = await withRequestDeadline(() => supabase.auth.getSession());
-      if (!stillCurrent()) return;
-      if (sessionError || sessionData.session?.user.id !== payload.userId) {
+      const login = street ? sessionSignal : authUser?.sessionSignal;
+      const { data: sessionData, error: sessionError } = await withRequestDeadline(() => supabase.auth.getSession(), undefined, login);
+      if (!stillCurrent() || login?.aborted) return;
+      const access = street
+        ? { signal: sessionSignal, preview: true as const }
+        : duelWriteAccess(login, payload.userId, sessionData.session);
+      if (sessionError || sessionData.session?.user.id !== payload.userId || !access) {
         setFinishSubmissionError('Bitte erneut anmelden, bevor du deine Zielzeit speicherst.');
         return;
       }
       writeAttempted = true;
-      const { error } = await submitDuelResult(supabase, payload.duelId, payload.timeMs, payload.metrics);
+      const { error } = await submitDuelResult(supabase, payload.duelId, payload.timeMs, payload.metrics, access);
       if (!stillCurrent()) return;
       // The other runner may already have finished. Read the authoritative
       // outcome immediately, including after a rejected acknowledgement.
