@@ -21,7 +21,7 @@ test('retired map account is cleared at layout cleanup, not a later network resp
 test('late host preflight, join, ready and abort cannot transition an old instance',()=>{
  const map=read('src/screens/MapScreen.tsx');
  assert.match(map,/if \(finishAccountRef.current !== authUser.id\) return;\s*if \(activeCheckError\)/);
- for(const call of ['joinDuel(supabase, run.id)','abortMatchedDuel(supabase, duelId)','cancelHostedOpenDuel(supabase, run.id, authUser.id)']){
+ for(const call of ['joinDuel(supabase, run.id, access)','abortMatchedDuel(supabase, duelId, access)','cancelHostedOpenDuel(supabase, run.id, authUser.id, access)']){
   assert.ok(map.includes('await '+call+';\n      if (finishAccountRef.current !== authUser.id) return;')||
     map.includes('await '+call+';\n    if (finishAccountRef.current !== authUser.id) return;'),call);
  }
@@ -30,7 +30,7 @@ test('late host preflight, join, ready and abort cannot transition an old instan
  assert.ok(start>=0 && end>start);
  const ready=map.slice(start,end);
  assert.match(ready,/const stillCurrent = \(\) => finishAccountRef.current === authUser.id &&\s*activeDuelIdRef.current === matchedDuel.id &&\s*!endedDuelIdsRef.current.has\(matchedDuel.id\) &&\s*!completedDuelIdsRef.current.has\(matchedDuel.id\);/);
- assert.match(ready,/await readyForDuel\(supabase, matchedDuel.id\);\s*if \(!stillCurrent\(\)\) return;/);
+ assert.match(ready,/await readyForDuel\(supabase, matchedDuel\.id, access\);\s*if \(!stillCurrent\(\)\) return;/);
  // The local rhythm reader must obey the same account/terminal ownership.
  assert.match(map,/onFinish=\{\(endedAt, metrics, referenceReport, rhythmDiagnosticReader\) => \{\s*if \(finishAccountRef.current !== authUser.id \|\| endedDuelIdsRef.current.has\(race.duelId\)\) return;/);
  const finish=map.slice(map.indexOf('onFinish={(endedAt, metrics, referenceReport, rhythmDiagnosticReader) => {'),map.indexOf('<DuelFinishScreen'));

@@ -316,12 +316,15 @@ $mixed_expired$;
 
 SET LOCAL test.session='10000000-0000-4000-8000-000000000071';
 DO $mixed_recovery$
-DECLARE race uuid:=current_setting('test.mixed_race')::uuid; lobby public.duels;
+DECLARE
+ before_ready timestamptz;
+ race uuid:=current_setting('test.mixed_race')::uuid; lobby public.duels;
 BEGIN
  SELECT * INTO STRICT lobby FROM public.duels WHERE id=race AND host_user_id=auth.uid()
   AND target_distance_m=60 AND status='matched' AND challenger_ready AND NOT host_ready AND start_at IS NULL;
+ before_ready:=clock_timestamp();
  lobby:=public.ready_for_duel(race);
- IF lobby.start_at IS DISTINCT FROM statement_timestamp()+interval '10 seconds'
+ IF (lobby.start_at BETWEEN before_ready+interval '10 seconds' AND clock_timestamp()+interval '10 seconds') IS NOT TRUE
  OR (SELECT results FROM public.get_duel_history_pairs(ARRAY[current_setting('test.history')::uuid]))
       IS DISTINCT FROM current_setting('test.previous_pair')::jsonb
  OR NOT EXISTS(SELECT FROM public.ghost_run_sessions WHERE target_distance_m=75 AND elapsed_ms=12340)

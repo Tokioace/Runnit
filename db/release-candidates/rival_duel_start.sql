@@ -8,6 +8,7 @@ DO $baseline$
 BEGIN
  IF current_user<>'postgres' OR current_setting('transaction_isolation')<>'read committed'
  OR NOT has_any_column_privilege(current_user,'auth.sessions','UPDATE')
+ OR NOT has_any_column_privilege(current_user,'public.users','UPDATE')
  OR to_regprocedure('public.rival_duel_plans(uuid,text,uuid,uuid,uuid,uuid,integer,bigint[],bigint)') IS NULL
  OR has_schema_privilege('authenticated','runnit_private','USAGE')
  OR has_schema_privilege('anon','runnit_private','USAGE')
@@ -44,8 +45,8 @@ BEGIN
     ('public.runnit_duel_lifecycle_guard()',false,'53b20bc450ea8c75587663bc5de93ead436275d65de490cdc53fe11ed0a0fd60'),
     ('runnit_session_private.has_live_session()',true,'f75b026a80ff0514d09994bcc7bb94567ca69f63eb2ea9143fde81959e420842'),
     ('runnit_session_private.supports_sprint_60()',false,'cb811d290849605b35bb2190260e732f0ae93e48509a91dd52a581103478efac'),
-    ('public.join_duel(uuid)',true,'8f04d93366038d495b0e639e109d726a75e469c0967ad04622dd50e2d056b3e8'),
-    ('public.ready_for_duel(uuid)',true,'7b90b1ba15821176f13fd144a268565f3a8606f08584e487fab7b572879b4ebe'),
+    ('public.join_duel(uuid)',true,'724c9f529e914194774bb5951cdbd82b8d59c71ed529157e80c6b8aadb73a647'),
+    ('public.ready_for_duel(uuid)',true,'5a19bac27fdc68c8e697fd2459bbb8837943ee38c45bdf75186f3df68a2b2a06'),
     ('runnit_session_private.can_enter_duel()',true,'f857046685001914a85dc7d49c9fb64aa234f74151c23f3e85f029ae259f7a4d'),
     ('runnit_private.lock_race_actor()',false,'18b4b88b4eae840403f363c735a65a909b099afe216877fba1f740a9bbe5bc98'),
     ('public.route_training_slot(uuid,text,uuid,integer)',true,'19f3238e3ebb1305d79a1c5cb19f6cb3950d1a51ed2bd270deedc34c5f4386c5')

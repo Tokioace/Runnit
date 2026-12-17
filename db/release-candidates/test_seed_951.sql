@@ -27,6 +27,8 @@ DO $previous$
 DECLARE ddl text; item record;
 BEGIN
  ddl:=pg_get_functiondef('public.join_duel(uuid)'::regprocedure);
+ ddl:=replace(ddl,E'  v_session_end timestamptz;\n','');
+ ddl:=regexp_replace(ddl,'  -- Join lock guard[.].*?  -- End Join lock guard[.]\n','');
  ddl:=replace(ddl,'clock_timestamp()', 'statement_timestamp()');
  ddl:=replace(ddl,'
      OR v_duel.target_distance_m IS NULL OR v_duel.target_distance_m NOT IN (50,60,100)','');
@@ -34,6 +36,9 @@ BEGIN
  ddl:=regexp_replace(ddl,'  IF NOT runnit_session_private.can_enter_duel.*?  END IF;\n','');
  EXECUTE ddl;
  ddl:=pg_get_functiondef('public.ready_for_duel(uuid)'::regprocedure);
+ ddl:=replace(ddl,E'  v_session_end timestamptz;\n  v_decision_at timestamptz;\n','');
+ ddl:=regexp_replace(ddl,'  -- Ready lock guard[.].*?  -- End Ready lock guard[.]\n','');
+ ddl:=replace(ddl,'then v_decision_at + interval','then statement_timestamp() + interval');
  ddl:=regexp_replace(ddl,'  if v_duel.target_distance_m = 60 and not .*?  end if;\n','');
  ddl:=regexp_replace(ddl,'  if v_duel.target_distance_m is null or .*?  end if;\n','');
  EXECUTE ddl;

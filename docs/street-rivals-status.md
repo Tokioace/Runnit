@@ -1,10 +1,18 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V396 · Sichere Zielzeiten und Mischbetrieb · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V397 · Gemeinsamer Start und Suche · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V396
+## Aktueller Prüfstand V397
+
+[Alle sechs Aktionen eines Kartenduells](street-qa.md#v397) verwenden bei Supabase die Anmeldung, aus der die Anfrage stammt. Auf dem vorbereiteten Server muss eine gültige zweite Bereitschaft nach Wartezeit weiterhin zehn Sekunden bis zum Start lassen. [Parallelprobe](fresh-database-rehearsal.md#v397) und stille Nahsuche bleiben von echten Geräteaufnahmen getrennt.
+
+Lokal bestanden beide Builds, TypeScript, 2.600 Tests in 409 Dateien, 47 Python-Tests, 67 iOS-Projektprüfungen und 10 paketierte API-Tests. Auch die erweiterte rein lesende Prüfung des echten alten Eingangsstands ergab am 17. Dezember 18 von 18. Das umfasst die bereits vorhandenen Sperrrechte des Funktionsbesitzers. Die aktualisierten Funktionen sind dort noch nicht installiert.
+
+[V396](https://github.com/Tokioace/Runnit/commit/37af7bf0549123148af13054e7ca10ea8eb7acda) bestand alle sechs GitHub-Workflows einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/50148981203/job/154641193577), [isoliertem Mischbetrieb](https://github.com/Tokioace/Runnit/actions/runs/50148981448/job/154641193366) und [iOS-Projektvorbereitung 1.1 (1178)](https://github.com/Tokioace/Runnit/actions/runs/50148981283/job/154641209230). Keine Änderung des Beta-Servers und kein signierter Upload.
+
+### V396
 
 [Zielzeiten und Rückwechsel](street-qa.md#v396) sowie [gemischte Clients](fresh-database-rehearsal.md#v396). Wechselt das Konto zwischen Sitzungsprüfung und der internen Abfrage des SDK, darf der zweite Teilnehmer keine fremde Zeit erhalten. Die Rangliste erklärt bei altem Server die Einschränkung für 60 m. Solo und Ghost bleiben verfügbar.
 

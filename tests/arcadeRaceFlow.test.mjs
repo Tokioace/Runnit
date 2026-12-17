@@ -19,7 +19,7 @@ test('10-second race starts only after both authenticated players ready on the s
   assert.doesNotMatch(migration, /interval '3 seconds'/);
   assert.match(legacy, /interval '10 seconds'/);
   assert.match(map, /const confirmMatchReady = async \(\) =>/);
-  assert.match(map, /readyForDuel\(supabase, matchedDuel.id\)/);
+  assert.match(map, /readyForDuel\(supabase, matchedDuel\.id, access\)/);
   assert.match(map, /if \(startAt\) \{/);
   assert.match(map, /startedAt: race.startsAt/);
 });

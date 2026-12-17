@@ -52,8 +52,8 @@ WITH roles AS (
  VALUES
  ('session','runnit_session_private.has_live_session()',true,true,false,'f75b026a80ff0514d09994bcc7bb94567ca69f63eb2ea9143fde81959e420842'),
  ('header','runnit_session_private.supports_sprint_60()',false,true,false,'cb811d290849605b35bb2190260e732f0ae93e48509a91dd52a581103478efac'),
- ('entry','public.join_duel(uuid)',true,true,false,'8f04d93366038d495b0e639e109d726a75e469c0967ad04622dd50e2d056b3e8'),
- ('entry','public.ready_for_duel(uuid)',true,true,false,'7b90b1ba15821176f13fd144a268565f3a8606f08584e487fab7b572879b4ebe'),
+ ('entry','public.join_duel(uuid)',true,true,false,'724c9f529e914194774bb5951cdbd82b8d59c71ed529157e80c6b8aadb73a647'),
+ ('entry','public.ready_for_duel(uuid)',true,true,false,'5a19bac27fdc68c8e697fd2459bbb8837943ee38c45bdf75186f3df68a2b2a06'),
  ('entry','public.abort_duel(uuid)',true,true,false,'1ccbc27ee89fe55ca5a5ac9d3b50890b46c4784482433d3e3fd02b622814983a'),
  ('slot','runnit_session_private.can_enter_duel()',true,true,false,'668d63899aefc2d3e4196aaf0897b72c31382a88f91e7fd9f4c314e4d6c5220f'),
  ('training','runnit_session_private.can_enter_duel()',true,true,false,'f857046685001914a85dc7d49c9fb64aa234f74151c23f3e85f029ae259f7a4d'),
@@ -160,7 +160,12 @@ WITH roles AS (
      AND i.indrelid='public.duels'::regclass AND i.indisvalid AND i.indisunique AND i.indisready
      AND pg_get_indexdef(i.indexrelid)='CREATE UNIQUE INDEX duels_one_inflight_host_uidx ON public.duels USING btree (host_user_id) WHERE ((host_user_id IS NOT NULL) AND (status = ANY (ARRAY[''open''::text, ''matched''::text])))') AS duel_lifecycle,
    (SELECT duel_client_acl FROM duel_acl) AS duel_client_acl,
-   (SELECT ok FROM checked WHERE kind='entry') AS entry_and_abort_rpcs,
+   -- Join and Ready need existing row-lock privileges in the definer
+   -- context. A passing catalog check must never require a new app grant.
+   ((SELECT ok FROM checked WHERE kind='entry')
+    AND has_any_column_privilege(to_regrole('postgres'),to_regclass('auth.sessions'),'UPDATE')
+    AND has_any_column_privilege(to_regrole('postgres'),to_regclass('public.users'),'UPDATE')
+   ) IS TRUE AS entry_and_abort_rpcs,
    (SELECT ok FROM checked WHERE kind='slot') AS original_duel_lock,
    (SELECT ok FROM checked WHERE kind='training') AND EXISTS(
      SELECT 1 FROM private_tables t JOIN pg_attribute a ON a.attrelid=t.oid JOIN pg_index i ON i.indrelid=t.oid

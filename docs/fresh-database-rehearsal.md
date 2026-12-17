@@ -169,3 +169,9 @@ On the restored fixture, A wins the archived race and the new 60 m duel by one m
 The restored fixture exercises mixed clients with the 951 capability absent on the host for 50 m and on the challenger for 100 m. Check nearby discovery, joining, both Ready calls, one shared ten-second countdown and idempotent recovery before rolling back each probe.
 
 For the committed 60 m lobby use separate connections at open, challenger ready and countdown. Both participants must see the same committed row with the modern header. Older and headerless requests must neither discover the lobby nor join or schedule it. This probes PostgreSQL policies and functions directly. The header signals compatibility only. Device, HTTP and Realtime delivery still require separate evidence.
+
+## V397
+
+After acquiring the duel row, Join and Ready validate the original session again. A conflicting session lock can return 55P03. Check the existing session and profile privileges before any rollout. There are no new grants. Only the second valid Ready schedules a start, relative to the decision time.
+
+In a separate disposable clone, test_ready_wait.sh observes a real row wait through pg_blocking_pids. Invalidate one synthetic session, expire another, then retry with the live session. Both denials must leave the challenger alone ready. Bound the scheduled start by server timestamps on either side of the lock release and the successful RPC, plus ten seconds. Read and retry as both runners. These checks do not measure the first frame of a countdown on either phone.

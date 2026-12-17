@@ -57,15 +57,19 @@ test('direct Ready is also blocked while a user-confirmed abort can still retire
     finishAccountRef:{current:runner}, activeDuelIdRef:{current:id}, endedDuelIdsRef:{current:new Set()},
     completedDuelIdsRef:{current:new Set()}, duelWriteGate:{current:createDuelWriteGate()}, supabase:{},
     setReadyBusy:()=>{}, setReadyError:()=>{}, clearReadyRequest:()=>{},
+    requestDuelAccess:async user=>{
+      calls.push(['access',user.id]);
+      return {signal:new AbortController().signal,preview:true};
+    },
     readyForDuel:async (_, duelId)=>{ calls.push(['ready', duelId]); return {error:true}; },
     requestMatchRecoveryRef:{current:null},
-    abortMatchedDuel:async (_, duelId)=>{ calls.push(['abort',duelId]); return {id:duelId,status:'abandoned'}; },
+    abortMatchedDuel:async (_, duelId,access)=>{ calls.push(['abort',duelId,access.preview]); return {id:duelId,status:'abandoned'}; },
     clearAbortedDuel:(...args)=>calls.push(['retire',...args]),
   });
   await confirmMatchReady();
   assert.deepEqual(calls, []);
   await confirmAbortMatchedDuel(id);
-  assert.deepEqual(calls, [['abort',id], ['retire',id,false]]);
+  assert.deepEqual(calls, [['access',runner], ['abort',id,true], ['retire',id,false]]);
 });
 
 test('a confirmed legacy start with a pending finish restores its original 75 m and time before countdown checks', () => {

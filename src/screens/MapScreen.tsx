@@ -18,7 +18,7 @@ import { classifyDuelJoinError } from '../lib/duelJoinError';
 import { canReleaseUnconfirmedDuelHint } from '../lib/duelRecoveryHint';
 import { mergeDuelReadiness, clearReadyRequest, readyRequestView } from '../lib/duelReadiness';
 import { createDuelStartLatch, isDuelStartRecoverable } from '../lib/duelStartLatch';
-import { duelWriteAccess } from '../lib/duelWriteAccess';
+import { bindDuelAccess, duelWriteAccess } from '../lib/duelWriteAccess';
 import { createDuelWriteGate } from '../lib/duelWriteGate';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -27,9 +27,10 @@ import { Globe2, LocateFixed, LockKeyhole, Play, RefreshCw } from 'lucide-react'
 import { supabase } from '../lib/supabaseClient';
 import { fetchDuelClock, watchDuelClock, duelMonotonicDeadline, duelClockDiscontinuous } from '../lib/duelClock';
 import { raceMonotonicElapsedMs } from '../lib/raceClockIntegrity';
-import type { UseSupabaseUserReturn } from '../hooks/useSupabaseUser';
+import type { AuthUser, UseSupabaseUserReturn } from '../hooks/useSupabaseUser';
 import { createDuel } from '../db/createDuel';
 import { getNearbyDuels } from '../db/getNearbyDuels';
+import { watchNearbyList } from '../lib/nearbyListRefresh';
 import { joinDuel } from '../db/joinDuel';
 import { getTopGhostRuns } from '../db/getTopGhostRuns';
 import { submitDuelResult, type DuelMetrics } from '../db/submitDuelResult';
@@ -68,6 +69,16 @@ import { unlockRaceAudio, setRaceAudioMuted } from '../lib/arcadeRaceAudio';
 
 // Types
 const street = import.meta.env.MODE === 'street';
+
+async function requestDuelAccess(user: AuthUser) {
+  const login = street ? sessionSignal : user.sessionSignal;
+  if (!login || login.aborted) throw Object.assign(new Error('Bitte erneut anmelden.'), { code: '42501' });
+  const { data, error } = await withRequestDeadline(() => supabase.auth.getSession(), undefined, login);
+  const access = street ? { signal: login, preview: true as const } : duelWriteAccess(login, user.id, data.session);
+  if (error || login.aborted || data.session?.user.id !== user.id || !access) throw Object.assign(new Error('Bitte erneut anmelden.'), { code: '42501' });
+  return access;
+}
+
 // Even with storage disabled, reserve this document's outstanding finish
 // before discovery. The server must still confirm account, start and distance.
 function heldFinish(userId: string) {
@@ -1592,13 +1603,32 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
       ? { lat: userCoords.lat, lng: userCoords.lng, lifetime } : previous);
   }, [userCoords?.lat, userCoords?.lng]);
 
+  // Headerless Realtime cannot announce an open 60 m offer. Only the
+  // regular, compatible account list needs the shorter discovery cycle.
+  const listView = !street && !legacySprint60(60) && arcadeMapView === 'list' && !plan;
+  const lastNearbyRead = useRef(-Infinity);
+  const previousView = useRef(arcadeMapView);
+  const browsing = !hostOpen && !ghostOpen && !authOpen && !cancelConfirmation &&
+    !matchedDuel && !matchOverlay && race.status === 'idle';
   useEffect(() => {
-    if (!authUser) return;
+    const entering = previousView.current === 'map' && arcadeMapView === 'list';
+    previousView.current = arcadeMapView;
+    const session = authUser?.sessionSignal;
+    if (!listView || !browsing || !authUser || !session || !discoveryCoords) return;
+    return watchNearbyList(session, entering, () => lastNearbyRead.current,
+      () => finishAccountRef.current === authUser.id && !activeDuelIdRef.current &&
+        !joiningRunRef.current && !hostingRunPendingRef.current &&
+        (!nearbyFlight.current || nearbyFlight.current.aborted) &&
+        !!liveUserCoordsRef.current && mapGpsQuality(hostFix.current, Date.now()).issue === 'ready',
+      () => setDiscoveryRefreshTick(value => value + 1), window, document);
+  }, [arcadeMapView, listView, browsing, authUser?.id, authUser?.sessionSignal, discoveryCoords]);
+  useEffect(() => {
+    if (!authUser || listView) return;
     const id = window.setInterval(() => {
       if (document.visibilityState === 'visible') setDiscoveryRefreshTick(value => value + 1);
     }, 90_000);
     return () => window.clearInterval(id);
-  }, [authUser?.id]);
+  }, [authUser?.id, listView]);
 
   // Guests have an empty real challenge feed: protected user/duel data stays private.
   // Background refreshes never inject fabricated example races.
@@ -1616,7 +1646,12 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
     let isActive = true;
     const controller = new AbortController();
     const revision = offerRevision.current;
+    authUser.sessionSignal?.addEventListener('abort', () => {
+      isActive = false;
+      controller.abort();
+    }, { once: true, signal: controller.signal });
     nearbyFlight.current = controller.signal;
+    lastNearbyRead.current = performance.now();
     discoveryCoords.lifetime?.addEventListener('abort', () => {
       isActive = false;
       controller.abort();
@@ -1625,7 +1660,11 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
       if (!discoveryLoadedRef.current) setLoadingDuels(true);
       let confirmed = false;
       try {
-        const { data, error } = await getNearbyDuels(supabase, { userLocation: discoveryCoords, radiusKm: 5 }, controller.signal);
+        // The RPC carries coordinates. Do not let a late SDK login replace
+        // this map's owner, including for the optional nickname request.
+        const access = await requestDuelAccess(authUser);
+        if (!isActive || finishAccountRef.current !== authUser.id) return;
+        const { data, error } = await getNearbyDuels(supabase, { userLocation: discoveryCoords, radiusKm: 5 }, controller.signal, access);
         if (!isActive || error || !Array.isArray(data)) return; // only a confirmed list may replace the feed
         if (finishAccountRef.current !== authUser.id) return;
 
@@ -1641,10 +1680,10 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
           let hostUsers: Array<{ id: string; username: string }> = [];
           if (hostIds.length > 0) {
             try {
-              const { data: names, error: namesError } = await withRequestDeadline(signal => supabase
+              const { data: names, error: namesError } = await withRequestDeadline(signal => bindDuelAccess(supabase
                 .from('users')
                 .select('id, username')
-                .in('id', hostIds).abortSignal(signal), undefined, controller.signal);
+                .in('id', hostIds), access).abortSignal(signal), undefined, controller.signal);
               if (!namesError && Array.isArray(names)) hostUsers = names.filter(row =>
                 row && typeof row.id === 'string' && typeof row.username === 'string');
             } catch {
@@ -1692,7 +1731,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
       }
     })();
     return () => { isActive = false; controller.abort(); };
-  }, [discoveryCoords?.lat, discoveryCoords?.lng, discoveryCoords?.lifetime, authUser?.id, discoveryRefreshTick]);
+  }, [discoveryCoords?.lat, discoveryCoords?.lng, discoveryCoords?.lifetime, authUser?.id, authUser?.sessionSignal, discoveryRefreshTick]);
 
   // A regional view must reflect real open challenges, not invented demo
   // accounts or private users. Existing authenticated RLS permits reading
@@ -2266,6 +2305,9 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
         plan && (plan.host !== authUser.id || plan.distance !== distanceMeters))) {
         throw new Error('Ungültiger Termin.');
       }
+      const access = await requestDuelAccess(authUser);
+      if (finishAccountRef.current !== authUser.id) return;
+      if (hasConfirmedOrJoiningDuel()) throw new Error('Du hast bereits ein aktives Duell.');
       // GPS can change during the preflight. Do not submit a point that is
       // outside the placement radius of the latest observed position.
       if (!street && streetRace && (document.hidden || mapGpsQuality(hostFix.current, Date.now()).issue !== 'ready')) {
@@ -2281,7 +2323,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
         distanceKm: 1,
         plan: street ? plan : undefined,
         targetDistanceM: distanceMeters,
-      });
+      }, access);
       if (finishAccountRef.current !== authUser.id) return;
       if (error) throw error;
       if (!data?.id || data.status !== 'open' || !data.expires_at) {
@@ -2373,7 +2415,13 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
     setCancelError(null);
     setRaceNotice(null);
     try {
-      const result = await cancelHostedOpenDuel(supabase, run.id, authUser.id);
+      const access = await requestDuelAccess(authUser);
+      if (finishAccountRef.current !== authUser.id) return;
+      if (knownNonOpenRunIdsRef.current.has(run.id) || (run.expiresAt && !isOpenEventAvailable(run.expiresAt))) {
+        setCancelConfirmation(previous => previous?.id === run.id ? null : previous);
+        return;
+      }
+      const result = await cancelHostedOpenDuel(supabase, run.id, authUser.id, access);
       if (finishAccountRef.current !== authUser.id) return;
       const message = cancelHostedDuelMessage(result);
       if (result.status === 'cancelled') {
@@ -2505,7 +2553,9 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
     if (!releaseWrite) throw new Error('Für dieses Duell läuft bereits eine Änderung. Bitte erneut versuchen.');
     try {
       // Leave the countdown/race visible until Supabase confirms termination.
-      const confirmed = await abortMatchedDuel(supabase, duelId);
+      const access = await requestDuelAccess(authUser);
+      if (!stillCurrent()) return;
+      const confirmed = await abortMatchedDuel(supabase, duelId, access);
       if (finishAccountRef.current !== authUser.id) return;
       if (!stillCurrent()) return;
       if (confirmed.id !== duelId || confirmed.status !== 'abandoned') {
@@ -2538,7 +2588,9 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
     setReadyBusy(matchedDuel.id);
     setReadyError(null);
     try {
-      const { data, error } = await readyForDuel(supabase, matchedDuel.id);
+      const access = await requestDuelAccess(authUser);
+      if (!stillCurrent()) return;
+      const { data, error } = await readyForDuel(supabase, matchedDuel.id, access);
       if (!stillCurrent()) return;
       if (error) throw error;
       if (!data || data.id !== matchedDuel.id || data.status !== 'matched') {
@@ -2551,9 +2603,11 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
         throw new Error('Der Server hat die eigene Bereitschaft nicht eindeutig bestätigt.');
       }
       applyMatchedDuel(data);
-    } catch {
+    } catch (error) {
       if (stillCurrent()) setReadyError({ duelId: matchedDuel.id,
-        message: 'Bereitschaft konnte nicht gespeichert werden. Bitte erneut versuchen.' });
+        message: classifyDuelJoinError(error) === 'permission'
+          ? 'Bitte prüfe deine Anmeldung, bevor du dich bereit meldest.'
+          : 'Bereitschaft noch nicht bestätigt. Rennstatus wird geprüft.' });
       // The Ready write may already have committed despite a lost response.
       if (stillCurrent()) requestMatchRecoveryRef.current?.();
     } finally {
@@ -2619,7 +2673,15 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
     setRaceNotice('Beitritt wird geprüft …');
     try {
       // Inspect the RPC response, not just a Realtime event which iOS may miss.
-      const confirmed = await joinDuel(supabase, run.id);
+      const access = await requestDuelAccess(authUser);
+      if (finishAccountRef.current !== authUser.id || joiningRunRef.current !== run.id) return;
+      if (knownNonOpenRunIdsRef.current.has(run.id) || (run.expiresAt && !isOpenEventAvailable(run.expiresAt))) {
+        setRaceNotice('Dieses Rennen ist bereits besetzt oder nicht mehr verfügbar.');
+        setDiscoveryRefreshTick(tick => tick + 1);
+        return;
+      }
+      if (activeDuelIdRef.current !== null && activeDuelIdRef.current !== unconfirmedRecoveryHintRef.current) return;
+      const confirmed = await joinDuel(supabase, run.id, access);
       if (finishAccountRef.current !== authUser.id) return;
       if (confirmed.challenger_user_id !== authUser.id) {
         throw new Error('Beitritt nicht für dieses Konto bestätigt.');

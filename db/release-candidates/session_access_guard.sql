@@ -263,6 +263,7 @@ CREATE OR REPLACE FUNCTION public.join_duel(duel_id uuid)
 AS $function$
 DECLARE
   v_duel public.duels;
+  v_session_end timestamptz;
 BEGIN
   IF NOT runnit_session_private.has_live_session() THEN
     RAISE EXCEPTION 'Login required' USING ERRCODE = '42501';
@@ -292,6 +293,19 @@ BEGIN
   IF NOT runnit_session_private.can_enter_duel() THEN
     RAISE EXCEPTION 'Existing active duel' USING ERRCODE = '23514';
   END IF;
+  -- Join lock guard. Never wait on an erasure or a session change while
+  -- holding the duel and actor locks. Pin the FK before the session.
+  PERFORM 1 FROM public.users u WHERE u.id = auth.uid() FOR KEY SHARE NOWAIT;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Login required' USING ERRCODE = '42501';
+  END IF;
+  SELECT s.not_after INTO v_session_end FROM auth.sessions s
+    WHERE s.id = (auth.jwt()->>'session_id')::uuid AND s.user_id = auth.uid()
+    FOR SHARE NOWAIT;
+  IF NOT FOUND OR v_session_end <= clock_timestamp() THEN
+    RAISE EXCEPTION 'Login required' USING ERRCODE = '42501';
+  END IF;
+  -- End Join lock guard.
   UPDATE public.duels
   SET challenger_user_id = auth.uid(), status = 'matched'
   WHERE id = duel_id AND status = 'open'
@@ -315,6 +329,8 @@ declare
   v_duel public.duels;
   v_actor uuid := auth.uid();
   v_is_host boolean;
+  v_session_end timestamptz;
+  v_decision_at timestamptz;
 begin
   if not runnit_session_private.has_live_session() then
     raise exception 'Login required' using errcode = '42501';
@@ -326,6 +342,20 @@ begin
   if not found then
     raise exception 'Duel not found' using errcode = 'P0002';
   end if;
+  -- Ready lock guard. The initial STABLE check predates any wait on
+  -- the duel. Recheck the same login, even for a retry of an existing
+  -- countdown. Do not wait on a concurrent session change or erasure.
+  select s.not_after into v_session_end from auth.sessions s
+    where s.id = (auth.jwt()->>'session_id')::uuid and s.user_id = v_actor
+    for share nowait;
+  if not found then
+    raise exception 'Login required' using errcode = '42501';
+  end if;
+  v_decision_at := clock_timestamp();
+  if v_session_end <= v_decision_at then
+    raise exception 'Login required' using errcode = '42501';
+  end if;
+  -- End Ready lock guard.
   if v_duel.status is distinct from 'matched' or v_duel.challenger_user_id is null then
     raise exception 'Duel not matched' using errcode = '23514';
   end if;
@@ -348,7 +378,7 @@ begin
          challenger_ready = case when not v_is_host then true else challenger_ready end,
          start_at = case
            when (v_is_host or host_ready) and (not v_is_host or challenger_ready)
-             then statement_timestamp() + interval '10 seconds'
+             then v_decision_at + interval '10 seconds'
            else start_at
          end
    where id = p_duel_id and status = 'matched'

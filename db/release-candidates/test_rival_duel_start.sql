@@ -389,7 +389,9 @@ $stranger$;
 SET LOCAL test.actor='00000000-0000-4000-8000-000000000091';
 SET LOCAL test.session='10000000-0000-4000-8000-000000000091';
 DO $ready$
-DECLARE event_id uuid:=current_setting('test.match')::uuid; d public.duels;
+DECLARE
+ before_ready timestamptz;
+ event_id uuid:=current_setting('test.match')::uuid; d public.duels;
 BEGIN
  IF rival_start_fixture.call_start('probe') IS DISTINCT FROM current_setting('test.paired')::jsonb
  OR runnit_session_private.can_enter_duel()
@@ -398,8 +400,10 @@ BEGIN
  IF NOT d.host_ready OR d.challenger_ready OR d.start_at IS NOT NULL THEN RAISE EXCEPTION 'Premature Ready'; END IF;
  PERFORM set_config('test.actor',current_setting('test.b'),true);
  PERFORM set_config('test.session','10000000-0000-4000-8000-000000000092',true);
+ before_ready:=clock_timestamp();
  d:=public.ready_for_duel(event_id);
- IF d.start_at IS DISTINCT FROM statement_timestamp()+interval '10 seconds' OR NOT d.host_ready OR NOT d.challenger_ready
+ IF (d.start_at BETWEEN before_ready+interval '10 seconds' AND clock_timestamp()+interval '10 seconds') IS NOT TRUE
+ OR d.host_ready IS NOT TRUE OR d.challenger_ready IS NOT TRUE
  THEN RAISE EXCEPTION 'Ready clock changed'; END IF;
  d:=public.abort_duel(event_id);
  IF d.status IS DISTINCT FROM 'abandoned' OR NOT runnit_session_private.can_enter_duel()

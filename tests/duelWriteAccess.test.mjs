@@ -3,6 +3,11 @@ import assert from 'node:assert/strict'
 import {createClient} from '@supabase/supabase-js'
 import {createAuthSessionLifetime} from '../src/lib/authSessionLifetime.ts'
 import {duelWriteAccess} from '../src/lib/duelWriteAccess.ts'
+import {joinDuel} from '../src/db/joinDuel.ts'
+import {abortMatchedDuel} from '../src/db/abortMatchedDuel.ts'
+import {cancelHostedOpenDuel} from '../src/db/cancelHostedDuel.ts'
+import {readyForDuel} from '../src/db/readyForDuel.ts'
+import {createDuel} from '../src/db/createDuel.ts'
 import {submitDuelResult} from '../src/db/submitDuelResult.ts'
 
 const host='00000000-0000-4000-8000-000000000071'
@@ -102,4 +107,63 @@ test('missing authorization cannot fall back to an implicit SDK login',async()=>
   for(const access of [undefined,{signal},{signal,token:''},{signal,preview:false},{preview:true}]){
     await assert.rejects(submitDuelResult(client,race,9001,undefined,access),/Missing duel session/)
   }
+})
+
+test('creation, cancellation, join, Ready and abort stay with the runner who initiated the action',async()=>{
+  const lifetime=createAuthSessionLifetime()
+  const owner=session(host,login)
+  const other=session(guest,next)
+  const access=duelWriteAccess(lifetime.update(owner),host,owner)
+  const calls=[]
+  const client=transport(async(url,init)=>{
+    const headers=new Headers(init.headers)
+    const path=new URL(url).pathname.slice('/rest/v1/'.length)
+    calls.push({path,method:init.method,owner:headers.get('authorization')==='Bearer '+owner.access_token,
+      capability:headers.get('x-client-info'),body:JSON.parse(init.body)})
+    if(init.method==='PATCH')return Response.json([{id:race,status:'cancelled'}])
+    return Response.json({id:race,status:path==='duels'?'open':path==='rpc/abort_duel'?'abandoned':'matched'})
+  })
+  client.auth.getSession=async()=>({data:{session:other},error:null})
+  const hostParams={hostUserId:host,location:{lat:0,lng:0},distanceKm:1,targetDistanceM:60}
+  assert.equal((await createDuel(client,hostParams,access)).data.id,race)
+  assert.equal((await cancelHostedOpenDuel(client,race,host,access)).status,'cancelled')
+  assert.equal((await joinDuel(client,race,access)).id,race)
+  assert.equal((await readyForDuel(client,race,access)).data.id,race)
+  assert.equal((await abortMatchedDuel(client,race,access)).status,'abandoned')
+  assert.deepEqual(calls.map(c=>c.method+' '+c.path),[
+    'POST duels','PATCH duels','POST rpc/join_duel','POST rpc/ready_for_duel','POST rpc/abort_duel'])
+  for(const call of calls){
+    assert.ok(call.owner)
+    assert.equal(call.capability,'runnit/sprint-60-v1')
+    assert.doesNotMatch(JSON.stringify(call.body),/fixture|access_token|session_id/)
+  }
+  lifetime.close()
+  await assert.rejects(createDuel(client,hostParams,access),/aborted/)
+  assert.equal((await cancelHostedOpenDuel(client,race,host,access)).status,'not-cancelled')
+  for(const action of [joinDuel,readyForDuel,abortMatchedDuel]){
+    await assert.rejects(action(client,race,access),/aborted/)
+  }
+  assert.equal(calls.length,5)
+})
+
+test('nearby coordinates use only the map owner even if SDK lookup resolves another participant',async()=>{
+  const {getNearbyDuels}=await import('../src/db/getNearbyDuels.ts')
+  const owner=session(host,login),other=session(guest,next)
+  const lifetime=createAuthSessionLifetime()
+  const access=duelWriteAccess(lifetime.update(owner),host,owner)
+  const point={userLocation:{lat:0.25,lng:0.5},radiusKm:5}
+  let requests=0
+  const client=transport(async(url,init)=>{
+    requests++
+    assert.equal(new URL(url).pathname,'/rest/v1/rpc/get_duels_nearby')
+    assert.ok(new Headers(init.headers).get('authorization')==='Bearer '+owner.access_token)
+    assert.deepEqual(JSON.parse(init.body),{lat:0.25,lng:0.5,radius_km:5})
+    return Response.json([])
+  })
+  client.auth.getSession=async()=>({data:{session:other},error:null})
+  const map=new AbortController()
+  assert.deepEqual((await getNearbyDuels(client,point,map.signal,access)).data,[])
+  lifetime.close()
+  await assert.rejects(getNearbyDuels(client,point,map.signal,access),/Missing duel session/)
+  assert.equal(requests,1)
 })

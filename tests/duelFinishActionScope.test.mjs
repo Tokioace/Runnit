@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createAuthSessionLifetime} from '../src/lib/authSessionLifetime.ts';
-import {duelWriteAccess} from '../src/lib/duelWriteAccess.ts';
+import {bindDuelAccess,duelWriteAccess} from '../src/lib/duelWriteAccess.ts';
 const claims={sub:'runner',session_id:'40000000-0000-4000-8000-000000000071'};
 const token='test.'+Buffer.from(JSON.stringify(claims)).toString('base64url')+'.fixture';
 const sessionData={user:{id:'runner'},access_token:token,expires_at:Math.floor(Date.now()/1000)+600};
@@ -84,7 +84,7 @@ test('timed-out finish preserves the exact payload, requests recovery and permit
  const {gpsAccelerationForStorage}=await import('../src/lib/sprintGps.ts');
  const db=readFileSync(new URL('../src/db/submitDuelResult.ts',import.meta.url),'utf8');
  const js=db.slice(db.indexOf('export async function')).replace(/export async function submitDuelResult\([\s\S]*?\n\) \{/,'async function submitDuelResult(supabase, duelId, timeMs, metrics, access) {');
- const submit=new Function('withRequestDeadline','duelObservedStepMetrics','gpsAccelerationForStorage',js+'return submitDuelResult;')(fn=>withRequestDeadline(fn,25),duelObservedStepMetrics,gpsAccelerationForStorage);
+ const submit=new Function('bindDuelAccess','withRequestDeadline','duelObservedStepMetrics','gpsAccelerationForStorage',js+'return submitDuelResult;')(bindDuelAccess,fn=>withRequestDeadline(fn,25),duelObservedStepMetrics,gpsAccelerationForStorage);
  for(const target of [50,60,100])for(const retire of [false,true]){
   const metrics={stepsCount:25,stepLengthAvgM:target/25,maxSpeedMps:9.125,maxAccelMps2:4.125,distanceM:target+1,metricsJson:{motionSamples:100,motionEvidence:'uncertain'}};
   const payload={userId:'runner',duelId:'race',timeMs:8000,startedAt:1700000000000,targetDistanceM:target,metrics};

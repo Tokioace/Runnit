@@ -25,6 +25,7 @@ $guard$;
 SET LOCAL ROLE authenticated;
 DO $mixed$
 DECLARE
+ before_ready timestamptz;
  phase text:=current_setting('test.phase');
  client text:=current_setting('test.client');
  race uuid:=nullif(current_setting('test.race'),'')::uuid;
@@ -72,9 +73,10 @@ BEGIN
   THEN RAISE EXCEPTION 'Premature mixed % m countdown',meters; END IF;
   PERFORM set_config('test.actor',host::text,true),set_config('test.session',host_session,true),
           set_config('request.headers',host_headers,true);
+  before_ready:=clock_timestamp();
   lobby:=public.ready_for_duel(race);
   IF (lobby.id=race AND lobby.status='matched' AND lobby.host_ready AND lobby.challenger_ready
-      AND lobby.start_at=statement_timestamp()+interval '10 seconds') IS NOT TRUE
+      AND lobby.start_at BETWEEN before_ready+interval '10 seconds' AND clock_timestamp()+interval '10 seconds') IS NOT TRUE
   THEN RAISE EXCEPTION 'Missing mixed % m countdown',meters; END IF;
   PERFORM set_config('test.actor',guest::text,true),set_config('test.session',guest_session,true),
           set_config('request.headers',guest_headers,true);

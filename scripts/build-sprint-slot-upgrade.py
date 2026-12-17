@@ -43,6 +43,8 @@ BEGIN
 @FIXTURE_GUARD@
  LOCK TABLE public.duels, public.ghost_run_sessions IN ACCESS EXCLUSIVE MODE;
  IF current_user<>'postgres' OR current_setting('transaction_isolation')<>'read committed'
+ OR pg_catalog.has_any_column_privilege(current_user,pg_catalog.to_regclass('auth.sessions'),'UPDATE') IS NOT TRUE
+ OR pg_catalog.has_any_column_privilege(current_user,pg_catalog.to_regclass('public.users'),'UPDATE') IS NOT TRUE
  OR has_schema_privilege('anon','runnit_session_private','USAGE')
  OR NOT has_schema_privilege('authenticated','runnit_session_private','USAGE')
  OR has_schema_privilege('authenticated','runnit_session_private','CREATE')

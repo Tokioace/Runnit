@@ -1,3 +1,4 @@
+import { bindDuelAccess } from '../src/lib/duelWriteAccess.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -8,8 +9,10 @@ test('hosted cancellation claims synchronously before the first request and prev
   assert.match(map,/const cancelHostedPendingRef = useRef\(false\)/);
   assert.match(confirm,/if \(cancelHostedPendingRef.current \|\| !authUser \|\| finishAccountRef.current !== authUser.id\) return;/);
   const claim=confirm.indexOf('cancelHostedPendingRef.current = true;');
+  const authorization=confirm.indexOf('await requestDuelAccess(authUser)');
   const request=confirm.indexOf('await cancelHostedOpenDuel');
-  assert.ok(claim>=0 && request>claim);
+  assert.ok(claim>=0 && authorization>claim && request>authorization);
+  assert.match(confirm.slice(authorization,request),/if \(finishAccountRef.current !== authUser.id\) return;\s*if \(knownNonOpenRunIdsRef.current.has\(run.id\) \|\| \(run.expiresAt && !isOpenEventAvailable\(run.expiresAt\)\)\) \{[^}]+return;/);
   assert.match(map,/const handleCancelHostedRun = \(run: HostedOpenDuel\) => \{\s*if \(cancelHostedPendingRef.current/);
   assert.match(map,/const keepHostedRun = \(\) => \{\s*if \(cancelHostedPendingRef.current\) return;\s*setCancelConfirmation\(null\);/);
 });
@@ -74,11 +77,16 @@ test('hosted cancellation and its readback release the lock on timeout without o
   .replace('export async function listHostedOpenDuels(client: DuelClient, hostUserId: string, parentSignal?: AbortSignal): Promise<HostedOpenDuel[]>','async function listHostedOpenDuels(client, hostUserId, parentSignal)')
   .replace('export async function cancelHostedOpenDuel(','async function cancelHostedOpenDuel(')
   .replace('client: DuelClient, duelId: string, hostUserId: string,','client, duelId, hostUserId,')
+  .replace('access: DuelWriteAccess','access')
   .replace('): Promise<CancelHostedDuelResult> {',') {')
   .replace('export function cancelHostedDuelMessage(result: CancelHostedDuelResult): string','function cancelHostedDuelMessage(result)');
- const bounded=fn=>withRequestDeadline(fn,25);
- const {cancelHostedOpenDuel,cancelHostedDuelMessage}=new Function('withRequestDeadline',js+'return {cancelHostedOpenDuel,cancelHostedDuelMessage};')(bounded);
- const setup=new Function('cancelHostedPendingRef','authUser','finishAccountRef','cancelConfirmation','cancellingRunId','knownNonOpenRunIdsRef','isOpenEventAvailable','setCancelConfirmation','setCancellingRunId','setCancelError','setRaceNotice','cancelHostedOpenDuel','cancelHostedDuelMessage','supabase','setRegionalRuns','setHostedOpenDuels','setOpenRuns','withRequestDeadline','applyMatchedDuel','requestHostedDiscoveryRef','removeRaceById',confirm+'return confirmCancelHostedRun;');
+ const bounded=(fn,_timeout,parent)=>withRequestDeadline(fn,25,parent);
+ const {cancelHostedOpenDuel,cancelHostedDuelMessage}=new Function('withRequestDeadline','bindDuelAccess',js+'return {cancelHostedOpenDuel,cancelHostedDuelMessage};')(bounded,bindDuelAccess);
+ const requestDuelAccess=async authUser=>{
+  assert.equal(authUser.id,host);
+  return {signal:new AbortController().signal,preview:true};
+ };
+ const setup=new Function('requestDuelAccess','cancelHostedPendingRef','authUser','finishAccountRef','cancelConfirmation','cancellingRunId','knownNonOpenRunIdsRef','isOpenEventAvailable','setCancelConfirmation','setCancellingRunId','setCancelError','setRaceNotice','cancelHostedOpenDuel','cancelHostedDuelMessage','supabase','setRegionalRuns','setHostedOpenDuels','setOpenRuns','withRequestDeadline','applyMatchedDuel','requestHostedDiscoveryRef','removeRaceById',confirm+'return confirmCancelHostedRun;').bind(null,requestDuelAccess);
  const host='d7c19625-40ac-4c53-a52f-b0657a412b8e',id='1c4ee7a1-3af8-498c-969a-fbb79d9b0a51';
  for(const stalled of ['update','readback'])for(const retired of [false,true]){
   const account={current:host},lock={current:false},known={current:new Set()},calls=[],signals=[],notices=[],errors=[],markers=[],reads=[],busy=[];

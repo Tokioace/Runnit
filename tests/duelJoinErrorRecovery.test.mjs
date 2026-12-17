@@ -1,3 +1,5 @@
+import {bindDuelAccess} from '../src/lib/duelWriteAccess.ts';
+const requestDuelAccess = async () => ({signal:new AbortController().signal,preview:true});
 import {legacySprint60} from '../src/lib/legacySprint60.ts';
 import { isSprintDistance } from '../src/lib/sprintDistance.ts';
 import test from 'node:test';
@@ -71,11 +73,11 @@ test('ambiguous or unavailable join rejection requests immediate serialized matc
 test('timed-out join releases its lock without retiring the marker or starting a race',{timeout:3000},async()=>{
  const {withRequestDeadline}=await import('../src/lib/requestDeadline.ts');
  const db=readFileSync(new URL('../src/db/joinDuel.ts',import.meta.url),'utf8');
- const js=db.slice(db.indexOf('export async function')).replace('export async function joinDuel(supabase: SupabaseClient, duelId: string)','async function joinDuel(supabase, duelId)');
- const joinDuel=new Function('withRequestDeadline',js+'return joinDuel;')(fn=>withRequestDeadline(fn,25));
+ const js=db.slice(db.indexOf('export async function')).replace('export async function joinDuel(supabase: SupabaseClient, duelId: string, access: DuelWriteAccess)','async function joinDuel(supabase, duelId, access)');
+ const joinDuel=new Function('bindDuelAccess','withRequestDeadline',js+'return joinDuel;')(bindDuelAccess,fn=>withRequestDeadline(fn,25));
  const map=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8');
  const block=map.slice(map.indexOf('const handleJoinRun ='),map.indexOf('// Both views use the exact same secure callbacks')).replace('(run: OpenRun)','(run)');
- const setup=new Function('legacySprint60','requireRaceAccount','currentUser','authUser','joiningRunRef','finishAccountRef','race','activeDuelIdRef','unconfirmedRecoveryHintRef','hostingRunPendingRef','knownNonOpenRunIdsRef','isOpenEventAvailable','setOpenRuns','setHostedOpenDuels','setRegionalRuns','setSelectedRunId','setDiscoveryRefreshTick','setRaceNotice','supabase','joinDuel','applyMatchedDuel','endedDuelIdsRef','completedDuelIdsRef','classifyDuelJoinError','requestMatchRecoveryRef','removeRaceById','isSprintDistance','awaitingFinish',block+'return handleJoinRun;').bind(null,legacySprint60);
+ const setup=new Function('requestDuelAccess','legacySprint60','requireRaceAccount','currentUser','authUser','joiningRunRef','finishAccountRef','race','activeDuelIdRef','unconfirmedRecoveryHintRef','hostingRunPendingRef','knownNonOpenRunIdsRef','isOpenEventAvailable','setOpenRuns','setHostedOpenDuels','setRegionalRuns','setSelectedRunId','setDiscoveryRefreshTick','setRaceNotice','supabase','joinDuel','applyMatchedDuel','endedDuelIdsRef','completedDuelIdsRef','classifyDuelJoinError','requestMatchRecoveryRef','removeRaceById','isSprintDistance','awaitingFinish',block+'return handleJoinRun;').bind(null,requestDuelAccess,legacySprint60);
  for(const target of [50,60,100])for(const retire of ['none','account','matched']){
   const run={id:'race',hostUserId:'host',targetDistanceM:target,distanceMeters:target};
   const account={current:'runner'},joining={current:null},active={current:null},known={current:new Set()},notices=[],calls=[],transitions=[],reads=[],markers=[];
@@ -87,7 +89,7 @@ test('timed-out join releases its lock without retiring the marker or starting a
   }})};
   const mutate=()=>markers.push('retired');
   const join=setup(()=>true,{}, {id:'runner'},joining,account,{status:'idle'},active,{current:null},{current:false},known,()=>true,mutate,mutate,mutate,mutate,()=>{},v=>notices.push(v),supabase,joinDuel,v=>transitions.push(v),{current:new Set()},{current:new Set()},classifyDuelJoinError,{current:()=>reads.push('recovery')},removeRaceById,isSprintDistance,()=>false);
-  const first=join(run);assert.equal(joining.current,'race');assert.ok(signal instanceof AbortSignal);
+  const first=join(run);await Promise.resolve();assert.equal(joining.current,'race');assert.ok(signal instanceof AbortSignal);
   await join(run);assert.equal(calls.length,1);
   if(retire==='account')account.current=null;
   if(retire==='matched')active.current='race';

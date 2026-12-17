@@ -95,7 +95,9 @@ SELECT set_config('test.mixed',:'mixed_id',true);
 SELECT set_config('test.actor','00000000-0000-4000-8000-000000000011',true);
 SELECT set_config('test.session','10000000-0000-4000-8000-000000000011',true);
 DO $mixed$
-DECLARE race uuid:=current_setting('test.mixed')::uuid; result public.duels;
+DECLARE
+ before_ready timestamptz;
+ race uuid:=current_setting('test.mixed')::uuid; result public.duels;
 BEGIN
  PERFORM set_config('request.headers','{"x-client-info":"supabase-js-web/legacy"}',true);
  IF EXISTS(SELECT 1 FROM public.duels WHERE id=race) THEN
@@ -117,9 +119,12 @@ BEGIN
   RAISE EXCEPTION 'Incorrect first Ready'; END IF;
  PERFORM set_config('test.actor','00000000-0000-4000-8000-000000000012',true);
  PERFORM set_config('test.session','10000000-0000-4000-8000-000000000012',true);
+ before_ready:=clock_timestamp();
  result:=public.ready_for_duel(race);
- IF result.start_at IS DISTINCT FROM statement_timestamp()+interval '10 seconds' THEN
+ IF (result.start_at BETWEEN before_ready+interval '10 seconds' AND clock_timestamp()+interval '10 seconds') IS NOT TRUE THEN
   RAISE EXCEPTION 'Compatible clients missing canonical start'; END IF;
+ IF (public.ready_for_duel(race)).start_at IS DISTINCT FROM result.start_at THEN
+  RAISE EXCEPTION 'Repeated Ready moved the scheduled start'; END IF;
  IF NOT EXISTS(SELECT 1 FROM public.duels WHERE id=race AND start_at=result.start_at) THEN
   RAISE EXCEPTION 'Compatible client cannot recover its own start'; END IF;
  PERFORM set_config('request.headers','{}',true);

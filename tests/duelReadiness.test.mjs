@@ -51,6 +51,8 @@ test('Ready acknowledgement must confirm the same participants and the requestin
    assert.throws(()=>check(row,base,{id:actor}),/eigene Bereitschaft nicht eindeutig bestätigt/);
   }
  }
- assert.match(block,/catch \{[\s\S]*?if \(stillCurrent\(\)\) requestMatchRecoveryRef.current\?\.\(\);/);
+ assert.match(block,/classifyDuelJoinError\(error\) === 'permission'/);
+ assert.match(block,/Bereitschaft noch nicht bestätigt/);
+ assert.match(block,/catch \(error\) \{[\s\S]*?if \(stillCurrent\(\)\) requestMatchRecoveryRef.current\?\.\(\);/);
  assert.match(block,/finally \{\s*releaseWrite\(\);/);
 });

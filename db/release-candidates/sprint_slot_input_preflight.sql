@@ -43,7 +43,9 @@ WITH expected(signature,hash,occurrences) AS (
   'runner_stats_preferences','account_deletion_requests','archived_personal_duel_times','runner_ranking_regions']) AS tabs(tab)
 )
 SELECT
- (current_user='postgres' AND pg_catalog.current_setting('transaction_isolation')='read committed') AS operator_context,
+ (current_user='postgres' AND pg_catalog.current_setting('transaction_isolation')='read committed'
+   AND pg_catalog.has_any_column_privilege(current_user,pg_catalog.to_regclass('auth.sessions'),'UPDATE')
+   AND pg_catalog.has_any_column_privilege(current_user,pg_catalog.to_regclass('public.users'),'UPDATE')) IS TRUE AS operator_context,
  (r.app IS NOT NULL AND r.guest IS NOT NULL AND r.session_schema IS NOT NULL
    AND NOT pg_catalog.has_schema_privilege(r.guest,r.session_schema,'USAGE')
    AND pg_catalog.has_schema_privilege(r.app,r.session_schema,'USAGE')

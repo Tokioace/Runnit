@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { abortMatchedDuel } from '../src/db/abortMatchedDuel.ts';
 
+const access = {signal:new AbortController().signal,preview:true};
 const duel = 'a9327ea6-733e-4f3d-a8e2-64ad5da281cd';
 const read = (path) => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 
@@ -13,7 +14,7 @@ test('aborting a duel requires confirmed matching server result', async () => {
     seen.push({ name, params });
     return { data: { id: duel, status: 'abandoned' }, error: null };
   }})};
-  assert.deepEqual(await abortMatchedDuel(client, duel), { id: duel, status: 'abandoned' });
+  assert.deepEqual(await abortMatchedDuel(client, duel, access), { id: duel, status: 'abandoned' });
   assert.deepEqual(seen, [{ name: 'abort_duel', params: { p_duel_id: duel } }]);
 });
 
@@ -24,12 +25,12 @@ test('no optimistic local success from RPC errors or mismatched rows', async () 
     { data: { id: 'another', status: 'abandoned' }, error: null },
     { data: null, error: null },
   ]) {
-    await assert.rejects(abortMatchedDuel({ rpc: () => ({ abortSignal: async () => result }) }, duel));
+    await assert.rejects(abortMatchedDuel({ rpc: () => ({ abortSignal: async () => result }) }, duel, access));
   }
 });
 
 test('invalid duel IDs never reach Supabase', async () => {
-  await assert.rejects(abortMatchedDuel({ rpc: () => { throw Error('called'); } }, 'demo-run-42'), /Ungültige Renn-ID/);
+  await assert.rejects(abortMatchedDuel({ rpc: () => { throw Error('called'); } }, 'demo-run-42', access), /Ungültige Renn-ID/);
 });
 
 test('server abort RPC is authenticated, checks participants and is idempotent', () => {
@@ -65,7 +66,7 @@ test('all three UIs confirm and use the shared server abort; no local-only termi
   const lobby = read('src/components/race/ReadyLobby.tsx');
   const countdown = read('src/components/race/RaceCountdown.tsx');
   assert.match(map, /const confirmAbortMatchedDuel = async \(duelId: string\) =>/);
-  assert.match(map, /await abortMatchedDuel\(supabase, duelId\)/);
+  assert.match(map, /await abortMatchedDuel\(supabase, duelId, access\)/);
   assert.match(map, /clearAbortedDuel\(duelId, false\)/);
   assert.match(map, /onAbort=\{\(\) => confirmAbortMatchedDuel\(matchedDuel.id\)\}/);
   assert.match(map, /onAbort=\{\(\) => confirmAbortMatchedDuel\(matchOverlay.duelId\)\}/);

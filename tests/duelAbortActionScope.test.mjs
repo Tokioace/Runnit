@@ -1,3 +1,5 @@
+import {bindDuelAccess} from '../src/lib/duelWriteAccess.ts';
+const requestDuelAccess = async () => ({signal:new AbortController().signal,preview:true});
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -10,7 +12,7 @@ test('abort rejects retired accounts, other duels and terminal states before acq
  assert.ok(abort.indexOf('if (!stillCurrent())')<abort.indexOf('await abortMatchedDuel'));
 });
 test('late successful abort cannot clear an obsolete or completed duel',()=>{
- assert.match(abort,/await abortMatchedDuel\(supabase, duelId\);\s*if \(finishAccountRef.current !== authUser.id\) return;\s*if \(!stillCurrent\(\)\) return;/);
+ assert.match(abort,/await abortMatchedDuel\(supabase, duelId, access\);\s*if \(finishAccountRef.current !== authUser.id\) return;\s*if \(!stillCurrent\(\)\) return;/);
  assert.match(abort,/if \(confirmed.id !== duelId \|\| confirmed.status !== 'abandoned'\)/);
  assert.ok(abort.indexOf('if (!stillCurrent()) return;')<abort.indexOf('clearAbortedDuel(duelId, false)'));
 });
@@ -21,7 +23,7 @@ test('late errors are ignored only for retired duels and the write gate always r
 test('ambiguous abort and Ready responses request immediate read-only recovery for the current duel',()=>{
  const ready=source.slice(source.indexOf('const confirmMatchReady ='),source.indexOf('// Joining and starting races'));
  const abortCatch=abort.slice(abort.indexOf('} catch (error) {'));
- const readyCatch=ready.slice(ready.indexOf('} catch {'));
+ const readyCatch=ready.slice(ready.indexOf('} catch (error) {'));
  assert.match(abortCatch,/if \(stillCurrent\(\)\) requestMatchRecoveryRef.current\?\.\(\);\s*if \(stillCurrent\(\)\) throw error;/);
  assert.match(readyCatch,/if \(stillCurrent\(\)\) requestMatchRecoveryRef.current\?\.\(\);\s*\} finally \{\s*releaseWrite\(\);/);
  assert.doesNotMatch(abortCatch,/clearAbortedDuel\(|abortMatchedDuel\(/);
@@ -32,10 +34,10 @@ test('timed-out abort releases its local gate and requests read-only recovery, n
  const {withRequestDeadline}=await import('../src/lib/requestDeadline.ts');
  const {createDuelWriteGate}=await import('../src/lib/duelWriteGate.ts');
  const db=readFileSync(new URL('../src/db/abortMatchedDuel.ts',import.meta.url),'utf8');
- const js=db.slice(db.indexOf('export async function')).replace("export async function abortMatchedDuel(supabase: SupabaseClient, duelId: string): Promise<{ id: string; status: 'abandoned' }>","async function abortMatchedDuel(supabase, duelId)");
- const makeAbort=new Function('withRequestDeadline',js+'return abortMatchedDuel;');
- const abortMatchedDuel=makeAbort(fn=>withRequestDeadline(fn,25));
- const makeConfirm=new Function('authUser','finishAccountRef','activeDuelIdRef','endedDuelIdsRef','completedDuelIdsRef','duelWriteGate','supabase','abortMatchedDuel','clearAbortedDuel','requestMatchRecoveryRef',abort.replace('(duelId: string)','(duelId)')+'return confirmAbortMatchedDuel;');
+ const js=db.slice(db.indexOf('export async function')).replace("export async function abortMatchedDuel(supabase: SupabaseClient, duelId: string, access: DuelWriteAccess): Promise<{ id: string; status: 'abandoned' }>","async function abortMatchedDuel(supabase, duelId, access)");
+ const makeAbort=new Function('bindDuelAccess','withRequestDeadline',js+'return abortMatchedDuel;');
+ const abortMatchedDuel=makeAbort(bindDuelAccess,fn=>withRequestDeadline(fn,25));
+ const makeConfirm=new Function('requestDuelAccess','authUser','finishAccountRef','activeDuelIdRef','endedDuelIdsRef','completedDuelIdsRef','duelWriteGate','supabase','abortMatchedDuel','clearAbortedDuel','requestMatchRecoveryRef',abort.replace('(duelId: string)','(duelId)')+'return confirmAbortMatchedDuel;');
  const duelId='12345678-1234-4234-8234-123456789abc';
  for(const target of [50,60,100])for(const retire of [false,true]){
   const gate=createDuelWriteGate(),active={current:duelId},ended={current:new Set()},completed={current:new Set()};
@@ -45,8 +47,8 @@ test('timed-out abort releases its local gate and requests read-only recovery, n
    signal=s;calls.push({name,args});
    return new Promise(resolve=>{release=resolve;});
   }})};
-  const confirm=makeConfirm({id:'runner'},{current:'runner'},active,ended,completed,{current:gate},supabase,abortMatchedDuel,(...args)=>transitions.push(args),{current:()=>reads.push(active.current)});
-  const first=confirm(duelId);
+  const confirm=makeConfirm(requestDuelAccess,{id:'runner'},{current:'runner'},active,ended,completed,{current:gate},supabase,abortMatchedDuel,(...args)=>transitions.push(args),{current:()=>reads.push(active.current)});
+  const first=confirm(duelId);await Promise.resolve();
   assert.deepEqual(calls,[{name:'abort_duel',args:{p_duel_id:duelId}}]);
   assert.ok(signal instanceof AbortSignal);
   assert.equal(gate.tryAcquire(duelId),null);

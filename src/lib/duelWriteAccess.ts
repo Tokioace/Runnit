@@ -19,3 +19,16 @@ export function duelWriteAccess(
       session.expires_at * 1000 <= Date.now() || !matchesRaceSession(signal, session)) return;
   return { signal, token: session.access_token };
 }
+
+// The SDK resolves getSession again during dispatch. Only pin the builder
+// for this request. Never persist a bearer or modify shared client headers.
+export function bindDuelAccess<T extends { setHeader(name: string, value: string): unknown }>(
+  query: T, access: DuelWriteAccess,
+): T {
+  if (!access?.signal || access.signal.aborted ||
+      ('token' in access ? !access.token : access.preview !== true)) {
+    throw new Error('Missing duel session');
+  }
+  if ('token' in access) query.setHeader('Authorization', 'Bearer ' + access.token);
+  return query;
+}

@@ -32,6 +32,12 @@ let opponentMs,resultsOffline=false,failedReads=0
 const holdResults=Promise.withResolvers(),holdRepeat=Promise.withResolvers()
 const tie=process.env.STREET_QA_DUEL_TIE==='1'
 const admission=Promise.withResolvers(),terminal=Promise.withResolvers(),manual=Promise.withResolvers()
+// No Realtime INSERT announces this offer. Headerless subscriptions
+// cannot see an open 60 m row, even on a fully connected client.
+const silentOffer={id:id(10),host_user_id:peer,status:'open',target_distance_m:60,
+  location:{type:'Point',coordinates:[coords.longitude,coords.latitude+.001]},
+  expires_at:new Date(Date.now()+3600000).toISOString()}
+let silentReads=0
 let phase='initial'
 let abortWrites=0
 const restoredAbort=Promise.withResolvers()
@@ -118,6 +124,12 @@ async function respond(route){
       return send([{...duel,status:'abandoned'}])
     }
   }else if(req.method()==='POST'){
+    if(path==='/rest/v1/rpc/get_duels_nearby'&&['silent','withdrawn'].includes(phase)){
+      assert.equal(req.headers()['x-client-info'],'runnit/sprint-60-v1')
+      assert.deepEqual(req.postDataJSON(),{lat:coords.latitude,lng:coords.longitude,radius_km:5})
+      silentReads++
+      return send(phase==='silent'?[silentOffer]:[])
+    }
     if(['/rest/v1/rpc/get_duels_nearby','/rest/v1/rpc/get_top_ghost_runs'].includes(path))return send([])
     if(phase==='list-unavailable'&&path==='/rest/v1/rpc/abort_duel'){
       assert.deepEqual(req.postDataJSON(),{p_duel_id:duel.id})
@@ -270,6 +282,25 @@ try{
     await capture('realtime-list')
     assert.equal(joins.length,1)
     const initial=reads.length
+    phase='silent'
+    const offer=page.getByRole('article',{name:'1v1-Duell, 60 Meter'})
+    await offer.getByText(/@NeonRush/).waitFor({timeout:22000})
+    assert.equal(silentReads,1)
+    assert.equal(joins.length,1)
+    assert.equal(reads.length,initial)
+    assert.ok(await live.isVisible())
+    assert.ok(await offer.getByRole('button',{name:/BEITRETEN/i}).isEnabled())
+    assert.equal(await active(),null)
+    await capture('realtime-silent-offer')
+    // RLS also hides a withdrawn offer from a nonparticipant.
+    phase='withdrawn'
+    await offer.waitFor({state:'detached',timeout:22000})
+    await empty.waitFor()
+    assert.equal(silentReads,2)
+    assert.equal(joins.length,1)
+    assert.equal(reads.length,initial)
+    assert.equal(await active(),null)
+    console.log('60 m offer found and withdrawn in the stationary list without Realtime events')
     phase='foreign'
     joins[0].insert({...duel,id:id(5),host_user_id:id(6),challenger_user_id:id(7)})
     await page.waitForTimeout(300)

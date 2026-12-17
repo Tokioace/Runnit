@@ -84,11 +84,15 @@ probe_active waiting
 request 71 -v race="$race" <<'SQL'
 SET test.race=:'race';
 DO $ready$
-DECLARE duel public.duels;
+DECLARE
+ before_ready timestamptz;
+ duel public.duels;
 BEGIN
+ before_ready:=clock_timestamp();
  duel:=public.ready_for_duel(current_setting('test.race')::uuid);
  IF (duel.challenger_ready AND duel.host_ready AND duel.status='matched'
-   AND duel.target_distance_m=60 AND duel.start_at=statement_timestamp()+interval '10 seconds') IS NOT TRUE
+   AND duel.target_distance_m=60
+   AND duel.start_at BETWEEN before_ready+interval '10 seconds' AND clock_timestamp()+interval '10 seconds') IS NOT TRUE
  THEN RAISE EXCEPTION '60 m paired start not scheduled'; END IF;
 END
 $ready$;

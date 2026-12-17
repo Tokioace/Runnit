@@ -25,6 +25,13 @@ def contract(sql):
 
 
 class SprintInputTest(unittest.TestCase):
+    def test_existing_operator_lock_privileges_required_before_and_under_lock(self):
+        for relation in ('auth.sessions', 'public.users'):
+            privilege = f"pg_catalog.has_any_column_privilege(current_user,pg_catalog.to_regclass('{relation}'),'UPDATE')"
+            self.assertIn(privilege, query)
+            for candidate in (real, synthetic):
+                self.assertIn(privilege+' IS NOT TRUE', candidate.split('FOR entry IN')[0])
+
     def test_fixture_runs_once_before_install_and_preserves_rollback(self):
         fixture = (builder['SOURCE'] / 'test_upgrade_sprint_slots.sql').read_text()
         self.assertEqual(fixture.count(r'\ir sprint_slot_input_fixture.sql'), 1)
@@ -226,7 +233,7 @@ class SprintInputTest(unittest.TestCase):
         self.assertTrue(sql.startswith('WITH expected('))
         self.assertTrue(sql.endswith('FROM roles r;\n'))
         self.assertEqual(sql.count(';'), 1)
-        self.assertNotRegex(sql.replace("'CREATE'", "''"), r'(?im)^\s*\\|\b(?:DO|CALL|SET|CREATE|ALTER|DROP|INSERT|UPDATE|DELETE|LOCK|COPY|INTO|set_config|pg_current_xact_id)\b')
+        self.assertNotRegex(sql.replace("'CREATE'", "''").replace("'UPDATE'", "''"), r'(?im)^\s*\\|\b(?:DO|CALL|SET|CREATE|ALTER|DROP|INSERT|UPDATE|DELETE|LOCK|COPY|INTO|set_config|pg_current_xact_id)\b')
         relations = set(re.findall(r'(?i)\b(?:FROM|JOIN)\s+([\w.]+)', sql))
         self.assertEqual(relations, {'expected', 'roles', 'checked', 'session_tables',
             'pg_catalog.pg_proc', 'pg_catalog.pg_language', 'pg_catalog.pg_class',
@@ -267,7 +274,7 @@ class SprintInputTest(unittest.TestCase):
         # prerequisite, including the nested policy block imported from disk.
         before_ddl = real[real.index(' LOCK TABLE'):real.index('   changed:=')]
         self.assertEqual(sha256(before_ddl.encode()).hexdigest(),
-                         'f6a8eb12bd5da1e75edb3941cb11f30a43ad3af3615fff49542b95383eeac635')
+                         '839e1dae4cdf0e43bca1e65543db3db746eb85382861a36c20702a46dcdfb9db')
         tables = before_ddl.split('FOREACH tab IN ARRAY ')[1].split(' LOOP')[0]
         self.assertIn('unnest(' + tables + ')', query)
         self.assertEqual(query.count("'(SELECTrunnit_session_private.has_live_session()AShas_live_session)'"), 2)

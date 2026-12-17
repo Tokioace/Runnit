@@ -1,4 +1,4 @@
-import type { DuelWriteAccess } from '../lib/duelWriteAccess.ts';
+import { bindDuelAccess, type DuelWriteAccess } from '../lib/duelWriteAccess.ts';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { withRequestDeadline } from '../lib/requestDeadline.ts';
 import { duelObservedStepMetrics } from '../lib/duelMotionEvidence.ts';
@@ -36,9 +36,6 @@ export async function submitDuelResult(
       p_distance_m: metrics?.distanceM ?? null,
       p_metrics_json: metrics?.metricsJson ?? null,
     });
-    // fetchWithAuth can observe a different login during the async dispatch.
-    // Pin this request only. Never put a credential in metrics or storage.
-    if ('token' in access) query.setHeader('Authorization', 'Bearer ' + access.token);
-    return query.abortSignal(signal);
+    return bindDuelAccess(query, access).abortSignal(signal);
   }, undefined, access.signal);
 }

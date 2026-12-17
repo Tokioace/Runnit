@@ -78,7 +78,7 @@ test('own open race uses smaller mobile popup without weakening cancellation che
   assert.match(map,/run\.isOwn \? 'DEIN 1V1' : '1v1 DUELL'/);
   assert.match(css,/is-own-popup/);
   assert.match(screen,/result\.status === 'cancelled'/);
-  assert.match(screen,/cancelHostedOpenDuel\(supabase, run\.id, authUser\.id\)/);
+  assert.match(screen,/cancelHostedOpenDuel\(supabase, run\.id, authUser\.id, access\)/);
   assert.match(screen,/runnit-cancel-panel/);
   assert.match(screen,/aria-modal="true" aria-labelledby="cancel-hosted-title"/);
   assert.match(arcadeCss,/runnit-cancel-confirm/);

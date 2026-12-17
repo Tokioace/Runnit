@@ -23,7 +23,6 @@ const lib=new URL('../src/lib/',import.meta.url).href
 async function client(){
   const hooks=registerHooks({
     resolve(name,context,next){
-      if(context.parentURL?.endsWith('/src/db/createDuel.ts') && name==='../lib/duelLocation')name+='.ts'
       if(context.parentURL===lib+'supabaseClient.ts' && ['./authRedirect','./nativeAuthStorage'].includes(name))name+='.ts'
       return next(name,context)
     },
@@ -109,19 +108,19 @@ test('the bundled client restores the vault and sends its 60 m capability on rea
   const active=await sdk.from('duels').select('id')
     .or('host_user_id.eq.'+id+',challenger_user_id.eq.'+id).in('status',['open','matched']).limit(1)
   assert.deepEqual(active.data,[])
-  const hostParams={hostUserId:id,location:{lat:0,lng:0},distanceKm:0.06}
-  const before=calls.length
-  await assert.rejects(createDuel(sdk,{...hostParams,targetDistanceM:75}),/Unsupported sprint distance/)
-  assert.equal(calls.length,before)
-  assert.equal((await createDuel(sdk,{...hostParams,targetDistanceM:60})).data?.target_distance_m,60)
-  // Each operation below has an independent response fixture, not a live pair.
-  assert.equal((await joinDuel(sdk,duel)).id,duel)
-  assert.equal((await readyForDuel(sdk,duel)).error,null)
   const login=createAuthSessionLifetime()
   t.after(()=>login.close())
   const stored=JSON.parse(session)
   const access=duelWriteAccess(login.update(stored),id,stored)
   assert.ok(access)
+  const hostParams={hostUserId:id,location:{lat:0,lng:0},distanceKm:0.06}
+  const before=calls.length
+  await assert.rejects(createDuel(sdk,{...hostParams,targetDistanceM:75},access),/Unsupported sprint distance/)
+  assert.equal(calls.length,before)
+  assert.equal((await createDuel(sdk,{...hostParams,targetDistanceM:60},access)).data?.target_distance_m,60)
+  // Each operation below has an independent response fixture, not a live pair.
+  assert.equal((await joinDuel(sdk,duel,access)).id,duel)
+  assert.equal((await readyForDuel(sdk,duel,access)).error,null)
   assert.equal((await submitDuelResult(sdk,duel,8123,{distanceM:60},access)).error,null)
   assert.equal((await getDuelResults(sdk,duel)).error,null)
   assert.deepEqual(calls,['/rest/v1/rpc/list_beta_runnit_records','/rest/v1/ghost_run_sessions',
