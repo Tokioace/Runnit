@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V325 · Referenzvergleich · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V326 · Pause im Tiefstart · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V325
+## Aktueller Prüfstand V326
+
+[Vorlauf und reduzierte Bewegung](street-studio.md#v326--vorlauf-und-reduzierte-bewegung) für Zak und Zoe. Eine Pause beim Wechsel zu reduzierter Bewegung behält keine unsichtbare restliche Startanimation mehr. Der Wechsel über GO wird auch bei kurzen Bildabständen sofort angezeigt. Vier Fehlerproben vor der jeweiligen Änderung reproduziert. Lokal sind 2.315 Tests in 391 Dateien, 46 iOS-Projektprüfungen, zehn API-Tests im Prozess, TypeScript und beide Web-Builds bestanden.
+
+### V325
+
+Alle sechs GitHub-Prüfungen einschließlich der [Browserprüfung](https://github.com/Tokioace/Runnit/actions/runs/49963194789) bestanden.
 
 [Widersprüchliche Referenzdaten](ghost-native-acceptance.md#v325--widersprüchliche-referenzdaten) bei unterbrochenen Ghost-Läufen und unvollständiger Bewegungserfassung in beiden Rennmodi geprüft. Die lokale Feldanalyse übernimmt nur belegte Schrittwerte und behält unabhängige GPS-Vergleiche bei. Die drei neuen Tests reproduzieren das bisherige Fehlverhalten. Die Live-Wertung ist unverändert. Lokal sind 2.311 Tests in 390 Dateien, 46 iOS-Projektprüfungen, zehn API-Tests im Prozess, TypeScript und beide Web-Builds bestanden. Die 377 Dateien des Street-Builds stimmen mit V324 überein.
 

@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V325
+Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V326
 
 ## Jetzt einsteigen
 
@@ -16,6 +16,7 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritte. Die [Entwicklung V173 bis V259](docs/archive/agents-v173-v259.md) enthält die bisherigen Entscheidungen, Risiken und Nachweise. Die darin benannten Abnahmen gelten fort, soweit sie nicht inzwischen belegt oder durch eine neuere Entscheidung ersetzt sind.
 
+- V326 [Vorlauf und reduzierte Bewegung](docs/street-studio.md#v326--vorlauf-und-reduzierte-bewegung) beim Tiefstart. Nach der Browserprüfung bei 0 und 30 m die Ansichten mit V324 vergleichen. V325 `5afc5dce` mit sechs erfolgreichen Prüfungen einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49963194789). Die unabhängige Prüfung der Ladefolge ergab keinen Hinweis auf eine veraltete Pose. Den Übergang bei langsamem Laden am Gerät beobachten.
 - V325 [Widersprüchliche Referenzdaten](docs/ghost-native-acceptance.md#v325--widersprüchliche-referenzdaten) im privaten Auswertungswerkzeug abgesichert. V324 `cefd7113` mit sechs erfolgreichen Prüfungen einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49962141658). [Perspektivische Bahn](docs/review/v324-browser.webp) mit [V323](docs/review/v323-browser.webp) bei denselben Positionen verglichen. Als Nächstes Wiedergabe bei verzögertem Modellstart und unterbrochenem Vorlauf prüfen. Die signierten Geräteprüfungen bleiben offen.
 - V324 [Bahn und Kamera](docs/street-studio.md#v324--bahn-und-kamera) an dieselbe Perspektive gekoppelt. In der Browserprüfung Rückkehr zur Zwischenzeit und reduzierte Bewegung kontrollieren. V323 `51b3de70` mit sechs erfolgreichen Prüfungen einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49961123361). [Start, Abdruck und halbe Strecke](docs/review/v323-browser.webp) mit V321 verglichen. Echte Bildrate und optische Beurteilung am Gerät weiter offen.
 - V323 [Abrollen im Sprint](docs/street-studio.md#v323--abrollen-im-sprint) mit überprüftem Kontakt beider Modelle. Nach der Browserprüfung mit [V321](docs/review/v321-browser.webp) vergleichen und die Bewegung der Bahnmarkierungen separat prüfen. V322 `24896f1e` mit sechs erfolgreichen Prüfungen einschließlich [Chromium und synthetischer Kontoübernahme](https://github.com/Tokioace/Runnit/actions/runs/49959668150). Die Prüfung auf dem iPhone bleibt offen.

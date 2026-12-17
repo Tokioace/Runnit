@@ -1,5 +1,6 @@
 import { memo, useState, useEffect, useRef, useMemo, useLayoutEffect } from 'react'
 import { Flag, Maximize2, X, Pause, Play } from 'lucide-react'
+import { watchReplay } from '../motion/replayClock'
 import ReplayRunner from '../motion/ReplayRunner'
 import RouteTrace from '../RouteTrace'
 import { atTime, type Progress, type Point } from '../geometry'
@@ -121,35 +122,14 @@ export default function SprintReplay({points,distance,ms,userId,path,mode,label=
     return rows.map(row=>({...row,fastest:!tied&&best===raceCentiseconds(row.duration),
       width:row.duration/slowest*100+'%'}))
   },[splits,points])
-  useEffect(()=>{
-    if(!playing)return
-    let frame:number, last=0, next=0
-    const start=performance.now(), initial=pos.current
-    const reduced=window.matchMedia('(prefers-reduced-motion: reduce)')
-    const interval=1000/60
-    function render(now:number){
-      pos.current=Math.min(ms,initial+Math.max(0,now-start)*rate)
-      // The dialog may open or close mid-run. Change only the paint
-      // cadence, keeping the same playback clock and exact finish time.
-      const smooth=theater.current?.open&&!reduced.matches
-      if(pos.current===ms||(smooth?now+1>=next:now-last>=30)){
-        seek(pos.current)
-        last=now
-        // Keep sub-millisecond rounding from dropping every other frame
-        // at 60 Hz. After a stall, skip missed frames instead of queuing.
-        next=smooth&&next&&now-next<interval?next+interval:now+interval
-      }
-      if(pos.current<ms)frame=requestAnimationFrame(render)
-      else {
-        toggle(false)
-        if(rate===.25)speed(1)
-      }
+  const pausedLeadIn=!playing&&stamp<0
+  useEffect(()=>watchReplay({
+    position:pos,playing,duration:ms,rate,expanded:()=>!!theater.current?.open,seek,
+    stop:finished=>{
+      toggle(false)
+      if(finished&&rate===.25)speed(1)
     }
-    const stop=()=>{if(document.hidden)toggle(false)}
-    frame=requestAnimationFrame(render)
-    document.addEventListener('visibilitychange',stop)
-    return ()=>{cancelAnimationFrame(frame);document.removeEventListener('visibilitychange',stop)}
-  },[playing,rate,ms,cut])
+  }),[playing,rate,ms,cut,pausedLeadIn])
   if(!points || points.length<2)return <p>Keine vollständige Spur für das Replay.</p>
   const m=atTime(points,elapsed)
   const jump=(time:number)=>{toggle(false);pos.current=time;seek(time)}

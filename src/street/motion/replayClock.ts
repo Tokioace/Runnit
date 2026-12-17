@@ -1,0 +1,59 @@
+type Playback={
+  position:{current:number}
+  playing:boolean
+  duration:number
+  rate:number
+  expanded:()=>boolean
+  seek:(time:number)=>void
+  stop:(finished:boolean)=>void
+}
+
+// The signed position includes only the optional lead-in before Web GO.
+// Seeking, speed changes and pause retain a single source of playback time.
+export function watchReplay({position,playing,duration,rate,expanded,seek,stop}:Playback){
+  if(!playing&&position.current>=0)return
+  let frame:number|undefined,last=0,next=0
+  let start=performance.now(),initial=position.current
+  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)')
+  const interval=1000/60
+  function render(now:number){
+    const leadIn=position.current<0
+    position.current=Math.min(duration,initial+Math.max(0,now-start)*rate)
+    // Opening the dialog changes only the paint cadence.
+    const smooth=expanded()&&!reduced.matches
+    // Publish GO even on a normally skipped high-refresh frame. A pause
+    // directly afterwards must not retain a stale pre-start label.
+    const crossed=leadIn&&position.current>=0
+    if(crossed||position.current===duration||(smooth?now+1>=next:now-last>=30)){
+      seek(position.current)
+      last=now
+      // After a stall, skip missed frames instead of queuing.
+      next=!crossed&&smooth&&next&&now-next<interval?next+interval:now+interval
+    }
+    if(position.current<duration)frame=requestAnimationFrame(render)
+    else stop(true)
+  }
+  // The supporting 3D pose disappears when motion is reduced. Drop
+  // only the remaining lead-in, even while paused. Rebase the next
+  // animation frame so it cannot put the clock back below zero.
+  function skipLeadIn(){
+    if(!reduced.matches||position.current>=0)return
+    start=performance.now()
+    initial=position.current=0
+    seek(0)
+  }
+  if(initial<0){
+    reduced.addEventListener('change',skipLeadIn)
+    skipLeadIn()
+  }
+  const hide=()=>{if(document.hidden)stop(false)}
+  if(playing){
+    frame=requestAnimationFrame(render)
+    document.addEventListener('visibilitychange',hide)
+  }
+  return ()=>{
+    if(frame!==undefined)cancelAnimationFrame(frame)
+    reduced.removeEventListener('change',skipLeadIn)
+    document.removeEventListener('visibilitychange',hide)
+  }
+}

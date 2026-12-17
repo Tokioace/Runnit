@@ -160,11 +160,33 @@ async function inspectTeamReplay(page,actor,distance,capture){
     await capture('drive-'+name)
     await theater.locator('.st-cuts button').nth(2).click()
     assert.equal(await stripe.getAttribute('transform'),mid)
+    if(model===1){
+      // Pause on the very first lead-in render. Do not rely on the CI
+      // renderer completing any particular number of frames in 780 ms.
+      await theater.locator('.st-cuts button').first().click()
+      await theater.evaluate(el=>{
+        const clock=el.querySelector('.st-clock span')
+        const observer=new MutationObserver(()=>{
+          if(clock.textContent!=='Startposition')return
+          observer.disconnect()
+          el.querySelector('button[aria-label="Pause"]').click()
+        })
+        observer.observe(clock,{childList:true,subtree:true,characterData:true})
+      })
+      await theater.getByRole('button',{name:'Replay starten'}).click()
+      await theater.getByRole('button',{name:'Replay starten'}).waitFor()
+      assert.equal(await theater.locator('.st-clock span').textContent(),'Startposition')
+    }
     await page.emulateMedia({reducedMotion:'reduce'})
     await marks.waitFor({state:'hidden'})
     assert.ok(await theater.locator('.stride').isVisible())
     assert.notEqual(await theater.locator('.st-hashmarks').evaluate(el=>getComputedStyle(el).backgroundImage),'none')
-    assert.equal(await time(theater).inputValue(),split)
+    if(model===1){
+      await theater.locator('.st-clock span').filter({hasText:/^0,0 m$/}).waitFor()
+      assert.equal(await theater.locator('.st-clock b').textContent(),'0,00 s')
+      assert.ok(await theater.getByRole('button',{name:'Replay starten'}).isVisible())
+    }
+    assert.equal(await time(theater).inputValue(),model===1?'0':split)
     assert.deepEqual(requests,['/street/athletes/'+name.toLowerCase()+'-comic.bin'])
     assert.equal(await page.evaluate(key=>localStorage.getItem(key),key),outfit)
   }finally{
