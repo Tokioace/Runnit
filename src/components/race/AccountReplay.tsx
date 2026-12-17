@@ -12,16 +12,18 @@ type Props = {
   ms: number;
   mode: 'solo' | 'ghost' | 'duel';
   run: SprintGhost;
+  ghost?: SprintGhost;
 };
 
-// Only the just-confirmed run. Never substitute a personal best or a rival's trace.
-export default function AccountReplay({userId, distance, ms, mode, run}: Props) {
+// The confirmed run owns the timeline. The optional local Ghost is only a comparison.
+export default function AccountReplay({userId, distance, ms, mode, run, ghost}: Props) {
   const trace = useMemo(() => decodeGhost(distance, run), [distance, run]);
   if (!trace || trace.timeMs !== ms) return null;
   // V172 starts paused at the line. Only expanding the theater loads 3D.
   return <section className="account-replay" aria-label="Rennwiederholung">
     <Suspense fallback={<p role="status">Wiedergabe lädt …</p>}>
-      <SprintReplay userId={userId} distance={distance} ms={ms} mode={mode} points={trace.points}/>
+      <SprintReplay userId={userId} distance={distance} ms={ms} mode={mode} points={trace.points}
+        ghost={mode === 'ghost' ? ghost : undefined}/>
     </Suspense>
   </section>;
 }

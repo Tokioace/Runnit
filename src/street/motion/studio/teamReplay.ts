@@ -1,13 +1,15 @@
 import zak from './zak-support.bin?url&inline';
 import zoe from './zoe-support.bin?url&inline';
+import zakRun from './zak-run.bin?url&inline';
+import zoeRun from './zoe-run.bin?url&inline';
 import {visorStyle,type Look} from '../settings';
 import {athleteDevice} from './athleteDevice';
 import {teamStride,teamBindings,teamPaletteSize} from './teamStride';
 
 export async function openTeamReplay(canvas:HTMLCanvasElement,look:Look,id:0|1,signal:AbortSignal,marks:SVGPathElement){
-  const encoded=id?zoe:zak;
-  const support=Uint8Array.from(atob(encoded.slice(encoded.indexOf(',')+1)),c=>c.charCodeAt(0));
-  const device=await athleteDevice(canvas,id,signal,vertices=>teamBindings(vertices,id,support));
+  const decode=(encoded:string)=>Uint8Array.from(atob(encoded.slice(encoded.indexOf(',')+1)),c=>c.charCodeAt(0));
+  const device=await athleteDevice(canvas,id,signal,vertices=>
+    teamBindings(vertices,id,decode(id?zoe:zak),decode(id?zoeRun:zakRun)));
   if(!device)return;
   const {gl,dispose,indices,firstIndex,camera,target,bones}=device;
   if(signal.aborted||!bones){dispose();return;}

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { advanceLiveGpsSprint, createGpsSprint, syntheticPoint } from '../src/lib/sprintGps.ts';
 import { primeGpsSprint } from '../src/lib/gpsField.ts';
-import { recordedSprint, sprintDeltaSeconds, keepSprintGhost, getSprintGhost, sameSprintGhost } from '../src/lib/sprintGhost.ts';
+import { recordedSprint, sprintDeltaSeconds, keepSprintGhost, getSprintGhost, sameSprintGhost, replayOpponent } from '../src/lib/sprintGhost.ts';
 
 function finish(distance) {
   const start = 100000;
@@ -58,6 +58,12 @@ test('only fastest complete device ghost per runner and active distance, fail cl
   assert.equal(keepSprintGhost('one',60,run,'account'),true);
   assert.equal(getSprintGhost('two',60,'account'),null);
   assert.deepEqual(getSprintGhost('one',60,'account'),run);
+  const {signal}=new AbortController();
+  const pinned={owner:'one',distance:60,session:signal,run:getSprintGhost('one',60,'account')};
+  const best={...run,timeMs:run.timeMs-100,points:run.points.map(({ms,m})=>({ms:ms===run.timeMs?ms-100:ms,m}))};
+  assert.equal(keepSprintGhost('one',60,best,'account'),true);
+  assert.deepEqual(getSprintGhost('one',60,'account'),best);
+  assert.deepEqual(replayOpponent('one',60,signal,pinned),run);
   assert.equal(getSprintGhost('two',60),null);
   assert.equal(getSprintGhost('one',50),null);
   const [key]=local.keys();
@@ -66,6 +72,24 @@ test('only fastest complete device ghost per runner and active distance, fail cl
   assert.equal(getSprintGhost('one',60),null);
   globalThis.localStorage.setItem=()=>{throw new Error('denied')};
   assert.equal(keepSprintGhost('one',60,run),false);
+});
+
+test('the local Ghost comparison excludes expired sessions, mismatched races and private fields',()=>{
+  const session=new AbortController();
+  const {state,trace}=finish(60);
+  const run=recordedSprint(state,trace);
+  const pinned={owner:'one',distance:60,session:session.signal,
+    run:{...run,name:'private',points:run.points.map(p=>({...p,latitude:42}))}};
+  const read=(ref)=>replayOpponent('one',60,session.signal,ref);
+  assert.deepEqual(read(pinned),run);
+  for(const ref of [null,{...pinned,owner:'two'},{...pinned,distance:50},
+    {...pinned,session:new AbortController().signal},{...pinned,session:undefined},
+    {...pinned,run:{...run,timeMs:0}},
+    {...pinned,run:{...run,points:run.points.map((point,i)=>i===2?{...point,m:60}:point)}}])
+    assert.equal(read(ref),undefined);
+  assert.equal(replayOpponent('one',60,undefined,{...pinned,session:undefined}),undefined);
+  session.abort();
+  assert.equal(read(pinned),undefined);
 });
 
 test('duel replay is local to one uninterrupted run and never extrapolated from server times',async()=>{

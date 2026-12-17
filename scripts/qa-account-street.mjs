@@ -181,6 +181,38 @@ function validTraining(run){
       trainingFields.has(field)&&typeof value!=='object')
 }
 
+async function inspectGhostPair(page,best,ms){
+  const panel=page.locator('[data-sprint=finished] section.account-replay')
+  await panel.getByRole('button',{name:'Replay vergrößern',exact:true}).tap()
+  const theater=page.locator('dialog[open][aria-label="Sprint-Replay"]')
+  const lane=theater.locator('.st-lane[data-pair=ghost]')
+  const own=lane.locator('[data-side=own]')
+  const rival=lane.locator('[data-side=rival]')
+  await Promise.all([own,rival].map(side=>side.locator('canvas[data-live=true][data-team=Zoe]').waitFor({timeout:15000})))
+  assert.deepEqual(await Promise.all([own.count(),rival.count()]),[1,1])
+  const time=theater.getByRole('slider',{name:'Zeit im Replay',exact:true})
+  assert.equal(await time.getAttribute('max'),String(ms))
+  // Select the exact millisecond on the real range, independent of its pixel width.
+  async function seek(t){
+    await time.evaluate((input,t)=>{
+      input.valueAsNumber=t
+      input.dispatchEvent(new Event('input',{bubbles:true}))
+      return new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
+    },t)
+    assert.equal(Number(await time.inputValue()),t)
+    return Promise.all([own,rival].map(side=>side.evaluate(el=>Number(el.dataset.m))))
+  }
+  const [mine,theirs]=await seek(best)
+  assert.equal(mine,100)
+  assert.ok(theirs>0 && theirs<100)
+  assert.deepEqual(await seek(ms),[100,100])
+  const middle=await seek(Math.round(ms*.45))
+  assert.ok(middle.every(m=>m>0 && m<100))
+  await captureGhost(page,'ghost-pair')
+  await theater.getByRole('button',{name:'Replay schließen',exact:true}).tap()
+  await theater.waitFor({state:'hidden'})
+}
+
 // Separate from the seeded checks. Only a confirmed Solo insert can
 // provide the local trace for a fresh visit to the Ghost menu.
 async function inspectSavedTraining(page,runs,seed){
@@ -451,6 +483,7 @@ async function inspectSavedTraining(page,runs,seed){
   })
   await page.waitForTimeout(450)
   await captureGhost(page,'ghost-finish')
+  await inspectGhostPair(page,best,ms)
   await page.emulateMedia({reducedMotion:'reduce'})
   await confetti.waitFor({state:'detached'})
   // Only the next race and its replay should target the new personal best.
@@ -461,6 +494,7 @@ async function inspectSavedTraining(page,runs,seed){
   await page.getByRole('button',{name:'Ghost-Replay ansehen',exact:true}).tap()
   await dialog.locator('.st-cuts button').last().tap()
   assert.equal(Number(await clock.inputValue()),best)
+  assert.equal(await dialog.locator('.st-lane[data-pair=ghost]').count(),0)
   await dialog.getByRole('button',{name:'Replay schließen'}).tap()
   await dialog.waitFor({state:'hidden'})
   assert.equal(await page.evaluate(()=>window.gpsRequests),0)

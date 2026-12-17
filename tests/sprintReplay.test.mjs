@@ -78,3 +78,39 @@ test('the saved account Ghost opens a single full player with start slow motion 
   assert.match(html,/45–60 m/)
   assert.doesNotMatch(html,/Replay vergrößern|private-owner/)
 })
+
+const opponent={
+  timeMs:8200,
+  points:[[0,0],[1000,4],[2500,15],[4500,30],[6400,45],[8200,60]].map(([ms,m])=>({ms,m})),
+}
+
+function sharedClock(html,ms){
+  const sliders=html.match(/<input\b[^>]*aria-label="Zeit im Replay"[^>]*>/g)??[]
+  assert.equal(sliders.length,1)
+  assert.ok(sliders[0].includes('max="'+ms+'"'))
+  assert.equal(html.match(/aria-label="Streckenposition im Replay"/g)?.length,1)
+}
+
+for(const [mode,label] of [['ghost','Ghost'],['duel','Rivale']]){
+  test(mode+' renders both traces from GO until the later finish, keeping the runner’s splits',t=>{
+    const mine={timeMs:7500,points}
+    for(const [run,ghost,half,finish] of [[mine,opponent,'4,00','7,50'],[opponent,mine,'4,50','8,20']]){
+      const html=render(t,{mode,ms:run.timeMs,points:run.points,ghost})
+      sharedClock(html,8200)
+      assert.equal(html.match(/class="st-pair-row"/g)?.length,2)
+      assert.ok(html.includes('aria-valuetext="Du 0,0 m, '+label+' 0,0 m"'))
+      assert.ok(html.includes('aria-valuetext="0,00 s · Gleichauf"'))
+      assert.ok(html.includes('<small>30 m</small><span>'+half+' s</span>'))
+      assert.ok(html.includes('<small>60 m</small><span>'+finish+' s</span>'))
+    }
+  })
+}
+
+test('solo ignores an opponent and a finish time alone cannot supply a second lane',t=>{
+  for(const props of [{mode:'solo',ghost:opponent},{mode:'duel',ghost:{timeMs:8200}}]){
+    const html=render(t,props)
+    sharedClock(html,7500)
+    assert.doesNotMatch(html,/st-pair-row|Gleichauf|Rivale|Ghost/)
+    assert.match(html,/aria-valuetext="0,00 s · 0,0 m"/)
+  }
+})

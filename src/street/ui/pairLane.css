@@ -1,0 +1,43 @@
+.dark .st-lane[data-pair] {
+  display:grid;grid-template-rows:1fr 1fr;--label:clamp(82px,23vw,108px);
+  font-variant-numeric:tabular-nums;
+}
+.dark .st-timeline .st-readout + .st-lane[data-pair] {--frame:176px;padding-top:35px}
+.dark .st-pair-row {
+  position:relative;display:grid;grid-template-columns:var(--label) 1fr;min-height:0;
+  --tone:var(--aero-lime);background:linear-gradient(0deg,#022759de,#0770a531 45%,transparent);
+}
+.dark .st-pair-row[data-side=rival] {
+  --tone:#75faff;border-bottom:1px solid #abf7ffba;
+}
+.dark [data-pair=ghost] [data-side=rival] :is(.st-replay-runner,.stride) {
+  opacity:.83;filter:grayscale(1) sepia(1) hue-rotate(139deg) saturate(3) brightness(1.38) drop-shadow(0 0 3px #58eaff);
+}
+.dark [data-pair=duel] [data-side=rival] :is(.st-replay-runner,.stride) {filter:drop-shadow(0 0 2px #062554)}
+.dark .st-pair-label {
+  display:flex;flex-direction:column;align-items:flex-start;justify-content:center;
+  padding-left:9px;line-height:1.22;text-shadow:0 1px 3px #00173e;
+  background:linear-gradient(90deg,#021935f5 56%,#021935d9 82%,transparent);
+}
+.dark .st-pair-label strong {
+  color:var(--tone);font:italic 950 .85rem/1.25 var(--aero-font);text-transform:uppercase;
+}
+.dark .st-pair-label b {color:white;font:bold .91rem/1.4 var(--aero-font)}
+.dark .st-pair-label small {font:700 .68rem/1.35 var(--aero-font);color:#ccf8ff;min-height:1.35em}
+.dark .st-pair-track {position:relative;min-width:0;container-type:size}
+.dark .st-lane[data-pair] .st-pair-track .st-pacer {inset:0 min(38cqh,24cqw);pointer-events:none}
+.dark .st-lane[data-pair] .st-pair-track .stride {height:90%;bottom:6%}
+.dark .st-lane[data-pair] .st-pair-track .st-replay-marks {visibility:hidden}
+.dark .st-pair-bar {
+  position:absolute;left:2px;right:14px;bottom:3.5%;height:3px;border-radius:5px;
+  background:#01133bc9;box-shadow:0 1px 1px #d8ffff85;
+}
+.dark .st-pair-bar i {display:block;height:100%;background:var(--tone);box-shadow:0 0 6px var(--tone);border-radius:inherit}
+.dark .st-lane[data-pair] input {
+  position:absolute;inset:0 14px 0 var(--label);width:calc(100% - var(--label) - 14px);
+  height:100%;opacity:0;margin:0;cursor:ew-resize;touch-action:pan-y;
+}
+.dark .st-theater .st-clock[data-pair=true] span {font-size:.4em;white-space:nowrap}
+@media(max-width:355px){
+  .dark .st-theater .st-clock[data-pair=true] span {font-size:.34em}
+}

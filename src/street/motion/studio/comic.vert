@@ -23,6 +23,8 @@ flat out int tag;
 layout(location=5) in vec3 joints;
 layout(location=6) in vec3 supportOffset;
 layout(location=7) in vec3 supportNormal;
+layout(location=8) in vec3 runOffset;
+layout(location=9) in vec3 runNormal;
 uniform float grip;
 uniform vec4 bones[50];
 void pose(inout vec3 p,inout vec3 normal){
@@ -56,22 +58,13 @@ void main(){
   vec3 p=local;
   n=norm;
 #ifdef TEAM_REPLAY
-  // Keep the pads flat until the hand leaves the ground. The correction
-  // uses 0.2 mm units in bind space and fades before the running cycle.
-  if(grip<.55&&dot(supportNormal,supportNormal)>.5){
+  // Release the pads into a relaxed, open hand. These independent
+  // corrections share the forearm frame and never move the arm itself.
+  if(dot(supportNormal,supportNormal)>.5){
     float support=1.-smoothstep(.12,.55,grip);
-    p+=support*.0002*supportOffset;
-    n=normalize(mix(n,supportNormal,support));
-  }
-  // Fold the relaxed fingers toward the palm once the track releases.
-  if(tag==1&&abs(p.x)>mix(.238,.212,model)&&p.y<.79){
-    float y=mix(.765,.754,model);
-    float bend=grip*sign(p.x)*smoothstep(-.018,.062,y-p.y);
-    float c=cos(bend),s=sin(bend);
-    mat2 curl=mat2(c,-s,s,c);
-    vec2 knuckle=vec2(sign(p.x)*mix(.296,.251,model),y);
-    p.xy=knuckle+curl*(p.xy-knuckle);
-    n.xy=curl*n.xy;
+    float running=smoothstep(.04,.65,grip);
+    p+=support*.0002*supportOffset+running*.00025*runOffset;
+    n=normalize(mix(mix(n,supportNormal,support),runNormal,running));
   }
   pose(p,n);
 #endif

@@ -24,8 +24,8 @@ function paint(scene:ReplayScene,ground:HTMLDivElement,m:number,distance:number,
 
 // The vector rig remains mounted underneath. Only an explicitly enlarged
 // sprint gets a context. No independent animation clock or GPU readback.
-export default function ReplayRunner({model,canvas,poseVector,look,m,distance,ready}:{
-  model:ReplayStart,
+export default function ReplayRunner({model,canvas,poseVector,look,m,distance,ready,compact=false}:{
+  model:ReplayStart,compact?:boolean,
   canvas:RefObject<HTMLCanvasElement>,poseVector:(meters:number)=>void,
   look:Look,m:number,distance:number,ready:number
 }){
@@ -97,7 +97,7 @@ export default function ReplayRunner({model,canvas,poseVector,look,m,distance,re
           // to the vector runner if this optional model cannot load.
           const {openTeamReplay}=await import('./studio/teamReplay')
           if(token!==generation)return
-          node.width=node.height=448
+          node.width=node.height=compact?288:448
           current=await openTeamReplay(node,look,team,active.signal,marks.current!)
           if(token!==generation){current?.close();return}
         }else{
@@ -108,7 +108,7 @@ export default function ReplayRunner({model,canvas,poseVector,look,m,distance,re
             import('./studio/athleteModel').then(({prepareHeads})=>prepareHeads(active,look.model)).catch(()=>null),
           ])
           if(token!==generation)return
-          node.width=node.height=448
+          node.width=node.height=compact?288:448
           let head
           if(ready&&studio){
             try{head=studio.replayHead(look,heads?.[look.model])}catch{/* Keep the lightweight head. */}
@@ -144,7 +144,7 @@ export default function ReplayRunner({model,canvas,poseVector,look,m,distance,re
       retire(false)
       model.prepare(false)
     }
-  },[look,distance,canvas,poseVector,model])
+  },[look,distance,canvas,poseVector,model,compact])
   return <>
     <svg className="st-replay-marks" viewBox="-0.5 -0.5 1 1" aria-hidden focusable="false">
       <path ref={marks} d={stripes} fill="none" stroke="#adf0ff" strokeWidth="1.5" vectorEffect="non-scaling-stroke"/>

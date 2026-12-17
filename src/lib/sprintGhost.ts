@@ -1,5 +1,5 @@
 import { MAX_GPS_FIELD_RUN_MS } from './gpsField.ts';
-import { isSprintDistance } from './sprintDistance.ts';
+import { isSprintDistance, type SprintDistance } from './sprintDistance.ts';
 import { MAX_LIVE_FIX_AGE_MS, type GpsSprintState } from './sprintGps.ts';
 
 export type SprintPoint = { ms: number; m: number };
@@ -67,6 +67,17 @@ function localGhost(distance:number, raw:unknown, scope:GhostScope) {
   const run = decodeGhost(distance, raw);
   if (scope === 'account' && run?.points.some(p => p.m === distance && p.ms !== run.timeMs)) return null;
   return run;
+}
+
+export type SprintOpponent = { owner: string; distance: SprintDistance; run: SprintGhost; session?: AbortSignal };
+
+// Use only the local reference selected at countdown. Reading the current
+// record here would pit a new personal best against itself.
+export function replayOpponent(owner: string, distance: SprintDistance, session: AbortSignal | undefined,
+  pinned: SprintOpponent | null): SprintGhost | undefined {
+  if (!owner || !session || session.aborted || pinned?.session !== session ||
+      pinned.owner !== owner || pinned.distance !== distance) return;
+  return localGhost(distance, pinned.run, 'account') ?? undefined;
 }
 
 export function getSprintGhost(userId: string, distance: number, scope: GhostScope = 'street'): SprintGhost | null {

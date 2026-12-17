@@ -33,7 +33,8 @@ for(const [id,name] of ['zak','zoe'].entries()){
   const {vertices}=comicModel(Uint8Array.from(data).buffer,id)
   const weights=teamWeights(vertices,id)
   const bytes=readFileSync(new URL('../src/street/motion/studio/'+name+'-support.bin',import.meta.url))
-  const bound=new Int8Array(teamBindings(vertices,id,bytes).buffer)
+  const run=readFileSync(new URL('../src/street/motion/studio/'+name+'-run.bin',import.meta.url))
+  const bound=new Int8Array(teamBindings(vertices,id,bytes,run).buffer)
   const view=new DataView(vertices.buffer,vertices.byteOffset,vertices.length)
   const xyz=i=>view.getInt16(i,true)/14500
   const collar=[],hem=[],thigh=[],jersey=[]
@@ -52,8 +53,9 @@ for(const [id,name] of ['zak','zoe'].entries()){
     if(vertices[i+12]===3&&y<.098)soles[side].push(point)
     if(weights[k]===7||weights[k]>=12){
       const neutral=point.slice(0,3)
-      for(let j=0;j<3;j++)point[j]+=.0002*bound[3*k+3+j]
+      for(let j=0;j<3;j++)point[j]+=.0002*bound[5*k+3+j]
       point.rest=neutral
+      point.index=5*k
       hands[side].push(point)
     }
     if(weights[k]===8&&weights[k+1]===9)knee.push(point)
@@ -84,6 +86,43 @@ for(const [id,name] of ['zak','zoe'].entries()){
       assert.ok(contacts.every(p=>p.y>=-.001),detail)
       assert.ok(contacts.every(p=>p.y<.002),detail)
     }
+  })
+
+  for(const [side,hand] of hands.entries())test(name+' keeps the '+(side?'near':'far')+' running fingers extended and close',()=>{
+    // Once released all five digits share the forearm transform. Measure
+    // in that frame, independent of the camera and of arm pitch.
+    const wrist=id?[231,849,23]:[274,841,69]
+    const elbow=id?[211,1035,-33]:[256,1032,-11]
+    const axis=wrist.map((v,i)=>v-elbow[i])
+    const length=Math.hypot(...axis)
+    const palm=side?13:19
+    const plane=Math.hypot(axis[0],axis[1])
+    const surface=hand.map(p=>{
+      const v=p.rest.map((x,i)=>(1000*x+.25*bound[p.index+9+i])*(i===0&&!side?-1:1)-wrist[i])
+      const reach=v.reduce((t,x,i)=>t+x*axis[i],0)/length
+      return {reach,across:(v[2]*length-reach*axis[2])/plane,
+        height:(v[1]*axis[0]-v[0]*axis[1])/plane,digit:p[4]/8-palm,weight:p[5]}
+    })
+    const tips=[1,2,3,4,5].map(digit=>surface.filter(p=>p.digit===digit&&p.weight>.84)
+      .reduce((a,b)=>a.reach>b.reach?a:b))
+    const [little,ring,middle,index,thumb]=tips
+    assert.ok(middle.reach>ring.reach&&middle.reach>index.reach)
+    assert.ok(Math.min(ring.reach,index.reach)>little.reach+14)
+    assert.ok(thumb.across>index.across+22&&thumb.reach<little.reach)
+    for(let i=1;i<4;i++){
+      const gap=tips[i].across-tips[i-1].across
+      assert.ok(gap>11&&gap<23,'adjacent tip spacing '+gap+' mm')
+    }
+
+    // Include the thumb web at the proximal end. Checking only the
+    // fingertip would miss a sideways bend at the first joint.
+    const contour=[9,19,29,39,49,59].map(depth=>{
+      const band=surface.filter(p=>Math.abs(index.reach-depth-p.reach)<4&&
+        p.across>(id?22:10)&&p.across<(id?50:40)&&p.height>0)
+      assert.ok(band.length>5)
+      return Math.max(...band.map(p=>p.across))
+    })
+    assert.ok(Math.max(...contour)-Math.min(...contour)<2.5,'index contour in mm '+contour)
   })
 
   test(name+' holds the track with both hands and shoes while lifting the hips',()=>{
@@ -159,30 +198,26 @@ for(const [id,name] of ['zak','zoe'].entries()){
 
   test(name+' releases the fingertips without sliding along the start line',()=>{
     const palette=new Float32Array(teamPaletteSize)
-    // The full support correction is still active through 100 mm.
-    // Mirror the replay shader at the actual contact vertices. The shader
-    // curls the fingers before the palm and digit transforms are blended.
-    function curled([x,y,z,i,j,t],grip){
-      if(y>=.79||Math.abs(x)<=(id?.212:.238))return [x,y,z,i,j,t]
-      const side=Math.sign(x)
-      const kx=side*(id?.251:.296),ky=id?.754:.765
-      const u=Math.min(1,Math.max(0,(ky-y+.018)/.08))
-      const bend=side*grip*u*u*(3-2*u)
-      const c=Math.cos(bend),s=Math.sin(bend)
-      return [kx+c*(x-kx)+s*(y-ky),ky-s*(x-kx)+c*(y-ky),z,i,j,t]
+    // Follow the same support point during release, including the
+    // start of the open-hand correction in comic.vert.
+    function open(point,grip){
+      const u=Math.min(1,Math.max(0,(grip-.04)/.61))
+      const mix=u*u*(3-2*u)
+      return point.map((v,k)=>k<3?v+.00025*mix*bound[point.index+9+k]:v)
     }
     for(const [side,hand] of hands.entries())for(let digit=1;digit<=5;digit++){
       const group=hand.filter(p=>p[4]===8*((side?13:19)+digit))
       const tip={}
       const {center}=teamStride(id,0,100,palette)
       project(group,palette,center,tip)
-      assert.ok(tip.point[1]<(digit===5?.81:.75))
+      const anchor=group.find(p=>tip.point.every((v,k)=>p[k]===v))
+      assert.ok(anchor.rest[1]<(digit===5?.81:.75))
       const path=[]
       for(let mm=0;mm<=100;mm++){
         const m=mm/1000
         const frame=teamStride(id,m,100,palette)
         const contact={}
-        const height=project([curled(tip.point,frame.grip)],palette,frame.center,contact)
+        const height=project([open(anchor,frame.grip)],palette,frame.center,contact)
         assert.ok(height>-.001,'hand below surface at '+m)
         if(height<=.001)assert.ok(Math.abs(contact.z+m-tip.z)<.002,'finger slip at '+m)
         path.push(height)

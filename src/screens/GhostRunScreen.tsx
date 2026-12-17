@@ -2,7 +2,7 @@ import { readPendingDuelId } from '../lib/pendingDuelFinish';
 import AccountSprintFinish from '../components/race/AccountSprintFinish';
 import AccountReplay from '../components/race/AccountReplay';
 import { useLocalGhost } from '../hooks/useLocalGhost';
-import { type SprintGhost, keepSprintGhost, recordedSprint, sprintDeltaSeconds } from '../lib/sprintGhost';
+import { type SprintGhost, type SprintOpponent, keepSprintGhost, recordedSprint, replayOpponent, sprintDeltaSeconds } from '../lib/sprintGhost';
 import { readPosition } from '../street/position';
 import LiveSprint from '../street/ui/LiveSprint';
 import { useRaceCoach } from '../street/motion/useRaceCoach';
@@ -70,7 +70,7 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
   // Follow the selected account's best trace until the countdown. From
   // then on even a new personal best must not replace its own opponent.
   const pinned = phase === 'countdown' || phase === 'running' || phase === 'finished' || phase === 'stopped';
-  const [opponent, setOpponent] = useState<{owner:string; distance:SprintDistance; run:SprintGhost} | null>(null);
+  const [opponent, setOpponent] = useState<SprintOpponent | null>(null);
   const localOwner = street && mode === 'ghost' && !shared && !pinned ? user?.id : undefined;
   const local = useLocalGhost(localOwner, target, scope, user?.sessionSignal);
   const prior = opponent && opponent.owner === user?.id && opponent.distance === target ? opponent.run : null;
@@ -742,7 +742,7 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
     if (pendingDuel()) return;
     if (expireReadyFix(Date.now())) return;
     if (!referenceCurrent()) return;
-    setOpponent(localOwner && rival ? {owner:localOwner, distance:target, run:rival} : null);
+    setOpponent(localOwner && rival ? {owner:localOwner, distance:target, run:rival, session:user?.sessionSignal} : null);
     if (soundEnabledRef.current) unlockRaceAudio(); // User gesture; do not require sound permission later.
     // Optional native diagnostic preparation; never delay the existing GO clock.
     if (!nativePreparation.current) {
@@ -1441,7 +1441,9 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
                 {accountResult && saveStatus !== 'saving' &&
                   <Link className="race-arcade-primary" to="/profile" onClick={guardFinishExit}>MEIN PROFIL »</Link>}
                 {accountResult && user && recorded && !interrupted && saveStatus === 'saved' && showSummary.elapsed_ms !== null &&
-                  <AccountReplay userId={user.id} distance={target} ms={showSummary.elapsed_ms} mode={mode} run={recorded}/>}
+                  <AccountReplay userId={user.id} distance={target} ms={showSummary.elapsed_ms} mode={mode} run={recorded}
+                    ghost={mode === 'ghost' && !shared && completeTrace
+                      ? replayOpponent(user.id, target, user.sessionSignal, opponent) : undefined}/>}
                 {!stoppedReport && exportAction}
                 {!accountResult && <button type="button" className={stoppedReport ? 'race-arcade-primary' : 'runnit-ghost-secondary'}
                   onClick={reset} disabled={saveStatus === 'saving'}>{street ? 'NEUER SPRINT' : 'NEUER GHOST RUN'}</button>}

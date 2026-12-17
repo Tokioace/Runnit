@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V353
+Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V354
 
 ## Jetzt einsteigen
 
@@ -16,6 +16,7 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritte. Die [Entwicklung V173 bis V259](docs/archive/agents-v173-v259.md) enthält die bisherigen Entscheidungen, Risiken und Nachweise. Die darin benannten Abnahmen gelten fort, soweit sie nicht inzwischen belegt oder durch eine neuere Entscheidung ersetzt sind.
 
+- V354 [Offene Hände im Armschwung](docs/street-studio.md#v354--offene-hände-im-armschwung) und [Ghost auf zwei Bahnen](docs/street-qa.md#v354--zwei-bahnen-im-ghost-replay). Im Browser beide Zieleinläufe und den Rücksprung in ghost-pair prüfen. Für die gemeinsame 1v1-Wiedergabe nur zwei vollständige, für dieses Duell freigegebene Spuren verwenden. V353 `9582e937` mit sechs erfolgreichen GitHub-Prüfungen. Keine neue Apple-Freigabe.
 - V353 [Hände beim Tiefstart](docs/street-studio.md#v353--hände-beim-tiefstart). Die aufgezeichnete Ghost-Spur und den neuen Lauf ab GO auf zwei Bahnen derselben Uhr zuordnen. Für 1v1 nur mit zweiter freigegebener Spur, nie aus einer Endzeit eine Bewegung ableiten. V352 `2772508a` mit sechs erfolgreichen Prüfungen einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/50010698352). [Beide Zielkarten](docs/review/v352-duell.webp) mit korrekt erklärter Ortungslücke.
 - V352 [Duell bei unterbrochener Ortung](docs/street-qa.md#v352--duell-bei-unterbrochener-ortung). Beide 100-m-Zielkarten ohne Replay sichten. Bei 60 m die normale Wiedergabe gegenprüfen. V351 `bc8b8e48` mit sechs erfolgreichen Prüfungen einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/50008471469). [Vergleich des ersten Schritts](docs/review/v351-replay.webp). Weiter am Handstütz in der Startposition arbeiten.
 - V351 [Erster Kniehub und Schuhkontakt](docs/street-studio.md#v351--erster-kniehub-und-schuhkontakt). Bei 0,6 m die Browseraufnahme der neuen Beinstellung vergleichen. In der tiefen Haltung bleiben verdeckte Kontakte zwischen vorderem Bein und Trikot. V350 `44aed533` mit sechs erfolgreichen Prüfungen einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/50005372581). [Lesbarkeit beim Jubel](docs/review/v350-ziel.webp).

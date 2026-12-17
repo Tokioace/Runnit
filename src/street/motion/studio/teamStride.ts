@@ -78,20 +78,21 @@ export function teamWeights(vertices:Uint8Array,id:0|1){
 
 // The support file follows the hand and lower forearm vertices in RCB2
 // order. Pack it once per GL upload, retaining the original three weights.
-export function teamBindings(vertices:Uint8Array,id:0|1,support:Uint8Array){
+export function teamBindings(vertices:Uint8Array,id:0|1,support:Uint8Array,run:Uint8Array){
   const joints=teamWeights(vertices,id);
   const view=new DataView(vertices.buffer,vertices.byteOffset,vertices.byteLength);
-  const out=new Uint8Array(joints.length*3);
+  const out=new Uint8Array(joints.length*5);
   let cursor=0;
   for(let i=0,k=0;i<vertices.length;i+=14,k+=3){
-    const a=joints[k],b=joints[k+1],offset=k*3;
+    const a=joints[k],b=joints[k+1],offset=k*5;
     out[offset]=a;out[offset+1]=b;out[offset+2]=joints[k+2];
     if(a===7||a>=12||((b===7||b===12)&&view.getInt16(i+2,true)<.93*14500)){
       out.set(support.subarray(cursor,cursor+6),offset+3);
+      out.set(run.subarray(cursor,cursor+6),offset+9);
       cursor+=6;
     }
   }
-  if(cursor!==support.length)throw Error('Mismatched hand support');
+  if(cursor!==support.length||cursor!==run.length)throw Error('Mismatched hand support');
   return out;
 }
 
@@ -384,7 +385,7 @@ export function teamStride(id:0|1,meters:number,total:number,palette:Float32Arra
     set(j+3,upper,shoulder,socket);
     const palm=s===1?13:19;
     if(meters>=.79){
-      // After release only the existing shader grip remains. No per-digit
+      // After release use the open-hand pose in the shader. No per-digit
       // rotations or extra draw calls during the rest of the race.
       set(j+4,lower,elbow,joint);
       for(let i=palm;i<palm+6;i++)palette.copyWithin(8*i,8*(j+4),8*(j+5));
@@ -429,8 +430,7 @@ export function teamStride(id:0|1,meters:number,total:number,palette:Float32Arra
       height:(.07+.09*air)*point.scale,opacity:.94-.87*air};
   }
   const body=project(root[0],-.04);
-  // Match the original release until 42 cm, then ease the end
-  // of finger flexion to rest with no snap at full grip.
+  // The release channel also drives the transition to straight fingers.
   const curl=Math.min(1,meters/.63);
   const u=Math.max(0,3*curl-2);
   const grip=.73*(curl+u*u*(1-curl));

@@ -1,10 +1,18 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V353 · Hände beim Tiefstart · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V354 · Laufhände und Ghost-Replay · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V353
+## Aktueller Prüfstand V354
+
+[Offene Laufhände](street-studio.md#v354--offene-hände-im-armschwung) mit gerade geführten Zeigefingern und [Ghost-Replay auf zwei Bahnen](street-qa.md#v354--zwei-bahnen-im-ghost-replay) im regulären Konto. Die Dauer folgt der späteren Zielzeit. Der Browsernachweis beider Modelle im gemeinsamen Replay steht aus. Der 1v1-Abschluss bekommt noch keine gegnerische Spur.
+
+2.414 lokale Tests in 395 Dateien, 46 iOS-Projektprüfungen, zehn paketierte API-Tests im Prozess, TypeScript und beide Web-Builds bestanden.
+
+### V353
+
+Alle sechs GitHub-Prüfungen bei `9582e937` einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/50015469637) bestanden. Keine offenen Prüfdiskussionen zum Zeitpunkt der Prüfung. Beide Stützposen in der Browseraufnahme mit V352 verglichen. Simulator und signiertes Archiv wurden übersprungen.
 
 [Handstütz](street-studio.md#v353--hände-beim-tiefstart) mit eigener Bewegung für die Finger und neuer lokaler Modellprobe in zwei Ansichten. 2.398 lokale Tests in 394 Dateien, 46 iOS-Projektprüfungen, zehn paketierte API-Tests im Prozess, TypeScript und beide Web-Builds bestanden. Der Handgenerator erzeugt zwei bytegleiche Dateien. In Chromium sind das Laden beider Modelle und das Abheben zu prüfen. Die beidseitige Wiedergabe für Ghost und Duell ist noch offen.
 

@@ -2,12 +2,15 @@ import { memo, useSyncExternalStore, useState, useEffect, useRef, useMemo, useLa
 import { Flag, Maximize2, X, Pause, Play } from 'lucide-react'
 import { ReplayStart, nextReplaySpeed, replaySpeed, watchReplay, type ReplayRate } from '../motion/replayClock'
 import { replayLaunch } from '../motion/replayLaunch'
+import { replayComparison } from '../motion/replayComparison'
+import PairLane from './PairLane.tsx'
 import ReplayRunner from '../motion/ReplayRunner'
 import RouteTrace from '../RouteTrace'
 import { atTime, type Progress, type Point } from '../geometry'
 import { formatRaceTime } from '../../lib/runnerHistory'
 import { isRecordedDistance } from '../../lib/sprintDistance'
-import { raceCentiseconds, formatRaceClock } from '../../lib/raceTimeDisplay'
+import { duelComparison, raceCentiseconds, formatRaceClock } from '../../lib/raceTimeDisplay'
+import type { SprintGhost } from '../../lib/sprintGhost'
 import Sprinter, { animateSprinter } from '../motion/Sprinter'
 import { getLook, type Look } from '../motion/settings'
 import { teamModel } from '../motion/studio/teamLook'
@@ -21,6 +24,7 @@ export type SprintReplayProps = {
   distance:number
   ms:number
   points?:Progress[]
+  ghost?:SprintGhost
   path?:Point[]
   mode?:'solo'|'ghost'|'duel'|'route'
   label?:string
@@ -85,13 +89,24 @@ function SprintLane({outfit,m,distance,goTo,expanded,follow,ready,model}:{model:
 
 const tempo=(value:number)=>String(value).replace('.',',')+'×'
 
-export default function SprintReplay({points,distance,ms,userId,path,mode,label='RUNNIT',onGhostClose}:SprintReplayProps){
+function comparisonLabel(pair:NonNullable<ReturnType<typeof replayComparison>>,elapsed:number,rival:string){
+  // After the first arrival the distance gap shrinks to zero. Keep the
+  // recorded time difference visible as the other runner finishes.
+  if(elapsed>=pair.firstFinishMs){
+    if(!pair.winner)return 'Zeitgleich'
+    const {gap}=duelComparison(pair.firstFinishMs,pair.durationMs)
+    return (pair.winner==='own'?'Du':rival)+' +'+gap
+  }
+  const {leader,gapM}=pair.at(elapsed)
+  return leader?(leader==='own'?'Du':rival)+' +'+replayDistance(gapM):'Gleichauf'
+}
+
+export default function SprintReplay({points,distance,ms,ghost,userId,path,mode,label='RUNNIT',onGhostClose}:SprintReplayProps){
   // The set animation is a visual lead-in only. Never pass negative
   // time to the trace, controls, split selection or race clock.
   const leadIn=780
   const [playing,toggle]=useState(false)
   const [stamp,seek]=useState(0)
-  const elapsed=Math.max(0,stamp)
   const [rate,speed]=useState<ReplayRate>(1)
   // A paused GO after a skipped set is distinct from a seek to zero.
   const [started,markStarted]=useState(false)
@@ -113,6 +128,12 @@ export default function SprintReplay({points,distance,ms,userId,path,mode,label=
   const onCourse=path?.length>1
   const replayTime=(t:number)=>onCourse||mode==='route'?formatRaceClock(t):t?formatRaceTime(t):'0,00 s'
   const canExpand=!onCourse&&mode!=='route'&&isRecordedDistance(distance)
+  const pair=useMemo(()=>canExpand&&points&&ghost&&(mode==='ghost'||mode==='duel')
+    ?replayComparison(distance,{timeMs:ms,points},ghost):null,[canExpand,points,ghost,mode,distance,ms])
+  // Share playback time, but keep every distance seek and split on the
+  // runner's own trace, including a finish before the second lane.
+  const duration=pair?.durationMs??ms
+  const elapsed=Math.min(duration,Math.max(0,stamp))
   const launch=useMemo(()=>canExpand&&points?replayLaunch(points):undefined,[canExpand,points])
   const splits=useMemo(()=>{
     if(onCourse||!points||points.length<2)return []
@@ -141,14 +162,15 @@ export default function SprintReplay({points,distance,ms,userId,path,mode,label=
   },[splits,points])
   const pausedLeadIn=!playing&&stamp<0
   useEffect(()=>watchReplay({
-    model,position:pos,playing,duration:ms,rate,expanded:()=>!!theater.current?.open,seek,
+    model,position:pos,playing,duration,rate,expanded:()=>!!theater.current?.open,seek,
     stop:finished=>{
       toggle(false)
       if(finished&&(rate===.25||rate==='start'))speed(1)
     }
-  }),[model,playing,rate,ms,cut,pausedLeadIn])
+  }),[model,playing,rate,duration,cut,pausedLeadIn])
   if(!points || points.length<2)return <p>Keine vollständige Spur für das Replay.</p>
   const m=launch?.metersAt(elapsed)??atTime(points,elapsed)
+  const position=pair?comparisonLabel(pair,elapsed,mode==='duel'?'Rivale':'Ghost'):replayDistance(m)
   const jump=(time:number)=>{
     toggle(false)
     markStarted(false)
@@ -161,7 +183,7 @@ export default function SprintReplay({points,distance,ms,userId,path,mode,label=
     return team&&!model.unavailable&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches?-leadIn:0
   }
   function slowMotion(part:'start'|'finish'){
-    pos.current=part==='start'?startTime():Math.max(0,ms-1500)
+    pos.current=part==='start'?startTime():Math.max(0,(pair?.firstFinishMs??ms)-1500)
     seek(pos.current)
     markStarted(true)
     speed(part==='start'?'start':.25)
@@ -172,9 +194,9 @@ export default function SprintReplay({points,distance,ms,userId,path,mode,label=
     const time=launch?.timeAt(target)??crossing(points,distance,ms,target)
     if(time!==null)jump(time)
   }
-  const readout=<span>{replayTime(elapsed)} · {replayDistance(m)}</span>
+  const readout=<span>{replayTime(elapsed)} · {position}</span>
   function play(){
-    if(!playing&&(elapsed>=ms||(stamp===0&&!started))){
+    if(!playing&&(elapsed>=duration||(stamp===0&&!started))){
       markStarted(true)
       pos.current=startTime()
       seek(pos.current)
@@ -185,7 +207,9 @@ export default function SprintReplay({points,distance,ms,userId,path,mode,label=
   const tempoHint='Aktuell '+tempo(pace)+', nächstes Tempo '+tempo(nextPace)
   const controls=<>
     {onCourse?<RouteTrace path={path} progress={m}/>:<>
-      <SprintLane model={model} ready={ready} follow={canExpand&&!expanded} expanded={expanded>0} outfit={outfit} m={m} distance={distance} goTo={jumpDistance}/>
+      {pair&&ghost?<PairLane model={model} ready={ready} expanded={expanded>0} outfit={outfit} distance={distance}
+        goTo={jumpDistance} mode={mode==='duel'?'duel':'ghost'} pair={pair} elapsed={elapsed} ownMs={ms} rivalMs={ghost.timeMs}/>:
+        <SprintLane model={model} ready={ready} follow={canExpand&&!expanded} expanded={expanded>0} outfit={outfit} m={m} distance={distance} goTo={jumpDistance}/>}
       <div className="st-cuts" aria-label="Zur Zwischenzeit springen" role="group">
         {splits.map((split,index)=>{
           const next=splits[index+1]
@@ -199,14 +223,14 @@ export default function SprintReplay({points,distance,ms,userId,path,mode,label=
     </>}
     <div className="st-transport">
       <button aria-label={playing?'Pause':'Replay starten'} onClick={play}>{playing?<Pause/>:<Play/>}</button>
-      <input type="range" min={0} max={ms} step={1} aria-label="Zeit im Replay"
-        style={{backgroundSize:(elapsed/ms*100)+'% 6px,100% 6px'}}
-        aria-valuetext={replayTime(elapsed)+' · '+replayDistance(m)} value={elapsed} onChange={e=>jump(Number(e.target.value))}/>
+      <input type="range" min={0} max={duration} step={1} aria-label="Zeit im Replay"
+        style={{backgroundSize:(elapsed/duration*100)+'% 6px,100% 6px'}}
+        aria-valuetext={replayTime(elapsed)+' · '+position} value={elapsed} onChange={e=>jump(Number(e.target.value))}/>
       <button aria-label="Wiedergabetempo" aria-description={tempoHint} title={tempoHint}
         onClick={()=>speed(nextPace)}>{tempo(pace)}</button>
       {expanded>0&&<button className="st-slo" aria-label="Start in Zeitlupe" title="Start und erste 1,5 Sekunden mit Vierteltempo"
         onClick={()=>slowMotion('start')}>Start<small>0,25×</small></button>}
-      <button className="st-slo" aria-label="Zielsprint in Zeitlupe" title="Letzte 1,5 Sekunden mit Vierteltempo" onClick={()=>slowMotion('finish')}>
+      <button className="st-slo" aria-label="Zielsprint in Zeitlupe" title={pair?'Ab 1,5 Sekunden vor dem ersten Zieleinlauf mit Vierteltempo':'Letzte 1,5 Sekunden mit Vierteltempo'} onClick={()=>slowMotion('finish')}>
         {expanded>0?<>Ziel<small>0,25×</small></>:<><Flag size={14} aria-hidden/>Zeitlupe</>}
       </button>
     </div>
@@ -235,7 +259,7 @@ export default function SprintReplay({points,distance,ms,userId,path,mode,label=
           <button type="button" aria-label="Replay schließen" className="st-close aero-glass" onClick={()=>theater.current?.close()}><X/></button>
         </div>
         <div role="status" className="sr-only">{stamp<0&&loading?'3D-Start wird geladen.':''}</div>
-        <div className="st-clock" data-set={stamp<0}><b>{replayTime(elapsed)}</b><span>{stamp<0?(loading?'3D lädt …':ready<.45?'Startposition':'Fertig'):replayDistance(m)}</span></div>
+        <div className="st-clock" data-set={stamp<0} data-pair={!!pair}><b>{replayTime(elapsed)}</b><span>{stamp<0?(loading?'3D lädt …':ready<.45?'Startposition':'Fertig'):position}</span></div>
         {controls}
         {sectors.length>0&&<section className="st-sectors" aria-label="Abschnittszeiten">
           <div><h3>Abschnitte</h3><span>{sectors.some(s=>s.fastest)?<><Flag size={14} aria-hidden/> Schnellste Zeit</>:'Zeitgleich'}</span></div>
