@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { closeSync, constants, fstatSync, lstatSync, openSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { archivedRunnerAsset } from './bundle-import-report.mjs';
 
 import {PRODUCTION_REF,MIXED_BETA_REF,isSyntheticTestProjectRef} from './synthetic-test-target.mjs';
 // Validate the selected manual job before dependencies, credentials or paid runners.
@@ -150,15 +151,17 @@ export function verifyPreviewBundle(directory,config,{externalBeta=false,interna
  walk(directory);
  if(!hasUrl||!hasKey)throw Error('Expected preview backend configuration missing from JavaScript');
 }
-// Vite copies public/ without an import graph. Runtime-selected kits, voices
+// Static files have no import graph. Runtime-selected kits, voices
 // and replay strips can otherwise disappear before Capacitor takes its copy.
 export function verifyStreetAssets(directory,source='public'){
  const expected=new Set(['voice/arcade-en.mp3','murr-rush.mp3']);
+ for(const name of ['AlexJ','ElenaR','JonasM','LeoB','MaiS','NiaK','TimK'])
+  expected.add('kit/city-'+name+'.webp');
  for(const coach of ['Zak','Zoe']){
   const id=coach.toLowerCase();
   for(const clip of [0,1,2,3,4,5,6,7,8,9,'races','routes','solo','ghost','live','rivals','leaderboard','route'])
    expected.add('voice/'+coach+'-'+clip+'.mp3');
-  for(const part of ['body.webp','portrait.webp','comic.bin','head.bin'])
+  for(const part of ['body.webp','portrait.webp','comic.bin'])
    expected.add('athletes/'+id+'-'+part);
   for(const fabric of [0,1])expected.add('replay/'+id+'-'+fabric+'.webp');
  }
@@ -179,7 +182,9 @@ export function verifyStreetAssets(directory,source='public'){
  function compare(origin,output,relative){
   inspect(origin,relative,(src,a,left)=>inspect(output,relative,(dst,b,right)=>{
    if(a.isDirectory()&&b.isDirectory()){
-    const names=readdirSync(left);
+    // Exclude only the archived source files. Keep the output inventory
+    // unfiltered so even one stale legacy thumbnail fails validation.
+    const names=readdirSync(left).filter(name=>!archivedRunnerAsset(relative+'/'+name));
     if(names.length!==readdirSync(right).length)throw Error('Street asset inventory differs: '+relative);
     for(const name of names)compare(join(left,name),join(right,name),relative?relative+'/'+name:name);
     return;

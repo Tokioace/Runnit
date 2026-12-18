@@ -98,7 +98,7 @@ export function assertRegularAppBundle(bundle) {
 // actual emitted code in every chunk, including dynamically loaded views.
 const oldRunners = new Set([
   'Sprinter.tsx', 'studio/renderer.ts', 'studio/mesh.ts', 'studio/profileReplay.ts',
-  'studio/profileStadium.ts', 'studio/replayHead.ts',
+  'studio/profileStadium.ts', 'studio/replayHead.ts', 'studio/athleteModel.ts', 'studio/profileStride.ts',
 ]);
 function runnerModules(bundle) {
   const emitted = new Set();
@@ -130,4 +130,12 @@ export function runnerWorkerPlugins() {
     name: 'runnit-worker-runners',
     generateBundle(_options, bundle) { runnerModules(bundle); },
   }];
+}
+
+// These are historical offline modelling inputs. They stay available to
+// regression tests and GLB tools, but cannot be selected by an app build.
+export function archivedRunnerAsset(relative) {
+  const name = relative.replaceAll('\\', '/');
+  return /^athletes\/(?:zak|zoe)-head\.bin$/.test(name) ||
+    /^kit\/(?:f-)?(?:face|hair|accessory|build|top|legs|shoes|set)-\d+\.webp$/.test(name);
 }

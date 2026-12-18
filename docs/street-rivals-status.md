@@ -1,10 +1,12 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 18. Dezember 2026 · V420 · Einheitliche Profilmodelle · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 18. Dezember 2026 · V421 · Paketprüfung der Profilmodelle · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V420
+## Aktueller Prüfstand V421
+
+[90 historische Grafikdateien](street-studio.md#v421) werden im Build ausgelassen. Die geschützte [Webdemo V420](https://runnit-street-rivals-preview-cv2ysw16y-tokioaces-projects.vercel.app/city/runner) zeigt bereits die aktuellen Profilmodelle. Sie verwendet flüchtige Demo-Einstellungen im selben Tab. Die native V420-Projektprüfung 1.1 (1200) erzeugte nur die Eingabe für den weiteren Build. Kein Apple-Upload.
 
 [City und Grafikprüfung](street-studio.md#v420) verwenden dieselben Körper wie der Creator. Die reguläre App und die Webdemo prüfen beim Build die tatsächlich eingebundenen Module. [V419](https://github.com/Tokioace/Runnit/actions/runs/50190376174) stoppte bereits beim Speichern im Creator, bevor der Klick im Replay geprüft werden konnte. Die unabhängigen Grafikprüfungen der beiden Testkonten laufen nun nacheinander auf der geteilten Software-GPU. Der 1v1-Lauf und das gemeinsame Replay bleiben parallel.
 

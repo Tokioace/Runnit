@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {cpSync,copyFileSync,mkdtempSync,mkdirSync,writeFileSync,rmSync,symlinkSync} from 'node:fs';
 import {tmpdir} from 'node:os';
-import {join} from 'node:path';
+import {join,relative} from 'node:path';
+import {archivedRunnerAsset} from '../scripts/bundle-import-report.mjs';
 import {assertSharedCourseBuild,previewEnvironment,checkTestBackend,verifyPreviewBundle,verifyStreetAssets,validateNativeDispatch} from '../scripts/build-native-preview-web.mjs';
 const testEnv={RUNNIT_NATIVE_BACKEND_MODE:'test',GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_REF:'refs/heads/develop',RUNNIT_NATIVE_TEST_REF:'abcdefghijklmnopqrst',RUNNIT_NATIVE_TEST_PUBLISHABLE_KEY:'sb_publishable_synthetic_test_key_123456',RUNNIT_NATIVE_TEST_DATA_CONFIRMED:'synthetic-only'};
 test('default build uses offline preview even if other test variables exist',()=>{
@@ -293,8 +294,14 @@ test('a public flag alone cannot enable community routes against an unverified b
 test('device package keeps exact Street assets including dynamic voice, runner and replay files',t=>{
  const {dir}=bundleFixture(t,previewEnvironment({}));
  const out=join(dir,'street');
- cpSync('public/street',out,{recursive:true});
+ cpSync('public/street',out,{recursive:true,filter:path=>!archivedRunnerAsset(relative('public/street',path))});
  verifyStreetAssets(dir);
+ for(const name of ['kit/accessory-0.webp','kit/f-hair-5.webp','athletes/zoe-head.bin']){
+  const stale=join(out,name);
+  copyFileSync(join('public/street',name),stale);
+  assert.throws(()=>verifyStreetAssets(dir),/inventory differs/);
+  rmSync(stale);
+ }
  const file=join(out,'athletes','zoe-comic.bin');
  copyFileSync(join(out,'athletes','zak-comic.bin'),file);
  assert.throws(()=>verifyStreetAssets(dir),/mismatched Street asset: athletes\/zoe-comic/);
@@ -318,8 +325,7 @@ test('device package keeps exact Street assets including dynamic voice, runner a
    cpSync(original,target,{recursive:true});
   }
  }
- for(const name of ['Zak-6.mp3','Zoe-solo.mp3']){
-  const relative='voice/'+name;
+ for(const relative of ['voice/Zak-6.mp3','voice/Zoe-solo.mp3','kit/city-MaiS.webp']){
   for(const root of [source,dir])rmSync(join(root,'street',relative));
   assert.throws(()=>verifyStreetAssets(dir,source),{message:'Missing Street asset: '+relative});
   for(const root of [source,dir])copyFileSync(join('public/street',relative),join(root,'street',relative));

@@ -537,3 +537,9 @@ Im 60-m-Replay werden beide RCB2-Körper mit den gespeicherten Merkmalen verglic
 Für die Galerie verwendet `node scripts/street-studio-gallery.mjs --check-bundle` die gleichen Vite-Importe für Shader und Bindungsdaten wie die App. Ohne Browser nur den Modulgraphen prüfen. Für die vollständige Ausgabe in einer separaten Arbeitskopie mit Chromium `--heads --replay-sheet <freie PNG-Datei>` verwenden. Der Export schreibt die Prüfbilder nach `public/street/kit` dieser Kopie. Beide Körper bei allen Frisuren, Gesichtsausschnitten, Kleidung und Accessoires kontrollieren. Der separate historische GLB-Export ist kein Nachweis für das Laufzeitmodell.
 
 Die reguläre App und die Webdemo müssen die aktiven Creator- und Replay-Module enthalten. Alte Programme für Sprinter und die früheren Profilkörper dürfen auch in nachgeladenen Ansichten und Workern keinen ausführbaren Code beisteuern. Das ersetzt keine Sichtprüfung des gerenderten Ergebnisses.
+
+## V421
+
+Die Vite-Ausgaben für die reguläre App und den isolierten Webtest lassen 88 ungenutzte Katalogbilder und zwei frühere Kopfmodelle in den Quellen. Zusammen sind das 1.444.578 Byte vor Kompression. Die alten Dateien bleiben für die Offline-Geometrieprüfungen und Exporte verfügbar. Beide aktiven Comic-Modelle, die vier exakt passenden kompakten Replay-Serien und die sieben City-Porträts bleiben im Paket.
+
+Beim lokalen Vergleich stimmten 148 statische Dateien der regulären App und 147 der Webdemo bytegenau mit den Quellen überein. In der Demo entfällt weiterhin die native Tonspur `system-rock.mp3`. Die Prüfung für Capacitor filtert nur die Quellliste. Eine alte Datei, die erneut im ausgelieferten Ordner landet, muss die Prüfung fehlschlagen lassen. Ein fehlendes City-Porträt muss selbst dann auffallen, wenn es sowohl in der Quelle als auch im Build fehlt. Diese Größen betreffen die Webdateien vor dem Signieren.

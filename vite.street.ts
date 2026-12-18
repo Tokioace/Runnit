@@ -1,8 +1,8 @@
 import {defineConfig} from 'vite'
 import react from '@vitejs/plugin-react'
 import {cpSync} from 'node:fs'
-import {resolve} from 'node:path'
-import {assertRunnerBundle,runnerWorkerPlugins} from './scripts/bundle-import-report.mjs'
+import {relative,resolve} from 'node:path'
+import {archivedRunnerAsset,assertRunnerBundle,runnerWorkerPlugins} from './scripts/bundle-import-report.mjs'
 
 // Compile an isolated entry with a same-origin service. No .env file or
 // production Supabase client is needed by the personal web experiment.
@@ -21,7 +21,7 @@ export default defineConfig({
     writeBundle(options){
       // Keep the old beta soundtrack out of the Street distribution.
       if(options.dir)cpSync(resolve('public'),options.dir,{dereference:true,recursive:true,
-        filter:path=>path!==resolve('public/system-rock.mp3')})
+        filter:path=>path!==resolve('public/system-rock.mp3')&&!archivedRunnerAsset(relative(resolve('public/street'),path))})
     },
     generateBundle(_,bundle){
       assertRunnerBundle(bundle)

@@ -157,6 +157,21 @@ async function inspectLaneSeek(theater,slider,distance,touch){
   }
 }
 
+// The lane and the split are already hit-tested in the running frame.
+// Dispatch real input immediately, without another scroll/stability pass.
+// A stuck renderer must still fail within the browser action budget.
+async function pressDuringReplay(page,{x,y},touch){
+  let deadline
+  try{
+    await Promise.race([
+      touch?page.touchscreen.tap(x,y):page.mouse.click(x,y),
+      new Promise((_,reject)=>{
+        deadline=setTimeout(()=>reject(new Error('Replay input exceeded the browser action limit')),9000)
+      })
+    ])
+  }finally{clearTimeout(deadline)}
+}
+
 // Exercise the lane shortcuts from a running clock in both full-screen layouts.
 export async function inspectFinishJumps(theater,ownMs,rivalMs,mode){
   const page=theater.page(),viewport=page.viewportSize()
@@ -258,28 +273,32 @@ export async function inspectFinishJumps(theater,ownMs,rivalMs,mode){
         const start=Number(await time.inputValue())
         await theater.getByRole('button',{name:'Replay starten',exact:true}).click()
         await page.waitForFunction(t=>Number(document.querySelector('dialog[open] .st-transport input')?.value)>t,start)
-        assert.ok(await jump.evaluate(el=>{
+        const hit=await jump.evaluate(el=>{
           const r=el.getBoundingClientRect(),badge=el.querySelector('strong').getBoundingClientRect()
           const track=el.nextElementSibling.getBoundingClientRect()
           const slider=el.closest('.st-lane').querySelector('input').getBoundingClientRect()
           const events=[]
           el.jumpEvents=window.qaJumpEvents=events
           for(const type of ['pointerdown','pointerup','pointercancel','click'])
-            el.addEventListener(type,e=>events.push([type,e.target===el,e.pointerType]),{once:true})
-          return r.width>=44&&r.height>=44&&r.top>=0&&r.bottom<=innerHeight&&r.left>=0&&
+            el.addEventListener(type,e=>events.push([type,e.target===el,e.pointerType,e.isTrusted,
+              !!el.closest('.st-timeline').querySelector('button[aria-label="Pause"]')]),{once:true})
+          const tappable=!el.disabled&&r.width>=44&&r.height>=44&&r.top>=0&&r.bottom<=innerHeight&&r.left>=0&&
             r.right<=Math.min(track.left,slider.left)+.1&&badge.left>=r.left&&badge.right<=r.right&&
             el.querySelector('strong svg').getBoundingClientRect().width>0&&
             [r,badge,el.querySelector('b').getBoundingClientRect()].every(b=>
               document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)===el)
-        }),name+' finish must be tappable outside the track at '+width)
-        assert.ok(await theater.getByRole('button',{name:'Pause',exact:true}).isVisible())
+          if(tappable&&el.closest('.st-timeline').querySelector('button[aria-label="Pause"]'))
+            return {x:r.x+r.width/2,y:r.y+r.height/2}
+        })
+        assert.ok(hit,name+' finish must be tappable outside the track during playback at '+width)
         try{
-          if(touch)await jump.tap()
-          else await jump.click()
+          await pressDuringReplay(page,hit,touch)
           await theater.getByRole('button',{name:'Replay starten',exact:true}).waitFor()
           const events=await jump.evaluate(el=>el.jumpEvents)
           assert.deepEqual(events.map(([type,direct])=>[type,direct]),
             [['pointerdown',true],['pointerup',true],['click',true]])
+          assert.equal(events[0][2],touch?'touch':'mouse')
+          assert.ok(events.every(event=>event[3]&&event[4]),'Finish input must reach the running replay')
           assert.equal(Number(await time.inputValue()),times[i])
         }catch(error){
           console.error('Replay jump',mode,side,width,touch?'touch':'mouse',await page.evaluate(()=>{
@@ -494,15 +513,7 @@ async function inspectSlowStart(theater,model,split,finish){
   })
   assert.ok(hit,'Midpoint button is disabled or covered during playback')
   const page=theater.page()
-  let deadline
-  try{
-    await Promise.race([
-      page.mouse.click(hit.x,hit.y),
-      new Promise((_,reject)=>{
-        deadline=setTimeout(()=>reject(new Error('Midpoint click exceeded the browser action limit')),9000)
-      })
-    ])
-  }finally{clearTimeout(deadline)}
+  await pressDuringReplay(page,hit,false)
   assert.deepEqual(await page.evaluate(()=>window.splitPress),{trusted:true,playing:true})
   assert.equal(await time.inputValue(),split)
   assert.equal(await rate.textContent(),'1×')

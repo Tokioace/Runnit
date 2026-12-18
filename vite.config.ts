@@ -3,8 +3,8 @@ import react from '@vitejs/plugin-react'
 import { legacySprintBuild } from './scripts/synthetic-test-target.mjs'
 import path from 'path'
 import { verifyPreviewBundle, assertSharedCourseBuild } from './scripts/build-native-preview-web.mjs'
-import { readFileSync } from 'node:fs'
-import { summarizeBundle, assertDeferredScreens, assertRegularAppBundle, assertRunnerBundle, runnerWorkerPlugins } from './scripts/bundle-import-report.mjs'
+import { cpSync, readFileSync } from 'node:fs'
+import { archivedRunnerAsset, summarizeBundle, assertDeferredScreens, assertRegularAppBundle, assertRunnerBundle, runnerWorkerPlugins } from './scripts/bundle-import-report.mjs'
 import { assertExternalBetaBuild } from './src/lib/externalBetaBuild'
 import { previewBuildIdentity, matchesPreviewBuildIdentity } from './src/lib/previewBuildIdentity'
 import { assertLegalBuildConfiguration } from './src/lib/parseApprovedLegalPages'
@@ -19,8 +19,21 @@ export default defineConfig(({ command, mode }) => {
   const identity = command === 'build' ? previewBuildIdentity(process.env) : null
   return {
     define: { __RUNNIT_LEGACY_951__: JSON.stringify(legacySprintBuild(process.env, env)) },
+    build: { copyPublicDir: false },
     worker: { plugins: runnerWorkerPlugins },
     plugins: [react(), {
+      name: 'runnit-runtime-assets',
+      apply: 'build',
+      writeBundle(output) {
+        if (!output.dir) return
+        const source = path.resolve('public')
+        const street = path.join(source, 'street')
+        cpSync(source, output.dir, {
+          recursive: true, dereference: true,
+          filter: file => !archivedRunnerAsset(path.relative(street, file))
+        })
+      }
+    }, {
       name: 'runnit-preview-build-identity',
       apply: 'build',
       generateBundle() {

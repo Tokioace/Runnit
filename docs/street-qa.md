@@ -1620,3 +1620,9 @@ Für jede aktive WebGL-Bahn den Abschluss des vorherigen Bildes ohne Wartezeit a
 3. Das große 60-m-Einzelreplay bei 30 m anhalten und WebGL gezielt unterbrechen. Die Zeitspur zeigt den Ausfall und nur den Zeiger auf der Zeitleiste. Beim zweiten Versuch die Startposition pausieren, WebGL verlieren, ohne Vorlauf bei 0 starten und den Kontext wiederherstellen. Der Hinweis verschwindet mit der Rückkehr des Profilmodells. Zwischenzeiten und gespeicherter Look bleiben unverändert. Die zwei Vergleichsbahnen bleiben separat gekennzeichnet.
 
 Im [V418-Lauf](https://github.com/Tokioace/Runnit/actions/runs/50189473549) erreichte der Browser die 30-m-Taste erneut nicht rechtzeitig. Im zweiten Durchgang betraf das den anderen Teilnehmer. Der Test kontrolliert jetzt die freie Tastenmitte und schickt den Mausklick an genau diese Stelle. Ein Listener verlangt ein echtes Browserereignis bei laufender Wiedergabe. Die 9-s-Grenze, exakte Zwischenzeit, Pause und Rückkehr zu 1× bleiben Pflicht.
+
+## V421
+
+Beide individuellen 60-m-Profile haben im [V420-Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/50191382535) die Prüfung am Start, bei 30 m und nach Ausfall der Grafik erreicht und die Einzelprüfung bestanden. Beim ersten gemeinsamen Zielsprung bei 320 Pixel Breite registrierte die App Touch-Beginn, Touch-Ende und Klick und war danach pausiert. Der Test erreichte vor Ablauf des Zeitlimits die Prüfung der exakten Endzeit nicht.
+
+Für Ghost und Duell die Zielbeschriftung jeder Bahn bei laufender Uhr mit echter Berührung oder Maus an der gemessenen und vorab geprüften Bildschirmposition auslösen. Alle drei Ereignisse müssen während der Wiedergabe am richtigen Knopf ankommen. Das Aktionslimit von neun Sekunden bleibt bestehen. Auf die exakte Zielzeit, den Zustand der anderen Bahn und die stabile Pause nach zwei weiteren Bildern prüfen.
