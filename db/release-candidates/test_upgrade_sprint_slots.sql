@@ -40,6 +40,51 @@ CREATE TEMP TABLE sprint_before AS SELECT * FROM sprint_snapshot;
 CREATE TEMP TABLE sprint_caller AS SELECT pg_current_xact_id() AS caller_xid,
  coalesce(current_setting('runnit.sprint_upgrade_xid',true),'') AS previous_marker;
 \ir sprint_slot_input_fixture.sql
+-- Keep both names and the coarse catalog flags intact. A trigger scoped to
+-- just one column or a unique key covering only open lobbies is insufficient.
+CREATE FUNCTION pg_temp.expect_lifecycle_refusal(index_ok boolean,triggers_ok boolean)
+RETURNS void LANGUAGE plpgsql AS $lifecycle$
+DECLARE prior jsonb;
+BEGIN
+ IF NOT EXISTS(SELECT FROM sprint_input_report
+               WHERE inflight_host_index=index_ok AND duel_triggers=triggers_ok)
+ OR (SELECT duel_lifecycle FROM sprint_fixture_transition) IS DISTINCT FROM false
+ THEN RAISE EXCEPTION 'Lifecycle drift escaped catalog checks'; END IF;
+ SELECT to_jsonb(s) INTO STRICT prior FROM sprint_snapshot s;
+ BEGIN
+  EXECUTE (SELECT candidate FROM sprint_refusal_sql);
+  RAISE EXCEPTION 'Upgrade accepted incomplete duel protection';
+ EXCEPTION WHEN raise_exception THEN
+  IF SQLERRM IS DISTINCT FROM 'Duel lifecycle enforcement missing' THEN RAISE; END IF;
+ END;
+ IF (SELECT to_jsonb(s) FROM sprint_snapshot s) IS DISTINCT FROM prior
+ OR coalesce(current_setting('runnit.sprint_upgrade_xid',true),'') IS DISTINCT FROM (SELECT previous_marker FROM sprint_caller)
+ THEN RAISE EXCEPTION 'Refused lifecycle probe changed the fixture'; END IF;
+END
+$lifecycle$;
+SAVEPOINT lifecycle_probe;
+ALTER INDEX public.duels_one_inflight_host_uidx RENAME TO test_original_host_index;
+CREATE UNIQUE INDEX duels_one_inflight_host_uidx ON public.duels(host_user_id)
+ WHERE host_user_id IS NOT NULL AND status='open';
+SELECT pg_temp.expect_lifecycle_refusal(false,true);
+ROLLBACK TO SAVEPOINT lifecycle_probe;
+CREATE OR REPLACE TRIGGER guard_duel_cancellation BEFORE UPDATE OF host_ready ON public.duels
+ FOR EACH ROW EXECUTE FUNCTION public.guard_duel_cancellation();
+SELECT pg_temp.expect_lifecycle_refusal(true,false);
+ROLLBACK TO SAVEPOINT lifecycle_probe;
+CREATE OR REPLACE TRIGGER runnit_duel_lifecycle_guard BEFORE INSERT OR UPDATE ON public.duels
+ FOR EACH ROW EXECUTE FUNCTION public.runnit_duel_lifecycle_guard('unexpected');
+SELECT pg_temp.expect_lifecycle_refusal(true,false);
+ROLLBACK TO SAVEPOINT lifecycle_probe;
+RELEASE SAVEPOINT lifecycle_probe;
+DO $recovered$
+BEGIN
+ IF (SELECT inflight_host_index AND duel_triggers FROM sprint_input_report) IS DISTINCT FROM true
+ OR (SELECT duel_lifecycle FROM sprint_fixture_transition) IS DISTINCT FROM true
+ THEN RAISE EXCEPTION 'Original lifecycle guards not restored'; END IF;
+END
+$recovered$;
+\echo [sprint-lifecycle] narrow index, partial trigger and unexpected arguments rejected before changes
 -- The input catalog passed. A lobby can still arrive before the upgrade
 -- takes its lock. Exercise the generated statement, not a copy of its IF.
 CREATE FUNCTION pg_temp.expect_busy(phase text, meters integer)

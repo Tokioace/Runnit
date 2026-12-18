@@ -98,11 +98,13 @@ BEGIN
  THEN RAISE EXCEPTION 'Unexpected Ghost history domain'; END IF;
  IF (SELECT count(*) FROM pg_trigger t WHERE t.tgrelid='public.duels'::regclass
      AND NOT t.tgisinternal AND t.tgenabled IN ('O','A') AND t.tgqual IS NULL
+     AND t.tgnargs=0 AND cardinality(t.tgattr)=0
      AND (t.tgname,t.tgfoid,t.tgtype) IN (
       ('guard_duel_cancellation','public.guard_duel_cancellation()'::regprocedure,19),
       ('runnit_duel_lifecycle_guard','public.runnit_duel_lifecycle_guard()'::regprocedure,23)))<>2
  OR NOT EXISTS(SELECT 1 FROM pg_index i WHERE i.indrelid='public.duels'::regclass
-     AND i.indexrelid=to_regclass('public.duels_one_inflight_host_uidx') AND i.indisvalid AND i.indisunique)
+     AND i.indexrelid=to_regclass('public.duels_one_inflight_host_uidx') AND i.indisvalid AND i.indisunique AND i.indisready
+     AND pg_get_indexdef(i.indexrelid)='CREATE UNIQUE INDEX duels_one_inflight_host_uidx ON public.duels USING btree (host_user_id) WHERE ((host_user_id IS NOT NULL) AND (status = ANY (ARRAY[''open''::text, ''matched''::text])))')
  THEN RAISE EXCEPTION 'Duel lifecycle enforcement missing'; END IF;
 @SESSION_POLICY@
  -- Keep RLS enabled. A filtered operator view cannot establish that all

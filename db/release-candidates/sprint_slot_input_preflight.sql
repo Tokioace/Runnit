@@ -65,11 +65,13 @@ SELECT
      ='(target_distance_m=ANY(ARRAY[50,75,100]))') AS ghost_history_domain,
  (SELECT pg_catalog.count(*) FROM pg_catalog.pg_trigger t WHERE t.tgrelid=pg_catalog.to_regclass('public.duels')
      AND NOT t.tgisinternal AND t.tgenabled IN ('O','A') AND t.tgqual IS NULL
+     AND t.tgnargs=0 AND pg_catalog.cardinality(t.tgattr)=0
      AND (t.tgname,t.tgfoid,t.tgtype) IN (
       ('guard_duel_cancellation',pg_catalog.to_regprocedure('public.guard_duel_cancellation()'),19),
       ('runnit_duel_lifecycle_guard',pg_catalog.to_regprocedure('public.runnit_duel_lifecycle_guard()'),23)))=2 AS duel_triggers,
  EXISTS(SELECT 1 FROM pg_catalog.pg_index i WHERE i.indrelid=pg_catalog.to_regclass('public.duels')
-     AND i.indexrelid=pg_catalog.to_regclass('public.duels_one_inflight_host_uidx') AND i.indisvalid AND i.indisunique) AS inflight_host_index,
+     AND i.indexrelid=pg_catalog.to_regclass('public.duels_one_inflight_host_uidx') AND i.indisvalid AND i.indisunique AND i.indisready
+     AND pg_catalog.pg_get_indexdef(i.indexrelid)='CREATE UNIQUE INDEX duels_one_inflight_host_uidx ON public.duels USING btree (host_user_id) WHERE ((host_user_id IS NOT NULL) AND (status = ANY (ARRAY[''open''::text, ''matched''::text])))') AS inflight_host_index,
  (SELECT pg_catalog.count(*) FROM session_tables s JOIN pg_catalog.pg_class c ON c.oid=s.id
    JOIN pg_catalog.pg_policy p ON p.polrelid=s.id WHERE c.relrowsecurity
        AND p.polname='runnit_live_session' AND NOT p.polpermissive

@@ -16,7 +16,11 @@ DECLARE
   t record;
   digest text;
   manifest text := '';
+  schemas name[] := ARRAY['public','auth','runnit_private','runnit_session_private'];
+  schema_ids oid[];
+  sequence_state jsonb;
 BEGIN
+  SELECT array_agg(oid) INTO schema_ids FROM pg_namespace WHERE nspname=ANY(schemas);
   IF current_setting('server_version_num')::int / 10000 <> 17
     OR EXISTS (SELECT FROM unnest(ARRAY[
       'public.users','public.duels','public.duel_results','public.ghost_runs',
@@ -27,8 +31,8 @@ BEGIN
     WHERE NOT EXISTS (SELECT FROM pg_class WHERE oid=to_regclass(required.name) AND relkind IN ('r','p')))
     OR EXISTS (SELECT FROM public.duels
                WHERE status IS NULL OR status NOT IN ('completed','cancelled','expired','abandoned'))
-    OR EXISTS (SELECT FROM pg_class WHERE relnamespace IN ('public'::regnamespace,'auth'::regnamespace)
-               AND relkind='f')
+    OR to_regprocedure('runnit_session_private.has_live_session()') IS NULL
+    OR EXISTS (SELECT FROM pg_class WHERE relnamespace=ANY(schema_ids) AND relkind='f')
   THEN RAISE EXCEPTION 'Incomplete or busy 951 database'; END IF;
 
   -- Compare every ordinary table, including Auth and empty partitions. ONLY
@@ -37,7 +41,7 @@ BEGIN
   FOR t IN SELECT n.nspname, c.relname, c.relkind, c.relrowsecurity, c.relforcerowsecurity,
                   pg_get_userbyid(c.relowner) AS owner
            FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
-           WHERE n.nspname IN ('public','auth') AND c.relkind IN ('r','p')
+           WHERE c.relnamespace=ANY(schema_ids) AND c.relkind IN ('r','p')
            ORDER BY n.nspname::text COLLATE "C", c.relname::text COLLATE "C"
   LOOP
     EXECUTE format($rows$
@@ -47,13 +51,57 @@ BEGIN
     manifest := manifest || to_jsonb(t)::text || digest;
   END LOOP;
 
+  -- Sequence allocation is not transactional. Read only under the same
+  -- external write pause as the restore. The WAL cache is not logical state.
+  FOR t IN SELECT n.nspname,c.relname,pg_get_userbyid(c.relowner) AS owner,
+                  s.seqtypid::regtype::text AS type_name,s.seqstart,s.seqincrement,
+                  s.seqmax,s.seqmin,s.seqcache,s.seqcycle,
+                  d.refobjid::regclass::text AS owned_table,a.attname AS owned_column,d.deptype
+           FROM pg_sequence s JOIN pg_class c ON c.oid=s.seqrelid
+           JOIN pg_namespace n ON n.oid=c.relnamespace
+           LEFT JOIN pg_depend d ON d.classid='pg_class'::regclass AND d.objid=c.oid
+             AND d.refclassid='pg_class'::regclass AND d.refobjsubid>0 AND d.deptype IN ('a','i')
+           LEFT JOIN pg_attribute a ON a.attrelid=d.refobjid AND a.attnum=d.refobjsubid
+           WHERE c.relnamespace=ANY(schema_ids)
+           ORDER BY n.nspname::text COLLATE "C", c.relname::text COLLATE "C"
+  LOOP
+    EXECUTE format('SELECT jsonb_build_array(last_value,is_called) FROM %I.%I',t.nspname,t.relname)
+      INTO STRICT sequence_state;
+    manifest := manifest || to_jsonb(t)::text || sequence_state::text;
+  END LOOP;
+
+  -- Compare names and definitions, never cluster-local object identifiers.
+  -- Extension routines are installed by the extension, not the app dump.
+  WITH routines AS (
+    SELECT p.oid,p.oid::regprocedure::text AS signature,p.proowner,p.proacl
+      FROM pg_proc p
+      WHERE p.pronamespace=ANY(schema_ids) AND p.prokind IN ('f','p','w')
+        AND NOT EXISTS(SELECT FROM pg_depend d WHERE d.classid='pg_proc'::regclass
+                       AND d.objid=p.oid AND d.deptype='e')
+  )
   SELECT encode(sha256(convert_to(manifest || coalesce(string_agg(item,'' ORDER BY item COLLATE "C"),''),'UTF8')),'hex')
     INTO STRICT digest
     FROM (
-      SELECT to_jsonb(p)::text AS item FROM pg_policies p WHERE schemaname IN ('auth','public')
+      SELECT to_jsonb(p)::text AS item FROM pg_policies p WHERE schemaname=ANY(schemas)
+      UNION ALL
+      SELECT jsonb_build_array('extension',extname,extversion,extnamespace::regnamespace::text)::text
+        FROM pg_extension WHERE extnamespace=ANY(schema_ids)
+      UNION ALL
+      SELECT jsonb_build_array('schema',nspname,pg_get_userbyid(nspowner))::text
+        FROM pg_namespace WHERE oid=ANY(schema_ids)
+      UNION ALL
+      SELECT jsonb_build_array('routine',signature,pg_get_userbyid(proowner),pg_get_functiondef(oid))::text
+        FROM routines
+      UNION ALL
+      SELECT jsonb_build_array('trigger',tgrelid::regclass::text,tgenabled,pg_get_triggerdef(oid))::text
+        FROM pg_trigger WHERE NOT tgisinternal
+         AND tgrelid IN (SELECT oid FROM pg_class WHERE relnamespace=ANY(schema_ids))
+      UNION ALL
+      SELECT jsonb_build_array('index',pg_get_indexdef(indexrelid),indisvalid,indisready,indisreplident)::text
+        FROM pg_index WHERE indrelid IN (SELECT oid FROM pg_class WHERE relnamespace=ANY(schema_ids))
       UNION ALL
       SELECT jsonb_build_array('constraint',conrelid::regclass::text,conname,convalidated,pg_get_constraintdef(oid))::text
-        FROM pg_constraint WHERE connamespace IN ('public'::regnamespace,'auth'::regnamespace)
+        FROM pg_constraint WHERE connamespace=ANY(schema_ids)
       UNION ALL
       -- Compare empty tables too, including columns without grants.
       SELECT jsonb_build_array('column',a.attrelid::regclass::text,a.attname,
@@ -62,20 +110,25 @@ BEGIN
                  pg_get_expr(d.adbin,d.adrelid))::text
         FROM pg_attribute a JOIN pg_class c ON c.oid=a.attrelid
         LEFT JOIN pg_attrdef d ON d.adrelid=a.attrelid AND d.adnum=a.attnum
-        WHERE c.relnamespace IN ('public'::regnamespace,'auth'::regnamespace)
+        WHERE c.relnamespace=ANY(schema_ids)
           AND c.relkind IN ('r','p') AND a.attnum>0 AND NOT a.attisdropped
       UNION ALL
       -- information_schema can omit grants between other roles.
-      SELECT jsonb_build_array('grant',g.rel::regclass::text,g.col,pg_get_userbyid(a.grantor),
+      SELECT jsonb_build_array('grant',g.kind,g.object_name,g.col,pg_get_userbyid(a.grantor),
                  CASE WHEN a.grantee=0 THEN NULL ELSE pg_get_userbyid(a.grantee) END,
                  a.privilege_type,a.is_grantable)::text
         FROM (
-          SELECT oid AS rel,NULL::name AS col,coalesce(relacl,acldefault('r',relowner)) AS acl
-            FROM pg_class WHERE relkind IN ('r','p')
-              AND relnamespace IN ('public'::regnamespace,'auth'::regnamespace)
+          SELECT 'relation' AS kind,oid::regclass::text AS object_name,NULL::name AS col,
+                 coalesce(relacl,acldefault(CASE WHEN relkind='S' THEN 's' ELSE 'r' END::"char",relowner)) AS acl
+            FROM pg_class WHERE relkind IN ('r','p','S') AND relnamespace=ANY(schema_ids)
           UNION ALL
-          SELECT a.attrelid,a.attname,a.attacl FROM pg_attribute a JOIN pg_class c ON c.oid=a.attrelid
-            WHERE c.relnamespace IN ('public'::regnamespace,'auth'::regnamespace)
+          SELECT 'schema',nspname::text,NULL,coalesce(nspacl,acldefault('n',nspowner))
+            FROM pg_namespace WHERE oid=ANY(schema_ids)
+          UNION ALL
+          SELECT 'routine',signature,NULL,coalesce(proacl,acldefault('f',proowner)) FROM routines
+          UNION ALL
+          SELECT 'column',a.attrelid::regclass::text,a.attname,a.attacl FROM pg_attribute a JOIN pg_class c ON c.oid=a.attrelid
+            WHERE c.relnamespace=ANY(schema_ids)
               AND c.relkind IN ('r','p') AND a.attnum>0 AND NOT a.attisdropped
         ) g CROSS JOIN LATERAL aclexplode(g.acl) a
     ) details;

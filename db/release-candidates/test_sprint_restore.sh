@@ -59,6 +59,29 @@ changed_auth=$(inventory runnit_951_drift)
 [[ $changed_auth != "$changed_acl" ]]
 echo '[sprint-inventory] matching restore, one millisecond, grant and session differences detected'
 
+# Change only the third, disposable copy. Compare each step to its immediate
+# predecessor, so an earlier mismatch cannot hide a missing inventory check.
+previous=$changed_auth
+check_drift() {
+  local current
+  "${sql[@]}" -d runnit_951_drift -c "$1" >/dev/null
+  current=$(inventory runnit_951_drift)
+  [[ $current != "$previous" ]] || { echo "Inventory missed $2" >&2; exit 1; }
+  previous=$current
+}
+check_drift 'ALTER FUNCTION auth.uid() VOLATILE' 'auth routine definition'
+check_drift 'REVOKE EXECUTE ON FUNCTION runnit_session_private.has_live_session() FROM authenticated' 'session function grant'
+check_drift 'REVOKE USAGE ON SCHEMA runnit_session_private FROM authenticated' 'session schema grant'
+check_drift 'ALTER TABLE public.duels DISABLE TRIGGER guard_duel_cancellation' 'trigger state'
+check_drift 'ALTER INDEX public.duels_one_inflight_host_uidx RENAME TO drift_host_uidx' 'index definition'
+check_drift 'CREATE SEQUENCE public.restore_probe START WITH 1' 'sequence presence'
+check_drift "SELECT setval('public.restore_probe',1,true)" 'sequence called flag'
+check_drift "SELECT setval('public.restore_probe',2,true)" 'sequence last value'
+check_drift 'ALTER SEQUENCE public.restore_probe INCREMENT BY 2' 'sequence parameters'
+check_drift 'ALTER SEQUENCE public.restore_probe OWNED BY public.duel_results.time_ms' 'sequence ownership link'
+check_drift 'GRANT USAGE ON SEQUENCE public.restore_probe TO authenticated' 'sequence grant'
+echo '[sprint-inventory] routine, private privileges, trigger, index and sequence differences detected'
+
 
 # Exercise the real generated upgrade and all Street dependencies on the restored
 # copy. Each phase opens a new connection. No request claims or temp views

@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 18.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V427
+Stand 18.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V428
 
 ## Jetzt einsteigen
 
@@ -18,6 +18,7 @@ Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritt
 
 - Vorrang seit 17.12. hat die externe Beta. Die Überarbeitung der Hände ist beendet. Creator und Replay parallel zur Integration weiterentwickeln. Die bisherige interne TestFlight-Diagnose ist keine externe Freigabe.
 - Eine eigene Art Direction prüft den vollständigen Ablauf mit der Referenzmatrix und realen Renderings, schlägt konkrete Verbesserungen vor und setzt die ausgewählten Entwürfe um. Regelmäßig die Übersicht aktualisieren und kleine Bildschirme, Fehlerzustände und Zwischenansichten einschließen.
+- V428 [Wiederherstellung und Duellsperren](docs/fresh-database-rehearsal.md#v428). Die genaue Indexdefinition, Trigger und privaten Rechte vor der 60-m-Umstellung prüfen. Die lesende Eingangsprüfung allein belegt keine Sicherung. Reale Wiederherstellung und Schreibpause bleiben offen.
 - V427 [Replay unter Dauerlast](docs/street-qa.md#v427). Auch bei verspäteten Bildern beide Bahnen gemeinsam takten. Bei wiederholtem Grafikstau die Zeichenaufträge begrenzen. 150 ms gelten für den ersten erneuten Versuch. Die Freigabeprüfung bleibt unabhängig.
 - V426 [Unterbrechung im 1v1](docs/street-qa.md#v426). Bei einer fehlgeschlagenen Prüfung die Gegenspur und ihr Modell entfernen. Nach manueller Prüfung die Freigabe und beide Looks erneut verifizieren. Alle Schutzfristen und Leseprüfungen beibehalten.
 - V425 [Gast-Look und Bedienfläche](docs/street-qa.md#v425). Bei Gästen die gespeicherten Creator-Optionen anzeigen. Leistungswerte nur im Konto. Den Creator auch auf kurzen Displays oberhalb der Navigation prüfen.

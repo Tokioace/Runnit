@@ -241,6 +241,9 @@ class SprintInputTest(unittest.TestCase):
         self.assertTrue(sql.startswith('WITH expected('))
         self.assertTrue(sql.endswith('FROM roles r;\n'))
         self.assertEqual(sql.count(';'), 1)
+        # The exact DDL string is a catalog comparison, never an executable statement.
+        sql = sql.replace("pg_catalog.pg_get_indexdef(i.indexrelid)='CREATE UNIQUE INDEX ",
+                          "pg_catalog.pg_get_indexdef(i.indexrelid)='")
         self.assertNotRegex(sql.replace("'CREATE'", "''").replace("'UPDATE'", "''"), r'(?im)^\s*\\|\b(?:DO|CALL|SET|CREATE|ALTER|DROP|INSERT|UPDATE|DELETE|LOCK|COPY|INTO|set_config|pg_current_xact_id)\b')
         relations = set(re.findall(r'(?i)\b(?:FROM|JOIN)\s+([\w.]+)', sql))
         self.assertEqual(relations, {'expected', 'roles', 'checked', 'session_tables',
@@ -283,7 +286,7 @@ class SprintInputTest(unittest.TestCase):
         # prerequisite, including the nested policy block imported from disk.
         before_ddl = real[real.index(' LOCK TABLE'):real.index('   changed:=')]
         self.assertEqual(sha256(before_ddl.encode()).hexdigest(),
-                         '43e3ba52fec8ab707c624a1517acf90dda95a3f1c8b10b2eaaffb9e64c93987c')
+                         '73104e8cbb3ddf9387624a78e5cc502af7e2542ce4e753cfb1e114a38882be73')
         tables = before_ddl.split('FOREACH tab IN ARRAY ')[1].split(' LOOP')[0]
         self.assertIn('unnest(' + tables + ')', query)
         self.assertEqual(query.count("'(SELECTrunnit_session_private.has_live_session()AShas_live_session)'"), 2)
@@ -306,6 +309,16 @@ class SprintInputTest(unittest.TestCase):
                       "p.polname='runnit_live_session' AND NOT p.polpermissive", "p.polcmd='*'"):
             self.assertIn(guard, before_ddl)
             self.assertIn(guard, query.replace('pg_catalog.', ''))
+
+    def test_duel_protection_is_identical_before_during_and_after_the_transition(self):
+        transition = (builder['SOURCE'] / 'sprint_transition_preflight.sql').read_text()
+        definition = ("pg_get_indexdef(i.indexrelid)='CREATE UNIQUE INDEX duels_one_inflight_host_uidx "
+                      "ON public.duels USING btree (host_user_id) WHERE ((host_user_id IS NOT NULL) "
+                      "AND (status = ANY (ARRAY[''open''::text, ''matched''::text])))'")
+        for check in (query, real.split('   changed:=')[0], synthetic.split('   changed:=')[0], transition):
+            for guard in (definition, 'i.indisvalid AND i.indisunique AND i.indisready',
+                          't.tgnargs=0 AND cardinality(t.tgattr)=0'):
+                self.assertIn(guard, check.replace('pg_catalog.', ''))
 
 
 def fixture_probe():
@@ -337,14 +350,18 @@ def fixture_probe():
         if transition.count(digest) != 1:
             raise ValueError(f'Legacy transition digest missing or ambiguous: {signature}')
         transition = transition.replace(digest, fixture_digest)
-    return f"""DO $slot_input$
-DECLARE status jsonb;
+    return f"""DO $slot_guard$
 BEGIN
  IF current_database()<>'runnit_schema_test' OR to_regclass('pg_temp.sprint_before') IS NULL
  THEN RAISE EXCEPTION 'Missing disposable sprint fixture'; END IF;
- SELECT to_jsonb(probe) INTO STRICT status FROM (
-{query.rstrip()[:-1]}
- ) probe;
+END
+$slot_guard$;
+CREATE TEMP VIEW sprint_input_report AS
+{query}
+DO $slot_input$
+DECLARE status jsonb;
+BEGIN
+ SELECT to_jsonb(probe) INTO STRICT status FROM sprint_input_report probe;
  IF (SELECT array_agg(key ORDER BY key) FROM jsonb_each(status) WHERE value IS DISTINCT FROM 'true'::jsonb)
     IS DISTINCT FROM ARRAY['list_beta_duel_leaderboard','list_beta_runnit_elo','list_beta_runnit_records',
                            'list_beta_runnit_regional_elo','list_beta_runnit_regional_records','submit_duel_result']::text[]

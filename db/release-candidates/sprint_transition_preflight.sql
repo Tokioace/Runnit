@@ -161,6 +161,7 @@ WITH roles AS (
    ) IS TRUE AS distance_result_and_ranking_rpcs,
    (SELECT count(*) FROM pg_trigger t WHERE t.tgrelid='public.duels'::regclass
      AND NOT t.tgisinternal AND t.tgenabled IN ('O','A') AND t.tgqual IS NULL
+     AND t.tgnargs=0 AND cardinality(t.tgattr)=0
      AND (t.tgname,t.tgfoid,t.tgtype) IN (
        ('guard_duel_cancellation',to_regprocedure('public.guard_duel_cancellation()'),19),
        ('runnit_duel_lifecycle_guard',to_regprocedure('public.runnit_duel_lifecycle_guard()'),23)))=2

@@ -1,10 +1,18 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 18. Dezember 2026 · V427 · Gemeinsame Wiedergabe unter Last · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 18. Dezember 2026 · V428 · Schutz der bestehenden Duelle und Konten · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V427
+## Aktueller Prüfstand V428
+
+Am 18. Dezember erfüllte RUNNIT-BETA bei der rein lesenden Katalogprüfung alle 18 verschärften [Eingangskriterien](fresh-database-rehearsal.md#v428) des bisherigen 951-Standes. Es wurden keine Nutzerdaten abgefragt und keine Änderungen am Dienst ausgeführt. Der nächste Nachweis ist eine geprüfte Wiederherstellung des echten Bestands auf einem getrennten System unter Schreibpause. Die Freischaltung für 60 m und das gemeinsame Replay auf dem Dienst bleiben offen.
+
+Der [Browserlauf V427](https://github.com/Tokioace/Runnit/actions/runs/50226135360/job/154904979819) bestand den 60-m-Vergleich einschließlich Unterbrechung, erneuter Freigabeprüfung, Überholen im engen Vollbild und Widerruf. Auf beiden Testprofilen war bei 5,25 s derselbe Vorsprung von 5,7 m sichtbar. Der [geschützte Webstand](https://runnit-street-rivals-preview-lq6w57lrn-tokioaces-projects.vercel.app/city/runner) verwendet fiktive Konten. Alle elf Quelldateien der Bereitstellung stimmen mit dem Paket überein. Die iOS-Vorbereitung V427 bestätigte lediglich die Eingabedaten für 1.1 (1207).
+
+Lokal bestanden 2.696 Tests in 419 Dateien, 71 iOS-Projektprüfungen, 54 Python-Tests, zehn paketierte API-Tests, TypeScript und beide Builds. In der isolierten Datenbankprüfung auf die separaten Meldungen für die Inventur und die abgewiesenen Duellsperren achten.
+
+## Prüfstand V427
 
 Im [V426-Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/50224784001/job/154900576202) waren die eigene Spur bei HTTP 502 und beide Profilmodelle nach erneuter Prüfung sichtbar. Später fiel beim Überholen auf 320 × 568 die Freigabeprüfung unerwartet aus. [V427](street-qa.md#v427) begrenzt die wiederholte Übergabe von Bildern an einen ausgelasteten Grafiktreiber. Das Verhalten beim Überholen, Pausieren und Widerrufen erneut im Browser und auf den Zielgeräten prüfen.
 

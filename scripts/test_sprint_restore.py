@@ -67,7 +67,22 @@ printf '%064d|%064d\\n' "0x$instance" "0x$data"
         self.assertIn('FROM ONLY %I.%I', sql)
         self.assertIn('aclexplode(g.acl)', sql)
         self.assertTrue(sql.rstrip().endswith('ROLLBACK;'))
-        self.assertNotRegex(sql, r'(?i)\b(?:INSERT|UPDATE|DELETE|TRUNCATE|ALTER|DROP|CREATE|COPY|COMMIT)\b')
+        self.assertNotRegex(sql, r'(?i)\b(?:INSERT|UPDATE|DELETE|TRUNCATE|ALTER|DROP|CREATE|COPY|COMMIT|nextval|setval)\b')
+
+    def test_sequence_state_and_private_permissions_are_checked_without_exposing_them(self):
+        sql = INVENTORY.read_text()
+        self.assertIn("ARRAY['public','auth','runnit_private','runnit_session_private']", sql)
+        self.assertIn('jsonb_build_array(last_value,is_called)', sql)
+        self.assertNotIn('log_cnt', sql)
+        self.assertIn("acldefault('n',nspowner)", sql)
+        self.assertIn("acldefault('f',proowner)", sql)
+        self.assertIn('pg_get_functiondef(oid)', sql)
+        self.assertIn('tgenabled,pg_get_triggerdef(oid)', sql)
+        self.assertIn('pg_get_indexdef(indexrelid),indisvalid,indisready', sql)
+        self.assertNotRegex(sql, r'(?i)\b(?:NOTICE|WARNING|RAISE INFO|RAISE LOG)\b')
+        self.assertEqual(sql.split('$inventory$;')[1].strip(),
+                         "SELECT encode(sha256(convert_to(system_identifier::text,'UTF8')),'hex'),\n"
+                         "       current_setting('runnit.restore_inventory') FROM pg_control_system();\nROLLBACK;")
 
 
 if __name__ == '__main__':
