@@ -472,6 +472,55 @@ test('a slow rival coalesces both draws without moving the finish or blocking th
   assert.equal(r.model.busy(),false)
 })
 
+test('a delayed compositor leaves one frame for input before publishing the current pair',t=>{
+  const r=replay(t,{time:0,rate:.25})
+  const own=device(),peer=device()
+  r.advance(20)
+  r.model.submitted(own)
+  r.model.submitted(peer)
+  own.pending=peer.pending=false
+  r.advance(800)
+  assert.deepEqual(r.painted,[5])
+  assert.equal(r.model.hasDraws,false)
+  assert.equal(r.position.current,205)
+  r.advance(20)
+  assert.deepEqual(r.painted,[5,210])
+  r.model.submitted(own)
+  r.advance(20)
+  assert.deepEqual(r.painted,[5,210,215])
+  r.close()
+})
+
+test('repeated GPU stalls back off together and immediately resume at the common clock',t=>{
+  const r=replay(t,{time:0})
+  const slow=device()
+  r.model.submitted(slow)
+  r.advance(30)
+  assert.deepEqual(r.painted,[])
+  let elapsed=30
+  for(const delay of [120,300,600,1200,1200]){
+    const count=r.painted.length
+    r.advance(delay-1)
+    assert.equal(r.painted.length,count)
+    r.advance(1)
+    elapsed+=delay
+    assert.equal(r.painted.at(-1),elapsed)
+    r.model.submitted(slow)
+  }
+  slow.pending=false
+  r.advance(30)
+  assert.equal(r.painted.at(-1),elapsed+30)
+  slow.pending=true
+  r.model.submitted(slow)
+  r.advance(150)
+  assert.equal(r.painted.at(-1),elapsed+180)
+  r.advance(9000)
+  assert.equal(r.painted.at(-1),9000)
+  assert.deepEqual(r.stopped,[true])
+  r.model.release(slow)
+  r.close()
+})
+
 test('context loss after a successful draw notifies a paused replay until recovery',()=>{
   const model=new ReplayStart()
   const states=[]

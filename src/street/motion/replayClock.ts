@@ -47,6 +47,7 @@ export class ReplayStart extends EventTarget {
     const fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0)
     if(fence)this.draws.set(gl,fence)
   }
+  get hasDraws(){return this.draws.size>0}
   busy(){
     for(const [gl,fence] of this.draws){
       if(gl.clientWaitSync(fence,0,0)===gl.TIMEOUT_EXPIRED)return true
@@ -110,6 +111,23 @@ export function watchReplay({model,position,displayed,playing,duration,rate,expa
   let retired=false,published=displayed??initial
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)')
   const interval=1000/60
+  let retryAfter=150
+  function canPaint(now:number){
+    const submitted=model?.hasDraws
+    const elapsed=now-(last||start)
+    // Probe even on a very late frame. Replacing the fence on every
+    // missed deadline can queue an entire pair behind a slow driver.
+    if(model?.busy()){
+      if(elapsed<retryAfter)return false
+      retryAfter=Math.min(1200,retryAfter*2)
+      return true
+    }
+    retryAfter=150
+    // A completed draw may itself have stalled the compositor. Leave
+    // one frame for input and network replies. busy() released the fences,
+    // so the next tick catches up to the clock without a second yield.
+    return !submitted||elapsed<150
+  }
   let waiting=playing&&initial<0&&expanded()&&model?.loading()?model.waitUntil(start):0
   function render(now:number){
     if(retired)return
@@ -139,7 +157,7 @@ export function watchReplay({model,position,displayed,playing,duration,rate,expa
     const due=smooth?now+interval/4>=next:now-last>=30
     // Coalesce only ordinary ticks. Keep seeks and race boundaries
     // immediate, and cap the hold if a driver never signals completion.
-    if(crossed||position.current===duration||(due&&(now-last>=150||!model?.busy()))){
+    if(crossed||position.current===duration||(due&&canPaint(now))){
       published=position.current
       seek(published)
       last=now

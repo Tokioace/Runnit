@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 18. Dezember 2026 · V426 · Profilmodelle nach erneuter Freigabeprüfung · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 18. Dezember 2026 · V427 · Gemeinsame Wiedergabe unter Last · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V426
+## Aktueller Prüfstand V427
+
+Im [V426-Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/50224784001/job/154900576202) waren die eigene Spur bei HTTP 502 und beide Profilmodelle nach erneuter Prüfung sichtbar. Später fiel beim Überholen auf 320 × 568 die Freigabeprüfung unerwartet aus. [V427](street-qa.md#v427) begrenzt die wiederholte Übergabe von Bildern an einen ausgelasteten Grafiktreiber. Das Verhalten beim Überholen, Pausieren und Widerrufen erneut im Browser und auf den Zielgeräten prüfen.
+
+Lokal bestanden 2.696 Tests in 419 Dateien einschließlich 36 Prüfungen der Wiedergabezeit, 71 iOS-Projektprüfungen, 52 Python-Tests, zehn paketierte API-Tests, TypeScript und beide Builds. Die Projektvorbereitung auf V426 lieferte ausschließlich die Eingabedaten für 1.1 (1206). Kein Geräte- oder TestFlight-Nachweis.
+
+## Prüfstand V426
 
 Der [1v1-Test](street-qa.md#v426) unterbricht eine laufende Freigabeprüfung im Vollbild. Beide Konten behalten ihren eigenen Look. Der Test verlangt beim Wiederherstellen die tatsächlichen Modell- und Farbwerte beider Bahnen. Im Ergebnisbildschirm kann React bei identischen Serverdaten die bisherige Anzeige weiterverwenden. Sitzungs-, Freigabe- und Ergebnisprüfungen laufen unverändert.
 
