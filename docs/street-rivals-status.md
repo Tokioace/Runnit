@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 18. Dezember 2026 · V434 · Vergleich nach Abbruch während laufender Wiedergabe · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 18. Dezember 2026 · V435 · Manuelle Wiederaufnahme nach App- und Netzwechsel · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V434
+## Aktueller Prüfstand V435
+
+Alle sechs Prüfungen von V434 bestanden. Im [60-m-Browsertest](https://github.com/Tokioace/Runnit/actions/runs/50250561730/job/154984639932) blieb die eigene Spur beim Ausfall bei 0,720 s und 0,8 m stehen. Nach dem Antippen erschien die Gegenspur bei derselben Zeit und 1,7 m. iOS 1.1 (1214) wurde vorbereitet. Es erfolgte kein Upload.
+
+Ein anschließender Test mit simuliertem Seitenwechsel zeigte einen zweiten Weg zur Wiederaufnahme. Nach einer fehlgeschlagenen Prüfung löste die Rückkehr eine neue Serverabfrage aus. Bei bestätigter Freigabe erschien die Gegenspur ohne Antippen. [V435](street-qa.md#v435) erhält in diesem Fall die manuelle Prüfung. Offene Gerätenachweise, die reale Serverumstellung und die geschützte Integration bleiben erforderlich.
+
+## Prüfstand V434
 
 Alle sechs Prüfungen von V433 bestanden. Im [60-m-Duell mit zwei Testprofilen](https://github.com/Tokioace/Runnit/actions/runs/50247385573/job/154974173522) hielt die Einzelspur nach dem Fehler bei 5,250 s und 22,8 m. Nach manuellem Spulen auf 6,000 s und frischer Prüfung zeigten die beiden Bahnen 29,9 und 31,7 m. Die Wiederaufnahme erfolgte erst nach manueller Betätigung. Die Vorbereitung für iOS 1.1 (1213) umfasste keinen TestFlight-Upload.
 

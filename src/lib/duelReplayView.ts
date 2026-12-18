@@ -21,12 +21,16 @@ export function openDuelReplayView(session:AbortSignal,duelId:string,call:Call,s
   let expiry:ReturnType<typeof setTimeout>|undefined;
   let pending:AbortController|undefined;
   let phase:Phase='idle',peer:SprintGhost|undefined;
+  let manualRetry:'error'|'unavailable'|undefined;
   let supportsLook:boolean|undefined;
   let disposed=session.aborted,away=false;
   const visible=()=>!away&&document.visibilityState==='visible'&&navigator.onLine!==false;
   function present(next:Phase,trace?:SprintGhost,rivalLook?:Look){
     if(disposed)return;
     if(!trace)clearTimeout(expiry);
+    // Keep only the retry prompt through overlapping page and network
+    // pauses. A lifecycle event is not a request to load the peer again.
+    if(next!=='paused')manualRetry=next==='error'||next==='unavailable'?next:undefined;
     phase=next;
     peer=trace;
     const canRevoke=next==='uncertain'||next==='waiting'||next==='ready'||
@@ -51,6 +55,7 @@ export function openDuelReplayView(session:AbortSignal,duelId:string,call:Call,s
   }
   function onWithdrawal(next:Withdrawal){
     if(disposed||phase==='idle')return;
+    manualRetry=undefined;
     cancel();
     present(next==='closed'||visible()?next:'paused');
   }
@@ -142,7 +147,9 @@ export function openDuelReplayView(session:AbortSignal,duelId:string,call:Call,s
   }
   function resume(){
     if(!visible())return pause();
-    if(phase==='paused')void request('status');
+    if(phase!=='paused')return;
+    if(manualRetry)return present(manualRetry);
+    void request('status');
   }
   function hide(){away=true;pause();}
   function restore(){away=false;resume();}

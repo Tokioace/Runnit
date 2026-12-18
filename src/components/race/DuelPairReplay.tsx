@@ -28,7 +28,7 @@ const notice = {
   revoking: 'Widerruf wird geprüft …',
   uncertain: 'Widerruf nicht bestätigt. Versuche erneut, die Freigabe zu widerrufen.',
   closed: 'Das gemeinsame Replay ist nicht verfügbar. Deine eigene Spur bleibt hier.',
-  paused: 'Vergleich pausiert. Sobald die Verbindung wieder da ist, prüfen wir die Freigabe.',
+  paused: 'Vergleich pausiert. Die Gegenspur ist ausgeblendet.',
   unavailable: 'Dieser Server bietet noch kein gemeinsames Replay an. Dein eigener Lauf ist hier abspielbar.',
   error: 'Freigabe konnte nicht geprüft werden. Deine eigene Spur bleibt hier.',
 };

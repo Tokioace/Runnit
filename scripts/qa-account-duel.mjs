@@ -1279,6 +1279,25 @@ function sharedDuelReplay(duel,results,output){
     await page.locator('.st-result').getByRole('button',{name:/Revanche/i}).waitFor()
     assert.ok(taken.has(actor)&&!resuming.has(actor))
   }
+  async function reconnectAfterError(page){
+    failNextPoll=true
+    const notice=page.getByText(/Freigabe konnte nicht geprüft werden/)
+    await notice.waitFor({timeout:15000})
+    assert.ok(!failNextPoll&&awaitingRetry)
+    await suspend(host)
+    suspended.delete(host)
+    await page.context().setOffline(false)
+    await notice.waitFor()
+    await localOnly(host)
+    assert.ok(await button(page,'Freigabe widerrufen').isVisible())
+    await review(page,'duel-inline-reconnected')
+    assert.ok(awaitingRetry&&!taken.has(host))
+    resuming.set(host,'status')
+    await button(page,'Erneut prüfen').click()
+    await page.locator(pair).waitFor({timeout:15000})
+    assert.ok(!awaitingRetry&&taken.has(host)&&!resuming.has(host))
+    await assertPairKits(page.locator(pair),host,192)
+  }
   async function interruptPlayback(page,playhead){
     // Leave enough time for a real status poll while both lanes are moving.
     // No virtual clock, extended grant or retained handle to the old player.
@@ -1433,6 +1452,7 @@ function sharedDuelReplay(duel,results,output){
     assert.ok(await clients.get(peer).getByText(/Vergleich pausiert/).isVisible())
     assert.ok(!taken.has(peer))
     await resume(peer)
+    await reconnectAfterError(owner)
     const guest=clients.get(peer)
     await guest.setViewportSize({width:320,height:568})
     await inspect(peer,true)

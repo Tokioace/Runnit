@@ -191,9 +191,12 @@ test('missing replay service keeps the local run private and permits an explicit
   await tick()
   assert.deepEqual(f.current,{phase:'unavailable',peer:undefined,canRevoke:false})
   f.issue('share')
+  f.event('pagehide')
+  f.event('pageshow')
   t.mock.timers.tick(10000)
   await tick()
   assert.deepEqual(f.calls,['status'])
+  assert.equal(f.current.phase,'unavailable')
   f.status=async()=>answer('available')
   f.issue('status')
   await tick()
@@ -566,4 +569,92 @@ test('closed views stay closed and a retired login releases all withdrawal liste
   assert.equal(closed.current.phase,'idle')
   assert.ok(!closed.states.includes('revoking'))
   assert.deepEqual(retired.states,states)
+})
+
+test('a failed Look poll stays manual across overlapping background and network events',async t=>{
+  const f=fixture(t)
+  f.look_support=async()=>answer('available')
+  let look={hair:1}
+  f.take_look=async()=>({...answer('ready'),peer:{timeMs:8200},rivalLook:look,remainingMs:f.ttl})
+  f.issue('status')
+  await tick()
+  assert.equal(f.current.rivalLook,look)
+  f.status=async()=>{throw Error('502')}
+  t.mock.timers.tick(5000)
+  await tick()
+  const failed={phase:'error',peer:undefined,canRevoke:true}
+  assert.deepEqual(f.current,failed)
+  f.status=undefined
+  look={hair:3}
+  for(const reason of ['pagehide','offline','hidden','combined']){
+    const change=visibility=>{
+      document.visibilityState=visibility
+      document.dispatchEvent(new Event('visibilitychange'))
+    }
+    if(reason==='hidden'||reason==='combined')change('hidden')
+    if(reason==='pagehide'||reason==='combined')f.event('pagehide')
+    if(reason==='offline'||reason==='combined'){
+      navigator.onLine=false
+      f.event('offline')
+    }
+    assert.equal(f.current.phase,'paused')
+    if(!navigator.onLine){navigator.onLine=true;f.event('online')}
+    if(document.visibilityState==='hidden')change('visible')
+    if(reason==='pagehide'||reason==='combined')f.event('pageshow')
+    t.mock.timers.tick(10000)
+    await tick()
+    assert.deepEqual(f.calls,['status','look_support','take_look','status'])
+    assert.deepEqual(f.current,failed)
+  }
+  f.issue('status')
+  await tick()
+  assert.deepEqual(f.calls.slice(4),['status','take_look'])
+  assert.equal(f.current.rivalLook,look)
+  assert.equal(f.current.phase,'ready')
+  f.event('offline')
+  f.event('online')
+  await tick()
+  assert.deepEqual(f.calls.slice(6),['status','take_look'])
+})
+
+test('a withdrawal from another view takes priority over a suspended failed check',async t=>{
+  const f=fixture(t)
+  const other=f.another()
+  f.issue('status')
+  other.issue('status')
+  await tick()
+  f.status=async()=>{throw Error('502')}
+  t.mock.timers.tick(5000)
+  await tick()
+  assert.equal(f.current.phase,'error')
+  f.event('offline')
+  const pending=Promise.withResolvers()
+  other.revoke=()=>pending.promise
+  other.issue('revoke')
+  f.event('online')
+  await tick()
+  assert.equal(f.current.phase,'revoking')
+  pending.resolve(answer('closed'))
+  await tick()
+  assert.equal(f.current.phase,'closed')
+  assert.deepEqual(f.calls,['status','look_support','take','status'])
+})
+
+test('closing an offline error retires its prompt before a fresh comparison',async t=>{
+  const f=fixture(t)
+  f.status=async()=>{throw Error('502')}
+  f.issue('status')
+  await tick()
+  assert.equal(f.current.phase,'error')
+  navigator.onLine=false
+  f.event('offline')
+  f.issue('close')
+  f.issue('status')
+  assert.equal(f.current.phase,'paused')
+  f.status=undefined
+  navigator.onLine=true
+  f.event('online')
+  await tick()
+  assert.deepEqual(f.calls,['status','status','look_support','take'])
+  assert.equal(f.current.phase,'ready')
 })
