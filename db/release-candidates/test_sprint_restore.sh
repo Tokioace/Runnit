@@ -69,6 +69,17 @@ done
 original_inventory=$(inventory "$source_db")
 restored_inventory=$(inventory "$restored_db")
 [[ $original_inventory == "$restored_inventory" ]]
+# Run the operator's two transactions unchanged, using only local fixtures.
+check_951_report() {
+  local report
+  report=$("${sql[@]}" -d "$1" -f sprint_restore_951.sql)
+  [[ $report == "$2"$'\n'* ]]
+  [[ ${report#*$'\n'} =~ ^[a-f0-9]{64}\|[a-f0-9]{64}$ ]]
+}
+valid_flags=t
+for ((i=1;i<18;i++)); do valid_flags+='|t'; done
+check_951_report "$source_db" "$valid_flags"
+check_951_report "$restored_db" "$valid_flags"
 # Isolate the negative controls so that neither source nor restore is edited.
 createdb --template="$restored_db" runnit_951_drift
 "${sql[@]}" -d runnit_951_drift -c 'UPDATE public.ghost_run_sessions SET elapsed_ms=elapsed_ms+1'
@@ -104,6 +115,9 @@ echo '[sprint-inventory] PostgREST login, SET ROLE, PUBLIC, direct grants and mi
 
 check_drift 'ALTER FUNCTION auth.uid() VOLATILE' 'auth routine definition'
 check_drift 'REVOKE EXECUTE ON FUNCTION runnit_session_private.has_live_session() FROM authenticated' 'session function grant'
+# The tenth flag must fail even though a full inventory is still readable.
+check_951_report runnit_951_drift 't|t|t|t|t|t|t|t|t|f|t|t|t|t|t|t|t|t'
+echo '[sprint-inventory] 951 input checked on both copies and missing session access detected'
 check_drift 'REVOKE USAGE ON SCHEMA runnit_session_private FROM authenticated' 'session schema grant'
 check_drift 'ALTER TABLE public.duels DISABLE TRIGGER guard_duel_cancellation' 'trigger state'
 check_drift 'ALTER INDEX public.duels_one_inflight_host_uidx RENAME TO drift_host_uidx' 'index definition'

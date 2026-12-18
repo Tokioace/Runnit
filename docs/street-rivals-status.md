@@ -1,10 +1,18 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 18. Dezember 2026 · V463 · Anmeldung und Registrierung im Browsertest · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 18. Dezember 2026 · V464 · 60 m bei privaten 1v1-Terminen · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V463
+## Aktueller Prüfstand V464
+
+[V464](street-qa.md#v464) erhält die vorgeschlagenen Zeiten beim Wechsel zurück zu 60 m. Beim erneuten Prüfen eines leeren Termins muss der Server erst 60 m bestätigen und den aktuellen Stand des Kontakts liefern. [Bildvergleich](review/v464-termin.webp) mit der präzisierten Anmeldung zur Rangliste. Die private Vorschau bleibt V454.
+
+Am 18. Dezember um 21:58 UTC waren alle 18 Eingangsbedingungen für den alten 951-Stand auf RUNNIT-BETA erfüllt. Um 22:15 UTC meldete die lesende Prüfung verfügbare PostgREST-Rechte, Inventur-Leserechte und keine offenen Duelle. Diese Momentaufnahme belegt keine Schreibpause. Der neue Vergleich verlangt die 18 Prüfungen auf der Quelle vor und nach der Kopie sowie auf der Wiederherstellung selbst. Unabhängige Wiederherstellung, Umstellung, echte 60-m-Freigabe und gemeinsame Replays bleiben offen.
+
+V463 (`e3f73cf1`) bestand alle sechs Prüfungen einschließlich [beider Chromium-Aufträge](https://github.com/Tokioace/Runnit/actions/runs/50396443373). Das [SQL-Paket](https://github.com/Tokioace/Runnit/actions/runs/50396443376) stimmt mit dem Quellstand überein. Der [iOS-Eingabebeleg 1.1 (1234)](https://github.com/Tokioace/Runnit/actions/runs/50396443385) ist geprüft. Signierung und Upload wurden übersprungen.
+
+## Prüfstand V463
 
 [V463](street-qa.md#v463) korrigiert die Prüfung des Formularwechsels im Browser. Der App-Code bleibt auf V462. Der private Vercel-Link bleibt auf V454.
 

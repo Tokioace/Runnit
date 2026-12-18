@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 18.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V463
+Stand 18.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V464
 
 ## Jetzt einsteigen
 
@@ -18,6 +18,7 @@ Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritt
 
 - Vorrang seit 17.12. hat die externe Beta. Die Überarbeitung der Hände ist beendet. Creator und Replay parallel zur Integration weiterentwickeln. Die bisherige interne TestFlight-Diagnose ist keine externe Freigabe.
 - Eine eigene Art Direction prüft den vollständigen Ablauf mit der Referenzmatrix und realen Renderings, schlägt konkrete Verbesserungen vor und setzt die ausgewählten Entwürfe um. Regelmäßig die Übersicht aktualisieren und kleine Bildschirme, Fehlerzustände und Zwischenansichten einschließen.
+- V464 [Private 60-m-Entwürfe](docs/street-qa.md#v464). Auch nach 50 oder 100 m muss die 60-m-Prüfung erreichbar bleiben. Bei einem leeren Termin die Eingaben im aktuellen Entwurf erhalten. Erst nach Freigabe und neuer Terminabfrage darf der Nutzer die Anfrage senden. Vor dem Serverwechsel bei jeder der drei Inventurabfragen auch die 18 Bedingungen für 951 prüfen.
 - V463 [Anmeldung und Registrierung](docs/street-qa.md#v463). Beim Formularwechsel zuerst das gewünschte Formular und die passende Passwortart prüfen. Die neue URL allein belegt den Wechsel noch nicht. Die Sitzungsprobe ohne Bildschirmaufnahmen wie im GitHub-Lauf ausführen.
 - V462 [Rangliste und Anmeldung](docs/street-qa.md#v462). Bei einem 1v1-Aufruf ohne Sitzung nur die gewählte Sprintdistanz in die Kartenadresse übernehmen. Für die isolierte City-Bildprüfung zuerst die ausgewählte Lauf-ID und die erwartete Spur abwarten. Zwei Niederlagen teilen sich Titel und Bild. Kein zusätzliches 3D-Modell im Ergebnisbild.
 - V461 [60 m im Rennmenü](docs/street-qa.md#v461). Im regulären 1v1-Menü und in der Rangliste dieselbe zeitlich begrenzte Serverprüfung verwenden. Nach bestätigter Antwort nur den Zugang zur 60-m-Karte anbieten. Kein automatischer Start, kein GPS und keine Übernahme einer Antwort nach einem Distanzwechsel. Die Prüfung allein aktiviert den echten Dienst nicht.

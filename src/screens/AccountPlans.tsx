@@ -148,7 +148,7 @@ export default function AccountPlans({userId,session,peer,fromCalendar,initialDi
   if(session.aborted || peer.state!=='accepted' || !peer.version || userId===peer.id)return null;
   const mine=plan?.host_id===userId;
   const blocked=legacySprint60(plan?.distance ?? distance);
-  const serverStatus=blocked && !confirm && !checkIn && !slots.some(Boolean) &&
+  const serverStatus=blocked && !confirm && !checkIn &&
     <div className="plan-status">
       <p id="plan-sprint-status" role="status"><Clock size={17} aria-hidden/>
         {probe==='offline'?'Offline · Verbinde dich und prüfe erneut.':
@@ -156,6 +156,7 @@ export default function AccountPlans({userId,session,peer,fromCalendar,initialDi
          probe==='unconfirmed'?'60 m sind weiterhin nicht bestätigt.':
          plan?.slot?'60-m-Check-in noch nicht freigegeben':'60-m-Duell noch nicht freigegeben'}
       </p>
+      {plan===null && slots.some(Boolean) && <small>Beim Distanzwechsel bleiben deine Zeiten erhalten.</small>}
       <button type="button" className="aero-cta" disabled={busy} onClick={()=>void request('check60')}
         aria-describedby="plan-sprint-status">Serverstatus prüfen</button>
     </div>;
@@ -183,8 +184,8 @@ export default function AccountPlans({userId,session,peer,fromCalendar,initialDi
         void request({action:'propose',id:crypto.randomUUID(),distance,slots:sorted});
       }}>
         <div className="soc-tabs aero-glass" role="group" aria-label="Distanz">
-          {SPRINT_DISTANCES.map(m=><button key={m} type="button" disabled={busy || legacySprint60(m)}
-            aria-pressed={m===distance} onClick={()=>select(m)}>{m} m</button>)}
+          {SPRINT_DISTANCES.map(m=><button key={m} type="button" disabled={busy}
+            aria-pressed={m===distance} onClick={()=>{if(m!==distance){markProbe('idle');select(m);}}}>{m} m</button>)}
         </div>
         {blocked ? serverStatus : <>
         <p>Schlag bis zu vier Startzeiten vor. Ihr seht die Uhrzeiten jeweils in eurer Ortszeit.</p>

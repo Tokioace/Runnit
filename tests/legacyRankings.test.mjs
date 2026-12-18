@@ -49,7 +49,7 @@ test('951 keeps 60 m selected without mounting the standings loader or offering 
   }
   for(const props of [{},{...member,sessionSignal:AbortSignal.abort()}]){
     const html=render('?distance=60',props)
-    assert.match(html,/Anmelden.*1v1 · 60 m.*Server erneut prüfen/)
+    assert.match(html,/Ranglisten-Login.*1v1 · 60 m.*Server erneut prüfen/)
     for(const mode of ['solo','ghost'])assert.ok(html.includes('/races?mode='+mode+'&amp;distance=60'))
     assert.doesNotMatch(html,/Freigaben|private-runner|\/map\?|view=records|Ranglistenergebnisse/)
   }

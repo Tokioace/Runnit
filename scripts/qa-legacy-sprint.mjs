@@ -533,6 +533,10 @@ async function inspectCalendar(browser){
     page.on('pageerror',err=>errors.push(err.message))
     page.setDefaultTimeout(7500)
     const cards=page.locator('main.account-calendar button.calendar-event')
+    const sixty=cards.filter({hasText:'1v1 · 60 m'})
+    const detail=page.locator('main.account-plans')
+    const status=detail.getByRole('button',{name:'Serverstatus prüfen',exact:true})
+    const retry=status.and(detail.locator('button:enabled'))
     const probeURL=backend+'/rest/v1/rpc/runnit_sprint_capability'
     const planURL=backend+'/rest/v1/rpc/rival_duel_plans'
     for(const [fixture,available] of [[incoming,false],[incoming,true],[booked,false],[booked,true]]){
@@ -553,19 +557,15 @@ async function inspectCalendar(browser){
         assert.ok(await row.isEnabled())
       }
       assert.equal(page.url(),url)
-      const sixty=cards.filter({hasText:'1v1 · 60 m'})
       const proposal=fixture===incoming
       const suffix=(proposal?'-request':'')+(confirmed?'-live':'-pending')
       await capture(page,'calendar'+suffix,sixty)
       await sixty.tap()
-      const detail=page.locator('main.account-plans')
       await detail.locator('.plan-track strong').filter({hasText:'1v1 · 60 m'}).waitFor()
       assert.equal(page.url(),url+'&plan=1')
       assert.deepEqual(reads.filter(read=>read!=='auth'),['capability','contacts','calendar','detail'])
       const enter=detail.getByRole('button',{name:'Zum Check-in',exact:true})
       const accept=detail.getByRole('button',{name:'Zusagen',exact:true})
-      const status=detail.getByRole('button',{name:'Serverstatus prüfen',exact:true})
-      const retry=status.and(detail.locator('button:enabled'))
       assert.equal(await enter.count(),!proposal&&confirmed?1:0)
       assert.equal(await accept.count(),proposal?1:0)
       if(proposal)assert.equal(await accept.isEnabled(),confirmed)
@@ -666,7 +666,53 @@ async function inspectCalendar(browser){
       },tokens),'Calendar data leaked into storage or history')
       assert.equal(await page.evaluate(()=>window.gpsRequests),0)
     }
-    console.log('Calendar · 60 m acceptance and check-in only after confirmation · 50/100 m unchanged')
+    // The appointment disappeared after loading the calendar. A new draft
+    // must allow a return to 60 m without losing a time entered for 50 m.
+    confirmed=false
+    entries=booked
+    await page.goto(url)
+    await sixty.waitFor()
+    entries=booked.with(1,{...booked[1],plan:null})
+    await sixty.tap()
+    await retry.waitFor()
+    reads.length=0
+    const picker=detail.getByRole('group',{name:'Distanz'})
+    const time=detail.getByLabel('Termin 1',{exact:true})
+    const send=detail.getByRole('button',{name:'Anfrage senden',exact:true}).and(detail.locator('button:enabled'))
+    const value=new Date(start+90*60000).toISOString().slice(0,16)
+    await selectDistance(picker,50)
+    await time.fill(value)
+    await send.waitFor()
+    await selectDistance(picker,60)
+    await retry.tap()
+    await detail.locator('#plan-sprint-status').filter({hasText:'weiterhin nicht bestätigt'}).waitFor()
+    assert.equal(await send.count(),0)
+    assert.deepEqual(reads,['capability'])
+    await detail.getByText('Beim Distanzwechsel bleiben deine Zeiten erhalten.',{exact:true}).waitFor()
+    for(const viewport of sizes){
+      await page.setViewportSize(viewport)
+      await capture(page,'draft-unconfirmed',retry)
+    }
+    confirmed=true
+    const gate=holdDetail=Promise.withResolvers()
+    try{
+      await Promise.all([page.waitForRequest(planURL),retry.tap()])
+      await detail.locator('.plan-board[aria-busy=true]').waitFor()
+      assert.equal(await send.count(),0)
+    }finally{
+      holdDetail=undefined
+      gate.resolve()
+    }
+    await send.waitFor()
+    assert.equal(await time.inputValue(),value)
+    assert.equal(await picker.locator('[aria-pressed=true]').textContent(),'60 m')
+    assert.deepEqual(reads,['capability','capability','auth','detail'])
+    assert.equal(await page.evaluate(()=>window.gpsRequests),0)
+    for(const viewport of sizes){
+      await page.setViewportSize(viewport)
+      await capture(page,'draft-confirmed',send)
+    }
+    console.log('Calendar · 60 m drafts, acceptance and check-in only after confirmation · 50/100 m unchanged')
   }finally{await context.close()}
 }
 

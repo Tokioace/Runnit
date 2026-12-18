@@ -18,7 +18,7 @@ class RestoreTests(unittest.TestCase):
             psql.write_text("""#!/bin/bash
 set -eu
 [[ -z ${PGDATABASE:-} && -z ${PGPASSWORD:-} && -z ${PGHOST:-} ]]
-[[ "$*" == '-X -qAtw -v ON_ERROR_STOP=1 -d service=runnit_beta_'*' sslmode=verify-full gssencmode=disable -f sprint_restore_inventory.sql' ]]
+[[ "$*" == '-X -qAtw -v ON_ERROR_STOP=1 -d service=runnit_beta_'*' sslmode=verify-full gssencmode=disable -f sprint_restore_951.sql' ]]
 echo sensitive-diagnostic >&2
 case=$(cat "$HOME/case")
 service=${6#service=runnit_beta_}
@@ -34,6 +34,19 @@ if [[ $service == recovery ]]; then
 elif [[ $case == changed && $(wc -l < "$HOME/calls") == 3 ]]; then
   data=d
 fi
+flags=t
+for ((i=1;i<18;i++)); do flags+='|t'; done
+count=$(wc -l < "$HOME/calls")
+case "$case:$((count))" in
+  invalid:1) flags=f${flags:1} ;;
+  invalid_copy:2) flags=${flags%t}f ;;
+  invalid_after:3) flags=${flags%t}f ;;
+  null:2) flags=${flags%t} ;;
+  short:2) flags=${flags:2} ;;
+  extra:2) flags+='|t' ;;
+  duplicate:2) echo "$flags" ;;
+esac
+[[ $case == missing && $service == recovery ]] || echo "$flags"
 printf '%064d|%064d\\n' "0x$instance" "0x$data"
 """, encoding='utf-8')
             psql.chmod(0o700)
@@ -55,6 +68,20 @@ printf '%064d|%064d\\n' "0x$instance" "0x$data"
         for case in ('same', 'changed', 'drift', 'failure', 'malformed'):
             with self.subTest(case=case):
                 self.assertEqual(self.exercise(case)[0], 1)
+
+    def test_requires_all_18_legacy_checks_on_every_read(self):
+        for case, count in [('invalid', 1), ('invalid_after', 3), ('invalid_copy', 2),
+                            ('missing', 2), ('null', 2), ('short', 2), ('extra', 2), ('duplicate', 2)]:
+            with self.subTest(case=case):
+                self.assertEqual(self.exercise(case), (1, ['source', 'recovery', 'source'][:count]))
+
+    def test_legacy_read_uses_its_required_isolation_before_the_inventory(self):
+        sql = INVENTORY.with_name('sprint_restore_951.sql').read_text()
+        steps = ['BEGIN ISOLATION LEVEL READ COMMITTED READ ONLY;', r'\ir sprint_slot_input_preflight.sql',
+                 'ROLLBACK;', r'\ir sprint_restore_inventory.sql']
+        positions = [sql.index(step) for step in steps]
+        self.assertEqual(positions, sorted(positions))
+        self.assertEqual(sql.count(r'\ir '), 2)
 
     def test_no_operator_connections_in_ci_or_via_arguments(self):
         self.assertEqual(self.exercise('match', ci=True), (2, []))

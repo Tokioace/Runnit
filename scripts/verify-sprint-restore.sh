@@ -14,14 +14,17 @@ inventory() {
   local report
   report=$(env -i HOME="$HOME" PATH="$PATH" PGCONNECT_TIMEOUT=10 \
     psql -X -qAtw -v ON_ERROR_STOP=1 -d "service=$1 sslmode=verify-full gssencmode=disable" \
-      -f sprint_restore_inventory.sql 2>/dev/null) || return 1
+      -f sprint_restore_951.sql 2>/dev/null) || return 1
+  # Identical inventories can share the same broken RPC or missing grant.
+  [[ ${report%%$'\n'*} =~ ^t(\|t){17}$ ]] || return 1
+  report=${report#*$'\n'}
   [[ $report =~ ^[a-f0-9]{64}\|[a-f0-9]{64}$ ]] || return 1
   printf '%s' "$report"
 }
 if ! source_before=$(inventory runnit_beta_source) ||
    ! restored=$(inventory runnit_beta_recovery) ||
    ! source_after=$(inventory runnit_beta_source); then
-  echo 'Inventory unavailable, incomplete or busy.' >&2
+  echo '951 preflight or inventory failed, incomplete or busy.' >&2
   exit 1
 fi
 if [[ ${source_before%%|*} == "${restored%%|*}" || $source_before != "$source_after" ||
@@ -29,4 +32,4 @@ if [[ ${source_before%%|*} == "${restored%%|*}" || $source_before != "$source_af
   echo 'Same cluster, changing source or different restore. Stop.' >&2
   exit 1
 fi
-echo 'Distinct clusters, matching public and Auth table inventories. Separate recovery checks still required.'
+echo '951 preflight passed on distinct clusters with matching inventories. Separate recovery checks still required.'

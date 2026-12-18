@@ -47,7 +47,7 @@ export default function AccountRankings({userId,sessionSignal}:Props) {
       {pendingServer ? <Link to="/races?mode=solo&distance=60"><UserRound size={17} aria-hidden/>Solo</Link> :
         <Link to={'/leaderboard?view=records&distance='+distance}><Trophy size={17} aria-hidden/>Rekorde</Link>}
       {viewer ? <Link to={rankingPrivacy(distance)}><LockKeyhole size={17} aria-hidden/>Freigaben</Link> :
-        <Link to={'/login?next='+encodeURIComponent('/leaderboard?distance='+distance)}>Anmelden</Link>}
+        <Link to={'/login?next='+encodeURIComponent('/leaderboard?distance='+distance)}>Ranglisten-Login</Link>}
       {pendingServer ? <Link to="/races?mode=ghost&distance=60"><Ghost size={17} aria-hidden/>Ghost</Link> :
         <Link className="ranking-duel" to={duelMapEntry(distance,!!viewer)}
           aria-label={'1v1 · '+distance+' Meter – '+(viewer?'Duellkarte öffnen':'Anmelden und Duellkarte öffnen')}><Swords size={17} aria-hidden/>1v1</Link>}

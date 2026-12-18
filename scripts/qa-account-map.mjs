@@ -386,6 +386,8 @@ async function checkGuestDuel(page,origin,capture,session) {
     const action=page.locator(empty?'.soc-unclaimed a':'.ranking-duel')
     const next='/login?next=%2Fmap%3Fdistance%3D60'
     assert.equal(await action.getAttribute('href'),next)
+    const rankingLogin=page.getByRole('link',{name:'Ranglisten-Login',exact:true})
+    assert.equal(await rankingLogin.getAttribute('href'),'/login?next=%2Fleaderboard%3Fdistance%3D60')
     await capture('guest-'+state)
     await action.tap()
     await page.waitForURL(origin+next)
@@ -500,6 +502,14 @@ async function main(){
           await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))
         })
         assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),scene+' overflow at '+width)
+        if(scene==='guest-empty'||scene==='guest-listed'){
+          assert.ok(await page.getByRole('link',{name:'Ranglisten-Login',exact:true}).evaluate(el=>{
+            const row=el.parentElement
+            const r=el.getBoundingClientRect()
+            return r.height>=44 && el.scrollWidth<=el.clientWidth+1 &&
+              [...row.children].every(link=>Math.abs(link.getBoundingClientRect().y-r.y)<2)
+          }),'Both login destinations must fit alongside the records link')
+        }
         if(scene==='active-host'||scene==='active-join'){
           const action=page.getByRole('button',{name:scene==='active-host'?/Challenge erstellen/i:/Beitreten/i})
           assert.ok(await action.evaluate(el=>{

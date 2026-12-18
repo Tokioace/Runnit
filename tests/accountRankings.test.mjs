@@ -46,7 +46,7 @@ test('ranking shell preserves active distances, extended records and guest contr
   assert.doesNotMatch(shell,/75 m|Klassisch|leaderboard\?classic|Testkonto|private-second|Dein Rang|Gleichstand|Hol dir Platz/)
   for(const props of [{},{userId:'private-second',sessionSignal:AbortSignal.abort()}]){
     const guest=render(h(Screen,props))
-    assert.match(guest,/Anmelden/)
+    assert.match(guest,/href="\/login\?next=%2Fleaderboard%3Fdistance%3D60"[^>]*>Ranglisten-Login<\/a>/)
     assert.match(guest,/href="\/login\?next=%2Fmap%3Fdistance%3D60"/)
     assert.doesNotMatch(guest,/href="\/map\?/)
     assert.doesNotMatch(guest,/Freigaben|private-second/)
