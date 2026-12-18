@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 18. Dezember 2026 · V433 · Zeitabgleich und Bildaufbereitung im Browsertest · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 18. Dezember 2026 · V434 · Vergleich nach Abbruch während laufender Wiedergabe · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V433
+## Aktueller Prüfstand V434
+
+Alle sechs Prüfungen von V433 bestanden. Im [60-m-Duell mit zwei Testprofilen](https://github.com/Tokioace/Runnit/actions/runs/50247385573/job/154974173522) hielt die Einzelspur nach dem Fehler bei 5,250 s und 22,8 m. Nach manuellem Spulen auf 6,000 s und frischer Prüfung zeigten die beiden Bahnen 29,9 und 31,7 m. Die Wiederaufnahme erfolgte erst nach manueller Betätigung. Die Vorbereitung für iOS 1.1 (1213) umfasste keinen TestFlight-Upload.
+
+[V434](street-qa.md#v434) ergänzt den Test für einen zweiten Ausfall während der Wiedergabe. Der Produktcode und die Serverfristen bleiben unverändert. Die Ursache der früheren sporadischen Ausfälle unter Last ist offen.
+
+## Prüfstand V433
 
 V432 erreichte im ersten Browserlauf bei fehlendem Zeitdienst nur eine von drei erwarteten Anfragen. Der zweite Lauf erreichte das Ergebnis, überschritt aber das Zeitlimit beim Anzeigen einer Zeitkarte. [V433](street-qa.md#v433) trennt die Anproben beider Testkonten von der Zeitmessung und den PNG-Export von den Einzelreplays. Die beiden Ursachen sind durch diese Beobachtungen allein nicht belegt. Die App blieb seit V432 unverändert.
 

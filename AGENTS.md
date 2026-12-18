@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 18.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V433
+Stand 18.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V434
 
 ## Jetzt einsteigen
 
@@ -18,6 +18,7 @@ Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritt
 
 - Vorrang seit 17.12. hat die externe Beta. Die Überarbeitung der Hände ist beendet. Creator und Replay parallel zur Integration weiterentwickeln. Die bisherige interne TestFlight-Diagnose ist keine externe Freigabe.
 - Eine eigene Art Direction prüft den vollständigen Ablauf mit der Referenzmatrix und realen Renderings, schlägt konkrete Verbesserungen vor und setzt die ausgewählten Entwürfe um. Regelmäßig die Übersicht aktualisieren und kleine Bildschirme, Fehlerzustände und Zwischenansichten einschließen.
+- V434 [Freigabefehler während der Wiedergabe](docs/street-qa.md#v434). Bei laufendem Inline-Replay die letzte angezeigte Millisekunde mit der eigenen Uhr und dem erneut geprüften Vergleich abgleichen. Keine GPU- oder Geräteabnahme daraus ableiten.
 - V433 [Gemeinsamer Browsertest](docs/street-qa.md#v433). Beide Anproben vor dem Öffnen der Lobbys beenden. Zeitkarte und Einzelwiedergabe auf demselben Grafikprozessor nacheinander prüfen. Beide Rennen und die gemeinsame Wiedergabe weiter parallel ausführen.
 - V432 [Wiederaufnahme im 1v1](docs/street-qa.md#v432). Bei einem Fehler der Freigabeprüfung nur die angezeigte eigene Laufzeit behalten. Beide Profile erst nach erneuter Bestätigung wieder gemeinsam zeigen.
 - V431 [Browserprüfung](docs/street-qa.md#v431). Zeiten für Verlauf, Creator und Bildübersichten getrennt prüfen. Die Fristen der App, insbesondere für die Freigabe der Gegenspur, bleiben verbindlich.

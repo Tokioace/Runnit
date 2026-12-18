@@ -840,12 +840,17 @@ function sharedDuelReplay(duel,results,output){
   const suspended=new Set(),resuming=new Map()
   const distance=duel.target_distance_m
   let revoking=false,closed=false,withdrawals=0,uncertainReads=0,failNextPoll=false
+  let awaitingRetry=false
   function rpc(actor,body){
     assert.ok(opened.has(actor)&&!suspended.has(actor)&&results.size===2&&duel.status==='completed')
     const {p_action:action,p_run:run}=body
     assert.equal(Object.keys(body).sort().join(','),'p_action,p_duel_id,p_run,p_user_id')
     assert.ok(body.p_user_id===actor&&body.p_duel_id===duel.id)
     assert.ok(['status','look_support','share_look','take_look','revoke'].includes(action))
+    if(actor===host&&awaitingRetry){
+      assert.equal(resuming.get(actor),'status','A failed poll may not silently restart sharing')
+      awaitingRetry=false
+    }
     if(resuming.has(actor)){
       assert.equal(action,resuming.get(actor))
       if(action==='status')resuming.set(actor,'take_look')
@@ -856,6 +861,7 @@ function sharedDuelReplay(duel,results,output){
       assert.equal(run,null)
       assert.ok(taken.has(host)&&runs.size===2)
       failNextPoll=false
+      awaitingRetry=true
       return null
     }
     if(action==='share_look'){
@@ -1273,6 +1279,61 @@ function sharedDuelReplay(duel,results,output){
     await page.locator('.st-result').getByRole('button',{name:/Revanche/i}).waitFor()
     assert.ok(taken.has(actor)&&!resuming.has(actor))
   }
+  async function interruptPlayback(page,playhead){
+    // Leave enough time for a real status poll while both lanes are moving.
+    // No virtual clock, extended grant or retained handle to the old player.
+    await playhead.evaluate(input=>{
+      input.valueAsNumber=500
+      input.dispatchEvent(new Event('input',{bubbles:true}))
+    })
+    const tempo=button(page,'Wiedergabetempo')
+    for(let i=0;i<4;i++)await tempo.click()
+    assert.equal(await tempo.textContent(),'0,25×')
+    await button(page,'Replay starten').click()
+    await page.waitForFunction(()=>{
+      const panel=document.querySelector('.duel-pair-replay')
+      const input=panel?.querySelector('input[aria-label="Zeit im Replay"]')
+      return input?.valueAsNumber>500&&!!panel.querySelector('button[aria-label="Pause"]')
+    })
+    await playhead.evaluate(input=>{
+      const observer=new MutationObserver(records=>{
+        for(const record of records)for(const node of record.removedNodes){
+          if(!node.contains(input))continue
+          observer.disconnect()
+          // The range input displays whole milliseconds. Keep no opponent
+          // values, model data or DOM references beyond this callback.
+          window.qaRemovedClock=node.querySelector('button[aria-label="Pause"]')?input.valueAsNumber:null
+          return
+        }
+      })
+      observer.observe(input.closest('.duel-pair-replay'),{childList:true})
+    })
+    failNextPoll=true
+    await page.getByText(/Freigabe konnte nicht geprüft werden/).waitFor({timeout:15000})
+    assert.equal(failNextPoll,false)
+    await localOnly(host)
+    const held=await page.evaluate(()=>{
+      const time=window.qaRemovedClock
+      delete window.qaRemovedClock
+      return time
+    })
+    assert.ok(Number.isSafeInteger(held)&&held>500&&held<runs.get(host).timeMs)
+    const paused=async()=>{
+      assert.equal(Number(await playhead.inputValue()),held)
+      assert.ok(await button(page,'Replay starten').isVisible())
+    }
+    await paused()
+    await review(page,'duel-inline-motion-lost')
+    await paused()
+    assert.ok(taken.delete(host))
+    resuming.set(host,'status')
+    await button(page,'Erneut prüfen').click()
+    await page.locator(pair).waitFor({timeout:15000})
+    assert.ok(taken.has(host)&&!resuming.has(host))
+    await assertPairKits(page.locator(pair),host,192)
+    await paused()
+    await review(page,'duel-inline-motion-restored')
+  }
   async function compare(){
     assert.equal(runs.size,0)
     for(const actor of [host,peer]){
@@ -1361,6 +1422,7 @@ function sharedDuelReplay(duel,results,output){
       document.querySelector('section.account-replay button[aria-label="Pause"]')?.click()
       return true
     },requested)
+    await interruptPlayback(owner,playhead)
     await Promise.all([host,peer].map(suspend))
     // Online can precede pageshow. A cached page remains suspended even
     // if Chromium still reports visibilityState=visible during this event.
