@@ -245,6 +245,16 @@
 [data-verdict] .race-arcade-result-runner.winner{background:linear-gradient(155deg,#1c6892,#012950 66%);border-color:#ceff37}
 [data-verdict] .race-arcade-result-runner span,[data-verdict] .race-arcade-result-runner small{font-size:.76rem;color:white}
 [data-verdict] .race-arcade-result-runner strong{font-size:clamp(1.16rem,6.6vw,2rem);letter-spacing:-.04em}
+[data-verdict] .race-arcade-result-runner strong[data-time-status]{
+  display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:6px;
+  min-height:2.3em;font:italic 850 .88rem/1.15 var(--aero-font,system-ui);
+  letter-spacing:-.015em;text-wrap:balance;overflow-wrap:anywhere;text-shadow:0 2px 3px #001c3d;
+}
+[data-time-status] svg {color:#8ffaff;filter:drop-shadow(0 0 4px #27b4ff96)}
+[data-time-status=unknown] svg {color:#ffe28c}
+@media(max-width:350px) {
+  [data-verdict] .race-arcade-result-runner strong[data-time-status]{font-size:.84rem;gap:4px}
+}
 [data-verdict] .race-arcade-finish-note{color:#edfcff;font-size:.81rem;text-shadow:0 1px 3px #001e48}
 [data-verdict] .race-arcade-link{color:#caf4ff}
 @media(max-height:740px){[data-verdict] .race-arcade-shell{gap:8px}.duel-finish-hero{min-height:31dvh}}

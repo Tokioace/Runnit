@@ -258,6 +258,14 @@ try{
             })}
         })
         console.log(scene,width,JSON.stringify(layout))
+        const notices=page.locator('.race-arcade-result-runner strong[data-time-status]')
+        assert.equal(await notices.count(),scene==='finish-pair'?0:1)
+        if(scene!=='finish-pair')assert.ok(await notices.evaluate(el=>{
+          const rect=el.getBoundingClientRect()
+          const card=el.parentElement.getBoundingClientRect()
+          return rect.width>0&&rect.height>0&&rect.left>=card.left-.5&&rect.right<=card.right+.5&&
+            rect.top>=card.top-.5&&rect.bottom<=card.bottom+.5&&el.scrollWidth<=el.clientWidth+1&&el.scrollHeight<=el.clientHeight+1
+        }),'Finish notice clipped at '+width)
         assert.equal(layout.controls,scene==='finish-pair'?1:2)
         assert.equal(layout.overflow,0)
         assert.ok(layout.hits,'Unreachable control at '+width)
@@ -418,7 +426,8 @@ try{
     const waiting=page.locator('.race-arcade-finish[data-verdict=pending]')
     await waiting.getByText('Deine Zeit ist gespeichert',{exact:true}).waitFor()
     const times=waiting.locator('.race-arcade-result-runner strong')
-    assert.deepEqual(await times.allTextContents(),['8,21s','—'])
+    assert.deepEqual(await times.allTextContents(),['8,21s','Zeit steht aus'])
+    assert.equal(await times.last().getAttribute('data-time-status'),'waiting')
     await capture('finish-waiting')
     assert.equal(await waiting.locator('.st-result').count(),0)
     assert.deepEqual(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key),pending)
@@ -441,12 +450,14 @@ try{
     holdRepeat.resolve()
     await stale.filter({hasText:'Tippe auf „Status prüfen“.'}).waitFor()
     assert.doesNotMatch(await waiting.innerText(),/automatisch|steht noch aus/i)
-    assert.deepEqual(await times.allTextContents(),['8,21s','—'])
+    assert.deepEqual(await times.allTextContents(),['8,21s','Status unbekannt'])
+    assert.equal(await times.last().getAttribute('data-time-status'),'unknown')
     await capture('finish-stale')
     resultsOffline=false
     await refresh.click()
     await stale.waitFor({state:'detached'})
     await waiting.getByRole('status').filter({hasText:'steht noch aus'}).waitFor()
+    assert.deepEqual(await times.allTextContents(),['8,21s','Zeit steht aus'])
     // A second time retires the closed abort action too. Only transfer
     // keyboard focus if it was still on that action at removal.
     for(const keepFocus of [false,true]){
@@ -459,6 +470,7 @@ try{
       await page.evaluate(()=>window.dispatchEvent(new Event('online')))
       await waiting.getByText('Beide Zeiten gespeichert',{exact:true}).waitFor()
       assert.deepEqual(await times.allTextContents(),['8,214 s','8,213 s'])
+      assert.equal(await waiting.locator('[data-time-status]').count(),0)
       assert.equal(await waiting.locator('.st-result,.winner').count(),0)
       assert.equal(await abort.count(),0)
       assert.ok(await refresh.evaluate((el,transfer)=>document.activeElement===(transfer?el:document.body),keepFocus))

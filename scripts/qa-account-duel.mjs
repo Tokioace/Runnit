@@ -2272,6 +2272,11 @@ async function exerciseDuels(browser,root,output) {
                 failRead.resolve()
                 await finish.getByText(/Abruf fehlgeschlagen/i).waitFor()
                 assert.equal(await retry.count(),0)
+                const cards=finish.locator('.race-arcade-result-runner')
+                assert.deepEqual(await cards.locator('strong').allTextContents(),['Bestätigung offen','Status unbekannt'])
+                assert.deepEqual(await cards.locator('strong').evaluateAll(nodes=>nodes.map(el=>el.dataset.timeStatus)),
+                  ['unconfirmed','unknown'])
+                assert.doesNotMatch(await cards.first().innerText(),/RUNNER|—/i)
                 await capture('save-unknown')
                 await check.evaluate(el=>el.addEventListener('click',()=>{window.qaCheckDuel=true},{capture:true,once:true}))
                 await Promise.all([
@@ -2288,6 +2293,7 @@ async function exerciseDuels(browser,root,output) {
               assert.equal(await finish.locator('.race-arcade-result-runner.winner').count(),0)
               assert.equal(await finish.locator('.st-result').count(),0)
               if(interrupt)assert.equal(await finish.locator('.account-replay').count(),0)
+              if(beforeCommit)assert.equal(await finish.locator('strong[data-time-status=waiting]').textContent(),'Zeit steht aus')
               await capture('waiting')
               // The synthetic GPS run must have reached the actual pending
               // store. A 951 restart would prune a 60 m record in v1.
@@ -2354,7 +2360,8 @@ async function exerciseDuels(browser,root,output) {
                 resultsOffline=true
                 await finish.getByRole('button',{name:'Status prüfen',exact:true}).click()
                 await finish.getByRole('alert').waitFor()
-                resultsOffline=false
+                // Hold the failed read until both the notice and its capture
+                // have been checked. An automatic refresh can race either.
                 assert.equal(await finish.getAttribute('data-awaiting'),'opponent')
                 assert.equal(await finish.locator('.duel-pair-controls,.st-result').count(),0)
                 await clock.focus()
@@ -2364,7 +2371,9 @@ async function exerciseDuels(browser,root,output) {
                   assert.equal(await panel.locator('.st-lane[data-pair]').count(),0)
                 }
                 await checkReplay()
+                assert.equal(await finish.locator('strong[data-time-status=unknown]').textContent(),'Status unbekannt')
                 await capture('waiting-replay')
+                resultsOffline=false
                 await peerAtFinish.promise
                 waitingReplay.resolve()
                 await finish.getByText(/RENNEN ABGESCHLOSSEN. Die vollständigen Ergebnisse/).waitFor({timeout:15000})

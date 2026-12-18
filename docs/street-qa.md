@@ -2015,3 +2015,11 @@ Im zweiten Start des 951-Testkontos verzögert der Browsertest die iOS-Brücke. 
 Das kleine Replay bezeichnet den Sprung zu den letzten 1,5 Sekunden vor dem ersten Zieleinlauf mit „Ziel 0,25×“. Denselben Hinweis erhält die zugängliche Beschreibung. Im Browser bei 320 und 390 px auf getrennte Bedienflächen, sichtbare Beschriftung und Platz für die Zeitleiste prüfen. Die Spielgeschwindigkeit im übrigen Rennen ändert sich dadurch nicht.
 
 Lokal bestanden 2.770 Tests aus 425 Dateien, TypeScript, beide regulären Testkonfigurationen, Street-Build, 75 iOS-Projektprüfungen und zehn API-Tests ohne HTTP. Die Anmeldesimulation findet auch im neuen regulären Paket alle vier erwarteten Stellen für den simulierten lokalen Ursprung. Der ergänzte Browserfall wurde syntaktisch geprüft. Browserausführung, VoiceOver und Geräteabnahme bleiben gesonderte Schritte.
+
+## V472
+
+Im regulären 1v1 hat die Ansicht bei ungeklärter Speicherung bisher einen Ersatznamen und zwei Striche angezeigt. Die eigenen Angaben bleiben bis zur Bestätigung offen. Die fehlende Gegenzeit ist nur nach erfolgreichem Lesen der eigenen Zeit bei laufendem Duell als „Zeit steht aus“ gekennzeichnet. Bei Lesefehlern erscheint „Status unbekannt“. Bereits bestätigte Zeiten, die Freigabe des Replays und die Prüfung auf ein vollständiges Ergebnis bleiben unverändert.
+
+Der Browsertest deckt verlorene Speicherantworten, wiederholte Abruffehler, Erholung und zwei um eine Millisekunde versetzte Zieleinläufe ab. Er hält den simulierten Abruffehler bis zum Ende der Aufnahme aufrecht, damit das reguläre Aktualisierungsintervall die Meldung während des Tests nicht ersetzen kann. Die Hinweise werden im Hoch- und Querformat auf Überlauf und abgeschnittenen Text geprüft.
+
+Lokal bestanden 26 gezielte Prüfungen der Aktualisierung und insgesamt 2.771 Tests aus 425 Dateien, TypeScript, beide regulären Testkonfigurationen, Street-Build, 75 iOS-Projektprüfungen und zehn API-Tests ohne HTTP. Die beiden Browserskripte wurden syntaktisch geprüft. Der Browserlauf für V469 bis V472 steht aus.

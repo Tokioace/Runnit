@@ -3,7 +3,7 @@ import { useDuelRematch, type DuelRematch } from '../../hooks/useDuelRematch';
 import AccountReplay from './AccountReplay';
 import DuelPairReplay from './DuelPairReplay';
 import { confirmedDuelReplay, type ReplayIssue, type SprintGhost } from '../../lib/sprintGhost';
-import { ArrowLeft, Info, RefreshCw } from 'lucide-react';
+import { ArrowLeft, CircleHelp, Clock3, Info, RefreshCw, ShieldEllipsis } from 'lucide-react';
 import Result from '../../street/Result';
 import { pendingTrace } from '../../street/live/pendingTrace';
 import { sessionOwner } from '../../street/api';
@@ -302,6 +302,12 @@ export default function DuelFinishScreen({
   const mayRetry = !uncertain || verifiedAttempt === uncertain;
   const awaitingResult = regular && ownTimeConfirmed;
   const showStatus = awaitingResult || verifySave;
+  // Only a successful read with our stored time can show the other time
+  // as outstanding. A failed refresh says nothing about the rival's run.
+  const pendingCards = regular && (status === 'loading' || status === 'matched');
+  const missingMine = pendingCards && !mine;
+  const missingOther = pendingCards && !other;
+  const awaitingOther = missingOther && awaitingResult && !readFailure && !resultDataError;
   // A results read can already contain both times while the preceding
   // duel read still says matched. Never offer cancellation in this gap.
   const awaitingVerdict = awaitingResult && other !== undefined;
@@ -460,15 +466,21 @@ export default function DuelFinishScreen({
         {!isDemo && !confirmed && !pair && !showFinishStage && (
           <div className="race-arcade-result-versus" aria-live="polite">
             <div className={'race-arcade-result-runner ' + (outcome === 'won' ? 'winner' : '')}>
-              <span>DU · {displayRunnerName(mine?.username)}</span>
-              <strong>{pendingTimes?.mine ?? (regular ? displayTime(mine?.time_ms).replace('.', ',') : displayTime(mine?.time_ms))}</strong>
+              <span>{missingMine ? 'DU' : <>DU · {displayRunnerName(mine?.username)}</>}</span>
+              {missingMine
+                ? <strong data-time-status="unconfirmed"><ShieldEllipsis size={20} aria-hidden/>Bestätigung offen</strong>
+                : <strong>{pendingTimes?.mine ?? (regular ? displayTime(mine?.time_ms).replace('.', ',') : displayTime(mine?.time_ms))}</strong>}
               <small>{outcome === 'won' ? '1. PLATZ' : outcome === 'tie' ? 'GLEICHSTAND' : 'DEINE ZEIT'}</small>
             </div>
             <div className="race-arcade-result-vs">VS</div>
             <div className={'race-arcade-result-runner ' + (outcome === 'lost' ? 'winner' : '')}>
-              <span>{(verifySave || (awaitingResult && readFailure)) && !other ? 'GEGNER' :
+              <span>{missingOther || (verifySave && !other) ? 'GEGNER' :
                 <>GEGNER · {regular && !other ? 'OFFEN' : displayRunnerName(other?.username)}</>}</span>
-              <strong>{pendingTimes?.rival ?? (regular ? displayTime(other?.time_ms).replace('.', ',') : displayTime(other?.time_ms))}</strong>
+              {awaitingOther
+                ? <strong data-time-status="waiting"><Clock3 size={20} aria-hidden/>Zeit steht aus</strong>
+                : missingOther
+                  ? <strong data-time-status="unknown"><CircleHelp size={20} aria-hidden/>Status unbekannt</strong>
+                  : <strong>{pendingTimes?.rival ?? (regular ? displayTime(other?.time_ms).replace('.', ',') : displayTime(other?.time_ms))}</strong>}
               <small>{outcome === 'lost' ? '1. PLATZ' : outcome === 'tie' ? 'GLEICHSTAND' : 'GEGNERZEIT'}</small>
             </div>
           </div>

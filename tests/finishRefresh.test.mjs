@@ -458,3 +458,26 @@ test('only a clean snapshot started after this exact lost acknowledgement can pe
   assert.equal(state.shown[0].time_ms,8123);
  }
 });
+
+test('pending time cards distinguish an unanswered lookup from an outstanding opponent time',()=>{
+ const source=readFileSync(new URL('../src/components/race/DuelFinishScreen.tsx',import.meta.url),'utf8');
+ const start=source.indexOf('const pendingCards =');
+ const end=source.indexOf('const awaitingVerdict =',start);
+ assert.ok(start>0&&end>start);
+ const cards=new Function('regular','status','mine','other','readFailure','resultDataError',
+   "const awaitingResult=regular && status==='matched' && mine!==undefined;"+
+   source.slice(start,end)+'return [missingMine,missingOther,awaitingOther];');
+ const mine={time_ms:8214},other={time_ms:8213};
+ const failed=nextDuelReadFailure(null,'Offline');
+ assert.deepEqual(cards(true,'loading'),[true,true,false]);
+ assert.deepEqual(cards(true,'matched',undefined,other),[true,false,false]);
+ assert.deepEqual(cards(true,'matched',mine),[false,true,true]);
+ assert.deepEqual(cards(true,'matched',mine,undefined,failed),[false,true,false]);
+ assert.deepEqual(cards(true,'matched',mine,undefined,null,'Invalid pair'),[false,true,false]);
+ assert.deepEqual(cards(true,'matched',mine,undefined,nextDuelReadFailure(failed,null)),[false,true,true]);
+ assert.deepEqual(cards(true,'matched',mine,other,failed),[false,false,false]);
+ for(const state of ['unavailable','abandoned','completed','unexpected']){
+   assert.deepEqual(cards(true,state),[false,false,false]);
+ }
+ assert.deepEqual(cards(false,'matched',mine),[false,false,false]);
+});
