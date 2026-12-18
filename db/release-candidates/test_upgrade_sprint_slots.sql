@@ -314,6 +314,20 @@ BEGIN
 END
 $drift$;
 ROLLBACK TO SAVEPOINT pair_contract;
+-- Temporary drift on this isolated fixture. The app can still call both
+-- RPCs, but a transferable grant and an unrelated reader must both fail.
+GRANT EXECUTE ON FUNCTION public.duel_replay(uuid,uuid,text,jsonb) TO authenticated WITH GRANT OPTION;
+GRANT EXECUTE ON FUNCTION public.get_duel_history_pairs(uuid[]) TO pg_monitor;
+DO $delegation$
+BEGIN
+ IF NOT EXISTS(SELECT FROM pair_preflight WHERE NOT pairs_match
+    AND pair_status->>'duel_replay'='unexpected-grants'
+    AND pair_status->>'get_duel_history_pairs'='unexpected-grants') THEN
+   RAISE EXCEPTION 'Delegation or unrelated reader went undetected';
+ END IF;
+END
+$delegation$;
+ROLLBACK TO SAVEPOINT pair_contract;
 ALTER FUNCTION public.duel_replay(uuid,uuid,text,jsonb) SECURITY INVOKER;
 ALTER FUNCTION public.get_duel_history_pairs(uuid[]) RESET search_path;
 DO $boundary$

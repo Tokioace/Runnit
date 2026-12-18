@@ -26,7 +26,9 @@ SELECT CASE
    OR pg_catalog.has_function_privilege(e.app,p.oid,'EXECUTE') IS NOT TRUE
    OR pg_catalog.has_function_privilege(e.guest,p.oid,'EXECUTE') IS NOT FALSE
    OR EXISTS (SELECT FROM pg_catalog.aclexplode(coalesce(p.proacl,pg_catalog.acldefault('f',p.proowner))) a
-              WHERE a.grantee=0 AND a.privilege_type='EXECUTE') THEN 'unexpected-grants'
+              WHERE a.grantee<>p.proowner AND (a.grantee IS DISTINCT FROM e.app OR a.is_grantable))
+   OR pg_catalog.has_function_privilege(e.app,p.oid,'EXECUTE WITH GRANT OPTION')
+   OR pg_catalog.has_function_privilege('service_role',p.oid,'EXECUTE') THEN 'unexpected-grants'
  ELSE 'matched' END AS clock_status,
  pg_catalog.pg_get_function_result(p.oid) AS actual_result_type
 FROM expected e

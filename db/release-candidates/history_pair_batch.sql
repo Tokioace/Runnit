@@ -52,5 +52,5 @@ BEGIN
  ORDER BY requested.position;
 END
 $batch$;
-REVOKE ALL ON FUNCTION public.get_duel_history_pairs(uuid[]) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.get_duel_history_pairs(uuid[]) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.get_duel_history_pairs(uuid[]) TO authenticated;

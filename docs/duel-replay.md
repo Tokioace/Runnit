@@ -85,3 +85,11 @@ Die eigene Spur und der eigene Ghost verwenden den gespeicherten lokalen Look de
 ## V404
 
 Ergänzung zu V401. Widerruft jemand die Freigabe, entfernen alle offenen Ansichten desselben Duells am selben Sitzungssignal im laufenden JavaScript-Kontext sofort die fremde Spur und den fremden Look. Bei ausbleibender Bestätigung bleibt der Widerruf ungeklärt. Die Benachrichtigung überträgt weder Namen noch Profildetails. Andere Sitzungen und Geräte bleiben auf ihre Statusprüfung im Abstand von fünf Sekunden und die bestehende Ablaufgrenze angewiesen. Keine lokale Meldung verlängert eine Freigabe.
+
+## V470
+
+Am 18.12.2026 zwischen 23:26 und 23:32 UTC ergab die rein lesende Prüfung von RUNNIT-BETA zweimal `missing-signature` für die gemeinsamen Schnittstellen und `missing` für die Uhr. Der Katalog bestätigt für neue Funktionen von `postgres` in `public` ein Standardrecht für `service_role`. Die aggregierte Prüfung fand hierfür keinen globalen Eintrag. Der vorhandene Einzelabruf `get_duel_results(uuid)` ist für die App-Rolle nicht weitervergebbar.
+
+Damit konnten die bisherigen Kandidaten für Sammelabruf und Uhr bei der Installation einen zusätzlichen Leser erhalten. Beide entziehen die Standardrechte explizit und gewähren nur der App-Rolle den Aufruf. Die Katalogprüfungen für diese beiden Funktionen und das gemeinsame Replay beanstanden auch weitergebbare App-Rechte und zusätzliche direkte Leser außerhalb des Eigentümers. Das Entziehen von Rechten erfolgt ausschließlich im Entwurf und in Wegwerftests. Keine globalen Standardrechte des Projekts ändern.
+
+Die isolierte Wiederherstellungsprobe stellt die beobachtete Voreinstellung ausschließlich innerhalb der bewachten Transaktion für diese beiden Kandidaten nach. Sie kontrolliert anschließend auch die wirksamen Rechte. Abweichende Rechte in den Negativproben werden am Sicherungspunkt zurückgesetzt. Die echte Wartungsfreigabe und ein Test mit zwei Konten über PostgREST bleiben erforderlich.

@@ -4,6 +4,7 @@ DO $guard$
 BEGIN
  IF current_database()<>'runnit_test' OR current_user<>'postgres'
  OR pg_catalog.to_regprocedure('auth.uid()') IS NULL
+ OR pg_catalog.to_regrole('service_role') IS NULL
  OR pg_catalog.to_regrole('anon') IS NULL OR pg_catalog.to_regrole('authenticated') IS NULL
  THEN RAISE EXCEPTION 'Isolated duel fixture required'; END IF;
 END
@@ -48,6 +49,15 @@ $test$;
 RESET ROLE;
 BEGIN;
 SAVEPOINT drift;
+GRANT EXECUTE ON FUNCTION public.duel_server_clock() TO authenticated WITH GRANT OPTION;
+SELECT pg_temp.expect_clock('unexpected-grants','double precision');
+ROLLBACK TO drift;
+GRANT EXECUTE ON FUNCTION public.duel_server_clock() TO service_role;
+SELECT pg_temp.expect_clock('unexpected-grants','double precision');
+ROLLBACK TO drift;
+GRANT EXECUTE ON FUNCTION public.duel_server_clock() TO pg_monitor;
+SELECT pg_temp.expect_clock('unexpected-grants','double precision');
+ROLLBACK TO drift;
 GRANT EXECUTE ON FUNCTION public.duel_server_clock() TO anon;
 SELECT pg_temp.expect_clock('unexpected-grants','double precision');
 ROLLBACK TO drift;

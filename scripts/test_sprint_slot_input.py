@@ -183,6 +183,39 @@ class SprintInputTest(unittest.TestCase):
             self.assertNotIn('pair_preflight', output)
             self.assertNotIn('public.duel_replay(', output)
 
+    def test_rehearse_service_grant_only_in_recovery_fixture(self):
+        source = builder['SOURCE']
+        recovery = (source / 'test_sprint_restored_upgrade.sql').read_text()
+        steps = ["RAISE EXCEPTION 'Missing isolated 951 recovery fixture'",
+                 'ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT EXECUTE ON FUNCTIONS TO service_role;',
+                 r'\ir history_pair_batch.sql', r'\ir test_clock_in_transaction.sql',
+                 'ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE EXECUTE ON FUNCTIONS FROM service_role;',
+                 "has_function_privilege('service_role','public.get_duel_history_pairs(uuid[])','EXECUTE')",
+                 "has_function_privilege('service_role','public.duel_server_clock()','EXECUTE')"]
+        positions = [recovery.index(step) for step in steps]
+        self.assertEqual(positions, sorted(positions))
+        for name in ['history_pair_batch.sql', 'duel_server_clock.sql']:
+            self.assertIn('FROM PUBLIC, anon, authenticated, service_role;', (source / name).read_text())
+        for output in (real, synthetic, (source / 'history_pair_batch.sql').read_text(),
+                       (source / 'duel_server_clock.sql').read_text()):
+            self.assertNotIn('ALTER DEFAULT PRIVILEGES', output)
+
+    def test_pair_access_cannot_be_delegated_or_extended_to_another_reader(self):
+        source = builder['SOURCE']
+        report = (source / 'duel_pair_preflight.sql').read_text().strip()
+        for generated in (fixture_probe(), clock_fixture((source / 'duel_server_clock.sql').read_text())):
+            self.assertIn(report, generated)
+        self.assertIn("a.grantee IS DISTINCT FROM pg_catalog.to_regrole('authenticated') OR a.is_grantable", report)
+        self.assertIn("has_function_privilege('authenticated',p.oid,'EXECUTE WITH GRANT OPTION')", report)
+        fixture = (source / 'test_upgrade_sprint_slots.sql').read_text()
+        drift = fixture.split('ROLLBACK TO SAVEPOINT pair_contract;')[1]
+        self.assertIn('TO authenticated WITH GRANT OPTION;', drift)
+        self.assertIn('TO pg_monitor;', drift)
+        self.assertEqual(drift.count("='unexpected-grants'"), 2)
+        for output in (real, synthetic):
+            self.assertNotIn('TO pg_monitor;', output)
+            self.assertNotIn('TO authenticated WITH GRANT OPTION;', output)
+
     def test_mixed_logins_remain_inside_combined_rollback(self):
         fixture = (builder['SOURCE'] / 'test_upgrade_sprint_slots.sql').read_text(encoding='utf-8')
         before, inside = fixture.split('$street_owner$;\nRESET ROLE;\n')

@@ -31,7 +31,12 @@ WITH expected(fn, signature, args, returns, volatility, definer, body_digest) AS
      OR pg_catalog.has_function_privilege('anon',p.oid,'EXECUTE')
      OR pg_catalog.has_function_privilege('service_role',p.oid,'EXECUTE')
      OR EXISTS(SELECT FROM pg_catalog.aclexplode(coalesce(p.proacl,pg_catalog.acldefault('f',p.proowner))) a
-       WHERE a.grantee=0 AND a.privilege_type='EXECUTE') THEN 'unexpected-grants'
+       -- Match the private replay preflight. Only the owner and the
+       -- non-delegating app role may have direct execution rights.
+       WHERE a.grantee<>p.proowner AND
+         (a.grantee IS DISTINCT FROM pg_catalog.to_regrole('authenticated') OR a.is_grantable))
+     OR pg_catalog.has_function_privilege('authenticated',p.oid,'EXECUTE WITH GRANT OPTION')
+     THEN 'unexpected-grants'
    ELSE 'matched' END AS status
  FROM expected e
  LEFT JOIN pg_catalog.pg_proc p ON p.oid=pg_catalog.to_regprocedure('public.'||e.fn||e.signature)

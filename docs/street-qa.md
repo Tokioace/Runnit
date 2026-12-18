@@ -2001,3 +2001,9 @@ Bei 8.004 gegen 8.015 ms muss das eigene Replay auch ohne geteilte Spur 8,004 s 
 Der Browserfall prüft nach Widerruf zusätzlich den letzten Zeitknopf. Bei gemeinsamer Freigabe werden beide Flaggen bei 5,25 s im Verfolgungsabschnitt mit 320 und 390 px Breite auf Platz, Trefferfläche und Zielsprung geprüft. Das ist noch kein Browserergebnis für V469.
 
 Lokal bestanden 2.768 Tests aus 425 Dateien, TypeScript, beide regulären Testkonfigurationen, Street-Build, 75 iOS-Projektprüfungen und zehn API-Tests ohne HTTP. Die nachgeschärfte Browserprüfung wurde syntaktisch geprüft.
+
+## V470
+
+Die isolierten SQL-Proben verlangen bei Weitergabe der Ausführung, zusätzlichen Lesern oder Dienstzugriff auf die Duelluhr `unexpected-grants`. Die Prüfsummen der Funktionskörper bleiben unverändert. Die zusätzliche Rolle in der kleinen Duellumgebung hat kein Login. Die Testvorgabe für Standardrechte bleibt außerhalb der Installationsskripte.
+
+Lokal bestanden 20 Prüfungen zum 951-Eingang, sechs zum Upgrade, neun zur Wiederherstellung, 16 zur Schemavorbereitung und elf zur Kontaktprobe. Außerdem bestanden TypeScript, beide regulären Testkonfigurationen, der Street-Build, 2.768 Tests aus 425 Dateien, 75 iOS-Projektprüfungen und zehn API-Tests ohne HTTP. Die isolierte Ausführung dieser SQL-Änderungen unter PostgreSQL 17 in GitHub steht aus.

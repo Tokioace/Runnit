@@ -17,8 +17,19 @@ BEGIN
 END
 $restore$;
 \ir upgrade_sprint_slots.sql
+-- Exercise the hosted default grant only inside the guarded restore.
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT EXECUTE ON FUNCTIONS TO service_role;
 \ir history_pair_batch.sql
 \ir test_clock_in_transaction.sql
+ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE EXECUTE ON FUNCTIONS FROM service_role;
+DO $batch_access$
+BEGIN
+ IF has_function_privilege('service_role','public.get_duel_history_pairs(uuid[])','EXECUTE')
+    OR has_function_privilege('service_role','public.duel_server_clock()','EXECUTE')
+    OR NOT has_function_privilege('authenticated','public.get_duel_history_pairs(uuid[])','EXECUTE')
+ THEN RAISE EXCEPTION 'Unexpected clock or batch access after hosted default grants'; END IF;
+END
+$batch_access$;
 \ir route_training_slots.sql
 \ir private_courses.sql
 \ir rival_contacts.sql
