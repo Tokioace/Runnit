@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { formatRaceClock, formatRaceSeconds, raceCentiseconds } from '../src/lib/raceTimeDisplay.ts';
+import { formatRaceClock, formatRaceSeconds, raceCentiseconds, routeGhostGap } from '../src/lib/raceTimeDisplay.ts';
 import { formatRaceTime } from '../src/lib/runnerHistory.ts';
 import { formatStatsTime } from '../src/lib/statsDashboard.ts';
 
@@ -34,6 +34,19 @@ test('route standings and live clocks round once at whole minute boundaries',()=
    [599999,'10:00,00'],[5999995,'100:00,00'],[Infinity,'—'],[-1,'—']]){
   assert.equal(formatRaceClock(ms),expected);
  }
+});
+
+test('training compares displayed GPS clocks without inventing a tie or a missing ghost',()=>{
+  for (const missing of [null,undefined,0,-1,NaN,Infinity]) {
+    assert.equal(routeGhostGap(missing,18000),null);
+    assert.equal(routeGhostGap(18000,missing),null);
+  }
+  assert.equal(routeGhostGap(10800,18000),'7,20 s schneller als dein Ghost');
+  assert.equal(routeGhostGap(18000,10800),'7,20 s langsamer als dein Ghost');
+  assert.equal(routeGhostGap(18000,18000),'Gleiche Zeit wie dein Ghost');
+  assert.equal(routeGhostGap(17999,18004),'Gleiche Anzeige wie dein Ghost');
+  assert.equal(routeGhostGap(59994,60005),'0,02 s schneller als dein Ghost');
+  assert.equal(routeGhostGap(70000,10000),'1:00,00 min langsamer als dein Ghost');
 });
 
 test('duel photo finishes remain distinguishable on both screens', async () => {

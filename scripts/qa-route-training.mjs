@@ -36,7 +36,7 @@ const sent = action => req => req.url()===slotUrl && req.method()==='POST' && re
 const browser = await chromium.launch({executablePath:process.env.STREET_QA_BROWSER})
 try {
   await inspectRouteStorageRetry(browser,root,output,{session,origin,backend})
-  for (const scenario of ['finish','removed','removed-after-claim','mismatched','duel','missing-slot','claim-denied','renew-denied','expired-slot','lost','cancel','background','history']) {
+  for (const scenario of ['finish','removed','removed-after-claim','mismatched','duel','missing-slot','claim-denied','renew-denied','expired-slot','lost','permission','late-denial','cancel','background','history']) {
     const history=scenario==='history'
     const completes=history || scenario==='finish'
     const page = await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block',
@@ -163,10 +163,14 @@ try {
         }},
       })
       const calls=window.gpsCalls={watch:0,clear:[],single:0}
+      const singles=[], watches=[]
+      window.failSingle=(index,code)=>singles[index]({code})
+      window.failWatch=(index,code)=>watches[index]({code})
       Object.defineProperty(navigator,'geolocation',{value:{
-        getCurrentPosition(ok,fail){ calls.single++; window.expireOneShot=()=>fail({code:3}) },
+        getCurrentPosition(ok,fail){ calls.single++; singles.push(fail) },
         watchPosition(ok,fail,options){
           calls.watch++
+          watches.push(fail)
           calls.maximumAge=options?.maximumAge
           window.fix = (step,lag=0)=>ok({timestamp:Date.now()-lag,coords:{
             longitude:step/12000,latitude:0,accuracy:3,altitude:null,altitudeAccuracy:null,heading:null,speed:null
@@ -207,18 +211,40 @@ try {
       await page.screenshot({path:resolve(output,name+'-'+width+'.png'),animations:'disabled'})
       assert.deepEqual(errors,[])
     }
-    async function result(name,time) {
-      const hero=panel.locator('.st-result header')
-      assert.equal(await hero.locator('.st-verdict b').textContent(),time)
-      assert.match(await hero.textContent(),/Ohne Wertung.*Im Ziel.*GPS-Schätzung/)
-      assert.equal(await panel.locator('.st-record,.st-race-pair,.st-standing,[data-podium]').count(),0)
-      assert.equal(await panel.getByRole('img',{name:/Streckenverlauf · Von Start A bis Ziel B/}).count(),1)
-      assert.equal(await panel.locator('.rt-finish-course dt').filter({hasText:'Letzter Fix'}).count(),1)
-      for (const [width,height] of [[320,568],[844,390],[360,740],[440,956],[390,844]]) {
+    async function briefing(name) {
+      for(const [width,height] of [[320,568],[375,667],[440,956],[390,844]]) {
         await page.setViewportSize({width,height})
         await page.evaluate(()=>window.scrollTo(0,0))
         await capture(name)
-        if(height>=740){
+        const box=await start.boundingBox()
+        const gap=height-box.y-box.height
+        assert.ok(gap<=62 && gap>=0,name+' start margin '+gap+' at '+width)
+        const path=await panel.locator('.rt-briefing').boundingBox()
+        assert.ok(path.height>=34,name+' course too small at '+width)
+      }
+    }
+    async function result(name,time) {
+      const hero=panel.locator('.st-result header')
+      assert.equal(await hero.locator('.st-verdict b').textContent(),time)
+      assert.match(await hero.textContent(),/Ohne Wertung.*Im Ziel.*GPS-Schätzung/s)
+      const compared=name==='history-ghost-finish'
+      assert.equal(await hero.locator('.st-gap').textContent(),compared?'7,20 s schneller als dein Ghost\nGPS-Schätzung':'GPS-Schätzung')
+      assert.equal(await panel.locator('.rt-comparison').count(),compared?1:0)
+      assert.equal(await panel.locator('.st-record,.st-race-pair,.st-standing,[data-podium]').count(),0)
+      assert.equal(await panel.getByRole('img',{name:/Streckenverlauf · Von Start A bis Ziel B/}).count(),1)
+      assert.equal(await panel.locator('.rt-finish-course dt').filter({hasText:'Letzter Fix'}).count(),1)
+      for (const [width,height] of [[320,568],[375,667],[844,390],[360,740],[440,956],[390,844]]) {
+        await page.setViewportSize({width,height})
+        await page.evaluate(()=>window.scrollTo(0,0))
+        await capture(name)
+        if(height>width){
+          assert.ok(await hero.evaluate(el=>{
+            const box=el.getBoundingClientRect()
+            const verdict=el.querySelector('.st-verdict').getBoundingClientRect()
+            const gap=el.querySelector('.st-gap').getBoundingClientRect()
+            return verdict.top-box.top>=box.width*.36 && gap.bottom<=box.bottom &&
+              gap.left>=box.left && gap.right<=box.right
+          }),name+' obscured finish at '+width)
           const bottom=await panel.locator('.rt-finish-summary').evaluate(el=>el.getBoundingClientRect().bottom)
           assert.ok(height-bottom>=8 && height-bottom<=36,name+' bottom gap '+(height-bottom)+' at '+width)
         }
@@ -413,7 +439,7 @@ try {
       const box=await start.boundingBox()
       assert.ok(box.y+box.height<=page.viewportSize().height,'Start action clipped after opt-in')
     }
-    if (scenario==='finish') await capture('ready')
+    if (scenario==='finish') await briefing('ready')
     await safety.check()
     assert.equal(await remember.isChecked(),history)
     assert.deepEqual(await calls(),{watch:0,clear:[],single:0})
@@ -459,15 +485,15 @@ try {
       await phase('waiting')
       await fix(3)
       await panel.getByText(/bis Start A/).waitFor()
-      if (scenario==='finish') {
-        await capture('waiting')
+      if (scenario==='finish' || scenario==='permission' || scenario==='late-denial') {
+        if(scenario==='finish')await capture('waiting')
         await page.clock.fastForward(2100)
         assert.equal((await calls()).single,1)
       }
       await fix(0)
       await phase('running')
       if (completes) {
-        if(!history)await page.evaluate(()=>window.expireOneShot())
+        if(!history)await page.evaluate(()=>window.failSingle(0,3))
         await phase('running')
         assert.equal(await panel.locator('.rt-ghost').count(),0)
         for(let i=1;i<=12;i++){
@@ -495,6 +521,46 @@ try {
         assert.match(await panel.innerText(),history?/18[.,]00/:/12[.,]00/)
         assert.equal((await panel.textContent()).includes(saved),history)
       } else {
+        if (scenario==='late-denial') {
+          // The platform dialog outlives the 15.5 s UI deadline. The watch
+          // remains healthy and keeps its reservation until access is denied.
+          const renewed=page.waitForResponse(r=>sent('renew')(r.request()))
+          for(let i=0;i<16;i++)await fix(1)
+          await renewed
+          await phase('running')
+          assert.deepEqual((await calls()).clear,[])
+          await Promise.all([page.waitForResponse(r=>sent('release')(r.request())),
+            page.evaluate(()=>window.failSingle(0,1))])
+          await phase('error')
+          assert.ok(await start.isDisabled())
+        }
+        if (scenario==='permission') {
+          const release=()=>page.waitForResponse(response=>sent('release')(response.request()))
+          await Promise.all([release(),button('Abbrechen').click()])
+          await phase('error')
+          assert.deepEqual((await calls()).clear,[0])
+          assert.ok(await start.isDisabled())
+          generation++
+          attempt=undefined
+          await safety.check()
+          await start.click()
+          await phase('waiting')
+          assert.equal(attempts.length,2)
+          await page.clock.fastForward(2100)
+          assert.equal((await calls()).single,2)
+          await fix(0)
+          await phase('running')
+          // Both retired callbacks may arrive after watch ID 0 was reused.
+          await page.evaluate(()=>{window.failSingle(0,1);window.failWatch(0,1)})
+          await fix(1)
+          await panel.getByRole('timer').filter({hasText:'0:01,00'}).waitFor()
+          assert.deepEqual((await calls()).clear,[0])
+          // Denial on the live one-shot must stop without waiting for the
+          // next watch error or advancing the GPS watchdog.
+          await Promise.all([release(),page.evaluate(()=>window.failSingle(1,1))])
+          await phase('error')
+          assert.ok(await start.isDisabled())
+        }
         if (scenario==='renew-denied') {
           // Continue feeding fresh samples until the renewal is denied.
           for(let i=0;i<13;i++)await fix(1)
@@ -508,18 +574,22 @@ try {
         })
         await phase('error')
         assert.match(await panel.innerText(),{lost:/GPS-Signal verloren/,cancel:/abgebrochen/i,background:/Hintergrund/,
-          'renew-denied':/Trainingsplatz/,'expired-slot':/Trainingsplatz/}[scenario])
+          permission:/Kein Zugriff auf den Standort/,'late-denial':/Kein Zugriff auf den Standort/,'renew-denied':/Trainingsplatz/,'expired-slot':/Trainingsplatz/}[scenario])
       }
       await fix(12)
       await phase(completes?'finished':'error')
-      assert.equal((await calls()).watch,1)
-      assert.deepEqual((await calls()).clear,[0])
+      assert.equal((await calls()).watch,scenario==='permission'?2:1)
+      assert.deepEqual((await calls()).clear,scenario==='permission'?[0,0]:[0])
       if(completes)await result(scenario,history?'0:18,00':'0:12,00')
-      else await capture(scenario)
+      else if(scenario==='permission') {
+        assert.match(await panel.innerText(),/Einstellungen oder nutze die Rennvorschau/)
+        await briefing('permission')
+      } else await capture(scenario)
     }
     const expected=scenario==='duel'?['identity',...versionCheck,'duel']:scenario==='missing-slot'?[...preflight,'probe']:
       scenario==='claim-denied'?[...preflight,'probe','claim','release']:
-      [...admitted,...(['finish','history','renew-denied'].includes(scenario)?['renew']:[]),'release']
+      scenario==='permission'?[...admitted,'release',...admitted,'release']:
+      [...admitted,...(['finish','history','renew-denied','late-denial'].includes(scenario)?['renew']:[]),'release']
     if(expected.includes('release')&&!checks.includes('release'))await page.waitForRequest(sent('release'))
     // No deferred retries after expiry, cancellation, failure or completion.
     await page.clock.fastForward(61000)

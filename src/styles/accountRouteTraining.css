@@ -28,6 +28,16 @@
 .rt-finish-summary>p {line-height:1.26}
 .rt-finish-actions {display:flex;gap:8px;flex-wrap:wrap}
 .rt-finish-actions>button {flex:1;min-height:44px;gap:5px;padding-inline:4px;font-size:clamp(.88rem,4vw,1rem)}
+.dark .account-training[data-phase=finished] .st-result .st-gap {
+  white-space:pre-line;text-align:right;line-height:1.2;
+}
+/* On short phones the artwork gets the space left after the controls,
+   not a fixed crop. Tall phones already allocate that space to the route. */
+@media (orientation:portrait) and (max-height:739px), (orientation:portrait) and (max-width:359px) {
+  .account-training[data-phase=finished] {min-height:var(--rt-safe-height)}
+  .account-training[data-phase=finished]>.st-result {flex:1 0 auto;max-height:82vw}
+  .dark .account-training[data-phase=finished]>.st-result>header {flex:1 0 auto}
+}
 /* Keep both hands inside the frame. On taller phones the verdict
    sits below the tape and the route gets the remaining space. Only minimums
    are set so zoom and long course names can still expand the document. */
@@ -85,8 +95,12 @@
   .rt-page[data-route-view=run]:has(.account-training[data-phase=finished]) .aero-wrap {width:min(100%,960px)}
   .account-training[data-phase=finished] {
     display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:8px 14px;
+    min-height:var(--rt-safe-height);grid-template-rows:auto 1fr;
   }
-  .account-training .rt-finish-summary {grid-area:1/2/3/3}
+  .account-training[data-phase=finished]>.st-result {align-self:stretch}
+  .dark .account-training[data-phase=finished]>.st-result>header {flex:1 0 auto}
+  .account-training .rt-finish-summary {grid-area:1/2/3/3;align-self:stretch;justify-content:space-evenly}
+  .account-training .rt-finish-course>svg {height:clamp(72px,26dvh,140px)}
   .account-training .st-result header {min-height:clamp(164px,56dvh,288px)}
 }
 
@@ -99,4 +113,18 @@
   }
   .account-training[data-best] .rt-pregame {--controls:620px}
   .account-training .rt-pregame>.rt-briefing {max-height:clamp(55px,calc(100dvh - var(--controls) - 120px),206px)}
+}
+
+/* Before the start keep the course, briefing and confirmation together.
+   Extra controls and longer GPS notices can reclaim the spare space. */
+@media (orientation:portrait) {
+  .account-training:is([data-phase=idle],[data-phase=error],[data-phase=checking]) {
+    min-height:var(--rt-safe-height);
+  }
+  .account-training:is([data-phase=idle],[data-phase=error],[data-phase=checking])>.rt-pregame {
+    flex:2 0 auto;
+  }
+  .account-training:is([data-phase=idle],[data-phase=error])>.st-box {
+    flex:1 0 auto;justify-content:space-evenly;
+  }
 }

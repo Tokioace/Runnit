@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 18. Dezember 2026 · V442 · 1v1-Replay und Form · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 18. Dezember 2026 · V443 · Street Routes und Einladungen · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V442
+## Aktueller Prüfstand V443
+
+V442 bestand alle sechs GitHub-Prüfungen. Der [Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/50283860113) zeigt bei 5,25 s im 60-m-Replay auf beiden Konten 5,0 m Abstand. Der jeweils eigene Runner steht unten. Die [isolierte SQL-Prüfung](https://github.com/Tokioace/Runnit/actions/runs/50283860006) bestand auch für die Realtime-Publikation. [iOS 1.1 (1221)](https://github.com/Tokioace/Runnit/actions/runs/50283860086) wurde vorbereitet. Apple-Upload und Freigabe auf RUNNIT-BETA bleiben offen.
+
+[V443](street-qa.md#v443) zeigt die Differenz zum Trainingsghost im Ziel und erklärt bei verweigertem Standort die Rennvorschau. Das Training stoppt auch nach verspäteter Ablehnung. Bei mehreren offenen 1v1-Terminen bleiben die späteren Vorschläge wählbar.
+
+## Prüfstand V442
 
 [V441](street-qa.md#v441) trennt Schließen und Widerruf im Replay und prüft die Silhouetten beider Runner. [V442](street-qa.md#v442) holt bei einer leeren Formkurve die Distanzwahl und den Solo-Start zusammen. Der Wiederherstellungsvergleich erkennt zusätzlich eine Publikation ohne Statusänderungen. Realtime-Zustellung und 60-m-Umstellung auf RUNNIT-BETA bleiben offen.
 

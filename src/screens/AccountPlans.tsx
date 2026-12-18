@@ -28,6 +28,32 @@ export function proposalTimes(values:string[],now:number):number[]|null {
   return times.sort((a,b)=>a-b);
 }
 
+// Only a confirmed slot has a check-in window. Each open option expires at
+// its own start time, including when the next periodic tick is still far off.
+export function watchPlanBoundary(plan:RivalDuelPlan,now:number,tick:(at:number)=>void) {
+  const edges=plan.slot===null?plan.slots:[plan.slot-3600000+1,plan.slot+3600000];
+  const edge=edges.find(time=>time>now);
+  if(edge===undefined || edge-now>15000)return;
+  const timer=setTimeout(()=>tick(Date.now()),Math.max(1,edge-Date.now()));
+  return ()=>clearTimeout(timer);
+}
+
+export function PlanSlots({plan,now,mine,disabled,tick,request}:{
+  plan:RivalDuelPlan;now:number;mine:boolean;disabled:boolean;
+  tick:(at:number)=>void;request:(command:RivalPlanCommand)=>void;
+}) {
+  return (plan.slot===null?plan.slots:[plan.slot]).map(time=><div className="plan-slot aero-glass" key={time}>
+    <time dateTime={new Date(time).toISOString()}>{format.format(time)}</time>
+    {plan.slot!==null?<Check size={22} aria-label="Zugesagt"/>:time<=now?<span>Abgelaufen</span>:!mine &&
+      <button className="aero-cta" disabled={disabled} onClick={()=>{
+        // A throttled timer may not have redrawn the option before this tap.
+        const at=Date.now();
+        if(time<=at){tick(at);return;}
+        request({action:'accept',plan,slot:time});
+      }}>Zusagen</button>}
+  </div>);
+}
+
 export default function AccountPlans({userId,session,peer,fromCalendar,initialDistance=60}:Props) {
   const [plan,show]=useState<RivalDuelPlan|null>();
   const [busy,working]=useState(false);
@@ -98,14 +124,8 @@ export default function AccountPlans({userId,session,peer,fromCalendar,initialDi
     };
   },[request,session]);
 
-  // Refresh at both check-in boundaries even if the next routine tick is
-  // still 15 seconds away. A throttled web view re-reads the plan on resume.
   useEffect(()=>{
-    if(!plan?.slot)return;
-    const edge=[plan.slot-3600000+1,plan.slot+3600000].find(time=>time>now);
-    if(!edge || edge-now>15000)return;
-    const timer=window.setTimeout(()=>tick(Date.now()),Math.max(1,edge-Date.now()));
-    return ()=>window.clearTimeout(timer);
+    if(plan)return watchPlanBoundary(plan,now,tick);
   },[now,plan]);
 
   if(session.aborted || peer.state!=='accepted' || !peer.version || userId===peer.id)return null;
@@ -165,12 +185,7 @@ export default function AccountPlans({userId,session,peer,fromCalendar,initialDi
         <div className="plan-track"><strong>1v1 · {plan.distance} m</strong>
           <span>{plan.slot?'Zugesagt':mine?'Antwort offen':'Rennanfrage'}</span></div>
         {serverStatus}
-        {(plan.slot?[plan.slot]:plan.slots).map(time=><div className="plan-slot aero-glass" key={time}>
-          <time dateTime={new Date(time).toISOString()}>{format.format(time)}</time>
-          {plan.slot?<Check size={22} aria-label="Zugesagt"/>:time<=now?<span>Abgelaufen</span>:!mine &&
-            <button className="aero-cta" disabled={busy||confirm||blocked}
-              onClick={()=>void request({action:'accept',plan,slot:time})}>Zusagen</button>}
-        </div>)}
+        <PlanSlots plan={plan} now={now} mine={mine} disabled={busy||confirm||blocked} tick={tick} request={request}/>
         {checkIn && !blocked ? <AccountDuelCheckIn key={plan.revision} userId={userId} session={session} peer={peer}
           plan={plan} close={()=>enter(false)}/> : <>
         {plan.slot && !blocked && !confirm && (Math.abs(plan.slot-now)<3600000 ?

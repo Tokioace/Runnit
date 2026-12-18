@@ -9,7 +9,7 @@ import { createRouteRecorder, readRouteHistory } from '../lib/accountRouteHistor
 import { readActiveDuelId } from '../lib/activeDuelStorage';
 import { playArcadeFinishSfx, unlockRaceAudio } from '../lib/arcadeRaceAudio';
 import { hasPendingDuelFinish } from '../lib/pendingDuelFinish';
-import { formatRaceClock } from '../lib/raceTimeDisplay';
+import { formatRaceClock, routeGhostGap } from '../lib/raceTimeDisplay';
 import { withRequestDeadline } from '../lib/requestDeadline';
 import type { DraftCourse } from '../lib/sessionCourses';
 import { MAX_ACCURACY_M } from '../lib/sprintGps';
@@ -232,7 +232,12 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
         const stillWaiting = () => !signal.aborted && requested === generation &&
           training?.snapshot().phase === 'waiting';
         readPosition(position => { pending=false; if (stillWaiting()) receive(position); },
-          error => { pending=false; if (stillWaiting()) failed(error); }, gpsOptions, signal);
+          error => {
+            pending=false;
+            // A denial applies to the whole attempt, even if the watch
+            // started the run first. failed() rejects retired attempts.
+            if (error?.code === 1 || stillWaiting()) failed(error);
+          }, gpsOptions, signal, failed);
       }, 500);
     } catch {
       if (!signal.aborted) reset(issue);
@@ -242,6 +247,7 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
   if (sessionSignal.aborted) return null;
   // Use the V172 finish artwork without implying a verified race, rank or win.
   // The result is the observed finish fix, never an extrapolated crossing time.
+  const margin=done ? routeGhostGap(state?.elapsedMs,opponent?.ms) : null;
   if (done && state?.elapsedMs != null) return <section className="st-stack rt-run account-training" data-phase="finished">
     <header className="rt-venue">
       <span className="rt-self"><Runner userId={userId} portrait/></span>
@@ -249,7 +255,8 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
     </header>
     <div className="st-result">
       <FinishHero mode="Training" distance={course.meters} label="Ohne Wertung"
-        time={formatRaceClock(state.elapsedMs)} heading="Im Ziel" win={false} compared={false} focus="GPS-Schätzung"/>
+        time={formatRaceClock(state.elapsedMs)} heading="Im Ziel" win={false} compared={false}
+        focus={margin ? margin+'\nGPS-Schätzung' : 'GPS-Schätzung'}/>
     </div>
     <div className="st-box aero-glass rt-finish-summary">
       <div className="rt-finish-course">

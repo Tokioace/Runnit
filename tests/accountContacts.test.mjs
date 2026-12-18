@@ -30,7 +30,7 @@ const hooks=registerHooks({
 })
 const {default:Screen,ContactList}=await import('../src/screens/AccountContacts.tsx')
 const {ChatLog,ReportForm}=await import('../src/screens/AccountChat.tsx')
-const {proposalTimes}=await import('../src/screens/AccountPlans.tsx')
+const {proposalTimes,PlanSlots,watchPlanBoundary}=await import('../src/screens/AccountPlans.tsx')
 hooks.deregister()
 
 const available={id:'private-id',name:'Twilight',version:null,state:'available'}
@@ -137,6 +137,52 @@ test('appointment inputs are distinct future instants, never normalized invalid 
  for(const bad of [[],[''],[values[1],values[1]],['2026-12-14T12:00'],['2027-02-29T12:00'],
   ['2027-01-01T12:00Z'],['2028-01-01T18:00'],[...values,'2027-01-03T12:00']])
   assert.equal(proposalTimes(bad,now),null)
+})
+
+test('60 m invitation retires only the elapsed option and ignores a delayed tap without sending',t=>{
+  const start=Date.UTC(2026,11,17,12)
+  t.mock.timers.enable({apis:['Date','setTimeout'],now:start})
+  const plan={id:'private-plan',host_id:'private-host',revision:'private-revision',
+    distance:60,slot:null,slots:[start+1000,start+60000]}
+  let now=start
+  const calls=[]
+  const props=()=>({plan,now,mine:false,disabled:false,tick:at=>{now=at},request:value=>calls.push(value)})
+  const render=()=>renderToStaticMarkup(h(PlanSlots,props()))
+  const buttons=()=>PlanSlots(props()).flatMap(row=>row.props.children.filter(child=>child?.type==='button'))
+  const first=buttons()[0]
+  assert.equal(render().match(/Zusagen/g)?.length,2)
+  watchPlanBoundary(plan,now,props().tick)
+  t.mock.timers.tick(999)
+  assert.equal(now,start)
+  t.mock.timers.tick(1)
+  assert.equal(now,start+1000)
+  assert.match(render(),/Abgelaufen/)
+  assert.equal(render().match(/Zusagen/g)?.length,1)
+  assert.doesNotMatch(render(),/private-/)
+  // Simulate a delayed redraw by invoking the original button handler.
+  now=start
+  first.props.onClick()
+  assert.equal(now,start+1000)
+  assert.deepEqual(calls,[])
+  buttons()[0].props.onClick()
+  assert.deepEqual(calls,[{action:'accept',plan,slot:start+60000}])
+  assert.equal(calls[0].plan,plan)
+})
+
+test('a confirmed slot keeps its strict check-in window and cleanup stops deferred redraws',t=>{
+  const start=Date.UTC(2026,11,17,12)
+  t.mock.timers.enable({apis:['Date','setTimeout'],now:start})
+  const plan={distance:60,slot:start+3600000,slots:[start+10,start+3600000]}
+  const ticks=[]
+  const stop=watchPlanBoundary(plan,start,at=>ticks.push(at))
+  t.mock.timers.tick(1)
+  assert.deepEqual(ticks,[start+1])
+  stop()
+  t.mock.timers.tick(7199998)
+  const cancel=watchPlanBoundary(plan,Date.now(),at=>ticks.push(at))
+  cancel()
+  t.mock.timers.tick(1)
+  assert.deepEqual(ticks,[start+1])
 })
 
 test('an inbox counter belongs to exactly one accepted contact revision and never reveals IDs',()=>{

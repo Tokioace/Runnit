@@ -17,7 +17,7 @@ export type RouteTrainingState = Readonly<{
 }>;
 const stops = {
   cancelled:'Training abgebrochen.',
-  permission:'Kein Zugriff auf den Standort.',
+  permission:'Kein Zugriff auf den Standort. Erlaube GPS in den Einstellungen oder nutze die Rennvorschau.',
   background:'Training im Hintergrund unterbrochen.',
   session:'Sitzung beendet.',
   gps:'GPS-Signal verloren.',
