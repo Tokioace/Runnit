@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 18. Dezember 2026 · V435 · Manuelle Wiederaufnahme nach App- und Netzwechsel · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 18. Dezember 2026 · V436 · Getrennte Prüfung von Revanche und Vergleich · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V435
+## Aktueller Prüfstand V436
+
+Im [Browserlauf V435](https://github.com/Tokioace/Runnit/actions/runs/50253934967/job/154995717936) blieb die Gegenspur nach dem Netzwechsel bis zur manuellen Prüfung ausgeblendet. Die spätere Kontrolle der Revanche erwartete noch zwei authentifizierte Kontaktabfragen für beide Konten. Das zusätzliche Trennen und Verbinden des Gastgebers führte dort zu einer dritten Abfrage. [V436](street-qa.md#v436) prüft beide Abläufe getrennt. Die App bleibt unverändert.
+
+V435 bestand lokal 2.708 Tests in 420 Dateien, 71 iOS-Projektprüfungen, zehn API-Tests im Prozess, TypeScript und beide Builds. Auf GitHub bestanden fünf der sechs Prüfungen. iOS 1.1 (1215) wurde vorbereitet. Kein Upload.
+
+## Prüfstand V435
 
 Alle sechs Prüfungen von V434 bestanden. Im [60-m-Browsertest](https://github.com/Tokioace/Runnit/actions/runs/50250561730/job/154984639932) blieb die eigene Spur beim Ausfall bei 0,720 s und 0,8 m stehen. Nach dem Antippen erschien die Gegenspur bei derselben Zeit und 1,7 m. iOS 1.1 (1214) wurde vorbereitet. Es erfolgte kein Upload.
 

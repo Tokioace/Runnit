@@ -1288,6 +1288,9 @@ function sharedDuelReplay(duel,results,output){
     suspended.delete(host)
     await page.context().setOffline(false)
     await notice.waitFor()
+    // The rematch contact check resumes independently. It must not
+    // reauthorize the comparison or keep the rematch button hidden.
+    await page.locator('.st-result').getByRole('button',{name:/Revanche/i}).waitFor()
     await localOnly(host)
     assert.ok(await button(page,'Freigabe widerrufen').isVisible())
     await review(page,'duel-inline-reconnected')
@@ -1297,6 +1300,7 @@ function sharedDuelReplay(duel,results,output){
     await page.locator(pair).waitFor({timeout:15000})
     assert.ok(!awaitingRetry&&taken.has(host)&&!resuming.has(host))
     await assertPairKits(page.locator(pair),host,192)
+    await review(page,'duel-inline-reconnected-approved')
   }
   async function interruptPlayback(page,playhead){
     // Leave enough time for a real status poll while both lanes are moving.
@@ -2261,7 +2265,9 @@ async function exerciseDuels(browser,root,output) {
             assert.equal(diagnostic.targetMeters,distance)
             assert.equal(Math.round(diagnostic.durationSeconds*1000),mine)
             assert.doesNotMatch(report.bytes.toString('utf8'),/AeroPilot|NeonRush|latitude|longitude|user_id/i)
-            assert.deepEqual(reads,shared?['auth','contacts','auth','contacts']:['auth','contacts'])
+            // The host reconnects once more after the failed status poll.
+            const contactChecks=shared?(actor===host?3:2):1
+            assert.deepEqual(reads,Array.from({length:contactChecks},()=>['auth','contacts']).flat())
             assert.equal(await result.getByRole('button',{name:/Revanche/i}).count(),accepted?1:0)
             assert.equal(await result.getByRole('button',{name:/Zur Karte/i}).count(),accepted?0:1)
             if(accepted){
