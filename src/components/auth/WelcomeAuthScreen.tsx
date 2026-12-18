@@ -15,7 +15,7 @@ import '../../styles/accountLogin.css';
 import { createMeasurementLifetime } from '../../lib/measurementLifetime';
 
 type Props = Pick<UseSupabaseUserReturn,
-  'signInWithProvider' | 'sendMagicLink' | 'verifyEmailOtp' | 'signIn' | 'signUp' | 'loadError'
+  'signInWithProvider' | 'sendMagicLink' | 'verifyEmailOtp' | 'signIn' | 'signUp' | 'loadError' | 'retrySession'
 > & { onContinueAsGuest: () => void; returnPath?: string; initialMode?: 'signin' | 'signup' };
 
 type EmailMode = 'hidden' | 'magic-link' | 'password';
@@ -57,7 +57,7 @@ function authErrorMessage(error: unknown): string {
   return 'Anmeldung konnte nicht gestartet werden. Bitte versuche es erneut oder nutze E-Mail.';
 }
 
-export default function WelcomeAuthScreen({ signInWithProvider, sendMagicLink, verifyEmailOtp, signIn, signUp, loadError, onContinueAsGuest, returnPath, initialMode = 'signin' }: Props) {
+export default function WelcomeAuthScreen({ signInWithProvider, sendMagicLink, verifyEmailOtp, signIn, signUp, loadError, retrySession, onContinueAsGuest, returnPath, initialMode = 'signin' }: Props) {
   const nativeAuth = isNativeAuthRuntime();
   const [emailMode, setEmailMode] = useState<EmailMode>('password');
   const [email, setEmail] = useState('');
@@ -155,7 +155,8 @@ export default function WelcomeAuthScreen({ signInWithProvider, sendMagicLink, v
             {initialMode === 'signup' ? 'REGISTRIEREN.' : 'ANMELDEN.'}
           </h1>
           {emailMode === 'password' ? (
-            <AccountAuthPanel signIn={signIn} signUp={signUp} initialMode={initialMode} hideModeSwitch />
+            <AccountAuthPanel signIn={signIn} signUp={signUp} initialMode={initialMode} hideModeSwitch
+              retrySession={loadError && initialMode === 'signin' && !pending ? retrySession : undefined} />
           ) : emailMode === 'hidden' ? (
             <div className="auth-options">
               <h2 className="text-lg font-extrabold">Mit einem Anbieter fortfahren</h2>
@@ -231,7 +232,7 @@ export default function WelcomeAuthScreen({ signInWithProvider, sendMagicLink, v
             </section>
           )}
 
-          {loadError && <p role="status">Der bisherige Kontostatus konnte nicht geladen werden. Versuche deine Anmeldung erneut.</p>}
+          {loadError && (emailMode !== 'password' || initialMode !== 'signin') && <p role="status">Der bisherige Kontostatus konnte nicht geladen werden. Versuche deine Anmeldung erneut.</p>}
           {error && <p role="alert">{error}</p>}
           {notice && <p role="status">{notice}</p>}
           <Link to={{pathname:initialMode === 'signin' ? '/register' : '/login',

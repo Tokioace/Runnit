@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 18. Dezember 2026 · V459 · Gespeicherte Anmeldung beim Start · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 18. Dezember 2026 · V460 · Rückkehr ins Profil bei unterbrochener Anmeldung · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V459
+## Aktueller Prüfstand V460
+
+[V460](street-qa.md#v460) hält bei einer gestörten Sitzung die Rückkehr zum Profil offen. Auch vom Anmeldeformular aus kann die App die gespeicherte Sitzung erneut lesen. Die lokale Browserprobe umfasst Fehlversuch, Korrektur des Testeintrags und Rückkehr im selben Dokument. Die persönliche Vorschau bleibt V454.
+
+Für V459 (`bf5125db`) bestanden alle sechs GitHub-Prüfungen einschließlich [Chromium und 951](https://github.com/Tokioace/Runnit/actions/runs/50371946567). Das [SQL-Paket](https://github.com/Tokioace/Runnit/actions/runs/50371946433) stimmt mit dem Quellstand überein. Der Eingabebeleg für [1.1 (1230)](https://github.com/Tokioace/Runnit/actions/runs/50371946483) ist geprüft. Simulator, Signierung und Upload wurden übersprungen.
+
+## Prüfstand V459
 
 [V459](street-qa.md#v459) verhindert, dass ein gespeichertes Profil mit abweichender Konto-ID beim ersten Öffnen erscheint. Die ursprüngliche Sitzung lässt sich nach einer Korrektur ohne erneute Passworteingabe laden. Die persönliche Vorschau bleibt auf V454. Der Browser speichert Anmeldungen getrennt nach Webadresse.
 

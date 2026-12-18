@@ -29,12 +29,14 @@ test('the public intro follows the same restored session boundary as the existin
   assert.doesNotMatch(source.slice(launch,source.indexOf('if (auth.user && accountPage)')),/enterGuestMode|signIn|forgetWebRegistration|setItem/)
 })
 
-test('only a failed clean root offers a session retry after callback and pending registration checks',()=>{
+test('only the clean root or profile offers a session retry after callback and pending registration checks',()=>{
   const source=readFileSync(new URL('../src/App.tsx',import.meta.url),'utf8')
   const start=source.indexOf('if (auth.loadError && !auth.user')
   assert.ok(start>source.indexOf('hasPendingWebRegistration()'))
   const retry=source.slice(start,source.indexOf('const accountPage =',start))
-  assert.match(retry,/location.pathname === '\/' && !location.search && !location.hash/)
+  assert.ok(retry.includes("!location.search && !location.hash &&"))
+  assert.ok(retry.includes("(location.pathname === '/' || location.pathname === '/profile')"))
+  assert.ok(retry.includes("location.pathname === '/profile' ? '/login?next=%2Fprofile' : '/login'"))
   assert.match(retry,/role="alert"/)
   assert.match(retry,/onClick=\{auth.retrySession\}/)
   assert.doesNotMatch(retry,/enterGuestMode/)

@@ -6,7 +6,7 @@ import { hasPendingWebRegistration, rememberWebRegistration, forgetWebRegistrati
 import { getAccountDisplayNameError } from '../../lib/accountProfile';
 import { createMeasurementLifetime } from '../../lib/measurementLifetime';
 
-type Props = Pick<UseSupabaseUserReturn, 'signIn' | 'signUp'> & { initialMode?: Mode; hideModeSwitch?: boolean };
+type Props = Pick<UseSupabaseUserReturn, 'signIn' | 'signUp'> & { initialMode?: Mode; hideModeSwitch?: boolean; retrySession?: () => void };
 type Mode = 'signin' | 'signup';
 
 function PasswordInput({type, ...props}: InputHTMLAttributes<HTMLInputElement>) {
@@ -47,7 +47,7 @@ function publicAuthError(error: unknown): string {
   return 'Die Anmeldung konnte nicht abgeschlossen werden. Bitte prüfe die Angaben und versuche es erneut.';
 }
 
-export default function AccountAuthPanel({ signIn, signUp, initialMode = 'signin', hideModeSwitch = false }: Props) {
+export default function AccountAuthPanel({ signIn, signUp, initialMode = 'signin', hideModeSwitch = false, retrySession }: Props) {
   const [mode, setMode] = useState<Mode>(initialMode);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -176,6 +176,10 @@ export default function AccountAuthPanel({ signIn, signUp, initialMode = 'signin
           {!pending && <ChevronRight size={18} aria-hidden="true" />}
         </button>
       </form>}
+      {retrySession && mode === 'signin' && !pending && !email && !password && <div className="auth-restore">
+        <p role="status">Deine Sitzung konnte nicht geladen werden.</p>
+        <button type="button" className="aero-button" onClick={retrySession}>Sitzung erneut prüfen</button>
+      </div>}
       {!hideModeSwitch && <p className="mt-5 flex items-start gap-2 text-xs leading-6 text-white/50">
         <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" aria-hidden="true" />
         E-Mail und Passwort werden für die Anmeldung an Supabase Auth gesendet, nicht in der App-Ansicht angezeigt.

@@ -131,14 +131,25 @@ async function checkMismatchedOwner(page) {
     assert.deepEqual(reads,[])
     assert.deepEqual(calls,['password'])
   }
+  const restore=page.getByRole('button',{name:'Sitzung erneut prüfen',exact:true})
   const login = async()=>{
     await page.locator('#account-password').waitFor()
-    await page.getByRole('status').filter({hasText:'Kontostatus'}).waitFor()
+    await page.getByRole('status').filter({hasText:'Deine Sitzung'}).waitFor()
+    await restore.waitFor()
     await checkHidden()
   }
   await page.goto(origin+'/login?next=/profile')
   await login()
   if(output)await page.screenshot({path:join(output,'mismatch-login.png'),animations:'disabled'})
+  for(const field of ['#account-email','#account-password']){
+    await page.locator(field).fill('example')
+    await restore.waitFor({state:'hidden'})
+    await page.locator(field).fill('')
+    await restore.waitFor()
+  }
+  await page.getByText('Jetzt registrieren',{exact:true}).click()
+  await page.waitForURL(url=>url.pathname==='/register')
+  assert.equal(await restore.count(),0)
   await page.goto(origin)
   const retry=page.getByRole('button',{name:'Erneut versuchen',exact:true})
   const signIn=page.getByRole('link',{name:'Zur Anmeldung',exact:true})
@@ -159,6 +170,46 @@ async function checkMismatchedOwner(page) {
   await signIn.click()
   await page.waitForURL(origin+'/login')
   await login()
+  await page.goto(origin+'/profile')
+  await retry.waitFor()
+  assert.equal(await page.locator('[data-profile]').count(),0)
+  if(output)await page.screenshot({path:join(output,'mismatch-profile.png'),animations:'disabled'})
+  await signIn.click()
+  await page.waitForURL(origin+'/login?next=%2Fprofile')
+  await login()
+  const failedRetry=await restore.elementHandle()
+  await restore.click()
+  await page.waitForFunction(button=>!button.isConnected,failedRetry)
+  await login()
+  assert.equal(page.url(),origin+'/login?next=%2Fprofile')
+  for(const [width,height] of [[320,568],[440,956],[390,844]]){
+    await page.setViewportSize({width,height})
+    await restore.scrollIntoViewIfNeeded()
+    assert.ok(await restore.evaluate(el=>{
+      const r=el.getBoundingClientRect()
+      return r.height>=44 && r.x>=0 && r.right<=innerWidth && el.scrollWidth<=el.clientWidth+1 &&
+        el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+    }),'Session retry unreachable at '+width)
+    if(output)await page.screenshot({path:join(output,'restore-login-'+width+'.png'),animations:'disabled'})
+  }
+  await checkHidden()
+  page.off('request',observe)
+  await page.evaluate(([k,value])=>{
+    window.sameLoginPage=true
+    localStorage.setItem(k,value)
+  },[key,original])
+  await restore.click()
+  await page.waitForURL(origin+'/profile')
+  const heading=page.locator('[data-profile="member"] h1')
+  await heading.waitFor()
+  assert.equal(await heading.textContent(),user.user_metadata.display_name)
+  assert.equal(await page.getByText('OtherPilot',{exact:true}).count(),0)
+  assert.ok(await page.evaluate(()=>window.sameLoginPage===true))
+  assert.deepEqual(calls,['password'])
+  // Repeat at the clean root to retain the separate cold-launch check.
+  await page.evaluate(([k,value])=>localStorage.setItem(k,value),[key,mismatch])
+  await page.goto('about:blank')
+  page.on('request',observe)
   await page.goto(origin)
   await retry.waitFor()
   await checkHidden()
@@ -187,6 +238,9 @@ async function visit(profile,step) {
     if (step === 'signed-out') {
       await page.locator('#account-email').waitFor()
       assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),null)
+      await page.goto(origin+'/profile')
+      await page.locator('[data-profile="guest"]').waitFor()
+      assert.equal(await page.locator('#session-retry-title').count(),0)
       return
     }
     if (step === 'login') {
