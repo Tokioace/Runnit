@@ -35,6 +35,11 @@ export function confirmedAppointment(distance:SprintDistance,slot:number,now:num
   return {active,label:active?'Zum Check-in':'Privat vereinbart'};
 }
 
+export function invitationLabel(distance:SprintDistance,incoming:boolean,options:number) {
+  if(incoming && legacySprint60(distance))return 'Termin ansehen';
+  return options>1?options+' Vorschläge':incoming?'Zeit wählen':'Antwort offen';
+}
+
 export function CalendarActions({failed,loading,refresh}:{failed:boolean;loading:boolean;refresh:()=>void}) {
   const label=failed?'Erneut laden':'Aktualisieren';
   // Keep the tap targets in the same columns across success and failure.
@@ -121,7 +126,7 @@ function Directory({userId,session,open}:Props & {open:(peer:RivalContact)=>void
     const group=plan.slot!==null?0:plan.host_id===userId?2:1;
     const options=plan.slots.filter(t=>t>now).length;
     const {active,label}=plan.slot!==null ? confirmedAppointment(plan.distance,plan.slot,now) :
-      {active:false,label:options>1?options+' Vorschläge':group===1?'Zeit wählen':'Antwort offen'};
+      {active:false,label:invitationLabel(plan.distance,group===1,options)};
     return [{entry,time,group,active,label}];
   }).sort((a,b)=>a.time-b.time);
   return <AccountSocial tab="calendar">

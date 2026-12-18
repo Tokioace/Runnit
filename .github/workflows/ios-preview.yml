@@ -93,6 +93,9 @@ jobs:
     name: Generate and validate actual native iOS project
     runs-on: ubuntu-latest
     timeout-minutes: 12
+    outputs:
+      project_artifact_id: ${{ steps.project_upload.outputs.artifact-id }}
+      project_sha256: ${{ steps.project_bundle.outputs.sha256 }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
@@ -161,6 +164,7 @@ jobs:
           RUNNIT_NATIVE_TEST_PUBLISHABLE_KEY: ${{ secrets.RUNNIT_NATIVE_TEST_PUBLISHABLE_KEY }}
         run: node scripts/build-native-preview-web.mjs
       - name: Prepare clean native shell without modifying root dependencies
+        id: project_bundle
         run: |
           mkdir -p "$RUNNER_TEMP/runnit-ios-preview/www"
           cp native/ios-preview/package.json native/ios-preview/package-lock.json native/ios-preview/capacitor.config.json native/ios-preview/PrivacyInfo.xcprivacy native/ios-preview/Runnit-AppIcon.png "$RUNNER_TEMP/runnit-ios-preview/"
@@ -181,11 +185,15 @@ jobs:
           python3 verify-ios-project.py --verify
           rm -rf node_modules
           tar -czf "$RUNNER_TEMP/runnit-ios-project.tar.gz" -C "$RUNNER_TEMP/runnit-ios-preview" .
+          # Bind the inner tarball itself, independently of the Actions ZIP.
+          digest="$(shasum -a 256 < "$RUNNER_TEMP/runnit-ios-project.tar.gz")"
+          printf 'sha256=%s\n' "${digest%% *}" >> "$GITHUB_OUTPUT"
       - name: Run pure Swift sprint estimator tests on Linux
         run: |
           swiftc native/ios-preview/RunnitSprintEstimator.swift native/ios-preview/tests/main.swift -o "$RUNNER_TEMP/runnit-sprint-tests"
           "$RUNNER_TEMP/runnit-sprint-tests"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        id: project_upload
         with:
           name: runnit-ios-preview-input
           path: ${{ runner.temp }}/runnit-ios-project.tar.gz
@@ -203,13 +211,28 @@ jobs:
         with:
           node-version: '22'
           package-manager-cache: false
+      - name: Require a single prepared artifact ID
+        env:
+          PROJECT_ARTIFACT_ID: ${{ needs.prepare.outputs.project_artifact_id }}
+        run: |
+          [[ "$PROJECT_ARTIFACT_ID" =~ ^[1-9][0-9]*$ ]]
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
-          name: runnit-ios-preview-input
-          path: ${{ runner.temp }}/runnit-ios-preview
-      - name: Extract checked native project
-        working-directory: ${{ runner.temp }}/runnit-ios-preview
-        run: tar -xzf runnit-ios-project.tar.gz && rm runnit-ios-project.tar.gz
+          artifact-ids: ${{ needs.prepare.outputs.project_artifact_id }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/runnit-ios-input
+      - name: Verify and extract the prepared project
+        working-directory: ${{ runner.temp }}/runnit-ios-input
+        env:
+          PROJECT_SHA256: ${{ needs.prepare.outputs.project_sha256 }}
+        run: |
+          set -euo pipefail
+          archive=runnit-ios-project.tar.gz
+          [[ "$PROJECT_SHA256" =~ ^[a-f0-9]{64}$ && -f "$archive" && ! -L "$archive" ]]
+          printf '%s  %s\n' "$PROJECT_SHA256" "$archive" | shasum -a 256 -c
+          mkdir "$RUNNER_TEMP/runnit-ios-preview"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/runnit-ios-preview"
+          rm "$archive"
       - name: Compile the checked native shell
         working-directory: ${{ runner.temp }}/runnit-ios-preview
         run: bash build-ios-preview.sh --compile-only
@@ -287,13 +310,28 @@ jobs:
         with:
           node-version: '22'
           package-manager-cache: false
+      - name: Require a single prepared artifact ID
+        env:
+          PROJECT_ARTIFACT_ID: ${{ needs.prepare.outputs.project_artifact_id }}
+        run: |
+          [[ "$PROJECT_ARTIFACT_ID" =~ ^[1-9][0-9]*$ ]]
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
-          name: runnit-ios-preview-input
-          path: ${{ runner.temp }}/runnit-ios-preview
-      - name: Extract checked project
-        working-directory: ${{ runner.temp }}/runnit-ios-preview
-        run: tar -xzf runnit-ios-project.tar.gz && rm runnit-ios-project.tar.gz
+          artifact-ids: ${{ needs.prepare.outputs.project_artifact_id }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/runnit-ios-input
+      - name: Verify and extract the prepared project
+        working-directory: ${{ runner.temp }}/runnit-ios-input
+        env:
+          PROJECT_SHA256: ${{ needs.prepare.outputs.project_sha256 }}
+        run: |
+          set -euo pipefail
+          archive=runnit-ios-project.tar.gz
+          [[ "$PROJECT_SHA256" =~ ^[a-f0-9]{64}$ && -f "$archive" && ! -L "$archive" ]]
+          printf '%s  %s\n' "$PROJECT_SHA256" "$archive" | shasum -a 256 -c
+          mkdir "$RUNNER_TEMP/runnit-ios-preview"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/runnit-ios-preview"
+          rm "$archive"
       - name: Install pinned native dependencies and verify inputs
         working-directory: ${{ runner.temp }}/runnit-ios-preview
         run: |

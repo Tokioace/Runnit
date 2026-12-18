@@ -400,7 +400,7 @@ async function inspectRun(page){
   assert.equal(await page.evaluate(()=>window.gpsRequests),0)
 }
 
-// A booked appointment is still readable if the 60 m contract is pending.
+// Booked appointments and incoming requests stay readable while 60 m is pending.
 // Keep these read-only fixtures out of the training and rankings intercept.
 async function inspectCalendar(browser){
   const context=await browser.newContext({viewport:sizes[1],serviceWorkers:'block',timezoneId:'UTC',
@@ -409,14 +409,16 @@ async function inspectCalendar(browser){
   const distances=[50,60,100]
   const contacts=distances.map(m=>({id:crypto.randomUUID(),version:crypto.randomUUID(),name:'Pilot'+m,state:'accepted'}))
   const start=Math.floor(Date.now()/60000)*60000
-  const entries=contacts.map(({id:peer_id,version},i)=>{
+  const booked=contacts.map(({id:peer_id,version},i)=>{
     const slot=start+(15+i*5)*60000
     return {peer_id,version,plan:{id:crypto.randomUUID(),revision:crypto.randomUUID(),host_id:peer_id,
       distance:distances[i],slot,slots:[slot]}}
   })
+  const incoming=booked.with(1,{...booked[1],plan:{...booked[1].plan,revision:crypto.randomUUID(),slot:null}})
+  let entries=booked
   const url=origin+'/rivals?tab=calendar'
-  const tokens=entries.flatMap(({peer_id,version,plan})=>
-    [peer_id,version,plan.id,plan.revision,String(plan.slot),new Date(plan.slot).toISOString().slice(0,16)])
+  const tokens=[...booked,incoming[1]].flatMap(({peer_id,version,plan})=>
+    [peer_id,version,plan.id,plan.revision,String(plan.slots[0]),new Date(plan.slots[0]).toISOString().slice(0,16)])
   const reads=[]
   let confirmed=false
   try{
@@ -469,7 +471,8 @@ async function inspectCalendar(browser){
     page.on('pageerror',err=>errors.push(err.message))
     page.setDefaultTimeout(7500)
     const cards=page.locator('main.account-calendar button.calendar-event')
-    for(const available of [false,true]){
+    for(const [fixture,available] of [[incoming,false],[incoming,true],[booked,false],[booked,true]]){
+      entries=fixture
       confirmed=available
       reads.length=0
       await page.goto(url)
@@ -479,36 +482,39 @@ async function inspectCalendar(browser){
       for(const {plan} of entries){
         const row=cards.filter({hasText:'1v1 · '+plan.distance+' m'})
         const ready=confirmed||plan.distance!==60
-        assert.equal(await row.locator('time').getAttribute('datetime'),new Date(plan.slot).toISOString())
-        assert.equal(await row.getAttribute('data-choice'),ready?'window':'agreed')
-        assert.equal(await row.locator('.soc-grow small').last().textContent(),ready?'Zum Check-in':'Termin ansehen')
+        assert.equal(await row.locator('time').getAttribute('datetime'),new Date(plan.slot??plan.slots[0]).toISOString())
+        assert.equal(await row.getAttribute('data-choice'),plan.slot===null?'open':ready?'window':'agreed')
+        assert.equal(await row.locator('.soc-grow small').last().textContent(),
+          !ready?'Termin ansehen':plan.slot===null?'Zeit wählen':'Zum Check-in')
         assert.ok(await row.isEnabled())
       }
       assert.equal(page.url(),url)
       const sixty=cards.filter({hasText:'1v1 · 60 m'})
-      await capture(page,confirmed?'calendar-live':'calendar-pending',sixty)
+      const proposal=fixture===incoming
+      const suffix=(proposal?'-request':'')+(confirmed?'-live':'-pending')
+      await capture(page,'calendar'+suffix,sixty)
       await sixty.tap()
       const detail=page.locator('main.account-plans')
       await detail.locator('.plan-track strong').filter({hasText:'1v1 · 60 m'}).waitFor()
       assert.equal(page.url(),url+'&plan=1')
       assert.deepEqual(reads.filter(read=>read!=='auth'),['capability','contacts','calendar','detail'])
       const enter=detail.getByRole('button',{name:'Zum Check-in',exact:true})
+      const accept=detail.getByRole('button',{name:'Zusagen',exact:true})
       const status=detail.getByRole('link',{name:'Serverstatus prüfen',exact:true})
-      if(confirmed){
-        assert.ok(await enter.isEnabled())
-        assert.equal(await status.count(),0)
-      }else{
-        assert.equal(await enter.count(),0)
-        assert.equal(await status.getAttribute('href'),'/leaderboard?distance=60')
-      }
-      await capture(page,confirmed?'appointment-live':'appointment-pending',confirmed?enter:status)
+      assert.equal(await enter.count(),!proposal&&confirmed?1:0)
+      assert.equal(await accept.count(),proposal?1:0)
+      if(proposal)assert.equal(await accept.isEnabled(),confirmed)
+      else if(confirmed)assert.ok(await enter.isEnabled())
+      if(confirmed)assert.equal(await status.count(),0)
+      else assert.equal(await status.getAttribute('href'),'/leaderboard?distance=60')
+      await capture(page,'appointment'+suffix,!confirmed?status:proposal?accept:enter)
       assert.ok(await page.evaluate(privateTokens=>{
         const stored=JSON.stringify([localStorage,sessionStorage,history.state])
         return privateTokens.every(token=>!stored.includes(token))
       },tokens),'Calendar data leaked into storage or history')
       assert.equal(await page.evaluate(()=>window.gpsRequests),0)
     }
-    console.log('Calendar · 60 m check-in only after confirmation · 50/100 m unchanged')
+    console.log('Calendar · 60 m acceptance and check-in only after confirmation · 50/100 m unchanged')
   }finally{await context.close()}
 }
 

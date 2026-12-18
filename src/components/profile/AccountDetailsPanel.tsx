@@ -205,7 +205,7 @@ export default function AccountDetailsPanel({ user, updateDisplayName, changePas
       {error && <p role="alert" className="mt-4 rounded-xl border border-rose-300/25 bg-rose-300/10 p-3 text-xs text-rose-200">{error}</p>}
       {confirmLogout ? (
         <div className="mt-6 rounded-2xl border border-amber-300/25 bg-amber-300/[0.07] p-4">
-          <p className="text-xs leading-5 text-amber-100">Wirklich abmelden? Dadurch wird die gespeicherte Anmeldung beendet. Beim nächsten Besuch musst du dich erneut per E-Mail anmelden.</p>
+          <p className="text-xs leading-5 text-amber-100">Überall abmelden? Du musst dich auf allen Geräten neu anmelden. Streckenentwürfe, Zeiten und Ghosts, die nur für diese Sitzung gelten, gehen verloren.</p>
           <div className="mt-3 grid grid-cols-2 gap-2">
             <button type="button" disabled={busy} onClick={() => setConfirmLogout(false)}
               className="min-h-12 rounded-xl border border-white/20 bg-white/10 px-3 text-sm font-bold text-white">Angemeldet bleiben</button>

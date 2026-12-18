@@ -34,7 +34,7 @@ const hooks = registerHooks({
   },
 });
 const {default:Screen} = await import('../src/screens/AccountRivals.tsx');
-const {CalendarActions,confirmedAppointment} = await import('../src/screens/AccountCalendar.tsx');
+const {CalendarActions,confirmedAppointment,invitationLabel} = await import('../src/screens/AccountCalendar.tsx');
 const {set} = await import(historyURL);
 hooks.deregister();
 
@@ -118,6 +118,18 @@ test('the calendar only advertises check-in for an admitted sprint inside the ac
   globalThis.__RUNNIT_LEGACY_951__=false;
   for(const offset of [-hour+1,0,hour-1])assert.deepEqual(confirmedAppointment(60,slot,slot+offset),ready);
   for(const offset of [-hour-1,-hour,hour])assert.deepEqual(confirmedAppointment(60,slot,slot+offset),later);
+});
+
+test('incoming 60 m proposals stay readable without offering an unavailable choice',t=>{
+  t.after(()=>{delete globalThis.__RUNNIT_LEGACY_951__});
+  globalThis.__RUNNIT_LEGACY_951__=true;
+  for(const count of [1,2,4])assert.equal(invitationLabel(60,true,count),'Termin ansehen');
+  for(const distance of [50,100])assert.equal(invitationLabel(distance,true,1),'Zeit wählen');
+  assert.equal(invitationLabel(60,false,1),'Antwort offen');
+  assert.equal(invitationLabel(60,false,2),'2 Vorschläge');
+  globalThis.__RUNNIT_LEGACY_951__=false;
+  assert.equal(invitationLabel(60,true,1),'Zeit wählen');
+  assert.equal(invitationLabel(60,true,4),'4 Vorschläge');
 });
 
 test('calendar errors prioritize a labelled retry over planning without automatic requests',()=>{

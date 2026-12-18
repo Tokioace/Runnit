@@ -439,6 +439,22 @@
 }
 .st-club[data-profile=member] .st-session p {grid-row:3}
 .st-club[data-profile=member] .st-session button {grid-area:1/2}
+.st-signout {
+  width:min(370px,calc(100% - 24px));max-height:calc(100dvh - 24px);margin:auto;
+  padding:21px 14px 15px;border-radius:26px 15px;border:1px solid #9deaff;
+  color:white;text-align:center;overscroll-behavior:contain;
+  background:radial-gradient(ellipse at 68% -45%,#42d7ff,transparent 58%),linear-gradient(165deg,#06558f,#042652 55%,#001631);
+  box-shadow:var(--aero-rim),0 15px 44px #000c27c9;
+}
+.st-signout::backdrop {background:#000f29c9}
+body:has(.st-signout[open]) {overflow:hidden}
+.st-signout h2 {font:italic 870 1.4rem/1.1 var(--aero-font);text-shadow:0 2px 3px #00214e}
+.st-signout p {margin:11px auto 0;max-width:34ch;font-size:.95rem;line-height:1.35;color:#e3f6ff;text-wrap:pretty}
+.st-session p[role=alert] {color:#ffd799}
+.st-signout>div {display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.st-signout button {min-height:48px;padding:7px 10px;font-size:.94rem;flex:1 0 7rem}
+.st-signout .aero-cta {flex:1.7 0 11rem}
+.st-signout button:focus-visible {outline:2px solid white;outline-offset:2px}
 @media (orientation:portrait) {
   .st-club[data-profile] .st-stack {
     min-height:calc(100dvh - max(10px,env(safe-area-inset-top,0px)) - var(--aero-bottom));

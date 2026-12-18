@@ -2,7 +2,7 @@
 // Real browser restarts on one disposable profile. No native storage overrides,
 // storageState injection, live accounts, network fallback or screenshots.
 import assert from 'node:assert/strict'
-import { mkdtemp, rm, stat } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, stat } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
@@ -10,6 +10,8 @@ import { join, resolve, sep } from 'node:path'
 const { chromium } = createRequire(import.meta.url)(process.env.STREET_QA_PLAYWRIGHT || 'playwright')
 assert.ok(process.argv[2], 'Expected offline preview dist')
 const root = resolve(process.argv[2])
+const output = process.argv[3]
+if(output)await mkdir(output,{recursive:true})
 const origin = 'https://runner.invalid'
 const backend = 'https://runnit-preview.invalid'
 const key = 'sb-runnit-preview-auth-token'
@@ -20,6 +22,7 @@ const user = {
 const claims = {sub:user.id, session_id:'20000000-0000-4000-8000-000000000001'}
 const calls = []
 const blocked = new Set()
+const logoutReply = Promise.withResolvers()
 
 async function intercept(route) {
   const request = route.request()
@@ -50,7 +53,9 @@ async function intercept(route) {
     }})
   }
   if (path === '/auth/v1/logout' && request.method() === 'POST') {
+    if (url.searchParams.get('scope') !== 'global') blocked.add('Confirmation and logout scope differ')
     calls.push('logout')
+    await logoutReply.promise
     return route.fulfill({status:204})
   }
   if (path === '/auth/v1/user' && request.method() === 'GET') return route.fulfill({json:user})
@@ -59,6 +64,44 @@ async function intercept(route) {
   if (path.startsWith('/rest/v1/') && request.method() === 'GET') return route.fulfill({json:[]})
   blocked.add('Unexpected operation')
   return route.abort()
+}
+
+async function inspectConfirmation(page,logout) {
+  const dialog = page.getByRole('dialog',{name:'Überall abmelden?'})
+  const stay = dialog.getByRole('button',{name:'Angemeldet bleiben',exact:true})
+  const confirm = dialog.getByRole('button',{name:'Abmelden',exact:true})
+  for (const [width,height] of [[320,568],[440,956],[390,844]]) {
+    await page.setViewportSize({width,height})
+    await logout.scrollIntoViewIfNeeded()
+    await page.evaluate(()=>document.fonts.ready.then(()=>true))
+    if (output) await page.screenshot({path:join(output,'profile-'+width+'.png')})
+    await logout.click()
+    await dialog.waitFor()
+    assert.ok(await stay.evaluate(el=>document.activeElement===el),'Default action must preserve the login')
+    for (const action of [stay,confirm]) {
+      assert.ok(await action.evaluate(el=>{
+        const r = el.getBoundingClientRect()
+        return r.height>=46 && r.top>=0 && r.bottom<=innerHeight && r.x>=0 && r.right<=innerWidth &&
+          el.scrollWidth<=el.clientWidth+1 && el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+      }),'Unreachable profile action at '+width)
+    }
+    if (output) await page.screenshot({path:join(output,'confirm-'+width+'.png')})
+    if (width===440) await page.keyboard.press('Escape')
+    else await stay.click()
+    await dialog.waitFor({state:'hidden'})
+    assert.ok(await logout.evaluate(el=>document.activeElement===el))
+    assert.equal(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).user.id,key),user.id)
+    assert.deepEqual(calls,['password','refresh'])
+  }
+  await logout.click()
+  try {
+    await confirm.click()
+    await dialog.waitFor({state:'hidden'})
+    const pending = page.getByRole('button',{name:'Melde ab …',exact:true})
+    await pending.waitFor()
+    assert.ok(await pending.isDisabled())
+    assert.ok(await page.getByRole('link',{name:'Konto & Datenschutz'}).isVisible())
+  } finally { logoutReply.resolve() }
 }
 
 async function visit(profile,step) {
@@ -99,7 +142,7 @@ async function visit(profile,step) {
       },key)
     }
     if (step === 'refresh') {
-      await logout.click()
+      await inspectConfirmation(page,logout)
       await page.waitForFunction(k=>localStorage.getItem(k)===null,key)
     }
   } finally { await context.close() }

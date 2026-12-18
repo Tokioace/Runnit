@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 18. Dezember 2026 · V456 · Sitzungen, Rennpausen und Terminfreigabe · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 18. Dezember 2026 · V457 · Abmeldung, Einladungen und iOS-Paketprüfung · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V456
+## Aktueller Prüfstand V457
+
+[V457](street-qa.md#v457) ergänzt die Bestätigung vor der globalen Abmeldung und prüft bei eingehenden 60-m-Anfragen die Verfügbarkeit, bevor der Kalender eine Zeitwahl anbietet. Die persönliche Webvorschau bleibt auf V454. Der [iOS-Workflow](ios-native-preview.md#phase-6--signed-testflight-candidate-evidence-open) vergleicht vor dem Entpacken die vom Vorbereitungsauftrag übergebene Prüfsumme.
+
+V456 (`77bf3b86`) hat das [iOS-Projekt 1.1 (1227)](https://github.com/Tokioace/Runnit/actions/runs/50361031844) vorbereitet. Der Eingabebeleg wurde geprüft, Simulator und signierter Export übersprungen. Das [SQL-Probenpaket](https://github.com/Tokioace/Runnit/actions/runs/50361031815) stimmt mit dem Quellstand überein. Keine Änderung der vorhandenen Datenbank.
+
+## Prüfstand V456
 
 [V456](street-qa.md#v456) hält das laufende Replay beim Teilen an und entfernt die Karte der Bahnsuche vor der Rückkehr aus dem Seitencache. Die persönliche geschützte Vercel-Vorschau bleibt auf V454 (`ba75557c`) mit regulärer Anmeldung. Alle sechs GitHub-Prüfungen dieses Commits waren erfolgreich, darunter der [Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/50341395416). Eine Anmeldung auf dem iPhone und das Verhalten von Safari sind weiter offen.
 
