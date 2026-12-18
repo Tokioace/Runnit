@@ -30,7 +30,7 @@ function next(run:HistoryRun){
 
 // Only the confirmed measurements survive a historical read. No derived
 // trace, simulated opponent, inferred peak speed or new result submission.
-function HistoricalFinish({run,gap,userId}:{run:HistoryRun;gap:number;userId:string}){
+function HistoricalFinish({run,gap}:{run:HistoryRun;gap:number}){
   const {opponentMs,ms,distance,outcome}=run;
   const finishTime=(value:number)=>comparisonTime(value,gap);
   const difference=opponentMs===null?0:Math.abs(ms-opponentMs);
@@ -38,7 +38,7 @@ function HistoricalFinish({run,gap,userId}:{run:HistoryRun;gap:number;userId:str
   const heading=winner?'Sieg':outcome==='lost'?'Niederlage':outcome==='tie'?'Gleichstand':'Deine Zeit';
   const focus=difference?boardMargin(difference)+(winner?' voraus':' zurück'):'';
   return <section className="st-result">
-    <FinishHero owner={archived(run)?undefined:userId} mode={mode(run)} distance={distance} label={archived(run)?'Archiv':'Gespeichert'}
+    <FinishHero mode={mode(run)} distance={distance} label={archived(run)?'Archiv':'Gespeichert'}
       heading={heading} time={finishTime(ms)} compared={opponentMs!==null} win={winner} focus={focus}/>
     <div className="st-classification">
       {opponentMs!==null&&<FinishPair ms={ms} opponentMs={opponentMs} finishTime={finishTime}
@@ -157,7 +157,7 @@ function PersonalRuns({userId,session}:Props){
       {selection===undefined&&query.get('history')==='1'&&state?.historyTicket===null&&
         <p role="status">Direktauswahl nicht verfügbar.{visible.length>0?' Wähle einen Lauf aus der Liste.':''}</p>}
       {key&&!selected&&<p role="status">Der Lauf ist nicht mehr in der aktuellen Liste.</p>}
-      {selected&&<HistoricalFinish userId={userId} key={rowKey(selected)} run={selected} gap={gap(selected)}/>}
+      {selected&&<HistoricalFinish key={rowKey(selected)} run={selected} gap={gap(selected)}/>}
       {runs.length>0&&<div className="aero-glass st-filters" role="group" aria-label="Läufe anzeigen">
         {options.map(label=><button key={label} aria-pressed={choice===label} onClick={()=>filter(label)}>{label}</button>)}
       </div>}

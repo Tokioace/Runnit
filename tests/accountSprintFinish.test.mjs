@@ -7,15 +7,14 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import ts from 'typescript'
 import {StaticRouter} from 'react-router-dom'
 import {ghostFinishMotion} from '../src/lib/ghostRunSummary.ts'
-import {teamLook,writePref} from '../src/street/motion/settings.ts'
 
-// Render the V172 finish with the real time, card and comparison components. Reject
+// Render the static finish with the real time, card and comparison components. Reject
 // unexpected dependencies on either application transport during import.
 const root=new URL('../src/',import.meta.url)
 const hooks=registerHooks({
   resolve(specifier,context,next){
     if(context.parentURL?.startsWith(root.href)&&specifier.startsWith('.')&&!/\.(css|tsx?)$/.test(specifier))
-      specifier+=/\/(FinishBoard|ResultCard|Celebration|Runner|RaceCrest)$/.test(specifier)?'.tsx':'.ts'
+      specifier+=/\/(FinishBoard|ResultCard|Celebration)$/.test(specifier)?'.tsx':'.ts'
     return next(specifier,context)
   },
   load(url,context,next){
@@ -45,59 +44,34 @@ const render=(props,Component=Finish)=>{
     else delete globalThis.matchMedia
   }
 }
-test('Solo, Ghost and duel keep the exact local portrait inside the decorative header and out of the share controls',t=>{
+test('Solo, Ghost and 1v1 use static result art without reading or rendering a profile',t=>{
   const previous=Object.getOwnPropertyDescriptor(globalThis,'localStorage')
-  const store=new Map()
+  const reads=[]
   Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
-    getItem:key=>store.get(key)??null,setItem:(key,value)=>store.set(key,value),
+    getItem(key){reads.push(key);return null},
   }})
   t.after(()=>{
     if(previous)Object.defineProperty(globalThis,'localStorage',previous)
     else delete globalThis.localStorage
   })
-  const save=(id,field,data)=>assert.ok(writePref(id,field,JSON.stringify(data)))
-  const portrait='data:image/webp;base64,bWluZQ=='
-  const other='data:image/png;base64,b3RoZXI='
-  const screens=[[Finish,{mode:'solo'}],[Finish,{mode:'ghost',ghostMs:7900}],
-    [Duel,{opponent:'Rival',opponentMs:8100}]]
-  function check(expected){
-    for(const [Component,props] of screens){
-      const html=render(props,Component)
-      const header=html.match(/<header\b[^>]*>(.*?)<\/header>/s)?.[1]
-      const slot=header?.match(/<div class="st-finish-portrait" aria-hidden="true">(.*?)<\/div>/s)?.[1]
-      assert.ok(slot!==undefined)
-      if(expected){
-        assert.match(slot,/data-view="portrait"/)
-        assert.ok(slot.includes('<image href="'+expected+'"'))
-      }else assert.equal(slot,'')
-      assert.ok(html.includes('Karte teilen'))
-      assert.ok(!html.includes(other))
-      assert.ok(!html.replace(slot,'').includes(portrait))
-      assert.doesNotMatch(html,/private-owner|other-owner/)
-    }
+  const css=readFileSync(new URL('../src/street/ui/finish.css',import.meta.url),'utf8')
+  assert.match(css,/\.st-victory\s*\{[^}]*\/street\/finish\.webp/)
+  assert.match(css,/\.st-chase\s*\{[^}]*\/street\/duel\.webp/)
+  function check(component,props,victory){
+    const html=render(props,component)
+    assert.equal(html.match(/<header\b[^>]*class="(st-victory|st-chase)"/)?.[1],victory?'st-victory':'st-chase')
+    assert.doesNotMatch(html,/st-finish-portrait|st-face\b|sr-crest\b|victory-runner|data-view=|<image\b|data:image|private-owner/)
   }
-  for(const [model,name] of [[0,'zak'],[1,'zoe']]){
-    const preset=teamLook(model,false)
-    const custom={...preset,shoes:1}
-    save('other-owner','runner',custom)
-    save('other-owner','runnerArt',{look:custom,portrait:other})
-    save('private-owner','runner',preset)
-    save('private-owner','runnerArt',{look:custom,portrait,rig:'rcb2'})
-    check('/street/athletes/'+name+'-portrait.webp')
-    save('private-owner','runner',custom)
-    check(portrait)
-    save('private-owner','runnerArt',{look:custom,portrait})
-    check('')
-    save('private-owner','runnerArt',{rig:'rcb2',look:{...custom,model:1-model},portrait})
-    check('')
-    save('private-owner','runnerArt',{rig:'rcb2',look:{...custom,shoes:2},portrait})
-    check('')
+  for(const props of [{},{completeTrace:false},{interrupted:true}]){
+    check(Finish,props,true)
+    check(Finish,{...props,mode:'ghost',ghostMs:8100},true)
   }
-  for(const props of [{completeTrace:false},{interrupted:true}]){
-    assert.doesNotMatch(render(props),/st-finish-portrait/)
-    assert.doesNotMatch(render({...props,mode:'ghost',ghostMs:7900}),/st-finish-portrait/)
+  for(const time of [8011,8012,8013]){
+    check(Finish,{mode:'ghost',ghostMs:time},time>8012)
+    check(Duel,{opponent:'Rival',opponentMs:time},time>8012)
   }
-  assert.doesNotMatch(render({distance:75,opponent:'Rival',opponentMs:8100},Duel),/st-finish-portrait/)
+  check(Duel,{distance:75,opponent:'Rival',opponentMs:8100},true)
+  assert.deepEqual(reads.filter(key=>/runner(Art)?"/.test(key)),[])
 })
 test('regular Solo uses Street finish art and links to the same distance without naming a rank or account',()=>{
   for(const distance of [50,60,100]){
@@ -168,9 +142,8 @@ test('regular duel uses the shared podium for win, loss and tie without inventin
       const html=render({distance,ms,opponentMs:10000,opponent:'Rival <name>'},Duel)
       assert.ok(html.includes('id="duel-finish-title">'+title+'</h2>'))
       assert.ok(html.includes('Rival &lt;name&gt;'))
-      assert.equal(html.match(/class="st-face"/g)?.length,2)
-      assert.match(html,/data-view="head"/)
-      assert.match(html,/class="sr-crest /)
+      assert.equal(html.match(/class="st-split"/g)?.length,2)
+      assert.doesNotMatch(html,/st-face\b|data-view="head"|sr-crest\b/)
       assert.ok(html.includes('/dna?distance='+distance+'"'))
       assert.ok(html.includes('Karte teilen')&&html.includes('Zur Karte'))
       assert.doesNotMatch(html,/private-owner|Web-Beta|Demo-Rang|Bestzeit|Training|Revanche/)

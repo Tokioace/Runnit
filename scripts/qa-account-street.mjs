@@ -586,19 +586,25 @@ async function inspectGhostDialog(page,best,ms,stopCounting){
 async function inspectSavedTraining(page,training,seed){
   const {runs}=training
   async function captureResult(mode){
-    const portrait=page.locator('[data-sprint=finished] .st-result header .st-finish-portrait')
-    await portrait.waitFor()
-    // The default character has a local still. The later visor edit
-    // deliberately has none and must not show the previous portrait.
-    if(mode==='solo')await portrait.locator('image[href="/street/athletes/zak-portrait.webp"]').waitFor()
-    else assert.equal(await portrait.locator('svg').count(),0)
+    const result=page.locator('[data-sprint=finished] .st-result')
+    const header=result.locator('header.st-victory')
+    await header.waitFor()
+    assert.ok(await header.evaluate(async el=>{
+      const photo=new Image()
+      photo.src='/street/finish.webp'
+      await photo.decode()
+      return getComputedStyle(el,'::before').backgroundImage.includes(photo.src)
+    }))
+    // Solo and a faster Ghost run share the static photo across outfit changes.
+    assert.equal(await result.locator('.st-finish-portrait, :is(header,.st-race-pair) :is(.st-face,.sr-crest,[data-view],img,image,canvas:not(.sr-confetti))').count(),0)
     const viewport=page.viewportSize()
     try{
       for(const [width,height] of [[320,568],[390,844]]){
         await page.setViewportSize({width,height})
-        await portrait.evaluate(el=>el.scrollIntoView({block:'start',behavior:'instant'}))
+        await header.evaluate(el=>el.scrollIntoView({block:'start',behavior:'instant'}))
         await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
-        await captureGhost(page,mode+'-portrait-'+width)
+        assert.match(await header.evaluate(el=>getComputedStyle(el,'::before').backgroundImage),/\/street\/finish\.webp/)
+        await captureGhost(page,mode+'-finish-'+width)
       }
     }finally{await page.setViewportSize(viewport)}
   }

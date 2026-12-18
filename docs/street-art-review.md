@@ -852,3 +852,11 @@ Das Standardvisier war beim eigenen Lauf eine grüne Fläche. Kreolen verschwand
 [Laufbahn bei 320 × 568](review/v451-bahn.webp). Die drei Werkzeuge belegen eine Reihe mit 44 px Höhe. Beim bisherigen Zeilenumbruch lag „Ausblenden“ allein. Jetzt sind zusätzlich 44 px der Karte zu sehen. Bei 125 Prozent Schriftgröße dürfen die Werkzeuge in mehrere Zeilen fließen.
 
 [Wochenstart und Rivalen](review/v452-woche.webp). Links liegt „Wochenziel anpassen“ teilweise unter der Navigation. Rechts bietet die Woche ohne Läufe den Einstieg über ein Startblockmotiv. Darunter ersetzt „Meine Rennen“ die drei Nullwerte für eine leere Duellbilanz. Die beiden Gesichter bleiben oberhalb des Hinweises frei. Beide Flächen auch bei 390 × 844 geprüft. Bei 320 × 568 beginnt der nächste Statistikabschnitt unterhalb des sichtbaren Bereichs. Er ist durch Scrollen erreichbar.
+
+## V454 · Feste Motive im Ziel
+
+[Siegesfoto und Rennmotiv](review/v454-ziel.webp) in der Sprintvorschau, im regulären Ghost-Training und nach einer Niederlage in City. Die exakten Profilmodelle bleiben in der Wiederholung auf der Bahn. Kein Porträt im Bild, in der Kopfzeile des Ergebnisses oder neben den Zeiten. Kein zusätzliches Modell für Jubel oder Niederlage.
+
+[Querformat bei 568 × 320](review/v454-quer.webp). Oben verdeckten Logo und Ergebnis die Gesichter. Unten haben Zak und Zoe eine eigene linke Spalte. [Streckenvorschau bei 390 × 844](review/v454-strecke.webp). Links endete das Foto vor dem Jubelknopf mit einer harten Kante. Rechts läuft es bis hinter den Knopf aus. In der Sprintvorschau bei 320 × 504 bleibt der Kopf unter der Distanz sichtbar.
+
+[Freigabe und Postfach](review/v454-freigabe.webp). Links wirkte eine unbestätigte Änderung wie eine bestätigte private Einstellung. In der Mitte ist der Ausgang offen und der Rückweg bei 320 × 568 sichtbar. Rechts sind Filter und der direkte Einstieg zum Termin zu sehen.

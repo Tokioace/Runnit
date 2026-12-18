@@ -218,6 +218,35 @@ async function exercise(width,height){
     await bell(4).click()
     await checkList(true)
     assert.ok(!calls.includes('chat:messages') && !acknowledged)
+    // Changing the local view must not fetch a thread, mark messages read,
+    // send a reply to an invitation or persist a contact identifier.
+    const filter=page.getByRole('group',{name:'Postfach filtern'})
+    const choose=label=>filter.getByRole('button',{name:label,exact:true}).click()
+    await filter.scrollIntoViewIfNeeded()
+    assert.ok(await filter.locator('button').evaluateAll(nodes=>nodes.length===4 && nodes.every(el=>{
+      const r=el.getBoundingClientRect()
+      return r.width>=44 && r.height>=44 && el.scrollWidth<=el.clientWidth+1 &&
+        el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+    })), 'Inbox filters not reachable at '+width)
+    await page.screenshot({path:resolve(output,'inbox-filters-'+width+'.png'),animations:'disabled'})
+    const before=calls.slice()
+    await choose('Anfragen')
+    await pending.waitFor()
+    assert.equal(await accepted.count(),0)
+    await pending.getByRole('button',{name:'Annehmen',exact:true}).click()
+    assert.ok(await filter.getByRole('button',{name:'Alle'}).isDisabled())
+    await pending.getByRole('button',{name:'Abbrechen',exact:true}).click()
+    await choose('Termine')
+    await accepted.getByRole('button',{name:'Termin öffnen',exact:true}).waitFor()
+    assert.equal(await pending.count(),0)
+    await choose('Alle')
+    await pending.waitFor()
+    await choose('Ungelesen')
+    assert.equal(await pending.count(),0)
+    assert.equal(await filter.locator('[aria-pressed=true]').textContent(),'Ungelesen')
+    assert.equal(page.url(),origin+contacts)
+    assert.deepEqual(calls,before)
+    assert.ok(!acknowledged)
     stage='chat'
     const seen=page.waitForResponse(response=>response.url()===service+inbox &&
       response.request().postDataJSON()?.p_action==='seen')
@@ -245,6 +274,7 @@ async function exercise(width,height){
     stage='back'
     await thread.locator('a[href="'+contacts+'"]').first().click()
     await checkList(false)
+    assert.equal(await filter.getByRole('button',{name:'Ungelesen'}).count(),0)
     assert.equal(await page.evaluate(tokens=>[localStorage,sessionStorage].some(store=>
       tokens.some(token=>JSON.stringify(store).includes(token))),
       [peer.id,peer.version,peer.name,incoming.id,incoming.version,...messages.flatMap(m=>[m.text,m.client_id])]),false)

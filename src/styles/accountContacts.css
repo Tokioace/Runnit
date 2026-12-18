@@ -12,3 +12,14 @@
 .account-contacts .ar-inbox {display:grid;justify-items:end;gap:4px;flex:none;font-size:.84rem;font-weight:850;font-style:italic}
 .account-contacts .ar-inbox strong {padding:3px 9px;border-radius:12px 5px;background:var(--aero-press);color:#03182e}
 .account-contacts .ar-inbox span {color:var(--aero-lime)}
+
+/* Keep four inbox filters in balanced pairs on narrow screens. */
+.account-contacts .ar-contact-list .soc-tabs {
+  margin:8px 0 12px;
+}
+.account-contacts .ar-contact-list .soc-tabs button {min-width:44px}
+@media (max-width:380px) {
+  .account-contacts .ar-contact-list .soc-tabs:has(> :nth-child(4)) {
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+}

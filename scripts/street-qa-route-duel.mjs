@@ -156,6 +156,9 @@ try{
     }
     await page.getByText(page===a.page?'Sieg!':'Niederlage',{exact:true}).waitFor({timeout:22000})
     if(page===a.page)await page.locator('.st-result[data-podium=win]').waitFor()
+    const venue=page.locator('.rt-run[data-phase=finished] .rt-venue')
+    assert.equal(await venue.locator('svg.lucide-flag').count(),1)
+    assert.equal(await venue.locator('.rt-self, canvas, img, [data-view]').count(),0)
     await shot(page,'result')
     assert.deepEqual(await page.evaluate(()=>window.locks),{requested:1,released:1})
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false)

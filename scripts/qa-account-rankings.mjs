@@ -208,7 +208,19 @@ try {
             link.contains(document.elementFromPoint(box.x+box.width/2,y)))
         }),'Consent shield obscured at '+width)
       }
-      if(scene==='ranking-consent'||scene==='ranking-private'||scene==='dna-consent'){
+      if(['ranking-consent','ranking-private','dna-consent','ranking-uncertain'].includes(scene)){
+        const uncertain=scene==='ranking-uncertain'
+        assert.equal(await page.locator('.ranking-consent input').evaluate(el=>el.indeterminate),uncertain)
+        if(uncertain){
+          const card=page.locator('.ranking-consent')
+          assert.equal(await card.getByRole('status').textContent(),'Freigabe nicht bestätigt')
+          assert.ok(await card.evaluate(el=>{
+            const status=el.querySelector('[role=status]'),alert=el.querySelector('[role=alert]')
+            const retry=el.querySelector('button'),box=retry.getBoundingClientRect()
+            return getComputedStyle(status).color===getComputedStyle(alert).color&&
+              box.height>=44&&[box.top+2,box.bottom-2].every(y=>retry.contains(document.elementFromPoint(box.x+box.width/2,y)))
+          }),'Unknown consent must clearly offer a retry at '+width)
+        }
         assert.ok(await page.locator('.ranking-consent .aero-cta').evaluate(link=>{
           const box=link.getBoundingClientRect()
           return [box.top+2,box.bottom-2].every(y=>link.contains(document.elementFromPoint(box.x+box.width/2,y)))
@@ -317,6 +329,7 @@ try {
     assert.equal(distances.length,priorBoards,'Board read raced an outstanding privacy change')
     assert.equal(consentReads,before,'Read raced an outstanding privacy change')
     assert.ok(await toggle.isDisabled(),'Consent control must wait for the pending write')
+    assert.ok(await toggle.evaluate(el=>el.indeterminate),'An outstanding write must stay visibly unconfirmed')
     assert.deepEqual(changes,[false])
   } finally {holdConsent.resolve();holdConsent=null}
   await privacy.getByText('Privat',{exact:true}).waitFor()
@@ -331,6 +344,7 @@ try {
   mismatch=false
   await privacy.getByText('Erneut laden').click()
   await privacy.getByText('Privat',{exact:true}).waitFor()
+  assert.equal(await toggle.evaluate(el=>el.indeterminate),false)
   assert.deepEqual(changes,[false,true])
   await toggle.click()
   await privacy.getByText('Veröffentlichung erlaubt',{exact:true}).waitFor()
@@ -570,6 +584,42 @@ try {
   await noComparison()
   assert.equal(distances.at(-1),60)
   await capture('rankings-guest')
+  // The same two accounts also share this device at the finish. Exercise
+  // a replacement while mounted and a sign-out without reloading the tab.
+  await login(owner,teamLook(1,false))
+  const now=Date.now()
+  await page.clock.install({time:new Date(now)})
+  await page.clock.pauseAt(new Date(now+1000))
+  await page.goto(origin+'/demo?distance=60')
+  const sameDocument=await page.evaluateHandle(()=>document)
+  const finish=page.locator('.sr-preview[data-sprint=finished]')
+  async function checkFinish(model){
+    await page.locator('.sr-preview[data-sprint=countdown]').waitFor()
+    assert.equal(await page.locator('.st-clock-runner image').getAttribute('href'),portrait(model))
+    await page.clock.fastForward(11500)
+    await finish.waitFor({state:'attached'})
+    assert.equal(await finish.locator('.demo-finish-portrait').count(),0)
+    assert.match(await finish.evaluate(el=>getComputedStyle(el).backgroundImage),/street\/finish\.webp/)
+    await page.screenshot({path:resolve(output,'profile-finish-'+model+'.png'),animations:'disabled'})
+  }
+  async function changeSession(session){
+    viewer=session
+    await page.evaluate(([key,session])=>{
+      if(session)localStorage.setItem(key,JSON.stringify(session))
+      else localStorage.removeItem(key)
+      const channel=new BroadcastChannel(key)
+      channel.postMessage({event:session?'SIGNED_IN':'SIGNED_OUT',session})
+      channel.close()
+    },[sessionKey,session])
+    await finish.waitFor({state:'detached'})
+    assert.ok(await sameDocument.evaluate(doc=>doc===document))
+  }
+  await checkFinish('zoe')
+  await changeSession(neon)
+  await checkFinish('zak')
+  await changeSession(null)
+  await page.waitForURL(origin+'/home')
+  await sameDocument.dispose()
   await context.close()
   assert.deepEqual(errors,[])
 } finally { await browser.close() }

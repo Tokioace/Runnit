@@ -320,7 +320,7 @@ export default function RouteRun({course,userId,ghost,duel}:Props){
   return <section className="st-stack rt-run" data-phase={count>0?'countdown':phase}>
     <header className="rt-venue">
       {preparing&&<Link className="aero-glass rt-back" aria-label="Zur Strecke" to={'/routes?id='+course.id}><ArrowLeft size={21}/></Link>}
-      <span className="rt-self"><Runner userId={userId} portrait/></span>
+      {done?<Flag size={22} aria-hidden/>:<span className="rt-self"><Runner userId={userId} portrait/></span>}
       {preparing?<RouteTitle name={course.name}
         kicker={phase==='error'?modeName+' · '+km(course.meters):inLobby?'STREET ROUTES · '+km(course.meters):'STREET ROUTES'}/>
         :<div>

@@ -227,6 +227,8 @@ try {
       const hero=panel.locator('.st-result header')
       assert.equal(await hero.locator('.st-verdict b').textContent(),time)
       assert.match(await hero.textContent(),/Ohne Wertung.*Im Ziel.*GPS-Schätzung/s)
+      assert.equal(await panel.locator('.rt-venue > svg.lucide-flag').count(),1)
+      assert.equal(await panel.locator('.rt-self, .rt-venue :is(canvas,img,[data-view])').count(),0)
       const compared=name==='history-ghost-finish'
       assert.equal(await hero.locator('.st-gap').textContent(),compared?'7,20 s schneller als dein Ghost\nGPS-Schätzung':'GPS-Schätzung')
       assert.equal(await panel.locator('.rt-comparison').count(),compared?1:0)

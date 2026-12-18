@@ -25,6 +25,19 @@ function sharedLook(actor){
     : {...teamLook(0,false),accessory:6,skin:4,tint:3,accent:0,fabric:5}
 }
 const runnerKey=id=>'runnit:street:v1:'+JSON.stringify([id,'runner'])
+// Only the replay may draw the profile rig. Verify the actual decorative
+// background as well as the absence of both cached and live portraits.
+async function checkDuelArt(result,won){
+  const hero=result.locator(won?'header.st-victory':'header.st-chase')
+  await hero.waitFor()
+  assert.ok(await hero.evaluate(async(el,path)=>{
+    const photo=new Image()
+    photo.src=path
+    await photo.decode()
+    return getComputedStyle(el,'::before').backgroundImage.includes(photo.src)
+  },won?'/street/finish.webp':'/street/duel.webp'))
+  assert.equal(await result.locator('.st-finish-portrait, :is(header,.st-race-pair) :is(.st-face,.sr-crest,[data-view],img,image,canvas:not(.sr-confetti))').count(),0)
+}
 // Compare the bytes submitted for the actual full-body draw. The Creator
 // uses the same context for catalogue samples on a separate framebuffer.
 // Only fingerprints leave the page, including across the race navigation.
@@ -35,7 +48,7 @@ function watchProfileUploads(){
   window.qaProfiles=new WeakMap()
   window.qaFinishFrames=[]
   const finish=canvas=>!canvas.isConnected&&!!document.querySelector('.race-arcade-finish .st-result')
-  const subject=canvas=>canvas.matches('.kit-preview .kit-canvas,.st-replay-runner')||finish(canvas)
+  const subject=canvas=>canvas.matches('.kit-preview .kit-canvas,.st-replay-runner')
   async function hash(data){
     const bytes=await crypto.subtle.digest('SHA-256',data)
     return Array.from(new Uint8Array(bytes),v=>v.toString(16).padStart(2,'0')).join('')
@@ -73,7 +86,6 @@ function watchProfileUploads(){
     const colors=['accent','fabric','skin','hair'].map(rgb)
     window.qaProfiles.set(this.canvas,Promise.all([points,faces]).then(([vertices,indices])=>
       ({vertices,indices,count,offset,stride,model,style,outfit,features,colors})))
-    if(finish(this.canvas))window.qaFinishProfile=window.qaProfiles.get(this.canvas)
     return result
   }
 }
@@ -1092,12 +1104,8 @@ function sharedDuelReplay(duel,results,output){
     // before changing the motion preference or opening the large player.
     await assertPairKits(lane,actor,192)
     await checkPanel(page)
-    const portrait=page.locator('.st-result .st-finish-portrait svg[data-view=portrait] image')
-    await portrait.waitFor()
-    assert.equal(await portrait.evaluate((el,id)=>{
-      const art=JSON.parse(localStorage.getItem('runnit:street:v1:'+JSON.stringify([id,'runnerArt'])))
-      return !!art?.portrait&&el.getAttribute('href')===art.portrait
-    },actor),true)
+    await checkDuelArt(page.locator('.st-result'),results.get(actor).time_ms<results.get(actor===host?peer:host).time_ms)
+    assert.deepEqual(await page.evaluate(()=>window.qaFinishFrames),[])
     if(actor===host)await review(page,'duel-inline-'+name)
     await page.emulateMedia({reducedMotion:'no-preference'})
     assert.equal(await page.evaluate(()=>window.teamDraws),undefined)
@@ -2021,7 +2029,7 @@ async function exerciseDuels(browser,root,output) {
           await inspectGraphics(async()=>{
             // Create the actual portrait on this device first. Then use a
             // modular kit to check the earlier single-runner replay. Its
-            // cache must stay hidden until the matching team look returns.
+            // cache must stay out of the result even when the team look returns.
             await page.goto(origin+'/runner',{waitUntil:'domcontentloaded'})
             const team=actor===host?'Zoe':'Zak'
             await page.locator('.kit-preview canvas.kit-canvas[data-team="'+team+'"]').waitFor({timeout:20000})
@@ -2181,7 +2189,7 @@ async function exerciseDuels(browser,root,output) {
                 const key='runnit:pending-finish:v2:'+actor
                 await local.waitFor()
                 const arrival=finish.locator('.duel-finish-hero')
-                if(shared)assert.equal(await arrival.locator('.duel-arrival-portrait:empty').count(),1)
+                assert.equal(await arrival.locator('.duel-arrival-portrait,[data-view],image,img,canvas').count(),0)
                 assert.ok(await arrival.evaluate(el=>getComputedStyle(el).backgroundImage.includes('/street/intro-arena.webp')))
                 await finish.getByRole('alert').filter({hasText:'Zielzeit nicht lokal gesichert.'}).waitFor()
                 assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),null)
@@ -2343,20 +2351,10 @@ async function exerciseDuels(browser,root,output) {
             assert.doesNotMatch(await result.locator('.st-metrics').textContent(),/km\/h|Schritte/)
             assert.equal(await finish.locator('.race-arcade-result-vs,.race-arcade-primary').count(),0)
             if(!interrupt)await finish.getByRole('button',{name:'Replay starten'}).waitFor()
-            assert.equal(await result.locator('.st-face [data-view="head"]').count(),1)
-            assert.equal(await result.locator('.st-face .sr-crest').count(),1)
+            await checkDuelArt(result,mine<rival)
             if(shared){
-              const portrait=result.locator('.st-finish-portrait svg[data-view=portrait] image')
-              await Promise.all([portrait,result.locator('.st-face [data-view=head] image')]
-                .map(image=>image.waitFor({timeout:15000})))
-              const proof=await portrait.evaluate(async(el,id)=>{
-                const src=el.getAttribute('href')
-                const badge=document.querySelector('.st-result .st-face [data-view=head] image')
-                const stale=JSON.parse(localStorage.getItem('runnit:street:v1:'+JSON.stringify([id,'runnerArt'])))
-                return {same:!!src&&src===badge?.getAttribute('href'),fresh:!!stale?.portrait&&src!==stale.portrait,
-                  frames:window.qaFinishFrames,profile:await window.qaFinishProfile}
-              },actor)
-              assert.deepEqual(proof,{same:true,fresh:true,frames:[[320,320]],profile:studio})
+              assert.ok(await page.evaluate(id=>!!JSON.parse(localStorage.getItem('runnit:street:v1:'+JSON.stringify([id,'runnerArt'])))?.portrait,actor))
+              assert.deepEqual(await page.evaluate(()=>window.qaFinishFrames),[])
               await shared.review(page,'duel-inline-finish-'+(actor===host?'zoe':'zak'))
             }
             const primary=result.locator('.st-duo > button.aero-cta')
@@ -2401,11 +2399,10 @@ async function exerciseDuels(browser,root,output) {
               if(shared)assert.ok(studio,'Expected full Studio draw before the 60 m race')
               const inspectOwnReplay=async()=>{
                 await inspectAccountReplay(page,results.get(actor).time_ms,distance,capture,touch,kit,studio)
-                if(shared)assert.equal(await result.evaluate((el,id)=>{
-                  const src=el.querySelector('.st-finish-portrait image')?.getAttribute('href')
-                  const stale=JSON.parse(localStorage.getItem('runnit:street:v1:'+JSON.stringify([id,'runnerArt'])))
-                  return !!src&&!!stale?.portrait&&src!==stale.portrait&&window.qaFinishFrames.length===1
-                },actor),true)
+                if(shared){
+                  await checkDuelArt(result,mine<rival)
+                  assert.deepEqual(await page.evaluate(()=>window.qaFinishFrames),[])
+                }
                 if(replayKit)await inspectTeamReplay(page,actor,distance,capture,shared)
               }
               if(shared)await inspectGraphics(inspectOwnReplay)

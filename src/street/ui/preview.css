@@ -7,7 +7,6 @@ body:has(.demo-dialog[open]) {overflow:hidden}
   color:white;text-align:center;gap:10px;font:italic 780 1rem/1.2 var(--aero-font)
 }
 .dark .sr-preview[data-sprint=running] {background:var(--run-trail)}
-.dark .sr-preview[data-sprint=finished] {background:linear-gradient(#01152a99,transparent 35%,#011b3d5a 53%,#001631 82%),url('/street/finish.webp') center top/cover}
 .sr-preview>header {display:flex;align-items:center;width:min(100%,520px);justify-content:space-between}
 .sr-preview>header button {width:44px;padding:0;background:var(--aero-glass)}
 .sr-preview .sr-wordmark {width:min(50%,180px);container-type:inline-size;aspect-ratio:auto}
@@ -348,10 +347,24 @@ body:has(.demo-dialog[open]) {overflow:hidden}
   .dark .sr-preview[data-sprint=running]:has(.demo-pacer) .runnit-ghost-timer {
     grid-column:2;align-self:center;font-size:clamp(2rem,10vw,3rem)
   }
+  /* On shorter screens keep the top of the runner below the distance. */
+  .dark .sr-preview[data-sprint=finished]:not([data-trial]) {
+    --finish-start:max(0px,calc(96px - 13dvh));
+    background:linear-gradient(#032151 var(--finish-start),transparent 25%,transparent 40%,#002047 65%,#001634 81%,#012857),
+      url('/street/finish.webp') center var(--finish-start) / auto 58% no-repeat,#012143;
+  }
   .sr-preview[data-sprint=finished] .demo-label {
-    align-self:flex-start;max-width:30vw;padding:4px 6px;font-size:.8rem;line-height:1.15;text-wrap:balance
+    align-self:center;max-width:100%;padding:4px 12px;font-size:.8rem;line-height:1.15;text-wrap:balance
   }
   .sr-preview[data-sprint=finished] .demo-finish>.sr-roar {bottom:calc(100% + 6px)}
+}
+@media (max-width:539px),(min-height:501px) {
+  /* Street Routes has a short finish caption in place of the timing board. */
+  .dark .sr-preview[data-sprint=finished]:has(.demo-finish>h1) {
+    --finish-start:max(0px,calc(96px - 15dvh));
+    background:linear-gradient(#032151 var(--finish-start),transparent 25%,transparent 49%,#002047 69%,#001634 81%,#012857),
+      url('/street/finish.webp') center var(--finish-start) / auto 70% no-repeat,#012143;
+  }
 }
 
 /* A failed WebGL draw can still leave pixels in the canvas. Fully hide

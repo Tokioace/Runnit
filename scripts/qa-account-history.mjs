@@ -277,11 +277,21 @@ try{
     assert.equal(await button.getAttribute('aria-pressed'),'true')
     await privacy()
   }
+  async function staticFinish(){
+    const header=result.locator('header.st-victory')
+    await header.waitFor()
+    assert.ok(await header.evaluate(async el=>{
+      const photo=new Image()
+      photo.src='/street/finish.webp'
+      await photo.decode()
+      return getComputedStyle(el,'::before').backgroundImage.includes(photo.src)
+    }))
+    assert.equal(await result.locator('.st-finish-portrait, :is(header,.st-race-pair) :is(.st-face,.sr-crest,[data-view],img,image,canvas:not(.sr-confetti))').count(),0)
+  }
   async function opened(pattern){
     await time.waitFor()
     assert.match(await time.textContent(),pattern)
-    const archive=(await result.locator('header small').textContent()).includes('Archiv')
-    assert.equal(await result.locator('.st-finish-portrait').count(),archive?0:1)
+    await staticFinish()
     assert.equal(await result.locator('.st-timeline,.st-race-pair,.account-replay').count(),0,
       'A saved training time has no trace or opponent')
     await privacy()
@@ -610,6 +620,7 @@ try{
     await page.goto(origin+'/stats?distance=60')
     await rows.first().click()
     await result.locator('.st-race-pair').waitFor()
+    await staticFinish()
     assert.match(await result.innerText(),/1 ms voraus/i)
     assert.match(await result.innerText(),/8,123 s/i)
     assert.match(await result.innerText(),/8,124 s/i)

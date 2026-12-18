@@ -42,8 +42,8 @@ try{
     const label=el('.st-split:last-child strong span')
     assert.equal(await label.innerText(),name)
     assert.ok(await label.evaluate(node=>node.scrollWidth<=node.clientWidth+1),'clipped rival name')
-    const portrait=await el('.st-face img').getAttribute('src')
-    assert.equal(portrait,'/street/kit/city-'+name+'.webp')
+    assert.equal(await el('.st-result [data-view],.st-result .st-face').count(),0)
+    const portrait='/street/kit/city-'+name+'.webp'
     await el('.st-duo .aero-cta').tap()
     await el('.gt-rematch').waitFor()
     assert.match(await el('.gt-tag').innerText(),new RegExp(distance+' m','i'))

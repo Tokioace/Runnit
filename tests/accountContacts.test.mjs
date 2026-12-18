@@ -200,3 +200,27 @@ test('an inbox counter belongs to exactly one accepted contact revision and neve
     assert.doesNotMatch(render(peer,thread),/ar-inbox|2 neu|Termin/)
   }
 })
+
+test('inbox filters and appointment shortcut use only revision-matched contacts, never summary totals or names',()=>{
+  const peer={...available,state:'accepted',version:'private-a'}
+  const other={...peer,id:'private-second',version:'private-b'}
+  const request={...other,state:'incoming'}
+  const alert={peer_id:peer.id,version:peer.version,unread:2,plan:true}
+  const render=(contacts,threads,extras={})=>list(contacts,{openPlan:()=>assert.fail(),
+    inbox:{requests:1,plans:1,unread:2,threads},...extras})
+  const full=render([peer,other],[alert])
+  assert.match(full,/aria-label="Postfach filtern"/)
+  assert.match(full,/aria-pressed="true">Alle</)
+  assert.match(full,/Ungelesen/)
+  assert.match(full,/Termine/)
+  assert.doesNotMatch(full,/private-|>Anfragen</)
+  assert.equal(full.match(/Termin öffnen/g)?.length,1)
+  assert.equal(full.match(/1v1 planen/g)?.length,1)
+  for(const stale of [{...alert,version:other.version},{...alert,peer_id:other.id}]){
+    assert.doesNotMatch(render([peer,other],[stale]),/Postfach filtern|Ungelesen|Termine|Termin öffnen/)
+  }
+  const pending=render([peer,request],[alert],{confirmation:{peer:request,action:'accept'}})
+  assert.match(pending,/disabled="" aria-pressed="false">Anfragen</)
+  assert.match(pending,/disabled="" aria-pressed="false">Ungelesen</)
+  assert.equal(pending.match(/Bestätigen/g)?.length,1)
+})

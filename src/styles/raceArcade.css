@@ -231,20 +231,7 @@
   background:linear-gradient(transparent 30%,#00275699 64%,#001f49),url('/street/intro-arena.webp') center 36% / cover;
   border:1px solid #bbf7ff;border-radius:26px 8px;box-shadow:inset 0 2px 2px #fff9,0 6px 12px #00234e75
 }
-.duel-arrival-portrait{
-  position:absolute;inset:0;z-index:-1;pointer-events:none;
-  display:flex;justify-content:center;align-items:flex-start
-}
-.duel-arrival-portrait svg{
-  /* Keep the square portrait flush with the bottom of its mask. In a tall
-     panel a fixed SVG height adds empty bands above and below the artwork,
-     cutting the jersey off before the gradient has faded to transparent. */
-  position:absolute;top:41%;left:50%;transform:translate(-50%,-50%);
-  width:72%;height:auto;max-height:79%;aspect-ratio:1;
-  filter:drop-shadow(0 2px 2px #00173f) drop-shadow(0 0 7px #bcfaff);
-  mask-image:linear-gradient(#000 64%,transparent 98%)
-}
-.duel-arrival-portrait:empty::before{
+.duel-finish-hero::before{
   content:"";position:absolute;inset:0;opacity:.82;
   background:repeating-conic-gradient(#edfaff 0 25%,#051c40 0 50%) top center / 24px 24px;
   mask-image:linear-gradient(#000 10px,transparent 34px)
@@ -341,7 +328,6 @@
     & .st-classification {grid-template-columns:minmax(0,1fr);gap:10px}
     & .st-race-pair {gap:clamp(7px,1.35dvh,15px);padding:12px 14px}
     & .st-split {font-size:clamp(1rem,4.5cqw,1.22rem);column-gap:10px}
-    & .st-split .st-face {width:clamp(35px,11cqw,46px)}
     & .st-split div {height:7px}
     & .st-race-pair+.st-metrics {display:flex;min-height:50px;gap:9px}
     & .st-metrics .st-dna {margin-right:auto}

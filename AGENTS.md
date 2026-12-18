@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 18.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V452
+Stand 18.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V454
 
 ## Jetzt einsteigen
 
@@ -18,7 +18,8 @@ Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritt
 
 - Vorrang seit 17.12. hat die externe Beta. Die Überarbeitung der Hände ist beendet. Creator und Replay parallel zur Integration weiterentwickeln. Die bisherige interne TestFlight-Diagnose ist keine externe Freigabe.
 - Eine eigene Art Direction prüft den vollständigen Ablauf mit der Referenzmatrix und realen Renderings, schlägt konkrete Verbesserungen vor und setzt die ausgewählten Entwürfe um. Regelmäßig die Übersicht aktualisieren und kleine Bildschirme, Fehlerzustände und Zwischenansichten einschließen.
-- V451–452 [Laufbahnen, Rivalen und Kalender](docs/street-qa.md#v451), [Wochenstart](docs/street-qa.md#v452). Bei einem leeren Verlauf den Weg zum nächsten Lauf zeigen. Die Standortfreigabe bleibt vom Öffnen eines Entwurfs getrennt. Auch nach Rückkehr aus dem Seiten-Cache die Kontakte neu bestätigen. Als Nächstes das Zielbild der Sprintvorschau mit dem aktuellen Profil vergleichen.
+- V454 [Ergebnisbilder und Postfach](docs/street-qa.md#v454). Der Eigentümer hat für Siege wieder das feste Motiv mit Zielband und ausgebreiteten Armen gewählt. Keine zusätzlichen Profilmodelle oder Porträts im Ergebnis, auch nicht bei Niederlage, Remis, im Zeitvergleich, im Verlauf oder beim Warten auf die zweite Zeit. Profil, Creator und Wiedergabe behalten denselben Runner. Die verworfene 3D-Jubelstudie gehört nicht in den Build. Unbestätigte Freigaben müssen als ungeklärt erkennbar sein. Postfachfilter öffnen keine Chats und quittieren nichts.
+- V451–452 [Laufbahnen, Rivalen und Kalender](docs/street-qa.md#v451), [Wochenstart](docs/street-qa.md#v452). Bei einem leeren Verlauf den Weg zum nächsten Lauf zeigen. Die Standortfreigabe bleibt vom Öffnen eines Entwurfs getrennt. Auch nach Rückkehr aus dem Seiten-Cache die Kontakte neu bestätigen.
 - V450 [Körperbau und Wertung](docs/street-qa.md#v450). Die drei Körpervorschauen aus dem aktiven TeamStudio mit dem gewählten Outfit prüfen. Private Duellzahlen beziehen sich auf höchstens 150 geladene Einträge. Nach Abmeldung muss Home im selben Dokument erscheinen und die Rangliste für Gäste ohne privates Bild bleiben. Zwei Bildreihen zu Standort, Duellen und Freigaben ergänzt.
 - V447–449 [Verlauf und Profil-Runner](docs/street-qa.md#v447), [1v1-Ziel und Standort](docs/street-qa.md#v448), [Swift-Paket](docs/street-qa.md#v449). Nur die aktive eigene Sitzung darf ein lokales Porträt in der Rangliste auswählen. Auch bei langsamer Grafik die fertigen Kacheln prüfen. Für die nächste Sichtung Fehlerfälle, Profilfreigaben und abweichende öffentliche und private Duellzahlen einbeziehen. Auf die 32-MiB-Grenze beim Übertragen der visuellen Prüfarchive achten.
 - V444–446 [Profil und Kalender](docs/street-qa.md#v444), [Speicherprüfung](docs/street-qa.md#v445) und [Signierung](docs/street-qa.md#v446). Bei GPS-Verweigerung zählt der aktive Versuch. Der Creator darf aus der aktuellen Studio-Instanz nur exakt übereinstimmende eigene Bilder übernehmen. Zeiten im Verteilungsprofil für neue Exporte prüfen, historischen Identitätsnachweis für 951 erhalten. Nächste Sichtung mit kurzem Verlauf, Link zum Wochenziel und eigenem Profilbild in der Rangliste.

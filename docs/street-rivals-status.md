@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 18. Dezember 2026 · V452 · Creator, Rivalen, Laufbahnen und Wochenstart · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 18. Dezember 2026 · V454 · Feste Zielmotive, Freigaben und Postfach · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V452
+## Aktueller Prüfstand V454
+
+Alle sechs GitHub-Prüfungen von V452 (`450818b7`) bestanden, einschließlich [Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/50318501989) und [isolierter SQL-Prüfung](https://github.com/Tokioace/Runnit/actions/runs/50318501772). Für [1.1 (1225)](https://github.com/Tokioace/Runnit/actions/runs/50318501810) stimmen Eingabebeleg und protokollierter SHA-256 überein. Kein signierter Upload. Apple-Verteilung, 951-Identität, Gerätetests und Aktivierung der 60-m-Duelle und geteilten Replays auf RUNNIT-BETA bleiben offen.
+
+[V454](street-qa.md#v454) übernimmt das vom Eigentümer gewählte Siegesfoto. Die lokale Alternative mit Profilporträts aus V453 ist verworfen. Unbestätigte Freigaben haben einen eigenen Schalterzustand. Ungelesene Chats, Termine und eingehende Anfragen lassen sich im Postfach gezielt auswählen.
+
+## Prüfstand V452
 
 Alle sechs GitHub-Prüfungen von V449 (`e06eb9d3`) bestanden, einschließlich [Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/50308408511) und [isolierter SQL-Prüfung](https://github.com/Tokioace/Runnit/actions/runs/50308408493). Die Installations- und Rücksetzdateien stimmten mit den geprüften Quellen überein. Für [1.1 (1224)](https://github.com/Tokioace/Runnit/actions/runs/50308408490) stimmen Eingabebeleg und protokollierter SHA-256 überein. Signatur und Upload wurden übersprungen.
 

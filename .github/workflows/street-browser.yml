@@ -28,6 +28,7 @@ on:
       - 'scripts/qa-studio-images.mjs'
       - 'scripts/qa-account-history.mjs'
       - 'scripts/qa-account-calendar.mjs'
+      - 'scripts/qa-account-inbox.mjs'
       - 'scripts/qa-account-rankings.mjs'
       - 'scripts/qa-account-realtime.mjs'
       - 'scripts/qa-account-duel.mjs'
@@ -187,6 +188,7 @@ jobs:
           STREET_QA_PLAYWRIGHT: ${{ runner.temp }}/browser/node_modules/playwright-core
         run: |
           node scripts/qa-account-rankings.mjs dist ../screens/rankings
+          node scripts/qa-account-inbox.mjs dist ../screens/inbox
           node scripts/qa-account-realtime.mjs dist ../screens/realtime
           STREET_QA_REPLAY_GAP=both node scripts/qa-account-duel.mjs dist ../screens/duel
           node scripts/qa-account-map.mjs dist ../screens/map
@@ -210,6 +212,9 @@ jobs:
             screens/history/dna-history-*.png
             screens/rankings/rankings-loading-*.png
             screens/rankings/rankings-error-*.png
+            screens/rankings/ranking-uncertain-*.png
+            screens/rankings/profile-finish-*.png
+            screens/inbox/inbox-filters-*.png
             screens/studio/*-face.png
             screens/studio/*-three-quarter.png
             screens/studio/*-visor.png

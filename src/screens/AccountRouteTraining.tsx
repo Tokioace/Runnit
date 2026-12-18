@@ -255,7 +255,7 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
   const margin=done ? routeGhostGap(state?.elapsedMs,opponent?.ms) : null;
   if (done && state?.elapsedMs != null) return <section className="st-stack rt-run account-training" data-phase="finished">
     <header className="rt-venue">
-      <span className="rt-self"><Runner userId={userId} portrait/></span>
+      <Flag size={22} aria-hidden/>
       <RouteTitle name={course.name} kicker="STREET ROUTES"/>
     </header>
     <div className="st-result">

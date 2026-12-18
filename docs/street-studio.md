@@ -4,6 +4,10 @@
 
 Creator, Profil und Replay verwenden die gespeicherten Merkmale desselben RCB2-Modells. Für den aktuellen Renderer siehe [TeamStudio](../src/street/motion/studio/TeamStudio.tsx), für den Materialstand V416 und für die Entfernung der früheren Körper V420–421. Die älteren Abschnitte halten die Entstehung fest.
 
+## V454 · Szenenwahl
+
+Die festen Zielmotive gelten für das Ergebnis, unabhängig von Outfit und Verfügbarkeit eines lokalen Porträts. Die Darstellung der Zeit und die Tasten bleiben vom Renderer unabhängig. Der Wunsch, den eigenen Runner in allen 3D-Ansichten wiederzuerkennen, gilt für die bisherigen 3D-Szenen. Keine neue Modellansicht dafür einfügen. Beim Wechsel in die Wiedergabe müssen wieder die geprüften Merkmale des eigenen Profils gelten. Bei 1v1 braucht die zweite Spur die freigegebenen Daten des Gegenübers.
+
 ## V450 · Körperbau
 
 Die drei Frontansichten in der rechten Leiste stammen aus dem aktiven RCB2-Modell. Die Kamera bleibt pro Modell für alle drei Varianten gleich. Der Ausschnitt umfasst Schultern, Taille und Hüfte. Die Auswahl verändert beim Erstellen des Vorschaubildes ausschließlich den Körperbau der Kopie. Bis zur Aufnahme bleiben die nummerierten Tasten benutzbar. Der frühere Renderer erhält keinen neuen Pfad.

@@ -2,20 +2,16 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { ChevronRight, Crown, Flag, Timer, Trophy } from 'lucide-react'
 import { km } from '../courseUnits'
-import Runner from '../motion/Runner'
 import './finish.css'
 
 // V172 visual components only. Callers decide which results have evidence,
 // where the athlete may navigate, and whether the celebration may play.
 type Hero = {
-  owner?:string; mode:string; distance:number; label:string; time:string; heading:string; headingId?:string;
+  mode:string; distance:number; label:string; time:string; heading:string; headingId?:string;
   win:boolean; compared:boolean; focus:string; place?:number|null; children?:ReactNode
 }
-export function FinishHero({owner,mode,distance,label,time,heading,headingId,win,compared,focus,place,children}:Hero) {
+export function FinishHero({mode,distance,label,time,heading,headingId,win,compared,focus,place,children}:Hero) {
   return <header data-place={place??undefined} className={win||!compared?'st-victory':'st-chase'}>
-    {owner&&<div className="st-finish-portrait" aria-hidden="true">
-      <Runner userId={owner} portrait imageOnly/>
-    </div>}
     <small><Flag size={15} aria-hidden/><span><span className="st-event-mode">{mode} · </span>{km(distance)} · {label}</span></small>
     {children}
     <div className="st-verdict" role="status" aria-atomic="true">
@@ -28,9 +24,9 @@ export function FinishHero({owner,mode,distance,label,time,heading,headingId,win
 
 type Pair = {
   ms:number; opponentMs:number; label:string; opponent:string;
-  finishTime:(ms:number)=>string; faces?:[ReactNode,ReactNode]
+  finishTime:(ms:number)=>string
 }
-export function FinishPair({ms,opponentMs,label,opponent,finishTime,faces}:Pair) {
+export function FinishPair({ms,opponentMs,label,opponent,finishTime}:Pair) {
   const fastest=Math.min(ms,opponentMs)
   return <section className="st-race-pair aero-glass">
     <div className="st-readout">
@@ -38,7 +34,6 @@ export function FinishPair({ms,opponentMs,label,opponent,finishTime,faces}:Pair)
     </div>
     {/* Relative speeds over the same course. These bars never imply a rank. */}
     {[ms,opponentMs].map((time,i)=><div className="st-split" key={i}>
-      {faces&&<span className="st-face" aria-hidden="true">{faces[i]}</span>}
       <strong><span>{i===0?'Du':opponent}</span>
         {ms!==opponentMs&&time===fastest&&<Crown size={14} fill="currentColor" aria-hidden/>}
       </strong>

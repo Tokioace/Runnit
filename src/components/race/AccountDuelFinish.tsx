@@ -1,5 +1,3 @@
-import Runner from '../../street/motion/Runner';
-import RaceCrest from '../../street/ui/RaceCrest';
 import { MapPin, RotateCcw } from 'lucide-react';
 import { duelComparison } from '../../lib/raceTimeDisplay';
 import { isSprintDistance } from '../../lib/sprintDistance';
@@ -21,7 +19,7 @@ export default function AccountDuelFinish({userId,distance,ms,opponentMs,opponen
   const speed=Number.isFinite(peakMps) && peakMps>0 ? peakMps*3.6 : null;
   const active=isSprintDistance(distance);
   return <section className="st-result" data-podium={win?'win':undefined}>
-    <FinishHero owner={active?userId:undefined} mode="1v1" distance={distance} label={active?'Beta':'Archiv'} time={mine}
+    <FinishHero mode="1v1" distance={distance} label={active?'Beta':'Archiv'} time={mine}
       headingId="duel-finish-title" heading={!gap?'Gleichstand':win?'Sieg!':'Niederlage'}
       win={win} compared place={place}
       focus={gap ? gap+(win?' Vorsprung':' Rückstand') : 'Auf die Millisekunde gleich'}>
@@ -29,7 +27,6 @@ export default function AccountDuelFinish({userId,distance,ms,opponentMs,opponen
     </FinishHero>
     <div className="st-classification">
       <FinishPair ms={ms} opponentMs={opponentMs} opponent={opponent} label="Zeitvergleich"
-        faces={[<Runner userId={userId} head preparePortrait={active}/>,<RaceCrest name={opponent}/>]}
         finishTime={value=>value===ms?mine:rival}/>
       {active && <FinishMetrics profile={'/dna?distance='+distance} speed={speed} peak={speed!==null}
         steps={Number.isSafeInteger(steps) && steps>0 ? steps : null} onExit={event=>{

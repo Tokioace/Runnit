@@ -8,8 +8,7 @@ import { api, sessionOwner, sessionSignal, StreetError } from './api'
 import FormGraph from './social/FormGraph'
 import { FinishHero, FinishMetrics, FinishPair } from './ui/FinishBoard'
 import ResultCard from './ui/ResultCard'
-import Runner from './motion/Runner'
-import { Badge, comparisonTime, duelRequestPath, type Person } from './social/shared'
+import { comparisonTime, duelRequestPath, type Person } from './social/shared'
 import type { Progress, Point } from './geometry'
 import { formatRaceTime } from '../lib/runnerHistory'
 import { isSprintDistance, SPRINT_DISTANCES, RECORDED_DISTANCES } from '../lib/sprintDistance'
@@ -158,7 +157,7 @@ export default function Result({localGhost,...run}:Run & {localGhost?:SprintRepl
     sessionOwner()===run.userId&&localGhost?.timeMs===opponentMs?localGhost:undefined
   const cheer=kind && !historic && review?.complete!==false
   return <section className="st-result" data-podium={cheer?kind:undefined}>
-    <FinishHero owner={!course&&discipline?run.userId:undefined} mode={modeNames[mode]} distance={distance} label={cityMode?'Demo':'Web-Beta'} time={finishTime(ms)}
+    <FinishHero mode={modeNames[mode]} distance={distance} label={cityMode?'Demo':'Web-Beta'} time={finishTime(ms)}
       heading={heading} win={win} compared={compared} focus={focus} place={place}>
       {cheer&&<Celebration kind={kind} userId={run.userId} repeatable race sound={sound}/>}
     </FinishHero>
@@ -167,8 +166,7 @@ export default function Result({localGhost,...run}:Run & {localGhost?:SprintRepl
     <div className="st-classification">
       {compared&&<FinishPair ms={ms} opponentMs={opponentMs} finishTime={finishTime}
         label={ghostAtBest?'Du vs. Bestzeit':mode==='ghost'?'Du vs. Ghost':'Zeitvergleich'}
-        opponent={opponent?.name??(mode==='ghost'?'Ghost':mode==='duel'?'Rivale':'Vergleich')}
-        faces={opponent?[<Runner userId={run.userId} head/>,<Badge name={opponent.name}/>]:undefined}/>}
+        opponent={opponent?.name??(mode==='ghost'?'Ghost':mode==='duel'?'Rivale':'Vergleich')}/>}
       {progress&&<dl className="st-standing aero-glass">
         {review?.rank&&<div>
           <dt><Flag size={14} aria-hidden/>{cityMode?'Demo-Rang':routeId?'Streckenrang':Math.round(distance)+' m-Rangliste'}</dt>

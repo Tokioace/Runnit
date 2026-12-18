@@ -85,7 +85,6 @@
 @media(max-height:650px),(max-width:359px) {
   .account-training[data-phase=finished] {gap:6px}
   .account-training[data-phase=finished]>.rt-venue {min-height:44px}
-  .account-training[data-phase=finished] .rt-self {width:44px;height:44px}
   .account-training .rt-finish-summary {gap:6px;padding:9px}
   .rt-finish-summary>p,.rt-finish-course dl {font-size:.86rem}
   .rt-finish-course dl {gap:5px}

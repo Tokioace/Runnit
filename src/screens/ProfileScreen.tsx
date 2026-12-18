@@ -8,7 +8,7 @@ import '../styles/rankingPrivacy.css';
 import {
   Activity, ArrowLeft, ChevronDown, Copy, Dna, Headphones,
   Dumbbell, Footprints, Gauge,
-  Pencil, Settings, ShieldCheck, Shirt,
+  Pencil, Settings, Shield, ShieldAlert, ShieldCheck, Shirt,
   Target, Trophy, UserRound, Zap,
 } from 'lucide-react';
 import Nav from '../street/ui/Nav';
@@ -565,8 +565,9 @@ function ProfileHub({ auth }: { auth: UseSupabaseUserReturn }) {
           {pane === 'privacy' && <div className="rp-modal-form">
             <p className="rp-mini-note">Körperdaten, Profil-Bio und persönliche Einstellungen bleiben in deinem Konto. Nur freigegebene Ranglistenleistungen können öffentlich angezeigt werden.</p>
             {user ? <label className="rp-privacy-switch">
-              <span>Ergebnisse in Ranglisten veröffentlichen{optedIn === null ? (consentLoading ? ' · Lädt …' : ' · Nicht bestätigt') : ''}</span>
+              <span>Ergebnisse in Ranglisten veröffentlichen{consentSaving ? ' · Speichert …' : optedIn === null ? (consentLoading ? ' · Lädt …' : ' · Nicht bestätigt') : ''}</span>
               <input type="checkbox" checked={optedIn === true} disabled={consentLoading || consentSaving || optedIn === null}
+                ref={input=>{if(input)input.indeterminate=input.disabled;}}
                 onChange={(event) => { void saveConsent(event.currentTarget.checked); }} />
             </label> : <Link to="/login?next=%2Fprofile" className="rp-modal-save">ZUM LOGIN</Link>}
             {consentError && <p role="alert" className="rp-modal-error">{consentError}</p>}
@@ -747,18 +748,20 @@ function useRankingConsent({user, beginAccountMutation}:UseSupabaseUserReturn, p
 function RankingPrivacy({auth,back}:{auth:UseSupabaseUserReturn;back:ReturnType<typeof privacyReturn>}) {
   const { optedIn, consentLoading, consentSaving, consentError, refreshConsent, saveConsent } = useRankingConsent(auth, 'privacy');
   const pending = consentLoading || consentSaving || optedIn === null;
+  const StatusIcon = consentError ? ShieldAlert : pending ? Shield : ShieldCheck;
   return <Screen title="Freigaben" scene="standings" className="ranking-privacy" back={back.href}
     caption={<span>Alle Distanzen</span>}>
     <div className="soc-results" role="region" aria-label="Ranglistenfreigabe" tabIndex={0}>
-      <section className="aero-glass ranking-consent" aria-labelledby="ranking-consent-title">
-        <ShieldCheck aria-hidden size={32}/>
-        <h2 className="aero-title" id="ranking-consent-title">Deine 1v1-Ergebnisse</h2>
+      <section className="aero-glass ranking-consent" aria-labelledby="ranking-consent-title"
+        data-state={consentError ? 'uncertain' : pending ? 'pending' : 'confirmed'}>
+        <h2 className="aero-title" id="ranking-consent-title"><StatusIcon aria-hidden size={24}/>Deine 1v1-Ergebnisse</h2>
         <p>Mit deiner Freigabe können andere deinen Runner-Namen und deine Leistungen in öffentlichen Ranglisten sehen.</p>
         <label>Ergebnisse veröffentlichen
           <input type="checkbox" checked={optedIn === true} disabled={pending}
+            aria-describedby="ranking-consent-state" ref={input=>{if(input)input.indeterminate=pending;}}
             onChange={event=>{ void saveConsent(event.currentTarget.checked); }}/>
         </label>
-        <strong role="status">{consentSaving ? 'Wird gespeichert …' : consentLoading ? 'Wird geprüft …' :
+        <strong role="status" id="ranking-consent-state">{consentSaving ? 'Wird gespeichert …' : consentLoading ? 'Wird geprüft …' :
           optedIn === null ? 'Freigabe nicht bestätigt' : optedIn ? 'Veröffentlichung erlaubt' : 'Privat'}</strong>
         {consentError && <><p role="alert">{consentError}</p>
           <button type="button" className="aero-button" disabled={consentLoading || consentSaving}

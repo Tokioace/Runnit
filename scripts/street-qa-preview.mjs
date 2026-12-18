@@ -180,6 +180,23 @@ try {
   await page.waitForTimeout(1000)
   assert.equal(await page.locator('.sr-preview').getAttribute('data-sprint'),'finished',
     'releasing a held pause after finishing must not start a replay')
+  const original=page.viewportSize()
+  for(const [width,height] of [[320,504],[320,568],[568,320],[390,844]]){
+    await page.setViewportSize({width,height})
+    const result=page.locator('.sr-preview[data-sprint=finished]')
+    assert.equal(await result.locator('.demo-finish-portrait').count(),0)
+    assert.ok(await result.evaluate(async el=>{
+      const shot=new Image()
+      shot.src='/street/finish.webp'
+      await shot.decode()
+      const cheer=el.querySelector('.sr-roar')
+      const box=cheer.getBoundingClientRect()
+      return getComputedStyle(el).backgroundImage.includes(shot.src)&&
+        cheer.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2))
+    }),'Original victory artwork and cheer action at '+width+'×'+height)
+    await shot('victory-'+width+'-'+height)
+  }
+  await page.setViewportSize(original)
   await shot('finish')
   await checkLandscape('finish')
   assert.deepEqual(await page.locator('.demo-board strong').allInnerTexts(),['8,09 s','8,32 s'])
@@ -246,6 +263,13 @@ try {
   await btn('Rennvorschau ohne GPS').click()
   await btn('Pause').click()
   await checkWordmark('course')
+  await page.clock.pauseAt(new Date(await page.evaluate(()=>Date.now()+1000)))
+  await btn('Fortsetzen').click()
+  await page.clock.fastForward(13500)
+  await page.locator('.demo-dialog .demo-finish').waitFor()
+  assert.equal(await page.locator('.demo-dialog [data-view]').count(),0)
+  await shot('course-finish')
+  await page.clock.resume()
   await btn('Vorschau schließen').click()
   assert.equal(await page.evaluate(()=>window.reads),0)
   assert.deepEqual(errors,[])

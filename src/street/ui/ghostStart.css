@@ -63,10 +63,21 @@
 @media(prefers-reduced-motion:no-preference) {
  .gt[data-step=idle] h1 {animation:demo-slide .43s ease-out backwards}
 }
-.dark .sr-preview:is([data-trial=loss],[data-trial=draw])[data-sprint=finished] {
-  --cast-offset:max(0px,calc(max(8px,env(safe-area-inset-top)) + 98px - 10dvh));
-  background:linear-gradient(#032151 var(--cast-offset),transparent calc(var(--cast-offset) + 10dvh),#002047 66%,#001634 81%,#012857),
-    url('/street/intro-cast.webp') center var(--cast-offset)/cover no-repeat #001634
+/* Keep the landscape artwork in the left column of the result grid. */
+@media (max-width:539px),(min-height:501px) {
+  .dark .sr-preview:is([data-trial=loss],[data-trial=draw])[data-sprint=finished] {
+    --cast-offset:max(0px,calc(max(8px,env(safe-area-inset-top)) + 98px - 10dvh));
+    background:linear-gradient(#032151 var(--cast-offset),transparent calc(var(--cast-offset) + 10dvh),#002047 66%,#001634 81%,#012857),
+      url('/street/intro-cast.webp') center var(--cast-offset)/cover no-repeat #001634
+  }
+  /* For short browser windows use the wide face-off. Position the visor line
+     between the score ribbon and the header, independently of image width. */
+  @media(max-height:555px), (min-aspect-ratio:2/3) {
+    .dark .sr-preview:is([data-trial=loss],[data-trial=draw])[data-sprint=finished] {
+      background:linear-gradient(180deg,#03214c 0%,#052956 9%,#05295600 22%,transparent 42%,#032247 58%,#01162b 78%,#012857),
+        url('/street/face-off.webp') center calc(50% - 104px) / max(100%,310px) auto no-repeat,#022348;
+    }
+  }
 }
 .dark .sr-preview[data-trial=loss] .demo-verdict h1 {color:#e2f8ff;font-size:clamp(25px,8.35vw,41px);max-width:50%;line-height:.98}
 .sr-preview:is([data-trial=loss],[data-trial=draw]) .demo-margin {box-shadow:inset 0 2px 7px #c5f9ff87;background:linear-gradient(#3d92ae,#05336a);color:white}
@@ -120,14 +131,6 @@
   .gt[data-rematch] .gt-console {gap:4px;padding-top:8svh}
   .gt[data-rematch] .gt-ready h1 {font-size:2rem}
   .gt-rematch {padding-top:6px;gap:4px}
-}
-/* For short browser windows use the wide face-off. Position the visor line
-   between the score ribbon and the header, independently of image width. */
-@media(max-height:555px), (min-aspect-ratio:2/3) {
-  .dark .sr-preview:is([data-trial=loss],[data-trial=draw])[data-sprint=finished] {
-    background:linear-gradient(180deg,#03214c 0%,#052956 9%,#05295600 22%,transparent 42%,#032247 58%,#01162b 78%,#012857),
-      url('/street/face-off.webp') center calc(50% - 104px) / max(100%,310px) auto no-repeat,#022348;
-  }
 }
 
 .gt-target {

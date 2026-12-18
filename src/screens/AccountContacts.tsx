@@ -20,6 +20,7 @@ const states:Record<RivalState,string> = {
   available:'Früheres Duell', blocked:'Für Anfragen gesperrt',
 };
 const order:RivalState[] = ['incoming','accepted','outgoing','available','blocked'];
+const inboxFilters=['Alle','Ungelesen','Termine','Anfragen'] as const;
 const label = (action:RivalMutation, peer:RivalContact) => ({
   request:'Anfragen', accept:'Annehmen', decline:'Ablehnen',
   remove:peer.state==='outgoing'?'Zurückziehen':'Entfernen', block:'Sperren', unblock:'Entsperren',
@@ -48,15 +49,34 @@ type ListProps = {
 };
 
 export function ContactList({contacts, inbox, confirmation, busy, choose, submit, openChat, openPlan}:ListProps) {
+  const [filter,setFilter]=useState<typeof inboxFilters[number]>('Alle');
   const threads=new Map(inbox?.threads.map(item=>[item.peer_id,item]));
   const alerts=(peer:RivalContact)=>{
     const thread=threads.get(peer.id);
     return peer.state==='accepted' && thread?.version===peer.version ? thread : undefined;
   };
+  // Filter only the current directory. Inbox totals alone never establish
+  // membership. A badge refresh must not hide an open confirmation.
+  const groups={
+    Alle:contacts,
+    Ungelesen:contacts.filter(peer=>!!alerts(peer)?.unread),
+    Termine:contacts.filter(peer=>alerts(peer)?.plan),
+    Anfragen:contacts.filter(peer=>peer.state==='incoming'),
+  };
+  const filters=inboxFilters.filter(key=>key==='Alle' || key===filter || groups[key].length);
+  const visible=groups[filter];
+  const rows=confirmation && contacts.includes(confirmation.peer) && !visible.includes(confirmation.peer)
+    ? [confirmation.peer,...visible] : visible;
   return <section className="aero-glass ar-contact-list">
     <h2><UsersRound size={20} aria-hidden/>Deine Rivalen</h2>
-    {!contacts.length && <p>Hier findest du Runner aus deinen abgeschlossenen Duellen.</p>}
-    {order.map(state=>contacts.filter(peer=>peer.state===state)
+    {filters.length>1 && (filter!=='Alle' || contacts.length>1) &&
+      <div className="soc-tabs aero-glass" role="group" aria-label="Postfach filtern">
+        {filters.map(key=><button type="button" key={key} disabled={busy || !!confirmation}
+          aria-pressed={filter===key} onClick={()=>setFilter(key)}>{key}</button>)}
+      </div>}
+    {!rows.length && <p role="status">{filter==='Alle'?'Hier findest du Runner aus deinen abgeschlossenen Duellen.':
+      !inbox && filter!=='Anfragen'?'Postfach noch nicht bestätigt.':'Keine passenden Kontakte.'}</p>}
+    {order.map(state=>rows.filter(peer=>peer.state===state)
       .sort((a,b)=>Number(!!alerts(b))-Number(!!alerts(a))).map(peer=>{
       const counts=alerts(peer);
       const selected = confirmation?.peer===peer ? confirmation : undefined;
@@ -80,7 +100,7 @@ export function ContactList({contacts, inbox, confirmation, busy, choose, submit
           {state==='accepted' && openChat && <button className="aero-cta" disabled={busy || !!confirmation}
             onClick={()=>openChat(peer)}>Chat</button>}
           {state==='accepted' && openPlan && <button className="aero-button" disabled={busy || !!confirmation}
-            onClick={()=>openPlan(peer)}>1v1 planen</button>}
+            onClick={()=>openPlan(peer)}>{counts?.plan?'Termin öffnen':'1v1 planen'}</button>}
           {allowedRivalActions(state).map(action=>
             <button key={action} className={action==='request'||action==='accept'?'aero-cta':'aero-button'}
               disabled={busy || !!confirmation} onClick={()=>choose({peer,action})}>

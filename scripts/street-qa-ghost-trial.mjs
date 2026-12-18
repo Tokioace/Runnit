@@ -65,8 +65,14 @@ async function respond(ms,atGo=false){
     button.dispatchEvent(tap)
   })
   await page.locator('.demo-splits').waitFor()
-  await btn('Zum Ergebnis').click()
+  // A software renderer may still be compiling the first two-lane
+  // stadium frame. Keep the clock paused and require an actual click.
+  await btn('Zum Ergebnis').click({timeout:30000})
   await page.locator('[data-sprint=finished]').waitFor()
+  const finished=page.locator('.sr-preview[data-sprint=finished]')
+  const won=await finished.getAttribute('data-trial')==='win'
+  assert.equal(await finished.evaluate(el=>getComputedStyle(el).backgroundImage.includes('/street/finish.webp')),won)
+  assert.equal(await finished.locator('[data-view],.demo-finish-portrait').count(),0)
 }
 try{
   await page.clock.install({time:new Date('2026-01-03T00:00:00Z')})

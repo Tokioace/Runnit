@@ -5,7 +5,6 @@ import DuelPairReplay from './DuelPairReplay';
 import { confirmedDuelReplay, type ReplayIssue, type SprintGhost } from '../../lib/sprintGhost';
 import { ArrowLeft, Info, RefreshCw } from 'lucide-react';
 import Result from '../../street/Result';
-import Runner from '../../street/motion/Runner';
 import { pendingTrace } from '../../street/live/pendingTrace';
 import { sessionOwner } from '../../street/api';
 import DuelReceipt from '../../street/live/DuelReceipt';
@@ -424,9 +423,6 @@ export default function DuelFinishScreen({
           onRematch={rematch && onRematch ? ()=>onRematch(rematch) : undefined}
           sound={audioEnabled} onClose={onClose}/>
         : regular ? <div className="duel-finish-hero" aria-live="polite">
-          <div className="duel-arrival-portrait" aria-hidden="true">
-            <Runner userId={userId} portrait imageOnly/>
-          </div>
           <h2 id="duel-finish-title">{resultTitle}</h2>
           {!terminalWithoutResult && <p>{awaitingVerdict ? 'Beide Zeiten gespeichert' : ownTimeConfirmed ? 'Deine Zeit ist gespeichert' : 'Zeit wird geprüft'}</p>}
         </div> : showFinishStage ? null : confirmed ? <>

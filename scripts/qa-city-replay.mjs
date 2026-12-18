@@ -37,7 +37,17 @@ try{
   for(const [id,mode,ms] of [['sprint-4','duel',7300],['sprint-1','ghost',7210]]){
     await page.locator('button[data-run="'+id+'"]').click()
     const result=page.locator('.st-result')
-    await result.locator('.st-finish-portrait svg[data-view=portrait] image').waitFor({state:'attached'})
+    // Both City fixtures are losses, even after saving a different runner.
+    const hero=result.locator('header.st-chase')
+    await hero.waitFor()
+    assert.equal(await hero.locator('.st-verdict h2').textContent(),'Niederlage')
+    assert.ok(await hero.evaluate(async el=>{
+      const photo=new Image()
+      photo.src='/street/duel.webp'
+      await photo.decode()
+      return getComputedStyle(el,'::before').backgroundImage.includes(photo.src)
+    }))
+    assert.equal(await result.locator('.st-finish-portrait, :is(header,.st-race-pair) :is(.st-face,.sr-crest,[data-view],img,image,canvas:not(.sr-confetti))').count(),0)
     await result.locator('.st-lane[data-pair="'+mode+'"]').waitFor()
     await result.locator('[data-side=rival] canvas[data-team=Zak][data-live=true]').waitFor()
     await result.locator('[data-side=own] :is(canvas[data-team=Zoe][data-live=true],.st-compact-runner img[data-ready=true])').waitFor()
