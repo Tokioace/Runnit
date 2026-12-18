@@ -309,7 +309,7 @@ export function HomeView({userId,name,sessionSignal,snapshot,failed,refresh,load
           </div>
           <div className="sr-greeting">
             <Link to={userId ? '/profile' : '/login'} className="sr-portrait" aria-label={userId ? 'Mein Profil' : 'Anmelden'}>
-              <Runner userId={userId} portrait />
+              <Runner userId={userId} portrait preparePortrait={account} />
             </Link>
             <div className="sr-welcome">
               <h1 aria-label={guest ? nickname : undefined} data-long={nickname.length > 10 || undefined}><i>Hey, </i>{nickname}!</h1>

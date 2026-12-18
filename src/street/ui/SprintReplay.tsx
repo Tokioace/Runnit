@@ -35,6 +35,7 @@ const replayDistance=(m:number)=>m.toFixed(1).replace('.',',')+' m'
 
 function SprintLane({outfit,m,distance,goTo,expanded,follow,ready,model}:{model:ReplayStart,ready:number,follow:boolean,expanded:boolean,outfit:Look|undefined,m:number,distance:number,goTo:(m:number)=>void}){
   const canvas=useRef<HTMLCanvasElement>(null)
+  const failed=useSyncExternalStore(model.listen,()=>model.unavailable,()=>false)
   // Horizontal position is trace data. The joint cycle is an illustration,
   // locked to displacement so a stationary sample holds the exact same pose.
   const fraction=Math.min(1,Math.max(0,m/distance))
@@ -54,7 +55,12 @@ function SprintLane({outfit,m,distance,goTo,expanded,follow,ready,model}:{model:
       <div className="st-pacer" data-moving={m>0} style={{transform:'translateX('+camera*100+'%)'}}>
         {outfit?<ReplayRunner compact={!expanded} model={model} canvas={canvas} look={outfit} ready={ready} m={m} distance={distance}/>:<span className="st-profile-marker" aria-hidden/>}
       </div>
-      {expanded&&<div className="st-cursor" aria-hidden style={{transform:'translateX('+fraction*100+'%)'}}/>}
+      {expanded&&<>
+        <div className="st-cursor" aria-hidden style={{transform:'translateX('+fraction*100+'%)'}}/>
+        <span className="st-trace-only" role="status">
+          {!outfit||failed?<><b>Zeitspur</b>{outfit?'3D nicht verfügbar':'Look nicht verfügbar'}</>:null}
+        </span>
+      </>}
       <input type="range" min={0} max={distance} step={.1} value={m}
         aria-label="Streckenposition im Replay" aria-valuetext={replayDistance(m)}
         title="Zur ersten Überquerung springen" onChange={e=>goTo(Number(e.target.value))}/>

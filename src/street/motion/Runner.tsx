@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { PortraitContext } from './portraitSession.ts';
+import { useContext, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { currentRunnerArt, profileLook, teamLook, readPref, isRunnerImage, matchesArt, type Identity, type Look } from './settings';
 
 let revision = 0;
@@ -17,12 +18,20 @@ const snapshot = () => revision;
 // Only a capture of this exact outfit may represent the user.
 // No image or identifying data is sent to another account.
 export type Frame = 'head' | 'portrait' | 'body' | 'top' | 'legs' | 'shoes';
-type Props = Identity & { imageOnly?: boolean; renderMissing?:boolean; look?: Look; portrait?: boolean; head?: boolean; className?: string; frame?:Frame };
-export default function Runner({ userId, imageOnly, renderMissing=true, look, portrait, head, className, frame }: Props) {
+const noSubscription=()=>()=>{};
+type Props = Identity & { preparePortrait?:boolean; imageOnly?: boolean; renderMissing?:boolean; look?: Look; portrait?: boolean; head?: boolean; className?: string; frame?:Frame };
+export default function Runner({ userId, preparePortrait, imageOnly, renderMissing=true, look, portrait, head, className, frame }: Props) {
   const change = useSyncExternalStore(subscribe, snapshot, snapshot);
   const saved = useMemo(() => profileLook(userId), [userId, change]);
   const kit = look ?? saved;
   const camera = frame ?? (head ? 'head' : portrait ? 'portrait' : 'body');
+  const session=useContext(PortraitContext);
+  // Read-only race views may reuse a verified portrait. Locker previews
+  // and explicit crops never publish or receive the signed-in image.
+  const reader=camera==='portrait'&&!frame&&!look&&(imageOnly||!renderMissing)?session:undefined;
+  const snapshotPortrait=()=>kit&&reader?.read(userId,kit);
+  const portraitSrc=useSyncExternalStore(reader?.subscribe??noSubscription,snapshotPortrait,snapshotPortrait);
+  const writer=preparePortrait&&!frame&&!look?session:undefined;
   const cached = useMemo(() => {
     if(!kit)return;
     if(camera!=='body'&&camera!=='portrait'&&camera!=='head')return;
@@ -52,18 +61,23 @@ export default function Runner({ userId, imageOnly, renderMissing=true, look, po
     // Do not compile a shader and synchronously read three images while
     // acquiring the server clock or counting down to a measured start.
     if(cached||!kit||imageOnly||!renderMissing||(camera!=='head'&&camera!=='portrait'&&camera!=='body'))return;
+    const accept=writer?.prepare(userId,kit);
     let active=true,release:(()=>void)|undefined;
     void import('./studio/profileStill').then(async({requestStills})=>{
       if(!active)return;
       const task=requestStills(userId,kit);
       release=task.release;
       const images=await task.images;
-      if(active&&images)setRendered({kit,owner:userId,src:images[camera],cut:camera});
+      if(active&&images){
+        accept?.(images.portrait);
+        setRendered({kit,owner:userId,src:images[camera],cut:camera});
+      }
     }).catch(()=>{ /* Keep the mark on a device without a matching 3D frame. */ });
     return ()=>{active=false;release?.();};
-  },[kit,userId,cached,camera,imageOnly,renderMissing]);
+  },[kit,userId,cached,camera,imageOnly,renderMissing,writer]);
   const width=camera==='body'?176:160,height=camera==='body'?376:160;
-  const image=cached??(rendered&&rendered.kit===kit&&rendered.owner===userId&&rendered.cut===camera?
+  const transient=portraitSrc?{src:portraitSrc,width,height,viewport:'0 0 '+width+' '+height}:undefined;
+  const image=cached??transient??(rendered&&rendered.kit===kit&&rendered.owner===userId&&rendered.cut===camera?
     {src:rendered.src,width,height,viewport:'0 0 '+width+' '+height}:undefined);
   if(image)return <svg viewBox={image.viewport} role="img" aria-label="Persönlicher Runner" className={className}
     data-view={camera} xmlns="http://www.w3.org/2000/svg"><image href={image.src} width={image.width} height={image.height}/></svg>;

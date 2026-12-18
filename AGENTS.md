@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 18.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V418
+Stand 18.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V419
 
 ## Jetzt einsteigen
 
@@ -18,6 +18,7 @@ Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritt
 
 - Vorrang seit 17.12. hat die externe Beta. Die Überarbeitung der Hände ist beendet. Creator und Replay parallel zur Integration weiterentwickeln. Die bisherige interne TestFlight-Diagnose ist keine externe Freigabe.
 - Eine eigene Art Direction prüft den vollständigen Ablauf mit der Referenzmatrix und realen Renderings, schlägt konkrete Verbesserungen vor und setzt die ausgewählten Entwürfe um. Regelmäßig die Übersicht aktualisieren und kleine Bildschirme, Fehlerzustände und Zwischenansichten einschließen.
+- V419 [Ein Profil bis ins Ziel](docs/street-qa.md#v419). Nur ein exakt passendes Porträt der aktiven Sitzung wiederverwenden. Bei Grafikausfall im großen Einzelreplay die Zeitspur und den Grund zeigen.
 - V418 [Replay unter Last](docs/street-qa.md#v418). Auch bei einem einzelnen Profilmodell ausstehende Zeichenaufträge berücksichtigen. Sprung aus der Zeitlupe auf die Zwischenzeit weiter per echtem Klick testen.
 - V417 [Unabhängige Messungen](docs/gps-field-validation.md#v417). Wiederholte abgeschlossene Browserberichte in der Offline-Auswertung als mehrdeutig markieren. Die realen Referenzsprints bleiben offen.
 - V416 [Sitzungswechsel](docs/street-qa.md#v416) auch nach Ende des Hinweises absichern. [Materialwahl](docs/street-studio.md#v416) im gerenderten Profil mit dem Replay vergleichen. Veraltete Bilder gezielt übergehen.

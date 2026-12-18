@@ -112,7 +112,7 @@ export function ProfileView({userId,name,data,failed,refresh,account=false,sessi
       </Link>:null}
     </header>
     <section className="st-identity">
-      <div className="st-plinth"><Runner userId={userId} className="st-me"/></div>
+      <div className="st-plinth"><Runner userId={userId} className="st-me" preparePortrait={account}/></div>
       <div className="st-entry">
         {!userId&&<small>RUNNER PROFIL</small>}
         <div className={data?'st-identity-band':undefined}>

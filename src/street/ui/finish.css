@@ -552,6 +552,22 @@ body:has(.st-theater[open]) {overflow:hidden}
   border-radius:2px;border-color:white;transform:skewX(-10deg);
   background:repeating-conic-gradient(#fff 0 25%,#001737 25% 50%) center / 8px 8px;
 }
+/* In the solo theater the rail already tracks the precise position.
+   The camera moves over a shorter span and must not show a second dot. */
+.dark .st-theater .st-lane:not([data-pair]) .st-profile-marker,
+.dark .st-theater .st-trace-only:empty {display:none}
+.dark .st-theater .st-lane:not([data-pair]) .st-pacer:not(:has(canvas[data-live]))::before,
+.dark .st-theater .st-lane:not([data-pair]) .st-pacer:not(:has(canvas[data-live]))::after {content:none}
+.dark .st-theater .st-trace-only {
+  position:absolute;top:44%;left:50%;transform:translate(-50%,-50%);pointer-events:none;
+  display:grid;place-items:center;gap:2px;white-space:nowrap;padding:8px 18px 9px;
+  color:#e7faff;font:650 .83rem/1.2 var(--aero-font);border-radius:16px 8px;
+  background:linear-gradient(165deg,#1166a8f5,#052248f5 65%);border:1px solid #b1f4ff;
+  box-shadow:0 4px 12px #00264e80,var(--aero-rim);
+}
+.dark .st-theater .st-trace-only b {
+  color:var(--aero-lime);font:italic 900 1.05rem/1.2 var(--aero-font);text-transform:uppercase;
+}
 .dark .st-theater .st-cursor {
   position:absolute;inset-inline:0;height:3px;pointer-events:none;z-index:2;
 }

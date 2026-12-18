@@ -71,12 +71,15 @@ async function runner(root,failed=false){
   const marker=failed||(!useSheet&&!gpu)
   await root.locator('.st-lane').scrollIntoViewIfNeeded()
   const match='[data-team="'+team+'"]:not([data-profile])'
-  const target=marker?'.st-profile-marker':useSheet?'.st-compact-runner img[data-ready]':
+  const unavailable=mini?'.st-profile-marker':'.st-trace-only[role="status"]'
+  const target=marker?unavailable:useSheet?'.st-compact-runner img[data-ready]':
     'canvas.st-replay-runner[data-live=true]'+match+(mini?'[data-mini]':':not([data-mini])')
   const selected=root.locator(target)
   await selected.waitFor({timeout:20000})
   assert.equal(await root.locator('svg.stride').count(),0)
-  assert.equal(await root.locator('.st-profile-marker:visible').count(),Number(marker))
+  assert.equal(await root.locator('.st-profile-marker:visible').count(),Number(mini&&marker))
+  assert.equal(await root.locator('.st-trace-only:visible').count(),Number(!mini&&marker))
+  if(marker&&!mini)assert.match(await selected.textContent(),/Zeitspur.*3D nicht verfügbar/)
   assert.equal(await root.locator('canvas[data-live]').count(),Number(!marker&&!useSheet))
   assert.equal(await root.locator('.st-compact-runner').count(),Number(useSheet))
   if(!marker&&useSheet){

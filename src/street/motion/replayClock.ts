@@ -62,13 +62,13 @@ export class ReplayStart extends EventTarget {
     return ()=>this.removeEventListener('loading',refresh)
   }
   private update(lane:object,state:'pending'|'ready'|'failed'){
-    const previous=this.loading()
+    const previous=this.loading(),wasUnavailable=this.unavailable
     if(state==='pending')this.pending.add(lane)
     else this.pending.delete(lane)
     if(state==='failed')this.failed.add(lane)
     else this.failed.delete(lane)
     if(!this.pending.size)this.deadline=undefined
-    if(previous!==this.loading())this.dispatchEvent(new Event('loading'))
+    if(previous!==this.loading()||wasUnavailable!==this.unavailable)this.dispatchEvent(new Event('loading'))
   }
   prepare(loading:boolean,lane:object=this){
     this.update(lane,loading?'pending':'ready')

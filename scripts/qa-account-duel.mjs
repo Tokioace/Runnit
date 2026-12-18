@@ -93,9 +93,13 @@ async function profileUpload(canvas,kit){
 }
 
 async function checkRunner(view,marker=false){
-  if(marker)await view.locator('.st-profile-marker').waitFor()
+  if(marker){
+    await view.locator('.st-trace-only[role="status"]').filter({hasText:'3D nicht verfügbar'}).waitFor()
+    assert.ok(await view.locator('.st-cursor').isVisible())
+  }
   assert.equal(await view.locator('svg.stride:visible').count(),0)
-  assert.equal(await view.locator('.st-profile-marker:visible').count(),Number(marker))
+  assert.equal(await view.locator('.st-profile-marker:visible').count(),0)
+  assert.equal(await view.locator('.st-trace-only:visible').count(),Number(marker))
   if(marker)assert.equal(await view.locator('canvas[data-live]').count(),0)
 }
 
@@ -466,15 +470,40 @@ async function inspectSlowStart(theater,model,split,finish){
   const time=theater.getByRole('slider',{name:'Zeit im Replay',exact:true})
   const mid=theater.locator('.st-cuts button').nth(2)
   assert.match((await start.textContent()).trim(),/^Start\s*0,25×$/)
+  // The target is already in view. Measure it on the committed frame and
+  // send a real pointer click without waiting for more animation frames.
+  // A click intercepted by another element or delayed until finish fails.
+  await mid.evaluate(button=>{
+    window.splitPress=null
+    button.addEventListener('click',event=>{
+      const lane=button.closest('.st-timeline')
+      window.splitPress={trusted:event.isTrusted,playing:!!lane.querySelector('button[aria-label="Pause"]')}
+    },{once:true})
+  })
   const {lead,go,normal}=await observeStart(theater,model?'lead':'normal')
   assert.deepEqual(lead,{elapsed:0,rate:'0,25×',label:'Startposition'})
   if(model===0){
     assert.equal(go.rate,'0,25×')
     assert.ok(go.elapsed>0&&go.elapsed<=1500)
     assert.ok(normal.elapsed>=1500&&normal.elapsed<Number(finish))
-    assert.ok(await button('Pause').isVisible())
   }
-  await mid.click()
+  const hit=await mid.evaluate(button=>{
+    const rect=button.getBoundingClientRect()
+    const x=rect.left+rect.width/2,y=rect.top+rect.height/2
+    if(!button.disabled&&button.contains(document.elementFromPoint(x,y)))return {x,y}
+  })
+  assert.ok(hit,'Midpoint button is disabled or covered during playback')
+  const page=theater.page()
+  let deadline
+  try{
+    await Promise.race([
+      page.mouse.click(hit.x,hit.y),
+      new Promise((_,reject)=>{
+        deadline=setTimeout(()=>reject(new Error('Midpoint click exceeded the browser action limit')),9000)
+      })
+    ])
+  }finally{clearTimeout(deadline)}
+  assert.deepEqual(await page.evaluate(()=>window.splitPress),{trusted:true,playing:true})
   assert.equal(await time.inputValue(),split)
   assert.equal(await rate.textContent(),'1×')
   assert.ok(await button('Replay starten').isVisible())

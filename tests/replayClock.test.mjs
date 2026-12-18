@@ -470,3 +470,18 @@ test('a slow rival coalesces both draws without moving the finish or blocking th
   assert.equal(peer.deleted.length,3)
   assert.equal(r.model.busy(),false)
 })
+
+test('context loss after a successful draw notifies a paused replay until recovery',()=>{
+  const model=new ReplayStart()
+  const states=[]
+  const stop=model.listen(()=>states.push([model.loading(),model.unavailable]))
+  const lane={}
+  model.prepare(false,lane)
+  model.fail(lane)
+  model.fail(lane)
+  model.prepare(true,lane)
+  model.prepare(false,lane)
+  stop()
+  model.fail(lane)
+  assert.deepEqual(states,[[false,true],[true,false],[false,false]])
+})

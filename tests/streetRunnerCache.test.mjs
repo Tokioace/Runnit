@@ -189,3 +189,103 @@ test('updated clothing bypasses stale full-body captures while retaining unaffec
     assert.doesNotMatch(render(false),/<image /)
   }
 })
+
+test('a recovered Home or Profile portrait follows only this session and exact outfit into read-only race views',async t=>{
+  const {portraitSession,PortraitContext}=await import('../src/street/motion/portraitSession.ts')
+  const original=Object.getOwnPropertyDescriptor(globalThis,'localStorage')
+  const look={...teamLook(1,false),top:8,legs:7,accessory:7}
+  const src='data:image/webp;base64,AAAA'
+  const stale='data:image/png;base64,BBBB'
+  let saved=look,writes=0
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
+    getItem:key=>JSON.stringify(key.includes('runnerArt')?{look,portrait:stale}:saved),
+    setItem(){writes++}
+  }})
+  t.after(()=>original?Object.defineProperty(globalThis,'localStorage',original):delete globalThis.localStorage)
+  const page=new EventTarget()
+  const controller=new AbortController()
+  const session=portraitSession('owner',controller.signal)
+  const dispose=session.mount(page)
+  t.after(dispose)
+  const render=(props={},scope=session)=>renderToStaticMarkup(h(PortraitContext.Provider,{value:scope},
+    h(Runner,{userId:'owner',portrait:true,imageOnly:true,...props})))
+  const publish=()=>session.prepare('owner',look)(src)
+  assert.equal(render(),'')
+  assert.equal(session.prepare('other',look),undefined)
+  assert.equal(session.prepare(undefined,look),undefined)
+  session.prepare('owner',look)('https://invalid.example')
+  assert.equal(render(),'')
+  publish()
+  assert.ok(render().includes(src))
+  assert.ok(render({imageOnly:false,renderMissing:false}).includes(src))
+  assert.equal(render({userId:'other'}),'')
+  assert.equal(render({userId:undefined}),'')
+  assert.equal(render({frame:'portrait'}),'')
+  assert.equal(render({look}),'')
+  assert.equal(render({head:true}),'')
+  assert.equal(render({portrait:false}),'')
+  assert.equal(render({},portraitSession('owner',new AbortController().signal)),'')
+  for(const field of Object.keys(look)){
+    saved={...look,[field]:look[field]===0?1:0}
+    assert.ok(!render().includes(src),field)
+  }
+  saved=look
+  assert.ok(render().includes(src))
+  controller.abort()
+  assert.equal(render(),'')
+  assert.equal(session.prepare('owner',look),undefined)
+  assert.equal(writes,0)
+})
+
+test('session portrait invalidation retires late or stale draws on page cache, outfit and account changes',async t=>{
+  const {portraitSession}=await import('../src/street/motion/portraitSession.ts')
+  const original=Object.getOwnPropertyDescriptor(globalThis,'localStorage')
+  const look=coachLooks.Zoe
+  let stored=look
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem(){return JSON.stringify(stored)}}})
+  t.after(()=>original?Object.defineProperty(globalThis,'localStorage',original):delete globalThis.localStorage)
+  const page=new EventTarget()
+  const controller=new AbortController()
+  const session=portraitSession('owner',controller.signal)
+  const dispose=session.mount(page)
+  const src='data:image/webp;base64,AAAA'
+  const read=()=>session.read('owner',look)
+  const storage=key=>Object.assign(new Event('storage'),{key})
+  const prepare=()=>session.prepare('owner',look)
+  const late=prepare()
+  stored=coachLooks.Zak
+  late(src)
+  assert.equal(read(),undefined)
+  stored=look
+  let changes=0
+  const unsubscribe=session.subscribe(()=>changes++)
+  for(const event of [new Event('runnit:outfit'),storage('runnit:street:v1:["owner","runner"]'),storage(null),new Event('pagehide')]){
+    prepare()(src)
+    const pending=prepare()
+    page.dispatchEvent(storage('runnit:street:v1:["other","runner"]'))
+    assert.equal(read(),src)
+    page.dispatchEvent(event)
+    assert.equal(read(),undefined)
+    if(event.type==='pagehide'){
+      assert.equal(prepare(),undefined)
+      page.dispatchEvent(new Event('pageshow'))
+    }
+    pending(src)
+    assert.equal(read(),undefined)
+  }
+  assert.equal(changes,8)
+  unsubscribe()
+  const pending=prepare()
+  prepare()(src)
+  dispose()
+  pending(src)
+  assert.equal(read(),undefined)
+  assert.equal(changes,8)
+  const cleanup=session.mount(page)
+  const old=prepare()
+  controller.abort()
+  page.dispatchEvent(new Event('pageshow'))
+  old(src)
+  assert.equal(read(),undefined)
+  cleanup()
+})

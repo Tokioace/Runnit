@@ -6,6 +6,7 @@ import { Wordmark } from './street/ui/Home';
 import { legacySprint60, resolveSprintContract } from './lib/legacySprint60';
 import { supabase } from './lib/supabaseClient';
 import { launchDestination } from './lib/launchDestination';
+import { PortraitProvider } from './street/motion/portraitSession';
 import { shouldPlayIntro } from './street/motion/settings';
 import { mountButtonSounds } from './street/motion/interfaceSound';
 import { leaveRaceMenu, mountAnnouncer, warmAnnouncer } from './street/motion/announcer';
@@ -307,6 +308,7 @@ export default function App() {
   const loadingMessage = loadingMenu(location.pathname, location.search);
   return (
     <div className="dark">
+      <PortraitProvider owner={auth.user?.id} signal={auth.user?.sessionSignal}>
       <Suspense key={location.pathname} fallback={<AppLoadingScreen message={loadingMessage ?? 'Ansicht wird geladen …'} menu={Boolean(loadingMessage)} />}>
         <RouteReady onReady={setReadyRoute}/>
         <Routes>
@@ -370,6 +372,7 @@ export default function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>
+      </PortraitProvider>
       {!(location.pathname==='/routes' && new URLSearchParams(location.search).has('run')) && ['/races','/coach','/home','/routes','/rivals','/leaderboard','/profile','/runner'].includes(location.pathname) &&
         <Suspense fallback={null}><Coach hintsReady={readyRoute===location.pathname} ghostReady={ghostReady} key={raceSessionKey(auth.user)} userId={auth.user?.id}/></Suspense>}
     </div>
