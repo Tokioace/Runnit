@@ -171,8 +171,11 @@ function WeeklyStats({userId,sessionSignal}:Props){
        {totals.weeklyStepSessions < totals.weeklySessions && <p>
          {totals.weeklyStepSessions ? `Schritte aus ${totals.weeklyStepSessions} von ${totals.weeklySessions} Läufen.` : 'Keine Schrittwerte verfügbar.'}
        </p>}
-       <ActivityChart days={stats.days}/>
-       {!totals.weeklySessions&&<p>Noch kein Lauf in dieser Woche. <Link to="/races">Zum Sprint <ArrowRight size={16}/></Link></p>}
+       {totals.weeklySessions>0 ? <ActivityChart days={stats.days}/> :
+         <div className="week-opening">
+           <p>Noch kein Lauf in dieser Woche.</p>
+           <Link className="aero-cta" to="/races">Zum Sprint <ArrowRight size={16} aria-hidden/></Link>
+         </div>}
      </section>
 
      <section className="aero-glass" aria-labelledby="stats-form">

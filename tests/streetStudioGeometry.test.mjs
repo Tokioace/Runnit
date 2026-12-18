@@ -55,10 +55,10 @@ test('team portrait tiles never reuse a stale garment or palette',()=>{
   }
 });
 
-test('both athletes cache the six catalogue categories by the exact candidate outfit',()=>{
+test('both athletes cache the seven catalogue categories by the exact candidate outfit',()=>{
   const all=new Set();
   for(const look of [teamLook(0,false),teamLook(1,false)]){
-    for(const field of ['face','hair','accessory','top','legs','shoes']){
+    for(const field of ['face','hair','accessory','build','top','legs','shoes']){
       for(const index of choices[field].keys()){
         const key=photoKey(field,look,index);
         assert.equal(all.has(key),false,field+' '+index);

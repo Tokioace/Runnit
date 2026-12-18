@@ -121,9 +121,10 @@ try{
   const loop=Array.from({length:24},(_,i)=>[a[0]+.002*Math.sin(i*Math.PI/12),a[1]+.002*Math.cos(i*Math.PI/12)])
   loop.push(loop[0])
   await page.setViewportSize({width:320,height:504})
-  await page.evaluate(points=>sessionStorage.setItem('runnit:practice:v1:guest',
-    JSON.stringify([{id:'local-ring',owner:'guest',name:'Runde',points,history:[],public:0}])),loop)
-  await page.goto('/routes?edit=local-ring')
+  const practiceId='local-'+crypto.randomUUID()
+  await page.evaluate(([points,practiceId])=>sessionStorage.setItem('runnit:practice:v1:guest',
+    JSON.stringify([{id:practiceId,owner:'guest',name:'Runde',points,history:[],public:0}])),[loop,practiceId])
+  await page.goto('/routes?edit='+practiceId)
   await button('Fußwege').click()
   await page.getByText(/20 von 25 Punkten/).waitFor()
   await button('Manuell').click()

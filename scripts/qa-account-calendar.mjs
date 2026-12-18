@@ -285,6 +285,39 @@ try{
     }finally{holdCalendar.resolve();holdCalendar=undefined}
     await inspect(outgoing,sent,time(48))
 
+    // A cached page can still report visible. A reconnect before pageshow
+    // must not restore private appointments or start a second list read.
+    const prior=reads.length
+    await page.evaluate(()=>{
+      Object.defineProperty(navigator,'onLine',{configurable:true,value:false})
+      window.dispatchEvent(new Event('offline'))
+    })
+    await calendar.getByRole('alert').filter({hasText:'Offline'}).waitFor()
+    assert.equal(await cards.count(),0)
+    assert.equal(await calendar.locator('time').count(),0)
+    assert.ok(!(await calendar.textContent()).includes(incoming.name))
+    await refresh.click()
+    await page.evaluate(()=>{
+      window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}))
+      delete navigator.onLine
+      window.dispatchEvent(new Event('online'))
+      window.dispatchEvent(new Event('focus'))
+    })
+    await calendar.getByRole('status').filter({hasText:'Termine laden'}).waitFor()
+    assert.ok(await refresh.isDisabled())
+    assert.equal(await cards.count(),0)
+    assert.equal(reads.length,prior)
+    holdCalendar=Promise.withResolvers()
+    try{
+      await Promise.all([page.waitForRequest(backend+calendarRPC),page.evaluate(()=>{
+        window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}))
+      })])
+      assert.equal(await cards.count(),0)
+      await privateOnly()
+    }finally{holdCalendar.resolve();holdCalendar=undefined}
+    await inspect(confirmed,booked,time(6))
+    assert.deepEqual(reads.slice(prior),['auth','contacts','auth','calendar'])
+
     await reload('empty')
     await calendar.getByRole('heading',{name:'Noch keine Termine',exact:true}).waitFor()
     assert.equal(await cards.count(),0)

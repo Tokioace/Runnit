@@ -490,11 +490,18 @@ try {
   await own.waitFor()
   assert.match(await ready.getAttribute('aria-label'),/Duellsiege/)
   await checkFaces(ready,'zoe',1)
-  await records.locator('.record-personal').getByText(/bis zu 150 geladenen Verlaufseinträgen/).waitFor()
+  // A public aggregate can cover duels outside the loaded private history.
+  const personal=records.locator('.record-personal')
+  await personal.getByText('Kein abgeschlossenes Duell im geladenen Verlauf (max. 150 Einträge).',{exact:true}).waitFor()
+  assert.equal(await own.locator('small').textContent(),'Du · 1 Duell')
+  assert.doesNotMatch(await personal.textContent(),/0 Siege|0 Duelle/)
   await capture('rankings-ladder')
   await page.goto(origin+'/leaderboard?classic=1')
   await records.getByRole('tab',{name:'Rivalen',selected:true}).waitFor()
-  await records.locator('.record-totals').waitFor()
+  await records.getByRole('link',{name:'Meine Rennen',exact:true}).waitFor()
+  assert.equal(await records.locator('.record-totals').count(),0)
+  assert.equal(await records.getByRole('link',{name:'Meine Rennen'}).getAttribute('href'),'/stats?history=1')
+  await records.getByText('Im geladenen Verlauf fehlt ein 1v1 mit beiden Zielzeiten.',{exact:true}).waitFor()
   assert.equal(await page.locator('.runnit-legends,.runnit-game-dock').count(),0)
   await records.getByText(/bis zu 150 geladenen Verlaufseinträgen/).waitFor()
   await capture('rankings-rivals')
@@ -502,6 +509,8 @@ try {
   await page.reload()
   const showdown=records.locator('.record-pair')
   await showdown.waitFor()
+  await records.locator('.record-totals').waitFor()
+  assert.equal(await records.getByRole('link',{name:'Meine Rennen'}).count(),0)
   assert.equal(await showdown.locator(head).getAttribute('href'),portrait('zoe'))
   assert.equal(await showdown.locator('.sr-crest').count(),1)
   assert.equal(await showdown.locator('div').last().locator('.sr-crest').count(),1)
@@ -534,8 +543,24 @@ try {
   await checkFaces(ready,'zak',1)
   assert.equal(await ready.locator('.soc-row').nth(1).locator('.sr-crest').count(),1)
 
-  await page.evaluate(key=>localStorage.removeItem(key),sessionKey)
+  // Also expire this session while the result is still mounted. A reload
+  // would hide stale portraits by clearing the entire React tree.
+  const signedInDocument=await page.evaluateHandle(()=>document)
   viewer=null
+  await page.evaluate(key=>{
+    localStorage.removeItem(key)
+    const channel=new BroadcastChannel(key)
+    channel.postMessage({event:'SIGNED_OUT',session:null})
+    channel.close()
+  },sessionKey)
+  await records.locator('.soc-row.soc-earned').waitFor({state:'detached'})
+  // A real sign-out takes the guest to Home. Check removal in the same
+  // document before reopening the three public records as a guest.
+  await page.waitForURL(origin+'/home')
+  await records.waitFor({state:'detached'})
+  assert.ok(await signedInDocument.evaluate(doc=>doc===document))
+  await signedInDocument.dispose()
+  assert.equal(await page.locator(head).count(),0)
   await page.goto(recordURL)
   await ready.locator('.soc-row').nth(2).waitFor()
   await checkFaces(ready)

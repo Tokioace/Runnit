@@ -840,3 +840,15 @@ Helle Fläche ohne Einsätze in der Track Jacket, keine Nummer beim Court Jersey
 ## V172 · Gesicht und Ausrüstung im Stadion
 
 Das Standardvisier war beim eigenen Lauf eine grüne Fläche. Kreolen verschwanden und zwei Frisuren waren kaum unterscheidbar. Beide Bahnen teilen jetzt die Kopfdetails. Sechs Accessoire-Paare bei 390 × 844 mit pausierter identischer Demo-Zeit geprüft. In der Gesamtansicht bleiben Gesichter sehr klein und vereinfacht. Einzelne Details ersetzen die Abnahme von Proportionen, Blick, Pose und Animation auf iPhones nicht.
+
+## V450 · Körperbau und private Bilanz
+
+[Creator bei 390 × 844](review/v450-koerper.webp) mit Zak oben und Zoe unten. Links Zahlen, rechts die jeweils drei Varianten im selben Outfit. Bei 320 × 568 bleiben Fokusrahmen, Häkchen und der ausgeschriebene Körperbau wichtig, da die Silhouetten ähnlich wirken. Die Szene wurde zusätzlich im Querformat geprüft.
+
+[Wertung bei 320 × 568](review/v450-wertung.webp) mit einem öffentlichen Sieg außerhalb des geladenen Verlaufs. Die rechte Fassung benennt die Grenze der privaten Daten, der öffentliche Platz bleibt sichtbar. Synthetische Konten in Chromium. Zwei zusätzliche Bildreihen erfassen erstmals gemeinsam die Standort- und Verbindungsfehler sowie die Zuordnung von Profil und Freigabe.
+
+## V451–452 · Laufbahnen, Rivalen und Wochenstart
+
+[Laufbahn bei 320 × 568](review/v451-bahn.webp). Die drei Werkzeuge belegen eine Reihe mit 44 px Höhe. Beim bisherigen Zeilenumbruch lag „Ausblenden“ allein. Jetzt sind zusätzlich 44 px der Karte zu sehen. Bei 125 Prozent Schriftgröße dürfen die Werkzeuge in mehrere Zeilen fließen.
+
+[Wochenstart und Rivalen](review/v452-woche.webp). Links liegt „Wochenziel anpassen“ teilweise unter der Navigation. Rechts bietet die Woche ohne Läufe den Einstieg über ein Startblockmotiv. Darunter ersetzt „Meine Rennen“ die drei Nullwerte für eine leere Duellbilanz. Die beiden Gesichter bleiben oberhalb des Hinweises frei. Beide Flächen auch bei 390 × 844 geprüft. Bei 320 × 568 beginnt der nächste Statistikabschnitt unterhalb des sichtbaren Bereichs. Er ist durch Scrollen erreichbar.

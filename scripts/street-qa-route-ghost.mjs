@@ -17,8 +17,9 @@ page.setDefaultTimeout(7500)
 const errors=[]
 page.on('pageerror',err=>errors.push(err.message))
 await page.route('**/*',r=>new URL(r.request().url()).origin===origin.origin?r.continue():r.abort())
-await page.addInitScript(()=>{
-  const course={id:'local-quai',name:'Uferweg',owner:'guest',points:[[0,0],[.00061,0],[.00073,.00028],[.00107,.00029],[.0014,.00051],[.0016,.00023]],meters:222,public:0,
+const practiceId='local-'+crypto.randomUUID()
+await page.addInitScript(practiceId=>{
+  const course={id:practiceId,name:'Uferweg',owner:'guest',points:[[0,0],[.00061,0],[.00073,.00028],[.00107,.00029],[.0014,.00051],[.0016,.00023]],meters:222,public:0,
     history:[{id:'one',name:'Du',ms:23000,user_id:'guest',points:[{m:0,ms:0},{m:50,ms:5100},{m:100,ms:10000},{m:150,ms:15700},{m:222,ms:23000}],created:Date.now(),eligible:0}]}
   sessionStorage.setItem('runnit:practice:v1:guest',JSON.stringify([course]))
   Object.defineProperty(navigator,'geolocation',{value:{
@@ -30,7 +31,7 @@ await page.addInitScript(()=>{
     },
     clearWatch(){window.fix=undefined}
   }})
-})
+},practiceId)
 const shot=name=>page.screenshot({path:join(out,name+'.jpg'),quality:90})
 try{
   await page.clock.install({time:new Date('2026-01-03T00:00:00Z')})
@@ -39,7 +40,7 @@ try{
   // notification. Dispatch a queued fix after restore even if clearWatch ran.
   const interrupted=[]
   for(const phase of ['waiting','running']){
-    await page.goto('/routes?run=local-quai')
+    await page.goto('/routes?run='+practiceId)
     await page.getByLabel(/Strecke und Auslauf/).check()
     await page.getByRole('button',{name:/GPS aktivieren/}).click()
     await page.locator('.rt-run[data-phase=waiting]').waitFor()
@@ -72,7 +73,7 @@ try{
   await page.evaluate(()=>window.fix(0))
   await page.locator('.rt-telemetry').waitFor()
   await page.locator('.rt-stop').tap()
-  await page.goto('/routes?run=local-quai&ghost=missing')
+  await page.goto('/routes?run='+practiceId+'&ghost=missing')
   await page.getByText('Dieser Ghost ist nicht mehr verfügbar.').waitFor()
   assert.equal(await page.locator('.rt-verify').count(),0)
   await page.getByRole('link',{name:'Zur Strecke'}).click()

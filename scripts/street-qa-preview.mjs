@@ -10,6 +10,7 @@ await mkdir(output,{recursive:true})
 const {chromium}=await import(process.env.STREET_QA_PLAYWRIGHT??'playwright')
 const browser=await chromium.launch({executablePath:process.env.STREET_QA_BROWSER,args:['--enable-unsafe-swiftshader']})
 const page=await browser.newPage({baseURL:origin,viewport:{width:375,height:524},isMobile:true,hasTouch:true})
+await page.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort())
 const errors=[],requests=[]
 let loads=0
 page.on('pageerror',err=>errors.push(err.message))
@@ -116,12 +117,17 @@ try {
   assert.equal(await digit.innerText(),frozen)
   await page.emulateMedia({reducedMotion:'no-preference'})
   await checkLandscape('countdown')
+  // Hold the preview clock across the first running frame. Software WebGL
+  // can otherwise finish the entire 8 s race during Playwright's hit test.
+  await page.clock.install()
+  await page.clock.pauseAt(new Date(await page.evaluate(()=>Date.now()+1000)))
   await btn('Fortsetzen').click()
+  await page.locator('[data-sprint=countdown][data-paused=false]').waitFor()
+  await page.clock.fastForward(3200)
   await page.locator('[data-sprint=running]').waitFor()
-  // Stop while the first running frames are visible, before a slow
-  // software GPU can spend the remaining race processing the tap.
   await btn('Pause').click()
   await page.locator('[data-sprint=running][data-paused=true]').waitFor()
+  await page.clock.resume()
   const readout=page.locator('.runnit-ghost-timer')
   const paused=await readout.innerText()
   const ghost=page.locator('.demo-pacer>canvas')
@@ -177,9 +183,14 @@ try {
   await shot('finish')
   await checkLandscape('finish')
   assert.deepEqual(await page.locator('.demo-board strong').allInnerTexts(),['8,09 s','8,32 s'])
+  // Keep the 1.5 s finish clip from expiring while WebGL reacquires its
+  // canvas. Only the test controls time, the UI still receives a real tap.
+  await page.clock.pauseAt(new Date(await page.evaluate(()=>Date.now()+1000)))
   await btn('Zielsprint in Zeitlupe').click()
   await page.locator('[data-photo=true]').waitFor()
   await btn('Pause').click()
+  await page.locator('[data-photo=true][data-paused=true]').waitFor()
+  await page.clock.resume()
   const jog=page.getByRole('slider',{name:'Zeitlupe spulen'})
   await jog.focus()
   await jog.press('End')
@@ -200,9 +211,11 @@ try {
   assert.match(await readout.innerText(),/6,59/)
   await page.setViewportSize({width:568,height:320})
   const rail=page.locator('.runnit-ghost-progress')
+  await page.clock.pauseAt(new Date(await page.evaluate(()=>Date.now()+1000)))
   const box=await rail.boundingBox()
   await btn('Fortsetzen').click()
   assert.deepEqual(await rail.boundingBox(),box)
+  await page.clock.fastForward(240)
   // Home is the minimum. Wait until the clock actually advances a frame
   // before requesting a one-millisecond rewind, even on a slow GPU.
   await page.waitForFunction(()=>{
@@ -212,6 +225,8 @@ try {
   await jog.press('ArrowLeft')
   await btn('Fortsetzen').waitFor()
   await btn('Fortsetzen').click()
+  await page.clock.fastForward(6500)
+  await page.clock.resume()
   await page.setViewportSize({width:390,height:844})
   await btn('Nochmal ansehen').click()
   await page.locator('[data-sprint=countdown]').waitFor()
@@ -222,11 +237,12 @@ try {
   assert.equal(await page.evaluate(()=>window.reads),0)
 
   // The dialog is nested in route preparation and inherits its typography.
-  await page.evaluate(()=>sessionStorage.setItem('runnit:practice:v1:guest',JSON.stringify([{
-    id:'local-test',name:'QA Loop',points:[[9.4274,48.948],[9.4294,48.948],[9.4294,48.9497]],
+  const practiceId='local-'+crypto.randomUUID()
+  await page.evaluate(practiceId=>sessionStorage.setItem('runnit:practice:v1:guest',JSON.stringify([{
+    id:practiceId,name:'QA Loop',points:[[9.4274,48.948],[9.4294,48.948],[9.4294,48.9497]],
     meters:339,history:[],public:0,owner:'guest',
-  }])))
-  await page.goto('/routes?run=local-test')
+  }])),practiceId)
+  await page.goto('/routes?run='+practiceId)
   await btn('Rennvorschau ohne GPS').click()
   await btn('Pause').click()
   await checkWordmark('course')

@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 18. Dezember 2026 · V449 · Verlauf, Rangliste, Zieleinlauf und Creator · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 18. Dezember 2026 · V452 · Creator, Rivalen, Laufbahnen und Wochenstart · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V449
+## Aktueller Prüfstand V452
+
+Alle sechs GitHub-Prüfungen von V449 (`e06eb9d3`) bestanden, einschließlich [Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/50308408511) und [isolierter SQL-Prüfung](https://github.com/Tokioace/Runnit/actions/runs/50308408493). Die Installations- und Rücksetzdateien stimmten mit den geprüften Quellen überein. Für [1.1 (1224)](https://github.com/Tokioace/Runnit/actions/runs/50308408490) stimmen Eingabebeleg und protokollierter SHA-256 überein. Signatur und Upload wurden übersprungen.
+
+[V450](street-qa.md#v450) ergänzt die Körperansichten im Creator und trennt die öffentliche Wertung vom geladenen privaten Verlauf. [V451](street-qa.md#v451) bündelt die Kartenaktionen, schützt private Termine beim Wiederverbinden und führt bei fehlenden Duellen zur eigenen Historie. [V452](street-qa.md#v452) gibt in einer leeren Woche dem nächsten Sprint Platz. Auf RUNNIT-BETA stehen 60-m-Aktivierung und gemeinsames Replay noch aus. Unverändert fehlen der unabhängige Identitätsnachweis für 951, Geräteabnahme und bestätigte Verteilung.
+
+## Prüfstand V449
 
 Alle sechs GitHub-Prüfungen von V446 (`16825997`) bestanden, einschließlich [Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/50290756161) und [isolierter Wiederherstellungsprobe](https://github.com/Tokioace/Runnit/actions/runs/50290756329). Das SQL-Paket stimmte mit den geprüften Quellen überein. Für [1.1 (1223)](https://github.com/Tokioace/Runnit/actions/runs/50290756197) stimmen Eingabebeleg und SHA-256 im Protokoll überein. Signatur und Upload wurden übersprungen.
 

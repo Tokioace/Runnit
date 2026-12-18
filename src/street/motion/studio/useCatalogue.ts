@@ -1,32 +1,32 @@
 import {useEffect, useRef, useState, type RefObject} from 'react';
 import {choices, type Look} from '../settings';
 import type {Capture} from './Studio';
-import type {CataloguePart} from './studioView.ts';
+import type {AthleteCataloguePart} from './studioView.ts';
 
 const keys=Object.keys(choices) as (keyof Look)[];
 
-function candidate(field:CataloguePart,look:Look,index:number) {
+function candidate(field:AthleteCataloguePart,look:Look,index:number) {
   const item={...look,[field]:index};
   // Only the preview tile reveals the face beneath the eyewear.
   if(field==='face')item.accessory=1;
   return item;
 }
 
-function photoKey(field:CataloguePart,look:Look,index:number) {
+function photoKey(field:AthleteCataloguePart,look:Look,index:number) {
   // Even the portrait shows part of the shoulders. Cache the exact look
   // we render, including the candidate rather than the currently worn cut.
   const item=candidate(field,look,index);
   return [field,...keys.map(key=>item[key])].join('-');
 }
 
-// At most one small readback per idle interval. Keep the existing neutral
-// catalogue for unsupported hardware, context loss and uncached items.
+// At most one small readback per idle interval. Keep the numbered buttons
+// for unsupported hardware, context loss and uncached items.
 export function useCatalogue(
   field:keyof Look, look:Look, active:boolean, strip:RefObject<HTMLDivElement>, studio:RefObject<Capture>, covered:boolean
 ){
   const cache=useRef(new Map<string,string>());
   const [,refresh]=useState(0);
-  const part=field==='accessory'||field==='hair'||field==='face'||
+  const part=field==='accessory'||field==='hair'||field==='face'||field==='build'||
     field==='top'||field==='legs'||field==='shoes'?field:null;
   useEffect(()=>{
     const rail=strip.current;

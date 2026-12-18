@@ -341,9 +341,15 @@ export async function inspectFinishJumps(theater,ownMs,rivalMs,mode){
         assert.equal(Number(await time.inputValue()),0)
         await theater.locator('.st-cuts button').nth(1).click()
         const start=Number(await time.inputValue())
-        await theater.getByRole('button',{name:'Replay starten',exact:true}).click()
-        await page.waitForFunction(t=>Number(document.querySelector('dialog[open] .st-transport input')?.value)>t,start)
-        const hit=await jump.evaluate(el=>{
+        // Arm the hit test before playback. Crossing the browser protocol
+        // twice after the first live frame can consume the rest of the race
+        // on a software GPU. Still require real input on a moving clock.
+        const [hit]=await Promise.all([jump.evaluate(async(el,start)=>{
+          const clock=el.closest('.st-timeline').querySelector('.st-transport input')
+          const deadline=performance.now()+9000
+          while(clock.isConnected&&clock.valueAsNumber<=start&&performance.now()<deadline)
+            await new Promise(resolve=>requestAnimationFrame(resolve))
+          if(!clock.isConnected||!(clock.valueAsNumber>start))return
           const r=el.getBoundingClientRect(),badge=el.querySelector('strong').getBoundingClientRect()
           const track=el.nextElementSibling.getBoundingClientRect()
           const slider=el.closest('.st-lane').querySelector('input').getBoundingClientRect()
@@ -359,7 +365,7 @@ export async function inspectFinishJumps(theater,ownMs,rivalMs,mode){
               document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)===el)
           if(tappable&&el.closest('.st-timeline').querySelector('button[aria-label="Pause"]'))
             return {x:r.x+r.width/2,y:r.y+r.height/2}
-        })
+        },start,{timeout:11000}),theater.getByRole('button',{name:'Replay starten',exact:true}).click()])
         assert.ok(hit,name+' finish must be tappable outside the track during playback at '+width)
         try{
           await pressDuringReplay(page,hit,touch)

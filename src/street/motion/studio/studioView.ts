@@ -2,6 +2,7 @@ import type { Frame } from '../Runner';
 
 export type StudioFrame=Frame|'welcome';
 export type CataloguePart='face'|'top'|'legs'|'shoes'|'hair'|'accessory';
+export type AthleteCataloguePart=CataloguePart|'build';
 
 // The portrait viewer only wakes for the first blink in this cycle.
 export const blinkOnset=3.2;

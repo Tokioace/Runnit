@@ -1,10 +1,10 @@
 import {forwardRef} from 'react';
 import {profileBody,type Identity,type Look} from '../settings';
-import type {CataloguePart, StudioFrame} from './studioView.ts';
+import type {AthleteCataloguePart, StudioFrame} from './studioView.ts';
 import TeamStudio from './TeamStudio';
 
 export type StudioProps = Identity & { look:Look; frame:StudioFrame; hairTool:boolean; covered:boolean; uncovered:boolean; onAvailable:(enabled:boolean)=>void; onTeamLoading:(loading:boolean)=>void };
-export type Capture = { ready:()=>boolean; sample:(field:CataloguePart,look:Look)=>Promise<string|undefined>|undefined; remember:()=>void; rotate:()=>void; center:(frame:'body'|'welcome')=>void; thumbnail:()=>string|undefined };
+export type Capture = { ready:()=>boolean; sample:(field:AthleteCataloguePart,look:Look)=>Promise<string|undefined>|undefined; remember:()=>void; rotate:()=>void; center:(frame:'body'|'welcome')=>void; thumbnail:()=>string|undefined };
 
 // Only a change of athlete requires a new mesh. All clothing and portrait
 // edits, including a return to the original outfit, reuse its live canvas.

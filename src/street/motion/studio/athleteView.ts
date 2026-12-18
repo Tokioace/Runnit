@@ -1,6 +1,6 @@
 import {profileBody,visorStyle,type Look} from '../settings';
 import {comicLens,teamLens,hideShield,type ComicFrame} from './comicModel';
-import {blinkOnset,blinkSpan,type CataloguePart} from './studioView.ts';
+import {blinkOnset,blinkSpan,type AthleteCataloguePart} from './studioView.ts';
 import {catalogueTarget} from './catalogueTarget.ts';
 import {athleteDevice} from './athleteDevice';
 
@@ -39,14 +39,15 @@ export async function openAthlete(canvas:HTMLCanvasElement,id:0|1,signal:AbortSi
   return {
     dispose(){shelf?.dispose();dispose();},
     lost:()=>gl.isContextLost(),
-    sample(field:CataloguePart,look:Look){
+    sample(field:AthleteCataloguePart,look:Look){
       if(signal.aborted||profileBody(look)!==id)return;
       if(shelf===undefined)shelf=catalogueTarget(gl,exportCatalogue);
       return shelf?.take((width,height)=>{
         const hair=field==='hair';
-        const yaw=field==='shoes'?-1.33:hair?(id?-.98:-.71):field==='accessory'&&look.accessory===4?-.84:-.32;
-        // Crop the clothed athlete to the piece under review at rail scale.
-        const lens=field==='top'?{height:.86,y:1.10,depth:.03,distance:2.55}:
+        const yaw=field==='build'?0:field==='shoes'?-1.33:hair?(id?-.98:-.71):field==='accessory'&&look.accessory===4?-.84:-.32;
+        // Keep shoulders and waist frontal at one scale per rig across all builds.
+        const lens=field==='build'?{height:id?.78:.92,y:id?1.04:1,depth:.02,distance:2.55}:
+          field==='top'?{height:.86,y:1.10,depth:.03,distance:2.55}:
           field==='legs'?{height:1.04,y:.53,depth:0,distance:2.85}:
           field==='shoes'?{height:.55,y:.105,depth:.024,distance:1.5}:
           hair?teamLens(id,'portrait',width/height):

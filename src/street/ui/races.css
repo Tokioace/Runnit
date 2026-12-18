@@ -73,8 +73,16 @@
 .sr-loc-detail input { width:22px; height:22px; flex:none; }
 .sr-loc-map { height:226px; border-radius:12px; }
 .sr-loc-marker { background:#00224e; border:2px solid white; border-radius:50%; font:bold 1rem/24px var(--aero-font); width:28px; text-align:center; color:var(--aero-lime); }
-.sr-loc-tools { display:flex; justify-content:space-between; flex-wrap:wrap; }
+.sr-loc-tools { display:flex; flex-wrap:wrap; gap:4px; }
 .sr-loc-tools > *, .sr-loc-source { display:inline-flex; align-items:center; color:var(--aero-cyan); min-height:44px; text-decoration:underline; }
+.sr-loc-tools > * {
+  box-sizing:border-box; flex:1 1 5.5rem; min-width:44px; justify-content:center; padding:4px 2px;
+  font:650 .875rem/1.2 var(--aero-font); text-align:center; text-underline-offset:2px;
+  border-radius:12px; background:var(--aero-glass); box-shadow:inset 0 0 0 1px #83ddff96;
+}
+.sr-loc-tools > a+a { flex:6 1 5.75rem; }
+.sr-loc-tools > button { color:white; text-decoration:none; }
+.sr-loc-tools > :active { background:var(--aero-navy); }
 @media (min-width:880px) {
   .sr-races .aero-wrap { width:min(1024px,96%); }
   .sr-race-hero { min-height:270px; }
@@ -144,6 +152,7 @@
   color:white;width:min(100%,560px);margin:auto auto 0;
   max-width:none;max-height:calc(100dvh - env(safe-area-inset-top,0px) - 12px);
   overscroll-behavior:contain;padding:0 12px max(16px,env(safe-area-inset-bottom));
+  padding-inline:max(12px,env(safe-area-inset-left,0px)) max(12px,env(safe-area-inset-right,0px));
 }
 .sr-search[open] {display:grid;gap:7px;grid-template-columns:minmax(0,1fr)}
 .sr-search::backdrop {background:#001125ab}

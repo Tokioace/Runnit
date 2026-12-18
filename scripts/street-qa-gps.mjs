@@ -245,17 +245,26 @@ try {
   await page.getByRole('button', {name: /^Lauf abbrechen$/i}).click()
   await state('stopped').waitFor()
 
+  // Keep the expired-session probe on a fresh sprint. The active-duel
+  // screen replaces the sensor action with a link back to the race.
+  const expired=await context.newPage()
+  await expired.route('**/*',route=>new URL(route.request().url()).origin===target.origin?route.continue():route.abort())
+  expired.on('pageerror',err=>errors.push(err.message))
+  await expired.goto(sprint)
+  const retrySensors=expired.getByRole('button',{name:/Sensoren freigeben/i})
+  await retrySensors.waitFor()
   await call('sprint', {method: 'POST', path: 'duels', body: {
     host_user_id: owner, target_distance_m: 50, location: 'SRID=4326;POINT(0 10)'
   }})
   await page.goto(sprint)
   await sensors.click()
   await state('error').getByRole('link', {name: /Zum aktiven Duell/i}).waitFor()
+  assert.equal(await sensors.count(),0)
   await context.clearCookies()
-  await sensors.click()
-  await page.getByRole('heading', {name: 'Testsitzung unterbrochen'}).waitFor()
-  await page.getByRole('button', {name: /Anmeldung neu laden/i}).click()
-  await page.waitForURL(/\/login\?next=/)
+  await retrySensors.click()
+  await expired.getByRole('heading', {name: 'Testsitzung unterbrochen'}).waitFor()
+  await expired.getByRole('button', {name: /Anmeldung neu laden/i}).click()
+  await expired.waitForURL(/\/login\?next=/)
   assert.deepEqual(errors, [])
   console.log('PASS map retry, silent watch and stalled requests, point A fallback, denied/poor/stale fixes, hung motion, GPS activation, countdown, abort, active duel and expired session')
 } catch (error) {

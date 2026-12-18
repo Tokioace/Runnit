@@ -210,7 +210,6 @@ jobs:
             screens/history/dna-history-*.png
             screens/rankings/rankings-loading-*.png
             screens/rankings/rankings-error-*.png
-            screens/realtime/*.png
             screens/studio/*-face.png
             screens/studio/*-three-quarter.png
             screens/studio/*-visor.png
@@ -225,7 +224,6 @@ jobs:
           if-no-files-found: error
           path: |
             screens/design/*.webp
-            screens/legacy/*.png
             screens/duel/60-save-unknown.png
             screens/duel/60-waiting.png
             screens/duel/60-waiting-replay.png
@@ -238,6 +236,13 @@ jobs:
             screens/studio/creator-second-320.png
             screens/studio/creator-390.png
             screens/studio/creator-second-390.png
+      - name: Keep full-resolution Realtime screens separate from the design sheets
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: street-realtime-review
+          retention-days: 3
+          if-no-files-found: error
+          path: screens/realtime/*.png
       - name: Export synthetic portraits and runner models outside the app
         working-directory: candidate
         env:

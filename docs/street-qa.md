@@ -1837,3 +1837,25 @@ Bei verweigertem Standortzugriff nennt die gebündelte App die iPhone-Einstellun
 Für V447–449 bestanden lokal 2.728 Tests in 421 Dateien, 75 synthetische iOS-Projektprüfungen, zehn API-Tests im selben Prozess, beide Typprüfungen und beide Webbuilds.
 
 Der erweiterte Creator-Lauf mit absichtlich unterbrochener Kachel, der Streckentrainingslauf, Ranglisten, Verlauf und der Realtime-Test bestanden in Chromium. Auch die separate Streckensuche im Webexperiment bestand mit verweigertem und erneut erlaubtem Standort. Der zusätzliche Lauf `street-qa-gps.mjs` erreichte die korrekte Meldung im Sprint, scheiterte später beim Laden der Teststrecke mit der alten Kennung `local-silent`. Die Teststrecke erhält nun die gleiche UUID-Struktur wie eine regulär erstellte Strecke. Der Kursleser akzeptiert die neue Kennung und verwirft die alte und fremde Eigentümer. Der komplette Zusatzlauf ist noch zu wiederholen.
+
+## V450
+
+Im regulären Offline-Build beide Körper im Creator öffnen und die drei Kacheln abwarten. Die Browserprüfung zählt die deckenden Pixel für Schlank, Athletisch und Kräftig bei gleicher Kamera, prüft die Trefferflächen und wählt alle Varianten nacheinander. Rückgängig, absichtlich unterbrochene Vorschau, erneutes Laden der richtigen Figur und unveränderte gespeicherte Bilder wurden in Chromium geprüft. Die Ergebnisse sind für diese Outfits und diesen Renderer belegt.
+
+Die Rangliste zeigt im Test einen öffentlichen Sieg, obwohl im geladenen Verlauf kein abgeschlossenes Duell vorkommt. Abmeldung aus der geöffneten Rekordliste führt im selben Dokument nach Home. Beim erneuten Öffnen als Gast haben alle drei Zeilen ein Wappen und keine ein privates Porträt. Die Kartenansichten vom fehlenden Standort bis zum Erstellen eines Duells bestanden mit Testdaten. Die Bildreihen 13 und 14 in `qa-street-sheets.mjs` ergänzen Standort, Realtime, Profil und Freigabe. Die großen Realtime-Aufnahmen liegen in einem eigenen Artefakt, damit sie den Abruf des Browserarchivs nicht verhindern.
+
+Die ergänzenden Loopback-Prüfungen im Webexperiment nutzen lokale Strecken mit gültiger UUID. Geprüft wurden Wegplanung, Gast-Ghost, verweigertes und ausfallendes GPS, blockierte Bewegungsfreigabe, Laufabbruch, aktives Duell und abgelaufene Sitzung. Bei der Rennvorschau lief auf dem Software-Renderer die Zeit während der Tastenprüfung ab. Die Testuhr hält nun vor dem Pausieren und beim Spulen. Im erneuten Durchlauf bestanden Kamerawechsel, Grafikverlust und Wiederherstellung, 8,090 s bei 60 m, ein Schritt zurück auf 8,089 s bei 59 m und die Rückkehr zur Auswahl ohne GPS-Abruf. Die Zeiten sind Demo-Werte.
+
+## V451
+
+Im Terminkalender gehen beim Wechsel zu offline sowohl Namen als auch Zeiten aus der Übersicht. Bei zunächst sichtbarer, aber im Seiten-Cache abgelegter Seite dürfen Fokus und neue Verbindung keine privaten Einträge zurückbringen. Nach Wiederherstellung wurde genau eine Abfragefolge für Sitzung, Kontakte, Sitzung und Kalender beobachtet. Den Fall mit verzögerter Antwort, das Umschalten zwischen Konten und die Darstellung verweigerter Zugriffe im regulären Offline-Build geprüft.
+
+Für Rivalen ohne abgeschlossene Duelle ist der Verlauf direkt erreichbar. Die Duellbilanz mit zwei vorhandenen Zeiten bleibt beim Testpaar erhalten.
+
+Die drei Schaltflächen unter der Laufbahn wurden bei 320 und 390 Pixeln mit 100 und 125 Prozent Schriftgröße auf Zielgröße, Überlauf und tatsächlichen Treffer geprüft. Im ersten Durchlauf kam eine weitere Kartenkachel während des letzten Größenwechsels an. Den Fokus vor die Messung gezogen und den fertig gezeichneten Zustand abgewartet. Die Anforderungen bleiben unverändert. Nach Rückkehr aus dem Seiten-Cache dürfen weder GPS noch Kartenzugriff erneut beginnen.
+
+## V452
+
+Die leere Woche zeigt einen direkten Einstieg in den Sprint. Beide Aktionen bei 320 und 390 px auf Verdeckung geprüft. Das Wochenziel ließ sich öffnen, zeigte die zuvor gewählten 5 km und ließ sich ohne zusätzliche Speicherung schließen. Nach einem Lauf sind wieder sieben Tageswerte vorhanden. Testfälle mit 75 m betreffen weiterhin nur Archivdaten.
+
+Beide Typprüfungen, beide Webbuilds, 2.728 Tests in 421 Dateien, 75 iOS-Projektprüfungen und 10 API-Tests im selben Prozess bestanden lokal. In Chromium bestanden Kalender, Rangliste, Verlauf und die zusätzliche Rennvorschau. Der umfassende Sprintlauf erreichte nach dem Kartenvergleich auch den 100-m-Ghost mit beiden korrekten Profilen. In der Prüfung des Zielsprungs bei 320 px war die Wiedergabe beim Eintreffen des ersten echten Touch-Ereignisses bereits beendet. Die Trefferprüfung wird nun im Browser mit dem ersten fortgeschrittenen Bild ausgeführt. Die Prüfung aller drei Eingabeereignisse bei laufender Uhr bleibt erhalten. Der erneute Gesamtdurchlauf und die GitHub-Prüfung sind für die Abnahme noch auszuwerten.

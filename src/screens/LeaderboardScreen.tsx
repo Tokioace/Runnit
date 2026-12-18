@@ -332,20 +332,20 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
        <p>Melde dich an, um deine Rivalen und eure Duellbilanz zu sehen.</p>
        <Link className="aero-cta" to="/login?next=%2Fleaderboard">Anmelden</Link></section>:
       historyNotice??<>
-       <section className="aero-glass record-showdown" aria-label="Deine meistgespielte Rivalität">
+       <section className="aero-glass record-showdown" aria-label={rival?'Deine meistgespielte Rivalität':'1v1-Duell'}>
         {rival?<div className="record-pair">
          <div>{portraitOwner ? <Runner userId={portraitOwner} head className="soc-badge"/> :
           <RaceCrest name={currentName} className="soc-badge"/>}<bdi>{currentName}</bdi><span>{countLabel(rival.wins,'Sieg','Siege')}</span></div>
          <div><strong>VS</strong><b>{rival.wins} : {rival.losses}</b></div>
          <div><RaceCrest name={rival.name} className="soc-badge"/><bdi>{rival.name}</bdi><span>{countLabel(rival.losses,'Sieg','Siege')}</span></div>
-        </div>:<p>Nach deinem ersten gemeinsamen Zieleinlauf siehst du hier eure Bilanz.</p>}
+        </div>:<p>Im geladenen Verlauf fehlt ein 1v1 mit beiden Zielzeiten.</p>}
         <Link className="aero-cta" to="/map"><Swords aria-hidden size={18}/>Neues Duell</Link>
        </section>
-       <dl className="aero-glass record-totals" aria-label="Gespeicherte Duellbilanz">
+       {history.totals.completedDuels>0?<dl className="aero-glass record-totals" aria-label="Gespeicherte Duellbilanz">
         <div><dt>Duelle</dt><dd>{history.totals.completedDuels}</dd></div>
         <div><dt>Siege</dt><dd>{history.totals.wins}</dd></div>
         <div><dt>Niederlagen</dt><dd>{history.totals.losses}</dd></div>
-       </dl>
+       </dl>:<Link className="aero-button" to="/stats?history=1">Meine Rennen</Link>}
        {!!rivals.length&&<section className="aero-glass soc-league">
         <header><h2>Deine Rivalen</h2><Link to="/rivals" className="aero-button">Alle anzeigen</Link></header>
         {rivals.slice(0,5).map(r=><div key={r.userId} className="soc-line">
@@ -365,10 +365,10 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
      <Board title={eloEnabled?'ELO':'Duellsiege'} rows={rows} metric="wins" userId={userId} portraitOwner={portraitOwner} loading={loading} error={error} refresh={refresh} scopeLabel={scopeLabel}/>
      <aside className="aero-glass record-personal" aria-label="Deine Wettkampfbilanz">
       {userId?<><strong>Dein Verlauf · <bdi>{currentName}</bdi></strong>
-       {historyNotice??<>
+       {historyNotice??(history.totals.completedDuels>0 ? <>
          <span>{countLabel(history.totals.wins,'Sieg','Siege')} · {countLabel(history.totals.completedDuels,'Duell','Duelle')}</span>
          <small>{historyScope}</small>
-       </>}
+       </> : <small>Kein abgeschlossenes Duell im geladenen Verlauf (max. 150 Einträge).</small>)}
        {ownLadderRow&&<b>Öffentlicher Rang #{ownLadderRow.rank_position}</b>}
        {eloEnabled&&ownLadderRow&&<span>{ownLadderRow.value} ELO · {ownLadderRow.upset_wins} Siege gegen Stärkere</span>}
        <Link className="aero-button" to="/stats?history=1">Meine Rennen</Link>

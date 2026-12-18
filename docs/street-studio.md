@@ -4,6 +4,12 @@
 
 Creator, Profil und Replay verwenden die gespeicherten Merkmale desselben RCB2-Modells. Für den aktuellen Renderer siehe [TeamStudio](../src/street/motion/studio/TeamStudio.tsx), für den Materialstand V416 und für die Entfernung der früheren Körper V420–421. Die älteren Abschnitte halten die Entstehung fest.
 
+## V450 · Körperbau
+
+Die drei Frontansichten in der rechten Leiste stammen aus dem aktiven RCB2-Modell. Die Kamera bleibt pro Modell für alle drei Varianten gleich. Der Ausschnitt umfasst Schultern, Taille und Hüfte. Die Auswahl verändert beim Erstellen des Vorschaubildes ausschließlich den Körperbau der Kopie. Bis zur Aufnahme bleiben die nummerierten Tasten benutzbar. Der frühere Renderer erhält keinen neuen Pfad.
+
+[Vorher und nachher](review/v450-koerper.webp) bei 390 × 844. Die kleine Darstellung bei 320 × 568 braucht weiterhin die ausgeschriebene Auswahl unter der Bühne. Bilder und Alpha-Flächen sind keine Messung der Leistung auf iPhones.
+
 ## V447 · Vorschaukacheln
 
 Bei einem verspäteten Animationsframe fragt der Creator zuerst ohne Wartezeit ab, ob die GPU die Kachel schon fertiggestellt hat. Die Grenze von 1,5 s beendet weitere Abfragen eines noch ausstehenden Transfers. Scheitert die Aufnahme, ist bei unveränderter Auswahl ein erneuter Versuch im Leerlauf möglich. Zwei aufeinanderfolgende Fehlschläge lösen ohne weiteres Ereignis keine neue Aufnahme aus. Wechsel des Looks, Verlassen der Ansicht und ausgeschaltete Vorschau verwerfen die laufende Arbeit wie bisher. Die Kacheln verwenden weiterhin denselben Runner mit genau den ausgewählten Merkmalen.

@@ -224,12 +224,31 @@ try{
       }
       await page.screenshot({path:resolve(output,name+'-'+width+'.png'),animations:'disabled'})
       if(['history-all','history-trend','history-duel'].includes(name))await checkWeekLink(name,width)
-      if(name==='history-goal-close'){
+      if(name==='history-week-legacy-link'){
+        assert.equal(await page.locator('.week-chart').count(),0)
+        const start=page.locator('.week-activity').getByRole('link',{name:'Zum Sprint'})
+        assert.equal(await start.getAttribute('href'),'/races')
+        assert.ok(await start.evaluate(el=>{
+          const box=el.getBoundingClientRect()
+          return box.height>=44&&box.width>=44&&box.top>=0&&
+            [box.top+3,box.bottom-3].every(y=>el.contains(document.elementFromPoint(box.x+box.width/2,y)))
+        }),'Empty week sprint action obscured at '+width)
+      }
+      if(name==='history-goal-close'||name==='history-week-legacy-link'){
         assert.ok(await page.locator('.week-goal summary').evaluate(el=>{
           const box=el.getBoundingClientRect()
           return box.height>=44 && box.bottom<=document.querySelector('.aero-base').getBoundingClientRect().top &&
             el.contains(document.elementFromPoint(box.x+box.width/2,box.bottom-3))
         }),'Goal control behind dock at '+width)
+        if(name==='history-week-legacy-link'){
+          const goalToggle=page.locator('.week-goal summary')
+          const selector=page.locator('#stats-goal-select')
+          await goalToggle.click()
+          await selector.waitFor({state:'visible'})
+          assert.equal(await selector.inputValue(),'5000')
+          await goalToggle.click()
+          await selector.waitFor({state:'hidden'})
+        }
       }
       if(name==='history-week'){
         for(const control of await page.locator('.account-week :is(a,button,summary,select):visible').all()){
@@ -534,6 +553,8 @@ try{
     assert.match(await recordsPanel.innerText(),/00:06,91/)
     assert.equal(await stats.locator('.week-metrics strong').nth(1).textContent(),'34')
     await stats.getByText('Schritte aus 1 von 6 Läufen.',{exact:true}).waitFor()
+    assert.equal(await stats.locator('.week-chart>div').count(),7)
+    assert.equal(await stats.locator('.week-opening').count(),0)
     await capture('history-week')
     await goalToggle.click()
     await selector.selectOption('5000')

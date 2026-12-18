@@ -1434,12 +1434,41 @@ try {
     assert.ok(await draft.isEnabled())
     assert.ok(await detail.evaluate(el=>el.scrollWidth<=el.clientWidth))
     await page.screenshot({path:resolve(output,'track-confirm-'+width+'.png'),animations:'disabled'})
+    const tools=detail.locator('.sr-loc-tools')
+    assert.equal(await tools.locator('a[target="_blank"][rel="noreferrer"]').count(),2)
+    for(const scale of [100,125]){
+      const previous=await page.evaluate(scale=>{
+        const root=document.documentElement
+        const before=root.style.fontSize
+        if(scale!==100)root.style.fontSize=scale+'%'
+        return before
+      },scale)
+      try{
+        await tools.evaluate(node=>node.scrollIntoView({block:'center',behavior:'instant'}))
+        const geometry=await tools.evaluate(row=>{
+          const rect=row.getBoundingClientRect()
+          return [...row.children].map(node=>{
+            const {left,top,width,height,right}=node.getBoundingClientRect()
+            return {top,ok:width>=44 && height>=44 && left>=rect.left-1 && right<=rect.right+1 &&
+              node.scrollWidth<=node.clientWidth+1 && node.scrollHeight<=node.clientHeight+1 &&
+              node.contains(document.elementFromPoint(left+width/2,top+height/2))}
+          })
+        })
+        assert.equal(geometry.length,3)
+        assert.ok(geometry.every(tool=>tool.ok),'Inaccessible map tool at '+width+' and '+scale+'%')
+        if(scale===100)assert.ok(geometry.every(tool=>tool.top===geometry[0].top),'Map tools need a single row')
+      }finally{await page.evaluate(previous=>{document.documentElement.style.fontSize=previous},previous)}
+    }
   }
   // A page-cache restoration also drops the map and its on-site
   // confirmation, even when the next search returns the very same way.
+  // Finish the final permitted pan/resize before taking the privacy
+  // baseline. Focusing a scrolled-off draft can still move the map.
+  await draft.focus()
+  await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
+  await detail.locator('.rt-map[data-map=mapped]').waitFor({timeout:20000})
   const beforeRestore=await searchCounts()
   consent=false
-  await draft.focus()
   await page.evaluate(()=>{
     window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}))
     window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}))

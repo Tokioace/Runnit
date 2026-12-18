@@ -141,7 +141,8 @@
 .record-personal,.record-totals {padding:12px}
 .record-personal b {color:var(--aero-lime)}
 .soc .record-showdown:has(>p) {
-  padding-top:clamp(72px,35cqw,190px);
+  padding-top:clamp(82px,40cqw,212px);
+  text-wrap:balance;
   background:linear-gradient(transparent 20%,#001f49e0 62%,#001534),url('/street/face-off.webp') center top / 100% auto no-repeat;
   font-weight:660;
 }

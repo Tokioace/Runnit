@@ -56,13 +56,15 @@ try{
     ['rankings','rankings-loading rankings-error rankings-empty rankings-unavailable ranking-consent ranking-private'],
     ['history','history-profile history-all history-detail history-duel history-week history-trend'],
     ['history','stats-empty stats-75 history-archive-form profile-clock dna-history history-goal-close'],
-    ['training','ready permission history-ghost finish history-ghost-finish history-explorer-cleared'],
-    ['calendar','calendar calendar-detail calendar-denied calendar-retry calendar-empty calendar-switched']
+    ['training','ready permission history-ghost finish history-explorer-cleared history/history-week-legacy-link'],
+    ['calendar','calendar calendar-detail calendar-denied calendar-retry calendar-empty calendar-switched'],
+    ['gps-duel','map/map-missing map/map-poor map/map-stale realtime/realtime-silent-offer realtime/finish-stale realtime/realtime-list-unavailable'],
+    ['identity','studio/profile rankings/dna-form history/history-older-form rankings/dna-consent rankings/ranking-uncertain rankings/rankings-guest']
   ]
   await mkdir(resolve(root,'design'),{recursive:true})
   for(const [index,[area,names]] of groups.entries()){
     for(const width of [320,390]){
-      const files=names.split(' ').map(scene=>area+'/'+scene+'-'+width)
+      const files=names.split(' ').map(scene=>(scene.includes('/')?scene:area+'/'+scene)+'-'+width)
       await sheet('design/'+String(index+1).padStart(2,'0')+'-'+area+'-'+width,files,width)
     }
   }

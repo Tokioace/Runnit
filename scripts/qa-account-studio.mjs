@@ -969,6 +969,31 @@ try {
       await checkAngle(.61)
       await button('Begrüßungspose').click()
       await checkAngle(-.55)
+      // All three builds share the live outfit and scale. Count the visible
+      // silhouette so blank images or three copies cannot pass as previews.
+      const builds=page.locator('.kit-samples[data-section="build"] button')
+      const readyBuilds=()=>page.waitForFunction(()=>{
+        const tiles=document.querySelectorAll('.kit-samples[data-section="build"] button img[src^="data:image/"]')
+        return tiles.length===3&&[...tiles].every(img=>img.complete&&img.naturalWidth===112&&img.naturalHeight===140)
+      })
+      await readyBuilds()
+      const areas=await builds.locator('img').evaluateAll(images=>{
+        const canvas=document.createElement('canvas')
+        canvas.width=112
+        canvas.height=140
+        const ctx=canvas.getContext('2d',{willReadFrequently:true})
+        return images.map(img=>{
+          ctx.clearRect(0,0,112,140)
+          ctx.drawImage(img,0,0)
+          const pixels=ctx.getImageData(0,0,112,140).data
+          let solid=0
+          for(let i=3;i<pixels.length;i+=4)if(pixels[i]>200)solid++
+          return solid
+        })
+      })
+      assert.ok(areas[0]>112*140*.1&&areas[0]<areas[1]&&areas[1]<areas[2],name+' build silhouettes '+areas)
+      for(const build of choices.build.keys())await builds.nth(build).click({trial:true})
+      await checkAngle(-.55)
       await saveFrame('coach-'+name+'-body')
       assert.equal((await verifyModel(coachLooks[name])).welcome,0)
       assert.deepEqual(await locker(),before)
@@ -1000,6 +1025,7 @@ try {
         await page.waitForFunction(()=>window.portraitYaw!=null)
         await pressed('Begrüßungspose')
         await checkAngle(.61-Math.PI/4)
+        await readyBuilds()
       }
       await page.setViewportSize({width:320,height:568})
       await saveFrame('coach-'+name+'-turn')
@@ -1028,6 +1054,14 @@ try {
       }
       await button('Looks schließen').click()
       await closet.waitFor({state:'hidden'})
+      // Real edits clear the coach preview notice, so retain it for the frames above.
+      for(const build of [0,2,1]){
+        await builds.nth(build).click()
+        await pressed(choices.build[build])
+        await page.waitForFunction(index=>window.teamDraw?.features[2]===index,build)
+      }
+      // Preserve the coach undo entry for the later outfit and recovery tests.
+      for(let i=0;i<3;i++)await button('Änderung rückgängig machen').click()
       await category('Oberteil').click()
       await pressed('Street Hoodie')
       // Inspect the editable shoulders in the live studio, independent

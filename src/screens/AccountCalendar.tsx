@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { CalendarCheck, ChevronRight, Clock, Inbox, LockKeyhole, RefreshCw, Send, UsersRound } from 'lucide-react';
 import { rivalContacts, RivalContactsUnavailable, type RivalContact } from '../db/rivalContacts';
 import { rivalCalendar, RivalCalendarUnavailable, type RivalCalendarEntry } from '../db/rivalCalendar';
-import { subscribeVisibleRefresh } from '../lib/visibleRefresh';
+import { subscribeContactRefresh } from '../lib/contactRefresh';
 import { supabase } from '../lib/supabaseClient';
 import AccountSocial from './AccountSocial';
 import AccountPlans from './AccountPlans';
@@ -43,8 +43,9 @@ function Directory({userId,session,open}:Props & {open:(peer:RivalContact)=>void
   const [loading,setLoading]=useState(true);
   const [now,tick]=useState(Date.now);
   const pending=useRef<AbortController>();
+  const lifecycle=useRef<ReturnType<typeof subscribeContactRefresh>>();
   const refresh=useCallback(async()=>{
-    if(session.aborted || document.visibilityState!=='visible' || pending.current)return;
+    if(session.aborted || !lifecycle.current?.available() || pending.current)return;
     const request=pending.current=new AbortController();
     const scope={userId,session,signal:request.signal};
     const current=()=>pending.current===request && !request.signal.aborted &&
@@ -66,29 +67,26 @@ function Directory({userId,session,open}:Props & {open:(peer:RivalContact)=>void
     }
   },[userId,session]);
   useLayoutEffect(()=>{
-    const hide=()=>{
+    // The calendar exposes the same private contacts as the list, plus
+    // agreed start times. Retire both until pageshow and connectivity return.
+    const hide=(offline:boolean)=>{
       pending.current?.abort();
       pending.current=undefined;
       show(undefined);
-      setLoading(true);
-      warn('');
+      setLoading(!offline);
+      warn(offline?'Offline. Deine Termine werden nach der Wiederverbindung neu geladen.':'');
     };
-    const visibility=()=>{if(document.visibilityState!=='visible')hide()};
-    const restore=(event:PageTransitionEvent)=>{if(event.persisted)void refresh()};
-    const off=subscribeVisibleRefresh(()=>void refresh(),window,document);
-    session.addEventListener('abort',hide);
-    document.addEventListener('visibilitychange',visibility);
-    window.addEventListener('pagehide',hide);
-    window.addEventListener('pageshow',restore);
-    void refresh();
+    const retire=()=>hide(false);
+    const observer=subscribeContactRefresh(()=>void refresh(),hide,window,document);
+    lifecycle.current=observer;
+    session.addEventListener('abort',retire);
+    observer.refresh();
     return ()=>{
       pending.current?.abort();
       pending.current=undefined;
-      off();
-      session.removeEventListener('abort',hide);
-      document.removeEventListener('visibilitychange',visibility);
-      window.removeEventListener('pagehide',hide);
-      window.removeEventListener('pageshow',restore);
+      observer.dispose();
+      lifecycle.current=undefined;
+      session.removeEventListener('abort',retire);
     };
   },[refresh,session]);
 
@@ -116,7 +114,7 @@ function Directory({userId,session,open}:Props & {open:(peer:RivalContact)=>void
     return [{entry,time,group,active,options}];
   }).sort((a,b)=>a.time-b.time);
   return <AccountSocial tab="calendar">
-    <CalendarActions failed={!!error} loading={loading} refresh={refresh}/>
+    <CalendarActions failed={!!error} loading={loading} refresh={()=>lifecycle.current?.refresh()}/>
     {loading?<p role="status">Termine laden …</p>:error?<p role="alert">{error}</p>:
       !schedule.length?<section className="aero-glass">
         <h2><CalendarCheck size={21} aria-hidden/>Noch keine Termine</h2>
@@ -130,7 +128,7 @@ function Directory({userId,session,open}:Props & {open:(peer:RivalContact)=>void
             {rows.map(({entry,time,active,options})=>
               <button type="button" className="soc-line soc-appointment calendar-event" key={entry.peer.id}
                 data-choice={active?'window':group===0?'agreed':'open'} onClick={()=>{
-                  if(pending.current || session.aborted || document.visibilityState!=='visible')return;
+                  if(pending.current || session.aborted || !lifecycle.current?.available())return;
                   if(nextTime(entry,Date.now())!==time){tick(Date.now());return;}
                   open(entry.peer);
                 }}>
