@@ -176,6 +176,70 @@ async function pressDuringReplay(page,{x,y},touch){
   }finally{clearTimeout(deadline)}
 }
 
+// Read each silhouette in its own WebGL draw. Reading a paused canvas on
+// the next frame is invalid when preserveDrawingBuffer is false.
+async function inspectPairPixels(time,ms,stress=false){
+  await time.evaluate(async(input,{ms,stress})=>{
+    const lane=input.closest('dialog').querySelector('.st-lane[data-pair]')
+    const runners=[...lane.querySelectorAll('canvas.st-replay-runner[data-live=true]')]
+    function fail(reason){throw Error(lane.dataset.pair+' '+innerWidth+'px '+ms+'ms: '+reason)}
+    if(runners.length!==2||input.valueAsNumber===ms)fail('Expected two runners and a new seek')
+    const frames=new Map()
+    const contexts=runners.map(node=>node.getContext('webgl2'))
+    try{
+      for(const gl of contexts){
+        const draw=gl.drawElements
+        gl.drawElements=function(...args){
+          draw.apply(this,args)
+          const {drawingBufferWidth:w,drawingBufferHeight:h}=this
+          const rgba=new Uint8Array(w*h*4)
+          this.readPixels(0,0,w,h,this.RGBA,this.UNSIGNED_BYTE,rgba)
+          frames.set(this.canvas,{w,h,rgba})
+        }
+      }
+      input.valueAsNumber=ms
+      input.dispatchEvent(new Event('input',{bubbles:true}))
+      await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
+    }finally{for(const gl of contexts)delete gl.drawElements}
+    if(frames.size!==2||input.valueAsNumber!==ms)fail('Both runners must redraw on the same seek')
+    const track=lane.querySelector('.st-pair-track').getBoundingClientRect()
+    const [top,bottom]=[...lane.querySelectorAll('.st-pair-bar')].map(b=>b.getBoundingClientRect())
+    function verify(zoom){
+      const occupied=new Set()
+      for(const [i,node] of runners.entries()){
+        const side=node.closest('[data-side]').dataset.side
+        const rect=node.getBoundingClientRect()
+        const scale=new DOMMatrix(getComputedStyle(node.closest('.st-pacer')).transform).a
+        if(!node.checkVisibility({checkOpacity:true,checkVisibilityCSS:true})||
+          !rect.width||!rect.height||Math.abs(scale-zoom)>.001)fail(side+' hidden or wrong zoom '+scale)
+        const {w,h,rgba}=frames.get(node)
+        let solid=0
+        for(let j=0;j<w*h;j++){
+          if(rgba[4*j+3]<128)continue
+          const x=j%w,y=h-1-Math.floor(j/w)
+          const u=rect.left+(x+.5)*rect.width/w,v=rect.top+(y+.5)*rect.height/h
+          if(!x||!y||x===w-1||y===h-1||u<track.left||u>=track.right||v<top.bottom||v>=bottom.top)
+            fail(side+' clipped at '+u+','+v+' zoom '+zoom)
+          const key=Math.floor(v)*innerWidth+Math.floor(u)
+          if(!i)occupied.add(key)
+          else if(occupied.has(key))fail('Overlapping silhouettes at '+u+','+v+' zoom '+zoom)
+          solid++
+        }
+        if(solid<w*h*.01)fail(side+' missing silhouette')
+      }
+    }
+    const initial=lane.style.getPropertyValue('--pair-zoom')
+    verify(Number(initial))
+    // The measured gap varies with GPS callbacks. Stress the exact CSS cap
+    // on the same wide-gap poses, independently of the natural camera check.
+    if(stress){
+      if(!(Number(initial)>1&&Number(initial)<=1.17))fail('Expected a zoomed pursuit')
+      try{lane.style.setProperty('--pair-zoom','1.17');verify(1.17)}
+      finally{lane.style.setProperty('--pair-zoom',initial)}
+    }
+  },{ms,stress})
+}
+
 // Exercise the lane shortcuts from a running clock in both full-screen layouts.
 export async function inspectFinishJumps(theater,ownMs,rivalMs,mode){
   const page=theater.page(),viewport=page.viewportSize()
@@ -238,6 +302,8 @@ export async function inspectFinishJumps(theater,ownMs,rivalMs,mode){
         }finally{probe.remove()}
       })
       assert.ok(clockFits,'Leader and time must remain legible at '+width)
+      await time.press('Home')
+      await inspectPairPixels(time,mode==='duel'?3500:Math.round(Math.min(...times)*.8),true)
       for(const [i,name] of names.entries()){
         const jump=lane.getByRole('button',{name:name+' – zum Zieleinlauf springen',exact:true})
         const seek=lane.getByRole('slider',{name:i?'Streckenposition '+name:'Streckenposition im Replay',exact:true})
@@ -966,6 +1032,23 @@ function sharedDuelReplay(duel,results,output){
     assert.equal(await lane.locator('.st-compact-runner').count(),0)
     return sides
   }
+  async function checkPanel(page){
+    const controls=page.locator('.duel-pair-controls')
+    const result=await controls.evaluate(el=>{
+      const panel=el.getBoundingClientRect()
+      const items=[...el.querySelectorAll('button,p')].filter(node=>node.getClientRects().length)
+      return items.every((node,i)=>{
+        const box=node.getBoundingClientRect()
+        return (node.tagName!=='BUTTON'||(box.width>=44&&box.height>=44))&&
+          node.scrollWidth<=node.clientWidth+1&&box.left>=panel.left&&box.right<=panel.right&&
+          items.slice(i+1).every(other=>{
+            const b=other.getBoundingClientRect()
+            return box.right<=b.left||b.right<=box.left||box.bottom<=b.top||b.bottom<=box.top
+          })
+      })&&panel.left>=0&&panel.right<=innerWidth
+    })
+    assert.ok(result,'Replay consent text and controls must stay separate and fit the panel')
+  }
   async function review(page,file){
     const cdp=await page.context().newCDPSession(page)
     try{
@@ -1002,6 +1085,7 @@ function sharedDuelReplay(duel,results,output){
     // Custom kits have no exact sheet. Check the actual inline WebGL draw
     // before changing the motion preference or opening the large player.
     await assertPairKits(lane,actor,192)
+    await checkPanel(page)
     const portrait=page.locator('.st-result .st-finish-portrait svg[data-view=portrait] image')
     await portrait.waitFor()
     assert.equal(await portrait.evaluate((el,id)=>{
@@ -1198,7 +1282,8 @@ function sharedDuelReplay(duel,results,output){
     if(!compact)await inspectFinishJumps(theater,runs.get(ids[0]).timeMs,runs.get(ids[1]).timeMs,'duel')
     let finishView
     for(const t of [passMs,first,Math.round((first+last)/2),last,7600,chase]){
-      await clock.evaluate((input,t)=>{
+      if(t===passMs)await inspectPairPixels(clock,t)
+      else await clock.evaluate((input,t)=>{
         input.valueAsNumber=t
         input.dispatchEvent(new Event('input',{bubbles:true}))
         return new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
@@ -1347,6 +1432,7 @@ function sharedDuelReplay(duel,results,output){
     await page.locator('.st-result').getByRole('button',{name:/Revanche/i}).waitFor()
     await localOnly(host)
     assert.ok(await button(page,'Freigabe widerrufen').isVisible())
+    await checkPanel(page)
     await review(page,'duel-inline-reconnected')
     assert.ok(awaitingRetry&&!taken.has(host))
     resuming.set(host,'status')
@@ -1434,6 +1520,15 @@ function sharedDuelReplay(duel,results,output){
       await share.waitFor()
       assert.ok(available.has(actor)&&supported.has(actor))
       assert.ok(await traceOnly.isVisible())
+      await checkPanel(page)
+      for(const action of [share,traceOnly]){
+        assert.ok(await action.evaluate(el=>el.getAttribute('aria-describedby')?.split(' ')
+          .some(id=>document.getElementById(id)?.textContent.includes('10 Minuten'))))
+      }
+      if(actor===host){
+        await page.locator('.duel-pair-controls').scrollIntoViewIfNeeded()
+        await review(page,'duel-inline-consent')
+      }
       assert.ok(await share.evaluate(el=>el.getAttribute('aria-describedby')?.split(' ')
         .some(id=>document.getElementById(id)?.textContent.includes('Profilfoto bleibt privat'))))
       assert.deepEqual(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),runnerKey(actor)),sharedLook(actor))

@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 18. Dezember 2026 · V440 · Duellsuche und Creator · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 18. Dezember 2026 · V442 · 1v1-Replay und Form · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V440
+## Aktueller Prüfstand V442
+
+[V441](street-qa.md#v441) trennt Schließen und Widerruf im Replay und prüft die Silhouetten beider Runner. [V442](street-qa.md#v442) holt bei einer leeren Formkurve die Distanzwahl und den Solo-Start zusammen. Der Wiederherstellungsvergleich erkennt zusätzlich eine Publikation ohne Statusänderungen. Realtime-Zustellung und 60-m-Umstellung auf RUNNIT-BETA bleiben offen.
+
+V440 bestand alle sechs Prüfungen einschließlich [Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/50279611864) und isolierter Wiederherstellungsprobe. [iOS 1.1 (1220)](https://github.com/Tokioace/Runnit/actions/runs/50279611999) wurde vorbereitet. Kein TestFlight-Upload. Die CodeQL-Anmerkung 153 zur Operatorformatierung im Test der Profilwiederherstellung wird im Folgepaket korrigiert.
+
+## Prüfstand V440
 
 V439 bestand alle sechs GitHub-Prüfungen. Der [Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/50273215417) zeigt im Vollbild zwei Runner auf einer durchgehenden Bahn. Die Zeiten der synthetischen Läufe variieren zwischen Durchgängen. Die isolierte SQL-Prüfung bestand einschließlich der Rechtevergleiche. [iOS 1.1 (1219)](https://github.com/Tokioace/Runnit/actions/runs/50273215582) wurde vorbereitet, ohne Upload.
 

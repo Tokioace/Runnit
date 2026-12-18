@@ -143,6 +143,16 @@ try{
       })
       await frame()
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),name+' overflow '+width)
+      if(name==='history-archive-form'||name==='history-older-form'){
+        const start=page.locator('.account-dna .soc-review .aero-cta')
+        assert.equal(await start.getAttribute('href'),'/races?mode=solo&distance=60')
+        assert.ok(await start.evaluate(el=>{
+          const box=el.getBoundingClientRect()
+          const dock=document.querySelector('.aero-base').getBoundingClientRect()
+          return scrollY===0&&box.top>=0&&box.bottom<=dock.top&&box.height>=44&&
+            [box.top+4,box.bottom-4].every(y=>el.contains(document.elementFromPoint(box.x+box.width/2,y)))
+        }),name+' solo action obscured at '+width)
+      }
       if(width===320&&(name==='profile-clock'||name==='history-profile')){
         // Check both layouts (with and without the form chart) before any scrolling.
         assert.equal(await recent.count(),2)
@@ -255,6 +265,9 @@ try{
     await archiveDNA.getByRole('button',{name:'Form',exact:true}).click()
     const formChoices=archiveDNA.locator('.soc-lens')
     await formChoices.waitFor()
+    const emptyForm=archiveDNA.locator('.ad-form-start')
+    assert.match(await emptyForm.textContent(),/Keine Zeit in den letzten 28 Tagen/)
+    assert.equal(await archiveDNA.locator('.soc-power,.soc-form,.ad-form-start b').count(),0)
     await capture('history-archive-form')
     assert.equal(await formChoices.getByRole('button',{pressed:true}).textContent(),'60 m')
     assert.equal(await page.locator('.aero-dock a[href="/map?distance=60"]').count(),1)
@@ -269,6 +282,19 @@ try{
     assert.equal(await page.evaluate(()=>sessionStorage.getItem('runnit.home.sprint')),'distance=60&mode=solo')
     await page.evaluate(()=>sessionStorage.removeItem('runnit.home.sprint'))
 
+    // Older peaks are not current form. The 75 m archive must not
+    // supply a missing measurement for the selected active distance.
+    runs=[{...training(2,60,8350),created_at:new Date(Date.now()-35*86400000).toISOString(),max_speed_mps:9},archive]
+    await page.goto(origin+'/dna?tab=form&distance=60')
+    await emptyForm.waitFor()
+    assert.match(await emptyForm.innerText(),/Bisherige Bestzeit · 8,35 s/)
+    assert.deepEqual(await archiveDNA.locator('.soc-power dd').allTextContents(),['32,4 km/h'])
+    assert.equal(await archiveDNA.locator('.soc-form').count(),0)
+    await capture('history-older-form')
+    await formChoices.getByRole('button',{name:'100 m',exact:true}).click()
+    await archiveDNA.locator('a[href="/races?mode=solo&distance=100"]').waitFor()
+    assert.equal(await archiveDNA.locator('.soc-power,.ad-form-start b').count(),0)
+
     runs=[12345,12368].map((ms,i)=>({...training(2+i,100,ms),
       created_at:new Date(Date.now()-(i+1)*86400000).toISOString()}))
     await page.goto(origin+'/profile')
@@ -277,6 +303,10 @@ try{
     assert.equal(await page.locator('.st-records dd').first().textContent(),'12,345 s')
     assert.match(await page.locator('.st-form').textContent(),/23 ms schneller/)
     await capture('profile-clock')
+    await page.locator('.st-form').click()
+    await archiveDNA.locator('.soc-form').waitFor()
+    assert.deepEqual(await archiveDNA.locator('.soc-form li').allTextContents(),['12,368 s','12,345 s'])
+    assert.equal(await archiveDNA.locator('.ad-form-start,a[href*="mode=solo"]').count(),0)
     runs=mixed
     await page.goto(origin+'/stats')
     await rows.first().waitFor()

@@ -5,9 +5,11 @@
   font:560 .91rem/1.35 var(--aero-font,system-ui);
 }
 .dark .duel-pair-controls {
+  position:relative;
   margin-bottom:8px;
-  padding:4px;
-  background:linear-gradient(155deg,#154f76ed,#032147f5 62%);
+  padding:5px;
+  background:linear-gradient(130deg,#1885ae50,transparent 38%),
+    linear-gradient(#0a3c68,#031e41 65%);
   border:1px solid #76d5f8;
   border-radius:18px 8px;
   box-shadow:inset 0 1px 2px #dcffff69,0 4px 10px #00153570;
@@ -17,11 +19,18 @@
   text-align:left;
   overflow-wrap:anywhere;
 }
-.dark .duel-pair-controls p+p {color:#bdeaff}
+/* Reserve the close target beside the status, even as the notice wraps. */
+.dark .duel-pair-controls [role=status] {
+  display:flex;align-items:center;gap:7px;min-height:44px;
+  margin:0 49px 0 4px;color:white;font-weight:700;
+}
+.dark .duel-pair-controls svg {flex:none}
+.dark .duel-pair-controls [role=status] svg {color:#7bfaff;filter:drop-shadow(0 0 5px #42eaff77)}
+.dark .duel-pair-controls[data-alert] [role=status] svg {color:#ffdb78;filter:none}
 .dark .duel-pair-controls button {
-  width:100%;
-  min-height:44px;
-  padding:8px;
+  display:flex;align-items:center;justify-content:center;gap:5px;
+  width:100%;min-width:44px;min-height:44px;
+  padding:6px;overflow-wrap:anywhere;
   color:white;
   font:italic 840 .95rem/1.18 var(--aero-font,system-ui);
   background:linear-gradient(#369bd0,#0a568c 48%,#06376a 52%,#13679d);
@@ -29,6 +38,25 @@
   border-radius:14px 5px;
   box-shadow:inset 0 1px 2px #ecffff9c;
   text-shadow:0 1px 2px #012642;
+}
+.dark .duel-pair-controls button[aria-expanded=true] {
+  position:absolute;top:5px;right:5px;width:44px;
+  border-radius:50%;background:#022240b3;border-color:#91d6ff99;
+}
+.dark .duel-pair-actions {display:flex;align-items:center;gap:6px;margin-top:4px}
+.dark .duel-pair-actions:empty {display:none}
+.dark .duel-pair-actions p {
+  flex:1;min-width:0;margin:0 0 0 4px;
+  color:#cef1ff;font-size:max(13px,.84rem);line-height:1.23;
+}
+.dark .duel-pair-actions button {
+  flex:1;width:auto;font-size:max(14px,.9rem);
+  background:#042b4e;border-color:#8ed8ffad;
+}
+.dark .duel-pair-actions p+button {flex:0 1 auto;max-width:45%;padding-inline:11px}
+.dark .duel-pair-actions .duel-pair-retry {
+  background:linear-gradient(#cbffff,#6de6ff 55%,#50c3f8);
+  color:#03254a;border-color:#c4fbff;text-shadow:none;
 }
 .dark .duel-pair-controls .duel-pair-consent {
   background:linear-gradient(#f2ffab,#bdf313 54%,#99e100);

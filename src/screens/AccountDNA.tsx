@@ -97,6 +97,12 @@ function PrivateDNA({userId,name,sessionSignal}:Props) {
     {SPRINT_DISTANCES.map(d=><button key={d} aria-pressed={d===distance} onClick={()=>select('distance',String(d))}>{d} m</button>)}
   </div>;
 
+  // Only the chart is limited to 28 days. An older record, measured
+  // peaks and the all-distance duel tally can still exist without a chart.
+  const best=profile?.records[distance];
+  const showMetrics=!!data?.form.length || data?.speed!=null || data?.acceleration!=null || !!profile?.dna.duels;
+  const solo=<Link to={'/races?mode=solo&distance='+distance} className="aero-cta">Solo-Sprint wählen · {distance} m</Link>;
+
   return <main className="aero-page soc-scene soc-identity account-dna">
     <div className="aero-wrap soc">
       <header className="soc-head">
@@ -144,19 +150,30 @@ function PrivateDNA({userId,name,sessionSignal}:Props) {
           {tab==='form' && <>
             <section className="aero-glass soc-review">
               <div className="soc-lens"><h2><Activity size={21}/> Aktuelle Form</h2>{distances}</div>
-              <FormGraph key={distance} form={data.form}/>
-              <p className="soc-note">{distance} m · Letzte 28 Tage · Bis zu zehn Läufe</p>
+              {data.form.length ? <>
+                <FormGraph key={distance} form={data.form}/>
+                <p className="soc-note">{distance} m · Letzte 28 Tage · Bis zu zehn Läufe</p>
+              </> : <>
+                <div className="ad-form-start" aria-live="polite" aria-atomic="true">
+                  <strong>{distance} m</strong>
+                  <p>Keine Zeit in den letzten 28 Tagen.</p>
+                  {best!=null&&<b>Bisherige Bestzeit · {formatRaceTime(best)}</b>}
+                </div>
+                <p className="soc-note">Ab drei Läufen im Diagramm siehst du deine Konstanz.</p>
+                {solo}
+              </>}
             </section>
-            <section className="aero-glass soc-power">
+            {showMetrics&&<section className="aero-glass soc-power">
               <h2><Zap size={21}/> Leistungsprofil</h2>
               <dl className="soc-metrics">
-                <div><dt>Top-Speed</dt><dd>{metric(data.speed,'km/h',3.6)}</dd></div>
-                <div><dt>Antritt</dt><dd>{metric(data.acceleration,'m/s²')}</dd></div>
-                <div><dt>Konstanz</dt><dd>{metric(spread(data.form),'s',.001)}</dd></div>
-                <div><dt>Duellsiege</dt><dd>{profile.dna.duels?profile.dna.wins+'/'+profile.dna.duels:'Offen'}</dd></div>
+                {(data.form.length>0||data.speed!=null)&&<div><dt>Top-Speed</dt><dd>{metric(data.speed,'km/h',3.6)}</dd></div>}
+                {(data.form.length>0||data.acceleration!=null)&&<div><dt>Antritt</dt><dd>{metric(data.acceleration,'m/s²')}</dd></div>}
+                {data.form.length>0&&<div><dt>Konstanz</dt><dd>{metric(spread(data.form),'s',.001)}</dd></div>}
+                {(data.form.length>0||profile.dna.duels>0)&&<div><dt>Duellsiege</dt><dd>{profile.dna.duels?profile.dna.wins+'/'+profile.dna.duels:'Offen'}</dd></div>}
               </dl>
-              <p className="soc-note">Konstanz ab drei Läufen im Diagramm. Duellsiege über alle Distanzen.</p>
-            </section>
+              <p className="soc-note">{data.form.length?'Konstanz ab drei Läufen im Diagramm.':'Gesamter geladener Verlauf.'}
+                {profile.dna.duels>0&&' Duellsiege über alle Distanzen.'}</p>
+            </section>}
           </>}
           {tab==='history' && <HistoryPanel profile={profile} session={sessionSignal}/>}
           {tab==='awards' && <section className="aero-glass soc-awards">
@@ -187,8 +204,7 @@ function PrivateDNA({userId,name,sessionSignal}:Props) {
             })}
             <p className="soc-note">XP zählen einmal pro Medaille. Die Wettkampfwertung bleibt unabhängig.</p>
           </section>}
-          {tab!=='history' && !profile.records[distance] &&
-            <Link to={'/races?mode=solo&distance='+distance} className="aero-cta">Solo-Sprint wählen · {distance} m</Link>}
+          {tab!=='history' && tab!=='form' && !best && solo}
           <p className="soc-note">Basis sind die letzten 150 Verlaufseinträge und bis zu 150 Solo-Trainings.</p>
         </>}
     </div>

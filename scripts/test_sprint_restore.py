@@ -69,6 +69,29 @@ printf '%064d|%064d\\n' "0x$instance" "0x$data"
         self.assertTrue(sql.rstrip().endswith('ROLLBACK;'))
         self.assertNotRegex(sql, r'(?i)\b(?:INSERT|UPDATE|DELETE|TRUNCATE|ALTER|DROP|CREATE|COPY|COMMIT|nextval|setval)\b')
 
+    def test_realtime_contract_on_both_copies_and_after_upgrade(self):
+        sql = INVENTORY.read_text()
+        guard = sql.split("USING ERRCODE='RN442';", 1)[0]
+        for condition in ("p.pubname='supabase_realtime' AND p.pubinsert AND p.pubupdate",
+                          "c.oid='public.duels'::regclass", "c.relreplident='d'",
+                          "i.indisprimary AND i.indisvalid", "i.indnkeyatts=1 AND i.indkey[0]=a.attnum",
+                          "r.prqual IS NULL AND r.prattrs IS NULL", "FROM pg_publication_tables"):
+            self.assertIn(condition, guard)
+        self.assertNotIn('p.pubdelete', guard)
+        self.assertIn('p.pubinsert,p.pubupdate,p.pubdelete,p.pubtruncate,p.pubviaroot', sql)
+        caller = INVENTORY.with_name('test_sprint_restore.sh').read_text()
+        steps = ['original_inventory=$(inventory "$source_db")', 'restored_inventory=$(inventory "$restored_db")',
+                 'createdb --template="$restored_db" runnit_951_drift', 'reject_realtime()',
+                 '-f test_sprint_restored_upgrade.sql', 'inventory "$restored_db" >/dev/null',
+                 'bash test_sprint_duel.sh']
+        positions = [caller.index(step) for step in steps]
+        self.assertEqual(positions, sorted(positions))
+        probe = caller.split('reject_realtime() {', 1)[1].split('\n}', 1)[0]
+        self.assertNotIn('$source_db', probe)
+        self.assertNotIn('$restored_db', probe)
+        self.assertIn('-d runnit_951_drift -v VERBOSITY=sqlstate', probe)
+        self.assertIn('$report != *RN442', probe)
+
     def test_view_metadata_and_default_grants_without_reading_views(self):
         sql = INVENTORY.read_text()
         self.assertIn('c.relispopulated,pg_get_viewdef(c.oid,false)', sql)

@@ -92,8 +92,12 @@ test('DNA keeps the active sprint from Home across archive and Form without savi
     assert.ok(form.includes('href="/races?mode=solo&amp;distance='+distance+'"'));
     assert.doesNotMatch(form,/distance=75|75 m · Letzte|43,2 km\/h/);
     const explicit=distance===50?60:50;
-    assert.ok(render('tab=form&distance='+explicit,archive).includes(explicit+' m · Letzte 28 Tage'));
-    assert.ok(render('tab=form',archive).includes(distance+' m · Letzte 28 Tage'));
+    for(const [query,meters] of [['tab=form&distance='+explicit,explicit],['tab=form',distance]]){
+      const empty=render(query,archive);
+      assert.ok(empty.includes('<strong>'+meters+' m</strong><p>Keine Zeit in den letzten 28 Tagen.</p>'));
+      assert.ok(empty.includes('href="/races?mode=solo&amp;distance='+meters+'"'));
+      assert.doesNotMatch(empty,/Leistungsprofil|Bisherige Bestzeit|>Offen</);
+    }
   }
   rememberSprint('distance=75');
   for(const query of ['tab=form','tab=form&distance=75']){
@@ -101,6 +105,18 @@ test('DNA keeps the active sprint from Home across archive and Form without savi
     assert.match(form,/mode=solo&amp;distance=100/);
     assert.doesNotMatch(form,/distance=75/);
   }
+});
+
+test('Empty Form keeps older measured peaks and duel totals without borrowing an archive value',()=>{
+  const past={ghostSessions:[solo('edge',28,8350,60,9),solo('archive',1,12340,75,12)],races:[duel]};
+  const html=render('tab=form&distance=60',past);
+  assert.match(html,/Bisherige Bestzeit · 8,35 s/);
+  assert.match(html,/32,4 km\/h/);
+  assert.match(html,/Duellsiege<\/dt><dd>1\/1/);
+  assert.doesNotMatch(html,/43,2 km\/h|4,2 m\/s²|>Offen<|soc-form/);
+  const recent=render('tab=form&distance=100',past);
+  assert.match(recent,/soc-form/);
+  assert.doesNotMatch(recent,/ad-form-start|mode=solo/);
 });
 
 test('Only earned medals can be pinned, and the choice stays local to the account',t=>{

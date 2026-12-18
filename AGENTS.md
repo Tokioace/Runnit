@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 18.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V440
+Stand 18.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V442
 
 ## Jetzt einsteigen
 
@@ -18,6 +18,7 @@ Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritt
 
 - Vorrang seit 17.12. hat die externe Beta. Die Überarbeitung der Hände ist beendet. Creator und Replay parallel zur Integration weiterentwickeln. Die bisherige interne TestFlight-Diagnose ist keine externe Freigabe.
 - Eine eigene Art Direction prüft den vollständigen Ablauf mit der Referenzmatrix und realen Renderings, schlägt konkrete Verbesserungen vor und setzt die ausgewählten Entwürfe um. Regelmäßig die Übersicht aktualisieren und kleine Bildschirme, Fehlerzustände und Zwischenansichten einschließen.
+- V441–442 [Replay und Freigabe](docs/street-qa.md#v441), [Form und Realtime](docs/street-qa.md#v442). Beide Runner auch bei maximalem Zoom auf Beschnitt prüfen. Beim Schließen der Ansicht bleibt die Freigabe bestehen. Bei fehlenden aktuellen Zeiten den Solo-Start ohne Scrollen anbieten und vorhandene ältere Werte erhalten. Die Realtime-Inventur verlangt INSERT und UPDATE auf vollständigen Duellzeilen.
 - V440 [Duellsuche und Creator](docs/street-qa.md#v440). Bei leeren Listen beide Serverantworten prüfen, bei Kontovorschau und Platzmangel den bisherigen Look erhalten. Die [Bildmatrix](docs/street-art-review.md#v440--bildprüfung-für-die-externe-beta) ordnet 20 Gruppen den Referenzen A–L zu. Als Nächstes Freigabestatus und Sichtbarkeit beider Runner beim Überholen bearbeiten.
 - V439 [Gemeinsame Rennansicht und Kontozugriffe](docs/street-qa.md#v439). Alle Ansichten einschließlich Zwischen-, Leer- und Fehlerzuständen nach A–L erfassen und an gerenderten Vergleichen verbessern. Bei Gleichstand beide Runner auf derselben X-Position lassen. Private Strecken beim Start erneut bestätigen.
 - V438 [Replay und Serverinventar](docs/street-qa.md#v438). Die gemeinsamen Posen beibehalten. Nur sichtbare Schatten und Bahnmarkierungen berechnen und entfernte Grafikkontexte freigeben. Alle 16 Street-Signaturen fehlen am Beta-Server.

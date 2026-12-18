@@ -35,6 +35,24 @@ BEGIN
     OR EXISTS (SELECT FROM pg_class WHERE relnamespace=ANY(schema_ids) AND relkind='f')
   THEN RAISE EXCEPTION 'Incomplete or busy 951 database'; END IF;
 
+  -- Comparing two identical but unusable publications is insufficient.
+  -- The 951 schema publishes complete duel rows for discovery and Ready.
+  -- Require the existing primary-key identity, never full old row images.
+  IF NOT EXISTS (
+    SELECT FROM pg_publication p
+      JOIN pg_publication_rel r ON r.prpubid=p.oid
+      JOIN pg_class c ON c.oid=r.prrelid
+      JOIN pg_index i ON i.indrelid=c.oid AND i.indisprimary AND i.indisvalid
+      JOIN pg_attribute a ON a.attrelid=c.oid AND a.attname='id' AND NOT a.attisdropped
+      WHERE p.pubname='supabase_realtime' AND p.pubinsert AND p.pubupdate
+        AND NOT p.puballtables AND c.oid='public.duels'::regclass
+        AND c.relreplident='d' AND i.indnkeyatts=1 AND i.indkey[0]=a.attnum
+        AND r.prqual IS NULL AND r.prattrs IS NULL
+  ) OR EXISTS (
+    SELECT FROM pg_publication_tables published WHERE published.pubname='supabase_realtime'
+      AND published.schemaname=ANY(schemas) AND (published.schemaname,published.tablename)<>('public','duels')
+  ) THEN RAISE EXCEPTION 'Unexpected duel publication' USING ERRCODE='RN442'; END IF;
+
   -- Compare every ordinary table, including Auth and empty partitions. ONLY
   -- prevents counting descendants twice. Sorting fixed-size hashes preserves
   -- multiplicity without relying on physical order or logging individual rows.
@@ -83,6 +101,11 @@ BEGIN
     INTO STRICT digest
     FROM (
       SELECT to_jsonb(p)::text AS item FROM pg_policies p WHERE schemaname=ANY(schemas)
+      UNION ALL
+      -- Preserve optional event flags across recovery without enabling them.
+      SELECT jsonb_build_array('publication',p.pubname,pg_get_userbyid(p.pubowner),
+                 p.pubinsert,p.pubupdate,p.pubdelete,p.pubtruncate,p.pubviaroot)::text
+        FROM pg_publication p WHERE p.pubname='supabase_realtime'
       UNION ALL
       SELECT jsonb_build_array('extension',extname,extversion,extnamespace::regnamespace::text)::text
         FROM pg_extension WHERE extnamespace=ANY(schema_ids)

@@ -96,6 +96,33 @@ check_drift 'ALTER DEFAULT PRIVILEGES FOR ROLE authenticated IN SCHEMA public GR
 check_drift 'ALTER DEFAULT PRIVILEGES FOR ROLE anon REVOKE ALL ON TABLES FROM anon' 'empty global default ACL'
 echo '[sprint-inventory] view definitions, security options, grants and default ACL differences detected'
 
+# Only the disposable drift copy. Accept the exact publication refusal, not
+# a failed DDL statement, connection failure or unrelated inventory error.
+reject_realtime() {
+  local report
+  "${sql[@]}" -d runnit_951_drift -c "$1" >/dev/null
+  if report=$("${sql[@]}" -d runnit_951_drift -v VERBOSITY=sqlstate -f sprint_restore_inventory.sql 2>&1) ||
+     [[ $report != *RN442 ]]; then
+    echo "Expected publication refusal for $2" >&2
+    exit 1
+  fi
+  "${sql[@]}" -d runnit_951_drift -c "$3" >/dev/null
+  [[ $(inventory runnit_951_drift) == "$previous" ]] || { echo "Failed to restore $2" >&2; exit 1; }
+}
+events="ALTER PUBLICATION supabase_realtime SET (publish='insert,update,delete,truncate')"
+members='ALTER PUBLICATION supabase_realtime SET TABLE public.duels'
+reject_realtime "ALTER PUBLICATION supabase_realtime SET (publish='insert')" 'missing Ready updates' "$events"
+reject_realtime "ALTER PUBLICATION supabase_realtime SET (publish='update')" 'missing discovery inserts' "$events"
+reject_realtime 'ALTER PUBLICATION supabase_realtime DROP TABLE public.duels' 'missing duel membership' "$members"
+reject_realtime "$members (id)" 'partial duel columns' "$members"
+reject_realtime "$members WHERE (id IS NOT NULL)" 'filtered duel rows' "$members"
+reject_realtime 'ALTER PUBLICATION supabase_realtime ADD TABLE public.ghost_run_sessions' 'private training' "$members"
+reject_realtime 'ALTER TABLE public.duels REPLICA IDENTITY NOTHING' 'missing old key' 'ALTER TABLE public.duels REPLICA IDENTITY DEFAULT'
+reject_realtime 'ALTER TABLE public.duels REPLICA IDENTITY FULL' 'full old row' 'ALTER TABLE public.duels REPLICA IDENTITY DEFAULT'
+check_drift "ALTER PUBLICATION supabase_realtime SET (publish='insert,update,truncate')" 'optional deletion events'
+check_drift "ALTER PUBLICATION supabase_realtime SET (publish='insert,update')" 'optional truncation events'
+echo '[sprint-inventory] duel publication events, membership, row shape and replica identity verified'
+
 # Exercise the real generated upgrade and all Street dependencies on the restored
 # copy. Each phase opens a new connection. No request claims or temp views
 # can carry over from the upgrade or from another simulated client.
@@ -115,6 +142,8 @@ check_contract() {
 check_contract sprint_slot_input_preflight.sql 18
 "${sql[@]}" -d "$restored_db" -f test_sprint_restored_upgrade.sql >/dev/null
 check_contract sprint_transition_preflight.sql 16
+# Recheck the publication after all candidates have committed on the restore.
+inventory "$restored_db" >/dev/null
 # Run the catalog query unchanged, then perturb only the isolated restored
 # copy inside the rollback-only test. The duel simulation needs pristine ACLs.
 { echo 'CREATE TEMP VIEW replay_report AS'; cat duel_replay_preflight.sql; } > replay_preflight_ci.sql

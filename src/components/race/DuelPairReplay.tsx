@@ -1,4 +1,5 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { RefreshCw, Shield, ShieldAlert, ShieldCheck, X } from 'lucide-react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { duelReplay } from '../../db/duelReplay';
 import { decodeGhost, type SprintGhost } from '../../lib/sprintGhost';
@@ -85,28 +86,36 @@ export default function DuelPairReplay({supabase,session,duelId,userId,distance,
     if(restoreFocus.current&&open&&!current?.peer)toggle.current?.focus();
     restoreFocus.current=false;
   },[current,open]);
+  const attention=phase==='error'||phase==='unavailable'||phase==='uncertain';
+  const StatusIcon=attention?ShieldAlert:phase==='ready'?ShieldCheck:Shield;
   return <div ref={root} className="duel-pair-replay">
-    {scope&&!scope.session.aborted&&<div className="duel-pair-controls">
+    {scope&&!scope.session.aborted&&<div className="duel-pair-controls" data-alert={attention||undefined}>
       <button ref={toggle} type="button" aria-expanded={open} aria-controls={id}
+        aria-label={open?'Vergleich schließen':undefined} title={open?'Vergleich schließen':undefined}
         aria-describedby={open?id+'-notice':undefined}
         onClick={()=>issue.current?.(open?'close':'status')}>
-        {open?'Vergleich schließen':'Gemeinsames Replay'}
+        {open?<X size={21} aria-hidden/>:<><Shield size={19} aria-hidden/>Gemeinsames Replay</>}
       </button>
       <div id={id} hidden={!open}>
-        <p id={id+'-notice'} role="status">{notice[phase]}</p>
+        <p id={id+'-notice'} role="status"><StatusIcon size={22} aria-hidden/>{phase==='available'?'Gemeinsames Replay':notice[phase]}</p>
         {phase==='available'&&<>
+          <p id={id+'-terms'}>{notice.available}</p>
           <button type="button" className="duel-pair-consent"
-            aria-describedby={id+'-notice'} onClick={()=>issue.current?.('share')}>Meine Spur freigeben</button>
+            aria-describedby={id+'-terms'} onClick={()=>issue.current?.('share')}>Meine Spur freigeben</button>
           {current?.canShareLook&&profileLook(userId)&&<>
             <p id={id+'-look'}>Mit Look teilst du auch die 12 Creator-Einstellungen für Körper, Gesicht und Outfit
               deines Runners auf diesem Gerät. Spätere Änderungen bleiben bei dir. Dein Profilfoto bleibt privat.</p>
-            <button type="button" aria-describedby={id+'-notice '+id+'-look'}
+            <button type="button" aria-describedby={id+'-terms '+id+'-look'}
               onClick={()=>issue.current?.('share_look')}>Spur mit Look freigeben</button>
           </>}
         </>}
-        {shared&&<p>Schließen beendet nur die Ansicht. Die Freigabe bleibt bis zum Ablauf oder Widerruf aktiv.</p>}
-        {current?.canRevoke&&<button type="button" onClick={()=>issue.current?.('revoke')}>Freigabe widerrufen</button>}
-        {(phase==='error'||phase==='unavailable')&&<button type="button" onClick={()=>issue.current?.('status')}>Erneut prüfen</button>}
+        <div className="duel-pair-actions">
+          {shared&&<p>Beim Schließen bleibt die Freigabe bis zum Ablauf oder Widerruf aktiv.</p>}
+          {current?.canRevoke&&<button type="button" aria-label="Freigabe widerrufen"
+            onClick={()=>issue.current?.('revoke')}>Widerrufen</button>}
+          {(phase==='error'||phase==='unavailable')&&<button type="button" className="duel-pair-retry"
+            onClick={()=>issue.current?.('status')}><RefreshCw size={15} aria-hidden/>Erneut prüfen</button>}
+        </div>
       </div>
     </div>}
     <AccountReplay key={current?.peer?'pair':'own'} userId={userId} distance={distance} ms={ms}

@@ -466,7 +466,7 @@ try {
     // current private data URL must still restore the exact original body.
     await page.addInitScript(src=>{
       const skip=event=>{
-        if(event.target instanceof SVGImageElement&&event.target.getAttribute('href')===src){
+        if(event.target instanceof SVGImageElement && event.target.getAttribute('href') === src){
           event.stopImmediatePropagation()
         }
       }
