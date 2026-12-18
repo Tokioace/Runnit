@@ -392,3 +392,24 @@ for(const mode of ['solo','ghost'])test(mode+' recovery confirms only the owned,
   assert.equal(db.prepare('SELECT count(*) AS n FROM runs').get().n,2)
   assert.equal(db.prepare('SELECT points FROM runs WHERE id=?').get('partial').points,'[]')
 })
+
+test('saving a web Ghost finish attaches only the owner’s relative trace even when a second lane is displayed',async t=>{
+  const {sprintAttachment}=await import('../src/street/sprintAttachment.ts')
+  const db=accounts(t)
+  const id='training-ghost',mode='ghost',distance=60,ms=8000
+  sprintRequest(db,'red',{path:'ghost_run_sessions',method:'POST',
+    body:{id,user_id:'red',run_state:'finished',elapsed_ms:ms,target_distance_m:distance}})
+  const points=Array.from({length:9},(_,i)=>({ms:1000*i,m:60*i/8}))
+  const comparison={timeMs:8100,points:[{ms:0,m:0},{ms:4050,m:27},{ms:8100,m:60}]}
+  const run={id,mode,distance,ms,userId:'red',sessionSignal:new AbortController().signal,
+    points:points.map(point=>({...point,lat:0,lon:0})),opponentMs:8100,localGhost:comparison,
+    cityReplay:{ghost:comparison},rivalLook:{model:1},path:[[0,0],[0,1]]}
+  const payload=sprintAttachment(run)
+  assert.deepEqual(payload,{id,mode,distance,ms,points})
+  assert.deepEqual(attachRun(db,'red',payload),{ok:true,complete:true})
+  assert.deepEqual(attachRun(db,'red',sprintAttachment(run)),{ok:true,complete:true})
+  const rows=db.prepare('SELECT mode,points FROM runs').all()
+  assert.equal(rows.length,1)
+  assert.equal(rows[0].mode,'ghost')
+  assert.deepEqual(JSON.parse(rows[0].points),points)
+})

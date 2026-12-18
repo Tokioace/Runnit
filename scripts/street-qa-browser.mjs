@@ -15,6 +15,7 @@ assert.ok([50,60,100].includes(sprintDistance))
 const recoverFinish=process.env.STREET_QA_SAVE_EXIT==='recover'
 const retireSession = process.env.STREET_QA_SAVE_EXIT === 'retire'
 const leaveFinish = retireSession || process.env.STREET_QA_SAVE_EXIT === '1'
+const personalGhost=process.env.STREET_QA_PERSONAL_GHOST==='1'
 const winGhost = process.env.STREET_QA_WIN_GHOST === '1'
 const abortGhost = process.env.STREET_QA_ABORT_GHOST === '1'
 const engine = process.env.STREET_QA_ENGINE ?? 'chromium'
@@ -294,6 +295,12 @@ async function syntheticSprint(first, second, shareSolo=false) {
     if(action==='run.review'&&++reviews===1)return route.fulfill({status:503,json:{error:'QA read failed'}})
     return route.fallback()
   })
+  const attachments=[]
+  if(personalGhost)first.on('request',req=>{
+    if(req.url()!==target.origin+'/api/street'||req.method()!=='POST')return
+    const {action,data}=req.postDataJSON()
+    if(action==='run.save')attachments.push(data)
+  })
   await begin('Solo')
   if(blocked){
     const status=first.locator('.runnit-ghost-running .runnit-ghost-small')
@@ -404,6 +411,10 @@ async function syntheticSprint(first, second, shareSolo=false) {
       if(await first.locator('main[data-sprint=finished]').count())break
     }
     await first.getByText(winGhost?'Sieg!':'Niederlage',{exact:true}).waitFor()
+    const comparison=first.locator('.st-result .st-lane[data-pair=ghost]')
+    await comparison.waitFor()
+    assert.equal(await comparison.locator('.st-pair-row').count(),2)
+    assert.equal(await comparison.locator('[data-private=true]').count(),0)
     if(winGhost){
       await first.locator('.st-result[data-podium=win]').waitFor()
       await first.getByText('Neue Bestzeit!',{exact:false}).waitFor()
@@ -416,6 +427,35 @@ async function syntheticSprint(first, second, shareSolo=false) {
     await first.getByText('Messzusammenfassung privat im Konto gespeichert.',{exact:false}).waitFor()
     if(engine==='chromium'){
       await first.waitForFunction(offset=>window.announcer.some(line=>line.offset===offset),winGhost?5.1477:6.9856)
+    }
+    if(personalGhost){
+      // The new PB must chase the original Solo, even after the record changes.
+      await first.waitForFunction(()=>document.querySelector('.st-record')!==null)
+      assert.deepEqual(attachments.map(data=>data.mode),['solo','ghost'])
+      const [soloRun,ghostRun]=attachments
+      assert.ok(ghostRun.ms<soloRun.ms)
+      for(const data of attachments){
+        assert.deepEqual(Object.keys(data).sort(),['distance','id','mode','ms','points'])
+        for(const point of data.points)assert.deepEqual(Object.keys(point).sort(),['m','ms'])
+      }
+      await first.getByRole('button',{name:'Replay vergrößern'}).click()
+      const theater=first.locator('dialog.st-theater[open]')
+      const clock=theater.locator('input[aria-label="Zeit im Replay"]')
+      assert.equal(await clock.getAttribute('max'),String(soloRun.ms))
+      for(const side of ['own','rival']){
+        await theater.locator('[data-side='+side+'] canvas[data-live=true][data-team=Zak]').waitFor({timeout:20000})
+      }
+      await theater.locator('.st-cuts button').nth(2).click()
+      const meters=async side=>Number(await theater.locator('[data-side='+side+']').getAttribute('data-m'))
+      assert.ok(Math.abs(await meters('own')-30)<.01)
+      assert.ok(await meters('rival')<29)
+      await first.screenshot({path:join(output,'personal-ghost-30.png')})
+      for(const [label,time] of [['Du',ghostRun.ms],['Ghost',soloRun.ms]]){
+        await theater.getByRole('button',{name:label+' – zum Zieleinlauf springen',exact:true}).click()
+        assert.equal(await clock.inputValue(),String(time))
+      }
+      await theater.getByRole('button',{name:'Replay schließen'}).click()
+      await theater.waitFor({state:'hidden'})
     }
     await first.screenshot({path:join(output,'Ghost-finish.png')})
     if(process.env.STREET_QA_FINISH==='1')await inspectSprintFinish(first,winGhost?'win':'loss')
@@ -700,7 +740,7 @@ async function runBrowserTests(){
     console.log('PASS chat, vote, cancellation, crew invitation and crew message')
     return
   }
-  if(leaveFinish||recoverFinish||process.env.STREET_QA_FINISH==='1'||process.env.STREET_QA_LOCK==='blocked'){
+  if(personalGhost||leaveFinish||recoverFinish||process.env.STREET_QA_FINISH==='1'||process.env.STREET_QA_LOCK==='blocked'){
     for(const page of [first,second])await page.getByRole('button',{name:'Tutorial überspringen'}).click()
     await syntheticSprint(first,second)
     assert.deepEqual(errors,[])

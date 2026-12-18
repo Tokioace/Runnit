@@ -1,4 +1,5 @@
 import { km } from './courseUnits'
+import { sprintAttachment } from './sprintAttachment'
 import { cityMode } from './city/mode'
 import { useState,useEffect,useRef,useLayoutEffect } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
@@ -41,7 +42,7 @@ const modeNames={route:'Street Routes',duel:'1v1',solo:'Solo',ghost:'Ghost'}
 // The timer shows centiseconds. Never round a non-zero lead to “0,00 s”.
 const margin=(ms:number)=>ms>0&&ms<10?ms+' ms':formatRaceTime(ms)
 
-export default function Result(run:Run){
+export default function Result({localGhost,...run}:Run & {localGhost?:SprintReplayProps['ghost']}){
   const {id='',duelId,mode,distance,ms,opponentMs,routeId,historic}=run
   const [issue,setIssue]=useState<{step:'save'|'review',retry:boolean}>()
   const [attempt,retry]=useState(0)
@@ -63,7 +64,7 @@ export default function Result(run:Run){
         if(sessionOwner()!==run.userId)return
         step='save'
         if(writing.current?.id!==id){
-          writing.current={id,receipt:api('run.save',run,sessionSignal)}
+          writing.current={id,receipt:api('run.save',sprintAttachment(run),sessionSignal)}
         }
         const outcome=await writing.current.receipt
         if(signal.aborted||sessionSignal.aborted)return
@@ -151,6 +152,10 @@ export default function Result(run:Run){
   // An account response or a rematch navigation hint cannot opt into this.
   const exhibition=cityMode&&historic&&run.userId==='street-luca'&&discipline&&
     !course&&compared&&run.cityReplay?.ghost?.timeMs===opponentMs?run.cityReplay:undefined
+  // Only the local reference pinned at countdown may accompany a new
+  // personal Ghost finish. A later history read has no such reference.
+  const personal=!cityMode&&!historic&&!course&&mode==='ghost'&&compared&&
+    sessionOwner()===run.userId&&localGhost?.timeMs===opponentMs?localGhost:undefined
   const cheer=kind && !historic && review?.complete!==false
   return <section className="st-result" data-podium={cheer?kind:undefined}>
     <FinishHero owner={!course&&discipline?run.userId:undefined} mode={modeNames[mode]} distance={distance} label={cityMode?'Demo':'Web-Beta'} time={finishTime(ms)}
@@ -210,7 +215,7 @@ export default function Result(run:Run){
     </div>}
     {!issue&&attempt>0&&!review&&<p role="status">Prüfe Verlauf …</p>}
     <Replay userId={run.userId} mode={mode} distance={distance} ms={ms} points={run.points} path={run.path}
-      ghost={exhibition?.ghost} rivalLook={exhibition?.rivalLook} externalGhost={!!exhibition&&mode==='ghost'}/>
+      ghost={exhibition?.ghost??personal} rivalLook={exhibition?.rivalLook} externalGhost={!!exhibition&&mode==='ghost'}/>
   </section>
 }
 

@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 18. Dezember 2026 · V422 · Profil und Vergleich im Verlauf · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 18. Dezember 2026 · V423 · Persönlicher Ghost nach dem Zielsprint · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V422
+## Aktueller Prüfstand V423
+
+[Web-Ghost](street-qa.md#v423) mit der eigenen Spur vom Countdown vergleichen. Der lokale Test mit dem echten Web-Testdienst bestätigte den eingeschränkten Speicherinhalt auch nach einer zweiten Übertragung. Vor der zusätzlichen Browserprüfung bestanden 2.691 lokale Tests, 71 iOS-Projektprüfungen, 52 Python-Tests, zehn API-Tests, TypeScript und beide Builds.
+
+Die [geschützte V422-Demo](https://runnit-street-rivals-preview-hb7f7c9e4-tokioaces-projects.vercel.app/city/runner) verwendet ausschließlich Testdaten. Im selben Tab speichern und über Profil und Meine Rennen einen 60-m-Lauf wählen. Alle sechs GitHub-Prüfungen von V422 bestanden. Die [City-Prüfung](https://github.com/Tokioace/Runnit/actions/runs/50202430132/job/154826760465) zeigte Zoe in beiden eigenen Bahnen und JonasM als 1v1-Gegner und benannten Ghost. Für [iOS 1.1 (1202)](https://github.com/Tokioace/Runnit/actions/runs/50202430158) wurde die Projekteingabe vorbereitet. Signierung, Installation auf iPhones und Apple-Verteilung sind offen.
+
+## Prüfstand V422
 
 [City und Kontoverlauf](street-qa.md#v422) nutzen das eigene Zielporträt bei aktuellen Sprints. In der fiktiven City gibt es fünf Vergleiche mit eigenen Spuren. Der [V421-Browsertest](https://github.com/Tokioace/Runnit/actions/runs/50192607818) prüfte das 60-m-Duell mit beiden Testkonten erfolgreich und wurde nach den Kartenprüfungen am Gesamtlimit abgebrochen. Fünf weitere GitHub-Prüfungen bestanden. Für V422 bestanden lokal 2.690 Tests aus 418 Dateien, 71 iOS-Projektprüfungen, 52 Python-Tests, zehn paketierte API-Tests, TypeScript und beide Builds.
 

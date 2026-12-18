@@ -8,6 +8,7 @@ import { readPosition } from '../street/position';
 import LiveSprint from '../street/ui/LiveSprint';
 import { useRaceCoach } from '../street/motion/useRaceCoach';
 import Result from '../street/Result';
+import { sessionSignal as streetSession } from '../street/api';
 import { requestedSprint, SPRINT_DISTANCES, type SprintDistance } from '../lib/sprintDistance.ts';
 import { formatRaceSeconds } from '../lib/raceTimeDisplay';
 import { raceMonotonicElapsedMs } from '../lib/raceClockIntegrity';
@@ -750,7 +751,7 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
     if (pendingDuel()) return;
     if (expireReadyFix(Date.now())) return;
     if (!referenceCurrent()) return;
-    setOpponent(localOwner && rival ? {owner:localOwner, distance:target, run:rival, session:user?.sessionSignal} : null);
+    setOpponent(localOwner && rival ? {owner:localOwner, distance:target, run:rival, session:preview ? streetSession : user?.sessionSignal} : null);
     if (soundEnabledRef.current) unlockRaceAudio(); // User gesture; do not require sound permission later.
     // Optional native diagnostic preparation; never delay the existing GO clock.
     if (!nativePreparation.current) {
@@ -1433,6 +1434,8 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
               <Result userId={user.id} distance={target} ms={summary.elapsed_ms} mode={mode}
                 id={saveStatus === 'saved' ? saveIdRef.current ?? '' : ''}
                 points={recorded?.points} opponentMs={recorded ? rival?.timeMs : undefined}
+                localGhost={mode==='ghost' && !shared && completeTrace
+                  ? replayOpponent(user.id, target, streetSession, opponent) : undefined}
                 speed={summary.max_speed_mps} accel={live ? observedGpsAcceleration(live) : null}
                 steps={summary.motion_samples ? summary.steps_count : null} />
               </div>

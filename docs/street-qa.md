@@ -1638,3 +1638,9 @@ Im gebauten Webclient unter `/city/runner` Zoe wählen, speichern und im selben 
 Der reguläre Verlauf zeigt bei aktiven Distanzen das private Porträt über den gemessenen Werten. Historische 75 m bleiben im Archiv. Öffentliche Routenkarten dürfen die lokale Kleidung des Streckenrekordhalters auch bei unvollständigem Kartenpfad nicht abfragen. Geteilte Karten enthalten weiterhin kein privates Profilbild.
 
 Der [V421-Lauf](https://github.com/Tokioace/Runnit/actions/runs/50192607818) bestand die Prüfung beider 60-m-Profile, der beiden Zielzeiten, des Überholens, des Ghost-Fokus und der Kontotrennung. Nach der Kartenprüfung endete das Gesamtzeitlimit von 18 Minuten. Das Zeitfenster für den gesamten öffentlichen Linux-Job beträgt jetzt 26 Minuten. Die Einzelprüfungen bleiben bestehen.
+
+## V423
+
+Im isolierten Webclient einen persönlichen Ghost gegen die beim Countdown geladene Referenz laufen lassen. Bei einer neuen Bestzeit muss das Replay noch bis zum alten Zieleinlauf reichen. Beide Bahnen gehören zum aktuellen Profil. Eine Einladung aus der Community, eine andere Sitzung oder ein historischer Lauf ohne eigene Vergleichsspur darf keinen solchen lokalen Gegner erzeugen.
+
+Nach `npm run build:street` läuft `node scripts/qa-personal-ghost.mjs` mit Chromium und Playwright auf der Loopback-Adresse. Zwei synthetische Konten, temporäre SQLite-Datenbank im Arbeitsspeicher, simulierte Positionsmeldungen. Beim 30-m-Sprung und bei den Zielen die Reihenfolge beider Läufer prüfen. Für die private Web-Historie nur die Laufkennung, den Modus, die Distanz, die Zeit und die Paare aus Millisekunden und Metern anhängen. Der Test kontrolliert die tatsächlichen Anfragen. Als Aufnahme nur das Replay der Testkonten behalten.

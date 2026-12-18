@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 18.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V422
+Stand 18.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V423
 
 ## Jetzt einsteigen
 
@@ -18,6 +18,7 @@ Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritt
 
 - Vorrang seit 17.12. hat die externe Beta. Die Überarbeitung der Hände ist beendet. Creator und Replay parallel zur Integration weiterentwickeln. Die bisherige interne TestFlight-Diagnose ist keine externe Freigabe.
 - Eine eigene Art Direction prüft den vollständigen Ablauf mit der Referenzmatrix und realen Renderings, schlägt konkrete Verbesserungen vor und setzt die ausgewählten Entwürfe um. Regelmäßig die Übersicht aktualisieren und kleine Bildschirme, Fehlerzustände und Zwischenansichten einschließen.
+- V423 [Persönlicher Ghost im Web](docs/street-qa.md#v423). Beim Countdown die eigene Vergleichsspur an die aktive Sitzung binden. Für den Verlauf ausschließlich den aktuellen Lauf ohne Outfit oder zweite Spur übertragen.
 - V422 [Verlauf und gemeinsame Uhr](docs/street-qa.md#v422). Bei den fünf fiktiven Vergleichen in City beide Profilmodelle und das Zielporträt testen. Persönlichen Ghost und ausdrücklich benannten City-Ghost unterscheiden. Beim Pausieren und erneuten Starten dieselbe Zeit verwenden.
 - V421 [Paketinhalt](docs/street-studio.md#v421). Historische Körperdaten und Vorschaubilder für Offline-Vergleiche im Repository erhalten. Im App-Paket nur die tatsächlich verwendeten Profilmodelle und City-Porträts ausliefern.
 - V420 [Körper im ausgelieferten Paket](docs/street-studio.md#v420). RCB2 auch für die sieben Demo-Porträts, das Gastpodium und die Designprüfung. Keine alte Figur über einen nachgeladenen Bildschirm oder Worker einbinden.

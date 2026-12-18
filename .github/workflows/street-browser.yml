@@ -9,6 +9,9 @@ on:
       - 'index.html'
       - 'public/manifest.webmanifest'
       - 'scripts/qa-city-replay.mjs'
+      - 'scripts/qa-personal-ghost.mjs'
+      - 'scripts/street-qa-browser.mjs'
+      - 'server/**'
       - 'vite.street.ts'
       - 'scripts/qa-route-training.mjs'
       - 'scripts/qa-route-storage-retry.mjs'
@@ -237,6 +240,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             public
+            server
             src
             scripts
             native/ios-preview
@@ -269,3 +273,16 @@ jobs:
           retention-days: 3
           if-no-files-found: error
           path: ${{ runner.temp }}/city-review/*.png
+      - name: Check a personal Ghost against the original 60 m Solo on loopback
+        env:
+          STREET_QA_BROWSER: /usr/bin/google-chrome
+          STREET_QA_PLAYWRIGHT: ${{ runner.temp }}/browser/node_modules/playwright-core/index.mjs
+          STREET_QA_OUTPUT: ${{ runner.temp }}/personal-ghost
+        run: node scripts/qa-personal-ghost.mjs
+      - name: Keep only the synthetic personal Ghost comparison
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: street-ghost-review
+          retention-days: 3
+          if-no-files-found: error
+          path: ${{ runner.temp }}/personal-ghost/personal-ghost-30.png
