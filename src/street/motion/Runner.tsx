@@ -15,14 +15,20 @@ function subscribe(repaint: () => void) {
   };
 }
 const snapshot = () => revision;
+
+export function useSavedOutfit(userId?:string) {
+  const change = useSyncExternalStore(subscribe, snapshot, snapshot);
+  const saved = useMemo(() => profileLook(userId), [userId, change]);
+  return {saved, change};
+}
+
 // Only a capture of this exact outfit may represent the user.
 // No image or identifying data is sent to another account.
 export type Frame = 'head' | 'portrait' | 'body' | 'top' | 'legs' | 'shoes';
 const noSubscription=()=>()=>{};
 type Props = Identity & { preparePortrait?:boolean; imageOnly?: boolean; renderMissing?:boolean; look?: Look; portrait?: boolean; head?: boolean; className?: string; frame?:Frame };
 export default function Runner({ userId, preparePortrait, imageOnly, renderMissing=true, look, portrait, head, className, frame }: Props) {
-  const change = useSyncExternalStore(subscribe, snapshot, snapshot);
-  const saved = useMemo(() => profileLook(userId), [userId, change]);
+  const {saved, change} = useSavedOutfit(userId);
   const kit = look ?? saved;
   const camera = frame ?? (head ? 'head' : portrait ? 'portrait' : 'body');
   const session=useContext(PortraitContext);

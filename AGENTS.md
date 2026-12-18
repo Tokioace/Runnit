@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 18.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V424
+Stand 18.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V425
 
 ## Jetzt einsteigen
 
@@ -18,6 +18,7 @@ Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritt
 
 - Vorrang seit 17.12. hat die externe Beta. Die Überarbeitung der Hände ist beendet. Creator und Replay parallel zur Integration weiterentwickeln. Die bisherige interne TestFlight-Diagnose ist keine externe Freigabe.
 - Eine eigene Art Direction prüft den vollständigen Ablauf mit der Referenzmatrix und realen Renderings, schlägt konkrete Verbesserungen vor und setzt die ausgewählten Entwürfe um. Regelmäßig die Übersicht aktualisieren und kleine Bildschirme, Fehlerzustände und Zwischenansichten einschließen.
+- V425 [Gast-Look und Bedienfläche](docs/street-qa.md#v425). Bei Gästen die gespeicherten Creator-Optionen anzeigen. Leistungswerte nur im Konto. Den Creator auch auf kurzen Displays oberhalb der Navigation prüfen.
 - V424 [Profil und Einstellungen](docs/street-qa.md#v424). Gast und angemeldeter Runner verwenden auch in den weiteren Einstellungen das eigene Porträt und den eigenen Körper. Die fünf privaten Kontobilder nur im Bildeditor anzeigen. Beide Zieleinläufe auch im kleinen Replay einzeln ansteuern.
 - V423 [Persönlicher Ghost im Web](docs/street-qa.md#v423). Beim Countdown die eigene Vergleichsspur an die aktive Sitzung binden. Für den Verlauf ausschließlich den aktuellen Lauf ohne Outfit oder zweite Spur übertragen.
 - V422 [Verlauf und gemeinsame Uhr](docs/street-qa.md#v422). Bei den fünf fiktiven Vergleichen in City beide Profilmodelle und das Zielporträt testen. Persönlichen Ghost und ausdrücklich benannten City-Ghost unterscheiden. Beim Pausieren und erneuten Starten dieselbe Zeit verwenden.

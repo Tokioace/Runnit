@@ -93,9 +93,26 @@
   .rp-hub[data-account] .rp-hub-tabs {grid-template-columns:repeat(3,minmax(0,1fr))}
   .rp-hub[data-account] .rp-hub-medals {grid-template-columns:minmax(0,1fr)}
 }
+/* An unsynced guest owns a look, not six measured values. */
+.rp-hub[data-account=guest] .rp-hub-callout span {
+  grid-column:1/-1; text-transform:uppercase; letter-spacing:.06em;
+}
+.rp-hub[data-account=guest] .rp-hub-callout strong {font-size:clamp(.86rem,3.9vw,1.12rem)}
+.rp-hub[data-account=guest] .rp-hub-callouts {padding-block:clamp(5px,1.6dvh,22px)}
+.rp-hub[data-account=guest] .rp-account-creator {background:var(--aero-press);color:var(--aero-navy);text-shadow:none}
+@media (orientation:portrait) {
+  .rp-hub[data-account=guest] .rp-hub-hero {
+    grid-template-rows:minmax(clamp(178px,min(108vw,100dvh - 412px),490px),auto) auto;
+  }
+}
+@media (orientation:portrait) and (max-height:650px) {
+  .rp-hub[data-account=guest] .rp-hub-layout {gap:5px}
+  .rp-hub[data-account=guest] .rp-hub-callout {padding:4px 5px}
+  .rp-hub[data-account=guest] .rp-hub-detail {padding:7px 9px}
+}
 /* The account panel can grow without stretching the podium or moving
    the last two measurements behind the dock. Both columns scroll together. */
-@media (orientation:landscape) and (min-width:740px) {
+@media (orientation:landscape) and (min-width:640px) {
   .rp-hub[data-account] .rp-hub-layout {
     max-width:1020px; grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:16px;
   }

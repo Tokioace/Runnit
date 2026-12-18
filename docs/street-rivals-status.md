@@ -1,10 +1,21 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 18. Dezember 2026 · V424 · Einheitliches Profil und beide Zieleinläufe im kleinen Replay · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 18. Dezember 2026 · V425 · Eigener Look im Gastprofil · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V424
+## Aktueller Prüfstand V425
+
+[Im Gastprofil](street-qa.md#v425) die eigenen Ausstattungsdetails neben der Figur zeigen. Bei unbekanntem Look die Lesestörung melden. Den Wechsel zu privaten Kontowerten und den Platz bis zum Dock in fünf Bildschirmgrößen prüfen.
+
+Lokal bestanden 2.691 Tests in 418 Dateien, 71 iOS-Projektprüfungen, 52 Python-Tests, zehn paketierte API-Tests, TypeScript und beide Builds.
+
+## Prüfstand V424
+
+[Alle sechs Prüfungen](https://github.com/Tokioace/Runnit/commit/a5ccbb535f67f7fd8d7a3f7c9b79fe676418f6e4) bestanden. Im synthetischen 60-m-Vergleich zeigte die [Browserprüfung](https://github.com/Tokioace/Runnit/actions/runs/50215467611/job/154870008186) in beiden Perspektiven bei 5,250 s dieselbe Führung von 4,7 m für NeonRush. Das geprüfte SQL-Paket entspricht den versionierten Quellen und wurde nur isoliert getestet.
+
+Die [geschützte Webvorschau](https://runnit-street-rivals-preview-k4wted7fx-tokioaces-projects.vercel.app/city/runner) verwendet V424. Der [Test mit persönlichem Ghost](https://github.com/Tokioace/Runnit/actions/runs/50215467611/job/154870008692) bestätigte beide Ziele im kleinen und großen Replay. Die [iOS-Vorbereitung 1.1 (1204)](https://github.com/Tokioace/Runnit/actions/runs/50215467619) hat die Projekteingabe geprüft. Es gab keine Signierung und keinen TestFlight-Upload.
+
 
 [Profil und Zieleinlauf](street-qa.md#v424). Für Gast und Konto dieselbe Profilkomponente im Kopf und auf dem Podium verwenden. Das Kontobild bleibt im privaten Editor erhalten. Im direkten Vergleich von Ghost und 1v1 beide Ziele auch ohne Vollbild über die Namen ansteuern. Der gemeinsame Zeitregler reicht bis zum späteren Ziel.
 

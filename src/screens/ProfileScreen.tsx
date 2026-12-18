@@ -12,7 +12,8 @@ import {
   Target, Trophy, UserRound, Zap,
 } from 'lucide-react';
 import Nav from '../street/ui/Nav';
-import Runner from '../street/motion/Runner';
+import Runner, { useSavedOutfit } from '../street/motion/Runner';
+import { choices } from '../street/motion/settings';
 import AccountDetailsPanel from '../components/profile/AccountDetailsPanel';
 import type { UseSupabaseUserReturn } from '../hooks/useSupabaseUser';
 import IosBuildInfo from '../components/ui/IosBuildInfo';
@@ -137,6 +138,25 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
     return <RankingPrivacy auth={auth} back={privacyReturn(query)}/>;
   }
   return <ProfileHub auth={auth}/>;
+}
+
+// Guests have a local outfit but no private measurement history.
+function GuestKit() {
+  const {saved} = useSavedOutfit();
+  if (!saved) return <p className="rp-hub-measurement-error" role="status">Gast-Look nicht verfügbar. Im Creator erneut laden.</p>;
+  const columns = [
+    [['hair', 'Haare'], ['top', 'Oberteil'], ['shoes', 'Schuhe']],
+    [['accessory', 'Extras'], ['build', 'Körper'], ['legs', 'Hose']],
+  ] as const;
+  return <>{columns.map((items, index) => (
+    <div key={index} className={'rp-hub-callouts rp-hub-callouts-' + (index ? 'right' : 'left')}>
+      {items.map(([field, label]) => (
+        <div key={field} className="rp-hub-callout">
+          <span>{label}</span><strong>{choices[field][saved[field]]}</strong>
+        </div>
+      ))}
+    </div>
+  ))}</>;
 }
 
 function ProfileHub({ auth }: { auth: UseSupabaseUserReturn }) {
@@ -352,26 +372,28 @@ function ProfileHub({ auth }: { auth: UseSupabaseUserReturn }) {
         </section>
 
 
-        <section className="rp-hub-hero" aria-label="Runner und Laufwerte">
-          <svg className="rp-hub-lines" viewBox="0 0 360 400" preserveAspectRatio="none"
-            focusable="false" aria-hidden="true">
-            <polyline points="89,77 121,77 159,113" />
-            <polyline points="89,192 128,192 157,222" />
-            <polyline points="89,315 125,315 157,318" />
-            <polyline points="271,77 239,77 204,113" />
-            <polyline points="271,192 234,192 207,222" />
-            <polyline points="271,315 239,315 204,318" />
-          </svg>
-          <svg className="rp-hub-anchors" viewBox="0 0 360 400" preserveAspectRatio="none"
-            focusable="false" aria-hidden="true">
-            {[[159,113],[157,222],[157,318],[204,113],[207,222],[204,318]].map(([cx,cy],index) =>
-              <circle key={index} cx={cx} cy={cy} r="3.2" />)}
-          </svg>
-          <div className="rp-hub-callouts rp-hub-callouts-left" aria-label="Leistung links">
-            <div className="rp-hub-callout"><Gauge aria-hidden="true" /><span>TOP-SPEED</span><strong>{speedLabel}</strong></div>
-            <div className="rp-hub-callout"><Footprints aria-hidden="true" /><span>SCHRITTLÄNGE</span><strong>{strideLabel}</strong></div>
-            <div className="rp-hub-callout"><Trophy aria-hidden="true" /><span>{personalBest.mode === 'ghost' ? 'GHOST 50 M' : personalBest.mode === 'duel' ? '1V1 50 M' : 'BESTZEIT 50 M'}</span><strong>{best50}</strong></div>
-          </div>
+        <section className="rp-hub-hero" aria-label={user ? 'Runner und Laufwerte' : 'Mein Gast-Look'}>
+          {user ? <>
+            <svg className="rp-hub-lines" viewBox="0 0 360 400" preserveAspectRatio="none"
+              focusable="false" aria-hidden="true">
+              <polyline points="89,77 121,77 159,113" />
+              <polyline points="89,192 128,192 157,222" />
+              <polyline points="89,315 125,315 157,318" />
+              <polyline points="271,77 239,77 204,113" />
+              <polyline points="271,192 234,192 207,222" />
+              <polyline points="271,315 239,315 204,318" />
+            </svg>
+            <svg className="rp-hub-anchors" viewBox="0 0 360 400" preserveAspectRatio="none"
+              focusable="false" aria-hidden="true">
+              {[[159,113],[157,222],[157,318],[204,113],[207,222],[204,318]].map(([cx,cy],index) =>
+                <circle key={index} cx={cx} cy={cy} r="3.2" />)}
+            </svg>
+            <div className="rp-hub-callouts rp-hub-callouts-left" aria-label="Leistung links">
+              <div className="rp-hub-callout"><Gauge aria-hidden="true" /><span>TOP-SPEED</span><strong>{speedLabel}</strong></div>
+              <div className="rp-hub-callout"><Footprints aria-hidden="true" /><span>SCHRITTLÄNGE</span><strong>{strideLabel}</strong></div>
+              <div className="rp-hub-callout"><Trophy aria-hidden="true" /><span>{personalBest.mode === 'ghost' ? 'GHOST 50 M' : personalBest.mode === 'duel' ? '1V1 50 M' : 'BESTZEIT 50 M'}</span><strong>{best50}</strong></div>
+            </div>
+          </> : <GuestKit/>}
           <div className="rp-hologram-wrap rp-hub-runner rp-art-mode rp-hub-runner-static">
             <div className="rp-hub-ring" aria-hidden="true" />
             <div className="rp-holo-stage rp-holo-stage-static">
@@ -382,13 +404,15 @@ function ProfileHub({ auth }: { auth: UseSupabaseUserReturn }) {
             </div>
             <div className="rp-plinth" aria-hidden="true" />
           </div>
-          <div className="rp-hub-callouts rp-hub-callouts-right" aria-label="Leistung rechts">
-            <div className="rp-hub-callout"><Zap aria-hidden="true" /><span>TOP-BESCHL.</span><strong>{accelerationLabel}</strong></div>
-            <div className="rp-hub-callout"><Activity aria-hidden="true" /><span>SCHRITTFREQ.</span><strong>{cadenceLabel}</strong></div>
-            <div className="rp-hub-callout"><Target aria-hidden="true" /><span>DUELLE</span><strong>{completedDuels}</strong></div>
-          </div>
-          {(performanceError || history.error) && <p className="rp-hub-measurement-error" role="status">Einige Messwerte sind gerade nicht verfügbar.</p>}
-          <small className="rp-hub-beta">GEMESSENE WERTE · BETA</small>
+          {user && <>
+            <div className="rp-hub-callouts rp-hub-callouts-right" aria-label="Leistung rechts">
+              <div className="rp-hub-callout"><Zap aria-hidden="true" /><span>TOP-BESCHL.</span><strong>{accelerationLabel}</strong></div>
+              <div className="rp-hub-callout"><Activity aria-hidden="true" /><span>SCHRITTFREQ.</span><strong>{cadenceLabel}</strong></div>
+              <div className="rp-hub-callout"><Target aria-hidden="true" /><span>DUELLE</span><strong>{completedDuels}</strong></div>
+            </div>
+            {(performanceError || history.error) && <p className="rp-hub-measurement-error" role="status">Einige Messwerte sind gerade nicht verfügbar.</p>}
+            <small className="rp-hub-beta">GEMESSENE WERTE · BETA</small>
+          </>}
         </section>
 
 
@@ -446,7 +470,7 @@ function ProfileHub({ auth }: { auth: UseSupabaseUserReturn }) {
             <button type="button" className="rp-hub-text-action" onClick={() => open('privacy')}><ShieldCheck size={15} /> RANGLISTEN-DATENSCHUTZ</button>
           </>)}
           {activeSection === 'style' && <>
-            <div className="rp-hub-detail-head"><h2>RUNNER STYLE</h2><span>DEIN LOOK</span></div>
+            {user && <div className="rp-hub-detail-head"><h2>RUNNER STYLE</h2><span>DEIN LOOK</span></div>}
             <div className="rp-hub-style-layout">
               <div className="rp-hub-style-details">
                 <Link to="/runner" className="aero-button rp-account-creator"><Shirt size={16} aria-hidden="true" /> Runner Creator</Link>
@@ -459,7 +483,7 @@ function ProfileHub({ auth }: { auth: UseSupabaseUserReturn }) {
             </div>
             <p className="rp-hub-mininote">{user
               ? 'Dein Profilbild ist unabhängig vom Runner im Replay. Im Creator kannst du deinen Look im Konto sichern.'
-              : 'Dein Gast-Look bleibt auf diesem Gerät. Er wird getrennt von deinem Konto gespeichert.'}</p>
+              : 'Dein Gast-Look bleibt auf diesem Gerät und ist von deinem Konto getrennt.'}</p>
           </>}
           {activeSection === 'dna' && <>
             <div className="rp-hub-detail-head"><h2>RUNNER-DNA</h2><button type="button" onClick={() => open('dna')}><Pencil size={15} /> BEARBEITEN</button></div>

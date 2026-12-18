@@ -387,12 +387,23 @@ try {
     }
 
     async function capture(scene,focus) {
-      for (const [width,height] of [[390,844],[320,568],[440,956],[844,390]]) {
+      const screens=[[390,844],[320,568],[440,956],[844,390]]
+      if(scene==='guest-look')screens.push([667,375])
+      for (const [width,height] of screens) {
         await page.setViewportSize({width,height})
         await page.evaluate(()=>document.activeElement?.blur())
         await page.evaluate(settleStudioImages)
         if(focus)await focus.scrollIntoViewIfNeeded()
         assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),scene+' overflow at '+width)
+        if(scene==='guest-look'){
+          const button=page.locator('#rp-hub-panel .rp-account-creator')
+          assert.ok(await button.evaluate(el=>{
+            const box=el.getBoundingClientRect()
+            const dock=document.querySelector('.aero-dock').getBoundingClientRect()
+            return box.height>=44&&box.top>=0&&box.bottom<=dock.top&&
+              el.contains(document.elementFromPoint(box.left+box.width/2,box.bottom-5))
+          }),mode+' guest Creator must be reachable above the dock at '+width)
+        }
         await page.screenshot({path:resolve(output,mode+'-'+scene+'-'+width+'.png'),animations:'disabled'})
         assert.deepEqual(errors,[])
       }
@@ -593,6 +604,9 @@ try {
     await more.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
     await more.click()
     await inspectProfile(true)
+    assert.deepEqual(await page.locator('.rp-hub-callout strong').allTextContents(),
+      ['High Braids','Team Shirt','Sprint','Visier','Athletisch','Race Split'])
+    assert.equal(await page.locator('.rp-hub-beta').count(),0)
     assert.ok(await page.locator('.rp-hub-guest-login').evaluate(el=>el.getBoundingClientRect().height>=44&&scrollY===0))
     await page.locator('#rp-hub-tab-style').click()
     const style=page.locator('#rp-hub-panel')
@@ -684,6 +698,9 @@ try {
     await account.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
     await account.click()
     await inspectProfile(false)
+    assert.equal(await page.locator('.rp-hub-callout strong').count(),6)
+    assert.equal(await page.locator('.rp-hub-beta').count(),1)
+    assert.doesNotMatch(await page.locator('.rp-hub-hero').innerText(),/High Braids|Race Split/i)
     await button('Kontoeinstellungen öffnen').click()
     const modal=page.locator('dialog.rp-modal-backdrop[open]')
     const edit=modal.getByRole('button',{name:'Passwort ändern',exact:true})
