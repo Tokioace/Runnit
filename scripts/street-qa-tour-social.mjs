@@ -1,7 +1,7 @@
 // Tutorial only. Do not exercise real chats or submit any scores.
 import assert from 'node:assert/strict'
 import {join} from 'node:path'
-import {board,stamp} from '../src/street/city/data.ts'
+import {board,me,stamp} from '../src/street/city/data.ts'
 const origin=new URL(process.env.STREET_QA_ORIGIN??'http://127.0.0.1:5173').origin
 assert.match(origin,/^http:\/\/127\.0\.0\.1:\d+$/)
 const {chromium}=await import(process.env.STREET_QA_PLAYWRIGHT??'playwright')
@@ -61,6 +61,12 @@ try{
     const scores=board(distance,'city').scores.slice(0,3)
     assert.deepEqual(await rows.locator('span').allTextContents(),scores.map(r=>r.name))
     assert.deepEqual(await rows.locator('strong').allTextContents(),scores.map(r=>stamp(r.ms)))
+    for(const [index,runner] of scores.entries()){
+      const row=rows.nth(index)
+      if(runner.id===me){
+        assert.equal(await row.locator('svg[data-view="head"] image').getAttribute('href'),'/street/athletes/zak-portrait.webp')
+      }else assert.equal(await row.locator('img').getAttribute('src'),'/street/kit/city-'+runner.name+'.webp')
+    }
   }
   await tap('Zurück')
   assert.equal(await tour.locator('.lesson-choices button[aria-pressed=true]').count(),0)

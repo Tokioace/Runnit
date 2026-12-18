@@ -1,6 +1,6 @@
 import {profileBody,visorStyle,type Look} from '../settings';
 import {comicLens,teamLens,hideShield,type ComicFrame} from './comicModel';
-import {blinkOnset,blinkSpan,type CataloguePart} from './renderer';
+import {blinkOnset,blinkSpan,type CataloguePart} from './studioView.ts';
 import {catalogueTarget} from './catalogueTarget.ts';
 import {athleteDevice} from './athleteDevice';
 
@@ -13,7 +13,7 @@ function greetingLens(id:0|1,aspect:number){
   const height=Math.max(1.12,(id?1.06:1.2)/aspect);
   return {height,y:Math.max(.864,1.87-height/2),depth:.03,distance:2.35};
 }
-export async function openAthlete(canvas:HTMLCanvasElement,id:0|1,signal:AbortSignal){
+export async function openAthlete(canvas:HTMLCanvasElement,id:0|1,signal:AbortSignal,exportCatalogue=false){
   const device=await athleteDevice(canvas,id,signal);
   if(!device)return;
   const {gl,dispose,indexCount,firstIndex,camera,target,design,closing,palette}=device;
@@ -40,7 +40,7 @@ export async function openAthlete(canvas:HTMLCanvasElement,id:0|1,signal:AbortSi
     dispose(){shelf?.dispose();dispose();},
     sample(field:CataloguePart,look:Look){
       if(signal.aborted||profileBody(look)!==id)return;
-      if(shelf===undefined)shelf=catalogueTarget(gl);
+      if(shelf===undefined)shelf=catalogueTarget(gl,exportCatalogue);
       return shelf?.take((width,height)=>{
         const hair=field==='hair';
         const yaw=field==='shoes'?-1.33:hair?(id?-.98:-.71):field==='accessory'&&look.accessory===4?-.84:-.32;

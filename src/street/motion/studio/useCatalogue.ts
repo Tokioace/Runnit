@@ -1,7 +1,7 @@
 import {useEffect, useRef, useState, type RefObject} from 'react';
 import {choices, type Look} from '../settings';
 import type {Capture} from './Studio';
-import type {CataloguePart} from './renderer';
+import type {CataloguePart} from './studioView.ts';
 
 const keys=Object.keys(choices) as (keyof Look)[];
 

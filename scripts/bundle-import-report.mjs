@@ -93,3 +93,41 @@ export function assertRegularAppBundle(bundle) {
   }
   if (!app || !client) throw new Error('Regular App and Supabase client required');
 }
+
+// The historical renderer is still used by offline review tools. Check
+// actual emitted code in every chunk, including dynamically loaded views.
+const oldRunners = new Set([
+  'Sprinter.tsx', 'studio/renderer.ts', 'studio/mesh.ts', 'studio/profileReplay.ts',
+  'studio/profileStadium.ts', 'studio/replayHead.ts',
+]);
+function runnerModules(bundle) {
+  const emitted = new Set();
+  for (const chunk of Object.values(bundle)) {
+    if (chunk.type !== 'chunk') continue;
+    for (const [id, module] of Object.entries(chunk.modules)) {
+      const [path, query] = id.replaceAll('\\', '/').split(/[?#]/, 2);
+      const name = path.match(/(?:^|\/)src\/street\/motion\/(.+)$/)?.[1];
+      if (!name || module.renderedLength === 0) continue;
+      if (oldRunners.has(name)) throw new Error('Legacy runner in app bundle: ' + name);
+      // Asset URLs and source strings cannot satisfy the runtime requirement.
+      if (module.renderedLength > 0 && (!query || query === 'import')) emitted.add(name);
+    }
+  }
+  return emitted;
+}
+
+export function assertRunnerBundle(bundle) {
+  const emitted = runnerModules(bundle);
+  for (const name of ['studio/athleteView.ts', 'studio/teamReplay.ts']) {
+    if (!emitted.has(name)) throw new Error('Missing RCB2 runner module: ' + name);
+  }
+}
+
+// Vite packages workers separately. Inspect their module graph before it
+// becomes an opaque JS asset. Workers do not need the Creator or replay.
+export function runnerWorkerPlugins() {
+  return [{
+    name: 'runnit-worker-runners',
+    generateBundle(_options, bundle) { runnerModules(bundle); },
+  }];
+}

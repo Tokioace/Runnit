@@ -529,3 +529,11 @@ Die Formänderungen für Gesicht, Haare, Körper und Extras entstehen im gemeins
 Die Capri behält den dunklen Grund und die weiße Kniekante. Ein Seitenstreifen verwendet den gewählten Stoff. Bei weißen Details auf hellem Stoff bleibt die Mitte weiß, der dunkle Saum folgt der geglätteten Kante. Das gemeinsame Material gilt im Creator, im Profil, im Stadion und bei der Wiederholung.
 
 Die zwölf gespeicherten Werte und das Modellformat bleiben gleich. Lokale Aufnahmen erhalten zusätzlich zur Körperkennung eine Materialversion. Ältere RCB2-Ansichten der Capri bleiben für Kopf und Porträt verwendbar. Bei Weiß auf hellem Stoff die Aufnahme neu zeichnen. Die Korrektur berührt weder die Slot-Auswahl noch das Konto. Der Browsertest wechselt ausschließlich den Stoff einer Capri und vergleicht den gerenderten Ausschnitt zwischen Trikot und Schuhen.
+
+## V420
+
+Im 60-m-Replay werden beide RCB2-Körper mit den gespeicherten Merkmalen verglichen. Separat fanden sich noch Bilder des früheren Körpers im Gastpodium, in sieben fiktiven City-Porträts und im Offline-Export für die Designprüfung. Die Gastansicht rendert Luca über die Profilkomponente. Die sieben Porträts aus `cityLooks` wurden mit Mesa GLES, denselben Körperdateien, Shadern und der Kopfkamera bei 640 × 640 gerendert und als transparente WebP-Dateien bei 320 × 320 geprüft. Fiktive Gegner bleiben ihren eigenen Looks zugeordnet.
+
+Für die Galerie verwendet `node scripts/street-studio-gallery.mjs --check-bundle` die gleichen Vite-Importe für Shader und Bindungsdaten wie die App. Ohne Browser nur den Modulgraphen prüfen. Für die vollständige Ausgabe in einer separaten Arbeitskopie mit Chromium `--heads --replay-sheet <freie PNG-Datei>` verwenden. Der Export schreibt die Prüfbilder nach `public/street/kit` dieser Kopie. Beide Körper bei allen Frisuren, Gesichtsausschnitten, Kleidung und Accessoires kontrollieren. Der separate historische GLB-Export ist kein Nachweis für das Laufzeitmodell.
+
+Die reguläre App und die Webdemo müssen die aktiven Creator- und Replay-Module enthalten. Alte Programme für Sprinter und die früheren Profilkörper dürfen auch in nachgeladenen Ansichten und Workern keinen ausführbaren Code beisteuern. Das ersetzt keine Sichtprüfung des gerenderten Ergebnisses.

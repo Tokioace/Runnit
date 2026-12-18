@@ -1,4 +1,6 @@
 import { catalogueTarget } from './catalogueTarget.ts';
+import { blinkOnset, blinkSpan, studioAngle, type StudioFrame, type CataloguePart } from './studioView.ts';
+export { blinkOnset, blinkSpan, studioAngle, type StudioFrame, type CataloguePart };
 import type { Frame } from '../Runner';
 import type {Look} from '../settings';
 import { changedTiles, paint, tiles } from './garments';
@@ -606,9 +608,6 @@ void main(){
 
 // Half-close in roughly one 30 Hz frame, reopen more gradually.
 // Stills, catalogue passes and reduced motion always use time zero.
-// The portrait viewer only wakes for the first blink in this cycle.
-export const blinkOnset=3.2;
-export const blinkSpan=.232;
 function eyelids(seconds:number){
   const phase=seconds%13;
   const elapsed=phase-(phase<5?blinkOnset:phase<9?7.7:11.1);
@@ -617,20 +616,7 @@ function eyelids(seconds:number){
   return t*t*(3-2*t);
 }
 
-// Only the hair and dye tools turn the head to show a tie or fade.
-// Saved images and the face inspector always use the same front view.
 export const welcomeTilt=-.085;
-export type StudioFrame=Frame|'welcome';
-export function studioAngle(frame:StudioFrame,hair?:number){
-  if(frame==='welcome')return .61;
-  if(frame==='shoes')return -1.48;
-  if(frame==='portrait'&&hair!==undefined){
-    if(hair===6)return -1.26;
-    if(hair===2||hair===5)return -.93;
-    return -.67;
-  }
-  return frame==='head'||frame==='portrait'?-.39:-.55;
-}
 
 export type Lens={x:number;y:number;width:number;height:number;distance:number};
 export function frameFor(frame:StudioFrame,aspect:number,sample=false):Lens{
@@ -658,7 +644,6 @@ export function frameFor(frame:StudioFrame,aspect:number,sample=false):Lens{
 // the athlete. Only the camera and garment visibility change. The offscreen
 // framebuffer is read bottom up, so flip the projection rather than pixels.
 const hems=[12,63,12,73,12,12,51,33];
-export type CataloguePart=Sample|'hair'|'accessory';
 function productLens(field:CataloguePart,look:Look):[Lens,number]{
   const fit=(x:number,y:number,width:number,angle:number,distance=300):[Lens,number]=>
     [{x,y,width,height:-width*1.25,distance},angle];

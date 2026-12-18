@@ -1,7 +1,7 @@
 import {forwardRef, useImperativeHandle, useLayoutEffect, useRef, useState} from 'react';
 import {hasVisor,rememberLookArt} from '../settings';
 import type {Capture, StudioProps} from './Studio';
-import {blinkOnset,blinkSpan,studioAngle} from './renderer';
+import {blinkOnset,blinkSpan,studioAngle} from './studioView.ts';
 
 type TeamDevice=Awaited<ReturnType<typeof import('./athleteView').openAthlete>>;
 

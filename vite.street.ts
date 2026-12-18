@@ -2,11 +2,13 @@ import {defineConfig} from 'vite'
 import react from '@vitejs/plugin-react'
 import {cpSync} from 'node:fs'
 import {resolve} from 'node:path'
+import {assertRunnerBundle,runnerWorkerPlugins} from './scripts/bundle-import-report.mjs'
 
 // Compile an isolated entry with a same-origin service. No .env file or
 // production Supabase client is needed by the personal web experiment.
 export default defineConfig({
   envDir:false, envPrefix:'STREET_PREVIEW_',
+  worker:{plugins:runnerWorkerPlugins},
   plugins:[react(),{
     name:'street-only',enforce:'pre',
     transformIndexHtml(html) {
@@ -22,6 +24,7 @@ export default defineConfig({
         filter:path=>path!==resolve('public/system-rock.mp3')})
     },
     generateBundle(_,bundle){
+      assertRunnerBundle(bundle)
       for(const chunk of Object.values(bundle)) if(chunk.type==='chunk' &&
         Object.keys(chunk.modules).some(m=>m.endsWith('/lib/supabaseClient.ts'))) throw Error('Unexpected cloud client')
     }

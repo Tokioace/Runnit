@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Check } from 'lucide-react'
 import { board, events, me, person, stamp } from '../city/data'
+import Runner from './Runner'
 import './tourSocial.css'
 
 // Guest lessons only. No account, chat or race actions, not even a saved
@@ -36,7 +37,7 @@ function RankingLesson(){
       {scores.slice(0,3).map(({name,id,rank,ms})=>
         <li key={id} data-lead={rank===1}>
           <b>{rank}</b>
-          <img alt="" src={id===me ? '/street/kit/accessory-0.webp' : '/street/kit/city-'+name+'.webp'}/>
+          {id===me?<Runner head userId={me}/>:<img alt="" src={'/street/kit/city-'+name+'.webp'}/>}
           <span>{name}</span><strong>{stamp(ms)}</strong>
         </li>)}
     </ol>

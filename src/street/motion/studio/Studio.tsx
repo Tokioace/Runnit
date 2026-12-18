@@ -1,6 +1,6 @@
 import {forwardRef} from 'react';
 import {profileBody,type Identity,type Look} from '../settings';
-import type {CataloguePart, StudioFrame} from './renderer';
+import type {CataloguePart, StudioFrame} from './studioView.ts';
 import TeamStudio from './TeamStudio';
 
 export type StudioProps = Identity & { look:Look; frame:StudioFrame; hairTool:boolean; covered:boolean; uncovered:boolean; onAvailable:(enabled:boolean)=>void; onTeamLoading:(loading:boolean)=>void };

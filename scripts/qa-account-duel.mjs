@@ -1327,6 +1327,15 @@ async function exerciseDuels(browser,root,output) {
     const duel = {id:'20000000-0000-4000-8000-000000000001',host_user_id:host,challenger_user_id:peer,
       status:'matched',target_distance_m:distance,host_ready:false,challenger_ready:!paired,start_at:null}
     const shared=paired60&&replayKit&&accepted&&!gaps?sharedDuelReplay(duel,results,output):null
+    // Two phones have independent GPUs. On the software renderer, avoid
+    // piling simultaneous catalogue readbacks and independent slow-motion
+    // inspections on one GPU. Race, barrier and two-lane playback stay live.
+    let graphics=Promise.resolve()
+    function inspectGraphics(work){
+      const next=graphics.then(work)
+      graphics=next.catch(()=>{})
+      return next
+    }
     async function participant(actor) {
       const touch=replayKit&&actor===peer
       const page = await browser.newPage({hasTouch:touch,viewport:{width:390,height:844},serviceWorkers:'block',reducedMotion:'reduce'})
@@ -1650,27 +1659,32 @@ async function exerciseDuels(browser,root,output) {
       let studio
       try {
         if(shared){
-          // Create the actual portrait on this device first. Then use a
-          // modular kit to check the earlier single-runner replay. Its
-          // cache must stay hidden until the matching team look returns.
-          await page.goto(origin+'/runner',{waitUntil:'domcontentloaded'})
-          const team=actor===host?'Zoe':'Zak'
-          await page.locator('.kit-preview canvas.kit-canvas[data-team="'+team+'"]').waitFor({timeout:20000})
-          await page.getByRole('button',{name:'Look speichern',exact:true}).click()
-          await page.getByText('Auf diesem Gerät gespeichert.',{exact:true}).waitFor()
-          await page.evaluate(([key,kit])=>localStorage.setItem(key,JSON.stringify(kit)),[runnerKey(actor),kit])
-          // Inspect the unsaved Studio preview without changing the team
-          // portrait cache used later by the two-lane comparison.
-          await page.reload({waitUntil:'domcontentloaded'})
-          studio=await profileUpload(page.locator('.kit-preview canvas.kit-canvas[data-team="'+team+'"]'),kit)
-          // The catalogue shares the GPU with the visible athlete. Finish
-          // the visible crops before navigating both clients to the lobby.
-          await page.waitForFunction(()=>{
-            const rail=document.querySelector('.kit-samples[data-section=top]')
-            return rail && [...rail.children].every(child=>child.offsetTop>=rail.scrollTop+rail.clientHeight||
-              child.offsetTop+child.offsetHeight<=rail.scrollTop||child.querySelector('img')?.naturalWidth>0)
+          await inspectGraphics(async()=>{
+            // Create the actual portrait on this device first. Then use a
+            // modular kit to check the earlier single-runner replay. Its
+            // cache must stay hidden until the matching team look returns.
+            await page.goto(origin+'/runner',{waitUntil:'domcontentloaded'})
+            const team=actor===host?'Zoe':'Zak'
+            await page.locator('.kit-preview canvas.kit-canvas[data-team="'+team+'"]').waitFor({timeout:20000})
+            await page.getByRole('button',{name:'Look speichern',exact:true}).click()
+            await page.getByText('Auf diesem Gerät gespeichert.',{exact:true}).waitFor()
+            await page.evaluate(([key,kit])=>localStorage.setItem(key,JSON.stringify(kit)),[runnerKey(actor),kit])
+            // Inspect the unsaved Studio preview without changing the team
+            // portrait cache used later by the two-lane comparison.
+            await page.reload({waitUntil:'domcontentloaded'})
+            studio=await profileUpload(page.locator('.kit-preview canvas.kit-canvas[data-team="'+team+'"]'),kit)
+            // The catalogue shares the GPU with the visible athlete. Finish
+            // the visible crops before navigating both clients to the lobby.
+            await page.waitForFunction(()=>{
+              const rail=document.querySelector('.kit-samples[data-section=top]')
+              return rail && [...rail.children].every(child=>child.offsetTop>=rail.scrollTop+rail.clientHeight||
+                child.offsetTop+child.offsetHeight<=rail.scrollTop||child.querySelector('img')?.naturalWidth>0)
+            })
+            await capture('modular-creator')
+            // Release the live Creator before the other account opens it.
+            await page.route(origin+'/qa-idle',route=>route.fulfill({contentType:'text/html',body:'<!doctype html>'}),{times:1})
+            await page.goto(origin+'/qa-idle')
           })
-          await capture('modular-creator')
           fitting=false
           probes=0
         }
@@ -2004,9 +2018,13 @@ async function exerciseDuels(browser,root,output) {
               await capture('no-replay')
             }else{
               if(shared)assert.ok(studio,'Expected full Studio draw before the 60 m race')
-              await inspectAccountReplay(page,results.get(actor).time_ms,distance,capture,touch,kit,studio)
-              if(shared)assert.equal(await page.locator('.st-result .st-finish-portrait image').count(),0)
-              if(replayKit)await inspectTeamReplay(page,actor,distance,capture,shared)
+              const inspectOwnReplay=async()=>{
+                await inspectAccountReplay(page,results.get(actor).time_ms,distance,capture,touch,kit,studio)
+                if(shared)assert.equal(await page.locator('.st-result .st-finish-portrait image').count(),0)
+                if(replayKit)await inspectTeamReplay(page,actor,distance,capture,shared)
+              }
+              if(shared)await inspectGraphics(inspectOwnReplay)
+              else await inspectOwnReplay()
               if(shared)await shared.join(actor,page)
             }
             const report=await download(page,finish.getByRole('button',{name:/Diagnose exportieren/i}))

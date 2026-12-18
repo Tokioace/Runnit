@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Glasses, Rotate3D, X } from 'lucide-react';
-import { blinkOnset, blinkSpan } from './renderer';
+import { blinkOnset, blinkSpan } from './studioView.ts';
 import './athletes.css';
 
 type Props={back:()=>void; close:()=>void; tryTeam:(model:Model,hidden:boolean,style:number)=>void};
