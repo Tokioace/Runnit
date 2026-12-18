@@ -27,6 +27,7 @@ on:
       - 'scripts/ue5/**'
       - 'scripts/qa-studio-images.mjs'
       - 'scripts/qa-account-history.mjs'
+      - 'scripts/qa-account-calendar.mjs'
       - 'scripts/qa-account-rankings.mjs'
       - 'scripts/qa-account-realtime.mjs'
       - 'scripts/qa-account-duel.mjs'
@@ -166,6 +167,12 @@ jobs:
           STREET_QA_PLAYWRIGHT: ${{ runner.temp }}/browser/node_modules/playwright-core
         run: |
           node scripts/qa-account-history.mjs dist ../screens/history
+      - name: Check invitations, calendar recovery and account changes
+        working-directory: candidate
+        env:
+          STREET_QA_BROWSER: /usr/bin/google-chrome
+          STREET_QA_PLAYWRIGHT: ${{ runner.temp }}/browser/node_modules/playwright-core
+        run: node scripts/qa-account-calendar.mjs dist ../screens/calendar
       - name: Compare Creator looks, profile recovery and face views
         working-directory: candidate
         env:

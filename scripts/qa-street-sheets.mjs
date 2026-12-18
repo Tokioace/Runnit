@@ -56,7 +56,8 @@ try{
     ['rankings','rankings-loading rankings-error rankings-empty rankings-unavailable ranking-consent ranking-private'],
     ['history','history-profile history-all history-detail history-duel history-week history-trend'],
     ['history','stats-empty stats-75 history-archive-form profile-clock dna-history history-goal-close'],
-    ['training','ready permission history-ghost finish history-ghost-finish history-explorer-cleared']
+    ['training','ready permission history-ghost finish history-ghost-finish history-explorer-cleared'],
+    ['calendar','calendar calendar-detail calendar-denied calendar-retry calendar-empty calendar-switched']
   ]
   await mkdir(resolve(root,'design'),{recursive:true})
   for(const [index,[area,names]] of groups.entries()){

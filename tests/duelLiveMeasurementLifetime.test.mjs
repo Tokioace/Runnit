@@ -202,3 +202,75 @@ test('map location permission denial retires even a synchronously returned watch
  watches[2].success(pos(10150));assert.equal(render().coords.sampledAtMs,10150);assert.equal(render().locationError,null);
  assert.deepEqual(watches[2].options,{enableHighAccuracy:true,maximumAge:3000,timeout:20000});
 });
+
+for (const street of [false,true]) test((street?'Street ':'')+'map fallback denial follows the watch and login, not the position deadline',()=>{
+ let cursor=0,now=10000,layoutCleanup,fallback;
+ const slots=[],watches=[],cleared=[],reads=[],timers=new Map();
+ const login=new AbortController();
+ const useRef=value=>{const i=cursor++;return slots[i]??(slots[i]={current:value});};
+ const useState=value=>{const ref=useRef(value);return [ref.current,v=>{ref.current=typeof v==='function'?v(ref.current):v;}];};
+ const React={useCallback:fn=>fn,useLayoutEffect:fn=>{layoutCleanup??=fn();}};
+ const window={isSecureContext:true,setTimeout(fn,ms){timers.set(ms,fn);return ms;},clearTimeout(ms){timers.delete(ms);}};
+ const navigator={geolocation:{
+  watchPosition(ok,fail){watches.push({ok,fail});return watches.length-1;},
+  clearWatch(id){cleared.push(id);},
+  getCurrentPosition(ok,fail,options){reads.push({ok,fail,options});},
+ }};
+ const hook=new Function('useRef','useState','React','useEffect','createMeasurementLifetime','ghostFixOrder','Date','window','navigator','performance','street','document',locationHook+'return useUserLocation;')(
+  useRef,useState,React,fn=>{fallback=fn;},createMeasurementLifetime,ghostFixOrder,{now:()=>now},window,navigator,{now:()=>now},street,{visibilityState:'visible'});
+ const render=()=>{cursor=0;return hook(false,login.signal);};
+ const fix=()=>({timestamp:++now,coords:{latitude:48,longitude:9,accuracy:4}});
+ function begin(){
+  render().requestOnce(true);
+  render();
+  const cleanup=fallback();
+  now+=5000;
+  timers.get(5000)();
+  assert.equal(reads.at(-1).options.timeout,7000);
+  return cleanup;
+ }
+ // A late denial must still retire the watch, including watch ID zero.
+ let cleanup=begin();
+ now+=7001;
+ reads[0].fail({code:1});
+ watches[0].ok(fix());
+ assert.deepEqual(cleared,[0]);
+ assert.equal(render().locationError,'denied');
+ assert.equal(render().coords,null);
+ cleanup();
+ // A new fix can end the fallback effect without changing permission ownership.
+ cleanup=begin();
+ watches[1].ok(fix());
+ cleanup();
+ assert.ok(render().coords);
+ reads[1].fail({code:1});
+ assert.equal(render().locationError,'denied');
+ assert.deepEqual(render().recentFixes,[]);
+ assert.equal(render().coords,null);
+ // Replacing the watch invalidates even a denial from the previous attempt.
+ cleanup=begin();
+ cleanup();
+ cleanup=begin();
+ reads[2].fail({code:1});
+ assert.deepEqual(cleared,[0,1,2]);
+ assert.equal(render().locating,true);
+ if(street){
+  now+=7001;
+  reads[3].ok(fix());
+  assert.equal(render().coords,null,'expired position cannot seed a start');
+ }else reads[3].fail({code:3});
+ watches[3].ok(fix());
+ assert.ok(render().coords);
+ cleanup();
+ cleanup=begin();
+ login.abort();
+ reads[4].fail({code:1});
+ watches[4].ok(fix());
+ render().requestOnce();
+ assert.equal(watches.length,5);
+ assert.deepEqual(cleared,[0,1,2,3,4]);
+ assert.equal(render().coords,null);
+ assert.equal(render().locationError,null);
+ cleanup();
+ layoutCleanup();
+});

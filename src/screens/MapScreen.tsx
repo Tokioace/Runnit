@@ -177,7 +177,7 @@ function useI18n() {
 // report an out-of-date permission state after a setting changes.
 type LocationError = 'denied' | 'unavailable' | 'timeout' | null;
 
-function useUserLocation(startSamplerActive = false) {
+function useUserLocation(startSamplerActive = false, login?: AbortSignal) {
   const [coords, setCoords] = useState<Coordinates | null>(null);
   const [locationError, setLocationError] = useState<LocationError>(null);
   const [locating, setLocating] = useState(false);
@@ -290,7 +290,7 @@ function useUserLocation(startSamplerActive = false) {
   }, [stopWatch]);
 
   const requestOnce = React.useCallback((fresh = false) => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined' || login?.aborted) return;
     // Retire the old watch even when the new request cannot access geolocation.
     stopWatch();
     setRecentFixes([]);
@@ -335,9 +335,8 @@ function useUserLocation(startSamplerActive = false) {
       setLocationError('unavailable');
       setLocating(false);
     }
-  }, [onSuccess, onError, stopWatch]);
+  }, [onSuccess, onError, stopWatch, login]);
 
-  React.useLayoutEffect(() => () => locationLifetime.current.close(), []);
   useEffect(() => {
     if (!street) requestOnce();
     return stopWatch;
@@ -348,6 +347,16 @@ function useUserLocation(startSamplerActive = false) {
     setRecentFixes([]);
     setLocating(false);
   }, [stopWatch]);
+
+  // Auth can retire this login before the account-keyed screen unmounts.
+  React.useLayoutEffect(() => {
+    if (login?.aborted) suspendLocation();
+    else login?.addEventListener('abort', suspendLocation, { once: true });
+    return () => {
+      login?.removeEventListener('abort', suspendLocation);
+      locationLifetime.current.close();
+    };
+  }, [login, suspendLocation]);
 
   // A stationary phone may send only the same cached position to a new
   // watch. Ask once for uncached data if no usable response arrives.
@@ -379,18 +388,22 @@ function useUserLocation(startSamplerActive = false) {
       const timeout = 7000;
       const until = performance.now() + timeout;
       if (street) fallbackRead.current = read;
-      const take = (acquiredAt?: number) => {
+      const takePosition = (acquiredAt: number) => {
         if (!street) return pending();
         if (fallbackRead.current !== read) return false;
         fallbackRead.current = null;
         if (!isLive() || document.visibilityState !== 'visible' || performance.now() >= until) return false;
-        return pending() || (transientFailure.current &&
-          (acquiredAt === undefined || acquiredAt > (latestFixMs.current ?? Infinity)));
+        return pending() || (transientFailure.current && acquiredAt > (latestFixMs.current ?? Infinity));
       };
       try {
         navigator.geolocation.getCurrentPosition(
-          pos => { if (take(pos.timestamp)) onSuccess(pos); },
-          err => { if (take() && err.code === 1) onError(err); },
+          pos => { if (takePosition(pos.timestamp)) onSuccess(pos); },
+          err => {
+            if (fallbackRead.current === read) fallbackRead.current = null;
+            // Permission applies to this watch even after a newer fix or
+            // a long permission prompt has invalidated the position read.
+            if (err.code === 1 && isLive()) onError(err);
+          },
           { enableHighAccuracy: true, maximumAge: 0, timeout },
         );
       } catch {
@@ -896,7 +909,8 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
   const streetRace = true;
   const [matchOverlay, setMatchOverlay] = useState<{ duelId: string; startsAt: number; targetDistanceM: number; measurementStartedAt?: number; monotonicDeadline: number; clockEpochOffsetMs: number; lobby?: MatchedDuelState; usesDeviceClock?: boolean } | null>(null);
   const countdownDeadline = street && matchOverlay?.lobby ? matchOverlay.monotonicDeadline : null;
-  const { coords, mapPin, recentFixes, sampleStart, locationError, locating, requestOnce: locate, suspendLocation, insecureContext, unsupported } = useUserLocation(countdownDeadline !== null);
+  const { coords, mapPin, recentFixes, sampleStart, locationError, locating, requestOnce: locate, suspendLocation, insecureContext, unsupported } =
+    useUserLocation(countdownDeadline !== null, street ? sessionSignal : auth.user?.sessionSignal);
   const [sessionProblem, setSessionProblem] = useState(false);
   const [sessionChecking, setSessionChecking] = useState(false);
   const retrySession = useRef<VoidFunction | null>(null);

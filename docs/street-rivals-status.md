@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 18. Dezember 2026 · V443 · Street Routes und Einladungen · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 18. Dezember 2026 · V446 · Profil, Kalender und Signierung · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V443
+## Aktueller Prüfstand V446
+
+Alle sechs GitHub-Prüfungen von V443 bestanden, einschließlich [Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/50287225639) und [isolierter Wiederherstellungsprobe](https://github.com/Tokioace/Runnit/actions/runs/50287225440). Die Installations- und Rücksetzdateien stimmten mit dem geprüften Quellstand überein. Für [1.1 (1222)](https://github.com/Tokioace/Runnit/actions/runs/50287225706) ist die Vorbereitung belegt. Es gab keinen signierten Export und keinen Upload.
+
+[V444](street-qa.md#v444) zeigt den gewählten Coach in der kompakten Profilkarte, passt die Trikotauswahl dem freien Platz an und behandelt verspätete GPS-Verweigerungen. [V445](street-qa.md#v445) hält die Kalenderaktionen in festen Spalten und vermeidet erneute Bildexporte beim Speichern desselben Looks. [V446](street-qa.md#v446) prüft die zeitliche Gültigkeit des eingebetteten Verteilungsprofils. Die 60-m-Aktivierung auf RUNNIT-BETA, die Bestätigung der ursprünglichen App-ID und die Abnahme auf den Geräten stehen weiter aus.
+
+## Prüfstand V443
 
 V442 bestand alle sechs GitHub-Prüfungen. Der [Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/50283860113) zeigt bei 5,25 s im 60-m-Replay auf beiden Konten 5,0 m Abstand. Der jeweils eigene Runner steht unten. Die [isolierte SQL-Prüfung](https://github.com/Tokioace/Runnit/actions/runs/50283860006) bestand auch für die Realtime-Publikation. [iOS 1.1 (1221)](https://github.com/Tokioace/Runnit/actions/runs/50283860086) wurde vorbereitet. Apple-Upload und Freigabe auf RUNNIT-BETA bleiben offen.
 

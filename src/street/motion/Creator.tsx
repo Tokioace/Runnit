@@ -66,7 +66,22 @@ function useRailSelection(rail:React.RefObject<HTMLDivElement>,index:number,fiel
     const host=rail.current;
     const node=host?.children[index];
     if(!host||!(node instanceof HTMLElement))return;
+    const slot=field==='top'?host.parentElement:null;
     const center=()=>{
+      if(slot){
+        // Measure the slot, not the fitted rail. Resizing the rail itself
+        // must not feed back into its own row count after rotation or zoom.
+        const space=slot.clientHeight;
+        if(!space)return;
+        const style=getComputedStyle(host),gap=parseFloat(style.rowGap);
+        const step=parseFloat(getComputedStyle(node).height)+gap;
+        if(!Number.isFinite(step)||step<=0)return;
+        const rim=host.offsetHeight-host.clientHeight+parseFloat(style.paddingTop)+parseFloat(style.paddingBottom);
+        const rows=Math.max(1,Math.min(host.childElementCount,Math.floor((space-rim+gap)/step)));
+        host.style.setProperty('--shirt-height',(rows*step-gap+rim)+'px');
+        host.scrollTop=Math.max(0,index-Math.floor(rows/2))*step;
+        return;
+      }
       const top=node.offsetTop-host.scrollTop;
       // Preserve the familiar order in the category rail as long as
       // the active control fits. A sample rail follows the selected item.
@@ -76,7 +91,7 @@ function useRailSelection(rail:React.RefObject<HTMLDivElement>,index:number,fiel
     center();
     if(typeof ResizeObserver==='undefined')return;
     const observer=new ResizeObserver(center);
-    observer.observe(host);
+    observer.observe(slot??host);
     observer.observe(node);
     return ()=>observer.disconnect();
   },[rail,index,field]);
@@ -293,17 +308,19 @@ function Editor({ userId, service, initial }: Props & {initial:Look}) {
             aria-pressed={posing} onClick={()=>pose(value=>!value)}><Hand size={18} aria-hidden/>Pose</button>}
           {field!=='build'&&!(frame==='shoes'&&canTurn)&&<button className="kit-glass kit-zoom" aria-label={detail?'Ganzkörperansicht':'Nahaufnahme'}
             onClick={()=>zoom(!detail)}>{detail?<ZoomOut/>:<ZoomIn/>}</button>}
-          <div ref={strip} className="kit-samples" data-section={field} role="group" aria-label={labels[field]}>
-            {options.map((value,i)=>{
-              const active=look[field]===i;
-              return <button key={value} aria-pressed={active} onClick={()=>pick(i)}
-                className={swatch?'kit-colour':field==='face'?'kit-piece kit-face':'kit-piece'} aria-label={swatch?.[i]??value}>
-                {swatch?<span aria-hidden style={{backgroundColor:value}}/>:
-                  <span aria-hidden>{samples[i]?<img src={samples[i]} alt=""/>:<i className="kit-index">{String(i+1).padStart(2,'0')}</i>}
-                    {field==='face'&&<b>{value}</b>}</span>}
-                {active&&<Check size={16} aria-hidden/>}
-              </button>;
-            })}
+          <div className="kit-sample-window" data-shirts={field==='top'&&!styling||undefined}>
+            <div ref={strip} className="kit-samples" data-section={field} role="group" aria-label={labels[field]}>
+              {options.map((value,i)=>{
+                const active=look[field]===i;
+                return <button key={value} aria-pressed={active} onClick={()=>pick(i)}
+                  className={swatch?'kit-colour':field==='face'?'kit-piece kit-face':'kit-piece'} aria-label={swatch?.[i]??value}>
+                  {swatch?<span aria-hidden style={{backgroundColor:value}}/>:
+                    <span aria-hidden>{samples[i]?<img src={samples[i]} alt=""/>:<i className="kit-index">{String(i+1).padStart(2,'0')}</i>}
+                      {field==='face'&&<b>{value}</b>}</span>}
+                  {active&&<Check size={16} aria-hidden/>}
+                </button>;
+              })}
+            </div>
           </div>
           {canTurn?<button className="kit-glass kit-spin" type="button" onClick={()=>studio.current?.rotate()}
             aria-label="Runner um 45 Grad drehen"><Rotate3D aria-hidden size={19}/>360°</button>:<span className="kit-static" aria-hidden>&nbsp;</span>}

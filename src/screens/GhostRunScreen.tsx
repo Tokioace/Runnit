@@ -634,6 +634,17 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
     } finally { if (isLive()) preparingRef.current = false; }
   };
 
+  // A denial invalidates the whole GPS attempt, even if a watch fix
+  // already advanced the phase or the one-shot UI deadline has elapsed.
+  // An explicit countdown abort keeps the watch but retires its reads.
+  const readGeneration = useRef(0);
+  const captureDenial = useCallback((isGpsLive: () => boolean) => {
+    const generation = readGeneration.current;
+    return (error?: GeolocationPositionError) => {
+      if (error?.code === 1 && generation === readGeneration.current && isGpsLive()) onGpsError(error);
+    };
+  }, [onGpsError]);
+
   // iOS may keep reporting an accurate *old* fix when the runner is standing
   // still. Request independent fresh fixes while acquiring, without bypassing
   // isFreshStartFix or changing GPS timestamps.
@@ -642,25 +653,22 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
     let cancelled = false;
     let pending = false;
     const isGpsLive = gpsLifetime.current.capture();
+    const denied = captureDenial(isGpsLive);
     const requestFreshFix = () => {
       if (cancelled || pending || !isGpsLive() || phaseRef.current !== 'acquiring' || document.visibilityState !== 'visible') return;
       pending = true;
       try {
-        const locate = preview ? readPosition : navigator.geolocation.getCurrentPosition.bind(navigator.geolocation);
-        locate(
+        readPosition(
           pos => { pending = false; if (!cancelled && isGpsLive() && phaseRef.current === 'acquiring') onGps(pos); },
-          err => {
-            pending = false;
-            if (err?.code === 1 && !cancelled && isGpsLive() && phaseRef.current === 'acquiring') onGpsError(err);
-          },
-          { enableHighAccuracy: true, maximumAge: 0, timeout: 7000 },
+          err => { pending = false; denied(err); },
+          { enableHighAccuracy: true, maximumAge: 0, timeout: 7000 }, undefined, denied,
         );
       } catch { pending = false; }
     };
     requestFreshFix();
     const interval = window.setInterval(requestFreshFix, 5000);
     return () => { cancelled = true; window.clearInterval(interval); };
-  }, [phase, watchRevision, onGps, onGpsError]);
+  }, [phase, watchRevision, onGps, captureDenial]);
 
   const expireReadyFix = useCallback((atMs: number): boolean => {
     if (phaseRef.current !== 'ready' || !gpsLifetime.current.isActive()) return false;
@@ -722,8 +730,9 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
     const release = () => {
       if (manualGpsRequestRef.current === token) manualGpsRequestRef.current = null;
     };
+    const denied = captureDenial(isGpsLive);
     const failed = (err?: GeolocationPositionError) => {
-      if (err?.code === 1 && stillPreparing() && phaseRef.current === 'acquiring') onGpsError(err);
+      denied(err);
       if (stillPreparing() && phaseRef.current === 'acquiring') {
         setNotice('Noch kein frischer GPS-Fix. Bitte möglichst draußen erneut versuchen.');
       }
@@ -731,15 +740,14 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
     };
     setNotice('Suche eine aktuelle GPS-Position …');
     try {
-      const locate = preview ? readPosition : navigator.geolocation.getCurrentPosition.bind(navigator.geolocation);
-      locate(
+      readPosition(
         pos => {
           const current = stillPreparing();
           release();
           if (current) onGps(pos);
         },
         failed,
-        { enableHighAccuracy: true, maximumAge: 0, timeout: 8000 },
+        { enableHighAccuracy: true, maximumAge: 0, timeout: 8000 }, undefined, denied,
       );
     } catch { failed(); }
   };
@@ -775,6 +783,7 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
     if (phase !== 'countdown' || countdownAt === null || !navigator.geolocation) return;
     let cancelled = false;
     const isGpsLive = gpsLifetime.current.capture();
+    const denied = captureDenial(isGpsLive);
     const stillCounting = () => !cancelled && isGpsLive() && phaseRef.current === 'countdown' &&
       countdownAtRef.current === countdownAt && document.visibilityState === 'visible';
     let pending = false;
@@ -784,7 +793,7 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
       try {
         navigator.geolocation.getCurrentPosition(
           pos => { pending = false; if (stillCounting()) onGps(pos); },
-          () => { pending = false; },
+          err => { pending = false; denied(err); },
           { enableHighAccuracy: true, maximumAge: 0, timeout: 2000 },
         );
       } catch { pending = false; }
@@ -792,7 +801,7 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
     requestFix();
     const timer = window.setInterval(requestFix, 750);
     return () => { cancelled = true; window.clearInterval(timer); };
-  }, [phase, countdownAt, onGps]);
+  }, [phase, countdownAt, onGps, captureDenial]);
 
   const beginRun = (): boolean => {
     if (!lifetime.current.isActive() || phaseRef.current !== 'countdown') return false;
@@ -1535,6 +1544,7 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
             nativePreparation.current?.close();
             countdownAtRef.current = null;
             countdownClockRef.current = null;
+            readGeneration.current++;
             setCountdownAt(null);
             const anchor = readyRef.current;
             const fresh = isFreshStartFix(anchor, atMs);

@@ -463,7 +463,8 @@
   .st-club[data-profile=member]:has(.st-highlight) .st-sound::before {
     background:linear-gradient(90deg,#001f3f,#001f3fa3 57%,transparent);
   }
-  .st-club[data-profile=member]:has(.st-highlight) .st-sound>svg {display:none}
+  /* The trainer is also an SVG. In the compact row hide only the gear. */
+  .st-club[data-profile=member]:has(.st-highlight) .st-sound>svg:last-child {display:none}
 }
 @media (max-height:680px) {
   .st-club[data-profile=guest] .st-join {min-height:0;gap:5px;padding:7px}

@@ -1,8 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {stripTypeScriptTypes} from 'node:module';
+import {createMeasurementLifetime} from '../src/lib/measurementLifetime.ts';
+import {withRequestDeadline} from '../src/lib/requestDeadline.ts';
 const source=readFileSync(new URL('../src/screens/GhostRunScreen.tsx',import.meta.url),'utf8');
-test('manual refresh has one owner and late errors cannot override a ready fix',()=>{
+test('manual refresh has one owner and transient errors cannot override a ready fix',()=>{
  const a=source.indexOf('const requestGpsRefresh ='),b=source.indexOf('const beginCountdown =',a);
  assert.ok(a>=0&&b>a);
  const block=source.slice(a,b);
@@ -35,13 +38,13 @@ test('countdown refresh retries without overlapping requests and retires late ca
  const start=source.indexOf('  // While stationary iOS');
  const end=source.indexOf('  const beginRun =',start);
  assert.ok(start>=0&&end>start);
- const effect=new Function('useEffect','phase','countdownAt','navigator','gpsLifetime','phaseRef','countdownAtRef','document','onGps','window',source.slice(start,end));
+ const effect=new Function('useEffect','phase','countdownAt','navigator','gpsLifetime','phaseRef','countdownAtRef','document','onGps','window','captureDenial',source.slice(start,end));
  let cleanup,tick;
  const requests=[],fixes=[];
  const phaseRef={current:'countdown'},countdownAtRef={current:123};
  effect(fn=>{cleanup=fn();},'countdown',123,{geolocation:{getCurrentPosition:(ok,err)=>requests.push({ok,err})}},
   {current:{capture:()=>()=>true}},phaseRef,countdownAtRef,{visibilityState:'visible'},fix=>fixes.push(fix),
-  {setInterval:fn=>{tick=fn;return 1;},clearInterval:()=>{}});
+  {setInterval:fn=>{tick=fn;return 1;},clearInterval:()=>{}},()=>()=>{});
  assert.equal(requests.length,1);
  tick();assert.equal(requests.length,1);
  requests[0].err();tick();assert.equal(requests.length,2);
@@ -72,4 +75,70 @@ test('countdown abort rejects invalid clock before restoring a GPS anchor',async
  const errors=[];
  assert.equal(guard({now:()=>105000},{now:()=>6000},{current:null},gpsFieldClockChanged,m=>errors.push(m)),undefined);
  assert.equal(errors.length,1);
+});
+
+test('denials follow the live Solo/Ghost attempt across readiness, GO and UI deadlines only',async t=>{
+ t.mock.timers.enable({apis:['setTimeout']});
+ const position=readFileSync(new URL('../src/street/position.ts',import.meta.url),'utf8');
+ const block=(from,to)=>source.slice(source.indexOf(from),source.indexOf(to,source.indexOf(from)));
+ const abort=block('onAbort={async () => {','}} />').slice('onAbort={'.length)+'}';
+ const hooks=stripTypeScriptTypes(
+  block('const captureDenial =','const expireReadyFix =')+
+  block('const requestGpsRefresh =','const beginCountdown =')+
+  block('// While stationary iOS','const beginRun ='))+
+  'return {requestGpsRefresh,abort:'+abort+'};';
+ const gps=createMeasurementLifetime(),phaseRef={current:'acquiring'},readGeneration={current:0};
+ const errors=[],requests=[],countdownAtRef={current:123};
+ const navigator={geolocation:{getCurrentPosition:(ok,fail)=>requests.push(fail)}};
+ const readPosition=new Function('navigator','withRequestDeadline',stripTypeScriptTypes(
+  position.slice(position.indexOf('function readPosition')))+';return readPosition;')(navigator,withRequestDeadline);
+ const mount=phase=>{
+  phaseRef.current=phase;
+  let cleanup;
+  const args={phase,phaseRef,navigator,readPosition,readGeneration,gpsLifetime:{current:gps},watchRevision:1,
+   onGps:assert.fail,onGpsError:err=>errors.push([phaseRef.current,err.code]),manualGpsRequestRef:{current:null},
+   window:{setInterval(){},clearInterval(){}},document:{visibilityState:'visible'},setNotice(){},
+   useCallback:fn=>fn,useEffect:fn=>{cleanup=fn()??cleanup;},countdownAtRef,countdownAt:123,
+   countdownClockRef:{current:{}},gpsFieldClockChanged:()=>false,nativePreparation:{},setCountdownAt(){},
+   readyRef:{current:{}},isFreshStartFix:()=>true,setNow(){},setCurrentPhase:p=>{phaseRef.current=p;},street:true,mode:'solo'};
+  return {...new Function(...Object.keys(args),hooks)(...Object.values(args)),cleanup};
+ };
+ const flush=()=>new Promise(resolve=>setImmediate(resolve));
+ gps.open();
+ const auto=mount('acquiring');
+ auto.requestGpsRefresh();
+ assert.equal(requests.length,2);
+ auto.cleanup();
+ phaseRef.current='ready';
+ requests[0]({code:1});
+ await flush();
+ assert.deepEqual(errors,[['ready',1]]);
+ const countdown=mount('countdown');
+ t.mock.timers.tick(8501);
+ await flush();
+ requests[1]({code:1}); // Manual dialog outlived the UI timeout.
+ requests[2]({code:3});
+ assert.deepEqual(errors,[['ready',1],['countdown',1]]);
+ countdown.cleanup();
+ const aborted=mount('countdown');
+ await aborted.abort();
+ aborted.cleanup();
+ countdownAtRef.current=123;
+ const retry=mount('countdown');
+ requests[3]({code:1}); // Same watch and deadline, earlier attempt.
+ assert.equal(errors.length,2);
+ requests[4]({code:1});
+ assert.deepEqual(errors.slice(2),[['countdown',1]]);
+ retry.cleanup();
+ mount('countdown').cleanup();
+ phaseRef.current='running';
+ requests[5]({code:1});
+ assert.deepEqual(errors.slice(3),[['running',1]]);
+ mount('acquiring').cleanup();
+ t.mock.timers.tick(7501);
+ await flush();
+ gps.close();gps.open();
+ requests[6]({code:1});
+ await flush();
+ assert.equal(errors.length,4);
 });

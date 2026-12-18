@@ -7,6 +7,7 @@ import plistlib
 import re
 import stat
 import subprocess
+from datetime import datetime, timezone
 from pathlib import Path
 import sys
 
@@ -351,7 +352,10 @@ def _read_signing_plist(data):
         raise ValueError("Invalid signing metadata")
     return value
 
-def _verify_distribution_app(app: Path, team: str, version: str, build: str, previous_app_id):
+def _utc_now():
+    return datetime.now(timezone.utc)
+
+def _verify_distribution_app(app: Path, team: str, version: str, build: str, previous_app_id, *, require_current_profile: bool):
     """Bind the actual main signer to the profile in the extracted IPA."""
     if sys.platform != "darwin":
         raise ValueError("The signed export must be checked on macOS")
@@ -385,6 +389,15 @@ def _verify_distribution_app(app: Path, team: str, version: str, build: str, pre
             or not all(isinstance(cert, bytes) and cert for cert in certs)):
         raise ValueError("Expected an iOS App Store distribution profile with signing certificates")
 
+    if require_current_profile:
+        # plistlib decodes XML and binary dates as naive UTC by default.
+        # Never interpret those timestamps in the build machine's local zone.
+        created = profile.get("CreationDate")
+        expires = profile.get("ExpirationDate")
+        if (not isinstance(created, datetime) or not isinstance(expires, datetime)
+                or not created.replace(tzinfo=timezone.utc) <= _utc_now() < expires.replace(tzinfo=timezone.utc)):
+            raise ValueError("Distribution profile missing valid dates or outside its validity period")
+
     # Apply the app-specific requirement only to the main signer. Nested code
     # has its own identifiers. Apple requirements use SHA-1 for certificate
     # references, independently of the signature's code digest algorithm.
@@ -399,7 +412,7 @@ def _verify_distribution_app(app: Path, team: str, version: str, build: str, pre
 
 def verify_951_app(app: Path, team: str):
     """Inspect an original signed export locally, independent of the current build."""
-    return _verify_distribution_app(app, team, "1.0", "951", None)
+    return _verify_distribution_app(app, team, "1.0", "951", None, require_current_profile=False)
 
 def verify_candidate_signature(app: Path, expected_build: str):
     check_build_number(expected_build)
@@ -412,7 +425,8 @@ def verify_candidate_signature(app: Path, expected_build: str):
             raise ValueError("Missing independently confirmed 951 App ID")
         print("::warning::Export rehearsal only. Keychain continuity with 951 is unverified.")
         previous = None
-    _verify_distribution_app(app, os.getenv("APPLE_TEAM_ID"), MARKETING_VERSION, expected_build, previous)
+    _verify_distribution_app(app, os.getenv("APPLE_TEAM_ID"), MARKETING_VERSION, expected_build, previous,
+                             require_current_profile=True)
 
 def check_951_cli(args):
     if len(args) not in (2, 3) or (len(args) == 3 and args[2] != "--show-identifier"):

@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 18.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V443
+Stand 18.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V446
 
 ## Jetzt einsteigen
 
@@ -18,6 +18,7 @@ Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritt
 
 - Vorrang seit 17.12. hat die externe Beta. Die Überarbeitung der Hände ist beendet. Creator und Replay parallel zur Integration weiterentwickeln. Die bisherige interne TestFlight-Diagnose ist keine externe Freigabe.
 - Eine eigene Art Direction prüft den vollständigen Ablauf mit der Referenzmatrix und realen Renderings, schlägt konkrete Verbesserungen vor und setzt die ausgewählten Entwürfe um. Regelmäßig die Übersicht aktualisieren und kleine Bildschirme, Fehlerzustände und Zwischenansichten einschließen.
+- V444–446 [Profil und Kalender](docs/street-qa.md#v444), [Speicherprüfung](docs/street-qa.md#v445) und [Signierung](docs/street-qa.md#v446). Bei GPS-Verweigerung zählt der aktive Versuch. Der Creator darf aus der aktuellen Studio-Instanz nur exakt übereinstimmende eigene Bilder übernehmen. Zeiten im Verteilungsprofil für neue Exporte prüfen, historischen Identitätsnachweis für 951 erhalten. Nächste Sichtung mit kurzem Verlauf, Link zum Wochenziel und eigenem Profilbild in der Rangliste.
 - V443 [Street Routes und Einladungen](docs/street-qa.md#v443). Nur ein aktiver Versuch darf auf eine verspätete GPS-Verweigerung reagieren. Die Ghost-Differenz im Training bezieht sich auf die angezeigten GPS-Zeiten. Bei Einladungen jede Option einzeln ablaufen lassen. Bildreihe 11 ergänzt Start, Fehler und Ziel. Als Nächstes Profil, Creator, Kalender und Standortzugriff in Sprint und Karte prüfen.
 - V441–442 [Replay und Freigabe](docs/street-qa.md#v441), [Form und Realtime](docs/street-qa.md#v442). Beide Runner auch bei maximalem Zoom auf Beschnitt prüfen. Beim Schließen der Ansicht bleibt die Freigabe bestehen. Bei fehlenden aktuellen Zeiten den Solo-Start ohne Scrollen anbieten und vorhandene ältere Werte erhalten. Die Realtime-Inventur verlangt INSERT und UPDATE auf vollständigen Duellzeilen.
 - V440 [Duellsuche und Creator](docs/street-qa.md#v440). Bei leeren Listen beide Serverantworten prüfen, bei Kontovorschau und Platzmangel den bisherigen Look erhalten. Die [Bildmatrix](docs/street-art-review.md#v440--bildprüfung-für-die-externe-beta) ordnet 20 Gruppen den Referenzen A–L zu. Als Nächstes Freigabestatus und Sichtbarkeit beider Runner beim Überholen bearbeiten.

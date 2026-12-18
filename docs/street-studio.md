@@ -1,6 +1,14 @@
 # RUNNIT · Technische Charakterregie
 
-## Verbindlicher Einsatz
+## Aktueller Einsatz
+
+Creator, Profil und Replay verwenden die gespeicherten Merkmale desselben RCB2-Modells. Für den aktuellen Renderer siehe [TeamStudio](../src/street/motion/studio/TeamStudio.tsx), für den Materialstand V416 und für die Entfernung der früheren Körper V420–421. Die älteren Abschnitte halten die Entstehung fest.
+
+## V445 · Mehrfaches Speichern
+
+Nach dem ersten erfolgreichen Export merkt sich ausschließlich die aktive Studio-Instanz das Konto, eine Kopie der zwölf Look-Werte und den geschriebenen Bildsatz. Vor einer Wiederverwendung müssen die gespeicherten Einstellungen und der komplette Bildsatz unverändert sein. Ein Kontext- oder Kontowechsel verwirft den Nachweis. Das erste Speichern bleibt synchron. Beim erneuten Speichern desselben Looks entfällt die erneute Berechnung von Körper, Porträt und Kopf. Der Browserfall zählt die drei WebP-Exporte und die lokalen Schreibvorgänge über zwei Klicks.
+
+## Historischer Aufbau
 
 Im Street-Experiment lädt ausschließlich der Creator den WebGL-2-Renderer. Die Figur wird in Zentimetern aus Querschnitten, gebogenen Strähnen und körperbezogenen Schnittflächen in `src/street/motion/studio/mesh.ts` aufgebaut. Kopf, Hände und Füße besitzen gemeinsame Ankerpunkte. Schulterbreite und Körperbau verformen die Kleidung mit. Beim Wechsel wird die Geometrie aus derselben parametrischen Vorlage neu aufgebaut. Oberteil, Hose, Schuhe, Haar und Accessoires sind Volumen. Die vier UV-Felder in `garments.ts` liefern Gesichtszüge und die grafischen Stoffdetails. Das Spiegelvisier, Kantenlicht und die Atmung berechnet der Shader in `renderer.ts`. Horizontales Wischen, die Drehtaste und die Pfeiltasten ändern die Ansicht. Die Taste Pos1 zentriert die Figur wieder. Die Lupe und die Auswahl bestimmter Kategorien bewegen die Kamera.
 

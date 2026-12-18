@@ -1797,3 +1797,23 @@ Regulärer Offline-Einstieg in Chromium mit synthetischen Konten, Zeit und Posit
 [Start und GPS-Hinweis](review/v443-start.webp) bei 390 px, [Ziel und Vergleich](review/v443-training.webp) bei 320 px. Links jeweils vorher, rechts nachher. Bei 0:10,80 gegen 0:18,00 steht im Ziel „7,20 s schneller als dein Ghost“. Verglichen werden die beiden angezeigten Zeiten bis zum jeweiligen letzten Fix. Bei gleicher Anzeige trotz unterschiedlicher Millisekunden wird nur die gleiche Anzeige gemeldet. Die GPS-Schätzung bleibt ohne Wertung. Live bleibt die gemeinsame Genauigkeitsschwelle maßgeblich.
 
 Die Starttaste und der Streckenverlauf wurden bei 320, 375, 390 und 440 px geprüft. Das Ziel zusätzlich bei 360 px und im Querformat mit 844 × 390 px sowie mit vergrößerter Schrift und simulierten Sicherheitsabständen. Zwei lokale Builds und beide Typprüfungen, 2.721 Tests in 421 Dateien, 71 iOS-Projektprüfungen und zehn paketierte API-Tests bestanden. Die neue Bildreihe 11 nutzt die erzeugten Dateien. Die vollständige Montage läuft auf GitHub. Kein Feldtest oder TestFlight-Upload.
+
+## V444
+
+Die [Profilkarte](review/v444-profil.webp) behält den ausgewählten Coach auch mit „Letzte Rennen“. Die [Trikotauswahl](review/v444-trikots.webp) misst den freien Platz zwischen Zoom und Rotation. Die lokale Browserprüfung in der regulären App prüfte vollständige Kacheln und die gewählte Variante bei 390 × 844, 320 × 568, 125 % Schriftgröße und 568 × 320. In einer separaten Kopie endete der 60-m-Test nach der Aufnahme der zwei Creator-Ansichten. Diese Einzelprüfung belegt die Darstellung vor dem Betreten der Lobby.
+
+GPS-Verweigerungen werden in Solo und Ghost auch beim Übergang von der Vorbereitung über den Countdown zum Start beachtet. Ein abgebrochener Countdown verwirft ausstehende Abfragen. Auf der Karte darf ein verspäteter Standort die bisherige Position nicht ersetzen. Eine Verweigerung für die aktuelle Überwachung bleibt nach sieben Sekunden und einem neueren Fix wirksam. Abmeldung und Wechsel der Überwachung begrenzen die Lebensdauer der Rückmeldungen. Abgedeckt durch simulierte Uhren und Rückrufe, der iOS-Berechtigungsdialog bleibt am Gerät zu prüfen.
+
+## V445
+
+[Kalender](review/v445-kalender.webp) mit fester Spalte für „1v1 planen“ und für die Aktualisierung. In Chromium bei 320, 390 und 844 px die Fehlerbehandlung, eine ausstehende Antwort, die leere Ansicht und den Kontowechsel geprüft. Beim Doppeltipp blieb die zweite Aktion gesperrt. Die Abfrage wurde einmal gesendet und das Ziel blieb nach erfolgreicher Antwort an derselben Stelle. Die Bildreihen 11 und 12 wurden lokal mit den Ausgaben beider Hochformate erzeugt.
+
+[Wiederholtes Speichern](street-studio.md#v445--mehrfaches-speichern) in Chromium mit lokalem Testkonto. Beim ersten Klick drei Bildexporte, nach dem zweiten Klick weiterhin drei bei zwei geschriebenen Looks. Sicherung, Wiederladen und Kontentrennung bestanden. In einem ersten Durchgang von V444 lief beim Speichern die 15-s-Frist ab, parallel zur lokalen Testsuite. Der separate Studiolauf bestand danach mit demselben Zeitlimit. Ein paralleler Einzelvergleich der Trikots überschritt ebenfalls das Zeitlimit und bestand einzeln. Ursache und Gerätelaufzeit sind nicht belegt.
+
+Der erweiterte lokale Studiolauf mit `STREET_QA_STUDIO_FACE=1` bestand ebenfalls. Geprüft wurden unter anderem die Vorschauen beider Modelle, Drehung, Visier und Ohrringe, der Erhalt eines gespeicherten Bildsatzes bei einem Ladefehler, die erneute Anzeige nach dem Laden sowie zwei Speicheraktionen mit insgesamt drei Bildexporten.
+
+## V446
+
+Die [Signaturprüfung](ios-native-preview.md#v446--profilgültigkeit-beim-export) prüft nun auch die Grenzen der Profilgültigkeit in UTC. Alle 74 synthetischen iOS-Projektprüfungen bestanden sowohl in der Standardzeitzone als auch mit `TZ=Pacific/Honolulu`. Die Tests prüfen binäre und XML-Profile, fehlende und ungültige Datumsangaben, die Zeitgrenzen und den historischen Nachweis. Die echte Signaturkette und die unabhängige App-ID von 951 bleiben zu bestätigen.
+
+Für V444–446 bestanden lokal 2.726 Tests in 421 Dateien, beide Typprüfungen, beide Webbuilds und zehn paketierte API-Tests. Kein Zugriff auf produktive Konten, keine Änderung der Wertung und kein Apple-Upload.

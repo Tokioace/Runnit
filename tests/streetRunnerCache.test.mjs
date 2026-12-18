@@ -103,6 +103,57 @@ test('an explicit save during a portrait outage preserves only the matching comp
   }
 })
 
+test('only a live studio’s own successful, byte-identical export skips repeat capture',t=>{
+  const original=Object.getOwnPropertyDescriptor(globalThis,'localStorage')
+  const storage=new Map()
+  let captures=0,writes=0,unreadable=false,full=false
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
+    getItem(key){
+      if(unreadable&&key.includes('runnerArt'))throw Error('unavailable')
+      return storage.get(key)??null
+    },
+    setItem(key,value){if(full)throw Error('quota');writes++;storage.set(key,value)}
+  }})
+  t.after(()=>{
+    if(original)Object.defineProperty(globalThis,'localStorage',original)
+    else delete globalThis.localStorage
+  })
+  const key=(id,field)=>'runnit:street:v1:'+JSON.stringify([id,field])
+  const art=key('owner','runnerArt')
+  const look={...coachLooks.Zoe}
+  const images={body:'data:image/webp;base64,AAAA',portrait:'data:image/webp;base64,BBBB',head:'data:image/png;base64,CCCC'}
+  const capture=()=>{captures++;return images}
+  const save=(last,id='owner')=>rememberLookArt(id,{...look},true,capture,last)
+  storage.set(key('owner','runner'),JSON.stringify(look))
+  const first=save()
+  const raw=storage.get(art)
+  assert.ok(first)
+  assert.equal(save(save(first)),first)
+  assert.deepEqual([captures,writes],[1,1])
+  save() // New studio after a context loss cannot trust an earlier export.
+  storage.set(key('other','runner'),JSON.stringify(look))
+  storage.set(key('other','runnerArt'),raw)
+  save(first,'other')
+  assert.deepEqual([captures,writes],[3,3])
+  for(const value of [raw.slice(0,-1),raw.replace('CCCC','CC'),raw.replace('AAAA','DDDD'),null]){
+    storage.set(art,value)
+    save(first)
+    assert.equal(storage.get(art),raw)
+  }
+  assert.deepEqual([captures,writes],[7,7])
+  unreadable=true
+  full=true
+  assert.equal(save(first),undefined)
+  assert.deepEqual([captures,writes],[8,7])
+  unreadable=full=false
+  look.accent=1
+  assert.equal(save(first),undefined) // Saved profile no longer matches.
+  storage.set(key('owner','runner'),JSON.stringify(look))
+  save(first)
+  assert.deepEqual([captures,writes],[9,8])
+  assert.equal(JSON.parse(storage.get(art)).look.accent,1)
+})
+
 test('first visits, missing captures and locker previews use the matching team render without saving a look',t=>{
   const original=Object.getOwnPropertyDescriptor(globalThis,'localStorage')
   const storage=new Map()

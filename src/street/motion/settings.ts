@@ -189,13 +189,18 @@ function complete(images:RunnerImages){
   return isRunnerImage(images?.body)&&isRunnerImage(images?.portrait)&&isRunnerImage(images?.head);
 }
 
+type StudioExport={userId:string|undefined;look:Look;raw:string};
 // Only called by an explicit save. If a texture, head or shader was unavailable,
 // preserve a complete set for this same owner and cut before doing GPU readback.
-export function rememberLookArt(userId:string|undefined,look:Look,fitted:boolean,capture:()=>RunnerImages){
+export function rememberLookArt(userId:string|undefined,look:Look,fitted:boolean,capture:()=>RunnerImages,last?:StudioExport){
   try{
     const saved=JSON.parse(readPref(userId,'runner')||'null');
     if(!matchesArt(look,saved,null))return;
   }catch{return;}
+  // Only the live studio can vouch for its own exact, successfully written
+  // export. A matching outfit or valid-looking data URL alone is insufficient.
+  if(fitted&&last&&last.userId===userId&&matchesArt(look,last.look,null)
+    &&readPref(userId,'runnerArt')===last.raw)return last;
   if(!fitted){
     // A storage exception cannot establish that the previous set is missing.
     let raw:string|null;
@@ -206,7 +211,9 @@ export function rememberLookArt(userId:string|undefined,look:Look,fitted:boolean
     }catch{ /* A broken cache can be replaced. */ }
   }
   const images=capture();
-  if(complete(images))writePref(userId,'runnerArt',JSON.stringify({...images,look,...fitted?runnerArtVersion:{}}));
+  if(!complete(images))return;
+  const raw=JSON.stringify({...images,look,...fitted?runnerArtVersion:{}});
+  if(writePref(userId,'runnerArt',raw)&&fitted)return {userId,look:{...look},raw};
 }
 
 export function shouldPlayIntro() {

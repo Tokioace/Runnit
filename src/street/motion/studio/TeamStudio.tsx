@@ -22,6 +22,8 @@ export default forwardRef<Capture,StudioProps & {id:0|1}>(function TeamStudio(
 ){
   const canvas=useRef<HTMLCanvasElement>(null);
   const gpu=useRef<TeamDevice>();
+  const lastExport=useRef<ReturnType<typeof rememberLookArt>>();
+  useLayoutEffect(()=>{lastExport.current=undefined;},[userId]);
   const [active,enable]=useState(false);
   const [generation,reload]=useState(0);
   const [restoration,restore]=useState(0);
@@ -88,6 +90,7 @@ export default forwardRef<Capture,StudioProps & {id:0|1}>(function TeamStudio(
     const size=new ResizeObserver(wake);
     const timeout=window.setTimeout(stopWithError,12000);
     function stop(){
+      lastExport.current=undefined;
       request.abort();
       window.clearTimeout(timeout);
       cancelAnimationFrame(pending);
@@ -176,15 +179,21 @@ export default forwardRef<Capture,StudioProps & {id:0|1}>(function TeamStudio(
       finally{refresh.current?.();}
     },
     remember(){
-      if(!active||!gpu.current)return;
+      const last=lastExport.current;
+      lastExport.current=undefined;
+      let drew=false;
       try{
-        rememberLookArt(userId,look,true,()=>({
-          body:capture('body',176,376),
-          portrait:capture('portrait',160,160),
-          head:capture('head',144,144),
-        }));
+        if(!active||!gpu.current||gpu.current.lost())return;
+        lastExport.current=rememberLookArt(userId,look,true,()=>{
+          drew=true;
+          return {
+            body:capture('body',176,376),
+            portrait:capture('portrait',160,160),
+            head:capture('head',144,144),
+          };
+        },last);
       }catch{ /* The local image cache is optional. */ }
-      finally{refresh.current?.();}
+      finally{if(drew)refresh.current?.();}
     }
   }));
 

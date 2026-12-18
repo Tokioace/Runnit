@@ -324,6 +324,20 @@
   touch-action:pan-y;
 }
 .run-atelier .kit-samples button,.run-atelier .kit-gallery>.kit-glass {flex-shrink:0}
+/* The fixed slot consumes the space left by zoom and rotation. The rail
+   inside can then shrink to whole rows without moving its own controls. */
+.kit-sample-window {display:contents}
+.kit-sample-window[data-shirts] {
+  display:flex;align-items:center;width:100%;min-height:0;flex:1 1 100vh;
+}
+.run-atelier .kit-gallery .kit-samples[data-section="top"] {
+  height:var(--shirt-height,100%);max-height:100%;
+  padding-block:4px;gap:5px;scroll-padding-block:4px;
+  scroll-snap-type:y mandatory;scrollbar-width:none;
+}
+.run-atelier .kit-samples[data-section="top"] .kit-piece {
+  min-height:44px;scroll-snap-align:start;
+}
 .run-atelier .kit-preview {top:max(13%,var(--studio-start))}
 .run-atelier .kit-studio[data-styling] {--studio-start:85px}
 @media(max-height:745px){

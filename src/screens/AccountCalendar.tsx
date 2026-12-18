@@ -25,9 +25,22 @@ function nextTime({plan}:RivalCalendarEntry,now:number){
   return plan.slots.find(time=>time>now);
 }
 
+export function CalendarActions({failed,loading,refresh}:{failed:boolean;loading:boolean;refresh:()=>void}) {
+  const label=failed?'Erneut laden':'Aktualisieren';
+  // Keep the tap targets in the same columns across success and failure.
+  return <div className="soc-tools">
+    <Link to="/rivals?tab=contacts" className={failed?'aero-button':'aero-cta'}>
+      <UsersRound size={18} aria-hidden/>1v1 planen</Link>
+    <button type="button" className={failed?'aero-cta':'aero-button'}
+      disabled={loading} onClick={()=>refresh()} aria-label={label}>
+      <RefreshCw size={18} aria-hidden/><span>{label}</span></button>
+  </div>;
+}
+
 function Directory({userId,session,open}:Props & {open:(peer:RivalContact)=>void}) {
   const [entries,show]=useState<readonly RivalCalendarEntry[]>();
   const [error,warn]=useState('');
+  const [loading,setLoading]=useState(true);
   const [now,tick]=useState(Date.now);
   const pending=useRef<AbortController>();
   const refresh=useCallback(async()=>{
@@ -37,16 +50,18 @@ function Directory({userId,session,open}:Props & {open:(peer:RivalContact)=>void
     const current=()=>pending.current===request && !request.signal.aborted &&
       !session.aborted && document.visibilityState==='visible';
     show(undefined);
-    warn('');
+    // Keep the retry button under the user's finger until the read settles.
+    setLoading(true);
     try {
       const contacts=await rivalContacts(supabase,scope);
       if(!current())return;
       const result=await rivalCalendar(supabase,scope,contacts);
-      if(current()){tick(Date.now());show(result);}
+      if(current()){tick(Date.now());show(result);warn('');}
     } catch(reason) {
       if(current())warn(reason instanceof RivalCalendarUnavailable || reason instanceof RivalContactsUnavailable
-        ?reason.message:'Termine konnten nicht bestätigt werden. Bitte aktualisieren.');
+        ?reason.message:'Termine konnten nicht bestätigt werden.');
     } finally {
+      if(current())setLoading(false);
       if(pending.current===request)pending.current=undefined;
     }
   },[userId,session]);
@@ -55,6 +70,7 @@ function Directory({userId,session,open}:Props & {open:(peer:RivalContact)=>void
       pending.current?.abort();
       pending.current=undefined;
       show(undefined);
+      setLoading(true);
       warn('');
     };
     const visibility=()=>{if(document.visibilityState!=='visible')hide()};
@@ -100,12 +116,8 @@ function Directory({userId,session,open}:Props & {open:(peer:RivalContact)=>void
     return [{entry,time,group,active,options}];
   }).sort((a,b)=>a.time-b.time);
   return <AccountSocial tab="calendar">
-    <div className="soc-tools">
-      <Link to="/rivals?tab=contacts" className="aero-cta"><UsersRound size={18} aria-hidden/>1v1 planen</Link>
-      <button className="aero-button" disabled={!entries&&!error} onClick={()=>void refresh()} aria-label="Aktualisieren">
-        <RefreshCw size={18} aria-hidden/><span>Aktualisieren</span></button>
-    </div>
-    {error?<p role="alert">{error}</p>:!entries?<p role="status">Termine laden …</p>:
+    <CalendarActions failed={!!error} loading={loading} refresh={refresh}/>
+    {loading?<p role="status">Termine laden …</p>:error?<p role="alert">{error}</p>:
       !schedule.length?<section className="aero-glass">
         <h2><CalendarCheck size={21} aria-hidden/>Noch keine Termine</h2>
         <p>Wähle einen Kontakt und schlage bis zu vier Zeiten für euer 1v1 vor.</p>

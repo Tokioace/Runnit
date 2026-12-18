@@ -153,6 +153,17 @@ try{
             [box.top+4,box.bottom-4].every(y=>el.contains(document.elementFromPoint(box.x+box.width/2,y)))
         }),name+' solo action obscured at '+width)
       }
+      if(name==='profile-clock'||name==='history-profile'){
+        // Both the mascot and settings glyph are SVGs. The narrow coach
+        // card can omit the glyph but must retain the selected trainer.
+        assert.ok(await page.locator('.st-sound .st-trainer').evaluate(el=>{
+          const art=el.getBoundingClientRect(),card=el.parentElement.getBoundingClientRect()
+          const name=el.parentElement.querySelector('small').textContent.toLowerCase()
+          return el.querySelector('image')?.getAttribute('href')==='/street/'+name+'-point.webp'&&
+            Math.min(art.right,card.right)-Math.max(art.left,card.left)>=36&&
+            Math.min(art.bottom,card.bottom)-Math.max(art.top,card.top)>=36
+        }),name+' hidden coach at '+width)
+      }
       if(width===320&&(name==='profile-clock'||name==='history-profile')){
         // Check both layouts (with and without the form chart) before any scrolling.
         assert.equal(await recent.count(),2)

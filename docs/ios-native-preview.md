@@ -138,6 +138,10 @@ Nach erfolgreichem Vergleich der Projektdateien und Prüfsummen gibt `--verify` 
 
 [Run 1153](https://github.com/Tokioace/Runnit/actions/runs/50077039520/job/154387386436) prepared version 1.1 at the PR merge revision `cf61aca1ddb3c5a5409e5cb1e031741ba69f6a0a` for branch head `6d99a96ceee323dde65b1146b2da46b2b106ba86`. The logged build number matched the run number, the receipt commit matched the checkout and recomputing SHA-256 over its compact JSON yielded `63dbe15ddf6a537f06dd74f56c3d74eecc9c3f0205290b33a3b6c197eb5e212b`. This was offline preparation. The simulator and signed jobs were skipped.
 
+## V446 · Profilgültigkeit beim Export
+
+Beim Aufruf mit `--verify-signed-app` prüft das bestehende Skript das eingebettete Verteilungsprofil für die Exportprobe und vor einem Upload. Ab der in UTC gespeicherten Erstellung bis ausschließlich zum Ablauf muss das Profil gültig sein. Fehlende, vertauschte oder falsch typisierte Datumsfelder stoppen die Prüfung. Für den historischen Identitätsnachweis mit `--verify-951` darf ein inzwischen abgelaufenes Profil untersucht werden. Die bisherigen Prüfungen von App-ID, Signatur und Keychain bleiben bestehen.
+
 ## V382 · Keychain-Zugriff beim Update von 951
 
 Die bestehende App nutzt für den Sitzungstresor die Standardgruppe der Keychain. Für den Upload die vollständige signierte `application-identifier` aus einem unabhängig nachvollziehbaren Nachweis zu 1.0 (951) in der GitHub-Actions-Variablen `RUNNIT_SIGNED_IDENTIFIER_951` hinterlegen. Geeignet ist die Signatur des damals exportierten, verifizierten App-Bundles. Dabei auch bestätigen, dass 951 die implizite Standardgruppe oder ausschließlich seine eigene App-ID verwendet. Das Präfix kann von der Team-ID abweichen. Weder Team-ID noch neues Profil noch die Simulator-App belegen diesen historischen Wert. Keine Signaturdateien, Rohprotokolle oder Zugangsdaten einchecken.

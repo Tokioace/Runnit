@@ -3,6 +3,7 @@ import importlib.util
 import io
 import json
 import plistlib
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import subprocess
 import tempfile
@@ -253,7 +254,10 @@ class HistoricalExportTest(unittest.TestCase):
                      "CFBundleSupportedPlatforms": ["iPhoneOS"]}
         self.ent = {"application-identifier": self.app_id, "com.apple.developer.team-identifier": self.team,
                     "keychain-access-groups": [self.app_id]}
+        self.now = datetime(2026, 12, 18, 12, 0)
+        self.profile_format = plistlib.FMT_BINARY
         self.profile = {"Platform": ["iOS"], "TeamIdentifier": [self.team],
+                        "CreationDate": self.now - timedelta(days=1), "ExpirationDate": self.now + timedelta(days=1),
                         "DeveloperCertificates": [b"abc"], "ApplicationIdentifierPrefix": ["OLDID00001"],
                         "Entitlements": {**self.ent, "keychain-access-groups": ["OLDID00001.*"],
                                          "beta-reports-active": True}}
@@ -264,6 +268,7 @@ class HistoricalExportTest(unittest.TestCase):
         self.calls = []
         self.stdout = io.StringIO()
         for mock in (patch.object(verifier.sys, "platform", "darwin"),
+                     patch.object(verifier, "_utc_now", return_value=self.now.replace(tzinfo=timezone.utc)),
                      patch.object(verifier.sys, "stdout", self.stdout),
                      patch.object(verifier.subprocess, "run", side_effect=self.tool)):
             mock.start()
@@ -285,7 +290,7 @@ class HistoricalExportTest(unittest.TestCase):
         if "--display" in command:
             output = plistlib.dumps(self.ent)
         elif "cms" in command:
-            output = plistlib.dumps(self.profile, fmt=plistlib.FMT_BINARY)
+            output = plistlib.dumps(self.profile, fmt=self.profile_format)
         return subprocess.CompletedProcess(command, 0, output)
 
     def cli(self, *extra):
@@ -325,6 +330,39 @@ class HistoricalExportTest(unittest.TestCase):
         env = {"UPLOAD_TESTFLIGHT": "true", "APPLE_TEAM_ID": self.team, "PREVIOUS_APP_ID": self.app_id}
         with patch.dict(verifier.os.environ, {**env, **overrides}, clear=True):
             verifier.verify_candidate_signature(self.app, "1002")
+
+    def test_candidate_accepts_creation_instant_but_rejects_expiration_instant(self):
+        second = timedelta(seconds=1)
+        for fmt in (plistlib.FMT_XML, plistlib.FMT_BINARY):
+            with self.subTest(fmt=fmt):
+                self.profile_format = fmt
+                self.profile.update(CreationDate=self.now, ExpirationDate=self.now + second)
+                self.candidate()
+                for start, end in ((-1, 0), (-2, -1), (1, 2), (0, 0), (1, -1)):
+                    self.profile.update(CreationDate=self.now + start * second, ExpirationDate=self.now + end * second)
+                    with self.assertRaisesRegex(ValueError, "validity period"):
+                        self.candidate()
+
+    def test_candidate_rejects_missing_or_mistyped_dates_without_disclosure(self):
+        for field in ("CreationDate", "ExpirationDate"):
+            for value in (None, self.app_id, True, 0):
+                with self.subTest(field=field, kind=type(value)), patch.dict(self.profile):
+                    if value is None:
+                        self.profile.pop(field)
+                    else:
+                        self.profile[field] = value
+                    with self.assertRaisesRegex(ValueError, "valid dates") as failure:
+                        self.candidate()
+                    self.assertNotIn(self.app_id, str(failure.exception))
+        self.assertEqual(self.stdout.getvalue(), "")
+
+    def test_expired_profile_allowed_only_as_historical_evidence(self):
+        self.profile["ExpirationDate"] = self.now - timedelta(seconds=1)
+        self.cli()
+        self.assertIn("1.0 (951)", self.stdout.getvalue())
+        for previous in (self.app_id, ""):
+            with self.assertRaisesRegex(ValueError, "validity period"):
+                self.candidate(UPLOAD_TESTFLIGHT="false", PREVIOUS_APP_ID=previous)
 
     def test_candidate_requires_apple_distribution_signer_from_its_own_profile(self):
         self.profile["DeveloperCertificates"].append(b"second certificate")

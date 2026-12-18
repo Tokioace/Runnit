@@ -204,6 +204,46 @@ try {
       assert.ok(await rail.evaluate(el=>scrollY===0&&el.scrollTop===0))
     }
   }
+  async function checkShirtRail(){
+    const rail=page.locator('.kit-samples[data-section="top"]')
+    const initial=await page.evaluate(()=>document.documentElement.style.fontSize)
+    try{
+      for(const [width,height,zoom] of [[390,844,false],[320,568,false],[320,568,true],[568,320,false]]){
+        await page.setViewportSize({width,height})
+        await page.evaluate(value=>{document.documentElement.style.fontSize=value},zoom?'125%':initial)
+        await page.evaluate(settleStudioImages)
+        const label=width+'×'+height+(zoom?' 125%':'')
+        for(const target of ['selected','last','first']){
+          // Avoid locator auto-scrolling a clipped thumbnail into view.
+          const result=await rail.evaluate(async(el,target)=>{
+            if(target!=='selected'){
+              el.scrollTop=target==='last'?el.scrollHeight:0
+              await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
+            }
+            const box=el.getBoundingClientRect(),items=[...el.querySelectorAll('button')]
+            const wanted=target==='selected'?el.querySelector('[aria-pressed=true]'):
+              target==='first'?items[0]:items[items.length-1]
+            const visible=[],clipped=[]
+            for(const item of items){
+              const r=item.getBoundingClientRect()
+              if(r.top>=box.bottom-1||r.bottom<=box.top+1)continue
+              visible.push(item)
+              if(r.width<44||r.height<44||r.top<box.top||r.bottom>box.bottom||
+                ![r.top+4,r.bottom-4].every(y=>item.contains(document.elementFromPoint(r.x+r.width/2,y))))
+                clipped.push(item.getAttribute('aria-label'))
+            }
+            return {shown:visible.includes(wanted),count:visible.length,clipped}
+          },target)
+          assert.ok(result.shown&&result.count>=2&&!result.clipped.length,
+            'Shirt rail '+label+' '+target+' '+JSON.stringify(result))
+        }
+      }
+    }finally{
+      await page.evaluate(value=>{document.documentElement.style.fontSize=value},initial)
+      await page.setViewportSize({width:390,height:844})
+      await page.evaluate(settleStudioImages)
+    }
+  }
   async function checkPlatform(scene,width){
     const stage=page.locator('.kit-studio')
     const placement=await stage.evaluate(el=>{
@@ -553,6 +593,7 @@ try {
   await page.locator('.kit-preview canvas.kit-canvas[data-team=Zoe]').waitFor({state:'visible'})
   await button('Oberteil').click()
   await pressed('Street Hoodie')
+  await checkShirtRail()
   if(process.env.STREET_QA_STUDIO_FACE==='1'){
     await page.evaluate(settleStudioImages)
     await verifyModel(coachLooks.Zoe)
@@ -595,7 +636,31 @@ try {
     await page.locator('canvas.kit-canvas:visible').press('Home')
     await page.evaluate(settleStudioImages)
   }
-  await button('Look speichern').click()
+  // The actual save still writes the look twice. Only the optional image
+  // exports may be reused, and only in this same mounted studio.
+  await page.evaluate(([look,art])=>{
+    const encode=HTMLCanvasElement.prototype.toDataURL,store=Storage.prototype.setItem
+    const saved=window.studioSaves={looks:0,sets:0,sizes:[]}
+    HTMLCanvasElement.prototype.toDataURL=function(...args){
+      const size=this.width+'x'+this.height
+      if(args[0]==='image/webp'&&['176x376','160x160','144x144'].includes(size))saved.sizes.push(size)
+      return encode.apply(this,args)
+    }
+    Storage.prototype.setItem=function(key,value){
+      const result=store.call(this,key,value)
+      if(this===localStorage){
+        if(key===look)saved.looks++
+        if(key===art)saved.sets++
+      }
+      return result
+    }
+  },[runnerKey,artKey])
+  for(const looks of [1,2]){
+    await button('Look speichern').click()
+    const counts=await page.evaluate(()=>window.studioSaves)
+    assert.deepEqual(counts,{looks,sets:1,sizes:['176x376','160x160','144x144']})
+    console.log('Creator saves',looks,'image exports',counts.sizes.length)
+  }
   await page.reload()
   await page.locator('canvas.kit-canvas:visible').waitFor()
   await pressed('Frau')

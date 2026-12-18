@@ -38,6 +38,7 @@ export async function openAthlete(canvas:HTMLCanvasElement,id:0|1,signal:AbortSi
   }
   return {
     dispose(){shelf?.dispose();dispose();},
+    lost:()=>gl.isContextLost(),
     sample(field:CataloguePart,look:Look){
       if(signal.aborted||profileBody(look)!==id)return;
       if(shelf===undefined)shelf=catalogueTarget(gl,exportCatalogue);

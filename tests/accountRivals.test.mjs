@@ -34,6 +34,7 @@ const hooks = registerHooks({
   },
 });
 const {default:Screen} = await import('../src/screens/AccountRivals.tsx');
+const {CalendarActions} = await import('../src/screens/AccountCalendar.tsx');
 const {set} = await import(historyURL);
 hooks.deregister();
 
@@ -104,6 +105,24 @@ test('a rematch cannot be rehydrated from a route or another login, even for the
     assert.doesNotMatch(html,/1v1 planen|Secret Runner/);
   }
   assert.match(renderPlan(draft),/1v1 planen/);
+});
+
+test('calendar errors prioritize a labelled retry over planning without automatic requests',()=>{
+  let calls=0;
+  const refresh=()=>{calls++};
+  const actions=(failed,loading=false)=>({failed,loading,refresh});
+  const render=props=>renderToStaticMarkup(h(StaticRouter,{location:'/rivals?tab=calendar'},
+    h(CalendarActions,props)));
+  const error=render(actions(true));
+  assert.match(error,/<a [^>]*class="aero-button"[^>]*href="\/rivals\?tab=contacts"[^>]*>.*1v1 planen<\/a><button[^>]*class="aero-cta"[^>]*aria-label="Erneut laden"/);
+  assert.match(error,/<span>Erneut laden<\/span>/);
+  assert.doesNotMatch(error,/disabled|Aktualisieren/);
+  assert.equal(render(actions(true,true)),error.replace('aria-label="Erneut laden"','disabled="" aria-label="Erneut laden"'));
+  assert.match(render(actions(false,true)),/<button[^>]*disabled=""[^>]*aria-label="Aktualisieren"/);
+  assert.match(render(actions(false)),/<a [^>]*class="aero-cta"[^>]*>.*1v1 planen<\/a><button[^>]*class="aero-button"/);
+  assert.equal(calls,0);
+  CalendarActions(actions(true)).props.children[1].props.onClick();
+  assert.equal(calls,1);
 });
 
 test('a calendar URL without a live selection cannot open a plan or reveal a peer',()=>{

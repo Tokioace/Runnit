@@ -128,7 +128,7 @@ try{
   const calendar=page.locator('main.account-calendar')
   const cards=calendar.locator('button.calendar-event')
   const card=peer=>cards.filter({hasText:peer.name})
-  const refresh=calendar.getByRole('button',{name:'Aktualisieren',exact:true})
+  const refresh=calendar.getByRole('button',{name:/^(Aktualisieren|Erneut laden)$/})
   const detail=page.locator('main.account-plans')
   const back=detail.getByRole('link',{name:'Zurück',exact:true})
   const selectAccount=async(session,path)=>{
@@ -153,6 +153,14 @@ try{
         await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))
       })
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),scene+' overflow at '+width)
+      if(scene==='calendar-denied'||scene==='calendar-retry'){
+        const retry=calendar.getByRole('button',{name:'Erneut laden',exact:true})
+        assert.ok(await retry.locator('span').isVisible(),'missing retry text at '+width)
+        assert.ok(await retry.evaluate(el=>{
+          const r=el.getBoundingClientRect()
+          return r.height>=44 && r.left>=0 && r.right<=innerWidth+1 && el.scrollWidth<=el.clientWidth+1
+        }),'clipped calendar retry at '+width)
+      }
       assert.ok(await cards.evaluateAll(nodes=>nodes.every(el=>{
         const r=el.getBoundingClientRect()
         return r.height>=44 && r.left>=0 && r.right<=innerWidth+1 && el.scrollWidth<=el.clientWidth+1
@@ -174,11 +182,30 @@ try{
     assert.equal(await row.locator('time').getAttribute('datetime'),iso(when))
     assert.ok((await row.textContent()).includes(entry.plan.distance+' m'))
   }
-  async function reload(next){
+  async function reload(next,checkRetry=false){
     mode=next
     const start=reads.length
-    await Promise.all([page.waitForRequest(backend+calendarRPC),refresh.click()])
-    await calendar.locator('button[aria-label="Aktualisieren"]:enabled').waitFor()
+    const before=checkRetry?await refresh.boundingBox():null
+    if(checkRetry)holdCalendar=Promise.withResolvers()
+    try{
+      await Promise.all([page.waitForRequest(backend+calendarRPC),refresh.click()])
+      if(checkRetry){
+        const retry=calendar.getByRole('button',{name:'Erneut laden',exact:true})
+        await calendar.getByRole('status').filter({hasText:'Termine laden'}).waitFor()
+        assert.ok(before && await retry.isDisabled())
+        assert.deepEqual(await retry.boundingBox(),before,'retry moved while the calendar response was pending')
+        assert.equal(await calendar.getByRole('alert').count(),0)
+        assert.equal(await cards.count(),0)
+        await page.touchscreen.tap(before.x+before.width/2,before.y+before.height/2)
+        assert.equal(page.url(),calendarURL)
+        assert.ok(await retry.isDisabled())
+        await capture('calendar-retry')
+      }
+    }finally{
+      if(checkRetry){holdCalendar.resolve();holdCalendar=undefined}
+    }
+    await calendar.locator('button:is([aria-label="Aktualisieren"],[aria-label="Erneut laden"]):enabled').waitFor()
+    if(checkRetry)assert.deepEqual(await refresh.boundingBox(),before,'planning moved into the retry target after success')
     assert.deepEqual(reads.slice(start),['auth','contacts','auth','calendar'])
     await privateOnly()
   }
@@ -236,7 +263,7 @@ try{
       assert.equal(await card(incoming).count(),0)
       assert.ok(!(await calendar.textContent()).includes(incoming.name))
       if(failure==='denied')await capture('calendar-denied')
-      await reload('normal')
+      await reload('normal',failure==='denied')
       await inspect(incoming,received,time(24))
     }
 
