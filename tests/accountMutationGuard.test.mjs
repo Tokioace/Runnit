@@ -221,10 +221,10 @@ test('profile dialog transitions share the existing write gate and close only be
  const set=name=>value=>updates.push([name,value]);
  const api=new Function('useCallback','profileRequests','setPane','setDraft','setError','setNotice','profile',transitions+'\nreturn {changePane,open,editDraft};')(
   fn=>fn,{current:gate},set('pane'),set('draft'),set('error'),set('notice'),profile);
- api.open('editor',{avatar:'zoe'});
- assert.deepEqual(updates,[['pane','editor'],['draft',{avatar:'zoe'}],['error',null],['notice','']]);
+ api.open('editor');api.editDraft({avatar:'zoe'});
+ assert.deepEqual(updates,[['pane','editor'],['draft',{avatar:'zak'}],['error',null],['notice',''],['draft',{avatar:'zoe'}]]);
  const write=gate.beginSave(),before=updates.slice();
- api.open('dna');api.open('editor',{avatar:'arcade'});api.editDraft({avatar:'classic'});
+ api.open('dna');api.open('editor');api.editDraft({avatar:'classic'});
  assert.equal(api.changePane('privacy'),false);
  assert.deepEqual(updates,before);
  assert.equal(api.changePane(null),true);
@@ -251,7 +251,8 @@ test('profile dialog transitions share the existing write gate and close only be
  assert.match(src,/onCancel=\{event => \{ event\.preventDefault\(\); changePane\(null\); \}\}/);
  assert.match(src,/if \(event.target === event.currentTarget\) changePane\(null\)/);
  assert.match(src,/aria-label="Dialog schließen" onClick=\{\(\) => changePane\(null\)\}/);
- assert.match(src,/onClick=\{\(\) => open\('editor', \{ \.\.\.profile, avatar: item \}\)\}/);
+ assert.ok(src.includes("onClick={() => open('editor')}"));
+ assert.ok(src.includes("onClick={() => editDraft({ ...draft, avatar: item })}"));
  assert.match(src,/disabled=\{saving\} onClick=\{\(\) => changePane\('privacy'\)\}/);
  assert.doesNotMatch(src,/on(?:Change|Click)=\{(?:event|\(\)) => setDraft\(/);
 });

@@ -68,7 +68,7 @@
 .rp-hub[data-account] .rp-hub-detail {
   overflow:visible; font-size:.95rem; padding:10px 12px; overflow-wrap:anywhere;
 }
-.rp-hub[data-account] .rp-hub-detail :is(button,.rp-hub-detail-actions a,.rp-account-creator) {
+.rp-hub[data-account] .rp-hub-detail :is(button,.rp-hub-detail-actions a,.rp-account-creator,.rp-hub-guest-login,.rp-hub-login) {
   min-width:44px; min-height:44px; border-radius:13px 7px;
   font-size:.85rem; font-weight:800; line-height:1.2;
 }

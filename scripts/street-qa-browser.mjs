@@ -456,6 +456,25 @@ async function syntheticSprint(first, second, shareSolo=false) {
       }
       await theater.getByRole('button',{name:'Replay schließen'}).click()
       await theater.waitFor({state:'hidden'})
+      const inline=first.locator('section.st-timeline:has(.st-lane[data-pair=ghost])')
+      const smallClock=inline.getByRole('slider',{name:'Zeit im Replay'})
+      const ownDistance=inline.getByRole('slider',{name:'Streckenposition im Replay'})
+      // Both runners are already at the line. Native End at max normally
+      // does nothing, but the first finisher has an earlier timestamp.
+      assert.equal(await smallClock.inputValue(),String(soloRun.ms))
+      assert.equal(await ownDistance.inputValue(),String(sprintDistance))
+      await ownDistance.press('End')
+      assert.equal(await smallClock.inputValue(),String(ghostRun.ms))
+      await ownDistance.press('Home')
+      assert.equal(await smallClock.inputValue(),'0')
+      for(const [label,time] of [['Ghost',soloRun.ms],['Du',ghostRun.ms]]){
+        const target=inline.getByRole('button',{name:label+' – zum Zieleinlauf springen',exact:true})
+        await target.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
+        await target.click()
+        assert.equal(await smallClock.inputValue(),String(time))
+        assert.equal(await target.getAttribute('aria-current'),'time')
+      }
+      await inline.screenshot({path:join(output,'personal-ghost-inline.png'),animations:'disabled'})
     }
     await first.screenshot({path:join(output,'Ghost-finish.png')})
     if(process.env.STREET_QA_FINISH==='1')await inspectSprintFinish(first,winGhost?'win':'loss')

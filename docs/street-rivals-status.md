@@ -1,10 +1,18 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 18. Dezember 2026 · V423 · Persönlicher Ghost nach dem Zielsprint · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 18. Dezember 2026 · V424 · Einheitliches Profil und beide Zieleinläufe im kleinen Replay · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V423
+## Aktueller Prüfstand V424
+
+[Profil und Zieleinlauf](street-qa.md#v424). Für Gast und Konto dieselbe Profilkomponente im Kopf und auf dem Podium verwenden. Das Kontobild bleibt im privaten Editor erhalten. Im direkten Vergleich von Ghost und 1v1 beide Ziele auch ohne Vollbild über die Namen ansteuern. Der gemeinsame Zeitregler reicht bis zum späteren Ziel.
+
+Lokal bestanden 2.691 Tests aus 418 Dateien, 71 iOS-Projektprüfungen, 52 Python-Tests, zehn paketierte API-Tests, TypeScript und beide Builds. Die neuen Gastansichten auf vier Bildschirmgrößen und die beiden Ziele im kompakten Replay in Chromium prüfen. Für die externe Beta bleiben die reale Serverumstellung für 60 m, die signierte Geräteprüfung und die Verteilung offen.
+
+## Prüfstand V423
+
+Alle sechs Prüfungen des [V423-Commits](https://github.com/Tokioace/Runnit/commit/6b3bb4386652b7d628e5038fdf04e3775c3728c3) bestanden. [Chromium](https://github.com/Tokioace/Runnit/actions/runs/50212945270) prüfte den Übergang von 951, die zwei Profilmodelle und den persönlichen Ghost. [iOS 1.1 (1203)](https://github.com/Tokioace/Runnit/actions/runs/50212945408) hat eine geprüfte Projekteingabe, keine signierte Installation.
 
 [Web-Ghost](street-qa.md#v423) mit der eigenen Spur vom Countdown vergleichen. Der lokale Test mit dem echten Web-Testdienst bestätigte den eingeschränkten Speicherinhalt auch nach einer zweiten Übertragung. Vor der zusätzlichen Browserprüfung bestanden 2.691 lokale Tests, 71 iOS-Projektprüfungen, 52 Python-Tests, zehn API-Tests, TypeScript und beide Builds.
 

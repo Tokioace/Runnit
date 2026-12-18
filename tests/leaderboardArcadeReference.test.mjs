@@ -36,8 +36,8 @@ test('Leaderboard and Stats reuse the five-slot navigation dock', () => {
     assert.equal((block.match(/<Nav /g)||[]).length,1)
     assert.match(block,/ account\s*\/>/)
   }
-  for(const page of ['LeaderboardScreen','StatsScreen'])assert.doesNotMatch(read('src/screens/'+page+'.tsx'),/<BottomNav/)
-  for(const page of ['ProfileScreen','DashboardScreen'])assert.match(read('src/screens/'+page+'.tsx'),/<BottomNav/)
+  for(const page of ['LeaderboardScreen','StatsScreen','ProfileScreen'])assert.doesNotMatch(read('src/screens/'+page+'.tsx'),/<BottomNav/)
+  assert.match(read('src/screens/DashboardScreen.tsx'),/<BottomNav/)
 });
 
 test('guests can browse only opted-in public results without an account', () => {

@@ -564,6 +564,44 @@ try {
     assert.equal(JSON.parse(await storage(outfit(null))).model,1)
     assert.equal(await storage(outfit(user.id)),null)
     await page.getByRole('link',{name:'Zurück zum Profil'}).click()
+    // The same storage scope must supply the body and the portrait, including
+    // on the simulated native path without WebGL. Never log image contents.
+    async function inspectProfile(guest){
+      const hub=page.locator('.rp-hub[data-account="'+(guest?'guest':'runner')+'"]')
+      await hub.waitFor()
+      assert.equal(await hub.locator('.aero-dock a[aria-current=page][href="/profile"]').count(),1)
+      assert.equal(await page.locator('.runnit-game-dock').count(),0)
+      assert.equal(await hub.locator('.rp-hub-identity a[href="/runner"]').count(),1)
+      for(const [frame,selector] of [['body','.rp-account-runner'],['portrait','.rp-hub-avatar']]){
+        const image=hub.locator(selector+'[data-view='+frame+'] image')
+        await image.waitFor()
+        assert.ok(await image.evaluate(async(node,{frame,guest,native})=>{
+          const src=node.href.baseVal
+          const decoded=new Image()
+          decoded.src=src
+          await decoded.decode()
+          const preset='/street/athletes/'+(guest?'zoe':'zak')+'-'+frame+'.webp'
+          if(!guest||native)return src===preset
+          const pref=field=>JSON.parse(localStorage.getItem('runnit:street:v1:'+JSON.stringify([null,field])))
+          const look=pref('runner'), art=pref('runnerArt')
+          if(art?.rig!=='rcb2'||art.materials!==2||!Object.keys(look).every(k=>art.look[k]===look[k]))return src===preset
+          return src===art[frame]
+        },{frame,guest,native}),mode+' profile '+frame)
+      }
+    }
+    const more=page.locator('.st-club a[href="/profile?classic=1"]')
+    await more.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
+    await more.click()
+    await inspectProfile(true)
+    assert.ok(await page.locator('.rp-hub-guest-login').evaluate(el=>el.getBoundingClientRect().height>=44&&scrollY===0))
+    await page.locator('#rp-hub-tab-style').click()
+    const style=page.locator('#rp-hub-panel')
+    await style.locator('a[href="/runner"]').waitFor()
+    assert.equal(await style.locator('button,a[href^="/login"]').count(),0)
+    assert.doesNotMatch(await style.innerText(),/Original-Outfit|RUNNIT ORIGINAL/)
+    assert.equal(await page.locator('.rp-hub-name').innerText(),'GAST')
+    await capture('guest-look')
+    await page.getByRole('link',{name:'Zurück zum Profil',exact:true}).click()
     await page.locator('.st-options a[href="/settings"]').click()
     await page.locator('.run-prefs').waitFor()
     await button('Zak').click()
@@ -645,6 +683,7 @@ try {
     const account=page.locator('.st-session a[href="/profile?classic=1"]')
     await account.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
     await account.click()
+    await inspectProfile(false)
     await button('Kontoeinstellungen öffnen').click()
     const modal=page.locator('dialog.rp-modal-backdrop[open]')
     const edit=modal.getByRole('button',{name:'Passwort ändern',exact:true})

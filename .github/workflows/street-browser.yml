@@ -258,6 +258,15 @@ jobs:
           STREET_QA_BROWSER: /usr/bin/google-chrome
           STREET_QA_PLAYWRIGHT: ${{ runner.temp }}/browser/node_modules/playwright-core
         run: node scripts/qa-account-login.mjs dist "$RUNNER_TEMP/login"
+      - name: Keep only the synthetic guest appearance before sign-in
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: street-guest-review
+          retention-days: 3
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/login/web-guest-look-*.png
+            ${{ runner.temp }}/login/ios-sim-guest-look-*.png
       - name: Check City profiles in the isolated Web build
         env:
           STREET_QA_BROWSER: /usr/bin/google-chrome
@@ -285,4 +294,6 @@ jobs:
           name: street-ghost-review
           retention-days: 3
           if-no-files-found: error
-          path: ${{ runner.temp }}/personal-ghost/personal-ghost-30.png
+          path: |
+            ${{ runner.temp }}/personal-ghost/personal-ghost-30.png
+            ${{ runner.temp }}/personal-ghost/personal-ghost-inline.png

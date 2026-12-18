@@ -949,7 +949,11 @@ function sharedDuelReplay(duel,results,output){
     if(actor===peer&&!compact){
       await button(page,'Replay schließen').click()
       await assertPairKits(lane,actor,192)
-      assert.equal(await lane.getByRole('button').count(),0)
+      assert.equal(await lane.getByRole('button').count(),2)
+      for(const label of ['Du','Rivale']){
+        const jump=lane.getByRole('button',{name:label+' – zum Zieleinlauf springen',exact:true})
+        assert.ok(await jump.evaluate(el=>el.offsetHeight>=44&&el.offsetWidth>=44))
+      }
       await review(page,'duel-inline-'+name)
       await review(page,'duel-inline')
     }

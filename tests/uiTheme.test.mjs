@@ -28,7 +28,8 @@ test('main secondary pages share the same visual shell without modifying the app
   // Profile now has its own reference-based Arcade shell, like Home/Stats.
   const profile = read('src/screens/ProfileScreen.tsx');
   assert.match(profile, /className="rp-screen rp-hub"/);
-  assert.match(profile, /<BottomNav/);
+  assert.doesNotMatch(profile, /<BottomNav/);
+  assert.ok(profile.includes('<Nav userId={user?.id} account />'));
   const home = read('src/screens/HomeScreen.tsx');
   assert.match(home, /RUNNIT – Challenge/);
 });

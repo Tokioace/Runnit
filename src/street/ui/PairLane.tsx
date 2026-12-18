@@ -1,5 +1,5 @@
 import type {PairAssets} from '../motion/studio/athleteSource'
-import {useMemo, useRef} from 'react'
+import {useMemo, useRef, type KeyboardEvent} from 'react'
 import {Flag} from 'lucide-react'
 import {duelComparison} from '../../lib/raceTimeDisplay'
 import type {ReplayStart} from '../motion/replayClock'
@@ -66,6 +66,13 @@ export default function PairLane({model,ready,expanded,outfit,rivalLook:shared,e
     if(elapsed<finish&&number(m)===number(distance))return (spoken?'unter ':'<')+distance+' m'
     return number(m)+' m'
   }
+  // A finished lane stays at max while the other runner is still moving.
+  // Native End emits no input at max. Both views must seek the exact time.
+  function endpoint(event:KeyboardEvent<HTMLInputElement>,finish:number){
+    if(event.key!=='Home'&&event.key!=='End')return
+    event.preventDefault()
+    jumpToTime(event.key==='Home'?0:finish)
+  }
   const lanes=[
     {side:'rival',label:mode==='ghost'?'Ghost':'Rivale',m:frame.rivalM,speed:frame.rivalSpeedMps,position:positions.rival,finish:rivalMs,time:times.rival},
     {side:'own',label:'Du',m:frame.ownM,speed:frame.ownSpeedMps,position:positions.own,finish:ownMs,time:times.mine}
@@ -96,13 +103,12 @@ export default function PairLane({model,ready,expanded,outfit,rivalLook:shared,e
         </span>
       </>
       return <div key={lane.side} data-side={lane.side} data-private={!mine&&!rivalLook||undefined} data-m={lane.m} className="st-pair-row">
-        {expanded?<button type="button" className="st-pair-label"
+        <button type="button" className="st-pair-label"
           aria-label={lane.label+' – zum Zieleinlauf springen'}
           aria-description={'Pausiert bei '+lane.time+'. '+(arrived?'Im Ziel':progress(lane.m,lane.finish,true)+' '+pace+' '+hint+extra)}
           aria-current={elapsed===lane.finish?'time':undefined}
           title={lane.label+' · Zieleinlauf bei '+lane.time}
-          onClick={()=>jumpToTime(lane.finish)}>{readout}</button>:
-          <div className="st-pair-label">{readout}</div>}
+          onClick={()=>jumpToTime(lane.finish)}>{readout}</button>
         <div className="st-pair-track">
           {frame.finishRemainingM!==null&&<i className="st-pair-line" aria-hidden
             style={{transform:'translateX('+100*finishX+'%)'}}/>}
@@ -121,19 +127,14 @@ export default function PairLane({model,ready,expanded,outfit,rivalLook:shared,e
         aria-valuetext={lane.label+' '+progress(lane.m,lane.finish,true)}
         aria-description="Zum ersten Erreichen der Distanz springen. Pausiert beide Bahnen."
         title={lane.label+' · Distanz wählen'}
-        onKeyDown={event=>{
-          // A finished lane stays at max until the other runner finishes.
-          // Native End would then emit no input event. Home also owns GO.
-          if(event.key!=='Home' && event.key!=='End')return
-          event.preventDefault()
-          jumpToTime(event.key==='Home'?0:lane.finish)
-        }}
+        onKeyDown={event=>endpoint(event,lane.finish)}
         onChange={event=>{
           const time=pair.timeAt(lane.side,Number(event.target.value))
           if(time!==null)jumpToTime(time)
         }}/>
     }) : <input type="range" min={0} max={distance} step={.1} value={frame.ownM} aria-label="Streckenposition im Replay"
       aria-valuetext={'Du '+progress(frame.ownM,ownMs,true)+', '+lanes[0].label+' '+progress(frame.rivalM,rivalMs,true)}
+      onKeyDown={event=>endpoint(event,ownMs)}
       title="Zur eigenen ersten Überquerung springen" onChange={e=>goTo(Number(e.target.value))}/>}
   </div>
 }

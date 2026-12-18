@@ -234,15 +234,15 @@ test('a photo finish keeps each finish split distinct and only the first runner 
       assert.equal(describe(7504),winner+' +3 ms')
       assert.equal(describe(7502),winner+' im Ziel')
       const line=draw(first.timeMs)
-      assert.equal(line.match(/Im Ziel/g)?.length,1)
-      assert.match(line,/7,501 s/)
+      assert.equal(line.match(/<small[^>]*>Im Ziel<\/small>/g)?.length,1)
+      assert.match(line,/<b>7,501 s<\/b>/)
       assert.match(line,/&lt;60 m/)
       const ownPosition=own===first?'60,0 m':'unter 60 m'
       const rivalPosition=ghost===first?'60,0 m':'unter 60 m'
       assert.ok(line.includes('aria-valuetext="Du '+ownPosition+', '+label+' '+rivalPosition+'"'))
       const end=draw(last.timeMs)
-      assert.equal(end.match(/Im Ziel/g)?.length,2)
-      assert.match(end,/7,504 s/)
+      assert.equal(end.match(/<small[^>]*>Im Ziel<\/small>/g)?.length,2)
+      assert.match(end,/<b>7,504 s<\/b>/)
       assert.doesNotMatch(end,/unter 60 m|&lt;60 m/)
       log.mock.restore()
     }
@@ -279,7 +279,7 @@ test('both average speeds stay visible through a chase and a simultaneous pace i
       assert.match(draw(3000),mine?/Legst zu/:/Legt zu/)
       assert.doesNotMatch(draw(5000),/st-pair-cue| m\/s/)
       assert.doesNotMatch(draw(8000),/st-pair-cue| m\/s/)
-      assert.equal(draw(8000).match(/Im Ziel/g)?.length,2)
+      assert.equal(draw(8000).match(/<small[^>]*>Im Ziel<\/small>/g)?.length,2)
     }
   }
   log.mock.restore()
@@ -404,20 +404,20 @@ test('only an expanded pair with a sustained change of lead offers the slow pass
   }
 })
 
-test('each expanded lane offers its own recorded finish even at a one millisecond gap',t=>{
+test('each inline and expanded lane offers its own recorded finish even at a one millisecond gap',t=>{
   for(const [mode,label] of [['ghost','Ghost'],['duel','Rivale']]){
     for(const delta of [-1,0,1]){
       const ghost={timeMs:7500+delta,points:[...points.slice(0,-1),{ms:7500+delta,m:60}]}
       const props={mode,ghost}
-      const html=render(t,{...props,onGhostClose:()=>{}})
-      const buttons=html.match(/<button[^>]+class="st-pair-label"[^>]*>/g)??[]
-      assert.equal(buttons.length,2)
-      const times=delta===0?['7,50','7,50']:[delta<0?'7,499':'7,501','7,500']
-      for(const [index,name] of [label,'Du'].entries()){
-        assert.ok(buttons[index].includes('aria-label="'+name+' – zum Zieleinlauf springen"'))
-        assert.ok(buttons[index].includes('title="'+name+' · Zieleinlauf bei '+times[index]+' s"'))
+      for(const html of [render(t,props),render(t,{...props,onGhostClose:()=>{}})]){
+        const buttons=html.match(/<button[^>]+class="st-pair-label"[^>]*>/g)??[]
+        assert.equal(buttons.length,2)
+        const times=delta===0?['7,50','7,50']:[delta<0?'7,499':'7,501','7,500']
+        for(const [index,name] of [label,'Du'].entries()){
+          assert.ok(buttons[index].includes('aria-label="'+name+' – zum Zieleinlauf springen"'))
+          assert.ok(buttons[index].includes('title="'+name+' · Zieleinlauf bei '+times[index]+' s"'))
+        }
       }
-      assert.doesNotMatch(render(t,props),/zum Zieleinlauf springen/)
       assert.doesNotMatch(render(t,{mode,onGhostClose:()=>{}}),/zum Zieleinlauf springen/)
     }
   }

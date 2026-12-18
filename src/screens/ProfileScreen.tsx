@@ -13,7 +13,6 @@ import {
 } from 'lucide-react';
 import Nav from '../street/ui/Nav';
 import Runner from '../street/motion/Runner';
-import BottomNav from '../components/ui/BottomNav';
 import AccountDetailsPanel from '../components/profile/AccountDetailsPanel';
 import type { UseSupabaseUserReturn } from '../hooks/useSupabaseUser';
 import IosBuildInfo from '../components/ui/IosBuildInfo';
@@ -254,9 +253,9 @@ function ProfileHub({ auth }: { auth: UseSupabaseUserReturn }) {
     if (pane) closeRef.current?.focus();
   }, [pane]);
 
-  const open = (next: Exclude<Pane, null>, initialDraft = profile) => {
+  const open = (next: Exclude<Pane, null>) => {
     if (!changePane(next)) return;
-    setDraft({ ...initialDraft });
+    setDraft({ ...profile });
     setError(null);
     setNotice('');
   };
@@ -309,7 +308,6 @@ function ProfileHub({ auth }: { auth: UseSupabaseUserReturn }) {
   }
   const bmi = useMemo(() => bmiFor(profile), [profile]);
   const name = loading ? 'LADEN …' : user?.displayName || 'GAST';
-  const avatar = avatarImages[profile.avatar];
   const isGuest = !user;
   const copyRunnerId = async () => {
     if (!user?.id) return;
@@ -333,24 +331,24 @@ function ProfileHub({ auth }: { auth: UseSupabaseUserReturn }) {
   const strideLabel = formatMetric(displayedPerformance.stride, 'm', 2);
   const cadenceLabel = formatMetric(displayedPerformance.cadence, 'spm', 0);
   return (
-    <main className="rp-screen rp-hub" data-account={user ? "runner" : undefined}>
+    <main className="rp-screen rp-hub" data-account={user ? "runner" : "guest"}>
       <div className="rp-background" aria-hidden="true" />
       <div className="rp-stage rp-hub-layout">
 
         <header className="rp-hub-topbar" aria-label="RUNNIT Profil">
-          <Link to={user ? '/profile' : '/home'} className="rp-hub-top-action" aria-label={user ? 'Zurück zum Profil' : 'Zurück zu Home'}><ArrowLeft aria-hidden="true" /></Link>
-          <img src={user ? "/street/wordmark.svg" : "/runnit-metal-logo.svg"} alt="RUNNIT" className="rp-hub-logo" />
-          <span className="rp-hub-heading">{user ? 'Konto' : 'PROFIL'}</span>
+          <Link to="/profile" className="rp-hub-top-action" aria-label="Zurück zum Profil"><ArrowLeft aria-hidden="true" /></Link>
+          <img src="/street/wordmark.svg" alt="RUNNIT" className="rp-hub-logo" />
+          <span className="rp-hub-heading">{user ? 'Konto' : 'Profil'}</span>
           <button type="button" className="rp-hub-top-action" onClick={() => open('account')} aria-label="Kontoeinstellungen öffnen"><Settings aria-hidden="true" /></button>
         </header>
 
         <section className="rp-hub-identity" aria-label="Runner-Identität">
-          <img src={avatar} alt="Dein gewähltes Runner-Profilbild" className="rp-hub-avatar" />
+          <Runner userId={user?.id} portrait className="rp-hub-avatar" />
           <div className="rp-hub-identity-info">
             <strong className="rp-hub-name">{name}</strong>
             <span>{user ? 'ANGEMELDETER RUNNER' : 'GASTMODUS'}</span>
           </div>
-          <button type="button" className="rp-hub-icon-button" onClick={() => open('editor')} aria-label="Profilbild bearbeiten"><Pencil aria-hidden="true" /></button>
+          <Link to="/runner" className="rp-hub-icon-button" aria-label="Runner im Creator bearbeiten"><Shirt aria-hidden="true" /></Link>
         </section>
 
 
@@ -378,8 +376,7 @@ function ProfileHub({ auth }: { auth: UseSupabaseUserReturn }) {
             <div className="rp-hub-ring" aria-hidden="true" />
             <div className="rp-holo-stage rp-holo-stage-static">
               <div className="rp-holo-center rp-holo-center-static">
-                <Runner userId={user?.id}
-                  className={user ? 'rp-account-runner' : 'rp-runner-reference-art rp-runner-reference-art-static'} />
+                <Runner userId={user?.id} className="rp-account-runner" />
               </div>
               <div className="rp-scan-line" aria-hidden="true" />
             </div>
@@ -451,24 +448,18 @@ function ProfileHub({ auth }: { auth: UseSupabaseUserReturn }) {
           {activeSection === 'style' && <>
             <div className="rp-hub-detail-head"><h2>RUNNER STYLE</h2><span>DEIN LOOK</span></div>
             <div className="rp-hub-style-layout">
-              <div className="rp-hub-style-avatars" aria-label="Vorhandene Profilbilder">
-                {AVATARS.map(item =>
-                  <button key={item} type="button" onClick={() => open('editor', { ...profile, avatar: item })}
-                    aria-label={'Profilbild ' + avatarNames[item] + ' im Editor auswählen'}
-                    className={profile.avatar === item ? 'is-current' : ''}>
-                    <img src={avatarImages[item]} alt="" /><span>{avatarNames[item]}</span>
-                  </button>)}
-              </div>
               <div className="rp-hub-style-details">
-                {user ? <Link to="/runner" className="aero-button rp-account-creator"><Shirt size={16} aria-hidden="true" /> Runner Creator</Link>
-                  : <><span>AKTUELLES OUTFIT</span><strong>RUNNIT ORIGINAL</strong></>}
-                <button type="button" onClick={() => open('equipment')}><Footprints size={15} /> AUSRÜSTUNG</button>
-                <small>SCHUHE: {profile.shoeType || 'Keine Angabe'}</small>
+                <Link to="/runner" className="aero-button rp-account-creator"><Shirt size={16} aria-hidden="true" /> Runner Creator</Link>
+                {user && <>
+                  <button type="button" onClick={() => open('equipment')}><Footprints size={15} /> AUSRÜSTUNG</button>
+                  <small>SCHUHE: {profile.shoeType || 'Keine Angabe'}</small>
+                  <button type="button" onClick={() => open('editor')}><Pencil size={15} /> Profilbild bearbeiten</button>
+                </>}
               </div>
             </div>
             <p className="rp-hub-mininote">{user
-              ? 'Dein Look bleibt auf diesem Gerät. Profilbild und Schuhdaten gehören zu deinem Konto.'
-              : 'Das Original-Outfit ist aktuell fest. Profilbilder und Schuhdaten kannst du bearbeiten.'}</p>
+              ? 'Dein Profilbild ist unabhängig vom Runner im Replay. Im Creator kannst du deinen Look im Konto sichern.'
+              : 'Dein Gast-Look bleibt auf diesem Gerät. Er wird getrennt von deinem Konto gespeichert.'}</p>
           </>}
           {activeSection === 'dna' && <>
             <div className="rp-hub-detail-head"><h2>RUNNER-DNA</h2><button type="button" onClick={() => open('dna')}><Pencil size={15} /> BEARBEITEN</button></div>
@@ -508,11 +499,11 @@ function ProfileHub({ auth }: { auth: UseSupabaseUserReturn }) {
               <p className="rp-hub-mininote">Private Beta-Medaillen aus den letzten geladenen Läufen (bis zu 150 je Typ). Keine verifizierte Wettkampfwertung; bei gelöschten oder älteren Läufen können sie entfallen.</p>
             </>}
           </>}
-          {!user && activeSection !== 'identity' && <Link className="rp-login-inline rp-hub-login" to="/login?next=%2Fprofile">ANMELDEN, UM DEIN PROFIL ZU SPEICHERN</Link>}
+          {!user && activeSection !== 'identity' && activeSection !== 'style' && <Link className="rp-login-inline rp-hub-login" to="/login?next=%2Fprofile">ANMELDEN, UM DEIN PROFIL ZU SPEICHERN</Link>}
         </section>
       </div>
       {notice && <div className="rp-notice" role="status">{notice}</div>}
-      {user ? <Nav userId={user.id} account /> : <BottomNav />}
+      <Nav userId={user?.id} account />
 
       <dialog ref={dialogRef} className="rp-modal-backdrop" aria-modal="true" aria-labelledby="rp-modal-title"
         onKeyDown={event => {
