@@ -1911,3 +1911,13 @@ Die Prüfung läuft in der bestehenden Terminansicht. Im Test führte eine versp
 [PostgreSQL-Prüfung](fresh-database-rehearsal.md#v458) mit leerem, isoliertem Testbestand. 30 Python-Tests für Eingabestand, Umstellung und Wiederherstellung bestanden. Die Prüfung der vorhandenen Beta-Rolle war auf Katalogmetadaten beschränkt. Keine Migration und keine Freigabe für echte 60-m-Duelle.
 
 Beide Typprüfungen, die reguläre und isolierte Webfassung, 75 iOS-Projektprüfungen, 10 paketierte API-Tests und 2.736 lokale Tests in 422 Dateien bestanden. Nach dem CSS-Fix wurden der reguläre und der simulierte 951-Einstieg neu gebaut und der 951-Browserlauf wiederholt. Keine Geräteabnahme.
+
+## V459
+
+[Widersprüchliche Testanmeldung](review/v459-sitzung.webp). Links öffnete V458 bei `/login?next=/profile` das unter einer anderen ID gespeicherte Testprofil. Daneben zeigt V459 beim gleichen Aufruf das Anmeldeformular mit Hinweis. Rechts ist der direkte App-Start bei 390 und 320 px zu sehen. Bei 320, 390 und 440 px lagen beide Aktionen vollständig im Bild und waren in der Mitte antippbar.
+
+Die reguläre App gleicht die lokale Konto-ID mit dem JWT-Feld `sub` ab und prüft das Format der Sitzungskennung und die Gültigkeitsdauer laut SDK. Signatur und Zugriffsrechte prüft der Server. Ein fehlerhaftes erstes Ereignis lässt das laufende Lesen zu Ende gehen. Spätere widersprüchliche Ereignisse führen erst nach Verlassen des SDK-Callbacks zur Nachprüfung. Auch danach muss eine verspätete Meldung zum aktuellen Speicherstand passen. Abmeldung bleibt sofort wirksam.
+
+`node scripts/qa-browser-session.mjs dist` verwendet ein temporäres Chromium-Profil und simulierte Antworten. Bei abweichender ID erschienen weder Profilname noch private REST-Abfragen. Der gespeicherte Eintrag blieb unverändert. „Zur Anmeldung“ öffnete das Passwortformular. Nach Wiederherstellung des ursprünglichen Testeintrags durch das Prüfskript funktionierte „Erneut versuchen“. Über vier Browserstarts hinweg gab es eine Passwortanmeldung, eine Token-Erneuerung und eine bestätigte Abmeldung. Die separate iOS-Simulation mit `STREET_QA_LOGIN_RETRY=1` erhielt den Eintrag bei HTTP 503 und erneuerte ihn nach erneutem Versuch.
+
+2.749 lokale Tests in 422 Dateien, beide Typprüfungen, beide Webfassungen, 75 iOS-Projektprüfungen und 10 paketierte API-Tests bestanden. Keine echte Keychain, keine Prüfung einer laufenden Vercel-Sitzung, keine Änderung der Serverlaufzeit und keine Geräteabnahme.

@@ -78,7 +78,8 @@ test('initial session deadline releases the app without inventing an account; la
   const request=deferred();
   let callback,cleanup,signal,unsubscribed=0,dispatches=0,settled;
   const state={user:null,account:null,loading:true,error:false};
-  const session=id=>({user:{id}});
+  const session=id=>({user:{id},expires_at:Math.floor(Date.now()/1000)+3600,
+   access_token:'test.'+Buffer.from(JSON.stringify({sub:id,session_id:'00000000-0000-4000-8000-000000000001'})).toString('base64url')+'.sig'});
   const response=id=>({data:{session:id?session(id):null},error:null});
   const supabase={auth:{
    getSession(){dispatches++;return request.promise;},
@@ -92,9 +93,9 @@ test('initial session deadline releases the app without inventing an account; la
    return settled;
   };
   const retry={};
-  new Function('retry','shareSessionRead','useEffect','createAuthSnapshotGuard','createAuthSessionLifetime','withRequestDeadline','supabase',
+  new Function('streetPreview','retry','shareSessionRead','useEffect','createAuthSnapshotGuard','createAuthSessionLifetime','withRequestDeadline','supabase',
    'mutationGuard','setUser','toAuthUser','setLoadError','setLoading',effect)(
-    retry,shareSessionRead,fn=>{cleanup=fn();},createAuthSnapshotGuard,createAuthSessionLifetime,bounded,supabase,
+    false,retry,shareSessionRead,fn=>{cleanup=fn();},createAuthSnapshotGuard,createAuthSessionLifetime,bounded,supabase,
     {current:{setAccount:id=>{state.account=id;}}},
     u=>{state.user=u;},u=>u?.id??null,e=>{state.error=e;},v=>{state.loading=v;});
   assert.equal(dispatches,1);

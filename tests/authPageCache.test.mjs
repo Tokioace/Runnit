@@ -362,3 +362,78 @@ test('Ghost replacement returns focus after the account shield, only for the sam
   assert.ok(signal.aborted);
   assert.equal(calls,2);
 });
+
+for(const [reason,session] of [
+  ['different owner',{...login(),user:{id:'b'}}],
+  ['missing session ID',{...login(),access_token:'test.'+Buffer.from('{"sub":"a"}').toString('base64url')+'.sig'}],
+  ['missing user',{...login(),user:undefined}],
+  ['empty owner',login('')],
+  ['expired',{...login(),expires_at:1}],
+  ['missing deadline',{...login(),expires_at:undefined}],
+  ['string deadline',{...login(),expires_at:String(login().expires_at)}],
+  ['infinite deadline',{...login(),expires_at:Infinity}],
+]){
+  test('cold start rejects '+reason+' in both SDK paths and allows a clean retry',async t=>{
+    const f=mount(t);
+    f.event('INITIAL_SESSION',session);
+    assert.deepEqual(f.state,{user:null,loading:true,error:false,account:null});
+    f.reads[0].finish(session);
+    await tick();
+    assert.deepEqual(f.state,{user:null,loading:false,error:true,account:null});
+    assert.deepEqual(f.events,['owner:none']);
+    f.retry.current();
+    f.reads[1].finish(login('c'));
+    await tick();
+    assert.equal(f.state.account,'c');
+    assert.ok(f.state.user.sessionSignal);
+    assert.equal(f.state.error,false);
+  });
+}
+
+test('bad initial event leaves the first valid SDK read in control',async t=>{
+  const f=mount(t);
+  f.event('INITIAL_SESSION',{...login('b'),access_token:'bad'});
+  const signal=await f.start();
+  assert.ok(signal);
+  assert.deepEqual(f.events,['owner:a']);
+  assert.equal(f.reads.length,1);
+});
+
+for(const event of ['SIGNED_IN','TOKEN_REFRESHED','USER_UPDATED']){
+  test('unusable '+event+' waits outside the SDK lock and cannot replace a live login',async t=>{
+    const f=mount(t),signal=await f.start();
+    f.event(event,{...login('b'),user:{id:'c'}});
+    assert.equal(f.reads.length,1);
+    assert.ok(!signal.aborted);
+    await tick();
+    assert.equal(f.reads.length,2);
+    f.reads[1].finish(login('a',1,2));
+    await tick();
+    assert.equal(f.state.user.sessionSignal,signal);
+    assert.deepEqual(f.events,['owner:a','owner:a']);
+    f.event(event,{...login('b'),expires_at:1});
+    await tick();
+    f.event('SIGNED_OUT',null);
+    f.reads[2].finish(login('b'));
+    await tick();
+    assert.ok(signal.aborted);
+    assert.equal(f.state.account,null);
+    assert.equal(f.state.user,null);
+  });
+}
+
+test('a late valid-looking event cannot revive a missing login after a malformed refresh',async t=>{
+  const f=mount(t),signal=await f.start();
+  f.event('TOKEN_REFRESHED',{...login(),access_token:'broken'});
+  await tick();
+  f.reads[1].finish(null);
+  await tick();
+  assert.ok(signal.aborted);
+  f.event('SIGNED_IN',login());
+  assert.equal(f.state.user,null);
+  await tick();
+  assert.equal(f.reads.length,3);
+  f.reads[2].finish(null);
+  await tick();
+  assert.deepEqual(f.events,['owner:a','owner:none','owner:none']);
+});

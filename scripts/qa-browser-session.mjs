@@ -1,6 +1,6 @@
 // node scripts/qa-browser-session.mjs dist
 // Real browser restarts on one disposable profile. No native storage overrides,
-// storageState injection, live accounts, network fallback or screenshots.
+// storageState injection, live accounts, network fallback or real user data.
 import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, rm, stat } from 'node:fs/promises'
 import { createRequire } from 'node:module'
@@ -104,6 +104,75 @@ async function inspectConfirmation(page,logout) {
   } finally { logoutReply.resolve() }
 }
 
+async function checkMismatchedOwner(page) {
+  // Retain the SDK's real stored fixture. Change only the user attached to it,
+  // leaving the deadline and token intact so no refresh masks the mismatch.
+  const original = await page.evaluate(k=>localStorage.getItem(k),key)
+  const session = JSON.parse(original)
+  session.user.id = '10000000-0000-4000-8000-000000000002'
+  session.user.user_metadata.display_name = 'OtherPilot'
+  const mismatch = JSON.stringify(session)
+  await page.evaluate(([k,value])=>localStorage.setItem(k,value),[key,mismatch])
+  await page.addInitScript(()=>{
+    new MutationObserver(()=>{
+      if (/OtherPilot|AeroPilot|Überall abmelden/i.test(document.body?.textContent || '')) window.exposed = true
+    }).observe(document,{subtree:true,childList:true,characterData:true})
+  })
+  const reads=[]
+  const observe = request=>{
+    const url=new URL(request.url())
+    if(url.origin===backend && url.pathname.startsWith('/rest/')) reads.push(request.method())
+  }
+  page.on('request',observe)
+  const checkHidden = async()=>{
+    assert.equal(await page.evaluate(()=>Boolean(window.exposed)),false)
+    assert.equal(await page.evaluate(k=>localStorage.getItem(k)===null,key),false)
+    assert.ok(await page.evaluate(([k,value])=>localStorage.getItem(k)===value,[key,mismatch]))
+    assert.deepEqual(reads,[])
+    assert.deepEqual(calls,['password'])
+  }
+  const login = async()=>{
+    await page.locator('#account-password').waitFor()
+    await page.getByRole('status').filter({hasText:'Kontostatus'}).waitFor()
+    await checkHidden()
+  }
+  await page.goto(origin+'/login?next=/profile')
+  await login()
+  if(output)await page.screenshot({path:join(output,'mismatch-login.png'),animations:'disabled'})
+  await page.goto(origin)
+  const retry=page.getByRole('button',{name:'Erneut versuchen',exact:true})
+  const signIn=page.getByRole('link',{name:'Zur Anmeldung',exact:true})
+  await retry.waitFor()
+  for (const [width,height] of [[320,568],[440,956],[390,844]]) {
+    await page.setViewportSize({width,height})
+    await page.evaluate(()=>document.fonts.ready.then(()=>true))
+    for (const action of [retry,signIn]) {
+      assert.ok(await action.evaluate(el=>{
+        const r = el.getBoundingClientRect()
+        return r.height>=44 && r.top>=0 && r.bottom<=innerHeight && r.x>=0 && r.right<=innerWidth &&
+          el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+      }),'Unreachable login action at '+width)
+    }
+    await checkHidden()
+    if(output)await page.screenshot({path:join(output,'mismatch-'+width+'.png'),animations:'disabled'})
+  }
+  await signIn.click()
+  await page.waitForURL(origin+'/login')
+  await login()
+  await page.goto(origin)
+  await retry.waitFor()
+  await checkHidden()
+  page.off('request',observe)
+  await page.evaluate(([k,value])=>localStorage.setItem(k,value),[key,original])
+  await retry.click()
+  await page.waitForURL(url=>['/intro','/home'].includes(url.pathname))
+  await page.goto(origin+'/login?next=/profile',{waitUntil:'domcontentloaded'})
+  await page.waitForURL(origin+'/profile')
+  await page.getByRole('button',{name:'Abmelden',exact:true}).waitFor()
+  assert.deepEqual(calls,['password'])
+  console.log('Browser session: mismatched owner rejected, original login recovered')
+}
+
 async function visit(profile,step) {
   const context = await chromium.launchPersistentContext(profile,{
     executablePath:process.env.STREET_QA_BROWSER, viewport:{width:390,height:844}, serviceWorkers:'block',
@@ -134,6 +203,7 @@ async function visit(profile,step) {
     },key)
     assert.deepEqual(saved,[user.id,step === 'refresh' ? 'fixture-2' : 'fixture-1'])
     if (step === 'restore') {
+      await checkMismatchedOwner(page)
       // Expire only the SDK's saved deadline, after proving a clean restart.
       await page.evaluate(k=>{
         const session = JSON.parse(localStorage.getItem(k))

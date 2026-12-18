@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 18. Dezember 2026 · V458 · Serverprüfung im Termin und PostgREST-Rechte · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 18. Dezember 2026 · V459 · Gespeicherte Anmeldung beim Start · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V458
+## Aktueller Prüfstand V459
+
+[V459](street-qa.md#v459) verhindert, dass ein gespeichertes Profil mit abweichender Konto-ID beim ersten Öffnen erscheint. Die ursprüngliche Sitzung lässt sich nach einer Korrektur ohne erneute Passworteingabe laden. Die persönliche Vorschau bleibt auf V454. Der Browser speichert Anmeldungen getrennt nach Webadresse.
+
+Alle sechs GitHub-Prüfungen für V458 (`5c3664a9`) bestanden, einschließlich [Upgrade und Routes](https://github.com/Tokioace/Runnit/actions/runs/50367929248) und [isolierter SQL-Prüfung](https://github.com/Tokioace/Runnit/actions/runs/50367929338). Für [1.1 (1229)](https://github.com/Tokioace/Runnit/actions/runs/50367929336) ist der Eingabebeleg geprüft. Simulator, Signierung und Upload wurden übersprungen.
+
+## Prüfstand V458
 
 [V458](street-qa.md#v458) prüft 60 m direkt in der Terminansicht. Eine geänderte Uhrzeit muss vor Zusage oder Check-in erneut vom Server gelesen werden. Die [Wiederherstellungsprüfung](fresh-database-rehearsal.md#v458) erkennt weitere Ausfälle des API-Zugangs. Die echte Sicherung und Wiederherstellungsprobe sowie die 60-m-Aktivierung auf RUNNIT-BETA stehen weiterhin aus.
 

@@ -258,8 +258,8 @@ export default function App() {
         <img className="st-brand" src="/street/wordmark.svg" alt="RUNNIT"/>
         <section className="aero-glass st-box" role="alert" aria-labelledby="session-retry-title">
           <small>RUNNIT · Street Rivals</small>
-          <h1 id="session-retry-title" className="aero-title">Anmeldung offen</h1>
-          <p>Deine Sitzung konnte nicht geladen werden. Prüfe deine Verbindung und versuche es erneut.</p>
+          <h1 id="session-retry-title" className="aero-title">Sitzung nicht geladen</h1>
+          <p>Prüfe deine Verbindung oder melde dich mit deinem bestehenden Konto an.</p>
           <button type="button" className="aero-cta" onClick={auth.retrySession}>
             <RotateCcw size={18} aria-hidden/> Erneut versuchen
           </button>

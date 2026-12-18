@@ -95,9 +95,8 @@ export function useSupabaseUser() {
         if (!guard.isCurrent(initialRevision)) return;
         if (observed !== authUpdates) throw Error('Session changed during restoration');
         if (error) throw error;
+        if (data.session && !streetPreview && !sessionLifetime.canRestore(data.session)) throw Error('Session unavailable');
         const signal = sessionLifetime.update(data.session);
-        if (initialRevision && !streetPreview && data.session && (!signal || !Number.isFinite(data.session.expires_at) ||
-            data.session.expires_at * 1000 <= Date.now())) throw Error('Session unavailable');
         commit(() => {
           mutationGuard.current.setAccount(data.session?.user.id ?? null);
           setUser(toAuthUser(data.session?.user, signal));
@@ -134,12 +133,15 @@ export function useSupabaseUser() {
         authUpdates++;
         return;
       }
+      // An unusable initial event must not cancel the bounded SDK read.
+      const needsRead = session && !streetPreview && !sessionLifetime.canRestore(session);
+      if (event === 'INITIAL_SESSION' && needsRead) return;
       if (!guard.acceptEvent(event, Boolean(session))) return;
       retry.current = undefined;
       initialController.abort();
       confirming = false;
-      if (!session) verifyNotifications = true;
-      if (session && verifyNotifications && !streetPreview) {
+      if (!session || needsRead) verifyNotifications = true;
+      if (session && !streetPreview && (verifyNotifications || needsRead)) {
         // After logout or a cache boundary another tab may still deliver
         // a positive event for the previous login. Use only a fresh SDK
         // snapshot. Return from the SDK callback before asking for its lock.

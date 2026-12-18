@@ -1,4 +1,4 @@
-type SessionLike = { user: { id: string }; access_token: string } | null | undefined;
+type SessionLike = { user: { id: string }; access_token: string; expires_at?: number } | null | undefined;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // React needs a primitive key. Use only an ephemeral ordinal, never a
@@ -21,7 +21,7 @@ export function raceSessionKey(user?: {id:string;sessionSignal?:AbortSignal} | n
 // Local lifetime correlation ONLY. The server verifies JWT signatures and
 // live sessions; this decoder is not an authentication/authorization check.
 function sessionIdentity(session: SessionLike): string | null {
-  if (!session || typeof session.access_token !== 'string') return null;
+  if (typeof session?.user?.id !== 'string' || !session.user.id.trim() || typeof session.access_token !== 'string') return null;
   try {
     const parts = session.access_token.split('.');
     if (parts.length !== 3 || !/^[A-Za-z0-9_-]+$/.test(parts[1])) return null;
@@ -43,6 +43,13 @@ export function createAuthSessionLifetime() {
   let closed = false;
   const matches = (candidate:SessionLike) => identity!==null && sessionIdentity(candidate)===identity;
   return {
+    // Check an SDK notification without retiring an active race. A stale
+    // notification can arrive before a fresh, valid session read.
+    canRestore(session: SessionLike): boolean {
+      const expires = session?.expires_at;
+      return !closed && typeof expires === 'number' && Number.isFinite(expires) &&
+        expires > Date.now() / 1000 && sessionIdentity(session) !== null;
+    },
     update(session: SessionLike): AbortSignal | undefined {
       if (closed) return undefined;
       const next = sessionIdentity(session);
