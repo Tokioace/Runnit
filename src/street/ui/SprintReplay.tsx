@@ -243,6 +243,9 @@ export default function SprintReplay({points,distance,ms,ghost,rivalLook,externa
   }
   const nextPace=nextReplaySpeed(pace,canExpand)
   const tempoHint='Aktuell '+tempo(pace)+', nächstes Tempo '+tempo(nextPace)
+  const finishHint=pair
+    ?'Springt 1,5 Sekunden vor den ersten Zieleinlauf und spielt mit Vierteltempo ab.'
+    :'Springt 1,5 Sekunden vor den Zieleinlauf und spielt mit Vierteltempo ab.'
   const controls=<>
     {onCourse?<RouteTrace path={path} progress={m}/>:<>
       {pair&&frame&&ghost?<PairLane externalGhost={externalGhost} rivalLook={rivalLook} frame={frame} model={model} ready={ready} expanded={expanded>0} outfit={outfit} distance={distance}
@@ -268,9 +271,8 @@ export default function SprintReplay({points,distance,ms,ghost,rivalLook,externa
         onClick={()=>speed(nextPace)}>{tempo(pace)}</button>
       {expanded>0&&<button className="st-slo" aria-label="Start in Zeitlupe" title="Start und erste 1,5 Sekunden mit Vierteltempo"
         onClick={()=>slowMotion('start')}>Start<small>0,25×</small></button>}
-      <button className="st-slo" aria-label="Zielsprint in Zeitlupe" title={pair?'Ab 1,5 Sekunden vor dem ersten Zieleinlauf mit Vierteltempo':'Letzte 1,5 Sekunden mit Vierteltempo'} onClick={()=>slowMotion('finish')}>
-        {expanded>0?<>Ziel<small>0,25×</small></>:<><Flag size={14} aria-hidden/>Zeitlupe</>}
-      </button>
+      <button className="st-slo" aria-label="Zielsprint in Zeitlupe" aria-description={finishHint} title={finishHint}
+        onClick={()=>slowMotion('finish')}>Ziel<small>0,25×</small></button>
     </div>
     <span className="st-reconstruction">{onCourse?'Rekonstruktion':'Illustration'} · Zwischenwerte interpoliert{pair&&(mode==='duel'||externalGhost)&&!rivalLook?' · Look des Rivalen privat':''}</span>
   </>

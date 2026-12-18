@@ -205,7 +205,7 @@ async function checkArchiveAndStats(page,origin,account,capture){
   assert.doesNotMatch(await records.textContent(),/75 m|00:12,34/)
 }
 
-async function regularPage({ctx,root,vault,key,origin,serve,account,failures}){
+async function regularPage({ctx,root,vault,key,origin,serve,account,failures,lateBridge=false}){
   const page=await ctx.newPage()
   page.setDefaultTimeout(12000)
   page.on('pageerror',()=>failures.push('page'))
@@ -236,13 +236,14 @@ async function regularPage({ctx,root,vault,key,origin,serve,account,failures}){
     failures.push('unexpected bridge request')
     throw Error('Unexpected relogin bridge operation')
   })
-  await page.addInitScript(()=>{
+  await page.addInitScript(delay=>{
     const request=window.fetch.bind(window)
     window.fetch=(url,options)=>url==='capacitor://localhost/runnit-ios-build.json'
       ? Promise.resolve(new Response(null,{status:404})):request(url,options)
-    window.Capacitor={nativePromise:window.qaReloginVault,isNativePlatform:()=>true,getPlatform:()=>'ios',
+    window.Capacitor={isNativePlatform:()=>true,getPlatform:()=>'ios',
       isPluginAvailable:name=>['RunnitHaptics','RunnitSessionVault'].includes(name)}
-  })
+    if(!delay)window.Capacitor.nativePromise=window.qaReloginVault
+  },lateBridge)
   await page.setViewportSize({width:390,height:844})
   return page
 }
@@ -347,7 +348,8 @@ async function checkPause({browser,root,out,pausedVault,key,proof,origin,serve,a
     await ctx.clock.setFixedTime(account.clock)
     for(let start=0;start<2;start++){
       const before=account.counts()
-      const page=await regularPage({ctx,root,vault,key,origin,serve,account,failures})
+      const lateBridge=start===1&&!rejected
+      const page=await regularPage({ctx,root,vault,key,origin,serve,account,failures,lateBridge})
       if(rejected)await page.addInitScript(()=>{
         window.qaMemberShown=false
         new MutationObserver(records=>{
@@ -358,6 +360,23 @@ async function checkPause({browser,root,out,pausedVault,key,proof,origin,serve,a
         }).observe(document,{childList:true,subtree:true})
       })
       await page.goto(origin+'/profile')
+      if(lateBridge){
+        const retry=page.getByRole('button',{name:'Erneut versuchen',exact:true})
+        await retry.waitFor()
+        assert.equal(page.url(),origin+'/profile')
+        assert.equal(await page.locator('[data-profile],.st-last').count(),0)
+        assert.doesNotMatch(await page.locator('#root').innerText(),/AeroPilot|12,34 s|8,12 s/)
+        assert.equal(await page.getByRole('link',{name:'Zur Anmeldung'}).count(),0)
+        const guard=page.getByRole('alert',{name:'Anmeldung pausiert'})
+        await guard.waitFor()
+        await page.screenshot({path:resolve(out,'account-late-bridge.png'),animations:'disabled'})
+        await retry.click()
+        await guard.getByText('Öffne RUNNIT erneut.',{exact:false}).waitFor()
+        assert.deepEqual(account.counts(),before)
+        assert.ok(account.stored(vault.get(key)))
+        await page.evaluate(()=>{window.Capacitor.nativePromise=window.qaReloginVault})
+        await retry.click()
+      }
       if(rejected){
         await page.locator('[data-profile=guest] .st-identity h1').filter({hasText:'Gast'}).waitFor()
         assert.equal(await page.evaluate(()=>window.qaMemberShown),false)

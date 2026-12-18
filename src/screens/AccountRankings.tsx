@@ -16,7 +16,6 @@ import { Screen, Tabs, boardClock, boardMargin } from '../street/social/RankingU
 import '../styles/accountRankings.css';
 
 type Props = {userId?:string|null; sessionSignal?:AbortSignal};
-const loadRankings = createAccountRankingsLoader(supabase);
 const labels = SPRINT_DISTANCES.map(m=>m+' m');
 
 export default function AccountRankings({userId,sessionSignal}:Props) {
@@ -97,6 +96,7 @@ function Results({viewer,sessionSignal,distance,selected,remember}:{
     const controller = new AbortController();
     const refresh = ()=>{ controller.abort(); setBoard(undefined); retry(n=>n+1); };
     const close = subscribeVisibleRefresh(refresh,window,document);
+    const loadRankings = createAccountRankingsLoader(supabase);
     loadRankings(viewer,distance,controller.signal,sessionSignal).then(result=>{
       if (!controller.signal.aborted) setBoard(result);
     },()=>{

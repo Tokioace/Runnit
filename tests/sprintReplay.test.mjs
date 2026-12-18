@@ -88,6 +88,18 @@ const opponent={
   points:[[0,0],[1000,4],[2500,15],[4500,30],[6400,45],[8200,60]].map(([ms,m])=>({ms,m})),
 }
 
+test('the finish shortcut distinguishes the jump at quarter speed from a tempo change',t=>{
+  for(const mode of ['solo','ghost','duel']){
+    const paired=mode!=='solo'
+    const html=render(t,{mode,ghost:paired?opponent:undefined})
+    const finish=html.match(/<button[^>]*aria-label="Zielsprint in Zeitlupe"[^>]*>.*?<\/button>/)?.[0]
+    assert.ok(finish?.includes('>Ziel<small>0,25×</small>'))
+    const crossing=paired?'ersten Zieleinlauf':'Zieleinlauf'
+    assert.ok(finish.includes('aria-description="Springt 1,5 Sekunden vor den '+crossing+' und spielt mit Vierteltempo ab."'))
+    assert.match(html,/aria-label="Wiedergabetempo"/)
+  }
+})
+
 test('both runners remain exactly as selected, even with matching models and palettes',()=>{
   for(const id of [0,1]){
     for(const accent of choices.accent.keys())for(const fabric of choices.fabric.keys()){

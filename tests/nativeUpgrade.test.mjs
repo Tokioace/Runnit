@@ -200,3 +200,30 @@ test('951 duel and private Ghost keep 75 m IDs, records and outcome across accou
   await switched.storage.setItem(key, existing);
   assert.deepEqual(check((await boot()).session.user.id), baseline);
 });
+
+test('late native bridge recovers the 951 vault on the same storage adapter without volatile writes',async t=>{
+  const original=Object.getOwnPropertyDescriptor(globalThis,'window');
+  t.after(()=>{
+    if(original)Object.defineProperty(globalThis,'window',original);
+    else delete globalThis.window;
+  });
+  const existing=session(owner,id(6));
+  const reads=[];
+  const win={location:{href:'capacitor://localhost/profile'}};
+  globalThis.window=win;
+  const storage=nativeAuthStorageForWindow();
+  const unavailable=/Native session storage unavailable/;
+  await assert.rejects(storage.getItem(key),unavailable);
+  await assert.rejects(storage.setItem(key,'do-not-cache'),unavailable);
+  await assert.rejects(storage.removeItem(key),unavailable);
+  win.Capacitor={};
+  await assert.rejects(storage.getItem(key),unavailable);
+  win.Capacitor={async nativePromise(plugin,method,options){
+    reads.push([plugin,method,options.key,this===win.Capacitor]);
+    return {value:existing};
+  }};
+  assert.equal(await storage.getItem(key),existing);
+  assert.deepEqual(reads,[['RunnitSessionVault','readSession',key,true]]);
+  delete win.Capacitor;
+  await assert.rejects(storage.getItem(key),unavailable);
+});

@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 18.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V470
+Stand 18.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V471
 
 ## Jetzt einsteigen
 
@@ -18,6 +18,7 @@ Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritt
 
 - Vorrang seit 17.12. hat die externe Beta. Die Überarbeitung der Hände ist beendet. Creator und Replay parallel zur Integration weiterentwickeln. Die bisherige interne TestFlight-Diagnose ist keine externe Freigabe.
 - Eine eigene Art Direction prüft den vollständigen Ablauf mit der Referenzmatrix und realen Renderings, schlägt konkrete Verbesserungen vor und setzt die ausgewählten Entwürfe um. Regelmäßig die Übersicht aktualisieren und kleine Bildschirme, Fehlerzustände und Zwischenansichten einschließen.
+- V471 [Später iOS-Start](docs/ios-native-preview.md#v471). Bei fehlender nativer Verbindung keine flüchtige Anmeldung anlegen. Den echten Client erst nach erfolgreicher Prüfung initialisieren. Im kleinen Replay kennzeichnet „Ziel 0,25×“ den Sprung zum ersten Zieleinlauf.
 - V470 [Rechte für Duelluhr und Duellverlauf](docs/duel-replay.md#v470). Die Standardrechte im öffentlichen Schema berücksichtigen. Keine Weitergabe der Ausführung und keine zusätzlichen Leser zulassen. Standardrechte nur in der isolierten Wiederherstellungsprobe simulieren. Vor Freigabe den tatsächlichen Katalog erneut lesen.
 - V469 [Präzision im eigenen 1v1-Replay](docs/street-qa.md#v469). Bei Widerruf die zweite Spur entfernen und die Genauigkeit der bestätigten Eigenzeit erhalten. Im kleinen Zwei-Bahn-Replay beide Zielsprünge unterhalb der Vergrößerung prüfen. [Bildvergleich für GPS und 60 m](docs/street-art-review.md#v469).
 - V468 [Rechtstexte und private Eigenzeit](docs/ios-native-preview.md#v468). Bei deaktivierten Seiten auch den Dokumentinhalt aus dem Paket ausschließen. Der Wegwerfbau für die Kontoprüfung verwendet die 951-Serverprüfung, den regulären Paketweg und synthetische Dokumente. Die signierte Konfiguration bleibt unverändert.

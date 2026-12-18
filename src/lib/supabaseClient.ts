@@ -2,7 +2,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { createAccountAuthTransport } from './accountAuthTransport.ts';
 import { isNativeAuthRuntime } from './authRedirect';
-import { nativeAuthStorageForWindow } from './nativeAuthStorage';
+import { nativeAuthStorageForWindow, nativeVaultAvailable } from './nativeAuthStorage';
 
 // Vite only rewrites statically referenced import.meta.env.VITE_* variables.
 // Dynamic/optional access (import.meta?.env?.[name]) leaves the local dev
@@ -41,7 +41,7 @@ export const accountAuthTransport = createAccountAuthTransport(transport.global.
 // Persist the Supabase session in this browser across refreshes and restarts.
 // Keep the SDK's default storage key so existing users remain signed in.
 // Browser storage is isolated between Safari, in-app browsers and URL origins.
-export const supabase = createClient(SUPABASE_URL || '', SUPABASE_ANON_KEY || '', {
+const createAccountClient = () => createClient(SUPABASE_URL || '', SUPABASE_ANON_KEY || '', {
   global: { ...transport.global, fetch: accountAuthTransport.fetch },
   auth: {
     persistSession: true,
@@ -53,4 +53,15 @@ export const supabase = createClient(SUPABASE_URL || '', SUPABASE_ANON_KEY || ''
   },
 });
 
-export type SupabaseClientType = typeof supabase;
+// The SDK subscribes to Auth and starts its refresh loop in the constructor.
+// Delay both when the native transport is absent. App mounts account consumers
+// only after this succeeds. Keep one live binding across retries.
+export type SupabaseClientType = ReturnType<typeof createAccountClient>;
+export let supabase: SupabaseClientType;
+export function ensureAccountClient(): boolean {
+  if (supabase) return true;
+  if (isNativeAuthRuntime() && !nativeVaultAvailable()) return false;
+  supabase = createAccountClient();
+  return true;
+}
+ensureAccountClient();

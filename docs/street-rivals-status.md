@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 18. Dezember 2026 · V470 · Zugriffsprüfung vor der Serverumstellung · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 18. Dezember 2026 · V471 · Wiederaufnahme der iOS-Anmeldung und Replay · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V470
+## Aktueller Prüfstand V471
+
+[V471](ios-native-preview.md#v471) schützt beim verspäteten Start der iOS-Verbindung die bestehende Anmeldung. Die Browserprobe für den neuen Zustand und die echte Keychain-Prüfung auf einem iPhone stehen aus. Im [Replay](street-qa.md#v471) kennzeichnet die kleine Ansicht jetzt wie das Vollbild das Ziel und das Vierteltempo. Die feste Illustration für Sieg und Niederlage bleibt erhalten.
+
+## Prüfstand V470
 
 [V470](duel-replay.md#v470) berücksichtigt die in RUNNIT-BETA beobachteten Standardrechte für neu angelegte öffentliche Funktionen. Die Vorbereitung entzieht der Dienstrolle das zusätzliche Ausführungsrecht für Duelluhr und Sammelabruf. Im realen Projekt wurden nur Katalogdaten gelesen. Es fehlen weiterhin die unabhängige Wiederherstellungsprobe, das kontrollierte Wartungsfenster, die Umstellung und der Nachweis mit getrennten Konten.
 

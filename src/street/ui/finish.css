@@ -225,15 +225,16 @@
   background:linear-gradient(160deg,#93daff73,#043667 63%); border:1px solid #bcf6ff91;
 }
 .dark .st-transport button svg { width:18px; fill:currentColor; }
+/* Stack the destination and pace so the time slider retains room to scrub. */
 .dark .st-transport .st-slo {
-  display:flex;justify-content:center;gap:4px;padding:0 9px;color:var(--aero-lime);font:italic 780 .84rem var(--aero-font)
+  display:flex;flex-direction:column;justify-content:center;gap:1px;
+  padding:0 4px;min-width:clamp(44px,14vw,58px);
+  color:var(--aero-lime);font:italic 780 .84rem/1.05 var(--aero-font);
 }
-.dark .st-transport .st-slo svg {width:14px}
-.dark .st-transport .st-slo::before {border-color:#c3ff5a;background:linear-gradient(155deg,#61972d,#073b42 54%,#074962)}
+.dark .st-transport .st-slo small {font-size:.72rem;color:#e3fffc;font-variant-numeric:tabular-nums}
+.dark .st-transport .st-slo::before {inset-block:2px;border-color:#c3ff5a;background:linear-gradient(155deg,#61972d,#073b42 54%,#074962)}
 @container(max-width:335px){
   .dark .st-transport {gap:4px}
-  .dark .st-transport .st-slo {padding-inline:6px}
-  .dark .st-transport .st-slo svg {display:none}
 }
 .dark .st-transport input[type=range] { margin:0; min-width:0; flex:1; height:44px; accent-color:var(--aero-lime); box-shadow:none; padding:0; }
 .dark .st-reconstruction { display:block; text-align:center; font-size:.78rem; color:#d5faff; }
@@ -482,12 +483,6 @@ body:has(.st-theater[open]) {overflow:hidden}
 .dark .st-clock span {display:flex;align-items:center;gap:6px}
 .dark .st-clock span:before {content:"";width:21px;height:.68em;transform:skewX(-20deg);background:repeating-linear-gradient(90deg,transparent 0 2px,currentColor 2px 6px)}
 .dark .st-theater .st-transport {background:var(--aero-glass);border:1px solid #abeaff8a;border-radius:26px;padding:2px 6px}
-/* Retain the slider and two full tap targets on short phones. */
-.dark .st-theater .st-transport .st-slo {
-  flex-direction:column;gap:1px;line-height:1.05;padding-inline:4px;min-width:clamp(44px,14vw,58px);
-}
-.dark .st-theater .st-transport .st-slo::before {inset-block:2px}
-.dark .st-theater .st-transport .st-slo small {font-size:.72rem;color:#e3fffc;font-variant-numeric:tabular-nums}
 .dark .st-transport input[type=range] {
   appearance:none;-webkit-appearance:none;background:linear-gradient(#e9ff9b,#9cfa12) no-repeat left center,linear-gradient(#001838,#0b325f) no-repeat left center;
 }

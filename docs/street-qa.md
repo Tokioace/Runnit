@@ -2007,3 +2007,11 @@ Lokal bestanden 2.768 Tests aus 425 Dateien, TypeScript, beide regulären Testko
 Die isolierten SQL-Proben verlangen bei Weitergabe der Ausführung, zusätzlichen Lesern oder Dienstzugriff auf die Duelluhr `unexpected-grants`. Die Prüfsummen der Funktionskörper bleiben unverändert. Die zusätzliche Rolle in der kleinen Duellumgebung hat kein Login. Die Testvorgabe für Standardrechte bleibt außerhalb der Installationsskripte.
 
 Lokal bestanden 20 Prüfungen zum 951-Eingang, sechs zum Upgrade, neun zur Wiederherstellung, 16 zur Schemavorbereitung und elf zur Kontaktprobe. Außerdem bestanden TypeScript, beide regulären Testkonfigurationen, der Street-Build, 2.768 Tests aus 425 Dateien, 75 iOS-Projektprüfungen und zehn API-Tests ohne HTTP. Die isolierte Ausführung dieser SQL-Änderungen unter PostgreSQL 17 in GitHub steht aus.
+
+## V471
+
+Im zweiten Start des 951-Testkontos verzögert der Browsertest die iOS-Brücke. Vor deren Bereitstellung müssen der Anmeldehinweis und ein erfolgloser Wiederholungsversuch ohne Kontoabrufe und ohne sichtbares Profil möglich sein. Danach dieselbe Sitzung mit den privaten 60-m- und archivierten 75-m-Zeiten prüfen. Die zuvor vorhandene Probe für einen Lesefehler nach dem Seitenwechsel bleibt bestehen.
+
+Das kleine Replay bezeichnet den Sprung zu den letzten 1,5 Sekunden vor dem ersten Zieleinlauf mit „Ziel 0,25×“. Denselben Hinweis erhält die zugängliche Beschreibung. Im Browser bei 320 und 390 px auf getrennte Bedienflächen, sichtbare Beschriftung und Platz für die Zeitleiste prüfen. Die Spielgeschwindigkeit im übrigen Rennen ändert sich dadurch nicht.
+
+Lokal bestanden 2.770 Tests aus 425 Dateien, TypeScript, beide regulären Testkonfigurationen, Street-Build, 75 iOS-Projektprüfungen und zehn API-Tests ohne HTTP. Die Anmeldesimulation findet auch im neuen regulären Paket alle vier erwarteten Stellen für den simulierten lokalen Ursprung. Der ergänzte Browserfall wurde syntaktisch geprüft. Browserausführung, VoiceOver und Geräteabnahme bleiben gesonderte Schritte.

@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom';
 import { ArrowLeft, RotateCcw } from 'lucide-react';
 import { Wordmark } from './street/ui/Home';
 import { legacySprint60, resolveSprintContract } from './lib/legacySprint60';
-import { supabase } from './lib/supabaseClient';
+import { supabase, ensureAccountClient } from './lib/supabaseClient';
 import { launchDestination } from './lib/launchDestination';
 import { PortraitProvider } from './street/motion/portraitSession';
 import { shouldPlayIntro } from './street/motion/settings';
@@ -136,6 +136,29 @@ function RouteReady({onReady}: {onReady: (path:string|null)=>void}) {
 }
 
 export default function App() {
+  const [ready, setReady] = useState(() => Boolean(supabase));
+  const [retried, setRetried] = useState(false);
+  if (ready) return <ConnectedApp />;
+  return <main className="runnit-native-auth-safe aero-page st-login st-confirm">
+    <div className="aero-wrap">
+      <img className="st-brand" src="/street/wordmark.svg" alt="RUNNIT"/>
+      <section className="aero-glass st-box" role="alert" aria-labelledby="vault-retry-title">
+        <small>RUNNIT · Street Rivals</small>
+        <h1 id="vault-retry-title" className="aero-title">Anmeldung pausiert</h1>
+        <p>{retried ? 'Dein iPhone ist noch nicht bereit. Öffne RUNNIT erneut.' :
+          'RUNNIT kann gerade nicht auf deine gespeicherte Anmeldung zugreifen.'}</p>
+        <button type="button" className="aero-cta" onClick={()=>{
+          if (ensureAccountClient()) setReady(true);
+          else setRetried(true);
+        }}>
+          <RotateCcw size={18} aria-hidden/> Erneut versuchen
+        </button>
+      </section>
+    </div>
+  </main>;
+}
+
+function ConnectedApp() {
   const [readyRoute, setReadyRoute] = useState<string|null>(null);
   const [ghostReady, reportGhost] = useState<boolean>();
   const auth = useSupabaseUser();

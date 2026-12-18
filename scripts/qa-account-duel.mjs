@@ -1123,6 +1123,19 @@ function sharedDuelReplay(duel,results,output){
       })
     }),'Inline flags and pursuit must fit between the expand control and the track at '+width)
     assert.ok(await lane.locator('[data-side=rival] .st-pair-cue').isVisible())
+    const finish=button(page,'Zielsprint in Zeitlupe')
+    assert.match(await finish.getAttribute('aria-description'),/1,5 Sekunden vor den ersten Zieleinlauf.*Vierteltempo/)
+    assert.ok(await finish.evaluate(el=>{
+      const bar=el.closest('.st-transport')
+      const [play,slider,tempo,jump]=[...bar.children].map(node=>node.getBoundingClientRect())
+      const rate=el.querySelector('small')
+      return el.firstChild.textContent==='Ziel'&&rate.innerText==='0,25×'&&
+        rate.checkVisibility({checkOpacity:true,checkVisibilityCSS:true})&&
+        el.scrollWidth<=el.clientWidth+1&&el.scrollHeight<=el.clientHeight+1&&
+        jump.width>=44&&jump.height>=44&&slider.width>=88&&slider.height>=44&&
+        play.right<=slider.left&&slider.right<=tempo.left&&tempo.right<=jump.left&&
+        jump.right<=bar.getBoundingClientRect().right+.1
+    }),'Inline finish shortcut must leave the tempo button and slider usable at '+width)
     for(const [name,id] of [['Du',peer],['Rivale',host]]){
       const jump=button(lane,name+' – zum Zieleinlauf springen')
       await jump.click()

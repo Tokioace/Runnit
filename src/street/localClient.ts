@@ -102,6 +102,8 @@ function channel(){
     }
   }
 }
+// The isolated, browser-only client has no native startup dependency.
+export const ensureAccountClient = () => true
 export const supabase = {
   from:local.from.bind(local),rpc:local.rpc.bind(local),channel,
   removeChannel:(ch:ReturnType<typeof channel>)=>ch.stop(),

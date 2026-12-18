@@ -20,7 +20,6 @@ import '../street/motion/motion.css';
 
 type DashboardProps = { displayName?: string | null; userId?: string | null; sessionSignal?: AbortSignal };
 
-const accountStandings = createHomeStandingsLoader(supabase);
 
 const formatDate = (date: string) => {
   const parsed = new Date(date);
@@ -28,6 +27,7 @@ const formatDate = (date: string) => {
 };
 
 export default function DashboardScreen({ displayName, userId, sessionSignal }: DashboardProps) {
+  const accountStandings = useMemo(() => createHomeStandingsLoader(supabase),[]);
   const { races, totals, ghostSessions, now, loading, error, refresh } = useRunnerHistory(userId, false, sessionSignal);
 
   const [messagesOpen, setMessagesOpen] = useState(false);

@@ -36,8 +36,9 @@ async function client(){
   })
   try {
     const {createDuel}=await import('../src/db/createDuel.ts')
-    const {supabase}=await import('../src/lib/supabaseClient.ts')
-    return {createDuel,sdk:supabase}
+    const module=await import('../src/lib/supabaseClient.ts')
+    const {supabase}=module
+    return {createDuel,sdk:supabase,module}
   }
   finally {hooks.deregister()}
 }
@@ -93,7 +94,18 @@ test('the bundled client restores the vault and sends its 60 m capability on rea
     }
     return offlineFetch(request)
   })
-  const {sdk,createDuel}=await client()
+  const bridge=window.Capacitor
+  delete window.Capacitor
+  const {module,createDuel}=await client()
+  assert.equal(module.supabase,undefined)
+  assert.equal(module.ensureAccountClient(),false)
+  assert.equal(vault.length,0)
+  assert.equal(calls.length,0)
+  window.Capacitor=bridge
+  assert.equal(module.ensureAccountClient(),true)
+  const sdk=module.supabase
+  assert.equal(module.ensureAccountClient(),true)
+  assert.equal(module.supabase,sdk)
   t.after(()=>sdk.auth.stopAutoRefresh())
   assert.equal((await sdk.auth.getSession()).data.session?.user.id,id)
   assert.equal((await sdk.auth.getUser()).data.user?.id,id)
