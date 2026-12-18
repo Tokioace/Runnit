@@ -303,14 +303,15 @@ test('manual quarter speed spans the sprint and leaves the route cycle unchanged
   r.close()
 })
 
-for(const event of ['pagehide','visibilitychange']){
+for(const event of ['pause','pagehide','visibilitychange']){
   test(event+' freezes the last tick before cleanup and never resumes on its own',t=>{
     const r=replay(t,{time:2000,rate:5})
     r.advance(100)
     r.advance(8)
     assert.deepEqual(r.painted,[2500])
     const queued=[...r.queue.values()][0]
-    if(event==='pagehide')window.dispatchEvent(new Event(event))
+    if(event==='pause')r.model.pause()
+    else if(event==='pagehide')window.dispatchEvent(new Event(event))
     else {
       r.page.hidden=true
       r.page.dispatchEvent(new Event(event))
@@ -484,4 +485,47 @@ test('context loss after a successful draw notifies a paused replay until recove
   stop()
   model.fail(lane)
   assert.deepEqual(states,[[false,true],[true,false],[false,false]])
+})
+
+test('a manual pause publishes a coalesced GPU tick once and retires the old callback before a seek',t=>{
+  const r=replay(t,{time:1600,rate:2})
+  const gpu=device()
+  r.advance(20)
+  r.model.submitted(gpu)
+  r.advance(85)
+  assert.deepEqual(r.painted,[1640])
+  assert.equal(r.position.current,1810)
+  const pending=[...r.queue.values()][0]
+  r.model.pause()
+  r.model.pause()
+  assert.deepEqual(r.stopped,[false])
+  assert.deepEqual(r.painted,[1640,1810])
+  assert.equal(r.queue.size,0)
+  r.position.current=3777
+  pending(5500)
+  assert.equal(r.position.current,3777)
+  assert.deepEqual(r.painted,[1640,1810])
+  r.model.release(gpu)
+  r.close()
+})
+
+test('a tempo change and immediate pause preserve an outstanding tick before the next paint',t=>{
+  const r=replay(t,{time:1600,rate:2})
+  const gpu=device()
+  r.advance(20)
+  r.model.submitted(gpu)
+  r.advance(85)
+  r.close()
+  assert.equal(r.painted.at(-1),1640)
+  assert.equal(r.position.current,1810)
+  const close=watchReplay({model:r.model,position:r.position,displayed:r.painted.at(-1),
+    playing:true,duration:9000,rate:.5,expanded:()=>true,
+    seek:value=>r.painted.push(value),stop:done=>r.stopped.push(done)})
+  r.model.pause()
+  r.advance(200)
+  assert.deepEqual(r.stopped,[false])
+  assert.deepEqual(r.painted,[1640,1810])
+  assert.equal(r.position.current,1810)
+  r.model.release(gpu)
+  close()
 })

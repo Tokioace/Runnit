@@ -1626,3 +1626,15 @@ Im [V418-Lauf](https://github.com/Tokioace/Runnit/actions/runs/50189473549) erre
 Beide individuellen 60-m-Profile haben im [V420-Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/50191382535) die Prüfung am Start, bei 30 m und nach Ausfall der Grafik erreicht und die Einzelprüfung bestanden. Beim ersten gemeinsamen Zielsprung bei 320 Pixel Breite registrierte die App Touch-Beginn, Touch-Ende und Klick und war danach pausiert. Der Test erreichte vor Ablauf des Zeitlimits die Prüfung der exakten Endzeit nicht.
 
 Für Ghost und Duell die Zielbeschriftung jeder Bahn bei laufender Uhr mit echter Berührung oder Maus an der gemessenen und vorab geprüften Bildschirmposition auslösen. Alle drei Ereignisse müssen während der Wiedergabe am richtigen Knopf ankommen. Das Aktionslimit von neun Sekunden bleibt bestehen. Auf die exakte Zielzeit, den Zustand der anderen Bahn und die stabile Pause nach zwei weiteren Bildern prüfen.
+
+## V422
+
+Wenn WebGL das vorherige Bild noch zeichnet, kann die Uhr bereits weitergelaufen sein. Bei manueller Pause genau wie beim Verlassen der Seite die Uhr anhalten, den ausstehenden Stand anzeigen und noch wartende Rückrufe aus dem alten Lauf verwerfen. Der nächste Start muss vom selben Zeitpunkt ausgehen.
+
+Die unabhängige Prüfung fand einen Sonderfall beim Tempowechsel. Im synthetischen Test stehen 1.640 ms im Bild und 1.810 ms auf der Uhr. Sofort von 2× auf 0,5× schalten und vor dem nächsten Bild pausieren. Beide Bahnen müssen bei 1.810 ms stehen. Außerdem nach der Pause eine Zwischenzeit antippen und den bereits eingeplanten alten Rückruf ausführen. Er darf die gewählte Zeit nicht überschreiben. Die Zeitangaben sind Testwerte.
+
+Im gebauten Webclient unter `/city/runner` Zoe wählen, speichern und im selben Tab über das Profil „Meine Rennen“ aufrufen. In den 60-m-Einträgen für 1v1 und den benannten Ghost gehören die eigenen Daten zu Zoe und die zweite Spur zu JonasM. Das Zielporträt und beide Bahnen bei 30 m mit doppelter Pixeldichte aufnehmen. Jeder der vier fiktiven 1v1-Einträge und der eine Ghost besitzt eigene, von Hand gesetzte Zwischenpunkte. Der normale persönliche Ghost trägt weiterhin das eigene Outfit. Bei einer fremden Spur ohne freigegebenen Look bleibt es beim Positionshinweis. Aus einer echten Zielzeit allein entsteht keine zweite Spur.
+
+Der reguläre Verlauf zeigt bei aktiven Distanzen das private Porträt über den gemessenen Werten. Historische 75 m bleiben im Archiv. Öffentliche Routenkarten dürfen die lokale Kleidung des Streckenrekordhalters auch bei unvollständigem Kartenpfad nicht abfragen. Geteilte Karten enthalten weiterhin kein privates Profilbild.
+
+Der [V421-Lauf](https://github.com/Tokioace/Runnit/actions/runs/50192607818) bestand die Prüfung beider 60-m-Profile, der beiden Zielzeiten, des Überholens, des Ghost-Fokus und der Kontotrennung. Nach der Kartenprüfung endete das Gesamtzeitlimit von 18 Minuten. Das Zeitfenster für den gesamten öffentlichen Linux-Job beträgt jetzt 26 Minuten. Die Einzelprüfungen bleiben bestehen.

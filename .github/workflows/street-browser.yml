@@ -8,6 +8,8 @@ on:
       - 'public/street/**'
       - 'index.html'
       - 'public/manifest.webmanifest'
+      - 'scripts/qa-city-replay.mjs'
+      - 'vite.street.ts'
       - 'scripts/qa-route-training.mjs'
       - 'scripts/qa-route-storage-retry.mjs'
       - 'scripts/qa-inbox-unavailable.mjs'
@@ -48,7 +50,7 @@ jobs:
     name: Offline 951 upgrade and Street Routes in Chromium
     if: github.event.repository.visibility == 'public'
     runs-on: ubuntu-24.04
-    timeout-minutes: 18
+    timeout-minutes: 26
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -228,7 +230,7 @@ jobs:
     name: Offline email code and password recovery in Chromium
     if: github.event.repository.visibility == 'public'
     runs-on: ubuntu-24.04
-    timeout-minutes: 7
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -252,3 +254,18 @@ jobs:
           STREET_QA_BROWSER: /usr/bin/google-chrome
           STREET_QA_PLAYWRIGHT: ${{ runner.temp }}/browser/node_modules/playwright-core
         run: node scripts/qa-account-login.mjs dist "$RUNNER_TEMP/login"
+      - name: Check City profiles in the isolated Web build
+        env:
+          STREET_QA_BROWSER: /usr/bin/google-chrome
+          STREET_QA_PLAYWRIGHT: ${{ runner.temp }}/browser/node_modules/playwright-core
+        run: |
+          npm run build:street
+          node scripts/qa-city-replay.mjs .street-build "$RUNNER_TEMP/city-review"
+      - name: Keep only the fictional City comparison
+        if: success() || failure()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: street-city-review
+          retention-days: 3
+          if-no-files-found: error
+          path: ${{ runner.temp }}/city-review/*.png

@@ -15,6 +15,7 @@ type Props={
   expanded:boolean
   outfit:Look|undefined
   rivalLook?:Look
+  externalGhost?:boolean
   distance:number
   goTo:(m:number)=>void
   jumpToTime:(ms:number)=>void
@@ -36,8 +37,8 @@ function Athlete({assets,model,ready,expanded,outfit,distance,m,position}:Pick<P
 
 // Never infer a competitor's appearance from the viewer's body or palette.
 // A private trace shows only a position marker.
-export function replayRival(mode:Props['mode'],outfit:Look|undefined,shared?:Look){
-  return mode==='ghost'?outfit:shared
+export function replayRival(mode:Props['mode'],outfit:Look|undefined,shared?:Look,externalGhost=false){
+  return mode==='ghost'&&!externalGhost?outfit:shared
 }
 
 // Magnify close passes until the first crossing. Then lock the stadium
@@ -54,9 +55,9 @@ function view(distance:number,pair:Pair,frame:Props['frame']){
   return {middle,own:pair.winner==='own'?line:behind,rival:pair.winner==='rival'?line:behind}
 }
 
-export default function PairLane({model,ready,expanded,outfit,rivalLook:shared,distance,goTo,jumpToTime,mode,pair,frame,elapsed,ownMs,rivalMs}:Props){
+export default function PairLane({model,ready,expanded,outfit,rivalLook:shared,externalGhost,distance,goTo,jumpToTime,mode,pair,frame,elapsed,ownMs,rivalMs}:Props){
   const assets=useMemo<PairAssets>(()=>new Map(),[pair,expanded])
-  const rivalLook=replayRival(mode,outfit,shared)
+  const rivalLook=replayRival(mode,outfit,shared,externalGhost)
   const positions=view(distance,pair,frame)
   const finishX=pair.winner==='rival'?positions.rival:positions.own
   const times=duelComparison(ownMs,rivalMs)

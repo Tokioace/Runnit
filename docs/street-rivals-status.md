@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 18. Dezember 2026 · V421 · Paketprüfung der Profilmodelle · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 18. Dezember 2026 · V422 · Profil und Vergleich im Verlauf · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V421
+## Aktueller Prüfstand V422
+
+[City und Kontoverlauf](street-qa.md#v422) nutzen das eigene Zielporträt bei aktuellen Sprints. In der fiktiven City gibt es fünf Vergleiche mit eigenen Spuren. Der [V421-Browsertest](https://github.com/Tokioace/Runnit/actions/runs/50192607818) prüfte das 60-m-Duell mit beiden Testkonten erfolgreich und wurde nach den Kartenprüfungen am Gesamtlimit abgebrochen. Fünf weitere GitHub-Prüfungen bestanden. Für V422 bestanden lokal 2.690 Tests aus 418 Dateien, 71 iOS-Projektprüfungen, 52 Python-Tests, zehn paketierte API-Tests, TypeScript und beide Builds.
+
+[Manuelle Pause](street-qa.md#v422) synchronisiert den letzten Uhrstand vor dem Anhalten mit den sichtbaren Bahnen. Die [V421-Projektprüfung](https://github.com/Tokioace/Runnit/actions/runs/50192607796) bestätigte die Eingabe für 1.1 (1201). Die physische Prüfung auf zwei iPhones und der signierte Upload stehen aus.
 
 [90 historische Grafikdateien](street-studio.md#v421) werden im Build ausgelassen. Die geschützte [Webdemo V420](https://runnit-street-rivals-preview-cv2ysw16y-tokioaces-projects.vercel.app/city/runner) zeigt bereits die aktuellen Profilmodelle. Sie verwendet flüchtige Demo-Einstellungen im selben Tab. Die native V420-Projektprüfung 1.1 (1200) erzeugte nur die Eingabe für den weiteren Build. Kein Apple-Upload.
 

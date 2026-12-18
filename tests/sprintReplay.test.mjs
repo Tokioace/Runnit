@@ -95,6 +95,7 @@ test('both runners remain exactly as selected, even with matching models and pal
         Object.freeze(shared)
         assert.equal(replayRival('duel',own,shared),shared)
         assert.equal(replayRival('ghost',own,shared),own)
+        assert.equal(replayRival('ghost',own,shared,true),shared)
       }
       assert.equal(replayRival('duel',own),undefined)
       assert.equal(replayRival('ghost',own),own)
@@ -436,4 +437,31 @@ test('storage failure and corrupt kits never put a mascot on the account or Ghos
       assert.match(html,/Streckenposition im Replay|Zeit im Replay/)
     }
   }
+})
+
+test('a named Ghost has its own profile and cannot silently become the viewer',t=>{
+  const props={mode:'ghost',ghost:opponent,externalGhost:true}
+  const kit={...teamLook(1,false),hair:4}
+  const html=render(t,{...props,rivalLook:kit})
+  assert.match(html,/data-side="rival".*?st-replay-runner/)
+  assert.match(html,/data-side="own".*?st-compact-runner/)
+  const hidden=render(t,props)
+  assert.match(hidden,/data-side="rival" data-private="true"/)
+  assert.match(hidden,/Look des Rivalen privat/)
+  const own=render(t,{...props,externalGhost:false,rivalLook:kit})
+  assert.equal(own.match(/class="st-compact-runner"/g)?.length,2)
+})
+
+test('a public route never reads a runner preference, including on incomplete paths',t=>{
+  const previous=Object.getOwnPropertyDescriptor(globalThis,'localStorage')
+  const reads=[]
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:key=>{reads.push(key);return null}}})
+  t.after(()=>previous?Object.defineProperty(globalThis,'localStorage',previous):delete globalThis.localStorage)
+  for(const path of [undefined,[],[[10,11]],[[10,11],[10.1,11]]]){
+    const html=render(t,{mode:'route',path,userId:'other-profile'})
+    assert.doesNotMatch(html,/other-profile|st-compact-runner|st-replay-runner/)
+  }
+  assert.deepEqual(reads,[])
+  render(t,{mode:'solo'})
+  assert.ok(reads.length)
 })

@@ -197,6 +197,8 @@ try{
   async function opened(pattern){
     await time.waitFor()
     assert.match(await time.textContent(),pattern)
+    const archive=(await result.locator('header small').textContent()).includes('Archiv')
+    assert.equal(await result.locator('.st-finish-portrait').count(),archive?0:1)
     assert.equal(await result.locator('.st-timeline,.st-race-pair,.account-replay').count(),0,
       'A saved training time has no trace or opponent')
     await privacy()

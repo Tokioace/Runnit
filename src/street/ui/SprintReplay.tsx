@@ -25,6 +25,7 @@ export type SprintReplayProps = {
   points?:Progress[]
   ghost?:SprintGhost
   rivalLook?:Look
+  externalGhost?:boolean
   path?:Point[]
   mode?:'solo'|'ghost'|'duel'|'route'
   label?:string
@@ -85,7 +86,7 @@ export function comparisonLabel(pair:Pair,frame:ReturnType<Pair['at']>,elapsed:n
   return leader?(leader==='own'?'Du':rival)+' +'+replayDistance(gapM):'Gleichauf'
 }
 
-export default function SprintReplay({points,distance,ms,ghost,rivalLook,userId,path,mode,label='RUNNIT',onGhostClose}:SprintReplayProps){
+export default function SprintReplay({points,distance,ms,ghost,rivalLook,externalGhost,userId,path,mode,label='RUNNIT',onGhostClose}:SprintReplayProps){
   // The set animation is a visual lead-in only. Never pass negative
   // time to the trace, controls, split selection or race clock.
   const leadIn=780
@@ -105,8 +106,13 @@ export default function SprintReplay({points,distance,ms,ghost,rivalLook,userId,
   },[expanded])
   // Follow the same saved runner as the profile (Creator saves, imports
   // and other tabs). Keep look identity stable across the animation frames.
+  // A map can be a public route record. Its author is never a key
+  // for reading a private local profile, even if the path is missing.
+  const onCourse=path?.length>1
+  const drawRunner=!onCourse&&mode!=='route'&&!!points&&points.length>=2
   const [revision,reloadLook]=useState(0)
   useEffect(()=>{
+    if(!drawRunner)return
     const refresh=()=>reloadLook(n=>n+1)
     const storage=(event:StorageEvent)=>{
       if(event.key===null||event.key==='runnit:street:v1:'+JSON.stringify([userId,'runner']))refresh()
@@ -119,14 +125,13 @@ export default function SprintReplay({points,distance,ms,ghost,rivalLook,userId,
       window.removeEventListener('storage',storage)
       window.removeEventListener('pageshow',refresh)
     }
-  },[userId])
+  },[userId,drawRunner])
   // Recheck the saved look on expansion. A quick tap before the model finishes
   // loading must use the same start sequence as a tap after the first draw.
-  const outfit=useMemo(()=>profileLook(userId),[userId,expanded,revision])
+  const outfit=useMemo(()=>drawRunner?profileLook(userId):undefined,[drawRunner,userId,expanded,revision])
   const model=useMemo(()=>new ReplayStart(),[userId])
   const loading=useSyncExternalStore(model.listen,model.loading,model.loading)
   const pos=useRef(0)
-  const onCourse=path?.length>1
   const replayTime=(t:number)=>onCourse||mode==='route'?formatRaceClock(t):t?formatRaceTime(t):'0,00 s'
   const canExpand=!onCourse&&mode!=='route'&&isRecordedDistance(distance)
   const pair=useMemo(()=>canExpand&&points&&ghost&&(mode==='ghost'||mode==='duel')
@@ -158,8 +163,10 @@ export default function SprintReplay({points,distance,ms,ghost,rivalLook,userId,
       width:row.duration/slowest*100+'%'}))
   },[sections,paired])
   const pausedLeadIn=!playing&&stamp<0
-  useEffect(()=>watchReplay({
-    model,position:pos,playing,duration,rate,expanded:()=>!!theater.current?.open,seek,
+  // Attach the transport before paint. A seek or pause must retire an
+  // old animation callback before it can overwrite the requested split.
+  useLayoutEffect(()=>watchReplay({
+    model,position:pos,displayed:stamp,playing,duration,rate,expanded:()=>!!theater.current?.open,seek,
     stop:finished=>{
       toggle(false)
       if(finished&&(rate===.25||rate==='start'))speed(1)
@@ -198,18 +205,19 @@ export default function SprintReplay({points,distance,ms,ghost,rivalLook,userId,
   }
   const readout=<span>{clockTime} · {position}</span>
   function play(){
-    if(!playing&&(elapsed>=duration||(stamp===0&&!started))){
+    if(playing)return model.pause()
+    if(elapsed>=duration||(stamp===0&&!started)){
       markStarted(true)
       pos.current=startTime()
       seek(pos.current)
     }
-    toggle(!playing)
+    toggle(true)
   }
   const nextPace=nextReplaySpeed(pace,canExpand)
   const tempoHint='Aktuell '+tempo(pace)+', nächstes Tempo '+tempo(nextPace)
   const controls=<>
     {onCourse?<RouteTrace path={path} progress={m}/>:<>
-      {pair&&frame&&ghost?<PairLane rivalLook={rivalLook} frame={frame} model={model} ready={ready} expanded={expanded>0} outfit={outfit} distance={distance}
+      {pair&&frame&&ghost?<PairLane externalGhost={externalGhost} rivalLook={rivalLook} frame={frame} model={model} ready={ready} expanded={expanded>0} outfit={outfit} distance={distance}
         goTo={jumpDistance} jumpToTime={jump} mode={mode==='duel'?'duel':'ghost'} pair={pair} elapsed={elapsed} ownMs={ms} rivalMs={ghost.timeMs}/>:
         <SprintLane model={model} ready={ready} follow={canExpand&&!expanded} expanded={expanded>0} outfit={outfit} m={m} distance={distance} goTo={jumpDistance}/>}
       <div className="st-cuts" aria-label="Zur Zwischenzeit springen" role="group">
@@ -236,7 +244,7 @@ export default function SprintReplay({points,distance,ms,ghost,rivalLook,userId,
         {expanded>0?<>Ziel<small>0,25×</small></>:<><Flag size={14} aria-hidden/>Zeitlupe</>}
       </button>
     </div>
-    <span className="st-reconstruction">{onCourse?'Rekonstruktion':'Illustration'} · Zwischenwerte interpoliert{pair&&mode==='duel'&&!rivalLook?' · Look des Rivalen privat':''}</span>
+    <span className="st-reconstruction">{onCourse?'Rekonstruktion':'Illustration'} · Zwischenwerte interpoliert{pair&&(mode==='duel'||externalGhost)&&!rivalLook?' · Look des Rivalen privat':''}</span>
   </>
   return <>
     {!onGhostClose&&<section ref={inline} className="st-timeline aero-glass" style={expanded?{height:expanded}:undefined}>

@@ -102,7 +102,7 @@ export default function Detail({course:c,userId}:{course:Course,userId?:string})
       {ghost&&!selected&&!error&&<p role="status">Replay wird geladen …</p>}
       {error&&<p role="alert">{error}</p>}
       {selected&&<><h2>Ghost · {selected.name}</h2>
-      <Link className="aero-cta" to={start}>Ghost herausfordern</Link><Replay key={selected.id} path={c.points} userId={selected.user_id} points={selected.points} distance={c.meters} ms={selected.ms}/>{selected.user_id===userId&&Boolean(selected.eligible)&&<button className="aero-button" onClick={()=>withdraw(selected.id)}>Zeit nicht mehr teilen</button>}</>}
+      <Link className="aero-cta" to={start}>Ghost herausfordern</Link><Replay key={selected.id} mode="route" path={c.points} userId={userId} points={selected.points} distance={c.meters} ms={selected.ms}/>{selected.user_id===userId&&Boolean(selected.eligible)&&<button className="aero-button" onClick={()=>withdraw(selected.id)}>Zeit nicht mehr teilen</button>}</>}
       {ghost&&<button className="aero-button" onClick={()=>pick('')}>Ghost abwählen</button>}
     </section>}
     {local&&<button className="aero-button" onClick={()=>{if(confirm('Strecke und Trainingszeiten aus diesem Tab löschen?')){deletePractice(userId,c.id);navigate({},{replace:true})}}}><Trash2 size={16}/>Strecke löschen</button>}

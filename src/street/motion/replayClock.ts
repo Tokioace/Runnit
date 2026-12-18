@@ -55,6 +55,9 @@ export class ReplayStart extends EventTarget {
     return false
   }
   private deadline?:number
+  // The transport must freeze the same tick as pagehide, including
+  // frames coalesced while a previous GPU draw is still pending.
+  pause(){this.dispatchEvent(new Event('pause'))}
   get unavailable(){return this.failed.size>0}
   loading=()=>this.pending.size>0&&!this.unavailable
   listen=(refresh:()=>void)=>{
@@ -87,6 +90,7 @@ export class ReplayStart extends EventTarget {
 type Playback={
   model?:ReplayStart
   position:{current:number}
+  displayed?:number
   playing:boolean
   duration:number
   rate:ReplayRate
@@ -97,11 +101,13 @@ type Playback={
 
 // The signed position includes only the optional lead-in before Web GO.
 // Seeking, speed changes and pause retain a single source of playback time.
-export function watchReplay({model,position,playing,duration,rate,expanded,seek,stop}:Playback){
+export function watchReplay({model,position,displayed,playing,duration,rate,expanded,seek,stop}:Playback){
   if(!playing&&position.current>=0)return
   let frame:number|undefined,last=0,next=0
   let start=performance.now(),initial=position.current
-  let retired=false,published=initial
+  // A tempo change can mount a new clock between two paints. The
+  // current position can already be ahead of the committed UI.
+  let retired=false,published=displayed??initial
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)')
   const interval=1000/60
   let waiting=playing&&initial<0&&expanded()&&model?.loading()?model.waitUntil(start):0
@@ -170,12 +176,14 @@ export function watchReplay({model,position,playing,duration,rate,expanded,seek,
   function retire(){
     retired=true
     if(frame!==undefined)cancelAnimationFrame(frame)
+    model?.removeEventListener('pause',pause)
     model?.removeEventListener('unavailable',skipLeadIn)
     reduced.removeEventListener('change',skipLeadIn)
     document.removeEventListener('visibilitychange',hide)
     window.removeEventListener('pagehide',pause)
   }
   if(playing){
+    model?.addEventListener('pause',pause)
     window.addEventListener('pagehide',pause)
     document.addEventListener('visibilitychange',hide)
     if(document.hidden)pause()

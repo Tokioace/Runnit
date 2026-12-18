@@ -24,6 +24,7 @@ import SprintReplay, { type SprintReplayProps } from './ui/SprintReplay'
 
 type Review = {complete:boolean,pb?:number|null,rank?:number,previous?:number|null,rival?:Person}
 type Run = {
+  cityReplay?:Pick<SprintReplayProps,'ghost'|'rivalLook'>
   rival?:Person,review?:Review,onExitDuel?:()=>void,
   userId:string,id?:string,distance:number,ms:number,mode:'solo'|'ghost'|'duel'|'route',
   speed?:number|null,accel?:number|null,steps?:number|null,opponentMs?:number|null,points?:Progress[],
@@ -146,9 +147,13 @@ export default function Result(run:Run){
     :'/races?distance='+distance+'&mode='+mode
   const nextLabel=rematch||rival?'Revanche':mode==='route'&&!routeId?'Strecken':!routeId&&!discipline?'Sprint wählen':mode==='duel'?'Neues 1v1':'Nochmal'
   const place=mode==='duel'&&compared&&delta>0?(win?1:2):null
+  // Only the in-memory City provider can supply two exhibition tracks.
+  // An account response or a rematch navigation hint cannot opt into this.
+  const exhibition=cityMode&&historic&&run.userId==='street-luca'&&discipline&&
+    !course&&compared&&run.cityReplay?.ghost?.timeMs===opponentMs?run.cityReplay:undefined
   const cheer=kind && !historic && review?.complete!==false
   return <section className="st-result" data-podium={cheer?kind:undefined}>
-    <FinishHero mode={modeNames[mode]} distance={distance} label={cityMode?'Demo':'Web-Beta'} time={finishTime(ms)}
+    <FinishHero owner={!course&&discipline?run.userId:undefined} mode={modeNames[mode]} distance={distance} label={cityMode?'Demo':'Web-Beta'} time={finishTime(ms)}
       heading={heading} win={win} compared={compared} focus={focus} place={place}>
       {cheer&&<Celebration kind={kind} userId={run.userId} repeatable race sound={sound}/>}
     </FinishHero>
@@ -204,7 +209,8 @@ export default function Result(run:Run){
       </button>}
     </div>}
     {!issue&&attempt>0&&!review&&<p role="status">Prüfe Verlauf …</p>}
-    <Replay userId={run.userId} mode={mode} distance={distance} ms={ms} points={run.points} path={run.path}/>
+    <Replay userId={run.userId} mode={mode} distance={distance} ms={ms} points={run.points} path={run.path}
+      ghost={exhibition?.ghost} rivalLook={exhibition?.rivalLook} externalGhost={!!exhibition&&mode==='ghost'}/>
   </section>
 }
 

@@ -70,6 +70,29 @@ function history(id=me){
       points:Array.from({length:41},(_,k)=>({ms:Math.round(ms*k/40),m:distance*(k/40)**1.17}))}
   })
 }
+// Fictional rival positions in metres at each 5% of that runner's clock.
+// Only an exact City history detail owns a second lane. No reconstruction
+// from a result time, current record or navigation state.
+const comparisons:Record<string,{name:string,timeMs:number,meters:number[]}>={
+  'sprint-0':{name:'ElenaR',timeMs:10920,meters:[
+    0,2.5,6.5,11.3,16.4,21.4,26.4,31.5,36.5,40.9,45.1,49.3,53.8,58.8,64.1,69.8,75.8,81.9,87.9,94,100]},
+  'sprint-1':{name:'JonasM',timeMs:7170,meters:[
+    0,1.1,3,5.3,7.8,10.4,13.1,15.8,18.7,21.7,24.9,28.7,32.7,36.7,40.6,44.5,48.2,51.4,54.4,57.2,60]},
+  'sprint-2':{name:'ElenaR',timeMs:6230,meters:[
+    0,1.4,3.9,6.4,9,11.5,14,16.5,19,21.5,23.8,25.6,27.4,29.5,31.9,34.6,37.5,40.6,43.7,46.9,50]},
+  'sprint-4':{name:'JonasM',timeMs:7220,meters:[
+    0,1.2,3.2,5.6,8.1,10.7,13.2,15.9,18.6,21.6,25,28.6,32.5,36.5,40.5,44.2,47.8,51.1,54.2,57.2,60]},
+  'sprint-5':{name:'TimK',timeMs:11260,meters:[
+    0,2.7,7.2,11.9,17,22.2,27.4,32.5,37.1,41.3,45.3,49.4,53.8,58.7,64,69.4,75.1,81.1,87.4,93.7,100]},
+}
+function cityReplay(run:ReturnType<typeof history>[number]){
+  const track=comparisons[run.id]
+  if(!track||track.name!==run.rival?.name||track.timeMs!==run.opponentMs||
+    track.meters[track.meters.length-1]!==run.distance||!cityLooks[track.name])return
+  const {timeMs,meters}=track
+  const points=meters.map((m,i)=>({ms:Math.round(timeMs*i/(meters.length-1)),m}))
+  return {ghost:{timeMs,points},rivalLook:{...cityLooks[track.name]}}
+}
 // Recreate the historical opponent from a local run ID only. A slower
 // previous race is not replaced with the rival's current personal best.
 export function cityRematch(id:unknown,distance:number){
@@ -149,7 +172,9 @@ export function localRead(action:string,{id=me,distance=100,scope,season,compare
         const review={complete:true,pb,...(run.eligible?{
           rank:rank(Math.min(previous,run.ms)),previous:Number.isFinite(previous)?rank(previous):null
         }:{})}
-        return action==='run.read'?{...run,review}:review
+        if(action==='run.review')return review
+        const replay=cityReplay(run)
+        return replay?{...run,review,cityReplay:replay}:{...run,review}
       }
       break
     }
