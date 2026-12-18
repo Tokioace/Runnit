@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 18.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V465
+Stand 18.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V466
 
 ## Jetzt einsteigen
 
@@ -18,6 +18,7 @@ Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritt
 
 - Vorrang seit 17.12. hat die externe Beta. Die Überarbeitung der Hände ist beendet. Creator und Replay parallel zur Integration weiterentwickeln. Die bisherige interne TestFlight-Diagnose ist keine externe Freigabe.
 - Eine eigene Art Direction prüft den vollständigen Ablauf mit der Referenzmatrix und realen Renderings, schlägt konkrete Verbesserungen vor und setzt die ausgewählten Entwürfe um. Regelmäßig die Übersicht aktualisieren und kleine Bildschirme, Fehlerzustände und Zwischenansichten einschließen.
+- V466 [Creator und Replay](docs/street-studio.md#v466). Beim Wechsel der Variante laufende Kacheln nur für denselben Bildschlüssel fertigstellen. Auf Seitenrückkehr den Profil-Look erneut lesen und eine unveränderte Szene nicht zweimal laden. Beide Commits gemeinsam im PR prüfen.
 - V465 [Duellkarte, Ranglisten und Profil](docs/street-qa.md#v465). Bei schwachem GPS zuerst die Aktualisierung hervorheben. Nach positiver Serverantwort im offenen Entwurf einen eigenen Tipp zum Veröffentlichen verlangen. Aus dem Archiv keine aktive Distanz ableiten. Bei vorübergehendem Tresorfehler das Profil abdecken und die Rückkehr zur selben Seite ermöglichen. [Rollenprüfung](docs/fresh-database-rehearsal.md#v465) auf Quelle, Wiederherstellung und vor der Änderung beachten.
 - V464 [Private 60-m-Entwürfe](docs/street-qa.md#v464). Auch nach 50 oder 100 m muss die 60-m-Prüfung erreichbar bleiben. Bei einem leeren Termin die Eingaben im aktuellen Entwurf erhalten. Erst nach Freigabe und neuer Terminabfrage darf der Nutzer die Anfrage senden. Vor dem Serverwechsel bei jeder der drei Inventurabfragen auch die 18 Bedingungen für 951 prüfen.
 - V463 [Anmeldung und Registrierung](docs/street-qa.md#v463). Beim Formularwechsel zuerst das gewünschte Formular und die passende Passwortart prüfen. Die neue URL allein belegt den Wechsel noch nicht. Die Sitzungsprobe ohne Bildschirmaufnahmen wie im GitHub-Lauf ausführen.

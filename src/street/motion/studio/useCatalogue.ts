@@ -1,4 +1,4 @@
-import {useEffect, useRef, useState, type RefObject} from 'react';
+import {useLayoutEffect, useRef, useState, type RefObject} from 'react';
 import {choices, type Look} from '../settings';
 import type {Capture} from './Studio';
 import type {AthleteCataloguePart} from './studioView.ts';
@@ -28,14 +28,23 @@ export function useCatalogue(
   const [,refresh]=useState(0);
   const part=field==='accessory'||field==='hair'||field==='face'||field==='build'||
     field==='top'||field==='legs'||field==='shoes'?field:null;
-  useEffect(()=>{
+  // Selecting a variant only changes which tile to prioritize. All
+  // candidates in this rail override that field, so keep a pending read.
+  const railKey=part?photoKey(part,look,0):null;
+  const selected=useRef(look);
+  const wake=useRef<()=>void>();
+  useLayoutEffect(()=>{
+    selected.current=look;
+    wake.current?.();
+  },[look]);
+  useLayoutEffect(()=>{
     const rail=strip.current;
     if(!active){cache.current.clear();return;}
     if(covered||!part||!rail)return;
     const loaded=cache.current;
     let timer:number|undefined, idle:number|undefined;
     let pending=false, visible=false, stopped=false;
-    let resumed=false, retried=false;
+    let resumed=false, retryFor:number|undefined;
     function onVisibilityChange(){
       // A suspended frame can time out immediately after the tab resumes.
       // Remember that wakeup only for the in-flight transfer.
@@ -60,6 +69,7 @@ export function useCatalogue(
       if(!studio.current?.ready()){schedule();return;}
       // Read the current scroll position at capture time. Do not generate
       // an entire hidden rail on load or when the user changes category.
+      const look=selected.current;
       const current=look[part];
       const next=Array.from(rail.children).map((child,index)=>({node:child as HTMLElement,index}))
         .filter(({node,index})=>{
@@ -77,13 +87,13 @@ export function useCatalogue(
       if(!image){
         // Retry one dropped readback while the same rail is still visible.
         // Never start a polling loop on a stalled or unsupported device.
-        if(resumed||!retried){
-          retried=true;
+        if(resumed||retryFor!==current||selected.current[part]!==current){
+          retryFor=current;
           schedule();
         }
         return;
       }
-      retried=false;
+      retryFor=undefined;
       if(loaded.size>=40)loaded.delete(loaded.keys().next().value);
       loaded.set(photoKey(part,look,next.index),image);
       refresh(n=>n+1);
@@ -93,6 +103,7 @@ export function useCatalogue(
       visible=entries[0].isIntersecting;
       schedule();
     });
+    wake.current=schedule;
     visibility.observe(rail);
     const size=new ResizeObserver(schedule);
     size.observe(rail);
@@ -100,6 +111,7 @@ export function useCatalogue(
     document.addEventListener('visibilitychange',onVisibilityChange);
     return ()=>{
       stopped=true;
+      wake.current=undefined;
       visibility.disconnect();
       size.disconnect();
       rail.removeEventListener('scroll',schedule);
@@ -107,6 +119,6 @@ export function useCatalogue(
       clearTimeout(timer);
       if(idle!==undefined)cancelIdleCallback(idle);
     };
-  },[active,part,look,strip,studio,covered]);
+  },[active,part,railKey,strip,studio,covered]);
   return part&&active?choices[part].map((_,index)=>cache.current.get(photoKey(part,look,index))):[];
 }

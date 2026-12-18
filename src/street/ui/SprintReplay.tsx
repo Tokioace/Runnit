@@ -1,4 +1,4 @@
-import { useSyncExternalStore, useState, useEffect, useRef, useMemo, useLayoutEffect } from 'react'
+import { useSyncExternalStore, useState, useRef, useMemo, useLayoutEffect } from 'react'
 import { ChevronsRight, Flag, Maximize2, X, Pause, Play } from 'lucide-react'
 import { ReplayStart, nextReplaySpeed, replaySpeed, watchReplay, type ReplayRate } from '../motion/replayClock'
 import { replayLaunch } from '../motion/replayLaunch'
@@ -12,7 +12,7 @@ import { formatRaceTime } from '../../lib/runnerHistory'
 import { isRecordedDistance } from '../../lib/sprintDistance'
 import { comparisonSeconds, duelComparison, raceCentiseconds, formatRaceClock } from '../../lib/raceTimeDisplay'
 import type { SprintGhost } from '../../lib/sprintGhost'
-import { profileLook, type Look } from '../motion/settings'
+import { matchesArt, profileLook, type Look } from '../motion/settings'
 import './timing.css'
 import './finish.css'
 
@@ -113,9 +113,17 @@ export default function SprintReplay({points,distance,ms,ghost,rivalLook,externa
   const onCourse=path?.length>1
   const drawRunner=!onCourse&&mode!=='route'&&!!points&&points.length>=2
   const [revision,reloadLook]=useState(0)
-  useEffect(()=>{
+  // Expansion always rechecks the profile, even without a storage event.
+  const outfit=useMemo(()=>drawRunner?profileLook(userId):undefined,[drawRunner,userId,expanded,revision])
+  useLayoutEffect(()=>{
     if(!drawRunner)return
-    const refresh=()=>reloadLook(n=>n+1)
+    const refresh=()=>{
+      // The canvas already restores its scene on pageshow. An identical
+      // profile must not cancel that work or replace a live WebGL program.
+      const next=profileLook(userId)
+      if(outfit?matchesArt(outfit,next,null):!next)return
+      reloadLook(n=>n+1)
+    }
     const storage=(event:StorageEvent)=>{
       if(event.key===null||event.key==='runnit:street:v1:'+JSON.stringify([userId,'runner']))refresh()
     }
@@ -127,10 +135,7 @@ export default function SprintReplay({points,distance,ms,ghost,rivalLook,externa
       window.removeEventListener('storage',storage)
       window.removeEventListener('pageshow',refresh)
     }
-  },[userId,drawRunner])
-  // Recheck the saved look on expansion. A quick tap before the model finishes
-  // loading must use the same start sequence as a tap after the first draw.
-  const outfit=useMemo(()=>drawRunner?profileLook(userId):undefined,[drawRunner,userId,expanded,revision])
+  },[userId,drawRunner,outfit])
   const model=useMemo(()=>new ReplayStart(),[userId])
   // Opening the replay's own theater must preserve its clock. A different
   // dialog (e.g. sharing the result) makes the inline controls inert.

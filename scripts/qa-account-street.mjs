@@ -850,9 +850,25 @@ async function inspectSavedTraining(page,training,seed){
   assert.equal(await canvas.getAttribute('data-live'),null)
   const held=await clock.inputValue()
   assert.ok(Number(held)>halfway&&Number(held)<ms)
-  await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})))
-  await dialog.locator('canvas.st-replay-runner[data-live="true"][data-team="Zoe"]').waitFor({timeout:15000})
-  await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
+  const resumed=[]
+  const countModel=req=>{
+    const path=new URL(req.url()).pathname
+    if(path.endsWith('-comic.bin'))resumed.push(path)
+  }
+  page.on('request',countModel)
+  try{
+    await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})))
+    await dialog.locator('canvas.st-replay-runner[data-live="true"][data-team="Zoe"]').waitFor({timeout:15000})
+    // Saving the same look again must keep the actual linked WebGL program.
+    assert.ok(await canvas.evaluate(async node=>{
+      const gl=node.getContext('webgl2')
+      const program=gl.getParameter(gl.CURRENT_PROGRAM)
+      window.dispatchEvent(new Event('runnit:outfit'))
+      await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
+      return program && node.dataset.live==='true' && gl.getParameter(gl.CURRENT_PROGRAM)===program
+    }))
+    assert.deepEqual(resumed,['/street/athletes/zoe-comic.bin'])
+  }finally{page.off('request',countModel)}
   assert.ok(await paused.isVisible())
   assert.equal(await clock.inputValue(),held)
   assert.equal(await tempo.textContent(),'0,25×')
@@ -863,8 +879,14 @@ async function inspectSavedTraining(page,training,seed){
   await dialog.locator('.st-cuts button').last().tap()
   assert.equal(Number(await dialog.getByRole('slider',{name:'Zeit im Replay'}).inputValue()),ms)
   assert.equal(await dialog.getByRole('slider',{name:'Streckenposition im Replay'}).inputValue(),'100')
+  // A real outfit change still replaces the runner without restarting the race.
+  await seed.evaluate(([k,v])=>localStorage.setItem(k,JSON.stringify(v)),[lookKey,teamLook(0,false)])
+  await dialog.locator('canvas[data-live="true"][data-team="Zak"]').waitFor({timeout:15000})
+  assert.equal(Number(await clock.inputValue()),ms)
+  assert.ok(await paused.isVisible())
   await dialog.getByRole('button',{name:'Replay schließen'}).tap()
   await dialog.waitFor({state:'hidden'})
+  await page.evaluate(([k,v])=>localStorage.setItem(k,JSON.stringify(v)),[lookKey,teamLook(1,false,2)])
   assert.equal(await page.evaluate(()=>window.gpsRequests),0)
   assert.ok(await page.evaluate(([k,raw])=>localStorage.getItem(k)===raw,[key,raw]))
 

@@ -1971,3 +1971,9 @@ Die Detailrangliste übernimmt beim Wechsel der Reiter und beim Neuladen die akt
 Beim Wiederöffnen des Profils nach einem Lesefehler hält die App die Daten verdeckt. Die Prüfung mit dem echten Supabase-SDK und einem simulierten 951-Tresor lehnt einen Lesezugriff nach dem zweiten Start ab. Der erneute Zugriff liefert dieselbe erneuerte Sitzung ohne weiteren Netzaufruf oder Änderung des gespeicherten Werts. Die Chromium-Probe verlangt zusätzlich die wiederhergestellte 60-m-Bestzeit und den getrennten Archivlauf, danach eine vollständig abgemeldete Ansicht.
 
 Lokal bestanden TypeScript, beide regulären Testkonfigurationen, der Street-Build, 2.760 Tests aus 424 Dateien, 75 iOS-Projektprüfungen, zehn API-Tests im Prozess ohne HTTP sowie 33 Sprint-, 16 Release- und elf weitere Prüfungen für das Rivalen-Upgrade. Die Browserproben für die Karte, die Wiederaufnahme des Profils und die Rangliste sowie die isolierte PostgreSQL-Gegenprobe stehen beim Speichern noch aus. Keine reale Messung und kein Apple-Upload.
+
+## V466
+
+[Creator und Wiederaufnahme](street-studio.md#v466). Die neue Probe schlug beim raschen Wechsel der Oberteile im alten Hook fehl. Nach der Korrektur bestanden alle vier Fälle. Bei einem zweiten Prüflauf mit absichtlich nicht verfügbarer Vorschau fiel der fehlende Wiederholungsversuch für eine neue Auswahl auf. Die Wiederholung ist jetzt pro Auswahl begrenzt.
+
+Lokal bestanden 2.764 Tests aus 425 Dateien, TypeScript, beide regulären Testkonfigurationen, der Street-Build, 75 iOS-Projektprüfungen und zehn API-Tests ohne HTTP. Für Chromium verlangt die reguläre 100-m-Probe beim Wiederöffnen des angehaltenen Ghost-Replays genau einen Abruf des Zoe-Modells und bei erneutem Speichern desselben Looks dasselbe WebGL-Programm. Nach einem echten Wechsel im zweiten Testfenster muss Zak an derselben Zielzeit erscheinen. Der Browsernachweis steht beim Speichern noch aus. Keine gemessene Zeitersparnis auf einem iPhone.

@@ -4,6 +4,12 @@
 
 Creator, Profil und Replay verwenden die gespeicherten Merkmale desselben RCB2-Modells. Für den aktuellen Renderer siehe [TeamStudio](../src/street/motion/studio/TeamStudio.tsx), für den Materialstand V416 und für die Entfernung der früheren Körper V420–421. Die älteren Abschnitte halten die Entstehung fest.
 
+## V466
+
+Die Vorschauleiste behält einen laufenden Grafiktransfer, solange alle sichtbaren Merkmale des jeweiligen Vorschlags gleich bleiben. Beim Wechsel der Oberteile bestimmt das zuletzt gewählte Teil, welches Bild als Nächstes geladen wird. Ein anderer Stoff oder ein anderes Modell macht den alten Auftrag ungültig. Auch ein Kategorienwechsel, eine verdeckte Leiste und der Verlust des Grafikkontexts verwerfen verspätete Ergebnisse.
+
+Das Replay prüft beim Wiederöffnen, bei Änderungen in anderen Fenstern und beim Vergrößern weiterhin die Profilwerte. Bei einem identischen Look bleibt der Verweis auf dieselben zwölf Merkmale erhalten. Die Wiederherstellung des Canvas nach einem Seitenwechsel läuft einmal. Weder Ersatzfigur noch neue Sieges- oder Niederlagenszene.
+
 ## V454 · Szenenwahl
 
 Die festen Zielmotive gelten für das Ergebnis, unabhängig von Outfit und Verfügbarkeit eines lokalen Porträts. Die Darstellung der Zeit und die Tasten bleiben vom Renderer unabhängig. Der Wunsch, den eigenen Runner in allen 3D-Ansichten wiederzuerkennen, gilt für die bisherigen 3D-Szenen. Keine neue Modellansicht dafür einfügen. Beim Wechsel in die Wiedergabe müssen wieder die geprüften Merkmale des eigenen Profils gelten. Bei 1v1 braucht die zweite Spur die freigegebenen Daten des Gegenübers.

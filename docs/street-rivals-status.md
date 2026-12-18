@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 18. Dezember 2026 · V465 · 1v1-Karte und Sitzungswechsel · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 18. Dezember 2026 · V466 · Profil-Runner, Wiederaufnahme und 1v1-Karte · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V465
+## Aktueller Prüfstand V466
+
+[V466](street-qa.md#v466) erhält begonnene Vorschaubilder im Creator und vermeidet einen zusätzlichen Aufbau der 3D-Szene bei unverändertem Profil. V465 und V466 gehen gemeinsam in die GitHub-Prüfung. Nächster Schritt ist der Abgleich der tatsächlichen Browserbilder und der isolierten PostgreSQL-Probe. Die unabhängige Wiederherstellung, die 60-m-Freigabe am bestehenden Server und die signierte iPhone-Abnahme bleiben offen. Private Vorschau weiterhin V454.
+
+## Prüfstand V465
 
 [V465](street-qa.md#v465) erhält den öffentlichen 60-m-Entwurf während einer manuellen Serverprüfung. Bei einem veralteten GPS-Punkt hat die Aktualisierung Vorrang. Die Anmeldung aus der ausführlichen Rangliste kehrt zu Wertung oder Rivalen mit der gewählten aktiven Distanz zurück. Bei unterbrochenem Lesen des Sitzungstresors bleibt der direkte Profilweg für einen erneuten Versuch erhalten.
 
