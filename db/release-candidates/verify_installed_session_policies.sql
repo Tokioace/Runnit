@@ -5,6 +5,9 @@
 DO $session_policy_contract$
 DECLARE tab text;
 BEGIN
+ IF (SELECT pg_catalog.count(*) FROM pg_catalog.pg_roles
+     WHERE rolname IN ('anon','authenticated') AND NOT rolsuper AND NOT rolbypassrls)<>2
+ THEN RAISE EXCEPTION 'Client role can bypass session policies' USING ERRCODE='RNRLS'; END IF;
  FOREACH tab IN ARRAY ARRAY['users','duels','duel_results','ghost_runs','ghost_run_sessions',
   'runner_stats_preferences','account_deletion_requests','archived_personal_duel_times','runner_ranking_regions'] LOOP
   IF NOT EXISTS(SELECT 1 FROM pg_class c WHERE c.oid=to_regclass('public.'||tab) AND c.relrowsecurity)

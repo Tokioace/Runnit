@@ -1961,3 +1961,13 @@ Rechts der private Termin bei 390 px mit simulierter Serverantwort. Der beim Öf
 Vor einer Umstellung von 951 müssen beide Datenbanken den [Eingangstest](fresh-database-rehearsal.md#v400) bestehen. Die lokale Prüfung mit simuliertem psql verweigert jetzt auch den Vergleich bei falschen Werten im ersten oder letzten Quellabruf sowie bei fehlerhafter, doppelter oder unvollständiger Antwort der Kopie. Nur die isolierte PostgreSQL-Probe entzieht einer dritten Testkopie das Ausführungsrecht der Sitzungsfunktion und erwartet einen Fehler im zehnten Feld.
 
 Lokal bestanden TypeScript, beide Webbuilds für die Browserproben, 2.750 Tests in 422 Dateien, 75 iOS-Projektprüfungen, zehn API-Tests über die lokale HTTP-Schnittstelle, 32 Sprint- und 16 weitere SQL-Paketprüfungen. Kein Test mit echten Konten, kein realer Restore, kein signiertes Paket und keine Geräteabnahme.
+
+## V465
+
+Öffentlicher 1v1-Entwurf auf der Karte. Nach dem Wechsel zu 50 oder 100 m lässt sich 60 m für die manuelle Serverprüfung erneut wählen. Die blaue Taste fragt nur die Fähigkeit des Servers ab. Nach Bestätigung wird die Veröffentlichung 420 ms lang gesperrt. Ein Kontowechsel, ein laufendes Duell, das Schließen oder ein Distanzwechsel verwerfen verspätete Antworten. Bei schlechtem oder altem GPS betont Lime die Aktualisierung, Silber die weiterhin mögliche Planung.
+
+Die Detailrangliste übernimmt beim Wechsel der Reiter und beim Neuladen die aktive Distanz aus einer neu aufgebauten Adresse. Über die Anmeldung sind nur die sechs vollständigen Ziele für Wertung und Rivalen mit 50, 60 oder 100 m erlaubt. Keine Einladung oder Koordinate gelangt in den Rückweg. Der Archivaufruf öffnet keine neue 75-m-Challenge.
+
+Beim Wiederöffnen des Profils nach einem Lesefehler hält die App die Daten verdeckt. Die Prüfung mit dem echten Supabase-SDK und einem simulierten 951-Tresor lehnt einen Lesezugriff nach dem zweiten Start ab. Der erneute Zugriff liefert dieselbe erneuerte Sitzung ohne weiteren Netzaufruf oder Änderung des gespeicherten Werts. Die Chromium-Probe verlangt zusätzlich die wiederhergestellte 60-m-Bestzeit und den getrennten Archivlauf, danach eine vollständig abgemeldete Ansicht.
+
+Lokal bestanden TypeScript, beide regulären Testkonfigurationen, der Street-Build, 2.760 Tests aus 424 Dateien, 75 iOS-Projektprüfungen, zehn API-Tests im Prozess ohne HTTP sowie 33 Sprint-, 16 Release- und elf weitere Prüfungen für das Rivalen-Upgrade. Die Browserproben für die Karte, die Wiederaufnahme des Profils und die Rangliste sowie die isolierte PostgreSQL-Gegenprobe stehen beim Speichern noch aus. Keine reale Messung und kein Apple-Upload.

@@ -33,7 +33,7 @@ test('The only primary CTA leads to the real map, and records opens the records 
  const board=read('src/screens/LeaderboardScreen.tsx');
  assert.match(s,/<Link to="\/map" className="runnit-showcase-cta"/);
  assert.match(s,/\/leaderboard\?tab=records/);
- assert.match(board,/new URLSearchParams\(location\.search\)\.get\('tab'\) === 'records'/);
+ assert.match(board,/recordSelection\(location\.search\)/);
  assert.match(s,/<BottomNav/);
  assert.match(read('src/components/ui/BottomNav.tsx'),/grid-cols-5/);
 });

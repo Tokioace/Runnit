@@ -125,7 +125,7 @@ test('Archived LEGENDS live match data and shared dock are not replaced by backg
  assert.match(screen,/history\.totals\.completedDuels/);
  assert.match(screen,/history\.totals\.wins/);
  assert.match(screen,/history\.totals\.losses/);
- assert.match(screen,/to="\/map"/);
+ assert.match(screen,/to=\{destinations\.duel\}/);
  assert.doesNotMatch(screen,/<BottomNav|runnit-legends/);
  assert.match(dock,/runnit-dock-active text-cyan-100/);
  assert.doesNotMatch(css,/\.runnit-showcase-home|\.runnit-game-home/);
@@ -215,7 +215,7 @@ test('Archived LEGENDS NEUES DUELL remains an actual map link with the angled gr
  assert.match(art,/<path d="M53 8L619 8L584 87L8 87Z"/);
  assert.match(layer,/url\('\/runnit-legends-cta-plate\.svg'\)/);
  assert.match(layer,/\.arena-rematch::after\s*\{\s*content:none/);
- assert.match(screen,/<Link className="aero-cta" to="\/map">/);
+ assert.match(screen,/<Link className="aero-cta" to=\{destinations\.duel\}>/);
 });
 test('Archived LEGENDS metallic scorecard keeps metrics live and excludes shared navigation',()=>{
  const css=read('src/styles/legendsShowcase.css');

@@ -102,25 +102,63 @@ export async function captureMapStates(page,origin,capture,factory,legacy=false,
       const selected=options.locator('[aria-pressed=true] strong')
       const reason=host.locator('#runnit-training-only[role=status]')
       const locked=host.locator('.runnit-host-setup-create[data-training-only]')
+      const retry=locked.and(host.locator('button:enabled'))
+      const sixty=options.getByRole('button',{name:'60 m · 1v1 nicht bestätigt'})
+      const create=host.getByRole('button',{name:/Challenge erstellen/i})
+      const probeURL=backend+'/rest/v1/rpc/runnit_sprint_capability'
       await reason.waitFor()
       assert.equal(await reason.textContent(),'Der Server hat 1v1 für 60 m noch nicht bestätigt.')
       assert.equal(await selected.textContent(),'60')
-      assert.ok(await options.getByRole('button',{name:'60 m · 1v1 nicht bestätigt',pressed:true}).isDisabled())
-      assert.ok(await locked.isDisabled())
+      await retry.filter({hasText:'Server prüfen'}).waitFor()
+      assert.ok(await sixty.isEnabled())
       assert.equal(await locked.getAttribute('aria-describedby'),'runnit-training-only')
-      assert.match(await locked.textContent(),/60 M · NICHT BESTÄTIGT/)
+      assert.match(await locked.textContent(),/60 m · Server prüfen/i)
       await capture('legacy-host')
-      await locked.tap({force:true})
       for(const meters of ['50','100']){
         await options.getByRole('button',{name:new RegExp('^'+meters+'\\s*m$','i')}).tap()
         assert.equal(await selected.textContent(),meters)
         assert.equal(await reason.count(),0)
         assert.equal(await locked.count(),0)
-        const create=host.getByRole('button',{name:/Challenge erstellen/i})
         assert.ok(await create.isEnabled())
         assert.equal(await create.getAttribute('aria-describedby'),null)
+        await sixty.tap()
+        await retry.waitFor()
+        assert.equal(await selected.textContent(),'60')
+        assert.equal(await create.count(),0)
       }
-      await button('Rennen-Dialog schließen').click()
+      await Promise.all([page.waitForResponse(probeURL),retry.tap()])
+      await reason.filter({hasText:'60 m sind weiterhin nicht bestätigt.'}).waitFor()
+      assert.equal(await create.count(),0)
+      await capture('legacy-retry')
+      // Neither leaving the distance nor leaving the dialog changes the URL.
+      // A late positive reply must not apply to a later draft or to the list.
+      for(const leave of ['distance','dialog']){
+        const gate=Promise.withResolvers()
+        delays.probe=gate.promise
+        let pendingProbe
+        try{
+          const [request]=await Promise.all([page.waitForRequest(probeURL),retry.tap()])
+          pendingProbe=request
+          await locked.and(host.locator('button:disabled')).waitFor()
+          if(leave==='distance'){
+            await options.getByRole('button',{name:/^50\s*m$/i}).tap()
+            await create.waitFor()
+          }else{
+            await button('Rennen-Dialog schließen').click()
+            await host.waitFor({state:'detached'})
+          }
+        }finally{
+          delete delays.probe
+          gate.resolve()
+        }
+        await pendingProbe.response()
+        if(leave==='distance'){
+          await sixty.tap()
+          await retry.waitFor()
+          assert.equal(await create.count(),0)
+          assert.deepEqual(mutations,[])
+        }
+      }
       await button('LISTE').click()
       const stale=page.getByRole('article',{name:'1v1-Duell, 60 Meter'})
       await stale.getByText('1v1 nicht bestätigt',{exact:true}).waitFor()
@@ -129,14 +167,27 @@ export async function captureMapStates(page,origin,capture,factory,legacy=false,
       await review.waitFor()
       assert.equal(await review.getAttribute('href'),'/leaderboard?distance=60')
       assert.deepEqual(mutations,[],'Legacy host setup and stale offer must not create or join a duel')
-      // Same build, account, GPS and 60 m offer. Only the server reply
-      // changes on re-entry. Both actions must now be reachable.
-      await page.goto(origin+'/map?distance=60',{waitUntil:'domcontentloaded'})
+      // Retry in the same document. Even an immediate second activation
+      // of the replacement button must not publish the challenge.
+      await button('KARTE').click()
       await status('GPS ± 4 m')
       await choose.click()
       await page.getByRole('button',{name:/Startpunkt übernehmen/}).click()
-      const create=host.getByRole('button',{name:/Challenge erstellen/i})
-      await create.waitFor()
+      // Observe the first render in-page, independent of CI round-trip time.
+      await retry.filter({hasText:'Server prüfen'}).waitFor()
+      await host.evaluate(panel=>{
+        const observer=new MutationObserver(()=>{
+          const next=panel.querySelector('.runnit-host-setup-create:not([data-training-only])')
+          if(!next || !/Challenge erstellen/i.test(next.textContent))return
+          observer.disconnect()
+          panel.dataset.qaDoubleTap=String(next.disabled)
+          next.click()
+        })
+        observer.observe(panel,{childList:true,subtree:true,attributes:true})
+      })
+      await retry.tap()
+      await create.and(host.locator('button:enabled')).waitFor()
+      assert.equal(await host.getAttribute('data-qa-double-tap'),'true','Missing double-tap protection')
       assert.equal(await selected.textContent(),'60')
       assert.ok(await options.locator('[aria-pressed=true]').isEnabled())
       assert.equal(await locked.count(),0)
@@ -460,7 +511,8 @@ async function main(){
             assert.deepEqual(req.postDataJSON(),{})
             assert.equal(req.headers()['x-client-info'],'runnit/sprint-60-v1')
             capabilities++
-            if(capabilities===2)return route.fulfill({json:'runnit/sprint-60-v1'})
+            if(delays.probe)await delays.probe
+            if(capabilities>=3)return route.fulfill({json:'runnit/sprint-60-v1'})
             return route.fulfill({status:404,json:{code:'PGRST202',message:'Missing capability'}})
           }
           if(path==='/rest/v1/rpc/get_duels_nearby'){
@@ -491,6 +543,7 @@ async function main(){
     const page=await context.newPage()
     page.setDefaultTimeout(15000)
     page.on('pageerror',err=>errors.push(err.name))
+    const fixStyles=new Map()
     const capture=async scene=>{
       const list=scene==='map-list'||scene==='map-retry'
       const sizes=[[390,844],[320,568]]
@@ -510,6 +563,28 @@ async function main(){
               [...row.children].every(link=>Math.abs(link.getBoundingClientRect().y-r.y)<2)
           }),'Both login destinations must fit alongside the records link')
         }
+        if(['map-poor','map-stale','map-ready'].includes(scene)){
+          // Check both sizes after layout. Even with weak GPS a runner
+          // can still plan a start and can reach the refresh action.
+          const styles=await page.evaluate(()=>{
+            const fill=selector=>{
+              const el=document.querySelector(selector)
+              if(!el)return null
+              const r=el.getBoundingClientRect()
+              if(r.height<44 || r.left<0 || r.right>innerWidth || r.top<0 || r.bottom>innerHeight ||
+                 !el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)))
+                throw Error(selector+' obscured at '+innerWidth)
+              return getComputedStyle(el).backgroundImage
+            }
+            return {refresh:fill('.st-gps-refresh'),plan:fill('.st-spot-pick[aria-disabled=false]')}
+          })
+          if(scene==='map-poor'){
+            assert.ok(styles.refresh && styles.refresh!=='none' && styles.plan && styles.plan!=='none')
+            assert.notEqual(styles.refresh,styles.plan)
+            fixStyles.set(width,styles)
+          }else if(scene==='map-stale')assert.deepEqual(styles,fixStyles.get(width))
+          else assert.deepEqual(styles,{refresh:null,plan:fixStyles.get(width).refresh})
+        }
         if(scene==='active-host'||scene==='active-join'){
           const action=page.getByRole('button',{name:scene==='active-host'?/Challenge erstellen/i:/Beitreten/i})
           assert.ok(await action.evaluate(el=>{
@@ -519,7 +594,13 @@ async function main(){
               el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
           }),scene+' action obscured at '+width)
         }
-        if(scene==='legacy-host'){
+        if(scene==='legacy-host'||scene==='legacy-retry'){
+          const check=page.locator('.runnit-host-setup-create[data-training-only]')
+          assert.ok(await check.evaluate(el=>{
+            const box=el.getBoundingClientRect(),icon=el.querySelector('svg')?.getBoundingClientRect()
+            return !el.disabled && box.height>=44 && el.scrollWidth<=el.clientWidth+1 && icon &&
+              Math.abs(icon.top+icon.height/2-box.top-box.height/2)<2
+          }),'Misaligned or unreachable server check at '+width)
           const controls=page.locator('.runnit-host-setup-distances button,#runnit-training-only,.runnit-host-setup-create[data-training-only]')
           assert.ok(await controls.evaluateAll(nodes=>nodes.length===5&&nodes.every(el=>{
             const r=el.getBoundingClientRect()
@@ -562,7 +643,7 @@ async function main(){
     try {
       await captureMapStates(page,origin,capture,undefined,legacy,delays)
       if(!legacy)await checkGuestDuel(page,origin,capture,session)
-      assert.equal(capabilities,legacy?2:0)
+      assert.equal(capabilities,legacy?5:0)
       assert.equal(lookups,0,'Map entry must not query IP geolocation, reverse geocoding or city rankings')
       assert.ok(nearby>0,'Missing intercepted duel discovery')
     } catch (error) {

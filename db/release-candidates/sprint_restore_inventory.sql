@@ -37,7 +37,9 @@ BEGIN
 
   -- The operator can inspect a recovery even when PostgREST cannot connect.
   -- Check effective access through PUBLIC, inherited roles or a direct grant.
-  IF NOT EXISTS (
+  -- SET ROLE must land on two roles subject to row-level security.
+  IF (SELECT pg_catalog.count(*) FROM pg_catalog.pg_roles
+     WHERE rolname IN ('anon','authenticated') AND NOT rolsuper AND NOT rolbypassrls)<>2 OR NOT EXISTS (
     SELECT FROM pg_roles WHERE rolname='authenticator'
       AND rolcanlogin AND rolconnlimit<>0 AND NOT rolsuper AND NOT rolbypassrls
       AND has_database_privilege(oid,current_database(),'CONNECT')

@@ -1,8 +1,9 @@
 import {legacySprint60} from '../lib/legacySprint60';
-import { RECORDED_DISTANCES, type RecordedDistance } from '../lib/sprintDistance.ts';
+import { recordDestinations, recordPath, recordSelection, type RecordTab as PageTab } from '../lib/recordNavigation';
+import { RECORDED_DISTANCES } from '../lib/sprintDistance.ts';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { BarChart3, Crown, RefreshCw, Swords, Trophy, Users } from 'lucide-react';
 import { boardClock, Screen } from '../street/social/RankingUI';
 import RaceCrest from '../street/ui/RaceCrest';
@@ -19,9 +20,7 @@ import { subscribeVisibleRefresh } from '../lib/visibleRefresh';
 import { rankingQuery, emptyRegionSelection, detectRankingRegion, browseRankingRegion, returnToCurrentRegion, type RankingScope } from '../lib/leaderboardRegion';
 import { createPhotonGeocoder, type RegionHit } from '../lib/rankingGeocoder';
 
-type PageTab = 'rivals' | 'ladder' | 'records';
 type Metric = 'times' | 'speed' | 'acceleration' | 'wins' | 'streak' | 'duels';
-type Distance = RecordedDistance;
 const eloEnabled = import.meta.env.VITE_BETA_ELO_ENABLED === 'true';
 const regionsEnabled = import.meta.env.VITE_BETA_REGIONS_ENABLED === 'true';
 type EloRow = { rank_position:number; user_id:string; username:string; rating:number; races_count:number; wins_count:number; upset_wins:number };
@@ -85,14 +84,10 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
  // Only the current login can select a local wardrobe. A public row or
  // display name never supplies the account used to read a portrait.
  const portraitOwner=sessionSignal?userId:undefined;
- const search=new URLSearchParams(location.search);
- const [tab,setTab]=useState<PageTab>(() => new URLSearchParams(location.search).get('tab') === 'records' ||
-   search.get('view')==='records' || search.get('distance')==='75' ? 'records' : 'rivals');
+ const navigate=useNavigate();
+ const {tab,distance}=recordSelection(location.search);
+ const destinations=recordDestinations(tab,distance);
  const [metric,setMetric]=useState<Metric>('times');
- const [distance,setDistance]=useState<Distance>(() => {
-   const query = new URLSearchParams(location.search).get('distance');
-   return RECORDED_DISTANCES.find(d=>String(d)===query) ?? 50;
- });
  const [board,setBoard]=useState<{key:string;rows:BoardRow[];error:string|null}|null>(null);
  const [consentResult,setConsentResult]=useState<{key:string;value:boolean|null}|null>(null);
  const [revision,setRevision]=useState(0);
@@ -297,7 +292,10 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
   return subscribeVisibleRefresh(refresh, window, document);
  },[userId,refresh]);
 
- const selectTab=(next:PageTab)=>{setTab(next);resetScroll();};
+ const selectTab=(next:PageTab)=>{
+  if(tab!==next)navigate(recordPath(next,distance),{replace:true});
+  resetScroll();
+ };
  const onKey=(e:KeyboardEvent<HTMLButtonElement>,i:number)=>{
   const index=e.key==='ArrowRight'?(i+1)%tabs.length:e.key==='ArrowLeft'?(i+tabs.length-1)%tabs.length:e.key==='Home'?0:e.key==='End'?tabs.length-1:-1;
   if(index<0)return;e.preventDefault();selectTab(tabs[index].id);
@@ -330,7 +328,7 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
     {tab==='rivals'?<>
      {!userId?<section className="aero-glass">
        <p>Melde dich an, um deine Rivalen und eure Duellbilanz zu sehen.</p>
-       <Link className="aero-cta" to="/login?next=%2Fleaderboard">Anmelden</Link></section>:
+       <Link className="aero-cta" to={destinations.login}>Anmelden</Link></section>:
       historyNotice??<>
        <section className="aero-glass record-showdown" aria-label={rival?'Deine meistgespielte Rivalität':'1v1-Duell'}>
         {rival?<div className="record-pair">
@@ -339,7 +337,7 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
          <div><strong>VS</strong><b>{rival.wins} : {rival.losses}</b></div>
          <div><RaceCrest name={rival.name} className="soc-badge"/><bdi>{rival.name}</bdi><span>{countLabel(rival.losses,'Sieg','Siege')}</span></div>
         </div>:<p>Im geladenen Verlauf fehlt ein 1v1 mit beiden Zielzeiten.</p>}
-        <Link className="aero-cta" to="/map"><Swords aria-hidden size={18}/>Neues Duell</Link>
+        <Link className="aero-cta" to={destinations.duel}><Swords aria-hidden size={18}/>Neues Duell</Link>
        </section>
        {history.totals.completedDuels>0?<dl className="aero-glass record-totals" aria-label="Gespeicherte Duellbilanz">
         <div><dt>Duelle</dt><dd>{history.totals.completedDuels}</dd></div>
@@ -373,13 +371,13 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
        {eloEnabled&&ownLadderRow&&<span>{ownLadderRow.value} ELO · {ownLadderRow.upset_wins} Siege gegen Stärkere</span>}
        <Link className="aero-button" to="/stats?history=1">Meine Rennen</Link>
        {consent===false&&<Link className="aero-button" to={rankingPrivacy(distance===75?60:distance)}>Freigaben prüfen</Link>}
-      </>:<Link className="aero-button" to="/login?next=%2Fleaderboard">Für deine Bilanz anmelden</Link>}
+      </>:<Link className="aero-button" to={destinations.login}>Für deine Bilanz anmelden</Link>}
      </aside>
     </>:<>
      {regionControls}
      {metric==='times'&&<div className="soc-tabs aero-glass" role="group" aria-label="Renndistanz">
        {RECORDED_DISTANCES.map(d=><button key={d} type="button" aria-pressed={distance===d}
-        onClick={()=>{setDistance(d);resetScroll();}}>{d===75?'Archiv':d+' m'}</button>)}
+        onClick={()=>{if(d!==distance)navigate(recordPath(tab,d),{replace:true});resetScroll();}}>{d===75?'Archiv':d+' m'}</button>)}
      </div>}
      {trainingOnly ? <div className="aero-glass soc-league">
        <p role="status">Die 60-m-Rangliste wartet auf die Bestätigung des Servers.</p>

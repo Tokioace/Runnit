@@ -134,7 +134,7 @@ try {
         await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))
       })
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
-      if(scene==='rankings-ladder'||scene==='rankings-rivals'){
+      if(scene==='rankings-ladder'||scene==='rankings-rivals'||scene==='rankings-return'){
         const note=page.locator('.account-records .soc-results > .soc-note')
         assert.ok(await note.evaluate(el=>{
           const panel=el.closest('.soc-results').getBoundingClientRect()
@@ -489,6 +489,7 @@ try {
   // The storage order can differ from the validated public rank order.
   standings.set(60,[...race].reverse())
   await records.getByRole('button',{name:'60 m',exact:true}).click()
+  await ready.and(records.locator('[aria-label*="60 m"]')).waitFor()
   await own.waitFor()
   assert.deepEqual(await ready.locator('.soc-row strong').allTextContents(),['8,100 s','8,104 s','8,42 s'])
   await checkFaces(ready,'zoe',2)
@@ -501,6 +502,7 @@ try {
     assert.equal(value,metric==='speed'?'3,6 km/h':metric==='acceleration'?'1,00 m/s²':'1')
   }
   await records.getByRole('tab',{name:'Wertung'}).click()
+  await ready.and(records.locator('[aria-label*="Duellsiege"]')).waitFor()
   await own.waitFor()
   assert.match(await ready.getAttribute('aria-label'),/Duellsiege/)
   await checkFaces(ready,'zoe',1)
@@ -532,6 +534,7 @@ try {
   standings.set(75,[score(1,owner,10210)])
   await records.getByRole('tab',{name:'Rekorde'}).click()
   await records.getByRole('button',{name:'Archiv'}).click()
+  await ready.and(records.locator('[aria-label*="75 m"]')).waitFor()
   await own.waitFor()
   assert.match(await ready.getAttribute('aria-label'),/75 m .Archiv./)
   await page.goto(origin+'/leaderboard?distance=75&tab=records')
@@ -543,6 +546,9 @@ try {
   assert.equal(distances.at(-1),75)
   await capture('rankings-archive')
   await checkFaces(ready,'zoe',1)
+  await records.getByRole('tab',{name:'Rivalen'}).click()
+  assert.equal(await records.getByRole('link',{name:'Neues Duell'}).getAttribute('href'),'/map')
+  await records.getByRole('tab',{name:'Rekorde'}).click()
   await records.getByRole('link',{name:'Zeitvergleich'}).click()
   await board.locator('.soc-row').first().waitFor()
   assert.equal(distances.at(-1),60)
@@ -584,9 +590,41 @@ try {
   await noComparison()
   assert.equal(distances.at(-1),60)
   await capture('rankings-guest')
+  // Only public tab and distance survive the login boundary. A guest may
+  // back out of login or resume it with a session after a browser reload.
+  await page.goto(origin+'/leaderboard?view=records&distance=75')
+  await records.getByRole('tab',{name:'Rivalen'}).click()
+  const signIn=records.getByRole('link',{name:'Anmelden',exact:true})
+  assert.equal(await signIn.getAttribute('href'),'/login?next=%2Fleaderboard')
+  await page.goto(origin+'/leaderboard?view=records&distance=50&invite=discard')
+  await records.getByRole('button',{name:'100 m',exact:true}).click()
+  await page.waitForURL(origin+'/leaderboard?view=records&distance=100')
+  await page.reload()
+  await records.getByRole('button',{name:'100 m',pressed:true}).waitFor()
+  for(const [name,id,link] of [
+    ['Wertung','ladder',records.getByRole('link',{name:'Für deine Bilanz anmelden'})],
+    ['Rivalen','rivals',signIn]
+  ]){
+    const path='/leaderboard?view=records&tab='+id+'&distance=100'
+    const loginPath='/login?next='+encodeURIComponent(path)
+    await records.getByRole('tab',{name}).click()
+    await page.waitForURL(origin+path)
+    assert.equal(await link.getAttribute('href'),loginPath)
+    await link.click()
+    await page.waitForURL(origin+loginPath)
+    await page.locator('#account-password').waitFor()
+    if(id==='ladder')await page.goBack()
+    else{
+      await login(owner,teamLook(1,false))
+      await page.reload()
+    }
+    await page.waitForURL(origin+path)
+    await records.getByRole('tab',{name,selected:true}).waitFor()
+  }
+  assert.equal(await records.getByRole('link',{name:'Neues Duell'}).getAttribute('href'),'/map?distance=100')
+  await capture('rankings-return')
   // The same two accounts also share this device at the finish. Exercise
   // a replacement while mounted and a sign-out without reloading the tab.
-  await login(owner,teamLook(1,false))
   const now=Date.now()
   await page.clock.install({time:new Date(now)})
   await page.clock.pauseAt(new Date(now+1000))

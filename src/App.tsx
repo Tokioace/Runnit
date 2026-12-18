@@ -1,3 +1,4 @@
+import { isRecordLoginTarget } from './lib/recordNavigation';
 import type { DuelRematch } from './hooks/useDuelRematch';
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -83,6 +84,7 @@ function safeLoginReturnPath(search: string): string {
   // Only restore explicitly listed destinations and public sprint choices. Never carry invite data,
   // arbitrary URLs or query parameters across an authentication boundary.
   if (next && /^\/(?:(?:map|leaderboard)\?|ghost-run\?mode=(?:solo|ghost)&)distance=(?:50|60|100)$/.test(next)) return next;
+  if (next && isRecordLoginTarget(next)) return next;
   return next && APP_PATHS.has(next) ? next : '/home';
 }
 
@@ -138,7 +140,7 @@ export default function App() {
   const [ghostReady, reportGhost] = useState<boolean>();
   const auth = useSupabaseUser();
   // Resolve in parallel with auth. Do not mount a race until the contract
-  // has been checked. Only the rankings can retry while no race is mounted.
+  // has been checked. A retry is only available before a race starts.
   const [sprintChecked, setSprintChecked] = useState(() => !legacySprint60(60));
   useEffect(() => {
     if (sprintChecked) return;
@@ -170,6 +172,8 @@ export default function App() {
   useEffect(()=>{ if (location.pathname!=='/') opening.current=false; },[location.pathname]);
   const [guestAccess, setGuestAccess] = useState(wasGuestModeChosen);
   const previousSignedInId = useRef<string | null>(null);
+  const pendingProfileRead = useRef(false);
+  const cleanProfile = location.pathname === '/profile' && !location.search && !location.hash;
   useEffect(() => mountBackgroundMusic(), []);
   const signedIn = Boolean(auth.user);
   const streetSound = signedIn || ['/intro','/coach','/runner','/profile','/settings','/home','/races','/leaderboard'].includes(location.pathname);
@@ -213,12 +217,15 @@ export default function App() {
     // Only a real signed-in -> signed-out transition returns to the welcome
     // screen. An unauthenticated first launch is not an implicit logout.
     if (previousSignedInId.current && previousSignedInId.current !== auth.user?.id) stopFans();
-    if (previousSignedInId.current && !auth.user) {
-      navigate('/', { replace: true });
-    }
+    // A failed vault read on resume leaves the profile retry available.
+    // Remember only whether a confirmed empty retry must still exit to Home.
+    const lostSession = (previousSignedInId.current && !auth.user) ||
+      (pendingProfileRead.current && cleanProfile && !auth.user);
+    pendingProfileRead.current = Boolean(lostSession && cleanProfile && auth.loadError);
+    if (lostSession && !pendingProfileRead.current) navigate('/', { replace: true });
     if (auth.user) forgetWebRegistration();
     previousSignedInId.current = auth.user?.id ?? null;
-  }, [auth.loading, auth.user?.id, navigate]);
+  }, [auth.loading, auth.user?.id, auth.loadError, cleanProfile, navigate]);
 
   // Arm only on clean guest startup. The smoke waits for the lazy route itself.
   useEffect(() => {

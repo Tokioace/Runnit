@@ -1,10 +1,18 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 18. Dezember 2026 · V464 · 60 m bei privaten 1v1-Terminen · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 18. Dezember 2026 · V465 · 1v1-Karte und Sitzungswechsel · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V464
+## Aktueller Prüfstand V465
+
+[V465](street-qa.md#v465) erhält den öffentlichen 60-m-Entwurf während einer manuellen Serverprüfung. Bei einem veralteten GPS-Punkt hat die Aktualisierung Vorrang. Die Anmeldung aus der ausführlichen Rangliste kehrt zu Wertung oder Rivalen mit der gewählten aktiven Distanz zurück. Bei unterbrochenem Lesen des Sitzungstresors bleibt der direkte Profilweg für einen erneuten Versuch erhalten.
+
+Die erweiterte [Eingangsprüfung](fresh-database-rehearsal.md#v465) auf RUNNIT-BETA bestätigte am 18.12. um 22:45 UTC alle 18 Bedingungen für den bisherigen Stand. Die Wiederherstellung auf einem unabhängigen System und das Wartungsfenster sind weiterhin offen. 60-m-Wertung, geteilte Replays, signierter Gerätewechsel und externe TestFlight-Verfügbarkeit sind damit nicht nachgewiesen. Der private Link bleibt bei V454.
+
+V464 (d731a95e) bestand alle sechs Prüfungen einschließlich [beider Chromium-Aufträge](https://github.com/Tokioace/Runnit/actions/runs/50402216555). Das [SQL-Paket](https://github.com/Tokioace/Runnit/actions/runs/50402216521) und der [iOS-Eingabebeleg für 1.1 (1235)](https://github.com/Tokioace/Runnit/actions/runs/50402216606) sind geprüft. Signierung und Upload wurden übersprungen.
+
+## Prüfstand V464
 
 [V464](street-qa.md#v464) erhält die vorgeschlagenen Zeiten beim Wechsel zurück zu 60 m. Beim erneuten Prüfen eines leeren Termins muss der Server erst 60 m bestätigen und den aktuellen Stand des Kontakts liefern. [Bildvergleich](review/v464-termin.webp) mit der präzisierten Anmeldung zur Rangliste. Die private Vorschau bleibt V454.
 

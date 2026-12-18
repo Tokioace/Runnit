@@ -25,6 +25,21 @@ def contract(sql):
 
 
 class SprintInputTest(unittest.TestCase):
+    def test_client_roles_must_obey_rls_before_and_under_lock(self):
+        roles = "WHERE rolname IN ('anon','authenticated') AND NOT rolsuper AND NOT rolbypassrls)"
+        self.assertIn(roles+'=2', query.split(' AS live_session_rls')[0])
+        inventory = (builder['SOURCE'] / 'sprint_restore_inventory.sql').read_text()
+        self.assertIn(roles+'<>2',inventory.split("USING ERRCODE='RNCON'")[0])
+        for candidate in (real, synthetic):
+            locked = candidate.split(' LOCK TABLE ')[1].split('FOR entry IN')[0]
+            self.assertIn(roles+'<>2', locked.split("USING ERRCODE='RNRLS'")[0])
+            self.assertIn("USING ERRCODE='RNRLS'", locked)
+        fixture = (builder['SOURCE'] / 'test_sprint_restore.sh').read_text()
+        block = fixture.split('for client_role in anon authenticated; do')[1].split('done')[0]
+        self.assertIn('expect_connect_refusal "$restored_db"',block)
+        self.assertIn('$report != *RNRLS',block)
+        self.assertIn('ALTER ROLE $client_role NOBYPASSRLS',block)
+
     def test_existing_operator_lock_privileges_required_before_and_under_lock(self):
         for relation in ('auth.sessions', 'public.users'):
             privilege = f"pg_catalog.has_any_column_privilege(current_user,pg_catalog.to_regclass('{relation}'),'UPDATE')"
@@ -247,7 +262,7 @@ class SprintInputTest(unittest.TestCase):
         self.assertNotRegex(sql.replace("'CREATE'", "''").replace("'UPDATE'", "''"), r'(?im)^\s*\\|\b(?:DO|CALL|SET|CREATE|ALTER|DROP|INSERT|UPDATE|DELETE|LOCK|COPY|INTO|set_config|pg_current_xact_id)\b')
         relations = set(re.findall(r'(?i)\b(?:FROM|JOIN)\s+([\w.]+)', sql))
         self.assertEqual(relations, {'expected', 'roles', 'checked', 'session_tables',
-            'pg_catalog.pg_proc', 'pg_catalog.pg_language', 'pg_catalog.pg_class',
+            'pg_catalog.pg_roles', 'pg_catalog.pg_proc', 'pg_catalog.pg_language', 'pg_catalog.pg_class',
             'pg_catalog.pg_policy', 'pg_catalog.pg_trigger', 'pg_catalog.pg_constraint',
             'pg_catalog.pg_index', 'pg_catalog.unnest', 'pg_catalog.aclexplode', 'LATERAL'})
         projection = sql.split('\nSELECT\n')[1]
@@ -286,7 +301,7 @@ class SprintInputTest(unittest.TestCase):
         # prerequisite, including the nested policy block imported from disk.
         before_ddl = real[real.index(' LOCK TABLE'):real.index('   changed:=')]
         self.assertEqual(sha256(before_ddl.encode()).hexdigest(),
-                         '73104e8cbb3ddf9387624a78e5cc502af7e2542ce4e753cfb1e114a38882be73')
+                         '26c190c17f800d2547723ca6f0717ee5c60e3c29353d280e4304e8d715fb270b')
         tables = before_ddl.split('FOREACH tab IN ARRAY ')[1].split(' LOOP')[0]
         self.assertIn('unnest(' + tables + ')', query)
         self.assertEqual(query.count("'(SELECTrunnit_session_private.has_live_session()AShas_live_session)'"), 2)

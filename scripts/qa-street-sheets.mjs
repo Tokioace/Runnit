@@ -37,6 +37,7 @@ try{
   await sheet('retry',['login/ios-sim-retry-320','login/ios-sim-retry-390'],280)
   await sheet('team-colors',['studio/team-Zak-color','studio/team-Zoe-color'],390)
   await sheet('team-extras',['studio/team-Zoe-hoops','studio/team-Zoe-plain'],300)
+  await sheet('rankings-return',['rankings/rankings-return-320','rankings/rankings-return-390'],320)
   await sheet('replay-compact',['duel/60-replay-320','duel/60-peer-replay-320'],320)
   await sheet('duel-interrupted',['duel/100-result','duel/100-peer-result'],390)
   await sheet('replay-start',['duel/60-peer-start-Zak','duel/60-start-Zoe'],320)
@@ -59,7 +60,8 @@ try{
     ['training','ready permission history-ghost finish history-explorer-cleared history/history-week-legacy-link'],
     ['calendar','calendar calendar-detail calendar-denied calendar-retry calendar-empty calendar-switched'],
     ['gps-duel','map/map-missing map/map-poor map/map-stale realtime/realtime-silent-offer realtime/finish-stale realtime/realtime-list-unavailable'],
-    ['identity','studio/profile rankings/dna-form history/history-older-form rankings/dna-consent rankings/ranking-uncertain rankings/rankings-guest']
+    ['identity','studio/profile rankings/dna-form history/history-older-form rankings/dna-consent rankings/ranking-uncertain rankings/rankings-guest'],
+    ['duel-entry','map/guest-empty map/map-poor map/map-stale map/map-ready legacy/legacy-host legacy/active-host']
   ]
   await mkdir(resolve(root,'design'),{recursive:true})
   for(const [index,[area,names]] of groups.entries()){

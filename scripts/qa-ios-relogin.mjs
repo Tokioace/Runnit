@@ -256,14 +256,15 @@ async function checkTimes(page){
   assert.match(await page.locator('.st-last a').nth(1).textContent(),/Archiv.*75 m/)
 }
 
-// Simulate a WebView whose cached document missed a sign-out. Hold only
+// Simulate a cached WebView, a transient read failure and a missed sign-out. Hold only
 // the synthetic vault read, never the network or a real Keychain item.
 async function checkCachedProfile(page,vault,key,out,account,origin){
   const member=page.locator('[data-profile=member]')
-  for(const signedOut of [false,true]){
+  for(const state of ['same','unavailable','signed-out']){
+    const signedOut=state==='signed-out'
     await member.waitFor()
     const prior=await member.elementHandle()
-    await page.evaluate(()=>{
+    await page.evaluate(failRead=>{
       // Like the regional search dialog, this element lives outside #root.
       const probe=document.createElement('div')
       probe.setAttribute('role','dialog')
@@ -278,11 +279,12 @@ async function checkCachedProfile(page,vault,key,out,account,origin){
           bridge.nativePromise=call
           window.qaVaultPending=true
           await hold
+          if(failRead)throw Error('Synthetic vault unavailable')
         }
         return call(plugin,method,options)
       }
       window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}))
-    })
+    },state==='unavailable')
     assert.equal(await page.locator('#root').evaluate(node=>getComputedStyle(node).opacity),'0')
     const portal=page.locator('#qa-region-portal')
     assert.equal(await portal.evaluate(node=>getComputedStyle(node).opacity),'0')
@@ -316,13 +318,26 @@ async function checkCachedProfile(page,vault,key,out,account,origin){
       await page.locator('.sr-board-body p').filter({hasText:'Noch keine öffentliche 1v1-Zeit.'}).waitFor()
       assert.ok(account.guestBoardRead())
       await page.screenshot({path:resolve(out,'account-after-logout.png'),animations:'disabled'})
+    }else if(state==='unavailable'){
+      const retry=page.getByRole('button',{name:'Erneut versuchen',exact:true})
+      await retry.waitFor()
+      assert.equal(page.url(),origin+'/profile')
+      assert.equal(await page.locator('[data-profile],.st-last').count(),0)
+      assert.doesNotMatch(await page.locator('#root').innerText(),/AeroPilot|12,34 s|8,12 s/)
+      assert.equal(await page.getByRole('link',{name:'Zur Anmeldung'}).getAttribute('href'),'/login?next=%2Fprofile')
+      assert.ok(account.stored(vault.get(key)))
+      await page.screenshot({path:resolve(out,'account-vault-unavailable.png'),animations:'disabled'})
+      await retry.click()
+      await checkTimes(page)
+      assert.equal(page.url(),origin+'/profile')
+      assert.ok(account.stored(vault.get(key)))
     }else{
       assert.ok(await prior.evaluate(node=>node.isConnected))
       await checkTimes(page)
     }
     await prior.dispose()
   }
-  console.log('Cached profile retained for the same login and cleared after missed sign-out')
+  console.log('Cached profile retained, recovered after a vault retry and cleared after missed sign-out')
 }
 
 async function checkPause({browser,root,out,pausedVault,key,proof,origin,serve,account,rejected}){

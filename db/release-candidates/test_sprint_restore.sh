@@ -66,6 +66,21 @@ for restriction in 'NOLOGIN' 'LOGIN CONNECTION LIMIT 0' 'CONNECTION LIMIT -1 BYP
   expect_connect_refusal "$restored_db"
 done
 "${sql[@]}" -d runnit_schema_test -c 'ALTER ROLE authenticator NOBYPASSRLS'
+# Only this isolated fixture cluster has these disposable NOLOGIN roles.
+# Check each independently, before the baseline fingerprint and upgrade.
+for client_role in anon authenticated; do
+  "${sql[@]}" -d runnit_schema_test -c "ALTER ROLE $client_role BYPASSRLS"
+  expect_connect_refusal "$restored_db"
+  flags=$("${sql[@]}" -d "$restored_db" -f sprint_slot_input_preflight.sql)
+  [[ $flags == 't|t|t|t|t|t|t|t|f|t|t|t|t|t|t|t|t|t' ]]
+  if report=$("${sql[@]}" -d "$restored_db" -v VERBOSITY=sqlstate -c BEGIN \
+     -f upgrade_sprint_slots.sql -c ROLLBACK 2>&1) || [[ $report != *RNRLS ]]; then
+    echo 'Expected client policy refusal before changing sprint rules' >&2
+    exit 1
+  fi
+  "${sql[@]}" -d runnit_schema_test -c "ALTER ROLE $client_role NOBYPASSRLS"
+done
+echo '[sprint-inventory] client RLS bypass rejected on restore, input and locked upgrade'
 original_inventory=$(inventory "$source_db")
 restored_inventory=$(inventory "$restored_db")
 [[ $original_inventory == "$restored_inventory" ]]

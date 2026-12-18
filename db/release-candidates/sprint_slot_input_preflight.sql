@@ -72,7 +72,9 @@ SELECT
  EXISTS(SELECT 1 FROM pg_catalog.pg_index i WHERE i.indrelid=pg_catalog.to_regclass('public.duels')
      AND i.indexrelid=pg_catalog.to_regclass('public.duels_one_inflight_host_uidx') AND i.indisvalid AND i.indisunique AND i.indisready
      AND pg_catalog.pg_get_indexdef(i.indexrelid)='CREATE UNIQUE INDEX duels_one_inflight_host_uidx ON public.duels USING btree (host_user_id) WHERE ((host_user_id IS NOT NULL) AND (status = ANY (ARRAY[''open''::text, ''matched''::text])))') AS inflight_host_index,
- (SELECT pg_catalog.count(*) FROM session_tables s JOIN pg_catalog.pg_class c ON c.oid=s.id
+ (SELECT pg_catalog.count(*) FROM pg_catalog.pg_roles
+     WHERE rolname IN ('anon','authenticated') AND NOT rolsuper AND NOT rolbypassrls)=2
+ AND (SELECT pg_catalog.count(*) FROM session_tables s JOIN pg_catalog.pg_class c ON c.oid=s.id
    JOIN pg_catalog.pg_policy p ON p.polrelid=s.id WHERE c.relrowsecurity
        AND p.polname='runnit_live_session' AND NOT p.polpermissive
        AND p.polcmd='*' AND p.polroles=ARRAY[r.app]

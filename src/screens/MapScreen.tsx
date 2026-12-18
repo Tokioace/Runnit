@@ -7,6 +7,7 @@ import { sessionOwner, sessionSignal } from '../street/api';
 import { streetAuthPulse } from '../street/sessionPulse';
 import '../street/ui/timing.css';
 import LiveSprint from '../street/ui/LiveSprint';
+import { useSprintCheck } from '../hooks/useSprintCheck';
 import { legacySprint60 } from '../lib/legacySprint60';
 import { createDuelReplay } from '../lib/sprintGhost';
 import { useRaceCoach } from '../street/motion/useRaceCoach';
@@ -500,6 +501,7 @@ function useStreetMapDialog(open: boolean, enabled=street) {
 
 // Host Run Dialog
 function HostRunDialog({
+  sprintDraft,
   streetLayout,
   open,
   onClose,
@@ -514,6 +516,7 @@ function HostRunDialog({
   refreshGps,
   recovery,
 }: {
+  sprintDraft?: {session:AbortSignal; ready:()=>boolean};
   streetLayout: boolean;
   open: boolean;
   onClose: () => void;
@@ -555,6 +558,10 @@ function HostRunDialog({
   }, [open, defaultDistance]);
 
   const unavailable = legacySprint60(distance);
+  const probeAllowed = !!(open && sprintDraft && !plannedPeer && !recovery && !checkSession && !checkPlan && !submitting);
+  const protectPublish = React.useCallback(() => setRetryAt(performance.now()), []);
+  const {phase, check} = useSprintCheck(probeAllowed && unavailable, sprintDraft?.session, protectPublish,
+    () => !!panel.current?.open && !submittingRef.current && !!sprintDraft?.ready());
   const submitHost = async () => {
     if (unavailable) return;
     if (submittingRef.current) return;
@@ -653,7 +660,7 @@ function HostRunDialog({
           <div className="runnit-host-setup-distances" role="group" aria-labelledby="runnit-host-distance-label">
             {SPRINT_DISTANCES.map(value => {
               const trainingOnly = legacySprint60(value);
-              return <button type="button" key={value} disabled={submitting || trainingOnly}
+              return <button type="button" key={value} disabled={submitting || (trainingOnly && !probeAllowed)}
                 aria-pressed={distance === value}
                 data-training-only={trainingOnly || undefined}
                 aria-label={trainingOnly ? '60 m · 1v1 nicht bestätigt' : undefined}
@@ -666,7 +673,10 @@ function HostRunDialog({
           </div>
           </>}
           {unavailable && <p role="status" id="runnit-training-only" className="runnit-host-setup-note">
-            Der Server hat 1v1 für 60 m noch nicht bestätigt.
+            {probeAllowed && phase==='checking' ? '60 m werden geprüft …' :
+              probeAllowed && phase==='offline' ? 'Offline · Verbinde dich und prüfe erneut.' :
+              probeAllowed && phase==='unconfirmed' ? '60 m sind weiterhin nicht bestätigt.' :
+              'Der Server hat 1v1 für 60 m noch nicht bestätigt.'}
           </p>}
           {!checkPlan && !unavailable && <p className="runnit-host-setup-note">{plannedPeer
             ? 'Nur ihr beide seht den Startpunkt. Max. 60 Min.':streetLayout
@@ -684,6 +694,9 @@ function HostRunDialog({
             setHostError(null);
             recovery.retry?.();
           }}>{recovery.label}</button> :
+        unavailable && probeAllowed ? <button type="button" key="check60" className="runnit-host-setup-create"
+          data-training-only aria-describedby="runnit-training-only" disabled={phase==='checking' || retryAt!==null}
+          onClick={check}><RefreshCw size={17} aria-hidden/>60 m · Server prüfen</button> :
         <button type="button" className="runnit-host-setup-create" onClick={() => { void submitHost(); }}
           data-training-only={unavailable || undefined}
           aria-describedby={unavailable ? 'runnit-training-only' : undefined}
@@ -2808,6 +2821,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
     source: player.source,
   })), [players]);
 
+  const pending60 = legacySprint60(60);
   const arcadeRuns: ArcadeMapEntry[] = useMemo(() => shownRuns.map((run) => ({
     reserved: Boolean(run.reservedPost),
     id: run.id,
@@ -2817,9 +2831,9 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
     isOwn: Boolean(authUser && (run.hostUserId === authUser.id || hostedOpenDuels.some(own => own.id === run.id))),
     isDemo: run.id.startsWith('demo-run-'),
     joinBlocked: hasOpenOffer,
-    trainingOnly: !run.id.startsWith('demo-run-') && legacySprint60(run.targetDistanceM ?? run.distanceMeters),
+    trainingOnly: pending60 && !run.id.startsWith('demo-run-') && (run.targetDistanceM ?? run.distanceMeters) === 60,
     expiresAt: run.expiresAt,
-  })), [hasOpenOffer, shownRuns, userCoords?.lat, userCoords?.lng, authUser?.id, hostedOpenDuels]);
+  })), [pending60, hasOpenOffer, shownRuns, userCoords?.lat, userCoords?.lng, authUser?.id, hostedOpenDuels]);
   const arcadeMapRuns = useMemo(() => shownRuns.map((run, index) => ({
     ...arcadeRuns[index],
     location: run.location,
@@ -3333,6 +3347,13 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
       )}
 
       <HostRunDialog
+        sprintDraft={!street && pending60 && hostOpen && hostLocation && authUser?.sessionSignal &&
+          !plan && !invited && !sessionChecking && !sessionProblem && !hostedDuelsLoadError &&
+          previewHostChecked === authUser.id && previewMatchClear === authUser.id &&
+          !hasOpenOffer && !recoveredFinishId && !matchedDuel && !matchOverlay && race.status==='idle'
+          ? {session:authUser.sessionSignal, ready:()=>finishAccountRef.current === authUser.id &&
+              !hostingRunPendingRef.current && !hasConfirmedOrJoiningDuel()}
+          : undefined}
         streetLayout={streetRace}
         open={hostOpen && Boolean(authUser)}
         onClose={() => { setHostOpen(false); setHostLocation(null); }}

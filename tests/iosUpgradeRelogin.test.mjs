@@ -58,8 +58,13 @@ test('951 re-login fixture enforces a fresh session and separates 60 m from arch
     const calls=[]
     t.mock.method(Date,'now',()=>paused.clock.getTime())
     if(rejected)t.mock.method(console,'error',()=>{}) // The SDK reports the simulated 400.
+    let failNextRead=false
     const storage=createNativeAuthStorage({nativePromise:async(plugin,method,{key:k,value})=>{
       assert.equal(plugin,'RunnitSessionVault')
+      if(method==='readSession' && k===key && failNextRead){
+        failNextRead=false
+        throw Error('Simulated Keychain unavailable on resume')
+      }
       if(method==='readSession')return {value:vault.get(k)??null}
       if(method==='writeSession' && k===key && paused.stored(value))vault.set(k,value)
       else if(method==='removeSession' && paused.canRemove())vault.delete(k)
@@ -91,6 +96,19 @@ test('951 re-login fixture enforces a fresh session and separates 60 m from arch
           assert.ok(paused.stored(vault.get(key)) && paused.stored(JSON.stringify(session)))
           assert.ok(session.access_token!==prior.access_token && session.refresh_token!==prior.refresh_token)
           assert.ok(claims(session.access_token).session_id===claims(prior.access_token).session_id)
+          if(start===1)await t.test('one failed vault read leaves the same refreshed login usable',async()=>{
+            const saved=vault.get(key)
+            const before=calls.length
+            failNextRead=true
+            await assert.rejects(sdk.auth.getSession(),/Native session storage unavailable/)
+            assert.equal(failNextRead,false)
+            assert.ok(vault.get(key)===saved)
+            const retry=await sdk.auth.getSession()
+            assert.equal(retry.error,null)
+            assert.ok(paused.stored(JSON.stringify(retry.data.session)))
+            assert.ok(vault.get(key)===saved)
+            assert.equal(calls.length,before)
+          })
           const result=await sdk.from('ghost_run_sessions').select(q.get('select')).eq('user_id',id)
             .order('created_at',{ascending:false}).order('id',{ascending:false}).limit(150)
           assert.deepEqual(result.data?.map(row=>row.elapsed_ms),[8120,12340])
