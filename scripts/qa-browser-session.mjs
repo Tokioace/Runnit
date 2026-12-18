@@ -148,8 +148,22 @@ async function checkMismatchedOwner(page) {
     await restore.waitFor()
   }
   await page.getByText('Jetzt registrieren',{exact:true}).click()
-  await page.waitForURL(url=>url.pathname==='/register')
+  await page.waitForURL(origin+'/register?next=%2Fprofile')
+  // The router can update history before React swaps the password form.
+  // Check the actual signup screen, then exercise the reverse transition.
+  const signup=page.getByRole('region',{name:'Konto registrieren',exact:true})
+  await signup.locator('#account-nickname').waitFor()
+  await signup.getByRole('button',{name:'Konto erstellen',exact:true}).waitFor()
+  assert.equal(await signup.locator('#account-password').getAttribute('autocomplete'),'new-password')
   assert.equal(await restore.count(),0)
+  await checkHidden()
+  if(output)await page.screenshot({path:join(output,'mismatch-register.png'),animations:'disabled'})
+  await signup.getByRole('link',{name:'Jetzt anmelden',exact:true}).click()
+  await page.waitForURL(origin+'/login?next=%2Fprofile')
+  await login()
+  assert.equal(await page.locator('#account-nickname').count(),0)
+  assert.equal(await page.locator('#account-password').getAttribute('autocomplete'),'current-password')
+  console.log('Browser session: registration round trip preserved the profile destination')
   await page.goto(origin)
   const retry=page.getByRole('button',{name:'Erneut versuchen',exact:true})
   const signIn=page.getByRole('link',{name:'Zur Anmeldung',exact:true})

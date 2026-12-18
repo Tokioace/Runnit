@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 18. Dezember 2026 · V462 · Aus der Rangliste mit der gewählten Distanz zum Duell · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 18. Dezember 2026 · V463 · Anmeldung und Registrierung im Browsertest · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V462
+## Aktueller Prüfstand V463
+
+[V463](street-qa.md#v463) korrigiert die Prüfung des Formularwechsels im Browser. Der App-Code bleibt auf V462. Der private Vercel-Link bleibt auf V454.
+
+V462 (`f6ee7b53`) bestand fünf GitHub-Prüfungen. Im [Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/50394327318) bestand die City-Prüfung wieder. Nach dem erfolgreichen Test der 951-Kontoübernahme scheiterte die getrennte Sitzungsprobe beim Wechsel zur Registrierung. Das [SQL-Paket](https://github.com/Tokioace/Runnit/actions/runs/50394327162) stimmt mit dem Quellstand überein. Für [1.1 (1233)](https://github.com/Tokioace/Runnit/actions/runs/50394327215) ist der Eingabebeleg geprüft. Simulator, Signierung und Upload wurden übersprungen.
+
+## Prüfstand V462
 
 [V462](street-qa.md#v462) erhält die Distanz beim Einstieg aus der Rangliste über die Anmeldung. Der lokale Browserlauf verwendet ein fiktives Konto, eine simulierte Stadt und ein Testsystem mit 60-m-Unterstützung. Auf dem bestehenden RUNNIT-BETA fehlen weiterhin die bestätigte Umstellung und der Test mit echten Geräten. Die persönliche Vorschau bleibt V454.
 
