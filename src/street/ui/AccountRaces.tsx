@@ -4,7 +4,7 @@ import { primeStadium } from './Celebration';
 import { sprintSelection, rememberSprint, sprintMenuDistance } from './sprintSelection';
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { X, ArrowLeft, ChevronRight, ChevronsRight, Crosshair, Ghost, Map as MapIcon, Play, ShieldCheck, MapPin, Route, Trash2, UserRound, UsersRound, Zap } from 'lucide-react';
+import { X, RefreshCw, ArrowLeft, ChevronRight, ChevronsRight, Crosshair, Ghost, Map as MapIcon, Play, ShieldCheck, MapPin, Route, Trash2, UserRound, UsersRound, Zap } from 'lucide-react';
 import { SprintNumber, Wordmark } from './Home';
 import { useLocalGhost } from '../../hooks/useLocalGhost'
 import { removeAccountGhost, sameSprintGhost, type SprintGhost, type SprintOpponent } from '../../lib/sprintGhost'
@@ -12,6 +12,7 @@ import { formatRaceTime } from '../../lib/runnerHistory'
 import { streetAuthPulse } from '../sessionPulse';
 import SprintPicker from './SprintPicker';
 import { type SprintDistance as Distance } from '../../lib/sprintDistance';
+import { useSprintCheck } from '../../hooks/useSprintCheck';
 import { legacySprint60 } from '../../lib/legacySprint60';
 import { focusAfterSessionCheck } from '../../lib/authPageCache';
 import { raceSessionKey } from '../../lib/authSessionLifetime';
@@ -395,8 +396,15 @@ export function SprintMenu({userId,sessionSignal,preview,reportGhost}:SprintMenu
   const localTime = run?.timeMs;
   const firstSolo = !cityMode && !!userId && mode.id==='ghost' && !localTime;
   const live = mode.id==='live';
-  const localOnly = !preview && legacySprint60(distance);
-  const localHint = live ? 'Der Server hat das 60-m-Duell noch nicht bestätigt.' :
+  const [activated,activate] = useState(false);
+  const localOnly = !preview && !activated && legacySprint60(distance);
+  const {phase,check} = useSprintCheck(localOnly && live, sessionSignal, activate);
+  const checking = phase === 'checking';
+  const duelHint = checking ? 'Prüfe 60 m für dein Duell …' :
+    phase === 'offline' ? 'Offline. Wir prüfen 60 m bei Verbindung erneut.' :
+    phase === 'unconfirmed' ? 'Noch keine Freigabe für 60 m. Solo und Ghost bleiben verfügbar.' :
+    'Der Server hat das 60-m-Duell noch nicht bestätigt.';
+  const localHint = live ? duelHint :
     firstSolo ? '60 m ohne Kontoeintrag. Wähle beim Solo, ob du den schnellsten Ghost auf diesem Gerät behältst.' :
     '60 m ohne Kontoeintrag. Der schnellste Ghost bleibt nur auf Wunsch auf diesem Gerät.';
   const choice = {userId,mode,distance};
@@ -406,9 +414,10 @@ export function SprintMenu({userId,sessionSignal,preview,reportGhost}:SprintMenu
   const hint = description?.hint ?? (firstSolo ? 'Speichere zuerst einen Solo-Lauf als Ghost.' :
     !live && localTime ? <><Ghost size={17} aria-hidden/>Ghost auf diesem Gerät <b>{formatRaceTime(localTime)}</b></> : mode.hint);
   const start = localOnly && live ?
-    <Link className="aero-cta" to="/leaderboard?distance=60" aria-describedby="sr-local-sprint">
-      Serverstatus prüfen <ChevronsRight size={18} aria-hidden/>
-    </Link> : <Link className={userId||live?'aero-cta':'sr-demo-link'} to={userId ? href : '/login?next='+encodeURIComponent(href)}
+    <button type="button" className="aero-cta" aria-describedby="sr-local-sprint"
+      aria-busy={checking} disabled={checking || phase === 'offline'} onClick={check}>
+      <RefreshCw size={18} aria-hidden/> {checking ? 'Wird geprüft …' : phase === 'offline' ? 'Warte auf Netz' : 'Serverstatus prüfen'}
+    </button> : <Link className={userId||live?'aero-cta':'sr-demo-link'} to={userId ? href : '/login?next='+encodeURIComponent(href)}
     aria-describedby={localOnly?'sr-local-sprint':undefined}>
     <Play size={18} fill="currentColor" aria-hidden /> {userId ? label : 'Zum Rennen anmelden'} <ChevronsRight aria-hidden />
   </Link>;

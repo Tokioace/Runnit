@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { withRequestDeadline } from './requestDeadline.ts';
 
 // The mixed server can upgrade without changing its URL. Resolve the
-// contract before mounting routes, then allow a scoped retry in rankings or planning. Never switch the rules mid-race,
+// contract before mounting routes, then allow a scoped pre-race retry. Never switch the rules mid-race,
 // infer compatibility from an empty leaderboard or persist a positive result.
 declare const __RUNNIT_LEGACY_951__: boolean;
 let supported = false;
@@ -30,7 +30,7 @@ export function resolveSprintContract(client:SprintClient):Promise<void> {
   return admission ??= confirmed(client).then(ok=>{if(ok)supported=true;});
 }
 
-// Only the current rankings or planning screen can retry, before any race.
+// Only the current pre-race screen can retry.
 // A late reply must never change an active race.
 export async function recheckSprintContract(client:SprintClient, signal:AbortSignal, current:()=>boolean) {
   if (signal.aborted || !current() || !legacySprint60(60)) return false;

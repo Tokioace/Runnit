@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 18. Dezember 2026 · V460 · Rückkehr ins Profil bei unterbrochener Anmeldung · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 18. Dezember 2026 · V461 · 60-m-Duell direkt im Rennmenü prüfen · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V460
+## Aktueller Prüfstand V461
+
+[V461](street-qa.md#v461) prüft die 60-m-Freigabe im 1v1-Menü ohne Umweg über die Rangliste. Der Wechsel zur Duellkarte bleibt eine bewusste Auswahl. Die lesende Katalogprüfung von RUNNIT-BETA am 18. Dezember um 20:56 UTC zeigte weiterhin keine Funktionen `runnit_sprint_capability()` und `duel_replay`. Die Probe mit simulierter Bestätigung ist kein Nachweis für den echten Dienst. Die persönliche Vorschau bleibt V454.
+
+Für V460 (`a9af4f0c`) bestanden alle sechs GitHub-Prüfungen einschließlich [Chromium und 951](https://github.com/Tokioace/Runnit/actions/runs/50385949480). Das [SQL-Paket](https://github.com/Tokioace/Runnit/actions/runs/50385949173) stimmt mit dem Quellstand überein. Der Eingabebeleg für [1.1 (1231)](https://github.com/Tokioace/Runnit/actions/runs/50385949085) ist geprüft. Simulator, Signierung und Upload wurden übersprungen.
+
+## Prüfstand V460
 
 [V460](street-qa.md#v460) hält bei einer gestörten Sitzung die Rückkehr zum Profil offen. Auch vom Anmeldeformular aus kann die App die gespeicherte Sitzung erneut lesen. Die lokale Browserprobe umfasst Fehlversuch, Korrektur des Testeintrags und Rückkehr im selben Dokument. Die persönliche Vorschau bleibt V454.
 

@@ -125,7 +125,7 @@ async function inspectMenu(page,mode){
   console.log('Legacy training menu',mode)
   await page.goto(menu(mode))
   const picker=page.getByRole('group',{name:'Sprintdistanz',exact:true})
-  const action=page.locator('.sr-race-setup > a.aero-cta')
+  const action=page.locator('.sr-race-setup > .aero-cta')
   const hint=page.locator('#sr-local-sprint')
   await page.locator('.sr-race-hero[data-mode='+mode+']').waitFor()
   for(const size of sizes){
@@ -135,7 +135,7 @@ async function inspectMenu(page,mode){
     assert.equal(await page.locator('.sr-races a[href="/map?distance=60"]').count(),0)
     if(mode==='live'){
       assert.equal(await hint.textContent(),'Der Server hat das 60-m-Duell noch nicht bestätigt.')
-      assert.equal(await action.getAttribute('href'),'/leaderboard?distance=60')
+      assert.equal(await action.getAttribute('type'),'button')
       assert.equal(await action.getAttribute('aria-describedby'),'sr-local-sprint')
       assert.match(await action.textContent(),/Serverstatus prüfen/i)
     }else{
@@ -155,6 +155,65 @@ async function inspectMenu(page,mode){
     assert.equal(await action.count(),1)
   }
   assert.equal(await page.evaluate(()=>window.gpsRequests),0)
+  if(mode==='live')await inspectDuelRetry(page,picker,action,hint)
+}
+
+async function inspectDuelRetry(page,picker,action,hint){
+  const before=checks
+  const endpoint=backend+'/rest/v1/rpc/runnit_sprint_capability'
+  const routes=page.locator('.sr-races a[href="/map?distance=60"]')
+  const documentBefore=await page.evaluateHandle(()=>document)
+  const failed=hint.filter({hasText:'Noch keine Freigabe'})
+  try{
+    await action.tap()
+    await failed.waitFor()
+    assert.equal(checks,before+1)
+    assert.equal(await routes.count(),0)
+    for(const size of [...sizes,{width:440,height:956}]){
+      await page.setViewportSize(size)
+      await capture(page,'menu-unconfirmed')
+      assert.ok(await action.evaluate(reachable),'60 m retry must fit at '+size.width)
+    }
+    // A positive response for a selection we left must not change this document.
+    upgraded=true
+    for(const leave of [true,false]){
+      const hold=Promise.withResolvers()
+      heldCapability=hold.promise
+      try{
+        await Promise.all([page.waitForRequest(endpoint),action.tap()])
+        await page.locator('.sr-race-setup button[aria-busy=true]').waitFor()
+        assert.ok(await action.isDisabled())
+        assert.equal(await routes.count(),0)
+        if(leave)await selectDistance(picker,50)
+        else await capture(page,'menu-checking')
+      }finally{
+        heldCapability=undefined
+        hold.resolve()
+      }
+      if(leave){
+        await selectDistance(picker,60)
+        await hint.waitFor()
+        assert.equal(await routes.count(),0)
+        assert.equal(checks,before+2)
+      }
+    }
+    await page.getByRole('link',{name:'Zur Duellkarte',exact:true}).waitFor()
+    assert.equal(await action.getAttribute('href'),'/map?distance=60')
+    assert.equal(await hint.count(),0)
+    assert.equal(checks,before+3)
+    assert.equal(boards,0)
+    assert.equal(await page.evaluate(()=>window.gpsRequests),0)
+    assert.ok(await documentBefore.evaluate(previous=>previous===document))
+    assert.equal(page.url(),menu('live'))
+    for(const size of sizes){
+      await page.setViewportSize(size)
+      await capture(page,'menu-confirmed')
+      assert.ok(await action.evaluate(reachable),'60 m map link must fit at '+size.width)
+    }
+  }finally{
+    await documentBefore.dispose()
+    upgraded=false
+  }
 }
 
 async function inspectTrainingBoard(page,withGhost){

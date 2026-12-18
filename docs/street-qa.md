@@ -1929,3 +1929,11 @@ Die reguläre App gleicht die lokale Konto-ID mit dem JWT-Feld `sub` ab und prü
 Der Chromium-Test mit lokalem SDK-Speicher prüfte die neue Taste „Sitzung erneut prüfen“ bei 320, 390 und 440 px Breite. Die Taste verschwand bei Eingabe in eines der beiden Felder sowie auf der Registrierungsseite. Beim Fehlversuch blieb die Zieladresse erhalten. Nachdem das Prüfskript den ursprünglichen Sitzungseintrag wiederhergestellt hatte, führte der nächste Versuch im selben Dokument zum angemeldeten Profil. Die abschließende Browserprobe prüfte den Profilnamen „AeroPilot“ und schloss „OtherPilot“ aus. Beim erneuten Start mit widersprüchlichem Eintrag erfasste sie keine REST-Anfrage. Eine weitere Passwortanmeldung war dafür nicht nötig. Nach bestätigter Abmeldung und Neustart erschien wie vorgesehen das Gastprofil.
 
 Regulärer und isolierter Webbuild, beide Typprüfungen, 2.749 lokale Tests in 422 Dateien, 75 iOS-Projektprüfungen und 10 paketierte API-Tests bestanden. Auch die separate 503-Probe mit simulierter iOS-Speicherung bestand. Die Tests verwenden synthetische Konten. Reale Geräte, Anmeldung auf Vercel und Verfügbarkeit auf TestFlight sind damit nicht geprüft.
+
+## V461
+
+[1v1 über 60 m im regulären Rennmenü](review/v461-duell.webp). Von links nach rechts zeigt die Chromium-Reihe den bisherigen Umweg zur Rangliste aus V458, die direkte Prüfung in V461, die fehlende Bestätigung bei 320 px, die laufende Prüfung bei 440 px und den Kartenzugang nach simulierter Bestätigung bei 390 px.
+
+Bei ausbleibender Freigabe blieb die Taste bei 320, 390 und 440 px erreichbar. Die Probe hielt eine positive Antwort zurück und wechselte die Auswahl auf 50 m. Zurück bei 60 m blieb die Karte gesperrt. Erst eine neue bestätigte Abfrage zeigte den Link zur Karte mit 60 m. URL und Dokument blieben erhalten. Keine Ranglistenabfrage, GPS-Anfrage oder Rennspeicherung durch diese Aktion. Auch der lokale Ghost nach Neustart sowie die Kalenderprobe für Anfragen und vereinbarte Termine bestanden. Die Abnahme auf RUNNIT-BETA bleibt offen.
+
+Regulärer Webbuild, Variante für den bisherigen 951-Server und isolierte Street-Vorschau, beide Typprüfungen, 2.749 lokale Tests in 422 Dateien, 75 iOS-Projektprüfungen und 10 paketierte API-Tests bestanden. Keine Änderungen am Datenbankbestand oder an TestFlight.
