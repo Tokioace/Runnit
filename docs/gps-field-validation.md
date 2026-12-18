@@ -241,3 +241,9 @@ Beim Browser-Feldtest kann dieselbe Aufnahme nach Korrektur der externen Zeit wi
 Bei einem Treffer bleiben alle betroffenen Versuche im Nenner. Die Auswertung weist sie unter `identicalReports` aus und lässt ihre Zeiten aus dem Fehlervergleich heraus. Vorhandene Referenzzeiten werden unter `referencesWithoutReport` gezählt. Gleiche Endzeiten mit unterschiedlichen Messwerten sind weiterhin auswertbar. Der Vergleich erkennt keine Kopien mit geänderten Gerätefeldern. Bei der realen Abnahme jeden Lauf eigenständig protokollieren und dem vorab festgelegten Platz zuordnen.
 
 Der synthetische Test mit je zehn Kopien für 50, 60 und 100 m ergibt 30 Versuche und null belastbare Zeitvergleiche. Er ersetzt keine der notwendigen Messungen. Die App, die Live-Wertung und die Dateien der Teilnehmenden bleiben unverändert.
+
+## V429
+
+Eine kopierte synthetische 60-m-Diagnose mit geändertem Zielintervall von nur 1 ms erschien als zweiter Lauf und ergab einen scheinbar fehlerfreien Gleichstand. Die Offline-Auswertung prüft nun vor dem Vergleich beider Bahnen die Grenzen des gemeinsamen GPS-Verfahrens. Für Browser, Ghost und 1v1 gilt bei interpoliertem Ziel ein Abstand zwischen den akzeptierten Messpunkten von 200 bis 3.000 ms einschließlich. Die gemessene GPS-Spitzengeschwindigkeit darf höchstens 12 m/s betragen. Ein Ziel nach einer Lücke bleibt gesondert ausgewiesen und hat kein Interpolationsintervall.
+
+Die Grenzen betreffen die Messberichte. Unabhängige Referenzen behalten ihre eigene Auflösung. Bei einem ungültigen Export das Original lokal unverändert lassen und den Versuch mit `failed-invalid-export` und `report: null` erfassen. Die Prüfung kann weder die Echtheit eines plausiblen Berichts noch zwei unabhängige Geräte belegen. Zeitnahme, gespeicherte Rennen und Wertung bleiben unverändert.

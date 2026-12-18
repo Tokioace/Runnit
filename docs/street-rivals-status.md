@@ -1,10 +1,18 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 18. Dezember 2026 · V428 · Schutz der bestehenden Duelle und Konten · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 18. Dezember 2026 · V429 · Gemeinsame Grenzen für die GPS-Auswertung · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V428
+## Aktueller Prüfstand V429
+
+Die [Offline-Auswertung](gps-field-validation.md#v429) weist unmögliche GPS-Zielintervalle und Spitzengeschwindigkeiten vor dem Vergleich zurück. Ein verändertes Duplikat mit einem Zielintervall von 1 ms darf in keiner Reihenfolge als fehlerfreier Gleichstand zählen. Die signierten Geräteprüfungen und unabhängigen Referenzsprints bleiben offen.
+
+Die [isolierte Wiederherstellung auf V428](https://github.com/Tokioace/Runnit/actions/runs/50229383327/job/154915525579) bestätigte die synthetischen 951-Daten. Der Vergleich erkannte Änderungen an Berechtigungen, Funktionen, Trigger, Index und Sequenz. Die Umstellung lehnte alle drei unvollständigen Duellsperren vor der Änderung ab. Der reale Datenbestand wurde weder gesichert noch verändert.
+
+Lokal bestanden 2.700 Tests in 419 Dateien, darunter 55 Tests der Feldauswertung. Zusätzlich bestanden 71 iOS-Projektprüfungen, 54 Python-Tests, zehn paketierte API-Tests, TypeScript und beide Builds.
+
+## Prüfstand V428
 
 Am 18. Dezember erfüllte RUNNIT-BETA bei der rein lesenden Katalogprüfung alle 18 verschärften [Eingangskriterien](fresh-database-rehearsal.md#v428) des bisherigen 951-Standes. Es wurden keine Nutzerdaten abgefragt und keine Änderungen am Dienst ausgeführt. Der nächste Nachweis ist eine geprüfte Wiederherstellung des echten Bestands auf einem getrennten System unter Schreibpause. Die Freischaltung für 60 m und das gemeinsame Replay auf dem Dienst bleiben offen.
 

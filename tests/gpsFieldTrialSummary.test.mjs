@@ -301,6 +301,45 @@ function duelReport(distance,duration=10) {
   maxSpeedMps:8,finished:true,observationMs:duration*1000+1000,crossingIntervalMs:1000,gpsObservationGapCount:0,
   gpsLongestObservationGapMs:null,finishTimingMethod:'interpolated',recoveryEpisodes:0};
 }
+for(const mode of ['browser','ghost','duel']){
+ test(mode+' only accepts GPS crossing brackets and speeds in the live evaluator range',()=>{
+  const rows=createFieldTrialPlan(mode);
+  const report=mode==='browser'?finished(60):mode==='ghost'?ghostReport(60):duelReport(60);
+  attach(rows[10],report);
+  const timing=mode==='ghost'?report.diagnostics:report;
+  const speed=mode==='ghost'?'max_speed_mps':'maxSpeedMps';
+  report[speed]=12;
+  for(const ms of [200,200.125,3000]){
+   timing.crossingIntervalMs=ms;
+   assert.equal(summarizeFieldTrials(rows,mode).distances[1].finished,1);
+  }
+  for(const ms of [1,199.999,3000.001,'200']){
+   timing.crossingIntervalMs=ms;
+   assert.throws(()=>summarizeFieldTrials(rows,mode),/Inconsistent finish timing/);
+  }
+  timing.crossingIntervalMs=1000;
+  report[speed]=12.0001;
+  assert.throws(()=>summarizeFieldTrials(rows,mode),/Invalid measurement aggregates/);
+ });
+}
+
+test('a copied 60 m recording with an impossible crossing interval cannot count as a measured tie',()=>{
+ const start=1700000000000;
+ let duel=createDuelGpsMeasurement(60,start,syntheticPoint(0,start));
+ for(let i=1;i<=11;i++){
+  const stamp=start+i*1000;
+  duel=advanceDuelGpsMeasurement(duel,syntheticPoint(i*6.1,stamp),stamp);
+ }
+ const a=createFieldTrialPlan('duel');
+ attach(a[10],duelReferenceReport(duel));
+ a[10].referenceSeconds=10;
+ const b=structuredClone(a);
+ assert.equal(compareDuelTrials(a,b).distances[1].identicalReports,1);
+ b[10].report.crossingIntervalMs=1;
+ assert.throws(()=>compareDuelTrials(a,b),/Inconsistent finish timing/);
+ assert.throws(()=>compareDuelTrials(b,a),/Inconsistent finish timing/);
+});
+
 test('duel reference mode keeps explicit recovery separate from silent GPS gaps and shares all attempt accounting',()=>{
  const trials=ghostPlan();
  attach(trials[0],duelReport(50,9));trials[0].referenceSeconds=10;

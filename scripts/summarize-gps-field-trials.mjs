@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { MAX_MOTION_GAP_MS, MAX_RACE_MOTION_SAMPLES } from '../src/lib/motionGap.ts';
+import { MAX_GPS_OBSERVATION_INTERVAL_MS, MAX_SPEED_MPS, MIN_SAMPLE_INTERVAL_MS } from '../src/lib/sprintGps.ts';
 import { hasIncompleteDuelMotionEvidence } from '../src/lib/duelMotionEvidence.ts';
 import { isLocalRhythmDiagnostic } from '../src/lib/rhythmRaceDiagnostic.ts';
 
@@ -24,11 +25,11 @@ const requireThat = (ok, message) => { if (!ok) throw new Error(message); };
 // Common timing/quality contract for the actual source schemas.
 function validateMeasurement(report, distance, explicitRecovery = false) {
   requireThat(typeof report.finished === 'boolean' &&
-    nonnegative(report.observedDistanceMeters) && nonnegative(report.maxSpeedMps) &&
+    nonnegative(report.observedDistanceMeters) && nonnegative(report.maxSpeedMps) && report.maxSpeedMps <= MAX_SPEED_MPS &&
     [report.acceptedSamples,report.rejectedSamples,report.gpsObservationGapCount].every(count) &&
     (report.observationMs === null || nonnegative(report.observationMs)), 'Invalid measurement aggregates');
   requireThat(report.gpsObservationGapCount === 0 ? report.gpsLongestObservationGapMs === null :
-    positive(report.gpsLongestObservationGapMs) && report.gpsLongestObservationGapMs > 3000, 'Inconsistent GPS gaps');
+    positive(report.gpsLongestObservationGapMs) && report.gpsLongestObservationGapMs > MAX_GPS_OBSERVATION_INTERVAL_MS, 'Inconsistent GPS gaps');
   const gap = report.gpsObservationGapCount > 0;
   if (!report.finished) {
     requireThat(report.durationSeconds === null && report.finishTimingMethod === null && report.crossingIntervalMs === null, 'Inconsistent unfinished report');
@@ -39,7 +40,11 @@ function validateMeasurement(report, distance, explicitRecovery = false) {
   // Ghost and duel publish millisecond-rounded durations. Compare at that
   // precision, without inventing a missing confirmation observation.
   requireThat(nonnegative(report.observationMs) && Math.round(report.observationMs) >= Math.round(report.durationSeconds*1000), 'Finish exceeds observed GPS time');
-  requireThat(report.finishTimingMethod === 'interpolated' ? positive(report.crossingIntervalMs) && report.crossingIntervalMs <= 3000 :
+  // This is the interval between two accepted fixes. Its first fix can
+  // precede GO, so the elapsed race time is not an upper bound.
+  requireThat(report.finishTimingMethod === 'interpolated' ?
+    positive(report.crossingIntervalMs) && report.crossingIntervalMs >= MIN_SAMPLE_INTERVAL_MS &&
+    report.crossingIntervalMs <= MAX_GPS_OBSERVATION_INTERVAL_MS :
     report.finishTimingMethod === 'observed-after-gap' && report.crossingIntervalMs === null && (gap || explicitRecovery), 'Inconsistent finish timing');
   return { finished: true, gap, method: report.finishTimingMethod };
 }

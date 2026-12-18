@@ -60,8 +60,9 @@ export type GpsSprintState = Readonly<{
 
 export const MAX_ACCURACY_M = 15;
 export const MAX_LIVE_FIX_AGE_MS = 3000;
-const MAX_SPEED_MPS = 12;
-const MIN_SAMPLE_INTERVAL_MS = 200;
+export const MAX_SPEED_MPS = 12;
+export const MIN_SAMPLE_INTERVAL_MS = 200;
+export const MAX_GPS_OBSERVATION_INTERVAL_MS = 3000;
 
 export function haversineMeters(a: GpsSample, b: GpsSample): number {
   const rad = Math.PI / 180;
@@ -215,7 +216,7 @@ export function isFreshLiveGpsFix(sample: GpsSample, receivedAtMs: number): bool
 
 /** A gap is measured between accepted observations, not callback arrivals. */
 export function hasGpsObservationGap(previous: GpsSample | null, sample: GpsSample): boolean {
-  return previous !== null && sample.timestampMs - previous.timestampMs > 3000;
+  return previous !== null && sample.timestampMs - previous.timestampMs > MAX_GPS_OBSERVATION_INTERVAL_MS;
 }
 
 /** Retain accepted displacement and counts, but do not infer performance or
