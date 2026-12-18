@@ -67,11 +67,11 @@ test('a confirmed 60 m service offers a direct duel even before the first public
   globalThis.__RUNNIT_LEGACY_951__=true
   t.after(()=>{delete globalThis.__RUNNIT_LEGACY_951__})
   await resolveSprintContract({rpc:()=>({abortSignal:async()=>({data:'runnit/sprint-60-v1',status:200,error:null})})})
-  const shell=render('?distance=60',{})
+  const shell=render('?distance=60',{userId:'member'})
   assert.match(shell,/aria-label="1v1 · 60 Meter – Duellkarte öffnen"[^>]*href="\/map\?distance=60"/)
   assert.doesNotMatch(shell,/Server erneut prüfen|ranking-sprint-status/)
   const html=renderToStaticMarkup(h(StaticRouter,{location:'/leaderboard?distance=60'},
-    h(RankedResults,{distance:60,board:{scores:[]},compare:()=>{}})))
+    h(RankedResults,{signedIn:true,distance:60,board:{scores:[]},compare:()=>{}})))
   assert.match(html,/Noch keine öffentliche Zeit über 60 m\./)
   assert.match(html,/href="\/map\?distance=60"[^>]*>.*60 m · Duell finden/)
   assert.doesNotMatch(html,/Server erneut prüfen|Dein Rang|Platz 1/)

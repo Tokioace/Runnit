@@ -10,7 +10,7 @@ import LiveSprint from '../street/ui/LiveSprint';
 import { legacySprint60 } from '../lib/legacySprint60';
 import { createDuelReplay } from '../lib/sprintGhost';
 import { useRaceCoach } from '../street/motion/useRaceCoach';
-import { isSprintDistance, requestedSprint, SPRINT_DISTANCES } from '../lib/sprintDistance.ts';
+import { duelMapEntry, isSprintDistance, requestedSprint, SPRINT_DISTANCES } from '../lib/sprintDistance.ts';
 import { formatRaceSeconds } from '../lib/raceTimeDisplay';
 import { createMeasurementLifetime } from '../lib/measurementLifetime';
 import { MAX_LIVE_FIX_AGE_MS } from '../lib/sprintGps';
@@ -2226,7 +2226,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
   // There is no local guest race creation or guest race countdown.
   const requireRaceAccount = (): boolean => {
     if (authUser) return true;
-    navigate('/login?next=%2Fmap');
+    navigate(duelMapEntry(requestedSprint(window.location.search),false));
     return false;
   };
 

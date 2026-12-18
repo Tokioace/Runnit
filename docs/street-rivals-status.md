@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 18. Dezember 2026 · V461 · 60-m-Duell direkt im Rennmenü prüfen · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 18. Dezember 2026 · V462 · Aus der Rangliste mit der gewählten Distanz zum Duell · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V461
+## Aktueller Prüfstand V462
+
+[V462](street-qa.md#v462) erhält die Distanz beim Einstieg aus der Rangliste über die Anmeldung. Der lokale Browserlauf verwendet ein fiktives Konto, eine simulierte Stadt und ein Testsystem mit 60-m-Unterstützung. Auf dem bestehenden RUNNIT-BETA fehlen weiterhin die bestätigte Umstellung und der Test mit echten Geräten. Die persönliche Vorschau bleibt V454.
+
+V461 (`f78aab61`) bestand fünf GitHub-Prüfungen. Im [Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/50390215882) bestand der reguläre 951-Zweig, die isolierte City-Bildprüfung scheiterte beim Wechsel der Wiederholung. V462 prüft gezielt den geladenen Lauf. Das [SQL-Paket](https://github.com/Tokioace/Runnit/actions/runs/50390215871) stimmt mit dem Quellstand überein. Der Eingabebeleg für [1.1 (1232)](https://github.com/Tokioace/Runnit/actions/runs/50390215752) ist geprüft. Simulator, Signierung und Upload wurden übersprungen.
+
+## Prüfstand V461
 
 [V461](street-qa.md#v461) prüft die 60-m-Freigabe im 1v1-Menü ohne Umweg über die Rangliste. Der Wechsel zur Duellkarte bleibt eine bewusste Auswahl. Die lesende Katalogprüfung von RUNNIT-BETA am 18. Dezember um 20:56 UTC zeigte weiterhin keine Funktionen `runnit_sprint_capability()` und `duel_replay`. Die Probe mit simulierter Bestätigung ist kein Nachweis für den echten Dienst. Die persönliche Vorschau bleibt V454.
 

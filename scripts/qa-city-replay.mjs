@@ -36,19 +36,23 @@ try{
   await page.locator('.st-shortcuts a[href$="/stats"]').click()
   for(const [id,mode,ms] of [['sprint-4','duel',7300],['sprint-1','ghost',7210]]){
     await page.locator('button[data-run="'+id+'"]').click()
-    const result=page.locator('.st-result')
+    // run.read is asynchronous and both fixtures have the same verdict.
+    // Wait for the selected run and scope every check to its own lane.
+    await page.locator('button[data-run="'+id+'"][aria-pressed=true]').waitFor()
+    const result=page.locator('.st-result').filter({has:page.locator('.st-lane[data-pair="'+mode+'"]')})
     // Both City fixtures are losses, even after saving a different runner.
     const hero=result.locator('header.st-chase')
     await hero.waitFor()
     assert.equal(await hero.locator('.st-verdict h2').textContent(),'Niederlage')
-    assert.ok(await hero.evaluate(async el=>{
+    const photoURL=await page.evaluate(async()=>{
       const photo=new Image()
       photo.src='/street/duel.webp'
       await photo.decode()
-      return getComputedStyle(el,'::before').backgroundImage.includes(photo.src)
-    }))
+      return photo.src
+    })
+    assert.ok(await hero.evaluate((el,url)=>el.isConnected &&
+      getComputedStyle(el,'::before').backgroundImage.includes(url),photoURL))
     assert.equal(await result.locator('.st-finish-portrait, :is(header,.st-race-pair) :is(.st-face,.sr-crest,[data-view],img,image,canvas:not(.sr-confetti))').count(),0)
-    await result.locator('.st-lane[data-pair="'+mode+'"]').waitFor()
     await result.locator('[data-side=rival] canvas[data-team=Zak][data-live=true]').waitFor()
     await result.locator('[data-side=own] :is(canvas[data-team=Zoe][data-live=true],.st-compact-runner img[data-ready=true])').waitFor()
     await capture(mode+'-result')

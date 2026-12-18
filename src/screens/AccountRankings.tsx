@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { CalendarDays, ChevronRight, Crown, Flag, Ghost, Globe2, LockKeyhole, MapPin, RefreshCw, Swords, Trophy, UserRound } from 'lucide-react';
 import { createAccountRankingsLoader, rankedOpponent, type PublicStandings } from '../db/homeStandings';
-import { requestedSprint, SPRINT_DISTANCES, type SprintDistance } from '../lib/sprintDistance';
+import { duelMapEntry, requestedSprint, SPRINT_DISTANCES, type SprintDistance } from '../lib/sprintDistance';
 import { useSprintCheck } from '../hooks/useSprintCheck';
 import { legacySprint60 } from '../lib/legacySprint60';
 import { supabase } from '../lib/supabaseClient';
@@ -49,8 +49,8 @@ export default function AccountRankings({userId,sessionSignal}:Props) {
       {viewer ? <Link to={rankingPrivacy(distance)}><LockKeyhole size={17} aria-hidden/>Freigaben</Link> :
         <Link to={'/login?next='+encodeURIComponent('/leaderboard?distance='+distance)}>Anmelden</Link>}
       {pendingServer ? <Link to="/races?mode=ghost&distance=60"><Ghost size={17} aria-hidden/>Ghost</Link> :
-        <Link className="ranking-duel" to={'/map?distance='+distance}
-          aria-label={'1v1 · '+distance+' Meter – Duellkarte öffnen'}><Swords size={17} aria-hidden/>1v1</Link>}
+        <Link className="ranking-duel" to={duelMapEntry(distance,!!viewer)}
+          aria-label={'1v1 · '+distance+' Meter – '+(viewer?'Duellkarte öffnen':'Anmelden und Duellkarte öffnen')}><Swords size={17} aria-hidden/>1v1</Link>}
     </div>
     {pendingServer ? <SprintCheck session={expired?undefined:sessionSignal} activate={activate}/> : <Results key={JSON.stringify([viewer,distance])} viewer={viewer} sessionSignal={sessionSignal} distance={distance} selected={selected}
       remember={id=>{
@@ -128,22 +128,22 @@ function Results({viewer,sessionSignal,distance,selected,remember}:{
         </button>
       </div>}
     </section> :
-      <RankedResults showConsent={!!viewer} board={board} distance={distance} chosen={selected}
+      <RankedResults signedIn={!!viewer} board={board} distance={distance} chosen={selected}
         compare={id=>{focusTicket.current=remember(id);}}/>}
   </div>;
 }
 
 // Both sides must be listed together in this exact response. Home supplies an
 // optional ID, never a time, rank or fallback when an opt-in has disappeared.
-export function RankedResults({board,distance,chosen,compare,showConsent=false}:{
-  showConsent?:boolean;board:PublicStandings;distance:SprintDistance;chosen?:string|null;compare:(id:string)=>void;
+export function RankedResults({board,distance,chosen,compare,signedIn=!!board.mine}:{
+  signedIn?:boolean;board:PublicStandings;distance:SprintDistance;chosen?:string|null;compare:(id:string)=>void;
 }) {
   const {mine,scores} = board;
   const rival = chosen===null ? undefined : rankedOpponent(board,chosen);
   const clock = boardClock(scores);
   const delta = mine && rival ? mine.ms-rival.ms : 0;
   const gap = Math.abs(delta);
-  const map = '/map?distance='+distance;
+  const map = duelMapEntry(distance,signedIn);
   return <>
     {chosen!==undefined && !rival && <p role="status">Dieser Vergleich ist nicht mehr verfügbar.</p>}
     {mine && rival && <section className="aero-glass soc-match" tabIndex={-1} aria-label="Direkter Zeitvergleich">
@@ -168,7 +168,7 @@ export function RankedResults({board,distance,chosen,compare,showConsent=false}:
       </header>
       {!scores.length && <div className="soc-unclaimed">
         <div className="soc-open-cup"><strong>Dein 1v1</strong><p>Noch keine öffentliche Zeit über {distance} m.</p></div>
-        <Link to={map} className="aero-cta"><Flag size={19} aria-hidden/>{distance} m · Duell finden</Link>
+        <Link to={map} className="aero-cta"><Flag size={19} aria-hidden/>{distance} m · {signedIn?'Duell finden':'Zum 1v1 anmelden'}</Link>
       </div>}
       {scores.map(s=><div key={s.id} className={'soc-row'+(s===mine?' soc-earned':'')}>
         <div className="soc-line" data-rank={s.rank}>
@@ -183,7 +183,7 @@ export function RankedResults({board,distance,chosen,compare,showConsent=false}:
       </div>)}
     </section>
     {/* Missing from a top-100 response says nothing about consent. */}
-    {showConsent && !mine && <Link to={rankingPrivacy(distance)} className="aero-glass soc-board-lock">
+    {signedIn && !mine && <Link to={rankingPrivacy(distance)} className="aero-glass soc-board-lock">
       <LockKeyhole size={21} aria-hidden/>
       <span>Deine Sichtbarkeit<small>Freigaben prüfen</small></span><ChevronRight size={20} aria-hidden/>
     </Link>}

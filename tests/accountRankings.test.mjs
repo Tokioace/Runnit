@@ -47,7 +47,8 @@ test('ranking shell preserves active distances, extended records and guest contr
   for(const props of [{},{userId:'private-second',sessionSignal:AbortSignal.abort()}]){
     const guest=render(h(Screen,props))
     assert.match(guest,/Anmelden/)
-    assert.match(guest,/\/map\?distance=60/)
+    assert.match(guest,/href="\/login\?next=%2Fmap%3Fdistance%3D60"/)
+    assert.doesNotMatch(guest,/href="\/map\?/)
     assert.doesNotMatch(guest,/Freigaben|private-second/)
   }
 })
@@ -72,14 +73,29 @@ test('unlisted viewers and unavailable rivals never receive a fabricated compari
   const empty=render(h(RankedResults,{board:{scores:[]},distance:50,compare:()=>{}}))
   assert.match(empty,/Noch keine öffentliche Zeit über 50 m/)
   assert.doesNotMatch(empty,/Platz 1|Dein Rang|Profil ist privat/)
-  assert.match(empty,/\/map\?distance=50/)
+  assert.match(empty,/href="\/login\?next=%2Fmap%3Fdistance%3D50"/)
 })
 
 test('unlisted runners can check visibility without inferring their consent or disclosing their id',()=>{
-  const shell=(showConsent,mine)=>render(h(RankedResults,{board:{scores,mine},distance:100,showConsent,compare:()=>{}}))
+  const shell=(signedIn,mine)=>render(h(RankedResults,{board:{scores,mine},distance:100,signedIn,compare:()=>{}}))
   assert.match(shell(true),/Deine Sichtbarkeit.*Freigaben prüfen/)
   assert.match(shell(true),/classic=1&amp;privacy=ranking&amp;distance=100/)
   assert.doesNotMatch(shell(true),/Profil ist privat|Veröffentlichung erlaubt|private-second/)
   assert.doesNotMatch(shell(false),/Freigaben prüfen/)
   assert.doesNotMatch(shell(true,scores[1]),/Freigaben prüfen/)
+})
+
+test('duel entry keeps only the selected distance on login and supports unlisted members',()=>{
+  for(const distance of [50,60,100]){
+    const path='/map?distance='+distance
+    const guest='/login?next='+encodeURIComponent(path)
+    const entry=render(h(Screen,{}),'?distance='+distance+'&invite=private&next=https://invalid.example')
+    assert.ok(entry.includes('href="'+guest+'"'))
+    assert.doesNotMatch(entry,/private|invalid.example/)
+    for(const signedIn of [true,false]){
+      const html=render(h(RankedResults,{board:{scores:[]},distance,signedIn,compare:()=>{}}))
+      assert.ok(html.includes('href="'+(signedIn?path:guest)+'"'))
+      assert.ok(html.includes(signedIn?'Duell finden':'Zum 1v1 anmelden'))
+    }
+  }
 })

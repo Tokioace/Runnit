@@ -29,7 +29,7 @@ test('guest race host button and join button request account login before other 
   const map = read('src/screens/MapScreen.tsx');
   assert.match(map, /const requireRaceAccount = \(\): boolean => \{/);
   assert.match(map, /if \(authUser\) return true;/);
-  assert.match(map, /navigate\('\/login\?next=%2Fmap'\);/);
+  assert.ok(map.includes('navigate(duelMapEntry(requestedSprint(window.location.search),false));'));
   assert.match(map, /const openHostRunAt = \(point: Coordinates\) => \{\s*if \(!requireRaceAccount\(\)\) return;/);
   assert.match(map, /const handleHostRun = async \(distanceMeters: number\) => \{\s*if \(!requireRaceAccount\(\)\) return;/);
   assert.match(map, /location: hostLocation/);

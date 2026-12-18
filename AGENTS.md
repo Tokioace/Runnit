@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 18.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V461
+Stand 18.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V462
 
 ## Jetzt einsteigen
 
@@ -18,6 +18,7 @@ Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritt
 
 - Vorrang seit 17.12. hat die externe Beta. Die Überarbeitung der Hände ist beendet. Creator und Replay parallel zur Integration weiterentwickeln. Die bisherige interne TestFlight-Diagnose ist keine externe Freigabe.
 - Eine eigene Art Direction prüft den vollständigen Ablauf mit der Referenzmatrix und realen Renderings, schlägt konkrete Verbesserungen vor und setzt die ausgewählten Entwürfe um. Regelmäßig die Übersicht aktualisieren und kleine Bildschirme, Fehlerzustände und Zwischenansichten einschließen.
+- V462 [Rangliste und Anmeldung](docs/street-qa.md#v462). Bei einem 1v1-Aufruf ohne Sitzung nur die gewählte Sprintdistanz in die Kartenadresse übernehmen. Für die isolierte City-Bildprüfung zuerst die ausgewählte Lauf-ID und die erwartete Spur abwarten. Zwei Niederlagen teilen sich Titel und Bild. Kein zusätzliches 3D-Modell im Ergebnisbild.
 - V461 [60 m im Rennmenü](docs/street-qa.md#v461). Im regulären 1v1-Menü und in der Rangliste dieselbe zeitlich begrenzte Serverprüfung verwenden. Nach bestätigter Antwort nur den Zugang zur 60-m-Karte anbieten. Kein automatischer Start, kein GPS und keine Übernahme einer Antwort nach einem Distanzwechsel. Die Prüfung allein aktiviert den echten Dienst nicht.
 - V460 [Profil bei unterbrochener Anmeldung](docs/street-qa.md#v460). Bei Ladefehler auf dem direkten Profilweg keine Gastdaten anzeigen. Rückkehr zum Profil über den erlaubten Pfad erhalten. Zweite Sitzungsprüfung bei der Passwortanmeldung nur bei leeren Feldern und ohne laufende Anmeldung anbieten. Die geschützte Vorschau bleibt V454.
 - V459 [Sitzung beim Start](docs/street-qa.md#v459). Vor der Profilanzeige auch beim ersten SDK-Lesen und bei Auth-Ereignissen Konto, Sitzungskennung und Ablauf prüfen. Ein widersprüchliches Ereignis darf weder die bestehende Anmeldung löschen noch das Prüfverfahren umgehen. Nur die isolierte Street-Vorschau liefert eine lokale Identität ohne Token. Persönlicher Vercel-Link weiterhin V454.

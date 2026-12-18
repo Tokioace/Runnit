@@ -16,3 +16,9 @@ export function requestedSprint(search: string): SprintDistance {
   const value = new URLSearchParams(search).get('distance');
   return SPRINT_DISTANCES.find(m => String(m) === value) ?? 50;
 }
+
+/** Only a public distance crosses login. Never carry an invite, runner or GPS position. */
+export function duelMapEntry(distance: SprintDistance, signedIn: boolean): string {
+  const map = '/map?distance=' + distance;
+  return signedIn ? map : '/login?next=' + encodeURIComponent(map);
+}

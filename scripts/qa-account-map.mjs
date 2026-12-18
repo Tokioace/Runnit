@@ -21,9 +21,9 @@ export async function captureMapStates(page,origin,capture,factory,legacy=false,
   await context.route(style,fixture)
   await context.route(origin+'/qa/**',fixture)
   await page.addInitScript(({position,legacy})=>{
-    if(location.pathname!=='/map')return
+    if(!['/map','/leaderboard'].includes(location.pathname))return
     const watches=new Map()
-    let last=0,accuracy=legacy||new URLSearchParams(location.search).get('view')==='list'?4:'denied'
+    let requests=0,last=0,accuracy=legacy||location.pathname==='/leaderboard'||new URLSearchParams(location.search).get('view')==='list'?4:'denied'
     const send=(ok,fail)=>{
       if(accuracy==='denied')return fail({code:1})
       if(accuracy===null)return
@@ -31,6 +31,7 @@ export async function captureMapStates(page,origin,capture,factory,legacy=false,
     }
     Object.defineProperty(navigator,'geolocation',{value:{
       watchPosition(ok,fail){
+        requests++
         const id=++last
         const update=()=>{if(watches.has(id))send(ok,fail)}
         watches.set(id,setInterval(update,500))
@@ -38,10 +39,11 @@ export async function captureMapStates(page,origin,capture,factory,legacy=false,
         return id
       },
       clearWatch(id){clearInterval(watches.get(id));watches.delete(id)},
-      getCurrentPosition(ok,fail){setTimeout(()=>send(ok,fail),0)}
+      getCurrentPosition(ok,fail){requests++;setTimeout(()=>send(ok,fail),0)}
     }})
     window.qaMapAccuracy=next=>{accuracy=next}
     window.qaMapWatches=()=>[...watches.keys()]
+    window.qaLocationRequests=()=>requests
   },{position:center,legacy})
 
   const button=name=>page.getByRole('button',{name,exact:true})
@@ -352,6 +354,60 @@ export async function captureMapStates(page,origin,capture,factory,legacy=false,
   }
 }
 
+// Exercise the regular client router and SDK with no preloaded account.
+// Empty and populated public boards both lead back to the chosen distance.
+async function checkGuestDuel(page,origin,capture,session) {
+  const board=backend+'/rest/v1/rpc/list_beta_runnit_records'
+  const login=backend+'/auth/v1/token?grant_type=password'
+  const calls=[]
+  const scores=[{rank_position:1,user_id:'10000000-0000-4000-8000-000000000002',
+    username:'NeonRush',metric_value:8100,races_count:1,wins_count:1}]
+  let empty=true
+  await page.route(board,route=>{
+    const req=route.request()
+    assert.equal(req.method(),'POST')
+    assert.equal(req.headers().authorization,'Bearer preview-not-a-real-key')
+    assert.deepEqual(req.postDataJSON(),{p_distance_m:60,p_metric:'times',p_limit:100})
+    calls.push('board')
+    return route.fulfill({json:empty?[]:scores})
+  })
+  await page.route(login,route=>{
+    const req=route.request(),body=req.postDataJSON()
+    assert.equal(req.method(),'POST')
+    assert.equal(body.email,'runner@example.invalid')
+    assert.equal(body.password,'synthetic-only')
+    calls.push('password')
+    return route.fulfill({json:{...session,expires_in:3600,token_type:'bearer'}})
+  })
+  for(const state of ['empty','listed']){
+    empty=state==='empty'
+    await page.goto(origin+'/leaderboard?distance=60&invite=discard')
+    await page.locator(empty?'.soc-unclaimed':'.soc-row').first().waitFor()
+    const action=page.locator(empty?'.soc-unclaimed a':'.ranking-duel')
+    const next='/login?next=%2Fmap%3Fdistance%3D60'
+    assert.equal(await action.getAttribute('href'),next)
+    await capture('guest-'+state)
+    await action.tap()
+    await page.waitForURL(origin+next)
+    assert.deepEqual(await page.evaluate(()=>window.qaMapWatches()),[])
+    assert.equal(await page.evaluate(()=>window.qaLocationRequests()),0)
+    await page.locator('#account-email').fill('runner@example.invalid')
+    await page.locator('#account-password').fill('synthetic-only')
+    await page.locator('form button[type=submit]').click()
+    await page.waitForURL(origin+'/map?distance=60')
+    await page.getByText('GPS ± 4 m',{exact:true}).first().waitFor()
+    await page.getByRole('button',{name:'Startpunkt wählen',exact:true}).click()
+    await page.getByRole('button',{name:/Startpunkt übernehmen/}).click()
+    const host=page.locator('.runnit-host-setup-panel')
+    await host.waitFor()
+    assert.equal(await host.locator('.runnit-host-setup-distances [aria-pressed=true] strong').textContent(),'60')
+    await capture('guest-host-'+state)
+    await page.getByRole('button',{name:'Rennen-Dialog schließen',exact:true}).click()
+    await host.waitFor({state:'hidden'})
+  }
+  assert.deepEqual(calls,['board','password','board','password'])
+}
+
 async function main(){
   let capabilities=0
   const legacy=process.env.RUNNIT_QA_951_CONTRACT==='true'
@@ -375,6 +431,10 @@ async function main(){
     let nearby=0,lookups=0
     await context.routeWebSocket('**/*',socket=>socket.close())
     await context.addInitScript(account=>{
+      if(location.pathname==='/leaderboard'||location.pathname==='/login'){
+        localStorage.removeItem('sb-runnit-preview-auth-token')
+        return
+      }
       localStorage.setItem('sb-runnit-preview-auth-token',JSON.stringify(account))
       localStorage.setItem('runnit:street:v1:'+JSON.stringify([account.user.id,'tour']),'done')
     },session)
@@ -491,6 +551,7 @@ async function main(){
     }
     try {
       await captureMapStates(page,origin,capture,undefined,legacy,delays)
+      if(!legacy)await checkGuestDuel(page,origin,capture,session)
       assert.equal(capabilities,legacy?2:0)
       assert.equal(lookups,0,'Map entry must not query IP geolocation, reverse geocoding or city rankings')
       assert.ok(nearby>0,'Missing intercepted duel discovery')
