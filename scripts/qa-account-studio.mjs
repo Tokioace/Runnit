@@ -758,6 +758,20 @@ try {
       await page.screenshot({path:resolve(output,name+'.png'),animations:'disabled',timeout:20000})
     }
     const category=name=>page.locator('.kit-options').getByRole('button',{name,exact:true})
+    // Lose the first catalogue transfer once. The rail must recover without
+    // substituting a generic portrait, a second WebGL context or a page reload.
+    await page.evaluate(()=>{
+      const proto=WebGL2RenderingContext.prototype
+      const wait=proto.clientWaitSync
+      proto.clientWaitSync=function(...args){
+        if(this.canvas.matches('.kit-canvas')&&document.querySelector('.kit-samples[data-section="face"]')){
+          proto.clientWaitSync=wait
+          window.droppedFaceTile=true
+          return this.WAIT_FAILED
+        }
+        return wait.apply(this,args)
+      }
+    })
     for(const [label,prefix] of [['Mann','first'],['Frau','second']]){
       await button(label).click()
       await page.locator('canvas.kit-canvas:visible').waitFor()
@@ -765,6 +779,13 @@ try {
       const optics=button('Brille in der Vorschau')
       if(await optics.getAttribute('aria-pressed')==='true')await optics.click()
       await saveFrame(prefix+'-face')
+      const spin=page.locator('.kit-spin')
+      assert.ok(await spin.evaluate(el=>{
+        const r=el.getBoundingClientRect()
+        const style=getComputedStyle(el)
+        return style.backgroundColor==='rgb(3, 25, 50)' && style.color==='rgb(255, 255, 255)' &&
+          r.width>=44 && r.height>=44 && el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+      }),'Rotation control needs a dark base even on white sleeves')
       await page.setViewportSize({width:320,height:568})
       await saveFrame(prefix+'-cut-compact')
       const visible=await optics.evaluate(button=>{
@@ -786,6 +807,12 @@ try {
       await saveFrame(prefix+'-three-quarter')
       await model.press('Home')
       await optics.click()
+      // A decoded document can still contain only the numbered placeholders.
+      // Check all three on the idle, visible rail before accepting this frame.
+      await page.waitForFunction(()=>{
+        const tiles=document.querySelectorAll('.kit-samples[data-section="face"] button img')
+        return tiles.length===3&&[...tiles].every(img=>img.complete&&img.naturalWidth>0)
+      })
       await saveFrame(prefix+'-visor')
       await optics.click()
       for(const face of [0,1,2]){
@@ -796,6 +823,7 @@ try {
       }
       await faces.nth(start).click()
     }
+    assert.equal(await page.evaluate(()=>window.droppedFaceTile),true)
     await category('Haare').click()
     const hair=page.locator('.kit-samples[data-section="hair"] button')
     const savedHair=await hair.evaluateAll(nodes=>nodes.findIndex(n=>n.getAttribute('aria-pressed')==='true'))
@@ -933,6 +961,7 @@ try {
       await button(name+' im Hoodie anprobieren').click()
       await closet.waitFor({state:'hidden'})
       await pressed(label)
+      assert.equal(await page.locator('.kit-actions + [data-notice=preview] span').innerText(),name+' · Vorschau')
       await canvas.waitFor()
       // Open the same stance as the coach card. The normal body and
       // saved thumbnail stay one tap away, without changing the account.
@@ -1082,6 +1111,7 @@ try {
       await button('Meine Looks').click()
       await button(name+' Team-Look anprobieren').click()
       await checkOriginal(name)
+      assert.equal(await page.locator('.kit-actions + [data-notice=preview] span').innerText(),'Team-Look · Vorschau')
     }
     for(const name of ['Zoe','Zak']){
       await button('Änderung rückgängig machen').click()

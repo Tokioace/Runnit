@@ -6,6 +6,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { BarChart3, Crown, RefreshCw, Swords, Trophy, Users } from 'lucide-react';
 import { boardClock, Screen } from '../street/social/RankingUI';
 import RaceCrest from '../street/ui/RaceCrest';
+import Runner from '../street/motion/Runner';
 import { pendingConsentWrite, rankingPrivacy } from '../lib/rankingPrivacy';
 import '../street/ui/aero.css';
 import '../styles/accountRankings.css';
@@ -49,7 +50,7 @@ function valueText(value:number,metric:Exclude<Metric,'times'>):string {
 function countLabel(count:number,singular:string,plural:string):string {
  return String(count)+' '+(count===1?singular:plural);
 }
-function Board({title,rows,metric,userId,loading,error,refresh,scopeLabel='GLOBAL'}:{scopeLabel?:string;title:string;rows:readonly BoardRow[];metric:Metric;userId?:string|null;loading:boolean;error:string|null;refresh:()=>void}) {
+function Board({title,rows,metric,userId,portraitOwner,loading,error,refresh,scopeLabel='GLOBAL'}:{scopeLabel?:string;title:string;rows:readonly BoardRow[];metric:Metric;userId?:string|null;portraitOwner?:string|null;loading:boolean;error:string|null;refresh:()=>void}) {
  const own=userId?rows.find(r=>r.user_id===userId):undefined;
  // Use the full rank-ordered snapshot, including the own row outside the top ten.
  const format=metric==='times'?boardClock(rows.map(row=>({ms:row.value}))):(value:number)=>valueText(value,metric);
@@ -62,7 +63,8 @@ function Board({title,rows,metric,userId,loading,error,refresh,scopeLabel='GLOBA
     <li key={row.user_id} className={'soc-row'+(row.user_id===userId?' soc-earned':'')}>
      <div className="soc-line" data-rank={row.rank_position}>
       <b className="soc-rank">{row.rank_position===1&&<Crown size={19} aria-hidden/>}{row.rank_position}</b>
-      <RaceCrest name={row.username} className="soc-badge"/>
+      {row===own && portraitOwner && portraitOwner===userId ? <Runner userId={portraitOwner} head className="soc-badge"/> :
+       <RaceCrest name={row.username} className="soc-badge"/>}
       <div className="soc-grow"><b><bdi>{row.username}</bdi></b>
        <small>{row.user_id===userId?'Du · ':''}{countLabel(row.races_count,'Duell','Duelle')}</small>
       </div>
@@ -80,6 +82,9 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
   return ()=>sessionSignal?.removeEventListener('abort',stop);
  },()=>!!sessionSignal?.aborted,()=>!!sessionSignal?.aborted);
  const userId=expired?undefined:account;
+ // Only the current login can select a local wardrobe. A public row or
+ // display name never supplies the account used to read a portrait.
+ const portraitOwner=sessionSignal?userId:undefined;
  const search=new URLSearchParams(location.search);
  const [tab,setTab]=useState<PageTab>(() => new URLSearchParams(location.search).get('tab') === 'records' ||
    search.get('view')==='records' || search.get('distance')==='75' ? 'records' : 'rivals');
@@ -329,7 +334,8 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
       historyNotice??<>
        <section className="aero-glass record-showdown" aria-label="Deine meistgespielte Rivalität">
         {rival?<div className="record-pair">
-         <div><RaceCrest name={currentName} className="soc-badge"/><bdi>{currentName}</bdi><span>{countLabel(rival.wins,'Sieg','Siege')}</span></div>
+         <div>{portraitOwner ? <Runner userId={portraitOwner} head className="soc-badge"/> :
+          <RaceCrest name={currentName} className="soc-badge"/>}<bdi>{currentName}</bdi><span>{countLabel(rival.wins,'Sieg','Siege')}</span></div>
          <div><strong>VS</strong><b>{rival.wins} : {rival.losses}</b></div>
          <div><RaceCrest name={rival.name} className="soc-badge"/><bdi>{rival.name}</bdi><span>{countLabel(rival.losses,'Sieg','Siege')}</span></div>
         </div>:<p>Nach deinem ersten gemeinsamen Zieleinlauf siehst du hier eure Bilanz.</p>}
@@ -356,7 +362,7 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
       </>}
     </>:tab==='ladder'?<>
      {regionControls}
-     <Board title={eloEnabled?'ELO':'Duellsiege'} rows={rows} metric="wins" userId={userId} loading={loading} error={error} refresh={refresh} scopeLabel={scopeLabel}/>
+     <Board title={eloEnabled?'ELO':'Duellsiege'} rows={rows} metric="wins" userId={userId} portraitOwner={portraitOwner} loading={loading} error={error} refresh={refresh} scopeLabel={scopeLabel}/>
      <aside className="aero-glass record-personal" aria-label="Deine Wettkampfbilanz">
       {userId?<><strong>Dein Verlauf · <bdi>{currentName}</bdi></strong>
        {historyNotice??<>
@@ -380,7 +386,7 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
        <Link className="aero-button" to="/leaderboard?distance=60">60 m · Serverstatus</Link>
        <Link className="aero-cta" to="/races?distance=60&mode=solo">Zum 60-m-Training</Link>
      </div> : <Board title={metricLabel(metric)+(metric==='times'?' · '+distance+' m'+(distance===75?' (Archiv)':''):'')}
-      rows={rows} metric={metric} userId={userId} loading={loading} error={error} refresh={refresh} scopeLabel={scopeLabel}/>}
+      rows={rows} metric={metric} userId={userId} portraitOwner={portraitOwner} loading={loading} error={error} refresh={refresh} scopeLabel={scopeLabel}/>}
      {metric==='times'&&distance===75&&<p className="soc-note">Das Archiv zeigt frühere 75-m-Duelle. Neue Sprints gibt es über 50, 60 und 100 m.</p>}
     </>}
     {tab==='rivals'

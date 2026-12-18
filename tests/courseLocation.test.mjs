@@ -1,11 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { locationPermission } from '../src/lib/locationPermission.ts'
 import { courseLocation } from '../src/lib/courseLocation.ts'
 import { streetAuthPulse } from '../src/street/sessionPulse.ts'
 
 function setup(t,preview=false){
   t.mock.timers.enable({apis:['Date','setTimeout'],now:1800000000000})
-  const browser=Object.assign(new EventTarget(),{isSecureContext:true,setTimeout,clearTimeout})
+  const browser=Object.assign(new EventTarget(),{isSecureContext:true,location:{href:'https://example.test/routes'},setTimeout,clearTimeout})
   const doc=Object.assign(new EventTarget(),{visibilityState:'visible'})
   const device={geolocation:{}},restore=[]
   for(const [key,value] of Object.entries({window:browser,document:doc,navigator:device})){
@@ -179,4 +180,30 @@ test('V172 retains its unbound one-shot options, cached-fix limit and cross-tab 
   f.toggle()
   f.calls[2].fail({code:1})
   assert.match(f.state.note,/Standort im Browser erlauben/)
+})
+
+test('the bundled app directs runners to iPhone settings while web sessions retain website instructions',t=>{
+  const f=setup(t)
+  for(const [href,app] of [
+    ['capacitor://localhost/routes?id=123',true],
+    ['https://localhost/routes',false],
+    ['capacitor://localhost.example/routes',false],
+    ['https://example.test/ghost-run?mode=solo',false],
+  ]){
+    f.browser.location.href=href
+    f.toggle()
+    f.calls.at(-1).fail({code:1})
+    const help=locationPermission()
+    assert.equal(f.state.note,help.short+' und erneut versuchen.')
+    if(app){
+      assert.match(f.state.note,/RUNNIT/)
+      assert.match(help.detail,/RUNNIT.*Ortungsdienste.*Genauer Standort/)
+      assert.equal(help.settings,'iPhone-Einstellungen')
+      assert.doesNotMatch(Object.values(help).join(' '),/Website|Browser|HTTPS/)
+    }else{
+      assert.match(f.state.note,/Standort im Browser erlauben/)
+      assert.match(help.detail,/Website.*Browser-Einstellungen/)
+      assert.equal(help.settings,'Browser-Einstellungen')
+    }
+  }
 })

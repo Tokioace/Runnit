@@ -57,7 +57,7 @@ export function catalogueTarget(gl:WebGL2RenderingContext,exportCatalogue=false)
     gl.flush();
     return new Promise<string|undefined>(resolve=>{
       // A stalled driver must not keep scheduling frames for a thumbnail.
-      // Leave the packaged product image visible until a later visit.
+      // A late frame may still have a completed transfer. Only limit polling.
       const deadline=performance.now()+1500;
       let raf=requestAnimationFrame(collect);
       function finish(image?:string){
@@ -67,9 +67,13 @@ export function catalogueTarget(gl:WebGL2RenderingContext,exportCatalogue=false)
       }
       cancel=()=>{ cancelAnimationFrame(raf); finish(); };
       function collect(){
-        if(performance.now()>deadline||gl.isContextLost()){finish();return;}
+        if(gl.isContextLost()){finish();return;}
         const status=gl.clientWaitSync(fence,0,0);
-        if(status===gl.TIMEOUT_EXPIRED){raf=requestAnimationFrame(collect);return;}
+        if(status===gl.TIMEOUT_EXPIRED){
+          if(performance.now()>=deadline)finish();
+          else raf=requestAnimationFrame(collect);
+          return;
+        }
         if(status===gl.WAIT_FAILED||gl.isContextLost()){finish();return;}
         try{
           gl.bindBuffer(gl.PIXEL_PACK_BUFFER,pack);

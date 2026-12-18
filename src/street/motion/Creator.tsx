@@ -360,7 +360,7 @@ function Editor({ userId, service, initial }: Props & {initial:Look}) {
           zoom(false);
           studio.current?.center(coach?'welcome':'body');
           const title=id==='team'?'Team-Look':typeof id==='number'?'Look '+id:id;
-          notify({kind:'preview',text:title+' anprobiert · Mit „Look speichern“ übernehmen'});
+          notify({kind:'preview',text:title+' · Vorschau'});
         }}/>
         <button className="aero-cta" disabled={teamLoading} aria-busy={teamLoading} onClick={() => {
           if(!saveLook(userId,look)){notify({kind:'error',text:'Nicht gespeichert. Prüfe den Gerätespeicher.'});return;}

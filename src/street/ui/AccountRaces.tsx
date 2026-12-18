@@ -1,3 +1,4 @@
+import { locationPermission } from '../../lib/locationPermission';
 import { primeStadium } from './Celebration';
 import { sprintSelection, rememberSprint, sprintMenuDistance } from './sprintSelection';
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -172,7 +173,7 @@ function Locations({distance,userId,action,sessionSignal}: {distance:Distance;us
       if (!controller.signal.aborted) { setTracks(result); select(undefined); }
     } catch (reason) {
       if (!controller.signal.aborted) setError(reason?.code === 1
-        ? 'Standort gesperrt. Erlaube den Zugriff in den Einstellungen deines Browsers.'
+        ? 'Standort gesperrt. ' + locationPermission().detail
         : reason?.code === 2 || reason?.code === 3
           ? 'Keine Position empfangen. Versuche es unter freiem Himmel erneut.'
           : 'Standort oder Kartendaten nicht verfügbar. Prüfe deine Verbindung.');

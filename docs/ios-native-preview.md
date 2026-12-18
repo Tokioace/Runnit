@@ -138,6 +138,12 @@ Nach erfolgreichem Vergleich der Projektdateien und Prüfsummen gibt `--verify` 
 
 [Run 1153](https://github.com/Tokioace/Runnit/actions/runs/50077039520/job/154387386436) prepared version 1.1 at the PR merge revision `cf61aca1ddb3c5a5409e5cb1e031741ba69f6a0a` for branch head `6d99a96ceee323dde65b1146b2da46b2b106ba86`. The logged build number matched the run number, the receipt commit matched the checkout and recomputing SHA-256 over its compact JSON yielded `63dbe15ddf6a537f06dd74f56c3d74eecc9c3f0205290b33a3b6c197eb5e212b`. This was offline preparation. The simulator and signed jobs were skipped.
 
+## V449 · Capacitor im Xcode-Projekt
+
+Die erzeugte Swift-Paketdatei muss nach `cap sync ios` auf die gleiche Version von Capacitor verweisen wie die drei gesperrten npm-Pakete. Die aktuelle Vorlage der CLI 8.6.2 enthält vor der Synchronisierung eine offene Untergrenze. Der Projektprüfer verlangt danach die exakte Version 8.6.2 aus dem offiziellen Swift-Paket, die Referenz auf das lokale Paket CapApp-SPM im Xcode-Projekt und keine zusätzliche direkte Remote-Paketreferenz. Bei einem beabsichtigten Update die Abhängigkeiten, das erzeugte Manifest und den Prüfer gemeinsam prüfen.
+
+Lokaler Nachweis mit dem regulären Offline-Webbuild, den vorhandenen npm-Paketen und einem neu erzeugten Projekt. Nach Installation der Swift-Brücke bestanden `--prepare` und `--verify`. Der Wechsel zu `from: "8.0.0"` in der Wegwerfkopie wurde abgelehnt. Nach Rückkehr zur unveränderten Datei bestand die Prüfung erneut. Das belegt die Eingabedateien. Xcode-Auflösung, Kompilierung, Signatur und Gerätelauf bleiben eigene Schritte.
+
 ## V446 · Profilgültigkeit beim Export
 
 Beim Aufruf mit `--verify-signed-app` prüft das bestehende Skript das eingebettete Verteilungsprofil für die Exportprobe und vor einem Upload. Ab der in UTC gespeicherten Erstellung bis ausschließlich zum Ablauf muss das Profil gültig sein. Fehlende, vertauschte oder falsch typisierte Datumsfelder stoppen die Prüfung. Für den historischen Identitätsnachweis mit `--verify-951` darf ein inzwischen abgelaufenes Profil untersucht werden. Die bisherigen Prüfungen von App-ID, Signatur und Keychain bleiben bestehen.

@@ -16,6 +16,7 @@ APP = ROOT / "ios/App/App"
 PLIST = APP / "Info.plist"
 SCENE = APP / "SceneDelegate.swift"
 PROJECT = ROOT / "ios/App/App.xcodeproj/project.pbxproj"
+CAPACITOR_VERSION = "8.6.2"
 MANIFEST = ROOT / "preview-input-hashes.json"
 PURPOSES = {
     "NSLocationWhenInUseUsageDescription": "RUNNIT verwendet deinen Standort für die Kartensuche und experimentelle Laufmessungen.",
@@ -230,17 +231,30 @@ def versioned_project(source, number):
 def validate_bridge_scene(scene: str):
     assert all(scene.count(item) == 1 for item in REQUIRED), "native bridge/estimator missing or duplicate"
 
+def validate_spm_dependency(manifest: Path, project: str):
+    # The unmodified CLI template allows upgrades from 8.0.0. After sync,
+    # Xcode must consume the exact same Capacitor release as the npm shell.
+    assert manifest.is_file() and not manifest.is_symlink() and not manifest.parent.is_symlink(), "missing or linked Swift manifest"
+    assert (project.count('relativePath = "CapApp-SPM";') == 1
+            and "isa = XCRemoteSwiftPackageReference;" not in project), "unexpected Xcode package reference"
+    source = manifest.read_text()
+    pin = f'.package(url: "https://github.com/ionic-team/capacitor-swift-pm.git", exact: "{CAPACITOR_VERSION}")'
+    assert (len(re.findall(r"\.package\s*\(", source)) == 1
+            and re.search(r"\bdependencies:\s*\[\s*" + re.escape(pin) + r"\s*\]", source)), "unexpected Capacitor Swift dependency"
+
 def validate():
     validate_app_icon()
     validate_bridge_scene(SCENE.read_text())
-    assert "SceneDelegate.swift" in PROJECT.read_text(), "scene not registered in Xcode project"
+    project = PROJECT.read_text()
+    assert "SceneDelegate.swift" in project, "scene not registered in Xcode project"
+    validate_spm_dependency(APP.parent / "CapApp-SPM/Package.swift", project)
     validate_native_config(ROOT / "capacitor.config.json", APP / "capacitor.config.json")
     validate_preview_privacy(ROOT / PRIVACY_NAME, APP / PRIVACY_NAME, PROJECT)
     manifest = plistlib.loads(PLIST.read_bytes())
     assert manifest.get("CFBundleShortVersionString") == "$(MARKETING_VERSION)", "marketing version override"
     assert manifest.get("CFBundleVersion") == "$(CURRENT_PROJECT_VERSION)", "build number override"
     identity = workflow_identity()
-    validate_project_version(PROJECT.read_text(), identity)
+    validate_project_version(project, identity)
     if os.getenv("RUNNIT_STREET_PORTRAIT") == "1":
         validate_street_portrait(manifest)
     validate_export_compliance(manifest)
@@ -252,10 +266,10 @@ def validate():
     validate_bundled_assets(ROOT / "www", APP / "public")
     validate_build_metadata(ROOT / "www", identity)
     validate_build_metadata(APP / "public", identity)
-    assert "app.runnit.ios" in PROJECT.read_text(), "preview bundle identifier missing"
+    assert "app.runnit.ios" in project, "preview bundle identifier missing"
     lock = json.loads((ROOT / "package-lock.json").read_text())
     for name in ("@capacitor/core", "@capacitor/ios", "@capacitor/cli"):
-        assert lock["packages"]["node_modules/" + name]["version"] == "8.6.2", "Capacitor version drift"
+        assert lock["packages"]["node_modules/" + name]["version"] == CAPACITOR_VERSION, "Capacitor version drift"
     for name, entry in lock["packages"].items():
         if name:
             assert entry.get("resolved", "").startswith("https://registry.npmjs.org/"), "unexpected npm source"

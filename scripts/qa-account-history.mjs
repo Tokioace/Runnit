@@ -131,6 +131,48 @@ try{
     assert.equal(leak,false,'Account, session or run ID in the page, URL or navigation state')
     assert.deepEqual(errors,[])
   }
+  async function checkWeekLink(scene,width){
+    const link=ledger.getByRole('link',{name:'Statistik und Wochenziel',exact:true})
+    assert.equal(await link.getAttribute('href'),'/stats?view=week')
+    const before=await link.evaluate(el=>{
+      const stack=document.querySelector('.account-history .st-stack').getBoundingClientRect()
+      const box=el.getBoundingClientRect()
+      return {gap:box.top-stack.bottom,visible:scrollY===0&&box.bottom<=document.querySelector('.aero-base').getBoundingClientRect().top}
+    })
+    assert.ok(before.gap>=5&&before.gap<=13,scene+' detached week link at '+width+' '+JSON.stringify(before))
+    if(width===390&&scene!=='history-all')assert.ok(before.visible,scene+' week link below dock')
+    const initial=await page.evaluate(()=>document.documentElement.style.fontSize)
+    try{
+      for(const size of width===320?[initial,'125%']:[initial]){
+        await page.evaluate(value=>{document.documentElement.style.fontSize=value},size)
+        await frame()
+        // Scroll the page naturally. Locator auto-scroll would mask a
+        // footer hidden behind the dock or covering the last saved run.
+        await page.evaluate(()=>scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'}))
+        await frame()
+        const clear=await link.evaluate(el=>{
+          const box=el.getBoundingClientRect()
+          const dock=document.querySelector('.aero-base').getBoundingClientRect()
+          const row=document.querySelector('.account-history .st-ledger .st-row:last-of-type')
+          if(!row)return false
+          const last=row.getBoundingClientRect()
+          const range=document.createRange()
+          range.selectNodeContents(el)
+          const label=range.getBoundingClientRect()
+          return box.height>=44&&box.left>=0&&box.right<=innerWidth&&box.top>=0&&box.bottom<=dock.top&&
+            label.left>=box.left&&label.right<=box.right&&label.top>=box.top&&label.bottom<=box.bottom&&
+            last.top>=0&&last.bottom<=box.top&&row.contains(document.elementFromPoint(last.x+last.width/2,last.y+last.height/2))&&
+            [box.top+4,box.bottom-4].every(y=>el.contains(document.elementFromPoint(box.x+box.width/2,y)))
+        })
+        assert.ok(clear,scene+' week link clipped at '+width+' '+(size||'default'))
+        if(width===320&&size==='125%'&&scene==='history-duel')
+          await page.screenshot({path:resolve(output,'history-duel-week-320-125.png'),animations:'disabled'})
+      }
+    }finally{
+      await page.evaluate(value=>{document.documentElement.style.fontSize=value;scrollTo(0,0)},initial)
+      await frame()
+    }
+  }
   async function capture(name){
     const sizes=[[390,844],[320,568]]
     if(name==='history-week')sizes.push([440,956],[844,390])
@@ -181,6 +223,7 @@ try{
         assert.equal(await page.evaluate(()=>scrollY),0)
       }
       await page.screenshot({path:resolve(output,name+'-'+width+'.png'),animations:'disabled'})
+      if(['history-all','history-trend','history-duel'].includes(name))await checkWeekLink(name,width)
       if(name==='history-goal-close'){
         assert.ok(await page.locator('.week-goal summary').evaluate(el=>{
           const box=el.getBoundingClientRect()

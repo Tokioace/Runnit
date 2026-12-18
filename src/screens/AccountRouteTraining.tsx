@@ -1,3 +1,4 @@
+import { locationPermission } from '../lib/locationPermission';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Flag, Ghost, Play, RotateCcw, Satellite } from 'lucide-react';
@@ -165,7 +166,11 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
     };
     const failed = (error?:GeolocationPositionError) => {
       if (!valid() || !training) return;
-      if (error?.code === 1) return update(training.stop('permission'));
+      if (error?.code === 1) {
+        const stopped = training.stop('permission');
+        const hint = 'Erlaube GPS in den '+locationPermission().settings+' oder nutze die Rennvorschau.';
+        return update({...stopped, notice:stopped.notice+' '+hint});
+      }
       // Discard one-shots and samples taken before an outage. A provider
       // switch may recover before the start, never resume a broken run.
       if (training.snapshot().phase === 'running') return update(training.stop('gps'));

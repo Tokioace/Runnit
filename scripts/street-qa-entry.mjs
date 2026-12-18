@@ -41,7 +41,7 @@ try {
   assert.equal(await page.evaluate(()=>window.reads),0)
   await btn('In der Nähe suchen').click()
   const modal=page.getByRole('dialog')
-  await modal.getByText(/Standort gesperrt/).waitFor()
+  await modal.getByText(/Standort gesperrt.*Website.*Browser-Einstellungen/).waitFor()
   assert.equal(calls,0)
   await shot('denied')
   await btn('Erneut suchen').click()

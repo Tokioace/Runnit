@@ -35,7 +35,7 @@ export function useCatalogue(
     const loaded=cache.current;
     let timer:number|undefined, idle:number|undefined;
     let pending=false, visible=false, stopped=false;
-    let resumed=false;
+    let resumed=false, retried=false;
     function onVisibilityChange(){
       // A suspended frame can time out immediately after the tab resumes.
       // Remember that wakeup only for the in-flight transfer.
@@ -75,9 +75,15 @@ export function useCatalogue(
       pending=false;
       if(stopped)return;
       if(!image){
-        if(resumed)schedule();
+        // Retry one dropped readback while the same rail is still visible.
+        // Never start a polling loop on a stalled or unsupported device.
+        if(resumed||!retried){
+          retried=true;
+          schedule();
+        }
         return;
       }
+      retried=false;
       if(loaded.size>=40)loaded.delete(loaded.keys().next().value);
       loaded.set(photoKey(part,look,next.index),image);
       refresh(n=>n+1);

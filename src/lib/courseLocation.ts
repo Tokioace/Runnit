@@ -1,3 +1,4 @@
+import { locationPermission } from './locationPermission.ts';
 import { OWN_GPS_MAX_ACCURACY_METERS, OWN_GPS_MAX_FIX_AGE_MS } from './mapOwnGpsProximity.ts'
 import { validPoint, type Point } from '../street/geometry.ts'
 import { streetAuthPulse } from '../street/sessionPulse.ts'
@@ -38,7 +39,7 @@ export function courseLocation(session:AbortSignal|undefined, show:(state:Course
     const requested=Date.now()
     const timeout=10000
     const current=()=>active===controller && visible()
-    const denied=session?'Standortzugriff erlauben und erneut versuchen.':'Standort im Browser erlauben und erneut versuchen.'
+    const denied=locationPermission().short+' und erneut versuchen.'
     const fail=(error?:GeolocationPositionError)=>{
       if(current())clear(error?.code===1?denied:'Kein aktueller Standort. Tippe erneut auf Nähe.')
     }

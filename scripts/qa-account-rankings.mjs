@@ -1,6 +1,7 @@
 // node scripts/qa-account-rankings.mjs dist /tmp/account-rankings
 // Production entry, synthetic sessions, intercepted HTTP only. Consent changes only in the local double. No live services.
 import { inboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
+import { teamLook } from '../src/street/motion/settings.ts'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { createRequire } from 'node:module'
@@ -36,6 +37,10 @@ const standings = new Map([
   [100,[score(1,sky,13200),score(1,neon,13900)]], // Duplicate place must never be shown.
 ])
 const race = [score(1,neon,8100),score(2,owner,8104),score(3,sky,8420)]
+const duel={id:'30000000-0000-4000-8000-000000000001',host_user_id:owner.user.id,challenger_user_id:neon.user.id,
+  status:'completed',created_at:new Date(Date.now()-60000).toISOString(),target_distance_m:60}
+const pair=race.slice(0,2).map(({user_id,username,metric_value})=>({user_id,username,time_ms:metric_value}))
+let showPair=false
 const distances = []
 let viewer = owner
 let listed=true, mismatch=false
@@ -67,14 +72,29 @@ try {
         return route.fulfill({json:{id:mismatch?sky.user.id:owner.user.id,...data}})
       }
       if(viewer&&req.method()==='GET'){
-        if(path==='/auth/v1/user')return route.fulfill({json:owner.user})
+        if(path==='/auth/v1/user')return route.fulfill({json:viewer.user})
         if(path==='/rest/v1/users'){
           if(url.searchParams.get('select')==='id,leaderboard_opt_in')consentReads++
-          return route.fulfill({json:[{id:owner.user.id,leaderboard_opt_in:listed}]})
+          return route.fulfill({json:[{id:viewer.user.id,leaderboard_opt_in:listed}]})
         }
-        if(path==='/rest/v1/duels'&&url.searchParams.get('or')?.includes(owner.user.id))return route.fulfill({json:[]})
+        if(path==='/rest/v1/duels'&&url.searchParams.get('or')?.includes(viewer.user.id))return route.fulfill({json:[]})
+        if(showPair&&viewer===owner){
+          if(path==='/rest/v1/duel_results'&&url.searchParams.get('user_id')==='eq.'+owner.user.id)
+            return route.fulfill({json:[{...pair[1],duel_id:duel.id,created_at:duel.created_at}]})
+          if(path==='/rest/v1/duels'&&url.searchParams.get('id')==='in.('+duel.id+')')return route.fulfill({json:[duel]})
+        }
         if(['/rest/v1/ghost_run_sessions','/rest/v1/duel_results'].includes(path)&&
-          url.searchParams.get('user_id')==='eq.'+owner.user.id)return route.fulfill({json:[]})
+          url.searchParams.get('user_id')==='eq.'+viewer.user.id)return route.fulfill({json:[]})
+      }
+      if(showPair&&viewer===owner&&req.method()==='POST'){
+        if(path==='/rest/v1/rpc/get_duel_results'){
+          assert.deepEqual(req.postDataJSON(),{p_duel_id:duel.id})
+          return route.fulfill({json:pair})
+        }
+        if(path==='/rest/v1/rpc/get_duel_history_pairs'){
+          assert.deepEqual(req.postDataJSON(),{p_duel_ids:[duel.id]})
+          return route.fulfill({json:[{duel_id:duel.id,results:pair}]})
+        }
       }
       if(req.method()==='POST'&&path==='/rest/v1/rpc/list_beta_duel_leaderboard'){
         assert.deepEqual(req.postDataJSON(),{p_target_distance_m:null,p_limit:100})
@@ -226,7 +246,27 @@ try {
     assert.equal(await standing.count(),0)
   }
   await page.goto(origin+'/?classic=1')
-  await page.evaluate(([key,session])=>localStorage.setItem(key,JSON.stringify(session)),[sessionKey,owner])
+  async function login(session,look){
+    await page.evaluate(([key,session,look])=>{
+      localStorage.setItem(key,JSON.stringify(session))
+      localStorage.setItem('runnit:street:v1:'+JSON.stringify([session.user.id,'runner']),JSON.stringify(look))
+    },[sessionKey,session,look])
+    viewer=session
+  }
+  const head='svg.soc-badge[data-view="head"] image'
+  const portrait=athlete=>'/street/athletes/'+athlete+'-portrait.webp'
+  async function checkFaces(container,athlete,rank){
+    const lines=container.locator('.soc-row')
+    const mine=container.locator('.soc-row.soc-earned')
+    if(athlete){
+      assert.equal(await mine.count(),1)
+      assert.equal(await mine.locator('[data-rank]').getAttribute('data-rank'),String(rank))
+      assert.equal(await mine.locator(head).getAttribute('href'),portrait(athlete))
+    }else assert.equal(await mine.count(),0)
+    assert.equal(await lines.locator(head).count(),athlete?1:0)
+    assert.equal(await lines.locator('.sr-crest').count(),await lines.count()-(athlete?1:0))
+  }
+  await login(owner,teamLook(1,false))
   // Exercise the profile shortcut without inferring or changing consent.
   await page.goto(origin+'/dna?distance=60&tab=form')
   const dna=page.locator('.account-dna')
@@ -420,6 +460,7 @@ try {
   await noComparison()
   await tab(50).click()
   await rows.first().filter({hasText:'AeroPilot'}).waitFor()
+  await checkFaces(board,'zoe',1)
   assert.match(await standing.textContent(),/#1/)
   assert.equal(distances.at(-1),50)
   assert.ok(!distances.includes(75))
@@ -436,6 +477,7 @@ try {
   await records.getByRole('button',{name:'60 m',exact:true}).click()
   await own.waitFor()
   assert.deepEqual(await ready.locator('.soc-row strong').allTextContents(),['8,100 s','8,104 s','8,42 s'])
+  await checkFaces(ready,'zoe',2)
   standings.set(60,race)
   await capture('rankings-records')
   for(const metric of ['speed','acceleration','wins','streak','duels']){
@@ -447,6 +489,7 @@ try {
   await records.getByRole('tab',{name:'Wertung'}).click()
   await own.waitFor()
   assert.match(await ready.getAttribute('aria-label'),/Duellsiege/)
+  await checkFaces(ready,'zoe',1)
   await records.locator('.record-personal').getByText(/bis zu 150 geladenen Verlaufseinträgen/).waitFor()
   await capture('rankings-ladder')
   await page.goto(origin+'/leaderboard?classic=1')
@@ -455,6 +498,14 @@ try {
   assert.equal(await page.locator('.runnit-legends,.runnit-game-dock').count(),0)
   await records.getByText(/bis zu 150 geladenen Verlaufseinträgen/).waitFor()
   await capture('rankings-rivals')
+  showPair=true
+  await page.reload()
+  const showdown=records.locator('.record-pair')
+  await showdown.waitFor()
+  assert.equal(await showdown.locator(head).getAttribute('href'),portrait('zoe'))
+  assert.equal(await showdown.locator('.sr-crest').count(),1)
+  assert.equal(await showdown.locator('div').last().locator('.sr-crest').count(),1)
+  showPair=false
   standings.set(75,[score(1,owner,10210)])
   await records.getByRole('tab',{name:'Rekorde'}).click()
   await records.getByRole('button',{name:'Archiv'}).click()
@@ -468,13 +519,27 @@ try {
   assert.equal(await board.count(),0)
   assert.equal(distances.at(-1),75)
   await capture('rankings-archive')
+  await checkFaces(ready,'zoe',1)
   await records.getByRole('link',{name:'Zeitvergleich'}).click()
   await board.locator('.soc-row').first().waitFor()
   assert.equal(distances.at(-1),60)
 
+  // Same board, same device and two identical public names. Only the live
+  // session ID can select a private portrait, including after switching.
+  standings.set(60,[{...race[0],username:'AeroPilot'},race[1],race[2]])
+  await login(neon,teamLook(0,false))
+  const recordURL=origin+'/leaderboard?view=records&distance=60'
+  await page.goto(recordURL)
+  await ready.locator('.soc-row').nth(2).waitFor()
+  await checkFaces(ready,'zak',1)
+  assert.equal(await ready.locator('.soc-row').nth(1).locator('.sr-crest').count(),1)
 
   await page.evaluate(key=>localStorage.removeItem(key),sessionKey)
   viewer=null
+  await page.goto(recordURL)
+  await ready.locator('.soc-row').nth(2).waitFor()
+  await checkFaces(ready)
+  standings.set(60,race)
   await page.goto(origin+'/leaderboard?distance=60&all=1')
   await rows.nth(1).filter({hasText:'AeroPilot'}).waitFor()
   await noComparison()

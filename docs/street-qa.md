@@ -1817,3 +1817,23 @@ Der erweiterte lokale Studiolauf mit `STREET_QA_STUDIO_FACE=1` bestand ebenfalls
 Die [Signaturprüfung](ios-native-preview.md#v446--profilgültigkeit-beim-export) prüft nun auch die Grenzen der Profilgültigkeit in UTC. Alle 74 synthetischen iOS-Projektprüfungen bestanden sowohl in der Standardzeitzone als auch mit `TZ=Pacific/Honolulu`. Die Tests prüfen binäre und XML-Profile, fehlende und ungültige Datumsangaben, die Zeitgrenzen und den historischen Nachweis. Die echte Signaturkette und die unabhängige App-ID von 951 bleiben zu bestätigen.
 
 Für V444–446 bestanden lokal 2.726 Tests in 421 Dateien, beide Typprüfungen, beide Webbuilds und zehn paketierte API-Tests. Kein Zugriff auf produktive Konten, keine Änderung der Wertung und kein Apple-Upload.
+
+## V447
+
+[Verlauf](review/v447-verlauf.webp) und [Rangliste](review/v447-rangliste.webp) lokal in Chromium mit synthetischen Konten geprüft. Beim kurzen Verlauf ist das Wochenziel auf 390 px ohne Scrollen zu sehen. Bei 320 px und 125 % Schriftgröße sind die letzte Zeile und beide Ränder des Links nach normalem Scrollen erreichbar. In der Rangliste die eigene Zeile auch bei zwei identischen Anzeigenamen, Kontowechsel per Seitenaufruf und anschließend als Gast geprüft. Fremde Zeilen erhalten keine lokalen Profilbilder. Die Ranglistenfreigabe bleibt unabhängig vom gewählten Look.
+
+Beim [Creator](review/v447-creator.webp) verwarf der ursprüngliche Testfall eine fertige Kachel bei verspätetem Frame. Die fünf Tests des Auslesepuffers prüfen jetzt auch die fertige und die blockierte Übertragung nach 1,6 s. Im Browser wird ein fehlgeschlagener Abruf simuliert. Vor dem Vergleich mit Visier müssen auf beiden Modellen alle drei Gesichtskacheln vollständig geladen sein. Siehe [Vorschaukacheln](street-studio.md#v447--vorschaukacheln).
+
+## V448
+
+[Zielkarte](review/v448-duell.webp) vor und nach der Änderung am regulären Einstieg mit lokal beantworteten HTTP- und WebSocket-Anfragen geprüft. Bei 320, 390, 440 und 844 px sowie 393 px mit simulierten sicheren Rändern werden das Porträt dekodiert, der Abschluss der Maske, die Zentrierung und der Platz der Bedienelemente geprüft. Der Test umfasst auch den Neustart nach einem abgebrochenen Duell.
+
+Bei verweigertem Standortzugriff nennt die gebündelte App die iPhone-Einstellungen. Safari und andere Websitzungen behalten den Website-Hinweis. Getestet mit der simulierten Capacitor-Adresse und drei anderen Adressen, auch einem abweichenden Hostnamen. Das private Training mit Rennvorschau bestand den Browserlauf einschließlich später Ablehnung. Das belegt keine Standortmessung auf einem Gerät.
+
+## V449
+
+[Swift-Paket und Xcode-Referenz](ios-native-preview.md#v449--capacitor-im-xcode-projekt) am lokal erzeugten Projekt überprüft. Das ursprüngliche iOS-Artefakt von V446 überschritt die Grenze von 32 MiB für eine lokale Übertragung. Die lokale Prüfung nutzte die festgelegten Capacitor-Pakete und den aktuellen regulären Offline-Webbuild. Das GitHub-Protokoll von V446 bestätigt die Vorbereitung von 1.1 (1223). Es lag keine signierte App vor.
+
+Für V447–449 bestanden lokal 2.728 Tests in 421 Dateien, 75 synthetische iOS-Projektprüfungen, zehn API-Tests im selben Prozess, beide Typprüfungen und beide Webbuilds.
+
+Der erweiterte Creator-Lauf mit absichtlich unterbrochener Kachel, der Streckentrainingslauf, Ranglisten, Verlauf und der Realtime-Test bestanden in Chromium. Auch die separate Streckensuche im Webexperiment bestand mit verweigertem und erneut erlaubtem Standort. Der zusätzliche Lauf `street-qa-gps.mjs` erreichte die korrekte Meldung im Sprint, scheiterte später beim Laden der Teststrecke mit der alten Kennung `local-silent`. Die Teststrecke erhält nun die gleiche UUID-Struktur wie eine regulär erstellte Strecke. Der Kursleser akzeptiert die neue Kennung und verwirft die alte und fremde Eigentümer. Der komplette Zusatzlauf ist noch zu wiederholen.

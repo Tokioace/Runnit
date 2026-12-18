@@ -795,6 +795,38 @@ class PreparedInputTest(unittest.TestCase):
 
 
 class NativeDependencyTest(unittest.TestCase):
+    def test_swift_package_matches_locked_capacitor_and_rejects_unsynced_template(self):
+        root = Path(__file__).resolve().parents[1]
+        packages = json.loads((root / "package-lock.json").read_text())["packages"]
+        version = packages["node_modules/@capacitor/ios"]["version"]
+        project = 'relativePath = "CapApp-SPM";'
+        pin = f'.package(url: "https://github.com/ionic-team/capacitor-swift-pm.git", exact: "{version}")'
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp, "CapApp-SPM", "Package.swift")
+            path.parent.mkdir()
+            source = f'let package = Package(\n    dependencies: [\n        {pin}\n    ],\n    targets: []\n)'
+            path.write_text(source)
+            verifier.validate_spm_dependency(path, project)
+            for other in (pin.replace(f'exact: "{version}"', 'from: "8.0.0"'),
+                          pin.replace("exact:", "from:"), pin.replace(version, "8.6.1"),
+                          pin.replace("ionic-team", "other"), "// " + pin,
+                          pin + ',\n        .package(path: "../extra")'):
+                with self.subTest(other=other), self.assertRaisesRegex(AssertionError, "Swift dependency"):
+                    path.write_text(source.replace(pin, other))
+                    verifier.validate_spm_dependency(path, project)
+            path.write_text(source)
+            for changed in ("", project + "\nisa = XCRemoteSwiftPackageReference;"):
+                with self.assertRaisesRegex(AssertionError, "Xcode package reference"):
+                    verifier.validate_spm_dependency(path, changed)
+            path.unlink()
+            with self.assertRaisesRegex(AssertionError, "Swift manifest"):
+                verifier.validate_spm_dependency(path, project)
+            copy = Path(temp, "linked.swift")
+            copy.write_text(source)
+            path.symlink_to(copy)
+            with self.assertRaisesRegex(AssertionError, "Swift manifest"):
+                verifier.validate_spm_dependency(path, project)
+
     def test_native_build_tools_use_patched_locked_versions(self):
         root = Path(__file__).resolve().parents[1]
         manifest = json.loads((root / "package.json").read_text())

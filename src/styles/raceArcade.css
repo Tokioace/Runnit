@@ -236,9 +236,13 @@
   display:flex;justify-content:center;align-items:flex-start
 }
 .duel-arrival-portrait svg{
-  margin-top:1%;height:79%;width:auto;max-width:72%;
+  /* Keep the square portrait flush with the bottom of its mask. In a tall
+     panel a fixed SVG height adds empty bands above and below the artwork,
+     cutting the jersey off before the gradient has faded to transparent. */
+  position:absolute;top:41%;left:50%;transform:translate(-50%,-50%);
+  width:72%;height:auto;max-height:79%;aspect-ratio:1;
   filter:drop-shadow(0 2px 2px #00173f) drop-shadow(0 0 7px #bcfaff);
-  mask-image:linear-gradient(#000 58%,transparent 100%)
+  mask-image:linear-gradient(#000 64%,transparent 98%)
 }
 .duel-arrival-portrait:empty::before{
   content:"";position:absolute;inset:0;opacity:.82;

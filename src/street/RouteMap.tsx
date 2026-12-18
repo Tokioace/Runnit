@@ -1,3 +1,4 @@
+import { locationPermission } from '../lib/locationPermission';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { MercatorCoordinate, LngLatBounds, Map as GLMap, Marker, ScaleControl, setWorkerUrl, type GeoJSONSource } from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
@@ -511,7 +512,7 @@ export default function RouteMap(props: Props) {
       wait(false)
       locateAt(undefined)
       warn(error?.code===1
-        ? 'Erlaube dieser Website den Standort und aktiviere auf dem iPhone „Genauer Standort“.'
+        ? locationPermission().detail
         : 'Kein aktueller Standort. Prüfe deine GPS-Freigabe oder verschiebe die Karte.')
     }
     wait(true)

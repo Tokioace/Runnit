@@ -4,6 +4,12 @@
 
 Creator, Profil und Replay verwenden die gespeicherten Merkmale desselben RCB2-Modells. Für den aktuellen Renderer siehe [TeamStudio](../src/street/motion/studio/TeamStudio.tsx), für den Materialstand V416 und für die Entfernung der früheren Körper V420–421. Die älteren Abschnitte halten die Entstehung fest.
 
+## V447 · Vorschaukacheln
+
+Bei einem verspäteten Animationsframe fragt der Creator zuerst ohne Wartezeit ab, ob die GPU die Kachel schon fertiggestellt hat. Die Grenze von 1,5 s beendet weitere Abfragen eines noch ausstehenden Transfers. Scheitert die Aufnahme, ist bei unveränderter Auswahl ein erneuter Versuch im Leerlauf möglich. Zwei aufeinanderfolgende Fehlschläge lösen ohne weiteres Ereignis keine neue Aufnahme aus. Wechsel des Looks, Verlassen der Ansicht und ausgeschaltete Vorschau verwerfen die laufende Arbeit wie bisher. Die Kacheln verwenden weiterhin denselben Runner mit genau den ausgewählten Merkmalen.
+
+Die 360°-Taste hat einen dunklen Untergrund, damit die weiße Beschriftung auch über den hellen Ärmeln lesbar bleibt. Nach dem Anprobieren zeigt der Creator „Vorschau“. Ein bereits gespeicherter Look kann erneut anprobiert werden.
+
 ## V445 · Mehrfaches Speichern
 
 Nach dem ersten erfolgreichen Export merkt sich ausschließlich die aktive Studio-Instanz das Konto, eine Kopie der zwölf Look-Werte und den geschriebenen Bildsatz. Vor einer Wiederverwendung müssen die gespeicherten Einstellungen und der komplette Bildsatz unverändert sein. Ein Kontext- oder Kontowechsel verwirft den Nachweis. Das erste Speichern bleibt synchron. Beim erneuten Speichern desselben Looks entfällt die erneute Berechnung von Körper, Porträt und Kopf. Der Browserfall zählt die drei WebP-Exporte und die lokalen Schreibvorgänge über zwei Klicks.

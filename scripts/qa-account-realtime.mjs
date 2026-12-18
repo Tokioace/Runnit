@@ -234,9 +234,30 @@ try{
         },scene==='realtime-abandoned')
         assert.ok(valid,'Inaccessible header, notice or map action at '+width+' in '+scene)
       }
+      if(scene.startsWith('finish-')){
+        await page.locator('.duel-arrival-portrait svg[data-view=portrait] image').evaluate(async el=>{
+          const probe=new Image()
+          probe.src=el.href.baseVal
+          await probe.decode()
+          if(!probe.naturalWidth||probe.naturalWidth!==probe.naturalHeight)throw Error('Missing or non-square arrival portrait')
+        })
+      }
       await page.screenshot({path:resolve(output,scene+'-'+width+'.png'),animations:'disabled'})
       assert.deepEqual(errors,[])
       if(scene.startsWith('finish-')){
+        // A square Creator portrait may have space at its sides, never a
+        // blank strip under the jersey where the fade should finish.
+        const portrait=page.locator('.duel-arrival-portrait svg[data-view=portrait]')
+        assert.ok(await portrait.evaluate(el=>{
+          const mask=el.getBoundingClientRect()
+          const image=el.querySelector('image').getBoundingClientRect()
+          const panel=el.parentElement.getBoundingClientRect()
+          return getComputedStyle(el).maskImage!=='none'&&image.height>0&&
+            Math.abs(mask.bottom-image.bottom)<=1&&Math.abs(image.height-image.width)<=1&&
+            Math.abs(image.left+image.width/2-panel.left-panel.width/2)<=1&&
+            image.top>=panel.top-1&&image.bottom<=panel.bottom+1&&
+            image.left>=panel.left-1&&image.right<=panel.right+1
+        }),'Clipped arrival portrait in '+scene+' at '+width)
         const layout=await page.locator('.race-arcade-finish').evaluate(el=>{
           const buttons=Array.from(el.querySelectorAll('button'))
           return {overflow:el.scrollWidth-el.clientWidth,controls:buttons.length,

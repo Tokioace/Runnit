@@ -1,3 +1,4 @@
+import { locationPermission } from '../lib/locationPermission';
 import { legacySprint60 } from '../lib/legacySprint60';
 import { readPendingDuelId } from '../lib/pendingDuelFinish';
 import AccountSprintFinish from '../components/race/AccountSprintFinish';
@@ -473,7 +474,7 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
     if (unmountedRef.current) return;
     // Do not change preparation state from an already hidden page.
     if (phaseRef.current !== 'running' && document.visibilityState !== 'visible') return;
-    const text = err.code === 1 ? 'Standort gesperrt. Erlaube dieser Website den Zugriff und aktiviere „Genauer Standort“ in den Ortungsdiensten.'
+    const text = err.code === 1 ? 'Standort gesperrt. ' + locationPermission().detail
       : err.code === 2 ? 'GPS nicht verfügbar. Prüfe die Ortungsdienste und versuche es im Freien erneut.'
         : 'GPS-Zeitüberschreitung. Bitte im Freien erneut versuchen.';
     // Replacing a location provider can briefly report POSITION_UNAVAILABLE.
@@ -523,7 +524,7 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
     if (!user) { setNotice('Zum Speichern und Laufen bitte zuerst anmelden.'); return; }
     setRecovery(null);
     if (!window.isSecureContext || !navigator.geolocation) {
-      setCurrentPhase('error'); setNotice('GPS benötigt HTTPS und ein Gerät mit Ortungsdiensten.'); return;
+      setCurrentPhase('error'); setNotice(locationPermission().unavailable); return;
     }
     if (preparingRef.current || !lifetime.current.isActive()) return;
     if (document.visibilityState !== 'visible' ||

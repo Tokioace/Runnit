@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 18. Dezember 2026 · V446 · Profil, Kalender und Signierung · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 18. Dezember 2026 · V449 · Verlauf, Rangliste, Zieleinlauf und Creator · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V446
+## Aktueller Prüfstand V449
+
+Alle sechs GitHub-Prüfungen von V446 (`16825997`) bestanden, einschließlich [Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/50290756161) und [isolierter Wiederherstellungsprobe](https://github.com/Tokioace/Runnit/actions/runs/50290756329). Das SQL-Paket stimmte mit den geprüften Quellen überein. Für [1.1 (1223)](https://github.com/Tokioace/Runnit/actions/runs/50290756197) stimmen Eingabebeleg und SHA-256 im Protokoll überein. Signatur und Upload wurden übersprungen.
+
+[V447](street-qa.md#v447) macht das Wochenziel nach einem einzelnen Rennen erreichbar und zeigt das eigene Porträt in Rekorden und Wertung. [V448](street-qa.md#v448) verbindet die 1v1-Zielkarte mit dem Profilbild und erklärt die Standortfreigabe je nach Laufzeitumgebung. [V449](street-qa.md#v449) prüft die Swift-Abhängigkeit im erzeugten iOS-Projekt. Die 60-m-Aktivierung und das gemeinsame Replay auf RUNNIT-BETA, der unabhängige Identitätsnachweis für 951, die Geräteprüfungen und die Verteilung sind offen.
+
+## Prüfstand V446
 
 Alle sechs GitHub-Prüfungen von V443 bestanden, einschließlich [Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/50287225639) und [isolierter Wiederherstellungsprobe](https://github.com/Tokioace/Runnit/actions/runs/50287225440). Die Installations- und Rücksetzdateien stimmten mit dem geprüften Quellstand überein. Für [1.1 (1222)](https://github.com/Tokioace/Runnit/actions/runs/50287225706) ist die Vorbereitung belegt. Es gab keinen signierten Export und keinen Upload.
 

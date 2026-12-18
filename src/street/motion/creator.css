@@ -282,7 +282,13 @@
     radial-gradient(closest-side at 75% 55%,#010e29b5,transparent),
     radial-gradient(closest-side,#001735e6,#052f5099 60%,transparent);
 }
-.run-atelier .kit-spin:active{color:var(--aero-lime)}
+/* The turn control overlaps white sleeves and iridescent fabrics. Keep
+   the glass highlights, but give its white icon a solid dark base. */
+.run-atelier .kit-glass.kit-spin {
+  background:var(--studio-blue),#031932;
+  color:#fff;
+}
+.run-atelier .kit-glass.kit-spin:active{color:var(--aero-lime)}
 @media(max-height:754px) {
   .run-atelier .kit-gallery{top:52%; gap:4px;}
   .run-atelier .kit-gallery .kit-samples{gap:2px; padding:2px}

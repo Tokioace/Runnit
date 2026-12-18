@@ -29,7 +29,7 @@ function fixture(t,offline=false){
   },{get:(obj,key)=>obj[key]??(()=>{})})
   const target=catalogueTarget(gl,offline)
   calls.length=0
-  return {gl,target,calls,frames,tick(){
+  return {gl,target,calls,frames,mock,tick(){
     const [i,cb]=frames.entries().next().value
     frames.delete(i)
     cb()
@@ -89,5 +89,24 @@ test('WebGL copy failure leaves packaged art visible and never reuses a previous
   assert.equal(frames.size,0)
   assert.equal(calls.filter(c=>c==='copy').length,1)
   assert.equal(calls.filter(c=>c==='deleteSync').length,3)
+  target.dispose()
+})
+
+test('late animation frames keep completed tiles but stop polling a stalled fence',async t=>{
+  const {gl,target,calls,tick,frames,mock}=fixture(t)
+  let now=0
+  mock('performance',{now:()=>now})
+  const delayed=target.take(()=>{})
+  now+=1600
+  tick()
+  assert.equal(await delayed,'data:image/webp;base64,test')
+  gl.clientWaitSync=()=>gl.TIMEOUT_EXPIRED
+  const stuck=target.take(()=>{})
+  now+=1600
+  tick()
+  assert.equal(await stuck,undefined)
+  assert.equal(frames.size,0)
+  assert.equal(calls.filter(c=>c==='copy').length,1)
+  assert.equal(calls.filter(c=>c==='deleteSync').length,2)
   target.dispose()
 })

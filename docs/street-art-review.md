@@ -6,6 +6,13 @@ Vergleichsbasis bfdc8ee5, Webexperiment Street Rivals, 13.12.2026. Abgleich der 
 
 A Home mit Läufer in Untersicht, Glas über nassem Asphalt und Startblock. B Sprint-Trio mit Kartenwahl, Rückenansicht am Start, Fluchtpunkt im Livebild. C Zielbogen, Ergebnisvergleich und Replay. D Street-Routes-Trio mit Panorama, Karteneditor und Streckenübersicht. E Identität, Radar und Ganzkörper. F öffentliches Profil mit Porträt und Form. G Crew-Chat am Wasser. H Startmotiv im Hochformat, zweimal geliefert. I breites Startmotiv. J neun Storyboard-Einstellungen über 16 Sekunden. K Tutorial-Trio inklusive Creator. L Charakterbogen. Die Bezeichnungen der Figuren aus L sind durch Zak und Zoe ersetzt. L bestimmt die Figuren, H–K die Regie. E liefert die Komposition, die Tageslichtpalette kommt aus A–D.
 
+## V447–448 · Verlauf, Rangliste, Creator und Ziel
+
+- C/E. [Meine Rennen](review/v447-verlauf.webp) zeigt vor und nach der Korrektur denselben einzelnen Lauf. Rechts folgt der Wochenziel-Link der Liste. Er verschwindet auch bei größerer Schrift nach dem Scrollen nicht unter der Navigation.
+- E/F. In den [Ranglisten](review/v447-rangliste.webp) steht oben die bisherige Ansicht mit Initialen und unten die eigene Figur aus dem Testprofil. Der erste Platz eines anderen Kontos links bleibt bei seinen Initialen. Rechts ist ausschließlich das Archiv zu sehen.
+- K/L. Im [Creator](review/v447-creator.webp) ist die 360°-Taste rechts auch über hellen Ärmeln lesbar. Die rechte Spalte zeigt alle drei Gesichtskacheln nach dem Laden. In der früheren Aufnahme von Zoe links waren noch Nummern sichtbar. Kacheln laden asynchron. Die Bilder belegen keine gemessene Beschleunigung.
+- C/E. Beim [1v1-Ziel](review/v448-duell.webp) endet links das Trikot mit einer geraden Schnittkante. Rechts wird das quadratische Porträt bis zur unteren Bildkante ausgeblendet. Oben ist die Ansicht bei 390 × 844, unten bei 320 × 568 zu sehen. Bei kleinem Format bleibt die Überschrift unterhalb des Gesichts. Der Check umfasst das Warten auf die Gegenzeit, den Verbindungsfehler und das Warten auf die Entscheidung.
+
 ## V444–445 · Creator, Profil und Kalender
 
 - E/K/L. [In der rechten Leiste](review/v444-trikots.webp) ragt bei 390 × 844 links der untere Rand eines zusätzlichen Trikots ins Bild. Rechts sieht man sieben vollständige Kacheln. Oben ist das letzte Trikot gewählt, unten das siebte. Für beide Zustände bleibt der ausgewählte Look erkennbar. Die Angabe zum lokalen Speichern wurde bereits in V440 geändert. Links ist jeweils V438.

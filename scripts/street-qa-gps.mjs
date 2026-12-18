@@ -127,13 +127,14 @@ try {
   await context.clearPermissions()
   await context.grantPermissions([], {origin: target.origin})
   await sensors.click()
-  await state('error').getByText(/Standort gesperrt/).waitFor()
+  await state('error').getByText(/Standort gesperrt.*Website.*Browser-Einstellungen/).waitFor()
   await context.grantPermissions(['geolocation'], {origin: target.origin})
   // GPS activation, motion permission, and having a GPS fix are independent.
   // Some mobile webviews never settle a request, even after its timeout.
   const stuck = await context.newPage()
   await stuck.clock.install()
-  await stuck.addInitScript(id => {
+  const practiceId='local-'+randomUUID()
+  await stuck.addInitScript(([id,practiceId]) => {
     localStorage.setItem('runnit:street:v1:' + JSON.stringify([id, 'tour']), 'done')
     Object.defineProperty(window, 'DeviceMotionEvent', {value: {requestPermission: async () => 'granted'}})
     Object.defineProperty(navigator,'userActivation',{value:undefined})
@@ -144,9 +145,9 @@ try {
     navigator.geolocation.getCurrentPosition=ok=>window.pendingFixes.push(ok)
     window.sample=(accuracy,latitude=10)=>({timestamp:Date.now(),coords:{latitude,longitude:0,accuracy}})
     sessionStorage.setItem('runnit:practice:v1:'+id,JSON.stringify([{
-      owner:id,id:'local-silent',points:[[0,10],[0,10.001]],history:[],meters:111,name:'GPS-Test',public:0,
+      owner:id,id:practiceId,points:[[0,10],[0,10.001]],history:[],meters:111,name:'GPS-Test',public:0,
     }]))
-  },owner)
+  },[owner,practiceId])
   await stuck.route('**/*',route => new URL(route.request().url()).origin===target.origin ? route.continue() : route.abort())
   const activateGps = async () => {
     await stuck.getByRole('button',{name:/Sensoren freigeben/i}).click()
@@ -172,7 +173,7 @@ try {
   await stuck.locator('[data-sprint=ready]').getByText('± 4 m',{exact:true}).waitFor()
   // The location watch can stay silent at a stationary start. The fallback
   // must respect point A, retire old samples and stop polling during a run.
-  await stuck.goto('/routes?run=local-silent')
+  await stuck.goto('/routes?run='+practiceId)
   await stuck.getByLabel('Strecke und Auslauf vor Ort geprüft').check()
   await stuck.getByRole('button',{name:'GPS aktivieren & starten'}).click()
   await stuck.waitForFunction(()=>window.pendingFixes.length>0)

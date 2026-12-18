@@ -1,3 +1,4 @@
+import { locationPermission } from '../lib/locationPermission';
 import type { DuelRematch } from '../hooks/useDuelRematch';
 import { randomIndex } from '../lib/randomIndex';
 import { eventPath, type SprintPlan } from '../street/privatePlan';
@@ -921,9 +922,8 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
   const displayedGps = useDisplayedGps(streetRace ? candidate : null);
   const oldPin = Boolean(streetRace && userCoords && displayedGps.issue !== 'ready');
   const locationProblem = sessionProblem ? 'Sitzung nicht bestätigt. Prüfe deine Verbindung und versuche es erneut.'
-    : insecureContext ? 'Öffne RUNNIT über HTTPS, um GPS zu verwenden.'
-    : unsupported ? 'Dieser Browser unterstützt keine Standortermittlung.'
-    : locationError === 'denied' ? 'Erlaube RUNNIT den Standort und aktiviere auf dem iPhone „Genauer Standort“ in den Ortungsdiensten.'
+    : insecureContext || unsupported ? locationPermission().unavailable
+    : locationError === 'denied' ? locationPermission().detail
     : locationError === 'timeout' ? 'Kein neues GPS-Signal. Geh ins Freie und versuche es erneut.'
     : provisional ? 'Start wartet auf aktuelles GPS.'
     : locationError || coords && !userCoords ? 'Standort nicht verfügbar. Prüfe die Ortungsdienste und versuche es im Freien erneut.'
@@ -1265,7 +1265,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
     : sessionChecking ? 'Sitzung wird geprüft.'
     : sessionProblem ? 'Oben erneut prüfen.'
     : locationError === 'denied' ? 'Standort in den Einstellungen erlauben.'
-    : insecureContext || unsupported ? 'Browser mit GPS nötig.'
+    : insecureContext || unsupported ? 'Standort nicht verfügbar.'
     : locating ? 'Warte auf GPS.'
     : gpsUncertain ? 'GPS am Start noch unsicher.' : undefined;
   // The original lobby replaces the button label after an earlier Ready.
@@ -1284,7 +1284,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
     : sessionProblem ? { status: 'Sitzung nicht bestätigt · GPS pausiert', label: 'Sitzung erneut prüfen', retry: requestOnce }
     : (insecureContext || unsupported) && locationProblem ? { status: locationProblem, label: 'GPS nicht verfügbar' }
     : locating ? { status: 'Startpunkt bleibt gewählt', label: 'GPS wird gesucht …' }
-    : { status: locationError === 'denied' ? 'Standort im Browser erlauben' : 'Kein GPS-Signal · Geh ins Freie',
+    : { status: locationError === 'denied' ? locationPermission().short : 'Kein GPS-Signal · Geh ins Freie',
         label: 'GPS erneut prüfen', retry: requestOnce };
   // Browser motion and GPS callbacks can be suspended when iOS locks the screen.
   // Keep it awake for the entire countdown and race, not just the step sampler.

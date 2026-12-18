@@ -582,7 +582,7 @@ try {
       assert.deepEqual((await calls()).clear,scenario==='permission'?[0,0]:[0])
       if(completes)await result(scenario,history?'0:18,00':'0:12,00')
       else if(scenario==='permission') {
-        assert.match(await panel.innerText(),/Einstellungen oder nutze die Rennvorschau/)
+        assert.match(await panel.innerText(),/Browser-Einstellungen oder nutze die Rennvorschau/)
         await briefing('permission')
       } else await capture(scenario)
     }
