@@ -120,6 +120,29 @@ test('an unshared look gets only a disclosed timing marker without a substitute 
   }
 })
 
+test('a lost duel check and fresh comparison mount paused at the same local timestamp',t=>{
+  const ownTime={current:5250}
+  for(const ghost of [undefined,opponent]){
+    const html=render(t,{mode:'duel',ghost,ownTime})
+    sharedClock(html,ghost?8200:7500)
+    assert.match(html,/aria-label="Zeit im Replay"[^>]*value="5250"/)
+    assert.match(html,/aria-label="Replay starten"/)
+    assert.doesNotMatch(html,/aria-label="Pause"|aria-label="Replay schließen"/)
+    assert.equal(html.includes('data-side="rival"'),!!ghost)
+  }
+})
+
+test('a duel cannot carry set time or the later rival finish into the local player or other modes',t=>{
+  for(const [current,expected] of [[-780,0],[8200,7500],[NaN,0],[Infinity,0],[4000,4000]]){
+    for(const mode of ['duel','ghost','solo']){
+      const html=render(t,{mode,ownTime:{current}})
+      const slider=html.match(/<input[^>]*aria-label="Zeit im Replay"[^>]*>/)[0]
+      assert.ok(slider.includes('value="'+(mode==='duel'?expected:0)+'"'))
+      assert.doesNotMatch(html,/data-side="rival"|Rivale/)
+    }
+  }
+})
+
 function sharedClock(html,ms){
   const sliders=html.match(/<input\b[^>]*aria-label="Zeit im Replay"[^>]*>/g)??[]
   assert.equal(sliders.length,1)

@@ -46,20 +46,25 @@ export default function DuelPairReplay({supabase,session,duelId,userId,distance,
     if(!session||!clean||clean.timeMs!==ms||clean.points.slice(0,-1).some(p=>p.m===distance))return;
     return {supabase,session,userId,duelId,distance,ms,opponentMs:rivalMs,run:clean};
   },[supabase,session,userId,duelId,distance,ms,rivalMs,run]);
-  const [view,show]=useState<ReplayView & {scope:typeof scope}>();
+  const [view,show]=useState<ReplayView & {scope:typeof scope; ownTime?:{current:number}}>();
   const issue=useRef<ReturnType<typeof openDuelReplayView>['issue']>();
 
   useLayoutEffect(()=>{
     show(undefined);
     if(!scope||scope.session.aborted)return;
     const {supabase,session,run,...race}=scope;
+    // Remount the player to retire both GPU lanes on loss of permission.
+    // Only the owner's displayed time survives a failed check and retry.
+    let ownTime:{current:number}|undefined;
     const controller=openDuelReplayView(session,race.duelId,(op,signal)=>duelReplay(supabase,{
       ...race,session,signal,run:op==='share'||op==='take'||op==='share_look'||op==='take_look'?run:undefined,
       look:op==='share_look'?profileLook(race.userId):undefined,
     },op),next=>{
       if(!next.peer&&root.current?.querySelector('dialog[open] .st-lane[data-pair=duel]'))
         restoreFocus.current=true;
-      show({...next,scope});
+      if(next.peer)ownTime??={current:0};
+      else if(next.phase!=='error'&&next.phase!=='checking')ownTime=undefined;
+      show({...next,scope,ownTime});
     });
     issue.current=controller.issue;
     return ()=>{
@@ -105,6 +110,6 @@ export default function DuelPairReplay({supabase,session,duelId,userId,distance,
       </div>
     </div>}
     <AccountReplay key={current?.peer?'pair':'own'} userId={userId} distance={distance} ms={ms}
-      mode="duel" run={run} ghost={current?.peer} rivalLook={current?.rivalLook}/>
+      mode="duel" run={run} ghost={current?.peer} rivalLook={current?.rivalLook} ownTime={current?.ownTime}/>
   </div>;
 }

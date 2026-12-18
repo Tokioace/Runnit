@@ -25,6 +25,7 @@ export type SprintReplayProps = {
   points?:Progress[]
   ghost?:SprintGhost
   rivalLook?:Look
+  ownTime?:{current:number}
   externalGhost?:boolean
   path?:Point[]
   mode?:'solo'|'ghost'|'duel'|'route'
@@ -86,12 +87,13 @@ export function comparisonLabel(pair:Pair,frame:ReturnType<Pair['at']>,elapsed:n
   return leader?(leader==='own'?'Du':rival)+' +'+replayDistance(gapM):'Gleichauf'
 }
 
-export default function SprintReplay({points,distance,ms,ghost,rivalLook,externalGhost,userId,path,mode,label='RUNNIT',onGhostClose}:SprintReplayProps){
+export default function SprintReplay({points,distance,ms,ghost,rivalLook,externalGhost,userId,path,mode,label='RUNNIT',onGhostClose,ownTime}:SprintReplayProps){
   // The set animation is a visual lead-in only. Never pass negative
   // time to the trace, controls, split selection or race clock.
   const leadIn=780
   const [playing,toggle]=useState(false)
-  const [stamp,seek]=useState(0)
+  const [stamp,seek]=useState(()=>mode==='duel'&&ownTime&&Number.isFinite(ownTime.current)
+    ?Math.max(0,Math.min(ms,ownTime.current)):0)
   const [rate,speed]=useState<ReplayRate>(1)
   // A paused GO after a skipped set is distinct from a seek to zero.
   const [started,markStarted]=useState(false)
@@ -131,7 +133,7 @@ export default function SprintReplay({points,distance,ms,ghost,rivalLook,externa
   const outfit=useMemo(()=>drawRunner?profileLook(userId):undefined,[drawRunner,userId,expanded,revision])
   const model=useMemo(()=>new ReplayStart(),[userId])
   const loading=useSyncExternalStore(model.listen,model.loading,model.loading)
-  const pos=useRef(0)
+  const pos=useRef(stamp)
   const replayTime=(t:number)=>onCourse||mode==='route'?formatRaceClock(t):t?formatRaceTime(t):'0,00 s'
   const canExpand=!onCourse&&mode!=='route'&&isRecordedDistance(distance)
   const pair=useMemo(()=>canExpand&&points&&ghost&&(mode==='ghost'||mode==='duel')
@@ -140,6 +142,11 @@ export default function SprintReplay({points,distance,ms,ghost,rivalLook,externa
   // follow the account runner. Full screen also exposes the other lane.
   const duration=pair?.durationMs??ms
   const elapsed=Math.min(duration,Math.max(0,stamp))
+  useLayoutEffect(()=>{
+    // Never carry the start animation or a rival's longer finish into the
+    // local timeline. Follow committed frames and local seeks, not wall time.
+    if(mode==='duel'&&ownTime)ownTime.current=Math.min(ms,elapsed)
+  },[mode,ownTime,ms,elapsed])
   // Match the precision of the two lane times on the shared clock and
   // the runner's finish split. A few milliseconds can decide the result.
   const pairTime=pair&&comparisonSeconds(pair.firstFinishMs,duration,duration-pair.firstFinishMs<1000)

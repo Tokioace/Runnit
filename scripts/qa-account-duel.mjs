@@ -1316,23 +1316,51 @@ function sharedDuelReplay(duel,results,output){
     // on screen. Manual recovery requires a fresh status and a fresh take.
     const owner=clients.get(host)
     assert.ok(await owner.locator('dialog[open] '+pair).isVisible())
+    const playhead=owner.locator('section.account-replay input[aria-label="Zeit im Replay"]')
+    const chase=Number(await playhead.inputValue())
+    assert.equal(chase,5250)
     failNextPoll=true
     await owner.getByText(/Freigabe konnte nicht geprüft werden/).waitFor({timeout:15000})
     assert.equal(failNextPoll,false)
     await localOnly(host)
+    assert.equal(Number(await playhead.inputValue()),chase)
+    assert.ok(await button(owner,'Replay starten').isVisible())
     assert.ok(await button(owner,'Vergleich schließen').evaluate(el=>el===document.activeElement))
     assert.equal(await button(owner,'Spur mit Look freigeben').count(),0)
     assert.ok(await button(owner,'Freigabe widerrufen').isVisible())
     assert.ok(await clients.get(peer).locator(pair).isVisible())
     await review(owner,'duel-inline-interrupted')
+    // The owner can inspect another instant without access to the peer.
+    // A freshly authorized comparison must honor this newer local seek.
+    const requested=6000
+    await playhead.evaluate((input,t)=>{
+      input.valueAsNumber=t
+      input.dispatchEvent(new Event('input',{bubbles:true}))
+    },requested)
+    assert.equal(Number(await playhead.inputValue()),requested)
+    await localOnly(host)
     assert.ok(taken.delete(host))
     resuming.set(host,'status')
     await button(owner,'Erneut prüfen').click()
     await owner.locator(pair).waitFor({timeout:15000})
     assert.ok(taken.has(host)&&!resuming.has(host))
-    await assertPairKits(owner.locator(pair),host,192)
+    const restored=await assertPairKits(owner.locator(pair),host,192)
+    assert.equal(Number(await playhead.inputValue()),requested)
+    assert.ok(await button(owner,'Replay starten').isVisible())
+    for(const [index,id] of [host,peer].entries()){
+      const m=Number(await restored[index].getAttribute('data-m'))
+      assert.ok(Math.abs(m-atTime(runs.get(id).points,requested))<.001)
+    }
     assert.deepEqual(await owner.evaluate(k=>JSON.parse(localStorage.getItem(k)),runnerKey(host)),sharedLook(host))
     await review(owner,'duel-inline-restored')
+    await button(owner,'Replay starten').click()
+    await owner.waitForFunction(t=>{
+      const bar=document.querySelector('section.account-replay input[aria-label="Zeit im Replay"]')
+      if(!bar||Number(bar.value)===t)return false
+      if(Number(bar.value)<t)throw Error('Recovered comparison restarted at the line')
+      document.querySelector('section.account-replay button[aria-label="Pause"]')?.click()
+      return true
+    },requested)
     await Promise.all([host,peer].map(suspend))
     // Online can precede pageshow. A cached page remains suspended even
     // if Chromium still reports visibilityState=visible during this event.
