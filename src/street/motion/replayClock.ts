@@ -33,7 +33,7 @@ export class ReplayStart extends EventTarget {
   // second lane that is still preparing its own mesh or WebGL context.
   private pending=new Set<object>()
   private failed=new Set<object>()
-  // For two 3D lanes, enqueue a new frame only after both previous
+  // For one or two 3D lanes, enqueue a new frame only after previous
   // draws complete. Never await a GPU or let it own the race clock.
   private draws=new Map<WebGL2RenderingContext,WebGLSync>()
   release(gl:WebGL2RenderingContext){
@@ -115,7 +115,7 @@ export function watchReplay({model,position,playing,duration,rate,expanded,seek,
         return
       }
       // Paint the first set pose on its own frame. If the model still
-      // hasn't arrived, let the vector fallback start at zero instead.
+      // hasn't arrived, start the position marker at zero instead.
       waiting=0
       start=now
       if(model?.loading())initial=position.current=0

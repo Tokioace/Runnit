@@ -1,12 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V417 · Messabdeckung und Profil im Replay · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 18. Dezember 2026 · V418 · Wiedergabe der Profilmodelle · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V417
+## Aktueller Prüfstand V418
 
-Die [Offline-Auswertung](gps-field-validation.md#v417) zählt wiederholte identische Browseraufnahmen auch nach Korrektur der Referenzzeit als nicht auswertbar. [V416](https://github.com/Tokioace/Runnit/commit/4c006807fb2556dc284ea01a29b94dbbdc9d7968) und V417 werden zusammen im PR geprüft. Erneut auf beide Profilmodelle, die Rückkehr zur Gastansicht und den Ghost-Fokus achten. Die reale 60-m-Umstellung, die Abnahme auf iPhones, der signierte Build und der Nachweis für die externe Testgruppe stehen aus.
+Der [Browserlauf V417](https://github.com/Tokioace/Runnit/actions/runs/50188097589) lieferte beide neuen Profile und deren 60-m-Replays. Beim Sprung zur mittleren Zwischenzeit während der Wiedergabe lief das Klickzeitlimit ab. [V418](street-qa.md#v418) begrenzt ausstehende Zeichenaufträge auch beim Einzelmodell. Die Ursache des Timeouts ist damit noch nicht nachgewiesen.
+
+Die [Offline-Auswertung](gps-field-validation.md#v417) zählt wiederholte identische Browseraufnahmen auch nach Korrektur der Referenzzeit als nicht auswertbar. [V416](https://github.com/Tokioace/Runnit/commit/4c006807fb2556dc284ea01a29b94dbbdc9d7968) und V417 waren gemeinsam im Browserlauf enthalten. Erneut auf beide Profilmodelle, die Rückkehr zur Gastansicht und den Ghost-Fokus achten. Die reale 60-m-Umstellung, die Abnahme auf iPhones, der signierte Build und der Nachweis für die externe Testgruppe stehen aus.
 
 ## V416
 

@@ -1606,3 +1606,9 @@ Nach einer Abmeldung oder Rückkehr aus dem Seiten-Cache kann noch eine positive
 Die Regression mit echtem Supabase-JavaScript-SDK und lokaler Testantwort entfernt die erste Sitzung während der Pause. Eine verspätete Aktualisierung darf weder den leeren Zustand noch die anschließende Passwortanmeldung des zweiten Kontos überschreiben. Nur der simulierte Passwortaufruf darf den Testtransport erreichen. Keine echten Zugangsdaten, keine Freigabe für Geräte.
 
 Der [V415-Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/50186333667) bestätigte den anonymen Abruf nach der Abmeldung und die Rückkehr zum eigenen Profil. Beim Austausch der lokalen Ghost-Spur blieb der Auslöser während des Sitzungsdialogs ohne Fokus. Die App merkt sich jetzt das Ziel bis zum Ende der Prüfung. Nur ein noch verbundener Knopf derselben Anmeldung darf den Fokus zurückbekommen. Die bestehende Prüfung im 60-m-Menü bleibt unverändert.
+
+## V418
+
+Im 60-m-Kontentest mit beiden Profilen aus dem laufenden Start in Zeitlupe auf 30 m springen. Die Anzeige muss dort pausieren, die korrekte Zwischenzeit und wieder 1× zeigen. Die zweite Person prüft zusätzlich den Sprung zum Start und die Zielzeitlupe. Das Klicklimit bleibt unverändert.
+
+Für jede aktive WebGL-Bahn den Abschluss des vorherigen Bildes ohne Wartezeit abfragen. Die Uhr läuft weiter, Zwischenbilder dürfen entfallen. GO, das Ende der ersten 1,5 s, das Ziel und manuelle Sprünge bleiben unmittelbar. Spätestens nach 150 ms wieder zeichnen. Beim Schließen oder Verlust des Kontexts die zugehörige Synchronisation freigeben. Auf beiden iPhones beim Sprung, Pausieren und Wiederöffnen prüfen, dass das Profil und die Zeit erhalten bleiben.

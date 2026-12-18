@@ -118,7 +118,7 @@ function ProfileRunner({model,canvas,look,m,distance,ready,pair,compact}:Props){
         if(token!==generation){current?.close();return}
         if(!current)return failed()
         scene=current
-        if(pair)gpu=node.getContext('webgl2')
+        gpu=node.getContext('webgl2')
         const draw=()=>{
           paint(current,ground.current!,position.current.m,distance,position.current.ready)
           if(gpu)model.submitted(gpu)

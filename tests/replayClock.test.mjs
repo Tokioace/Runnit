@@ -408,19 +408,42 @@ test('a failed lane cancels only the set pose and the other lane cannot clear th
   r.close()
 })
 
+function device(){
+  return {
+    pending:true,deleted:[],SYNC_GPU_COMMANDS_COMPLETE:1,TIMEOUT_EXPIRED:2,
+    fenceSync:(condition,flags)=>{assert.deepEqual([condition,flags],[1,0]);return {}},
+    clientWaitSync(fence,flags,timeout){
+      assert.deepEqual([flags,timeout],[0,0])
+      return this.pending?2:3
+    },
+    deleteSync(fence){assert.ok(!this.deleted.includes(fence));this.deleted.push(fence)}
+  }
+}
+
+test('solo GPU backpressure preserves the slow cut boundary and resumes on release',t=>{
+  const r=replay(t,{time:1490,rate:'start'})
+  const gpu=device()
+  r.advance(16)
+  r.model.submitted(gpu)
+  r.advance(16)
+  assert.equal(r.position.current,1498)
+  assert.deepEqual(r.painted,[1494])
+  r.advance(8)
+  assert.deepEqual(r.painted,[1494,1500])
+  r.model.submitted(gpu)
+  assert.equal(gpu.deleted.length,1)
+  r.advance(24)
+  assert.equal(r.position.current,1524)
+  assert.deepEqual(r.painted,[1494,1500])
+  r.model.release(gpu)
+  assert.equal(gpu.deleted.length,2)
+  r.advance(20)
+  assert.deepEqual(r.painted,[1494,1500,1544])
+  r.close()
+})
+
 test('a slow rival coalesces both draws without moving the finish or blocking the UI',t=>{
   const r=replay(t,{time:0})
-  function device(){
-    return {
-      pending:true,deleted:[],SYNC_GPU_COMMANDS_COMPLETE:1,TIMEOUT_EXPIRED:2,
-      fenceSync:(condition,flags)=>{assert.deepEqual([condition,flags],[1,0]);return {}},
-      clientWaitSync(fence,flags,timeout){
-        assert.deepEqual([flags,timeout],[0,0])
-        return this.pending?2:3
-      },
-      deleteSync(fence){assert.ok(!this.deleted.includes(fence));this.deleted.push(fence)}
-    }
-  }
   const own=device(),peer=device()
   r.advance(20)
   r.model.submitted(own)
