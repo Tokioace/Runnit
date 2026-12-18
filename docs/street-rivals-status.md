@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 18. Dezember 2026 · V457 · Abmeldung, Einladungen und iOS-Paketprüfung · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 18. Dezember 2026 · V458 · Serverprüfung im Termin und PostgREST-Rechte · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V457
+## Aktueller Prüfstand V458
+
+[V458](street-qa.md#v458) prüft 60 m direkt in der Terminansicht. Eine geänderte Uhrzeit muss vor Zusage oder Check-in erneut vom Server gelesen werden. Die [Wiederherstellungsprüfung](fresh-database-rehearsal.md#v458) erkennt weitere Ausfälle des API-Zugangs. Die echte Sicherung und Wiederherstellungsprobe sowie die 60-m-Aktivierung auf RUNNIT-BETA stehen weiterhin aus.
+
+Alle sechs GitHub-Prüfungen für V457 (`dfa04ac8`) bestanden, einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/50362641989). Der Eingabebeleg für [1.1 (1228)](https://github.com/Tokioace/Runnit/actions/runs/50362641993) ist geprüft. Die macOS-Aufträge für Simulator und TestFlight wurden übersprungen. Das [SQL-Probenpaket](https://github.com/Tokioace/Runnit/actions/runs/50362642024) entspricht dem V457-Quellstand.
+
+## Prüfstand V457
 
 [V457](street-qa.md#v457) ergänzt die Bestätigung vor der globalen Abmeldung und prüft bei eingehenden 60-m-Anfragen die Verfügbarkeit, bevor der Kalender eine Zeitwahl anbietet. Die persönliche Webvorschau bleibt auf V454. Der [iOS-Workflow](ios-native-preview.md#phase-6--signed-testflight-candidate-evidence-open) vergleicht vor dem Entpacken die vom Vorbereitungsauftrag übergebene Prüfsumme.
 

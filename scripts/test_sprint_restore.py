@@ -69,6 +69,36 @@ printf '%064d|%064d\\n' "0x$instance" "0x$data"
         self.assertTrue(sql.rstrip().endswith('ROLLBACK;'))
         self.assertNotRegex(sql, r'(?i)\b(?:INSERT|UPDATE|DELETE|TRUNCATE|ALTER|DROP|CREATE|COPY|COMMIT|nextval|setval)\b')
 
+    def test_postgrest_requires_effective_connect_and_preserves_distinct_grants(self):
+        guard, digest = INVENTORY.read_text().split("USING ERRCODE='RNCON';")
+        self.assertIn("SELECT FROM pg_roles WHERE rolname='authenticator'", guard)
+        self.assertIn("has_database_privilege(oid,current_database(),'CONNECT')", guard)
+        for clause in ['rolcanlogin', 'rolconnlimit<>0', 'NOT rolsuper', 'NOT rolbypassrls',
+                       "pg_has_role(oid,'authenticated','SET')", "pg_has_role(oid,'anon','SET')",
+                       'datallowconn AND datconnlimit<>0']:
+            self.assertIn(clause,guard)
+        acl = digest.split("jsonb_build_array('database_connect',")[1].split('UNION ALL')[0]
+        self.assertIn("aclexplode(coalesce(d.datacl,acldefault('d',d.datdba)))", acl)
+        self.assertIn("d.datname=current_database() AND a.privilege_type='CONNECT'", acl)
+        self.assertIn('CASE WHEN a.grantee=0 THEN NULL ELSE pg_get_userbyid(a.grantee) END', acl)
+        self.assertIn('pg_get_userbyid(a.grantor)', acl)
+        self.assertIn('a.is_grantable', acl)
+        caller = INVENTORY.with_name('test_sprint_restore.sh').read_text()
+        self.assertIn('$report != *RNCON', caller)
+        steps = ['expect_connect_refusal "$restored_db"', 'CREATE ROLE authenticator NOLOGIN',
+                 'ALTER ROLE authenticator LOGIN', 'GRANT authenticated TO authenticator',
+                 'GRANT anon TO authenticator', 'LOGIN CONNECTION LIMIT 0', 'CONNECTION LIMIT -1 BYPASSRLS',
+                 'ALTER ROLE authenticator NOBYPASSRLS',
+                 'original_inventory=$(inventory "$source_db")', 'createdb --template="$restored_db" runnit_951_drift',
+                 'GRANT CONNECT ON DATABASE runnit_951_drift TO authenticator',
+                 'REVOKE CONNECT ON DATABASE runnit_951_drift FROM PUBLIC',
+                 'REVOKE CONNECT ON DATABASE runnit_951_drift FROM authenticator',
+                 'expect_connect_refusal runnit_951_drift', 'GRANT CONNECT ON DATABASE runnit_951_drift TO PUBLIC',
+                 '[[ $previous == "$changed_auth" ]]']
+        positions = [caller.index(step) for step in steps]
+        self.assertEqual(positions, sorted(positions))
+        self.assertNotRegex(caller, r"CONNECT ON DATABASE (?!runnit_951_drift )")
+
     def test_realtime_contract_on_both_copies_and_after_upgrade(self):
         sql = INVENTORY.read_text()
         guard = sql.split("USING ERRCODE='RN442';", 1)[0]

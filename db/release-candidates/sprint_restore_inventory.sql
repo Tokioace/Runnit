@@ -35,6 +35,16 @@ BEGIN
     OR EXISTS (SELECT FROM pg_class WHERE relnamespace=ANY(schema_ids) AND relkind='f')
   THEN RAISE EXCEPTION 'Incomplete or busy 951 database'; END IF;
 
+  -- The operator can inspect a recovery even when PostgREST cannot connect.
+  -- Check effective access through PUBLIC, inherited roles or a direct grant.
+  IF NOT EXISTS (
+    SELECT FROM pg_roles WHERE rolname='authenticator'
+      AND rolcanlogin AND rolconnlimit<>0 AND NOT rolsuper AND NOT rolbypassrls
+      AND has_database_privilege(oid,current_database(),'CONNECT')
+      AND pg_has_role(oid,'authenticated','SET') AND pg_has_role(oid,'anon','SET')
+      AND EXISTS (SELECT FROM pg_database WHERE datname=current_database() AND datallowconn AND datconnlimit<>0)
+  ) THEN RAISE EXCEPTION 'Missing PostgREST database access' USING ERRCODE='RNCON'; END IF;
+
   -- Comparing two identical but unusable publications is insufficient.
   -- The 951 schema publishes complete duel rows for discovery and Ready.
   -- Require the existing primary-key identity, never full old row images.
@@ -101,6 +111,15 @@ BEGIN
     INTO STRICT digest
     FROM (
       SELECT to_jsonb(p)::text AS item FROM pg_policies p WHERE schemaname=ANY(schemas)
+      UNION ALL
+      -- Compare grants by role name, independent of the recovery database name.
+      -- A direct grant can mask a lost PUBLIC grant and vice versa.
+      SELECT jsonb_build_array('database_connect',pg_get_userbyid(a.grantor),
+                 CASE WHEN a.grantee=0 THEN NULL ELSE pg_get_userbyid(a.grantee) END,
+                 a.is_grantable)::text
+        FROM pg_database d
+        CROSS JOIN LATERAL aclexplode(coalesce(d.datacl,acldefault('d',d.datdba))) a
+        WHERE d.datname=current_database() AND a.privilege_type='CONNECT'
       UNION ALL
       -- Preserve optional event flags across recovery without enabling them.
       SELECT jsonb_build_array('publication',p.pubname,pg_get_userbyid(p.pubowner),

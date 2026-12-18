@@ -1901,3 +1901,13 @@ Im lokalen Chromium-Versuch mit einem Testkonto bewahrten der Abbruch per Schalt
 Beide Typprüfungen, beide Webpakete, 2.736 lokale Tests aus 422 Dateien, 75 iOS-Projektprüfungen und 10 paketierte API-Tests bestanden. Für die iOS-Übergabe wurden die tatsächlichen Shell-Befehle aus beiden nachgelagerten Aufträgen mit lokalen Beispieldateien geprüft. Ein ausgetauschtes Archiv oder ein symbolischer Link wurde vor dem Entpacken abgewiesen. Keine Ausführung der macOS-Aufträge.
 
 Am 18.12.2026 um 18:37 UTC zeigte der Katalog von RUNNIT-BETA weiterhin die begrenzte Realtime-Publikation für Duelle. Die Serverfunktionen `runnit_sprint_capability()` und `duel_replay` fehlten. Keine personenbezogenen Daten gelesen oder Änderungen ausgeführt.
+
+## V458
+
+[60-m-Anfrage und gebuchter Termin](review/v458-termine.webp). Oben links die frühere Ansicht von V457. Daneben die neue Fassung bei 390, 320 und 440 px. Die zweite Reihe zeigt zuerst die Einladung, danach den bereits vereinbarten Termin, jeweils vor und nach simulierter Serverbestätigung. Bei 320 px war „Zusagen“ zunächst mitten im Wort getrennt. Die Schaltfläche behält jetzt ihre Breite und der Browser prüft die tatsächliche Zeilenzahl und Erreichbarkeit.
+
+Die Prüfung läuft in der bestehenden Terminansicht. Im Test führte eine verspätete positive Antwort nach Rückkehr zum Kalender zu keiner Freigabe. Bei fehlender Bestätigung blieben die Aktionen gesperrt. Beim nächsten Versuch verschob die Testantwort den Termin um 15 Minuten. Der Browser hielt die neue Terminantwort zurück und prüfte, dass weder Zusage noch Check-in aktiv waren. Erst nach dem authentifizierten Lesen erschien die neue Zeit mit passender Aktion. URL und Dokument blieben erhalten. Keine GPS-Anfrage, Speicherung privater Termindaten oder schreibende Anfrage.
+
+[PostgreSQL-Prüfung](fresh-database-rehearsal.md#v458) mit leerem, isoliertem Testbestand. 30 Python-Tests für Eingabestand, Umstellung und Wiederherstellung bestanden. Die Prüfung der vorhandenen Beta-Rolle war auf Katalogmetadaten beschränkt. Keine Migration und keine Freigabe für echte 60-m-Duelle.
+
+Beide Typprüfungen, die reguläre und isolierte Webfassung, 75 iOS-Projektprüfungen, 10 paketierte API-Tests und 2.736 lokale Tests in 422 Dateien bestanden. Nach dem CSS-Fix wurden der reguläre und der simulierte 951-Einstieg neu gebaut und der 951-Browserlauf wiederholt. Keine Geräteabnahme.

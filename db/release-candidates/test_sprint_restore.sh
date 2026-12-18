@@ -43,6 +43,29 @@ inventory() {
   [[ $result =~ ^[a-f0-9]{64}\|[a-f0-9]{64}$ ]] || return 1
   printf '%s' "${result#*|}"
 }
+expect_connect_refusal() {
+  local report
+  if report=$("${sql[@]}" -d "$1" -v VERBOSITY=sqlstate -f sprint_restore_inventory.sql 2>&1) ||
+     [[ $report != *RNCON ]]; then
+    echo 'Expected PostgREST CONNECT refusal' >&2
+    exit 1
+  fi
+}
+# Cluster roles are absent from a single-database dump. Test the login
+# attributes in this disposable networkless cluster without credentials.
+expect_connect_refusal "$restored_db"
+"${sql[@]}" -d runnit_schema_test -c 'CREATE ROLE authenticator NOLOGIN'
+expect_connect_refusal "$restored_db"
+"${sql[@]}" -d runnit_schema_test -c 'ALTER ROLE authenticator LOGIN'
+expect_connect_refusal "$restored_db"
+"${sql[@]}" -d runnit_schema_test -c 'GRANT authenticated TO authenticator'
+expect_connect_refusal "$restored_db"
+"${sql[@]}" -d runnit_schema_test -c 'GRANT anon TO authenticator'
+for restriction in 'NOLOGIN' 'LOGIN CONNECTION LIMIT 0' 'CONNECTION LIMIT -1 BYPASSRLS'; do
+  "${sql[@]}" -d runnit_schema_test -c "ALTER ROLE authenticator $restriction"
+  expect_connect_refusal "$restored_db"
+done
+"${sql[@]}" -d runnit_schema_test -c 'ALTER ROLE authenticator NOBYPASSRLS'
 original_inventory=$(inventory "$source_db")
 restored_inventory=$(inventory "$restored_db")
 [[ $original_inventory == "$restored_inventory" ]]
@@ -69,6 +92,16 @@ check_drift() {
   [[ $current != "$previous" ]] || { echo "Inventory missed $2" >&2; exit 1; }
   previous=$current
 }
+# PUBLIC initially supplies CONNECT. Change only this clone's database ACL.
+check_drift 'GRANT CONNECT ON DATABASE runnit_951_drift TO authenticator' 'direct grant alongside PUBLIC'
+check_drift 'GRANT CONNECT ON DATABASE runnit_951_drift TO authenticator WITH GRANT OPTION' 'CONNECT grant option'
+check_drift 'REVOKE CONNECT ON DATABASE runnit_951_drift FROM PUBLIC' 'direct access only'
+"${sql[@]}" -d runnit_951_drift -c 'REVOKE CONNECT ON DATABASE runnit_951_drift FROM authenticator'
+expect_connect_refusal runnit_951_drift
+check_drift 'GRANT CONNECT ON DATABASE runnit_951_drift TO PUBLIC' 'restored PUBLIC access'
+[[ $previous == "$changed_auth" ]]
+echo '[sprint-inventory] PostgREST login, SET ROLE, PUBLIC, direct grants and missing CONNECT verified'
+
 check_drift 'ALTER FUNCTION auth.uid() VOLATILE' 'auth routine definition'
 check_drift 'REVOKE EXECUTE ON FUNCTION runnit_session_private.has_live_session() FROM authenticated' 'session function grant'
 check_drift 'REVOKE USAGE ON SCHEMA runnit_session_private FROM authenticated' 'session schema grant'

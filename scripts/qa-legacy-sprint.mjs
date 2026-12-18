@@ -420,7 +420,7 @@ async function inspectCalendar(browser){
   const tokens=[...booked,incoming[1]].flatMap(({peer_id,version,plan})=>
     [peer_id,version,plan.id,plan.revision,String(plan.slots[0]),new Date(plan.slots[0]).toISOString().slice(0,16)])
   const reads=[]
-  let confirmed=false
+  let confirmed=false,holdProbe,holdDetail
   try{
     await context.routeWebSocket('**/*',socket=>socket.close())
     await context.addInitScript(syntheticGPS)
@@ -443,7 +443,9 @@ async function inspectCalendar(browser){
         if(target.pathname==='/rest/v1/rpc/runnit_sprint_capability'){
           assert.deepEqual(body,{})
           reads.push('capability')
-          return await route.fulfill(confirmed?{json:capability}:{status:404,json:{code:'PGRST202',message:'Function not found'}})
+          const response=confirmed?{json:capability}:{status:404,json:{code:'PGRST202',message:'Function not found'}}
+          if(holdProbe)await holdProbe.promise
+          return await route.fulfill(response)
         }
         assert.equal(reads.at(-1),'auth')
         if(target.pathname==='/rest/v1/rpc/rival_contacts'){
@@ -456,6 +458,7 @@ async function inspectCalendar(browser){
           assert.deepEqual(body,{p_user_id:id,p_action:'list',p_peer_id:peer_id,p_version:version,
             p_plan_id:null,p_revision:null,p_distance:null,p_slots:null,p_slot:null})
           reads.push('detail')
+          if(holdDetail)await holdDetail.promise
           return await route.fulfill({json:{ok:true,plan}})
         }
         assert.equal(target.pathname,'/rest/v1/rpc/rival_calendar')
@@ -471,6 +474,8 @@ async function inspectCalendar(browser){
     page.on('pageerror',err=>errors.push(err.message))
     page.setDefaultTimeout(7500)
     const cards=page.locator('main.account-calendar button.calendar-event')
+    const probeURL=backend+'/rest/v1/rpc/runnit_sprint_capability'
+    const planURL=backend+'/rest/v1/rpc/rival_duel_plans'
     for(const [fixture,available] of [[incoming,false],[incoming,true],[booked,false],[booked,true]]){
       entries=fixture
       confirmed=available
@@ -500,14 +505,102 @@ async function inspectCalendar(browser){
       assert.deepEqual(reads.filter(read=>read!=='auth'),['capability','contacts','calendar','detail'])
       const enter=detail.getByRole('button',{name:'Zum Check-in',exact:true})
       const accept=detail.getByRole('button',{name:'Zusagen',exact:true})
-      const status=detail.getByRole('link',{name:'Serverstatus prüfen',exact:true})
+      const status=detail.getByRole('button',{name:'Serverstatus prüfen',exact:true})
+      const retry=status.and(detail.locator('button:enabled'))
       assert.equal(await enter.count(),!proposal&&confirmed?1:0)
       assert.equal(await accept.count(),proposal?1:0)
       if(proposal)assert.equal(await accept.isEnabled(),confirmed)
       else if(confirmed)assert.ok(await enter.isEnabled())
       if(confirmed)assert.equal(await status.count(),0)
-      else assert.equal(await status.getAttribute('href'),'/leaderboard?distance=60')
+      else await retry.waitFor()
       await capture(page,'appointment'+suffix,!confirmed?status:proposal?accept:enter)
+      if(!confirmed){
+        for(const viewport of [sizes[0],{width:440,height:956},sizes[1]]){
+          await page.setViewportSize(viewport)
+          await capture(page,'appointment'+suffix,status)
+          if(proposal)assert.ok(await accept.evaluate(el=>{
+            const text=document.createRange()
+            text.selectNodeContents(el)
+            return text.getClientRects().length===1 && el.scrollWidth<=el.clientWidth+1
+          }),'Split acceptance label at '+viewport.width)
+          assert.ok(await status.evaluate(el=>{
+            const r=el.getBoundingClientRect()
+            return r.height>=44 && r.bottom<=innerHeight && r.top>=0 &&
+              el.contains(document.elementFromPoint(r.x+r.width/2,r.bottom-6))
+          }),'Status action is behind the dock at '+viewport.width)
+        }
+        const original=await page.evaluateHandle(()=>document)
+        const samePlan=async(expected=fixture[1].plan.slots[0])=>{
+          assert.equal(page.url(),url+'&plan=1')
+          assert.ok(await original.evaluate(doc=>doc===document),'The check must not reload the appointment')
+          assert.equal(await detail.locator('.plan-slot time').getAttribute('datetime'),new Date(expected).toISOString())
+        }
+        const scene=proposal?'invitation':'booking'
+        if(proposal){
+          // A late positive reply after leaving the plan must neither admit
+          // 60 m in this document nor cause another lookup of that contact.
+          const gate=holdProbe=Promise.withResolvers()
+          confirmed=true
+          reads.length=0
+          let stale
+          try{
+            const [probe]=await Promise.all([page.waitForRequest(probeURL),retry.tap()])
+            stale=probe
+            assert.ok(await status.isDisabled())
+            await detail.getByRole('link',{name:'Zurück',exact:true}).tap()
+            await sixty.waitFor()
+          }finally{
+            confirmed=false
+            holdProbe=undefined
+            gate.resolve()
+          }
+          // An aborted fetch has no response. A delivered one must be ignored.
+          await stale.response()
+          assert.equal(page.url(),url)
+          assert.deepEqual(reads.filter(read=>read!=='auth'),['capability','contacts','calendar'])
+          await sixty.tap()
+          await retry.waitFor()
+          await samePlan()
+          assert.deepEqual(reads.filter(read=>read!=='auth'),['capability','contacts','calendar','detail'])
+        }
+        // An unavailable contract leaves the same detail open for a retry.
+        reads.length=0
+        await Promise.all([page.waitForResponse(probeURL),retry.tap()])
+        await detail.locator('#plan-sprint-status').filter({hasText:'weiterhin nicht bestätigt'}).waitFor()
+        await retry.waitFor()
+        await samePlan()
+        assert.equal(await enter.count(),0)
+        if(proposal)assert.ok(await accept.isDisabled())
+        await capture(page,scene+'-unconfirmed',retry)
+        assert.deepEqual(reads,['capability'])
+        // Change the proposed time while the user is reviewing the old one.
+        // The successful capability probe alone must not enable that old slot.
+        const updated=start+35*60000
+        const revised={...fixture[1].plan,revision:crypto.randomUUID(),slots:[updated],slot:proposal?null:updated}
+        entries=fixture.with(1,{...fixture[1],plan:revised})
+        tokens.push(revised.revision,String(updated),new Date(updated).toISOString().slice(0,16))
+        const gate=holdDetail=Promise.withResolvers()
+        confirmed=true
+        reads.length=0
+        try{
+          await Promise.all([page.waitForRequest(planURL),retry.tap()])
+          await detail.locator('.plan-board[aria-busy=true]').waitFor()
+          const actions=detail.getByRole('button',{name:/^(Zusagen|Zum Check-in)$/})
+          assert.equal(await actions.and(detail.locator('button:enabled')).count(),0)
+          await capture(page,scene+'-rechecking')
+        }finally{
+          holdDetail=undefined
+          gate.resolve()
+        }
+        const action=proposal?accept:enter
+        await action.and(detail.locator('button:enabled')).waitFor()
+        await samePlan(updated)
+        assert.equal(await status.count(),0)
+        assert.equal(await (proposal?enter:accept).count(),0)
+        await capture(page,scene+'-confirmed',action)
+        assert.deepEqual(reads,['capability','auth','detail'])
+        await original.dispose()
+      }
       assert.ok(await page.evaluate(privateTokens=>{
         const stored=JSON.stringify([localStorage,sessionStorage,history.state])
         return privateTokens.every(token=>!stored.includes(token))
