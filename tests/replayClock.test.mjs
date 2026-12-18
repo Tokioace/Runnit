@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {ReplayStart,nextReplaySpeed,replaySpeed,watchReplay} from '../src/street/motion/replayClock.ts'
+import {releaseDetachedCanvas,ReplayStart,nextReplaySpeed,replaySpeed,watchReplay} from '../src/street/motion/replayClock.ts'
 
 function replay(t,{playing=true,time=-780,reduced=false,rate=1,loading=false,hidden=false}={}){
   const media=Object.assign(new EventTarget(),{matches:reduced})
@@ -577,4 +577,31 @@ test('a tempo change and immediate pause preserve an outstanding tick before the
   assert.equal(r.position.current,1810)
   r.model.release(gpu)
   close()
+})
+
+test('release only the replay context removed at the end of the commit',async()=>{
+  const node={isConnected:true}
+  let releases=0,queries=0,lost=false
+  const gl={
+    isContextLost:()=>lost,
+    getExtension(name){
+      assert.equal(name,'WEBGL_lose_context')
+      queries++
+      return {loseContext(){releases++;lost=true}}
+    }
+  }
+  releaseDetachedCanvas(node,gl)
+  node.isConnected=false
+  node.isConnected=true
+  await Promise.resolve()
+  assert.equal(queries,0)
+  releaseDetachedCanvas(node,gl)
+  node.isConnected=false
+  assert.equal(releases,0)
+  await Promise.resolve()
+  assert.equal(releases,1)
+  releaseDetachedCanvas(node,gl)
+  releaseDetachedCanvas(node,{isContextLost:()=>false,getExtension:()=>null})
+  await Promise.resolve()
+  assert.equal(queries,1)
 })

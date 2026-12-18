@@ -573,3 +573,20 @@ test('metre marks share the camera projection of a planted shoe through turns an
     }
   }
 })
+
+test('omitting hidden projections preserves both profile poses and the full-screen shadows',()=>{
+  for(const id of [0,1])for(const distance of [50,60,100]){
+    for(const [m,ready] of [[0,0],[0,.5],[0,1],[.01,1],[.61,1],[1.5,1],[distance/2,1],[distance,1]]){
+      const baseline=new Float32Array(teamPaletteSize)
+      const frame=teamStride(id,m,distance,baseline,ready)
+      assert.equal(frame.marks.length,6)
+      assert.equal(frame.shadows.length,3)
+      for(const layers of ['shadows','none']){
+        const palette=new Float32Array(teamPaletteSize)
+        const result=teamStride(id,m,distance,palette,ready,layers)
+        assert.deepEqual(palette,baseline)
+        assert.deepEqual(result,{...frame,marks:[],shadows:layers==='none'?[]:frame.shadows})
+      }
+    }
+  }
+})

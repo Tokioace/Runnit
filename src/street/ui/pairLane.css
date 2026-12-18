@@ -70,7 +70,6 @@
   box-shadow:0 0 7px #36eeff,0 0 0 1px #e0ffff90;
   opacity:.86;mask-image:linear-gradient(transparent,#000 22%,#000 85%,transparent);
 }
-.dark .st-lane[data-pair] .st-pair-track .st-replay-marks {visibility:hidden}
 .dark .st-pair-bar {
   position:absolute;left:2px;right:14px;bottom:3.5%;height:3px;border-radius:5px;
   background:#01133bc9;box-shadow:0 1px 1px #d8ffff85;

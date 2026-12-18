@@ -806,7 +806,7 @@ export function watchReplayChecks(page){
   }
   function response(res){
     const check=pending.get(res.request())
-    if(check)check.status=res.status()
+    if(check)Object.assign(check,{status:res.status(),headers:performance.now()})
   }
   function end(req,state){
     const check=pending.get(req)
@@ -820,7 +820,8 @@ export function watchReplayChecks(page){
   return {
     read(){
       const now=performance.now()
-      return recent.map(({kind,start,state,end,status})=>({kind,state,status,
+      return recent.map(({kind,start,state,end,status,headers})=>({kind,state,status,
+        ...(headers===undefined?{}:{headersMs:Math.round(headers-start)}),
         ageMs:Math.round(now-start),durationMs:Math.round((end??now)-start)}))
     },
     stop(){
@@ -829,6 +830,35 @@ export function watchReplayChecks(page){
       page.off('requestfinished',finished)
       page.off('requestfailed',failed)
     }
+  }
+}
+
+// Serialized into the isolated Chromium fixture. Long frames can contain
+// script URLs and stacks. Copy only relative times and counts, never entries.
+export function observeReplayFrames(){
+  const types=PerformanceObserver.supportedEntryTypes
+  const entries=['longtask','long-animation-frame'].filter(type=>types.includes(type))
+  const tasks=[],frames=[]
+  const collect=list=>{
+    for(const event of list){
+      const target=event.entryType==='longtask'?tasks:frames
+      const {startTime,duration,renderStart}=event
+      target.push({startTime,duration,...(renderStart>0?{renderStart}:{})})
+      if(target.length>8)target.shift()
+    }
+  }
+  const observer=new PerformanceObserver(list=>collect(list.getEntries()))
+  if(entries.length)observer.observe({entryTypes:entries})
+  return ()=>{
+    collect(observer.takeRecords())
+    observer.disconnect()
+    const now=performance.now()
+    const summary=({startTime,duration,renderStart})=>({
+      ageMs:Math.round(now-startTime),durationMs:Math.round(duration),
+      ...(renderStart?{renderMs:Math.round(Math.max(0,startTime+duration-renderStart))}:{})
+    })
+    return {tasks:entries.includes('longtask')?tasks.map(summary):null,
+      frames:entries.includes('long-animation-frame')?frames.map(summary):null}
   }
 }
 
@@ -909,6 +939,8 @@ function sharedDuelReplay(duel,results,output){
   const pair='.st-lane[data-pair=duel]'
   async function assertPairKits(lane,actor,size){
     if(size===192)await lane.scrollIntoViewIfNeeded()
+    assert.equal(await lane.locator('.st-replay-marks').count(),0)
+    assert.equal(await lane.locator('.st-replay-ground').count(),size===192?0:2)
     const sides=['own','rival'].map(side=>lane.locator('[data-side='+side+']'))
     await Promise.all(sides.map(async(side,i)=>{
       const model=actor===host?1-i:i
@@ -986,12 +1018,13 @@ function sharedDuelReplay(duel,results,output){
       const path=new URL(req.url()).pathname
       if(path.endsWith('-comic.bin'))requests.push(path)
     }
+    const frames=await page.evaluateHandle(observeReplayFrames)
     const checks=watchReplayChecks(page)
     page.on('request',monitor)
     try{
       await inspectPair(page,actor,compact)
     }catch(error){
-      console.error('Full-screen duel',name,compact?'compact':'standard',checks.read(),await page.evaluate(()=>{
+      console.error('Full-screen duel',name,compact?'compact':'standard',await page.evaluate(()=>{
         const controls=document.querySelector('.duel-pair-controls')
         const dialog=document.querySelector('dialog.st-theater')
         return {visibility:document.visibilityState,online:navigator.onLine,controls:!!controls,
@@ -1002,6 +1035,10 @@ function sharedDuelReplay(duel,results,output){
     }finally{
       checks.stop()
       page.off('request',monitor)
+      try{
+        const data=await frames.evaluate(finish=>finish())
+        console.log('Replay timing',name,compact?'compact':'standard',JSON.stringify({checks:checks.read(),...data}))
+      }finally{await frames.dispose()}
     }
     assert.deepEqual(requests.sort(),['/street/athletes/zak-comic.bin','/street/athletes/zoe-comic.bin'])
     if(!compact)await review(page,'duel-expanded-'+name)

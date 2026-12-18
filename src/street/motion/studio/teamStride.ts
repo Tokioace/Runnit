@@ -259,7 +259,8 @@ function laneMatrix(m:number,lead:number,eyeHeight:number,height:number,d:number
   return [scale,0,(-d*c-lead-phase)*scale,1,d*c/(s*height),0];
 }
 
-export function teamStride(id:0|1,meters:number,total:number,palette:Float32Array,ready=1){
+export function teamStride(id:0|1,meters:number,total:number,palette:Float32Array,ready=1,
+  overlays:'all'|'shadows'|'none'='all'){
   const r=rigs[id];
   // The optional lead-in ends at set. Key push and acceleration to distance
   // so slowing, pausing and seeking never move an athlete off their trace.
@@ -418,6 +419,13 @@ export function teamStride(id:0|1,meters:number,total:number,palette:Float32Arra
   }
   const yaw=1.04+.14*(1-drive)+.72*ease(.15,1,meters/total);
   const height=2.08,distance=4.8,center=.89,lead=.08+.154*launch-.046*(1-drive);
+  // The release channel also drives the transition to straight fingers.
+  const curl=Math.min(1,meters/.63);
+  const u=Math.max(0,3*curl-2);
+  const grip=.73*(curl+u*u*(1-curl));
+  // The compact lane and the stadium draw their own ground. Keep
+  // every joint and camera value identical without projecting overlays.
+  if(overlays==='none')return {yaw,height,distance,rise,phase,grip,center:center-rise,lead,marks:[],shadows:[]};
   const c=Math.cos(yaw),s=Math.sin(yaw);
   function project(x:number,z:number){
     const scale=1/(height*(1-(c*(z-lead)-s*x)/distance));
@@ -430,11 +438,8 @@ export function teamStride(id:0|1,meters:number,total:number,palette:Float32Arra
       height:(.07+.09*air)*point.scale,opacity:.94-.87*air};
   }
   const body=project(root[0],-.04);
-  // The release channel also drives the transition to straight fingers.
-  const curl=Math.min(1,meters/.63);
-  const u=Math.max(0,3*curl-2);
-  const grip=.73*(curl+u*u*(1-curl));
-  return {yaw,height,distance,rise,phase,grip,center:center-rise,lead,marks:laneMatrix(meters,lead,center,height,distance,c,s),shadows:[
+  return {yaw,height,distance,rise,phase,grip,center:center-rise,lead,
+    marks:overlays==='all'?laneMatrix(meters,lead,center,height,distance,c,s):[],shadows:[
     {...body,angle:0,width:1.13*body.scale,height:.186*body.scale,opacity:.56},foot(near),foot(far)
   ]};
 }

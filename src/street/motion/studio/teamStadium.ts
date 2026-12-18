@@ -32,7 +32,7 @@ export async function openTrackAthlete(canvas:HTMLCanvasElement,look:Look,id:0|1
     step(meters:number,total:number,rival=false){
       if(closed||signal.aborted)return;
       const palette=poses[rival?1:0];
-      const {grip,rise,phase}=teamStride(id,meters,total,palette);
+      const {grip,rise,phase}=teamStride(id,meters,total,palette,1,'none');
       return {
         phase,
         draw(shot:Shot,reflection:boolean,x=0,lane=0){

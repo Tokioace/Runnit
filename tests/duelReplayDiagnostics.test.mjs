@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {EventEmitter} from 'node:events'
 import test from 'node:test'
-import {watchReplayChecks} from '../scripts/qa-account-duel.mjs'
+import {observeReplayFrames,watchReplayChecks} from '../scripts/qa-account-duel.mjs'
 
 test('duel inspection keeps only the latest checks, including pending calls, without URLs or payloads',()=>{
   const page=new EventEmitter()
@@ -28,4 +28,28 @@ test('duel inspection keeps only the latest checks, including pending calls, wit
   assert.doesNotMatch(JSON.stringify(rows),/sensitive|private|https|auth|rpc/)
   checks.stop()
   assert.deepEqual(page.eventNames(),[])
+})
+
+test('browser diagnostics keep bounded relative times and no script or frame metadata',t=>{
+  const original=Object.getOwnPropertyDescriptor(globalThis,'PerformanceObserver')
+  t.after(()=>original?Object.defineProperty(globalThis,'PerformanceObserver',original):delete globalThis.PerformanceObserver)
+  let receive,closed=0
+  const entry={name:'private-url',scripts:['private-token'],entryType:'longtask',startTime:970,duration:60}
+  class Observer{
+    static supportedEntryTypes=['longtask','long-animation-frame']
+    constructor(cb){receive=cb}
+    observe({entryTypes}){assert.deepEqual(entryTypes,Observer.supportedEntryTypes)}
+    takeRecords(){return [{...entry,entryType:'long-animation-frame',renderStart:1005}]}
+    disconnect(){closed++}
+  }
+  Object.defineProperty(globalThis,'PerformanceObserver',{value:Observer,configurable:true})
+  t.mock.method(performance,'now',()=>1200)
+  const stop=observeReplayFrames()
+  receive({getEntries:()=>Array(90).fill(entry)})
+  const result=stop()
+  assert.equal(closed,1)
+  assert.deepEqual(result.tasks,Array(8).fill({ageMs:230,durationMs:60}))
+  assert.deepEqual(result.frames,[{ageMs:230,durationMs:60,renderMs:25}])
+  Observer.supportedEntryTypes=[]
+  assert.deepEqual(observeReplayFrames()(),{tasks:null,frames:null})
 })

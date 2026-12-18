@@ -963,8 +963,6 @@ body:has(.st-theater[open]) {overflow:hidden}
 .st-theater .st-replay-ground:has(+.st-replay-runner[data-live]) {visibility:visible}
 /* A custom look uses the same profile mesh in the small lane. Keep
    the compact track's ground treatment and a single centered shadow. */
-.st-pacer .st-replay-marks[data-mini],
-.st-pacer .st-replay-ground:has(+canvas[data-mini]) {display:none}
 .dark .st-pacer .st-replay-runner[data-mini] {
   position:absolute;left:0;bottom:3%;transform:translateX(-50%);
   width:auto;height:99%;max-width:none;aspect-ratio:1;pointer-events:none;

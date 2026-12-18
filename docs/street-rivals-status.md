@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 18. Dezember 2026 · V437 · Profilaufnahme nach Kontowechsel · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 18. Dezember 2026 · V438 · Replay-Last und Serverinventar · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V437
+## Aktueller Prüfstand V438
+
+V437 bestand alle sechs Prüfungen nach [Wiederholung des Browserauftrags](https://github.com/Tokioace/Runnit/actions/runs/50259732410/job/155020710421). Die Ganzkörperaufnahme war nach Kontowechsel und simuliertem Dekodierfehler im selben Browserlauf bytegleich. iOS 1.1 (1217) wurde vorbereitet. Der erste Durchlauf verlor beim Überholen die Freigabe. Die Ursache bleibt offen.
+
+[V438](street-qa.md#v438) reduziert die Arbeit an ausgeblendeten Elementen und prüft die Zeit für die Darstellung getrennt von den Zugriffen auf Anmeldung und Freigabe. Die neue lesende Abfrage auf RUNNIT-BETA bestätigt die Lücke zwischen isolierten Prüfungen und Betrieb. Keine der 16 Street-Signaturen ist vorhanden. Auch die Bestätigung der neuen Distanzen und der gemeinsame Replay-Dienst fehlen. Keine Datenbankänderung.
+
+## Prüfstand V437
 
 Alle sechs Prüfungen von V436 bestanden. Im [60-m-Browsertest](https://github.com/Tokioace/Runnit/actions/runs/50255902531/job/155002249443) war die Revanche nach dem Netzwechsel wieder verfügbar. Der Vergleich zeigte den zweiten Runner erst nach der manuellen Prüfung. Die iOS-Vorbereitung 1.1 (1216) enthielt keinen Upload.
 

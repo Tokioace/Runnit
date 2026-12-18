@@ -3,7 +3,7 @@ import {compactFrame,compactSheet} from './compactStride'
 import type {PairAssets} from './studio/athleteSource'
 import { useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
 import type { openTeamReplay } from './studio/teamReplay'
-import type { ReplayStart } from './replayClock'
+import { releaseDetachedCanvas,type ReplayStart } from './replayClock'
 import { profileBody,type Look } from './settings'
 
 type Track=NonNullable<Awaited<ReturnType<typeof openTeamReplay>>>
@@ -16,8 +16,10 @@ const stripes=Array.from({length:21},(_,i)=>{
   return 'M'+(n*.355)+' .355L'+(n*.445)+' .445'
 }).join('')
 
-function paint(scene:ReplayScene,ground:HTMLDivElement,m:number,distance:number,ready:number){
-  scene.paint(m,distance,ready).forEach(({x,y,angle,width,height,opacity},index)=>{
+function paint(scene:ReplayScene,ground:HTMLDivElement|null,m:number,distance:number,ready:number){
+  const shadows=scene.paint(m,distance,ready)
+  if(!ground)return
+  shadows.forEach(({x,y,angle,width,height,opacity},index)=>{
     const shadow=ground.children[index] as HTMLElement
     shadow.style.transform=`translate(${x*100}%,${y*100}%) rotate(${angle}rad) scale(${width},${height})`
     shadow.style.opacity=String(opacity)
@@ -46,6 +48,8 @@ function ProfileRunner({model,canvas,look,m,distance,ready,pair,compact}:Props){
   const ground=useRef<HTMLDivElement>(null)
   const redraw=useRef<()=>void>()
   const contextLost=useRef(false)
+  // An offscreen lane can retire its scene before the canvas unmounts.
+  const lastContext=useRef<WebGL2RenderingContext|null>(null)
   const position=useRef({m,ready})
   useLayoutEffect(()=>{
     position.current={m,ready}
@@ -61,7 +65,6 @@ function ProfileRunner({model,canvas,look,m,distance,ready,pair,compact}:Props){
     let generation=0,away=false
     let request:AbortController|undefined
     let scene:ReplayScene|undefined
-    let gpu:WebGL2RenderingContext|null=null
     function retire(){
       generation++
       window.clearTimeout(revealTimer)
@@ -70,8 +73,7 @@ function ProfileRunner({model,canvas,look,m,distance,ready,pair,compact}:Props){
       delete node.dataset.live
       delete node.dataset.team
       redraw.current=undefined
-      if(gpu)model.release(gpu)
-      gpu=null
+      if(lastContext.current)model.release(lastContext.current)
       const previous=scene
       scene=undefined
       try{previous?.close()}catch{/* A lost context may already be gone. */}
@@ -114,13 +116,13 @@ function ProfileRunner({model,canvas,look,m,distance,ready,pair,compact}:Props){
         const {openTeamReplay}=await import('./studio/teamReplay')
         if(token!==generation)return
         node.width=node.height=compact?192:pair?288:448
-        const current=await openTeamReplay(node,look,team,active.signal,marks.current!,pair)
+        const current=await openTeamReplay(node,look,team,active.signal,marks.current,pair,compact)
         if(token!==generation){current?.close();return}
         if(!current)return failed()
         scene=current
-        gpu=node.getContext('webgl2')
+        const gpu=lastContext.current=node.getContext('webgl2')
         const draw=()=>{
-          paint(current,ground.current!,position.current.m,distance,position.current.ready)
+          paint(current,ground.current,position.current.m,distance,position.current.ready)
           if(gpu)model.submitted(gpu)
         }
         draw()
@@ -156,15 +158,16 @@ function ProfileRunner({model,canvas,look,m,distance,ready,pair,compact}:Props){
       document.removeEventListener('visibilitychange',prepare)
       node.removeEventListener('webglcontextlost',lost)
       node.removeEventListener('webglcontextrestored',restored)
+      if(lastContext.current)releaseDetachedCanvas(node,lastContext.current)
       retire()
       if(!compact)model.prepare(false,node)
     }
   },[look,distance,canvas,model,pair,compact])
   return <>
-    <svg data-mini={compact||undefined} className="st-replay-marks" viewBox="-0.5 -0.5 1 1" aria-hidden focusable="false">
+    {!compact&&!pair&&<svg className="st-replay-marks" viewBox="-0.5 -0.5 1 1" aria-hidden focusable="false">
       <path ref={marks} d={stripes} fill="none" stroke="#adf0ff" strokeWidth="1.5" vectorEffect="non-scaling-stroke"/>
-    </svg>
-    <div className="st-replay-ground" ref={ground} aria-hidden><i/><i/><i/></div>
+    </svg>}
+    {!compact&&<div className="st-replay-ground" ref={ground} aria-hidden><i/><i/><i/></div>}
     <canvas className="st-replay-runner" data-mini={compact||undefined} data-loading="true" ref={canvas} aria-hidden/>
   </>
 }

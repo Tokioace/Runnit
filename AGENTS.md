@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 18.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V437
+Stand 18.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V438
 
 ## Jetzt einsteigen
 
@@ -18,6 +18,7 @@ Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritt
 
 - Vorrang seit 17.12. hat die externe Beta. Die Überarbeitung der Hände ist beendet. Creator und Replay parallel zur Integration weiterentwickeln. Die bisherige interne TestFlight-Diagnose ist keine externe Freigabe.
 - Eine eigene Art Direction prüft den vollständigen Ablauf mit der Referenzmatrix und realen Renderings, schlägt konkrete Verbesserungen vor und setzt die ausgewählten Entwürfe um. Regelmäßig die Übersicht aktualisieren und kleine Bildschirme, Fehlerzustände und Zwischenansichten einschließen.
+- V438 [Replay und Serverinventar](docs/street-qa.md#v438). Die gemeinsamen Posen beibehalten. Nur sichtbare Schatten und Bahnmarkierungen berechnen und entfernte Grafikkontexte freigeben. Alle 16 Street-Signaturen fehlen am Beta-Server.
 - V437 [Beschädigte Profilaufnahme](docs/street-qa.md#v437). Bei einem Dekodierfehler nur das betroffene Bild für diese Ansicht verwerfen. Den gespeicherten Look unverändert verwenden. Bei Countdown und Lobby keine neue Aufnahme auslösen.
 - V436 [Revanche und Replay](docs/street-qa.md#v436). Nach einem zusätzlichen Netzwechsel nur beim Gastgeber eine weitere authentifizierte Kontaktprüfung erwarten. Die Gegenspur bleibt bis zur manuellen Prüfung verborgen.
 - V435 [Rückkehr nach einer fehlgeschlagenen Freigabeprüfung](docs/street-qa.md#v435). Nach einem Fehler auch bei App- und Netzwechsel auf „Erneut prüfen“ warten. Ein Widerruf hat Vorrang. Gesunde Vergleiche bei der Rückkehr weiter automatisch prüfen.

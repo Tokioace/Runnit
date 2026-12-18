@@ -1,6 +1,14 @@
 export type ReplayRate=number|'start'
 const firstSteps=1500
 
+// Layout cleanup also runs for a look change on the same canvas. Wait
+// for React to finish the commit before retiring a detached GL context.
+export function releaseDetachedCanvas(node:HTMLCanvasElement,gl:WebGL2RenderingContext){
+  queueMicrotask(()=>{
+    if(!node.isConnected&&!gl.isContextLost())gl.getExtension('WEBGL_lose_context')?.loseContext()
+  })
+}
+
 export function replaySpeed(rate:ReplayRate,stamp:number){
   return rate==='start'?(stamp<firstSteps ? .25 : 1):rate
 }

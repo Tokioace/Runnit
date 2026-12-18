@@ -13,7 +13,7 @@ export function bindTeam(vertices:Uint8Array,id:0|1){
   return teamBindings(vertices,id,decode(id?zoe:zak),decode(id?zoeRun:zakRun));
 }
 
-export async function openTeamReplay(canvas:HTMLCanvasElement,look:Look,id:0|1,signal:AbortSignal,marks:SVGPathElement,pair?:PairAssets){
+export async function openTeamReplay(canvas:HTMLCanvasElement,look:Look,id:0|1,signal:AbortSignal,marks:SVGPathElement|null,pair?:PairAssets,compact=false){
   const device=await athleteDevice(canvas,id,signal,bindTeam,pair);
   if(!device)return;
   const {gl,dispose,indexCount,firstIndex,camera,target,bones}=device;
@@ -27,7 +27,7 @@ export async function openTeamReplay(canvas:HTMLCanvasElement,look:Look,id:0|1,s
   let first=true;
   return {
     paint(meters:number,total:number,ready=1){
-      const frame=teamStride(id,meters,total,palette,ready);
+      const frame=teamStride(id,meters,total,palette,ready,compact?'none':marks?'all':'shadows');
       gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
       gl.uniform1f(device.grip,frame.grip);
       gl.uniform4fv(bones,palette);
@@ -36,7 +36,7 @@ export async function openTeamReplay(canvas:HTMLCanvasElement,look:Look,id:0|1,s
       gl.drawElements(gl.TRIANGLES,indexCount-skip,gl.UNSIGNED_INT,4*skip);
       if(first&&gl.getError()!==gl.NO_ERROR)throw Error('Replay unavailable');
       first=false;
-      marks.setAttribute('transform','matrix('+frame.marks.join(' ')+')');
+      marks?.setAttribute('transform','matrix('+frame.marks.join(' ')+')');
       return frame.shadows;
     },
     close(){
