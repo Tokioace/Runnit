@@ -1443,6 +1443,8 @@ async function exerciseDuels(browser,root,output) {
     const duel = {id:'20000000-0000-4000-8000-000000000001',host_user_id:host,challenger_user_id:peer,
       status:'matched',target_distance_m:distance,host_ready:false,challenger_ready:!paired,start_at:null}
     const shared=paired60&&replayKit&&accepted&&!gaps?sharedDuelReplay(duel,results,output):null
+    const bothFitted=shared?Promise.withResolvers():null
+    let completedFittings=0
     // Two phones have independent GPUs. On the software renderer, avoid
     // piling simultaneous catalogue readbacks and independent slow-motion
     // inspections on one GPU. Race, barrier and two-lane playback stay live.
@@ -1803,6 +1805,10 @@ async function exerciseDuels(browser,root,output) {
           })
           fitting=false
           probes=0
+          // Start neither phone's clock sampling while the other phone is
+          // still compiling the Creator and reading back the catalogue.
+          if(++completedFittings===2)bothFitted.resolve()
+          await bothFitted.promise
         }
         await page.goto(origin+'/map?distance='+distance,{waitUntil:'domcontentloaded'})
         await page.locator('.race-arcade-lobby').waitFor({timeout:20000})
@@ -2135,7 +2141,11 @@ async function exerciseDuels(browser,root,output) {
               }
             }
             await page.setViewportSize({width:390,height:844})
-            await inspectDuelCard(page,result,pair.mine,distance,capture)
+            // Keep the 1080 px PNG export off the other phone's WebGL
+            // inspection. Do not serialize the race or any consent checks.
+            const inspectCard=()=>inspectDuelCard(page,result,pair.mine,distance,capture)
+            if(shared)await inspectGraphics(inspectCard)
+            else await inspectCard()
             if(interrupt){
               assert.equal(await page.evaluate(()=>window.qaInterrupted),actor===host?2:3)
               assert.equal(await finish.locator('section.account-replay').count(),0)

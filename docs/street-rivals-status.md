@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 18. Dezember 2026 · V432 · Abspielzeit nach unterbrochener Freigabe · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 18. Dezember 2026 · V433 · Zeitabgleich und Bildaufbereitung im Browsertest · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V432
+## Aktueller Prüfstand V433
+
+V432 erreichte im ersten Browserlauf bei fehlendem Zeitdienst nur eine von drei erwarteten Anfragen. Der zweite Lauf erreichte das Ergebnis, überschritt aber das Zeitlimit beim Anzeigen einer Zeitkarte. [V433](street-qa.md#v433) trennt die Anproben beider Testkonten von der Zeitmessung und den PNG-Export von den Einzelreplays. Die beiden Ursachen sind durch diese Beobachtungen allein nicht belegt. Die App blieb seit V432 unverändert.
+
+## Prüfstand V432
 
 Bei einer fehlgeschlagenen Freigabeprüfung sprang die eigene Wiederholung auf null. Im [isolierten 1v1-Vergleich](street-qa.md#v432) bleibt die eigene Zeit beim Wechsel zur Einzelspur erhalten. Nach manueller Prüfung öffnen sich die Bahnen pausiert an der zuletzt betrachteten Stelle. Der frühere sporadische Ausfall der Prüfung unter Last ist damit nicht geklärt.
 
