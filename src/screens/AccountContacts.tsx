@@ -6,7 +6,7 @@ import { RefreshCw, Shield, UserRoundPlus, UsersRound } from 'lucide-react';
 import { allowedRivalActions, rivalContacts, RivalContactsUnavailable,
   type RivalContact, type RivalMutation, type RivalState } from '../db/rivalContacts';
 import { supabase } from '../lib/supabaseClient';
-import { subscribeVisibleRefresh } from '../lib/visibleRefresh';
+import { subscribeContactRefresh } from '../lib/contactRefresh';
 import AccountSocial from './AccountSocial';
 import AccountChat from './AccountChat';
 import AccountPlans from './AccountPlans';
@@ -98,13 +98,17 @@ export default function AccountContacts({userId,session}:Props) {
   const planning = query.get('plan')==='1';
   const chat = (planning || query.get('chat')==='1') && selected?.owner===session ? selected.peer : undefined;
   const flight = useRef<AbortController>();
+  const lifecycle = useRef<ReturnType<typeof subscribeContactRefresh>>();
+  const currentRows = useRef<RivalContact[]>();
   const [busy, setBusy] = useState(false);
   const [rows, display] = useState<RivalContact[]>();
   const inbox=useRivalInbox(userId,session,'list',chat?undefined:rows);
   const [error, warn] = useState('');
   const [confirmation, choose] = useState<Confirmation>();
   const load = useCallback(async (pending?:Confirmation)=>{
-    if (flight.current || session.aborted || document.visibilityState!=='visible') return;
+    if (flight.current || session.aborted || !lifecycle.current?.available()) return;
+    if (pending && !currentRows.current?.includes(pending.peer)) return;
+    currentRows.current = undefined;
     const request = flight.current = new AbortController();
     const current = () => flight.current===request && !session.aborted && !request.signal.aborted;
     setBusy(true);
@@ -112,7 +116,10 @@ export default function AccountContacts({userId,session}:Props) {
     choose(undefined);
     try {
       const result = await rivalContacts(supabase,{userId,session,signal:request.signal},pending?.action,pending?.peer);
-      if (current()) display(result);
+      if (current()) {
+        currentRows.current = result;
+        display(result);
+      }
     } catch (e) {
       if (current()) {
         display(undefined);
@@ -135,28 +142,23 @@ export default function AccountContacts({userId,session}:Props) {
     }
     select(undefined);
     const retire = ()=>{
+      currentRows.current = undefined;
       flight.current?.abort();
       flight.current = undefined;
     };
-    const hide = ()=>{
+    const hide = (offline:boolean)=>{
       retire();
       choose(undefined);
       display(undefined);
       setBusy(false);
+      warn(offline?'Offline. Deine Kontakte werden nach der Wiederverbindung neu geladen.':'');
     };
-    const visibility = ()=>{ if(document.visibilityState!=='visible') hide(); };
-    const unsubscribe = subscribeVisibleRefresh(()=>void load(),window,document);
-    document.addEventListener('visibilitychange',visibility);
-    window.addEventListener('pagehide',hide);
-    const restore = (event:PageTransitionEvent)=>{ if(event.persisted) void load(); };
-    window.addEventListener('pageshow',restore);
-    void load();
+    lifecycle.current = subscribeContactRefresh(()=>void load(),hide,window,document);
+    lifecycle.current.refresh();
     return ()=>{
       retire();
-      unsubscribe();
-      document.removeEventListener('visibilitychange',visibility);
-      window.removeEventListener('pagehide',hide);
-      window.removeEventListener('pageshow',restore);
+      lifecycle.current?.dispose();
+      lifecycle.current = undefined;
     };
   },[load,chat]);
   if (session.aborted) return null;
@@ -164,7 +166,7 @@ export default function AccountContacts({userId,session}:Props) {
   if (chat) return <AccountChat key={chat.version} userId={userId} session={session} peer={chat}/>;
   return <AccountSocial tab="contacts">
     <div className="soc-tools">
-      <button className="aero-button" disabled={busy} onClick={()=>void load()}>
+      <button className="aero-button" disabled={busy} onClick={()=>lifecycle.current?.refresh()}>
         <RefreshCw size={17} aria-hidden/>{error?'Neu laden':'Aktualisieren'}
       </button>
     </div>
@@ -172,12 +174,12 @@ export default function AccountContacts({userId,session}:Props) {
     {error && <p role="alert">{error}</p>}
     {rows && <ContactList contacts={rows} inbox={inbox} busy={busy} confirmation={confirmation} choose={choose}
       openPlan={peer=>{
-        if (flight.current || confirmation || !rows.includes(peer) || peer.state!=='accepted') return;
+        if (!lifecycle.current?.available() || confirmation || !currentRows.current?.includes(peer) || peer.state!=='accepted') return;
         select({peer,owner:session});
         navigate({tab:'contacts',plan:'1'});
       }}
       openChat={peer=>{
-        if (flight.current || confirmation || !rows.includes(peer) || peer.state!=='accepted') return;
+        if (!lifecycle.current?.available() || confirmation || !currentRows.current?.includes(peer) || peer.state!=='accepted') return;
         select({peer,owner:session});
         navigate({tab:'contacts',chat:'1'});
       }}

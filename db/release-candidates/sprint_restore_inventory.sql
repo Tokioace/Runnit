@@ -90,6 +90,25 @@ BEGIN
       SELECT jsonb_build_array('schema',nspname,pg_get_userbyid(nspowner))::text
         FROM pg_namespace WHERE oid=ANY(schema_ids)
       UNION ALL
+      -- Inspect definitions without executing views. Options such as
+      -- security_invoker affect access even when the query is unchanged.
+      SELECT jsonb_build_array('view',c.oid::regclass::text,c.relkind,
+                 pg_get_userbyid(c.relowner),c.relispopulated,pg_get_viewdef(c.oid,false),
+                 ARRAY(SELECT val FROM unnest(c.reloptions) AS opts(val)
+                       ORDER BY val COLLATE "C"))::text
+        FROM pg_class c WHERE c.relnamespace=ANY(schema_ids) AND c.relkind IN ('v','m')
+      UNION ALL
+      -- Global defaults apply in all schemas. Keep an explicit empty ACL
+      -- distinct from no override, and name both the owner and the grantor.
+      SELECT jsonb_build_array('default_grant',pg_get_userbyid(d.defaclrole),
+                 n.nspname,d.defaclobjtype,pg_get_userbyid(a.grantor),
+                 CASE WHEN a.grantee=0 THEN NULL ELSE pg_get_userbyid(a.grantee) END,
+                 a.privilege_type,a.is_grantable)::text
+        FROM pg_default_acl d
+        LEFT JOIN pg_namespace n ON n.oid=d.defaclnamespace
+        LEFT JOIN LATERAL aclexplode(d.defaclacl) a ON true
+        WHERE d.defaclnamespace=0 OR d.defaclnamespace=ANY(schema_ids)
+      UNION ALL
       SELECT jsonb_build_array('routine',signature,pg_get_userbyid(proowner),pg_get_functiondef(oid))::text
         FROM routines
       UNION ALL
@@ -111,7 +130,7 @@ BEGIN
         FROM pg_attribute a JOIN pg_class c ON c.oid=a.attrelid
         LEFT JOIN pg_attrdef d ON d.adrelid=a.attrelid AND d.adnum=a.attnum
         WHERE c.relnamespace=ANY(schema_ids)
-          AND c.relkind IN ('r','p') AND a.attnum>0 AND NOT a.attisdropped
+          AND c.relkind IN ('r','p','v','m') AND a.attnum>0 AND NOT a.attisdropped
       UNION ALL
       -- information_schema can omit grants between other roles.
       SELECT jsonb_build_array('grant',g.kind,g.object_name,g.col,pg_get_userbyid(a.grantor),
@@ -120,7 +139,7 @@ BEGIN
         FROM (
           SELECT 'relation' AS kind,oid::regclass::text AS object_name,NULL::name AS col,
                  coalesce(relacl,acldefault(CASE WHEN relkind='S' THEN 's' ELSE 'r' END::"char",relowner)) AS acl
-            FROM pg_class WHERE relkind IN ('r','p','S') AND relnamespace=ANY(schema_ids)
+            FROM pg_class WHERE relkind IN ('r','p','S','v','m') AND relnamespace=ANY(schema_ids)
           UNION ALL
           SELECT 'schema',nspname::text,NULL,coalesce(nspacl,acldefault('n',nspowner))
             FROM pg_namespace WHERE oid=ANY(schema_ids)
@@ -129,7 +148,7 @@ BEGIN
           UNION ALL
           SELECT 'column',a.attrelid::regclass::text,a.attname,a.attacl FROM pg_attribute a JOIN pg_class c ON c.oid=a.attrelid
             WHERE c.relnamespace=ANY(schema_ids)
-              AND c.relkind IN ('r','p') AND a.attnum>0 AND NOT a.attisdropped
+              AND c.relkind IN ('r','p','v','m') AND a.attnum>0 AND NOT a.attisdropped
         ) g CROSS JOIN LATERAL aclexplode(g.acl) a
     ) details;
   PERFORM set_config('runnit.restore_inventory',digest,true);

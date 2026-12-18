@@ -146,3 +146,60 @@
   background:radial-gradient(circle at 35% 20%,white,var(--tone) 50%,#064c89);
   box-shadow:0 1px 3px #00112f,0 0 5px var(--tone);
 }
+
+/* Shared side camera. Both hip anchors travel on the same horizontal
+   axis. Only the ground depth and the size vary between the lanes. */
+.dark .st-theater .st-lane[data-pair] .st-pair-row {
+  background:none;border:0;
+}
+.dark .st-theater .st-lane[data-pair] .st-stadium::before {
+  inset-block:0 62%;
+}
+.dark .st-theater .st-lane[data-pair] .st-stadium::after {
+  inset-block:calc(38% - 1px) 0;
+}
+.dark .st-theater .st-lane[data-pair] .st-pair-track :is(.st-pacer,.st-pair-line) {
+  inset-inline:min(43cqh,25cqw);
+}
+.dark .st-theater .st-lane[data-pair] [data-side=rival] .st-pacer {
+  top:9%;bottom:-6%;
+}
+.dark .st-theater .st-lane[data-pair] [data-side=own] .st-pacer {
+  top:-4%;bottom:0;
+}
+.dark .st-theater .st-lane[data-pair] .st-pair-bar {
+  bottom:7%;height:3px;box-shadow:0 0 0 1px #06284c,0 1px 3px #00102c;
+}
+.dark .st-theater .st-lane[data-pair] [data-side=rival] .st-pair-bar {
+  top:7%;bottom:auto;
+}
+
+/* Scale the square, projected shadows and ground accent together.
+   Do not change layout or the pacer transform used by the finish plane. */
+.dark .st-theater .st-lane[data-pair] .st-pacer {
+  transform-origin:left bottom;
+}
+.dark .st-theater .st-lane[data-pair] [data-side=rival] .st-pacer {
+  transform-origin:left top;
+}
+.dark .st-theater .st-lane[data-pair] .st-pacer::after {
+  content:"";position:absolute;left:0;bottom:8%;transform:translateX(-50%);
+  width:min(54cqh,32cqw);height:2px;
+  background:linear-gradient(90deg,transparent,var(--tone),transparent);
+  filter:drop-shadow(0 0 3px var(--tone));pointer-events:none;
+}
+@media (prefers-reduced-motion:reduce) {
+  .dark .st-theater .st-lane[data-pair] .st-pacer {--pair-zoom:1}
+}
+
+/* A wrapped title must not push the distance controls below a 320 px
+   landscape viewport. Keep the 44 px close and pass targets intact. */
+@media (min-width:550px) and (orientation:landscape) and (max-height:405px) {
+  .dark .st-theater .st-cut-title:has(.st-pass) {gap:4px}
+  .dark .st-theater .st-cut-title:has(.st-pass) small {
+    display:block;font-size:.69rem;line-height:1.05;letter-spacing:.03em;
+  }
+  .dark .st-theater .st-cut-title:has(.st-pass) h2 {
+    font-size:clamp(.94rem,6.6cqw,1.15rem);line-height:1;
+  }
+}

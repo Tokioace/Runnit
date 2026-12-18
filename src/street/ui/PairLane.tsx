@@ -1,5 +1,5 @@
 import type {PairAssets} from '../motion/studio/athleteSource'
-import {useMemo, useRef, type KeyboardEvent} from 'react'
+import {useMemo, useRef, type CSSProperties, type KeyboardEvent} from 'react'
 import {Flag} from 'lucide-react'
 import {duelComparison} from '../../lib/raceTimeDisplay'
 import type {ReplayStart} from '../motion/replayClock'
@@ -28,9 +28,14 @@ type Props={
 }
 
 const number=(n:number)=>n.toFixed(1).replace('.',',')
+function placement(position:number,expanded:boolean){
+  // Translate the lane anchor after zooming about it. Reversing the
+  // order would visually move a runner even at the same distance.
+  return {transform:'translateX('+100*position+'%)'+(expanded?' scale(var(--pair-zoom))':'')}
+}
 function Athlete({assets,model,ready,expanded,outfit,distance,m,position}:Pick<Props,'model'|'ready'|'expanded'|'distance'>&{outfit:Look,assets:PairAssets,m:number,position:number}){
   const canvas=useRef<HTMLCanvasElement>(null)
-  return <div className="st-pacer" aria-hidden style={{transform:'translateX('+100*position+'%)'}}>
+  return <div className="st-pacer" aria-hidden style={placement(position,expanded)}>
     <ReplayRunner compact={!expanded} pair={assets} model={model} canvas={canvas} look={outfit} ready={ready} m={m} distance={distance}/>
   </div>
 }
@@ -59,6 +64,12 @@ export default function PairLane({model,ready,expanded,outfit,rivalLook:shared,e
   const assets=useMemo<PairAssets>(()=>new Map(),[pair,expanded])
   const rivalLook=replayRival(mode,outfit,shared,externalGhost)
   const positions=view(distance,pair,frame)
+  // Keep the silhouettes apart through a pass. Ease into a wider
+  // vertical separation as the gap closes and before the finish camera
+  // locks. Never offset equal distances horizontally, even for a tie.
+  const space=expanded&&frame.finishRemainingM===null?Math.min(1,Math.abs(positions.own-positions.rival)*1.55,
+    Math.max(0,distance-Math.max(frame.ownM,frame.rivalM))/8):0
+  const zoom=1+.17*space*space*(3-2*space)
   const finishX=pair.winner==='rival'?positions.rival:positions.own
   const times=duelComparison(ownMs,rivalMs)
   // Tenths of a metre can round up to the line before the recorded finish.
@@ -77,7 +88,7 @@ export default function PairLane({model,ready,expanded,outfit,rivalLook:shared,e
     {side:'rival',label:mode==='ghost'?'Ghost':'Rivale',m:frame.rivalM,speed:frame.rivalSpeedMps,position:positions.rival,finish:rivalMs,time:times.rival},
     {side:'own',label:'Du',m:frame.ownM,speed:frame.ownSpeedMps,position:positions.own,finish:ownMs,time:times.mine}
   ] as const
-  return <div className="st-lane" data-pair={mode}>
+  return <div className="st-lane" data-pair={mode} style={expanded?{'--pair-zoom':zoom.toFixed(3)} as CSSProperties:undefined}>
     <div className="st-stadium" style={{transform:'translateX('+(-positions.middle/distance*18)+'%)'}}/>
     {lanes.map(lane=>{
       const arrived=elapsed>=lane.finish
@@ -112,7 +123,7 @@ export default function PairLane({model,ready,expanded,outfit,rivalLook:shared,e
         <div className="st-pair-track">
           {frame.finishRemainingM!==null&&<i className="st-pair-line" aria-hidden
             style={{transform:'translateX('+100*finishX+'%)'}}/>}
-          {!look?<div className="st-pacer" aria-hidden style={{transform:'translateX('+100*lane.position+'%)'}}>
+          {!look?<div className="st-pacer" aria-hidden style={placement(lane.position,expanded)}>
             <span className="st-profile-marker"/>
           </div>:<Athlete assets={assets} model={model} {...{ready,expanded,distance}} outfit={look} m={poseM} position={lane.position}/>}
           <i className="st-pair-bar"><i style={{width:100*lane.m/distance+'%'}}/></i>

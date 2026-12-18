@@ -216,6 +216,30 @@ test('the first arrival fixes both the winner and the stadium while the other la
   }
 })
 
+test('a shared camera relaxes at ties and locks both lane scales on the first finish',t=>{
+  t.mock.method(console,'error',warning=>assert.match(warning,/useLayoutEffect does nothing on the server/))
+  const fast={timeMs:7500,points}
+  for(const mode of ['duel','ghost'])for(const [own,rival] of [[fast,opponent],[opponent,fast],[fast,fast]]){
+    const pair=replayComparison(60,own,rival)
+    for(const elapsed of [0,1800,4900,7499,7500,7900,8200]){
+      const frame=pair.at(elapsed)
+      const html=renderToStaticMarkup(h(PairLane,{mode,pair,frame,elapsed,expanded:true,
+        distance:60,outfit:teamLook(0,false),rivalLook:teamLook(1,false),ownMs:own.timeMs,rivalMs:rival.timeMs}))
+      assert.equal(html.match(/class="st-stadium"/g)?.length,1)
+      const zoom=Number(html.match(/--pair-zoom:([0-9.]+)/)?.[1])
+      const anchors=[...html.matchAll(/translateX\(([^%]+)%\) scale\(var\(--pair-zoom\)\)/g)].map(m=>Number(m[1]))
+      assert.equal(anchors.length,2)
+      assert.ok(zoom>=1&&zoom<=1.17)
+      if(frame.ownM===frame.rivalM){
+        assert.equal(anchors[0],anchors[1])
+        assert.equal(zoom,1)
+      }
+      if(elapsed>=7499)assert.equal(zoom,1)
+      if(elapsed===1800&&own!==rival)assert.ok(zoom>1)
+    }
+  }
+})
+
 test('GPS reversal after the first finish holds the stride with the illustration but keeps measured labels',t=>{
   t.mock.method(console,'error',warning=>assert.match(warning,/useLayoutEffect does nothing on the server/))
   const run=(...rows)=>({timeMs:rows.at(-1)[0],points:rows.map(([ms,m])=>({ms,m}))})

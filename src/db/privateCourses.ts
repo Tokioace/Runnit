@@ -89,6 +89,18 @@ export async function getPrivateCourse(
   return saved;
 }
 
+// Confirm the exact version that the runner inspected. A matching length
+// alone cannot establish the direction of travel.
+export async function confirmPrivateCourse(
+  supabase: SupabaseClient, userId: string, session: AbortSignal, draft: Draft, signal: AbortSignal,
+): Promise<boolean> {
+  const saved = await getPrivateCourse(supabase, userId, session, draft.id, signal);
+  requireSession(userId, session, signal);
+  return !!saved && saved.name === draft.name && saved.parent === draft.parent &&
+    saved.points.length === draft.points.length &&
+    saved.points.every(([x,y], i) => x === draft.points[i][0] && y === draft.points[i][1]);
+}
+
 export async function listPrivateCourses(
   supabase: SupabaseClient, userId: string, session: AbortSignal, signal: AbortSignal,
 ): Promise<DraftCourse[]> {
@@ -129,11 +141,9 @@ export async function savePrivateCourse(
       (written.data != null && written.data !== id))) throw new Error(message);
 
   // Even a positive acknowledgement requires an exact owner-scoped readback.
-  const saved = await getPrivateCourse(supabase, userId, session, id, signal);
+  const confirmed = await confirmPrivateCourse(supabase, userId, session, {id,name,parent,points}, signal);
   requireSession(userId, session, signal);
-  if (!saved || saved.name !== name || saved.parent !== parent ||
-      saved.points.length !== points.length || saved.points.some(([x,y], i) => x !== points[i][0] || y !== points[i][1]))
-    throw new Error(message);
+  if (!confirmed) throw new Error(message);
   return {id};
 }
 

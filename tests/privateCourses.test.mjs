@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  checkPrivateCourses, getPrivateCourse, privateCourseWriter, listPrivateCourses, savePrivateCourse, deletePrivateCourse, PrivateCoursesUnavailable,
+  checkPrivateCourses, confirmPrivateCourse, getPrivateCourse, privateCourseWriter, listPrivateCourses, savePrivateCourse, deletePrivateCourse, PrivateCoursesUnavailable,
 } from '../src/db/privateCourses.ts';
 import { createClient } from '@supabase/supabase-js';
 import { createAuthSessionLifetime } from '../src/lib/authSessionLifetime.ts';
@@ -158,6 +158,7 @@ test('session retirement cancels each phase and suppresses late replies, includi
   for (const [action,before,late] of [
     [(client,s)=>listPrivateCourses(client,user,owner,s),[],ok([row])],
     [(client,s)=>getPrivateCourse(client,user,owner,id,s),[],ok(row)],
+    [(client,s)=>confirmPrivateCourse(client,user,owner,draft,s),[],ok(row)],
     [(client,s)=>checkPrivateCourses(client,user,owner,s),[],ok([])],
     [(client,s)=>savePrivateCourse(client,user,owner,draft,s),[],ok(id)],
     [(client,s)=>savePrivateCourse(client,user,owner,draft,s),[ok(id)],ok(row)],
@@ -178,6 +179,22 @@ test('session retirement cancels each phase and suppresses late replies, includi
     await new Promise(resolve=>setImmediate(resolve));
     assert.equal(client.calls.length,before.length+1);
   }
+});
+
+test('private training rechecks the exact owned version even when length and ID still match', async () => {
+  for (const changed of [null, {...row,name:'Another path'}, {...row,parent_id:null},
+    {...row,points:row.points.toReversed()}]) {
+    const client = sdk(ok(row),ok(changed));
+    assert.equal(await confirmPrivateCourse(client,user,owner,draft,signal),true);
+    assert.equal(await confirmPrivateCourse(client,user,owner,draft,signal),false);
+    assert.equal(client.verified.length,2);
+    for (const call of client.calls) {
+      assert.equal(call.table,'private_courses');
+      assert.deepEqual(call.filters,[['user_id',user],['id',id]]);
+    }
+  }
+  for (const reply of [ok({...row,user_id:other}),ok({...row,id:other}),failure(503),missing])
+    await assert.rejects(confirmPrivateCourse(sdk(reply),user,owner,draft,signal));
 });
 
 test('editor checks one owned key without downloading stored paths or offering uploads on ambiguous access', async () => {

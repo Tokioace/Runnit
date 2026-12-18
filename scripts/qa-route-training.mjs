@@ -29,12 +29,14 @@ const session = {
 const points = [[0,0],[.001,0]]
 const course = {id,user_id:owner,name:'Aero Park',points,parent_id:null,meters:lengthOf(points),created_at:'2026-03-01T10:00:00Z'}
 const slotUrl = backend+'/rest/v1/rpc/route_training_slot'
-const preflight = ['identity','duel','identity']
+const versionCheck = ['identity','version']
+const preflight = ['identity',...versionCheck,'duel','identity']
+const admitted = [...preflight,'probe','claim',...versionCheck]
 const sent = action => req => req.url()===slotUrl && req.method()==='POST' && req.postDataJSON().p_action===action
 const browser = await chromium.launch({executablePath:process.env.STREET_QA_BROWSER})
 try {
   await inspectRouteStorageRetry(browser,root,output,{session,origin,backend})
-  for (const scenario of ['finish','duel','missing-slot','claim-denied','renew-denied','expired-slot','lost','cancel','background','history']) {
+  for (const scenario of ['finish','removed','removed-after-claim','mismatched','duel','missing-slot','claim-denied','renew-denied','expired-slot','lost','cancel','background','history']) {
     const history=scenario==='history'
     const completes=history || scenario==='finish'
     const page = await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block',
@@ -51,6 +53,15 @@ try {
       pendingRead={kind,verified:false}
     }
     function privateReply(route,kind) {
+      // Each admission read has its own identity check. Count these in
+      // the exact start sequence, separately from navigation requests.
+      if(!pendingRead && kind==='detail' && checks.at(-1)==='identity'){
+        checks.push('version')
+        if(scenario==='removed' || (scenario==='removed-after-claim' && attempt))return route.fulfill({json:[]})
+        if(scenario==='mismatched' && attempt)
+          return route.fulfill({json:[{...course,points:points.toReversed()}]})
+        return route.fulfill({json:[course]})
+      }
       if(pendingRead?.kind!==kind || !pendingRead.verified) {
         errors.push('Private course read without its own login verification')
         return route.abort()
@@ -407,6 +418,20 @@ try {
     assert.equal(await remember.isChecked(),history)
     assert.deepEqual(await calls(),{watch:0,clear:[],single:0})
     assert.equal(checks.length,0,'No admission before explicit consent and start')
+    if(['removed','removed-after-claim','mismatched'].includes(scenario)){
+      const released=scenario==='removed'?null:page.waitForRequest(sent('release'))
+      await Promise.all([released,start.click()])
+      await page.getByRole('heading',{name:'Strecke nicht verfügbar',exact:true}).waitFor()
+      assert.equal(await panel.count(),0)
+      await page.clock.fastForward(61000)
+      assert.deepEqual(checks,scenario==='removed'?['identity',...versionCheck]:[...admitted,'release'])
+      assert.deepEqual(await calls(),{watch:0,clear:[],single:0})
+      await noStorage()
+      assert.deepEqual(errors,[])
+      await page.close()
+      console.log(scenario,'ok')
+      continue
+    }
     if(scenario==='finish'){
       try {
         await Promise.all([page.waitForRequest(sent('claim')),start.click()])
@@ -417,7 +442,7 @@ try {
     if (scenario==='duel') {
       await phase('error')
       await page.getByRole('link',{name:'Zur Duellkarte'}).waitFor()
-      assert.deepEqual(checks,['identity','duel'])
+      assert.deepEqual(checks,['identity',...versionCheck,'duel'])
       assert.deepEqual(await calls(),{watch:0,clear:[],single:0})
       await capture('duel')
     } else if (scenario==='missing-slot' || scenario==='claim-denied') {
@@ -428,7 +453,7 @@ try {
       await capture(scenario)
     } else {
       await phase('waiting')
-      assert.deepEqual(checks,[...preflight,'probe','claim'])
+      assert.deepEqual(checks,admitted)
       assert.equal((await calls()).maximumAge,0)
       await page.evaluate(()=>window.fix(0,10000))
       await phase('waiting')
@@ -492,8 +517,9 @@ try {
       if(completes)await result(scenario,history?'0:18,00':'0:12,00')
       else await capture(scenario)
     }
-    const expected=scenario==='duel'?['identity','duel']:scenario==='missing-slot'?[...preflight,'probe']:
-      [...preflight,'probe','claim',...(['finish','history','renew-denied'].includes(scenario)?['renew']:[]),'release']
+    const expected=scenario==='duel'?['identity',...versionCheck,'duel']:scenario==='missing-slot'?[...preflight,'probe']:
+      scenario==='claim-denied'?[...preflight,'probe','claim','release']:
+      [...admitted,...(['finish','history','renew-denied'].includes(scenario)?['renew']:[]),'release']
     if(expected.includes('release')&&!checks.includes('release'))await page.waitForRequest(sent('release'))
     // No deferred retries after expiry, cancellation, failure or completion.
     await page.clock.fastForward(61000)
@@ -545,7 +571,7 @@ try {
       attempt=undefined
       await start.click()
       await phase('waiting')
-      assert.deepEqual(checks,[...expected,...preflight,'probe','claim'])
+      assert.deepEqual(checks,[...expected,...admitted])
       assert.equal(attempts.length,2)
       assert.equal((await calls()).watch,2)
       await fix(0)

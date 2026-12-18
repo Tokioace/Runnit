@@ -7,7 +7,7 @@ import Nav from '../street/ui/Nav';
 import { deleteDraft, saveDraft, sessionCourses, type DraftCourse } from '../lib/sessionCourses';
 import { supabase } from '../lib/supabaseClient';
 import {
-  checkPrivateCourses, deletePrivateCourse, getPrivateCourse, listPrivateCourses,
+  checkPrivateCourses, confirmPrivateCourse, deletePrivateCourse, getPrivateCourse, listPrivateCourses,
   privateCourseWriter, PrivateCoursesUnavailable,
 } from '../db/privateCourses';
 import CourseDirectory, { courseCard } from '../street/CourseDirectory';
@@ -146,7 +146,17 @@ function Drafts({id, editing, owner, sessionSignal, training, beginAccountMutati
           {local || storage === 'ready' ? <h1>Strecke nicht verfügbar</h1> : notice}
           <Link className="aero-button" to="/routes">Meine Entwürfe</Link>
         </> : training && course ? <Training course={course} userId={owner} sessionSignal={sessionSignal}
-          beginAccountMutation={beginAccountMutation}/>
+          beginAccountMutation={beginAccountMutation} verifyAccess={local ? undefined : async signal => {
+            // The owner may have removed this version on a second device
+            // while reading the safety notice or waiting for a slot.
+            try {
+              if (await confirmPrivateCourse(supabase, owner, sessionSignal, course, signal)) return true;
+            } catch {
+              if (!signal.aborted && !sessionSignal.aborted) setStorage('failed');
+            }
+            if (!signal.aborted && !sessionSignal.aborted) setRemote([]);
+            return false;
+          }}/>
         : editing ? <Editor userId={owner} course={course} sessionSignal={sessionSignal}
           accountStorage={storage} retryStorage={() => retry(n=>n+1)}
           saveRoute={storage === 'ready' ? writePrivate : undefined}

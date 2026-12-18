@@ -82,6 +82,19 @@ check_drift 'ALTER SEQUENCE public.restore_probe OWNED BY public.duel_results.ti
 check_drift 'GRANT USAGE ON SEQUENCE public.restore_probe TO authenticated' 'sequence grant'
 echo '[sprint-inventory] routine, private privileges, trigger, index and sequence differences detected'
 
+# The second definition would fail if the inventory evaluated the view.
+check_drift 'CREATE VIEW public.restore_view AS SELECT 1 AS score' 'view presence'
+check_drift 'CREATE OR REPLACE VIEW public.restore_view AS SELECT 1/0 AS score' 'view definition'
+check_drift 'ALTER VIEW public.restore_view SET (security_invoker=true)' 'view security options'
+check_drift 'GRANT SELECT ON public.restore_view TO authenticated' 'view grant'
+check_drift 'GRANT SELECT (score) ON public.restore_view TO anon' 'view column grant'
+check_drift 'CREATE MATERIALIZED VIEW public.restore_mat AS SELECT 1 AS score WITH NO DATA' 'materialized view presence'
+check_drift 'REFRESH MATERIALIZED VIEW public.restore_mat' 'materialized view population flag'
+check_drift 'GRANT SELECT ON public.restore_mat TO authenticated' 'materialized view grant'
+check_drift 'ALTER DEFAULT PRIVILEGES FOR ROLE authenticated IN SCHEMA public GRANT SELECT ON TABLES TO anon' 'schema default grant'
+check_drift 'ALTER DEFAULT PRIVILEGES FOR ROLE authenticated IN SCHEMA public GRANT SELECT ON TABLES TO anon WITH GRANT OPTION' 'default grant option'
+check_drift 'ALTER DEFAULT PRIVILEGES FOR ROLE anon REVOKE ALL ON TABLES FROM anon' 'empty global default ACL'
+echo '[sprint-inventory] view definitions, security options, grants and default ACL differences detected'
 
 # Exercise the real generated upgrade and all Street dependencies on the restored
 # copy. Each phase opens a new connection. No request claims or temp views

@@ -1736,3 +1736,18 @@ Im kleinen Replay entfallen die bisher verdeckten SVG-Markierungen und Schattene
 Im isolierten Browserlauf je Vollbildvergleich die letzten acht langen Aufgaben und Animationsbilder mit relativen Zeitangaben getrennt von den Anmelde- und Freigabeanfragen erfassen. Für jede Anfrage Beginn, Empfang der Antwortköpfe und Abschluss zeitlich unterscheiden. Keine Inhalte, Adressen, Skriptpfade oder Benutzerkennungen übernehmen. Fehlende Unterstützung als null behandeln. Die beiden Uhren werden separat abgelesen. Keine genaue Ursachen- oder GPU-Zuordnung aus der zeitlichen Nähe ableiten. Der erste [V437-Lauf](https://github.com/Tokioace/Runnit/actions/runs/50259732410/job/155015113932) verlor während des Überholens den Vergleich, obwohl die letzte beobachtete Anmeldung HTTP 200 lieferte. Die Fristen der App bleiben unverändert.
 
 Am 18.12.2026 auf RUNNIT-BETA ausschließlich den Datenbankkatalog gelesen. Alle 18 Bedingungen des Sprint-Eingangstests treffen auf den alten Stand zu. Bei der separaten Street-Vertragsprüfung fehlen 16 von 16 erwarteten Signaturen. In public fehlen auch runnit_sprint_capability und duel_replay. Die Prüfung der Definitionen umfasst weder Wiederherstellbarkeit noch Geräte- oder Verteilungsnachweise. Keine Benutzerzeilen gelesen oder geändert.
+
+## V439
+
+### Gemeinsame Rennansicht
+
+Im Vollbild von Ghost und 1v1 liegt hinter den beiden Profilen ein durchgehender Stadionboden. Die Entfernungsschieber bleiben in ihren jeweiligen Hälften bedienbar, ihre sichtbaren Leisten liegen am oberen und unteren Rand. Die Abstände in X, die gemeinsame Uhr und die Messwerte sind unverändert. Bei Gleichstand, ab dem ersten Zieleinlauf und bei reduzierter Bewegung gilt der Maßstab 1. Dazwischen können die zwei Profile mit wachsendem Abstand auf bis zu 117 % heranrücken. Es gibt keinen zusätzlichen Renderer. Die kompakte Anzeige bleibt unverändert.
+
+[Lokaler Bildvergleich](review/v439-stadium.webp) der React-Komponente in Chromium mit zwei Testprofilen, gleichem Zeitverlauf und gleichen Bildgrößen vor und nach dem Umbau. Bei 5,25 s betrug der Rückstand 4,8 m. Bei 6,36 s zeigten beide Spuren 33,4 m. Bei 9,20 s war die erste Spur im Ziel. An der ersten Variante berührten sich optisch Schuh und Kopf. Den Zoom reduziert. Die Ansichten bei 320, 390 und 440 px Breite sowie 568 × 320 gerendert. [Bei 568 × 320](review/v439-landscape.webp) war die unterste Zeile nach einem Titelumbruch angeschnitten. Nach Korrektur lagen die 44 px hohen Zwischenzeitentasten im Test bei 568 × 320, 667 × 375 und 844 × 390 vollständig im Bild. Die gezielte Probe mit offenem Dialog ersetzt weder die App-Navigation noch eine iPhone-Prüfung.
+
+### Kontodaten und Wiederaufnahme
+
+- Bei privaten Kontostrecken vor und nach der Reservierung Eigentümer, Kennung, Name, Ursprung und vollständige Punktfolge prüfen. Bei abweichender Strecke keinen GPS-Start auslösen. Lokale Entwürfe behalten ihren eigenen Weg. Der lokale Chromium-Lauf mit dem regulären Offline-Build bestand einschließlich Löschung vor dem Start, Löschung nach der Platzvergabe und umgekehrter Laufrichtung bei gleicher Länge.
+- Offline und bei Seitenwechsel private Kontakte und Bestätigungen verwerfen. Nach der Rückkehr nur lesen. Keine automatisch wiederholten Kontaktänderungen.
+- Bei Rückkehr zur 60-m-Rangliste die Prüfung erst nach pageshow und mit sichtbarem Dokument fortsetzen. Eine ausstehende Bestätigung hält den Zugriff weiter geschlossen.
+- Beim Vergleich des Datenbankbestands auch Sichtdefinitionen, Sichtoptionen, Rechte für Sichten und Spalten sowie globale und schemabezogene Standardrechte erfassen. Elf zusätzliche Gegenproben auf der isolierten Testkopie. Keine Änderungen an RUNNIT-BETA.

@@ -1209,6 +1209,23 @@ function sharedDuelReplay(duel,results,output){
       if(t===passMs){
         assert.ok(Math.abs(positions[0]-positions[1])<.01)
         assert.equal(await theater.locator('.st-clock span').textContent(),'Gleichauf')
+        assert.ok(await lane.evaluate(el=>{
+          const [back,front]=[...el.querySelectorAll('.st-pacer')].map(p=>p.getBoundingClientRect())
+          const bars=[...el.querySelectorAll('.st-pair-bar')].map(b=>b.getBoundingClientRect())
+          const track=el.getBoundingClientRect()
+          return Math.abs(back.left-front.left)<1 && back.top<front.top &&
+            bars[0].top<track.top+track.height*.1 &&
+            bars[1].top>track.top+track.height*.9
+        }),'A pass must align both runners with the two distance bars outside the shared race')
+      }
+      if(t===passMs||t===chase){
+        assert.ok(await lane.evaluate(el=>{
+          const track=el.getBoundingClientRect()
+          const runners=[...el.querySelectorAll('canvas[data-live]')].map(c=>c.getBoundingClientRect())
+          return runners.length===2 && runners.every(r=>r.height>0 && r.top>=track.top-1 &&
+            r.bottom<=track.bottom+1 && r.left+r.width/2>=track.left && r.left+r.width/2<=track.right) &&
+            runners[1].top-runners[0].top>track.height*.27
+        }),'Both profile canvases must stay inside the stadium vertically with room between heads')
       }
       if(t>=first){
         const [line,behind,stadium,...flags]=await lane.evaluate((el,winner)=>{

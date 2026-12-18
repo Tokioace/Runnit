@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 18. Dezember 2026 · V438 · Replay-Last und Serverinventar · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 18. Dezember 2026 · V439 · Gemeinsame Rennansicht und Kontozugriffe · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V438
+## Aktueller Prüfstand V439
+
+Alle sechs GitHub-Prüfungen von V438 bestanden. Die [synthetischen Vergleiche](https://github.com/Tokioace/Runnit/actions/runs/50266858314/job/155038967616) zeigten bei 5,250 s auf beiden Konten 5,4 m Abstand. Im kompakten Vergleich wurde eine lange Browseraufgabe von 3.480 ms beobachtet. Das erklärt den früheren sporadischen Verlust der Freigabe noch nicht. Die Fristen unverändert lassen. Das isolierte Wiederherstellungspaket stimmte mit den geprüften Quellen überein. Die iOS-Vorbereitung 1.1 (1218) enthielt keinen Upload.
+
+[V439](street-qa.md#v439) zeigt den Zeitvergleich im Vollbild ohne mittleren Trennbalken. Die Schutzprüfungen für private Strecken, Kontakte, 60-m-Ranglisten und Wiederherstellung sind erweitert. Auf RUNNIT-BETA bleiben die fehlenden Funktionen und die kontrollierte Umstellung offen. Kein Fortschrittsaufschlag allein aufgrund bestandener lokaler Tests.
+
+## Prüfstand V438
 
 V437 bestand alle sechs Prüfungen nach [Wiederholung des Browserauftrags](https://github.com/Tokioace/Runnit/actions/runs/50259732410/job/155020710421). Die Ganzkörperaufnahme war nach Kontowechsel und simuliertem Dekodierfehler im selben Browserlauf bytegleich. iOS 1.1 (1217) wurde vorbereitet. Der erste Durchlauf verlor beim Überholen die Freigabe. Die Ursache bleibt offen.
 

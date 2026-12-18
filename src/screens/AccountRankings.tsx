@@ -72,9 +72,9 @@ function SprintCheck({session,activate}:{session?:AbortSignal;activate:(value:bo
   useEffect(()=>{
     const url=window.location.href;
     setPhase('initial');
-    let active=true;
+    let active=true,away=false;
     let request:AbortController|undefined;
-    const current=()=>active&&!session?.aborted&&document.visibilityState==='visible'&&window.location.href===url;
+    const current=()=>active&&!away&&!session?.aborted&&document.visibilityState==='visible'&&window.location.href===url;
     const cancel=()=>{
       request?.abort();
       request=undefined;
@@ -100,6 +100,14 @@ function SprintCheck({session,activate}:{session?:AbortSignal;activate:(value:bo
       cancel();
       setPhase(navigator.onLine?'initial':'offline');
     };
+    // Online and visibility can precede pageshow on a cached page.
+    // Resume only after an actual leave, never on the initial pageshow.
+    const leave=()=>{away=true;hide();};
+    const restore=()=>{
+      if(!away)return;
+      away=false;
+      check();
+    };
     const visibility=()=>{
       if(document.visibilityState==='visible')check();
       else hide();
@@ -109,7 +117,8 @@ function SprintCheck({session,activate}:{session?:AbortSignal;activate:(value:bo
     session?.addEventListener('abort',hide);
     window.addEventListener('online',check);
     window.addEventListener('offline',offline);
-    window.addEventListener('pagehide',hide);
+    window.addEventListener('pagehide',leave);
+    window.addEventListener('pageshow',restore);
     document.addEventListener('visibilitychange',visibility);
     return ()=>{
       active=false;
@@ -118,7 +127,8 @@ function SprintCheck({session,activate}:{session?:AbortSignal;activate:(value:bo
       session?.removeEventListener('abort',hide);
       window.removeEventListener('online',check);
       window.removeEventListener('offline',offline);
-      window.removeEventListener('pagehide',hide);
+      window.removeEventListener('pagehide',leave);
+      window.removeEventListener('pageshow',restore);
       document.removeEventListener('visibilitychange',visibility);
     };
   },[session,key,activate]);

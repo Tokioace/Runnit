@@ -263,8 +263,24 @@ async function inspectUpgrade(page,retry){
   assert.equal(checks,before+1)
   assert.equal(boards,0)
   assert.equal(await page.locator('.account-rankings a[href^="/map"]').count(),0)
-  const held=Promise.withResolvers()
   const endpoint=backend+'/rest/v1/rpc/runnit_sprint_capability'
+  // A cached document may appear visible and receive online before pageshow.
+  // Only the actual return may retry the read, even without a visibility event.
+  await page.evaluate(()=>{
+    window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}))
+    window.dispatchEvent(new Event('online'))
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await status.filter({hasText:'Der Server hat'}).waitFor({state:'attached'})
+  assert.equal(checks,before+1)
+  await Promise.all([page.waitForRequest(endpoint),page.evaluate(()=>{
+    window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}))
+  })])
+  await status.filter({hasText:'Noch keine Bestätigung'}).waitFor()
+  assert.equal(checks,before+2)
+  assert.equal(boards,0)
+  assert.equal(await page.locator('.account-rankings a[href^="/map"]').count(),0)
+  const held=Promise.withResolvers()
   // Delay the validated response in its sole route handler. A page
   // fallback racing unroute can otherwise complete the request twice.
   try{
@@ -277,7 +293,7 @@ async function inspectUpgrade(page,retry){
       assert.ok(await busy.isDisabled())
       await page.evaluate(()=>window.dispatchEvent(new Event('online')))
       await capture(page,'rankings-checking')
-      assert.equal(checks,before+2)
+      assert.equal(checks,before+3)
       assert.equal(boards,0)
     }finally{
       heldCapability=undefined
@@ -288,7 +304,7 @@ async function inspectUpgrade(page,retry){
     assert.equal(await page.evaluate(()=>window.sprintDocument),true)
     assert.equal(page.url(),origin+'/leaderboard?distance=60')
     assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),original)
-    assert.equal(checks,before+2)
+    assert.equal(checks,before+3)
     assert.equal(boards,1)
     assert.equal(await retry.count(),0)
     assert.equal(await page.locator('.account-rankings .soc-row').count(),0)
@@ -310,7 +326,7 @@ async function inspectUpgrade(page,retry){
   // No positive capability may leak to a later boot on the old server.
   await page.reload()
   await retry.waitFor()
-  assert.equal(checks,before+3)
+  assert.equal(checks,before+4)
   assert.equal(boards,1)
   assert.equal(await page.locator('.account-rankings a[href^="/map"]').count(),0)
 }

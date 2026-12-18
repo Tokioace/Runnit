@@ -69,6 +69,18 @@ printf '%064d|%064d\\n' "0x$instance" "0x$data"
         self.assertTrue(sql.rstrip().endswith('ROLLBACK;'))
         self.assertNotRegex(sql, r'(?i)\b(?:INSERT|UPDATE|DELETE|TRUNCATE|ALTER|DROP|CREATE|COPY|COMMIT|nextval|setval)\b')
 
+    def test_view_metadata_and_default_grants_without_reading_views(self):
+        sql = INVENTORY.read_text()
+        self.assertIn('c.relispopulated,pg_get_viewdef(c.oid,false)', sql)
+        self.assertIn('unnest(c.reloptions)', sql)
+        self.assertIn("relkind IN ('r','p','S','v','m')", sql)
+        self.assertEqual(sql.count("c.relkind IN ('r','p','v','m') AND a.attnum>0"), 2)
+        row_scan = sql.split('FOR t IN SELECT', 1)[1].split('LOOP', 1)[0]
+        self.assertIn("c.relkind IN ('r','p')", row_scan)
+        self.assertIn('pg_get_userbyid(d.defaclrole)', sql)
+        self.assertIn('LEFT JOIN LATERAL aclexplode(d.defaclacl)', sql)
+        self.assertIn('d.defaclnamespace=0 OR d.defaclnamespace=ANY(schema_ids)', sql)
+
     def test_sequence_state_and_private_permissions_are_checked_without_exposing_them(self):
         sql = INVENTORY.read_text()
         self.assertIn("ARRAY['public','auth','runnit_private','runnit_session_private']", sql)
