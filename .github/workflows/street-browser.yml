@@ -17,6 +17,7 @@ on:
       - 'scripts/qa-route-storage-retry.mjs'
       - 'scripts/qa-inbox-unavailable.mjs'
       - 'scripts/qa-street-sheets.mjs'
+      - 'scripts/qa-browser-session.mjs'
       - 'scripts/qa-account-street.mjs'
       - 'scripts/qa-legacy-sprint.mjs'
       - 'scripts/synthetic-test-target.mjs'
@@ -158,6 +159,7 @@ jobs:
           STREET_QA_PLAYWRIGHT: ${{ runner.temp }}/browser/node_modules/playwright-core
         run: |
           node scripts/qa-ios-session-upgrade.mjs ../predecessor/dist "$RUNNER_TEMP/upgrade-web" ../screens/account dist
+          node scripts/qa-browser-session.mjs dist
           STREET_QA_LOGIN_RETRY=1 node scripts/qa-account-login.mjs dist ../screens/login
           node scripts/qa-route-training.mjs dist ../screens/training
           node scripts/qa-account-street.mjs dist ../screens/menus

@@ -1,10 +1,20 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 18. Dezember 2026 · V454 · Feste Zielmotive, Freigaben und Postfach · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 18. Dezember 2026 · V456 · Sitzungen, Rennpausen und Terminfreigabe · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V454
+## Aktueller Prüfstand V456
+
+[V456](street-qa.md#v456) hält das laufende Replay beim Teilen an und entfernt die Karte der Bahnsuche vor der Rückkehr aus dem Seitencache. Die persönliche geschützte Vercel-Vorschau bleibt auf V454 (`ba75557c`) mit regulärer Anmeldung. Alle sechs GitHub-Prüfungen dieses Commits waren erfolgreich, darunter der [Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/50341395416). Eine Anmeldung auf dem iPhone und das Verhalten von Safari sind weiter offen.
+
+## Prüfstand V455
+
+[V455](street-qa.md#v455) berücksichtigt bei gebuchten Terminen die Bestätigung des 60-m-Vertrags. Das TestFlight-Archiv mit einer synthetischen Supabase-Konfiguration ist ausschließlich für Exportproben vorgesehen. Eingabeprüfung und Archivauftrag sperren den Upload bereits vor der Signierung.
+
+Für V454 stimmen der Eingabebeleg zu [1.1 (1226)](https://github.com/Tokioace/Runnit/actions/runs/50341395421) und die Prüfsumme überein. Simulator, Signierung und Upload wurden übersprungen. Die reine Metadatenabfrage auf RUNNIT-BETA am 18.12. um 16:45 UTC bestätigte die begrenzte Realtime-Publikation für Duelle. Die beiden Funktionen für 60-m-Verfügbarkeit und gemeinsame Replays fehlen dort weiterhin.
+
+## Prüfstand V454
 
 Alle sechs GitHub-Prüfungen von V452 (`450818b7`) bestanden, einschließlich [Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/50318501989) und [isolierter SQL-Prüfung](https://github.com/Tokioace/Runnit/actions/runs/50318501772). Für [1.1 (1225)](https://github.com/Tokioace/Runnit/actions/runs/50318501810) stimmen Eingabebeleg und protokollierter SHA-256 überein. Kein signierter Upload. Apple-Verteilung, 951-Identität, Gerätetests und Aktivierung der 60-m-Duelle und geteilten Replays auf RUNNIT-BETA bleiben offen.
 

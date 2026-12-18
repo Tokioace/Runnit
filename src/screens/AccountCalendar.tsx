@@ -4,6 +4,8 @@ import { CalendarCheck, ChevronRight, Clock, Inbox, LockKeyhole, RefreshCw, Send
 import { rivalContacts, RivalContactsUnavailable, type RivalContact } from '../db/rivalContacts';
 import { rivalCalendar, RivalCalendarUnavailable, type RivalCalendarEntry } from '../db/rivalCalendar';
 import { subscribeContactRefresh } from '../lib/contactRefresh';
+import { legacySprint60 } from '../lib/legacySprint60';
+import type { SprintDistance } from '../lib/sprintDistance';
 import { supabase } from '../lib/supabaseClient';
 import AccountSocial from './AccountSocial';
 import AccountPlans from './AccountPlans';
@@ -23,6 +25,14 @@ const groups=[
 function nextTime({plan}:RivalCalendarEntry,now:number){
   if(plan.slot!==null)return plan.slot+hour>now ? plan.slot : undefined;
   return plan.slots.find(time=>time>now);
+}
+
+// A confirmed appointment can still be viewed while sprint support is unknown.
+// Match the strict one-hour boundary enforced at the actual check-in.
+export function confirmedAppointment(distance:SprintDistance,slot:number,now:number) {
+  if(legacySprint60(distance))return {active:false,label:'Termin ansehen'};
+  const active=Math.abs(slot-now)<hour;
+  return {active,label:active?'Zum Check-in':'Privat vereinbart'};
 }
 
 export function CalendarActions({failed,loading,refresh}:{failed:boolean;loading:boolean;refresh:()=>void}) {
@@ -96,7 +106,7 @@ function Directory({userId,session,open}:Props & {open:(peer:RivalContact)=>void
     if(!entries)return;
     let next=Infinity;
     for(const {plan} of entries){
-      const times=plan.slot===null?plan.slots:[plan.slot-hour,plan.slot+hour];
+      const times=plan.slot===null?plan.slots:[plan.slot-hour+1,plan.slot+hour];
       for(const time of times)if(time>now)next=Math.min(next,time);
     }
     if(!Number.isFinite(next))return;
@@ -109,9 +119,10 @@ function Directory({userId,session,open}:Props & {open:(peer:RivalContact)=>void
     if(time===undefined)return [];
     const {plan}=entry;
     const group=plan.slot!==null?0:plan.host_id===userId?2:1;
-    const active=group===0 && time-hour<=now;
     const options=plan.slots.filter(t=>t>now).length;
-    return [{entry,time,group,active,options}];
+    const {active,label}=plan.slot!==null ? confirmedAppointment(plan.distance,plan.slot,now) :
+      {active:false,label:options>1?options+' Vorschläge':group===1?'Zeit wählen':'Antwort offen'};
+    return [{entry,time,group,active,label}];
   }).sort((a,b)=>a.time-b.time);
   return <AccountSocial tab="calendar">
     <CalendarActions failed={!!error} loading={loading} refresh={()=>lifecycle.current?.refresh()}/>
@@ -125,7 +136,7 @@ function Directory({userId,session,open}:Props & {open:(peer:RivalContact)=>void
           if(!rows.length)return null;
           return <section className="aero-glass" key={title}>
             <h2><Icon size={20} aria-hidden/>{title}</h2>
-            {rows.map(({entry,time,active,options})=>
+            {rows.map(({entry,time,active,label})=>
               <button type="button" className="soc-line soc-appointment calendar-event" key={entry.peer.id}
                 data-choice={active?'window':group===0?'agreed':'open'} onClick={()=>{
                   if(pending.current || session.aborted || !lifecycle.current?.available())return;
@@ -138,8 +149,7 @@ function Directory({userId,session,open}:Props & {open:(peer:RivalContact)=>void
                 <span className="soc-grow">
                   <b><bdi>{entry.peer.name}</bdi></b>
                   <small>1v1 · {entry.plan.distance} m</small>
-                  <small><LockKeyhole size={13} aria-hidden/>{active?'Zum Check-in':group===0?'Privat vereinbart':
-                    options>1?options+' Vorschläge':group===1?'Zeit wählen':'Antwort offen'}</small>
+                  <small><LockKeyhole size={13} aria-hidden/>{label}</small>
                 </span>
                 <ChevronRight size={19} aria-hidden/>
               </button>)}

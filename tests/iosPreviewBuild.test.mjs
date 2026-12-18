@@ -491,9 +491,10 @@ test('manual selection is checked in prepare before dependency install or signin
  const prepare=flow.split('  simulator:')[0];
  const gate=prepare.indexOf('run: node scripts/build-native-preview-web.mjs --validate-dispatch');
  assert.ok(gate>0&&gate<prepare.indexOf('- run: npm ci'));
+ assert.ok(gate<prepare.indexOf('secrets.'));
  const block=prepare.slice(prepare.indexOf('- name: Validate manual options and selected source commit'),gate);
  assert.match(block,/if: github.event_name == 'workflow_dispatch'/);
- for(const input of ['expected_commit','build_testflight','upload_testflight','build_simulator','test_backend'])
+ for(const input of ['expected_commit','build_testflight','upload_testflight','build_simulator','test_backend','internal_beta'])
   assert.ok(block.includes('inputs.'+input));
  assert.match(flow.split('  testflight_archive:')[1],/needs: prepare/);
  assert.match(read('scripts/build-native-preview-web.mjs'),/spawnSync\('git',\['rev-parse','HEAD'\]/);
@@ -506,7 +507,8 @@ test('internal mixed-data beta is a separate explicit opt-in, not synthetic test
  assert.match(internal,/inputs.internal_beta && inputs.build_testflight && !inputs.test_backend && !inputs.build_simulator/);
  assert.match(internal,/RUNNIT_NATIVE_BACKEND_MODE: internal-beta/);
  assert.doesNotMatch(internal,/RUNNIT_NATIVE_TEST_DATA_CONFIRMED/);
- assert.match(flow.split('  testflight_archive:')[1],/inputs.build_testflight && \(inputs.test_backend \|\| inputs.internal_beta\) && !inputs.build_simulator/);
+ const synthetic=flow.slice(flow.indexOf('- name: Build connected synthetic-only test preview'),flow.indexOf('- name: Build explicitly authorized internal mixed-data beta'));
+ assert.match(synthetic,/if: github.event_name == 'workflow_dispatch' && inputs.test_backend && !inputs.internal_beta && !inputs.upload_testflight\s+env:/);
 });
 
 test('offline account screenshots have a separate download and keep the original receipts',()=>{

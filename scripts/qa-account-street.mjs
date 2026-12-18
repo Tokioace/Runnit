@@ -505,6 +505,78 @@ function validTraining(run){
       trainingFields.has(field)&&typeof value!=='object')
 }
 
+// The share dialog covers both live lanes without hiding the document.
+// Observe their actual WebGL draws, not the card encoder or the confetti.
+async function inspectCardPause(page,panel){
+  const play=panel.getByRole('button',{name:'Replay starten',exact:true})
+  const card=page.getByRole('dialog',{name:'Deine Zeitkarte',exact:true})
+  const share=page.locator('[data-sprint=finished] .st-result').getByRole('button',{name:'Karte teilen',exact:true})
+  const probe=await panel.evaluateHandle(el=>{
+    const nodes=[...el.querySelectorAll('canvas.st-replay-runner[data-mini][data-live]')]
+    const bar=el.querySelector('.st-transport input')
+    const draws=nodes.map(()=>0)
+    const contexts=nodes.map((node,i)=>{
+      const gl=node.getContext('webgl2')
+      const draw=gl.drawElements
+      gl.drawElements=function(...args){
+        draws[i]++
+        return draw.apply(this,args)
+      }
+      return gl
+    })
+    return {
+      read:()=>({time:bar.valueAsNumber,end:Number(bar.max),draws:[...draws],
+        live:nodes.every(node=>node.isConnected&&node.dataset.live==='true'),
+        playing:!!el.querySelector('.st-transport button[aria-label="Pause"]')}),
+      restore:()=>{for(const gl of contexts)delete gl.drawElements},
+    }
+  })
+  const read=()=>probe.evaluate(p=>p.read())
+  async function progress(previous){
+    await page.waitForFunction(({probe,previous})=>{
+      const current=probe.read()
+      return current.playing&&current.time>previous.time&&current.draws.every((n,i)=>n>previous.draws[i])
+    },{probe,previous},{timeout:15000})
+  }
+  try{
+    // Leave enough race time for a real tap on software WebGL. Still
+    // require both lanes to advance before opening the card and after it.
+    const tempo=panel.getByRole('button',{name:'Wiedergabetempo'})
+    assert.equal(await tempo.textContent(),'1×')
+    for(let i=0;i<4;i++)await tempo.tap()
+    assert.equal(await tempo.textContent(),'0,25×')
+    const start=await read()
+    assert.equal(start.draws.length,2)
+    await play.tap()
+    await progress(start)
+    await share.tap({timeout:20000})
+    await card.waitFor()
+    await page.waitForFunction(probe=>!probe.read().playing,probe)
+    // The replay is inert under showModal, so inspect the committed DOM
+    // directly rather than querying its buttons through the accessibility tree.
+    const frozen=await read()
+    assert.ok(frozen.live&&!frozen.playing&&frozen.time>0&&frozen.time<frozen.end)
+    await card.locator('img').waitFor()
+    await page.waitForTimeout(500)
+    assert.deepEqual(await read(),frozen,'Replay advanced behind the time card')
+    await card.getByRole('button',{name:'Zeitkarte schließen'}).tap()
+    await card.waitFor({state:'hidden'})
+    await play.waitFor()
+    await page.waitForTimeout(150)
+    assert.deepEqual(await read(),frozen,'Closing the card must not resume playback')
+    await play.tap()
+    await progress(frozen)
+    await panel.getByRole('button',{name:'Pause',exact:true}).tap({timeout:20000})
+    await panel.locator('.st-cuts button').first().tap()
+    assert.equal((await read()).time,0)
+    await tempo.tap()
+    assert.equal(await tempo.textContent(),'1×')
+  }finally{
+    await probe.evaluate(p=>p.restore())
+    await probe.dispose()
+  }
+}
+
 async function inspectGhostPair(page,best,ms){
   // Both inline lanes must have already drawn the profile visor before
   // measuring the separate, shared request for the enlarged race.
@@ -513,6 +585,7 @@ async function inspectGhostPair(page,best,ms){
   await panel.scrollIntoViewIfNeeded()
   await small.nth(1).waitFor({timeout:15000})
   await verifyGhostProfiles(small,192)
+  await inspectCardPause(page,panel)
   const requests=[]
   const monitor=req=>{
     const path=new URL(req.url()).pathname
@@ -1471,14 +1544,27 @@ try {
   // Finish the final permitted pan/resize before taking the privacy
   // baseline. Focusing a scrolled-off draft can still move the map.
   await draft.focus()
-  await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
-  await detail.locator('.rt-map[data-map=mapped]').waitFor({timeout:20000})
+  // MapLibre throttles its ResizeObserver for 50 ms. Two frames can
+  // still report the old mapped viewport. Require the final map to stay
+  // mapped without a tile request across multiple resize intervals.
+  const mapped=detail.locator('.rt-map[data-map=mapped]')
+  const deadline=Date.now()+20000
+  for(;;){
+    await mapped.waitFor({timeout:20000})
+    const count=district.tiles
+    await page.waitForTimeout(200)
+    if(await mapped.isVisible() && count===district.tiles)break
+    assert.ok(Date.now()<deadline,'Track map did not settle after the last resize')
+  }
   const beforeRestore=await searchCounts()
   consent=false
-  await page.evaluate(()=>{
+  const detached=await detail.evaluate(el=>{
     window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}))
+    const gone=!el.isConnected
     window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}))
+    return gone
   })
+  assert.ok(detached,'Track map must detach before pageshow')
   await resumeSearch()
   await page.setViewportSize({width:320,height:568})
   await resumeSearch()

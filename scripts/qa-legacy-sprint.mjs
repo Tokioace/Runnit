@@ -400,6 +400,118 @@ async function inspectRun(page){
   assert.equal(await page.evaluate(()=>window.gpsRequests),0)
 }
 
+// A booked appointment is still readable if the 60 m contract is pending.
+// Keep these read-only fixtures out of the training and rankings intercept.
+async function inspectCalendar(browser){
+  const context=await browser.newContext({viewport:sizes[1],serviceWorkers:'block',timezoneId:'UTC',
+    isMobile:true,hasTouch:true,deviceScaleFactor:1,reducedMotion:'reduce',
+    storageState:{cookies:[],origins:[{origin,localStorage:[{name:'sb-runnit-preview-auth-token',value:JSON.stringify(owner)}]}]}})
+  const distances=[50,60,100]
+  const contacts=distances.map(m=>({id:crypto.randomUUID(),version:crypto.randomUUID(),name:'Pilot'+m,state:'accepted'}))
+  const start=Math.floor(Date.now()/60000)*60000
+  const entries=contacts.map(({id:peer_id,version},i)=>{
+    const slot=start+(15+i*5)*60000
+    return {peer_id,version,plan:{id:crypto.randomUUID(),revision:crypto.randomUUID(),host_id:peer_id,
+      distance:distances[i],slot,slots:[slot]}}
+  })
+  const url=origin+'/rivals?tab=calendar'
+  const tokens=entries.flatMap(({peer_id,version,plan})=>
+    [peer_id,version,plan.id,plan.revision,String(plan.slot),new Date(plan.slot).toISOString().slice(0,16)])
+  const reads=[]
+  let confirmed=false
+  try{
+    await context.routeWebSocket('**/*',socket=>socket.close())
+    await context.addInitScript(syntheticGPS)
+    await context.route('**/*',async route=>{
+      const req=route.request(),target=new URL(req.url())
+      try{
+        if(target.origin===origin)return await intercept(route)
+        if(target.pathname===inboxRPC)return await unavailableInbox(route,owner,'list',errors)
+        assert.equal(target.origin,backend)
+        assert.equal(target.search,'')
+        assert.equal(req.headers().apikey,'preview-not-a-real-key')
+        assert.equal(req.headers().authorization,'Bearer '+owner.access_token)
+        if(req.method()==='GET' && target.pathname==='/auth/v1/user'){
+          reads.push('auth')
+          return await route.fulfill({json:owner.user})
+        }
+        assert.equal(req.method(),'POST')
+        assert.equal(req.headers()['x-client-info'],capability)
+        const body=req.postDataJSON()
+        if(target.pathname==='/rest/v1/rpc/runnit_sprint_capability'){
+          assert.deepEqual(body,{})
+          reads.push('capability')
+          return await route.fulfill(confirmed?{json:capability}:{status:404,json:{code:'PGRST202',message:'Function not found'}})
+        }
+        assert.equal(reads.at(-1),'auth')
+        if(target.pathname==='/rest/v1/rpc/rival_contacts'){
+          assert.deepEqual(body,{p_user_id:id,p_action:'list',p_peer_id:null,p_version:null})
+          reads.push('contacts')
+          return await route.fulfill({json:{ok:true,contacts}})
+        }
+        if(target.pathname==='/rest/v1/rpc/rival_duel_plans'){
+          const {peer_id,version,plan}=entries[1]
+          assert.deepEqual(body,{p_user_id:id,p_action:'list',p_peer_id:peer_id,p_version:version,
+            p_plan_id:null,p_revision:null,p_distance:null,p_slots:null,p_slot:null})
+          reads.push('detail')
+          return await route.fulfill({json:{ok:true,plan}})
+        }
+        assert.equal(target.pathname,'/rest/v1/rpc/rival_calendar')
+        assert.deepEqual(body,{p_user_id:id})
+        reads.push('calendar')
+        return await route.fulfill({json:{ok:true,entries}})
+      }catch{
+        errors.push(req.method()+' '+target.pathname)
+        await route.abort().catch(()=>{})
+      }
+    })
+    const page=await context.newPage()
+    page.on('pageerror',err=>errors.push(err.message))
+    page.setDefaultTimeout(7500)
+    const cards=page.locator('main.account-calendar button.calendar-event')
+    for(const available of [false,true]){
+      confirmed=available
+      reads.length=0
+      await page.goto(url)
+      await cards.first().waitFor()
+      assert.deepEqual(reads.filter(read=>read!=='auth'),['capability','contacts','calendar'])
+      assert.equal(await cards.count(),3)
+      for(const {plan} of entries){
+        const row=cards.filter({hasText:'1v1 · '+plan.distance+' m'})
+        const ready=confirmed||plan.distance!==60
+        assert.equal(await row.locator('time').getAttribute('datetime'),new Date(plan.slot).toISOString())
+        assert.equal(await row.getAttribute('data-choice'),ready?'window':'agreed')
+        assert.equal(await row.locator('.soc-grow small').last().textContent(),ready?'Zum Check-in':'Termin ansehen')
+        assert.ok(await row.isEnabled())
+      }
+      assert.equal(page.url(),url)
+      const sixty=cards.filter({hasText:'1v1 · 60 m'})
+      await capture(page,confirmed?'calendar-live':'calendar-pending',sixty)
+      await sixty.tap()
+      const detail=page.locator('main.account-plans')
+      await detail.locator('.plan-track strong').filter({hasText:'1v1 · 60 m'}).waitFor()
+      assert.equal(page.url(),url+'&plan=1')
+      assert.deepEqual(reads.filter(read=>read!=='auth'),['capability','contacts','calendar','detail'])
+      const enter=detail.getByRole('button',{name:'Zum Check-in',exact:true})
+      const status=detail.getByRole('link',{name:'Serverstatus prüfen',exact:true})
+      if(confirmed){
+        assert.ok(await enter.isEnabled())
+        assert.equal(await status.count(),0)
+      }else{
+        assert.equal(await enter.count(),0)
+        assert.equal(await status.getAttribute('href'),'/leaderboard?distance=60')
+      }
+      await capture(page,confirmed?'appointment-live':'appointment-pending',confirmed?enter:status)
+      assert.ok(await page.evaluate(privateTokens=>{
+        const stored=JSON.stringify([localStorage,sessionStorage,history.state])
+        return privateTokens.every(token=>!stored.includes(token))
+      },tokens),'Calendar data leaked into storage or history')
+      assert.equal(await page.evaluate(()=>window.gpsRequests),0)
+    }
+    console.log('Calendar · 60 m check-in only after confirmation · 50/100 m unchanged')
+  }finally{await context.close()}
+}
+
 const browser=await chromium.launch({executablePath:process.env.STREET_QA_BROWSER})
 const timeout=setTimeout(()=>void browser.close({reason:'Legacy sprint rehearsal exceeded 60 seconds'}),60000)
 try{
@@ -425,6 +537,10 @@ try{
     await page.screenshot({path:resolve(output,'failure.png')}).catch(()=>{})
     throw error
   }
+  clearTimeout(timeout)
+  await context.close()
+  const limit=setTimeout(()=>void browser.close({reason:'Calendar admission exceeded 25 seconds'}),25000)
+  try{await inspectCalendar(browser)}finally{clearTimeout(limit)}
 }finally{
   clearTimeout(timeout)
   await browser.close()

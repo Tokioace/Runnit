@@ -140,12 +140,29 @@ const dispatchSha='a'.repeat(40);
 const dispatchEnv={GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_REF:'refs/heads/develop',GITHUB_SHA:dispatchSha,GITHUB_RUN_ATTEMPT:'1',
  RUNNIT_BUILD_TESTFLIGHT:'true',RUNNIT_UPLOAD_TESTFLIGHT:'false',RUNNIT_BUILD_SIMULATOR:'false',
  RUNNIT_TEST_BACKEND:'true',RUNNIT_EXPECTED_COMMIT:dispatchSha};
+test('synthetic simulator and signed rehearsal remain available without an upload',()=>{
+ assert.doesNotThrow(()=>validateNativeDispatch(dispatchEnv,dispatchSha));
+ assert.doesNotThrow(()=>validateNativeDispatch({...dispatchEnv,RUNNIT_BUILD_TESTFLIGHT:'false',
+  RUNNIT_BUILD_SIMULATOR:'true',RUNNIT_NATIVE_INTERNAL_BETA:'false'},dispatchSha));
+});
+test('even on the first attempt only the explicit RUNNIT-BETA path can request an upload',()=>{
+ const upload={...dispatchEnv,RUNNIT_UPLOAD_TESTFLIGHT:'true'};
+ for(const internal of [undefined,'false','true']){
+  assert.throws(()=>validateNativeDispatch({...upload,RUNNIT_NATIVE_INTERNAL_BETA:internal},dispatchSha),
+   /upload requires RUNNIT-BETA/);
+ }
+ const candidate={...upload,RUNNIT_TEST_BACKEND:'false'};
+ assert.throws(()=>validateNativeDispatch(candidate,dispatchSha),/upload requires RUNNIT-BETA/);
+ assert.doesNotThrow(()=>validateNativeDispatch({...candidate,RUNNIT_NATIVE_INTERNAL_BETA:'true'},dispatchSha));
+});
 test('manual signed archive and optional upload require exact selected and checked out source',()=>{
- for(const upload of ['true','false'])assert.doesNotThrow(()=>validateNativeDispatch({...dispatchEnv,RUNNIT_UPLOAD_TESTFLIGHT:upload},dispatchSha));
- for(const patch of [{RUNNIT_EXPECTED_COMMIT:''},{RUNNIT_EXPECTED_COMMIT:undefined},{RUNNIT_EXPECTED_COMMIT:'a'.repeat(39)},
-  {RUNNIT_EXPECTED_COMMIT:'b'.repeat(40)},{GITHUB_SHA:'b'.repeat(40)},{GITHUB_SHA:'unknown'}])
-  assert.throws(()=>validateNativeDispatch({...dispatchEnv,...patch},dispatchSha));
- assert.throws(()=>validateNativeDispatch(dispatchEnv,'b'.repeat(40)),/Checked-out commit differs/);
+ const upload={...dispatchEnv,RUNNIT_UPLOAD_TESTFLIGHT:'true',RUNNIT_TEST_BACKEND:'false',RUNNIT_NATIVE_INTERNAL_BETA:'true'};
+ for(const env of [dispatchEnv,upload]){
+  for(const patch of [{RUNNIT_EXPECTED_COMMIT:''},{RUNNIT_EXPECTED_COMMIT:undefined},{RUNNIT_EXPECTED_COMMIT:'a'.repeat(39)},
+   {RUNNIT_EXPECTED_COMMIT:'b'.repeat(40)},{GITHUB_SHA:'b'.repeat(40)},{GITHUB_SHA:'unknown'}])
+   assert.throws(()=>validateNativeDispatch({...env,...patch},dispatchSha));
+  assert.throws(()=>validateNativeDispatch(env,'b'.repeat(40)),/Checked-out commit differs/);
+ }
 });
 test('incompatible manual inputs fail instead of silently skipping the requested archive or upload',()=>{
  for(const patch of [{RUNNIT_TEST_BACKEND:'false'},{RUNNIT_BUILD_SIMULATOR:'true'},

@@ -65,7 +65,7 @@ on:
         type: boolean
         default: false
       upload_testflight:
-        description: 'Explicitly upload verified IPA to App Store Connect (no App Store submission)'
+        description: 'Upload verified RUNNIT-BETA IPA only with internal_beta enabled (no App Store submission)'
         required: true
         type: boolean
         default: false
@@ -75,7 +75,7 @@ on:
         type: boolean
         default: false
       test_backend:
-        description: 'Use explicitly configured synthetic-only Supabase test project (manual develop only)'
+        description: 'Use synthetic Supabase project on develop for simulator or export rehearsal only (no upload)'
         required: true
         type: boolean
         default: false
@@ -138,7 +138,7 @@ jobs:
           RUNNIT_NATIVE_INTERNAL_BETA: ${{ inputs.internal_beta }}
         run: node scripts/build-ios-account-simulator.mjs
       - name: Build connected synthetic-only test preview
-        if: github.event_name == 'workflow_dispatch' && inputs.test_backend
+        if: github.event_name == 'workflow_dispatch' && inputs.test_backend && !inputs.internal_beta && !inputs.upload_testflight
         env:
           RUNNIT_NATIVE_BACKEND_MODE: test
           RUNNIT_BUILD_SIMULATOR: ${{ inputs.build_simulator }}
@@ -277,8 +277,8 @@ jobs:
 
   testflight_archive:
     name: Signed TestFlight archive and optional upload
-    # A job-only rerun can reuse prepare and the original build number.
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/develop' && inputs.build_testflight && (inputs.test_backend || inputs.internal_beta) && !inputs.build_simulator && (!inputs.upload_testflight || github.run_attempt == '1')
+    # Synthetic exports never upload. A rerun reuses the original build number.
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/develop' && inputs.build_testflight && !inputs.build_simulator && ((inputs.test_backend && !inputs.internal_beta && !inputs.upload_testflight) || (inputs.internal_beta && !inputs.test_backend && (!inputs.upload_testflight || github.run_attempt == '1')))
     needs: prepare
     runs-on: macos-26
     timeout-minutes: 35

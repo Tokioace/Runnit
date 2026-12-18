@@ -1,3 +1,4 @@
+import { flushSync } from 'react-dom';
 import { locationPermission } from '../../lib/locationPermission';
 import { primeStadium } from './Celebration';
 import { sprintSelection, rememberSprint, sprintMenuDistance } from './sprintSelection';
@@ -127,11 +128,17 @@ function Locations({distance,userId,action,sessionSignal}: {distance:Distance;us
       setError(previous => previous || 'Suche pausiert. Prüfe deinen Standort erneut.');
       closeButton.current?.focus({preventScroll:true});
     };
+    // Remove the consented map before a cached page can resume its
+    // pending resize work. Do not force a render for a closed search.
+    const hideSearch = () => {
+      if (!action && dialog.current?.open) flushSync(retire);
+      else retire();
+    };
     const visibility = () => {
-      if (document.visibilityState !== 'visible') retire();
+      if (document.visibilityState !== 'visible') hideSearch();
       else resumeAt.current = Date.now();
     };
-    const leave = () => { away.current = true; retire(); };
+    const leave = () => { away.current = true; hideSearch(); };
     const restore = () => {
       if (away.current) resumeAt.current = Date.now();
       away.current = false;

@@ -18,6 +18,8 @@ export function validateNativeDispatch(env,checkoutCommit){
  const internalBeta=internalFlag==='true';
  if(upload&&!signed)throw Error('TestFlight upload requires a signed archive');
  if(upload&&env.GITHUB_RUN_ATTEMPT!=='1')throw Error('TestFlight upload requires the first attempt. Check App Store Connect before starting a new dispatch with a fresh build number.');
+ // The Supabase project determines the session key used by build 951.
+ if(upload&&(!internalBeta||connected))throw Error('TestFlight upload requires RUNNIT-BETA with internal_beta=true and test_backend=false');
  if(internalBeta&&(!signed||connected||simulator))throw Error('Internal beta requires signed archive, no synthetic backend and no simulator');
  if(signed&&(!(connected||internalBeta)||simulator))throw Error('Signed archive requires the test backend without simulator compilation');
  if((connected||internalBeta)&&env.GITHUB_REF!=='refs/heads/develop')throw Error('Connected preview requires manual develop workflow');

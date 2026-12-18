@@ -132,6 +132,18 @@ export default function SprintReplay({points,distance,ms,ghost,rivalLook,externa
   // loading must use the same start sequence as a tap after the first draw.
   const outfit=useMemo(()=>drawRunner?profileLook(userId):undefined,[drawRunner,userId,expanded,revision])
   const model=useMemo(()=>new ReplayStart(),[userId])
+  // Opening the replay's own theater must preserve its clock. A different
+  // dialog (e.g. sharing the result) makes the inline controls inert.
+  useLayoutEffect(()=>{
+    if(!playing)return
+    function onFocus(event:FocusEvent){
+      if(!(event.target instanceof Element))return
+      const dialog=event.target.closest('dialog:modal')
+      if(dialog && dialog!==theater.current && !dialog.contains(inline.current))model.pause()
+    }
+    document.addEventListener('focusin',onFocus,true)
+    return ()=>document.removeEventListener('focusin',onFocus,true)
+  },[model,playing])
   const loading=useSyncExternalStore(model.listen,model.loading,model.loading)
   const pos=useRef(stamp)
   const replayTime=(t:number)=>onCourse||mode==='route'?formatRaceClock(t):t?formatRaceTime(t):'0,00 s'

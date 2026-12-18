@@ -34,7 +34,7 @@ const hooks = registerHooks({
   },
 });
 const {default:Screen} = await import('../src/screens/AccountRivals.tsx');
-const {CalendarActions} = await import('../src/screens/AccountCalendar.tsx');
+const {CalendarActions,confirmedAppointment} = await import('../src/screens/AccountCalendar.tsx');
 const {set} = await import(historyURL);
 hooks.deregister();
 
@@ -105,6 +105,19 @@ test('a rematch cannot be rehydrated from a route or another login, even for the
     assert.doesNotMatch(html,/1v1 planen|Secret Runner/);
   }
   assert.match(renderPlan(draft),/1v1 planen/);
+});
+
+test('the calendar only advertises check-in for an admitted sprint inside the actual window',t=>{
+  const slot=now.getTime(),hour=3600000;
+  const ready={active:true,label:'Zum Check-in'};
+  const later={active:false,label:'Privat vereinbart'};
+  t.after(()=>{delete globalThis.__RUNNIT_LEGACY_951__});
+  globalThis.__RUNNIT_LEGACY_951__=true;
+  assert.deepEqual(confirmedAppointment(60,slot,slot),{active:false,label:'Termin ansehen'});
+  for(const distance of [50,100])assert.deepEqual(confirmedAppointment(distance,slot,slot),ready);
+  globalThis.__RUNNIT_LEGACY_951__=false;
+  for(const offset of [-hour+1,0,hour-1])assert.deepEqual(confirmedAppointment(60,slot,slot+offset),ready);
+  for(const offset of [-hour-1,-hour,hour])assert.deepEqual(confirmedAppointment(60,slot,slot+offset),later);
 });
 
 test('calendar errors prioritize a labelled retry over planning without automatic requests',()=>{
