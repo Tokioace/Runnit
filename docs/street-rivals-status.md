@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 18. Dezember 2026 · V436 · Getrennte Prüfung von Revanche und Vergleich · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 18. Dezember 2026 · V437 · Profilaufnahme nach Kontowechsel · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V436
+## Aktueller Prüfstand V437
+
+Alle sechs Prüfungen von V436 bestanden. Im [60-m-Browsertest](https://github.com/Tokioace/Runnit/actions/runs/50255902531/job/155002249443) war die Revanche nach dem Netzwechsel wieder verfügbar. Der Vergleich zeigte den zweiten Runner erst nach der manuellen Prüfung. Die iOS-Vorbereitung 1.1 (1216) enthielt keinen Upload.
+
+[V437](street-qa.md#v437) behandelt beschädigte Bilder, deren Versionsangaben und Look zum Profil passen. Beim Laden im Profil kann der Browser die Aufnahme aus denselben zwölf Einstellungen neu zeichnen. Der gespeicherte Datensatz bleibt unberührt. Die Upgradeprobe prüft bei neu angelegten Aufnahmen zusätzlich beide Versionsangaben.
+
+## Prüfstand V436
 
 Im [Browserlauf V435](https://github.com/Tokioace/Runnit/actions/runs/50253934967/job/154995717936) blieb die Gegenspur nach dem Netzwechsel bis zur manuellen Prüfung ausgeblendet. Die spätere Kontrolle der Revanche erwartete noch zwei authentifizierte Kontaktabfragen für beide Konten. Das zusätzliche Trennen und Verbinden des Gastgebers führte dort zu einer dritten Abfrage. [V436](street-qa.md#v436) prüft beide Abläufe getrennt. Die App bleibt unverändert.
 

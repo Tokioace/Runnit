@@ -1720,3 +1720,11 @@ Im Controller zusätzlich Seitenwechsel, Sichtbarkeit, überlappende Ereignisse,
 ## V436
 
 Bei bestätigtem Kontakt muss die Revanche nach der Rückkehr ins Netz wieder möglich sein, während der Vergleich noch auf „Erneut prüfen“ wartet. Vor dem Wechsel zur Planung genau drei authentifizierte Kontaktabfragen beim Gastgeber und zwei beim zweiten Konto erwarten. Die weiteren Duelltests ohne gemeinsamen Vergleich erwarten weiterhin genau eine. Die Zahl der Schreibzugriffe auf das Rennen bleibt unverändert. Im Artefakt `street-runners-review` die Aufnahmen `duel-inline-reconnected.webp` und `duel-inline-reconnected-approved.webp` vor und nach der manuellen Prüfung vergleichen.
+
+## V437
+
+Im Profil ein individuelles Outfit aus den zwölf Einstellungen zeichnen. Anschließend für genau diesen Look eine gekürzte WebP-Datei mit aktueller Modell- und Materialversion hinterlegen. Das zweite Testkonto mit eigenem Profil öffnen. Dort müssen der Erstbesuch und leere Speicherplätze für Look und Aufnahme erhalten bleiben. Beim erneuten Öffnen des ersten Profils dieselbe Ganzkörperaufnahme wie vor dem Fehler erwarten. Das Testverfahren vergleicht die Bilddaten innerhalb desselben Browserlaufs. Die Aufnahmen `profile-cache-original.webp` und `profile-cache-recovered.webp` im Artefakt `street-browser-review` zusätzlich visuell prüfen.
+
+Der Dekodierfehler gilt nur für den aktuellen Leseversuch. Ein anderes Profil, ein anderer Bildausschnitt und ein neuer Speichervorgang erhalten eine eigene Prüfung. Der automatische Neuaufbau schreibt keine Daten. Bei nicht verfügbarem 3D und fehlender passender Aufnahme bleibt der neutrale Hinweis. Der Countdown erzeugt keine neuen Aufnahmen.
+
+Die Offline-Upgradeprobe kontrolliert bei den im laufenden Test frisch gespeicherten Bildern Modell- und Materialversion, Maße und sichtbare Pixel. Für bestehende Konten gilt weiterhin die bisherige Kompatibilitätsprüfung. Die Kontrolle auf einem signierten iPhone steht aus.

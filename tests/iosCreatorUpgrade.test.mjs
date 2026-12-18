@@ -21,7 +21,7 @@ const scope=(id,key)=>'runnit:street:v1:'+JSON.stringify([id,key])
 const runner=scope(owner,'runner'),cache=scope(owner,'runnerArt')
 const personal=teamLook(0,true)
 const changed=teamLook(1,false)
-const artwork=look=>({look,body:'data:image/webp;base64,AAAA',portrait:'data:image/png;base64,BBBB',head:'data:image/webp;base64,CCCC'})
+const artwork=look=>({look,rig:'rcb2',materials:2,body:'data:image/webp;base64,AAAA',portrait:'data:image/png;base64,BBBB',head:'data:image/webp;base64,CCCC'})
 
 function fixture(t){
   const original=Object.getOwnPropertyDescriptor(globalThis,'localStorage')
@@ -94,6 +94,15 @@ test('offline 951 restart requires the complete owner look and its three matchin
   values.set(cache,JSON.stringify(artwork(changed)))
   reject()
   assert.deepEqual(readCreatorEvidence(changed),artwork(changed))
+})
+
+test('a fresh Creator save must prove the current body and material versions even when all settings match',t=>{
+  const values=fixture(t)
+  for(const stale of [{rig:undefined},{rig:'rcb1'},{materials:undefined},{materials:1},{materials:'2'}]){
+    values.set(cache,JSON.stringify({...artwork(personal),...stale}))
+    assert.throws(()=>readCreatorEvidence(personal),/Offline account evidence unavailable/)
+    assert.deepEqual(getLook(owner),personal)
+  }
 })
 
 test('offline Creator smoke rejects a look or portrait copied to a guest or another fixture account',t=>{

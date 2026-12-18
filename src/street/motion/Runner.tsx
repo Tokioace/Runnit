@@ -38,18 +38,23 @@ export default function Runner({ userId, preparePortrait, imageOnly, renderMissi
   const snapshotPortrait=()=>kit&&reader?.read(userId,kit);
   const portraitSrc=useSyncExternalStore(reader?.subscribe??noSubscription,snapshotPortrait,snapshotPortrait);
   const writer=preparePortrait&&!frame&&!look?session:undefined;
+  // A well-formed data URL can still contain a truncated image. Retire
+  // only this read of this frame, without retaining private image bytes
+  // in the error state or overwriting the other cameras on the device.
+  const attempt=useMemo(()=>Symbol(),[frame,camera,userId,look,kit,change]);
+  const [rejected,reject]=useState<symbol>();
   const cached = useMemo(() => {
     if(!kit)return;
     if(camera!=='body'&&camera!=='portrait'&&camera!=='head')return;
     // A personal capture belongs to the saved outfit, never to an unrelated
     // slot, the default after logout, or a temporarily unreadable preference.
-    if(!frame&&!look){
+    if(!frame&&!look&&rejected!==attempt){
       const stored=readPref(userId,'runner');
       if(stored)try{
         const art=JSON.parse(readPref(userId,'runnerArt') || 'null');
         if(currentRunnerArt(kit,art,camera)&&matchesArt(kit,art.look,stored)&&isRunnerImage(art[camera])){
           const width=camera==='body'?176:160, height=camera==='body'?376:160;
-          return {viewport:'0 0 '+width+' '+height, width,height,src:art[camera]};
+          return {viewport:'0 0 '+width+' '+height, width,height,src:art[camera],onError:()=>reject(attempt)};
         }
       }catch{ /* Ignore incomplete image caches. */ }
     }
@@ -61,7 +66,7 @@ export default function Runner({ userId, preparePortrait, imageOnly, renderMissi
     return camera==='body'
       ? {viewport:'0 0 464 1000',width:464,height:1000,src:source+'-body.webp'}
       : {viewport:camera==='head'?'40 6 280 280':'0 0 360 360',width:360,height:360,src:source+'-portrait.webp'};
-  },[frame,camera,userId,look,kit,change]);
+  },[frame,camera,userId,look,kit,attempt,rejected]);
   const [rendered,setRendered]=useState<{kit:Look,owner?:string,src:string,cut:Frame,crop:boolean}>();
   useEffect(()=>{
     // Do not compile a shader and synchronously read three images while
@@ -90,7 +95,8 @@ export default function Runner({ userId, preparePortrait, imageOnly, renderMissi
   const image=cached??transient??(rendered&&rendered.kit===kit&&rendered.owner===userId&&rendered.cut===camera?
     {src:rendered.src,width,height,viewport:rendered.crop?'18 3 124 124':'0 0 '+width+' '+height}:undefined);
   if(image)return <svg viewBox={image.viewport} role="img" aria-label="Persönlicher Runner" className={className}
-    data-view={camera} xmlns="http://www.w3.org/2000/svg"><image href={image.src} width={image.width} height={image.height}/></svg>;
+    data-view={camera} xmlns="http://www.w3.org/2000/svg"><image href={image.src} width={image.width} height={image.height}
+      onError={cached?.onError}/></svg>;
   if(imageOnly)return null;
   return <svg viewBox="0 0 64 64" className={className} role="img" aria-label="Profilbild nicht verfügbar"
     data-view={camera} data-unavailable="true" xmlns="http://www.w3.org/2000/svg">

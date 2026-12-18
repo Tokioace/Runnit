@@ -4,7 +4,7 @@ import { createNativeAuthStorage } from '../src/lib/nativeAuthStorage.ts';
 import { nativeHapticsAvailable } from '../src/lib/nativeHaptics.ts';
 import * as sprintGhost from '../src/lib/sprintGhost.ts';
 import { supabase } from '../src/lib/supabaseClient.ts';
-import {teamLook,type Look} from '../src/street/motion/settings.ts';
+import {isRunnerImage,runnerArtVersion,teamLook,type Look} from '../src/street/motion/settings.ts';
 import { runPreviewSmoke, waitForEntry, checkDeniedLocation, verifyUpgrade951 } from '../src/lib/nativePreviewSmoke.ts';
 import { assertOfflineAccount, hasFullBoard, rankingConsentReads } from './ios-candidate-transport.ts';
 
@@ -36,16 +36,16 @@ export function readCreatorEvidence(expected:Look){
     if(preference(owner,'runner')!==null || preference(owner,'runnerArt')!==null)throw failure();
   }
   const raw=preference(accountId,'runnerArt');
-  let look:Look, art:Record<Camera,string>&{look:Look};
+  let look:Look, art:Record<Camera,string>&{look:Look}&typeof runnerArtVersion;
   try{
     look=JSON.parse(preference(accountId,'runner')??'null');
     art=JSON.parse(raw??'null');
   }catch{throw failure();}
   if(!same(look)||!same(art?.look))throw failure();
-  for(const camera of cameras){
-    const src=art[camera];
-    if(typeof src!=='string'||src.length>300000||!/^data:image\/(?:webp|png);base64,[A-Za-z0-9+/]+=*$/.test(src))throw failure();
-  }
+  // This fixture was just saved by the installed Creator. Compatible
+  // legacy images cannot prove that the current renderer made the save.
+  if(art.rig!==runnerArtVersion.rig||art.materials!==runnerArtVersion.materials)throw failure();
+  if(!cameras.every(camera=>isRunnerImage(art[camera])))throw failure();
   return art;
 }
 

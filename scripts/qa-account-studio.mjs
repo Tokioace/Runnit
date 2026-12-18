@@ -7,7 +7,7 @@ import { inboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
 import assert from 'node:assert/strict'
 import { isDeepStrictEqual } from 'node:util'
 import {createHash} from 'node:crypto'
-import { access, mkdir, readFile } from 'node:fs/promises'
+import { access, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { resolve, sep } from 'node:path'
 
@@ -421,6 +421,36 @@ try {
       }
       assert.ok(await page.evaluate(k=>localStorage.getItem(k)===window.originalArt,artKey))
     }
+    // A syntactically valid but truncated WebP can pass the URL and kit
+    // checks. Reload the profile via a different account with no saved kit.
+    const expected=await preview.getAttribute('href')
+    const stored=await deviceLook()
+    const broken='data:image/webp;base64,AAAA'
+    const corrupt=JSON.stringify({look:stored,rig:'rcb2',materials:2,body:broken})
+    const captureBody=async label=>{
+      const cdp=await page.context().newCDPSession(page)
+      try{
+        const {data}=await cdp.send('Page.captureScreenshot',{format:'webp',quality:87})
+        await writeFile(resolve(output,'../profile-cache-'+label+'.webp'),Buffer.from(data,'base64'))
+      }finally{await cdp.detach()}
+    }
+    await captureBody('original')
+    await page.evaluate(([key,value])=>localStorage.setItem(key,value),[artKey,corrupt])
+    await switchSession(other)
+    await defaultRender('.st-plinth','body')
+    assert.equal(await deviceLook(other),null)
+    const otherArt='runnit:street:v1:'+JSON.stringify([other.user.id,'runnerArt'])
+    assert.equal(await page.evaluate(key=>localStorage.getItem(key),otherArt),null)
+    await switchSession(owner)
+    await page.waitForFunction(src=>{
+      const body=document.querySelector('.st-plinth svg[data-view=body] image')
+      return body?.getAttribute('href')===src
+    },expected,{timeout:15000})
+    await page.evaluate(settleStudioImages)
+    await captureBody('recovered')
+    assert.deepEqual(await deviceLook(),stored)
+    assert.equal(await page.evaluate(key=>localStorage.getItem(key),artKey),corrupt)
+    assert.equal(await page.evaluate(key=>localStorage.getItem(key),otherArt),null)
   }finally{
     await page.evaluate(entries=>{
       for(const [key,value] of entries){
