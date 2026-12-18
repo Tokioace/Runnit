@@ -13,6 +13,13 @@ test('default build uses offline preview even if other test variables exist',()=
  assert.equal(out.VITE_ACCOUNT_DELETION_REQUESTS_ENABLED,'false');
  assert.equal(out.VITE_LEGAL_PAGES_ENABLED,'false');
 });
+test('preview builds clear inherited document contents including on the mixed beta',()=>{
+ for(const env of [{},testEnv,internalEnv]){
+  const config=previewEnvironment({...env,VITE_APPROVED_LEGAL_PAGES_JSON:'synthetic draft',VITE_LEGAL_PAGES_ENABLED:'true'});
+  assert.equal(config.VITE_LEGAL_PAGES_ENABLED,'false');
+  assert.equal(config.VITE_APPROVED_LEGAL_PAGES_JSON,'');
+ }
+});
 test('only manual develop build with explicit test project and public key connects',()=>{
  const out=previewEnvironment(testEnv);
  assert.equal(out.VITE_SUPABASE_URL,'https://abcdefghijklmnopqrst.supabase.co');

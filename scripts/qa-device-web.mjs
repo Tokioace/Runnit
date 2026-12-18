@@ -1,11 +1,10 @@
 // Disposable regular app build. No Apple signing, Vercel identity, hosted
 // credentials or real legal content. Never copy this output into an app.
 import assert from 'node:assert/strict'
-import {execFileSync} from 'node:child_process'
 import {mkdtemp, readdir, rm, writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {resolve,sep} from 'node:path'
-import {previewEnvironment,verifyPreviewBundle,verifyStreetAssets} from './build-native-preview-web.mjs'
+import {buildOfflineAccountReview} from './build-native-preview-web.mjs'
 import {inboxRPC,unavailableInbox} from './qa-inbox-unavailable.mjs'
 
 const origin='http://127.0.0.1:4173'
@@ -16,20 +15,11 @@ const pages={version:'QA 1',...Object.fromEntries(Object.entries(titles).map(([k
 }]))}
 
 export async function rehearseDeviceWeb(check){
-  // Vite reads .env independently of the process environment.
-  assert.ok(!(await readdir('.')).some(file=>/^\.env(?:\.production)?(?:\.local)?$/.test(file)),
-    'Use a clean fixture checkout without local build configuration')
-  const config={...previewEnvironment({}),VITE_SHARED_COURSES_TEST:'false',VITE_IOS_PREVIEW_SMOKE:'false',
-    VITE_LEGAL_PAGES_ENABLED:'true',VITE_APPROVED_LEGAL_PAGES_JSON:JSON.stringify(pages),
-    VITE_ACCOUNT_DELETION_REQUESTS_ENABLED:'true'}
   const root=await mkdtemp(resolve(tmpdir(),'runnit-web-fixture-'))
   try{
-    execFileSync(process.execPath,['node_modules/vite/bin/vite.js','build','--outDir',root,'--logLevel','error'],{
-      env:{PATH:process.env.PATH,NODE_ENV:'production',...config},stdio:'inherit',timeout:120000})
-    verifyPreviewBundle(root,config)
-    verifyStreetAssets(root)
+    const backend=buildOfflineAccountReview(root,pages)
     assert.ok(!(await readdir(root)).includes('runnit-build.json'))
-    await check(root,config.VITE_SUPABASE_URL)
+    await check(root,backend)
   }finally{await rm(root,{recursive:true,force:true})}
 }
 
@@ -39,7 +29,11 @@ export async function checkAccountRequest(browser,output,session){
       isMobile:true,hasTouch:true,deviceScaleFactor:1,reducedMotion:'reduce'})
     const errors=[]
     const owner=session.user.id
-    let requests=0,unconfirmed=false,confirmed=false,archiveRead=false
+    const anon='preview-not-a-real-key',probe='/rest/v1/rpc/runnit_sprint_capability'
+    const archive={id:'75000000-0000-4000-8000-000000000001',user_id:owner,
+      occurred_at:'2025-12-01T10:00:00Z',target_distance_m:75,time_ms:12340,steps_count:42,distance_m:75}
+    const probes=[]
+    let signedIn=false,requests=0,unconfirmed=false,confirmed=false,archiveRead=false
     await context.routeWebSocket('**/*',socket=>socket.close())
     await context.route('**/*',async route=>{
       const req=route.request(),url=new URL(req.url()),path=url.pathname
@@ -47,7 +41,16 @@ export async function checkAccountRequest(browser,output,session){
         const file=resolve(root,req.isNavigationRequest()?'index.html':'.'+path)
         if(file.startsWith(root+sep))return route.fulfill({path:file}).catch(()=>route.abort())
       }
-      if(url.origin===backend&&req.headers().authorization==='Bearer '+session.access_token){
+      const headers=req.headers()
+      const authorized=url.origin===backend&&headers.apikey===anon&&
+        headers.authorization==='Bearer '+(signedIn?session.access_token:anon)
+      // 951 before the server upgrade. Each boot must probe with its own session.
+      if(authorized&&path===probe&&!url.search&&req.method()==='POST'&&req.postData()==='{}'&&
+          headers['x-client-info']==='runnit/sprint-60-v1'){
+        probes.push(signedIn?'owner':'guest')
+        return route.fulfill({status:404,json:{code:'PGRST202',message:'Function not found'}})
+      }
+      if(authorized&&signedIn){
         if(path===inboxRPC)return unavailableInbox(route,session,'summary',errors)
         if(path==='/rest/v1/account_deletion_requests'){
           if(req.method()==='GET'&&url.searchParams.get('user_id')==='eq.'+owner&&
@@ -66,11 +69,13 @@ export async function checkAccountRequest(browser,output,session){
           if(path==='/rest/v1/archived_personal_duel_times'&&url.searchParams.get('user_id')==='eq.'+owner&&
              url.searchParams.get('select')==='id,user_id,occurred_at,target_distance_m,time_ms,steps_count,distance_m'){
             archiveRead=true
-            return route.fulfill({json:[]})
+            return route.fulfill({json:[archive]})
           }
           if(path==='/auth/v1/user')return route.fulfill({json:session.user})
-          if(path==='/rest/v1/users')return route.fulfill({json:[{id:owner,leaderboard_opt_in:false}]})
-          if(['/rest/v1/ghost_run_sessions','/rest/v1/duel_results','/rest/v1/duels'].includes(path))
+          if(path==='/rest/v1/users'&&url.searchParams.get('id')==='eq.'+owner)
+            return route.fulfill({json:[{id:owner,leaderboard_opt_in:false}]})
+          if(['/rest/v1/ghost_run_sessions','/rest/v1/duel_results'].includes(path)&&
+             url.searchParams.get('user_id')==='eq.'+owner)
             return route.fulfill({json:[]})
         }
       }
@@ -84,7 +89,7 @@ export async function checkAccountRequest(browser,output,session){
       const capture=async name=>{
         await page.evaluate(async()=>{await document.fonts.ready})
         assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
-        if(!(name in titles)){
+        if(!Object.hasOwn(titles,name)&&name!=='archive'){
           const close=page.getByRole('button',{name:'Dialog schließen',exact:true})
           assert.ok(await close.evaluate(el=>{
             const box=el.getBoundingClientRect()
@@ -99,7 +104,7 @@ export async function checkAccountRequest(browser,output,session){
         }finally{await cdp.detach()}
       }
       for(const [path,title] of Object.entries(titles)){
-        if(path==='privacy')await page.goto(origin+'/'+path)
+        if(path==='privacy')await Promise.all([page.waitForResponse(backend+probe),page.goto(origin+'/'+path)])
         else await page.locator('nav[aria-label="Rechtliche Informationen"] a[href="/'+path+'"]').click()
         const heading=page.getByRole('heading',{name:title,exact:true,level:1})
         await heading.waitFor()
@@ -110,10 +115,37 @@ export async function checkAccountRequest(browser,output,session){
         await capture(path)
       }
       assert.equal(requests,0)
+      assert.deepEqual(probes,['guest'])
+      assert.equal(archiveRead,false)
       await page.evaluate(account=>{
         localStorage.setItem('sb-runnit-preview-auth-token',JSON.stringify(account))
         localStorage.setItem('runnit:street:v1:'+JSON.stringify([account.user.id,'tour']),'done')
       },session)
+      signedIn=true
+      await page.goto(origin+'/stats')
+      const history=page.locator('.st-history')
+      const row=history.locator('.st-ledger .st-row')
+      await row.waitFor()
+      assert.deepEqual(probes,['guest','owner'])
+      assert.equal(archiveRead,true)
+      assert.match(await row.textContent(),/75 m · Eigenzeit/)
+      assert.match(await row.textContent(),/Archiv/)
+      assert.equal(await history.locator('a[href*="distance=75"]').count(),0)
+      await history.getByRole('button',{name:'75 m',exact:true}).click()
+      await page.waitForURL(origin+'/stats?distance=75')
+      assert.equal(await history.locator('.st-quickest,.st-trend').count(),0)
+      await row.click()
+      const result=history.locator('.st-result')
+      await result.waitFor()
+      assert.equal(await result.locator('.st-verdict h2').textContent(),'Deine Zeit')
+      assert.equal(await result.locator('.st-verdict b').textContent(),'12,34 s')
+      assert.equal(await history.locator('.st-race-pair,.st-gap,.st-card,a[href*="distance=75"]').count(),0)
+      assert.equal(await result.getByRole('button').count(),0)
+      assert.equal(await result.getByRole('link',{name:'Sprint wählen'}).getAttribute('href'),'/races')
+      assert.equal(await result.locator('.st-metrics').getAttribute('href'),'/dna?tab=history')
+      await capture('archive')
+      assert.equal(requests,0)
+      archiveRead=false
       await page.goto(origin+'/profile?classic=1')
       const button=name=>page.getByRole('button',{name,exact:true})
       await button('Kontoeinstellungen öffnen').click()
@@ -142,7 +174,8 @@ export async function checkAccountRequest(browser,output,session){
       assert.equal(requests,1)
       assert.deepEqual(errors,[])
       assert.equal(archiveRead,true)
-      console.log('Offline legal pages and ambiguous account request verified. No hosted service used.')
+      assert.deepEqual(probes,['guest','owner','owner'])
+      console.log('Offline 951 probes, legal pages, private 75 m archive and ambiguous account request verified. No hosted service used.')
     }finally{await context.close()}
   })
 }

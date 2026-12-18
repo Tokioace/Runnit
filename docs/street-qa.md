@@ -1987,3 +1987,9 @@ Im 1v1-Verlauf wurden bei 8.004 und 8.015 gespeicherten Millisekunden bisher 8,0
 [Die Duellkarte](street-art-review.md#v467) behält beim Auswählen der noch unbestätigten Distanz das Schloss. Bei 320 und 390 px prüft Chromium, ob der aktive Schalter beim erneuten Prüfen gleich aussieht und sich nach der Freigabe unterscheidet.
 
 Lokal bestanden 2.764 Tests aus 425 Dateien, TypeScript, beide regulären Testkonfigurationen, der Street-Build, 75 iOS-Projektprüfungen und zehn API-Tests im Prozess ohne HTTP. Die neue Browserprobe und das neue Vergleichsbild sind noch offen.
+
+## V468
+
+[Offline-Bau für die Kontoprüfung](ios-native-preview.md#v468). Der neue Vite-Test reproduzierte den enthaltenen Testtext trotz ausgeschalteter Seiten. Mit der Korrektur bleibt der Text bei fehlendem und ausgeschaltetem Schalter aus dem kompilierten Modul entfernt und bei eingeschalteten Testseiten enthalten. Die drei nativen Vorschauvarianten leeren mitgegebene Textdaten. Die Offline-Kontoprobe bleibt ein eigener temporärer Build ohne Zugang zu einem echten Projekt.
+
+Lokal bestanden 2.766 Tests aus 425 Dateien, TypeScript, beide regulären Testkonfigurationen, Street-Build, die temporäre Paketprüfung mit synthetischen Seiten, 75 iOS-Projektprüfungen und zehn API-Tests ohne HTTP. Der Browserlauf für V467 und V468 steht aus.

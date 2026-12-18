@@ -53,6 +53,7 @@ export function previewEnvironment(env){
   VITE_SHARED_COURSES_TEST:mode==='internal-beta'?'false':'true',
   VITE_ACCOUNT_DELETION_REQUESTS_ENABLED:'false',
   VITE_LEGAL_PAGES_ENABLED:'false',
+  VITE_APPROVED_LEGAL_PAGES_JSON:'',
   VITE_IOS_PREVIEW_SMOKE:mode==='offline'||(mode==='test'&&env.RUNNIT_BUILD_SIMULATOR==='true'&&env.RUNNIT_BUILD_TESTFLIGHT==='false')?'true':'false',
   VITE_BETA_ELO_ENABLED:'false',
   VITE_BETA_REGIONS_ENABLED:'false',
@@ -199,6 +200,27 @@ export function verifyStreetAssets(directory,source='public'){
  compare(join(source,'street'),join(directory,'street'),'');
  if(expected.size)throw Error('Missing Street asset: '+expected.values().next().value);
 }
+// Exercise the regular packaging and verification path with a disposable
+// offline target. No CLI switch, signing inputs, hosted target or .env file.
+export function buildOfflineAccountReview(directory,pages){
+ if(readdirSync('.').some(file=>/^\.env(?:\.production)?(?:\.local)?$/.test(file)))
+  throw Error('Use a clean fixture checkout without local build configuration');
+ const config={...previewEnvironment({}),VITE_SHARED_COURSES_TEST:'false',VITE_IOS_PREVIEW_SMOKE:'false',
+  VITE_LEGAL_PAGES_ENABLED:'true',VITE_APPROVED_LEGAL_PAGES_JSON:JSON.stringify(pages),
+  VITE_ACCOUNT_DELETION_REQUESTS_ENABLED:'true'};
+ buildWeb(config,{PATH:process.env.PATH,NODE_ENV:'production',RUNNIT_QA_951_CONTRACT:'true',...config},
+  directory,{rehearsal:true});
+ return config.VITE_SUPABASE_URL;
+}
+function buildWeb(config,env,directory,{internalBeta=false,rehearsal=false}){
+ const args=['run','build'];
+ if(rehearsal)args.push('--','--outDir',directory,'--logLevel','error');
+ const run=spawnSync('npm',args,{env,stdio:'inherit',timeout:rehearsal?120000:undefined});
+ if(run.error||run.status!==0)throw Error('Native preview web build failed');
+ try{verifyPreviewBundle(directory,config,{internalBeta});}
+ catch{throw Error('Native preview output validation failed; check expected backend and readable assets');}
+ verifyStreetAssets(directory);
+}
 async function main(){
  if(process.argv[2]==='--validate-dispatch'){
   const checkout=spawnSync('git',['rev-parse','HEAD'],{encoding:'utf8'});
@@ -220,11 +242,7 @@ async function main(){
  delete env.RUNNIT_VERIFIED_COURSE_REF;
  if(env.RUNNIT_NATIVE_BACKEND_MODE==='test')env.RUNNIT_VERIFIED_COURSE_REF=env.RUNNIT_NATIVE_TEST_REF;
  for(const key of Object.keys(env))if(key.startsWith('RUNNIT_NATIVE_TEST_'))delete env[key];
- const run=spawnSync('npm',['run','build'],{env,stdio:'inherit'});
- if(run.error||run.status!==0)throw Error('Native preview web build failed');
- try{verifyPreviewBundle('dist',config,{internalBeta});}
- catch{throw Error('Native preview output validation failed; check expected backend and readable assets');}
- verifyStreetAssets('dist');
+ buildWeb(config,env,'dist',{internalBeta});
  console.log(internalBeta ? 'Internal mixed-data RUNNIT-BETA build verified; not synthetic evidence.' :
   'Preview output contains expected backend configuration and no known production reference.');
 }

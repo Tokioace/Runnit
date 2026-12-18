@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 18. Dezember 2026 · V467 · Anmeldecode, 1v1-Verlauf und Distanzwahl · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 18. Dezember 2026 · V468 · Paketprüfung und privater Verlauf · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V467
+## Aktueller Prüfstand V468
+
+[V468](ios-native-preview.md#v468) verhindert, dass deaktivierte Dokumente im JavaScript verbleiben. Der Offline-Test für die spätere Geräteversion baut die Kontoseiten über denselben Paketweg wie die iOS-Vorbereitung. Nächster Schritt ist der gemeinsame Browserlauf für V467 und V468 mit Testkonten. Die ursprüngliche Eigenzeit über 75 m gehört ausschließlich ins Archiv.
+
+Offen bleiben insbesondere die Wiederherstellung auf einem unabhängigen System, die echte Serverumstellung für 60 m und geteilte Replays, freigegebene Rechtstexte und Kontoprozesse, der historische Signaturnachweis, Geräteprüfung und Verteilung. Die private Vorschau bleibt auf V454.
+
+## Prüfstand V467
 
 [V467](street-qa.md#v467) hält die Codeeingabe nach einer Adresskorrektur erreichbar. Der 1v1-Verlauf verwendet für vollständige Paare die Präzision des Zieleinlaufs. In der Karte kennzeichnet kühles Glas die noch ausstehende Bestätigung für 60 m. Die Browserprüfung des neuen Standes ist offen.
 
