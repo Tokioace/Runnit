@@ -864,3 +864,9 @@ Das Standardvisier war beim eigenen Lauf eine grüne Fläche. Kreolen verschwand
 ## V467
 
 [Öffentliches 1v1 bei 320 × 568](review/v466-karte.webp). Links V464 mit gesperrter Aktion. Daneben V466 beim Öffnen, nach einer negativen Antwort und nach erfolgreicher Serverprüfung. In V466 ist das erneute Prüfen erreichbar. Die gewählte 60-m-Taste leuchtet allerdings bereits vor der Freigabe limettengrün. Bei 390 × 844 ist derselbe Widerspruch zu sehen. V467 verwendet für die unbestätigte Auswahl das silberblaue Glas mit Schloss. Das endgültige Grün bleibt der bestätigten Distanz vorbehalten. Der Vergleich zeigt synthetische Chromium-Aufnahmen bis V466.
+
+## V469
+
+[GPS im 1v1 bei 320 × 568](review/v466-gps.webp). Oben V464, unten V466. Bei ungenauer oder veralteter Position trägt jetzt die ausführbare Aktion „GPS aktualisieren“ den hellen Akzent. Die Begründung bleibt direkt an der Auswahl.
+
+[60 m im 1v1 bei 320 × 568](review/v468-freigabe.webp). Links V466, anschließend V468 vor der Rückmeldung, beim erneuten Prüfen und nach simulierter Zustimmung. Silberblau hält die Auswahl sichtbar. Erst die bestätigte Aktion wird limettengrün. Der Vergleich wurde auch bei 390 px Breite gesichtet. Beide Bildfolgen stammen aus Chromium mit simulierten Standort- und Serverantworten.

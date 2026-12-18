@@ -70,3 +70,16 @@ test('displayed 1v1 margins match both finish times across rounding boundaries',
     assert.equal(Math.abs(millis(mine)-millis(rival)),gap===null?0:millis(gap));
   }
 });
+
+test('duel replay precision follows confirmed results without any trace sharing',async()=>{
+  const {preciseDuelFinish,duelComparison,comparisonClock}=await import('../src/lib/raceTimeDisplay.ts');
+  for(const [a,b,precise] of [[8004,8015,true],[8001,8002,true],[8004,8004,false],[8010,8030,false],
+    [8004,9015,true],[8004,9004,false],[8500,9512,false]]){
+    for(const [mine,rival] of [[a,b],[b,a]]){
+      assert.equal(preciseDuelFinish(mine,rival),precise);
+      assert.equal(comparisonClock(precise)(mine),duelComparison(mine,rival).mine);
+    }
+  }
+  for(const missing of [undefined,null,0,-1,'8004',8004.5,NaN,Infinity])
+    assert.equal(preciseDuelFinish(8001,missing),false);
+});

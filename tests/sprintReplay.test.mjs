@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { preciseDuelFinish } from '../src/lib/raceTimeDisplay.ts'
 import { registerHooks } from 'node:module'
 import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -511,4 +512,23 @@ test('a public route never reads a runner preference, including on incomplete pa
   assert.deepEqual(reads,[])
   render(t,{mode:'solo'})
   assert.ok(reads.length)
+})
+
+test('a confirmed close duel keeps its finish precision with no shared trace or after revocation',t=>{
+  for(const [ms,rivalMs,mine,other] of [[8004,8015,'8,004','8,015'],[8015,8004,'8,015','8,004'],
+    [10004,11015,'10,004','11,015'],[11015,10004,'11,015','10,004']]){
+    const own={mode:'duel',points:[...points.slice(0,-1),{ms,m:60}],ms,ownTime:{current:ms}}
+    const ghost={timeMs:rivalMs,points:[...points.slice(0,-1),{ms:rivalMs,m:60}]}
+    const confirmed={...own,preciseFinish:preciseDuelFinish(ms,rivalMs)}
+    for(const html of [render(t,confirmed),render(t,{...confirmed,onGhostClose:()=>{}})]){
+      assert.ok(html.includes('<small>60 m</small><span>'+mine+' s</span>'))
+      assert.ok(html.includes('aria-valuetext="'+mine+' s · 60,0 m"'))
+      assert.ok(!html.includes(other+' s'))
+      assert.doesNotMatch(html,/st-pair-row|st-pair-times|Gleichauf|Rivale|zum Zieleinlauf springen/)
+      assert.match(html,/class="st-lane"/)
+    }
+    assert.ok(render(t,{...confirmed,ghost}).includes('<small>60 m</small><span>'+mine+' s</span>'))
+    assert.ok(!render(t,own).includes('<small>60 m</small><span>'+mine+' s</span>'))
+    for(const mode of ['solo','ghost'])assert.ok(!render(t,{...confirmed,mode}).includes('<small>60 m</small><span>'+mine+' s</span>'))
+  }
 })

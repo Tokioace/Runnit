@@ -119,6 +119,6 @@ export default function DuelPairReplay({supabase,session,duelId,userId,distance,
       </div>
     </div>}
     <AccountReplay key={current?.peer?'pair':'own'} userId={userId} distance={distance} ms={ms}
-      mode="duel" run={run} ghost={current?.peer} rivalLook={current?.rivalLook} ownTime={current?.ownTime}/>
+      mode="duel" run={run} rivalMs={rivalMs} ghost={current?.peer} rivalLook={current?.rivalLook} ownTime={current?.ownTime}/>
   </div>;
 }

@@ -1993,3 +1993,11 @@ Lokal bestanden 2.764 Tests aus 425 Dateien, TypeScript, beide regulären Testko
 [Offline-Bau für die Kontoprüfung](ios-native-preview.md#v468). Der neue Vite-Test reproduzierte den enthaltenen Testtext trotz ausgeschalteter Seiten. Mit der Korrektur bleibt der Text bei fehlendem und ausgeschaltetem Schalter aus dem kompilierten Modul entfernt und bei eingeschalteten Testseiten enthalten. Die drei nativen Vorschauvarianten leeren mitgegebene Textdaten. Die Offline-Kontoprobe bleibt ein eigener temporärer Build ohne Zugang zu einem echten Projekt.
 
 Lokal bestanden 2.766 Tests aus 425 Dateien, TypeScript, beide regulären Testkonfigurationen, Street-Build, die temporäre Paketprüfung mit synthetischen Seiten, 75 iOS-Projektprüfungen und zehn API-Tests ohne HTTP. Der Browserlauf für V467 und V468 steht aus.
+
+## V469
+
+Bei 8.004 gegen 8.015 ms muss das eigene Replay auch ohne geteilte Spur 8,004 s anzeigen. Nur die erforderliche Genauigkeit geht an die Einzelansicht. Die Dauer endet bei der eigenen Ankunft. Die isolierten Tests umfassen auch einen Abstand von 1.011 ms. Die vorhandenen Zielbilder und gespeicherten Profil-Looks bleiben erhalten.
+
+Der Browserfall prüft nach Widerruf zusätzlich den letzten Zeitknopf. Bei gemeinsamer Freigabe werden beide Flaggen bei 5,25 s im Verfolgungsabschnitt mit 320 und 390 px Breite auf Platz, Trefferfläche und Zielsprung geprüft. Das ist noch kein Browserergebnis für V469.
+
+Lokal bestanden 2.768 Tests aus 425 Dateien, TypeScript, beide regulären Testkonfigurationen, Street-Build, 75 iOS-Projektprüfungen und zehn API-Tests ohne HTTP. Die nachgeschärfte Browserprüfung wurde syntaktisch geprüft.

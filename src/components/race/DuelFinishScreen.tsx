@@ -545,7 +545,8 @@ export default function DuelFinishScreen({
           rematchSession && !rematchSession.aborted ?
             <DuelPairReplay key={duelId} supabase={supabase} session={rematchSession} duelId={duelId}
               userId={userId} distance={targetDistanceM} ms={ownReplay.timeMs} rivalMs={pair ? other.time_ms : undefined} run={ownReplay}/> :
-            <AccountReplay userId={userId} distance={targetDistanceM} ms={ownReplay.timeMs} mode="duel" run={ownReplay}/>
+            <AccountReplay userId={userId} distance={targetDistanceM} ms={ownReplay.timeMs} mode="duel" run={ownReplay}
+              rivalMs={pair ? other.time_ms : undefined}/>
         )}
         {canExportDiagnostic && (
           <button type="button" className="race-arcade-link" disabled={exportPending} aria-busy={exportPending} onClick={exportJson}>

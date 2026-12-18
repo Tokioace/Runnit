@@ -101,7 +101,7 @@ export default function PairLane({model,ready,expanded,outfit,rivalLook:shared,e
       const extra=trend&&chase?(mine?' und legst zu':' und legt zu'):''
       const pace=lane.speed!==null?'Ø '+number(lane.speed)+' m/s':''
       const readout=<>
-        <strong>{lane.label}{expanded&&<Flag size={13} fill="currentColor" aria-hidden/>}</strong>
+        <strong>{lane.label}<Flag size={13} fill="currentColor" aria-hidden/></strong>
         <b>{arrived?lane.time:progress(lane.m,lane.finish)}</b>
         <span className="st-pair-pace">
           <small title={pace?'Durchschnitt der letzten Sekunde':undefined}>{arrived?'Im Ziel':pace}</small>

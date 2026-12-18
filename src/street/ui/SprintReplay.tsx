@@ -10,7 +10,7 @@ import RouteTrace from '../RouteTrace'
 import { atTime, type Progress, type Point } from '../geometry'
 import { formatRaceTime } from '../../lib/runnerHistory'
 import { isRecordedDistance } from '../../lib/sprintDistance'
-import { comparisonSeconds, duelComparison, raceCentiseconds, formatRaceClock } from '../../lib/raceTimeDisplay'
+import { comparisonClock, preciseDuelFinish, duelComparison, raceCentiseconds, formatRaceClock } from '../../lib/raceTimeDisplay'
 import type { SprintGhost } from '../../lib/sprintGhost'
 import { matchesArt, profileLook, type Look } from '../motion/settings'
 import './timing.css'
@@ -26,6 +26,7 @@ export type SprintReplayProps = {
   ghost?:SprintGhost
   rivalLook?:Look
   ownTime?:{current:number}
+  preciseFinish?:boolean
   externalGhost?:boolean
   path?:Point[]
   mode?:'solo'|'ghost'|'duel'|'route'
@@ -87,7 +88,7 @@ export function comparisonLabel(pair:Pair,frame:ReturnType<Pair['at']>,elapsed:n
   return leader?(leader==='own'?'Du':rival)+' +'+replayDistance(gapM):'Gleichauf'
 }
 
-export default function SprintReplay({points,distance,ms,ghost,rivalLook,externalGhost,userId,path,mode,label='RUNNIT',onGhostClose,ownTime}:SprintReplayProps){
+export default function SprintReplay({points,distance,ms,ghost,rivalLook,externalGhost,userId,path,mode,label='RUNNIT',onGhostClose,ownTime,preciseFinish}:SprintReplayProps){
   // The set animation is a visual lead-in only. Never pass negative
   // time to the trace, controls, split selection or race clock.
   const leadIn=780
@@ -166,7 +167,10 @@ export default function SprintReplay({points,distance,ms,ghost,rivalLook,externa
   },[mode,ownTime,ms,elapsed])
   // Match the precision of the two lane times on the shared clock and
   // the runner's finish split. A few milliseconds can decide the result.
-  const pairTime=pair&&comparisonSeconds(pair.firstFinishMs,duration,duration-pair.firstFinishMs<1000)
+  // The result can remain confirmed after sharing ends. Retain the
+  // precision alone, never the other runner's track or longer duration.
+  const pairTime=pair ? comparisonClock(preciseDuelFinish(pair.firstFinishMs,duration))
+    : mode==='duel'&&preciseFinish ? comparisonClock(true) : null
   // Reserve a stable width through the finish, even across 9,999 → 10,000.
   const longClock=pairTime&&pairTime(duration).length>=8
   const clockTime=pairTime&&elapsed>0?pairTime(elapsed):replayTime(elapsed)
@@ -298,7 +302,7 @@ export default function SprintReplay({points,distance,ms,ghost,rivalLook,externa
           <button type="button" aria-label="Replay schließen" className="st-close aero-glass" onClick={()=>theater.current?.close()}><X/></button>
         </div>
         <div role="status" className="sr-only">{stamp<0&&loading?'3D-Start wird geladen.':''}</div>
-        <div className="st-clock" data-set={stamp<0} data-pair={!!pair} data-long={longClock}><b>{clockTime}</b><span>{stamp<0?(loading?'3D lädt …':ready<.45?'Startposition':'Fertig'):position}</span></div>
+        <div className="st-clock" data-set={stamp<0} data-pair={!!pair} data-long={longClock??undefined}><b>{clockTime}</b><span>{stamp<0?(loading?'3D lädt …':ready<.45?'Startposition':'Fertig'):position}</span></div>
         {controls}
         {paired.some(row=>row.duration!==null||row.other!==null)&&
           <section className="st-sectors st-pair-times" aria-label="Abschnittszeiten im Vergleich">

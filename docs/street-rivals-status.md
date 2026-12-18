@@ -1,10 +1,18 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 18. Dezember 2026 · V468 · Paketprüfung und privater Verlauf · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 18. Dezember 2026 · V469 · Zieleinlauf und private Wiederholung · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V468
+## Aktueller Prüfstand V469
+
+[V469](street-qa.md#v469) behält beim Wechsel vom geteilten zum eigenen Replay die Präzision des bestätigten Ergebnisses. Die beiden Zieleinläufe sind auch in der kleinen gemeinsamen Ansicht durch Flaggen gekennzeichnet. Die Browserprüfung dafür steht aus.
+
+Für V466 bestanden alle sechs GitHub-Prüfungen einschließlich des [Browserlaufs](https://github.com/Tokioace/Runnit/actions/runs/50406716043). Für V468 bei `3326dd67` stimmen die [iOS-Eingaben 1.1 (1237)](https://github.com/Tokioace/Runnit/actions/runs/50409745417) und das [isolierte SQL-Paket](https://github.com/Tokioace/Runnit/actions/runs/50409745381) mit dem geprüften Stand überein. Signatur und Upload wurden übersprungen. [GPS und Freigabe](street-art-review.md#v469) wurden an Browseraufnahmen verglichen.
+
+Die lesende Katalogprüfung von RUNNIT-BETA am 18.12. um 23:20 UTC bestätigte die 18 Eingangswerte und den Duellkanal. 60-m-Freigabe, gemeinsames Replay und Sammelabruf für historische Duelle sind serverseitig offen. Die private Vorschau bleibt auf V454.
+
+## Prüfstand V468
 
 [V468](ios-native-preview.md#v468) verhindert, dass deaktivierte Dokumente im JavaScript verbleiben. Der Offline-Test für die spätere Geräteversion baut die Kontoseiten über denselben Paketweg wie die iOS-Vorbereitung. Nächster Schritt ist der gemeinsame Browserlauf für V467 und V468 mit Testkonten. Die ursprüngliche Eigenzeit über 75 m gehört ausschließlich ins Archiv.
 

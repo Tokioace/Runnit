@@ -2,7 +2,11 @@
   display:grid;grid-template-rows:1fr 1fr;--label:clamp(82px,23vw,108px);
   font-variant-numeric:tabular-nums;
 }
-.dark .st-timeline .st-readout + .st-lane[data-pair] {--frame:176px;padding-top:35px}
+/* Keep the 44px expand target (including its 3px bottom overhang)
+   above both finish buttons and the distance slider. */
+.dark .st-timeline .st-readout + .st-lane[data-pair] {
+  --pair-header:47px;--frame:calc(141px + var(--pair-header));padding-top:var(--pair-header);
+}
 .dark .st-pair-row {
   position:relative;display:grid;grid-template-columns:var(--label) 1fr;min-height:0;
   --tone:var(--aero-lime);background:linear-gradient(0deg,#022759de,#0770a531 45%,transparent);
@@ -38,6 +42,7 @@
   background:linear-gradient(#3171a9,#06315c 55%,#0a416f);
   box-shadow:inset 0 0 0 1px #98defbb3,0 1px 3px #011439;
 }
+.dark button.st-pair-label strong svg {flex:none}
 .dark button.st-pair-label:is(:active,[aria-current]) strong {
   color:#032044;background:var(--tone);text-shadow:none;
 }
@@ -56,7 +61,7 @@
   .dark .st-pair-label :is(strong,b,.st-pair-pace) {transform:translateY(-5px)}
   .dark .st-pair-label :is(strong,b,small) {line-height:1.13}
   .dark .st-pair-label small {min-height:1.13em}
-  .dark button.st-pair-label strong {padding-block:0;margin-bottom:0}
+  .dark button.st-pair-label strong {padding:0 4px;gap:2px;margin-bottom:0}
 }
 .dark .st-pair-track {position:relative;min-width:0;container-type:size}
 .dark .st-lane[data-pair] .st-pair-track :is(.st-pacer,.st-pair-line) {
@@ -76,10 +81,10 @@
 }
 .dark .st-pair-bar i {display:block;height:100%;background:var(--tone);box-shadow:0 0 6px var(--tone);border-radius:inherit}
 .dark .st-lane[data-pair] input {
-  position:absolute;inset:0 14px 0 var(--label);width:calc(100% - var(--label) - 14px);
-  height:100%;opacity:0;margin:0;cursor:ew-resize;touch-action:pan-y;
+  position:absolute;inset:var(--pair-header,0px) 14px 0 var(--label);width:calc(100% - var(--label) - 14px);
+  height:calc(100% - var(--pair-header,0px));opacity:0;margin:0;cursor:ew-resize;touch-action:pan-y;
 }
-.dark .st-theater .st-clock[data-pair=true] {container-type:inline-size;min-height:1em}
+.dark .st-theater .st-clock:is([data-pair=true],[data-long=true]) {container-type:inline-size;min-height:1em}
 .dark .st-theater .st-clock[data-long=true] b {font-size:min(1em,10.8cqw)}
 .dark .st-theater .st-clock[data-pair=true] span {
   font-size:min(.4em,4.6cqw);white-space:nowrap;letter-spacing:normal;word-spacing:.06em;gap:4px;

@@ -418,7 +418,7 @@ export async function inspectFinishJumps(theater,ownMs,rivalMs,mode){
 
 // Exercise the exact result shown to this runner. The browser harnesses
 // intercept every request. Neither waveform nor opponent motion is supplied.
-export async function inspectAccountReplay(page,ms,distance,capture,touch=false,kit,studio) {
+export async function inspectAccountReplay(page,ms,distance,capture,touch=false,kit,studio,confirmedFinish) {
   const panel=page.locator('section.account-replay')
   assert.equal(await panel.getAttribute('aria-label'),'Rennwiederholung')
   const replay=panel.locator('section.st-timeline').first()
@@ -496,7 +496,7 @@ export async function inspectAccountReplay(page,ms,distance,capture,touch=false,
   await cuts(theater).last().click()
   assert.equal(Number(await time(theater).inputValue()),ms)
   assert.equal(Number(await lane(theater).inputValue()),distance)
-  const expected=formatRaceSeconds(ms).replace('.',',')+' s · '+distance+',0 m'
+  const expected=(confirmedFinish??(formatRaceSeconds(ms).replace('.',',')+' s'))+' · '+distance+',0 m'
   assert.equal(await time(theater).getAttribute('aria-valuetext'),expected)
   if(replayKit&&kit){
     assert.ok(await page.evaluate(()=>!window.qaStartPortraitUpload),'Unexpected offscreen athlete upload during start')
@@ -1094,6 +1094,44 @@ function sharedDuelReplay(duel,results,output){
     assert.deepEqual(saved,sharedLook(actor))
     await review(page,'duel-profile-'+name.toLowerCase())
   }
+  // Use the two existing guest visits. At 5.25 s the upper lane is
+  // chasing, so its label must fit all four lines below the expand button.
+  const pursuitMs=5250
+  async function inspectInlineFlags(page,lane,compact){
+    const width=page.viewportSize().width
+    assert.equal(width,compact?320:390)
+    const clock=page.getByRole('slider',{name:'Zeit im Replay',exact:true})
+    await clock.evaluate((input,t)=>{
+      input.valueAsNumber=t
+      input.dispatchEvent(new Event('input',{bubbles:true}))
+    },pursuitMs)
+    await lane.scrollIntoViewIfNeeded()
+    assert.equal(await lane.getByRole('button').count(),2)
+    assert.ok(await lane.evaluate(async el=>{
+      await document.fonts.ready
+      const top=el.previousElementSibling.querySelector('.st-expand').getBoundingClientRect().bottom
+      const slider=el.querySelector('input').getBoundingClientRect()
+      return slider.top>=top-.1&&[...el.querySelectorAll('.st-pair-label')].every(button=>{
+        const row=button.getBoundingClientRect(),badge=button.querySelector('strong').getBoundingClientRect()
+        const icon=button.querySelector('strong svg'),flag=icon.getBoundingClientRect()
+        const cue=button.querySelector('.st-pair-cue')?.getBoundingClientRect()
+        return row.width>=44&&row.height>=44&&row.top>=top-.1&&row.right<=slider.left+.1&&
+          badge.left>=row.left&&badge.right<=row.right&&badge.top>=row.top&&badge.bottom<=button.querySelector('b').getBoundingClientRect().top+.1&&
+          icon.checkVisibility({checkOpacity:true,checkVisibilityCSS:true})&&flag.width>=12&&flag.height>=12&&
+          document.elementFromPoint(flag.x+flag.width/2,flag.y+flag.height/2)===button&&
+          (!cue||cue.top>=button.querySelector('small').getBoundingClientRect().bottom-.1&&cue.bottom<=row.bottom&&cue.right<=row.right)
+      })
+    }),'Inline flags and pursuit must fit between the expand control and the track at '+width)
+    assert.ok(await lane.locator('[data-side=rival] .st-pair-cue').isVisible())
+    for(const [name,id] of [['Du',peer],['Rivale',host]]){
+      const jump=button(lane,name+' – zum Zieleinlauf springen')
+      await jump.click()
+      assert.equal(Number(await clock.inputValue()),runs.get(id).timeMs)
+      assert.equal(await jump.getAttribute('aria-current'),'time')
+    }
+    await clock.press('Home')
+    assert.equal(await clock.inputValue(),'0')
+  }
   async function inspect(actor,compact=false){
     const page=clients.get(actor)
     const lane=page.locator('.st-timeline.aero-glass '+pair)
@@ -1107,6 +1145,7 @@ function sharedDuelReplay(duel,results,output){
     await checkDuelArt(page.locator('.st-result'),results.get(actor).time_ms<results.get(actor===host?peer:host).time_ms)
     assert.deepEqual(await page.evaluate(()=>window.qaFinishFrames),[])
     if(actor===host)await review(page,'duel-inline-'+name)
+    if(actor===peer)await inspectInlineFlags(page,lane,compact)
     await page.emulateMedia({reducedMotion:'no-preference'})
     assert.equal(await page.evaluate(()=>window.teamDraws),undefined)
     // Count requests for expansion only. Returning to the smaller canvas
@@ -1143,11 +1182,6 @@ function sharedDuelReplay(duel,results,output){
     if(actor===peer&&!compact){
       await button(page,'Replay schließen').click()
       await assertPairKits(lane,actor,192)
-      assert.equal(await lane.getByRole('button').count(),2)
-      for(const label of ['Du','Rivale']){
-        const jump=lane.getByRole('button',{name:label+' – zum Zieleinlauf springen',exact:true})
-        assert.ok(await jump.evaluate(el=>el.offsetHeight>=44&&el.offsetWidth>=44))
-      }
       await review(page,'duel-inline-'+name)
       await review(page,'duel-inline')
     }
@@ -1195,7 +1229,7 @@ function sharedDuelReplay(duel,results,output){
     const sides=await assertPairKits(lane,actor,288)
     // Check both arrivals, a completed pass and the earlier pursuit
     // from both perspectives against the submitted observations.
-    const chase=5250
+    const chase=pursuitMs
     const ids=actor===host?[host,peer]:[peer,host]
     const comparison=theater.locator('.st-pair-times')
     const rows=comparison.locator('button')
@@ -1410,7 +1444,10 @@ function sharedDuelReplay(duel,results,output){
     await page.locator(pair).waitFor({state:'detached'})
     assert.equal(await page.locator('dialog[open].st-theater,[data-side=rival]').count(),0)
     const local=page.locator('section.account-replay').getByRole('slider',{name:'Zeit im Replay'})
-    assert.equal(await local.getAttribute('max'),String(results.get(actor).time_ms))
+    const ms=results.get(actor).time_ms
+    const time=duelComparison(ms,results.get(actor===host?peer:host).time_ms).mine
+    assert.equal(await local.getAttribute('max'),String(ms))
+    assert.equal(await page.locator('.account-replay .st-cuts button:last-child span').textContent(),time)
   }
   async function suspend(actor){
     const page=clients.get(actor)
@@ -1645,6 +1682,13 @@ function sharedDuelReplay(duel,results,output){
         .waitFor({timeout:15000})
       await localOnly(id)
       if(id===peer)assert.ok(await button(page,'Vergleich schließen').evaluate(el=>el===document.activeElement))
+      // After revocation only the local track remains. The personal finish
+      // still has the same precision as the confirmed result above it.
+      const clock=page.getByRole('slider',{name:'Zeit im Replay',exact:true})
+      await page.locator('.account-replay .st-cuts button').last().click()
+      const finish=await page.locator('.st-result .st-verdict b').textContent()
+      assert.equal(Number(await clock.inputValue()),results.get(id).time_ms)
+      assert.ok((await clock.getAttribute('aria-valuetext')).startsWith(finish+' · '))
     }
     await guest.setViewportSize({width:390,height:844})
     assert.ok(closed&&runs.size===0&&withdrawals===2)
@@ -2398,7 +2442,7 @@ async function exerciseDuels(browser,root,output) {
             }else{
               if(shared)assert.ok(studio,'Expected full Studio draw before the 60 m race')
               const inspectOwnReplay=async()=>{
-                await inspectAccountReplay(page,results.get(actor).time_ms,distance,capture,touch,kit,studio)
+                await inspectAccountReplay(page,results.get(actor).time_ms,distance,capture,touch,kit,studio,pair.mine)
                 if(shared){
                   await checkDuelArt(result,mine<rival)
                   assert.deepEqual(await page.evaluate(()=>window.qaFinishFrames),[])

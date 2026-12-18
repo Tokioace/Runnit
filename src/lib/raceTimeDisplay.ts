@@ -33,17 +33,29 @@ export function routeGhostGap(mine:number|null|undefined, ghost:number|null|unde
 
 /** Duo displays share a precision. A photo finish must not look like a tie.
  * The gap is computed from stored times, never rounded string differences. */
-export function comparisonSeconds(mine: number, rival: number | null, gapInMs = false) {
+function preciseComparison(mine: number, rival: number | null, gapInMs: boolean) {
   const gap = rival === null ? 0 : Math.abs(mine - rival);
-  const precise = rival !== null && gap > 0 && (gap < 10 ||
+  return rival !== null && gap > 0 && (gap < 10 ||
     (gapInMs && gap % 10 !== 0) ||
     Math.abs(raceCentiseconds(mine) - raceCentiseconds(rival)) !== raceCentiseconds(gap));
+}
+
+export function comparisonClock(precise: boolean) {
   return (ms: number) => (precise ? (ms / 1000).toFixed(3) : formatRaceSeconds(ms)).replace('.', ',') + ' s';
+}
+
+export function comparisonSeconds(mine: number, rival: number | null, gapInMs = false) {
+  return comparisonClock(preciseComparison(mine, rival, gapInMs));
+}
+
+export function preciseDuelFinish(mine: number, rival?: number) {
+  return Number.isSafeInteger(mine) && mine > 0 && Number.isSafeInteger(rival) && rival > 0 &&
+    preciseComparison(mine, rival, Math.abs(mine - rival) < 1000);
 }
 
 export function duelComparison(mine: number, rival: number) {
   const gap = Math.abs(mine - rival);
-  const seconds = comparisonSeconds(mine, rival, gap < 1000);
+  const seconds = comparisonClock(preciseDuelFinish(mine, rival));
   return {
     mine: seconds(mine), rival: seconds(rival),
     gap: gap === 0 ? null : gap < 1000 ? gap + ' ms' : seconds(gap)
