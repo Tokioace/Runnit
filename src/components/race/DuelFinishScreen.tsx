@@ -22,7 +22,7 @@ import { playArcadeFinishSfx } from '../../lib/arcadeRaceAudio';
 
 import { determineDuelOutcome, validateDuelResultRows } from '../../lib/duelOutcome';
 import type { createDuelStartLatch } from '../../lib/duelStartLatch';
-import { createDuelFinishEvidence, nextDuelReadFailure } from '../../lib/duelFinishEvidence';
+import { createDuelFinishEvidence, finishSnapshot, nextDuelReadFailure } from '../../lib/duelFinishEvidence';
 import { createFinishRefresh } from '../../lib/finishRefresh';
 import { subscribeVisibleRefresh } from '../../lib/visibleRefresh';
 import { withRequestDeadline } from '../../lib/requestDeadline';
@@ -86,7 +86,7 @@ export default function DuelFinishScreen({
 }: Props) {
   const [status, setStatus] = useState<Status>(isDemo ? 'completed' : 'loading');
   const [confirmedTarget, setConfirmedTarget] = useState<number>();
-  const [rows, setRows] = useState<DuelResultRow[]>([]);
+  const [rows, setRows] = useReducer(finishSnapshot<DuelResultRow>, []);
   const [hostId, setHostId] = useState<string | null>(null);
   const [challengerId, setChallengerId] = useState<string | null>(null);
   const [readFailure, setFetchError] = useReducer(nextDuelReadFailure, null);

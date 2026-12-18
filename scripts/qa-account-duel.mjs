@@ -787,6 +787,47 @@ async function inspectDuelCard(page,result,time,distance,capture){
   assert.equal(await page.evaluate(()=>window.qaShares),0)
 }
 
+// Browser resource timing can fill up before the two-lane review begins.
+// Observe pending calls as well, without recording URLs, bodies or tokens.
+export function watchReplayChecks(page){
+  const recent=[],pending=new WeakMap()
+  function begin(req){
+    const path=new URL(req.url()).pathname
+    const kind=path==='/auth/v1/user'?'login':path==='/rest/v1/rpc/duel_replay'?'consent':null
+    if(!kind)return
+    const check={kind,start:performance.now(),state:'pending'}
+    pending.set(req,check)
+    recent.push(check)
+    if(recent.length>8)recent.shift()
+  }
+  function response(res){
+    const check=pending.get(res.request())
+    if(check)check.status=res.status()
+  }
+  function end(req,state){
+    const check=pending.get(req)
+    if(check)Object.assign(check,{state,end:performance.now()})
+  }
+  const finished=req=>end(req,'finished'),failed=req=>end(req,'failed')
+  page.on('request',begin)
+  page.on('response',response)
+  page.on('requestfinished',finished)
+  page.on('requestfailed',failed)
+  return {
+    read(){
+      const now=performance.now()
+      return recent.map(({kind,start,state,end,status})=>({kind,state,status,
+        ageMs:Math.round(now-start),durationMs:Math.round((end??now)-start)}))
+    },
+    stop(){
+      page.off('request',begin)
+      page.off('response',response)
+      page.off('requestfinished',finished)
+      page.off('requestfailed',failed)
+    }
+  }
+}
+
 // Both runners finish their independent local replay checks before either
 // opens sharing. No stored traces, account metadata or consent on entry.
 function sharedDuelReplay(duel,results,output){
@@ -794,7 +835,7 @@ function sharedDuelReplay(duel,results,output){
   const opened=new Set(),available=new Set(),supported=new Set(),consent=new Set(),taken=new Set()
   const suspended=new Set(),resuming=new Map()
   const distance=duel.target_distance_m
-  let revoking=false,closed=false,withdrawals=0,uncertainReads=0
+  let revoking=false,closed=false,withdrawals=0,uncertainReads=0,failNextPoll=false
   function rpc(actor,body){
     assert.ok(opened.has(actor)&&!suspended.has(actor)&&results.size===2&&duel.status==='completed')
     const {p_action:action,p_run:run}=body
@@ -805,6 +846,13 @@ function sharedDuelReplay(duel,results,output){
       assert.equal(action,resuming.get(actor))
       if(action==='status')resuming.set(actor,'take_look')
       else resuming.delete(actor)
+    }
+    if(actor===host&&failNextPoll){
+      assert.equal(action,'status')
+      assert.equal(run,null)
+      assert.ok(taken.has(host)&&runs.size===2)
+      failNextPoll=false
+      return null
     }
     if(action==='share_look'){
       assert.ok(!closed&&supported.has(actor)&&consent.has(actor)&&!runs.has(actor))
@@ -862,10 +910,12 @@ function sharedDuelReplay(duel,results,output){
         const uniform=name=>gl.getUniform(program,gl.getUniformLocation(program,name))
         const color=name=>Array.from(uniform(name),c=>Math.round(c*255))
         return {size:[node.width,node.height],model:uniform('model'),style:uniform('style'),
+          outfit:Array.from(uniform('outfit')),features:Array.from(uniform('features')),
           accent:color('accentColor'),fabric:color('fabricColor'),skin:color('skinColor'),hair:color('hairColor')}
       })
       // The same outfit must be drawn on both screens, regardless of lane.
       assert.deepEqual(paint,{size:[size,size],model,style:model+1,
+        outfit:[2,3,0,0],features:model?[5,1,1,7]:[0,0,1,6],
         accent:model?[255,136,74]:[189,255,0],fabric:model?[32,110,218]:[11,118,111],
         skin:model?[223,147,93]:[88,42,38],hair:model?[16,85,121]:[230,232,237]})
       assert.equal(await side.locator('svg.stride').isVisible(),false)
@@ -926,22 +976,21 @@ function sharedDuelReplay(duel,results,output){
       const path=new URL(req.url()).pathname
       if(path.endsWith('-comic.bin'))requests.push(path)
     }
+    const checks=watchReplayChecks(page)
     page.on('request',monitor)
     try{
       await inspectPair(page,actor,compact)
     }catch(error){
-      console.error('Full-screen duel',name,compact?'compact':'standard',await page.evaluate(()=>{
+      console.error('Full-screen duel',name,compact?'compact':'standard',checks.read(),await page.evaluate(()=>{
         const controls=document.querySelector('.duel-pair-controls')
         const dialog=document.querySelector('dialog.st-theater')
-        const checks=performance.getEntriesByType('resource')
-          .filter(r=>r.name.endsWith('/rpc/duel_replay')||r.name.endsWith('/auth/v1/user'))
-          .slice(-6).map(r=>[r.name.endsWith('/user')?'login':'consent',Math.round(performance.now()-r.startTime),Math.round(r.duration)])
         return {visibility:document.visibilityState,online:navigator.onLine,controls:!!controls,
           status:controls?.querySelector('[role=status]')?.textContent,dialog:dialog?.open,
-          pair:!!document.querySelector('.st-lane[data-pair=duel]'),checks}
+          pair:!!document.querySelector('.st-lane[data-pair=duel]')}
       }))
       throw error
     }finally{
+      checks.stop()
       page.off('request',monitor)
     }
     assert.deepEqual(requests.sort(),['/street/athletes/zak-comic.bin','/street/athletes/zoe-comic.bin'])
@@ -1259,6 +1308,27 @@ function sharedDuelReplay(duel,results,output){
     await Promise.all([host,peer].map(id=>clients.get(id).locator(pair).waitFor({timeout:15000})))
     await inspect(peer)
     await inspect(host)
+    // A lost status response must remove the peer even with both runners
+    // on screen. Manual recovery requires a fresh status and a fresh take.
+    const owner=clients.get(host)
+    assert.ok(await owner.locator('dialog[open] '+pair).isVisible())
+    failNextPoll=true
+    await owner.getByText(/Freigabe konnte nicht geprüft werden/).waitFor({timeout:15000})
+    assert.equal(failNextPoll,false)
+    await localOnly(host)
+    assert.ok(await button(owner,'Vergleich schließen').evaluate(el=>el===document.activeElement))
+    assert.equal(await button(owner,'Spur mit Look freigeben').count(),0)
+    assert.ok(await button(owner,'Freigabe widerrufen').isVisible())
+    assert.ok(await clients.get(peer).locator(pair).isVisible())
+    await review(owner,'duel-inline-interrupted')
+    assert.ok(taken.delete(host))
+    resuming.set(host,'status')
+    await button(owner,'Erneut prüfen').click()
+    await owner.locator(pair).waitFor({timeout:15000})
+    assert.ok(taken.has(host)&&!resuming.has(host))
+    await assertPairKits(owner.locator(pair),host,192)
+    assert.deepEqual(await owner.evaluate(k=>JSON.parse(localStorage.getItem(k)),runnerKey(host)),sharedLook(host))
+    await review(owner,'duel-inline-restored')
     await Promise.all([host,peer].map(suspend))
     // Online can precede pageshow. A cached page remains suspended even
     // if Chromium still reports visibilityState=visible during this event.
@@ -1274,7 +1344,6 @@ function sharedDuelReplay(duel,results,output){
     await inspect(peer,true)
     // The guest is still viewing both lanes when the host withdraws.
     revoking=true
-    const owner=clients.get(host)
     const retry=button(owner,'Freigabe widerrufen')
     await retry.click()
     const uncertain=owner.getByText(/Widerruf nicht bestätigt/)

@@ -5,6 +5,19 @@ type Time = {user_id:string; time_ms:number};
 
 type ReadFailure = {message:string; repeated:boolean} | null;
 
+// Every poll still runs the identity, evidence and access checks. Only reuse
+// an identical display snapshot so React can skip updating the replay tree.
+export function finishSnapshot<T extends Time>(previous:T[], next:T[]):T[] {
+  if(previous.length!==next.length)return next;
+  for(const [i,row] of next.entries()){
+    const prior=previous[i];
+    const keys=Object.keys(row) as (keyof T)[];
+    if(keys.length!==Object.keys(prior).length ||
+       keys.some(k=>!Object.prototype.hasOwnProperty.call(prior,k)||!Object.is(prior[k],row[k])))return next;
+  }
+  return previous;
+}
+
 // Count completed reads, not timer ticks or concurrent requests for a refresh.
 export function nextDuelReadFailure(previous:ReadFailure, message:string|null):ReadFailure {
   return message === null ? null : {message, repeated:previous !== null};

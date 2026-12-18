@@ -1,10 +1,18 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 18. Dezember 2026 · V425 · Eigener Look im Gastprofil · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 18. Dezember 2026 · V426 · Profilmodelle nach erneuter Freigabeprüfung · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V425
+## Aktueller Prüfstand V426
+
+Der [1v1-Test](street-qa.md#v426) unterbricht eine laufende Freigabeprüfung im Vollbild. Beide Konten behalten ihren eigenen Look. Der Test verlangt beim Wiederherstellen die tatsächlichen Modell- und Farbwerte beider Bahnen. Im Ergebnisbildschirm kann React bei identischen Serverdaten die bisherige Anzeige weiterverwenden. Sitzungs-, Freigabe- und Ergebnisprüfungen laufen unverändert.
+
+Der [zweite Versuch auf V425](https://github.com/Tokioace/Runnit/actions/runs/50217966969/job/154892717507) bestand den isolierten 60-m-Vergleich. Lokal bestanden auf V426 2.694 Tests aus 419 Dateien, 71 iOS-Projektprüfungen, 52 Python-Tests, zehn paketierte API-Tests, TypeScript und beide Builds. Die beiden Unterbrechungsbilder im neuen Browserlauf prüfen.
+
+Am 18. Dezember fehlen laut reiner Katalogabfrage auf RUNNIT-BETA weiterhin `runnit_sprint_capability()` und `duel_replay`. Das Projekt hat keinen separaten Datenbankbranch. Keine Serveränderung. Die geprüfte Wiederherstellung des gemischten Bestands, eine abgesicherte Schreibpause, signierte iPhone-Tests und die Verfügbarkeit für dieselben Tester bleiben offen.
+
+## Prüfstand V425
 
 [Im Gastprofil](street-qa.md#v425) die eigenen Ausstattungsdetails neben der Figur zeigen. Bei unbekanntem Look die Lesestörung melden. Den Wechsel zu privaten Kontowerten und den Platz bis zum Dock in fünf Bildschirmgrößen prüfen.
 
