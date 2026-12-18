@@ -62,7 +62,7 @@ export default function Runner({ userId, preparePortrait, imageOnly, renderMissi
       ? {viewport:'0 0 464 1000',width:464,height:1000,src:source+'-body.webp'}
       : {viewport:camera==='head'?'40 6 280 280':'0 0 360 360',width:360,height:360,src:source+'-portrait.webp'};
   },[frame,camera,userId,look,kit,change]);
-  const [rendered,setRendered]=useState<{kit:Look,owner?:string,src:string,cut:Frame}>();
+  const [rendered,setRendered]=useState<{kit:Look,owner?:string,src:string,cut:Frame,crop:boolean}>();
   useEffect(()=>{
     // Do not compile a shader and synchronously read three images while
     // acquiring the server clock or counting down to a measured start.
@@ -71,12 +71,16 @@ export default function Runner({ userId, preparePortrait, imageOnly, renderMissi
     let active=true,release:(()=>void)|undefined;
     void import('./studio/profileStill').then(async({requestStills})=>{
       if(!active)return;
-      const task=requestStills(userId,kit);
+      // A completed duel needs the same face twice. Crop the small badge
+      // from the portrait instead of blocking replay on three GPU readbacks.
+      const crop=camera==='head'&&!!accept;
+      const task=requestStills(userId,kit,crop);
       release=task.release;
       const images=await task.images;
       if(active&&images){
         accept?.(images.portrait);
-        setRendered({kit,owner:userId,src:images[camera],cut:camera});
+        const src=crop?images.portrait:images[camera];
+        if(src)setRendered({kit,owner:userId,src,cut:camera,crop});
       }
     }).catch(()=>{ /* Keep the mark on a device without a matching 3D frame. */ });
     return ()=>{active=false;release?.();};
@@ -84,7 +88,7 @@ export default function Runner({ userId, preparePortrait, imageOnly, renderMissi
   const width=camera==='body'?176:160,height=camera==='body'?376:160;
   const transient=portraitSrc?{src:portraitSrc,width,height,viewport:'0 0 '+width+' '+height}:undefined;
   const image=cached??transient??(rendered&&rendered.kit===kit&&rendered.owner===userId&&rendered.cut===camera?
-    {src:rendered.src,width,height,viewport:'0 0 '+width+' '+height}:undefined);
+    {src:rendered.src,width,height,viewport:rendered.crop?'18 3 124 124':'0 0 '+width+' '+height}:undefined);
   if(image)return <svg viewBox={image.viewport} role="img" aria-label="Persönlicher Runner" className={className}
     data-view={camera} xmlns="http://www.w3.org/2000/svg"><image href={image.src} width={image.width} height={image.height}/></svg>;
   if(imageOnly)return null;

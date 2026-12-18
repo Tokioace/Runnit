@@ -29,7 +29,7 @@ export default function AccountDuelFinish({userId,distance,ms,opponentMs,opponen
     </FinishHero>
     <div className="st-classification">
       <FinishPair ms={ms} opponentMs={opponentMs} opponent={opponent} label="Zeitvergleich"
-        faces={[<Runner userId={userId} head/>,<RaceCrest name={opponent}/>]}
+        faces={[<Runner userId={userId} head preparePortrait={active}/>,<RaceCrest name={opponent}/>]}
         finishTime={value=>value===ms?mine:rival}/>
       {active && <FinishMetrics profile={'/dna?distance='+distance} speed={speed} peak={speed!==null}
         steps={Number.isSafeInteger(steps) && steps>0 ? steps : null} onExit={event=>{

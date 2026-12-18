@@ -1,10 +1,18 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 18. Dezember 2026 · V429 · Gemeinsame Grenzen für die GPS-Auswertung · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 18. Dezember 2026 · V430 · Gemeinsames Profilporträt im 1v1-Ergebnis · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V429
+## Aktueller Prüfstand V430
+
+Im [ersten Browserlauf V429](https://github.com/Tokioace/Runnit/actions/runs/50231933715/job/154923766237) blieb das Stadion über dem Sieg leer, obwohl die eigene Kopfkachel bereits sichtbar war. Der Testlauf mit absichtlich veraltetem Bildspeicher zeigte auch eine Zeitüberschreitung beim Auslesen der sichtbaren Zeit. Die Ursache der Verzögerung ist offen. [V430](street-qa.md#v430) zeichnet bei fehlendem Bild im aktiven 1v1-Ergebnis nur das benötigte Porträt und verwendet es auch für die Kachel.
+
+Lokal bestanden 2.703 Tests in 420 Dateien, 71 iOS-Projektprüfungen, 54 Python-Tests, zehn paketierte API-Tests im Prozess, TypeScript und beide Builds. Die Bildschirmprüfung im Browser und die Leistung auf echten iPhones gesondert bewerten.
+
+## Prüfstand V429
+
+Im [zweiten Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/50231933715/job/154925212605) auf demselben Commit bestanden der Upgrade-Test und der 60-m-Vergleich. Bei 5,25 s zeigten beide Testkonten 2,9 m Vorsprung für NeonRush. Auf derselben Zeitachse holte AeroPilot auf. Alle sechs GitHub-Prüfungen waren anschließend erfolgreich. Die iOS-Projektvorbereitung 1.1 (1209) umfasste keinen signierten Upload.
 
 Die [Offline-Auswertung](gps-field-validation.md#v429) weist unmögliche GPS-Zielintervalle und Spitzengeschwindigkeiten vor dem Vergleich zurück. Ein verändertes Duplikat mit einem Zielintervall von 1 ms darf in keiner Reihenfolge als fehlerfreier Gleichstand zählen. Die signierten Geräteprüfungen und unabhängigen Referenzsprints bleiben offen.
 

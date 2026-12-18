@@ -3,12 +3,12 @@ import {openAthlete} from './athleteView'
 import {hideShield} from './comicModel'
 
 type Cut='head'|'portrait'|'body'
-type Stills=Record<Cut,string>
+type Stills={portrait:string;head?:string;body?:string}
 
 // A restored account or a look slot may have only the 12 preferences.
 // Acquire a short-lived offscreen device, never overwrite the saved art,
 // and never mount a second animated studio for a static thumbnail.
-async function capture(kit:Look,request:AbortController):Promise<Stills|undefined>{
+async function capture(kit:Look,request:AbortController,portraitOnly:boolean):Promise<Stills|undefined>{
   const stage=document.createElement('canvas')
   const target=document.createElement('canvas')
   const id=profileBody(kit)
@@ -26,7 +26,8 @@ async function capture(kit:Look,request:AbortController):Promise<Stills|undefine
   try{
     athlete=await openAthlete(stage,id,signal)
     if(!athlete||signal.aborted)return
-    const stills={body:take('body',176,376),portrait:take('portrait',160,160),head:take('head',144,144)}
+    const stills=portraitOnly?{portrait:take('portrait',160,160)}:
+      {body:take('body',176,376),portrait:take('portrait',160,160),head:take('head',144,144)}
     const gl=stage.getContext('webgl2')
     if(gl&&!gl.isContextLost()&&gl.getError()===gl.NO_ERROR)return stills
   }finally{
@@ -40,12 +41,12 @@ async function capture(kit:Look,request:AbortController):Promise<Stills|undefine
 // the same kit. Nothing survives the last consumer or an account change.
 type Task={users:number,request:AbortController,images:Promise<Stills|undefined>}
 const pending=new Map<string,Task>()
-export function requestStills(owner:string|undefined,kit:Look){
-  const key=JSON.stringify([owner,kit])
+export function requestStills(owner:string|undefined,kit:Look,portraitOnly=false){
+  const key=JSON.stringify([owner,kit,portraitOnly])
   let task=pending.get(key)
   if(!task){
     const request=new AbortController()
-    task={users:0,request,images:capture(kit,request).catch(()=>undefined)}
+    task={users:0,request,images:capture(kit,request,portraitOnly).catch(()=>undefined)}
     pending.set(key,task)
   }
   const active=task
