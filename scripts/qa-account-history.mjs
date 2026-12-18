@@ -36,7 +36,7 @@ const mixed=[
   ...Array.from({length:12},(_,n)=>training(4+n,100,13100+n*30)),archive,
 ]
 const duelId=uuid(640)
-let duel=false
+let duel=null
 const ids=[duelId,owner.user.id,second.user.id,uuid(11),uuid(12),uuid(500),...mixed.map(row=>row.id)]
 let viewer=owner,runs=[],foreign=false,weekly=false,goalM=3000,goalWrites=0
 const reads=[],errors=[]
@@ -71,7 +71,7 @@ try{
           challenger_user_id:second.user.id,created_at:mixed[0].created_at}]})
       if(path==='/rest/v1/rpc/get_duel_results'&&req.method()==='POST'){
         assert.deepEqual(req.postDataJSON(),{p_duel_id:duelId})
-        return route.fulfill({json:[{user_id:owner.user.id,time_ms:8123},{user_id:second.user.id,time_ms:8124}]})
+        return route.fulfill({json:[{user_id:owner.user.id,time_ms:duel.ms},{user_id:second.user.id,time_ms:duel.other}]})
       }
     }
     if(weekly&&target.origin===backend&&path==='/rest/v1/runner_stats_preferences'&&
@@ -93,7 +93,7 @@ try{
           if(path==='/rest/v1/duel_results'||path==='/rest/v1/archived_personal_duel_times'){
             reads.push(path)
             if(duel&&path==='/rest/v1/duel_results')return route.fulfill({json:[{duel_id:duelId,
-              user_id:owner.user.id,time_ms:8123,steps_count:29,distance_m:60,created_at:mixed[0].created_at}]})
+              user_id:owner.user.id,time_ms:duel.ms,steps_count:29,distance_m:60,created_at:mixed[0].created_at}]})
             return route.fulfill({json:[]})
           }
           if(path==='/rest/v1/ghost_run_sessions'){
@@ -615,22 +615,34 @@ try{
     assert.equal(goalWrites,1)
     weekly=false
 
-    duel=true
     runs=[]
-    await page.goto(origin+'/stats?distance=60')
-    await rows.first().click()
-    await result.locator('.st-race-pair').waitFor()
-    await staticFinish()
-    assert.match(await result.innerText(),/1 ms voraus/i)
-    assert.match(await result.innerText(),/8,123 s/i)
-    assert.match(await result.innerText(),/8,124 s/i)
-    await capture('history-duel')
-    await result.getByRole('button',{name:'Karte teilen'}).click()
-    const picture=result.locator('dialog[open] img')
-    await picture.waitFor()
-    assert.deepEqual(await picture.evaluate(async img=>{await img.decode();return [img.naturalWidth,img.naturalHeight]}),[1080,1080])
-    await privacy()
-    duel=false
+    // Check both clocks and the exported personal time. Independent rounding
+    // of 8004 and 8015 would display a 20 ms difference beside an 11 ms lead.
+    for(const [ms,other,mine,rival,margin] of [
+      [8123,8124,'8,123 s','8,124 s','1 ms voraus'],
+      [8004,8015,'8,004 s','8,015 s','11 ms voraus'],
+      [9015,8004,'9,015 s','8,004 s','1,011 s zurück']
+    ]){
+      duel={ms,other}
+      await page.goto(origin+'/stats?distance=60')
+      await rows.first().waitFor()
+      assert.ok((await rows.first().textContent()).includes(mine))
+      assert.ok((await quickest.textContent()).includes(mine))
+      await rows.first().click()
+      await result.locator('.st-race-pair').waitFor()
+      assert.equal(await time.textContent(),mine)
+      assert.deepEqual(await result.locator('.st-split b').allTextContents(),[mine,rival])
+      assert.equal(await result.locator('.st-gap').textContent(),margin)
+      if(ms<other)await staticFinish()
+      if(ms===8123)await capture('history-duel')
+      await result.getByRole('button',{name:'Karte teilen'}).click()
+      const picture=result.locator('dialog[open] img')
+      await picture.waitFor()
+      assert.equal(await picture.getAttribute('alt'),'1V1  /  60 M · '+mine+' · 1v1, ungeprüft')
+      assert.deepEqual(await picture.evaluate(async img=>{await img.decode();return [img.naturalWidth,img.naturalHeight]}),[1080,1080])
+      await privacy()
+    }
+    duel=null
     runs=mixed
 
     // A foreign row invalidates the response, even among valid own entries.

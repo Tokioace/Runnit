@@ -860,3 +860,7 @@ Das Standardvisier war beim eigenen Lauf eine grüne Fläche. Kreolen verschwand
 [Querformat bei 568 × 320](review/v454-quer.webp). Oben verdeckten Logo und Ergebnis die Gesichter. Unten haben Zak und Zoe eine eigene linke Spalte. [Streckenvorschau bei 390 × 844](review/v454-strecke.webp). Links endete das Foto vor dem Jubelknopf mit einer harten Kante. Rechts läuft es bis hinter den Knopf aus. In der Sprintvorschau bei 320 × 504 bleibt der Kopf unter der Distanz sichtbar.
 
 [Freigabe und Postfach](review/v454-freigabe.webp). Links wirkte eine unbestätigte Änderung wie eine bestätigte private Einstellung. In der Mitte ist der Ausgang offen und der Rückweg bei 320 × 568 sichtbar. Rechts sind Filter und der direkte Einstieg zum Termin zu sehen.
+
+## V467
+
+[Öffentliches 1v1 bei 320 × 568](review/v466-karte.webp). Links V464 mit gesperrter Aktion. Daneben V466 beim Öffnen, nach einer negativen Antwort und nach erfolgreicher Serverprüfung. In V466 ist das erneute Prüfen erreichbar. Die gewählte 60-m-Taste leuchtet allerdings bereits vor der Freigabe limettengrün. Bei 390 × 844 ist derselbe Widerspruch zu sehen. V467 verwendet für die unbestätigte Auswahl das silberblaue Glas mit Schloss. Das endgültige Grün bleibt der bestätigten Distanz vorbehalten. Der Vergleich zeigt synthetische Chromium-Aufnahmen bis V466.

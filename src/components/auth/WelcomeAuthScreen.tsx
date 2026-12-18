@@ -61,7 +61,10 @@ export default function WelcomeAuthScreen({ signInWithProvider, sendMagicLink, v
   const nativeAuth = isNativeAuthRuntime();
   const [emailMode, setEmailMode] = useState<EmailMode>('password');
   const [email, setEmail] = useState('');
-  const [verificationEmail, setVerificationEmail] = useState<string | null>(null);
+  // Keep the last successful recipient in this mounted form only. Editing
+  // clears the digits immediately. Switching back must not require a resend.
+  const [requestedEmail, setRequestedEmail] = useState<string | null>(null);
+  const verificationEmail = requestedEmail === email.trim() ? requestedEmail : null;
   const [otpCode, setOtpCode] = useState('');
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -119,7 +122,7 @@ export default function WelcomeAuthScreen({ signInWithProvider, sendMagicLink, v
       await sendMagicLink(email);
       if (!isLive()) return;
       setEmailResendCooldown(60);
-      setVerificationEmail(email.trim());
+      setRequestedEmail(email.trim());
       setOtpCode('');
       setNotice(nativeAuth ? 'Falls die E-Mail zugestellt wird, gib den sechsstelligen Code hier ein. Ein Link allein meldet dich nicht in dieser App an. Prüfe auch den Spamordner.' : 'Falls die E-Mail zugestellt wird, enthält sie deinen Anmeldelink. Wenn zusätzlich ein sechsstelliger Code enthalten ist, kannst du ihn direkt hier eingeben. Prüfe auch den Spamordner.');
     });
@@ -136,6 +139,7 @@ export default function WelcomeAuthScreen({ signInWithProvider, sendMagicLink, v
 
   const switchEmailMode = (next: EmailMode) => {
     if (!lifetime.current.isActive() || submitting.current) return;
+    setOtpCode('');
     setEmailMode(next);
     setError(null);
     setNotice(null);
@@ -190,7 +194,7 @@ export default function WelcomeAuthScreen({ signInWithProvider, sendMagicLink, v
               <form onSubmit={event => { void submitEmail(event); }} className="auth-form">
                 <label htmlFor="welcome-email" className="block text-xs font-bold text-white/75">E-Mail-Adresse</label>
                 <input id="welcome-email" type="email" required autoComplete="email" inputMode="email"
-                  disabled={Boolean(pending)} value={email} onChange={e => { setEmail(e.target.value); setVerificationEmail(null); setOtpCode(''); setNotice(null); }}
+                  disabled={Boolean(pending)} value={email} onChange={e => { setEmail(e.target.value); setOtpCode(''); setError(null); setNotice(null); }}
                   placeholder="name@beispiel.de"
                   className="min-h-14 w-full rounded-2xl border border-white/20 bg-[#0d1322] px-4 text-sm text-white outline-none placeholder:text-white/30 focus:ring-2 focus:ring-cyan-300/50" />
                 <button type="submit" disabled={Boolean(pending) || emailResendCooldown > 0}

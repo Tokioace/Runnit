@@ -3,6 +3,7 @@ import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ChartNoAxesCombined, ChevronRight, Crown, Flag, History, Play, RotateCcw } from 'lucide-react';
 import { useRunnerHistory } from '../hooks/useRunnerHistory';
+import { duelComparison } from '../lib/raceTimeDisplay';
 import { accountHistory, type HistoryRun } from '../lib/accountHistory';
 import { closeHistorySelection, selectedRun } from '../lib/historySelection';
 import { isSprintDistance, RECORDED_DISTANCES, SPRINT_DISTANCES } from '../lib/sprintDistance';
@@ -32,24 +33,26 @@ function next(run:HistoryRun){
 // trace, simulated opponent, inferred peak speed or new result submission.
 function HistoricalFinish({run,gap}:{run:HistoryRun;gap:number}){
   const {opponentMs,ms,distance,outcome}=run;
-  const finishTime=(value:number)=>comparisonTime(value,gap);
-  const difference=opponentMs===null?0:Math.abs(ms-opponentMs);
+  // A complete pair keeps the live finish precision on reopening and export,
+  // independent of which other runs happen to be in the loaded list.
+  const pair=opponentMs===null?null:duelComparison(ms,opponentMs);
+  const time=pair?.mine??comparisonTime(ms,gap);
   const winner=outcome==='won';
   const heading=winner?'Sieg':outcome==='lost'?'Niederlage':outcome==='tie'?'Gleichstand':'Deine Zeit';
-  const focus=difference?boardMargin(difference)+(winner?' voraus':' zurück'):'';
+  const focus=pair?.gap?pair.gap+(winner?' voraus':' zurück'):'';
   return <section className="st-result">
     <FinishHero mode={mode(run)} distance={distance} label={archived(run)?'Archiv':'Gespeichert'}
-      heading={heading} time={finishTime(ms)} compared={opponentMs!==null} win={winner} focus={focus}/>
+      heading={heading} time={time} compared={opponentMs!==null} win={winner} focus={focus}/>
     <div className="st-classification">
-      {opponentMs!==null&&<FinishPair ms={ms} opponentMs={opponentMs} finishTime={finishTime}
+      {pair&&opponentMs!==null&&<FinishPair ms={ms} opponentMs={opponentMs} finishTime={value=>value===ms?pair.mine:pair.rival}
         label="Zeitvergleich" opponent="Rivale"/>}
       <FinishMetrics profile={distance===75?'/dna?tab=history':'/dna?distance='+distance}
         steps={run.steps} speed={null} peak={false}/>
     </div>
     <div className="st-duo">
       {archived(run)?<Link className="aero-button" to="/profile">Profil</Link>:
-        run.mode==='duel'?<ResultCard duel event={'1V1  /  '+distance+' M'} art="duel" time={finishTime(ms)}/>:
-        <ResultCard training event={'TRAINING  /  '+distance+' M'} art="finish" time={finishTime(ms)}/>}
+        run.mode==='duel'?<ResultCard duel event={'1V1  /  '+distance+' M'} art="duel" time={time}/>:
+        <ResultCard training event={'TRAINING  /  '+distance+' M'} art="finish" time={time}/>}
       <Link className="aero-cta" to={next(run)}><RotateCcw size={16}/>
         {distance===75?'Sprint wählen':run.mode==='duel'&&legacySprint60(distance)?'Distanz wählen':run.mode==='duel'?'Neues 1v1':'Nochmal'}</Link>
     </div>
@@ -97,7 +100,14 @@ function PersonalRuns({userId,session}:Props){
     const diff=row.opponentMs?Math.abs(row.ms-row.opponentMs):0;
     return diff&&(!listedGap||diff<listedGap)?diff:listedGap;
   };
-  const time=(row:HistoryRun)=>comparisonTime(row.ms,gap(row));
+  const time=(row:HistoryRun)=>{
+    const separation=gap(row);
+    // Keep distinct entries legible, including personal finishes closer
+    // together than the difference to the opponent in either duel.
+    return row.opponentMs!==null && !(separation>0&&separation<10)
+      ? duelComparison(row.ms,row.opponentMs).mine
+      : comparisonTime(row.ms,separation);
+  };
   const quick=useRef<HTMLButtonElement>(null);
   const exit=useRef<HTMLButtonElement>(null);
   const buttons=useRef(new Map<string,HTMLButtonElement>());

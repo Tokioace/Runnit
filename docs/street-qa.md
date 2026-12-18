@@ -1977,3 +1977,13 @@ Lokal bestanden TypeScript, beide regulären Testkonfigurationen, der Street-Bui
 [Creator und Wiederaufnahme](street-studio.md#v466). Die neue Probe schlug beim raschen Wechsel der Oberteile im alten Hook fehl. Nach der Korrektur bestanden alle vier Fälle. Bei einem zweiten Prüflauf mit absichtlich nicht verfügbarer Vorschau fiel der fehlende Wiederholungsversuch für eine neue Auswahl auf. Die Wiederholung ist jetzt pro Auswahl begrenzt.
 
 Lokal bestanden 2.764 Tests aus 425 Dateien, TypeScript, beide regulären Testkonfigurationen, der Street-Build, 75 iOS-Projektprüfungen und zehn API-Tests ohne HTTP. Für Chromium verlangt die reguläre 100-m-Probe beim Wiederöffnen des angehaltenen Ghost-Replays genau einen Abruf des Zoe-Modells und bei erneutem Speichern desselben Looks dasselbe WebGL-Programm. Nach einem echten Wechsel im zweiten Testfenster muss Zak an derselben Zielzeit erscheinen. Der Browsernachweis steht beim Speichern noch aus. Keine gemessene Zeitersparnis auf einem iPhone.
+
+## V467
+
+Im Anmeldeformular steht ein angeforderter Code nach einer Korrektur der Adresse sofort wieder zur Eingabe bereit, sobald die ursprüngliche Empfängeradresse wieder stimmt. Ein Adresswechsel oder das Öffnen des Passwortformulars leert auch sechs bereits eingetragene Ziffern. Empfänger und 60-Sekunden-Sperre bleiben währenddessen im selben Formular erhalten. Die Browserprobe verlangt eine einzige Versandanforderung, ein leeres Eingabefeld nach der Rückkehr und anschließend die erfolgreiche Anmeldung mit dem ursprünglichen Testcode.
+
+Im 1v1-Verlauf wurden bei 8.004 und 8.015 gespeicherten Millisekunden bisher 8,00 und 8,02 Sekunden neben einem Vorsprung von 11 ms angezeigt. Liste, schnellster Lauf, Zielansicht und eigener Kartentext zeigen bei diesem Paar 8,004 s für die eigene Zeit. Die Zielansicht zeigt außerdem 8,015 s für das Gegenüber. Unveränderte Messung und Speicherung. Die Browserprobe umfasst 1 und 11 ms Vorsprung sowie 1,011 s Rückstand.
+
+[Die Duellkarte](street-art-review.md#v467) behält beim Auswählen der noch unbestätigten Distanz das Schloss. Bei 320 und 390 px prüft Chromium, ob der aktive Schalter beim erneuten Prüfen gleich aussieht und sich nach der Freigabe unterscheidet.
+
+Lokal bestanden 2.764 Tests aus 425 Dateien, TypeScript, beide regulären Testkonfigurationen, der Street-Build, 75 iOS-Projektprüfungen und zehn API-Tests im Prozess ohne HTTP. Die neue Browserprobe und das neue Vergleichsbild sind noch offen.

@@ -544,6 +544,7 @@ async function main(){
     page.setDefaultTimeout(15000)
     page.on('pageerror',err=>errors.push(err.name))
     const fixStyles=new Map()
+    const lockedStyles=new Map()
     const capture=async scene=>{
       const list=scene==='map-list'||scene==='map-retry'
       const sizes=[[390,844],[320,568]]
@@ -584,6 +585,17 @@ async function main(){
             fixStyles.set(width,styles)
           }else if(scene==='map-stale')assert.deepEqual(styles,fixStyles.get(width))
           else assert.deepEqual(styles,{refresh:null,plan:fixStyles.get(width).refresh})
+        }
+        if(['legacy-host','legacy-retry','active-host'].includes(scene)){
+          const choice=page.locator('.runnit-host-setup-distances button[aria-pressed=true]')
+          const {lock,fill,enabled}=await choice.evaluate(el=>({
+            lock:!!el.querySelector('svg'),fill:getComputedStyle(el).backgroundImage,enabled:!el.disabled
+          }))
+          assert.ok(enabled && fill!=='none','Missing selected 60 m control at '+width)
+          assert.equal(lock,scene!=='active-host')
+          if(scene==='legacy-host')lockedStyles.set(width,fill)
+          else if(scene==='legacy-retry')assert.equal(fill,lockedStyles.get(width))
+          else assert.notEqual(fill,lockedStyles.get(width),'Unconfirmed 60 m looks ready at '+width)
         }
         if(scene==='active-host'||scene==='active-join'){
           const action=page.getByRole('button',{name:scene==='active-host'?/Challenge erstellen/i:/Beitreten/i})

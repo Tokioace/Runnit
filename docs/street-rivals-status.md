@@ -1,12 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 18. Dezember 2026 · V466 · Profil-Runner, Wiederaufnahme und 1v1-Karte · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 18. Dezember 2026 · V467 · Anmeldecode, 1v1-Verlauf und Distanzwahl · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V466
+## Aktueller Prüfstand V467
 
-[V466](street-qa.md#v466) erhält begonnene Vorschaubilder im Creator und vermeidet einen zusätzlichen Aufbau der 3D-Szene bei unverändertem Profil. V465 und V466 gehen gemeinsam in die GitHub-Prüfung. Nächster Schritt ist der Abgleich der tatsächlichen Browserbilder und der isolierten PostgreSQL-Probe. Die unabhängige Wiederherstellung, die 60-m-Freigabe am bestehenden Server und die signierte iPhone-Abnahme bleiben offen. Private Vorschau weiterhin V454.
+[V467](street-qa.md#v467) hält die Codeeingabe nach einer Adresskorrektur erreichbar. Der 1v1-Verlauf verwendet für vollständige Paare die Präzision des Zieleinlaufs. In der Karte kennzeichnet kühles Glas die noch ausstehende Bestätigung für 60 m. Die Browserprüfung des neuen Standes ist offen.
+
+## Prüfstand V466
+
+[V466](street-qa.md#v466) erhält begonnene Vorschaubilder im Creator und vermeidet einen zusätzlichen Aufbau der 3D-Szene bei unverändertem Profil. Für V465 und V466 bei `31f47684` stimmen das [isolierte SQL-Paket](https://github.com/Tokioace/Runnit/actions/runs/50406716100) und die [iOS-Eingaben 1.1 (1236)](https://github.com/Tokioace/Runnit/actions/runs/50406716055) mit den geprüften Ständen überein. Das iOS-Projekt bezieht sich auf den temporären PR-Merge `3e91062d`. [Chromium](https://github.com/Tokioace/Runnit/actions/runs/50406716043) hat das Öffnen, erneute Prüfen und Freigeben eines öffentlichen Duells am simulierten Server bestanden. Die unabhängige Wiederherstellung, die 60-m-Freigabe am bestehenden Server und die signierte iPhone-Abnahme bleiben offen. Private Vorschau weiterhin V454.
 
 ## Prüfstand V465
 
