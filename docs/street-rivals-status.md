@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 18. Dezember 2026 · V430 · Gemeinsames Profilporträt im 1v1-Ergebnis · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 18. Dezember 2026 · V431 · Getrennte Laufzeiten für die Browserprüfung · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V430
+## Aktueller Prüfstand V431
+
+[Browserprüfung](street-qa.md#v431) nach zwei Abbrüchen des gesamten Auftrags bei 26 Minuten. Die Vergleiche beider Runner bestanden in diesen beiden Läufen. Im zweiten Lauf lag NeonRush nach 5,250 s aus beiden Perspektiven 4,5 m vorn. Die gemeinsame Sichtprüfung zeigte die gewählten Körper, Frisuren, Visiere und Outfits. Die feinen Gesichtsdetails im kleinen 1v1 bleiben auf dem Gerät zu beurteilen.
+
+Der erste Durchgang verlor die Freigabe beim Sprung zum Zieleinlauf. Die Gegenspur verschwand wie vorgesehen. Die Ursache des Abbruchs unter Last ist offen. Alle Änderungen in V431 betreffen die Ablaufprüfung und Dokumentation. Der vorbereitete iOS-Stand 1.1 (1210) aus V430 war kein Upload.
+
+## Prüfstand V430
 
 Im [ersten Browserlauf V429](https://github.com/Tokioace/Runnit/actions/runs/50231933715/job/154923766237) blieb das Stadion über dem Sieg leer, obwohl die eigene Kopfkachel bereits sichtbar war. Der Testlauf mit absichtlich veraltetem Bildspeicher zeigte auch eine Zeitüberschreitung beim Auslesen der sichtbaren Zeit. Die Ursache der Verzögerung ist offen. [V430](street-qa.md#v430) zeichnet bei fehlendem Bild im aktiven 1v1-Ergebnis nur das benötigte Porträt und verwendet es auch für die Kachel.
 
