@@ -1,4 +1,4 @@
-import { TriangleAlert, ArrowLeft, Check, ChevronRight, Flag, Footprints, List, Map as MapIcon, MapPin, Swords, Users } from 'lucide-react';
+import { Radar, RefreshCw, TriangleAlert, ArrowLeft, Check, ChevronRight, Flag, Footprints, List, Map as MapIcon, MapPin, Swords, Users } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { mapHeadingForCamera, type MapCameraScope } from '../../lib/mapHeadingScope';
 import OpenEventCountdown from './OpenEventCountdown';
@@ -83,6 +83,11 @@ function ArcadeRunCard({ street, entry, onJoin, onCancel, selected = false, vari
     </article>
   );
 }
+function DiscoveryBadge({state}:{state:'loading'|'retry'|'empty'}) {
+  const Icon=state==='loading'?Radar:state==='retry'?TriangleAlert:Footprints;
+  return <span aria-hidden="true" className="st-discovery-badge" data-state={state}><Icon size={28}/></span>;
+}
+
 export default function ArcadeMapChrome({
   street=preview, listNotice, canReviewSprint, view, onViewChange, cityName, hasGps, lastPosition, awaitingGps, camera, entries, selectedId, onJoin, onCancel, loading, retryDiscovery, retryHosted, live = false, privatePeer, invited, conflicting,
 }: Props) {
@@ -123,7 +128,7 @@ export default function ArcadeMapChrome({
         <section aria-label="Rennen als Liste" className="runnit-arcade-map-list">
           <div className="runnit-arcade-map-list-heading">
             <h2 className="flex items-center gap-1.5"><Flag aria-hidden="true" /> {conflicting?'DEIN AKTIVES DUELL':privatePeer?'EURE VERABREDUNG':street?'OFFENE DUELLE':'OFFENE HERAUSFORDERUNGEN'}</h2>
-            <small>{live && <span className="runnit-arcade-live-dot" aria-label="Live-Aktualisierung aktiv">LIVE</span>}{discoveryError ? 'Ladefehler' : entries.length + ' angezeigt'}</small>
+            <small>{live && <span className="runnit-arcade-live-dot" aria-label="Live-Aktualisierung aktiv">LIVE</span>}{street && loading && !entries.length ? 'Suche läuft' : discoveryError ? 'Ladefehler' : entries.length + ' angezeigt'}</small>
           </div>
           {street && <div role="status" aria-atomic="true" className="st-list-status">
             {listNotice && <p className="runnit-arcade-race-notice">{listNotice}</p>}
@@ -133,16 +138,25 @@ export default function ArcadeMapChrome({
             {!street && <Link to="/sprint-lab"  className="runnit-arcade-map-lab-link">Renn-Grafik testen · Nur Simulation <ChevronRight aria-hidden="true" /></Link>}
             {discoveryError && (
               <div className={entries.length ? 'st-feed-retry' : 'runnit-arcade-map-empty'}>
-                <p role="status" id="map-feed-error">{discoveryError}{entries.length > 0 && ' Die angezeigten Rennen können veraltet sein.'}</p>
+                {street && !entries.length && <>
+                  <DiscoveryBadge state={loading?'loading':'retry'}/>
+                  <h2>{loading?'Neue Suche':'Suche fehlgeschlagen'}</h2>
+                </>}
+                <p role="status" id="map-feed-error">{street && loading && !entries.length ? 'Offene Duelle werden erneut geprüft.' : discoveryError}{entries.length > 0 && ' Die angezeigten Rennen können veraltet sein.'}</p>
                 <button type="button" className="aero-cta" disabled={loading} onClick={() => { retryHosted?.(); retryDiscovery?.(); }}>
+                  {street && <RefreshCw size={18} aria-hidden="true"/>}
                   {loading ? 'Suche läuft …' : 'Rennen erneut suchen'}
                 </button>
               </div>
             )}
-            {!discoveryError && loading && entries.length === 0 && <p className="runnit-arcade-map-list-hint" role="status">Rennen werden geladen …</p>}
+            {!discoveryError && loading && entries.length === 0 && (street ?
+              <div className="runnit-arcade-map-empty" role="status">
+                <DiscoveryBadge state="loading"/>
+                <h2>Rennen werden geladen …</h2>
+              </div> : <p className="runnit-arcade-map-list-hint" role="status">Rennen werden geladen …</p>)}
             {!discoveryError && !loading && entries.length === 0 && (
               <div className="runnit-arcade-map-empty">
-                <Footprints aria-hidden="true" />
+                {street ? <DiscoveryBadge state="empty"/> : <Footprints aria-hidden="true" />}
                 <h2>{invited?'DUELL AUSSTEHEND':street && !hasGps?'STANDORT FEHLT':'NOCH KEINE RENNEN'}</h2>
                 {street ? <>
                   <p>{invited?'Auf der Karte GPS aktivieren. Der Startpunkt erscheint im Umkreis von 5 km, sobald die Einladung aktiv ist.':hasGps?'Wähle auf der Karte einen Startpunkt im Umkreis von 500 m.':'Öffne die Karte und aktiviere GPS für dein eigenes Duell.'}</p>

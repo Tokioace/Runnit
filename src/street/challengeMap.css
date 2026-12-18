@@ -113,11 +113,32 @@
 .dark [data-street-map] .runnit-arcade-map-empty::after {content:"";flex:4 0 clamp(98px,33cqw,180px)}
 .dark [data-street-map] .runnit-arcade-map-empty h2 {font:italic 900 clamp(1.34rem,7cqw,2rem)/1.08 var(--aero-font);color:white}
 .dark [data-street-map] .runnit-arcade-map-empty p {max-width:34ch;text-wrap:balance;font-size:1rem}
-.dark [data-street-map] .runnit-arcade-map-empty > svg {color:var(--aero-lime);width:32px;height:32px}
+/* Keep the same skyline when a search resolves, fails or retries.
+   The indicator carries no distance, location or simulated race pins. */
+.dark [data-street-map] .st-discovery-badge {
+  position:relative;display:grid;place-items:center;flex:none;
+  width:clamp(50px,10cqh,68px);aspect-ratio:1;border-radius:50%;
+  color:var(--aero-lime);border:1px solid #c1fbff;
+  background:radial-gradient(ellipse 75% 38% at 50% 7%,#e0ffff9e,transparent),
+    linear-gradient(#137ec3,#042658 54%,#074381);
+  box-shadow:var(--aero-rim),0 0 16px #2fbfff88;
+}
+.dark [data-street-map] .st-discovery-badge::before {
+  content:"";position:absolute;inset:3px;border-radius:50%;
+  border:2px solid transparent;border-top-color:currentColor;border-bottom-color:currentColor;
+  transform:rotate(-32deg);
+}
+.dark [data-street-map] .st-discovery-badge[data-state=retry] {color:#ffdc81}
+.dark [data-street-map] .st-discovery-badge[data-state=loading] {color:var(--aero-cyan)}
+@keyframes st-discover {to {transform:rotate(328deg)}}
+@media (prefers-reduced-motion:no-preference) {
+  .dark [data-street-map] .st-discovery-badge[data-state=loading]::before {animation:st-discover 1.4s linear infinite}
+}
+.dark [data-street-map] .runnit-arcade-map-empty:has(.st-discovery-badge) h2 {text-wrap:balance;text-transform:uppercase}
 .dark [data-street-map] .runnit-arcade-map-empty .aero-cta {width:min(100%,21rem);margin-top:5px}
 @container (max-height:430px) {
   .dark [data-street-map] .runnit-arcade-map-empty {gap:5px}
-  .dark [data-street-map] .runnit-arcade-map-empty > svg {display:none}
+  .dark [data-street-map] .st-discovery-badge {display:none}
 }
 @container (min-aspect-ratio:6/5) {
   .dark [data-street-map] .runnit-arcade-map-empty {

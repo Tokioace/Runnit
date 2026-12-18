@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 18. Dezember 2026 · V439 · Gemeinsame Rennansicht und Kontozugriffe · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 18. Dezember 2026 · V440 · Duellsuche und Creator · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V439
+## Aktueller Prüfstand V440
+
+V439 bestand alle sechs GitHub-Prüfungen. Der [Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/50273215417) zeigt im Vollbild zwei Runner auf einer durchgehenden Bahn. Die Zeiten der synthetischen Läufe variieren zwischen Durchgängen. Die isolierte SQL-Prüfung bestand einschließlich der Rechtevergleiche. [iOS 1.1 (1219)](https://github.com/Tokioace/Runnit/actions/runs/50273215582) wurde vorbereitet, ohne Upload.
+
+[V440](street-qa.md#v440) trennt offene, leere und fehlgeschlagene Abfragen in der Duellsuche und macht den Status des lokalen Looks deutlicher. Die [Bildprüfung](street-art-review.md#v440--bildprüfung-für-die-externe-beta) unterscheidet historische Gruppen und aktuelle Sichtungen. Für 60 m und das gemeinsame Replay auf RUNNIT-BETA fehlen weiterhin der kontrollierte Serverwechsel und die Geräteabnahme.
+
+## Prüfstand V439
 
 Alle sechs GitHub-Prüfungen von V438 bestanden. Die [synthetischen Vergleiche](https://github.com/Tokioace/Runnit/actions/runs/50266858314/job/155038967616) zeigten bei 5,250 s auf beiden Konten 5,4 m Abstand. Im kompakten Vergleich wurde eine lange Browseraufgabe von 3.480 ms beobachtet. Das erklärt den früheren sporadischen Verlust der Freigabe noch nicht. Die Fristen unverändert lassen. Das isolierte Wiederherstellungspaket stimmte mit den geprüften Quellen überein. Die iOS-Vorbereitung 1.1 (1218) enthielt keinen Upload.
 

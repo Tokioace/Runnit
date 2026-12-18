@@ -995,6 +995,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
   const hostedCreationRevisionRef = useRef(0);
   const requestHostedDiscoveryRef = useRef<(() => void) | null>(null);
   const requestRegionalDiscoveryRef = useRef<(() => void) | null>(null);
+  const [loadingHosted, setLoadingHosted] = useState(true);
   const [hostedDuelsLoadError, setHostedDuelsLoadError] = useState(false);
   // Empty initial arrays are not confirmation that a demo detour is safe.
   // Reuse the two account-scoped reads already required by the map.
@@ -1806,6 +1807,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
       const hostedRevision = hostedCreationRevisionRef.current;
       const hostedReadCurrent = () => active && finishAccountRef.current === authUser.id &&
         hostedCreationRevisionRef.current === hostedRevision;
+      setLoadingHosted(true);
       await listHostedOpenDuels(supabase, authUser.id, hostedDiscoveryController.signal)
         .then(runs => {
           if (!hostedReadCurrent()) return;
@@ -1837,6 +1839,9 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
         .catch(() => {
           if (!hostedReadCurrent()) return;
           setHostedDuelsLoadError(true);
+        })
+        .finally(() => {
+          if (active && finishAccountRef.current === authUser.id) setLoadingHosted(false);
         });
     });
     requestHostedDiscoveryRef.current = hostedDiscoveryQueue.request;
@@ -3018,7 +3023,10 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
         selectedId={selectedRunId}
         onJoin={joinArcadeRun}
         onCancel={cancelArcadeRun}
-        loading={loadingDuels}
+        // Both searches contribute to the first list. Keep a confirmed list
+        // steady on background reads, but lock a failed host read during retry.
+        loading={loadingDuels || Boolean(authUser && loadingHosted &&
+          (previewHostChecked !== authUser.id || hostedDuelsLoadError))}
         retryHosted={hostedDuelsLoadError ? () => requestHostedDiscoveryRef.current?.() : undefined}
         retryDiscovery={discoveryFailed && authUser && discoveryCoords && !discoveryCoords.lifetime?.aborted
           ? () => {

@@ -2,7 +2,7 @@ import { randomIndex } from '../../lib/randomIndex';
 import {collection} from './studio/collection';
 import { cityMode } from '../city/mode';
 import { type CSSProperties, type MouseEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowLeft, Columns2, Sparkles, Cloud, GraduationCap, X, Check, ChevronLeft, ChevronRight, Glasses, Palette, PersonStanding, Scissors,
+import { ArrowLeft, Columns2, Sparkles, Cloud, GraduationCap, X, Check, ChevronLeft, ChevronRight, Glasses, Palette, PersonStanding, Scissors, TriangleAlert,
   Rotate3D, Shirt, Shuffle, Smile, Undo2, Hand, ZoomIn, ZoomOut, type LucideIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { choices, profileLook, teamLook, hasVisor, parseLook, saveLook, switchModel, type Identity, type Look } from './settings';
@@ -115,7 +115,7 @@ function Editor({ userId, service, initial }: Props & {initial:Look}) {
   // without replacing the athlete with a different garment's modular rig.
   const [field, select] = useState<keyof Look>(() => teamModel(look)===undefined?'top':'accent');
   const [history,remember] = useState<Look[]>([]);
-  const [message, notify] = useState('');
+  const [notice, notify] = useState<{kind:'preview'|'saved'|'error';text:string}>();
   const [backupNotice,report]=useState('');
   const [syncing,lock]=useState(false);
   const pending=useRef<AbortController>();
@@ -136,7 +136,7 @@ function Editor({ userId, service, initial }: Props & {initial:Look}) {
         if(!answer){report('Noch kein Look im '+service.target+'.');return}
         update(parseLook(answer));
         backup.current.close();
-        notify('Vorschau aus dem Konto geladen. Mit „Look speichern“ übernehmen.');
+        notify({kind:'preview',text:'Vorschau aus dem Konto geladen. Mit „Look speichern“ übernehmen.'});
       }else report(action==='save'?'Privat im '+service.target+' gesichert.':'Sicherung entfernt.');
     }catch{
       if(!request.signal.aborted)report('Aktion nicht bestätigt. Dein lokaler Look bleibt erhalten.');
@@ -190,7 +190,7 @@ function Editor({ userId, service, initial }: Props & {initial:Look}) {
     if(apply&&fitting&&!comparing){
       update(fitting.look);
       zoom(false);
-      notify('Anprobiert · Mit „Look speichern“ übernehmen');
+      notify({kind:'preview',text:'Anprobiert · Mit „Look speichern“ übernehmen'});
     }
     tryOn(null);
     compare(false);
@@ -216,14 +216,14 @@ function Editor({ userId, service, initial }: Props & {initial:Look}) {
     pose(false);
     remember(old=>[...old.slice(-19), look]);
     set(next);
-    notify('');
+    notify(undefined);
   }
   function undo() {
     if(!history.length)return;
     pose(false);
     set(history[history.length-1]);
     remember(history.slice(0,-1));
-    notify('');
+    notify(undefined);
   }
   function pick(index:number){
     const value=(index+options.length)%options.length;
@@ -236,6 +236,11 @@ function Editor({ userId, service, initial }: Props & {initial:Look}) {
     tryOn({index:-1,look:next,newRunner});
     compare(false);
   }
+  const status=fitting?'preview':notice?.kind;
+  const statusText=fitting
+    ? comparing?'Dein bisheriger Look · Erneut tippen zum Wechseln':fitting.newRunner?'Zufall · Ändert auch Gesicht, Haare und Körper':'Nur Kleidung und Accessoires · Identität bleibt'
+    : notice?.text ?? (inspectFace&&!showOptics?'Die Brille bleibt im gespeicherten Look.':cityMode?'Demo · Look bleibt bis zum Neuladen':'Speichert lokal · Rennwerte unverändert');
+  const NoticeIcon=status==='error'?TriangleAlert:status==='saved'?Check:status==='preview'?Shirt:undefined;
   return <main className="aero-page run-kit run-atelier">
     <div className="aero-wrap">
       <section className="kit-studio" onKeyDown={event=>{
@@ -338,12 +343,12 @@ function Editor({ userId, service, initial }: Props & {initial:Look}) {
           zoom(false);
           studio.current?.center(coach?'welcome':'body');
           const title=id==='team'?'Team-Look':typeof id==='number'?'Look '+id:id;
-          notify(title+' anprobiert · Mit „Look speichern“ übernehmen');
+          notify({kind:'preview',text:title+' anprobiert · Mit „Look speichern“ übernehmen'});
         }}/>
         <button className="aero-cta" disabled={teamLoading} aria-busy={teamLoading} onClick={() => {
-          if(!saveLook(userId,look)){notify('Speichern nicht möglich. Prüfe deinen Browserspeicher.');return;}
+          if(!saveLook(userId,look)){notify({kind:'error',text:'Nicht gespeichert. Prüfe den Gerätespeicher.'});return;}
           studio.current?.remember();
-          notify(cityMode?'Für diese Demo übernommen.':'Auf diesem Gerät gespeichert.');
+          notify({kind:'saved',text:cityMode?'Für diese Demo übernommen.':'Auf diesem Gerät gespeichert.'});
         }}>
           Look speichern <Check strokeWidth={3} size={22}/>
         </button>
@@ -351,7 +356,10 @@ function Editor({ userId, service, initial }: Props & {initial:Look}) {
           report('');backup.current?.showModal();cover(true);
         }}><Cloud size={21}/></button>:<Link className="kit-glass" to="/coach" aria-label="Training mit Zak und Zoe"><GraduationCap/></Link>}</>}
       </div>
-      <p role="status">{fitting?(comparing?'Dein bisheriger Look · Erneut tippen zum Wechseln':fitting.newRunner?'Zufall · Ändert auch Gesicht, Haare und Körper':'Nur Kleidung und Accessoires · Identität bleibt'):message || (inspectFace&&!showOptics?'Die Brille bleibt im gespeicherten Look.':cityMode?'Demo · Look bleibt bis zum Neuladen':'Auf diesem Gerät · Keine Änderung der Rennwerte')}</p>
+      <p role="status" data-notice={status}>
+        {NoticeIcon&&<NoticeIcon size={16} aria-hidden/>}
+        <span>{statusText}</span>
+      </p>
       {userId&&service&&!cityMode&&<dialog ref={backup} onCancel={()=>pending.current?.abort()}
         onClose={()=>{if(!backup.current?.open){pending.current?.abort();cover(false)}}} className="run-backup aero-glass" aria-label="Outfit sichern">
         <button className="kit-glass" aria-label="Sicherung schließen" onClick={()=>{pending.current?.abort();backup.current?.close()}}><X/></button>

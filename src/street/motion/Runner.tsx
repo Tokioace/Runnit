@@ -67,6 +67,19 @@ export default function Runner({ userId, preparePortrait, imageOnly, renderMissi
       ? {viewport:'0 0 464 1000',width:464,height:1000,src:source+'-body.webp'}
       : {viewport:camera==='head'?'40 6 280 280':'0 0 360 360',width:360,height:360,src:source+'-portrait.webp'};
   },[frame,camera,userId,look,kit,attempt,rejected]);
+  // The SVG image may already have failed by the time a new pageshow
+  // subscription observes the same URL. Verify only private data URLs, never
+  // refetch a preset or start WebGL in a read-only race view.
+  useEffect(()=>{
+    const fail=cached?.onError;
+    if(!fail||!cached||typeof Image==='undefined')return;
+    const probe=new Image();
+    if(typeof probe.decode!=='function')return;
+    let active=true;
+    probe.src=cached.src;
+    void probe.decode().catch(()=>{if(active)fail();});
+    return ()=>{active=false;};
+  },[cached]);
   const [rendered,setRendered]=useState<{kit:Look,owner?:string,src:string,cut:Frame,crop:boolean}>();
   useEffect(()=>{
     // Do not compile a shader and synchronously read three images while

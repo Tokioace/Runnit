@@ -13,7 +13,7 @@ const backend='https://runnit-preview.invalid'
 
 // The pinned reference harness can pass its archived district factory, which
 // resolves the vector-tile libraries from the isolated lockfile installation.
-export async function captureMapStates(page,origin,capture,factory,legacy=false) {
+export async function captureMapStates(page,origin,capture,factory,legacy=false,delays) {
   const createDistrict=factory??(await import('./street-qa-district.mjs')).createDistrict
   const district=createDistrict(origin,center,{overview:!factory})
   const context=page.context()
@@ -82,6 +82,12 @@ export async function captureMapStates(page,origin,capture,factory,legacy=false)
     if(url.origin===backend && !['/rest/v1/rpc/get_duels_nearby','/rest/v1/rpc/get_top_ghost_runs',
       '/rest/v1/rpc/duel_server_clock'].includes(url.pathname))mutations.push(req.method())
   }
+  const pending=async()=>{
+    await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))))
+    assert.equal(await page.locator('.st-discovery-badge[data-state=loading]').count(),1)
+    assert.equal(await page.getByText('NOCH KEINE RENNEN').count(),0)
+    assert.equal(await page.getByText('0 angezeigt').count(),0)
+  }
   page.on('request',guard)
   try {
     if(legacy){
@@ -148,12 +154,27 @@ export async function captureMapStates(page,origin,capture,factory,legacy=false)
     if(!factory){
       // Enter the list cold. Both account reads and live GPS must work before
       // any renderer, worker, map style or tile is requested.
-      await Promise.all([
-        page.waitForResponse(r=>r.url()===feed && r.ok()),
-        page.waitForResponse(r=>own(new URL(r.url())) && r.ok()),
-        page.goto(origin+'/map?view=list',{waitUntil:'domcontentloaded'})
-      ])
-      await status('NOCH KEINE RENNEN')
+      // Either read may finish first. Hold only the intercepted response.
+      // Let the faster response settle before checking the loading indicator.
+      for(const [slower,faster] of [[feed,own],[own,feed]]){
+        const gate=Promise.withResolvers()
+        const key=slower===feed?'feed':'host'
+        delays[key]=gate.promise
+        try{
+          const [,response]=await Promise.all([
+            page.waitForRequest(req=>slower===feed?req.url()===feed:own(new URL(req.url()))),
+            page.waitForResponse(res=>faster===feed?res.url()===feed:own(new URL(res.url()))),
+            page.goto(origin+'/map?view=list',{waitUntil:'domcontentloaded'})
+          ])
+          assert.ok(response.ok())
+          await response.finished()
+          await pending()
+        }finally{
+          gate.resolve()
+          delete delays[key]
+        }
+        await status('NOCH KEINE RENNEN')
+      }
       assert.equal(await button('LISTE').getAttribute('aria-pressed'),'true')
       const watches=await page.evaluate(()=>window.qaMapWatches())
       assert.equal(watches.length,1)
@@ -300,15 +321,22 @@ export async function captureMapStates(page,origin,capture,factory,legacy=false)
       assert.equal(await page.getByText('NOCH KEINE RENNEN').count(),0)
       await mapLayers(false)
       await capture('map-retry')
-      await page.unroute(own,unavailable)
-      const rechecked=page.waitForResponse(response=>own(new URL(response.url())) && response.ok())
-      await button('Rennen erneut suchen').click()
-      await rechecked
-      await status('Rennen in deiner Nähe konnten nicht geladen werden.')
       await page.unroute(feed,unavailable)
       const retried=page.waitForResponse(response=>response.url()===feed && response.ok())
       await button('Rennen erneut suchen').click()
       await retried
+      await status('Deine eigenen offenen Rennen konnten nicht aktualisiert werden.')
+      await page.unroute(own,unavailable)
+      const retry=Promise.withResolvers()
+      delays.host=retry.promise
+      try{
+        await Promise.all([page.waitForRequest(req=>own(new URL(req.url()))),button('Rennen erneut suchen').click()])
+        await pending()
+        assert.ok(await button('Suche läuft …').isDisabled())
+      }finally{
+        retry.resolve()
+        delete delays.host
+      }
       await status('NOCH KEINE RENNEN')
       assert.equal(await page.locator('.st-feed-warning').count(),0)
       await button('Zur Karte').click()
@@ -343,7 +371,7 @@ async function main(){
   try {
     const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block',
       timezoneId:'UTC',isMobile:true,hasTouch:true,deviceScaleFactor:1,reducedMotion:'reduce'})
-    const errors=[]
+    const errors=[],delays={}
     let nearby=0,lookups=0
     await context.routeWebSocket('**/*',socket=>socket.close())
     await context.addInitScript(account=>{
@@ -360,7 +388,10 @@ async function main(){
         if(req.method()==='GET'){
           if(path==='/auth/v1/user')return route.fulfill({json:session.user})
           if(path==='/rest/v1/users')return route.fulfill({json:[{id,username:'AeroPilot'}]})
-          if(path==='/rest/v1/duels')return route.fulfill({json:[]})
+          if(path==='/rest/v1/duels'){
+            if(delays.host&&url.searchParams.get('status')==='eq.open'&&url.searchParams.has('host_user_id'))await delays.host
+            return route.fulfill({json:[]})
+          }
         }
         if(req.method()==='POST'){
           if(legacy && path==='/rest/v1/rpc/runnit_sprint_capability'){
@@ -372,6 +403,7 @@ async function main(){
           }
           if(path==='/rest/v1/rpc/get_duels_nearby'){
             nearby++
+            if(delays.feed)await delays.feed
             // Even a stale foreign offer must not expose a 60 m join action.
             if(legacy)return route.fulfill({json:[{id:'30000000-0000-4000-8000-000000000001',
               host_user_id:'10000000-0000-4000-8000-000000000002',status:'open',target_distance_m:60,
@@ -441,6 +473,9 @@ async function main(){
           assert.equal(await page.locator('.runnit-community-map-legend').count(),0)
         }
         if(list){
+          const badge=page.locator('.st-discovery-badge')
+          assert.equal(await badge.getAttribute('data-state'),scene==='map-list'?'empty':'retry')
+          assert.equal(await badge.getAttribute('aria-hidden'),'true')
           const action=page.locator('.runnit-arcade-map-empty button')
           await action.scrollIntoViewIfNeeded()
           assert.ok(await action.evaluate(el=>{
@@ -455,7 +490,7 @@ async function main(){
       console.log(scene,'ok')
     }
     try {
-      await captureMapStates(page,origin,capture,undefined,legacy)
+      await captureMapStates(page,origin,capture,undefined,legacy,delays)
       assert.equal(capabilities,legacy?2:0)
       assert.equal(lookups,0,'Map entry must not query IP geolocation, reverse geocoding or city rankings')
       assert.ok(nearby>0,'Missing intercepted duel discovery')

@@ -198,10 +198,17 @@
 .run-atelier .run-backup a {color:var(--aero-cyan)}
 .run-atelier .kit-actions {margin-inline:var(--edge,10px)}
 .run-atelier .kit-actions button.aero-cta {min-width:0;padding-inline:5px}
-.run-atelier .kit-actions+p {text-align:center;line-height:1.18;margin-top:5px}
-@media(max-width:345px){
-  .run-atelier .kit-actions+p {font-size:.73rem}
+/* Reserve two lines so a change from fitting to a save result never moves
+   the controls. The backup dialog has a separate status region. */
+.run-atelier .kit-actions+p[role=status] {
+  display:flex;align-items:center;justify-content:center;gap:5px;min-height:2.3em;
+  margin-top:4px;text-align:center;text-wrap:balance;
+  font:600 max(13px,.8125rem)/1.15 var(--aero-font);color:#e3f6ff;
 }
+.run-atelier .kit-actions+p svg {flex:none;color:var(--aero-cyan)}
+.run-atelier .kit-actions+p[data-notice=saved] svg {color:var(--aero-lime)}
+.run-atelier .kit-actions+p[data-notice=error] {color:#fff0cc}
+.run-atelier .kit-actions+p[data-notice=error] svg {color:#ffcc65}
 .run-atelier :is(a,button,summary):focus-visible{outline:2px solid white;outline-offset:2px}
 @media (max-height:745px) {
   .run-atelier .kit-tabs:has(button) {position:static;inset:auto}
@@ -470,7 +477,12 @@
 /* Six 44px colours fit between zoom and rotation at 320 × 568.
    Keep both rails scrollable when the available height shrinks. */
 @media (max-height:590px) and (orientation:portrait) {
-  .run-atelier .kit-studio {--studio-footer:4.25rem}
+  /* The live notice uses the usual 8px gap above the dock. Keep its safe area. */
+  .aero-page.run-atelier {padding-bottom:var(--dock-height)}
+  .run-atelier .kit-studio {--studio-footer:4.375rem}
+  .run-atelier .kit-gallery {gap:3px}
+  .run-atelier .kit-actions {margin-top:4px}
+  .run-atelier .kit-actions+p[role=status] {margin-top:2px;line-height:14px;min-height:28px}
   .run-atelier .kit-gallery .kit-samples:has(.kit-colour) {gap:1px}
   .run-atelier .kit-options button {flex-grow:1}
 }
@@ -579,7 +591,7 @@
   }
   .run-atelier .kit-actions button.aero-cta {font-size:clamp(14px,2vw,17px);min-height:44px;line-height:1.05}
   .run-atelier .kit-actions button.aero-cta svg {display:none}
-  .run-atelier .kit-actions+p {bottom:0;min-height:28px;display:grid;align-content:center;font-size:12px}
+  .run-atelier .kit-actions+p[role=status] {bottom:0;margin:0;line-height:14px;min-height:28px}
 }
 @container studio (max-height:250px) {
   .run-atelier .kit-studio header h1 {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}

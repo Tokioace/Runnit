@@ -1751,3 +1751,17 @@ Im Vollbild von Ghost und 1v1 liegt hinter den beiden Profilen ein durchgehender
 - Offline und bei Seitenwechsel private Kontakte und Bestätigungen verwerfen. Nach der Rückkehr nur lesen. Keine automatisch wiederholten Kontaktänderungen.
 - Bei Rückkehr zur 60-m-Rangliste die Prüfung erst nach pageshow und mit sichtbarem Dokument fortsetzen. Eine ausstehende Bestätigung hält den Zugriff weiter geschlossen.
 - Beim Vergleich des Datenbankbestands auch Sichtdefinitionen, Sichtoptionen, Rechte für Sichten und Spalten sowie globale und schemabezogene Standardrechte erfassen. Elf zusätzliche Gegenproben auf der isolierten Testkopie. Keine Änderungen an RUNNIT-BETA.
+
+## V440
+
+### Duellsuche und Creator
+
+[Die Duellsuche](review/v440-search.webp) unterscheidet beim Wechsel zur Liste laufende Abfragen, leere Trefferlisten und Verbindungsfehler. Links ist jeweils der bisherige Zustand zu sehen. Bei aktivierter Bewegungsreduktion bleibt der Ring stehen. Die eigene Liste und die Umgebung können in unterschiedlicher Reihenfolge eintreffen. Der reguläre Browserlauf mit synthetischem GPS verzögerte beide Antworten einzeln, unterbrach die Abfragen und prüfte den gesperrten Knopf beim erneuten Laden der eigenen Rennen. Kein Schreibzugriff und keine externe Standortsuche im Test. Bereits angezeigte Rennen bleiben bei Fehlern als möglicherweise veraltet gekennzeichnet.
+
+[Der Creator](review/v440-creator.webp) reserviert zwei Zeilen für Vorschau, Speicherfehler und Erfolg. Oben ist der simulierte Fehler zu sehen, unten der anschließende Erfolg. Die lokale Komponentenprobe in Chromium ergab nach Korrektur bei 320 × 504, 320 × 568, 320 × 591, 375 × 667, 390 × 844, 440 × 956, 568 × 320 und 667 × 375 keinen zusätzlichen vertikalen Seitenscroll. Die Farbauswahl scrollt bei Platzmangel separat. Die Kontosicherung bleibt eine eigene Aktion.
+
+### Beschädigte Profilvorschau
+
+Beim Wechsel zurück zum ersten Testkonto blieb nach 15 Sekunden eine absichtlich abgeschnittene WebP-Adresse mit 27 Zeichen in der SVG-Ansicht stehen. Der erwartete Ganzkörperausschnitt hatte im selben Durchlauf 25.463 Zeichen. Die lokale Diagnose beobachtete die Adresse direkt. Sie belegt keine bestimmte Reihenfolge der Browserereignisse. Der Renderer prüft für eine passende private Vorschau zusätzlich die Dekodierung. Ein Fehler gilt nur für den aktuellen Leseversuch. Der Wiederaufbau aus den eigenen Einstellungen bleibt schreibfrei. Die Browserprobe unterdrückt gezielt die Weitergabe des SVG-Fehlers für dieses Testbild und verlangt nach dem Kontowechsel weiterhin die vollständige ursprüngliche Adresse. Auf iPhones bleiben Dekodierung, Speicher und Laufzeit zu messen.
+
+Der reguläre lokale Chromium-Lauf von `qa-account-studio.mjs` mit Testkonten bestand nach der Korrektur einschließlich Wiederherstellung, simuliertem Speicherfehler, anschließendem Speichern, privater Sicherung und Kontotrennung. Die Adresse des wiederhergestellten Ausschnitts war identisch. Die beiden vollständigen Profil-Screenshots sind nicht bytegleich. Die Prüfung der Duellsuche lief vor der letzten Änderung am Bilddecoder. Für V440 bestanden 2.717 Tests in 421 Dateien, beide Typprüfungen und Builds, 71 iOS-Projektprüfungen und zehn paketierte API-Tests im selben Prozess. GitHub-Prüfungen und Geräteabnahme separat verfolgen.

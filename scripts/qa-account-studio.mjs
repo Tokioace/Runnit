@@ -310,6 +310,27 @@ try {
     await backup.waitFor()
   }
   const deviceLook=(account=owner)=>page.evaluate(id=>JSON.parse(localStorage.getItem('runnit:street:v1:'+JSON.stringify([id,'runner']))),account.user.id)
+  async function checkSaveNotice(kind,expected){
+    const note=page.locator('.kit-actions + [role=status][data-notice='+kind+']')
+    assert.match(await note.innerText(),expected)
+    const positions=[]
+    for(const [width,height] of [[320,504],[320,568],[568,320],[390,844]]){
+      await page.setViewportSize({width,height})
+      await page.evaluate(settleStudioImages)
+      const layout=await note.evaluate(el=>{
+        const box=el.getBoundingClientRect(),save=el.previousElementSibling.getBoundingClientRect()
+        const dock=document.querySelector('.aero-base').getBoundingClientRect()
+        const text=el.querySelector('span').getBoundingClientRect()
+        return {save:save.top,dock:dock.top,bottom:box.bottom,
+          clear:parseFloat(getComputedStyle(el).fontSize)>=13&&!!el.querySelector('svg[aria-hidden]')&&
+            save.bottom<=box.top&&box.bottom<=dock.top&&text.left>=0&&text.right<=innerWidth&&
+            text.top>=box.top&&text.bottom<=box.bottom&&text.height<=2*parseFloat(getComputedStyle(el).lineHeight)+1}
+      })
+      assert.ok(layout.clear,kind+' notice at '+width+'×'+height+' '+JSON.stringify(layout))
+      positions.push(layout)
+    }
+    return positions
+  }
   async function verifyModel(kit){
     const name=kit.model?'Zoe':'Zak'
     await page.locator('.kit-preview canvas.kit-canvas[data-team="'+name+'"]').waitFor({state:'visible'})
@@ -441,6 +462,16 @@ try {
     assert.equal(await deviceLook(other),null)
     const otherArt='runnit:street:v1:'+JSON.stringify([other.user.id,'runnerArt'])
     assert.equal(await page.evaluate(key=>localStorage.getItem(key),otherArt),null)
+    // Simulate an SVG error lost before React can handle it. Decoding the
+    // current private data URL must still restore the exact original body.
+    await page.addInitScript(src=>{
+      const skip=event=>{
+        if(event.target instanceof SVGImageElement&&event.target.getAttribute('href')===src){
+          event.stopImmediatePropagation()
+        }
+      }
+      window.addEventListener('error',skip,true)
+    },broken)
     await switchSession(owner)
     await page.waitForFunction(src=>{
       const body=document.querySelector('.st-plinth svg[data-view=body] image')
@@ -620,7 +651,25 @@ try {
   await backup.waitFor({state:'hidden'})
   await pressed('Frau')
   assert.equal((await deviceLook()).model,0,'Preview must not overwrite the saved device look')
+  const previewPositions=await checkSaveNotice('preview',/Vorschau aus dem Konto/)
+  const restoreStorage=await page.evaluateHandle(key=>{
+    const set=Storage.prototype.setItem
+    Storage.prototype.setItem=function(name,value){
+      if(this===localStorage&&name===key)throw new DOMException('Full','QuotaExceededError')
+      return set.call(this,name,value)
+    }
+    return ()=>{Storage.prototype.setItem=set}
+  },runnerKey)
+  try{
+    await button('Look speichern').click()
+    assert.deepEqual(await checkSaveNotice('error',/Nicht gespeichert/),previewPositions)
+    assert.equal((await deviceLook()).model,0,'Failed save replaced the stored runner')
+  }finally{
+    await restoreStorage.evaluate(restore=>restore())
+    await restoreStorage.dispose()
+  }
   await button('Look speichern').click()
+  assert.deepEqual(await checkSaveNotice('saved',/Auf diesem Gerät gespeichert/),previewPositions)
   assert.deepEqual(await deviceLook(),look)
   await openBackup()
   page.once('dialog',dialog=>dialog.dismiss())

@@ -6,6 +6,39 @@ Vergleichsbasis bfdc8ee5, Webexperiment Street Rivals, 13.12.2026. Abgleich der 
 
 A Home mit Läufer in Untersicht, Glas über nassem Asphalt und Startblock. B Sprint-Trio mit Kartenwahl, Rückenansicht am Start, Fluchtpunkt im Livebild. C Zielbogen, Ergebnisvergleich und Replay. D Street-Routes-Trio mit Panorama, Karteneditor und Streckenübersicht. E Identität, Radar und Ganzkörper. F öffentliches Profil mit Porträt und Form. G Crew-Chat am Wasser. H Startmotiv im Hochformat, zweimal geliefert. I breites Startmotiv. J neun Storyboard-Einstellungen über 16 Sekunden. K Tutorial-Trio inklusive Creator. L Charakterbogen. Die Bezeichnungen der Figuren aus L sind durch Zak und Zoe ersetzt. L bestimmt die Figuren, H–K die Regie. E liefert die Komposition, die Tageslichtpalette kommt aus A–D.
 
+## V440 · Bildprüfung für die externe Beta
+
+**Sichtung.** Die lokale Übersicht V438 zeigt 60 Browserbilder in zehn Reihen. Die Reihen folgen `groups` in [qa-street-sheets.mjs](../scripts/qa-street-sheets.mjs), jeweils von links nach rechts. Das Skript erzeugt die Reihen für 320 und 390 px. Gesichtet wurde der Kontaktabzug, keine Einzelabnahme beider Breiten. Die Nummern unten beziehen sich auf **RUNNIT-Ansichten-V386.jpg** und die 120 gleich nummerierten Einzelbilder im ZIP. Nur die angegebenen Reihen wurden in der neueren Übersicht wiedergefunden. **RUNNIT-Frames-271.jpg** ist ein eigener, älterer Satz aus 156 Bildern. Die Zahlen lassen sich weder addieren noch versionsübergreifend als Szenen-ID verwenden.
+
+| V386 | Reihe V438 | Gruppe und Referenz | Nächste Prüfung |
+|---|---|---|---|
+| 001–006 | 01 | Home, Solo, Ghost, 1v1, Duell, Countdown · A/B | Distanzwechsel ohne Sprung, Hauptaktion und Dock frei |
+| 007–012 | 02 | Fehlstart, Rivalen, Entwurf, Bestätigung, Tipp, Laden · B/D/G | Wiederholen, GPS verweigert, Laden abbrechen |
+| 013–018 | 03 | Creator, Sicherung, Ton, Startbild, Tutorial · E/H/K/L | Vorschau und gespeicherten Look unterscheiden, Coach verdeckt keine Antwort |
+| 019–024 | — | Köpfe und Visiere · K/L | Nahaufnahme mit und ohne Brille, beide Modelle |
+| 025–030 | 04 | Karte, Standort, erneuter Versuch, Liste, Angebot · B/D | Fehlende Position, Netzfehler und leere Liste unterscheiden |
+| 031–036 | 05 | Street Routes, Training, Ziel, Zeitkarte, Verlauf, Profil · C/D/E | Kartenbezug, Abbruch und Rückweg nach Teilen |
+| 037–042 | 06 | Offene und private Duelle, Warten und Vergleich · B/C/G | Einladung, Rückzug und fehlende Gegenspur |
+| 043–048 | — | 60 m, beide Lobbys bis Ergebnis · B/C | Uhrenabgleich, Countdown, Livezeit und Zielbestätigung im Ablauf |
+| 049–054 | — | Ghost, Start, Lauf und Paarvergleich · B/C/L | Gemeinsame Bahn, Gleichstand, Überholen und Ziel |
+| 055–060 | 07 | Ranglisten, Rekorde, Rivalen, Archiv · C/F | Distanz, Zeitraum und Freigabe jederzeit eindeutig |
+| 061–066 | 08 | Laden, Fehler, leer, Ausfall, Zustimmung, privat · C/F | Kein vorgetäuschter Rang, klarer Ausweg |
+| 067–072 | 09 | Profil, Verlauf, Einzel- und Duellergebnis, Woche, Trend · C/E | Lange Namen, Einheiten, Rückkehr zum Filter |
+| 073–078 | 10 | Leere Statistik, historischer 75-m-Lauf, Form, DNA, Wochenziel · E/F | Archiv bleibt lesbar, keine neue 75-m-Auswahl |
+| 079–084 | — | Einzelreplays, Vergleich, DNA, Ghost-Ziel und Zeitkarte · C/D/E | Derselbe gespeicherte Runner, korrekte Zuordnung der Spuren |
+| 085–090 | — | Ton, Datenschutz, Ranglistenfehler, Netz, Stadion · A/B/F/K | Einstellungen behalten, Fehler ohne Datenverlust verlassen |
+| 091–096 | — | Konto, Ghost löschen, Duell und Zieleinläufe kompakt · C/E | Bestätigung und Zeitlupe oberhalb sicherer Ränder |
+| 097–102 | — | Rückkehr, Archiv, Rekorde, Trainingstage, Coach, Warten · C/E/K | Richtiger Kontobezug nach Rückkehr |
+| 103–108 | — | Unterbrechung, Speicherausfall, Pause, Login · B/C/D/H | Letzten sicheren Zustand zeigen, keine Doppelaktion |
+| 109–114 | — | Unbestätigte und bestätigte Ziele, veralteter Stand, Creator kompakt · C/E/L | Statuswechsel ohne Sprung, Fehlermeldung lesbar |
+| 115–120 | — | Duellabbruch, ausstehend, leer, beendet, Wertung · B/C/G | Verbindungsrückkehr und verweigerte Freigabe |
+
+**Ergänzende Sichtung.** V271 deckt Anmeldung, Gast und Sensordiagnose (001–012), Home und Creator (013–024), Sprint, Solo, Ghost, Duelle und Ranglisten (025–072), Routeneditor, Teilen, Melden und Training (073–108), Profil und Verlauf (109–120), Postfach, Kontakte, Nachrichten und Blockieren (121–132), Crews und Chat (133–144) sowie Kalender, Verabredung und Check-in (145–156) ab. Für diese älteren Nebenwege fehlen aktuelle Vergleiche, besonders für das öffentliche Profil F und Crew G mit Tastatur und fehlgeschlagenem Versand. Breites Startmotiv I und Film J sind in den zehn Reihen nicht belegt. Der neue Film ist zurückgestellt. Diagnose, Kalibrierung, alte Direktlinks und Systemdialoge getrennt am regulären Einstieg prüfen.
+
+**Prioritäten nach Einzelbildern.** Zuerst Kontowechsel und private Daten schützen. V422 zeigt die Sitzungsprüfung zwischen Konto und Gast, V436 die Gegenbahn erst nach erneuter Freigabeprüfung und V437 denselben Profil-Look nach Rückkehr. Danach Identität und Lesbarkeit sichern. In V438 sind Trikot, Visier und Farben zweier Testprofile im Creator, am Start und bei 30 m wiedererkennbar. Im persönlichen Ghost und 1v1 bleiben die Figuren klein, der Speicherhinweis unter dem Creator ist sehr fein. Anschließend leere Listen, Ladeflächen und die älteren Nebenwege nachziehen. Die Zuordnung erfolgt nach [Art Direction A–L](street-art-direction.md), eine Modellidentität oder flüssige Bewegung lässt sich aus Standbildern allein nicht ableiten.
+
+**Nachweis pro Änderung.** Gleicher Zustand, Profil, Messpunkt und Bildausschnitt vor und nach der Änderung. Zuerst 320 × 568, 375 × 667, 390 × 844, 440 × 956 und kleines Querformat, danach die übrigen Breiten der Art Direction. Hauptaktion eindeutig, Trefferflächen etwa 44 px, Zusatztext möglichst ab 13 px, kein verdeckter Wert oder unzugänglicher Rand. Laden → Inhalt, leer → Aktion, Fehler → erneuter Versuch, Pause → Rückkehr und Start → Ziel als Sequenzen mit normaler und reduzierter Bewegung prüfen. Große Schrift, VoiceOver, Safe Areas, WebGL-Verlust und echte Geräte bleiben offen. Die Bildübersichten belegen weder Serververfügbarkeit noch eine iOS-Freigabe.
+
 ## Befunde → Ziel und Prüfkriterium
 
 | Szene | Abweichung im Bestand | Verbindliche Richtung |
