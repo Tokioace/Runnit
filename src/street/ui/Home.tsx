@@ -7,7 +7,7 @@ import { disciplines, sprintSelection, rememberSprint } from './sprintSelection'
 import { useEffect, useId, useState } from 'react';
 import { rankingSelection } from '../../lib/rankingSelection';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Bell, ChartNoAxesColumnIncreasing, ChevronDown, ChevronRight, ChevronsRight, Crown, Dna, LockKeyhole, MapPin, Play, UserRoundPlus, Zap } from 'lucide-react';
+import { Bell, ChartNoAxesColumnIncreasing, ChevronDown, ChevronRight, ChevronsRight, Crown, Dna, LockKeyhole, MapPin, Play, Timer, UserRoundPlus, Zap } from 'lucide-react';
 import { api } from '../api';
 import Runner from '../motion/Runner';
 import { boardClock, boardMargin, BoardRank, tiedTimes } from '../social/RankingUI';
@@ -366,9 +366,10 @@ export function HomeView({userId,name,sessionSignal,snapshot,failed,refresh,load
           <Link className="aero-glass sr-tile sr-records"
             to={userId ? '/stats?distance='+distance : records}
             state={userId ? {fromHome:true} : undefined}>
-            <h2><Crown fill="currentColor" aria-hidden />{userId ? 'Bestzeit' : 'Rekorde'}</h2>
+            <h2>{userId && !best ? <><Timer aria-hidden />Deine Läufe</> :
+              <><Crown fill="currentColor" aria-hidden />{userId ? 'Bestzeit' : 'Rekorde'}</>}</h2>
             <strong data-record={!!best}>{best ? formatRaceTime(best) : distance+' m'}</strong>
-            <p>{best ? distance+' m · Sprint' : userId ? 'Deine Läufe' : 'Zur Rangliste'}
+            <p>{best ? distance+' m · Sprint' : userId ? 'Zum Verlauf' : 'Zur Rangliste'}
               {!best && <ChevronRight aria-hidden />}
             </p>
           </Link>

@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 19. Dezember 2026 · V501 · Sprintfilter in Verlauf und Runner DNA · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 19. Dezember 2026 · V502 · Check-in zurückziehen und Fußwege unterscheiden · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V501
+## Aktueller Prüfstand V502
+
+[V502](street-qa.md#v502) hält den Widerruf eines privaten Check-ins nach Verbindungsabbruch erreichbar. Auf Home steht ohne Messwert „Deine Läufe“. Gleiche Fußwege erscheinen nur einmal. Die Sprintauswahl bleibt auf 50, 60 und 100 m begrenzt.
+
+## Prüfstand V501
 
 [V501](street-qa.md#v501) bereinigt alte und mehrdeutige Sprintlinks im Verlauf und in Runner DNA. Die Ranglistenfreigabe kehrt bei fehlender eindeutiger Distanz zur neutralen Liste zurück. Der Browser prüft zusätzlich, was die Sprachbedienung aus dem Verlauf lesen kann.
 

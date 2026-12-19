@@ -72,10 +72,15 @@ async function checkIn(route,args){
     attempt=undefined
     return route.fulfill({status:502,json:{message:'offline'}})
   }
-  // A fresh generation receives a match
-  // on the next authorized read, without another arrival or a Ready call.
   if(action==='arrive' && generation===2)return route.fulfill({status:502,json:{message:'offline'}})
-  if(action==='probe' && generation===3 && attempt)paired=true
+  // The third arrival commits, but its acknowledgement is lost and the
+  // following read is denied. Keep the exact attempt for an explicit leave.
+  if(action==='arrive' && generation===3)return route.abort('connectionreset')
+  if(action==='probe' && generation===3 && attempt)
+    return route.fulfill({json:{ok:false,state:'denied',generation:null,ttl_ms:0,duel_id:null}})
+  // A fresh generation receives a match on the next authorized read,
+  // without another arrival or a Ready call.
+  if(action==='probe' && generation===4 && attempt)paired=true
   const state=paired?'matched':attempt?'waiting':'idle'
   return route.fulfill({json:{ok:true,state,generation:paired?null:generation,
     ttl_ms:state==='waiting'?75000:0,duel_id:paired?duelId:null}})
@@ -132,7 +137,7 @@ try {
       const file=resolve(root,req.isNavigationRequest()?'index.html':'.'+path)
       if(file.startsWith(root+sep))return route.fulfill({path:file}).catch(()=>route.abort())
     }
-    if(url.origin==='https://runnit-preview.invalid'&&req.headers().authorization==='Bearer '+viewer.access_token){
+    if(url.origin==='https://runnit-preview.invalid'&&!url.search&&req.headers().authorization==='Bearer '+viewer.access_token){
       if(req.method()==='GET'){
         if(path==='/auth/v1/user')return route.fulfill({json:viewer.user})
       }
@@ -304,17 +309,64 @@ try {
   await button('Check-in prüfen').click()
   await retry.click()
   await button('Check-in prüfen').click()
+  await panel.locator('.plan-check .plan-clock').waitFor()
   await leave.waitFor()
   await capture('arrived',leave)
   await leave.click()
   await button('Ich bin vor Ort').waitFor()
+
+  // The hint alone may be unreadable even when pending results are readable.
+  // Retry is a probe only. It must not send a new arrival.
+  const blocked=arrivals.length
+  const blockRead=()=>page.evaluate(owner=>{
+    const get=Storage.prototype.getItem
+    Storage.prototype.getItem=function(key){
+      if(this===localStorage && key==='runnit:active-duel:v1:'+owner)throw new DOMException('Blocked','SecurityError')
+      return get.call(this,key)
+    }
+    window.restoreRead=()=>{Storage.prototype.getItem=get;delete window.restoreRead}
+  },owner.user.id)
+  await blockRead()
   await button('Ich bin vor Ort').click()
+  await panel.locator('.plan-check [role=status]').filter({hasText:'Speicherzugriff'}).waitFor()
+  assert.equal(arrivals.length,blocked)
+  await page.evaluate(()=>window.restoreRead())
+  await button('Check-in prüfen').click()
+  await button('Ich bin vor Ort').waitFor()
+  assert.deepEqual(arrivals.slice(blocked),['probe'])
+
+  const lost=arrivals.length
+  await button('Ich bin vor Ort').click()
+  await button('Check-in prüfen').click()
+  await panel.locator('.plan-check [role=alert]').filter({hasText:/abgelehnt/i}).waitFor()
+  await leave.waitFor()
+  assert.equal(await retry.count()+await button('Ich bin vor Ort').count(),0)
+  assert.deepEqual(arrivals.slice(lost),['arrive','probe'])
+  await noStoredPlan()
+  await capture('check-in-denied',leave)
+  // checkIn compares both the generation and the original attempt ID.
+  await leave.click()
+  await button('Ich bin vor Ort').waitFor()
+  assert.equal(await leave.count(),0)
+  assert.deepEqual(arrivals.slice(lost),['arrive','probe','leave'])
+  assert.equal(generation,4)
+
+  await button('Ich bin vor Ort').click()
+  await panel.locator('.plan-check .plan-clock').waitFor()
   await leave.waitFor()
   const lobby=panel.getByRole('link',{name:'Zum Duell'})
-  await lobby.waitFor({timeout:12000})
+  await blockRead()
+  await panel.locator('.plan-check [role=status]').filter({hasText:'Speicherzugriff'}).waitFor({timeout:12000})
+  assert.equal(paired,true)
+  assert.equal(await lobby.count()+await leave.count(),0)
+  await button('Zurück zum Termin').waitFor()
+  await page.evaluate(()=>window.restoreRead())
+  assert.equal(await page.evaluate(id=>localStorage.getItem('runnit:active-duel:v1:'+id),owner.user.id),null)
+  await button('Check-in prüfen').click()
+  await lobby.waitFor()
   await capture('matched',lobby)
   assert.equal(await lobby.getAttribute('href'),'/map?view=list')
-  assert.deepEqual(arrivals.filter(a=>a!=='probe'),['arrive','leave','arrive','arrive','leave','arrive'])
+  assert.deepEqual(arrivals.filter(a=>a!=='probe'),['arrive','leave','arrive','arrive','leave','arrive','leave','arrive'])
   assert.equal(await page.evaluate(id=>localStorage.getItem('runnit:active-duel:v1:'+id),owner.user.id),duelId)
   await noStoredPlan()
   await chooseAccount(owner)
@@ -326,6 +378,7 @@ try {
   plan={id:version(),revision:version(),host_id:wave.id,distance:100,slots,slot:slots[0]}
   privateTokens.push(plan.id,plan.revision)
   await button('Aktualisieren').click()
+  await panel.locator('.plan-board[aria-busy="false"] .plan-track strong').filter({hasText:'100 m'}).waitFor()
   await button('Absagen').waitFor()
   await chooseAccount(second)
   await open(other).click()

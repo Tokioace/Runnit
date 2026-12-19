@@ -7,7 +7,7 @@ import { useRaceMusic } from '../hooks/useRaceMusic';
 import { useScreenWakeLock } from '../hooks/useScreenWakeLock';
 import { createAccountRouteTraining, type RouteTrainingState } from '../lib/accountRouteTraining';
 import { createRouteRecorder, readRouteHistory } from '../lib/accountRouteHistory';
-import { readActiveDuelId } from '../lib/activeDuelStorage';
+import { inspectActiveDuelId } from '../lib/activeDuelStorage';
 import { playArcadeFinishSfx, unlockRaceAudio } from '../lib/arcadeRaceAudio';
 import { hasPendingDuelFinish } from '../lib/pendingDuelFinish';
 import { formatRaceClock, routeGhostGap } from '../lib/raceTimeDisplay';
@@ -41,6 +41,7 @@ const gpsOptions = {enableHighAccuracy:true, maximumAge:0, timeout:15000};
 const sessionError = 'Anmeldung nicht bestätigt. Bitte melde dich erneut an.';
 const slotError = 'Trainingsplatz nicht mehr bestätigt. Bitte prüfe die Verbindung und starte erneut.';
 const serverUnavailable = 'GPS-Training ist auf diesem Server noch nicht verfügbar.';
+const storageError = 'Duell auf diesem Gerät nicht lesbar. Prüfe den Speicherzugriff und versuche es erneut.';
 const duelError = 'Prüfe zuerst dein Duell und den letzten Zieleinlauf auf der Karte.';
 
 export default function AccountRouteTraining({course, userId, sessionSignal, beginAccountMutation, verifyAccess}: Props) {
@@ -102,9 +103,10 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
   async function start() {
     if (!confirmed || current.current || sessionSignal.aborted || document.visibilityState !== 'visible') return;
     if (!window.isSecureContext || !navigator.geolocation) return reset('Standortzugriff nicht verfügbar.');
+    const initialHint = inspectActiveDuelId(userId);
+    if (initialHint === undefined) return reset(storageError);
     const attempt = current.current = new AbortController();
     const {signal} = attempt;
-    const initialHint = readActiveDuelId(userId);
     check(true);
     warn('');
     let record: ReturnType<typeof createRouteRecorder> | undefined;
@@ -139,7 +141,9 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
       if (signal.aborted || sessionSignal.aborted || current.current !== attempt) return false;
       if (document.visibilityState !== 'visible') { background(); return false; }
       try { assertCurrent(); } catch { reset(sessionError); return false; }
-      if (hasPendingDuelFinish(userId) || readActiveDuelId(userId) !== initialHint) {
+      const hint = inspectActiveDuelId(userId);
+      if (hint === undefined) { reset(storageError); return false; }
+      if (hasPendingDuelFinish(userId) || hint !== initialHint) {
         reset(duelError);
         return false;
       }

@@ -4,10 +4,10 @@ import {Flag, Timer} from 'lucide-react';
 import {supabase} from '../lib/supabaseClient';
 import type {RivalContact} from '../db/rivalContacts';
 import type {RivalDuelPlan} from '../db/rivalDuelPlans';
-import {rivalAttemptId, rivalDuelStart, RivalStartDenied, RivalStartUnavailable,
+import {rivalWithdrawal, rivalDuelStart, RivalStartDenied, RivalStartUnavailable,
   type RivalStartCommand, type RivalStartResult} from '../db/rivalDuelStart';
-import {readActiveDuelId, rememberActiveDuelId} from '../lib/activeDuelStorage';
-import {readPendingDuelId} from '../lib/pendingDuelFinish';
+import {rememberActiveDuelId} from '../lib/activeDuelStorage';
+import {inspectDuelStart} from '../lib/pendingDuelFinish';
 
 type Props={userId:string; session:AbortSignal; peer:RivalContact; plan:RivalDuelPlan; close:()=>void};
 export default function AccountDuelCheckIn({userId,session,peer,plan,close}:Props) {
@@ -15,7 +15,9 @@ export default function AccountDuelCheckIn({userId,session,peer,plan,close}:Prop
   const [error,warn]=useState('');
   const [busy,working]=useState(false);
   const [remaining,tick]=useState(0);
-  const [occupied,hold]=useState(false);
+  const [access,hold]=useState<ReturnType<typeof inspectDuelStart>>('free');
+  const occupied=access==='occupied';
+  const unavailable=access==='unavailable';
   const request=useRef<AbortController>();
   const expires=useRef(0);
 
@@ -29,10 +31,9 @@ export default function AccountDuelCheckIn({userId,session,peer,plan,close}:Prop
     try {
       const response=await rivalDuelStart(supabase,{userId,session,signal:controller.signal},peer,plan,command);
       if(!live())return;
-      const active=readActiveDuelId(userId);
-      const conflict=Boolean(readPendingDuelId(userId) || (active && active!==response.duel_id));
-      hold(conflict);
-      if(response.state==='matched' && response.duel_id && !active && !conflict){
+      const state=inspectDuelStart(userId,response.duel_id);
+      hold(state);
+      if(response.state==='matched' && response.duel_id && state==='free'){
         // Store only an account-scoped hint. MapScreen requires an exact
         // authenticated participant read before displaying the lobby.
         rememberActiveDuelId(userId,response.duel_id);
@@ -71,14 +72,17 @@ export default function AccountDuelCheckIn({userId,session,peer,plan,close}:Prop
   const arrive=()=>{
     if(busy || request.current || result?.state!=='idle' || !plan.slot ||
        Math.abs(plan.slot-Date.now())>=3600000 || !result.generation)return;
-    if(readPendingDuelId(userId) || readActiveDuelId(userId)){hold(true);return;}
+    const state=inspectDuelStart(userId);
+    if(state!=='free'){hold(state);return;}
     if(typeof crypto?.randomUUID!=='function'){warn('Ein sicherer Check-in ist hier nicht verfügbar.');return;}
     void check({action:'arrive',attemptId:attemptId??crypto.randomUUID(),generation:result.generation});
   };
-  const attemptId=result && rivalAttemptId(session,peer,plan,result.generation);
+  const withdrawal=rivalWithdrawal(supabase,{userId,session},peer,plan);
+  const attemptId=withdrawal && result?.generation===withdrawal.generation ? withdrawal.attemptId : undefined;
   return <div className="plan-check" aria-busy={busy}>
     {error && <p role="alert">{error}</p>}
-    {occupied ? <p>Prüfe zuerst dein bestehendes Duell auf der Karte.</p> :
+    {unavailable ? <p role="status">Duell auf diesem Gerät nicht lesbar. Prüfe den Speicherzugriff und versuche es erneut.</p> :
+      occupied ? <p>Prüfe zuerst dein bestehendes Duell auf der Karte.</p> :
       result?.state==='idle' ? <>
         {attemptId ? <p role="status">Dein Check-in ist noch unbestätigt. Er kann verspätet ankommen. Du kannst ihn zurückziehen oder erneut bestätigen.</p> :
           <p>Seid ihr beide an einem sicheren Startpunkt? Wenn ihr innerhalb von 90 Sekunden eincheckt, öffnet ihr gemeinsam die Lobby.</p>}
@@ -91,13 +95,11 @@ export default function AccountDuelCheckIn({userId,session,peer,plan,close}:Prop
         <p>Dein Check-in läuft von selbst ab. Schließen beendet die Wartezeit nicht.</p>
       </> : result?.state==='matched' ? <strong role="status">Ihr seid beide da. Auf in die Lobby!</strong> :
       busy && <p role="status">Check-in wird geprüft …</p>}
-    {attemptId && result && result.state!=='matched' &&
-      <button className="aero-button" disabled={busy} onClick={()=>void check({
-        action:'leave',attemptId,generation:result.generation
-      })}>Check-in zurückziehen</button>}
-    {(occupied || result?.state==='matched') &&
+    {withdrawal && (attemptId || (!result && error)) &&
+      <button className="aero-button" disabled={busy} onClick={()=>void check(withdrawal)}>Check-in zurückziehen</button>}
+    {!unavailable && (occupied || result?.state==='matched') &&
       <Link className="aero-cta" to="/map?view=list"><Flag size={18} aria-hidden/>Zum Duell</Link>}
-    {error && <button className="aero-cta" disabled={busy} onClick={()=>void check()}>Check-in prüfen</button>}
-    {result?.state!=='matched' && <button className="aero-button" disabled={busy} onClick={close}>Zurück zum Termin</button>}
+    {(error || occupied || unavailable) && <button className="aero-cta" disabled={busy} onClick={()=>void check()}>Check-in prüfen</button>}
+    {(unavailable || result?.state!=='matched') && <button className="aero-button" disabled={busy} onClick={close}>Zurück zum Termin</button>}
   </div>;
 }

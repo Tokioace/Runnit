@@ -77,6 +77,30 @@ test('Home follows the selected distance, the profile follows the latest active 
   assert.match(archiveOnly,/mode=solo&amp;distance=100/);
   assert.doesNotMatch(archiveOnly,/1v1-Siege|distance=75/);
 });
+test('Home reserves Bestzeit for a measured time at the selected distance',()=>{
+  function tile(distance,props){
+    const html=renderToStaticMarkup(h(StaticRouter,{location:'/home?distance='+distance},
+      h(HomeView,{account:true,...props})));
+    return html.match(/<a [^>]*\bsr-records\b[^>]*>.*?<\/a>/s)[0];
+  }
+  for(const distance of [50,60,100]){
+    const snapshot={profile:accountSprintProfile([],[solo(0,8120,distance)],+now)};
+    const measured=tile(distance,{userId:'owner',snapshot});
+    assert.match(measured,/Bestzeit<\/h2><strong data-record="true">8,12 s<\/strong>/);
+    assert.ok(measured.includes('<p>'+distance+' m · Sprint</p>'));
+    for(const props of [{},{snapshot},{failed:true}]){
+      const other=distance===50?100:50;
+      const history=tile(other,{userId:'owner',...props});
+      assert.ok(history.includes('href="/stats?distance='+other+'"'));
+      assert.match(history,/Deine Läufe<\/h2><strong data-record="false">/);
+      assert.ok(history.includes(other+' m</strong><p>Zum Verlauf'));
+      assert.doesNotMatch(history,/Bestzeit|8,12 s/);
+    }
+    const guest=tile(distance,{});
+    assert.ok(guest.includes('href="/leaderboard?tab=records&amp;distance='+distance+'"'));
+    assert.match(guest,/Rekorde<\/h2>.*Zur Rangliste/);
+  }
+});
 test('an archive-only runner keeps the Home choice until a current finish exists',async()=>{
   const {rememberSprint}=await import('../src/street/ui/sprintSelection.ts');
   try {

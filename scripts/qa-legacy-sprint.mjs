@@ -262,6 +262,19 @@ async function inspectDuelRetry(page,picker,action,hint){
   }
 }
 
+// Public standings and a device-only ghost are not personal account records.
+async function checkHomeHistory(page,distance){
+  const tile=page.locator('.sr-records')
+  assert.equal(await tile.getAttribute('href'),'/stats?distance='+distance)
+  assert.equal(await tile.locator('h2').textContent(),'Deine Läufe')
+  assert.equal(await tile.locator('strong[data-record="false"]').textContent(),distance+' m')
+  assert.equal(await tile.locator('p').textContent(),'Zum Verlauf')
+  assert.ok(await tile.evaluate(reachable),'History obscured at '+page.viewportSize().width)
+  assert.ok(await tile.locator('h2,strong,p').evaluateAll(labels=>labels.every(el=>
+    el.scrollWidth<=el.clientWidth+1&&el.getBoundingClientRect().height<parseFloat(getComputedStyle(el).fontSize)*1.8
+  )),'History label clipped or wrapped at '+page.viewportSize().width)
+}
+
 async function inspectSharedPodium(page){
   checkingPodium=true
   for(const distance of [50,100]){
@@ -277,6 +290,7 @@ async function inspectSharedPodium(page){
     for(const size of sizes){
       await page.setViewportSize(size)
       await capture(page,'home-tie-'+distance,tie)
+      await checkHomeHistory(page,distance)
       assert.ok(await tie.locator('b').evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Tie label clipped')
     }
     assert.equal(await page.evaluate(()=>window.gpsRequests),0)
@@ -337,6 +351,7 @@ async function inspectTrainingBoard(page,withGhost){
   for(const size of sizes){
     await page.setViewportSize(size)
     await capture(page,withGhost?'home-ghost':'home')
+    await checkHomeHistory(page,60)
     const issues=await board.locator('a').evaluateAll(links=>links.flatMap(link=>{
       const r=link.getBoundingClientRect()
       const dock=document.querySelector('.aero-dock').getBoundingClientRect()

@@ -419,6 +419,11 @@ try{
     assert.deepEqual(await picks.locator('button').allTextContents(),['50 m','60 m','100 m'])
     assert.equal(await rows.count(),0)
     await capture('stats-empty')
+    const firstSprint=async()=>({
+      accessible:await ledger.ariaSnapshot(),
+      destinations:await ledger.locator('a').evaluateAll(links=>links.map(link=>link.getAttribute('href')))
+    })
+    const blank=await firstSprint()
     for(const d of [50,60,100]){
       await picks.getByRole('button',{name:d+' m',exact:true}).click()
       const href=new URL(await debut.locator('.aero-cta').getAttribute('href'),origin)
@@ -435,9 +440,11 @@ try{
     assert.deepEqual(await picks.locator('button').allTextContents(),['50 m','60 m','100 m'])
     await supportedSprints(ledger)
     await capture('stats-75')
+    assert.deepEqual(await firstSprint(),blank)
     await page.goto(origin+'/stats?distance=75')
     await page.waitForURL(origin+'/stats')
     await debut.waitFor()
+    assert.deepEqual(await firstSprint(),blank)
     await supportedSprints(ledger)
     assert.equal(await rows.count()+await result.count(),0)
 

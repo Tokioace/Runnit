@@ -508,7 +508,7 @@ try {
       // Keep one page and login. Only the fixture retires a receipt or restores
       // the old hint between explicit starts, never the route under test.
       const failures=['uncounted-active','failed','missing','uncounted']
-      for(const mode of ['pending','readable',...failures,'new-hint','new-finish','empty']){
+      for(const mode of ['pending','unreadable-hint','readable',...failures,'new-hint','new-finish','empty']){
         recovery=mode
         if(mode!=='pending'){
           await page.evaluate(([key,value,old,newer])=>{
@@ -518,6 +518,14 @@ try {
           },[hintKey,duel,legacyKey,sixtyKey])
           await safety.check()
         }
+        if(mode==='unreadable-hint')await page.evaluate(hint=>{
+          const get=Storage.prototype.getItem
+          Storage.prototype.getItem=function(key){
+            if(this===localStorage && key===hint)throw new DOMException('Blocked','SecurityError')
+            return get.call(this,key)
+          }
+          window.restoreRead=()=>{Storage.prototype.getItem=get;delete window.restoreRead}
+        },hintKey)
         const before=checks.length
         const claims=mode==='new-hint'||mode==='new-finish'||mode==='empty'
         const release=claims?page.waitForResponse(r=>sent('release')(r.request())):null
@@ -533,14 +541,17 @@ try {
         await release
         assert.ok(await start.isDisabled())
         if(mode!=='empty'){
-          if(failures.includes(mode))assert.match(await panel.innerText(),/Duellprüfung fehlgeschlagen/)
+          if(mode==='unreadable-hint'){
+            await page.evaluate(()=>window.restoreRead())
+            assert.match(await panel.innerText(),/Speicherzugriff/)
+          }else if(failures.includes(mode))assert.match(await panel.innerText(),/Duellprüfung fehlgeschlagen/)
           else await page.getByRole('link',{name:'Zur Duellkarte'}).waitFor()
           assert.deepEqual(await calls(),{watch:0,clear:[],single:0})
         }else assert.deepEqual((await calls()).clear,[0])
         assert.doesNotMatch(await panel.innerText(),/75\s*m|12,34/)
         assert.deepEqual(await stored(),[mode==='new-hint'?replacement:duel,
           mode==='pending'?oldFinish:null,mode==='new-finish'?newFinish:null],mode)
-        const expected=mode==='pending'?[]:mode==='uncounted-active'?active:!claims?exact:
+        const expected=mode==='pending'||mode==='unreadable-hint'?[]:mode==='uncounted-active'?active:!claims?exact:
           [...claimed,...(mode==='empty'?versionCheck:[]),'release']
         assert.deepEqual(checks.slice(before),expected,mode)
         if(claims){generation++;attempt=undefined}

@@ -30,6 +30,7 @@ on:
       - 'scripts/qa-studio-images.mjs'
       - 'scripts/qa-account-history.mjs'
       - 'scripts/qa-account-calendar.mjs'
+      - 'scripts/qa-account-plans.mjs'
       - 'scripts/qa-account-inbox.mjs'
       - 'scripts/qa-account-rankings.mjs'
       - 'scripts/qa-account-realtime.mjs'
@@ -233,6 +234,8 @@ jobs:
           path: |
             screens/design/*.webp
             screens/history/history-withdraw-*.png
+            screens/history/stats-empty-*.png
+            screens/history/stats-75-*.png
             screens/sessions/logout-conflict-*.png
             screens/duel/60-save-unknown.png
             screens/duel/60-waiting.png
@@ -354,3 +357,19 @@ jobs:
           path: |
             ${{ runner.temp }}/personal-ghost/personal-ghost-30.png
             ${{ runner.temp }}/personal-ghost/personal-ghost-inline.png
+      - name: Recover a private check-in after a lost arrival and a denied probe
+        env:
+          STREET_QA_BROWSER: /usr/bin/google-chrome
+          STREET_QA_PLAYWRIGHT: ${{ runner.temp }}/browser/node_modules/playwright-core
+        run: node scripts/qa-account-plans.mjs dist "$RUNNER_TEMP/plans"
+      - name: Keep only the synthetic check-in comparison
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: street-check-in-review
+          retention-days: 3
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/plans/check-in-320.png
+            ${{ runner.temp }}/plans/check-in-390.png
+            ${{ runner.temp }}/plans/check-in-denied-320.png
+            ${{ runner.temp }}/plans/check-in-denied-390.png

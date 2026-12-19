@@ -2,7 +2,7 @@ import { isRecordedDistance } from './sprintDistance.ts';
 import type { DuelMetrics } from '../db/submitDuelResult.ts';
 import { SPRINT_STEP_COUNTER_VERSION } from './liveStepPeaks.ts';
 import { duelObservedStepMetrics } from './duelMotionEvidence.ts';
-import { canonicalDuelId, pruneInvalidActiveDuelId } from './activeDuelStorage.ts';
+import { canonicalDuelId, inspectActiveDuelId, pruneInvalidActiveDuelId } from './activeDuelStorage.ts';
 
 /** Recover only the last measured finish for this account. Browser data is
  * untrusted and does not confer ranking eligibility or prove a sprint. */
@@ -149,6 +149,19 @@ function findFinish(userId: string, duelId?: string): PendingFinish | null {
 export function readPendingDuelId(userId: string): string | null {
   if (typeof userId !== 'string' || !UUID.test(userId) || typeof window === 'undefined') return null;
   return findFinish(userId)?.duelId ?? null;
+}
+
+/** A pre-start read must distinguish an empty account from an unreadable
+ * slot. Never prune or migrate a finish from a read-only probe. */
+export function inspectDuelStart(userId: string, matchedId: string | null = null) {
+  const active = inspectActiveDuelId(userId);
+  if (active === undefined) return 'unavailable';
+  if (active && active !== matchedId) return 'occupied';
+  const now = Date.now();
+  try {
+    if (PREFIXES.some(prefix => readSlot(window.localStorage, prefix, userId, now, false))) return 'occupied';
+    return active ? 'matched' : 'free';
+  } catch { return 'unavailable'; }
 }
 
 /** A new route attempt must never take precedence over a pending finish. */

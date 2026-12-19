@@ -1,8 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { RivalContact } from './rivalContacts.ts';
 import { isCurrentRivalPlan, type RivalDuelPlan } from './rivalDuelPlans.ts';
-import { readActiveDuelId } from '../lib/activeDuelStorage.ts';
-import { hasPendingDuelFinish } from '../lib/pendingDuelFinish.ts';
+import { inspectDuelStart } from '../lib/pendingDuelFinish.ts';
 import { duelClockDiscontinuous } from '../lib/duelClock.ts';
 import { legacySprint60 } from '../lib/legacySprint60.ts';
 import { withRequestDeadline } from '../lib/requestDeadline.ts';
@@ -45,6 +44,17 @@ export function rivalAttemptId(session:AbortSignal,peer:RivalContact,plan:RivalD
   const attempt=sessions.get(session)?.attempts.get(peer.id);
   if (!session.aborted && attempt?.key===planKey(peer,plan) && attempt.generation===generation)
     return attempt.nonce;
+}
+
+// A lost ARRIVE may still land even if a later probe is denied. Only the
+// locally sent attempt can be withdrawn. Sending it still requires an explicit
+// action and all of rivalDuelStart's identity and command checks.
+export function rivalWithdrawal(client:SupabaseClient,{userId,session}:Pick<Scope,'userId'|'session'>,
+  peer:RivalContact,plan:RivalDuelPlan) {
+  if (!isCurrentRivalPlan(client,{userId,session,signal:session},peer,plan)) return;
+  const attempt=sessions.get(session)?.attempts.get(peer.id);
+  if (!attempt?.nonce || attempt.key!==planKey(peer,plan)) return;
+  return Object.freeze({action:'leave' as const,attemptId:attempt.nonce,generation:attempt.generation});
 }
 
 function decode(data:unknown,command:RivalStartCommand|undefined,elapsed:number,slot:number):RivalStartResult {
@@ -96,7 +106,7 @@ export async function rivalDuelStart(client:SupabaseClient,{userId,session,signa
   }
   const checkArrival=()=>{
     if (write?.action==='arrive' && (legacySprint60(plan.distance) || Math.abs(slot-Date.now())>=hour ||
-        hasPendingDuelFinish(userId) || readActiveDuelId(userId))) throw failed();
+        inspectDuelStart(userId)!=='free')) throw failed();
   };
   checkArrival();
   const task=new AbortController();

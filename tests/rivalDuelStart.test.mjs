@@ -3,7 +3,7 @@ import { rivalLogin } from './helpers/rivalLogin.mjs';
 import assert from 'node:assert/strict';
 import { createClient } from '@supabase/supabase-js';
 import { rivalDuelPlans, isCurrentRivalPlan } from '../src/db/rivalDuelPlans.ts';
-import { rivalAttemptId, rivalDuelStart, RivalStartDenied, RivalStartUnavailable } from '../src/db/rivalDuelStart.ts';
+import { rivalAttemptId, rivalDuelStart, rivalWithdrawal, RivalStartDenied, RivalStartUnavailable } from '../src/db/rivalDuelStart.ts';
 
 const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const owner=id(1),peer={id:id(2),name:'Runner',state:'accepted',version:id(3)};
@@ -203,6 +203,7 @@ test('own waiting cannot be claimed or withdrawn by a device without the local n
   const f=await setup(t);
   f.answer=reply(waiting);
   assert.equal((await f.run()).state,'waiting');
+  assert.equal(rivalWithdrawal(f.client,f.scope,peer,f.plan),undefined);
   await assert.rejects(f.run(arrive));
   await assert.rejects(f.run(leave));
   f.answer=reply(matched);
@@ -222,6 +223,54 @@ test('lost reply requires explicit recovery, never an automatic arrival, renewal
   await f.run(leave);
   assert.deepEqual(f.actions(),['probe','arrive','probe','leave']);
   assert.equal(f.calls[3].args.p_attempt_id,arrive.attemptId);
+});
+
+test('lost arrival and denied probe still permit only an explicit withdrawal of the original attempt',async t=>{
+  const f=await setup(t);
+  const withdrawal=()=>rivalWithdrawal(f.client,f.scope,peer,f.plan);
+  await f.run();
+  assert.equal(withdrawal(),undefined);
+  f.answer={status:502,data:null,error:{message:'fixture'}};
+  await assert.rejects(f.run(arrive));
+  assert.deepEqual(withdrawal(),leave);
+  f.answer=reply(denied);
+  await assert.rejects(f.run(),RivalStartDenied);
+  const command=withdrawal();
+  assert.deepEqual(command,leave);
+  await assert.rejects(f.run(arrive));
+  await assert.rejects(f.run({...command,generation:6}));
+  await assert.rejects(f.run({...command,attemptId:id(9)}));
+  assert.deepEqual(f.actions(),['probe','arrive','probe']);
+  f.answer=reply({...idle,generation:6});
+  assert.equal((await f.run(command)).generation,6);
+  assert.equal(withdrawal(),undefined);
+  await assert.rejects(f.run(command));
+  assert.deepEqual(f.actions(),['probe','arrive','probe','leave']);
+  assert.deepEqual(f.calls[3].args,{...f.calls[1].args,p_action:'leave'});
+});
+
+test('withdrawal is bound to the live login, contact and verified plan revision and ends on match',async t=>{
+  const f=await setup(t);
+  await f.run();
+  f.answer=reply(waiting);
+  await f.run(arrive);
+  const withdrawal=()=>rivalWithdrawal(f.client,f.scope,peer,f.plan);
+  assert.deepEqual(withdrawal(),leave);
+  assert.equal(rivalWithdrawal(f.client,scope().scope,peer,f.plan),undefined);
+  assert.equal(rivalWithdrawal(f.client,{...f.scope,userId:id(10)},peer,f.plan),undefined);
+  assert.equal(rivalWithdrawal(f.client,f.scope,{...peer,version:id(10)},f.plan),undefined);
+  assert.equal(rivalWithdrawal(f.client,f.scope,peer,{...f.plan}),undefined);
+  f.raw={...plan,revision:id(11)};
+  await f.refresh();
+  assert.equal(withdrawal(),undefined);
+  await assert.rejects(f.run(leave));
+  f.raw=plan;
+  await f.refresh();
+  assert.deepEqual(withdrawal(),leave);
+  f.answer=reply(matched);
+  assert.equal((await f.run()).state,'matched');
+  assert.equal(withdrawal(),undefined);
+  assert.deepEqual(f.actions(),['probe','arrive','probe']);
 });
 
 test('idle after an ambiguous arrival only permits an explicit retry with the original nonce',async t=>{
@@ -393,4 +442,45 @@ test('token rotation is allowed between requests, another login of the same acco
   f.active=login(id(10));
   await assert.rejects(f.run(arrive));
   assert.deepEqual(f.actions(),['probe']);
+});
+
+for(const distance of [50,60,100])test(distance+' m: only an explicit matching withdrawal survives a denied probe and blocked storage',async t=>{
+  const f=await setup(t);
+  f.raw={...plan,distance};
+  await f.refresh();
+  const verify=f.client.auth.getUser;
+  const get=window.localStorage.getItem;
+  let blocked;
+  window.localStorage.getItem=key=>{
+    if(key===blocked)throw new Error('Storage denied');
+    return get(key);
+  };
+  for(const slot of ['active-duel:v1','pending-finish:v1','pending-finish:v2']){
+    const key='runnit:'+slot+':'+owner;
+    for(const late of [false,true]){
+      await f.run();
+      const before=f.actions();
+      if(!late)blocked=key;
+      f.client.auth.getUser=async token=>{blocked=key;return verify(token)};
+      await assert.rejects(f.run(arrive));
+      assert.deepEqual(f.actions(),before);
+      assert.equal(rivalWithdrawal(f.client,f.scope,peer,f.plan),undefined);
+      f.client.auth.getUser=verify;
+      blocked=undefined;
+    }
+  }
+  await f.run();
+  const start=f.calls.length;
+  f.answer={status:502,data:null,error:{message:'offline'}};
+  await assert.rejects(f.run(arrive));
+  blocked='runnit:active-duel:v1:'+owner;
+  f.answer=reply(denied);
+  await assert.rejects(f.run(),RivalStartDenied);
+  const command=rivalWithdrawal(f.client,f.scope,peer,f.plan);
+  assert.deepEqual(command,leave);
+  f.answer=reply({...idle,generation:6});
+  await f.run(command);
+  assert.deepEqual(f.actions().slice(start),['arrive','probe','leave']);
+  assert.equal(rivalWithdrawal(f.client,f.scope,peer,f.plan),undefined);
+  assert.equal(f.storage.size,0);
 });

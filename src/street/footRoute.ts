@@ -79,6 +79,11 @@ function orderedSnap(stops:Point[],raw:Point[]){
   return best[last-1]
 }
 
+function samePath(a:Point[],b:Point[]){
+  if(a===b)return true
+  return a.length===b.length && a.every(([x,y],i)=>x===b[i][0] && y===b[i][1])
+}
+
 type Candidate={duration:number,distance:number,geometry:{type:string,coordinates:Point[]}}
 export function pedestrianChoices(stops:Point[],body:{code:string,routes?:Candidate[]}):Walk[]{
   if(body?.code!=='Ok'||!Array.isArray(body.routes))throw Error('Kein durchgehender Fußweg gefunden. Setze die Punkte näher an Wege.')
@@ -99,7 +104,10 @@ export function pedestrianChoices(stops:Point[],body:{code:string,routes?:Candid
     walks.push({points,distance,seconds:r.duration,snap})
   }
   if(!walks.length)throw Error(reason)
-  return walks.sort((a,b)=>a.seconds-b.seconds)
+  // Different samples can simplify to the same editable line. Keep the
+  // fastest full proposal, including its own waypoint offsets.
+  walks.sort((a,b)=>a.seconds-b.seconds)
+  return walks.filter((walk,i)=>walks.findIndex(other=>samePath(other.points,walk.points))===i)
 }
 
 let lastRequest=-Infinity

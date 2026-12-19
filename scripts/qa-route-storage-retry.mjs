@@ -54,7 +54,10 @@ export async function inspectRouteStorageRetry(browser,root,output,{session,orig
     if(get&&url.origin==='https://routing.openstreetmap.de'&&!req.headers().authorization&&
         path==='/routed-foot/route/v1/driving/0.000000,10.000000;0.000000,10.001000;0.000000,10.002000;0.002000,10.002000'){
       searches++
-      const routes=[crossing,requested].map((coordinates,i)=>({duration:365+i*80,
+      // The same footway appears twice, once with additional collinear
+      // samples and a slower estimate. Keep exactly two distinct choices.
+      const dense=[start,[0,10.0005],via,corner,[.001,10.002],end]
+      const routes=[dense,crossing,requested].map((coordinates,i)=>({duration:[525,365,445][i],
         distance:lengthOf(coordinates),geometry:{type:'LineString',coordinates}}))
       return route.fulfill({headers:{'access-control-allow-origin':origin},json:{code:'Ok',routes}})
     }
@@ -225,6 +228,8 @@ export async function inspectRouteStorageRetry(browser,root,output,{session,orig
     await hint.waitFor()
     const choices=page.locator('.rt-choices button')
     assert.equal(await choices.count(),2)
+    assert.match(await choices.first().textContent(),/ca\. 6 min/)
+    assert.match(await choices.nth(1).textContent(),/ca\. 7 min/)
     await choices.nth(1).click()
     assert.equal(await hint.count(),0)
     await page.getByLabel('Streckenname').fill(name)

@@ -85,6 +85,36 @@ test('long densely sampled route keeps exact endpoints and bends',()=>{
   const [route]=pedestrianChoices(stops,{code:'Ok',routes:[leg(points,200)]})
   assert.deepEqual(route.points,primary)
 })
+test('identical simplified walks keep the fastest valid time and its own snap in either order',()=>{
+  const [start,via,end]=[0,60,120].map(x=>xy(x,0))
+  const stops=[start,via,end]
+  const sparse=leg(stops,110)
+  const dense=leg([0,30,55,90,120].map(x=>xy(x,0)),85)
+  const invalid={...dense,duration:30,distance:60}
+  const bend=[start,xy(60,12),end]
+  for(const pair of [[sparse,dense],[dense,sparse]]){
+    const [first,second]=pair
+    const walks=pedestrianChoices(stops,{code:'Ok',routes:[invalid,first,leg(bend,100),second]})
+    assert.deepEqual(walks.map(w=>w.seconds),[85,100])
+    assert.deepEqual(walks[0].points,[start,end])
+    assert.equal(Math.round(walks[0].snap),5)
+    assert.deepEqual(walks[1].points,bend)
+  }
+})
+test('a different bend survives even if coordinates and distance round to the same display values',()=>{
+  const near=[bent[0],xy(60.001,0),bent[2]]
+  const walks=pedestrianChoices(bent,{code:'Ok',routes:[leg(bent,90),leg(near,90)]})
+  assert.deepEqual(walks.map(w=>w.points),[bent,near])
+})
+test('loop direction and additional laps remain distinct',()=>{
+  const a=xy(0,0), b=xy(80,20), c=xy(80,-20)
+  const stops=[a,xy(80,0),a]
+  const forward=[a,b,c,a], back=[a,c,b,a], twice=[...forward,b,c,a]
+  const walks=pedestrianChoices(stops,{code:'Ok',routes:[
+    leg(forward,180),leg(back,185),leg(twice,360),leg(structuredClone(forward),190),
+  ]})
+  assert.deepEqual(walks.map(w=>w.points),[forward,back,twice])
+})
 test('provider failure does not silently substitute the straight line',async t=>{
   const send=t.mock.method(globalThis,'fetch',async()=>{throw new Error('offline')})
   const {signal}=new AbortController()

@@ -17,14 +17,22 @@ export function pruneInvalidActiveDuelId(storage: Storage, key: string): void {
   if (value !== null && !UUID.test(value) && storage.getItem(key) === value) storage.removeItem(key);
 }
 
-export function readActiveDuelId(userId: string): string | null {
-  if (typeof userId !== 'string' || !UUID.test(userId) || typeof window === 'undefined') return null;
+/** Only null confirms an empty slot. An unreadable hint cannot authorize
+ * another start or be overwritten by a newly returned match. */
+export function inspectActiveDuelId(userId: string): string | null | undefined {
+  if (typeof userId !== 'string' || !UUID.test(userId) || typeof window === 'undefined') return undefined;
   try {
-    return canonicalDuelId(window.localStorage.getItem(PREFIX + userId));
-  } catch { return null; }
+    const raw = window.localStorage.getItem(PREFIX + userId);
+    return raw === null ? null : canonicalDuelId(raw) ?? undefined;
+  } catch { return undefined; }
+}
+export function readActiveDuelId(userId: string): string | null {
+  return inspectActiveDuelId(userId) ?? null;
 }
 export function rememberActiveDuelId(userId: string, duelId: string): void {
   if (typeof userId !== 'string' || !UUID.test(userId) || !canonicalDuelId(duelId) || typeof window === 'undefined') return;
+  // Safari can allow writes even when the prior hint could not be read.
+  if (inspectActiveDuelId(userId) === undefined) return;
   try { window.localStorage.setItem(PREFIX + userId, duelId); }
   catch { /* Safari private mode may deny storage. Realtime still works. */ }
 }
