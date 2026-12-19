@@ -23,6 +23,7 @@ on:
       - 'scripts/synthetic-test-target.mjs'
       - 'vite.config.ts'
       - 'scripts/qa-account-login.mjs'
+      - 'scripts/qa-account-crew-chat.mjs'
       - 'scripts/qa-account-studio.mjs'
       - 'scripts/street-studio-gallery.mjs'
       - 'scripts/ue5/**'
@@ -301,6 +302,11 @@ jobs:
           STREET_QA_BROWSER: /usr/bin/google-chrome
           STREET_QA_PLAYWRIGHT: ${{ runner.temp }}/browser/node_modules/playwright-core
         run: node scripts/qa-account-login.mjs dist "$RUNNER_TEMP/login"
+      - name: Check crew chat reconnects and revocation without retaining messages
+        env:
+          STREET_QA_BROWSER: /usr/bin/google-chrome
+          STREET_QA_PLAYWRIGHT: ${{ runner.temp }}/browser/node_modules/playwright-core
+        run: node scripts/qa-account-crew-chat.mjs dist "$RUNNER_TEMP/crew-chat"
       - name: Keep only the synthetic guest appearance before sign-in
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:

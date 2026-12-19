@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 19. Dezember 2026 · V481 · Nachweis für die drei Sprintdistanzen · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 19. Dezember 2026 · V482 · Kontoprüfung im iOS-Build und Wiederverbindung · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V481
+## Aktueller Prüfstand V482
+
+[V482](street-qa.md#v482) bereitet die beiden Kontofunktionen für denselben signierten Build vor. Der neue Schalter bleibt aus, bis die geprüften Texte und die Bearbeitung von Löschanträgen bestätigt sind. Im Crew-Chat soll die erneute Verbindung den Entwurf erhalten, der Replay-Player kann nach einem Ladefehler erneut angefordert werden. Die Streckenüberschrift ist sofort sichtbar. Im Creator wird der Grafikkontext nach dem Entfernen der Zeichenfläche freigegeben. GitHub-Prüfung und visueller Vergleich stehen aus.
+
+## Prüfstand V481
 
 [V481](street-qa.md#v481) dokumentiert die bestandene SQL-Prüfung für den Übergang von 951, die gemischte Ranglistenprobe und den Lasttest. In zwei Diagnosetests wurden nach der CodeQL-Prüfung explizite Anweisungsenden ergänzt. Der App-Code bleibt gegenüber V480 unverändert.
 

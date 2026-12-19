@@ -92,6 +92,40 @@ async function rollback951(ctx){
   }finally{await page.close()}
 }
 
+// Save the heading's initial layout before the browser presents it. A
+// screenshot after the bridge handshake alone can miss an entrance fade.
+function observeRouteHeading(){
+  const observer=new MutationObserver(()=>{
+    const sign=document.querySelector('.rt-hero .rt-sign')
+    if(!sign)return
+    observer.disconnect()
+    const style=getComputedStyle(sign)
+    const {left,top}=sign.getBoundingClientRect()
+    window.qaRouteHeading={opacity:style.opacity,transform:style.transform,left,top}
+  })
+  observer.observe(document.documentElement,{childList:true,subtree:true})
+}
+
+async function checkRouteHeading(page,compact=false){
+  const layout=await page.locator('.rt-hero .rt-sign').evaluate(sign=>{
+    const {left,top}=sign.getBoundingClientRect()
+    const lines=Array.from(sign.querySelectorAll('h1 span'),line=>line.getBoundingClientRect())
+    const tip=document.querySelector('.run-tip[data-view="/routes"]')?.getBoundingClientRect()
+    const modes=document.querySelector('.rt-modes').getBoundingClientRect()
+    return {first:window.qaRouteHeading,left,top,opacity:getComputedStyle(sign).opacity,
+      clear:lines.length===2 && lines.every(line=>line.width>0 && line.left>=0 && line.right<=innerWidth &&
+        line.top>=(tip?.bottom??0) && line.bottom<=modes.top)}
+  })
+  if(!compact){
+    assert.equal(layout.first.opacity,'1')
+    assert.equal(layout.first.transform,'none')
+    assert.ok(Math.abs(layout.first.left-layout.left)<1 && Math.abs(layout.first.top-layout.top)<1,
+      'Route heading moved during entry')
+  }
+  assert.equal(layout.opacity,'1')
+  assert.ok(layout.clear,'Street Routes heading clipped or covered at '+page.viewportSize().width)
+}
+
 const browser=await chromium.launch({executablePath:process.env.STREET_QA_BROWSER||undefined})
 try{
   const ctx=await browser.newContext({viewport:{width:402,height:874},serviceWorkers:'block',reducedMotion:'no-preference'})
@@ -100,9 +134,10 @@ try{
     ['verify',['account-verify']],['restore',['account-home','account-sprint','account-routes','account-rankings','account-profile','account-creator','account-exit']]
   ]){
     const page=await ctx.newPage()
+    const restoreCDP=phase==='restore'?await ctx.newCDPSession(page):null
+    const insets={top:62,bottom:34,left:0,right:0}
     if(phase==='restore'){
-      const cdp=await ctx.newCDPSession(page)
-      await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{top:62,bottom:34,left:0,right:0}})
+      await restoreCDP.send('Emulation.setSafeAreaInsetsOverride',{insets})
       // Only the regular account restart gets stale WebView entries. The
       // preceding verify launch saved the owner's haptic preference as off.
       await page.addInitScript(({origin,key})=>{
@@ -302,6 +337,20 @@ try{
           }
         }
         await page.screenshot({path:resolve(out,label+'.png')})
+        if(label==='account-sprint')await page.evaluate(observeRouteHeading)
+        if(label==='account-routes'){
+          await checkRouteHeading(page)
+          const viewport=page.viewportSize()
+          try{
+            await restoreCDP.send('Emulation.setSafeAreaInsetsOverride',{insets:{}})
+            await page.setViewportSize({width:320,height:568})
+            await checkRouteHeading(page,true)
+            await page.screenshot({path:resolve(out,'account-routes-320.png')})
+          }finally{
+            await page.setViewportSize(viewport)
+            await restoreCDP.send('Emulation.setSafeAreaInsetsOverride',{insets})
+          }
+        }
         steps.push(label)
         console.log(label,'ok')
         if(steps.length===expected.length)done.resolve()

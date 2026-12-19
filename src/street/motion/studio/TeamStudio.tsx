@@ -86,6 +86,9 @@ export default forwardRef<Capture,StudioProps & {id:0|1}>(function TeamStudio(
     const el=canvas.current!;
     const request=new AbortController();
     const {signal}=request;
+    // A draw error disposes the buffers before Retry replaces the canvas.
+    // Keep only its context release until React retires this effect.
+    let releaseDetached:(()=>void)|undefined;
     let pending=0;
     const size=new ResizeObserver(wake);
     const timeout=window.setTimeout(stopWithError,12000);
@@ -136,7 +139,8 @@ export default forwardRef<Capture,StudioProps & {id:0|1}>(function TeamStudio(
       const {openAthlete}=await import('./athleteView');
       if(signal.aborted)return;
       const view=await openAthlete(el,id,signal);
-      if(signal.aborted){view?.dispose();return;}
+      releaseDetached=view?.releaseDetached;
+      if(signal.aborted){view?.dispose();releaseDetached?.();return;}
       if(!view){stopWithError();return;}
       gpu.current=view;
       window.clearTimeout(timeout);
@@ -147,6 +151,7 @@ export default forwardRef<Capture,StudioProps & {id:0|1}>(function TeamStudio(
       el.removeEventListener('webglcontextlost',lost);
       el.removeEventListener('webglcontextrestored',restart);
       stop();
+      releaseDetached?.();
     };
   },[id,generation,restoration]);
 

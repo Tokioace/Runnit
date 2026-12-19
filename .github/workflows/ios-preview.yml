@@ -79,6 +79,11 @@ on:
         required: true
         type: boolean
         default: false
+      reviewed_account:
+        description: 'Include approved account requests and legal pages in a signed internal RUNNIT-BETA build'
+        required: true
+        type: boolean
+        default: false
       internal_beta:
         description: 'Internal TestFlight only: use existing RUNNIT-BETA with real/mixed data (not synthetic)'
         required: true
@@ -111,6 +116,7 @@ jobs:
           RUNNIT_BUILD_SIMULATOR: ${{ inputs.build_simulator }}
           RUNNIT_TEST_BACKEND: ${{ inputs.test_backend }}
           RUNNIT_NATIVE_INTERNAL_BETA: ${{ inputs.internal_beta }}
+          RUNNIT_NATIVE_REVIEWED_ACCOUNT: ${{ inputs.reviewed_account }}
         run: node scripts/build-native-preview-web.mjs --validate-dispatch
       - name: Require the confirmed 951 application identifier before an upload
         if: github.event_name == 'workflow_dispatch' && inputs.upload_testflight
@@ -155,6 +161,9 @@ jobs:
         env:
           RUNNIT_NATIVE_BACKEND_MODE: internal-beta
           RUNNIT_NATIVE_INTERNAL_BETA: ${{ inputs.internal_beta }}
+          RUNNIT_NATIVE_REVIEWED_ACCOUNT: ${{ inputs.reviewed_account }}
+          RUNNIT_NATIVE_ACCOUNT_REVIEW: ${{ inputs.reviewed_account && secrets.RUNNIT_NATIVE_ACCOUNT_REVIEW || '' }}
+          RUNNIT_NATIVE_LEGAL_PAGES_JSON: ${{ inputs.reviewed_account && secrets.RUNNIT_NATIVE_LEGAL_PAGES_JSON || '' }}
           RUNNIT_BUILD_TESTFLIGHT: ${{ inputs.build_testflight }}
           RUNNIT_EXPECTED_COMMIT: ${{ inputs.expected_commit }}
           RUNNIT_UPLOAD_TESTFLIGHT: ${{ inputs.upload_testflight }}

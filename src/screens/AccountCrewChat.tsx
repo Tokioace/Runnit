@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react';
 import { Flag, LockKeyhole, RefreshCw, Send, UsersRound } from 'lucide-react';
 import { rivalCrewMessages, reportCrewMessage, RivalMessageLimit, RivalMessagesDenied,
   RivalMessagesUnavailable, validRivalText, type RivalMessage } from '../db/rivalCrewMessages';
@@ -10,13 +10,13 @@ import AccountReport from './AccountReport';
 import { ChatLog } from './AccountChat';
 import '../styles/accountCrewChat.css';
 
-type Props={crew:RivalCrew;session:AbortSignal;userId:string;back:()=>void};
+type Props={crew:RivalCrew;session:AbortSignal;userId:string;back:()=>void;checkChat:Ref<()=>void>};
 type Outgoing={clientId:string;text:string};
 type Request={check:number}|{before:number}|Outgoing|{message:RivalMessage;reason:RivalReportReason};
 type Page={messages:RivalMessage[];more:boolean};
 type View='loading'|'ready'|'retry'|'closed'|'reported'|'reporting';
 
-export default function AccountCrewChat({crew,session,userId,back}:Props){
+export default function AccountCrewChat({crew,session,userId,back,checkChat}:Props){
   const [view,state]=useState<View>('loading');
   const [page,show]=useState<Page>();
   const [draft,edit]=useState('');
@@ -124,15 +124,22 @@ export default function AccountCrewChat({crew,session,userId,back}:Props){
       pending.current=undefined;
     };
   },[refresh]);
+  const checkAccess=useCallback(()=>{
+    // Never replay a send or report. A lost acknowledgement is reconciled
+    // against the latest page using the existing client ID.
+    if(busy)return;
+    if(view==='retry'){void refresh();return;}
+    if(view!=='ready' || !page)return;
+    const cursor=target?.id ?? page.messages[page.messages.length-1]?.id;
+    const reading=target || !follow.current || page.messages.length>30;
+    void refresh(reading && cursor ? {check:cursor} : undefined);
+  },[refresh,view,busy,target,page]);
+  useImperativeHandle(checkChat,()=>checkAccess,[checkAccess]);
   useLayoutEffect(()=>{
     if(view!=='ready' || busy || !page)return;
-    const timer=window.setTimeout(()=>{
-      const cursor=target?.id ?? page.messages[page.messages.length-1]?.id;
-      const reading=target || !follow.current || page.messages.length>30;
-      void refresh(reading && cursor ? {check:cursor} : undefined);
-    },15000);
+    const timer=window.setTimeout(checkAccess,15000);
     return ()=>clearTimeout(timer);
-  },[refresh,view,busy,target,page]);
+  },[checkAccess,view,busy,page]);
   useLayoutEffect(()=>{
     const el=log.current;
     if(!el || !page)return;

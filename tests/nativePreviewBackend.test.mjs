@@ -1,3 +1,5 @@
+import {createHash} from 'node:crypto';
+import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {cpSync,copyFileSync,mkdtempSync,mkdirSync,writeFileSync,rmSync,symlinkSync} from 'node:fs';
@@ -356,4 +358,91 @@ test('device package keeps exact Street assets including dynamic voice, runner a
  }
  for(const root of [source,dir])rmSync(join(root,'street','replay','zak-1.webp'));
  assert.throws(()=>verifyStreetAssets(dir,source),/Missing Street asset: replay\/zak-1/);
+});
+
+const documentText=JSON.stringify({version:'fixture-1',
+ ...Object.fromEntries(['privacy','terms','imprint'].map(title=>[title,{
+  title,sections:[{heading:'Heading',body:'Body '+title}]
+ }]))});
+function reviewEnv(raw=documentText){
+ const hash=createHash('sha256').update(raw).digest('hex');
+ return {...internalEnv,RUNNIT_NATIVE_REVIEWED_ACCOUNT:'true',RUNNIT_NATIVE_LEGAL_PAGES_JSON:raw,
+  RUNNIT_NATIVE_ACCOUNT_REVIEW:[dispatchSha,internalEnv.RUNNIT_NATIVE_TEST_REF,hash].join(':')};
+}
+test('account candidate is explicit and binds exact documents, project and checked-out revision',()=>{
+ const env=reviewEnv();
+ assert.doesNotThrow(()=>validateNativeDispatch(env,dispatchSha));
+ const config=previewEnvironment(env);
+ assert.equal(config.VITE_LEGAL_PAGES_ENABLED,'true');
+ assert.equal(config.VITE_ACCOUNT_DELETION_REQUESTS_ENABLED,'true');
+ const pages=JSON.parse(config.VITE_APPROVED_LEGAL_PAGES_JSON);
+ assert.deepEqual(Object.keys(pages),['version','privacy','terms','imprint']);
+ for(const key of ['privacy','terms','imprint'])assert.deepEqual(pages[key],JSON.parse(documentText)[key]);
+ for(const flag of ['VITE_IOS_PREVIEW_SMOKE','VITE_SHARED_COURSES_TEST','VITE_BETA_REGIONS_ENABLED','VITE_BETA_ELO_ENABLED'])
+  assert.equal(config[flag],'false');
+ const disabled=previewEnvironment({...env,RUNNIT_NATIVE_REVIEWED_ACCOUNT:'false'});
+ assert.deepEqual(disabled,previewEnvironment(internalEnv));
+ for(const patch of [{RUNNIT_NATIVE_ACCOUNT_REVIEW:undefined},{RUNNIT_NATIVE_REVIEWED_ACCOUNT:'yes'},
+   {RUNNIT_NATIVE_ACCOUNT_REVIEW:env.RUNNIT_NATIVE_ACCOUNT_REVIEW.replace(internalEnv.RUNNIT_NATIVE_TEST_REF,'abcdefghijklmnopqrst')},
+   {RUNNIT_NATIVE_LEGAL_PAGES_JSON:documentText+' '},{RUNNIT_NATIVE_LEGAL_PAGES_JSON:undefined},
+   {GITHUB_SHA:'b'.repeat(40),RUNNIT_EXPECTED_COMMIT:'b'.repeat(40)},
+   {GITHUB_REF:'refs/heads/main'},{RUNNIT_EXTERNAL_BETA:'true'},{RUNNIT_TEST_BACKEND:'true'},
+   {RUNNIT_NATIVE_INTERNAL_BETA:'false'},{RUNNIT_BUILD_TESTFLIGHT:'false'},
+   {RUNNIT_BUILD_SIMULATOR:'true'},{RUNNIT_UPLOAD_TESTFLIGHT:'true',GITHUB_RUN_ATTEMPT:'2'}]){
+  assert.throws(()=>previewEnvironment({...env,...patch}));
+ }
+ for(const mode of ['test','offline'])assert.throws(()=>previewEnvironment({...env,RUNNIT_NATIVE_BACKEND_MODE:mode}));
+ assert.throws(()=>validateNativeDispatch(env,'b'.repeat(40)));
+});
+test('review hash alone cannot enable missing, malformed, draft or oversized legal text',()=>{
+ for(const raw of ['{}','not JSON',documentText.replace('fixture-1','QA 1'),
+   documentText.replace('Body terms','Kein gültiger Rechtstext.'),
+   JSON.stringify({...JSON.parse(documentText),internalNote:'not for bundling'}),documentText.replace('Body terms','[OFFEN]'),
+   documentText.replace('Body terms','ü'.repeat(14000)).replace('Body imprint','ü'.repeat(14000))]){
+  assert.throws(()=>previewEnvironment(reviewEnv(raw)),/invalid approved account documents/);
+ }
+});
+test('reviewed internal build requires read-only sprint confirmation after the email check',async()=>{
+ const config=previewEnvironment(reviewEnv());
+ const token='runnit/sprint-60-v1';
+ const reply={ok:true,status:200,redirected:false,json:async()=>token};
+ let checked=0;
+ const probe=async response=>{
+  const calls=[];
+  const request=async(url,init)=>{
+   calls.push(url);
+   if(calls.length===1)return {...reply,json:async()=>({external:{email:true}})};
+   assert.equal(url,config.VITE_SUPABASE_URL+'/rest/v1/rpc/runnit_sprint_capability');
+   assert.equal(init.method,'POST');
+   assert.equal(init.body,'{}');
+   assert.equal(init.headers['x-client-info'],token);
+   assert.equal(init.headers.apikey,config.VITE_SUPABASE_ANON_KEY);
+   assert.equal(init.headers.authorization,undefined);
+   assert.equal(init.cache,'no-store');
+   assert.equal(init.redirect,'error');
+   assert.ok(init.signal instanceof AbortSignal);
+   checked++;
+   return response;
+  };
+  await checkTestBackend(config,request,{internalBeta:true});
+  assert.equal(calls.length,2);
+ };
+ await probe(reply);
+ for(const patch of [{status:204},{ok:false},{redirected:true},{json:async()=>[token]},
+   {json:async()=>null},{json:async()=>{throw Error('private response');}}]){
+  await assert.rejects(probe({...reply,...patch}),{message:'Current sprint contract unconfirmed on RUNNIT-BETA'});
+ }
+ assert.equal(checked,7);
+});
+test('reviewed content never enters the signing or simulator jobs',()=>{
+ const flow=readFileSync(new URL('../.github/workflows/ios-preview.yml',import.meta.url),'utf8');
+ assert.match(flow,/reviewed_account:\s*\n\s*description:[^\n]*\n\s*required: true\s*\n\s*type: boolean\s*\n\s*default: false/);
+ for(const key of ['RUNNIT_NATIVE_LEGAL_PAGES_JSON','RUNNIT_NATIVE_ACCOUNT_REVIEW']){
+  const input='inputs.reviewed_account && secrets.'+key;
+  assert.ok(!flow.includes('vars.'+key));
+  assert.equal(flow.split(input).length,2);
+  assert.ok(flow.indexOf('RUNNIT_NATIVE_REVIEWED_ACCOUNT:')<flow.indexOf(' --validate-dispatch'));
+  assert.ok(flow.lastIndexOf(input)>flow.indexOf('Build explicitly authorized internal mixed-data beta'));
+  assert.ok(flow.lastIndexOf(input)<flow.indexOf('Prepare clean native shell'));
+ }
 });

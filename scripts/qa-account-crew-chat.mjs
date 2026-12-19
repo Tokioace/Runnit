@@ -164,6 +164,18 @@ try{
   const alert=thread.getByRole('alert')
   const nextList=req=>req.url()===backend+chatRPC&&req.postDataJSON()?.p_action==='list'
   const frame=()=>page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))))
+  async function recheck(event,cursor=null){
+    const at=calls.length
+    await Promise.all([
+      page.waitForResponse(response=>nextList(response.request())),
+      page.evaluate(type=>window.dispatchEvent(new Event(type)),event)
+    ])
+    await frame()
+    assert.deepEqual(calls.slice(at),['list'])
+    assert.equal(reads.at(-1),cursor)
+    assert.equal(await panel.count(),0)
+    await privateOnly()
+  }
   async function privateOnly(){
     assert.equal(page.url(),url)
     const tokens=[title,crewId,uuid(6),uuid(7),revision,draft,...retired,...history.flatMap(m=>[m.text,m.client_id])]
@@ -274,7 +286,7 @@ try{
       assert.match(await alert.textContent(),/Versand nicht bestätigt/)
       assert.equal(await posts.count()+await button('Nachricht melden').count(),0)
       await capture('crew-chat-uncertain',alert)
-      await Promise.all([page.waitForRequest(nextList),refresh.click()])
+      await recheck('online')
     }
     await message(text).waitFor()
     assert.equal(await message(text).count(),1)
@@ -307,17 +319,31 @@ try{
     await frame()
     assert.equal(reads.at(-1),first.id)
     assert.deepEqual(await texts.allTextContents(),history.map(m=>m.text))
+    await recheck('online',first.id)
+    assert.deepEqual(await texts.allTextContents(),history.map(m=>m.text))
     hold=Promise.withResolvers()
     try{
       await Promise.all([page.waitForRequest(nextList),refresh.click()])
       assert.ok(await input.isEditable())
       await input.fill(draft)
+      const at=calls.length
+      await page.evaluate(()=>window.dispatchEvent(new Event('online')))
+      await frame()
+      assert.deepEqual(calls.slice(at),[])
       await privateOnly()
     }finally{hold.resolve();hold=undefined}
     await message(first.text).waitFor({state:'detached'})
     await current()
     assert.equal(await input.inputValue(),draft)
     assert.ok(await input.evaluate(el=>document.activeElement===el))
+    // Neither event by itself implies a page suspension or a new identity.
+    for(const event of ['focus','online']){
+      await recheck(event)
+      await current()
+      assert.equal(await input.inputValue(),draft)
+      assert.ok(await input.evaluate(el=>document.activeElement===el))
+      assert.equal(sends.length,0)
+    }
     await sendOnce(0,false)
     await sendOnce(1,true)
     await current()
@@ -354,6 +380,21 @@ try{
     await hidden()
     await open()
 
+    // pagehide may arrive while visibilityState still reports visible.
+    await input.fill(draft)
+    allowChat=false
+    const away=calls.length
+    await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pagehide')))
+    await thread.waitFor({state:'detached'})
+    await page.evaluate(()=>window.dispatchEvent(new Event('online')))
+    await frame()
+    await hidden()
+    assert.deepEqual(calls.slice(away),[])
+    await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow')))
+    await entry.waitFor()
+    assert.deepEqual(calls.slice(away),['crews'])
+    await open()
+
     // A message attributed to a pending invitation invalidates the page.
     invalidSender=true
     await refresh.click()
@@ -364,9 +405,11 @@ try{
     await open()
 
     // Access is withdrawn at the server while the thread is visible.
+    await input.fill(draft)
     await review()
     revoked=true
-    await alert.waitFor({timeout:22000})
+    await recheck('online',latest.id)
+    await alert.waitFor()
     assert.equal(await thread.locator('blockquote').count(),0)
     assert.equal(reports.length,0)
     await hidden()
@@ -385,6 +428,10 @@ try{
     await login(runner)
     await open()
     await review()
+    await recheck('online',latest.id)
+    assert.equal(await reason.inputValue(),'abuse')
+    assert.equal(await thread.locator('blockquote').textContent(),latest.text)
+    assert.equal(reports.length,0)
     await capture('crew-chat-report',submit)
     expectedReport='abuse'
     await submit.click()

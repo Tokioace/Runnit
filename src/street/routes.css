@@ -399,10 +399,8 @@
 .rt-countdown progress {margin-block:14px 3px}
 @media(prefers-reduced-motion:no-preference) {
   .rt-countdown strong {animation:rt-tick .25s ease-out}
-  .rt-sign {animation:rt-arrive .36s ease-out}
   .rt-actions a:active,.rt-actions button:active,.rt-switch button:active {transform:scale(.97)}
   @keyframes rt-tick {from{transform:scale(.88)}}
-  @keyframes rt-arrive {from{opacity:.3;transform:translateX(-22px)}}
 }
 @media(max-height:700px) {
   .rt-run>.rt-venue {min-height:80px}
@@ -719,6 +717,15 @@
   .rt-page .rt-course>span {font-size:1.02rem}
   .rt-page .rt-course small {margin-top:3px;font-size:.83rem}
   .rt-page .rt-search button {min-width:80px;padding:6px}
+}
+/* Keep the chrome lettering readable from the first paint. Reserve the
+   coach's four-line slot even after dismissal so the controls stay put. */
+@media (max-width:370px) and (orientation:portrait) {
+  .rt-hero .rt-titlebar {min-height:64px}
+}
+@media (max-width:370px) and (max-height:590px) and (orientation:portrait) {
+  .rt-page .rt-sign {padding-bottom:0}
+  .rt-page .rt-sign h1 {font-size:clamp(1.5rem,4.4dvh,1.7rem)}
 }
 @media (min-width:550px) and (max-height:590px) and (orientation:landscape) {
   .rt-page[data-route-view=directory] .aero-wrap {

@@ -2,6 +2,7 @@ import {profileBody,visorStyle,type Look} from '../settings';
 import {comicLens,teamLens,hideShield,type ComicFrame} from './comicModel';
 import {blinkOnset,blinkSpan,type AthleteCataloguePart} from './studioView.ts';
 import {catalogueTarget} from './catalogueTarget.ts';
+import {releaseDetachedCanvas} from '../replayClock.ts';
 import {athleteDevice} from './athleteDevice';
 
 // The gallery and the Creator each own their canvas. Explicit captures
@@ -38,6 +39,7 @@ export async function openAthlete(canvas:HTMLCanvasElement,id:0|1,signal:AbortSi
   }
   return {
     dispose(){shelf?.dispose();dispose();},
+    releaseDetached:()=>releaseDetachedCanvas(canvas,gl),
     lost:()=>gl.isContextLost(),
     sample(field:AthleteCataloguePart,look:Look){
       if(signal.aborted||profileBody(look)!==id)return;

@@ -1794,6 +1794,7 @@ async function exerciseDuels(browser,root,output) {
       let hideDuel=false,resultsOffline=false
       let planning=false, ranking=false, rankingReads=0, fitting=!!shared
       let missingReplay=!!shared&&actor===host
+      let blockPlayer=!!beforeCommit && !hiddenStatus, deniedPlayerRequests=0
       page.on('pageerror', e=>failures.push(e.message))
       await page.routeWebSocket('**/*', socket=>socket.close())
       // An outage interrupts local playback evidence, not the other
@@ -1867,6 +1868,10 @@ async function exerciseDuels(browser,root,output) {
       await page.route('**/*',async route=>{
         const req=route.request(), url=new URL(req.url()), path=url.pathname
         if (url.origin===origin && !path.startsWith('/api/')) {
+          if (blockPlayer && /^\/assets\/SprintReplay-[^/]+\.js$/.test(path)) {
+            deniedPlayerRequests++
+            return route.abort('failed')
+          }
           const file=resolve(root,req.isNavigationRequest()?'index.html':'.'+path)
           if (file.startsWith(root+sep)) return route.fulfill({path:file}).catch(()=>route.abort())
         }
@@ -2294,6 +2299,25 @@ async function exerciseDuels(browser,root,output) {
               assert.equal(await finish.locator('.st-result').count(),0)
               if(interrupt)assert.equal(await finish.locator('.account-replay').count(),0)
               if(beforeCommit)assert.equal(await finish.locator('strong[data-time-status=waiting]').textContent(),'Zeit steht aus')
+              if(blockPlayer){
+                // Fail the real JS import, independently of the result RPC.
+                // Recover the original paused timeline without another write.
+                const panel=finish.locator('.account-replay')
+                const reload=panel.getByRole('button',{name:'Replay erneut laden',exact:true})
+                await reload.waitFor()
+                assert.ok(deniedPlayerRequests>0)
+                assert.equal(await panel.getByRole('slider').count(),0)
+                const writes=[...mutations]
+                await capture('player-offline')
+                blockPlayer=false
+                await reload.click()
+                await panel.getByRole('button',{name:'Replay starten',exact:true}).waitFor()
+                assert.deepEqual(mutations,writes)
+                const clock=panel.getByRole('slider',{name:'Zeit im Replay',exact:true})
+                assert.equal(await clock.inputValue(),'0')
+                assert.equal(await clock.getAttribute('max'),String(results.get(actor).time_ms))
+                await finish.evaluate(el=>el.scrollTop=0)
+              }
               await capture('waiting')
               // The synthetic GPS run must have reached the actual pending
               // store. A 951 restart would prune a 60 m record in v1.

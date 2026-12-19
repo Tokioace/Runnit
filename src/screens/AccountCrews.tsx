@@ -131,6 +131,7 @@ export default function AccountCrews({userId,session}:Props){
   const [reported,done]=useState(false);
   const [error,warn]=useState('');
   const flight=useRef<AbortController>();
+  const checkChat=useRef<(()=>void)|null>(null);
   const review=useRef<HTMLElement>(null);
   useLayoutEffect(()=>{
     if(!choice || !review.current)return;
@@ -169,9 +170,11 @@ export default function AccountCrews({userId,session}:Props){
     }
   },[session,userId]);
   useLayoutEffect(()=>{
+    let away=false;
     const clear=()=>{
       flight.current?.abort();
       flight.current=undefined;
+      checkChat.current=null;
       show(undefined);
       select(undefined);
       ask(undefined);
@@ -181,17 +184,28 @@ export default function AccountCrews({userId,session}:Props){
       warn('');
     };
     const visibility=()=>{if(document.visibilityState!=='visible')clear()};
-    const restore=(event:PageTransitionEvent)=>{if(event.persisted)void submit()};
-    const off=subscribeVisibleRefresh(()=>void submit(),window,document);
+    const hide=()=>{away=true;clear()};
+    const restore=(event:PageTransitionEvent)=>{
+      if(!away && !event.persisted)return;
+      away=false;
+      void submit();
+    };
+    const off=subscribeVisibleRefresh(()=>{
+      if(away)return;
+      // Focus and reconnect alone do not retire a visible conversation.
+      // Its own authenticated read checks this exact crew revision.
+      if(checkChat.current)checkChat.current();
+      else void submit();
+    },window,document);
     document.addEventListener('visibilitychange',visibility);
-    window.addEventListener('pagehide',clear);
+    window.addEventListener('pagehide',hide);
     window.addEventListener('pageshow',restore);
     session.addEventListener('abort',clear);
     void submit();
     return ()=>{
       off();
       document.removeEventListener('visibilitychange',visibility);
-      window.removeEventListener('pagehide',clear);
+      window.removeEventListener('pagehide',hide);
       window.removeEventListener('pageshow',restore);
       session.removeEventListener('abort',clear);
       flight.current?.abort();
@@ -200,7 +214,7 @@ export default function AccountCrews({userId,session}:Props){
   },[session,submit]);
   if(session.aborted)return null;
   if(chat && selected && selected.role!=='invited')return <AccountCrewChat crew={selected} userId={userId}
-    session={session} back={()=>void submit()}/>;
+    session={session} checkChat={checkChat} back={()=>void submit()}/>;
   return <AccountSocial tab="crew">
     {error?<section className="aero-glass">
       <p role="alert">{error}</p>

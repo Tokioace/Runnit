@@ -1,4 +1,7 @@
 // Build-time guard only. Never output credentials or accept admin keys.
+import { isDeepStrictEqual } from 'node:util';
+import { createHash } from 'node:crypto';
+import { parseApprovedLegalPages } from '../src/lib/parseApprovedLegalPages.ts';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { closeSync, constants, fstatSync, lstatSync, openSync, readdirSync, readFileSync } from 'node:fs';
@@ -6,6 +9,32 @@ import { join } from 'node:path';
 import { archivedRunnerAsset } from './bundle-import-report.mjs';
 
 import {PRODUCTION_REF,MIXED_BETA_REF,isSyntheticTestProjectRef} from './synthetic-test-target.mjs';
+// Account requests and legal text are a single, opt-in content change to
+// the existing signed build. A review is scoped to one develop SHA, one
+// project and the exact reviewed UTF-8 bytes. Never log the supplied text.
+function selectedAccount(env){
+ const selected=env.RUNNIT_NATIVE_REVIEWED_ACCOUNT??'false';
+ if(selected==='false')return null;
+ if(selected!=='true'||env.RUNNIT_NATIVE_INTERNAL_BETA!=='true'||
+    env.RUNNIT_BUILD_TESTFLIGHT!=='true'||env.RUNNIT_BUILD_SIMULATOR!=='false'||
+    env.RUNNIT_TEST_BACKEND!=='false'||env.RUNNIT_EXTERNAL_BETA==='true')
+  throw Error('Reviewed account requires the existing signed internal beta path');
+ return true;
+}
+function reviewedAccount(env){
+ if(!selectedAccount(env))return null;
+ const raw=env.RUNNIT_NATIVE_LEGAL_PAGES_JSON;
+ const pages=parseApprovedLegalPages(raw,'true');
+ if(!pages||Buffer.byteLength(raw,'utf8')>48*1024||!isDeepStrictEqual(JSON.parse(raw),pages)||
+    pages.version==='QA 1'||JSON.stringify(pages).includes('Kein gültiger Rechtstext.'))
+  throw Error('Missing or invalid approved account documents');
+ const hash=createHash('sha256').update(raw,'utf8').digest('hex');
+ if(env.RUNNIT_NATIVE_ACCOUNT_REVIEW!==[env.GITHUB_SHA,MIXED_BETA_REF,hash].join(':'))
+  throw Error('Account review does not match the selected commit, project and documents');
+ // Include only the three public pages and fields supported by the client.
+ return {VITE_LEGAL_PAGES_ENABLED:'true',VITE_APPROVED_LEGAL_PAGES_JSON:JSON.stringify(pages),
+  VITE_ACCOUNT_DELETION_REQUESTS_ENABLED:'true'};
+}
 // Validate the selected manual job before dependencies, credentials or paid runners.
 export function validateNativeDispatch(env,checkoutCommit){
  if(env.GITHUB_EVENT_NAME!=='workflow_dispatch')throw Error('Native dispatch validation requires a manual workflow');
@@ -31,6 +60,7 @@ export function validateNativeDispatch(env,checkoutCommit){
   if(typeof selected!=='string'||!/^[0-9a-f]{40}$/.test(selected)||selected!==sha)
    throw Error('Selected commit differs from workflow commit');
  }
+ selectedAccount(env);
 }
 // Do not let a .env file enable an experimental surface on a web or beta build.
 // The native wrapper validates the synthetic project before dropping its inputs.
@@ -49,6 +79,7 @@ export function assertSharedCourseBuild(system,config){
 export function previewEnvironment(env){
  const mode=env.RUNNIT_NATIVE_BACKEND_MODE||'offline';
  if(mode!=='offline'&&mode!=='test'&&mode!=='internal-beta')throw Error('Unknown native preview backend mode');
+ if(mode!=='internal-beta'&&selectedAccount(env))throw Error('Reviewed account requires RUNNIT-BETA');
  const flags={
   VITE_SHARED_COURSES_TEST:mode==='internal-beta'?'false':'true',
   VITE_ACCOUNT_DELETION_REQUESTS_ENABLED:'false',
@@ -70,6 +101,7 @@ export function previewEnvironment(env){
   // Never treat this target as synthetic or infer approval from a legacy flag.
   if(env.RUNNIT_NATIVE_INTERNAL_BETA!=='true')throw Error('Explicit internal beta authorization required');
   validateNativeDispatch(env,env.GITHUB_SHA);
+  Object.assign(flags,reviewedAccount(env));
   if(ref!==MIXED_BETA_REF)throw Error('Internal beta requires exact RUNNIT-BETA project');
   if(env.RUNNIT_NATIVE_TEST_DATA_CONFIRMED!==undefined)throw Error('Internal beta must not assert synthetic provenance');
  }else{
@@ -109,6 +141,19 @@ export async function checkTestBackend(config,request=fetch,{internalBeta=false}
  try{settings=await response.json();}catch{throw Error('Invalid test backend Auth settings');}
  if(typeof settings?.external?.email!=='boolean')throw Error('Invalid test backend Auth settings');
  if(!settings.external.email)throw Error('Test backend email sign-in disabled');
+ if(internalBeta&&config.VITE_ACCOUNT_DELETION_REQUESTS_ENABLED==='true'){
+  // Read only the same anonymous, zero-argument capability as the client.
+  // Never create a user or submit a deletion request during preparation.
+  const capability='runnit/sprint-60-v1';
+  try{
+   const result=await request(config.VITE_SUPABASE_URL+'/rest/v1/rpc/runnit_sprint_capability',{
+    method:'POST',headers:{apikey:config.VITE_SUPABASE_ANON_KEY,'Content-Type':'application/json',
+     'x-client-info':capability},body:'{}',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(10000)
+   });
+   if(result.ok && result.status===200 && !result.redirected && await result.json()===capability)return;
+  }catch{ /* Do not forward untrusted backend text to the build log. */ }
+  throw Error('Current sprint contract unconfirmed on RUNNIT-BETA');
+ }
 }
 // Inspect the actual build output, not only the environment supplied to Vite.
 // The Swift preview methods verify their runtime independently. No simulator
@@ -240,6 +285,8 @@ async function main(){
  // Do not pass build credential source variables into the build subprocess.
  const env={...process.env,...config};
  delete env.RUNNIT_VERIFIED_COURSE_REF;
+ delete env.RUNNIT_NATIVE_LEGAL_PAGES_JSON;
+ delete env.RUNNIT_NATIVE_ACCOUNT_REVIEW;
  if(env.RUNNIT_NATIVE_BACKEND_MODE==='test')env.RUNNIT_VERIFIED_COURSE_REF=env.RUNNIT_NATIVE_TEST_REF;
  for(const key of Object.keys(env))if(key.startsWith('RUNNIT_NATIVE_TEST_'))delete env[key];
  buildWeb(config,env,'dist',{internalBeta});
