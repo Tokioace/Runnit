@@ -118,8 +118,10 @@ class SprintInputTest(unittest.TestCase):
         caller = (source / 'test_sprint_restore.sh').read_text(encoding='utf-8')
         self.assertIn('-d "$restored_db" -f test_sprint_restored_upgrade.sql', caller)
         self.assertIn('for client in legacy current;', caller)
-        self.assertLess(caller.index('COMMIT;', caller.index('INSERT INTO public.ghost_run_sessions')),
-                        caller.index('test_sprint_reconnect.sql'))
+        training = (source / 'test_sprint_training_60.sql').read_text()
+        self.assertLess(training.index('INSERT INTO public.ghost_run_sessions'), training.index('COMMIT;'))
+        self.assertLess(caller.index('-f test_sprint_training_60.sql'),
+                        caller.index('-f test_sprint_reconnect.sql'))
 
     def test_restore_checks_archived_git_sources_against_every_real_rpc_pin(self):
         source = builder['SOURCE']

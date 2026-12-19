@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 19. Dezember 2026 · V491 · Abmeldung nach der Sitzungserneuerung · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 19. Dezember 2026 · V492 · Sprintregeln nach einem Serverneustart · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V491
+## Aktueller Prüfstand V492
+
+[V492](street-qa.md#v492) erweitert ausschließlich die Wiederherstellungsprobe. Auf der zweiten Datenbank wird nach dem Upgrade eine 60-m-Zeit festgeschrieben und nach einem Neustart wieder abgerufen. Die Tests verlangen weiterhin genau 50, 60 und 100 m als Sprintziele. Die geschützte Webvorschau bleibt auf dem geprüften App-Code von V491. Für den echten Server fehlen weiterhin eine nachgewiesene Wiederherstellung des genehmigten Backups und die geschützte Umstellung.
+
+## Prüfstand V491
 
 [V491](street-qa.md#v491) behebt einen Fehler bei der regulären Abmeldung nach Erneuerung der Sitzung. Die Schutzprüfung gegen einen zwischenzeitlichen Kontowechsel bleibt erhalten. Die Prüfung mit dem 951-Testkonto bestätigte, dass der alte Sprint unsichtbar bleibt und die 60-m-Bestzeit, der Ghost und der Look wiederhergestellt werden. Der echte Server bestätigte um 03:15 UTC weiterhin nur das bisherige Schema. Vor einer Freischaltung die getrennte Wiederherstellung des genehmigten Backups nachweisen.
 

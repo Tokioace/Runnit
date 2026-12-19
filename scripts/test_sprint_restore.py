@@ -79,8 +79,15 @@ case "${0##*/}" in
   id) echo postgres ;;
   initdb) mkdir "$2" ;;
   pg_ctl)
-    if [[ ${!#} == start ]]; then touch "$2/postmaster.pid"
-    else echo stopped >>calls; fi ;;
+    case "${!#}" in
+      start) touch "$2/postmaster.pid" ;;
+      restart)
+        [[ -f "$2/postmaster.pid" && -f written && $* == *"listen_addresses='' -k "* ]]
+        echo restart >>calls
+        touch restarted ;;
+      stop) echo stopped >>calls ;;
+      *) exit 2 ;;
+    esac ;;
   createdb) [[ $* == *'--template=template0 runnit_951_restored' ]] ;;
   pg_dump)
     [[ $* == *'-h /var/run/postgresql --format=custom --dbname=runnit_951_source' ]]
@@ -103,8 +110,29 @@ case "${0##*/}" in
         else touch read; fi
         printf 't'; printf '|t%.0s' {1..17}
         printf '\n%064d|%064d\n' "$sys" "$data" ;;
+      test_sprint_training_60.sql)
+        [[ $source == false && $* == *'-d runnit_951_restored '* ]]
+        touch written
+        echo training >>calls ;;
+      'SELECT pg_postmaster_start_time()')
+        [[ $source == false && -f written ]]
+        if [[ -f restarted && $CASE != stale ]]; then echo 2; else echo 1; fi ;;
+      test_sprint_reconnect.sql|test_sprint_duel_mixed.sql|test_sprint_after_restart.sql)
+        [[ $source == false && -f restarted && $* == *'-d runnit_951_restored '* ]]
+        case "$*" in
+          *'client=legacy '*) echo legacy >>calls ;;
+          *'client=current '*) echo current >>calls; [[ $CASE != disconnect ]] ;;
+          *'phase=50 '*) echo 50 >>calls ;;
+          *'phase=100 '*) echo 100 >>calls ;;
+          *test_sprint_after_restart.sql) echo slots >>calls; touch checked ;;
+          *) exit 2 ;;
+        esac ;;
       test_sprint_history_rows.sql|test_sprint_restore_check.sql)
         echo rows
+        if ! $source && [[ -f written ]]; then
+          if [[ $CASE != lost || ! -e restarted ]]; then echo training; fi
+          if [[ $CASE == leak && -e checked ]]; then echo leaked; fi
+        fi
         if ! $source && [[ $CASE == altered && ${!#} == test_sprint_history_rows.sql ]]; then echo changed; fi ;;
       test_sprint_restored_upgrade.sql)
         ! $source || exit 1
@@ -112,6 +140,10 @@ case "${0##*/}" in
         echo upgrade >>calls ;;
       sprint_transition_preflight.sql)
         [[ $CASE != invalid ]] || exit 1
+        if [[ -f checked ]]; then
+          echo rechecked >>calls
+          if [[ $CASE == permissions ]]; then echo f; exit 0; fi
+        fi
         printf 't'; printf '|t%.0s' {1..15} ;;
       *) exit 2 ;;
     esac ;;
@@ -121,19 +153,26 @@ esac
             fake.chmod(0o700)
             for name in ('id', 'psql', 'initdb', 'pg_ctl', 'createdb', 'pg_dump', 'pg_restore'):
                 (root / name).symlink_to(fake)
-            for case in ('match', 'same', 'drift', 'changed', 'broken', 'invalid', 'altered'):
+            # Last successfully reached stage for each simulated outcome.
+            order = ['upgrade', 'training', 'restart', 'legacy', 'current', '50', '100', 'slots', 'rechecked']
+            for case, last in {
+                'same': None, 'drift': None, 'changed': None, 'broken': None,
+                'invalid': 'upgrade', 'altered': 'upgrade', 'stale': 'restart',
+                'lost': 'restart', 'disconnect': 'current', 'leak': 'rechecked',
+                'permissions': 'rechecked', 'match': 'rechecked',
+            }.items():
                 with self.subTest(case=case):
                     (root/'calls').write_text('')
-                    (root/'read').unlink(missing_ok=True)
+                    for state in ('read', 'written', 'restarted', 'checked'):
+                        (root/state).unlink(missing_ok=True)
                     env = dict(PATH=temp + ':/usr/bin:/bin', PG_MAJOR='17', POSTGRES_USER='postgres',
                                POSTGRES_DB='runnit_schema_test', CASE=case)
                     result = subprocess.run(['bash','-x'], input=program, env=env, text=True,
                                             capture_output=True, timeout=6)
                     self.assertEqual(result.returncode == 0, case == 'match', result.stderr)
                     self.assertNotIn('0'*24, result.stdout + result.stderr)
-                    upgraded = case in ('match', 'invalid', 'altered')
-                    self.assertEqual((root/'calls').read_text().splitlines(),
-                                     ['upgrade', 'stopped'] if upgraded else ['stopped'])
+                    expected = order[:order.index(last)+1] if last else []
+                    self.assertEqual((root/'calls').read_text().splitlines(), expected + ['stopped'])
 
     def test_requires_distinct_clusters_and_stable_source(self):
         self.assertEqual(self.exercise('match'), (0, ['source', 'recovery', 'source']))

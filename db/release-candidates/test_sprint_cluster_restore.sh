@@ -68,3 +68,30 @@ upgraded=$(fingerprint "$work" "$target_db" test_sprint_history_rows.sql)
 unchanged=$(inventory "$source_socket" "$source_db")
 [[ $upgraded == "$history" && $unchanged == "$before" ]]
 echo '[sprint-cluster] restored upgrade preserved account history and the original source'
+
+# A new connection is not a server restart. Retain one real commit on
+# the synthetic target, then reopen only its private data directory.
+target=("${sql[@]}" -h "$work" -d "$target_db")
+"${target[@]}" -f test_sprint_training_60.sql
+committed=$(fingerprint "$work" "$target_db" test_sprint_history_rows.sql)
+[[ $committed != "$upgraded" ]]
+started=$("${target[@]}" -c 'SELECT pg_postmaster_start_time()')
+pg_ctl -D "$work/data" -l "$work/server.log" -w -t 25 -m fast \
+  -o "-c listen_addresses='' -k $work -p $PGPORT" restart >/dev/null
+restarted=$("${target[@]}" -c 'SELECT pg_postmaster_start_time()')
+[[ -n $started && -n $restarted && $started != "$restarted" ]]
+recovered=$(fingerprint "$work" "$target_db" test_sprint_history_rows.sql)
+[[ $recovered == "$committed" ]]
+for client in legacy current; do
+  "${target[@]}" -v client="$client" -f test_sprint_reconnect.sql
+done
+for meters in 50 100; do
+  "${target[@]}" -v phase="$meters" -v client=mixed -v race='' -v fingerprint='' -f test_sprint_duel_mixed.sql
+done
+"${target[@]}" -f test_sprint_after_restart.sql
+after_restart=$("${target[@]}" -f sprint_transition_preflight.sql)
+[[ $after_restart == "$flags" ]]
+final=$(fingerprint "$work" "$target_db" test_sprint_history_rows.sql)
+source_after=$(inventory "$source_socket" "$source_db")
+[[ $final == "$committed" && $source_after == "$before" ]]
+echo '[sprint-cluster] reboot preserved training, both clients, 50/60/100 only and original source'
