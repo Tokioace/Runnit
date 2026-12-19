@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {routePins} from '../src/street/mapPins.ts'
+import {finishCaption,routePins} from '../src/street/mapPins.ts'
 import {sketchPins} from '../src/street/sketchPins.ts'
 
 function layout(points,editable=false) {
@@ -38,4 +38,23 @@ test('a real loop, an ordinary open course and pending stops need no leader line
     for(const m of marks)assert.deepEqual([m.cx,m.cy],[m.x,m.y])
     if(points.length===3)assert.deepEqual(marks.map(m=>m.label),['A/B'])
   }
+})
+
+test('the 60 m finish caption clears the raised start pin on a narrow pitched track',()=>{
+  const start={x:91,y:76},end={x:111,y:30},tail={x:120,y:9}
+  assert.equal(finishCaption(start,end,tail,282,136),'right')
+  // Reverse the projected track across the map area outside the 55 px tools.
+  const mirror=({x,y})=>({x:227-x,y})
+  assert.equal(finishCaption(mirror(start),mirror(end),mirror(tail),282,136),'left')
+  assert.deepEqual(end,{x:111,y:30})
+})
+
+test('finish captions preserve a clear preferred side and avoid the runout and controls',()=>{
+  const point=(x,y)=>({x,y})
+  const side=(a,b,c)=>finishCaption(a,b,c,300,150)
+  assert.equal(side(point(55,70),point(130,70),point(165,70)),'above')
+  assert.equal(side(point(55,12),point(130,12),point(165,12)),'left')
+  assert.equal(side(point(65,118),point(65,50),point(65,15)),'right')
+  assert.equal(side(point(218,118),point(218,50),point(218,15)),'left')
+  assert.equal(side(point(140,126),point(110,62),point(87,38)),'right')
 })

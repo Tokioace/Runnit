@@ -7,3 +7,13 @@ export function routeMetres(length: number, position: number) {
   const done = position >= length ? total : Math.min(total - 1, Math.max(0, Math.round(position)))
   return { total: total+' m', done: done+' m', left: (total-done)+' m' }
 }
+
+// The cyan diamond labels the ghost. The signed gap for coach cues, however,
+// is positive when the runner is ahead. Keep both with the same accepted fix.
+export function routeGhostComparison(distance:number, ghostM:number|undefined, marginM:number) {
+  if (ghostM == null) return { gapM:null, ghostM:undefined, label:'im Ziel' }
+  const gapM = distance - ghostM
+  if (!Number.isFinite(gapM) || Math.abs(gapM) <= marginM)
+    return { gapM:null, ghostM:undefined, label:'Abstand unklar' }
+  return { gapM, ghostM, label:'ca. '+km(Math.abs(gapM))+(gapM>0?' hinter dir':' vor dir') }
+}

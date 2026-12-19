@@ -2035,3 +2035,9 @@ Lokal bestanden 2.772 Tests, TypeScript, die beiden regulären Webkonfiguratione
 Unter dem installierten Supabase-SDK führte eine unvollständige erste Antwort mit leerem Nutzerobjekt zu Löschaufrufen für Sitzung, PKCE und Nutzer. Der Adapter weist ungültige Antworten zurück, bevor sie die automatische Bereinigung auslösen. Die Formatsperre gilt nur für die Sitzung. Sie verändert weder den Speicherschlüssel noch den Zeitstempel. Gleichzeitige Aufrufer teilen eine zeitlich begrenzte Vorprüfung. Ein verspäteter Abschluss nach Ablauf darf keinen Client erstellen. Ein echtes Fehlen und eine echte Ablehnung der Erneuerung durch Auth bleiben gesonderte Fälle.
 
 Die SDK-Proben decken die erste abgewiesene und eine unvollständige Leseantwort ab. Die Prüfung zur Schlüsselspeicherung auf einem gesperrten iPhone und das Verhalten bei einem erst nach der Vorprüfung dauerhaft ausfallenden Gerät bleiben offen. Lokal bestanden 2.774 Tests, TypeScript, beide regulären Testkonfigurationen, Street-Build, 75 iOS-Projektprüfungen und zehn API-Tests ohne HTTP.
+
+## V475
+
+In der simulierten Aufnahme nach 8,1 s steht der Läufer bei rund 83 m und sein Ghost bei 50 m. Die Anzeige nennt jetzt den Ghost als etwa 33 m hinter dem Läufer. Innerhalb der bisherigen Unsicherheit bleibt der Abstand offen. Karte, Vergleich und Ansage nutzen dieselbe Differenz. Für die projizierte Zielmarke zählen die freie Fläche zwischen den Start- und Zielbeschriftungen, der Auslauf und der Platz neben den Kartenwerkzeugen. Die Browserprobe misst bei 320 und 390 Pixeln die gerenderten Abstände inklusive des CSS-Pseudoelements.
+
+Lokal bestanden 2.778 Tests, TypeScript, beide regulären Testkonfigurationen, Street-Build, 75 iOS-Projektprüfungen und zehn API-Tests ohne HTTP. Die Nachher-Aufnahmen fehlen noch.

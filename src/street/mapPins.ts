@@ -17,3 +17,31 @@ export function routePins(points: Point[], stops: Point[], editable: boolean) {
   })
   return {pins, loop}
 }
+
+type Pixel = {x:number,y:number}
+
+// Only move the caption. The 10 px timing dot and the end of the runout
+// stay on the projected course. Dimensions follow routeMap.css in CSS px.
+export function finishCaption(start:Pixel, end:Pixel, tail:Pixel, width:number, height:number) {
+  const dx=tail.x-end.x, dy=tail.y-end.y
+  const side=end.x<(width-65)/2?'right':'left'
+  const other=side==='right'?'left':'right'
+  const order=Math.abs(dx)>=Math.abs(dy)?['above',side,other]:[side,other,'above']
+  const offset=29/2+9
+  let best=order[0], clearance=-Infinity
+  for (const candidate of order) {
+    const x=end.x+(candidate==='above'?0:candidate==='left'?-offset:offset)
+    const y=end.y-(candidate==='above'?offset:0)
+    // The start pin is bottom anchored, with a 4 px tip below its 36 px circle.
+    const fromStart=Math.hypot(x-start.x,y-(start.y-22))-37
+    // Keep the entire runout visible, even when it runs diagonally.
+    const along=Math.max(0,Math.min(1,((x-end.x)*dx+(y-end.y)*dy)/(dx*dx+dy*dy||1)))
+    const fromLine=Math.hypot(x-end.x-along*dx,y-end.y-along*dy)-20
+    const fromTail=Math.hypot(x-tail.x,y-tail.y)-22
+    const fromEdge=Math.min(x,y,width-55-x,height-y)-18
+    const space=Math.min(fromStart,fromLine,fromTail,fromEdge)
+    if(space>=0)return candidate
+    if(space>clearance){best=candidate;clearance=space}
+  }
+  return best
+}

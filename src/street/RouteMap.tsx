@@ -8,7 +8,7 @@ import { readPosition } from './position'
 import { streetAuthPulse } from './sessionPulse'
 import { OWN_GPS_MAX_FIX_AGE_MS } from '../lib/mapOwnGpsProximity'
 import { validPoint, type Point } from './geometry'
-import { routePins } from './mapPins'
+import { finishCaption, routePins } from './mapPins'
 import { sketchPins } from './sketchPins'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import './routeMap.css'
@@ -426,10 +426,8 @@ export default function RouteMap(props: Props) {
     }
     const positionFinish=()=>{
       if(!finish||!runout)return
-      const end=m.project(stops[last]),tail=m.project(runout)
-      const dx=tail.x-end.x, dy=tail.y-end.y
-      const up=Math.abs(dx)>=Math.abs(dy)
-      finish.dataset.side=up?'above':end.x<(node.clientWidth-65)/2?'right':'left'
+      const start=m.project(pins[0].point), end=m.project(pins[pins.length-1].point)
+      finish.dataset.side=finishCaption(start,end,m.project(runout),node.clientWidth,node.clientHeight)
     }
     const markerAt = ({point,index:i,label}:typeof pins[number]) => {
       const el = document.createElement('span')

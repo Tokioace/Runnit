@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 19. Dezember 2026 · V474 · Sichere Wiederaufnahme nach einem Lesefehler · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 19. Dezember 2026 · V475 · Ghost-Abstand und Zielmarke · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V474
+## Aktueller Prüfstand V475
+
+[V475](street-qa.md#v475) korrigiert zwei in V468 gesichtete Unklarheiten. Der Ghost lag hinter dem Läufer und wirkte laut Beschriftung wie der Führende. In der kleinen Bahnkarte überdeckte der Start die Zielbeschriftung.
+
+## Prüfstand V474
 
 [V474](street-qa.md#v474) wartet vor der iOS-Anmeldung auf einen lesbaren Keychain-Eintrag oder eine bestätigte Abwesenheit. Das echte SDK wurde mit simulierter Bridge getestet. Ein Gerätetest steht aus.
 

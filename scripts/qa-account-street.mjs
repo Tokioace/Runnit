@@ -1559,6 +1559,20 @@ try {
     await draft.scrollIntoViewIfNeeded()
     assert.ok(await draft.isEnabled())
     assert.ok(await detail.evaluate(el=>el.scrollWidth<=el.clientWidth))
+    const clearance=await detail.locator('.rt-map').evaluate(el=>{
+      const box=sel=>el.querySelector(sel).getBoundingClientRect()
+      const a=box('.rt-pin.is-start'), b=box('.rt-track-finish'), tail=box('.rt-runout')
+      const caption=getComputedStyle(el.querySelector('.rt-track-finish'),'::before')
+      const offset=new DOMMatrixReadOnly(caption.transform)
+      const r=parseFloat(caption.width)/2
+      const x=b.x+b.width/2+offset.e+r, y=b.y+b.height/2+offset.f+parseFloat(caption.height)/2
+      const gap=rect=>Math.hypot(x-rect.x-rect.width/2,y-rect.y-rect.height/2)-rect.width/2-r
+      const view=el.getBoundingClientRect()
+      return {start:gap(a),runout:gap(tail),edge:Math.min(x-view.left,box('.rt-map-tools').left-x,
+        y-view.top,view.bottom-y)-r}
+    })
+    for(const [part,gap] of Object.entries(clearance))
+      assert.ok(gap>=2,'Finish caption too close to '+part+' at '+width+' ('+gap+' px)')
     await page.screenshot({path:resolve(output,'track-confirm-'+width+'.png'),animations:'disabled'})
     const tools=detail.locator('.sr-loc-tools')
     assert.equal(await tools.locator('a[target="_blank"][rel="noreferrer"]').count(),2)

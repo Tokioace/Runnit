@@ -651,14 +651,26 @@ try {
       for(let i=1;i<=12;i++){
         await fix(i,900)
         // Never announce a lead inside the V172 combined accuracy margin.
-        if(i===1||i===8)await panel.locator('.rt-ghost').filter({hasText:/Abstand unklar/}).waitFor()
+        if(i===1||i===8){
+          await panel.locator('.rt-ghost').filter({hasText:/Abstand unklar/}).waitFor()
+          assert.equal(await panel.locator('.rt-ghost-point').count(),0)
+        }
         if(i===9){
           // At 8.1 s the two recorded progress values differ by 33.36 m.
-          await panel.locator('.rt-ghost').filter({hasText:/Ghost.*Etwa 33 m vorn/i}).waitFor()
+          const comparison=panel.locator('.rt-ghost').filter({hasText:/Ghost\s+ca\. 33 m hinter dir/})
+          await comparison.waitFor()
+          await panel.locator('.rt-ghost-point').waitFor()
+          const progress=await panel.locator('.rt-live-progress progress').evaluate(el=>el.value)
+          assert.equal(Math.round(progress),83)
           await panel.locator('.rt-telemetry [data-ready="true"]').waitFor()
           for(const [width,height] of [[320,568],[390,844]]){
             await page.setViewportSize({width,height})
             await capture('history-ghost')
+            const badge=await comparison.boundingBox()
+            assert.ok(badge.x>=0 && badge.x+badge.width<=width && badge.y>=0 && badge.y+badge.height<=height,
+              'Ghost comparison outside viewport at '+width)
+            assert.ok(await comparison.evaluate(el=>el.scrollWidth<=el.clientWidth && el.scrollHeight<=el.clientHeight),
+              'Ghost comparison clipped at '+width)
           }
         }
       }

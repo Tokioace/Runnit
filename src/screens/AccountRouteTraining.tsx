@@ -15,7 +15,7 @@ import { withRequestDeadline } from '../lib/requestDeadline';
 import type { DraftCourse } from '../lib/sessionCourses';
 import { MAX_ACCURACY_M } from '../lib/sprintGps';
 import { supabase } from '../lib/supabaseClient';
-import { km, routeMetres } from '../street/courseUnits';
+import { km, routeGhostComparison, routeMetres } from '../street/courseUnits';
 import { atTime, cumulative } from '../street/geometry';
 import Runner from '../street/motion/Runner';
 import { readPref } from '../street/motion/settings';
@@ -67,11 +67,10 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
     ? atTime(opponent.points,state.elapsedMs) : undefined;
   // A visual comparison on a planned path, using the last accepted fix
   // only. Match the V172 HUD and coach threshold for two uncertain fixes.
-  const gap = ghostM == null ? undefined : distance - ghostM;
-  const resolved = gap != null && Math.abs(gap) > 2 * MAX_ACCURACY_M;
+  const comparison = routeGhostComparison(distance,ghostM,2 * MAX_ACCURACY_M);
   const wake = useScreenWakeLock(busy);
   useRaceMusic(busy ? 'running' : 'menu');
-  useRaceCoach({userId, route:true, active:running, ghostGapM:resolved ? gap : null, finished:done, audioEnabled:gps,
+  useRaceCoach({userId, route:true, active:running, ghostGapM:comparison.gapM, finished:done, audioEnabled:gps,
     routePoints:course.points, routeDistances, progressM:distance, remainingM:running && gps ? remaining : null});
 
   const back = '/routes?id='+encodeURIComponent(course.id);
@@ -305,7 +304,7 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
         </div>
         <b className="rt-clock" role="timer" data-long={state.elapsedMs>=5_999_995||undefined}>{formatRaceClock(state.elapsedMs)}</b>
         <div className="rt-live-trace" data-stale={!gps||undefined}>
-          <RouteTrace path={course.points} progress={distance} ghost={resolved?ghostM:undefined}/>
+          <RouteTrace path={course.points} progress={distance} ghost={comparison.ghostM}/>
           <div className="rt-live-progress">
             <span><small>Distanz</small>{metres.done}</span>
             <progress value={distance} max={course.meters} aria-label="Streckenfortschritt"/>
@@ -313,8 +312,7 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
           </div>
         </div>
         {gps && opponent && <strong className="rt-gap rt-ghost">
-          <span>Ghost</span>
-          {ghostM == null?'im Ziel':!resolved?'Abstand unklar':gap<0?'Etwa '+km(-gap)+' zurück':'Etwa '+km(gap)+' vorn'}
+          <span>Ghost</span> {comparison.label}
         </strong>}
         <small className="rt-screen">{!gps?'Letzter Messstand · Warte auf GPS':wake==='held'?'Display bleibt an · Blick auf die Strecke':'Display aktiv lassen · Nicht sperren'}</small>
       </> : busy ? <>
