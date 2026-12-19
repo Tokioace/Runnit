@@ -57,6 +57,9 @@ export function createAccountAuthTransport(request: typeof fetch = fetch, baseUr
     }
     return request(input, { ...init, redirect: 'error' }).then(async response => {
       if (!current(permit)) return refused();
+      // Chrome may expose a stream even for No Content. Constructing a
+      // replacement Response with an empty buffer and status 204/205 throws.
+      if (response.status === 204 || response.status === 205) return response;
       const mayClear = action !== 'update' && [401, 403, 404].includes(response.status);
       if ((!response.ok && !mayClear) || !response.body) return response;
       // Fetch resolves at the headers. A new login can arrive while the

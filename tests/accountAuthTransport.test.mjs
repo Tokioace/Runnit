@@ -79,6 +79,20 @@ test('global logout uses the refreshed bearer of the same login and expects SIGN
   assert.equal(f.signedOut,1);
 });
 
+for (const status of [204,205]) {
+  test('successful browser logout with empty stream on '+status+' does not construct a forbidden body',async t=>{
+    const f=await setup(t);
+    // Chromium can expose an empty ReadableStream for an HTTP response
+    // whose status forbids supplying a body to the Response constructor.
+    const reply=new Response('');
+    Object.defineProperty(reply,'status',{value:status});
+    f.response=reply;
+    assert.equal((await f.logout()).error,null);
+    assert.equal(f.stored,null);
+    assert.equal(f.signedOut,1);
+  });
+}
+
 test('global logout cannot select a replacement login while waiting for SDK storage', async t => {
   const f = await setup(t);
   assert.equal((await f.unbound()).error?.status,409);
@@ -123,21 +137,21 @@ for (const status of [204,401,403,404]) {
 
 for (const action of ['logout','update']) {
   test('a different tab can replace storage before its auth event during '+action,async t=>{
-    const f=await setup(t)
-    const reply=Promise.withResolvers()
-    f.response=reply.promise
-    const pending=action==='logout'?f.logout():f.run()
-    await new Promise(resolve=>setImmediate(resolve))
-    assert.equal(f.logouts+f.writes,1)
-    const replacement=login(2,1,'another-runner')
-    f.stored=replacement
+    const f=await setup(t);
+    const reply=Promise.withResolvers();
+    f.response=reply.promise;
+    const pending=action==='logout'?f.logout():f.run();
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(f.logouts+f.writes,1);
+    const replacement=login(2,1,'another-runner');
+    f.stored=replacement;
     // Do not emit SIGNED_IN. The original signal is still live.
-    assert.equal(f.session.aborted,false)
-    reply.resolve(action==='logout'?new Response(null,{status:204}):Response.json({user:login().user}))
-    assert.equal((await pending).error?.status,409)
-    assert.equal(f.stored,replacement)
-    assert.equal(f.signedOut+f.events,0)
-  })
+    assert.equal(f.session.aborted,false);
+    reply.resolve(action==='logout'?new Response(null,{status:204}):Response.json({user:login().user}));
+    assert.equal((await pending).error?.status,409);
+    assert.equal(f.stored,replacement);
+    assert.equal(f.signedOut+f.events,0);
+  });
 }
 
 test('logout and update permits cannot be exchanged, reused or redirected',async()=>{

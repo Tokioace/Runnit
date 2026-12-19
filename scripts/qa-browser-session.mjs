@@ -345,7 +345,12 @@ async function visit(profile,step) {
     }
     if (step === 'refresh') {
       await inspectConfirmation(page,logout)
-      await page.waitForFunction(k=>localStorage.getItem(k)===null,key)
+      await page.waitForFunction(k=>localStorage.getItem(k)===null ||
+        document.querySelector('.st-session [role=alert], #session-retry-title'),key)
+      assert.deepEqual([...blocked],[])
+      assert.deepEqual(calls,['password','refresh','logout'])
+      assert.ok(await page.evaluate(k=>localStorage.getItem(k)===null,key),
+        'Successful global logout must clear the refreshed fixture')
     }
   } finally { await context.close() }
 }

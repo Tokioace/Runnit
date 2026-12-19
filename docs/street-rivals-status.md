@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 19. Dezember 2026 · V490 · Wegpunkte an Kreuzungen und Gesichtsvorschau · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 19. Dezember 2026 · V491 · Abmeldung nach der Sitzungserneuerung · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V490
+## Aktueller Prüfstand V491
+
+[V491](street-qa.md#v491) behebt einen Fehler bei der regulären Abmeldung nach Erneuerung der Sitzung. Die Schutzprüfung gegen einen zwischenzeitlichen Kontowechsel bleibt erhalten. Die Prüfung mit dem 951-Testkonto bestätigte, dass der alte Sprint unsichtbar bleibt und die 60-m-Bestzeit, der Ghost und der Look wiederhergestellt werden. Der echte Server bestätigte um 03:15 UTC weiterhin nur das bisherige Schema. Vor einer Freischaltung die getrennte Wiederherstellung des genehmigten Backups nachweisen.
+
+## Prüfstand V490
 
 [V490](street-qa.md#v490) verhindert, dass eine spätere Passage an einer Kreuzung einen früheren Wegpunkt verdrängt. Eine zu komplexe Route verwirft keine gültigen Alternativen mehr. Gezeigt wird der größte Versatz der Wegpunkte. Der Nutzer wählt weiterhin selbst, welche Strecke er speichert. Zusätzlich bekommt jeder Versuch für eine Creator-Vorschau eine feste Leerlauffrist. Der aktuelle Server mit dem 951-Schema braucht vor der Umstellung weiterhin eine nachgewiesene Wiederherstellung aus dem genehmigten Backup. Für neue Sprints gelten ausschließlich 50, 60 und 100 m.
 
