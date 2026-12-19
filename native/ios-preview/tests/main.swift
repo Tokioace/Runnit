@@ -1059,6 +1059,8 @@ do {
             check(RunnitOrientationTrace.localGhostTarget(nativeTarget, filename:wrong) == nil, "wrong filename rejected")
         }
     }
+    check(RunnitOrientationTrace.localGhostTarget(75, filename:"runnit-ghost-run-75m.json") == nil,
+          "retired target rejected even with matching filename")
     for value in [Double.nan, Double.infinity, 50.1, 25] {
         check(RunnitOrientationTrace.localGhostTarget(value, filename:"runnit-ghost-run-50m.json") == nil, "invalid target")
     }

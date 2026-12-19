@@ -113,7 +113,7 @@ struct RunnitOrientationTrace: Encodable {
 
     // The estimator stores Double metres; the export filename contract uses Int.
     static func localGhostTarget(_ nativeTarget: Double, filename: String) -> Int? {
-        guard let target = Int(exactly: nativeTarget), [50, 60, 75, 100].contains(target),
+        guard let target = Int(exactly: nativeTarget), [50, 60, 100].contains(target),
               filename == "runnit-ghost-run-\(target)m.json" else { return nil }
         return target
     }

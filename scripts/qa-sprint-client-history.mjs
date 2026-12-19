@@ -37,15 +37,24 @@ for(const line of readFileSync(0,'utf8').trim().split('\n')){
   ])
   assert.ok(races.every(r=>r.completed&&r.outcome===(won?'won':'lost')&&r.opponentUserId===(won?guest:host)))
   const totals=decoder.calculateActivityTotals(races,ghosts,asOf-86400000,asOf)
-  assert.deepEqual([totals.completedDuels,totals.wins,totals.losses,totals.ties],[2,won?2:0,won?0:2,0])
-  assert.equal(totals.recordedSessions,2+count)
-  assert.deepEqual([totals.best50Ms,totals.best60Ms,totals.best75Ms,totals.best100Ms],[null,modern?ms:undefined,old,null])
-  assert.equal(totals.ghostBestTimes[75],won?12340:null)
+  // The archived client keeps its original contract. The new app can read
+  // both rows for recovery but never includes retired events in any total.
+  const duelsCount=modern?1:2
+  assert.deepEqual([totals.completedDuels,totals.wins,totals.losses,totals.ties],
+    [duelsCount,won?duelsCount:0,won?0:duelsCount,0])
   if(modern){
-    assert.equal(totals.ghostBestTimes[60],won?9001:null)
+    assert.equal(totals.recordedSessions,won?2:1)
+    assert.deepEqual([totals.best50Ms,totals.best60Ms,totals.best100Ms],[null,ms,null])
+    assert.equal('best75Ms' in totals,false)
+    assert.deepEqual(totals.ghostBestTimes,{50:null,60:won?9001:null,100:null})
     const rows=accountHistory(races,ghosts,asOf)
-    assert.equal(rows.length,2+count)
-    assert.deepEqual(rows.filter(r=>r.mode==='duel').map(r=>[r.distance,r.ms]),[[60,ms],[75,old]])
+    assert.equal(rows.length,won?2:1)
+    assert.deepEqual(rows.filter(r=>r.mode==='duel').map(r=>[r.distance,r.ms]),[[60,ms]])
+    assert.deepEqual(rows.filter(r=>r.mode==='ghost').map(r=>[r.distance,r.ms]),won?[[60,9001]]:[])
+  }else{
+    assert.equal(totals.recordedSessions,2+count)
+    assert.deepEqual([totals.best50Ms,totals.best60Ms,totals.best75Ms,totals.best100Ms],[null,undefined,old,null])
+    assert.equal(totals.ghostBestTimes[75],won?12340:null)
   }
 }
 assert.equal(views.size,4)

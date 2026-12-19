@@ -1,4 +1,4 @@
-import { isRecordedDistance } from './sprintDistance.ts';
+import { isSprintDistance } from './sprintDistance.ts';
 type ExportBridge = { isNativePlatform?: () => boolean; getPlatform?: () => string; nativePromise?: (plugin: string, method: string, options: Record<string, string>) => Promise<unknown> };
 
 // Do not encourage a duplicate share after UIKit already delivered a file.
@@ -9,7 +9,7 @@ export function diagnosticExportMessage(error: unknown): string {
 }
 
 export async function exportRaceDiagnostic(win: Window, json: string, target: number, mode: 'ghost' | 'duel' = 'ghost', nativeRunId?: string): Promise<void> {
-  if (!isRecordedDistance(target)) throw new Error('Invalid diagnostic distance');
+  if (!isSprintDistance(target)) throw new Error('Invalid diagnostic distance');
   if (mode !== 'ghost' && mode !== 'duel') throw new Error('Invalid diagnostic mode');
   const filename = 'runnit-' + mode + '-run-' + target + 'm.json';
   const cap = (win as Window & { Capacitor?: ExportBridge }).Capacitor;

@@ -36,7 +36,7 @@ test('missing or invalid timing evidence remains insufficient',()=>{
  assert.equal(ghostNativeDiagnostic(report,50,false,9000).timing_comparison.absolute_delta_ms,null);
 });
 
-for(const target of [50,60,75,100]){
+for(const target of [50,60,100]){
  test(`native diagnostic distance matrix: ${target}m`,()=>{
   const valid={...report,sprint:{...report.sprint,targetM:target,distanceM:target}};
   assert.equal(ghostNativeDiagnostic(valid,target,true,9000).native_finish_available,true);
@@ -79,7 +79,7 @@ test('native arm interval is local uncalibrated evidence and does not change fin
 });
 
 test('start-adjusted GPS and fusion comparisons use signed intervals, not a midpoint',()=>{
- for(const target of [50,60,75,100]){
+ for(const target of [50,60,100]){
   const valid={...report,sprint:{...report.sprint,targetM:target,distanceM:target}};
   const result=ghostNativeDiagnostic(valid,target,true,9100,{earliest_offset_ms:50,latest_offset_ms:150});
   assert.deepEqual(result.start_adjusted_comparison,{
@@ -131,3 +131,8 @@ test('native GPS outage leaves an independently finished Web run without native 
  assert.equal(result.experimentalFairPlay,undefined);
  assert.equal(result.timing_comparison.status,'insufficient');
 });
+
+test('retired target cannot contribute a matching native finish or fusion report',()=>{
+  const retired={...report,sprint:{...report.sprint,targetM:75,distanceM:75}}
+  assert.equal(ghostNativeDiagnostic(retired,75,true,9000),null)
+})

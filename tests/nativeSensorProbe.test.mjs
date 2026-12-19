@@ -87,7 +87,10 @@ test('manual step count is a separate diagnostic comparison',()=>{
 
 test('arm rejects missing, wrong-distance, invalid or terminal sprint acknowledgement',async()=>{
  const sprint={targetM:50,distanceM:0,accepted:0,rejected:0,invalid:false,finishMs:null};
- for(const raw of [report,{...report,sprint:{...sprint,targetM:75}},
+ const retired={...report,sprint:{...sprint,targetM:75}};
+ assert.equal(parseProbeReport(retired),null);
+ await assert.rejects(createNativeProbe({nativePromise:async()=>retired}).arm(id,50),/Invalid sensor response/);
+ for(const raw of [report,{...report,sprint:{...sprint,targetM:60}},
   {...report,sprint:{...sprint,invalid:true}},{...report,status:'stopped',sprint}]){
   const api=createNativeProbe({nativePromise:async()=>raw});
   await assert.rejects(api.arm(id,50),/Invalid sprint start confirmation/);

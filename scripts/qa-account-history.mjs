@@ -409,7 +409,9 @@ try{
     await dna.locator('.soc-form').waitFor()
     assert.deepEqual(await dna.locator('.soc-form li').allTextContents(),['12,368 s','12,345 s'])
     assert.equal(await dna.locator('.ad-form-start,a[href*="mode=solo"]').count(),0)
-    runs=mixed
+    // Make the retired sprint newest, so even the two-entry profile and
+    // short DNA preview exercise exclusion before ranking and truncation.
+    runs=[{...archive,created_at:training(-1,75,12340).created_at},...mixed.slice(0,-1)]
     await page.goto(origin+'/stats')
     await rows.first().waitFor()
     assert.equal(await rows.count(),16)

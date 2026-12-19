@@ -12,7 +12,7 @@ test('native diagnostic export passes exact JSON and filename to share bridge', 
 
 test('native failure never silently falls back to unsupported browser download', async () => {
   const win = { Capacitor: { isNativePlatform: () => true, nativePromise: async () => { throw new Error('unavailable'); } } };
-  await assert.rejects(exportGhostDiagnostic(win, '{}', 75), /unavailable/);
+  await assert.rejects(exportGhostDiagnostic(win, '{}', 60), /unavailable/);
   await assert.rejects(exportGhostDiagnostic({ Capacitor: { isNativePlatform: () => true } }, '{}', 100), /Native export unavailable/);
 });
 
@@ -32,8 +32,8 @@ test('native export recognizes the same bridge as native diagnostics when platfo
   for (const platform of [{}, {getPlatform: () => 'ios'}, {isNativePlatform: () => true}]) {
     const calls = [];
     const win = { Capacitor: {...platform, nativePromise: async (...args) => calls.push(args)} };
-    await exportGhostDiagnostic(win, '{"steps":20}', 75);
-    assert.deepEqual(calls, [['RunnitSensorProbe','shareDiagnostic',{json:'{"steps":20}',filename:'runnit-ghost-run-75m.json'}]]);
+    await exportGhostDiagnostic(win, '{"steps":20}', 60);
+    assert.deepEqual(calls, [['RunnitSensorProbe','shareDiagnostic',{json:'{"steps":20}',filename:'runnit-ghost-run-60m.json'}]]);
   }
   await assert.rejects(exportGhostDiagnostic({Capacitor:{getPlatform:()=> 'ios'}},'{}',50),/Native export unavailable/);
 });
@@ -128,8 +128,9 @@ test('shared diagnostic exporter preserves Ghost alias and uses allowlisted duel
  const nativeSource=readFileSync(new URL('../native/ios-preview/RunnitSensorProbe.swift',import.meta.url),'utf8');
  const share=nativeSource.slice(nativeSource.indexOf('func shareDiagnostic'),nativeSource.indexOf('func previewPing'));
  const allowed=[...share.matchAll(/"runnit-(?:ghost|duel)-run-(?:50|60|75|100)m\.json"/g)].map(m=>m[0].slice(1,-1));
- assert.equal(allowed.length,8);
- for(const target of [50,60,75,100]){
+ assert.equal(allowed.length,6);
+ assert.doesNotMatch(share,/run-75m/);
+ for(const target of [50,60,100]){
   const json=JSON.stringify({schema:'runnit-duel-diagnostic-v1',targetMeters:target});
   const filename='runnit-duel-run-'+target+'m.json';
   assert.ok(allowed.includes(filename));
@@ -230,7 +231,7 @@ test('Ghost export lock belongs to the terminal run, not a delayed share from a 
  assert.match(reset,/exportPendingRef.current = false;\s*setExportPending\(false\);/);
  assert.match(layout,/lifetime.current.open\(\);[\s\S]*?exportPendingRef.current = false;\s*setExportPending\(false\);/);
  const factory=ghostExportFactory(source);
- for(const target of [50,60,75,100]) for(const reopen of [false,true]) for(const fail of [false,true]){
+ for(const target of [50,60,100]) for(const reopen of [false,true]) for(const fail of [false,true]){
   const life=createMeasurementLifetime(); life.open();
   const lock={current:false}, terminal={current:null}, states=[], alerts=[], pending=[];
   const setBusy=v=>states.push(v);
@@ -292,3 +293,13 @@ test('native orientation retirement is ID scoped and terminal screen retirement 
  const screen=readFileSync(new URL('../src/screens/GhostRunScreen.tsx',import.meta.url),'utf8');
  assert.equal((screen.match(/nativeTerminal\.current\?\.retireOrientation\(\);\s*nativeTerminal\.current = null;/g)||[]).length,3);
 });
+
+test('retired targets cannot trigger native or browser sharing',async()=>{
+  let shares=0
+  for(const mode of ['ghost','duel']){
+    for(const win of [{Capacitor:{nativePromise:async()=>shares++}},{document:{createElement:()=>shares++}}]){
+      await assert.rejects(exportRaceDiagnostic(win,'{}',75,mode),/Invalid diagnostic distance/)
+    }
+  }
+  assert.equal(shares,0)
+})

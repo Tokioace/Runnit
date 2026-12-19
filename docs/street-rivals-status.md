@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 19. Dezember 2026 · V476 · Nur 50, 60 und 100 m als Sprint · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 19. Dezember 2026 · V477 · Diagnose und Auswertung beim Konto-Upgrade · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V476
+## Aktueller Prüfstand V477
+
+[V477](street-qa.md#v477) schließt die frühere Distanz auch im Diagnoseexport aus. Der Clientvergleich in der [Datenbankprobe von V476](https://github.com/Tokioace/Runnit/actions/runs/50415999342) hatte weiterhin zwei gewertete Duelle erwartet. Die alte und neue Anwendung werden nun getrennt geprüft. Die [iOS-Eingaben 1.1 (1239)](https://github.com/Tokioace/Runnit/actions/runs/50415999353) gehören zum unsignierten PR-Stand von V476.
+
+## Prüfstand V476
 
 [V476](street-qa.md#v476) entfernt die alte Sprintdistanz auch aus gespeicherten Ansichten. Vorbereitete Terminalabfragen zu einer alten offenen Meldung bieten nur den neutralen Abschluss an. Die Speicherung und der Schutz vor doppelter Übermittlung bleiben erhalten. Den nächsten PR-Browserlauf auf das Upgrade von 951, gemischte Kontodaten und die pausierte Zeitkarte prüfen. Die bestehende Webvorschau und die bisherige TestFlight-Beta sind ältere Fassungen.
 

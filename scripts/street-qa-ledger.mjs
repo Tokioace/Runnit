@@ -117,7 +117,7 @@ try{
     assert.ok(await buttons.first().evaluate(el=>document.activeElement===el))
   }
   await page.setViewportSize({width:375,height:667})
-  for(const [mode,distance,href] of [['duel',50,'/map?distance=50'],['ghost',100,'/races?distance=100&mode=ghost'],['route',3521,'/routes'],['solo',75,'/races']]){
+  for(const [mode,distance,href] of [['duel',50,'/map?distance=50'],['ghost',100,'/races?distance=100&mode=ghost'],['route',3521,'/routes'],['solo',60,'/races?distance=60&mode=solo']]){
     Object.assign(rows[0],{distance,mode,ms:mode==='route'?1340250:8560,eligible:false,complete:mode!=='ghost'})
     await page.goto('/stats')
     await buttons.first().waitFor()

@@ -1,4 +1,4 @@
-import { isRecordedDistance } from './sprintDistance.ts';
+import { isSprintDistance } from './sprintDistance.ts';
 import { nativeSprintObservationMs, type ProbeReport } from './nativeSensorProbe.ts';
 
 import type { NativeArmTiming } from './ghostNativePreparation';
@@ -20,7 +20,7 @@ function startAdjustedDifference(nativeMs: number, webMs: number, timing: Native
 
 /** Local shadow report only. Never promote a diagnostic crossing to a race result. */
 export function ghostNativeDiagnostic(report: ProbeReport | null | undefined, target: number, finished: boolean, webElapsedMs?: number, armTiming?: NativeArmTiming | null) {
- if (!isRecordedDistance(target) || !report?.sprint || report.sprint.targetM !== target) return null;
+ if (!isSprintDistance(target) || !report?.sprint || report.sprint.targetM !== target) return null;
  const {runId: _runId, experimentalFusion, experimentalFairPlay, ...base} = report;
  const sprint = report.sprint;
  const observationMs = nativeSprintObservationMs(report.elapsedMs, sprint.startOffsetMs);

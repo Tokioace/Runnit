@@ -1,5 +1,5 @@
-import { type SprintDistance, type RecordedDistance, isSprintDistance, isRecordedDistance } from './sprintDistance.ts';
-type SprintProbeReport = Readonly<{targetM:RecordedDistance; distanceM:number; accepted:number; rejected:number; invalid:boolean; finishMs:number|null; startOffsetMs?:number}>;
+import { type SprintDistance, isSprintDistance } from './sprintDistance.ts';
+type SprintProbeReport = Readonly<{targetM:SprintDistance; distanceM:number; accepted:number; rejected:number; invalid:boolean; finishMs:number|null; startOffsetMs?:number}>;
 type MotionProbeAnalysis = Readonly<{candidates:number; samples:number; gaps:number; coverage:number;
  cadenceSpm:number|null; state:'incomplete'|'insufficient'|'irregular'|'sprint-like'|'other-rhythm'; window:'probe'|'sprint'}>;
 type FusionProbeAnalysis = Readonly<{accepted:number; failed:boolean; positionUncertaintyM?:number; velocityUncertaintyMps?:number; gpsAgeSeconds?:number; distanceM?:number; speedMps?:number; stateOffsetMs?:number; crossingQuality?:'unavailable'|'invalid'|'lowUncertainty'|'elevatedUncertainty'; crossingSeconds?:number; crossingUncertaintySeconds?:number}>;
@@ -41,7 +41,7 @@ export function parseProbeReport(raw:unknown,expected?:string):ProbeReport|null{
   if(!r.sprint||typeof r.sprint!=='object')return null;
   const s=r.sprint as Record<string,unknown>;
   const target=s.targetM;
-  if(!isRecordedDistance(target)||!numberIn(s.distanceM,1000)||!count(s.accepted)||!count(s.rejected)||typeof s.invalid!=='boolean')return null;
+  if(!isSprintDistance(target)||!numberIn(s.distanceM,1000)||!count(s.accepted)||!count(s.rejected)||typeof s.invalid!=='boolean')return null;
   if(s.startOffsetMs!==undefined && !numberIn(s.startOffsetMs,r.elapsedMs))return null;
   const startOffsetMs=numberIn(s.startOffsetMs,r.elapsedMs)?s.startOffsetMs:undefined;
   sprintObservationMs=nativeSprintObservationMs(r.elapsedMs,startOffsetMs)!;
