@@ -368,8 +368,8 @@ try{
     // A second tab saves a time while this map is open. No storage event
     // or periodic poll is needed to protect it from a terminal notification.
     phase='another-tab'
-    duel.id=id(8)
-    const pending={userId:viewer,duelId:duel.id,startedAt:Date.now()-15000,timeMs:8214,targetDistanceM:60}
+    duel.id='abc00008-0000-4000-8000-000000000008'
+    const pending={userId:viewer,duelId:duel.id.toUpperCase(),startedAt:Date.now()-15000,timeMs:8214,targetDistanceM:60}
     const key='runnit:pending-finish:v2:'+viewer
     const legacy=()=>page.evaluate(id=>localStorage.getItem('runnit:pending-finish:v1:'+id),viewer)
     assert.equal(await legacy(),null)
@@ -383,7 +383,7 @@ try{
     assert.deepEqual(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key),pending)
     // A stale key for a different race must not hide the newer pending time.
     phase='restore'
-    const otherDuel=id(9)
+    const otherDuel='aBC00009-0000-4000-8000-000000000009'
     await page.evaluate(({viewer,otherDuel})=>localStorage.setItem('runnit:active-duel:v1:'+viewer,otherDuel),{viewer,otherDuel})
     await page.reload({waitUntil:'domcontentloaded'})
     await live.waitFor()
@@ -517,9 +517,11 @@ try{
     // Stop all old result polls before switching the fixture's exact ID.
     const appUrl=page.url()
     await page.goto(origin+'/qa-reset')
-    duel.id=otherDuel
-    const saved={...pending,duelId:otherDuel,startedAt:Date.now()-15000}
-    confirmedFinish={...completed,id:otherDuel,status:'matched',start_at:new Date(saved.startedAt).toISOString()}
+    // The same UUID can have three spellings across the old active hint,
+    // receipt and Postgres row. Neither stored value may change before proof.
+    duel.id=otherDuel.toLowerCase()
+    const saved={...pending,duelId:otherDuel.toUpperCase(),startedAt:Date.now()-15000}
+    confirmedFinish={...completed,id:duel.id,status:'matched',start_at:new Date(saved.startedAt).toISOString()}
     opponentMs=undefined
     const receipt=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key)
     await page.evaluate(({key,saved})=>localStorage.setItem(key,JSON.stringify(saved)),{key,saved})

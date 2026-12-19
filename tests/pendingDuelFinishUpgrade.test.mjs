@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {rememberPendingFinish, readPendingDuelId, hasPendingDuelFinish, readPendingFinish,
+import {readActiveDuelId} from '../src/lib/activeDuelStorage.ts'
+import {parsePendingFinish, rememberPendingFinish, readPendingDuelId, hasPendingDuelFinish, readPendingFinish,
   forgetPendingFinish, pruneRaceRecoveryStorage} from '../src/lib/pendingDuelFinish.ts'
 
 const userId='00000000-0000-4000-8000-000000000001'
@@ -26,6 +27,64 @@ function fixture(t) {
   t.after(()=>{if(previous===undefined)delete globalThis.window;else globalThis.window=previous})
   return {data,storage}
 }
+
+test('old hint, saved finish and server UUID match without rewriting either storage version',t=>{
+  const {data,storage}=fixture(t)
+  const hint='runnit:active-duel:v1:'+userId
+  const server='abcfed01-0000-4000-8000-000000000003'
+  const mixed='aBcFeD01-0000-4000-8000-000000000003'
+  const changes=[]
+  storage.setItem=(key,value)=>{changes.push(['write',key]);data.set(key,value)}
+  storage.removeItem=key=>{changes.push(['remove',key]);data.delete(key)}
+  for(const targetDistanceM of [50,60,75,100]){
+    const key=targetDistanceM===60?v2:v1
+    const saved={...finish,duelId:server.toUpperCase(),targetDistanceM}
+    const bytes=JSON.stringify(saved,null,2)
+    data.set(hint,mixed)
+    data.set(key,bytes)
+    pruneRaceRecoveryStorage()
+    assert.equal(readActiveDuelId(userId),server)
+    assert.equal(readPendingDuelId(userId),server)
+    for(const wanted of [server,mixed,saved.duelId]){
+      const restored=readPendingFinish(userId,wanted)
+      assert.deepEqual(restored,{...saved,duelId:server,metrics:undefined})
+      assert.deepEqual(parsePendingFinish(saved,userId,wanted),restored)
+      assert.equal(rememberPendingFinish(restored),true)
+    }
+    assert.equal(rememberPendingFinish({...saved,duelId:server,timeMs:8000}),false)
+    assert.equal(readPendingFinish(userId,[server]),null)
+    assert.equal(readPendingFinish([userId],server),null)
+    assert.equal(parsePendingFinish({...saved,duelId:[server]},userId,server),null)
+    assert.equal(parsePendingFinish(saved,userId,server,finish.startedAt+4*3600000+1),null)
+    forgetPendingFinish(userId,next)
+    forgetPendingFinish(other,server)
+    assert.deepEqual([...data],[[hint,mixed],[key,bytes]])
+    assert.deepEqual(changes,[])
+    forgetPendingFinish(userId,server)
+    assert.deepEqual(changes.splice(0),[['remove',key]])
+    assert.deepEqual([...data],[[hint,mixed]])
+  }
+})
+
+test('a case-insensitive dismissal cannot remove a replacement or a foreign receipt',t=>{
+  const {data,storage}=fixture(t)
+  const server='abc00001-0000-4000-8000-000000000003'
+  const saved={...finish,duelId:server.toUpperCase()}
+  const foreign=JSON.stringify({...saved,userId:other})
+  data.set(v2,foreign)
+  forgetPendingFinish(userId,server)
+  assert.equal(data.get(v2),foreign)
+  data.set(v2,JSON.stringify(saved))
+  const replacement=JSON.stringify({...finish,duelId:next})
+  const get=storage.getItem
+  let reads=0
+  storage.getItem=k=>{
+    if(k===v2 && ++reads===2)data.set(k,replacement)
+    return get(k)
+  }
+  forgetPendingFinish(userId,server)
+  assert.equal(data.get(v2),replacement)
+})
 
 test('60 m is outside the 951 sweep while 50/75/100 m remain readable in the original slot',t=>{
   const {data}=fixture(t)

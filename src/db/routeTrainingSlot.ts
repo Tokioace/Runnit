@@ -12,6 +12,35 @@ export type RouteTrainingSlot = Readonly<{ valid():boolean; release():Promise<vo
 export class RouteTrainingUnavailable extends Error {}
 const unavailable = () => new Error('Trainingsplatz nicht bestätigt.');
 
+async function routeBearer(client: SupabaseClient, userId: string, session: AbortSignal, request: AbortSignal) {
+  const {data,error} = await client.auth.getSession();
+  if (request.aborted || error || data.session?.user?.id !== userId ||
+      !matchesRaceSession(session,data.session)) throw unavailable();
+  return data.session.access_token;
+}
+
+/** Check open races in either role, or a specific recovery hint in any state.
+ * An empty read cannot retire the hint or substitute for a confirmed claim. */
+export async function hasRouteDuel(
+  client: SupabaseClient, userId: string, session: AbortSignal, signal: AbortSignal, hint?: string,
+): Promise<boolean> {
+  if (!uuid.test(userId) || (hint !== undefined && !uuid.test(hint)) || session.aborted) throw unavailable();
+  return withRequestDeadline(async request => {
+    const token = await routeBearer(client,userId,session,request);
+    const participant = `host_user_id.eq.${userId},challenger_user_id.eq.${userId}`;
+    const query = client.from('duels').select('id',{count:'exact'});
+    const scoped = hint ? query.eq('id',hint).or(participant) : query.or(participant).in('status',['open','matched']);
+    const {error,status,data,count} = await scoped.limit(1).setHeader('Authorization','Bearer '+token).abortSignal(request);
+    await routeBearer(client,userId,session,request);
+    if (error !== null || (status !== 200 && status !== 206) || !Array.isArray(data)) throw unavailable();
+    if (data.length) return true;
+    // postgrest-js normalizes HTTP 404 with an array body to 200 and [].
+    // Only a successful response carries the requested zero count.
+    if (status !== 200 || count !== 0) throw unavailable();
+    return false;
+  },15000,signal);
+}
+
 function confirm(action: Action, expected: number|null, data: unknown) {
   if (!data || typeof data !== 'object' || Array.isArray(data) ||
       Object.keys(data).sort().join(',') !== 'generation,ok,ttl_ms') throw unavailable();
@@ -51,14 +80,7 @@ export async function acquireRouteTrainingSlot(
     return last = mono;
   }
 
-  async function bearer(request: AbortSignal) {
-    const {data,error} = await supabase.auth.getSession();
-    if (request.aborted || error || data.session?.user?.id !== userId) throw unavailable();
-    // The SDK may already see another login for this user before the
-    // screen receives an Auth notification. Bind even the first probe.
-    if (!matchesRaceSession(session,data.session)) throw unavailable();
-    return data.session.access_token;
-  }
+  const bearer = (request: AbortSignal) => routeBearer(supabase,userId,session,request);
 
   async function send(action: Action, token: string, request: AbortSignal) {
     const expected = action === 'probe' ? null : generation;

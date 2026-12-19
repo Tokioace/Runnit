@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 19. Dezember 2026 · V498 · Direkt zur eigenen Strecke · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 19. Dezember 2026 · V499 · Streckentraining nach einem alten Duell · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V498
+## Aktueller Prüfstand V499
+
+[V499](street-qa.md#v499) schützt noch unbestätigte Zieleinläufe beim Start auf freien Strecken. Wenn nur noch ein alter Duellvermerk vorliegt und beide Serverabfragen zuverlässig leer sind, lässt sich wieder ein Trainingsplatz anfordern. Das setzt einen Server mit Trainingsreservierung voraus. Die Sprintauswahl bleibt auf 50, 60 und 100 m begrenzt.
+
+## Prüfstand V498
 
 [V498](street-qa.md#v498) erhält den Einstieg aus der Bahnsuche beim Anmelden im selben Fenster. Bei manueller Eingabe lassen sich Breite und Länge mit deutschem Dezimalkomma und einem Semikolon zwischen den Werten eintragen. Freie Strecken behalten ihre tatsächliche Länge.
 

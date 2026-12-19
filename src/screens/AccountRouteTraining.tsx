@@ -2,7 +2,7 @@ import { locationPermission } from '../lib/locationPermission';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Flag, Ghost, Play, RotateCcw, Satellite } from 'lucide-react';
-import { acquireRouteTrainingSlot, RouteTrainingUnavailable, type RouteTrainingSlot } from '../db/routeTrainingSlot';
+import { acquireRouteTrainingSlot, hasRouteDuel, RouteTrainingUnavailable, type RouteTrainingSlot } from '../db/routeTrainingSlot';
 import { useRaceMusic } from '../hooks/useRaceMusic';
 import { useScreenWakeLock } from '../hooks/useScreenWakeLock';
 import { createAccountRouteTraining, type RouteTrainingState } from '../lib/accountRouteTraining';
@@ -102,6 +102,7 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
     if (!window.isSecureContext || !navigator.geolocation) return reset('Standortzugriff nicht verfügbar.');
     const attempt = current.current = new AbortController();
     const {signal} = attempt;
+    const initialHint = readActiveDuelId(userId);
     check(true);
     warn('');
     let record: ReturnType<typeof createRouteRecorder> | undefined;
@@ -136,7 +137,10 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
       if (signal.aborted || sessionSignal.aborted || current.current !== attempt) return false;
       if (document.visibilityState !== 'visible') { background(); return false; }
       try { assertCurrent(); } catch { reset(sessionError); return false; }
-      if (readActiveDuelId(userId) || hasPendingDuelFinish(userId)) { reset(duelError); return false; }
+      if (hasPendingDuelFinish(userId) || readActiveDuelId(userId) !== initialHint) {
+        reset(duelError);
+        return false;
+      }
       return !slot || slot.valid();
     }
     async function identity() {
@@ -193,12 +197,14 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
       if (!valid() || !await identity()) return;
       if (verifyAccess && !await admitted()) return;
       issue = 'Duellprüfung fehlgeschlagen. Prüfe deine Verbindung.';
-      const {data, status, error} = await withRequestDeadline(s => supabase.from('duels')
-        .select('id').or(`host_user_id.eq.${userId},challenger_user_id.eq.${userId}`)
-        .in('status',['open','matched']).limit(1).abortSignal(s),15000,signal);
+      const active = await hasRouteDuel(supabase,userId,sessionSignal,signal);
       if (!valid()) return;
-      if (error || status !== 200 || !Array.isArray(data)) return reset(issue);
-      if (data.length) return reset(duelError);
+      if (active) return reset(duelError);
+      if (initialHint) {
+        const hinted = await hasRouteDuel(supabase,userId,sessionSignal,signal,initialHint);
+        if (!valid()) return;
+        if (hinted) return reset(duelError);
+      }
       issue = sessionError;
       if (!await identity() || !valid()) return;
 

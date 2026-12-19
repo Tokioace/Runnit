@@ -116,10 +116,10 @@ async function scenario(browser,width,height){
       }
       if(url.origin===backend&&req.headers().authorization==='Bearer '+session.access_token){
         if(delayed && session===guest){
-          if(get && path==='/rest/v1/duels' && q.get('select')==='id' &&
+          if(get && path==='/rest/v1/duels' && q.get('select')==='id' && req.headers().prefer==='count=exact' &&
               q.get('status')==='in.(open,matched)' && q.get('limit')==='1' &&
               q.get('or')==='(host_user_id.eq.'+guest.user.id+',challenger_user_id.eq.'+guest.user.id+')')
-            return route.fulfill({json:[]})
+            return route.fulfill({json:[],headers:{'content-range':'*/0','access-control-expose-headers':'Content-Range'}})
           if(req.method()==='POST' && path==='/rest/v1/rpc/route_training_slot'){
             const body=req.postDataJSON(),action=body.p_action
             if(action==='claim')attempt=body.p_attempt_id

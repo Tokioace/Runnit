@@ -2,7 +2,7 @@ import { isRecordedDistance } from './sprintDistance.ts';
 import type { DuelMetrics } from '../db/submitDuelResult.ts';
 import { SPRINT_STEP_COUNTER_VERSION } from './liveStepPeaks.ts';
 import { duelObservedStepMetrics } from './duelMotionEvidence.ts';
-import { pruneInvalidActiveDuelId } from './activeDuelStorage.ts';
+import { canonicalDuelId, pruneInvalidActiveDuelId } from './activeDuelStorage.ts';
 
 /** Recover only the last measured finish for this account. Browser data is
  * untrusted and does not confer ranking eligibility or prove a sprint. */
@@ -45,10 +45,12 @@ function aggregateMetrics(value: unknown): DuelMetrics | undefined {
   // Same optional step contract as live measurement and RPC submission.
   return { ...result, ...duelObservedStepMetrics(result.stepsCount, result.stepLengthAvgM, result.metricsJson) };
 }
-export function parsePendingFinish(value: unknown, userId: string, duelId: string, now = Date.now()): PendingFinish | null {
-  if (!UUID.test(userId) || !UUID.test(duelId) || !value || typeof value !== 'object') return null;
+// Preserve the original spelling for storage and the existing v1 → v2 copy.
+function validatedFinish(value: unknown, userId: string, now: number): PendingFinish | null {
+  if (typeof userId !== 'string' || !UUID.test(userId) || !value || typeof value !== 'object') return null;
   const raw = value as Record<string, unknown>;
-  if (raw.userId !== userId || raw.duelId !== duelId ||
+  const duelId = raw.duelId;
+  if (raw.userId !== userId || typeof duelId !== 'string' || !UUID.test(duelId) ||
       typeof raw.startedAt !== 'number' || !Number.isFinite(raw.startedAt) ||
       typeof raw.timeMs !== 'number' || !Number.isSafeInteger(raw.timeMs) || raw.timeMs <= 0 ||
       raw.timeMs > MAX_AGE_MS || !Number.isFinite(now) ||
@@ -64,9 +66,16 @@ export function parsePendingFinish(value: unknown, userId: string, duelId: strin
     ...(raw.measurementStartedAt === undefined ? {} : {measurementStartedAt: measurementStart}),
     targetDistanceM: raw.targetDistanceM, metrics: aggregateMetrics(raw.metrics) };
 }
+function normalized(finish: PendingFinish): PendingFinish {
+  return {...finish, duelId: finish.duelId.toLowerCase()};
+}
+export function parsePendingFinish(value: unknown, userId: string, duelId: string, now = Date.now()): PendingFinish | null {
+  const clean = validatedFinish(value, userId, now);
+  return clean && clean.duelId.toLowerCase() === canonicalDuelId(duelId) ? normalized(clean) : null;
+}
 export function rememberPendingFinish(payload: PendingFinish): boolean {
   if (typeof window === 'undefined') return false;
-  const clean = parsePendingFinish(payload, payload.userId, payload.duelId);
+  const clean = validatedFinish(payload, payload.userId, Date.now());
   if (!clean) return false;
   try {
     const storage = window.localStorage;
@@ -81,7 +90,7 @@ export function rememberPendingFinish(payload: PendingFinish): boolean {
     } else if (previous) {
       // A retry can race another tab or follow an ambiguous readback.
       // Never replace another live measurement with this one.
-      return JSON.stringify(previous) === encoded && storage.getItem(key) === raw;
+      return JSON.stringify(normalized(previous)) === JSON.stringify(normalized(clean)) && storage.getItem(key) === raw;
     } else if (storage.getItem(key) !== raw) return false;
     storage.setItem(key, encoded);
     return storage.getItem(key) === encoded;
@@ -90,8 +99,7 @@ export function rememberPendingFinish(payload: PendingFinish): boolean {
 function decodeStoredFinish(raw: string | null, userId: string, now: number): PendingFinish | null {
   if (raw === null) return null;
   try {
-    const value = JSON.parse(raw);
-    return typeof value?.duelId === 'string' ? parsePendingFinish(value, userId, value.duelId, now) : null;
+    return validatedFinish(JSON.parse(raw), userId, now);
   } catch { return null; }
 }
 
@@ -122,8 +130,10 @@ function findFinish(userId: string, duelId?: string): PendingFinish | null {
   let found: PendingFinish | null = null;
   for (const prefix of PREFIXES) {
     try {
-      const item = readSlot(window.localStorage, prefix, userId, now, duelId !== undefined);
-      if (!item || (duelId !== undefined && item.duelId !== duelId)) continue;
+      const stored = readSlot(window.localStorage, prefix, userId, now, duelId !== undefined);
+      if (!stored) continue;
+      const item = normalized(stored);
+      if (duelId !== undefined && item.duelId !== duelId) continue;
       if (!found || item.duelId === found.duelId ||
           (item.measurementStartedAt ?? item.startedAt) >= (found.measurementStartedAt ?? found.startedAt)) {
         found = item;
@@ -143,7 +153,7 @@ export function readPendingDuelId(userId: string): string | null {
 
 /** A new route attempt must never take precedence over a pending finish. */
 export function hasPendingDuelFinish(userId: string): boolean {
-  if (!UUID.test(userId)) return true;
+  if (typeof userId !== 'string' || !UUID.test(userId)) return true;
   const now = Date.now();
   try { return PREFIXES.some(prefix => readSlot(window.localStorage, prefix, userId, now, true) !== null); }
   catch { return true; }
@@ -184,17 +194,21 @@ export function pruneRaceRecoveryStorage(now = Date.now()): void {
 }
 
 export function readPendingFinish(userId: string, duelId: string): PendingFinish | null {
-  if (!UUID.test(userId) || !UUID.test(duelId) || typeof window === 'undefined') return null;
-  return findFinish(userId, duelId);
+  const expected = canonicalDuelId(duelId);
+  if (typeof userId !== 'string' || !UUID.test(userId) || !expected || typeof window === 'undefined') return null;
+  return findFinish(userId, expected);
 }
 export function forgetPendingFinish(userId: string, duelId: string): void {
-  if (!UUID.test(userId) || !UUID.test(duelId) || typeof window === 'undefined') return;
+  const expected = canonicalDuelId(duelId);
+  if (typeof userId !== 'string' || !UUID.test(userId) || !expected || typeof window === 'undefined') return;
   for (const prefix of PREFIXES) {
     try {
       const storage = window.localStorage;
       const key = prefix + userId;
       const raw = storage.getItem(key);
-      if (raw && JSON.parse(raw)?.duelId === duelId && storage.getItem(key) === raw) storage.removeItem(key);
+      const item = decodeStoredFinish(raw, userId, Date.now());
+      if (item && (prefix === PREFIX || item.targetDistanceM === 60) &&
+          item.duelId.toLowerCase() === expected && storage.getItem(key) === raw) storage.removeItem(key);
     } catch { /* storage may be unavailable */ }
   }
 }

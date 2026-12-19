@@ -36,7 +36,7 @@ const sent = action => req => req.url()===slotUrl && req.method()==='POST' && re
 const browser = await chromium.launch({executablePath:process.env.STREET_QA_BROWSER})
 try {
   await inspectRouteStorageRetry(browser,root,output,{session,origin,backend})
-  for (const scenario of ['finish','removed','removed-after-claim','mismatched','duel','missing-slot','unknown-slot','claim-denied','renew-denied','expired-slot','lost','permission','late-denial','cancel','background','history']) {
+  for (const scenario of ['finish','removed','removed-after-claim','mismatched','duel','recovery','missing-slot','unknown-slot','claim-denied','renew-denied','expired-slot','lost','permission','late-denial','cancel','background','history']) {
     const history=scenario==='history'
     const completes=history || scenario==='finish'
     const page = await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block',
@@ -73,6 +73,15 @@ try {
     const profileReads=[]
     const attempts=[]
     const claimGate=Promise.withResolvers()
+    const hintKey='runnit:active-duel:v1:'+owner
+    const legacyKey='runnit:pending-finish:v1:'+owner
+    const sixtyKey='runnit:pending-finish:v2:'+owner
+    const replacement='40000000-0000-4000-8000-000000000002'
+    const receipt=(duelId,targetDistanceM)=>JSON.stringify({
+      userId:owner,duelId,targetDistanceM,startedAt:Date.now()-30000,timeMs:12340
+    })
+    const oldFinish=receipt(duel,75),newFinish=receipt(replacement,60)
+    let recovery
     page.on('pageerror',()=>errors.push('page error'))
     await page.routeWebSocket('**/*',socket=>socket.close())
     await page.route('**/*', async route=>{
@@ -99,6 +108,12 @@ try {
         if(probing && scenario==='unknown-slot')
           return route.fulfill({status:404,json:{code:'PGRST202',message:'Function unavailable'}})
         if(action==='claim' && scenario==='finish')await claimGate.promise
+        // Same-document writes don't dispatch a storage event. Admission must
+        // independently resample both keys when the delayed claim resolves.
+        if(action==='claim' && (recovery==='new-hint'||recovery==='new-finish')){
+          await page.evaluate(([key,value])=>localStorage.setItem(key,value),
+            recovery==='new-hint'?[hintKey,replacement]:[sixtyKey,newFinish])
+        }
         if((action==='claim' && scenario==='claim-denied') || (action==='renew' && scenario==='renew-denied'))
           return route.fulfill({json:{ok:false,generation:null,ttl_ms:0}})
         const ttl_ms=probing || action==='release' ? 0 : scenario==='expired-slot' ? 7500 : 60000
@@ -130,11 +145,25 @@ try {
             else checks.push('identity')
             return route.fulfill({json:session.user})
           }
-          if (path==='/rest/v1/duels' && query.get('select')==='id' && query.get('limit')==='1' &&
+          if (path==='/rest/v1/duels' && query.size===4 && query.get('select')==='id' && query.get('limit')==='1' &&
               query.get('or')==='(host_user_id.eq.'+owner+',challenger_user_id.eq.'+owner+')' &&
-              query.get('status')==='in.(open,matched)') {
-            checks.push('duel')
-            return route.fulfill({json:scenario==='duel'?[{id:duel}]:[]})
+              req.headers().prefer?.split(',').some(value=>value.trim()==='count=exact')) {
+            const answer=hit=>route.fulfill({json:hit?[{id:duel}]:[],headers:{
+              'content-range':hit?'0-0/1':'*/0','access-control-expose-headers':'Content-Range'
+            }})
+            if(query.get('status')==='in.(open,matched)'){
+              checks.push('duel')
+              if(recovery==='uncounted-active')return route.fulfill({json:[]})
+              return answer(scenario==='duel')
+            }
+            if(recovery && query.get('id')==='eq.'+duel){
+              checks.push('exact')
+              if(recovery==='failed')return route.fulfill({status:403,json:{code:'42501',message:'Access denied'}})
+              // PostgREST can normalize a 404 array into a successful empty read.
+              if(recovery==='missing'||recovery==='uncounted')
+                return route.fulfill({status:recovery==='missing'?404:200,json:[]})
+              return answer(recovery==='readable')
+            }
           }
         }
       }
@@ -430,6 +459,10 @@ try {
       assert.deepEqual(errors,[])
     }
 
+    if(scenario==='recovery')await page.addInitScript(([hint,match,key,finish])=>{
+      localStorage.setItem(hint,match)
+      localStorage.setItem(key,finish)
+    },[hintKey,duel,legacyKey,oldFinish])
     expectPrivate('detail')
     await page.goto(origin+'/routes?run='+id)
     await phase('idle')
@@ -449,6 +482,58 @@ try {
     assert.equal(await remember.isChecked(),history)
     assert.deepEqual(await calls(),{watch:0,clear:[],single:0})
     assert.equal(checks.length,0,'No admission before explicit consent and start')
+    if(scenario==='recovery'){
+      const active=['identity',...versionCheck,'duel']
+      const exact=[...active,'exact']
+      const claimed=[...exact,'identity','probe','claim']
+      const stored=()=>page.evaluate(keys=>keys.map(key=>localStorage.getItem(key)),[hintKey,legacyKey,sixtyKey])
+      // Keep one page and login. Only the fixture retires a receipt or restores
+      // the old hint between explicit starts, never the route under test.
+      const failures=['uncounted-active','failed','missing','uncounted']
+      for(const mode of ['pending','readable',...failures,'new-hint','new-finish','empty']){
+        recovery=mode
+        if(mode!=='pending'){
+          await page.evaluate(([key,value,old,newer])=>{
+            localStorage.setItem(key,value)
+            localStorage.removeItem(old)
+            localStorage.removeItem(newer)
+          },[hintKey,duel,legacyKey,sixtyKey])
+          await safety.check()
+        }
+        const before=checks.length
+        const claims=mode==='new-hint'||mode==='new-finish'||mode==='empty'
+        const release=claims?page.waitForResponse(r=>sent('release')(r.request())):null
+        await start.click()
+        if(mode==='empty'){
+          await phase('waiting')
+          assert.deepEqual(checks.slice(before),[...claimed,...versionCheck])
+          assert.equal((await calls()).watch,1)
+          assert.deepEqual(await stored(),[duel,null,null])
+          await button('Abbrechen').click()
+        }
+        await phase('error')
+        await release
+        assert.ok(await start.isDisabled())
+        if(mode!=='empty'){
+          if(failures.includes(mode))assert.match(await panel.innerText(),/Duellprüfung fehlgeschlagen/)
+          else await page.getByRole('link',{name:'Zur Duellkarte'}).waitFor()
+          assert.deepEqual(await calls(),{watch:0,clear:[],single:0})
+        }else assert.deepEqual((await calls()).clear,[0])
+        assert.doesNotMatch(await panel.innerText(),/75\s*m|12,34/)
+        assert.deepEqual(await stored(),[mode==='new-hint'?replacement:duel,
+          mode==='pending'?oldFinish:null,mode==='new-finish'?newFinish:null],mode)
+        const expected=mode==='pending'?[]:mode==='uncounted-active'?active:!claims?exact:
+          [...claimed,...(mode==='empty'?versionCheck:[]),'release']
+        assert.deepEqual(checks.slice(before),expected,mode)
+        if(claims){generation++;attempt=undefined}
+      }
+      assert.equal(attempts.length,3)
+      await noStorage()
+      assert.deepEqual(errors,[])
+      await page.close()
+      console.log('recovery ok: exact hint reads, protected finishes and delayed claims')
+      continue
+    }
     if(['removed','removed-after-claim','mismatched'].includes(scenario)){
       const released=scenario==='removed'?null:page.waitForRequest(sent('release'))
       await Promise.all([released,start.click()])

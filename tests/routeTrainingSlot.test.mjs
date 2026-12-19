@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createClient } from '@supabase/supabase-js';
-import { acquireRouteTrainingSlot, RouteTrainingUnavailable } from '../src/db/routeTrainingSlot.ts';
+import { acquireRouteTrainingSlot, hasRouteDuel, RouteTrainingUnavailable } from '../src/db/routeTrainingSlot.ts';
 import { createAuthSessionLifetime } from '../src/lib/authSessionLifetime.ts';
 
 const user = '00000000-0000-4000-8000-000000000001';
@@ -296,4 +296,43 @@ test('the SDK recognizes the missing training signature without contacting anoth
   await assert.rejects(acquireRouteTrainingSlot(client,user,scope,new AbortController().signal,()=>assert.fail()),
     RouteTrainingUnavailable);
   assert.deepEqual(calls,[['/rest/v1/rpc/route_training_slot','probe']]);
+});
+
+test('only a counted empty participant read clears each route preflight, including SDK-normalized 404s',async()=>{
+  let current=session(),reply;
+  const calls=[];
+  const client=createClient('https://training.invalid','fixture',{
+    auth:{detectSessionInUrl:false,autoRefreshToken:false,persistSession:true,
+      storage:{getItem:()=>JSON.stringify(current),setItem(){},removeItem(){}}},
+    global:{fetch:async(url,init)=>{
+      const {pathname,searchParams}=new URL(url);
+      const headers=new Headers(init.headers);
+      calls.push([pathname,Object.fromEntries(searchParams),headers.get('prefer'),
+        headers.get('authorization')==='Bearer '+session().access_token]);
+      return reply();
+    }},
+  });
+  const scope=createAuthSessionLifetime().update(current);
+  const signal=new AbortController().signal;
+  const check=hint=>hasRouteDuel(client,user,scope,signal,hint);
+  const count=n=>({'Content-Range':'*/'+n});
+  for(const hint of [undefined,other]){
+    reply=()=>Response.json([],{headers:count(0)});
+    assert.equal(await check(hint),false);
+    assert.deepEqual(calls.at(-1),['/rest/v1/duels',{
+      select:'id',or:'(host_user_id.eq.'+user+',challenger_user_id.eq.'+user+')',limit:'1',
+      ...hint?{id:'eq.'+hint}:{status:'in.(open,matched)'},
+    },'count=exact',true]);
+    reply=()=>Response.json([{id:other}],{headers:{'Content-Range':'0-0/1'}});
+    assert.equal(await check(hint),true);
+    for(const options of [{status:404,headers:count(0)},{},{headers:count(1)},{status:206,headers:count(0)}]){
+      reply=()=>Response.json([],options);
+      await assert.rejects(check(hint),ordinaryFailure);
+    }
+  }
+  reply=()=>{current=session(user,other);return Response.json([],{headers:count(0)});};
+  await assert.rejects(check(other),ordinaryFailure);
+  const total=calls.length;
+  await assert.rejects(check(),ordinaryFailure);
+  assert.equal(calls.length,total,'A new login cannot perform a read for the retired session');
 });
