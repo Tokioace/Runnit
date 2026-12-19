@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 19. Dezember 2026 · V478 · Wertung nur für aktuelle Sprintziele · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 19. Dezember 2026 · V479 · Gültige Läufe vor dem Seitenlimit auswählen · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V478
+## Aktueller Prüfstand V479
+
+[V479](street-qa.md#v479) verhindert, dass ältere Sprintarten die Plätze im Verlauf und in den letzten sechs Ghost-Läufen belegen. Die unveränderte 951-Originalabfrage bleibt ausschließlich in der abgetrennten Upgrade-Prüfung.
+
+## Prüfstand V478
 
 [V478](street-qa.md#v478) schließt ausgemusterte Duelle bereits vor dem Bilden von Serien, Siegen, Bestwerten und Elo aus. Der Vergleich gilt für alle Regionen und die Gesamtwertung. Die Änderung liegt als SQL-Kandidat vor. Auf RUNNIT-BETA wurde nichts ausgeführt.
 

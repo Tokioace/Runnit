@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 19.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V478
+Stand 19.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V479
 
 ## Jetzt einsteigen
 
@@ -18,6 +18,7 @@ Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritt
 
 - Vorrang seit 17.12. hat die externe Beta. Die Überarbeitung der Hände ist beendet. Creator und Replay parallel zur Integration weiterentwickeln. Die bisherige interne TestFlight-Diagnose ist keine externe Freigabe.
 - Eine eigene Art Direction prüft den vollständigen Ablauf mit der Referenzmatrix und realen Renderings, schlägt konkrete Verbesserungen vor und setzt die ausgewählten Entwürfe um. Regelmäßig die Übersicht aktualisieren und kleine Bildschirme, Fehlerzustände und Zwischenansichten einschließen.
+- V479 [Gültige Läufe vor dem Seitenlimit auswählen](docs/street-qa.md#v479). Bereits die Abfrage auf aktuelle Ziele begrenzen, damit alte Ergebnisse keine sichtbaren Plätze verdrängen. Angefragte Eigentümer, Zeiten und Duellteilnahme zusätzlich wie bisher in der App prüfen.
 - V478 [Wertung nur für aktuelle Sprintziele](docs/street-qa.md#v478). Bei Neuaufbau und beim geprüften 951-Upgrade nur Duelle über 50, 60 und 100 m werten. Alte Ergebnisse bleiben für den Eigentümer unverändert erhalten. Eine noch offene Bestätigung darf keinen neuen Start ermöglichen.
 - V477 [Diagnose und Auswertung beim Konto-Upgrade](docs/street-qa.md#v477). Sensorberichte und Dateiexport auf Web und iOS ebenfalls auf die drei aktuellen Sprintziele begrenzen. Die archivierte 951-Testquelle behält die ursprüngliche Darstellung. Die aktuelle App wertet in den gemischten Testdaten nur das aktive Rennen.
 - V476 [Nur 50, 60 und 100 m als Sprint](docs/street-qa.md#v476). Der aktuelle Eigentümerwunsch hat Vorrang vor früheren Archivansichten und Screenshots. Keine 75-m-Sprints in der App, auch nicht im Verlauf, in Rekorden, Replays, Wertungen und Abzeichen. Alte Rohdaten in der Datenbank, Keychain und offenen Bestätigungen erhalten. Niemals auf eine aktive Distanz umschreiben. Freie Street Routes bleiben unabhängig von den Sprintdistanzen.

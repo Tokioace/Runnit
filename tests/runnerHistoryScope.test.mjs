@@ -41,10 +41,13 @@ function mount(t) {
   const supabase = {
     rpc(name) { return this.from(name); },
     from(table) {
+      const options = {};
       const query = {
-        select:()=>query, eq:()=>query, order:()=>query, limit:()=>query, in:()=>query,
+        select:columns=>{ options.columns=columns; return query; }, eq:()=>query, order:()=>query,
+        limit:n=>{ options.limit=n; return query; },
+        in:(field,values)=>{ options.field=field; options.values=values; return query; },
         // Intentionally ignore cancellation so the test can deliver a late response.
-        abortSignal:signal => new Promise(resolve => requests.push({table, signal, resolve})),
+        abortSignal:signal => new Promise(resolve => requests.push({table, signal, resolve, options})),
       };
       return query;
     },
@@ -197,4 +200,36 @@ test('retired targets never request rival details or enter the visible history',
   assert.equal(view.loading,false);
   for(const key of ["races","ghostSessions","statisticsRaces","statisticsGhostSessions"])assert.deepEqual(view[key],[]);
   assert.equal(view.totals.recordedSessions,0);
+});
+
+test('150 newer retired sprints cannot crowd a current duel and Ghost out of history',async t=>{
+  const session=new AbortController();
+  const {render,requests}=mount(t);
+  render(session);
+  for (const {table,options,resolve} of requests.slice(0,2)) {
+    const duel=table==='duel_results';
+    const field=duel?'duels.target_distance_m':'target_distance_m';
+    if(duel)assert.ok(options.columns.includes('duels!inner(target_distance_m)'));
+    assert.equal(options.field,field);
+    assert.deepEqual(options.values,[50,60,100]);
+    assert.equal(options.limit,150);
+    const rows=Array.from({length:151},(_,i)=>{
+      const target_distance_m=i===150?60:75;
+      const id='run-'+i;
+      return {user_id:'owner',created_at,...(duel
+        ? {duel_id:id,duels:{target_distance_m},time_ms:9500}
+        : {id,target_distance_m,run_state:'finished',elapsed_ms:9300,steps_count:70,observed_distance_m:target_distance_m})};
+    });
+    resolve({data:rows.filter(r=>options.values.includes((duel?r.duels:r).target_distance_m)).slice(0,options.limit)});
+  }
+  await setImmediate();
+  const meta=requests.at(-1);
+  assert.equal(meta.table,'duels');
+  assert.deepEqual(meta.options.values,['run-150']);
+  meta.resolve({data:[{id:'run-150',host_user_id:'owner',created_at,status:'abandoned',target_distance_m:60}]});
+  await setImmediate();
+  const view=render(session);
+  assert.equal(view.error,null);
+  assert.deepEqual(view.races.map(r=>r.id),['run-150']);
+  assert.deepEqual(view.ghostSessions.map(r=>r.id),['run-150']);
 });

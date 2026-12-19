@@ -1,3 +1,4 @@
+import {SPRINT_DISTANCES} from '../src/lib/sprintDistance.ts';
 import {hasUniqueOwnedHistoryRows,hasValidGhostHistoryMeasurements} from '../src/lib/runnerHistory.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -100,12 +101,12 @@ test('Ghost history retirement aborts initial and direct post-save reads, withou
  const block=source.slice(source.indexOf('const refreshSaved ='),source.indexOf('const changeSavePreference ='))
   .replace('let assertAccount: () => void;', 'let assertAccount;').replace('return data as SavedRun[];', 'return data;');
  assert.match(block,/controller\.abort\(\)/);
- const setup=new Function('useCallback','useEffect','user','lifetime','beginAccountMutation','measurementAccountCurrent','savedRunsRead','savedRunsControllerRef','withRequestDeadline','supabase','hasUniqueOwnedHistoryRows','hasValidGhostHistoryMeasurements','setSavedRuns','createFinishRefresh','window','document',block+'return refreshSaved;');
+ const setup=new Function('SPRINT_DISTANCES','useCallback','useEffect','user','lifetime','beginAccountMutation','measurementAccountCurrent','savedRunsRead','savedRunsControllerRef','withRequestDeadline','supabase','hasUniqueOwnedHistoryRows','hasValidGhostHistoryMeasurements','setSavedRuns','createFinishRefresh','window','document',block+'return refreshSaved;');
  const life=createMeasurementLifetime();life.open();
  const reader={current:createLatestRead()},scope={current:null},signals=[],releases=[],applied=[],cleanups=[];
  const events={addEventListener(){},removeEventListener(){},visibilityState:'visible'};
- const q={select:()=>q,eq:()=>q,order:()=>q,limit:()=>q,abortSignal:s=>{signals.push(s);return new Promise(r=>releases.push(r));}};
- const mount=()=>setup(fn=>fn,fn=>cleanups.push(fn()),{id:'runner'},{current:life},()=>()=>{},measurementAccountCurrent,reader,scope,withRequestDeadline,{from:()=>q},hasUniqueOwnedHistoryRows,hasValidGhostHistoryMeasurements,v=>applied.push(v),createFinishRefresh,events,events);
+ const q={select:()=>q,eq:()=>q,in:(field,values)=>{assert.equal(field,"target_distance_m");assert.deepEqual(values,[50,60,100]);return q;},order:()=>q,limit:()=>q,abortSignal:s=>{signals.push(s);return new Promise(r=>releases.push(r));}};
+ const mount=()=>setup(SPRINT_DISTANCES,fn=>fn,fn=>cleanups.push(fn()),{id:'runner'},{current:life},()=>()=>{},measurementAccountCurrent,reader,scope,withRequestDeadline,{from:()=>q},hasUniqueOwnedHistoryRows,hasValidGhostHistoryMeasurements,v=>applied.push(v),createFinishRefresh,events,events);
  const direct=mount();
  const oldDirect=direct();
  assert.equal(signals.length,2);

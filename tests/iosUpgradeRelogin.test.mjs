@@ -18,7 +18,7 @@ test('951 re-login fixture enforces a fresh session and keeps raw 951 data out o
   const request=(path,body)=>({url:()=>'https://runnit-preview.invalid'+path,headers:()=>headers,method:()=>body?'POST':'GET',
     postDataJSON:()=>body,postData:()=>body?JSON.stringify(body):null})
   const q=new URLSearchParams({select:'id,user_id,created_at,target_distance_m,run_state,elapsed_ms,observed_distance_m,steps_count,motion_permission,motion_samples,max_speed_mps,motion_gaps,interrupted,max_accel_mps2',
-    order:'created_at.desc,id.desc',limit:'150',user_id:'eq.'+id})
+    order:'created_at.desc,id.desc',limit:'150',target_distance_m:'in.(50,60,100)',user_id:'eq.'+id})
   const profile=()=>account.respond(request('/rest/v1/ghost_run_sessions?'+q))
   const goalPath='/rest/v1/runner_stats_preferences?select=user_id,weekly_distance_goal_m&user_id=eq.'+id
   const goal=()=>account.respond(request(goalPath))
@@ -35,6 +35,9 @@ test('951 re-login fixture enforces a fresh session and keeps raw 951 data out o
   q.set('user_id','eq.other')
   await assert.rejects(profile)
   q.set('user_id','eq.'+id)
+  q.set('target_distance_m','in.(50,60,75,100)')
+  await assert.rejects(profile)
+  q.set('target_distance_m','in.(50,60,100)')
   const {json:runs}=await profile()
   assert.deepEqual(runs.map(r=>[r.target_distance_m,r.elapsed_ms]),[[60,8120],[75,12340]])
   const asOf=new Date('2026-09-12T12:00:00Z')
@@ -113,7 +116,7 @@ test('951 re-login fixture enforces a fresh session and keeps raw 951 data out o
             assert.ok(vault.get(key)===saved)
             assert.equal(calls.length,before)
           })
-          const result=await sdk.from('ghost_run_sessions').select(q.get('select')).eq('user_id',id)
+          const result=await sdk.from('ghost_run_sessions').select(q.get('select')).eq('user_id',id).in('target_distance_m',[50,60,100])
             .order('created_at',{ascending:false}).order('id',{ascending:false}).limit(150)
           assert.deepEqual(result.data?.map(row=>row.elapsed_ms),[8120,12340])
         }

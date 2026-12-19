@@ -4,7 +4,7 @@ import { subscribeVisibleRefresh } from '../lib/visibleRefresh';
 import { withRequestDeadline } from '../lib/requestDeadline';
 import { supabase } from '../lib/supabaseClient';
 import { mapWithConcurrency } from '../lib/mapWithConcurrency';
-import { isSprintDistance } from '../lib/sprintDistance';
+import { isSprintDistance, SPRINT_DISTANCES } from '../lib/sprintDistance';
 import { getHistoryPairBatch } from '../db/getHistoryPairBatch';
 import type { readCompleteRunnerStatistics } from '../db/readCompleteRunnerStatistics';
 import { isMissingGhostAccelerationRead } from '../lib/profilePerformance';
@@ -74,13 +74,14 @@ export function useRunnerHistory(userId: string | null | undefined, completeMode
           });
           return;
         }
+        // Filter before limiting so hidden legacy rows cannot displace current results.
         const [ownResultResponse, initialGhostResponse] = await Promise.all([
           withRequestDeadline(signal => supabase.from('duel_results')
-            .select('duel_id,user_id,time_ms,steps_count,distance_m,created_at,max_speed_mps,max_accel_mps2,metrics_json')
-            .eq('user_id', userId).order('created_at', { ascending: false }).order('duel_id', { ascending: false }).limit(150).abortSignal(signal), 15000, batch.signal),
+            .select('duel_id,user_id,time_ms,steps_count,distance_m,created_at,max_speed_mps,max_accel_mps2,metrics_json,duels!inner(target_distance_m)')
+            .eq('user_id', userId).in('duels.target_distance_m', SPRINT_DISTANCES).order('created_at', { ascending: false }).order('duel_id', { ascending: false }).limit(150).abortSignal(signal), 15000, batch.signal),
           withRequestDeadline(signal => supabase.from('ghost_run_sessions')
             .select('id,user_id,created_at,target_distance_m,run_state,elapsed_ms,observed_distance_m,steps_count,motion_permission,motion_samples,max_speed_mps,motion_gaps,interrupted,max_accel_mps2')
-            .eq('user_id', userId).order('created_at', { ascending: false }).order('id', { ascending: false }).limit(150).abortSignal(signal), 15000, batch.signal),
+            .eq('user_id', userId).in('target_distance_m', SPRINT_DISTANCES).order('created_at', { ascending: false }).order('id', { ascending: false }).limit(150).abortSignal(signal), 15000, batch.signal),
         ]);
         if (!active) return;
         if (ownResultResponse.error) throw ownResultResponse.error;
@@ -88,7 +89,7 @@ export function useRunnerHistory(userId: string | null | undefined, completeMode
         const ghostResponse = isMissingGhostAccelerationRead(initialGhostResponse.status, initialGhostResponse.error)
           ? await withRequestDeadline(signal => supabase.from('ghost_run_sessions')
             .select('id,user_id,created_at,target_distance_m,run_state,elapsed_ms,observed_distance_m,steps_count,motion_permission,motion_samples,max_speed_mps,motion_gaps,interrupted')
-            .eq('user_id', userId).order('created_at', { ascending: false }).order('id', { ascending: false }).limit(150).abortSignal(signal), 15000, batch.signal)
+            .eq('user_id', userId).in('target_distance_m', SPRINT_DISTANCES).order('created_at', { ascending: false }).order('id', { ascending: false }).limit(150).abortSignal(signal), 15000, batch.signal)
           : initialGhostResponse;
         if (!active) return;
         if (ghostResponse.error) throw ghostResponse.error;
@@ -142,7 +143,7 @@ export function useRunnerHistory(userId: string | null | undefined, completeMode
         if (import.meta.env.VITE_ACCOUNT_DELETION_REQUESTS_ENABLED === 'true') {
           const response = await withRequestDeadline(signal => supabase.from('archived_personal_duel_times')
             .select('id,user_id,occurred_at,target_distance_m,time_ms,steps_count,distance_m')
-            .eq('user_id', userId).order('occurred_at', { ascending:false }).order('id', { ascending: false }).limit(150).abortSignal(signal), 15000, batch.signal);
+            .eq('user_id', userId).in('target_distance_m', SPRINT_DISTANCES).order('occurred_at', { ascending:false }).order('id', { ascending: false }).limit(150).abortSignal(signal), 15000, batch.signal);
           if (response.error) throw response.error;
           if (!active) return;
           if (!Array.isArray(response.data)) throw new Error('Invalid archived history response');

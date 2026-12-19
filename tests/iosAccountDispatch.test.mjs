@@ -82,7 +82,7 @@ test('full 60 m rankings and fresh owner consent require separate authenticated 
   const select=read('src/hooks/useRunnerHistory.ts').match(/from\('ghost_run_sessions'\)\s*\.select\('([^']+)'\)/)[1]
   const history=new URL('https://runnit-preview.invalid/rest/v1/ghost_run_sessions')
   history.search=new URLSearchParams({select,user_id:'eq.00000000-0000-4000-8000-000000000953',
-    order:'created_at.desc,id.desc',limit:'150'})
+    order:'created_at.desc,id.desc',limit:'150',target_distance_m:'in.(50,60,100)'})
   const response=await client.offlineFetch(history,{headers:{apikey:key,authorization:'Bearer '+access_token,
     'X-Client-Info':'runnit/sprint-60-v1'}})
   const runs=await response.json()

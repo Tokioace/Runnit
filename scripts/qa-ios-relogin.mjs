@@ -29,9 +29,10 @@ function checkHistoryRead(req,url,duels=false){
   assert.equal(q.get('user_id'),'eq.'+owner)
   assert.equal(q.get('order'),duels?'created_at.desc,duel_id.desc':'created_at.desc,id.desc')
   assert.equal(q.get('limit'),'150')
-  assert.equal(q.size,4)
+  assert.equal(q.size,5)
+  assert.equal(q.get(duels?'duels.target_distance_m':'target_distance_m'),'in.(50,60,100)')
   assert.equal(q.get('select'),duels?
-    'duel_id,user_id,time_ms,steps_count,distance_m,created_at,max_speed_mps,max_accel_mps2,metrics_json':
+    'duel_id,user_id,time_ms,steps_count,distance_m,created_at,max_speed_mps,max_accel_mps2,metrics_json,duels!inner(target_distance_m)':
     'id,user_id,created_at,target_distance_m,run_state,elapsed_ms,observed_distance_m,steps_count,motion_permission,motion_samples,max_speed_mps,motion_gaps,interrupted,max_accel_mps2')
 }
 
@@ -141,6 +142,10 @@ export async function reloginAccount(original){
       assert.equal(q.get('select'),'user_id,weekly_distance_goal_m')
       goals++
       return {json:[{user_id:owner,weekly_distance_goal_m:3000}]}
+    }
+    if(path==='/rest/v1/duel_results'){
+      checkHistoryRead(req,url,true)
+      return {json:[]}
     }
     if(path==='/rest/v1/ghost_run_sessions'){
       checkHistoryRead(req,url)

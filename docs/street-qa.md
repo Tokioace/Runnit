@@ -2063,3 +2063,9 @@ Die Abfragen für die Ranglisten nehmen nur 50, 60 und 100 m an. Die Filter lieg
 Die isolierte SQL-Probe erwartet pro Konto zwei gespeicherte Ergebnisse und genau ein gewertetes Duell. Höhere Messspitzen des ausgemusterten Rennens werden nur innerhalb der zurückgerollten Testtransaktion gesetzt. Die Probe prüft fünf Phasen vom ersten Opt-in bis zum letzten Widerruf aus Sicht beider Konten und eines Gasts, sechs Kennzahlen, regionale und globale Wertung, Elo sowie abgelehnte alte Abfragen. Für den Lasttest bleiben 10.620 Ergebniszeilen bestehen, davon 7.120 aus 3.560 gültigen Duellen.
 
 Lokal bestanden 63 Python-Tests zu Eingaben, Upgrade, Wiederherstellung, Freigabeprobe und Rivalen. Die PostgreSQL-Prüfung in GitHub steht beim Erstellen des Commits aus. Die Datenbank der Beta bleibt unverändert.
+
+## V479
+
+Bei Duellen entscheidet die Zieldistanz des verknüpften Duells. Bei Trainings, der Abfrage ohne optionale Beschleunigung, früheren eigenen Duellzeiten und den sechs letzten Ghost-Läufen gilt derselbe Filter vor dem Limit. Das bisherige Prüfen der einzelnen Antworten bleibt aktiv. Eine simulierte Abfrage mit 150 neueren ausgemusterten Sprints und einem gültigen Ergebnis prüft die tatsächliche Ladelogik und die Auswahl der angeforderten Duell-IDs.
+
+Die Testkopie für iOS akzeptiert die neuen Projektionen und prüft getrennt den Zugriff des Eigentümers auf die unveränderten 951-Rohdaten. Nach der Wiederanmeldung und nach einer Token-Erneuerung müssen die neuen Filter gesetzt sein. Lokal bestanden 2.797 Tests in 426 Dateien, TypeScript, beide regulären Testkonfigurationen, Street-Build, zehn API-Tests ohne HTTP und 75 iOS-Projektprüfungen. Keine Aussage zu TestFlight oder zur Freigabe auf RUNNIT-BETA.
