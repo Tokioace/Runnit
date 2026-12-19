@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 19.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V497
+Stand 19.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V498
 
 ## Jetzt einsteigen
 
@@ -18,6 +18,7 @@ Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritt
 
 - Vorrang seit 17.12. hat die externe Beta. Die Überarbeitung der Hände ist beendet. Creator und Replay parallel zur Integration weiterentwickeln. Die bisherige interne TestFlight-Diagnose ist keine externe Freigabe.
 - Eine eigene Art Direction prüft den vollständigen Ablauf mit der Referenzmatrix und realen Renderings, schlägt konkrete Verbesserungen vor und setzt die ausgewählten Entwürfe um. Regelmäßig die Übersicht aktualisieren und kleine Bildschirme, Fehlerzustände und Zwischenansichten einschließen.
+- V498 [Direkt zur eigenen Strecke](docs/street-qa.md#v498). Den leeren Streckeneditor nach Anmeldung im selben Fenster wieder öffnen. Keine privaten Ziele über die Anmeldung weiterreichen. Die manuelle Planung akzeptiert deutsche Dezimalkommas mit eindeutigem Trennzeichen und prüft weiterhin die Kartengrenzen.
 - V497 [Sprintauswahl bei alten Links](docs/street-qa.md#v497). Alte Sprintlinks und doppelte Parameter dürfen die letzte gültige Wahl auf Home oder im Tutorial weder ersetzen noch in ein Duell anderer Länge umdeuten. Nur 50, 60 und 100 m als Sprintziele. Eigenständig geplante Street Routes bleiben frei. Die Rechte für Duelle und private Trainings vor der Umstellung und unter Sperre prüfen.
 - V496 [Standortsuche mit gespeichertem Ghost](docs/street-qa.md#v496). Beim gespeicherten Ghost die Ortsfreigabe und die gesamte Suchtaste oberhalb der Navigation halten. Den doppelten Hinweis auf lokale Speicherung nur für die Sprachbedienung zusätzlich vorlesen. Aussparungen am oberen und unteren Bildschirmrand in der Browserprüfung berücksichtigen.
 - V495 [Standorthinweis auf kleinen Displays](docs/street-qa.md#v495). Die Standortweitergabe an OSM Overpass muss bei 320 mal 568 Pixeln in den drei Sprintmodi und bei vorhandenem lokalem Ghost oberhalb der Navigation lesbar sein. Den Hinweis zur fehlenden Kontospeicherung der Startaktion zuordnen. Auch die im Browser berechnete Beschreibung prüfen.

@@ -78,6 +78,10 @@
 .rt-page .rt-view>:is(.rt-map,.rt-attribution,.rt-retry,.st-note,.rt-manual[open]) {flex-basis:100%;min-width:0}
 .rt-page .rt-view .aero-button {padding-inline:10px;font-size:.94rem}
 .rt-page .rt-manual {font-size:.91rem;flex:1 0 140px}
+.rt-page .rt-manual input {min-height:44px;font-variant-numeric:tabular-nums}
+.rt-page .rt-manual input::placeholder {color:#b1d3e8;opacity:1}
+.rt-page .rt-manual input[aria-invalid=true] {border-color:#ffd87c}
+.rt-page .rt-manual p[role=status] {color:#ffe6a3;border-left:3px solid #ffd87c;padding-left:9px}
 .rt-page .rt-manual summary {display:flex;gap:7px;line-height:1.15;align-items:center;padding:5px 8px;color:#edffff}
 .rt-page .rt-manual summary::-webkit-details-marker {display:none}
 .rt-page .rt-manual summary:before {content:"";height:8px;width:8px;flex-shrink:0;border-bottom:2px solid var(--aero-cyan);border-right:2px solid var(--aero-cyan);transform:rotate(-45deg)}

@@ -29,13 +29,14 @@ export async function inspectRouteStorageRetry(browser,root,output,{session,orig
   const held=Promise.withResolvers()
   const button=name=>page.getByRole('button',{name,exact:true})
   const retry=button('Speicher erneut prüfen')
-  await page.addInitScript(([key,session])=>{
-    if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify(session))
+  let logins=0
+  const email='aeropilot@example.invalid', password='Test-Only-42'
+  await page.addInitScript(()=>{
     Object.defineProperty(navigator,'geolocation',{value:{
       getCurrentPosition(){throw Error('Unexpected location read')},
       watchPosition(){throw Error('Unexpected location watch')}
     }})
-  },[key,session])
+  })
   page.on('pageerror',error=>errors.push(error.message))
   await page.routeWebSocket('**/*',socket=>socket.close())
   await page.route('**/*',async route=>{
@@ -44,6 +45,11 @@ export async function inspectRouteStorageRetry(browser,root,output,{session,orig
     if(get&&url.origin===origin&&!path.startsWith('/api/')){
       const file=resolve(root,req.isNavigationRequest()?'index.html':'.'+path)
       if(file.startsWith(root+sep))return route.fulfill({path:file}).catch(()=>route.abort())
+    }
+    if(url.origin===backend&&path==='/auth/v1/token'&&q.get('grant_type')==='password'&&req.method()==='POST'){
+      const body=req.postDataJSON()
+      if(++logins===1&&body.email===email&&body.password===password)
+        return route.fulfill({json:{...session,expires_in:3600,token_type:'bearer'}})
     }
     if(get&&url.origin==='https://routing.openstreetmap.de'&&!req.headers().authorization&&
         path==='/routed-foot/route/v1/driving/0.000000,10.000000;0.000000,10.001000;0.000000,10.002000;0.002000,10.002000'){
@@ -134,12 +140,65 @@ export async function inspectRouteStorageRetry(browser,root,output,{session,orig
     }finally{await cdp.detach()}
   }
   async function edit(){
+    if(!logins){
+      for(const extra of ['&id=private','&create=1','&distance=75','#x']){
+        await page.goto(origin+'/routes?create=1'+extra)
+        await page.waitForURL(origin+'/login?next=/routes')
+      }
+    }
     await page.goto(origin+'/routes?create=1')
+    if(!logins){
+      const next='?next=%2Froutes%3Fcreate%3D1'
+      await page.waitForURL(origin+'/login'+next)
+      await page.getByRole('link',{name:'Jetzt registrieren'}).click()
+      await page.waitForURL(origin+'/register'+next)
+      await page.getByRole('link',{name:'Jetzt anmelden'}).click()
+      await page.waitForURL(origin+'/login'+next)
+      assert.deepEqual([probes,searches,writes],[0,0,0])
+      await page.locator('#account-email').fill(email)
+      await page.locator('#account-password').fill(password)
+      await button('Anmelden').click()
+      await page.waitForURL(origin+'/routes?create=1')
+    }
     await page.getByText('Lokale Skizze',{exact:true}).waitFor()
     const manual=page.getByText('Wegpunkt per Koordinaten')
     await manual.click()
+    const input=page.getByLabel('Breitengrad, Längengrad')
+    if(!searches){
+      const invalid='10,0000, 0,0000'
+      await input.fill(invalid)
+      await button('Wegpunkt hinzufügen').click()
+      await page.getByRole('status').filter({hasText:'Bei Dezimalkommas mit Semikolon trennen.'}).waitFor()
+      await page.getByRole('heading',{name:'Start A setzen'}).waitFor()
+      assert.equal(await input.inputValue(),invalid)
+      assert.equal(writes,0)
+      assert.equal(await input.getAttribute('aria-invalid'),'true')
+      const manualBox=page.locator('.rt-manual[open]')
+      for(const width of [320,390]){
+        await page.setViewportSize({width,height:width===320?568:844})
+        await page.evaluate(()=>document.fonts.ready)
+        if(width===390)await input.fill('')
+        await manualBox.evaluate(el=>el.scrollIntoView({behavior:'instant',block:'center'}))
+        assert.ok(await manualBox.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&
+          [...el.querySelectorAll('input,button')].every(control=>{
+            const r=control.getBoundingClientRect()
+            return r.width>=44 && r.height>=44 && control.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))
+          })), 'Manual entry at '+width)
+        // Capture only the synthetic coordinate form. Never the sign-in screen.
+        const cdp=await page.context().newCDPSession(page)
+        try{
+          const clip=await manualBox.evaluate(el=>{
+            const {x,y,width,height}=el.getBoundingClientRect()
+            return {x:x+scrollX,y:y+scrollY,width,height,scale:1}
+          })
+          const {data}=await cdp.send('Page.captureScreenshot',{format:'webp',quality:80,clip,captureBeyondViewport:true})
+          await writeFile(resolve(output,'../route-coordinates-'+width+'.webp'),Buffer.from(data,'base64'))
+        }finally{await cdp.detach()}
+      }
+    }
+    const decimal=n=>n.toFixed(4).replace('.',',')
     for(const [lon,lat] of requested){
-      await page.getByLabel('Breitengrad, Längengrad').fill(lat+', '+lon)
+      await input.fill(searches ? lat+', '+lon : decimal(lat)+'; '+decimal(lon))
       await button('Wegpunkt hinzufügen').click()
     }
     await manual.click()
@@ -155,6 +214,7 @@ export async function inspectRouteStorageRetry(browser,root,output,{session,orig
   }
   try{
     await edit()
+    assert.equal(logins,1)
     assert.equal(probes,1)
     assert.equal(await button('Privat').count(),0)
     async function checkDestination(label,description){

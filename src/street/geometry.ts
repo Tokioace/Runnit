@@ -8,6 +8,17 @@ export function meters([longitude,latitude]:Point, [lng,lat]:Point) {
 export function validPoint(p:unknown):p is Point {
   return Array.isArray(p) && p.length===2 && p.every(Number.isFinite) && Math.abs(p[0])<=180 && Math.abs(p[1])<=85
 }
+// Enter latitude first. Only an explicit semicolon frees the comma for decimals.
+export function parseRouteCoordinates(input:string):Point|null {
+  const text=input.trim()
+  const fields=text.split(text.includes(';')?';':text.includes(',')?',':/\s+/)
+  if(fields.length!==2)return null
+  const [lat,lng]=fields.map(value=>value.trim())
+  const decimal=/^[+-]?(?:\d+(?:[.,]\d+)?|\.\d+)$/
+  if(!decimal.test(lat)||!decimal.test(lng))return null
+  const point:Point=[Number(lng.replace(',','.')),Number(lat.replace(',','.'))]
+  return validPoint(point)?point:null
+}
 export function cumulative(points:Point[]) {
   let total = 0
   return points.map((p,i)=> i ? total+=meters(points[i-1],p) : 0)

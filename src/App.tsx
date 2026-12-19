@@ -65,7 +65,7 @@ const LeaderboardScreen = lazy(() => import('./screens/LeaderboardScreen'));
 const ProfileScreen = lazy(() => import('./screens/ProfileScreen'));
 
 const GUEST_SESSION_KEY = 'runnit:guest-mode';
-const APP_PATHS = new Set(['/', '/home', '/rivals', '/routes', '/races', '/stats', '/stats?view=week', '/map', '/leaderboard', '/profile', '/gps-lab', '/gps-field-test', '/calibration', '/fusion-lab', '/sprint-lab', '/ghost-run']);
+const APP_PATHS = new Set(['/', '/home', '/rivals', '/routes', '/routes?create=1', '/races', '/stats', '/stats?view=week', '/map', '/leaderboard', '/profile', '/gps-lab', '/gps-field-test', '/calibration', '/fusion-lab', '/sprint-lab', '/ghost-run']);
 
 /**
  * Guest mode is a local UI preference, NOT a Supabase authentication identity.
@@ -81,12 +81,20 @@ function wasGuestModeChosen(): boolean {
 }
 
 function safeLoginReturnPath(search: string): string {
-  const next = new URLSearchParams(search).get('next');
+  const destinations = new URLSearchParams(search).getAll('next');
+  if (destinations.length !== 1) return '/home';
+  const next = destinations[0];
   // Only restore explicitly listed destinations and public sprint choices. Never carry invite data,
   // arbitrary URLs or query parameters across an authentication boundary.
   if (next && /^\/(?:(?:map|leaderboard)\?|ghost-run\?mode=(?:solo|ghost)&)distance=(?:50|60|100)$/.test(next)) return next;
   if (next && isRecordLoginTarget(next)) return next;
   return next && APP_PATHS.has(next) ? next : '/home';
+}
+
+// A blank editor carries no private data. Never forward a course, a run,
+// an invitation or arbitrary query parameters through sign-in.
+function routeLoginPath(search: string, hash: string) {
+  return search === '?create=1' && !hash ? '/login?next=%2Froutes%3Fcreate%3D1' : '/login?next=/routes';
 }
 
 function AppLoadingScreen({ message, menu = false }: { message: string; menu?: boolean }) {
@@ -381,7 +389,7 @@ function ConnectedApp() {
           <Route path="/start" element={<Reaction key={raceSessionKey(auth.user)} userId={auth.user?.id}/>} />
           <Route path="/routes" element={auth.user?.sessionSignal
             ? <StreetRoutesScreen key={raceSessionKey(auth.user)} userId={auth.user.id} beginAccountMutation={auth.beginAccountMutation} sessionSignal={auth.user.sessionSignal} />
-            : <Navigate to={auth.user ? '/home' : '/login?next=/routes'} replace />} />
+            : <Navigate to={auth.user ? '/home' : routeLoginPath(location.search, location.hash)} replace />} />
           <Route path="/map" element={<MapScreen key={raceSessionKey(auth.user)} auth={auth} onRematch={openRematch} />} />
           <Route path="/ghost-run" element={<GhostRunScreen key={raceSessionKey(auth.user)} auth={auth} />} />
           <Route path="/leaderboard" element={<>

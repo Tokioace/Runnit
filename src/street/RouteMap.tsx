@@ -1,5 +1,5 @@
 import { locationPermission } from '../lib/locationPermission';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { MercatorCoordinate, LngLatBounds, Map as GLMap, Marker, ScaleControl, setWorkerUrl, type GeoJSONSource } from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { LocateFixed, MapPinPlus, Maximize, Minus, Plus, RefreshCw } from 'lucide-react'
@@ -7,7 +7,7 @@ import { BEARING_DEGREES, PITCH_DEGREES, STYLE_URL, styleDaylight, syncBuildings
 import { readPosition } from './position'
 import { streetAuthPulse } from './sessionPulse'
 import { OWN_GPS_MAX_FIX_AGE_MS } from '../lib/mapOwnGpsProximity'
-import { validPoint, type Point } from './geometry'
+import { parseRouteCoordinates, validPoint, type Point } from './geometry'
 import { finishCaption, routePins } from './mapPins'
 import { sketchPins } from './sketchPins'
 import 'maplibre-gl/dist/maplibre-gl.css'
@@ -144,6 +144,8 @@ export default function RouteMap(props: Props) {
   const [styleRevision, refresh] = useState(0)
   const [notice, warn] = useState('')
   const [manual, setManual] = useState('')
+  const coordinateHint = useId()
+  const [invalidPair, setInvalidPair] = useState(false)
   const [tilted, tilt] = useState(true)
   const [busy, wait] = useState(false)
   const [position, locateAt] = useState<Position>()
@@ -579,15 +581,22 @@ export default function RouteMap(props: Props) {
         <summary title="Wegpunkt per Koordinaten"><MapPinPlus size={19} aria-hidden/><span>Wegpunkt per Koordinaten</span></summary>
         <form className="st-box aero-glass" onSubmit={event => {
           event.preventDefault()
-          const parts = manual.trim().split(/[,;\s]+/)
-          const point: Point = [Number(parts[1]), Number(parts[0])]
-          if (parts.length !== 2 || parts.includes('') || !validPoint(point)) {warn('Breiten- und Längengrad prüfen.');return}
+          const point = parseRouteCoordinates(manual)
+          if (!point) {setInvalidPair(true);return}
+          setInvalidPair(false)
           positioned.current = true
           change([...stops,point])
           if (map.current) frame(map.current, {points:[...stops, point]})
           setManual(''); warn(''); setOverview(false)
         }}>
-          <label>Breitengrad, Längengrad<input required placeholder="Breite, Länge" value={manual} onChange={event => setManual(event.target.value)}/></label>
+          <label>Breitengrad, Längengrad<input required autoComplete="off" spellCheck={false} aria-describedby={coordinateHint} aria-invalid={invalidPair}
+            placeholder="52,5200; 13,4050" value={manual} onChange={event => {
+              setManual(event.target.value)
+              setInvalidPair(false)
+            }}/></label>
+          {invalidPair
+            ? <p id={coordinateHint} role="status">Breiten- und Längengrad prüfen. Bei Dezimalkommas mit Semikolon trennen.</p>
+            : <span id={coordinateHint} hidden>Bei Dezimalkommas mit Semikolon trennen, zum Beispiel 52,5200; 13,4050.</span>}
           <button className="aero-button">Wegpunkt hinzufügen</button>
         </form>
       </details>

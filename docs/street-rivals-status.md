@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 19. Dezember 2026 · V497 · Sprintauswahl bei alten Links · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 19. Dezember 2026 · V498 · Direkt zur eigenen Strecke · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V497
+## Aktueller Prüfstand V498
+
+[V498](street-qa.md#v498) erhält den Einstieg aus der Bahnsuche beim Anmelden im selben Fenster. Bei manueller Eingabe lassen sich Breite und Länge mit deutschem Dezimalkomma und einem Semikolon zwischen den Werten eintragen. Freie Strecken behalten ihre tatsächliche Länge.
+
+## Prüfstand V497
 
 [V497](street-qa.md#v497) schützt die letzte Sprintwahl auch bei alten Home- und Coach-Links. Der Wechsel über ungültige Links darf keinen Modus auf eine andere Länge übertragen. Die Taste „Laufbahn suchen“ nennt das Ziel auch in der kompakten Ansicht. Die erweiterte Prüfung der bisherigen Datenbankrechte bestand auf RUNNIT-BETA rein lesend. Die 60-m-Bestätigung des Servers, die unabhängige Wiederherstellung und die Geräteabnahme stehen aus.
 
