@@ -295,7 +295,7 @@ try{
         if(label==='account-sprint'){
           assert.ok(await page.getByRole('button',{name:'Ghost-Replay ansehen',exact:true}).isVisible())
           assert.equal(await page.locator('.sr-races').evaluate(el=>getComputedStyle(el).paddingTop),'62px')
-          const button=await page.getByRole('button',{name:'In der Nähe suchen'}).boundingBox()
+          const button=await page.getByRole('button',{name:'Laufbahn suchen'}).boundingBox()
           const dock=await page.locator('.aero-base').boundingBox()
           assert.ok(button && dock && button.height>=44 && button.y+button.height<=dock.y)
         }

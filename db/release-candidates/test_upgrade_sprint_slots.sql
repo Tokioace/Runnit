@@ -28,6 +28,12 @@ SELECT
   ('public.duels'::regclass,'public.ghost_run_sessions'::regclass)) AS policies,
  (SELECT jsonb_agg(to_jsonb(c) ORDER BY oid) FROM pg_constraint c
   WHERE conrelid='public.ghost_run_sessions'::regclass) AS constraints,
+ (SELECT to_jsonb(relacl) FROM pg_class WHERE oid='public.duels'::regclass) AS duel_acl,
+ (SELECT jsonb_object_agg(attname,attacl) FROM pg_attribute
+  WHERE attrelid='public.duels'::regclass AND attnum>0 AND NOT attisdropped) AS duel_columns,
+ (SELECT pg_get_expr(adbin,adrelid) FROM pg_attrdef d JOIN pg_attribute a
+  ON a.attrelid=d.adrelid AND a.attnum=d.adnum
+  WHERE adrelid='public.ghost_run_sessions'::regclass AND attname='created_at') AS training_timestamp_default,
  (SELECT to_jsonb(relacl) FROM pg_class WHERE oid='public.ghost_run_sessions'::regclass) AS training_acl,
  (SELECT jsonb_object_agg(attname,attacl) FROM pg_attribute
   WHERE attrelid='public.ghost_run_sessions'::regclass AND attnum>0 AND NOT attisdropped) AS training_columns,
@@ -174,6 +180,62 @@ END
 $collision$;
 ROLLBACK TO SAVEPOINT capability_collision;
 RELEASE SAVEPOINT capability_collision;
+-- The read-only 951 report must catch each deviation independently.
+-- Still run the actual locked upgrade to model drift after a clean report.
+CREATE FUNCTION pg_temp.expect_client_acl_refusal(expected_message text)
+RETURNS void LANGUAGE plpgsql AS $client_acl$
+DECLARE prior jsonb;
+BEGIN
+ IF (SELECT session_schema_acl FROM sprint_input_report) IS DISTINCT FROM false
+ THEN RAISE EXCEPTION 'Client privilege drift escaped preflight'; END IF;
+ SELECT to_jsonb(s) INTO STRICT prior FROM sprint_snapshot s;
+ BEGIN
+  EXECUTE (SELECT candidate FROM sprint_refusal_sql);
+  RAISE EXCEPTION 'Upgrade accepted client privilege drift';
+ EXCEPTION WHEN SQLSTATE 'P0001' THEN
+  IF SQLERRM IS DISTINCT FROM expected_message THEN RAISE; END IF;
+ END;
+ IF (SELECT to_jsonb(s) FROM sprint_snapshot s) IS DISTINCT FROM prior
+ OR pg_current_xact_id() IS DISTINCT FROM (SELECT caller_xid FROM sprint_caller)
+ OR coalesce(current_setting('runnit.sprint_upgrade_xid',true),'') IS DISTINCT FROM (SELECT previous_marker FROM sprint_caller)
+ THEN RAISE EXCEPTION 'Rejected client privileges changed the fixture'; END IF;
+END
+$client_acl$;
+SAVEPOINT client_acl;
+GRANT SELECT (location) ON TABLE public.duels TO anon;
+SELECT pg_temp.expect_client_acl_refusal('Unexpected duel client privileges');
+ROLLBACK TO SAVEPOINT client_acl;
+GRANT INSERT (start_at) ON TABLE public.duels TO authenticated;
+SELECT pg_temp.expect_client_acl_refusal('Unexpected duel client privileges');
+ROLLBACK TO SAVEPOINT client_acl;
+REVOKE UPDATE (status) ON TABLE public.duels FROM authenticated;
+SELECT pg_temp.expect_client_acl_refusal('Unexpected duel client privileges');
+ROLLBACK TO SAVEPOINT client_acl;
+GRANT UPDATE (status) ON TABLE public.duels TO authenticated WITH GRANT OPTION;
+SELECT pg_temp.expect_client_acl_refusal('Unexpected duel client privileges');
+ROLLBACK TO SAVEPOINT client_acl;
+GRANT SELECT (elapsed_ms) ON TABLE public.ghost_run_sessions TO anon;
+SELECT pg_temp.expect_client_acl_refusal('Unexpected training write privileges');
+ROLLBACK TO SAVEPOINT client_acl;
+REVOKE SELECT ON TABLE public.ghost_run_sessions FROM authenticated;
+SELECT pg_temp.expect_client_acl_refusal('Unexpected training write privileges');
+ROLLBACK TO SAVEPOINT client_acl;
+REVOKE DELETE ON TABLE public.ghost_run_sessions FROM authenticated;
+SELECT pg_temp.expect_client_acl_refusal('Unexpected training write privileges');
+ROLLBACK TO SAVEPOINT client_acl;
+ALTER TABLE public.ghost_run_sessions ALTER COLUMN created_at SET DEFAULT now()+interval '1 day';
+SELECT pg_temp.expect_client_acl_refusal('Unexpected training write privileges');
+ROLLBACK TO SAVEPOINT client_acl;
+GRANT DELETE ON TABLE public.duels TO authenticated WITH GRANT OPTION;
+SELECT pg_temp.expect_client_acl_refusal('Unexpected duel client privileges');
+ROLLBACK TO SAVEPOINT client_acl;
+GRANT INSERT ON TABLE public.ghost_run_sessions TO authenticated WITH GRANT OPTION;
+SELECT pg_temp.expect_client_acl_refusal('Unexpected training write privileges');
+ROLLBACK TO SAVEPOINT client_acl;
+GRANT INSERT (created_at) ON TABLE public.ghost_run_sessions TO authenticated;
+SELECT pg_temp.expect_client_acl_refusal('Unexpected training write privileges');
+ROLLBACK TO SAVEPOINT client_acl;
+RELEASE SAVEPOINT client_acl;
 -- Revoking a direct table grant cannot remove a privilege inherited
 -- through another role. The candidate must refuse the residual access.
 SAVEPOINT inherited_training;
@@ -181,24 +243,22 @@ CREATE ROLE runnit_fixture_training_writer NOLOGIN;
 GRANT INSERT (created_at) ON TABLE public.ghost_run_sessions TO runnit_fixture_training_writer;
 GRANT runnit_fixture_training_writer TO authenticated;
 DO $inherited_training$
-DECLARE prior jsonb;
 BEGIN
  IF NOT pg_has_role('authenticated','runnit_fixture_training_writer','USAGE')
  THEN RAISE EXCEPTION 'Missing inherited training fixture'; END IF;
- SELECT to_jsonb(s) INTO STRICT prior FROM sprint_snapshot s;
- BEGIN
-  EXECUTE (SELECT candidate FROM sprint_refusal_sql);
-  RAISE EXCEPTION 'Upgrade accepted inherited timestamp access';
- EXCEPTION WHEN SQLSTATE 'P0001' THEN
-  IF SQLERRM IS DISTINCT FROM 'Unexpected training write privileges' THEN RAISE; END IF;
- END;
- IF (SELECT to_jsonb(s) FROM sprint_snapshot s) IS DISTINCT FROM prior
- OR coalesce(current_setting('runnit.sprint_upgrade_xid',true),'') IS DISTINCT FROM (SELECT previous_marker FROM sprint_caller)
- THEN RAISE EXCEPTION 'Rejected training grant changed the fixture'; END IF;
+ PERFORM pg_temp.expect_client_acl_refusal('Unexpected training write privileges');
 END
 $inherited_training$;
 ROLLBACK TO SAVEPOINT inherited_training;
 RELEASE SAVEPOINT inherited_training;
+DO $client_restored$
+BEGIN
+ IF (SELECT session_schema_acl FROM sprint_input_report) IS DISTINCT FROM true
+ OR (SELECT to_jsonb(s) FROM sprint_snapshot s) IS DISTINCT FROM (SELECT to_jsonb(b) FROM sprint_before b)
+ THEN RAISE EXCEPTION 'Client probes did not restore the 951 fixture'; END IF;
+END
+$client_restored$;
+\echo [sprint-client-acl] twelve client privilege and timestamp changes refused without side effects
 SAVEPOINT before_upgrade;
 \ir upgrade_sprint_slots_fixture.sql
 DO $preserved$

@@ -1,5 +1,6 @@
 import { cityMode } from '../city/mode.ts';
-import { SPRINT_DISTANCES, type SprintDistance } from '../../lib/sprintDistance';
+import { SPRINT_DISTANCES, type SprintDistance } from '../../lib/sprintDistance.ts';
+import { invalidSprintDistance } from '../../lib/sprintNavigation.ts';
 
 export const disciplines = [
   { id: 'solo', name: 'Solo-Sprint' },
@@ -13,11 +14,19 @@ export const sprintMenuDistance: SprintDistance = 60;
 const selectionKey = 'runnit.home.sprint';
 let tabSelection='';
 
+// An obsolete or ambiguous distance also invalidates its associated mode.
+// Never carry an old duel setting into a different sprint by default.
+function selectionParams(value:string) {
+  const params = new URLSearchParams(value);
+  return invalidSprintDistance(params) ? new URLSearchParams() : params;
+}
+
 export function sprintSelection(search:string, fallback:SprintDistance=100) {
-  const params = new URLSearchParams(search);
-  let saved = new URLSearchParams();
-  try { saved = new URLSearchParams(cityMode ? tabSelection : sessionStorage.getItem(selectionKey) ?? tabSelection); }
-  catch { saved = new URLSearchParams(tabSelection); }
+  const params = selectionParams(search);
+  let previous = tabSelection;
+  try { if (!cityMode) previous = sessionStorage.getItem(selectionKey) ?? previous; }
+  catch { /* In-memory choices still work without storage. */ }
+  const saved = selectionParams(previous);
   const value = (key: string) => params.get(key) ?? saved.get(key);
   return {
     distance: SPRINT_DISTANCES.find(m => String(m) === value('distance')) ?? fallback,

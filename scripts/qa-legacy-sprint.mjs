@@ -134,7 +134,7 @@ async function checkLocation(page,scene){
       const r=el.getBoundingClientRect()
       return r.height>0&&r.top>=0&&r.bottom<=dock-2&&
         [r.top+3,r.bottom-3].every(y=>el.contains(document.elementFromPoint(r.left+r.width/2,y)))
-    })&&button.getBoundingClientRect().height>=44&&notice.innerText.includes('OSM Overpass')
+    })&&button.getBoundingClientRect().height>=44&&button.innerText.trim()==='Laufbahn suchen'&&notice.innerText.includes('OSM Overpass')
   })
   assert.ok(fit,scene+' location disclosure or action hidden at '+page.viewportSize().width)
 }
@@ -251,6 +251,25 @@ async function inspectDuelRetry(page,picker,action,hint){
     await documentBefore.dispose()
     upgraded=false
   }
+}
+
+async function inspectRetiredLinks(page){
+  const saved='distance=60&mode=ghost'
+  await page.goto(origin+'/home?'+saved)
+  await page.waitForFunction(value=>sessionStorage.getItem('runnit.home.sprint')===value,saved)
+  for(const [path,query] of [['/home','distance=75'],['/coach','distance=50&distance=75']]){
+    await page.goto(origin+path+'?'+query+'&mode=live&start=1')
+    await page.waitForURL(origin+path)
+    const sprint=page.locator('.sr-sprint')
+    await sprint.waitFor()
+    assert.deepEqual(await sprint.locator('.sr-distances button').evaluateAll(buttons=>
+      buttons.map(button=>[button.getAttribute('aria-label'),button.getAttribute('aria-pressed')])),
+      [['50 Meter','false'],['60 Meter','true'],['100 Meter','false']])
+    assert.equal(await sprint.getByLabel('Rennmodus').inputValue(),'ghost')
+    assert.equal(await sprint.locator('a.aero-cta').getAttribute('href'),'/races?'+saved)
+    assert.equal(await page.evaluate(()=>sessionStorage.getItem('runnit.home.sprint')),saved)
+  }
+  console.log('Old Home and coach links preserved the selected 60 m Ghost')
 }
 
 async function inspectTrainingBoard(page,withGhost){
@@ -853,6 +872,7 @@ try{
   page.setDefaultTimeout(7500)
   try{
     for(const mode of ['ghost','live','solo'])await inspectMenu(page,mode)
+    await inspectRetiredLinks(page)
     await inspectTrainingBoard(page,false)
     await inspectStart(page)
     await inspectRun(page)

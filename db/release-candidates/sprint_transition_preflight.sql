@@ -111,10 +111,12 @@ WITH roles AS (
    ('public.list_beta_runnit_records','public.list_beta_runnit_regional_records') THEN 1 ELSE 0 END)) x(spaced_count)
  GROUP BY kind
 ), duel_acl AS (
+ -- Duel client contract. Also used under the upgrade lock.
  -- Same effective table and column allowlist as verify_installed_acl.sql.
  -- Include inherited PUBLIC grants, extra columns and the anonymous role.
  SELECT (has_table_privilege(r.app,d.id,'SELECT')
    AND NOT has_table_privilege(r.app,d.id,'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN')
+   AND NOT has_any_column_privilege(r.app,d.id,'SELECT WITH GRANT OPTION,INSERT WITH GRANT OPTION,UPDATE WITH GRANT OPTION')
    AND NOT has_table_privilege(r.guest,d.id,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN')
    AND NOT has_any_column_privilege(r.guest,d.id,'SELECT,INSERT,UPDATE,REFERENCES')
    AND (SELECT count(*) FILTER(WHERE attname IN ('host_user_id','location','max_distance_km','target_distance_m','status'))=5
@@ -126,11 +128,16 @@ WITH roles AS (
      FROM pg_attribute WHERE attrelid=d.id AND attnum>0 AND NOT attisdropped)
  ) IS TRUE AS duel_client_acl
  FROM roles r CROSS JOIN (SELECT 'public.duels'::regclass::oid AS id) d
+ -- End duel client contract.
 ), training_acl AS (
  -- Training write contract. Also used under the upgrade lock.
  SELECT (NOT has_table_privilege('authenticated',g.id,'INSERT')
-   AND NOT has_any_column_privilege('authenticated',g.id,'UPDATE')
-   AND NOT has_any_column_privilege('anon',g.id,'INSERT,UPDATE')
+   AND has_table_privilege('authenticated',g.id,'SELECT')
+   AND has_table_privilege('authenticated',g.id,'DELETE')
+   AND NOT has_table_privilege('authenticated',g.id,'TRUNCATE,REFERENCES,TRIGGER,MAINTAIN,DELETE WITH GRANT OPTION')
+   AND NOT has_any_column_privilege('authenticated',g.id,'UPDATE,REFERENCES,SELECT WITH GRANT OPTION')
+   AND NOT has_table_privilege('anon',g.id,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN')
+   AND NOT has_any_column_privilege('anon',g.id,'SELECT,INSERT,UPDATE,REFERENCES')
    AND (SELECT count(*) FILTER (WHERE attname='created_at' AND atttypid='timestamptz'::regtype
                                   AND attnotnull AND atthasdef
           AND EXISTS(SELECT 1 FROM pg_attrdef ad WHERE ad.adrelid=g.id AND ad.adnum=attnum

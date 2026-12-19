@@ -33,6 +33,10 @@ export function sprintRouteRedirect(pathname: string, search: string, supportsIn
     }
   }
   if (!invalid) return null;
+  // Home remembers the chosen pair on mount. Strip the entire rejected
+  // link first, including mode. Only Street serves the dashboard at /.
+  if (path === '/home' || path === '/coach') return path;
+  if (supportsInvites && !path) return '/';
   if (path === '/leaderboard') return '/leaderboard';
   if (path === '/rivals' || path.startsWith('/community-profile/')) return '/rivals';
   return ['/map', '/ghost-run', '/races', '/demo', '/start'].includes(path) ? '/races' : null;

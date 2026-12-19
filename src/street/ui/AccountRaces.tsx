@@ -197,7 +197,7 @@ function Locations({distance,userId,action,sessionSignal}: {distance:Distance;us
     <h2 className="aero-title"><MapPin aria-hidden /><span>Sprint-Locations</span><span>+ {MIN_RUNOUT_M} m Auslauf</span></h2>
     <p id={trackNotice}><span>{distance} m + {MIN_RUNOUT_M} m Auslauf. </span>Gerundeter Standort geht an OSM Overpass.</p>
     <button className="aero-button" onClick={search} aria-describedby={trackNotice} aria-haspopup="dialog">
-      <Crosshair size={19} aria-hidden />In der Nähe suchen
+      <Crosshair size={19} aria-hidden />Laufbahn suchen
     </button>
     <dialog ref={dialog} className="sr-search" aria-labelledby="sr-search-title"
       onCancel={closeSearch} onClose={()=>{ if (!dialog.current?.open) closeSearch(); }}>

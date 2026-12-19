@@ -152,13 +152,23 @@ BEGIN
 @DELTA@
  -- The mixed 951 project still grants DELETE to authenticated. The
  -- original and upgraded clients cancel by UPDATE or a checked RPC.
+ IF has_table_privilege('authenticated','public.duels','DELETE WITH GRANT OPTION')
+ THEN RAISE EXCEPTION 'Unexpected duel client privileges'; END IF;
  REVOKE DELETE ON TABLE public.duels FROM authenticated;
- IF has_table_privilege('authenticated','public.duels','DELETE')
-    OR has_table_privilege('anon','public.duels','DELETE')
- THEN RAISE EXCEPTION 'Unexpected inherited duel removal privilege'; END IF;
+ IF (
+   WITH roles AS (SELECT 'authenticated'::regrole::oid AS app,'anon'::regrole::oid AS guest)
+@DUEL_ACL@
+ ) IS NOT TRUE THEN RAISE EXCEPTION 'Unexpected duel client privileges'; END IF;
  -- Older clients already let PostgreSQL assign the storage timestamp.
  -- Narrow only a table-wide privilege. Do not fill gaps in partial ACLs.
  IF has_table_privilege('authenticated','public.ghost_run_sessions','INSERT') THEN
+   -- Require the plain legacy grant. Revoking it would also erase
+   -- direct per-column grants, masking a changed baseline.
+   IF has_any_column_privilege('authenticated','public.ghost_run_sessions','INSERT WITH GRANT OPTION')
+      OR EXISTS (SELECT 1 FROM pg_attribute t CROSS JOIN LATERAL aclexplode(t.attacl) a
+        WHERE t.attrelid='public.ghost_run_sessions'::regclass AND t.attnum>0 AND NOT t.attisdropped
+        AND a.privilege_type='INSERT' AND a.grantee='authenticated'::regrole)
+   THEN RAISE EXCEPTION 'Unexpected training write privileges'; END IF;
    REVOKE INSERT ON TABLE public.ghost_run_sessions FROM authenticated;
 @TRAINING_INSERT@
  END IF;
@@ -250,6 +260,7 @@ def upgrade(*, fixture=False):
     policies = (SOURCE / 'verify_installed_session_policies.sql').read_text(encoding='utf-8')
     source = (SOURCE / 'session_access_guard.sql').read_text(encoding='utf-8')
     transition = (SOURCE / 'sprint_transition_preflight.sql').read_text(encoding='utf-8')
+    duel_acl = section(transition, '-- Duel client contract.', '-- End duel client contract.')
     training_acl = section(transition, '-- Training write contract.', '-- End training write contract.')
     # Keep the client columns in sync with the fresh installation, including
     # the optional acceleration measurement if that column already exists.
@@ -258,9 +269,9 @@ def upgrade(*, fixture=False):
     delta = section(source, '-- Experiment only. Preserve 75 m rows verbatim.', '-- Match the existing private History validator.')
     delta += section(source, 'CREATE OR REPLACE FUNCTION public.join_duel(', '-- Add session validation to the existing public entry point only.')
     delta += section(source, 'REVOKE ALL ON FUNCTION public.join_duel(uuid)', 'REVOKE ALL ON FUNCTION public.submit_duel_result(')
-    if ';' in training_acl or training_insert.count('GRANT INSERT (') != 2:
-        raise ValueError('Unexpected training contract boundary')
-    fragments = policies + delta + training_acl + training_insert
+    if ';' in duel_acl + training_acl or training_insert.count('GRANT INSERT (') != 2:
+        raise ValueError('Unexpected client privilege contract boundary')
+    fragments = policies + delta + duel_acl + training_acl + training_insert
     if re.search(r'(?im)^\s*(?:\\|(?:BEGIN|COMMIT|ROLLBACK|END TRANSACTION)\s*;)', fragments):
         raise ValueError('Unexpected transaction control or psql command')
     if delta.count('CREATE POLICY ') != 4 or delta.count('CREATE OR REPLACE FUNCTION ') != 4:
@@ -276,6 +287,7 @@ def upgrade(*, fixture=False):
             .replace('@FINISH_GUARDS@', finish_guards(finish_post))
             .replace('@SESSION_POLICY@', policy_block[1] + ';')
             .replace('@TRAINING_INSERT@', training_insert.rstrip())
+            .replace('@DUEL_ACL@', duel_acl.rstrip())
             .replace('@TRAINING_ACL@', training_acl.rstrip())
             .replace('@DELTA@', delta.rstrip()))
 

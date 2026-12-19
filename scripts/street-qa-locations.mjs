@@ -15,7 +15,7 @@ const page=await context.newPage()
 page.setDefaultTimeout(7500)
 const errors=[],queries=[]
 page.on('pageerror',error=>errors.push(error.message))
-const start=page.getByRole('button',{name:'In der Nähe suchen',exact:true})
+const start=page.getByRole('button',{name:'Laufbahn suchen',exact:true})
 const dialog=page.getByRole('dialog')
 const retry=dialog.getByRole('button',{name:'Erneut suchen',exact:true})
 const visible=value=>page.evaluate(value=>{

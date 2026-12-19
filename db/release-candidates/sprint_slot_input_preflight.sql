@@ -42,6 +42,54 @@ WITH expected(signature,hash,occurrences) AS (
  SELECT pg_catalog.to_regclass('public.'||tab) AS id
  FROM pg_catalog.unnest(ARRAY['users','duels','duel_results','ghost_runs','ghost_run_sessions',
   'runner_stats_preferences','account_deletion_requests','archived_personal_duel_times','runner_ranking_regions']) AS tabs(tab)
+), duel_acl AS (
+ -- Only the two direct, non-delegable 951 table grants can be narrowed.
+ -- Inherited rights could survive revocation. Check them independently.
+ SELECT (pg_catalog.has_table_privilege(r.app,d.id,'SELECT')
+   AND NOT pg_catalog.has_table_privilege(r.app,d.id,'INSERT,UPDATE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN,DELETE WITH GRANT OPTION')
+   AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_class c CROSS JOIN LATERAL pg_catalog.aclexplode(c.relacl) a
+     WHERE c.oid=d.id AND a.privilege_type='DELETE' AND a.grantee<>r.app
+       AND CASE WHEN a.grantee=0 THEN true ELSE pg_catalog.pg_has_role(r.app,a.grantee,'USAGE') END)
+   AND NOT pg_catalog.has_any_column_privilege(r.app,d.id,'SELECT WITH GRANT OPTION,INSERT WITH GRANT OPTION,UPDATE WITH GRANT OPTION')
+   AND NOT pg_catalog.has_table_privilege(r.guest,d.id,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN')
+   AND NOT pg_catalog.has_any_column_privilege(r.guest,d.id,'SELECT,INSERT,UPDATE,REFERENCES')
+   AND (SELECT pg_catalog.count(*) FILTER(WHERE attname IN ('host_user_id','location','max_distance_km','target_distance_m','status'))=5
+     AND pg_catalog.bool_and((pg_catalog.has_column_privilege(r.app,d.id,attnum,'SELECT')
+       AND NOT pg_catalog.has_column_privilege(r.app,d.id,attnum,'REFERENCES')
+       AND pg_catalog.has_column_privilege(r.app,d.id,attnum,'INSERT')=
+         (attname IN ('host_user_id','location','max_distance_km','target_distance_m','status'))
+       AND pg_catalog.has_column_privilege(r.app,d.id,attnum,'UPDATE')=(attname='status')) IS TRUE)
+     FROM pg_catalog.pg_attribute WHERE attrelid=d.id AND attnum>0 AND NOT attisdropped)
+ ) IS TRUE AS duel_client_acl
+ FROM roles r CROSS JOIN (SELECT 'public.duels'::regclass::oid AS id) d
+), training_acl AS (
+ SELECT (NOT EXISTS (SELECT 1 FROM pg_catalog.pg_class c CROSS JOIN LATERAL pg_catalog.aclexplode(c.relacl) a
+     WHERE c.oid=g.id AND a.privilege_type='INSERT' AND a.grantee<>r.app
+       AND CASE WHEN a.grantee=0 THEN true ELSE pg_catalog.pg_has_role(r.app,a.grantee,'USAGE') END)
+   AND pg_catalog.has_table_privilege('authenticated',g.id,'SELECT')
+   AND pg_catalog.has_table_privilege('authenticated',g.id,'DELETE')
+   AND NOT pg_catalog.has_table_privilege('authenticated',g.id,'TRUNCATE,REFERENCES,TRIGGER,MAINTAIN,DELETE WITH GRANT OPTION')
+   AND NOT pg_catalog.has_any_column_privilege('authenticated',g.id,'UPDATE,REFERENCES,SELECT WITH GRANT OPTION')
+   AND NOT pg_catalog.has_table_privilege('anon',g.id,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN')
+   AND NOT pg_catalog.has_any_column_privilege('anon',g.id,'SELECT,INSERT,UPDATE,REFERENCES')
+   AND (SELECT pg_catalog.count(*) FILTER (WHERE attname='created_at' AND atttypid='timestamptz'::regtype
+                                  AND attnotnull AND atthasdef
+          AND EXISTS(SELECT 1 FROM pg_catalog.pg_attrdef ad WHERE ad.adrelid=g.id AND ad.adnum=attnum
+            AND pg_catalog.pg_get_expr(ad.adbin,ad.adrelid)='now()'))=1
+        AND pg_catalog.count(*) FILTER (WHERE attname=ANY(g.required))=pg_catalog.cardinality(g.required)
+        AND pg_catalog.bool_and((CASE WHEN pg_catalog.has_table_privilege(r.app,g.id,'INSERT') THEN
+          -- A table grant masks column drift, including inherited timestamp access.
+          NOT EXISTS (SELECT 1 FROM pg_catalog.aclexplode(attacl) a WHERE a.privilege_type='INSERT'
+            AND CASE WHEN a.grantee=0 THEN true ELSE pg_catalog.pg_has_role(r.app,a.grantee,'USAGE') END)
+          ELSE pg_catalog.has_column_privilege(r.app,g.id,attnum,'INSERT') =
+            (attname=ANY(g.required) OR attname='max_accel_mps2') END
+          AND NOT pg_catalog.has_column_privilege('authenticated',g.id,attnum,'INSERT WITH GRANT OPTION')) IS TRUE)
+     FROM pg_catalog.pg_attribute WHERE attrelid=g.id AND attnum>0 AND NOT attisdropped)
+ ) IS TRUE AS training_writes
+ FROM roles r CROSS JOIN (SELECT 'public.ghost_run_sessions'::regclass::oid AS id,
+   ARRAY['id','user_id','target_distance_m','run_state','elapsed_ms','observed_distance_m',
+    'steps_count','gps_accepted','gps_rejected','motion_samples','motion_gaps','max_speed_mps',
+    'motion_permission','interrupted','source']::name[] AS required) g
 )
 SELECT
  (current_user='postgres' AND pg_catalog.current_setting('transaction_isolation')='read committed'
@@ -50,7 +98,9 @@ SELECT
  (r.app IS NOT NULL AND r.guest IS NOT NULL AND r.session_schema IS NOT NULL
    AND NOT pg_catalog.has_schema_privilege(r.guest,r.session_schema,'USAGE')
    AND pg_catalog.has_schema_privilege(r.app,r.session_schema,'USAGE')
-   AND NOT pg_catalog.has_schema_privilege(r.app,r.session_schema,'CREATE')) IS TRUE AS session_schema_acl,
+   AND NOT pg_catalog.has_schema_privilege(r.app,r.session_schema,'CREATE')
+   AND (SELECT duel_client_acl FROM duel_acl)
+   AND (SELECT training_writes FROM training_acl)) IS TRUE AS session_schema_acl,
  NOT EXISTS(SELECT 1 FROM pg_catalog.pg_proc WHERE
            (pronamespace=r.session_schema AND proname IN ('supports_sprint_60','can_enter_duel'))
            OR (pronamespace=pg_catalog.to_regnamespace('public') AND proname='runnit_sprint_capability')) AS no_slot_helpers,

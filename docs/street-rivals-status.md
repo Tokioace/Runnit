@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 19. Dezember 2026 · V496 · Standortsuche mit gespeichertem Ghost · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 19. Dezember 2026 · V497 · Sprintauswahl bei alten Links · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V496
+## Aktueller Prüfstand V497
+
+[V497](street-qa.md#v497) schützt die letzte Sprintwahl auch bei alten Home- und Coach-Links. Der Wechsel über ungültige Links darf keinen Modus auf eine andere Länge übertragen. Die Taste „Laufbahn suchen“ nennt das Ziel auch in der kompakten Ansicht. Die erweiterte Prüfung der bisherigen Datenbankrechte bestand auf RUNNIT-BETA rein lesend. Die 60-m-Bestätigung des Servers, die unabhängige Wiederherstellung und die Geräteabnahme stehen aus.
+
+## Prüfstand V496
 
 [V496](street-qa.md#v496) erweitert die Korrektur für das Sprintmenü mit gespeichertem Ghost. Bei 320 Pixeln war der Hinweis bereits vollständig lesbar. Die Browserprüfung von V495 hat bei 390 Pixeln einen verdeckten Rand der Suchtaste gefunden. Die neue Prüfung umfasst auch fünf Kombinationen mit simulierten iPhone-Bildschirmrändern.
 

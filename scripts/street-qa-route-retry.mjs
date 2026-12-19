@@ -62,7 +62,7 @@ try{
   assert.equal(new URL(page.url()).searchParams.get('run'),attempts[1].answer.id)
   await shot('start')
   await page.goto('/races?distance=100&mode=solo')
-  await button('In der Nähe suchen').tap()
+  await button('Laufbahn suchen').tap()
   await page.getByRole('checkbox').check()
   const save=button('Privat für Streckenrekorde speichern')
   await save.tap()

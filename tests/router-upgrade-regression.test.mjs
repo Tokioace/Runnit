@@ -1,3 +1,4 @@
+import { rememberSprint, sprintSelection } from '../src/street/ui/sprintSelection.ts';
 import { sprintRouteRedirect } from '../src/lib/sprintNavigation.ts';
 import { requestedSprint, duelMapEntry } from '../src/lib/sprintDistance.ts';
 import test from 'node:test';
@@ -182,6 +183,34 @@ test('invalid public sprint links lose all start flags and private values before
     assert.equal(sprintRouteRedirect(path, '?distance=75&run=track'), null);
   }
   for (const signedIn of [true,false]) assert.equal(duelMapEntry(75,signedIn),'/races');
+});
+
+test('retired Home and coach links cannot replace a saved sprint or transfer duel mode', t => {
+  t.after(() => rememberSprint(''));
+  const choice = (search, fallback) => {
+    const {distance, mode} = sprintSelection(search, fallback);
+    return [distance, mode.id];
+  };
+  for (const invalid of ['75','%37%35','50&distance=75','75&distance=60','60&distance=60','060','']) {
+    const query = '?distance='+invalid+'&mode=live&start=1';
+    for (const street of [false,true]) {
+      assert.equal(sprintRouteRedirect('/HOME/', query, street), '/home');
+      assert.equal(sprintRouteRedirect('/%63oach', query, street), '/coach');
+      assert.equal(sprintRouteRedirect('/', query, street), street ? '/' : null);
+    }
+    rememberSprint('distance=60&mode=ghost');
+    assert.deepEqual(choice(query), [60,'ghost']);
+    rememberSprint(query.slice(1));
+    assert.deepEqual(choice('',60), [60,'solo']);
+    assert.deepEqual(choice('?distance=50'), [50,'solo']);
+  }
+  rememberSprint('distance=60&mode=ghost');
+  for (const distance of [50,60,100]) {
+    const query = '?distance='+distance+'&mode=live';
+    for (const path of ['/home','/coach','/']) assert.equal(sprintRouteRedirect(path, query), null);
+    assert.deepEqual(choice(query), [distance,'live']);
+  }
+  assert.deepEqual(choice('?mode=solo'), [60,'solo']);
 });
 
 test('private and shared challenges cannot become public races via an ambiguous link', () => {

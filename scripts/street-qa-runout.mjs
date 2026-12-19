@@ -35,7 +35,7 @@ try{
   for(const [width,height,angle] of [[390,844,45],[320,504,0],[390,844,90],[390,844,180],[390,844,270],[390,844,315],[568,320,45]]){
     direction=angle*Math.PI/180
     await page.setViewportSize({width,height})
-    await button('In der Nähe suchen').click()
+    await button('Laufbahn suchen').click()
     await page.locator('.sr-loc-detail .rt-map[data-map=mapped]').waitFor()
     await sel.scrollIntoViewIfNeeded()
     await page.waitForTimeout(300)

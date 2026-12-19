@@ -302,11 +302,15 @@ class SprintInputTest(unittest.TestCase):
         # The exact DDL string is a catalog comparison, never an executable statement.
         sql = sql.replace("pg_catalog.pg_get_indexdef(i.indexrelid)='CREATE UNIQUE INDEX ",
                           "pg_catalog.pg_get_indexdef(i.indexrelid)='")
-        self.assertNotRegex(sql.replace("'CREATE'", "''").replace("'UPDATE'", "''"), r'(?im)^\s*\\|\b(?:DO|CALL|SET|CREATE|ALTER|DROP|INSERT|UPDATE|DELETE|LOCK|COPY|INTO|set_config|pg_current_xact_id)\b')
+        # Exempt only quoted catalog privilege lists, never SQL statements.
+        privilege = r'(?:SELECT|INSERT|UPDATE|DELETE|TRUNCATE|REFERENCES|TRIGGER|MAINTAIN)(?: WITH GRANT OPTION)?'
+        sql = re.sub(rf"'{privilege}(?:,{privilege})*'", "''", sql)
+        self.assertNotRegex(sql.replace("'CREATE'", "''"), r'(?im)^\s*\\|\b(?:DO|CALL|SET|CREATE|ALTER|DROP|INSERT|UPDATE|DELETE|LOCK|COPY|INTO|set_config|pg_current_xact_id)\b')
         relations = set(re.findall(r'(?i)\b(?:FROM|JOIN)\s+([\w.]+)', sql))
         self.assertEqual(relations, {'expected', 'roles', 'checked', 'session_tables',
             'pg_catalog.pg_roles', 'pg_catalog.pg_proc', 'pg_catalog.pg_language', 'pg_catalog.pg_class',
             'pg_catalog.pg_policy', 'pg_catalog.pg_trigger', 'pg_catalog.pg_constraint',
+            'pg_catalog.pg_attribute', 'pg_catalog.pg_attrdef', 'duel_acl', 'training_acl',
             'pg_catalog.pg_index', 'pg_catalog.unnest', 'pg_catalog.aclexplode', 'LATERAL'})
         projection = sql.split('\nSELECT\n')[1]
         self.assertEqual(tuple(re.findall(r' AS (\w+)(?:,|\n)', projection)), controls + rpc_names)
@@ -367,6 +371,23 @@ class SprintInputTest(unittest.TestCase):
                       "p.polname='runnit_live_session' AND NOT p.polpermissive", "p.polcmd='*'"):
             self.assertIn(guard, before_ddl)
             self.assertIn(guard, query.replace('pg_catalog.', ''))
+
+    def test_private_table_privileges_before_and_after_narrowing(self):
+        transition = (builder['SOURCE'] / 'sprint_transition_preflight.sql').read_text()
+        for name, operation in [('Duel client','DELETE'), ('Training write','INSERT')]:
+            contract = builder['section'](transition, f'-- {name} contract.', f'-- End {name.lower()} contract.')
+            for sql in (real, synthetic):
+                after = sql.split('REVOKE '+operation+' ON TABLE public.')[1]
+                self.assertIn(contract, after.split('CREATE FUNCTION public.runnit_sprint_capability()')[0])
+            self.assertIn(f"a.privilege_type='{operation}' AND a.grantee<>r.app", query)
+        for check in (query, transition):
+            for token in ("'SELECT WITH GRANT OPTION,INSERT WITH GRANT OPTION,UPDATE WITH GRANT OPTION'",
+                          "'TRUNCATE,REFERENCES,TRIGGER,MAINTAIN,DELETE WITH GRANT OPTION'",
+                          "has_table_privilege('authenticated',g.id,'SELECT')",
+                          "has_table_privilege('authenticated',g.id,'DELETE')",
+                          "has_any_column_privilege('anon',g.id,'SELECT,INSERT,UPDATE,REFERENCES')",
+                          "pg_get_expr(ad.adbin,ad.adrelid)='now()'"):
+                self.assertIn(token, check)
 
     def test_duel_protection_is_identical_before_during_and_after_the_transition(self):
         transition = (builder['SOURCE'] / 'sprint_transition_preflight.sql').read_text()
