@@ -49,7 +49,7 @@ function valueText(value:number,metric:Exclude<Metric,'times'>):string {
 function countLabel(count:number,singular:string,plural:string):string {
  return String(count)+' '+(count===1?singular:plural);
 }
-function Board({title,rows,metric,userId,portraitOwner,loading,error,refresh,scopeLabel='GLOBAL'}:{scopeLabel?:string;title:string;rows:readonly BoardRow[];metric:Metric;userId?:string|null;portraitOwner?:string|null;loading:boolean;error:string|null;refresh:()=>void}) {
+function Board({title,rows,metric,userId,showTotals=true,portraitOwner,loading,error,refresh,scopeLabel='GLOBAL'}:{showTotals?:boolean;scopeLabel?:string;title:string;rows:readonly BoardRow[];metric:Metric;userId?:string|null;portraitOwner?:string|null;loading:boolean;error:string|null;refresh:()=>void}) {
  const own=userId?rows.find(r=>r.user_id===userId):undefined;
  // Use the full rank-ordered snapshot, including the own row outside the top ten.
  const format=metric==='times'?boardClock(rows.map(row=>({ms:row.value}))):(value:number)=>valueText(value,metric);
@@ -65,7 +65,7 @@ function Board({title,rows,metric,userId,portraitOwner,loading,error,refresh,sco
       {row===own && portraitOwner && portraitOwner===userId ? <Runner userId={portraitOwner} head className="soc-badge"/> :
        <RaceCrest name={row.username} className="soc-badge"/>}
       <div className="soc-grow"><b><bdi>{row.username}</bdi></b>
-       <small>{row.user_id===userId?'Du · ':''}{countLabel(row.races_count,'Duell','Duelle')}</small>
+       <small>{row.user_id===userId?'Du · ':''}{showTotals?countLabel(row.races_count,'Duell','Duelle'):'Bestzeit'}</small>
       </div>
       <strong>{format(row.value)}</strong>
      </div>
@@ -87,7 +87,12 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
  const navigate=useNavigate();
  const {tab,distance}=recordSelection(location.search);
  const destinations=recordDestinations(tab,distance);
- const [metric,setMetric]=useState<Metric>('times');
+ // The 951 server filters best times by distance, but its totals and
+ // cross-distance categories still include retired sprints.
+ const legacyTotals=legacySprint60(60);
+ const personalOnly=legacyTotals && tab==='ladder';
+ const [chosenMetric,setMetric]=useState<Metric>('times');
+ const metric=legacyTotals?'times':chosenMetric;
  const [board,setBoard]=useState<{key:string;rows:BoardRow[];error:string|null}|null>(null);
  const [consentResult,setConsentResult]=useState<{key:string;value:boolean|null}|null>(null);
  const [revision,setRevision]=useState(0);
@@ -113,12 +118,12 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
  const [geocoder]=useState(()=>createPhotonGeocoder());
  const regionPending=useRef<AbortController|null>(null);
  const regionActive=useRef(false);
- const regional=regionsEnabled&&(tab==='records'||(tab==='ladder'&&eloEnabled));
+ const regional=!personalOnly&&regionsEnabled&&(tab==='records'||(tab==='ladder'&&eloEnabled));
  const query=rankingQuery(regionState,scope);
  const effectiveRegion=regionState.browsing??regionState.detected;
  const scopeLabel=!regional||scope==='global'?'GLOBAL':scope==='country'?(effectiveRegion?.countryName??'LAND'):effectiveRegion?.cityName??'STADT';
  const regionArgs=query?{p_scope:query.scope,p_country:query.scope==='global'?null:query.countryCode,p_city:query.scope==='city'?query.cityId:null}:null;
- const boardKey=JSON.stringify([userId??null,tab,metric,distance,revision,regional?query:null]);
+ const boardKey=JSON.stringify([userId??null,tab,metric,distance,revision,legacyTotals,regional?query:null]);
  useEffect(()=>{
   regionActive.current=true;
   return()=>{regionActive.current=false;regionPending.current?.abort();};
@@ -215,8 +220,8 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
  const currentBoard=currentLeaderboardSnapshot(board,boardKey);
  const rows=currentBoard?.rows??[];
  const error=currentBoard?.error??null;
- const trainingOnly=tab==='records' && metric==='times' && legacySprint60(distance);
- const loading=tab!=='rivals'&&!trainingOnly&&!currentBoard;
+ const skipBoard=personalOnly || (tab==='records' && metric==='times' && legacySprint60(distance));
+ const loading=tab!=='rivals'&&!skipBoard&&!currentBoard;
  const consent=currentLeaderboardSnapshot(consentResult,consentKey)?.value??null;
  const contentRef=useRef<HTMLDivElement>(null);
  const history=useRunnerHistory(tab==='records'?undefined:userId, false, sessionSignal);
@@ -227,7 +232,7 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
  const resetScroll=()=>{if(contentRef.current)contentRef.current.scrollTop=0;};
 
  useEffect(()=>{
-  if(tab==='rivals'||trainingOnly){setBoard(null);return;}
+  if(tab==='rivals'||skipBoard){setBoard(null);return;}
   let active=true;setBoard(null);
   if(regional&&!regionArgs){setBoard({key:boardKey,rows:[],error:'Bitte eine Stadt oder ein Land auswählen.'});return;}
   const controller=new AbortController();
@@ -247,8 +252,7 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
      if(active)setBoard({key:boardKey,rows:normalized.sort((a,b)=>a.rank_position-b.rank_position),error:null});
      return;
     }
-    // Both RPCs validate distance for every metric, but filter only times.
-    // The SQL default 50 works on older servers even after a 60 m selection.
+    // The distance parameter is required even for cross-distance metrics.
     const response=await withRequestDeadline(signal=>(tab==='ladder'
      ?supabase.rpc('list_beta_duel_leaderboard',{p_target_distance_m:null,p_limit:100})
      :regional?supabase.rpc('list_beta_runnit_regional_records',{p_metric:metric,p_distance_m:metric==='times'?distance:50,p_limit:10,...regionArgs}):supabase.rpc('list_beta_runnit_records',{p_metric:metric,p_distance_m:metric==='times'?distance:50,p_limit:100})).abortSignal(signal),15000,controller.signal);
@@ -272,7 +276,7 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
    }catch{if(active)setBoard({key:boardKey,rows:[],error:'Wertung konnte nicht geladen werden.'});}
   }
   void load();return()=>{active=false;controller.abort();};
- },[tab,metric,distance,boardKey,sessionSignal,trainingOnly]);
+ },[tab,metric,distance,boardKey,sessionSignal,skipBoard]);
  useEffect(()=>{
   if(!userId){setConsentResult(null);return;}
   let active=true;setConsentResult(null);
@@ -314,9 +318,9 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
    <nav className="soc-tabs aero-glass record-tabs" role="tablist" aria-label="Ranglistenbereiche">
     {tabs.map(({id,label,Icon},i)=><button key={id} role="tab" id={'competition-tab-'+id}
       type="button" aria-selected={tab===id} aria-controls="competition-panel" tabIndex={tab===id?0:-1}
-      onClick={()=>selectTab(id)} onKeyDown={e=>onKey(e,i)}><Icon size={17} aria-hidden/><span>{label}</span></button>)}
+      onClick={()=>selectTab(id)} onKeyDown={e=>onKey(e,i)}><Icon size={17} aria-hidden/><span>{legacyTotals&&id==='ladder'?'Bilanz':label}</span></button>)}
    </nav>
-   {tab==='records'&&<label className="aero-glass record-picker">
+   {tab==='records'&&!legacyTotals&&<label className="aero-glass record-picker">
     <span>Kategorie</span>
     <select value={metric} onChange={e=>{
       const next=metrics.find(item=>item.id===e.target.value);
@@ -359,7 +363,7 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
       </>}
     </>:tab==='ladder'?<>
      {regionControls}
-     <Board title={eloEnabled?'ELO':'Duellsiege'} rows={rows} metric="wins" userId={userId} portraitOwner={portraitOwner} loading={loading} error={error} refresh={refresh} scopeLabel={scopeLabel}/>
+     {!personalOnly&&<Board title={eloEnabled?'ELO':'Duellsiege'} rows={rows} metric="wins" userId={userId} portraitOwner={portraitOwner} loading={loading} error={error} refresh={refresh} scopeLabel={scopeLabel}/>}
      <aside className="aero-glass record-personal" aria-label="Deine Wettkampfbilanz">
       {userId?<><strong>Dein Verlauf · <bdi>{currentName}</bdi></strong>
        {historyNotice??(history.totals.completedDuels>0 ? <>
@@ -378,14 +382,14 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
        {SPRINT_DISTANCES.map(d=><button key={d} type="button" aria-pressed={distance===d}
         onClick={()=>{if(d!==distance)navigate(recordPath(tab,d),{replace:true});resetScroll();}}>{d} m</button>)}
      </div>}
-     {trainingOnly ? <div className="aero-glass soc-league">
+     {skipBoard ? <div className="aero-glass soc-league">
        <p role="status">Die 60-m-Rangliste wartet auf die Bestätigung des Servers.</p>
        <Link className="aero-button" to="/leaderboard?distance=60">60 m · Serverstatus</Link>
        <Link className="aero-cta" to="/races?distance=60&mode=solo">Zum 60-m-Training</Link>
-     </div> : <Board title={metricLabel(metric)+(metric==='times'?' · '+distance+' m':'')}
+     </div> : <Board showTotals={!legacyTotals} title={metricLabel(metric)+(metric==='times'?' · '+distance+' m':'')}
       rows={rows} metric={metric} userId={userId} portraitOwner={portraitOwner} loading={loading} error={error} refresh={refresh} scopeLabel={scopeLabel}/>}
     </>}
-    {tab==='rivals'
+    {personalOnly ? null : tab==='rivals'
      ? userId&&!historyNotice&&<p className="soc-note">{historyScope}</p>
      : <p className="soc-note">Öffentliche Rangliste aus freigegebenen 1v1-Ergebnissen. Beta · Noch nicht manipulationssicher.</p>}
    </div>

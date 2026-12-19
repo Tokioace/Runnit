@@ -49,6 +49,13 @@ async function intercept(route){
         return upgraded ? route.fulfill({json:capability}) :
           route.fulfill({status:404,json:{code:'PGRST202',message:'Function not found'}})
       }
+      if(!upgraded && path==='/rest/v1/rpc/list_beta_runnit_records'){
+        const body=req.postDataJSON()
+        if([50,100].includes(body.p_distance_m) && body.p_limit===100 && body.p_metric==='times' && Object.keys(body).length===3){
+          return route.fulfill({json:[{rank_position:1,user_id:'10000000-0000-4000-8000-000000000002',username:'NeonRush',metric_value:body.p_distance_m===50?7110:14300,
+            races_count:77,wins_count:71}]})
+        }
+      }
       if(upgraded && path==='/rest/v1/rpc/list_beta_runnit_records'){
         const body=req.postDataJSON()
         if(body.p_distance_m===60 && body.p_limit===100 && body.p_metric==='times' && Object.keys(body).length===3){
@@ -289,6 +296,23 @@ async function inspectTrainingBoard(page,withGhost){
   const contract=page.getByRole('link',{name:'60 m · Serverstatus',exact:true})
   assert.equal(await contract.getAttribute('href'),'/leaderboard?distance=60')
   await capture(page,'records')
+  // An old server can still rank 50 and 100 m times but its cross-distance
+  // totals are unusable. The request allowlist rejects any aggregate call.
+  assert.equal(await page.locator('.record-picker').count(),0)
+  await page.getByRole('tab',{name:'Bilanz',exact:true}).click()
+  await page.locator('.record-personal[aria-label="Deine Wettkampfbilanz"]').waitFor()
+  assert.equal(await page.locator('.record-board').count(),0)
+  await page.getByRole('tab',{name:'Rekorde',exact:true}).click()
+  const distances=page.getByRole('group',{name:'Renndistanz'})
+  for(const distance of [50,100]){
+    await distances.getByRole('button',{name:distance+' m',exact:true}).click()
+    const result=page.locator('.record-board').filter({hasText:'Bestzeiten · '+distance+' m'}).locator('.soc-row')
+    await result.waitFor()
+    assert.equal(await result.locator('.soc-grow small').textContent(),'Bestzeit')
+    assert.doesNotMatch(await result.innerText(),/(77|71) (Siege|Duelle)/)
+  }
+  await distances.getByRole('button',{name:'60 m',exact:true}).click()
+  await contract.waitFor()
   await contract.tap()
   await retry.waitFor()
   assert.equal(await page.locator('.account-rankings a[href^="/map"]').count(),0)

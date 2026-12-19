@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 19. Dezember 2026 · V479 · Gültige Läufe vor dem Seitenlimit auswählen · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 19. Dezember 2026 · V480 · Persönliche Bilanz bis zur Serverumstellung · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V479
+## Aktueller Prüfstand V480
+
+[V480](street-qa.md#v480) zeigt auf dem alten Server nur distanzbezogene Bestzeiten und die eigene gefilterte Bilanz. Die Gesamtzahlen des alten Servers können noch ausgemusterte Rennen beinhalten. Deshalb darf die App sie auch neben gültigen Bestzeiten nicht anzeigen.
+
+## Prüfstand V479
 
 [V479](street-qa.md#v479) verhindert, dass ältere Sprintarten die Plätze im Verlauf und in den letzten sechs Ghost-Läufen belegen. Die unveränderte 951-Originalabfrage bleibt ausschließlich in der abgetrennten Upgrade-Prüfung.
 

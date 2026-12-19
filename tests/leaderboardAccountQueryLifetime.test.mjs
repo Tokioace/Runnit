@@ -26,7 +26,7 @@ test('Legends remounts with account and scopes async state before rendering',()=
  assert.ok(app.includes("<LeaderboardScreen key={raceSessionKey(auth.user)}"));
  assert.ok(screen.includes('currentLeaderboardSnapshot(board,boardKey)'));
  assert.ok(screen.includes('currentLeaderboardSnapshot(consentResult,consentKey)'));
- assert.ok(screen.includes('const loading=tab!==\'rivals\'&&!trainingOnly&&!currentBoard;'));
+ assert.ok(screen.includes('const loading=tab!==\'rivals\'&&!skipBoard&&!currentBoard;'));
  assert.ok(screen.includes('if(active)setBoard({key:boardKey'));
  assert.ok(screen.includes('if(active)setConsentResult({key:consentKey'));
  assert.ok(screen.includes('return()=>{active=false;controller.abort();};'));
@@ -81,7 +81,7 @@ test('Legends ranking and consent effects bound reads and abort retired transpor
  const src=read('src/screens/LeaderboardScreen.tsx');
  assert.match(src,/\.eq\('id',userId!\)\.abortSignal\(signal\)\.maybeSingle\(\)/);
  assert.doesNotMatch(src,/\.maybeSingle\(\)\.abortSignal\(/);
- const start=src.indexOf(" useEffect(()=>{\n  if(tab==='rivals'||trainingOnly)");
+ const start=src.indexOf(" useEffect(()=>{\n  if(tab==='rivals'||skipBoard)");
  const end=src.indexOf(" useEffect(()=>{\n  return subscribeVisibleRefresh(",start);
  assert.ok(start>=0&&end>start);
  const body=src.slice(start,end)
@@ -110,7 +110,7 @@ test('Legends ranking and consent effects bound reads and abort retired transpor
    const hold=Promise.withResolvers();
    const pending=userId?undefined:withConsentWrite(session.signal,()=>hold.promise);
    if(!userId)session.abort();
-   new Function('trainingOnly','pendingConsentWrite','sessionSignal','useEffect','tab','eloEnabled','regional','regionArgs','supabase','withRequestDeadline','userId','boardKey','consentKey','metric','distance','setBoard','setConsentResult','assertLeaderboardRows',body)(
+   new Function('skipBoard','pendingConsentWrite','sessionSignal','useEffect','tab','eloEnabled','regional','regionArgs','supabase','withRequestDeadline','userId','boardKey','consentKey','metric','distance','setBoard','setConsentResult','assertLeaderboardRows',body)(
     false,pendingConsentWrite,session.signal,fn=>cleanups.push(fn()),tab,eloEnabled,regional,{p_scope:'global'},supabase,bounded,userId,'board','consent','times',50,v=>boards.push(v),v=>consents.push(v),assertLeaderboardRows);
    assert.equal(calls.length,Number(tab!=='rivals')+Number(Boolean(userId)));
    hold.resolve();await pending;
@@ -246,4 +246,25 @@ test('visible reconnect reuses the existing ranking refresh and detaches all lis
   const late=[...listeners.values()];cleanup();assert.equal(listeners.size,0);
   for(const fn of late)fn();assert.equal(refreshes,3);
   assert.match(src,/\},\[userId,refresh\]\);/);
+});
+
+test('951 exposes current single-distance times and personal history, never mixed public totals',()=>{
+ const src=read('src/screens/LeaderboardScreen.tsx');
+ const expression=name=>src.split('const '+name+'=')[1].split(';')[0];
+ const decide=new Function('legacySprint60','tab','distance','chosenMetric',
+   ['legacyTotals','personalOnly','metric','skipBoard'].map(name=>'const '+name+'='+expression(name)+';').join('')+
+   'return {legacyTotals,personalOnly,metric,skipBoard}');
+ for(const distance of [50,60,100]){
+  const old=d=>d===60;
+  for(const kind of ['times','speed','acceleration','wins','streak','duels']){
+   assert.deepEqual(decide(old,'records',distance,kind),{
+    legacyTotals:true,personalOnly:false,metric:'times',skipBoard:distance===60});
+   assert.deepEqual(decide(()=>false,'records',distance,kind),{
+    legacyTotals:false,personalOnly:false,metric:kind,skipBoard:false});
+  }
+  assert.equal(decide(old,'ladder',distance,'wins').skipBoard,true);
+  assert.equal(decide(()=>false,'ladder',distance,'wins').skipBoard,false);
+ }
+ assert.ok(src.includes('showTotals={!legacyTotals}'));
+ assert.ok(src.includes("showTotals?countLabel(row.races_count,'Duell','Duelle'):'Bestzeit'"));
 });
