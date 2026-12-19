@@ -33,7 +33,7 @@ const hooks = registerHooks({
     return next(url,context);
   },
 });
-const {default:Screen} = await import('../src/screens/AccountRivals.tsx');
+const {default:Screen,rivalDestinations} = await import('../src/screens/AccountRivals.tsx');
 const {CalendarActions,confirmedAppointment,invitationLabel} = await import('../src/screens/AccountCalendar.tsx');
 const {set} = await import(historyURL);
 hooks.deregister();
@@ -50,6 +50,21 @@ function render(races, options={}, sessionSignal) {
   set({races,now,...options});
   return renderToStaticMarkup(h(StaticRouter,{location:'/rivals'},h(Screen,{userId:'owner',sessionSignal})));
 }
+
+test('only an active balance filter supplies a public distance to records, map and new duel setup',()=>{
+  for(const distance of [50,60,100]){
+    assert.deepEqual(rivalDestinations(distance),{
+      records:'/leaderboard?tab=records&distance='+distance,
+      map:'/map?distance='+distance,
+      list:'/map?view=list&distance='+distance,
+    });
+  }
+  for(const filter of ['Alle',75,'60','60&plan=1&peer=ignored&lat=1',0]){
+    assert.deepEqual(rivalDestinations(filter),{
+      records:'/leaderboard?tab=records',map:'/map',list:'/map?view=list',
+    });
+  }
+});
 
 test('Rivals keeps historical distances and close outcomes, excludes aborted and personal archives',()=>{
   const results = [
@@ -139,6 +154,9 @@ test('calendar errors prioritize a labelled retry over planning without automati
   const render=props=>renderToStaticMarkup(h(StaticRouter,{location:'/rivals?tab=calendar'},
     h(CalendarActions,props)));
   const error=render(actions(true));
+  const paused=render({...actions(true),offline:true});
+  assert.match(paused,/<button[^>]*class="aero-button"[^>]*disabled=""[^>]*aria-label="Offline"/);
+  assert.doesNotMatch(paused,/Erneut laden/);
   assert.match(error,/<a [^>]*class="aero-button"[^>]*href="\/rivals\?tab=contacts"[^>]*>.*1v1 planen<\/a><button[^>]*class="aero-cta"[^>]*aria-label="Erneut laden"/);
   assert.match(error,/<span>Erneut laden<\/span>/);
   assert.doesNotMatch(error,/disabled|Aktualisieren/);
@@ -156,6 +174,7 @@ test('a calendar URL without a live selection cannot open a plan or reveal a pee
   const session=new AbortController();
   const html=screen(session.signal);
   assert.match(html,/account-calendar/);
+  assert.match(html,/class="calendar-notice aero-glass" role="status"/);
   assert.match(html,/Termine laden/);
   assert.doesNotMatch(html,/stranger|account-plans|Check-in/);
   session.abort();

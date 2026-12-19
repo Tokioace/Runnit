@@ -9,7 +9,7 @@ import { useRunnerHistory } from '../hooks/useRunnerHistory';
 import { summarizeRivals } from '../lib/competition';
 import { duelComparison } from '../lib/raceTimeDisplay';
 import { isRecordedBy, type RaceHistoryItem } from '../lib/runnerHistory';
-import { isRecordedDistance, isSprintDistance, RECORDED_DISTANCES, type RecordedDistance } from '../lib/sprintDistance';
+import { duelMapEntry, isRecordedDistance, isSprintDistance, RECORDED_DISTANCES, type RecordedDistance } from '../lib/sprintDistance';
 import AccountContacts from './AccountContacts';
 import RaceCrest from '../street/ui/RaceCrest';
 import '../street/ui/aero.css';
@@ -19,6 +19,17 @@ import '../styles/accountRivals.css';
 type Props = {userId:string; sessionSignal?:AbortSignal; rematch?:DuelRematch};
 type Filter = RecordedDistance | 'Alle';
 const date = new Intl.DateTimeFormat('de-DE', {day:'2-digit', month:'2-digit', year:'numeric'});
+
+export function rivalDestinations(filter:Filter) {
+  const active = isSprintDistance(filter);
+  const suffix = active ? '&distance='+filter : '';
+  return {
+    records: '/leaderboard?tab=records'+suffix,
+    map: active ? duelMapEntry(filter,true) : '/map',
+    // The list still shows every open duel. Only the creation form uses the preset.
+    list: '/map?view=list'+suffix,
+  };
+}
 
 export default function AccountRivals({userId, sessionSignal, rematch}:Props) {
   const [query] = useSearchParams();
@@ -50,6 +61,7 @@ export default function AccountRivals({userId, sessionSignal, rematch}:Props) {
 function RivalHistory({userId,sessionSignal}:Props) {
   const {races, now, loading, error, refresh} = useRunnerHistory(userId, false, sessionSignal);
   const [filter, select] = useState<Filter>('Alle');
+  const links = rivalDestinations(filter);
   const confirmed = useMemo(() => {
     const paired = races.filter(race =>
       race.completed && !race.archivedPersonal && race.outcome !== 'pending' &&
@@ -78,7 +90,7 @@ function RivalHistory({userId,sessionSignal}:Props) {
           <div className="soc-caption">
             <Link to="/rivals?tab=contacts"><UsersRound size={19} aria-hidden/>Kontakte</Link>
             <Link to="/stats"><History size={19} aria-hidden/>Verlauf</Link>
-            <Link to="/leaderboard?tab=records"><Crown size={19} aria-hidden/>Rekorde</Link>
+            <Link to={links.records}><Crown size={19} aria-hidden/>Rekorde</Link>
           </div>
         </div>
       </header>
@@ -88,8 +100,8 @@ function RivalHistory({userId,sessionSignal}:Props) {
           <button key={m} aria-pressed={filter===m} onClick={()=>select(m)}>{m} m{m===75&&<span aria-label="Archiv">*</span>}</button>)}
       </div>
       <div className="soc-tools soc-pair">
-        <Link to="/map?view=list" className="aero-cta"><Swords size={19} aria-hidden/>Offene Duelle</Link>
-        <Link to="/map" className="aero-button"><MapPinned size={19} aria-hidden/>Zur Karte</Link>
+        <Link to={links.list} className="aero-cta"><Swords size={19} aria-hidden/>Offene Duelle</Link>
+        <Link to={links.map} className="aero-button"><MapPinned size={19} aria-hidden/>Zur Karte</Link>
       </div>
       {loading ? <p role="status">Duellbilanz wird geladen …</p> :
         error ? <div role="alert"><p>{error}</p>

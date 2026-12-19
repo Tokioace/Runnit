@@ -13,3 +13,20 @@
   .account-calendar .soc-tools>* {font-size:.92rem}
   .account-calendar .soc-tools button svg {display:none}
 }
+
+/* Calendar states occupy the same surface while old appointments are hidden. */
+.account-calendar .account-social-body > .calendar-notice[role] {
+  --signal:#94efff;
+  display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;
+  gap:clamp(8px,2.7vw,15px);padding:clamp(10px,3vw,16px);
+  border:1px solid #80d5ffb8;border-radius:20px 8px;
+  background:radial-gradient(ellipse at 2% 110%,#019bc882,transparent 58%),var(--aero-glass);
+}
+.account-calendar .calendar-notice[role=alert] {--signal:#ffdf80}
+.account-calendar .calendar-notice > svg {
+  color:var(--signal);box-sizing:content-box;padding:9px;border-radius:50%;
+  border:1px solid currentColor;background:linear-gradient(160deg,#72d3ff6e,#02244d 60%,#08619c);
+  box-shadow:inset 0 2px 3px #a5e8ff80,0 3px 6px #001c3a9c;
+}
+.account-calendar .calendar-notice h2 {margin:0;color:var(--signal);line-height:1.12}
+.account-calendar .calendar-notice p {margin:.3em 0 0;font-size:.95rem;overflow-wrap:anywhere}

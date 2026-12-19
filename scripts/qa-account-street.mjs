@@ -1469,6 +1469,31 @@ try {
   const rivalTip=page.locator('.run-tip')
   await rivalTip.filter({hasText:'Vergleiche Zeiten über dieselbe Distanz.'}).waitFor()
   await capture('rivals')
+  const balance=page.locator('.account-rivals')
+  const filters=balance.getByRole('group',{name:'Bilanz nach Distanz'})
+  const destination=name=>balance.getByRole('link',{name,exact:true})
+  for(const distance of [60,50,null,100]){
+    const option=filters.getByRole('button',{name:distance?distance+' m':'Alle',exact:true})
+    await option.tap()
+    assert.equal(await option.getAttribute('aria-pressed'),'true')
+    const suffix=distance?'&distance='+distance:''
+    assert.equal(await destination('Rekorde').getAttribute('href'),'/leaderboard?tab=records'+suffix)
+    assert.equal(await destination('Offene Duelle').getAttribute('href'),'/map?view=list'+suffix)
+    assert.equal(await destination('Zur Karte').getAttribute('href'),distance?'/map?distance='+distance:'/map')
+  }
+  // Verify a non-default distance at the destination, not just its URL.
+  const [records]=await Promise.all([
+    page.waitForResponse(response=>{
+      const req=response.request()
+      return new URL(response.url()).pathname==='/rest/v1/rpc/list_beta_runnit_records'&&
+        req.method()==='POST'&&req.postDataJSON().p_distance_m===100
+    }),
+    destination('Rekorde').tap()
+  ])
+  assert.equal(records.status(),200)
+  await page.locator('.account-rankings .soc-open-cup').getByText('Noch keine öffentliche Zeit über 100 m.',{exact:true}).waitFor()
+  await page.locator('.account-rankings').getByRole('button',{name:'100 m',pressed:true}).waitFor()
+  assert.equal(await page.locator('.account-rankings a.ranking-duel').getAttribute('href'),'/map?distance=100')
   // Only a rounded search point may leave the picker. Consent to load the
   // map and inspection on site are separate from creating the local draft.
   await page.goto(origin+'/races?distance=60&mode=solo')

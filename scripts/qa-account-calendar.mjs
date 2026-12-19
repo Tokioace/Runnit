@@ -153,6 +153,15 @@ try{
         await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))
       })
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),scene+' overflow at '+width)
+      if(['calendar-denied','calendar-retry','calendar-offline'].includes(scene)){
+        const notice=calendar.locator('.calendar-notice')
+        assert.equal(await notice.getAttribute('role'),scene==='calendar-retry'?'status':'alert')
+        assert.ok(await notice.evaluate(el=>{
+          const rect=el.getBoundingClientRect()
+          return rect.left>=0 && rect.right<=innerWidth+1 && el.scrollWidth<=el.clientWidth+1 &&
+            [...el.querySelectorAll('h2,p,svg')].every(n=>n.getBoundingClientRect().right<=rect.right+1)
+        }),'clipped calendar status at '+width)
+      }
       if(scene==='calendar-denied'||scene==='calendar-retry'){
         const retry=calendar.getByRole('button',{name:'Erneut laden',exact:true})
         assert.ok(await retry.locator('span').isVisible(),'missing retry text at '+width)
@@ -296,7 +305,11 @@ try{
     assert.equal(await cards.count(),0)
     assert.equal(await calendar.locator('time').count(),0)
     assert.ok(!(await calendar.textContent()).includes(incoming.name))
-    await refresh.click()
+    const offlineButton=calendar.getByRole('button',{name:'Offline',exact:true})
+    assert.ok(await offlineButton.isDisabled())
+    await capture('calendar-offline')
+    await offlineButton.evaluate(el=>el.click())
+    assert.equal(reads.length,prior)
     await page.evaluate(()=>{
       window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}))
       delete navigator.onLine

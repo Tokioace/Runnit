@@ -2023,3 +2023,9 @@ Im regulären 1v1 hat die Ansicht bei ungeklärter Speicherung bisher einen Ersa
 Der Browsertest deckt verlorene Speicherantworten, wiederholte Abruffehler, Erholung und zwei um eine Millisekunde versetzte Zieleinläufe ab. Er hält den simulierten Abruffehler bis zum Ende der Aufnahme aufrecht, damit das reguläre Aktualisierungsintervall die Meldung während des Tests nicht ersetzen kann. Die Hinweise werden im Hoch- und Querformat auf Überlauf und abgeschnittenen Text geprüft.
 
 Lokal bestanden 26 gezielte Prüfungen der Aktualisierung und insgesamt 2.771 Tests aus 425 Dateien, TypeScript, beide regulären Testkonfigurationen, Street-Build, 75 iOS-Projektprüfungen und zehn API-Tests ohne HTTP. Die beiden Browserskripte wurden syntaktisch geprüft. Der Browserlauf für V469 bis V472 steht aus.
+
+## V473
+
+Der Kalender unterscheidet automatisches Laden, eine unterbrochene Verbindung und einen fehlgeschlagenen Abruf mit manuellem Wiederholen. Im zweiten Fall ist die Taste deaktiviert. Die Karte und die Liste der offenen Duelle übernehmen die Distanz als Vorgabe zum Erstellen. Die Liste zeigt weiterhin alle zulässigen Sprintdistanzen. Die Browserprobe wartet zusätzlich auf die 100-m-Antwort und deren Anzeige.
+
+Lokal bestanden 2.772 Tests, TypeScript, die beiden regulären Webkonfigurationen, Street-Build, 75 iOS-Projektprüfungen und zehn API-Tests ohne HTTP. Für V472 bei `28ad4890` stimmen [iOS-Eingaben 1.1 (1238)](https://github.com/Tokioace/Runnit/actions/runs/50413921948) und [SQL-Probe](https://github.com/Tokioace/Runnit/actions/runs/50413921975) mit dem jeweiligen Prüfpaket überein. Fünf der sechs GitHub-Prüfungen waren erfolgreich. Der [Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/50413921993) beobachtete 174 statt 166 ms nach dem Pausieren. Kein Upload oder Datenbankwechsel.

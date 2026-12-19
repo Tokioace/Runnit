@@ -1,6 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { CalendarCheck, ChevronRight, Clock, Inbox, LockKeyhole, RefreshCw, Send, UsersRound } from 'lucide-react';
+import { CalendarCheck, CalendarClock, CalendarX2, WifiOff, ChevronRight, Clock, Inbox, LockKeyhole, RefreshCw, Send, UsersRound } from 'lucide-react';
 import { rivalContacts, RivalContactsUnavailable, type RivalContact } from '../db/rivalContacts';
 import { rivalCalendar, RivalCalendarUnavailable, type RivalCalendarEntry } from '../db/rivalCalendar';
 import { subscribeContactRefresh } from '../lib/contactRefresh';
@@ -40,14 +40,14 @@ export function invitationLabel(distance:SprintDistance,incoming:boolean,options
   return options>1?options+' Vorschläge':incoming?'Zeit wählen':'Antwort offen';
 }
 
-export function CalendarActions({failed,loading,refresh}:{failed:boolean;loading:boolean;refresh:()=>void}) {
-  const label=failed?'Erneut laden':'Aktualisieren';
+export function CalendarActions({failed,loading,offline=false,refresh}:{failed:boolean;loading:boolean;offline?:boolean;refresh:()=>void}) {
+  const label=offline?'Offline':failed?'Erneut laden':'Aktualisieren';
   // Keep the tap targets in the same columns across success and failure.
   return <div className="soc-tools">
     <Link to="/rivals?tab=contacts" className={failed?'aero-button':'aero-cta'}>
       <UsersRound size={18} aria-hidden/>1v1 planen</Link>
-    <button type="button" className={failed?'aero-cta':'aero-button'}
-      disabled={loading} onClick={()=>refresh()} aria-label={label}>
+    <button type="button" className={failed&&!offline?'aero-cta':'aero-button'}
+      disabled={loading||offline} onClick={()=>refresh()} aria-label={label}>
       <RefreshCw size={18} aria-hidden/><span>{label}</span></button>
   </div>;
 }
@@ -56,6 +56,7 @@ function Directory({userId,session,open}:Props & {open:(peer:RivalContact)=>void
   const [entries,show]=useState<readonly RivalCalendarEntry[]>();
   const [error,warn]=useState('');
   const [loading,setLoading]=useState(true);
+  const [offline,setOffline]=useState(false);
   const [now,tick]=useState(Date.now);
   const pending=useRef<AbortController>();
   const lifecycle=useRef<ReturnType<typeof subscribeContactRefresh>>();
@@ -67,6 +68,7 @@ function Directory({userId,session,open}:Props & {open:(peer:RivalContact)=>void
       !session.aborted && document.visibilityState==='visible';
     show(undefined);
     // Keep the retry button under the user's finger until the read settles.
+    setOffline(false);
     setLoading(true);
     try {
       const contacts=await rivalContacts(supabase,scope);
@@ -88,8 +90,9 @@ function Directory({userId,session,open}:Props & {open:(peer:RivalContact)=>void
       pending.current?.abort();
       pending.current=undefined;
       show(undefined);
+      setOffline(offline);
       setLoading(!offline);
-      warn(offline?'Offline. Deine Termine werden nach der Wiederverbindung neu geladen.':'');
+      warn(offline?'Sobald du wieder online bist, laden wir deine Termine automatisch.':'');
     };
     const retire=()=>hide(false);
     const observer=subscribeContactRefresh(()=>void refresh(),hide,window,document);
@@ -129,9 +132,16 @@ function Directory({userId,session,open}:Props & {open:(peer:RivalContact)=>void
       {active:false,label:invitationLabel(plan.distance,group===1,options)};
     return [{entry,time,group,active,label}];
   }).sort((a,b)=>a.time-b.time);
+  const NoticeIcon=loading?CalendarClock:offline?WifiOff:CalendarX2;
   return <AccountSocial tab="calendar">
-    <CalendarActions failed={!!error} loading={loading} refresh={()=>lifecycle.current?.refresh()}/>
-    {loading?<p role="status">Termine laden …</p>:error?<p role="alert">{error}</p>:
+    <CalendarActions failed={!!error} loading={loading} offline={offline} refresh={()=>lifecycle.current?.refresh()}/>
+    {loading||error?<section className="calendar-notice aero-glass" role={loading?'status':'alert'}>
+      <NoticeIcon size={28} aria-hidden/>
+      <div>
+        <h2>{loading?'Termine laden …':offline?'Offline':'Kalender pausiert'}</h2>
+        <p>{loading?'Wir prüfen deine Anfragen und Zusagen.':error}</p>
+      </div>
+    </section>:
       !schedule.length?<section className="aero-glass">
         <h2><CalendarCheck size={21} aria-hidden/>Noch keine Termine</h2>
         <p>Wähle einen Kontakt und schlage bis zu vier Zeiten für euer 1v1 vor.</p>
