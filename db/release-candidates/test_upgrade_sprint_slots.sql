@@ -495,7 +495,27 @@ BEGIN
  THEN RAISE EXCEPTION 'Existing pair changed during compatibility upgrade'; END IF;
  PERFORM public.list_beta_runnit_elo(1);
  PERFORM public.list_beta_runnit_regional_elo(1,'global',NULL,NULL);
- FOREACH distance IN ARRAY ARRAY[50,60,75,100] LOOP
+ -- These synthetic readers signal a bad distance with P0001. The
+ -- restored inline readers are checked separately for SQLSTATE 22023.
+ BEGIN
+  PERFORM public.list_beta_duel_leaderboard(75);
+  RAISE EXCEPTION 'Retired distance accepted by duel leaderboard';
+ EXCEPTION WHEN raise_exception THEN
+  IF SQLERRM IS DISTINCT FROM 'Distance' THEN RAISE; END IF;
+ END;
+ BEGIN
+  PERFORM public.list_beta_runnit_records('times',75);
+  RAISE EXCEPTION 'Retired distance accepted by records';
+ EXCEPTION WHEN raise_exception THEN
+  IF SQLERRM IS DISTINCT FROM 'Distance' THEN RAISE; END IF;
+ END;
+ BEGIN
+  PERFORM public.list_beta_runnit_regional_records('times',75);
+  RAISE EXCEPTION 'Retired distance accepted by regional records';
+ EXCEPTION WHEN raise_exception THEN
+  IF SQLERRM IS DISTINCT FROM 'Distance' THEN RAISE; END IF;
+ END;
+ FOREACH distance IN ARRAY ARRAY[50,60,100] LOOP
   PERFORM public.list_beta_duel_leaderboard(distance);
   PERFORM public.list_beta_runnit_records('times',distance);
   PERFORM public.list_beta_runnit_regional_records('times',distance);

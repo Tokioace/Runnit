@@ -52,6 +52,19 @@ BEGIN
 END
 $check$;
 SAVEPOINT drift;
+-- An obsolete eligibility filter changes wins and Elo even when every
+-- distance parameter on every public reader still rejects 75 m.
+DO $retired$
+DECLARE ddl text := pg_get_functiondef('runnit_private.beta_eligible_pairs()'::regprocedure);
+BEGIN
+ IF cardinality(string_to_array(ddl,'d.target_distance_m IN (50,60,100)'))<>2
+ THEN RAISE EXCEPTION 'Missing active ranking filter'; END IF;
+ EXECUTE replace(ddl,'d.target_distance_m IN (50,60,100)','d.target_distance_m IN (50,60,75,100)');
+ IF (SELECT distance_result_and_ranking_rpcs FROM transition_report) IS DISTINCT FROM false
+ THEN RAISE EXCEPTION 'Retired distance accepted in aggregate rankings'; END IF;
+END
+$retired$;
+ROLLBACK TO drift;
 -- The fresh catalog must include the reader and its private implementation.
 REVOKE EXECUTE ON FUNCTION public.list_beta_runnit_regional_elo(integer,text,text,text) FROM anon;
 DO $elo$

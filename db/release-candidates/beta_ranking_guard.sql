@@ -28,7 +28,7 @@ AS $eligible$
  JOIN public.duel_results a ON a.duel_id=d.id AND a.user_id=d.host_user_id
  JOIN public.duel_results b ON b.duel_id=d.id AND b.user_id=d.challenger_user_id
  WHERE d.status='completed' AND d.host_user_id<>d.challenger_user_id
- AND d.target_distance_m IN (50,60,75,100) AND d.start_at IS NOT NULL
+ AND d.target_distance_m IN (50,60,100) AND d.start_at IS NOT NULL
  AND runnit_private.beta_time_plausible(d.target_distance_m,a.time_ms,d.start_at,a.created_at)
  AND runnit_private.beta_time_plausible(d.target_distance_m,b.time_ms,d.start_at,b.created_at)
  AND (SELECT count(*) FROM public.duel_results x WHERE x.duel_id=d.id)=2;
@@ -76,7 +76,7 @@ SET search_path = 'pg_catalog'
 AS $function$
 BEGIN
   IF p_target_distance_m IS NOT NULL
-      AND p_target_distance_m NOT IN (50,60,75,100) THEN
+      AND p_target_distance_m NOT IN (50,60,100) THEN
     RAISE EXCEPTION 'Invalid ranking distance' USING ERRCODE='22023';
   END IF;
   IF p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 100 THEN
@@ -192,7 +192,7 @@ BEGIN
        ('times', 'speed', 'acceleration', 'wins', 'streak', 'duels') THEN
     RAISE EXCEPTION 'Invalid record metric' USING ERRCODE = '22023';
   END IF;
-  IF p_distance_m IS NULL OR p_distance_m NOT IN (50, 60, 75, 100) THEN
+  IF p_distance_m IS NULL OR p_distance_m NOT IN (50, 60, 100) THEN
     RAISE EXCEPTION 'Invalid distance' USING ERRCODE = '22023';
   END IF;
   IF p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 100 THEN

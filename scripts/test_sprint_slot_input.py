@@ -233,9 +233,9 @@ class SprintInputTest(unittest.TestCase):
 
     def test_transition_reverses_both_spellings_and_preserves_real_pins(self):
         transition = (builder['SOURCE'] / 'sprint_transition_preflight.sql').read_text()
-        self.assertIn("replace(replace(p.prosrc,'(50, 60, 75, 100)','(50, 75, 100)'),'(50,60,75,100)','(50,75,100)')", transition)
-        self.assertIn("string_to_array(p.prosrc,'(50, 60, 75, 100)'))=1+x.spaced_count", transition)
-        self.assertIn("string_to_array(p.prosrc,'(50,60,75,100)'))=\n"
+        self.assertIn("replace(replace(p.prosrc,'(50, 60, 100)','(50, 75, 100)'),'(50,60,100)','(50,75,100)')", transition)
+        self.assertIn("string_to_array(p.prosrc,'(50, 60, 100)'))=1+x.spaced_count", transition)
+        self.assertIn("string_to_array(p.prosrc,'(50,60,100)'))=\n"
                       "       CASE WHEN e.signature='public.list_beta_duel_leaderboard(integer,integer)' THEN 3 ELSE 2 END", transition)
         self.assertIn("('public.list_beta_runnit_records','public.list_beta_runnit_regional_records') THEN 1 ELSE 0 END", transition)
         fixture = fixture_probe().split('CREATE TEMP VIEW sprint_fixture_transition AS')[1]
@@ -263,8 +263,13 @@ class SprintInputTest(unittest.TestCase):
                 self.assertIn(f"('inline','{signature}',true,true,{guest},'{digest}')", transition)
                 if '_elo(' in signature:
                     self.assertEqual(count, 1)
-        files = {name: (source / name).read_bytes() for name in ('beta_elo.sql', 'regional_elo.sql')}
+        files = {name: (source / name).read_bytes() for name in (
+            'beta_elo.sql', 'regional_elo.sql', 'beta_ranking_guard.sql', 'regional_records.sql')}
         for file, signature, tag, grants in (
+            ('beta_ranking_guard.sql', 'runnit_private.beta_eligible_pairs()', b'$eligible$', 'false,false,false'),
+            ('beta_ranking_guard.sql', 'public.list_beta_duel_leaderboard(integer,integer)', b'$function$', 'true,true,true'),
+            ('beta_ranking_guard.sql', 'public.list_beta_runnit_records(text,integer,integer)', b'$func$', 'true,true,true'),
+            ('regional_records.sql', 'public.list_beta_runnit_regional_records(text,integer,integer,text,text,text)', b'$func$', 'true,true,true'),
             ('beta_elo.sql', 'runnit_private.replay_beta_elo()', b'$fn$', 'false,false,false'),
             ('beta_elo.sql', 'public.list_beta_runnit_elo(integer)', b'$fn$', 'true,true,true'),
             ('regional_elo.sql', 'runnit_private.validate_ranking_scope(text,text,text)', b'$scope$', 'false,false,false'),
@@ -325,7 +330,7 @@ class SprintInputTest(unittest.TestCase):
         self.assertIn("string_to_array(p.prosrc,'(50,75,100)'))=1+e.occurrences-spacing.spaced_count", checked)
         self.assertIn("string_to_array(src,'(50, 75, 100)'))<>spaced_count+1", original)
         self.assertIn("string_to_array(src,'(50,75,100)'))<>entry.occurrences-spaced_count+1", original)
-        self.assertIn("replace(replace(src,'(50, 75, 100)','(50, 60, 75, 100)'),'(50,75,100)','(50,60,75,100)')", real)
+        self.assertIn("replace(replace(src,'(50, 75, 100)','(50, 60, 100)'),'(50,75,100)','(50,60,100)')", real)
         self.assertIn('cardinality(string_to_array(pg_get_functiondef(p.oid),p.prosrc))=2', checked)
         self.assertIn('END ELSE false END IS TRUE AS ok', checked)
 

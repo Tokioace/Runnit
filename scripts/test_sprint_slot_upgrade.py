@@ -145,6 +145,29 @@ class SprintTransactionTest(unittest.TestCase):
                           "starts_with(entry.signature,'public.list_beta_')", output)
             self.assertNotIn('expect_sprint_acl_refusal', output)
 
+    def test_only_readers_exclude_retired_distance_before_aggregating(self):
+        readers = [(signature, count) for signature, _, count in sprint.CONTRACT
+                   if count and signature != sprint.FINISH]
+        self.assertEqual(len(readers), 5)
+        for fixture in (False, True):
+            sql = sprint.upgrade(fixture=fixture)
+            branch = sql.split("changed:=CASE WHEN starts_with(entry.signature,'public.list_beta_') THEN")[1]
+            reader, finish = branch.split('   END;')[0].split('   ELSE')
+            self.assertIn("replace(replace(src,'(50, 75, 100)','(50, 60, 100)'),'(50,75,100)','(50,60,100)')", reader)
+            self.assertIn("replace(src,'(50,75,100)','(50,60,75,100)')", finish)
+            file = 'test_seed_951.sql' if fixture else 'test_sprint_inline_951.sql'
+            source = (sprint.SOURCE / file).read_text()
+            for signature, count in readers:
+                with self.subTest(fixture=fixture, signature=signature):
+                    self.assertTrue(signature.startswith('public.list_beta_'))
+                    tag = '$' + signature.split('(')[0].split('.')[1] + '$'
+                    before = source.split(tag)[1]
+                    after = before.replace('(50, 75, 100)', '(50, 60, 100)').replace('(50,75,100)', '(50,60,100)')
+                    self.assertNotIn('75', after)
+                    self.assertEqual(after.replace(' ', '').count('(50,60,100)'), count)
+                    if not fixture:
+                        self.assertEqual(after.count('d.target_distance_m IN (50,60,100)'), 1)
+
     def test_source_cannot_end_the_guard_early(self):
         with tempfile.TemporaryDirectory() as tmp:
             source = Path(tmp)

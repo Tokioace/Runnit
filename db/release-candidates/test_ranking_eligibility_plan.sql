@@ -5,7 +5,7 @@ DO $guard$
 BEGIN
  IF current_database()<>'runnit_schema_test' OR current_user<>'postgres'
  OR NOT public.runnit_test_erasure_gate()
- OR (SELECT count(*) FROM runnit_private.beta_eligible_duels())<>5310
+ OR (SELECT count(*) FROM runnit_private.beta_eligible_duels())<>3560
  OR (SELECT count(*) FROM public.duel_results)<>10620
  OR to_regprocedure('runnit_private.beta_eligible_pairs()') IS NULL
  OR to_regprocedure('runnit_private.beta_eligible_performances()') IS NULL
@@ -42,7 +42,7 @@ INSERT INTO public.duel_results(duel_id,user_id,time_ms,steps_count,step_length_
 DO $negative$
 BEGIN
  IF (SELECT count(*) FROM public.duel_results)<>10626
- OR (SELECT count(*) FROM runnit_private.beta_eligible_duels())<>5310
+ OR (SELECT count(*) FROM runnit_private.beta_eligible_duels())<>3560
  OR EXISTS(SELECT 1 FROM runnit_private.beta_eligible_duels()
    WHERE duel_id IN (SELECT md5('ranking-ineligible-'||n)::uuid FROM generate_series(1,3) g(n)))
  THEN RAISE EXCEPTION 'Invalid baseline negative controls'; END IF;
@@ -60,7 +60,7 @@ SELECT jsonb_build_object(
  'eligible',(SELECT jsonb_agg(duel_id ORDER BY duel_id) FROM runnit_private.beta_eligible_duels()),
  'elo',(SELECT jsonb_agg(to_jsonb(r) ORDER BY player_id) FROM runnit_private.replay_beta_elo() r),
  'scores',(SELECT jsonb_agg(jsonb_build_object('distance',d.distance,'score',to_jsonb(s)) ORDER BY d.distance,s.player_id)
-   FROM (VALUES (50),(60),(75),(100)) d(distance)
+   FROM (VALUES (50),(60),(100)) d(distance)
    CROSS JOIN LATERAL runnit_private.beta_record_scores(d.distance) s),
  'global_elo',(SELECT jsonb_agg(to_jsonb(r) ORDER BY rank_position) FROM public.list_beta_runnit_elo(10) r),
  'city_elo',(SELECT jsonb_agg(to_jsonb(r) ORDER BY rank_position) FROM public.list_beta_runnit_regional_elo(10,'city','DE','osm:R:1') r),
@@ -68,7 +68,7 @@ SELECT jsonb_build_object(
  'city_records',(SELECT jsonb_agg(to_jsonb(r) ORDER BY rank_position) FROM public.list_beta_runnit_regional_records('wins',50,10,'city','DE','osm:R:1') r),
  'legacy',(SELECT jsonb_agg(to_jsonb(r) ORDER BY rank_position) FROM public.list_beta_duel_leaderboard(NULL,100) r),
  'legacy_distances',(SELECT jsonb_agg(jsonb_build_object('distance',d.distance,'row',to_jsonb(r)) ORDER BY d.distance,r.rank_position)
-   FROM (VALUES (50),(60),(75),(100)) d(distance)
+   FROM (VALUES (50),(60),(100)) d(distance)
    CROSS JOIN LATERAL public.list_beta_duel_leaderboard(d.distance,100) r)
 ) AS snapshot;
 CREATE TEMP TABLE ranking_eligibility_before AS SELECT snapshot FROM ranking_eligibility_snapshot;
@@ -185,8 +185,8 @@ $old$;
  OR has_schema_privilege('anon','runnit_private','USAGE')
  OR has_schema_privilege('authenticated','runnit_private','USAGE')
  THEN RAISE EXCEPTION 'Private ranking ACL changed'; END IF;
- IF (SELECT count(*) FROM runnit_private.beta_eligible_pairs())<>5310
- OR (SELECT count(*) FROM runnit_private.beta_eligible_performances())<>10620
+ IF (SELECT count(*) FROM runnit_private.beta_eligible_pairs())<>3560
+ OR (SELECT count(*) FROM runnit_private.beta_eligible_performances())<>7120
  THEN RAISE EXCEPTION 'Pair projection cardinality changed'; END IF;
 END
 $consumers$;
@@ -217,7 +217,7 @@ BEGIN
  IF (SELECT snapshot FROM ranking_eligibility_snapshot)
  IS DISTINCT FROM (SELECT snapshot FROM ranking_eligibility_before)
  THEN RAISE EXCEPTION 'Candidate changed eligibility, rating, metrics or visible ranking'; END IF;
- IF (SELECT count(*) FROM runnit_private.beta_eligible_duels())<>5310
+ IF (SELECT count(*) FROM runnit_private.beta_eligible_duels())<>3560
  OR EXISTS(SELECT 1 FROM runnit_private.beta_eligible_duels()
  WHERE duel_id IN (SELECT md5('ranking-ineligible-'||n)::uuid FROM generate_series(1,3) g(n)))
  THEN RAISE EXCEPTION 'Candidate admitted invalid pair'; END IF;

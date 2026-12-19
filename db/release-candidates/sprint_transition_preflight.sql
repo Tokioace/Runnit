@@ -65,18 +65,19 @@ WITH roles AS (
  ('courses','public.delete_private_course(uuid,uuid)',true,true,false,'ed6bb2f0a446fc52c8fc9e9215d525e86b7d6b63939d2b807cdd4e12abf52ea2'),
  ('fresh','public.submit_duel_result(uuid,integer,integer,double precision,double precision,double precision,double precision,jsonb)',true,true,false,'4b3be9507ffba6f033783e050e8790720192cdf48021a0c3c5a1796afc2e4243'),
  ('fresh','runnit_private.submit_duel_result_core(uuid,integer,integer,double precision,double precision,double precision,double precision,jsonb)',false,false,false,'a44aba76007af7c066278bb19bd5bf08e103c6e36391eea6ed09c23606538521'),
- ('fresh','runnit_private.beta_eligible_pairs()',false,false,false,'e800a54f321ed633e4e383eb1325bf64af94417ec911601dc162ef4f09e68b11'),
+ ('fresh','runnit_private.beta_eligible_pairs()',false,false,false,'01c939ce16cb3fa495b23a79d372bb842aede028de7ac9dcdd5763971ceda409'),
  ('fresh','runnit_private.beta_record_scores(integer)',false,false,false,'95dd2005b7c03b54408b9cb391b92ae54fb16a68c53a8b631e80fd65e2868062'),
- ('fresh','public.list_beta_duel_leaderboard(integer,integer)',true,true,true,'33f71f896061d53de833f89ff743bd6a48740a6b0e6975f025b502754e6a80fc'),
- ('fresh','public.list_beta_runnit_records(text,integer,integer)',true,true,true,'e8bbde73e6e0dbb780254dbe09285fb0e78aff34975d945341a201c10b67221a'),
- ('fresh','public.list_beta_runnit_regional_records(text,integer,integer,text,text,text)',true,true,true,'badaeee030dc462317210c50b3a64245a980c1a30ba172f60a3a0f1b5ebcb9cc'),
+ ('fresh','public.list_beta_duel_leaderboard(integer,integer)',true,true,true,'6c2d0e4bdb89e374ae6820c3ed7964b1eecfd6844086e0b96fd178e58a161aa9'),
+ ('fresh','public.list_beta_runnit_records(text,integer,integer)',true,true,true,'65f8e11bc9731ffba72e7ed088180ab544ad9d0917540cb4fab0d3122fe03915'),
+ ('fresh','public.list_beta_runnit_regional_records(text,integer,integer,text,text,text)',true,true,true,'ef8605237d606c4ef59a57bc3e926190b265cbe4ff147a5197fa60df7fa92d49'),
  ('fresh','runnit_private.replay_beta_elo()',false,false,false,'8d014900c03241c887eccee1eb27c13d377f9d864f7340b002d76f6fa0dcd291'),
  ('fresh','runnit_private.validate_ranking_scope(text,text,text)',false,false,false,'232e6ada5ca8e810c5f894dcec63db20df6129a7fdf8c3f0f886a811087018bd'),
  ('fresh','public.list_beta_runnit_elo(integer)',true,true,true,'e9dce5f322a71a229ec282cca9bbe977da8a208c17aa9ec658f3bf96fcf7dbf0'),
  ('fresh','public.list_beta_runnit_regional_elo(integer,text,text,text)',true,true,true,'8db4aea1f8fa4abbaffd4b35fd1018efd3437d4bcf58894d6ff697eff57b37be'),
  ('capability','public.runnit_sprint_capability()',false,true,true,'f812a05116787f6250401aec1c741dae58319499dc794ab6799af131c6c57807'),
  -- Pin the full upgraded inline finish, including session and first-write guards.
- -- Only the five readers reverse distance substitutions for comparison.
+ -- Reverse only the three active distances in the five readers. A four-distance
+ -- reader would contaminate rankings even if the UI hid its retired tab.
  ('inline','public.submit_duel_result(uuid,integer,integer,double precision,double precision,double precision,double precision,jsonb)',true,true,false,'cb30f2f86bd9e86aded5d8ed4488f4343d16888b1cbda3b2b894e6403ecf91c6'),
  ('inline','public.list_beta_duel_leaderboard(integer,integer)',true,true,true,'57f166517a8d6504c6979b77d33adf5b2f44756d8b595934a38eb8691beddb48'),
  ('inline','public.list_beta_runnit_records(text,integer,integer)',true,true,true,'c67f56b6c99c6435b09023d1bce90788634eec9233f466e0502ebde7d799e3f2'),
@@ -98,12 +99,12 @@ WITH roles AS (
    AND (p.proname<>'submit_duel_result' OR p.provolatile='v')
    AND (kind='inline' OR p.proconfig=CASE WHEN kind='entry' THEN ARRAY['search_path=pg_catalog, public'] ELSE ARRAY['search_path=pg_catalog'] END)
    AND encode(sha256(convert_to(CASE WHEN kind<>'inline' OR p.proname='submit_duel_result' THEN p.prosrc
-     WHEN cardinality(string_to_array(p.prosrc,'(50, 60, 75, 100)'))=1+x.spaced_count
+     WHEN cardinality(string_to_array(p.prosrc,'(50, 60, 100)'))=1+x.spaced_count
       -- Only the distance leaderboard repeats the compact list. Both
       -- record RPCs have a second, spaced list. Elo has no distance input.
-      AND cardinality(string_to_array(p.prosrc,'(50,60,75,100)'))=
+      AND cardinality(string_to_array(p.prosrc,'(50,60,100)'))=
        CASE WHEN e.signature='public.list_beta_duel_leaderboard(integer,integer)' THEN 3 ELSE 2 END
-     THEN replace(replace(p.prosrc,'(50, 60, 75, 100)','(50, 75, 100)'),'(50,60,75,100)','(50,75,100)') END,'UTF8')),'hex')=digest
+     THEN replace(replace(p.prosrc,'(50, 60, 100)','(50, 75, 100)'),'(50,60,100)','(50,75,100)') END,'UTF8')),'hex')=digest
  ) IS TRUE) AS ok
  FROM expected e CROSS JOIN roles r LEFT JOIN pg_proc p ON p.oid=to_regprocedure(e.signature)
  CROSS JOIN LATERAL (VALUES (CASE WHEN split_part(e.signature,'(',1) IN

@@ -2055,3 +2055,11 @@ Lokal bestanden 2.794 Tests aus 426 Dateien, TypeScript, beide regulären Testko
 Die Web- und iOS-Freigabelisten enthalten jeweils sechs Kombinationen aus Ghost oder Duell und den drei Sprintzielen. Ein alter Zielwert darf auch bei passendem Dateinamen keinen Export auslösen. Die gemischte Browserprobe legt den ausgemusterten Lauf vor die aktuellen Läufe, damit er keinen der ersten beiden Profilplätze belegen kann.
 
 Die ursprüngliche 951-Bibliothek und die aktuelle App müssen die beiden gespeicherten Paare weiterhin korrekt lesen. Aus zwei Testduellen wertet nur die aktuelle App ausschließlich das aktive Duell. Die eigene Rohzeit des zweiten Rennens bleibt unverändert. Lokal bestand der Vergleich beider Bibliotheken mit vier synthetischen Eingaben. Der erneute PostgreSQL-Lauf bleibt erforderlich. 2.795 Tests, TypeScript, beide regulären Testkonfigurationen, der Street-Build, 75 iOS-Projektprüfungen und zehn API-Tests ohne HTTP bestanden lokal. Swift ist hier nicht installiert.
+
+## V478
+
+Die Abfragen für die Ranglisten nehmen nur 50, 60 und 100 m an. Die Filter liegen vor der Berechnung sämtlicher Kennzahlen. Gleiche Regeln gelten für das frische Schema und die fünf geprüften Lesefunktionen des 951-Upgrades. Originale, Signaturen, Rohdaten und Bestätigungen laufender Übertragungen bleiben erhalten.
+
+Die isolierte SQL-Probe erwartet pro Konto zwei gespeicherte Ergebnisse und genau ein gewertetes Duell. Höhere Messspitzen des ausgemusterten Rennens werden nur innerhalb der zurückgerollten Testtransaktion gesetzt. Die Probe prüft fünf Phasen vom ersten Opt-in bis zum letzten Widerruf aus Sicht beider Konten und eines Gasts, sechs Kennzahlen, regionale und globale Wertung, Elo sowie abgelehnte alte Abfragen. Für den Lasttest bleiben 10.620 Ergebniszeilen bestehen, davon 7.120 aus 3.560 gültigen Duellen.
+
+Lokal bestanden 63 Python-Tests zu Eingaben, Upgrade, Wiederherstellung, Freigabeprobe und Rivalen. Die PostgreSQL-Prüfung in GitHub steht beim Erstellen des Commits aus. Die Datenbank der Beta bleibt unverändert.

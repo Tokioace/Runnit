@@ -141,7 +141,13 @@ BEGIN
       cardinality(string_to_array(src,'(50,75,100)'))<>entry.occurrences-spaced_count+1 OR
       cardinality(string_to_array(ddl,src))<>2
    THEN RAISE EXCEPTION 'Unexpected sprint distance expression: %',entry.signature; END IF;
-   changed:=replace(replace(src,'(50, 75, 100)','(50, 60, 75, 100)'),'(50,75,100)','(50,60,75,100)');
+   changed:=CASE WHEN starts_with(entry.signature,'public.list_beta_') THEN
+     -- Filter before counting, breaking streaks, ordering ties or replaying Elo.
+     replace(replace(src,'(50, 75, 100)','(50, 60, 100)'),'(50,75,100)','(50,60,100)')
+   ELSE
+     -- Only the pinned finish can reach this branch. Retain 951 recovery.
+     replace(src,'(50,75,100)','(50,60,75,100)')
+   END;
 @FINISH_GUARDS@
    EXECUTE replace(ddl,src,changed);
    IF (SELECT prosrc FROM pg_proc WHERE oid=fn) IS DISTINCT FROM changed

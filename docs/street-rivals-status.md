@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 19. Dezember 2026 · V477 · Diagnose und Auswertung beim Konto-Upgrade · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 19. Dezember 2026 · V478 · Wertung nur für aktuelle Sprintziele · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V477
+## Aktueller Prüfstand V478
+
+[V478](street-qa.md#v478) schließt ausgemusterte Duelle bereits vor dem Bilden von Serien, Siegen, Bestwerten und Elo aus. Der Vergleich gilt für alle Regionen und die Gesamtwertung. Die Änderung liegt als SQL-Kandidat vor. Auf RUNNIT-BETA wurde nichts ausgeführt.
+
+## Prüfstand V477
 
 [V477](street-qa.md#v477) schließt die frühere Distanz auch im Diagnoseexport aus. Der Clientvergleich in der [Datenbankprobe von V476](https://github.com/Tokioace/Runnit/actions/runs/50415999342) hatte weiterhin zwei gewertete Duelle erwartet. Die alte und neue Anwendung werden nun getrennt geprüft. Die [iOS-Eingaben 1.1 (1239)](https://github.com/Tokioace/Runnit/actions/runs/50415999353) gehören zum unsignierten PR-Stand von V476.
 
