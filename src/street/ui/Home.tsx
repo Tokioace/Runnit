@@ -39,7 +39,7 @@ export type ProfileSnapshot = {
   recent: {id?:string; ms:number; distance:number; mode:string; routeId?:string|null}[];
 };
 type Score = {id:string; name:string; ms:number; rank:number};
-type Board = {scores:Score[]; mine?:Score};
+type Board = {scores:Score[]; mine?:Score; sharedTimeMs?:number};
 type Snapshot = { profile?: ProfileSnapshot; inbox?: Inbox };
 
 
@@ -197,7 +197,7 @@ function Standings({userId,distance,load,account,sessionSignal}:HomeProps & {dis
   }
   // Keep the panel and its actions mounted, but never render a previous
   // distance's scores or error under the newly selected heading.
-  const [result, setResult] = useState<{distance:SprintDistance; board:ReturnType<typeof homeStandings>|null}>();
+  const [result, setResult] = useState<{distance:SprintDistance; board:(ReturnType<typeof homeStandings> & {sharedTimeMs?:number})|null}>();
   const [attempt, retry] = useState(0);
   const board = result?.distance === distance ? result.board : undefined;
   const scores = board?.scores;
@@ -206,18 +206,21 @@ function Standings({userId,distance,load,account,sessionSignal}:HomeProps & {dis
     const update=createFinishRefresh(async()=>{
       const response = await load(userId,distance,controller.signal,sessionSignal);
       if(!controller.signal.aborted){
-        setResult({distance,board:homeStandings(response,userId)});
+        setResult({distance,board:{...homeStandings(response,userId),sharedTimeMs:account ? response.sharedTimeMs : undefined}});
       }
     },()=>{ if(!controller.signal.aborted) setResult({distance, board:null}); });
     const read=()=>{ void update.refresh(true); };
     const close=subscribeVisibleRefresh(read,window,document);
     read();
     return ()=>{close();update.close();controller.abort();};
-  },[userId,distance,attempt,load,sessionSignal]);
-  const clock=boardClock(scores??[]);
+  },[userId,distance,attempt,load,sessionSignal,account]);
+  const shared=board?.sharedTimeMs;
+  const clock=boardClock(shared ? [...(scores??[]),{ms:shared}] : scores??[]);
   const ties=tiedTimes(account&&legacySprint60(60)&&scores?scores.map(s=>s.ms):[]);
   const mine=board?.mine;
-  const rival=board?.rival;
+  const candidate=board?.rival;
+  const rival=candidate && scores && ties.has(candidate.ms) &&
+    scores.some(s=>s.id!==candidate.id && s.id!==mine?.id && s.ms===candidate.ms) ? undefined : candidate;
   const delta=rival&&mine?mine.ms-rival.ms:0;
   const behind=rival&&ties.has(rival.ms)?' zurück':' bis #'+rival?.rank;
   const split=delta===0?'Gleichauf':boardMargin(Math.abs(delta))+(delta>0?behind:' vorn');
@@ -231,7 +234,7 @@ function Standings({userId,distance,load,account,sessionSignal}:HomeProps & {dis
       <ChevronRight aria-hidden />
     </Link>
     <div className="sr-board-body" aria-busy={board === undefined}>
-      {scores?.length ? <ol>{scores.map(entry => (
+      {scores && (scores.length || shared) ? <ol>{scores.map(entry => (
         <li key={entry.id}>
           <Link to={account?(entry.id===userId?'/profile':records):profilePath(entry.id)+'?distance='+distance}
             onClick={compare(mine ? entry.id : undefined)}
@@ -244,7 +247,13 @@ function Standings({userId,distance,load,account,sessionSignal}:HomeProps & {dis
             <strong>{clock(entry.ms,entry.id===userId||entry.id===rival?.id?Math.abs(delta):0)}</strong>
           </Link>
         </li>
-      ))}</ol> : board === null
+      ))}{shared && <li>
+        <Link to={records} className="sr-shared-time">
+          <span className="sr-place" aria-hidden>=</span>
+          <b>Zeitgleich</b>
+          <strong>{clock(shared)}</strong>
+        </Link>
+      </li>}</ol> : board === null
         ? <button className="aero-button" onClick={()=>{setResult(undefined);retry(i=>i+1)}}>Rangliste neu laden</button>
         : <p role="status">{!scores ? 'Lade Rangliste …' : account ? 'Noch keine öffentliche 1v1-Zeit.' : 'Der erste Platz ist noch frei.'}</p>}
     </div>

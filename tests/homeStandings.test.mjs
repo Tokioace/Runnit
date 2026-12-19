@@ -145,3 +145,52 @@ test('an uncertain change releases readers without sharing a result or allowing 
   session.abort()
   await assert.rejects(withConsentWrite(session.signal,()=>assert.fail()),/unavailable/)
 })
+
+test('951 Home never picks a single podium runner from a tie split by historical totals',async t=>{
+  const previous=Object.getOwnPropertyDescriptor(globalThis,'__RUNNIT_LEGACY_951__')
+  t.after(()=>{
+    if(previous)Object.defineProperty(globalThis,'__RUNNIT_LEGACY_951__',previous)
+    else delete globalThis.__RUNNIT_LEGACY_951__
+  })
+  globalThis.__RUNNIT_LEGACY_951__=true
+  const rows=times=>times.map((metric_value,i)=>({...leader,metric_value,rank_position:i+1,
+    username:'Runner '+i,user_id:'id'+i,races_count:90-i,wins_count:0}))
+  for(const distance of [50,100]){
+    for(const times of [[7100,7200,7300,7300],[7100,7200,7200,7200],[7100,7100,7100,7100]]){
+      const data=rows(times)
+      const visible=times.indexOf(times[3])
+      const {calls,load,signal}=setup({data:data.toReversed()})
+      const board=await load('id3',distance,signal)
+      assert.equal(calls[0].args.p_limit,4)
+      assert.equal(board.sharedTimeMs,times[3])
+      assert.deepEqual(board.scores.map(s=>s.rank),Array.from({length:visible},(_,i)=>i+1))
+      assert.equal(board.mine,undefined)
+      assert.equal(rankedOpponent(board),undefined)
+      const swapped=data.map((row,i)=>i<2?row:{...data[5-i],rank_position:i+1})
+      assert.deepEqual(await setup({data:swapped}).load('id3',distance,signal),board)
+    }
+    const {load,signal}=setup({data:rows([7100,7200,7300,7301])})
+    const board=await load('id3',distance,signal)
+    assert.equal(board.sharedTimeMs,undefined)
+    assert.equal(board.scores.length,3)
+    assert.equal(board.mine,undefined)
+    assert.equal((await load('id2',distance,signal)).mine.rank,3)
+    for(const times of [[7100,7200,7300,7299],[7100,7200,7300,7300.5],[7100,7200,7300,7300,7300]])
+      await assert.rejects(setup({data:rows(times)}).load(undefined,distance,signal))
+  }
+})
+
+test('a mixed legacy ordering cannot choose between opponents with the same time',t=>{
+  globalThis.__RUNNIT_LEGACY_951__=true
+  t.after(()=>{delete globalThis.__RUNNIT_LEGACY_951__})
+  const first={id:'a',ms:7100},second={id:'b',ms:7100}
+  for(const ms of [7100,7101]){
+    const mine={id:'me',ms}
+    for(const scores of [[first,second,mine],[second,first,mine]]){
+      const board={mine,scores}
+      assert.equal(rankedOpponent(board),undefined)
+      assert.equal(rankedOpponent(board,first.id),first)
+      assert.equal(rankedOpponent(board,second.id),second)
+    }
+  }
+})

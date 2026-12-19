@@ -11,6 +11,63 @@ BEGIN
  THEN RAISE EXCEPTION 'Expected restarted synthetic recovery copy'; END IF;
 END
 $fixture$;
+-- On the restored inline 951 RPC a retry confirms the original finish,
+-- even though a new race at this distance is forbidden. Compare all rows
+-- before rollback so that a returned old value cannot mask a stored edit.
+SAVEPOINT archived_retry;
+CREATE TEMP TABLE before_retry AS
+ SELECT jsonb_agg(to_jsonb(r) ORDER BY r.id) AS finishes FROM public.duel_results r;
+SET LOCAL ROLE authenticated;
+DO $retry$
+DECLARE
+ race constant uuid:='30000000-0000-4000-8000-000000000075';
+ runner record; modern boolean;
+ original public.duel_results; receipt public.duel_results;
+BEGIN
+ FOR runner IN SELECT * FROM (VALUES
+   ('00000000-0000-4000-8000-000000000071','10000000-0000-4000-8000-000000000071',12581),
+   ('00000000-0000-4000-8000-000000000072','10000000-0000-4000-8000-000000000072',12582)
+ ) AS people(actor,login,ms) LOOP
+  PERFORM set_config('test.actor',runner.actor,true);
+  FOREACH modern IN ARRAY ARRAY[false,true] LOOP
+   PERFORM set_config('test.session',runner.login,true);
+   PERFORM set_config('request.headers',CASE WHEN modern THEN '{"x-client-info":"runnit/sprint-60-v1"}'
+                     ELSE '{"x-client-info":"supabase-js-web/legacy"}' END,true);
+   IF runnit_session_private.supports_sprint_60() IS DISTINCT FROM modern
+   OR auth.uid() IS DISTINCT FROM runner.actor::uuid
+   OR NOT EXISTS(SELECT FROM public.duels WHERE id=race AND status='completed' AND target_distance_m=75)
+   THEN RAISE EXCEPTION 'Invalid client or missing archived race after restart'; END IF;
+   SELECT * INTO STRICT original FROM public.duel_results WHERE duel_id=race AND user_id=auth.uid();
+   receipt:=public.submit_duel_result(race,9000,p_steps_count=>32,p_distance_m=>60.25);
+   IF original.time_ms IS DISTINCT FROM runner.ms OR to_jsonb(receipt) IS DISTINCT FROM to_jsonb(original)
+   THEN RAISE EXCEPTION 'Retry lost or replaced the original finish'; END IF;
+
+   -- A well-formed session ID missing from Auth models a revoked login.
+   -- The old receipt must not bypass validation on either client.
+   PERFORM set_config('test.session','10000000-0000-4000-8000-000000000099',true);
+   IF runnit_session_private.has_live_session() IS NOT FALSE
+   THEN RAISE EXCEPTION 'Expected a revoked session'; END IF;
+   BEGIN
+    PERFORM public.submit_duel_result(race,runner.ms);
+    RAISE EXCEPTION 'Revoked session recovered a finish';
+   EXCEPTION WHEN insufficient_privilege THEN
+    IF SQLERRM IS DISTINCT FROM 'Login required' THEN RAISE; END IF;
+   END;
+  END LOOP;
+ END LOOP;
+END
+$retry$;
+RESET ROLE;
+DO $unchanged$
+BEGIN
+ IF (SELECT count(*) FROM public.duel_results)<>2
+ OR (SELECT jsonb_agg(to_jsonb(r) ORDER BY r.id) FROM public.duel_results r)
+     IS DISTINCT FROM (SELECT finishes FROM before_retry)
+ THEN RAISE EXCEPTION 'Archived retry changed stored results'; END IF;
+END
+$unchanged$;
+ROLLBACK TO SAVEPOINT archived_retry;
+RELEASE SAVEPOINT archived_retry;
 SET LOCAL ROLE authenticated;
 SET LOCAL test.actor='00000000-0000-4000-8000-000000000071';
 SET LOCAL test.session='10000000-0000-4000-8000-000000000071';

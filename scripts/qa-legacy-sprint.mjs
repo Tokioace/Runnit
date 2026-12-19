@@ -31,6 +31,7 @@ let upgraded=false,checks=0,boards=0,heldCapability
 const menu=mode=>origin+'/races?distance=60&mode='+mode
 const solo='/ghost-run?mode=solo&distance=60'
 
+let checkingPodium=false
 async function intercept(route){
   const req=route.request(),url=new URL(req.url()),path=url.pathname
   if(url.origin===origin&&req.method()==='GET'&&!path.startsWith('/api/')){
@@ -51,6 +52,14 @@ async function intercept(route){
       }
       if(!upgraded && path==='/rest/v1/rpc/list_beta_runnit_records'){
         const body=req.postDataJSON()
+        if(checkingPodium && [50,100].includes(body.p_distance_m) && body.p_metric==='times' &&
+            Object.keys(body).length===3 && body.p_limit===({'/home':4,'/leaderboard':100})[new URL(req.frame().url()).pathname]){
+          const times=body.p_distance_m===50?[7100,7200,7300,7300]:[14300,14300,14300,14300]
+          return route.fulfill({json:times.map((metric_value,i)=>({
+            rank_position:i+1,user_id:i===3?id:'10000000-0000-4000-8000-00000000000'+(i+2),
+            username:['Aero','Neo','Flash','AeroPilot'][i],metric_value,races_count:100-i,wins_count:1
+          }))})
+        }
         if([50,100].includes(body.p_distance_m) && body.p_limit===100 && body.p_metric==='times' && Object.keys(body).length===3){
           // 951 uses totals across all distances to split equal times. Only
           // sprint times may survive in the UI, down to a single millisecond.
@@ -72,7 +81,7 @@ async function intercept(route){
     if(path===inboxRPC)return unavailableInbox(route,owner,'summary',errors)
     if(req.method()==='GET'){
       if(path==='/auth/v1/user')return route.fulfill({json:owner.user})
-      if(path==='/rest/v1/users')return route.fulfill({json:[{id,leaderboard_opt_in:false}]})
+      if(path==='/rest/v1/users')return route.fulfill({json:[{id,leaderboard_opt_in:checkingPodium}]})
       if(path==='/rest/v1/duels'&&url.searchParams.get('or')?.includes(id))return route.fulfill({json:[]})
       if(['/rest/v1/ghost_run_sessions','/rest/v1/duel_results'].includes(path)&&
         url.searchParams.get('user_id')==='eq.'+id)return route.fulfill({json:[]})
@@ -251,6 +260,44 @@ async function inspectDuelRetry(page,picker,action,hint){
     await documentBefore.dispose()
     upgraded=false
   }
+}
+
+async function inspectSharedPodium(page){
+  checkingPodium=true
+  for(const distance of [50,100]){
+    await page.goto(origin+'/home?distance='+distance+'&mode=solo')
+    const board=page.locator('.sr-standings')
+    const tie=board.locator('.sr-shared-time')
+    await tie.waitFor()
+    assert.equal(await tie.getAttribute('href'),'/leaderboard?tab=records&distance='+distance)
+    assert.equal(await tie.locator('strong').textContent(),distance===50?'7,30 s':'14,30 s')
+    assert.equal(await board.locator('li').count(),distance===50?3:1)
+    assert.equal(await board.locator('.sr-me,.sr-split').count(),0)
+    assert.doesNotMatch(await board.innerText(),/Flash|AeroPilot|75\s*m/i)
+    for(const size of sizes){
+      await page.setViewportSize(size)
+      await capture(page,'home-tie-'+distance,tie)
+      assert.ok(await tie.locator('b').evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Tie label clipped')
+    }
+    assert.equal(await page.evaluate(()=>window.gpsRequests),0)
+    await tie.click()
+    const results=page.locator('.account-rankings')
+    await results.locator('.soc-row').nth(3).waitFor()
+    assert.equal(await results.locator('.soc-line[data-rank="tie"]').count(),distance===50?2:4)
+    const comparison=results.getByRole('region',{name:'Direkter Zeitvergleich'})
+    if(distance===100){
+      assert.equal(await comparison.count(),0)
+      await results.getByRole('button',{name:'Mit Neo vergleichen',exact:true}).click()
+      await comparison.waitFor()
+      assert.match(await comparison.innerText(),/Neo/i)
+    }else{
+      await comparison.waitFor()
+      assert.match(await comparison.innerText(),/Flash/i)
+    }
+    assert.equal(await page.evaluate(()=>window.gpsRequests),0)
+  }
+  checkingPodium=false
+  console.log('Home groups ties across the podium cutoff without selecting a runner by past race totals')
 }
 
 async function inspectRetiredLinks(page){
@@ -872,6 +919,7 @@ try{
   page.setDefaultTimeout(7500)
   try{
     for(const mode of ['ghost','live','solo'])await inspectMenu(page,mode)
+    await inspectSharedPodium(page)
     await inspectRetiredLinks(page)
     await inspectTrainingBoard(page,false)
     await inspectStart(page)

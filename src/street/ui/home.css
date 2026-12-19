@@ -734,3 +734,13 @@
     .sr-home [data-local-board] .sr-local-duel {padding-inline:6px}
   }
 }
+
+/* A tie crossing the last visible place links to the full standings.
+   Keep the names out of this row, including in the short phone layout. */
+.sr-standings li .sr-shared-time b {grid-column:2 / 4}
+.sr-standings li .sr-shared-time .sr-place {color:var(--aero-cyan)}
+@media (min-height:736px) and (max-width:839px) {
+  .sr-standings li:only-child .sr-shared-time .sr-place {
+    background:var(--aero-press); color:var(--aero-navy);
+  }
+}

@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 19.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V499
+Stand 19.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V500
 
 ## Jetzt einsteigen
 
@@ -18,6 +18,7 @@ Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritt
 
 - Vorrang seit 17.12. hat die externe Beta. Die Überarbeitung der Hände ist beendet. Creator und Replay parallel zur Integration weiterentwickeln. Die bisherige interne TestFlight-Diagnose ist keine externe Freigabe.
 - Eine eigene Art Direction prüft den vollständigen Ablauf mit der Referenzmatrix und realen Renderings, schlägt konkrete Verbesserungen vor und setzt die ausgewählten Entwürfe um. Regelmäßig die Übersicht aktualisieren und kleine Bildschirme, Fehlerzustände und Zwischenansichten einschließen.
+- V500 [Zeitgleich am Podiumsrand und sicherer Streckenstart](docs/street-qa.md#v500). Auf dem 951-Vertrag bei Zeitgleichheit über Platz drei hinaus nur die gemeinsame Zeit auf Home zeigen. Die vierte Zeile dient allein der Prüfung. Bei mehreren gleich schnellen Rivalen keine automatische Auswahl nach früheren Duellzahlen. Beim Streckenstart die Prüfung vor Ort und das freiwillige Merken der Zeit getrennt kennzeichnen.
 - V499 [Streckentraining nach einem alten Duell](docs/street-qa.md#v499). Ein alter Vermerk darf nur nach bestätigter leerer Duellliste und leerer Einzelabfrage dem Streckentraining weichen. Vermerk dabei erhalten. Bei offener Zielzeit, geändertem Vermerk oder unklarer Antwort vor GPS stoppen. Groß- und Kleinschreibung gültiger Duell-IDs nur beim Vergleich vereinheitlichen.
 - V498 [Direkt zur eigenen Strecke](docs/street-qa.md#v498). Den leeren Streckeneditor nach Anmeldung im selben Fenster wieder öffnen. Keine privaten Ziele über die Anmeldung weiterreichen. Die manuelle Planung akzeptiert deutsche Dezimalkommas mit eindeutigem Trennzeichen und prüft weiterhin die Kartengrenzen.
 - V497 [Sprintauswahl bei alten Links](docs/street-qa.md#v497). Alte Sprintlinks und doppelte Parameter dürfen die letzte gültige Wahl auf Home oder im Tutorial weder ersetzen noch in ein Duell anderer Länge umdeuten. Nur 50, 60 und 100 m als Sprintziele. Eigenständig geplante Street Routes bleiben frei. Die Rechte für Duelle und private Trainings vor der Umstellung und unter Sperre prüfen.

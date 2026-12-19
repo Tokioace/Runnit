@@ -4,6 +4,20 @@
   padding-bottom:var(--aero-bottom);
 }
 .account-training .rt-stop {min-height:48px}
+.rt-run.account-training .rt-verify.rt-choice {
+  min-height:44px;gap:7px;padding-block:2px;line-height:1.17;
+}
+.account-training .rt-choice span {min-width:0;text-wrap:balance;overflow-wrap:anywhere}
+.account-training .rt-choice small {
+  flex:none;margin-left:auto;padding:3px 6px;border-radius:8px;letter-spacing:normal;
+  background:#001a36;color:#c2deed;font:italic 800 .78rem/1.2 var(--aero-font);
+}
+.account-training .rt-choice:has(:required:not(:checked)) {
+  border-color:var(--aero-cyan);
+  background:linear-gradient(110deg,#084f72,#042441);
+}
+.account-training .rt-choice:has(:required:not(:checked)) small {color:var(--aero-cyan)}
+.account-training .rt-choice:has(:checked) small {color:var(--aero-lime)}
 .account-training[data-phase=finished]>.rt-venue {min-height:60px}
 .account-training .rt-finish-summary {text-align:center;gap:12px}
 .rt-finish-course {

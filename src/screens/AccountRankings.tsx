@@ -141,7 +141,11 @@ export function RankedResults({board,distance,chosen,compare,signedIn=!!board.mi
   const {mine,scores} = board;
   const rival = chosen===null ? undefined : rankedOpponent(board,chosen);
   const clock = boardClock(scores);
-  const ties = tiedTimes(legacySprint60(60) ? scores.map(s=>s.ms) : []);
+  const legacy = legacySprint60(60);
+  const ties = tiedTimes(legacy ? scores.map(s=>s.ms) : []);
+  // The RPC is capped at 100. A runner just outside the response could
+  // share the final time, so neither a unique place nor a tie is certain.
+  const cutoff = legacy && scores.length===100 && !ties.has(scores[99].ms) ? scores[99] : undefined;
   const delta = mine && rival ? mine.ms-rival.ms : 0;
   const gap = Math.abs(delta);
   const map = duelMapEntry(distance,signedIn);
@@ -165,15 +169,16 @@ export function RankedResults({board,distance,chosen,compare,signedIn=!!board.mi
     <section className="aero-glass soc-league">
       <header>
         <h2><Globe2 size={20} aria-hidden/> Global · {distance} m</h2>
-        {mine && <span className="soc-standing">{ties.has(mine.ms) ? 'Du · Zeitgleich' : <>Dein Rang <strong>#{mine.rank}</strong></>}</span>}
+        {mine && <span className="soc-standing">{ties.has(mine.ms) ? 'Du · Zeitgleich' : mine===cutoff ? 'Du · Top 100' : <>Dein Rang <strong>#{mine.rank}</strong></>}</span>}
       </header>
       {!scores.length && <div className="soc-unclaimed">
         <div className="soc-open-cup"><strong>Dein 1v1</strong><p>Noch keine öffentliche Zeit über {distance} m.</p></div>
         <Link to={map} className="aero-cta"><Flag size={19} aria-hidden/>{distance} m · {signedIn?'Duell finden':'Zum 1v1 anmelden'}</Link>
       </div>}
       {scores.map(s=><div key={s.id} className={'soc-row'+(s===mine?' soc-earned':'')}>
-        <div className="soc-line" data-rank={ties.has(s.ms)?'tie':s.rank}>
-          <BoardRank rank={s.rank} tied={ties.has(s.ms)}/>
+        <div className="soc-line" data-rank={s===cutoff?'cutoff':ties.has(s.ms)?'tie':s.rank}>
+          {s===cutoff ? <span className="soc-rank" role="img" aria-label="Top 100">–</span> :
+            <BoardRank rank={s.rank} tied={ties.has(s.ms)}/>}
           {s===mine ? <Runner userId={mine.id} head className="soc-badge"/> :
             <RaceCrest name={s.name} className="soc-badge"/>}
           <div className="soc-grow"><b><bdi>{s.name}</bdi></b>

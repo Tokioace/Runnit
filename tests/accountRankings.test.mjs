@@ -104,7 +104,7 @@ test('951 presents exact ties as equal, without a mixed-history crown or a fabri
   globalThis.__RUNNIT_LEGACY_951__=true
   t.after(()=>{delete globalThis.__RUNNIT_LEGACY_951__})
   const rows=scores.map((s,i)=>({...s,ms:i===2?8102:8101}))
-  const show=(mine,distance)=>render(h(RankedResults,{board:{scores:rows,mine},distance,compare:()=>{}}))
+  const show=(mine,distance,chosen)=>render(h(RankedResults,{board:{scores:rows,mine},distance,chosen,compare:()=>{}}))
   for(const distance of [50,100]){
     for(const mine of [rows[0],rows[1],undefined]){
       const html=show(mine,distance)
@@ -115,10 +115,28 @@ test('951 presents exact ties as equal, without a mixed-history crown or a fabri
       if(mine)assert.match(html,/Gleichstand.*Du · Zeitgleich/)
     }
     const slower=show(rows[2],distance)
-    assert.match(slower,/1 ms zurück.*Dein Rang <strong>#3<\/strong>/)
+    assert.doesNotMatch(slower,/Direkter Zeitvergleich|nicht mehr verfügbar/)
+    assert.match(slower,/Dein Rang <strong>#3<\/strong>/)
+    for(const candidate of rows.slice(0,2)){
+      assert.match(show(rows[2],distance,candidate.id),/1 ms zurück.*Dein Rang <strong>#3<\/strong>/)
+    }
   }
   globalThis.__RUNNIT_LEGACY_951__=false
   const upgraded=show(rows[0],50)
   assert.match(upgraded,/Dein Rang <strong>#1<\/strong>.*lucide-crown/)
   assert.doesNotMatch(upgraded,/Zeitgleich|data-rank="tie"/)
+})
+
+test('951 at the maximum response limit claims neither an unseen tie nor an outright last rank',t=>{
+  globalThis.__RUNNIT_LEGACY_951__=true
+  t.after(()=>{delete globalThis.__RUNNIT_LEGACY_951__})
+  const rows=Array.from({length:100},(_,i)=>({id:'u'+i,rank:i+1,name:'Runner '+i,ms:7000+i*10}))
+  const show=()=>render(h(RankedResults,{board:{scores:rows,mine:rows[99]},distance:50,compare:()=>{}}))
+  const capped=show()
+  assert.match(capped,/Du · Top 100.*data-rank="99".*data-rank="cutoff".*7,99 s/)
+  assert.doesNotMatch(capped,/#100|data-rank="100"|Zeitgleich/)
+  rows[99].ms=rows[98].ms
+  assert.match(show(),/Du · Zeitgleich.*data-rank="tie".*data-rank="tie"/)
+  globalThis.__RUNNIT_LEGACY_951__=false
+  assert.match(show(),/Dein Rang <strong>#100.*data-rank="100"/)
 })

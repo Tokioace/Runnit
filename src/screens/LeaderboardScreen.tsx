@@ -49,9 +49,12 @@ function valueText(value:number,metric:Exclude<Metric,'times'>):string {
 function countLabel(count:number,singular:string,plural:string):string {
  return String(count)+' '+(count===1?singular:plural);
 }
-function Board({title,rows,metric,userId,showTotals=true,portraitOwner,loading,error,refresh,scopeLabel='GLOBAL'}:{showTotals?:boolean;scopeLabel?:string;title:string;rows:readonly BoardRow[];metric:Metric;userId?:string|null;portraitOwner?:string|null;loading:boolean;error:string|null;refresh:()=>void}) {
+function Board({title,rows,metric,userId,showTotals=true,regional=false,portraitOwner,loading,error,refresh,scopeLabel='GLOBAL'}:{showTotals?:boolean;regional?:boolean;scopeLabel?:string;title:string;rows:readonly BoardRow[];metric:Metric;userId?:string|null;portraitOwner?:string|null;loading:boolean;error:string|null;refresh:()=>void}) {
  const own=userId?rows.find(r=>r.user_id===userId):undefined;
- // Use the full rank-ordered snapshot, including the own row outside the top ten.
+ // The extra regional row can disprove an outright tenth place. Beyond
+ // the visible list a 951 personal time can lack either neighbour, so only
+ // report a confirmed tie or the time itself there.
+ const ownTimeOnly=!showTotals&&(regional||own?.rank_position===100);
  const ties=tiedTimes(!showTotals&&metric==='times'?rows.map(row=>row.value):[]);
  const format=metric==='times'?boardClock(rows.map(row=>({ms:row.value}))):(value:number)=>valueText(value,metric);
  return <section className="aero-glass soc-league record-board" aria-label={'Top 10 · '+title} aria-busy={loading}>
@@ -72,7 +75,7 @@ function Board({title,rows,metric,userId,showTotals=true,portraitOwner,loading,e
       <strong>{format(row.value)}</strong>
      </div>
     </li>)}</ol>}
-  {!loading&&!error&&own&&own.rank_position>10&&<p>{ties.has(own.value)?'Du · Zeitgleich':<>Dein Rang <b>#{own.rank_position}</b></>} · {format(own.value)}</p>}
+  {!loading&&!error&&own&&own.rank_position>10&&<p>{ties.has(own.value)?'Du · Zeitgleich':ownTimeOnly?'Deine Bestzeit':<>Dein Rang <b>#{own.rank_position}</b></>} · {format(own.value)}</p>}
  </section>;
 }
 
@@ -254,18 +257,23 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
      if(active)setBoard({key:boardKey,rows:normalized.sort((a,b)=>a.rank_position-b.rank_position),error:null});
      return;
     }
+    // 951 breaks ties using mixed historic totals. Read one more result
+    // to compare the cutoff without granting the eleventh runner a place.
+    const lookAhead=regional&&legacyTotals&&metric==='times';
+    const recordLimit=regional?(lookAhead?11:10):100;
     // The distance parameter is required even for cross-distance metrics.
     const response=await withRequestDeadline(signal=>(tab==='ladder'
      ?supabase.rpc('list_beta_duel_leaderboard',{p_target_distance_m:null,p_limit:100})
-     :regional?supabase.rpc('list_beta_runnit_regional_records',{p_metric:metric,p_distance_m:metric==='times'?distance:50,p_limit:10,...regionArgs}):supabase.rpc('list_beta_runnit_records',{p_metric:metric,p_distance_m:metric==='times'?distance:50,p_limit:100})).abortSignal(signal),15000,controller.signal);
+     :regional?supabase.rpc('list_beta_runnit_regional_records',{p_metric:metric,p_distance_m:metric==='times'?distance:50,p_limit:recordLimit,...regionArgs}):supabase.rpc('list_beta_runnit_records',{p_metric:metric,p_distance_m:metric==='times'?distance:50,p_limit:100})).abortSignal(signal),15000,controller.signal);
     if(!active)return;
     // Only a confirmed list can establish an empty public ranking.
     if(response.error||!Array.isArray(response.data))throw response.error||new Error('Invalid leaderboard response');
-    assertLeaderboardRows(response.data as (PublicRow|RecordRow)[],regional?10:100,regional?userId:undefined);
+    assertLeaderboardRows(response.data as (PublicRow|RecordRow)[],recordLimit,regional?userId:undefined);
     const normalized:BoardRow[]=tab==='ladder'
       ?(response.data as PublicRow[]).map(r=>({rank_position:r.rank_position,user_id:r.user_id,username:r.username,value:r.wins_count,races_count:r.races_count,wins_count:r.wins_count}))
       :(response.data as RecordRow[]).filter(r=>{
         const value=r.metric_value;
+        if(lookAhead&&!Number.isSafeInteger(value))throw new Error('Invalid regional time');
         if(value===null)return false;
         if(typeof value!=='number'||!Number.isFinite(value)||value<0||
           ((metric==='times'||metric==='speed'||metric==='acceleration')&&value===0)||
@@ -274,7 +282,9 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
           (metric==='streak'&&(!Number.isSafeInteger(value)||value>r.wins_count)))throw new Error('Invalid record value');
         return true;
       }).map(r=>({rank_position:r.rank_position,user_id:r.user_id,username:r.username,value:r.metric_value!,races_count:r.races_count,wins_count:r.wins_count}));
-    if(active)setBoard({key:boardKey,rows:normalized.sort((a,b)=>a.rank_position-b.rank_position),error:null});
+    normalized.sort((a,b)=>a.rank_position-b.rank_position);
+    if(lookAhead&&normalized.some((row,i)=>i>0&&row.value<normalized[i-1].value))throw new Error('Invalid regional order');
+    if(active)setBoard({key:boardKey,rows:normalized,error:null});
    }catch{if(active)setBoard({key:boardKey,rows:[],error:'Wertung konnte nicht geladen werden.'});}
   }
   void load();return()=>{active=false;controller.abort();};
@@ -388,7 +398,7 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
        <p role="status">Die 60-m-Rangliste wartet auf die Bestätigung des Servers.</p>
        <Link className="aero-button" to="/leaderboard?distance=60">60 m · Serverstatus</Link>
        <Link className="aero-cta" to="/races?distance=60&mode=solo">Zum 60-m-Training</Link>
-     </div> : <Board showTotals={!legacyTotals} title={metricLabel(metric)+(metric==='times'?' · '+distance+' m':'')}
+     </div> : <Board showTotals={!legacyTotals} regional={regional} title={metricLabel(metric)+(metric==='times'?' · '+distance+' m':'')}
       rows={rows} metric={metric} userId={userId} portraitOwner={portraitOwner} loading={loading} error={error} refresh={refresh} scopeLabel={scopeLabel}/>}
     </>}
     {personalOnly ? null : tab==='rivals'

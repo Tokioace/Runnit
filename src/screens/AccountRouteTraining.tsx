@@ -1,5 +1,5 @@
 import { locationPermission } from '../lib/locationPermission';
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Flag, Ghost, Play, RotateCcw, Satellite } from 'lucide-react';
 import { acquireRouteTrainingSlot, hasRouteDuel, RouteTrainingUnavailable, type RouteTrainingSlot } from '../db/routeTrainingSlot';
@@ -44,6 +44,8 @@ const serverUnavailable = 'GPS-Training ist auf diesem Server noch nicht verfüg
 const duelError = 'Prüfe zuerst dein Duell und den letzten Zieleinlauf auf der Karte.';
 
 export default function AccountRouteTraining({course, userId, sessionSignal, beginAccountMutation, verifyAccess}: Props) {
+  const storageLabel = useId();
+  const optional = useId();
   const [remember, setRemember] = useState(false);
   const [recorded, setRecorded] = useState(false);
   const [challenge, setChallenge] = useState(false);
@@ -346,15 +348,20 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
           <input type="checkbox" checked={challenge} onChange={e=>setChallenge(e.target.checked)} aria-label="Gegen meinen Ghost laufen"/>
           <Ghost size={17} aria-hidden/> Gegen meinen Ghost laufen · {formatRaceClock(best.ms)}
         </label>}
-        <label className="rt-verify">
-          <input type="checkbox" checked={remember} onChange={e=>setRemember(e.target.checked)}/>
-          Training für diese Sitzung merken
+        <label className="rt-verify rt-choice">
+          <input type="checkbox" checked={remember} onChange={e=>setRemember(e.target.checked)}
+            aria-labelledby={storageLabel} aria-describedby={optional}/>
+          <span id={storageLabel}>Training für diese Sitzung merken</span>
+          <small id={optional}>Optional</small>
         </label>
         {remember && <p>Bis zum Neuladen oder Abmelden bleiben fünf Zeiten und dein bester Ghost im Speicher. Im Ziel erhältst du einmal 50 XP für diese Sitzung. Keine GPS-Positionen.</p>}
-        <label className="rt-verify"><input type="checkbox" checked={confirmed} onChange={event=>{
+        <label className="rt-verify rt-choice"><input type="checkbox" required checked={confirmed} onChange={event=>{
           agree(event.target.checked);
           if (event.target.checked && readPref(userId,'audio')==='on') void unlockRaceAudio();
-        }}/> Strecke und Auslauf vor Ort geprüft</label>
+        }}/>
+          <span>Strecke und Auslauf vor Ort geprüft</span>
+          <small aria-hidden="true">Pflicht</small>
+        </label>
         <button type="button" className="aero-cta" disabled={!confirmed} onClick={start}><Flag size={19}/>GPS aktivieren &amp; starten</button>
       </>}
       {busy && <button type="button" className="aero-button rt-stop" onClick={()=>reset('Training abgebrochen.')}>Abbrechen</button>}

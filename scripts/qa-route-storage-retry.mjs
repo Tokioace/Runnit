@@ -155,10 +155,28 @@ export async function inspectRouteStorageRetry(browser,root,output,{session,orig
       await page.getByRole('link',{name:'Jetzt anmelden'}).click()
       await page.waitForURL(origin+'/login'+next)
       assert.deepEqual([probes,searches,writes],[0,0,0])
-      await page.locator('#account-email').fill(email)
-      await page.locator('#account-password').fill(password)
-      await button('Anmelden').click()
-      await page.waitForURL(origin+'/routes?create=1')
+      // Target only the remounted sign-in form. Separate validation,
+      // password exchange and client routing without logging any field.
+      const login=page.getByRole('region',{name:'Bei RUNNIT anmelden',exact:true})
+      const submit=login.getByRole('button',{name:'Anmelden',exact:true})
+      await submit.waitFor()
+      await page.evaluate(()=>document.fonts.ready)
+      const pass=login.locator('#account-password')
+      await login.locator('#account-email').fill(email)
+      await pass.fill(password)
+      assert.ok(await submit.evaluate(el=>!el.disabled && el.form?.checkValidity()),'Sign-in form not ready')
+      const [reply]=await Promise.all([
+        page.waitForResponse(r=>{
+          const url=new URL(r.url())
+          return url.origin===backend&&url.pathname==='/auth/v1/token'&&
+            url.searchParams.get('grant_type')==='password'&&r.request().method()==='POST'
+        }),
+        submit.click()
+      ])
+      assert.equal(reply.status(),200)
+      assert.equal(logins,1)
+      await page.waitForURL(origin+'/routes?create=1',{waitUntil:'commit'})
+      assert.deepEqual(errors,[])
     }
     await page.getByText('Lokale Skizze',{exact:true}).waitFor()
     const manual=page.getByText('Wegpunkt per Koordinaten')

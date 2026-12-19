@@ -224,7 +224,7 @@ try {
     const start=button('GPS aktivieren & starten')
     const remember=panel.getByRole('checkbox',{name:'Training für diese Sitzung merken',exact:true})
     const ghost=panel.getByRole('checkbox',{name:'Gegen meinen Ghost laufen',exact:true})
-    const safety=page.getByLabel('Strecke und Auslauf vor Ort geprüft')
+    const safety=panel.getByRole('checkbox',{name:'Strecke und Auslauf vor Ort geprüft',exact:true})
     const replay=button('Replay ansehen')
     const timeline=page.locator('section.st-timeline')
     const erase=button('Verlauf löschen')
@@ -243,8 +243,8 @@ try {
       await page.screenshot({path:resolve(output,name+'-'+width+'.png'),animations:'disabled'})
       assert.deepEqual(errors,[])
     }
-    async function briefing(name) {
-      for(const [width,height] of [[320,568],[375,667],[440,956],[390,844]]) {
+    async function briefing(name,sizes=[[320,568],[375,667],[440,956],[390,844]]) {
+      for(const [width,height] of sizes) {
         await page.setViewportSize({width,height})
         await page.evaluate(()=>window.scrollTo(0,0))
         await capture(name)
@@ -253,6 +253,15 @@ try {
         assert.ok(gap<=62 && gap>=0,name+' start margin '+gap+' at '+width)
         const path=await panel.locator('.rt-briefing').boundingBox()
         assert.ok(path.height>=34,name+' course too small at '+width)
+        for(const [control,text] of [[remember,'Optional'],[safety,'Pflicht']]){
+          assert.ok(await control.evaluate((el,marker)=>{
+            const row=el.closest('label'),tag=row.querySelector('small')
+            const box=row.getBoundingClientRect(),label=tag.getBoundingClientRect()
+            return box.height>=44&&box.top>=0&&box.bottom<=innerHeight&&row.scrollWidth<=row.clientWidth+1&&
+              label.width>0&&label.left>=box.left&&label.right<=box.right&&tag.innerText===marker&&
+              tag.contains(document.elementFromPoint(label.left+label.width/2,label.top+label.height/2))
+          },text),name+' '+text+' label clipped at '+width)
+        }
       }
     }
     async function result(name,time) {
@@ -477,9 +486,18 @@ try {
       const box=await start.boundingBox()
       assert.ok(box.y+box.height<=page.viewportSize().height,'Start action clipped after opt-in')
     }
-    if (scenario==='finish') await briefing('ready')
+    if(scenario==='finish'){
+      assert.ok(await remember.evaluate(el=>!el.required&&
+        document.getElementById(el.getAttribute('aria-describedby'))?.textContent==='Optional'))
+      assert.ok(await safety.evaluate(el=>el.required&&!el.checked))
+      const borders=await panel.locator('.rt-choice').evaluateAll(rows=>rows.map(row=>getComputedStyle(row).borderTopColor))
+      assert.notEqual(borders[0],borders[1],'Safety must be visually distinct from storage')
+      await briefing('ready')
+    }
     await safety.check()
     assert.equal(await remember.isChecked(),history)
+    assert.ok(await start.isEnabled(),'Safety confirmation must suffice without opting into storage')
+    if(scenario==='finish')await briefing('safety-only',[[320,568],[390,844]])
     assert.deepEqual(await calls(),{watch:0,clear:[],single:0})
     assert.equal(checks.length,0,'No admission before explicit consent and start')
     if(scenario==='recovery'){

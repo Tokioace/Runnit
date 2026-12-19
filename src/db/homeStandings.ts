@@ -1,3 +1,4 @@
+import { legacySprint60 } from '../lib/legacySprint60.ts';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { assertLeaderboardRows } from '../lib/leaderboardSnapshot.ts';
 import { pendingConsentWrite } from '../lib/rankingPrivacy.ts';
@@ -8,7 +9,7 @@ import { isSprintDistance, type SprintDistance } from '../lib/sprintDistance.ts'
 // identity. Only the authenticated presentation may highlight a matching row.
 type PublicClient = Pick<SupabaseClient,'rpc'>;
 type Score = {id:string;name:string;ms:number;rank:number};
-export type PublicStandings = {scores:Score[];mine?:Score};
+export type PublicStandings = {scores:Score[];mine?:Score;sharedTimeMs?:number};
 
 export function createHomeStandingsLoader(supabase: PublicClient) {
   return createStandingsLoader(supabase,3);
@@ -26,18 +27,26 @@ function createStandingsLoader(supabase: PublicClient, limit:3|100) {
       await pending;
       if (session?.aborted) throw Error('Sitzung beendet.');
     }
+    // 951 uses historical race totals to break equal times. Read one
+    // neighbour so a tie at the edge of the podium cannot award bronze.
+    const requested = limit===3 && legacySprint60(60) ? 4 : limit;
     const {data,error} = await withRequestDeadline(request =>
-      supabase.rpc('list_beta_runnit_records', {p_metric:'times',p_distance_m:distance,p_limit:limit})
+      supabase.rpc('list_beta_runnit_records', {p_metric:'times',p_distance_m:distance,p_limit:requested})
         .abortSignal(request), 15000, signal);
     if (error || !Array.isArray(data)) throw Error('Rangliste nicht verfügbar.');
-    assertLeaderboardRows(data,limit);
-    const scores = data.map(row=>{
+    assertLeaderboardRows(data,requested);
+    const ranked = data.map(row=>{
       if (!Number.isSafeInteger(row.metric_value) || row.metric_value <= 0) throw Error('Ungültige Sprintzeit.');
       return {name:row.username,ms:row.metric_value,id:row.user_id,rank:row.rank_position};
     }).sort((a,b)=>a.rank-b.rank);
     // Never repair a contradictory ranking by assigning our own places.
-    if (scores.some((row,i)=>i>0 && row.ms<scores[i-1].ms)) throw Error('Ungültige Reihenfolge.');
-    return {scores, mine:userId ? scores.find(row=>row.id === userId) : undefined};
+    if (ranked.some((row,i)=>i>0 && row.ms<ranked[i-1].ms)) throw Error('Ungültige Reihenfolge.');
+    // If the group straddles the cut, show its time once. Which runner
+    // happened to be third must not select a profile or a rival.
+    const boundary = ranked[limit]?.ms;
+    const shared = boundary !== undefined && ranked[limit-1].ms === boundary;
+    const scores = shared ? ranked.filter(row=>row.ms<boundary) : ranked.slice(0,limit);
+    return {scores, ...(shared ? {sharedTimeMs:boundary} : {}), mine:userId ? scores.find(row=>row.id === userId) : undefined};
   };
 }
 
@@ -50,5 +59,9 @@ export function rankedOpponent({scores,mine}:PublicStandings, chosen?:string) {
   for (const row of scores) {
     if (row!==mine && (!nearest || Math.abs(row.ms-mine.ms)<Math.abs(nearest.ms-mine.ms))) nearest=row;
   }
+  // An explicit comparison is always allowed above. When several other
+  // runners share the nearest time, 951 cannot fairly pick one for us.
+  if (nearest && legacySprint60(60) &&
+      scores.some(row=>row!==mine && row!==nearest && row.ms===nearest?.ms)) return;
   return nearest;
 }
