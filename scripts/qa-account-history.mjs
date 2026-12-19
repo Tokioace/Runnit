@@ -370,6 +370,12 @@ try{
     await page.evaluate(()=>scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'}))
     await frame()
     await page.screenshot({path:resolve(output,'history-withdraw-retry.png'),animations:'disabled'})
+    // Returning to the list must neither forget the failed receipt nor
+    // submit another request without an explicit user action.
+    await closeTo(rows.first())
+    await rows.first().click()
+    await page.getByText(/Widerruf nicht bestätigt/i).waitFor()
+    assert.deepEqual(withdrawal,['verify','revoke'])
     await page.getByRole('button',{name:'Erneut versuchen',exact:true}).click()
     await page.getByText(/Gemeinsames Replay geschlossen/i).waitFor()
     assert.deepEqual(withdrawal,['verify','revoke','verify','revoke'])

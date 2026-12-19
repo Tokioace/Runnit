@@ -585,7 +585,7 @@ body:has(.st-theater[open]) {overflow:hidden}
    Use the card gutter so moving the playhead never shifts a time column. */
 .dark .st-sectors button[aria-current="step"] {position:relative;isolation:isolate}
 .dark .st-sectors button[aria-current="step"]::before {
-  content:"";position:absolute;inset:1px -3px 1px -5px;pointer-events:none;z-index:-1;
+  content:"";position:absolute;inset:1px 0 1px -5px;pointer-events:none;z-index:-1;
   border-inline-start:3px solid #86faff;border-radius:8px;
   background:linear-gradient(105deg,#047ccaad,#09539e9e 52%,#07356680);
   box-shadow:inset 0 1px 0 #bafaff6e,inset 0 -1px 0 #4dc4ff70;

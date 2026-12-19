@@ -1,3 +1,4 @@
+import {isSprintDistance, type SprintDistance} from './sprintDistance.ts';
 import type { DuelReplayAction, DuelReplayResult } from '../db/duelReplay.ts';
 import type { Look } from '../street/motion/settings.ts';
 import type { SprintGhost } from './sprintGhost.ts';
@@ -10,8 +11,23 @@ type Action='status'|'share'|'share_look'|'revoke'|'close';
 // A request may commit even after closing the view or losing the reply.
 // After the views unmount keep only intent for this login, no trace or token.
 type Withdrawal='revoking'|'uncertain'|'closed';
-type Consent={intent?:'shared'|Withdrawal; views:Set<(next:Withdrawal)=>void>};
+type Hint={distance:SprintDistance;at:number};
+type Consent={hint?:Hint;intent?:'shared'|Withdrawal; views:Set<(next:Withdrawal)=>void>};
 const intents=new WeakMap<AbortSignal,Map<string,Consent>>();
+
+// Only a short-lived navigation aid when a history read is missing. Never
+// base consent or server expiry on the device clock. No trace, identity,
+// times of either runner, account token or other profile data are copied.
+export function pendingReplayWithdrawals(session:AbortSignal,now=Date.now()){
+  const actions:Array<Hint & {duelId:string}>=[];
+  if(session.aborted)return actions;
+  for(const [duelId,consent] of intents.get(session)??[]){
+    if(!consent.hint || !consent.intent || consent.intent==='closed')continue;
+    if(now-consent.hint.at>600000){delete consent.hint;continue;}
+    actions.push({duelId,...consent.hint});
+  }
+  return actions;
+}
 
 function replayConsent(session:AbortSignal,duelId:string){
   const races=intents.get(session)??new Map<string,Consent>();
@@ -25,6 +41,7 @@ function replayConsent(session:AbortSignal,duelId:string){
   }
   function broadcast(next:Withdrawal){
     consent.intent=next;
+    if(next==='closed')delete consent.hint;
     for(const notify of consent.views)notify(next);
   }
   async function withdraw(visible:()=>boolean,revoke:(signal:AbortSignal)=>Promise<DuelReplayResult>){
@@ -66,9 +83,13 @@ export function historyWithdrawal(session:AbortSignal,duelId:string,
   }};
 }
 
-export function openDuelReplayView(session:AbortSignal,duelId:string,call:Call,show:(view:ReplayView)=>void) {
+export function openDuelReplayView(session:AbortSignal,duelId:string,call:Call,show:(view:ReplayView)=>void,distance?:number) {
   const {consent,release,withdraw}=replayConsent(session,duelId);
   const intent=()=>consent.intent;
+  function markShared(){
+    consent.intent='shared';
+    if(isSprintDistance(distance))consent.hint??={distance,at:Date.now()};
+  }
   let poll:ReturnType<typeof setTimeout>|undefined;
   let expiry:ReturnType<typeof setTimeout>|undefined;
   let pending:AbortController|undefined;
@@ -127,7 +148,7 @@ export function openDuelReplayView(session:AbortSignal,duelId:string,call:Call,s
     const task=pending=new AbortController();
     const active=()=>pending===task&&!session.aborted&&!task.signal.aborted&&visible();
     if(sharing){
-      consent.intent='shared';
+      markShared();
       present('sharing');
     }else if(phase!=='ready'&&phase!=='waiting')present('checking');
     try{
@@ -143,7 +164,7 @@ export function openDuelReplayView(session:AbortSignal,duelId:string,call:Call,s
       if(intent()==='closed')return present('closed');
       if(intent()==='uncertain')return present('uncertain');
       if(result.state==='unavailable')return present(intent()==='shared'?'error':'unavailable');
-      if(result.state==='waiting'||result.state==='ready')consent.intent='shared';
+      if(result.state==='waiting'||result.state==='ready')markShared();
       // An old server rejects unknown actions with 'closed'. This private
       // capability query must never change consent or retire the old replay.
       if(supportsLook===undefined && (result.state==='ready'||result.state==='waiting'||

@@ -66,7 +66,7 @@ export default function DuelPairReplay({supabase,session,duelId,userId,distance,
       if(next.peer)ownTime??={current:0};
       else if(next.phase!=='error'&&next.phase!=='checking')ownTime=undefined;
       show({...next,scope,ownTime});
-    });
+    },race.distance);
     issue.current=controller.issue;
     return ()=>{
       restoreFocus.current=false;

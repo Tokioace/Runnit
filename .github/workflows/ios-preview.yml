@@ -84,6 +84,11 @@ on:
         required: true
         type: boolean
         default: false
+      reviewed_replay:
+        description: 'Include separately reviewed shared replays on RUNNIT-BETA with reviewed_account'
+        required: true
+        type: boolean
+        default: false
       internal_beta:
         description: 'Internal TestFlight only: use existing RUNNIT-BETA with real/mixed data (not synthetic)'
         required: true
@@ -117,6 +122,7 @@ jobs:
           RUNNIT_TEST_BACKEND: ${{ inputs.test_backend }}
           RUNNIT_NATIVE_INTERNAL_BETA: ${{ inputs.internal_beta }}
           RUNNIT_NATIVE_REVIEWED_ACCOUNT: ${{ inputs.reviewed_account }}
+          RUNNIT_NATIVE_REVIEWED_REPLAY: ${{ inputs.reviewed_replay }}
         run: node scripts/build-native-preview-web.mjs --validate-dispatch
       - name: Require the confirmed 951 application identifier before an upload
         if: github.event_name == 'workflow_dispatch' && inputs.upload_testflight
@@ -162,6 +168,8 @@ jobs:
           RUNNIT_NATIVE_BACKEND_MODE: internal-beta
           RUNNIT_NATIVE_INTERNAL_BETA: ${{ inputs.internal_beta }}
           RUNNIT_NATIVE_REVIEWED_ACCOUNT: ${{ inputs.reviewed_account }}
+          RUNNIT_NATIVE_REVIEWED_REPLAY: ${{ inputs.reviewed_replay }}
+          RUNNIT_NATIVE_REPLAY_REVIEW: ${{ inputs.reviewed_replay && secrets.RUNNIT_NATIVE_REPLAY_REVIEW || '' }}
           RUNNIT_NATIVE_ACCOUNT_REVIEW: ${{ inputs.reviewed_account && secrets.RUNNIT_NATIVE_ACCOUNT_REVIEW || '' }}
           RUNNIT_NATIVE_LEGAL_PAGES_JSON: ${{ inputs.reviewed_account && secrets.RUNNIT_NATIVE_LEGAL_PAGES_JSON || '' }}
           RUNNIT_BUILD_TESTFLIGHT: ${{ inputs.build_testflight }}

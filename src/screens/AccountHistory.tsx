@@ -1,3 +1,5 @@
+declare const __RUNNIT_REVIEWED_REPLAY__:boolean;
+import { pendingReplayWithdrawals } from '../lib/duelReplayView';
 import HistoryWithdrawal from '../components/race/HistoryWithdrawal';
 import {legacySprint60} from '../lib/legacySprint60';
 import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
@@ -82,6 +84,10 @@ function PersonalRuns({userId,session}:Props){
   const key=selection===undefined&&hint?hint.mode+':'+hint.id:selection?.session===session?selection.key:null;
   const ready=!loading&&!error;
   const selected=ready&&key?visible.find(row=>rowKey(row)===key):undefined;
+  // The full history can fail on an unrelated row or omit a recent duel
+  // if the phone clock is behind. Retain the withdrawal for this login.
+  const unlisted=pendingReplayWithdrawals(session).filter(action=>!ready||
+    !runs.some(row=>row.mode==='duel' && row.id===action.duelId));
   const choice=distance?distance+' m':routes?'Routen':'Alle';
   const options=['Alle',...SPRINT_DISTANCES.map(d=>d+' m'),'Routen'];
   const feature=!selected&&!distance&&!routes&&runs.length===1?runs[0]:undefined;
@@ -209,11 +215,18 @@ function PersonalRuns({userId,session}:Props){
     </>}
   </div>
   <footer><Link to="/stats?view=week" className="aero-glass account-stats"><ChartNoAxesCombined size={20}/>Statistik und Wochenziel<ChevronRight size={18}/></Link>
-    {import.meta.env.VITE_IOS_PREVIEW_SMOKE === 'true' &&
-      import.meta.env.VITE_SUPABASE_URL === 'https://runnit-preview.invalid' &&
-      selected?.mode==='duel' && selected.opponentMs!==null &&
-      <HistoryWithdrawal key={rowKey(selected)} userId={userId} session={session} duelId={selected.id}
-        distance={selected.distance} ms={selected.ms} opponentMs={selected.opponentMs} date={stamp(selected)}/>}
+    {/* A failed probe may suspend a new share, never an existing withdrawal. */}
+    {((import.meta.env.VITE_IOS_PREVIEW_SMOKE === 'true' &&
+       import.meta.env.VITE_SUPABASE_URL === 'https://runnit-preview.invalid') ||
+      (typeof __RUNNIT_REVIEWED_REPLAY__ !== 'undefined' && __RUNNIT_REVIEWED_REPLAY__)) &&
+      <>
+        {selected?.mode==='duel' && selected.opponentMs!==null &&
+          <HistoryWithdrawal key={rowKey(selected)} userId={userId} session={session} duelId={selected.id}
+            distance={selected.distance} date={stamp(selected)}/>}
+        {unlisted.map(action=><HistoryWithdrawal key={action.duelId} userId={userId} session={session}
+          duelId={action.duelId} distance={action.distance}
+          date={'Replay um '+new Date(action.at).toLocaleTimeString('de-DE')}/>)}
+      </>}
   </footer>
   </main>;
 }

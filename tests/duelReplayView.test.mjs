@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {getEventListeners} from 'node:events'
-import {historyWithdrawal,openDuelReplayView} from '../src/lib/duelReplayView.ts'
+import {historyWithdrawal,openDuelReplayView,pendingReplayWithdrawals} from '../src/lib/duelReplayView.ts'
 
 const answer=state=>({state,mine:null,peer:null})
 const tick=()=>new Promise(resolve=>setImmediate(resolve))
@@ -740,4 +740,41 @@ test('offline and retired history controls cannot send or transfer a withdrawal 
   second.confirm()
   assert.deepEqual(events,['uncertain'])
   assert.equal(getEventListeners(other.signal,'abort').length,0)
+})
+
+test('a missing history cannot strand a share and its hint contains no trace, time or profile',async t=>{
+  const f=fixture(t)
+  const login=f.login.signal
+  const send=async op=>answer(op==='share'?'waiting':op==='revoke'?'closed':'available')
+  const view=openDuelReplayView(login,'unlisted',send,()=>{},60)
+  view.issue('status')
+  await tick()
+  assert.deepEqual(pendingReplayWithdrawals(login),[])
+  view.issue('share')
+  view.dispose()
+  const [hint]=pendingReplayWithdrawals(login)
+  assert.deepEqual(hint,{duelId:'unlisted',distance:60,at:hint.at})
+  assert.ok(Number.isFinite(hint.at))
+  assert.deepEqual(pendingReplayWithdrawals(new AbortController().signal),[])
+  const action=historyWithdrawal(login,hint.duelId,()=>send('revoke'),()=>{})
+  action.confirm()
+  await tick()
+  action.dispose()
+  assert.deepEqual(pendingReplayWithdrawals(login),[])
+})
+
+test('temporary withdrawal hints expire and are never created for retired sprints',async t=>{
+  const f=fixture(t)
+  const login=f.login.signal
+  for(const distance of [75,100]){
+    const view=openDuelReplayView(login,'d'+distance,async op=>answer(op==='status'?'waiting':'closed'),()=>{},distance)
+    view.issue('status')
+    await tick()
+    view.dispose()
+  }
+  const hints=pendingReplayWithdrawals(login)
+  assert.deepEqual(hints.map(h=>h.distance),[100])
+  assert.deepEqual(pendingReplayWithdrawals(login,hints[0].at+600001),[])
+  f.login.abort()
+  assert.deepEqual(pendingReplayWithdrawals(login),[])
 })

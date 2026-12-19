@@ -141,7 +141,9 @@ test('the bundled client restores the vault and sends its 60 m capability on rea
   assert.ok(access)
   const hostParams={hostUserId:id,location:{lat:0,lng:0},distanceKm:0.06}
   const before=calls.length
-  await assert.rejects(createDuel(sdk,{...hostParams,targetDistanceM:75},access),/Unsupported sprint distance/)
+  for (const targetDistanceM of [75, null, undefined, '60', 0]) {
+    await assert.rejects(createDuel(sdk,{...hostParams,targetDistanceM},access),/Unsupported sprint distance/)
+  }
   assert.equal(calls.length,before)
   assert.equal((await createDuel(sdk,{...hostParams,targetDistanceM:60},access)).data?.target_distance_m,60)
   // Each operation below has an independent response fixture, not a live pair.

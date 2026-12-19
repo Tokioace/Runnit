@@ -49,14 +49,19 @@ function trace(raw:unknown,distance:number,time:number) {
   return run;
 }
 
-export async function duelReplay(client:SupabaseClient, scope:DuelReplayScope, action:DuelReplayAction):Promise<DuelReplayResult> {
-  const {userId,duelId,distance,session,signal,ms,opponentMs}=scope;
+type WithdrawalScope=Pick<DuelReplayScope,'userId'|'duelId'|'distance'|'session'|'signal'>;
+export function duelReplay(client:SupabaseClient,scope:WithdrawalScope,action:'revoke'):Promise<DuelReplayResult>;
+export function duelReplay(client:SupabaseClient,scope:DuelReplayScope,action:DuelReplayAction):Promise<DuelReplayResult>;
+export async function duelReplay(client:SupabaseClient, scope:DuelReplayScope|WithdrawalScope, action:DuelReplayAction):Promise<DuelReplayResult> {
+  const {userId,duelId,distance,session,signal}=scope;
+  const race='ms' in scope?scope:undefined;
+  if(!race && action!=='revoke')throw failed();
   if (!session || !signal || session.aborted || signal.aborted || !uuid.test(userId) || !uuid.test(duelId) ||
       !isSprintDistance(distance) || !['share','take','status','revoke','look_support','share_look','take_look'].includes(action)) throw failed();
   const sharing=action==='share'||action==='share_look';
   const taking=action==='take'||action==='take_look';
-  const mine=sharing||taking?trace(scope.run,distance,ms):null;
-  const upload=action==='share_look'?{...mine,look:encodeLook(scope.look)}:sharing?mine:null;
+  const mine=race && (sharing||taking)?trace(race.run,distance,race.ms):null;
+  const upload=action==='share_look'?{...mine,look:encodeLook(race?.look)}:sharing?mine:null;
   const operation=new AbortController();
   const cancel=()=>operation.abort();
   session.addEventListener('abort',cancel);
@@ -87,9 +92,9 @@ export async function duelReplay(client:SupabaseClient, scope:DuelReplayScope, a
           error.message==='Could not find the function public.duel_replay(p_action, p_duel_id, p_run, p_user_id) in the schema cache')
         return {state:'unavailable',mine:null,peer:null};
       if (status!==200 || error!==null) throw failed();
-      if (taking && mine && fields(data,'mine,peer,remainingMs,state') && data.state==='ready') {
-        const {run:own}=received(data.mine,distance,ms,action==='take_look');
-        const {run:peer,look:rivalLook}=received(data.peer,distance,opponentMs,action==='take_look');
+      if (taking && mine && race && fields(data,'mine,peer,remainingMs,state') && data.state==='ready') {
+        const {run:own}=received(data.mine,distance,race.ms,action==='take_look');
+        const {run:peer,look:rivalLook}=received(data.peer,distance,race.opponentMs,action==='take_look');
         const ttl=data.remainingMs;
         if (!sameSprintGhost(mine,own) || typeof ttl!=='number' || !Number.isSafeInteger(ttl) ||
             ttl<1 || ttl>600000) throw failed();

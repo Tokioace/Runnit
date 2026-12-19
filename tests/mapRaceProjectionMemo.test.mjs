@@ -21,10 +21,10 @@ test('race projections track coordinates, ownership and event changes',()=>{
 test('only the host sees a retired offer to cancel it and valid distances stay joinable',()=>{
  const select=source.split('const shownRuns = useMemo(')[1].split(', [openRuns,')[0];
  const project=new Function('openRuns','authUser','plan','conflict','isSprintDistance','return ('+select+')()');
- const open=[50,60,75,100].map(distanceMeters=>({distanceMeters,hostUserId:'host'}));
- const mismatch={distanceMeters:100,targetDistanceM:75,hostUserId:'host'};
+ const open=[50,60,75,100].map(distanceMeters=>({distanceMeters,targetDistanceM:distanceMeters,hostUserId:'host'}));
+ const invalid=[undefined,null,75,50,'100',0].map(targetDistanceM=>({distanceMeters:100,targetDistanceM,hostUserId:'host'}));
  for(const viewer of [undefined,{id:'guest'}]) {
-   assert.deepEqual(project([...open,mismatch],viewer,null,null,isSprintDistance).map(r=>r.distanceMeters),[50,60,100]);
+   assert.deepEqual(project([...open,...invalid],viewer,null,null,isSprintDistance).map(r=>r.distanceMeters),[50,60,100]);
  }
  assert.deepEqual(project(open,{id:'host'},null,null,isSprintDistance),open);
 });

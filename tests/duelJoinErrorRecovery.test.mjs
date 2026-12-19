@@ -89,6 +89,11 @@ test('timed-out join releases its lock without retiring the marker or starting a
   }})};
   const mutate=()=>markers.push('retired');
   const join=setup(()=>true,{}, {id:'runner'},joining,account,{status:'idle'},active,{current:null},{current:false},known,()=>true,mutate,mutate,mutate,mutate,()=>{},v=>notices.push(v),supabase,joinDuel,v=>transitions.push(v),{current:new Set()},{current:new Set()},classifyDuelJoinError,{current:()=>reads.push('recovery')},removeRaceById,isSprintDistance,()=>false);
+  for(const targetDistanceM of [75,undefined,null,'60',0,target===60?100:60]){
+   await join({...run,targetDistanceM});
+   assert.match(notices.pop(),/nicht gestartet/);
+  }
+  assert.equal(calls.length,0);assert.equal(joining.current,null);
   const first=join(run);await Promise.resolve();assert.equal(joining.current,'race');assert.ok(signal instanceof AbortSignal);
   await join(run);assert.equal(calls.length,1);
   if(retire==='account')account.current=null;

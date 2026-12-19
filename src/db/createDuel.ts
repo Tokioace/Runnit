@@ -9,7 +9,7 @@ type CreateDuelParams = {
   hostUserId: string;
   location: GeoCoordinates;
   distanceKm: number;
-  targetDistanceM?: number;
+  targetDistanceM: number;
   plan?: SprintPlan;
 };
 
@@ -18,7 +18,7 @@ export async function createDuel(
   { hostUserId, location, distanceKm, targetDistanceM, plan }: CreateDuelParams,
   access: DuelWriteAccess,
 ) {
-  const target = targetDistanceM ?? distanceKm * 1000;
+  const target = targetDistanceM;
   if (!isSprintDistance(target)) throw new Error('Unsupported sprint distance');
   // Only the Street adapter supplies a plan. Never retry a failed
   // invitation against the public table, including on an older backend.

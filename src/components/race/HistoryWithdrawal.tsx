@@ -4,8 +4,8 @@ import { supabase } from '../../lib/supabaseClient';
 import { duelReplay } from '../../db/duelReplay';
 import { historyWithdrawal } from '../../lib/duelReplayView';
 
-type Props={userId:string;session:AbortSignal;duelId:string;distance:number;ms:number;opponentMs:number;date:string};
-export default function HistoryWithdrawal({userId,session,duelId,distance,ms,opponentMs,date}:Props){
+type Props={userId:string;session:AbortSignal;duelId:string;distance:number;date:string};
+export default function HistoryWithdrawal({userId,session,duelId,distance,date}:Props){
   const [phase,setPhase]=useState<'idle'|'revoking'|'uncertain'|'closed'>('idle');
   const dialog=useRef<HTMLDialogElement>(null);
   const control=useRef<ReturnType<typeof historyWithdrawal>>();
@@ -14,14 +14,14 @@ export default function HistoryWithdrawal({userId,session,duelId,distance,ms,opp
     setPhase('idle');
     const page=dialog.current;
     const active=historyWithdrawal(session,duelId,signal=>duelReplay(supabase,{
-      userId,session,duelId,distance,ms,opponentMs,signal
+      userId,session,duelId,distance,signal
     },'revoke'),next=>{
       page?.close();
       setPhase(next);
     });
     control.current=active;
     return ()=>{control.current=undefined;active.dispose();page?.close();};
-  },[userId,session,duelId,distance,ms,opponentMs]);
+  },[userId,session,duelId,distance]);
   const closed=phase==='closed';
   return <section className="aero-glass history-withdraw" aria-label="Replay und Datenschutz">
     <strong>{closed?<ShieldCheck size={18} aria-hidden/>:<ShieldOff size={18} aria-hidden/>}

@@ -160,8 +160,10 @@ export async function captureMapStates(page,origin,capture,factory,legacy=false,
         }
       }
       await button('LISTE').click()
+      const offers=page.getByRole('article',{name:/^1v1-Duell,/})
       const stale=page.getByRole('article',{name:'1v1-Duell, 60 Meter'})
       await stale.getByText('1v1 nicht bestätigt',{exact:true}).waitFor()
+      assert.equal(await offers.count(),1)
       assert.equal(await stale.getByRole('button').count(),0)
       const review=page.getByRole('link',{name:'60 m · Server prüfen',exact:true})
       await review.waitFor()
@@ -199,6 +201,7 @@ export async function captureMapStates(page,origin,capture,factory,legacy=false,
       const join=stale.getByRole('button',{name:/Beitreten/i})
       await join.waitFor()
       assert.ok(await join.isEnabled())
+      assert.equal(await offers.count(),1)
       assert.equal(await review.count(),0)
       await capture('active-join')
       assert.deepEqual(mutations,[],'Opening 60 m actions cannot submit a challenge or join one')
@@ -481,7 +484,7 @@ async function main(){
     const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block',
       timezoneId:'UTC',isMobile:true,hasTouch:true,deviceScaleFactor:1,reducedMotion:'reduce'})
     const errors=[],delays={}
-    let nearby=0,lookups=0
+    let nearby=0,lookups=0,hostQueries=0
     await context.routeWebSocket('**/*',socket=>socket.close())
     await context.addInitScript(account=>{
       if(location.pathname==='/leaderboard'||location.pathname==='/login'){
@@ -500,9 +503,17 @@ async function main(){
       if(url.origin===backend && req.headers().authorization==='Bearer '+session.access_token){
         if(req.method()==='GET'){
           if(path==='/auth/v1/user')return route.fulfill({json:session.user})
-          if(path==='/rest/v1/users')return route.fulfill({json:[{id,username:'AeroPilot'}]})
+          if(path==='/rest/v1/users'){
+            const ids=url.searchParams.get('id')
+            if(legacy&&ids?.startsWith('in.(')){
+              assert.equal(ids,'in.(10000000-0000-4000-8000-000000000002)',
+                'Never request nicknames for invalid or retired sprint offers')
+              hostQueries++
+            }
+            return route.fulfill({json:[{id,username:'AeroPilot'}]})
+          }
           if(path==='/rest/v1/duels'){
-            if(url.searchParams.get('select')==='id,location,expires_at')
+            if(url.searchParams.get('select')?.startsWith('id,location,expires_at'))
               assert.equal(url.searchParams.get('target_distance_m'),'in.(50,60,100)')
             if(delays.host&&url.searchParams.get('status')==='eq.open'&&url.searchParams.has('host_user_id'))await delays.host
             return route.fulfill({json:[]})
@@ -520,11 +531,15 @@ async function main(){
           if(path==='/rest/v1/rpc/get_duels_nearby'){
             nearby++
             if(delays.feed)await delays.feed
-            // Even a stale foreign offer must not expose a 60 m join action.
-            if(legacy)return route.fulfill({json:[{id:'30000000-0000-4000-8000-000000000001',
-              host_user_id:'10000000-0000-4000-8000-000000000002',status:'open',target_distance_m:60,
-              location:{type:'Point',coordinates:[center.longitude,center.latitude+.01]},
-              expires_at:new Date(Date.now()+3600000).toISOString()}]})
+            // A search radius is never a sprint target. Include malformed
+            // and retired rows beside the only valid, versioned 60 m offer.
+            if(legacy)return route.fulfill({json:[60,75,null,0,undefined,'50'].map((target_distance_m,i)=>({
+              id:'30000000-0000-4000-8000-00000000000'+(i+1),
+              host_user_id:'10000000-0000-4000-8000-00000000000'+(i+2),
+              status:'open',target_distance_m,max_distance_km:[1,1,.05,.06,.10,1][i],
+              location:{type:'Point',coordinates:[center.longitude,center.latitude+.01+i*.001]},
+              expires_at:new Date(Date.now()+3600000).toISOString()
+            }))})
             return route.fulfill({json:[]})
           }
           if(path==='/rest/v1/rpc/get_top_ghost_runs'){
@@ -659,6 +674,7 @@ async function main(){
       if(!legacy)await checkGuestDuel(page,origin,capture,session)
       assert.equal(capabilities,legacy?5:0)
       assert.equal(lookups,0,'Map entry must not query IP geolocation, reverse geocoding or city rankings')
+      if(legacy)assert.ok(hostQueries>0,'Missing host nickname query')
       assert.ok(nearby>0,'Missing intercepted duel discovery')
     } catch (error) {
       await page.screenshot({path:resolve(output,'map-failure.png')}).catch(()=>{})

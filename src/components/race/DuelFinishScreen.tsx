@@ -1,3 +1,5 @@
+declare const __RUNNIT_REVIEWED_REPLAY__:boolean;
+import {legacySprint60} from '../../lib/legacySprint60';
 import { isSprintDistance } from '../../lib/sprintDistance';
 import { displayRunnerName } from '../../lib/displayRunnerName';
 import { useDuelRematch, type DuelRematch } from '../../hooks/useDuelRematch';
@@ -563,10 +565,11 @@ export default function DuelFinishScreen({
           {podium || regular ? measurementNotice :
             'GPS- und Zeitmessung sind experimentell. Ergebnisse gelten nicht als verifizierte Ranglistenwertung.'}
         </p>)}
-        {/* Exchange stays in the isolated offline exercise until the RPC and its expiry sweep are approved. */}
+        {/* The individual replay remains available independently of sharing. */}
         {ownReplay && (
-          import.meta.env.VITE_IOS_PREVIEW_SMOKE === 'true' &&
-          import.meta.env.VITE_SUPABASE_URL === 'https://runnit-preview.invalid' &&
+          ((import.meta.env.VITE_IOS_PREVIEW_SMOKE === 'true' &&
+            import.meta.env.VITE_SUPABASE_URL === 'https://runnit-preview.invalid') ||
+           (typeof __RUNNIT_REVIEWED_REPLAY__ !== 'undefined' && __RUNNIT_REVIEWED_REPLAY__ && !legacySprint60(60))) &&
           rematchSession && !rematchSession.aborted ?
             <DuelPairReplay key={duelId} supabase={supabase} session={rematchSession} duelId={duelId}
               userId={userId} distance={targetDistanceM} ms={ownReplay.timeMs} rivalMs={pair ? other.time_ms : undefined} run={ownReplay}/> :

@@ -6,7 +6,7 @@ import {cpSync,copyFileSync,mkdtempSync,mkdirSync,writeFileSync,rmSync,symlinkSy
 import {tmpdir} from 'node:os';
 import {join,relative} from 'node:path';
 import {archivedRunnerAsset} from '../scripts/bundle-import-report.mjs';
-import {assertSharedCourseBuild,previewEnvironment,checkTestBackend,verifyPreviewBundle,verifyStreetAssets,validateNativeDispatch} from '../scripts/build-native-preview-web.mjs';
+import {reviewedReplayBuild,assertSharedCourseBuild,previewEnvironment,checkTestBackend,verifyPreviewBundle,verifyStreetAssets,validateNativeDispatch} from '../scripts/build-native-preview-web.mjs';
 const testEnv={RUNNIT_NATIVE_BACKEND_MODE:'test',GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_REF:'refs/heads/develop',RUNNIT_NATIVE_TEST_REF:'abcdefghijklmnopqrst',RUNNIT_NATIVE_TEST_PUBLISHABLE_KEY:'sb_publishable_synthetic_test_key_123456',RUNNIT_NATIVE_TEST_DATA_CONFIRMED:'synthetic-only'};
 test('default build uses offline preview even if other test variables exist',()=>{
  const out=previewEnvironment({...testEnv,RUNNIT_NATIVE_BACKEND_MODE:'offline'});
@@ -445,4 +445,60 @@ test('reviewed content never enters the signing or simulator jobs',()=>{
   assert.ok(flow.lastIndexOf(input)>flow.indexOf('Build explicitly authorized internal mixed-data beta'));
   assert.ok(flow.lastIndexOf(input)<flow.indexOf('Prepare clean native shell'));
  }
+});
+
+test('shared replays require an independent review for this signed project, commit and account text',()=>{
+ const account=reviewEnv();
+ const approval='replay-v1:'+account.RUNNIT_NATIVE_ACCOUNT_REVIEW;
+ const env={...account,RUNNIT_NATIVE_REVIEWED_REPLAY:'true',RUNNIT_NATIVE_REPLAY_REVIEW:approval};
+ assert.doesNotThrow(()=>validateNativeDispatch(env,dispatchSha));
+ const config=previewEnvironment(env);
+ assert.deepEqual(config,previewEnvironment(account));
+ assert.equal(reviewedReplayBuild(account,config),false);
+ assert.equal(reviewedReplayBuild({...account,VITE_DUEL_REPLAY_ENABLED:'true'},config),false);
+ for(const patch of [{RUNNIT_NATIVE_REVIEWED_ACCOUNT:'false'},{RUNNIT_NATIVE_REVIEWED_REPLAY:'yes'},
+   {RUNNIT_NATIVE_REPLAY_REVIEW:undefined},{RUNNIT_NATIVE_REPLAY_REVIEW:account.RUNNIT_NATIVE_ACCOUNT_REVIEW},
+   {RUNNIT_NATIVE_REPLAY_REVIEW:approval.replace(dispatchSha,'b'.repeat(40))},
+   {RUNNIT_NATIVE_REPLAY_REVIEW:approval.replace(account.RUNNIT_NATIVE_TEST_REF,testEnv.RUNNIT_NATIVE_TEST_REF)},
+   {...reviewEnv(documentText+' ')},{RUNNIT_NATIVE_BACKEND_MODE:'test'},{RUNNIT_NATIVE_BACKEND_MODE:'offline'}])
+  assert.throws(()=>previewEnvironment({...env,...patch}));
+ const child={...env,RUNNIT_VERIFIED_REPLAY_COMMIT:dispatchSha};
+ for(const k of ['RUNNIT_NATIVE_REPLAY_REVIEW','RUNNIT_NATIVE_ACCOUNT_REVIEW','RUNNIT_NATIVE_LEGAL_PAGES_JSON'])delete child[k];
+ assert.equal(reviewedReplayBuild(child,config),true);
+ assert.throws(()=>reviewedReplayBuild(env,config));
+ for(const patch of [{RUNNIT_VERIFIED_REPLAY_COMMIT:'b'.repeat(40)},{GITHUB_REF:'refs/heads/main'},
+  {RUNNIT_NATIVE_REVIEWED_ACCOUNT:'false'},{RUNNIT_NATIVE_BACKEND_MODE:'test'},{RUNNIT_EXTERNAL_BETA:'true'}])
+  assert.throws(()=>reviewedReplayBuild({...child,...patch},config));
+ for(const patch of [{VITE_SUPABASE_URL:previewEnvironment(testEnv).VITE_SUPABASE_URL},{VITE_IOS_PREVIEW_SMOKE:'true'},
+  {VITE_LEGAL_PAGES_ENABLED:'false'},{VITE_ACCOUNT_DELETION_REQUESTS_ENABLED:'false'}])
+  assert.throws(()=>reviewedReplayBuild(child,{...config,...patch}));
+});
+
+test('reject stale, partial or unreviewed replay clients in the actual device output',t=>{
+ const config=previewEnvironment(reviewEnv());
+ const {dir}=bundleFixture(t,config);
+ const opts={internalBeta:true,replay:true};
+ const js=join(dir,'assets','controls.js');
+ for(const partial of ['','duel_replay','Replay-Freigabe beenden','duel-pair-consent',
+   'duel_replay Replay-Freigabe beenden','duel_replay duel-pair-consent','duel-pair-consent Replay-Freigabe beenden']){
+  writeFileSync(js,partial);
+  assert.throws(()=>verifyPreviewBundle(dir,config,opts),/history withdrawal/);
+  if(partial)assert.throws(()=>verifyPreviewBundle(dir,config,{internalBeta:true}),/history withdrawal/);
+ }
+ writeFileSync(js,'duel_replay duel-pair-consent Replay-Freigabe beenden');
+ verifyPreviewBundle(dir,config,opts);
+ assert.throws(()=>verifyPreviewBundle(dir,config,{internalBeta:true}),/history withdrawal/);
+ assert.throws(()=>verifyPreviewBundle(dir,config,{externalBeta:true,replay:true}));
+});
+
+test('only the selected internal web preparation receives the replay review',()=>{
+ const flow=readFileSync(new URL('../.github/workflows/ios-preview.yml',import.meta.url),'utf8');
+ const script=readFileSync(new URL('../scripts/build-native-preview-web.mjs',import.meta.url),'utf8');
+ assert.match(flow,/reviewed_replay:\s*\n\s*description:[^\n]*\n\s*required: true\s*\n\s*type: boolean\s*\n\s*default: false/);
+ const key='inputs.reviewed_replay && secrets.RUNNIT_NATIVE_REPLAY_REVIEW';
+ assert.equal(flow.split('secrets.RUNNIT_NATIVE_REPLAY_REVIEW').length,2);
+ assert.equal(flow.split('RUNNIT_NATIVE_REVIEWED_REPLAY:').length,3);
+ assert.ok(flow.indexOf(key)>flow.indexOf('Build explicitly authorized internal mixed-data beta'));
+ assert.ok(flow.indexOf(key)<flow.indexOf('Prepare clean native shell'));
+ assert.ok(script.includes('delete env.RUNNIT_NATIVE_REPLAY_REVIEW;'));
 });

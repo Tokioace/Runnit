@@ -68,6 +68,7 @@ try{
       assert.equal(await player.locator('.st-pair-times [aria-current="step"]').count(),1)
       assert.equal(await sections.nth(i).getAttribute('aria-current'),'step')
       assert.equal(await sections.nth(i).evaluate(el=>getComputedStyle(el,'::before').borderInlineStartWidth),'3px')
+      assert.ok(await sections.nth(i).evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Active sector overflows')
     }
     assert.equal(await player.locator('input[aria-label="Zeit im Replay"]').getAttribute('max'),String(ms))
     assert.equal(await player.locator('canvas[data-live=true]').count(),2)

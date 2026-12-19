@@ -1,3 +1,4 @@
+import {isSprintDistance} from '../src/lib/sprintDistance.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -16,8 +17,8 @@ test('optional map ghost read retires prior city and account, and handles transp
  const calls=[],writes=[];let loading=false;
  const client={rpc(name,args){assert.equal(name,'get_top_ghost_runs');return {abortSignal(signal){let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no;});calls.push({args,signal,resolve,reject});return promise;}};}};
  const getTopGhostRuns=new Function('withRequestDeadline',code+'\nreturn getTopGhostRuns;')((fn,ms,parent)=>{assert.equal(ms,15000);return withRequestDeadline(fn,20,parent);});
- const run=new Function('useEffect','authUser','ghostOpen','cityName','setPlayers','setLoadingGhosts','getTopGhostRuns','supabase','center','colorForUsernameToHex',body);
- const launch=(id,city,open=true)=>{let cleanup;run(fn=>{cleanup=fn();},id?{id}:null,open,city,v=>writes.push(v),v=>{loading=v;},getTopGhostRuns,client,{lat:48,lng:9},()=> '#fff');return cleanup;};
+ const run=new Function('isSprintDistance','useEffect','authUser','ghostOpen','cityName','setPlayers','setLoadingGhosts','getTopGhostRuns','supabase','center','colorForUsernameToHex',body);
+ const launch=(id,city,open=true)=>{let cleanup;run(isSprintDistance,fn=>{cleanup=fn();},id?{id}:null,open,city,v=>writes.push(v),v=>{loading=v;},getTopGhostRuns,client,{lat:48,lng:9},()=> '#fff');return cleanup;};
  const flush=()=>new Promise(resolve=>setImmediate(resolve));
  assert.match(body,/\[authUser\?\.id, ghostOpen, cityName\]/);
  launch('one','A',false);
@@ -27,7 +28,8 @@ test('optional map ghost read retires prior city and account, and handles transp
  let cleanup=launch('one','A');assert.equal(loading,true);assert.deepEqual(writes.at(-1),[]);
  const old=calls[0];cleanup();assert.equal(old.signal.aborted,true);
  cleanup=launch('two','B');assert.equal(calls.length,2);assert.deepEqual(calls[1].args,{city_name:'B',limit_count:100});
- calls[1].resolve({data:[{id:'current',username:'runner',time_ms:1000}],error:null});await flush();
+ calls[1].resolve({data:[{id:'unknown'},{id:'old',target_distance_m:75},{id:'current',target_distance_m:60,username:'runner',time_ms:1000}],error:null});await flush();
+ assert.deepEqual(writes.at(-1).map(r=>[r.rank,r.distanceMeters]),[[1,60]]);
  assert.equal(writes.at(-1)[0].id,'current');assert.equal(writes.at(-1)[0].source,'server-unverified');assert.equal(loading,false);
  old.resolve({data:[{id:'stale'}],error:null});await flush();assert.equal(writes.at(-1)[0].id,'current');
  cleanup();cleanup=launch('two','C');calls[2].reject(Error('offline'));await flush();assert.deepEqual(writes.at(-1),[]);assert.equal(loading,false);

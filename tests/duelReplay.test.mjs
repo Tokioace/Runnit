@@ -242,3 +242,19 @@ test('a corrupted Look rejects the entire pair and cannot smuggle metadata throu
   f.reply.peer.picture='data:'
   await assert.rejects(f.call('take_look'))
 })
+
+test('history can only revoke with identity and active distance, never load or submit a trace',async()=>{
+  const f=fixture()
+  const {session,signal}=f.scope
+  const scope={userId,duelId,session,signal,distance:60}
+  f.reply=result('closed')
+  for(const action of ['status','take','share','take_look','share_look','look_support'])
+    await assert.rejects(duelReplay(f.client,scope,action))
+  for(const bad of [{distance:75},{distance:'60'},{userId:uuid(4)},{duelId:''}])
+    await assert.rejects(duelReplay(f.client,{...scope,...bad},'revoke'))
+  assert.deepEqual(f.calls,[])
+  assert.deepEqual(await duelReplay(f.client,scope,'revoke'),result('closed'))
+  f.login.abort()
+  await assert.rejects(duelReplay(f.client,scope,'revoke'))
+  assert.deepEqual(f.calls,[{p_user_id:userId,p_duel_id:duelId,p_action:'revoke',p_run:null}])
+})

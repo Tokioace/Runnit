@@ -125,7 +125,7 @@ type OpenRun = {
   location: Coordinates;
   createdAt?: string;
   expiresAt?: string;
-  targetDistanceM?: number;
+  targetDistanceM: number;
 };
 
 type CurrentUser = {
@@ -1593,7 +1593,9 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
         
         // If database has data, use it
         if (!error && Array.isArray(ghostRows) && ghostRows.length > 0) {
-          newPlayers = ghostRows.map((r: any, idx: number) => {
+          // The legacy city RPC omits the target. An unscoped time must
+          // never become a 100 m result or occupy a place in the ranking.
+          newPlayers = ghostRows.filter(r => isSprintDistance(r?.target_distance_m)).map((r: any, idx: number) => {
             const username: string = r.username || `runner${String(idx + 1).padStart(2, '0')}`;
             const lat = typeof r.user_lat === 'number' ? r.user_lat : center.lat;
             const lng = typeof r.user_lng === 'number' ? r.user_lng : center.lng;
@@ -1602,7 +1604,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
               username,
               rank: idx + 1,
               bestTimeSeconds: (r.time_ms ?? 0) / 1000,
-              distanceMeters: 100,
+              distanceMeters: r.target_distance_m,
               location: { lat, lng },
               colorHex: colorForUsernameToHex(username),
               source: 'server-unverified',
@@ -1703,10 +1705,14 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
 
         let mapped: OpenRun[] = [];
         if (data.length > 0) {
-          const hostIds = Array.from(new Set(data
-            .filter((d: any) => d.status === 'open' &&
-              !knownNonOpenRunIdsRef.current.has(d.id) &&
-              (typeof d.expires_at !== 'string' || isOpenEventAvailable(d.expires_at)))
+          // A radius describes discovery only. Keep an unsupported offer
+          // solely for its owner's cancellation, without fetching a nickname.
+          const offers = data.filter((d: any) => d?.status === 'open' &&
+            (isSprintDistance(d.target_distance_m) || d.host_user_id === authUser.id) &&
+            !knownNonOpenRunIdsRef.current.has(d.id) &&
+            (typeof d.expires_at !== 'string' || isOpenEventAvailable(d.expires_at)));
+          const hostIds = Array.from(new Set(offers
+            .filter((d: any) => isSprintDistance(d.target_distance_m))
             .map((d: any) => d.host_user_id).filter(Boolean)));
           // Nicknames are optional enrichment, not a prerequisite for
           // showing a server-confirmed open challenge.
@@ -1725,22 +1731,22 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
           }
           if (!isActive || finishAccountRef.current !== authUser.id) return;
           const hostById = new Map<string, any>(hostUsers.map(u => [u.id, u]));
-          mapped = data
-            .filter((d: any) => d.status === 'open' &&
-              (typeof d.expires_at !== 'string' || isOpenEventAvailable(d.expires_at)))
+          mapped = offers
+            .filter((d: any) => typeof d.expires_at !== 'string' || isOpenEventAvailable(d.expires_at))
             .map((d: any) => {
               const location = parseGeographyPoint(d.location);
               if (!location) return null;
+              const target = isSprintDistance(d.target_distance_m) ? d.target_distance_m : 0;
               return {
                 id: d.id,
                 hostUserId: d.host_user_id,
                 reservedPost: street ? d.invitation?.post : undefined,
                 hostUsername: hostById.get(d.host_user_id)?.username || 'host',
-                distanceMeters: d.target_distance_m || (d.max_distance_km ?? 0) * 1000 || 100,
+                distanceMeters: target,
                 location,
                 createdAt: d.created_at,
                 expiresAt: d.expires_at,
-                targetDistanceM: d.target_distance_m || undefined,
+                targetDistanceM: target,
               } as OpenRun;
             })
             .filter((run): run is OpenRun => run !== null);
@@ -1768,7 +1774,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
 
   // A regional view must reflect real open challenges, not invented demo
   // accounts or private users. Existing authenticated RLS permits reading
-  // open races. We fetch only ID + geometry, never host identity.
+  // open races. Validate the target without fetching host identity.
   useEffect(() => {
     if (!authUser || !wideMapView || plan) {
       setRegionalRuns([]);
@@ -1779,22 +1785,23 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
     const regionalQueue = createDuelRecoveryQueue(async () => {
       const revision = offerRevision.current;
       const { data, error } = await withRequestDeadline(signal => {
-        const query = supabase
-          .from('duels')
-          .select('id, location, expires_at')
-          .eq('status', 'open')
-          .gt('expires_at', new Date().toISOString());
-        // The isolated Street service accepts no distance predicate on an
-        // anonymous pin. Supabase can filter before its anonymous projection.
-        return (street ? query : query.in('target_distance_m', SPRINT_DISTANCES))
+        // The isolated service validates targets before emitting anonymous
+        // pins. Supabase can both filter and return the target for validation.
+        const query = street
+          ? supabase.from('duels').select('id, location, expires_at')
+          : supabase.from('duels').select('id, location, expires_at, target_distance_m')
+              .in('target_distance_m', SPRINT_DISTANCES);
+        return query.eq('status', 'open')
+          .gt('expires_at', new Date().toISOString())
           .limit(500).abortSignal(signal);
       }, undefined, regionalReadController.signal);
       if (revision !== offerRevision.current) return;
       if (!active || error || !Array.isArray(data)) return;
       if (finishAccountRef.current !== authUser.id) return;
       const regional = data.flatMap(row => {
-        if (knownNonOpenRunIdsRef.current.has(row.id)) return [];
+        if (!row || typeof row.id !== 'string' || knownNonOpenRunIdsRef.current.has(row.id)) return [];
         if (!isOpenEventAvailable(row.expires_at)) return [];
+        if ('target_distance_m' in row ? !isSprintDistance(row.target_distance_m) : !street) return [];
         const location = parseGeographyPoint(row.location);
         return location ? [{ id: row.id as string, location, expiresAt: row.expires_at as string }] : [];
       });
@@ -2101,6 +2108,16 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
             setHostedOpenDuels(previous => removeRaceById(previous, row.id));
           }
 
+          // An incomplete open update invalidates an old pin without
+          // retiring the ID. A later complete notification can restore it.
+          if (row.status === 'open' && !isSprintDistance(row.target_distance_m)) {
+            offerRevision.current++;
+            setRegionalRuns(previous => removeRaceById(previous, row.id));
+            setSelectedRunId(id => id === row.id ? null : id);
+            // The revision also invalidates unrelated reads already in flight.
+            refreshOffers();
+          }
+
           // Do not invent a 3-second countdown when the database is only
           // matched. A real start_at is created after BOTH players confirm ready.
           if (payload.eventType === 'INSERT' && row.status === 'matched' &&
@@ -2149,13 +2166,15 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
             if (typeof row.expires_at === 'string' && !isOpenEventAvailable(row.expires_at)) {
               return removeRaceById(prev, row.id);
             }
+            const target = isSprintDistance(row.target_distance_m) ? row.target_distance_m : 0;
+            const mine = row.host_user_id === authUser.id;
+            if (!target && !mine) return removeRaceById(prev, row.id);
             const location = parseGeographyPoint(row.location);
-            if (!location) return prev;
+            if (!location) return target ? prev : removeRaceById(prev, row.id);
             // A global open-duels feed must not inject distant events into
             // the local 5-km list. Use the latest GPS fix without rebuilding
             // the Realtime subscription on every geolocation update.
             const gps = liveUserCoordsRef.current;
-            const mine = row.host_user_id === authUser.id;
             if (!mine && (!gps ||
               haversineM(gps.lat, gps.lng, location.lat, location.lng) > 5_000)) {
               return removeRaceById(prev, row.id);
@@ -2165,11 +2184,11 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
               hostUserId: row.host_user_id,
               hostUsername: 'host',
               reservedPost: street ? row.invitation?.post : undefined,
-              distanceMeters: row.target_distance_m || (row.max_distance_km ?? 0) * 1000 || 100,
+              distanceMeters: target,
               location,
               createdAt: row.created_at,
               expiresAt: row.expires_at,
-              targetDistanceM: row.target_distance_m || undefined,
+              targetDistanceM: target,
             };
             // Append new events without jumping the user's visible list.
             // Identical notifications retain the existing React state reference.
@@ -2304,6 +2323,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
     if (!authUser || finishAccountRef.current !== authUser.id) {
       throw new Error('Anmeldung erforderlich.');
     }
+    if (!isSprintDistance(distanceMeters)) throw new Error('Ungültige Sprintdistanz.');
     if (legacySprint60(distanceMeters)) throw new Error('Der Server hat 1v1 für 60 m noch nicht bestätigt.');
     if (race.status !== 'idle' || hasConfirmedOrJoiningDuel()) {
       throw new Error('Du hast bereits ein aktives Event. Schließe zuerst dein Duell ab.');
@@ -2707,11 +2727,11 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
       return;
     }
 
-    if (!isSprintDistance(run.targetDistanceM ?? run.distanceMeters)) {
+    if (!isSprintDistance(run.targetDistanceM) || run.targetDistanceM !== run.distanceMeters) {
       setRaceNotice('Dieses Duell kann nicht gestartet werden.');
       return;
     }
-    if (!run.id.startsWith('demo-run-') && legacySprint60(run.targetDistanceM ?? run.distanceMeters)) {
+    if (!run.id.startsWith('demo-run-') && legacySprint60(run.targetDistanceM)) {
       setRaceNotice('Der Server hat 1v1 für 60 m noch nicht bestätigt.');
       return;
     }
@@ -2721,8 +2741,8 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
       const wallNow = Date.now();
       const monoNow = performance.now();
       const startsAt = wallNow + ARCADE_COUNTDOWN_SECONDS * 1000; // local demo only; real time is stored by server
-      setMatchOverlay({ duelId: run.id, startsAt, targetDistanceM: run.targetDistanceM || run.distanceMeters, monotonicDeadline: monoNow + ARCADE_COUNTDOWN_SECONDS * 1000, clockEpochOffsetMs: wallNow - monoNow });
-      setRace({ status: 'countdown', duelId: run.id, startsAt, targetDistanceM: run.targetDistanceM || run.distanceMeters });
+      setMatchOverlay({ duelId: run.id, startsAt, targetDistanceM: run.targetDistanceM, monotonicDeadline: monoNow + ARCADE_COUNTDOWN_SECONDS * 1000, clockEpochOffsetMs: wallNow - monoNow });
+      setRace({ status: 'countdown', duelId: run.id, startsAt, targetDistanceM: run.targetDistanceM });
       // Remove the run from open runs
       setOpenRuns(prev => removeRaceById(prev, run.id));
       return;
@@ -2745,7 +2765,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
       if (confirmed.challenger_user_id !== authUser.id) {
         throw new Error('Beitritt nicht für dieses Konto bestätigt.');
       }
-      if (confirmed.host_user_id !== run.hostUserId || confirmed.target_distance_m !== (run.targetDistanceM ?? run.distanceMeters)) {
+      if (confirmed.host_user_id !== run.hostUserId || confirmed.target_distance_m !== run.targetDistanceM) {
         throw new Error('Beitritt stimmt nicht mit dem ausgewählten Event überein.');
       }
       applyMatchedDuel(confirmed);
@@ -2799,7 +2819,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
   // The host must still be able to cancel a blocking offer from a previous
   // version. Never advertise that offer to another runner, including on rejoin.
   const shownRuns = useMemo(() => conflict ? [conflict] : openRuns.filter(run =>
-    (isSprintDistance(run.targetDistanceM ?? run.distanceMeters) || (!!authUser && run.hostUserId === authUser.id)) &&
+    ((isSprintDistance(run.targetDistanceM) && run.targetDistanceM === run.distanceMeters) || (!!authUser && run.hostUserId === authUser.id)) &&
     (!plan || (run.reservedPost === plan.post && run.hostUserId === plan.host))
   ), [openRuns,plan,conflict,authUser?.id]);
   const joinArcadeRun = (id: string) => {
@@ -2835,12 +2855,12 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
     reserved: Boolean(run.reservedPost),
     id: run.id,
     hostUsername: run.hostUsername,
-    distanceMeters: run.distanceMeters,
+    distanceMeters: run.targetDistanceM === run.distanceMeters ? run.distanceMeters : 0,
     distanceAwayMeters: userCoords ? haversineM(userCoords.lat, userCoords.lng, run.location.lat, run.location.lng) : null,
     isOwn: Boolean(authUser && (run.hostUserId === authUser.id || hostedOpenDuels.some(own => own.id === run.id))),
     isDemo: run.id.startsWith('demo-run-'),
     joinBlocked: hasOpenOffer,
-    trainingOnly: pending60 && !run.id.startsWith('demo-run-') && (run.targetDistanceM ?? run.distanceMeters) === 60,
+    trainingOnly: pending60 && !run.id.startsWith('demo-run-') && run.targetDistanceM === 60,
     expiresAt: run.expiresAt,
   })), [pending60, hasOpenOffer, shownRuns, userCoords?.lat, userCoords?.lng, authUser?.id, hostedOpenDuels]);
   const arcadeMapRuns = useMemo(() => shownRuns.map((run, index) => ({

@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 19. Dezember 2026 · V485 · Alte Zielantworten und zeitgleiche Sprints · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 19. Dezember 2026 · V486 · Explizite Sprintziele und Widerruf · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V485
+## Aktueller Prüfstand V486
+
+[V486](street-qa.md#v486) verlangt eine ausdrückliche Rennlänge beim Erstellen, Finden und Bestätigen eines Duells. Bei unvollständigen offenen Meldungen verschwindet die alte Markierung. Die App fragt weitere Angebote erneut ab und behandelt eine spätere gültige Meldung desselben Duells normal. Freie Strecken bleiben unabhängig vom Sprintfilter. Eine unterbrochene Verlaufsabfrage darf in der laufenden Sitzung keinen bereits zugänglichen Widerruf verhindern.
+
+## Prüfstand V485
 
 [V485](street-qa.md#v485) schließt die Wiederholung eines alten Schreibversuchs auch auf dem noch laufenden 951-Server im neuen Client aus. Ranglisten zeigen Zeitgleichheit bei identischen Millisekunden innerhalb der alten Serverantwort. Die Reihenfolge und der Listenausschnitt stammen weiter vom Server. Im Replay hebt eine blaue Markierung den aktuellen Abschnitt unabhängig von der schnellsten Teilzeit hervor.
 

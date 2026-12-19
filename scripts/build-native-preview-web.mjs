@@ -21,6 +21,13 @@ function selectedAccount(env){
   throw Error('Reviewed account requires the existing signed internal beta path');
  return true;
 }
+function selectedReplay(env){
+ const selected=env.RUNNIT_NATIVE_REVIEWED_REPLAY??'false';
+ if(selected==='false')return false;
+ if(selected!=='true'||!selectedAccount(env))
+  throw Error('Shared replay requires an explicit reviewed account build');
+ return true;
+}
 function reviewedAccount(env){
  if(!selectedAccount(env))return null;
  const raw=env.RUNNIT_NATIVE_LEGAL_PAGES_JSON;
@@ -31,6 +38,10 @@ function reviewedAccount(env){
  const hash=createHash('sha256').update(raw,'utf8').digest('hex');
  if(env.RUNNIT_NATIVE_ACCOUNT_REVIEW!==[env.GITHUB_SHA,MIXED_BETA_REF,hash].join(':'))
   throw Error('Account review does not match the selected commit, project and documents');
+ // The account approval alone cannot enable sharing. This separate
+ // attestation covers the server contract, expiry worker and withdrawal.
+ if(selectedReplay(env)&&env.RUNNIT_NATIVE_REPLAY_REVIEW!=='replay-v1:'+env.RUNNIT_NATIVE_ACCOUNT_REVIEW)
+  throw Error('Missing matching shared replay review');
  // Include only the three public pages and fields supported by the client.
  return {VITE_LEGAL_PAGES_ENABLED:'true',VITE_APPROVED_LEGAL_PAGES_JSON:JSON.stringify(pages),
   VITE_ACCOUNT_DELETION_REQUESTS_ENABLED:'true'};
@@ -61,6 +72,7 @@ export function validateNativeDispatch(env,checkoutCommit){
    throw Error('Selected commit differs from workflow commit');
  }
  selectedAccount(env);
+ selectedReplay(env);
 }
 // Do not let a .env file enable an experimental surface on a web or beta build.
 // The native wrapper validates the synthetic project before dropping its inputs.
@@ -76,10 +88,22 @@ export function assertSharedCourseBuild(system,config){
     system.RUNNIT_NATIVE_BACKEND_MODE==='internal-beta'||(!offline&&!synthetic))
    throw Error('Street Routes sharing requires the offline fixture or verified synthetic project');
 }
+// Vite gets a private, per-build marker from the wrapper. No public VITE_*
+// variable, .env file or legacy simulator switch enables the real endpoint.
+export function reviewedReplayBuild(system,config){
+ if(!selectedReplay(system))return false;
+ validateNativeDispatch(system,system.GITHUB_SHA);
+ if(system.RUNNIT_NATIVE_BACKEND_MODE!=='internal-beta'||
+    system.RUNNIT_VERIFIED_REPLAY_COMMIT!==system.GITHUB_SHA||
+    !isApprovedTestConfig(config,{internalBeta:true})||config.VITE_IOS_PREVIEW_SMOKE!=='false'||
+    config.VITE_LEGAL_PAGES_ENABLED!=='true'||config.VITE_ACCOUNT_DELETION_REQUESTS_ENABLED!=='true')
+  throw Error('Unverified native replay configuration');
+ return true;
+}
 export function previewEnvironment(env){
  const mode=env.RUNNIT_NATIVE_BACKEND_MODE||'offline';
  if(mode!=='offline'&&mode!=='test'&&mode!=='internal-beta')throw Error('Unknown native preview backend mode');
- if(mode!=='internal-beta'&&selectedAccount(env))throw Error('Reviewed account requires RUNNIT-BETA');
+ if(mode!=='internal-beta'&&(selectedReplay(env)||selectedAccount(env)))throw Error('Reviewed account requires RUNNIT-BETA');
  const flags={
   VITE_SHARED_COURSES_TEST:mode==='internal-beta'?'false':'true',
   VITE_ACCOUNT_DELETION_REQUESTS_ENABLED:'false',
@@ -160,7 +184,7 @@ export async function checkTestBackend(config,request=fetch,{internalBeta=false}
 // JS, fixture keys or receipts should survive a build for a physical phone.
 const smokeMarkers=['runnit-ios-offline-account-v1','account-seed','account-verify','account-exit','runnit-951-offline-phase','sb-runnit-preview-smoke-auth-token','synthetic-simulator-smoke-v1',
  'sb-runnit-upgrade951-auth-token','runnit-951-upgrade-v1','previewSmokeComplete','Missing sprint capability on candidate data request'];
-export function verifyPreviewBundle(directory,config,{externalBeta=false,internalBeta=false}={}){
+export function verifyPreviewBundle(directory,config,{externalBeta=false,internalBeta=false,replay=false}={}){
  const offline=config?.VITE_SUPABASE_URL==='https://runnit-preview.invalid'&&config?.VITE_SUPABASE_ANON_KEY==='preview-not-a-real-key';
  if((internalBeta||!offline)&&!isApprovedTestConfig(config,{externalBeta,internalBeta}))throw Error('Invalid preview backend configuration');
  const beta=internalBeta||externalBeta;
@@ -169,7 +193,8 @@ export function verifyPreviewBundle(directory,config,{externalBeta=false,interna
  const root=lstatSync(directory);
  if(!root.isDirectory()||root.isSymbolicLink())throw Error('Invalid preview output directory');
  if(!lstatSync(join(directory,'index.html')).isFile())throw Error('Missing preview entry');
- let hasUrl=false,hasKey=false;
+ if(replay&&(!internalBeta||externalBeta))throw Error('Shared replay requires internal beta');
+ let hasUrl=false,hasKey=false,hasReplay=false,hasConsent=false,hasWithdrawal=false;
  function walk(folder){
   for(const entry of readdirSync(folder,{withFileTypes:true})){
    const file=join(folder,entry.name);
@@ -191,12 +216,17 @@ export function verifyPreviewBundle(directory,config,{externalBeta=false,interna
     if(match[0]!==config.VITE_SUPABASE_ANON_KEY)throw Error('Unexpected Supabase publishable key in preview');
    }
    if(/\.(?:js|mjs)$/.test(entry.name)){
+    hasReplay ||= bytes.includes('duel_replay');
+    hasConsent ||= bytes.includes('duel-pair-consent');
+    hasWithdrawal ||= bytes.includes('Replay-Freigabe beenden');
     hasUrl ||= bytes.includes(config.VITE_SUPABASE_URL);
     hasKey ||= bytes.includes(config.VITE_SUPABASE_ANON_KEY);
    }
   }
  }
  walk(directory);
+ if(!offline&&(hasReplay!==replay||hasConsent!==replay||hasWithdrawal!==replay))
+  throw Error('Shared replay and history withdrawal must match the reviewed build');
  if(!hasUrl||!hasKey)throw Error('Expected preview backend configuration missing from JavaScript');
 }
 // Static files have no import graph. Runtime-selected kits, voices
@@ -262,7 +292,7 @@ function buildWeb(config,env,directory,{internalBeta=false,rehearsal=false}){
  if(rehearsal)args.push('--','--outDir',directory,'--logLevel','error');
  const run=spawnSync('npm',args,{env,stdio:'inherit',timeout:rehearsal?120000:undefined});
  if(run.error||run.status!==0)throw Error('Native preview web build failed');
- try{verifyPreviewBundle(directory,config,{internalBeta});}
+ try{verifyPreviewBundle(directory,config,{internalBeta,replay:reviewedReplayBuild(env,config)});}
  catch{throw Error('Native preview output validation failed; check expected backend and readable assets');}
  verifyStreetAssets(directory);
 }
@@ -287,6 +317,9 @@ async function main(){
  delete env.RUNNIT_VERIFIED_COURSE_REF;
  delete env.RUNNIT_NATIVE_LEGAL_PAGES_JSON;
  delete env.RUNNIT_NATIVE_ACCOUNT_REVIEW;
+ delete env.RUNNIT_NATIVE_REPLAY_REVIEW;
+ delete env.RUNNIT_VERIFIED_REPLAY_COMMIT;
+ if(internalBeta&&selectedReplay(process.env))env.RUNNIT_VERIFIED_REPLAY_COMMIT=process.env.GITHUB_SHA;
  if(env.RUNNIT_NATIVE_BACKEND_MODE==='test')env.RUNNIT_VERIFIED_COURSE_REF=env.RUNNIT_NATIVE_TEST_REF;
  for(const key of Object.keys(env))if(key.startsWith('RUNNIT_NATIVE_TEST_'))delete env[key];
  buildWeb(config,env,'dist',{internalBeta});
