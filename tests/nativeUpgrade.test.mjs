@@ -104,9 +104,10 @@ test('native startup purges only SDK keys without reading them despite individua
     const reads=[];
     const areas=['localStorage','sessionStorage'];
     const retained=new Map(areas.map(name=>[name,new Set([...stale,...unrelated])]));
+    const stored=session(owner,id(6));
     const win={Capacitor:{async nativePromise(plugin,method,options){
       assert.deepEqual([plugin,method,options],['RunnitSessionVault','readSession',{key}]);
-      return {value:'synthetic-vault'};
+      return {value:stored};
     }}};
     for(const name of areas)Object.defineProperty(win,name,{get(){
       if(name===blocked)throw new Error('Storage unavailable');
@@ -127,7 +128,7 @@ test('native startup purges only SDK keys without reading them despite individua
       const expected=name===blocked?stale:!blocked&&name==='localStorage'?[key+'-code-verifier']:[];
       assert.deepEqual(retained.get(name),new Set([...expected,...unrelated]));
     }
-    assert.equal(await adapter.getItem(key),'synthetic-vault');
+    assert.equal(await adapter.getItem(key),stored);
     assert.deepEqual(reads,[]);
   }
 });

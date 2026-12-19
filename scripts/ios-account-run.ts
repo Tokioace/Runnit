@@ -3,7 +3,7 @@ import { isBundledIosLocation } from '../src/lib/authRedirect.ts';
 import { createNativeAuthStorage } from '../src/lib/nativeAuthStorage.ts';
 import { nativeHapticsAvailable } from '../src/lib/nativeHaptics.ts';
 import * as sprintGhost from '../src/lib/sprintGhost.ts';
-import { supabase } from '../src/lib/supabaseClient.ts';
+import { supabase, ensureAccountClient } from '../src/lib/supabaseClient.ts';
 import {isRunnerImage,runnerArtVersion,teamLook,type Look} from '../src/street/motion/settings.ts';
 import { runPreviewSmoke, waitForEntry, checkDeniedLocation, verifyUpgrade951 } from '../src/lib/nativePreviewSmoke.ts';
 import { assertOfflineAccount, hasFullBoard, rankingConsentReads } from './ios-candidate-transport.ts';
@@ -243,6 +243,7 @@ export async function startAccountSmoke():Promise<void>{
     await bridge!.nativePromise('RunnitSessionVault','previewSmokeComplete',{surface});
     if(!rendered(surface))throw failure();
   }
+  if(!await ensureAccountClient())throw failure();
   const session=await supabase.auth.getSession();
   if(session.error)throw failure();
   // The original SDK in the 951 export is the only source of the

@@ -60,11 +60,28 @@ export function nativeAuthStorageForWindow(){
   // Capacitor can become available after the SDK is constructed. Resolve
   // it on each attempt, so an unavailable vault never looks like sign-out
   // and a retry can read the original account without rebuilding the client.
-  return createNativeAuthStorage({
+  const storage=createNativeAuthStorage({
     nativePromise(plugin,method,options){
       const bridge=nativeWindow.Capacitor;
       if(typeof bridge?.nativePromise!=='function')throw new Error('Bridge unavailable');
       return bridge.nativePromise(plugin,method,options);
     },
   });
+  return {
+    ...storage,
+    async getItem(key:string) {
+      const raw=await storage.getItem(key);
+      // A missing item is a legitimate signed-out state. An unreadable
+      // session must never reach Auth as a value it can discard on recovery.
+      // Companion keys (PKCE and user) have different formats.
+      if(raw===null || !key.endsWith('-auth-token'))return raw;
+      try {
+        const session=JSON.parse(raw);
+        if(typeof session?.access_token==='string' && session.access_token.trim() &&
+           typeof session.refresh_token==='string' && session.refresh_token.trim() &&
+           Number.isSafeInteger(session.expires_at) && session.expires_at>0)return raw;
+      } catch { /* Do not forward parser output containing session bytes. */ }
+      throw new Error('Invalid stored native session');
+    },
+  };
 }

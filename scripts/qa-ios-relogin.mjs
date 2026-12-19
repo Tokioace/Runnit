@@ -374,6 +374,27 @@ async function checkPause({browser,root,out,pausedVault,key,proof,origin,serve,a
         await guard.getByText('Öffne RUNNIT erneut.',{exact:false}).waitFor()
         assert.deepEqual(account.counts(),before)
         assert.ok(account.stored(vault.get(key)))
+        // A registered plugin is not proof of an unlocked, readable Keychain.
+        await page.evaluate(k=>{
+          window.qaReadAttempts=[]
+          window.Capacitor.nativePromise=async(plugin,method,options)=>{
+            if(plugin!=='RunnitSessionVault')return window.qaReloginVault(plugin,method,options)
+            window.qaReadAttempts.push(method)
+            if(method!=='readSession'||options.key!==k)throw Error('Unexpected vault access')
+            if(window.qaReadAttempts.length===1)throw Error('Synthetic device lock')
+            return {value:'{"user":{}}'}
+          }
+        },key)
+        for(const count of [1,2]){
+          await retry.click()
+          await page.waitForFunction(n=>window.qaReadAttempts.length>=n,count)
+          await guard.waitFor()
+          assert.deepEqual(await page.evaluate(()=>window.qaReadAttempts),Array(count).fill('readSession'))
+          assert.deepEqual(account.counts(),before)
+          assert.ok(account.stored(vault.get(key)))
+          assert.equal(await page.locator('[data-profile],.st-last').count(),0)
+          assert.equal(await page.getByRole('link',{name:'Zur Anmeldung'}).count(),0)
+        }
         await page.evaluate(()=>{window.Capacitor.nativePromise=window.qaReloginVault})
         await retry.click()
       }

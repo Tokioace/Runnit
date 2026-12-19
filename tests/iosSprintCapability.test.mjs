@@ -98,13 +98,27 @@ test('the bundled client restores the vault and sends its 60 m capability on rea
   delete window.Capacitor
   const {module,createDuel}=await client()
   assert.equal(module.supabase,undefined)
-  assert.equal(module.ensureAccountClient(),false)
+  assert.equal(await module.ensureAccountClient(),false)
   assert.equal(vault.length,0)
   assert.equal(calls.length,0)
+  const probes=[]
+  for(const response of [undefined,'{"user":{}}','null','not json',JSON.stringify({...tokens,expires_at:0})]){
+    window.Capacitor={nativePromise:async(plugin,method,args)=>{
+      probes.push([plugin,method,args.key])
+      if(response===undefined)throw Error('Synthetic device lock')
+      return {value:response}
+    }}
+    const initial=module.ensureAccountClient()
+    assert.equal(initial,module.ensureAccountClient())
+    assert.equal(await initial,false)
+    assert.equal(module.supabase,undefined)
+    assert.deepEqual(probes.splice(0),[['RunnitSessionVault','readSession',vaultKey]])
+    assert.equal(calls.length,0)
+  }
   window.Capacitor=bridge
-  assert.equal(module.ensureAccountClient(),true)
+  assert.equal(await module.ensureAccountClient(),true)
   const sdk=module.supabase
-  assert.equal(module.ensureAccountClient(),true)
+  assert.equal(await module.ensureAccountClient(),true)
   assert.equal(module.supabase,sdk)
   t.after(()=>sdk.auth.stopAutoRefresh())
   assert.equal((await sdk.auth.getSession()).data.session?.user.id,id)

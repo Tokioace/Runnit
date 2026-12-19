@@ -1,5 +1,6 @@
 /// <reference types="vite/client" />
 import { createClient } from '@supabase/supabase-js';
+import { withRequestDeadline } from './requestDeadline.ts';
 import { createAccountAuthTransport } from './accountAuthTransport.ts';
 import { isNativeAuthRuntime } from './authRedirect';
 import { nativeAuthStorageForWindow, nativeVaultAvailable } from './nativeAuthStorage';
@@ -54,14 +55,25 @@ const createAccountClient = () => createClient(SUPABASE_URL || '', SUPABASE_ANON
 });
 
 // The SDK subscribes to Auth and starts its refresh loop in the constructor.
-// Delay both when the native transport is absent. App mounts account consumers
-// only after this succeeds. Keep one live binding across retries.
+// A native bridge may already exist while iOS still denies Keychain access.
+// Probe the same item before constructing Auth. Never cache or reuse its value.
 export type SupabaseClientType = ReturnType<typeof createAccountClient>;
 export let supabase: SupabaseClientType;
-export function ensureAccountClient(): boolean {
-  if (supabase) return true;
-  if (isNativeAuthRuntime() && !nativeVaultAvailable()) return false;
-  supabase = createAccountClient();
-  return true;
+if (!isNativeAuthRuntime()) supabase = createAccountClient();
+
+let opening: Promise<boolean> | undefined;
+export function ensureAccountClient(): Promise<boolean> {
+  if (supabase) return Promise.resolve(true);
+  if (opening) return opening;
+  if (!nativeVaultAvailable()) return Promise.resolve(false);
+  opening = withRequestDeadline(async () => {
+    // Match the pinned SDK's default storage key, including for 951.
+    const host = new URL(SUPABASE_URL || '').hostname.split('.')[0];
+    await nativeAuthStorageForWindow().getItem('sb-' + host + '-auth-token');
+  }).then(() => {
+    if (!nativeVaultAvailable()) return false;
+    supabase = createAccountClient();
+    return true;
+  }).catch(() => false).finally(() => { opening = undefined; });
+  return opening;
 }
-ensureAccountClient();

@@ -137,19 +137,31 @@ function RouteReady({onReady}: {onReady: (path:string|null)=>void}) {
 
 export default function App() {
   const [ready, setReady] = useState(() => Boolean(supabase));
-  const [retried, setRetried] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [checking, setChecking] = useState(!ready);
+  useEffect(() => {
+    if (ready) return;
+    let active = true;
+    void ensureAccountClient().then(opened => {
+      if (!active) return;
+      if (opened) setReady(true);
+      else setChecking(false);
+    });
+    return () => { active = false; };
+  }, [ready, attempt]);
   if (ready) return <ConnectedApp />;
+  if (checking) return <AppLoadingScreen message="Anmeldung prüfen …"/>;
   return <main className="runnit-native-auth-safe aero-page st-login st-confirm">
     <div className="aero-wrap">
       <img className="st-brand" src="/street/wordmark.svg" alt="RUNNIT"/>
       <section className="aero-glass st-box" role="alert" aria-labelledby="vault-retry-title">
         <small>RUNNIT · Street Rivals</small>
         <h1 id="vault-retry-title" className="aero-title">Anmeldung pausiert</h1>
-        <p>{retried ? 'Dein iPhone ist noch nicht bereit. Öffne RUNNIT erneut.' :
+        <p>{attempt > 0 ? 'Dein iPhone ist noch nicht bereit. Öffne RUNNIT erneut.' :
           'RUNNIT kann gerade nicht auf deine gespeicherte Anmeldung zugreifen.'}</p>
         <button type="button" className="aero-cta" onClick={()=>{
-          if (ensureAccountClient()) setReady(true);
-          else setRetried(true);
+          setChecking(true);
+          setAttempt(n => n + 1);
         }}>
           <RotateCcw size={18} aria-hidden/> Erneut versuchen
         </button>
