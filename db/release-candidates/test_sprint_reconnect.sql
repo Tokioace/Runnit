@@ -30,6 +30,11 @@ BEGIN
  ELSE
   PERFORM set_config('request.headers','{"x-client-info":"supabase-js-web/legacy"}',true);
  END IF;
+ -- A private Ghost and a retired duel do not unlock a contact.
+ IF public.rival_contacts(auth.uid(),'list',NULL,NULL) IS DISTINCT FROM '{"ok":true,"contacts":[]}'::jsonb
+ OR public.rival_contacts(auth.uid(),'request','00000000-0000-4000-8000-000000000072',NULL)
+      IS DISTINCT FROM '{"ok":false,"contacts":[]}'::jsonb
+ THEN RAISE EXCEPTION 'Restored history alone opened a rival connection'; END IF;
  IF NOT EXISTS(SELECT FROM public.ghost_run_sessions WHERE id='20000000-0000-4000-8000-000000000075'
     AND user_id=auth.uid() AND elapsed_ms=12340 AND target_distance_m=75 AND steps_count=36)
  OR NOT EXISTS(SELECT FROM public.runner_stats_preferences WHERE user_id=auth.uid() AND weekly_distance_goal_m=3000)

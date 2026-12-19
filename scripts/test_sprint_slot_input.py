@@ -263,6 +263,9 @@ class SprintInputTest(unittest.TestCase):
                 self.assertIn(f"('inline','{signature}',true,true,{guest},'{digest}')", transition)
                 if '_elo(' in signature:
                     self.assertEqual(count, 1)
+        core = (source / 'duel_result_guard.sql').read_bytes().split(b'$finish$')[1]
+        self.assertIn(b'v_duel.target_distance_m NOT IN (50,60,100)', core)
+        self.assertIn(sha256(core).hexdigest(), transition)
         files = {name: (source / name).read_bytes() for name in (
             'beta_elo.sql', 'regional_elo.sql', 'beta_ranking_guard.sql', 'regional_records.sql')}
         for file, signature, tag, grants in (

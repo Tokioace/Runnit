@@ -35,6 +35,15 @@ BEGIN
  OR runnit_session_private.supports_sprint_60() IS DISTINCT FROM (client='current')
  THEN RAISE EXCEPTION 'Unexpected duel history session'; END IF;
 
+ -- Only the new 60 m finish makes the other runner available. Read
+ -- the exact public response, excluding all private contact metadata.
+ IF public.rival_contacts(actor,'list',NULL,NULL) IS DISTINCT FROM
+    jsonb_build_object('ok',true,'contacts',jsonb_build_array(jsonb_build_object(
+      'id',CASE WHEN actor=a THEN b ELSE a END,
+      'name',CASE WHEN actor=a THEN 'SlotB' ELSE 'SlotA' END,
+      'state','available','version',NULL)))
+ THEN RAISE EXCEPTION 'Unexpected opponent after the restored 60 m sprint'; END IF;
+
  -- Compatibility hides active 60 m duels from 951, not a participant's
  -- completed history. Direct result reads must still be owner-only.
  IF (SELECT count(*) FROM public.duel_results WHERE duel_id IN (race_id,archive_id))<>2

@@ -64,7 +64,7 @@ WITH roles AS (
  ('courses','public.save_private_course(uuid,uuid,text,jsonb,uuid)',true,true,false,'f84bd45312407a1ef581b3209d1488ab0f1a85690173373489c51dcf7c54369b'),
  ('courses','public.delete_private_course(uuid,uuid)',true,true,false,'ed6bb2f0a446fc52c8fc9e9215d525e86b7d6b63939d2b807cdd4e12abf52ea2'),
  ('fresh','public.submit_duel_result(uuid,integer,integer,double precision,double precision,double precision,double precision,jsonb)',true,true,false,'4b3be9507ffba6f033783e050e8790720192cdf48021a0c3c5a1796afc2e4243'),
- ('fresh','runnit_private.submit_duel_result_core(uuid,integer,integer,double precision,double precision,double precision,double precision,jsonb)',false,false,false,'a44aba76007af7c066278bb19bd5bf08e103c6e36391eea6ed09c23606538521'),
+ ('fresh','runnit_private.submit_duel_result_core(uuid,integer,integer,double precision,double precision,double precision,double precision,jsonb)',false,false,false,'ddbf72d614a9ce912c6eb2be06180eae5b2f9c49c0b3a79f2af519b78ca0b6f6'),
  ('fresh','runnit_private.beta_eligible_pairs()',false,false,false,'01c939ce16cb3fa495b23a79d372bb842aede028de7ac9dcdd5763971ceda409'),
  ('fresh','runnit_private.beta_record_scores(integer)',false,false,false,'95dd2005b7c03b54408b9cb391b92ae54fb16a68c53a8b631e80fd65e2868062'),
  ('fresh','public.list_beta_duel_leaderboard(integer,integer)',true,true,true,'6c2d0e4bdb89e374ae6820c3ed7964b1eecfd6844086e0b96fd178e58a161aa9'),
@@ -78,7 +78,7 @@ WITH roles AS (
  -- Pin the full upgraded inline finish, including session and first-write guards.
  -- Reverse only the three active distances in the five readers. A four-distance
  -- reader would contaminate rankings even if the UI hid its retired tab.
- ('inline','public.submit_duel_result(uuid,integer,integer,double precision,double precision,double precision,double precision,jsonb)',true,true,false,'cb30f2f86bd9e86aded5d8ed4488f4343d16888b1cbda3b2b894e6403ecf91c6'),
+ ('inline','public.submit_duel_result(uuid,integer,integer,double precision,double precision,double precision,double precision,jsonb)',true,true,false,'10e1dfe04d7cc5f8abe77b18f30de5819f43c3bfb9fd92abe3e66db3de54b74a'),
  ('inline','public.list_beta_duel_leaderboard(integer,integer)',true,true,true,'57f166517a8d6504c6979b77d33adf5b2f44756d8b595934a38eb8691beddb48'),
  ('inline','public.list_beta_runnit_records(text,integer,integer)',true,true,true,'c67f56b6c99c6435b09023d1bce90788634eec9233f466e0502ebde7d799e3f2'),
  ('inline','public.list_beta_runnit_regional_records(text,integer,integer,text,text,text)',true,true,true,'17b02217826acf2f7ff85132865f65d97bb4ddee50d9d4e24390533ccb7bd4d8'),

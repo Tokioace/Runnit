@@ -214,6 +214,37 @@ BEGIN
 END
 $motion_consistency$;
 
+-- A stale matched row must not create a new result for a retired
+-- target. Retry of an existing result remains owner-scoped and exact.
+SAVEPOINT retired_finish;
+DO $retired_finish$
+DECLARE
+ host uuid:='00000000-0000-4000-8000-000000000011';
+ guest uuid:='00000000-0000-4000-8000-000000000012';
+ race uuid; original uuid; receipt public.duel_results;
+BEGIN
+ INSERT INTO public.duels(host_user_id,challenger_user_id,target_distance_m,start_at,status)
+ VALUES(host,guest,75,statement_timestamp()-interval '30 seconds','matched') RETURNING id INTO race;
+ INSERT INTO public.duel_results(duel_id,user_id,time_ms) VALUES(race,host,12340) RETURNING id INTO original;
+ PERFORM set_config('test.actor',host::text,true);
+ receipt:=public.submit_duel_result(race,11100);
+ IF receipt.id IS DISTINCT FROM original OR receipt.time_ms IS DISTINCT FROM 12340
+ THEN RAISE EXCEPTION 'Lost original finish'; END IF;
+ PERFORM set_config('test.actor',guest::text,true);
+ BEGIN
+  PERFORM public.submit_duel_result(race,11100);
+  RAISE EXCEPTION 'Retired distance accepted a new result';
+ EXCEPTION WHEN check_violation THEN
+  IF SQLERRM<>'Invalid race distance' THEN RAISE; END IF;
+ END;
+ IF (SELECT count(*) FROM public.duel_results WHERE duel_id=race)<>1
+ OR (SELECT status FROM public.duels WHERE id=race) IS DISTINCT FROM 'matched'
+ THEN RAISE EXCEPTION 'Retired race changed on retry'; END IF;
+END
+$retired_finish$;
+ROLLBACK TO SAVEPOINT retired_finish;
+RELEASE SAVEPOINT retired_finish;
+
 -- Simulate delayed cleanup with matched rows on both sides of the existing
 -- four-hour boundary. Seed inside the same statement for exact cutoff tests.
 DO $recovery_deadline$

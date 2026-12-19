@@ -27,7 +27,7 @@ CONTRACT = (
 # Apply only these two exact edits to the legacy finish body in addition
 # to the distance list. Check both the input and complete output digests.
 FINISH = 'public.submit_duel_result(uuid,integer,integer,double precision,double precision,double precision,double precision,jsonb)'
-FINISH_POST = 'cb30f2f86bd9e86aded5d8ed4488f4343d16888b1cbda3b2b894e6403ecf91c6'
+FINISH_POST = '10e1dfe04d7cc5f8abe77b18f30de5819f43c3bfb9fd92abe3e66db3de54b74a'
 ACTOR = '  v_actor uuid := auth.uid();\n'
 RETRY = """  SELECT * INTO v_result FROM public.duel_results
    WHERE duel_id=p_duel_id AND user_id=v_actor;
@@ -141,13 +141,9 @@ BEGIN
       cardinality(string_to_array(src,'(50,75,100)'))<>entry.occurrences-spaced_count+1 OR
       cardinality(string_to_array(ddl,src))<>2
    THEN RAISE EXCEPTION 'Unexpected sprint distance expression: %',entry.signature; END IF;
-   changed:=CASE WHEN starts_with(entry.signature,'public.list_beta_') THEN
-     -- Filter before counting, breaking streaks, ordering ties or replaying Elo.
-     replace(replace(src,'(50, 75, 100)','(50, 60, 100)'),'(50,75,100)','(50,60,100)')
-   ELSE
-     -- Only the pinned finish can reach this branch. Retain 951 recovery.
-     replace(src,'(50,75,100)','(50,60,75,100)')
-   END;
+   changed:=replace(replace(src,'(50, 75, 100)','(50, 60, 100)'),'(50,75,100)','(50,60,100)');
+   -- All aggregations and new result writes share the active domain.
+   -- The pinned finish still returns the owner's saved result first.
 @FINISH_GUARDS@
    EXECUTE replace(ddl,src,changed);
    IF (SELECT prosrc FROM pg_proc WHERE oid=fn) IS DISTINCT FROM changed
@@ -199,7 +195,7 @@ def patched_finish(source):
             or any(source.count(anchor) != 1 for anchor, _ in FINISH_EDITS)
             or source.index(ACTOR) >= source.index(RETRY)):
         raise ValueError('Unexpected sprint finish anchors')
-    changed = source.replace('(50,75,100)', '(50,60,75,100)')
+    changed = source.replace('(50,75,100)', '(50,60,100)')
     for anchor, replacement in FINISH_EDITS:
         changed = changed.replace(anchor, replacement)
     return changed

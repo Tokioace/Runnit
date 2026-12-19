@@ -74,6 +74,17 @@ END
 $installed_api$;
 -- Isolated savepoint. Never execute these intentionally broken functions.
 SAVEPOINT incompatible_api;
+GRANT EXECUTE ON FUNCTION public.rival_crews(uuid,text,uuid,uuid,text,uuid,uuid) TO authenticated WITH GRANT OPTION;
+GRANT EXECUTE ON FUNCTION public.shared_courses(text,uuid,uuid) TO pg_monitor;
+ALTER FUNCTION runnit_private.rival_opponents(uuid) SECURITY DEFINER;
+DO $delegation$
+BEGIN
+ IF (SELECT function_status FROM combined_api_status) @>
+  '{"rival_contacts":"unsafe-definition","rival_crews":"unexpected-grants","shared_courses":"unexpected-grants"}'::jsonb IS NOT TRUE
+ THEN RAISE EXCEPTION 'Delegation, extra grantee or opponent selector not checked'; END IF;
+END
+$delegation$;
+ROLLBACK TO SAVEPOINT incompatible_api;
 GRANT EXECUTE ON FUNCTION public.rival_calendar(uuid) TO anon;
 GRANT EXECUTE ON FUNCTION public.route_training_slot(uuid,text,uuid,integer) TO service_role;
 ALTER FUNCTION public.rival_contacts(uuid,text,uuid,uuid) STRICT;
@@ -344,15 +355,24 @@ BEGIN
  OR NOT EXISTS(SELECT FROM runnit_private.shared_course_keys WHERE owner_id IS NULL
       AND digest=sha256(uuid_send(current_setting('test.shared_link')::uuid)))
  OR (SELECT evidence-'archive' FROM partial_beta_rows) IS DISTINCT FROM (SELECT evidence-'archive' FROM partial_rows_before)
- OR (SELECT count(*) FROM public.archived_personal_duel_times)<>2
+ -- Keep the original archive and match both newly archived personal
+ -- results to their own completed duel, including the retired distance.
+ OR (SELECT count(*) FROM public.archived_personal_duel_times)<>3
  OR NOT (SELECT evidence->'archive' FROM partial_beta_rows) @> (SELECT evidence->'archive' FROM partial_rows_before)
- OR NOT EXISTS(SELECT FROM public.archived_personal_duel_times t
+ OR (SELECT array_agg(t.target_distance_m ORDER BY t.target_distance_m)
+     FROM public.archived_personal_duel_times t
      CROSS JOIN rematch_before b CROSS JOIN LATERAL jsonb_array_elements(b.evidence->'results') AS prev(r)
+     CROSS JOIN LATERAL jsonb_array_elements(b.evidence->'duels') AS prior(d)
      WHERE t.user_id=current_setting('test.original')::uuid AND t.user_id=(r->>'user_id')::uuid
-     AND (r->>'duel_id')::uuid=current_setting('test.history')::uuid
-     AND target_distance_m=75 AND time_ms=12340 AND t.time_ms=(r->>'time_ms')::integer
-     AND t.occurred_at=(r->>'created_at')::timestamptz AND t.steps_count=(r->>'steps_count')::integer
-     AND t.distance_m=(r->>'distance_m')::double precision)
+     AND NOT ((SELECT evidence->'archive' FROM partial_rows_before) @> jsonb_build_array(to_jsonb(t)))
+     AND d->>'status'='completed' AND d->>'id'=r->>'duel_id'
+     AND t.target_distance_m=(d->>'target_distance_m')::integer
+     AND (target_distance_m=50 OR (target_distance_m=75 AND time_ms=12340
+          AND (r->>'duel_id')::uuid=current_setting('test.history')::uuid))
+     AND t.time_ms=(r->>'time_ms')::integer AND t.occurred_at=(r->>'created_at')::timestamptz
+     AND t.steps_count IS NOT DISTINCT FROM (r->>'steps_count')::integer
+     AND t.distance_m IS NOT DISTINCT FROM (r->>'distance_m')::double precision)
+     IS DISTINCT FROM ARRAY[50,75]
  OR (SELECT evidence->'slots' FROM rematch_snapshot) IS DISTINCT FROM (SELECT evidence->'slots' FROM rematch_before)
  THEN RAISE EXCEPTION 'Peer erasure lost the surviving record or left shared private data'; END IF;
 END

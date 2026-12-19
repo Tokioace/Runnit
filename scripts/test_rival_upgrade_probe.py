@@ -1,5 +1,6 @@
 """Offline checks on generated SQL. Only disposable PostGIS CI executes the probe."""
 from pathlib import Path
+import hashlib
 import re
 import runpy
 import shutil
@@ -42,7 +43,7 @@ class RivalUpgradeProbeTest(unittest.TestCase):
         query = re.sub(r'--.*', '', inventory).strip()
         self.assertEqual(query.count(';'), 1)
         self.assertTrue(query.startswith('WITH expected('))
-        self.assertNotRegex(query, r'(?i)\b(insert|update|delete|execute|do|alter|drop|create|call|copy|grant|revoke)\b(?!\x27)')
+        self.assertNotRegex(query.replace("'EXECUTE WITH GRANT OPTION'", "''"), r'(?i)\b(insert|update|delete|execute|do|alter|drop|create|call|copy|grant|revoke)\b(?!\x27)')
         self.assertNotRegex(query, r'(?i)\b(public|auth|runnit_private)\.\w')
         functions = set(re.findall(r'CREATE FUNCTION public\.(\w+)\(', self.sql))
         expected = re.findall(r"^  \('(\w+)',", query, re.M)
@@ -75,7 +76,10 @@ class RivalUpgradeProbeTest(unittest.TestCase):
         self.assertIn("has_schema_privilege('authenticated',p.pronamespace,'USAGE')", inventory)
         negative = self.sql.split('SAVEPOINT incompatible_api;', 1)[1].split(
             'RELEASE SAVEPOINT incompatible_api;', 1)[0]
-        calls, usage, end = negative.split('ROLLBACK TO SAVEPOINT incompatible_api;')
+        delegation, calls, usage, end = negative.split('ROLLBACK TO SAVEPOINT incompatible_api;')
+        self.assertIn('TO authenticated WITH GRANT OPTION;', delegation)
+        self.assertIn('TO pg_monitor;', delegation)
+        self.assertIn('ALTER FUNCTION runnit_private.rival_opponents(uuid) SECURITY DEFINER;', delegation)
         self.assertIn('ALTER FUNCTION public.rival_contacts(uuid,text,uuid,uuid) STRICT;', calls)
         self.assertIn('ALTER FUNCTION public.rival_messages(uuid,text,uuid,uuid,uuid,text,bigint) STABLE;', calls)
         self.assertIn('GRANT EXECUTE ON FUNCTION public.route_training_slot(uuid,text,uuid,integer) TO service_role;', calls)
@@ -85,6 +89,15 @@ class RivalUpgradeProbeTest(unittest.TestCase):
         self.assertIn('REVOKE USAGE ON SCHEMA public FROM PUBLIC, authenticated;', usage)
         self.assertIn("WHERE value='unexpected-grants')<>16", usage)
         self.assertFalse(end.strip())
+
+    def test_contact_inventory_pins_the_current_sprint_selector(self):
+        _, body, _ = (SOURCE / 'rival_contacts.sql').read_bytes().split(b'$opponents$')
+        self.assertIn(b'd.target_distance_m IN (50,60,100)', body)
+        self.assertNotRegex(body, rb'\b75\b')
+        check = (SOURCE / 'street_contract_preflight.sql').read_text()
+        self.assertIn(hashlib.sha256(body).hexdigest(), check)
+        self.assertIn("o.proname='rival_opponents'", check)
+        self.assertIn("a.is_grantable", check)
 
     def test_exact_candidate_sources_in_order(self):
         self.assertEqual(set(MODULE['ORDER']), {file.name for file in SOURCE.glob('rival_*.sql')} | {'shared_courses.sql'})
@@ -153,6 +166,12 @@ class RivalUpgradeProbeTest(unittest.TestCase):
         self.assertIn("p.proowner<>'postgres'::regrole", scope)
         erased = self.sql.split('SAVEPOINT combined_erasure;')[1].split('ROLLBACK TO SAVEPOINT combined_erasure;')[0]
         self.assertIn("b.evidence->'results'", erased)
+        self.assertIn('FROM public.archived_personal_duel_times)<>3', erased)
+        self.assertIn("b.evidence->'duels'", erased)
+        self.assertIn("d->>'id'=r->>'duel_id'", erased)
+        self.assertIn("t.target_distance_m=(d->>'target_distance_m')::integer", erased)
+        self.assertIn("FROM partial_rows_before) @> jsonb_build_array(to_jsonb(t))", erased)
+        self.assertIn("IS DISTINCT FROM ARRAY[50,75]", erased)
         for key in ('created_at', 'time_ms', 'steps_count', 'distance_m'):
             self.assertIn(f"(r->>'{key}')", erased)
 

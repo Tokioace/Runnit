@@ -20,17 +20,24 @@ BEGIN
  INSERT INTO auth.sessions(id,user_id)
   VALUES(current_setting('test.peer_session')::uuid,current_setting('test.peer')::uuid);
 
- -- Import a completed pair from the old history domain. No active 75 m race.
+ -- The more recent retired pair remains intact. Only the earlier
+ -- active-distance result may contribute to the contact list.
  ALTER TABLE public.duels DISABLE TRIGGER runnit_duel_lifecycle_guard;
  INSERT INTO public.duels(id,host_user_id,challenger_user_id,location,max_distance_km,
   target_distance_m,status,created_at,expires_at,matched_at,start_at,host_ready,challenger_ready)
   VALUES(current_setting('test.history')::uuid,auth.uid(),current_setting('test.peer')::uuid,
   'SRID=4326;POINT(0 0)',1,75,'completed',now()-interval '2 hours',now()-interval '1 hour',
-  now()-interval '119 minutes',now()-interval '118 minutes',true,true);
+  now()-interval '119 minutes',now()-interval '118 minutes',true,true),
+  ('90000000-0000-4000-8000-000000000089',auth.uid(),current_setting('test.peer')::uuid,
+  'SRID=4326;POINT(0 0)',1,50,'completed',now()-interval '4 hours',now()-interval '3 hours',
+  now()-interval '239 minutes',now()-interval '238 minutes',true,true);
  ALTER TABLE public.duels ENABLE TRIGGER runnit_duel_lifecycle_guard;
  INSERT INTO public.duel_results(duel_id,user_id,time_ms,created_at,steps_count,distance_m)
   SELECT d.id,v.runner,v.ms,d.start_at+interval '20 seconds',v.steps,v.meters
-  FROM public.duels d CROSS JOIN LATERAL (VALUES (d.host_user_id,12340,48,75.25),(d.challenger_user_id,12800,51,75.5)) v(runner,ms,steps,meters);
+  FROM public.duels d CROSS JOIN LATERAL (VALUES
+   (75,d.host_user_id,12340,48,75.25),(75,d.challenger_user_id,12800,51,75.5),
+   (50,d.host_user_id,8240,33,50.25),(50,d.challenger_user_id,8600,36,50.5)
+  ) v(target,runner,ms,steps,meters) WHERE d.target_distance_m=v.target;
 END
 $fixture$;
 

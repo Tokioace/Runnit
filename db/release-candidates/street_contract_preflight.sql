@@ -47,6 +47,21 @@ WITH expected(fn, signature, arguments, result_type, defaults) AS (
           OR p.proisstrict OR p.provolatile<>'v'
           OR p.pronargdefaults<>e.defaults OR p.proargmodes IS NOT NULL
           OR coalesce(p.proargnames,'{}'::text[]) IS DISTINCT FROM e.arguments THEN 'incompatible'
+        -- A matching public signature alone cannot establish that the
+        -- private opponent selector excludes retired sprint evidence.
+        WHEN e.fn='rival_contacts' AND NOT EXISTS (
+          SELECT FROM pg_catalog.pg_proc o JOIN pg_catalog.pg_namespace n ON n.oid=o.pronamespace
+           WHERE n.nspname='runnit_private' AND o.proname='rival_opponents'
+             AND o.pronargs=1 AND o.proargtypes[0]='uuid'::regtype
+             AND o.prokind='f' AND NOT o.prosecdef AND o.provolatile='s' AND o.proretset
+             AND o.proowner=pg_catalog.to_regrole('postgres')
+             AND o.prolang=(SELECT oid FROM pg_catalog.pg_language WHERE lanname='sql')
+             AND o.proconfig=ARRAY['search_path=pg_catalog']
+             AND pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(o.prosrc,'UTF8')),'hex')
+                 ='e9d9c34403f51fe92b285db1e5c5e302145f9aca878e9d00983947ea99bb1ac2'
+             AND NOT EXISTS (SELECT FROM pg_catalog.aclexplode(coalesce(o.proacl,pg_catalog.acldefault('f',o.proowner))) a
+                             WHERE a.grantee<>o.proowner)
+        ) THEN 'unsafe-definition'
         WHEN NOT p.prosecdef OR p.proowner IS DISTINCT FROM pg_catalog.to_regrole('postgres')
           OR p.proconfig IS DISTINCT FROM ARRAY['search_path=pg_catalog'] THEN 'unsafe-definition'
         WHEN NOT pg_catalog.has_schema_privilege('authenticated',p.pronamespace,'USAGE')
@@ -54,7 +69,9 @@ WITH expected(fn, signature, arguments, result_type, defaults) AS (
           OR pg_catalog.has_function_privilege('anon',p.oid,'EXECUTE')
           OR pg_catalog.has_function_privilege('service_role',p.oid,'EXECUTE')
           OR EXISTS(SELECT FROM pg_catalog.aclexplode(coalesce(p.proacl,pg_catalog.acldefault('f',p.proowner))) a
-             WHERE a.grantee=0 AND a.privilege_type='EXECUTE') THEN 'unexpected-grants'
+             WHERE a.grantee<>p.proowner AND
+               (a.grantee IS DISTINCT FROM pg_catalog.to_regrole('authenticated') OR a.is_grantable))
+          OR pg_catalog.has_function_privilege('authenticated',p.oid,'EXECUTE WITH GRANT OPTION') THEN 'unexpected-grants'
         ELSE 'matched' END AS status
  FROM expected e
  LEFT JOIN pg_catalog.pg_proc p ON p.oid=pg_catalog.to_regprocedure('public.'||e.fn||e.signature)

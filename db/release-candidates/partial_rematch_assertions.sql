@@ -5,6 +5,10 @@ BEGIN
  OR to_regnamespace('runnit_rehearsal_fixture') IS NULL
  OR to_regclass('pg_temp.rematch_before') IS NULL
  OR (SELECT evidence FROM rematch_snapshot) IS DISTINCT FROM (SELECT evidence FROM rematch_before)
+ OR (SELECT latest FROM runnit_private.rival_opponents(auth.uid())
+     WHERE peer=current_setting('test.peer')::uuid) IS DISTINCT FROM
+    (SELECT r.created_at FROM public.duel_results r JOIN public.duels d ON d.id=r.duel_id
+     WHERE d.target_distance_m=50 AND r.user_id=auth.uid())
  OR EXISTS(SELECT FROM pg_publication_tables WHERE schemaname='runnit_private')
  THEN RAISE EXCEPTION 'Upgrading private rematches changed existing data or race contracts'; END IF;
 END
@@ -78,11 +82,11 @@ RESET ROLE;
 DO $pair$
 DECLARE prior jsonb:=(SELECT evidence FROM rematch_before);
 BEGIN
- IF (SELECT count(*) FROM public.duels)<>2
+ IF (SELECT count(*) FROM public.duels)<>3
  OR NOT EXISTS(SELECT FROM public.duels WHERE status='matched' AND target_distance_m=60
     AND host_user_id=current_setting('test.peer')::uuid AND challenger_user_id=auth.uid()
     AND location IS NULL AND start_at IS NULL AND host_ready IS FALSE AND challenger_ready IS FALSE)
- OR (SELECT jsonb_agg(to_jsonb(d)) FROM public.duels d WHERE d.status='completed') IS DISTINCT FROM prior->'duels'
+ OR (SELECT jsonb_agg(to_jsonb(d) ORDER BY d.id) FROM public.duels d WHERE d.status='completed') IS DISTINCT FROM prior->'duels'
  OR (SELECT evidence->'accounts' FROM rematch_snapshot) IS DISTINCT FROM prior->'accounts'
  OR (SELECT evidence->'results' FROM rematch_snapshot) IS DISTINCT FROM prior->'results'
  THEN RAISE EXCEPTION 'Expected exactly one private lobby with intact history and accounts'; END IF;

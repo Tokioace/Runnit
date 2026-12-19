@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 19. Dezember 2026 · V483 · Duellkarte ohne alte Startaufforderung · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 19. Dezember 2026 · V484 · Neue Ergebnisse und private Rivalen · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V483
+## Aktueller Prüfstand V484
+
+[V484](street-qa.md#v484) begrenzt auch die erste Zielbestätigung und den Nachweis für private Rivalen auf 50, 60 und 100 m. Die lokale Prüfung betrifft den SQL-Kandidaten. Der bisherige Server wurde nicht umgestellt.
+
+## Prüfstand V483
 
 [V483](street-qa.md#v483) entfernt die falsche Bereitschaftsaufforderung beim Zurückkehren zur Karte. Der gemeinsame Player für Zielansicht, Konto und Streckenbestzeit ist vom Start der Lobby entkoppelt. Die bisher leere Fläche neben dem 1v1-Zeitvergleich führt erkennbar zu Runner DNA. V482 bestand fünf von sechs Prüfungen, der erneute Browsertest läuft mit den beiden Korrekturen. Der reale Server verwendet weiterhin die bisherige Fassung.
 

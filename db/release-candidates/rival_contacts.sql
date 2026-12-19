@@ -46,6 +46,7 @@ REVOKE ALL ON runnit_private.rival_contacts FROM PUBLIC, anon, authenticated, se
 -- The caller may only see previous opponents, never a user directory. Like
 -- runnerHistory, require the two distinct recorded participants and positive
 -- times. No personal archive, route, Ghost diagnostic or leaderboard input.
+-- A retired target cannot reveal an opponent or refresh the pair's recency.
 CREATE FUNCTION runnit_private.rival_opponents(actor uuid)
 RETURNS TABLE(peer uuid, latest timestamptz)
 LANGUAGE sql STABLE SECURITY INVOKER SET search_path='pg_catalog'
@@ -54,7 +55,7 @@ AS $opponents$
  FROM public.duel_results m
  JOIN public.duels d ON d.id=m.duel_id
  JOIN public.duel_results r ON r.duel_id=d.id AND r.user_id<>m.user_id
- WHERE m.user_id=actor AND d.status='completed' AND d.target_distance_m IN (50,60,75,100)
+ WHERE m.user_id=actor AND d.status='completed' AND d.target_distance_m IN (50,60,100)
  AND d.start_at IS NOT NULL AND d.start_at<=statement_timestamp()
  AND ((d.host_user_id=actor AND d.challenger_user_id=r.user_id)
    OR (d.challenger_user_id=actor AND d.host_user_id=r.user_id))

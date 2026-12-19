@@ -23,6 +23,49 @@ $guard$;
 SQL
 createdb --template=runnit_951_restored runnit_finish_wait
 sql+=(-d runnit_finish_wait)
+# The upgraded RPC may return a saved receipt, never accept a first
+# finish against a retired target. Use only a rolled-back synthetic match.
+"${sql[@]}" <<'SQL'
+BEGIN;
+DO $guard$
+BEGIN
+ IF current_database()<>'runnit_finish_wait' OR current_user<>'postgres'
+ OR inet_client_addr() IS NOT NULL OR to_regnamespace('runnit_rehearsal_fixture') IS NULL
+ OR public.runnit_test_erasure_gate() IS NOT TRUE
+ THEN RAISE EXCEPTION 'Isolated finish copy required'; END IF;
+END
+$guard$;
+ALTER TABLE public.duels DISABLE TRIGGER runnit_duel_lifecycle_guard;
+INSERT INTO public.duels(id,host_user_id,challenger_user_id,location,max_distance_km,
+ target_distance_m,status,created_at,expires_at,matched_at,start_at,host_ready,challenger_ready)
+ VALUES('30000000-0000-4000-8000-000000000076','00000000-0000-4000-8000-000000000071',
+ '00000000-0000-4000-8000-000000000072','SRID=4326;POINT(0 0)',1,75,'matched',
+ now()-interval '2 minutes',now()+interval '58 minutes',now()-interval '1 minute',now()-interval '30 seconds',true,true);
+ALTER TABLE public.duels ENABLE TRIGGER runnit_duel_lifecycle_guard;
+SET LOCAL ROLE authenticated;
+SET LOCAL test.actor='00000000-0000-4000-8000-000000000071';
+SET LOCAL test.session='10000000-0000-4000-8000-000000000071';
+DO $retired$
+DECLARE previous public.duel_results; receipt public.duel_results; marker text;
+BEGIN
+ SELECT * INTO STRICT previous FROM public.duel_results
+ WHERE duel_id='30000000-0000-4000-8000-000000000075' AND user_id=auth.uid();
+ FOREACH marker IN ARRAY ARRAY['{"x-client-info":"supabase-js-web/legacy"}','{"x-client-info":"runnit/sprint-60-v1"}'] LOOP
+  PERFORM set_config('request.headers',marker,true);
+  receipt:=public.submit_duel_result(previous.duel_id,11100);
+  IF to_jsonb(receipt) IS DISTINCT FROM to_jsonb(previous) THEN RAISE EXCEPTION 'Historical receipt changed'; END IF;
+  BEGIN
+   PERFORM public.submit_duel_result('30000000-0000-4000-8000-000000000076',11100);
+   RAISE EXCEPTION 'Retired distance accepted after upgrade';
+  EXCEPTION WHEN check_violation THEN
+   IF SQLERRM<>'Invalid race distance' THEN RAISE; END IF;
+  END;
+ END LOOP;
+END
+$retired$;
+ROLLBACK;
+SQL
+echo '[sprint-retired] both clients recovered the original receipt and rejected a new finish'
 for scenario in session deadline; do
   # Separate new rows for each case. Import only the synthetic, already
   # started lobby as in test_seed_951.sql. Never edit a start time, forge

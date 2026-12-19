@@ -116,7 +116,7 @@ class SprintTransactionTest(unittest.TestCase):
                             'FOR KEY SHARE NOWAIT;', 's.user_id = v_actor', 'FOR SHARE NOWAIT;',
                             'v_session_end <= clock_timestamp()', sprint.RETRY,
                             'v_duel.target_distance_m = 60 AND NOT runnit_session_private.supports_sprint_60()',
-                            "v_duel.start_at <= clock_timestamp() - interval '4 hours'", '(50,60,75,100)')
+                            "v_duel.start_at <= clock_timestamp() - interval '4 hours'", '(50,60,100)')
                 positions = [changed.index(part) for part in sequence]
                 self.assertEqual(positions, sorted(positions))
                 if not fixture:
@@ -145,16 +145,14 @@ class SprintTransactionTest(unittest.TestCase):
                           "starts_with(entry.signature,'public.list_beta_')", output)
             self.assertNotIn('expect_sprint_acl_refusal', output)
 
-    def test_only_readers_exclude_retired_distance_before_aggregating(self):
+    def test_readers_and_new_finishes_exclude_retired_distance(self):
         readers = [(signature, count) for signature, _, count in sprint.CONTRACT
                    if count and signature != sprint.FINISH]
         self.assertEqual(len(readers), 5)
         for fixture in (False, True):
             sql = sprint.upgrade(fixture=fixture)
-            branch = sql.split("changed:=CASE WHEN starts_with(entry.signature,'public.list_beta_') THEN")[1]
-            reader, finish = branch.split('   END;')[0].split('   ELSE')
-            self.assertIn("replace(replace(src,'(50, 75, 100)','(50, 60, 100)'),'(50,75,100)','(50,60,100)')", reader)
-            self.assertIn("replace(src,'(50,75,100)','(50,60,75,100)')", finish)
+            self.assertEqual(sql.count("changed:=replace(replace(src,'(50, 75, 100)','(50, 60, 100)'),'(50,75,100)','(50,60,100)')"), 1)
+            self.assertNotIn("replace(src,'(50,75,100)','(50,60,75,100)')", sql)
             file = 'test_seed_951.sql' if fixture else 'test_sprint_inline_951.sql'
             source = (sprint.SOURCE / file).read_text()
             for signature, count in readers:

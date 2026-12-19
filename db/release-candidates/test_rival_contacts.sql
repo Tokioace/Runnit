@@ -46,8 +46,8 @@ INSERT INTO auth.sessions VALUES
  ('10000000-0000-4000-8000-000000000091','00000000-0000-4000-8000-000000000091',NULL),
  ('10000000-0000-4000-8000-000000000092','00000000-0000-4000-8000-000000000092',NULL),
  ('10000000-0000-4000-8000-000000000093','00000000-0000-4000-8000-000000000093',NULL);
--- Historical fixture only. One complete legacy pair, one incomplete pair
--- and an abandoned modern race. No active distance or write policy changes.
+-- At first only the retired race has two results and a completed
+-- status. The two 60 m races each lack their challenger's time.
 ALTER TABLE public.duels DISABLE TRIGGER runnit_duel_lifecycle_guard;
 INSERT INTO public.duels(id,host_user_id,challenger_user_id,location,max_distance_km,
  target_distance_m,status,created_at,expires_at,matched_at,start_at,host_ready,challenger_ready)
@@ -57,7 +57,8 @@ INSERT INTO public.duels(id,host_user_id,challenger_user_id,location,max_distanc
  FROM (VALUES
  ('20000000-0000-4000-8000-000000000091'::uuid,'00000000-0000-4000-8000-000000000092'::uuid,75,'completed'),
  ('20000000-0000-4000-8000-000000000092','00000000-0000-4000-8000-000000000093',60,'completed'),
- ('20000000-0000-4000-8000-000000000093','00000000-0000-4000-8000-000000000093',100,'abandoned')
+ ('20000000-0000-4000-8000-000000000093','00000000-0000-4000-8000-000000000093',100,'abandoned'),
+ ('20000000-0000-4000-8000-000000000094','00000000-0000-4000-8000-000000000092',60,'completed')
  ) seed(id,peer,distance,status);
 ALTER TABLE public.duels ENABLE TRIGGER runnit_duel_lifecycle_guard;
 INSERT INTO public.duel_results(duel_id,user_id,time_ms,created_at)
@@ -68,6 +69,24 @@ INSERT INTO public.duel_results(duel_id,user_id,time_ms,created_at)
 SET LOCAL ROLE authenticated;
 SET LOCAL test.actor='00000000-0000-4000-8000-000000000091';
 SET LOCAL test.session='10000000-0000-4000-8000-000000000091';
+DO $history_only$
+DECLARE peer uuid:='00000000-0000-4000-8000-000000000092';
+ denied jsonb:='{"ok":false,"contacts":[]}';
+BEGIN
+ IF (SELECT count(*) FROM public.get_duel_results('20000000-0000-4000-8000-000000000091'))<>2
+ OR public.rival_contacts(auth.uid(),'list',NULL,NULL) IS DISTINCT FROM '{"ok":true,"contacts":[]}'::jsonb
+ OR public.rival_contacts(auth.uid(),'request',peer,NULL) IS DISTINCT FROM denied
+ OR public.rival_contacts(auth.uid(),'block',peer,NULL) IS DISTINCT FROM denied
+ THEN RAISE EXCEPTION 'Retired result lost or admitted as contact evidence'; END IF;
+END
+$history_only$;
+RESET ROLE;
+-- Complete only the same pair's 60 m evidence. The outsider still has
+-- one incomplete and one abandoned race, neither of which qualifies.
+INSERT INTO public.duel_results(duel_id,user_id,time_ms,created_at)
+ SELECT id,challenger_user_id,11000,start_at+interval '20 seconds'
+ FROM public.duels WHERE id='20000000-0000-4000-8000-000000000094';
+SET LOCAL ROLE authenticated;
 SAVEPOINT private_stop;
 DO $private$
 DECLARE response jsonb;
@@ -272,7 +291,9 @@ BEGIN
  IF EXISTS(SELECT 1 FROM runnit_private.rival_contacts)
  OR NOT EXISTS(SELECT 1 FROM public.archived_personal_duel_times
   WHERE user_id='00000000-0000-4000-8000-000000000091' AND time_ms=10500 AND target_distance_m=75)
- THEN RAISE EXCEPTION 'Erasure leaked a contact or lost historical time'; END IF;
+ OR NOT EXISTS(SELECT 1 FROM public.archived_personal_duel_times
+  WHERE user_id='00000000-0000-4000-8000-000000000091' AND time_ms=10500 AND target_distance_m=60)
+ THEN RAISE EXCEPTION 'Erasure leaked a contact or lost a personal time'; END IF;
 END
 $erasure$;
 ROLLBACK;
