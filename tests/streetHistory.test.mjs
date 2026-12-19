@@ -36,7 +36,7 @@ test('history returns own all-time best rows beyond the 200 entries without expo
   const {a,b,ask,guest,run}=await fixture(t)
   run('older',{ms:8100})
   run('equal',{ms:8100,created:110})
-  run('archive',{mode:'ghost',distance:75,ms:10000})
+  run('archive',{mode:'ghost',distance:75,ms:10000,created:1000})
   run('mine',{mode:'duel',duel:'pair',distance:100,eligible:1,ms:12000})
   run('peer',{who:b,mode:'duel',duel:'pair',distance:100,eligible:1,ms:11600})
   run('other',{who:b,ms:7900})
@@ -51,10 +51,10 @@ test('history returns own all-time best rows beyond the 200 entries without expo
   const {runs,recordRuns}=await ask(a,'summary',q)
   assert.equal(runs.length,200)
   assert.ok(!runs.some(r=>r.id==='equal'))
-  assert.deepEqual(Object.keys(recordRuns).sort(),['100','50','60','75'])
+  assert.deepEqual(Object.keys(recordRuns).sort(),['100','50','60'])
   assert.deepEqual(recordRuns[50],runs[0])
   assert.equal(recordRuns[60].id,'equal')
-  assert.equal(recordRuns[75].id,'archive')
+  assert.ok(!runs.some(row=>row.distance===75))
   assert.equal(recordRuns[100].id,'mine')
   assert.equal((await ask(a,'run.read',{id:'equal'})).review.pb,8100)
   assert.deepEqual((await ask(a,'run.read',{id:'unpaired'})).review,{complete:false})
@@ -177,4 +177,47 @@ test('incomplete route traces are absent from reviewed personal times and placem
   run('mine-full',{...base,ms:14000,created:3})
   assert.deepEqual(await ask(a,'run.review',{id:'mine-short'}),{complete:false})
   assert.deepEqual(await ask(a,'run.review',{id:'mine-full'}),{complete:true,pb:null,rank:1,previous:null})
+})
+
+test('retired sprint IDs grant no replay or review, but a free route of equal length remains accessible',async t=>{
+  const {db,a,b,ask,run}=await fixture(t)
+  const path=[[0,0],[.000675,0]]
+  const {id}=await ask(a,'routes.save',{name:'Riverside',points:path,public:true})
+  run('route',{mode:'route',distance:75,route:id,ms:14000})
+  run('old',{distance:75,mode:'solo'})
+  run('old-a',{distance:75,mode:'duel',duel:'past',eligible:1})
+  run('old-b',{distance:75,who:b,mode:'duel',duel:'past',eligible:1})
+  for(const key of ['old','old-a']){
+    await ask(a,'run.read',{id:key},404)
+    await ask(a,'run.review',{id:key},400)
+  }
+  await ask(a,'run.review',{duelId:'past'},400)
+  for(const historyOnly of [true,false]){
+    const summary=await ask(a,'summary',{historyOnly})
+    assert.deepEqual(summary.runs.map(r=>r.id),['route'])
+    if(historyOnly)assert.deepEqual(summary.recordRuns,{})
+  }
+  const route=await ask(a,'run.read',{id:'route'})
+  assert.equal(route.distance,75)
+  assert.deepEqual(route.path,path)
+  assert.equal(route.review.complete,true)
+  assert.equal((await ask(a,'run.review',{id:'route'})).complete,true)
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM runs WHERE distance=75').get().n,4)
+})
+
+test('old sprint sessions and matches stay stored but cannot be resumed or attached',async t=>{
+  const {db,a,b,ask}=await fixture(t)
+  const ghost={id:'old',target_distance_m:75,run_state:'finished',elapsed_ms:10000,user_id:a.id}
+  const match={id:'past',target_distance_m:75,status:'open',host_user_id:a.id,
+    location:'POINT(1 1)',expires_at:new Date(Date.now()+60000).toISOString()}
+  db.prepare('INSERT INTO ghosts VALUES(?,?,?)').run(ghost.id,a.id,JSON.stringify(ghost))
+  db.prepare('INSERT INTO matches VALUES(?,?)').run(match.id,JSON.stringify(match))
+  assert.deepEqual(await ask(a,'sprint',{path:'ghost_run_sessions'}),[])
+  assert.deepEqual(await ask(a,'sprint',{path:'duels'}),[])
+  assert.deepEqual(await ask(b,'sprint',{path:'rpc/get_duels_nearby',body:{lat:1,lng:1}}),[])
+  await ask(a,'sprint',{path:'rpc/get_duel_results',body:{p_duel_id:match.id}},400)
+  await ask(a,'run.save',{id:ghost.id,mode:'solo',distance:75,ms:10000,
+    points:[{ms:0,m:0},{ms:5000,m:37},{ms:10000,m:75}]},400)
+  assert.equal(db.prepare('SELECT payload FROM ghosts').get().payload,JSON.stringify(ghost))
+  assert.equal(db.prepare('SELECT payload FROM matches').get().payload,JSON.stringify(match))
 })

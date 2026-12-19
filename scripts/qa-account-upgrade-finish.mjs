@@ -6,7 +6,6 @@ import assert from 'node:assert/strict'
 import {mkdir,readFile} from 'node:fs/promises'
 import {createRequire} from 'node:module'
 import {resolve,sep} from 'node:path'
-import {duelComparison,formatRaceSeconds} from '../src/lib/raceTimeDisplay.ts'
 
 const [previous,candidate,output]=process.argv.slice(2)
 assert(previous && candidate && output,'Expected 951 dist, candidate dist and screenshot directory')
@@ -204,10 +203,9 @@ try {
     }
     await finish.getByText('Deine Zeit ist gespeichert',{exact:true}).waitFor()
     assert.ok(state.reads>0)
-    assert.equal(await finish.getAttribute('data-verdict'),'pending')
-    assert.equal(await finish.locator('.race-arcade-result-runner strong').first().textContent(),
-      formatRaceSeconds(results[0].time_ms).replace('.',',')+'s')
-    assert.equal(await finish.locator('.race-arcade-result-retry,.st-result').count(),0)
+    assert.equal(await finish.getAttribute('data-verdict'),'recovery')
+    assert.doesNotMatch(await finish.innerText(),/75\s*m|Archiv|Sieg!|Niederlage/i)
+    assert.equal(await finish.locator('.race-arcade-result-retry,.st-result,.race-arcade-result-runner').count(),0)
     assert.equal(await page.locator('.race-arcade-countdown,.race-arcade-lobby,.race-arcade-live').count(),0)
     assert.equal(await storage(activeKey),duel.id)
     assert.equal(await storage(pendingKey),original)
@@ -231,17 +229,15 @@ try {
   results.push({user_id:peer.user.id,username:peer.user.user_metadata.display_name,
     time_ms:results[0].time_ms+1500,distance_m:75.1})
   duel.status='completed'
-  await finish.locator('.st-verdict h2#duel-finish-title').filter({hasText:'Sieg!'}).waitFor()
-  assert.equal(await finish.getAttribute('data-verdict'),'won')
-  assert.match(await finish.locator('.st-result header small').first().textContent(),/75 m · Archiv/)
-  assert.equal(await finish.locator('section.account-replay,a[href*="distance=75"]').count(),0)
-  const times=duelComparison(results[0].time_ms,results[1].time_ms)
-  assert.deepEqual(await finish.locator('.st-split b').allTextContents(),[times.mine,times.rival])
+  await finish.getByRole('heading',{name:'Duell abgeschlossen',exact:true}).waitFor()
+  assert.equal(await finish.getAttribute('data-verdict'),'recovery')
+  assert.doesNotMatch(await finish.innerText(),/75\s*m|Archiv|Sieg!|Niederlage/i)
+  assert.equal(await finish.locator('section.account-replay,a[href*="distance=75"],.st-result,.st-split,.race-arcade-result-runner').count(),0)
   assert.equal(await finish.getByRole('button',{name:/Revanche|erneut speichern/i}).count(),0)
   await page.waitForFunction(key=>localStorage.getItem(key)===null,pendingKey)
   assert.equal(await storage(activeKey),duel.id)
   await capture('upgrade-completed')
-  await finish.getByRole('button',{name:'Ergebnis schließen und zur Karte',exact:true}).click()
+  await finish.getByRole('button',{name:/^ZUR KARTE/i}).click()
   await finish.waitFor({state:'hidden'})
   assert.equal(await storage(activeKey),null)
 

@@ -11,7 +11,7 @@ const [duel] = raceHistoryFromServer('owner',
   [{duel_id:id, user_id:'owner', created_at:at(-200), time_ms:8011, steps_count:38}],
   [{id, host_user_id:'owner', challenger_user_id:'private-peer', target_distance_m:60, status:'completed'}],
   new Map([[id, [{user_id:'owner', time_ms:8011}, {user_id:'private-peer', username:'Private name', time_ms:8012}]]]));
-const [archive] = archivedPersonalTimes([{id, occurred_at:at(-100), time_ms:9641, target_distance_m:75, steps_count:null}]);
+const [archive] = archivedPersonalTimes([{id, occurred_at:at(-100), time_ms:9641, target_distance_m:50, steps_count:null}]);
 const ghost = {id, created_at:at(0), user_id:'owner', target_distance_m:100, run_state:'finished',
   elapsed_ms:12560, observed_distance_m:100.3, steps_count:59, motion_permission:'granted', motion_samples:74};
 
@@ -21,7 +21,7 @@ test('same ID across three sources is valid, latest first, with no surplus ident
   const rows = accountHistory(races, ghosts, now);
   assert.deepEqual(rows, [
     {id, mode:'ghost', distance:100, ms:12560, created:now, steps:59, outcome:null, opponentMs:null},
-    {id, mode:'archive', distance:75, ms:9641, created:now-100, steps:null, outcome:null, opponentMs:null},
+    {id, mode:'archive', distance:50, ms:9641, created:now-100, steps:null, outcome:null, opponentMs:null},
     {id, mode:'duel', distance:60, ms:8011, created:now-200, steps:38, outcome:'won', opponentMs:8012},
   ]);
   rows[0].ms = 1;
@@ -30,11 +30,11 @@ test('same ID across three sources is valid, latest first, with no surplus ident
   for (const invalid of [NaN, Infinity, undefined]) assert.deepEqual(accountHistory(races, ghosts, invalid), []);
 });
 
-test('duels require a complete pair and the exact millisecond outcome, including legacy 75 m', () => {
+test('duels require a complete pair and the exact millisecond outcome, at an active distance', () => {
   for (const [opponentTimeMs,outcome] of [[8010,'lost'],[8011,'tie'],[8012,'won']]) {
-    const race = {...duel, distanceM:75, opponentTimeMs, outcome};
+    const race = {...duel, distanceM:100, opponentTimeMs, outcome};
     const [row] = accountHistory([race], [], now);
-    assert.equal(row.distance, 75);
+    assert.equal(row.distance, 100);
     assert.equal(row.outcome, outcome);
     assert.equal(row.opponentMs, opponentTimeMs);
     assert.deepEqual(accountHistory([{...race, outcome:outcome==='won'?'tie':'won'}], [], now), []);
@@ -49,7 +49,7 @@ test('duels require a complete pair and the exact millisecond outcome, including
 test('personal archives never expose a comparison or become paired results', () => {
   const decorated = {...archive, opponentName:'sensitive', opponentUserId:'private', stepsCount:0};
   assert.deepEqual(accountHistory([decorated], [], now), [
-    {id, mode:'archive', distance:75, created:now-100, ms:9641, outcome:null, opponentMs:null, steps:0},
+    {id, mode:'archive', distance:50, created:now-100, ms:9641, outcome:null, opponentMs:null, steps:0},
   ]);
   for (const patch of [{completed:true}, {outcome:'lost'}, {opponentTimeMs:8000}, {archivedPersonal:undefined}]) {
     assert.deepEqual(accountHistory([{...archive, ...patch}], [], now), []);
@@ -145,4 +145,12 @@ test('closed history results cannot reopen through the browser stack or clear ne
   assert.equal(selectedRun(session,fresh).id,'b');
   closeHistorySelection(session,fresh);
   assert.equal(selectedRun(session,fresh),undefined);
+});
+
+test('retired targets stay out of all history views, including personal and mixed rows',()=>{
+  const retired=[{...duel,distanceM:75},{...archive,distanceM:75}];
+  const oldGhost={...ghost,target_distance_m:75};
+  assert.deepEqual(accountHistory(retired,[oldGhost],now),[]);
+  assert.deepEqual(accountHistory([...retired,{...duel,id:'active'}],[oldGhost],now).map(r=>r.id),['active']);
+  assert.deepEqual(retired.map(r=>r.distanceM),[75,75]);
 });

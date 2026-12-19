@@ -70,7 +70,7 @@ test('Solo, Ghost and 1v1 use static result art without reading or rendering a p
     check(Finish,{mode:'ghost',ghostMs:time},time>8012)
     check(Duel,{opponent:'Rival',opponentMs:time},time>8012)
   }
-  check(Duel,{distance:75,opponent:'Rival',opponentMs:8100},true)
+  assert.equal(render({distance:75,opponent:'Rival',opponentMs:8100},Duel),'')
   assert.deepEqual(reads.filter(key=>/runner(Art)?"/.test(key)),[])
 })
 test('regular Solo uses Street finish art and links to the same distance without naming a rank or account',()=>{
@@ -158,10 +158,9 @@ test('regular duel uses the shared podium for win, loss and tie without inventin
   }
 })
 
-test('archive duel shows the original result without current distance actions or fabricated metrics',()=>{
+test('retired duel cannot show a podium, result card, metrics or time',()=>{
   const html=render({distance:75,ms:8001,opponent:'Rival',opponentMs:8100},Duel)
-  assert.ok(html.includes('75 m · Archiv')&&html.includes('Zur Karte'))
-  assert.doesNotMatch(html,/\/dna|Karte teilen|Revanche/)
+  assert.equal(html,'')
   const blank=render({distance:60,opponent:'Rival',opponentMs:8100,peakMps:Infinity,steps:0.5},Duel)
   assert.doesNotMatch(blank,/km\/h|Schritte|NaN|Infinity/)
 })
@@ -170,8 +169,7 @@ test('private rematch replaces the map action only on an active sprint with a ve
   for(const distance of [50,60,100,75]){
     const html=render({distance,ms:8200,opponentMs:8200,opponent:'Wave',onRematch:()=>{}},Duel)
     if(distance===75){
-      assert.doesNotMatch(html,/Revanche/)
-      assert.match(html,/Zur Karte/)
+      assert.equal(html,'')
     }else{
       assert.ok(html.includes('Revanche mit Wave über '+distance+' m planen'))
       assert.match(html,/Karte teilen/)

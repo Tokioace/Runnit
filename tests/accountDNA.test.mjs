@@ -73,9 +73,8 @@ test('Form uses ten newest selected finishes in time order and keeps millisecond
   assert.match(html,/1 ms schneller/);
   assert.doesNotMatch(html,/8,010 s|9,100 s|10,300 s/);
   const history=render('tab=history',{ghostSessions});
-  assert.match(history,/75 m · Archiv/);
-  assert.match(history,/10,30 s/);
-  assert.doesNotMatch(history,/distance=75/);
+  assert.doesNotMatch(history,/75 m|Archiv|10,30 s|distance=75/);
+  assert.equal((history.match(/class="soc-line"/g)||[]).length,8);
 });
 
 test('DNA keeps the active sprint from Home across archive and Form without saving a new choice',async t=>{
@@ -85,7 +84,8 @@ test('DNA keeps the active sprint from Home across archive and Form without savi
   for(const distance of [50,60,100]){
     rememberSprint('distance='+distance+'&mode=ghost');
     const history=render('tab=history',archive);
-    assert.match(history,/75 m · Archiv/);
+    assert.doesNotMatch(history,/75 m|Archiv|12,34 s/);
+    assert.match(history,/Hier erscheinen deine abgeschlossenen Läufe/);
     assert.ok(history.includes('distance='+distance+'&amp;from=dna&amp;tab=history'));
     const form=render('tab=form',archive);
     assert.ok(form.includes('aria-pressed="true">'+distance+' m</button>'));
@@ -153,13 +153,13 @@ test('private DNA links keep exact finishes distinct and never put identities in
   const html=render('tab=history',{ghostSessions,races:[duel]},{sessionSignal:new AbortController().signal});
   assert.match(html,/href="\/stats\?distance=60"/);
   assert.match(html,/href="\/stats\?distance=100"/);
-  assert.match(html,/Archivzeit über 75 m anzeigen, 12,34 s/);
+  assert.doesNotMatch(html,/Archiv|75 m|12,34 s/);
   assert.match(html,/Training · 60 m/);
   assert.match(html,/1v1 · 100 m/);
   assert.match(html,/8,123 s/);
   assert.match(html,/8,124 s/);
-  assert.equal((html.match(/class="soc-line"/g)||[]).length,4);
-  assert.equal((html.match(/href="\/stats\?history=1"/g)||[]).length,6);
+  assert.equal((html.match(/class="soc-line"/g)||[]).length,3);
+  assert.equal((html.match(/href="\/stats\?history=1"/g)||[]).length,4);
   assert.doesNotMatch(html,/distance=75|distance=50|private-[123]|historyTicket|personalRun/);
 });
 
@@ -174,5 +174,15 @@ test('ranking consent returns only to a known DNA view and an active distance',(
      'from=dna&tab=form&tab=history&distance=100','from=dna&tab=form&distance=60&distance=75',
      'from=dna&from=dna&tab=history&distance=100','next=https://example.invalid&distance=50']){
     assert.match(privacyReturn(new URLSearchParams(search)).href,/^\/leaderboard\?distance=(50|60|100)$/);
+  }
+});
+
+test('retired runs cannot change any rendered DNA tab, earned medal or private link',()=>{
+  const retired={ghostSessions:[solo('retired',0,12340,75,12)],races:[{...duel,distanceM:75}]};
+  for (const [tab] of dnaTabs) {
+    const query='distance=60&tab='+tab;
+    const html=render(query,retired);
+    assert.equal(html,render(query));
+    assert.doesNotMatch(html,/75[ -]m|distance=75|12,34 s|43,2 km\/h|4,2 m\/s²/);
   }
 });

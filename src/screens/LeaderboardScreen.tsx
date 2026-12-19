@@ -1,6 +1,6 @@
 import {legacySprint60} from '../lib/legacySprint60';
 import { recordDestinations, recordPath, recordSelection, type RecordTab as PageTab } from '../lib/recordNavigation';
-import { RECORDED_DISTANCES } from '../lib/sprintDistance.ts';
+import { SPRINT_DISTANCES } from '../lib/sprintDistance.ts';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -303,8 +303,7 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
  };
  const rival=rivals[0];
  const ownLadderRow=tab==='ladder'&&userId&&consent===true?rows.find(r=>r.user_id===userId):undefined;
- // Archive distances never become an active race or a privacy-return target.
- const back=distance===75?'/leaderboard':'/leaderboard?distance='+distance;
+ const back='/leaderboard?distance='+distance;
  const historyScope='Private Bilanz aus bis zu 150 geladenen Verlaufseinträgen.';
  const historyNotice=history.loading?<p role="status">Duelle laden …</p>:history.error?
    <div role="alert">{history.error}<button className="aero-button" onClick={history.refresh} type="button">Erneut laden</button></div>:null;
@@ -370,22 +369,21 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
        {ownLadderRow&&<b>Öffentlicher Rang #{ownLadderRow.rank_position}</b>}
        {eloEnabled&&ownLadderRow&&<span>{ownLadderRow.value} ELO · {ownLadderRow.upset_wins} Siege gegen Stärkere</span>}
        <Link className="aero-button" to="/stats?history=1">Meine Rennen</Link>
-       {consent===false&&<Link className="aero-button" to={rankingPrivacy(distance===75?60:distance)}>Freigaben prüfen</Link>}
+       {consent===false&&<Link className="aero-button" to={rankingPrivacy(distance)}>Freigaben prüfen</Link>}
       </>:<Link className="aero-button" to={destinations.login}>Für deine Bilanz anmelden</Link>}
      </aside>
     </>:<>
      {regionControls}
      {metric==='times'&&<div className="soc-tabs aero-glass" role="group" aria-label="Renndistanz">
-       {RECORDED_DISTANCES.map(d=><button key={d} type="button" aria-pressed={distance===d}
-        onClick={()=>{if(d!==distance)navigate(recordPath(tab,d),{replace:true});resetScroll();}}>{d===75?'Archiv':d+' m'}</button>)}
+       {SPRINT_DISTANCES.map(d=><button key={d} type="button" aria-pressed={distance===d}
+        onClick={()=>{if(d!==distance)navigate(recordPath(tab,d),{replace:true});resetScroll();}}>{d} m</button>)}
      </div>}
      {trainingOnly ? <div className="aero-glass soc-league">
        <p role="status">Die 60-m-Rangliste wartet auf die Bestätigung des Servers.</p>
        <Link className="aero-button" to="/leaderboard?distance=60">60 m · Serverstatus</Link>
        <Link className="aero-cta" to="/races?distance=60&mode=solo">Zum 60-m-Training</Link>
-     </div> : <Board title={metricLabel(metric)+(metric==='times'?' · '+distance+' m'+(distance===75?' (Archiv)':''):'')}
+     </div> : <Board title={metricLabel(metric)+(metric==='times'?' · '+distance+' m':'')}
       rows={rows} metric={metric} userId={userId} portraitOwner={portraitOwner} loading={loading} error={error} refresh={refresh} scopeLabel={scopeLabel}/>}
-     {metric==='times'&&distance===75&&<p className="soc-note">Das Archiv zeigt frühere 75-m-Duelle. Neue Sprints gibt es über 50, 60 und 100 m.</p>}
     </>}
     {tab==='rivals'
      ? userId&&!historyNotice&&<p className="soc-note">{historyScope}</p>

@@ -151,7 +151,7 @@ test('duel export is confined to the live local report and has its own lifecycle
  const source=readFileSync(new URL('../src/components/race/DuelFinishScreen.tsx',import.meta.url),'utf8');
  const map=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8');
  assert.match(map,/referenceReport=\{race.referenceReport\}/);
- assert.match(source,/const canExportDiagnostic = !isDemo && status !== 'unavailable' && referenceReport\?\.targetMeters === targetDistanceM;/);
+ assert.match(source,/const canExportDiagnostic = activeSprint && !isDemo && status !== 'unavailable' && referenceReport\?\.targetMeters === targetDistanceM;/);
  assert.match(source,/return \(\) => lifetime.close\(\);\s*\}, \[duelId, userId, referenceReport, rhythmDiagnosticReader\]\);/);
  const action=source.slice(source.indexOf('const exportJson ='),source.indexOf('const retrySubmission ='));
  assert.match(action,/if \(!canExportDiagnostic \|\| !referenceReport \|\| exportPendingRef.current \|\| !exportLifetime.current.isActive\(\)\) return;/);

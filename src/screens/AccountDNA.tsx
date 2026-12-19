@@ -11,7 +11,7 @@ import { comparisonTime } from '../street/social/RankingUI';
 import { accountSprintProfile } from '../lib/accountSprintProfile';
 import { profilePerformance } from '../lib/profilePerformance';
 import { formatRaceTime, type RaceHistoryItem, type StoredGhostSession } from '../lib/runnerHistory';
-import { RECORDED_DISTANCES, SPRINT_DISTANCES, type SprintDistance } from '../lib/sprintDistance';
+import { SPRINT_DISTANCES, type SprintDistance } from '../lib/sprintDistance';
 import { sprintSelection } from '../street/ui/sprintSelection';
 import Runner from '../street/motion/Runner';
 import { writePref } from '../street/motion/settings';
@@ -77,7 +77,7 @@ export default function AccountDNA({userId,name,sessionSignal}:Props) {
 function PrivateDNA({userId,name,sessionSignal}:Props) {
   const [query,update] = useSearchParams();
   const tab = tabs.find(([key])=>key===query.get('tab'))?.[0] ?? 'dna';
-  // Archive links omit distance. Use the same active sprint as the dock
+  // Use the same active sprint as the dock
   // until the runner selects a distance explicitly in this view.
   const {distance} = sprintSelection(query.toString());
   const {races,ghostSessions,now,loading,error,refresh} = useRunnerHistory(userId, false, sessionSignal);
@@ -213,7 +213,7 @@ function PrivateDNA({userId,name,sessionSignal}:Props) {
 
 function HistoryPanel({profile,session}: {profile:Profile;session?:AbortSignal}) {
   const navigate=useNavigate();
-  const gaps=new Map<number,number>(RECORDED_DISTANCES.map(d=>[d,closestTimeGap(
+  const gaps=new Map<number,number>(SPRINT_DISTANCES.map(d=>[d,closestTimeGap(
     profile.recent.filter(r=>r.distance===d).map(r=>r.ms)
   )]));
   type Row=Profile['recent'][number];
@@ -230,16 +230,14 @@ function HistoryPanel({profile,session}: {profile:Profile;session?:AbortSignal})
     <section className="aero-glass soc-best" aria-label="Bestzeiten">
       <h2><Trophy size={20}/>Bestzeiten</h2>
       <dl className="soc-metrics">
-        {RECORDED_DISTANCES.map(d=>{
+        {SPRINT_DISTANCES.map(d=>{
           const best=profile.records[d];
-          if(d===75 && !best)return null;
           const record=best && profile.recent.find(r=>r.distance===d && r.ms===best);
           const time=record && comparisonTime(record.ms,gaps.get(d)??0);
           return <div key={d}>
-            <dt>{d} m{d===75?' · Archiv':''}</dt>
-            <dd>{record?<Link to={d===75?'/stats?history=1':'/stats?distance='+d}
-              onClick={d===75?open(record):undefined}
-              aria-label={(d===75?'Archivzeit':'Bestzeit')+' über '+d+' m anzeigen, '+time}>
+            <dt>{d} m</dt>
+            <dd>{record?<Link to={'/stats?distance='+d}
+              aria-label={'Bestzeit über '+d+' m anzeigen, '+time}>
               {time}<ChevronRight size={16} aria-hidden/>
             </Link>:'—'}</dd>
           </div>;
@@ -252,7 +250,7 @@ function HistoryPanel({profile,session}: {profile:Profile;session?:AbortSignal})
       {profile.recent.slice(0,8).map(r=><Link key={r.mode+r.id} className="soc-line"
         to="/stats?history=1" onClick={open(r)}>
         <i className="soc-split" data-mode={r.mode} aria-hidden/>
-        <div className="soc-grow"><b>{r.mode==='duel'?'1v1':'Training'} · {r.distance} m{r.distance===75?' · Archiv':''}</b>
+        <div className="soc-grow"><b>{r.mode==='duel'?'1v1':'Training'} · {r.distance} m</b>
           <small>{date.format(r.at)}</small></div>
         <strong>{comparisonTime(r.ms,gaps.get(r.distance)??0)}</strong>
         <Play size={16} fill="currentColor" aria-hidden/>

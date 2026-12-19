@@ -544,3 +544,8 @@ test('a confirmed close duel keeps its finish precision with no shared trace or 
     for(const mode of ['solo','ghost'])assert.ok(!render(t,{...confirmed,mode}).includes('<small>60 m</small><span>'+mine+' s</span>'))
   }
 })
+
+test('retired sprint traces have no player, while independent courses keep their measured length',t=>{
+  for(const mode of [undefined,'solo','ghost','duel'])assert.equal(render(t,{distance:75,mode}),'')
+  assert.match(render(t,{distance:75,mode:'route',path:[[0,0],[.001,0]]}),/st-timeline/)
+})

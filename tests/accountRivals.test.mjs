@@ -66,21 +66,23 @@ test('only an active balance filter supplies a public distance to records, map a
   }
 });
 
-test('Rivals keeps historical distances and close outcomes, excludes aborted and personal archives',()=>{
+test('Rivals keeps close outcomes, excludes retired distances, aborted and personal archives',()=>{
   const results = [
-    duel('paired','Synth',75,9111,9112), duel('draw','Synth',60,8040,8040),
+    {...duel('retired','Retired',100,10111,10112),distanceM:75},
+    duel('paired','Synth',100,9111,9112), duel('draw','Synth',60,8040,8040),
     duel('cancelled','Removed',50,6100,6120,'abandoned'),
     ...archivedPersonalTimes([{id:'archive',occurred_at:created_at,target_distance_m:50,time_ms:7033}]),
   ];
   const html = render(results);
-  for (const text of ['Synth','75 m · Archiv','2 Duelle · 1 Remis','9,111 s','9,112 s','Sieg · 1 ms','1 : 0','/map?view=list','href="/map"']) {
+  assert.equal(render([results[0]]),render([]));
+  for (const text of ['Synth','100 m','2 Duelle · 1 Remis','9,111 s','9,112 s','Sieg · 1 ms','1 : 0','/map?view=list','href="/map"']) {
     assert.ok(html.includes(text),text);
   }
-  assert.doesNotMatch(html,/Removed|other-id|7,033|6,10 s|distance=75/);
+  assert.doesNotMatch(html,/Removed|Retired|other-id|7,033|6,10 s|distance=75|75 m|Archiv|10,111 s/);
 });
 
 test('Rivals hides names and stale history on anonymization, refresh, error or session retirement',()=>{
-  const older = duel('one','OldName',75,9100,9112);
+  const older = duel('one','OldName',100,9100,9112);
   const html = render([duel('two',null,60,8000,8010),older]);
   assert.match(html,/Anonym/);
   assert.doesNotMatch(html,/OldName|other-id/);

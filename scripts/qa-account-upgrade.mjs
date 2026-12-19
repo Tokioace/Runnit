@@ -28,7 +28,7 @@ function account(n, display_name, elapsed_ms) {
   }
 }
 const a = account(1,'AeroPilot',12340), b = account(2,'NeonRush',14560)
-// A historical win belongs to the overall record and the archive only.
+// Keep the old win in storage. It must not change the active runner's balance.
 const legacyDuel = {id:'40000000-0000-4000-8000-000000000001',status:'completed',target_distance_m:75,
   host_user_id:a.session.user.id,challenger_user_id:'10000000-0000-4000-8000-000000000003',created_at:'2026-09-09T12:00:00Z'}
 const legacyResult = {duel_id:legacyDuel.id,user_id:a.session.user.id,time_ms:12500,distance_m:75,
@@ -152,6 +152,18 @@ try {
     await dialog.waitFor({state:'hidden'})
     assert.ok(await trigger.evaluate(el=>el===document.activeElement),'Focus should return to account settings')
   }
+  async function noRetiredSprint(){
+    const root=await page.locator('#root').textContent()
+    assert.doesNotMatch(root,/75\s*m\b|Archiv/i)
+    // An active, sensor-timed run can coincidentally have the same finish.
+    if(!writes.length)assert.doesNotMatch(root,/(?:12[,.](?:34|50)|14[,.]56)\s*s/i)
+    assert.equal(await page.locator('a[href*="distance=75"]').count(),0)
+  }
+  async function emptyProfile(){
+    await page.locator('.st-records.st-first-time[href="/races?mode=solo&distance=60"]').waitFor()
+    assert.equal(await page.locator('.st-last').count(),0)
+    await noRetiredSprint()
+  }
   async function inspectAccount() {
     const back=page.locator('.rp-hub-topbar a')
     assert.equal(await back.getAttribute('href'),'/profile')
@@ -188,10 +200,11 @@ try {
       assert.equal(await tab.evaluate(el=>el===document.activeElement && el.id),'rp-hub-tab-'+id)
       assert.equal(await page.getByRole('tabpanel').getAttribute('aria-labelledby'),'rp-hub-tab-'+id)
     }
-    assert.equal(await page.locator('.profile-recent-sprint').getAttribute('href'),'/stats?history=1')
+    assert.equal(await page.locator('.profile-recent-sprint').count(),0)
+    await noRetiredSprint()
     await back.click()
     await page.waitForURL(origin+'/profile')
-    await page.locator('.st-last a').filter({hasText:/Archiv.*75 m.*1v1/}).waitFor()
+    await emptyProfile()
     assert.equal(await active.getAttribute('href'),'/profile')
   }
   for(const phase of ['951','upgrade','restart','switch','return']) {
@@ -221,23 +234,34 @@ try {
       await page.locator('.sr-action a[href*="distance=60"]').waitFor()
       await page.locator('.aero-dock a[href="/profile"]').click()
       await page.locator('.st-identity h1').filter({hasText:name}).waitFor()
-      await page.locator('.st-last a').filter({hasText:/Archiv.*75 m.*1v1/}).waitFor()
-      await page.locator('.st-last a').filter({hasText:/Archiv.*75 m.*Training/}).waitFor()
-      await page.locator('.st-records.st-first-time[href="/races?mode=solo&distance=60"]').waitFor()
+      await emptyProfile()
       await capture('street-profile')
       await page.getByRole('link',{name:'Konto & Datenschutz'}).click()
       await page.locator('.rp-hub-name').filter({hasText:name}).waitFor()
-      await page.locator('.profile-recent-sprint').filter({hasText:/Archiv.*75 m/}).waitFor()
+      await page.locator('.rp-hub-hero svg[aria-label="Persönlicher Runner"]').waitFor()
+      await noRetiredSprint()
       await capture('profile')
       await inspectAccount()
     }
-    await page.goto(origin+'/ghost-run')
+    const [response]=await Promise.all([
+      page.waitForResponse(r=>r.ok() && new URL(r.url()).pathname==='/rest/v1/ghost_run_sessions' &&
+        new URL(r.url()).searchParams.get('user_id')==='eq.'+current.session.user.id),
+      page.goto(origin+'/ghost-run')
+    ])
+    // Prove the account still receives its original row, even when the new
+    // screen has no active runs and therefore no history element to wait for.
+    const raw=await response.json()
+    assert.deepEqual(raw.map(run=>[run.target_distance_m,run.elapsed_ms]),[[75,current.run.elapsed_ms]])
     const rows = page.locator('.runnit-ghost-metric').filter({hasText:/75 M/i})
-    await rows.first().waitFor()
-    assert.equal(await rows.count(),1)
-    assert.ok((await rows.innerText()).includes((current.run.elapsed_ms/1000).toFixed(2)))
-    if (phase !== '951') {
-      assert.match(await rows.innerText(),/Archiv/i)
+    if(phase==='951'){
+      await rows.first().waitFor()
+      assert.equal(await rows.count(),1)
+      assert.ok((await rows.innerText()).includes((current.run.elapsed_ms/1000).toFixed(2)))
+    }else{
+      await page.locator('.runnit-ghost-targets button').first().waitFor()
+      await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
+      assert.equal(await rows.count(),0)
+      await noRetiredSprint()
       assert.deepEqual(await page.locator('.runnit-ghost-targets button').evaluateAll(nodes=>nodes.map(el=>parseInt(el.textContent))),[50,60,100])
     }
     await capture(phase+'-sprint')
@@ -462,6 +486,8 @@ try {
       await page.locator('.st-form').filter({hasText:'Form · '+meters+' m'}).waitFor()
       assert.equal(await page.locator('.st-form').getAttribute('href'),'/dna?distance='+meters+'&tab=form')
     }
+    assert.equal(await page.locator('.st-last a').count(),writes.length)
+    await noRetiredSprint()
     await capture(mode+'-profile')
     await page.locator('.st-sign a[aria-label=Home]').click()
     await page.locator('.sr-home[aria-busy=false]').waitFor()
@@ -476,10 +502,13 @@ try {
   const profileTab = name=>page.getByRole('group',{name:'Profilansicht'}).getByRole('button',{name,exact:true}).click()
   await profileTab('Form')
   await page.locator('.soc-review').waitFor()
-  assert.equal(await page.locator('.soc-power dl>div').filter({hasText:'Duellsiege'}).locator('dd').textContent(),'1/1')
+  assert.equal(await page.locator('.soc-power dl>div').filter({hasText:'Duellsiege'}).locator('dd').textContent(),'Offen')
   await capture('form')
   await profileTab('Verlauf')
-  await page.locator('.soc-best dt').filter({hasText:/75 m.*Archiv/}).waitFor()
+  await page.locator('.soc-best a[href="/stats?distance='+meters+'"]').waitFor()
+  assert.deepEqual(await page.locator('.soc-best dt').allTextContents(),['50 m','60 m','100 m'])
+  assert.deepEqual(await page.locator('.soc-recent .soc-line b').allTextContents(),Array(2).fill('Training · '+meters+' m'))
+  await noRetiredSprint()
   await capture('history')
   await profileTab('Belohnungen')
   const pin = page.getByRole('button',{name:'GHOST RUNNER im Profil'})

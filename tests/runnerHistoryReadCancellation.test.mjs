@@ -1,3 +1,4 @@
+import {isSprintDistance} from '../src/lib/sprintDistance.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -44,7 +45,7 @@ test('actual history effect releases stalled stages and cancels only the failed 
   const window=target('w:'),document={...target('d:'),visibilityState:'visible'};
   const requestRefresh={current:null};
   const own=Array.from({length:6},(_,i)=>({duel_id:String(i),user_id:'A'}));
-  const duels=own.map(row=>({id:row.duel_id,status:'completed'}));
+  const duels=own.map(row=>({id:row.duel_id,status:'completed',target_distance_m:60}));
   const transport=(kind,signal)=>{
    const batch=reads;
    calls.push({kind,signal,batch});
@@ -61,8 +62,8 @@ test('actual history effect releases stalled stages and cancels only the failed 
    ? transport('batch',signal).then(response=>({...response,data:args.p_duel_ids.map(duel_id=>({duel_id,results:[]}))}))
    : transport('paired',signal)})};
   const bounded=(fn,ms,parent)=>{assert.equal(ms,15000);return withRequestDeadline(fn,5,parent);};
-  new Function('useEffect','userId','EMPTY','setState','completeMode','sessionScope','readCompleteRunnerStatisticsMock','supabase','withRequestDeadline','createFinishRefresh','subscribeVisibleRefresh','mapWithConcurrency','getHistoryPairBatch','batchEnabled','isMissingGhostAccelerationRead','hasUniqueOwnedHistoryRows','hasRequestedDuelMetadata','hasValidGhostHistoryMeasurements','raceHistoryFromServer','archivedPersonalTimes','requestRefresh','refresh','window','document',body)(
-   fn=>{cleanup=fn();},'A',EMPTY,update=>{state=typeof update==='function'?update(state):update;if(state.loading)reads++;updates.push({...state});},false,undefined,()=>assert.fail('complete read must remain disabled'),supabase,bounded,createFinishRefresh,subscribeVisibleRefresh,mapWithConcurrency,
+  new Function('isSprintDistance','useEffect','userId','EMPTY','setState','completeMode','sessionScope','readCompleteRunnerStatisticsMock','supabase','withRequestDeadline','createFinishRefresh','subscribeVisibleRefresh','mapWithConcurrency','getHistoryPairBatch','batchEnabled','isMissingGhostAccelerationRead','hasUniqueOwnedHistoryRows','hasRequestedDuelMetadata','hasValidGhostHistoryMeasurements','raceHistoryFromServer','archivedPersonalTimes','requestRefresh','refresh','window','document',body)(
+   isSprintDistance,fn=>{cleanup=fn();},'A',EMPTY,update=>{state=typeof update==='function'?update(state):update;if(state.loading)reads++;updates.push({...state});},false,undefined,()=>assert.fail('complete read must remain disabled'),supabase,bounded,createFinishRefresh,subscribeVisibleRefresh,mapWithConcurrency,
    (client,ids,signal)=>getHistoryPairBatch({rpc:(name,args)=>({abortSignal:()=>bounded(child=>client.rpc(name,args).abortSignal(child),15000,signal)})},ids,signal),batchEnabled,
    (_,error)=>error?.code==='missing',()=>true,()=>true,()=>true,()=>[],()=>[],requestRefresh,()=>requestRefresh.current?.(),window,document);
   for(let i=0;i<60&&!stalled;i++)await Promise.resolve();

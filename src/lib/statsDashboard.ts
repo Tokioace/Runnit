@@ -1,4 +1,4 @@
-import { type RecordedDistance } from './sprintDistance.ts';
+import { isSprintDistance, type SprintDistance } from './sprintDistance.ts';
 import { raceCentiseconds } from './raceTimeDisplay.ts';
 import { calculateActivityTotals, currentLocalWeekStart, type ActivityTotals, isRecordedBy, type RaceHistoryItem, type StoredGhostSession } from './runnerHistory.ts';
 
@@ -12,8 +12,8 @@ type StatsOverview = {
   weeklyMeasuredDistanceM: number | null;
   activeDaysThisWeek: number;
   currentStreak: number;
-  bestTimes: Record<RecordedDistance, number | null>;
-  ghostBestTimes: Record<RecordedDistance, number | null>;
+  bestTimes: Record<SprintDistance, number | null>;
+  ghostBestTimes: Record<SprintDistance, number | null>;
 };
 
 const finiteNonnegative = (v: number | null | undefined): v is number =>
@@ -42,9 +42,9 @@ export function calculateStatsOverview(
   totals: ActivityTotals = calculateActivityTotals(races, ghostSessions, currentLocalWeekStart(now), now.getTime())
 ): StatsOverview {
   const asOfMs = now.getTime();
-  const completed = races.filter(r=>r.completed && r.timeMs>0 && Number.isFinite(r.timeMs) &&
+  const completed = races.filter(r=>isSprintDistance(r.distanceM) && r.completed && r.timeMs>0 && Number.isFinite(r.timeMs) &&
     isRecordedBy(r.occurredAt, asOfMs));
-  const finishedGhosts = ghostSessions.filter(g=>g.run_state==='finished' &&
+  const finishedGhosts = ghostSessions.filter(g=>isSprintDistance(g.target_distance_m) && g.run_state==='finished' &&
     typeof g.elapsed_ms==='number' && Number.isFinite(g.elapsed_ms) && g.elapsed_ms>0 &&
     isRecordedBy(g.created_at, asOfMs));
 
@@ -106,7 +106,7 @@ export function calculateStatsOverview(
     weeklyMeasuredDistanceM:totals.weeklyDistanceM,
     activeDaysThisWeek:days.filter(d=>d.sessions>0).length,
     currentStreak:streak,
-    bestTimes:{50:totals.best50Ms,60:totals.best60Ms,75:totals.best75Ms,100:totals.best100Ms},
+    bestTimes:{50:totals.best50Ms,60:totals.best60Ms,100:totals.best100Ms},
     ghostBestTimes: totals.ghostBestTimes,
   };
 }

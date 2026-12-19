@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {performanceHistory} from '../src/lib/performanceHistory.ts';
 const at='2026-11-20T10:00:00Z', now=Date.parse('2026-11-28T00:00:00Z');
 const duel={id:'a',occurredAt:at,distanceM:50,timeMs:6000,completed:true,maxSpeedMps:10,maxAccelMps2:4};
-const ghost={id:'b',created_at:at,target_distance_m:75,run_state:'finished',elapsed_ms:9000,max_speed_mps:8};
+const ghost={id:'b',created_at:at,target_distance_m:60,run_state:'finished',elapsed_ms:9000,max_speed_mps:8};
 test('performance history separates modes and never invents Ghost acceleration',()=>{
  const rows=performanceHistory([duel],[ghost],now);
  assert.equal(rows.length,2); assert.equal(rows[0].speed,36); assert.equal(rows[0].acceleration,4);
@@ -47,4 +47,8 @@ test('optional history column fallback retains owner, cancellation and response 
  assert.match(source,/isMissingGhostAccelerationRead\(initialGhostResponse.status, initialGhostResponse.error\)[\s\S]*: initialGhostResponse;\s*if \(!active\) return;/);
  assert.match(source,/hasUniqueOwnedHistoryRows\(ghostResponse.data, 'id', userId!\)/);
  assert.match(source,/hasValidGhostHistoryMeasurements\(ghostResponse.data\)/);
+});
+
+test('retired sprints do not appear in the trend for either mode',()=>{
+ assert.deepEqual(performanceHistory([{...duel,distanceM:75}],[{...ghost,target_distance_m:75}],now),[]);
 });

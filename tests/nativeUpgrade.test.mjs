@@ -161,7 +161,7 @@ test('951 vault survives upgrade and restart, pending 75 m finish follows only i
   assert.deepEqual(readPendingFinish((await boot()).session.user.id, pending), finish);
 });
 
-test('951 duel and private Ghost keep 75 m IDs, records and outcome across account changes', async t => {
+test('951 retired times survive account changes in storage only', async t => {
   const { boot, existing } = install(t);
   const snapshot = {
     ownerId: owner, archive: [],
@@ -175,18 +175,20 @@ test('951 duel and private Ghost keep 75 m IDs, records and outcome across accou
     { rank_position: 1, user_id: owner, username: 'A', races_count: 1, wins_count: 1, metric_value: 11500 },
     { rank_position: 2, user_id: other, username: 'B', races_count: 1, wins_count: 0, metric_value: 12300 },
   ] };
+  const raw = structuredClone(snapshot);
   const decode = userId => decodeCompleteStatisticsSnapshot(snapshot, userId, false, asOf);
   function check(userId) {
     const { races, ghostSessions } = decode(userId);
-    assert.deepEqual(races.map(r => [r.id, r.distanceM, r.timeMs, r.outcome]), [[duel, 75, 11500, 'won']]);
-    assert.deepEqual(ghostSessions.map(g => g.id), [ghost]);
+    assert.deepEqual(races, []);
+    assert.deepEqual(ghostSessions, []);
+    assert.deepEqual(snapshot, raw);
     const stats = calculateStatsOverview(races, ghostSessions, asOf);
-    assert.deepEqual(stats.bestTimes, { 50: null, 60: null, 75: 11500, 100: null });
-    assert.deepEqual(stats.ghostBestTimes, { 50: null, 60: null, 75: 11000, 100: null });
-    assert.equal(stats.totalRecordedDistanceM, 151.5);
+    assert.deepEqual(stats.bestTimes, { 50: null, 60: null, 100: null });
+    assert.deepEqual(stats.ghostBestTimes, { 50: null, 60: null, 100: null });
+    assert.equal(stats.totalRecordedDistanceM, null);
     const ranking = currentLeaderboardSnapshot(board, userId + ':times:75');
     assertLeaderboardRows(ranking.rows, 100);
-    assert.equal(ranking.rows[0].metric_value, stats.bestTimes[75]);
+    assert.equal(ranking.rows[0].metric_value, raw.duels[0].time_ms);
     assert.equal(currentLeaderboardSnapshot(board, userId + ':times:60'), null);
     return stats;
   }

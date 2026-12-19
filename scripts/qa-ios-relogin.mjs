@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import {readFile,writeFile} from 'node:fs/promises'
 import {resolve} from 'node:path'
 import {getOfflineSession,offlineFetch,assertOfflineAccount} from './ios-offline-account.ts'
+import {candidateHistory} from './ios-candidate-transport.ts'
 import {settleStudioImages} from './qa-studio-images.mjs'
 
 const backend='https://runnit-preview.invalid'
@@ -116,9 +117,7 @@ export async function reloginAccount(original){
   const [history]=await result.json()
   assert.deepEqual([history.user_id,history.target_distance_m,history.elapsed_ms],[owner,75,12340])
   const motion={motion_permission:'granted',motion_samples:300,motion_gaps:0,interrupted:false,max_speed_mps:8,max_accel_mps2:2}
-  const archive={...history,...motion}
-  const current={...archive,id:'10000000-0000-4000-8000-000000000960',created_at:'2026-09-11T12:00:00Z',
-    target_distance_m:60,observed_distance_m:60,elapsed_ms:8120,steps_count:30}
+  const runs=candidateHistory({...history,...motion})
   let login=false,profiles=0,consents=0,goals=0
   async function respond(req){
     const url=new URL(req.url()),path=url.pathname
@@ -146,38 +145,43 @@ export async function reloginAccount(original){
     if(path==='/rest/v1/ghost_run_sessions'){
       checkHistoryRead(req,url)
       profiles++
-      return {json:[current,archive]}
+      return {json:runs}
     }
     const reply=await offlineFetch(req.url(),{method:req.method(),headers:h,body:req.postData()})
     if(path==='/rest/v1/users'&&reply.ok)consents++
     return {status:reply.status,contentType:'application/json',body:await reply.text()}
   }
   return {respond,stored:raw=>JSON.parse(raw??'null')?.access_token===next.access_token,
-    afterPause:rejected=>afterPause(original,[current,archive],rejected),
+    afterPause:rejected=>afterPause(original,runs,rejected),
     counts:()=>({profiles,consents,goals})}
 }
 
-async function checkArchiveAndStats(page,origin,account,capture){
+async function checkActiveOnly(scope){
+  assert.doesNotMatch(await scope.textContent(),/75\s*m|12,34|Archiv/i)
+  assert.equal(await scope.locator('a[href*="distance=75"]').count(),0)
+}
+
+async function checkHistoryAndStats(page,origin,account,capture){
   const before=account.counts()
-  await page.locator('.st-last a').nth(1).click()
+  await page.locator('.st-last a').click()
   await page.waitForURL(origin+'/stats?history=1')
   const ledger=page.locator('.account-history')
   const result=ledger.locator('.st-result')
-  assert.equal(await result.locator('.st-verdict b').textContent(),'12,34 s')
-  assert.match(await result.locator('header small').textContent(),/75 m · Archiv/)
-  assert.equal(await result.getByRole('link',{name:'Sprint wählen'}).getAttribute('href'),'/races')
-  assert.equal(await ledger.locator('a[href*="distance=75"]').count(),0)
+  assert.equal(await result.locator('.st-verdict b').textContent(),'8,12 s')
+  assert.match(await result.locator('header small').textContent(),/60 m · Gespeichert/)
+  assert.equal(await result.getByRole('link',{name:'Nochmal'}).getAttribute('href'),'/races?mode=solo&distance=60')
+  await checkActiveOnly(ledger)
   const rows=ledger.locator('.st-ledger .st-row')
-  assert.equal(await rows.count(),2)
-  assert.match(await rows.first().textContent(),/60 m.*8,12 s/)
-  assert.equal(await rows.nth(1).getAttribute('aria-pressed'),'true')
+  assert.equal(await rows.count(),1)
+  assert.match(await rows.textContent(),/60 m.*8,12 s/)
+  assert.equal(await rows.getAttribute('aria-pressed'),'true')
   assert.deepEqual(await result.locator('.st-verdict').evaluate(el=>{
     const style=getComputedStyle(el)
     return [style.animationName,style.opacity,style.transform]
   }),['none','1','none'])
-  await capture('archive')
-  const archive=account.counts()
-  assert.ok(archive.profiles>before.profiles)
+  await capture('history-60')
+  const history=account.counts()
+  assert.ok(history.profiles>before.profiles)
   await ledger.getByRole('button',{name:'Zurück zum Verlauf'}).click()
   await result.waitFor({state:'detached'})
   await ledger.getByRole('link',{name:'Statistik und Wochenziel'}).click()
@@ -187,22 +191,22 @@ async function checkArchiveAndStats(page,origin,account,capture){
   await records.getByRole('button',{name:'Training',pressed:true}).waitFor()
   // The saved goal arrives independently of the history and its initial value is 1 km.
   await stats.locator('#stats-goal-select option[value="3000"]:checked').waitFor({state:'attached'})
-  assert.ok(account.counts().goals>archive.goals && account.counts().profiles>archive.profiles)
-  assert.equal(await stats.locator('[role=alert],a[href*="distance=75"]').count(),0)
+  assert.ok(account.counts().goals>history.goals && account.counts().profiles>history.profiles)
+  assert.equal(await stats.locator('[role=alert]').count(),0)
   assert.deepEqual(await records.locator('.week-metrics span').allTextContents(),['50 m','60 m','100 m'])
   assert.deepEqual(await records.locator('.week-metrics strong').allTextContents(),['—','00:08,12','—'])
-  assert.equal(await records.getByText('Archiv · 75 m · 00:12,34',{exact:true}).count(),1)
+  await checkActiveOnly(stats)
   await records.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
   const training=stats.locator('section[aria-labelledby=stats-duel] .week-metrics').last()
   assert.deepEqual(await training.locator('span').allTextContents(),['Läufe','Tage','Strecke'])
-  assert.deepEqual(await training.locator('strong').allTextContents(),['2','2','0,14 km'])
+  assert.deepEqual(await training.locator('strong').allTextContents(),['1','1','0,06 km'])
   await capture('records')
   await training.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
   await capture('training-days')
   await records.getByRole('button',{name:'1v1'}).click()
   await records.getByRole('button',{name:'1v1',pressed:true}).waitFor()
   assert.deepEqual(await records.locator('.week-metrics strong').allTextContents(),['—','—','—'])
-  assert.doesNotMatch(await records.textContent(),/75 m|00:12,34/)
+  await checkActiveOnly(stats)
 }
 
 async function regularPage({ctx,root,vault,key,origin,serve,account,failures,lateBridge=false}){
@@ -248,13 +252,14 @@ async function regularPage({ctx,root,vault,key,origin,serve,account,failures,lat
   return page
 }
 
-async function checkTimes(page){
+export async function checkTimes(page){
   await page.locator('.st-identity h1').filter({hasText:'AeroPilot'}).waitFor()
-  await page.locator('.st-last a').nth(1).waitFor()
+  await page.locator('.st-last a').first().waitFor()
   assert.equal(await page.locator('.st-records dt').first().textContent(),'Bestzeit · 60 m')
   assert.equal(await page.locator('.st-records dd').first().textContent(),'8,12 s')
-  assert.deepEqual(await page.locator('.st-last a strong').allTextContents(),['8,12 s','12,34 s'])
-  assert.match(await page.locator('.st-last a').nth(1).textContent(),/Archiv.*75 m/)
+  assert.deepEqual(await page.locator('.st-last a strong').allTextContents(),['8,12 s'])
+  assert.match(await page.locator('.st-last a').textContent(),/60 m.*Training/)
+  await checkActiveOnly(page.locator('[data-profile=member]'))
 }
 
 // Simulate a cached WebView, a transient read failure and a missed sign-out. Hold only
@@ -474,7 +479,7 @@ export async function checkRelogin({ctx,root,out,vault,pausedVault,key,proof,ori
   }
   try{
     await capture('relogin')
-    await checkArchiveAndStats(page,origin,account,capture)
+    await checkHistoryAndStats(page,origin,account,capture)
   }finally{await cdp.detach()}
   await page.goto(origin+'/settings')
   const haptics=page.getByRole('checkbox',{name:'Haptik · Reaktion & Ziel'})
@@ -492,5 +497,5 @@ export async function checkRelogin({ctx,root,out,vault,pausedVault,key,proof,ori
   assertOfflineAccount()
   await page.close()
   assert.deepEqual(failures,[])
-  console.log('951 account re-login, restored 60 m best, local Ghost, archive, weekly stats, kit, haptics and ranking privacy ok')
+  console.log('951 account re-login, restored 60 m best, local Ghost, hidden legacy finish, weekly stats, kit, haptics and ranking privacy ok')
 }

@@ -1,4 +1,4 @@
-import { isRecordLoginTarget } from './lib/recordNavigation';
+import { isRecordLoginTarget, invalidRankingDistance } from './lib/recordNavigation';
 import type { DuelRematch } from './hooks/useDuelRematch';
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -380,8 +380,8 @@ function ConnectedApp() {
             : <Navigate to={auth.user ? '/home' : '/login?next=/routes'} replace />} />
           <Route path="/map" element={<MapScreen key={raceSessionKey(auth.user)} auth={auth} onRematch={openRematch} />} />
           <Route path="/ghost-run" element={<GhostRunScreen key={raceSessionKey(auth.user)} auth={auth} />} />
-          <Route path="/leaderboard" element={<>
-            {menu.get('view') === 'records' || menu.get('classic') === '1' || menu.get('distance') === '75'
+          <Route path="/leaderboard" element={invalidRankingDistance(menu) ? <Navigate to="/leaderboard" replace/> : <>
+            {menu.get('view') === 'records' || menu.get('classic') === '1'
               ? <LeaderboardScreen key={raceSessionKey(auth.user)} userId={auth.user?.id} displayName={auth.user?.displayName} sessionSignal={auth.user?.sessionSignal} />
               : <AccountRankings key={raceSessionKey(auth.user)} userId={auth.user?.id} sessionSignal={auth.user?.sessionSignal}/>}
             <Nav userId={auth.user?.id} account/>

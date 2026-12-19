@@ -32,6 +32,8 @@ export async function checkAccountRequest(browser,output,session){
     const anon='preview-not-a-real-key',probe='/rest/v1/rpc/runnit_sprint_capability'
     const archive={id:'75000000-0000-4000-8000-000000000001',user_id:owner,
       occurred_at:'2025-12-01T10:00:00Z',target_distance_m:75,time_ms:12340,steps_count:42,distance_m:75}
+    const personal={id:'10000000-0000-4000-8000-000000000002',user_id:owner,
+      occurred_at:'2025-11-30T10:00:00Z',target_distance_m:100,time_ms:13240,steps_count:53,distance_m:100}
     const probes=[]
     let signedIn=false,requests=0,unconfirmed=false,confirmed=false,archiveRead=false
     await context.routeWebSocket('**/*',socket=>socket.close())
@@ -69,7 +71,7 @@ export async function checkAccountRequest(browser,output,session){
           if(path==='/rest/v1/archived_personal_duel_times'&&url.searchParams.get('user_id')==='eq.'+owner&&
              url.searchParams.get('select')==='id,user_id,occurred_at,target_distance_m,time_ms,steps_count,distance_m'){
             archiveRead=true
-            return route.fulfill({json:[archive]})
+            return route.fulfill({json:[archive,personal]})
           }
           if(path==='/auth/v1/user')return route.fulfill({json:session.user})
           if(path==='/rest/v1/users'&&url.searchParams.get('id')==='eq.'+owner)
@@ -125,24 +127,27 @@ export async function checkAccountRequest(browser,output,session){
       await page.goto(origin+'/stats')
       const history=page.locator('.st-history')
       const row=history.locator('.st-ledger .st-row')
-      await row.waitFor()
+      await row.first().waitFor()
+      assert.equal(await row.count(),1)
       assert.deepEqual(probes,['guest','owner'])
       assert.equal(archiveRead,true)
-      assert.match(await row.textContent(),/75 m · Eigenzeit/)
+      assert.match(await row.textContent(),/100 m · Eigenzeit/)
+      assert.doesNotMatch(await history.innerText(),/75 m|12,34 s/)
+      assert.equal(await history.getByRole('button',{name:'75 m',exact:true}).count(),0)
       assert.match(await row.textContent(),/Archiv/)
       assert.equal(await history.locator('a[href*="distance=75"]').count(),0)
-      await history.getByRole('button',{name:'75 m',exact:true}).click()
-      await page.waitForURL(origin+'/stats?distance=75')
+      await history.getByRole('button',{name:'100 m',exact:true}).click()
+      await page.waitForURL(origin+'/stats?distance=100')
       assert.equal(await history.locator('.st-quickest,.st-trend').count(),0)
       await row.click()
       const result=history.locator('.st-result')
       await result.waitFor()
       assert.equal(await result.locator('.st-verdict h2').textContent(),'Deine Zeit')
-      assert.equal(await result.locator('.st-verdict b').textContent(),'12,34 s')
+      assert.equal(await result.locator('.st-verdict b').textContent(),'13,24 s')
       assert.equal(await history.locator('.st-race-pair,.st-gap,.st-card,a[href*="distance=75"]').count(),0)
       assert.equal(await result.getByRole('button').count(),0)
-      assert.equal(await result.getByRole('link',{name:'Sprint wählen'}).getAttribute('href'),'/races')
-      assert.equal(await result.locator('.st-metrics').getAttribute('href'),'/dna?tab=history')
+      assert.equal(await result.getByRole('link',{name:'Nochmal'}).getAttribute('href'),'/races?mode=solo&distance=100')
+      assert.equal(await result.locator('.st-metrics').getAttribute('href'),'/dna?distance=100')
       await capture('archive')
       assert.equal(requests,0)
       archiveRead=false
@@ -175,7 +180,7 @@ export async function checkAccountRequest(browser,output,session){
       assert.deepEqual(errors,[])
       assert.equal(archiveRead,true)
       assert.deepEqual(probes,['guest','owner','owner'])
-      console.log('Offline 951 probes, legal pages, private 75 m archive and ambiguous account request verified. No hosted service used.')
+      console.log('Offline 951 probes, legal pages, private 100 m result and retired distance exclusion and ambiguous account request verified. No hosted service used.')
     }finally{await context.close()}
   })
 }

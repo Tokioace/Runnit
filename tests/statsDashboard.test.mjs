@@ -8,7 +8,7 @@ const when=new Date(2026,10,19,13,0,0); // Thursday, in the viewer's local timez
 const owner={id:'duel-1',occurredAt:new Date(2026,10,17,12,0).toISOString(),distanceM:50,
  timeMs:14521,stepsCount:52,measuredDistanceM:53.5,completed:true,
  outcome:'won',opponentTimeMs:15000};
-const ghost={id:'ghost-1',created_at:new Date(2026,10,19,9,0).toISOString(),target_distance_m:75,
+const ghost={id:'ghost-1',created_at:new Date(2026,10,19,9,0).toISOString(),target_distance_m:60,
  run_state:'finished',elapsed_ms:20000,observed_distance_m:74.8,steps_count:60,motion_permission:'granted'};
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 
@@ -47,7 +47,7 @@ test('records and formats are honest in empty and solo-only accounts',()=>{
  assert.equal(data.completedDuels,0);
  assert.equal(data.currentStreak,0);
  assert.equal(data.weeklyMeasuredDistanceM,null);
- assert.equal(data.bestTimes[75],null);
+ assert.equal(data.bestTimes[60],null);
  assert.equal(formatStatsDistance(null),'—');
  assert.equal(formatStatsDistance(50),'0,05 km');
  assert.equal(formatStatsTime(13420),'00:13,42');
@@ -212,7 +212,7 @@ test('record and performance tabs switch independently and never offer an archiv
  assert.match(screen,/<ModeTabs mode=\{recordMode\} set=\{setRecordMode\}/);
  assert.match(screen,/<ModeTabs mode=\{performanceMode\} set=\{setPerformanceMode\}/);
  assert.match(screen,/SPRINT_DISTANCES\.map/);
- assert.match(screen,/Archiv · 75 m/);
+ assert.doesNotMatch(screen,/Archiv · 75 m|bestTimes\[75\]/);
  assert.doesNotMatch(screen,/distance=75/);
 });
  test('profile links directly to the existing private run archive',()=>{
@@ -227,8 +227,8 @@ test('record and performance tabs switch independently and never offer an archiv
 
 test('private Ghost records remain separate by distance and exclude stopped or future sessions',()=>{
  const data=calculateStatsOverview([owner],[ghost,{...ghost,id:'fast',elapsed_ms:10000},{...ghost,id:'stop',run_state:'stopped',elapsed_ms:1},{...ghost,id:'future',created_at:'2099-01-01',elapsed_ms:2}],when);
- assert.deepEqual(data.bestTimes,{50:14521,60:null,75:null,100:null});
- assert.deepEqual(data.ghostBestTimes,{50:null,60:null,75:10000,100:null});
+ assert.deepEqual(data.bestTimes,{50:14521,60:null,100:null});
+ assert.deepEqual(data.ghostBestTimes,{50:null,60:10000,100:null});
  const page=read('src/screens/StatsScreen.tsx');
  assert.match(page,/recordMode==='duel'\?stats\.bestTimes\[d\]:stats\.ghostBestTimes\[d\]/);
 });
@@ -249,7 +249,7 @@ test('run archive expands on demand without silently claiming complete lifetime 
  const totals=calculateActivityTotals(races,ghosts,currentLocalWeekStart(when),when.getTime());
  const data=calculateStatsOverview(races,ghosts,when,totals);
  assert.deepEqual(data,calculateStatsOverview(races,ghosts,when));
- assert.deepEqual(data.bestTimes,{50:14521,60:null,75:null,100:18000});
+ assert.deepEqual(data.bestTimes,{50:14521,60:null,100:18000});
  assert.equal(data.completedDuels,2);assert.equal(data.wins,1);assert.equal(data.losses,1);
  assert.equal(data.weeklyMeasuredDistanceM,totals.weeklyDistanceM);
  assert.equal(calculateStatsOverview([{...owner,measuredDistanceM:0}],[],when).weeklyMeasuredDistanceM,0);
@@ -295,4 +295,11 @@ test('Stats goal display does not present an unconfirmed default or stale save c
   assert.deepEqual(calls,[5000]);
   assert.deepEqual(values,confirmed?[null,5000]:[null]);
  }
+});
+
+test('retired targets cannot change the active days, streak, totals or record slots',()=>{
+ const retiredDuel={...owner,id:'old-duel',distanceM:75,timeMs:9000};
+ const retiredGhost={...ghost,id:'old-ghost',target_distance_m:75,elapsed_ms:8500};
+ assert.deepEqual(calculateStatsOverview([retiredDuel],[retiredGhost],when),calculateStatsOverview([],[],when));
+ assert.deepEqual(calculateStatsOverview([owner,retiredDuel],[retiredGhost,ghost],when),calculateStatsOverview([owner],[ghost],when));
 });

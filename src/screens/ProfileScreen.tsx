@@ -28,6 +28,7 @@ import { useRunnerHistory } from '../hooks/useRunnerHistory';
 import { completeStatisticsEnabled } from '../lib/completeStatisticsMode';
 import { formatRaceTime, personalBest50, hasUniqueOwnedHistoryRows } from '../lib/runnerHistory';
 import '../styles/accountProfile.css';
+import { isSprintDistance, SPRINT_DISTANCES } from '../lib/sprintDistance';
 import { runnerMedals } from '../lib/runnerMedals';
 
 /**
@@ -208,10 +209,10 @@ function ProfileHub({ auth }: { auth: UseSupabaseUserReturn }) {
     void (async () => {
       const [identity, duels, initialGhosts] = await Promise.all([
         withRequestDeadline(() => supabase.auth.getUser(), 15000, controller.signal),
-        completeMode ? null : withRequestDeadline(signal => supabase.from('duel_results').select('duel_id,user_id,max_speed_mps,max_accel_mps2,step_length_m_avg,steps_count,time_ms,metrics_json')
-          .eq('user_id', user.id).order('created_at', { ascending: false }).order('duel_id', { ascending: false }).limit(200).abortSignal(signal), 15000, controller.signal),
+        completeMode ? null : withRequestDeadline(signal => supabase.from('duel_results').select('duel_id,user_id,max_speed_mps,max_accel_mps2,step_length_m_avg,steps_count,time_ms,metrics_json,duels!inner(target_distance_m)')
+          .eq('user_id', user.id).in('duels.target_distance_m', SPRINT_DISTANCES).order('created_at', { ascending: false }).order('duel_id', { ascending: false }).limit(200).abortSignal(signal), 15000, controller.signal),
         completeMode ? null : withRequestDeadline(signal => supabase.from('ghost_run_sessions').select('id,user_id,max_speed_mps,steps_count,elapsed_ms,observed_distance_m,motion_permission,target_distance_m,motion_samples,motion_gaps,interrupted,max_accel_mps2')
-          .eq('user_id', user.id).eq('run_state', 'finished').order('created_at', { ascending: false }).order('id', { ascending: false }).limit(200).abortSignal(signal), 15000, controller.signal),
+          .eq('user_id', user.id).eq('run_state', 'finished').in('target_distance_m', SPRINT_DISTANCES).order('created_at', { ascending: false }).order('id', { ascending: false }).limit(200).abortSignal(signal), 15000, controller.signal),
       ]);
       if (!active) return;
       if (!identity.error && identity.data.user?.id === user.id) {
@@ -227,7 +228,7 @@ function ProfileHub({ auth }: { auth: UseSupabaseUserReturn }) {
       // Older backends may not have the optional staged column yet.
       const ghosts = isMissingGhostAccelerationRead(initialGhosts.status, initialGhosts.error)
         ? await withRequestDeadline(signal => supabase.from('ghost_run_sessions').select('id,user_id,max_speed_mps,steps_count,elapsed_ms,observed_distance_m,motion_permission,target_distance_m,motion_samples,motion_gaps,interrupted')
-          .eq('user_id', user.id).eq('run_state', 'finished').order('created_at', { ascending: false }).order('id', { ascending: false }).limit(200).abortSignal(signal), 15000, controller.signal)
+          .eq('user_id', user.id).eq('run_state', 'finished').in('target_distance_m', SPRINT_DISTANCES).order('created_at', { ascending: false }).order('id', { ascending: false }).limit(200).abortSignal(signal), 15000, controller.signal)
         : initialGhosts;
       if (!active) return;
       // Use the same ownership and uniqueness contract as private runner history.
@@ -238,8 +239,11 @@ function ProfileHub({ auth }: { auth: UseSupabaseUserReturn }) {
         setPerformanceError(true);
         return;
       }
-      const duelRows = duels.data as SpeedRow[];
-      const ghostRows = ghosts.data as SpeedRow[];
+      // Use the configured target, never the measured GPS distance. Guard
+      // the bounded response too, before deriving any personal maxima.
+      const duelRows = duels.data.filter(({duels:target}) => target && typeof target === 'object' &&
+        'target_distance_m' in target && isSprintDistance(target.target_distance_m)) as SpeedRow[];
+      const ghostRows = ghosts.data.filter(row => isSprintDistance(row.target_distance_m)) as SpeedRow[];
       setPerformance(profilePerformance(duelRows, ghostRows));
     })().catch(() => {
       if (!active) return;
@@ -340,7 +344,7 @@ function ProfileHub({ auth }: { auth: UseSupabaseUserReturn }) {
   };
   const historyAvailable = Boolean(user) && !history.loading && !history.error && (!completeMode || history.statisticsComplete);
   const lastSprint = historyAvailable
-    ? history.ghostSessions.find(run => run.run_state === 'finished')
+    ? history.ghostSessions.find(run => run.run_state === 'finished' && isSprintDistance(run.target_distance_m))
     : null;
   const completedDuels = historyAvailable ? String(history.totals.completedDuels) : '—';
   const personalBest = historyAvailable ? personalBest50(history.totals) : {timeMs:null,mode:null};
@@ -451,7 +455,7 @@ function ProfileHub({ auth }: { auth: UseSupabaseUserReturn }) {
             </div>
           ) : <>
             {lastSprint && <Link className="profile-recent-sprint" to="/stats?history=1">
-              <span>{lastSprint.target_distance_m === 75 ? 'Archiv' : 'Letzter Sprint'} · {lastSprint.target_distance_m} m</span>
+              <span>Letzter Sprint · {lastSprint.target_distance_m} m</span>
               <strong>{formatRaceTime(lastSprint.elapsed_ms)} ›</strong>
             </Link>}
             <div className="rp-hub-detail-head">

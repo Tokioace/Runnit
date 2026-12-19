@@ -1,27 +1,35 @@
-import { RECORDED_DISTANCES, SPRINT_DISTANCES, duelMapEntry, type RecordedDistance } from './sprintDistance.ts';
+import { SPRINT_DISTANCES, duelMapEntry, isSprintDistance, requestedSprint, type SprintDistance } from './sprintDistance.ts';
 
 export type RecordTab = 'rivals' | 'ladder' | 'records';
 
-export function recordSelection(search:string):{tab:RecordTab;distance:RecordedDistance} {
+// Replace unsupported or ambiguous bookmarks before mounting a board or
+// loading any times. Drop the whole query, including private return values.
+export function invalidRankingDistance(params:URLSearchParams) {
+  const values=params.getAll('distance');
+  return values.length>1 || (values.length===1 && !SPRINT_DISTANCES.some(m=>String(m)===values[0]));
+}
+
+export function recordSelection(search:string):{tab:RecordTab;distance:SprintDistance} {
   const params=new URLSearchParams(search);
   const tab=params.get('tab');
-  const distance=RECORDED_DISTANCES.find(m=>String(m)===params.get('distance')) ?? 50;
+  const distance=requestedSprint(search);
   if(params.get('view')==='records' && (tab==='ladder'||tab==='rivals'))return {tab,distance};
-  return {tab:tab==='records'||params.get('view')==='records'||distance===75?'records':'rivals',distance};
+  return {tab:tab==='records'||params.get('view')==='records'?'records':'rivals',distance};
 }
 
 // Rebuild every link from the selection. Never forward a location, invitation,
 // region, private account reference or arbitrary part of the incoming URL.
-export function recordPath(tab:RecordTab,distance:RecordedDistance) {
+export function recordPath(tab:RecordTab,distance:SprintDistance) {
+  if(!isSprintDistance(distance))return '/leaderboard';
   return '/leaderboard?view=records'+(tab==='records'?'':'&tab='+tab)+'&distance='+distance;
 }
 
-export function recordDestinations(tab:RecordTab,distance:RecordedDistance) {
-  const archived=distance===75;
-  const target=archived?'/leaderboard':tab==='records'?'/leaderboard?distance='+distance:recordPath(tab,distance);
+export function recordDestinations(tab:RecordTab,distance:SprintDistance) {
+  const active=isSprintDistance(distance);
+  const target=!active?'/leaderboard':tab==='records'?'/leaderboard?distance='+distance:recordPath(tab,distance);
   return {
     login:'/login?next='+encodeURIComponent(target),
-    duel:archived?'/map':duelMapEntry(distance,true),
+    duel:active?duelMapEntry(distance,true):'/map',
   };
 }
 

@@ -103,6 +103,7 @@ try {
       if(req.method()==='POST'&&path===rpc){
         const args=req.postDataJSON()
         const distance=args.p_distance_m
+        assert.notEqual(distance,75,'Retired distance reached the public leaderboard')
         if(new URL(req.frame().url()).pathname==='/home'&&distance===60&&args.p_metric==='times'&&
           args.p_limit===3&&Object.keys(args).length===3)return route.fulfill({json:race})
         if(distance===50&&args.p_limit===100&&['speed','acceleration','wins','duels','streak'].includes(args.p_metric)){
@@ -124,7 +125,7 @@ try {
   page.setDefaultTimeout(7500)
   const requestBounds=new Map()
   async function capture(scene){
-    const allSizes=scene==='rankings-archive'||scene==='rankings-records'||scene==='rankings-loading'||scene.startsWith('dna-')||scene==='rankings-error'||scene==='rankings-empty'
+    const allSizes=scene==='rankings-100'||scene==='rankings-records'||scene==='rankings-loading'||scene.startsWith('dna-')||scene==='rankings-error'||scene==='rankings-empty'
     for(const [width,height] of (allSizes?[[390,844],[320,568],[440,956],[844,390]]:[[390,844],[320,568]])){
       await page.setViewportSize({width,height})
       await page.evaluate(async()=>{
@@ -182,11 +183,14 @@ try {
             [box.top+3,box.bottom-3].every(y=>retry.contains(document.elementFromPoint(box.x+box.width/2,y)))
         }),'Retry is hidden or crowded at '+width)
       }
-      if(scene==='rankings-archive'||scene==='rankings-records'){
+      if(scene==='rankings-100'||scene==='rankings-records'){
         assert.equal(await page.locator('.aero-dock').count(),1)
         assert.equal(await page.locator('.runnit-legends,.runnit-game-dock').count(),0)
         assert.ok(await page.locator('.account-records').evaluate(el=>{
           const targets=[...el.querySelectorAll('button,select')]
+          const choices=[...el.querySelectorAll('[aria-label="Renndistanz"] button')]
+          if(choices.map(button=>button.textContent).join('|')!=='50 m|60 m|100 m'||
+              choices.some(button=>button.offsetTop!==choices[0].offsetTop))return false
           const panel=el.querySelector('.soc-results')
           const row=el.querySelector('.soc-row')
           const label=el.querySelector('.record-picker span')
@@ -531,27 +535,36 @@ try {
   assert.equal(await showdown.locator('.sr-crest').count(),1)
   assert.equal(await showdown.locator('div').last().locator('.sr-crest').count(),1)
   showPair=false
-  standings.set(75,[score(1,owner,10210)])
+  standings.set(100,[score(1,owner,13210)])
   await records.getByRole('tab',{name:'Rekorde'}).click()
-  await records.getByRole('button',{name:'Archiv'}).click()
-  await ready.and(records.locator('[aria-label*="75 m"]')).waitFor()
+  await records.getByRole('button',{name:'100 m',exact:true}).click()
+  await ready.and(records.locator('[aria-label*="100 m"]')).waitFor()
   await own.waitFor()
-  assert.match(await ready.getAttribute('aria-label'),/75 m .Archiv./)
-  await page.goto(origin+'/leaderboard?distance=75&tab=records')
-  await own.waitFor()
-  assert.match(await ready.getAttribute('aria-label'),/75 m .Archiv./)
-  assert.equal(await page.locator('[aria-label="Renndistanz"] [aria-pressed=true]').textContent(),'Archiv')
-  assert.equal(await records.locator('a[href*="distance=75"]').count(),0)
+  assert.equal(await records.locator('[aria-label="Renndistanz"] [aria-pressed=true]').textContent(),'100 m')
   assert.equal(await board.count(),0)
-  assert.equal(distances.at(-1),75)
-  await capture('rankings-archive')
+  assert.equal(distances.at(-1),100)
+  await capture('rankings-100')
   await checkFaces(ready,'zoe',1)
   await records.getByRole('tab',{name:'Rivalen'}).click()
-  assert.equal(await records.getByRole('link',{name:'Neues Duell'}).getAttribute('href'),'/map')
+  assert.equal(await records.getByRole('link',{name:'Neues Duell'}).getAttribute('href'),'/map?distance=100')
   await records.getByRole('tab',{name:'Rekorde'}).click()
   await records.getByRole('link',{name:'Zeitvergleich'}).click()
-  await board.locator('.soc-row').first().waitFor()
-  assert.equal(distances.at(-1),60)
+  await rows.first().filter({hasText:'AeroPilot'}).waitFor()
+  assert.equal(distances.at(-1),100)
+
+  // Old bookmarks must leave neither an archive selector nor a private query behind.
+  async function checkRetiredLink(query){
+    const from=distances.length
+    await page.goto(origin+'/leaderboard?'+query)
+    await page.waitForURL(origin+'/leaderboard')
+    await rows.nth(1).waitFor()
+    assert.equal(await records.count(),0)
+    assert.equal(await tab(60).getAttribute('aria-pressed'),'true')
+    assert.doesNotMatch(await board.textContent(),/75 m|Archiv/)
+    assert.equal(await board.locator('a[href*="distance=75"]').count(),0)
+    assert.deepEqual(distances.slice(from),[60])
+  }
+  await checkRetiredLink('distance=75&tab=records')
 
   // Same board, same device and two identical public names. Only the live
   // session ID can select a private portrait, including after switching.
@@ -592,10 +605,8 @@ try {
   await capture('rankings-guest')
   // Only public tab and distance survive the login boundary. A guest may
   // back out of login or resume it with a session after a browser reload.
-  await page.goto(origin+'/leaderboard?view=records&distance=75')
-  await records.getByRole('tab',{name:'Rivalen'}).click()
+  await checkRetiredLink('view=records&distance=75&invite=discard')
   const signIn=records.getByRole('link',{name:'Anmelden',exact:true})
-  assert.equal(await signIn.getAttribute('href'),'/login?next=%2Fleaderboard')
   await page.goto(origin+'/leaderboard?view=records&distance=50&invite=discard')
   await records.getByRole('button',{name:'100 m',exact:true}).click()
   await page.waitForURL(origin+'/leaderboard?view=records&distance=100')

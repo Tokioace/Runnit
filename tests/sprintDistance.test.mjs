@@ -27,14 +27,18 @@ test('strict active distances, 75 only as history, query cannot arm unsupported 
   native.close();
 });
 
-test('60 and 75 coexist, with distinct private and paired best times',()=>{
+test('legacy storage cannot contribute to current private or paired totals',()=>{
   const at='2026-10-10T00:00:00Z';
   const runs=[60,75].map(distanceM=>({completed:true,timeMs:100*distanceM,distanceM,occurredAt:at}));
   const ghosts=[60,75].map(target_distance_m=>({run_state:'finished',created_at:at,steps_count:30,
     observed_distance_m:target_distance_m,target_distance_m,elapsed_ms:110*target_distance_m}));
   assert.equal(hasValidGhostHistoryMeasurements(ghosts),true);
   const totals=calculateActivityTotals(runs,ghosts,Date.parse(at));
-  assert.deepEqual([totals.best60Ms,totals.best75Ms],[6000,7500]);
-  assert.deepEqual([totals.ghostBestTimes[60],totals.ghostBestTimes[75]],[6600,8250]);
+  assert.equal(totals.best60Ms,6000);
+  assert.equal(totals.recordedSessions,2);
+  assert.equal(totals.weeklySessions,2);
+  assert.equal(totals.weeklyDistanceM,60);
+  assert.ok(!('best75Ms' in totals));
+  assert.deepEqual(totals.ghostBestTimes,{50:null,60:6600,100:null});
   assert.equal(calculateActivityTotals([runs[1]],[ghosts[1]],Date.parse(at)).best60Ms,null);
 });

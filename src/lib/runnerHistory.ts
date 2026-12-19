@@ -1,4 +1,4 @@
-import { RECORDED_DISTANCES, isRecordedDistance, type RecordedDistance } from './sprintDistance.ts';
+import { SPRINT_DISTANCES, isSprintDistance, isRecordedDistance, type SprintDistance } from './sprintDistance.ts';
 import { formatRaceSeconds } from './raceTimeDisplay.ts';
 
 type RaceOutcome = 'won' | 'lost' | 'tie' | 'pending';
@@ -31,8 +31,8 @@ export type ActivityTotals = {
   completedDuels: number; wins: number; losses: number; ties: number;
   recordedSessions: number; weeklySessions: number;
   weeklySteps: number | null; weeklyStepSessions: number; weeklyDistanceM: number | null;
-  best50Ms: number | null; best60Ms: number | null; best75Ms: number | null; best100Ms: number | null;
-  ghostBestTimes: Record<RecordedDistance, number | null>;
+  best50Ms: number | null; best60Ms: number | null; best100Ms: number | null;
+  ghostBestTimes: Record<SprintDistance, number | null>;
 };
 
 const nonnegative = (value: number | null | undefined): number | null =>
@@ -182,9 +182,9 @@ export function calculateActivityTotals(
   weekStartMs: number,
   asOfMs: number = Infinity,
 ): ActivityTotals {
-  const finishedRaces = races.filter(r => r.completed && Number.isFinite(r.timeMs) &&
+  const finishedRaces = races.filter(r => isSprintDistance(r.distanceM) && r.completed && Number.isFinite(r.timeMs) &&
     r.timeMs > 0 && isRecordedBy(r.occurredAt, asOfMs));
-  const finishedGhosts = ghosts.filter(g => g.run_state === 'finished' &&
+  const finishedGhosts = ghosts.filter(g => isSprintDistance(g.target_distance_m) && g.run_state === 'finished' &&
     Number.isFinite(g.elapsed_ms) && (g.elapsed_ms ?? 0) > 0 &&
     isRecordedBy(g.created_at, asOfMs));
   // Include exactly the selected local week, even across DST boundaries.
@@ -227,8 +227,8 @@ export function calculateActivityTotals(
     weeklySteps: steps.length ? Math.round(steps.reduce((a, b) => a + b, 0)) : null,
     weeklyStepSessions: steps.length,
     weeklyDistanceM: distances.length ? distanceTotal : null,
-    best50Ms: best(50), best60Ms: best(60), best75Ms: best(75), best100Ms: best(100),
-    ghostBestTimes: Object.fromEntries(RECORDED_DISTANCES.map(distance => {
+    best50Ms: best(50), best60Ms: best(60), best100Ms: best(100),
+    ghostBestTimes: Object.fromEntries(SPRINT_DISTANCES.map(distance => {
       const fastest = finishedGhosts.reduce<number | null>((min, g) => {
         if (g.target_distance_m !== distance) return min;
         const time = g.elapsed_ms as number;

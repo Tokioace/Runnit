@@ -2,7 +2,7 @@
 // transport, SDK, React entry and history remain real. The bridge and the URL
 // scheme are local stand-ins. This does not certify Keychain or an iOS build.
 import assert from 'node:assert/strict'
-import {checkRelogin} from './qa-ios-relogin.mjs'
+import {checkRelogin,checkTimes} from './qa-ios-relogin.mjs'
 import {mkdir,readFile} from 'node:fs/promises'
 import {createRequire} from 'node:module'
 import {resolve,sep} from 'node:path'
@@ -282,7 +282,7 @@ try{
           assert.equal(await board.locator('.ranking-tools a,.soc-board-lock').count(),4)
           assert.doesNotMatch(await board.innerText(),/AeroPilot|Dein Rang|75 m/)
         }
-        if(label==='account-profile')assert.match(await page.locator('.st-last').innerText(),/12,34 s/)
+        if(label==='account-profile')await checkTimes(page)
         if(label==='account-creator'){
           assert.equal(new URL(page.url()).pathname,'/runner')
           assert.equal(await page.locator('.kit-models [aria-pressed=true]').innerText().then(s=>s.toLowerCase()),'frau')

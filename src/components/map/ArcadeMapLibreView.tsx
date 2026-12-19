@@ -1,3 +1,4 @@
+import { isSprintDistance } from '../../lib/sprintDistance';
 import { BEARING_DEGREES, PITCH_DEGREES, STYLE_URL, styleDaylight, syncBuildings } from '../../lib/mapDaylight';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Map as GLMap, Marker, Popup, setWorkerUrl } from 'maplibre-gl';
@@ -229,7 +230,8 @@ function detailElement(run: ArcadeVectorRun, onJoin: () => void, onCancel: () =>
   const distanceText = distance == null || !Number.isFinite(distance) ? 'Entfernung nicht verfügbar' :
     distance >= 1000 ? (distance / 1000).toFixed(1).replace('.', ',') + ' km entfernt' : Math.round(distance) + ' m entfernt';
   addLine('⌖ ' + distanceText);
-  addLine('♧ 1/2 · ' + run.distanceMeters + ' m · @' + run.hostUsername);
+  if (isSprintDistance(run.distanceMeters)) addLine('♧ 1/2 · ' + run.distanceMeters + ' m · @' + run.hostUsername);
+  else addLine('Sage das offene Duell ab, um ein neues zu starten.');
   if (run.isDemo) addLine('DEMO · FIKTIVER GEGNER', 'runnit-gl-demo-status');
   if (run.isOwn) addLine('DEIN OFFENES RENNEN', 'runnit-gl-own-status');
   // One server-authoritative mini countdown for BOTH own and foreign races.

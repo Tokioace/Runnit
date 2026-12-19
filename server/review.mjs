@@ -1,9 +1,9 @@
-import {duelComparison, hasTrace, provenDuel} from './social.mjs'
+import {duelComparison, hasTrace, provenDuel, visibleRun} from './social.mjs'
 
 // Reconstruct standings at the finish against the other best times visible now.
 // Only the already shared duel time is comparable without a public profile.
 export function review(db,user,{id,duelId}){
-  const run=db.prepare('SELECT rowid, * FROM runs WHERE user_id=? AND (id=? OR duel_id=?)').get(user,id||null,duelId||null)
+  const run=db.prepare(`SELECT rowid, * FROM runs r WHERE user_id=? AND (id=? OR duel_id=?) AND ${visibleRun}`).get(user,id||null,duelId||null)
   return reviewRun(db,user,run)
 }
 

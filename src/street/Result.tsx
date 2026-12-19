@@ -11,7 +11,7 @@ import ResultCard from './ui/ResultCard'
 import { comparisonTime, duelRequestPath, type Person } from './social/shared'
 import type { Progress, Point } from './geometry'
 import { formatRaceTime } from '../lib/runnerHistory'
-import { isSprintDistance, SPRINT_DISTANCES, RECORDED_DISTANCES } from '../lib/sprintDistance'
+import { isSprintDistance, SPRINT_DISTANCES } from '../lib/sprintDistance'
 import { closestTimeGap,courseTime } from './resultPrecision'
 import { raceSoundAllowed, sharedRaceAudioContext } from '../lib/arcadeRaceAudio'
 import { announce } from './motion/announcer'
@@ -237,10 +237,9 @@ export function HistoryView({userId}:Account){
   const [attempt,retry]=useState(0)
   const [loading,load]=useState<string>()
   const request=useRef<AbortController>()
-  const distance=RECORDED_DISTANCES.find(m=>String(m)===query.get('distance'))
+  const distance=SPRINT_DISTANCES.find(m=>String(m)===query.get('distance'))
   const routes=!distance&&query.has('routes')
-  const archive=distance===75||records[75]||runs?.some(r=>!isCourse(r)&&r.distance===75)
-  const options=['Alle',...SPRINT_DISTANCES.map(m=>m+' m'),...(archive?['75 m']:[]),'Routen']
+  const options=['Alle',...SPRINT_DISTANCES.map(m=>m+' m'),'Routen']
   const choice=distance?distance+' m':routes?'Routen':'Alle'
   const visible=runs?.filter(r=>distance?!isCourse(r)&&r.distance===distance:!routes||isCourse(r))
   // The list is capped. Never imply that its quickest complete time is an
@@ -310,15 +309,17 @@ export function HistoryView({userId}:Account){
     const c=new AbortController()
     api<{runs:Stored[],recordRuns?:Record<number,Stored>}>('summary',{historyOnly:true},c.signal).then(r=>{
       if(c.signal.aborted)return
-      set(r.runs)
-      setRecords(r.recordRuns??{})
+      const active=r.runs.filter(row=>isCourse(row)||isSprintDistance(row.distance))
+      const best=Object.values(r.recordRuns??{}).filter(row=>!isCourse(row)&&isSprintDistance(row.distance))
+      set(active)
+      setRecords(Object.fromEntries(best.map(row=>[row.distance,row])))
       // Treat history state only as a selection hint. Resolve the ID against
       // this account's response, never request a foreign or stale reference.
       // A return from a rematch goes to the list, without re-reading a replay.
       if(userId&&state?.profileOwner===userId&&state.rowId&&Number.isFinite(state.rowTop)){
         anchor.current={id:state.rowId,top:state.rowTop}
       }else if((fromDna||(userId&&state?.profileOwner===userId))&&state.personalRun){
-        const row=r.runs.find(r=>r.id===state.personalRun)??Object.values(r.recordRuns??{}).find(r=>r.id===state.personalRun)
+        const row=active.find(r=>r.id===state.personalRun)??best.find(r=>r.id===state.personalRun)
         if(row)void inspect(row)
         else warn('Der Lauf ist nicht mehr in der aktuellen Liste.')
       }
@@ -334,6 +335,7 @@ export function HistoryView({userId}:Account){
     try{
       const data=await api<Stored>('run.read',{id:row.id},c.signal)
       if(c.signal.aborted)return
+      if(data.id!==row.id||data.distance!==row.distance||isCourse(row)!==isCourse(data))throw Error('Unexpected run')
       if(button){
         const rowTop=button.getBoundingClientRect().top
         anchor.current={id:row.id,top:rowTop}
@@ -355,7 +357,7 @@ export function HistoryView({userId}:Account){
     <header className="st-history-head">
       {selected?<button className="aero-glass" aria-label="Zurück zum Verlauf" ref={exit} onClick={backToList}><ArrowLeft/></button>
         :<Link className="aero-glass" to={back} aria-label={fromDna?'Zurück zur Runner DNA':state?.fromHome?'Home':'Profil'}><ArrowLeft/></Link>}
-      <div><small><History size={17} aria-hidden/>{cityMode?'Demo · ':''}{distance===75?'Archiv':choice==='Alle'?'Verlauf':choice}</small><h1>Meine Rennen</h1></div>
+      <div><small><History size={17} aria-hidden/>{cityMode?'Demo · ':''}{choice==='Alle'?'Verlauf':choice}</small><h1>Meine Rennen</h1></div>
       {selected?<time dateTime={new Date(selected.created).toISOString()}>
         {new Date(selected.created).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})}
       </time>:fastest&&<button className="st-quickest" onClick={()=>inspect(fastest)} aria-label={(record?'Persönliche Bestzeit öffnen, ':'Schnellsten Lauf der Liste öffnen, ')+listTime(fastest)}>
@@ -374,14 +376,14 @@ export function HistoryView({userId}:Account){
         <strong>{delta===0?'Gleich schnell':margin(Math.abs(delta))+(delta<0?' schneller':' langsamer')}</strong>
       </>}/>
     </section>}
-    {!cityMode && !error && !selected && runs?.length===0 && !routes && distance!==75
+    {!cityMode && !error && !selected && runs?.length===0 && !routes
       ? <FirstRun key={distance??0} search={query.toString()}/>
       : <section ref={ledger} className="aero-glass st-box st-ledger" aria-busy={!!loading}>
       {!feature&&visible&&visible.length>0&&<small>{visible.length} {visible.length===1?'Lauf':'Läufe'} · {cityMode?'Fiktive Demozeiten':'Web-Beta · Testzeiten'}{runs.length===200?' · Letzte 200':''}</small>}
       {!runs&&!error && <p role="status">Läufe werden geladen …</p>}
       {visible?.length===0&&<>
         <h2>{runs.length===200?'Kein Treffer in den letzten 200 Läufen':distance?'Noch kein Lauf über '+distance+' m':routes?'Noch keine Street Route':'Dein erster Lauf wartet.'}</h2>
-        {distance===75||(runs.length===200&&choice!=='Alle')?<button className="aero-button" onClick={()=>filter('Alle')}>Alle Läufe</button>
+        {(runs.length===200&&choice!=='Alle')?<button className="aero-button" onClick={()=>filter('Alle')}>Alle Läufe</button>
           :<Link to={routes?'/routes':distance?'/races?distance='+distance:'/races'} className="aero-cta"><Flag/>{routes?'Strecken entdecken':'Zum Start'}</Link>}
       </>}
       {visible?.map(r=><button key={r.id} data-run={r.id} className="st-row" aria-pressed={selected?.id===r.id} onClick={e=>inspect(r,e.currentTarget)}>

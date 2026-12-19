@@ -116,7 +116,8 @@ export function watchReplay({model,position,displayed,playing,duration,rate,expa
   let start=performance.now(),initial=position.current
   // A tempo change can mount a new clock between two paints. The
   // current position can already be ahead of the committed UI.
-  let retired=false,published=displayed??initial
+  const mountedStamp=displayed??initial
+  let retired=false
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)')
   const interval=1000/60
   let retryAfter=150
@@ -166,8 +167,7 @@ export function watchReplay({model,position,displayed,playing,duration,rate,expa
     // Coalesce only ordinary ticks. Keep seeks and race boundaries
     // immediate, and cap the hold if a driver never signals completion.
     if(crossed||position.current===duration||(due&&canPaint(now))){
-      published=position.current
-      seek(published)
+      seek(position.current)
       last=now
       // After a stall, skip missed frames instead of queuing.
       next=!crossed&&smooth&&next&&now-next<interval?next+interval:now+interval
@@ -182,7 +182,7 @@ export function watchReplay({model,position,displayed,playing,duration,rate,expa
     if(position.current>=0||(!reduced.matches&&!model?.unavailable))return
     waiting=0
     start=performance.now()
-    published=initial=position.current=0
+    initial=position.current=0
     seek(0)
   }
   if(initial<0){
@@ -195,7 +195,10 @@ export function watchReplay({model,position,displayed,playing,duration,rate,expa
   function pause(){
     if(retired)return
     retire()
-    if(published!==position.current)seek(position.current)
+    // A dialog focus or tap may commit before React applies the last
+    // animation update. Reassert the clock with the stop at the same
+    // priority, even if a frame already enqueued this exact timestamp.
+    if(mountedStamp!==position.current)seek(position.current)
     stop(false)
   }
   function hide(){if(document.hidden)pause()}

@@ -536,6 +536,24 @@ test('context loss after a successful draw notifies a paused replay until recove
   assert.deepEqual(states,[[false,true],[true,false],[false,false]])
 })
 
+test('a dialog pause commits the queued animation tick with the stop even before a GPU stall',t=>{
+  const r=replay(t,{time:166,rate:.25})
+  r.advance(32)
+  assert.equal(r.position.current,174)
+  // The animation requested 174, but React may defer this update behind
+  // the dialog's discrete focus event. Simulate an uncommitted frame.
+  assert.deepEqual(r.painted.splice(0),[174])
+  const queued=[...r.queue.values()][0]
+  r.model.pause()
+  assert.deepEqual(r.stopped,[false])
+  assert.deepEqual(r.painted,[174])
+  queued(2000)
+  r.advance(500)
+  assert.deepEqual(r.painted,[174])
+  assert.equal(r.queue.size,0)
+  r.close()
+})
+
 test('a manual pause publishes a coalesced GPU tick once and retires the old callback before a seek',t=>{
   const r=replay(t,{time:1600,rate:2})
   const gpu=device()

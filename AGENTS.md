@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 19.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V475
+Stand 19.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V476
 
 ## Jetzt einsteigen
 
@@ -18,6 +18,7 @@ Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritt
 
 - Vorrang seit 17.12. hat die externe Beta. Die Überarbeitung der Hände ist beendet. Creator und Replay parallel zur Integration weiterentwickeln. Die bisherige interne TestFlight-Diagnose ist keine externe Freigabe.
 - Eine eigene Art Direction prüft den vollständigen Ablauf mit der Referenzmatrix und realen Renderings, schlägt konkrete Verbesserungen vor und setzt die ausgewählten Entwürfe um. Regelmäßig die Übersicht aktualisieren und kleine Bildschirme, Fehlerzustände und Zwischenansichten einschließen.
+- V476 [Nur 50, 60 und 100 m als Sprint](docs/street-qa.md#v476). Der aktuelle Eigentümerwunsch hat Vorrang vor früheren Archivansichten und Screenshots. Keine 75-m-Sprints in der App, auch nicht im Verlauf, in Rekorden, Replays, Wertungen und Abzeichen. Alte Rohdaten in der Datenbank, Keychain und offenen Bestätigungen erhalten. Niemals auf eine aktive Distanz umschreiben. Freie Street Routes bleiben unabhängig von den Sprintdistanzen.
 - V475 [Ghost-Abstand und Zielmarke](docs/street-qa.md#v475). Die Position des Ghosts ausdrücklich relativ zum Läufer nennen. Bei knapper Kartenfläche die Beschriftung von B versetzen und die GPS-Punkte beibehalten.
 - V474 [Sichere Wiederaufnahme nach einem Lesefehler](docs/street-qa.md#v474). Vor dem ersten iOS-Client die Lesbarkeit des ursprünglichen Eintrags prüfen. Unvollständige Antworten nie als Abmeldung oder leeren Speicher deuten. Nach erfolgreicher Abfrage weiterhin die normale Prüfung und Erneuerung des SDK verwenden.
 - V473 [Kalender und Duellbilanz](docs/street-qa.md#v473). Offline keine nutzlose Aktualisierung anbieten. Beim Wechsel von der Bilanz zu Karte, offenen Duellen und Rekorden nur die aktive Sprintauswahl übernehmen.

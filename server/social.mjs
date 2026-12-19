@@ -4,7 +4,7 @@ import { determineDuelOutcome, validateDuelResultRows } from '../src/lib/duelOut
 import { profilePerformance } from '../src/lib/profilePerformance.ts';
 import { runnerMedals } from '../src/lib/runnerMedals.ts';
 import { PRIVATE_START_WINDOW_MS } from '../src/street/privatePlan.ts';
-import { SPRINT_DISTANCES as distances, RECORDED_DISTANCES } from '../src/lib/sprintDistance.ts';
+import { SPRINT_DISTANCES as distances } from '../src/lib/sprintDistance.ts';
 
 // Local beta only. No Supabase credentials, remote grants, service role or social
 // state in the client. The authenticated request dispatcher supplies userId.
@@ -61,6 +61,20 @@ function sprint(n) {
   return n;
 }
 const emptySettings = {accepts:1, listed:0, city:'', country:'', notices:1};
+// Apply the same selection before pagination, record calculation and detail reads.
+// Only sprints use a fixed distance. A route keeps its actual measured length.
+const sprintMeters = distances.join(',');
+export const visibleRun = `((r.route_id IS NULL AND r.distance IN (${sprintMeters}))
+  OR (r.route_id IS NOT NULL AND r.mode='route'))`;
+// Existing typed cards can outlive a retired sprint. Keep messages, unread
+// counts and appointments in sync without changing the saved conversations.
+const visiblePost = `CASE p.kind
+  WHEN 'challenge' THEN json_extract(p.body,'$.challenge.distance') IN (${sprintMeters})
+  WHEN 'result' THEN json_extract(p.body,'$.result.mode')='route'
+    OR json_extract(p.body,'$.result.distance') IN (${sprintMeters})
+  WHEN 'plan' THEN json_extract(p.body,'$.route') IS NOT NULL
+    OR json_extract(p.body,'$.distance') IN (${sprintMeters})
+  ELSE 1 END`;
 const finishedRun = 'ms>0 AND distance>0';
 const knownRun = `eligible=1 AND ${finishedRun}`;
 const traceCheck = points => `CASE WHEN json_valid(${points}) THEN json_array_length(${points})>=2 ELSE 0 END`;
@@ -73,7 +87,7 @@ const noBlock = 'NOT EXISTS(SELECT 1 FROM sr_blocks WHERE (actor=? AND target=u.
 // predate matches and may have two-sample traces. They count personally
 // but never grant access to another runner's time or contact details.
 export const provenDuel = `(r.mode='duel' AND r.eligible=1 AND r.duel_id IS NOT NULL AND r.duel_id<>''
-  AND r.route_id IS NULL AND r.distance IN (${RECORDED_DISTANCES.join(',')})
+  AND r.route_id IS NULL AND r.distance IN (${sprintMeters})
   AND (SELECT COUNT(*)=2 AND SUM(p.user_id<>r.user_id)=1 AND SUM(CASE
     WHEN p.mode='duel' AND p.eligible=1 AND p.route_id IS NULL AND p.distance=r.distance
       AND p.ms>0 AND typeof(p.ms)='integer' AND p.ms<=9007199254740991 AND json_valid(p.points)
@@ -146,10 +160,9 @@ export async function social({db, userId, action, data = {}}) {
     const query=db.prepare(`SELECT r.id,r.mode,r.distance,r.ms,r.eligible${ghost?',r.points':''}
       FROM runs r WHERE r.user_id=? AND r.created BETWEEN 0 AND ? AND ${finishedRun}
       ${id?'AND r.id=?':''}
-      AND ((r.route_id IS NULL AND (${completeTraining} OR ${provenDuel}))
+      AND ((r.route_id IS NULL AND r.distance IN (${sprintMeters}) AND (${completeTraining} OR ${provenDuel}))
         ${ghost?'':`OR CASE WHEN r.mode='route' AND EXISTS (
           SELECT 1 FROM routes t WHERE t.id=r.route_id AND t.public=1) THEN ${hasTrace} ELSE 0 END`})
-      ${ghost?`AND r.distance IN (${distances.join(',')})`:''}
       ORDER BY r.created DESC,r.id`);
     const args=id?[me,now,id]:[me,now];
     if(!ghost)return query.get(...args)??null;
@@ -203,7 +216,7 @@ export async function social({db, userId, action, data = {}}) {
       SELECT r.id,r.user_id,r.distance,r.route_id,r.ms,r.created,u.name
       FROM runs r JOIN users u ON u.id=r.user_id JOIN sr_settings s ON s.user=u.id AND s.listed=1
       WHERE ${knownRun} AND r.created<=? AND ${noBlock}
-      AND (r.route_id IS NULL AND r.distance IN (${distances.join(',')}) AND ${sprintEvidence}
+      AND (r.route_id IS NULL AND r.distance IN (${sprintMeters}) AND ${sprintEvidence}
         OR ${publicRouteTime})
     )
     SELECT v.id,v.name,v.user_id AS runner,v.distance,v.route_id AS route,v.ms FROM visible v
@@ -250,7 +263,7 @@ export async function social({db, userId, action, data = {}}) {
         // Removing a member keeps the crew history. Apply the same author
         // visibility as social.thread to counts, ordering and reminders.
         const entries=all(`WITH visible AS NOT MATERIALIZED (
-            SELECT p.id,p.room,p.author,p.at FROM sr_posts p JOIN users u ON u.id=p.author WHERE ${noBlock}
+            SELECT p.id,p.room,p.author,p.at FROM sr_posts p JOIN users u ON u.id=p.author WHERE ${noBlock} AND ${visiblePost}
           )
           SELECT r.id,r.title,r.owner,r.pair IS NOT NULL AS direct,m.joined,m.muted,
           (SELECT name FROM users WHERE id=m.invitedBy) inviter,
@@ -273,7 +286,7 @@ export async function social({db, userId, action, data = {}}) {
           LEFT JOIN sr_votes v ON v.post=p.id AND v.user=m.user
           LEFT JOIN sr_members peer ON r.pair IS NOT NULL AND peer.room=m.room AND peer.user<>m.user AND peer.joined IS NOT NULL
           LEFT JOIN sr_votes reply ON reply.post=p.id AND reply.user=peer.user
-          WHERE p.kind='plan' AND p.cancelled=0 AND p.at>=? AND ${noBlock}`,me,now-366*86400000,me,me)) {
+          WHERE p.kind='plan' AND p.cancelled=0 AND p.at>=? AND ${noBlock} AND ${visiblePost}`,me,now-366*86400000,me,me)) {
           const entry=roomsById.get(row.room);
           if(row.choice===-1) continue;
           const body=JSON.parse(row.body);
@@ -373,7 +386,7 @@ export async function social({db, userId, action, data = {}}) {
       const posts=all(`SELECT p.id,p.author,u.name,p.kind,p.body,p.cancelled,p.at,
           CASE WHEN p.cancelled AND p.author=? THEN p.nonce END AS revokedNonce
           FROM sr_posts p JOIN users u ON u.id=p.author
-        WHERE p.room=? AND p.id<? AND ${noBlock} ORDER BY p.id DESC LIMIT 50`,me,room,before,me,me).reverse()
+        WHERE p.room=? AND p.id<? AND ${noBlock} AND ${visiblePost} ORDER BY p.id DESC LIMIT 50`,me,room,before,me,me).reverse()
         .map(p=>({...p,body:JSON.parse(p.body),votes:[],route:null}));
       // A room polls while visible. Batch just this page of authorized
       // posts and recheck membership, blocks and public status every read.
@@ -459,7 +472,7 @@ export async function social({db, userId, action, data = {}}) {
     }
     const post=cleanPost(data.post);
     const p=one(`SELECT p.author,p.kind,p.cancelled,p.body FROM sr_posts p JOIN users u ON p.author=u.id
-      WHERE p.id=? AND p.room=? AND ${noBlock}`,post,room,me,me);
+      WHERE p.id=? AND p.room=? AND ${noBlock} AND ${visiblePost}`,post,room,me,me);
     requireThat(p);
     switch(action) {
       case 'social.seen':
@@ -528,14 +541,14 @@ const historyFields = `r.id,r.user_id,r.distance,
 export function personalHistory(db, me, includeRecords) {
   const now=Date.now();
   const runs=me ? db.prepare(`SELECT ${historyFields} FROM runs r
-    WHERE r.user_id=? AND r.created BETWEEN 0 AND ? ORDER BY r.created DESC,r.id LIMIT 200`).all(me,now) : [];
+    WHERE r.user_id=? AND r.created BETWEEN 0 AND ? AND ${visibleRun} ORDER BY r.created DESC,r.id LIMIT 200`).all(me,now) : [];
   if(!includeRecords) return {runs};
   // The 200-row feed is not the scope of a personal record. Rank only
-  // candidate IDs first and read the four small winning projections.
+  // candidate IDs first and read only the winning projections.
   const records=me ? db.prepare(`WITH ranked AS (
       SELECT r.id,row_number() OVER (PARTITION BY r.distance ORDER BY r.ms,r.created DESC,r.id) AS pos
       FROM runs r WHERE r.user_id=? AND r.route_id IS NULL AND r.ms>0 AND r.created BETWEEN 0 AND ?
-        AND r.distance IN (${RECORDED_DISTANCES.join(',')})
+        AND r.distance IN (${sprintMeters})
         AND ((${completeTraining}) OR ${provenDuel})
     ) SELECT ${historyFields} FROM ranked JOIN runs r ON r.id=ranked.id WHERE ranked.pos=1`)
     .all(me,now) : [];
@@ -613,10 +626,10 @@ function profile({all,person,settings,me,now},data) {
   const {listed,city,country}=settings(id);
   if(id!==me && !listed) return {...p,private:true};
   const own=id===me;
-  const rows=all(`SELECT r.id,r.distance,r.ms,r.speed AS max_speed_mps,r.accel AS max_accel_mps2,
+  const rows=all(`SELECT r.id,r.distance,r.distance AS target_distance_m,r.ms,r.speed AS max_speed_mps,r.accel AS max_accel_mps2,
     r.created,r.mode,r.duel_id,r.route_id,r.eligible, t.public AS route_public,t.owner AS route_owner
     FROM runs r LEFT JOIN routes t ON t.id=r.route_id
-    WHERE r.user_id=? AND ${finishedRun} AND r.created BETWEEN 0 AND ?
+    WHERE r.user_id=? AND ${finishedRun} AND r.created BETWEEN 0 AND ? AND ${visibleRun}
     AND (r.mode<>'duel' OR ${provenDuel})
     AND (eligible=1 OR (? AND (r.mode='route' OR (${completeTraining}))))
     AND (r.route_id IS NULL OR t.public=1 OR ?)
@@ -626,7 +639,7 @@ function profile({all,person,settings,me,now},data) {
   const periodStart=now-28*86400000;
   // Both radar traces must pass the same evidence check. Keep these rows
   // separate from the profile's historical awards and previous 28-day view.
-  const evidence=!own && data.compare===true ? all(`SELECT r.user_id,r.distance,r.ms,r.speed AS max_speed_mps,
+  const evidence=!own && data.compare===true ? all(`SELECT r.user_id,r.distance,r.distance AS target_distance_m,r.ms,r.speed AS max_speed_mps,
     r.accel AS max_accel_mps2,r.created,r.mode,r.duel_id,r.route_id,r.eligible
     FROM runs r WHERE r.user_id IN (?,?) AND ${knownRun} AND r.created>? AND r.created<=?
       AND (${provenDuel}
@@ -652,14 +665,14 @@ function profile({all,person,settings,me,now},data) {
   let improved=false, endurance=0;
   for(const row of [...rows].reverse()) {
     if(row.route_id) { endurance=Math.max(endurance,row.distance); continue; }
-    if(!RECORDED_DISTANCES.includes(row.distance)) continue;
+    if(!distances.includes(row.distance)) continue;
     const date=new Date(row.created).toISOString();
     if(row.mode==='duel') {
       if(!row.duel_id) continue;
       const pair=(duelsById.get(row.duel_id)||[]).filter(r=>r.distance===row.distance);
       const outcome=determineDuelOutcome(pair,id,'completed');
       if(outcome==='pending') continue;
-      duels.push({completed:true,timeMs:row.ms,occurredAt:date,outcome,versusMe:id!==me&&pair.some(r=>r.user_id===me)});
+      duels.push({completed:true,distanceM:row.distance,timeMs:row.ms,occurredAt:date,outcome,versusMe:id!==me&&pair.some(r=>r.user_id===me)});
     } else solo.push({run_state:'finished',elapsed_ms:row.ms,created_at:date,target_distance_m:row.distance});
     const last=records[row.distance];
     if(last && row.ms<last) improved=true;

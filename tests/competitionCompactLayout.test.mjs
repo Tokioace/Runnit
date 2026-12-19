@@ -37,10 +37,10 @@ test('rival summaries show recorded races and skip empty rows', () => {
   assert.match(screen, /!r.archivedPersonal&&r.outcome!=='pending'/);
 });
 
-test('new duel and archive have separate controls, only records offer historical distances', () => {
+test('duels and records offer only current sprints', () => {
   assert.match(screen, /className="aero-cta" to=\{destinations\.duel\}/);
-  assert.match(screen, /RECORDED_DISTANCES\.map/);
-  assert.match(screen, /d===75\?'Archiv'/);
+  assert.match(screen, /SPRINT_DISTANCES\.map/);
+  assert.doesNotMatch(screen, /Archiv|RECORDED_DISTANCES/);
   assert.doesNotMatch(screen, /\/map\?distance=/);
 });
 

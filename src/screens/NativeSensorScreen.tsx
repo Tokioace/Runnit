@@ -1,4 +1,4 @@
-import { type SprintDistance } from '../lib/sprintDistance.ts';
+import { isSprintDistance, type SprintDistance } from '../lib/sprintDistance.ts';
 import {useEffect,useRef,useState} from 'react';
 import {Link,useNavigate} from 'react-router-dom';
 import {withRequestDeadline} from '../lib/requestDeadline';
@@ -164,7 +164,7 @@ export default function NativeSensorScreen(){
    }
   }
  };
- const sprint=report?.sprint;
+ const sprint=report?.sprint && isSprintDistance(report.sprint.targetM) ? report.sprint : undefined;
  const analysis=report?.motionAnalysis;
  const consistency=report&&report.status!=='running'&&sprint?assessNativeConsistency(report):null;
  const stepDifference=analysis?nativeStepDifference(analysis.candidates,manualSteps):null;
@@ -210,7 +210,7 @@ export default function NativeSensorScreen(){
      Ohne Sensorbestätigung zurück
     </Link>}
    </div>
-   {report?.status==='running'&&!sprint&&<section className="aero-glass space-y-3 p-4">
+   {report?.status==='running'&&!report.sprint&&<section className="aero-glass space-y-3 p-4">
     <label htmlFor="native-target">Abgemessene Teststrecke</label>
     <select id="native-target" className="w-full rounded-lg bg-[#141b2a] p-3" value={target}
      disabled={armBusy||stopBusy} onChange={e=>setTarget(Number(e.target.value) as SprintDistance)}>

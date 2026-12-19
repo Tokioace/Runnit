@@ -1,15 +1,15 @@
 import { routeAward } from './accountRouteHistory.ts';
 import { runnerMedals } from './runnerMedals.ts';
-import { isRecordedDistance, isSprintDistance, type SprintDistance } from './sprintDistance.ts';
+import { isSprintDistance, type SprintDistance } from './sprintDistance.ts';
 import { profilePerformance } from './profilePerformance.ts';
 import type { RaceHistoryItem, StoredGhostSession } from './runnerHistory.ts';
 
 // Same presentation rules as the Street profile. Derive local progress only
 // from loaded, finished races. Never write XP, publish a score, or infer a city.
 export function accountSprintProfile(races: readonly RaceHistoryItem[], ghosts: readonly StoredGhostSession[], now: number, session?: AbortSignal, initialDistance: SprintDistance = 100) {
-  const duels = races.filter(r => r.completed && !r.archivedPersonal && isRecordedDistance(r.distanceM) &&
+  const duels = races.filter(r => r.completed && !r.archivedPersonal && isSprintDistance(r.distanceM) &&
     r.timeMs > 0 && Number.isFinite(r.timeMs) && Date.parse(r.occurredAt) <= now);
-  const solo = ghosts.filter(g => g.run_state === 'finished' && isRecordedDistance(g.target_distance_m) &&
+  const solo = ghosts.filter(g => g.run_state === 'finished' && isSprintDistance(g.target_distance_m) &&
     typeof g.elapsed_ms === 'number' && g.elapsed_ms > 0 && Number.isFinite(g.elapsed_ms) && Date.parse(g.created_at) <= now);
   const recent = [
     ...duels.map(r=>({id:r.id, distance:r.distanceM, ms:r.timeMs, mode:'duel', at:Date.parse(r.occurredAt)})),
@@ -33,7 +33,7 @@ export function accountSprintProfile(races: readonly RaceHistoryItem[], ghosts: 
       earned:routeAward(session).earned,xp:50}
   );
   const xp = medals.reduce((sum,m)=>sum+(m.earned?m.xp:0),0);
-  // DNA retains the overall record, including historical 75 m finishes.
+  // DNA covers all active sprints in the loaded history.
   // The Home and profile tiles each describe just one active distance.
   const tally = (rows:readonly RaceHistoryItem[]) => ({
     wins:rows.filter(r=>r.outcome==='won').length,duels:rows.length,
@@ -48,8 +48,8 @@ export function accountSprintProfile(races: readonly RaceHistoryItem[], ghosts: 
   };
   // The profile opens on the latest active discipline, even if a historical
   // finish was imported later. Without an active finish, keep the selected sprint.
-  const last = recent.find(row=>isSprintDistance(row.distance));
-  const distance = isSprintDistance(last?.distance) ? last.distance : initialDistance;
+  const last = recent[0];
+  const distance = isSprintDistance(last?.distance) ? last.distance : isSprintDistance(initialDistance) ? initialDistance : 100;
   const metrics = {50:performance(50),60:performance(60),100:performance(100)};
   const {speed,acceleration} = metrics[distance];
   return {city:'',xp,level:Math.floor(xp/100)+1,medals,records,recent,

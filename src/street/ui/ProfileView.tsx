@@ -13,11 +13,18 @@ import { Crest, pinnedAward } from './Award'
 import { profilePath } from '../social/shared'
 import FormGraph from '../social/FormGraph'
 
+// Filter before slicing so a retired sprint cannot displace a route or change
+// the clock precision of the two visible runs.
+function profileRuns(data:ProfileSnapshot) {
+  return data.recent?.filter(r=>r.id&&r.ms>0&&r.distance>0&&
+    (r.mode==='route'||r.routeId||isSprintDistance(r.distance))).slice(0,2)??[]
+}
+
 // Use one clock for the record and the two recent sprint rows. Never
 // compare different distances, route times or unrelated archive records.
 function profileClock(data:ProfileSnapshot){
   const {distance,form=[],records}=data
-  const values=data.recent?.slice(0,2).filter(r=>r.distance===distance&&r.mode!=='route'&&!r.routeId).map(r=>r.ms)??[]
+  const values=profileRuns(data).filter(r=>r.distance===distance&&r.mode!=='route'&&!r.routeId).map(r=>r.ms)
   const best=records[distance]
   const last=form[form.length-1],previous=form[form.length-2]
   if(last && previous && Math.abs(last-previous)%10!==0)return comparisonSeconds(last,previous,true)
@@ -61,8 +68,9 @@ function ProfileForm({data,href,clock,account}:{data:ProfileSnapshot,href:string
 }
 type OpenRun=(mode:string,id:string)=>void
 function ProfileHighlights({data,href,userId,account,openRun,clock}:{clock:(ms:number)=>string;openRun?:OpenRun;account:boolean;data:ProfileSnapshot,href:string,userId:string}) {
-  const {distance,form=[]}=data
-  const recent=data.recent?.filter(r=>r.id&&r.ms>0&&r.distance>0).slice(0,2)??[]
+  const {distance}=data
+  const form=isSprintDistance(distance)?data.form??[]:[]
+  const recent=profileRuns(data)
   const last=form[form.length-1]
   const delta=last-form[form.length-2]
   const difference=Math.abs(delta)
@@ -85,7 +93,7 @@ function ProfileHighlights({data,href,userId,account,openRun,clock}:{clock:(ms:n
             e.preventDefault()
             openRun(row.mode,row.id)
           }:undefined} state={account?undefined:{profileOwner:userId,personalRun:row.id}}>
-          <span>{account&&row.distance===75?'Archiv · ':null}{Math.round(row.distance)} m <small>{mode}</small></span>
+          <span>{Math.round(row.distance)} m <small>{mode}</small></span>
           <strong>{course?formatRaceClock(row.ms):row.distance===distance?clock(row.ms):formatRaceTime(row.ms)}</strong>
           <PlayCircle aria-hidden/>
         </Link>
@@ -99,7 +107,8 @@ export function ProfileView({userId,name,data,failed,refresh,account=false,sessi
 }){
   const pin = pinnedAward(userId,data?.medals,account ? !!sessionRoute : undefined)
   const earned = data?.medals?.filter(m=>m.earned).length ?? 0
-  const dna = userId ? (account ? '/dna' : profilePath(userId))+(data?'?distance='+data.distance:'') : ''
+  const dna = userId ? (account ? '/dna' : profilePath(userId))+(isSprintDistance(data?.distance)?'?distance='+data.distance:'') : ''
+  const awards=dna+(dna.includes('?')?'&':'?')+'tab=awards'
   const clock=account&&data?profileClock(data):formatRaceTime
   const coach=getCoach(userId)
   return <main className="aero-page st-club" data-profile={account?(userId?'member':'guest'):undefined}><div className="aero-wrap st-stack">
@@ -107,7 +116,7 @@ export function ProfileView({userId,name,data,failed,refresh,account=false,sessi
     <header className="st-sign">
       <Link to={account?'/home':'/'} className="aero-glass sr-icon" aria-label="Home"><ArrowLeft/></Link>
       <Wordmark/>
-      {userId&&!pin&&data?.medals?.length?<Link className="st-award" to={dna+'&tab=awards'}>
+      {userId&&!pin&&data?.medals?.length?<Link className="st-award" to={awards}>
         <Crest/><span className="sr-only">Medaillen </span><small>{earned} von {data.medals.length}</small>
       </Link>:null}
     </header>
@@ -120,13 +129,13 @@ export function ProfileView({userId,name,data,failed,refresh,account=false,sessi
           {data && <div className="sr-welcome"><Level {...data}/></div>}
         </div>
         {!userId&&<p className="st-guest">{account?'Gestalte deinen Runner. Dein Look bleibt auf diesem Gerät.':'Gestalte deinen Runner. Mit einem Testkonto kannst du Bestzeiten sammeln und Rivalen herausfordern.'}</p>}
-        {pin?<Link className="st-award" to={dna+'&tab=awards'}>
+        {pin?<Link className="st-award" to={awards}>
           <Crest award={pin}/>
           <span><small>Mein Abzeichen</small>{pin.name}</span>
           <ChevronRight size={17} aria-hidden="true"/>
         </Link>:null}
         {failed && <button className="aero-button" onClick={refresh}>Profil neu laden</button>}
-        {data && <ProfileForm data={data} href={dna} clock={clock} account={account}/>}
+        {data && isSprintDistance(data.distance) && <ProfileForm data={data} href={dna} clock={clock} account={account}/>}
         <Link className="aero-cta" to="/runner"><Shirt size={18}/>Runner Creator</Link>
       </div>
     </section>

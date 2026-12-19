@@ -43,6 +43,7 @@ const hooks = registerHooks({
 });
 const {default:Screen} = await import('../src/screens/AccountProfile.tsx');
 const {HomeView} = await import('../src/street/ui/Home.tsx');
+const {ProfileView} = await import('../src/street/ui/ProfileView.tsx');
 const {set} = await import(historyURL);
 hooks.deregister();
 
@@ -72,7 +73,7 @@ test('Home follows the selected distance, the profile follows the latest active 
   const withDuel=render(training,[...races,{...duel,id:'sixty',distanceM:60,timeMs:8200}]);
   assert.match(withDuel,/1v1-Siege.*über 60 m<\/span><\/dt><dd>1 \/ 1<\/dd>/);
   const archiveOnly=render([],[duel]);
-  assert.match(archiveOnly,/Archiv · 75 m/);
+  assert.equal(archiveOnly,render([]));
   assert.match(archiveOnly,/mode=solo&amp;distance=100/);
   assert.doesNotMatch(archiveOnly,/1v1-Siege|distance=75/);
 });
@@ -93,18 +94,18 @@ for(const distance of [50,60,100]){
     const html=render([solo(1,8123,distance,9),solo(2,8413,distance,8),
       solo(0,12340,75,12),solo(3,6910,distance===50?60:50,11),solo(29,8010,distance)]);
     for(const text of ['Bestzeit · '+distance+' m','8,01 s','32,4','Form · '+distance+' m',
-      '2 Läufe · 28 Tage','0,29 s schneller','Archiv · 75 m','12,34 s']){
+      '2 Läufe · 28 Tage','0,29 s schneller','8,12 s','8,41 s']){
       assert.ok(html.includes(text),text);
     }
     assert.equal(html.split('href="/dna?distance='+distance+'&amp;tab=form"').length-1,2);
-    assert.doesNotMatch(html,/distance=75|private-run-|39,6|43,2|Noch keine Zeit/);
+    assert.doesNotMatch(html,/distance=75|75 m|12,34 s|Archiv|private-run-|39,6|43,2|Noch keine Zeit/);
   });
 }
 test('a 951 archive by itself never directs a runner to a retired sprint',()=>{
   const html=render([solo(0,12340,75,12)]);
-  assert.match(html,/Archiv · 75 m/);
+  assert.equal(html,render([]));
   assert.match(html,/href="\/races\?mode=solo&amp;distance=100"/);
-  assert.doesNotMatch(html,/distance=75|Form · 75|Bestzeit · 75/);
+  assert.doesNotMatch(html,/distance=75|75 m|Archiv|12,34 s|Letzte Rennen/);
 });
 
 test('the profile pairs exact times with the millisecond margin and keeps the chart readable',()=>{
@@ -122,4 +123,15 @@ test('the profile pairs exact times with the millisecond margin and keeps the ch
   const older=render([solo(30,8123,60),solo(31,8124,60)]);
   assert.match(older,/<strong>8,124 s<\/strong>/);
   assert.doesNotMatch(older,/Form · 60 m/);
+});
+
+test('mixed snapshots keep a free route and active sprint in the two recent slots',()=>{
+  const retired={id:'retired',distance:75,ms:12340,mode:'duel'};
+  const route={id:'route',distance:321,ms:64100,mode:'route'};
+  const sprint={id:'current',distance:60,ms:8130,mode:'ghost'};
+  const data={...accountSprintProfile([],[],+now),distance:60,recent:[retired,route,sprint]};
+  const html=renderToStaticMarkup(h(StaticRouter,{location:'/profile'},h(ProfileView,{account:true,name:'Pilot',userId:'owner',data})));
+  assert.match(html,/321 m <small>Route/);
+  assert.match(html,/60 m <small>Training/);
+  assert.doesNotMatch(html,/75 m|12,34 s|distance=75/);
 });

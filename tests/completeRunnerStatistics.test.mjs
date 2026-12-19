@@ -238,10 +238,15 @@ if(process.env.RUNNIT_SQL_SNAPSHOT_DIR){
    const snapshot=decodeCompleteStatisticsSnapshot(payload,owner,includeArchive,observedAt);
    assert.deepEqual(snapshot,paged);
    assert.equal(requests,db.calls.length);
-   assert.equal(snapshot.races.length,duelCount+archiveCount);
+   const active=row=>[50,60,100].includes(row.target_distance_m);
+   const activeDuels=payload.metadata.filter(active).length;
+   const activeGhosts=payload.ghosts.filter(active);
+   assert.equal(snapshot.races.length,activeDuels+payload.archive.filter(active).length);
+   assert.equal(snapshot.ghostSessions.length,activeGhosts.length);
+   if(name==='scale')assert.ok(activeDuels<duelCount);
    const totals=calculateActivityTotals(snapshot.races,snapshot.ghostSessions,currentLocalWeekStart(observedAt),observedAt.getTime());
-   assert.equal(totals.completedDuels,duelCount);
-   assert.equal(totals.recordedSessions,duelCount+ghostCount-1);
+   assert.equal(totals.completedDuels,activeDuels);
+   assert.equal(totals.recordedSessions,activeDuels+activeGhosts.filter(g=>g.run_state==='finished').length);
    console.log('[complete-snapshot-sql-decoder]',name,duelCount+' duels',ghostCount+' Ghosts',archiveCount+' archive',requests+' simulated paged requests',Buffer.byteLength(raw.trim())+' SQL JSON bytes');
   }
  });
@@ -306,4 +311,22 @@ test('staged snapshot transport cannot publish after retirement or deadline even
  }),/deadline/);
  assert.equal(stalledSignal.aborted,true);
  assert.deepEqual(stalled.calls.map(c=>c.kind),['auth']);
+});
+
+test('both complete history transports validate retired targets but expose only current sprints',async()=>{
+ const raw=structuredClone(sqlSnapshot());
+ raw.metadata.at(-1).target_distance_m=75;
+ raw.archive[0].target_distance_m=75;
+ raw.ghosts[0].target_distance_m=75;
+ raw.ghosts[0].max_speed_mps=12;
+ const snapshot=decode(raw);
+ const db=mock({ownRows:raw.duels,ghostRows:raw.ghosts,archiveRows:raw.archive,metadataRows:raw.metadata,pairRows:raw.pairs});
+ const {requests,...paged}=await read(db);
+ assert.deepEqual(snapshot,paged);
+ assert.equal(snapshot.races.length,150);
+ assert.equal(snapshot.ghostSessions.length,150);
+ assert.equal(snapshot.performance.speed,5);
+ assert.equal(raw.metadata.at(-1).target_distance_m,75);
+ raw.pairs.at(-1).results=[];
+ assert.throws(()=>decode(raw));
 });

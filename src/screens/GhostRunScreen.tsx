@@ -10,7 +10,7 @@ import LiveSprint from '../street/ui/LiveSprint';
 import { useRaceCoach } from '../street/motion/useRaceCoach';
 import Result from '../street/Result';
 import { sessionSignal as streetSession } from '../street/api';
-import { requestedSprint, SPRINT_DISTANCES, type SprintDistance } from '../lib/sprintDistance.ts';
+import { isSprintDistance, requestedSprint, SPRINT_DISTANCES, type SprintDistance } from '../lib/sprintDistance.ts';
 import { formatRaceSeconds } from '../lib/raceTimeDisplay';
 import { raceMonotonicElapsedMs } from '../lib/raceClockIntegrity';
 import { formatRaceTime, hasUniqueOwnedHistoryRows, hasValidGhostHistoryMeasurements } from '../lib/runnerHistory';
@@ -118,7 +118,8 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
   const [saveToAccount, setSaveToAccount] = useState(() => !street || window.history.state?.sprintNoSave !== true);
   const saveEnabledRef = useRef(saveToAccount);
   const [saveStatus, setSaveStatus] = useState<'idle'|'saving'|'saved'|'error'|'unknown'>('idle');
-  const [savedRuns, setSavedRuns] = useState<SavedRun[]>([]);
+  const [storedRuns, setSavedRuns] = useState<SavedRun[]>([]);
+  const savedRuns = storedRuns.filter(run => isSprintDistance(run.target_distance_m));
   const savedRunsRead = useRef(createLatestRead<SavedRun[]>());
   const savedRunsControllerRef = useRef<AbortController | null>(null);
   const [savedMessage, setSavedMessage] = useState('');
@@ -1520,7 +1521,7 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
                 <h2>DEINE LETZTEN MESSUNGEN</h2>
                 {savedRuns.map(run => (
                   <div key={run.id} className="runnit-ghost-metric">
-                    <span><Timer size={15} className="inline mr-1" /> {run.target_distance_m} M{run.target_distance_m===75?' (Archiv)':''} · {run.run_state === 'finished' ? 'ZIEL' : 'ABGEBROCHEN'}</span>
+                    <span><Timer size={15} className="inline mr-1" /> {run.target_distance_m} M · {run.run_state === 'finished' ? 'ZIEL' : 'ABGEBROCHEN'}</span>
                     <strong>{run.elapsed_ms ? formatRaceSeconds(run.elapsed_ms)+'s' : '—'}</strong>
                   </div>
                 ))}

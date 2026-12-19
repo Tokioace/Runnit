@@ -21,5 +21,5 @@ test('statistics validates Ghost Run measurements before starting paired history
   const guard="if (!hasValidGhostHistoryMeasurements(ghostResponse.data)) throw new Error('Invalid Ghost Run measurement history');";
   assert.ok(source.includes(guard));
   assert.ok(source.indexOf(guard)<source.indexOf('const ids ='));
-  assert.ok(source.indexOf(guard)<source.indexOf('ghostSessions: ghostResponse.data'));
+  assert.ok(source.indexOf(guard)<source.indexOf('ghostSessions: (ghostResponse.data'));
 });

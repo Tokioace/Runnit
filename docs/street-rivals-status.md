@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 19. Dezember 2026 · V475 · Ghost-Abstand und Zielmarke · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 19. Dezember 2026 · V476 · Nur 50, 60 und 100 m als Sprint · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V475
+## Aktueller Prüfstand V476
+
+[V476](street-qa.md#v476) entfernt die alte Sprintdistanz auch aus gespeicherten Ansichten. Vorbereitete Terminalabfragen zu einer alten offenen Meldung bieten nur den neutralen Abschluss an. Die Speicherung und der Schutz vor doppelter Übermittlung bleiben erhalten. Den nächsten PR-Browserlauf auf das Upgrade von 951, gemischte Kontodaten und die pausierte Zeitkarte prüfen. Die bestehende Webvorschau und die bisherige TestFlight-Beta sind ältere Fassungen.
+
+## Prüfstand V475
 
 [V475](street-qa.md#v475) korrigiert zwei in V468 gesichtete Unklarheiten. Der Ghost lag hinter dem Läufer und wirkte laut Beschriftung wie der Führende. In der kleinen Bahnkarte überdeckte der Start die Zielbeschriftung.
 

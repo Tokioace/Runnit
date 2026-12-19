@@ -502,6 +502,8 @@ async function main(){
           if(path==='/auth/v1/user')return route.fulfill({json:session.user})
           if(path==='/rest/v1/users')return route.fulfill({json:[{id,username:'AeroPilot'}]})
           if(path==='/rest/v1/duels'){
+            if(url.searchParams.get('select')==='id,location,expires_at')
+              assert.equal(url.searchParams.get('target_distance_m'),'in.(50,60,100)')
             if(delays.host&&url.searchParams.get('status')==='eq.open'&&url.searchParams.has('host_user_id'))await delays.host
             return route.fulfill({json:[]})
           }

@@ -9,7 +9,7 @@ import ReplayRunner from '../motion/ReplayRunner'
 import RouteTrace from '../RouteTrace'
 import { atTime, type Progress, type Point } from '../geometry'
 import { formatRaceTime } from '../../lib/runnerHistory'
-import { isRecordedDistance } from '../../lib/sprintDistance'
+import { isSprintDistance } from '../../lib/sprintDistance'
 import { comparisonClock, preciseDuelFinish, duelComparison, raceCentiseconds, formatRaceClock } from '../../lib/raceTimeDisplay'
 import type { SprintGhost } from '../../lib/sprintGhost'
 import { matchesArt, profileLook, type Look } from '../motion/settings'
@@ -88,7 +88,13 @@ export function comparisonLabel(pair:Pair,frame:ReturnType<Pair['at']>,elapsed:n
   return leader?(leader==='own'?'Du':rival)+' +'+replayDistance(gapM):'Gleichauf'
 }
 
-export default function SprintReplay({points,distance,ms,ghost,rivalLook,externalGhost,userId,path,mode,label='RUNNIT',onGhostClose,ownTime,preciseFinish}:SprintReplayProps){
+export default function SprintReplay(props:SprintReplayProps){
+  // Free-form courses are not sprint presets. Keep their measured length.
+  if(props.mode!=='route' && !isSprintDistance(props.distance))return null
+  return <ReplayTimeline {...props}/>
+}
+
+function ReplayTimeline({points,distance,ms,ghost,rivalLook,externalGhost,userId,path,mode,label='RUNNIT',onGhostClose,ownTime,preciseFinish}:SprintReplayProps){
   // The set animation is a visual lead-in only. Never pass negative
   // time to the trace, controls, split selection or race clock.
   const leadIn=780
@@ -153,7 +159,7 @@ export default function SprintReplay({points,distance,ms,ghost,rivalLook,externa
   const loading=useSyncExternalStore(model.listen,model.loading,model.loading)
   const pos=useRef(stamp)
   const replayTime=(t:number)=>onCourse||mode==='route'?formatRaceClock(t):t?formatRaceTime(t):'0,00 s'
-  const canExpand=!onCourse&&mode!=='route'&&isRecordedDistance(distance)
+  const canExpand=!onCourse&&mode!=='route'&&isSprintDistance(distance)
   const pair=useMemo(()=>canExpand&&points&&ghost&&(mode==='ghost'||mode==='duel')
     ?replayComparison(distance,{timeMs:ms,points},ghost):null,[canExpand,points,ghost,mode,distance,ms])
   // Both runners share one clock. Splits and the inline scrubber

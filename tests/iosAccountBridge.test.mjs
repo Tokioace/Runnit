@@ -65,7 +65,7 @@ test('only 951 can establish the SDK session, all later launches require the sam
   assert.match(script,/saved\.refresh_token!==restored\.refresh_token/);
   assert.match(script,/saved\.access_token!==restored\.access_token/);
   assert.match(script,/supabase\.auth\.getUser\(\)[\s\S]*?record\.target_distance_m!==75[\s\S]*?record\.elapsed_ms!==12340[\s\S]*?if\(upgrade\)[\s\S]*?runPreviewSmoke\(bridge/);
-  assert.match(script,/12,34 s[\s\S]*?marker\('account-verify'\)[\s\S]*?marker\('account-profile'\)[\s\S]*?marker\('account-creator'\)[\s\S]*?returnToProfile\(\)[\s\S]*?signOut\(\{scope:'local'\}\)/);
+  assert.match(script,/Bestzeit · 60 m[\s\S]*?8,12 s[\s\S]*?!\/Archiv[\s\S]*?12,34 s[\s\S]*?marker\('account-verify'\)[\s\S]*?marker\('account-profile'\)[\s\S]*?marker\('account-creator'\)[\s\S]*?returnToProfile\(\)[\s\S]*?signOut\(\{scope:'local'\}\)/);
 });
 
 test('the restored UI verifies privacy without toggling it or issuing another screenshot marker', () => {

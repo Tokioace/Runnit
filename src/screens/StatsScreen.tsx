@@ -1,4 +1,4 @@
-import { SPRINT_DISTANCES } from '../lib/sprintDistance.ts';
+import { isSprintDistance, SPRINT_DISTANCES } from '../lib/sprintDistance.ts';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
@@ -137,10 +137,10 @@ function WeeklyStats({userId,sessionSignal}:Props){
  const progress=goalMeasured&&stats.weeklyMeasuredDistanceM!==null?stats.weeklyMeasuredDistanceM/goal.goalM:0;
  const saved=goalReady&&!goal.saving&&savedGoal===goal.goalM&&savedGoal===goalDraft;
  const allEntries=useMemo(()=>[
-   ...races.map(r=>({id:'d-'+r.id,at:r.occurredAt,
+   ...races.filter(r=>isSprintDistance(r.distanceM)).map(r=>({id:'d-'+r.id,at:r.occurredAt,
      title:(r.archivedPersonal?'ARCHIV':'1V1')+' · '+r.distanceM+' M',time:formatStatsTime(r.timeMs),
      sub:r.archivedPersonal?'PRIVATE LAUFZEIT · OHNE WERTUNG':r.completed?r.outcome==='won'?'DUELL GEWONNEN':r.outcome==='lost'?'DUELL VERLOREN':r.outcome==='tie'?'REMIS':'ERGEBNIS GESPEICHERT':'DUELL NICHT ABGESCHLOSSEN'})),
-   ...ghostSessions.map(g=>({id:'g-'+g.id,at:g.created_at,
+   ...ghostSessions.filter(g=>isSprintDistance(g.target_distance_m)).map(g=>({id:'g-'+g.id,at:g.created_at,
      title:'TRAINING · '+g.target_distance_m+' M',time:formatStatsTime(g.elapsed_ms),
      sub:g.run_state==='finished'?'ABGESCHLOSSEN':'TRAINING ABGEBROCHEN'})),
  ].sort((a,b)=>Date.parse(b.at)-Date.parse(a.at)||a.id.localeCompare(b.id)),[races,ghostSessions]);
@@ -224,8 +224,6 @@ function WeeklyStats({userId,sessionSignal}:Props){
            <span>{d} m</span><strong>{formatStatsTime(recordMode==='duel'?stats.bestTimes[d]:stats.ghostBestTimes[d])}</strong>
          </div>)}
        </div>
-       {(recordMode==='duel'?stats.bestTimes[75]:stats.ghostBestTimes[75])!==null&&
-         <p>Archiv · 75 m · {formatStatsTime(recordMode==='duel'?stats.bestTimes[75]:stats.ghostBestTimes[75])}</p>}
        <p>{recordMode==='duel'?'Nur Duelle mit beiden Zeiten.':'Solo und Ghost · privat, ohne Rangliste.'}</p>
      </section>
 
@@ -252,7 +250,7 @@ function WeeklyStats({userId,sessionSignal}:Props){
          <ol>{entries.map(e=><li key={e.id}><span><strong>{e.title}</strong><small>{e.sub} · {Number.isFinite(Date.parse(e.at))?new Date(e.at).toLocaleDateString('de-DE'):''}</small></span><b>{e.time}</b></li>)}</ol>}
        {entries.length<allEntries.length&&<button type="button" className="aero-button" onClick={()=>setHistoryLimit(n=>n+12)}>Ältere Läufe anzeigen ({allEntries.length-entries.length})</button>}
        {entries.length>12&&<button type="button" className="aero-button" onClick={()=>setHistoryLimit(12)}>Weniger anzeigen</button>}
-       {allEntries.length>0&&<p>Bis zu 150 Duell- und Archiveinträge und 150 Trainings. Ältere Daten können fehlen.</p>}
+       {allEntries.length>0&&<p>Bis zu 150 Duellzeiten und 150 Trainings. Ältere Daten können fehlen.</p>}
      </details>
      <details className="aero-glass week-history">
        <summary id="stats-performance"><Gauge size={21} aria-hidden/>Leistungsverlauf<ChevronDown aria-hidden/></summary>

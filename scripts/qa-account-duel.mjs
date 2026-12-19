@@ -2150,8 +2150,8 @@ async function exerciseDuels(browser,root,output) {
         }
         if (distance===75) {
           assert.equal(await page.locator('.race-arcade-lobby .race-arcade-primary').count(),0)
-          assert.doesNotMatch(await page.locator('.race-arcade-lobby').innerText(),/READY|75 M|GEGNER GEFUNDEN/i)
-          assert.match(await page.locator('.race-arcade-lobby').innerText(),/Archiv/i)
+          assert.doesNotMatch(await page.locator('.race-arcade-lobby').innerText(),/READY|75 M|GEGNER GEFUNDEN|Archiv/i)
+          assert.match(await page.locator('.race-arcade-lobby').innerText(),/Duell noch offen/i)
           await page.locator('.race-arcade-lobby .race-arcade-danger-link').click()
         } else if (distance===50) {
           assert.ok(await page.locator('.race-arcade-lobby .race-arcade-primary').isDisabled())

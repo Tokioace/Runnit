@@ -4,6 +4,7 @@ import { subscribeVisibleRefresh } from '../lib/visibleRefresh';
 import { withRequestDeadline } from '../lib/requestDeadline';
 import { supabase } from '../lib/supabaseClient';
 import { mapWithConcurrency } from '../lib/mapWithConcurrency';
+import { isSprintDistance } from '../lib/sprintDistance';
 import { getHistoryPairBatch } from '../db/getHistoryPairBatch';
 import type { readCompleteRunnerStatistics } from '../db/readCompleteRunnerStatistics';
 import { isMissingGhostAccelerationRead } from '../lib/profilePerformance';
@@ -112,6 +113,9 @@ export function useRunnerHistory(userId: string | null | undefined, completeMode
           if (!hasRequestedDuelMetadata(response.data, ids, userId!)) throw new Error('Contradictory duel history response');
           duels = response.data as StoredDuel[];
         }
+        // Validate ownership before filtering. Never fetch the other runner's
+        // details for a distance which is no longer shown.
+        duels = duels.filter(duel => isSprintDistance(duel.target_distance_m));
         const completed = duels.filter(duel => duel.status === 'completed');
         const batched = import.meta.env.VITE_HISTORY_PAIR_BATCH_ENABLED === 'true'
           ? await getHistoryPairBatch(supabase, completed.map(duel => duel.id), batch.signal)
@@ -143,13 +147,13 @@ export function useRunnerHistory(userId: string | null | undefined, completeMode
           if (!active) return;
           if (!Array.isArray(response.data)) throw new Error('Invalid archived history response');
           if (!hasUniqueOwnedHistoryRows(response.data, 'id', userId!)) throw new Error('Contradictory archived history response');
-          archive = archivedPersonalTimes(response.data as StoredArchivedPersonalTime[]);
+          archive = archivedPersonalTimes(response.data as StoredArchivedPersonalTime[]).filter(row => isSprintDistance(row.distanceM));
         }
         if (active) setState({
           ownerId: userId!, completeMode, sessionScope,
           races: [...raceHistoryFromServer(userId!, own, duels, pairedResults), ...archive]
             .sort((a,b)=>Date.parse(b.occurredAt)-Date.parse(a.occurredAt)).slice(0,150),
-          ghostSessions: ghostResponse.data as StoredGhostSession[],
+          ghostSessions: (ghostResponse.data as StoredGhostSession[]).filter(row => isSprintDistance(row.target_distance_m)),
           loading: false, error: null,
         });
       } catch {

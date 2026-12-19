@@ -6,7 +6,7 @@ import { useRunnerHistory } from '../hooks/useRunnerHistory';
 import { duelComparison } from '../lib/raceTimeDisplay';
 import { accountHistory, type HistoryRun } from '../lib/accountHistory';
 import { closeHistorySelection, selectedRun } from '../lib/historySelection';
-import { isSprintDistance, RECORDED_DISTANCES, SPRINT_DISTANCES } from '../lib/sprintDistance';
+import { isSprintDistance, SPRINT_DISTANCES } from '../lib/sprintDistance';
 import { closestTimeGap } from '../street/resultPrecision';
 import { boardMargin, comparisonTime } from '../street/social/RankingUI';
 import FormGraph from '../street/social/FormGraph';
@@ -18,7 +18,7 @@ import '../styles/accountHistory.css';
 
 type Props={userId:string;session:AbortSignal};
 const mode=(run:HistoryRun)=>run.mode==='duel'?'1v1':run.mode==='archive'?'Eigenzeit':'Training';
-const archived=(run:HistoryRun)=>run.distance===75||run.mode==='archive';
+const archived=(run:HistoryRun)=>run.mode==='archive';
 const stamp=(run:HistoryRun)=>new Date(run.created).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'});
 const rowKey=(run:HistoryRun)=>run.mode+':'+run.id;
 const status=(run:HistoryRun)=>archived(run)?'Archiv':run.outcome==='won'?'Sieg':run.outcome==='lost'?'Niederlage':
@@ -46,7 +46,7 @@ function HistoricalFinish({run,gap}:{run:HistoryRun;gap:number}){
     <div className="st-classification">
       {pair&&opponentMs!==null&&<FinishPair ms={ms} opponentMs={opponentMs} finishTime={value=>value===ms?pair.mine:pair.rival}
         label="Zeitvergleich" opponent="Rivale"/>}
-      <FinishMetrics profile={distance===75?'/dna?tab=history':'/dna?distance='+distance}
+      <FinishMetrics profile={'/dna?distance='+distance}
         steps={run.steps} speed={null} peak={false}/>
     </div>
     <div className="st-duo">
@@ -54,7 +54,7 @@ function HistoricalFinish({run,gap}:{run:HistoryRun;gap:number}){
         run.mode==='duel'?<ResultCard duel event={'1V1  /  '+distance+' M'} art="duel" time={time}/>:
         <ResultCard training event={'TRAINING  /  '+distance+' M'} art="finish" time={time}/>}
       <Link className="aero-cta" to={next(run)}><RotateCcw size={16}/>
-        {distance===75?'Sprint wählen':run.mode==='duel'&&legacySprint60(distance)?'Distanz wählen':run.mode==='duel'?'Neues 1v1':'Nochmal'}</Link>
+        {run.mode==='duel'&&legacySprint60(distance)?'Distanz wählen':run.mode==='duel'?'Neues 1v1':'Nochmal'}</Link>
     </div>
   </section>;
 }
@@ -72,7 +72,7 @@ function PersonalRuns({userId,session}:Props){
   const {races,ghostSessions,now,loading,error,refresh}=useRunnerHistory(userId,false,session);
   const [query,change]=useSearchParams();
   const {state}=useLocation();
-  const distance=RECORDED_DISTANCES.find(d=>String(d)===query.get('distance'));
+  const distance=SPRINT_DISTANCES.find(d=>String(d)===query.get('distance'));
   const routes=!distance&&query.has('routes');
   const runs=useMemo(()=>accountHistory(races,ghostSessions,now.getTime()),[races,ghostSessions,now]);
   const visible=runs.filter(row=>distance?row.distance===distance:!routes);
@@ -81,9 +81,8 @@ function PersonalRuns({userId,session}:Props){
   const key=selection===undefined&&hint?hint.mode+':'+hint.id:selection?.session===session?selection.key:null;
   const ready=!loading&&!error;
   const selected=ready&&key?visible.find(row=>rowKey(row)===key):undefined;
-  const archive=distance===75||runs.some(row=>row.distance===75);
   const choice=distance?distance+' m':routes?'Routen':'Alle';
-  const options=['Alle',...SPRINT_DISTANCES.map(d=>d+' m'),...(archive?['75 m']:[]),'Routen'];
+  const options=['Alle',...SPRINT_DISTANCES.map(d=>d+' m'),'Routen'];
   const feature=!selected&&!distance&&!routes&&runs.length===1?runs[0]:undefined;
   // Loaded windows are bounded. Never claim an all-time PB or compare
   // unrelated distances, removed opponents or unconfirmed performances.
@@ -92,7 +91,7 @@ function PersonalRuns({userId,session}:Props){
   const trend=comparable.slice(0,10).map(r=>r.ms).reverse();
   const delta=trend.length>1?comparable[0].ms-comparable[1].ms:null;
   // Keep close finishes distinguishable on the unfiltered list too.
-  const gaps=useMemo(()=>new Map(RECORDED_DISTANCES.map(meters=>[meters,
+  const gaps=useMemo(()=>new Map(SPRINT_DISTANCES.map(meters=>[meters,
     closestTimeGap(runs.filter(r=>r.distance===meters).map(r=>r.ms))
   ])),[runs]);
   const gap=(row:HistoryRun)=>{
@@ -155,7 +154,7 @@ function PersonalRuns({userId,session}:Props){
     <header className="st-history-head">
       {selected?<button className="aero-glass" aria-label="Zurück zum Verlauf" ref={exit} onClick={close}><ArrowLeft/></button>:
         <Link className="aero-glass" to={state?.fromHome?'/home':'/profile'} aria-label={state?.fromHome?'Home':'Profil'}><ArrowLeft/></Link>}
-      <div><small><History size={17} aria-hidden/>{distance===75?'Archiv':choice==='Alle'?'Verlauf':choice}</small><h1>Meine Rennen</h1></div>
+      <div><small><History size={17} aria-hidden/>{choice==='Alle'?'Verlauf':choice}</small><h1>Meine Rennen</h1></div>
       {selected?<time dateTime={new Date(selected.created).toISOString()}>{stamp(selected)}</time>:
         ready&&fastest&&<button ref={quick} className="st-quickest" onClick={e=>open(fastest,e.currentTarget)}
           aria-label={'Schnellsten Lauf der Liste öffnen, '+time(fastest)}>
@@ -177,15 +176,14 @@ function PersonalRuns({userId,session}:Props){
           <strong>{delta===0?'Gleich schnell':boardMargin(Math.abs(delta))+(delta<0?' schneller':' langsamer')}</strong>
         </>}/>
       </section>}
-      {!runs.length&&!routes&&distance!==75?<FirstRun key={distance??0} search={query.toString()}/>:
+      {!runs.length&&!routes?<FirstRun key={distance??0} search={query.toString()}/>:
         <section className="aero-glass st-box st-ledger">
           {!feature&&visible.length>0&&<small>{visible.length} {visible.length===1?'Lauf':'Läufe'} · Geladene Zeiten</small>}
           {!visible.length&&<>
             <h2>{routes?'Deine Street Routes':distance?'Keine geladene Zeit über '+distance+' m':'Keine Läufe geladen'}</h2>
             {routes&&<p>Gemerkte Trainings findest du bei der jeweiligen Strecke in dieser Sitzung.</p>}
-            {distance===75?<button className="aero-button" onClick={()=>filter('Alle')}>Alle Läufe</button>:
-              <Link to={routes?'/routes':distance?'/races?distance='+distance:'/races'} className="aero-cta">
-                <Flag/>{routes?'Strecken öffnen':'Zum Start'}</Link>}
+            <Link to={routes?'/routes':distance?'/races?distance='+distance:'/races'} className="aero-cta">
+                <Flag/>{routes?'Strecken öffnen':'Zum Start'}</Link>
           </>}
           {visible.map(row=><button className="st-row" key={rowKey(row)} aria-pressed={row===selected}
             ref={el=>{if(el)buttons.current.set(rowKey(row),el);else buttons.current.delete(rowKey(row));}}
@@ -203,7 +201,7 @@ function PersonalRuns({userId,session}:Props){
             </>}
           </button>)}
           {feature&&<Link className="aero-cta" to={next(feature)}><RotateCcw size={19} aria-hidden/>
-            {feature.distance===75?'Sprint wählen':feature.mode==='duel'&&legacySprint60(feature.distance)?'Distanz für 1v1 wählen':feature.mode==='duel'?'Neues 1v1 · '+feature.distance+' m':feature.distance+' m erneut laufen'}
+            {feature.mode==='duel'&&legacySprint60(feature.distance)?'Distanz für 1v1 wählen':feature.mode==='duel'?'Neues 1v1 · '+feature.distance+' m':feature.distance+' m erneut laufen'}
             <ChevronRight size={18} aria-hidden/>
           </Link>}
         </section>}

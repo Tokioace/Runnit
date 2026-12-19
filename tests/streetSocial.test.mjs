@@ -119,7 +119,8 @@ test('profile remains private by default, keeps personal runs and derives one aw
   assert.deepEqual(await request('b','profile',{id:'a'}),{id:'a',name:'Athena',private:true});
   const own=await request('a','profile',{distance:60});
   assert.equal(own.records[60],8400);
-  assert.equal(own.records[75],9850);
+  assert.equal(own.records[75],undefined);
+  assert.ok(!own.recent.some(row=>row.id==='legacy'));
   assert.equal(own.form.length,3);
   assert.equal(own.dna.endurance,180);
   assert.equal(own.medals.find(m=>m.id==='record').earned,true);
@@ -414,4 +415,37 @@ test('share preview skips private courses and invalid ghosts beyond profile and 
   await assert.rejects(request('a','send',{room,nonce:'future',kind:'challenge',run:'future'}))
   await request('b','block',{id:'a'})
   await assert.rejects(read('result'))
+})
+
+test('old sprint cards and plans disappear from inbox and sharing while free routes stay visible',async t=>{
+  const {db,request,settings,run,now}=fixture(t)
+  const {id:room}=await request('a','create',{peer:'b'})
+  await request('b','accept',{room})
+  await settings('a')
+  db.exec("UPDATE routes SET meters=75 WHERE id='open'")
+  run({id:'course',mode:'route',route:'open',distance:75,user:'a',created:now-5000})
+  run({id:'retired',mode:'solo',distance:75,user:'a',created:now-2000})
+  for(const viewer of ['a','b']){
+    const profile=await request(viewer,'profile',{id:'a'})
+    assert.deepEqual(profile.recent.map(r=>r.id),['course'])
+    assert.equal(profile.dna.endurance,75)
+    assert.deepEqual(profile.records,{})
+  }
+  assert.equal((await request('a','share-preview',{room,kind:'result'})).id,'course')
+  await assert.rejects(request('a','send',{room,nonce:'deny',kind:'result',run:'retired'}))
+  await request('a','send',{room,nonce:'allow',kind:'result',run:'course'})
+  const saved=db.prepare("INSERT INTO sr_posts(room,author,at,kind,body,nonce) VALUES(?,'a',?,?,?,?)")
+  const old={id:'retired',distance:75,ms:8500}
+  const add=(kind,body)=>saved.run(room,now,kind,JSON.stringify(body),kind).lastInsertRowid
+  add('result',{result:{...old,mode:'solo'}})
+  const challenge=add('challenge',{challenge:old})
+  const plan=add('plan',{distance:75,mode:'duel',times:[now+60000]})
+  const inbox=await request('b','inbox')
+  assert.equal(inbox.rooms[0].unread,1)
+  assert.deepEqual(inbox.events,[])
+  const thread=await request('b','thread',{room})
+  assert.deepEqual(thread.posts.map(post=>post.body.result.id),['course'])
+  await assert.rejects(request('b','challenge',{room,post:challenge}))
+  await assert.rejects(request('b','vote',{room,post:plan,choice:0}))
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM sr_posts').get().n,4)
 })

@@ -185,7 +185,7 @@ try{
       })
       await frame()
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),name+' overflow '+width)
-      if(name==='history-archive-form'||name==='history-older-form'){
+      if(name==='history-empty-form'||name==='history-older-form'){
         const start=page.locator('.account-dna .soc-review .aero-cta')
         assert.equal(await start.getAttribute('href'),'/races?mode=solo&distance=60')
         assert.ok(await start.evaluate(el=>{
@@ -307,10 +307,10 @@ try{
     }),'Closing history must restore an unobscured, focused row')
     await privacy()
   }
-  async function archiveOnly(){
-    assert.match(await rows.first().textContent(),/75\s*m/i)
-    assert.match(await ledger.textContent(),/Archiv/i)
-    assert.equal(await ledger.locator('a[href*="distance=75"]').count(),0,'Archive offers a new 75 m start')
+  async function supportedSprints(scope){
+    assert.doesNotMatch(await scope.innerText(),/\b75\s*m\b|\b12,340?\s*s\b/i)
+    assert.equal(await scope.locator('a[href*="distance=75"]').count(),0)
+    assert.equal(await scope.getByRole('button',{name:/\b75\s*m\b/i}).count(),0)
   }
   try{
     await page.goto(origin+'/?classic=1')
@@ -327,43 +327,62 @@ try{
       assert.equal(href.searchParams.get('mode'),'solo')
     }
 
+    // Keep the original synthetic 951 input and V172 comparison filename.
+    // The retired run alone must produce the normal first-sprint view.
     runs=[archive]
     await page.goto(origin+'/stats')
-    await rows.first().waitFor()
-    assert.equal(await rows.count(),1)
-    await archiveOnly()
+    await debut.waitFor()
+    assert.equal(await rows.count()+await result.count(),0)
+    assert.deepEqual(await picks.locator('button').allTextContents(),['50 m','60 m','100 m'])
+    await supportedSprints(ledger)
     await capture('stats-75')
-    await rows.first().click()
-    await opened(/12,34(?:0)? s/)
-    await archiveOnly()
-    await closeTo(rows.first())
+    await page.goto(origin+'/stats?distance=75')
+    await debut.waitFor()
+    await supportedSprints(ledger)
+    assert.equal(await rows.count()+await result.count(),0)
 
     // The historical result must never become today's distance. Restore the
     // same active 60 m choice that the regular Home screen saves for this tab.
     await page.evaluate(()=>sessionStorage.setItem('runnit.home.sprint','distance=60&mode=solo'))
-    await rows.first().click()
-    await opened(/12,34(?:0)? s/)
-    await result.locator('a[href="/dna?tab=history"]').click()
-    const archiveDNA=page.locator('.account-dna')
-    await archiveDNA.getByRole('button',{name:'Form',exact:true}).click()
-    const formChoices=archiveDNA.locator('.soc-lens')
+    await page.goto(origin+'/dna?tab=history')
+    const dna=page.locator('.account-dna')
+    await dna.getByRole('button',{name:'Form',exact:true}).click()
+    const formChoices=dna.locator('.soc-lens')
     await formChoices.waitFor()
-    const emptyForm=archiveDNA.locator('.ad-form-start')
+    const emptyForm=dna.locator('.ad-form-start')
     assert.match(await emptyForm.textContent(),/Keine Zeit in den letzten 28 Tagen/)
-    assert.equal(await archiveDNA.locator('.soc-power,.soc-form,.ad-form-start b').count(),0)
-    await capture('history-archive-form')
+    assert.equal(await dna.locator('.soc-power,.soc-form,.ad-form-start b').count(),0)
+    await capture('history-empty-form')
     assert.equal(await formChoices.getByRole('button',{pressed:true}).textContent(),'60 m')
     assert.equal(await page.locator('.aero-dock a[href="/map?distance=60"]').count(),1)
-    assert.equal(await archiveDNA.locator('a[href*="distance=75"]').count(),0)
+    await supportedSprints(dna)
     await formChoices.getByRole('button',{name:'50 m',exact:true}).click()
     // The URL and active tab update through React Router's transition.
     // Wait for that specific selection before inspecting the linked actions.
     await formChoices.getByRole('button',{name:'50 m',exact:true,pressed:true}).waitFor()
     assert.equal(await formChoices.getByRole('button',{pressed:true}).textContent(),'50 m')
     assert.equal(await page.locator('.aero-dock a[href="/map?distance=50"]').count(),1)
-    assert.equal(await archiveDNA.locator('a[href="/races?mode=solo&distance=50"]').count(),1)
+    assert.equal(await dna.locator('a[href="/races?mode=solo&distance=50"]').count(),1)
     assert.equal(await page.evaluate(()=>sessionStorage.getItem('runnit.home.sprint')),'distance=60&mode=solo')
     await page.evaluate(()=>sessionStorage.removeItem('runnit.home.sprint'))
+
+    // A separate 60 m run is the only feature, even alongside the old record.
+    runs=[mixed[2],archive]
+    await page.goto(origin+'/stats')
+    await rows.first().waitFor()
+    assert.equal(await rows.count(),1)
+    assert.match(await rows.first().textContent(),/60 m · Training/)
+    await supportedSprints(ledger)
+    await capture('stats-60')
+    await rows.first().click()
+    await opened(/8,12(?:3)? s/)
+    await supportedSprints(ledger)
+    await closeTo(rows.first())
+    await rows.first().click()
+    await opened(/8,12(?:3)? s/)
+    await result.locator('a[href="/dna?distance=60"]').click()
+    await dna.locator('.soc-records').waitFor()
+    await supportedSprints(dna)
 
     // Older peaks are not current form. The 75 m archive must not
     // supply a missing measurement for the selected active distance.
@@ -371,12 +390,12 @@ try{
     await page.goto(origin+'/dna?tab=form&distance=60')
     await emptyForm.waitFor()
     assert.match(await emptyForm.innerText(),/Bisherige Bestzeit · 8,35 s/)
-    assert.deepEqual(await archiveDNA.locator('.soc-power dd').allTextContents(),['32,4 km/h'])
-    assert.equal(await archiveDNA.locator('.soc-form').count(),0)
+    assert.deepEqual(await dna.locator('.soc-power dd').allTextContents(),['32,4 km/h'])
+    assert.equal(await dna.locator('.soc-form').count(),0)
     await capture('history-older-form')
     await formChoices.getByRole('button',{name:'100 m',exact:true}).click()
-    await archiveDNA.locator('a[href="/races?mode=solo&distance=100"]').waitFor()
-    assert.equal(await archiveDNA.locator('.soc-power,.ad-form-start b').count(),0)
+    await dna.locator('a[href="/races?mode=solo&distance=100"]').waitFor()
+    assert.equal(await dna.locator('.soc-power,.ad-form-start b').count(),0)
 
     runs=[12345,12368].map((ms,i)=>({...training(2+i,100,ms),
       created_at:new Date(Date.now()-(i+1)*86400000).toISOString()}))
@@ -387,13 +406,15 @@ try{
     assert.match(await page.locator('.st-form').textContent(),/23 ms schneller/)
     await capture('profile-clock')
     await page.locator('.st-form').click()
-    await archiveDNA.locator('.soc-form').waitFor()
-    assert.deepEqual(await archiveDNA.locator('.soc-form li').allTextContents(),['12,368 s','12,345 s'])
-    assert.equal(await archiveDNA.locator('.ad-form-start,a[href*="mode=solo"]').count(),0)
+    await dna.locator('.soc-form').waitFor()
+    assert.deepEqual(await dna.locator('.soc-form li').allTextContents(),['12,368 s','12,345 s'])
+    assert.equal(await dna.locator('.ad-form-start,a[href*="mode=solo"]').count(),0)
     runs=mixed
     await page.goto(origin+'/stats')
     await rows.first().waitFor()
-    assert.equal(await rows.count(),mixed.length)
+    assert.equal(await rows.count(),16)
+    await supportedSprints(ledger)
+    assert.deepEqual(await filters.locator('button').allTextContents(),['Alle','50 m','60 m','100 m','Routen'])
     assert.equal(await trend.count()+await quickest.count(),0)
     const before=reads.length
     assert.match(await ledger.textContent(),/8,123 s/)
@@ -418,8 +439,7 @@ try{
     assert.match(await rows.first().textContent(),/6,91(?:0)? s/)
     await filter('100 m')
     assert.equal(await rows.count(),13)
-    await filter('75 m')
-    await archiveOnly()
+    await supportedSprints(ledger)
     await filter('Routen')
     assert.equal(await quickest.count()+await trend.count()+await rows.count(),0)
     await ledger.locator('a[href="/routes"]').first().waitFor()
@@ -465,16 +485,22 @@ try{
     assert.match(await quickest.textContent(),/8,123 s/)
     await privacy()
     await page.goto(dnaHistory)
-    await records.getByRole('link',{name:/Archivzeit über 75 m/}).click()
-    await opened(/12,34 s/)
-    assert.equal(await ledger.locator('a[href*="distance=75"]').count(),0)
+    await records.waitFor()
+    await supportedSprints(dna)
+    assert.deepEqual(await records.locator('dt').allTextContents(),['50 m','60 m','100 m'])
+    await records.locator('a[href="/stats?distance=100"]').click()
+    await trend.waitFor()
+    assert.equal(await rows.count(),13)
+    await quickest.click()
+    await opened(/12,74(?:0)? s/)
     await close.click()
-    await rows.first().waitFor()
+    await result.waitFor({state:'detached'})
     await privacy()
 
     await page.goto(origin+'/profile')
     await recent.first().waitFor()
     assert.equal(await recent.count(),2)
+    await supportedSprints(page.locator('body'))
     await capture('history-profile')
     const insets=await context.newCDPSession(page)
     try{
@@ -555,6 +581,7 @@ try{
       Object.assign(run,{motion_permission:'granted',motion_samples:300,
         steps_count:34+index,motion_gaps:index===1?1:0,interrupted:index===2})
     }
+    runs[0].max_speed_mps=9
     await ledger.locator('a[href="/stats?view=week"]').click()
     await streetWeek('3000')
     assert.equal(await page.evaluate(()=>window.scrollY),0)
@@ -574,15 +601,20 @@ try{
     await recordsPanel.getByRole('button',{name:'1v1'}).click()
     assert.doesNotMatch(await recordsPanel.innerText(),/75 m|00:06,91/)
     await recordsPanel.getByRole('button',{name:'Training'}).click()
-    assert.match(await recordsPanel.innerText(),/75 m · 00:12,34/)
+    await recordsPanel.getByRole('button',{name:'Training',pressed:true}).waitFor()
+    assert.match(await recordsPanel.innerText(),/00:06,91/)
+    await supportedSprints(recordsPanel)
     await stats.locator('#stats-history').click()
     assert.equal(await stats.locator('ol li:visible').count(),12)
     await stats.getByRole('button',{name:/Ältere Läufe/}).click()
-    assert.equal(await stats.locator('ol li:visible').count(),mixed.length)
+    assert.equal(await stats.locator('ol li:visible').count(),16)
+    await supportedSprints(stats)
     await stats.locator('#stats-performance').click()
     const performance=stats.locator('details:has(#stats-performance)')
     await performance.getByRole('button',{name:'Training'}).click()
-    assert.match(await performance.innerText(),/28,8 km\/h/)
+    assert.match(await performance.innerText(),/32,4 km\/h/)
+    assert.doesNotMatch(await performance.innerText(),/28,8 km\/h/)
+    await supportedSprints(performance)
     runs=mixed
     await page.goBack()
     await rows.first().waitFor()

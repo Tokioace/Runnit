@@ -51,14 +51,15 @@ test('missing 60 m confirmation never tells a returning participant to abort a s
   }
 });
 
-test('the archive reason remains visible after an earlier Ready on either client', () => {
+test('the cancel reason remains neutral after an earlier Ready on either client', () => {
   for (const street of [false, true]) {
     const message = run(section('const archivedLobby =', 'const gpsSignal =') +
       'return street ? readyHint : readyError;', {
       street, ownReady:true, readyRequestError:null, matchedDuel:{...lobby,hostReady:true}, isSprintDistance,
       gpsProblem:null, displayedGps:{issue:'ready'},
     });
-    assert.match(message, /Archiv/);
+    assert.match(message, /Duell abbrechen/);
+    assert.doesNotMatch(message, /Archiv|75/i);
   }
 });
 

@@ -4,7 +4,7 @@ import {DatabaseSync} from 'node:sqlite'
 import {randomUUID, randomBytes, scrypt, timingSafeEqual, createHash} from 'node:crypto'
 import {promisify} from 'node:util'
 import {isValidDisplayName} from '../src/lib/accountProfile.ts'
-import {social, leaders, personalHistory, indexedTrace} from './social.mjs'
+import {social, leaders, personalHistory, visibleRun, indexedTrace} from './social.mjs'
 import {lobby} from './routeLobby.mjs'
 import {routes} from './routes.mjs'
 import {sprintRequest, attachRun} from './sprints.mjs'
@@ -112,7 +112,7 @@ export function handler(db,portal){
       if(action==='run.save') return send(200,attachRun(db,user,data))
       if(action==='run.review') return send(200,review(db,user,data))
       if(action==='run.read'){
-        const row=db.prepare('SELECT rowid, * FROM runs WHERE id=? AND user_id=?').get(data.id,user)
+        const row=db.prepare(`SELECT rowid, * FROM runs r WHERE id=? AND user_id=? AND ${visibleRun}`).get(data.id,user)
         if(row){
           const route=row.route_id&&db.prepare('SELECT points FROM routes WHERE id=? AND (owner=? OR public=1)').get(row.route_id,user)
           const {rowid,...details}=row

@@ -3,10 +3,11 @@ import assert from 'node:assert/strict'
 import {createClient} from '@supabase/supabase-js'
 import {createNativeAuthStorage} from '../src/lib/nativeAuthStorage.ts'
 import {reloginAccount,checkRegularEntry} from '../scripts/qa-ios-relogin.mjs'
+import {accountSprintProfile} from '../src/lib/accountSprintProfile.ts'
 import {accountHistory} from '../src/lib/accountHistory.ts'
 import {calculateStatsOverview} from '../src/lib/statsDashboard.ts'
 
-test('951 re-login fixture enforces a fresh session and separates 60 m from archive history',async t=>{
+test('951 re-login fixture enforces a fresh session and keeps raw 951 data out of active history, profile and stats',async t=>{
   const id='00000000-0000-4000-8000-000000000953'
   const {getOfflineSession}=await import('../scripts/ios-offline-account.ts?predecessor')
   const prior=getOfflineSession()
@@ -37,10 +38,13 @@ test('951 re-login fixture enforces a fresh session and separates 60 m from arch
   const {json:runs}=await profile()
   assert.deepEqual(runs.map(r=>[r.target_distance_m,r.elapsed_ms]),[[60,8120],[75,12340]])
   const asOf=new Date('2026-09-12T12:00:00Z')
-  assert.deepEqual(accountHistory([],runs,asOf.getTime()).map(r=>[r.distance,r.ms]),[[60,8120],[75,12340]])
+  assert.deepEqual(accountHistory([],runs,asOf.getTime()).map(r=>[r.distance,r.ms]),[[60,8120]])
+  assert.deepEqual(accountSprintProfile([],runs,asOf.getTime()),accountSprintProfile([],[runs[0]],asOf.getTime()))
   const stats=calculateStatsOverview([],runs,asOf)
-  assert.deepEqual(stats.ghostBestTimes,{50:null,60:8120,75:12340,100:null})
-  assert.deepEqual(stats.bestTimes,{50:null,60:null,75:null,100:null})
+  assert.deepEqual(stats,calculateStatsOverview([],[runs[0]],asOf))
+  assert.deepEqual(stats.ghostBestTimes,{50:null,60:8120,100:null})
+  assert.deepEqual(stats.bestTimes,{50:null,60:null,100:null})
+  assert.deepEqual([stats.soloTrainings,stats.trainingDays,stats.totalRecordedDistanceM],[1,1,60])
   for(const path of [goalPath.replace(id,'other'),goalPath.replace('user_id,weekly_distance_goal_m','*'),
     goalPath+'&user_id=eq.other',goalPath+'&limit=1']){
     await assert.rejects(account.respond(request(path)))

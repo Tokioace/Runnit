@@ -2,7 +2,7 @@ import { cityMode } from '../city/mode'
 import { useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { Ban, ChevronRight, Play, Gauge, Activity, Flame, Medal, MessageCircle, Swords, Trophy, ShieldCheck, Pin, PinOff, Zap, History, Timer } from 'lucide-react';
-import { SPRINT_DISTANCES } from '../../lib/sprintDistance';
+import { isSprintDistance, SPRINT_DISTANCES } from '../../lib/sprintDistance';
 import RunnerAvatar from '../motion/Runner';
 import { Badge, DuelLink, Login, Screen, Tabs, socialDistance, distanceLabels, sec, stamp, useSocial, type Account, type Person, type Result } from './shared';
 import FormGraph from './FormGraph';
@@ -62,6 +62,7 @@ function Profile({id,me}:{id:string,me:string}) {
   // The parent keys Profile by account and athlete. Keep its header, tabs and
   // radar mounted across distance requests without showing stale measurements.
   const p=value || (!status ? lastValue : undefined);
+  const recent=p?.recent?.filter(r=>r.mode==='route'||r.routeId||isSprintDistance(r.distance))??[];
   const own=id===me;
   const pin=own && tab==='Belohnungen' ? pinnedAward(me,p?.medals) : undefined;
   const distances=<Tabs options={distanceLabels} current={distance+' m'} set={t=>select('distance',String(parseInt(t)))}/>;
@@ -132,8 +133,8 @@ function Profile({id,me}:{id:string,me:string}) {
           <section className="aero-glass soc-best" aria-label="Bestzeiten">
             <h2><Trophy size={20}/> Bestzeiten</h2>
             <dl className="soc-metrics">
-              {[...SPRINT_DISTANCES,...(p.records[75]?[75]:[])].map(d=><div key={d}>
-                <dt>{d} m{d===75?' · Archiv':''}</dt>
+              {SPRINT_DISTANCES.map(d=><div key={d}>
+                <dt>{d} m</dt>
                 <dd>{own&&p.records[d]
                   ?<Link to={'/stats?distance='+d} state={origin} aria-label={'Bestzeit über '+d+' m anzeigen, '+sec(p.records[d])}>
                     {sec(p.records[d])}<ChevronRight size={16}/>
@@ -158,8 +159,8 @@ function Profile({id,me}:{id:string,me:string}) {
             <h2><History size={21}/>Letzte Läufe
               {own&&<Link to="/stats" state={origin} aria-label="Laufstatistik öffnen">Alle <ChevronRight size={16}/></Link>}
             </h2>
-            {!p.recent.length&&<p>{own?'Hier erscheinen deine abgeschlossenen Läufe.':'Noch keine freigegebenen Läufe.'}</p>}
-            {p.recent.map(r=>{
+            {!recent.length&&<p>{own?'Hier erscheinen deine abgeschlossenen Läufe.':'Noch keine freigegebenen Läufe.'}</p>}
+            {recent.map(r=>{
               const route=r.mode==='route'||!!r.routeId
               const title=(modes[r.mode]||'Sprint')+' · '+Math.round(r.distance)+' m'
               const content=<>

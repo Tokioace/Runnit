@@ -1,3 +1,4 @@
+import { isSprintDistance } from '../../lib/sprintDistance';
 import { displayRunnerName } from '../../lib/displayRunnerName';
 import { useDuelRematch, type DuelRematch } from '../../hooks/useDuelRematch';
 import AccountReplay from './AccountReplay';
@@ -93,7 +94,8 @@ export default function DuelFinishScreen({
   const [retryBusy, setRetryBusy] = useState(false);
   const [localRetried, setLocalRetried] = useState(false);
   const [abortBusy, setAbortBusy] = useState(false);
-  const streetFinish = import.meta.env.MODE === 'street' && !isDemo;
+  const activeSprint = isSprintDistance(targetDistanceM);
+  const streetFinish = import.meta.env.MODE === 'street' && !isDemo && activeSprint;
   // Retain this view's copy for the result player after acknowledgement.
   const restored = useMemo(() => streetFinish && sessionOwner() === userId
     ? pendingTrace.read({userId, duelId, startedAt, targetDistanceM}) : undefined,
@@ -125,8 +127,8 @@ export default function DuelFinishScreen({
   useEffect(() => {
     if (playedRef.current) return;
     playedRef.current = true;
-    if (audioEnabled && !document.hidden) playArcadeFinishSfx();
-  }, [audioEnabled]);
+    if (activeSprint && audioEnabled && !document.hidden) playArcadeFinishSfx();
+  }, [audioEnabled, activeSprint]);
 
   useEffect(() => {
     if (status !== 'unavailable') minimize(false);
@@ -274,7 +276,7 @@ export default function DuelFinishScreen({
   // A validated server result takes precedence over a lost write response.
   // Only offer another write while the player's stored time is unconfirmed.
   const ownTimeConfirmed = status === 'matched' && mine !== undefined;
-  const confirmed = import.meta.env.MODE === 'street' && !isDemo && status === 'completed' && completed && mine && other;
+  const confirmed = import.meta.env.MODE === 'street' && !isDemo && activeSprint && status === 'completed' && completed && mine && other;
   const consistent = replay && replay.timeMs === mine?.time_ms && replay.points[replay.points.length - 1]?.m === targetDistanceM;
   const waiting = streetFinish && status === 'matched' && mine !== undefined;
   const hasReceipt = mine?.trace_complete === true || (savedMs !== undefined && savedMs === mine?.time_ms);
@@ -334,16 +336,16 @@ export default function DuelFinishScreen({
     try { await refreshResults.current(); }
     finally { setChecking(false); }
   };
-  const pair = regular && status === 'completed' && confirmedTarget === targetDistanceM &&
+  const pair = activeSprint && regular && status === 'completed' && confirmedTarget === targetDistanceM &&
     outcome !== 'pending' && mine && other;
   const [lastReplay, rememberReplay] = useState<SprintGhost>();
-  const ownReplay = regular && !replayIssue
+  const ownReplay = activeSprint && regular && !replayIssue
     ? confirmedDuelReplay(status, targetDistanceM, mine?.time_ms, liveReplay, lastReplay) : undefined;
   useLayoutEffect(() => { rememberReplay(ownReplay); }, [ownReplay]);
   const measurementNotice = 'GPS und Zeitmessung experimentell · Keine offizielle Wertung';
   const rematch=useDuelRematch(supabase,userId,rematchSession,
     pair && onRematch ? other.user_id : undefined,targetDistanceM);
-  const canExportDiagnostic = !isDemo && status !== 'unavailable' && referenceReport?.targetMeters === targetDistanceM;
+  const canExportDiagnostic = activeSprint && !isDemo && status !== 'unavailable' && referenceReport?.targetMeters === targetDistanceM;
   const exportJson = async () => {
     if (!canExportDiagnostic || !referenceReport || exportPendingRef.current || !exportLifetime.current.isActive()) return;
     const isLive = exportLifetime.current.capture();
@@ -400,11 +402,18 @@ export default function DuelFinishScreen({
   return (
     <div className="race-arcade-screen race-arcade-finish"
       data-awaiting={verifySave ? 'save' : awaitingResult ? (awaitingVerdict ? 'verdict' : 'opponent') : undefined}
-      data-verdict={regular ? outcome : undefined}
+      data-verdict={!activeSprint ? 'recovery' : regular ? outcome : undefined}
       data-podium={podium || (pair ? true : undefined)} data-waiting={showFinishStage || undefined} role="dialog" aria-modal="true" aria-labelledby="duel-finish-title">
       <div className="race-arcade-light race-arcade-light-a" aria-hidden="true" />
       <div className="race-arcade-light race-arcade-light-b" aria-hidden="true" />
       <div className="race-arcade-shell">
+        {!activeSprint ? <>
+          <div className="duel-finish-brand"><img alt="RUNNIT" src="/street/wordmark.svg"/><span>Konto</span></div>
+          <div className="duel-finish-hero" aria-live="polite">
+            <h2 id="duel-finish-title">{completed ? 'Duell abgeschlossen' : status==='abandoned' ? 'Duell abgebrochen' : 'Duell prüfen'}</h2>
+            {!terminalWithoutResult && <p>{completed || ownTimeConfirmed ? 'Deine Zeit ist gespeichert' : 'Speicherung prüfen'}</p>}
+          </div>
+        </> : <>
         {regular && !pair ? <div className="duel-finish-brand">
           <img alt="RUNNIT" src="/street/wordmark.svg" />
           <span>1V1 · {targetDistanceM} m</span>
@@ -486,6 +495,7 @@ export default function DuelFinishScreen({
           </div>
         )}
 
+        </>}
         {onRetryLocal && !ownTimeConfirmed && !terminalWithoutResult && status !== 'completed' && (
           <div className="duel-status duel-local-save">
             <p role="alert">
@@ -542,14 +552,14 @@ export default function DuelFinishScreen({
             </button>
           </div>
         )}
-        {pair && !ownReplay ? <div className="duel-result-note" role="note">
+        {activeSprint && (pair && !ownReplay ? <div className="duel-result-note" role="note">
           <Info size={18} aria-hidden/>
           <p>{measurementNotice}</p>
           <p>Kein vollständiger GPS-Verlauf für das Replay. {replayIssue && replayHelp[replayIssue]}</p>
         </div> : <p className="race-arcade-finish-note">
           {podium || regular ? measurementNotice :
             'GPS- und Zeitmessung sind experimentell. Ergebnisse gelten nicht als verifizierte Ranglistenwertung.'}
-        </p>}
+        </p>)}
         {/* Exchange stays in the isolated offline exercise until the RPC and its expiry sweep are approved. */}
         {ownReplay && (
           import.meta.env.VITE_IOS_PREVIEW_SMOKE === 'true' &&

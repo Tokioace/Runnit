@@ -221,11 +221,15 @@ export async function startAccountSmoke():Promise<void>{
         !!active('accent','Pink') && !!ready('button.aero-cta') &&
         readCreatorEvidence(second).look.model===1;
     }
-    return location.pathname==='/profile' && !!ready('.st-identity a.aero-cta') &&
-      !!ready('.st-first-time[href="/races?mode=solo&distance=60"]') &&
-      document.querySelector('.st-identity h1')?.textContent?.includes('AeroPilot') &&
-      Array.from(document.querySelectorAll('.st-last a')).some(a=>/Archiv.*75 m/.test(a.textContent??'') &&
-        a.querySelector('strong')?.textContent==='12,34 s');
+    const profile=document.querySelector('[data-profile=member]');
+    return location.pathname==='/profile' && !!ready('.st-identity a.aero-cta') && !!profile &&
+      profile.querySelector('.st-identity h1')?.textContent?.includes('AeroPilot') &&
+      profile.querySelector('.st-records dt')?.textContent==='Bestzeit · 60 m' &&
+      profile.querySelector('.st-records dd')?.textContent==='8,12 s' &&
+      profile.querySelectorAll('.st-last a').length===1 &&
+      profile.querySelector('.st-last a strong')?.textContent==='8,12 s' &&
+      !/Archiv|75\s*m|12,34 s/i.test(profile.textContent??'') &&
+      !profile.querySelector('a[href*="distance=75"]');
   }
   async function marker(surface:Surface){
     await document.fonts.ready;
@@ -311,7 +315,7 @@ export async function startAccountSmoke():Promise<void>{
   };
   if(account==='verify'){
     // The previous launch selected 100 m. Enter the same 60 m profile
-    // used by the archive checks, independent of this tab's initial choice.
+    // used by the history checks, independent of this tab's initial choice.
     (await until(()=>ready('.sr-distances [aria-label="60 Meter"]'))).click();
     await until(()=>rendered('account-home'));
     (await until(()=>ready('.sr-portrait[href="/profile"]'))).click();

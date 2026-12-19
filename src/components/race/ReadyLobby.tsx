@@ -110,7 +110,7 @@ export default function ReadyLobby(props: ReadyLobbyProps) {
           <section className="archive-notice">
             <img src="/street/wordmark.svg" alt="RUNNIT" width="172" />
             <h2 id="arcade-lobby-title">Altes Duell noch offen</h2>
-            <p>Diese Distanz ist nur im Archiv verfügbar. Beende das offene Duell, um ein neues zu starten. Deine gespeicherten Zeiten bleiben erhalten.</p>
+            <p>Beende das offene Duell, um ein neues zu starten. Deine gespeicherten Zeiten bleiben erhalten.</p>
           </section>
         ) : <>
         <div className="race-arcade-topline">

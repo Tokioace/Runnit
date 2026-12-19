@@ -85,8 +85,10 @@ test('full 60 m rankings and fresh owner consent require separate authenticated 
     order:'created_at.desc,id.desc',limit:'150'})
   const response=await client.offlineFetch(history,{headers:{apikey:key,authorization:'Bearer '+access_token,
     'X-Client-Info':'runnit/sprint-60-v1'}})
-  const [training]=await response.json()
-  assert.deepEqual([training.target_distance_m,training.motion_gaps,training.interrupted],[75,0,false])
+  const runs=await response.json()
+  assert.deepEqual(runs.map(r=>[r.target_distance_m,r.elapsed_ms,r.motion_gaps,r.interrupted]),[
+    [60,8120,0,false],[75,12340,0,false]
+  ])
   assert.equal(client.hasFullBoard(),false)
   const preview=await (await request(client,3)).json()
   assert.equal(preview[0].username,'NeonRush')

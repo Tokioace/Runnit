@@ -39,6 +39,8 @@ test('951 keeps 60 m selected without mounting the standings loader or offering 
   for(const query of ['','?distance=60','?tab=records&distance=60']){
     const html=render(query,member)
     assert.match(html,/aria-pressed="true">60 m</)
+    assert.deepEqual([...html.matchAll(/aria-pressed="(?:true|false)">(\d+) m</g)].map(m=>m[1]),['50','60','100'])
+    assert.doesNotMatch(html,/Archiv|distance=75|75 m/)
     for(const meters of [50,100])assert.ok(html.includes('aria-pressed="false">'+meters+' m<'))
     assert.match(html,/1v1 · 60 m<\/h2>/)
     assert.match(html,/role="status" aria-atomic="true">Der Server hat 1v1 und Rangliste für 60\s+m noch nicht bestätigt\./)

@@ -135,7 +135,8 @@ test('secondary account views load on demand with their original account props a
         : "<AccountRankings key={raceSessionKey(auth.user)} userId={auth.user?.id} sessionSignal={auth.user?.sessionSignal}/>"));
       assert.ok(element.includes(history
         ? "auth.user?.sessionSignal && menu.get('view') !== 'week' && menu.get('classic') !== '1' ? <AccountHistory"
-        : "menu.get('view') === 'records' || menu.get('classic') === '1' || menu.get('distance') === '75' ? <LeaderboardScreen"));
+        : "menu.get('view') === 'records' || menu.get('classic') === '1' ? <LeaderboardScreen"));
+      if (!history) assert.ok(element.includes('invalidRankingDistance(menu) ? <Navigate to="/leaderboard" replace/>'));
       assert.equal(element.match(/<Nav /g)?.length, 1);
       assert.ok(element.endsWith("} <Nav userId={auth.user?.id} account/> </>}"));
       assert.doesNotMatch(source, /styles\/(?:statsPerformance|runnitCompetition|legendsShowcase)\.css/);

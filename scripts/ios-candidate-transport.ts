@@ -14,6 +14,14 @@ export function assertOfflineAccount():void {
   assertTransport();
 }
 
+// Only the candidate's profile and the regular re-login get this active run.
+// The six-row SDK check must still see the unmodified 951 record alone.
+export function candidateHistory(archive:Record<string,unknown>){
+  if(archive?.target_distance_m!==75 || archive.elapsed_ms!==12340)throw failure();
+  return [{...archive,id:'10000000-0000-4000-8000-000000000960',created_at:'2026-09-11T12:00:00Z',
+    target_distance_m:60,observed_distance_m:60,elapsed_ms:8120,steps_count:30},archive];
+}
+
 export const offlineFetch:typeof fetch=async (input,init)=>{
   let request:Request;
   try {
@@ -33,6 +41,12 @@ export const offlineFetch:typeof fetch=async (input,init)=>{
   const body=ranking ? await request.clone().json().catch(()=>null) : null;
   const response=await respond(request);
   if(response.ok && !request.signal.aborted){
+    if(request.method==='GET' && url.pathname==='/rest/v1/ghost_run_sessions' &&
+       url.searchParams.get('limit')==='150'){
+      const rows=await response.json();
+      if(!Array.isArray(rows) || rows.length!==1)throw failure();
+      return Response.json(candidateHistory(rows[0]));
+    }
     if(body?.p_limit===100 && body.p_metric==='times' && body.p_distance_m===60)fullBoard=true;
     // The pinned fixture checks the restored bearer, owner and exact projection.
     // Retain a count only so an earlier screen cannot certify a fresh read.

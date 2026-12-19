@@ -1,10 +1,10 @@
 import { hasValidGhostHistoryMeasurements, trainingSteps, type RaceHistoryItem, type StoredGhostSession } from './runnerHistory.ts';
-import { isRecordedDistance, type RecordedDistance } from './sprintDistance.ts';
+import { isSprintDistance, type SprintDistance } from './sprintDistance.ts';
 
 export type HistoryRun = {
   id: string;
   mode: 'ghost' | 'duel' | 'archive';
-  distance: RecordedDistance;
+  distance: SprintDistance;
   ms: number;
   created: number;
   steps: number | null;
@@ -18,7 +18,7 @@ const validTime = (ms: number | null): ms is number => ms !== null && Number.isS
 function personalResult(row: RaceHistoryItem, now: number): HistoryRun | null {
   const {id, distanceM:distance, timeMs:ms, stepsCount, occurredAt} = row;
   const created = typeof occurredAt === 'string' ? Date.parse(occurredAt) : NaN;
-  if (!Number.isFinite(created) || created > now || !isRecordedDistance(distance) || !validTime(ms)) return null;
+  if (!Number.isFinite(created) || created > now || !isSprintDistance(distance) || !validTime(ms)) return null;
   // raceHistoryFromServer has already suppressed explicitly empty motion recordings.
   const steps = stepsCount !== null && Number.isSafeInteger(stepsCount) && stepsCount >= 0 ? stepsCount : null;
   if (row.archivedPersonal === true) {
@@ -35,7 +35,7 @@ function personalResult(row: RaceHistoryItem, now: number): HistoryRun | null {
 function trainingResult(row: StoredGhostSession, now: number): HistoryRun | null {
   const {id, target_distance_m:distance, elapsed_ms:ms} = row;
   if (row.run_state !== 'finished' || !hasValidGhostHistoryMeasurements([row]) ||
-      !isRecordedDistance(distance) || !validTime(ms)) return null;
+      !isSprintDistance(distance) || !validTime(ms)) return null;
   const created = Date.parse(row.created_at);
   if (created > now) return null;
   return {id, mode:'ghost', distance, ms, created, steps:trainingSteps(row), outcome:null, opponentMs:null};

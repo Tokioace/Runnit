@@ -1265,7 +1265,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
   // finish recovered. It must not trigger a new Ready gesture or sensor prompt.
   const archivedLobby = matchedDuel !== null && !isSprintDistance(matchedDuel.targetDistanceM);
   const trainingOnly = matchedDuel !== null && legacySprint60(matchedDuel.targetDistanceM);
-  const readyHold = archivedLobby ? 'Nur im Archiv'
+  const readyHold = archivedLobby ? 'Duell beenden'
     : trainingOnly ? '1v1 nicht bestätigt'
     : sessionChecking || sessionProblem ? 'Sitzung prüfen'
     : insecureContext ? 'HTTPS erforderlich'
@@ -1273,7 +1273,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
     : locationError === 'denied' ? 'Standort gesperrt'
     : locating ? 'GPS wird gesucht …' : undefined;
   const gpsUncertain = !!gpsProblem || displayedGps.issue !== 'ready';
-  const readyHint = archivedLobby ? 'Diese Distanz ist nur im Archiv verfügbar. Bitte Duell abbrechen.'
+  const readyHint = archivedLobby ? 'Dieses Duell kann nicht gestartet werden. Bitte Duell abbrechen.'
     : trainingOnly ? '1v1 für 60 m ist noch nicht bestätigt. Server in der Rangliste prüfen.'
     : sessionChecking ? 'Sitzung wird geprüft.'
     : sessionProblem ? 'Oben erneut prüfen.'
@@ -1778,12 +1778,17 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
     const regionalReadController = new AbortController();
     const regionalQueue = createDuelRecoveryQueue(async () => {
       const revision = offerRevision.current;
-      const { data, error } = await withRequestDeadline(signal => supabase
-        .from('duels')
-        .select('id, location, expires_at')
-        .eq('status', 'open')
-        .gt('expires_at', new Date().toISOString())
-        .limit(500).abortSignal(signal), undefined, regionalReadController.signal);
+      const { data, error } = await withRequestDeadline(signal => {
+        const query = supabase
+          .from('duels')
+          .select('id, location, expires_at')
+          .eq('status', 'open')
+          .gt('expires_at', new Date().toISOString());
+        // The isolated Street service accepts no distance predicate on an
+        // anonymous pin. Supabase can filter before its anonymous projection.
+        return (street ? query : query.in('target_distance_m', SPRINT_DISTANCES))
+          .limit(500).abortSignal(signal);
+      }, undefined, regionalReadController.signal);
       if (revision !== offerRevision.current) return;
       if (!active || error || !Array.isArray(data)) return;
       if (finishAccountRef.current !== authUser.id) return;
@@ -2702,7 +2707,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
     }
 
     if (!isSprintDistance(run.targetDistanceM ?? run.distanceMeters)) {
-      setRaceNotice('Diese Distanz ist nur im Archiv verfügbar.');
+      setRaceNotice('Dieses Duell kann nicht gestartet werden.');
       return;
     }
     if (!run.id.startsWith('demo-run-') && legacySprint60(run.targetDistanceM ?? run.distanceMeters)) {
@@ -2790,9 +2795,12 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
   // Show only the blocking offer until it is cancelled or expires.
   const conflict = plan && openRuns.find(run => run.hostUserId === authUser?.id &&
     (run.reservedPost !== plan.post || run.hostUserId !== plan.host));
-  const shownRuns = useMemo(() => conflict ? [conflict] : plan ? openRuns.filter(run =>
-    run.reservedPost === plan.post && run.hostUserId === plan.host
-  ) : openRuns, [openRuns,plan,conflict]);
+  // The host must still be able to cancel a blocking offer from a previous
+  // version. Never advertise that offer to another runner, including on rejoin.
+  const shownRuns = useMemo(() => conflict ? [conflict] : openRuns.filter(run =>
+    (isSprintDistance(run.targetDistanceM ?? run.distanceMeters) || (!!authUser && run.hostUserId === authUser.id)) &&
+    (!plan || (run.reservedPost === plan.post && run.hostUserId === plan.host))
+  ), [openRuns,plan,conflict,authUser?.id]);
   const joinArcadeRun = (id: string) => {
     if (hasOpenOffer) {
       setArcadeMapView('list');
@@ -3325,7 +3333,8 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
               <h2 id="cancel-hosted-title">Rennen wirklich absagen?</h2>
             </div>
             <div className="runnit-cancel-run-info">
-              <strong>1V1 DUELL · {cancelConfirmation.distanceMeters} M</strong>
+              <strong>{isSprintDistance(cancelConfirmation.distanceMeters)
+                ? '1V1 DUELL · '+cancelConfirmation.distanceMeters+' M' : 'OFFENES DUELL'}</strong>
               <span>WARTET AUF GEGNER</span>
             </div>
             <p className="runnit-cancel-explainer">

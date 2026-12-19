@@ -1,3 +1,4 @@
+import { isSprintDistance } from '../../lib/sprintDistance';
 import { Radar, RefreshCw, TriangleAlert, ArrowLeft, Check, ChevronRight, Flag, Footprints, List, Map as MapIcon, MapPin, Swords, Users } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { mapHeadingForCamera, type MapCameraScope } from '../../lib/mapHeadingScope';
@@ -55,6 +56,17 @@ function ArcadeRunCard({ street, entry, onJoin, onCancel, selected = false, vari
   variant?: 'list' | 'popup';
 }) {
   const hosting = street && entry.isOwn && variant === 'list';
+  if (!isSprintDistance(entry.distanceMeters)) return entry.isOwn ? (
+    <article className="runnit-arcade-map-race is-list-card" aria-label="Offenes Duell beenden">
+      <div className="runnit-arcade-map-race-info">
+        <div className="runnit-arcade-map-race-title">Offenes Duell</div>
+        <p>Sage es ab, um ein neues zu starten.</p>
+      </div>
+      <div className="runnit-arcade-map-race-actions">
+        <button className="runnit-arcade-map-action is-cancel" type="button" onClick={()=>onCancel(entry.id)}>ABSAGEN</button>
+      </div>
+    </article>
+  ) : null;
   return (
     <article data-waiting={hosting || undefined} className={'runnit-arcade-map-race ' + (variant === 'popup' ? 'is-popup-card' : 'is-list-card') + (selected ? ' is-selected' : '')} aria-label={'1v1-Duell, ' + entry.distanceMeters + ' Meter'}>
       {!street && <div className="runnit-arcade-map-race-thumb" aria-hidden="true"><Swords /></div>}

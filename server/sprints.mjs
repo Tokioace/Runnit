@@ -3,7 +3,7 @@ import {parseGeographyPoint} from '../src/lib/duelLocation.ts'
 import {meters} from '../src/street/geometry.ts'
 import {PRIVATE_START_WINDOW_MS} from '../src/street/privatePlan.ts'
 
-import {isSprintDistance as sprint} from '../src/lib/sprintDistance.ts'
+import {isSprintDistance as sprint, SPRINT_DISTANCES} from '../src/lib/sprintDistance.ts'
 import {MAX_LIVE_FIX_AGE_MS} from '../src/lib/sprintGps.ts'
 import {indexedTrace} from './social.mjs'
 const time = (ms,d)=>Number.isSafeInteger(ms) && ms>0 && ms<14400000 && ms*0.012>=d
@@ -79,7 +79,7 @@ export function sprintRequest(db,user,{path,search='',method='GET',body={}}){
   if(path==='rpc/duel_server_clock') return now
   if(path==='rpc/get_top_ghost_runs') return [] // No imported public legacy sessions
   if(path==='ghost_run_sessions'){
-    if(read) return filter(all('SELECT payload FROM ghosts WHERE owner=? ORDER BY rowid DESC',user).map(r=>JSON.parse(r.payload)),q)
+    if(read) return filter(all('SELECT payload FROM ghosts WHERE owner=? ORDER BY rowid DESC',user).map(r=>JSON.parse(r.payload)).filter(g=>sprint(g.target_distance_m)),q)
     const b=body
     if(method!=='POST'||b.user_id!==user || !sprint(b.target_distance_m) || typeof b.id!=='string' ||
       (b.run_state==='finished' ? !time(b.elapsed_ms,b.target_distance_m) : b.run_state!=='stopped'||b.elapsed_ms!==null)) reject()
@@ -114,7 +114,7 @@ export function sprintRequest(db,user,{path,search='',method='GET',body={}}){
       WHERE ${history?'id IN (SELECT value FROM json_each(?)) AND ':''}
         ? IN (json_extract(payload,'$.host_user_id'),json_extract(payload,'$.challenger_user_id'))
       ORDER BY rowid DESC`,...(history?[JSON.stringify(history)]:[]),user)
-  const allMatches=rows.map(r=>JSON.parse(r.payload))
+  const allMatches=rows.map(r=>JSON.parse(r.payload)).filter(d=>sprint(d.target_distance_m))
   const own=d=>[d.host_user_id,d.challenger_user_id].includes(user)
   for(const d of allMatches){
     if(d.status==='open' && Date.parse(d.expires_at)<=now) store(Object.assign(d,{status:'expired',location:null}))
@@ -160,6 +160,7 @@ export function sprintRequest(db,user,{path,search='',method='GET',body={}}){
       const past=all(`SELECT DISTINCT CASE WHEN json_extract(payload,'$.host_user_id')=?
         THEN json_extract(payload,'$.challenger_user_id') ELSE json_extract(payload,'$.host_user_id') END AS peer
         FROM matches WHERE ? IN (json_extract(payload,'$.host_user_id'),json_extract(payload,'$.challenger_user_id'))
+        AND json_extract(payload,'$.target_distance_m') IN (${SPRINT_DISTANCES.join(',')})
         AND peer IN (SELECT value FROM json_each(?))`,user,user,JSON.stringify(missing))
       for(const row of past)ids.add(row.peer)
     }
@@ -237,6 +238,7 @@ export function sprintRequest(db,user,{path,search='',method='GET',body={}}){
 // Attach relative progress to the authenticated owner's already saved session.
 // No independent arbitrary result insert, no duplicate rewards.
 export function attachRun(db,user,b){
+  if(!sprint(b.distance))reject()
   const points=Array.isArray(b.points) ? b.points.map(p=>({ms:p.ms,m:p.m})) : []
   if(points.length>4000 || points.some((p,i)=>![p.ms,p.m].every(Number.isFinite)||p.ms<0||p.m<0||p.m>b.distance+1||
     p.ms>b.ms+3000 || (i && p.ms<points[i-1].ms))) reject()

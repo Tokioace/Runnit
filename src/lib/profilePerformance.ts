@@ -1,4 +1,4 @@
-import { isRecordedDistance } from './sprintDistance.ts';
+import { isSprintDistance } from './sprintDistance.ts';
 import { duelObservedStepMetrics, hasIncompleteDuelMotionEvidence } from './duelMotionEvidence.ts';
 
 export type Performance = { speed: number | null; acceleration: number | null; stride: number | null; cadence: number | null };
@@ -25,7 +25,11 @@ function largest(values: (number | null)[]): number | null {
     value === null ? max : max === null ? value : Math.max(max, value), null);
 }
 
-export function profilePerformance(duelRows: readonly SpeedRow[], ghostRows: readonly SpeedRow[]): Performance {
+export function profilePerformance(duels: readonly SpeedRow[], ghosts: readonly SpeedRow[]): Performance {
+  // Duel queries can supply prefiltered metrics without a target column.
+  // Never infer a target from the GPS distance at the confirmation fix.
+  const duelRows = duels.filter(row => row.target_distance_m === undefined || isSprintDistance(row.target_distance_m));
+  const ghostRows = ghosts.filter(row => isSprintDistance(row.target_distance_m));
   const cadence = (steps: unknown, duration: unknown) => {
     const count = positiveMetric(steps, 100000);
     const time = positiveMetric(duration, 3600000);
@@ -53,7 +57,7 @@ export function profilePerformance(duelRows: readonly SpeedRow[], ghostRows: rea
     // confirmation fix. Require a supported target and observed crossing.
     const target = row.target_distance_m;
     const observed = positiveMetric(row.observed_distance_m, 10000);
-    const distance = typeof target === 'number' && isRecordedDistance(target) &&
+    const distance = typeof target === 'number' && isSprintDistance(target) &&
       observed !== null && observed >= target ? target : null;
     return steps !== null && Number.isInteger(steps) && distance !== null &&
       positiveMetric(row.elapsed_ms, 3600000) !== null
