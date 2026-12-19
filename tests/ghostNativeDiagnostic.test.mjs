@@ -133,6 +133,6 @@ test('native GPS outage leaves an independently finished Web run without native 
 });
 
 test('retired target cannot contribute a matching native finish or fusion report',()=>{
-  const retired={...report,sprint:{...report.sprint,targetM:75,distanceM:75}}
-  assert.equal(ghostNativeDiagnostic(retired,75,true,9000),null)
-})
+  const retired={...report,sprint:{...report.sprint,targetM:75,distanceM:75}};
+  assert.equal(ghostNativeDiagnostic(retired,75,true,9000),null);
+});

@@ -295,11 +295,11 @@ test('native orientation retirement is ID scoped and terminal screen retirement 
 });
 
 test('retired targets cannot trigger native or browser sharing',async()=>{
-  let shares=0
+  let shares=0;
   for(const mode of ['ghost','duel']){
     for(const win of [{Capacitor:{nativePromise:async()=>shares++}},{document:{createElement:()=>shares++}}]){
-      await assert.rejects(exportRaceDiagnostic(win,'{}',75,mode),/Invalid diagnostic distance/)
+      await assert.rejects(exportRaceDiagnostic(win,'{}',75,mode),/Invalid diagnostic distance/);
     }
   }
-  assert.equal(shares,0)
-})
+  assert.equal(shares,0);
+});

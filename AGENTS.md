@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 19.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V480
+Stand 19.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V481
 
 ## Jetzt einsteigen
 
@@ -18,6 +18,7 @@ Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritt
 
 - Vorrang seit 17.12. hat die externe Beta. Die Überarbeitung der Hände ist beendet. Creator und Replay parallel zur Integration weiterentwickeln. Die bisherige interne TestFlight-Diagnose ist keine externe Freigabe.
 - Eine eigene Art Direction prüft den vollständigen Ablauf mit der Referenzmatrix und realen Renderings, schlägt konkrete Verbesserungen vor und setzt die ausgewählten Entwürfe um. Regelmäßig die Übersicht aktualisieren und kleine Bildschirme, Fehlerzustände und Zwischenansichten einschließen.
+- V481 [Nachweis für die drei Sprintdistanzen](docs/street-qa.md#v481). Die [beiden PostgreSQL-Prüfungen](https://github.com/Tokioace/Runnit/actions/runs/50419428657) für V480 bestanden in der isolierten Umgebung. Bei der Übernahme von 951 zwei ursprüngliche Ergebnisse pro Konto lesen, genau ein aktives Duell werten. Diese Probe ersetzt weder die Wiederherstellung der echten Beta auf einem getrennten System noch die Apple-Freigabe.
 - V480 [Persönliche Bilanz bis zur Serverumstellung](docs/street-qa.md#v480). Solange RUNNIT-BETA das bisherige 951-Schema meldet, dessen gemischte Duellzahlen und Wertungen ausblenden. Bei Zeitgleichheit bleibt die Reihenfolge der beiden freigegebenen Zeitlisten bis zum SQL-Wechsel vom alten Server abhängig. Nach bestätigter Umstellung die vollständige Wertung für die drei Sprintziele verwenden.
 - V479 [Gültige Läufe vor dem Seitenlimit auswählen](docs/street-qa.md#v479). Bereits die Abfrage auf aktuelle Ziele begrenzen, damit alte Ergebnisse keine sichtbaren Plätze verdrängen. Angefragte Eigentümer, Zeiten und Duellteilnahme zusätzlich wie bisher in der App prüfen.
 - V478 [Wertung nur für aktuelle Sprintziele](docs/street-qa.md#v478). Bei Neuaufbau und beim geprüften 951-Upgrade nur Duelle über 50, 60 und 100 m werten. Alte Ergebnisse bleiben für den Eigentümer unverändert erhalten. Eine noch offene Bestätigung darf keinen neuen Start ermöglichen.
