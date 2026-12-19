@@ -179,6 +179,11 @@ body:has(.sr-search[open]) {overflow:hidden}
   .sr-races.aero-page:not([data-city]) .sr-race-hero {
     min-height:clamp(150px,calc(27svh - var(--race-insets)*.7),268px);
   }
+  /* With a saved trace, reserve the full inset height for the dock
+     and header. Keep every action at its usual touch size. */
+  .sr-races.aero-page:not([data-city]):has(.sr-ghost-actions) .sr-race-hero {
+    min-height:clamp(144px,calc(27svh - var(--race-insets)),268px);
+  }
 }
 
 @media(max-width:359px) {
@@ -403,10 +408,10 @@ body:has(.sr-ghost-confirm[open]) {overflow:hidden}
   .sr-race-card:has(.sr-ghost-actions,#sr-local-sprint) .sr-race-hero {min-height:111px;padding-top:5px}
   .sr-race-card:has(.sr-ghost-actions,#sr-local-sprint) + .sr-loc {padding-block:4px}
   .sr-race-card:has(.sr-ghost-actions,#sr-local-sprint) + .sr-loc h2 svg {height:17px}
-  /* On this device the replay row already states “Ghost · nur lokal”.
-     Keep the full note as the accessible description of the start action. */
-  .sr-race-setup:has(.sr-ghost-actions) #sr-local-sprint {
-    position:absolute;width:1px;height:1px;min-height:0;padding:0;margin:-1px;
-    overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0;
-  }
+}
+/* The replay row already states “Ghost · nur lokal”. Keep the full
+   description and live region available at every viewport size. */
+.sr-race-setup:has(.sr-ghost-actions) #sr-local-sprint {
+  position:absolute;width:1px;height:1px;min-height:0;padding:0;margin:-1px;
+  overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0;
 }

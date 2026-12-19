@@ -564,6 +564,20 @@ async function inspectRun(page){
       assert.equal(await page.locator('#sr-local-sprint[role="status"]').evaluate(el=>getComputedStyle(el).display==='none'),false)
     }finally{await cdp.detach()}
   }
+  const mobile=await page.context().newCDPSession(page)
+  try{
+    for(const [width,height,top,bottom] of [[375,812,44,34],[390,844,47,34],[393,852,59,34],[402,874,62,34],[440,956,62,34]]){
+      await page.setViewportSize({width,height})
+      await mobile.send('Emulation.setSafeAreaInsetsOverride',{insets:{top,bottom,left:0,right:0}})
+      await capture(page,'saved-insets')
+      assert.equal(await page.locator('.sr-races').evaluate(el=>parseFloat(getComputedStyle(el).paddingTop)),top)
+      await checkLocation(page,'saved Ghost with insets')
+    }
+  }finally{
+    await mobile.send('Emulation.setSafeAreaInsetsOverride',{insets:{}})
+    await mobile.detach()
+    await page.setViewportSize({width:390,height:844})
+  }
   assert.deepEqual(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key),trace)
   assert.equal(await page.evaluate(()=>window.gpsRequests),0)
 }
