@@ -1,6 +1,6 @@
 import { meters, validPoint, type Point } from '../geometry.ts';
 import { withRequestDeadline } from '../../lib/requestDeadline.ts';
-import type { SprintDistance as Distance } from '../../lib/sprintDistance.ts';
+import { isSprintDistance, type SprintDistance as Distance } from '../../lib/sprintDistance.ts';
 
 export type Track = {
   id: number; name: string; surface: string; start: Point; end: Point;
@@ -12,6 +12,13 @@ const surfaces = new Map([
   ['polyurethane','Polyurethan'], ['asphalt','Asphalt'], ['acrylic','Acryl'],
 ]);
 const radius = 3500;
+
+// This is a map filter, not a guarantee of a safe braking distance.
+export const MIN_RUNOUT_M = 20;
+export function hasSprintRunout(length: number, distance: Distance) {
+  return isSprintDistance(distance) && Number.isFinite(length) && length <= 500 &&
+    length >= distance + MIN_RUNOUT_M;
+}
 
 export function locationQuery(center: Point) {
   if (!validPoint(center)) throw Error('Standort ungültig');
@@ -70,7 +77,7 @@ export function readTracks(payload: any, center: Point): Track[] {
     for (let i=1;i<points.length;i++) {
       const start = points[i-1], end = points[i];
       const length = meters(start,end), away = meters(center,start);
-      if (length < 70 || length > 500 || away > radius || Math.abs(start[0]-end[0])>1 ||
+      if (!hasSprintRunout(length,50) || away > radius || Math.abs(start[0]-end[0])>1 ||
           length <= (best?.length ?? 0) || near(start,end,obstacles)) continue;
       const name = typeof t.name === 'string' && t.name.trim() ? t.name.trim().slice(0,64) : 'Laufbahn #'+id;
       best = { id,name,surface,start,end,length,away,flat:!!t.incline };
@@ -82,7 +89,8 @@ export function readTracks(payload: any, center: Point): Track[] {
 
 export function sprintFinish(track: Track, distance: Distance): Point {
   const {start,end,length} = track;
-  if (length < distance+20) throw Error('Auslauf zu kurz');
+  if (!hasSprintRunout(length,distance) || !validPoint(start) || !validPoint(end) ||
+      length !== meters(start,end)) throw Error('Sprintdistanz, Bahn und Auslauf prüfen.');
   // Use the same geodesic distance as Street Routes. Round outward by at
   // most one millimetre so the 50 m minimum survives decimal serialization.
   const at = (ratio: number): Point => [start[0]+(end[0]-start[0])*ratio,start[1]+(end[1]-start[1])*ratio];

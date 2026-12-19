@@ -28,6 +28,9 @@ SELECT
   ('public.duels'::regclass,'public.ghost_run_sessions'::regclass)) AS policies,
  (SELECT jsonb_agg(to_jsonb(c) ORDER BY oid) FROM pg_constraint c
   WHERE conrelid='public.ghost_run_sessions'::regclass) AS constraints,
+ (SELECT to_jsonb(relacl) FROM pg_class WHERE oid='public.ghost_run_sessions'::regclass) AS training_acl,
+ (SELECT jsonb_object_agg(attname,attacl) FROM pg_attribute
+  WHERE attrelid='public.ghost_run_sessions'::regclass AND attnum>0 AND NOT attisdropped) AS training_columns,
  (SELECT jsonb_agg(to_jsonb(d) ORDER BY id) FROM public.duels d) AS races,
  (SELECT jsonb_agg(to_jsonb(r) ORDER BY id) FROM public.duel_results r) AS finishes,
  (SELECT jsonb_agg(to_jsonb(u) ORDER BY id) FROM public.users u) AS profiles,
@@ -171,6 +174,31 @@ END
 $collision$;
 ROLLBACK TO SAVEPOINT capability_collision;
 RELEASE SAVEPOINT capability_collision;
+-- Revoking a direct table grant cannot remove a privilege inherited
+-- through another role. The candidate must refuse the residual access.
+SAVEPOINT inherited_training;
+CREATE ROLE runnit_fixture_training_writer NOLOGIN;
+GRANT INSERT (created_at) ON TABLE public.ghost_run_sessions TO runnit_fixture_training_writer;
+GRANT runnit_fixture_training_writer TO authenticated;
+DO $inherited_training$
+DECLARE prior jsonb;
+BEGIN
+ IF NOT pg_has_role('authenticated','runnit_fixture_training_writer','USAGE')
+ THEN RAISE EXCEPTION 'Missing inherited training fixture'; END IF;
+ SELECT to_jsonb(s) INTO STRICT prior FROM sprint_snapshot s;
+ BEGIN
+  EXECUTE (SELECT candidate FROM sprint_refusal_sql);
+  RAISE EXCEPTION 'Upgrade accepted inherited timestamp access';
+ EXCEPTION WHEN SQLSTATE 'P0001' THEN
+  IF SQLERRM IS DISTINCT FROM 'Unexpected training write privileges' THEN RAISE; END IF;
+ END;
+ IF (SELECT to_jsonb(s) FROM sprint_snapshot s) IS DISTINCT FROM prior
+ OR coalesce(current_setting('runnit.sprint_upgrade_xid',true),'') IS DISTINCT FROM (SELECT previous_marker FROM sprint_caller)
+ THEN RAISE EXCEPTION 'Rejected training grant changed the fixture'; END IF;
+END
+$inherited_training$;
+ROLLBACK TO SAVEPOINT inherited_training;
+RELEASE SAVEPOINT inherited_training;
 SAVEPOINT before_upgrade;
 \ir upgrade_sprint_slots_fixture.sql
 DO $preserved$
@@ -179,6 +207,12 @@ BEGIN
  IF has_table_privilege('authenticated','public.duels','DELETE')
  OR (SELECT duel_client_acl FROM sprint_fixture_transition) IS DISTINCT FROM true
  THEN RAISE EXCEPTION 'Sprint upgrade failed to restrict legacy duel grants'; END IF;
+ IF has_table_privilege('authenticated','public.ghost_run_sessions','INSERT')
+ OR has_column_privilege('authenticated','public.ghost_run_sessions','created_at','INSERT')
+ OR EXISTS(SELECT FROM pg_attribute WHERE attrelid='public.ghost_run_sessions'::regclass
+           AND attnum>0 AND NOT attisdropped AND attname='max_accel_mps2'
+           AND NOT has_column_privilege('authenticated',attrelid,attnum,'INSERT'))
+ THEN RAISE EXCEPTION 'Unexpected training write privileges'; END IF;
  IF pg_current_xact_id() IS DISTINCT FROM (SELECT caller_xid FROM sprint_caller)
  OR current_setting('runnit.sprint_upgrade_xid',true) IS DISTINCT FROM pg_current_xact_id()::text
  THEN RAISE EXCEPTION 'Sprint upgrade left its caller transaction'; END IF;
@@ -603,6 +637,8 @@ ROLLBACK TO SAVEPOINT before_upgrade;
 DO $restored$
 BEGIN
  IF NOT has_table_privilege('authenticated','public.duels','DELETE')
+ OR NOT has_table_privilege('authenticated','public.ghost_run_sessions','INSERT')
+ OR NOT has_column_privilege('authenticated','public.ghost_run_sessions','created_at','INSERT')
  THEN RAISE EXCEPTION 'Legacy fixture grants were not restored'; END IF;
  IF pg_current_xact_id() IS DISTINCT FROM (SELECT caller_xid FROM sprint_caller)
  OR coalesce(current_setting('runnit.sprint_upgrade_xid',true),'') IS DISTINCT FROM (SELECT previous_marker FROM sprint_caller)

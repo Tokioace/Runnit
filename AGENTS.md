@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 19.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V493
+Stand 19.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V494
 
 ## Jetzt einsteigen
 
@@ -18,6 +18,7 @@ Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritt
 
 - Vorrang seit 17.12. hat die externe Beta. Die Überarbeitung der Hände ist beendet. Creator und Replay parallel zur Integration weiterentwickeln. Die bisherige interne TestFlight-Diagnose ist keine externe Freigabe.
 - Eine eigene Art Direction prüft den vollständigen Ablauf mit der Referenzmatrix und realen Renderings, schlägt konkrete Verbesserungen vor und setzt die ausgewählten Entwürfe um. Regelmäßig die Übersicht aktualisieren und kleine Bildschirme, Fehlerzustände und Zwischenansichten einschließen.
+- V494 [Sprintziel, Auslauf und geschützte Laufzeiten](docs/street-qa.md#v494). Nur 50, 60 und 100 m als Sprintziel akzeptieren, auch beim Zeichnen der Ziellinie. Die 20 m Auslauf sind ein Kartenfilter. Die Streckenplanung bleibt frei. Die alte Berechtigung für den Speicherzeitpunkt im Upgrade nur einschränken. Keine Zeitstempel umschreiben. Den Widerruf einer Replay-Freigabe als eigene Aktion kennzeichnen.
 - V493 [Streckenentwürfe und Trainingszugang](docs/street-qa.md#v493). Beim Verlassen über Pfeil oder Hauptnavigation ungesicherte Änderungen bestätigen lassen. Speicherziel und Verfallsfrist auch für die Sprachbedienung benennen. Nur eine eindeutig fehlende Trainingsschnittstelle führt direkt zur Vorschau ohne GPS. Keine GPS-Freigabe ohne bestätigte Reservierung.
 - V492 [Sprintregeln nach einem Serverneustart](docs/street-qa.md#v492). Im isolierten zweiten PostgreSQL-Cluster den neuen Trainingslauf festschreiben und nur diesen Testcluster neu starten. Danach beide Clientversionen und alle drei Sprintziele prüfen. Altbestand bleibt ausschließlich für eine geschützte Wiederherstellung erhalten. Kein Zugriff auf eine echte Sicherung aus CI.
 - V491 [Abmeldung nach der Sitzungserneuerung](docs/street-qa.md#v491). Leere HTTP-Antworten auf eine Abmeldung nach der Identitätsprüfung unverändert zurückgeben. Bei 204 und 205 darf auch ein leerer Bytestrom nicht als neuer Antwortkörper verwendet werden. Kontowechsel und reguläre Abmeldung nach einem Neustart getrennt prüfen.

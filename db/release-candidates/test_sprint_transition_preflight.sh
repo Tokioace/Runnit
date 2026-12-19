@@ -52,6 +52,19 @@ BEGIN
 END
 $check$;
 SAVEPOINT drift;
+ALTER TABLE public.ghost_run_sessions ALTER COLUMN created_at SET DEFAULT '2000-01-01 00:00:00+00';
+SELECT pg_temp.check_slot_report(true,false);
+ROLLBACK TO drift;
+GRANT INSERT(created_at) ON public.ghost_run_sessions TO authenticated;
+SELECT pg_temp.check_slot_report(true,false);
+ROLLBACK TO drift;
+GRANT INSERT(steps_count) ON public.ghost_run_sessions TO PUBLIC;
+SELECT pg_temp.check_slot_report(true,false);
+ROLLBACK TO drift;
+REVOKE INSERT(steps_count) ON public.ghost_run_sessions FROM authenticated;
+SELECT pg_temp.check_slot_report(true,false);
+ROLLBACK TO drift;
+SELECT pg_temp.check_slot_report(true,true);
 -- An obsolete eligibility filter changes wins and Elo even when every
 -- distance parameter on every public reader still rejects 75 m.
 DO $retired$

@@ -14,6 +14,10 @@ END
 $guard_seed$;
 -- Model the observed legacy ACL on the synthetic fixture only.
 GRANT DELETE ON TABLE public.duels TO authenticated;
+-- Replace the fresh column grants with 951's table-wide permission.
+-- Otherwise the old fixture could mask a missing re-grant on upgrade.
+REVOKE INSERT ON TABLE public.ghost_run_sessions FROM authenticated;
+GRANT INSERT ON TABLE public.ghost_run_sessions TO authenticated;
 -- Remove dependent policies before rolling the two private functions back.
 DROP POLICY runnit_active_distance ON public.duels;
 DROP POLICY runnit_active_distance ON public.ghost_run_sessions;

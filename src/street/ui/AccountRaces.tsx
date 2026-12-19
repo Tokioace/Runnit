@@ -2,7 +2,7 @@ import { flushSync } from 'react-dom';
 import { locationPermission } from '../../lib/locationPermission';
 import { primeStadium } from './Celebration';
 import { sprintSelection, rememberSprint, sprintMenuDistance } from './sprintSelection';
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { X, RefreshCw, ArrowLeft, ChevronRight, ChevronsRight, Crosshair, Ghost, Map as MapIcon, Play, ShieldCheck, MapPin, Route, Trash2, UserRound, UsersRound, Zap } from 'lucide-react';
 import { SprintNumber, Wordmark } from './Home';
@@ -17,7 +17,7 @@ import { legacySprint60 } from '../../lib/legacySprint60';
 import { focusAfterSessionCheck } from '../../lib/authPageCache';
 import { raceSessionKey } from '../../lib/authSessionLifetime';
 import { saveTrackDraft } from '../../lib/trackDraft';
-import { nearbyTracks, type Track } from './sprintLocations';
+import { hasSprintRunout, MIN_RUNOUT_M, nearbyTracks, type Track } from './sprintLocations';
 import './races.css';
 
 const TrackMap = lazy(() => import('./TrackMap').catch(() => ({
@@ -190,12 +190,13 @@ function Locations({distance,userId,action,sessionSignal}: {distance:Distance;us
       if(request.current===controller)request.current = undefined;
     }
   }
-  const eligible = tracks?.filter(t => t.length >= distance+20 && !hidden.includes(t.id));
+  const trackNotice=useId();
+  const eligible = tracks?.filter(t => hasSprintRunout(t.length,distance) && !hidden.includes(t.id));
   const track = eligible?.find(t => t.id===selected) ?? eligible?.[0];
   return <section className="aero-glass sr-loc">
-    <h2 className="aero-title"><MapPin aria-hidden /><span>Sprint-Locations</span><span>Bahnen ab {distance+20} m</span></h2>
-    <p><span>Gerade ab {distance+20} m. </span>Gerundeter Standort geht an OSM Overpass.</p>
-    <button className="aero-button" onClick={search} aria-haspopup="dialog">
+    <h2 className="aero-title"><MapPin aria-hidden /><span>Sprint-Locations</span><span>+ {MIN_RUNOUT_M} m Auslauf</span></h2>
+    <p id={trackNotice}><span>{distance} m + {MIN_RUNOUT_M} m Auslauf. </span>Gerundeter Standort geht an OSM Overpass.</p>
+    <button className="aero-button" onClick={search} aria-describedby={trackNotice} aria-haspopup="dialog">
       <Crosshair size={19} aria-hidden />In der Nähe suchen
     </button>
     <dialog ref={dialog} className="sr-search" aria-labelledby="sr-search-title"
@@ -204,7 +205,7 @@ function Locations({distance,userId,action,sessionSignal}: {distance:Distance;us
         <h2 className="aero-title" id="sr-search-title"><MapPin aria-hidden/>{distance} m · Laufbahnen</h2>
         <button ref={closeButton} type="button" className="aero-button" aria-label="Suche schließen" onClick={closeSearch}><X size={20}/></button>
       </header>
-      <div role="status">{busy?'Suche Bahnen mit mindestens '+(distance+20)+' m Länge …':error || (tracks && !track ? 'Keine passenden Kartendaten für '+distance+' m. Nutze nur eine dir bekannte freie Bahn.' : '')}</div>
+      <div role="status">{busy?'Suche Bahnen für '+distance+' m Sprint und mindestens '+MIN_RUNOUT_M+' m Auslauf …':error || (tracks && !track ? 'Keine passenden Kartendaten für '+distance+' m. Nutze nur eine dir bekannte freie Bahn.' : '')}</div>
       {busy&&<button className="aero-button" onClick={closeSearch}>Suche abbrechen</button>}
       {!busy&&!track&&<>
         <p id="sr-retry-location">Gerundeter Standort geht an OSM Overpass.</p>

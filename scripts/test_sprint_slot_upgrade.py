@@ -80,7 +80,7 @@ class SprintTransactionTest(unittest.TestCase):
         synthetic = sprint.upgrade(fixture=True)
         with tempfile.TemporaryDirectory() as tmp:
             source = Path(tmp)
-            for name in ('session_access_guard.sql', 'verify_installed_session_policies.sql', seed):
+            for name in ('session_access_guard.sql', 'sprint_transition_preflight.sql', 'verify_installed_session_policies.sql', seed):
                 (source / name).write_bytes((sprint.SOURCE / name).read_bytes())
             with patch.object(sprint, 'SOURCE', source):
                 body = (source / seed).read_text()
@@ -166,10 +166,27 @@ class SprintTransactionTest(unittest.TestCase):
                     if not fixture:
                         self.assertEqual(after.count('d.target_distance_m IN (50,60,100)'), 1)
 
+    def test_storage_time_stays_server_owned_before_advertising_support(self):
+        transition = (sprint.SOURCE / 'sprint_transition_preflight.sql').read_text()
+        contract = sprint.section(transition, '-- Training write contract.', '-- End training write contract.')
+        self.assertIn('sprint_writes AND (SELECT training_writes FROM training_acl)', transition)
+        self.assertIn("attname='created_at'", contract)
+        self.assertIn("'INSERT WITH GRANT OPTION'", contract)
+        for fixture in (False, True):
+            sql = sprint.upgrade(fixture=fixture)
+            narrow = 'REVOKE INSERT ON TABLE public.ghost_run_sessions FROM authenticated;'
+            before, checks = sql.split(narrow)
+            self.assertIn("IF has_table_privilege('authenticated','public.ghost_run_sessions','INSERT') THEN", before)
+            grants, after = checks.split(contract)
+            self.assertNotIn('created_at', grants)
+            self.assertIn('GRANT INSERT (max_accel_mps2)', grants)
+            self.assertLess(after.index('Unexpected training write privileges'),
+                            after.index('CREATE FUNCTION public.runnit_sprint_capability()'))
+
     def test_source_cannot_end_the_guard_early(self):
         with tempfile.TemporaryDirectory() as tmp:
             source = Path(tmp)
-            for name in ('session_access_guard.sql', 'verify_installed_session_policies.sql'):
+            for name in ('session_access_guard.sql', 'sprint_transition_preflight.sql', 'verify_installed_session_policies.sql'):
                 (source / name).write_bytes((sprint.SOURCE / name).read_bytes())
             with patch.object(sprint, 'SOURCE', source):
                 guard = source / 'session_access_guard.sql'

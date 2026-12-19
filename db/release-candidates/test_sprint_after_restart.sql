@@ -16,7 +16,7 @@ SET LOCAL test.actor='00000000-0000-4000-8000-000000000071';
 SET LOCAL test.session='10000000-0000-4000-8000-000000000071';
 SET LOCAL request.headers='{"x-client-info":"runnit/sprint-60-v1"}';
 DO $slots$
-DECLARE target integer;
+DECLARE target integer; run_id uuid; stored_at timestamptz;
 BEGIN
  IF runnit_session_private.has_live_session() IS NOT TRUE OR
     runnit_session_private.supports_sprint_60() IS NOT TRUE
@@ -53,9 +53,28 @@ BEGIN
    VALUES(auth.uid(),'SRID=4326;POINT(0 0)',1,75,'open');
   RAISE EXCEPTION 'Retired target reopened in 1v1';
  EXCEPTION WHEN insufficient_privilege OR check_violation THEN NULL; END;
- INSERT INTO public.ghost_run_sessions(user_id,target_distance_m,run_state,elapsed_ms,observed_distance_m,
-    steps_count,gps_accepted,gps_rejected,motion_samples,motion_gaps,motion_permission)
-   VALUES(auth.uid(),60,'finished',9100,60,32,12,0,100,0,'granted');
+ -- Exercise the same complete base payload twice per client. Only
+ -- supplying the server timestamp distinguishes the refused write.
+ FOREACH target IN ARRAY ARRAY[50,60] LOOP
+  PERFORM set_config('request.headers',CASE WHEN target=50 THEN '{"x-client-info":"supabase-js-web/legacy"}'
+                    ELSE '{"x-client-info":"runnit/sprint-60-v1"}' END,true);
+  IF runnit_session_private.supports_sprint_60() IS DISTINCT FROM (target=60)
+  THEN RAISE EXCEPTION 'Unexpected training client'; END IF;
+  run_id:=gen_random_uuid();
+  BEGIN
+   INSERT INTO public.ghost_run_sessions(id,user_id,target_distance_m,run_state,elapsed_ms,observed_distance_m,
+    steps_count,gps_accepted,gps_rejected,motion_samples,motion_gaps,max_speed_mps,motion_permission,interrupted,source,created_at)
+    VALUES(run_id,auth.uid(),target,'finished',9100,target,32,12,0,100,0,8,'granted',false,'ios-web-beta',now()+interval '1 day');
+   RAISE EXCEPTION 'Unexpected training write privileges';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  INSERT INTO public.ghost_run_sessions(id,user_id,target_distance_m,run_state,elapsed_ms,observed_distance_m,
+   steps_count,gps_accepted,gps_rejected,motion_samples,motion_gaps,max_speed_mps,motion_permission,interrupted,source)
+   VALUES(run_id,auth.uid(),target,'finished',9100,target,32,12,0,100,0,8,'granted',false,'ios-web-beta')
+   RETURNING created_at INTO STRICT stored_at;
+  IF stored_at IS DISTINCT FROM now() OR NOT EXISTS(SELECT FROM public.ghost_run_sessions
+     WHERE id=run_id AND user_id=auth.uid() AND target_distance_m=target AND created_at=stored_at)
+  THEN RAISE EXCEPTION 'Private run or server timestamp missing after restart'; END IF;
+ END LOOP;
  INSERT INTO public.duels(host_user_id,location,max_distance_km,target_distance_m,status)
   VALUES(auth.uid(),'SRID=4326;POINT(0 0)',1,60,'open') RETURNING target_distance_m INTO STRICT target;
  IF target IS DISTINCT FROM 60 THEN RAISE EXCEPTION 'Unexpected new lobby target'; END IF;

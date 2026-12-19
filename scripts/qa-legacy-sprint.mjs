@@ -156,9 +156,16 @@ async function inspectMenu(page,mode){
       assert.equal(await action.getAttribute('href'),solo)
       assert.equal(await action.getAttribute('aria-describedby'),'sr-local-sprint')
     }
+    assert.deepEqual(await picker.getByRole('button').allTextContents(),['50 m','60 m','100 m'])
+    const location=page.locator('.sr-loc')
+    assert.match(await location.innerText(),/20\s*m Auslauf/i)
+    const notice=await location.locator(':scope > button').evaluate(el=>
+      document.getElementById(el.getAttribute('aria-describedby'))?.textContent)
+    assert.match(notice,/60 m \+ 20 m Auslauf.*OSM Overpass/)
     await capture(page,'menu-'+mode)
     for(const meters of [50,100]){
       await selectDistance(picker,meters)
+      assert.ok((await location.locator(':scope > p').textContent()).startsWith(meters+' m + 20 m Auslauf.'))
       assert.equal(await hint.count(),0)
       assert.equal(await action.getAttribute('href'),(mode==='live'?'/map?distance=':'/ghost-run?mode=solo&distance=')+meters)
     }

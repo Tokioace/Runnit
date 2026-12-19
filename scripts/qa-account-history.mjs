@@ -348,11 +348,27 @@ try{
       return r.height>=44 && r.top>=0 && r.bottom<=document.querySelector('.aero-base').getBoundingClientRect().top &&
         el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
     }),'Withdrawal action behind the dock')
-    await end.click()
     const options={name:'Replay-Freigabe beenden?',exact:true}
     const dialog=page.getByRole('dialog',options).or(page.getByRole('alertdialog',options))
-    await dialog.getByRole('button',{name:'Abbrechen',exact:true}).click()
-    await dialog.waitFor({state:'hidden'})
+    const cancel=dialog.getByRole('button',{name:'Abbrechen',exact:true})
+    const revoke=dialog.getByRole('button',{name:'Für beide beenden',exact:true})
+    const focused=el=>document.activeElement===el
+    for(const action of ['cancel','escape']){
+      // A tap on iOS may leave focus on an unrelated control. Exercise that
+      // path independently of the ordinary pointer click.
+      if(action==='escape')await end.evaluate(el=>{el.blur();el.click()})
+      else await end.click()
+      await cancel.waitFor()
+      assert.ok(await cancel.evaluate(focused),'Initial focus must be on Abbrechen')
+      if(action==='escape'){
+        await revoke.focus()
+        await page.keyboard.press('Escape')
+      }else await cancel.click()
+      await dialog.waitFor({state:'hidden'})
+      await frame()
+      assert.ok(await end.evaluate(focused),'Restore the withdrawal opener after '+action)
+      assert.deepEqual(withdrawal,[])
+    }
     await end.click()
     await dialog.waitFor()
     await privacy()
@@ -360,10 +376,18 @@ try{
       await page.setViewportSize({width,height})
       await frame()
       assert.ok(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1))
+      for(const button of [cancel,revoke]){
+        assert.ok(await button.evaluate(el=>{
+          const box=el.getBoundingClientRect()
+          return box.height>=44&&[box.top+3,box.bottom-3].every(y=>el.contains(document.elementFromPoint(box.x+box.width/2,y)))
+        }),'Unreachable withdrawal dialog control at '+width)
+      }
+      assert.ok(await revoke.evaluate(el=>!!el.querySelector('svg[aria-hidden="true"]')&&
+        getComputedStyle(el).borderTopColor==='rgb(255, 198, 93)'))
       await page.screenshot({path:resolve(output,'history-withdraw-'+width+'.png'),animations:'disabled'})
     }
     assert.deepEqual(withdrawal,[])
-    await dialog.getByRole('button',{name:'Für beide beenden',exact:true}).click()
+    await revoke.click()
     await page.getByText(/Widerruf nicht bestätigt/i).waitFor()
     assert.deepEqual(withdrawal,['verify','revoke'])
     await privacy()

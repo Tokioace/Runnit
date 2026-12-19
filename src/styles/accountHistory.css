@@ -25,3 +25,11 @@
 }
 .history-withdraw dialog::backdrop {background:#00122cc9}
 .history-withdraw h2 {font:italic 850 1.25rem/1.2 var(--aero-font)}
+.history-withdraw .history-revoke {
+  color:#ffe3a5;border-color:#ffc65d;
+  background:linear-gradient(170deg,#345477,#092c50 43%,#031c37 80%,#20405b);
+}
+.history-withdraw .history-revoke:not(:focus-visible) {
+  box-shadow:inset 0 1px 2px #fff6, inset 0 -2px 5px #f6ad3633, 0 2px 4px #00112680;
+}
+.history-revoke svg {flex-shrink:0}

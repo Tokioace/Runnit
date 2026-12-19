@@ -126,6 +126,26 @@ WITH roles AS (
      FROM pg_attribute WHERE attrelid=d.id AND attnum>0 AND NOT attisdropped)
  ) IS TRUE AS duel_client_acl
  FROM roles r CROSS JOIN (SELECT 'public.duels'::regclass::oid AS id) d
+), training_acl AS (
+ -- Training write contract. Also used under the upgrade lock.
+ SELECT (NOT has_table_privilege('authenticated',g.id,'INSERT')
+   AND NOT has_any_column_privilege('authenticated',g.id,'UPDATE')
+   AND NOT has_any_column_privilege('anon',g.id,'INSERT,UPDATE')
+   AND (SELECT count(*) FILTER (WHERE attname='created_at' AND atttypid='timestamptz'::regtype
+                                  AND attnotnull AND atthasdef
+          AND EXISTS(SELECT 1 FROM pg_attrdef ad WHERE ad.adrelid=g.id AND ad.adnum=attnum
+            AND pg_get_expr(ad.adbin,ad.adrelid)='now()'))=1
+        AND count(*) FILTER (WHERE attname=ANY(g.required))=cardinality(g.required)
+        AND bool_and((has_column_privilege('authenticated',g.id,attnum,'INSERT') =
+          (attname=ANY(g.required) OR attname='max_accel_mps2')
+          AND NOT has_column_privilege('authenticated',g.id,attnum,'INSERT WITH GRANT OPTION')) IS TRUE)
+     FROM pg_attribute WHERE attrelid=g.id AND attnum>0 AND NOT attisdropped)
+ ) IS TRUE AS training_writes
+ FROM (SELECT 'public.ghost_run_sessions'::regclass::oid AS id,
+   ARRAY['id','user_id','target_distance_m','run_state','elapsed_ms','observed_distance_m',
+    'steps_count','gps_accepted','gps_rejected','motion_samples','motion_gaps','max_speed_mps',
+    'motion_permission','interrupted','source']::name[] AS required) g
+ -- End training write contract.
 ), private_tables AS (
  SELECT c.oid,c.relname FROM pg_class c CROSS JOIN roles r
  WHERE c.relnamespace=to_regnamespace('runnit_private') AND c.relkind='r' AND c.relrowsecurity
@@ -155,7 +175,7 @@ WITH roles AS (
    EXISTS(SELECT 1 FROM pg_constraint k WHERE k.conrelid=to_regclass('public.ghost_run_sessions')
      AND k.conname='ghost_run_sessions_target_distance_m_check' AND k.contype='c' AND k.convalidated
      AND regexp_replace(pg_get_expr(k.conbin,k.conrelid),'[[:space:]]','','g')='(target_distance_m=ANY(ARRAY[50,60,75,100]))') AS ghost_history_domain,
-   sprint_writes AS active_distance_policies,
+   sprint_writes AND (SELECT training_writes FROM training_acl) AS active_distance_policies,
    mixed_reads AND (SELECT ok FROM checked WHERE kind='header') AS build_951_read_guards,
    ((SELECT ok FROM checked WHERE kind='fresh') OR
     ((SELECT ok FROM checked WHERE kind='inline') AND (SELECT ok FROM checked WHERE kind='capability'))

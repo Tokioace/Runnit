@@ -31,14 +31,22 @@ export default function HistoryWithdrawal({userId,session,duelId,distance,date}:
       phase==='uncertain'?'Widerruf nicht bestätigt. Bitte erneut versuchen.':
       'Eine Freigabe endet spätestens 10 Minuten nach der zweiten Zielzeit. Du kannst sie vorher beenden.'}</p>
     {!closed&&<button type="button" className="aero-button" disabled={phase==='revoking'}
-      onClick={()=>phase==='uncertain'?control.current?.confirm():dialog.current?.showModal()}>
+      onClick={event=>{
+        if(phase==='uncertain'){control.current?.confirm();return;}
+        // A tap need not focus the button. Give the native dialog an opener
+        // to restore on both Escape and Abbrechen, even with multiple duels.
+        event.currentTarget.focus({preventScroll:true});
+        dialog.current?.showModal();
+      }}>
       {phase==='uncertain'?'Erneut versuchen':'Replay-Freigabe beenden'}</button>}
-    <dialog ref={dialog} aria-labelledby={title} className="aero-glass">
+    <dialog ref={dialog} aria-labelledby={title} aria-describedby={title+'-effect'} className="aero-glass">
       <h2 id={title}>Replay-Freigabe beenden?</h2>
       <p>1v1 · {distance} m · {date}</p>
-      <p>Damit sperrst du dieses Replay für euch beide, auch wenn du noch nichts geteilt hast. Ergebnis und frühere Kopien bleiben erhalten.</p>
+      <p id={title+'-effect'}>Damit sperrst du dieses Replay für euch beide, auch wenn du noch nichts geteilt hast. Ergebnis und frühere Kopien bleiben erhalten.</p>
       <button type="button" className="aero-button" onClick={()=>dialog.current?.close()}>Abbrechen</button>
-      <button type="button" className="aero-cta" onClick={()=>control.current?.confirm()}>Für beide beenden</button>
+      <button type="button" className="aero-button history-revoke" onClick={()=>control.current?.confirm()}>
+        <ShieldOff size={18} aria-hidden/>Für beide beenden
+      </button>
     </dialog>
   </section>;
 }

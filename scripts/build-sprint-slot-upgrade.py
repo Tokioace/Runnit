@@ -156,6 +156,15 @@ BEGIN
  IF has_table_privilege('authenticated','public.duels','DELETE')
     OR has_table_privilege('anon','public.duels','DELETE')
  THEN RAISE EXCEPTION 'Unexpected inherited duel removal privilege'; END IF;
+ -- Older clients already let PostgreSQL assign the storage timestamp.
+ -- Narrow only a table-wide privilege. Do not fill gaps in partial ACLs.
+ IF has_table_privilege('authenticated','public.ghost_run_sessions','INSERT') THEN
+   REVOKE INSERT ON TABLE public.ghost_run_sessions FROM authenticated;
+@TRAINING_INSERT@
+ END IF;
+ IF (
+@TRAINING_ACL@
+ ) IS NOT TRUE THEN RAISE EXCEPTION 'Unexpected training write privileges'; END IF;
  -- Advertise support only with the completed upgrade. Never replace an
  -- existing endpoint or allow extra EXECUTE grants from default privileges.
  CREATE FUNCTION public.runnit_sprint_capability() RETURNS text
@@ -240,10 +249,19 @@ def upgrade(*, fixture=False):
     guard = PREFLIGHT.replace('@CONTRACT@', ',\n'.join(signatures))
     policies = (SOURCE / 'verify_installed_session_policies.sql').read_text(encoding='utf-8')
     source = (SOURCE / 'session_access_guard.sql').read_text(encoding='utf-8')
+    transition = (SOURCE / 'sprint_transition_preflight.sql').read_text(encoding='utf-8')
+    training_acl = section(transition, '-- Training write contract.', '-- End training write contract.')
+    # Keep the client columns in sync with the fresh installation, including
+    # the optional acceleration measurement if that column already exists.
+    training_insert = section(source, 'GRANT INSERT (id,user_id,target_distance_m', '-- The optional acceleration')
+    training_insert += section(source, 'DO $ghost_optional_acl$', 'END\n$ghost_optional_acl$;').split('BEGIN\n', 1)[1]
     delta = section(source, '-- Experiment only. Preserve 75 m rows verbatim.', '-- Match the existing private History validator.')
     delta += section(source, 'CREATE OR REPLACE FUNCTION public.join_duel(', '-- Add session validation to the existing public entry point only.')
     delta += section(source, 'REVOKE ALL ON FUNCTION public.join_duel(uuid)', 'REVOKE ALL ON FUNCTION public.submit_duel_result(')
-    if re.search(r'(?im)^\s*(?:\\|(?:BEGIN|COMMIT|ROLLBACK|END TRANSACTION)\s*;)', policies + delta):
+    if ';' in training_acl or training_insert.count('GRANT INSERT (') != 2:
+        raise ValueError('Unexpected training contract boundary')
+    fragments = policies + delta + training_acl + training_insert
+    if re.search(r'(?im)^\s*(?:\\|(?:BEGIN|COMMIT|ROLLBACK|END TRANSACTION)\s*;)', fragments):
         raise ValueError('Unexpected transaction control or psql command')
     if delta.count('CREATE POLICY ') != 4 or delta.count('CREATE OR REPLACE FUNCTION ') != 4:
         raise ValueError('Unexpected sprint candidate boundaries')
@@ -252,11 +270,13 @@ def upgrade(*, fixture=False):
     policy_block = re.fullmatch(
         r'(?:--[^\n]*\n)*DO \$session_policy_contract\$\n(DECLARE tab text;\nBEGIN\n.*\nEND)\n\$session_policy_contract\$;\n?',
         policies, re.DOTALL)
-    if not policy_block or '$sprint$' in policies + delta:
+    if not policy_block or '$sprint$' in fragments:
         raise ValueError('Unexpected sprint transaction boundary')
     return (guard.replace('@FIXTURE_GUARD@', FIXTURE_ONLY if fixture else '')
             .replace('@FINISH_GUARDS@', finish_guards(finish_post))
             .replace('@SESSION_POLICY@', policy_block[1] + ';')
+            .replace('@TRAINING_INSERT@', training_insert.rstrip())
+            .replace('@TRAINING_ACL@', training_acl.rstrip())
             .replace('@DELTA@', delta.rstrip()))
 
 
