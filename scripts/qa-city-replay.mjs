@@ -60,7 +60,15 @@ try{
     const player=page.locator('dialog.st-theater[open]')
     await player.locator('[data-side=own] canvas[data-live=true][data-team=Zoe]').waitFor()
     await player.locator('[data-side=rival] canvas[data-live=true][data-team=Zak]').waitFor()
-    await player.locator('.st-cuts button').nth(2).click()
+    // The playhead follows the profile runner. The lime fastest lane can
+    // change independently and must not move this indicator.
+    const sections=player.locator('.st-pair-times button')
+    for(const i of [1,2]){
+      await player.locator('.st-cuts button').nth(i).click()
+      assert.equal(await player.locator('.st-pair-times [aria-current="step"]').count(),1)
+      assert.equal(await sections.nth(i).getAttribute('aria-current'),'step')
+      assert.equal(await sections.nth(i).evaluate(el=>getComputedStyle(el,'::before').borderInlineStartWidth),'3px')
+    }
     assert.equal(await player.locator('input[aria-label="Zeit im Replay"]').getAttribute('max'),String(ms))
     assert.equal(await player.locator('canvas[data-live=true]').count(),2)
     assert.equal(await player.locator('[data-private=true]').count(),0)

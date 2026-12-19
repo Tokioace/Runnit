@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createAuthSessionLifetime} from '../src/lib/authSessionLifetime.ts';
 import {bindDuelAccess,duelWriteAccess} from '../src/lib/duelWriteAccess.ts';
+import {isSprintDistance} from '../src/lib/sprintDistance.ts';
 const claims={sub:'runner',session_id:'40000000-0000-4000-8000-000000000071'};
 const token='test.'+Buffer.from(JSON.stringify(claims)).toString('base64url')+'.fixture';
 const sessionData={user:{id:'runner'},access_token:token,expires_at:Math.floor(Date.now()/1000)+600};
@@ -10,7 +11,19 @@ const authUser={sessionSignal:createAuthSessionLifetime().update(sessionData)};
 const source=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8');
 
 const block=source.slice(source.indexOf('const sendFinishedTime ='),source.indexOf('const retryFinishedTime =')).replace('(payload: PendingFinish)','(payload)').replace('true as const','true');
-const setup=new Function('street','authUser','duelWriteAccess','finishAccountRef','latestFinishPayloadRef','activeDuelIdRef','endedDuelIdsRef','completedDuelIdsRef','finishSubmittingRef','duelWriteGate','setFinishSubmissionError','supabase','submitDuelResult','requestMatchRecoveryRef','withRequestDeadline',block+'return sendFinishedTime;').bind(null,false,authUser,duelWriteAccess);
+const setup=new Function('street','authUser','duelWriteAccess','isSprintDistance','finishAccountRef','latestFinishPayloadRef','activeDuelIdRef','endedDuelIdsRef','completedDuelIdsRef','finishSubmittingRef','duelWriteGate','setFinishSubmissionError','supabase','submitDuelResult','requestMatchRecoveryRef','withRequestDeadline',block+'return sendFinishedTime;').bind(null,false,authUser,duelWriteAccess,isSprintDistance);
+
+test('a recovered finish outside the active sprint set cannot start a server write',async()=>{
+ for(const targetDistanceM of [75,0,90,'60',undefined]){
+  const payload={userId:'runner',duelId:'race',timeMs:8900,targetDistanceM};
+  const latest={current:payload},submitting={current:null};
+  const send=setup({current:'runner'},latest,{current:'race'},{current:new Set()},{current:new Set()},submitting,
+   {current:{tryAcquire:()=>assert.fail('read-only recovery acquired the write gate')}});
+  await send(payload);
+  assert.equal(submitting.current,null);
+  assert.equal(latest.current,payload);
+ }
+});
 
 test('finish retry is bound to the visible duel, not the most recent arbitrary payload',()=>{
  const retry=source.slice(source.indexOf('const retryFinishedTime ='),source.indexOf('const confirmAbortMatchedDuel ='));

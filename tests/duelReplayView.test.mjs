@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {getEventListeners} from 'node:events'
-import {openDuelReplayView} from '../src/lib/duelReplayView.ts'
+import {historyWithdrawal,openDuelReplayView} from '../src/lib/duelReplayView.ts'
 
 const answer=state=>({state,mine:null,peer:null})
 const tick=()=>new Promise(resolve=>setImmediate(resolve))
@@ -657,4 +657,87 @@ test('closing an offline error retires its prompt before a fresh comparison',asy
   await tick()
   assert.deepEqual(f.calls,['status','status','look_support','take'])
   assert.equal(f.current.phase,'ready')
+})
+
+test('history never reads a trace and can withdraw after the finish view has gone',async t=>{
+  const f=fixture(t)
+  const replies=[],other=[],events=[]
+  const pending=Promise.withResolvers()
+  const send=signal=>{replies.push(signal);return pending.promise}
+  const attach=()=>historyWithdrawal(f.login.signal,'race',send,state=>events.push(state))
+  const a=attach()
+  const b=historyWithdrawal(f.login.signal,'other',send,state=>other.push(state))
+  t.after(b.dispose)
+  assert.deepEqual([...replies,...events,...f.calls],[])
+  a.confirm()
+  a.confirm()
+  a.dispose()
+  a.confirm()
+  const c=attach()
+  t.after(c.dispose)
+  c.confirm()
+  assert.deepEqual(replies,[f.login.signal])
+  assert.deepEqual(events,['revoking','revoking'])
+  pending.resolve(answer('closed'))
+  await tick()
+  assert.deepEqual(events,['revoking','revoking','closed'])
+  c.confirm()
+  f.issue('status')
+  await tick()
+  assert.equal(f.current.phase,'closed')
+  assert.deepEqual(replies,[f.login.signal])
+  assert.deepEqual([...other,...f.calls],[])
+})
+
+test('history immediately retires a live pair and keeps a lost withdrawal uncertain until explicit retry',async t=>{
+  const f=fixture(t)
+  f.issue('status')
+  await tick()
+  assert.ok(f.current.peer)
+  const states=[]
+  let writes=0
+  const send=async()=>{
+    assert.equal(f.current.peer,undefined)
+    assert.equal(f.current.phase,'revoking')
+    if(++writes===1)throw Error('Lost reply')
+    return answer('closed')
+  }
+  const a=historyWithdrawal(f.login.signal,'race',send,state=>states.push(state))
+  a.confirm()
+  assert.equal(f.current.peer,undefined)
+  await tick()
+  a.dispose()
+  const b=historyWithdrawal(f.login.signal,'race',send,state=>states.push(state))
+  t.after(b.dispose)
+  f.event('online')
+  t.mock.timers.tick(15000)
+  await tick()
+  assert.deepEqual(states,['revoking','uncertain','uncertain'])
+  assert.deepEqual(f.calls,['status','look_support','take'])
+  assert.equal(writes,1)
+  b.confirm()
+  await tick()
+  assert.equal(writes,2)
+  assert.equal(states.at(-1),'closed')
+  assert.equal(f.current.phase,'closed')
+})
+
+test('offline and retired history controls cannot send or transfer a withdrawal to another login',async t=>{
+  const f=fixture(t)
+  const events=[]
+  const send=()=>assert.fail('unexpected write')
+  const history=historyWithdrawal(f.login.signal,'race',send,state=>events.push(state))
+  navigator.onLine=false
+  history.confirm()
+  assert.deepEqual(events,['uncertain'])
+  navigator.onLine=true
+  f.login.abort()
+  history.confirm()
+  assert.equal(getEventListeners(f.login.signal,'abort').length,0)
+  const other=new AbortController()
+  const second=historyWithdrawal(other.signal,'race',send,state=>events.push(state))
+  second.dispose()
+  second.confirm()
+  assert.deepEqual(events,['uncertain'])
+  assert.equal(getEventListeners(other.signal,'abort').length,0)
 })

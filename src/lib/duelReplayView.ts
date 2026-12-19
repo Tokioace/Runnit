@@ -13,9 +13,61 @@ type Withdrawal='revoking'|'uncertain'|'closed';
 type Consent={intent?:'shared'|Withdrawal; views:Set<(next:Withdrawal)=>void>};
 const intents=new WeakMap<AbortSignal,Map<string,Consent>>();
 
-export function openDuelReplayView(session:AbortSignal,duelId:string,call:Call,show:(view:ReplayView)=>void) {
+function replayConsent(session:AbortSignal,duelId:string){
   const races=intents.get(session)??new Map<string,Consent>();
   const consent:Consent=races.get(duelId)??{views:new Set()};
+  if(!session.aborted){
+    intents.set(session,races);
+    races.set(duelId,consent);
+  }
+  function release(){
+    if(!consent.views.size&&!consent.intent)races.delete(duelId);
+  }
+  function broadcast(next:Withdrawal){
+    consent.intent=next;
+    for(const notify of consent.views)notify(next);
+  }
+  async function withdraw(visible:()=>boolean,revoke:(signal:AbortSignal)=>Promise<DuelReplayResult>){
+    // Remove all local copies before the first network call. The write
+    // belongs to the login and can outlive the view that requested it.
+    if(session.aborted||consent.intent==='closed'||consent.intent==='revoking')return;
+    if(!visible())return broadcast('uncertain');
+    broadcast('revoking');
+    if(session.aborted)return;
+    let next:Withdrawal='uncertain';
+    try{
+      if((await revoke(session)).state==='closed')next='closed';
+    }catch{/* Never automatically repeat an ambiguous mutation. */}
+    if(!session.aborted)broadcast(next);
+  }
+  return {consent,release,withdraw};
+}
+
+// History never reads either trace or the other runner's consent. The
+// delayed receipt belongs to this login even if its detail page closes.
+export function historyWithdrawal(session:AbortSignal,duelId:string,
+  revoke:(signal:AbortSignal)=>Promise<DuelReplayResult>,show:(state:Withdrawal)=>void){
+  const {consent,release,withdraw}=replayConsent(session,duelId);
+  let disposed=session.aborted;
+  function dispose(){
+    if(disposed)return;
+    disposed=true;
+    consent.views.delete(show);
+    session.removeEventListener('abort',dispose);
+    release();
+  }
+  if(!disposed){
+    session.addEventListener('abort',dispose);
+    consent.views.add(show);
+    if(consent.intent && consent.intent!=='shared')show(consent.intent);
+  }
+  return {dispose,confirm(){
+    if(!disposed)void withdraw(()=>document.visibilityState==='visible' && navigator.onLine!==false,revoke);
+  }};
+}
+
+export function openDuelReplayView(session:AbortSignal,duelId:string,call:Call,show:(view:ReplayView)=>void) {
+  const {consent,release,withdraw}=replayConsent(session,duelId);
   const intent=()=>consent.intent;
   let poll:ReturnType<typeof setTimeout>|undefined;
   let expiry:ReturnType<typeof setTimeout>|undefined;
@@ -59,27 +111,11 @@ export function openDuelReplayView(session:AbortSignal,duelId:string,call:Call,s
     cancel();
     present(next==='closed'||visible()?next:'paused');
   }
-  function broadcast(next:Withdrawal){
-    consent.intent=next;
-    for(const notify of consent.views)notify(next);
-  }
-  async function withdraw(){
-    // Remove all local copies before the first network call. The write
-    // belongs to the login and can outlive the view that requested it.
-    if(!visible())return broadcast('uncertain');
-    broadcast('revoking');
-    if(session.aborted)return;
-    let next:Withdrawal='uncertain';
-    try{
-      if((await call('revoke',session)).state==='closed')next='closed';
-    }catch{/* Never automatically repeat an ambiguous mutation. */}
-    if(!session.aborted)broadcast(next);
-  }
   async function request(action:Exclude<Action,'close'>){
     if(disposed||session.aborted)return;
     if(intent()==='closed')return present('closed');
     if(intent()==='revoking')return present('revoking');
-    if(action==='revoke')return withdraw();
+    if(action==='revoke')return withdraw(visible,signal=>call('revoke',signal));
     if(!visible())return pause();
     if(pending)return;
     // A second controller can still display an old consent prompt.
@@ -162,8 +198,6 @@ export function openDuelReplayView(session:AbortSignal,duelId:string,call:Call,s
     void request(action);
   }
   if(disposed)return {issue,dispose};
-  intents.set(session,races);
-  races.set(duelId,consent);
   consent.views.add(onWithdrawal);
   function retire(){
     intents.delete(session);
@@ -179,7 +213,7 @@ export function openDuelReplayView(session:AbortSignal,duelId:string,call:Call,s
     if(disposed)return;
     disposed=true;
     consent.views.delete(onWithdrawal);
-    if(!consent.views.size&&!intent())races.delete(duelId);
+    release();
     cancel();
     clearTimeout(expiry);
     peer=undefined;

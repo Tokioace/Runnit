@@ -2539,6 +2539,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
   };
 
   const sendFinishedTime = async (payload: PendingFinish) => {
+    if (!isSprintDistance(payload.targetDistanceM)) return;
     const stillCurrent = () => finishAccountRef.current === payload.userId &&
       latestFinishPayloadRef.current === payload &&
       activeDuelIdRef.current === payload.duelId &&

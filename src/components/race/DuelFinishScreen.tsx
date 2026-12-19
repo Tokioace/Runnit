@@ -301,7 +301,9 @@ export default function DuelFinishScreen({
   // preview receipt and its test-service calls entirely separate.
   const regular = streetRace && !isDemo && !streetFinish;
   const verifySave = !!uncertain && !ownTimeConfirmed && !completed && !terminalWithoutResult;
-  const mayRetry = !uncertain || verifiedAttempt === uncertain;
+  // An empty read can authorize a resend for current sprints only. On 951
+  // a retry for an older target could otherwise create a brand-new result.
+  const mayRetry = activeSprint && (!uncertain || verifiedAttempt === uncertain);
   const awaitingResult = regular && ownTimeConfirmed;
   const showStatus = awaitingResult || verifySave;
   // Only a successful read with our stored time can show the other time
@@ -496,7 +498,7 @@ export default function DuelFinishScreen({
         )}
 
         </>}
-        {onRetryLocal && !ownTimeConfirmed && !terminalWithoutResult && status !== 'completed' && (
+        {activeSprint && onRetryLocal && !ownTimeConfirmed && !terminalWithoutResult && status !== 'completed' && (
           <div className="duel-status duel-local-save">
             <p role="alert">
               <strong>{localRetried ? 'Lokale Sicherung erneut fehlgeschlagen.' : 'Zielzeit nicht lokal gesichert.'}</strong>
@@ -511,6 +513,7 @@ export default function DuelFinishScreen({
             {verifySave ? <p role="status">
               Speicherung noch nicht bestätigt.{' '}
               {fetchError ? 'Abruf fehlgeschlagen. Wir prüfen erneut.' :
+                !activeSprint && status === 'matched' ? 'Für dieses Duell kann keine Zeit mehr gesendet werden. Du kannst den Status prüfen oder das Duell abbrechen.' :
                 mayRetry ? 'Deine Zeit fehlt beim letzten Abruf.' : 'Wir prüfen deine Zeit automatisch.'}
             </p> : readFailure ? <p role="alert">
               Letzter bestätigter Stand. {readFailure.message}{' '}

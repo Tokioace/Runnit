@@ -1,3 +1,4 @@
+import HistoryWithdrawal from '../components/race/HistoryWithdrawal';
 import {legacySprint60} from '../lib/legacySprint60';
 import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
@@ -207,6 +208,12 @@ function PersonalRuns({userId,session}:Props){
         </section>}
     </>}
   </div>
-  <footer><Link to="/stats?view=week" className="aero-glass account-stats"><ChartNoAxesCombined size={20}/>Statistik und Wochenziel<ChevronRight size={18}/></Link></footer>
+  <footer><Link to="/stats?view=week" className="aero-glass account-stats"><ChartNoAxesCombined size={20}/>Statistik und Wochenziel<ChevronRight size={18}/></Link>
+    {import.meta.env.VITE_IOS_PREVIEW_SMOKE === 'true' &&
+      import.meta.env.VITE_SUPABASE_URL === 'https://runnit-preview.invalid' &&
+      selected?.mode==='duel' && selected.opponentMs!==null &&
+      <HistoryWithdrawal key={rowKey(selected)} userId={userId} session={session} duelId={selected.id}
+        distance={selected.distance} ms={selected.ms} opponentMs={selected.opponentMs} date={stamp(selected)}/>}
+  </footer>
   </main>;
 }

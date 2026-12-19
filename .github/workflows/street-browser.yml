@@ -232,6 +232,7 @@ jobs:
           if-no-files-found: error
           path: |
             screens/design/*.webp
+            screens/history/history-withdraw-*.png
             screens/duel/60-save-unknown.png
             screens/duel/60-waiting.png
             screens/duel/60-waiting-replay.png

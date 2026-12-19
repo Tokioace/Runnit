@@ -12,3 +12,16 @@
 }
 .account-history .account-stats svg {color:var(--aero-cyan)}
 .account-history .st-ledger .st-row>span:not(.st-keepsake){overflow-wrap:anywhere}
+.account-history .history-withdraw {
+  margin-top:10px;padding:12px;border-radius:18px;text-align:center;color:#fff;
+  font:650 .94rem/1.35 var(--aero-font);overflow-wrap:anywhere;text-wrap:pretty;
+}
+.history-withdraw strong {display:flex;gap:6px;align-items:center;justify-content:center;color:#a6faff}
+.history-withdraw p {margin:6px 0}
+.history-withdraw button {width:100%;min-height:44px;margin-top:6px}
+.history-withdraw dialog {
+  margin:auto;width:min(360px,92vw);max-height:90dvh;overflow:auto;
+  padding:18px;color:white;background-color:#052648;border-radius:22px;text-align:left;
+}
+.history-withdraw dialog::backdrop {background:#00122cc9}
+.history-withdraw h2 {font:italic 850 1.25rem/1.2 var(--aero-font)}

@@ -10,7 +10,8 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Bell, ChartNoAxesColumnIncreasing, ChevronDown, ChevronRight, ChevronsRight, Crown, Dna, LockKeyhole, MapPin, Play, UserRoundPlus, Zap } from 'lucide-react';
 import { api } from '../api';
 import Runner from '../motion/Runner';
-import { Badge, noticeTime, boardClock, boardMargin, eventPath, profilePath, planTime } from '../social/shared';
+import { boardClock, boardMargin, BoardRank, tiedTimes } from '../social/RankingUI';
+import { Badge, noticeTime, eventPath, profilePath, planTime } from '../social/shared';
 import { createFinishRefresh } from '../../lib/finishRefresh';
 import { formatRaceTime } from '../../lib/runnerHistory';
 import { subscribeVisibleRefresh } from '../../lib/visibleRefresh';
@@ -214,10 +215,12 @@ function Standings({userId,distance,load,account,sessionSignal}:HomeProps & {dis
     return ()=>{close();update.close();controller.abort();};
   },[userId,distance,attempt,load,sessionSignal]);
   const clock=boardClock(scores??[]);
+  const ties=tiedTimes(account&&legacySprint60(60)&&scores?scores.map(s=>s.ms):[]);
   const mine=board?.mine;
   const rival=board?.rival;
   const delta=rival&&mine?mine.ms-rival.ms:0;
-  const split=delta===0?'Gleichauf':boardMargin(Math.abs(delta))+(delta>0?' bis #'+rival?.rank:' vorn');
+  const behind=rival&&ties.has(rival.ms)?' zurück':' bis #'+rival?.rank;
+  const split=delta===0?'Gleichauf':boardMargin(Math.abs(delta))+(delta>0?behind:' vorn');
   return <section className="aero-glass sr-standings">
     <Link className="sr-board-title" to={account?records:'/leaderboard?distance='+distance+'&all=1'}
       state={!account && rival?{podium:{viewer:userId,distance,rival:rival.id}}:undefined}
@@ -233,7 +236,7 @@ function Standings({userId,distance,load,account,sessionSignal}:HomeProps & {dis
           <Link to={account?(entry.id===userId?'/profile':records):profilePath(entry.id)+'?distance='+distance}
             onClick={compare(mine ? entry.id : undefined)}
             className={entry.id===userId ? 'sr-me' : ''}>
-            <span className="sr-place">{entry.rank}</span>
+            <BoardRank rank={entry.rank} tied={ties.has(entry.ms)} compact/>
             <span className="sr-racer" aria-hidden>
               {entry.id===userId ? <Runner userId={userId} head className="soc-badge"/> : <Badge name={entry.name}/>}
             </span>

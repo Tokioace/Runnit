@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Crown } from 'lucide-react';
 import { formatRaceSeconds } from '../../lib/raceTimeDisplay';
 import './social.css';
 
@@ -21,6 +21,24 @@ export function boardClock(scores:{ms:number}[]){
     if(b>a&&b-a<10){close.add(a);close.add(b)}
   }
   return (ms:number,gap=0)=>close.has(ms)||gap%10!==0?thousandths(ms):sec(ms);
+}
+
+// On 951 the server breaks exact ties using a mixed, historical race count.
+// Never invent new positions. Suppress only ambiguous ranks in this response.
+export function tiedTimes(times:readonly number[]) {
+  const seen=new Set<number>(), tied=new Set<number>();
+  for (const ms of times) {
+    if (seen.has(ms)) tied.add(ms);
+    seen.add(ms);
+  }
+  return tied;
+}
+
+export function BoardRank({rank,tied,compact=false}:{rank:number;tied:boolean;compact?:boolean}) {
+  if (tied) return <span className={compact?'sr-place':'soc-rank'} role="img" aria-label="Zeitgleich"
+    title="Zeitgleich" style={compact?{color:'inherit'}:undefined}>=</span>;
+  if (compact) return <span className="sr-place">{rank}</span>;
+  return <b className="soc-rank">{rank===1 && <Crown size={19} aria-hidden/>}{rank}</b>;
 }
 
 type Scene = 'rivals' | 'crew' | 'standings' | 'identity' | 'chat';

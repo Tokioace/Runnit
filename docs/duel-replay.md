@@ -93,3 +93,9 @@ Am 18.12.2026 zwischen 23:26 und 23:32 UTC ergab die rein lesende Prüfung von R
 Damit konnten die bisherigen Kandidaten für Sammelabruf und Uhr bei der Installation einen zusätzlichen Leser erhalten. Beide entziehen die Standardrechte explizit und gewähren nur der App-Rolle den Aufruf. Die Katalogprüfungen für diese beiden Funktionen und das gemeinsame Replay beanstanden auch weitergebbare App-Rechte und zusätzliche direkte Leser außerhalb des Eigentümers. Das Entziehen von Rechten erfolgt ausschließlich im Entwurf und in Wegwerftests. Keine globalen Standardrechte des Projekts ändern.
 
 Die isolierte Wiederherstellungsprobe stellt die beobachtete Voreinstellung ausschließlich innerhalb der bewachten Transaktion für diese beiden Kandidaten nach. Sie kontrolliert anschließend auch die wirksamen Rechte. Abweichende Rechte in den Negativproben werden am Sicherungspunkt zurückgesetzt. Die echte Wartungsfreigabe und ein Test mit zwei Konten über PostgREST bleiben erforderlich.
+
+## V485 · Widerruf nach dem Schließen des Zielbilds
+
+In der isolierten Kontoprobe das bestätigte Duell unter „Meine Rennen“ auswählen. Die Aktion unter dem Wochenziel nennt Distanz und Zeitpunkt. Eine zweite Bestätigung erklärt die Sperre für beide Teilnehmer. Die Auswahl sagt nichts über eine bestehende Freigabe aus. Die eigene Zielzeit erlaubt keine sichere Berechnung des Ablaufs, weil die zweite Serverbestätigung später eintreffen kann.
+
+Beim Öffnen des Dialogs keine Spur abrufen und keine Freigabe ändern. Erst die Bestätigung darf nach erneuter Sitzungsprüfung genau `revoke` mit leerer Laufspur senden. Das sperrt den Vergleich auch bei einer noch ausstehenden Erstfreigabe. Bereits geöffnete Vergleiche desselben Logins blenden die Gegenspur sofort aus. Nach einer verlorenen Antwort nur auf ausdrücklichen Wunsch erneut versuchen. Bei Leseproblemen im Verlauf ist dieser zusätzliche Weg noch nicht gesichert. Die Prüfung mit echten Geräten und dem Löschdienst steht aus.

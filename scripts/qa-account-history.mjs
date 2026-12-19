@@ -1,5 +1,6 @@
 // node scripts/qa-account-history.mjs dist /tmp/account-history
-// Regular app, synthetic accounts and history. All requests intercepted locally, including the simulated weekly goal change.
+// Regular app, synthetic accounts and history. All requests intercepted locally,
+// including the simulated weekly goal change and replay withdrawal.
 import { checkInPageChoices } from './qa-in-page-choice.mjs'
 import assert from 'node:assert/strict'
 import { access, mkdir } from 'node:fs/promises'
@@ -37,6 +38,7 @@ const mixed=[
 ]
 const duelId=uuid(640)
 let duel=null
+let withdrawal=null
 const ids=[duelId,owner.user.id,second.user.id,uuid(11),uuid(12),uuid(500),...mixed.map(row=>row.id)]
 let viewer=owner,runs=[],foreign=false,weekly=false,goalM=3000,goalWrites=0
 const reads=[],errors=[]
@@ -66,6 +68,18 @@ try{
       })
     }
     if(duel && target.origin===backend && req.headers().authorization==='Bearer '+owner.access_token){
+      if(withdrawal&&path==='/rest/v1/rpc/duel_replay'&&req.method()==='POST'&&!target.search){
+        const body=req.postDataJSON()
+        // Never log headers, bodies, or a mistakenly attached track.
+        if(!body||Object.keys(body).sort().join(',')!=='p_action,p_duel_id,p_run,p_user_id'||
+            body.p_action!=='revoke'||body.p_duel_id!==duelId||body.p_user_id!==owner.user.id||body.p_run!==null){
+          errors.push('Unexpected history replay request')
+          return route.abort()
+        }
+        withdrawal.push('revoke')
+        if(withdrawal.filter(action=>action==='revoke').length===1)return route.abort('connectionreset')
+        return route.fulfill({json:{state:'closed',mine:null,peer:null}})
+      }
       if(path==='/rest/v1/duels'&&req.method()==='GET'&&q.get('id')==='in.('+duelId+')')
         return route.fulfill({json:[{id:duelId,status:'completed',target_distance_m:60,host_user_id:owner.user.id,
           challenger_user_id:second.user.id,created_at:mixed[0].created_at}]})
@@ -83,7 +97,10 @@ try{
       return route.fulfill({json:req.postDataJSON()})
     }
     if(req.method()==='GET'&&target.origin===backend&&req.headers().authorization==='Bearer '+viewer.access_token){
-      if(path==='/auth/v1/user')return route.fulfill({json:viewer.user})
+      if(path==='/auth/v1/user'){
+        withdrawal?.push('verify')
+        return route.fulfill({json:viewer.user})
+      }
       if(q.get('user_id')==='eq.'+viewer.user.id){
         if(weekly&&path==='/rest/v1/runner_stats_preferences'){
           reads.push('goal')
@@ -93,7 +110,7 @@ try{
           if(path==='/rest/v1/duel_results'||path==='/rest/v1/archived_personal_duel_times'){
             reads.push(path)
             if(duel&&path==='/rest/v1/duel_results')return route.fulfill({json:[{duel_id:duelId,
-              user_id:owner.user.id,time_ms:duel.ms,steps_count:29,distance_m:60,created_at:mixed[0].created_at}]})
+              user_id:owner.user.id,time_ms:duel.ms,steps_count:29,distance_m:60,created_at:duel.created_at??mixed[0].created_at}]})
             return route.fulfill({json:[]})
           }
           if(path==='/rest/v1/ghost_run_sessions'){
@@ -294,6 +311,7 @@ try{
     await staticFinish()
     assert.equal(await result.locator('.st-timeline,.st-race-pair,.account-replay').count(),0,
       'A saved training time has no trace or opponent')
+    assert.equal(await ledger.getByRole('button',{name:'Replay-Freigabe beenden',exact:true}).count(),0)
     await privacy()
   }
   async function closeTo(row){
@@ -311,6 +329,54 @@ try{
     assert.doesNotMatch(await scope.innerText(),/\b75\s*m\b|\b12,340?\s*s\b/i)
     assert.equal(await scope.locator('a[href*="distance=75"]').count(),0)
     assert.equal(await scope.getByRole('button',{name:/\b75\s*m\b/i}).count(),0)
+  }
+  async function checkWithdrawal(){
+    // Reopen a recent duel after losing the in-memory finish and its tracks.
+    // The older historical fixtures test rendering, not a live sharing window.
+    duel.created_at=new Date(Date.now()-60000).toISOString()
+    await page.goto(origin+'/stats?distance=60')
+    await rows.first().waitFor()
+    const end=ledger.getByRole('button',{name:'Replay-Freigabe beenden',exact:true})
+    assert.equal(await end.count(),0)
+    withdrawal=[]
+    await rows.first().click()
+    await end.waitFor()
+    await page.evaluate(()=>scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'}))
+    await frame()
+    assert.ok(await end.evaluate(el=>{
+      const r=el.getBoundingClientRect()
+      return r.height>=44 && r.top>=0 && r.bottom<=document.querySelector('.aero-base').getBoundingClientRect().top &&
+        el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+    }),'Withdrawal action behind the dock')
+    await end.click()
+    const options={name:'Replay-Freigabe beenden?',exact:true}
+    const dialog=page.getByRole('dialog',options).or(page.getByRole('alertdialog',options))
+    await dialog.getByRole('button',{name:'Abbrechen',exact:true}).click()
+    await dialog.waitFor({state:'hidden'})
+    await end.click()
+    await dialog.waitFor()
+    await privacy()
+    for(const [width,height] of [[320,568],[390,844]]){
+      await page.setViewportSize({width,height})
+      await frame()
+      assert.ok(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1))
+      await page.screenshot({path:resolve(output,'history-withdraw-'+width+'.png'),animations:'disabled'})
+    }
+    assert.deepEqual(withdrawal,[])
+    await dialog.getByRole('button',{name:'Für beide beenden',exact:true}).click()
+    await page.getByText(/Widerruf nicht bestätigt/i).waitFor()
+    assert.deepEqual(withdrawal,['verify','revoke'])
+    await privacy()
+    await page.evaluate(()=>scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'}))
+    await frame()
+    await page.screenshot({path:resolve(output,'history-withdraw-retry.png'),animations:'disabled'})
+    await page.getByRole('button',{name:'Erneut versuchen',exact:true}).click()
+    await page.getByText(/Gemeinsames Replay geschlossen/i).waitFor()
+    assert.deepEqual(withdrawal,['verify','revoke','verify','revoke'])
+    assert.equal(await ledger.locator('.st-timeline,.account-replay').count(),0)
+    await privacy()
+    withdrawal=null
+    console.log('History withdrawal, cancellation, lost receipt and explicit retry passed')
   }
   try{
     await page.goto(origin+'/?classic=1')
@@ -676,6 +742,7 @@ try{
       assert.deepEqual(await picture.evaluate(async img=>{await img.decode();return [img.naturalWidth,img.naturalHeight]}),[1080,1080])
       await privacy()
     }
+    await checkWithdrawal()
     duel=null
     runs=mixed
 

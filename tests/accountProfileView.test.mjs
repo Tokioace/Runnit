@@ -18,7 +18,7 @@ const hooks = registerHooks({
     if (context.parentURL===new URL('street/ui/Home.tsx',root).href && specifier==='../api')
       return {url:'mock:home-preview',shortCircuit:true};
     if (context.parentURL?.startsWith(root.href) && specifier.startsWith('.') && !/\.(css|tsx?)$/.test(specifier)) {
-      specifier += /\/(ProfileView|Home|Runner|Mascot|Award|FormGraph|shared)$/.test(specifier) ? '.tsx' : '.ts';
+      specifier += /\/(ProfileView|Home|Runner|Mascot|Award|FormGraph|shared|RankingUI)$/.test(specifier) ? '.tsx' : '.ts';
     }
     return next(specifier,context);
   },
@@ -30,7 +30,7 @@ const hooks = registerHooks({
     if (url.endsWith('street/motion/Runner.tsx')) return module('export default function Runner(){return null}');
     if (url.endsWith('street/social/shared.tsx')) return module(`
       export function profilePath(){throw Error("Account must use private DNA")}
-      export const Badge=profilePath, noticeTime=profilePath, boardClock=()=>{}, boardMargin=profilePath,
+      export const Badge=profilePath, noticeTime=profilePath,
         eventPath=profilePath, planTime=profilePath;
     `);
     if (url.endsWith('street/api.ts')) throw Error('Unexpected isolated client in account profile');

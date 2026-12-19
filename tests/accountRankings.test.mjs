@@ -99,3 +99,26 @@ test('duel entry keeps only the selected distance on login and supports unlisted
     }
   }
 })
+
+test('951 presents exact ties as equal, without a mixed-history crown or a fabricated place', t=>{
+  globalThis.__RUNNIT_LEGACY_951__=true
+  t.after(()=>{delete globalThis.__RUNNIT_LEGACY_951__})
+  const rows=scores.map((s,i)=>({...s,ms:i===2?8102:8101}))
+  const show=(mine,distance)=>render(h(RankedResults,{board:{scores:rows,mine},distance,compare:()=>{}}))
+  for(const distance of [50,100]){
+    for(const mine of [rows[0],rows[1],undefined]){
+      const html=show(mine,distance)
+      assert.equal(html.match(/data-rank="tie"/g)?.length,2)
+      assert.equal(html.match(/role="img" aria-label="Zeitgleich"[^>]*>=<\/span>/g)?.length,2)
+      assert.doesNotMatch(html,/lucide-crown|Dein Rang|data-rank="[12]"/)
+      assert.match(html,/data-rank="3".*8,102 s/)
+      if(mine)assert.match(html,/Gleichstand.*Du · Zeitgleich/)
+    }
+    const slower=show(rows[2],distance)
+    assert.match(slower,/1 ms zurück.*Dein Rang <strong>#3<\/strong>/)
+  }
+  globalThis.__RUNNIT_LEGACY_951__=false
+  const upgraded=show(rows[0],50)
+  assert.match(upgraded,/Dein Rang <strong>#1<\/strong>.*lucide-crown/)
+  assert.doesNotMatch(upgraded,/Zeitgleich|data-rank="tie"/)
+})

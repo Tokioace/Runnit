@@ -2,7 +2,7 @@ import { rankingSelection, selectedRival } from '../lib/rankingSelection';
 import { rankingPrivacy } from '../lib/rankingPrivacy';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
-import { CalendarDays, ChevronRight, Crown, Flag, Ghost, Globe2, LockKeyhole, MapPin, RefreshCw, Swords, Trophy, UserRound } from 'lucide-react';
+import { CalendarDays, ChevronRight, Flag, Ghost, Globe2, LockKeyhole, MapPin, RefreshCw, Swords, Trophy, UserRound } from 'lucide-react';
 import { createAccountRankingsLoader, rankedOpponent, type PublicStandings } from '../db/homeStandings';
 import { duelMapEntry, requestedSprint, SPRINT_DISTANCES, type SprintDistance } from '../lib/sprintDistance';
 import { useSprintCheck } from '../hooks/useSprintCheck';
@@ -12,7 +12,7 @@ import { subscribeVisibleRefresh } from '../lib/visibleRefresh';
 import Runner from '../street/motion/Runner';
 import RaceCrest from '../street/ui/RaceCrest';
 import '../street/ui/aero.css';
-import { Screen, Tabs, boardClock, boardMargin } from '../street/social/RankingUI';
+import { Screen, Tabs, boardClock, boardMargin, BoardRank, tiedTimes } from '../street/social/RankingUI';
 import '../styles/accountRankings.css';
 
 type Props = {userId?:string|null; sessionSignal?:AbortSignal};
@@ -141,6 +141,7 @@ export function RankedResults({board,distance,chosen,compare,signedIn=!!board.mi
   const {mine,scores} = board;
   const rival = chosen===null ? undefined : rankedOpponent(board,chosen);
   const clock = boardClock(scores);
+  const ties = tiedTimes(legacySprint60(60) ? scores.map(s=>s.ms) : []);
   const delta = mine && rival ? mine.ms-rival.ms : 0;
   const gap = Math.abs(delta);
   const map = duelMapEntry(distance,signedIn);
@@ -164,15 +165,15 @@ export function RankedResults({board,distance,chosen,compare,signedIn=!!board.mi
     <section className="aero-glass soc-league">
       <header>
         <h2><Globe2 size={20} aria-hidden/> Global · {distance} m</h2>
-        {mine && <span className="soc-standing">Dein Rang <strong>#{mine.rank}</strong></span>}
+        {mine && <span className="soc-standing">{ties.has(mine.ms) ? 'Du · Zeitgleich' : <>Dein Rang <strong>#{mine.rank}</strong></>}</span>}
       </header>
       {!scores.length && <div className="soc-unclaimed">
         <div className="soc-open-cup"><strong>Dein 1v1</strong><p>Noch keine öffentliche Zeit über {distance} m.</p></div>
         <Link to={map} className="aero-cta"><Flag size={19} aria-hidden/>{distance} m · {signedIn?'Duell finden':'Zum 1v1 anmelden'}</Link>
       </div>}
       {scores.map(s=><div key={s.id} className={'soc-row'+(s===mine?' soc-earned':'')}>
-        <div className="soc-line" data-rank={s.rank}>
-          <b className="soc-rank">{s.rank===1 && <Crown size={19} aria-hidden/>}{s.rank}</b>
+        <div className="soc-line" data-rank={ties.has(s.ms)?'tie':s.rank}>
+          <BoardRank rank={s.rank} tied={ties.has(s.ms)}/>
           {s===mine ? <Runner userId={mine.id} head className="soc-badge"/> :
             <RaceCrest name={s.name} className="soc-badge"/>}
           <div className="soc-grow"><b><bdi>{s.name}</bdi></b></div>

@@ -4,8 +4,8 @@ import { SPRINT_DISTANCES } from '../lib/sprintDistance.ts';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { BarChart3, Crown, RefreshCw, Swords, Trophy, Users } from 'lucide-react';
-import { boardClock, Screen } from '../street/social/RankingUI';
+import { BarChart3, RefreshCw, Swords, Trophy, Users } from 'lucide-react';
+import { boardClock, BoardRank, Screen, tiedTimes } from '../street/social/RankingUI';
 import RaceCrest from '../street/ui/RaceCrest';
 import Runner from '../street/motion/Runner';
 import { pendingConsentWrite, rankingPrivacy } from '../lib/rankingPrivacy';
@@ -52,6 +52,7 @@ function countLabel(count:number,singular:string,plural:string):string {
 function Board({title,rows,metric,userId,showTotals=true,portraitOwner,loading,error,refresh,scopeLabel='GLOBAL'}:{showTotals?:boolean;scopeLabel?:string;title:string;rows:readonly BoardRow[];metric:Metric;userId?:string|null;portraitOwner?:string|null;loading:boolean;error:string|null;refresh:()=>void}) {
  const own=userId?rows.find(r=>r.user_id===userId):undefined;
  // Use the full rank-ordered snapshot, including the own row outside the top ten.
+ const ties=tiedTimes(!showTotals&&metric==='times'?rows.map(row=>row.value):[]);
  const format=metric==='times'?boardClock(rows.map(row=>({ms:row.value}))):(value:number)=>valueText(value,metric);
  return <section className="aero-glass soc-league record-board" aria-label={'Top 10 · '+title} aria-busy={loading}>
   <header><h2>{title}</h2><span className="soc-standing">{scopeLabel} · Top 10</span></header>
@@ -60,8 +61,8 @@ function Board({title,rows,metric,userId,showTotals=true,portraitOwner,loading,e
    rows.length===0?<p role="status">Noch keine freigegebenen Ergebnisse in dieser Wertung.</p>:
    <ol>{rows.filter(row=>row.rank_position<=10).slice(0,10).map(row=>
     <li key={row.user_id} className={'soc-row'+(row.user_id===userId?' soc-earned':'')}>
-     <div className="soc-line" data-rank={row.rank_position}>
-      <b className="soc-rank">{row.rank_position===1&&<Crown size={19} aria-hidden/>}{row.rank_position}</b>
+     <div className="soc-line" data-rank={ties.has(row.value)?'tie':row.rank_position}>
+      <BoardRank rank={row.rank_position} tied={ties.has(row.value)}/>
       {row===own && portraitOwner && portraitOwner===userId ? <Runner userId={portraitOwner} head className="soc-badge"/> :
        <RaceCrest name={row.username} className="soc-badge"/>}
       <div className="soc-grow"><b><bdi>{row.username}</bdi></b>
@@ -70,7 +71,7 @@ function Board({title,rows,metric,userId,showTotals=true,portraitOwner,loading,e
       <strong>{format(row.value)}</strong>
      </div>
     </li>)}</ol>}
-  {!loading&&!error&&own&&own.rank_position>10&&<p>Dein Rang <b>#{own.rank_position}</b> · {format(own.value)}</p>}
+  {!loading&&!error&&own&&own.rank_position>10&&<p>{ties.has(own.value)?'Du · Zeitgleich':<>Dein Rang <b>#{own.rank_position}</b></>} · {format(own.value)}</p>}
  </section>;
 }
 

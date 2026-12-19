@@ -52,8 +52,13 @@ async function intercept(route){
       if(!upgraded && path==='/rest/v1/rpc/list_beta_runnit_records'){
         const body=req.postDataJSON()
         if([50,100].includes(body.p_distance_m) && body.p_limit===100 && body.p_metric==='times' && Object.keys(body).length===3){
-          return route.fulfill({json:[{rank_position:1,user_id:'10000000-0000-4000-8000-000000000002',username:'NeonRush',metric_value:body.p_distance_m===50?7110:14300,
-            races_count:77,wins_count:71}]})
+          // 951 uses totals across all distances to split equal times. Only
+          // sprint times may survive in the UI, down to a single millisecond.
+          const ms=body.p_distance_m===50?7110:14300
+          return route.fulfill({json:['NeonRush','AeroLine','PacePilot'].map((username,i)=>({
+            rank_position:i+1,user_id:'10000000-0000-4000-8000-00000000000'+(i+2),username,
+            metric_value:ms+Number(i===2),races_count:i===0?77:2,wins_count:i===0?71:1
+          }))})
         }
       }
       if(upgraded && path==='/rest/v1/rpc/list_beta_runnit_records'){
@@ -307,15 +312,30 @@ async function inspectTrainingBoard(page,withGhost){
   for(const distance of [50,100]){
     await distances.getByRole('button',{name:distance+' m',exact:true}).click()
     const result=page.locator('.record-board').filter({hasText:'Bestzeiten · '+distance+' m'}).locator('.soc-row')
-    await result.waitFor()
-    assert.equal(await result.locator('.soc-grow small').textContent(),'Bestzeit')
-    assert.doesNotMatch(await result.innerText(),/(77|71) (Siege|Duelle)/)
+    await checkTiedTimes(result)
+    assert.deepEqual(await result.locator('.soc-grow small').allTextContents(),Array(3).fill('Bestzeit'))
+    if(!withGhost && distance===50)await capture(page,'records-tied')
   }
   await distances.getByRole('button',{name:'60 m',exact:true}).click()
   await contract.waitFor()
   await contract.tap()
   await retry.waitFor()
   assert.equal(await page.locator('.account-rankings a[href^="/map"]').count(),0)
+  if(!withGhost){
+    await page.goto(origin+'/leaderboard?distance=50')
+    await checkTiedTimes(page.locator('.account-rankings .soc-row'))
+    await capture(page,'rankings-tied')
+    await page.goto(origin+'/leaderboard?distance=60')
+    await retry.waitFor()
+  }
+}
+
+async function checkTiedTimes(rows){
+  await rows.nth(2).waitFor()
+  assert.deepEqual(await rows.locator('.soc-rank').allTextContents(),['=','=','3'])
+  assert.equal(await rows.locator('.soc-line[data-rank="tie"] .soc-rank[aria-label="Zeitgleich"]').count(),2)
+  assert.equal(await rows.locator('.soc-rank svg').count(),0)
+  assert.doesNotMatch((await rows.allInnerTexts()).join(' '),/(77|71) (Siege|Duelle)/)
 }
 
 function reachable(el){

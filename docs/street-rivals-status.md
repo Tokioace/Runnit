@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 19. Dezember 2026 · V484 · Neue Ergebnisse und private Rivalen · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 19. Dezember 2026 · V485 · Alte Zielantworten und zeitgleiche Sprints · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V484
+## Aktueller Prüfstand V485
+
+[V485](street-qa.md#v485) schließt die Wiederholung eines alten Schreibversuchs auch auf dem noch laufenden 951-Server im neuen Client aus. Ranglisten zeigen Zeitgleichheit bei identischen Millisekunden innerhalb der alten Serverantwort. Die Reihenfolge und der Listenausschnitt stammen weiter vom Server. Im Replay hebt eine blaue Markierung den aktuellen Abschnitt unabhängig von der schnellsten Teilzeit hervor.
+
+## Prüfstand V484
 
 [V484](street-qa.md#v484) begrenzt auch die erste Zielbestätigung und den Nachweis für private Rivalen auf 50, 60 und 100 m. Die lokale Prüfung betrifft den SQL-Kandidaten. Der bisherige Server wurde nicht umgestellt.
 

@@ -581,7 +581,15 @@ body:has(.st-theater[open]) {overflow:hidden}
   text-align:left;gap:6px;font:italic 750 clamp(.83rem,3.8vw,1.03rem) var(--aero-font);
   font-variant-numeric:tabular-nums;border-top:1px solid #b5e3ff35;
 }
-.dark .st-sectors button[aria-current] {background:linear-gradient(100deg,#49c1ff46,transparent)}
+/* Blue marks playback even when several splits share the lime best time.
+   Use the card gutter so moving the playhead never shifts a time column. */
+.dark .st-sectors button[aria-current="step"] {position:relative;isolation:isolate}
+.dark .st-sectors button[aria-current="step"]::before {
+  content:"";position:absolute;inset:1px -3px 1px -5px;pointer-events:none;z-index:-1;
+  border-inline-start:3px solid #86faff;border-radius:8px;
+  background:linear-gradient(105deg,#047ccaad,#09539e9e 52%,#07356680);
+  box-shadow:inset 0 1px 0 #bafaff6e,inset 0 -1px 0 #4dc4ff70;
+}
 .dark .st-sectors button>i {height:9px;border-radius:6px;background:#001934;transform:skewX(-19deg)}
 .dark .st-sectors button>i i {display:block;height:100%;background:linear-gradient(#e4ffff,#54daff 55%,#308edf);border-radius:inherit}
 .dark .st-sectors button[data-fast=true] b {color:var(--aero-lime)}

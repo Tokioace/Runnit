@@ -280,10 +280,18 @@ try{
       assert.deepEqual(values,['3,32 s','2,68 s','2,49 s','2,37 s'])
       assert.equal(await large.locator('.st-sectors [data-fast=true] b').textContent(),'2,37 s')
     }
+    const checkSector=async index=>{
+      const active=large.locator('.st-sectors button[aria-current="step"]')
+      assert.equal(await active.count(),1)
+      assert.equal(await rows.nth(index).getAttribute('aria-current'),'step')
+      assert.equal(await active.evaluate(el=>getComputedStyle(el,'::before').borderInlineStartWidth),'3px')
+    }
     await rows.nth(1).tap()
     assert.equal(Number(await lane(large).inputValue()),distance*.25)
+    await checkSector(1)
     await cuts(large).nth(3).tap()
     assert.equal(Number(await lane(large).inputValue()),distance*.75)
+    await checkSector(3)
     await button(large,'Wiedergabetempo').click()
     assert.equal((await position(large)).pace,'5×')
     await closeReplay(true)

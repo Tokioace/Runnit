@@ -2598,6 +2598,33 @@ async function exerciseDuels(browser,root,output) {
         await page.locator('.race-arcade-confirm-actions button').last().click()
         await page.locator('.race-arcade-screen').waitFor({state:'hidden'})
         assert.deepEqual(mutations,(distance!==60?['abort_duel']:['ready_for_duel','abort_duel']).map(name=>'/rest/v1/rpc/'+name))
+        if(distance===75){
+          // A separate 951 match had a measured finish but no reply. A
+          // successful empty read must not allow posting it as a new finish.
+          await page.route(origin+'/qa-idle',route=>route.fulfill({contentType:'text/html',body:'<!doctype html>'}),{times:1})
+          await page.goto(origin+'/qa-idle')
+          const startedAt=Date.now()-30000
+          Object.assign(duel,{id:'20000000-0000-4000-8000-000000000002',status:'matched',
+            host_ready:true,challenger_ready:true,start_at:new Date(startedAt).toISOString()})
+          const key='runnit:pending-finish:v1:'+actor
+          const payload=JSON.stringify({userId:actor,duelId:duel.id,targetDistanceM:distance,timeMs:10200,startedAt})
+          await page.evaluate(([key,value])=>localStorage.setItem(key,value),[key,payload])
+          await page.goto(origin+'/map',{waitUntil:'domcontentloaded'})
+          const finish=page.locator('.race-arcade-finish[data-verdict="recovery"]')
+          await finish.getByText(/Für dieses Duell kann keine Zeit mehr gesendet werden/).waitFor()
+          await finish.getByRole('button',{name:/DUELL ABBRECHEN, STATT ZU WARTEN/i}).waitFor()
+          assert.doesNotMatch(await finish.innerText(),/75\s*m|Archiv|erneut speichern|Deine Zeit ist gespeichert/i)
+          assert.equal(await finish.locator('.race-arcade-result-retry').count(),0)
+          assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),payload)
+          await capture('missing-receipt')
+          // A delayed receipt is still valid. No write can be necessary.
+          results.set(actor,{user_id:actor,username:names[actor],time_ms:10200,distance_m:75.2})
+          await finish.getByRole('button',{name:'Status prüfen',exact:true}).click()
+          await finish.getByText('Deine Zeit ist gespeichert',{exact:true}).waitFor()
+          assert.equal(await finish.locator('.race-arcade-result-retry,.race-arcade-result-runner,.st-result').count(),0)
+          assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),payload)
+          assert.deepEqual(mutations,['/rest/v1/rpc/abort_duel'])
+        }
         assert.deepEqual(failures,[])
         console.log(distance,'ok')
       } catch (error) {

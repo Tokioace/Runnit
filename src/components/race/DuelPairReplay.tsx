@@ -27,7 +27,7 @@ const notice = {
   waiting: 'Deine Spur ist freigegeben. Wir warten auf die zweite Zustimmung.',
   ready: 'Beide Spuren sind freigegeben.',
   revoking: 'Widerruf wird geprüft …',
-  uncertain: 'Widerruf nicht bestätigt. Versuche erneut, die Freigabe zu widerrufen.',
+  uncertain: 'Widerruf nicht bestätigt. Versuche es hier oder unter „Meine Rennen“ beim Duellergebnis erneut.',
   closed: 'Das gemeinsame Replay ist nicht verfügbar. Deine eigene Spur bleibt hier.',
   paused: 'Vergleich pausiert. Die Gegenspur ist ausgeblendet.',
   unavailable: 'Dieser Server bietet noch kein gemeinsames Replay an. Dein eigener Lauf ist hier abspielbar.',
@@ -110,7 +110,7 @@ export default function DuelPairReplay({supabase,session,duelId,userId,distance,
           </>}
         </>}
         <div className="duel-pair-actions">
-          {shared&&<p>Beim Schließen bleibt die Freigabe bis zum Ablauf oder Widerruf aktiv.</p>}
+          {shared&&<p>Die Freigabe bleibt nach dem Schließen aktiv. Zum Widerrufen unter „Meine Rennen“ das Duell öffnen.</p>}
           {current?.canRevoke&&<button type="button" aria-label="Freigabe widerrufen"
             onClick={()=>issue.current?.('revoke')}>Widerrufen</button>}
           {(phase==='error'||phase==='unavailable')&&<button type="button" className="duel-pair-retry"
