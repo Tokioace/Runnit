@@ -48,9 +48,10 @@ async function readAuthenticatedUserId(): Promise<string | null> {
 export function useSupabaseUser() {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState(false);
+  const [loadError, setLoadError] = useState<boolean | 'logout'>(false);
   const mutationGuard = useRef(createAccountMutationGuard());
   const retry = useRef<() => void>();
+  const logoutConflict = useRef<() => void>();
   const retrySession = useCallback(() => retry.current?.(), []);
 
   useEffect(() => {
@@ -79,6 +80,27 @@ export function useSupabaseUser() {
       freshRead();
     });
     const commit = cache?.commit ?? (update => update());
+    const unavailable = (resume = freshRead, conflict = false) => {
+      mutationGuard.current.setAccount(null);
+      sessionLifetime.update(null);
+      retry.current = () => {
+        retry.current = undefined;
+        setLoading(true);
+        setLoadError(false);
+        resume();
+      };
+      commit(() => {
+        setLoadError(conflict ? 'logout' : true);
+        setUser(null);
+        setLoading(false);
+      });
+    };
+    logoutConflict.current = () => {
+      // A different login may already occupy shared browser storage.
+      // Retire this screen and require a fresh read without clearing it.
+      retire();
+      unavailable(freshRead, true);
+    };
     const init = async () => {
       const initialRevision = guard.capture();
       try {
@@ -104,19 +126,8 @@ export function useSupabaseUser() {
         });
       } catch {
         if (!guard.isCurrent(initialRevision)) return;
-        mutationGuard.current.setAccount(null);
-        sessionLifetime.update(null);
-        retry.current = () => {
-          retry.current = undefined;
-          setLoading(true);
-          setLoadError(false);
-          if (initialRevision) readSession = shareSessionRead(() => supabase.auth.getSession());
-          void init();
-        };
-        commit(() => {
-          setLoadError(true);
-          setUser(null);
-        });
+        // Only a timed-out startup can safely rejoin the same SDK read.
+        unavailable(initialRevision ? freshRead : () => void init());
       } finally {
         if (guard.isCurrent(initialRevision)) {
           confirming = false;
@@ -163,6 +174,7 @@ export function useSupabaseUser() {
 
     return () => {
       retry.current = undefined;
+      logoutConflict.current = undefined;
       cache?.close();
       guard.close();
       sessionLifetime.close();
@@ -274,14 +286,17 @@ export function useSupabaseUser() {
   }, [user?.id, beginAccountMutation]);
 
   const signOut = useCallback(async () => {
-    beginAccountMutation();
-    const { error } = await supabase.auth.signOut();
+    const assertCurrent = beginAccountMutation();
+    const { error } = await accountAuthTransport.run(user?.id, user?.sessionSignal, assertCurrent,
+      () => supabase.auth.signOut({ scope: 'global' }), 'logout');
+    if (error?.status === 409 && user?.sessionSignal && !user.sessionSignal.aborted) logoutConflict.current?.();
     if (error) throw error;
     // SIGNED_OUT is the authoritative update; a late operation completion
     // must not clear a newer sign-in.
-  }, [beginAccountMutation]);
+  }, [user?.id, user?.sessionSignal, beginAccountMutation]);
 
-  return { user, loading, loadError, retrySession, signIn, signUp, signInWithProvider, sendMagicLink, verifyEmailOtp, changePassword, updateDisplayName, signOut, beginAccountMutation } as const;
+  return { user, loading, loadError: Boolean(loadError), logoutConflict: loadError === 'logout',
+    retrySession, signIn, signUp, signInWithProvider, sendMagicLink, verifyEmailOtp, changePassword, updateDisplayName, signOut, beginAccountMutation } as const;
 }
 
 export type UseSupabaseUserReturn = ReturnType<typeof useSupabaseUser>;

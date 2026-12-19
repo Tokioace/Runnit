@@ -7,6 +7,7 @@ import {createHomeStandingsLoader} from '../src/db/homeStandings.ts';
 import {rivalInbox,RivalInboxUnavailable} from '../src/db/rivalInbox.ts';
 import {hasValidGhostHistoryMeasurements} from '../src/lib/runnerHistory.ts';
 import {createAuthSessionLifetime} from '../src/lib/authSessionLifetime.ts';
+import {createAccountAuthTransport} from '../src/lib/accountAuthTransport.ts';
 import {createAccountMutationGuard} from '../src/lib/accountMutationGuard.ts';
 import {outfitTransport,transferOutfit} from '../src/lib/accountOutfit.ts';
 import {teamLook} from '../src/street/motion/settings.ts';
@@ -59,7 +60,8 @@ test('the SDK loads guest ranking, logs in, reads its own 75 m archive and resta
   first.assertOfflineAccount();
 
   // A fresh JS module and SDK have no in-memory login or browser storage.
-  const next=await isolated(),restored=sdk(next,vault);
+  const next=await isolated(),transport=createAccountAuthTransport(next.offlineFetch,host);
+  const restored=sdk({offlineFetch:transport.fetch},vault);
   const boot=await restored.auth.getSession();
   assert.equal(boot.error,null);
   assert.equal(lifetime.update(boot.data.session),scope);
@@ -102,7 +104,11 @@ test('the SDK loads guest ranking, logs in, reads its own 75 m archive and resta
   const consent=await restored.from('users').select('id,leaderboard_opt_in').eq('id',owner).maybeSingle();
   assert.deepEqual(consent.data,{id:owner,leaderboard_opt_in:false});
   assert.ok(vault.get(vaultKey)===previous);
-  assert.equal((await restored.auth.signOut({scope:'local'})).error,null);
+  assert.equal((await restored.auth.signOut({scope:'local'})).error?.status,409);
+  assert.equal(vault.get(vaultKey),previous);
+  const logout=await transport.run(owner,scope,next.assertOfflineAccount,
+    ()=>restored.auth.signOut({scope:'local'}),'logout-local');
+  assert.equal(logout.error,null);
   assert.equal(vault.size,0);
   assert.equal((await restored.auth.getSession()).data.session,null);
   next.assertOfflineAccount();

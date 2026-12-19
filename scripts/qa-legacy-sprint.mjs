@@ -312,9 +312,8 @@ async function inspectTrainingBoard(page,withGhost){
   for(const distance of [50,100]){
     await distances.getByRole('button',{name:distance+' m',exact:true}).click()
     const result=page.locator('.record-board').filter({hasText:'Bestzeiten · '+distance+' m'}).locator('.soc-row')
-    await checkTiedTimes(result)
+    await checkTiedTimes(page,result,!withGhost && distance===50?'records-tied':null)
     assert.deepEqual(await result.locator('.soc-grow small').allTextContents(),['Zeitgleich','Zeitgleich','Bestzeit'])
-    if(!withGhost && distance===50)await capture(page,'records-tied')
   }
   await distances.getByRole('button',{name:'60 m',exact:true}).click()
   await contract.waitFor()
@@ -323,14 +322,25 @@ async function inspectTrainingBoard(page,withGhost){
   assert.equal(await page.locator('.account-rankings a[href^="/map"]').count(),0)
   if(!withGhost){
     await page.goto(origin+'/leaderboard?distance=50')
-    await checkTiedTimes(page.locator('.account-rankings .soc-row'))
-    await capture(page,'rankings-tied')
+    await checkTiedTimes(page,page.locator('.account-rankings .soc-row'),'rankings-tied')
     await page.goto(origin+'/leaderboard?distance=60')
     await retry.waitFor()
   }
 }
 
-async function checkTiedTimes(rows){
+async function checkTiedTimes(page,rows,scene){
+  if(!scene)return checkTieLabels(rows)
+  const previous=page.viewportSize()
+  try{
+    for(const size of sizes){
+      await page.setViewportSize(size)
+      await checkTieLabels(rows)
+      await capture(page,scene)
+    }
+  }finally{await page.setViewportSize(previous)}
+}
+
+async function checkTieLabels(rows){
   await rows.nth(2).waitFor()
   assert.deepEqual(await rows.locator('.soc-rank').allTextContents(),['=','=','3'])
   assert.equal(await rows.locator('.soc-line[data-rank="tie"] .soc-rank[aria-label="Zeitgleich"]').count(),2)

@@ -37,7 +37,15 @@ if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
 const transport: { global: { fetch?: typeof fetch; headers: Record<string, string> } } = {
   global: { headers: { 'X-Client-Info': 'runnit/sprint-60-v1' } },
 };
-export const accountAuthTransport = createAccountAuthTransport(transport.global.fetch, SUPABASE_URL);
+// Match the pinned SDK's default key. Never replace browser storage or
+// copy a native Keychain item to the browser.
+const accountKey = () => 'sb-' + new URL(SUPABASE_URL || '').hostname.split('.')[0] + '-auth-token';
+function readBrowserSession() {
+  if (isNativeAuthRuntime() || typeof window === 'undefined') return undefined;
+  try { return window.localStorage.getItem(accountKey()); }
+  catch { return undefined; } // Browser storage unavailable, SDK may use memory.
+}
+export const accountAuthTransport = createAccountAuthTransport(transport.global.fetch, SUPABASE_URL, readBrowserSession);
 
 // Persist the Supabase session in this browser across refreshes and restarts.
 // Keep the SDK's default storage key so existing users remain signed in.
@@ -67,9 +75,7 @@ export function ensureAccountClient(): Promise<boolean> {
   if (opening) return opening;
   if (!nativeVaultAvailable()) return Promise.resolve(false);
   opening = withRequestDeadline(async () => {
-    // Match the pinned SDK's default storage key, including for 951.
-    const host = new URL(SUPABASE_URL || '').hostname.split('.')[0];
-    await nativeAuthStorageForWindow().getItem('sb-' + host + '-auth-token');
+    await nativeAuthStorageForWindow().getItem(accountKey());
   }).then(() => {
     if (!nativeVaultAvailable()) return false;
     supabase = createAccountClient();

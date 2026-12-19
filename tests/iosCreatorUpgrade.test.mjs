@@ -9,7 +9,7 @@ const script=new URL('../scripts/ios-account-run.ts',import.meta.url)
 const hooks=registerHooks({
   resolve(specifier,context,next){
     if(context.parentURL===script.href&&specifier.startsWith('../src/lib/')){
-      return {shortCircuit:true,url:'data:text/javascript,export const isBundledIosLocation=0,createNativeAuthStorage=0,nativeHapticsAvailable=0,supabase=0,ensureAccountClient=0,runPreviewSmoke=0,waitForEntry=0,checkDeniedLocation=0,verifyUpgrade951=0'}
+      return {shortCircuit:true,url:'data:text/javascript,export const isBundledIosLocation=0,createNativeAuthStorage=0,nativeHapticsAvailable=0,supabase=0,ensureAccountClient=0,accountAuthTransport=0,createAuthSessionLifetime=0,runPreviewSmoke=0,waitForEntry=0,checkDeniedLocation=0,verifyUpgrade951=0'}
     }
     return next(specifier,context)
   }

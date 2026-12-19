@@ -160,7 +160,7 @@ jobs:
           STREET_QA_PLAYWRIGHT: ${{ runner.temp }}/browser/node_modules/playwright-core
         run: |
           node scripts/qa-ios-session-upgrade.mjs ../predecessor/dist "$RUNNER_TEMP/upgrade-web" ../screens/account dist
-          node scripts/qa-browser-session.mjs dist
+          node scripts/qa-browser-session.mjs dist ../screens/sessions
           STREET_QA_LOGIN_RETRY=1 node scripts/qa-account-login.mjs dist ../screens/login
           node scripts/qa-route-training.mjs dist ../screens/training
           node scripts/qa-account-street.mjs dist ../screens/menus
@@ -233,6 +233,7 @@ jobs:
           path: |
             screens/design/*.webp
             screens/history/history-withdraw-*.png
+            screens/sessions/logout-conflict-*.png
             screens/duel/60-save-unknown.png
             screens/duel/60-waiting.png
             screens/duel/60-waiting-replay.png

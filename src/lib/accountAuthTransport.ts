@@ -1,55 +1,82 @@
 import { matchesRaceSession } from './authSessionLifetime.ts';
 
-type Update = {
+type Permit = {
+  action: 'update' | 'logout' | 'logout-local';
   id: string;
   session: AbortSignal;
   assertCurrent: () => void;
   used: boolean;
+  observedStorage?: boolean;
 };
 
 // Auth selects its bearer under a separate lock after the identity read.
 // Check the actual SDK request synchronously, without retaining its payload.
-export function createAccountAuthTransport(request: typeof fetch = fetch, baseUrl?: string) {
+export function createAccountAuthTransport(request: typeof fetch = fetch, baseUrl?: string,
+  readBrowserSession?: () => string | null | undefined) {
   const endpoint = baseUrl && new URL('auth/v1/user', baseUrl.endsWith('/') ? baseUrl : baseUrl + '/');
-  let active: Update | undefined;
+  const logout = endpoint && new URL('logout', endpoint);
+  let active: Permit | undefined;
 
   // A local conflict avoids treating a refused dispatch as a retryable
   // network failure. No user or session data is included in the error.
   const refused = () => new Response('{"message":"Account update unavailable"}', { status: 409 });
+  const current = (permit: Permit) => {
+    if (permit.session.aborted || permit !== active) return false;
+    try {
+      permit.assertCurrent();
+      // Storage changes can precede the SDK's cross-tab notification. Never
+      // await getSession here: the calling SDK may already own the auth lock.
+      const raw = readBrowserSession?.();
+      if (raw == null) return !permit.observedStorage; // SDK memory fallback
+      permit.observedStorage = true;
+      return matchesRaceSession(permit.session, JSON.parse(raw));
+    } catch { return false; }
+  };
   const guardedFetch: typeof fetch = (input, init) => {
     const original = input instanceof Request ? input : undefined;
-    if ((init?.method ?? original?.method)?.toUpperCase() !== 'PUT') return request(input, init);
+    const method = (init?.method ?? original?.method)?.toUpperCase();
+    if (method !== 'PUT' && method !== 'POST') return request(input, init);
     const url = new URL(original?.url ?? String(input), endpoint || 'https://local.invalid');
-    if (url.pathname !== (endpoint ? endpoint.pathname : '/auth/v1/user')) return request(input, init);
+    let action: Permit['action'] = 'update';
+    if (method === 'POST') {
+      if (url.pathname !== (logout ? logout.pathname : '/auth/v1/logout')) return request(input, init);
+      // Only the offline iOS rehearsal explicitly requests local sign-out.
+      // Auth treats 401, 403 and 404 as successful logout and drops storage.
+      if (url.search === '?scope=local') action = 'logout-local';
+      else if (url.search === '?scope=global') action = 'logout';
+      else return Promise.resolve(refused());
+    } else if (url.pathname !== (endpoint ? endpoint.pathname : '/auth/v1/user')) return request(input, init);
 
-    const update = active;
-    if (!update || update.used || (endpoint && endpoint.origin !== url.origin)) return Promise.resolve(refused());
-    update.used = true;
+    const permit = active;
+    if (!permit || permit.action !== action || permit.used || (endpoint && endpoint.origin !== url.origin)) return Promise.resolve(refused());
+    permit.used = true;
     const auth = new Headers(init?.headers ?? original?.headers).get('authorization');
     const token = auth?.match(/^Bearer ([\w-]+\.[\w-]+\.[\w-]+)$/i)?.[1];
-    if (!token || !matchesRaceSession(update.session, {access_token: token, user: {id: update.id}})) {
+    if (!token || !matchesRaceSession(permit.session, {access_token: token, user: {id: permit.id}}) || !current(permit)) {
       return Promise.resolve(refused());
     }
-    try { update.assertCurrent(); } catch { return Promise.resolve(refused()); }
     return request(input, { ...init, redirect: 'error' }).then(async response => {
-      if (update.session.aborted) return refused();
-      if (!response.ok || !response.body) return response;
+      if (!current(permit)) return refused();
+      const mayClear = action !== 'update' && [401, 403, 404].includes(response.status);
+      if ((!response.ok && !mayClear) || !response.body) return response;
       // Fetch resolves at the headers. A new login can arrive while the
-      // body streams, before Auth parses it and saves the previous session.
+      // body streams, before Auth saves or clears the session.
       const body = await response.arrayBuffer();
-      return update.session.aborted ? refused() : new Response(body, response);
+      return current(permit) ? new Response(body, response) : refused();
     });
   };
 
   async function run<T>(
     id: string | null | undefined, session: AbortSignal | undefined,
-    assertCurrent: () => void, updateUser: () => Promise<T>,
+    assertCurrent: () => void, dispatch: () => Promise<T>, action: Permit['action'] = 'update',
   ): Promise<T> {
     if (!id || !session || session.aborted || active) throw new Error('Account update unavailable');
     assertCurrent();
-    active = { id, session, assertCurrent, used: false };
+    active = { id, session, assertCurrent, action, used: false };
     try {
-      const result = await updateUser();
+      const result = await dispatch();
+      // Successful logout has already retired this signal via SIGNED_OUT.
+      if (action !== 'update') return result;
       assertCurrent();
       if (session.aborted) throw new Error('Account session changed');
       return result;

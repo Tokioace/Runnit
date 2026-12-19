@@ -3,7 +3,8 @@ import { isBundledIosLocation } from '../src/lib/authRedirect.ts';
 import { createNativeAuthStorage } from '../src/lib/nativeAuthStorage.ts';
 import { nativeHapticsAvailable } from '../src/lib/nativeHaptics.ts';
 import * as sprintGhost from '../src/lib/sprintGhost.ts';
-import { supabase, ensureAccountClient } from '../src/lib/supabaseClient.ts';
+import { supabase, ensureAccountClient, accountAuthTransport } from '../src/lib/supabaseClient.ts';
+import { createAuthSessionLifetime } from '../src/lib/authSessionLifetime.ts';
 import {isRunnerImage,runnerArtVersion,teamLook,type Look} from '../src/street/motion/settings.ts';
 import { runPreviewSmoke, waitForEntry, checkDeniedLocation, verifyUpgrade951 } from '../src/lib/nativePreviewSmoke.ts';
 import { assertOfflineAccount, hasFullBoard, rankingConsentReads } from './ios-candidate-transport.ts';
@@ -391,7 +392,9 @@ export async function startAccountSmoke():Promise<void>{
   await marker('account-creator');
   await returnToProfile();
   await until(()=>wearing('body',changed));
-  const logout=await supabase.auth.signOut({scope:'local'});
+  const lifetime=createAuthSessionLifetime();
+  const logout=await accountAuthTransport.run(accountId,lifetime.update(restored),assertOfflineAccount,
+    ()=>supabase.auth.signOut({scope:'local'}),'logout-local').finally(()=>lifetime.close());
   const after=await supabase.auth.getSession();
   if(logout.error || after.error || after.data.session || await storage.getItem(key)!==null)throw failure();
   await until(()=>!document.querySelector('.st-identity') && !document.body.innerText.includes('AeroPilot'));

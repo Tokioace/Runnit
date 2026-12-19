@@ -16,7 +16,7 @@ function login(id='a',ordinal=1,version=1){
     expires_at:Math.ceil(Date.now()/1000)+300};
 }
 function mount(t,timeout=15000,preview=false,sdk){
-  const state={user:null,loading:true,error:false,account:null},reads=[],retry={},events=[];
+  const state={user:null,loading:true,error:false,account:null},reads=[],retry={},logoutConflict={},events=[];
   const page=new EventTarget(),nodes={};
   const container={append(node){node.isConnected=true;}};
   const control=Object.assign(new EventTarget(),{isConnected:true,focus(){document.activeElement=control;}});
@@ -50,10 +50,10 @@ function mount(t,timeout=15000,preview=false,sdk){
       return {data:{subscription:{unsubscribe(){}}}};
     }
   };
-  const run=new Function('window','retry','shareSessionRead','useEffect','createAuthSnapshotGuard',
+  const run=new Function('window','retry','logoutConflict','shareSessionRead','useEffect','createAuthSnapshotGuard',
     'createAuthSessionLifetime','withRequestDeadline','supabase','mutationGuard','setUser','toAuthUser',
     'setLoadError','setLoading','watchAuthPageCache','streetPreview',effect);
-  run(page,retry,shareSessionRead,fn=>{unmount=fn();},createAuthSnapshotGuard,createAuthSessionLifetime,
+  run(page,retry,logoutConflict,shareSessionRead,fn=>{unmount=fn();},createAuthSnapshotGuard,createAuthSessionLifetime,
     (request,limit,parent)=>withRequestDeadline(request,Math.min(timeout,limit),parent),{auth},
     {current:{setAccount(id){state.account=id;}}},
     user=>{state.user=user;events.push('owner:'+(user?.id??'none'));},
@@ -62,10 +62,47 @@ function mount(t,timeout=15000,preview=false,sdk){
   function fire(name,persisted=true){
     page.dispatchEvent(Object.assign(new Event(name),{persisted}));
   }
-  return {state,reads,retry,nodes,events,event,unmount,fire,control,document,
+  return {state,reads,retry,logoutConflict,nodes,events,event,unmount,fire,control,document,
     cycle(){fire('pagehide');fire('pageshow');},
     async start(){reads[0].finish(login());await tick();return state.user.sessionSignal;}};
 }
+
+test('a conflicting global logout retires only its initiating login and offers a fresh retry', async t=>{
+  const f=mount(t),signal=await f.start();
+  const delayed=Promise.withResolvers();
+  let requests=0;
+  const block=hook.slice(hook.indexOf('const signOut = useCallback'),hook.indexOf('return { user, loading'));
+  const logout=new Function('useCallback','user','beginAccountMutation','accountAuthTransport','supabase','logoutConflict',
+    block+'\nreturn signOut;')(
+    fn=>fn,f.state.user,()=>()=>{},
+    {run:(id,scope,check,dispatch,action)=>{
+      assert.equal(id,'a');assert.equal(scope,signal);assert.equal(action,'logout');
+      return dispatch();
+    }},
+    {auth:{signOut:async options=>{
+      assert.equal(options.scope,'global');
+      if(++requests===1)await delayed.promise;
+      return {error:{status:409}};
+    }}},
+    f.logoutConflict);
+  const late=logout();
+  await assert.rejects(logout(),{status:409});
+  assert.ok(signal.aborted);
+  assert.deepEqual(f.state,{user:null,loading:false,error:'logout',account:null});
+  assert.equal(f.reads.length,1);
+  f.retry.current();
+  assert.equal(f.state.loading,true);
+  assert.equal(f.state.error,false);
+  f.reads[1].finish(login('b'));
+  await tick();
+  assert.equal(f.state.user.id,'b');
+  assert.equal(f.state.account,'b');
+  delayed.resolve();
+  await assert.rejects(late,{status:409});
+  assert.equal(f.state.user.id,'b');
+  assert.equal(f.state.error,false);
+  assert.equal(f.retry.current,undefined);
+});
 
 test('persisted return sees a missed logout and replaces the old owner before revealing the page',async t=>{
   const f=mount(t),signal=await f.start();

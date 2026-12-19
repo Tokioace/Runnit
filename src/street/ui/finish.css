@@ -403,7 +403,7 @@
   .dark .st-history .st-stack {gap:6px}
   .dark .st-history:not(:has(.st-result)) .st-history-head h1 {font-size:1.75rem}
 }
-.dark .st-ledger .st-row strong svg {display:inline;margin-right:4px;vertical-align:baseline;fill:currentColor}
+.dark .st-ledger .st-row strong svg {display:inline;margin-right:4px;vertical-align:-.08em;fill:none;color:#86faff}
 .dark .st-trend {
   padding:10px 14px;
   background:linear-gradient(130deg,#032650e6,#021a36e3 75%,#006583a6),url('/street/live-track.webp') center / cover;

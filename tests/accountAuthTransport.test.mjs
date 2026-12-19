@@ -24,10 +24,17 @@ async function setup(t) {
   account.setAccount(id);
   const session = auth.update(login());
   const check = account.begin(id, session);
-  const f = {auth, account, session, stored:login(), writes:0, events:0};
+  const f = {auth, account, session, stored:login(), writes:0, events:0, logouts:0, signedOut:0};
   const transport = createAccountAuthTransport(async (url, init) => {
     if (url === origin + '/auth/v1/token?grant_type=password' && init.method === 'POST') {
       return Response.json({...login(2),expires_in:3600,token_type:'bearer'});
+    }
+    if (url === origin + '/auth/v1/logout?scope=global') {
+      f.logouts++;
+      assert.equal(init.method,'POST');
+      assert.equal(init.redirect,'error');
+      assert.ok(new Headers(init.headers).get('authorization') === 'Bearer ' + f.stored.access_token);
+      return f.response ?? new Response(null,{status:204});
     }
     assert.equal(url, endpoint);
     const user = f.stored.user;
@@ -39,7 +46,7 @@ async function setup(t) {
     if (f.response) return f.response;
     const {data} = JSON.parse(init.body);
     return Response.json({...user,user_metadata:{...user.user_metadata,...data}});
-  }, origin);
+  }, origin, () => f.stored ? JSON.stringify(f.stored) : null);
   const sdk = createClient(origin, 'synthetic', {
     auth:{detectSessionInUrl:false,autoRefreshToken:false,persistSession:true,storage:{
       getItem:async () => { if (f.read) await f.read(); return JSON.stringify(f.stored); },
@@ -50,14 +57,118 @@ async function setup(t) {
   const {data} = sdk.auth.onAuthStateChange((event, current) => {
     auth.update(current);
     if (event === 'USER_UPDATED') f.events++;
+    if (event === 'SIGNED_OUT') f.signedOut++;
   });
   t.after(() => { data.subscription.unsubscribe(); auth.close(); });
   assert.equal((await sdk.auth.getUser()).data.user.id, id);
   f.update = () => sdk.auth.updateUser({data:{display_name:'Runner'}});
   f.signIn = () => sdk.auth.signInWithPassword({email:'runner@example.invalid',password:'fixture'});
   f.run = () => transport.run(id, session, check, f.update);
+  f.logout = () => transport.run(id, session, check, () => sdk.auth.signOut({scope:'global'}), 'logout');
+  f.unbound = () => sdk.auth.signOut();
   return f;
 }
+
+test('global logout uses the refreshed bearer of the same login and expects SIGNED_OUT', async t => {
+  const f = await setup(t);
+  f.stored = login(1,2);
+  assert.equal((await f.logout()).error,null);
+  assert.equal(f.stored,null);
+  assert.equal(f.session.aborted,true);
+  assert.equal(f.logouts,1);
+  assert.equal(f.signedOut,1);
+});
+
+test('global logout cannot select a replacement login while waiting for SDK storage', async t => {
+  const f = await setup(t);
+  assert.equal((await f.unbound()).error?.status,409);
+  for (const other of [login(2),login(1,1,'other')]) {
+    const waiting = Promise.withResolvers(), resume = Promise.withResolvers();
+    f.read = () => { waiting.resolve(); return resume.promise; };
+    const pending = f.logout();
+    await waiting.promise;
+    await assert.rejects(f.run());
+    f.stored = other;
+    resume.resolve();
+    assert.equal((await pending).error?.status,409);
+    assert.equal(f.stored,other);
+    assert.equal(f.session.aborted,false);
+  }
+  assert.equal(f.logouts,0);
+  assert.equal(f.signedOut,0);
+});
+
+for (const status of [204,401,403,404]) {
+  test('a late '+status+' logout cannot clear a newer SDK login',async t=>{
+    const f = await setup(t);
+    const waiting = Promise.withResolvers(), resume = Promise.withResolvers();
+    f.response = status===204 ? resume.promise : new Response(new ReadableStream({
+      pull(controller) { waiting.resolve(controller); },
+    },{highWaterMark:0}),{status});
+    const pending = f.logout();
+    const stream = status===204 ? await new Promise(resolve=>setImmediate(resolve)) : await waiting.promise;
+    assert.equal(f.logouts,1);
+    assert.equal((await f.signIn()).error,null);
+    assert.ok(f.session.aborted);
+    if(status===204) resume.resolve(new Response(null,{status}));
+    else {
+      stream.enqueue(new TextEncoder().encode('{"message":"expired"}'));
+      stream.close();
+    }
+    assert.equal((await pending).error?.status,409);
+    assert.equal(f.signedOut,0);
+    assert.ok(f.stored.access_token===login(2).access_token);
+  });
+}
+
+for (const action of ['logout','update']) {
+  test('a different tab can replace storage before its auth event during '+action,async t=>{
+    const f=await setup(t)
+    const reply=Promise.withResolvers()
+    f.response=reply.promise
+    const pending=action==='logout'?f.logout():f.run()
+    await new Promise(resolve=>setImmediate(resolve))
+    assert.equal(f.logouts+f.writes,1)
+    const replacement=login(2,1,'another-runner')
+    f.stored=replacement
+    // Do not emit SIGNED_IN. The original signal is still live.
+    assert.equal(f.session.aborted,false)
+    reply.resolve(action==='logout'?new Response(null,{status:204}):Response.json({user:login().user}))
+    assert.equal((await pending).error?.status,409)
+    assert.equal(f.stored,replacement)
+    assert.equal(f.signedOut+f.events,0)
+  })
+}
+
+test('logout and update permits cannot be exchanged, reused or redirected',async()=>{
+  const session=createAuthSessionLifetime().update(login());
+  const target=origin+'/auth/v1/logout?scope=global';
+  const headers={authorization:'Bearer '+login().access_token};
+  const post={method:'POST',headers};
+  const calls=[];
+  const transport=createAccountAuthTransport(async url=>{calls.push(url);return new Response(null,{status:204});},origin);
+  const send=(url=target)=>transport.fetch(url,post);
+  assert.equal((await transport.run(id,session,()=>{},()=>send())).status,409);
+  await transport.run(id,session,()=>{},async()=>{
+    assert.equal((await transport.fetch(endpoint,{method:'PUT',headers})).status,409);
+    assert.equal((await send(target.replace(origin,'https://other.invalid'))).status,409);
+    assert.equal((await send(target+'&scope=local')).status,409);
+    assert.equal((await send()).status,204);
+    assert.equal((await send()).status,409);
+  },'logout');
+  const local=target.replace('global','local');
+  assert.equal((await send(local)).status,409);
+  const offline='https://runnit-preview.invalid';
+  const simulator=createAccountAuthTransport(async url=>{calls.push(url);return new Response(null,{status:204});},offline);
+  assert.equal((await simulator.fetch(local,post)).status,409);
+  const rehearsal=local.replace(origin,offline);
+  assert.equal((await simulator.fetch(rehearsal,post)).status,409);
+  await simulator.run(id,session,()=>{},async()=>{
+    assert.equal((await simulator.fetch(rehearsal.replace('local','global'),post)).status,409);
+    assert.equal((await simulator.fetch(rehearsal,post)).status,204);
+  },'logout-local');
+  assert.deepEqual(calls,[target,rehearsal]);
+});
 
 test('the SDK keeps its normal metadata, storage and event flow after token refresh', async t => {
   const f = await setup(t);

@@ -93,9 +93,9 @@ test('initial session deadline releases the app without inventing an account; la
    return settled;
   };
   const retry={};
-  new Function('streetPreview','retry','shareSessionRead','useEffect','createAuthSnapshotGuard','createAuthSessionLifetime','withRequestDeadline','supabase',
+  new Function('streetPreview','retry','logoutConflict','shareSessionRead','useEffect','createAuthSnapshotGuard','createAuthSessionLifetime','withRequestDeadline','supabase',
    'mutationGuard','setUser','toAuthUser','setLoadError','setLoading',effect)(
-    false,retry,shareSessionRead,fn=>{cleanup=fn();},createAuthSnapshotGuard,createAuthSessionLifetime,bounded,supabase,
+    false,retry,{},shareSessionRead,fn=>{cleanup=fn();},createAuthSnapshotGuard,createAuthSessionLifetime,bounded,supabase,
     {current:{setAccount:id=>{state.account=id;}}},
     u=>{state.user=u;},u=>u?.id??null,e=>{state.error=e;},v=>{state.loading=v;});
   assert.equal(dispatches,1);

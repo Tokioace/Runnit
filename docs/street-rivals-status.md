@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 19. Dezember 2026 · V488 · Zeitgleichheit und TestFlight-Prüfung · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 19. Dezember 2026 · V489 · Kontowechsel während der Abmeldung · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V488
+## Aktueller Prüfstand V489
+
+[V489](street-qa.md#v489) prüft vor einer Abmeldung die vom SDK tatsächlich gewählte Sitzung. Eine verspätete Antwort darf die neue Anmeldung eines anderen Tabs weder löschen noch durch alte Profildaten überschreiben. Bei einem erkannten Konflikt verschwindet das vorherige Profil. „Konto prüfen“ liest die bestehende Anmeldung erneut. Im Verlauf bekommen gleich schnelle Läufe dieselbe Stoppuhr. Ein einzelnes verlorenes Duell trägt keine Siegerkrone mehr. Den privaten Webstand erst nach den neuen Browserprüfungen bereitstellen.
+
+## Prüfstand V488
 
 [V488](street-qa.md#v488) schließt eine Lücke bei der Uploadvorbereitung. Der Server muss die 60-m-Schnittstelle auch ohne aktivierte Kontofunktionen bestätigen. Die Aufnahmen der früheren Rangliste zeigten neben identischen Zeiten nur ein Gleichheitszeichen. Unter dem Namen erscheint jetzt zusätzlich „Zeitgleich“. Das Ergebnis und die Auswahl der Zeiten bleiben unverändert.
 

@@ -302,10 +302,11 @@ function ConnectedApp() {
         <img className="st-brand" src="/street/wordmark.svg" alt="RUNNIT"/>
         <section className="aero-glass st-box" role="alert" aria-labelledby="session-retry-title">
           <small>RUNNIT · Street Rivals</small>
-          <h1 id="session-retry-title" className="aero-title">Sitzung nicht geladen</h1>
-          <p>Prüfe deine Verbindung oder melde dich mit deinem bestehenden Konto an.</p>
+          <h1 id="session-retry-title" className="aero-title">{auth.logoutConflict?'Anmeldung geändert':'Sitzung nicht geladen'}</h1>
+          <p>{auth.logoutConflict?'Die Abmeldung wurde gestoppt. Prüfe zuerst, mit welchem Konto du angemeldet bist.':
+            'Prüfe deine Verbindung oder melde dich mit deinem bestehenden Konto an.'}</p>
           <button type="button" className="aero-cta" onClick={auth.retrySession}>
-            <RotateCcw size={18} aria-hidden/> Erneut versuchen
+            <RotateCcw size={18} aria-hidden/> {auth.logoutConflict?'Konto prüfen':'Erneut versuchen'}
           </button>
           <Link className="aero-button" to={location.pathname === '/profile' ? '/login?next=%2Fprofile' : '/login'}>Zur Anmeldung</Link>
         </section>

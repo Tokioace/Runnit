@@ -54,6 +54,11 @@ async function intercept(route) {
   }
   if (path === '/auth/v1/logout' && request.method() === 'POST') {
     if (url.searchParams.get('scope') !== 'global') blocked.add('Confirmation and logout scope differ')
+    const expected = Buffer.from(JSON.stringify({...claims,revision:2})).toString('base64url')
+    if (request.headers().authorization !== 'Bearer header.'+expected+'.sig') {
+      blocked.add('An old confirmation reached the server for a replacement login')
+      return route.fulfill({status:409,json:{message:'Unexpected logout'}})
+    }
     calls.push('logout')
     await logoutReply.promise
     return route.fulfill({status:204})
@@ -238,6 +243,64 @@ async function checkMismatchedOwner(page) {
   console.log('Browser session: mismatched owner rejected, original login recovered')
 }
 
+// Reproduce a second tab finishing a new login while the confirmation is
+// open, before its cross-tab notification arrives. Even the same account
+// needs a fresh confirmation if the underlying session has been replaced.
+async function checkChangedLogin(page,logout) {
+  const initial=await page.evaluate(k=>localStorage.getItem(k),key)
+  for(const [sameOwner,late] of [[false,false],[true,false],[false,true]]){
+    await logout.click()
+    const dialog=page.getByRole('dialog',{name:'Überall abmelden?'})
+    await dialog.waitFor()
+    const next=JSON.parse(initial)
+    if(!sameOwner){
+      next.user.id='10000000-0000-4000-8000-000000000009'
+      next.user.user_metadata.display_name='OtherPilot'
+    }
+    const payload=Buffer.from(JSON.stringify({
+      sub:next.user.id,session_id:'20000000-0000-4000-8000-000000000009',
+    })).toString('base64url')
+    next.access_token='header.'+payload+'.sig'
+    next.refresh_token='fixture-new'
+    const replacement=JSON.stringify(next)
+    const replace=()=>page.evaluate(([k,v])=>localStorage.setItem(k,v),[key,replacement])
+    let delayed=0
+    if(late){
+      // This time the old session was valid at dispatch. A replacement
+      // login arrives before the simulated server's delayed response.
+      await page.route(backend+'/auth/v1/logout?scope=global',async route=>{
+        delayed++
+        if(route.request().headers().authorization!=='Bearer '+JSON.parse(initial).access_token)
+          blocked.add('Unexpected identity on delayed logout')
+        await replace()
+        await route.fulfill({status:204})
+      },{times:1})
+    }else await replace()
+    await dialog.getByRole('button',{name:'Abmelden',exact:true}).click()
+    await page.getByRole('heading',{name:'Anmeldung geändert'}).waitFor()
+    assert.doesNotMatch(await page.locator('body').innerText(),/AeroPilot|OtherPilot/)
+    const check=page.getByRole('button',{name:'Konto prüfen',exact:true})
+    assert.equal(delayed,late?1:0)
+    const [width,height]=late?[440,956]:sameOwner?[390,844]:[320,568]
+    await page.setViewportSize({width,height})
+    await page.evaluate(()=>document.fonts.ready.then(()=>true))
+    assert.ok(await check.evaluate(el=>{
+      const r=el.getBoundingClientRect()
+      return r.top>=0 && r.bottom<=innerHeight && r.height>=44 && document.documentElement.scrollWidth<=innerWidth+1 &&
+        el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+    }))
+    if(output)await page.screenshot({path:join(output,'logout-conflict-'+width+'.png'),animations:'disabled'})
+    assert.ok(await page.evaluate(([k,v])=>localStorage.getItem(k)===v,[key,replacement]))
+    assert.deepEqual([...blocked],[])
+    assert.deepEqual(calls,['password'])
+    await page.evaluate(([k,v])=>localStorage.setItem(k,v),[key,initial])
+    await check.click()
+    await logout.waitFor()
+    assert.equal(new URL(page.url()).pathname,'/profile')
+  }
+  console.log('Browser session: replacement logins protected before and during logout')
+}
+
 async function visit(profile,step) {
   const context = await chromium.launchPersistentContext(profile,{
     executablePath:process.env.STREET_QA_BROWSER, viewport:{width:390,height:844}, serviceWorkers:'block',
@@ -272,6 +335,7 @@ async function visit(profile,step) {
     assert.deepEqual(saved,[user.id,step === 'refresh' ? 'fixture-2' : 'fixture-1'])
     if (step === 'restore') {
       await checkMismatchedOwner(page)
+      await checkChangedLogin(page,logout)
       // Expire only the SDK's saved deadline, after proving a clean restart.
       await page.evaluate(k=>{
         const session = JSON.parse(localStorage.getItem(k))

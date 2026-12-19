@@ -3,7 +3,7 @@ import { sprintAttachment } from './sprintAttachment'
 import { cityMode } from './city/mode'
 import { useState,useEffect,useRef,useLayoutEffect } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, ChevronRight, Crown, Flag, History, Play, RotateCcw, Timer, Trophy } from 'lucide-react'
+import { ArrowLeft, ChevronRight, Flag, History, Play, RotateCcw, Timer, Trophy } from 'lucide-react'
 import { api, sessionOwner, sessionSignal, StreetError } from './api'
 import FormGraph from './social/FormGraph'
 import { FinishHero, FinishMetrics, FinishPair } from './ui/FinishBoard'
@@ -245,7 +245,8 @@ export function HistoryView({userId}:Account){
   const visible=runs?.filter(r=>distance?!isCourse(r)&&r.distance===distance:!routes||isCourse(r))
   // The list is capped. Never imply that its quickest complete time is an
   // all-time PB, or compare unrelated routes which happen to be as long.
-  const comparable=distance && visible ? visible.filter(r=>r.complete && (r.mode!=='duel'||r.eligible) && r.ms>0) : []
+  const comparableSprint=(r:Stored)=>!!r.complete && (r.mode!=='duel'||!!r.eligible) && r.ms>0
+  const comparable=distance && visible ? visible.filter(comparableSprint) : []
   // The unfiltered one-run archive needs no second copy of this row.
   // Never extrapolate a record, a win or a trend from this view.
   const feature=!selected&&!cityMode&&!distance&&!routes&&runs?.length===1?runs[0]:null
@@ -362,7 +363,7 @@ export function HistoryView({userId}:Account){
       {selected?<time dateTime={new Date(selected.created).toISOString()}>
         {new Date(selected.created).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})}
       </time>:fastest&&<button className="st-quickest" onClick={()=>inspect(fastest)} aria-label={(record?'Persönliche Bestzeit öffnen, ':'Schnellsten Lauf der Liste öffnen, ')+listTime(fastest)}>
-        <span><Crown size={16}/>{record?'Bestzeit':'Beste Zeit der Liste'}</span>
+        <span><Timer size={16} aria-hidden/>{record?'Bestzeit':'Beste Zeit der Liste'}</span>
         <strong>{listTime(fastest)}<Play size={16} fill="currentColor"/></strong>
       </button>}
     </header>
@@ -401,7 +402,8 @@ export function HistoryView({userId}:Account){
         </span>:<>
         <i data-mode={isCourse(r)?'route':r.mode} aria-hidden/>
         <span>{km(r.distance)} · {r.mode==='route'?'Route':modeNames[r.mode]}<small>{new Date(r.created).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})}</small></span>
-        <strong>{r.id===fastest?.id&&<Crown size={15} aria-label={record?'Bestzeit':'Beste Zeit der Liste'}/>}{listTime(r)}<small>{loading===r.id?'Lädt …':unavailable===r.id?<span role="alert">Erneut laden</span>:historyState(r)}</small></strong><ChevronRight size={16}/></>}
+        <strong>{r.ms===fastest?.ms && comparableSprint(r) && (record||comparable.length>1) &&
+          <Timer size={15} role="img" aria-label={record?'Bestzeit':'Beste Zeit der Liste'}/>}{listTime(r)}<small>{loading===r.id?'Lädt …':unavailable===r.id?<span role="alert">Erneut laden</span>:historyState(r)}</small></strong><ChevronRight size={16}/></>}
       </button>)}
       {again&&<Link className="aero-cta" to={again}><RotateCcw size={19} aria-hidden/>
         {isCourse(feature)?'Strecken entdecken':!isSprintDistance(feature.distance)?'Sprint wählen':

@@ -4,7 +4,7 @@ import HistoryWithdrawal from '../components/race/HistoryWithdrawal';
 import {legacySprint60} from '../lib/legacySprint60';
 import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, ChartNoAxesCombined, ChevronRight, Crown, Flag, History, Play, RotateCcw } from 'lucide-react';
+import { ArrowLeft, ChartNoAxesCombined, ChevronRight, Flag, History, Play, RotateCcw, Timer } from 'lucide-react';
 import { useRunnerHistory } from '../hooks/useRunnerHistory';
 import { duelComparison } from '../lib/raceTimeDisplay';
 import { accountHistory, type HistoryRun } from '../lib/accountHistory';
@@ -165,7 +165,7 @@ function PersonalRuns({userId,session}:Props){
       {selected?<time dateTime={new Date(selected.created).toISOString()}>{stamp(selected)}</time>:
         ready&&fastest&&<button ref={quick} className="st-quickest" onClick={e=>open(fastest,e.currentTarget)}
           aria-label={'Schnellsten Lauf der Liste öffnen, '+time(fastest)}>
-          <span><Crown size={16}/>Beste Zeit der Liste</span><strong>{time(fastest)}<Play size={16} fill="currentColor"/></strong>
+          <span><Timer size={16} aria-hidden/>Beste Zeit der Liste</span><strong>{time(fastest)}<Play size={16} fill="currentColor"/></strong>
         </button>}
     </header>
     {error?<p role="alert">{error} <button className="aero-button" onClick={refresh}>Erneut laden</button></p>:
@@ -203,7 +203,8 @@ function PersonalRuns({userId,session}:Props){
             </span>:<>
               <i data-mode={row.mode} aria-hidden/>
               <span>{row.distance} m · {mode(row)}<small>{stamp(row)}</small></span>
-              <strong>{row===fastest&&<Crown size={15} aria-label="Beste Zeit der Liste"/>}{time(row)}<small>{status(row)}</small></strong>
+              <strong>{comparable.length>1 && !archived(row) && row.ms===fastest?.ms &&
+                <Timer size={15} role="img" aria-label="Beste Zeit der Liste"/>}{time(row)}<small>{status(row)}</small></strong>
               <ChevronRight size={16}/>
             </>}
           </button>)}
