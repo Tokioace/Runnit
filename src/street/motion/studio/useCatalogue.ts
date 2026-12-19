@@ -44,6 +44,7 @@ export function useCatalogue(
     const loaded=cache.current;
     let timer:number|undefined, idle:number|undefined;
     let pending=false, visible=false, stopped=false;
+    let idleLimit=0;
     let resumed=false, retryFor:number|undefined;
     function onVisibilityChange(){
       // A suspended frame can time out immediately after the tab resumes.
@@ -56,11 +57,18 @@ export function useCatalogue(
       timer=window.setTimeout(()=>{
         timer=undefined;
         if(typeof requestIdleCallback==='function'){
+          // Several short callbacks may all run before their own timeout.
+          // Share one deadline per attempt so a busy rail still progresses.
+          const now=performance.now();
+          if(!idleLimit)idleLimit=now+480;
           idle=requestIdleCallback(deadline=>{
             idle=undefined;
-            if(!deadline.didTimeout&&deadline.timeRemaining()<6){schedule();return;}
+            if(!deadline.didTimeout&&deadline.timeRemaining()<6&&performance.now()<idleLimit){
+              schedule();return;
+            }
+            idleLimit=0;
             develop();
-          },{timeout:480});
+          },{timeout:Math.max(1,Math.ceil(idleLimit-now))});
         }else develop();
       },55);
     }

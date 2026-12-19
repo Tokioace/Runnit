@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 19. Dezember 2026 · V489 · Kontowechsel während der Abmeldung · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 19. Dezember 2026 · V490 · Wegpunkte an Kreuzungen und Gesichtsvorschau · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V489
+## Aktueller Prüfstand V490
+
+[V490](street-qa.md#v490) verhindert, dass eine spätere Passage an einer Kreuzung einen früheren Wegpunkt verdrängt. Eine zu komplexe Route verwirft keine gültigen Alternativen mehr. Gezeigt wird der größte Versatz der Wegpunkte. Der Nutzer wählt weiterhin selbst, welche Strecke er speichert. Zusätzlich bekommt jeder Versuch für eine Creator-Vorschau eine feste Leerlauffrist. Der aktuelle Server mit dem 951-Schema braucht vor der Umstellung weiterhin eine nachgewiesene Wiederherstellung aus dem genehmigten Backup. Für neue Sprints gelten ausschließlich 50, 60 und 100 m.
+
+## Prüfstand V489
 
 [V489](street-qa.md#v489) prüft vor einer Abmeldung die vom SDK tatsächlich gewählte Sitzung. Eine verspätete Antwort darf die neue Anmeldung eines anderen Tabs weder löschen noch durch alte Profildaten überschreiben. Bei einem erkannten Konflikt verschwindet das vorherige Profil. „Konto prüfen“ liest die bestehende Anmeldung erneut. Im Verlauf bekommen gleich schnelle Läufe dieselbe Stoppuhr. Ein einzelnes verlorenes Duell trägt keine Siegerkrone mehr. Den privaten Webstand erst nach den neuen Browserprüfungen bereitstellen.
 

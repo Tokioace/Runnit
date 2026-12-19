@@ -778,6 +778,13 @@ try {
       await category('Gesicht').click()
       const optics=button('Brille in der Vorschau')
       if(await optics.getAttribute('aria-pressed')==='true')await optics.click()
+      // A decoded document can still contain only the numbered placeholders.
+      // Check all three on the idle, visible rail before accepting this frame.
+      const allFaces=()=>page.waitForFunction(()=>{
+        const tiles=document.querySelectorAll('.kit-samples[data-section="face"] button img')
+        return tiles.length===3&&[...tiles].every(img=>img.complete&&img.naturalWidth>0)
+      },null,{polling:100,timeout:15000})
+      await allFaces()
       await saveFrame(prefix+'-face')
       const spin=page.locator('.kit-spin')
       assert.ok(await spin.evaluate(el=>{
@@ -807,12 +814,7 @@ try {
       await saveFrame(prefix+'-three-quarter')
       await model.press('Home')
       await optics.click()
-      // A decoded document can still contain only the numbered placeholders.
-      // Check all three on the idle, visible rail before accepting this frame.
-      await page.waitForFunction(()=>{
-        const tiles=document.querySelectorAll('.kit-samples[data-section="face"] button img')
-        return tiles.length===3&&[...tiles].every(img=>img.complete&&img.naturalWidth>0)
-      })
+      await allFaces()
       await saveFrame(prefix+'-visor')
       await optics.click()
       for(const face of [0,1,2]){

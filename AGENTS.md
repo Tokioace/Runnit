@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 19.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V489
+Stand 19.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V490
 
 ## Jetzt einsteigen
 
@@ -18,6 +18,7 @@ Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritt
 
 - Vorrang seit 17.12. hat die externe Beta. Die Überarbeitung der Hände ist beendet. Creator und Replay parallel zur Integration weiterentwickeln. Die bisherige interne TestFlight-Diagnose ist keine externe Freigabe.
 - Eine eigene Art Direction prüft den vollständigen Ablauf mit der Referenzmatrix und realen Renderings, schlägt konkrete Verbesserungen vor und setzt die ausgewählten Entwürfe um. Regelmäßig die Übersicht aktualisieren und kleine Bildschirme, Fehlerzustände und Zwischenansichten einschließen.
+- V490 [Wegpunkte an Kreuzungen und Gesichtsvorschau](docs/street-qa.md#v490). Bei der Streckensuche Start und Ziel festhalten und die übrigen Wegpunkte auf unterschiedliche Positionen des Fußwegs in Reihenfolge abbilden. Überkomplexe Wege einzeln ablehnen. Freie Strecken bleiben von der Auswahl der drei Sprintziele unabhängig. Die Frist für eine Gesichtsvorschau darf sich bei ausgelastetem Browser nicht mit jeder kurzen Leerlaufmeldung erneuern.
 - V489 [Kontowechsel während der Abmeldung](docs/street-qa.md#v489). Die Abmeldung an die bestätigte Anmeldesitzung binden. Bei einem Wechsel vor dem Absenden oder während der Serverantwort die neue Sitzung schützen und das alte Profil schließen. Die Keychain von 951 bleibt im nativen Speicher. Im Verlauf kennzeichnet eine Stoppuhr die schnellste vergleichbare Zeit, die Krone bleibt dem Sieg vorbehalten.
 - V488 [Zeitgleichheit und TestFlight-Prüfung](docs/street-qa.md#v488). Vor jedem gewünschten Upload den laufenden 60-m-Vertrag unabhängig von optionalen Kontofunktionen prüfen. Exportproben ohne Upload bleiben möglich. Bei Zeitgleichheit auf 951 dieselbe Kennzeichnung in Liste und Rekorden verwenden.
 - V487 [Alte Rennlinks und getrennte Wiederherstellung](docs/street-qa.md#v487). Alte oder mehrdeutige Sprintlinks immer vor der Rennansicht zur Auswahl zurückführen. Kein automatischer Start, kein Standardduell. Einladungen ohne bestätigten Kontext führen zu den Rivalen. Die [getrennte Wiederherstellungsprobe](docs/fresh-database-rehearsal.md#v487--independent-postgresql-cluster-in-ci) verwendet ausschließlich synthetische Konten.

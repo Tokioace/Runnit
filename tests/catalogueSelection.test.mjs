@@ -63,7 +63,7 @@ function fixture(t){
     timers.delete(key)
     fn()
   }
-  return {render,tick,reads,timers}
+  return {render,tick,reads,timers,rail,mock}
 }
 
 test('fast variant changes finish a useful tile, then prioritize the latest pick',async t=>{
@@ -126,4 +126,32 @@ test('a failed transfer retries once for each selection and then sleeps',async t
     assert.equal(timers.size,0)
   }
   assert.equal(reads.length,4)
+})
+
+test('short idle windows cannot starve the three face tiles after one lost transfer',async t=>{
+  const {render,tick,reads,timers,rail,mock}=fixture(t)
+  rail.clientHeight=150
+  let now=0,callbacks=0
+  mock('performance',{now:()=>now})
+  mock('requestIdleCallback',fn=>{
+    queueMicrotask(()=>fn({didTimeout:false,timeRemaining:()=>1}))
+    return ++callbacks
+  })
+  const look={...initialLook,face:0}
+  render(look,'face')
+  for(const image of [undefined,'face0','face1','face2']){
+    const count=reads.length
+    for(let i=0;i<=6 && reads.length===count;i++){
+      now+=90
+      tick()
+      await Promise.resolve()
+      if(i<5)assert.equal(reads.length,count,'do not draw immediately on a busy frame')
+    }
+    assert.equal(reads.length,count+1,'one transfer should start within a bounded idle wait')
+    assert.equal(timers.size,0)
+    reads.at(-1).finish(image)
+    await Promise.resolve()
+  }
+  assert.deepEqual(reads.map(r=>r.look.face),[0,0,1,2])
+  assert.deepEqual(render(look,'face'),['face0','face1','face2'])
 })

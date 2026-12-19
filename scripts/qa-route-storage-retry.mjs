@@ -17,7 +17,12 @@ export async function inspectRouteStorageRetry(browser,root,output,{session,orig
     user:{...session.user,id:otherId,user_metadata:{display_name:'NeonRush'}}}
   const name='Aero Park'
   const start=[0,10],end=[.002,10.002]
-  const selected=[start,[0,10.002],end]
+  const via=[0,10.001],corner=[0,10.002]
+  const requested=[start,via,corner,end]
+  // The first path revisits via after the corner. The alternative follows
+  // a straight line through via, simplified only after checking the stops.
+  const crossing=[start,[.00004,10.001],corner,via,end]
+  const selected=[start,corner,end]
   const errors=[]
   let probes=0,searches=0,writes=0,reads=0,allowWrite=false,saved
   const release=Promise.withResolvers()
@@ -41,9 +46,9 @@ export async function inspectRouteStorageRetry(browser,root,output,{session,orig
       if(file.startsWith(root+sep))return route.fulfill({path:file}).catch(()=>route.abort())
     }
     if(get&&url.origin==='https://routing.openstreetmap.de'&&!req.headers().authorization&&
-        path==='/routed-foot/route/v1/driving/0.000000,10.000000;0.002000,10.002000'){
+        path==='/routed-foot/route/v1/driving/0.000000,10.000000;0.000000,10.001000;0.000000,10.002000;0.002000,10.002000'){
       searches++
-      const routes=[[start,end],selected].map((coordinates,i)=>({duration:230+i*100,
+      const routes=[crossing,requested].map((coordinates,i)=>({duration:365+i*80,
         distance:lengthOf(coordinates),geometry:{type:'LineString',coordinates}}))
       return route.fulfill({headers:{'access-control-allow-origin':origin},json:{code:'Ok',routes}})
     }
@@ -120,13 +125,18 @@ export async function inspectRouteStorageRetry(browser,root,output,{session,orig
     await page.getByText('Lokale Skizze',{exact:true}).waitFor()
     const manual=page.getByText('Wegpunkt per Koordinaten')
     await manual.click()
-    for(const [lon,lat] of [start,end]){
+    for(const [lon,lat] of requested){
       await page.getByLabel('Breitengrad, Längengrad').fill(lat+', '+lon)
       await button('Wegpunkt hinzufügen').click()
     }
     await manual.click()
     await button('Schnellsten Fußweg suchen').click()
-    await page.locator('.rt-choices button').nth(1).click()
+    const hint=page.getByText(/Wegpunkte um bis zu 5\s*m verschoben/)
+    await hint.waitFor()
+    const choices=page.locator('.rt-choices button')
+    assert.equal(await choices.count(),2)
+    await choices.nth(1).click()
+    assert.equal(await hint.count(),0)
     await page.getByLabel('Streckenname').fill(name)
     await retry.waitFor()
   }

@@ -35,7 +35,7 @@ function simplify(points:Point[]){
     }
     if(furthest>0){
       keep.add(furthest)
-      if(keep.size>2048)throw Error('Zu viele Kurven. Teile die Strecke in kürzere Abschnitte.')
+      if(keep.size>2048)return null
       spans.push([a,furthest],[furthest,b])
     }
   }
@@ -58,6 +58,27 @@ export function routeIssue(points:Point[]){
   return ''
 }
 
+// Smallest possible maximum offset for the requested stops, in order.
+// A later, closer crossing may come too late to visit the next stop.
+// Fix both endpoints. Traverse stops backwards so each vertex can serve
+// at most one stop, with only one running value per requested stop.
+function orderedSnap(stops:Point[],raw:Point[]){
+  const last=stops.length-1
+  if(last<1||last>=MAX_STOPS||raw.length<stops.length)return Infinity
+  const ends=Math.max(meters(stops[0],raw[0]),meters(stops[last],raw[raw.length-1]))
+  if(last===1||ends>MAX_SNAP)return ends
+  const best=new Float64Array(last).fill(Infinity)
+  best[0]=ends
+  for(let j=1;j<raw.length-1;j++){
+    for(let i=Math.min(j,last-1);i>=1;i--){
+      if(best[i-1]>=best[i]||best[i-1]>MAX_SNAP)continue
+      best[i]=Math.min(best[i],Math.max(best[i-1],meters(stops[i],raw[j])))
+    }
+    if(best[last-1]===ends)break
+  }
+  return best[last-1]
+}
+
 type Candidate={duration:number,distance:number,geometry:{type:string,coordinates:Point[]}}
 export function pedestrianChoices(stops:Point[],body:{code:string,routes?:Candidate[]}):Walk[]{
   if(body?.code!=='Ok'||!Array.isArray(body.routes))throw Error('Kein durchgehender Fußweg gefunden. Setze die Punkte näher an Wege.')
@@ -67,20 +88,10 @@ export function pedestrianChoices(stops:Point[],body:{code:string,routes?:Candid
     const raw=r?.geometry?.coordinates
     if(r?.geometry?.type!=='LineString'||!Array.isArray(raw)||raw.length<2||raw.length>20000||!raw.every(validPoint)||
        !Number.isFinite(r.duration)||r.duration<=0||!Number.isFinite(r.distance)||r.distance<=0)continue
-    let index=0, snap=0
-    for(let i=0;i<stops.length;i++){
-      if(i===stops.length-1)index=raw.length-1
-      else if(i>0){
-        let best=Infinity
-        for(let j=index;j<raw.length;j++){
-          const gap=meters(stops[i],raw[j])
-          if(gap<best){best=gap;index=j}
-        }
-      }
-      snap=Math.max(snap,meters(stops[i],raw[index]))
-    }
-    if(snap>MAX_SNAP){reason='Ein Punkt liegt zu weit vom Fußweg entfernt.';continue}
+    const snap=orderedSnap(stops,raw)
+    if(snap>MAX_SNAP){reason='Der Fußweg erreicht nicht alle Punkte in der gewählten Reihenfolge.';continue}
     const points=simplify(raw)
+    if(!points){reason='Zu viele Kurven. Teile die Strecke in kürzere Abschnitte.';continue}
     const issue=routeIssue(points)
     if(issue){reason=issue;continue}
     const distance=lengthOf(points)

@@ -116,3 +116,36 @@ test('a near finish cannot be snapped across another stop within two metres of t
   assert.equal(closeCourse(path),path)
   assert.equal(isClosedCourse(path),false)
 })
+
+test('a later crossing of the same street must not hide an earlier valid via point',()=>{
+  const start=xy(0,0), crossing=xy(100,0), park=xy(100,100), finish=xy(200,0)
+  // The first passage passes 4 m from the requested point. The return trip
+  // passes exactly through it, but selecting that one skips the park.
+  const path=[start,xy(100,4),park,crossing,finish]
+  const stops=[start,crossing,park,finish]
+  const [route]=pedestrianChoices(stops,{code:'Ok',routes:[leg(path,280)]})
+  assert.equal(Math.round(route.snap),4)
+  assert.ok(route.points.some(p=>p===park))
+  assert.throws(()=>pedestrianChoices(stops,{code:'Ok',routes:[leg([start,park,crossing,finish],205)]}))
+})
+
+test('an over-detailed proposal does not mask a valid alternative in either order',()=>{
+  const turns=Array.from({length:2101},(_,i)=>xy(i*6,(i%2?1:-1)*(4+(i*379%37)*.1)))
+  const endpoints=[turns[0],turns.at(-1)]
+  const overflow=leg(turns,7500), valid=leg(endpoints,8000)
+  for(const routes of [[overflow,valid],[valid,overflow]]){
+    const walks=pedestrianChoices(endpoints,{code:'Ok',routes})
+    assert.deepEqual(walks.map(w=>w.points),[endpoints])
+  }
+  assert.throws(()=>pedestrianChoices(endpoints,{code:'Ok',routes:[overflow]}),/Zu viele Kurven/)
+})
+
+test('two via points cannot silently collapse onto one crossing or switch places',()=>{
+  const [start,first,second,end]=[0,50,56,150].map(x=>xy(x,0))
+  const stops=[start,first,second,end]
+  for(const skipped of [[start,first,end],[start,first,xy(102,0),end]]){
+    assert.throws(()=>pedestrianChoices(stops,{code:'Ok',routes:[leg(skipped,90)]}))
+  }
+  const [walk]=pedestrianChoices(stops,{code:'Ok',routes:[leg(stops,95)]})
+  assert.equal(walk.snap,0)
+})

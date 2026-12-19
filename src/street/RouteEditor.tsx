@@ -165,7 +165,7 @@ export default function RouteEditor({course,userId,sessionSignal,saveLocal,saveR
             <span>{i===0?'Schnellster Fußweg':'Alternative '+i}</span>
             <b>{km(walk.distance)} · ca. {Math.max(1,Math.round(walk.seconds/60))} min</b>
           </button>)}</div>}
-        <p>{loop!==requestedLoop&&<strong>{loop?'Dieser Fußweg endet am Start. ':'Dieser Fußweg hat ein separates Ziel B. '}</strong>}{chosen.snap>2&&<strong>Start und Ziel wie markiert. Versatz bis {Math.ceil(chosen.snap)} m. </strong>}{!manual&&'Gehzeit geschätzt · '}FOSSGIS, © OpenStreetMap-Mitwirkende</p>
+        <p>{loop!==requestedLoop&&<strong>{loop?'Dieser Fußweg endet am Start. ':'Dieser Fußweg hat ein separates Ziel B. '}</strong>}{chosen.snap>2&&<strong>Wegpunkte um bis zu {Math.ceil(chosen.snap)} m verschoben. </strong>}{!manual&&'Gehzeit geschätzt · '}FOSSGIS, © OpenStreetMap-Mitwirkende</p>
       </>}
       {step===2&&<>
         <label className="rt-name"><PencilLine size={18}/><input aria-label="Streckenname" maxLength={64} disabled={busy} value={name} onChange={e=>rename(e.target.value)} placeholder={defaultName}/></label>
