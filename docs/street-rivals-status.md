@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 19. Dezember 2026 · V494 · Sprintziel, Auslauf und geschützte Laufzeiten · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 19. Dezember 2026 · V495 · Standorthinweis auf kleinen Displays · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V494
+## Aktueller Prüfstand V495
+
+[V495](street-qa.md#v495) korrigiert die Überdeckung der Standortinformation im 60-m-Menü auf kleinen Displays. Bei einem gespeicherten Ghost genügt in der sichtbaren Zeile „Ghost · nur lokal“. Der vollständige Hinweis zur Kontospeicherung bleibt der Starttaste für die Sprachbedienung zugeordnet. Die Ortung startet weiterhin erst nach einer eigenen Aktion.
+
+## Prüfstand V494
 
 [V494](street-qa.md#v494) trennt das Sprintziel vom Platz zum Auslaufen. Vor dem Zeichnen des Ziels und beim Anlegen des Streckenentwurfs gilt dieselbe Prüfung. Der Upgrade-Entwurf behält die Speicherzeit beim Server. Der Widerruf eines gemeinsamen Replays bekommt eine eigene Taste mit Schild und bernsteinfarbener Kante. Keine Serveränderung und kein Apple-Upload.
 

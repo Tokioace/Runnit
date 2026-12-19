@@ -317,7 +317,7 @@ function GhostReplayEntry({run,userId,distance,session,verify,refresh,hint}:{
           select(run)
         }}>
         <Ghost aria-hidden size={18}/>
-        <span id="ghost-summary">Lokaler Ghost <b>{formatRaceTime(run.timeMs)}</b></span>
+        <span id="ghost-summary">{hint===null?'Ghost · nur lokal':'Lokaler Ghost'} <b>{formatRaceTime(run.timeMs)}</b></span>
         <strong>{loading?<><X aria-hidden size={15}/>Abbrechen</>:<><Play aria-hidden size={14} fill="currentColor"/>Replay</>}</strong>
       </button>
       <button type="button" className="sr-ghost-remove aero-glass" disabled={loading}
@@ -406,7 +406,7 @@ export function SprintMenu({userId,sessionSignal,preview,reportGhost}:SprintMenu
     phase === 'unconfirmed' ? 'Noch keine Freigabe für 60 m. Solo und Ghost bleiben verfügbar.' :
     'Der Server hat das 60-m-Duell noch nicht bestätigt.';
   const localHint = live ? duelHint :
-    firstSolo ? '60 m ohne Kontoeintrag. Wähle beim Solo, ob du den schnellsten Ghost auf diesem Gerät behältst.' :
+    firstSolo ? '60 m ohne Kontoeintrag. Wähle beim Solo, ob der Ghost auf diesem Gerät bleibt.' :
     '60 m ohne Kontoeintrag. Der schnellste Ghost bleibt nur auf Wunsch auf diesem Gerät.';
   const choice = {userId,mode,distance};
   const description = preview?.describe(choice);

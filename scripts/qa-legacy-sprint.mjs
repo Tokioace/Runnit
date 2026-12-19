@@ -123,6 +123,22 @@ async function capture(page,scene,focus){
   assert.deepEqual(errors,[])
 }
 
+// Check the whole location disclosure and both edges of the control
+// without scrolling. The dock used to cover the last line on short phones.
+async function checkLocation(page,scene){
+  const fit=await page.locator('.sr-loc').evaluate(section=>{
+    const notice=section.querySelector(':scope > p')
+    const button=section.querySelector(':scope > button')
+    const dock=document.querySelector('.aero-base').getBoundingClientRect().top
+    return [notice,button].every(el=>{
+      const r=el.getBoundingClientRect()
+      return r.height>0&&r.top>=0&&r.bottom<=dock-2&&
+        [r.top+3,r.bottom-3].every(y=>el.contains(document.elementFromPoint(r.left+r.width/2,y)))
+    })&&button.getBoundingClientRect().height>=44&&notice.innerText.includes('OSM Overpass')
+  })
+  assert.ok(fit,scene+' location disclosure or action hidden at '+page.viewportSize().width)
+}
+
 async function selectDistance(group,meters){
   const name=new RegExp('^'+meters+'\\s*m$','i')
   const choice=group.getByRole('button',{name})
@@ -163,6 +179,7 @@ async function inspectMenu(page,mode){
       document.getElementById(el.getAttribute('aria-describedby'))?.textContent)
     assert.match(notice,/60 m \+ 20 m Auslauf.*OSM Overpass/)
     await capture(page,'menu-'+mode)
+    await checkLocation(page,'menu-'+mode)
     for(const meters of [50,100]){
       await selectDistance(picker,meters)
       assert.ok((await location.locator(':scope > p').textContent()).startsWith(meters+' m + 20 m Auslauf.'))
@@ -191,6 +208,7 @@ async function inspectDuelRetry(page,picker,action,hint){
     for(const size of [...sizes,{width:440,height:956}]){
       await page.setViewportSize(size)
       await capture(page,'menu-unconfirmed')
+      await checkLocation(page,'menu-unconfirmed')
       assert.ok(await action.evaluate(reachable),'60 m retry must fit at '+size.width)
     }
     // A positive response for a selection we left must not change this document.
@@ -531,6 +549,20 @@ async function inspectRun(page){
     assert.equal(await page.locator('#ghost-summary b').textContent(),formatRaceSeconds(trace.timeMs).replace('.',',')+' s')
     assert.equal(await page.getByRole('link',{name:'Ghost starten',exact:true}).getAttribute('href'),'/ghost-run?mode=ghost&distance=60')
     await capture(page,'saved-ghost')
+    await checkLocation(page,'saved-ghost')
+    // Check the browser accessibility tree too. A visually compact summary
+    // must still describe the local-only run on the actual start link.
+    const cdp=await page.context().newCDPSession(page)
+    try{
+      const {root}=await cdp.send('DOM.getDocument')
+      const {nodeId}=await cdp.send('DOM.querySelector',{nodeId:root.nodeId,
+        selector:'.sr-race-setup a[aria-describedby="sr-local-sprint"]'})
+      assert.ok(nodeId)
+      const {nodes}=await cdp.send('Accessibility.getPartialAXTree',{nodeId,fetchRelatives:false})
+      const link=nodes.find(n=>!n.ignored&&n.role?.value==='link')
+      assert.match(link?.description?.value,/ohne Kontoeintrag.*auf diesem Gerät/)
+      assert.equal(await page.locator('#sr-local-sprint[role="status"]').evaluate(el=>getComputedStyle(el).display==='none'),false)
+    }finally{await cdp.detach()}
   }
   assert.deepEqual(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key),trace)
   assert.equal(await page.evaluate(()=>window.gpsRequests),0)
