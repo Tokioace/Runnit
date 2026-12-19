@@ -1,0 +1,226 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { registerHooks } from 'node:module'
+import { createElement as h } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { StaticRouter } from 'react-router-dom'
+import ts from 'typescript'
+
+// Render the production UI without browser portrait storage or live network.
+const root=new URL('../src/',import.meta.url)
+const hooks=registerHooks({
+  resolve(specifier,context,next){
+    if(context.parentURL?.startsWith(root.href)&&specifier.startsWith('.')&&!/\.(css|tsx?)$/.test(specifier))
+      specifier+=/\/(RankingUI|AccountSocial|RaceCrest|Runner|AccountChat|AccountReport|AccountPlans|AccountDuelCheckIn)$/.test(specifier)?'.tsx':'.ts'
+    return next(specifier,context)
+  },
+  load(url,context,next){
+    if(!url.startsWith(root.href))return next(url,context)
+    const module=source=>({format:'module',source,shortCircuit:true})
+    if(url.endsWith('street/motion/Runner.tsx'))return module('export default function Runner(){return null}')
+    if(url.endsWith('lib/supabaseClient.ts'))return module('export const supabase={}')
+    if(/\/street\/(api|localClient)\.ts$/.test(url))throw Error('Isolated client imported into account contacts')
+    if(url.endsWith('.css'))return module('')
+    if(url.endsWith('.tsx'))return module(ts.transpileModule(readFileSync(new URL(url),'utf8'),{
+      compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext,jsx:ts.JsxEmit.ReactJSX},
+    }).outputText)
+    return next(url,context)
+  },
+})
+const {default:Screen,ContactList}=await import('../src/screens/AccountContacts.tsx')
+const {ChatLog,ReportForm}=await import('../src/screens/AccountChat.tsx')
+const {proposalTimes,PlanSlots,watchPlanBoundary}=await import('../src/screens/AccountPlans.tsx')
+hooks.deregister()
+
+const available={id:'private-id',name:'Twilight',version:null,state:'available'}
+const states={
+  available:['Anfragen','Sperren'], outgoing:['Zurückziehen','Sperren'],
+  incoming:['Annehmen','Ablehnen','Sperren'],accepted:['Entfernen','Sperren'],blocked:['Entsperren'],
+}
+const list=(contacts,options={})=>renderToStaticMarkup(h(ContactList,{contacts,busy:false,...options}))
+
+test('each rendered row offers only transitions applicable to its own state',()=>{
+  for(const [state,allowed] of Object.entries(states)){
+    const html=list([{...available,state,version:'private-revision'}])
+    assert.equal((html.match(/<button /g)??[]).length,allowed.length)
+    for(const action of allowed)assert.ok(html.includes(action),state+' needs '+action)
+    assert.doesNotMatch(html,/private-|Bestätigen|Chat|Einladen/)
+    assert.match(html,/<bdi>Twilight<\/bdi>/)
+  }
+  assert.match(list([]),/abgeschlossenen Duellen/)
+})
+
+test('the confirmation belongs to a specific response object, even for duplicate names',()=>{
+  const same={...available,id:'private-second'}
+  const confirmation={peer:same,action:'block'}
+  const html=list([available,same],{confirmation})
+  assert.equal(html.match(/Bestätigen/g)?.length,1)
+  assert.match(html,/Anfragen sind in beide Richtungen gesperrt/)
+  assert.match(html,/Duelle und Ranglisten bleiben sichtbar/)
+  assert.doesNotMatch(html,/private-/)
+  assert.doesNotMatch(list([available,{...same}],{confirmation}),/Bestätigen/)
+  const pending=list([same],{confirmation,busy:true})
+  assert.equal(pending.match(/disabled=/g)?.length,2)
+})
+
+test('expired sessions cannot render contact controls or private data',()=>{
+  const render=session=>renderToStaticMarkup(h(StaticRouter,{location:'/rivals?tab=contacts'},
+    h(Screen,{userId:'private-owner',session})))
+  assert.equal(render(AbortSignal.abort()),'')
+  const html=render(new AbortController().signal)
+  assert.match(html,/Duellbilanz/)
+  assert.match(html,/Aktualisieren/)
+  assert.doesNotMatch(html,/private-|Bestätigen|Anfragen/)
+})
+
+test('only confirmed contacts can open chat, removal warns both parties lose the conversation',()=>{
+  const peer={...available,state:'accepted',version:'private-revision'}
+  for(const state of Object.keys(states)){
+    const html=list([{...peer,state}],{openChat:()=>{}})
+    assert.equal(html.includes('>Chat</button>'),state==='accepted')
+  }
+  for(const action of ['remove','block']){
+    const html=list([peer],{confirmation:{peer,action}})
+    assert.match(html,/Chat wird für beide gelöscht/)
+  }
+})
+
+test('private messages render oldest first as plain text without sender ids or nonces',()=>{
+  const peer={...available,state:'accepted',version:'private-revision'}
+  const first={sender_id:peer.id,sent_at:'2026-03-15T06:00:00.000Z',text:'<img src=x>hello',client_id:'private-nonce',id:1}
+  const last={...first,sender_id:'private-owner',id:2,text:'Bis morgen 🏁'}
+  const html=renderToStaticMarkup(h(ChatLog,{userId:'private-owner',peer,messages:[last,first]}))
+  assert.match(html,/Twilight/)
+  assert.match(html,/soc-post own/)
+  assert.match(html,/&lt;img src=x&gt;hello/)
+  assert.ok(html.indexOf('hello')<html.indexOf('🏁'))
+  assert.doesNotMatch(html,/private-|<img|<script|href="http/)
+})
+
+test('only the confirmed peer message offers a report, even with duplicate sender nonces',()=>{
+  const peer={...available,state:'accepted',version:'private-revision'}
+  const first={sender_id:peer.id,sent_at:'2026-03-15T06:00:00.000Z',text:'hello',client_id:'private-nonce',id:1}
+  const mine={...first,sender_id:'private-owner',id:2}
+  const render=(messages,report)=>renderToStaticMarkup(h(ChatLog,{userId:'private-owner',peer,messages,report}))
+  assert.doesNotMatch(render([mine],()=>{}),/Nachricht melden/)
+  assert.doesNotMatch(render([first]),/Nachricht melden/)
+  const html=render([mine,first],()=>{})
+  assert.equal(html.match(/aria-label="Nachricht melden"/g)?.length,1)
+  assert.doesNotMatch(html,/private-/)
+})
+
+test('report confirmation shows one escaped message, retention, block and erasure before opt-in',()=>{
+  const message={text:'<svg onload=bad()>',id:1,client_id:'private-nonce',sender_id:'private-peer'}
+  const html=renderToStaticMarkup(h(ReportForm,{message,submit:()=>assert.fail(),cancel:()=>assert.fail()}))
+  assert.match(html,/&lt;svg onload=bad\(\)&gt;/)
+  assert.doesNotMatch(html,/private-|<textarea|<input|<script/)
+  assert.match(html,/30 Tage/)
+  assert.match(html,/für euch beide gelöscht/)
+  assert.match(html,/Abbrechen/)
+  assert.match(html,/<button[^>]*disabled=""[^>]*>Melden und sperren/)
+  assert.equal(html.match(/<option /g)?.length,5)
+  for(const reason of ['spam','abuse','threat','other'])assert.ok(html.includes('value="'+reason+'"'))
+})
+
+test('only accepted contacts can open a private appointment without disclosing keys',()=>{
+ for (const state of Object.keys(states)) {
+  const html=list([{...available,state,version:'private-revision'}],{openPlan:()=>{}})
+  assert.equal(html.includes('1v1 planen'),state==='accepted')
+  assert.doesNotMatch(html,/private-id|private-revision/)
+ }
+})
+test('appointment inputs are distinct future instants, never normalized invalid calendar dates',()=>{
+ const now=new Date('2026-12-14T12:00').getTime()
+ const values=['2026-12-16T18:00','2026-12-15T12:00','2026-12-16T17:00','2027-01-01T19:50']
+ assert.deepEqual(proposalTimes(values,now),values.map(v=>new Date(v).getTime()).sort((a,b)=>a-b))
+ for(const bad of [[],[''],[values[1],values[1]],['2026-12-14T12:00'],['2027-02-29T12:00'],
+  ['2027-01-01T12:00Z'],['2028-01-01T18:00'],[...values,'2027-01-03T12:00']])
+  assert.equal(proposalTimes(bad,now),null)
+})
+
+test('60 m invitation retires only the elapsed option and ignores a delayed tap without sending',t=>{
+  const start=Date.UTC(2026,11,17,12)
+  t.mock.timers.enable({apis:['Date','setTimeout'],now:start})
+  const plan={id:'private-plan',host_id:'private-host',revision:'private-revision',
+    distance:60,slot:null,slots:[start+1000,start+60000]}
+  let now=start
+  const calls=[]
+  const props=()=>({plan,now,mine:false,disabled:false,tick:at=>{now=at},request:value=>calls.push(value)})
+  const render=()=>renderToStaticMarkup(h(PlanSlots,props()))
+  const buttons=()=>PlanSlots(props()).flatMap(row=>row.props.children.filter(child=>child?.type==='button'))
+  const first=buttons()[0]
+  assert.equal(render().match(/Zusagen/g)?.length,2)
+  watchPlanBoundary(plan,now,props().tick)
+  t.mock.timers.tick(999)
+  assert.equal(now,start)
+  t.mock.timers.tick(1)
+  assert.equal(now,start+1000)
+  assert.match(render(),/Abgelaufen/)
+  assert.equal(render().match(/Zusagen/g)?.length,1)
+  assert.doesNotMatch(render(),/private-/)
+  // Simulate a delayed redraw by invoking the original button handler.
+  now=start
+  first.props.onClick()
+  assert.equal(now,start+1000)
+  assert.deepEqual(calls,[])
+  buttons()[0].props.onClick()
+  assert.deepEqual(calls,[{action:'accept',plan,slot:start+60000}])
+  assert.equal(calls[0].plan,plan)
+})
+
+test('a confirmed slot keeps its strict check-in window and cleanup stops deferred redraws',t=>{
+  const start=Date.UTC(2026,11,17,12)
+  t.mock.timers.enable({apis:['Date','setTimeout'],now:start})
+  const plan={distance:60,slot:start+3600000,slots:[start+10,start+3600000]}
+  const ticks=[]
+  const stop=watchPlanBoundary(plan,start,at=>ticks.push(at))
+  t.mock.timers.tick(1)
+  assert.deepEqual(ticks,[start+1])
+  stop()
+  t.mock.timers.tick(7199998)
+  const cancel=watchPlanBoundary(plan,Date.now(),at=>ticks.push(at))
+  cancel()
+  t.mock.timers.tick(1)
+  assert.deepEqual(ticks,[start+1])
+})
+
+test('an inbox counter belongs to exactly one accepted contact revision and never reveals IDs',()=>{
+  const contact={...available,state:'accepted',version:'private-revision'}
+  const thread={peer_id:contact.id,version:contact.version,unread:2,plan:true}
+  const render=(peer,row)=>list([peer],{inbox:{requests:1,plans:1,unread:row.unread,threads:[row]}})
+  const html=render(contact,thread)
+  assert.match(html,/class="ar-inbox"/)
+  assert.match(html,/>2 neu</)
+  assert.match(html,/>Termin</)
+  assert.doesNotMatch(html,/private-/)
+  assert.match(render(contact,{...thread,unread:147}),/>99\+ neu</)
+  for(const peer of [{...contact,version:'other'},{...contact,id:'other'},
+      {...contact,state:'blocked'},{...contact,state:'incoming'},available]){
+    assert.doesNotMatch(render(peer,thread),/ar-inbox|2 neu|Termin/)
+  }
+})
+
+test('inbox filters and appointment shortcut use only revision-matched contacts, never summary totals or names',()=>{
+  const peer={...available,state:'accepted',version:'private-a'}
+  const other={...peer,id:'private-second',version:'private-b'}
+  const request={...other,state:'incoming'}
+  const alert={peer_id:peer.id,version:peer.version,unread:2,plan:true}
+  const render=(contacts,threads,extras={})=>list(contacts,{openPlan:()=>assert.fail(),
+    inbox:{requests:1,plans:1,unread:2,threads},...extras})
+  const full=render([peer,other],[alert])
+  assert.match(full,/aria-label="Postfach filtern"/)
+  assert.match(full,/aria-pressed="true">Alle</)
+  assert.match(full,/Ungelesen/)
+  assert.match(full,/Termine/)
+  assert.doesNotMatch(full,/private-|>Anfragen</)
+  assert.equal(full.match(/Termin öffnen/g)?.length,1)
+  assert.equal(full.match(/1v1 planen/g)?.length,1)
+  for(const stale of [{...alert,version:other.version},{...alert,peer_id:other.id}]){
+    assert.doesNotMatch(render([peer,other],[stale]),/Postfach filtern|Ungelesen|Termine|Termin öffnen/)
+  }
+  const pending=render([peer,request],[alert],{confirmation:{peer:request,action:'accept'}})
+  assert.match(pending,/disabled="" aria-pressed="false">Anfragen</)
+  assert.match(pending,/disabled="" aria-pressed="false">Ungelesen</)
+  assert.equal(pending.match(/Bestätigen/g)?.length,1)
+})

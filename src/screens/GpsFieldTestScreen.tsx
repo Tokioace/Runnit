@@ -1,7 +1,11 @@
+import { type SprintDistance } from '../lib/sprintDistance.ts';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createMeasurementLifetime } from '../lib/measurementLifetime';
 import { ghostFixOrder, inspectGhostGpsFix, ghostGpsFixNotice } from '../lib/ghostGpsReadiness';
 import { Link } from 'react-router-dom';
+import { ArrowLeft, ChevronRight, MapPin, Satellite, ShieldCheck, Smartphone } from 'lucide-react';
+import '../street/ui/aero.css';
+import '../styles/gpsField.css';
 import { isNativeAuthRuntime } from '../lib/authRedirect';
 import { advanceLiveGpsSprint, createGpsSprint, isFreshLiveGpsFix, gpsGapDiagnostics, observedGpsAcceleration, peakSpeedPositionContext, type GpsSample, type GpsSprintState } from '../lib/sprintGps';
 import {
@@ -18,7 +22,7 @@ import {
 } from '../lib/gpsField';
 
 type Phase = 'idle' | 'acquiring' | 'ready' | 'running' | 'finished' | 'stopped' | 'error';
-type TargetMeters = 50 | 75 | 100;
+type TargetMeters = SprintDistance;
 const GPS_OPTIONS: PositionOptions = { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 };
 
 function formatSeconds(value: number | null): string {
@@ -225,7 +229,9 @@ export default function GpsFieldTestScreen() {
       }, (err) => {
         if (!mountedRef.current || !isWatchLive()) return;
         const message = err.code === 1
-          ? 'Standortzugriff verweigert. Bitte Browserberechtigung kontrollieren.'
+          ? isNativeAuthRuntime()
+            ? 'Standortzugriff verweigert. Bitte iOS-Einstellungen prüfen.'
+            : 'Standortzugriff verweigert. Bitte Browserberechtigung kontrollieren.'
           : err.code === 2
             ? 'GPS-Position nicht verfügbar. Bitte draußen erneut versuchen.'
             : 'GPS-Zeitüberschreitung. Erneut vorbereiten.';
@@ -350,38 +356,42 @@ export default function GpsFieldTestScreen() {
     window.setTimeout(() => URL.revokeObjectURL(href), 6000);
   };
 
+  const nativeLink = isNativeAuthRuntime() && (
+    <Link to="/native-sensors" className="aero-button">
+      <Smartphone size={20} aria-hidden/>Native Sensor-Diagnose<ChevronRight size={19} aria-hidden/>
+    </Link>
+  );
+
   return (
-    <main className="min-h-screen bg-[#080b13] px-4 py-7 text-white">
-      <div className="mx-auto max-w-xl space-y-5 pb-12">
-        <header className="flex items-start justify-between gap-3">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-[0.2em] text-cyan-300">Runnit Engineering · Beta</p>
-            <h1 className="mt-2 text-3xl font-black tracking-tight">GPS-Feldtest</h1>
-          </div>
-          <Link to="/gps-lab" className="rounded-xl border border-white/20 px-3 py-2 text-sm text-white/80">Simulation</Link>
+    <main className="aero-page field-test" data-phase={phase}>
+      <div className="aero-wrap">
+        <header className="field-nav">
+          <Link to="/gps-lab" className="aero-glass"><ArrowLeft aria-hidden/>GPS-Labor</Link>
+          <img src="/street/wordmark.svg" alt="RUNNIT" width="840" height="216"/>
         </header>
+        <div className="field-track">
+          <h1 className="aero-title">GPS-Feldtest</h1>
+          <span><MapPin size={16} aria-hidden/>Geräte-GPS · ohne Wertung</span>
+        </div>
 
-        {isNativeAuthRuntime() && <Link to="/native-sensors" className="block rounded-xl border border-cyan-300/50 p-4 font-bold text-cyan-200">Native Sensor-Diagnose</Link>}
-        <section className="rounded-2xl border border-amber-400/40 bg-amber-400/10 p-4 text-sm leading-6 text-amber-100">
-          <strong>Echte GPS-Position · experimentell · nicht ranglistenfähig.</strong> Erst mit „GPS vorbereiten“
-          fragst du Standortzugriff an. Die Messwerte bleiben nur während dieser Sitzung im Browser.
-          Keine Übertragung an Runnit, keine Speicherung von GPS-Tracks und keine Duell- oder Ranglistenbuchung.
-          Beim Verlassen dieser Seite wird die Ortung beendet.
-        </section>
-
-        <section className="rounded-2xl border border-white/15 bg-white/5 p-4 space-y-3">
-          <label htmlFor="gps-distance" className="block text-sm font-semibold text-white/80">Abgemessene Teststrecke</label>
+        <section className="aero-glass field-start" aria-label="Testlauf vorbereiten">
+          <label htmlFor="gps-distance">Abgemessene Teststrecke</label>
           <select id="gps-distance" value={target} onChange={(event) => setTarget(Number(event.target.value) as TargetMeters)}
-            disabled={phase !== 'idle' && phase !== 'error'}
-            className="w-full rounded-xl border border-white/20 bg-[#141b2a] p-3 text-white disabled:opacity-60">
-            <option value={50}>50 Meter</option>
-            <option value={75}>75 Meter</option>
-            <option value={100}>100 Meter</option>
+            disabled={phase !== 'idle' && phase !== 'error'}>
+            <option value={50}>50 m</option>
+            <option value={60}>60 m</option>
+            <option value={100}>100 m</option>
           </select>
-          <p className="text-xs leading-5 text-white/60">Im Freien auf einer tatsächlich abgemessenen, möglichst geraden Strecke testen. Den Startpunkt vor dem Lauf fixieren.</p>
-
+          <p>Wähle draußen eine sichere, gerade Strecke. Bleib beim Einmessen an der Startlinie stehen.</p>
+          <div className="field-signal">
+            <Satellite size={21} aria-hidden/>
+            <p role="status">{status}</p>
+          </div>
+          {phase === 'ready' && latestAccuracy !== null && (
+            <p>Geschätzte Genauigkeit am Start ±{latestAccuracy.toFixed(1).replace('.', ',')} m</p>
+          )}
           {(phase === 'idle' || phase === 'error') && (
-            <button type="button" onClick={prepare} className="w-full rounded-xl bg-cyan-400 px-4 py-4 font-extrabold text-slate-950">
+            <button type="button" onClick={prepare} className="aero-cta">
               GPS vorbereiten
             </button>
           )}
@@ -389,7 +399,7 @@ export default function GpsFieldTestScreen() {
             <div className="rounded-xl bg-cyan-500/10 p-4 text-center font-semibold text-cyan-200">GPS wird eingemessen …</div>
           )}
           {phase === 'ready' && (
-            <button type="button" onClick={start} className="w-full rounded-xl bg-emerald-400 px-4 py-5 text-lg font-extrabold text-slate-950">
+            <button type="button" onClick={start} className="aero-cta">
               Jetzt Testlauf starten
             </button>
           )}
@@ -403,14 +413,19 @@ export default function GpsFieldTestScreen() {
               Zurücksetzen und Messwerte verwerfen
             </button>
           )}
-          <p role="status" className="text-sm leading-6 text-white/75">{status}</p>
-          {latestAccuracy !== null && (
-            <p className="text-xs text-white/60">Letzte Start-Fix-Genauigkeit: ±{latestAccuracy.toFixed(1)} m (geschätzter Browserwert)</p>
-          )}
         </section>
 
-        <section className="rounded-3xl border border-white/15 bg-white/5 p-5">
-          <p className="text-xs font-bold uppercase tracking-[0.16em] text-cyan-300">Messung · Quelle: Geräte-GPS</p>
+        {!measurement && <aside className="field-info">
+          {nativeLink}
+          <div>
+            <h2><ShieldCheck size={20} aria-hidden/>Nur auf deinem Gerät</h2>
+            <p>Erst mit „GPS vorbereiten“ forderst du den Standort an. Beim Verlassen endet die Ortung. Die Messdaten bleiben in dieser Sitzung. RUNNIT speichert keine GPS-Spur und erhält keine Testdaten.</p>
+            <p>Experimentell · nicht ranglistenfähig · kein Duell</p>
+          </div>
+        </aside>}
+
+        {measurement && <section className="aero-glass field-results">
+          <p className="text-xs font-bold uppercase tracking-[0.16em] text-cyan-300">Messung · Geräte-GPS · {target} m</p>
           <p className="mt-3 text-4xl font-black tabular-nums">
             {report?.durationSeconds !== null && report?.durationSeconds !== undefined
               ? formatSeconds(report.durationSeconds)
@@ -430,10 +445,10 @@ export default function GpsFieldTestScreen() {
           <div className="mt-5 rounded-xl border border-rose-300/30 bg-rose-400/10 px-3 py-3 text-sm font-semibold text-rose-200">
             Status: nicht verifiziert · Ranglistenfreigabe gesperrt
           </div>
-        </section>
+        </section>}
 
         {(phase === 'finished' || phase === 'stopped') && report && (
-          <section className="rounded-2xl border border-white/15 bg-white/5 p-4 space-y-4">
+          <section className="aero-glass field-report space-y-4">
             <div>
               <h2 className="text-lg font-bold">Referenzzeit vergleichen</h2>
               <p className="mt-2 text-sm leading-6 text-white/65">
@@ -458,15 +473,17 @@ export default function GpsFieldTestScreen() {
               Der Bericht enthält nur Messkennzahlen, Quelle und Vergleichszeit – keine Koordinaten oder GPS-Spur.
               Das Speichern erfolgt ausschließlich nach Tippen auf die Schaltfläche.
             </p>
+            {nativeLink && <div className="field-info">
+              <p>Beim Wechsel gehen die Messwerte verloren. Speichere bei Bedarf zuerst den Bericht.</p>
+              {nativeLink}
+            </div>}
           </section>
         )}
 
-        <p className="text-xs leading-6 text-white/55">
-          Grenzen: Die erste Startposition hat bereits GPS-Unsicherheit. Der Button-Start ist kein präziser
-          Bewegungsstart, und die Browser-Ortung kann zwischen einzelnen Fixes mehrere Sekunden warten.
-          Die Zielzeit wird aus Positionspunkten interpoliert, nicht per Lichtschranke gemessen.
-          Bei schlechten GPS-Daten wird möglicherweise kein Zieleinlauf erkannt.
-        </p>
+        <details className="field-limits">
+          <summary>Wie genau ist der GPS-Feldtest?</summary>
+          <p>Schon die Startposition kann abweichen. Die Zeit läuft ab dem Tippen, unabhängig von deiner ersten Bewegung. Zwischen GPS-Punkten können mehrere Sekunden liegen. RUNNIT schätzt den Zieleinlauf zwischen diesen Punkten. Bei schlechtem Empfang ist eventuell keine Zielzeit möglich.</p>
+        </details>
       </div>
     </main>
   );

@@ -1,4 +1,6 @@
 import test from 'node:test';
+import ts from 'typescript';
+import { isRecordLoginTarget } from '../src/lib/recordNavigation.ts';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
@@ -29,7 +31,7 @@ test('guest race host button and join button request account login before other 
   const map = read('src/screens/MapScreen.tsx');
   assert.match(map, /const requireRaceAccount = \(\): boolean => \{/);
   assert.match(map, /if \(authUser\) return true;/);
-  assert.match(map, /navigate\('\/login\?next=%2Fmap'\);/);
+  assert.ok(map.includes('navigate(duelMapEntry(requestedSprint(window.location.search),false));'));
   assert.match(map, /const openHostRunAt = \(point: Coordinates\) => \{\s*if \(!requireRaceAccount\(\)\) return;/);
   assert.match(map, /const handleHostRun = async \(distanceMeters: number\) => \{\s*if \(!requireRaceAccount\(\)\) return;/);
   assert.match(map, /location: hostLocation/);
@@ -59,7 +61,7 @@ test('guest browsing does not query protected personal leaderboard or duel data'
   const map = read('src/screens/MapScreen.tsx');
   assert.match(map, /if \(!authUser\) \{\s*setPlayers\(\[\]\);/);
   assert.match(map, /if \(!authUser\) \{\s*discoveryLoadedRef\.current = false;\s*setOpenRuns\(\[\]\);/);
-  assert.match(map, /if \(!authUser\) \{ setRealtimeConnected\(false\); return; \}\s*setRealtimeConnected\(false\);\s*const lifetime = createDuelRealtimeLifetime\(\);\s*const channel = supabase\s*\.channel\('duels-realtime'\)/);
+  assert.match(map, /if \(!authUser\) \{ setRealtimeConnected\(false\); return; \}\s*setRealtimeConnected\(false\);\s*const lifetime = createDuelRealtimeLifetime\(\);(?:(?!supabase)[\s\S])*?const channel = supabase\s*\.channel\('duels-realtime'\)/);
   assert.doesNotMatch(map, /DEMO · BEISPIELRENNEN|generateDemoRuns|generateCityPlayers/);
 });
 
@@ -69,6 +71,23 @@ test('Guest profile has a login CTA but no personal stats leak', () => {
 
 test('guest navigation cannot be an open redirect through next parameter', () => {
   const app = read('src/App.tsx');
-  assert.match(app, /const next = new URLSearchParams\(search\)\.get\('next'\)/);
-  assert.ok(app.includes("next && APP_PATHS.has(next) ? next : '/home'"));
+  const paths = app.match(/const APP_PATHS = new Set.*?;/)[0];
+  const handlers = app.slice(app.indexOf('function safeLoginReturnPath('),app.indexOf('function AppLoadingScreen('));
+  const code = ts.transpile(paths+'\n'+handlers, {target:ts.ScriptTarget.ES2022});
+  const [safe,login] = new Function('isRecordLoginTarget',code+'\nreturn [safeLoginReturnPath,routeLoginPath];')(isRecordLoginTarget);
+  const editor = '/routes?create=1';
+  const next = path => '?next='+encodeURIComponent(path);
+  assert.equal(login('?create=1',''), '/login'+next(editor));
+  for (const path of [editor,'/routes','/map?distance=60','/stats?view=week','/leaderboard?view=records&tab=rivals&distance=100']) {
+    assert.equal(safe(next(path)), path);
+  }
+  for (const search of ['?create=1&id=x','?edit=x','?create=1&run=x','?create=1&create=1','?create=1&distance=75','?create=1#x']) {
+    const route = new URL('/routes'+search,'https://app.invalid');
+    assert.equal(login(route.search,route.hash), '/login?next=/routes');
+    assert.equal(safe(next('/routes'+search)), '/home');
+  }
+  for (const unsafe of ['//example.invalid','https://example.invalid','/map?distance=75','/routes?create=1&lat=1']) {
+    assert.equal(safe(next(unsafe)), '/home');
+    assert.equal(safe(next(editor)+'&next='+encodeURIComponent(unsafe)), '/home');
+  }
 });

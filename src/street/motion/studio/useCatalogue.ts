@@ -1,0 +1,132 @@
+import {useLayoutEffect, useRef, useState, type RefObject} from 'react';
+import {choices, type Look} from '../settings';
+import type {Capture} from './Studio';
+import type {AthleteCataloguePart} from './studioView.ts';
+
+const keys=Object.keys(choices) as (keyof Look)[];
+
+function candidate(field:AthleteCataloguePart,look:Look,index:number) {
+  const item={...look,[field]:index};
+  // Only the preview tile reveals the face beneath the eyewear.
+  if(field==='face')item.accessory=1;
+  return item;
+}
+
+function photoKey(field:AthleteCataloguePart,look:Look,index:number) {
+  // Even the portrait shows part of the shoulders. Cache the exact look
+  // we render, including the candidate rather than the currently worn cut.
+  const item=candidate(field,look,index);
+  return [field,...keys.map(key=>item[key])].join('-');
+}
+
+// At most one small readback per idle interval. Keep the numbered buttons
+// for unsupported hardware, context loss and uncached items.
+export function useCatalogue(
+  field:keyof Look, look:Look, active:boolean, strip:RefObject<HTMLDivElement>, studio:RefObject<Capture>, covered:boolean
+){
+  const cache=useRef(new Map<string,string>());
+  const [,refresh]=useState(0);
+  const part=field==='accessory'||field==='hair'||field==='face'||field==='build'||
+    field==='top'||field==='legs'||field==='shoes'?field:null;
+  // Selecting a variant only changes which tile to prioritize. All
+  // candidates in this rail override that field, so keep a pending read.
+  const railKey=part?photoKey(part,look,0):null;
+  const selected=useRef(look);
+  const wake=useRef<()=>void>();
+  useLayoutEffect(()=>{
+    selected.current=look;
+    wake.current?.();
+  },[look]);
+  useLayoutEffect(()=>{
+    const rail=strip.current;
+    if(!active){cache.current.clear();return;}
+    if(covered||!part||!rail)return;
+    const loaded=cache.current;
+    let timer:number|undefined, idle:number|undefined;
+    let pending=false, visible=false, stopped=false;
+    let idleLimit=0;
+    let resumed=false, retryFor:number|undefined;
+    function onVisibilityChange(){
+      // A suspended frame can time out immediately after the tab resumes.
+      // Remember that wakeup only for the in-flight transfer.
+      if(pending&&!document.hidden)resumed=true;
+      schedule();
+    }
+    function schedule(){
+      if(stopped||pending||!visible||timer!==undefined||idle!==undefined||document.hidden)return;
+      timer=window.setTimeout(()=>{
+        timer=undefined;
+        if(typeof requestIdleCallback==='function'){
+          // Several short callbacks may all run before their own timeout.
+          // Share one deadline per attempt so a busy rail still progresses.
+          const now=performance.now();
+          if(!idleLimit)idleLimit=now+480;
+          idle=requestIdleCallback(deadline=>{
+            idle=undefined;
+            if(!deadline.didTimeout&&deadline.timeRemaining()<6&&performance.now()<idleLimit){
+              schedule();return;
+            }
+            idleLimit=0;
+            develop();
+          },{timeout:Math.max(1,Math.ceil(idleLimit-now))});
+        }else develop();
+      },55);
+    }
+    async function develop(){
+      if(stopped||!visible||document.hidden)return;
+      if(!studio.current?.ready()){schedule();return;}
+      // Read the current scroll position at capture time. Do not generate
+      // an entire hidden rail on load or when the user changes category.
+      const look=selected.current;
+      const current=look[part];
+      const next=Array.from(rail.children).map((child,index)=>({node:child as HTMLElement,index}))
+        .filter(({node,index})=>{
+          if(loaded.has(photoKey(part,look,index)))return false;
+          const y=node.offsetTop-rail.scrollTop;
+          return index===current || (y<rail.clientHeight && y+node.offsetHeight>0);
+        }).sort((a,b)=>Math.abs(a.index-current)-Math.abs(b.index-current))[0];
+      if(!next)return;
+      pending=true;
+      resumed=false;
+      const item=candidate(part,look,next.index);
+      const image=await studio.current.sample(part,item);
+      pending=false;
+      if(stopped)return;
+      if(!image){
+        // Retry one dropped readback while the same rail is still visible.
+        // Never start a polling loop on a stalled or unsupported device.
+        if(resumed||retryFor!==current||selected.current[part]!==current){
+          retryFor=current;
+          schedule();
+        }
+        return;
+      }
+      retryFor=undefined;
+      if(loaded.size>=40)loaded.delete(loaded.keys().next().value);
+      loaded.set(photoKey(part,look,next.index),image);
+      refresh(n=>n+1);
+      schedule();
+    }
+    const visibility=new IntersectionObserver(entries=>{
+      visible=entries[0].isIntersecting;
+      schedule();
+    });
+    wake.current=schedule;
+    visibility.observe(rail);
+    const size=new ResizeObserver(schedule);
+    size.observe(rail);
+    rail.addEventListener('scroll',schedule);
+    document.addEventListener('visibilitychange',onVisibilityChange);
+    return ()=>{
+      stopped=true;
+      wake.current=undefined;
+      visibility.disconnect();
+      size.disconnect();
+      rail.removeEventListener('scroll',schedule);
+      document.removeEventListener('visibilitychange',onVisibilityChange);
+      clearTimeout(timer);
+      if(idle!==undefined)cancelIdleCallback(idle);
+    };
+  },[active,part,railKey,strip,studio,covered]);
+  return part&&active?choices[part].map((_,index)=>cache.current.get(photoKey(part,look,index))):[];
+}

@@ -46,15 +46,15 @@ test('complete personal statistics include older bests, wins and weekly sessions
   const {races,ghosts}=referenceHistory();
   const totals=calculateActivityTotals(races,ghosts,week,now.getTime());
   assert.deepEqual(totals,{
-    completedDuels:205,wins:2,losses:202,ties:1,recordedSessions:412,
-    weeklySessions:411,weeklySteps:9255,weeklyDistanceM:20700,
-    best50Ms:6000,best75Ms:11000,best100Ms:13000,ghostBestTimes:{50:9000,75:10000,100:12000}
+    completedDuels:204,wins:2,losses:202,ties:0,recordedSessions:410,
+    weeklySessions:409,weeklySteps:9195,weeklyStepSessions:407,weeklyDistanceM:20550,
+    best50Ms:6000,best60Ms:null,best100Ms:13000,ghostBestTimes:{50:9000,60:null,100:12000}
   });
   assert.deepEqual(personalBest50(totals),{timeMs:6000,mode:'duel'});
   const recent=calculateActivityTotals(races.slice(0,150),ghosts.slice(0,150),week,now.getTime());
   assert.equal(recent.best50Ms,8000);
   assert.equal(recent.wins,0);
-  assert.equal(recent.ghostBestTimes[75],null);
+  assert.equal(recent.ghostBestTimes[100],null);
   assert.ok(recent.weeklySessions<totals.weeklySessions);
   // Archive, future, incomplete and abandoned data cannot create a record.
   assert.equal(races.find(r=>r.id==='archive').completed,false);
@@ -63,19 +63,21 @@ test('complete personal statistics include older bests, wins and weekly sessions
 test('dashboard and medals keep full-history meaning independently of the visible list',()=>{
   const {races,ghosts}=referenceHistory();
   const full=calculateStatsOverview(races,ghosts,now);
-  assert.equal(full.completedDuels,205);
-  assert.equal(full.ghostTrainings,207);
-  assert.equal(full.soloTrainings,207);
-  assert.equal(full.soloMeasuredDistanceM,10425);
-  assert.equal(full.totalRecordedDistanceM,20750);
-  assert.equal(full.weeklyMeasuredDistanceM,20700);
-  assert.equal(full.activeDaysThisWeek,3);
-  assert.equal(full.currentStreak,4);
-  assert.equal(full.days.reduce((n,day)=>n+day.sessions,0),411);
-  assert.equal(full.days.reduce((n,day)=>n+day.measuredDistanceM,0),20700);
+  assert.equal(full.completedDuels,204);
+  assert.equal(full.ghostTrainings,206);
+  assert.equal(full.soloTrainings,206);
+  assert.equal(full.soloMeasuredDistanceM,10350);
+  assert.equal(full.totalRecordedDistanceM,20600);
+  assert.equal(full.weeklyMeasuredDistanceM,20550);
+  assert.equal(full.activeDaysThisWeek,2);
+  assert.equal(full.currentStreak,1);
+  assert.equal(full.days.reduce((n,day)=>n+day.sessions,0),409);
+  assert.equal(full.days.reduce((n,day)=>n+day.measuredDistanceM,0),20550);
   const medals=runnerMedals(races,ghosts,now.getTime());
   assert.equal(medals.length,4);
-  assert.ok(medals.every(m=>m.earned));
+  assert.deepEqual(medals.filter(m=>!m.earned).map(m=>m.id),['triple-distance']);
+  const withSixty=[...ghosts,{...ghosts.find(g=>g.id==='old-75'),id:'sixty',target_distance_m:60,observed_distance_m:60}];
+  assert.ok(runnerMedals(races,withSixty,now.getTime()).every(m=>m.earned));
   const recent=runnerMedals(races.slice(0,150),ghosts.slice(0,150),now.getTime());
   assert.equal(recent.find(m=>m.id==='first-win').earned,false);
   assert.equal(recent.find(m=>m.id==='triple-distance').earned,false);

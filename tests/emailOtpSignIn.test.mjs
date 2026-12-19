@@ -41,8 +41,10 @@ test('Welcome UI accepts code in the same browser without requiring email link n
 
 test('OTP uses email address that requested the code, not a later changed address', () => {
   const welcome = read('src/components/auth/WelcomeAuthScreen.tsx');
-  assert.match(welcome, /setVerificationEmail\(email\.trim\(\)\)/);
-  assert.match(welcome, /setVerificationEmail\(null\)/);
+  assert.match(welcome, /setRequestedEmail\(email\.trim\(\)\)/);
+  assert.match(welcome, /const verificationEmail = requestedEmail === email.trim\(\) \? requestedEmail : null/);
+  assert.match(welcome, /if \(!verificationEmail\) return;/);
+  assert.match(welcome, /setEmail\(e.target.value\); setOtpCode\(''\); setError\(null\);/);
   assert.match(welcome, /setOtpCode\(''\)/);
 });
 
@@ -75,7 +77,7 @@ test('email, OTP and provider actions share a synchronous gate and retire old fo
    const set=k=>v=>{state[k]=v;};
    const api=new Function('lifetime','submitting','setPending','setError','setNotice','authErrorMessage',
     'signInWithProvider','sendMagicLink','verifyEmailOtp','emailResendCooldown','email','verificationEmail','otpCode',
-    'nativeAuth','setEmailResendCooldown','setVerificationEmail','setOtpCode','setEmailMode',
+    'nativeAuth','setEmailResendCooldown','setRequestedEmail','setOtpCode','setEmailMode',
     body+'\nreturn {startProvider,submitEmail,submitOtpCode,switchEmailMode,openEmail};')(
     lifetime,submitting,set('pending'),set('error'),set('notice'),()=> 'public error',
     action,action,action,0,' test@example.invalid ','code@example.invalid','123456',true,
@@ -99,7 +101,12 @@ test('email, OTP and provider actions share a synchronous gate and retire old fo
    assert.equal(state.error,outcome==='failure'?'public error':null);
    assert.equal(state.pending,retired?(outcome==='reopened'?'new request':kind):null);
    assert.equal(submitting.current,retired);
-   if(!retired){api.switchEmailMode('password');assert.equal(state.mode,'password');}
+   if(!retired){
+     api.switchEmailMode('password');
+     assert.equal(state.mode,'password');
+     assert.equal(state.otp,'');
+     assert.equal(state.verification,emailSuccess?'test@example.invalid':null);
+   }
   }
  }
  assert.match(src,/useLayoutEffect\(\(\) => \{\s*lifetime.current.open\(\);[\s\S]*?return \(\) => lifetime.current.close\(\)/);

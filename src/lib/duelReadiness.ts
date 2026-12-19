@@ -2,6 +2,7 @@ type Readiness = {
   id: string;
   hostUserId: string;
   challengerUserId: string;
+  targetDistanceM: number;
   hostReady: boolean;
   challengerReady: boolean;
 };
@@ -9,7 +10,7 @@ type Readiness = {
 /** Ready is a one-way acknowledgement for the same matched participant pair.
  * Do not transfer readiness to a different duel or participant identity. */
 export function mergeDuelReadiness<T extends Readiness>(previous: T | null, incoming: T): T {
-  if (!previous || previous.id !== incoming.id ||
+  if (!previous || previous.id !== incoming.id || previous.targetDistanceM !== incoming.targetDistanceM ||
       previous.hostUserId !== incoming.hostUserId ||
       previous.challengerUserId !== incoming.challengerUserId) return incoming;
   return {

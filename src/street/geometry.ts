@@ -1,0 +1,110 @@
+import { haversineMeters, MAX_ACCURACY_M, MAX_LIVE_FIX_AGE_MS } from '../lib/sprintGps.ts'
+export type Point = [number,number] // longitude, latitude
+export type Fix = { point: Point, accuracy: number, ms: number }
+export type Progress = {m:number, ms:number}
+export function meters([longitude,latitude]:Point, [lng,lat]:Point) {
+  return haversineMeters({latitude,longitude,timestampMs:0,accuracyM:0},{latitude:lat,longitude:lng,timestampMs:0,accuracyM:0})
+}
+export function validPoint(p:unknown):p is Point {
+  return Array.isArray(p) && p.length===2 && p.every(Number.isFinite) && Math.abs(p[0])<=180 && Math.abs(p[1])<=85
+}
+// Enter latitude first. Only an explicit semicolon frees the comma for decimals.
+export function parseRouteCoordinates(input:string):Point|null {
+  const text=input.trim()
+  const fields=text.split(text.includes(';')?';':text.includes(',')?',':/\s+/)
+  if(fields.length!==2)return null
+  const [lat,lng]=fields.map(value=>value.trim())
+  const decimal=/^[+-]?(?:\d+(?:[.,]\d+)?|\.\d+)$/
+  if(!decimal.test(lat)||!decimal.test(lng))return null
+  const point:Point=[Number(lng.replace(',','.')),Number(lat.replace(',','.'))]
+  return validPoint(point)?point:null
+}
+export function cumulative(points:Point[]) {
+  let total = 0
+  return points.map((p,i)=> i ? total+=meters(points[i-1],p) : 0)
+}
+export function lengthOf(points:Point[]) {
+  return cumulative(points).pop() || 0
+}
+// An unranked runner may pass B between fixes. Test the crossing of the
+// perpendicular finish line, retaining the actual later fix as the time.
+function crossesFinish(a:Point, b:Point, last:Fix, fix:Fix) {
+  const scale=Math.cos(b[1]*Math.PI/180)
+  const x=(b[0]-a[0])*scale, y=b[1]-a[1]
+  const side=(p:Point)=>(p[0]-b[0])*scale*x+(p[1]-b[1])*y
+  const before=side(last.point), after=side(fix.point)
+  if(before>=0 || after<0) return false
+  const t=-before/(after-before)
+  const crossing:Point=[
+    last.point[0]+t*(fix.point[0]-last.point[0]),
+    last.point[1]+t*(fix.point[1]-last.point[1]),
+  ]
+  return meters(crossing,b)<=Math.min(last.accuracy,fix.accuracy)+2
+}
+// Directional projection on the next reachable segment. Keep the earliest
+// projection at a crossing, including at the shared start/end of loops.
+export function routeTracker(path:Point[], mode?:'private-training') {
+  if(path.length<2 || !path.every(validPoint)) throw Error('Strecke unvollständig')
+  const distances=cumulative(path)
+  const total=distances[path.length-1]
+  let last:Fix | undefined
+  let m=0, finished=false
+  const trace:Progress[]=[]
+  return (fix:Fix) => {
+    if(finished || !fix || !validPoint(fix.point) || !Number.isSafeInteger(fix.ms) || fix.ms<0 ||
+      !Number.isFinite(fix.accuracy) || fix.accuracy<=0 || fix.accuracy>MAX_ACCURACY_M) throw Error('GPS unzuverlässig')
+    if(!last) {
+      if(fix.ms!==0 || meters(fix.point,path[0])>fix.accuracy+3) throw Error('Bitte zu Start A gehen')
+    } else {
+      const dt=fix.ms-last.ms
+      if(dt<=0 || dt>MAX_LIVE_FIX_AGE_MS) throw Error('GPS-Lücke')
+      const movement=meters(last.point,fix.point)
+      const reach=dt*.012
+      if(movement>reach+fix.accuracy+last.accuracy) throw Error('Unplausible Bewegung')
+      let best=Infinity, next=m
+      const scale=Math.cos(fix.point[1]*Math.PI/180)
+      for(let i=1;i<path.length && distances[i-1]<=m+reach+fix.accuracy;i++){
+        if(distances[i]<m-fix.accuracy) continue
+        const a=path[i-1], b=path[i], x=(b[0]-a[0])*scale, y=b[1]-a[1]
+        const t=Math.max(0,Math.min(1,(((fix.point[0]-a[0])*scale*x+(fix.point[1]-a[1])*y)/(x*x+y*y || 1))))
+        const along=distances[i-1]+t*(distances[i]-distances[i-1])
+        if(along>m+reach+fix.accuracy || along<m-fix.accuracy) continue
+        const off=meters(fix.point,[a[0]+t*(b[0]-a[0]),a[1]+t*y])
+        if(off<best){best=off;next=along}
+      }
+      // Only relax proximity to B if the nearest reachable projection is
+      // already the endpoint. Keep speed, direction and all bend checks.
+      const crossed=mode==='private-training' && next===total && fix.ms*.012>=total &&
+        crossesFinish(path[path.length-2],path[path.length-1],last,fix)
+      if((!crossed && best>fix.accuracy+4) || next>fix.ms*.012+fix.accuracy) throw Error('Strecke verlassen oder abgekürzt')
+      // Endpoints alone can match opposite sides of a narrow bend. Require
+      // any crossed waypoint to be near the segment between observations.
+      for(let i=1;i<path.length-1 && distances[i]<next;i++){
+        if(distances[i]<=m)continue
+        const a=last.point, b=fix.point, corner=path[i]
+        const x=(b[0]-a[0])*scale, y=b[1]-a[1]
+        const ratio=Math.max(0,Math.min(1,((corner[0]-a[0])*scale*x+(corner[1]-a[1])*y)/(x*x+y*y||1)))
+        const off=meters(corner,[a[0]+ratio*(b[0]-a[0]),a[1]+ratio*y])
+        if(off>Math.max(last.accuracy,fix.accuracy)+4)throw Error('Kurve nicht ausreichend erfasst')
+      }
+      m=Math.max(m,next)
+      finished=crossed || (m>=total-1 && meters(fix.point,path[path.length-1])<=fix.accuracy+2 && fix.ms*.012>=total)
+      if(finished) m=total
+    }
+    last=fix
+    if(mode!=='private-training') trace.push({m,ms:fix.ms})
+    return {m,finished,trace}
+  }
+}
+export function atTime(trace: Progress[], ms:number){
+  let i=0, hi=trace.length
+  while(i<hi){
+    const mid=(i+hi)>>>1
+    if(trace[mid].ms<ms)i=mid+1
+    else hi=mid
+  }
+  if(i===trace.length) return trace[trace.length-1]?.m ?? 0
+  if(!i) return trace[0].m
+  const a=trace[i-1], b=trace[i]
+  return a.m+(b.m-a.m)*(ms-a.ms)/(b.ms-a.ms)
+}

@@ -39,7 +39,7 @@ test('map applies identity retention only after the existing confirmed snapshot 
  const s=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8');
  const nearby=s.slice(s.indexOf('// Guests have an empty real challenge feed'),s.indexOf('// A regional view'));
  assert.match(nearby,/if \(isActive && finishAccountRef.current === authUser.id\) setOpenRuns\(previous => retainRaceSnapshot\(previous, reconcileOpenRaces\(previous, mapped, authUser.id\)\s*\.filter\(run => !knownNonOpenRunIdsRef.current.has\(run.id\)\)/);
- assert.match(nearby,/const hostIds = Array.from\(new Set\(data[\s\S]*?!knownNonOpenRunIdsRef.current.has\(d.id\)/);
+ assert.match(nearby,/const offers = data.filter[\s\S]*?!knownNonOpenRunIdsRef.current.has\(d.id\)[\s\S]*?const hostIds = Array.from\(new Set\(offers\s*\.filter\(\(d: any\) => isSprintDistance\(d.target_distance_m\)\)/);
  assert.match(nearby,/if \(hostIds.length > 0\)/);
  assert.match(s,/if \(!active \|\| error \|\| !Array.isArray\(data\)\) return;\s*if \(finishAccountRef.current !== authUser.id\) return;\s*const regional = data.flatMap/);
  assert.match(s,/setRegionalRuns\(previous => retainRaceSnapshot\(previous, regional\)\)/);

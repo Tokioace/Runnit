@@ -11,16 +11,16 @@ import { detectWalkingPhase } from '../lib/walkingPhase';
 import { findImuGaps, splitTraceAtGaps, summarizeImuGaps } from '../lib/imuGapDiagnostics';
 import { useScreenWakeLock } from '../hooks/useScreenWakeLock';
 import { screenWakeLockMessage } from '../lib/screenWakeLock';
-import { useSupabaseUser } from '../hooks/useSupabaseUser';
+import type { WalkingCalibration } from '../lib/strideCalibration';
 import { selectWalkingFusionEvidence } from '../lib/walkingFusionEvidence';
 import { reconcileWalkingDistance } from '../lib/walkingDistanceFusion';
 import { runGpsSimulation, syntheticPoint, type GpsSample } from '../lib/sprintGps';
 
-type Scenario = '50m' | '75m' | '100m' | 'still' | 'spike' | 'poor';
+type Scenario = '50m' | '60m' | '100m' | 'still' | 'spike' | 'poor';
 const START = 1_800_000_000_000;
 const OPTIONS: { id: Scenario; label: string; description: string; icon: typeof Timer }[] = [
   { id: '50m', label: '50 Meter', description: '8 m/s', icon: Timer },
-  { id: '75m', label: '75 Meter', description: '7,5 m/s', icon: Zap },
+  { id: '60m', label: '60 Meter', description: '7,5 m/s', icon: Zap },
   { id: '100m', label: '100 Meter', description: '10 m/s', icon: Gauge },
   { id: 'still', label: 'GPS-Rauschen', description: 'Stillstand', icon: Waves },
   { id: 'spike', label: 'GPS-Sprung', description: 'Positionsfehler', icon: MapPinned },
@@ -39,15 +39,15 @@ function buildScenario(scenario: Scenario): { samples: GpsSample[]; target: numb
   if (scenario === 'poor') {
     return { target: 50, expectedSeconds: null, samples: [point(0, 0), point(9, 1, 40), point(18, 2, 35), point(9, 3)] };
   }
-  const target = scenario === '50m' ? 50 : scenario === '75m' ? 75 : 100;
-  const speed = target === 50 ? 8 : target === 75 ? 7.5 : 10;
+  const target = scenario === '50m' ? 50 : scenario === '60m' ? 60 : 100;
+  const speed = target === 50 ? 8 : target === 60 ? 7.5 : 10;
   const count = Math.ceil(target / speed) + 2;
   return { target, expectedSeconds: target / speed, samples: Array.from({ length: count }, (_, i) => point(i * speed, i)) };
 }
 
 type MotionEventWithPermission = typeof DeviceMotionEvent & { requestPermission?: () => Promise<'granted' | 'denied'> };
-function WalkingLab() {
-  const { user } = useSupabaseUser();
+type LabProps = { walkingCalibration?: WalkingCalibration | null };
+function WalkingLab({ walkingCalibration }: LabProps) {
   const [straightRouteConfirmed, setStraightRouteConfirmed] = useState(false);
   const [active, setActive] = useState(false);
   const wakeStatus = useScreenWakeLock(active);
@@ -250,7 +250,7 @@ function WalkingLab() {
     walkingPhase, backgroundInterrupted,
   }) : null;
   const fusion = fusionEvidence?.usable ? reconcileWalkingDistance({
-    walkingStrideM: user?.walkingCalibration?.walkingStrideM ?? null,
+    walkingStrideM: walkingCalibration?.walkingStrideM ?? null,
     stepCount: fusionEvidence.alignedSteps,
     startGps: fusionEvidence.startGps,
     currentGps: fusionEvidence.endGps,
@@ -332,10 +332,10 @@ function WalkingLab() {
             Erst nach dem Test: Runnit gleicht die bereits erfassten GPS-Punkte mit den zeitlich passenden
             Live-Schrittspitzen ab. Keine zusätzlichen Sensorrechte, kein Standort-Upload.
           </p>
-          {user?.walkingCalibration ? (
+          {walkingCalibration ? (
             <p className="text-xs font-semibold text-cyan-100">
-              Persönliche Gehschrittlänge: {(user.walkingCalibration.walkingStrideM * 100).toFixed(1)} cm
-              {' '}· Körpergröße: {user.walkingCalibration.heightCm} cm
+              Persönliche Gehschrittlänge: {(walkingCalibration.walkingStrideM * 100).toFixed(1)} cm
+              {' '}· Körpergröße: {walkingCalibration.heightCm} cm
             </p>
           ) : (
             <div className="space-y-2 rounded-xl border border-amber-300/20 bg-amber-300/10 p-3">
@@ -509,7 +509,7 @@ function WalkingLab() {
   );
 }
 
-export default function GpsLabScreen() {
+export default function GpsLabScreen({ walkingCalibration }: LabProps) {
   const [scenario, setScenario] = useState<Scenario>('50m');
   const { source, result } = useMemo(() => {
     const source = buildScenario(scenario);
@@ -541,7 +541,7 @@ export default function GpsLabScreen() {
         <Link to="/gps-field-test" className="mt-3 inline-flex min-h-11 items-center rounded-xl border border-cyan-300/50 bg-cyan-300/15 px-4 text-sm font-bold text-cyan-100">GPS-Feldtest öffnen</Link>
       </div>
 
-      <WalkingLab />
+      <WalkingLab walkingCalibration={walkingCalibration} />
 
       <section className="space-y-4" aria-labelledby="scenario-heading">
         <div className="flex items-end justify-between gap-3">

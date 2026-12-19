@@ -40,13 +40,13 @@ test('only the exact missing Ghost acceleration column authorizes a legacy read'
 });
 
 test('Ghost stride uses the same finish distance as duel, not confirmation overshoot', () => {
- for (const target of [50,75,100]) {
+ for (const target of [50,60,100]) {
   const steps=Math.ceil(target/2);
   const row={...ghost,target_distance_m:target,observed_distance_m:target+12,steps_count:steps,elapsed_ms:target*200};
   assert.equal(profilePerformance([], [row]).stride,target/steps);
   assert.equal(profilePerformance([{step_length_m_avg:target/steps}], []).stride,target/steps);
  }
- for (const row of [{...ghost,target_distance_m:undefined},{...ghost,target_distance_m:60},{...ghost,observed_distance_m:49},{...ghost,observed_distance_m:NaN}])
+ for (const row of [{...ghost,target_distance_m:undefined},{...ghost,target_distance_m:65},{...ghost,observed_distance_m:49},{...ghost,observed_distance_m:NaN}])
   assert.equal(profilePerformance([], [row]).stride,null);
  assert.equal(profilePerformance([], [{...ghost,steps_count:37.5}]).stride,null);
  // Correcting stride does not change cadence or GPS speed.
@@ -79,7 +79,7 @@ test('explicitly incomplete duel motion cannot inflate profile stride or cadence
 });
 
 test('explicitly empty duel motion cannot contribute profile stride or cadence, even in legacy inconsistent rows', () => {
- for (const target of [50,75,100]) {
+ for (const target of [50,60,100]) {
   const count=target/2, duration=target*200;
   const row={max_speed_mps:8,max_accel_mps2:4,steps_count:Math.ceil(count),time_ms:duration,step_length_m_avg:target/Math.ceil(count)};
   for(const evidence of [undefined,'consistent','uncertain','incomplete']){
@@ -121,4 +121,10 @@ test('legacy contradictory duel aggregates cannot inflate profile stride or cade
   assert.equal(combined.cadence,60*60000/30230);
  }
  assert.deepEqual(profilePerformance([{...row,metrics_json:{motionSamples:10,motionCoverage:.7,motionGapCount:0}}],[]),{speed:8,acceleration:4,stride:2.5,cadence:180});
+});
+
+test('retired targets cannot set any profile maximum in either mode',()=>{
+ const retired={...ghost,target_distance_m:75,observed_distance_m:77,steps_count:30,
+   step_length_m_avg:2.5,elapsed_ms:9000,time_ms:9000,max_speed_mps:11,max_accel_mps2:8};
+ assert.deepEqual(profilePerformance([retired],[ghost,retired]),profilePerformance([],[ghost]));
 });

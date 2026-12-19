@@ -23,8 +23,9 @@ test('measurement continuation is retired on account change even before unmount'
 });
 test('private dashboard, stats and ghost measurement remount by account identity',()=>{
  const app=read('src/App.tsx');
- for(const screen of ['DashboardScreen','StatsScreen','GhostRunScreen']){
-  assert.ok(app.includes("<"+screen+" key={auth.user?.id ?? 'guest'}"));
+ assert.ok(app.includes('<GhostRunScreen key={raceSessionKey(auth.user)}'));
+ for(const screen of ['DashboardScreen','StatsScreen']){
+  assert.ok(app.includes("<"+screen+" key={raceSessionKey(auth.user)}"));
  }
  const ghost=read('src/screens/GhostRunScreen.tsx');
  assert.match(ghost,/const \{ user, loading, beginAccountMutation \} = auth;/);
@@ -41,7 +42,7 @@ test('ghost preparation checks both asynchronous boundaries before starting GPS'
 test('ghost retirement stops sensors and drops in-memory measurements, not saved account rows',()=>{
  const ghost=read('src/screens/GhostRunScreen.tsx');
  const start=ghost.indexOf('useLayoutEffect(() => {\n    lifetime.current.open();');
- const end=ghost.indexOf('}, [stopGps]);',start);
+ const end=ghost.indexOf('}, [stopGps, user?.sessionSignal]);',start);
  assert.ok(start>=0 && end>start,'measurement lifetime effect must exist');
  const block=ghost.slice(start,end);
  assert.match(block,/lifetime.current.close\(\);\s*unmountedRef.current = true;\s*phaseRef.current = 'idle';\s*stopGps\(\)/);

@@ -7,10 +7,10 @@ test('Profile has its own compact, image-backed Y2K screen and keeps the shared 
   const screen = read('src/screens/ProfileScreen.tsx');
   const css = read('src/styles/profileY2k.css');
   assert.match(screen, /className="rp-screen rp-hub"/);
-  assert.match(screen, /<BottomNav/);
-  assert.match(screen, /runnit-metal-logo.svg/);
+  assert.doesNotMatch(screen, /BottomNav|runnit-metal-logo/);
+  assert.ok(screen.includes('/street/wordmark.svg'));
   assert.match(screen, /runnit-profile-avatar.avif/);
-  assert.match(screen, /rp-runner-reference-art-static/);
+  assert.ok(screen.includes('<Runner userId={user?.id} portrait className="rp-hub-avatar" />'));
   assert.match(css, /runnit-profile-race-scene.avif/);
   assert.match(css, /height:100dvh/);
   assert.match(css, /overflow:hidden/);
@@ -26,7 +26,7 @@ test('User information is private, optional and free of invented athlete achieve
   assert.match(s, /supabase.auth.updateUser/);
   assert.match(s, /RANGLISTEN-DATENSCHUTZ/);
   assert.match(s, /leaderboard_opt_in/);
-  assert.match(s, /select\('id,leaderboard_opt_in'\)\.single\(\)/);
+  assert.match(s, /select\('id,leaderboard_opt_in'\)\.abortSignal\(signal\)\.single\(\)/);
 });
 test('Profile retains editable account, privacy, calibration, diagnostics and guest links', () => {
   const s = read('src/screens/ProfileScreen.tsx');
@@ -68,8 +68,10 @@ test('Profile uses no-scroll body with accessible, internally scrollable dialogs
   assert.match(css, /env\(safe-area-inset-bottom/);
 });
 
-test('Legacy 3D geometry remains available separately, but profile uses only original 2D artwork', () => {
+test('Account and guest share the active Runner while legacy 3D code stays unmounted', () => {
   const scene = read('src/screens/ProfileScreen.tsx');
+  assert.ok(scene.includes('<Runner userId={user?.id} className="rp-account-runner" />'));
+  assert.ok(scene.includes('<Nav userId={user?.id} account />'));
   const source = read('src/components/profile/RunnerHologram3D.tsx');
   const model = read('src/components/profile/RunnerHologramModel.tsx');
   assert.doesNotMatch(scene, /RunnerHologramModel/);
@@ -154,20 +156,20 @@ test('Full-body scan framing leaves clear head and foot room at iPhone aspect ra
 });
 
 
-test('Profile reference artwork is a real imported image; data and controls stay live', () => {
+test('The classic profile uses the shared runner for signed in and guest identities', () => {
   const source = read('src/screens/ProfileScreen.tsx');
   const styles = read('src/styles/profileY2k.css');
   const model = read('src/components/profile/RunnerHologramModel.tsx');
-  const image = readFileSync(new URL('../public/assets/runnit-reference-runner.webp', import.meta.url));
-  assert.equal(image.subarray(0,4).toString('ascii'),'RIFF');
-  assert.equal(image.subarray(8,12).toString('ascii'),'WEBP');
-  assert.match(source, /rp-runner-reference-art/);
-  assert.match(source, /runnit-reference-runner\.webp/);
+  const hero = source.slice(source.indexOf('className="rp-holo-center rp-holo-center-static"'), source.indexOf('className="rp-scan-line"'));
+  assert.match(hero, /<Runner userId=\{user\?\.id\}/);
+  assert.doesNotMatch(hero, /<img|RunnerHologram|user \? <Runner/);
+  assert.doesNotMatch(source, /rp-runner-reference-art|src=\{avatar\}/);
+  assert.doesNotMatch(source, /runnit-reference-runner\.webp/);
   assert.doesNotMatch(source, /runnerView/);
   assert.match(source, /rp-hub-runner-static/);
   assert.doesNotMatch(source, /<RunnerHologramModel/);
   assert.match(source, /supabase\.auth\.updateUser/);
-  assert.match(source, /<BottomNav/);
+  assert.doesNotMatch(source, /<BottomNav/);
   assert.match(styles,/\.rp-runner-reference-art/);
   assert.match(styles,/height:100dvh/);
   assert.match(styles,/\.rp-hologram-wrap\.is-paused \.rp-scan-line/);
@@ -191,10 +193,10 @@ test('Profile hub keeps the real runner centered and all five accessible section
   assert.match(screen, /rp-hub-callouts-right/);
   assert.match(css, /\.rp-hub-callout:after/);
   assert.match(css, /\.rp-hub .rp-hub-layout/);
-  assert.match(screen, /<BottomNav \/>/);
+  assert.equal((screen.match(/<Nav /g) || []).length, 1);
 });
 
-test('Profile hub reads real results and does not invent badges, XP or editable 3D wardrobe', () => {
+test('Profile hub reads real results and keeps the local wardrobe separate from account metadata', () => {
   const screen = read('src/screens/ProfileScreen.tsx');
   assert.match(screen, /useRunnerHistory\(user\?\.id, completeMode, user\?\.sessionSignal\)/);
   assert.match(screen, /historyAvailable \? String\(history\.totals\.completedDuels\) : '—'/);
@@ -207,7 +209,8 @@ test('Profile hub reads real results and does not invent badges, XP or editable 
   assert.match(screen, /formatMetric\(displayedPerformance\.stride/);
   assert.match(screen, /formatMetric\(displayedPerformance\.cadence/);
   assert.match(screen, /Noch keine vergebenen Badges/);
-  assert.match(screen, /Das Original-Outfit ist aktuell fest/);
+  assert.doesNotMatch(screen, /Original-Outfit|RUNNIT ORIGINAL/);
+  assert.ok(screen.includes('Dein Gast-Look bleibt auf diesem Gerät'));
   assert.doesNotMatch(screen, /LVL 14|3\.420 \/ 5\.000|128 spm|1,24 m\/s²/);
 });
 
@@ -260,14 +263,14 @@ test('Fidelity tabs have real-content actions, avatar images, keyboard navigatio
   assert.match(screen, /onClick=\{\(\) => open\('training'\)\}/);
   assert.match(screen, /onClick=\{\(\) => open\('privacy'\)\}/);
   assert.match(screen, /Noch keine vergebenen Badges/);
-  assert.match(screen, /<BottomNav \/>/);
+  assert.ok(screen.includes('aria-label="Runner im Creator bearbeiten"'));
 });
 
-test('Static original 2D runner is centered full-height at normal and small iPhone sizes', () => {
+test('Profile runner keeps both body frames centered on normal and small iPhone sizes', () => {
   const source = read('src/screens/ProfileScreen.tsx');
   const css = read('src/styles/profileHub.css');
-  assert.match(source, /src="\/assets\/runnit-reference-runner\.webp"/);
-  assert.match(source, /rp-runner-reference-art-static/);
+  assert.ok(source.includes('data-account={user ? "runner" : "guest"}'));
+  assert.match(source, /className="rp-account-runner"/);
   assert.match(source, /rp-holo-stage-static/);
   assert.match(source, /rp-holo-center-static/);
   assert.match(css, /\.rp-hub \.rp-hub-runner-static/);
@@ -298,8 +301,9 @@ test('Guest identity panel is usable and never shows a fake runner ID', () => {
  assert.ok(s.includes('else { setProfileReadError(true); }'));
  assert.ok(s.includes('if (saving || profileLoading || profileReadError) return false;'));
  assert.ok(s.includes('disabled={saving || profileLoading || profileReadError}'));
- assert.ok(s.includes("open('editor', { ...profile, avatar: item })"));
- assert.match(s,/const open = \(next: Exclude<Pane, null>, initialDraft = profile\) => \{\s*if \(!changePane\(next\)\) return;\s*setDraft\(\{ \.\.\.initialDraft \}\);/);
+ assert.ok(s.includes("editDraft({ ...draft, avatar: item })"));
+ assert.doesNotMatch(s.slice(0,s.indexOf('<dialog ref={dialogRef}')), /src=\{avatarImages/);
+ assert.match(s,/const open = \(next: Exclude<Pane, null>\) => \{\s*if \(!changePane\(next\)\) return;\s*setDraft\(\{ \.\.\.profile \}\);/);
  });
 
 test('official Zak and Zoe portraits are selectable and survive metadata decoding',()=>{
@@ -307,11 +311,12 @@ test('official Zak and Zoe portraits are selectable and survive metadata decodin
  assert.ok(s.includes("zak: '/runnit-legends-zak-photo.webp'"));
  assert.ok(s.includes("zoe: '/runnit-legends-zoe-photo.webp'"));
  assert.ok(s.includes("avatar === 'zak' || avatar === 'zoe'"));
- assert.equal((s.match(/AVATARS\.map/g)||[]).length,2);
+ assert.equal((s.match(/AVATARS\.map/g)||[]).length,1);
+ assert.match(s,/pane === 'editor' && <>[^]*?<div className="rp-avatar-grid">\s*\{AVATARS\.map/);
  for(const name of ['zak','zoe']){
   const art=readFileSync(new URL('../public/runnit-legends-'+name+'-photo.webp',import.meta.url));
   assert.equal(art.toString('ascii',0,4),'RIFF');
   assert.equal(art.toString('ascii',8,12),'WEBP');
  }
- assert.match(s,/src="\/assets\/runnit-reference-runner\.webp"/);
+ assert.match(s, /<Runner userId=\{user\?\.id\}/);
 });

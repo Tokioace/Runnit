@@ -16,7 +16,11 @@ test('dismissal accepts equivalent mixed-case UUIDs but preserves a newer duel',
   } };
   try {
     rememberActiveDuelId(USER, DUEL.toUpperCase());
-    assert.equal(readActiveDuelId(USER), DUEL.toUpperCase());
+    assert.equal(readActiveDuelId(USER), DUEL);
+    assert.equal(readActiveDuelId(USER.toUpperCase()), null);
+    assert.equal(readActiveDuelId([USER]), null);
+    forgetActiveDuelId(USER, [DUEL]);
+    assert.deepEqual([...entries], [['runnit:active-duel:v1:'+USER, DUEL.toUpperCase()]]);
     forgetActiveDuelId(USER, DUEL);
     assert.equal(readActiveDuelId(USER), null);
 

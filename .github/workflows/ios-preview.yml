@@ -11,6 +11,11 @@ on:
       - 'scripts/synthetic-test-target.mjs'
       - 'scripts/verify-ios-project.py'
       - 'scripts/smoke-ios-preview.sh'
+      - 'scripts/prepare-ios-951-simulator.sh'
+      - 'scripts/instrument-ios-951.py'
+      - 'scripts/build-ios-account-simulator.mjs'
+      - 'scripts/ios-offline-account.ts'
+      - 'scripts/ios-account-run.ts'
       - 'scripts/install-ios-vault.py'
       - 'src/**'
       - 'public/**'
@@ -32,6 +37,11 @@ on:
       - 'scripts/synthetic-test-target.mjs'
       - 'scripts/verify-ios-project.py'
       - 'scripts/smoke-ios-preview.sh'
+      - 'scripts/prepare-ios-951-simulator.sh'
+      - 'scripts/instrument-ios-951.py'
+      - 'scripts/build-ios-account-simulator.mjs'
+      - 'scripts/ios-offline-account.ts'
+      - 'scripts/ios-account-run.ts'
       - 'scripts/install-ios-vault.py'
       - 'src/**'
       - 'public/**'
@@ -55,7 +65,7 @@ on:
         type: boolean
         default: false
       upload_testflight:
-        description: 'Explicitly upload verified IPA to App Store Connect (no App Store submission)'
+        description: 'Upload verified RUNNIT-BETA IPA only with internal_beta enabled (no App Store submission)'
         required: true
         type: boolean
         default: false
@@ -65,7 +75,17 @@ on:
         type: boolean
         default: false
       test_backend:
-        description: 'Use explicitly configured synthetic-only Supabase test project (manual develop only)'
+        description: 'Use synthetic Supabase project on develop for simulator or export rehearsal only (no upload)'
+        required: true
+        type: boolean
+        default: false
+      reviewed_account:
+        description: 'Include approved account requests and legal pages in a signed internal RUNNIT-BETA build'
+        required: true
+        type: boolean
+        default: false
+      reviewed_replay:
+        description: 'Include separately reviewed shared replays on RUNNIT-BETA with reviewed_account'
         required: true
         type: boolean
         default: false
@@ -83,6 +103,9 @@ jobs:
     name: Generate and validate actual native iOS project
     runs-on: ubuntu-latest
     timeout-minutes: 12
+    outputs:
+      project_artifact_id: ${{ steps.project_upload.outputs.artifact-id }}
+      project_sha256: ${{ steps.project_bundle.outputs.sha256 }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
@@ -98,19 +121,43 @@ jobs:
           RUNNIT_BUILD_SIMULATOR: ${{ inputs.build_simulator }}
           RUNNIT_TEST_BACKEND: ${{ inputs.test_backend }}
           RUNNIT_NATIVE_INTERNAL_BETA: ${{ inputs.internal_beta }}
+          RUNNIT_NATIVE_REVIEWED_ACCOUNT: ${{ inputs.reviewed_account }}
+          RUNNIT_NATIVE_REVIEWED_REPLAY: ${{ inputs.reviewed_replay }}
         run: node scripts/build-native-preview-web.mjs --validate-dispatch
+      - name: Require the confirmed 951 application identifier before an upload
+        if: github.event_name == 'workflow_dispatch' && inputs.upload_testflight
+        env:
+          PREVIOUS_APP_ID: ${{ secrets.RUNNIT_SIGNED_IDENTIFIER_951 }}
+        run: |
+          [[ "$PREVIOUS_APP_ID" =~ ^[A-Z0-9]{10}\.app\.runnit\.ios$ ]] || {
+            echo "::error::Missing or invalid confirmed 951 application identifier"
+            exit 1
+          }
       - run: npm ci
       - name: Test native web asset integrity checks
         run: python3 native/ios-preview/tests/test_verify_ios_assets.py
       - name: Build non-production preview assets
-        if: github.event_name != 'workflow_dispatch' || (!inputs.test_backend && !inputs.internal_beta)
+        if: github.event_name != 'workflow_dispatch' || (!inputs.test_backend && !inputs.internal_beta && !inputs.build_simulator)
         env:
           RUNNIT_NATIVE_BACKEND_MODE: offline
         run: node scripts/build-native-preview-web.mjs
+      - name: Build offline simulator with local account responses
+        if: github.event_name == 'workflow_dispatch' && inputs.build_simulator && !inputs.test_backend && !inputs.internal_beta && !inputs.build_testflight && !inputs.upload_testflight
+        env:
+          RUNNIT_NATIVE_BACKEND_MODE: offline
+          RUNNIT_EXPECTED_COMMIT: ${{ inputs.expected_commit }}
+          RUNNIT_BUILD_TESTFLIGHT: ${{ inputs.build_testflight }}
+          RUNNIT_UPLOAD_TESTFLIGHT: ${{ inputs.upload_testflight }}
+          RUNNIT_BUILD_SIMULATOR: ${{ inputs.build_simulator }}
+          RUNNIT_TEST_BACKEND: ${{ inputs.test_backend }}
+          RUNNIT_NATIVE_INTERNAL_BETA: ${{ inputs.internal_beta }}
+        run: node scripts/build-ios-account-simulator.mjs
       - name: Build connected synthetic-only test preview
-        if: github.event_name == 'workflow_dispatch' && inputs.test_backend
+        if: github.event_name == 'workflow_dispatch' && inputs.test_backend && !inputs.internal_beta && !inputs.upload_testflight
         env:
           RUNNIT_NATIVE_BACKEND_MODE: test
+          RUNNIT_BUILD_SIMULATOR: ${{ inputs.build_simulator }}
+          RUNNIT_BUILD_TESTFLIGHT: ${{ inputs.build_testflight }}
           RUNNIT_NATIVE_TEST_REF: ${{ vars.RUNNIT_NATIVE_TEST_REF }}
           RUNNIT_NATIVE_TEST_DATA_CONFIRMED: ${{ vars.RUNNIT_NATIVE_TEST_DATA_CONFIRMED }}
           RUNNIT_NATIVE_TEST_PUBLISHABLE_KEY: ${{ secrets.RUNNIT_NATIVE_TEST_PUBLISHABLE_KEY }}
@@ -120,6 +167,11 @@ jobs:
         env:
           RUNNIT_NATIVE_BACKEND_MODE: internal-beta
           RUNNIT_NATIVE_INTERNAL_BETA: ${{ inputs.internal_beta }}
+          RUNNIT_NATIVE_REVIEWED_ACCOUNT: ${{ inputs.reviewed_account }}
+          RUNNIT_NATIVE_REVIEWED_REPLAY: ${{ inputs.reviewed_replay }}
+          RUNNIT_NATIVE_REPLAY_REVIEW: ${{ inputs.reviewed_replay && secrets.RUNNIT_NATIVE_REPLAY_REVIEW || '' }}
+          RUNNIT_NATIVE_ACCOUNT_REVIEW: ${{ inputs.reviewed_account && secrets.RUNNIT_NATIVE_ACCOUNT_REVIEW || '' }}
+          RUNNIT_NATIVE_LEGAL_PAGES_JSON: ${{ inputs.reviewed_account && secrets.RUNNIT_NATIVE_LEGAL_PAGES_JSON || '' }}
           RUNNIT_BUILD_TESTFLIGHT: ${{ inputs.build_testflight }}
           RUNNIT_EXPECTED_COMMIT: ${{ inputs.expected_commit }}
           RUNNIT_UPLOAD_TESTFLIGHT: ${{ inputs.upload_testflight }}
@@ -129,10 +181,15 @@ jobs:
           RUNNIT_NATIVE_TEST_PUBLISHABLE_KEY: ${{ secrets.RUNNIT_NATIVE_TEST_PUBLISHABLE_KEY }}
         run: node scripts/build-native-preview-web.mjs
       - name: Prepare clean native shell without modifying root dependencies
+        id: project_bundle
         run: |
           mkdir -p "$RUNNER_TEMP/runnit-ios-preview/www"
           cp native/ios-preview/package.json native/ios-preview/package-lock.json native/ios-preview/capacitor.config.json native/ios-preview/PrivacyInfo.xcprivacy native/ios-preview/Runnit-AppIcon.png "$RUNNER_TEMP/runnit-ios-preview/"
-          cp -R dist/. "$RUNNER_TEMP/runnit-ios-preview/www/"
+          web=dist
+          if [[ "${{ github.event_name == 'workflow_dispatch' && inputs.build_simulator && !inputs.test_backend }}" == true ]]; then
+            web="$RUNNER_TEMP/runnit-ios-account/dist"
+          fi
+          cp -R "$web/." "$RUNNER_TEMP/runnit-ios-preview/www/"
           cp scripts/build-ios-preview.sh scripts/smoke-ios-preview.sh scripts/verify-ios-project.py scripts/install-ios-vault.py native/ios-preview/RunnitSessionVault.swift native/ios-preview/RunnitSensorProbe.swift native/ios-preview/RunnitSprintEstimator.swift "$RUNNER_TEMP/runnit-ios-preview/"
           cd "$RUNNER_TEMP/runnit-ios-preview"
           test -f www/index.html
@@ -145,11 +202,15 @@ jobs:
           python3 verify-ios-project.py --verify
           rm -rf node_modules
           tar -czf "$RUNNER_TEMP/runnit-ios-project.tar.gz" -C "$RUNNER_TEMP/runnit-ios-preview" .
+          # Bind the inner tarball itself, independently of the Actions ZIP.
+          digest="$(shasum -a 256 < "$RUNNER_TEMP/runnit-ios-project.tar.gz")"
+          printf 'sha256=%s\n' "${digest%% *}" >> "$GITHUB_OUTPUT"
       - name: Run pure Swift sprint estimator tests on Linux
         run: |
           swiftc native/ios-preview/RunnitSprintEstimator.swift native/ios-preview/tests/main.swift -o "$RUNNER_TEMP/runnit-sprint-tests"
           "$RUNNER_TEMP/runnit-sprint-tests"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        id: project_upload
         with:
           name: runnit-ios-preview-input
           path: ${{ runner.temp }}/runnit-ios-project.tar.gz
@@ -167,19 +228,65 @@ jobs:
         with:
           node-version: '22'
           package-manager-cache: false
+      - name: Require a single prepared artifact ID
+        env:
+          PROJECT_ARTIFACT_ID: ${{ needs.prepare.outputs.project_artifact_id }}
+        run: |
+          [[ "$PROJECT_ARTIFACT_ID" =~ ^[1-9][0-9]*$ ]]
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
-          name: runnit-ios-preview-input
-          path: ${{ runner.temp }}/runnit-ios-preview
-      - name: Extract checked native project
-        working-directory: ${{ runner.temp }}/runnit-ios-preview
-        run: tar -xzf runnit-ios-project.tar.gz && rm runnit-ios-project.tar.gz
+          artifact-ids: ${{ needs.prepare.outputs.project_artifact_id }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/runnit-ios-input
+      - name: Verify and extract the prepared project
+        working-directory: ${{ runner.temp }}/runnit-ios-input
+        env:
+          PROJECT_SHA256: ${{ needs.prepare.outputs.project_sha256 }}
+        run: |
+          set -euo pipefail
+          archive=runnit-ios-project.tar.gz
+          [[ "$PROJECT_SHA256" =~ ^[a-f0-9]{64}$ && -f "$archive" && ! -L "$archive" ]]
+          printf '%s  %s\n' "$PROJECT_SHA256" "$archive" | shasum -a 256 -c
+          mkdir "$RUNNER_TEMP/runnit-ios-preview"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/runnit-ios-preview"
+          rm "$archive"
       - name: Compile the checked native shell
         working-directory: ${{ runner.temp }}/runnit-ios-preview
         run: bash build-ios-preview.sh --compile-only
+      - name: Check out pinned 951 sources without old build products
+        if: ${{ !inputs.test_backend }}
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: 42b5e79ab4439a0a3bd2f7c7eb74814665fe76c5
+          path: source-951
+          persist-credentials: false
+          sparse-checkout: |
+            public
+            src
+            native/ios-preview
+            scripts
+      - name: Check out upgrade instrumentation at the selected candidate
+        if: ${{ !inputs.test_backend }}
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.sha }}
+          path: upgrade-tools
+          persist-credentials: false
+          sparse-checkout: scripts
+      - name: Compile original 951 native sources with offline web instrumentation
+        if: ${{ !inputs.test_backend }}
+        run: bash upgrade-tools/scripts/prepare-ios-951-simulator.sh "$GITHUB_WORKSPACE/source-951" "$RUNNER_TEMP/upgrade-951"
       - name: Boot fresh simulator and test React/native bridges
         working-directory: ${{ runner.temp }}/runnit-ios-preview
-        run: bash smoke-ios-preview.sh
+        env:
+          RUNNIT_SMOKE_MODE: ${{ inputs.test_backend && 'synthetic' || 'offline' }}
+        run: |
+          if [[ "$RUNNIT_SMOKE_MODE" == offline ]]; then
+            export RUNNIT_951_APP="$RUNNER_TEMP/upgrade-951/derived/Build/Products/Debug-iphonesimulator/App.app"
+            test -d "$RUNNIT_951_APP"
+            export RUNNIT_SMOKE_ACCOUNT=1
+          fi
+          bash smoke-ios-preview.sh
       - name: Package simulator app with executable permissions
         working-directory: ${{ runner.temp }}/runnit-ios-preview
         run: tar -czf runnit-ios-simulator-app.tar.gz -C derived/Build/Products/Debug-iphonesimulator App.app
@@ -193,13 +300,25 @@ jobs:
         if: always()
         with:
           name: runnit-ios-smoke-diagnostics
-          path: ${{ runner.temp }}/runnit-ios-preview/smoke/
+          # Keep original PNGs and SHA-256 receipts. Nine uncompressed
+          # simulator captures together exceed the 32 MiB review limit.
+          path: |
+            ${{ runner.temp }}/runnit-ios-preview/smoke/
+            !${{ runner.temp }}/runnit-ios-preview/smoke/account-*.png
           retention-days: 7
-          if-no-files-found: ignore
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: always() && !inputs.test_backend
+        with:
+          name: runnit-ios-account-screens
+          path: ${{ runner.temp }}/runnit-ios-preview/smoke/account-*.png
+          retention-days: 7
+          if-no-files-found: warn
 
   testflight_archive:
     name: Signed TestFlight archive and optional upload
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/develop' && inputs.build_testflight && (inputs.test_backend || inputs.internal_beta) && !inputs.build_simulator
+    # Synthetic exports never upload. A rerun reuses the original build number.
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/develop' && inputs.build_testflight && !inputs.build_simulator && ((inputs.test_backend && !inputs.internal_beta && !inputs.upload_testflight) || (inputs.internal_beta && !inputs.test_backend && (!inputs.upload_testflight || github.run_attempt == '1')))
     needs: prepare
     runs-on: macos-26
     timeout-minutes: 35
@@ -208,13 +327,28 @@ jobs:
         with:
           node-version: '22'
           package-manager-cache: false
+      - name: Require a single prepared artifact ID
+        env:
+          PROJECT_ARTIFACT_ID: ${{ needs.prepare.outputs.project_artifact_id }}
+        run: |
+          [[ "$PROJECT_ARTIFACT_ID" =~ ^[1-9][0-9]*$ ]]
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
-          name: runnit-ios-preview-input
-          path: ${{ runner.temp }}/runnit-ios-preview
-      - name: Extract checked project
-        working-directory: ${{ runner.temp }}/runnit-ios-preview
-        run: tar -xzf runnit-ios-project.tar.gz && rm runnit-ios-project.tar.gz
+          artifact-ids: ${{ needs.prepare.outputs.project_artifact_id }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/runnit-ios-input
+      - name: Verify and extract the prepared project
+        working-directory: ${{ runner.temp }}/runnit-ios-input
+        env:
+          PROJECT_SHA256: ${{ needs.prepare.outputs.project_sha256 }}
+        run: |
+          set -euo pipefail
+          archive=runnit-ios-project.tar.gz
+          [[ "$PROJECT_SHA256" =~ ^[a-f0-9]{64}$ && -f "$archive" && ! -L "$archive" ]]
+          printf '%s  %s\n' "$PROJECT_SHA256" "$archive" | shasum -a 256 -c
+          mkdir "$RUNNER_TEMP/runnit-ios-preview"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/runnit-ios-preview"
+          rm "$archive"
       - name: Install pinned native dependencies and verify inputs
         working-directory: ${{ runner.temp }}/runnit-ios-preview
         run: |
@@ -227,6 +361,7 @@ jobs:
           ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           ASC_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
           APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+          PREVIOUS_APP_ID: ${{ secrets.RUNNIT_SIGNED_IDENTIFIER_951 }}
           UPLOAD_TESTFLIGHT: ${{ inputs.upload_testflight }}
         run: |
           set -euo pipefail
@@ -263,31 +398,8 @@ jobs:
           apps=("$checked/Payload/"*.app)
           [[ ${#apps[@]} -eq 1 && -d "${apps[0]}" ]]
           app="${apps[0]}"
-          codesign --verify --deep --strict "$app"
-          codesign -d --entitlements :- "$app" > "$checked/entitlements.plist"
-          security cms -D -i "$app/embedded.mobileprovision" > "$checked/profile.plist"
-          python3 - "$app" "$checked" <<'PY'
-          import os, plistlib, sys
-          from pathlib import Path
-          app, checked = map(Path, sys.argv[1:])
-          team = os.environ["APPLE_TEAM_ID"]
-          def load(path):
-              return plistlib.loads(path.read_bytes())
-          info = load(app / "Info.plist")
-          ent = load(checked / "entitlements.plist")
-          profile = load(checked / "profile.plist")
-          pe = profile["Entitlements"]
-          assert info["CFBundleIdentifier"] == "app.runnit.ios"
-          assert ent["com.apple.developer.team-identifier"] == team
-          assert team in profile["TeamIdentifier"]
-          assert ent["application-identifier"] == pe["application-identifier"]
-          assert ent["application-identifier"].endswith(".app.runnit.ios")
-          assert ent.get("get-task-allow", False) is False
-          assert pe.get("get-task-allow", False) is False
-          assert not profile.get("ProvisionedDevices") and not profile.get("ProvisionsAllDevices")
-          PY
-          # Apply the same asset/config/privacy integrity checks as the simulator
-          # to the actual signed export, not just its prepared input or archive.
+          # Verify the IPA's main signer against its distribution profile, the
+          # independent 951 Keychain identity, the build receipt and all assets.
           python3 verify-ios-project.py --verify-signed-app "$app" "$GITHUB_RUN_NUMBER"
           printf 'Signed candidate source: %s run=%s attempt=%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT"
           echo "Internal mixed-data beta: ${{ inputs.internal_beta }}"

@@ -77,7 +77,8 @@ test('personal history rejects duplicate, foreign and invalid row identities',()
   }
  }
  const s=readFileSync(new URL('../src/hooks/useRunnerHistory.ts',import.meta.url),'utf8');
- assert.match(s,/\.select\('id,user_id,created_at,target_distance_m,run_state,elapsed_ms,observed_distance_m,steps_count,motion_permission,motion_samples,max_speed_mps'\)/);
+ const columns='id,user_id,created_at,target_distance_m,run_state,elapsed_ms,observed_distance_m,steps_count,motion_permission,motion_samples,max_speed_mps,motion_gaps,interrupted';
+ for(const suffix of [',max_accel_mps2',''])assert.ok(s.includes(".select('"+columns+suffix+"')"));
  assert.match(s,/if \(!hasUniqueOwnedHistoryRows\(ownResultResponse.data, 'duel_id', userId!\) \|\|\s*!hasUniqueOwnedHistoryRows\(ghostResponse.data, 'id', userId!\)\) \{\s*throw new Error\('Contradictory personal history response'\);/);
  assert.ok(s.indexOf('if (!hasUniqueOwnedHistoryRows')<s.indexOf('const ids ='));
 });
@@ -127,7 +128,7 @@ test('history uses one queue per account and retires its public refresh callback
  const s=readFileSync(new URL('../src/hooks/useRunnerHistory.ts',import.meta.url),'utf8');
  assert.match(s,/const requestRefresh = useRef<\(\(\) => void\) \| null>\(null\);/);
  assert.match(s,/const refresh = useCallback\(\(\) => requestRefresh.current\?\.\(\), \[\]\);/);
- assert.match(s,/async function read\(\) \{\s*if \(!active\) return;\s*setState\(prev => \(\{ \.\.\.\(prev.ownerId === userId && !completeMode && !prev.completeMode \? prev : EMPTY\), ownerId: userId!, completeMode, sessionScope, loading: true, error: null \}\)\);/);
+ assert.match(s,/async function read\(\) \{\s*if \(!active\) return;\s*setState\(prev => \(\{ \.\.\.\(prev.ownerId === userId && prev.sessionScope === sessionScope && !completeMode && !prev.completeMode \? prev : EMPTY\), ownerId: userId!, completeMode, sessionScope, loading: true, error: null \}\)\);/);
  assert.match(s,/const queue = createFinishRefresh\(read, \(\) => \{\}\);\s*const request = \(\) => \{ void queue.refresh\(true\); \};\s*requestRefresh.current = request;[\s\S]*?sessionScope\?\.addEventListener\('abort', retireSession, \{ once: true \}\);\s*void queue.refresh\(\);/);
  assert.match(s,/active = false;\s*queue.close\(\);\s*controller.abort\(\);\s*if \(requestRefresh.current === request\) requestRefresh.current = null;/);
  assert.match(s,/\}, \[userId, refresh, completeMode, sessionScope\]\);/);
@@ -181,6 +182,14 @@ test('account switches hide old personal history before effects or requests sett
  assert.deepEqual(start(complete,'a',EMPTY,true).races,[]);
  assert.equal(start(complete,'a',EMPTY,true).completeStatistics,undefined);
  const oldSession=new AbortController(), newSession=new AbortController();
+ const bounded={...a,completeMode:false,sessionScope:oldSession.signal};
+ assert.strictEqual(select(bounded,'a',EMPTY,LOADING,false,newSession.signal),LOADING);
+ const loading=start(bounded,'a',EMPTY,false,newSession.signal);
+ assert.deepEqual(loading.races,[]);
+ assert.deepEqual(loading.ghostSessions,[]);
+ assert.equal(loading.loading,true);
+ assert.strictEqual(loading.sessionScope,newSession.signal);
+ assert.strictEqual(start(bounded,'a',EMPTY,false,oldSession.signal).races,a.races);
  const old={...complete,sessionScope:oldSession.signal};
  assert.strictEqual(select(old,'a',EMPTY,LOADING,true,oldSession.signal),old);
  assert.strictEqual(select(old,'a',EMPTY,LOADING,true,newSession.signal),LOADING);

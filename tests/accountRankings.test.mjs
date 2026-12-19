@@ -1,0 +1,142 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { registerHooks } from 'node:module'
+import { createElement as h } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { StaticRouter } from 'react-router-dom'
+import ts from 'typescript'
+
+// Render the production UI without browser portrait storage or live network.
+const root=new URL('../src/',import.meta.url)
+const hooks=registerHooks({
+  resolve(specifier,context,next){
+    if(context.parentURL?.startsWith(root.href)&&specifier.startsWith('.')&&!/\.(css|tsx?)$/.test(specifier))
+      specifier+=/\/(RankingUI|Runner|RaceCrest)$/.test(specifier)?'.tsx':'.ts'
+    return next(specifier,context)
+  },
+  load(url,context,next){
+    if(!url.startsWith(root.href))return next(url,context)
+    const module=source=>({format:'module',source,shortCircuit:true})
+    if(url.endsWith('lib/supabaseClient.ts'))return module('export const supabase={}')
+    if(url.endsWith('street/motion/Runner.tsx'))return module('export default function Runner(){return null}')
+    if(/\/street\/(api|localClient)\.ts$/.test(url))throw Error('Isolated client imported into account ranking')
+    if(url.endsWith('.css'))return module('')
+    if(url.endsWith('.tsx'))return module(ts.transpileModule(readFileSync(new URL(url),'utf8'),{
+      compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext,jsx:ts.JsxEmit.ReactJSX},
+    }).outputText)
+    return next(url,context)
+  },
+})
+const {default:Screen,RankedResults}=await import('../src/screens/AccountRankings.tsx')
+hooks.deregister()
+
+const scores=[
+  {id:'private-first',name:'First',ms:8101,rank:1},
+  {id:'private-second',name:'Second',ms:8102,rank:2},
+  {id:'private-third',name:'Third',ms:8102,rank:3},
+]
+const render=(child,search='')=>renderToStaticMarkup(h(StaticRouter,{location:'/leaderboard'+search},child))
+const results=(mine,chosen)=>render(h(RankedResults,{board:{scores,mine},chosen,distance:60,compare:()=>{}}))
+
+test('ranking shell preserves active distances, extended records and guest controls on session retirement',()=>{
+  const shell=render(h(Screen,{userId:'private-second'}),'?distance=100')
+  for(const label of ['Street Rankings','Alle Zeiten','/leaderboard?view=records&amp;distance=100','Rekorde','/profile?classic=1&amp;privacy=ranking&amp;distance=100','/map?distance=100','Rangliste wird geladen'])
+    assert.ok(shell.includes(label),label)
+  assert.doesNotMatch(shell,/75 m|Klassisch|leaderboard\?classic|Testkonto|private-second|Dein Rang|Gleichstand|Hol dir Platz/)
+  for(const props of [{},{userId:'private-second',sessionSignal:AbortSignal.abort()}]){
+    const guest=render(h(Screen,props))
+    assert.match(guest,/href="\/login\?next=%2Fleaderboard%3Fdistance%3D60"[^>]*>Ranglisten-Login<\/a>/)
+    assert.match(guest,/href="\/login\?next=%2Fmap%3Fdistance%3D60"/)
+    assert.doesNotMatch(guest,/href="\/map\?/)
+    assert.doesNotMatch(guest,/Freigaben|private-second/)
+  }
+})
+
+test('verified places survive ties, comparisons preserve milliseconds and reveal no private identifiers',()=>{
+  const html=results(scores[1],'private-first')
+  for(const label of ['8,101 s','8,102 s','1 ms zurück','Dein Rang','<strong>#2</strong>','/map?distance=60','Duell finden'])
+    assert.ok(html.includes(label),label)
+  assert.doesNotMatch(html,/private-|community-profile|Duell anfragen|Gleichstand/)
+  assert.match(results(scores[0],'private-second'),/1 ms vorn/)
+  assert.match(results(scores[1]),/Gleichstand/)
+})
+
+test('unlisted viewers and unavailable rivals never receive a fabricated comparison',()=>{
+  assert.doesNotMatch(results(undefined),/Dein Rang|vergleichen|Zeitvergleich|Gleichstand/)
+  const unavailable=results(scores[1],null)
+  assert.match(unavailable,/nicht mehr verfügbar/)
+  assert.doesNotMatch(unavailable,/Direkter Zeitvergleich|aria-pressed="true"/)
+  const stale=results(scores[1],'no-longer-listed')
+  assert.match(stale,/nicht mehr verfügbar/)
+  assert.doesNotMatch(stale,/Direkter Zeitvergleich|Gleichstand/)
+  const empty=render(h(RankedResults,{board:{scores:[]},distance:50,compare:()=>{}}))
+  assert.match(empty,/Noch keine öffentliche Zeit über 50 m/)
+  assert.doesNotMatch(empty,/Platz 1|Dein Rang|Profil ist privat/)
+  assert.match(empty,/href="\/login\?next=%2Fmap%3Fdistance%3D50"/)
+})
+
+test('unlisted runners can check visibility without inferring their consent or disclosing their id',()=>{
+  const shell=(signedIn,mine)=>render(h(RankedResults,{board:{scores,mine},distance:100,signedIn,compare:()=>{}}))
+  assert.match(shell(true),/Deine Sichtbarkeit.*Freigaben prüfen/)
+  assert.match(shell(true),/classic=1&amp;privacy=ranking&amp;distance=100/)
+  assert.doesNotMatch(shell(true),/Profil ist privat|Veröffentlichung erlaubt|private-second/)
+  assert.doesNotMatch(shell(false),/Freigaben prüfen/)
+  assert.doesNotMatch(shell(true,scores[1]),/Freigaben prüfen/)
+})
+
+test('duel entry keeps only the selected distance on login and supports unlisted members',()=>{
+  for(const distance of [50,60,100]){
+    const path='/map?distance='+distance
+    const guest='/login?next='+encodeURIComponent(path)
+    const entry=render(h(Screen,{}),'?distance='+distance+'&invite=private&next=https://invalid.example')
+    assert.ok(entry.includes('href="'+guest+'"'))
+    assert.doesNotMatch(entry,/private|invalid.example/)
+    for(const signedIn of [true,false]){
+      const html=render(h(RankedResults,{board:{scores:[]},distance,signedIn,compare:()=>{}}))
+      assert.ok(html.includes('href="'+(signedIn?path:guest)+'"'))
+      assert.ok(html.includes(signedIn?'Duell finden':'Zum 1v1 anmelden'))
+    }
+  }
+})
+
+test('951 presents exact ties as equal, without a mixed-history crown or a fabricated place', t=>{
+  globalThis.__RUNNIT_LEGACY_951__=true
+  t.after(()=>{delete globalThis.__RUNNIT_LEGACY_951__})
+  const rows=scores.map((s,i)=>({...s,ms:i===2?8102:8101}))
+  const show=(mine,distance,chosen)=>render(h(RankedResults,{board:{scores:rows,mine},distance,chosen,compare:()=>{}}))
+  for(const distance of [50,100]){
+    for(const mine of [rows[0],rows[1],undefined]){
+      const html=show(mine,distance)
+      assert.equal(html.match(/data-rank="tie"/g)?.length,2)
+      assert.equal(html.match(/role="img" aria-label="Zeitgleich"[^>]*>=<\/span>/g)?.length,2)
+      assert.doesNotMatch(html,/lucide-crown|Dein Rang|data-rank="[12]"/)
+      assert.match(html,/data-rank="3".*8,102 s/)
+      if(mine)assert.match(html,/Gleichstand.*Du · Zeitgleich/)
+    }
+    const slower=show(rows[2],distance)
+    assert.doesNotMatch(slower,/Direkter Zeitvergleich|nicht mehr verfügbar/)
+    assert.match(slower,/Dein Rang <strong>#3<\/strong>/)
+    for(const candidate of rows.slice(0,2)){
+      assert.match(show(rows[2],distance,candidate.id),/1 ms zurück.*Dein Rang <strong>#3<\/strong>/)
+    }
+  }
+  globalThis.__RUNNIT_LEGACY_951__=false
+  const upgraded=show(rows[0],50)
+  assert.match(upgraded,/Dein Rang <strong>#1<\/strong>.*lucide-crown/)
+  assert.doesNotMatch(upgraded,/Zeitgleich|data-rank="tie"/)
+})
+
+test('951 at the maximum response limit claims neither an unseen tie nor an outright last rank',t=>{
+  globalThis.__RUNNIT_LEGACY_951__=true
+  t.after(()=>{delete globalThis.__RUNNIT_LEGACY_951__})
+  const rows=Array.from({length:100},(_,i)=>({id:'u'+i,rank:i+1,name:'Runner '+i,ms:7000+i*10}))
+  const show=()=>render(h(RankedResults,{board:{scores:rows,mine:rows[99]},distance:50,compare:()=>{}}))
+  const capped=show()
+  assert.match(capped,/Du · Top 100.*data-rank="99".*data-rank="cutoff".*7,99 s/)
+  assert.doesNotMatch(capped,/#100|data-rank="100"|Zeitgleich/)
+  rows[99].ms=rows[98].ms
+  assert.match(show(),/Du · Zeitgleich.*data-rank="tie".*data-rank="tie"/)
+  globalThis.__RUNNIT_LEGACY_951__=false
+  assert.match(show(),/Dein Rang <strong>#100.*data-rank="100"/)
+})

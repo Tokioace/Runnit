@@ -1,0 +1,61 @@
+.account-plans {padding-bottom:calc(92px + env(safe-area-inset-bottom,0px))}
+.account-plans :is(.plan-board,form) {display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.account-plans .plan-board :is(header,.plan-track,.plan-slot,.plan-input,.soc-tools) {
+  display:flex;align-items:center;justify-content:space-between;gap:8px
+}
+.account-plans .plan-board :is(header,.soc-tools) {flex-wrap:wrap}
+.account-plans .plan-board header h2 {margin:0;min-width:0;overflow-wrap:anywhere}
+.account-plans .plan-board .soc-tools button {flex:1 1 auto}
+.account-plans .plan-board button {min-height:44px;font-size:.92rem}
+.account-plans .plan-input input {
+  min-width:0;width:100%;min-height:48px;border:1px solid #9eefff;border-radius:16px;
+  padding:8px;color:white;background:#00254ede;color-scheme:dark;font:700 1rem var(--aero-font)
+}
+.account-plans .plan-input button {width:44px;flex:none}
+.account-plans .plan-track {
+  background:linear-gradient(115deg,#03193cfa,#00568f36),url('/street/live-track.webp') center 65% / cover;
+  border-radius:18px;padding:18px 10px;box-shadow:var(--aero-rim);color:white;
+  font:italic 850 1rem var(--aero-font);text-shadow:0 2px 5px #001238
+}
+.account-plans .plan-track strong {color:var(--aero-lime);font-size:1.24rem}
+.account-plans .plan-slot {padding:10px}
+.account-plans .plan-slot button {flex:none;white-space:nowrap}
+.account-plans .plan-slot time {min-width:0;font:italic 770 1.05rem/1.3 var(--aero-font)}
+.account-plans .plan-slot svg {color:var(--aero-lime);flex:none}
+.account-plans .plan-board small {color:#d1f2ff;line-height:1.35}
+.account-plans .plan-board button:disabled {opacity:.65}
+.account-plans .soc-caption span {display:flex;align-items:center;gap:5px}
+@media(max-width:370px),(max-height:670px) {
+  .account-plans .plan-refresh span {display:none}
+  .account-plans .plan-refresh {min-width:44px}
+  .account-plans .plan-board header h2 {flex:1}
+  .account-plans .plan-board {padding:10px}
+  .account-plans :is(.plan-board,form) {gap:7px}
+  .account-plans.soc-rivals .soc-head {min-height:0}
+  .account-plans .plan-board p {font-size:.9rem}
+  .account-plans .plan-board .soc-tools button {font-size:.84rem;padding-inline:8px}
+}
+.account-plans .plan-refresh[hidden] {display:none}
+.account-plans .plan-check {display:grid;gap:10px;text-align:left}
+.account-plans .plan-check strong {font:italic 850 1.2rem var(--aero-font)}
+.account-plans .plan-clock {display:flex;gap:8px;align-items:center;justify-content:center;
+  font:italic 950 2rem var(--aero-font);font-variant-numeric:tabular-nums;
+  color:var(--aero-lime);text-shadow:0 2px 3px #001c33}
+.account-plans .plan-status {
+  display:grid;gap:8px;padding:10px;border-radius:16px;
+  background:linear-gradient(110deg,#124d72c9,#032244ba);
+  border:1px solid #82d6ff66;border-inline-start:3px solid #ffcf65;
+}
+.account-plans .plan-status p {
+  display:flex;align-items:center;justify-content:center;gap:6px;margin:0;
+  color:#fff1ce;font-weight:720;line-height:1.28;text-align:center;text-wrap:balance;
+}
+.account-plans .plan-status svg {flex:none;color:#ffd675}
+.account-plans .plan-slot button:disabled {
+  color:#d5e8ff;background:#072844;border:1px solid #7eafd7;box-shadow:none;text-shadow:none;
+}
+@media(max-width:370px),(max-height:670px) {
+  .account-plans .plan-track {padding-block:10px}
+  .account-plans .plan-slot button {padding-inline:10px}
+  .account-plans .plan-status {padding:7px;gap:7px}
+}

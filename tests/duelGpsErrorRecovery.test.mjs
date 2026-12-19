@@ -61,6 +61,7 @@ test('live error callback installs a GPS boundary but does not abort or discard 
 
 test('GPS error callback validates the exact recovery timestamp and latches transient clock changes', async()=>{
  const {duelClockDiscontinuous}=await import('../src/lib/duelClock.ts');
+ const {createDuelReplay}=await import('../src/lib/sprintGhost.ts');
  const source=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8');
  const overlay=source.slice(source.indexOf('function RaceOverlay('));
  const guardStart=overlay.indexOf('const measurementClockInvalid =');
@@ -71,19 +72,21 @@ test('GPS error callback validates the exact recovery timestamp and latches tran
  const guard=overlay.slice(guardStart,guardEnd).replace('(wallMs: number, monoMs: number): boolean','(wallMs, monoMs)');
  const error=overlay.slice(errorStart,errorEnd).replace('error: GeolocationPositionError','error');
  const setup=new Function('active','isLive','finishedRef','clockInvalidRef','motionEpoch','duelClockDiscontinuous',
-  'clockInvalidNotice','setGpsErrorNotice','Date','performance','duelGpsErrorNotice','measurementRef','resumeDuelGpsMeasurement','pageHiddenRef','document',
+  'clockInvalidNotice','setGpsErrorNotice','Date','performance','duelGpsErrorNotice','measurementRef','resumeDuelGpsMeasurement','pageHiddenRef','document','replay',
   guard+error+'return {handleError,measurementClockInvalid};');
  for(const drift of [-2000,-251,-250,0,250,251,2000]){
+  const replay=createDuelReplay();
   const before=apply(approaching(),51,6000);
   const measurementRef={current:before},clockInvalidRef={current:false};
   const notices=[];let wall=start+6200+drift,mono=6200,reads=0,live=true;
   const handlers=setup(true,()=>live,{current:false},clockInvalidRef,start,duelClockDiscontinuous,
    'clock-invalid',n=>notices.push(n),{now:()=>{reads++;return wall;}},{now:()=>mono},
-   code=>'GPS-'+code,measurementRef,resumeDuelGpsMeasurement,{current:false},{visibilityState:'visible'});
+   code=>'GPS-'+code,measurementRef,resumeDuelGpsMeasurement,{current:false},{visibilityState:'visible'},replay);
   handlers.handleError({code:2});
   assert.equal(reads,1);
   const invalid=Math.abs(drift)>250;
   assert.equal(clockInvalidRef.current,invalid);
+  assert.equal(replay.issue,invalid?null:'location');
   assert.deepEqual(notices,[invalid?'clock-invalid':'GPS-2']);
   if(invalid){
    assert.equal(measurementRef.current,before);

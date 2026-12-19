@@ -1,0 +1,230 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { accountSprintProfile } from '../src/lib/accountSprintProfile.ts';
+import { clearRouteHistory, createRouteRecorder, pinRouteAward, readRouteHistory, routeAward } from '../src/lib/accountRouteHistory.ts';
+import { createAccountRouteTraining } from '../src/lib/accountRouteTraining.ts';
+import { atTime, lengthOf } from '../src/street/geometry.ts';
+
+const signal = () => new AbortController().signal;
+const course = { id: 'local-' + crypto.randomUUID(), meters: 100 };
+const state = (elapsedMs, distanceM, phase = 'running') =>
+  ({phase, elapsedMs, distanceM, accuracyM:3, eligibility:'not-eligible'});
+const start = state(0, 0);
+const end = state(10_000, 100, 'finished');
+function finish(session, version = course, ms = 10000, first = 10) {
+  const record = createRouteRecorder(session, version, signal());
+  assert.equal(record(start), false);
+  for (let i = 1; i < 10; i++) assert.equal(record(state(i * ms / 10, i === 1 ? first : i*10)), false);
+  assert.equal(record(state(ms, 100, 'finished')), true);
+  assert.equal(record(end), false);
+}
+
+test('real training states produce only relative accepted progress, no device times, IDs or route geometry', () => {
+  const session = signal();
+  const attempt = new AbortController();
+  const points = [[0,0],[.001,0]];
+  const version = { id:crypto.randomUUID(), points, meters:lengthOf(points), name:'private' };
+  const epoch = 1_800_000_000_000;
+  const clock = t => ({wallMs:epoch+t, monoMs:t+40, visible:true});
+  const training = createAccountRouteTraining(points, {...clock(0), sessionSignal:attempt.signal, confirmed:true});
+  const record = createRouteRecorder(session, version, attempt.signal);
+  const fix = (t, longitude, accuracyM = 3) => record(training.fix({
+    longitude, latitude:0, accuracyM, timestampMs:epoch+t,
+  }, clock(t)));
+  assert.equal(fix(0, .0004), false); // waiting away from A
+  assert.equal(fix(1000, 0), false);
+  assert.equal(fix(1500, .0001, 40), false);
+  assert.equal(fix(2000, 0), false); // accepted pause
+  for (let i = 1; i < 10; i++) {
+    assert.equal(fix(2000+i*1000, i/10000), false);
+    assert.equal(fix(2000+i*1000, i/10000), false);
+  }
+  assert.deepEqual(readRouteHistory(session, version), {times:[]});
+  assert.equal(fix(12000, .001), true);
+  attempt.abort();
+  const {best, times} = readRouteHistory(session, version);
+  assert.deepEqual(times, [11000]);
+  assert.deepEqual(Object.keys(best).sort(), ['ms','points']);
+  assert.equal(best.ms, 11000);
+  assert.equal(best.points.length, 12);
+  assert.deepEqual(best.points.slice(0,2), [{m:0, ms:0},{m:0, ms:1000}]);
+  assert.deepEqual(best.points.at(-1), {m:version.meters, ms:11000});
+  for (const p of best.points) assert.deepEqual(Object.keys(p).sort(), ['m','ms']);
+  assert.equal(atTime(best.points, 500), 0);
+  assert.equal(atTime(best.points, 11000), version.meters);
+});
+
+test('newest five times and fastest ghost are independent snapshots, ties keep the prior ghost', () => {
+  const session = signal();
+  finish(session);
+  const snapshot = readRouteHistory(session, course);
+  finish(session, course, 10000, 9);
+  for (let ms=11000; ms<=17000; ms+=1000) finish(session, course, ms);
+  const history = readRouteHistory(session, course);
+  assert.deepEqual(snapshot.times, [10000]);
+  assert.deepEqual(history.times, [17000,16000,15000,14000,13000]);
+  assert.deepEqual(history.best, snapshot.best);
+  history.times.length = 0;
+  history.best.points[0].m = 90;
+  assert.equal(readRouteHistory(session, course).best.points[0].m, 0);
+  finish(session, course, 9000);
+  const updated = readRouteHistory(session, course);
+  assert.equal(updated.best.ms, 9000);
+  assert.deepEqual(updated.times, [9000,17000,16000,15000,14000]);
+  assert.equal(snapshot.best.ms, 10000);
+});
+
+test('bad starts, reversals, stale gaps, impossible pace, wrong finishes and stopped states retire the entire trace', () => {
+  const session = signal();
+  finish(session);
+  const before = readRouteHistory(session, course);
+  for (const bad of [
+    null, state(2000, 10, 'waiting'), state(2000, 10, 'stopped'), state(2000, 10, 'unknown'),
+    state(2000, 10, 'finished'), state(1000, 11), state(999, 10), state(4001, 12),
+    state(2000, 9), state(2000, NaN), state(2000, Infinity), state(2000, 30), state(2000, 26),
+    state(-1, 11), state(NaN, 11), state(1001.5, 11), state(1_800_000_000_000, 11),
+    {...state(2000, 15), eligibility:'eligible'}, {...state(2000, 15), accuracyM:Infinity},
+    {...state(2000, 15), accuracyM:null},
+  ]) {
+    const record = createRouteRecorder(session, course, signal());
+    record(start);
+    record(state(1000, 10));
+    assert.equal(record(bad), false);
+    for (let i=2; i<10; i++) record(state(i*1000, i*10));
+    assert.equal(record(end), false);
+  }
+  for (const bad of [state(1, 0), state(0, 1), end]) {
+    const record = createRouteRecorder(session, course, signal());
+    assert.equal(record(bad), false);
+    record(start);
+    for (let i=1; i<10; i++) record(state(i*1000, i*10));
+    assert.equal(record(end), false);
+  }
+  for (const bad of [state(10000, 99, 'finished'), state(10000, 101, 'finished'), state(9000, 100, 'finished')]) {
+    const record = createRouteRecorder(session, course, signal());
+    for (let i=0; i<10; i++) record(state(i*1000, i*10));
+    assert.equal(record(bad), false);
+    assert.equal(record(end), false);
+  }
+  const tooFast = createRouteRecorder(session, course, signal());
+  for (let i=0; i<10; i++) tooFast(state(i*850, i*10));
+  assert.equal(tooFast(state(8200, 100, 'finished')), false);
+  assert.deepEqual(readRouteHistory(session, course), before);
+});
+
+test('retired signals, invalid versions and a mismatched course length never admit a complete run', () => {
+  const version = {...course, id:crypto.randomUUID()};
+  for (const [session, attempt, route] of [
+    [AbortSignal.abort(), signal(), version], [signal(), AbortSignal.abort(), course],
+    [signal(), signal(), {...course, id:'bad'}], [signal(), signal(), {...course, meters:101}],
+  ]) {
+    const record = createRouteRecorder(session, route, attempt);
+    for (let i=0; i<10; i++) record(state(i*1000, i*10));
+    assert.equal(record(end), false);
+    assert.deepEqual(readRouteHistory(session, route), {times:[]});
+  }
+});
+
+test('attempt cancellation, replacement, version deletion and session rotation suppress queued callbacks', () => {
+  const owner = new AbortController();
+  const session = owner.signal;
+  const fork = {...course, id:crypto.randomUUID(), parent:course.id};
+  finish(session);
+  finish(session, fork);
+  assert.deepEqual(readRouteHistory(signal(), course), {times:[]});
+  assert.deepEqual(readRouteHistory(session, {...course, meters:101}), {times:[]});
+  for (const retire of ['cancel','replace','delete','logout']) {
+    const attempt = new AbortController();
+    const record = createRouteRecorder(session, course, attempt.signal);
+    for (let i=0; i<10; i++) record(state(i*1000, i*10));
+    if (retire === 'cancel') attempt.abort();
+    if (retire === 'replace') finish(session, fork);
+    if (retire === 'delete') clearRouteHistory(session, course.id);
+    if (retire === 'logout') owner.abort();
+    assert.equal(record(end), false);
+    assert.deepEqual(readRouteHistory(session, course).times, ['cancel','replace'].includes(retire) ? [10000] : []);
+    assert.equal(!!readRouteHistory(session, fork).best, retire !== 'logout');
+  }
+  assert.equal(createRouteRecorder(session, course, signal())(end), false);
+  assert.deepEqual(readRouteHistory(signal(), fork), {times:[]});
+});
+
+test('25 versions per session, reads refresh recency and failed recordings do not evict', () => {
+  const session = signal();
+  const versions = Array.from({length:26}, () => ({...course, id:crypto.randomUUID()}));
+  for (const version of versions.slice(0,25)) finish(session, version);
+  const latest = versions.at(-1);
+  for (const version of [latest, {...latest,id:'invalid'}, {...latest,meters:NaN}, {...latest,meters:49},
+      {...latest,meters:50001}]) {
+    const record = createRouteRecorder(session, version, signal());
+    assert.equal(record(end), false);
+  }
+  assert.ok(readRouteHistory(session, versions[0]).best);
+  finish(session, latest);
+  assert.deepEqual(readRouteHistory(session, versions[1]), {times:[]});
+  for (const version of versions.filter((_, i) => i !== 1)) assert.ok(readRouteHistory(session, version).best);
+});
+
+test('50 km at 10 Hz stays bounded, preserves both endpoints and checks omitted samples', () => {
+  const session = signal();
+  const long = {...course, meters:50000};
+  const record = createRouteRecorder(session, long, signal());
+  for (let i=0; i<100000; i++) record(state(i*100, i/2));
+  assert.equal(record(state(10_000_000, 50000, 'finished')), true);
+  const {points} = readRouteHistory(session, long).best;
+  assert.ok(points.length <= 4096 && points.length > 2048);
+  assert.deepEqual(points[0], {m:0, ms:0});
+  assert.deepEqual(points.at(-1), {m:50000, ms:10_000_000});
+  assert.equal(atTime(points, 2_000_000), 10000);
+  assert.ok(points.every((p,i) => !i || (p.ms > points[i-1].ms && p.m >= points[i-1].m)));
+  const broken = createRouteRecorder(session, course, signal());
+  for (let i=0; i<10000; i++) broken(state(i, i===4097 ? 0 : i/100));
+  assert.equal(broken(end), false);
+  assert.deepEqual(readRouteHistory(session, course), {times:[]});
+});
+
+test('EXPLORER derives once from completed opt-in training and never changes sprint evidence',()=>{
+  const login=new AbortController(), other=signal();
+  const profile=()=>accountSprintProfile([],[],1800000000000,login.signal);
+  const before=profile();
+  assert.equal(before.medals.length,7);
+  assert.equal(before.medals.at(-1).id,'route');
+  assert.equal(before.medals.at(-1).earned,false);
+  assert.equal(pinRouteAward(login.signal,true),false);
+  const record=createRouteRecorder(login.signal,course,signal());
+  record(start);
+  record(state(1000,10));
+  assert.equal(profile().xp,0);
+  finish(login.signal);
+  const first=profile();
+  assert.deepEqual(first.medals.filter(m=>m.earned).map(m=>m.name),['EXPLORER']);
+  assert.equal(first.xp,50);
+  assert.equal(pinRouteAward(login.signal,true),true);
+  assert.deepEqual(routeAward(other),{earned:false,pinned:false});
+  for(const field of ['records','recent','dna','speeds'])assert.deepEqual(first[field],before[field]);
+  finish(login.signal);
+  const second={...course,id:crypto.randomUUID()};
+  finish(login.signal,second);
+  assert.deepEqual(profile(),first);
+  clearRouteHistory(login.signal,course.id);
+  assert.deepEqual(routeAward(login.signal),{earned:true,pinned:true});
+  clearRouteHistory(login.signal,second.id);
+  assert.deepEqual(profile(),before);
+  assert.deepEqual(routeAward(login.signal),{earned:false,pinned:false});
+  finish(login.signal);
+  assert.deepEqual(routeAward(login.signal),{earned:true,pinned:false});
+  assert.ok(pinRouteAward(login.signal,true));
+  login.abort();
+  assert.deepEqual(profile(),before);
+  assert.equal(pinRouteAward(login.signal,true),false);
+  assert.deepEqual(routeAward(login.signal),{earned:false,pinned:false});
+});
+
+test('sharing an immutable route never mixes its training history with a private identifier',()=>{
+ const session=signal()
+ const id=crypto.randomUUID()
+ const version={id:'shared-'+id,meters:100}
+ finish(session,version)
+ assert.equal(readRouteHistory(session,version).best.ms,10000)
+ for(const prefix of ['','local-'])assert.equal(readRouteHistory(session,{id:prefix+id,meters:100}).best,undefined)
+});

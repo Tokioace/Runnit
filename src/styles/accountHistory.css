@@ -1,0 +1,35 @@
+/* The page already clears the dock and safe areas. Let the week link
+   follow the list or chart, including when the chart moves below the rows. */
+.account-history>footer {
+  width:min(100%,580px);margin-inline:auto;padding-top:clamp(6px,1.3dvh,12px);
+}
+.account-history .account-stats {
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;
+  gap:8px;min-height:clamp(48px,7dvh,64px);padding:10px 12px;border-radius:18px;
+  color:white;font:italic 800 1rem/1.2 var(--aero-font);text-align:center;
+  overflow-wrap:anywhere;text-wrap:balance;
+  background:linear-gradient(115deg,#0dbbff38,transparent 42%),var(--aero-glass);
+}
+.account-history .account-stats svg {color:var(--aero-cyan)}
+.account-history .st-ledger .st-row>span:not(.st-keepsake){overflow-wrap:anywhere}
+.account-history .history-withdraw {
+  margin-top:10px;padding:12px;border-radius:18px;text-align:center;color:#fff;
+  font:650 .94rem/1.35 var(--aero-font);overflow-wrap:anywhere;text-wrap:pretty;
+}
+.history-withdraw strong {display:flex;gap:6px;align-items:center;justify-content:center;color:#a6faff}
+.history-withdraw p {margin:6px 0}
+.history-withdraw button {width:100%;min-height:44px;margin-top:6px}
+.history-withdraw dialog {
+  margin:auto;width:min(360px,92vw);max-height:90dvh;overflow:auto;
+  padding:18px;color:white;background-color:#052648;border-radius:22px;text-align:left;
+}
+.history-withdraw dialog::backdrop {background:#00122cc9}
+.history-withdraw h2 {font:italic 850 1.25rem/1.2 var(--aero-font)}
+.history-withdraw .history-revoke {
+  color:#ffe3a5;border-color:#ffc65d;
+  background:linear-gradient(170deg,#345477,#092c50 43%,#031c37 80%,#20405b);
+}
+.history-withdraw .history-revoke:not(:focus-visible) {
+  box-shadow:inset 0 1px 2px #fff6, inset 0 -2px 5px #f6ad3633, 0 2px 4px #00112680;
+}
+.history-revoke svg {flex-shrink:0}

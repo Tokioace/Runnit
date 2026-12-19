@@ -1,0 +1,374 @@
+import { locationPermission } from '../lib/locationPermission';
+import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ArrowLeft, Flag, Ghost, Play, RotateCcw, Satellite } from 'lucide-react';
+import { acquireRouteTrainingSlot, hasRouteDuel, RouteTrainingUnavailable, type RouteTrainingSlot } from '../db/routeTrainingSlot';
+import { useRaceMusic } from '../hooks/useRaceMusic';
+import { useScreenWakeLock } from '../hooks/useScreenWakeLock';
+import { createAccountRouteTraining, type RouteTrainingState } from '../lib/accountRouteTraining';
+import { createRouteRecorder, readRouteHistory } from '../lib/accountRouteHistory';
+import { inspectActiveDuelId } from '../lib/activeDuelStorage';
+import { playArcadeFinishSfx, unlockRaceAudio } from '../lib/arcadeRaceAudio';
+import { hasPendingDuelFinish } from '../lib/pendingDuelFinish';
+import { formatRaceClock, routeGhostGap } from '../lib/raceTimeDisplay';
+import { withRequestDeadline } from '../lib/requestDeadline';
+import type { DraftCourse } from '../lib/sessionCourses';
+import { MAX_ACCURACY_M } from '../lib/sprintGps';
+import { supabase } from '../lib/supabaseClient';
+import { km, routeGhostComparison, routeMetres } from '../street/courseUnits';
+import { atTime, cumulative } from '../street/geometry';
+import Runner from '../street/motion/Runner';
+import { readPref } from '../street/motion/settings';
+import { useRaceCoach } from '../street/motion/useRaceCoach';
+import { readPosition } from '../street/position';
+import RouteTitle from '../street/RouteTitle';
+import RouteTrace from '../street/RouteTrace';
+import ResultCard from '../street/ui/ResultCard';
+import { FinishHero } from '../street/ui/FinishBoard';
+import { CoursePreview } from '../street/ui/RacePreview';
+import '../styles/accountRouteTraining.css';
+
+type Props = {
+  course: DraftCourse;
+  userId: string;
+  sessionSignal: AbortSignal;
+  beginAccountMutation: () => () => void;
+  verifyAccess?: (signal: AbortSignal) => Promise<boolean>;
+};
+
+const clock = () => ({wallMs:Date.now(), monoMs:performance.now(), visible:document.visibilityState==='visible'});
+const gpsOptions = {enableHighAccuracy:true, maximumAge:0, timeout:15000};
+const sessionError = 'Anmeldung nicht bestätigt. Bitte melde dich erneut an.';
+const slotError = 'Trainingsplatz nicht mehr bestätigt. Bitte prüfe die Verbindung und starte erneut.';
+const serverUnavailable = 'GPS-Training ist auf diesem Server noch nicht verfügbar.';
+const storageError = 'Duell auf diesem Gerät nicht lesbar. Prüfe den Speicherzugriff und versuche es erneut.';
+const duelError = 'Prüfe zuerst dein Duell und den letzten Zieleinlauf auf der Karte.';
+
+export default function AccountRouteTraining({course, userId, sessionSignal, beginAccountMutation, verifyAccess}: Props) {
+  const storageLabel = useId();
+  const optional = useId();
+  const [remember, setRemember] = useState(false);
+  const [recorded, setRecorded] = useState(false);
+  const [challenge, setChallenge] = useState(false);
+  // Fix the opponent until reset, including when this finish beats that time.
+  const [best, setBest] = useState(() => readRouteHistory(sessionSignal,course).best);
+  const [confirmed, agree] = useState(false);
+  const [checking, check] = useState(false);
+  const [failure, warn] = useState('');
+  const previewOnly = failure === serverUnavailable;
+  const [state, display] = useState<RouteTrainingState>();
+  const current = useRef<AbortController>();
+  const phase = checking ? 'checking' : failure ? 'error' : state?.phase ?? 'idle';
+  const running = phase === 'running';
+  const done = phase === 'finished';
+  const busy = checking || running || phase === 'waiting';
+  const gps = state?.accuracyM != null;
+  const distance = state?.distanceM ?? 0;
+  const metres = routeMetres(course.meters, distance);
+  const remaining = Math.max(0, course.meters-distance);
+  const routeDistances = useMemo(()=>cumulative(course.points), [course.points]);
+  const opponent = challenge ? best : undefined;
+  const ghostM = opponent && running && gps && state.elapsedMs < opponent.ms
+    ? atTime(opponent.points,state.elapsedMs) : undefined;
+  // A visual comparison on a planned path, using the last accepted fix
+  // only. Match the V172 HUD and coach threshold for two uncertain fixes.
+  const comparison = routeGhostComparison(distance,ghostM,2 * MAX_ACCURACY_M);
+  const wake = useScreenWakeLock(busy);
+  useRaceMusic(busy ? 'running' : 'menu');
+  useRaceCoach({userId, route:true, active:running, ghostGapM:comparison.gapM, finished:done, audioEnabled:gps,
+    routePoints:course.points, routeDistances, progressM:distance, remainingM:running && gps ? remaining : null});
+
+  const back = '/routes?id='+encodeURIComponent(course.id);
+  useLayoutEffect(() => {
+    const retire = () => current.current?.abort();
+    sessionSignal.addEventListener('abort', retire);
+    return () => {
+      sessionSignal.removeEventListener('abort', retire);
+      retire();
+    };
+  }, [course.id, userId, sessionSignal]);
+
+  function reset(message='') {
+    current.current?.abort();
+    check(false);
+    display(undefined);
+    warn(message);
+    agree(false);
+    setRemember(false);
+    setRecorded(false);
+    setChallenge(false);
+    setBest(readRouteHistory(sessionSignal,course).best);
+  }
+
+  async function start() {
+    if (!confirmed || current.current || sessionSignal.aborted || document.visibilityState !== 'visible') return;
+    if (!window.isSecureContext || !navigator.geolocation) return reset('Standortzugriff nicht verfügbar.');
+    const initialHint = inspectActiveDuelId(userId);
+    if (initialHint === undefined) return reset(storageError);
+    const attempt = current.current = new AbortController();
+    const {signal} = attempt;
+    check(true);
+    warn('');
+    let record: ReturnType<typeof createRouteRecorder> | undefined;
+    let training: ReturnType<typeof createAccountRouteTraining> | undefined;
+    let slot: RouteTrainingSlot | undefined;
+    let watch: number | undefined;
+    let timer: number | undefined;
+    let assertCurrent: () => void;
+    let interruptedAt: number | undefined;
+    let generation = 0;
+    const background = () => {
+      if (!signal.aborted) reset('Training im Hintergrund unterbrochen.');
+    };
+    const visibility = () => { if (document.visibilityState !== 'visible') background(); };
+    const clearWatch = (id:number) => {
+      try { navigator.geolocation.clearWatch(id); } catch { /* Retired callbacks are also gated below. */ }
+    };
+    signal.addEventListener('abort', () => {
+      current.current = undefined;
+      training?.stop();
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', visibility);
+      window.removeEventListener('pagehide', background);
+      window.removeEventListener('storage', valid);
+      if (watch !== undefined) clearWatch(watch);
+    }, {once:true});
+    document.addEventListener('visibilitychange', visibility);
+    window.addEventListener('pagehide', background);
+    window.addEventListener('storage', valid);
+
+    function valid() {
+      if (signal.aborted || sessionSignal.aborted || current.current !== attempt) return false;
+      if (document.visibilityState !== 'visible') { background(); return false; }
+      try { assertCurrent(); } catch { reset(sessionError); return false; }
+      const hint = inspectActiveDuelId(userId);
+      if (hint === undefined) { reset(storageError); return false; }
+      if (hasPendingDuelFinish(userId) || hint !== initialHint) {
+        reset(duelError);
+        return false;
+      }
+      return !slot || slot.valid();
+    }
+    async function identity() {
+      const result = await withRequestDeadline(()=>supabase.auth.getUser(), 15000, signal);
+      if (!valid()) return false;
+      if (result.error || result.data?.user?.id !== userId) { reset(sessionError); return false; }
+      return true;
+    }
+    function update(next:RouteTrainingState) {
+      if (signal.aborted) return;
+      if (next.phase === 'stopped') return reset(next.notice);
+      display(interruptedAt !== undefined && next.phase === 'waiting'
+        ? {...next, accuracyM:null, fixAgeMs:null, notice:'GPS kurzzeitig nicht verfügbar. Warte auf neuen Standort bei A …'}
+        : next);
+      if (next.phase === 'finished') {
+        attempt.abort();
+        if (readPref(userId,'audio') === 'on') playArcadeFinishSfx();
+      }
+    }
+    const receive = (position:GeolocationPosition) => {
+      if (!valid() || !training) return;
+      if (interruptedAt !== undefined && !(position.timestamp > interruptedAt)) return;
+      interruptedAt = undefined;
+      const {longitude, latitude, accuracy} = position.coords;
+      const next = training.fix({longitude,latitude,accuracyM:accuracy,timestampMs:position.timestamp}, clock());
+      if (record?.(next)) setRecorded(true);
+      update(next);
+    };
+    const failed = (error?:GeolocationPositionError) => {
+      if (!valid() || !training) return;
+      if (error?.code === 1) {
+        const stopped = training.stop('permission');
+        const hint = 'Erlaube GPS in den '+locationPermission().settings+' oder nutze die Rennvorschau.';
+        return update({...stopped, notice:stopped.notice+' '+hint});
+      }
+      // Discard one-shots and samples taken before an outage. A provider
+      // switch may recover before the start, never resume a broken run.
+      if (training.snapshot().phase === 'running') return update(training.stop('gps'));
+      generation++;
+      interruptedAt = Date.now();
+      update(training.tick(clock()));
+    };
+
+    let issue = sessionError;
+    async function admitted(){
+      issue = 'Streckenfreigabe nicht bestätigt. Öffne die Strecke erneut.';
+      const available = await verifyAccess!(signal);
+      if (!valid()) return false;
+      if (!available) reset(issue);
+      return available;
+    }
+    try {
+      assertCurrent = beginAccountMutation();
+      if (!valid() || !await identity()) return;
+      if (verifyAccess && !await admitted()) return;
+      issue = 'Duellprüfung fehlgeschlagen. Prüfe deine Verbindung.';
+      const active = await hasRouteDuel(supabase,userId,sessionSignal,signal);
+      if (!valid()) return;
+      if (active) return reset(duelError);
+      if (initialHint) {
+        const hinted = await hasRouteDuel(supabase,userId,sessionSignal,signal,initialHint);
+        if (!valid()) return;
+        if (hinted) return reset(duelError);
+      }
+      issue = sessionError;
+      if (!await identity() || !valid()) return;
+
+      // A lookup cannot exclude a duel opened concurrently on a second device.
+      // Acquire the session-bound slot before requesting any location data.
+      issue = 'Trainingsplatz nicht verfügbar. Prüfe deine Verbindung und aktive Läufe auf anderen Geräten.';
+      slot = await acquireRouteTrainingSlot(supabase, userId, sessionSignal, signal, () => {
+        if (!signal.aborted && current.current === attempt) reset(slotError);
+      });
+      if (!valid()) return;
+
+      // Access can change while the server is reserving this slot. A failed
+      // second check retires the exact attempt and releases its reservation.
+      if (verifyAccess && !await admitted()) return;
+      issue = 'Training konnte nicht gestartet werden. Prüfe Strecke und Standortzugriff.';
+      training = createAccountRouteTraining(course.points,{...clock(),confirmed:true,sessionSignal});
+      if (remember) record = createRouteRecorder(sessionSignal,course,signal);
+      check(false);
+      update(training.snapshot());
+      watch = navigator.geolocation.watchPosition(receive, failed, gpsOptions);
+      // A synchronous error callback can retire the attempt before assignment.
+      if (signal.aborted) { clearWatch(watch); return; }
+      let pending = false;
+      let nextRead = performance.now()+2000;
+      timer = window.setInterval(() => {
+        if (!valid() || !training) return;
+        const now = clock();
+        const step = training.tick(now);
+        update(step);
+        if (step.phase !== 'waiting' || pending || now.monoMs < nextRead) return;
+        // Stationary devices may deliver the initial watch sample only once.
+        pending = true;
+        nextRead = now.monoMs+2000;
+        // The watch can start a run or report a new outage during a one-shot.
+        // Neither the old fix nor its timeout belongs to the new phase.
+        const requested = generation;
+        const stillWaiting = () => !signal.aborted && requested === generation &&
+          training?.snapshot().phase === 'waiting';
+        readPosition(position => { pending=false; if (stillWaiting()) receive(position); },
+          error => {
+            pending=false;
+            // A denial applies to the whole attempt, even if the watch
+            // started the run first. failed() rejects retired attempts.
+            if (error?.code === 1 || stillWaiting()) failed(error);
+          }, gpsOptions, signal, failed);
+      }, 500);
+    } catch (error) {
+      if (error instanceof RouteTrainingUnavailable) {
+        if (valid()) reset(serverUnavailable);
+      } else if (!signal.aborted) reset(issue);
+    }
+  }
+
+  if (sessionSignal.aborted) return null;
+  // Use the V172 finish artwork without implying a verified race, rank or win.
+  // The result is the observed finish fix, never an extrapolated crossing time.
+  const margin=done ? routeGhostGap(state?.elapsedMs,opponent?.ms) : null;
+  if (done && state?.elapsedMs != null) return <section className="st-stack rt-run account-training" data-phase="finished">
+    <header className="rt-venue">
+      <Flag size={22} aria-hidden/>
+      <RouteTitle name={course.name} kicker="STREET ROUTES"/>
+    </header>
+    <div className="st-result">
+      <FinishHero mode="Training" distance={course.meters} label="Ohne Wertung"
+        time={formatRaceClock(state.elapsedMs)} heading="Im Ziel" win={false} compared={false}
+        focus={margin ? margin+'\nGPS-Schätzung' : 'GPS-Schätzung'}/>
+    </div>
+    <div className="st-box aero-glass rt-finish-summary">
+      <div className="rt-finish-course">
+        <RouteTrace path={course.points} progress={state.distanceM} preview/>
+        <dl>
+          <div><dt><Flag size={16} aria-hidden/>Distanz</dt><dd>{km(state.distanceM)}</dd></div>
+          {state.accuracyM != null && <div><dt><Satellite size={16} aria-hidden/>Letzter Fix</dt><dd>± {Math.ceil(state.accuracyM)} m</dd></div>}
+          {opponent && <div className="rt-comparison"><dt><Ghost size={16} aria-hidden/>Ghost</dt><dd>{formatRaceClock(opponent.ms)}</dd></div>}
+        </dl>
+      </div>
+      <p role="status">Zeit bis zum letzten Messpunkt. {recorded
+        ? <span>Training gemerkt · EXPLORER für diese Sitzung.</span>
+        : remember?'Die Spur war nicht durchgehend prüfbar. Keine Zeit gemerkt.':'Die Trainingszeit wird nicht gespeichert.'}</p>
+      <Link className="aero-cta" to={back} replace>Zur Strecke</Link>
+      <div className="rt-finish-actions">
+        <button type="button" className="aero-button" onClick={()=>reset()}><RotateCcw size={18}/> Noch einmal</button>
+        <ResultCard route training event="Street Routes · GPS" time={formatRaceClock(state.elapsedMs)} art="finish"/>
+      </div>
+    </div>
+  </section>;
+
+  return <section className="st-stack rt-run account-training" data-phase={phase} data-best={!!best||undefined}>
+    <header className="rt-venue">
+      {!busy && !done && <Link className="aero-glass rt-back" aria-label="Zur Strecke" to={back} replace><ArrowLeft size={21}/></Link>}
+      <span className="rt-self"><Runner userId={userId} portrait/></span>
+      <RouteTitle name={course.name} kicker={'STREET ROUTES · '+(running ? metres.total : km(course.meters))}/>
+    </header>
+    {!running && !done && <div className="rt-pregame aero-glass">
+      {failure ? <div className="rt-gps">
+        <b><Satellite size={18} aria-hidden/>{previewOnly?'Nur Vorschau':'Lauf gestoppt'}</b>
+        <p role="status">{failure}</p>
+      </div> : <div className="rt-brief-title"><small>START BEI A</small><strong>{km(course.meters)}</strong></div>}
+      <RouteTrace path={course.points} progress={0} preview/>
+      {!busy && <CoursePreview path={course.points} distance={course.meters} userId={userId}/>}
+    </div>}
+    <div className="st-box aero-glass">
+      {running ? <>
+        <div className="rt-telemetry">
+          <small className="rt-live-label">LIVE · TRAINING</small>
+          <span data-ready={gps}><Satellite size={16} aria-hidden/>{gps?'GPS ± '+Math.ceil(state.accuracyM)+' m':'GPS wartet'}</span>
+        </div>
+        <b className="rt-clock" role="timer" data-long={state.elapsedMs>=5_999_995||undefined}>{formatRaceClock(state.elapsedMs)}</b>
+        <div className="rt-live-trace" data-stale={!gps||undefined}>
+          <RouteTrace path={course.points} progress={distance} ghost={comparison.ghostM}/>
+          <div className="rt-live-progress">
+            <span><small>Distanz</small>{metres.done}</span>
+            <progress value={distance} max={course.meters} aria-label="Streckenfortschritt"/>
+            <span><small>Noch</small>{metres.left}</span>
+          </div>
+        </div>
+        {gps && opponent && <strong className="rt-gap rt-ghost">
+          <span>Ghost</span> {comparison.label}
+        </strong>}
+        <small className="rt-screen">{!gps?'Letzter Messstand · Warte auf GPS':wake==='held'?'Display bleibt an · Blick auf die Strecke':'Display aktiv lassen · Nicht sperren'}</small>
+      </> : busy ? <>
+        <p className="rt-consent">Privates Training · Automatischer Start bei A</p>
+        <div className={'rt-gps '+(gps?'ready':'')}>
+          <b><Satellite size={18} aria-hidden/>{checking?'Startprüfung':gps?'GPS ± '+Math.ceil(state.accuracyM)+' m':'GPS · Suche …'}
+            {state?.fixAgeMs != null && <small>{(state.fixAgeMs/1000).toFixed(1)+' s alt'}</small>}
+          </b>
+          <p role="status">{checking?'Prüfe Konto und laufende Duelle …':state?.notice}</p>
+        </div>
+      </> : previewOnly ? <>
+        <h2 className="rt-format"><Play size={22}/>Strecke erkunden</h2>
+        <p>Die Vorschau zeigt den Weg von A nach B. Sie ruft keinen Standort ab und speichert keine Laufzeit.</p>
+        <Link className="aero-cta" to={back} replace>Strecke ansehen</Link>
+      </> : <>
+        {failure===duelError ? <Link className="aero-button" to="/map">Zur Duellkarte</Link> :
+          <h2 className="rt-format"><Play size={22}/>{opponent?'Ghost-Training':'Solo-Training'}</h2>}
+        <p className="rt-signal"><b>Automatischer GPS-Start bei A.</b> Display anlassen, Blick auf den Weg.</p>
+        <p>Dein Konto wird für das Training reserviert. Keine Rangwertung.</p>
+        {best && <label className="rt-verify">
+          <input type="checkbox" checked={challenge} onChange={e=>setChallenge(e.target.checked)} aria-label="Gegen meinen Ghost laufen"/>
+          <Ghost size={17} aria-hidden/> Gegen meinen Ghost laufen · {formatRaceClock(best.ms)}
+        </label>}
+        <label className="rt-verify rt-choice">
+          <input type="checkbox" checked={remember} onChange={e=>setRemember(e.target.checked)}
+            aria-labelledby={storageLabel} aria-describedby={optional}/>
+          <span id={storageLabel}>Training für diese Sitzung merken</span>
+          <small id={optional}>Optional</small>
+        </label>
+        {remember && <p>Bis zum Neuladen oder Abmelden bleiben fünf Zeiten und dein bester Ghost im Speicher. Im Ziel erhältst du einmal 50 XP für diese Sitzung. Keine GPS-Positionen.</p>}
+        <label className="rt-verify rt-choice"><input type="checkbox" required checked={confirmed} onChange={event=>{
+          agree(event.target.checked);
+          if (event.target.checked && readPref(userId,'audio')==='on') void unlockRaceAudio();
+        }}/>
+          <span>Strecke und Auslauf vor Ort geprüft</span>
+          <small aria-hidden="true">Pflicht</small>
+        </label>
+        <button type="button" className="aero-cta" disabled={!confirmed} onClick={start}><Flag size={19}/>GPS aktivieren &amp; starten</button>
+      </>}
+      {busy && <button type="button" className="aero-button rt-stop" onClick={()=>reset('Training abgebrochen.')}>Abbrechen</button>}
+    </div>
+  </section>;
+}

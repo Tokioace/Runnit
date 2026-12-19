@@ -1,0 +1,8 @@
+:is(.account-chat,.account-crews) .ar-report {display:grid;gap:12px;padding:16px;min-width:0}
+:is(.account-chat,.account-crews) .ar-report blockquote {
+  margin:0;max-height:19dvh;overflow:auto;overflow-wrap:anywhere;unicode-bidi:plaintext;
+}
+:is(.account-chat,.account-crews) .ar-report label {display:grid;gap:5px;font-weight:800}
+:is(.account-chat,.account-crews) .ar-report select {width:100%;min-width:0;min-height:46px;font-size:16px}
+:is(.account-chat,.account-crews) .ar-report .soc-tools {display:flex;flex-wrap:wrap;gap:8px}
+:is(.account-chat,.account-crews) .ar-report .soc-tools button {flex:1 1 auto;min-height:44px;white-space:normal}

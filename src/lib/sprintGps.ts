@@ -1,3 +1,4 @@
+import { isSprintDistance } from './sprintDistance.ts';
 import { hasValidGpsCoordinates } from './gpsCoordinates.ts';
 /**
  * Experimental GPS sprint evaluator. Pure and deterministic: no permissions,
@@ -59,8 +60,9 @@ export type GpsSprintState = Readonly<{
 
 export const MAX_ACCURACY_M = 15;
 export const MAX_LIVE_FIX_AGE_MS = 3000;
-const MAX_SPEED_MPS = 12;
-const MIN_SAMPLE_INTERVAL_MS = 200;
+export const MAX_SPEED_MPS = 12;
+export const MIN_SAMPLE_INTERVAL_MS = 200;
+export const MAX_GPS_OBSERVATION_INTERVAL_MS = 3000;
 
 export function haversineMeters(a: GpsSample, b: GpsSample): number {
   const rad = Math.PI / 180;
@@ -73,7 +75,7 @@ export function haversineMeters(a: GpsSample, b: GpsSample): number {
 }
 
 export function createGpsSprint(targetMeters: number, startedAtMs: number): GpsSprintState {
-  if (![50, 75, 100].includes(targetMeters) || !Number.isFinite(startedAtMs)) {
+  if (!isSprintDistance(targetMeters) || !Number.isFinite(startedAtMs)) {
     throw new Error('Unsupported sprint distance or start time');
   }
   return {
@@ -214,7 +216,7 @@ export function isFreshLiveGpsFix(sample: GpsSample, receivedAtMs: number): bool
 
 /** A gap is measured between accepted observations, not callback arrivals. */
 export function hasGpsObservationGap(previous: GpsSample | null, sample: GpsSample): boolean {
-  return previous !== null && sample.timestampMs - previous.timestampMs > 3000;
+  return previous !== null && sample.timestampMs - previous.timestampMs > MAX_GPS_OBSERVATION_INTERVAL_MS;
 }
 
 /** Retain accepted displacement and counts, but do not infer performance or

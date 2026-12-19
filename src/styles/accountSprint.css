@@ -1,0 +1,28 @@
+.dark [data-sprint] .st-reception + .runnit-ghost-status ~ button.runnit-ghost-secondary:not(.sr-demo-link + button) {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:10px;
+}
+.dark [data-sprint=finished] .runnit-ghost-finish a[href="/profile"] {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  background:var(--aero-press);
+  color:var(--aero-navy);
+  font-size:1.04rem;
+  text-shadow:none;
+  min-height:48px;
+}
+
+.dark [data-sprint=finished] .runnit-ghost-finish>.account-map {grid-column:1/-1}
+.dark .account-fixes summary {line-height:1.25;padding:12px 0;cursor:pointer;color:#cff7ff}
+.dark .account-fixes p {text-align:left;font-size:.92rem;line-height:1.4}
+
+/* Keep the verified summary in the footprint of the readback control. */
+.dark .runnit-ghost-finish .account-save-receipt {
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  min-height:48px;color:var(--aero-lime);font-weight:800;
+  background:linear-gradient(90deg,transparent,#043a56d9,transparent);
+  border-block:1px solid #87e8fa55;font-variant-numeric:tabular-nums;
+}

@@ -147,7 +147,22 @@ DECLARE actor_role text; metric text; distance integer;
 BEGIN
  FOREACH actor_role IN ARRAY ARRAY['anon','authenticated'] LOOP
   EXECUTE format('SET LOCAL ROLE %I',actor_role);
-  FOREACH distance IN ARRAY ARRAY[50,75,100] LOOP
+  BEGIN
+   PERFORM 1 FROM public.list_beta_runnit_regional_records('times',75,1,'global');
+   RAISE EXCEPTION 'retired distance accepted by list_beta_runnit_regional_records as %',actor_role;
+  EXCEPTION WHEN invalid_parameter_value THEN NULL;
+  END;
+  BEGIN
+   PERFORM 1 FROM public.list_beta_runnit_records('times',75,100);
+   RAISE EXCEPTION 'retired distance accepted by list_beta_runnit_records as %',actor_role;
+  EXCEPTION WHEN invalid_parameter_value THEN NULL;
+  END;
+  BEGIN
+   PERFORM 1 FROM public.list_beta_duel_leaderboard(75,100);
+   RAISE EXCEPTION 'retired distance accepted by list_beta_duel_leaderboard as %',actor_role;
+  EXCEPTION WHEN invalid_parameter_value THEN NULL;
+  END;
+  FOREACH distance IN ARRAY ARRAY[50,60,100] LOOP
    IF EXISTS(SELECT 1 FROM public.list_beta_duel_leaderboard(distance,100) WHERE user_id=hidden) THEN
     RAISE EXCEPTION 'opted-out distance leaderboard exposed';
    END IF;
@@ -196,13 +211,13 @@ BEGIN
      format('SELECT rank_position,user_id FROM public.list_beta_runnit_regional_elo(%s,''country'',''GR'')',cap),
      format('SELECT rank_position,user_id FROM public.list_beta_duel_leaderboard(NULL,%s)',cap)])
     UNION ALL
-    SELECT format('SELECT rank_position,user_id FROM public.list_beta_duel_leaderboard(%s,%s)',d,cap) FROM unnest(ARRAY[50,75,100]) d
+    SELECT format('SELECT rank_position,user_id FROM public.list_beta_duel_leaderboard(%s,%s)',d,cap) FROM unnest(ARRAY[50,60,100]) d
     UNION ALL
     SELECT format('SELECT rank_position,user_id FROM public.list_beta_runnit_records(%L,%s,%s)',m,d,cap)
-     FROM unnest(ARRAY['times','speed','acceleration','wins','streak','duels']) m CROSS JOIN unnest(ARRAY[50,75,100]) d
+     FROM unnest(ARRAY['times','speed','acceleration','wins','streak','duels']) m CROSS JOIN unnest(ARRAY[50,60,100]) d
     UNION ALL
     SELECT format('SELECT rank_position,user_id FROM public.list_beta_runnit_regional_records(%L,%s,%s,%s)',m,d,cap,s)
-     FROM unnest(ARRAY['times','speed','acceleration','wins','streak','duels']) m CROSS JOIN unnest(ARRAY[50,75,100]) d
+     FROM unnest(ARRAY['times','speed','acceleration','wins','streak','duels']) m CROSS JOIN unnest(ARRAY[50,60,100]) d
      CROSS JOIN unnest(ARRAY['''global''','''city'',''GR'',''osm:R:2''']) s
    LOOP
     EXECUTE 'WITH rows AS ('||q||suffix INTO bad USING cap;

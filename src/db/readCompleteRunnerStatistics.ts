@@ -8,6 +8,7 @@ import {
   type StoredArchivedPersonalTime, type StoredDuelResult, type StoredDuel, type StoredGhostSession,
   type PairedResult, type RaceHistoryItem,
 } from '../lib/runnerHistory.ts';
+import { isSprintDistance } from '../lib/sprintDistance.ts';
 import { isMissingGhostAccelerationRead, profilePerformance } from '../lib/profilePerformance.ts';
 
 const DUEL_COLUMNS = 'duel_id,user_id,time_ms,steps_count,distance_m,created_at,max_speed_mps,max_accel_mps2,metrics_json,step_length_m_avg';
@@ -37,11 +38,15 @@ function assembleCompleteStatistics(
   const completedIds = new Set(duels.filter(d => d.status === 'completed').map(d => d.id));
   if (mapped.length !== own.length || mapped.some(r => r.completed !== completedIds.has(r.id)))
     throw new Error('Incomplete or contradictory duel results for statistics');
+  // Validate the full historical input first. A retired target cannot hide
+  // a truncated pair, contribute to profile peaks or displace current runs.
+  const sprintIds = new Set(mapped.filter(r => isSprintDistance(r.distanceM)).map(r => r.id));
   const races = [...mapped, ...archive]
+    .filter(r => isSprintDistance(r.distanceM))
     .sort((a,b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt) || a.id.localeCompare(b.id));
   return {
-    ownerId: owner, races, ghostSessions: ghosts,
-    performance: profilePerformance(own, ghosts.filter(g => g.run_state === 'finished')),
+    ownerId: owner, races, ghostSessions: ghosts.filter(g => isSprintDistance(g.target_distance_m)),
+    performance: profilePerformance(own.filter(r => sprintIds.has(r.duel_id)), ghosts.filter(g => g.run_state === 'finished')),
     asOf,
   };
 }

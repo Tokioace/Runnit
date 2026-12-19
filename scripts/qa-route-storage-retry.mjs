@@ -1,0 +1,315 @@
+// Exercise the regular editor after a failed private-storage metadata probe.
+// Only the explicit save may send a draft to the synthetic account.
+import assert from 'node:assert/strict'
+import {writeFile} from 'node:fs/promises'
+import {resolve,sep} from 'node:path'
+import {isDeepStrictEqual} from 'node:util'
+import {lengthOf} from '../src/street/geometry.ts'
+
+export async function inspectRouteStorageRetry(browser,root,output,{session,origin,backend}){
+  const page=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block',reducedMotion:'reduce'})
+  page.setDefaultTimeout(7500)
+  const key='sb-runnit-preview-auth-token'
+  const owner=session.user.id
+  const otherId='10000000-0000-4000-8000-000000000002'
+  const token=Buffer.from(JSON.stringify({sub:otherId,session_id:'20000000-0000-4000-8000-000000000002'})).toString('base64url')
+  const other={...session,access_token:'header.'+token+'.sig',refresh_token:'fixture-2',
+    user:{...session.user,id:otherId,user_metadata:{display_name:'NeonRush'}}}
+  const name='Aero Park'
+  const start=[0,10],end=[.002,10.002]
+  const via=[0,10.001],corner=[0,10.002]
+  const requested=[start,via,corner,end]
+  // The first path revisits via after the corner. The alternative follows
+  // a straight line through via, simplified only after checking the stops.
+  const crossing=[start,[.00004,10.001],corner,via,end]
+  const selected=[start,corner,end]
+  const errors=[]
+  let probes=0,searches=0,writes=0,reads=0,allowWrite=false,saved
+  const release=Promise.withResolvers()
+  const held=Promise.withResolvers()
+  const button=name=>page.getByRole('button',{name,exact:true})
+  const retry=button('Speicher erneut prüfen')
+  let logins=0
+  const email='aeropilot@example.invalid', password='Test-Only-42'
+  await page.addInitScript(()=>{
+    Object.defineProperty(navigator,'geolocation',{value:{
+      getCurrentPosition(){throw Error('Unexpected location read')},
+      watchPosition(){throw Error('Unexpected location watch')}
+    }})
+  })
+  page.on('pageerror',error=>errors.push(error.message))
+  await page.routeWebSocket('**/*',socket=>socket.close())
+  await page.route('**/*',async route=>{
+    const req=route.request(),url=new URL(req.url()),path=url.pathname,q=url.searchParams
+    const get=req.method()==='GET'
+    if(get&&url.origin===origin&&!path.startsWith('/api/')){
+      const file=resolve(root,req.isNavigationRequest()?'index.html':'.'+path)
+      if(file.startsWith(root+sep))return route.fulfill({path:file}).catch(()=>route.abort())
+    }
+    if(url.origin===backend&&path==='/auth/v1/token'&&q.get('grant_type')==='password'&&req.method()==='POST'){
+      const body=req.postDataJSON()
+      if(++logins===1&&body.email===email&&body.password===password)
+        return route.fulfill({json:{...session,expires_in:3600,token_type:'bearer'}})
+    }
+    if(get&&url.origin==='https://routing.openstreetmap.de'&&!req.headers().authorization&&
+        path==='/routed-foot/route/v1/driving/0.000000,10.000000;0.000000,10.001000;0.000000,10.002000;0.002000,10.002000'){
+      searches++
+      // The same footway appears twice, once with additional collinear
+      // samples and a slower estimate. Keep exactly two distinct choices.
+      const dense=[start,[0,10.0005],via,corner,[.001,10.002],end]
+      const routes=[dense,crossing,requested].map((coordinates,i)=>({duration:[525,365,445][i],
+        distance:lengthOf(coordinates),geometry:{type:'LineString',coordinates}}))
+      return route.fulfill({headers:{'access-control-allow-origin':origin},json:{code:'Ok',routes}})
+    }
+    if(get&&url.origin===backend&&req.headers().authorization==='Bearer '+other.access_token){
+      if(path==='/auth/v1/user')return route.fulfill({json:other.user})
+      if(path==='/rest/v1/private_courses'&&q.get('user_id')==='eq.'+otherId&&q.get('select')==='id,user_id'){
+        return route.fulfill({json:[]})
+      }
+    }
+    if(get&&url.origin===backend&&req.headers().authorization==='Bearer '+other.access_token&&
+        path==='/rest/v1/private_courses'&&q.get('user_id')==='eq.'+otherId&&q.get('limit')==='100'&&
+        q.get('select')==='id,user_id,name,points,meters,parent_id,created_at')return route.fulfill({json:[]})
+    if(url.origin===backend&&req.headers().authorization==='Bearer '+session.access_token){
+      if(get&&path==='/auth/v1/user')return route.fulfill({json:session.user})
+      if(get&&path==='/rest/v1/private_courses'&&q.get('user_id')==='eq.'+owner){
+        if(q.get('select')==='id,user_id'&&q.get('limit')==='1'&&!q.has('id')){
+          probes++
+          if(probes===1||probes===3)return route.fulfill({status:503,json:{message:'Offline'}})
+          if(probes===4){held.resolve();await release.promise}
+          return route.fulfill({json:[]}).catch(()=>{})
+        }
+        if(saved&&q.get('id')==='eq.'+saved.id){
+          reads++
+          return route.fulfill({json:[saved]})
+        }
+      }
+      if(saved&&req.method()==='POST'&&path==='/rest/v1/rpc/shared_courses'&&
+         isDeepStrictEqual(req.postDataJSON(),{p_action:'mine',p_id:null,p_course:null}))
+        return route.fulfill({status:404,json:{code:'PGRST202',message:'Missing sharing interface'}})
+      if(req.method()==='POST'&&path==='/rest/v1/rpc/save_private_course'){
+        const body=req.postDataJSON()
+        if(++writes===1&&allowWrite&&isDeepStrictEqual(body,{p_user_id:owner,p_name:name,
+          p_id:body.p_id,p_parent_id:null,p_points:selected})){
+          saved={id:body.p_id,user_id:owner,name,points:selected,meters:lengthOf(selected),
+            parent_id:null,created_at:'2026-03-01T10:00:00Z'}
+          return route.fulfill({json:saved.id})
+        }
+      }
+    }
+    errors.push(req.method()+' '+req.resourceType())
+    return route.abort()
+  })
+  async function capture(state){
+    const cdp=await page.context().newCDPSession(page)
+    try{
+      await page.evaluate(async()=>{await document.fonts.ready})
+      for(const [width,height] of [[320,568],[390,844]]){
+        if(state==='exit'){
+          await page.setViewportSize({width,height})
+          assert.ok(await page.locator('.rt-exit').evaluate(el=>{
+            const box=el.getBoundingClientRect()
+            return box.x>=0&&box.y>=0&&box.right<=innerWidth&&box.bottom<=innerHeight&&
+              el.scrollWidth<=el.clientWidth&&el.scrollHeight<=el.clientHeight&&
+              [...el.querySelectorAll('button')].every(b=>b.getBoundingClientRect().height>=44)
+          }))
+          continue
+        }
+        await page.setViewportSize({width,height})
+        await button('Prüfen · zu den Streckenoptionen').click()
+        const safe=await page.locator('.rt-summary').evaluate(async el=>{
+          await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
+          const save=el.querySelector('.rt-commit button')
+          const rect=save.getBoundingClientRect()
+          const dock=document.querySelector('.aero-base').getBoundingClientRect()
+          return rect.top>=0&&rect.bottom<=dock.top&&rect.height>=44&&
+            [rect.top+3,rect.bottom-3].every(y=>save.contains(document.elementFromPoint(rect.x+rect.width/2,y)))&&
+            el.scrollWidth<=el.clientWidth
+        })
+        assert.ok(safe,'Route save covered after Prüfen at '+width+' ('+state+')')
+      }
+      const clip=await page.locator(state==='exit'?'.rt-exit':'.rt-summary').evaluate(el=>{
+        const {x,y,width,height}=el.getBoundingClientRect()
+        // Capture at the actual scroll position reached by the runner.
+        return {x:x+scrollX,y:y+scrollY,width,height,scale:1}
+      })
+      assert.ok(clip.x>=0&&clip.x+clip.width<=390)
+      for(const quality of [72,51,32,15]){
+        const {data}=await cdp.send('Page.captureScreenshot',{format:'webp',quality,clip,captureBeyondViewport:true})
+        const image=Buffer.from(data,'base64')
+        if(image.length<=18*1024)return await writeFile(resolve(output,'../route-storage-'+state+'.webp'),image)
+      }
+      assert.fail('Editor review image exceeds budget')
+    }finally{await cdp.detach()}
+  }
+  async function edit(){
+    if(!logins){
+      for(const extra of ['&id=private','&create=1','&distance=75','#x']){
+        await page.goto(origin+'/routes?create=1'+extra)
+        await page.waitForURL(origin+'/login?next=/routes')
+      }
+    }
+    await page.goto(origin+'/routes?create=1')
+    if(!logins){
+      const next='?next=%2Froutes%3Fcreate%3D1'
+      await page.waitForURL(origin+'/login'+next)
+      await page.getByRole('link',{name:'Jetzt registrieren'}).click()
+      await page.waitForURL(origin+'/register'+next)
+      await page.getByRole('link',{name:'Jetzt anmelden'}).click()
+      await page.waitForURL(origin+'/login'+next)
+      assert.deepEqual([probes,searches,writes],[0,0,0])
+      // Target only the remounted sign-in form. Separate validation,
+      // password exchange and client routing without logging any field.
+      const login=page.getByRole('region',{name:'Bei RUNNIT anmelden',exact:true})
+      const submit=login.getByRole('button',{name:'Anmelden',exact:true})
+      await submit.waitFor()
+      await page.evaluate(()=>document.fonts.ready)
+      const pass=login.locator('#account-password')
+      await login.locator('#account-email').fill(email)
+      await pass.fill(password)
+      assert.ok(await submit.evaluate(el=>!el.disabled && el.form?.checkValidity()),'Sign-in form not ready')
+      const [reply]=await Promise.all([
+        page.waitForResponse(r=>{
+          const url=new URL(r.url())
+          return url.origin===backend&&url.pathname==='/auth/v1/token'&&
+            url.searchParams.get('grant_type')==='password'&&r.request().method()==='POST'
+        }),
+        submit.click()
+      ])
+      assert.equal(reply.status(),200)
+      assert.equal(logins,1)
+      await page.waitForURL(origin+'/routes?create=1',{waitUntil:'commit'})
+      assert.deepEqual(errors,[])
+    }
+    await page.getByText('Lokale Skizze',{exact:true}).waitFor()
+    const manual=page.getByText('Wegpunkt per Koordinaten')
+    await manual.click()
+    const input=page.getByLabel('Breitengrad, Längengrad')
+    if(!searches){
+      const invalid='10,0000, 0,0000'
+      await input.fill(invalid)
+      await button('Wegpunkt hinzufügen').click()
+      await page.getByRole('status').filter({hasText:'Bei Dezimalkommas mit Semikolon trennen.'}).waitFor()
+      await page.getByRole('heading',{name:'Start A setzen'}).waitFor()
+      assert.equal(await input.inputValue(),invalid)
+      assert.equal(writes,0)
+      assert.equal(await input.getAttribute('aria-invalid'),'true')
+      const manualBox=page.locator('.rt-manual[open]')
+      for(const width of [320,390]){
+        await page.setViewportSize({width,height:width===320?568:844})
+        await page.evaluate(()=>document.fonts.ready)
+        if(width===390)await input.fill('')
+        await manualBox.evaluate(el=>el.scrollIntoView({behavior:'instant',block:'center'}))
+        assert.ok(await manualBox.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&
+          [...el.querySelectorAll('input,button')].every(control=>{
+            const r=control.getBoundingClientRect()
+            return r.width>=44 && r.height>=44 && control.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))
+          })), 'Manual entry at '+width)
+        // Capture only the synthetic coordinate form. Never the sign-in screen.
+        const cdp=await page.context().newCDPSession(page)
+        try{
+          const clip=await manualBox.evaluate(el=>{
+            const {x,y,width,height}=el.getBoundingClientRect()
+            return {x:x+scrollX,y:y+scrollY,width,height,scale:1}
+          })
+          const {data}=await cdp.send('Page.captureScreenshot',{format:'webp',quality:80,clip,captureBeyondViewport:true})
+          await writeFile(resolve(output,'../route-coordinates-'+width+'.webp'),Buffer.from(data,'base64'))
+        }finally{await cdp.detach()}
+      }
+    }
+    const decimal=n=>n.toFixed(4).replace('.',',')
+    for(const [lon,lat] of requested){
+      await input.fill(searches ? lat+', '+lon : decimal(lat)+'; '+decimal(lon))
+      await button('Wegpunkt hinzufügen').click()
+    }
+    await manual.click()
+    await button('Schnellsten Fußweg suchen').click()
+    const hint=page.getByText(/Wegpunkte um bis zu 5\s*m verschoben/)
+    await hint.waitFor()
+    const choices=page.locator('.rt-choices button')
+    assert.equal(await choices.count(),2)
+    assert.match(await choices.first().textContent(),/ca\. 6 min/)
+    assert.match(await choices.nth(1).textContent(),/ca\. 7 min/)
+    await choices.nth(1).click()
+    assert.equal(await hint.count(),0)
+    await page.getByLabel('Streckenname').fill(name)
+    await retry.waitFor()
+  }
+  try{
+    await edit()
+    assert.equal(logins,1)
+    assert.equal(probes,1)
+    assert.equal(await button('Privat').count(),0)
+    async function checkDestination(label,description){
+      const note=await button(label).evaluate(el=>document.getElementById(el.getAttribute('aria-describedby'))?.textContent)
+      assert.match(note,description)
+    }
+    const temporary=/Neuladen oder Abmelden/
+    await checkDestination('Nur im Tab behalten',temporary)
+    await capture('failed')
+    const dialog=page.getByRole('dialog',{name:'Planung verlassen?'})
+    const back=page.locator('.rt-titlebar a')
+    await back.click()
+    await dialog.waitFor()
+    assert.ok(await button('Weiterplanen').evaluate(el=>el===document.activeElement))
+    await capture('exit')
+    await button('Weiterplanen').click()
+    assert.ok(await back.evaluate(el=>el===document.activeElement))
+    await page.getByRole('link',{name:'Rennen',exact:true}).click()
+    await dialog.waitFor()
+    await page.keyboard.press('Escape')
+    await dialog.waitFor({state:'hidden'})
+    assert.deepEqual([probes,searches,writes],[1,1,0])
+    await retry.click()
+    await button('Privat').waitFor()
+    assert.equal(await page.getByLabel('Streckenname').inputValue(),name)
+    assert.equal(await page.locator('.rt-choices button').nth(1).getAttribute('aria-pressed'),'true')
+    assert.equal(await button('Dieser Tab').getAttribute('aria-pressed'),'true')
+    assert.equal(await button('Privat').getAttribute('aria-pressed'),'false')
+    await checkDestination('Nur im Tab behalten',temporary)
+    await capture('restored')
+    await button('Privat').click()
+    assert.deepEqual([probes,searches,writes],[2,1,0])
+    allowWrite=true
+    await checkDestination('Privat speichern',/Name und genauer Verlauf.*RUNNIT-Konto/)
+    await button('Privat speichern').click()
+    await page.getByRole('heading',{name,exact:true}).waitFor()
+    assert.equal(page.url(),origin+'/routes?id='+saved.id)
+    assert.ok(reads>=2)
+    // A second probe retires with its editor. Delay its response until
+    // another account has opened a fresh page without the draft.
+    await edit()
+    const pending=page.waitForRequest(req=>req.url().startsWith(backend+'/rest/v1/private_courses?'))
+    await Promise.all([pending,retry.click()])
+    await page.getByText('Privater Speicher wird geprüft …').waitFor()
+    let timer
+    try{
+      await Promise.race([held.promise,new Promise((_,reject)=>{
+        timer=setTimeout(()=>reject(new Error('Retry never reached the private storage probe')),7500)
+      })])
+    }finally{clearTimeout(timer)}
+    assert.equal(probes,4)
+    await page.evaluate(([key,other])=>localStorage.setItem(key,JSON.stringify(other)),[key,other])
+    await Promise.all([page.waitForRequest(req=>req.url().startsWith(backend+'/rest/v1/private_courses?')&&
+      new URL(req.url()).searchParams.get('user_id')==='eq.'+otherId),page.reload()])
+    await page.getByText('Lokale Skizze',{exact:true}).waitFor()
+    release.resolve()
+    assert.equal(await page.locator('.rt-editor').getAttribute('data-step'),'0')
+    assert.equal(await page.evaluate(()=>[localStorage,sessionStorage].some(s=>Object.values(s)
+      .some(value=>String(value).includes('Aero Park')))),false)
+    // A single waypoint is already work. Discarding it must reach the
+    // requested destination without writing even a partial version.
+    await page.getByText('Wegpunkt per Koordinaten').click()
+    await page.getByLabel('Breitengrad, Längengrad').fill('10, 0')
+    await button('Wegpunkt hinzufügen').click()
+    await page.getByRole('heading',{name:'Ziel B setzen'}).waitFor()
+    await back.click()
+    await button('Änderungen verwerfen').click()
+    await page.waitForURL(origin+'/routes')
+    await page.getByRole('link',{name:'Neue Strecke erstellen'}).waitFor()
+    assert.equal(await page.locator('.rt-course').count(),0)
+    assert.deepEqual([probes,searches,writes],[4,2,1])
+    assert.deepEqual(errors,[])
+    console.log('route storage retry ok')
+  }finally{release.resolve();await page.close()}
+}

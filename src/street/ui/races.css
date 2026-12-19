@@ -1,0 +1,417 @@
+.sr-races.aero-page {
+  --race-gap:clamp(9px,2.6vw,16px);
+  --label:clamp(.87rem,3.8vw,1.1rem);
+  background:
+    linear-gradient(#001936bf,#064477d1 24%,#001733ba 55%,#002044a0),
+    url('/street/blocks.webp') center / cover no-repeat,#012143;
+  font:500 .92rem/1.35 var(--aero-font);
+  overflow-wrap:anywhere; padding-top:max(2px,env(safe-area-inset-top,0px));
+}
+.sr-races :is(header,h2,.sr-race-alt,.sr-race-tabs > *) { display:flex; align-items:center; gap:8px; }
+.sr-races header { justify-content:space-between; margin-bottom:var(--race-gap); }
+.sr-races header a { display:grid; place-items:center; width:44px; height:44px; border-radius:15px; }
+.sr-races .sr-wordmark { width:min(55%,250px); }
+.sr-races .sr-wordmark span { font-size:clamp(7px,1.85vw,9px); }
+.sr-race-layout { display:grid; gap:var(--race-gap); align-items:start; grid-template-columns:minmax(0,1fr); }
+.sr-race-card,.sr-loc {
+  border-color:#c3f6ff;
+  box-shadow:var(--aero-rim),inset 0 1px 5px #b1f5ff9c,0 2px 6px #003664b8;
+}
+.sr-race-card { position:relative; border-radius:25px; }
+.sr-race-hero {
+  isolation:isolate;position:relative;overflow:hidden;
+  display:flex;flex-direction:column;align-items:flex-start;gap:.68rem;
+  padding:clamp(20px,7vw,41px) var(--race-gap) 0;min-height:clamp(190px,56vw,290px);
+  border-radius:24px 24px 0 0;background:#01284d;
+}
+.sr-race-hero[data-mode=ghost] {background:linear-gradient(111deg,#011936 14%,#003e7b9e),url('/street/duel-city.webp') center 87%/cover}
+.sr-mode-art,.sr-race-hero::before {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:68% 17%;z-index:-2}
+.sr-race-hero[data-mode=ghost] .sr-mode-art {mix-blend-mode:screen;object-fit:contain;object-position:88% 0}
+.sr-race-hero[data-mode=solo] .sr-mode-art {object-position:60% 8%}
+.sr-race-hero[data-mode=live] .sr-mode-art {object-position:right 19%}
+.sr-race-hero[data-mode=live] .sr-speedtype {width:39%}
+.sr-race-hero::before {
+  content:"";z-index:-1;pointer-events:none;border-radius:inherit;
+  background:linear-gradient(90deg,#001937ad,transparent 58%),linear-gradient(transparent 46%,#01284d44 65%,#01284d 96%);
+  box-shadow:inset 0 1px 5px #abedffb3;
+}
+@media (prefers-reduced-motion:no-preference) {
+ .sr-mode-art {animation:race-frame .3s ease-out both}
+ @keyframes race-frame {from {transform:translateX(6%) scale(1.13);opacity:.2}}
+}
+.sr-races h2 { font-size:1.04rem; color:var(--aero-lime); text-shadow:0 2px 3px #001032; }
+.sr-race-hero h2 { text-shadow:none; }
+.sr-race-hero .sr-speedtype { width:47%; }
+.sr-race-hero .sr-race-picks { margin-top:auto; width:100%; }
+.sr-race-setup,.sr-loc,.sr-loc-detail { display:grid; gap:9px; padding:var(--race-gap); grid-template-columns:minmax(0,1fr); }
+.sr-race-setup h2 { font-size:.89rem; color:white; }
+.sr-race-setup .sr-race-picks { background:transparent; border:none; padding:0; gap:5px; }
+.sr-race-setup .sr-race-picks button { border:1px solid #aae6ff91; box-shadow:var(--aero-rim); }
+.sr-race-setup .sr-race-picks button:not([aria-pressed=true]) { background:var(--aero-glass); }
+.sr-race-setup>:is(a,button.aero-cta) {min-height:50px}
+.sr-race-setup .aero-cta { text-transform:uppercase; font-size:1.16rem; }
+.sr-race-setup p { text-align:center; color:#defaff; text-wrap:balance; }
+.sr-race-setup p:last-child { display:flex; justify-content:center; align-items:center; gap:5px; font-size:.84rem; }
+.sr-race-setup p:last-child svg { color:var(--aero-cyan); flex:none; }
+.sr-loc {
+  background:
+    linear-gradient(101deg,#001937fc 4%,#021c37d1 41%,#00234b18 84%),
+    linear-gradient(transparent 62%,#01234a 100%) center top / 100% 48vw no-repeat,
+    url('/street/track-field.webp') center top / 100% auto no-repeat,#01234a;
+}
+.sr-loc h2 { gap:3px; text-shadow:0 2px 5px #002441; }
+.sr-loc > p { font-size:.86rem; max-width:59%; text-shadow:0 1px 3px #00173a; }
+.sr-loc > button { justify-self:start; }
+.sr-search > [role=status],.sr-loc-detail,.sr-search > label,.sr-race-alt {
+  background:#012345e8; border-radius:14px; padding:10px;
+}
+.sr-race-alt { justify-content:center; min-height:54px; font-weight:750; }
+.sr-loc [role=status]:empty { display:none; }
+.sr-loc select { width:100%; min-height:44px; background:#012647; border:1px solid #6cc7ef; padding:6px; border-radius:12px; }
+.sr-loc-detail h3 { font:italic 800 1.24rem/1.1 var(--aero-font); }
+.sr-loc-detail label { display:flex; align-items:center; gap:12px; min-height:44px; }
+.sr-loc-detail input { width:22px; height:22px; flex:none; }
+.sr-loc-map { height:226px; border-radius:12px; }
+.sr-loc-marker { background:#00224e; border:2px solid white; border-radius:50%; font:bold 1rem/24px var(--aero-font); width:28px; text-align:center; color:var(--aero-lime); }
+.sr-loc-tools { display:flex; flex-wrap:wrap; gap:4px; }
+.sr-loc-tools > *, .sr-loc-source { display:inline-flex; align-items:center; color:var(--aero-cyan); min-height:44px; text-decoration:underline; }
+.sr-loc-tools > * {
+  box-sizing:border-box; flex:1 1 5.5rem; min-width:44px; justify-content:center; padding:4px 2px;
+  font:650 .875rem/1.2 var(--aero-font); text-align:center; text-underline-offset:2px;
+  border-radius:12px; background:var(--aero-glass); box-shadow:inset 0 0 0 1px #83ddff96;
+}
+.sr-loc-tools > a+a { flex:6 1 5.75rem; }
+.sr-loc-tools > button { color:white; text-decoration:none; }
+.sr-loc-tools > :active { background:var(--aero-navy); }
+@media (min-width:880px) {
+  .sr-races .aero-wrap { width:min(1024px,96%); }
+  .sr-race-hero { min-height:270px; }
+  .sr-race-layout { grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); }
+  .sr-loc { min-height:270px; align-content:start; }
+}
+@media (max-width:370px) {
+  .sr-race-setup .aero-cta { font-size:1rem; }
+  .sr-race-tabs :is(a,span) { gap:3px; }
+}
+@media (max-height:680px) {
+  .sr-race-setup { gap:6px; }
+  .sr-race-hero { min-height:164px; padding-top:18px; }
+  .sr-races header { margin-bottom:4px; }
+}
+@media(max-width:879px){
+  .sr-races.aero-page {--race-gap:clamp(5px,1dvh,10px)}
+  .sr-races header {min-height:44px}
+   .sr-races .sr-race-hero {min-height:clamp(150px,27svh,268px);padding-top:clamp(10px,2dvh,21px);gap:7px}
+  .sr-race-setup {gap:6px}
+  .sr-race-setup p[aria-live] {min-height:2.42em;line-height:1.21;display:grid;align-content:center}
+  .sr-races .sr-loc {padding:11px;gap:7px}
+  .sr-loc>p {max-width:72%;font-size:.82rem}
+  .sr-race-setup>:is(a,button.aero-cta) {min-height:46px}
+}
+@media(max-height:730px){
+  .sr-races .sr-wordmark {max-width:164px}
+  .sr-races .sr-race-hero {min-height:142px}
+  .sr-race-setup {gap:4px}
+  /* Keep the full keyboard outline in the narrow gap above the hint. */
+  .sr-races .sr-race-setup :focus-visible {outline-offset:0}
+  .sr-race-setup p[aria-live] {font-size:.84rem}
+  .sr-loc>p {max-width:84%}
+}
+@media(max-height:740px) {
+  .sr-races .sr-loc {padding:8px;gap:5px;grid-template-columns:1fr auto}
+  .sr-loc>:not(dialog) {grid-column:1/-1}
+  .sr-loc>h2,.sr-loc>button {grid-column:auto;grid-row:1}
+  .sr-loc>button {padding:5px 8px;font-size:.81rem}
+  .sr-loc h2 {font-size:.9rem}
+  .sr-loc>p {font-size:.8rem;max-width:none}
+}
+@media(max-height:620px) {
+  .sr-loc>button {max-width:120px}
+  .sr-races .sr-race-hero {min-height:126px;gap:4px}
+  .sr-race-setup p[aria-live] {min-height:1.32em}
+}
+.sr-loc h2 span:last-child {display:none}
+@media (max-height:620px) {
+  .sr-races .sr-loc {padding:4px 8px;gap:2px}
+  .sr-races .sr-loc h2 span:first-of-type,.sr-loc>p span {display:none}
+  .sr-races .sr-loc h2 span:last-child {display:inline}
+  .sr-loc h2 svg {width:17px}
+  .sr-loc>button {font-size:.77rem;max-width:128px;padding:3px}
+  .sr-loc>button svg {display:none}
+  .sr-loc>p {font-size:.77rem;line-height:1.15}
+  .sr-races .sr-race-hero {min-height:117px;padding-top:7px}
+  .sr-races .sr-race-hero .sr-speedtype {width:40%}
+  .sr-races .sr-race-hero h2 {font-size:.79rem}
+  .sr-race-setup {gap:3px}
+  .sr-race-setup p[aria-live] {font-size:.8rem}
+}
+
+.sr-search {
+  border-radius:26px 26px 0 0;border:1px solid #aff6ff;
+  background:linear-gradient(170deg,#0c5588,#021b39 50%,#052d56);
+  color:white;width:min(100%,560px);margin:auto auto 0;
+  max-width:none;max-height:calc(100dvh - env(safe-area-inset-top,0px) - 12px);
+  overscroll-behavior:contain;padding:0 12px max(16px,env(safe-area-inset-bottom));
+  padding-inline:max(12px,env(safe-area-inset-left,0px)) max(12px,env(safe-area-inset-right,0px));
+}
+.sr-search[open] {display:grid;gap:7px;grid-template-columns:minmax(0,1fr)}
+.sr-search::backdrop {background:#001125ab}
+.sr-search header {position:sticky;top:0;z-index:5;padding:9px 0;margin:0;background:#0a3b63}
+.sr-search header button {width:44px;padding:0}
+.sr-search > p {color:#dcf6ff;font-size:.88rem;text-align:center;text-wrap:balance;padding:4px}
+.sr-search select {margin-top:5px}
+body:has(.sr-search[open]) {overflow:hidden}
+.sr-loc-detail {padding:8px}
+.sr-loc-detail h3 {font:italic 870 1.28rem/1.17 var(--aero-font)}
+@media (min-height:741px) and (max-width:879px) {
+  .sr-race-setup>:is(a,button.aero-cta) {min-height:52px}
+  .sr-race-setup .sr-race-picks button {min-height:49px}
+  .sr-loc {min-height:clamp(135px,17svh,178px);align-content:center}
+}
+
+/* Portrait iPhones reserve space above the header and below the dock.
+   Keep the location action visible without shrinking any touch target. */
+@media (orientation:portrait) and (min-height:741px) and (max-width:619px) {
+  .sr-races.aero-page:not([data-city]) {
+    --race-insets:calc(env(safe-area-inset-top,0px) + env(safe-area-inset-bottom,0px));
+    --race-gap:clamp(5px,calc(1dvh - var(--race-insets)*.035),10px);
+  }
+  .sr-races.aero-page:not([data-city]) .sr-race-hero {
+    min-height:clamp(150px,calc(27svh - var(--race-insets)*.7),268px);
+  }
+  /* With a saved trace, reserve the full inset height for the dock
+     and header. Keep every action at its usual touch size. */
+  .sr-races.aero-page:not([data-city]):has(.sr-ghost-actions) .sr-race-hero {
+    min-height:clamp(144px,calc(27svh - var(--race-insets)),268px);
+  }
+}
+
+@media(max-width:359px) {
+  .sr-race-setup .aero-cta {padding-inline:7px;gap:6px}
+}
+.sr-practice {display:grid;grid-template-columns:1.16fr 1fr;gap:6px}
+.sr-race-setup .sr-practice>a {min-height:44px;font-size:clamp(.84rem,4vw,1.08rem);padding:4px;gap:4px}
+.sr-race-setup .sr-practice>a.sr-demo-link {color:white}
+.sr-race-setup .sr-practice>a.aero-cta svg {fill:currentColor}
+
+.sr-practice a>span {display:grid;line-height:1.04}
+.sr-practice small {font-size:.77rem;font-weight:620;text-transform:none;letter-spacing:normal}
+
+.sr-race-setup [aria-live] span svg {display:inline;vertical-align:-3px;margin-right:6px;color:var(--aero-cyan)}
+.sr-race-setup [aria-live] span b {color:var(--aero-lime);white-space:nowrap;margin-left:.2em}
+.sr-city-targets {display:grid;gap:var(--race-gap);min-height:132px}
+.sr-mark {
+  display:flex;align-items:center;padding-right:10px;overflow:hidden;
+  background:linear-gradient(96deg,#00599470,#002454ed 34%,#02204dbd 72%,#01387677),
+    url('/street/lanes.webp') center 74%/cover;
+  border-color:#c3f6ff;
+}
+.sr-mark>a:first-child {display:flex;align-items:center;flex:1;gap:6px;min-height:78px}
+.sr-mark img {align-self:end;width:clamp(54px,19vw,84px);height:auto;filter:drop-shadow(1px 0 3px #1bc3ff)}
+.sr-mark small,.sr-mark strong,.sr-mark span {display:block;font:italic 780 .84rem/1.2 var(--aero-font)}
+.sr-mark small {text-transform:uppercase;letter-spacing:.04em;color:#a6f6ff}
+.sr-mark strong {font-size:clamp(1rem,4.4vw,1.3rem);margin-block:2px}
+.sr-mark strong i {color:var(--aero-lime);white-space:nowrap}
+.sr-mark span {display:flex;align-items:center;gap:3px;font-weight:600}
+.sr-mark .aero-button {padding:6px 11px;font-size:.95rem;gap:5px}
+.sr-map-strip {
+  display:flex;align-items:center;gap:6px;min-height:48px;padding:5px 12px;
+  background:linear-gradient(100deg,#001c49ee,#003478c9 59%,#012c494d),url('/street/track-field.webp') center 36%/cover;
+  text-shadow:0 2px 3px #00102c;font-size:clamp(.85rem,3.8vw,1.15rem);font-weight:780;font-style:italic;
+}
+.sr-map-strip svg:first-child {color:var(--aero-lime)}
+.sr-map-strip svg:last-child {margin-left:auto}
+@media (max-width:365px) {
+  .sr-mark .aero-button {font-size:.87rem;padding:6px 9px}
+  .sr-mark .aero-button svg {display:none}
+  .sr-mark img {width:52px}
+  .sr-mark strong {font-size:.95rem}
+  .sr-mark small,.sr-mark span {font-size:.8rem}
+  .sr-map-strip {padding-inline:7px;gap:4px}
+}
+@media (max-height:740px) {
+  .sr-city-targets {min-height:110px}
+  .sr-mark>a:first-child {min-height:64px}
+  .sr-mark img {max-width:60px}
+  .sr-map-strip {min-height:44px}
+}
+@media(min-height:741px) and (max-width:879px){
+  .sr-races[data-city] .sr-race-hero {min-height:clamp(160px,calc(100svh - 620px),268px)}
+  .sr-races[data-city] .sr-race-setup p[aria-live] {min-height:1.55em}
+}
+
+@media (min-height:621px) and (max-height:740px) and (max-width:879px) {
+  .sr-races[data-city] {--race-gap:5px}
+  .sr-races[data-city] .sr-race-hero {min-height:clamp(119px,calc(100svh - 550px),170px);gap:4px;padding-top:7px}
+  .sr-races[data-city] .sr-speedtype {width:40%}
+  .sr-races[data-city] .sr-race-setup p[aria-live] {min-height:1.35em}
+}
+
+/* A short screen keeps the runners on the left and race controls on
+   the right. Discovery follows the quick start, below both columns. */
+@media (min-width:540px) and (max-height:520px) and (orientation:landscape) {
+  .sr-races.aero-page {--race-gap:5px}
+  .dark:has(.sr-races) {
+    --edge-l:max(12px,env(safe-area-inset-left,0px));
+    --race-width:min(970px,100vw - var(--edge-l) - max(12px,env(safe-area-inset-right,0px)));
+    --console:clamp(256px,var(--race-width)*.49,430px);
+  }
+  .sr-races[data-city] {--console:clamp(280px,var(--race-width)*.49,430px)}
+  /* The coach temporarily shares the wordmark slot between Back and Map. */
+  .dark .run-tip[data-view="/races"] {
+    --side:calc(var(--race-width) - var(--console) - 5px);
+    inset-inline:calc(var(--edge-l) + max(0px,(100vw - 994px)/2) + 77px) auto;
+    width:calc(var(--side) - 123px);font-size:.78rem;line-height:1.1;
+    padding:1px 0 1px 7px;border-radius:20px;
+  }
+  .dark .run-tip[data-view="/races"] .run-tip-coach {width:31px}
+  .sr-races .aero-wrap {
+    display:grid;max-width:970px;width:100%;column-gap:5px;
+    grid-template-columns:minmax(0,1fr) var(--console);
+  }
+  .sr-races .aero-wrap>header,.sr-races .sr-race-tabs {margin-bottom:4px}
+  .sr-races .sr-wordmark {width:min(53%,153px)}
+  .sr-races .sr-wordmark span {font-size:7px;letter-spacing:.23em;white-space:nowrap;inset-inline:6% 0}
+  .sr-races .sr-race-tabs {font-size:clamp(13px,1.9vw,16px);border-radius:18px;padding:2px}
+  .sr-races .sr-race-tabs :is(a,span){gap:4px}
+  .sr-race-layout {grid-column:1/-1;grid-template-columns:1fr}
+  .sr-race-card {display:grid;grid-template-columns:minmax(0,1fr) var(--console);gap:4px;overflow:hidden}
+  .sr-races .sr-race-card .sr-race-hero {
+    min-height:clamp(146px,calc(100dvh - var(--aero-bottom) - env(safe-area-inset-top,0px) - 60px),350px);
+    height:100%;border-radius:23px 0 0 23px;padding:10px 6px 6px;
+  }
+  .sr-race-hero .sr-race-picks {margin-top:auto}
+  .sr-races .sr-race-card .sr-race-hero h2 {font-size:clamp(13px,1.8vw,16px)}
+  .sr-races .sr-race-hero .sr-speedtype {width:min(46%,164px)}
+  .sr-race-hero[data-mode=live] .sr-mode-art{object-position:72% 14%}
+  .sr-races .sr-race-setup {gap:4px;align-content:space-evenly;padding:5px 7px 5px 0}
+  .sr-races .sr-race-setup p {font-size:.8rem;line-height:1.15;min-height:0}
+  .sr-races .sr-race-picks button {font-size:clamp(14px,2vw,17px);gap:3px}
+  .sr-races .sr-race-picks svg {width:19px;height:19px}
+  .sr-race-setup .sr-practice>a {font-size:.89rem}
+  .sr-races .sr-race-setup>:is(a,button.aero-cta) {min-height:44px;font-size:clamp(14px,2vw,17px);padding:4px;gap:4px}
+  .sr-races .sr-loc {min-height:0}
+}
+@media (min-width:540px) and (max-height:350px) and (orientation:landscape) {
+  .sr-races[data-city] .sr-race-setup {gap:2px;padding-block:2px}
+  .sr-races[data-city] .sr-race-setup p:last-child {
+    position:absolute;bottom:62px;left:8px;max-width:calc(100% - var(--console) - 20px);
+    background:#002343db;padding:2px 6px;border-radius:12px;font-size:.77rem;
+  }
+}
+
+@media (min-width:540px) and (max-width:665px) and (max-height:520px) and (orientation:landscape) {
+  .sr-races:not([data-city]) .sr-race-card .sr-race-hero {padding-top:27px}
+}
+
+@media (max-width:440px) {
+  .sr-races:not([data-city]) .aero-wrap>header {min-height:59px}
+  .dark .run-tip[data-view="/races"] {top:max(6px,env(safe-area-inset-top,0px));line-height:1.12;padding-block:3px}
+}
+
+.sr-lane-key {
+  display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;
+  gap:4px;padding-block:4px;color:var(--aero-lime);font:italic 790 .97rem/1.2 var(--aero-font);
+}
+.sr-lane-key span {color:#ffda69}
+.sr-lane-key :is(strong,span)::before {
+  content:"";display:inline-block;width:23px;border-top:4px solid currentColor;
+  vertical-align:middle;margin-right:6px;
+}
+.sr-lane-key span::before {border-top-style:dashed}
+.sr-loc-detail .rt-map {height:clamp(236px,33dvh,352px)}
+.sr-loc-detail .rt-attribution {text-align:center}
+@media (max-width:369px){
+  .sr-lane-key {font-size:.85rem}
+  .sr-lane-key :is(strong,span)::before {width:17px;margin-right:4px}
+}
+
+.sr-search:has(>label) .sr-loc-detail h3 {
+  position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;
+}
+.sr-loc-detail>label {
+  min-height:46px;padding:8px 10px;background:#0c4665;border-radius:12px;
+}
+.sr-loc-detail>label:has(:checked) {background:#0b5059;box-shadow:inset 0 0 0 1px #a5ed74}
+.sr-loc-detail input {accent-color:var(--aero-lime)}
+.sr-loc-detail>.aero-button:enabled {color:#052140;text-shadow:none;background:var(--aero-press)}
+
+.sr-ghost-actions {display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:6px}
+.sr-ghost-actions .sr-ghost-remove {display:grid;place-items:center;min-height:44px;border-radius:15px;color:#dbf7ff}
+.sr-ghost-remove:disabled {opacity:.45}
+.sr-race-setup .sr-ghost-replay {
+  display:flex;align-items:center;gap:6px;min-height:44px;padding:4px 6px 4px 10px;
+  color:#defaff;background:linear-gradient(105deg,#042447e8,#064672a6);
+  border:1px solid #6fcfff99;border-radius:15px;box-shadow:inset 0 1px 4px #3da7fc57;
+  font:700 clamp(.81rem,3.6vw,.94rem)/1.15 var(--aero-font);text-align:left;cursor:pointer;
+}
+.sr-ghost-replay>svg {color:var(--aero-cyan);flex:none}
+.sr-ghost-replay b {color:var(--aero-lime);white-space:nowrap;font-variant-numeric:tabular-nums}
+.sr-ghost-replay strong {
+  margin-left:auto;display:flex;align-items:center;gap:4px;flex:none;padding:7px 9px;
+  background:var(--aero-glass);border:1px solid #a4eaff;box-shadow:var(--aero-rim);border-radius:18px;color:white;
+}
+.sr-ghost-replay strong svg {color:var(--aero-cyan)}
+.sr-ghost-replay:is(:focus-visible,:hover) {border-color:var(--aero-cyan)}
+.sr-ghost-confirm {
+  margin:auto;width:min(370px,calc(100% - 24px));max-height:calc(100dvh - 24px);
+  padding:18px 14px;overscroll-behavior:contain;border-radius:24px 14px;border:1px solid #9adfff;
+  background:linear-gradient(166deg,#075694,#042151 60%,#001432);color:white;
+  box-shadow:var(--aero-rim),0 12px 38px #000d2e9e;text-align:center;text-wrap:balance;
+}
+.sr-ghost-confirm::backdrop {background:#000f29c9}
+body:has(.sr-ghost-confirm[open]) {overflow:hidden}
+.sr-ghost-confirm h3 {font:italic 850 1.25rem/1.1 var(--aero-font);text-shadow:0 2px 2px #00214e}
+.sr-ghost-confirm b {display:flex;align-items:center;justify-content:center;gap:6px;color:var(--aero-lime);font-size:1.15rem;margin:12px 0 8px}
+.sr-ghost-confirm>div {display:flex;flex-wrap:wrap;gap:7px;margin-top:16px}
+.sr-ghost-confirm button {flex:1 0 auto;min-height:46px;padding:6px 10px;font-size:.9rem;font-weight:750}
+.sr-ghost-confirm button:last-child {color:#ffe5ee;border:1px solid #ffa9c7;border-radius:20px;background:#6c173d}
+
+/* The distance switch covers the lower 52px of the portrait. Frame the
+   runners against the uncovered sky, including on the shortest screens. */
+@media (orientation:portrait) and (max-width:619px) {
+  .sr-race-hero[data-mode=live] .sr-mode-art,
+  .sr-race-hero[data-mode=solo] .sr-mode-art {object-position:right top}
+  .sr-race-hero[data-mode=ghost] .sr-mode-art {
+    height:calc(100% - 24px);object-position:90% top;
+  }
+  .sr-race-hero .sr-race-picks {box-shadow:0 -4px 12px #001c4073,inset 0 1px 2px #c6fcff66}
+}
+@media (orientation:portrait) and (max-height:730px) {
+  .sr-race-hero:is([data-mode=live],[data-mode=solo]) .sr-mode-art {
+    left:auto;width:min(90%,40svh);mask-image:linear-gradient(90deg,transparent,#000 29%);
+  }
+}
+/* Keep the privacy notice beside its action, above the dock. */
+@media (orientation:portrait) and (max-height:620px) {
+  .sr-races .sr-loc {
+    grid-template-columns:minmax(0,1fr) auto;gap:2px 6px;align-items:center;
+    padding:5px 7px;border-radius:17px 7px;
+    background:
+      linear-gradient(105deg,#021633 1%,#012147ed 44%,#041a3463 76%),
+      url('/street/track-field.webp') center 53% / cover no-repeat,#01234a;
+  }
+  .sr-races .sr-loc>h2,.sr-races .sr-loc>p {grid-column:1}
+  .sr-races .sr-loc>p {grid-row:2;text-wrap:balance;color:#e3f8ff}
+  .sr-races .sr-loc>button {grid-column:2;grid-row:1/3;min-height:44px;max-width:40vw;padding:4px}
+}
+
+/* A saved trace adds a 44px replay and removal row. The local-only
+   sprint can instead have a two-line warning even without a trace.
+   Reclaim the space around the tabs and pin before cropping any art.
+   These remain minimum heights so large type can still scroll. */
+@media (orientation:portrait) and (max-height:595px) {
+  .sr-races.aero-page:has(.sr-ghost-actions,#sr-local-sprint) {--race-gap:4px}
+  .sr-races:not([data-city]):has(.sr-ghost-actions,#sr-local-sprint) .aero-wrap>header {min-height:54px;margin-bottom:2px}
+  .dark:has(.sr-ghost-actions,#sr-local-sprint) .run-tip[data-view="/races"] {top:max(2px,env(safe-area-inset-top,0px))}
+  .sr-races:has(.sr-ghost-actions,#sr-local-sprint) .sr-race-tabs {padding-block:1px}
+  .sr-race-card:has(.sr-ghost-actions,#sr-local-sprint) .sr-race-hero {min-height:111px;padding-top:5px}
+  .sr-race-card:has(.sr-ghost-actions,#sr-local-sprint) + .sr-loc {padding-block:4px}
+  .sr-race-card:has(.sr-ghost-actions,#sr-local-sprint) + .sr-loc h2 svg {height:17px}
+}
+/* The replay row already states “Ghost · nur lokal”. Keep the full
+   description and live region available at every viewport size. */
+.sr-race-setup:has(.sr-ghost-actions) #sr-local-sprint {
+  position:absolute;width:1px;height:1px;min-height:0;padding:0;margin:-1px;
+  overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0;
+}

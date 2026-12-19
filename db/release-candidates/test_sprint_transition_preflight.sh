@@ -1,0 +1,193 @@
+#!/usr/bin/env bash
+# Disposable CI only, between test_fresh_schema.sql and test_fresh_schema_finish.sql.
+set -euo pipefail
+db="${1:?disposable PostGIS container required}"
+here="$(cd "$(dirname "$0")" && pwd)"
+query="$here/sprint_transition_preflight.sql"
+{
+cat <<'SQL'
+BEGIN READ ONLY;
+DO $guard$
+BEGIN
+ IF current_database()<>'runnit_schema_test' OR current_user<>'postgres'
+ OR to_regnamespace('runnit_rehearsal_fixture') IS NULL OR NOT public.runnit_test_erasure_gate()
+ OR EXISTS(SELECT 1 FROM public.duels) OR EXISTS(SELECT 1 FROM auth.users)
+ OR EXISTS(SELECT 1 FROM public.users) OR EXISTS(SELECT 1 FROM auth.sessions)
+ THEN RAISE EXCEPTION 'Fresh isolated sprint fixture required'; END IF;
+END
+$guard$;
+SQL
+cat "$query"
+cat <<'SQL'
+ROLLBACK;
+BEGIN ISOLATION LEVEL READ COMMITTED;
+CREATE TEMP VIEW transition_report AS
+SQL
+cat "$query"
+cat <<'SQL'
+DO $baseline$
+DECLARE report record;
+BEGIN
+ SELECT * INTO STRICT report FROM transition_report;
+ IF (SELECT count(*) FROM jsonb_each(to_jsonb(report)))<>16
+ OR EXISTS(SELECT 1 FROM jsonb_each(to_jsonb(report))
+   WHERE jsonb_typeof(value)<>'boolean' OR value<>to_jsonb(key NOT IN ('private_courses','training_slot_guards')))
+ THEN RAISE EXCEPTION 'Unexpected baseline: %',to_jsonb(report); END IF;
+END
+$baseline$;
+\i /tmp/db/release-candidates/private_courses.sql
+\i /tmp/db/release-candidates/route_training_slots.sql
+DO $installed$
+BEGIN
+ IF EXISTS(SELECT 1 FROM transition_report r, jsonb_each(to_jsonb(r)) WHERE value<>'true'::jsonb)
+ THEN RAISE EXCEPTION 'Missing installed checks: %',(SELECT to_jsonb(r) FROM transition_report r); END IF;
+END
+$installed$;
+CREATE FUNCTION pg_temp.check_slot_report(acl boolean, guards boolean)
+RETURNS void LANGUAGE plpgsql AS $check$
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM transition_report
+  WHERE duel_client_acl=acl AND training_slot_guards=guards AND duel_slot_guards=guards)
+ THEN RAISE EXCEPTION 'Duel ACL or slot protection mismatch'; END IF;
+END
+$check$;
+SAVEPOINT drift;
+ALTER TABLE public.ghost_run_sessions ALTER COLUMN created_at SET DEFAULT '2000-01-01 00:00:00+00';
+SELECT pg_temp.check_slot_report(true,false);
+ROLLBACK TO drift;
+GRANT INSERT(created_at) ON public.ghost_run_sessions TO authenticated;
+SELECT pg_temp.check_slot_report(true,false);
+ROLLBACK TO drift;
+GRANT INSERT(steps_count) ON public.ghost_run_sessions TO PUBLIC;
+SELECT pg_temp.check_slot_report(true,false);
+ROLLBACK TO drift;
+REVOKE INSERT(steps_count) ON public.ghost_run_sessions FROM authenticated;
+SELECT pg_temp.check_slot_report(true,false);
+ROLLBACK TO drift;
+SELECT pg_temp.check_slot_report(true,true);
+-- An obsolete eligibility filter changes wins and Elo even when every
+-- distance parameter on every public reader still rejects 75 m.
+DO $retired$
+DECLARE ddl text := pg_get_functiondef('runnit_private.beta_eligible_pairs()'::regprocedure);
+BEGIN
+ IF cardinality(string_to_array(ddl,'d.target_distance_m IN (50,60,100)'))<>2
+ THEN RAISE EXCEPTION 'Missing active ranking filter'; END IF;
+ EXECUTE replace(ddl,'d.target_distance_m IN (50,60,100)','d.target_distance_m IN (50,60,75,100)');
+ IF (SELECT distance_result_and_ranking_rpcs FROM transition_report) IS DISTINCT FROM false
+ THEN RAISE EXCEPTION 'Retired distance accepted in aggregate rankings'; END IF;
+END
+$retired$;
+ROLLBACK TO drift;
+-- The fresh catalog must include the reader and its private implementation.
+REVOKE EXECUTE ON FUNCTION public.list_beta_runnit_regional_elo(integer,text,text,text) FROM anon;
+DO $elo$
+BEGIN
+ IF (SELECT distance_result_and_ranking_rpcs FROM transition_report) IS DISTINCT FROM false
+ THEN RAISE EXCEPTION 'Incomplete regional Elo access passed'; END IF;
+END
+$elo$;
+ROLLBACK TO drift;
+GRANT EXECUTE ON FUNCTION runnit_private.replay_beta_elo() TO authenticated;
+DO $elo$
+BEGIN
+ IF (SELECT distance_result_and_ranking_rpcs FROM transition_report) IS DISTINCT FROM false
+ THEN RAISE EXCEPTION 'Exposed private Elo calculation passed'; END IF;
+END
+$elo$;
+ROLLBACK TO drift;
+GRANT INSERT(start_at) ON public.duels TO authenticated;
+SELECT pg_temp.check_slot_report(false,false);
+ROLLBACK TO drift;
+GRANT UPDATE(host_ready) ON public.duels TO PUBLIC;
+SELECT pg_temp.check_slot_report(false,false);
+ROLLBACK TO drift;
+REVOKE UPDATE(status) ON public.duels FROM authenticated;
+SELECT pg_temp.check_slot_report(false,false);
+ROLLBACK TO drift;
+GRANT SELECT(location) ON public.duels TO anon;
+SELECT pg_temp.check_slot_report(false,false);
+ROLLBACK TO drift;
+ALTER TABLE runnit_private.route_training_slots DROP CONSTRAINT route_training_slots_pkey;
+ALTER TABLE runnit_private.route_training_slots ADD UNIQUE(user_id,generation);
+CREATE UNIQUE INDEX partial_training_key ON runnit_private.route_training_slots(user_id) WHERE binding IS NOT NULL;
+SELECT pg_temp.check_slot_report(true,false);
+ALTER TABLE runnit_private.route_training_slots ADD UNIQUE(user_id);
+SELECT pg_temp.check_slot_report(true,true);
+ROLLBACK TO drift;
+ALTER PUBLICATION supabase_realtime ADD TABLE runnit_private.route_training_slots;
+SELECT pg_temp.check_slot_report(true,false);
+ROLLBACK TO drift;
+GRANT UPDATE(name) ON public.private_courses TO authenticated;
+REVOKE EXECUTE ON FUNCTION public.route_training_slot(uuid,text,uuid,integer) FROM authenticated;
+ALTER TABLE public.duels DISABLE TRIGGER runnit_duel_lifecycle_guard;
+ALTER TABLE public.ghost_run_sessions DROP CONSTRAINT ghost_run_sessions_target_distance_m_check,
+ ADD CONSTRAINT ghost_run_sessions_target_distance_m_check CHECK(target_distance_m IN (50,75,100));
+ALTER POLICY runnit_compatible_read ON public.duels USING (true);
+ALTER POLICY runnit_active_distance ON public.ghost_run_sessions WITH CHECK (true);
+REVOKE EXECUTE ON FUNCTION public.list_beta_duel_leaderboard(integer,integer) FROM authenticated;
+DO $drift$
+BEGIN
+ IF (SELECT private_courses OR training_slot_guards OR duel_lifecycle OR duel_slot_guards
+    OR ghost_history_domain OR build_951_read_guards OR active_distance_policies
+    OR distance_result_and_ranking_rpcs OR NOT live_session_rls FROM transition_report)
+ THEN RAISE EXCEPTION 'Catalog drift passed'; END IF;
+END
+$drift$;
+ROLLBACK TO drift;
+ALTER POLICY runnit_live_session ON public.users WITH CHECK (true);
+DO $session$
+BEGIN
+ IF (SELECT live_session_rls OR private_courses OR training_slot_guards OR duel_slot_guards FROM transition_report)
+ THEN RAISE EXCEPTION 'Weak live-session RLS passed'; END IF;
+END
+$session$;
+ROLLBACK TO drift;
+CREATE OR REPLACE FUNCTION runnit_session_private.can_enter_duel()
+ RETURNS boolean LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path='pg_catalog'
+ AS $stub$ BEGIN RETURN true; END $stub$;
+DO $helper$
+BEGIN
+ IF (SELECT duel_slot_guards OR training_slot_guards FROM transition_report)
+ THEN RAISE EXCEPTION 'Unexpected slot implementation passed'; END IF;
+END
+$helper$;
+ROLLBACK TO drift;
+INSERT INTO auth.users(id,email,raw_user_meta_data)
+ VALUES ('00000000-0000-4000-8000-000000000091','transition-a@example.invalid','{"display_name":"TransitionA"}'),
+        ('00000000-0000-4000-8000-000000000092','transition-b@example.invalid','{"display_name":"TransitionB"}');
+DO $races$
+DECLARE item integer; r record; host uuid:='00000000-0000-4000-8000-000000000091';
+BEGIN
+ FOREACH item IN ARRAY ARRAY[50,100,75,60,101,NULL] LOOP
+  INSERT INTO public.duels(host_user_id,location,max_distance_km,target_distance_m,status)
+    VALUES(host,ST_GeogFromText('SRID=4326;POINT(0 0)'),1,item,'open');
+  SELECT * INTO STRICT r FROM transition_report;
+  IF item IS NULL OR item=101 THEN
+   IF r.trusted_active_snapshot OR r.no_open_75 OR r.no_matched_75 OR r.no_open_60 OR r.no_matched_60
+   THEN RAISE EXCEPTION 'Unknown active distance passed'; END IF;
+  ELSE
+   IF NOT r.trusted_active_snapshot OR r.no_open_75<>(item<>75) OR r.no_open_60<>(item<>60)
+    OR NOT r.no_matched_75 OR NOT r.no_matched_60
+   THEN RAISE EXCEPTION 'Open race classification failed'; END IF;
+   UPDATE public.duels SET status='matched',challenger_user_id='00000000-0000-4000-8000-000000000092';
+   SELECT * INTO STRICT r FROM transition_report;
+   IF NOT r.trusted_active_snapshot OR NOT r.no_open_75 OR NOT r.no_open_60
+    OR r.no_matched_75<>(item<>75) OR r.no_matched_60<>(item<>60)
+   THEN RAISE EXCEPTION 'Matched race classification failed'; END IF;
+  END IF;
+  DELETE FROM public.duels WHERE host_user_id=host;
+ END LOOP;
+END
+$races$;
+ROLLBACK;
+SQL
+} | docker exec -i "$db" psql -X -q -U postgres -d runnit_schema_test -v ON_ERROR_STOP=1
+
+# A successful ROLLBACK does not test the backup media. Exercise a separate
+# committed copy before the next test uses the unchanged schema database.
+[[ $(docker inspect --format '{{.HostConfig.NetworkMode}}' "$db") == none ]]
+docker exec "$db" bash /tmp/db/release-candidates/test_sprint_restore.sh
+# Only these two generated scripts may inherit a restrictive runner umask.
+docker exec "$db" chmod 0644 /tmp/db/release-candidates/upgrade_sprint_slots.sql \
+  /tmp/db/release-candidates/test_clock_in_transaction.sql
+docker exec --user postgres "$db" bash /tmp/db/release-candidates/test_sprint_cluster_restore.sh

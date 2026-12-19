@@ -1,0 +1,829 @@
+/* A course has three scales: a full-bleed establishing shot, a route
+   overview, then a quiet performance display. Never put art on a real map. */
+.aero-page.rt-page {
+  --side: max(12px,env(safe-area-inset-left,0px));
+  --rt-shadow: drop-shadow(0 2px 0 #154579) drop-shadow(0 3px 4px #001740bf);
+  --rt-edge: #b2eafaad;
+  --rt-ocean: radial-gradient(ellipse at 86% 85%,#148cc275,transparent 58%),linear-gradient(155deg,#087fae 0%,#043e69 33%,#011e3d 75%,#052b56);
+  background:linear-gradient(180deg,#032c53 42%,#032c53e3 68%,#03326166 84%,#03193694),
+    url('/street/deck.webp') center bottom/auto min(410px,50vh) no-repeat,var(--rt-ocean);
+
+}
+.rt-page .aero-wrap {gap:8px;isolation:isolate;position:relative}
+.rt-page .aero-wrap:before {
+  content:"";position:absolute;inset:-1rem calc(-1 * var(--side)) auto;z-index:-1;
+  background:linear-gradient(170deg,#021f433b 8%,#021f4399 55%,#032850),url('/street/valley.webp') center 20%/cover;
+  mask-image:linear-gradient(black 54%,transparent 100%);
+  height:clamp(240px,72vw,375px);
+}
+.rt-page[data-route-view=directory] .aero-wrap:before {display:none}
+.rt-hero-art {
+  position:absolute;z-index:-1;top:clamp(23px,7vw,41px);left:calc(-1 * var(--side));
+  width:calc(100% + var(--side) * 2);max-width:none;height:auto;pointer-events:none;
+  mask-image:linear-gradient(transparent,black 15%,black 73%,transparent 100%);
+}
+.rt-page[data-route-view=directory] {
+  background:linear-gradient(180deg,#032c53 42%,#032c53ac 64%,#03326122 88%,#03193694),
+    url('/street/deck.webp') center bottom/auto min(455px,48vh) no-repeat,var(--rt-ocean);
+}
+.rt-page[data-route-view=editor] .aero-wrap:before {
+  background:linear-gradient(167deg,#00345781,#042852b8 45%,#011736d9),url('/street/valley.webp') 47% 60%/cover;
+}
+.rt-page .aero-wrap > :is([role=status],[role=alert]) {
+  margin-top:clamp(7rem,21vh,14rem);padding:1rem;
+  background:var(--aero-glass);box-shadow:var(--aero-rim);border-radius:1rem;font-weight:650;
+}
+.rt-page input[type=checkbox]{accent-color:var(--aero-lime);width:21px;height:21px;vertical-align:middle}
+.rt-page .st-row[aria-pressed=true]{color:var(--aero-lime)}
+.rt-page :is(.rt-format,.rt-venue h1,.rt-times,.rt-live-progress){overflow-wrap:anywhere}
+.rt-page .st-box p {font-size:.92rem;line-height:1.35;color:#e3f5ff}
+.rt-page .st-box [role=alert]{color:#ffebae}
+.rt-titlebar {
+  display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;
+  text-align:center;justify-items:center;
+}
+.rt-titlebar a {display:grid;place-items:center;min-height:44px;min-width:44px;border-radius:50%}
+.rt-titlebar img {width:min(60%,209px);aspect-ratio:3.89;filter:var(--rt-shadow)}
+.rt-titlebar>svg,.rt-heading svg,.rt-summary h2 svg,.rt-format svg {color:var(--aero-lime);flex-shrink:0}
+.rt-route-title {display:grid;gap:7px}
+.rt-route-title .rt-venue {
+  display:grid;place-content:center;grid-template-columns:minmax(0,1fr);gap:0;
+  width:100%;min-width:0;min-height:44px;padding:0 6px;position:relative;
+}
+.rt-run .rt-caption {position:relative;min-height:44px;min-width:0;flex:1}
+.rt-caption h1 span {display:block;padding-inline:3px;line-height:1.2}
+.rt-caption:not([data-open]) h1 span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rt-caption button {
+  position:absolute;inset:0;display:flex;justify-content:flex-end;align-items:flex-start;
+  padding:4px 0;color:var(--aero-lime);border-radius:8px;
+}
+.rt-caption button svg {background:#052849;border-radius:50%}
+.rt-caption[data-open] button svg {transform:rotate(180deg)}
+.rt-caption:has(button) h1 {padding-right:14px}
+
+.rt-route-title .rt-venue h1 {font-size:clamp(1.38rem,6.1vw,1.9rem)}
+.rt-route-title .rt-venue p {font-size:.87rem}
+.rt-hero {min-height:min(54vw,316px)}
+.rt-sign {margin:clamp(.65rem,4vw,2rem) 0 0 3.2%;width:61%;padding-bottom:8px}
+.rt-page .rt-sign h1 {
+  font:italic 900 min(10.3vw,3.8rem)/.87 var(--aero-font);
+  text-transform:uppercase;letter-spacing:-.05em;transform:skewX(-6deg) scaleX(1.17);
+  transform-origin:left bottom;filter:var(--rt-shadow);text-shadow:none;
+}
+.rt-sign h1 span {
+  display:block;width:fit-content;padding:0 .12em .04em 0;
+  background:var(--aero-silver,linear-gradient(#fff,#8bbce2 53%,#fff 86%));background-clip:text;color:transparent;
+  -webkit-text-stroke:.35px #f4fcff;
+}
+.rt-sign p {margin-top:7px;color:#edfcff;font:italic 650 clamp(.96rem,4vw,1.3rem)/1.17 var(--aero-font);text-shadow:0 2px 4px #00132c}
+.rt-switch {
+  display:flex;padding:4px;gap:4px;border-radius:32px;
+  background:radial-gradient(ellipse at 12% 0%,#cffaff44,transparent 60%),linear-gradient(#155388df,#031b36f7 77%,#0b5086e8);
+}
+.rt-switch>* {
+  min-height:44px;display:flex;flex:1;align-items:center;justify-content:center;gap:6px;border-radius:27px;
+  font:italic 800 clamp(.87rem,3.8vw,1.1rem)/1.08 var(--aero-font);
+}
+.rt-switch strong,.rt-switch [aria-pressed=true] {
+  background:var(--aero-press);color:#082543;box-shadow:inset 0 1px 2px #fff,0 0 10px #b8ff0050;
+}
+.rt-modes {text-transform:uppercase}
+.rt-modes strong {flex:1.15;font-weight:900}
+.rt-actions {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-block:0}
+.rt-actions .aero-glass {
+  display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;gap:4px;
+  overflow-wrap:anywhere;min-height:clamp(74px,20vw,106px);border-radius:19px;padding:6px;
+  font-size:clamp(.85rem,3.85vw,1.08rem);font-weight:680;line-height:1.12;text-shadow:0 2px 2px #001b3c;
+  background:radial-gradient(ellipse 104% 62% at 63% -8%,#bbf5ff80,transparent 76%),var(--aero-glass);
+}
+.rt-actions .aero-glass svg {width:clamp(24px,7vw,34px);height:auto;stroke-width:1.75;filter:drop-shadow(0 3px 3px #012746)}
+.rt-actions [aria-pressed=true] {border-color:#c3f6ff;background:linear-gradient(165deg,#479bd1,#055897 40%,#043968 78%,#077abd)}
+.rt-actions a.aero-glass {
+  border-color:#efffa0;box-shadow:inset 0 2px 3px #fff9,inset 0 -7px 12px #bcfa23,0 2px 6px #002b48;
+  background:radial-gradient(ellipse at 40% 15%,#7bbe1888,transparent 58%),linear-gradient(175deg,#0c5258 5%,#05553a 65%,#69b114 97%);
+}
+.rt-actions a.aero-glass svg {border-radius:100%;border:2px solid #f4ffce;box-shadow:0 0 10px #d8ff3b,inset 0 0 8px #80fb00}
+.rt-page .rt-directory {position:relative;gap:7px;padding:10px;background:var(--aero-glass);border-radius:24px}
+.rt-heading,.rt-search,.rt-empty,.rt-summary h2,.rt-history h2 {display:flex;align-items:center;gap:9px}
+.rt-page .rt-heading {font-size:clamp(1.13rem,5vw,1.5rem);padding:0 5px}
+.rt-search label {min-width:0;flex:1;position:relative}
+.rt-search label svg {position:absolute;top:50%;left:10px;transform:translateY(-50%);color:var(--aero-cyan)}
+.rt-page .rt-search label input {margin-top:0;min-width:0;padding:9px 5px 9px 34px;border-radius:17px;min-height:44px}
+.rt-search button {min-width:90px;padding:10px}
+.rt-search button[aria-pressed=true] {background:var(--aero-press);color:var(--aero-navy);text-shadow:none}
+.rt-first,.rt-course {
+  display:flex;align-items:center;gap:10px;min-height:64px;border:1px solid var(--rt-edge);border-radius:16px;
+  background:linear-gradient(127deg,#023b6be3 40%,#0c5684bf,#208bc7a8);
+  box-shadow:inset 0 2px 4px #b1edff4f,0 3px 8px #0018304a;
+}
+.rt-first {
+  flex-direction:column;justify-content:center;align-items:flex-start;gap:5px;
+  min-height:clamp(75px,20vw,124px);padding:8px 19% 8px 12px;
+  background:linear-gradient(99deg,#02284f 0%,#053359e3 38%,#04588248 73%,transparent),url('/street/river.webp') center 59%/cover;
+}
+.rt-first strong {display:flex;align-items:center;font:italic 830 1.08rem/1.1 var(--aero-font);color:var(--aero-lime);text-shadow:0 1px 4px #001838}
+.rt-first span {font-weight:580;font-size:.95rem;line-height:1.25;text-shadow:0 1px 4px #001838}
+.rt-first svg {flex-shrink:0}
+.rt-page .rt-directory:has(.rt-first) {
+  background:linear-gradient(135deg,#145683de,#031f43dd 56%,#066f92ac);
+}
+.rt-page .rt-first {
+  min-height:clamp(88px,calc(26dvh - 92px),166px);
+  border-radius:20px 7px;
+  padding-inline-start:4%;
+}
+.rt-page .rt-first strong {max-width:83%;font-size:clamp(1.11rem,5vw,1.52rem)}
+.rt-page .rt-course {padding:6px 9px 6px 6px;border-top:1px solid var(--rt-edge)}
+.rt-course>span {font:italic 800 1.14rem/1.14 var(--aero-font)}
+.rt-page .rt-course small {letter-spacing:0;color:#e1f4ff;font:640 .86rem/1.22 var(--aero-font);margin-top:6px}
+.rt-course small b {font-weight:800;color:var(--aero-lime)}
+.rt-course svg:last-child {width:30px;height:30px;padding:4px;background:#011936b0;border-radius:50%;border:1px solid #adf1ff}
+.rt-sketch,.rt-live-trace {
+  border-radius:11px;
+  background:linear-gradient(90deg,#9eefff1f 1px,transparent 1px) center / 14px 14px,
+    linear-gradient(#9eefff1f 1px,transparent 1px) center / 14px 14px,
+    radial-gradient(ellipse at 47% 45%,#007397,#02223f);
+  border:1px solid #9de5ff75;
+}
+.rt-sketch {
+  width:26%;max-width:100px;flex-shrink:0;aspect-ratio:90/55;overflow:hidden;
+  border-radius:12px 5px 12px 5px;border-color:#96ebffbf;
+  background:
+    linear-gradient(155deg,#e1faff63,transparent 31%,#51b5ff16 42%,transparent 43%),
+    repeating-radial-gradient(ellipse at 115% 93%,transparent 0 7px,#82faff31 8px,transparent 9px),
+    repeating-radial-gradient(ellipse at -22% 0%,transparent 0 10px,#6de1ff29 11px,transparent 12px),
+    linear-gradient(145deg,#087394,#012448 46%,#075a7b);
+  box-shadow:inset 0 1px #fff9,inset 0 -2px 6px #09cbff7d;
+}
+.rt-sketch polyline {filter:drop-shadow(0 1px 1px #001a3a)}
+
+/* The planning surface and its control deck form a single module. */
+/* Give the interactive map the unclaimed height. Keep a working area for
+   the 4 map controls, then allow the page to scroll on short displays. */
+.rt-page .rt-editor {
+  min-height:calc(100dvh - var(--aero-bottom) - max(10px,env(safe-area-inset-top,0px)));
+  gap:5px;
+}
+.rt-editor .rt-jump {display:grid;place-items:center;width:44px;height:44px;border-radius:50%;color:var(--aero-lime)}
+.rt-page .rt-editor .rt-view {
+  flex:1 0 auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+  grid-template-rows:minmax(226px,1fr);align-items:stretch;gap:3px 6px;
+}
+.rt-page .rt-editor .rt-view>* {grid-column:1/-1}
+.rt-page .rt-editor .rt-view[data-position]:not(:has(.rt-manual[open]))>:is(.aero-button,.rt-manual) {
+  grid-column:auto;font-size:.86rem;line-height:1.13;padding-inline:4px;
+}
+.rt-page .rt-editor .rt-view .rt-map {height:auto;max-height:520px;contain:size}
+.rt-page[data-route-view=detail] .rt-view .rt-map {height:clamp(226px,calc(100dvh - 408px),470px)}
+.rt-page[data-route-view=detail]:has(.rt-history) .rt-map {height:clamp(226px,calc(100dvh - 533px),395px)}
+.rt-waypoints {display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.rt-waypoints h2 {flex-wrap:wrap;gap:4px 8px}
+.rt-waypoints h2 strong {font:italic 870 clamp(1.35rem,6.1vw,1.85rem)/1 var(--aero-font);color:var(--aero-lime)}
+.rt-editor .rt-tools {gap:4px;flex:none}
+.rt-editor .rt-tools button {flex:none;width:44px;border-radius:17px 6px}
+.rt-editor .rt-name svg {color:var(--aero-cyan);flex:none}
+.rt-editor .rt-commit .aero-cta {font-size:clamp(.91rem,3.8vw,1.05rem)}
+.rt-commit button {overflow-wrap:anywhere}
+.rt-editor .rt-name {display:flex;align-items:center;gap:8px;font-size:.9rem}
+.rt-editor .rt-name input:not([type=checkbox]) {min-width:0;min-height:44px;margin:0;padding:6px 9px}
+.rt-commit {display:grid;grid-template-columns:2fr 3fr;gap:7px}
+.rt-commit button {padding:6px;gap:4px;font-size:clamp(.9rem,3.8vw,1.07rem)}
+.rt-commit svg {flex:none}
+.rt-editor h1 {font-size:clamp(1.3rem,6.1vw,2rem);text-transform:uppercase;letter-spacing:-.025em}
+.rt-stage {display:flex;list-style:none;padding:0 3px;margin:2px 0 4px;font:italic 740 min(.9rem,4.2vw) var(--aero-font)}
+.rt-stage li {display:flex;align-items:center;gap:5px;color:#e0f4ff;text-shadow:0 1px 2px #03234e}
+.rt-stage li:not(:last-child){flex:1}
+.rt-stage li:not(:last-child)::after {content:"";height:3px;flex:1;background:#a5ecff7a;border-radius:4px;margin-right:6px}
+.rt-stage .rt-reached:not(:last-child)::after {background:linear-gradient(90deg,#bdff23,#2ec9ff)}
+.rt-stage b {min-width:24px;height:24px;display:grid;place-items:center;border-radius:50%;border:1px solid #bbebff;background:#00305b}
+.rt-stage .rt-reached b {background:var(--aero-press);color:#082346;box-shadow:0 0 10px #d3ff2191;text-shadow:none}
+.rt-tools,.rt-storage,.rt-choices {display:flex;flex-wrap:wrap;gap:5px}
+.rt-tools button,.rt-storage button,.rt-choices button {
+  flex:1;display:flex;align-items:center;justify-content:center;gap:5px;min-height:44px;
+  background:linear-gradient(179deg,#4588b5a0,#04294f 54%,#064276);border:1px solid var(--rt-edge);
+  box-shadow:inset 0 2px 3px #c2faff6e,0 2px 4px #0127;border-radius:14px;
+  padding:5px 6px;font-weight:700;font-size:clamp(.82rem,3.75vw,1rem);line-height:1.12;
+}
+.rt-choices button {flex-direction:column;flex:1 1 124px;padding:5px 2px;gap:2px}
+.rt-choices button:not(:only-child) b::before {
+  content:"";display:inline-block;width:16px;margin-right:5px;border-top:3px dashed #74edff;vertical-align:middle;
+}
+.rt-choices button[aria-pressed=true]:not(:only-child) b::before {border-top:3px solid currentColor}
+.rt-choices button b {font-style:italic;font-size:.95rem}
+.rt-editor .rt-summary {
+  gap:5px;background:var(--aero-glass);border-radius:23px;border:1px solid var(--rt-edge);box-shadow:var(--aero-rim);
+  padding:clamp(9px,2.6vw,15px);
+}
+.rt-editor .rt-summary h2 {color:#fff;font-size:1.04rem}
+.rt-editor button:disabled {opacity:.57}
+.rt-summary .aero-cta {font-size:clamp(.93rem,4.1vw,1.15rem)}
+.rt-venue {display:flex;align-items:center;gap:12px;text-shadow:0 1px 4px #001832}
+.rt-venue>svg {flex:none;box-sizing:content-box;padding:10px;background:#00254bdb;border-radius:16px;border:1px solid var(--rt-edge);color:var(--aero-lime);box-shadow:var(--aero-rim)}
+.rt-venue>div {min-width:0}
+.rt-page .rt-venue h1 {text-shadow:0 2px 2px #001533,0 2px 8px #001936;letter-spacing:-.025em}
+.rt-venue p {font-size:.94rem;font-weight:660}
+.rt-spec {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center;min-height:39px;align-items:center}
+.rt-spec b {font:italic 870 clamp(1.1rem,5vw,1.5rem)/1.18 var(--aero-font)}
+.rt-spec span {display:flex;align-items:center;justify-content:center;gap:5px;border-left:1px solid #aff6ff59;font:italic 640 .94rem var(--aero-font)}
+.rt-spec svg {color:var(--aero-cyan)}
+.rt-times {display:flex;flex-wrap:wrap;gap:8px}
+.rt-times>* {flex:1 1 130px;display:grid;align-content:center;justify-items:start;padding:7px 10px;gap:3px;text-align:left}
+.rt-times span {font:italic 730 clamp(.89rem,4vw,1.05rem)/1.16 var(--aero-font);display:flex;align-items:center;gap:6px}
+.rt-times span svg {color:var(--aero-cyan);flex-shrink:0}
+.rt-times strong {font:italic 890 clamp(1.29rem,6vw,1.8rem)/1.1 var(--aero-font);color:var(--aero-lime)}
+.rt-times em {color:#d1f6ff;font-size:.94rem}
+.rt-page .rt-times small {letter-spacing:0;font-size:.84rem}
+.rt-times>:only-child {display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.rt-starts a {padding-inline:10px;min-width:44px}
+.rt-starts a[aria-label] {flex-grow:0}
+.rt-page .rt-starts:has([aria-label]) {
+  display:grid;grid-template-columns:1fr 1.15fr 46px;gap:6px;
+}
+.rt-page .rt-starts:has([aria-label]) a {
+  font-size:clamp(.91rem,3.8vw,1.1rem);padding:6px 3px;gap:4px;
+  min-height:46px;line-height:1.13;text-wrap:balance;
+}
+.rt-page .rt-starts:has([aria-label]) a svg {flex:none}
+.rt-page .rt-history>.st-row strong {margin-left:auto;white-space:nowrap;font-variant-numeric:tabular-nums}
+.rt-page .rt-history>.st-row {gap:6px;padding:5px 6px}
+.rt-page .rt-history>.st-row>svg {margin-left:0}
+.rt-page .rt-history .sr-crest {width:32px;height:32px;flex:none;border:1px solid var(--team);border-radius:11px 5px}
+.rt-page .rt-history .sr-crest svg {color:var(--team)}
+.rt-page .rt-history bdi {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.35}
+.rt-place {font:italic 870 1rem/1 var(--aero-font);min-width:1.3em;text-align:center}
+.rt-page .rt-history>[data-own] {
+  border-radius:14px 5px;box-shadow:inset 0 1px 3px #fff,0 3px 9px #02183087;
+  background:linear-gradient(164deg,#fffff6a8,transparent 35%),linear-gradient(168deg,#a4e52f,#dafe25 53%,#89da14);
+}
+.rt-page .rt-history>[data-own],.rt-page .rt-history>[data-own]>:is(strong,svg) {color:#052046;text-shadow:none}
+.rt-page .rt-history>.st-row[aria-pressed=true] {outline:2px solid #85faff;border-radius:12px 5px}
+.rt-page .rt-times strong {font-variant-numeric:tabular-nums}
+@media (max-width:360px) {
+  .rt-page .rt-starts:has([aria-label]) {grid-template-columns:1fr 46px}
+  .rt-page .rt-starts:has([aria-label])>:first-child {grid-column:1/-1}
+}
+.rt-page .rt-history {padding:8px;gap:6px}
+.rt-history p {text-align:center}
+@media (max-height:700px) {
+  .rt-sign p {display:none}
+  .rt-hero {min-height:min(43vw,200px)}
+  .rt-page .rt-sign h1 {font-size:min(9vw,2.4rem)}
+  .rt-page .rt-actions .aero-glass {padding-block:5px}
+  .rt-first {padding-right:6%}
+  .rt-page .rt-summary {padding:7px}
+  .rt-page .rt-summary p {font-size:.88rem}
+}
+.rt-history h2 svg {color:var(--aero-lime)}
+.rt-history .st-row strong {font-style:italic;font-size:1.13rem}
+
+/* Training and race. The drawing is always the selected course and
+   progress. It has no decorative roads or simulated GPS samples. */
+.rt-page[data-route-view=run] {
+  --rt-safe-height:calc(100dvh - max(10px,env(safe-area-inset-top,0px)) - max(12px,env(safe-area-inset-bottom,0px)));
+  padding-bottom:max(12px,env(safe-area-inset-bottom,0px));
+  background:linear-gradient(#05345d44,#03224544 35%,#011e3eaa 81%),url('/street/riverside.webp') center /cover;
+}
+.rt-page[data-route-view=run] .aero-wrap:before {
+  background:linear-gradient(154deg,#012953e6 0%,#01295388 43%,transparent 76%);height:250px;
+}
+.rt-run {gap:10px}
+.rt-run>.rt-venue {align-items:center;min-height:clamp(82px,13vh,124px)}
+.rt-back {flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:50%}
+.rt-run:has(.rt-back) {gap:8px}
+.rt-run:has(.rt-back)>.rt-venue {min-height:clamp(68px,10dvh,100px);gap:8px}
+.rt-run:has(.rt-back) .rt-venue .rt-self {order:1;margin-left:auto}
+.rt-run:has(.rt-back)>.st-box {gap:8px;padding:12px;background:linear-gradient(130deg,#126194d9,#011e40ed 49%,#074475e8)}
+.rt-run:has(.rt-back) .rt-format {padding-bottom:7px}
+.rt-pregame>.sr-demo-link {grid-column:1/-1;align-self:end}
+.rt-run .rt-venue small {font-size:.86rem;color:#eeffff;font-style:italic;letter-spacing:.05em}
+.rt-run .rt-venue h1 {margin-top:5px}
+.rt-run .rt-caption:has(button)>small {display:block;padding-right:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rt-run[data-phase=waiting] .rt-format {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.rt-run[data-phase=waiting] .rt-format svg {display:inline-block;vertical-align:middle;margin-right:8px;color:var(--aero-lime)}
+.rt-run .rt-consent {color:#dcf7ff}
+.rt-run[data-phase=waiting] .rt-gps b {flex-wrap:wrap}
+.rt-run[data-phase=waiting] .rt-gps small {margin-left:auto;font-variant-numeric:tabular-nums}
+.rt-run[data-phase=waiting] .rt-stop {min-height:46px}
+.rt-run h2 {display:flex;align-items:center;gap:9px}
+/* Shared start-line artwork, identical to the Sprint prestart. */
+.rt-page[data-route-view=run]:has(.rt-run[data-phase=countdown]) {
+  background:linear-gradient(#03244477,transparent 31%,#011a3761 80%),url('/street/start-line.webp') center 43%/cover;
+}
+.rt-self {
+  display:block;overflow:hidden;flex:none;width:52px;height:52px;
+  background:var(--aero-glass);border:1px solid #c1fbff;border-radius:16px;box-shadow:var(--aero-rim);
+}
+.rt-self svg {display:block;width:100%;height:100%}
+.rt-format {padding-bottom:11px;border-bottom:1px solid #def8ff42}
+.rt-run .rt-verify {
+  display:flex;align-items:center;gap:12px;padding:12px;background:#06233b9c;
+  border:1px solid #98dbf47f;border-radius:14px;cursor:pointer;line-height:1.28;
+}
+.rt-run label {min-height:44px}
+.rt-run .rt-verify input {flex-shrink:0}
+.rt-run .rt-verify:has(:checked) {color:var(--aero-lime);border-color:var(--aero-lime)}
+.rt-gps {border-radius:16px;background:linear-gradient(115deg,#04345e,#075582);padding:11px 13px;border:1px solid #94deff}
+.rt-gps b {display:flex;align-items:center;gap:8px;font-size:1rem}
+.rt-gps p {margin:4px 0}
+.rt-gps.ready b {color:var(--aero-lime)}
+.rt-run:is([data-phase=waiting],[data-phase=countdown],[data-phase=running],[data-phase=saving])>.rt-venue {min-height:65px}
+.rt-run:is([data-phase=waiting],[data-phase=running],[data-phase=saving],[data-phase=countdown]) h1 {font-size:clamp(1.25rem,6.2vw,2rem);line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rt-run progress {width:100%;height:13px;border-radius:20px;overflow:hidden;background:#011936;border:1px solid #9ed5ff;accent-color:var(--aero-lime);appearance:none}
+.rt-run progress::-webkit-progress-bar {background:#011936}
+.rt-run progress::-webkit-progress-value {background:var(--aero-press);border-radius:20px}
+.rt-run:is([data-phase=running],[data-phase=saving],[data-phase=countdown]) {min-height:var(--rt-safe-height)}
+.rt-run:is([data-phase=running],[data-phase=saving],[data-phase=countdown])>.st-box {
+  flex:1;text-align:center;border:0;background:none;box-shadow:none;padding:0;gap:11px;
+}
+.rt-live-trace {
+  display:flex;flex-direction:column;align-items:center;justify-content:center;margin-top:auto;
+  border-radius:20px;box-shadow:var(--aero-rim);
+  background:linear-gradient(90deg,#acebff0f 1px,transparent 1px) center / 22px 22px,
+    linear-gradient(#acebff0f 1px,transparent 1px) center / 22px 22px,var(--aero-glass);
+}
+.rt-run:is([data-phase=running],[data-phase=saving]) strong {
+  align-self:center;background:#022244dc;border-radius:20px;
+  padding:6px 12px;color:var(--aero-lime);font-size:.97rem;
+}
+.rt-live-trace svg {width:100%;height:clamp(120px,24dvh,230px)}
+.rt-clock {
+  font:italic 880 min(17.6vw,6.4rem)/1.1 var(--aero-font);
+  font-variant-numeric:tabular-nums;letter-spacing:-.015em;text-align:center;
+  text-shadow:0 3px 0 #064272,0 5px 8px #010f2abf;
+}
+.rt-clock[data-long] {font-size:min(15vw,5.5rem)}
+.rt-run .rt-live-label {align-self:center;display:flex;align-items:center;gap:8px;font:italic 760 .94rem var(--aero-font);color:#fff;padding:6px 14px;background:#011936cf;border-radius:24px;border:1px solid #ffc8ce}
+.rt-live-label::before {content:"";width:9px;height:9px;border-radius:50%;background:#ff436d;box-shadow:0 0 0 3px #ff436d36}
+.rt-telemetry {
+  display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;
+  padding:6px 12px;border-radius:20px 10px;background:var(--aero-glass);box-shadow:var(--aero-rim)
+}
+.rt-telemetry span {display:flex;align-items:center;gap:5px;color:#ffdea2;font:italic 780 .95rem/1.2 var(--aero-font)}
+.rt-telemetry span[data-ready=true]{color:#bbf6ff}
+.rt-run .rt-telemetry .rt-live-label {padding:2px 6px;background:none;border:0}
+.rt-screen {font:600 .85rem/1.2 var(--aero-font);color:#e1faff;text-shadow:0 1px 5px #001731}
+.rt-live-progress {
+  display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;width:100%;
+  border-radius:0 0 20px 20px;padding:8px 14px;border-top:1px solid #acebff61;
+  font:italic 840 clamp(1.05rem,5vw,1.42rem)/1.2 var(--aero-font);color:#fff;
+  background:linear-gradient(180deg,#03284aa6,#020e21a6);font-variant-numeric:tabular-nums
+}
+.rt-live-progress small {display:block;text-align:left;color:#b1e6ff;font:700 .8rem/1.2 var(--aero-font)}
+.rt-live-progress span:last-child small {text-align:right}
+.rt-live-progress>span:first-child {color:var(--aero-lime)}
+.rt-run .rt-stop {background:linear-gradient(173deg,#416889,#082944 73%);box-shadow:var(--aero-rim)}
+.rt-run[data-phase=countdown] .rt-format {
+  align-self:center;background:var(--aero-glass);border-radius:22px;border:1px solid var(--rt-edge);
+  padding:7px 17px;font-size:1.04rem;box-shadow:var(--aero-rim);
+}
+.rt-countdown {
+  position:relative;isolation:isolate;flex:1;display:grid;align-content:end;justify-items:center;
+  gap:12px;padding:0 6px;
+}
+.rt-countdown:before {
+  content:"";position:absolute;bottom:min(12.5dvh,103px);z-index:-1;
+  width:84%;left:8%;height:min(14dvh,130px);transform:rotate(-12deg);
+  border-radius:50%;border:2px solid #96ebffaf;border-top-color:transparent;
+  box-shadow:inset 0 -3px 4px #54eafa,0 4px 9px #0abefa;
+}
+.rt-countdown span {
+  font:italic 860 1.24rem/1.1 var(--aero-font);letter-spacing:.2em;color:#e3fcff;
+  text-shadow:0 2px 3px #00162c,0 0 15px #0051bd;
+}
+.rt-countdown strong {
+  font:italic 900 min(44vw,23dvh,190px)/1 var(--aero-font);
+  letter-spacing:-.06em;padding-inline:.1em .2em;
+  background:var(--aero-silver,linear-gradient(#fff,#8bbce2 53%,#fff 86%));
+  background-clip:text;color:transparent;filter:var(--rt-shadow);
+}
+.rt-countdown progress {margin-block:14px 3px}
+@media(prefers-reduced-motion:no-preference) {
+  .rt-countdown strong {animation:rt-tick .25s ease-out}
+  .rt-actions a:active,.rt-actions button:active,.rt-switch button:active {transform:scale(.97)}
+  @keyframes rt-tick {from{transform:scale(.88)}}
+}
+@media(max-height:700px) {
+  .rt-run>.rt-venue {min-height:80px}
+  .rt-run,.rt-run>.st-box {gap:8px}
+  .rt-run>.st-box {padding:10px}
+  .rt-run:has(.rt-back)>.st-box {padding:8px;gap:5px}
+  .rt-run:has(.rt-back) .rt-verify {padding:7px}
+  .rt-run:has(.rt-back)>.st-box p {font-size:.88rem}
+  .rt-run:has(.rt-back) .rt-format {font-size:1.04rem;padding-bottom:5px}
+  .rt-run:has(.rt-back)>.rt-venue {min-height:54px}
+  .rt-page .rt-first {min-height:74px}
+  .rt-page[data-route-view=detail] .aero-wrap {gap:5px}
+  .rt-run:has(.rt-back) .rt-venue h1 {font-size:clamp(1.2rem,5.8vw,1.7rem)}
+  .rt-stage {position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+  .rt-page .rt-editor .rt-switch {padding-block:1px}
+  .rt-page .rt-editor .rt-summary {gap:4px}
+  .rt-live-trace svg {height:min(19dvh,132px)}
+  .rt-run:is([data-phase=running],[data-phase=saving],[data-phase=countdown])>.st-box {gap:7px}
+  .rt-countdown {gap:5px}
+  .rt-gps {padding:8px}
+  .rt-gps p {margin:2px 0}
+}
+@media(max-width:360px) {
+  .rt-tools button,.rt-storage button {flex-direction:column;gap:3px;padding:4px}
+  .rt-actions {gap:6px}
+  .rt-actions .aero-glass {padding-inline:3px}
+  .rt-stage {font-size:min(.83rem,4.2vw)}
+  .rt-spec span {font-size:.85rem}
+  .rt-spec svg {display:none}
+  .rt-waypoints h2 {flex:1}
+  .rt-editor .rt-tools {gap:2px}
+  .rt-editor .rt-commit .aero-cta svg {display:none}
+  .rt-tools button {min-width:44px}
+  .rt-editor .rt-summary .rt-waypoints h2 {font-size:.94rem}
+}
+
+/* A visible next action even when the map takes up the first screen. */
+.rt-editor .rt-titlebar:has(.rt-jump) {
+  grid-template-columns:44px minmax(0,1fr) auto;gap:6px;
+}
+.rt-editor .rt-titlebar .rt-jump {
+  display:flex;align-items:center;justify-content:center;gap:2px;width:auto;padding-inline:10px 6px;
+  color:#002751;background:var(--aero-press);border-radius:20px;
+  font:italic 850 .93rem/1.1 var(--aero-font);
+}
+.rt-editor .rt-titlebar:has(.rt-jump) h1 {
+  font-size:clamp(1.05rem,5.25vw,1.9rem);line-height:1.04;
+}
+.rt-editor .rt-summary {scroll-margin-block:8px var(--aero-bottom)}
+.rt-editor .rt-summary p strong {color:#fff;font-weight:710}
+.rt-editor .rt-tools button:not(:disabled) {color:#e2fbff}
+.rt-editor .rt-tools button:active:not(:disabled) {color:#052846;background:var(--aero-press)}
+.rt-editor .rt-commit .aero-cta {font-weight:860}
+
+@media(max-height:560px){
+  .rt-run:is([data-phase=running],[data-phase=saving])>.rt-venue {min-height:48px}
+  .rt-run:is([data-phase=running],[data-phase=saving])>.st-box {gap:5px}
+  .rt-live-progress {padding:5px 10px}
+  .rt-clock {font-size:min(16vw,10dvh)}
+  .rt-telemetry {padding:5px 8px}
+  .rt-telemetry span,.rt-run .rt-telemetry .rt-live-label {font-size:.86rem}
+}
+.rt-run .rt-post-time {display:flex;gap:10px;align-items:center;padding-inline:8px;line-height:1.2}
+.rt-run .rt-post-time input {flex-shrink:0}
+.rt-run:has(.route-lobby) .rt-disclosure {color:#bcecff;text-wrap:balance}
+@media (max-height:700px) {
+  .rt-run:has(.route-lobby) .rt-verify,.rt-run:has(.route-lobby) .rt-post-time {
+    font-size:.86rem;gap:8px;letter-spacing:0;padding:4px 6px
+  }
+  .rt-run .route-lobby {padding-top:6px;gap:5px}
+  .rt-run .route-lobby>small {display:none}
+  .rt-run .route-lobby h2 {font-size:1.05rem}
+  .rt-run .route-ready span {padding:5px 7px}
+}
+
+/* Only the commit action uses the lime race finish. The stage and
+   storage switches are selection indicators, not submit buttons. */
+.rt-editor .rt-switch [aria-pressed=true],
+.rt-editor .rt-choices [aria-pressed=true],
+.rt-editor .rt-storage [aria-pressed=true] {
+  color:#052650;background:linear-gradient(white,#d9faff 20%,#acd8f8 49%,#def5ff 82%,white);
+  border-color:#c3f6ff;box-shadow:inset 0 1px 5px #2285b4aa,0 0 6px #4ccaff75;
+}
+.rt-editor .rt-commit {scroll-margin-block:6px calc(var(--aero-bottom) + 4px)}
+.rt-editor .rt-titlebar .rt-jump {background:var(--aero-glass);color:#e2faff}
+.rt-editor .rt-titlebar .rt-jump svg {color:var(--aero-lime)}
+.rt-page .rt-editor .rt-summary {
+  background:linear-gradient(108deg,#0065a16e,transparent 58%),var(--aero-glass);
+}
+.rt-editor .rt-waypoints h2 {align-items:baseline;color:#c0e8ff;font-size:.94rem}
+.rt-editor .rt-waypoints h2 strong {letter-spacing:-.03em}
+.rt-editor .rt-storage button {border-radius:16px 8px}
+.rt-storage-warning {
+  display:grid;gap:6px;padding:7px 8px;
+  background:linear-gradient(110deg,#133457,#021b39);border-left:3px solid #ffd375;
+  border-radius:6px 15px 15px 6px;
+}
+.rt-editor .rt-storage-warning p[role=alert] {margin:0;color:#e3f5ff}
+.rt-editor .rt-storage-warning p strong {display:block;color:#ffdf92}
+.rt-editor .rt-storage-warning button {padding:5px 7px;font-size:.95rem}
+
+@media (max-height:740px) and (orientation:portrait) {
+  .aero-page.rt-page[data-route-view=editor] {padding-top:max(3px,env(safe-area-inset-top,0px))}
+  .rt-page .rt-editor {gap:4px}
+  .rt-page .rt-editor .rt-view {grid-template-rows:minmax(202px,1fr)}
+  .rt-page .rt-editor .rt-summary {gap:4px;padding:7px}
+  .rt-page .rt-editor .rt-summary p {font-size:.84rem;line-height:1.16}
+  .rt-editor .rt-storage button {padding:4px;gap:3px}
+  .rt-editor .rt-commit button {padding:5px 3px}
+}
+@media (min-width:540px) and (max-height:520px) and (orientation:landscape) {
+  .aero-page.rt-page[data-route-view=editor] {padding-top:max(2px,env(safe-area-inset-top,0px))}
+  .rt-page[data-route-view=editor] .aero-wrap {width:min(100%,1080px)}
+  .rt-page .rt-editor {
+    display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);
+    gap:4px 8px;align-items:start;align-content:start;min-height:0;grid-template-rows:auto auto auto;
+  }
+  .rt-editor .rt-titlebar {grid-area:1/1;align-self:center}
+  .rt-editor .rt-titlebar:has(.rt-jump) h1,.rt-editor .rt-titlebar h1 {font-size:clamp(.97rem,2.7vw,1.4rem)}
+  .rt-editor .rt-titlebar .rt-jump {font-size:.83rem;padding-inline:6px}
+  .rt-editor .rt-stage {position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+  .rt-editor .rt-switch {grid-area:1/2}
+  .rt-editor .rt-switch>* {font-size:.95rem}
+  .rt-page .rt-editor .rt-view {
+    grid-area:2/1/4/2;grid-template-rows:max(198px,calc(100dvh - var(--aero-bottom) - 103px - env(safe-area-inset-top,0px)));
+    gap:3px;
+  }
+  .rt-editor .rt-attribution {font-size:.7rem;line-height:1.2}
+  .rt-page .rt-editor .rt-summary {grid-area:2/2;gap:4px;padding:6px;min-width:0}
+  .rt-editor .sr-height {grid-area:3/2}
+  .rt-page .rt-editor .rt-summary p {font-size:.84rem;line-height:1.18}
+  .rt-editor .rt-commit button,.rt-editor .rt-commit .aero-cta {font-size:.9rem;gap:3px;padding:4px}
+  .rt-editor .rt-commit {grid-template-columns:minmax(90px,1fr) 1.8fr;gap:4px}
+  .rt-editor .rt-storage button {padding:3px;font-size:.85rem;gap:3px}
+  .rt-editor .rt-storage {gap:3px}
+  .rt-editor .rt-waypoints {flex-wrap:nowrap}
+  .rt-editor .rt-waypoints h2 {font-size:.83rem;gap:3px}
+  .rt-editor .rt-waypoints h2 strong {font-size:1.26rem}
+  .rt-editor .rt-tools {gap:2px}
+  .rt-editor .rt-name svg {display:none}
+}
+@media (min-width:540px) and (max-width:680px) and (max-height:520px) {
+  .rt-editor .rt-storage button {flex-direction:column;padding:2px}
+  .rt-editor .rt-commit .aero-cta svg {display:none}
+  .rt-editor .rt-commit .aero-cta {font-size:.85rem}
+}
+
+@media (max-height:610px) and (orientation:portrait) {
+  .rt-editor .rt-titlebar .rt-jump {background:var(--aero-press);color:var(--aero-navy)}
+  .rt-editor .rt-titlebar .rt-jump svg {color:currentColor}
+}
+@media (min-width:540px) and (max-height:350px) {
+  .rt-page .rt-editor .rt-summary {gap:2px;padding:2px 5px}
+  .rt-page .rt-editor .rt-summary p {font-size:.8rem;line-height:1.13}
+  .rt-page .rt-editor {row-gap:2px}
+  .rt-editor .rt-storage button {font-size:.79rem;line-height:1}
+}
+
+/* A course briefing uses the saved points only. The runner artwork is a
+   backdrop, never a base map. Live telemetry keeps the full-width trace. */
+.rt-run .rt-pregame {
+  display:grid;align-items:center;border-radius:27px 8px;
+  grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr) auto;
+  gap:4px;padding:12px;
+  min-height:clamp(246px,calc(100dvh - 482px),380px);
+  background:linear-gradient(90deg,#001938ef,#00285489 43%,transparent 73%),
+    linear-gradient(0deg,#002148 1%,transparent 34%),url('/street/courses.webp') 85% 50% / cover;
+  border-color:#aceaff;box-shadow:var(--aero-rim),inset 0 1px 5px #c9fcffb0;
+}
+.rt-pregame .rt-brief-title {display:flex;align-items:center;gap:12px}
+.rt-brief-title small {
+  font:italic 930 .85rem/1.05 var(--aero-font);color:#082346;text-shadow:none;
+  background:linear-gradient(#ecff87,#bdff15);padding:5px 10px 5px 8px;
+  border-radius:12px 3px;white-space:nowrap;box-shadow:0 2px 6px #002248a8;
+}
+.rt-pregame .rt-brief-title strong {
+  font:italic 940 clamp(1.7rem,8vw,2.4rem)/1 var(--aero-font);
+  color:white;letter-spacing:-.03em;filter:drop-shadow(0 3px 1px #00234c);
+}
+.rt-pregame>.rt-briefing {
+  width:61%;height:100%;max-height:206px;min-height:0;
+  filter:drop-shadow(1px 3px 3px #001c3ad1);
+}
+.rt-pass {opacity:0}
+@media (prefers-reduced-motion:no-preference) {
+  .rt-pass {stroke-dasharray:13 100;animation:rt-guide 1.65s .22s ease-out 2}
+  @keyframes rt-guide {0%{stroke-dashoffset:13;opacity:0} 14%,78%{opacity:1} 100%{stroke-dashoffset:-100;opacity:0}}
+}
+.rt-pregame>.sr-demo-link {background:linear-gradient(165deg,#0777bbde,#02285be6 62%,#057299d9)}
+.rt-run .rt-signal b {color:#dcff77}
+.rt-run:has(.rt-pregame) .rt-verify {padding:8px 10px}
+.rt-run:has(.rt-pregame)>.st-box {gap:6px}
+.rt-run:has(.rt-pregame)>.st-box>.aero-cta {min-height:49px}
+@media (max-height:740px) {
+  .rt-run .rt-pregame {padding:7px;min-height:clamp(164px,calc(100dvh - 452px),280px)}
+  .rt-pregame .rt-brief-title strong {font-size:1.55rem}
+  .rt-pregame>.rt-briefing {max-height:clamp(74px,calc(100dvh - 558px),180px)}
+}
+@media (max-height:600px) and (orientation:portrait) {
+  .rt-page:has(.rt-pregame) {padding-top:max(2px,env(safe-area-inset-top,0px))}
+  .rt-run:has(.rt-pregame) {gap:4px}
+  .rt-run:has(.rt-pregame)>.rt-venue {min-height:46px}
+  .rt-run .rt-pregame {grid-template-columns:44% 1fr;grid-template-rows:1fr auto;min-height:110px;padding:5px}
+  .rt-pregame .rt-brief-title {display:grid;justify-items:start;gap:3px}
+  .rt-pregame>.rt-briefing {
+    max-height:54px;width:75%;background:#001d42bf;border-radius:12px;
+  }
+  .rt-pin circle:first-child {r:22px}
+  .rt-pin circle:nth-child(2) {r:20px}
+  .rt-pin text {font-size:27px;transform:translateY(3px)}
+  .rt-run:has(.rt-pregame)>.st-box {gap:4px;padding:6px}
+  .rt-run:has(.rt-pregame)>.st-box p {font-size:.83rem;line-height:1.18}
+  .rt-run:has(.rt-pregame) .rt-verify,.rt-run:has(.rt-pregame) .rt-post-time {padding:4px 6px;font-size:.84rem;gap:6px}
+  .rt-run:has(.rt-pregame)>.st-box>.aero-cta {min-height:44px}
+}
+@media (min-width:540px) and (max-height:520px) and (orientation:landscape) {
+  .rt-page:has(.rt-pregame) {padding-top:max(3px,env(safe-area-inset-top,0px))}
+  .rt-page:has(.rt-pregame) .aero-wrap {width:min(100%,1040px)}
+  .rt-run:has(.rt-pregame) {
+    display:grid;grid-template-columns:minmax(0,46fr) minmax(0,54fr);
+    grid-template-rows:auto 1fr;gap:4px 8px;align-items:start;
+  }
+  .rt-run:has(.rt-pregame)>.rt-venue {min-height:46px}
+  .rt-run:has(.rt-pregame)>.rt-venue h1 {font-size:clamp(1.04rem,2.6vw,1.56rem)}
+  .rt-run .rt-pregame {grid-area:2/1;min-height:0;height:max(188px,calc(100dvh - var(--aero-bottom) - 70px - env(safe-area-inset-top,0px)))}
+  .rt-run:has(.rt-pregame)>.st-box {grid-area:1/2/3/3;min-width:0;padding:7px;gap:4px}
+  .rt-run:has(.rt-pregame)>.st-box p {font-size:.84rem;line-height:1.18}
+  .rt-run:has(.rt-pregame) .rt-verify,.rt-run:has(.rt-pregame) .rt-post-time {padding:4px 7px;font-size:.9rem;gap:6px}
+  .rt-pregame>.rt-briefing {max-height:165px}
+}
+
+@media (max-height:600px) {
+  .rt-run:has(.rt-pregame) .rt-format {padding-bottom:2px;font-size:1.03rem}
+  .rt-run:has(.rt-pregame) .rt-verify {font-size:.82rem;padding-inline:4px;gap:6px;letter-spacing:0}
+  .rt-run:has(.rt-pregame)>.st-box>.aero-cta {min-height:44px}
+}
+
+/* With the phone sideways, use a separate lane for the countdown or
+   course. Keep cancellation in the first viewport during rotation. */
+.rt-run .rt-venue>div {min-width:0}
+.rt-run .rt-telemetry span[data-ready=false] {color:#ffe098}
+.rt-run .rt-live-trace[data-stale=true] svg {opacity:.55}
+@media(min-width:540px) and (max-height:540px) and (orientation:landscape) {
+  .rt-page[data-route-view=run]:has(.rt-run:is([data-phase=countdown],[data-phase=running],[data-phase=saving])) .aero-wrap {width:min(100%,1080px)}
+  .rt-page[data-route-view=run]:has(.rt-run[data-phase=countdown]) {
+    background:linear-gradient(90deg,#002046aa,transparent 28%,#02234b 56%,#001634),
+      url('/street/start-line.webp') left 38% / max(56vw,64dvh) auto no-repeat,#02234b
+  }
+  .rt-run:is([data-phase=countdown],[data-phase=running],[data-phase=saving]) {
+    display:grid;grid-template-columns:minmax(0,46fr) minmax(0,54fr);
+    gap:6px clamp(12px,3vw,34px);align-items:center;
+  }
+  .rt-run:is([data-phase=countdown],[data-phase=running],[data-phase=saving])>.st-box {display:contents}
+  .rt-run:is([data-phase=countdown],[data-phase=running],[data-phase=saving])>.rt-venue {
+    grid-area:1/1;min-height:44px;align-self:start;gap:7px
+  }
+  .rt-run:is([data-phase=countdown],[data-phase=running],[data-phase=saving]) .rt-self {width:44px;height:44px}
+  .rt-run:is([data-phase=countdown],[data-phase=running],[data-phase=saving]) h1 {font-size:clamp(1.15rem,4vw,1.9rem);margin:0}
+  .rt-run[data-phase=countdown] {grid-template-rows:auto 1fr auto auto}
+  .rt-run[data-phase=countdown] .rt-format {grid-area:1/2;justify-self:center;padding:5px 12px}
+  .rt-run[data-phase=countdown] .rt-countdown {grid-area:2/2;gap:3px;align-content:center}
+  .rt-run[data-phase=countdown] .rt-countdown strong {font-size:min(28dvh,16vw)}
+  .rt-countdown:before {bottom:24%;height:34%}
+  .rt-countdown progress {margin:3px 0}
+  .rt-run[data-phase=countdown] .rt-gps {grid-area:3/1/5/2;align-self:end;text-align:left}
+  .rt-run[data-phase=countdown] .rt-stop {grid-area:3/2/5/3;align-self:end}
+  .rt-run:is([data-phase=running],[data-phase=saving]) {grid-template-rows:auto auto 1fr auto auto}
+  .rt-run .rt-clock {grid-area:3/1;font-size:clamp(2rem,8.35vw,5.6rem)}
+  .rt-run .rt-clock[data-long] {font-size:7vw}
+  .rt-run .rt-telemetry {grid-area:2/1;justify-content:center;gap:4px 10px;padding:5px}
+  .rt-run .rt-telemetry span,.rt-run .rt-telemetry .rt-live-label {font-size:clamp(.77rem,2.2vw,.99rem);padding:0}
+  .rt-run .rt-live-trace {grid-area:1/2/5/3;margin:0;align-self:stretch;min-height:0}
+  .rt-live-trace svg {flex:1;min-height:100px;height:0}
+  .rt-live-progress {font-size:clamp(.95rem,2.7vw,1.4rem);gap:6px;padding:7px 10px}
+  .rt-run[data-phase=running] .rt-stop {grid-area:5/2}
+  .rt-run .rt-screen {grid-area:5/1;text-wrap:balance}
+  .rt-run:is([data-phase=running],[data-phase=saving]) .st-box>strong {grid-area:4/1}
+  .rt-run[data-phase=saving] .st-box>p {grid-area:5/1/6/3}
+}
+
+.rt-run .st-box .rt-gap {
+  display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:3px 10px;
+  padding:6px 10px;justify-self:center;line-height:1.13;
+  background:linear-gradient(160deg,#084170ed,#011f40ef);
+  color:white;box-shadow:inset 0 1px 0 #c6fbffad
+}
+.rt-gap span {display:flex;align-items:center;gap:6px;color:#99f4ff}
+.rt-gap span:before {
+  content:"";width:11px;height:11px;transform:rotate(45deg);background:white;
+  border:2px solid #006fae;box-shadow:0 0 0 1px #8dfaff
+}
+.rt-live-trace:has(.rt-ghost-point) .rt-live-progress span:first-child small:before {
+  display:inline-block;content:"";width:9px;height:9px;background:#d1ff0b;
+  border:1px solid white;border-radius:50%;margin-right:4px
+}
+
+/* Keep the first route reachable above the dock on compact screens.
+   In landscape the cover and mode controls sit beside the course list. */
+.rt-page .rt-directory .rt-nearby {
+  color:#c6efff;font-size:.86rem;line-height:1.15;
+}
+@media (max-height:590px) {
+  .rt-page[data-route-view=directory] {padding-top:max(5px,env(safe-area-inset-top))}
+  .rt-page[data-route-view=directory] .aero-wrap {gap:5px}
+  .rt-page .rt-hero {min-height:0;position:relative}
+  .rt-page .rt-hero-art {top:11px;max-height:170px;object-fit:cover;object-position:55% 22%}
+  .rt-page .rt-sign {margin-top:5px;padding-bottom:5px}
+  .rt-page .rt-sign h1 {font-size:clamp(1.7rem,5.9dvh,2.1rem)}
+  .rt-modes {padding:2px}
+  .rt-page .rt-actions .aero-glass {min-height:64px;gap:2px;padding:3px;font-size:.86rem}
+  .rt-page .rt-actions .aero-glass svg {width:23px}
+  .rt-page .rt-directory {padding:7px;gap:5px;border-radius:20px}
+  .rt-page .rt-course {min-height:56px;padding:5px 7px;gap:7px}
+  .rt-page .rt-course>span {font-size:1.02rem}
+  .rt-page .rt-course small {margin-top:3px;font-size:.83rem}
+  .rt-page .rt-search button {min-width:80px;padding:6px}
+}
+/* Keep the chrome lettering readable from the first paint. Reserve the
+   coach's four-line slot even after dismissal so the controls stay put. */
+@media (max-width:370px) and (orientation:portrait) {
+  .rt-hero .rt-titlebar {min-height:64px}
+}
+@media (max-width:370px) and (max-height:590px) and (orientation:portrait) {
+  .rt-page .rt-sign {padding-bottom:0}
+  .rt-page .rt-sign h1 {font-size:clamp(1.5rem,4.4dvh,1.7rem)}
+}
+@media (min-width:550px) and (max-height:590px) and (orientation:landscape) {
+  .rt-page[data-route-view=directory] .aero-wrap {
+    width:min(100%,1040px);display:grid;grid-template-columns:minmax(0,.94fr) minmax(0,1.06fr);
+    grid-template-rows:auto auto 1fr;column-gap:12px;align-items:start;
+  }
+  .rt-page .rt-hero {min-height:min(42dvh,21vw)}
+  .rt-page .rt-hero-art {left:-4%;width:108%;max-height:min(61dvh,33vw);border-radius:26px}
+  .rt-page .rt-sign {margin-top:clamp(5px,3.8dvh,24px)}
+  .rt-page .rt-sign h1 {font-size:clamp(1.45rem,4.2vw,2.6rem)}
+  .rt-page .rt-directory {grid-area:1/2/4/3}
+  .rt-page .rt-modes>* {font-size:clamp(.79rem,2.2vw,1.05rem);gap:3px}
+  .rt-page .rt-actions {gap:4px}
+  .rt-page .rt-actions .aero-glass {font-size:clamp(.77rem,2.2vw,1rem)}
+}
+
+/* On a short phone show the start controls before record details. Keep
+   the complete 44px map toolbar and a separate, visible recovery action. */
+@media (max-height:650px) {
+  .rt-page[data-route-view=detail] .aero-wrap {gap:5px}
+  .rt-page[data-route-view=detail] .rt-route-title {gap:4px}
+  .rt-page[data-route-view=detail] .rt-times {order:1}
+  .rt-page[data-route-view=detail] .rt-starts~* {order:2}
+  .rt-page .rt-starts:has([aria-label]) {grid-template-columns:1fr 1.15fr 44px}
+  .rt-page .rt-starts:has([aria-label])>:first-child {grid-column:auto}
+  .rt-page .rt-starts:has([aria-label]) a:not([aria-label]) svg {display:none}
+}
+@media (min-width:540px) and (max-height:530px) and (orientation:landscape) {
+  .rt-page[data-route-view=detail] .aero-wrap:has(.rt-route-title) {
+    display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);
+    gap:5px 10px;width:min(100%,1024px);align-items:center;
+  }
+  .rt-page[data-route-view=detail] .aero-wrap>* {grid-column:1/-1}
+  .rt-page[data-route-view=detail] .aero-wrap>.rt-route-title {grid-column:2;grid-row:1}
+  .rt-page[data-route-view=detail] .rt-view {display:contents}
+  .rt-page[data-route-view=detail] .rt-view .rt-map {
+    grid-area:1/1/4/2;
+    height:clamp(226px,calc(100dvh - var(--aero-bottom) - max(10px,env(safe-area-inset-top))),345px)
+  }
+  .rt-page[data-route-view=detail] .rt-view>:is(.rt-retry,.rt-attribution) {grid-column:2}
+  .rt-page[data-route-view=detail] .rt-view>.st-note {grid-column:1/-1;order:1}
+  .rt-page[data-route-view=detail] .aero-wrap>.rt-starts {grid-area:2/2}
+  .rt-page[data-route-view=detail] .rt-titlebar:not(:has(a:nth-of-type(2))) {grid-template-columns:44px minmax(0,1fr)}
+  .rt-page[data-route-view=detail] .rt-venue h1 {font-size:clamp(1.13rem,3.3vw,1.58rem)}
+  .rt-page[data-route-view=detail] .rt-venue p {font-size:.81rem}
+  .rt-page[data-route-view=detail] .rt-spec svg {display:none}
+  .rt-page[data-route-view=detail] .rt-spec span {font-size:.84rem}
+}
+@media (min-width:540px) and (max-width:740px) and (max-height:530px) and (orientation:landscape) {
+  .rt-page[data-route-view=detail] .rt-starts:has([aria-label]) {grid-template-columns:1fr 44px}
+  .rt-page[data-route-view=detail] .rt-starts:has([aria-label])>:first-child {grid-column:1/-1}
+  .rt-page[data-route-view=detail] .rt-starts:has([aria-label]) a {min-height:44px}
+}
+
+/* On a stopped attempt keep the reason in the course artwork. It replaces
+   the start banner, so sharing and restart retain their original space. */
+.rt-pregame>.rt-gps {
+  justify-self:start;border-radius:12px 6px;padding:7px 11px;
+  background:linear-gradient(116deg,#011c38fa,#07325cef);
+  border-color:#ffe08b;box-shadow:0 3px 8px #00173682
+}
+.rt-pregame>.rt-gps b {color:#ffe28c;font-style:italic}
+.rt-pregame>.rt-gps p {margin:2px 0 0;font-size:.92rem;line-height:1.22}
+.rt-run[data-phase=error] .rt-venue small {font-size:.83rem;letter-spacing:0;text-transform:uppercase}
+@media (min-height:741px) {
+  .rt-pregame>.rt-gps {width:60%}
+  .rt-run[data-phase=error] .rt-briefing {
+    max-height:clamp(70px,calc(100dvh - 650px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)),206px)
+  }
+}
+@media (max-height:600px) {
+  .rt-pregame>.rt-gps {padding:3px 6px}
+  .rt-pregame>.rt-gps p {font-size:.83rem;margin:0;line-height:1.13}
+}
+@media (max-height:740px) and (orientation:portrait) {
+  .rt-run[data-phase=error] .rt-pregame {grid-template-rows:1fr auto;grid-template-columns:64% 1fr}
+  .rt-run[data-phase=error] .rt-briefing {width:100%;background:#001d42bf;border-radius:12px}
+  .rt-pregame>.rt-gps {width:100%}
+  .rt-pregame>.rt-gps b {font-size:.84rem;gap:4px}
+}
+
+/* With the dock retired, give the course the spare height while keeping
+   the signal and cancel action together near the runner's thumb. */
+.rt-run[data-phase=waiting] .rt-gps b {font-size:clamp(1rem,5vw,1.35rem)}
+.rt-run[data-phase=waiting] .rt-gps small {font-size:.87rem}
+@media (orientation:portrait) {
+  .rt-run[data-phase=waiting] {
+    display:grid;grid-template-rows:auto minmax(min-content,1fr) auto;
+    grid-template-columns:minmax(0,1fr);min-height:var(--rt-safe-height);
+  }
+  .rt-run[data-phase=waiting] .rt-pregame {
+    grid-template-rows:auto minmax(0,1fr);grid-template-columns:1fr;
+    background-position:65% center;
+  }
+  .rt-run[data-phase=waiting] .rt-briefing {width:61%;max-height:clamp(86px,26dvh,250px);background:none}
+  .rt-run[data-phase=waiting] .rt-brief-title {display:flex}
+}
+@media (orientation:landscape) and (min-width:540px) and (max-height:520px) {
+  .rt-run[data-phase=waiting] .rt-pregame {height:calc(var(--rt-safe-height) - 65px)}
+  .rt-run[data-phase=waiting]>.st-box {align-self:center}
+}

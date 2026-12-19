@@ -1,0 +1,393 @@
+// node scripts/qa-account-plans.mjs dist /tmp/account-plans
+// Production entry, synthetic sessions, intercepted HTTP only. No live services.
+import { inboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
+import assert from 'node:assert/strict'
+import { mkdir } from 'node:fs/promises'
+import { createRequire } from 'node:module'
+import { resolve, sep } from 'node:path'
+
+const { chromium } = createRequire(import.meta.url)(process.env.STREET_QA_PLAYWRIGHT || 'playwright')
+const [dist, output] = process.argv.slice(2)
+assert.ok(dist && output, 'Expected offline preview dist and screenshot directory')
+await mkdir(output, {recursive:true})
+const root = resolve(dist)
+const origin = 'http://127.0.0.1:4173'
+const sessionKey = 'sb-runnit-preview-auth-token'
+function account(n, display_name) {
+  const id = '10000000-0000-4000-8000-00000000000'+n
+  const session_id = '20000000-0000-4000-8000-00000000000'+n
+  const payload = Buffer.from(JSON.stringify({sub:id,session_id})).toString('base64url')
+  return {
+    access_token:'header.'+payload+'.sig', refresh_token:'fixture-'+n, expires_at:Math.floor(Date.now()/1000)+3600,
+    user:{id,user_metadata:{display_name},app_metadata:{provider:'email'},aud:'authenticated'}
+  }
+}
+const owner = account(1, 'AeroPilot')
+const second = account(2, 'NorthWing')
+const rpc = '/rest/v1/rpc/rival_contacts'
+let sequence=0
+const version=()=> '30000000-0000-4000-8000-'+String(++sequence).padStart(12,'0')
+function contact(n,name,state='available'){
+  return {id:account(n,name).user.id,name,state,version:state==='available'?null:version()}
+}
+const wave=contact(3,'WaveRunner','accepted')
+const pending=contact(4,'Skyline','incoming')
+const other=contact(5,'Solaris','accepted')
+const plans='/rest/v1/rpc/rival_duel_plans'
+const day=86400000
+const tomorrow=Math.floor(Date.now()/day)*day+day
+const slots=[tomorrow+18*3600000,tomorrow+day+19*3600000]
+const local=ms=>new Date(ms).toISOString().slice(0,16) // Browser timezone is UTC.
+let viewer=owner, plan=null, expected, held
+const actions=[],privateTokens=[wave.name,wave.id,wave.version,...slots.map(String),...slots.map(local)]
+const arrivals=[]
+const duelId=version()
+let attempt, delayed, generation=1, paired=false
+async function checkIn(route,args){
+  assert.equal(viewer,owner)
+  assert.ok(plan?.slot && plan.distance===60)
+  const action=args.p_action
+  const input={p_user_id:owner.user.id,p_action:action,p_peer_id:wave.id,p_version:wave.version,
+    p_plan_id:plan.id,p_revision:plan.revision,p_generation:null,p_attempt_id:null}
+  if(action==='arrive'){
+    assert.equal(attempt,undefined)
+    assert.match(args.p_attempt_id,/^[a-f0-9-]{14}4[a-f0-9-]{21}$/)
+    if(delayed)assert.equal(args.p_attempt_id,delayed)
+    attempt=args.p_attempt_id
+    privateTokens.push(attempt)
+  }
+  if(action==='leave' && !attempt)attempt=delayed
+  if(action==='arrive'||action==='leave'){
+    assert.ok(attempt)
+    Object.assign(input,{p_generation:generation,p_attempt_id:attempt})
+  }else assert.equal(action,'probe')
+  assert.deepEqual(args,input)
+  assert.equal(route.request().headers()['x-client-info'],'runnit/sprint-60-v1')
+  arrivals.push(action)
+  if(action==='leave'){generation++;attempt=undefined;delayed=undefined}
+  // First attempt did not arrive. A probe must not cause an automatic
+  // retry. The next explicit attempt commits but its response is lost.
+  if(action==='arrive' && !delayed && generation<=2){
+    delayed=attempt
+    attempt=undefined
+    return route.fulfill({status:502,json:{message:'offline'}})
+  }
+  if(action==='arrive' && generation===2)return route.fulfill({status:502,json:{message:'offline'}})
+  // The third arrival commits, but its acknowledgement is lost and the
+  // following read is denied. Keep the exact attempt for an explicit leave.
+  if(action==='arrive' && generation===3)return route.abort('connectionreset')
+  if(action==='probe' && generation===3 && attempt)
+    return route.fulfill({json:{ok:false,state:'denied',generation:null,ttl_ms:0,duel_id:null}})
+  // A fresh generation receives a match on the next authorized read,
+  // without another arrival or a Ready call.
+  if(action==='probe' && generation===4 && attempt)paired=true
+  const state=paired?'matched':attempt?'waiting':'idle'
+  return route.fulfill({json:{ok:true,state,generation:paired?null:generation,
+    ttl_ms:state==='waiting'?75000:0,duel_id:paired?duelId:null}})
+}
+async function reply(route,args){
+  const peer=viewer===owner?wave:other
+  const base={p_user_id:viewer.user.id,p_peer_id:peer.id,p_version:peer.version,p_action:'list',
+    p_plan_id:null,p_revision:null,p_distance:null,p_slots:null,p_slot:null}
+  const action=expected??'list'
+  const input={...base,p_action:action}
+  if(action==='propose'){
+    assert.equal(plan,null)
+    assert.match(args.p_plan_id,/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
+    Object.assign(input,{p_plan_id:args.p_plan_id,p_distance:60,p_slots:slots})
+  }else if(action!=='list'){
+    Object.assign(input,{p_plan_id:plan.id,p_revision:plan.revision,p_slot:action==='accept'?slots[1]:null})
+    assert.equal(action==='cancel',plan.host_id===viewer.user.id)
+  }
+  // Reject any undeclared data, including coordinates, profile or race payloads.
+  assert.deepEqual(args,input)
+  actions.push(action)
+  expected=undefined
+  if(action==='propose'){
+    plan={id:input.p_plan_id,revision:version(),host_id:viewer.user.id,distance:60,slots,slot:null}
+    privateTokens.push(plan.id,plan.revision)
+  }else if(action==='cancel'||action==='decline')plan=null
+  else if(action==='accept'){
+    plan={...plan,slot:input.p_slot,revision:version()}
+    privateTokens.push(plan.revision)
+    // The server accepted one time, but the acknowledgement was lost.
+    return route.abort('connectionreset')
+  }
+  if(held)await held.promise
+  return route.fulfill({json:{ok:true,plan:viewer===owner?plan:null}})
+}
+const browser = await chromium.launch({executablePath:process.env.STREET_QA_BROWSER,args:['--enable-unsafe-swiftshader']})
+try {
+  const context = await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block',
+    timezoneId:'UTC',isMobile:true,hasTouch:true,deviceScaleFactor:1,reducedMotion:'reduce'})
+  const errors = []
+  await context.exposeBinding('qaUnexpectedLocation',()=>errors.push('Unexpected location request'))
+  await context.addInitScript(()=>{
+    Object.defineProperty(navigator,'geolocation',{value:{
+      getCurrentPosition(){void window.qaUnexpectedLocation()},
+      watchPosition(){void window.qaUnexpectedLocation();return 1},
+      clearWatch(){}
+    }})
+  })
+  await context.routeWebSocket('**/*', socket=>socket.close())
+  await context.route('**/*',async route=>{
+    const req=route.request(),url=new URL(req.url()),path=url.pathname
+    if (path===inboxRPC) return unavailableInbox(route, viewer, 'list', errors)
+    if(url.origin===origin&&req.method()==='GET'&&!path.startsWith('/api/')){
+      const file=resolve(root,req.isNavigationRequest()?'index.html':'.'+path)
+      if(file.startsWith(root+sep))return route.fulfill({path:file}).catch(()=>route.abort())
+    }
+    if(url.origin==='https://runnit-preview.invalid'&&!url.search&&req.headers().authorization==='Bearer '+viewer.access_token){
+      if(req.method()==='GET'){
+        if(path==='/auth/v1/user')return route.fulfill({json:viewer.user})
+      }
+      if(req.method()==='POST'){
+        const args=req.postDataJSON()
+        try {
+          if(path===rpc){
+            assert.deepEqual(args,{p_user_id:viewer.user.id,p_action:'list',p_peer_id:null,p_version:null})
+            return route.fulfill({json:{ok:true,contacts:viewer===owner?[wave,pending]:[other]}})
+          }
+          if(path===plans)return await reply(route,args)
+          if(path==='/rest/v1/rpc/rival_duel_start')return await checkIn(route,args)
+        }catch(error){
+          errors.push(error.message)
+          return route.fulfill({status:400,json:{message:'Unexpected plan request'}})
+        }
+      }
+    }
+    errors.push(req.method()+' '+url.origin+' '+path+' '+req.resourceType())
+    return route.abort()
+  })
+  const page=await context.newPage()
+  page.on('pageerror',err=>errors.push(err.message))
+  page.setDefaultTimeout(7500)
+  async function capture(scene,target){
+    for(const [width,height] of [[390,844],[320,568]]){
+      await page.setViewportSize({width,height})
+      await page.evaluate(async()=>{
+        scrollTo(0,0)
+        await document.fonts.ready
+        await Promise.all([...document.images].filter(el=>el.currentSrc).map(el=>el.decode()))
+        await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))
+      })
+      if(target)await target.scrollIntoViewIfNeeded()
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+      await page.screenshot({path:resolve(output,scene+'-'+width+'.png'),animations:'disabled'})
+      assert.deepEqual(errors,[])
+    }
+    await page.setViewportSize({width:390,height:844})
+    await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))))
+    console.log(scene,'ok')
+  }
+  const panel=page.locator('.account-plans')
+  const open=peer=>page.locator('.ar-contact').filter({hasText:peer.name})
+    .getByRole('button',{name:/^1v1 planen$/i})
+  const button=label=>panel.getByRole('button',{name:new RegExp('^'+label+'$','i')})
+  const inputs=panel.locator('input[type=datetime-local]')
+  const accept=panel.locator('.plan-slot button').filter({hasText:/Zusagen/i})
+  const confirm=button('Bestätigen')
+  const chooseAccount=async session=>{
+    await page.evaluate(([key,value])=>localStorage.setItem(key,JSON.stringify(value)),[sessionKey,session])
+    viewer=session
+    await page.goto(origin+'/rivals?tab=contacts')
+  }
+  const noStoredPlan=async()=>{
+    assert.equal(await page.evaluate(tokens=>[localStorage,sessionStorage].some(store=>
+      tokens.some(token=>JSON.stringify(store).includes(token))),privateTokens),false)
+    assert.ok(privateTokens.every(token=>!page.url().includes(token)))
+  }
+  const revoke=async(label,action)=>{
+    const start=actions.length
+    await button(label).click()
+    await confirm.waitFor()
+    assert.equal(actions.length,start)
+    expected=action
+    await confirm.click()
+    await inputs.first().waitFor()
+    assert.deepEqual(actions.slice(start),[action])
+    assert.equal(plan,null)
+  }
+
+  await page.goto(origin+'/?classic=1')
+  await chooseAccount(owner)
+  await open(wave).waitFor()
+  assert.equal(await open(pending).count(),0)
+  assert.deepEqual(actions,[])
+  await open(wave).click()
+  await inputs.first().waitFor()
+  assert.equal(await inputs.count(),1)
+  await capture('plans-empty')
+  await button('60 m').click()
+  await inputs.first().fill(local(slots[0]))
+  await panel.getByRole('button',{name:/Termin hinzufügen|^\+?\s*Termin$/i}).click()
+  await inputs.nth(1).fill(local(slots[1]))
+  await capture('plans-form')
+  assert.deepEqual(actions,['list'])
+  expected='propose'
+  await button('Anfrage senden').click()
+  await button('Zurückziehen').waitFor()
+  assert.deepEqual(actions,['list','propose'])
+  assert.equal(await accept.count(),0)
+  await capture('plans-outgoing')
+  await noStoredPlan()
+  await revoke('Zurückziehen','cancel')
+
+  // A fresh invitation arrives. Retire both proposed times while hidden and
+  // require a new list before either option is actionable on resume.
+  plan={id:version(),revision:version(),host_id:wave.id,distance:100,slots,slot:null}
+  privateTokens.push(plan.id,plan.revision)
+  await button('Aktualisieren').click()
+  await accept.nth(1).waitFor()
+  assert.equal(await accept.count(),2)
+  assert.equal(await button('Zurückziehen').count(),0)
+  await capture('plans-incoming')
+  await page.evaluate(()=>{
+    Object.defineProperty(document,'visibilityState',{configurable:true,value:'hidden'})
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await panel.locator('.plan-slot').first().waitFor({state:'detached'})
+  assert.equal(await confirm.count(),0)
+  plan={...plan,revision:version()}
+  privateTokens.push(plan.revision)
+  held=Promise.withResolvers()
+  try {
+    await Promise.all([
+      page.waitForRequest(req=>new URL(req.url()).pathname===plans&&req.postDataJSON().p_action==='list'),
+      page.evaluate(()=>{
+        delete document.visibilityState
+        document.dispatchEvent(new Event('visibilitychange'))
+        window.dispatchEvent(new Event('focus'))
+      })
+    ])
+    assert.equal(await accept.count(),0)
+  } finally {
+    held.resolve()
+    held=undefined
+  }
+  await accept.nth(1).waitFor()
+  const start=actions.length
+  expected='accept'
+  await accept.nth(1).click()
+  await button('Status neu prüfen').waitFor()
+  assert.equal(await accept.count(),0)
+  await capture('plans-uncertain')
+  assert.deepEqual(actions.slice(start),['accept'])
+  await button('Status neu prüfen').click()
+  await button('Absagen').waitFor()
+  assert.deepEqual(actions.slice(start),['accept','list'])
+  assert.equal(plan.slot,slots[1])
+  assert.equal(await accept.count(),0)
+  await capture('plans-accepted')
+  await noStoredPlan()
+  await revoke('Absagen','decline')
+  await capture('plans-cancelled')
+
+  const slot=Math.floor(Date.now()/60000)*60000+600000
+  plan={id:version(),revision:version(),host_id:wave.id,distance:60,slots:[slot],slot}
+  privateTokens.push(plan.id,plan.revision,String(slot))
+  await button('Aktualisieren').click()
+  await button('Zum Check-in').click()
+  await button('Ich bin vor Ort').waitFor()
+  assert.deepEqual(arrivals,['probe'])
+  await capture('check-in',button('Ich bin vor Ort'))
+  await button('Ich bin vor Ort').click()
+  await button('Check-in prüfen').waitFor()
+  assert.deepEqual(arrivals,['probe','arrive'])
+  await button('Check-in prüfen').click()
+  const leave=button('Check-in zurückziehen')
+  const retry=button('Erneut einchecken')
+  await retry.waitFor()
+  await leave.waitFor()
+  assert.deepEqual(arrivals,['probe','arrive','probe'])
+  await capture('check-in-delayed',leave)
+  await leave.click()
+  await button('Ich bin vor Ort').waitFor()
+  assert.equal(await leave.count(),0)
+  assert.deepEqual(arrivals,['probe','arrive','probe','leave'])
+  await button('Ich bin vor Ort').click()
+  await button('Check-in prüfen').click()
+  await retry.click()
+  await button('Check-in prüfen').click()
+  await panel.locator('.plan-check .plan-clock').waitFor()
+  await leave.waitFor()
+  await capture('arrived',leave)
+  await leave.click()
+  await button('Ich bin vor Ort').waitFor()
+
+  // The hint alone may be unreadable even when pending results are readable.
+  // Retry is a probe only. It must not send a new arrival.
+  const blocked=arrivals.length
+  const blockRead=()=>page.evaluate(owner=>{
+    const get=Storage.prototype.getItem
+    Storage.prototype.getItem=function(key){
+      if(this===localStorage && key==='runnit:active-duel:v1:'+owner)throw new DOMException('Blocked','SecurityError')
+      return get.call(this,key)
+    }
+    window.restoreRead=()=>{Storage.prototype.getItem=get;delete window.restoreRead}
+  },owner.user.id)
+  await blockRead()
+  await button('Ich bin vor Ort').click()
+  await panel.locator('.plan-check [role=status]').filter({hasText:'Speicherzugriff'}).waitFor()
+  assert.equal(arrivals.length,blocked)
+  await page.evaluate(()=>window.restoreRead())
+  await button('Check-in prüfen').click()
+  await button('Ich bin vor Ort').waitFor()
+  assert.deepEqual(arrivals.slice(blocked),['probe'])
+
+  const lost=arrivals.length
+  await button('Ich bin vor Ort').click()
+  await button('Check-in prüfen').click()
+  await panel.locator('.plan-check [role=alert]').filter({hasText:/abgelehnt/i}).waitFor()
+  await leave.waitFor()
+  assert.equal(await retry.count()+await button('Ich bin vor Ort').count(),0)
+  assert.deepEqual(arrivals.slice(lost),['arrive','probe'])
+  await noStoredPlan()
+  await capture('check-in-denied',leave)
+  // checkIn compares both the generation and the original attempt ID.
+  await leave.click()
+  await button('Ich bin vor Ort').waitFor()
+  assert.equal(await leave.count(),0)
+  assert.deepEqual(arrivals.slice(lost),['arrive','probe','leave'])
+  assert.equal(generation,4)
+
+  await button('Ich bin vor Ort').click()
+  await panel.locator('.plan-check .plan-clock').waitFor()
+  await leave.waitFor()
+  const lobby=panel.getByRole('link',{name:'Zum Duell'})
+  await blockRead()
+  await panel.locator('.plan-check [role=status]').filter({hasText:'Speicherzugriff'}).waitFor({timeout:12000})
+  assert.equal(paired,true)
+  assert.equal(await lobby.count()+await leave.count(),0)
+  await button('Zurück zum Termin').waitFor()
+  await page.evaluate(()=>window.restoreRead())
+  assert.equal(await page.evaluate(id=>localStorage.getItem('runnit:active-duel:v1:'+id),owner.user.id),null)
+  await button('Check-in prüfen').click()
+  await lobby.waitFor()
+  await capture('matched',lobby)
+  assert.equal(await lobby.getAttribute('href'),'/map?view=list')
+  assert.deepEqual(arrivals.filter(a=>a!=='probe'),['arrive','leave','arrive','arrive','leave','arrive','leave','arrive'])
+  assert.equal(await page.evaluate(id=>localStorage.getItem('runnit:active-duel:v1:'+id),owner.user.id),duelId)
+  await noStoredPlan()
+  await chooseAccount(owner)
+  await open(wave).click()
+  await button('Absagen').waitFor()
+
+  // Switch while another plan is visible so the second account has something
+  // private to lose if the contact or previous response leaked across sessions.
+  plan={id:version(),revision:version(),host_id:wave.id,distance:100,slots,slot:slots[0]}
+  privateTokens.push(plan.id,plan.revision)
+  await button('Aktualisieren').click()
+  await panel.locator('.plan-board[aria-busy="false"] .plan-track strong').filter({hasText:'100 m'}).waitFor()
+  await button('Absagen').waitFor()
+  await chooseAccount(second)
+  await open(other).click()
+  await inputs.first().waitFor()
+  assert.doesNotMatch(await panel.textContent(),/WaveRunner|Skyline/)
+  assert.equal(await button('Absagen').count()+await accept.count(),0)
+  await noStoredPlan()
+  await capture('plans-switched')
+  assert.deepEqual(actions.filter(action=>action!=='list'),['propose','cancel','accept','decline'])
+  await context.close()
+  assert.deepEqual(errors,[])
+} finally { await browser.close() }

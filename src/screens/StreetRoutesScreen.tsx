@@ -1,0 +1,223 @@
+import { lazy, Suspense, type MouseEvent, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import { Route, Trash2 } from 'lucide-react';
+import AccountCourseHistory from './AccountCourseHistory';
+import { clearRouteHistory } from '../lib/accountRouteHistory';
+import Nav from '../street/ui/Nav';
+import { deleteDraft, saveDraft, sessionCourses, type DraftCourse } from '../lib/sessionCourses';
+import { supabase } from '../lib/supabaseClient';
+import {
+  checkPrivateCourses, confirmPrivateCourse, deletePrivateCourse, getPrivateCourse, listPrivateCourses,
+  privateCourseWriter, PrivateCoursesUnavailable,
+} from '../db/privateCourses';
+import CourseDirectory, { courseCard } from '../street/CourseDirectory';
+import CourseHeading from '../street/CourseHeading';
+import '../street/street.css';
+import '../street/routes.css';
+import '../styles/streetRoutes.css';
+
+const communityEnabled = import.meta.env.VITE_SHARED_COURSES_TEST === 'true';
+const SharedRoutes = lazy(() => import('./SharedRoutes'));
+const Publication = lazy(() => import('./SharedRoutes').then(m => ({default:m.Publication})));
+const Editor = lazy(() => import('../street/RouteEditor'));
+const Training = lazy(() => import('./AccountRouteTraining'));
+const RouteMap = lazy(() => import('../street/RouteMap'));
+// Elevation also imports MapLibre for terrain coordinates. Keep it out of the directory.
+const Elevation = lazy(() => import('../street/ui/Elevation'));
+
+type Props = {userId: string; sessionSignal: AbortSignal; beginAccountMutation: () => () => void};
+type StorageState = 'loading' | 'ready' | 'unavailable' | 'failed';
+
+export default function StreetRoutesScreen({userId, sessionSignal, beginAccountMutation}: Props) {
+  const [query] = useSearchParams();
+  const [lifetime] = useState(sessionSignal);
+  const [expired, setExpired] = useState(false);
+  useLayoutEffect(() => {
+    const retire = () => setExpired(true);
+    sessionSignal.addEventListener('abort', retire);
+    return () => sessionSignal.removeEventListener('abort', retire);
+  }, [sessionSignal]);
+  if (expired || sessionSignal.aborted || lifetime !== sessionSignal) return <Navigate to="/home" replace />;
+  const training = query.has('run');
+  if (training && (query.has('edit') || query.has('create') || query.has('id') || !query.get('run')))
+    return <Navigate to="/routes" replace />;
+  const id = query.get('run') ?? query.get('edit') ?? query.get('id');
+  const editing = query.has('create') || query.has('edit');
+  if (query.has('discover') || id?.startsWith('shared-')) {
+    if (!communityEnabled || editing || (query.has('discover') && id !== null)) return <Navigate to="/routes" replace />;
+    return <Suspense fallback={<p role="status">Strecken laden …</p>}>
+      <SharedRoutes key={JSON.stringify([userId,id,training])} userId={userId} sessionSignal={sessionSignal}
+        beginAccountMutation={beginAccountMutation} id={id} training={training}/>
+    </Suspense>;
+  }
+  return <Drafts key={JSON.stringify([userId, id, editing, training])} owner={userId}
+    id={id} editing={editing} training={training} beginAccountMutation={beginAccountMutation} sessionSignal={sessionSignal} />;
+}
+
+function Drafts({id, editing, owner, sessionSignal, training, beginAccountMutation}: {
+  training: boolean; beginAccountMutation: () => () => void;
+  id: string | null; editing: boolean; owner: string; sessionSignal: AbortSignal
+}) {
+  const [courses] = useState(() => sessionCourses(sessionSignal));
+  const [writePrivate] = useState(() => privateCourseWriter(supabase, owner, sessionSignal));
+  const [remote, setRemote] = useState<DraftCourse[]>([]);
+  const cards = useMemo(() => [
+    ...courses.map(c => courseCard(c, 'Entwurf', true)),
+    ...remote.map(c => courseCard(c, 'eigene Version', true)),
+  ], [courses,remote]);
+  const [storage, setStorage] = useState<StorageState>('loading');
+  const [revision, retry] = useState(0);
+  const [confirm, setConfirm] = useState(false);
+  const [error, setError] = useState('');
+  const [removing, setRemoving] = useState(false);
+  const deletion = useRef<AbortController>();
+  const navigate = useNavigate();
+  const view = training ? 'run' : editing ? 'editor' : id !== null ? 'detail' : 'directory';
+  const local = id?.startsWith('local-');
+  const course = (local ? courses : remote).find(c => c.id === id);
+  const stops = useMemo(() => course && [course.points[0], course.points[course.points.length - 1]], [course]);
+
+  useLayoutEffect(() => {
+    const request = new AbortController();
+    const retire = () => {
+      request.abort();
+      deletion.current?.abort();
+    };
+    sessionSignal.addEventListener('abort', retire);
+    const {signal} = request;
+    async function load() {
+      if (sessionSignal.aborted || (local && !editing)) return;
+      setStorage('loading');
+      try {
+        let rows: DraftCourse[] = [];
+        if (id !== null && !local) {
+          const saved = await getPrivateCourse(supabase, owner, sessionSignal, id, signal);
+          if (saved) rows = [saved];
+        } else if (editing) {
+          await checkPrivateCourses(supabase, owner, sessionSignal, signal);
+        } else {
+          rows = await listPrivateCourses(supabase, owner, sessionSignal, signal);
+        }
+        if (signal.aborted) return;
+        setRemote(rows);
+        setStorage('ready');
+      } catch (reason) {
+        if (!signal.aborted) setStorage(reason instanceof PrivateCoursesUnavailable ? 'unavailable' : 'failed');
+      }
+    }
+    void load();
+    return () => {
+      sessionSignal.removeEventListener('abort', retire);
+      retire();
+    };
+  }, [sessionSignal, owner, id, local, editing, revision]);
+
+  async function remove() {
+    if (!confirm || !course || sessionSignal.aborted || deletion.current) return;
+    const request = deletion.current = new AbortController();
+    setRemoving(true);
+    setError('');
+    try {
+      if (local) deleteDraft(sessionSignal, course.id);
+      else await deletePrivateCourse(supabase, owner, sessionSignal, course.id, request.signal);
+      if (request.signal.aborted || sessionSignal.aborted) return;
+      clearRouteHistory(sessionSignal,course.id);
+      navigate('/routes', {replace:true});
+    } catch {
+      if (request.signal.aborted) return;
+      deletion.current = undefined;
+      setRemoving(false);
+      setError(local ? 'Entwurf konnte nicht entfernt werden. Versuche es erneut.'
+        : 'Löschung nicht bestätigt. Prüfe deine privaten Strecken.');
+    }
+  }
+
+  const exit = useRef<HTMLDialogElement>(null);
+  const destination = useRef('');
+  const exitTitle = useId();
+  const exitDescription = useId();
+  // Guard only this editor’s back arrow and dock. Do not intercept new
+  // tabs, map credits, auth redirects or the confirmed save navigation.
+  function requestExit(event: MouseEvent<HTMLElement>) {
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey ||
+        event.defaultPrevented || !(event.target instanceof Element)) return;
+    const link = event.target.closest<HTMLAnchorElement>('.rt-titlebar a, .aero-dock a');
+    if (!link || link.origin !== location.origin || link.target || link.hasAttribute('download')) return;
+    const state = event.currentTarget.querySelector('.rt-editor')?.getAttribute('data-exit');
+    if (!state) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (state === 'saving' || sessionSignal.aborted) return;
+    destination.current = link.pathname + link.search + link.hash;
+    link.focus({preventScroll:true});
+    exit.current?.showModal();
+  }
+
+  const notice = storage === 'failed' ? <>
+    <p role="alert">Private Strecken konnten nicht geladen werden.</p>
+    <button className="aero-button" onClick={()=>retry(n=>n+1)}>Erneut versuchen</button>
+  </> : storage === 'loading' ? <p role="status">Private Strecken laden …</p>
+    : storage === 'unavailable' ? <p>Privater Speicher ist noch nicht verfügbar.</p> : null;
+
+  return <main className="aero-page rt-page account-routes" data-route-view={view} onClickCapture={editing ? requestExit : undefined}
+    data-can-share={communityEnabled && view==='detail' && !local || undefined}>
+    <div className="aero-wrap st-stack">
+      <Suspense fallback={<p role="status">Streckenansicht lädt …</p>}>
+        {id !== null && !course ? <>
+          {local || storage === 'ready' ? <h1>Strecke nicht verfügbar</h1> : notice}
+          <Link className="aero-button" to="/routes">Meine Entwürfe</Link>
+        </> : training && course ? <Training course={course} userId={owner} sessionSignal={sessionSignal}
+          beginAccountMutation={beginAccountMutation} verifyAccess={local ? undefined : async signal => {
+            // The owner may have removed this version on a second device
+            // while reading the safety notice or waiting for a slot.
+            try {
+              if (await confirmPrivateCourse(supabase, owner, sessionSignal, course, signal)) return true;
+            } catch {
+              if (!signal.aborted && !sessionSignal.aborted) setStorage('failed');
+            }
+            if (!signal.aborted && !sessionSignal.aborted) setRemote([]);
+            return false;
+          }}/>
+        : editing ? <Editor userId={owner} course={course} sessionSignal={sessionSignal}
+          accountStorage={storage} retryStorage={() => retry(n=>n+1)}
+          saveRoute={storage === 'ready' ? writePrivate : undefined}
+          saveLocal={(name,points,parent) => saveDraft(sessionSignal, name, points, parent)}/>
+        : course ? <>
+          <CourseHeading course={course} visibility={local?'Entwurf':'Eigene Version'} editable/>
+          {local && <p className="rt-retention rt-draft-note">
+            <strong>Entwurf verfällt beim Neuladen oder Abmelden.</strong> Weg vor Ort prüfen.
+          </p>}
+          <RouteMap points={course.points} stops={stops} requireMapConsent sessionSignal={sessionSignal} />
+          <AccountCourseHistory course={course} userId={owner} sessionSignal={sessionSignal}/>
+          <Elevation points={course.points} sessionSignal={sessionSignal}/>
+          {!local && <p className="rt-retention">In deinem RUNNIT-Konto. Prüfe den Weg vor Ort.</p>}
+          {communityEnabled && !local && !confirm && <Publication course={course} userId={owner}
+            sessionSignal={sessionSignal} beginAccountMutation={beginAccountMutation}/>}
+          {confirm ? <section role="group" aria-label={local?'Entwurf löschen':'Version löschen'} className="aero-glass st-box">
+            <p>{local?'Nur diesen Entwurf unwiderruflich löschen?':'Diese Version und ihre Freigabe unwiderruflich löschen?'}</p>
+            <button type="button" className="aero-button" disabled={removing} onClick={()=>{setConfirm(false);setError('')}}>Behalten</button>
+            <button type="button" className="aero-button" disabled={removing} onClick={remove}>Endgültig löschen</button>
+            {error && <p role="alert">{error}</p>}
+          </section> : <button type="button" className="aero-button" onClick={()=>setConfirm(true)}><Trash2 size={18}/> {local?'Entwurf löschen':'Version löschen'}</button>}
+        </> : <CourseDirectory cards={cards} sessionSignal={sessionSignal} discover={communityEnabled && storage==='ready'}
+          waiting={!cards.length && (storage==='loading'||storage==='failed') ? notice : null}>
+          {!!cards.length && notice}
+          {!cards.length && storage==='unavailable' && notice}
+          {storage === 'ready' && !remote.length && <p>Wähle beim Speichern „Privat“, um eine Strecke in deinem Konto zu sichern.</p>}
+          {!!courses.length && <p>Entwürfe gehen beim Neuladen oder Abmelden verloren.</p>}
+          {remote.length === 100 && <p>Die letzten 100 privaten Versionen</p>}
+        </CourseDirectory>}
+      </Suspense>
+    </div>
+    {editing && <dialog ref={exit} className="rt-exit" aria-labelledby={exitTitle} aria-describedby={exitDescription}>
+      <h2 id={exitTitle}><Route size={23} aria-hidden/> Planung verlassen?</h2>
+      <p id={exitDescription}>Deine Änderungen gehen verloren. Bisher gespeicherte Strecken bleiben erhalten.</p>
+      <button type="button" className="aero-cta" onClick={()=>exit.current?.close()}>Weiterplanen</button>
+      <button type="button" className="aero-button" onClick={()=>{
+        exit.current?.close();
+        if (!sessionSignal.aborted && destination.current) navigate(destination.current);
+      }}>Änderungen verwerfen</button>
+    </dialog>}
+    {!training && <Nav userId={owner} account />}
+  </main>;
+}

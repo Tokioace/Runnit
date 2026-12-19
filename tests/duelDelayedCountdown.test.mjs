@@ -16,7 +16,7 @@ test('countdown admission and GO share the existing ten-second late recovery win
 test('server countdown retains its confirmed lobby for an expired handoff',()=>{
  const a=map.indexOf('const applyMatchedDuel ='),b=map.indexOf('// Display only profile nicknames',a);
  const apply=map.slice(a,b);
- assert.match(apply,/if \(isDuelStartRecoverable\(deadline, monoNow\) &&\s*matchStartHandledRef.current !== key\)/);
+ assert.match(apply,/if \(isDuelStartRecoverable\(deadline, monoNow\) &&\s*matchStartHandledRef.current !== key && isSprintDistance\(row.target_distance_m\) && !legacySprint60\(targetDistanceM\)\)/);
  assert.match(apply,/matchStartHandledRef.current = key;\s*const startsAt = serverStart;[^\n]*\n\s*setMatchedDuel\(null\);\s*setMatchOverlay\(\{ duelId: row.id, startsAt, targetDistanceM, measurementStartedAt, monotonicDeadline: deadline, clockEpochOffsetMs: localNow - monoNow, lobby: \{/);
  assert.match(apply,/id: row.id, hostUserId: row.host_user_id, challengerUserId: row.challenger_user_id,\s*targetDistanceM, hostReady: row.host_ready === true, challengerReady: row.challenger_ready === true, startAt,/);
 });

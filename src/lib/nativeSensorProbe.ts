@@ -1,4 +1,5 @@
-type SprintProbeReport = Readonly<{targetM:50|75|100; distanceM:number; accepted:number; rejected:number; invalid:boolean; finishMs:number|null; startOffsetMs?:number}>;
+import { type SprintDistance, isSprintDistance } from './sprintDistance.ts';
+type SprintProbeReport = Readonly<{targetM:SprintDistance; distanceM:number; accepted:number; rejected:number; invalid:boolean; finishMs:number|null; startOffsetMs?:number}>;
 type MotionProbeAnalysis = Readonly<{candidates:number; samples:number; gaps:number; coverage:number;
  cadenceSpm:number|null; state:'incomplete'|'insufficient'|'irregular'|'sprint-like'|'other-rhythm'; window:'probe'|'sprint'}>;
 type FusionProbeAnalysis = Readonly<{accepted:number; failed:boolean; positionUncertaintyM?:number; velocityUncertaintyMps?:number; gpsAgeSeconds?:number; distanceM?:number; speedMps?:number; stateOffsetMs?:number; crossingQuality?:'unavailable'|'invalid'|'lowUncertainty'|'elevatedUncertainty'; crossingSeconds?:number; crossingUncertaintySeconds?:number}>;
@@ -40,7 +41,7 @@ export function parseProbeReport(raw:unknown,expected?:string):ProbeReport|null{
   if(!r.sprint||typeof r.sprint!=='object')return null;
   const s=r.sprint as Record<string,unknown>;
   const target=s.targetM;
-  if((target!==50&&target!==75&&target!==100)||!numberIn(s.distanceM,1000)||!count(s.accepted)||!count(s.rejected)||typeof s.invalid!=='boolean')return null;
+  if(!isSprintDistance(target)||!numberIn(s.distanceM,1000)||!count(s.accepted)||!count(s.rejected)||typeof s.invalid!=='boolean')return null;
   if(s.startOffsetMs!==undefined && !numberIn(s.startOffsetMs,r.elapsedMs))return null;
   const startOffsetMs=numberIn(s.startOffsetMs,r.elapsedMs)?s.startOffsetMs:undefined;
   sprintObservationMs=nativeSprintObservationMs(r.elapsedMs,startOffsetMs)!;
@@ -131,8 +132,8 @@ export function createNativeProbe(bridge:Bridge){
     throw error;
    }
   },
-  async arm(id:string,target:50|75|100){
-   if(!uuid.test(id)||![50,75,100].includes(target))throw new Error('Invalid sprint request');
+  async arm(id:string,target:SprintDistance){
+   if(!uuid.test(id)||!isSprintDistance(target))throw new Error('Invalid sprint request');
    const armed=report(await invoke('armSprint',{runId:id,targetM:String(target)}),id);
    if(armed.status!=='running'||armed.sprint?.targetM!==target||armed.sprint.invalid||armed.sprint.finishMs!==null)throw new Error('Invalid sprint start confirmation');
    return armed;

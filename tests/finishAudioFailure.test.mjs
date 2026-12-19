@@ -27,8 +27,9 @@ test('finish hardware failures do not escape and partially started sounds are st
  try{
   globalThis.window={AudioContext:FakeAudio};
   // Initialize the fake context without scheduling any sounds.
-  scheduleArcadeStartSfx(Date.now()-10000);
-  // Retire the initialization-only empty countdown (no live tones).
+  assert.equal(scheduleArcadeStartSfx(Date.now()-10000),null);
+  assert.equal(ctx.listeners.size,0);
+  assert.equal(ctx.nodes.length,0);
   ctx.changeState('suspended');ctx.changeState('running');
   ctx.failCreateAt=1;
   assert.doesNotThrow(()=>playArcadeFinishSfx());

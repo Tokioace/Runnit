@@ -1,0 +1,1772 @@
+// node scripts/qa-account-street.mjs dist /tmp/account-street
+// Production entry, synthetic sessions, intercepted HTTP only. No live map or routing service.
+import { comparisonSeconds, formatRaceSeconds } from '../src/lib/raceTimeDisplay.ts'
+import { teamLook } from '../src/street/motion/studio/teamLook.ts'
+import { inspectFinishJumps } from './qa-account-duel.mjs'
+import { createDistrict } from './street-qa-district.mjs'
+import { inboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
+import { checkInPageChoices } from './qa-in-page-choice.mjs'
+import assert from 'node:assert/strict'
+import { statSync } from 'node:fs'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
+import { resolve, sep } from 'node:path'
+
+const { chromium } = createRequire(import.meta.url)(process.env.STREET_QA_PLAYWRIGHT || 'playwright')
+const [dist, output] = process.argv.slice(2)
+assert.ok(dist && output, 'Expected offline preview dist and screenshot directory')
+await mkdir(output, {recursive:true})
+const root = resolve(dist)
+const origin = 'http://127.0.0.1:4173'
+const sessionKey = 'sb-runnit-preview-auth-token'
+function account(n, display_name) {
+  const id = '10000000-0000-4000-8000-00000000000'+n
+  const session_id = '20000000-0000-4000-8000-00000000000'+n
+  const payload = Buffer.from(JSON.stringify({sub:id,session_id})).toString('base64url')
+  return {
+    access_token:'header.'+payload+'.sig', refresh_token:'fixture-'+n, expires_at:Math.floor(Date.now()/1000)+3600,
+    user:{id,user_metadata:{display_name},app_metadata:{provider:'email'},aud:'authenticated'}
+  }
+}
+const owner = account(1, 'AeroPilot')
+
+async function inspectLoginChange(page){
+  // One live tab, same user. A token refresh may retain the draft, a new
+  // login must discard it. No password is ever submitted in this probe.
+  await page.goto(origin+'/profile?classic=1')
+  const trigger=page.getByRole('button',{name:'Kontoeinstellungen öffnen'})
+  const modal=page.locator('dialog.rp-modal-backdrop')
+  for(const [width,height] of [[320,568],[390,844]]){
+    await page.setViewportSize({width,height})
+    await trigger.press('Enter')
+    const entry=modal.getByRole('button',{name:/Ranglisten-Datenschutz/i})
+    await entry.waitFor()
+    await page.evaluate(()=>document.fonts.ready.then(()=>true))
+    assert.ok(await entry.evaluate(el=>{
+      const r=el.getBoundingClientRect()
+      return r.top>=0 && r.bottom<=innerHeight && [r.top+5,r.bottom-5].every(y=>
+        el.contains(document.elementFromPoint(r.left+r.width/2,y)))
+    }),'Privacy unavailable without scrolling at '+width)
+    await modal.locator('.rp-login-portrait svg[data-view=portrait]').waitFor()
+    assert.equal(await modal.locator('.rp-login-email small').count(),0,'No verification status without an address')
+    const audio=modal.locator('.rp-account-audio summary')
+    const effects=modal.getByRole('slider',{name:'Rennsignale'})
+    assert.equal(await effects.isVisible(),false)
+    const rename=modal.getByRole('button',{name:'Anzeigenamen bearbeiten'})
+    assert.ok(await rename.evaluate(el=>{
+      const r=el.getBoundingClientRect()
+      return r.bottom<=innerHeight && el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+    }),'Nickname control should be reachable before scrolling at '+width)
+    await captureGhost(page,'account-privacy-'+width)
+    await page.keyboard.press('Tab')
+    assert.ok(await entry.evaluate(el=>document.activeElement===el))
+    await page.keyboard.press('Tab')
+    assert.ok(await audio.evaluate(el=>document.activeElement===el))
+    await page.keyboard.press('Enter')
+    await effects.waitFor()
+    const value=await effects.inputValue()
+    await captureGhost(page,'account-sound-'+width)
+    await audio.click()
+    await effects.waitFor({state:'hidden'})
+    await audio.click()
+    assert.equal(await effects.inputValue(),value)
+    await audio.click()
+    await entry.click()
+    await page.getByRole('dialog',{name:/Privatsphäre/i}).waitFor()
+    await page.waitForFunction(()=>document.querySelector('dialog input[type=checkbox]:enabled'))
+    assert.equal(await modal.getByRole('checkbox').isChecked(),false)
+    await page.keyboard.press('Escape')
+    await modal.waitFor({state:'hidden'})
+  }
+  await trigger.click()
+  const edit=modal.getByRole('button',{name:'Passwort ändern'})
+  await edit.click()
+  const input=modal.locator('#new-account-password')
+  await input.fill('fixture-draft')
+  async function notifyLogin(event,n,label) {
+    const claims={sub:owner.user.id,session_id:'20000000-0000-4000-8000-00000000000'+n,iat:1}
+    const access_token='header.'+Buffer.from(JSON.stringify(claims)).toString('base64url')+'.fixture'
+    owner.access_token=access_token
+    owner.user={...owner.user,user_metadata:{display_name:label},email:'synthetic-runner-at-the-finish-line@fixture.invalid',
+      email_confirmed_at:'2026-02-01T10:00:00Z'}
+    await page.evaluate(([key,event,session])=>{
+      localStorage.setItem(key,JSON.stringify(session))
+      const channel=new BroadcastChannel(key)
+      channel.postMessage({event,session})
+      channel.close()
+    },[sessionKey,event,owner])
+    await page.locator('.rp-hub-name').filter({hasText:label}).waitFor()
+  }
+  await notifyLogin('TOKEN_REFRESHED',1,'NeonRefresh')
+  assert.equal(await input.inputValue(),'fixture-draft')
+  await notifyLogin('SIGNED_IN',3,'NeonReturn')
+  await modal.waitFor({state:'hidden'})
+  await page.setViewportSize({width:320,height:568})
+  await trigger.click()
+  await modal.getByText('E-Mail-Adresse bestätigt',{exact:true}).waitFor()
+  assert.ok(await modal.locator('.rp-login-email').evaluate(el=>el.scrollWidth<=el.clientWidth+1))
+  await captureGhost(page,'account-email-320')
+  await edit.click()
+  assert.equal(await input.inputValue(),'')
+}
+
+async function captureGhost(page,name){
+  const session=await page.context().newCDPSession(page)
+  try{
+    const {data}=await session.send('Page.captureScreenshot',{format:'webp',quality:74})
+    await writeFile(resolve(output,'../'+name+'.webp'),Buffer.from(data,'base64'))
+  }finally{await session.detach()}
+}
+
+// One paused, unscored frame for both captures. Keep the same camera,
+// progress and account through the unavailable asset and GPU restart.
+async function inspectStadium(page){
+  const preview=page.locator('.sr-preview[data-sprint=running]')
+  const stadium=preview.locator('.demo-pacer[data-stadium=true]')
+  const canvas=stadium.locator('canvas')
+  const still=stadium.locator('canvas:not([data-live]):not([data-team])')
+  const team=stadium.locator('canvas[data-live=true][data-team=Zak]')
+  await page.waitForFunction(()=>Number(document.querySelector('.sr-preview [role=progressbar]')?.getAttribute('aria-valuenow'))>=10)
+  await preview.getByRole('button',{name:'Pause',exact:true}).tap()
+  await preview.getByRole('button',{name:'Fortsetzen',exact:true}).waitFor()
+  const timer=preview.locator('.runnit-ghost-timer')
+  const time=await timer.textContent()
+  async function checkFallback(mode){
+    await still.waitFor()
+    const sheet=preview.locator('.demo-pacer[data-substitute="'+mode+'"] .demo-local-pacer img[data-ready][src="/street/replay/zak-0.webp"]')
+    await sheet.nth(1).waitFor()
+    assert.deepEqual(await sheet.evaluateAll(images=>images.map(img=>{
+      const lane=img.closest('.demo-local-pacer')
+      const box=img.parentElement.getBoundingClientRect()
+      return img.naturalWidth>0&&getComputedStyle(img).visibility==='visible'&&
+        box.height>0&&box.left>=0&&box.right<=innerWidth+1&&lane.dataset.runner
+    })),['ghost','self'])
+    assert.equal(await canvas.evaluate(node=>getComputedStyle(node).opacity),'0')
+    assert.equal(await timer.textContent(),time)
+  }
+  await checkFallback('still')
+  const path='/street/athletes/zak-comic.bin'
+  const gate=Promise.withResolvers()
+  const missing=async route=>{
+    await gate.promise
+    await route.fulfill({status:404,body:''})
+  }
+  await page.route(origin+path,missing)
+  try{
+    await Promise.all([
+      page.waitForRequest(origin+path),
+      page.emulateMedia({reducedMotion:'no-preference'})
+    ])
+    // Hold the response beyond the old timer and check the same
+    // athlete after the failed response has reached the canvas.
+    await page.waitForTimeout(1050)
+    await checkFallback('motion')
+    const response=page.waitForResponse(origin+path)
+    gate.resolve()
+    assert.equal((await response).status(),404)
+    await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))))
+    await checkFallback('motion')
+    await captureGhost(page,'stadium-before')
+  }finally{
+    gate.resolve()
+    await page.unroute(origin+path,missing)
+  }
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await checkFallback('still')
+  const count=(await readFile(resolve(root,'.'+path))).readUInt32LE(8)
+  await canvas.evaluate((node,count)=>{
+    const gl=node.getContext('webgl2')
+    const draw=gl.drawElements
+    const uniform=gl.uniform4f
+    gl.uniform4f=function(location,...values){
+      if(values.length===4&&values[0]===8&&values[1]===7)window.stadiumOutfit=values
+      return uniform.call(this,location,...values)
+    }
+    window.fullRunnerDraws=0
+    gl.drawElements=function(mode,n,type,offset){
+      const result=draw.call(this,mode,n,type,offset)
+      if(type===this.UNSIGNED_INT&&n===count&&offset===0)window.fullRunnerDraws++
+      return result
+    }
+  },count)
+  await page.emulateMedia({reducedMotion:'no-preference'})
+  await team.waitFor({timeout:15000})
+  assert.ok(await page.evaluate(()=>window.fullRunnerDraws>=2))
+  assert.equal(await timer.textContent(),time)
+  await captureGhost(page,'stadium-after')
+  // The same active document and paused clock must survive changes
+  // from another tab and from the local Creator.
+  const key='runnit:street:v1:'+JSON.stringify([owner.user.id,'runner'])
+  const previous=await page.evaluate(k=>localStorage.getItem(k),key)
+  try{
+    await page.evaluate(([k,kit])=>{
+      localStorage.setItem(k,JSON.stringify(kit))
+      window.dispatchEvent(new StorageEvent('storage',{key:k,newValue:JSON.stringify(kit)}))
+    },[key,teamLook(1,false)])
+    await stadium.locator('canvas[data-live=true][data-team=Zoe]').waitFor({timeout:15000})
+    assert.equal(await timer.textContent(),time)
+    await captureGhost(page,'stadium-zoe')
+    // A modular outfit must get both 3D lanes in the same stadium
+    // without changing the paused time or leaving the team rig behind.
+    await page.evaluate(([k,kit])=>{
+      localStorage.setItem(k,JSON.stringify(kit))
+      window.dispatchEvent(new Event('runnit:outfit'))
+    },[key,{...teamLook(1,false),top:8,legs:7,shoes:2,fabric:2,skin:5,accent:0}])
+    const profile=stadium.locator(':scope >canvas[data-live=true][data-team=Zoe]')
+    await profile.waitFor({timeout:15000})
+    await page.waitForFunction(()=>window.stadiumOutfit?.join(',')==='8,7,2,1')
+    assert.equal(await profile.evaluate(node=>node.getContext('webgl2').getError()),0)
+    assert.equal(await stadium.locator('.demo-local-pacer').count(),0)
+    assert.equal(await timer.textContent(),time)
+    await captureGhost(page,'stadium-profile')
+  }finally{
+    await page.evaluate(([k,v])=>{
+      if(v===null)localStorage.removeItem(k)
+      else localStorage.setItem(k,v)
+      window.dispatchEvent(new Event('runnit:outfit'))
+    },[key,previous])
+  }
+  await team.waitFor({timeout:15000})
+  assert.equal(await timer.textContent(),time)
+  await team.evaluate(node=>{
+    window.stadiumContext=node.getContext('webgl2').getExtension('WEBGL_lose_context')
+    window.stadiumContext.loseContext()
+  })
+  await checkFallback('motion')
+  await page.evaluate(()=>{window.fullRunnerDraws=0;window.stadiumContext.restoreContext()})
+  await team.waitFor({timeout:15000})
+  assert.ok(await page.evaluate(()=>window.fullRunnerDraws>=2))
+  assert.equal(await timer.textContent(),time)
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await checkFallback('still')
+}
+
+const reactionTest=page=>page.getByRole('link',{name:/^Reaktionstest\s*Ohne GPS$/i})
+async function checkReactionTest(page,distance){
+  const link=reactionTest(page)
+  assert.equal(await link.getAttribute('href'),'/demo?distance='+distance+'&duel=1')
+  assert.ok(await link.evaluate(el=>{
+    const r=el.getBoundingClientRect()
+    const icon=el.querySelector('svg').getBoundingClientRect()
+    const label=el.querySelector('span').getBoundingClientRect()
+    return r.height>=44&&r.width>=44&&el.scrollWidth<=el.clientWidth&&
+      icon.width>=16&&icon.left>=r.left&&icon.right<=label.left&&label.right<=r.right&&
+      [r.top+3,r.bottom-3].every(y=>el.contains(document.elementFromPoint(r.left+r.width/2,y)))
+  }),'Reaction test must fit beside the preview at '+page.viewportSize().width)
+}
+
+async function checkTrackSearch(page,scene){
+  const valid=await page.locator('.sr-loc').evaluate(section=>{
+    const dock=document.querySelector('.aero-base').getBoundingClientRect()
+    const notice=section.querySelector(':scope > p').getBoundingClientRect()
+    const button=section.querySelector(':scope > button')
+    const rect=button.getBoundingClientRect()
+    return notice.height>0&&notice.bottom<=dock.top-2&&notice.right<=rect.left&&
+      rect.height>=44&&rect.width>=44&&rect.bottom<=dock.top-2&&
+      button.contains(document.elementFromPoint(rect.x+rect.width/2,rect.bottom-3))
+  })
+  assert.ok(valid,'Location notice or search clipped by dock in '+scene)
+}
+
+// Gate the existing offline handler. A second page-level handler with
+// times:1 can race its own removal when falling back to the context.
+let replayDelay,teamDelay,dropDuringCheck
+async function inspectGhostMenu(menu,seed){
+  const key=id=>'runnit:account:sprint:v1:'+id+':60'
+  const mine=key(owner.user.id),foreign=key(account(2,'NeonRush').user.id)
+  const trace=JSON.stringify({timeMs:8000,points:[0,1,2,3,4].map(i=>({ms:i*2000,m:i*15}))})
+  const store=id=>seed.evaluate(([id,data])=>localStorage.setItem(id,data),[id,trace])
+  const open=menu.getByRole('button',{name:'Ghost-Replay ansehen',exact:true})
+  const dialog=menu.getByRole('dialog',{name:'Ghost-Replay',exact:true})
+  const choose=name=>menu.getByRole('group',{name:'Rennmodus'}).getByRole('button',{name,exact:true}).tap()
+  await menu.addInitScript(()=>{
+    window.gpsRequests=0
+    navigator.geolocation.getCurrentPosition=navigator.geolocation.watchPosition=()=>++window.gpsRequests
+  })
+  console.log('Checking Ghost ownership')
+  await store(foreign)
+  // Previous menu fixtures can dismiss the tip. Start a fresh lesson in
+  // this synthetic account and change only the ghost in a second tab.
+  await seed.evaluate(id=>localStorage.removeItem('runnit:street:v1:'+JSON.stringify([id,'tip:/races?mode=ghost'])),owner.user.id)
+  const tip=menu.locator('.run-tip[data-view="/races"]')
+  const missing=tip.filter({hasText:'Ein Ghost braucht eine passende Aufzeichnung.'})
+  const ready=tip.filter({hasText:'Warte auf guten GPS-Empfang.'})
+  await menu.goto(origin+'/races?distance=60&mode=ghost')
+  await menu.getByText('Solo für Ghost starten').waitFor()
+  assert.equal(await open.count(),0,'Another account’s Ghost must stay private')
+  await missing.waitFor()
+  await store(mine)
+  await open.waitFor()
+  await ready.waitFor()
+  await seed.evaluate(id=>localStorage.removeItem(id),mine)
+  await missing.waitFor()
+  await store(mine)
+  await open.waitFor()
+  await ready.waitFor()
+  await seed.evaluate(ids=>{
+    window.ghostChanges=0
+    window.addEventListener('storage',e=>{if(e.key===null||ids.includes(e.key))window.ghostChanges++})
+  },[mine,foreign])
+  await choose('1v1')
+  await menu.locator('.sr-race-hero[data-mode=live]').waitFor()
+  assert.equal(await open.count(),0)
+  for(const [name,width,height] of [['Solo',320,568],['Ghost',390,844]]){
+    console.log('Checking saved Ghost',name,width)
+    await menu.setViewportSize({width,height})
+    await choose(name)
+    await menu.locator('.sr-race-hero[data-mode='+name.toLowerCase()+']').waitFor()
+    await open.waitFor()
+    await menu.evaluate(async()=>{
+      scrollTo(0,0)
+      await document.fonts.ready
+      await document.querySelector('.sr-mode-art').decode()
+      await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
+    })
+    assert.ok(await menu.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+    assert.ok(await open.evaluate(el=>{
+      const r=el.getBoundingClientRect()
+      return r.height>=44 && r.width>=44 && r.top>=0 && r.bottom<=innerHeight &&
+        el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+    }))
+    if(width===320){
+      replayDelay=Promise.withResolvers()
+      try{
+        await open.tap()
+        await menu.getByRole('button',{name:'Laden abbrechen',exact:true}).tap()
+        assert.equal(await dialog.count(),0)
+      }finally{
+        replayDelay.resolve()
+        replayDelay=undefined
+      }
+    }
+    if(width===390){
+      await checkReactionTest(menu,60)
+      await captureGhost(menu,'ghost-menu')
+    }
+    // A saved trace adds a second action beside Replay. Do not let the
+    // extra height hide the location notice behind the fixed navigation.
+    if(width!==320)await menu.setViewportSize({width:320,height:568})
+    await menu.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
+    await checkTrackSearch(menu,'saved '+name)
+    await checkReactionTest(menu,60)
+    assert.ok(await menu.locator('.sr-ghost-actions').evaluate(el=>{
+      const [play,remove]=[...el.querySelectorAll('button')].map(btn=>btn.getBoundingClientRect())
+      return play.right<=remove.left&&[play,remove].every(r=>r.height>=44&&r.width>=44)&&
+        el.scrollWidth<=el.clientWidth
+    }))
+    await menu.screenshot({path:resolve(output,'saved-'+name.toLowerCase()+'-320.png'),animations:'disabled'})
+    if(width!==320)await menu.setViewportSize({width,height})
+    await open.tap()
+    await dialog.getByRole('heading',{name:'Ghost-Replay',exact:true}).waitFor()
+    assert.ok(await dialog.evaluate(el=>el.matches(':modal')&&el.contains(document.activeElement)&&el.scrollWidth<=el.clientWidth+1))
+    const time=dialog.getByRole('slider',{name:'Zeit im Replay'})
+    assert.equal(await time.inputValue(),'0')
+    const lane=dialog.getByRole('slider',{name:'Streckenposition im Replay'})
+    // The first stored point is 15 m at 2 s. The illustration reaches
+    // 0.3 m at 115 ms and rejoins the trace at 4.5 m after 600 ms.
+    for(let i=0;i<3;i++)await lane.press('ArrowRight')
+    assert.equal(await time.inputValue(),'115')
+    assert.equal(await lane.inputValue(),'0.3')
+    await time.press('Home')
+    assert.equal(await lane.inputValue(),'0')
+    await dialog.locator('.st-cuts button').nth(1).tap()
+    assert.equal(await time.inputValue(),'2000')
+    assert.equal(await lane.inputValue(),'15')
+    await dialog.locator('.st-cuts button').last().tap()
+    assert.equal(await time.inputValue(),'8000')
+    assert.equal(await dialog.getByRole('slider',{name:'Streckenposition im Replay'}).inputValue(),'60')
+    await dialog.getByRole('button',{name:'Replay schließen'}).tap()
+    await dialog.waitFor({state:'hidden'})
+    await open.and(menu.locator(':focus')).waitFor()
+    assert.equal(await menu.evaluate(()=>window.gpsRequests),0)
+    assert.equal(await seed.evaluate(()=>window.ghostChanges),0)
+    assert.equal(await menu.evaluate(id=>localStorage.getItem(id),mine),trace)
+  }
+  console.log('Checking Ghost replacement')
+  await open.tap()
+  await dialog.waitFor()
+  await dialog.locator('.st-cuts button').last().tap()
+  await menu.evaluate(()=>{
+    window.dispatchEvent(new Event('online'))
+    return new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
+  })
+  assert.equal(await dialog.getByRole('slider',{name:'Zeit im Replay'}).inputValue(),'8000')
+  await seed.evaluate(([key,raw])=>{
+    const run=JSON.parse(raw)
+    run.points[1].m=13
+    localStorage.setItem(key,JSON.stringify(run))
+  },[mine,trace])
+  await dialog.waitFor({state:'hidden'})
+  await open.and(menu.locator(':focus')).waitFor()
+  await open.tap()
+  await dialog.waitFor()
+  // Same-document writes produce no storage event in this tab. Mimic a
+  // suspended WebView that missed both a replacement and then a deletion.
+  for(const remove of [false,true]){
+    await menu.evaluate(([key,remove])=>{
+      window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}))
+      if(remove)localStorage.removeItem(key)
+      else {
+        const run=JSON.parse(localStorage.getItem(key))
+        run.points[1].m=14
+        localStorage.setItem(key,JSON.stringify(run))
+      }
+      window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}))
+    },[mine,remove])
+    await dialog.waitFor({state:'hidden'})
+    if(remove){
+      await menu.getByText('Solo für Ghost starten').waitFor()
+      await store(mine)
+    }else await open.and(menu.locator(':focus')).waitFor()
+    await open.tap()
+    await dialog.waitFor()
+  }
+  await seed.evaluate(ids=>ids.forEach(id=>localStorage.removeItem(id)),[mine,foreign])
+  await dialog.waitFor({state:'hidden'})
+  await menu.getByText('Solo für Ghost starten').waitFor()
+  assert.equal(await open.count(),0)
+  await inspectGhostRemoval(menu,seed,mine,foreign,trace)
+}
+
+async function inspectGhostRemoval(menu,seed,mine,foreign,trace){
+  console.log('Checking local-only Ghost removal')
+  const remove=menu.getByRole('button',{name:'Lokalen Ghost entfernen',exact:true})
+  const modal=menu.getByRole('dialog',{name:'Ghost von diesem Gerät entfernen?',exact:true})
+  const cancel=modal.getByRole('button',{name:'Abbrechen',exact:true})
+  const confirm=modal.getByRole('button',{name:'Ghost entfernen',exact:true})
+  const short=JSON.stringify({timeMs:8000,points:[0,1,2,3,4].map(i=>({ms:i*2000,m:i*12.5}))})
+  const untouched={[foreign]:trace,[mine.replace(':account:',':street:')]:trace,
+    [mine.replace(/:60$/,':50')]:short,[foreign.replace(/:60$/,':50')]:short}
+  const keys=[mine,...Object.keys(untouched)]
+  const snapshot=()=>menu.evaluate(keys=>Object.fromEntries(keys.map(k=>[k,localStorage.getItem(k)])),keys)
+  const original={[mine]:trace,...untouched}
+  await seed.evaluate(rows=>Object.entries(rows).forEach(([k,v])=>localStorage.setItem(k,v)),original)
+  await remove.waitFor()
+  const begin=async()=>{
+    await remove.tap()
+    await cancel.and(menu.locator(':focus')).waitFor()
+    assert.ok(await modal.evaluate(el=>el.matches(':modal')&&el.scrollWidth<=el.clientWidth+1))
+  }
+  const writes=[]
+  const observe=req=>{
+    const url=new URL(req.url())
+    if(url.pathname.startsWith('/api/')||url.origin!==origin&&req.method()!=='GET')writes.push(url.pathname)
+  }
+  menu.on('request',observe)
+  try{
+    await menu.setViewportSize({width:320,height:568})
+    await begin()
+    await captureGhost(menu,'ghost-remove')
+    await cancel.tap()
+    await remove.and(menu.locator(':focus')).waitFor()
+    await begin()
+    await menu.keyboard.press('Escape')
+    await modal.waitFor({state:'hidden'})
+    assert.deepEqual(await snapshot(),original)
+    // Keep the finish time identical. A pending removal must not follow
+    // a replaced reference even if no storage event reached this page.
+    for(const [writer,m] of [[seed,13],[menu,14]]){
+      const replacement=JSON.parse(trace)
+      replacement.points[1].m=m
+      const changed=JSON.stringify(replacement)
+      await begin()
+      await writer.evaluate(([k,v])=>localStorage.setItem(k,v),[mine,changed])
+      if(writer===menu)await confirm.tap()
+      await modal.waitFor({state:'hidden'})
+      assert.deepEqual(await snapshot(),{...original,[mine]:changed})
+    }
+    await begin()
+    await confirm.tap()
+    await menu.getByText('Lokaler Ghost entfernt. Deine Rekorde bleiben erhalten.',{exact:true}).waitFor()
+    await menu.getByText('Solo für Ghost starten').waitFor()
+    assert.equal(await remove.count(),0)
+    assert.deepEqual(await snapshot(),{...original,[mine]:null})
+    assert.equal(await menu.evaluate(()=>window.gpsRequests),0)
+    assert.deepEqual(writes,[])
+  }finally{menu.off('request',observe)}
+  await menu.reload()
+  await menu.getByText('Solo für Ghost starten').waitFor()
+  assert.equal(await remove.count(),0)
+  assert.deepEqual(await snapshot(),{...original,[mine]:null})
+  await seed.evaluate(keys=>keys.forEach(k=>localStorage.removeItem(k)),keys)
+}
+
+// Accept the measurement summary only. Coordinates, traces and extra
+// objects must never cross the simulated account transport.
+const trainingFields=new Set([
+  'id','user_id','target_distance_m','run_state','elapsed_ms','observed_distance_m',
+  'steps_count','gps_accepted','gps_rejected','motion_samples','motion_gaps','max_speed_mps',
+  'motion_permission','interrupted','source','max_accel_mps2'
+])
+function validTraining(run){
+  return run?.user_id===owner.user.id && run.target_distance_m===100 && run.run_state==='finished' &&
+    Number.isSafeInteger(run.elapsed_ms) && run.elapsed_ms>0 && run.interrupted===false &&
+    run.source==='ios-web-beta' && Object.entries(run).every(([field,value])=>
+      trainingFields.has(field)&&typeof value!=='object')
+}
+
+// The share dialog covers both live lanes without hiding the document.
+// Observe their actual WebGL draws, not the card encoder or the confetti.
+async function inspectCardPause(page,panel){
+  const play=panel.getByRole('button',{name:'Replay starten',exact:true})
+  const card=page.getByRole('dialog',{name:'Deine Zeitkarte',exact:true})
+  const share=page.locator('[data-sprint=finished] .st-result').getByRole('button',{name:'Karte teilen',exact:true})
+  const probe=await panel.evaluateHandle(el=>{
+    const nodes=[...el.querySelectorAll('canvas.st-replay-runner[data-mini][data-live]')]
+    const bar=el.querySelector('.st-transport input')
+    const draws=nodes.map(()=>0)
+    const contexts=nodes.map((node,i)=>{
+      const gl=node.getContext('webgl2')
+      const draw=gl.drawElements
+      gl.drawElements=function(...args){
+        draws[i]++
+        return draw.apply(this,args)
+      }
+      return gl
+    })
+    return {
+      read:()=>({time:bar.valueAsNumber,end:Number(bar.max),draws:[...draws],
+        live:nodes.every(node=>node.isConnected&&node.dataset.live==='true'),
+        playing:!!el.querySelector('.st-transport button[aria-label="Pause"]')}),
+      restore:()=>{for(const gl of contexts)delete gl.drawElements},
+    }
+  })
+  const read=()=>probe.evaluate(p=>p.read())
+  async function progress(previous){
+    await page.waitForFunction(({probe,previous})=>{
+      const current=probe.read()
+      return current.playing&&current.time>previous.time&&current.draws.every((n,i)=>n>previous.draws[i])
+    },{probe,previous},{timeout:15000})
+  }
+  try{
+    // Leave enough race time for a real tap on software WebGL. Still
+    // require both lanes to advance before opening the card and after it.
+    const tempo=panel.getByRole('button',{name:'Wiedergabetempo'})
+    assert.equal(await tempo.textContent(),'1×')
+    for(let i=0;i<4;i++)await tempo.tap()
+    assert.equal(await tempo.textContent(),'0,25×')
+    const start=await read()
+    assert.equal(start.draws.length,2)
+    await play.tap()
+    await progress(start)
+    await share.tap({timeout:20000})
+    await card.waitFor()
+    await page.waitForFunction(probe=>!probe.read().playing,probe)
+    // The replay is inert under showModal, so inspect the committed DOM
+    // directly rather than querying its buttons through the accessibility tree.
+    const frozen=await read()
+    assert.ok(frozen.live&&!frozen.playing&&frozen.time>0&&frozen.time<frozen.end)
+    await card.locator('img').waitFor()
+    await page.waitForTimeout(500)
+    assert.deepEqual(await read(),frozen,'Replay advanced behind the time card')
+    await card.getByRole('button',{name:'Zeitkarte schließen'}).tap()
+    await card.waitFor({state:'hidden'})
+    await play.waitFor()
+    await page.waitForTimeout(150)
+    assert.deepEqual(await read(),frozen,'Closing the card must not resume playback')
+    await play.tap()
+    await progress(frozen)
+    await panel.getByRole('button',{name:'Pause',exact:true}).tap({timeout:20000})
+    await panel.locator('.st-cuts button').first().tap()
+    assert.equal((await read()).time,0)
+    await tempo.tap()
+    assert.equal(await tempo.textContent(),'1×')
+  }finally{
+    await probe.evaluate(p=>p.restore())
+    await probe.dispose()
+  }
+}
+
+async function inspectGhostPair(page,best,ms){
+  // Both inline lanes must have already drawn the profile visor before
+  // measuring the separate, shared request for the enlarged race.
+  const panel=page.locator('[data-sprint=finished] section.account-replay')
+  const small=panel.locator('canvas[data-mini][data-live][data-team=Zoe]')
+  await panel.scrollIntoViewIfNeeded()
+  await small.nth(1).waitFor({timeout:15000})
+  await verifyGhostProfiles(small,192)
+  await inspectCardPause(page,panel)
+  const requests=[]
+  const monitor=req=>{
+    const path=new URL(req.url()).pathname
+    if(path.endsWith('-comic.bin'))requests.push(path)
+  }
+  page.on('request',monitor)
+  try{
+    await inspectGhostDialog(page,best,ms,()=>page.off('request',monitor))
+    assert.deepEqual(requests,['/street/athletes/zoe-comic.bin'])
+  }finally{page.off('request',monitor)}
+}
+async function verifyGhostProfiles(nodes,size){
+  const actual=await nodes.evaluateAll(list=>list.map(node=>{
+    const gl=node.getContext('webgl2')
+    const program=gl.getParameter(gl.CURRENT_PROGRAM)
+    const uniform=name=>gl.getUniform(program,gl.getUniformLocation(program,name))
+    return [node.width,node.height,uniform('model'),uniform('style'),
+      ...Array.from(uniform('accentColor'),x=>Math.round(x*255))]
+  }))
+  const expected=[size,size,1,2,254,68,163]
+  assert.deepEqual(actual,[expected,expected])
+}
+async function inspectGhostDialog(page,best,ms,stopCounting){
+  const panel=page.locator('[data-sprint=finished] section.account-replay')
+  await panel.getByRole('button',{name:'Replay vergrößern',exact:true}).tap()
+  const theater=page.locator('dialog[open][aria-label="Sprint-Replay"]')
+  const lane=theater.locator('.st-lane[data-pair=ghost]')
+  const own=lane.locator('[data-side=own]')
+  const rival=lane.locator('[data-side=rival]')
+  await Promise.all([own,rival].map(side=>side.locator('canvas[data-live=true][data-team=Zoe]').waitFor({timeout:15000})))
+  assert.equal(await lane.locator('canvas[data-live=true]').count(),2)
+  await verifyGhostProfiles(lane.locator('canvas[data-live=true]'),288)
+  assert.deepEqual(await Promise.all([own.count(),rival.count()]),[1,1])
+  const time=theater.getByRole('slider',{name:'Zeit im Replay',exact:true})
+  assert.equal(await time.getAttribute('max'),String(ms))
+  await inspectFinishJumps(theater,best,ms,'ghost')
+  // Select the exact millisecond on the real range, independent of its pixel width.
+  async function seek(t){
+    await time.evaluate((input,t)=>{
+      input.valueAsNumber=t
+      input.dispatchEvent(new Event('input',{bubbles:true}))
+      return new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
+    },t)
+    assert.equal(Number(await time.inputValue()),t)
+    return Promise.all([own,rival].map(side=>side.evaluate(el=>Number(el.dataset.m))))
+  }
+  const [mine,theirs]=await seek(best)
+  assert.equal(mine,100)
+  assert.ok(theirs>0 && theirs<100)
+  assert.deepEqual(await seek(ms),[100,100])
+  const middle=await seek(Math.round(ms*.45))
+  assert.ok(middle.every(m=>m>0 && m<100))
+  const summary=theater.locator('.st-pair-times')
+  assert.deepEqual(await summary.locator('div span').allTextContents(),['Du','Ghost'])
+  assert.equal(await summary.locator('button b').count(),8)
+  // A faster run throughout is not an overtake.
+  assert.equal(await theater.getByRole('button',{name:'Überholen in Zeitlupe'}).count(),0)
+  await captureGhost(page,'ghost-pair')
+  await summary.locator('button').nth(2).tap()
+  const sectionTime=await time.inputValue()
+  await theater.locator('.st-cuts button').nth(2).tap()
+  assert.equal(await time.inputValue(),sectionTime)
+  assert.ok(Number(sectionTime)>0&&Number(sectionTime)<best)
+  stopCounting()
+  await theater.getByRole('button',{name:'Replay schließen',exact:true}).tap()
+  await theater.waitFor({state:'hidden'})
+}
+
+// Separate from the seeded checks. Only a confirmed Solo save can
+// provide the local trace for a fresh visit to the Ghost menu.
+async function inspectSavedTraining(page,training,seed){
+  const {runs}=training
+  async function captureResult(mode){
+    const result=page.locator('[data-sprint=finished] .st-result')
+    const header=result.locator('header.st-victory')
+    await header.waitFor()
+    assert.ok(await header.evaluate(async el=>{
+      const photo=new Image()
+      photo.src='/street/finish.webp'
+      await photo.decode()
+      return getComputedStyle(el,'::before').backgroundImage.includes(photo.src)
+    }))
+    // Solo and a faster Ghost run share the static photo across outfit changes.
+    assert.equal(await result.locator('.st-finish-portrait, :is(header,.st-race-pair) :is(.st-face,.sr-crest,[data-view],img,image,canvas:not(.sr-confetti))').count(),0)
+    const viewport=page.viewportSize()
+    try{
+      for(const [width,height] of [[320,568],[390,844]]){
+        await page.setViewportSize({width,height})
+        await header.evaluate(el=>el.scrollIntoView({block:'start',behavior:'instant'}))
+        await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
+        assert.match(await header.evaluate(el=>getComputedStyle(el,'::before').backgroundImage),/\/street\/finish\.webp/)
+        await captureGhost(page,mode+'-finish-'+width)
+      }
+    }finally{await page.setViewportSize(viewport)}
+  }
+  const key='runnit:account:sprint:v1:'+owner.user.id+':100'
+  const menu=origin+'/races?distance=100&mode=ghost'
+  await page.addInitScript(()=>{
+    window.gpsRequests=0
+    window.watches=new Set()
+    let start
+    const fix=()=>{
+      const now=performance.now()
+      if(document.querySelector('[data-sprint=running]'))start??=now
+      // Synthetic displacement with a smooth acceleration from rest.
+      const t=start===undefined?0:(now-start)/1000
+      const m=(window.ghostSpeed??9.5)*(t-1.5*(1-Math.exp(-t/1.5)))
+      return {timestamp:Date.now(),coords:{latitude:10+m/111195,longitude:0,accuracy:3,
+        altitude:null,altitudeAccuracy:null,heading:null,speed:null}}
+    }
+    Object.defineProperty(navigator,'geolocation',{value:{
+      getCurrentPosition(cb){window.gpsRequests++;setTimeout(()=>cb(fix()),0)},
+      watchPosition(cb){
+        window.gpsRequests++
+        const id=setInterval(()=>cb(fix()),500)
+        window.watches.add(id)
+        return id
+      },
+      clearWatch(id){window.watches.delete(id);clearInterval(id)}
+    }})
+  })
+  await page.goto(menu)
+  const solo=page.getByRole('link',{name:'Solo für Ghost starten',exact:true})
+  await solo.waitFor()
+  assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),null)
+  assert.equal(await solo.getAttribute('href'),'/ghost-run?mode=solo&distance=100')
+  await checkReactionTest(page,100)
+  await solo.tap()
+  await page.getByRole('button',{name:/Sensoren freigeben/i}).tap()
+  const start=page.getByRole('button',{name:/Solo starten/i})
+  const gps=page.getByRole('button',{name:/GPS aktivieren/i})
+  await start.or(gps).waitFor({timeout:11000})
+  if(await gps.isVisible())await gps.tap()
+  await start.tap({timeout:11000})
+  await page.locator('[data-sprint=running]').waitFor({timeout:15000})
+  // The write committed, but its acknowledgement was lost. Neither an
+  // empty read nor a row with the same ID and wrong time confirms this run.
+  const mismatch=await page.waitForResponse(response=>{
+    const url=new URL(response.url())
+    return url.pathname==='/rest/v1/ghost_run_sessions' && url.searchParams.has('id') &&
+      response.ok() && training.reads>=2
+  },{timeout:24000})
+  await mismatch.finished()
+  const saved=page.getByText(/Messzusammenfassung privat im Konto gespeichert/)
+  const retry=page.getByRole('button',{name:'Speicherstatus prüfen',exact:true})
+  await retry.and(page.locator('button:not([aria-busy=true])')).waitFor()
+  await retry.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
+  await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
+  await page.getByText(/Speicherstatus unklar/).waitFor()
+  assert.equal(await saved.count(),0)
+  assert.equal(await page.locator('section.account-replay').count(),0)
+  assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),null)
+  assert.equal(training.posts,1)
+  await captureGhost(page,'ghost-save-unknown')
+  // Focus or online events must not unlock an exact match before the tap.
+  await retry.evaluate(el=>el.addEventListener('click',()=>{window.qaCheckSave=true},{capture:true,once:true}))
+  const before=training.reads
+  const point=await retry.evaluate(el=>{
+    const r=el.getBoundingClientRect()
+    return [r.left+r.width/2,r.top+r.height/2]
+  })
+  await page.touchscreen.tap(...point)
+  await saved.waitFor()
+  await page.locator('.account-save-receipt').waitFor()
+  // The same tap after a fast reply must not open another screen.
+  assert.ok(await page.evaluate(([x,y])=>!!document.elementFromPoint(x,y)?.closest('.account-save-receipt'),point))
+  await page.touchscreen.tap(...point)
+  await saved.waitFor()
+  assert.equal(new URL(page.url()).pathname,'/ghost-run')
+  await captureGhost(page,'ghost-save-confirmed')
+  await captureResult('solo')
+  assert.ok(training.reads>=3&&training.reads>before)
+  assert.equal(training.posts,1)
+  assert.equal(await retry.count(),0)
+  assert.ok(await page.evaluate(()=>window.gpsRequests>0))
+  const ms=runs[0].elapsed_ms
+  await page.waitForFunction(([k,ms])=>JSON.parse(localStorage.getItem(k))?.timeMs===ms,[key,ms])
+  const raw=await page.evaluate(k=>localStorage.getItem(k),key)
+  const trace=JSON.parse(raw)
+  assert.deepEqual(Object.keys(trace).sort(),['points','timeMs'])
+  assert.ok(trace.points.length>2 && trace.points.every(p=>Object.keys(p).sort().join(',')==='m,ms'))
+  assert.deepEqual(trace.points.at(-1),{m:100,ms})
+  // A later change to the runner's kit must not change the stored run.
+  const lookKey='runnit:street:v1:'+JSON.stringify([owner.user.id,'runner'])
+  await page.evaluate(([k,v])=>localStorage.setItem(k,JSON.stringify(v)),[lookKey,teamLook(1,false,2)])
+  await page.emulateMedia({reducedMotion:'no-preference'})
+  await page.goto(menu)
+  // The init script resets the counter on this full navigation.
+  const dialog=page.getByRole('dialog',{name:'Ghost-Replay',exact:true})
+  // Simulate an immediate tap before the first model arrives. Pause
+  // through the real control while the response is still withheld.
+  teamDelay=Promise.withResolvers()
+  try{
+    await page.getByRole('button',{name:'Ghost-Replay ansehen',exact:true}).tap()
+    await dialog.evaluate(el=>{
+      const clock=el.querySelector('.st-clock span')
+      const observer=new MutationObserver(()=>{
+        if(clock.textContent!=='3D lädt …')return
+        observer.disconnect()
+        el.querySelector('button[aria-label="Pause"]').click()
+      })
+      observer.observe(clock,{childList:true,characterData:true,subtree:true})
+    })
+    await dialog.getByRole('button',{name:'Start in Zeitlupe'}).tap()
+    await dialog.getByRole('button',{name:'Replay starten',exact:true}).waitFor()
+    assert.equal(await dialog.locator('.st-clock span').textContent(),'3D lädt …')
+    assert.equal(await dialog.getByRole('status').textContent(),'3D-Start wird geladen.')
+  }finally{
+    teamDelay.resolve()
+    teamDelay=undefined
+  }
+  await dialog.locator('canvas.st-replay-runner[data-live="true"][data-team="Zoe"]').waitFor({timeout:15000})
+  await dialog.getByText('Startposition',{exact:true}).waitFor()
+  assert.equal(await dialog.getByRole('status').textContent(),'')
+  assert.equal(await dialog.getByRole('slider',{name:'Zeit im Replay'}).inputValue(),'0')
+  const lane=dialog.getByRole('slider',{name:'Streckenposition im Replay'})
+  for(let i=0;i<6;i++)await lane.press('ArrowRight')
+  assert.equal(await lane.inputValue(),'0.6')
+  await page.evaluate(async()=>{
+    await document.fonts.ready
+    await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
+  })
+  await captureGhost(page,'ghost-drive')
+  // Both shoes clear the track near the top of the first flight.
+  for(let i=0;i<3;i++)await lane.press('ArrowRight')
+  assert.equal(await lane.inputValue(),'0.9')
+  await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
+  // Inspect the first loaded step just before the shoe leaves the lane.
+  for(let i=0;i<8;i++)await lane.press('ArrowRight')
+  assert.equal(await lane.inputValue(),'1.7')
+  // Follow the rear shoe during high recovery in the middle of the sprint.
+  await dialog.locator('.st-cuts button').nth(2).tap()
+  for(let i=0;i<9;i++)await lane.press('ArrowLeft')
+  assert.equal(await lane.inputValue(),'49.1')
+  await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
+  const tempo=dialog.getByRole('button',{name:'Wiedergabetempo'})
+  const paused=dialog.getByRole('button',{name:'Replay starten',exact:true})
+  const clock=dialog.getByRole('slider',{name:'Zeit im Replay'})
+  const stamp=await clock.inputValue()
+  assert.equal(await tempo.textContent(),'1×')
+  for(const speed of ['2×','5×','0,5×','0,25×']){
+    await tempo.tap()
+    assert.equal(await tempo.textContent(),speed)
+    assert.ok(await paused.isVisible())
+    assert.equal(await lane.inputValue(),'49.1')
+    assert.equal(await clock.inputValue(),stamp)
+  }
+  assert.equal(await tempo.getAttribute('aria-description'),'Aktuell 0,25×, nächstes Tempo 1×')
+  await captureGhost(page,'ghost-stride')
+  await dialog.locator('.st-cuts button').nth(2).tap()
+  assert.equal(await lane.inputValue(),'50')
+  assert.equal(await tempo.textContent(),'0,25×')
+  // Simulate a cached page transition without a visibilitychange event.
+  // A delayed model or frame must not resume the replay on return.
+  const halfway=Number(await clock.inputValue())
+  await paused.tap()
+  await page.waitForFunction(t=>Number(document.querySelector(
+    'dialog[open] input[aria-label="Zeit im Replay"]').value)>t,halfway)
+  const canvas=dialog.locator('canvas.st-replay-runner')
+  await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true})))
+  await paused.waitFor()
+  assert.equal(await canvas.getAttribute('data-live'),null)
+  const held=await clock.inputValue()
+  assert.ok(Number(held)>halfway&&Number(held)<ms)
+  const resumed=[]
+  const countModel=req=>{
+    const path=new URL(req.url()).pathname
+    if(path.endsWith('-comic.bin'))resumed.push(path)
+  }
+  page.on('request',countModel)
+  try{
+    await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})))
+    await dialog.locator('canvas.st-replay-runner[data-live="true"][data-team="Zoe"]').waitFor({timeout:15000})
+    // Saving the same look again must keep the actual linked WebGL program.
+    assert.ok(await canvas.evaluate(async node=>{
+      const gl=node.getContext('webgl2')
+      const program=gl.getParameter(gl.CURRENT_PROGRAM)
+      window.dispatchEvent(new Event('runnit:outfit'))
+      await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
+      return program && node.dataset.live==='true' && gl.getParameter(gl.CURRENT_PROGRAM)===program
+    }))
+    assert.deepEqual(resumed,['/street/athletes/zoe-comic.bin'])
+  }finally{page.off('request',countModel)}
+  assert.ok(await paused.isVisible())
+  assert.equal(await clock.inputValue(),held)
+  assert.equal(await tempo.textContent(),'0,25×')
+  await tempo.tap()
+  assert.equal(await tempo.textContent(),'1×')
+  assert.ok(await paused.isVisible())
+  assert.equal(await clock.inputValue(),held)
+  await dialog.locator('.st-cuts button').last().tap()
+  assert.equal(Number(await dialog.getByRole('slider',{name:'Zeit im Replay'}).inputValue()),ms)
+  assert.equal(await dialog.getByRole('slider',{name:'Streckenposition im Replay'}).inputValue(),'100')
+  // A real outfit change still replaces the runner without restarting the race.
+  await seed.evaluate(([k,v])=>localStorage.setItem(k,JSON.stringify(v)),[lookKey,teamLook(0,false)])
+  await dialog.locator('canvas[data-live="true"][data-team="Zak"]').waitFor({timeout:15000})
+  assert.equal(Number(await clock.inputValue()),ms)
+  assert.ok(await paused.isVisible())
+  await dialog.getByRole('button',{name:'Replay schließen'}).tap()
+  await dialog.waitFor({state:'hidden'})
+  await page.evaluate(([k,v])=>localStorage.setItem(k,JSON.stringify(v)),[lookKey,teamLook(1,false,2)])
+  assert.equal(await page.evaluate(()=>window.gpsRequests),0)
+  assert.ok(await page.evaluate(([k,raw])=>localStorage.getItem(k)===raw,[key,raw]))
+
+  // The race screen must keep its local reference current until arming.
+  const race=page.getByRole('link',{name:'Ghost starten',exact:true})
+  assert.equal(await race.getAttribute('href'),'/ghost-run?mode=ghost&distance=100')
+  await checkReactionTest(page,100)
+  await race.tap()
+  const idle=page.locator('[data-sprint=idle]')
+  const reference=idle.locator('.st-reference')
+  const sensors=idle.getByRole('button',{name:/Sensoren freigeben/i})
+  const fallback=idle.getByRole('button',{name:/Zum Solo-Lauf/i})
+  const seconds=time=>formatRaceSeconds(time).replace('.',',')+' s'
+  const original=seconds(ms)
+  await reference.filter({hasText:original}).waitFor()
+  await sensors.waitFor()
+  const foreign='runnit:account:sprint:v1:'+account(2,'NeonRush').user.id+':100'
+  assert.equal(await seed.evaluate(id=>localStorage.getItem(id),foreign),null)
+  const faster=JSON.stringify({timeMs:11000,points:[0,1,2,3,4,5].map(i=>({ms:i*2200,m:i*20}))})
+  await seed.evaluate(([id,data])=>localStorage.setItem(id,data),[key,faster])
+  await reference.filter({hasText:'11,00 s'}).waitFor()
+  await seed.evaluate(([other,id,data])=>{
+    localStorage.setItem(other,data)
+    localStorage.removeItem(id)
+  },[foreign,key,raw])
+  await reference.filter({hasText:'Noch kein Ghost für 100 m'}).waitFor()
+  await fallback.waitFor()
+  assert.ok(await fallback.isEnabled())
+  assert.equal(await sensors.count(),0)
+  assert.equal(await page.evaluate(()=>window.gpsRequests),0)
+  // No storage event in the writing tab. Resume must re-read the saved run.
+  await page.evaluate(([id,data])=>{
+    window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}))
+    localStorage.setItem(id,data)
+    window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}))
+  },[key,raw])
+  await reference.filter({hasText:original}).waitFor()
+  await sensors.waitFor()
+  assert.equal(await fallback.count(),0)
+  assert.equal(await page.evaluate(()=>window.gpsRequests),0)
+  await seed.evaluate(id=>localStorage.removeItem(id),foreign)
+  // Another run with the same time, written in this tab immediately before
+  // the tap. Neither a storage event nor a finish-time comparison can help.
+  await sensors.evaluate((el,k)=>{
+    const changed=JSON.parse(localStorage.getItem(k))
+    changed.points[1].m+=0.01
+    localStorage.setItem(k,JSON.stringify(changed))
+    el.click()
+  },key)
+  await idle.getByText(/Ghost hat sich geändert/).waitFor()
+  assert.equal(await page.evaluate(()=>window.gpsRequests),0)
+  // The motion prompt or the duel read may complete after a local deletion.
+  dropDuringCheck=key
+  await sensors.tap()
+  const missing=page.getByRole('button',{name:/Zum Solo-Lauf/i})
+  await missing.or(gps).waitFor({timeout:11000})
+  if(await gps.isVisible())await gps.tap()
+  await missing.waitFor()
+  assert.equal(dropDuringCheck,undefined)
+  assert.equal(await page.evaluate(()=>window.gpsRequests),0)
+  const restore=()=>seed.evaluate(([k,v])=>localStorage.setItem(k,v),[key,raw])
+  const startGhost=page.locator('[data-sprint=ready]').getByRole('button',{name:/Ghost starten/i})
+  async function prepareGhost(){
+    await restore()
+    await page.locator('.st-reference').filter({hasText:original}).waitFor()
+    await page.getByRole('button',{name:/Sensoren freigeben/i}).tap()
+    await startGhost.or(gps).waitFor({timeout:11000})
+    if(await gps.isVisible())await gps.tap()
+    await startGhost.waitFor({timeout:11000})
+    assert.ok(await page.evaluate(()=>window.watches.size>0))
+  }
+  await prepareGhost()
+  // Remove the ghost at the last possible tap. No countdown and no orphaned watch.
+  await startGhost.evaluate((el,k)=>{localStorage.removeItem(k);el.click()},key)
+  await page.locator('[data-sprint=error]').getByRole('button',{name:/Zum Solo-Lauf/i}).waitFor()
+  assert.equal(await page.evaluate(()=>window.watches.size),0)
+  assert.equal(await page.locator('[data-sprint=countdown]').count(),0)
+
+  // Once armed, another tab's change must not swap the running opponent.
+  assert.equal(runs.length,1)
+  await page.evaluate(()=>{window.ghostSpeed=11})
+  await prepareGhost()
+  await startGhost.tap()
+  await page.locator('[data-sprint=countdown]').waitFor()
+  await seed.evaluate(([k,v])=>localStorage.setItem(k,v),[key,faster])
+  const opponent=page.locator('[data-sprint=running] .st-sprint-versus span')
+  await opponent.waitFor({timeout:15000})
+  assert.equal(await opponent.textContent(),'Ghost · '+original)
+  await restore()
+  await page.getByText(/Messzusammenfassung privat im Konto gespeichert/).waitFor({timeout:24000})
+  assert.equal(training.posts,2)
+  assert.equal(runs.length,2)
+  const best=runs[0].elapsed_ms
+  assert.ok(best<ms)
+  await page.waitForFunction(([k,t])=>JSON.parse(localStorage.getItem(k))?.timeMs===t,[key,best])
+  assert.equal(await page.evaluate(()=>window.watches.size),0)
+  const result=page.locator('[data-sprint=finished] .st-result')
+  const time=comparisonSeconds(best,ms)
+  assert.equal(await result.locator('.st-verdict h2').textContent(),'Sieg!')
+  assert.deepEqual(await result.locator('.st-split b').allTextContents(),[time(best),time(ms)])
+  // Keep the celebration behind the result and entirely inside the photo.
+  const confetti=result.locator('header > canvas.sr-confetti[data-event=win]')
+  await confetti.waitFor()
+  assert.ok(await confetti.evaluate(canvas=>{
+    const box=canvas.getBoundingClientRect()
+    const header=canvas.parentElement.getBoundingClientRect()
+    const style=getComputedStyle(canvas)
+    return box.width>0&&box.height>0&&box.left>=header.left&&box.right<=header.right&&
+      box.top>=header.top&&box.bottom<=header.bottom&&style.pointerEvents==='none'&&
+      style.maskImage!=='none'&&Number(style.zIndex)<0&&
+      Number(getComputedStyle(canvas.parentElement,'::before').zIndex)<Number(style.zIndex)
+  }))
+  // Wait for buffer release so the automatic burst cannot pass the repeat check.
+  await page.waitForFunction(()=>{
+    const canvas=document.querySelector('.st-result header > canvas.sr-confetti')
+    return canvas?.width===1&&canvas.height===1
+  })
+  await result.getByRole('button',{name:'Jubel wiederholen'}).tap()
+  await page.waitForFunction(()=>{
+    const canvas=document.querySelector('.st-result header > canvas.sr-confetti')
+    return canvas?.width>1 && canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data.some(v=>v)
+  })
+  await page.waitForTimeout(450)
+  await captureGhost(page,'ghost-finish')
+  await captureResult('ghost')
+  await inspectGhostPair(page,best,ms)
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await confetti.waitFor({state:'detached'})
+  // Only the next race and its replay should target the new personal best.
+  await result.getByRole('button',{name:/Nochmal/i}).tap()
+  await reference.filter({hasText:seconds(best)}).waitFor()
+  await page.goto(menu)
+  assert.equal(await page.locator('#ghost-summary b').textContent(),seconds(best))
+  await page.getByRole('button',{name:'Ghost-Replay ansehen',exact:true}).tap()
+  await dialog.locator('.st-cuts button').last().tap()
+  assert.equal(Number(await clock.inputValue()),best)
+  assert.equal(await dialog.locator('.st-lane[data-pair=ghost]').count(),0)
+  await dialog.getByRole('button',{name:'Replay schließen'}).tap()
+  await dialog.waitFor({state:'hidden'})
+  assert.equal(await page.evaluate(()=>window.gpsRequests),0)
+}
+
+const browser = await chromium.launch({executablePath:process.env.STREET_QA_BROWSER,args:['--enable-unsafe-swiftshader']})
+try {
+  const context = await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block',
+    timezoneId:'UTC',isMobile:true,hasTouch:true,deviceScaleFactor:1,reducedMotion:'reduce'})
+  const center={latitude:48.761,longitude:10.237}
+  const district=createDistrict(origin,center)
+  let looking=false,consent=false,queries=0,styles=0
+  const errors = []
+  const socialReads = []
+  let soloPage
+  const runs=[]
+  const training={runs,posts:0,reads:0}
+  await context.routeWebSocket('**/*', socket=>socket.close())
+  await context.route('**/*',async route=>{
+    const req=route.request(),url=new URL(req.url()),path=url.pathname
+    if(looking && url.href==='https://overpass-api.de/api/interpreter'){
+      queries++
+      const query=new URLSearchParams(req.postData()).get('data')
+      if(!query?.includes('around:3500,48.76,10.24') || /48\.761|10\.237/.test(query) ||
+         req.headers().authorization || req.headers().referer)errors.push('Unexpected location data')
+      return route.fulfill({json:{elements:[{type:'way',id:12345,
+        tags:{name:'Testoval',leisure:'track',sport:'running',surface:'tartan',access:'yes'},
+        geometry:[{lat:center.latitude,lon:center.longitude},{lat:48.7623,lon:center.longitude}]}]}})
+    }
+    if(path.startsWith('/qa/') || url.href==='https://tiles.openfreemap.org/styles/liberty'){
+      if(!consent || req.headers().authorization)errors.push('Unexpected map request')
+      if(url.hostname==='tiles.openfreemap.org')styles++
+      return district.handle(route)
+    }
+    if (path===inboxRPC) return unavailableInbox(route, owner, 'summary', errors)
+    if(url.origin===origin&&req.method()==='GET'&&!path.startsWith('/api/')){
+      const file=resolve(root,req.isNavigationRequest()?'index.html':'.'+path)
+      if(file.startsWith(root+sep)){
+        // A fulfill attempt consumes the route even when Playwright fails
+        // to read the asset. Never mask that failure with a second handler.
+        if(!statSync(file,{throwIfNoEntry:false})?.isFile()){
+          errors.push('Missing local asset '+path)
+          return route.abort()
+        }
+        if(replayDelay&&/^\/assets\/SprintReplay-[^/]+\.js$/.test(path))await replayDelay.promise
+        if(teamDelay&&path==='/street/athletes/zoe-comic.bin')await teamDelay.promise
+        return route.fulfill({path:file})
+      }
+    }
+    if(url.origin==='https://runnit-preview.invalid'&&req.headers().authorization==='Bearer '+owner.access_token){
+      if(soloPage && req.frame().page()===soloPage && path==='/rest/v1/ghost_run_sessions'){
+        if(req.method()==='POST'){
+          training.posts++
+          const run=req.postDataJSON()
+          if(req.headers()['x-client-info']!=='runnit/sprint-60-v1'||training.posts>2||
+              !validTraining(run)||!run.id||runs.some(row=>row.id===run.id)){
+            errors.push('Unexpected training summary')
+            return route.abort()
+          }
+          runs.unshift({...run,created_at:new Date().toISOString()})
+          if(training.posts===1)return route.fulfill({status:503,json:{message:'Gateway unavailable'}})
+          return route.fulfill({status:201,body:''})
+        }
+        if(req.method()==='GET'&&url.searchParams.has('id')){
+          const query=url.searchParams
+          const fields=query.get('select')?.split(',')??[]
+          const row=runs[0]
+          if(runs.length!==1||query.size!==3||query.get('user_id')!=='eq.'+owner.user.id||
+            query.get('id')!=='eq.'+row.id||fields.some(field=>!trainingFields.has(field))||
+            Object.keys(row).some(field=>field!=='created_at'&&!fields.includes(field))){
+            errors.push('Unexpected training readback')
+            return route.abort()
+          }
+          if(++training.reads===1)return route.fulfill({json:[]})
+          const exact=Object.fromEntries(fields.map(field=>[field,row[field]]))
+          if(!await soloPage.evaluate(()=>window.qaCheckSave===true))exact.elapsed_ms++
+          return route.fulfill({json:[exact]})
+        }
+      }
+      if(req.method()==='GET'){
+        if(path==='/auth/v1/user')return route.fulfill({json:owner.user})
+        if(path==='/rest/v1/users')return route.fulfill({json:[{id:owner.user.id,leaderboard_opt_in:false}]})
+        if(path==='/rest/v1/duels'&&url.searchParams.get('or')?.includes(owner.user.id)){
+          if(dropDuringCheck && req.frame().page()===soloPage && url.searchParams.get('select')==='id'){
+            await soloPage.evaluate(k=>localStorage.removeItem(k),dropDuringCheck)
+            dropDuringCheck=undefined
+          }
+          return route.fulfill({json:[]})
+        }
+        if(['/rest/v1/ghost_run_sessions','/rest/v1/duel_results'].includes(path)&&
+          url.searchParams.get('user_id')==='eq.'+owner.user.id)
+          return route.fulfill({json:path==='/rest/v1/ghost_run_sessions'?runs:[]})
+      }
+      if(req.method()==='POST'&&path.startsWith('/rest/v1/rpc/rival_')){
+        const name=path.split('/').at(-1)
+        const common={p_user_id:owner.user.id}
+        const list={...common,p_action:'list',p_peer_id:null,p_version:null}
+        const reads={
+          rival_contacts:[list,{ok:true,contacts:[]}],
+          rival_calendar:[common,{ok:true,entries:[]}],
+          rival_crews:[{...list,p_crew_id:null,p_revision:null,p_title:null},{ok:true,crews:[]}]
+        }
+        if(Object.hasOwn(reads,name)){
+          const [contract,json]=reads[name]
+          try{assert.deepEqual(req.postDataJSON(),contract)}catch{
+            errors.push('Unexpected action '+name)
+            return route.abort()
+          }
+          socialReads.push(name)
+          return route.fulfill({json})
+        }
+      }
+      if(req.method()==='POST'&&path==='/rest/v1/rpc/list_beta_runnit_records'&&
+        [50,60,100].includes(req.postDataJSON().p_distance_m))return route.fulfill({json:[]})
+    }
+    errors.push(req.method()+' '+url.origin+' '+req.resourceType())
+    return route.abort()
+  })
+  const page=await context.newPage()
+  page.on('pageerror',err=>errors.push(err.message))
+  page.setDefaultTimeout(7500)
+  async function capture(scene){
+    const sizes=[[390,844],[320,568]]
+    if(scene==='rivals')sizes.push([568,320])
+    for(const [width,height] of sizes){
+      await page.setViewportSize({width,height})
+      await page.evaluate(async()=>{
+        scrollTo(0,0)
+        await document.fonts.ready
+        await Promise.all([...document.images].filter(el=>el.currentSrc).map(el=>el.decode()))
+        await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))
+      })
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+      if(scene==='track-draft'){
+        const sketch=page.locator('.rt-map[data-map=sketch]')
+        const draft=page.locator('.rt-draft-note')
+        assert.match(await draft.textContent(),/Neuladen oder Abmelden/)
+        const dock=await page.locator('.aero-base').boundingBox()
+        for(const target of [draft,sketch.locator('.rt-locate'),sketch.locator('.rt-state'),
+          page.getByRole('link',{name:'GPS-Training',exact:true})]){
+          const box=await target.boundingBox()
+          assert.ok(box && box.y>=0 && box.y+box.height<=dock.y+1,'Draft control hidden at '+width)
+        }
+        for(const target of ['.rt-retry button','.sr-height summary']){
+          const box=await page.locator(target).boundingBox()
+          assert.ok(box && box.width>=44 && box.height>=44 && box.y>=0 && box.y+box.height<=dock.y+1,
+            'Draft action '+target+' at '+width+' '+JSON.stringify({box,dock}))
+        }
+        for(const pin of ['A','B']){
+          const label=sketch.locator('[data-pin="'+pin+'"] text')
+          assert.ok(await label.evaluate(el=>Math.abs(el.getScreenCTM().a)*parseFloat(getComputedStyle(el).fontSize)>=10),
+            'Route endpoint too small at '+width)
+        }
+      }
+      if(scene==='rivals'){
+        const fits=await page.locator('.account-rivals .soc-head .soc-caption').evaluate(el=>{
+          const links=[...el.querySelectorAll('a')]
+          const first=links[0].getBoundingClientRect()
+          const destinations=['/rivals?tab=contacts','/stats','/leaderboard?tab=records']
+          return links.length===3&&el.scrollWidth<=el.clientWidth&&links.every((link,i)=>{
+            const r=link.getBoundingClientRect()
+            const aligned=innerHeight>innerWidth?r.y===first.y:r.x===first.x
+            return link.getAttribute('href')===destinations[i]&&aligned&&r.height>=44&&r.width>=44&&
+              [r.top+3,r.bottom-3].every(y=>link.contains(document.elementFromPoint(r.x+r.width/2,y)))
+          })
+        })
+        assert.ok(fits,'Rivals destinations must stay together above the dock at '+width)
+      }
+      if(scene.startsWith('races-')){
+        await checkReactionTest(page,60)
+        if(width===320)await checkTrackSearch(page,scene)
+      }
+      await page.screenshot({path:resolve(output,scene+'-'+width+'.png'),animations:'disabled'})
+      assert.deepEqual(errors,[])
+    }
+    await page.setViewportSize({width:390,height:844})
+    await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))))
+    console.log(scene,'ok')
+  }
+  await page.goto(origin+'/?classic=1')
+  await page.evaluate(([key,session])=>localStorage.setItem(key,JSON.stringify(session)),[sessionKey,owner])
+  // Check play attempts as well as requests. Autoplay policy can reject an
+  // early play() before Chromium fetches a single byte of the lobby track.
+  const launch=await context.newPage()
+  launch.setDefaultTimeout(7500)
+  launch.on('pageerror',err=>errors.push(err.message))
+  try {
+    await launch.emulateMedia({reducedMotion:'no-preference'})
+    let lobbyRequests=0
+    launch.on('request',req=>{if(req.url()===origin+'/street/murr-rush.mp3')lobbyRequests++})
+    await launch.addInitScript(()=>{
+      window.menuPlays={early:0,home:0}
+      const play=HTMLMediaElement.prototype.play
+      HTMLMediaElement.prototype.play=function(...args){
+        if(this.src.endsWith('/street/murr-rush.mp3'))
+          window.menuPlays[location.pathname==='/home'?'home':'early']++
+        return play.apply(this,args)
+      }
+    })
+    await launch.goto(origin+'/')
+    const skip=launch.getByRole('button',{name:'Überspringen',exact:true})
+    await skip.waitFor()
+    assert.equal(lobbyRequests,0,'Cold launch must not fetch menu music before the intro')
+    await skip.tap()
+    await launch.locator('.sr-home').waitFor()
+    await launch.waitForFunction(()=>window.menuPlays.home>0)
+    assert.equal(await launch.evaluate(()=>window.menuPlays.early),0,'Lobby play attempted before Home')
+    assert.deepEqual(errors,[])
+  } finally { await launch.close() }
+  // A stale link must never turn into an automatic start or a 50 m offer.
+  // Inspect the regular entry before loading the timed menu tests below.
+  const retired=await context.newPage()
+  try {
+    const mounted=[]
+    retired.on('request',req=>{
+      const path=new URL(req.url()).pathname
+      if(/\/(MapScreen|GhostRunScreen|RacePreview)-[^/]+\.js$/.test(path) ||
+        /\/rpc\/(join_duel|get_duels_nearby)$/.test(path))mounted.push(path)
+    })
+    for(const url of ['/map?distance=75&view=list','/ghost-run?mode=ghost&distance=60&distance=75',
+      '/demo?distance=%37%35&start=1&duel=1']){
+      await retired.goto(origin+url)
+      await retired.waitForURL(origin+'/races')
+      const hero=retired.locator('.sr-race-hero')
+      await hero.waitFor()
+      assert.deepEqual(await hero.locator('.sr-race-picks button').allTextContents(),['50 m','60 m','100 m'])
+      assert.equal(await retired.locator('a[href*="distance=75"],[data-sprint=running]').count(),0)
+    }
+    assert.deepEqual(mounted,[])
+    console.log('Retired sprint links return to the three-distance picker without entering a race')
+  }finally{await retired.close()}
+  // Independent tabs, one fresh and one with an older Ghost selection.
+  // Hold the sprint module until a second tap and keyboard navigation.
+  for (const choice of ['','?distance=50&mode=solo']) {
+    const raceChunk=Promise.withResolvers()
+    const probe=await context.newPage()
+    probe.setDefaultTimeout(7500)
+    probe.on('pageerror',err=>errors.push(err.message))
+    try {
+      await probe.route(/\/assets\/AccountRaces-[^/]+\.js$/,async route=>{
+        await raceChunk.promise
+        await route.fallback()
+      })
+      if(choice){
+        await probe.goto(origin+'/?classic=1')
+        await probe.evaluate(()=>sessionStorage.setItem('runnit.home.sprint','distance=100&mode=ghost'))
+      }
+      await probe.goto(origin+'/races'+choice,{waitUntil:'domcontentloaded'})
+      await probe.locator('main.run-loading[data-menu]').waitFor()
+      const map=probe.locator('.aero-dock [aria-label=Karte]')
+      const profile=probe.locator('.aero-dock [aria-label=Profil]')
+      const initialMap=await map.getAttribute('href')
+      if(choice)await probe.locator('.aero-dock [aria-label=Rennen]').click()
+      await profile.focus()
+      assert.ok(await profile.evaluate(el=>el===document.activeElement))
+      raceChunk.resolve()
+      await probe.locator('.sr-race-hero').waitFor()
+      const loadedMap=await map.getAttribute('href')
+      const focus=await profile.evaluate(el=>el===document.activeElement)
+      const mode=await probe.locator('.sr-race-hero').getAttribute('data-mode')
+      assert.equal(initialMap,choice?'/map?distance=50':'/map?distance=60')
+      assert.equal(loadedMap,initialMap)
+      assert.equal(mode,'solo')
+      assert.equal(focus,true,'The keyboard user should stay on Profile after loading')
+      assert.deepEqual(errors,[])
+    }finally{
+      raceChunk.resolve()
+      await probe.close()
+    }
+  }
+  await page.goto(origin+'/home?distance=60&mode=solo')
+  await page.locator('.sr-welcome h1').filter({hasText:'AeroPilot'}).waitFor()
+  await page.locator('.sr-welcome progress').waitFor()
+  await page.locator('.sr-board-body[aria-busy=false]').waitFor()
+  assert.equal(await page.locator('.sr-bar a[aria-label="Meldungen"]').getAttribute('href'),'/rivals?tab=contacts')
+  assert.equal(await page.locator('.sr-welcome progress').getAttribute('value'),'0')
+  assert.ok(await page.locator('.aero-dock a[aria-current=page] svg path:first-child').evaluate(el=>{
+    const style=getComputedStyle(el)
+    return style.fill===style.color && style.fill!=='none'
+  }),'The active Home icon should have the original filled door')
+  // Check the installed web entry against the packaged account build.
+  const shortcut=await page.evaluate(async()=>{
+    const manifest=document.querySelector('link[rel=manifest]')
+    if(manifest?.getAttribute('href')!=='/manifest.webmanifest')throw Error('Missing account manifest')
+    const data=await (await fetch(manifest.href)).json()
+    const touch=document.querySelector('link[rel=apple-touch-icon]')
+    const images=[{src:touch?.getAttribute('href'),sizes:'180x180'},...data.icons]
+    for(const {src,sizes} of images){
+      const icon=new Image()
+      icon.src=src
+      await icon.decode()
+      if(icon.naturalWidth+'x'+icon.naturalHeight!==sizes)throw Error('Invalid launcher image')
+    }
+    return data.shortcuts.map(item=>item.url)
+  })
+  assert.deepEqual(shortcut,['/start?distance=60','/races','/routes'])
+  await capture('home')
+  const crew=page.getByRole('link',{name:'Crew finden',exact:true})
+  const planning=page.locator('a.sr-rivals')
+  assert.equal(await crew.getAttribute('href'),'/rivals?tab=crew')
+  assert.equal(await planning.getAttribute('href'),'/rivals?tab=calendar')
+  assert.equal(await planning.locator('strong').textContent(),'Deine Crew')
+  assert.equal(await planning.locator('p').textContent(),'Duell planen')
+  assert.deepEqual(socialReads,[],'Home cannot prefetch private rosters or appointments')
+  await crew.click()
+  await page.getByRole('textbox',{name:'Crew-Name'}).waitFor()
+  assert.deepEqual(socialReads,['rival_crews'])
+  await page.goBack()
+  await page.locator('.sr-board-body[aria-busy=false]').waitFor()
+  await planning.click()
+  await page.getByRole('heading',{name:'Noch keine Termine'}).waitFor()
+  assert.deepEqual(socialReads,['rival_crews','rival_contacts','rival_calendar'])
+  await page.goBack()
+  await page.locator('.sr-board-body[aria-busy=false]').waitFor()
+  assert.equal(await page.locator('.sr-action .aero-cta').getAttribute('href'),'/races?distance=60&mode=solo')
+  // Exercise a cold navigation with the actual sprint module held back.
+  const cdp=await context.newCDPSession(page)
+  const dockPosition=()=>page.locator('.aero-dock a[aria-current=page]').evaluate(async link=>{
+    await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
+    const box=link.getBoundingClientRect()
+    const hit=[box.top+2,box.bottom-2].every(y=>link.contains(document.elementFromPoint(box.x+box.width/2,y)))
+    const stationary=getComputedStyle(link).transform==='none' &&
+      !link.getAnimations().some(anim=>anim.effect?.target===link&&!anim.effect.pseudoElement)
+    return {x:box.x,y:box.y,width:box.width,height:box.height,hit,stationary}
+  })
+  let loadingTab
+  const raceChunk=Promise.withResolvers()
+  await page.route(/\/assets\/AccountRaces-[^/]+\.js$/,async route=>{
+    await raceChunk.promise
+    await route.fallback()
+  })
+  const waiting=page.locator('main.run-loading[data-menu]')
+  const soloHint=page.locator('.run-tip[data-view="/races"]')
+  const seen=()=>page.evaluate(id=>localStorage.getItem('runnit:street:v1:'+JSON.stringify([id,'tip:/races?mode=solo'])),owner.user.id)
+  try{
+    await page.locator('.sr-action .aero-cta').click()
+    await waiting.waitFor()
+    assert.equal(await waiting.locator('p').innerText(),'Sprint wird geladen …')
+    assert.doesNotMatch(await page.locator('body').innerText(),/AeroPilot/)
+    assert.equal(await page.locator('.aero-dock [aria-current=page]').getAttribute('aria-label'),'Rennen')
+    assert.equal(await waiting.evaluate(el=>el.getAnimations({subtree:true}).length),0)
+    const reducedTab=await dockPosition()
+    assert.ok(reducedTab.hit && reducedTab.stationary && reducedTab.height>=44 && reducedTab.width>=44)
+    // Hold past the 4.5 s hint timeout. No message, voice or seen flag
+    // should be consumed on the loading screen.
+    assert.equal(await soloHint.count(),0)
+    await capture('loading')
+    await page.waitForTimeout(4800)
+    assert.equal(await soloHint.count(),0)
+    assert.equal(await seen(),null)
+    await page.locator('.aero-dock [aria-label=Home]').press('Enter')
+    // This fixture entered through a deep link. Its first bare Home
+    // navigation legitimately offers the tutorial.
+    await page.getByRole('dialog',{name:'Tutorial'}).waitFor()
+    assert.equal(await page.locator('.aero-dock a:focus').count(),0,'Loading dock stole focus from Home')
+    await page.getByRole('button',{name:'Tutorial überspringen'}).click()
+    await page.getByRole('dialog',{name:'Tutorial'}).waitFor({state:'hidden'})
+    await page.locator('.sr-board-body[aria-busy=false]').waitFor()
+    assert.deepEqual(socialReads,['rival_crews','rival_contacts','rival_calendar'])
+    // Now repeat with motion and an iPhone-sized safe area. Record short
+    // animations too, even when they finish before the screenshot.
+    await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{top:47,bottom:34,left:0,right:0}})
+    await page.emulateMedia({reducedMotion:'no-preference'})
+    await page.evaluate(()=>{
+      window.dockEntries=[]
+      document.addEventListener('animationstart',event=>{
+        if(!event.pseudoElement&&event.target.matches('.aero-dock a[aria-label=Rennen][aria-current=page], .run-loading, .run-loading *'))
+          window.dockEntries.push(event.animationName)
+      })
+    })
+    await page.locator('.sr-action .aero-cta').click()
+    await waiting.waitFor()
+    assert.ok(await waiting.locator('.run-loading-center').evaluate(el=>{
+      const style=getComputedStyle(el)
+      const bounds=el.getBoundingClientRect()
+      return style.opacity==='1' && style.transform==='none' &&
+        bounds.bottom<document.querySelector('.aero-dock').getBoundingClientRect().top &&
+        getComputedStyle(el.querySelector('.run-loading-track'),'::before').animationName==='run-loading-pass'
+    }),'The loading label must be steady and immediately readable with motion enabled')
+    loadingTab=await dockPosition()
+    assert.ok(loadingTab.hit && loadingTab.stationary && loadingTab.height>=44 && loadingTab.width>=44)
+    await page.screenshot({path:resolve(output,'dock-loading.png')})
+  }finally{raceChunk.resolve()}
+  await page.locator('.sr-race-hero[data-mode=solo]').waitFor()
+  await soloHint.waitFor()
+  const loadedTab=await dockPosition()
+  await page.screenshot({path:resolve(output,'dock-ready.png')})
+  const entries=await page.evaluate(()=>window.dockEntries)
+  console.log('Dock transition',JSON.stringify({entries,loadingTab,loadedTab}))
+  assert.deepEqual(entries,[],'The active tab, logo and message must stay still on mount')
+  assert.deepEqual(loadedTab,loadingTab,'The race target moved during the module handoff')
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{}})
+  assert.match(await soloHint.innerText(),/Warte auf guten GPS-Empfang/)
+  assert.equal(await seen(),null)
+  for(const [width,height] of [[320,568],[390,844]]){
+    await page.setViewportSize({width,height})
+    assert.ok(await soloHint.evaluate(el=>{
+      const bounds=el.getBoundingClientRect()
+      const coach=el.querySelector('.run-tip-coach').getBoundingClientRect()
+      const tabs=document.querySelector('.sr-race-tabs').getBoundingClientRect()
+      const [back,map]=Array.from(document.querySelectorAll('.sr-races header a'),item=>item.getBoundingClientRect())
+      return coach.left>=back.right && bounds.right<=map.left &&
+        coach.top>=0 && coach.bottom<=tabs.top && bounds.bottom<=tabs.top &&
+        el.scrollWidth<=el.clientWidth
+    }),'Coach tip overlaps the sprint controls at '+width)
+    await page.screenshot({path:resolve(output,'solo-tip-'+width+'.png'),animations:'disabled'})
+  }
+  await soloHint.getByRole('button',{name:'Hinweis schließen'}).click()
+  assert.equal(await seen(),'seen')
+  await checkInPageChoices(page,[['Sprintdistanz',0],['Sprintdistanz',1],['Rennmodus',1],['Rennmodus',0]])
+  const obscured=[]
+  for(const mode of ['solo','ghost','live']){
+    if(mode!=='solo')await page.getByRole('group',{name:'Rennmodus'}).locator('button').nth(mode==='ghost'?1:2).click()
+    await page.locator('.sr-race-hero[data-mode='+mode+']').waitFor().catch(async error=>{
+      await page.screenshot({path:resolve(output,'failure.png')})
+      console.log(new URL(page.url()).pathname,errors)
+      throw error
+    })
+    assert.equal(await page.locator('.sr-race-setup a.aero-cta').getAttribute('href'),
+      mode==='live'?'/map?distance=60':'/ghost-run?mode=solo&distance=60')
+    assert.equal(await page.getByRole('button',{name:'Ghost-Replay ansehen',exact:true}).count(),0)
+    await capture('races-'+mode)
+    for(const [width,height,top,bottom] of [[402,874,62,34],[375,812,44,34],[390,844,47,34],[393,852,59,34],[440,956,62,34]]){
+      await page.setViewportSize({width,height})
+      await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{top,bottom,left:0,right:0}})
+      const layout=await page.evaluate(async()=>{
+        scrollTo(0,0)
+        await document.fonts.ready
+        await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
+        const dock=document.querySelector('.aero-base').getBoundingClientRect().top
+        const stage=parseFloat(getComputedStyle(document.querySelector('.sr-races')).paddingTop)
+        const button=document.querySelector('.sr-loc>button')
+        const r=button.getBoundingClientRect()
+        const hit=[r.top+3,r.bottom-3].every(y=>button.contains(document.elementFromPoint(r.left+r.width/2,y)))
+        return {stage,hit,height:r.height,clearance:dock-r.bottom}
+      })
+      console.log('sprint insets',mode,width,JSON.stringify(layout))
+      assert.equal(layout.stage,top)
+      assert.ok(layout.height>=44)
+      if(!layout.hit || layout.clearance<0)obscured.push([mode,width,layout])
+      await page.screenshot({path:resolve(output,'insets-'+mode+'-'+width+'.png'),animations:'disabled'})
+    }
+    await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{}})
+    await page.setViewportSize({width:390,height:844})
+  }
+  await cdp.detach()
+  assert.deepEqual(obscured,[],'Location search behind the dock')
+  await reactionTest(page).click()
+  await page.locator('.gt-pad').waitFor()
+  await capture('trial')
+  await page.getByLabel('Zurück zur Auswahl').click()
+  await page.getByLabel('Rennvorschau ohne GPS').click()
+  await page.locator('.sr-preview').waitFor()
+  await capture('stadium')
+  await inspectStadium(page)
+  await page.goto(origin+shortcut[0])
+  await page.locator('.rx-pad').click()
+  await page.locator('.rx-pad').click()
+  await page.getByText('Fehlstart',{exact:true}).waitFor()
+  await capture('reaction')
+  await page.evaluate(id=>localStorage.removeItem('runnit:street:v1:'+JSON.stringify([id,'tip:/rivals'])),owner.user.id)
+  await page.goto(origin+'/rivals')
+  await page.getByRole('heading',{name:/Rivals/i}).first().waitFor()
+  const rivalTip=page.locator('.run-tip')
+  await rivalTip.filter({hasText:'Vergleiche Zeiten über dieselbe Distanz.'}).waitFor()
+  await capture('rivals')
+  const balance=page.locator('.account-rivals')
+  const filters=balance.getByRole('group',{name:'Bilanz nach Distanz'})
+  const destination=name=>balance.getByRole('link',{name,exact:true})
+  for(const distance of [60,50,null,100]){
+    const option=filters.getByRole('button',{name:distance?distance+' m':'Alle',exact:true})
+    await option.tap()
+    assert.equal(await option.getAttribute('aria-pressed'),'true')
+    const suffix=distance?'&distance='+distance:''
+    assert.equal(await destination('Rekorde').getAttribute('href'),'/leaderboard?tab=records'+suffix)
+    assert.equal(await destination('Offene Duelle').getAttribute('href'),'/map?view=list'+suffix)
+    assert.equal(await destination('Zur Karte').getAttribute('href'),distance?'/map?distance='+distance:'/map')
+  }
+  // Verify a non-default distance at the destination, not just its URL.
+  const [records]=await Promise.all([
+    page.waitForResponse(response=>{
+      const req=response.request()
+      return new URL(response.url()).pathname==='/rest/v1/rpc/list_beta_runnit_records'&&
+        req.method()==='POST'&&req.postDataJSON().p_distance_m===100
+    }),
+    destination('Rekorde').tap()
+  ])
+  assert.equal(records.status(),200)
+  await page.locator('.account-rankings .soc-open-cup').getByText('Noch keine öffentliche Zeit über 100 m.',{exact:true}).waitFor()
+  await page.locator('.account-rankings').getByRole('button',{name:'100 m',pressed:true}).waitFor()
+  assert.equal(await page.locator('.account-rankings a.ranking-duel').getAttribute('href'),'/map?distance=100')
+  // Only a rounded search point may leave the picker. Consent to load the
+  // map and inspection on site are separate from creating the local draft.
+  await page.goto(origin+'/races?distance=60&mode=solo')
+  await page.evaluate(coords=>{
+    window.trackFixes=0
+    navigator.geolocation.getCurrentPosition=success=>{
+      window.trackFixes++
+      success({coords:{...coords,accuracy:3},timestamp:Date.now()})
+    }
+  },center)
+  looking=true
+  await page.locator('.sr-loc>button').click()
+  const detail=page.locator('.sr-loc-detail')
+  const load=detail.getByRole('button',{name:'Karte laden',exact:true})
+  const draft=detail.getByRole('button',{name:'Als Entwurf öffnen'})
+  await load.waitFor()
+  assert.equal(queries,1)
+  assert.equal(styles,0)
+  assert.equal(await draft.count(),0)
+  const searchDialog=page.locator('dialog.sr-search')
+  const retrySearch=searchDialog.getByRole('button',{name:'Erneut suchen',exact:true})
+  const searchCounts=async()=>[await page.evaluate(()=>window.trackFixes),queries,styles,district.tiles]
+  async function resumeSearch(){
+    await retrySearch.waitFor()
+    assert.equal(await detail.count(),0)
+    assert.ok(await searchDialog.evaluate(el=>el.matches(':modal')&&el.contains(document.activeElement)))
+    assert.ok(await retrySearch.evaluate(button=>{
+      const notice=document.getElementById(button.getAttribute('aria-describedby'))
+      const r=button.getBoundingClientRect()
+      return notice?.innerText.includes('OSM Overpass')&&notice.getBoundingClientRect().top>=0&&
+        r.height>=44&&r.bottom<=innerHeight&&button.contains(document.elementFromPoint(r.left+r.width/2,r.top+3))
+    }))
+    await searchDialog.getByRole('status').filter({hasText:'Suche pausiert'}).waitFor()
+  }
+  // A finished search has no active fetch. Its stale distance still
+  // needs to disappear without reading GPS or loading tiles again.
+  const beforeHide=await searchCounts()
+  await load.focus()
+  await page.evaluate(()=>{
+    Object.defineProperty(document,'visibilityState',{configurable:true,value:'hidden'})
+    document.dispatchEvent(new Event('visibilitychange'))
+    delete document.visibilityState
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await resumeSearch()
+  assert.deepEqual(await searchCounts(),beforeHide)
+  await retrySearch.click()
+  await load.waitFor()
+  assert.equal(queries,2)
+  assert.equal(styles,0)
+  consent=true
+  await load.click()
+  await detail.locator('.rt-map[data-map=mapped]').waitFor({timeout:20000})
+  assert.ok(styles>0 && district.tiles>0)
+  assert.equal(await draft.isDisabled(),true)
+  // Resizing can invalidate the mapped state until the new tiles arrive.
+  // Inspect each fully rendered map independently, just like a runner.
+  for(const [width,height] of [[320,568],[390,844]]){
+    await page.setViewportSize({width,height})
+    await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
+    await detail.locator('.rt-map[data-map=mapped]').waitFor({timeout:20000})
+    await detail.getByRole('checkbox').check()
+    await draft.scrollIntoViewIfNeeded()
+    assert.ok(await draft.isEnabled())
+    assert.ok(await detail.evaluate(el=>el.scrollWidth<=el.clientWidth))
+    const clearance=await detail.locator('.rt-map').evaluate(el=>{
+      const box=sel=>el.querySelector(sel).getBoundingClientRect()
+      const a=box('.rt-pin.is-start'), b=box('.rt-track-finish'), tail=box('.rt-runout')
+      const caption=getComputedStyle(el.querySelector('.rt-track-finish'),'::before')
+      const offset=new DOMMatrixReadOnly(caption.transform)
+      const r=parseFloat(caption.width)/2
+      const x=b.x+b.width/2+offset.e+r, y=b.y+b.height/2+offset.f+parseFloat(caption.height)/2
+      const gap=rect=>Math.hypot(x-rect.x-rect.width/2,y-rect.y-rect.height/2)-rect.width/2-r
+      const view=el.getBoundingClientRect()
+      return {start:gap(a),runout:gap(tail),edge:Math.min(x-view.left,box('.rt-map-tools').left-x,
+        y-view.top,view.bottom-y)-r}
+    })
+    for(const [part,gap] of Object.entries(clearance))
+      assert.ok(gap>=2,'Finish caption too close to '+part+' at '+width+' ('+gap+' px)')
+    await page.screenshot({path:resolve(output,'track-confirm-'+width+'.png'),animations:'disabled'})
+    const tools=detail.locator('.sr-loc-tools')
+    assert.equal(await tools.locator('a[target="_blank"][rel="noreferrer"]').count(),2)
+    for(const scale of [100,125]){
+      const previous=await page.evaluate(scale=>{
+        const root=document.documentElement
+        const before=root.style.fontSize
+        if(scale!==100)root.style.fontSize=scale+'%'
+        return before
+      },scale)
+      try{
+        await tools.evaluate(node=>node.scrollIntoView({block:'center',behavior:'instant'}))
+        const geometry=await tools.evaluate(row=>{
+          const rect=row.getBoundingClientRect()
+          return [...row.children].map(node=>{
+            const {left,top,width,height,right}=node.getBoundingClientRect()
+            return {top,ok:width>=44 && height>=44 && left>=rect.left-1 && right<=rect.right+1 &&
+              node.scrollWidth<=node.clientWidth+1 && node.scrollHeight<=node.clientHeight+1 &&
+              node.contains(document.elementFromPoint(left+width/2,top+height/2))}
+          })
+        })
+        assert.equal(geometry.length,3)
+        assert.ok(geometry.every(tool=>tool.ok),'Inaccessible map tool at '+width+' and '+scale+'%')
+        if(scale===100)assert.ok(geometry.every(tool=>tool.top===geometry[0].top),'Map tools need a single row')
+      }finally{await page.evaluate(previous=>{document.documentElement.style.fontSize=previous},previous)}
+    }
+  }
+  // A page-cache restoration also drops the map and its on-site
+  // confirmation, even when the next search returns the very same way.
+  // Finish the final permitted pan/resize before taking the privacy
+  // baseline. Focusing a scrolled-off draft can still move the map.
+  await draft.focus()
+  // MapLibre throttles its ResizeObserver for 50 ms. Two frames can
+  // still report the old mapped viewport. Require the final map to stay
+  // mapped without a tile request across multiple resize intervals.
+  const mapped=detail.locator('.rt-map[data-map=mapped]')
+  const deadline=Date.now()+20000
+  for(;;){
+    await mapped.waitFor({timeout:20000})
+    const count=district.tiles
+    await page.waitForTimeout(200)
+    if(await mapped.isVisible() && count===district.tiles)break
+    assert.ok(Date.now()<deadline,'Track map did not settle after the last resize')
+  }
+  const beforeRestore=await searchCounts()
+  consent=false
+  const detached=await detail.evaluate(el=>{
+    window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}))
+    const gone=!el.isConnected
+    window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}))
+    return gone
+  })
+  assert.ok(detached,'Track map must detach before pageshow')
+  await resumeSearch()
+  await page.setViewportSize({width:320,height:568})
+  await resumeSearch()
+  await captureGhost(page,'track-paused-320')
+  assert.deepEqual(await searchCounts(),beforeRestore)
+  await retrySearch.tap()
+  await load.waitFor()
+  assert.deepEqual(await searchCounts(),[3,3,beforeRestore[2],beforeRestore[3]])
+  assert.equal(await draft.count(),0)
+  consent=true
+  await load.tap()
+  await detail.locator('.rt-map[data-map=mapped]').waitFor({timeout:20000})
+  assert.equal(await detail.getByRole('checkbox').isChecked(),false)
+  assert.ok(await draft.isDisabled())
+  await detail.getByRole('checkbox').check()
+  await draft.click()
+  await page.waitForURL(/^http:\/\/127\.0\.0\.1:4173\/routes\?id=local-[a-f0-9-]{36}$/)
+  await page.getByRole('heading',{name:'60 m · Testoval',exact:true}).waitFor()
+  assert.equal(await page.locator('.rt-spec b').textContent(),'60 m')
+  assert.equal(await page.locator('.rt-map').getAttribute('data-map'),'sketch')
+  assert.ok(!await page.evaluate(()=>/Testoval|48\.761|10\.237/.test(
+    JSON.stringify([localStorage,sessionStorage,history.state,location.href]))))
+  await capture('track-draft')
+  await page.reload()
+  await page.getByRole('heading',{name:'Strecke nicht verfügbar'}).waitFor()
+  await page.close()
+
+  // Replay the tutorial in a cold tab. Jump past Sprint before its shared
+  // module arrives. Only the final visible lesson may start speaking.
+  const tour=await context.newPage()
+  tour.setDefaultTimeout(7500)
+  tour.on('pageerror',err=>errors.push(err.message))
+  const chapters=[]
+  tour.on('request',req=>{
+    const clip=new URL(req.url()).pathname.match(/^\/street\/voice\/(?:Zak|Zoe)-(\d+)\.mp3$/)
+    if(clip)chapters.push(clip[1])
+  })
+  await tour.addInitScript(()=>{
+    window.tutorialStarts=[]
+    const start=AudioBufferSourceNode.prototype.start
+    AudioBufferSourceNode.prototype.start=function(...args){
+      const result=start.apply(this,args)
+      if(this.buffer?.duration>1 && !args.length){
+        const chapter=location.pathname==='/rivals'&&document.querySelector('.account-rivals')&&
+          document.querySelector('dialog.run-coach[open] h2')?.textContent==='Rivalen'
+        window.tutorialStarts.push(chapter?'rivals':document.querySelector('.sr-race-hero')?.dataset.mode ?? 'welcome')
+      }
+      return result
+    }
+  })
+  const tourChunk=Promise.withResolvers()
+  await tour.route(/\/assets\/AccountRaces-[^/]+\.js$/,async route=>{
+    await tourChunk.promise
+    await route.fallback()
+  })
+  const lesson=tour.getByRole('dialog',{name:'Tutorial'})
+  const tap=name=>lesson.getByRole('button',{name,exact:true}).click()
+  try{
+    await tour.goto(origin+'/coach')
+    await tap('Stimme an')
+    await tour.waitForFunction(()=>window.tutorialStarts.length>0)
+    await tap('Los geht’s')
+    await tour.locator('main.run-loading[data-menu]').waitFor()
+    await tap('Ghost Run erklären')
+    await lesson.getByRole('heading',{name:'Ghost',exact:true}).waitFor()
+    await tap('Nochmal')
+    assert.ok(await tour.locator('main.run-loading[data-menu]').isVisible())
+    assert.deepEqual(chapters,['0'],'No narration requests while sprint controls are loading')
+  }finally{tourChunk.resolve()}
+  await tour.waitForFunction(()=>window.tutorialStarts.length>=2)
+  assert.deepEqual(await tour.evaluate(()=>window.tutorialStarts),['welcome','ghost'])
+  assert.deepEqual(chapters,['0','4'])
+  await tap('Weiter')
+  await tour.waitForFunction(()=>window.tutorialStarts[2]==='live')
+  await tap('Weiter')
+  await lesson.getByRole('heading',{name:'Rivalen',exact:true}).waitFor()
+  await tour.waitForFunction(()=>window.tutorialStarts.length===4)
+  assert.deepEqual(chapters,['0','4','5','6'])
+  assert.deepEqual(await tour.evaluate(()=>window.tutorialStarts),['welcome','ghost','live','rivals'])
+  assert.match(await lesson.innerText(),/Verabrede dich im Chat mit deiner Crew zu einem Lauf\./)
+  await captureGhost(tour,'coach-rivals')
+  const cues=await tour.evaluate(async()=>{
+    const ctx=new OfflineAudioContext(1,1,24000)
+    return Promise.all(['Zak','Zoe'].map(async name=>{
+      const response=await fetch('/street/voice/'+name+'-solo.mp3')
+      return (await ctx.decodeAudioData(await response.arrayBuffer())).duration
+    }))
+  })
+  assert.ok(cues.every((duration,i)=>Math.abs(duration-[2.38,2.346][i])<.1))
+  await tap('Tutorial überspringen')
+  await lesson.waitFor({state:'hidden'})
+  await tour.evaluate(id=>localStorage.removeItem('runnit:street:v1:'+JSON.stringify([id,'tip:/rivals'])),owner.user.id)
+  const [hintRequest]=await Promise.all([
+    tour.waitForRequest(req=>/\/street\/voice\/(Zak|Zoe)-(leaderboard|rivals)\.mp3$/.test(new URL(req.url()).pathname)),
+    tour.reload()
+  ])
+  assert.match(new URL(hintRequest.url()).pathname,/-leaderboard\.mp3$/)
+  await tour.locator('.run-tip').filter({hasText:'Vergleiche Zeiten über dieselbe Distanz.'}).waitFor()
+  const menu=await context.newPage()
+  menu.setDefaultTimeout(7500)
+  menu.on('pageerror',err=>errors.push(err.message))
+  try{
+    await inspectGhostMenu(menu,tour)
+  }catch(error){
+    console.error('Ghost menu check failed',error.message,errors)
+    throw error
+  }
+  await menu.close()
+  console.log('Checking saved 100 m Solo → Ghost menu')
+  soloPage=await context.newPage()
+  soloPage.setDefaultTimeout(7500)
+  soloPage.on('pageerror',err=>errors.push(err.message))
+  await inspectSavedTraining(soloPage,training,tour)
+  await soloPage.close()
+  const profilePage=await context.newPage()
+  profilePage.setDefaultTimeout(7500)
+  profilePage.on('pageerror',err=>errors.push(err.message))
+  for(const other of context.pages())if(other!==profilePage)await other.close()
+  await inspectLoginChange(profilePage)
+  assert.deepEqual(errors,[])
+  await context.close()
+} finally { await browser.close() }

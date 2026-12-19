@@ -91,6 +91,12 @@ test('unsupported and denied wake locks are visible, not silently treated as hel
   stop();
 });
 
+test('a rejected wake lock does not identify a browser, device or cause', () => {
+  const hint = screenWakeLockMessage('blocked');
+  assert.doesNotMatch(hint, /iOS|Android|Safari|Chrome|Akku|Energiespar/i);
+  assert.match(hint, /Bildschirm bitte anlassen/);
+});
+
 test('locked display is never falsely claimed as background measurement support', () => {
   assert.match(screenWakeLockMessage('held'), /nicht mit der Seitentaste sperren/);
   assert.match(screenWakeLockMessage('hidden'), /Messung möglicherweise unterbrochen/);

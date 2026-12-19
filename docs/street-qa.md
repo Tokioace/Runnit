@@ -1,0 +1,2257 @@
+# Lokale Abnahme für Street Rivals
+
+## Wiederholen
+
+Auf dem integrierten Experiment mit laufendem lokalen Preview-Server ausführen. Die Browsertests nehmen ausschließlich HTTP auf `127.0.0.1` an. Sie blockieren browserseitige Anfragen an externe Origins und verwenden erfundene Konten und Koordinaten.
+
+```bash
+node --test scripts/street-qa-api.mjs
+STREET_QA_ORIGIN=http://127.0.0.1:5173 node scripts/street-qa-browser.mjs
+```
+
+Der API-Test startet einen eigenen Loopback-Server mit frischer SQLite-Datenbank im Arbeitsspeicher. `STREET_QA_APP` ermöglicht die Ausführung gegen einen anderen lokalen Experiment-Worktree. Der Browsertest benötigt Playwright mit Chromium. `STREET_QA_PLAYWRIGHT` kann auf ein vorhandenes Playwright-Modul und `STREET_QA_BROWSER` auf eine vorhandene Browserdatei zeigen. `STREET_QA_OUTPUT` bestimmt den Screenshot-Ordner. Mit `STREET_QA_SMOKE=0` läuft nur die Browser-Interaktionssuite. `STREET_QA_ENGINE=webkit` benötigt die entsprechende Playwright-WebKit-Laufzeit.
+
+## Abschlussprüfung vom 12. Dezember 2026
+
+Web-Code auf `06ae35e2`. Danach wurde der Test für das Ghost-Ziel bei 60 m vom Abbruchfall getrennt. Der vollständige Funktionsstand, die technischen Grenzen und der Migrationsplan stehen in [Street Rivals · Übergabe](street-rivals-status.md).
+
+In einer isolierten Installation mit Node 24, Playwright, Chromium und laufender Web-Beta ausführen. Die regulären Tests verwenden keine produktiven Zugangsdaten.
+
+```bash
+node_modules/.bin/tsc --noEmit
+npm run test:gps
+node --test scripts/street-qa-api.mjs src/street/live/routeLobby.test.mjs
+export STREET_QA_ORIGIN=http://127.0.0.1:5173
+STREET_QA_ABORT_GHOST=1 node scripts/street-qa-browser.mjs
+for distance in 50 60 100
+do
+  STREET_QA_DISTANCE=$distance STREET_QA_SMOKE=0 node scripts/street-qa-browser.mjs
+  STREET_QA_DISTANCE=$distance node scripts/street-qa-sprint-duel.mjs
+done
+STREET_QA_DISTANCE=100 STREET_QA_NO_ANCHOR=1 node scripts/street-qa-sprint-duel.mjs
+node scripts/street-qa-route-duel.mjs
+```
+
+| Nachweis im Abnahmepaket | Ergebnis |
+| --- | --- |
+| `final-gps.log`, `final-api.log`, `final-tsc.log` | 1.666 Tests der GPS-Suite, acht API- und fünf Lobbytests bestanden. TypeScript ohne Fehler. |
+| `final-build.log`, `final-standard.log` | Separater Street- und Standard-Build erfolgreich. Warnungen zur Dateigröße beachten. |
+| `final-matrix.log`, `chat-final-2.log` | 117 Hochformatansichten, elf Browserabläufe, zusätzlicher Chat-Test auf 320 × 568. |
+| `rc-50.log`, `final-ghost.log`, `rc-100.log` | Solo und anschließender Ghost-Lauf bis zum Ziel für alle drei Distanzen. Die Matrix prüfte zusätzlich den 60-m-Abbruch. |
+| `sprintduel-50.log`, `sprintduel.log`, `final-duel-0.log` | Erfolgreiche 50-, 60- und 100-m-Duelle mit zwei getrennten Sitzungen, gegensätzlichen Ergebnissen und vollständigen Spuren. |
+| `sprintduel-100.log`, `rc-duel100.log`, `confirm-sprint-*.log` | Erster 100-m-Versuch mit fehlenden Spuren auf beiden Seiten, Ursache offen. Wiederholung und drei weitere Durchläufe erfolgreich. |
+| `final-duel-1.log` | Ungenaues GPS vor dem Start. Beide Seiten zeigen den fehlenden Startnachweis, keine Siegerwertung. |
+| `candidate-duel*.log` | Zwei abgeschlossene Street-Route-Duelle mit synthetischen Koordinaten und zwei Sitzungen. |
+| `pg-race.log`, `street-ios-portrait.log` | Isolierte SQL-Suite und 40 Python-Tests zur iOS-Projektvorbereitung bestanden. Keine reale Geräteprüfung. |
+
+Die Logs beziehen sich auf die einzelnen Testzeitpunkte. Temporäre Dateipfade darin gelten nur für die damalige Entwicklungsumgebung. Die Dateien unter Bilder zeigen synthetische Testkonten. Diagnosedateien und Datenbanken sind nicht Teil des Archivs.
+
+## Frühere Integrationsprüfungen
+
+| Prüfung | Beobachtung |
+| --- | --- |
+| Lokaler API-Server | Sieben Tests vom 12.12.2026 bestanden. Anmeldung, Sitzungsbindung, Logout und Origin-Prüfung, private Strecken und Läufe, Streckenversionen, 60-m-Duell mit Beitritt, serverseitigem Starttermin und Abbruch, Chat-Mitgliedschaften und wiederholtes Senden, Crew-Einladungen und Terminabstimmungen, Profilfreigaben und Anmeldelimit. |
+| Chromium 156 | Zwei getrennte Browser-Kontexte mit Registrierung und lokalen Sitzungen. Intro und Reduced Motion, Tutorial-Navigation und Skip, Runner-Look nach Reload, Ziel-Links aller neun Sprintauswahlen, direkter Chat und Crew, Terminwahl und Absage, Karteneditor mit privater Speicherung, Start und Abbruch der Strecke sowie Zugriffsschutz für das zweite Konto. Die zweite Integration bestätigte zusätzlich 60 m Solo vom Countdown bis zur privaten Speicherung, Ghost-Auswahl und -Abbruch mit der erzeugten Aufzeichnung, Logout/Wiederanmeldung und Wiederholen nach simuliertem Verbindungsfehler. Für Rennen verwendete Chromium synthetische Standortdaten. |
+| Portrait | 117 Seitenaufrufe der ersten Integration. 13 Seiten auf 320×568, 375×667, 375×812, 390×844, 393×852, 402×874, 414×896, 430×932 und 440×956. Jede Seite lud im vorgesehenen Viewport. Dokumentbreite entsprach der jeweiligen Viewportbreite. Screenshots an den beiden Randbreiten und für den Karteneditor. |
+| WebKit | Der vorhandene Playwright-Download wurde mit HTTP 403 blockiert. Der lokal extrahierte WebKitGTK-Browser konnte den fest erwarteten NetworkProcess-Pfad nicht auflösen. WebKit- und iOS-Geräteabnahme offen. |
+| SQL | Früherer isolierter lokaler PostgreSQL-Lauf mit Fresh Schema und kanonischen SQL-Prüfungen erfolgreich. Der Street-Preview-Dienst verwendet SQLite. |
+
+Erste Browserlogs und Screenshots liegen im Testlauf unter `/tmp/qa/street-chromium.log` und `/tmp/qa/street-chromium/`. Der zweite Interaktionslauf mit Ergebnis-Screenshot liegt unter `/tmp/qa/street-chromium-v2b.log` und `/tmp/qa/street-chromium-v2b/`. Der Harness protokolliert je Seite Viewport, Dokumentbreite und Titel. Die lokalen Aufzeichnungen enthalten ausschließlich die erzeugten Testidentitäten. Die Kartenansichten zeigten den Fallback bei geblockten externen Tiles. Safari-spezifische Safe Areas, native Tastatur, VoiceOver und physische GPS-/IMU-Messung benötigen weitere Prüfung.
+
+Die Preview prüft übermittelte Läufe in der Testumgebung. Signierte Geräte- und unabhängige Messnachweise für sportliche Wettkampfwertung sind weiterhin offen.
+
+## Regulärer Einstieg ab V173
+
+Mit Node 24, Playwright und Chromium ausführen. In einem separaten, sauberen Worktree des Quellstands von 951 (`42b5e79a`) und des Prüflings jeweils `npm ci` und `node scripts/build-native-preview-web.mjs` im Offline-Modus ausführen. Beide Ausgaben benötigen denselben Platzhalter `https://runnit-preview.invalid`. Keine echten Zugangsdaten setzen. Die Build-Verzeichnisse nicht committen.
+
+```bash
+node --experimental-strip-types --test tests/nativeUpgrade.test.mjs
+node scripts/qa-account-upgrade.mjs /pfad/951/dist /pfad/kandidat/dist /tmp/runnit-upgrade
+```
+
+Optional `STREET_QA_PLAYWRIGHT` und `STREET_QA_BROWSER` wie oben. Der Browser lädt die beiden regulären Builds auf demselben abgefangenen Loopback-Origin. HTTP, WebSockets, Session und Positionsdaten sind isoliert. Die REST-Antworten stammen aus dem Testskript. Kein Server nötig. Der Test setzt bestehende SDK-Sitzungen ein, öffnet neue Seiten, wechselt die Identität und vergleicht historische Zeiten und Effektlautstärke. Er prüft die Auswahl auf Home, die fehlende Ghost-Referenz und bei 60 m den Weg vom Solo-Lauf über einen simulierten Gatewayfehler mit exaktem Readback zum Ghost-Vergleich und zum Profil. Zwei unterschiedliche Inserts, je einmal, keine fremde Referenz nach Kontowechsel. Der separate Node-Test bedient die echte Storage-Schnittstelle mit einem simulierten SessionVault und vergleicht Statistik, Rangliste und Wiederherstellung. Keine Aussage zu echter Keychain, Postgres-RLS, TestFlight oder Sensorpräzision.
+
+## Gemischte Geräte und Wiederaufnahme ab V174
+
+Die drei aktiven Distanzen sind einzeln prüfbar. Die 1v1-Prüfung verwendet das reguläre Offline-Paket, einen synthetischen Gegner und abgefangene REST-Antworten. Die Uhr startet erst mit einem simulierten bestätigten Servertermin. Realtime ist blockiert. Der Test deckt eine wiederhergestellte Lobby, einen verweigerten Standort, den Abbruch eines Altvorgangs ohne Startknopf und ein aktives 60-m-Duell bis zum bestätigten Abbruch ab.
+
+```bash
+for distance in 50 60 100
+do
+  node scripts/qa-account-upgrade.mjs /pfad/951/dist dist "/tmp/upgrade-$distance" "$distance"
+done
+node scripts/qa-account-duel.mjs dist /tmp/duel
+```
+
+Der [SQL-Test](../db/release-candidates/test_session_access_guard.sql) verwendet die isolierte PostgreSQL-17-Fixture aus dem SQL-Workflow. Der Header `X-Client-Info: runnit/sprint-60-v1` kennzeichnet kompatible Clients und ersetzt keine Identitäts- oder Zugriffsprüfung. Bei fehlendem Merkmal bleiben aktive 60-m-Duelle und private 60-m-Sprints für alte Geräte unsichtbar. Diese Regel ist bislang nur ein SQL-Kandidat. Vor einem Rollout in einer isolierten verbundenen Umgebung das tatsächliche Verhalten von PostgREST und Realtime mit beiden App-Versionen, gleichem Konto auf zwei Geräten, Reconnect, Unterbrechungen und Abbruch prüfen. Fehlende Header können zum Ausbleiben von 60-m-Realtime-Updates führen. Die regelmäßige REST-Abfrage allein ist kein Nachweis rechtzeitiger Starts.
+
+## Duellabschluss ab V175
+
+Der obige Aufruf von `qa-account-duel.mjs` führt zusätzlich zwei isolierte Benutzerkontexte aus einer wiederhergestellten 100-m-Lobby bis zum gemeinsamen Ergebnis. Alle externen Zugriffe bleiben abgefangen. Ein simulierter Server verwirft nach dem ersten Speichern die Antwort. Vor dem zweiten Zieleinlauf darf kein Sieger erscheinen. Beide Seiten müssen anschließend je einmal Ready und je einmal Speichern gesendet haben, beide Zeiten zeigen und ohne Abbruch zur Karte zurückkehren. [Vergleich](review/account-finish.webp) bei 390 × 844 mit reduzierter Bewegung, oben V174, unten V175, links Sieg und rechts zweiter Platz. Die Zeiten stammen aus getrennten synthetischen Läufen. Zusätzliche Kontrollen bei 320 × 568, 440 × 956 und 844 × 390. Die reale Zwei-Geräte-Prüfung mit Netzwechsel, Hintergrund, iOS-Audio und Revanche steht aus.
+
+Der [SQL-Workflow](../.github/workflows/duel-sql-validation.yml) startet [zwei getrennte Verbindungen](../db/release-candidates/test_duel_slot_race.sh) im temporären PostGIS-Testcontainer. Beide verwenden dasselbe Konto und unterschiedliche Angebote. Erstellen und Beitreten in beiden Reihenfolgen sowie zwei Beitritte dürfen nach Commit nur einen aktiven Platz belegen. Nach Rollback muss der wartende Vorgang fortfahren können. Sitzungswiderruf während der Sperre verhindert beide Einstiegsarten. Ein inzwischen abgelaufenes Angebot darf nicht angenommen werden. Nur READ COMMITTED ist freigeschaltet. Für den Betrieb die aktive Bereinigung abgelaufener offener und verwaister zugeordneter Duelle prüfen. Bis zur Bereinigung blockieren solche Datensätze einen weiteren Einstieg.
+
+## Streckenplanung ab V176
+
+Nach dem regulären Offline-Build mit Node 24, Playwright und Chromium ausführen.
+
+```bash
+node scripts/qa-account-routes.mjs dist /tmp/routes
+```
+
+Der Browser fängt sämtliche Netzaufrufe ab und erwartet für den gewählten Weg genau eine explizit angeforderte, simulierte Fußwegsuche. Keine Karten- oder Höhenanfrage ohne Zutun. Die zeitlich schnellere von zwei synthetischen Verbindungen ist absichtlich länger. Kontrolliert werden die gewählte Geometrie, das Schließen als Rundkurs in einer neuen Version, Abbrechen und Bestätigen der Löschung, die Rückkehr zur Originalstrecke und die Sperre bei einem fremden Konto im gleichen Tab. Die Tests decken 320 × 568, 390 × 844, 440 × 956 und 844 × 390 ab.
+
+[Gerenderter Zwischenstand und Überarbeitung](review/account-routes.webp) bei 390 × 844, jeweils Editor und Detailansicht. Oben erste Integration, unten beschriftete Koordinateneingabe, lesbarer Kartenhinweis und mehr Platz für die Aktionen. Der reguläre Build schließt auch die Vorschau-Verzeichnisansicht und den Vorschau-Speicheradapter aus. Die CPU-, GPS-, Datenschutz- und Lesbarkeitsprüfung auf dem iPhone ist separat erforderlich.
+
+## Streckenschutz ab V177
+
+Der V176-Test verwendet jetzt das in der App vorhandene Sitzungssignal. Beim Wechsel der Seite innerhalb der App bleibt der Entwurf erreichbar. Der Test prüft Geometrie, Versionierung, gezieltes Entfernen, fehlende Einträge in beiden Webspeichern und fehlende Wiederherstellung nach Reload auch unter demselben Konto. Der Unit-Test `tests/sessionCourses.test.mjs` ergänzt Sitzungserneuerung und Widerruf. Die native Paketprüfung schließt das Speichermodul der isolierten Webvorschau aus. Ein regulärer Upload der Zwischenversion V176 ist nicht belegt. Etwaige lokale Testdaten eines früheren V176-Browserlaufs werden weder importiert noch gelöscht.
+
+## Bildvergleich ab V178
+
+`scripts/qa-v172-reference.mjs` baut den festgelegten Git-Stand 1a000eda separat mit seiner isolierten Test-API. `node scripts/qa-account-street.mjs dist /tmp/account-street` öffnet dagegen das reguläre Offline-Paket mit abgefangenen Anfragen. Beide Prüfungen verwenden Chromium, reduzierte Bewegung, DPR 1 und ein synthetisches Konto ohne Läufe. Für den Bildvergleich 60 m auswählen.
+
+[Oben V172, unten reguläres Paket](review/v172-account.webp). Home, Solo, Ghost und 1v1 bei 390 × 844. Im letzten Vergleich mit ImageMagick AE weichen 2786, 0, 102 und 0 Pixel ab. Bei 320 × 568 sind es 2026, 0, 0 und 0. Die Kachel auf Home führt zur eigenen Bilanz. Die geringe Abweichung im Ghost-Schriftzug trat im vorherigen Durchlauf nicht auf. Die Aufnahmen zeigen das Auswahlmenü. GPS, Rennverlauf, native Darstellung und Geräteleistung erfordern eigene Abnahmen.
+
+Lokal 1814 Tests, 10 paketierte API-Tests, 42 iOS-Projektprüfungen, TypeScript und beide Builds erfolgreich. Browser-Upgrade von der 951-Webbasis mit simuliertem Sitzungsspeicher, Neustart, Kontowechsel, Solo und Ghost für 50, 60 und 100 m bestanden. Streckeneditor bei vier Größen geprüft. Historische Zeiten sind ausschließlich Archivdaten.
+
+### Betriebsgrenze vom 13. Dezember 2026
+
+Lesender Schemaabgleich mit der im iOS-Workflow referenzierten Beta. Neun Tabellen mit Sitzungspolicy, beide Duelltrigger aktiv. Ghost-Constraint, Ergebnisfunktion und drei Ranking-Funktionen haben noch die alte Distanzliste. Die neuen 60-m- und Teilnehmerprüfungen sowie die private Streckentabelle fehlen. Realtime publiziert Duelle. Ein lokaler frischer Schemaaufbau allein belegt deshalb keine Kompatibilität der bestehenden Installation. Keine Datenänderung, kein signierter Upload. Vor Rollout den konkreten Upgrade-Pfad, unveränderte Bestandsdaten, ältere Clients, Realtime und die tatsächlichen Testergeräte prüfen.
+
+## Profil und Studio ab V179
+
+[Original V172 oben, reguläres Paket unten](review/v172-studio.webp) bei 390 × 844 mit synthetischem Konto. Profil, Einstellungen, Intro-Titel, Tutorial und beide Creator-Modelle. Die Bildserien entstehen durch `scripts/qa-v172-reference.mjs` und `scripts/qa-account-studio.mjs`. Im letzten Chromium-Durchlauf lagen die absoluten Pixelabweichungen vor der Verkleinerung bei 4228, 6920, 0, 465, 0 und 1327. Auf dem Profil ersetzt die Kontoverwaltung den Demo-Zugang. Die Einstellungen zeigen die aktuelle Audioposition. Reduzierte Bewegung ist hier aktiviert. Die Aufnahmen belegen weder die vollständige Animation noch die Tonqualität auf dem Gerät.
+
+[Private Runner DNA](review/account-dna.webp) zeigt gemessene Werte aus simulierten Läufen, Form, Archiv und Abzeichen. Fehlende Messwerte bleiben offen. Die Prüfung umfasst das Anheften und den Kontowechsel. 75 m erscheinen nur bei vorhandenen historischen Daten. Im Upgrade-Test von der Webbasis 951 mit 60 m wurden Tutorial, Neustart, Kontowechsel, Solo, Ghost und der Rückweg ins Konto ausgeführt. Weitere Browserläufe mit 50 und 100 m erfolgten vor der letzten Änderung am automatischen Tutorial.
+
+Der Test mit echtem Supabase-SDK und simuliertem Transport tauscht die Sitzung im Speicher zwischen Identitätsabfrage und Mutation ohne vorheriges Auth-Ereignis. Die optionale Sicherung und das Entfernen des Outfits brechen vor dem PUT ab. Die Übertragung bindet den zuvor durch Auth geprüften Token an eine einzelne Änderung und speichert ihn nicht zusätzlich. Bei unklarer Antwort wird nur nachgelesen. Unter 320 und 390 Pixel Breite wurden Vorschau, lokale Übernahme, Modellwechsel, Wahl des Coaches und die Trennung zweier Konten geprüft.
+
+[Private Strecken](review/account-private-routes.webp) benötigen eine ausdrückliche Auswahl. Die Browserprobe simuliert fehlende Tabellen bei vier Größen sowie einen aktiven Dienst bei 390 × 844. Die verlorene Speicherantwort wird mit Besitzer, Version und allen Punkten abgeglichen. Der Test kontrolliert zusätzlich Kontowechsel, verweigerte und bestätigte Löschung sowie beide Webspeicher. Die verwendeten Koordinaten sind synthetisch.
+
+Lokal 1839 Tests, 10 paketierte API-Tests, 42 iOS-Projektprüfungen, TypeScript und beide Builds erfolgreich. Offene Abnahmen umfassen die reale Dienstkonfiguration, Upgrades auf demselben iPhone, die native Keychain, GPS, Audio, Leistung und die Testerfreigabe. Kein signierter Upload.
+
+## Anmeldung und Streckentraining ab V180
+
+[Anmeldung in V172, reguläre Anmeldung und Registrierung](review/account-login.webp). Die reguläre Anmeldung nutzt E-Mail und Passwort. Die Kontodaten und Anmeldeverfahren der isolierten Webversion werden nicht übernommen. `node scripts/qa-account-login.mjs dist /tmp/login` prüft Web und eine simulierte iOS-Umgebung bei 320, 390, 440 und 844 Pixel Breite. Nur im zweiten Durchlauf erhalten die beiden Auth-Standortprüfungen im Speicher die Capacitor-Adresse. Alle Netzanfragen sind abgefangen. Ein flüchtiger Vault ersetzt in dieser Simulation die Geräte-Keychain. Passwort, Registrierung, Gast, OTP, Sitzungswiederherstellung und sichere Zielauswahl bestanden. E-Mail-Zustellung, Keychain und WKWebView bleiben auf dem Gerät nachzuweisen.
+
+[Streckenprüfung, GPS-Suche, Lauf, Ziel und Signalverlust](review/account-training.webp) mit synthetischen Koordinaten. `node scripts/qa-route-training.mjs dist /tmp/training` prüft den Abschluss, die Sperre durch ein Duell, GPS-Ausfall, Abbruch und Hintergrundwechsel. Nach Abbruch muss der Watch auch bei Kennung 0 entfernt sein und späte Positionen dürfen den Lauf nicht fortsetzen. Die Strecke wird über den vorhandenen Projektionsalgorithmus geprüft. Die Zeit bezieht sich auf den bestätigenden Messpunkt. Es gibt keine Zielinterpolation, offizielle Wertung, serverseitige Reservierung oder Speicherung der Trainingszeit. Ein parallel auf einem anderen Gerät eröffnetes Duell kann durch die Startprüfung allein nicht ausgeschlossen werden.
+
+Lokal 1849 Tests, 10 paketierte API-Tests, 42 iOS-Projektprüfungen, TypeScript, beide Builds und der Browserlauf zur privaten Streckenverwaltung erfolgreich. Kein physischer Trainingslauf und kein TestFlight-Upload.
+
+## Gast und Duellkarte ab V181
+
+[Gastansicht V180 links und V181 rechts](review/account-guest.webp). [Duellkarte V172 oben und V181 unten](review/v172-map.webp). Beide Kartenläufe verwenden dieselbe synthetische Vektorkarte mit identischen Gebäuden und simulierten Positionen. Von links nach rechts fehlen Standortdaten, sind ungenau, veraltet oder aktuell. Es folgen Liste und Erstellungsdialog. Der reguläre Hinweis bei fehlendem Standort verweist auf RUNNIT und die Ortungsdienste des Geräts. Hierdurch verschiebt sich die Vorschau. Die übrigen Zustände zeigen geringe Unterschiede bei der Rasterung. Keine pixelgenaue Gleichheit belegt.
+
+Zum Vergleich die V172-Webfassung von 1a000eda mit STREET_QA_MAP=1 und dem aktuellen scripts/qa-v172-reference.mjs aufnehmen. Den regulären Build mit `node scripts/qa-account-map.mjs dist /tmp/map` gegen dieselbe Szene bei 320 und 390 Pixel Breite prüfen. Die Startpunktauswahl bleibt bei schwachem oder altem GPS verfügbar. Die Veröffentlichung verlangt frisches und genaues GPS. Die Prüfung umfasst keine reale Kartenauslieferung, Ortung oder Serverfreigabe.
+
+Lokal 1856 Tests, 10 paketierte API-Tests, 42 iOS-Projektprüfungen, TypeScript und beide Builds bestanden. Die Browserläufe für Login, Duell und Training erfolgten vor der letzten Anpassung der Kartenansicht. Die sechs Kartenansichten wurden danach erneut geprüft.
+
+## Rennwiederholung ab V182
+
+[Oben Duellabschluss V181 und V182 sowie aufgeklappte Wiedergabe, unten Duell, Solo und Ghost im Vollbild](review/account-replay.webp). Synthetische Browserläufe mit variablen Zeiten, keine Geräteabnahme. Der aus V172 übernommene Player illustriert eine Laufbewegung und interpoliert zwischen den Messpunkten. Wiedergegeben werden ausschließlich relative Zeit und Distanz. Kein Upload der lokalen Spur und kein Rückgriff auf frühere Bestzeiten.
+
+Die drei Upgrade-Läufe ab Build 951 bestanden mit jeweils Solo und Ghost in 50, 60 und 100 m. Sie prüfen Start, Pause, Zwischenwert, Zielzeit, Schließen und Ausbleiben weiterer Schreibzugriffe. Beim 1v1 schlug der erste Test am Vergleich des letzten Messpunkts mit der Nenndistanz fehl. Nach Korrektur bestanden beide Seiten des 100-m-Duells mit verlorener erster Antwort sowie die übrigen Fälle in scripts/qa-account-duel.mjs. Der separate Negativlauf mit STREET_QA_REPLAY_GAP=1 ist nach der Korrektur noch zu wiederholen. Vor der Korrektur bestanden 1859 lokale Tests und 10 paketierte API-Tests. Danach waren beide Builds, TypeScript und 42 iOS-Projektprüfungen erfolgreich.
+
+## Streckentraining und Rangliste ab V183
+
+Der Kandidat route_training_slots.sql synchronisiert private Streckenläufe mit der Erstellung und Annahme von Duellen. Ablauf nach 60 Sekunden, Erneuerung alle 15 Sekunden. Das Gerät reserviert einen Sicherheitsabstand von 5 Sekunden. Ein fehlender oder abgelehnter Auftrag, Zeitfehler oder Sitzungsverlust sperrt den Start oder beendet den Versuch. Bei einem Abbruch wird nur die ursprüngliche Reservierung freigegeben. Solo und Ghost verwenden diese Sperre bislang nicht, auch in Build 951. Die SQL-Prüfung ersetzt weder den Nachweis der tatsächlichen Installation noch den Test auf zwei Geräten.
+
+In einer temporären PostGIS-Instanz bestanden die zehn neuen Konkurrenzfälle und die erneute Ausführung der acht Duellfälle sowie die kombinierte Prüfung von Rennabschluss, Datenschutz und Löschung. Der anschließend erweiterte Preflight mit 16 booleschen Ergebnissen einschließlich Spaltenrechten, Eindeutigkeit und Realtime-Isolation ist noch einmal vollständig zu prüfen. Vor einer Umstellung ausstehende Gerätesendungen und aktive Altrennen unabhängig abgleichen.
+
+Die reguläre Rangliste verwendet list_beta_runnit_records für öffentliche 1v1-Zeiten aller Zeiträume. Kein geschätzter Rang außerhalb der ersten 100 Einträge. Die Sichtbarkeit eines Vergleichspartners wird nach Navigation erneut geprüft. Der Einstieg /leaderboard?classic=1 erhält die bisherige Ansicht. Die Archivdistanz öffnet sie ebenfalls.
+
+TypeScript, regulärer und Street-Build, 42 iOS-Projektprüfungen sowie alle 340 lokalen Testdateien bestanden nach Anpassung der Tests an die neue Distanzspalte und die Ranglistenroute. Die API-Prüfung scheiterte in der Sandbox am Öffnen des lokalen Ports. Offen sind erneuter API-Lauf, scripts/qa-account-rankings.mjs und scripts/qa-route-training.mjs mit dist und separatem Ausgabeverzeichnis, Vergleich mit scripts/qa-v172-reference.mjs sowie der Duelllauf mit STREET_QA_REPLAY_GAP=1. Keine Freigabe für TestFlight aus diesen Ergebnissen ableiten.
+
+## Kontakte ab V184
+
+Die Kontakte unter /rivals?tab=contacts beruhen auf einem Paar aus zwei bestätigten Ergebnissen. Die Liste dient ausschließlich der Beziehung zum angemeldeten Konto. Eine fremde Kennung in der URL kann keine Aktion auslösen. Der Client verifiziert Sitzung und Konto, bindet den Auftrag an die letzte gelesene Version und wiederholt bei unklarer Antwort keine Änderung. Die Rückkehr aus dem Hintergrund lädt eine frische Liste. Anzeigenamen mit unzulässigen Zeichen erhalten einen neutralen Ersatz, ohne die Sperrfunktion der übrigen Liste zu beeinträchtigen. Die Version eines privaten Kontaktstopps bleibt auf der eigenen Seite, sofern sich kein gemeinsamer Kontakt und keine offene Anfrage ändern.
+
+rival_contacts.sql und test_rival_contacts.sql sind Kandidaten für die isolierte PostGIS-Prüfung nach den Trainingssperren. Keine produktive Installation. Der Test legt synthetische Konten und historische Duelle an und rollt seine Änderungen zurück. Die Ausführung und der Browserlauf mit scripts/qa-account-contacts.mjs stehen aus. Keine Chat- oder Geräteabnahme.
+
+Alle 342 Testdateien bestanden im lokalen Durchlauf. Darunter sind acht Adaptertests, drei Prüfungen der Kontaktdarstellung als HTML und drei für Rivals. Beide Builds, TypeScript und 42 iOS-Projektprüfungen bestanden. Wegen des blockierten Loopback-Ports wurden zehn API-Fälle mit `STREET_QA_IN_PROCESS=1 node scripts/street-qa-api.mjs` direkt gegen den Web-Testdienst im Speicher ausgeführt. Alle zehn bestanden. Das prüft die Handler und ihre Antworten. Die Standardprüfung über HTTP bleibt zusätzlich erforderlich.
+
+## Privater Textchat ab V185
+
+Im Kontaktbereich öffnet nur ein bestätigter Eintrag die Ansicht. Die URL trägt keine Gegenstellen- oder Nachrichten-ID. Der Serverkandidat verlangt bei jeder Seite und jedem Versand die angemeldete Person, eine aktive Sitzung, beide Konten, ein abgeschlossenes Duell und die aktuelle gemeinsame Kontaktversion. Vor dem Einfügen wird eine vorhandene Quittung abgeglichen. Die Grenze von 30 neuen Nachrichten pro Minute gilt über Kontakte hinweg. Eine abgewiesene 31. Nachricht entfernt den Entwurf nicht. Die letzten 30 Texte und ältere Seiten werden bei sichtbarem Chat alle zehn Sekunden nachgelesen, auch nach einem ungeklärten Versand. Kein Realtime-Abonnement für private Tabellen.
+
+Der SQL-Kandidat entfernt beim Beenden der Beziehung den zugehörigen privaten Chat. Eine neue Verbindung beginnt leer. Dieser Vertrag ist vor einem Einsatz mit Meldungen, Moderation, Aufbewahrung und Datenschutz abzugleichen. Es wurde kein echtes Konto bearbeitet und keine Datenbank umgestellt. Noch offen sind die isolierte Ausführung von test_rival_messages.sql, der Browserlauf mit scripts/qa-account-chat.mjs, Geräteabnahme, Meldungen, Crew, Sprachnachrichten und geteilte Inhalte.
+
+Lokal beide Builds, TypeScript, 42 iOS-Projektprüfungen und 10 direkte Handler-Tests bestanden. `node scripts/qa-offline-suite.mjs` prüft mit dem bestehenden TAP-Prüfer jede Datei einzeln, wenn der Sammellauf nur die Anzahl der Dateien ausgibt. Die erste Addition im parallelen Testskript meldete 1894. Die Wiederholung mit korrigierter Addition ergab 1899 bestandene Fälle in 343 Dateien. Keine Aussage über Netzwerk, WebKit oder das Verhalten im Freien.
+
+## Gaststart ab V186
+
+Der Eintritt über die unveränderte Wurzel wartet auf die Kontowiederherstellung. Die Rückkehr von einer Registrierung, URLs mit Suchparametern, Wiederherstellungslinks und Fehler bei der Anmeldung lösen kein automatisches Intro aus. Bei reduzierter Bewegung wird das Intro wie in V172 übersprungen. Öffentliche Navigation legt kein Supabase-Konto an und setzt keine Gastpräferenz. Die ausdrücklich gewählte Gastoption in der Anmeldung bleibt erhalten.
+
+Die vorhandenen Originalaufnahmen der Titelkarte aus V172 und dem Studio-Durchlauf V179 waren bei 320 und 390 Pixel Breite jeweils pixelgleich. [Übersicht](review/v172-studio.webp). Diese Messung betrifft nur die beiden früher gerenderten Titelkarten. Die ergänzten Schritte in scripts/qa-account-login.mjs prüfen den neuen Weg ab Kaltstart mit und ohne Bewegungsreduktion. Für V186 steht der Browserlauf noch aus.
+
+Das Offline-Testskript addiert die Fälle pro Datei nun erst nach abgeschlossenem Lesen. So überschreiben zeitgleich gelesene Zusammenfassungen keinen früheren Zählerstand. Zwei vollständige Läufe bestätigten je 1902 bestandene Fälle in 344 Dateien. TypeScript, beide Builds, 42 iOS-Projektprüfungen und zehn API-Fälle im Speicher bestanden.
+
+## Simulatorstart ab V187
+
+Die bisherige Bestätigung auf der Wurzelroute konnte der geladenen Oberfläche zuvorkommen. Der manuelle Job erwartet im frischen Simulator mit Standardbewegung beide Ansichten. Nach erfolgreichem Sensor-Bridge-Ping und synthetischer Keychain-Probe wartet die App auf das Intro mit Titelbild, Logo, geladenen Schriften und erreichbarer Starttaste. Der Simulator speichert das Bild und quittiert die Aufnahme. Erst dann löst das Skript die echte Schaltfläche im DOM aus. Home muss mit erreichbarem Rennlink und 50/60/100 m erscheinen. Die Prüfung erfasst keine echten Taps oder Sensorwerte.
+
+Die Diagnose enthält zwei PNGs und eine Übersicht mit SHA, Modus und Bildprüfsummen. Größe, Hochformat, PNG-Prüfsummen und unterschiedliche Dateien sind technische Kriterien. Licht, Figuren, Typografie und Abstände anhand der Bilder bei gleicher Auflösung mit V172 vergleichen. Die Offline-Rangliste kann ohne Dienst keine Rekorde liefern. Ein einzelnes Home bei reduzierter Bewegung ist separat im Browserpfad vorgesehen und genügt dem vollständigen Simulatorlauf nicht.
+
+Lokal bestanden beide Builds, TypeScript, 1906 Tests in 344 Dateien, 42 iOS-Projektprüfungen und zehn direkte API-Tests. Zwölf Fälle der Marker- und PNG-Auswertung mit vorhandenen V172-Browserbildern prüften unter anderem falsche Einmalkennungen, gleiche und beschädigte Bilder. Der erweiterte Login-Browsertest ist syntaktisch geprüft, seine drei URL-Ersetzungen passen zum erzeugten Bundle. Browserausführung, Swift-Kompilierung, neuer Simulatorlauf und Geräteabnahme bleiben offen.
+
+## Meldeschutz ab V188
+
+Die ungeschützte Nachrichtenfunktion aus V185 erhält keine direkte App-Berechtigung mehr. Erst der mit einer Meldeprüfung versehene Zugang im [SQL-Entwurf](../db/release-candidates/rival_reports.sql) kann Nachrichten lesen und senden. Vorgabe ist gesperrt. Die Meldefunktion muss mit den geprüften Parametern und Rechten vorhanden sein. Zusätzlich sind eine befristete Betreiberfreigabe, eine Aufbewahrungsdauer von 1 bis 30 Tagen, eine weniger als eine Stunde zurückliegende Bereinigung und keine abgelaufenen Fälle erforderlich. Das sind technische Grenzen für die Erprobung. Betreiber, Prüfung, Löschfristen und ein überwachter regelmäßiger Aufruf von `runnit_private.purge_expired_rival_reports()` sind vor echter Freischaltung festzulegen. Es wurde kein Zeitplan installiert. Eine abgelaufene Frist allein löscht keine Daten.
+
+Im Chat kann man eine empfangene Nachricht auswählen, den Grund angeben und die Folgen vor dem Absenden prüfen. Abbrechen lässt einen ausstehenden eigenen Versand bestehen. Die Zugriffsprüfung läuft bei geöffnetem Formular weiter. Der Dienst prüft Anmeldung, Kontaktversion und Absender, entnimmt den Text selbst und sperrt den Kontakt in derselben Transaktion. Der übrige Verlauf wird beim Sperren für beide entfernt. Nur die gemeldete Nachricht, Fallgrund, Kontozuordnung, Referenzen und Fristen bleiben zur Prüfung. Beide Kontolöschungen entfernen den Fall. Eine unklare Antwort löst kein automatisches erneutes Absenden aus. Manuelles Wiederholen verwendet genau dieselbe Meldung.
+
+Lokal bestanden 1914 Tests in 345 Dateien einschließlich der Adaptertests mit simulierten Antworten und der statisch gerenderten Bestätigung. TypeScript, beide Builds, 42 iOS-Projektprüfungen und zehn direkte API-Tests bestanden. [PostGIS-Rollback-Test](../db/release-candidates/test_rival_reports.sql) in die Schema-Prüfung aufgenommen, Ausführung offen. `node scripts/qa-account-chat.mjs dist /tmp/account-chat` ist syntaktisch geprüft. Bildschirmaufnahmen, Bedienung, reale Zustellung, Moderation und Löschbetrieb bleiben offen. Keine Live-Änderung.
+
+## Sprintziel ab V189
+
+Die bisherigen Kontoaufnahmen zeigten nach dem Lauf ein gesondertes Zeitfeld über der Bahn. Die reguläre App verwendet nun Zielfoto, Schrift, Abstände, Vergleichsbalken und Runner-DNA-Link aus dem V172-Ergebnis. Das Ziel bleibt eine Trainingsmessung. Der Account-Pfad liest keine Vorschau-Rangplätze und schreibt keinen zusätzlichen Verlauf. Ein ununterbrochener vollständiger relativer Verlauf und ein passender Zeitwert sind Voraussetzung für den Ghost-Vergleich. Bei weniger als 10 ms Abstand und bei widersprüchlicher Rundung zeigt der Ghost-Vergleich drei Nachkommastellen. Das ist keine Aussage über die Sensorpräzision.
+
+Die Zeitkarte enthält Disziplin, Distanz, Zeit und den Hinweis auf ungeprüftes Training. Die Diagnose ist eine getrennte bewusste Aktion. Der bisherige Speicher- und Wiederholschutz, das Profil, die Sensorhinweise und der klassische Einstieg bleiben erhalten. Bei laufender Speicherung ist „Nochmal“ gesperrt. Die Browserprüfung für das Upgrade aus 951 kontrolliert zusätzlich die beiden Zielansichten, PNG, Diagnose, Replay und Neustart ohne weiteres Schreiben.
+
+Lokal bestanden TypeScript, beide Builds, 1919 Tests in 346 Dateien, 42 iOS-Projektprüfungen und zehn direkte API-Tests. Der neue statische React-Test prüft die wirklichen Anzeigekomponenten in den drei aktiven Distanzen, einschließlich Gleichstand, Rückstand, fehlender Spur und unterbrochener Messung. Kein neuer Browser- oder iPhone-Bildnachweis. Den erweiterten Upgrade-Lauf bei 320 und 390 Pixel Breite, das iOS-Teilen, reduzierte Bewegung, Stummschalter und die Wirkung der Titelbilder noch überprüfen. Der Build meldet große Chunks und einen bereits statisch eingebundenen Replay-Import.
+
+## Zeitkarte ab V190
+
+Der iOS-Dialog für Solo und Ghost verwendet eine eigene Capacitor-Schnittstelle. Die Auswahl „Karte teilen“ erzeugt die Vorschau. Erst „Teilen oder sichern“ übergibt deren PNG. Der Aufruf bleibt auf der aktiven lokalen Trainingsseite. Der Dienst prüft eine einzelne PNG-Datei mit 1080 × 1080 Pixeln und höchstens 6 MiB. Er zeichnet das Bild ohne ursprüngliche Metadaten neu und reicht nur das Bild an die Systemauswahl. Die App schreibt keine temporäre Zeitkartendatei, fordert keinen Zugriff auf Fotos an und schickt keine Diagnose mit. Ein Abbruch lässt die Vorschau geöffnet. Der Webpfad behält Download und optionale Web-Share-Funktion.
+
+Zwei zusätzliche Prüfungen setzen die drei nativen Plugins in einer synthetischen SceneDelegate-Vorlage zusammen und erkennen eine fehlende oder doppelte Registrierung. Die 44 iOS-Projektprüfungen, 1927 Tests in 348 Dateien, TypeScript, beide Builds und zehn direkte API-Tests bestanden. Die Bildübertragung wurde mit einer synthetischen PNG-Datei und simulierter Bridge geprüft. Die Swift-Tests für die Zeitkarte lesen den Quellcode. Swift-Kompilierung, ImageIO und UIKit wurden hier nicht ausgeführt.
+
+Den regulären Zielbildschirm auf dem Gerät mit der V172-Referenz vergleichen. Zeitkarte bei deaktiviertem Netz prüfen. Vorschau schließen, erneut öffnen, Teilen abbrechen, erneut aufrufen, Hintergrundwechsel und Speichern in Dateien prüfen. Auf einem iPad zusätzlich die Verankerung der Auswahl kontrollieren. Im erhaltenen Bild Disziplin, Distanz, Zeit, Trainingshinweis, Farben, Ausrichtung und fehlende Kontodaten prüfen. Der Browser-Test erfasst zusätzlich die tatsächlichen Textaufrufe des Canvas. Er ist noch auszuführen.
+
+## Duellnachweis ab V191
+
+Der reguläre Browserlauf von V190 (`cb116fc7`) nutzte Chromium mit abgefangenen Anfragen und synthetischen Konten. [Gaststart](review/v190-intro.webp) von links nach rechts mit Titel V172, Titel V190 und Home V190. Vor der WebP-Kompression jeweils null abweichende Pixel beim Vergleich der Titel-PNGs bei 320 und 390 CSS-Pixeln mit reduzierter Bewegung. [60-m-Zielbilder](review/v190-sprint.webp) oben Solo, unten Ghost, links V182, rechts V190. Unabhängige Zeitverläufe. Der Abstand von 1 ms im Ghost-Lauf bleibt erkennbar. Die Zeitkarte zeigt nur die eigene Trainingszeit. Kein Nachweis durch eine signierte App.
+
+Der Wechsel von 951 über Neustart und Kontowechsel bis zum Ghost sowie Login, Kontakte, Rangliste, Strecken und Duell mit GPS-Lücke liefen durch. Die Chatprüfung stoppte vorzeitig beim ersten Sendeversuch. Die Sichtbarkeit einer deaktivierten Wiederholung belegte keine verlorene Antwort. Separater Nachtest erforderlich. GitHub prüfte für V190 die SQL-Kandidaten in PostGIS und die Swift-Messlogik unter Linux. Simulator und signiertes Archiv wurden übersprungen.
+
+V191 hält pro angezeigtem Rennen die bestätigte Zieldistanz, Rollen und ganzzahligen Zeiten fest. Ein Wechsel von matched zu completed verlangt ein neues vollständiges Ergebnispaar für den Sieg. Ein hängender Abruf verhindert das Verlassen des beendeten Rennens nicht. Teilantworten dürfen weder ein Ergebnis umkehren noch getrennte Läufe verbinden oder die eigene Zeit zum erneuten Senden freigeben. Der Verlust der Teilnahme entfernt die Anzeige. Bei inkonsistenter Rundung werden beide Zeiten in Tausendstelsekunden gezeigt. Keine Änderung von Messung oder Wertung. Im isolierten Stand bestanden 1.931 Fälle in 348 Dateien, 44 iOS-Projektprüfungen und zehn API-Fälle im Prozess sowie TypeScript und beide Builds.
+
+## 1v1-Ziel ab V192
+
+[Bildvergleich](review/v192-duel.webp) bei 390 × 844, von links nach rechts V172 aus dem ursprünglichen City-Archiv, der reguläre V190-Abschluss und V192. Oben 100-m-Sieg. Links unten ist die V172-Vorlage für eine Niederlage ein Ghost über 60 m. Die beiden rechten Bilder zeigen das unterlegene Gerät im 100-m-Duell mit unterbrochener eigener Aufzeichnung. Die Zeitwerte der unabhängigen Durchläufe unterscheiden sich. [Schmale Ansicht und Karten](review/v192-card.webp). Die gemeinsame Zielgrafik, Typografie, Zeitbalken und Runner DNA sind übernommen. Der reguläre Pfad hat eine eigene Kopfleiste, ein aufklappbares Replay und Diagnose. Revanche, Gesichter und Rangveränderung fehlen noch. Keine Demo-Werte einblenden.
+
+Chromium mit reduzierter Bewegung und abgefangenen Anfragen. Im Git-Arbeitsbaum mit passenden Abhängigkeiten erzeugt `STREET_QA_FINISH=1 node scripts/qa-v172-reference.mjs /tmp/reference` 30 Bilder aus dem ursprünglichen Commit. Für den regulären Offline-Build `STREET_QA_REPLAY_GAP=1 node scripts/qa-account-duel.mjs dist /tmp/duel`. Beide Seiten prüfen bei 320, 390, 440 und 844 CSS-Pixeln die Trefferfläche und Sichtbarkeit beider Aktionen sowie Ergebnis, Abstand, Export und genau einen Schreibvorgang für Ready und Zielzeit je Konto. Für den Spieler mit GPS-Lücke bleibt das Replay gesperrt. Die 1080 × 1080 PNG-Datei trägt die eigene Zeit, Distanz und den Hinweis „ungeprüft“. Keine Namen, Koordinaten oder fremden Zeiten. Der iOS-Dialog prüft nun auch beim 1v1 den ursprünglichen Pfad bis zum Abschluss. Prüfung auf signierten Geräten offen.
+
+Der erneute Lauf mit `qa-account-chat.mjs` bestand einschließlich unterbrochener Übermittlung, Nachlesen, Melden und Sperren. `qa-account-upgrade.mjs` bestand mit 951, Kontowechsel und 60 m Solo/Ghost. V192 bestand im isolierten Stand 1.939 Testfälle in 348 Dateien, 45 iOS-Projektprüfungen, zehn API-Tests im Prozess, TypeScript und beide Builds. Die echte Datenbank und Moderation bleiben unverändert.
+
+## Wiederaufnahme ab V193
+
+Eine gültige ausstehende Zielzeit liefert bei fehlendem aktivem Schlüssel nur den Hinweis auf das eigene Duell. Das Gerät übermittelt nichts automatisch. Vor Countdown, Wiederherstellung und dem Verwerfen einer Zielzeit nach Abschluss müssen Rollen, Distanz und Start zum gespeicherten Lauf passen. Fehlt die Distanz, wird kein 50-m-Lauf angenommen. Ändert die Ready-Antwort das Ziel, folgt eine Nachlese. Eine unbestätigte Abbruchmeldung für einen lokalen Hinweis erfordert die genaue Kontoabfrage. Solange eine Zielzeit aussteht, bleiben neues Hosting und Beitritt gesperrt. Der ursprüngliche Hinweis für einen alten Lauf erlaubt keine neue Auswahl seiner Distanz.
+
+Beide Builds, TypeScript, 45 iOS-Projektprüfungen, zehn API-Tests im Prozess und nach Aktualisierung der veralteten Ready- und Realtime-Fixtures 1.945 Testfälle in 348 Dateien bestanden. Die Wiederherstellung auf zwei iPhones nach Netzverlust bleibt offen.
+
+## Private Termine ab V194
+
+V194 ergänzt unter Kontakte die Terminabstimmung für beidseitig bestätigte Rivalen. Es gibt einen offenen Plan je Kontaktpaar, mit einer Distanz von 50, 60 oder 100 m und bis zu vier vorgeschlagenen Zeitpunkten. Eingaben in lokaler Zeit werden als absolute Millisekunden geprüft. Der Empfänger stimmt genau einem Zeitpunkt zu. Beide Seiten können absagen. Der Client verwirft die Ansicht bei Sitzungswechsel oder Wechsel in den Hintergrund. Nach mehrdeutigem Versand ist nur die Nachlese möglich.
+
+Der SQL-Kandidat `rival_duel_plans.sql` benötigt die Kontakt- und Sitzungsschutzfunktionen. Nur in disponibler PostGIS-Umgebung mit `test_rival_duel_plans.sql` prüfen. Keine Freigabe für echte Daten. Die private Tabelle ist aus Realtime ausgeschlossen. Der Aufruf `runnit_private.cleanup_rival_duel_plans(100)` ist für postgres vorgesehen und bisher nicht eingeplant. Unbeantwortete Zeiten verfallen mit der letzten Option, Zusagen eine Stunde nach dem Termin. Der Bereinigungslauf entfernt dann die Termindaten. Die Empfangsbestätigung zum Schutz vor verzögerten Wiederholungen ist 25 bis 49 Stunden nach der letzten Option zur Löschung fällig. Kontaktentzug entfernt die zugehörigen Einträge. Vor Aktivierung Bereinigung und Zugriffsprüfungen nachweisen. Kein öffentlicher Eintrag, keine Positionsübermittlung und kein Rennstart durch die Zusage.
+
+Offline mit `node scripts/qa-account-plans.mjs dist /tmp/plans` acht Ansichten je 320 und 390 Pixel durchlaufen. Einschließlich unterbrochener Zusage, erneuter Abfrage, Absage, Hintergrund und Kontowechsel. Auch Duell mit GPS-Lücke, Kontakte und Chat bestanden. Anschließend den kompakten Kopfbereich auf schmalen Geräten angepasst. Der finale lokale Stand bestand beide Builds, TypeScript, 45 iOS-Projektprüfungen, zehn API-Fälle im Prozess und 1.956 Testfälle in 349 Dateien. Eine private Startfreigabe fehlt noch.
+
+## Simulator und Replay ab V195
+
+[Simulator 49245181050](https://github.com/Tokioace/Runnit/actions/runs/49245181050) für V192 `fb40a528` unter macOS. Unsignierter Offline-Build der bestehenden App. Kompilierung, Start vom Intro bis Home, Sensorbrücke und synthetischer Keychain-Rundlauf erfolgreich. [Prüfsummen](review/v192-simulator.json) gegen beide 1206 × 2622 PNG-Dateien aus Artefakt 16732051441 geprüft. [Vergleich](review/v192-simulator.webp) von links nach rechts Titel V172 in Chromium, Titel und Home V192 im iOS-Simulator und erste Korrektur V196 in Chromium. Die Abstände von Statusleiste, Kamera und Home-Indikator ändern den Bildausschnitt. Der rechte Screenshot zeigt einen anderen Distanzzustand. Keine reale Sensor-, Konten- oder TestFlight-Abnahme.
+
+[Replay](review/v195-replay.webp) oben V172 aus dem City-Archiv, V192 und V195 beim 1v1-Sieg. Unten Solo aus dem City-Archiv und reguläres Solo und Ghost nach Wechsel von 951. V195 zeigt das pausierte Replay direkt bei vollständigem eigenem Verlauf und passender gespeicherter Zeit. Theater, Zwischenzeiten, Pause und Neustart ohne weitere Speicherung geprüft. Bei GPS-Lücke kein Player. [Terminabstimmung](review/v194-plans.webp) aus dem synthetischen Test mit lokaler Browserzeitzone. Alle fünf regulären GitHub-Workflows von V194 einschließlich [SQL-Test](https://github.com/Tokioace/Runnit/actions/runs/49246743851) bestanden.
+
+### Gesperrter Standort im Offline-Simulator
+
+Der zusätzliche Nachweis bleibt bis zum ersten erfolgreichen macOS-Lauf offen. Den bestehenden manuellen Simulatorlauf mit geprüftem SHA und ausschließlich `build_simulator=true` verwenden. Der Debug-Build läuft auf einem frischen Simulator mit lokaler Ad-hoc-Signatur. Keine Apple-Zugangsdaten, kein TestFlight und kein Backend mit Konten. Der bisherige V192-Nachweis behält sein Format v2. Auch der separat konfigurierte synthetische Modus bleibt bei Intro und Home.
+
+Für den Offline-Lauf entzieht `smoke-ios-preview.sh` nur diesem Simulator und `app.runnit.ios` vor dem Start die Standortfreigabe. Nach Sensor-Ping, synthetischem Keychain-Rundlauf und beiden bestätigten Bildschirmaufnahmen prüft Swift die tatsächliche Ablehnung durch Core Location. Nur bei gültiger Simulator-Nonce, zusätzlichem Startflag und Offline-Konfiguration wechselt der Test auf die bestehende Gastseite `/native-sensors` und betätigt „Sensortest starten“. Die Brücke prüft denselben Berechtigungswert, den die reguläre Startlogik verarbeitet. Jede andere Berechtigung einschließlich „noch nicht entschieden“ beendet den Test vor einer Anfrage oder Messung.
+
+Im Artefakt `runnit-ios-smoke-diagnostics` müssen `result.json` mit Schema `runnit-ios-smoke-v3`, dem geprüften Commit und `locationAuthorization=denied` sowie drei verschiedene, gleich große Hochformatbilder mit passenden Prüfsummen vorliegen. `denied.png` auf sichtbaren Hinweis „Standortzugriff verweigert“, aktiven Startknopf, deaktiviertes Beenden und fehlende Messwerte prüfen. Der Nachweis betrifft die lokale Sensor-Diagnose. Der angemeldete Sprint, die Standortabfrage von WebKit und physische GPS- oder IMU-Messungen bleiben separat zu prüfen.
+
+## Platz für Home ab V196
+
+In V192 überdeckte die Navigation im Simulator den unteren Teil der Rangliste. V196 zieht die oberen und unteren Systemabstände anteilig von den Bildflächen ab. `qa-account-login.mjs` prüft die Unterkante und die tatsächlichen Klickziele bei einem simulierten Ausfall der Rangliste für 390 × 844, 393 × 852, 402 × 874 und 430 × 932. Bei allen vier Chromium-Größen blieben 16 CSS-Pixel zwischen Reaktionsstart und Navigation. Offline- und Street-Build, TypeScript, 1.956 Fälle aus 349 Dateien, 45 iOS-Projektprüfungen und zehn API-Tests im Prozess bestanden.
+
+[Zweiter Simulatorlauf](https://github.com/Tokioace/Runnit/actions/runs/49248014066) bei `4f51578c` erfolgreich. [V192 und V196 im direkten Vergleich](review/v196-simulator.webp) zeigen links Home vor und nach der Korrektur, rechts beide Intros. Beide Aktionen der Rangliste liegen jetzt oberhalb der Navigation. [Commit und Prüfsummen](review/v196-simulator.json) mit beiden heruntergeladenen PNGs abgeglichen. Sensorbrücke und synthetischer Keychain-Rundlauf bestanden. Offline-Simulator ohne Signierung und Upload.
+
+## Privater Check-in ab V198
+
+V197 schützt die ausstehende Zielmeldung vor Solo und Ghost. Ein direkt zugeordnetes Duell löst für Beteiligte die bestehende Wiederaufnahme aus. V198 ergänzt nach beidseitiger Terminzusage den [Check-in, die Wartephase und den Weg zur Lobby](review/v198-check-in.webp). Maximal 90 Sekunden warten, höchstens eine Stunde vor oder nach dem Termin. Keine Standortübertragung, öffentliche Ausschreibung oder automatische Ready-Bestätigung. Bei Rückkehr ohne sichtbaren Termin führt „Aktives Duell suchen“ zur regulären Wiederaufnahme.
+
+`scripts/qa-account-plans.mjs` prüfte in Chromium bei 320 und 390 Pixeln mit abgefangenem Verkehr zwei unterschiedliche Verbindungsabbrüche. Beim ersten erreichte die Ankunft den simulierten Dienst nicht. Erst nach Statusprüfung und erneutem Tippen verwendete die App denselben Beleg. Beim zweiten ging die Antwort nach Speicherung verloren. Die Statusprüfung erlaubte daraufhin den Widerruf. Nach einem neuen Check-in führte eine reine Abfrage zur Lobby. Belege liegen pro Anmeldung und Kontakt im Arbeitsspeicher. Die Screenshots zeigen synthetische Konten. Der separate Test `qa-account-duel.mjs` prüfte auch die abgewiesene Archivdistanz und 50, 60 und 100 m. Offline- und Street-Build, TypeScript, 1.969 Fälle aus 350 Dateien, 45 iOS-Projektprüfungen und zehn API-Tests im Prozess bestanden.
+
+Der SQL-Kandidat `rival_duel_start.sql` benötigt die vorherigen Termin-, Sitzungs- und Rennsperren. Prüfung über `test_rival_duel_start.sql` ausschließlich in der isolierten PostGIS-Umgebung. Die reguläre Datenbank wurde nicht verändert. Unabhängige Geräte und Verbindungen bleiben zu prüfen.
+
+## Parallele Ankünfte ab V199
+
+Der [isolierte V198-Lauf](https://github.com/Tokioace/Runnit/actions/runs/49249927670) einschließlich Rollbacktest für private Ankünfte war erfolgreich. Der zusätzliche Test `test_rival_duel_start_race.sh` verwendet vier Verbindungen in der flüchtigen Testdatenbank. Er prüft konkurrierende Ankünfte, einen Trainingsstart und ein öffentliches Angebot, beobachtet die tatsächlichen Sperren und verlangt genau einen privaten Treffer. Der manuelle Simulatorlauf verlangt jetzt zusätzlich die oben beschriebene verweigerte Standortfreigabe. Offline- und Street-Build, TypeScript, 1.972 Fälle aus 350 Dateien, 45 iOS-Projektprüfungen und zehn API-Tests im Prozess bestanden.
+
+## Revanche und Realtime ab V200
+
+[Vergleich bei 390 Pixeln](review/v200-rematch.webp) von links nach rechts mit V172 aus dem City-Archiv, V198 und V200 beim regulären Sieg sowie dem neuen Weg zum Termin. Das eigene Bild kommt wie in V172 aus dem lokalen Creator. Das Emblem des Gegenübers beruht nur auf dem sichtbaren Namen. Alte E-Mail-Adressen, IDs und Steuerzeichen werden im Zielvergleich ausgeblendet. Demo-Platzierungen und ungeprüfte Bestzeiten entfallen. Der Zurück-Pfeil bleibt erhalten.
+
+`qa-account-duel.mjs` prüfte beide Seiten bei 390, 320, 440 und 844 Pixeln mit abgefangenem Netzwerk. Im ersten Lauf waren beide Kontakte bestätigt, eine Aufzeichnung hatte eine simulierte GPS-Lücke. Nach einem 100-m-Duell führte „Revanche“ auf beiden Seiten zum passenden Kontakt mit 100 m, leerer Uhrzeit und deaktiviertem Senden. Keine Kennung in URL oder Navigationszustand. Der getrennte Lauf mit `STREET_QA_REMATCH_BLOCKED=1` zeigte auf beiden Seiten „Zur Karte“. Keine Revanche bei Archivdistanz. Der erste Navigationsversuch verlor die Auswahl bei einem verzögerten Routenwechsel. V200 löscht sie beim tatsächlichen Verlassen des Plans oder Anmeldewechsel.
+
+[Realtime-Test](review/v200-realtime.webp) mit `qa-account-realtime.mjs` bei 320 und 390 Pixeln. Der reguläre SDK-Kanal empfängt lokal nachgebildete Phoenix-Nachrichten. Eine fremde Lobby bleibt unsichtbar. Die eigene öffnet erst nach autorisierter Abfrage, mit 60 m und null Bereitschaftsmeldungen trotz abweichender Nachricht. Nach Verbindungsabbruch genügt die leere Liste allein nicht zum Schließen. Erst die exakte Abfrage bestätigt die verpasste Absage. Keine Schreiboperation. Dies prüft den Client, der Dienst und zwei unabhängige iPhones stehen aus.
+
+Offline- und Street-Build, TypeScript, 1.974 Fälle aus 350 Dateien, 45 iOS-Projektprüfungen und zehn API-Tests im Prozess bestanden. Die Browserbilder stammen aus dem Stand vor dem Auslagern der unveränderten Namensprüfung in eine einzeln getestete Funktion.
+
+## Unterbrochene Zielbestätigung beim Update ab V201
+
+`node scripts/qa-account-upgrade-finish.mjs /tmp/web951 dist /tmp/upgrade-finish` mit den Offline-Webbuilds der bestehenden Version 951 und des regulären Kandidaten. Der Test lässt den alten Build die bereits zugeordnete historische Distanz mit synthetischen Positionswerten beenden. Der simulierte Server erfasst die Zielmeldung und bricht die Antwort ab. Der Test schreibt die ausstehende Meldung nicht selbst. Die Prüfung vergleicht unter derselben Browseradresse die gespeicherten Zeiten, Distanz, Konten und Duell-ID. Es gibt genau einen Ready-Aufruf und eine Zielübermittlung, beide im alten Build.
+
+[Wiederaufnahme](review/v201-upgrade.webp) von links nach rechts mit unbestätigtem Ziel in 951, gesperrtem Einzelstart nach dem Wechsel, bestätigter eigener Zeit und abgeschlossenem Ergebnis im Archiv. Ein Tipp auf die hervorgehobene Aktion führt zum Duell. Der erste Ergebnisabruf scheitert. Erst die bestätigte Abfrage zeigt die gespeicherte Zeit. Ein zweites Konto erhält keinen Einblick. Die ausstehende Meldung verschwindet nach dem bestätigten Ergebnis und die aktive Duell-ID nach Schließen des Ergebnisses. Beim Neustart erscheint kein altes Rennen. Der Einzelstart ruft vor Klärung keine Ortung auf. Neue Ziele bleiben 50, 60 und 100 m.
+
+[Oberfläche vor und nach der Korrektur](review/v201-actions.webp) mit zwei separaten Testläufen. Links führt bei ausstehendem Ergebnis die Hauptaktion zum Duell. Rechts nutzt der Archivvergleich die ganze Breite. Diese Browserprüfung ersetzt keine Installation über TestFlight mit bestehender iOS-Keychain.
+
+[Simulator V199](https://github.com/Tokioace/Runnit/actions/runs/49250326280) erreichte Intro und Home, scheiterte am Marker für die verweigerte Standortberechtigung. Die Aufnahme zeigte die Sensor-Diagnose noch vor Betätigung. Das deaktivierte „Beenden“ hat absichtlich 50 Prozent Deckkraft. V201 akzeptiert diesen Wert ausschließlich für diese deaktivierte Taste. Die aktive Taste, Statusmeldung und alle Vorfahren müssen weiterhin mindestens 95 Prozent Deckkraft haben. Der Rückweg liegt im korrigierten Layout unterhalb des oberen Systembereichs. Die native Prüfung verlangt unverändert eine echte Ablehnung durch Core Location im Simulator. Offline- und Street-Build, TypeScript, 1.974 Fälle aus 350 Dateien, 45 iOS-Projektprüfungen und zehn API-Tests im Prozess bestanden.
+
+## Privates Postfach ab V202
+
+[Home, Kontakte, Chat und Home nach dem Lesen](review/v202-inbox.webp). In der regulären App lädt die Glocke nur Summen. Bei zwei ungelesenen Nachrichten, einer Kontaktanfrage und einem Terminvorschlag zeigt sie vier Hinweise. Die Kontaktliste ordnet die Zähler nur dem passenden bestätigten Kontakt mit derselben Revision zu. Nach dem Lesen bleiben die beiden Anfragen erhalten.
+
+Der Client verwendet pro sichtbarer Ansicht höchstens eine laufende Abfrage, aktualisiert nach 30 Sekunden und verwirft die Daten beim Ausblenden. Bei fehlendem Dienst bleiben die übrigen Funktionen nutzbar. Die Lesemarkierung betrifft ausschließlich den eigenen Zähler. Der Client prüft Fokus, Sichtbarkeit und Treffer im Textbereich mit 1,2 Sekunden Abstand. Die jüngste sichtbare eingehende Nachricht aus der geladenen Seite bestimmt die Leseposition. Ein Konto kann den Lesestand der anderen Person nicht abfragen. Keine Nachrichtentexte, Kontaktkennungen oder Lesepositionen im Browser-Verlauf oder dauerhaften Postfachspeicher des Clients.
+
+`scripts/qa-account-inbox.mjs` durchlief bei 390 und 320 Pixeln den regulären Einstieg mit abgefangenem Netzwerk. Auf dem kleinen Bildschirm lagen zuerst 30 eigene Antworten vor den beiden eingehenden Nachrichten. Erst beim Lesen der früheren Seite erfolgte genau eine Bestätigung. Auch die neun weiteren Browserläufe für Kontakte, Chat, Termine, Anmeldung, Home, Rangliste, Studio, Strecken und den Wechsel von 951 bestanden mit simuliert fehlendem Postfachdienst. Offline- und Street-Build, TypeScript, 1.985 Fälle aus 351 Dateien, 45 iOS-Projektprüfungen und zehn API-Tests im Prozess bestanden.
+
+`db/release-candidates/rival_inbox.sql` und der Rollbacktest setzen die privaten Vorstufen voraus. Das Nachrichtenregister benötigt bei Installation eine Schreibsperre. Nur im isolierten PostGIS prüfen. Bei fehlender Moderationsfreigabe werden keine Nachrichtenzähler geliefert. Kein Live-Rollout und keine Push-Benachrichtigung.
+
+## Simulator und Speicherwechsel ab V203
+
+[GitHub-Lauf V201](https://github.com/Tokioace/Runnit/actions/runs/49253632794) auf `4d1f0b21` bestand mit frischem Simulator. Core Location meldete verweigerten Zugriff. Sensorbrücke, Schlüsselbund-Rundlauf und drei Bildprüfsummen wurden geprüft. [Bildvergleich mit dem Fehlversuch V199](review/v201-simulator.webp) und [Beleg](review/v201-simulator.json). Der [isolierte SQL-Lauf V202](https://github.com/Tokioace/Runnit/actions/runs/49255438444) bestand separat.
+
+Der manuelle Offline-Simulatorjob baut nun zusätzlich 1.0 (951) aus `42b5e79ab4439a0a3bd2f7c7eb74814665fe76c5` mit unverändertem Swift-Code. Nur die alte Vorschau erhält eine Web-Prüfroutine. Sie schreibt eine zufällige Kennung über den damaligen nativen Schlüsselbund in einen eigenen Testschlüssel und verknüpft diese mit einer offenen historischen Zielbestätigung im Webspeicher. Der neue Build wird ohne Deinstallation über denselben Bundle-Identifier installiert. Er muss die Kennung, den offenen Lauf, die Kontozuordnung und die Effektlautstärke wiederfinden. Eine erneuerte Installationsmarke, eine abweichende Quelle oder ein veralteter Nachweis lassen den Test scheitern. Der Bericht enthält keine Kontodaten oder Standorte.
+
+Lokal bestanden 2.000 Testfälle in 353 Dateien, beide Webbuilds, TypeScript, 45 iOS-Projektprüfungen und zehn paketierte API-Tests. Die lokalen Shell-Tests simulieren die Apple-Werkzeuge. Der [GitHub-Lauf V203](https://github.com/Tokioace/Runnit/actions/runs/49256528817) hat beide Builds auf demselben Simulator ohne Deinstallation geprüft. [Bericht](review/v203-simulator.json) mit den beiden Commit-IDs, upgrade951=true und drei überprüften SHA-256-Prüfsummen. [Bildfolge](review/v203-simulator.webp) mit Intro, Gast-Home und verweigertem Standort. Der synthetische Schlüssel ist absichtlich von einer echten Anmeldung getrennt. Die Erneuerung einer echten Supabase-Sitzung, die Schlüsselbundrechte des signierten Builds und das Update über TestFlight benötigen eigene Nachweise.
+
+## Streckensuche ab V204
+
+[Bildvergleich](review/v204-routes.webp) in Chromium bei 390 × 844. Oben die Übersicht, unten derselbe synthetische Fußweg. Von links nach rechts Original V172 (`1a000eda`, `STREET_QA_ROUTES=1 node scripts/qa-v172-reference.mjs`), regulärer Einstieg V202, regulärer Einstieg V204. V172 zeigt die Rückfallansicht ohne WebGL. Der reguläre Einstieg zeigt die lokale Skizze bis zur Kartenfreigabe. Beide verwenden die Kopfzeile, die Suchleiste, die Wegdarstellung und den Versionskopf gemeinsam. Die Kontofassung zeigt eigene Strecken und Rundkurse. Öffentliche Suche, Rekorde und Freigaben sind noch offen.
+
+`scripts/qa-account-routes.mjs` prüft 320, 390, 440 und 844 Pixel Breite, bei 390 zusätzlich privaten Speicher mit Testkonto, Namenssuche, Filter und nähere Startpunkte. Nach einem Abbruch darf der verspätete erste Fix die Liste nicht mehr beeinflussen. Das Entfernen der Entfernung stellt die Reihenfolge wieder her. Weder URL noch Webspeicher enthalten den Standort. Bei Konten gilt die Kartengrenze von ±60 m und unter 30 Sekunden. Beim Verbergen oder Sitzungsende wird der Fix verworfen. Die Auswertung bleibt auf dem Gerät.
+
+2.006 lokale Testfälle in 354 Dateien, TypeScript, beide Webbuilds, 45 Projektprüfungen, zehn API-Tests und neun synthetische Trainingsfälle bestanden. Keine reale GPS- oder Kartenabnahme.
+
+## Ghost im Streckentraining ab V205
+
+[Bildfolge](review/v205-training.webp) aus dem regulären Offline-Build mit Testkonto. Die erste Zeile zeigt die getrennten Einwilligungen für Verlauf und Vergleich sowie das Training. Darunter folgen Ziel, Replay der ersten Zeit und Löschbestätigung. `scripts/qa-route-training.mjs` prüft zehn Szenarien mit simuliertem GPS. Der erste Lauf über 111,2 m in 18,00 s wird ausdrücklich gemerkt. Der schnellere zweite Lauf in 10,80 s bleibt ohne Einwilligung aus dem Verlauf. Bis einschließlich 30 m Differenz bleiben sowohl Anzeige als auch Coach bei der V172-Regel für unsichere Vergleiche. Der Test prüft beide Seiten der Grenze. Die Zeiten sind Schätzungen bis zum letzten Messpunkt, ohne Wertung.
+
+Im Arbeitsspeicher bleiben pro Anmeldung höchstens 25 Versionen, je fünf Zeiten und eine Bestspur aus maximal 4.096 Paaren aus Metern und Millisekunden. Die Spur enthält keine absoluten Zeit- oder Ortsangaben. Abmeldung, Neuladen und bestätigte Löschung der Version entfernen auch den Verlauf. Das Training verwendet weiterhin die serverseitige Platzreservierung. Keine Erweiterung der Supabase-Schreibrechte. Lokal bestanden 2.013 Fälle in 355 Dateien, beide Builds, TypeScript, 45 iOS-Projektprüfungen, zehn API-Tests und fünf Browserdurchläufe für die Streckenverwaltung. Die Geräteabnahme bleibt offen.
+
+## Höhenprofil ab V206
+
+[Gerenderter Vergleich](review/v206-terrain.webp) des originalen V172-Entwurfs, der privaten Version im regulären Einstieg und des geöffneten Höhenprofils. Die Höhen sind Testdaten. Im Editor und in den Details erscheint das gemeinsame V172-Profil. Erst „Höhen von AWS laden“ sendet eine Anfrage. Der Hinweis davor erklärt, dass IP-Adresse und grobe Lage aus Kachelkennungen erkennbar sein können. Maximal acht aufeinanderfolgende Kacheln mit je 1 MiB und 15 Sekunden Frist für die gesamte Anfrage. Sitzungsende beendet laufende Arbeit.
+
+`scripts/qa-account-routes.mjs` fängt alle Anfragen ab und prüft an einer synthetischen Kachel Abbruch, ungültige Antwort, erneutes Laden, den letzten Streckenpunkt und Kontowechsel. Fünf Browserfälle für die Strecken, zehn für das Training, 2.018 lokale Tests in 355 Dateien, TypeScript, beide Webbuilds, 45 Projektprüfungen und zehn API-Tests bestanden. Keine Abnahme des Kartendienstes oder echter Geländewerte.
+
+## Paketgrenze ab V207
+
+Kontrollversuch mit ausgeschaltetem `VITE_IOS_PREVIEW_SMOKE`, fiktivem Projekt und lokaler Konfiguration. V206 enthielt weiterhin die JavaScript-Kennungen für den inaktiven Simulator-Rundlauf und die 951-Probe. Die statische Bedingung am Aufruf in `App.tsx` entfernt das Modul aus dem V207-Gerätebuild. `verifyPreviewBundle` weist das frühere Paket zurück und akzeptiert das neue. Auch ein übrig gebliebenes Skript in einem Unterverzeichnis führt zum Abbruch. Der reguläre Offline-Simulatorbuild enthält die erwarteten Prüfkennungen weiterhin. 2.019 lokale Fälle in 355 Dateien, beide Webbuilds, TypeScript, 45 iOS-Projektprüfungen und zehn API-Tests bestanden. Keine Signierung und kein Apple-Upload.
+
+## Zwei Konten ab V208
+
+[Aufnahmen](review/v208-duel.webp) aus `STREET_QA_DUEL_60=1 STREET_QA_REPLAY_GAP=1 node scripts/qa-account-duel.mjs dist <Ausgabe>`. Beide synthetischen Konten finden denselben 60-m-Lauf nach dem Neueinstieg ohne WebSocket. Der erste Client liest den verlorenen Zielbeleg über REST nach. Beide erhalten das bestätigte Paar. Die unterbrochene eigene Aufzeichnung beim zweiten Konto verhindert dort ein Replay. Die Revanche übernimmt 60 m, ohne etwas zu senden. Auf der Rangliste erscheint nur das vom simulierten Dienst freigegebene Konto. Der Gegenlauf mit `STREET_QA_REMATCH_BLOCKED=1` prüft die Sperre.
+
+Lesende Katalogprüfung RUNNIT-BETA am 14.12.2026 ohne Zugriff auf Nutzerdatensätze. Die Realtime-Publikation enthält Duelle. Die Funktionen für Ergebnisabgabe, Ergebnisabruf und die globale Zeitentabelle sind mit authentifizierter Rolle grundsätzlich aufrufbar. Die 60-m-Kennung, die gemeinsame Startplatzprüfung und die 60-m-Erweiterung der Ghost-Distanzprüfung fehlen. Für die authentifizierte Rolle waren keine aufrufbaren Kandidaten für Serveruhr, private Strecken, Trainingsplatz, Kontakte, Planung, privaten Start, Chat, Postfach oder Meldungen feststellbar. Das ist eine Bestandsaufnahme anhand von Namen und Rechten. Die vollständige Funktions-, Richtlinien- und Geräteprüfung bleibt erforderlich. Keine Änderung am Dienst.
+
+## Revancheprobe ab V209
+
+Nur der rücksetzbare CI-Zweig von `scripts/build-release-rehearsal.py` erzeugt die zusätzliche Probe. Zwei synthetische Bestandskonten, ein historisches Ergebnispaar und ein belegter Trainingsplatz bestehen vor dem Einspielen der privaten Revanchefunktionen. Die Probe kontrolliert fremde Sitzungen, alte Clients und die gegenseitige Sperre von Training und Duell. Nach Freigabe soll genau eine private Paarung ohne Startort und ohne automatische Bereitschaft entstehen. Die Prüfung vergleicht anschließend die vorherigen Daten und setzt beide Prüfschritte zurück. Der Commitpfad bleibt unverändert. 16 Python-Tests bestanden. Der [isolierte SQL-Lauf](https://github.com/Tokioace/Runnit/actions/runs/49260744455) bestätigt Paarung, erhaltenen Altbestand und Rollback mit der Meldung `[partial-rematch]`.
+
+## Kontostart ab V210
+
+Der manuelle Offline-Simulator erhält eine isolierte Quellkopie des gewählten Commits mit eigenen Ausgabedateien. Das reguläre Supabase-SDK verwendet dort einen lokalen Antwortadapter. Die WebView darf Netzwerkressourcen nur vom gebündelten Ursprung laden. Die App prüft zunächst unverändert den Gaststart nach 951 und die verweigerte Standortfreigabe. Danach erzeugt ein eigener Start eine kurze synthetische Sitzung. Ein weiterer Prozess muss sie ohne erneutes Setzen aus dem Schlüsselbund übernehmen. Erst nach den Bildern von Home, Sprint und Profil wird die Sitzung lokal abgemeldet und der geleerte Schlüssel kontrolliert. Die einmalige Testkennung von 951 muss dabei erhalten bleiben.
+
+Die Kontoaufnahmen prüfen ein neues synthetisches Konto im Kandidaten. Echte Apple-Schlüsselbundrechte, echte Supabase-Sitzungserneuerung über den Versionswechsel und reale Nutzerhistorien bleiben offen. Die Diagnosen enthalten weder Sitzungstoken noch reale Kundendaten. Bei einem Fehler des Kontotests bleibt der separate Nachweis des früheren Speicherwechsels auswertbar.
+
+Lokal geprüft mit zwei unabhängigen JavaScript-Starts und nachgebildeter Brücke in Chromium. Für diesen Vorabtest wurde ausschließlich im Browser die Herkunftsprüfung auf den abgefangenen lokalen Testursprung umgelegt. Der Simulator selbst verlangt weiterhin `capacitor://localhost`. Das simulierte Gerätepaket blieb frei von Prüfroutinen. Die Ausführung auf macOS steht noch aus.
+
+## Privater Kalender ab V211
+
+Die reguläre App lädt die Kontaktliste und den privaten Kalender beim Öffnen der Terminübersicht. Die Antwort muss zur aktuellen Sitzung, Kontaktversion und Paarung passen. Keine Kontakt-ID oder Einladung im Link. Ein Eintrag öffnet den separat neu gelesenen Plan. Die Übersicht hat keine Schreibrechte, startet weder GPS noch Check-in und markiert keine Nachrichten als gelesen. Für Zeitangaben gilt die Gerätezeitzone. Der Server entscheidet weiterhin über gültige Fenster. Auf dem Server fehlt der Vertrag bis zu einer separat geprüften Einführung.
+
+`scripts/qa-account-calendar.mjs` prüft mit synthetischen Konten den Wechsel von einem offenen Vorschlag zur inzwischen bestätigten Uhrzeit, abgelaufene Optionen, Kontaktwechsel, fehlende Berechtigung, fehlende Funktion, Hintergrund und Kontowechsel. Die erste Terminzeile muss bei 320 × 568, 390 × 844 und 844 × 390 vollständig erreichbar sein. Die [Querformatprobe](review/v211-landscape.webp) zeigt den ersten Entwurf und den verkürzten Kopf im selben Browser. Der Kontakttest wartet vor dem Austausch des simulierten Kontos auf die Antwort zur letzten Postfachabfrage der ursprünglichen Sitzung. Die gesamte SQL-Probe läuft unter `ROLLBACK` im leeren Testprojekt.
+
+[Gerenderter Vergleich](review/v211-calendar.webp) von links nach rechts zeigt den leeren Bereich „Termine“ der festgeschriebenen V172 (`STREET_QA_SOCIAL=1 node scripts/qa-v172-reference.mjs`), den leeren regulären Kalender, die drei Gruppen und die nach erneuter Abfrage bereits bestätigte Anfrage. Identisches Motiv und Terminlayout, abweichender Titel und eigene Aktionsleiste. Browserprobe ohne Gerätefreigabe. Beide Web-Builds, TypeScript, 2.040 lokale Tests in 359 Dateien, 45 iOS-Projektprüfungen und zehn paketierte API-Tests bestanden.
+
+## Private Crews ab V212
+
+Der reguläre Einstieg verwendet die V172-Szene und den gemeinsamen Reiterstil. Der [Vergleich](review/v212-crews.webp) zeigt links das Original aus `1a000eda`, daneben die leere Crew-Übersicht des regulären Kontos, die Einladung und die Ansicht nach Beitritt. Die Links führen zu den vorhandenen Kontofunktionen. Die Hinweise des isolierten Tutorials fehlen hier. [Querformat](review/v212-social.webp) zeigt den Abstand im ersten Entwurf, den korrigierten Mitgliederbereich und die ebenfalls korrigierte Terminliste. Alle Aufnahmen stammen aus Chromium mit synthetischen Daten.
+
+Der neue Vertrag sieht bis zu zwölf Personen und acht Crews einschließlich Einladungen vor. Einladung nur bei paarweise bestätigtem Kontakt und beidseitigem Duellnachweis. Vor dem Beitritt sind nur die Leitung und der feste Titel „Private Crew“ sichtbar. Eine offene Einladung kann durch einen Kontaktabbruch kein bestehendes Mitglied entfernen. Bei Kontaktverlust zwischen zwei Gästen mit gleicher Rolle verlieren beide ihren Platz, die Leitung bleibt bestehen. Nach Ablehnen, Verlassen, Entfernen oder Auflösen gilt für dieselbe Leitung und Person eine Sperre von 24 Stunden über alle Crews hinweg.
+
+`scripts/qa-account-crews.mjs` prüft die Rollen mit zwei simulierten Sitzungen, 16 Änderungsversuchen, Hintergrundwechsel, veralteter Revision, verlorener Antwort, vorzeitigem Wiedereinladen und unerlaubten Mitgliederdaten. Nach unbestätigter Mutation ist ausschließlich ein neues Lesen möglich. Keine Speicherung der Crew in URLs oder Webspeichern. Die Prüfung erfolgt bei 320 × 568, 390 × 844 und 844 × 390. `db/release-candidates/test_rival_crews.sql` ist für eine gesonderte Wegwerf-Datenbank mit Rollback bestimmt.
+
+Vor einem echten Einsatz sind die implizite Bestätigung gegenseitiger Kontakte bei erfolgreicher Einladung, Moderation und Meldung von Crew-Namen nach Beitritt sowie Bereinigung abgelaufener Sperren zu prüfen. Die Crew-Funktion ist im realen Backend nicht freigeschaltet. Der direkte private Chat bleibt separat abgesichert. Crew-Chat, Gruppenplanung und Crew-Rangliste folgen getrennt.
+
+Beide Web-Builds, TypeScript, 2.053 lokale Tests in 360 Dateien, 45 iOS-Projektprüfungen und zehn paketierte API-Tests im Prozess bestanden. Keine Geräte- oder Serverfreigabe.
+
+## Startseite und Bildvergleich ab V213
+
+[Home bei 390 und 320 Pixeln Breite](review/v213-home.webp) zeigt je Zeile die Referenz, V211 und V213. Die Rivalenkachel öffnet bei leerem Postfach die private Terminübersicht. Meldungen führen weiter zu den Kontakten. Das Plus öffnet die Crews, ohne deren Daten bereits auf Home anzufordern. Die Tür des Haus-Symbols erhält auch auf `/home` die Füllung aus V172.
+
+[Messprotokoll der 20 Browserbilder](review/v213-pixels.json) über `node scripts/qa-v172-parity.mjs REFERENZ STREET STUDIO` mit ImageMagick und den Ausgaben von `qa-v172-reference.mjs`, `qa-account-street.mjs` und `qa-account-studio.mjs`. Chromium 156, reduzierte Bewegung, leeres synthetisches Konto. Jedes RGBA-Pixel der PNGs wird in Originalgröße gezählt. Home mit 60 m, Sprint Solo, Ghost und 1v1, Titel und erste Creator-Ansicht waren in beiden Größen identisch. Zweites Modell bei 320, Einstellungen, Profil und Tutorial zeigen Unterschiede. Der reguläre Profilweg führt zu Kontoschutz statt Demowelt. Keine Folgerung zu anderen Zuständen, Animation, iOS oder sportlicher Qualität. Beide Builds, TypeScript, 2.053 lokale Tests, 45 iOS-Projektprüfungen und zehn paketierte API-Tests bestanden.
+
+Die [isolierte SQL-Prüfung V212](https://github.com/Tokioace/Runnit/actions/runs/49265181478) bestätigte Rollen, Kapazität, Kontolöschung, Kontaktverlust und Sitzungen. `test_rival_crews_race.sh` ergänzt den Test um konkurrierende Einladungen und Sitzungswiderruf beim Warten im Wegwerf-Container.
+
+## Kaltstart von 951 ab V214
+
+Im [Lauf 49261990821](https://github.com/Tokioace/Runnit/actions/runs/49261990821) erschien die ursprüngliche Startseite, aber die Bestätigung für 951 blieb aus. Der Fehler lag vor dem Ersetzen des alten Bundles, daher gibt es für diesen Lauf keinen Nachweis für den Kontostart. Die Ursache ist offen. Für die erste, frisch gestartete Simulator-WebView wartet der Wegwerftest nun höchstens 30 Sekunden auf Sichtbarkeit und die Shell höchstens 180 statt 60 Schleifendurchläufe auf die Bestätigung der alten Version. Alle späteren Fristen und Inhaltsprüfungen bleiben bestehen. Kein automatisches Nachsenden, keine zweite Installation bei Fehlschlag.
+
+Nur die historische Offline-Quellkopie zeigt beim Test eine feste Phasenbezeichnung. Der Fehler-Screenshot enthält dadurch ggf. die zuletzt erreichte Operation. Keine Ausgabe von Fehlermeldungen aus der Bridge, Sitzungsdaten, Kontokennungen oder Prüfschlüsseln. Das originale Swift-Projekt von 951, der Kandidat für Geräte und die veröffentlichte App bleiben davon unberührt.
+
+## EXPLORER ab V215
+
+[Profilvergleich](review/v215-profile.webp) von links nach rechts mit V172, V213 und V215. Die siebte Medaille EXPLORER entspricht der ersten abgeschlossenen Street Route in V172. Auf dem regulären Einstieg zählt nur ein mit Einwilligung für diese Sitzung gespeichertes Training. Home, Profil und Runner DNA berechnen genau einmal 50 persönliche XP aus demselben Verlauf. Keine Änderung an Sprintzeiten, Duellbilanz, Rangliste oder Konto-Metadaten. Bei einem temporären Abzeichen bleibt die bisherige Auswahl für Sprintmedaillen erhalten.
+
+[Gerenderter Ablauf](review/v215-explorer.webp) nach einem gemerkten Training, im Profil und nach Entfernen des letzten Verlaufs. `qa-route-training.mjs` prüft ohne Seitenneustart freiwillige Aufnahme, Profilwechsel, Pin, Löschung und Rücknahme der XP mit synthetischen Positionsdaten. Der Test ohne Einwilligung vergibt keine XP. Webspeicher bleiben frei von Route und Abzeichen. Ein Sitzungssignal ohne Verlauf, ein Widerruf und ein erneuter Zieleinlauf sind separat getestet. Zehn Trainingsszenarien, Profil, Creator, beide Builds, TypeScript, 2.055 Tests in 360 Dateien, 45 iOS-Projektprüfungen und zehn API-Tests im Prozess bestanden. Keine Aussage zur GPS-Genauigkeit im Freien.
+
+## Crew-Namen melden ab V216
+
+Der [Browserablauf](review/v216-crew-reports.webp) zeigt die verborgene Bezeichnung, Bestätigung mit Grund, verlorene Antwort und bestätigte Meldung. Die jeweilige Rolle entscheidet über den Zugriff. Die Leitung sieht den eigenen Titel. Eine eingeladene Person sieht nur „Private Crew“. Bei Mitgliedern muss der Server die Meldemöglichkeit ausdrücklich bestätigen. Ein fehlendes Feld oder frei gewählter Titel trotz geschlossener Moderation verwirft die gesamte Ansicht. Frühere Bildschirmaufnahmen von Mitgliedern mit echtem Namen setzen ab jetzt dieses Prüfungsfenster voraus.
+
+Der isolierte Serverkandidat sperrt die Leitung in derselben Transaktion wie die Erfassung des serverseitig gelesenen Titels. Die bestehende Kontaktsperre beendet gemeinsame Mitgliedschaften und entfernt den direkten Chat. Der Beleg enthält den Namen, Meldegrund, beteiligte Konten, Crew-Kennung, Version und Fristen. Er enthält keine Mitgliederliste, Nachrichten, Positionen oder frei formulierte Beschwerde. Eigene Betreiberfreigabe und funktionierende Bereinigung sind Voraussetzungen für die Anzeige fremder Titel. Das standardmäßig geschlossene Fenster ist unabhängig vom direkten Chat. Bei Antwortverlust lädt „Neu laden“ ausschließlich die Liste neu.
+
+`scripts/qa-account-crews.mjs` prüft auch Abbruch, fehlende Meldemöglichkeit, unzulässige Klartextantwort, ausbleibende Bestätigung und Kontowechsel. Der direkte Chat verwendet dasselbe Formular mit eigenen Hinweisen. Browserproben für Crew und direkten Chat bestanden. SQL ausschließlich als Kandidat für die isolierte Prüfung. Kein Moderationsdienst eingerichtet.
+
+## Crew-Chat ab V217
+
+Der [gerenderte Ablauf](review/v217-crew-chat.webp) zeigt Verlauf, ältere Beiträge, einen unbestätigten Versand, Meldung, Bestätigung und entzogenen Zugriff. Aufruf über Rivalen und Crews. Die Unterhaltung öffnet erst ab zwei bestätigten Mitgliedern. Neue Mitglieder können bisherige Beiträge lesen. Bei Austritt werden Beiträge des austretenden Mitglieds gelöscht. Separat gemeldete Inhalte unterliegen der angegebenen Aufbewahrungsfrist.
+
+`scripts/qa-account-crew-chat.mjs` prüft mit synthetischen Konten drei Bildschirmformate, darunter 320 × 568. Bei ausstehender Aktualisierung bleiben Entwurf und Eingabefokus erhalten. Die App prüft nach verlorener Versandantwort erst den Verlauf. Sie sendet nie automatisch erneut. Bei Wechsel in den Hintergrund verwirft sie den Entwurf und verlangt eine neue Mitgliederliste. Der Browserlauf prüft auch unzulässige Absender, den Erhalt älterer Seiten und den Entzug der Mitgliedschaft während der Auswahl des Meldegrundes. Die Meldung zeigt Absender und Zeit. Eine erneute Berechtigungsprüfung nach 15 Sekunden verwirft bei Ablehnung auch das Zitat. Direktchat und Crew-Verwaltung wurden separat durchlaufen.
+
+Der Kandidat `test_rival_crew_messages.sql` ist für die isolierte PostGIS-Prüfung mit Rollback vorgesehen. Chat und Moderation müssen gesondert freigegeben werden. Das Lesen erfolgt bei geöffneter Unterhaltung seitenweise mit periodischer Aktualisierung. Es gibt weder Push-Benachrichtigungen noch eine Veröffentlichung der Texte über Realtime. Keine Live-Migration. Lokal bestanden 2.069 Tests in 361 Dateien, 45 iOS-Projektprüfungen und zehn paketierte API-Tests.
+
+[Isolierte SQL-Ausführung V217](https://github.com/Tokioace/Runnit/actions/runs/49269908550/job/151585188052) bestanden. Im Protokoll sind die beiden Prüfungen für Crew-Namen und Nachrichten einschließlich Rechteprüfung, Ratenbegrenzung, Meldung und Löschung bestätigt.
+
+## Sitzungswechsel ab V218
+
+`tests/runnerHistoryScope.test.mjs` reproduzierte am alten Stand vier Fehler bei der begrenzten Historie. Die neue Sitzung desselben Nutzers beginnt ohne die Zeilen der alten Sitzung. Ein Abbruch stoppt beide Lesevorgänge sowie wartende Aktualisierungen. Eine vorher beendete Sitzung startet keinen Abruf. Verspätete Duellinformationen dürfen weder weitere RPCs auslösen noch die neue Anzeige ersetzen. Home, Coach, Runner DNA, Rivalen, Profil, Statistik und die klassische Rangliste reichen das Sitzungssignal durch.
+
+[Home im Vergleich](review/v218-home.webp) von links nach rechts mit V172 und dem regulären Einstieg V218 bei 390 × 844 in Chromium sowie dem iOS-Simulator V214 bei 402 × 874 Punkten. Die Simulatoraufnahme zeigt die native Statusleiste und den abweichenden Punktestand des synthetischen Altprofils. [Pixelvergleich V218](review/v218-pixels.json) mit 20 Ansichten in zwei Formaten. Sprint Solo, Ghost, 1v1 und der Intro-Titel stimmen in beiden Größen pixelweise überein. Restabweichungen betreffen unter anderem Home bei 390, die kleinen Outfit-Vorschauen, Profil und Kontoeinstellungen. Kein Beleg für vollständige visuelle Gleichheit.
+
+[Simulator V214](https://github.com/Tokioace/Runnit/actions/runs/49267069924) insgesamt fehlgeschlagen. [Teilnachweis](review/v214-upgrade.json) für den 951-Wechsel mit verifizierten Prüfsummen von Intro, Home und verweigerter Ortung. Die nachfolgende separate Kontoprüfung erreichte nach Neustart Home mit 60 m. Es fehlt der nächste Marker für Sprint. Die Ursache ist noch offen. V218 wartet bei langsamer Screenshot-Bestätigung bis zu 90 Sekunden, kontrolliert weiterhin die aktive Seite und prüft unmittelbar vor dem Klick den sichtbaren 60-m-Link erneut. Nur die Debug-Simulatorprüfung wartet auf diese Bestätigung. Mit der lokalen Testbrücke in Chromium sind alle fünf Kontoabschnitte durchlaufen. Lokal bestanden 2.074 Tests in 362 Dateien, 45 iOS-Projektprüfungen und zehn paketierte API-Tests.
+
+## Anmeldung aus 951 ab V219
+
+Im [Browservergleich](review/v219-session.webp) sind die angemeldete ursprüngliche Startseite, das neue Home, die Sprintauswahl und der Profileintrag aus dem Archiv zu sehen. Nur das exportierte Webpaket von 42b5e79a darf die synthetische Sitzung erzeugen. Das alte SDK liest den gespeicherten Eintrag des Testkontos mit 12,34 s. Die drei folgenden Starts des Kandidaten prüfen die Sitzung mit dem unveränderten Speicheradapter und vergleichen Kennung, Zeit und Distanz des Archivlaufs. Die offene historische Zielbestätigung eines zweiten Testkontos bleibt getrennt.
+
+`scripts/qa-ios-session-upgrade.mjs` erhielt die beiden isolierten Webpakete und ein leeres Ausgabeverzeichnis. Chromium verwendet eine lokale Speicherbrücke und einen Ersatz für das Capacitor-URL-Schema. Der Test sperrt externe Zugriffe und lehnt ein erneutes Schreiben der Sitzung durch den Kandidaten ab. Alle neun Prüfpunkte einschließlich Profil und Abmeldung bestanden. Lokal außerdem 2.076 Tests in 362 Dateien, 45 iOS-Projektprüfungen, zehn paketierte API-Tests und die strikte TypeScript-Prüfung des Simulator-Einstiegs bestanden.
+
+Im nativen Offline-Workflow muss das frühere SDK den regulären Schlüssel der isolierten Vorschau im simulierten Schlüsselbund hinterlegen. Nach dem Austausch folgen Intro, angemeldetes Home und verweigerte Ortung. Erst nach zwei weiteren Prozessstarts, sechs verschiedenen Aufnahmen, dem Archivnachweis und der Abmeldung darf ein Bericht mit Schema `runnit-ios-account-v2` entstehen. Die früheren v1-Berichte belegen eine spätere Anmeldung. Beide Simulatorpakete blockieren externe Verbindungen. Kein signiertes Gerät, kein Apple-Upload.
+
+## Meine Rennen ab V220
+
+Im angemeldeten Konto öffnet /stats den V172-Verlauf. „Statistik und Wochenziel“ führt zur bisherigen Auswertung. Der letzte Lauf im Profil öffnet das Ergebnis über eine flüchtige, sitzungsgebundene Auswahl. Zurück führt zum fokussierten Eintrag. Der Verlauf zeigt begrenzte Abfragen (bis zu 150 je Quelle), persönliche Zeiten und vollständige, zusammengehörende Duellzeiten. Er kennzeichnet Einzelzeiten als Training, weil die gespeicherten Daten Solo und Ghost nicht verlässlich unterscheiden. 75 m bleiben im Archiv. Die Zeitkarte teilt ein PNG. Auf dem iPhone steht die Prüfung des Teilen-Dialogs noch aus.
+
+- [V172 oben, V220 unten](review/v220-history.webp) bei 390 × 844. [Trend und Ergebnisdetails](review/v220-detail.webp) bei 320 × 568 einschließlich eines Duells mit 1 ms Vorsprung. [RGBA-Vergleich](review/v220-pixels.json) bei beiden Größen mit reduzierter Bewegung. 15 von 24 Frames identisch, darunter beide leeren Verläufe. Bei der historischen 12,34-s-Zeit unterscheiden sich die Titel Archiv und Training. Abweichungen auch bei Profil, Einstellungen, Tutorial und der zweiten Creator-Ansicht bei 320 px.
+- Browserläufe mit scripts/qa-account-history.mjs, qa-account-street.mjs und qa-account-studio.mjs bestanden. Beide Webbuilds, TypeScript, 2.089 Tests in 363 Dateien, 45 iOS-Projektprüfungen und 10 paketierte API-Tests bestanden. Synthetische Daten und lokaler Transport.
+
+### Nachprüfung des V218-Simulators
+
+[Workflow 49270588047](https://github.com/Tokioace/Runnit/actions/runs/49270588047) für d6af1b72 erfolgreich. Alle sechs SHA-256-Werte der [Upgrade-Belege](review/v218-simulator.json) und [Kontobelege](review/v218-account.json) stimmen mit den PNGs überein. Intro, Home und verweigerter Standort sichtbar. Der [Vergleich](review/v218-account.webp) zeigt oben V172 im Browser und unten die Simulatorbilder mit abweichenden Daten und Bildschirmmaßen. Konto-Home sichtbar, Sprint und Profil zeigen nur den Ladezustand. Zwei verschiedene Bildhashes können durch den animierten Spinner entstehen. Keine visuelle Abnahme. Diese Fassung prüfte die synthetische SDK-Anmeldung separat nach dem Upgrade. Der Sitzungsübergang aus 951 selbst ist erst ab V219 im Prüfablauf enthalten.
+
+## Simulatorbilder ab V221
+
+Vor den drei Kontobildern werden sichtbare Bedienelemente über drei Renderzyklen und nach der Bestätigung nochmals geprüft. Für Sprint muss das Motiv geladen sein. Der Simulator hält die aktuelle Seite bis zur Bildbestätigung fest. Bei ungewöhnlich wenig Bilddetail (normalisiert unter einem komprimierten Bit pro Pixel der PNG-Zeilen) versucht er maximal sechs Aufnahmen. Dieser Filter verwirft die beiden echten V218-Ladebilder und akzeptiert das damalige Konto-Home. Er erkennt weder die richtige Ansicht noch ihre gestalterische Qualität. Die Sensoransicht ist von diesem nur für die drei bebilderten Kontoseiten vorgesehenen Filter ausgenommen.
+
+Die Tests simulieren eine verzögerte Darstellung und einen permanenten Ladebildschirm. Der zweite Fall scheitert vor dem Wechsel ins Profil ohne Kontobeleg. 25 gezielte Prüfungen, beide Webbuilds, TypeScript, 2.090 Tests in 363 Dateien, 45 iOS-Projektprüfungen und 10 paketierte API-Tests bestanden. [Browserprobe mit synthetischer Brücke](review/v221-account.webp) über vier Seitenstarts und neun Prüfpunkte bestanden. Der neue Simulatorlauf ist separat zu bewerten.
+
+## Gemeinsame Rivalenprobe ab V222
+
+Die bestehende Prüfung des Teilstands führt vor der separaten Revancheprobe zehn private Erweiterungen gemeinsam aus. Die ursprüngliche synthetische Belegung mit Konto, Einstellungen, Archiv und Ghost-Daten liegt vor dem Delta vor. Erst danach legt die Probe den zweiten Teilnehmer, ein abgeschlossenes historisches Duell und den Trainingsplatz an. Damit prüft sie deren Erhalt über die Rivalen-Erweiterungen. Ein vollständiger Abzug des früheren Betriebssystems oder einer Benutzerdatenbank wird nicht verwendet.
+
+- Alle zwölf öffentlichen Rivalenfunktionen im selben Schema. Rechte, Funktionsinhaber, Sitzungsregeln, verweigerte fremde Sitzung, Termin und Kalender, getrennte Direkt- und Gruppennachrichten mit gleicher lokaler Nachrichtenkennung. Vor Freigabe bleiben Texte und Crew-Namen geschützt.
+- Drei unabhängige Meldewege mit getrennten Aufbewahrungsfristen und gemeinsamer Sperre. Separater Löschtest nur mit künstlichem Gegenkonto. Eigene Zeit, Zeitpunkt, Schritte und Distanz werden gegen das ursprüngliche Ergebnis geprüft. Tabellen und Funktionen werden über Savepoints und Rollback zurückgesetzt.
+- Lokal mit PostgreSQL 17 und PostGIS 3.5 ohne Netzwerk ausgeführt. 16 bisherige und sieben neue Python-Prüfungen sowie test_fresh_schema.sql einschließlich Prüfung nach Commit des bisherigen isolierten Deltas bestanden. Der neue Teil steht ausschließlich in --partial-output. Das bestehende Archiv und der Commitpfad enthalten keine Rivalen-Erweiterungen. Keine Betriebsfreigabe oder Änderungen an Supabase.
+
+## Optionale iOS-Haptik ab V223
+
+Der V172-Schalter in „Coach und Sound“ war an die Vibrationsfunktion des Browsers gebunden. Im iOS-Paket verwendet er jetzt die vorhandene persönliche Einstellung auch mit dem lokalen Capacitor-Plugin. Voreinstellung aus. Vorschau beim Einschalten, Reaktionsübung, Ziel bei Streckentraining und vorhandenen Ergebnisfeiern. Keine neuen Impulse während des Starts oder der laufenden Sprintmessung. Die native Seite verwirft Impulse bei aktiver Sensorerfassung, falscher Seite, verdeckter App, Verzögerung über 100 ms ab Methodeneintritt oder Abstand unter 500 ms. Keine Übertragung von Lauf-, Konto- oder Abfrageparametern.
+
+[Browservergleich](review/v223-haptics.webp) mit V172 links und synthetischer iOS-Brücke rechts bei abweichenden Bildmaßen, Lautstärke und Schalterstellung. In der 951-Upgradeprobe mit deaktiviertem navigator.vibrate genau ein Vorschauaufruf beim Einschalten. Ausschalten, erneute Wiederherstellung und Abmeldung ohne weitere Impulse. Der Simulator muss beim Kontostart die Plugin-Verfügbarkeit bestätigen. Ein iPhone muss tatsächliche Impulse, die Wirkung der Systemeinstellungen und das Verhalten bei laufender Messung bestätigen.
+
+Beide Webbuilds, TypeScript, 2.102 lokale Tests in 365 Dateien, 46 iOS-Projektprüfungen und 10 paketierte API-Tests bestanden. Die Swift-Prüfungen waren lokal statisch.
+
+## Bestandsdaten vor dem 60-m-Upgrade ab V224
+
+Die isolierte Vorversion in db/release-candidates/test_upgrade_sprint_slots.sql enthält vor dem Sprint-Delta zwei synthetische Konten und Sitzungen, eine private Ghost-Zeit und ein abgeschlossenes 75-m-Duell mit 12.581 und 12.582 ms. Das historische Paar wird im abgeschotteten Test vor der Prüfung importiert. Die Lebenszyklusprüfung ist vor der ersten Abfrage und während des gesamten Upgrades aktiv. Das Delta selbst ist unverändert.
+
+Die Probe vergleicht komplette Konto-, Sitzungs-, Profil-, Duelldaten und Ergebnisse einschließlich Schritten und Messdistanz. Beide Teilnehmer lesen mit der bisherigen und der neuen Abfrage weiterhin die unveränderten Zeiten. Die alte Geräteansicht sieht die neue 60-m-Lobby nicht. Mit neuer Kompatibilitätsangabe ist der Beitritt möglich. Ein neuer Lauf oder eine neue Lobby über 75 m wird abgelehnt. Nach Sitzungsverlust werden auch Paarabfragen verweigert. Rollback stellt den ursprünglichen Stand einschließlich beider Ergebnisse wieder her.
+
+Lokal zweimal mit PostgreSQL 17 und PostGIS 3.5 in frischen Containern ohne Netzwerk ausgeführt. Beim zweiten Durchgang zusätzlich die Ablehnung der archivierten Distanz für neue Lobbys geprüft. Frisches Schema, kombinierte Erweiterungen, Vorprüfung, parallele Duell- und Trainingssperren, private Strecken und Sprint-Upgrade bestanden. Die vier synthetischen RPC-Rümpfe in dieser Probe testen Schutzbedingungen. Das Verhalten der installierten Ranglisten und der echten Ergebnisspeicherung erfordert weiterhin separate Abnahme.
+
+## iOS-Upgrade auf V221
+
+[GitHub-Lauf 49275688355](https://github.com/Tokioace/Runnit/actions/runs/49275688355) erfolgreich auf 62080c23. [Upgradebeleg](review/v221-simulator.json) mit dem instrumentierten 951-Vorgänger aus 42b5e79a, [Kontobeleg](review/v221-account.json) mit synthetischer SDK-Anmeldung aus diesem Vorgänger, Wiederherstellung, Archivzeit und Abmeldung. Alle sechs PNG-Prüfsummen mit dem Artefakt abgeglichen. Intro, angemeldetes Home mit 100 m, verweigerter Standort, Home nach Wiederherstellung mit 60 m, Solo-Lobby mit 60 m und Profil mit Archivzeit 12,34 s sichtbar. [V218 oben und V221 unten](review/v221-ios-before-after.webp) bei jeweils 1206 × 2622 Bildpunkten im Original. [V172 im Browser und V221 im Simulator](review/v221-ios-reference.webp) mit abweichenden Kontodaten, Safe Areas und Bildmaßen. Die beiden Ladebilder sind behoben.
+
+Das ist ein unsignierter, isolierter Simulatorlauf ohne Zugriff auf reale Konten, keine Geräte- oder TestFlight-Abnahme. Der Apple-Uploadjob war deaktiviert.
+
+## Ranglistenfreigabe ab V225
+
+[Vergleich mit V172 und V218](review/v225-rankings.webp) von links nach rechts. Bei fehlendem eigenen Eintrag führt die V172-Kachel zur Freigabe. Ein fehlender Top-100-Platz belegt keine private Einstellung. Der obere Link bleibt auch bei belegtem Platz erreichbar. Die neue Ansicht teilt sich die bestätigte Einstellung mit dem bisherigen Profil. Sie lädt weder Laufhistorie noch Profilentwürfe. Der Rückweg erhält die Distanz. Sichtbarkeitswechsel lösen einen erneuten Abruf aus. Fehlende Bestätigung oder fremde Antwort sperrt den Schalter bis zum erneuten Abruf. Bei abgelaufener Sitzung werden alte Antworten verworfen. Keine automatische Wiederholung einer Änderung.
+
+[320-Pixel-Vergleich](review/v225-consent.webp) mit der zunächst abgeschnittenen Rückkehr links und der Korrektur für beide Zustände und eine unbestätigte Änderung. Browserprüfung über scripts/qa-account-rankings.mjs mit abgefangenen Anfragen, synthetischem Konto und beiden Fenstergrößen bestanden. Die Prüfung umfasst Ein- und Ausschalten, fremde Antwort, erneutes Lesen, Archiv, Gastzugriff und die Trefferfläche des Rückwegs. Beide Webbuilds, TypeScript, 2.103 Tests in 365 Dateien, 46 iOS-Projektprüfungen und 10 paketierte API-Tests bestanden.
+
+## Aktive Sprintdistanzen ab V226
+
+Die Anleitungen für iOS, GPS, Ghost und Duelle verwenden bei neuen Läufen 50, 60 und 100 m. Die Auswertung trennt archivierte Reihen mit 75 m und lehnt gemischte Pläne ab. Der neue Abschnitt `coverage` unterscheidet geplante Versuche, erfolgte Versuche, vorhandene und fehlende Zeitvergleiche sowie noch nicht gelaufene Slots. Der leere Ghost-Plan erzeugte im CLI-Test 30 geplante und null erfolgte Versuche. Kein Messnachweis.
+
+34 gezielte Prüfungen des Auswerters, 2.104 lokale Tests, 46 iOS-Projektprüfungen, 10 paketierte API-Tests, beide Webbuilds und TypeScript bestanden.
+
+## Private Schnittstellen und Simulatornachweis ab V227
+
+Der [Simulatorlauf V225](https://github.com/Tokioace/Runnit/actions/runs/49280453281) auf `cf1624f4` ist erfolgreich. Alle sechs PNG-Dateien (1206 × 2622) stimmen mit den Prüfsummen in [Start](review/v225-simulator.json) und [Konto](review/v225-account.json) überein. Das instrumentierte 951 schreibt vor dem Update die synthetische Sitzung. Nach Installation über derselben App sind SDK-Sitzung, Tresor, Sensorbrücke, Standortverweigerung, Neustart, Profilarchiv (12,34 s) und Abmeldung geprüft. Nur 50/60/100 m sind auswählbar. Das Haptik-Plugin ist registriert. Die Wirkung am Gerät, echte Konten und TestFlight bleiben offen.
+
+[Oben V221, unten V225](review/v225-ios-comparison.webp) zeigt die drei Kontoseiten ohne sichtbaren Rückschritt. [Oben V172 im Web, unten V225 im Simulator](review/v225-ios-reference.webp) zeigt dieselbe Bildsprache und die Verschiebung durch die iOS-Sicherheitsabstände. Die Standortsuche im Sprint liegt unter dem sichtbaren Rand. Im Profil kommt der Archivlauf hinzu. Die Bilder mit unterschiedlichen Kontoständen und Viewports erlauben keinen pixelgenauen Gleichheitsnachweis.
+
+`db/release-candidates/street_contract_preflight.sql` liest ausschließlich PostgreSQL-Kataloge für 15 private Funktionen. Es prüft Namen, Typen, Anzahl der Vorgabewerte, Rückgabeform, Überladungen, Eigentümer, Suchpfad und Ausführungsrechte. Keine Aussagen zu Funktionsinhalt, aktivierten Moderationswegen oder PostgREST-Cache. Die isolierte gemeinsame Upgrade-Probe bindet private Strecken ein und erwartet fehlende, installierte, absichtlich beschädigte und wiederhergestellte Signaturen. 8 + 16 Python-Tests bestanden. Die PostGIS-Ausführung folgt im Zweig. Keine Änderung einer verbundenen Datenbank.
+
+## Rollen und Standardrechte ab V228
+
+[PostGIS V227](https://github.com/Tokioace/Runnit/actions/runs/49286992775) brach beim Erstellen der temporären Ansicht ab. PostgreSQL verbietet eine regrole-Konstante in der gespeicherten Abfrage. Die Eigentümerprüfung löst die Rolle jetzt zur Laufzeit auf. Zusätzlich prüft sie Schema-USAGE, NULL-Verhalten und Volatilität. In der isolierten Transaktion werden breite Standardrechte simuliert und ihre vollständige Rücknahme geprüft. Vier lokale SQL-Kandidaten entziehen explizite Ausführungs- und Tabellenrechte für service_role. 10 + 16 Python-Tests bestanden. Die korrigierte PostGIS-Probe bleibt bis zur Ausführung offen.
+
+## 60 m im bestehenden Ranglistensystem ab V229
+
+Am 14.12.2026 ergab die rein lesende Bestandsprüfung auf RUNNIT-BETA zunächst 14 von 16 passenden Bedingungen. Die Prüfsummen aller sieben Funktionen stimmten. In den beiden Rekordfunktionen steht die alte Distanzliste jeweils einmal mit und einmal ohne Leerzeichen. Der Upgrade-Generator erwartete zwei Vorkommen mit Leerzeichen. Er hätte vor der Ausführung abgebrochen. Die nachgelagerte Kontrolle erwartete ebenfalls eine andere Schreibweise.
+
+Eingangskontrolle, Generator, synthetische Rekordfunktionen und Rückrechnung verlangen jetzt die exakten getrennten Anzahlen. Alle sieben Prüfsummen bleiben unverändert. Die erneute Katalogabfrage meldete 16 von 16. Eine reine SELECT-Probe mit der Ersetzung im Speicher und der umgekehrten Prüfung ergab für alle vier betroffenen Funktionen zusammen true. Kein Aufruf von Anwendungsfunktionen, keine Benutzerzeilen, keine Datenbankänderung. Die separate Bestandsabfrage fand keine der 15 privaten Strecken- und Rivalensignaturen. Die 16 Eingangswerte belegen den erwarteten Altbestand vor der Umstellung.
+
+6 + 2 Python-Tests bestanden. Die neue isolierte PostGIS-Probe muss die vier synthetischen Rümpfe mit echten Prüfsummen ablehnen, die passende Testversion akzeptieren und den Übergang vor, während und nach der Rücknahme nachweisen. [Anleitung](fresh-database-rehearsal.md#legacy-sprint-inventory-and-transition). Wiederherstellbarkeit, laufende Rennen, ausstehende Einreichungen, echte Wertung und Geräte bleiben separat zu prüfen.
+
+## Standortsuche im Sprint ab V230
+
+[Vergleich](review/v230-sprint-insets.webp) oben links mit der abgeschnittenen Suche im Simulator von V225. Rechts daneben folgen Chromium-Aufnahmen des regulären Builds mit 402 und 375 Pixel Breite, darunter Ghost mit 390, 1v1 mit 393 und Solo mit 440 Pixel Breite. Die Plattformen sind getrennt zu bewerten. Der Hochformatstil berücksichtigt nur im Sprint die oberen und unteren iOS-Sicherheitsabstände bei Bildhöhe und Zwischenräumen. Das Dock, die Kartenhinweise, die Tastenhöhen und Street Routes bleiben unverändert.
+
+`scripts/qa-account-street.mjs` prüft die obere und untere Trefferfläche des 44 px hohen Suchknopfs und den Abstand zum Dock vor jedem Scrollen. Alle drei Modi bestanden bei 375 × 812, 390 × 844, 393 × 852, 402 × 874 und 440 × 956. Kleinster Abstand 17,31 px. Die Suche wurde dabei nicht ausgelöst. Gegen die V172-Webreferenz ohne zusätzliche Sicherheitsränder sind beide Solo- und Ghost-Aufnahmen sowie 1v1 bei 320 px pixelgleich. 1v1 bei 390 px weicht bei 19 Bildpunkten im Streifen y=493–499 ab.
+
+Die lokale Webprüfung umfasst den nativen Offline-Export, TypeScript, Street-Build, 2.104 Fälle aus 365 Dateien, 46 iOS-Projektprüfungen und 10 paketierte API-Tests. Browser mit synthetischer Sitzung. Eine neue Simulatoraufnahme und die Prüfung auf realen Geräten stehen aus.
+
+## Sichtprüfung beim Konto-Upgrade ab V231
+
+[Isolierte PostGIS-Prüfung V230](https://github.com/Tokioace/Runnit/actions/runs/49314918404/job/151742186309) hat alle 15 privaten Schnittstellen mit Negativproben geprüft. Die gemeinsame Probe bestätigt den Erhalt der synthetischen Konten, Moderation und Rücknahme. Die 16 Eingangskriterien mit Testprüfsummen bestanden. Die echten Prüfsummen lehnten genau die vier synthetischen Funktionen ab. Nach dem Wechsel waren die Rückrechnung, historischen Daten, Ghost, Duellpaar und Rollback erfolgreich. Damit ist der SQL-Fehler aus V227 im Entwurf behoben.
+
+Der Simulator-Adapter verlangt auf der Sprintseite vor und nach der Aufnahme die gesamte Suchschaltfläche oberhalb des Docks, eine Höhe von mindestens 44 CSS-Pixeln und erfolgreiche Treffertests an der Mitte und beiden Rändern. Kein Scrollen und keine Standortabfrage. Das eigenständige TypeScript-Ziel für den Adapter sowie beide Testsuiten zur iOS-Brücke und Buildvorbereitung bestanden. Alle neun Schritte der [Browserprobe](review/v231-account-upgrade.webp) vom 951-Export bis zur Abmeldung mit synthetischer SDK-Sitzung waren erfolgreich. Oben V225 im Simulator, unten V231 in Chromium mit 402 × 874 und Sicherheitsrändern von 62 und 34 px nach dem Neustart. Die untere Reihe simuliert die native Brücke. Eine erneute iOS-Aufnahme bleibt separat nachzuweisen.
+
+## Profil nach dem Zieleinlauf ab V232
+
+Beim Wechsel vom Ergebnis ins Profil erschien bei reinen 50- oder 60-m-Konten bisher eine leere 100-m-Bestzeit. Das Profil wählt jetzt den letzten gültigen Abschluss auf einer aktiven Distanz. Bestzeit aus den geladenen Läufen, gemessene Höchstgeschwindigkeit, Beschleunigung, 28-Tage-Kurve und die Links zur eigenen DNA bleiben bei dieser Distanz. Archivzeiten bleiben im Verlauf erhalten. Ohne aktiven Abschluss bleibt die V172-Ausgangsansicht bei 100 m. Die Home-Auswahl und die manuelle DNA-Auswahl bleiben unabhängig.
+
+Zwei zusätzliche Datenprüfungen und vier React-Renderprüfungen mit synthetischen Konten decken Duelle, Training, eine ältere Bestzeit außerhalb der Formperiode, andere Distanzen, fehlende Sensorwerte und ein reines Archivkonto ab. 2.110 Tests in 366 Dateien, TypeScript, beide Web-Builds, 46 iOS-Projektprüfungen und 10 paketierte API-Tests bestanden lokal. Die Browserprobe für Solo und Ghost prüft zusätzlich Bestzeit, Form und Verlinkung. Chromium konnte für diesen Stand bisher nicht starten. Visuelle Abnahme ausstehend.
+
+## Von Runner DNA zum Lauf ab V233
+
+[Verlauf bei 390 und 320 px](review/v233-dna.webp) mit Links zur Distanzliste und zu einzelnen Zeiten. Der Archivrekord öffnet die gespeicherte Zeit ohne Distanzvorgabe für ein neues Rennen. Die acht letzten Zeilen verwenden ein kurzlebiges Ticket der aktuellen Sitzung. Keine Konto- oder Laufkennung gelangt in URL, DOM oder Navigationszustand. Training umfasst Solo und Ghost. Zeitstempelgleichstände behalten die Reihenfolge von „Meine Rennen“. 8,123 und 8,124 s bleiben unterscheidbar.
+
+[Profil vor und nach der Korrektur](review/v233-profile.webp) zeigt oben die frühere 100-m-Leeranzeige nach 60 m und unten Bestzeit, Messwerte und Form. Links jeweils Solo, rechts danach Ghost. Unterschiedliche synthetische Messläufe, keine Aussage über echte Messgenauigkeit. Bei 50, 60 und 100 m bestanden je Übernahme von 951, Neustart, Kontowechsel, Rückkehr, Solo und Ghost. Die Verlaufstests prüften zusätzlich die Auswahl der zweiten engen Zeit, den Archivrekord, die gefilterte Bestzeit, Datenschutz und Zurücknavigation. TypeScript, beide Builds, 2.112 lokale Fälle in 366 Dateien, 46 iOS-Projektprüfungen und 10 API-Tests bestanden.
+
+Die geschützte Vercel-Webvorschau `dpl_CRYDq3Jf3X7Wgr6CSVvWbjBcRAyh` enthält den isolierten Street-Build aus `0dbad5b8`. Alle Webdateien stimmen mit dem Street-Build von V233 überein. Zehn Tests am separat gebündelten Servermodul bestanden. Die Dokumente unter /, /city/ und /city/intro sowie index-CGXYFj5t.js antworteten mit HTTP 200. Die reguläre Kontoanbindung und die iOS-Brücke sind separat zu prüfen.
+
+## Knappe Zeiten im Profil ab V234
+
+Wenn die Form einen Abstand in Millisekunden ausweist oder zwei persönliche Zeiten derselben Distanz weniger als eine Hundertstel auseinanderliegen, zeigt das Konto die zusammengehörigen Zeiten mit drei Nachkommastellen. Die kompakte Formkurve bewahrt in den SVG-Titeln und der zugänglichen Beschreibung die gespeicherten Millisekunden. Die Anzeige ändert weder gespeicherte Zeiten noch die Messgenauigkeit.
+
+2.113 Tests in 366 Dateien, beide Web-Builds, TypeScript, 46 iOS-Projektprüfungen und 10 API-Tests waren erfolgreich. Die React-Prüfung umfasst 1 und 23 ms Differenz, gemischte Distanzen und ältere Läufe. Der erste neue Browsertest wurde durch einen Namenskonflikt im Prüfskript gestoppt. Er ist behoben und die Testdaten 12,345 und 12,368 s wurden separat geprüft. Noch keine erfolgreiche neue Browseraufnahme für diese Änderung. Der zusätzliche manuelle Simulatorstart für V233 wurde nicht bestätigt. Die fünf automatischen Workflows für V233 sind grün.
+
+## Widerruf beim privaten Check-in ab V235
+
+Bleibt nach einem verlorenen Check-in dieselbe Generation frei, kann die Anfrage noch unterwegs sein. Die App bietet mit dem vorhandenen Sitzungsbeleg Widerruf und erneuten Check-in an. Beides verlangt einen eigenen Tastendruck. Der Dienstaufruf prüft vor und nach der Kontenprüfung auf ein anderes Duell und ausstehende Zielzeiten. Ein neuer Konflikt verhindert die Ankunft, lässt Statusprüfung und Widerruf zu. Bei Ablauf des Termins im Check-in bleibt der Weg zur Duellsuche offen.
+
+Zwölf gezielte Fälle in `rivalDuelStart.test.mjs` bestanden, darunter eine laufende Anmeldung mit neuem Duellhinweis und der Widerruf eines verzögerten Versuchs. Isoliert bestanden beide Builds, TypeScript, 2.114 Tests in 366 Dateien, 46 iOS-Projektprüfungen und zehn API-Tests im Prozess. `qa-account-plans.mjs` enthält den zusätzlichen Browserablauf. Sichtprüfung, der Dienst auf RUNNIT-BETA und die Prüfung auf zwei Geräten stehen aus.
+
+## Zielzeit bei Netzwechsel ab V236
+
+Ein leerer Status oder fehlende Teilnahme blendet die privaten Ergebnisse aus. „Zur Karte · Weiter prüfen“ lässt das Duell und die ausstehende Zielmeldung bestehen. Sobald die bestätigte Zeile wieder sichtbar ist, kann dasselbe Duell fortgesetzt werden. Vorher ließen sich zwei Fehler beim Wiederlesen reproduzieren. Jetzt bestehen 22 gezielte Tests, beide Builds, TypeScript, 2.115 Tests in 366 Dateien, 46 iOS-Projektprüfungen und zehn API-Tests im Prozess.
+
+Offline in Chromium mit abgefangenem Verkehr bestanden [Check-in und Widerruf](review/v236-check-in.webp), [Profil und Upgrade von 951 mit 60 m](review/v236-profile.webp), Verlauf und zwei simulierte 60-m-Läufer mit `STREET_QA_DUEL_60=1 STREET_QA_DUEL_HIDDEN=1`. Je eine Ready-Meldung und Zielzeit, beide lokalen Schlüssel beim Minimieren unverändert und erst nach dem Ergebnis gelöscht. Der erste Kontaktabzug zeigt eine Kollision mit dem Kartenhinweis. Position korrigiert, erneute Sichtprüfung mit vier Größen offen. Die unabhängige Nachprüfung fand zusätzlich einen widersprüchlichen Endstatus mit ausgetauschtem Gegner. Geräte- und Datenbankabnahme bleiben offen.
+
+## Verbindliche Duellzuordnung ab V237
+
+Der Ergebnisbildschirm prüft auch den ersten Status nach einem Zieleinlauf gegen die auf der Karte bestätigte Identität. Ein abweichender Gegner, eine vertauschte Rolle oder ein anderer Start darf keine Zeit löschen, keinen Sieger erzeugen und keinen endgültigen Status setzen. Der Abbruch eines aktiven Rennens per Realtime löst eine gezielte Abfrage aus. Die Karte vergleicht sie vor dem Aufräumen mit einer etwaigen ausstehenden Zielzeit und den Angaben vom Start. Die Bestätigung des eigenen Abbruchbefehls bleibt unverändert.
+
+Zwei neue Fälle prüfen den Vergleich mit dem zugelassenen Rennen und die Rückkehr nach widersprüchlichen Endmeldungen. Ein älterer Test erwartete die Beschränkung der Statusprüfung auf unbestätigte Hinweise. Auf alle aktiven Duelle angepasst und erneut ausgeführt. Beide Builds, TypeScript, 2.117 Tests in 366 Dateien, 46 iOS-Projektprüfungen und zehn API-Tests im Prozess bestanden. Nachweis auf echten Geräten offen.
+
+## Sitzungswechsel im Rennen ab V238
+
+Karte, Solo und Ghost verwenden für die Laufzeit zusätzlich zum Konto die bestehende Sitzung. Ein neuer Login sperrt ausstehende Kontenänderungen und alte Kartenaktionen bereits beim Abbruch des Sitzungssignals. Die Ghost-Messung gibt ihre Sensoren frei. Eine Token-Erneuerung derselben Sitzung behält die bisherigen Komponenten. Die lokale Kennung ist flüchtig. Die gespeicherten Rennen und Anmeldedaten bleiben unverändert.
+
+[Vorher und nachher bei 390 Pixeln, anschließend 320 und 440 Pixel](review/v238-map.webp). Die Taste für das ausstehende Ergebnis verdeckt den Kartenhinweis nicht mehr. Beide Aktionen sind auch bei 844 × 390 getrennt. [Verbindungsverlust und Ergebnis beider Läufer](review/v238-finish.webp) im regulären Einstieg mit simulierten 60 m. Die private Zeit verschwand bei fehlender Leseberechtigung aus der Anzeige, blieb lokal erhalten und wurde je Teilnehmer genau einmal gesendet. Separate Realtime-Probe mit lokal beantworteten Phoenix-Nachrichten bestand einschließlich verpasstem Abbruch ohne Ready oder Schreibzugriff. Keine reale Sportmessung.
+
+Unabhängige Durchsicht von V237/V238 ohne weiteren schweren Befund. Mit Node 24 in isolierter Kopie beide Builds, TypeScript, 2.118 Tests in 366 Dateien, 46 iOS-Projektprüfungen und zehn API-Tests im Prozess bestanden. Geräteprüfung für Sensorfreigabe, reale Server und TestFlight stehen aus.
+
+## Vom Sprint zu Street Routes ab V239
+
+[Bahnauswahl und Streckenentwurf bei 390 und 320 Pixeln](review/v239-track.webp). Die Suche übermittelt den gerundeten Standort erst beim Antippen. Das Laden der Karte und die Bestätigung vor Ort sind zwei getrennte Schritte. Ein Wechsel des Kartenausschnitts kann die Bestätigung zurücksetzen. Erst nach der Prüfung öffnet „Als Entwurf öffnen“ die Strecke. Der Entwurf enthält nur A und B. Der Auslauf bleibt auf der Bahnkarte markiert. Der Weg zur Kontospeicherung führt separat über den Editor und benötigt den privaten Streckendienst. Der Entwurf verschwindet beim Neuladen, Abmelden oder Sitzungswechsel. Browserprüfung mit synthetischer Vektorkarte und abgefangenem Verkehr, ohne echten Standort oder Speicherung im Konto.
+
+[Vergleich über Home](review/v239-rival.webp) mit automatischer Auswahl, dann gezielt angetippter dritter Person bei 390 und 320 Pixeln und entfallener Freigabe. Bei 8,104 gegenüber 8,420 Sekunden erscheinen 316 ms Vorsprung. Bei Rücknahme der Freigabe wird keine andere Person ausgewählt. Beide Browserabläufe, 15 Prüfungen der Standortsuche, TypeScript, beide Builds, 2.119 Tests in 366 Dateien, 46 iOS-Projektprüfungen und zehn API-Tests im Prozess bestanden.
+
+## Bestätigung beim Duellabschluss ab V240
+
+Im [iOS-Lauf für V238](https://github.com/Tokioace/Runnit/actions/runs/49401444003) wurde die instrumentierte Vorgängerversion aus `42b5e79a` mit `b2404a5a` überschrieben. Die synthetische Sitzung, Tresor, Sensorbrücke, Start, Standortverweigerung, Neustart, Archiv und Abmeldung wurden geprüft. Alle sechs PNG-Dateien mit 1206 × 2622 Pixeln stimmen mit [Start](review/v238-simulator.json) und [Konto](review/v238-account.json) überein. [V225 oben und V238 unten](review/v238-ios-comparison.webp) zeigt die jetzt vollständig sichtbare und per Treffertest erreichbare Standortsuche. [V172 Web oben und V238 iOS unten](review/v238-ios-reference.webp) zeigt die beibehaltene Bildsprache, weniger Bildhöhe im Sprint, den iOS-Sicherheitsabstand und den Archivlauf im Profil. Kein Pixelgleichheitsnachweis, keine signierte Geräteabnahme.
+
+`qa-account-realtime.mjs` simuliert am regulären Einstieg nach einem Neustart ein widersprüchliches Abschlussereignis bei unsichtbarer Duellzeile. V239 löschte den lokalen Beleg über 8.214 ms. V240 nutzt bei aktiver ID dieselbe authentifizierte Prüfung wie bei Abbruch. Ein fehlender Datensatz lässt den Beleg bestehen. Ein Ergebnis vom Zweitgerät ohne aktives Duell bleibt erreichbar. Das Szenario belegt eine Schutzmaßnahme, keinen beobachteten Produktionsvorfall. Der Hinweis auf die offene Zeit fehlt nach dem Neustart noch.
+
+Beide Webbuilds, TypeScript, 2.120 Tests in 366 Dateien, 46 iOS-Projektprüfungen und zehn paketierte API-Tests bestanden. Chromium mit synthetischen Konten prüfte außerdem die private Einladung, Wiederverbindung und zwei 60-m-Teilnehmer bei kurzzeitig unsichtbarer Zeile. Keine echten Nutzer oder Messungen.
+
+## Zielzeit und Streckenende ab V241
+
+[Oben V240, unten V241](review/v241-resume.webp) zeigt die Wiederaufnahme bei 390 und 320 Pixeln. Der Test spielt eine in einem anderen Tab gespeicherte Zeit durch eine zwischenzeitliche Änderung des lokalen Speichers nach. Der neue Beleg bleibt bei widersprüchlichem Abschluss und unsichtbarer Zeile erhalten. Beim Neustart hat er Vorrang vor einem abweichenden unbestätigten Schlüssel. Eine bereits bestätigte Teilnahme behält Vorrang. „Zielzeit lokal · Prüfen“ wartet auf den nächsten frischen Leseversuch, ohne die Zeit einzureichen. Beide synthetischen 60-m-Teilnehmer kamen bei kurzzeitig fehlender Zeile ins Ergebnis.
+
+[Editor vorher, nachher und gespeicherter Weg](review/v241-route.webp) zeigt denselben synthetischen Fußweg von 733 m. Der Weg endet rund 30 m vor dem geplanten gemeinsamen Ziel. Name, Typ und Markierungen folgen der gewählten Geometrie. Nur die Buchstaben rücken auseinander. Die geschlossene Alternative bleibt ein Rundkurs. Ein zu naher vorletzter Punkt verhindert das Schließen ohne Punktverlust. `STREET_QA_ROUTES_OFFSET=1 node scripts/qa-account-routes.mjs dist /tmp/routes-offset` prüft auch die Beschriftung bei 320, 390, 440 und 844 Pixeln. Die regulären lokalen und privaten Wege sowie das GPS-Training liefen zusätzlich auf dem Zwischenstand vor der letzten Korrektur der Skizze.
+
+2.129 lokale Tests in 367 Dateien, beide Webbuilds, TypeScript, 46 iOS-Projektprüfungen, zehn paketierte API-Tests. Browser mit synthetischen Daten, kein Feldtest.
+
+## Freigaben für Street Routes ab V242
+
+Nur Offline-Fixtures und die explizit synthetische iOS-Testkonfiguration erhalten die Freigabeoberfläche. Im bestehenden internen Betaziel bleibt sie ausgeschaltet. Keine Installation auf RUNNIT-BETA. Der reguläre Einstieg verwendet den Supabase-Client mit verifizierter Sitzung. Es gibt keinen Austausch gegen den Web-Democlient.
+
+Der [Ablauf mit zwei Testkonten](review/v242-shared.webp) zeigt Bestätigung, Verwaltung, Suche, schreibgeschützte Streckenansicht und Meldung. Der Herausgeber muss die konkrete Version nach Hinweis auf den genauen Verlauf ausdrücklich freigeben. Die Übersicht seiner Freigaben ist unabhängig vom 50er-Feed und von den letzten 100 privaten Versionen. Eine andere Person sieht nur die eigene öffentliche Kennung der Freigabe, Name, Länge und geplanten Weg. Lokale Trainingshistorie und Ghost sind pro Sitzung und Version getrennt. Die App verifiziert den Zugang beim Öffnen und vor dem GPS-Start. Fremde private IDs oder Bearbeitung über einen Freigabelink werden nicht zugelassen. Bereits gesehene Inhalte lassen sich durch Widerruf nicht zurückholen.
+
+`node scripts/qa-shared-courses.mjs dist /tmp/shared` prüft 320 und 390 Pixel. Ein zweites synthetisches Konto liest den Weg, meldet eine andere Version und versucht den Trainingsaufruf aus der offenen Ansicht nach dem Widerruf. Bei 320 Pixeln gehen die Antworten auf Freigabe und Widerruf verloren. Jeweils ein Schreibaufruf mit anschließender Besitzprüfung. Beim ersten Test der privaten Strecken löste die Rückkehr vom Training zusätzlich eine Identitätsprüfung aus. Die Verwaltung wird jetzt erst auf Anforderung geladen.
+
+SQL-Kandidat `db/release-candidates/shared_courses.sql` nach privaten Strecken und Kontakten. Eigene, beidseitig blockierte, gemeldete, zurückgezogene und gelöschte Versionen werden im isolierten Rollbacktest getrennt geprüft. Nach Löschung bleibt der Hash der verbrauchten Zufallskennung ohne Kontozuordnung gesperrt. Moderationsbetrieb, Missbrauchsschutz unter Last, reale Geräte und förmliche Datenschutzabnahme bleiben offen.
+
+[Oben V241, unten V242](review/v242-private.webp) zeigt bei 390 Pixeln die neue Verknüpfung und die eigene Version. Der Zugang zur Verwaltung liegt am unteren Rand teilweise hinter dem Dock und wird durch Scrollen erreichbar. Nächste Korrektur ist die sichtbare Höhe der Skizze.
+
+2.138 lokale Tests in 368 Dateien, 46 iOS-Projektprüfungen, zehn paketierte API-Tests, beide Webbuilds und TypeScript bestanden. Die regulären Tests für private Strecken und alle zehn synthetischen Trainingsszenarien liefen erneut erfolgreich. Die SQL-Ausführung im Zweig steht noch aus.
+
+## Widerruf beim Trainingsstart ab V243
+
+[Vorher und nachher bei 390 Pixeln, rechts der Widerruf bei 320 Pixeln](review/v243-management.webp). Die Zeichnung nutzt weniger Höhe. Die obere und untere Kante der mindestens 44 Pixel hohen Verwaltungsaktion bestehen den Treffertest. Bei bereits geöffneter Startvorschau wird der Zugriff nach Betätigen der Starttaste erneut gelesen. Der Widerruf vor dem Versuch entfernt die Skizze, ohne GPS zu starten. Für einen Widerruf während der Reservierung fehlt noch eine weitere Prüfung.
+
+Der [isolierte PostGIS-Lauf V242](https://github.com/Tokioace/Runnit/actions/runs/49420160792/job/152118150639) bestätigt Freigabe, Projektion, beidseitige Sperren, Melden, Widerruf, Wiederholungen, Sichtbarkeit vor Begrenzung und Kontolöschung. Alle fünf PR-Workflows bestanden. Keine verbundene Datenbank wurde geändert.
+
+V243 bestand beide Builds, TypeScript, 2.138 lokale Tests, 46 iOS-Projektprüfungen, zehn paketierte API-Tests, Zwei-Konten-Freigaben und die regulären privaten Streckentests mit synthetischen Daten.
+
+## Streckencodes und Trainingszugriff ab V244
+
+Der Code bezeichnet ausschließlich eine öffentliche Freigabeversion. Kopieren erfolgt auf Wunsch. Ohne Zugriff auf die Zwischenablage lässt sich der Code vollständig markieren. Auch bei ausgefallener Liste bleiben Eingabe und Verwaltung erreichbar. Keine automatische Weitergabe und keine Aktivierung in der internen Beta.
+
+Chromium mit zwei synthetischen Konten bei 320, 390 und 440 px. [Oben die erste Fassung, unten der vollständig lesbare Code bei 320 px](review/v244-code.webp). Die Probe bei 440 px hält die Reservierung bis zum Widerruf zurück. Danach folgen eine erneute Prüfung, genau eine Freigabe des Trainingsplatzes und kein GPS-Start. [Verwaltung und abgewiesener Trainingsstart](review/v244-revoke.webp). Ein Widerruf nach der letzten Prüfung bleibt eine Grenze dieser clientseitigen Kontrolle.
+
+Beide Builds, TypeScript, 2.139 Tests in 368 Dateien, 46 iOS-Projektprüfungen und zehn paketierte API-Tests bestanden. Kein Nachweis für den produktiven Dienst oder ein Gerät.
+
+## Private Strecken nach dem iOS-Upgrade ab V245
+
+[Chromium-Vergleich](review/v245-routes.webp) von links nach rechts. V172 mit leerem Verzeichnis bei 390 px, dann regulärer Sprint, Strecken und Profil mit simulierten iOS-Rändern bei 402 px. Gleiche Illustration und Schalter. Die Kontoansicht zeigt zuerst die eigenen Strecken, getrennt von der Community. Im separaten Offline-Test liefert der SDK-Transport nur für die exakte eigene Verzeichnisabfrage eine künstliche Strecke von 491 m. Fremde Konten, andere Felder und Schreibversuche werden abgewiesen.
+
+Der Debug-Simulator quittiert die vier Kontoaufnahmen in fester Reihenfolge. Der neue Bericht `runnit-ios-account-v3` verlangt zusammen mit dem Upgrade sieben verschiedene PNGs. Eine übersprungene Streckenaufnahme darf keinen Nachweis erzeugen. Die Testseite prüft Motiv, eigene Version und Platz oberhalb der Navigation.
+
+Build 951 aus `42b5e79a` mit geprüften Originalquellen erneut instrumentiert. Die Browserprobe erreichte alle Marker bis zum Logout. Beide Builds, TypeScript einschließlich Simulatoradapter, 2.139 Tests in 368 Dateien, 46 iOS-Projektprüfungen und zehn paketierte API-Tests bestanden. Der Browser ersetzt die native Bridge. Die Simulatorprüfung bleibt separat.
+
+## Gastprofil und lokaler Creator ab V246
+
+[Vergleich Gastprofil und Creator bei 390 px](review/v246-guest.webp) von oben nach unten. Originaler Street-Build aus `1a000eda` mit `STREET_QA_GUEST=1`, regulärer Einstieg mit WebGL und Chromium mit simulierter iOS-Bridge ohne WebGL. Die unterste Zeile zeigt den illustrierten Ersatz. Im regulären Einstieg ersetzt das klassische Profil den Link zur isolierten Demo.
+
+Die Gastansicht lädt keine private Historie. Ein lokal gespeicherter Look übersteht den Neustart und bleibt beim Anmelden im getrennten Gastspeicher. Alle zehn Tutorialschritte sind erreichbar. Geschützte Kapitel werden Gästen über dem Rennmenü erklärt. Der Rückweg zum Profil bleibt beim Wechsel zwischen Registrierung und Login erhalten. Fremde Rücksprungadressen verfallen.
+
+Prüfung mit synthetischer Anmeldung, Einmalcode, Rückkehr zum Profil und getrennten Einstellungen. 320, 390, 440 und 844 px im Querformat geprüft. Auch die separate Creator-Probe mit privater Sicherung bestand. Beide Builds, TypeScript, 2.139 Tests in 368 Dateien, 46 iOS-Projektprüfungen und zehn paketierte API-Tests bestanden. Keine Geräteabnahme.
+
+## Ranglistenfreigabe aus der Runner DNA ab V247
+
+Das Schild öffnet die bestehende Freigabe für 1v1-Ergebnisse. Der Rückweg stellt Registerkarte und aktive Sprintdistanz wieder her. Der Link enthält weder Konto-ID noch frei wählbares Ziel. Öffnen und Zurückkehren lösten in der Browserprobe keine Änderung der Freigabe aus. Ein Widerruf, eine unbestätigte Änderung und erneutes Laden wurden separat geprüft.
+
+[320 px](review/v247-dna.webp) und [Querformat vor und nach Korrektur](review/v247-land.webp). Das Schild ist bei geringer Höhe am Profilkopf verankert. Der Rückweg ist bei 844 × 390 vollständig sichtbar. Die Prüfung deckt 320, 390, 440 und 844 px ab. Beide Builds, TypeScript, 2.140 Tests in 368 Dateien, 46 iOS-Projektprüfungen und zehn paketierte API-Tests bestanden.
+
+### Simulatornachweis für V245
+
+[Apple-Runner](https://github.com/Tokioace/Runnit/actions/runs/49422954621/job/152128343505) mit `491a7aaa` über dem instrumentierten Vorgänger `42b5e79a`. Sieben unterschiedliche PNGs von 1206 × 2622 mit geprüften SHA-256-Werten aus [Upgrade](review/v245-simulator.json) und [Kontobericht](review/v245-account.json). [Intro, Home und verweigerte Standortfreigabe](review/v245-ios-launch.webp). [Oben V172 in Chromium, unten iOS-Simulator](review/v245-ios-reference.webp). Konto, 60-m-Auswahl, Streckenübersicht einschließlich eigener Version und Archivlauf von 12,34 s sind sichtbar. Im Profil steht der Archivlauf oberhalb der Schnellzugriffe. Im Simulator sind die temporären Coach-Hinweise bei der Aufnahme bereits verschwunden. Motiv, Rennwahl und Navigation bleiben erkennbar. Die Offline-Probe belegt weder den Live-Dienst noch die späteren Änderungen ab V246 oder TestFlight.
+
+## Streckenfreigaben im gemeinsamen Upgrade-Test ab V248
+
+Die bestehende Katalogabfrage prüft jetzt auch `public.shared_courses(text,uuid,uuid)` mit zwei optionalen Parametern. Bei der erneuten Abfrage in RUNNIT-BETA fehlten alle 16 erwarteten Signaturen. Keine Kontozeilen gelesen, keine DDL- oder Datenänderung. Ein Web- oder Simulatorerfolg reicht weiterhin nicht für die Freigabe.
+
+Nur im zurückgerollten Teilupgrade mit synthetischen Konten wird eine private Strecke unter einem eigenen Link veröffentlicht. Eine fremde Sitzung muss scheitern. Nach jeder der drei Meldungen zu Chat oder Crew müssen der direkte Zugriff und die Sichtbarkeit in der Liste entfallen, während der Eintrag des Eigentümers erhalten bleibt. Die separate Probe zur Kontolöschung prüft vorab Meldung, Version, Eigentümer und verknüpften Schlüssel. Nachher muss nur der anonymisierte Sperrwert des Links bleiben. Die Prüfung des historischen Duellergebnisses bleibt bestehen. Kein Einbau in das auslieferbare SQL-Paket.
+
+35 lokale Generatortests bestanden. Die Ausführung des kombinierten SQL in PostgreSQL 17 mit PostGIS ist separat über GitHub nachzuweisen. [GitHub-Prüfstand V247](https://github.com/Tokioace/Runnit/commit/779903def65f1d96f4de79234fbb7ca921ec9e7b) mit fünf erfolgreichen Workflows.
+
+## Trainingsziel in Street Routes ab V249
+
+[Vorher, erster Entwurf und finale Ansicht](review/v249-training.webp) bei 390 px. Die Markierungen A und B oder A/B verdeutlichen die Laufrichtung. Der Streckenausschnitt zeigt ausschließlich den geplanten Verlauf. Die Zeit endet wie zuvor beim letzten akzeptierten Messpunkt. Die Genauigkeitsangabe bezieht sich auf diesen Standort. Weder Rang noch Sieg werden daraus abgeleitet. [Vergleich mit dem eigenen Ghost bei 320 und 390 px](review/v249-ghost.webp). Der zweite Lauf ohne Einwilligung überschreibt den gespeicherten Ghost nicht.
+
+Zehn synthetische Trainingsszenarien im regulären Chromium-Einstieg bestanden. Beide Zielaktionen sind bei 320, 390, 440 und 844 px vollständig sichtbar und antippbar. „Noch einmal“ kehrt ohne neue GPS-Anforderung zur Startprüfung zurück. Die Einwilligung zur Speicherung und die Sicherheitsbestätigung sind zurückgesetzt. Beide Builds, TypeScript, 2.140 Tests in 368 Dateien, 46 iOS-Projektprüfungen und zehn paketierte API-Tests bestanden. Keine Messabnahme im Feld.
+
+[PostGIS-Lauf zu V248](https://github.com/Tokioace/Runnit/actions/runs/49427765061/job/152144556546) bestätigt die 16 Signaturen mit Negativkontrollen, das gemeinsame Teilupgrade, Sperren, getrennte Moderation, Entfernung des synthetischen Gegenkontos und vollständiges Zurückrollen. Alle fünf PR-Workflows waren erfolgreich.
+
+## Zeitkarte für Street Routes ab V250
+
+[Ergebnis und Kartenvorschau](review/v250-card.webp) mit synthetischen Testdaten. Der erste Tipp bereitet die Vorschau vor, der zweite übergibt eine quadratische PNG-Datei. In Chromium wurden die drei Texte beim Zeichnen kontrolliert. Die 1080 × 1080 Pixel enthalten die eigene Zeit, die Sportart und die Kennzeichnung als ungeprüftes Training. Schließen allein löst keine Übergabe aus.
+
+Der separate native Aufruf akzeptiert im gebündelten iOS-Client nur die eindeutige Trainingsadresse für die gewählte Streckenversion. Die Adresse selbst bleibt außerhalb der Brückenargumente. Bei Navigation vor Übergabe wird das Bild verworfen. Eine bereits an das System übergebene Freigabe kann die App nicht zurückholen. Eine verspätete Antwort gehört nicht zur neuen Strecke.
+
+Beide Builds, TypeScript, 2.142 Tests in 368 Dateien, 46 iOS-Projektprüfungen, zehn paketierte API-Tests und zehn Chromium-Trainingsszenarien bestanden. Der Web-Teilen-Dialog war simuliert. Native Kompilierung, Darstellung und Abbruch auf dem Gerät sind separat zu prüfen. Alle fünf GitHub-Workflows zu V249 waren erfolgreich.
+
+## Creator nach dem iOS-Upgrade ab V251
+
+Nach dem synthetischen Upgrade von 1.0 (951) führt die Probe vom Profil in den Creator, wechselt das Modell und prüft die unveränderte lokale Auswahl vor dem Speichern. Danach muss derselbe Look nach dem Weg über das Profil beim erneuten Öffnen ausgewählt sein. Die Gastgarderobe bleibt getrennt. Erst nach erneuter Profilprüfung folgt die Abmeldung.
+
+Der DEBUG-Lauf verlangt acht unterschiedliche Aufnahmen (runnit-ios-account-v4). Ein sichtbares SVG ist für die Prüfung der lokalen Auswahl zulässig. Die Qualität der WebGL-Darstellung ist separat zu bewerten.
+
+Beim Übertragen des lokal geprüften Zwischenstands brach die Cloud-Verbindung ab. Der hier rekonstruierte Test benötigt eine eigene Prüfung. Keine Übertragung der lokalen Prüfergebnisse, keine Apple-Abnahme. Die fünf Workflows zum Vorgänger a14598ee waren erfolgreich.
+
+## Zielansicht und Zeitkarte ab V252
+
+V251 ist auf 45ec6299 mit allen sechs Workflows bestätigt. [Chromium-Upgradetest](https://github.com/Tokioace/Runnit/actions/runs/49432142078) mit instrumentierter 951, synthetischem Konto, lokalem Creator, Rückkehr zum Profil und Abmeldung bestanden.
+
+[Vorher](review/v250-card.webp) · [Erste Fassung](review/v252-draft.webp) · [Überarbeitet](review/v252-finish.webp). Selbe Teststrecke, derselbe Ghost, dieselbe Zeit. Erste zwei Spalten bei 390 × 844. Im letzten Vergleich zusätzlich dieselbe Zielansicht mit simulierten oberen und unteren Rändern von 47 und 34 px sowie der Dialog bei 320 × 568. Ergebnis und Streckenverlauf erhalten mehr Raum. Die zweite Fassung verwendet ein dezentes Raster für die schematische Strecke. Die Zeitkarte passt das Motiv in der Breite ein und vergrößert den Trainingshinweis. GPS-Schätzung und exportierte Felder bleiben unverändert.
+
+[Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/49433143441) auf 6623fd39 bestanden. Zielansicht bei 320, 360, 390, 440 und 844 px, zusätzlich 125 % Schriftgröße bei 390 px, Fokus nach Escape, Alt-Text und Trefferflächen im Dialog geprüft. Beide Varianten haben sechs grüne Workflows. Die CI-Aufnahmen sind synthetisch. Keine Gerätemessung, kein Nachweis des iOS-Teilen-Dialogs und keine pauschale visuelle Freigabe.
+
+## Stabile Sprint- und DNA-Auswahl ab V253
+
+Auf dem regulären Vorläuferbuild V251 sprang der Viewport im neuen Tastaturtest beim Wechsel der Sprintdistanz von 64 px auf 0. Jetzt setzen nur explizit markierte Ersetzungen der Auswahl auf /races und /dna den Seitenanfang aus. Normale Links, Zurück und Vorwärts sowie die Sichtbarkeitsprüfung bleiben erhalten. Keine Übernahme von Konto- oder Tutorialdaten in die Markierung.
+
+Chromium mit synthetischen Konten, 320 × 568 und 125 % Schriftgröße. Sprintdistanz, Solo und Ghost sowie Profilansicht und Form-Distanz mit Enter gewechselt. Nach zwei Frames bleiben Tastaturfokus und Scrollposition erhalten. Die regulären Browserprüfungen für Sprint und Verlauf sowie 2.142 lokale Tests, 46 iOS-Projektprüfungen und 10 paketierte API-Tests bestanden. Die Browserprüfungen laufen jetzt zusätzlich in der lesenden CI für öffentliche PRs. Die Aufnahmen stehen als kurzlebiges Artefakt bereit.
+
+## Navigation beim Laden ab V254
+
+[Vorher und nachher](review/v254-loading.webp), je ein Paar bei 390 × 844 und 320 × 568. Dieselbe reguläre Home-Ansicht, identisches synthetisches Konto und absichtlich verzögertes Sprint-Modul. Die Ladeansicht zeigt weder das vorherige Profil noch dessen Namen. Die Navigation bleibt bei gewöhnlichen Menüwechseln erreichbar. Während der Anmeldung, auf der Karte und bei aktiven Läufen erhält die Ladeansicht kein Dock.
+
+Der Chromium-Test öffnet Rennen, wechselt während der Verzögerung zurück auf Home, schließt das dort erwartete Tutorial und öffnet Rennen erneut. Ohne weitere private Crew- oder Terminabfragen. Keine Animation der Ladeansicht bei reduzierter Bewegung. Danach Solo, Ghost, 1v1 und die weiteren regulären Browserprüfungen bestanden. Lokal zusätzlich 2.142 Tests in 368 Dateien, 46 iOS-Projektprüfungen und 10 paketierte API-Tests bestanden. Der gestartete Apple-Simulatorlauf gehört zu V252.
+
+## Profil bis zum Dock ab V255
+
+[Vorher oben und nachher unten](review/v255-profile.webp). Links und Mitte je ein reguläres Konto mit zwei Läufen und simulierten iPhone-Rändern bei 375 × 812 und 402 × 874. Rechts das Gastprofil bei 390 × 844. Die Anmeldung erklärt Bestzeiten und Rivalen. Der lokale Look ist getrennt. Bei angemeldeten Konten bleiben die letzten Läufe, der Creator und die direkten Wege zu Konto, Datenschutz und Abmeldung erhalten.
+
+Vorher überdeckte das Dock in der Testhistorie bei 375, 390, 402 und 440 px Breite zwischen 6,8 und 47,6 px der Profiloptionen. Nach zwei Durchgängen bleiben bei diesen vier Größen mindestens 44 px zwischen Profiloptionen und Dock. Im kompakten Format 320 × 568 ist Scrollen erforderlich. Der Test prüft beide Kanten jeder Profiloption und Kontoaktion nach dem Scrollen. Login, OTP, Gast-Creator, Verlauf und Kontowechsel liefen mit synthetischen Daten in Chromium. Keine echten Anmeldungen. 2.142 lokale Tests, 46 iOS-Projektprüfungen und 10 paketierte API-Tests bestanden.
+
+## Private Auswahl im Zeitvergleich ab V256
+
+[Auswahl und zurückgezogene Freigabe](review/v256-comparison.webp) im regulären Chromium-Build mit synthetischen Konten. Home erstellt erst beim Öffnen des Vergleichs ein Ticket zur aktiven Sitzung, Person und Distanz. Nach Reload ohne aktives Ticket erscheint kein Ersatzgegner. Die erneute manuelle Auswahl bleibt möglich. Bei fehlender Freigabe bleibt der Vergleich ebenfalls leer. Geprüft wurden beide Home-Links, URL und Navigationseintrag ohne Konto-IDs, fremde und abgelaufene Sitzungen, Freigabewechsel und die erneute Auswahl. Lokal bestanden 2.144 Tests in 369 Dateien, 46 iOS-Projektprüfungen und 10 paketierte API-Tests.
+
+**Nachtrag zu V252** — [Apple-Simulatorlauf 49437729710](https://github.com/Tokioace/Runnit/actions/runs/49437729710) auf 6623fd391c5addebae935ba18131955c83b1268a mit Originalquellen 42b5e79ab4439a0a3bd2f7c7eb74814665fe76c5, instrumentierter 951 und synthetischen Offline-Antworten. Native Kompilierung und Upgrade bestanden. [Startnachweis](review/v252-simulator.json), [Kontonachweis](review/v252-account.json) und [acht Aufnahmen](review/v252-simulator.webp) überprüft. Alle SHA-256-Werte stimmen, acht verschiedene PNGs bei 1206 × 2622 px. Die Creator-Aufnahme zeigt die gespeicherte Auswahl nach dem erneuten Öffnen. Das Dock verdeckt in diesem älteren Profil einen Teil der Optionen. V255 verbessert das Layout in Chromium. Die nachfolgenden Änderungen brauchen eine neue Simulatorprüfung. Keine Signatur, kein Upload, keine Bestätigung von WebGL, Gerätesensoren oder Live-Daten.
+
+## Coach nach dem Laden ab V257
+
+[Verzögerter Einstieg und Sprint](review/v257-tips.webp). Der alte Hinweis lief schon im Ladebildschirm. Jetzt bleibt die Navigation bedienbar. Erst in der Sprintauswahl erscheint der GPS-Hinweis. Bei 320 und 390 px liegen Zoe und der Hinweis zwischen den beiden Navigationsbuttons und oberhalb der Moduswahl. Das Tutorial bleibt zwischen den Zielseiten gemountet.
+
+Der reguläre Chromium-Test hält das Sprint-Modul 4,8 s zurück und prüft, dass der Tipp weder zu sehen noch als gelesen gespeichert ist. Nach dem Laden wird er bewusst geschlossen. Der Gaststart spielt den 2,84-s-Jubelpuffer in Chromium mindestens 2,4 s ab. Das ist eine Laufzeitprüfung des Web-Audio-Knotens. Lautstärke, Stummschalter und akustische Qualität am iPhone bleiben offen. Login, Gast, OTP, Sprint, 2.144 lokale Tests, 46 iOS-Projektprüfungen und 10 paketierte API-Tests bestanden. Sechs GitHub-Workflows zu V256 erfolgreich.
+
+## Streckenvorschau ab V258
+
+[Einzeltreffer im Hochformat](review/v258-courses.webp) und [Querformat mit Editor und Detailansicht](review/v258-landscape.webp). Oben bzw. links der frühere Zustand. Bei genau einem Treffer im eigenen Verzeichnis zeigt dieselbe Verknüpfung jetzt die größere lokale Skizze, Distanz, Streckenform und „Strecke prüfen“. Die Detailansicht bleibt der nächste Schritt vor dem Training. Keine zusätzliche Standort- oder Kartenabfrage. Mehrere Treffer, öffentliche Liste und leerer Zustand behalten ihre Darstellung.
+
+Bei 320, 375, 390, 402, 440 und 844 px prüft Chromium alle vier Ecken, seitlichen Überlauf, Navigation und GPS-Zugriffe. Die erste Querformat-Fassung überlagerte Titel im Editor und in den Details. Nach unabhängiger Prüfung begrenzt die Regel den Titel auf die Übersicht. Beide Kopfleisten haben zusätzliche Bedienprüfungen. Getrennte synthetische Upgrade-Probe ab 951 im Browser inklusive 491-m-Strecke, Creator und Abmeldung bestanden. 2.144 lokale Tests, 46 iOS-Projektprüfungen und 10 paketierte API-Tests bestanden. Alle sechs GitHub-Workflows zu V257 erfolgreich. Kein Gerätenachweis.
+
+## Öffentliche Zeiten und Vergleiche ab V259
+
+[Leere Liste und Ladefehler vorher und nachher](review/v259-rankings.webp). Home und die reguläre Liste erklären die fehlende öffentliche 1v1-Zeit ohne Rang- oder Freigabeversprechen. Beim Fehler bleibt die Distanz sichtbar und „Erneut laden“ hat eine eigene Zeile. Die direkte Gegnerwahl ersetzt den aktuellen Verlaufseintrag mit einem undurchsichtigen Ticket. Der letzte gültige Vergleich ist an Distanz und Sitzung gebunden. Nach Neuladen, Widerruf oder Rückkehr zu einem abgelaufenen Vergleich erscheint kein Ersatzgegner.
+
+Chromium mit synthetischen Konten. Geprüft wurden alle drei Distanzen auf Home für Gäste und Mitglieder bei 320 und 390 px, die erneute Abfrage nach einem Fehler bei 100 m, Tastengröße und Textabstand bei 320, 390, 440 und 844 px, die Auswahl ohne weitere Abfrage, Fokus, Navigation ohne Konto-IDs, Reload, identische Distanz in zwei Verlaufseinträgen sowie Vor und Zurück. 2.144 lokale Tests, 46 iOS-Projektprüfungen und 10 paketierte API-Tests bestanden.
+
+**Nachtrag zu V258** — Alle sechs GitHub-Workflows erfolgreich. [Apple-Simulatorlauf 49443264031](https://github.com/Tokioace/Runnit/actions/runs/49443264031) auf 4ed92fb33b05821cc8f082123f25e88b71a18e60 mit instrumentierten 951-Quellen 42b5e79ab4439a0a3bd2f7c7eb74814665fe76c5 und synthetischen Offline-Antworten. [Start](review/v258-simulator.json), [Konto](review/v258-account.json), [acht Ansichten](review/v258-simulator.webp) sowie [V252 und V258 im Vergleich](review/v258-upgrade.webp). Alle acht PNGs bei 1206 × 2622 px haben verschiedene und bestätigte SHA-256-Werte. Die größere Streckenskizze und die zusätzlichen Profiloptionen bis zur Abmeldung liegen oberhalb der Navigation. Der historische Lauf bleibt im Archiv, der Creator zeigt die gespeicherte Auswahl. Die Ranglistentexte im Simulator stammen noch aus V258. Kein signierter Build oder Upload.
+
+## Stabile Navigation ab V260
+
+Der Ladebildschirm und das fertige Sprintmenü hängen die Navigation nacheinander ein. Die frühere CSS-Regel startete bei jedem Einhängen eine Bewegung um 7 px und blendete den aktiven Link aus 42 % Deckkraft ein. V260 nimmt den Link aus dieser Regel und aus der Verkleinerung beim Drücken heraus. Das Symbol reagiert bei aktivierter Bewegung weiterhin.
+
+Der Vergleich des gebauten CSS mit PostCSS bestätigt die Entfernung beider Regeln am Link. Der neue Regressionstest schlägt mit den V259-Stilen erwartungsgemäß fehl. Beide neuen Tests bestehen mit V260. Regulärer Build, Webvorschau, Typprüfung, 2.146 lokale Tests in 370 Dateien, 46 iOS-Projektprüfungen und 10 paketierte API-Tests bestanden. Syntax und Upload-Pfad der Browserprüfung wurden separat kontrolliert.
+
+**Offene Sichtprüfung** — Chromium konnte in der eingeschränkten Umgebung nicht gestartet werden. Die erneute Ausführung endete mit einem Verbindungsabbruch. In `scripts/qa-account-street.mjs` den kalten Wechsel mit reduzierter Bewegung und bei regulärer Bewegung prüfen. Die zweite Passage verwendet 390 × 844 px mit 47 und 34 px sicheren Rändern. Bei beiden Porträts in `screens/menus/dock-loading.png` und `screens/menus/dock-ready.png` müssen Position, Größe und Erreichbarkeit beider Ränder von „Rennen“ gleich bleiben. Die Bildschirmaufnahmen und das Ereignisprotokoll im Workflow auswerten. Kein abgeschlossener Browser- oder Gerätenachweis für V260.
+
+## Auswahl ohne randomUUID ab V261
+
+Die direkte Auswahl aus Profil, Runner DNA und Rangliste übergab bisher nur mit `crypto.randomUUID` zuverlässig eine Referenz an die Zielseite. Eine WebView ohne diese Funktion konnte eine Ausnahme auslösen oder beim Vergleich den nächstliegenden Gegner anzeigen. Die Auswirkung wurde als Kompatibilitätsrisiko im Code identifiziert. Ein Ausfall auf einem konkreten iPhone ist nicht bestätigt.
+
+Die gemeinsame Navigation verwendet ersatzweise 16 sichere Zufallsbytes aus `crypto.getRandomValues`. Die tatsächlichen Personen und Läufe bleiben in der aktiven Sitzung. Fehlt die sichere Zufallsquelle oder schlägt der Zugriff fehl, verfällt die vorherige Auswahl. Der Verlauf zeigt seine Liste und einen Hinweis, die Rangliste meldet einen nicht verfügbaren Vergleich. Die Erzeugung von Schlüsseln für Rennen, Anmeldung und Schreibzugriffe bleibt unverändert.
+
+Geprüft wurden getrennte Sitzungen und Distanzen, ausbleibende und fehlschlagende Zufallsquellen, ein gesperrter Zugriff auf die Crypto-Eigenschaft und die gerenderte Ranglistenkomponente ohne Ersatzgegner. In der isolierten Kopie mit identischem Lockfile bestanden der reguläre und der Street-Build, die Typprüfung, 2.149 Tests in 371 Dateien, 46 iOS-Projektprüfungen und 10 paketierte API-Tests. Die neuen Browserfälle in `qa-account-history.mjs` und `qa-account-rankings.mjs` sind syntaktisch geprüft. Chromium, der echte iOS-WebView und GitHub-Checks für diesen Stand bleiben offen.
+
+## Kompatibilität im regulären Client ab V262
+
+Der ältere SDK-Test setzte das 60-m-Merkmal in seiner eigenen Clientkonfiguration. Der neue Test in `tests/iosSprintCapability.test.mjs` lädt den regulären Client mit den beiden synthetischen Vite-Werten. Er fängt die HTTP-Anfragen des installierten SDK im Prozess ab. Der nachgestellte native Schlüsselspeicher liefert eine bestehende Sitzung. Keine Live-Konten, Netzwerkanfragen, GPS-Messungen oder Datenbankänderungen.
+
+Geprüft sind die Wiederherstellung der Sitzung, die öffentliche 60-m-Liste, der eigene historische 75-m-Eintrag mit 12,34 s, die Abfrage aktiver Duelle sowie isolierte Aufrufe für Erstellung, Beitritt, Bereitschaft, Zielmeldung und Ergebnis. Ein neuer 75-m-Start endet vor dem Versand. Keine dieser Antworten belegt ein reales Rennen. In einer separaten Testkopie ließ das absichtlich geänderte Clientmerkmal die neue Prüfung wie erwartet scheitern.
+
+Für den Offline-Simulator kontrolliert nur der Kandidat auf Datenanfragen `X-Client-Info: runnit/sprint-60-v1`. Der Test behält einen Fehler auch dann, wenn das SDK ihn abfängt. Die Vorgängerversion und ihre per Hash geprüfte Testanbindung bleiben unverändert. Das Merkmal beschreibt die Clientfähigkeiten. Es verleiht keine Berechtigung. Das reguläre Paket muss den zusätzlichen Prüfcode ausschließen. Der Vergleich der beiden gebauten Pakete bestätigt die Trennung.
+
+Lokal bestanden 2.151 Tests in 372 Dateien, beide Webbuilds, die Typprüfungen einschließlich des Simulatorzusatzes, 46 iOS-Projektprüfungen und 10 paketierte API-Tests. Der neue Prüfweg im Apple-Simulator, Chromium, die echte Gateway-Weiterleitung, Datenbankrichtlinien und der Mischbetrieb mit und ohne Realtime stehen aus. Keine signierte Installation und kein Upload.
+
+## Übergang ins Sprintmenü ab V263
+
+Die [Browserprüfung von V262](https://github.com/Tokioace/Runnit/actions/runs/49496223801) und die fünf weiteren PR-Prüfungen sind grün. Lokal bestanden in Chromium die regulären Einstiege für Verlauf und Rangliste einschließlich der [Auswahl ohne randomUUID](review/v262-choices.webp), das Upgrade von Build 951 für 60 m in Solo und Ghost sowie der Wechsel von Home zu Rennen. Alle Konten sind synthetisch. Der [Vergleich V259 und V262](review/v262-dock.webp) zeigt je zweimal denselben Übergang bei 390 × 844 mit 47 und 34 px Sicherheitsabstand. V259 startete den Eintrittseffekt am aktiven Tab zweimal. V262 behielt in beiden Phasen dieselben Koordinaten und die Trefffläche von rund 63 × 53 CSS-Pixeln.
+
+Im [Vergleich V262 und V263](review/v263-loading.webp) stehen links die beiden frühen Aufnahmen mit Bewegung bei 390 × 844, rechts die beiden mit reduzierter Bewegung bei 320 × 568. Jeweils zuerst V262. Der Schriftzug verdeckte vorher den Fluchtpunkt und erschien zu Beginn fast unsichtbar. Jetzt liegen Logo und Ziel auf der abgedunkelten Laufbahn. Die Lichtspur läuft höchstens viermal und bleibt bei reduzierter Bewegung statisch. Nur bekannte Menüziele erhalten einen festen Text. Keine Kontonamen oder URL-Werte im Ladetext. Das Sprintmodul wurde in Chromium zurückgehalten. Dabei wurden Lesbarkeit, Animationen, Navigationswechsel und der verzögerte Coach geprüft. Regulärer und Street-Build, Typprüfung, 2.151 Tests in 372 Dateien, 46 iOS-Projektprüfungen und 10 paketierte API-Tests bestanden.
+
+Zusätzliche unabhängige Prüfung und Reproduktion in Chromium gegen V263 mit verzögertem Sprintmodul. Ohne Vorauswahl verlinkte die Karte anfangs auf 100 m, nach dem Laden auf 60 m. Ein weiterer Druck auf Rennen vor dem Laden verwarf die explizite Wahl Solo 50 m zugunsten eines gespeicherten Ghost 100 m. Der auf Profil gesetzte Tastaturfokus ging in beiden Fällen beim Modulwechsel verloren. Keine Rennen gestartet.
+
+## Distanz und Fokus ab V264
+
+Die Karte und das Sprintmenü lesen bei direktem Einstieg ohne Vorauswahl denselben Standard von 60 m. Solange das Modul lädt, löst ein zweiter normaler Druck auf den bereits geöffneten Menüpunkt keine neue Navigation aus. Unterseiten wie Street Routes behalten den Rückweg zum Sprintmenü. Bei gesetztem Fokus im Lade-Menü wird derselbe Link nach dem Austausch fokussiert, falls die Adresse gleich bleibt und kein anderes Element den Fokus erhalten hat. Die zweite unabhängige Prüfung führte zur Ausnahme für modifizierte Klicks und zur Gegenprobe mit der Eingabetaste beim Wechsel zu Home.
+
+In Chromium hielt `qa-account-street.mjs` den echten Sprintcode in zwei weiteren Tabs zurück. Ohne Vorauswahl blieb die Karte bei 60 m. Trotz gespeichertem Ghost über 100 m blieb die ausdrückliche Wahl Solo 50 m nach einem weiteren Druck erhalten. In beiden Fällen blieb Profil fokussiert. Beim vorzeitigen Wechsel zu Home griff die Navigation nicht in den Fokus des Tutorials ein. Der Test für beide Bewegungsmodi und die fünf Sicherheitsabstände in Solo, Ghost und 1v1 bestand. Beide Webbuilds, Typprüfung, 2.151 Tests in 372 Dateien, 46 iOS-Projektprüfungen und 10 paketierte API-Tests bestanden lokal. Die Prüfung im nativen WebView mit VoiceOver steht aus.
+
+## Rangliste und iOS-Nachweis ab V265
+
+[Vergleich der Rangliste](review/v265-rankings.webp). Oben jeweils V264 und V265 mit verzögerter Antwort über 50 m und ungültiger Antwort über 100 m bei 390 × 844. Unten die leere Rangliste über 60 m vor und nach der Änderung und beide Anforderungen auf V265 bei 320 × 568. Die Anfrage und der Fehler benutzen dieselbe Überschrift, Position und Stadionansicht. „Alle Zeiten“ ist ein Zeitraum. Auf kleinen Geräten dunkelt die Fläche hinter dem Text über dem Schuh ab. Eine unabhängige Sichtprüfung der zwölf Paare fand noch eine Zeile Höhenunterschied bei 320 px. Die schmale Karte reserviert jetzt beide Zeilen. Chromium vergleicht Breite, Höhe und Position der beiden Zustände exakt bei 320 × 568, 390 × 844, 440 × 956 und 844 × 390. „Erneut laden“ wurde per Eingabetaste betätigt. Der Fokus blieb im Ergebnisbereich. Weder alte Plätze noch eine erfundene leere Liste erschienen bei einem Fehler.
+
+V265 bestand lokal die regulären und isolierten Webbuilds, Typprüfung, 2.151 Tests in 372 Dateien, 46 iOS-Projektprüfungen, 10 paketierte API-Tests sowie Ranglisten- und Realtime-Szenarien in Chromium. Die getrennten Browser-Upgrades von Build 951 über 50 und 100 m auf V264 bestanden mit Neustart, Kontowechsel, Solo und Ghost. Der entsprechende 60-m-Lauf wurde gegen V262 ausgeführt. Alle sechs PR-Prüfungen für V264 sind grün.
+
+[iOS-Simulator V262](https://github.com/Tokioace/Runnit/actions/runs/49496975337) mit Kandidat `cf2717a2` und Vorgänger `42b5e79a`. [Startprotokoll](review/v262-simulator.json), [Kontoprotokoll](review/v262-account.json) und [acht Aufnahmen](review/v262-simulator.webp). Alle acht unterschiedlichen PNG-Dateien bei 1206 × 2622 anhand der SHA-256-Werte, Reihenfolge, Quellstände und Protokollfelder geprüft. Offline mit synthetischer 951-Sitzung, Archivzeit über 75 m, Wiederherstellung, Abmeldung, Sensorbrücke, nativem Sitzungsspeicher und verweigertem Standort. [V258 und V262](review/v262-upgrade.webp) zeigen dasselbe Konto mit 60 m auf Home und im Sprintmenü. Auf Home bezeichnet der neue Text präziser die fehlende öffentliche Zeit. Auf der Sprintaufnahme ist in V262 der GPS-Hinweis sichtbar, bei V258 das Logo. Die Hinweisphase unterscheidet sich, daher kein zeitgleicher Animationsvergleich. Die Aufnahmen belegen weder spätere Versionen noch eine echte GPS-Messung, eine signierte Installation oder Testerzugang.
+
+## Wiederaufnahme bei Listenfehlern ab V266
+
+[Vergleich V265 und V266](review/v266-recovery.webp) bei 390 × 844. Gleicher synthetischer 60-m-Zieleinlauf, derselbe aktive Account, keine weitere Realtime-Nachricht. Die Suche nach aktuellen Duellen liefert HTTP 503. Der Einzelstatus und beide Ergebniszeilen sind lesbar. V265 blieb nach „Zielzeit lokal · Prüfen“ auf der Karte. V266 prüft das konkrete Duell, bestätigt die Paarung und zeigt den Zeitvergleich. In V266 wurde zuvor auch der Ausfall beider Lesewege geprüft. Die lokale Zielmeldung und ein anderer gespeicherter Ergebnishinweis blieben erhalten. Keine erneute Übertragung der Zeit. Die Ergebnisanzeige nutzt ausschließlich die synthetischen Serverzeiten.
+
+Bei fehlender Duell-ID darf eine nicht verfügbare Liste weder die Lobby leeren noch eine Vorschau freigeben. Bei Zeitablauf der Liste folgt für ein bekanntes Rennen die Einzelabfrage mit eigenem Zeitlimit. Ein abgebrochenes Konto und ein neuerer Zustand beenden die alte Abfrage. Die unabhängige Prüfung hat die Sperren geprüft und ein ausdrückliches Warten auf die wieder aktive Schaltfläche empfohlen. Der aktualisierte Chromium-Test bestand erneut. Er ist jetzt Teil des Browser-Workflows. Zusätzlich verlief der Upgrade-Test mit einer offenen Zielmeldung aus 951 erfolgreich, einschließlich Schutz vor konkurrierendem Solo-Start, Kontowechsel und Neustart. Nur die Vorgängerversion begann diesen historischen Lauf.
+
+Beide Webbuilds, Typprüfung, 2.151 lokale Tests in 372 Dateien, 46 iOS-Projektprüfungen und 10 paketierte API-Tests bestanden. Der Browser verwendet den regulären Client mit abgefangenen HTTP- und WebSocket-Aufrufen. Echte Realtime-Zustellung, RLS und physische Geräte bleiben offen.
+
+## 1v1-Ergebnis ohne Replay ab V267
+
+[Hochformat](review/v267-results.webp) mit identischem synthetischem Ergebnis über 60 m bei 390 × 844 und 320 × 568, jeweils V266 und V267. [Querformat](review/v267-wide.webp) bei 844 × 390 oben V266, unten V267. Unter dem Ergebnis blieben bei 320, 390 und 440 px Breite bisher 141, 324 und 391 CSS-Pixel frei. Nach dem Umbau sind es jeweils 12 px. Bei 393 × 852 mit 59 px oben und 34 px unten wurden aus 270 px noch 46 px einschließlich Sicherheitsabstand. Alle vier geprüften Bedienelemente trafen an beiden Rändern und waren mindestens 44 × 44 px groß. Keine horizontale Verschiebung. Keine künstlich ergänzten Messdaten.
+
+[Weitere Zustände](review/v267-states.webp) mit langem Namen bei Gleichstand, unterbrochener Gegenspur aus Sicht des betroffenen Kontos, vollständigem eigenen Replay und wiederhergestelltem Archiv. Beim ersten Entwurf verdeckte der untere Rand im Querformat einen Teil der Revanche. Der Zeitvergleich und die Aktionen teilen sich jetzt die rechte Spalte, die Fotofläche nutzt links die verfügbare Höhe. Eine unabhängige Sichtprüfung fand außerdem den angeschnittenen hinteren Läufer bei Gleichstand auf dem größten Gerät. Der korrigierte Bildausschnitt zeigt beide Gesichter.
+
+Chromium am regulären Einstieg mit synthetischen Antworten. Der Standardlauf und `STREET_QA_DUEL_TIE=1` für `qa-account-realtime.mjs` prüfen das bestätigte Ergebnis ohne Replay. Die Zwei-Konten-Probe mit `STREET_QA_DUEL_60=1 STREET_QA_REPLAY_GAP=1` für `qa-account-duel.mjs` bestand mit Replay, Unterbrechung, Revanche und Rangliste. Der Archivvergleich stammt aus der zweiten Layoutprobe vor der abschließenden Anpassung des Bildausschnitts für Niederlage und Gleichstand sowie der Querformatabstände. Diese Änderungen betreffen das abgebildete Archiv im Hochformat mit Sieg nicht. Der Upgrade-Test mit offener 951-Zeit bestand. Lokal beide Builds und Typprüfung erfolgreich, 2.151 Tests in 372 Dateien, 46 iOS-Projektprüfungen, 10 paketierte API-Tests. Native und reale Geräteabnahme dieses Ergebnisbilds offen.
+
+## Rangliste in der iOS-Probe ab V268
+
+[Upgrade-Probe in Chromium](review/v268-account-browser.webp) mit den beiden isolierten Webpaketen und der nachgebildeten nativen Brücke bei 402 × 874. Das Konto aus 951 öffnet Home, Sprint, Street Routes, Rangliste, Profil und den Creator, bestätigt den gespeicherten Look und meldet sich ab. Die Rangliste zeigt bei 60 m genau die synthetische öffentliche Zeit von NeonRush. AeroPilot erhält keinen künstlichen Rang. Der Test prüft beide Rückwege zu den eigenen Freigaben, ohne deren Zustand aus der Platzierung abzuleiten oder zu ändern.
+
+Nur die temporäre Kandidatenkopie liefert den zusätzlichen Testdatensatz aus. Die Anbindung aus 951 wird vor der Anpassung gegen SHA-256 geprüft und nach dem Build wiederhergestellt. Die regulären Assets enthalten weder die beiden synthetischen Konto-IDs noch den Transportmarker. Bei der unabhängigen Prüfung waren eine falsche Abfragegrenze und eine verdeckte Ergebniszeile als mögliche Fehlbestätigungen aufgefallen. Die Probe erfordert deshalb eine erfolgreiche Top-100-Abfrage über 60 m. Ein Abruf von drei Zeilen auf Home reicht nicht. Die Ergebniszeile muss sichtbar, in der Mitte erreichbar und oberhalb des Docks sein. Negative Tests umfassen Gastzugriff, falsche Distanz oder Größe, veränderte Testanbindung und ausgelassene Ranglistenaufnahme.
+
+Nur die Debug-Simulatorbrücke akzeptiert den zusätzlichen Schritt auf dem exakten lokalen Pfad `/leaderboard` ohne Query oder Fragment. Sie bestätigt weiterhin streng nacheinander. Das Kontoprotokoll `runnit-ios-account-v5` verlangt sechs Kontoaufnahmen. Zusammen mit dem unveränderten Startprotokoll sind neun verschiedene Aufnahmen erforderlich. Der Browsertest ersetzt weder WebKit noch die echte Keychain. Beide Webbuilds, Typprüfungen einschließlich Simulator, 2.152 Tests in 372 Dateien, 46 iOS-Projektprüfungen und 10 paketierte API-Tests bestanden lokal. Die Ausführung auf dem Apple-Runner steht noch aus.
+
+## Zielzeiten im 1v1 ab V269
+
+[Vergleich bei 390 × 844](review/v269-waiting.webp). Links der bisherige Stand mit einer und zwei Zeiten, rechts die beiden korrigierten Zustände. Bei zwei bestätigten Zeiten und noch offenem Rennstatus wechselt der Hinweis zur ausstehenden Entscheidung. Die Abbruchbestätigung schließt. Das Podium wartet weiter auf den bestätigten Abschluss. „Status prüfen“ nutzt die serialisierte Leseabfrage. Ein zweiter Speicherversuch wird nicht ausgelöst.
+
+Chromium mit simulierten Antworten im regulären Einstieg. `qa-account-realtime.mjs` hält die Kartensuche an, erzwingt nach der ersten Zeit einen weiteren HTTP 503 beim Abruf der Ergebnisse und prüft die Rückkehr über „Status prüfen“. Die lokale Zeit und ein separates ungelesenes Duell bleiben erhalten. Eintreffende zweite Zeit bei offenem Abbruchdialog, Fokus, keine vorschnelle Wertung, Sieg und Gleichstand mit langem Namen bei 320, 390, 393 mit sicheren Rändern, 440 und 844 Pixeln Breite geprüft. Eine zusätzliche Zwei-Konten-Probe mit verborgenem Rennstatus und GPS-Lücke lief beim ersten Entwurf. Echte Funkabbrüche und zwei iPhones bleiben offen.
+
+## Rekorde und Woche ab V270
+
+[Ansichten 067 und 111 vor und nach der Umstellung](review/v270-records-week.webp), jeweils mit Testdaten. [Archiv, Wertung, Rivalen und Wochenziel](review/v270-states.webp). Die frühere Oberfläche „Legends“ und die violette Statistik entfallen im regulären Einstieg. Auch die bisherigen Direktlinks `/leaderboard?classic=1` und `/stats?classic=1` laden Street Rivals. Die neuen Einstiege heißen „Rekorde“ und „Statistik und Wochenziel“. Nur ein gemeinsames Navigationsmenü je Ansicht. Historische 75 m bleiben Archiv, ohne Startaktion.
+
+`qa-account-rankings.mjs` prüft Rekorde und Archiv mit der echten React-Navigation und simulierten Serverantworten. Den Umbruch der Kategoriebezeichnung korrigiert und die Trefferflächen bei 320, 390, 440 und 844 Pixeln Breite kontrolliert. `qa-account-history.mjs` prüft diese Formate für die Woche, die Vorauswahl eines belegten Ghost-Tabs, die Bestzeiten beider Modi, den Leistungsverlauf und die Rückkehr ins Laufbuch. Die Änderung von drei auf fünf Kilometer im simulierten Konto bleibt beim erneuten Öffnen über den alten Link erhalten. Eine erste Fassung zeigte beim Zurückgehen einen Anzeigefehler. Nach Entfernen des doppelten Scroll-Aufrufs erfolgreich wiederholt.
+
+Reguläres Offline-Webpaket, TypeScript, Street-Build, 46 iOS-Projektprüfungen, zehn API-Tests im Prozess und 2.152 lokale Tests in 372 Dateien erfolgreich. Kein Zugriff auf produktive Konten und keine Aussage zur Geräteabnahme.
+
+## Sensoransicht ab V271
+
+[Frame 003 vor und nach der Umstellung](review/v271-sensors.webp). Die Ansicht gehört zum GPS-Feldtest unter `/native-sensors` und ist ausschließlich in der nativen Laufzeit registriert. Beim simulierten Upgrade wird sie gezielt geöffnet, um einen verweigerten Standortzugriff nachzuweisen. Die reale App startet den Test erst durch Tippen. Die lokale Probe, Start- und Stoppsperren, erlaubten Distanzen und die Verarbeitung bei Wechsel in den Hintergrund bleiben unverändert.
+
+`qa-ios-session-upgrade.mjs` mit zwei temporären Offline-Paketen in Chromium und nachgebildeter iOS-Brücke. Der komplette Weg von 951 über Intro, Home und abgelehnten Standortzugriff bis zur wiederhergestellten Sitzung und Abmeldung lief durch. Status und Bedienflächen bei 320, 390, 402 mit sicheren Rändern, 440 und 844 Pixeln Breite im sichtbaren Bereich. Die aktiven Ziele wurden im Browser per Treffertest geprüft. Die früheren iOS-Aufnahmen belegen diese Gestaltung noch nicht.
+
+[Unsignierte Probe V268](https://github.com/Tokioace/Runnit/actions/runs/49505929613) bei `50d71453` erfolgreich. Das Protokoll bestätigt die Übernahme der synthetischen Sitzung aus 951, das Archiv und die Abmeldung. Die Originaldatei mit 34.376.578 Byte überschreitet das Übertragungslimit von 32 MiB. Der direkte Abruf über die GitHub-CLI wurde mit HTTP 403 abgewiesen. Für diesen Lauf fehlen deshalb der unabhängige lokale Bild- und Hashabgleich. Beim nächsten Offline-Lauf beide Artefakte in dasselbe temporäre Verzeichnis entpacken. `runnit-ios-smoke-diagnostics` enthält die Protokolle und die drei Startaufnahmen. `runnit-ios-account-screens` enthält sechs unveränderte PNGs des Kontos. SHA-256, Abmessungen, neun verschiedene Aufnahmen, Commit, Quelle und Reihenfolge vor der Sichtprüfung abgleichen. Keine Änderung am signierten Workflow.
+
+## Knappe Zeiten ab V272
+
+[Rekorde und Bilanz](review/v272-records.webp). Die Reihung richtet sich nach der validierten Platzierung. Bei kleinen Abständen nutzt die Anzeige dieselben Dezimalstellen wie der direkte Vergleich. 8,100 s und 8,104 s bleiben unterscheidbar. Das beschreibt die gespeicherten Werte, ohne eine Messgenauigkeit zu behaupten. Die persönliche Bilanz benennt die Grenze von 150 geladenen Einträgen. Die Wochenansicht nennt bei den Bestzeiten den längeren Bezugszeitraum.
+
+`qa-account-rankings.mjs` prüft eine umgekehrt gelieferte 60-m-Liste und den anschließenden Kategoriewechsel. Die fünf distanzübergreifenden Kategorien nutzen den bestehenden SQL-Standardparameter 50, da auch dort das Argument validiert wird. Bestzeiten verwenden unverändert die ausgewählte Distanz. Keine Datenbankänderung.
+
+Beide Web-Builds, TypeScript, 2.153 lokale Tests in 372 Dateien, 46 iOS-Projektprüfungen und zehn API-Tests im Prozess erfolgreich. Die Aufteilung der Diagnoseartefakte muss im nächsten Simulatorlauf bestätigt werden.
+
+## GPS-Feldtest ab V273
+
+[Vorher und nachher](review/v273-gps.webp) beim Rückweg von 003. Je zwei Aufnahmen mit 60 m, zuerst beim Öffnen mit 402 × 874 und sicheren Rändern, dann bei verweigertem Zugriff mit 320 × 568. Der Feldtest fordert GPS erst nach dem Tippen an. Ein Messblock erscheint erst mit Testbeginn. Bei veraltetem Startpunkt verschwindet auch die Genauigkeit. Nach dem Ende oder einem Abbruch führt der Weg zur nativen Diagnose am freiwilligen Export und dem Hinweis auf lokale Daten vorbei.
+
+Die Browserprobe mit nachgebildeter iOS-Brücke prüfte 320, 390, 402, 440 und 844 Pixel Breite, verweigerten Zugriff, erneutes Vorbereiten, verspätete Rückrufe, Ablauf der Startposition, manuellen Abbruch, Export ohne Koordinaten und Freigabe der Ortung beim Wechsel. Bei 125 % Schrift war „60 Meter“ angeschnitten. Die Aufnahmen zeigen den Stand vor der Kürzung auf „60 m“. Der ergänzte Durchlauf verwendet „100 m“ bei 125 % und reduzierter Bewegung.
+
+## Rückweg und Fokus ab V274
+
+Die Zurück-Aktion einer laufenden Diagnose wartet auf eine gültige Stoppantwort mit derselben Mess-ID. Bleibt die Bestätigung aus, verschwindet der alte Messbericht. Ein erneuter Versuch verwendet dieselbe ID. Nach 30 Sekunden ohne Klärung bietet die Ansicht einen gesonderten Ausgang ohne Bestätigung. Das ist kein Nachweis eines Stopps. Der native Zeitbegrenzer und die Aufräumlogik bei erzwungenem Verlassen bleiben erhalten.
+
+Die nachgebildete Brücke hat eine verspätete und anschließend ungültige Stoppantwort, die Wiederholung per Schaltfläche, die Rückkehr nach bestätigtem Stopp und die Anmeldung aus 951 bis zur Abmeldung durchlaufen. Zwei ergänzte Fälle betreffen den erneuten Zurück-Tipp nach fehlerhaftem Stopp und Zurück während des Starts. Der letzte lokale Browserstart wurde unterbrochen. Diese Fälle und die gekürzte Streckenanzeige in der PR-Prüfung nachweisen. Reale Geräte und App Store Connect separat prüfen.
+
+Im regulären 1v1-Browserlauf mit synthetischen Antworten wurde der Fokus beim Eintreffen der zweiten Zeit mit offenem und geschlossenem Dialog geprüft. Nur bei Fokus in der verschwindenden Aktion übernimmt „Status prüfen“. Die gespeicherte Zeit bleibt erhalten. Beide Web-Builds, TypeScript, 2.155 Tests in 373 Dateien, 46 iOS-Projektprüfungen und zehn API-Tests im Prozess erfolgreich.
+
+## Home, Creator und Sensorwechsel ab V275
+
+[Direktvergleich](review/v275-home-creator.webp). Jeweils vorher und nachher im regulären Browser-Einstieg. Home mit einem Rang bei 60 m und 402 × 874 inklusive sicherer Ränder. Creator mit bestätigter privater Sicherung bei 390 × 844. Die Einzelplatzierung nutzt den Raum für Rang und Zeit. Im Creator bleibt beim Warten der Fokus erhalten, die Sicherung ist optisch hervorgehoben. Die Browserprobe prüfte verzögerte Antwort, Doppeltastendruck, Nachlesen nach HTTP 502, Modellwechsel und Kontotrennung. Die unabhängige Sichtprüfung fand auch bei 320 Pixeln keinen abgeschnittenen Text.
+
+Der alte statische Import des Höhenprofils holte das Kartenmodul bereits für die Listen. Im Build vor der Trennung hatte dieses Skript 1.080.739 unkomprimierte Bytes. Die Browserprobe `qa-account-routes.mjs` prüft den tatsächlichen Abruf anhand des gebauten MapLibre-Codes. Kein Abruf für die private oder öffentliche Liste, Abruf im Editor und in der Detailansicht, Höhenkacheln nur auf Anforderung. Kein Geschwindigkeitsversprechen für ein iPhone.
+
+`qa-ios-session-upgrade.mjs` erprobt verweigerten Standortzugriff, Startantwort nach Seitenwechsel, ungültige und ausbleibende Stoppbestätigung, explizite Wiederholung und den nächsten Test trotz blockierter alter Lese- und Startantworten. Die Probe auf V276 bestand auch mit dem echten 15-Sekunden-Zeitlimit der simulierten Brücke und nachweislich eingetroffenen alten Antworten. Der erneute Abgleich prüft die gespeicherte offene Zielmeldung aus 951 einschließlich 75 m, Lauf-ID, 12,9 Sekunden, Lautstärke und Kontotrennung bei Neustart und Abmeldung. 100 m sind bei 320 Pixeln Breite und 125 % Schrift im Auswahlfeld vollständig sichtbar. Keine physische Sensormessung.
+
+## Wochenwerte und Coach ab V276
+
+Die 60-m-Browserprobe `qa-account-upgrade.mjs` mit synthetischen Bewegungslücken bestand auf V275 für Solo und Ghost einschließlich Kontowechsel, Zeitkarte und Replay. Ein erster Durchlauf überschritt das Zeitlimit bei einer Bildschirmaufnahme. Nur für die Aufnahme wurde das Zeitlimit erhöht. Unvollständige Schrittzahlen bleiben im Detail als erfasste Teilwerte sichtbar. Verlauf und Woche berücksichtigen bekannte Lücken und Unterbrechungen. Der Wochenwert zeigt bei teilweiser Abdeckung den Umfang. Zeiten und Laufanzahl bleiben erhalten. Der Kandidat liest die vorhandenen Felder auch bei fehlender optionaler Beschleunigung. Die historische 951-Projektion ist unverändert.
+
+Der Coach wartet bei Seitenkapiteln auf den geladenen Zielbildschirm. Die lokale Wahl bleibt bei einem Schreibfehler im jeweiligen Kontext nutzbar und wird als ungespeichert gekennzeichnet. Die Sitzungskennung trennt auch zwei Anmeldungen derselben Person. Die Tests für den verzögerten Ghost-Einstieg, die temporäre Coachwahl und eine Woche mit gemischter Datenqualität sind im PR-Browserlauf nachzuweisen.
+
+Beide Web-Builds, TypeScript, 2.158 lokale Tests in 373 Dateien, 46 iOS-Projektprüfungen und zehn API-Tests im Prozess auf V276 bestanden. Die Abnahme von Audio, VoiceOver und Sensoren auf realen Geräten sowie TestFlight bleiben separat.
+
+## Konto und Zielvergleich ab V277
+
+[Browservergleich](review/v277-account.webp) aus der regulären App, oben Stand V275 und V277 bei 390 × 844, unten V277 bei 844 × 390. `qa-account-upgrade.mjs` startet auf der synthetischen 951-Sitzung, prüft das historische 75-m-Ergebnis im Profil und nach der Rückkehr aus dem Konto. Bei 320, 390, 440 und 844 Pixeln prüft es Bedienelemente und simulierte sichere Ränder. Hinzu kommen beide Passwortaktionen bei 320, die fünf Tabs und der native HTML-Dialog mit Wechsel in die Privatsphäre, Escape und Fokus-Rückgabe. Nach dem ersten Fehlschlag bei Umschalt+Tab begrenzt der Dialog die Tabfolge an den Rändern. Beim ersten Querformat überdeckte das Dock im Startausschnitt die unteren Laufwerte. Im erneuten Durchlauf waren alle sechs Werte sichtbar. Konto-, Neustart-, Wechsel-, Solo- und Ghost-Probe bestanden.
+
+`qa-account-street.mjs` prüft den Kaltstart bis Home mit aktivierter Bewegung einschließlich Abrufen und Wiedergabeversuchen der Menümusik. `qa-account-realtime.mjs` bestand mit und ohne `STREET_QA_DUEL_TIE=1`. Geprüft sind eine ausstehende Zeit, ein Abstand von 1 ms ohne Platzierung im Wartezustand sowie ein bestätigter Abstand von 206 ms und Gleichstand. Die Nachkommastellen beschreiben gespeicherte Werte. Sie belegen keine Messgenauigkeit auf der Straße.
+
+Ungeprüfte Optionen für die gepaarte Historie und vollständige Statistik bleiben auch bei abweichenden Umgebungswerten im nativen Build deaktiviert. Lokale Prüfung mit beiden Web-Builds, TypeScript, 2.160 Tests in 373 Dateien, 46 iOS-Projektprüfungen und zehn API-Tests im Prozess bestanden. [PR-Browserlauf V276](https://github.com/Tokioace/Runnit/actions/runs/49852603154) einschließlich Wochenansicht, Coach, Creator und Sitzung bestanden. Beim separaten unsignierten Simulatorlauf V276 erhielt der erste Versuch keinen macOS-Runner. Nur der Simulatorjob wurde erneut gestartet.
+
+## Karte und Duellsuche ab V278
+
+[Regulärer Browser mit simuliertem GPS](review/v278-map.webp) links oben vor der Änderung der leeren Liste, rechts oben danach, unten Querformat. `qa-account-map.mjs` prüft alte Direktlinks mit dem bestehenden Standard von 50 m und expliziten 60 m. Beim erneuten Antippen der Karte gilt die angezeigte Distanz. Ohne Standort bleibt die Vorschau ohne GPS getrennt. Bei verweigertem, ungenauem, veraltetem und wieder freigegebenem GPS wurden keine IP-Ortung, Rückwärtssuche oder Anfragen zur Stadtrangliste registriert. Die Karte behält die normale standortbezogene Suche nach Duellen mit dem angemeldeten Konto. Keine Speicherung eines Duells im Test.
+
+Bei HTTP 503 für eigene und nahe Rennen zeigt bereits der Kartenumschalter eine Warnung. Auf der Liste teilen sich beide Fehler einen Hinweis mit Wiederholungsaktion. Der Test lässt zuerst nur die eigenen Rennen wieder laden, dann die Suche im Umkreis. Erst nach erfolgreicher Wiederholung mit einer leeren Liste erscheint die Meldung zu fehlenden Rennen. Die Aktion war bei 320 × 568, 390 × 844 und 844 × 390 erreichbar. Der separate Komponententest deckt Transportabbruch, vorherige Angebote und eine fehlgeschlagene Namensabfrage ab. Der PR-Browserlauf enthält ab hier die Kartenprobe und ein kompaktes Bild der vier Zustände.
+
+V277 mit sechs grünen PR-Prüfungen einschließlich [Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/49867237773). Lokal für V278 beide Web-Builds, TypeScript, 2.161 Tests in 373 Dateien, 46 iOS-Projektprüfungen und zehn API-Tests im Prozess bestanden. Die Ortungswerte stammen aus der Simulation. Der reale Geräte- und Gateway-Nachweis steht aus.
+
+## Profil und Diagnoseexport ab V279
+
+[Unsignierter Simulatorlauf V276](https://github.com/Tokioace/Runnit/actions/runs/49858240300) im zweiten Versuch erfolgreich. Die Aufnahmen aus `runnit-ios-smoke-diagnostics` und `runnit-ios-account-screens` wurden mit den SHA-256-Angaben in `result.json` und `account.json` verglichen. Alle neun Dateien sind verschieden und messen 1206 × 2622 Pixel. [Sichtprüfung](review/v276-simulator.webp) von Intro, Home, verweigertem Standort sowie Konto mit Home, Sprint, Routes, Rangliste, Profil und Creator. Sensorbrücke, synthetische Keychain, Wiederherstellung aus dem instrumentierten 951-Vorgänger, archivierter Wert und lokale Abmeldung bestätigt. Keine signierte Installation und keine Kommunikation mit dem echten Kontosystem.
+
+Im V276-Profil war trotz der 60-m-Auswahl auf Home die leere 100-m-Karte sichtbar. V279 übernimmt für die erste Zeit die Wahl im Tab. Nach dem ersten aktuellen Lauf gilt weiter die zuletzt gelaufene aktive Distanz. `qa-account-upgrade.mjs` enthält einen historischen Sieg und einen Trainingslauf über 75 m. Nach Wahl von 60 m führt der Profil-Link zum passenden Solo-Start. Die archivierten Werte bleiben sichtbar. Die Profilbilanz bleibt nach einem 60-m-Training ohne 60-m-Duell offen, während die Runner DNA den früheren Sieg enthält. Upgrade, Neustart, Wechsel, Rückkehr, Solo und Ghost im regulären Offline-Browser bestanden. Die neue iOS-Prüfung verlangt ebenfalls den sichtbaren 60-m-Link.
+
+Beim Teilen der Diagnose prüft die native Brücke das aktive Fenster, die tatsächliche Präsentation und den Eigentümer des laufenden Aufrufs. Eine abgewiesene Präsentation löst die Bereinigung des temporären Exports aus und meldet den Fehler zurück. Lässt sich die Datei nicht entfernen, gibt die App einen eigenen Hinweis ohne Dateipfad. Vor der nächsten Freigabe muss das Entfernen gelingen. Der JavaScript-Test mit nachgebildeter Brücke erlaubt danach einen erneuten Versuch desselben Laufs. Auf echten Geräten bleiben Abbruch, lange offene Freigabe und später Callback zu prüfen. Keine Änderung der Messung.
+
+Beide Web-Builds, TypeScript, 2.167 Tests in 373 Dateien, 46 iOS-Projektprüfungen und zehn API-Tests im Prozess auf V279 bestanden. [PR-Browserlauf V278](https://github.com/Tokioace/Runnit/actions/runs/49869078945) einschließlich Kartenfehler und Wiederholung bestätigt.
+
+## Creator und Modellwechsel ab V280
+
+[Vergleich vom regulären Einstieg](review/v280-creator.webp), je Modell zuerst V279, dann V280, jeweils 390 × 844. Vorher gemessene Trefferhöhe der Modellwahl im Hochformat 36 Pixel. Mit `STREET_QA_STUDIO_TURN=1` prüft `qa-account-studio.mjs` beide Silhouetten bei 390 × 844, 320 × 568, 320 × 504 und 568 × 320 mit wenigstens 44 × 44 CSS-Pixeln, getrennten Flächen und drei Treffpunkten je Modellschalter. Die erweiterte Prüfung dreht die Figuren bei aktivierter Ruhebewegung und nimmt je vier Ansichten auf. Hände, Handschuh und Oberschenkel auch bei der schmalen Statur mit Race Split geprüft. Der Test für lokale Speicherung, freiwillige Sicherung und Trennung der Konten bestand im Anschluss. Keine echte Kontosicherung ausgelöst.
+
+Die CPU-Stichprobe ist in [Street Studio](street-studio.md#v280--hände-und-outfitvergleich) beschrieben. Beim normalen Test werden Modellbytes, aktualisierte Stoffe, Farbwechsel, Verdrängung eines älteren Schnitts und Zahl der WebGL-Puffer geprüft. V280 lokal mit beiden Web-Builds, TypeScript, 2.168 Tests in 374 Dateien, 46 iOS-Projektprüfungen und zehn API-Tests im Prozess bestanden. V279 mit allen sechs PR-Prüfungen einschließlich [Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/49871648955).
+
+## Freigabe beim Seitenwechsel ab V281
+
+`qa-account-rankings.mjs` hält im regulären Offline-Build die Antwort auf das Ausschalten der Veröffentlichung zurück. Vor V281 startete beim Wiederöffnen eine dritte Abfrage der Freigabe, obwohl erst zwei abgeschlossen sein durften. V281 wartet auch mit dem Abruf der 60-m-Liste. Die Navigation bleibt nutzbar. Zurück unter Freigaben ist die Checkbox gesperrt. Nach Ende des Schreibversuchs bestätigt eine neue kontogebundene Abfrage „Privat“. Eine Antwort für eine fremde ID bleibt unbestätigt.
+
+Nur das Ende des auf 15 Sekunden begrenzten Schreibversuchs wird an das lokale Sitzungssignal gebunden. Die Sperre speichert weder Benutzerkennung noch Einstellung. Ein Timeout beweist keinen Rollback auf dem Server. Kein Schutz über Prozessneustarts oder andere Geräte hinweg. Lokale Prüfung mit beiden Builds, TypeScript, 2.170 Tests in 374 Dateien, 46 iOS-Projektprüfungen, 10 paketierten API-Tests und dem Chromium-Ablauf mit synthetischer Sitzung. Nach unabhängiger Prüfung den Gastabruf bei gerade beendeter Sitzung zusätzlich vom Warten ausgenommen und im Effekt-Test geprüft.
+
+## Wochenziel und Rangliste ab V282
+
+[Bildvergleich](review/v282-compact.webp) mit synthetischen Konten, links V281 und rechts V282. In `qa-account-history.mjs` ergeben neun gemessene 100-m-Strecken und eine Messung von 96 m zuerst 996 m. Das alte Instrument zeigte 100 % und zweimal 1,00 km. Jetzt 99 %, 996 m und „Noch 4 m“. Erst mit dem vollständigen zehnten Lauf zeigen beide zugänglichen Texte 100 Prozent. Die Wochensumme gleicht Additionsfehler aus, ohne Streckenwerte zu runden. Grenztest mit zehnmal 95,3 m plus 47 m und knapp darunter. Bei 320 × 568 und 390 × 844 wird die Unterkante der mindestens 44 Pixel hohen Zielanpassung gegen die Navigation geprüft.
+
+`qa-account-rankings.mjs` prüft die Unterkante des Hinweises bei drei Einträgen und das Touchziel „Routen“. Die verkürzte Kopfzeile betrifft nur kurze Hochformate ohne aktiven Coach-Hinweis. `qa-ios-session-upgrade.mjs` hat mit emulierter Brücke den Pfad Rangliste → Freigaben → Privat → Rangliste mit 60 m → Profil → Creator → Abmeldung bestanden. Nur ein neuer erfolgreicher Lesezugriff für das wiederhergestellte synthetische Konto zählt. Kein Schreiben und keine zusätzlichen Bildmarker. Lokal beide Builds, TypeScript, 2.173 Tests in 374 Dateien, 46 iOS-Projektprüfungen und 10 paketierte API-Tests bestanden. Der lokale Browserlauf ist kein WKWebView-Nachweis.
+
+## Outfits im Replay ab V283
+
+[Vergrößerte 60-m-Wiedergabe aus zwei Testkonten](review/v283-replay.webp), je Zeile links V282 und rechts V283, bei 30 m in 390 × 844. Im regulären Offline-Build mit Chromium, SwiftShader, `STREET_QA_DUEL_60=1 STREET_QA_ACCOUNT_REPLAY_KIT=1` und `scripts/qa-account-duel.mjs` sind beim ersten Konto die freie Schulter und der Aufdruck des Court Jersey sichtbar, beim zweiten die langen Ärmel und der dunkle Einsatz des Speed Suit. Die Probe prüft pro Konto eine einmalige Texturübergabe und ausgewählte Farben der 2D-Vorlage. Beide Durchläufe samt Ergebnis, Replay, Revanche und Rangliste mit lokaler Antwortsimulation bestanden. Kein Abruf echter Outfits oder GPS-Messungen.
+
+Bei 128 × 128 RGBA und sechs Mipmap-Stufen ergeben sich rechnerisch 87.360 Byte pro Druck ohne Treiberaufwand. Die Vorbereitung prüft einmalig den WebGL-Fehlerstatus. Bei fehlgeschlagenem Upload bleiben die Schnitte ohne Druck erhalten. Die reduzierte Bewegung und das kleine Replay verwenden weiter die Vektorfigur. Vor der abschließenden Fehlerstatusprüfung lokal 2.175 Tests in 374 Dateien, TypeScript, beide Builds, 46 iOS-Projektprüfungen und 10 paketierte API-Tests bestanden. Danach TypeScript, regulären Build, die 14 Kit-Tests inklusive simulierter Speicherknappheit und den WebGL-Duellablauf erneut geprüft.
+
+## Archiv und Referenzmessungen ab V284
+
+[Form nach Aufruf aus dem Archiv](review/v284-archive.webp). V283 links sprang auf 100 m. V284 rechts behält die in diesem Tab gewählten 60 m. Der reguläre Browsertest öffnet das historische 75-m-Ergebnis über das synthetische Konto. Nach dem Wechsel in Runner DNA zu 50 m zeigen Karte und Solo-Einstieg auf 50 m. Die zuvor auf Home getroffene Auswahl bleibt erhalten.
+
+`summarize-gps-field-trials.mjs --ghost` lehnt über verschiedene Plätze erneut eingereichte Aufnahmen mit identischem ISO-Abschlusszeitpunkt und denselben Webdaten ab. Eine spätere native Antwort oder andere JSON-Schlüsselreihenfolge zählt nicht als neuer Versuch. Tests verwenden auch beide Projektionen des tatsächlichen Exportcodes. Unterschiedliche Spuren und ältere Dateien ohne exakten Zeitstempel bleiben lesbar. Für Letztere fehlt ein verlässlicher Dublettenabgleich. Ein bestandener Bericht belegt weder unabhängige Messungen noch Genauigkeit. Lokal beide Builds, TypeScript, 2.179 Tests in 374 Dateien, 46 iOS-Projektprüfungen, 10 paketierte API-Tests und der Browserlauf für den Verlauf bestanden. V282 wurde im GitHub-Browserlauf abgelöst, der Folgecommit V283 bestand alle sechs Prüfungen.
+
+## 3D-Export und Browserprüfung ab V285
+
+Die [Anleitung zur Modellübertragung](runner-3d.md) benennt Größen, Materialzuordnung und offene Prüfungen. Die Tests vergleichen Geometrie, Farben, Positionen, UV-Koordinaten und Binärstruktur mit dem echten Creator. Die beiden GLB-Ausgaben sind ausschließlich für die Grafikprüfung und werden nicht mit der App ausgeliefert.
+
+Im [GitHub-Browserlauf V284](https://github.com/Tokioace/Runnit/actions/runs/49877802249) war unmittelbar nach dem Tippen auf 50 m noch der vorherige 60-m-Knopf ausgewählt. Jetzt wartet der Test auf die aktive Auswahl über den konkreten Knopfnamen und `aria-pressed`. Anschließend prüft er weiter die eindeutige Auswahl sowie Kartenlink, Sprintlink und unveränderte Home-Präferenz. Der erneute lokale Ablauf mit `qa-account-history.mjs` bestand.
+
+V285 lokal mit 2.184 Tests in 376 Dateien, beiden Builds, TypeScript, 46 iOS-Projektprüfungen und 10 paketierten API-Tests geprüft. Nach dem ersten Import wurde der Spiegel des Visiers angepasst. Die Akzentfarbe des Trikots ist im Shader nur ein Wahlschalter. Der GLB-Export bildet den blauen beziehungsweise pinken Himmel jetzt als statischen Verlauf ab. Die fünf Exporttests und beide Blender-Importe danach erneut ausgeführt.
+
+## Gesichter und Bodenkontakt ab V286
+
+[Studio](review/v286-faces.webp) je Modell links V284 und rechts V286. `STREET_QA_STUDIO_FACE=1 STREET_QA_STUDIO_TURN=1` prüft im regulären Browserablauf mit `qa-account-studio.mjs` beide Gesichtsansichten mit und ohne Visier, sehr dunkle Haut und hellen Stoff. Beim bloßen Anprobieren bleiben lokaler und serverseitiger Speicher unverändert. Haarlicht und Kontur folgen der Oberfläche. Die Kataloge und die Fotoillustrationen sind kein Ersatz für diese Prüfung.
+
+[Replay beim halben 60-m-Duell](review/v286-contact.webp) mit zwei lokalen Testkonten. Beide Schuhschatten ändern Position, Deckkraft und Ausdehnung über die Schritthöhe. Bei Bedarf wird das gesamte Skelett in der Darstellung angehoben. Die Messdaten bleiben unverändert. Die optionale WebGL-Probe aus V283 prüft auf 320 und 390 Pixel Breite identische Projektionsflächen für Schatten und Läufer. Nach erzwungenem Kontextverlust müssen die Schatten verschwinden und die Vektorfigur an derselben Zeit stehen.
+
+Lokal 2.184 Tests in 376 Dateien, zwei Builds, TypeScript, 46 iOS-Projektprüfungen und 10 paketierte API-Tests bestanden. Nach unabhängiger Prüfung kam ein zusätzlicher Test für die tatsächlichen Schuhvertices an 201 Positionen je Distanz und Fuß hinzu. Alle 15 Tests in `streetIntroKit.test.mjs` bestanden. Reale Gerätebildrate, Wärmeentwicklung und Energieverbrauch sind nicht beurteilt.
+
+## Augen und Spiegelvisiere ab V287
+
+[Jeweils links V286 und rechts V287](review/v287-faces.webp). Die mittleren 135 Grad des Kopfs nutzen drei Viertel der bisherigen 512 Pixel breiten Kachel. Creator und Katalog prüfen dieselbe monotone, symmetrische Zuordnung bis zur Naht. Der Rückenaufdruck bleibt auf dem Trikot. Beim Wechsel zwischen weißem und dunklem Stoff entfällt ein Upload der Kopftextur. Die Reflexe am Visier entstehen im vorhandenen Shader.
+
+Mit `STREET_QA_STUDIO_FACE=1` beide Gesichter auch um 45 Grad gedreht geprüft. Bei der dunkelsten Haut wirkt der Schatten zwischen Nase und Mund noch zu breit. Die Bilder stammen aus Chromium im regulären Offline-Build. Die zwei statischen GLB-Dateien wurden in Blender 4.3.2 eingelesen. Die Lichtberechnung der App ist in diesen Dateien nicht enthalten. UE5 und iPhone-Leistung bleiben ungeprüft.
+
+TypeScript, beide Builds, 2.186 Tests in 376 Dateien, 46 iOS-Projektprüfungen und 10 paketierte API-Tests lokal bestanden. Der [V284-Simulatorjob](https://github.com/Tokioace/Runnit/actions/runs/49877888668/job/153705785415) wurde wegen fehlender Kapazität für macOS arm64 abgebrochen. Kein neuer Apple-Upload.
+
+## Sprintzyklus ab V288
+
+[Regulärer Offline-Build vor und nach dem Wechsel der Visierfarbe](review/v288-replay.webp). Mit `STREET_QA_ACCOUNT_REPLAY_KIT=1 STREET_QA_DUEL_60=1` lief der Zweikontentest in Chromium auf 320 und 390 Pixel Breite. Der Übergang auf die Vektordarstellung bei Verlust von WebGL ist im selben Test enthalten. Distanz, Uhr und Trikot bleiben unverändert.
+
+[Blender-Prüfung](runner-3d.md#animierte-replay-modelle) beider animierter Exporte. Der Stand umfasst 2.198 bestandene lokale Tests in 380 Dateien, TypeScript, beide Builds, 46 iOS-Projektprüfungen und 10 paketierte API-Tests. Keine neue Apple-Verarbeitung, keine mobile Leistungsabnahme und kein ausgeführter Unreal-Import.
+
+## Persönliches Replay ab V289
+
+[Creator mit dem dunkelsten Hautton](review/v289-portrait.webp), links V287 und rechts V289. Wärmeres Licht zwischen Nase und Mund. Die 128 × 128 Pixel des Gesichts im großen Replay entstehen einmal beim Öffnen aus dem persönlichen Look. Mit sechs Mipmap-Stufen beansprucht die weitere RGBA8-Schicht rechnerisch 87.360 Byte vor Treiberaufwand. Die kleine Ansicht und der Ghost laden keine zusätzliche Schicht. Der GLB-Export erkennt die bemalte Gesichtspartie am selben Materialindex. Das seitliche Flattern der einzelnen Zopfspitzen im WebGL-Shader ist kein Bestandteil des exportierten Skeletts.
+
+Zwei synthetische 60-m-Konten bei 320 und 390 Pixel Breite geprüft, einmal ohne Brille und einmal mit rosa Visier. Nach dem ersten Bildvergleich wurde die blaue Reflexion im Replay reduziert. Die neue Browserprüfung prüft Trikot, Hautton, Kontrast an beiden Augen und den Wechsel zur Vektordarstellung bei WebGL-Verlust. Für die Farbkorrektur und Augenprüfung die Bilder und das Ergebnis des GitHub-Laufs heranziehen. TypeScript, beide Builds, 2.199 lokale Tests in 380 Dateien, 46 iOS-Projektprüfungen und zehn paketierte API-Tests bestanden. Keine signierte Geräteabnahme.
+
+## Gesichter ab V290
+
+[Creator vor und nach V290](review/v290-creator.webp), je Zeile erst V289 aus lokalem Chromium, dann V290 von vorn, schräg und mit Visier aus [Chromium im PR](https://github.com/Tokioace/Runnit/actions/runs/49902207635). Augen, Mund und Kiefer wirken bei gleicher Ansicht natürlicher. In V290 waren noch alte Katalogbilder und abrupte Übergänge an Haaransatz und Schläfen sichtbar. Der Browser prüft ab V291 alle sechs Gesichtsauswahlen anhand der tatsächlich in die Haupttextur gezeichneten Kachel. Beim Vergleich auch die Varianten ohne Visier und den dunkelsten Hautton öffnen.
+
+Die beiden Jobs der [SQL-Prüfung V290](https://github.com/Tokioace/Runnit/actions/runs/49902207740) scheiterten auch nach Wiederholung vor der SQL-Ausführung beim Abruf der öffentlichen Docker-Images. V291 nutzt die beiden Manifest-Digests aus dem [erfolgreichen V289-Lauf](https://github.com/Tokioace/Runnit/actions/runs/49892514670), eine leere temporäre Registry-Konfiguration und bei Bedarf denselben Digest über einen Spiegel. Nur ein laufender Container mit internem TCP-Zugriff über Loopback darf die vorhandenen Prüfschritte starten. Keine veröffentlichten Ports. Ohne verfügbares Image bleibt die Prüfung rot.
+
+## Creator nach dem Neustart ab V295
+
+Im synthetischen 951-Upgrade speichert der erste Prüflauf nach der Übernahme im Creator das Modell ohne Visier. Beim nächsten Start muss das Konto die zwölf gespeicherten Felder und drei dekodierbare Bilder in den vorgesehenen Abmessungen liefern. Home muss das passende Porträt vor dem nächsten Creator-Aufruf anzeigen, das Profil die entsprechende Figur. Das zweite Modell darf die erste Auswahl erst beim Speichern ablösen. Der Gast und zwei weitere Test-IDs bleiben ohne Einträge. Nach lokaler Abmeldung bleiben die Werte im Bereich des richtigen Kontos und verschwinden aus der Oberfläche. Die Messdaten und das noch ausstehende historische Ergebnis werden weiter geprüft.
+
+Zwei lokale Fehlertests prüfen fehlende Werte, unerwartete Bildquellen, abweichende Look-Felder und kontofremde Einträge. Die Bilddekodierung und das Anzeigen gehören zum Browser- und Simulatorlauf. Die Browserprobe verwendet eine simulierte Brücke. Ein Neustart im iOS-Simulator sowie signierte Geräte bleiben separat nachzuweisen.
+
+[Aufnahmen des Creators bei 320 Pixeln](review/v294-cuts.webp) aus V292 und [V294](https://github.com/Tokioace/Runnit/actions/runs/49911401762). Der automatische Seitenwinkel zeigt den Knoten. [Vergrößertes Replay vor der Korrektur](review/v294-replay.webp) mit sieben Frisuren je Modell. Spalten vier und fünf zeigen dieselbe Form. Die gemeinsame Pose stammt aus dem Replay-Renderer, der Hintergrund ist für den Vergleich neutral. Die spätere Browseraufnahme mit den geänderten Schnitten separat prüfen.
+
+## Gespeicherter Look und Frisuren ab V296
+
+[Browserlauf V295](https://github.com/Tokioace/Runnit/actions/runs/49912827037) mit der lokalen 951-Brücke bestanden. [Home, Profil und Creator](review/v295-account.webp) zeigen zuerst das wiederhergestellte erste Modell ohne Visier und nach dem bewussten Wechsel das zweite Modell. Der archivierte 75-m-Lauf bleibt erhalten. [Frisuren im Replay](review/v295-replay.webp), je Zeile links Kurz und Buzz Cut in V294, rechts dasselbe Paar in V295. Die Formen sind jetzt unterscheidbar. Die groben Ohren, die eckige Kopfform und die Abweichungen zum Creator bleiben sichtbar. Beide ZIP-Artefakte wurden vor der Sichtprüfung gegen den SHA-256-Wert aus GitHub geprüft. Keine Geräteabnahme.
+
+V296 lokal mit Node 24, TypeScript, regulärem Build, Street-Build und iOS-Offline-Webbuild geprüft. 2.214 lokale Tests in 383 Dateien, 46 iOS-Projektprüfungen und zehn paketierte API-Tests im Prozess erfolgreich. Nach der unabhängigen Prüfung werden die beiden Coachbilder im Dialog erst mit dem ersten Öffnen angefordert. Die Browserprobe vergleicht zusätzlich die lokalen Einstellungen nach der Anprobe und nach dem Rückgängigmachen. TypeScript, regulärer Build und iOS-Offline-Webbuild danach wiederholt.
+
+## Begrüßung und Bildschutz ab V297
+
+V296 bei `9557406e` mit sechs grünen Prüfungen einschließlich Browser. Der erweiterte Ablauf dreht die Begrüßung im kleinen Fenster, verliert und erneuert den WebGL-Kontext und vergleicht die gespeicherten Bilder beider Haltungen. Bei verlorenem Kontext darf kein leeres Bild den Cache ersetzen. Lokal 2.219 Tests in 383 Dateien, TypeScript, regulärer Web-Build für iOS und Street-Build, 46 iOS-Projektprüfungen und 10 paketierte API-Prüfungen im Prozess. Browserprüfung der neuen Pose und Geräteabnahme getrennt nachweisen.
+
+## Replay-Modell ab V298
+
+[Browserlauf V297](https://github.com/Tokioace/Runnit/actions/runs/49916107777) mit erfolgreichem Kontextverlust, Wiederaufbau, Bildvergleich und [Drehung](review/v297-pose.webp). Die Bildprüfung zeigt auf dem kleinen Bildschirm viel Abstand über dem Kopf bei seitlicher Drehung. Blender 4.3.2 importierte alle vier statischen Modelle mit endlichen Koordinaten und UVs. Beide animierten Modelle bestanden je 31 Posen mit 64 Knochen. Das sind noch die kompakten Replay-Köpfe. Kein Nachweis eines UE5-Imports.
+
+V298 lokal 2.224 Tests in 384 Dateien, beide Web-Builds, TypeScript, 46 iOS-Projektprüfungen und 10 paketierte API-Prüfungen im Prozess. Neue Tests für Gesicht, Material, Haarschwung, Nacken, Indexbereich und Freigabe bei verweigertem Grafikpuffer. Keine iPhone-Leistungsmessung.
+
+## Drehung und Saum ab V299
+
+[V298 im Browser](https://github.com/Tokioace/Runnit/actions/runs/49917660124). Alle sieben Frisuren beider Modelle sowie eigene und fremde Wiederholung bei 320 und 390 Pixeln gesichtet. Katalogkacheln jetzt mit 192 × 240 Pixeln. V299 prüft 49 Drehwinkel bei vier Seitenverhältnissen. Der unabhängige Review fand einen abgeschnittenen Scheitel im Querformat und einen unvollständigen Brustdruck auf Zoes kurzem Hoodie. Beide wurden korrigiert und durch Tests abgesichert.
+
+V299 lokal 2.228 Tests in 384 Dateien, TypeScript, beide Web-Builds, 46 iOS-Projektprüfungen und 10 paketierte API-Prüfungen im Prozess. Bei 84 Varianten maximal 65.091 Vertices in der Begrüßung mit Visier, High Braids, Cargo und Air Glide. Kein Nachweis für iPhone-Bildrate oder Gerätebudget.
+
+## Modellwechsel ab V300
+
+[Browserlauf V299](https://github.com/Tokioace/Runnit/actions/runs/49918958395) mit sechs erfolgreichen PR-Prüfungen. V300 ergänzt die Kontrolle im Querformat mit einer Vierteldrehung sowie beide Gesichter ohne Visier. Lokal TypeScript, beide Web-Builds, 2.232 Tests in 384 Dateien, 46 iOS-Projektprüfungen und 10 paketierte API-Prüfungen im Prozess.
+
+Die isolierte Speicherumstellung vor den Änderungen am Ärmel ergab in 200 Vergleichen bitgleiche Ausgaben. Lokaler V299/V300-Vergleich in Node 24.22.3 mit wechselnder Reihenfolge, fünf Aufwärmpaaren und elf Messpaaren für beide Coaches. Median der CPU-Zeit pro Modell bei der Begrüßung 100,67 → 78,07 ms, in Ruhe 65,06 → 39,84 ms und für den Sprintkopf 13,96 → 8,97 ms. Median der Prozessspitze aus je drei frischen Prozessen mit zwölf wechselnden Begrüßungen, Cargo, Air Glide und High Braids 321.064 → 149.804 KiB. Enthält Node und Laufzeitumgebung. Kein GPU-, iPhone- oder Bildratennachweis.
+
+## V301 · Porträts
+
+V300 (`dffe45a7`) bestand alle sechs GitHub-Läufe einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49920323209). Vier statische und zwei animierte Modelle darin wurden in Blender importiert, die animierten mit je 31 Posen. V301 lokal aus dem Git-Index mit Node 24, regulärem iOS-Webpaket, TypeScript und Street-Build geprüft. 2.234 Tests aus 384 Dateien, 46 iOS-Projektprüfungen und zehn paketierte API-Fälle bestanden. Beide Gesichter in sechs Hauttönen und aus vier Blickrichtungen ohne Visier lokal gesichtet. Das sind getrennte Ansichten. Der nächste Browserlauf prüft die automatische Begrüßung und die Rückkehr zur ruhigen Pose. Keine Aussage zur Bildrate auf einem iPhone.
+
+## V302 · Laufexport und bisherige Modelle
+
+Sechs grüne GitHub-Läufe für V301, darunter [Browser und Modellpaket](https://github.com/Tokioace/Runnit/actions/runs/49921791978). Vier statische und zwei animierte Modelle in Blender geladen. Lokal für V302 bestanden TypeScript, iOS-Webpaket, Street-Build, 46 iOS-Prüfungen, zehn API-Fälle und 2.239 Offline-Tests aus 385 Dateien. Der Speichertest prüft zwei unterschiedlich große Modelle zusammen gegen 7 MiB und weiterhin die Verdrängung des zu großen Paares. Nach der Verkleinerung der Hände lag das erste Modell für sich unter 3,5 MiB. Keine Änderung am Speicherlimit.
+
+## V303 · Anatomie und Modellwechsel
+
+V302 bei `0db085c6` bestand sechs GitHub-Läufe einschließlich [Browser und Laufexport](https://github.com/Tokioace/Runnit/actions/runs/49923599207). Blender importierte vier statische und vier bewegliche Modelle aus dem geprüften Artefakt. Zak mit 96 Knochen und 23.941 Punkten sowie Zoe mit 106 Knochen und 24.169 Punkten bestanden jeweils 31 Prüfposen. Dies betrifft weiterhin die bisherigen Sprintfiguren.
+
+V303 lokal mit 2.245 Tests aus 386 Dateien, 46 iOS-Projektprüfungen, zehn paketierten API-Fällen, TypeScript und beiden Web-Builds erfolgreich. Die Modelle sind in der vorbereiteten Webausgabe bytegleich. Die [Anatomieprüfung](athlete-models.md) in Mesa und die Chromium-Aufnahmen werden getrennt bewertet. Noch kein Nachweis für ein physisches iPhone.
+
+## V304 · Saum und Ausrichtung
+
+V303 (`19758210`) mit sechs grünen GitHub-Läufen. [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49924942566) prüfte beide Modelle, Visier, Porträt, Tastaturdrehung, Kontextverlust und die Rückkehr ohne Veränderung der gespeicherten Looks. Die [Browserbilder](review/v303-app.webp) zeigten viel Raum über dem Kopf und die je nach Bildschirmhöhe versetzte Bühne. V304 richtet die Oberfläche am Fußpunkt aus und verschiebt die Kamera bei hohen Porträtformaten.
+
+Der neue Kantentest schlug mit den beiden ursprünglichen Modellen an. Mit der an die Hüfte angepassten Schnittgrenze bilden die offenen Stoffkanten unter der Taille pro Figur zwei geschlossene Ringe auf der Saumhöhe. Der [Vergleich aus vier Winkeln](review/v304-shorts.webp) prüft auch die Flächen hinter den Händen. Die aus den sieben geprüften Eingaben und dem lokalen Studio erzeugten Binärdateien stimmten in zwei unabhängigen Durchläufen byteweise überein.
+
+Der lokale Abschluss umfasst TypeScript, das reguläre iOS-Webpaket, den Street-Build, 2.247 Tests aus 386 Dateien, 46 iOS-Projektprüfungen und zehn API-Fälle. Vite weist weiterhin auf JavaScript-Pakete über 500 kB hin. Dies ist keine Messung der iPhone-Ladezeit.
+
+## V305 · Bearbeitbare Figuren
+
+V304 bestand sechs GitHub-Prüfungen. [Galerie im Browser](review/v304-app.webp). Der [lokale Vergleich für V305](review/v305-creator.webp) verwendet in beiden Versionen dieselben Coach-Looks. Der Browserlauf kontrolliert zusätzlich den tatsächlich an WebGL übertragenen Kopf im großen Creator. Die Vorschauen aus dem GitHub-Katalog verwenden den gleichen Ausschnitt.
+
+Lokal bestanden das reguläre iOS-Webpaket, TypeScript, der Street-Build, 2.251 Tests aus 386 Dateien, 46 iOS-Projektprüfungen und zehn paketierte API-Tests. Geprüft werden auch die bytegenaue Extraktion, die getrennte Fehlerbehandlung, ein abgebrochener Abruf, unveränderte Geometrie beim Farbwechsel und die Gelenkzuordnung in den verschiedenen Schnitten. Die Paketgrößenwarnung von Vite bleibt offen. Kein iPhone-Leistungsnachweis und keine TestFlight-Freigabe.
+
+## V306 · Creator und Replay
+
+V305 bestand alle sechs GitHub-Prüfungen. [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49929710834) prüfte beide Modellkennungen im großen Creator. Der [Bildvergleich](review/v305-app.webp) zeigt oben V304 und unten V305. Der ernstere Ausdruck im unteren Bild war Anlass für die Abstimmung der lächelnden Porträts in V306.
+
+Lokal bestanden der reguläre Webbau für die iOS-Vorschau, TypeScript, der Street-Build, 2.254 Tests aus 386 Dateien, 46 iOS-Projektprüfungen und zehn paketierte API-Fälle. Die unabhängige Prüfung unter Mesa schloss die Shader für Creator und Wiedergabe ein. Die Stichprobe für den umfangreichen Look mit Zöpfen, Kapuze, Cargo, Air Glide und Visier erreichte 63.023 Punkte. Der 16-Bit-Indexbereich muss auch bei weiterer Verfeinerung eingehalten werden. Framezeiten und Wärmeentwicklung auf echten iPhones sind offen.
+
+## V307 · Modellübergabe und Katalog
+
+V306 bestand alle sechs GitHub-Prüfungen. Im [Browservergleich](review/v306-app.webp) steht V304 oben und V306 unten. Die 39 Kopfbilder wurden aus dem per SHA-256 geprüften Studio-Artefakt des [V306-Laufs](https://github.com/Tokioace/Runnit/actions/runs/49931022841) übernommen. Der Test prüft die Dateinamen aller Optionen, Transparenz, Maße und unterschiedliche Inhalte. Die statischen Auswahlbilder haben 192 × 240 Pixel, Stadtporträts 320 × 320 Pixel. Die persönliche Live-Vorschau bleibt bei 112 × 140 Pixeln. Die zusätzlichen 242.064 Bytes fallen ausschließlich bei den paketierten Bildern an.
+
+V307 bestand den regulären iOS-Webbau, TypeScript, den Street-Build, 2.261 Tests aus 387 Dateien, 46 iOS-Projektprüfungen sowie zehn paketierte API-Fälle. Blender 4.3.2 hat die neue lokale Geometrie mit den bisherigen Texturen aus V305 eingelesen. Die endgültigen Browsertexturen mit der Überblendung zur gewählten Hautfarbe erfordern eine eigene Kontrolle. Die Prüfung in Unreal und auf Geräten bleibt offen.
+
+## V308 · Galerie und Augen
+
+V307 bestand alle sechs GitHub-Prüfungen. [Browservergleich](review/v307-app.webp) mit V304 oben und V307 unten. Der [Modellimport](runner-3d.md) in Blender schloss die vier tatsächlichen Browsertexturen für die statischen Figuren und beide Fußkontakte der vier Laufmodelle ein.
+
+V308 bestand den regulären iOS-Webbau, TypeScript, den Street-Build, 2.263 Tests aus 387 Dateien, 46 iOS-Projektprüfungen und zehn paketierte API-Fälle. Die Figuren ließen sich bytegenau aus den dokumentierten Eingaben nachbauen. Die beiden Kopfausschnitte blieben unverändert. Die neue Prüfung gleicht Mundpunkte der Galerie mit dem Replay ab. Ein lokaler Steuerungstest prüfte die Motion-Einstellung, Sichtbarkeit, Wiederöffnung und den Kontextverlust mit simulierter Zeit. Der ergänzte Browsertest beobachtet die Lidstellung beim tatsächlichen Zeichnen.
+
+## V310 · Porträt bei einem Ladefehler erhalten
+
+Der Test `tests/streetRunnerCache.test.mjs` prüft die lokalen Profilbilder für beide Modelle. Ein ausdrückliches Speichern prüft die zwölf Merkmale des gerade gespeicherten Looks. Steht der passende anatomische Kopf nicht zur Verfügung, bleiben drei bereits vorhandene Bilder desselben Looks erhalten. Ein Lesefehler am Bildspeicher bricht die Ersatzaufnahme ab. Bei einem neuen Look oder einem unvollständigen Satz können Ersatzbilder entstehen. Drei neue Bilder werden als eine Einheit gespeichert. Der Schnelltest prüft Datentyp, Länge und erlaubte Data-URL-Form. Die tatsächliche Dekodierung der Bilder ist Teil der separaten iOS-Upgradeprüfung.
+
+Mit `STREET_QA_STUDIO_FACE=1` simuliert `scripts/qa-account-studio.mjs` nach der Anprobe einmal eine defekte Porträtdatei für das zweite Modell. Im synthetischen Eigentümerkonto müssen alle drei Bilder, sämtliche Looks, die fremden Kontoschlüssel und die private Sicherung unverändert bleiben. Der Test kontrolliert, dass der andere Kopf und seine Textur im selben Bildschirm geladen werden. Nach dem erneuten Laden muss die erste Auswahl mit der richtigen Geometrie wiederhergestellt sein. Die Aufnahmen heißen `owner-cut-fallback.png` und `owner-cut-restored.png`. Aussagen über Gerätespeicher und TestFlight erfordern separate Nachweise.
+
+## V340 · Vom Solo-Lauf ins Ghost-Replay
+
+Der Ablauf in `scripts/qa-account-street.mjs` beginnt auf dem regulären Einstieg mit einem angemeldeten Testkonto ohne gespeicherten 100-m-Ghost. Im Ghost-Menü den ersten Solo-Lauf wählen, Sensoren im Test freigeben und Countdown abwarten. Synthetische Positionsmeldungen alle 500 ms, erster Punkt in Ruhe, danach beschleunigte Bewegung. Ein abgefangener Speicheraufruf darf nur die private Zusammenfassung für das Testkonto enthalten. Weitere Felder, Koordinaten, verschachtelte Objekte und doppelte Schreibzugriffe sind unzulässig. Kein echter Netzwerkdienst beteiligt.
+
+Den lokalen Datensatz mit den Feldern Zeit, Zeitpunkte und Distanzen prüfen und die Seite neu laden. Bei der Wiedergabe trägt Zoe das im Test nach dem Lauf ausgewählte Team-Outfit. Bei 0,6 m die Ansicht für die Sichtprüfung sichern, ins Ziel springen und die Millisekunden mit der gespeicherten Zusammenfassung vergleichen. Die lokale Spur muss unverändert sein. Beim erneuten Ansehen darf keine Standortanfrage ausgelöst werden.
+
+Lokale Vorprüfung mit dem GPS-Evaluator und der Speicherung des Geräte-Ghosts. 500 Zeitabstände von 1 bis 500 ms zwischen Start und erstem simuliertem Punkt. Alle 500 Wiedergabezeiten entsprachen der jeweils bestätigten Zusammenfassung. Zusätzlich zwei zulässige Varianten der Zusammenfassung und zehn Gegenproben im simulierten Transport. Die Tests ersetzen keine Laufmessung auf dem Gerät und keine serverseitige Rechteprüfung.
+
+## V344 · Quelldateien des iOS-Simulators
+
+Der isolierte Upgrade-Test überlagert vier Quelldateien in einer privaten Arbeitskopie. In der Fehlerprobe konnte die vorherige Fassung eine Datei mit zweitem Hardlink ändern. Tauschte die Probe den Pfad während des Builds durch einen symbolischen Link aus, schrieb die Wiederherstellung auf das neue Ziel.
+
+Der Build öffnet alle vier Dateien vor dem ersten Schreibvorgang. Jeder Deskriptor muss eine reguläre Datei mit einem einzigen Link bezeichnen. Die Prüfung des Inhalts, das Schreiben und das Wiederherstellen verwenden denselben Deskriptor. Auch nach einem Teilfehler beginnt die Wiederherstellung bei Byte null und setzt die Dateilänge zurück. Schlägt sie selbst fehl, werden die übrigen Dateien weiter bearbeitet und die Fehler gemeinsam gemeldet. Eine solche Arbeitskopie verwerfen.
+
+Die acht Tests in `tests/iosAccountDispatch.test.mjs` prüfen unter anderem Links, Pfadtausch, unvollständige Schreibvorgänge und Fehler während der Wiederherstellung. Bei 28 ergänzenden lokalen Fehlersimulationen waren alle 106 geprüften Deskriptoren danach geschlossen. Im vollständigen Offline-Web-Build war die Sicherheitsrichtlinie vor dem ersten Script eingetragen. Anschließend stimmten die vier SHA-256-Prüfsummen der Quellen wieder mit den Ausgangswerten überein. Auch der folgende reguläre Web-Build gelang.
+
+Die privaten Elternverzeichnisse bleiben Voraussetzung. O_NOFOLLOW schützt die letzte Pfadkomponente. Die Prüfung betrifft den lokalen Build und seine Browserprobe. Das verwendete Testkonto bleibt auf die isolierte Umgebung beschränkt. Geräte-Upgrade, Schlüsselbund und reale Konten sind weiterhin gesondert zu prüfen.
+
+## V346 · Integrität der lokalen Testergebnisse
+
+Der Offline-Lauf prüft jede TAP-Zusammenfassung einzeln. Der Testprozess schreibt nun in eine exklusiv erzeugte und vor dem Start aus dem Verzeichnis entfernte Datei. Der Prüfer liest über denselben offenen Deskriptor ab Byte null. Der Prozess erhält keinen geerbten Binärmodus des übergeordneten Node-Testläufers. Der Abschluss wartet auf alle vier Arbeiter, bevor das temporäre Verzeichnis entfernt wird.
+
+Der neue Test `tests/offlineSuite.test.mjs` führt eine isolierte Mini-Suite mit vollständigem, unvollständigem, übersprungenem und abgebrochenem Ergebnis aus. Nur der vollständige Durchlauf darf Erfolg melden. Das temporäre Verzeichnis muss jeweils leer zurückbleiben. Die Probe bestand auch bei einem übergeordneten Testprozess mit binärer Ausgabe.
+
+Die Überprüfung der 26 bei V345 offenen CodeQL-Kommentare umfasst außerdem eine feste Textsuche im Upgrade-Test, die Auswertung der Aufrufe an die Haptik-Bridge und die markierten Importe, Operatorabstände und Anweisungsenden. Die regulären Build-Ziele, das Messverfahren und die Freigaberegeln bleiben bestehen. Den Status der Kommentare am neuen GitHub-Stand getrennt vom Workflow-Ergebnis prüfen.
+
+## V347 · Ghost nach Neustart und App-Wechsel
+
+Der gepinnte Build 951 hält seine GPS- und IMU-Punkte im Arbeitsspeicher. Die Kontoübersicht enthält den archivierten 75-m-Abschluss ohne Streckenpunkte. Der Upgrade-Test prüft diesen Abschluss weiterhin separat. Erst der Kandidat speichert für das wiederhergestellte Testkonto einen synthetischen 60-m-Ghost mit fünf Punkten und 8,00 s. Bereits vorhandene Daten lassen die Probe abbrechen.
+
+Nach einem Neustart den Ghost über die sichtbare Taste im Sprintmenü öffnen. Bei 15 m alle Tempowechsel bis zum Vierteltempo durchlaufen. Auf 30 m springen, das Tempo bestätigen, auf Normaltempo wechseln und bei 60 m die Zielzeit prüfen. Nach dem Schließen muss die Taste den Fokus zurückerhalten. Vor und nach dem Besuch bleibt die Spur unverändert. Die Browserprobe beobachtet die Schlüssel unabhängig vom Simulatorcode.
+
+Ein zweiter Test verwendet das reguläre Konto mit dem aufgezeichneten synthetischen 100-m-Lauf. Bei Vierteltempo nach der Hälfte einen Seitenwechsel ohne Sichtbarkeitsmeldung nachstellen. Während der Unterbrechung darf kein aktives 3D-Bild verbleiben. Nach Rückkehr muss Zoe an der pausierten Zeit stehen. Ein im Hintergrund ersetzter oder gelöschter Ghost muss das veraltete Replay schließen, auch wenn kein Speicherereignis angekommen ist.
+
+Lokal sprang die Wiedergabe bei einem simulierten Seitenwechsel nach 16 Sekunden von 2,1 s ins Ziel. Jetzt bricht das Verlassen der Seite den laufenden Bildauftrag sofort ab. In der Wiederholung blieb die Uhr bei 2,1 s. Bei fünffachem Tempo zeigten Anzeige und Wiedergabeposition beide 2.540 ms. Vier zusätzliche Uhrentests schlugen am vorherigen Stand fehl. Die lokalen Animationstests und die Chromium-Ereignisse ersetzen keine Unterbrechung in WKWebView auf einem realen iPhone.
+
+## V348 · Ghost vor der Startfreigabe
+
+Sprintmenü und Vorbereitung lesen den lokalen Ghost für dieselbe Konto-ID, Distanz und Umgebung. Sie reagieren auf Änderungen des zugehörigen Eintrags und prüfen die Auswahl nach dem Zurückkehren auf die Seite. Beim Tippen auf die Sensorfreigabe und den Start zählt die vollständige Spur einschließlich Zwischenpunkten. Eine abweichende Spur erfordert einen neuen Tipp. Vor dem GPS-Start nach einer asynchronen Prüfung zählt der zuletzt gewählte Modus. Bei einer inzwischen fehlenden Spur endet die laufende Vorbereitung und Solo bleibt erreichbar.
+
+Vom Countdown bis zum Ergebnis bleibt die beim Start gewählte Referenz erhalten. So kann ein schnellerer gespeicherter Lauf seinen eigenen Vergleich nicht verdrängen. Kehrt die App nach einem abgebrochenen Countdown zur Vorbereitung zurück, liest sie den Geräte-Ghost neu. Geteilte Ghosts verwenden weiter ihre eigene Referenz.
+
+In der Browserprobe zuerst 100 m solo mit synthetischen Sensorwerten absolvieren. Aus dem Ghost-Menü in die Vorbereitung wechseln. Die Zweitseite ersetzt den lokalen Ghost durch 11,00 s und entfernt ihn anschließend, während für ein anderes Konto noch eine Spur vorhanden ist. Nach der Rückkehr aus dem simulierten Seitencache die ursprüngliche Referenz prüfen. Anschließend nur einen Zwischenpunkt unmittelbar vor der Sensorfreigabe ändern. Weitere Fälle löschen die Spur bei der Duellprüfung und direkt beim Starttipp. Die Prüfung zählt GPS-Aufrufe und offene Standortabfragen. Sie verwendet keine echten Standorte.
+
+## V349 · Bestzeit beim Ghost-Lauf
+
+Im Anschluss an die Starttests aus V348 den lokalen 100-m-Ghost mit einer schnelleren simulierten Spur schlagen. Während des Countdowns ersetzt ein zweiter Tab den Ghost. Die Zeit während des Laufs muss zur ursprünglich angezeigten Spur gehören. Vor dem Zieleinlauf stellt der zweite Tab die ursprüngliche Spur wieder her. Der Test prüft beide Zeiten im Ergebnis nach dem Speichern und die neue Bestzeit bei „Nochmal“, im Sprintmenü und im Replay. Das simulierte Konto akzeptiert nur zwei unterschiedliche, vollständige Messzusammenfassungen und keine GPS-Spur.
+
+## V350 · Zielbild und Jubel
+
+[Aufnahme aus V349](review/v349-ghost.webp). Im 100-m-Test blieb der Gegner mit 12,45 s im Ergebnis erhalten. Bei „Nochmal“, im Sprintmenü und im neuen Replay galt die Bestzeit von 11,01 s. Das bildschirmfüllende Konfetti überdeckte Teile der Wertung und der Tasten.
+
+Bei einem Rennen im regulären Zielbild sitzt die Feier jetzt im Foto hinter der Wertung. Das eigenständige Finale und die Reaktionsübung behalten ihre bisherigen Flächen. Die Browserprobe prüft die Grenzen des Canvas, die Zeichenreihenfolge, die Wiederholung per Jubeltaste, sichtbare Pixeldaten und das Abschalten bei reduzierter Bewegung. Die Aufnahme entsteht nach dem Einblenden des Ergebnisses.
+
+## V352 · Duell bei unterbrochener Ortung
+
+[Chromium-Vergleich des ersten Schritts](review/v351-replay.webp) bei 0,88 s und 0,6 m. V350 links, V351 rechts. Zoe führt den Schuh im ersten Kniehub tiefer. Strecke, Abschnittszeiten und Wiedergabeposition bleiben gleich.
+
+Bei einem 1v1 hatte die Zielkarte auch nach einem GPS-Fehler in der sichtbaren App empfohlen, RUNNIT im Vordergrund zu lassen. Die lokale Wiedergabe merkt sich jetzt nur den ersten Ausfallgrund und verwirft die unvollständige Spur. Standortfreigabe, Ortungsausfall, Hintergrund und sonstige Unterbrechung haben eigene Hinweise. Ein verspäteter Fehler ändert ein fertiges Replay nicht. Die App sendet keinen neuen Fehlerbericht. Zeitmessung, erneute Zielbestätigung und Serverwertung bleiben unverändert.
+
+Die synthetische Browserprobe mit `STREET_QA_REPLAY_GAP=both` prüft zwei Konten über 100 m. Beide bleiben im Vordergrund. Nach zwei Sekunden fällt auf einer Seite die Ortung aus, auf der anderen läuft die Anfrage in ein Zeitlimit. Die erste Antwort zum gespeicherten Ergebnis geht verloren. Beide müssen ihre Zeiten bestätigt sehen, ohne doppelte Übermittlung und ohne Wiedergabe aus lückenhaften Daten. Zusätzlich die Hinweise und die Bedienelemente beider Zielkarten sichten. Das ungestörte 60-m-Duell behält seine Wiedergabeprüfung. Beides sind lokale Testdaten ohne Aussage zur GPS-Genauigkeit auf iPhones.
+
+[V352 im Browser](review/v352-duell.webp). Zwei 100-m-Läufe mit simulierter Unterbrechung. Beide Seiten zeigen nach der Wiederherstellung dieselben Zeiten und dieselbe Reihenfolge. Das Ergebnis bleibt lesbar, der Ortungshinweis erklärt die fehlende Wiedergabe und beide bieten die Revanche an. Der separate 60-m-Test mit vollständigen Spuren hat die lokale Wiedergabe bei 320 und 390 px bestanden. Keine der Zielkarten leitet aus der Zeit des Gegners einen Laufverlauf ab.
+
+## V354 · Zwei Bahnen im Ghost-Replay
+
+Im regulären Konto nach einem bestätigten Solo-Lauf gegen den gespeicherten Ghost laufen. Bei einer neuen Bestzeit muss im Ziel der zuvor beim Countdown gewählte Ghost erscheinen. Nutzer, Distanz und aktive Sitzung müssen übereinstimmen. Die nächste Runde nutzt den neuen Rekord. Keine zweite Speicherung, kein Upload der Vergleichsspur und keine Änderung an Messung oder Ergebnis.
+
+Eine gemeinsame Uhr ab GO bewegt zwei Figuren anhand ihrer jeweiligen Zeit- und Streckenpunkte. Der erste Finisher bleibt im Ziel, die Uhr läuft bis zum zweiten. Die Differenz der Zielzeiten bleibt sichtbar. Die Kamera vergrößert kleine Abstände, die beiden Balken haben denselben vollen Streckenmaßstab. Distanzsprünge und Abschnitte beziehen sich auf den eigenen Lauf. Die Zwischenpositionen sind interpoliert. Bei weniger als 10 cm Abstand steht „Gleichauf“.
+
+„Holt auf“ verlangt mindestens einen Meter aufgeholten Rückstand in einer Sekunde bei fortbestehender Führung der anderen Bahn. „Legt zu“ vergleicht zwei aufeinanderfolgende Sekunden mit jeweils mindestens 1 m/s eigener Tempozunahme und 1 m/s mehr Zunahme als auf der anderen Bahn. Beide Hinweise enden beim ersten Zieleinlauf. Pausen, Rückschritte, Sprünge über 12 m/s, Lücken über 600 ms und künstliche Start- oder Zielpunkte liefern keine Grundlage für einen betroffenen Tempowert. Keine gemessene Momentanbeschleunigung.
+
+Die Chromium-Probe prüft zwei laufende Zoe-Modelle, beide Zieleinläufe und einen Rücksprung auf 45 Prozent der gemeinsamen Zeit. In der normalen Ansicht dienen zwei SVG-Figuren als Vorschau. Vergrößert laufen zwei 288er Canvas-Flächen, solange die Gerätefunktionen das zulassen. Speicher, Bildrate und Wärme auf dem iPhone bleiben zu prüfen. Die Anzeige unterstützt auch zwei 1v1-Spuren. Der reguläre Duellabschluss kennt bisher nur die eigene Spur und die gegnerische Endzeit. Keine simulierte Gegnerbewegung daraus ableiten.
+
+## V355 · Gemeinsames 1v1-Replay im isolierten Test
+
+Der reguläre Einstieg bietet den Austausch ausschließlich mit dem Offline-Smoke-Build und dem synthetischen Vorschauhost an. Ohne vollständige eigene Spur und zwei zugeordnete Ergebniszeiten gibt es keine Freigabe. Die eigene Wiedergabe bleibt unabhängig verfügbar. Der [SQL-Kandidat](duel-replay.md) ist nicht ausgerollt. Kein automatischer Austausch, kein Zugriff aus der Street-Test-API und keine Umstellung des iOS-Backends.
+
+„Gemeinsames Replay“ prüft den Status. Erst „Meine Spur freigeben“ übermittelt die eigene Folge aus Millisekunden und Metern. Die zweite Bahn setzt zwei Freigaben voraus. GPS-Koordinaten und Outfits werden nicht ausgetauscht. Das eigene Modell mit einer anderen Trikotfarbe steht für den Rivalen. Das Modell zeigt dessen Zeitverlauf und stellt kein Abbild des Spielers dar.
+
+Nach dem Freigeben aktualisiert die Ansicht den Status im Vordergrund alle fünf Sekunden. Ein eigenes Zurückziehen entfernt die Gegenspur sofort. Beim Gegenüber geschieht das nach der nächsten Statusprüfung. Das Schließen der Vergleichsansicht beendet die lokalen Abfragen. Es ersetzt keinen Widerruf. Nach erneutem Öffnen, Rückkehr in den Vordergrund und Wiederverbindung ist eine neue Prüfung nötig. Die Serverfreigabe gilt höchstens zehn Minuten ab zweitem Zieleintrag. Vor einer Freischaltung außerhalb der Offline-Probe sind unter anderem Bereinigung, Last, Sitzungswechsel, Sperren und Geräteverhalten nachzuweisen.
+
+Der 60-m-Browsertest prüft die getrennten Zustimmungen nach den beiden individuellen Wiedergaben. Die beiden Zeitregler müssen jeweils bis zur späteren Zielzeit reichen. Beide Ansichten werden auf den ersten und zweiten Zieleinlauf und anschließend zurück in den Sprint gesetzt. Die vier Positionen je Zeitpunkt stammen aus den zwei synthetischen Aufzeichnungen. Nach dem Widerruf muss auf beiden Seiten wieder die eigene Dauer gelten. Die Browserprobe verwendet abgefangene Anfragen. Der SQL-Test läuft davon getrennt in einer zurückgerollten Transaktion auf dem leeren CI-Schema.
+
+[Erster Ghost-Vergleich in Chromium](review/v354-ghost.webp). Bei 5,60 s zeigen die beiden Spuren 40,9 und 35,5 m. Nach dem eigenen Zieleinlauf bei 11,02 s setzt der Ghost bis 12,44 s fort. Der erste Bildstand platziert die obere Figur vor dem Himmel. V355 setzt die gemeinsame Bahnkante oberhalb beider Schuhpaare. Im nächsten Browserbild die Bodenlinie, die Abstände und beide Beschriftungen prüfen.
+
+## V356 · Unterbrechungen beim 1v1-Vergleich
+
+[Ghost und 1v1 im Browser bei V355](review/v355-pair.webp). Beide Schuhpaare sind auf der Bahn. Der Test mit zwei Konten über 60 m zeigte nach dem Widerruf auf beiden Seiten wieder ausschließlich den eigenen Verlauf. Die getrennte PostGIS-Prüfung mit synthetischen Konten war ebenfalls erfolgreich.
+
+V356 prüft den Wechsel aus dem vergrößerten Vergleich. Die erste Seite verliert die Verbindung. Die zweite Seite verlässt die Ansicht, erhält ein verfrühtes Online-Ereignis und kehrt erst danach zurück. Die gegnerische Spur muss verschwinden, der eigene Verlauf erhalten bleiben. Erst nach Rückkehr und neuer Statusprüfung darf der Abruf erfolgen. Keine zweite Übertragung der eigenen Spur. Den zweiten Vergleich bei 320 × 568 px vergrößern. Die erste Person widerruft, während die zweite noch den Dialog sieht. Das gemeinsame Bild muss schließen und der Fokus auf die Erklärung zurückkehren.
+
+Der Abruf hat ein eigenes Zeitlimit für die Anzeige. Nach Ablauf entfernt die Ansicht die zweite Spur auch dann, wenn eine Statusanfrage noch läuft. Die Tests simulieren verspätete Antworten, den Wechsel des Logins vor dem ersten Zugriff und den Verlust einer Bestätigung. Sie prüfen ebenfalls, dass der Widerruf nach einem Ladefehler erreichbar bleibt und das Schließen einer Ansicht ihn nicht abbricht. Ein tatsächlicher Prozessabbruch oder Netzverlust kann die Zustellung weiterhin verhindern. Keine automatische Wiederholung einer schreibenden Anfrage. Freigabe und Widerruf bleiben auf die isolierte Probe beschränkt.
+
+[Chromium bei 320 × 568 und 390 × 844 px](review/v356-replay.webp). Beide Testkonten zeigen nach 4,22 s dieselben 32,4 und 20,3 m, entgegengesetzte Perspektiven und jeweils beide Bahnen mit sichtbaren Bedienelementen. Wiederaufnahme und Widerruf bestanden im isolierten Test. Die SQL-Probe lief getrennt mit begrenzter Sitzung.
+
+## V357 · Teambesetzung im vergrößerten Vergleich
+
+Beim Öffnen jeweils zwei aktive Team-Canvas und nur einen Abruf des passenden Modells erwarten. Auch nach dem Schließen und erneuten Öffnen muss die gemeinsame Vorbereitung wieder funktionieren. Die synthetische 1v1-Probe prüft für beide Seiten lokal gewählte Körper und getrennte Trikotfarben. Sie überträgt keinen gegnerischen Look.
+
+[Gerenderte Vergleiche mit Zak und Zoe](review/v357-replay.webp). [Chromium](https://github.com/Tokioace/Runnit/actions/runs/50026231469) bestand die Prüfung auf je einen Abruf pro Dialog. Auf 320 und 390 px sind beide Figuren, der Vorsprung und die Bedienung vollständig sichtbar. Der 100-m-Ghost hat eine eigene cyanfarbene Silhouette.
+
+## V358 · Aufholen und Tempo
+
+Die vergrößerte Ansicht und das kleine Replay verwenden pro Bild denselben Vergleich für Position, Bewegung, Abstand und beide Geschwindigkeiten. Die Geschwindigkeiten zeigen die mittlere Vorwärtsbewegung der vergangenen Sekunde. „Holst auf“ bzw. „Holt auf“ steht darunter. Der ansteigende Pfeil bedeutet, dass die eigene Bahn im Vergleich zur vorigen Sekunde mindestens 1 m/s zugelegt hat und ihre Zunahme mindestens 1 m/s stärker ausfällt als auf der anderen Bahn. Bei gleichzeitigem Aufholen ist beides auch als Text für die Sprachausgabe vorhanden. Keine Aussage über die momentane Beschleunigung.
+
+Der Vergleich prüft jeden Messzeitpunkt beider Spuren in der letzten Sekunde. Wenn sich der Abstand zwischendurch vergrößert, die Führung wechselt oder beide gleichauf sind, entfällt der Aufholhinweis. Der Nettogewinn muss mindestens einen Meter betragen. Die geglättete Startbewegung kann den Hinweis zusätzlich unterdrücken, wenn die Figuren zuletzt sichtbar auseinanderlaufen. Die Glättung liefert selbst keine Tempowerte. Gleichauf bedeutet weniger als 0,1 m Abstand im Replay. Für den Zieleinlauf gelten die erfassten Zeiten.
+
+Die isolierte Browserprobe für 60 m simuliert einen späteren Sieger, der erst zurückliegt, nach drei Sekunden Tempo zulegt und überholt. Nach 5,25 s beide Geschwindigkeiten gegen die Rohspuren prüfen und sicherstellen, dass der Zusatz in die linke Spalte passt. Nach 7,60 s muss sich die Führung gedreht haben. Am ersten und letzten Zielzeitpunkt darf kein Aufholhinweis erscheinen. Zusätzlich lokal mit 10.000 synthetischen Paaren bei versetzten Abtastungen geprüft. Startversatz je 0 bis 499 ms, Intervalle 460 bis 540 ms. Keine Geräte- oder GNSS-Messung.
+
+[Beide Perspektiven in Chromium](review/v358-aufholen.webp). In der synthetischen 60-m-Probe bei 5,25 s lag der spätere Sieger mit 24,3 m noch 4,2 m zurück. Beide Ansichten zeigten 9,5 und 5,0 m/s und den Aufholhinweis unter dem höheren Wert. Bei 7,60 s bestätigte die Prüfung die umgekehrte Reihenfolge. Die Werte stammen aus der Probe und sind keine Messung der Ortungsgenauigkeit.
+
+## V359 · Externe Beta und Unterbrechungen
+
+### Bestandsprüfung vom 17.12.2026
+
+RUNNIT-BETA, PostgreSQL 17. Nur Katalogabfragen. Keine Daten aus Profilen, Sitzungen, Meldungen oder Läufen gelesen. Keine Installation oder Änderung. Die tatsächliche Laufumgebung bleibt für die externe Freigabe offen.
+
+| Prüfung | Beobachtung | Auswirkung |
+| --- | --- | --- |
+| [Eingang des Sprint-Upgrades](../db/release-candidates/sprint_slot_input_preflight.sql) | Eine Ergebniszeile, alle 16 Werte wahr. | Der geprüfte Altstand stimmt mit dem Eingang der [Upgrade-Probe](fresh-database-rehearsal.md#legacy-sprint-inventory-and-transition) überein. Die Speicherregel für Ghost-Läufe enthält noch 50, 75 und 100 m. Die neue 60-m-Ablage ist nicht verfügbar. |
+| [Street-Schnittstellen](../db/release-candidates/street_contract_preflight.sql) | Für alle 16 Einträge fehlt die erwartete Signatur. | Private und geteilte Strecken, reserviertes Training, Kontakte, Nachrichten, Crew, Kalender und Meldefunktionen sind gegen diesen Stand nicht vollständig nutzbar. |
+| Zusätzlicher Namensabgleich der vom Client verwendeten Funktionen in `pg_catalog.pg_proc` für `public` | Unter anderem fehlen `duel_server_clock`, `duel_replay` und `get_duel_history_pairs`. Die ebenfalls fehlende Funktion `street_private_duel` gehört ausschließlich zum Webexperiment. Der reguläre Terminstart benötigt `rival_duel_start` aus der 16er-Prüfung. | Die getrennten Browser- und SQL-Proben sind keine verbundenen 1v1-Nachweise. Es gilt weiterhin die [Freigabegrenze des Replay-Kandidaten](duel-replay.md). |
+| [Bestehende iOS-Pipeline](../.github/workflows/ios-preview.yml) | Der verbundene signierte Modus für das bekannte Projekt ist auf die interne Beta begrenzt. | Vor externem Test die echte Kontenumgebung, Freigaben, Löschweg und Rechtsinformationen prüfen. Keine Umdeklaration als synthetisches Projekt. Kein neuer Apple-Upload. |
+
+Die 35 lokalen Python-Tests der vier Werkzeuge für Eingang, Sprint-Upgrade, Probelauf und Rivalen bestehen. Das ersetzt weder eine Wiederherstellungsprobe noch die Prüfung des Mischbetriebs. Keine Sammelinstallation der für Wegwerfdatenbanken vorgesehenen SQL-Pakete.
+
+### Prüfungen im regulären Einstieg
+
+- Ghost auf diesem Gerät nach ausdrücklicher Bestätigung entfernen. Bei Abbruch, Escape, Konto- oder Spurwechsel die gespeicherten Werte erhalten. Die Browserprobe ersetzt bei gleicher Endzeit einen Zwischenwert aus demselben und aus einem zweiten Tab. Nach bestätigter Entfernung müssen ein zweites Konto, eine andere Distanz und der Street-Testbereich unverändert sein. Web Storage bietet kein atomisches Vergleichen und Löschen über mehrere Tabs.
+- Native Diagnose bei fehlender Armierungsantwort nach 15 s auslaufen lassen. Ein später Bericht darf den Nachfolger nicht beeinflussen. Bei unbestätigtem Stopp nur den Stopp der alten Kennung nachprüfen. Keine Änderung der Rennwertung oder der U09-Abnahme.
+- Revanche bei Netzverlust und beim Verlassen ausblenden. Bei Rückkehr erst nach neuer Kontaktprüfung anbieten. Kein Abruf bei verfrühtem Online-Ereignis aus einer pausierten Seite.
+- Street Routes nach einem simulierten HTTP 503 erneut prüfen. Name und zweite Fußwegalternative bleiben erhalten. Nur die bewusste Auswahl des privaten Speichers mit anschließendem Speichern darf eine Schreibanfrage auslösen.
+- In „Meine Looks“ führen die Team-Schaltflächen direkt zu Zak und Zoe mit Visier. Hoodie-Varianten und drei Speicherplätze bleiben erhalten. Die Vorschau und zweimaliges Rückgängigmachen dürfen den gespeicherten Look nicht ändern.
+
+[Chromium 50029936135](https://github.com/Tokioace/Runnit/actions/runs/50029936135) und fünf weitere Prüfungen bei `36a2d156` bestanden. Sichtprüfung mit synthetischen Daten.
+
+- [Ghost](review/v359-ghost.webp) zeigt vorher, nachher und die Rückfrage mit Distanz und Zeit. Entfernen und Abspielen bleiben getrennt.
+- [Street Routes](review/v359-routes.webp) zeigt den erneuten Versuch und die wieder verfügbare Speicherwahl mit unverändertem Namen und 441 m. Die Ausschnitte zeigen die Bedienelemente im Editor.
+- [Meine Looks](review/v359-looks.webp) zeigt vorher und nachher bei 390 px und die schmale Fassung bei 320 px. Die Team- und Hoodie-Varianten sind getrennt beschriftet.
+
+## V360 · Home, Sprint und Profil
+
+Aus dem Überblick über 156 Ansichten ausgewählt.
+
+- Home bündelt die sekundären Ziele mit cyanfarbenen Pfeilen und schrägen Chromkanten. Die primäre Aktion behält das leuchtende Grün.
+- Sprint rückt die Athleten oberhalb der Distanzen ins Bild. Bei 320 × 568 px prüft Chromium für Solo, Ghost und 1v1 den vollständigen Standort-Hinweis neben der mindestens 44 × 44 px großen Suche, den Abstand zur Navigation und den Treffer am unteren Tastenrand.
+- Profil zeigt Name, Level und segmentierten XP-Fortschritt mit den vorhandenen Kontowerten. Keine zusätzliche Rangwertung.
+
+Die Konto-Upgrade-Probe öffnet die Rückfrage für den gespeicherten 60-m-Ghost, bricht ab und prüft Fokus und unveränderte Spur. Die isolierte PostGIS-Probe führt im 951-Test nach dem Sprint-Upgrade die Street-Skripte an einem Speicherpunkt aus. Erwartet werden 16 fehlende und danach 16 passende Signaturen, Zugriff auf das historische Duell und den alten Ghost als Eigentümer und Rücknahme auf den Sprint-Zwischenstand. Nur synthetische Testdaten. Die Transaktionsprüfung belegt keine Wiederherstellung aus einem Backup.
+
+V360 bei `d6cc5b9b` mit sechs erfolgreichen Prüfungen. [Chromium](https://github.com/Tokioace/Runnit/actions/runs/50032513362) zeigt im [direkten Vergleich](review/v360-design.webp) oben V359 und unten V360. Die Standortinformation steht bei 320 px vollständig über der Navigation. Abstand und Trefferfläche wurden für die drei Modi ohne gespeicherten Ghost geprüft. Der historische Eintrag bleibt als Archiv gekennzeichnet. Die [isolierte SQL-Probe](https://github.com/Tokioace/Runnit/actions/runs/50032513599/job/154233657162) bestätigt 16 fehlende und anschließend 16 passende Signaturen, den erhaltenen historischen Zugriff und das Zurücksetzen auf den Zwischenstand.
+
+## V361 · Bildvergleich und Mischbetrieb
+
+- Der Browserlauf erstellt das zusätzliche Artefakt `street-design-review` aus benannten synthetischen Bildschirmaufnahmen. Je sechs Ansichten pro Reihe, dieselbe Reihenfolge bei 320 × 568 und 390 × 844. Die zehn Reihen decken unter anderem Menü, Creator, GPS, Ergebnisse, Ranglisten und Fehlerzustände ab. Weitere Zustände wie Replay und Querformat bleiben in den separaten Prüfungen. Die Übersicht dient der Sichtprüfung und ist keine automatische Designabnahme.
+- Street Routes verwendet Eisblau für die ausgewählte Wegvariante. Die durchgezogene Linie bleibt erhalten. Bei einem Speicherfehler stehen Warnung und erneuter Versuch zusammen. Die Browserprobe betätigt „Prüfen“ und kontrolliert danach die obere und untere Trefferfläche von „Speichern“ oberhalb der Navigation bei beiden Breiten.
+- „Meine Looks“ richtet Bühne und Farbstreifen der drei Plätze aus. Die Löschtaste trägt die Nummer des belegten Platzes. Kontrolle bei 320 × 504, 568 × 320 und 390 × 844.
+- Die PostGIS-Probe wechselt innerhalb einer Transaktion zwischen zwei Logins desselben Testkontos. Ein aktives 60-m-Duell soll im alten Client unsichtbar bleiben und dennoch einen zweiten Start sperren. Nach Ablauf des älteren Logins darf auch ein anderer Versionsheader keine Rechte zurückgeben. Die erste Sitzung soll das Duell und das Archiv weiter lesen können. Keine Aussage über gleichzeitig konkurrierende Datenbankverbindungen.
+- Bei zwei simulierten Geräteuhren mit +1,5 s und −2,2 s Versatz fiel das GO nach erfolgreichem Serverabgleich im Test zusammen. Ohne erfolgreiche Zeitabfrage lagen die simulierten Starts 3,7 s auseinander. Dieser Versuch veranschaulicht das Risiko des Rückfalls auf die lokale Uhr, keine Gerätemessung. Vor externer Freigabe müssen die Serverfunktion und der Start auf zwei iPhones geprüft werden.
+- [TestFlight](ios-native-preview.md#v361--testflight-upload-retries) schließt einen zweiten Upload mit unveränderter Laufnummer bei erneuter Ausführung aus.
+- Die reguläre 1v1-Lobby ergänzt nach erfolgloser Kalibrierung ohne noch gültige Messung einen Hinweis zum möglichen Startversatz. Bei erfolgreicher neuer Messung verschwindet er. Die 60-m-Browserprobe simuliert fehlende Serverzeit beim Gastgeber und erneuten Abgleich vor Ready. Das zusätzliche Bild `duel-60.webp` zeigt beide Lobby-Zustände und den Weg bis zum Ergebnis. Keine Änderung der Startzeit oder der Toleranzen.
+
+V361 `92ea561b` mit sechs erfolgreichen Prüfungen. [PostGIS](https://github.com/Tokioace/Runnit/actions/runs/50034452251/job/154240316187) bestätigte den Wechsel der beiden Testlogins, Ablauf, Trainingssperre, Wiederaufnahme und Rollback. [Chromium](https://github.com/Tokioace/Runnit/actions/runs/50034452225) lieferte 20 Reihen mit je sechs Bildern und eine separate 60-m-Reihe. Spindböden ausgerichtet, Speichern nach „Prüfen“ sichtbar und unterschiedliche Lobbyhinweise bei fehlender und verfügbarer Serverzeit.
+
+## V362 · Ghost-Hinweis und Serveruhr
+
+Der Trainer erhält ausschließlich die Verfügbarkeit der geprüften lokalen Spur aus dem aktiven Sprintmenü. Ohne Aufzeichnung bleibt der bisherige Hinweis. Mit passender Aufzeichnung folgt der vorhandene GPS-Hinweis in Text und Sprache. Die Information über bereits angezeigte Hinweise bleibt beim Ghost, auch wenn dieselbe Audiodatei wie bei Solo verwendet wird. Abstände bei geladener Spur und Tastaturfokus für kleine Anzeigen nachjustiert. Die Chromium-Probe wechselt den lokalen Ghost während eines Hinweises aus einem zweiten Tab und prüft bei 320 × 568 die Standortsuche, die Wiedergabe und das Entfernen. Die gesonderte Audioprobe für den isolierten Street-Modus ist außerhalb des regulären Browserlaufs auszuführen.
+
+Die [lesende Katalogprüfung der Serveruhr](../db/release-candidates/duel_server_clock_preflight.sql) ergab in RUNNIT-BETA am 17.12.2026 `missing`, Rückgabetyp unbekannt. Nur PostgreSQL-Katalog, kein Aufruf der Funktion und keine Nutzerdaten. Diese zusätzliche Prüfung ist getrennt von den 16 Street-Signaturen. Sie prüft auch Funktionskörper, Typ, Überladung und Rechte. Die CI verändert Berechtigungen und falsche Signaturen ausschließlich in der Wegwerfdatenbank. Ein Katalogtreffer allein würde die Erreichbarkeit über PostgREST und den Zeitabgleich auf zwei Geräten offenlassen.
+
+V362 `3970ecd0` bestand alle sechs Prüfungen. Im [Chromium-Lauf](https://github.com/Tokioace/Runnit/actions/runs/50036469664) zeigt die 320er-Reihe den Wechsel von der fehlenden Spur zum GPS-Hinweis, mit Standortsuche oberhalb der Navigation. Die [isolierte SQL-Prüfung](https://github.com/Tokioace/Runnit/actions/runs/50036469659) bestand, die Serveruhr fehlt weiterhin im echten Katalog. Keine Live-Änderung.
+
+## V364 · Sitzungsschutz und visuelle Proben
+
+- Eine erneute Anmeldung desselben Kontos konnte im synthetischen Test bereits vor dem ersten SDK-Lesevorgang die Sitzung tauschen, während der Creator noch den alten Dialog anzeigte. Der Dialog verwendet jetzt den flüchtigen Sitzungsschlüssel. Die Sicherung vergleicht jeden SDK-Lesestand mit der Sitzung, die den Dialog geöffnet hat. Tests decken Laden, Speichern, Löschen, verspätete Antwort und normale Token-Erneuerung sowie die simulierte Wiederherstellung aus 951 ab. Keine Anmeldedaten in React-Schlüsseln.
+- Die Duellliste reserviert unter „Offene Duelle“ Platz für die Abbruchmeldung. Rivals gruppiert Kontakte, Verlauf und Rekorde gemeinsam. Die Prüfungen testen die Trefferflächen bei 320, 390 und 568 Pixeln Breite.
+- Im regulären Browserlauf wird die Demo bei identischem Zeitstand mit fehlendem und verfügbarem Zak-Modell aufgenommen. Danach Kontextverlust und Wiederherstellung prüfen. Beim Schließen der großen 1v1-Wiedergabe beide Bildfolgen in der kleinen Ansicht prüfen.
+
+V363 `45c16283` bestand alle sechs Prüfungen. Die [Chromium-Prüfung](https://github.com/Tokioace/Runnit/actions/runs/50038424965) zeigte die neuen Modelle bereits beim Einstieg und beim Wechsel im Creator. Der gezielte Wechsel zurück zum Hoodie sowie die private Sicherung und der Kontowechsel liefen durch. [Vorher und nachher](review/v363-einstieg.webp) sowie [1v1 und Ghost](review/v363-duell-ghost.webp) aus dem regulären Build mit synthetischen Konten, ohne Apple-Gerät.
+
+V364 `47d2b58b` bestand alle sechs Prüfungen. [Stadion im regulären Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/50040725084) und [Bildvergleich](review/v364-stadion.webp).
+
+## V365 · Beta und Sitzungswechsel
+
+- 1v1 merkt sich den Widerruf auch dann, wenn der Browser bereits offline ist und die Benachrichtigung noch fehlt. Nach Rückkehr wird der Status geprüft. Der erneute Widerruf bleibt eine bewusste Aktion. Lokal gesperrte Daten gelten damit noch nicht als serverseitig widerrufen.
+- Nach dem Ausblenden der Lobby wird die Serverzeit neu abgeglichen. Der Test simuliert auch einen verspäteten Zeitstempel bei eingefrorener Uhr. Der echte Geräteversuch bleibt offen.
+- Streckentraining und Community prüfen bereits vor dem ersten Zugriff die Anmeldung der geöffneten Ansicht. Bei Abmeldung endet die Reservierung lokal. Eine laufende Aufräumanfrage behält ihre ursprüngliche Berechtigung.
+- Im weiterhin deaktivierten Löschdialog muss eine zum Konto passende Zeile den Eingang belegen. Bei unklarem Ausgang nach dem Absenden bleibt nur die Statusabfrage. Vor Freigabe zusätzlich den Austausch der Anmeldung bei gleicher Konto-ID absichern.
+- Beim Wechsel zur Liste werden Karteninhalt und Kartensteuerung gemeinsam verborgen. Die Browserprobe prüft Anzeige, Tastaturfokus und Rückkehr samt Quellenangabe. Der native Webbuild vergleicht den vollständigen Street-Ordner byteweise mit der Vorlage und verlangt beide Athleten, Replay-Varianten und Stimmen.
+
+V365 `7dca6174` bestand alle sechs Prüfungen. Im [Chromium-Lauf](https://github.com/Tokioace/Runnit/actions/runs/50063318226) verschwinden Kartengrafik und Quellenangabe gemeinsam hinter der Liste. [Vergleich bei 320 Pixeln](review/v365-karte.webp), oben V364 und unten V365. Bei 390 Pixeln verbleibt ohne Standort noch viel Leerraum.
+
+## V366 · Kontodialoge und Datenschutz
+
+- Die Kontoansichten verwenden die lokale Sitzungsnummer. Bei Erneuerung des Tokens bleibt der Entwurf erhalten. Nach einer Neuanmeldung beim selben Konto werden offene Ansichten zurückgesetzt. Die Browserprobe öffnet den Ranglisten-Datenschutz bei 320 und 390 Pixeln ohne Scrollen. Ein synthetischer Passwortentwurf wird nie abgesendet.
+- Beim Speichern von Passwort, Name, Profil und Schrittkalibrierung prüft die App die vom Auth-SDK tatsächlich gewählte Anmeldung unmittelbar vor dem Versand. Der Test mit absichtlich verzögertem Antwortinhalt reproduzierte eine Wiederherstellung der alten Sitzung. Nach der Korrektur behielt das SDK die zweite Anmeldung. Ein bereits versandter Auftrag lässt sich clientseitig nicht rückgängig machen.
+- Namensabgleich und Ranglistenfreigabe verwenden das beim Abgleich gewählte Token. Löschanfragen bleiben deaktiviert. Ihre synthetischen Tests decken den Wechsel beim Öffnen, während der Identitätsprüfung und vor der Bestätigung ab. Keine echten Konten verändert.
+- Die CodeQL-Hinweise 131 und 132 zu V365 betrafen den Vergleich der Street-Dateien. Der Build öffnet jetzt ohne Linkverfolgung, prüft und liest denselben Dateideskriptor. Die lokalen Tests weisen Verknüpfungen zu inhaltsgleichen Dateien und Verzeichnissen auf beiden Seiten zurück.
+- Für den regulären privaten Terminstart gilt der Weg über `AccountDuelCheckIn` und `rival_duel_start`. Die Bestandsprüfung V359 unterscheidet nun ausdrücklich den isolierten Testadapter.
+
+V366 `291f33b8` mit sechs erfolgreichen Prüfungen und beiden geschlossenen CodeQL-Hinweisen. [Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/50065583760) mit Erneuerung und neuer Anmeldung. [Kontodialoge](review/v366-datenschutz.webp) links V279b und rechts V366 bei 320 und 390 Pixeln. Die synthetische Lautstärke der Rennsignale unterscheidet sich zwischen den Testkonten.
+
+## V367 · Standort und Beta-Probe
+
+- Ohne GPS bleiben Standortprüfung und ungewertete Rennvorschau klar getrennt. Eine leere Antwort während der Standortsuche belegt keine Abwesenheit von Duellen. Die bisherige Testkarte enthielt bei Zoomstufe 2 keine Kacheln. Die neue Testansicht zeigt eine fiktive Küste. Sie gehört ausschließlich in die Bildschirmprüfung. Der Vergleich mit V365 enthält damit einen Wechsel der Kartengrundlage.
+- Alle sieben Aktionen für geteilte Strecken berücksichtigen die Anmeldung der geöffneten Ansicht und den Abbruch der jeweiligen Aktion. Die SDK-Prüfung mit synthetischen Konten trennt einen regulären Tokenwechsel von der erneuten Anmeldung desselben Nutzers.
+- [Kurze Bewegungskontrollen](ghost-native-acceptance.md#v367--zu-kurze-kontrollen) mit fehlender Auswertung zählen nicht als fehlerfreie Messung.
+- Die neue [Paarprüfung](duel-replay.md#prüfung-vor-der-beta) ergab in RUNNIT-BETA zweimal `missing-signature`. Nur Metadaten gelesen. Kein Funktionsaufruf auf Anwendungsdaten, keine Migration. In der Testdatenbank sollen bestehende Ergebnisse lesbar bleiben, der historische Lauf keine fremde Spur liefern und eine abgelaufene Anmeldung keinen Replay-Status erhalten. Alle Änderungen am Testbestand werden zurückgerollt.
+
+- Für `fc43ef5c5b679c577471c3349bf751d2c4fa1745` bestanden alle sechs GitHub-Prüfungen einschließlich der [Browserprobe](https://github.com/Tokioace/Runnit/actions/runs/50067749417). [Standort vorher und nachher](review/v367-standort.webp) mit 320 und 390 Pixeln. Die künstliche Küste gehört nur zur Offline-Prüfung.
+
+## V368 · Profil und private Strecken
+
+- Die Kontoansicht verwendet das zum gespeicherten Outfit gehörende Porträt. Ohne hinterlegte E-Mail-Adresse entfällt die widersprüchliche Warnung über eine fehlende Bestätigung. Musik und Rennsignale lassen sich im Kontodialog aufklappen. Die Browserprobe prüft die Tastaturreihenfolge und den Wert nach erneutem Öffnen.
+- Der gemeinsame Streckenzugriff prüft die beim Öffnen verwendete Anmeldung und trennt deren Lebensdauer von der gerade sichtbaren Ansicht. Private Listen, Details, Änderungen und Rücklesen verwenden diesen Schutz ebenfalls. Die Trainingsprobe zählt die zusätzlichen Identitätsprüfungen für den Streckenabruf getrennt von der Startfreigabe.
+- [Temporärer Webbuild für die Geräteprüfung](ios-native-preview.md#v368--offline-prüfung-der-webinhalte-für-geräte) mit langen Testtexten und bewusst verlorener Antwort auf die Kontoanfrage. Keine Änderung der Freigabeschalter.
+
+- Die erste Probe hat nach genau einer Anfrage einen fehlenden Testabruf für das persönliche Duellarchiv gemeldet. V368.1 prüft die Eigentümerbindung auch dafür. Bei `8a28adc8ff9d4d249f671b560d3a82fba5b07fa3` alle sechs Prüfungen erfolgreich. [Chromium](https://github.com/Tokioace/Runnit/actions/runs/50070473695), [Konto vorher und nachher](review/v368-konto.webp) und [synthetische Rechtstexte und Statusabfrage](review/v368-geraeteprobe.webp). Kein echtes Konto betroffen. Beim Scrollen verschwindet der Dialogkopf noch.
+
+## V369 · Wochenansicht und Zielvergleich
+
+- Die Balken über dem Wochenziel zählen abgeschlossene Läufe. Die Einheit ist jetzt direkt über der Grafik sichtbar. In der kleinen Rangliste müssen die letzten Textzeilen unter „Wertung“ und „Rivalen“ vollständig im sichtbaren Bereich liegen. Der Browsertest misst dafür den Text selbst.
+- Im gemeinsamen [Replay](street-studio.md#v369--haut-und-knappe-zieleinläufe) werden die Anzeige der Bahn, die eingeblendete Zeit und die Sprachausgabe des Zeitreglers bei beiden Ankünften miteinander abgeglichen. Der erste Zieleinlauf darf für die andere Bahn noch keinen Zieleinlauf anzeigen.
+
+- Alle sechs Prüfungen für `2b57f1feeb6a6daaaa6b39fe6b81d5fafc2aef9b` erfolgreich. [Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/50072492921), [Wertung, Rivalen und Woche](review/v369-woche.webp) oben vorher und unten nachher bei 320 Pixeln. [Creator](review/v369-creator.webp) links vorher, rechts nachher. [Aufholjagd und erster Zieleinlauf](review/v369-ziel.webp) in einem synthetischen 60-m-Duell. [PostgreSQL](https://github.com/Tokioace/Runnit/actions/runs/50072492904) hat die beiden Abbrüche bei aktiven Duellen unter Sperre bestätigt.
+
+## V370 · Gerät und Streckentraining
+
+- [Build auf dem iPhone erkennen](ios-native-preview.md#v370--build-auf-dem-iphone-erkennen). Die Browserprobe simuliert die lokale Herkunft und den Buildbeleg im Speicher, öffnet ihn auf 320 Pixeln an der Anmeldung sowie nach der Wiederherstellung des Kontos im Profildialog. Das ist keine Prüfung der echten WKWebView.
+- Im Kontodialog scrollt das Formular getrennt vom Kopf. Der Schließen-Knopf muss bei Bestätigung, unklarer Antwort und Eingangsbestätigung erreichbar bleiben.
+- Die lokale Streckenskizze zeigt vor der Karte, wann der Entwurf verloren geht. Bei wenig Höhe nutzen Standort und Kartenstatus dieselbe Zeile. Der GPS-Start und die Markierungen A und B werden im Browsertest überprüft. Bei fehlgeschlagener Duellsuche auf der Karte ergänzt „Ladefehler“ das Warnsymbol.
+- Laufende Trainings zeigen Gesamtstrecke, Fortschritt und Reststrecke in ganzen Metern. Die Restanzeige wird erst nach dem Runden der anderen beiden Werte ermittelt. Auf der 111-m-Teststrecke stehen damit nach 56 m noch 55 m aus. Die Anzeige bleibt vor der Ziellinie bei mindestens einem verbleibenden Meter. Wegverfolgung, Audioereignisse und gespeicherte Messwerte verwenden dieselben Rohwerte wie zuvor.
+- Bei `1665ab567007fc2d3d9f9a0b7357d02d38875a39` waren alle sechs Prüfungen erfolgreich. [Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/50074659139), [Strecken](review/v370-strecken.webp) oben vorher und unten nachher bei 320 Pixeln. [Buildhinweis und Kontodialog](review/v370-testbuild.webp) mit künstlichem Beleg 1234 im Browser. Keine Signierung oder Verteilung.
+
+## V372 · Streckendetails und Ghost-Verlauf
+
+- Im Entwurf bei 320 × 568 Pixeln war das Höhenprofil hinter der Navigation halb verdeckt. Die Taste „Karte laden“ darf bei schmalen Hochformaten zweizeilig sein. Den vollständigen Hinweis vor der Kartenfreigabe beibehalten. Die Browserprobe prüft die Fläche von Kartentaste und Höhenprofil sowie die Position beider Bedienelemente oberhalb der Navigation.
+- Die [REST-Probe](hosted-auth-smoke.md#v372--compatibility-during-the-951-upgrade) für ein isoliertes Testprojekt unterscheidet den fehlenden, älteren und aktuellen Client-Hinweis. Alle drei Varianten sind lokal mit simulierten Antworten geprüft. Keine Ausführung an echten Konten.
+- Zak behält das blaue, Zoe das pinke Standardvisier der Teammodelle auch im Vektorreplay mit geändertem Trikotakzent. Die Prüfung umfasst das erneute Öffnen bei Solo, Ghost und 1v1. Die früheren modularen Looks behalten ihre Akzentwahl.
+
+Bei `e2c94dc800dddf9723a107b36e5adc02ca0b208d` alle sechs Prüfungen erfolgreich. [320 × 568 vorher und nachher](review/v372-strecke.webp), [Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/50079557782), [isolierte SQL-Probe](https://github.com/Tokioace/Runnit/actions/runs/50079557764). Das Höhenprofil ist rechts vollständig zugänglich.
+
+## V373 · Coach und Sound, installierte Web-App
+
+Bei 390 × 844 Pixeln soll die unterste Reihe mit Tutorial und Intro in der eingeklappten Soundansicht schon beim Öffnen vollständig sichtbar sein. Die Kopfzeile und die Abstände im Hochformat sind dafür insgesamt 30 Pixel kürzer. Bei 320 × 568 Pixeln bleiben beide Links nach Scrollen erreichbar. In der Browserprobe zählen neben der Höhe von mindestens 44 Pixeln auch die Trefferflächen an beiden Rändern.
+
+Der reguläre Web-Einstieg nutzt das lokale R-Symbol der Street-Ansichten, das Touch-Symbol für iOS und Schnellzugriffe auf Reaktionsstart, Sprint und Street Routes. Die bestehende Manifest-ID, der Startpfad und der Geltungsbereich bleiben gleich. Die beiden Web-Builds verweisen weiterhin auf ihre jeweiligen Manifeste. Die native App behält ihr bisheriges App-Symbol und die Bundle-ID. Die lokal geprüften Dateien belegen keine Installation auf dem Homescreen.
+
+Bei `2c6973bb` liefen alle sechs GitHub-Prüfungen erfolgreich. Der [Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/50081587294) zeigt die [Ziellinie](review/v373-ziel.webp) bei 9,40 s mit noch 12,6 m und bei 12,06 s mit endgültigem Vorsprung von 2,66 s. [Coach und Sound](review/v373-coach.webp) bei 390 × 844 links vorher und rechts nachher.
+
+## V374 · Erneut anmelden und auf den Gegner warten
+
+Die Browserprobe für das Upgrade von 951 verwendet nach dem lokalen Abmelden denselben Speicher und wechselt zum regulären Offline-Build. Jetzt über das Formular zum selben synthetischen Konto zurückkehren. Die neue Sitzung muss nach Neuladen im simulierten Vault wiedererkannt werden. Das Profil muss Zoe mit ihrem gespeicherten Outfit und 8,12 s über 60 m zeigen. 12,34 s über 75 m bleiben im Archiv. Der lokale 60-m-Ghost mit 8,00 s bleibt davon getrennt. Haptik bleibt aus und die erneut gelesene Ranglistenfreigabe bleibt privat. Keine echten Konten, Netzaufrufe, Freigaben oder Schlüssel verwenden. U09 und U10 auf iOS bleiben offen.
+
+Bei einem regulären 1v1 nach bestätigter eigener Zielzeit die vollständige lokale Spur ansehen. Bei fehlender Gegnerzeit bleibt der zweite Platzhalter offen. An einem Zwischenpunkt anhalten, den Status während eines Lesefehlers prüfen und bis zur endgültigen Bestätigung beider Zeiten warten. Position und Tastaturfokus im Replay müssen erhalten bleiben. Bei unterbrochener Aufzeichnung oder entzogenem Zugriff darf die Spur nicht erscheinen. Der gemeinsame Abruf bleibt auf die isolierte Probe beschränkt.
+
+In der globalen Rangliste die Lade- und Fehleransicht mit neuem Duellmotiv bei 390 und 320 Pixeln prüfen. Bei 130 Prozent Schriftgröße müssen Hinweis und erneuter Versuch im sichtbaren Kartenbereich bleiben. Die erneute Anfrage darf die gewählte Distanz nicht wechseln.
+
+Alle sechs Prüfungen zu `d3653de2` waren erfolgreich. Die Aufnahmen aus dem [Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/50086128766) zeigen [erneute Anmeldung, Wartezeit und pausiertes Replay nach einem Lesefehler](review/v374-konto.webp) und die [Rangliste jeweils vorher und nachher](review/v374-rangliste.webp). Das [iOS-Projekt 1.1 (1156)](https://github.com/Tokioace/Runnit/actions/runs/50086128784) gehört zum temporären PR-Merge `e2126a6f`. Signieren und Hochladen wurden übersprungen.
+
+## V375 · Reaktionstest und Abschnittszeiten
+
+„Reaktionstest · Ohne GPS“ führt zur Fingerreaktion. Das echte Ghost-Rennen bleibt eine eigene Aktion und verlangt weiterhin eine Aufzeichnung für die gewählte Distanz. Mit und ohne Aufzeichnung bei 320 und 390 Pixeln die Breite, das Linkziel und die Erreichbarkeit der Taste prüfen.
+
+Im großen Replay die Zeiten für vier gleich lange Abschnitte nebeneinander ablesen. Beide Reihen beziehen sich auf dieselben Distanzen. Die Zeiten pro Abschnitt sind Differenzen zwischen den ersten Durchgängen, bei Rückwärtsbewegung zählt die erste Überquerung. Das Fähnchen bezeichnet den schnelleren Abschnitt, nicht den momentanen Führenden oder den Gesamtsieger. Wenn beide Werte auf Hundertstel gleich sind, bleibt das Fähnchen aus. GO und Ziel allein liefern keinen Messpunkt. Fehlt auf einer Seite eine Beobachtung, steht dort ein Strich. Ein Tipp auf die Zeile springt zum Beginn des eigenen Abschnitts. Die animierten Zwischenpositionen bleiben Illustrationen. Für Gast- und lokale Einzelansichten bleibt die bisherige Darstellung der eigenen Zeiten erhalten.
+
+Die erneute Anmeldung prüft genau einen konfigurierten Offline-Endpunkt im regulären Eintrittsmodul. Das behebt [CodeQL 133](https://github.com/Tokioace/Runnit/security/code-scanning/133) im Prüfskript. Ein Vorkommen des Hostnamens an anderer Stelle oder in einer längeren URL genügt nicht. Der verbundene iOS-Build setzt eine direkte Antwort mit HTTP 200 und eingeschalteter E-Mail-Anmeldung voraus. Eingeladene Tester können sich auch bei gesperrter Registrierung anmelden. Der Paketvergleich verlangt neben den beiden Streckenpaketen alle 34 deutschen Kapitel und Hinweise von Zak und Zoe selbst dann, wenn eine Datei in beiden verglichenen Verzeichnissen fehlt. Zur getrennten Prüfung von Aufnahme und Text siehe [Stimmen](street-voices.md).
+
+Alle sechs Prüfungen auf `03d906b6` liefen erfolgreich, der CodeQL-Kommentar ist geschlossen. Der [Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/50088934515) prüfte die Zeiten beider Läufer aus beiden Perspektiven. [Abschnitte vorher und nachher](review/v375-abschnitte.webp) zeigen links den Ghost und rechts das 1v1 mit getrennten synthetischen Läufen. Das [kompakte Replay und die Ghost-Auswahl](review/v375-ghost.webp) zeigen den neuen Reaktionstest. Das [iOS-Projekt 1.1 (1157)](https://github.com/Tokioace/Runnit/actions/runs/50088934347) wurde aus dem temporären Merge `ff9e585d` vorbereitet. Kein signiertes Archiv und kein Upload.
+
+## V376 · Wochenziel nach der Rückkehr und Coach-Ansagen
+
+Nach dem erneuten Anmelden mit der synthetischen Sitzung die archivierte Zeit aus dem Profil öffnen. Keine Aktion darf einen neuen 75-m-Lauf anbieten. Über den Verlauf zu Statistik und Wochenziel wechseln. Das gespeicherte Ziel von 3 km abwarten, dann 8,12 s über 60 m mit der archivierten Zeit von 12,34 s abgleichen. In dieser Probe bleiben alle 1v1-Bestzeiten leer. Die lokale Ghost-Spur hat eine eigene Zeit von 8,00 s.
+
+Die reguläre Tour führt über Ghost und 1v1 zu Rivalen. Den tatsächlichen Audioanfang und die sichtbare Seite gemeinsam prüfen. Die Kontenansicht bietet keine Namenssuche im Rivalenverlauf. Dort gilt jetzt der Hinweis zum Vergleich gleicher Distanzen. Die geschnittenen [GPS-Ansagen](street-voices.md) von Zak und Zoe werden aus den lokalen Dateien decodiert. Die Prüfung hört keine Kopfhörer oder iPhone-Lautsprecher ab.
+
+Für den späteren Geräteversuch gibt es eine [lokale Paarauswertung](duel-two-device-recovery-matrix.md#v376--zielreihenfolge-auf-zwei-geräten-vergleichen). Leere oder doppelt verwendete Protokolle zählen nicht als erfolgreiche Vergleiche. Der Test mit leeren Vorlagen liefert null ausgewertete Rennen.
+
+Alle sechs Prüfungen auf `f6a95df5` liefen erfolgreich. Die [Aufnahmen](review/v376-statistik.webp) aus dem [Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/50091181895) zeigen die Rückkehr zum Profil, das Archiv, das Wochenziel mit getrennten Bestzeiten und die Tour mit Zoe. Die Zeit im Archivbild ist während der Einblendung noch blass. [iOS 1.1 (1158)](https://github.com/Tokioace/Runnit/actions/runs/50091181695) wurde aus dem temporären Merge `2c08908b` vorbereitet. Kein signiertes Archiv und kein Upload.
+
+## V377 · Duellliste und Bahnsuche
+
+1. Im regulären Kontobuild direkt `/map?view=list` öffnen. Die GPS-Beobachtung, die eigenen offenen Duelle und die Suche im Umkreis laufen bereits. Dabei dürfen noch keine 3D-Karte, Kartenstile oder Kacheln geladen werden. Die erste Karte öffnen, auf 2D stellen und über die Liste zurückwechseln. Kamera, Canvas und GPS-Beobachtung bleiben erhalten.
+2. In der 60-m-Bahnsuche das synthetische Testoval finden und vor der Kartenfreigabe die Seite ausblenden. Die alte Entfernung muss verschwinden. Ohne erneutes Antippen dürfen weder Standort noch Karte angefordert werden. Die gerundete Ortsangabe an Overpass vor dem erneuten Suchen erläutern.
+3. Karte laden und die Prüfung vor Ort bestätigen. Beim Verlassen und Wiederherstellen der Seite muss auch dieser Haken verschwinden. Dieselbe Bahn erneut suchen. Erst nach erneutem Laden und erneuter Bestätigung lässt sie sich als privater Entwurf öffnen. Die Offline-Probe ersetzt keine Prüfung des Standortwechsels auf iOS.
+4. Eine abgewiesene Weiterleitung beim Berechnen des Fußwegs wie einen ausgefallenen Dienst behandeln. Die Wegpunkte bleiben für eine manuelle Planung verfügbar. Keine automatische Luftlinie. Die Anfragen an Overpass, FOSSGIS, Photon und den Höhendienst folgen keinen Weiterleitungen.
+
+Alle sechs Prüfungen auf `8cea720a` bestanden. Im [Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/50093573760) wurden die [erneute Standortabfrage](review/v377-bahnsuche.webp) bei 320 Pixeln und [Karte und Liste](review/v377-duellkarte.webp) mit synthetischen Daten geprüft. [iOS 1.1 (1159)](https://github.com/Tokioace/Runnit/actions/runs/50093573694) wurde aus dem temporären Merge `625b0f9f` vorbereitet. Kein signiertes Archiv und kein Upload. CodeQL 134 betraf die Prüfung einer Liste von URLs mit Array.includes. V378 prüft jede vollständige Adresse explizit auf Gleichheit.
+
+Das [isolierte SQL-Paket](https://github.com/Tokioace/Runnit/actions/runs/50093573740) mit SHA-256 `d05df3cd8e61e150f79f03b0b5711673cece1a4585b5a4dc4341ace3aaf73e06` wurde nach dem Download erneut gegen den Quellstand geprüft. Manifest, Installation und Rücknahme stimmen byteweise überein. Kein Zugriff auf Nutzerdaten und keine Ausführung auf RUNNIT-BETA.
+
+## V378 · Trainingstage und Creator
+
+**Archiv und Statistik.** Beim erneuten Anmelden mit dem synthetischen 951-Konto die 75-m-Zeit öffnen. Der Zeitbalken muss auch mit aktivierten Animationen direkt lesbar sein. Bei einem frischen Zieleinlauf bleibt die Animation. Unter Bestzeiten sind 1v1 und Training getrennt. Solo und Ghost liegen in derselben Tabelle ohne eindeutiges Feld für die damalige Wahl. Eine gespeicherte Trainingszeit belegt deshalb kein Rennen gegen einen Ghost.
+
+Im geladenen Verlauf die beiden Trainings vom 10. und 11. September 2026 mit ihren gemessenen 75 und 60 Metern prüfen. Erwartet werden zwei Läufe, zwei Tage und gerundet 0,14 km. Mehrere Läufe am selben lokalen Kalendertag erhöhen nur die Laufzahl. Ungültige, abgebrochene und zukünftige Trainings sowie Duelle erhöhen die Zahl der Trainingstage nicht. Fehlende Streckenwerte bleiben bei der Entfernung unberücksichtigt.
+
+**Creator.** Bei 320 × 568 und 390 × 844 mit Zak und Zoe die vollständige Farbpalette sowie den Abstand zum unteren Menü prüfen. Im kurzen Hochformat alle sechs Farben an festen Bildschirmkoordinaten antippen. Kein automatisches Scrollen durch die Testhilfe. Bei geringerer Höhe darf die Leiste weiter scrollen.
+
+**60-m-Wiederholung.** Im isolierten PostgreSQL-Test die eigene und die fremde Spur aus beiden Perspektiven mit dem gespeicherten Ergebnis vergleichen. Ohne die 60-m-Kennung müssen Freigabe, Status und Abruf geschlossen bleiben. Der Widerruf muss beide Spuren und die zugehörigen Sitzungsmarkierungen entfernen. Auch ein erneuter Wechsel zum aktuellen Client darf den Zugriff nicht wiederherstellen. Der Test simuliert den fehlenden Header des 951-Clients mit Testkonten und setzt seinen Datenstand über einen Savepoint zurück.
+
+Alle sechs Prüfungen auf `b5d715d9` bestanden. Im [Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/50097141367) ließen sich alle sechs Farben bei 320 × 568 ohne Scrollen auswählen. [Creator vorher und nachher](review/v378-creator.webp) mit Zak links und Zoe rechts. In der unteren Reihe sind alle Farbfelder vollständig sichtbar. [Archiv und Statistik](review/v378-archiv.webp) vergleichen die erste Einblendung mit der direkt lesbaren Zeit und zeigen den neuen Trainingsblock. CodeQL 134 ist geschlossen. Der [isolierte SQL-Lauf](https://github.com/Tokioace/Runnit/actions/runs/50097141170) prüfte die beiden Perspektiven und den Widerruf erfolgreich. Die drei Dateien im heruntergeladenen Testpaket stimmen mit V377 und der lokalen Neuerzeugung überein. Das [iOS-Projekt 1.1 (1160)](https://github.com/Tokioace/Runnit/actions/runs/50097141156) wurde aus dem temporären Merge `98eab8d0` vorbereitet. Kein signiertes Archiv und kein Upload.
+
+## V379 · Profil auf kurzen Bildschirmen
+
+Bei 320 × 568 und normaler Schrift ein Konto mit zwei letzten Läufen laden. Einmal dieselbe Distanz mit 23 ms Zeitunterschied und Formdiagramm prüfen, einmal unterschiedliche Distanzen ohne Diagramm. Vor jedem Scrollen müssen Rekord, Creator, letzte Rennen, Schnellzugriffe und die Profiloptionen mit Coach und Sound, Tutorial und Intro oberhalb der Navigation erreichbar sein. An beiden Rändern der mindestens 44 × 44 Pixel großen Tasten die Berührungsziele kontrollieren. Die Kontoeinstellungen darunter bleiben durch Scrollen erreichbar. Große Schrift und lange Namen dürfen den Inhalt weiterhin verlängern.
+
+Alle sechs Prüfungen auf `adc3e1e2` bestanden. Im [Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/50099326858) waren in beiden Varianten alle geprüften Touchflächen vor dem Scrollen erreichbar. Im [Profilvergleich](review/v379-profil.webp) zeigen die unteren Aufnahmen bei 320 × 568 den vollständigen Zugang zu Coach und Sound, Tutorial und Intro. Das [iOS-Projekt 1.1 (1161)](https://github.com/Tokioace/Runnit/actions/runs/50099326973) wurde aus dem temporären Merge `a98486bf` vorbereitet. Kein signiertes Archiv und kein Upload.
+
+## V380 · Verbindung nach dem Zieleinlauf
+
+Eine vorhandene eigene Duellzeit von 8,21 s bestätigen und die nächste Abfrage der Ergebnisse scheitern lassen. Die eigene Zeit muss lesbar bleiben. Jetzt ist unklar, ob die zweite Zeit inzwischen eingetroffen ist. Deshalb darf der Bildschirm den zuletzt bestätigten Stand zeigen, aber keine aktuelle Aussage über eine fehlende Gegenzeit treffen. Den nächsten Abruf ohne Antippen abwarten. Bei erneutem Fehler die manuelle Statusprüfung anbieten. Das automatische Aktualisieren bei sichtbarer Seite bleibt erhalten. Bei erfolgreichem Lesen muss die Warnung verschwinden. Solange das Paar und der Abschluss nicht bestätigt sind, darf keine Platzierung erscheinen.
+
+Die [Wiederherstellungsprobe](fresh-database-rehearsal.md#v380--restoring-the-synthetic-951-account-history) und die [Auswertung der privaten Versuche](duel-two-device-recovery-matrix.md#v380--mehrfach-verwendete-berichte) decken unterschiedliche Risiken ab. Sie liefern keine echten Referenzläufe.
+
+[Gerenderte 1v1-Zielansichten](review/v380-zielstatus.webp) aus [Chromium V380](https://github.com/Tokioace/Runnit/actions/runs/50103700072). Links steht die Gegenzeit aus, in der Mitte scheitert die Abfrage. Rechts sind beide Zeiten gespeichert, die Entscheidung ist noch offen. Bei 320 × 568 sind im Fehlerfall eigener Wert, Status, Prüfen und Abbrechen vollständig sichtbar.
+
+## V381 · Speicherstatus nach dem Sprint
+
+Im [Kontotest](../scripts/qa-account-street.mjs) den 100-m-Sprint im Testdienst speichern und die Antwort mit HTTP 503 unterbrechen. Ein leeres Ergebnis und selbst eine Abweichung von einer Millisekunde dürfen den Lauf weder als bestätigt anzeigen noch für die Wiederholung oder den Ghost freigeben. Mit „Speicherstatus prüfen“ den passenden Datensatz lesen. Distanz und Zeit erscheinen am Platz der Taste. Dieselbe Stelle sofort nochmals antippen. Die Zielansicht muss geöffnet bleiben und es darf weiterhin nur einen Schreibversuch geben. Den nächsten Ghost separat abschließen.
+
+Die Browserbilder heißen `ghost-save-unknown.webp` und `ghost-save-confirmed.webp`. Im Gerätetest zusätzlich eine Verbindungsunterbrechung am Ziel und eine Kontorückkehr prüfen. Automatisches Nachlesen und die manuelle Abfrage dürfen sich nicht überholen.
+
+[Die beiden Aufnahmen](review/v381-speicherstatus.webp) aus [Chromium V381](https://github.com/Tokioace/Runnit/actions/runs/50105954778/job/154489817302) zeigen den unklaren Status und die Bestätigung desselben 100-m-Tests mit 12,44 s. Auch nach zwei Tipps an dieselbe Stelle bleibt das Ziel offen. Das gespeicherte Replay erscheint unter dem Profilknopf.
+
+## V382 · 1v1 nach unterbrochener Bestätigung
+
+Beim regulären [60-m-Duell](../scripts/qa-account-duel.mjs) den ersten Lesezugriff vor der Speicherung leer beantworten. Den Lauf im Testdienst speichern und die Antwort mit HTTP 502 verwerfen. Vor der ersten Folgeantwort die Oberfläche prüfen. Auch ohne einen Lesefehler darf die frühere leere Liste keinen neuen Schreibversuch erlauben. Die nächste Abfrage scheitern lassen. „Speicherung noch nicht bestätigt“ und „Status prüfen“ müssen weiterhin sichtbar sein. Die Antwort auf die manuelle Abfrage kurz verzögern. Mit der eigenen Zeit zum Wartezustand wechseln und erst nach vollständiger Bestätigung beider Teilnehmer werten. Im Test bleibt es bei einem Aufruf von `submit_duel_result` pro Person.
+
+Zusätzlich für 50, 60 und 100 m zwei verschiedene unbestätigte Versuche in [finishRefresh.test.mjs](../tests/finishRefresh.test.mjs) prüfen. Eine erneute Übermittlung desselben lokalen Datensatzes darf nur manuell erfolgen, wenn ein seit dem jeweiligen Fehler begonnener gültiger Abruf für das aktive Duell weiterhin keine eigene Zeit enthält. Die Datenbank schützt weiterhin gegen doppelte Ergebnisse. Die Zeit beider Teilnehmer und das Wiederanlaufen nach Funkverlust bleiben am realen Gerätepaar zu prüfen.
+
+## V382 · Standfläche im Runner Creator
+
+Bei 320 × 568 stand die Figur bei geöffneten Farbtasten oberhalb der leuchtenden Plattform. Die Höhe der Raumgrafik folgt jetzt im kompakten Hochformat dem Ganzkörperausschnitt. [Browserprobe](../scripts/qa-account-studio.mjs) für Zak und Zoe jeweils bei 320 × 568 und 390 × 844. Die Mitte des projizierten Schattens soll höchstens acht CSS-Pixel vom Zentrum der Standfläche abweichen. Den Schatten über den Farbtasten halten und alle Farben erreichbar lassen. Die Messung bezieht sich auf die Raumgrafik und das Schattenelement. Zusätzlich den tatsächlichen Schuhkontakt im Rendering ansehen.
+
+[Vorher und nachher bei 320 × 568](review/v382-creator.webp). Links ist der Ausschnitt aus der V379-Übersicht, rechts die [Chromium-Aufnahme aus V382](https://github.com/Tokioace/Runnit/actions/runs/50108516153/job/154498886387). Oben Zak, unten Zoe. Die leuchtende Fläche liegt rechts sichtbar unter den Schuhen. Bei 390 × 844 blieb die Anordnung auf der Plattform erhalten. Die 1v1-Probe hat im selben Lauf bestanden. Ihr separates Browserarchiv lag mit 33.558.598 Bytes über dem lokalen Transferlimit von 32 MiB. Der visuelle Abgleich dieses Zwischenstands ist noch offen.
+
+## V384 · Überholen in Zeitlupe
+
+Im großen 1v1- oder Ghost-Replay springt „Überholen“ 750 ms vor den ersten klar erkennbaren Führungswechsel und spielt mit Vierteltempo ab. Bei erneutem Tippen soll der Ausschnitt von vorne beginnen. Die angezeigte Zeit bleibt die gemeinsame Rennuhr. Der geschätzte Übergang ist keine offizielle Zwischenzeit. Er wird beim Öffnen aus den beiden vorliegenden Spuren berechnet und weder gespeichert noch gesendet.
+
+Die [Auswertung](../src/street/motion/replayComparison.ts) beginnt frühestens bei 2,5 s. Startanker und Zielanker zählen nicht als Belege. Beide Spuren müssen im betrachteten Abschnitt vorwärts verlaufen und dürfen keine Lücke über 600 ms oder einen Sprung über 12 m/s aufweisen. Vor und nach dem Wechsel muss jeweils mindestens 1 m Vorsprung über mindestens 500 ms erkennbar sein. Die geschätzte Gleichaufposition zwischen den Messpunkten setzt einen Wechsel innerhalb von zwei Sekunden voraus. Ein kurzes Hin und Her blendet die Taste aus. Die Toleranzen dienen nur der Auswahl eines Replay-Ausschnitts.
+
+Im [60-m-Testduell](../scripts/qa-account-duel.mjs) den Sprung von beiden Konten aus prüfen. Auf dem kleinen Bildschirm während laufender Zeitlupe wiederholen und die Szenen bis zum Führungswechsel weiterspielen lassen. Im [100-m-Ghost-Test](../scripts/qa-account-street.mjs) bleibt der neue Lauf durchgehend vorn. Hier darf die Taste nicht auftauchen. Screenshots aus `screens/duel` liegen ab diesem Stand im kleineren Artefakt `street-design-review`. Die gepaarten WebP-Bilder bleiben bei `street-browser-review`.
+
+## V385 · Beide Zieleinläufe direkt ansehen
+
+[Ausgangslage in V384](review/v384-replay.webp) aus der [Browserprobe](https://github.com/Tokioace/Runnit/actions/runs/50113257362). Im Duell läuft Zoe nach 9,16 s ins Ziel, Zak nach 12,27 s. Die ersten beiden Aufnahmen zeigen dieselbe Sekunde aus beiden Konten. Der Abstand von 5,1 m und die Zuordnung von „Holst auf“ müssen beim Perspektivwechsel erhalten bleiben. Das dritte Bild zeigt den 100-m-Ghost mit eigener Bahn. Die Positionsangaben zwischen gespeicherten Punkten sind interpoliert.
+
+- Im großen Replay auf die Flagge bei „Du“, „Rivale“ oder „Ghost“ tippen. Die Wiedergabe pausiert zum gespeicherten Zielzeitpunkt der gewählten Bahn. Beim ersten Zieleinlauf prüfen, dass der andere Runner noch unterwegs ist. Beim zweiten müssen beide das Ziel erreicht haben.
+- Bei 320 × 568 und 390 × 844 die gesamte Anzeige links als Taste prüfen. Mindestens 44 × 44 CSS-Pixel, freie Strecke rechts zum Ziehen und sichtbarer Fokus. Die kleine Vorschau bleibt unverändert. Die [Duellprobe](../scripts/qa-account-duel.mjs) und die [Ghost-Probe](../scripts/qa-account-street.mjs) bedienen die Tasten während laufender Wiedergabe. Die isolierte Prüfung im Browser beinhaltet keine Freigabe privater 1v1-Spuren im Beta-Backend.
+
+## V385 · Duellabbruch nach Verbindungsverlust
+
+[Zielzustände aus V384](review/v384-duel.webp). Die drei Bilder zeigen eine unbestätigte Speicherung sowie den eigenen Zieleinlauf mit und ohne aktuelle Gegnerabfrage. Aus keiner dieser Ansichten ist erkennbar, wer ein Duell beendet hat. Auch der serverseitige Status `abandoned` enthält keine Angabe zum Verursacher.
+
+Die [Realtime-Probe](../scripts/qa-account-realtime.mjs) prüft den verpassten Abbruch auf der Gegenseite und einen eigenen Abbruch mit verlorener Antwort. Nach dem eigenen Zieleinlauf den bestätigten Abbruch einmal serverseitig anwenden, eine 502-Antwort simulieren und den erneuten Statusabruf mit 503 beantworten. Nach dem Neuladen die Antwort für genau dieses Duell zurückhalten. Lokaler Zielbeleg und Duell-ID müssen bis zur Bestätigung erhalten bleiben. Erst danach die Meldung „Duell abgebrochen“ zeigen und beide lokalen Einträge entfernen. Die Zahl der Abbruchaufrufe muss bei eins bleiben.
+
+## V386 · Zielzeit im schmalen Replay
+
+Im [Vergleich der Vollbild-Replays](review/v385-replay.webp) stehen je zwei Browserbilder nebeneinander, zuerst das 60-m-Duell bei 320 × 568, dann der 100-m-Ghost bei 390 × 844. Innerhalb jedes Paars steht links V384 und rechts V385. Die synthetischen Testläufe können unterschiedliche Zeiten und Positionen haben. Im zweiten Bild rutschte die Einheit der Zielzeit „12,085 s“ auf eine eigene Zeile.
+
+Nur das letzte Zeitfeld im gemeinsamen Replay richtet seine Schriftgröße jetzt nach dem Platz in der Taste. Die [Browserprüfung](../scripts/qa-account-duel.mjs) misst den Text der echten Zielzeit sowie den festen Grenzfall „12,085 s“ in einer unsichtbaren Kopie derselben Zeile. Beides muss einzeilig bleiben und in der mindestens 44 Pixel hohen Taste Platz haben. Die gemessenen Zeiten und ihre Rundung bleiben unverändert.
+
+Der [Abbruchvergleich](review/v385-abort.webp) zeigt die Meldung vor und nach V385. Die [Chromium-Prüfung](https://github.com/Tokioace/Runnit/actions/runs/50117089425/job/154529090642) bestätigt beim simulierten eigenen Abbruch genau einen Schreibaufruf und den Erhalt des lokalen Belegs bis zur Bestätigung nach dem Neustart.
+
+## V387 · Gerätezeit und Wiederanmeldung
+
+- Reguläres 1v1 mit zwei simulierten Teilnehmern. Auf 100 m fehlt beim Gastgeber der Zeitdienst, beim Gegenüber steht die Antwort noch aus. Beide müssen „Gerätezeit · Start kann abweichen“ sehen. Auf 60 m muss der vor dem Bereitmelden wiederhergestellte Abgleich den Hinweis auf beiden Seiten vermeiden. Bei 320 Pixeln auch Lesbarkeit und Abbruchtaste kontrollieren. Die Anzeige folgt der Uhr, mit der der Countdown begonnen hat. Spätere Antworten dürfen den Start nicht nachträglich verlegen.
+- Zwei Kopien einer synthetischen 951-Sitzung nach Ablauf öffnen. Bei erfolgreicher Erneuerung genau einen Tokenwechsel und Wiederverwendung beim zweiten Start prüfen, einschließlich 75-m-Archiv und aktuellem 60-m-Lauf. Bei Ablehnung müssen beide Starts ohne private Abfragen im Gastprofil bleiben. Tests nur am isolierten Adapter mit simuliertem Tresor. Der signierte Updateversuch auf dem Gerät bleibt erforderlich.
+
+## V388 · 60 m auf dem bisherigen Server
+
+Der reine Katalogabgleich vom 17.12. ergab für RUNNIT-BETA weiterhin das bisherige Distanzfeld der Ghost-Sitzungen (50, 75 und 100 m), die alte Rekordfunktion und keinen aktualisierten Sprintvertrag. Das 75-m-Archiv bleibt lesbar. Neue Trainingseinheiten über 60 m dürfen dort keinen Kontoeintrag anfordern. Bei 50 und 100 m bleibt die normale Kontowahl erhalten.
+
+- Nur für dieses bekannte Ziel wird beim Build ein Kompatibilitätsschalter gesetzt. Keine Projekterkennung durch Schreibversuche oder Laufzeitabfragen. Ein neues Ziel benötigt die gesonderte Prüfung des Vertrags. Vor dem Abschalten des Schalters für RUNNIT-BETA das echte Upgrade, die Sichtbarkeit aus beiden Clientversionen und die Abnahme auf den Geräten nachweisen. Der Schalter ersetzt keine dieser Prüfungen.
+- Regulärer 60-m-Solo-/Ghost-Lauf mit vollständiger Spur. Die Wiederholung bleibt im aktuellen Ergebnis zugänglich. Nur die eigene, für jeden neuen Lauf zurückgesetzte Checkbox erlaubt einen lokalen Bestghost. Die bisherige Kontoeinstellung darf keine lokale Zustimmung ersetzen. Ausschließlich relative Zeiten und Streckenwerte im bestehenden nutzergebundenen Speicher. Bei Unterbrechung, unvollständiger Spur oder Kontowechsel keine neue lokale Referenz.
+- Keine 60-m-Einladung, Zusage, Teilnahme, Bereitschaft oder automatischer Start. Absagen und Wiederherstellung ausstehender Zielmeldungen erhalten. Die unveränderte App mit aktualisiertem Vertrag und der isolierte Street-Testclient behalten 50, 60 und 100 m.
+- Browserprobe des regulären Bundles nur mit fiktiver URL und Testschlüssel. `RUNNIT_QA_951_CONTRACT=true node scripts/build-native-preview-web.mjs`, dann `node scripts/qa-legacy-sprint.mjs dist /tmp/legacy-screens` mit Playwright und Chromium wie im Workflow. Der Test blockiert externe Übertragungen und meldet jede unerwartete Anfrage. Menüs, Distanzwechsel, Start, GPS-Simulation, Replay bis zur Ziellinie und Wiederaufruf des lokalen Ghosts bei 320 und 390 Pixeln prüfen.
+
+[Kontrolle der Startuhr aus V387](review/v387-clock.webp) · [Chromium](https://github.com/Tokioace/Runnit/actions/runs/50124980225/job/154556807794). Die ersten beiden Aufnahmen zeigen die Gerätezeit bei fehlender und noch ausstehender Antwort. Die letzten beiden zeigen den wiederhergestellten Abgleich. Bei 320 × 568 und 390 × 844 bleiben Warnung, Countdown und beide Tasten sichtbar. Die Aufnahmen beider Browser wurden nacheinander gemacht. Sie messen keinen Zeitversatz zwischen Geräten.
+
+## V389 · Lokales Training und Distanzwahl
+
+- Bei der ersten 951-Probe nach dem Tippen war der neue Zustand noch nicht sichtbar. Die Probe wartet begrenzt auf genau die gewählte Taste mit `aria-pressed=true`. Kein zweites Tippen. Link, Hinweis und Checkbox danach unabhängig prüfen.
+- Vor und nach einem freiwillig gespeicherten Trainingslauf Home mit 60 m öffnen. Nur beim aktuellen Konto dessen validierte Ghost-Zeit anzeigen. Die drei Startlampen und das Training bei 320 × 568 sowie 390 × 844 auf Überlappungen und Berührungsflächen prüfen. Bei 50 und 100 m und auf dem aktualisierten Vertrag bleibt die globale Rangliste.
+- Beide Ansichten der Rangliste bei 60 m auf dem bisherigen Server ohne Rekordabfrage prüfen. Keine ersatzweise 50-m-Zeit unter einer 60-m-Überschrift. Die normale Sprintauswahl bleibt erreichbar. Die Historie zeigt weiterhin die originale Distanz.
+- `RUNNIT_QA_951_CONTRACT=true node scripts/qa-account-map.mjs dist /tmp/legacy-screens` am isolierten Build prüft den gesperrten 60-m-Start, die bewusste Auswahl der beiden verfügbaren Distanzen und ein veraltetes Angebot in der Liste. Keine Einladung oder Teilnahme auslösen.
+
+## V390 · Getrennte Distanzwahl im gemeinsamen Replay
+
+Im vergrößerten 1v1- und Ghost-Replay die obere und die untere Bahn jeweils bei einem Viertel, der Hälfte und drei Vierteln antippen. Beide Athleten pausieren auf derselben Uhr. Die angewählte Bahn bestimmt den Zeitpunkt der ersten Überquerung. Eine Pause oder eine rückläufige GPS-Spur darf keinen späteren Durchgang auswählen. Der Beginn der Illustration verwendet dieselbe Startkurve in beiden Richtungen. Der normale Zeitregler bleibt für die exakte Auswahl späterer Zeitpunkte verfügbar. Die kompakte Ergebnisansicht verwendet weiterhin die eigene Distanz.
+
+Mit der Tastatur auf jeder Bahn Ende und Pos1 prüfen. Auch nach dem späteren Zieleinlauf muss Ende beim schnelleren Läufer zu dessen eigener Zeit zurückkehren. Die linke Beschriftung mit der Flagge bleibt eine separate Zieltaste. Die Browserprobe testet beide Varianten bei 320 und 390 Pixeln. Eine interpolierte Position ist keine zusätzliche Messung.
+
+### Sichtprüfung V389
+
+[Chromium](https://github.com/Tokioace/Runnit/actions/runs/50128287841/job/154568386944) bestand den kompletten simulierten 60-m-Ablauf mit der zusätzlichen Wartebedingung. [390 Pixel](review/v389-training.webp) oben V386 mit allgemeinem Vertrag, unten V389 mit expliziter 951-Simulation. Die getesteten Zustände wechseln zwischen Startseite mit lokalem Ghost, leerem Ghost-Menü und Kartendialog. [320 Pixel](review/v389-small.webp) mit Speicherwahl und erneutem Aufruf. Der Ghost bleibt auf dem Gerät. Auf dem kleinen Bildschirm steht das „m“ der zweiten Home-Aktion allein in der letzten Zeile. Im nächsten Durchgang kürzen. Getrennte Kontoverträge und synthetische Laufdaten, keine echte GPS- oder Geräteabnahme.
+
+## V391 · Kontowechsel und Duellwahl
+
+Die reguläre Offline-Probe in `scripts/qa-account-login.mjs` erhält in Chromium einen eigenen Auftrag. Bei Web- und simuliertem iOS-Einstieg mit erfundener Sitzung den sechsstelligen E-Mail-Code mit Trennzeichen einfügen. Überlange Codes dürfen keine gekürzte Anfrage auslösen. Im Profil die abweichende Wiederholung des neuen Passworts abweisen, danach genau eine Änderung und die erneute Anmeldung mit neuem Passwort prüfen. Der Anbieter ist simuliert. Kein E-Mail-Versand, keine echten Kennwörter, keine Veröffentlichung der Kontoaufnahmen.
+
+In der 951-Simulation bei 320 und 390 Pixeln die 60-m-Rangliste mit angemeldetem Konto öffnen. Direkte 1v1-Wahl für 50 m und 100 m prüfen, auf Home die Einheit am Zahlenwert halten. Keine automatische Änderung der 60-m-Wahl. Für die spätere Freigabe zählen die Daten beider Geräte, die serverseitige Speicherung, Wiederanmeldung und freiwillige Ranglistenfreigabe einschließlich Widerruf. Das bisherige Ziel scheitert noch an der serverseitigen Distanzprüfung.
+
+## V392 · Zwei Clients und ein Ergebnis
+
+[V390 im Browser mit zwei synthetischen Konten](review/v390-pair.webp). Links bei 5,25 s holt der Rivale auf. Mitte beim ersten Zieleinlauf um 9,02 s steht die eigene Bahn noch bei 45,4 m. Rechts bei 12,18 s ist der Rückstand in Sekunden angegeben. Die beiden Bahnen bleiben bei 320 × 568 bedienbar. Die einzeln gerundeten laufenden Distanzwerte können in der Differenz um 0,1 m von der separat gerundeten Führung abweichen. Die Rennzeit kommt aus den gespeicherten Millisekunden. Das Bild gehört zur Browserprobe. Es zeigt andere Läufe als die folgende SQL-Probe.
+
+Die [SQL- und Clientprobe](fresh-database-rehearsal.md#v392--from-the-old-single-result-read-to-the-paired-replay) verwendet die beiden Ergebnisse desselben 60-m-Duells für Uhr, Einzelabfragen, Sammelabfrage, Replay-Freigaben und Auswertung mit den Originalmodulen von 951. Im Browser getrennt den E-Mail-Code, abweichende Passwortwiederholung und anschließende Anmeldung mit dem geänderten Passwort prüfen. Der [V391-Durchlauf](https://github.com/Tokioace/Runnit/actions/runs/50133284988/job/154586041214) bestand beide simulierten Wege. Kein echter E-Mail-Dienst und kein echter Schlüsselbund.
+
+### Zieleinlauf während der Wiedergabe
+
+[V391 in Chromium](https://github.com/Tokioace/Runnit/actions/runs/50133284988/job/154586041779) erreichte beim 60-m-Duell beide Zielabgaben. Beim Test der beiden Bahntasten erschien nach einer Betätigung im laufenden Replay innerhalb von neun Sekunden kein pausierter Zustand. Das Protokoll belegte weder Eingabetyp noch Ursache. Die wechselnden Texte und Symbole sollen während des ganzen Kontakts dasselbe Bedienelement treffen. Der Folgetest kontrolliert die Mitte der Schaltfläche, die Flagge und den Distanzwert. Druck, Loslassen und Klick müssen auf dem Button selbst eintreffen. Danach die exakte Millisekunde auf derselben Zeitachse und auf beiden Bahnen prüfen. Kein automatischer zweiter Versuch und kein längeres Zeitlimit.
+
+[V392 in Chromium](https://github.com/Tokioace/Runnit/actions/runs/50136032248/job/154595692199) verlor den offenen Dialog beim Sprung auf die zweite Zielzeit bei 320 Pixeln. Das Protokoll am entfernten Element konnte Zeigerereignisse nicht mehr nachweisen. V393 bewahrt die Folge getrennt vom Dialog auf. Der Auslöser ist offen. Ab V393 prüft der Browser zuerst das 60-m-Duell. Beide Sitzungen müssen gleichzeitig die Doppelspur anzeigen. Die Vollbildgesten mit jeweils zwei 3D-Modellen laufen nacheinander auf derselben CI-Maschine. Beide Statusabfragen, Widerruf während der Wiedergabe, Unterbrechungen und Fristen bleiben aktiv. Bei erneutem Fehler auch Sichtbarkeit, Netz, Ergebnis, Vergleich und Freigabestatus aus der Simulation festhalten.
+
+## V394 · Vorsprung im Vollbild
+
+Auf [dem 320-Pixel-Bild vor der Änderung](review/v390-pair.webp) erbt der kleinere Vorsprung den engen Buchstabenabstand der großen Uhr. Eigene Laufweite für Name, Abstand und Einheit verwenden. Die längste Zeit beider Läufe bestimmt die Schriftgröße bis zum Ende. Beim Wechsel von 9,999 auf 10,000 Sekunden darf die Bahn nicht springen.
+
+Bei 320 und 390 Pixeln je einen Zieleinlauf beider Bahnen aufrufen. Zusätzlich in einer unsichtbaren Kopie der echten Uhr 12,08 s mit 14,6 m Vorsprung, 12,085 s mit 1 ms Vorsprung und 120,085 s mit 110,081 s Vorsprung einsetzen. Beide Texte müssen einzeilig mit Abstand innerhalb des Felds bleiben. Die Zeitwerte der echten Wiedergabe nicht verändern. Den [Widerruf ohne erste Bestätigung](duel-replay.md#v394--widerruf-bei-ausbleibender-antwort) mit beiden Konten im selben Test prüfen.
+
+[V393 im Browser](https://github.com/Tokioace/Runnit/actions/runs/50139969930/job/154609508833) bestand den 60-m-Test einschließlich der beiden Zielknöpfe, Verbindungsverlust, Wiederaufnahme und Widerruf. Die Simulation der bisherigen Schnittstellen zeigt bei 320 und 390 Pixeln zwei vollständig sichtbare Tasten für 50 und 100 m. Im Vergleich zu V389 bleibt der kurze 1v1-Link auf Home bei 320 Pixeln in einer Zeile. Die genaue Ursache der früheren Abbrüche ist offen.
+
+## V395 · Wiederaufnahme des 60-m-Duells
+
+[V394 in Chromium](https://github.com/Tokioace/Runnit/actions/runs/50142530634/job/154618396697) erreichte die beiden Vollbildprüfungen und die Wiederaufnahme. Beim Pausieren nach dem Überholen fehlte die erste Bahn. Der anschließende Widerruf wurde in diesem Browserlauf nicht erreicht. Die [SQL-Probe](https://github.com/Tokioace/Runnit/actions/runs/50142530608/job/154618395931) einschließlich der zwölf Änderungen am Replay-Katalog bestand.
+
+Die Farbmessung der Einzelwiedergabe las Shader-Werte noch bei jedem weiteren Bild aus. Ab V395 die Messung nach den nötigen Bildern beenden. Bei zwei Läufern beide Modelle und ihre Farben direkt an den aktiven Zeichenflächen prüfen. Bei Ausfällen nur den Zustand des künstlichen Vergleichs, Dokumentsichtbarkeit und Laufzeiten der letzten Anfragen erfassen. Keine Tokens, Benutzerkennungen, Positionsdaten oder Antwortinhalte. Ursache des Ausfalls weiter prüfen. Der Schutz der Anzeige bei Verlust einer Freigabe bleibt aktiv.
+
+## V396
+
+- Mit dem echten Supabase-SDK und lokalem Transport zwischen letzter Prüfung und Versand zu einem anderen Teilnehmer wechseln. Das Ziel-RPC muss die geprüfte Anmeldung behalten. Ein Sitzungswechsel bricht die Anfrage ab. Ein Tokenwechsel in derselben Sitzung bleibt möglich. Kein Token in der Zielzeit oder in späteren Anfragen anderer Konten.
+- Auf derselben Origin 951 → Kandidat → 951 → Kandidat testen. Nur 60 m verwenden v2, ältere v1-60 erst nach validierter Kopie und exaktem Wiederlesen entfernen. Bei Schreibfehler oder belegtem Ziel bleibt v1 bestehen und kann beim Rückwechsel noch von 951 gelöscht werden. Als Gegenprobe eine synthetische v1-60 vor dem alten Start anlegen. 75 m und die zugehörige aktive ID erhalten. Die Browserbrücke simuliert die Keychain.
+- Rangliste am 951-Server bei 320 und 390 CSS-Pixeln auch mit 125 % Schrift kontrollieren. 60 m erklären, 50 und 100 m erreichbar halten. Die Geräteprüfung bleibt separat.
+
+## V397
+
+[V396 im Browser](https://github.com/Tokioace/Runnit/actions/runs/50148981203/job/154641193577) bestand den Rückwechsel. Die 320er Aufnahme aus V395 zeigt einen großen Zwischenraum unter dem Distanzhinweis. V396 nennt dort den Serverstand. Bei 125 % Schrift sitzt das Tastenpaar untereinander auf 320 und nebeneinander auf 390, jeweils oberhalb der Navigation. Der Bildkontrast am Gesicht ist bei 320 und großer Schrift schwächer, die Erklärung bleibt gut lesbar. Das ist eine Chromium-Sichtung ohne iPhone-Abnahme.
+
+- Im regulären Konto den SDK-Sitzungswechsel für neues Angebot, Absage, Beitritt, Ready und Abbruch wie beim Ziel wiederholen. Bei abgelöster Anmeldung darf kein weiterer Schreibvorgang beginnen. Beim Erstellen den letzten GPS-Punkt nach der Sitzungsprüfung nochmals kontrollieren.
+- Im angemeldeten Chromium mit gleichbleibender Position und laufenden GPS-Proben ein 60-m-Angebot ohne Realtime-Ereignis bereitstellen. Die geöffnete Liste muss es per Nahsuche mit gültiger Sitzung und passendem Header finden. Die Auswahl darf keinen automatischen Beitritt auslösen. Als Außenstehender auch beim Rückzug keine Live-Meldung erhalten. Das Angebot muss beim nächsten bestätigten leeren Abruf verschwinden.
+- Nur die sichtbare reguläre Liste mit aktuellem GPS und unterstütztem Server sucht bei Stille alle 15 Sekunden. Beim Wechsel von der Karte mindestens 6,5 Sekunden Abstand zum letzten Abruf halten. Offline, Hintergrund, Dialoge, aktives Rennen, Anmeldewechsel und laufende Anfragen prüfen. Keine zusätzlichen GPS-Anfragen. Sowohl den Nahsuchaufruf mit Koordinaten als auch die optionale Namensabfrage an die Anmeldung der Karte binden. Keine Koordinaten protokollieren. Reale Verzögerungen und Gerätekosten separat messen.
+
+## V398
+
+Die bisherige Hinweiskarte „Nur Solo und Ghost“ entfällt in der 60-m-Rangliste. Der Build für den gemeinsamen Server fragt beim Start einmal die Fähigkeit ab. Nur die richtige Antwort mit HTTP 200 erlaubt in diesem Dokument die Wettkampfstrecke. Bei fehlender Antwort nach zwei Sekunden bleibt der sichere Modus für das laufende Dokument bestehen. Über „Server erneut prüfen“ auf der Rangliste neu laden. Keine Freischaltung aus lokalem Speicher, URL-Parametern oder einem beliebigen leeren Ergebnis.
+
+Im selben Browser und mit demselben Build einen fehlenden Endpunkt, einen Wiederholungsversuch, den bestätigten neuen Server und die Rückkehr zum alten Server prüfen. Die gewählte Distanz bleibt 60 m. Mit bestätigtem Server führen beide Duelllinks auch bei leerer Liste auf die 60-m-Karte. Separat beide Ready-Antworten verlieren. Sobald der Läufer in einer bestätigten Lobby Ready drückt, den Status über die bekannte ID nachlesen. Jeder Abruf dieser Lobby hat drei Sekunden Zeit, die bisherige periodische Prüfung bleibt bei vier Sekunden. Das Rennen darf erst nach einem gemeinsamen Startzeitstempel starten. Keine automatische Wiederholung der Schreibzugriffe.
+
+## V399
+
+Im regulären Build mit 951-Vertrag zuerst den Übergang von fehlender zu bestätigter Serverunterstützung und zurück durchlaufen. Die Aufnahmen unter `street-activation-review` stammen ausschließlich aus dem Browser mit synthetischen Antworten. Beide 60-m-Links müssen in Standardbreite und schmaler Ansicht erreichbar sein. Die gemischte Beta wird dabei weder kontaktiert noch verändert.
+
+Beide Konten starten genau diese Version mit aktivierter Serverprüfung und prüfen die Kennung je einmal vor der Lobby und beim neuen Aufruf der Rangliste. Im Zweikontofall bleibt die Liste bis zum direkt nachgelesenen Start unerreichbar. Vor Freigabe der zweiten Zeit auf den tatsächlichen zweiten Zielaufruf warten. Geht eine Statusabfrage noch mit `matched` aus und die zweite Zeit trifft vor der Antwort auf die Ergebnisabfrage ein, darf der Test diese Antwort nicht blockieren. Erst nach dem eigenen `completed` der Zielansicht die Ergebnisse kurz zurückhalten, den Ladezustand ohne vorzeitige Platzierung, Replay-Fokus und Zeit prüfen und dann beide Zeiten vergleichen. Die Fehlerausgabe enthält Status und Zähler ohne Kontokennung oder Position.
+
+In der isolierten Neuinstallation vor der ersten Zielzeit das Duell sperren, Teilnahme, Profil, Sitzung, aktuelle Zeit und bei 60 m die Clientversion prüfen. Ein erneuter Aufruf für eine schon gespeicherte Zeit liefert trotz Versionswechsel den ursprünglichen Beleg. Der Nachweis auf dem gemeinsamen Server bleibt offen.
+
+## V400
+
+Nach Start ohne bestätigten 60-m-Vertrag über Home, Rennmenü und Rekorde die Serverprüfung mit derselben Distanz erreichen. Keine alternative Distanz vorwählen und keine Aufgabe eines gemeinsamen Laufs vorschlagen. Keine private Einladung, GPS-Auswahl oder lokale Zielzeit beim Prüfen überschreiben. Im Kartenlauf dasselbe offene Angebot zunächst ohne Beitrittsrecht laden, dann im selben Build mit bestätigtem Vertrag erneut aufrufen. Bei 320 und 390 Pixeln auf die aktive 60-m-Auswahl, funktionierende Trefferflächen für Erstellen und Beitreten und ausbleibende unbeabsichtigte Schreibzugriffe prüfen. Die Konfiguration des echten Servers bleibt gesondert nachzuweisen.
+
+## V401
+
+Zwei individuelle Team-Looks mit unterschiedlicher Brille, Haut, Haaren und Kleidung über die ausdrückliche Freigabe austauschen. Pro Kamera dieselben Shaderwerte für dieselbe Figur in kleiner Ansicht und Vollbild verlangen. Der Spurwechsel darf weder die Identität noch die Farben tauschen. Auch zwei identische Profile zulassen. Bei fehlendem Look die Kennzeichnung der Silhouette prüfen. Für den Ghost dieselbe Profilfigur und identische Brille auf beiden Bahnen prüfen. Bei reduzierter Bewegung bleibt das Profil erhalten, während die zusätzliche Startanimation entfällt. Startzeiten, Abstände und Zielwertung bleiben von den grafischen Einstellungen unabhängig. Bei Offline-Wechsel, Kontowechsel oder Widerruf die fremde Figur zusammen mit der Spur ausblenden.
+
+## V402
+
+Bei zwei getrennten Konten vor dem 60-m-Lauf im echten Creator speichern. Für die Einzelansicht zuerst ein abweichendes modulares Outfit laden. Dessen Ergebnis darf das frühere Porträt nicht anzeigen. Danach zum gespeicherten Team-Look zurückkehren. Das Brustbild im eigenen Zielbild muss exakt der lokalen Aufnahme entsprechen. Im gemeinsamen Replay bei beiden Teilnehmern die beiden Laufbahnen mit dem jeweiligen Profil vergleichen. Nach dem Widerruf ohne erneutes Speichern die ursprüngliche Ganzkörperansicht öffnen. Der Bildcache bleibt lokal. Kein Bild gelangt in eine Freigabe oder auf eine geteilte Karte.
+
+Für das Training Solo und Ghost auf 320 und 390 Pixeln prüfen. Auf ausreichenden Platz zwischen Visier, Zeit und Jubelknopf achten. Bei ausbleibendem WebGL oder fehlenden Ressourcen ist eine vereinfachte Laufdarstellung möglich. Der 60-m-Test mit isoliertem Server ersetzt keine Freigabe auf dem echten Projekt.
+
+## V403
+
+Beide WebGL-Kontexte nach dem Zeichnen der Paardarstellung ohne blockierende Wartezeit prüfen. Wenn eine Bahn noch rechnet, beide auf dem letzten gemeinsamen Bild halten. Spätestens nach 150 ms einen neuen Versuch mit der aktuellen Rennzeit machen. Die Ausnahmen für Start, Tempowechsel und Ziel erhalten. Im 320-Pixel-Test den Pauseknopf nach dem Überholen im Browser direkt beim ersten passenden Zeitstand auslösen. Den tatsächlichen Vorsprung nach kontinuierlicher Wiedergabe prüfen. Keine Änderung an den acht Sekunden für eine Freigabeprüfung oder am Ablauf der Einwilligung.
+
+Im Gast-Tutorial bei „Ranglisten“ die öffentliche 60-m-Antwort im Hintergrund abwarten, bevor die nächste Seite öffnet. Unerwartete Anfragen weiterhin ablehnen. Für die Fehlersuche nur feste Kategorien protokollieren, keine URLs mit Parametern, Inhalte oder Zugangsdaten.
+
+## V404
+
+- Die offene 60-m-Rangliste darf nach Verbindungsrückkehr, erneuter Sichtbarkeit oder bewusstem Tippen den Versionsmarker erneut lesen. Offline keine Anfrage, bei laufender Prüfung keine doppelte, bei Navigation keine späte Umschaltung. Nur HTTP 200 ohne Fehler und der exakte Marker schalten um. Kein Neustart, kein dauerhafter Schalter und kein Verlust des lokalen Ghosts.
+- Beim 60-m-Duell das erste lokale Schreiben und die erste Serverantwort ausfallen lassen. Die unbestätigte Zeit bleibt sichtbar. „Lokal erneut sichern“ muss denselben Datensatz wiederherstellen und darf keinen weiteren Versand auslösen. Abweichende offene Zeiten erhalten. Die [Geräteprobe](duel-two-device-recovery-matrix.md) bleibt erforderlich.
+- Nach Grafikverlust für beide modularen Profile die Farbe von Glas und Bügel mit dem Creator abgleichen. Das Ersatzbild bleibt eine Vektorgrafik. Für Teammodelle bleibt das Originalglas erhalten.
+- Feldberichte mit unbekannten Feldern in Geschwindigkeits- oder Beschleunigungsintervallen zurückweisen. Zwei ansonsten identische Berichte mit und ohne optionale Nachweise reichen nicht als zwei unabhängige Aufzeichnungen. Dies ändert keine Messung.
+
+Lokal sind nach Eingrenzen des Testausschnitts für den Rennabbruch 2.638 Fälle aus 411 Dateien bestanden. Beide Builds, TypeScript, 67 iOS-Projektprüfungen, zehn API-Fälle im Prozess und 52 Python-Fälle liefen erfolgreich. Die API-Prüfung im Prozess deckt den HTTP-Transport nicht ab.
+
+## V405
+
+[Chromium V404](https://github.com/Tokioace/Runnit/actions/runs/50168601505) erreichte die Offline- und Ladebilder. Beim Freigeben der verzögerten Versionsantwort behandelten zwei Playwright-Routen dieselbe Anfrage. Der vorhandene Handler wartet jetzt erst nach Prüfung von Konto, URL, Methode und Inhalt. Alle Aufrufzähler, das Zeitlimit und die Anforderungen an Freischaltung und Neustart bleiben erhalten. Keine Änderung am App-Code.
+
+## V406
+
+- V405 zeigte in Chrome ein fremdes Zielfoto während der ungeklärten Speicherung. Der endgültige Vergleich beider Teamprofile war korrekt. Bei der erneuten Probe die ausstehende 60-m-Zeit mit absichtlich unpassendem Porträt bei 320 und 390 Pixeln prüfen.
+- Die beiden modularen Figuren zuerst in der ungespeicherten Vorschau aufnehmen. Dadurch bleibt das gespeicherte Teamporträt für den anschließenden Vergleich erhalten. Capri und Cargo im geladenen 3D-Puffer auf **beiden** Beinen prüfen. Das untere Muster, die Schuhe und den Kopf in der kleinen und großen Ansicht vergleichen. Bei Grafikverlust denselben Streckenpunkt wie zuvor anwählen.
+- Für je zwei Modelle, drei Körperformen und acht Schnitte im Netztest die Knieübergänge und gültige Dreiecksindizes verlangen. Die unabhängige Prüfung fand einen seitlichen Überstand am Capri-Saum. Ein Regressionstest vergleicht die 16 Punkte beider Seiten mit dem versetzten Rand der Wade.
+
+Der lokale Stand einschließlich Saumkorrektur besteht 2.640 Tests in 411 Dateien, beide Web-Builds und die Typprüfung, 67 iOS-Projektprüfungen, zehn API-Fälle im Prozess und 52 Python-Tests. Es fehlen physische iPhones und der 60-m-Nachweis auf dem umgestellten Beta-Server. Bei der erneuten Katalogabfrage am 17.12.2026 waren dort weder die Versionsfunktion noch die Funktion für geteilte Replays vorhanden.
+
+## V408
+
+Für das modulare Profil den Lauf mit dem originalen Creator vergleichen. Je ein Konto mit Court Jersey bzw. Speed Suit speichern. Den sichtbaren 3D-Draw mit Geometrie, Indexdaten und allen vier Materialkacheln prüfen. Start und 30 m, reduzierte Bewegung, 320 und 390 Pixel sowie Unterbrechung und Wiederherstellung von WebGL beachten. Während der Unterbrechung bleiben Position und Zeit erkennbar. Die private zweite Spur bekommt nur einen Positionspunkt. Ein Ghost gehört zum eigenen Profil.
+
+Unter /demo das Profil während der Pause über ein zweites Fenster wechseln und zurückwechseln. Die Uhr bleibt stehen. Bei fehlender Teamdatei ist eine Aufnahme desselben Modells nur mit vollständiger Übereinstimmung des Looks zulässig. Ohne passenden Frame bleibt der Positionspunkt. Die Darstellung im Creator bei einer unterbrochenen Anfrage, fehlendem Kopf und verlorenem Grafikkontext prüfen. Keine automatisch gespeicherten Ersatzbilder.
+
+Der CPU-Vergleich prüft Vertex- und Indexdaten vor der Bewegung. Die Kontaktproben berücksichtigen Schuhe und die Stofftiefe an den Knien. Keine dieser Prüfungen ersetzt die visuelle Abnahme oder die Probe auf physischen Geräten.
+
+## V409
+
+[Browser V408](https://github.com/Tokioace/Runnit/actions/runs/50174910148) hat die beiden modularen 60-m-Profile im Creator, bei 30 m sowie nach Wiederherstellung der Grafik verglichen. In den Bildern sind Haare, Visier, Schuhe, Court Jersey und Speed Suit zu erkennen. Die hinteren Ellenbogen wirken in der Seitenansicht kantig. Das Einzelbild belegt keine durchgehend natürliche Bewegung. Deshalb die Startposition zusätzlich aufnehmen. Die Zeit bleibt eine synthetische Testuhr.
+
+In der laufenden Stadionvorschau nach dem Wechsel von Zak zu Zoe ein individuelles Outfit auswählen und auf unveränderte Pausenzeit prüfen. Die WebGL-Oberfläche muss die vollständige modulare Figur zeichnen. Die Kamera darf auch bei fehlenden Materialien keinen alten Körper verwenden. Die Modellprüfung kontrolliert zusätzlich, dass die Geometrie der Umgebung keinen eigenen Figurenbereich mehr enthält.
+
+Im Profil ohne gespeichertes Vorschaubild zwei individuelle Outfits nacheinander öffnen. Den sichtbaren Bildinhalt und den unveränderten lokalen Speicher prüfen. Ein fehlendes Bild darf im Speicher des geöffneten Fensters neu gerendert werden. Speichern bleibt eine ausdrückliche Aktion. Bei Lesefehlern oder ungültigen Feldern weder den Standardläufer einblenden noch stellvertretend freigeben. Ein neu eingerichtetes Profil ohne Datensatz behält die ursprüngliche Startauswahl.
+
+V408 bestand alle sechs ausgeführten Workflows. Die acht Hinweise aus der statischen Analyse betrafen die Exportreihenfolge in teamStride und die doppelte Bedingung in RacePreview. V409 ordnet die Exporte nach den Deklarationen an und entfernt die redundante Verzweigung. Lokal 2.650 Tests in 413 Dateien, 67 iOS-Projektprüfungen, zehn paketierte API-Tests und 52 Python-Prüfungen bestanden. Nach dem Verschieben der Exporte nochmals 51 gezielte Tests bestanden. Die GitHub-Prüfung muss den neuen Commit bestätigen.
+
+## V410
+
+V408 und V409 erlaubten den alten Körper für angepasste Outfits. Ein Vergleich allein zwischen zwei Bildschirmen konnte diesen Fehler übersehen. Für beide Profile jetzt zusätzlich die tatsächlichen Vertex- und Indexdaten sowie die beim Zeichnen aktiven Parameter gegen die RCB2-Dateien und die Profilauswahl prüfen. Im Creator, im kleinen Replay, bei Start und 30 m sowie nach WebGL-Verlust auf Körper, Haare, Visier, Trikot und Schuhe achten. Bei Ausfall nur eine Positionsmarke anzeigen.
+
+Lokal bestanden 2.661 Tests in 416 Dateien, 67 iOS-Projektprüfungen, 52 Python-Tests, zehn paketierte API-Tests, Typprüfung sowie beide Web-Builds. Die 1.008 Kombinationen in `profileBody.test.mjs` prüfen die Modellwahl beim Wiederherstellen. Sichtproben mit Mesa GLES3 für beide Figuren und die 24 Bekleidungsoptionen ergänzen den Test. Die Geräteabnahme auf iPhones und der TestFlight-Upload stehen aus.
+
+## V411
+
+Beide Creator-Aufnahmen aus [V410](https://github.com/Tokioace/Runnit/actions/runs/50179445635) zeigten die neuen Körper. Die 60-m-Probe stoppte beim Gast in der Lobby an der Zahl fehlgeschlagener Zeitabfragen. Das Replay war noch nicht geprüft. Vor der Navigation nun auf die sichtbaren 3D-Katalogbilder warten und die Abfragezahlen bei einem Fehler ausgeben. Die Anforderungen an Warnung und Zeitsynchronisation bleiben bestehen. Die Stadionprobe wählt die erwarteten High-Tops ausdrücklich.
+
+## V413
+
+Im regulären Einstieg die Wiederherstellung aus dem Seiten-Cache mit zwei synthetischen Kontozuständen prüfen. Die Probe im 951-Upgrade hält die Antwort von `RunnitSessionVault` an. Beim Wechsel in den Cache deckt die App den Inhalt ab. Bei der Rückkehr bleibt ein modaler Hinweis bis zur Klärung sichtbar. Escape darf ihn nicht schließen. Bei identischer Anmeldung soll dieselbe Profilansicht bestehen bleiben. Fehlt die Sitzung ohne vorheriges Abmeldeereignis, müssen privates Profil, Archivzeiten und Name verschwinden. Der zweite simulierte Speichereintrag muss unverändert bleiben.
+
+Die Browserprobe löst die beiden Seitenereignisse ausdrücklich aus. Eine tatsächliche Wiederherstellung durch Safari oder WKWebView samt echter Keychain muss weiterhin auf dem Gerät geprüft werden. Dasselbe gilt für den Wechsel zu einem anderen Konto und die Rückkehr aus einer gesperrten Bildschirmanzeige. Nur synthetische Belege archivieren.
+
+## V414
+
+In [V413](https://github.com/Tokioace/Runnit/actions/runs/50183818688) stoppte die Browserprobe vor der Sitzungsprüfung. Beim 60-m-Gast kamen zwei von drei fehlgeschlagenen Zeitabfragen am synthetischen Dienst an. Die Ursache ist damit nicht bewiesen. Lobby und Countdown verwenden jetzt nur passende fertige Porträts. Fehlen sie, erscheint dort das RUNNIT-Zeichen. Die App startet dafür in diesen zeitkritischen Ansichten keine neue 3D-Aufnahme. Der Test beobachtet die Übertragung der Körperdaten an unsichtbare Zeichenflächen. Die Anforderungen an die drei Zeitabfragen, die Warnung und die Wiederaufnahme bleiben unverändert.
+
+Eine verspätete positive Anmeldemeldung darf die Verdeckung bei der Rückkehr nicht aufheben. Der Client liest nach Ende des laufenden SDK-Aufrufs ein weiteres Mal innerhalb derselben Frist. Erneute Änderungen während der zweiten Abfrage führen zur Wiederholungsansicht. Eine Abmeldung gewinnt sofort. Der Test berücksichtigt auch die Ortssuche, deren Dialog außerhalb der React-Wurzel liegen kann.
+
+## V415
+
+Nach einer verpassten Abmeldung leitet die App auf die Startseite weiter. Im neuen Browserfenster ohne vorherige Streckenwahl lädt die Gastansicht die öffentliche Top 3 über 100 m. Die Offline-Probe erwartet diese einzelne Anfrage nach Entfernung des synthetischen Sitzungsschlüssels und wartet auf die fertige leere Liste. Alter Zugang, zusätzliche Argumente, private Lesezugriffe und Wiederholungen müssen fehlschlagen. Das Kontoprofil und die Zeiten müssen schon bei der Freigabe der Oberfläche verschwunden sein. Keine tatsächliche Abmeldung oder Netzwerkverbindung.
+
+## V416
+
+Nach einer Abmeldung oder Rückkehr aus dem Seiten-Cache kann noch eine positive Meldung der vorigen Sitzung eintreffen. Der Zugang wird dann mit einer neuen SDK-Abfrage geprüft, auch wenn der Hinweis bereits verschwunden ist. Abmeldung und erneuter Seitenwechsel verwerfen geplante und laufende Prüfungen. Die Abfrage wartet nicht innerhalb der Supabase-Benachrichtigung auf das SDK. Überlappende Meldungen bleiben an dieselbe Frist gebunden.
+
+Die Regression mit echtem Supabase-JavaScript-SDK und lokaler Testantwort entfernt die erste Sitzung während der Pause. Eine verspätete Aktualisierung darf weder den leeren Zustand noch die anschließende Passwortanmeldung des zweiten Kontos überschreiben. Nur der simulierte Passwortaufruf darf den Testtransport erreichen. Keine echten Zugangsdaten, keine Freigabe für Geräte.
+
+Der [V415-Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/50186333667) bestätigte den anonymen Abruf nach der Abmeldung und die Rückkehr zum eigenen Profil. Beim Austausch der lokalen Ghost-Spur blieb der Auslöser während des Sitzungsdialogs ohne Fokus. Die App merkt sich jetzt das Ziel bis zum Ende der Prüfung. Nur ein noch verbundener Knopf derselben Anmeldung darf den Fokus zurückbekommen. Die bestehende Prüfung im 60-m-Menü bleibt unverändert.
+
+## V418
+
+Im 60-m-Kontentest mit beiden Profilen aus dem laufenden Start in Zeitlupe auf 30 m springen. Die Anzeige muss dort pausieren, die korrekte Zwischenzeit und wieder 1× zeigen. Die zweite Person prüft zusätzlich den Sprung zum Start und die Zielzeitlupe. Das Klicklimit bleibt unverändert.
+
+Für jede aktive WebGL-Bahn den Abschluss des vorherigen Bildes ohne Wartezeit abfragen. Die Uhr läuft weiter, Zwischenbilder dürfen entfallen. GO, das Ende der ersten 1,5 s, das Ziel und manuelle Sprünge bleiben unmittelbar. Spätestens nach 150 ms wieder zeichnen. Beim Schließen oder Verlust des Kontexts die zugehörige Synchronisation freigeben. Auf beiden iPhones beim Sprung, Pausieren und Wiederöffnen prüfen, dass das Profil und die Zeit erhalten bleiben.
+
+## V419
+
+1. Gespeicherten Look ohne gültige Bilder auf Home oder im Profil darstellen. Das dort bereits gerenderte Porträt darf in Lobby, Countdown und Ergebnis erscheinen. Der flüchtige Speicher hält höchstens ein Bild für dieselbe Sitzung und alle zwölf Profilmerkmale. Weder in der Messvorbereitung noch beim Countdown eine Aufnahme anfordern. Bei direktem Einstieg ohne passendes Bild bleibt die neutrale Ansicht.
+2. Profil ändern, Konto wechseln, Sitzung abbrechen und Seite über den Cache verlassen. Bei jedem Übergang das Bild verwerfen und verspätete Rückgaben ignorieren. Nach der Rückkehr nur neue passende Aufnahmen akzeptieren. Keine Vorschauen aus dem Creator übernehmen und keinen Datensatz schreiben.
+3. Das große 60-m-Einzelreplay bei 30 m anhalten und WebGL gezielt unterbrechen. Die Zeitspur zeigt den Ausfall und nur den Zeiger auf der Zeitleiste. Beim zweiten Versuch die Startposition pausieren, WebGL verlieren, ohne Vorlauf bei 0 starten und den Kontext wiederherstellen. Der Hinweis verschwindet mit der Rückkehr des Profilmodells. Zwischenzeiten und gespeicherter Look bleiben unverändert. Die zwei Vergleichsbahnen bleiben separat gekennzeichnet.
+
+Im [V418-Lauf](https://github.com/Tokioace/Runnit/actions/runs/50189473549) erreichte der Browser die 30-m-Taste erneut nicht rechtzeitig. Im zweiten Durchgang betraf das den anderen Teilnehmer. Der Test kontrolliert jetzt die freie Tastenmitte und schickt den Mausklick an genau diese Stelle. Ein Listener verlangt ein echtes Browserereignis bei laufender Wiedergabe. Die 9-s-Grenze, exakte Zwischenzeit, Pause und Rückkehr zu 1× bleiben Pflicht.
+
+## V421
+
+Beide individuellen 60-m-Profile haben im [V420-Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/50191382535) die Prüfung am Start, bei 30 m und nach Ausfall der Grafik erreicht und die Einzelprüfung bestanden. Beim ersten gemeinsamen Zielsprung bei 320 Pixel Breite registrierte die App Touch-Beginn, Touch-Ende und Klick und war danach pausiert. Der Test erreichte vor Ablauf des Zeitlimits die Prüfung der exakten Endzeit nicht.
+
+Für Ghost und Duell die Zielbeschriftung jeder Bahn bei laufender Uhr mit echter Berührung oder Maus an der gemessenen und vorab geprüften Bildschirmposition auslösen. Alle drei Ereignisse müssen während der Wiedergabe am richtigen Knopf ankommen. Das Aktionslimit von neun Sekunden bleibt bestehen. Auf die exakte Zielzeit, den Zustand der anderen Bahn und die stabile Pause nach zwei weiteren Bildern prüfen.
+
+## V422
+
+Wenn WebGL das vorherige Bild noch zeichnet, kann die Uhr bereits weitergelaufen sein. Bei manueller Pause genau wie beim Verlassen der Seite die Uhr anhalten, den ausstehenden Stand anzeigen und noch wartende Rückrufe aus dem alten Lauf verwerfen. Der nächste Start muss vom selben Zeitpunkt ausgehen.
+
+Die unabhängige Prüfung fand einen Sonderfall beim Tempowechsel. Im synthetischen Test stehen 1.640 ms im Bild und 1.810 ms auf der Uhr. Sofort von 2× auf 0,5× schalten und vor dem nächsten Bild pausieren. Beide Bahnen müssen bei 1.810 ms stehen. Außerdem nach der Pause eine Zwischenzeit antippen und den bereits eingeplanten alten Rückruf ausführen. Er darf die gewählte Zeit nicht überschreiben. Die Zeitangaben sind Testwerte.
+
+Im gebauten Webclient unter `/city/runner` Zoe wählen, speichern und im selben Tab über das Profil „Meine Rennen“ aufrufen. In den 60-m-Einträgen für 1v1 und den benannten Ghost gehören die eigenen Daten zu Zoe und die zweite Spur zu JonasM. Das Zielporträt und beide Bahnen bei 30 m mit doppelter Pixeldichte aufnehmen. Jeder der vier fiktiven 1v1-Einträge und der eine Ghost besitzt eigene, von Hand gesetzte Zwischenpunkte. Der normale persönliche Ghost trägt weiterhin das eigene Outfit. Bei einer fremden Spur ohne freigegebenen Look bleibt es beim Positionshinweis. Aus einer echten Zielzeit allein entsteht keine zweite Spur.
+
+Der reguläre Verlauf zeigt bei aktiven Distanzen das private Porträt über den gemessenen Werten. Historische 75 m bleiben im Archiv. Öffentliche Routenkarten dürfen die lokale Kleidung des Streckenrekordhalters auch bei unvollständigem Kartenpfad nicht abfragen. Geteilte Karten enthalten weiterhin kein privates Profilbild.
+
+Der [V421-Lauf](https://github.com/Tokioace/Runnit/actions/runs/50192607818) bestand die Prüfung beider 60-m-Profile, der beiden Zielzeiten, des Überholens, des Ghost-Fokus und der Kontotrennung. Nach der Kartenprüfung endete das Gesamtzeitlimit von 18 Minuten. Das Zeitfenster für den gesamten öffentlichen Linux-Job beträgt jetzt 26 Minuten. Die Einzelprüfungen bleiben bestehen.
+
+## V423
+
+Im isolierten Webclient einen persönlichen Ghost gegen die beim Countdown geladene Referenz laufen lassen. Bei einer neuen Bestzeit muss das Replay noch bis zum alten Zieleinlauf reichen. Beide Bahnen gehören zum aktuellen Profil. Eine Einladung aus der Community, eine andere Sitzung oder ein historischer Lauf ohne eigene Vergleichsspur darf keinen solchen lokalen Gegner erzeugen.
+
+Nach `npm run build:street` läuft `node scripts/qa-personal-ghost.mjs` mit Chromium und Playwright auf der Loopback-Adresse. Zwei synthetische Konten, temporäre SQLite-Datenbank im Arbeitsspeicher, simulierte Positionsmeldungen. Beim 30-m-Sprung und bei den Zielen die Reihenfolge beider Läufer prüfen. Für die private Web-Historie nur die Laufkennung, den Modus, die Distanz, die Zeit und die Paare aus Millisekunden und Metern anhängen. Der Test kontrolliert die tatsächlichen Anfragen. Als Aufnahme nur das Replay der Testkonten behalten.
+
+## V424
+
+Im regulären Browserlauf von `qa-account-login.mjs` als Gast Zoe auswählen und speichern. Neu laden, über das Profil die weiteren Einstellungen öffnen. Körper und Porträt müssen mit den eigenen gespeicherten Bildern übereinstimmen. Fehlt die Aufnahme des unveränderten Team-Looks, sind ausschließlich die zugehörigen Zoe-Standbilder gültig. Den gleichen Ablauf mit abgeschaltetem WebGL im simulierten nativen Einstieg prüfen. Die App muss oben öffnen, der Anmeldelink im Identitätsbereich mindestens 44 Pixel hoch sein. Im Bereich Style zum Creator gelangen, ohne zur Anmeldung aufgefordert zu werden.
+
+Nach Anmeldung mit dem synthetischen Einmalcode hat das Testkonto noch keinen gespeicherten Look. In den Kontoeinstellungen müssen beide Bilder zum anfänglichen Zak dieses Kontos gehören. Die private Profilbildauswahl bleibt im Dialog erhalten und verändert den Runner nicht. Nur die acht Gastaufnahmen vor der Anmeldung für die Sichtprüfung exportieren. Keine Anmelde- oder Kontodialoge in diesem Bildpaket.
+
+Der [V423-Vergleich](https://github.com/Tokioace/Runnit/actions/runs/50212945270/job/154861661120) zeigte im Webclient beide eigenen 60-m-Bahnen mit demselben Profil. Im synthetischen Replay erreichte der aktuelle Lauf bei 4,35 s die 30-m-Marke. Die persönliche Vergleichsspur lag zu diesem Zeitpunkt bei 23,5 m. Diese Werte stammen aus der Testspur und belegen keine GPS-Genauigkeit.
+
+Im kleinen und im großen Replay mit zwei Bahnen beide Namen antippen. Die gemeinsame Uhr muss bei der jeweiligen Zielzeit stehen, auch bei nur einer Millisekunde Abstand. Im Test mit neuem persönlichem Rekord das Vollbild am späteren Ghost-Ziel schließen. Der eigene Distanzregler steht bereits am Anschlag. Die Ende-Taste muss trotzdem auf die frühere eigene Zielzeit zurückspringen. Pos1 muss beide Bahnen auf den Start setzen. In der kompakten 1v1-Ansicht beide Zielflächen nach dem Schließen des Vollbilds auf mindestens 44 × 44 Pixel prüfen.
+
+## V425
+
+Der [V424-Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/50215467611/job/154870008692) zeigte Zoe nach dem Speichern im Gastprofil. Beim Kontowechsel erschienen Körper und Porträt von Zak. Im kleinen Replay ließ sich nach dem späteren Zieleinlauf die eigene frühere Zielzeit anwählen. In der 320 × 568 großen Gastansicht war der Creator im Bereich Style teilweise verdeckt. Alle sechs Felder neben der Figur zeigten leere Messwerte.
+
+Im regulären Browser und im simulierten nativen Einstieg vor der Anmeldung das Gastprofil nach dem Neuladen öffnen. Die sechs Felder aus derselben Quelle wie das Modell lesen. Für den im Test gewählten Team-Look von Zoe sind das High Braids, Team Shirt, Sprint, Visier, Athletisch und Race Split. Beim Öffnen des Kontos müssen die bisherigen Laufwerte statt der Gastangaben erscheinen. Im Gastprofil auf 320 × 568, 390 × 844, 440 × 956, 844 × 390 und 667 × 375 die gesamte Creator-Schaltfläche oberhalb der Navigation prüfen. Unteren Rand durch einen Treffertest absichern. Bei größerer Schrift weiterhin Scrollen erlauben.
+
+Der [Vercel-Stand V424](https://runnit-street-rivals-preview-k4wted7fx-tokioaces-projects.vercel.app/city/runner) ist eine geschützte Testumgebung mit fiktiven Daten. Für den Vergleich im gleichen Tab bleiben, den Look speichern und über Profil und Meine Rennen die beiden 60-m-Einträge wählen. Die Routen für Creator, Profil und Verlauf lieferten dieselbe geprüfte JavaScript-Datei. Die elf Quelldateien der Bereitstellung stimmen mit den hochgeladenen Prüfsummen überein. Die Kontoprüfung und der reale iOS-Einstieg laufen separat.
+
+## V426
+
+Der [erste V425-Lauf](https://github.com/Tokioace/Runnit/actions/runs/50217966969/job/154878284342) registrierte den Fingertipp im 60-m-Duell. Anschließend war die Gegenspur nach einer fehlgeschlagenen Freigabeprüfung ausgeblendet. Die Browserdiagnose enthielt nur einen früheren Anmeldeabruf. Die Ursache ist offen. Während der Vollbildprüfung verfolgt das Testskript jetzt bis zu acht Anmelde- und Freigabeabrufe, auch noch ausstehende. Nur Typ, Zustand, HTTP-Status und relative Zeiten im Fehlerfall ausgeben. Keine Pfade, Schlüssel, Spuren oder Look-Daten.
+
+Im synthetischen 1v1 nach beiden Vollbildprüfungen genau einen Statusabruf des Hosts mit HTTP 502 beantworten. Der Dialog und die fremde Bahn müssen verschwinden. Den Fokus auf der Vergleichsschaltfläche, den eigenen Lauf bis zur ursprünglichen Zielzeit, die Widerrufsmöglichkeit und den ununterbrochenen Vergleich beim zweiten Konto prüfen. Über „Erneut prüfen“ erst den Status und dann beide Spuren mit Look abrufen. Keine zweite Übermittlung der eigenen Spur. Beide Profilmodelle samt Farbwerten im kompakten WebGL-Bild prüfen. Danach wie bisher Offline-Wechsel, Seiten-Cache, ausstehenden und bestätigten Widerruf testen. Dieser Fehler wird gezielt erzeugt und erklärt den früheren Ausfall nicht.
+
+Die Ergebnisabfrage läuft alle drei Sekunden bei sichtbarer Seite weiter. Erst im letzten Anzeigeschritt dürfen zwei identische Zeilenlisten dasselbe Objekt behalten. Zugangsentzug, geänderte Felder, eine weitere Zielzeit und korrigierte Belege müssen die Anzeige weiterhin ersetzen.
+
+## V427
+
+Beim zweiten, ungeplanten Ausfall im V426-Vergleich meldete Chromium für Anmeldung und Freigabe jeweils HTTP 200. Die Abrufe begannen 5.976 ms nacheinander. Das belegt weder eine rechtzeitige Verarbeitung in JavaScript noch die Ursache des Fehlers. Die Prüfung bleibt auf acht Sekunden begrenzt. Bei fehlender Bestätigung die Gegenbahn weiterhin sofort entfernen.
+
+Bisher entfiel die Abfrage der GPU bei jedem Abstand ab 150 ms. V427 prüft ausstehende Arbeit auch bei verspäteten Bildern und beim ersten Takt. Bei wiederholt ausstehender Verarbeitung die Abstände der erzwungenen Zeichenversuche von 150 auf 300, 600 und höchstens 1.200 ms erhöhen. Sobald der Treiber fertig ist, zum normalen Takt zurückkehren. Nach einem verspäteten, inzwischen abgeschlossenen Zeichenauftrag einen Bildwechsel für Bedienung und Netzwerkverarbeitung lassen. Beide Bahnen bleiben auf derselben laufenden Uhr. Startsignal, Ende der Startzeitlupe, Ziel, Pause und direkte Sprünge haben Vorrang. Die längeren Abstände ersetzen bei anhaltender Überlast die feste Wiederholung aus V403 und V418.
+
+## V430
+
+Im bestätigten 1v1-Ergebnis mit 50, 60 oder 100 m ein zur aktuellen Anmeldung gehörendes Profil verwenden. Liegt für die eigene Kopfkachel kein passendes Bild vor, genügt ein Porträt mit 160 × 160 Pixeln. Der Renderer zeichnet es bei doppelter Auflösung. Oben im Stadion steht das Porträt, unten zeigt die Kachel einen engeren Ausschnitt. Der Abruf erzeugt kein zusätzliches Ganzkörperbild und ändert den lokalen Bildspeicher nicht. Bei fehlender Freigabe des Gegners bleibt sein Kürzel sichtbar.
+
+Im regulären 60-m-Test für beide Konten zuerst das Team-Outfit mit Bild speichern. Dann ohne neues Bild zu Court Jersey beziehungsweise Speed Suit wechseln. Beim Start darf kein nachträglicher Porträtaufbau beginnen. Bei vollständigem Ergebnis Titel und Zeit im selben DOM-Zustand lesen. Auf beide eigenen Bilder warten. Ihre Quellen müssen miteinander übereinstimmen und sich vom alten Porträt unterscheiden. Den einzelnen Zeichenaufruf mit 320 × 320 Pixeln, Geometrie und Material mit dem Creator vergleichen. Die Bilder `duel-inline-finish-zoe.webp` und `duel-inline-finish-zak.webp` im Artefakt `street-runners-review` prüfen. Nach dem Einzelreplay den gespeicherten Team-Look wieder auswählen und seine unveränderten Bilder im freigegebenen gemeinsamen Replay und im Profil prüfen.
+
+Die frühere Zeitüberschreitung beim Zugriff auf die sichtbare Zielzeit belegt keine bestimmte Ursache. Der neue Vergleich misst weder die Dauer des Grafikaufbaus noch die Reaktionszeit auf einem iPhone.
+
+## V431
+
+Auf V430 bestanden die beiden Porträtprüfungen. Beim [ersten Durchgang](https://github.com/Tokioace/Runnit/actions/runs/50234785588/job/154933058910) kam der Touch für den eigenen Zieleinlauf bei 320 Pixeln an. Bis zum Auslesen des Ziels war das gemeinsame Replay wegen einer fehlgeschlagenen Freigabeprüfung geschlossen. Diese Prüfung bleibt verpflichtend. Die Ursache für die Unterbrechung ließ sich aus dem Protokoll nicht bestimmen.
+
+Der [zweite Durchgang](https://github.com/Tokioace/Runnit/actions/runs/50234785588/job/154936190147) und der [dritte Durchgang](https://github.com/Tokioace/Runnit/actions/runs/50234785588/job/154947424617) bestanden den gesamten 60-m-Vergleich. GitHub beendete beide Aufträge nach 26 Minuten während der Bildaufbereitung beziehungsweise der Karte. Das erste 60-m-Modellpaar auf V429 benötigte im erfolgreichen Lauf rund 309 Sekunden, der zweite Durchgang auf V430 rund 500 Sekunden. Die Laufzeiten schließen die Browsersteuerung und Softwaregrafik ein.
+
+Das Zeitbudget des gesamten öffentlichen Linux-Auftrags beträgt nun 35 Minuten. Die bestehenden Befehle für Konten, Verlauf, Studio, Ranglisten und Bildübersichten laufen in derselben Reihenfolge mit gesonderten Zeiten. Keine zusätzliche Maschine. Die Zeitlimits der Anwendung und der einzelnen Browseraktionen bleiben unverändert. Bei einem weiteren Abbruch den jeweiligen Schritt, die letzte abgeschlossene Aktion und die Prüfung der Freigabe getrennt beurteilen.
+
+## V432
+
+Im 60-m-Vergleich einen Fehler der Freigabeprüfung bei pausierten 5,250 s auslösen. Vollbild, fremde Spur und Modell müssen verschwinden. Die eigene Uhr bleibt bei 5,250 s, der Fokus geht auf die Vergleichstaste. In der eigenen Spur auf 6,000 s spulen. Erst nach „Erneut prüfen“, aktueller Freigabe und frischem Abruf beider Spuren samt Looks darf die zweite Bahn zurückkehren. Die Uhr bleibt bis zum manuellen Start stehen. Beide Positionen anhand der Zeitpunkte der Testläufe getrennt nachrechnen. Nach dem Start muss die Wiedergabe von dort aus fortschreiten.
+
+Die flüchtige Position gehört zur laufenden Ansicht, Anmeldung und Begegnung. Sie umfasst höchstens die eigene Zielzeit. Die Vorbereitung vor dem Start zählt als null. Schließen, Widerruf, Ablauf und Wechsel in den Hintergrund verwerfen die gemeinsame Position. Keine neue Speicherung oder Übertragung. Die bestehenden Fristen und der Zugriffsschutz bleiben unverändert. Ein Abbruch während aktiv laufender Wiedergabe und die Reaktionszeit auf echten Geräten sind zusätzlich zu prüfen.
+
+## V433
+
+Die [erste Prüfung](https://github.com/Tokioace/Runnit/actions/runs/50246171737/job/154970239461) zeigte die Warnung bei fehlendem Zeitdienst. Der Testserver registrierte eine abgewiesene Anfrage und keine erfolgreiche Probe. In der [zweiten Prüfung](https://github.com/Tokioace/Runnit/actions/runs/50246171737/job/154971754841) erreichten beide Läufer das Ergebnis. Beim Auslesen der zweiten Zeitkarte verstrichen neun Sekunden. Die nach dem Fehler aufgenommene Ansicht enthielt das Bild bereits.
+
+Im isolierten 60-m-Duell die regulären Lobbys erst aufrufen, nachdem beide eigenen Creator-Aufnahmen abgeschlossen sind. Die Kartenexporte teilen sich die Warteschlange mit den grafischen Einzelprüfungen. Der Export jeder Karte muss nach wie vor die sichtbare Vorschau, Beschriftung und den lokalen PNG-Download mit 1080 × 1080 Pixeln nachweisen. Weiterhin mindestens drei fehlgeschlagene Zeitproben, danach mindestens drei erfolgreiche Anfragen je Konto erwarten. Keine geänderten Fristen, keine vorgezogene Freigabe und keine Änderung am Messcode.
+
+## V434
+
+Nach der Prüfung der pausierten Wiederholung in der kompakten Ansicht auf 500 ms springen. Vierteltempo auswählen und beim nächsten regulären Statusabruf während der Wiedergabe einen Serverfehler simulieren. Beim Entfernen des Vergleichs muss noch die Pausentaste sichtbar gewesen sein. Der letzte am Regler gesetzte Zeitwert muss zwischen dem Startwert und dem eigenen Zieleinlauf liegen. Nur diese Zahl für den Vergleich verwenden.
+
+Die verbleibende Einzelspur muss unmittelbar und nach der Bildschirmaufnahme dieselbe Millisekunde anzeigen. Nach „Erneut prüfen“ erneut Status und beide Spuren mit Looks anfordern. Beide Profilmodelle und dieselbe pausierte Abspielzeit prüfen. Die Bilder `duel-inline-motion-lost.webp` und `duel-inline-motion-restored.webp` liegen im Artefakt `street-runners-review`. Der Vergleich der DOM-Werte belegt keine Bildrate, GPS-Genauigkeit oder Ausgabezeit des Grafikprozessors.
+
+## V435
+
+Im 60-m-Test nach erfolgreicher Wiederaufnahme die nächste reguläre Statusprüfung mit HTTP 502 beantworten. Die Verbindung trennen und wiederherstellen. Den Hinweis zur fehlgeschlagenen Prüfung, die eigene Laufspur und die Möglichkeit zum Widerruf prüfen. Bis zur manuellen Wiederaufnahme dürfen weder der Vergleich noch ein neuer Abruf erfolgen. Die Aufnahme `duel-inline-reconnected.webp` zeigt den Zustand nach der Rückkehr ins Netz. Nach „Erneut prüfen“ müssen eine neue Statusantwort und ein neuer Abruf der freigegebenen Spur mit Look vorliegen. Beide Modelle gegen die Profile prüfen.
+
+Im Controller zusätzlich Seitenwechsel, Sichtbarkeit, überlappende Ereignisse, fehlenden Dienst, Widerruf in einer zweiten Ansicht und Schließen im Offlinezustand prüfen. Die Pause verwirft weiterhin die gemeinsame Abspielposition. Lediglich die Art des Hinweises bleibt erhalten. Bei zuvor funktionierendem Vergleich die Freigabe nach einer Pause weiterhin automatisch neu prüfen. Auf echten iPhones sind Hintergrundwechsel, Sperrbildschirm und Wechsel zwischen WLAN und Mobilfunk offen.
+
+## V436
+
+Bei bestätigtem Kontakt muss die Revanche nach der Rückkehr ins Netz wieder möglich sein, während der Vergleich noch auf „Erneut prüfen“ wartet. Vor dem Wechsel zur Planung genau drei authentifizierte Kontaktabfragen beim Gastgeber und zwei beim zweiten Konto erwarten. Die weiteren Duelltests ohne gemeinsamen Vergleich erwarten weiterhin genau eine. Die Zahl der Schreibzugriffe auf das Rennen bleibt unverändert. Im Artefakt `street-runners-review` die Aufnahmen `duel-inline-reconnected.webp` und `duel-inline-reconnected-approved.webp` vor und nach der manuellen Prüfung vergleichen.
+
+## V437
+
+Im Profil ein individuelles Outfit aus den zwölf Einstellungen zeichnen. Anschließend für genau diesen Look eine gekürzte WebP-Datei mit aktueller Modell- und Materialversion hinterlegen. Das zweite Testkonto mit eigenem Profil öffnen. Dort müssen der Erstbesuch und leere Speicherplätze für Look und Aufnahme erhalten bleiben. Beim erneuten Öffnen des ersten Profils dieselbe Ganzkörperaufnahme wie vor dem Fehler erwarten. Das Testverfahren vergleicht die Bilddaten innerhalb desselben Browserlaufs. Die Aufnahmen `profile-cache-original.webp` und `profile-cache-recovered.webp` im Artefakt `street-browser-review` zusätzlich visuell prüfen.
+
+Der Dekodierfehler gilt nur für den aktuellen Leseversuch. Ein anderes Profil, ein anderer Bildausschnitt und ein neuer Speichervorgang erhalten eine eigene Prüfung. Der automatische Neuaufbau schreibt keine Daten. Bei nicht verfügbarem 3D und fehlender passender Aufnahme bleibt der neutrale Hinweis. Der Countdown erzeugt keine neuen Aufnahmen.
+
+Die Offline-Upgradeprobe kontrolliert bei den im laufenden Test frisch gespeicherten Bildern Modell- und Materialversion, Maße und sichtbare Pixel. Für bestehende Konten gilt weiterhin die bisherige Kompatibilitätsprüfung. Die Kontrolle auf einem signierten iPhone steht aus.
+
+## V438
+
+Im kleinen Replay entfallen die bisher verdeckten SVG-Markierungen und Schattenelemente. Das große Duell zeichnet weiterhin die Schatten beider Füße und des Körpers je Bahn. Im großen Einzelreplay bleiben auch die Bahnmarkierungen sichtbar. Die CPU-Prüfung vergleicht die gesamte Gelenkpalette und Kamera für Zak und Zoe bei Start, Antritt, halber Strecke und Zieleinlauf auf allen drei Distanzen. Einen WebGL-Kontext erst nach dem Entfernen des Canvas freigeben. Ein Wechsel des Looks kann dasselbe Canvas weiterverwenden.
+
+Im isolierten Browserlauf je Vollbildvergleich die letzten acht langen Aufgaben und Animationsbilder mit relativen Zeitangaben getrennt von den Anmelde- und Freigabeanfragen erfassen. Für jede Anfrage Beginn, Empfang der Antwortköpfe und Abschluss zeitlich unterscheiden. Keine Inhalte, Adressen, Skriptpfade oder Benutzerkennungen übernehmen. Fehlende Unterstützung als null behandeln. Die beiden Uhren werden separat abgelesen. Keine genaue Ursachen- oder GPU-Zuordnung aus der zeitlichen Nähe ableiten. Der erste [V437-Lauf](https://github.com/Tokioace/Runnit/actions/runs/50259732410/job/155015113932) verlor während des Überholens den Vergleich, obwohl die letzte beobachtete Anmeldung HTTP 200 lieferte. Die Fristen der App bleiben unverändert.
+
+Am 18.12.2026 auf RUNNIT-BETA ausschließlich den Datenbankkatalog gelesen. Alle 18 Bedingungen des Sprint-Eingangstests treffen auf den alten Stand zu. Bei der separaten Street-Vertragsprüfung fehlen 16 von 16 erwarteten Signaturen. In public fehlen auch runnit_sprint_capability und duel_replay. Die Prüfung der Definitionen umfasst weder Wiederherstellbarkeit noch Geräte- oder Verteilungsnachweise. Keine Benutzerzeilen gelesen oder geändert.
+
+## V439
+
+### Gemeinsame Rennansicht
+
+Im Vollbild von Ghost und 1v1 liegt hinter den beiden Profilen ein durchgehender Stadionboden. Die Entfernungsschieber bleiben in ihren jeweiligen Hälften bedienbar, ihre sichtbaren Leisten liegen am oberen und unteren Rand. Die Abstände in X, die gemeinsame Uhr und die Messwerte sind unverändert. Bei Gleichstand, ab dem ersten Zieleinlauf und bei reduzierter Bewegung gilt der Maßstab 1. Dazwischen können die zwei Profile mit wachsendem Abstand auf bis zu 117 % heranrücken. Es gibt keinen zusätzlichen Renderer. Die kompakte Anzeige bleibt unverändert.
+
+[Lokaler Bildvergleich](review/v439-stadium.webp) der React-Komponente in Chromium mit zwei Testprofilen, gleichem Zeitverlauf und gleichen Bildgrößen vor und nach dem Umbau. Bei 5,25 s betrug der Rückstand 4,8 m. Bei 6,36 s zeigten beide Spuren 33,4 m. Bei 9,20 s war die erste Spur im Ziel. An der ersten Variante berührten sich optisch Schuh und Kopf. Den Zoom reduziert. Die Ansichten bei 320, 390 und 440 px Breite sowie 568 × 320 gerendert. [Bei 568 × 320](review/v439-landscape.webp) war die unterste Zeile nach einem Titelumbruch angeschnitten. Nach Korrektur lagen die 44 px hohen Zwischenzeitentasten im Test bei 568 × 320, 667 × 375 und 844 × 390 vollständig im Bild. Die gezielte Probe mit offenem Dialog ersetzt weder die App-Navigation noch eine iPhone-Prüfung.
+
+### Kontodaten und Wiederaufnahme
+
+- Bei privaten Kontostrecken vor und nach der Reservierung Eigentümer, Kennung, Name, Ursprung und vollständige Punktfolge prüfen. Bei abweichender Strecke keinen GPS-Start auslösen. Lokale Entwürfe behalten ihren eigenen Weg. Der lokale Chromium-Lauf mit dem regulären Offline-Build bestand einschließlich Löschung vor dem Start, Löschung nach der Platzvergabe und umgekehrter Laufrichtung bei gleicher Länge.
+- Offline und bei Seitenwechsel private Kontakte und Bestätigungen verwerfen. Nach der Rückkehr nur lesen. Keine automatisch wiederholten Kontaktänderungen.
+- Bei Rückkehr zur 60-m-Rangliste die Prüfung erst nach pageshow und mit sichtbarem Dokument fortsetzen. Eine ausstehende Bestätigung hält den Zugriff weiter geschlossen.
+- Beim Vergleich des Datenbankbestands auch Sichtdefinitionen, Sichtoptionen, Rechte für Sichten und Spalten sowie globale und schemabezogene Standardrechte erfassen. Elf zusätzliche Gegenproben auf der isolierten Testkopie. Keine Änderungen an RUNNIT-BETA.
+
+## V440
+
+### Duellsuche und Creator
+
+[Die Duellsuche](review/v440-search.webp) unterscheidet beim Wechsel zur Liste laufende Abfragen, leere Trefferlisten und Verbindungsfehler. Links ist jeweils der bisherige Zustand zu sehen. Bei aktivierter Bewegungsreduktion bleibt der Ring stehen. Die eigene Liste und die Umgebung können in unterschiedlicher Reihenfolge eintreffen. Der reguläre Browserlauf mit synthetischem GPS verzögerte beide Antworten einzeln, unterbrach die Abfragen und prüfte den gesperrten Knopf beim erneuten Laden der eigenen Rennen. Kein Schreibzugriff und keine externe Standortsuche im Test. Bereits angezeigte Rennen bleiben bei Fehlern als möglicherweise veraltet gekennzeichnet.
+
+[Der Creator](review/v440-creator.webp) reserviert zwei Zeilen für Vorschau, Speicherfehler und Erfolg. Oben ist der simulierte Fehler zu sehen, unten der anschließende Erfolg. Die lokale Komponentenprobe in Chromium ergab nach Korrektur bei 320 × 504, 320 × 568, 320 × 591, 375 × 667, 390 × 844, 440 × 956, 568 × 320 und 667 × 375 keinen zusätzlichen vertikalen Seitenscroll. Die Farbauswahl scrollt bei Platzmangel separat. Die Kontosicherung bleibt eine eigene Aktion.
+
+### Beschädigte Profilvorschau
+
+Beim Wechsel zurück zum ersten Testkonto blieb nach 15 Sekunden eine absichtlich abgeschnittene WebP-Adresse mit 27 Zeichen in der SVG-Ansicht stehen. Der erwartete Ganzkörperausschnitt hatte im selben Durchlauf 25.463 Zeichen. Die lokale Diagnose beobachtete die Adresse direkt. Sie belegt keine bestimmte Reihenfolge der Browserereignisse. Der Renderer prüft für eine passende private Vorschau zusätzlich die Dekodierung. Ein Fehler gilt nur für den aktuellen Leseversuch. Der Wiederaufbau aus den eigenen Einstellungen bleibt schreibfrei. Die Browserprobe unterdrückt gezielt die Weitergabe des SVG-Fehlers für dieses Testbild und verlangt nach dem Kontowechsel weiterhin die vollständige ursprüngliche Adresse. Auf iPhones bleiben Dekodierung, Speicher und Laufzeit zu messen.
+
+Der reguläre lokale Chromium-Lauf von `qa-account-studio.mjs` mit Testkonten bestand nach der Korrektur einschließlich Wiederherstellung, simuliertem Speicherfehler, anschließendem Speichern, privater Sicherung und Kontotrennung. Die Adresse des wiederhergestellten Ausschnitts war identisch. Die beiden vollständigen Profil-Screenshots sind nicht bytegleich. Die Prüfung der Duellsuche lief vor der letzten Änderung am Bilddecoder. Für V440 bestanden 2.717 Tests in 421 Dateien, beide Typprüfungen und Builds, 71 iOS-Projektprüfungen und zehn paketierte API-Tests im selben Prozess. GitHub-Prüfungen und Geräteabnahme separat verfolgen.
+
+## V441
+
+### 1v1-Freigabe im Ergebnis
+
+[Vergleich im verbundenen Zustand und nach einem Fehler](review/v441-compare.webp), links jeweils die ältere Darstellung. In der Chromium-Komponentenprobe bei 320 × 568 sank die Höhe des Blocks mit aktiver Freigabe von 200,6 auf 109,5 px. Bei 390 × 844 sank sie von 181 auf 104 px. Die runde Schließen-Taste beendet die Ansicht. Zum Entziehen der Freigabe gibt es eine eigene Taste. [Vor der Zustimmung](review/v441-consent.webp) bleiben Datenumfang, Frist, Kopien und Profilfoto erläutert. Beide Freigabetasten verweisen auf die Bedingungen, die zusätzliche Freigabe des Looks auch auf die Erklärung der zwölf Einstellungen.
+
+In einer separaten Testkopie lieferte ein lokaler Ersatz für den Freigabecontroller acht Ansichten an die echte Komponente. Bei 320 × 568, 375 × 667, 390 × 844, 440 × 956 und 568 × 320 wurden keine Überschneidungen zwischen Texten und Tasten, Tasten unter 44 × 44 px oder horizontalen Überläufe im Block festgestellt. Das ist eine Layoutprüfung ohne Netzwerk. Der integrierte Ablauf mit Testkonten muss die Einwilligung, den Fehlerfall und den Entzug erneut prüfen.
+
+### Sichtbarkeit der beiden Profile
+
+Der zusätzliche Browsertest liest unmittelbar nach dem WebGL-Zeichenaufruf den Alphakanal des jeweiligen Testprofils und überträgt die Pixelpositionen in die Bahn. Er prüft Sichtbarkeit, Bildränder, Abstand zu den Streckenleisten und gemeinsame Pixel der Silhouetten. Der Test setzt den Zoom einmal auf den Höchstwert von 117 % und stellt die aktuelle Einstellung anschließend wieder her. Diese Prüfungen befinden sich ausschließlich im Testskript. Es werden keine Bilder aus Nutzerkonten ausgelesen.
+
+Die lokale Komponentenprobe mit zwei synthetischen Zeitreihen bestand bei 3.500, 5.250, 6.360 und 9.200 ms auf 320 × 568, 390 × 844, 440 × 956 und 568 × 320 für Ghost und 1v1. Die 32 Stichproben umfassen das Überholen und den ersten Zieleinlauf. Das ist kein durchgehender Bewegungs-, Bildraten- oder Gerätenachweis.
+
+## V442
+
+[Form im Profil bei 320 × 568](review/v442-form.webp). Links die bisherige Ansicht mit vier offenen Werten, in der Mitte das gleiche Archivprofil mit direktem Einstieg in die gewählte Distanz, rechts ein älterer 60-m-Lauf mit Bestzeit und gemessener Geschwindigkeit. Die 28 Tage gelten für das Diagramm. Verfügbare ältere Werte und Duellsiege bleiben getrennt. Bei aktuellen Läufen bleibt das Diagramm mit den ausgewählten Zwischenwerten erhalten.
+
+Der lokale reguläre Chromium-Lauf mit simulierten Konten bestand einschließlich Archiv, 35 Tage altem Lauf, Auswahl von 50, 60 und 100 m sowie dem 23-ms-Unterschied der beiden aktuellen Zeiten. Bei 320 × 568 und 390 × 844 blieb die Solo-Taste ohne Scrollen erreichbar. Historische 75 m erhielten keinen Startlink. Der [Prüfplan für Realtime](fresh-database-rehearsal.md#v442) ergänzt acht Ablehnungsfälle und zwei Vergleiche der Ereignisarten auf Wegwerfdaten. Keine Änderung an der gehosteten Datenbank.
+
+Lokal bestanden für das gemeinsame Paket V441–442 beide Builds, beide Typprüfungen, 71 iOS-Projektprüfungen, zehn paketierte API-Tests im Prozess und 2.718 Tests in 421 Dateien. Im ersten Durchlauf erwartete ein älterer Test noch den alten Leertext. Der Test prüft jetzt die explizite und die gemerkte Distanz mit dem jeweils passenden Link. Eine zusätzliche Gegenprobe erhält die Messwerte eines älteren Laufs und die Duellbilanz. Die unabhängige Prüfung identifizierte einen mehrdeutigen Tabellenalias in der Inventur. Nach dessen Korrektur bestanden sechs Offline-Prüfungen des Wiederherstellungsskripts. Die Ausführung mit PostgreSQL 17 und der vollständige Browserablauf des neuen Vergleichs stehen getrennt aus.
+
+Am 18.12.2026 um 11:10 UTC erfüllte RUNNIT-BETA bei einer lesenden Abfrage der PostgreSQL-Kataloge beide neuen Bedingungen. Die vollständige Duelltabelle war für INSERT und UPDATE mit dem erwarteten Primärschlüssel registriert. Weitere Tabellen aus den vier geprüften Schemas standen nicht in dieser Publikation. Die Abfrage las keine Konten oder Läufe und prüfte keine WebSocket-Zustellung. Sowohl `public.runnit_sprint_capability()` als auch `public.duel_replay` fehlten weiterhin. In der synthetischen 60-m-Aufnahme von V440 zeigten beide Testkonten nach 5,25 s denselben Abstand von 3,8 m.
+
+## V443
+
+Regulärer Offline-Einstieg in Chromium mit synthetischen Konten, Zeit und Positionsdaten. Alle 15 Szenarien in `scripts/qa-route-training.mjs` und die getrennte Speicherwiederholung bestanden. Der neue Versuch ignoriert die abgebrochenen GPS-Rückmeldungen trotz wiederverwendeter Watch-ID 0. Die aktuelle Verweigerung stoppt das Training und gibt den Platz frei. Das gilt auch nach der 15,5-s-Frist bei weiter eintreffenden gültigen Watch-Daten. Ein gewöhnlicher One-Shot-Timeout nach dem Start stoppt den Lauf nicht. Im Terminplan prüft die Zusage die aktuelle Uhrzeit auch bei verzögerter Anzeige. Der reservierte Check-in behält sein eigenes Zeitfenster.
+
+[Start und GPS-Hinweis](review/v443-start.webp) bei 390 px, [Ziel und Vergleich](review/v443-training.webp) bei 320 px. Links jeweils vorher, rechts nachher. Bei 0:10,80 gegen 0:18,00 steht im Ziel „7,20 s schneller als dein Ghost“. Verglichen werden die beiden angezeigten Zeiten bis zum jeweiligen letzten Fix. Bei gleicher Anzeige trotz unterschiedlicher Millisekunden wird nur die gleiche Anzeige gemeldet. Die GPS-Schätzung bleibt ohne Wertung. Live bleibt die gemeinsame Genauigkeitsschwelle maßgeblich.
+
+Die Starttaste und der Streckenverlauf wurden bei 320, 375, 390 und 440 px geprüft. Das Ziel zusätzlich bei 360 px und im Querformat mit 844 × 390 px sowie mit vergrößerter Schrift und simulierten Sicherheitsabständen. Zwei lokale Builds und beide Typprüfungen, 2.721 Tests in 421 Dateien, 71 iOS-Projektprüfungen und zehn paketierte API-Tests bestanden. Die neue Bildreihe 11 nutzt die erzeugten Dateien. Die vollständige Montage läuft auf GitHub. Kein Feldtest oder TestFlight-Upload.
+
+## V444
+
+Die [Profilkarte](review/v444-profil.webp) behält den ausgewählten Coach auch mit „Letzte Rennen“. Die [Trikotauswahl](review/v444-trikots.webp) misst den freien Platz zwischen Zoom und Rotation. Die lokale Browserprüfung in der regulären App prüfte vollständige Kacheln und die gewählte Variante bei 390 × 844, 320 × 568, 125 % Schriftgröße und 568 × 320. In einer separaten Kopie endete der 60-m-Test nach der Aufnahme der zwei Creator-Ansichten. Diese Einzelprüfung belegt die Darstellung vor dem Betreten der Lobby.
+
+GPS-Verweigerungen werden in Solo und Ghost auch beim Übergang von der Vorbereitung über den Countdown zum Start beachtet. Ein abgebrochener Countdown verwirft ausstehende Abfragen. Auf der Karte darf ein verspäteter Standort die bisherige Position nicht ersetzen. Eine Verweigerung für die aktuelle Überwachung bleibt nach sieben Sekunden und einem neueren Fix wirksam. Abmeldung und Wechsel der Überwachung begrenzen die Lebensdauer der Rückmeldungen. Abgedeckt durch simulierte Uhren und Rückrufe, der iOS-Berechtigungsdialog bleibt am Gerät zu prüfen.
+
+## V445
+
+[Kalender](review/v445-kalender.webp) mit fester Spalte für „1v1 planen“ und für die Aktualisierung. In Chromium bei 320, 390 und 844 px die Fehlerbehandlung, eine ausstehende Antwort, die leere Ansicht und den Kontowechsel geprüft. Beim Doppeltipp blieb die zweite Aktion gesperrt. Die Abfrage wurde einmal gesendet und das Ziel blieb nach erfolgreicher Antwort an derselben Stelle. Die Bildreihen 11 und 12 wurden lokal mit den Ausgaben beider Hochformate erzeugt.
+
+[Wiederholtes Speichern](street-studio.md#v445--mehrfaches-speichern) in Chromium mit lokalem Testkonto. Beim ersten Klick drei Bildexporte, nach dem zweiten Klick weiterhin drei bei zwei geschriebenen Looks. Sicherung, Wiederladen und Kontentrennung bestanden. In einem ersten Durchgang von V444 lief beim Speichern die 15-s-Frist ab, parallel zur lokalen Testsuite. Der separate Studiolauf bestand danach mit demselben Zeitlimit. Ein paralleler Einzelvergleich der Trikots überschritt ebenfalls das Zeitlimit und bestand einzeln. Ursache und Gerätelaufzeit sind nicht belegt.
+
+Der erweiterte lokale Studiolauf mit `STREET_QA_STUDIO_FACE=1` bestand ebenfalls. Geprüft wurden unter anderem die Vorschauen beider Modelle, Drehung, Visier und Ohrringe, der Erhalt eines gespeicherten Bildsatzes bei einem Ladefehler, die erneute Anzeige nach dem Laden sowie zwei Speicheraktionen mit insgesamt drei Bildexporten.
+
+## V446
+
+Die [Signaturprüfung](ios-native-preview.md#v446--profilgültigkeit-beim-export) prüft nun auch die Grenzen der Profilgültigkeit in UTC. Alle 74 synthetischen iOS-Projektprüfungen bestanden sowohl in der Standardzeitzone als auch mit `TZ=Pacific/Honolulu`. Die Tests prüfen binäre und XML-Profile, fehlende und ungültige Datumsangaben, die Zeitgrenzen und den historischen Nachweis. Die echte Signaturkette und die unabhängige App-ID von 951 bleiben zu bestätigen.
+
+Für V444–446 bestanden lokal 2.726 Tests in 421 Dateien, beide Typprüfungen, beide Webbuilds und zehn paketierte API-Tests. Kein Zugriff auf produktive Konten, keine Änderung der Wertung und kein Apple-Upload.
+
+## V447
+
+[Verlauf](review/v447-verlauf.webp) und [Rangliste](review/v447-rangliste.webp) lokal in Chromium mit synthetischen Konten geprüft. Beim kurzen Verlauf ist das Wochenziel auf 390 px ohne Scrollen zu sehen. Bei 320 px und 125 % Schriftgröße sind die letzte Zeile und beide Ränder des Links nach normalem Scrollen erreichbar. In der Rangliste die eigene Zeile auch bei zwei identischen Anzeigenamen, Kontowechsel per Seitenaufruf und anschließend als Gast geprüft. Fremde Zeilen erhalten keine lokalen Profilbilder. Die Ranglistenfreigabe bleibt unabhängig vom gewählten Look.
+
+Beim [Creator](review/v447-creator.webp) verwarf der ursprüngliche Testfall eine fertige Kachel bei verspätetem Frame. Die fünf Tests des Auslesepuffers prüfen jetzt auch die fertige und die blockierte Übertragung nach 1,6 s. Im Browser wird ein fehlgeschlagener Abruf simuliert. Vor dem Vergleich mit Visier müssen auf beiden Modellen alle drei Gesichtskacheln vollständig geladen sein. Siehe [Vorschaukacheln](street-studio.md#v447--vorschaukacheln).
+
+## V448
+
+[Zielkarte](review/v448-duell.webp) vor und nach der Änderung am regulären Einstieg mit lokal beantworteten HTTP- und WebSocket-Anfragen geprüft. Bei 320, 390, 440 und 844 px sowie 393 px mit simulierten sicheren Rändern werden das Porträt dekodiert, der Abschluss der Maske, die Zentrierung und der Platz der Bedienelemente geprüft. Der Test umfasst auch den Neustart nach einem abgebrochenen Duell.
+
+Bei verweigertem Standortzugriff nennt die gebündelte App die iPhone-Einstellungen. Safari und andere Websitzungen behalten den Website-Hinweis. Getestet mit der simulierten Capacitor-Adresse und drei anderen Adressen, auch einem abweichenden Hostnamen. Das private Training mit Rennvorschau bestand den Browserlauf einschließlich später Ablehnung. Das belegt keine Standortmessung auf einem Gerät.
+
+## V449
+
+[Swift-Paket und Xcode-Referenz](ios-native-preview.md#v449--capacitor-im-xcode-projekt) am lokal erzeugten Projekt überprüft. Das ursprüngliche iOS-Artefakt von V446 überschritt die Grenze von 32 MiB für eine lokale Übertragung. Die lokale Prüfung nutzte die festgelegten Capacitor-Pakete und den aktuellen regulären Offline-Webbuild. Das GitHub-Protokoll von V446 bestätigt die Vorbereitung von 1.1 (1223). Es lag keine signierte App vor.
+
+Für V447–449 bestanden lokal 2.728 Tests in 421 Dateien, 75 synthetische iOS-Projektprüfungen, zehn API-Tests im selben Prozess, beide Typprüfungen und beide Webbuilds.
+
+Der erweiterte Creator-Lauf mit absichtlich unterbrochener Kachel, der Streckentrainingslauf, Ranglisten, Verlauf und der Realtime-Test bestanden in Chromium. Auch die separate Streckensuche im Webexperiment bestand mit verweigertem und erneut erlaubtem Standort. Der zusätzliche Lauf `street-qa-gps.mjs` erreichte die korrekte Meldung im Sprint, scheiterte später beim Laden der Teststrecke mit der alten Kennung `local-silent`. Die Teststrecke erhält nun die gleiche UUID-Struktur wie eine regulär erstellte Strecke. Der Kursleser akzeptiert die neue Kennung und verwirft die alte und fremde Eigentümer. Der komplette Zusatzlauf ist noch zu wiederholen.
+
+## V450
+
+Im regulären Offline-Build beide Körper im Creator öffnen und die drei Kacheln abwarten. Die Browserprüfung zählt die deckenden Pixel für Schlank, Athletisch und Kräftig bei gleicher Kamera, prüft die Trefferflächen und wählt alle Varianten nacheinander. Rückgängig, absichtlich unterbrochene Vorschau, erneutes Laden der richtigen Figur und unveränderte gespeicherte Bilder wurden in Chromium geprüft. Die Ergebnisse sind für diese Outfits und diesen Renderer belegt.
+
+Die Rangliste zeigt im Test einen öffentlichen Sieg, obwohl im geladenen Verlauf kein abgeschlossenes Duell vorkommt. Abmeldung aus der geöffneten Rekordliste führt im selben Dokument nach Home. Beim erneuten Öffnen als Gast haben alle drei Zeilen ein Wappen und keine ein privates Porträt. Die Kartenansichten vom fehlenden Standort bis zum Erstellen eines Duells bestanden mit Testdaten. Die Bildreihen 13 und 14 in `qa-street-sheets.mjs` ergänzen Standort, Realtime, Profil und Freigabe. Die großen Realtime-Aufnahmen liegen in einem eigenen Artefakt, damit sie den Abruf des Browserarchivs nicht verhindern.
+
+Die ergänzenden Loopback-Prüfungen im Webexperiment nutzen lokale Strecken mit gültiger UUID. Geprüft wurden Wegplanung, Gast-Ghost, verweigertes und ausfallendes GPS, blockierte Bewegungsfreigabe, Laufabbruch, aktives Duell und abgelaufene Sitzung. Bei der Rennvorschau lief auf dem Software-Renderer die Zeit während der Tastenprüfung ab. Die Testuhr hält nun vor dem Pausieren und beim Spulen. Im erneuten Durchlauf bestanden Kamerawechsel, Grafikverlust und Wiederherstellung, 8,090 s bei 60 m, ein Schritt zurück auf 8,089 s bei 59 m und die Rückkehr zur Auswahl ohne GPS-Abruf. Die Zeiten sind Demo-Werte.
+
+## V451
+
+Im Terminkalender gehen beim Wechsel zu offline sowohl Namen als auch Zeiten aus der Übersicht. Bei zunächst sichtbarer, aber im Seiten-Cache abgelegter Seite dürfen Fokus und neue Verbindung keine privaten Einträge zurückbringen. Nach Wiederherstellung wurde genau eine Abfragefolge für Sitzung, Kontakte, Sitzung und Kalender beobachtet. Den Fall mit verzögerter Antwort, das Umschalten zwischen Konten und die Darstellung verweigerter Zugriffe im regulären Offline-Build geprüft.
+
+Für Rivalen ohne abgeschlossene Duelle ist der Verlauf direkt erreichbar. Die Duellbilanz mit zwei vorhandenen Zeiten bleibt beim Testpaar erhalten.
+
+Die drei Schaltflächen unter der Laufbahn wurden bei 320 und 390 Pixeln mit 100 und 125 Prozent Schriftgröße auf Zielgröße, Überlauf und tatsächlichen Treffer geprüft. Im ersten Durchlauf kam eine weitere Kartenkachel während des letzten Größenwechsels an. Den Fokus vor die Messung gezogen und den fertig gezeichneten Zustand abgewartet. Die Anforderungen bleiben unverändert. Nach Rückkehr aus dem Seiten-Cache dürfen weder GPS noch Kartenzugriff erneut beginnen.
+
+## V452
+
+Die leere Woche zeigt einen direkten Einstieg in den Sprint. Beide Aktionen bei 320 und 390 px auf Verdeckung geprüft. Das Wochenziel ließ sich öffnen, zeigte die zuvor gewählten 5 km und ließ sich ohne zusätzliche Speicherung schließen. Nach einem Lauf sind wieder sieben Tageswerte vorhanden. Testfälle mit 75 m betreffen weiterhin nur Archivdaten.
+
+Beide Typprüfungen, beide Webbuilds, 2.728 Tests in 421 Dateien, 75 iOS-Projektprüfungen und 10 API-Tests im selben Prozess bestanden lokal. In Chromium bestanden Kalender, Rangliste, Verlauf und die zusätzliche Rennvorschau. Der umfassende Sprintlauf erreichte nach dem Kartenvergleich auch den 100-m-Ghost mit beiden korrekten Profilen. In der Prüfung des Zielsprungs bei 320 px war die Wiedergabe beim Eintreffen des ersten echten Touch-Ereignisses bereits beendet. Die Trefferprüfung wird nun im Browser mit dem ersten fortgeschrittenen Bild ausgeführt. Die Prüfung aller drei Eingabeereignisse bei laufender Uhr bleibt erhalten. Der erneute Gesamtdurchlauf und die GitHub-Prüfung sind für die Abnahme noch auszuwerten.
+
+## V454
+
+Das [Zielbild](review/v454-ziel.webp) zeigt von links nach rechts die 60-m-Vorschau, den 100-m-Sieg gegen den Ghost im regulären Einstieg und die 60-m-Niederlage im City-Test. Die Motive bleiben bei Kontowechsel, fehlendem Porträt und Wechsel des Outfits erhalten. Die Zeitvergleiche führen Namen, Zeiten und Krone. Die Warteansicht zeigt die Bahn, ohne dem Serverurteil vorzugreifen. Auf der Strecke erscheint im Ziel eine Flagge. Die bereits vorhandene Wiederholung unter dem Ergebnis darf weiterhin den eigenen Runner und den zugelassenen Vergleich zeigen.
+
+Die offene Prüfung aus V452 ist abgeschlossen. Nach Anpassung des Zeitpunkts der Trefferprüfung liefen das vollständige Sprintmenü lokal und die [Browserprüfung auf GitHub](https://github.com/Tokioace/Runnit/actions/runs/50318501989) erfolgreich. Der [Vergleich gegen den eigenen Ghost](review/v452-ghost.webp) zeigt denselben Look und einen Abstand von 6,3 m bei 5,61 s. Das sind Testdaten mit interpolierten Zwischenwerten.
+
+[Freigabe vorher und nachher, Postfach](review/v454-freigabe.webp). Eine unbestätigte Änderung zeigt einen gelben Strich und bietet einen erneuten Abruf. Bei 320 und 390 px bleiben Rückweg und erneutes Laden bedienbar. Im Postfach gibt es Filter für ungelesene Chats, Termine und Anfragen. Der Browser prüft, dass beim Filtern nach Terminen, Anfragen und ungelesenen Chats keine Nachricht quittiert wird. Die Lesebestätigung folgt im geöffneten Chat. Der reguläre Browserworkflow führt die Postfachprüfung mit aus.
+
+Beide Typprüfungen, beide Webbuilds, 2.729 Tests in 421 Dateien, 75 iOS-Projektprüfungen und 10 paketierte API-Tests im selben Prozess bestanden lokal. In Chromium bestanden die Sprintvorschau, die Reaktionsrunde mit allen drei Ausgängen, die Revanche, die Streckenvorschau und das Streckenduell mit zwei lokalen Konten. Auch der isolierte 60-m-Zweikontolauf im regulären Einstieg bestand mit 7,64 und 12,14 Sekunden. Kein Testkontakt und keine Zeit wurden an RUNNIT-BETA gesendet. Diese Ergebnisse belegen keine Freischaltung auf dem echten Server.
+
+## V455
+
+[Zugesagte Termine mit und ohne 60-m-Freigabe](review/v455-kalender.webp). Der reguläre Offline-Einstieg nutzt drei lokale Kontakte über 50, 60 und 100 m. Die ersten beiden Aufnahmen zeigen die fehlende Serverbestätigung, die nächsten beiden die simulierte Bestätigung nach erneutem Start. Der Versuch öffnet in beiden Fällen den gebuchten 60-m-Termin, prüft die erneute Abfrage mit Kontaktversion und vergleicht den angebotenen nächsten Schritt. Keine Standortanfrage und keine private Termin-ID in URL, Sitzungsspeicher, lokalem Speicher oder Navigationszustand. Beim Start und am Ende des Check-in-Fensters gelten die gleichen strengen Zeitgrenzen wie in der Termindetailansicht.
+
+Der [Apple-Workflow](ios-native-preview.md#phase-6--signed-testflight-candidate-evidence-open) darf einen Export mit synthetischem Backend nicht hochladen. Der bestehende Pfad über RUNNIT-BETA verlangt weiterhin ein manuell ausgewähltes develop, identische Commit-IDs, einen signierten Export und für den Upload den ersten Versuch und die unabhängige Kennung von 951. Die Änderungen an der Eingabeprüfung und der Bedingung für den Archivauftrag wurden mit Testwerten geprüft. Kein Signierlauf oder Upload.
+
+## V456
+
+**Persönlicher Webzugang.** Die geprüfte Webfassung V454 (`ba75557c`) wurde aus dem regulären Einstieg mit dem veröffentlichten Client-Schlüssel für RUNNIT-BETA gebaut. Die Paketprüfung erfasst das Ziel, unerwartete Schlüssel und die Street-Assets. Der geschützte Vercel-Aufruf von `/login` lieferte HTTP 200 mit dem erwarteten Einstiegsskript. Die Vorschau verwendet die bestehende Projektanmeldung bei Vercel. Die RUNNIT-Sitzung liegt getrennt davon im jeweiligen Browserprofil am gleichen Ursprung.
+
+Lokaler Versuch mit genau diesem Webpaket in Chromium bei 390 × 844. Sämtliche Serverzugriffe wurden abgefangen. Ein temporäres Browserprofil wurde zwischen vier Browserstarts beibehalten. Nach einer simulierten Passwortanmeldung erschien beim zweiten Start direkt das angemeldete Profil. Nach Ablauf der künstlich vorgezogenen Gültigkeitsfrist erneuerte der dritte Start die Sitzung einmalig. Nach Abmeldung verlangte der vierte Start wieder Zugangsdaten. Kein Zugriff mit einem echten Konto, keine Garantie über das Löschen der Websitedaten oder eine serverseitige Abmeldung hinaus.
+
+**Bahnsuche.** Im ersten Durchlauf zählte die Prüfung nach der letzten Größenänderung neun statt acht Kartenanfragen. Wann die zusätzliche Anfrage ausgelöst wurde, ließ sich nicht belegen. Jetzt beginnt der Vergleich nach 200 ms ohne weitere Kachelanfrage bei sichtbarer Karte. Die Karte muss bei `pagehide` schon vor dem direkt folgenden `pageshow` aus dem Dokument entfernt sein. Im wiederholten Browserlauf bestand diese Prüfung.
+
+**Zeitkarte.** Beide Ghost-Bahnen müssen vor dem Teilen nachweislich zeichnen. Die Zeitkarte soll Uhr und WebGL-Zeichenaufrufe bis zum manuellen Fortsetzen anhalten. Der erste Test überschritt beim Antippen der Freigabe die Vorgabe von 7,5 s. Der Wiederholungstest nutzt das reguläre Vierteltempo und erlaubt der Eingabe unter Software-WebGL bis zu 20 s. Die Wiedergabe muss vor dem Zieleinlauf pausieren.
+
+Der erneute Kontolauf in Chromium bestand einschließlich Bahnsuche und Teilen beim Ghost mit zwei laufenden Spuren. Die Zeitkarte hielt die Wiedergabe bis zur erneuten Eingabe an. Auch der neue eigenständige Test `node scripts/qa-browser-session.mjs dist` bestand in allen vier Phasen mit der regulären Offline-Fassung. Im Browserworkflow läuft er zusätzlich zur Prüfung des simulierten iOS-Tresors. Sein kurzlebiges Chromium-Profil wird nach dem Versuch entfernt.
+
+Die lokale Testsuite bestand vor und nach der Ergänzung des separaten Browseraufrufs mit 2.732 Fällen in 421 Dateien. Beide Typprüfungen, beide Webpakete, 75 iOS-Projektprüfungen und 10 paketierte API-Tests bestanden. Die sechs gesichteten GitHub-Aufnahmen von V454 zeigen feste Zielmotive sowie die getrennten Laufbahnen in der Wiederholung. Geräteabnahme, Upload und externer Zugriff bleiben offen.
+
+## V457
+
+[Profil und Abmeldung](review/v457-profil.webp). Links das bisherige Profil bei 390 px, daneben die neue Bestätigung bei 390, 320 und 440 px. Der erste Tipp auf „Abmelden“ öffnete bisher im regulären Profil sofort die globale Abmeldung. Jetzt liegt der Fokus auf „Angemeldet bleiben“. Bei 320 px stapeln sich die Aktionen, bei 390 und 440 px stehen sie nebeneinander. Beide sind über mindestens 46 px Höhe erreichbar. Der Hinweis nennt den Verlust von Entwürfen, Zeiten und Ghosts, die nur für die Sitzung gelten.
+
+Im lokalen Chromium-Versuch mit einem Testkonto bewahrten der Abbruch per Schaltfläche und Escape die gespeicherte Sitzung und stellten den Fokus wieder her. Beim Bestätigen wurde der Dialog vor der absichtlich verzögerten Serverantwort geschlossen. Der Auslöser blieb währenddessen gesperrt. Genau eine Abmeldung mit globaler Reichweite, anschließend neuer Browserstart ohne Sitzung. Die Prüfung umfasst die reguläre Weboberfläche mit simuliertem Server. Keine Aussage über die Keychain auf einem iPhone.
+
+[60-m-Anfragen im Kalender und im Termin](review/v457-termine.webp). Die ersten beiden Aufnahmen zeigen das Verhalten ohne bestätigte Serverfähigkeit, die letzten beiden nach simulierter Freigabe. Zusagen ist nur nach Freigabe möglich. Vorher öffnet „Termin ansehen“ die Details. Bei bereits zugesagten Terminen gelten weiterhin die Zeitgrenzen für den Check-in. Der Browserlauf prüft beide Zustände, die parallelen 50- und 100-m-Termine und das Ausbleiben von GPS-Anfragen. Kein 60-m-Duell auf dem tatsächlichen Beta-Server.
+
+Beide Typprüfungen, beide Webpakete, 2.736 lokale Tests aus 422 Dateien, 75 iOS-Projektprüfungen und 10 paketierte API-Tests bestanden. Für die iOS-Übergabe wurden die tatsächlichen Shell-Befehle aus beiden nachgelagerten Aufträgen mit lokalen Beispieldateien geprüft. Ein ausgetauschtes Archiv oder ein symbolischer Link wurde vor dem Entpacken abgewiesen. Keine Ausführung der macOS-Aufträge.
+
+Am 18.12.2026 um 18:37 UTC zeigte der Katalog von RUNNIT-BETA weiterhin die begrenzte Realtime-Publikation für Duelle. Die Serverfunktionen `runnit_sprint_capability()` und `duel_replay` fehlten. Keine personenbezogenen Daten gelesen oder Änderungen ausgeführt.
+
+## V458
+
+[60-m-Anfrage und gebuchter Termin](review/v458-termine.webp). Oben links die frühere Ansicht von V457. Daneben die neue Fassung bei 390, 320 und 440 px. Die zweite Reihe zeigt zuerst die Einladung, danach den bereits vereinbarten Termin, jeweils vor und nach simulierter Serverbestätigung. Bei 320 px war „Zusagen“ zunächst mitten im Wort getrennt. Die Schaltfläche behält jetzt ihre Breite und der Browser prüft die tatsächliche Zeilenzahl und Erreichbarkeit.
+
+Die Prüfung läuft in der bestehenden Terminansicht. Im Test führte eine verspätete positive Antwort nach Rückkehr zum Kalender zu keiner Freigabe. Bei fehlender Bestätigung blieben die Aktionen gesperrt. Beim nächsten Versuch verschob die Testantwort den Termin um 15 Minuten. Der Browser hielt die neue Terminantwort zurück und prüfte, dass weder Zusage noch Check-in aktiv waren. Erst nach dem authentifizierten Lesen erschien die neue Zeit mit passender Aktion. URL und Dokument blieben erhalten. Keine GPS-Anfrage, Speicherung privater Termindaten oder schreibende Anfrage.
+
+[PostgreSQL-Prüfung](fresh-database-rehearsal.md#v458) mit leerem, isoliertem Testbestand. 30 Python-Tests für Eingabestand, Umstellung und Wiederherstellung bestanden. Die Prüfung der vorhandenen Beta-Rolle war auf Katalogmetadaten beschränkt. Keine Migration und keine Freigabe für echte 60-m-Duelle.
+
+Beide Typprüfungen, die reguläre und isolierte Webfassung, 75 iOS-Projektprüfungen, 10 paketierte API-Tests und 2.736 lokale Tests in 422 Dateien bestanden. Nach dem CSS-Fix wurden der reguläre und der simulierte 951-Einstieg neu gebaut und der 951-Browserlauf wiederholt. Keine Geräteabnahme.
+
+## V459
+
+[Widersprüchliche Testanmeldung](review/v459-sitzung.webp). Links öffnete V458 bei `/login?next=/profile` das unter einer anderen ID gespeicherte Testprofil. Daneben zeigt V459 beim gleichen Aufruf das Anmeldeformular mit Hinweis. Rechts ist der direkte App-Start bei 390 und 320 px zu sehen. Bei 320, 390 und 440 px lagen beide Aktionen vollständig im Bild und waren in der Mitte antippbar.
+
+Die reguläre App gleicht die lokale Konto-ID mit dem JWT-Feld `sub` ab und prüft das Format der Sitzungskennung und die Gültigkeitsdauer laut SDK. Signatur und Zugriffsrechte prüft der Server. Ein fehlerhaftes erstes Ereignis lässt das laufende Lesen zu Ende gehen. Spätere widersprüchliche Ereignisse führen erst nach Verlassen des SDK-Callbacks zur Nachprüfung. Auch danach muss eine verspätete Meldung zum aktuellen Speicherstand passen. Abmeldung bleibt sofort wirksam.
+
+`node scripts/qa-browser-session.mjs dist` verwendet ein temporäres Chromium-Profil und simulierte Antworten. Bei abweichender ID erschienen weder Profilname noch private REST-Abfragen. Der gespeicherte Eintrag blieb unverändert. „Zur Anmeldung“ öffnete das Passwortformular. Nach Wiederherstellung des ursprünglichen Testeintrags durch das Prüfskript funktionierte „Erneut versuchen“. Über vier Browserstarts hinweg gab es eine Passwortanmeldung, eine Token-Erneuerung und eine bestätigte Abmeldung. Die separate iOS-Simulation mit `STREET_QA_LOGIN_RETRY=1` erhielt den Eintrag bei HTTP 503 und erneuerte ihn nach erneutem Versuch.
+
+2.749 lokale Tests in 422 Dateien, beide Typprüfungen, beide Webfassungen, 75 iOS-Projektprüfungen und 10 paketierte API-Tests bestanden. Keine echte Keychain, keine Prüfung einer laufenden Vercel-Sitzung, keine Änderung der Serverlaufzeit und keine Geräteabnahme.
+
+## V460
+
+[Direkter Profilaufruf und Passwortanmeldung](review/v460-profil.webp) jeweils vor und nach der Änderung. Bei derselben widersprüchlichen Testanmeldung erschien zuvor auf `/profile` ein Gastprofil. Jetzt bietet die reguläre App dort einen erneuten Versuch an. „Zur Anmeldung“ behält das Profil als erlaubtes Ziel. Der bestehende Pfad für Rückrufe, Wiederherstellungslinks und ältere Profile bleibt unverändert.
+
+Der Chromium-Test mit lokalem SDK-Speicher prüfte die neue Taste „Sitzung erneut prüfen“ bei 320, 390 und 440 px Breite. Die Taste verschwand bei Eingabe in eines der beiden Felder sowie auf der Registrierungsseite. Beim Fehlversuch blieb die Zieladresse erhalten. Nachdem das Prüfskript den ursprünglichen Sitzungseintrag wiederhergestellt hatte, führte der nächste Versuch im selben Dokument zum angemeldeten Profil. Die abschließende Browserprobe prüfte den Profilnamen „AeroPilot“ und schloss „OtherPilot“ aus. Beim erneuten Start mit widersprüchlichem Eintrag erfasste sie keine REST-Anfrage. Eine weitere Passwortanmeldung war dafür nicht nötig. Nach bestätigter Abmeldung und Neustart erschien wie vorgesehen das Gastprofil.
+
+Regulärer und isolierter Webbuild, beide Typprüfungen, 2.749 lokale Tests in 422 Dateien, 75 iOS-Projektprüfungen und 10 paketierte API-Tests bestanden. Auch die separate 503-Probe mit simulierter iOS-Speicherung bestand. Die Tests verwenden synthetische Konten. Reale Geräte, Anmeldung auf Vercel und Verfügbarkeit auf TestFlight sind damit nicht geprüft.
+
+## V461
+
+[1v1 über 60 m im regulären Rennmenü](review/v461-duell.webp). Von links nach rechts zeigt die Chromium-Reihe den bisherigen Umweg zur Rangliste aus V458, die direkte Prüfung in V461, die fehlende Bestätigung bei 320 px, die laufende Prüfung bei 440 px und den Kartenzugang nach simulierter Bestätigung bei 390 px.
+
+Bei ausbleibender Freigabe blieb die Taste bei 320, 390 und 440 px erreichbar. Die Probe hielt eine positive Antwort zurück und wechselte die Auswahl auf 50 m. Zurück bei 60 m blieb die Karte gesperrt. Erst eine neue bestätigte Abfrage zeigte den Link zur Karte mit 60 m. URL und Dokument blieben erhalten. Keine Ranglistenabfrage, GPS-Anfrage oder Rennspeicherung durch diese Aktion. Auch der lokale Ghost nach Neustart sowie die Kalenderprobe für Anfragen und vereinbarte Termine bestanden. Die Abnahme auf RUNNIT-BETA bleibt offen.
+
+Regulärer Webbuild, Variante für den bisherigen 951-Server und isolierte Street-Vorschau, beide Typprüfungen, 2.749 lokale Tests in 422 Dateien, 75 iOS-Projektprüfungen und 10 paketierte API-Tests bestanden. Keine Änderungen am Datenbankbestand oder an TestFlight.
+
+## V462
+
+[Anmeldung zum 1v1](review/v462-einstieg.webp). Die leere 60-m-Rangliste öffnet über „Zum 1v1 anmelden“ das reguläre Passwortformular. Die gefüllte Rangliste verwendet den oberen 1v1-Link. Beide Wege führen nach der Anmeldung auf die Karte mit 60 m. Die Probe kontrolliert die erlaubte Rückkehradresse einschließlich Entfernung des Testeinladungsparameters, die ausgewählte Taste im Startdialog und dessen Abbruch ohne Duellanlage. Für 50, 60 und 100 m unterscheiden die Rendertests Gast und angemeldetes Konto ohne öffentliche Zeit.
+
+[Ergebnis und Replay in der City-Demo](review/v462-city.webp). Links der 1v1-Bildbeleg des V461-Workflows, daneben die lokal gerenderten Ansichten aus V462 für 1v1 und Ghost und beide vergrößerten Replays. Die ursprüngliche Prüfung konnte während des asynchronen Wechsels noch die vorige Niederlage auswählen. Der Fehler trat in der lokalen Diagnose nicht erneut auf. Die korrigierte Probe wartet auf die ausgewählte Lauf-ID und die zugehörige Spur. Nach dem Dekodieren prüft sie das Hintergrundbild am aktuell verbundenen Element. Die Kontrollen von Niederlage, Bildmotiv, fehlendem 3D-Modell im Titelbild, Profilmodellen im Replay und beiden Endzeiten bleiben erhalten.
+
+Beide Chromium-Proben bestanden lokal. Vor der Passworteingabe gab es weder GPS-Einzelanfragen noch Standortabos. Die Karte verwendete ausschließlich Testkoordinaten und synthetische Kartenkacheln. Regulärer und isolierter Webbuild, beide Typprüfungen, 2.750 lokale Tests in 422 Dateien, 75 iOS-Projektprüfungen und 10 paketierte API-Tests bestanden. Kein TestFlight-Upload und kein Nachweis einer 60-m-Freigabe auf RUNNIT-BETA.
+
+## V463
+
+Im [GitHub-Test zu V462](https://github.com/Tokioace/Runnit/actions/runs/50394327318/job/155480255176) fand die Probe nach dem URL-Wechsel noch eine Taste zur Sitzungsprüfung. Der Router kann die Adresse vor dem Wechsel des Formulars ändern. Die Probe wartet nun auf das sichtbare Feld „Anzeigename“ und die Taste „Konto erstellen“ im Registrierungsbereich. Sie prüft die Passwortart und verlangt weiterhin genau null Tasten „Sitzung erneut prüfen“. Beim Rückweg müssen Anmeldeformular, bisheriges Profilziel und erneute Sitzungsprüfung zurückkehren. Es wird keine Registrierung abgeschickt.
+
+Drei lokale Chromium-Durchläufe gegen denselben regulären V462-Build bestanden, zweimal ohne Bildschirmaufnahmen wie in der CI und einmal mit Aufnahmen bei 390 px für beide Formulare. Jeder Durchlauf umfasste vier Browserstarts, verweigerte die fehlerhafte Profilzuordnung, stellte das Testkonto wieder her, erneuerte die Sitzung und bestätigte die Abmeldung. Kein neuer App-Build und keine Aussage zur Verfügbarkeit auf TestFlight.
+
+## V464
+
+[Vergleich im regulären Chromium-Build](review/v464-termin.webp). Links die Anmeldung in der Rangliste vor und nach der Änderung bei 320 px. „Ranglisten-Login“ kehrt zur gewählten Rangliste zurück. Die 1v1-Anmeldung führt zur Karte. Der Test prüft beide Linkziele und die gemeinsame Zeile bei 320 und 390 px. Er durchläuft die beiden Duellwege über eine leere und eine belegte Rangliste bis zum 60-m-Entwurf. Vor der Anmeldung keine Standortabfrage, kein Standortabo und beim Öffnen kein Schreibzugriff auf Duelle.
+
+Rechts der private Termin bei 390 px mit simulierter Serverantwort. Der beim Öffnen verschwundene Kalendereintrag führt in einen leeren Entwurf. Nach Eingabe einer Uhrzeit über 50 m lässt sich 60 m wieder auswählen. Bei fehlender Funktion und während des verzögerten Terminabrufs bleibt der Versand gesperrt. Nach Bestätigung, Kontoprüfung und aktueller Kontaktabfrage zeigt der Entwurf die gleiche Uhrzeit. Der Browser prüft beide Zustände auch bei 320 px. Beim Verlassen oder Ausblenden werden Eingaben verworfen. Die Zeitdarstellung im Eingabefeld folgt dem Testbrowser.
+
+Vor einer Umstellung von 951 müssen beide Datenbanken den [Eingangstest](fresh-database-rehearsal.md#v400) bestehen. Die lokale Prüfung mit simuliertem psql verweigert jetzt auch den Vergleich bei falschen Werten im ersten oder letzten Quellabruf sowie bei fehlerhafter, doppelter oder unvollständiger Antwort der Kopie. Nur die isolierte PostgreSQL-Probe entzieht einer dritten Testkopie das Ausführungsrecht der Sitzungsfunktion und erwartet einen Fehler im zehnten Feld.
+
+Lokal bestanden TypeScript, beide Webbuilds für die Browserproben, 2.750 Tests in 422 Dateien, 75 iOS-Projektprüfungen, zehn API-Tests über die lokale HTTP-Schnittstelle, 32 Sprint- und 16 weitere SQL-Paketprüfungen. Kein Test mit echten Konten, kein realer Restore, kein signiertes Paket und keine Geräteabnahme.
+
+## V465
+
+Öffentlicher 1v1-Entwurf auf der Karte. Nach dem Wechsel zu 50 oder 100 m lässt sich 60 m für die manuelle Serverprüfung erneut wählen. Die blaue Taste fragt nur die Fähigkeit des Servers ab. Nach Bestätigung wird die Veröffentlichung 420 ms lang gesperrt. Ein Kontowechsel, ein laufendes Duell, das Schließen oder ein Distanzwechsel verwerfen verspätete Antworten. Bei schlechtem oder altem GPS betont Lime die Aktualisierung, Silber die weiterhin mögliche Planung.
+
+Die Detailrangliste übernimmt beim Wechsel der Reiter und beim Neuladen die aktive Distanz aus einer neu aufgebauten Adresse. Über die Anmeldung sind nur die sechs vollständigen Ziele für Wertung und Rivalen mit 50, 60 oder 100 m erlaubt. Keine Einladung oder Koordinate gelangt in den Rückweg. Der Archivaufruf öffnet keine neue 75-m-Challenge.
+
+Beim Wiederöffnen des Profils nach einem Lesefehler hält die App die Daten verdeckt. Die Prüfung mit dem echten Supabase-SDK und einem simulierten 951-Tresor lehnt einen Lesezugriff nach dem zweiten Start ab. Der erneute Zugriff liefert dieselbe erneuerte Sitzung ohne weiteren Netzaufruf oder Änderung des gespeicherten Werts. Die Chromium-Probe verlangt zusätzlich die wiederhergestellte 60-m-Bestzeit und den getrennten Archivlauf, danach eine vollständig abgemeldete Ansicht.
+
+Lokal bestanden TypeScript, beide regulären Testkonfigurationen, der Street-Build, 2.760 Tests aus 424 Dateien, 75 iOS-Projektprüfungen, zehn API-Tests im Prozess ohne HTTP sowie 33 Sprint-, 16 Release- und elf weitere Prüfungen für das Rivalen-Upgrade. Die Browserproben für die Karte, die Wiederaufnahme des Profils und die Rangliste sowie die isolierte PostgreSQL-Gegenprobe stehen beim Speichern noch aus. Keine reale Messung und kein Apple-Upload.
+
+## V466
+
+[Creator und Wiederaufnahme](street-studio.md#v466). Die neue Probe schlug beim raschen Wechsel der Oberteile im alten Hook fehl. Nach der Korrektur bestanden alle vier Fälle. Bei einem zweiten Prüflauf mit absichtlich nicht verfügbarer Vorschau fiel der fehlende Wiederholungsversuch für eine neue Auswahl auf. Die Wiederholung ist jetzt pro Auswahl begrenzt.
+
+Lokal bestanden 2.764 Tests aus 425 Dateien, TypeScript, beide regulären Testkonfigurationen, der Street-Build, 75 iOS-Projektprüfungen und zehn API-Tests ohne HTTP. Für Chromium verlangt die reguläre 100-m-Probe beim Wiederöffnen des angehaltenen Ghost-Replays genau einen Abruf des Zoe-Modells und bei erneutem Speichern desselben Looks dasselbe WebGL-Programm. Nach einem echten Wechsel im zweiten Testfenster muss Zak an derselben Zielzeit erscheinen. Der Browsernachweis steht beim Speichern noch aus. Keine gemessene Zeitersparnis auf einem iPhone.
+
+## V467
+
+Im Anmeldeformular steht ein angeforderter Code nach einer Korrektur der Adresse sofort wieder zur Eingabe bereit, sobald die ursprüngliche Empfängeradresse wieder stimmt. Ein Adresswechsel oder das Öffnen des Passwortformulars leert auch sechs bereits eingetragene Ziffern. Empfänger und 60-Sekunden-Sperre bleiben währenddessen im selben Formular erhalten. Die Browserprobe verlangt eine einzige Versandanforderung, ein leeres Eingabefeld nach der Rückkehr und anschließend die erfolgreiche Anmeldung mit dem ursprünglichen Testcode.
+
+Im 1v1-Verlauf wurden bei 8.004 und 8.015 gespeicherten Millisekunden bisher 8,00 und 8,02 Sekunden neben einem Vorsprung von 11 ms angezeigt. Liste, schnellster Lauf, Zielansicht und eigener Kartentext zeigen bei diesem Paar 8,004 s für die eigene Zeit. Die Zielansicht zeigt außerdem 8,015 s für das Gegenüber. Unveränderte Messung und Speicherung. Die Browserprobe umfasst 1 und 11 ms Vorsprung sowie 1,011 s Rückstand.
+
+[Die Duellkarte](street-art-review.md#v467) behält beim Auswählen der noch unbestätigten Distanz das Schloss. Bei 320 und 390 px prüft Chromium, ob der aktive Schalter beim erneuten Prüfen gleich aussieht und sich nach der Freigabe unterscheidet.
+
+Lokal bestanden 2.764 Tests aus 425 Dateien, TypeScript, beide regulären Testkonfigurationen, der Street-Build, 75 iOS-Projektprüfungen und zehn API-Tests im Prozess ohne HTTP. Die neue Browserprobe und das neue Vergleichsbild sind noch offen.
+
+## V468
+
+[Offline-Bau für die Kontoprüfung](ios-native-preview.md#v468). Der neue Vite-Test reproduzierte den enthaltenen Testtext trotz ausgeschalteter Seiten. Mit der Korrektur bleibt der Text bei fehlendem und ausgeschaltetem Schalter aus dem kompilierten Modul entfernt und bei eingeschalteten Testseiten enthalten. Die drei nativen Vorschauvarianten leeren mitgegebene Textdaten. Die Offline-Kontoprobe bleibt ein eigener temporärer Build ohne Zugang zu einem echten Projekt.
+
+Lokal bestanden 2.766 Tests aus 425 Dateien, TypeScript, beide regulären Testkonfigurationen, Street-Build, die temporäre Paketprüfung mit synthetischen Seiten, 75 iOS-Projektprüfungen und zehn API-Tests ohne HTTP. Der Browserlauf für V467 und V468 steht aus.
+
+## V469
+
+Bei 8.004 gegen 8.015 ms muss das eigene Replay auch ohne geteilte Spur 8,004 s anzeigen. Nur die erforderliche Genauigkeit geht an die Einzelansicht. Die Dauer endet bei der eigenen Ankunft. Die isolierten Tests umfassen auch einen Abstand von 1.011 ms. Die vorhandenen Zielbilder und gespeicherten Profil-Looks bleiben erhalten.
+
+Der Browserfall prüft nach Widerruf zusätzlich den letzten Zeitknopf. Bei gemeinsamer Freigabe werden beide Flaggen bei 5,25 s im Verfolgungsabschnitt mit 320 und 390 px Breite auf Platz, Trefferfläche und Zielsprung geprüft. Das ist noch kein Browserergebnis für V469.
+
+Lokal bestanden 2.768 Tests aus 425 Dateien, TypeScript, beide regulären Testkonfigurationen, Street-Build, 75 iOS-Projektprüfungen und zehn API-Tests ohne HTTP. Die nachgeschärfte Browserprüfung wurde syntaktisch geprüft.
+
+## V470
+
+Die isolierten SQL-Proben verlangen bei Weitergabe der Ausführung, zusätzlichen Lesern oder Dienstzugriff auf die Duelluhr `unexpected-grants`. Die Prüfsummen der Funktionskörper bleiben unverändert. Die zusätzliche Rolle in der kleinen Duellumgebung hat kein Login. Die Testvorgabe für Standardrechte bleibt außerhalb der Installationsskripte.
+
+Lokal bestanden 20 Prüfungen zum 951-Eingang, sechs zum Upgrade, neun zur Wiederherstellung, 16 zur Schemavorbereitung und elf zur Kontaktprobe. Außerdem bestanden TypeScript, beide regulären Testkonfigurationen, der Street-Build, 2.768 Tests aus 425 Dateien, 75 iOS-Projektprüfungen und zehn API-Tests ohne HTTP. Die isolierte Ausführung dieser SQL-Änderungen unter PostgreSQL 17 in GitHub steht aus.
+
+## V471
+
+Im zweiten Start des 951-Testkontos verzögert der Browsertest die iOS-Brücke. Vor deren Bereitstellung müssen der Anmeldehinweis und ein erfolgloser Wiederholungsversuch ohne Kontoabrufe und ohne sichtbares Profil möglich sein. Danach dieselbe Sitzung mit den privaten 60-m- und archivierten 75-m-Zeiten prüfen. Die zuvor vorhandene Probe für einen Lesefehler nach dem Seitenwechsel bleibt bestehen.
+
+Das kleine Replay bezeichnet den Sprung zu den letzten 1,5 Sekunden vor dem ersten Zieleinlauf mit „Ziel 0,25×“. Denselben Hinweis erhält die zugängliche Beschreibung. Im Browser bei 320 und 390 px auf getrennte Bedienflächen, sichtbare Beschriftung und Platz für die Zeitleiste prüfen. Die Spielgeschwindigkeit im übrigen Rennen ändert sich dadurch nicht.
+
+Lokal bestanden 2.770 Tests aus 425 Dateien, TypeScript, beide regulären Testkonfigurationen, Street-Build, 75 iOS-Projektprüfungen und zehn API-Tests ohne HTTP. Die Anmeldesimulation findet auch im neuen regulären Paket alle vier erwarteten Stellen für den simulierten lokalen Ursprung. Der ergänzte Browserfall wurde syntaktisch geprüft. Browserausführung, VoiceOver und Geräteabnahme bleiben gesonderte Schritte.
+
+## V472
+
+Im regulären 1v1 hat die Ansicht bei ungeklärter Speicherung bisher einen Ersatznamen und zwei Striche angezeigt. Die eigenen Angaben bleiben bis zur Bestätigung offen. Die fehlende Gegenzeit ist nur nach erfolgreichem Lesen der eigenen Zeit bei laufendem Duell als „Zeit steht aus“ gekennzeichnet. Bei Lesefehlern erscheint „Status unbekannt“. Bereits bestätigte Zeiten, die Freigabe des Replays und die Prüfung auf ein vollständiges Ergebnis bleiben unverändert.
+
+Der Browsertest deckt verlorene Speicherantworten, wiederholte Abruffehler, Erholung und zwei um eine Millisekunde versetzte Zieleinläufe ab. Er hält den simulierten Abruffehler bis zum Ende der Aufnahme aufrecht, damit das reguläre Aktualisierungsintervall die Meldung während des Tests nicht ersetzen kann. Die Hinweise werden im Hoch- und Querformat auf Überlauf und abgeschnittenen Text geprüft.
+
+Lokal bestanden 26 gezielte Prüfungen der Aktualisierung und insgesamt 2.771 Tests aus 425 Dateien, TypeScript, beide regulären Testkonfigurationen, Street-Build, 75 iOS-Projektprüfungen und zehn API-Tests ohne HTTP. Die beiden Browserskripte wurden syntaktisch geprüft. Der Browserlauf für V469 bis V472 steht aus.
+
+## V473
+
+Der Kalender unterscheidet automatisches Laden, eine unterbrochene Verbindung und einen fehlgeschlagenen Abruf mit manuellem Wiederholen. Im zweiten Fall ist die Taste deaktiviert. Die Karte und die Liste der offenen Duelle übernehmen die Distanz als Vorgabe zum Erstellen. Die Liste zeigt weiterhin alle zulässigen Sprintdistanzen. Die Browserprobe wartet zusätzlich auf die 100-m-Antwort und deren Anzeige.
+
+Lokal bestanden 2.772 Tests, TypeScript, die beiden regulären Webkonfigurationen, Street-Build, 75 iOS-Projektprüfungen und zehn API-Tests ohne HTTP. Für V472 bei `28ad4890` stimmen [iOS-Eingaben 1.1 (1238)](https://github.com/Tokioace/Runnit/actions/runs/50413921948) und [SQL-Probe](https://github.com/Tokioace/Runnit/actions/runs/50413921975) mit dem jeweiligen Prüfpaket überein. Fünf der sechs GitHub-Prüfungen waren erfolgreich. Der [Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/50413921993) beobachtete 174 statt 166 ms nach dem Pausieren. Kein Upload oder Datenbankwechsel.
+
+## V474
+
+Unter dem installierten Supabase-SDK führte eine unvollständige erste Antwort mit leerem Nutzerobjekt zu Löschaufrufen für Sitzung, PKCE und Nutzer. Der Adapter weist ungültige Antworten zurück, bevor sie die automatische Bereinigung auslösen. Die Formatsperre gilt nur für die Sitzung. Sie verändert weder den Speicherschlüssel noch den Zeitstempel. Gleichzeitige Aufrufer teilen eine zeitlich begrenzte Vorprüfung. Ein verspäteter Abschluss nach Ablauf darf keinen Client erstellen. Ein echtes Fehlen und eine echte Ablehnung der Erneuerung durch Auth bleiben gesonderte Fälle.
+
+Die SDK-Proben decken die erste abgewiesene und eine unvollständige Leseantwort ab. Die Prüfung zur Schlüsselspeicherung auf einem gesperrten iPhone und das Verhalten bei einem erst nach der Vorprüfung dauerhaft ausfallenden Gerät bleiben offen. Lokal bestanden 2.774 Tests, TypeScript, beide regulären Testkonfigurationen, Street-Build, 75 iOS-Projektprüfungen und zehn API-Tests ohne HTTP.
+
+## V475
+
+In der simulierten Aufnahme nach 8,1 s steht der Läufer bei rund 83 m und sein Ghost bei 50 m. Die Anzeige nennt jetzt den Ghost als etwa 33 m hinter dem Läufer. Innerhalb der bisherigen Unsicherheit bleibt der Abstand offen. Karte, Vergleich und Ansage nutzen dieselbe Differenz. Für die projizierte Zielmarke zählen die freie Fläche zwischen den Start- und Zielbeschriftungen, der Auslauf und der Platz neben den Kartenwerkzeugen. Die Browserprobe misst bei 320 und 390 Pixeln die gerenderten Abstände inklusive des CSS-Pseudoelements.
+
+Lokal bestanden 2.778 Tests, TypeScript, beide regulären Testkonfigurationen, Street-Build, 75 iOS-Projektprüfungen und zehn API-Tests ohne HTTP. Die Nachher-Aufnahmen fehlen noch.
+
+## V476
+
+Seit dem 19.12. sieht der Eigentümer für Sprints ausschließlich 50, 60 und 100 m vor. Selbst private 75-m-Ergebnisse dürfen nicht als Archiv angeboten werden. Historische Nachweise in V475 und früher dokumentieren den alten Stand. Der Import prüft weiterhin Eigentümer, Messwerte, Rennpaar und offene Speicherbestätigung. Vor der Anzeige und Auswertung werden ausgemusterte Ziele ausgeschlossen. Die Messdistanz eines gültigen Laufs und die Länge einer frei erstellten Route bleiben unverändert. Konten mit ausschließlich alten Sprints erhalten den Ersteinstieg. Eine alte Einladung oder ein offenes Duell darf die Abmeldung oder einen neuen Lauf nicht dauerhaft blockieren. Keine Wertung in einer Ersatzdistanz und kein automatisches Löschen.
+
+Die Regressionen betreffen Verlauf und Direktlinks, Ghost und Replay, Profil und DNA, Wochenkilometer, Rivalen, Medaillen, Karte, Rangliste, getrennte Konten und das Upgrade von 951. Die frühere 951-App liefert ausschließlich den Ausgangsbestand. Die aktuelle Oberfläche muss auch nach dem Neustart ohne alte Distanz, Zeiten und Archivwahl auskommen. Neue 60-m-Zeiten separat prüfen. Auch der isolierte Street-Dienst muss alte Sprint-IDs aus der Wiederholung und den Rekorden ausschließen. Zusätzlich setzt die Replay-Uhr den letzten Stand beim Öffnen der Zeitkarte synchron mit der Pause. Ein Test bildet die in V472 beobachteten 166 und 174 ms nach. Die Browserprüfung verlangt unverändert stillstehende Zeit und beide Bahnen.
+
+Lokal bestanden 2.794 Tests aus 426 Dateien, TypeScript, beide regulären Testkonfigurationen, der Street-Build, 75 iOS-Projektprüfungen und zehn API-Tests ohne HTTP. Der Paketschutz hat eine erste Variante des Duellziels wegen des isolierten Webtransports zurückgewiesen. Mit der direkten Prüfung des Build-Modus entfernt der Compiler diesen Zweig wieder. Die Schutzprüfung wurde nicht gelockert. GitHub-Prüfung, iPhone-Update und externe Verteilung stehen aus.
+
+## V477
+
+Die Web- und iOS-Freigabelisten enthalten jeweils sechs Kombinationen aus Ghost oder Duell und den drei Sprintzielen. Ein alter Zielwert darf auch bei passendem Dateinamen keinen Export auslösen. Die gemischte Browserprobe legt den ausgemusterten Lauf vor die aktuellen Läufe, damit er keinen der ersten beiden Profilplätze belegen kann.
+
+Die ursprüngliche 951-Bibliothek und die aktuelle App müssen die beiden gespeicherten Paare weiterhin korrekt lesen. Aus zwei Testduellen wertet nur die aktuelle App ausschließlich das aktive Duell. Die eigene Rohzeit des zweiten Rennens bleibt unverändert. Lokal bestand der Vergleich beider Bibliotheken mit vier synthetischen Eingaben. Der erneute PostgreSQL-Lauf bleibt erforderlich. 2.795 Tests, TypeScript, beide regulären Testkonfigurationen, der Street-Build, 75 iOS-Projektprüfungen und zehn API-Tests ohne HTTP bestanden lokal. Swift ist hier nicht installiert.
+
+## V478
+
+Die Abfragen für die Ranglisten nehmen nur 50, 60 und 100 m an. Die Filter liegen vor der Berechnung sämtlicher Kennzahlen. Gleiche Regeln gelten für das frische Schema und die fünf geprüften Lesefunktionen des 951-Upgrades. Originale, Signaturen, Rohdaten und Bestätigungen laufender Übertragungen bleiben erhalten.
+
+Die isolierte SQL-Probe erwartet pro Konto zwei gespeicherte Ergebnisse und genau ein gewertetes Duell. Höhere Messspitzen des ausgemusterten Rennens werden nur innerhalb der zurückgerollten Testtransaktion gesetzt. Die Probe prüft fünf Phasen vom ersten Opt-in bis zum letzten Widerruf aus Sicht beider Konten und eines Gasts, sechs Kennzahlen, regionale und globale Wertung, Elo sowie abgelehnte alte Abfragen. Für den Lasttest bleiben 10.620 Ergebniszeilen bestehen, davon 7.120 aus 3.560 gültigen Duellen.
+
+Lokal bestanden 63 Python-Tests zu Eingaben, Upgrade, Wiederherstellung, Freigabeprobe und Rivalen. Die PostgreSQL-Prüfung in GitHub steht beim Erstellen des Commits aus. Die Datenbank der Beta bleibt unverändert.
+
+## V479
+
+Bei Duellen entscheidet die Zieldistanz des verknüpften Duells. Bei Trainings, der Abfrage ohne optionale Beschleunigung, früheren eigenen Duellzeiten und den sechs letzten Ghost-Läufen gilt derselbe Filter vor dem Limit. Das bisherige Prüfen der einzelnen Antworten bleibt aktiv. Eine simulierte Abfrage mit 150 neueren ausgemusterten Sprints und einem gültigen Ergebnis prüft die tatsächliche Ladelogik und die Auswahl der angeforderten Duell-IDs.
+
+Die Testkopie für iOS akzeptiert die neuen Projektionen und prüft getrennt den Zugriff des Eigentümers auf die unveränderten 951-Rohdaten. Nach der Wiederanmeldung und nach einer Token-Erneuerung müssen die neuen Filter gesetzt sein. Lokal bestanden 2.797 Tests in 426 Dateien, TypeScript, beide regulären Testkonfigurationen, Street-Build, zehn API-Tests ohne HTTP und 75 iOS-Projektprüfungen. Keine Aussage zu TestFlight oder zur Freigabe auf RUNNIT-BETA.
+
+## V480
+
+Um 00:22 UTC bestätigte die lesende Prüfung alle 18 Eingangsbedingungen für das bisherige 951-Schema auf RUNNIT-BETA. Die neue App ruft dort keine übergreifende öffentliche Wertung ab. Der Tab Bilanz zeigt den eigenen Verlauf. Die beiden bisherigen Bestzeitlisten zeigen keine gemischte Anzahl an Duellen. Die Rangfolge bei identischen Zeiten bestimmt weiterhin der Server, dessen bisheriges zweites Sortierkriterium die Anzahl aller Rennen ist. Erst das geprüfte Einspielen der überarbeiteten SQL-Funktionen beseitigt auch diesen Einfluss. Die App berechnet keinen eigenen öffentlichen Rang.
+
+Lokal bestanden 2.798 Tests in 426 Dateien, TypeScript, beide regulären Testkonfigurationen, Street-Build, zehn API-Tests ohne HTTP und 75 iOS-Projektprüfungen. Der Vergleich mit vier synthetischen Kontoeingaben in der ursprünglichen und der aktuellen Bibliothek bestand ebenfalls. Der neue Browserfall wechselt vor einer Freigabe zwischen Rekorden und Bilanz und verbietet Aufrufe der alten Gesamtwertung. GitHub-Prüfung bei Erstellung ausstehend. Kein Serverwechsel oder Apple-Upload.
+
+## V481
+
+Für [V480](https://github.com/Tokioace/Runnit/commit/909b6d63a62d96c4c30bd8a1457c006ce3395040) bestanden [beide SQL-Jobs](https://github.com/Tokioace/Runnit/actions/runs/50419428657). Das gemischte Konto behält beide ursprünglichen Duelle. Die aktuelle Wertung enthält nur das 60-m-Duell mit einer Elo-Änderung um 16 Punkte je Richtung. Der Lasttest bestätigt 3.560 gewertete Duelle mit 123 Teilnehmern, davon 122 mit Freigabe. Die drei Dateien des GitHub-Prüfpakets stimmen byteweise mit dem lokalen Paket überein. Das [iOS-Prüfprojekt 1.1 (1240)](https://github.com/Tokioace/Runnit/actions/runs/50419428538) bezieht sich auf den synthetischen PR-Stand defd410b. Apple-Signierung und Upload wurden übersprungen.
+
+Die beiden CodeQL-Hinweise zum automatischen Einfügen von Semikolons betreffen nur die neuen Diagnosetests. Nach expliziten Anweisungsenden bestanden die 35 betroffenen Fälle sowie die gesamte lokale Suite mit 2.798 Tests in 426 Dateien. Keine Änderung der laufenden Beta.
+
+Alle sechs GitHub-Prüfungen von V480 waren erfolgreich. Im [Chromium-Lauf](https://github.com/Tokioace/Runnit/actions/runs/50419428636) bestanden die Wechsel zwischen persönlicher Bilanz und beiden Bestzeitlisten auf dem simulierten 951-Server sowie die Prüfungen von Anmeldung, Upgrade, Verlauf, Statistik und Profil. Sichtprüfung der gerenderten Ansichten auf 390 Pixel Breite gegen V468 und V476 ergab drei Sprintfilter und die separate Streckenauswahl. Der frühere Archivfilter und der zusätzliche Rekord im Verlauf fehlen. Keine Abnahme am iPhone.
+
+## V482
+
+V481 bestand alle sechs Prüfungen in GitHub. Für V482 bestanden lokal 2.809 Tests in 428 Dateien, 75 iOS-Projektprüfungen und 10 paketierte API-Tests im Prozess. TypeScript für iOS, regulärer Build, 951-Probe und Street-Build liefen durch. Ein separater, danach entfernter Build mit fiktivem Schlüssel und Testtexten enthielt die drei Seiten und den Antrag ohne Freigabenachweis im JavaScript. Keine Serververbindung in diesem Probelauf. Eine unabhängige Prüfung fand die Gefahr einer Protokollausgabe. Erst der ausgewählte Build liest jetzt maskierte Werte. Zusätzliche Felder, falsche Projektreferenz, abweichende Dokumente, ungeprüfter Commit und ausbleibende Sprint-Bestätigung brechen die jeweilige Prüfung ab.
+
+Die neuen Browserfälle prüfen die Überschrift von Street Routes bei 402 und 320 Pixeln, einen unterbrochenen Replay-Download sowie das Lesen nach Wiederverbindung, offene Entwürfe und entzogene Mitgliedschaft im Crew-Chat. Die lokalen Creator-Tests verwenden nachgebildete Grafikobjekte. Browser, GPU am Gerät, Freigabe der Texte, Bearbeitung echter Anträge, gehostete Sprint-Kennung, 951-Signatur und TestFlight sind damit nicht nachgewiesen.
+
+## V483
+
+Bei [V482](https://github.com/Tokioace/Runnit/actions/runs/50426151432) wartete der Crew-Test nach dem Zurückblättern auf die neueste Seite. Er scrollt dafür jetzt ausdrücklich ans Ende. Der gesperrte Download des Replay-Players verhinderte bereits den Lobby-Aufbau. Im gebauten JavaScript importierte RaceCountdown den Player über die geteilte Ergebnisansicht statisch. Im neuen Paket gibt es nur noch dynamische Zugriffe. Der Test blockiert weiterhin die echte JavaScript-Datei. Neu ist die Rückkehr zur Karte bei einem blockierenden Altduell. Auf der Karte darf dabei kein Startangebot erscheinen. Die Aufnahme ins reguläre Testprogramm setzt kein altes Rennen frei.
+
+Lokal bestanden 2.809 Tests in 428 Dateien, 76 iOS-Projektprüfungen, 10 API-Tests im Prozess, iOS-TypeScript, regulärer Build, 951-Probe und Street-Build. Der signierte Kandidat muss das TestFlight-Merkmal selbst führen. Die alte App-ID darf nicht im Protokoll stehen. Am 19. Dezember um 01:35 UTC trafen alle 18 Eingangsbedingungen für den alten Server zu. Die lesende Katalogprüfung um 01:40 UTC fand die Tabelle für Löschanträge mit Zeilenschutz. Die Sprint-Kennung, gemeinsame Replays, Kontakte, Duellpläne, Eingang und Crew-Chat fehlten. Keine Installation oder Änderung auf RUNNIT-BETA. Die neue Browserprüfung, visuelle Abnahme, reale Löschbearbeitung, Signatur und Auslieferung bleiben offen.
+
+## V484
+
+In der isolierten Probe dieselben zwei Konten zunächst nur über die frühere Distanz verbinden. Die App darf daraus weder einen privaten Rivalen noch eine Anfrage, eine Sperre oder einen neuen Zieleinlauf ableiten. Im gemischten Verlauf zählt das jüngste gültige Duell. Die bereits gespeicherte Antwort auf einen wiederholten Zielaufruf bleibt dieselbe. Nach dem Wechsel auf 60 m die Bestätigung und die Historie beider Teilnehmer prüfen. Die Vorprüfung vergleicht auch die private Hilfsfunktion und ihre Rechte.
+
+Lokal bestanden 2.809 Tests in 428 Dateien, 64 Python-Prüfungen der Skripte und die Shell-Syntaxprüfung. V483 hat den unterbrochenen Replay-Download und die Rückkehr aus einem blockierenden Altduell in den Chromium-Proben bestanden. PostgreSQL für V484 und die unabhängige Wiederherstellungsprobe auf Basis der echten 951-Installation stehen zum Zeitpunkt des Commits noch aus. Keine Änderung der gehosteten Datenbank oder der Apple-Verteilung.
+
+## V485
+
+V484 hat beide [isolierten PostgreSQL-Prüfungen](https://github.com/Tokioace/Runnit/actions/runs/50429049941) bestanden. Das zugehörige Installations- und Rücksetzpaket stimmt mit dem Quellcode überein. Nach dem Wechsel in der isolierten Kopie lagen für beide Konten die ursprünglichen Belege und genau eine aktive Duellwertung vor. Der Prüfstand umfasste auch Freigabe und Widerruf der beiden 60-m-Spuren. RUNNIT-BETA blieb unverändert.
+
+Die vorherigen Browserprüfungen in [V483](https://github.com/Tokioace/Runnit/actions/runs/50426850472) bestanden. Im Bildvergleich mit V480 ist der Titel Street Routes beim ersten Bild in voller Helligkeit sichtbar. Beide 60-m-Einzelläufe zeigen in Start und Bewegung dieselben Looks wie die jeweiligen Creator. Die beiden Bahnen der zweiten Probe verwendeten andere, dort separat festgelegte Profil-Looks. Auf den statischen Zielbildern erscheinen keine neuen Modelle.
+
+Für V485 lokal 2.814 Tests in 428 Dateien, 76 iOS-Projektprüfungen, zehn API-Tests im Prozess, TypeScript und die drei Web-Builds geprüft. Die neuen Chromium-Fälle betreffen den ausbleibenden und verspäteten 951-Beleg ohne erneutes Senden, zwei identische Zeiten neben einer um eine Millisekunde langsameren Zeit, die Abschnittsmarkierung und den Widerruf nach Schließen des Zielbilds. Ausführung im PR und visuelle Gegenprobe stehen beim Commit noch aus. Keine signierte Geräteprüfung.
+
+## V486
+
+Auf der Karte nur 50, 60 und 100 m als Sprintziele annehmen. Im simulierten 951-Abruf ein gültiges 60-m-Angebot mit einer alten, einer leeren, einer fehlenden, einer als Text gelieferten und einer Nulldistanz mischen. Die Suchradien enthalten absichtlich vermeintlich passende Meterwerte. Vor und nach der Vertragsbestätigung genau ein Angebot und ausschließlich dessen Gastgeber abfragen. Die lokale Realtime-Probe prüft das Entfernen, das spätere Wiedererscheinen und die Ersatzabfrage. Keine Änderung der Streckenerzeugung.
+
+Die [Browserprüfung für V485](https://github.com/Tokioace/Runnit/actions/runs/50429636087) bestand die gesperrte Wiederholung eines alten Zieleinlaufs, meldete aber einen Überstand im 60-m-Vergleich. Die Markierung hatte rechts drei Pixel negativen Abstand. Sie endet nun innerhalb der Zeile. Breitenprüfung für den aktuellen Abschnitt auch im zweiten Replay beibehalten.
+
+[Widerruf](duel-replay.md#v486--widerruf-bei-unvollständigem-verlauf) nach verlorener Antwort beim Schließen und Wiederöffnen des Ergebnisses prüfen. Das optionale signierte Paket benötigt seine eigene Freigabe am geprüften Commit. Lokal wurden beide Schalterstellungen mit synthetischen Eingaben gebaut und auf die gemeinsamen Bestandteile geprüft. Kein Konto, keine Apple-Signatur und keine Änderung einer gehosteten Instanz.
+
+Lokal bestanden 2.822 Tests in 428 Dateien, 76 iOS-Projektprüfungen, 10 API-Tests im Prozess, die Typprüfung und die Builds für die beiden regulären Testkonfigurationen und Street. Chromium, isolierte Datenbank und iOS-Vorbereitung für diesen Commit separat nachprüfen. Die reale 60-m-Freigabe, der Probelauf mit wiederhergestelltem Server, die Kontoprüfung, Geräte und TestFlight bleiben offen.
+
+## V487
+
+Der [V486-Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/50431025037) bestätigte die gemischte Kartenabfrage und den korrigierten Abschnitt im 60-m-Replay. Bei 5,25 s zeigten beide Testkonten denselben Vorsprung von 8,7 m aus ihrer jeweiligen Perspektive und die gespeicherten Looks. Simulierte Zeiten und Browservorschau. Im [iOS-Lauf](https://github.com/Tokioace/Runnit/actions/runs/50431024927) für 1.1 (1246) waren nur die Eingaben geprüft. Kein Simulatorstart und kein Upload.
+
+Öffentliche alte Sprintlinks mit Klartext, Prozentkodierung und Doppelangaben prüfen. Es darf kein 50-m-Ersatzrennen starten. Über den regulären Einstieg bei einer Einladung aus dem isolierten Street-Client keine öffentliche Challenge anbieten. Das Wiederöffnen einer alten Geräteanmeldung mit vorhandenem Duell über die normale Karte gesondert prüfen. Bei Änderung von Ziel, Gastgeber, Verfügbarkeit oder Ablauf während der Autorisierung darf selbst eine nachgeschobene gültige Meldung keinen Beitritt auslösen. Andere Angebote dürfen einen laufenden Beitritt nicht stören.
+
+Ein eigener PostgreSQL-17-Cluster im netzlosen CI-Container erhält eine direkte Kopie der synthetischen 951-Daten. Unterschiedliche Systemkennungen, unveränderte Quelle, identisches Inventar und Kontoschutz vor dem Upgrade prüfen. Danach alle 16 Vertragsprüfungen und sieben Tabellen mit Vorher-Nachher-Vergleich verlangen. [Verfahren und Grenzen](fresh-database-rehearsal.md#v487--independent-postgresql-cluster-in-ci).
+
+Lokal bestanden 2.825 Fälle in 428 Dateien, 76 iOS-Projektprüfungen, 10 API-Tests im Prozess, 65 Prüfungen der Datenbankschritte einschließlich simulierter Übertragungsfehler, Typprüfung und drei Webbuilds. Der getrennte Cluster und die neuen Browserpfade sind erst durch die folgenden CI-Ergebnisse belegbar. Am 19. Dezember um 02:36 UTC waren auf RUNNIT-BETA alle 18 Prüfungen für die 951-Ausgangslage erfüllt. Die 60-m-Schnittstelle und die gemeinsame Wiederholung waren dort nicht installiert. Rein lesende Abfrage ohne Nutzerdaten. Die unabhängige Wiederherstellung des echten Backups, 60 m auf dem Server, Gerätetests und TestFlight bleiben offen.
+
+## V488
+
+Im vorherigen Stand konnte die Freigabeprüfung des internen Builds ohne aktivierte Kontofunktionen nach der Prüfung der Anmeldekonfiguration enden. [V488](ios-native-preview.md#v488--serverbestätigung-vor-dem-upload) prüft für Uploads auch ohne diese Option den vorhandenen anonymen Abruf. Die Tests decken die exakte Bestätigung, falsche Typen, alte Version, fehlende Funktion und ungültiges JSON ab. Kein Versuch zur Anmeldung oder zum Upload auf einem realen Gerät.
+
+In den beiden Ansichten für identische 1v1-Zeiten die sichtbare Ergänzung unter dem Namen prüfen. Bei vergrößerter Schrift dürfen sich „Zeitgleich“ und Zeitspalte nicht überdecken. Das Gleichheitszeichen bleibt mit der vorhandenen Vorlesebeschriftung zugänglich. 7,110 s und 7,111 s dürfen nicht als gleich gelten.
+
+Lokal bestanden 2.826 Tests in 428 Dateien, 76 iOS-Projektprüfungen und 10 API-Tests im Prozess, Typprüfung und drei Webbuilds. V487 und V488 gemeinsam auf dem PR-Zweig prüfen. Die Abnahme der gerenderten Ranglisten und die unabhängige Clusterprobe folgen im GitHub-Lauf. Kein neuer TestFlight-Build verfügbar.
+
+## V489
+
+Die unabhängige Prüfung reproduzierte mit dem installierten Supabase-SDK und synthetischem Speicher zwei Zeitfenster. Vor dem Versand konnte die Anmeldung eines anderen Tabs als Ziel der globalen Abmeldung dienen. Bei einem Austausch nach Versand und vor der Auth-Benachrichtigung konnten eine späte Abmeldung und eine Profiländerung die neue Anmeldung entfernen oder überschreiben. Beide neuen Tests für verspätete Antworten scheiterten vor der letzten Korrektur. Alle 16 Tests der Transportdatei bestanden danach. Die Standardkennung bleibt gleich. Der Webclient prüft das vorhandene Speicherelement beim Versand und bei der Antwort. Eine Token-Erneuerung innerhalb derselben Sitzung bleibt erlaubt. Die lokale Abmeldung in der isolierten iOS-Probe verlangt eine eigene Bestätigung für genau diesen Umfang. Keine produktive Ausnahme.
+
+Im regulären Chrome-Test die Bestätigung vor und nach einem Kontowechsel sowie bei einer zweiten Anmeldung desselben Kontos prüfen. Erwartet werden ein geschütztes neues Speicherelement, kein alter Profilname und erneutes Lesen nach „Konto prüfen“. Beim anschließenden normalen Neustart den erneuerten Zugang und die ausdrückliche Abmeldung prüfen. In der Laufhistorie 8,123 und 8,124 s vergleichen. Ein Einzellauf mit Niederlage darf kein Siegessymbol bekommen. Beide Listen mit Zeitgleichheit bei 320 und 390 px sowie 125 % Schrift prüfen.
+
+[Die SQL-Probe von V488](https://github.com/Tokioace/Runnit/actions/runs/50433816524) bestand auch auf einem zweiten, leeren PostgreSQL-17-Cluster. [Die iOS-Vorbereitung](https://github.com/Tokioace/Runnit/actions/runs/50433816593) erzeugte die Eingabe für 1.1 (1247). Das bestätigt weder eine Wiederherstellung der echten Daten noch eine Signierung oder einen Upload.
+
+## V490
+
+Zwei Fälle scheiterten vor der Korrektur. Bei einer Schleife lag die erste Passage vier Meter neben einem Zwischenziel, die zweite direkt darauf, aber bereits hinter dem nächsten Ziel. Ein anderer Vorschlag mit mehr als 2048 erforderlichen Punkten brach die gesamte Suche ab. Jetzt minimiert der Planer den größten Abstand über alle geordneten Zuordnungen zu verschiedenen Stützpunkten. Start und Ziel sind fest. Erst danach wird die Geometrie vereinfacht. Kein Ausweichen auf Luftlinien. Keine Änderung an der Messung.
+
+Alle 14 Planertests bestanden einschließlich beider Reihenfolgen der zu komplexen Alternative, der Kreuzung und der zusammenfallenden Zwischenziele. Im regulären Editor zusätzlich eine simulierte Antwort mit um rund 4,38 m verschobenem Zwischenpunkt prüfen. Beim Wechsel auf die Alternative muss der Hinweis verschwinden. Nach erneutem Prüfen des Speichers muss genau die ausgewählte Geometrie erhalten bleiben.
+
+Im [Browserlauf von V488](https://github.com/Tokioace/Runnit/actions/runs/50433816502/job/155613476398) bestanden der reguläre Einstieg mit veralteten Links, das Upgrade, der Verlauf und die Terminprüfung. Der Creator erreichte nach einem simulierten Transferfehler die drei geladenen Gesichter nicht in 15 Sekunden. Im separaten Hook-Test mit kurzen Leerlaufzeiten startete vor der Korrektur kein einziger Transfer. Mit einer gemeinsamen Frist von 480 ms für jeden Versuch entstanden alle drei Bilder einschließlich der einmaligen Wiederholung. Das isoliert eine mögliche Ursache. Die erneute Browserprüfung verlangt alle drei Bilder vor der ersten Aufnahme und nach dem Wechsel der Ansicht weiterhin innerhalb von jeweils 15 Sekunden.
+
+Lokal auf dem gemeinsamen Stand V489 und V490 bestanden die Typprüfung des iOS-Projekts, beide regulären Webvarianten, der Street-Build, 76 iOS-Projektprüfungen, 10 paketierte API-Tests und 2840 Testfälle in 428 Dateien. Die vier ergänzenden Gegenproben für verspätete Antworten beim Kontowechsel lieferten den erwarteten lokalen Konflikt und behielten die neuere Sitzung. Die Browserprüfung dieser Änderungen folgt im PR. Keine echten Laufzeiten, kein TestFlight-Upload und keine Änderung an RUNNIT-BETA.
+
+## V491
+
+[Chromium auf V490](https://github.com/Tokioace/Runnit/actions/runs/50436095449/job/155620985060) bestätigte die erneute Anmeldung nach dem Upgrade und die drei Wechsel vor und während einer Abmeldung. Nach Erneuerung der Sitzung blieb das Testkonto bei der normalen Abmeldung im Speicher. Der Lauf endete vor der erneuten Creator-Prüfung. Im isolierten SDK-Test führten die beiden synthetischen leeren Antworten mit HTTP 204 und 205 zum Fehler beim Erstellen einer neuen Antwort. Nach der Korrektur bestanden alle 18 Transporttests. Die Browserprüfung verlangt weiterhin die ausdrückliche Bestätigung, die normale Serveranfrage, einen leeren Sitzungseintrag und einen abgemeldeten Neustart. Der CodeQL-Hinweis zur automatischen Ergänzung von Semikolons im Test wurde im Quelltext bearbeitet.
+
+Der [Datenbanktest auf V490](https://github.com/Tokioace/Runnit/actions/runs/50436095435) bestand. Das heruntergeladene Paket entsprach dem im Commit erzeugten Inhalt. [iOS 1.1 (1248)](https://github.com/Tokioace/Runnit/actions/runs/50436095441) wurde vorbereitet, Simulator und Upload wurden übersprungen. Weder Projektvorbereitung noch eine Webvorschau belegen die Ablösung der TestFlight-Version.
+
+Lokal bestanden 2842 Testfälle in 428 Dateien, 76 iOS-Projektprüfungen, zehn API-Tests, die iOS-Typprüfung und die Web-Builds. Die Tests liefen mit synthetischen Konten. Browserlauf und unabhängige Kontrolle der Korrektur folgen im PR.
+
+## V492
+
+[Alle sechs Workflows auf V491](https://github.com/Tokioace/Runnit/commit/da9e8c829a5b21abd9a8c0a96ca0f76b58e30a2d/checks) bestanden, keine offenen Prüfkommentare. [Der reguläre Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/50437116307) bestätigte Upgrade und erneute Anmeldung mit verborgenem Altbestand, den Wechsel vor und während einer Abmeldung, Neustart, Erneuerung und reguläre Abmeldung. Auch die Wegpunktauswahl mit dem erneuten Speicherversuch und die drei Gesichtsvorschauen beider Runner bestanden. Die gerenderten Aufnahmen bei 320, 390 und 440 px zeigten im Kontokonflikt keinen Profilnamen und eine erreichbare Aktion. Beim Vergleich des verlorenen Duells aus V486 und V491 verschwand die Krone neben der eigenen langsameren Zeit. Keine Änderung am Zielbild. Die geschützte Vercel-Vorschau lieferte für Anmeldung, Rennen und den alten Ranglistenlink die HTML-Datei mit dem geprüften Einstieg von V491. [iOS 1.1 (1249)](https://github.com/Tokioace/Runnit/actions/runs/50437116283) ist für die spätere Prüfung vorbereitet. Keine Signierung und kein Upload.
+
+[Unabhängiger Neustart](fresh-database-rehearsal.md#v492--reopen-the-recovered-cluster-after-a-committed-run) ausschließlich im netzlosen Testcontainer. Beide Datenbanken verwenden dieselbe 60-m-Testzeit. Auf dem zweiten System müssen sich Startzeit und Datensatz nach dem Einfügen wie erwartet ändern. Der Neustart muss den festgeschriebenen Stand erhalten. Neue 75-m-Versuche in Training, Lobby sowie den drei Ranglisten müssen scheitern, bevor eine gültige 60-m-Lobby angelegt wird. Die Probe muss auch nach dem Zurückrollen aller Teständerungen sämtliche 16 Vertragsbedingungen erfüllen. Lokal bestanden beide Shell-Syntaxprüfungen und 65 Python-Tests. Die Kontrollfälle umfassen fehlenden Neustart, Datenverlust, Verbindungsfehler, zurückgebliebene Änderungen und geänderte Rechte. Echte PostgreSQL-Ausführung folgt in GitHub CI.
+
+## V493
+
+Der Editor zeigt „Nur im Tab behalten“ oder nach ausdrücklicher Wahl „Privat speichern“. Die Erläuterung gehört zur jeweiligen Taste. Ein neuer Dialog schützt den Zurück-Pfeil und die Hauptnavigation schon beim ersten Wegpunkt. Beim Weitermachen bleiben Name, Alternative und Speicherort erhalten. Vor dem Öffnen erhält das auslösende Element den Fokus. Das unterstützt auch die Rückgabe des Fokus nach dem Schließen. Während einer Speicherung warten diese beiden Ausgänge auf die Bestätigung. Anmeldung, Kontowechsel, Neuladen und die browserseitige Zurück-Geste werden nicht abgefangen. Kein zusätzlicher Speicher für Namen oder Koordinaten.
+
+Nur die vollständige Fehlermeldung zur fehlenden Funktion bei der ersten Prüfung mit bestätigter Sitzung führt zur Vorschau ohne GPS. Eine unbekannte 404-Antwort, verweigerte Reservierung, abgebrochene Sitzung und verspätete Antwort bleiben gesperrt. Die zusätzliche Browserprobe umfasst die Ausgänge, einen Speicherfehler mit Wiederholung, private Zustimmung, den Kontowechsel und den fehlenden Trainingszugang bei 320 und 390 Pixeln. Der separate Test qa-account-routes.mjs ergänzt Namensänderung und Warten auf die Rücklesung.
+
+Lokal erfolgreich waren die Typprüfung, beide Kontobuilds und der Street-Build, 2.846 Tests in 428 Dateien, 76 iOS-Projektprüfungen und 10 API-Tests im Prozess. Die Browserprobe und Sichtprüfung dieses Stands stehen beim Einchecken noch aus. V492 hatte sechs erfolgreiche PR-Prüfungen. Der [Neustarttest](https://github.com/Tokioace/Runnit/actions/runs/50439772933/job/155632982628) lief ausschließlich auf einem isolierten zweiten PostgreSQL-Cluster. Er ersetzt keine Wiederherstellungsprüfung der echten Beta. Kein Geräte- oder Verteilungsnachweis.
+
+## V494
+
+Der Bahnvorschlag benennt die gewählte Sprintdistanz und den zusätzlichen Auslauf getrennt. Die Mindestlänge der Geraden ist keine weitere Renndistanz. Bei knappem Platz steht der Auslauf im Titel. Der gerundete Standort und OSM Overpass werden auch über die Beschreibung der Suchtaste angekündigt. Bestehende Kartenprüfungen vor Ort bleiben nötig. Freie Strecken sind davon unabhängig. Die Browserprobe kontrolliert alle drei Tasten im regulären Menü mit dem 951-Vertrag. Die Kartenfunktion weist alte Ziele, unplausible Längen und zu kurze Geraden ab. Der Entwurf endet an der Ziellinie.
+
+Die Replay-Bestätigung verwendet eine eigene Warnfarbe und ein Schild. Abbrechen ist die erste Taste. Sowohl Abbrechen als auch Escape sollen den Fokus zurückgeben, ohne die Freigabe zu ändern. Die Browserprobe kontrolliert 44 Pixel Mindesthöhe, Erreichbarkeit und den ersten bestätigten Aufruf.
+
+Im [Datenbankentwurf](fresh-database-rehearsal.md#v494) bleibt der Speicherzeitpunkt eines privaten Trainingslaufs beim Server. Die 18 Eingangsprüfungen allein reichen dafür nicht. Die frische Installation und die Umstellung prüfen dieselbe Spaltenliste. Keine Änderung auf RUNNIT-BETA.
+
+Lokal bestanden Typprüfung, beide regulären Builds und Street-Build, 2.847 Tests in 428 Dateien, 76 iOS-Projektprüfungen, 10 API-Tests im Prozess und 38 separate Prüfungen des Upgrade- und Wiederherstellungscodes. PostgreSQL 17 und Browser für V494 stehen beim Einchecken noch aus.
+
+V493 bei `d72b408c` bestand alle sechs PR-Prüfungen. Im [Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/50443485417) zeigen die Aufnahmen bei 390 Pixeln die getrennten Speicherziele nach einer erneuten Prüfung, weiterhin die gewählte Alternative mit 441 m und einen lesbaren Dialog zum Verlassen. Bei 320 und 390 Pixeln bleibt die Vorschau ohne GPS bei fehlender Schnittstelle erreichbar. Die Sperre ist von der unklaren Serverantwort unterscheidbar. Nur synthetische Konten. iOS-Projekt 1.1 (1251) vorbereitet, kein Simulator, keine Signierung oder Verteilung.
+
+## V495
+
+Die Aufnahmen der [Aktivierungsprobe von V494](https://github.com/Tokioace/Runnit/actions/runs/50445970280) zeigten bei 320 × 568 Pixeln die letzte Zeile hinter der Navigation. Bei vorhandenem Ghost lag auch ein Teil der Suchtaste darunter. Der kompakte Satz für Kopfzeile, Tabs und Rennmotiv greift jetzt auch bei einem lokalen Sprint ohne gespeicherten Lauf. Die Kurzfassung für die Ghost-Wahl erklärt den ersten Solo-Lauf. Bei einer vorhandenen Spur nennt die Replay-Taste die lokale Speicherung. Der vollständige Status bleibt im zugänglichen Inhalt.
+
+Der Browserlauf prüft die sichtbaren Kanten der Suchtaste, mindestens 44 Pixel Höhe und den gesamten Standorthinweis in Solo, Ghost, 1v1, nach unbestätigter Serverantwort und mit wiederhergestelltem Ghost. Beim gespeicherten Lauf liest er die Beschreibung des Startlinks über die Chromium-Schnittstelle für Barrierefreiheit aus. VoiceOver auf dem iPhone bleibt offen.
+
+Eine erste lokale Prüfung scheiterte an fehlendem Platz für die Kopie der Street-Dateien. Nach Freigabe temporärer Build-Ausgaben bestanden die 36 Paketprüfungen. Der abschließende Gesamtlauf mit dem erweiterten Testentwurf bestand die Typprüfung, beide Kontobuilds und den Street-Build, 2.847 Tests in 428 Dateien, 76 iOS-Projektprüfungen und 10 API-Tests im Prozess. Die visuelle Prüfung von V495 steht beim Einchecken noch aus.
+
+V494 bei `ab026e70` bestand alle sechs PR-Prüfungen. Im [isolierten Test mit PostgreSQL 17](https://github.com/Tokioace/Runnit/actions/runs/50445970278/job/155652985628) bestanden die Rechteprüfung für alte und aktuelle Trainingsanfragen, die Rücknahme der Änderung und der Neustart des zweiten Clusters. Im visuellen Vergleich mit V491 hebt sich der Widerruf der Replay-Freigabe bei 320 und 390 Pixeln durch Schild und bernsteinfarbenen Rand ab. Abbrechen ist zuerst fokussiert. iOS 1.1 (1252) nur vorbereitet, keine Verteilung.
+
+## V496
+
+V495 bei `baca890f` bestand fünf von sechs PR-Prüfungen. Die neue Prüfung im [Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/50448041854/job/155659566301) bestand für 320 × 568 Pixel, einschließlich der zugänglichen Erklärung am Startlink. Bei 390 × 844 Pixeln überdeckte die Navigation mit gespeichertem Ghost den unteren Rand der Suchtaste. Der Fehler war im zugehörigen Bild sichtbar.
+
+V496 belässt „Ghost · nur lokal“ auf der Replay-Taste und die vollständige Beschreibung am Startlink auch bei breiteren Ansichten. Das Rennmotiv berücksichtigt bei vorhandener Spur die oberen und unteren Sicherheitsabstände vollständig. Der Test behält die bisherigen Kriterien bei und prüft zusätzlich 375, 390, 393, 402 und 440 Pixel Breite mit simulierten Aussparungen. Kein zusätzlicher Standortabruf. Typprüfung, Kontobuilds, Street-Build, 2.847 Tests in 428 Dateien, 76 iOS-Projektprüfungen und 10 API-Tests im Prozess lokal erfolgreich. CI und visuelle Prüfung von V496 noch offen.
+
+## V497
+
+V496 bei `fb634b73` bestand alle sechs PR-Prüfungen. [Chromium](https://github.com/Tokioace/Runnit/actions/runs/50448512039) zeigt bei 320 und 390 Pixeln sowie fünf simulierten sicheren Bildschirmbereichen die vollständige Standortsuche bei gespeichertem Ghost. Der Vergleich mit V494 und V495 zeigt den zuvor verdeckten unteren Tastenrand. In den beiden freigegebenen synthetischen 60-m-Replays bleiben Profilfarben und Rollen bei 5,25 s und 4,3 m Abstand konsistent. Das Sieg- und Niederlagenmotiv bleibt illustriert. Das [SQL-Prüfpaket](https://github.com/Tokioace/Runnit/actions/runs/50448512015) stimmt mit den Quellen überein. Das [iOS-Projekt](https://github.com/Tokioace/Runnit/actions/runs/50448511993) wurde als 1.1 (1254) vorbereitet, ohne Apple-Upload.
+
+V497 verwirft bei unzulässiger oder mehrfacher Distanz den zugehörigen Modus, auch im alten Sitzungswert. Home und Coach bereinigen solche Links vor dem Einhängen der Ansicht. Bei 60 m Ghost als letzter gültiger Auswahl müssen Taste, drei Distanzen und gespeicherter Wert nach einem alten Duelllink erhalten bleiben. In der kompakten Standortkarte steht das Suchziel auf der Taste.
+
+Am 19. Dezember um 05:31 UTC bestanden die 18 erweiterten Eingangskriterien auf RUNNIT-BETA. Ausschließlich Katalogprüfung. Um 05:33 UTC fehlte die Sprintbestätigung weiter. [Zwölf Negativproben](fresh-database-rehearsal.md#v497) prüfen im isolierten Upgrade veränderte Rechte oder eine geänderte Speicherzeit vor dem Aktivieren der neuen Distanzen. Kein Eingriff in die laufende Beta. Lokal erfolgreich waren Typprüfung, beide Kontobuilds, Street-Build, 2.848 Tests aus 428 Dateien, 76 iOS-Projektprüfungen, 10 API-Tests im Prozess und 39 Python-Tests der Sprintumstellung. Neue Browser- und PostgreSQL-17-Prüfung in CI noch offen.
+
+## V498
+
+V497 bei `1a02fbe4` bestand alle sechs PR-Prüfungen. Der [Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/50450494958/job/155667301086) behielt die gültige Auswahl auf Home und beim Coach. Ungültige Rennlinks öffneten das Menü mit den drei aktuellen Sprintzielen ohne automatischen Start. Im Vergleich mit V496 benennt die Taste die Bahnsuche auch bei 320 Pixeln. Standortinformation und Taste bleiben über dem Menü. Die [isolierte Datenbank](https://github.com/Tokioace/Runnit/actions/runs/50450494935/job/155667300422) hat alle zwölf Rechte- und Zeitabweichungen ohne bleibende Änderung abgewiesen. Das Prüfarchiv entspricht den Quellen. Die [iOS-Vorbereitung](https://github.com/Tokioace/Runnit/actions/runs/50450494979) erzeugte das Projekt für 1.1 (1255). Kein signierter Upload und keine Umstellung des Beta-Servers.
+
+V498 erlaubt nur das genaue Ziel `/routes?create=1` für den leeren Editor über die Anmeldung. Andere Verweise aus der Streckenansicht führen Gäste nach der Anmeldung zur Übersicht. Doppelte Rücksprungparameter sind ungültig. Der externe Auth-Callback bleibt unverändert. Die Browserprobe wechselt zwischen Anmeldung und Registrierung, meldet das synthetische Konto mit Passwort an und prüft den leeren Editor. Keine Streckenabfrage vor der Anmeldung.
+
+Die manuelle Eingabe erwartet zuerst die Breite. Bei Dezimalkommas trennt ein Semikolon die Koordinaten. Dezimalpunkte und die bisherige Reihenfolge bleiben möglich. Ein mehrdeutiger Eintrag erhält einen Hinweis direkt am Feld. Der Test für eine frei geplante Strecke ergibt gerundet 441 m. Nur die ausdrückliche Wegsuche darf die Punkte an den Routingdienst senden. Typprüfung, Kontobuilds, Street-Build, 2.852 Tests aus 429 Dateien, 76 iOS-Projektprüfungen und 10 API-Tests im Prozess lokal erfolgreich. Browserprüfung und Sichtkontrolle von V498 noch offen.
+
+## V499
+
+V498 bei `668d5a44` bestand alle sechs PR-Prüfungen. Im [Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/50452633862/job/155674033480) blieb die gültige Ghost-Auswahl nach alten Links erhalten. Der neue Planungsweg führt aus der Anmeldung in den leeren Editor. Im Rendering sind der Hinweis zur mehrdeutigen Eingabe und die Speicheroptionen für die 441 m lange Strecke lesbar. [PostgreSQL](https://github.com/Tokioace/Runnit/actions/runs/50452633898) lief isoliert. Die [iOS-Vorbereitung](https://github.com/Tokioace/Runnit/actions/runs/50452633825) erzeugte das Projekt für 1.1 (1256). Kein Upload.
+
+V499 hält einen Duellvermerk ohne Ablaufzeit von einer ausstehenden Messung getrennt. Zuerst alle eigenen offenen und zugeordneten Duelle prüfen, danach bei vorhandenem Vermerk zusätzlich die exakte ID in beiden Teilnehmerrollen. Nur HTTP 200 mit leerem Array und bestätigter Trefferzahl null genügt. Das SDK kann bei HTTP 404 mit Array den Status auf 200 setzen. Der Zähler fehlt dann. Eine leere Antwort löscht weder den Vermerk noch die Zeit. Erst die an die Anmeldung gebundene Reservierung und die erneute Streckenprüfung erlauben GPS. Ein zwischenzeitlich geänderter Vermerk oder eine neue Zielzeit beendet den Versuch und gibt eine erteilte Reservierung wieder frei.
+
+Bei der Wiederaufnahme gültige Duell-UUIDs unabhängig von ihrer Schreibweise abgleichen. Konto, Start, Ziel und Frist bleiben verbindlich. Keine Umschreibung bestehender Vermerke durch den Vergleich. Neun zusätzliche Browserfälle für die Startprüfung und unterschiedliche Schreibweisen bei Abschluss und Abbruch vorbereitet. Lokal bestanden die Typprüfung, beide Kontobuilds, der Street-Build, 2.855 Tests aus 429 Dateien, 76 iOS-Projektprüfungen und 10 API-Tests im Prozess. Browser und CI von V499 stehen aus. Die rein lesende Prüfung des Beta-Servers am 19. Dezember ergab weiterhin keine Trainingsreservierung und keine neue Sprintfreigabe. Keine Datenbankänderung.
+
+## V500
+
+Bei V499 `8f45434d` bestanden fünf der sechs PR-Prüfungen. [Chromium](https://github.com/Tokioace/Runnit/actions/runs/50455847305/job/155684107279) bestätigte die Wiederanmeldung aus 951 mit sichtbarer 60-m-Bestzeit und ausgeblendetem altem Sprint. Auf den 60-m-Replaybildern stimmen Kleidung, Farben und Körpermodell mit dem jeweiligen Profil überein. Der Test des Streckeneditors erreichte nach der Anmeldung das Ziel nicht innerhalb von 7,5 Sekunden. Dadurch blieben die neuen Startfälle und die spätere Realtime-Prüfung offen. Die [isolierte SQL-Prüfung](https://github.com/Tokioace/Runnit/actions/runs/50455847324) bestand, das Prüfarchiv stimmt mit den Quellen überein. [iOS](https://github.com/Tokioace/Runnit/actions/runs/50455847280) bereitete 1.1 (1257) vor. Kein Upload.
+
+V500 trennt im Test nach dem Wechsel von der Registrierung zur Anmeldung die Formularbereitschaft, den einmaligen Passwortaustausch und den exakten Rückweg zum leeren Streckeneditor. Keine Erhöhung des Zeitlimits und kein zweiter Anmeldeversuch. Für das Streckentraining prüfen, dass nur die Sicherheitsbestätigung zwingend ist. Zusätzliche Ansichten mit und ohne Haken bei 320 und 390 Pixeln.
+
+951 sortiert bei gleicher Zeit nach der gesamten Zahl der Duelle. Daher auf Home die vierte Zeit prüfen und eine angeschnittene Gruppe nur mit ihrer gemeinsamen Zeit zur vollständigen Liste verlinken. Gleiche Zeiten entscheiden keinen automatischen Vergleich zwischen mehreren möglichen Gegnern. An der regionalen Top 10 die elfte Zeit mitprüfen. An der Obergrenze von 100 ist die nächste Zeit unbekannt. Keine feste Platzierung für einen möglicherweise geteilten letzten Rang ausweisen. Diese Vorsicht betrifft die alte Serverversion. Keine Änderung von Messwerten oder ELO.
+
+Zusätzliche isolierte PostgreSQL-Probe nach dem Neustart für beide Konten und beide Clientgenerationen. Die frühere Zielbestätigung muss trotz anderer Eingabe identisch bleiben. Fehlende Sitzungen müssen abgewiesen werden. Lokale Typprüfung, zwei Kontobuilds, Street-Build, 2.859 Tests aus 429 Dateien, 76 iOS-Projektprüfungen, 10 API-Tests im Prozess und 39 Prüfungen der SQL-Werkzeuge bestanden. Browser, Sichtvergleich und tatsächliche PostgreSQL-Probe von V500 noch offen.
+
+## V501
+
+Alle sechs PR-Prüfungen für V500 bei `99268f90` bestanden. [Chromium](https://github.com/Tokioace/Runnit/actions/runs/50456802170/job/155687093115) bestätigte die Rückkehr zum Editor, den erneuten Login aus 951 mit 60-m-Bestzeit ohne Anzeige des früheren Sprints, die Wiederherstellung bei einer unterbrochenen Duellmeldung und die gebundene Streckenreservierung. [Bildvergleich](street-art-review.md#v500--sprintauswahl-und-zeitgleichheit) mit synthetischen Konten. Der [getrennte PostgreSQL-Neustart](https://github.com/Tokioace/Runnit/actions/runs/50456802146/job/155687092752) erhielt die ursprünglichen Zielbestätigungen beider Konten. Die [iOS-Vorbereitung](https://github.com/Tokioace/Runnit/actions/runs/50456802191/job/155687092935) erzeugte 1.1 (1258). Keine Signierung und kein Upload.
+
+V501 prüft ungültige, kodierte und mehrfache Werte auch zusammen mit `run=track`, Wochenansicht und Routenverlauf. In Runner DNA bleiben nur bekannte Reiter erhalten. Im Browser zusätzlich nach dem Reiterwechsel die bereinigte Adresse sowie den zugänglichen Text der Ergebnisansichten prüfen. Die frühere Distanz und ihre Testzeit dürfen dort nicht auftauchen. Der eigentliche Streckeneditor bleibt frei. Lokale Typprüfung, beide Kontobuilds und Street-Build, 2.860 Tests in 429 Dateien, 76 iOS-Projektprüfungen und 10 API-Tests im Prozess bestanden. CI von V501 steht aus.
+
+## V502
+
+Alle sechs Prüfungen von V501 bei `65763b5b` bestanden. [Chromium](https://github.com/Tokioace/Runnit/actions/runs/50458822062/job/155693427837) hat nach alten und doppelten Parametern die Adresse, den sichtbaren Inhalt und die zugänglichen Beschriftungen geprüft. Die Testzeit des früheren Ziels erschien nicht. Beim Vergleich der beiden Creator-Ansichten mit Start und Lauf über 60 m stimmen Modell, Frisur, Visier und Kleidung überein. [PostgreSQL](https://github.com/Tokioace/Runnit/actions/runs/50458822065) bestand isoliert, das Prüfpaket entspricht den Quellen. [iOS](https://github.com/Tokioace/Runnit/actions/runs/50458822064) bereitete 1.1 (1259) vor. Keine Signierung. Den [CodeQL-Hinweis zur Schreibweise im Routingtest](https://github.com/Tokioace/Runnit/security/code-scanning/157) hat V502 nachbearbeitet. Neue Analyse abwarten.
+
+V502 trennt die Lesefehler bei aktiver ID und beiden Zielbelegen vom freien Check-in. Vor dem Absenden auch nach der Identitätsprüfung kontrollieren. Keine neue Ankunft nach Fehler und kein Ersetzen eines unlesbaren Hinweises durch eine Lobby. Die exakte eigene Ankunft darf nach verlorener Antwort und abgewiesener Nachfrage auf ausdrückliche Aktion zurückgezogen werden. Versuch, Generation, Kontakt, Revision und Sitzung müssen übereinstimmen. Keine automatische Wiederholung.
+
+Im regulären Offline-Build bei 320 und 390 Pixeln die Kachel ohne Zeit, die Rücknahme und den Wiederanlauf prüfen. Die erste Sprintansicht bei leeren Konten mit der Ansicht nach Übernahme ausschließlich früherer Ergebnisse vergleichen, einschließlich Vorlesetexten und Linkzielen. Für freie Strecken zwei verschiedene Wege und eine dichter abgetastete Kopie anbieten. Nur identische vereinfachte Linien mit gleicher Richtung zusammenfassen. Gegenrichtung, weitere Runden und abweichende Kurven bleiben selbstständig. Im isolierten Aufbau bleiben 579 m und 441 m mit geschätzten Gehzeiten von sechs und sieben Minuten.
+
+Lokale Typprüfung, zwei reguläre Kontobuilds und Street-Build, 2.870 Tests in 429 Dateien, 76 iOS-Projektprüfungen und 10 API-Tests im Prozess bestanden. CI und Sichtprüfung von V502 stehen aus. Der am 19. Dezember lesend geprüfte Server erfüllt die 18 Voraussetzungen für die alte Ausgangsversion. Die neue 60-m-Freigabe, private Termine und die Trainingsreservierung fehlen dort weiterhin. Keine Änderungen am Dienst.

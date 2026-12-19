@@ -1,0 +1,230 @@
+#!/usr/bin/env bash
+# Runs inside the existing disposable PostGIS container. No exported dump.
+set -euo pipefail
+[[ ${POSTGRES_DB:-} == runnit_schema_test && ${POSTGRES_USER:-} == postgres ]]
+cd /tmp/db/release-candidates
+export PGHOST=/var/run/postgresql PGUSER=postgres PGPORT=5432
+source_db=runnit_951_source
+restored_db=runnit_951_restored
+sql=(psql -X -qAt -v ON_ERROR_STOP=1)
+# createdb refuses an existing name. Both copies live only until the
+# workflow removes this private, networkless container and its volume.
+createdb --template=runnit_schema_test "$source_db"
+"${sql[@]}" -d "$source_db" <<'SQL'
+BEGIN;
+SET LOCAL test.seed_951='runnit_951_source';
+\ir test_seed_951.sql
+\ir test_sprint_inline_951.sql
+UPDATE public.users SET leaderboard_opt_in=false WHERE id IN
+ ('00000000-0000-4000-8000-000000000071','00000000-0000-4000-8000-000000000072');
+SET LOCAL ROLE authenticated;
+INSERT INTO public.runner_stats_preferences(user_id,weekly_distance_goal_m) VALUES(auth.uid(),3000);
+COMMIT;
+SQL
+
+fingerprint() {
+  "${sql[@]}" -d "$1" -f test_sprint_restore_check.sql | sha256sum
+}
+expected=$(fingerprint "$source_db")
+createdb --template=template0 "$restored_db"
+pg_dump --format=custom --dbname="$source_db" |
+  pg_restore --single-transaction --exit-on-error --dbname="$restored_db"
+actual=$(fingerprint "$restored_db")
+if [[ "$actual" != "$expected" ]]; then
+  echo '951 restore changed the synthetic histories or access rules' >&2
+  exit 1
+fi
+echo '[sprint-restore] committed 951 fixture restored into an empty database and verified'
+# Run the same read-only inventory on both fixture databases. The operator
+# wrapper rejects this layout because CI shares one PostgreSQL cluster.
+inventory() {
+  local result
+  result=$("${sql[@]}" -d "$1" -f sprint_restore_inventory.sql) || return 1
+  [[ $result =~ ^[a-f0-9]{64}\|[a-f0-9]{64}$ ]] || return 1
+  printf '%s' "${result#*|}"
+}
+expect_connect_refusal() {
+  local report
+  if report=$("${sql[@]}" -d "$1" -v VERBOSITY=sqlstate -f sprint_restore_inventory.sql 2>&1) ||
+     [[ $report != *RNCON ]]; then
+    echo 'Expected PostgREST CONNECT refusal' >&2
+    exit 1
+  fi
+}
+# Cluster roles are absent from a single-database dump. Test the login
+# attributes in this disposable networkless cluster without credentials.
+expect_connect_refusal "$restored_db"
+"${sql[@]}" -d runnit_schema_test -c 'CREATE ROLE authenticator NOLOGIN'
+expect_connect_refusal "$restored_db"
+"${sql[@]}" -d runnit_schema_test -c 'ALTER ROLE authenticator LOGIN'
+expect_connect_refusal "$restored_db"
+"${sql[@]}" -d runnit_schema_test -c 'GRANT authenticated TO authenticator'
+expect_connect_refusal "$restored_db"
+"${sql[@]}" -d runnit_schema_test -c 'GRANT anon TO authenticator'
+for restriction in 'NOLOGIN' 'LOGIN CONNECTION LIMIT 0' 'CONNECTION LIMIT -1 BYPASSRLS'; do
+  "${sql[@]}" -d runnit_schema_test -c "ALTER ROLE authenticator $restriction"
+  expect_connect_refusal "$restored_db"
+done
+"${sql[@]}" -d runnit_schema_test -c 'ALTER ROLE authenticator NOBYPASSRLS'
+# Only this isolated fixture cluster has these disposable NOLOGIN roles.
+# Check each independently, before the baseline fingerprint and upgrade.
+for client_role in anon authenticated; do
+  "${sql[@]}" -d runnit_schema_test -c "ALTER ROLE $client_role BYPASSRLS"
+  expect_connect_refusal "$restored_db"
+  flags=$("${sql[@]}" -d "$restored_db" -f sprint_slot_input_preflight.sql)
+  [[ $flags == 't|t|t|t|t|t|t|t|f|t|t|t|t|t|t|t|t|t' ]]
+  if report=$("${sql[@]}" -d "$restored_db" -v VERBOSITY=sqlstate -c BEGIN \
+     -f upgrade_sprint_slots.sql -c ROLLBACK 2>&1) || [[ $report != *RNRLS ]]; then
+    echo 'Expected client policy refusal before changing sprint rules' >&2
+    exit 1
+  fi
+  "${sql[@]}" -d runnit_schema_test -c "ALTER ROLE $client_role NOBYPASSRLS"
+done
+echo '[sprint-inventory] client RLS bypass rejected on restore, input and locked upgrade'
+original_inventory=$(inventory "$source_db")
+restored_inventory=$(inventory "$restored_db")
+[[ $original_inventory == "$restored_inventory" ]]
+# Run the operator's two transactions unchanged, using only local fixtures.
+check_951_report() {
+  local report
+  report=$("${sql[@]}" -d "$1" -f sprint_restore_951.sql)
+  [[ $report == "$2"$'\n'* ]]
+  [[ ${report#*$'\n'} =~ ^[a-f0-9]{64}\|[a-f0-9]{64}$ ]]
+}
+valid_flags=t
+for ((i=1;i<18;i++)); do valid_flags+='|t'; done
+check_951_report "$source_db" "$valid_flags"
+check_951_report "$restored_db" "$valid_flags"
+# Isolate the negative controls so that neither source nor restore is edited.
+createdb --template="$restored_db" runnit_951_drift
+"${sql[@]}" -d runnit_951_drift -c 'UPDATE public.ghost_run_sessions SET elapsed_ms=elapsed_ms+1'
+changed_time=$(inventory runnit_951_drift)
+[[ $changed_time != "$original_inventory" ]]
+"${sql[@]}" -d runnit_951_drift -c 'REVOKE DELETE ON public.duels FROM authenticated'
+changed_acl=$(inventory runnit_951_drift)
+[[ $changed_acl != "$changed_time" ]]
+"${sql[@]}" -d runnit_951_drift -c "UPDATE auth.sessions SET not_after=now()"
+changed_auth=$(inventory runnit_951_drift)
+[[ $changed_auth != "$changed_acl" ]]
+echo '[sprint-inventory] matching restore, one millisecond, grant and session differences detected'
+
+# Change only the third, disposable copy. Compare each step to its immediate
+# predecessor, so an earlier mismatch cannot hide a missing inventory check.
+previous=$changed_auth
+check_drift() {
+  local current
+  "${sql[@]}" -d runnit_951_drift -c "$1" >/dev/null
+  current=$(inventory runnit_951_drift)
+  [[ $current != "$previous" ]] || { echo "Inventory missed $2" >&2; exit 1; }
+  previous=$current
+}
+# PUBLIC initially supplies CONNECT. Change only this clone's database ACL.
+check_drift 'GRANT CONNECT ON DATABASE runnit_951_drift TO authenticator' 'direct grant alongside PUBLIC'
+check_drift 'GRANT CONNECT ON DATABASE runnit_951_drift TO authenticator WITH GRANT OPTION' 'CONNECT grant option'
+check_drift 'REVOKE CONNECT ON DATABASE runnit_951_drift FROM PUBLIC' 'direct access only'
+"${sql[@]}" -d runnit_951_drift -c 'REVOKE CONNECT ON DATABASE runnit_951_drift FROM authenticator'
+expect_connect_refusal runnit_951_drift
+check_drift 'GRANT CONNECT ON DATABASE runnit_951_drift TO PUBLIC' 'restored PUBLIC access'
+[[ $previous == "$changed_auth" ]]
+echo '[sprint-inventory] PostgREST login, SET ROLE, PUBLIC, direct grants and missing CONNECT verified'
+
+check_drift 'ALTER FUNCTION auth.uid() VOLATILE' 'auth routine definition'
+check_drift 'REVOKE EXECUTE ON FUNCTION runnit_session_private.has_live_session() FROM authenticated' 'session function grant'
+# The tenth flag must fail even though a full inventory is still readable.
+check_951_report runnit_951_drift 't|t|t|t|t|t|t|t|t|f|t|t|t|t|t|t|t|t'
+echo '[sprint-inventory] 951 input checked on both copies and missing session access detected'
+check_drift 'REVOKE USAGE ON SCHEMA runnit_session_private FROM authenticated' 'session schema grant'
+check_drift 'ALTER TABLE public.duels DISABLE TRIGGER guard_duel_cancellation' 'trigger state'
+check_drift 'ALTER INDEX public.duels_one_inflight_host_uidx RENAME TO drift_host_uidx' 'index definition'
+check_drift 'CREATE SEQUENCE public.restore_probe START WITH 1' 'sequence presence'
+check_drift "SELECT setval('public.restore_probe',1,true)" 'sequence called flag'
+check_drift "SELECT setval('public.restore_probe',2,true)" 'sequence last value'
+check_drift 'ALTER SEQUENCE public.restore_probe INCREMENT BY 2' 'sequence parameters'
+check_drift 'ALTER SEQUENCE public.restore_probe OWNED BY public.duel_results.time_ms' 'sequence ownership link'
+check_drift 'GRANT USAGE ON SEQUENCE public.restore_probe TO authenticated' 'sequence grant'
+echo '[sprint-inventory] routine, private privileges, trigger, index and sequence differences detected'
+
+# The second definition would fail if the inventory evaluated the view.
+check_drift 'CREATE VIEW public.restore_view AS SELECT 1 AS score' 'view presence'
+check_drift 'CREATE OR REPLACE VIEW public.restore_view AS SELECT 1/0 AS score' 'view definition'
+check_drift 'ALTER VIEW public.restore_view SET (security_invoker=true)' 'view security options'
+check_drift 'GRANT SELECT ON public.restore_view TO authenticated' 'view grant'
+check_drift 'GRANT SELECT (score) ON public.restore_view TO anon' 'view column grant'
+check_drift 'CREATE MATERIALIZED VIEW public.restore_mat AS SELECT 1 AS score WITH NO DATA' 'materialized view presence'
+check_drift 'REFRESH MATERIALIZED VIEW public.restore_mat' 'materialized view population flag'
+check_drift 'GRANT SELECT ON public.restore_mat TO authenticated' 'materialized view grant'
+check_drift 'ALTER DEFAULT PRIVILEGES FOR ROLE authenticated IN SCHEMA public GRANT SELECT ON TABLES TO anon' 'schema default grant'
+check_drift 'ALTER DEFAULT PRIVILEGES FOR ROLE authenticated IN SCHEMA public GRANT SELECT ON TABLES TO anon WITH GRANT OPTION' 'default grant option'
+check_drift 'ALTER DEFAULT PRIVILEGES FOR ROLE anon REVOKE ALL ON TABLES FROM anon' 'empty global default ACL'
+echo '[sprint-inventory] view definitions, security options, grants and default ACL differences detected'
+
+# Only the disposable drift copy. Accept the exact publication refusal, not
+# a failed DDL statement, connection failure or unrelated inventory error.
+reject_realtime() {
+  local report
+  "${sql[@]}" -d runnit_951_drift -c "$1" >/dev/null
+  if report=$("${sql[@]}" -d runnit_951_drift -v VERBOSITY=sqlstate -f sprint_restore_inventory.sql 2>&1) ||
+     [[ $report != *RN442 ]]; then
+    echo "Expected publication refusal for $2" >&2
+    exit 1
+  fi
+  "${sql[@]}" -d runnit_951_drift -c "$3" >/dev/null
+  [[ $(inventory runnit_951_drift) == "$previous" ]] || { echo "Failed to restore $2" >&2; exit 1; }
+}
+events="ALTER PUBLICATION supabase_realtime SET (publish='insert,update,delete,truncate')"
+members='ALTER PUBLICATION supabase_realtime SET TABLE public.duels'
+reject_realtime "ALTER PUBLICATION supabase_realtime SET (publish='insert')" 'missing Ready updates' "$events"
+reject_realtime "ALTER PUBLICATION supabase_realtime SET (publish='update')" 'missing discovery inserts' "$events"
+reject_realtime 'ALTER PUBLICATION supabase_realtime DROP TABLE public.duels' 'missing duel membership' "$members"
+reject_realtime "$members (id)" 'partial duel columns' "$members"
+reject_realtime "$members WHERE (id IS NOT NULL)" 'filtered duel rows' "$members"
+reject_realtime 'ALTER PUBLICATION supabase_realtime ADD TABLE public.ghost_run_sessions' 'private training' "$members"
+reject_realtime 'ALTER TABLE public.duels REPLICA IDENTITY NOTHING' 'missing old key' 'ALTER TABLE public.duels REPLICA IDENTITY DEFAULT'
+reject_realtime 'ALTER TABLE public.duels REPLICA IDENTITY FULL' 'full old row' 'ALTER TABLE public.duels REPLICA IDENTITY DEFAULT'
+check_drift "ALTER PUBLICATION supabase_realtime SET (publish='insert,update,truncate')" 'optional deletion events'
+check_drift "ALTER PUBLICATION supabase_realtime SET (publish='insert,update')" 'optional truncation events'
+echo '[sprint-inventory] duel publication events, membership, row shape and replica identity verified'
+
+# Exercise the real generated upgrade and all Street dependencies on the restored
+# copy. Each phase opens a new connection. No request claims or temp views
+# can carry over from the upgrade or from another simulated client.
+history() {
+  "${sql[@]}" -d "$1" -c "SET timezone='UTC'" -f test_sprint_history_rows.sql | sha256sum
+}
+before=$(history "$source_db")
+check_contract() {
+  local result expected_flags=t i
+  for ((i=1;i<$2;i++)); do expected_flags+='|t'; done
+  result=$("${sql[@]}" -d "$restored_db" -f "$1")
+  if [[ "$result" != "$expected_flags" ]]; then
+    echo "$1 failed on the restored fixture: $result" >&2
+    exit 1
+  fi
+}
+check_contract sprint_slot_input_preflight.sql 18
+"${sql[@]}" -d "$restored_db" -f test_sprint_restored_upgrade.sql >/dev/null
+check_contract sprint_transition_preflight.sql 16
+# Recheck the publication after all candidates have committed on the restore.
+inventory "$restored_db" >/dev/null
+# Run the catalog query unchanged, then perturb only the isolated restored
+# copy inside the rollback-only test. The duel simulation needs pristine ACLs.
+{ echo 'CREATE TEMP VIEW replay_report AS'; cat duel_replay_preflight.sql; } > replay_preflight_ci.sql
+"${sql[@]}" -d "$restored_db" -f test_duel_replay_preflight.sql
+echo '[sprint-consent] replay catalog and rollback-only negative controls verified'
+bash test_ready_wait.sh
+bash test_finish_wait.sh
+echo '[sprint-inline] original nine function digests and both unmodified contracts verified'
+if [[ $(history "$restored_db") != "$before" ]]; then
+  echo 'The committed upgrade altered restored 951 records' >&2
+  exit 1
+fi
+"${sql[@]}" -d "$restored_db" -f test_sprint_training_60.sql
+for client in legacy current; do
+  "${sql[@]}" -d "$restored_db" -v client="$client" -f test_sprint_reconnect.sql
+done
+bash test_sprint_duel.sh
+if [[ $(fingerprint "$source_db") != "$expected" ]]; then
+  echo 'The source backup fixture changed during the recovery drill' >&2
+  exit 1
+fi
+echo '[sprint-reconnect] upgraded restored 951 copy, committed 60 m and verified both client views on fresh connections'

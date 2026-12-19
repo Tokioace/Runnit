@@ -1,0 +1,210 @@
+.dark .st-lane[data-pair] {
+  display:grid;grid-template-rows:1fr 1fr;--label:clamp(82px,23vw,108px);
+  font-variant-numeric:tabular-nums;
+}
+/* Keep the 44px expand target (including its 3px bottom overhang)
+   above both finish buttons and the distance slider. */
+.dark .st-timeline .st-readout + .st-lane[data-pair] {
+  --pair-header:47px;--frame:calc(141px + var(--pair-header));padding-top:var(--pair-header);
+}
+.dark .st-pair-row {
+  position:relative;display:grid;grid-template-columns:var(--label) 1fr;min-height:0;
+  --tone:var(--aero-lime);background:linear-gradient(0deg,#022759de,#0770a531 45%,transparent);
+}
+.dark .st-pair-row[data-side=rival] {
+  --tone:#75faff;border-bottom:1px solid #abf7ffba;
+}
+.dark [data-pair=ghost] [data-side=rival] :is(.st-replay-runner,.st-compact-runner) {
+  opacity:.77;filter:drop-shadow(0 0 3px #58eaff);
+}
+.dark [data-pair=duel] [data-side=rival] :is(.st-replay-runner,.st-compact-runner) {filter:drop-shadow(0 0 2px #062554)}
+.dark .st-pair-label {
+  position:relative;container-type:size;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;
+  padding-left:9px;line-height:1.22;text-shadow:0 1px 3px #00173e;
+  background:linear-gradient(90deg,#021935f5 56%,#021935d9 82%,transparent);
+}
+.dark .st-pair-label strong {
+  color:var(--tone);font:italic 950 .85rem/1.25 var(--aero-font);text-transform:uppercase;
+}
+/* The whole readout is the target. Its column ends where the track slider starts. */
+.dark button.st-pair-label {
+  appearance:none;border:0;margin:0;padding:0 0 0 8px;
+  width:100%;height:100%;box-sizing:border-box;min-width:44px;min-height:44px;
+  cursor:pointer;text-align:left;touch-action:manipulation;
+  -webkit-user-select:none;user-select:none;
+}
+/* The distance, pace and chase cue change during a tap. Keep the hit
+   target on the stable button from pointer down to activation. */
+.dark button.st-pair-label * {pointer-events:none}
+.dark button.st-pair-label strong {
+  display:flex;align-items:center;gap:3px;margin:0 0 2px -4px;padding:2px 5px;
+  border-radius:9px;font-size:.78rem;
+  background:linear-gradient(#3171a9,#06315c 55%,#0a416f);
+  box-shadow:inset 0 0 0 1px #98defbb3,0 1px 3px #011439;
+}
+.dark button.st-pair-label strong svg {flex:none}
+.dark button.st-pair-label:is(:active,[aria-current]) strong {
+  color:#032044;background:var(--tone);text-shadow:none;
+}
+.dark .st-lane:has(button.st-pair-label:focus-visible) {outline:none}
+.dark button.st-pair-label:focus-visible strong {outline:2px solid white;outline-offset:1px}
+.dark .st-pair-label b {color:white;font:bold .91rem/1.4 var(--aero-font)}
+.dark .st-pair-pace {position:relative}
+.dark .st-pair-label small {display:block;font:700 .68rem/1.35 var(--aero-font);color:#ccf8ff;min-height:1.35em}
+/* Keep the pace in place while the cue appears below it. On shorter
+   rows use tighter line spacing for all four lines, even before a chase. */
+.dark .st-pair-cue {
+  position:absolute;top:100%;display:flex;align-items:center;gap:3px;
+  color:var(--tone);font:italic 850 .7rem/1.2 var(--aero-font);white-space:nowrap;
+}
+@container (height < 86px) {
+  .dark .st-pair-label :is(strong,b,.st-pair-pace) {transform:translateY(-5px)}
+  .dark .st-pair-label :is(strong,b,small) {line-height:1.13}
+  .dark .st-pair-label small {min-height:1.13em}
+  .dark button.st-pair-label strong {padding:0 4px;gap:2px;margin-bottom:0}
+}
+.dark .st-pair-track {position:relative;min-width:0;container-type:size}
+.dark .st-lane[data-pair] .st-pair-track :is(.st-pacer,.st-pair-line) {
+  position:absolute;inset:0 min(38cqh,24cqw);pointer-events:none;
+}
+/* Use the athletes' origin and inset. The flag only appears at the first
+   finish, when the camera locks and both lanes share a finish plane. */
+.dark .st-pair-line::before {
+  content:"";position:absolute;inset:0 auto 0 -4px;width:8px;
+  background:conic-gradient(#e7feff 25%,#023064 0 50%,#e7feff 0 75%,#023064 0) 0 0/8px 8px;
+  box-shadow:0 0 7px #36eeff,0 0 0 1px #e0ffff90;
+  opacity:.86;mask-image:linear-gradient(transparent,#000 22%,#000 85%,transparent);
+}
+.dark .st-pair-bar {
+  position:absolute;left:2px;right:14px;bottom:3.5%;height:3px;border-radius:5px;
+  background:#01133bc9;box-shadow:0 1px 1px #d8ffff85;
+}
+.dark .st-pair-bar i {display:block;height:100%;background:var(--tone);box-shadow:0 0 6px var(--tone);border-radius:inherit}
+.dark .st-lane[data-pair] input {
+  position:absolute;inset:var(--pair-header,0px) 14px 0 var(--label);width:calc(100% - var(--label) - 14px);
+  height:calc(100% - var(--pair-header,0px));opacity:0;margin:0;cursor:ew-resize;touch-action:pan-y;
+}
+.dark .st-theater .st-clock:is([data-pair=true],[data-long=true]) {container-type:inline-size;min-height:1em}
+.dark .st-theater .st-clock[data-long=true] b {font-size:min(1em,10.8cqw)}
+.dark .st-theater .st-clock[data-pair=true] span {
+  font-size:min(.4em,4.6cqw);white-space:nowrap;letter-spacing:normal;word-spacing:.06em;gap:4px;
+}
+.dark .st-theater .st-clock[data-pair=true] span::before {width:min(21px,4.5cqw)}
+.dark .st-theater .st-clock[data-long=true] span::before {display:none}
+
+/* One continuous arena. Join the skyline and the track at the top
+   edge of the blue surface (71% down intro-arena), above both shoes. */
+.dark .st-timeline .st-lane[data-pair] .st-stadium {
+  background:none;
+}
+.dark .st-lane[data-pair] .st-stadium::before,
+.dark .st-lane[data-pair] .st-stadium::after {
+  content:"";position:absolute;inset-inline:0;
+  background-image:url('/street/intro-arena.webp');background-repeat:no-repeat;
+}
+.dark .st-lane[data-pair] .st-stadium::before {
+  inset-block:0 64%;background-size:100% 248%;background-position:center 51.4%;
+}
+.dark .st-lane[data-pair] .st-stadium::after {
+  inset-block:calc(36% - 1px) 0;background-size:100% 345%;background-position:center bottom;
+}
+
+/* Keep the transport and both lanes stationary when a pass is available. */
+.dark .st-cut-title:has(.st-pass) {container-type:inline-size}
+.dark .st-cut-title .st-pass {
+  display:flex;align-items:center;justify-content:center;gap:2px;min-height:44px;
+  margin-left:auto;padding:0 10px 0 6px;border-radius:22px;flex-shrink:0;
+  color:var(--aero-lime);font:italic 870 .84rem/1.1 var(--aero-font);
+  text-shadow:0 2px 2px #00133e;
+}
+.dark .st-cut-title .st-pass:active {filter:brightness(1.2)}
+.dark .st-cut-title .st-pass:focus-visible {outline:2px solid white;outline-offset:2px}
+@container (width < 340px) {
+  .dark .st-cut-title:has(.st-pass) h2 {font-size:clamp(.94rem,6.1cqw,1.25rem)}
+  .dark .st-cut-title:has(.st-pass) small {font-size:.7rem;letter-spacing:.04em}
+  .dark .st-cut-title .st-pass {padding-inline:7px;font-size:.8rem}
+  .dark .st-cut-title .st-pass svg {display:none}
+}
+
+/* The readout still seeks the finish. Each track below the finger seeks
+   just that runner's crossing on the common timeline. */
+/* The thumb center travels from 2px to width - 14px, matching the bar.
+   Its input surface covers the full height of the corresponding lane. */
+.dark .st-lane[data-pair] input[data-seek] {
+  height:50%;bottom:auto;right:12px;width:calc(100% - var(--label) - 12px);
+  appearance:none;-webkit-appearance:none;padding:0;border:0;
+}
+.dark .st-lane[data-pair] input[data-seek]::-webkit-slider-thumb {
+  appearance:none;-webkit-appearance:none;width:4px;height:4px;border:0;
+}
+.dark .st-lane[data-pair] input[data-seek]::-moz-range-thumb {width:4px;height:4px;border:0}
+.dark .st-lane[data-pair] input[data-seek=own] {top:50%}
+.dark .st-lane[data-pair]:has([data-seek]:focus-visible) {outline:none}
+.dark .st-lane:has([data-seek=own]:focus-visible) [data-side=own] .st-pair-track,
+.dark .st-lane:has([data-seek=rival]:focus-visible) [data-side=rival] .st-pair-track {
+  outline:2px solid var(--tone);outline-offset:-3px;border-radius:8px;
+}
+.dark .st-theater .st-pair-bar i {position:relative}
+.dark .st-theater .st-pair-bar i::after {
+  content:"";position:absolute;right:-4px;top:-3px;width:9px;height:9px;
+  border-radius:50%;border:1px solid white;
+  background:radial-gradient(circle at 35% 20%,white,var(--tone) 50%,#064c89);
+  box-shadow:0 1px 3px #00112f,0 0 5px var(--tone);
+}
+
+/* Shared side camera. Both hip anchors travel on the same horizontal
+   axis. Only the ground depth and the size vary between the lanes. */
+.dark .st-theater .st-lane[data-pair] .st-pair-row {
+  background:none;border:0;
+}
+.dark .st-theater .st-lane[data-pair] .st-stadium::before {
+  inset-block:0 62%;
+}
+.dark .st-theater .st-lane[data-pair] .st-stadium::after {
+  inset-block:calc(38% - 1px) 0;
+}
+.dark .st-theater .st-lane[data-pair] .st-pair-track :is(.st-pacer,.st-pair-line) {
+  inset-inline:min(43cqh,25cqw);
+}
+.dark .st-theater .st-lane[data-pair] [data-side=rival] .st-pacer {
+  top:9%;bottom:-6%;
+}
+.dark .st-theater .st-lane[data-pair] [data-side=own] .st-pacer {
+  top:-4%;bottom:0;
+}
+.dark .st-theater .st-lane[data-pair] .st-pair-bar {
+  bottom:7%;height:3px;box-shadow:0 0 0 1px #06284c,0 1px 3px #00102c;
+}
+.dark .st-theater .st-lane[data-pair] [data-side=rival] .st-pair-bar {
+  top:7%;bottom:auto;
+}
+
+/* Scale the square, projected shadows and ground accent together.
+   Do not change layout or the pacer transform used by the finish plane. */
+.dark .st-theater .st-lane[data-pair] .st-pacer {
+  transform-origin:left bottom;
+}
+.dark .st-theater .st-lane[data-pair] [data-side=rival] .st-pacer {
+  transform-origin:left top;
+}
+.dark .st-theater .st-lane[data-pair] .st-pacer::after {
+  content:"";position:absolute;left:0;bottom:8%;transform:translateX(-50%);
+  width:min(54cqh,32cqw);height:2px;
+  background:linear-gradient(90deg,transparent,var(--tone),transparent);
+  filter:drop-shadow(0 0 3px var(--tone));pointer-events:none;
+}
+@media (prefers-reduced-motion:reduce) {
+  .dark .st-theater .st-lane[data-pair] .st-pacer {--pair-zoom:1}
+}
+
+/* A wrapped title must not push the distance controls below a 320 px
+   landscape viewport. Keep the 44 px close and pass targets intact. */
+@media (min-width:550px) and (orientation:landscape) and (max-height:405px) {
+  .dark .st-theater .st-cut-title:has(.st-pass) {gap:4px}
+  .dark .st-theater .st-cut-title:has(.st-pass) small {
+    display:block;font-size:.69rem;line-height:1.05;letter-spacing:.03em;
+  }
+  .dark .st-theater .st-cut-title:has(.st-pass) h2 {
+    font-size:clamp(.94rem,6.6cqw,1.15rem);line-height:1;
+  }
+}

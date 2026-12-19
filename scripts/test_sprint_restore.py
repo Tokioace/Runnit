@@ -1,0 +1,292 @@
+"""Exercise operator control flow with a local stand-in and no database."""
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[1]
+CHECK = ROOT / 'scripts' / 'verify-sprint-restore.sh'
+INVENTORY = ROOT / 'db' / 'release-candidates' / 'sprint_restore_inventory.sql'
+
+
+class RestoreTests(unittest.TestCase):
+    def exercise(self, case, *, ci=False, extra=()):
+        with tempfile.TemporaryDirectory() as temp:
+            psql = Path(temp, 'psql')
+            psql.write_text("""#!/bin/bash
+set -eu
+[[ -z ${PGDATABASE:-} && -z ${PGPASSWORD:-} && -z ${PGHOST:-} ]]
+[[ "$*" == '-X -qAtw -v ON_ERROR_STOP=1 -d service=runnit_beta_'*' sslmode=verify-full gssencmode=disable -f sprint_restore_951.sql' ]]
+echo sensitive-diagnostic >&2
+case=$(cat "$HOME/case")
+service=${6#service=runnit_beta_}
+service=${service%% *}
+echo "$service" >> "$HOME/calls"
+instance=a
+data=b
+if [[ $service == recovery ]]; then
+  [[ $case == same ]] || instance=c
+  [[ $case != drift ]] || data=d
+  [[ $case != failure ]] || exit 4
+  [[ $case != malformed ]] || echo sensitive-output
+elif [[ $case == changed && $(wc -l < "$HOME/calls") == 3 ]]; then
+  data=d
+fi
+flags=t
+for ((i=1;i<18;i++)); do flags+='|t'; done
+count=$(wc -l < "$HOME/calls")
+case "$case:$((count))" in
+  invalid:1) flags=f${flags:1} ;;
+  invalid_copy:2) flags=${flags%t}f ;;
+  invalid_after:3) flags=${flags%t}f ;;
+  null:2) flags=${flags%t} ;;
+  short:2) flags=${flags:2} ;;
+  extra:2) flags+='|t' ;;
+  duplicate:2) echo "$flags" ;;
+esac
+[[ $case == missing && $service == recovery ]] || echo "$flags"
+printf '%064d|%064d\\n' "0x$instance" "0x$data"
+""", encoding='utf-8')
+            psql.chmod(0o700)
+            Path(temp, 'case').write_text(case)
+            env = dict(HOME=temp, PATH=temp + os.pathsep + '/usr/bin:/bin',
+                       PGDATABASE='unexpected', PGHOST='unexpected', PGPASSWORD='unexpected')
+            if ci:
+                env['CI'] = 'true'
+            result = subprocess.run(['bash', '-x', str(CHECK), *extra], env=env,
+                                    capture_output=True, text=True, timeout=6)
+            output = result.stdout + result.stderr
+            self.assertNotIn('sensitive', output)
+            self.assertNotIn('0'*24, output)
+            calls = Path(temp, 'calls')
+            return result.returncode, calls.read_text().splitlines() if calls.exists() else []
+
+    def test_disposable_cluster_rejects_bad_copies_before_upgrading(self):
+        # Substitute every database executable. No Docker or sockets here.
+        script = INVENTORY.with_name('test_sprint_cluster_restore.sh').read_text()
+        wrapper = INVENTORY.with_name('test_sprint_transition_preflight.sh').read_text()
+        self.assertLess(wrapper.index('HostConfig.NetworkMode'), wrapper.index('docker exec --user postgres'))
+        self.assertIn('test_sprint_cluster_restore.sh', wrapper)
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            program = script.replace('/tmp/db/release-candidates', temp).replace('/tmp/runnit-cluster.', temp + '/c.')
+            fake = root / 'fake'
+            fake.write_text(r"""#!/bin/bash
+set -eu
+case "${0##*/}" in
+  id) echo postgres ;;
+  initdb) mkdir "$2" ;;
+  pg_ctl)
+    case "${!#}" in
+      start) touch "$2/postmaster.pid" ;;
+      restart)
+        [[ -f "$2/postmaster.pid" && -f written && $* == *"listen_addresses='' -k "* ]]
+        echo restart >>calls
+        touch restarted ;;
+      stop) echo stopped >>calls ;;
+      *) exit 2 ;;
+    esac ;;
+  createdb) [[ $* == *'--template=template0 runnit_951_restored' ]] ;;
+  pg_dump)
+    [[ $* == *'-h /var/run/postgresql --format=custom --dbname=runnit_951_source' ]]
+    echo payload
+    [[ $CASE != broken ]] ;;
+  pg_restore)
+    [[ $* != *'/var/run/postgresql'* && $* == *'--single-transaction --exit-on-error --dbname=runnit_951_restored' ]]
+    grep -qx payload ;;
+  psql)
+    source=false
+    [[ $* != *'/var/run/postgresql'* ]] || source=true
+    case "${!#}" in
+      postgres) cat >/dev/null ;;
+      sprint_restore_951.sql)
+        sys=1; data=2
+        if ! $source; then
+          [[ $CASE == same ]] || sys=3
+          [[ $CASE != drift ]] || data=4
+        elif [[ -e read && $CASE == changed ]]; then data=4
+        else touch read; fi
+        printf 't'; printf '|t%.0s' {1..17}
+        printf '\n%064d|%064d\n' "$sys" "$data" ;;
+      test_sprint_training_60.sql)
+        [[ $source == false && $* == *'-d runnit_951_restored '* ]]
+        touch written
+        echo training >>calls ;;
+      'SELECT pg_postmaster_start_time()')
+        [[ $source == false && -f written ]]
+        if [[ -f restarted && $CASE != stale ]]; then echo 2; else echo 1; fi ;;
+      test_sprint_reconnect.sql|test_sprint_duel_mixed.sql|test_sprint_after_restart.sql)
+        [[ $source == false && -f restarted && $* == *'-d runnit_951_restored '* ]]
+        case "$*" in
+          *'client=legacy '*) echo legacy >>calls ;;
+          *'client=current '*) echo current >>calls; [[ $CASE != disconnect ]] ;;
+          *'phase=50 '*) echo 50 >>calls ;;
+          *'phase=100 '*) echo 100 >>calls ;;
+          *test_sprint_after_restart.sql) echo slots >>calls; touch checked ;;
+          *) exit 2 ;;
+        esac ;;
+      test_sprint_history_rows.sql|test_sprint_restore_check.sql)
+        echo rows
+        if ! $source && [[ -f written ]]; then
+          if [[ $CASE != lost || ! -e restarted ]]; then echo training; fi
+          if [[ $CASE == leak && -e checked ]]; then echo leaked; fi
+        fi
+        if ! $source && [[ $CASE == altered && ${!#} == test_sprint_history_rows.sql ]]; then echo changed; fi ;;
+      test_sprint_restored_upgrade.sql)
+        ! $source || exit 1
+        [[ $* == *'-d runnit_951_restored '* ]]
+        echo upgrade >>calls ;;
+      sprint_transition_preflight.sql)
+        [[ $CASE != invalid ]] || exit 1
+        if [[ -f checked ]]; then
+          echo rechecked >>calls
+          if [[ $CASE == permissions ]]; then echo f; exit 0; fi
+        fi
+        printf 't'; printf '|t%.0s' {1..15} ;;
+      *) exit 2 ;;
+    esac ;;
+  *) exit 2 ;;
+esac
+""")
+            fake.chmod(0o700)
+            for name in ('id', 'psql', 'initdb', 'pg_ctl', 'createdb', 'pg_dump', 'pg_restore'):
+                (root / name).symlink_to(fake)
+            # Last successfully reached stage for each simulated outcome.
+            order = ['upgrade', 'training', 'restart', 'legacy', 'current', '50', '100', 'slots', 'rechecked']
+            for case, last in {
+                'same': None, 'drift': None, 'changed': None, 'broken': None,
+                'invalid': 'upgrade', 'altered': 'upgrade', 'stale': 'restart',
+                'lost': 'restart', 'disconnect': 'current', 'leak': 'rechecked',
+                'permissions': 'rechecked', 'match': 'rechecked',
+            }.items():
+                with self.subTest(case=case):
+                    (root/'calls').write_text('')
+                    for state in ('read', 'written', 'restarted', 'checked'):
+                        (root/state).unlink(missing_ok=True)
+                    env = dict(PATH=temp + ':/usr/bin:/bin', PG_MAJOR='17', POSTGRES_USER='postgres',
+                               POSTGRES_DB='runnit_schema_test', CASE=case)
+                    result = subprocess.run(['bash','-x'], input=program, env=env, text=True,
+                                            capture_output=True, timeout=6)
+                    self.assertEqual(result.returncode == 0, case == 'match', result.stderr)
+                    self.assertNotIn('0'*24, result.stdout + result.stderr)
+                    expected = order[:order.index(last)+1] if last else []
+                    self.assertEqual((root/'calls').read_text().splitlines(), expected + ['stopped'])
+
+    def test_requires_distinct_clusters_and_stable_source(self):
+        self.assertEqual(self.exercise('match'), (0, ['source', 'recovery', 'source']))
+        for case in ('same', 'changed', 'drift', 'failure', 'malformed'):
+            with self.subTest(case=case):
+                self.assertEqual(self.exercise(case)[0], 1)
+
+    def test_requires_all_18_legacy_checks_on_every_read(self):
+        for case, count in [('invalid', 1), ('invalid_after', 3), ('invalid_copy', 2),
+                            ('missing', 2), ('null', 2), ('short', 2), ('extra', 2), ('duplicate', 2)]:
+            with self.subTest(case=case):
+                self.assertEqual(self.exercise(case), (1, ['source', 'recovery', 'source'][:count]))
+
+    def test_legacy_read_uses_its_required_isolation_before_the_inventory(self):
+        sql = INVENTORY.with_name('sprint_restore_951.sql').read_text()
+        steps = ['BEGIN ISOLATION LEVEL READ COMMITTED READ ONLY;', r'\ir sprint_slot_input_preflight.sql',
+                 'ROLLBACK;', r'\ir sprint_restore_inventory.sql']
+        positions = [sql.index(step) for step in steps]
+        self.assertEqual(positions, sorted(positions))
+        self.assertEqual(sql.count(r'\ir '), 2)
+
+    def test_no_operator_connections_in_ci_or_via_arguments(self):
+        self.assertEqual(self.exercise('match', ci=True), (2, []))
+        self.assertEqual(self.exercise('match', extra=('override',)), (2, []))
+
+    def test_inventory_does_not_apply_or_persist_changes(self):
+        sql = INVENTORY.read_text()
+        self.assertIn('REPEATABLE READ READ ONLY', sql)
+        self.assertIn('SET LOCAL row_security = off', sql)
+        self.assertIn('FROM ONLY %I.%I', sql)
+        self.assertIn('aclexplode(g.acl)', sql)
+        self.assertTrue(sql.rstrip().endswith('ROLLBACK;'))
+        self.assertNotRegex(sql, r'(?i)\b(?:INSERT|UPDATE|DELETE|TRUNCATE|ALTER|DROP|CREATE|COPY|COMMIT|nextval|setval)\b')
+
+    def test_postgrest_requires_effective_connect_and_preserves_distinct_grants(self):
+        guard, digest = INVENTORY.read_text().split("USING ERRCODE='RNCON';")
+        self.assertIn("SELECT FROM pg_roles WHERE rolname='authenticator'", guard)
+        self.assertIn("has_database_privilege(oid,current_database(),'CONNECT')", guard)
+        for clause in ['rolcanlogin', 'rolconnlimit<>0', 'NOT rolsuper', 'NOT rolbypassrls',
+                       "pg_has_role(oid,'authenticated','SET')", "pg_has_role(oid,'anon','SET')",
+                       'datallowconn AND datconnlimit<>0']:
+            self.assertIn(clause,guard)
+        acl = digest.split("jsonb_build_array('database_connect',")[1].split('UNION ALL')[0]
+        self.assertIn("aclexplode(coalesce(d.datacl,acldefault('d',d.datdba)))", acl)
+        self.assertIn("d.datname=current_database() AND a.privilege_type='CONNECT'", acl)
+        self.assertIn('CASE WHEN a.grantee=0 THEN NULL ELSE pg_get_userbyid(a.grantee) END', acl)
+        self.assertIn('pg_get_userbyid(a.grantor)', acl)
+        self.assertIn('a.is_grantable', acl)
+        caller = INVENTORY.with_name('test_sprint_restore.sh').read_text()
+        self.assertIn('$report != *RNCON', caller)
+        steps = ['expect_connect_refusal "$restored_db"', 'CREATE ROLE authenticator NOLOGIN',
+                 'ALTER ROLE authenticator LOGIN', 'GRANT authenticated TO authenticator',
+                 'GRANT anon TO authenticator', 'LOGIN CONNECTION LIMIT 0', 'CONNECTION LIMIT -1 BYPASSRLS',
+                 'ALTER ROLE authenticator NOBYPASSRLS',
+                 'original_inventory=$(inventory "$source_db")', 'createdb --template="$restored_db" runnit_951_drift',
+                 'GRANT CONNECT ON DATABASE runnit_951_drift TO authenticator',
+                 'REVOKE CONNECT ON DATABASE runnit_951_drift FROM PUBLIC',
+                 'REVOKE CONNECT ON DATABASE runnit_951_drift FROM authenticator',
+                 'expect_connect_refusal runnit_951_drift', 'GRANT CONNECT ON DATABASE runnit_951_drift TO PUBLIC',
+                 '[[ $previous == "$changed_auth" ]]']
+        positions = [caller.index(step) for step in steps]
+        self.assertEqual(positions, sorted(positions))
+        self.assertNotRegex(caller, r"CONNECT ON DATABASE (?!runnit_951_drift )")
+
+    def test_realtime_contract_on_both_copies_and_after_upgrade(self):
+        sql = INVENTORY.read_text()
+        guard = sql.split("USING ERRCODE='RN442';", 1)[0]
+        for condition in ("p.pubname='supabase_realtime' AND p.pubinsert AND p.pubupdate",
+                          "c.oid='public.duels'::regclass", "c.relreplident='d'",
+                          "i.indisprimary AND i.indisvalid", "i.indnkeyatts=1 AND i.indkey[0]=a.attnum",
+                          "r.prqual IS NULL AND r.prattrs IS NULL", "FROM pg_publication_tables"):
+            self.assertIn(condition, guard)
+        self.assertNotIn('p.pubdelete', guard)
+        self.assertIn('p.pubinsert,p.pubupdate,p.pubdelete,p.pubtruncate,p.pubviaroot', sql)
+        caller = INVENTORY.with_name('test_sprint_restore.sh').read_text()
+        steps = ['original_inventory=$(inventory "$source_db")', 'restored_inventory=$(inventory "$restored_db")',
+                 'createdb --template="$restored_db" runnit_951_drift', 'reject_realtime()',
+                 '-f test_sprint_restored_upgrade.sql', 'inventory "$restored_db" >/dev/null',
+                 'bash test_sprint_duel.sh']
+        positions = [caller.index(step) for step in steps]
+        self.assertEqual(positions, sorted(positions))
+        probe = caller.split('reject_realtime() {', 1)[1].split('\n}', 1)[0]
+        self.assertNotIn('$source_db', probe)
+        self.assertNotIn('$restored_db', probe)
+        self.assertIn('-d runnit_951_drift -v VERBOSITY=sqlstate', probe)
+        self.assertIn('$report != *RN442', probe)
+
+    def test_view_metadata_and_default_grants_without_reading_views(self):
+        sql = INVENTORY.read_text()
+        self.assertIn('c.relispopulated,pg_get_viewdef(c.oid,false)', sql)
+        self.assertIn('unnest(c.reloptions)', sql)
+        self.assertIn("relkind IN ('r','p','S','v','m')", sql)
+        self.assertEqual(sql.count("c.relkind IN ('r','p','v','m') AND a.attnum>0"), 2)
+        row_scan = sql.split('FOR t IN SELECT', 1)[1].split('LOOP', 1)[0]
+        self.assertIn("c.relkind IN ('r','p')", row_scan)
+        self.assertIn('pg_get_userbyid(d.defaclrole)', sql)
+        self.assertIn('LEFT JOIN LATERAL aclexplode(d.defaclacl)', sql)
+        self.assertIn('d.defaclnamespace=0 OR d.defaclnamespace=ANY(schema_ids)', sql)
+
+    def test_sequence_state_and_private_permissions_are_checked_without_exposing_them(self):
+        sql = INVENTORY.read_text()
+        self.assertIn("ARRAY['public','auth','runnit_private','runnit_session_private']", sql)
+        self.assertIn('jsonb_build_array(last_value,is_called)', sql)
+        self.assertNotIn('log_cnt', sql)
+        self.assertIn("acldefault('n',nspowner)", sql)
+        self.assertIn("acldefault('f',proowner)", sql)
+        self.assertIn('pg_get_functiondef(oid)', sql)
+        self.assertIn('tgenabled,pg_get_triggerdef(oid)', sql)
+        self.assertIn('pg_get_indexdef(indexrelid),indisvalid,indisready', sql)
+        self.assertNotRegex(sql, r'(?i)\b(?:NOTICE|WARNING|RAISE INFO|RAISE LOG)\b')
+        self.assertEqual(sql.split('$inventory$;')[1].strip(),
+                         "SELECT encode(sha256(convert_to(system_identifier::text,'UTF8')),'hex'),\n"
+                         "       current_setting('runnit.restore_inventory') FROM pg_control_system();\nROLLBACK;")
+
+
+if __name__ == '__main__':
+    unittest.main()

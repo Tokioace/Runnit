@@ -1,9 +1,12 @@
+import {createHash} from 'node:crypto';
+import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync,mkdirSync,writeFileSync,rmSync,symlinkSync} from 'node:fs';
+import {cpSync,copyFileSync,mkdtempSync,mkdirSync,writeFileSync,rmSync,symlinkSync} from 'node:fs';
 import {tmpdir} from 'node:os';
-import {join} from 'node:path';
-import {previewEnvironment,checkTestBackend,verifyPreviewBundle,validateNativeDispatch} from '../scripts/build-native-preview-web.mjs';
+import {join,relative} from 'node:path';
+import {archivedRunnerAsset} from '../scripts/bundle-import-report.mjs';
+import {reviewedReplayBuild,assertSharedCourseBuild,previewEnvironment,checkTestBackend,verifyPreviewBundle,verifyStreetAssets,validateNativeDispatch} from '../scripts/build-native-preview-web.mjs';
 const testEnv={RUNNIT_NATIVE_BACKEND_MODE:'test',GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_REF:'refs/heads/develop',RUNNIT_NATIVE_TEST_REF:'abcdefghijklmnopqrst',RUNNIT_NATIVE_TEST_PUBLISHABLE_KEY:'sb_publishable_synthetic_test_key_123456',RUNNIT_NATIVE_TEST_DATA_CONFIRMED:'synthetic-only'};
 test('default build uses offline preview even if other test variables exist',()=>{
  const out=previewEnvironment({...testEnv,RUNNIT_NATIVE_BACKEND_MODE:'offline'});
@@ -11,6 +14,13 @@ test('default build uses offline preview even if other test variables exist',()=
  assert.equal(out.VITE_SUPABASE_ANON_KEY,'preview-not-a-real-key');
  assert.equal(out.VITE_ACCOUNT_DELETION_REQUESTS_ENABLED,'false');
  assert.equal(out.VITE_LEGAL_PAGES_ENABLED,'false');
+});
+test('preview builds clear inherited document contents including on the mixed beta',()=>{
+ for(const env of [{},testEnv,internalEnv]){
+  const config=previewEnvironment({...env,VITE_APPROVED_LEGAL_PAGES_JSON:'synthetic draft',VITE_LEGAL_PAGES_ENABLED:'true'});
+  assert.equal(config.VITE_LEGAL_PAGES_ENABLED,'false');
+  assert.equal(config.VITE_APPROVED_LEGAL_PAGES_JSON,'');
+ }
 });
 test('only manual develop build with explicit test project and public key connects',()=>{
  const out=previewEnvironment(testEnv);
@@ -25,10 +35,10 @@ test('backend preflight is a bounded read-only Auth settings request without red
   assert.equal(url,'https://abcdefghijklmnopqrst.supabase.co/auth/v1/settings');
   assert.equal(options.method,'GET');assert.equal(options.redirect,'error');assert.equal(options.cache,'no-store');
   assert.equal(options.headers.apikey,config.VITE_SUPABASE_ANON_KEY);
-  assert.ok(options.signal);return {ok:true};
+  assert.ok(options.signal);return Response.json({external:{email:true}});
  });
- await assert.rejects(checkTestBackend(config,async()=>({ok:false})),/rejected/);
- await assert.rejects(checkTestBackend(config,async()=>{throw Error('private details');}),/unreachable/);
+ await assert.rejects(checkTestBackend(config,async()=>new Response('private details',{status:401})),{message:'Test backend rejected public credential'});
+ await assert.rejects(checkTestBackend(config,async()=>{throw Error('private details');}),{message:'Test backend unreachable'});
 });
 
 function bundleFixture(t,config){
@@ -81,7 +91,7 @@ test('direct preflight rejects unapproved targets and credentials before network
   {VITE_SUPABASE_ANON_KEY:'sb_secret_never'},
  ]){
   let calls=0;
-  await assert.rejects(checkTestBackend({...config,...patch},async()=>{calls++;return {ok:true};}),/Invalid test backend configuration/);
+  await assert.rejects(checkTestBackend({...config,...patch},async()=>{calls++;return Response.json({external:{email:true}});}),/Invalid test backend configuration/);
   assert.equal(calls,0);
  }
 });
@@ -136,15 +146,32 @@ test('native bundle refuses mixed beta even with matching config; explicit exter
 });
 
 const dispatchSha='a'.repeat(40);
-const dispatchEnv={GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_REF:'refs/heads/develop',GITHUB_SHA:dispatchSha,
+const dispatchEnv={GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_REF:'refs/heads/develop',GITHUB_SHA:dispatchSha,GITHUB_RUN_ATTEMPT:'1',
  RUNNIT_BUILD_TESTFLIGHT:'true',RUNNIT_UPLOAD_TESTFLIGHT:'false',RUNNIT_BUILD_SIMULATOR:'false',
  RUNNIT_TEST_BACKEND:'true',RUNNIT_EXPECTED_COMMIT:dispatchSha};
+test('synthetic simulator and signed rehearsal remain available without an upload',()=>{
+ assert.doesNotThrow(()=>validateNativeDispatch(dispatchEnv,dispatchSha));
+ assert.doesNotThrow(()=>validateNativeDispatch({...dispatchEnv,RUNNIT_BUILD_TESTFLIGHT:'false',
+  RUNNIT_BUILD_SIMULATOR:'true',RUNNIT_NATIVE_INTERNAL_BETA:'false'},dispatchSha));
+});
+test('even on the first attempt only the explicit RUNNIT-BETA path can request an upload',()=>{
+ const upload={...dispatchEnv,RUNNIT_UPLOAD_TESTFLIGHT:'true'};
+ for(const internal of [undefined,'false','true']){
+  assert.throws(()=>validateNativeDispatch({...upload,RUNNIT_NATIVE_INTERNAL_BETA:internal},dispatchSha),
+   /upload requires RUNNIT-BETA/);
+ }
+ const candidate={...upload,RUNNIT_TEST_BACKEND:'false'};
+ assert.throws(()=>validateNativeDispatch(candidate,dispatchSha),/upload requires RUNNIT-BETA/);
+ assert.doesNotThrow(()=>validateNativeDispatch({...candidate,RUNNIT_NATIVE_INTERNAL_BETA:'true'},dispatchSha));
+});
 test('manual signed archive and optional upload require exact selected and checked out source',()=>{
- for(const upload of ['true','false'])assert.doesNotThrow(()=>validateNativeDispatch({...dispatchEnv,RUNNIT_UPLOAD_TESTFLIGHT:upload},dispatchSha));
- for(const patch of [{RUNNIT_EXPECTED_COMMIT:''},{RUNNIT_EXPECTED_COMMIT:undefined},{RUNNIT_EXPECTED_COMMIT:'a'.repeat(39)},
-  {RUNNIT_EXPECTED_COMMIT:'b'.repeat(40)},{GITHUB_SHA:'b'.repeat(40)},{GITHUB_SHA:'unknown'}])
-  assert.throws(()=>validateNativeDispatch({...dispatchEnv,...patch},dispatchSha));
- assert.throws(()=>validateNativeDispatch(dispatchEnv,'b'.repeat(40)),/Checked-out commit differs/);
+ const upload={...dispatchEnv,RUNNIT_UPLOAD_TESTFLIGHT:'true',RUNNIT_TEST_BACKEND:'false',RUNNIT_NATIVE_INTERNAL_BETA:'true'};
+ for(const env of [dispatchEnv,upload]){
+  for(const patch of [{RUNNIT_EXPECTED_COMMIT:''},{RUNNIT_EXPECTED_COMMIT:undefined},{RUNNIT_EXPECTED_COMMIT:'a'.repeat(39)},
+   {RUNNIT_EXPECTED_COMMIT:'b'.repeat(40)},{GITHUB_SHA:'b'.repeat(40)},{GITHUB_SHA:'unknown'}])
+   assert.throws(()=>validateNativeDispatch({...env,...patch},dispatchSha));
+  assert.throws(()=>validateNativeDispatch(env,'b'.repeat(40)),/Checked-out commit differs/);
+ }
 });
 test('incompatible manual inputs fail instead of silently skipping the requested archive or upload',()=>{
  for(const patch of [{RUNNIT_TEST_BACKEND:'false'},{RUNNIT_BUILD_SIMULATOR:'true'},
@@ -166,6 +193,28 @@ test('manual offline preparation and simulator retain their optional commit sele
 const internalEnv={...dispatchEnv,RUNNIT_TEST_BACKEND:'false',RUNNIT_NATIVE_INTERNAL_BETA:'true',
  RUNNIT_NATIVE_BACKEND_MODE:'internal-beta',RUNNIT_NATIVE_TEST_REF:'jyimbfnrqszduomisvfj',
  RUNNIT_NATIVE_TEST_PUBLISHABLE_KEY:testEnv.RUNNIT_NATIVE_TEST_PUBLISHABLE_KEY};
+test('only the first dispatch attempt can upload, while signing rehearsals can be retried',()=>{
+ for(const env of [dispatchEnv,internalEnv]){
+  for(const attempt of [undefined,'','0','2','11','01','1.0','true']){
+   const rehearsal={...env,GITHUB_RUN_ATTEMPT:attempt};
+   assert.doesNotThrow(()=>validateNativeDispatch(rehearsal,dispatchSha));
+   const upload={...rehearsal,RUNNIT_UPLOAD_TESTFLIGHT:'true'};
+   assert.throws(()=>validateNativeDispatch(upload,dispatchSha),/requires the first attempt/);
+   if(env===internalEnv)assert.throws(()=>previewEnvironment(upload),/requires the first attempt/);
+  }
+ }
+});
+test('native builds override inherited history and statistics flags in every backend mode',()=>{
+ const batch={VITE_HISTORY_PAIR_BATCH_ENABLED:'true'};
+ const complete={VITE_COMPLETE_STATISTICS_ENABLED:'true'};
+ for(const env of [internalEnv,testEnv,{}]){
+  for(const inherited of [{},batch,complete,{...batch,...complete}]){
+   const out=previewEnvironment({...env,...inherited});
+   assert.equal(out.VITE_HISTORY_PAIR_BATCH_ENABLED,'false');
+   assert.equal(out.VITE_COMPLETE_STATISTICS_ENABLED,'false');
+  }
+ }
+});
 test('explicit internal signed beta permits only exact mixed-data project and keeps staged flags off',()=>{
  const out=previewEnvironment(internalEnv);
  assert.equal(out.VITE_SUPABASE_URL,'https://jyimbfnrqszduomisvfj.supabase.co');
@@ -182,7 +231,7 @@ test('explicit internal signed beta permits only exact mixed-data project and ke
 test('internal beta preflight and bundle permit only exact mixed-data target, not production',async t=>{
  const config=previewEnvironment(internalEnv);
  let calls=0;
- const request=async(url,options)=>{calls++;assert.equal(url,config.VITE_SUPABASE_URL+'/auth/v1/settings');assert.equal(options.method,'GET');assert.equal(options.redirect,'error');return {ok:true};};
+ const request=async(url,options)=>{calls++;assert.equal(url,config.VITE_SUPABASE_URL+'/auth/v1/settings');assert.equal(options.method,'GET');assert.equal(options.redirect,'error');return Response.json({external:{email:true},disable_signup:true});};
  await checkTestBackend(config,request,{internalBeta:true});
  assert.equal(calls,1);
  await assert.rejects(checkTestBackend(config,request));
@@ -197,4 +246,285 @@ test('internal beta preflight and bundle permit only exact mixed-data target, no
  assert.equal(calls,1);
  writeFileSync(join(fixture.dir,'assets','extra.bin'),'fcbffqcmvgdojsdfwgyt');
  assert.throws(()=>verifyPreviewBundle(fixture.dir,config,{internalBeta:true}),/Production project reference/);
+});
+test('both connected previews require email sign-in and allow invitation-only projects',async()=>{
+ for(const env of [testEnv,internalEnv]){
+  const config=previewEnvironment(env);
+  const check=response=>checkTestBackend(config,async()=>response,{internalBeta:env===internalEnv});
+  const allowed={external:{email:true},disable_signup:true};
+  await check(Response.json(allowed));
+  await assert.rejects(check(Response.json({external:{email:false,google:true},disable_signup:false})),
+   {message:'Test backend email sign-in disabled'});
+  const redirected=Object.defineProperty(Response.json(allowed),'redirected',{value:true});
+  for(const response of [
+   redirected,new Response(null,{status:204}),Response.json(allowed,{status:206}),
+   new Response(''),new Response('<html>private details</html>'),new Response('{"private details":'),
+   {ok:true,status:200,json:async()=>{throw Error('private details');}},
+   ...[null,[],{}, {email:true},{external:{google:true}},{external:{email:'true'}},{external:{email:1}}].map(value=>Response.json(value))
+  ])await assert.rejects(check(response),{message:'Invalid test backend Auth settings'});
+ }
+});
+test('only offline and explicitly unsigned simulator previews arm the native smoke',()=>{
+ assert.equal(previewEnvironment({}).VITE_IOS_PREVIEW_SMOKE,'true');
+ assert.equal(previewEnvironment(internalEnv).VITE_IOS_PREVIEW_SMOKE,'false');
+ for (const simulator of ['true','false',undefined]) for (const signed of ['true','false',undefined]){
+  const env={...testEnv,RUNNIT_BUILD_SIMULATOR:simulator,RUNNIT_BUILD_TESTFLIGHT:signed};
+  assert.equal(previewEnvironment(env).VITE_IOS_PREVIEW_SMOKE,
+    simulator==='true' && signed==='false' ? 'true':'false');
+ }
+});
+
+test('device artifacts reject simulator code even in an unreferenced lazy asset',t=>{
+ const synthetic=previewEnvironment(testEnv);
+ const config=previewEnvironment(internalEnv);
+ for(const [settings,options] of [[synthetic,{}],[config,{internalBeta:true}],[config,{externalBeta:true}]]){
+  const {dir}=bundleFixture(t,settings);
+  verifyPreviewBundle(dir,settings,options);
+  for(const marker of ['runnit-ios-offline-account-v1','account-seed','account-verify','account-exit',
+    'runnit-951-offline-phase','sb-runnit-preview-smoke-auth-token','synthetic-simulator-smoke-v1',
+    'sb-runnit-upgrade951-auth-token','runnit-951-upgrade-v1','previewSmokeComplete','Missing sprint capability on candidate data request']){
+   writeFileSync(join(dir,'assets','stale.js'),JSON.stringify(marker));
+   assert.throws(()=>verifyPreviewBundle(dir,settings,options),/Simulator code found in device bundle/);
+  }
+  if(options.internalBeta||options.externalBeta)
+   assert.throws(()=>verifyPreviewBundle(dir,{...settings,VITE_IOS_PREVIEW_SMOKE:'true'},options),/Simulator configuration/);
+ }
+ const offline=previewEnvironment({});
+ const {dir}=bundleFixture(t,offline);
+ writeFileSync(join(dir,'index.html'),'<script>previewSmokeComplete()</script>');
+ verifyPreviewBundle(dir,offline);
+ assert.throws(()=>verifyPreviewBundle(dir,offline,{externalBeta:true}),/Simulator configuration/);
+ assert.throws(()=>verifyPreviewBundle(dir,{...offline,VITE_IOS_PREVIEW_SMOKE:'false'}),/Simulator code/);
+});
+
+test('community course access is limited to offline fixtures and the synthetic project',()=>{
+ for(const env of [{},testEnv])assert.equal(previewEnvironment(env).VITE_SHARED_COURSES_TEST,'true')
+ assert.equal(previewEnvironment({...internalEnv,VITE_SHARED_COURSES_TEST:'true'}).VITE_SHARED_COURSES_TEST,'false')
+});
+
+test('a public flag alone cannot enable community routes against an unverified backend',()=>{
+ const offline=previewEnvironment({})
+ const connected=previewEnvironment(testEnv)
+ const verified={...testEnv,RUNNIT_VERIFIED_COURSE_REF:testEnv.RUNNIT_NATIVE_TEST_REF}
+ assert.doesNotThrow(()=>assertSharedCourseBuild({},offline))
+ assert.doesNotThrow(()=>assertSharedCourseBuild(verified,connected))
+ assert.doesNotThrow(()=>assertSharedCourseBuild(internalEnv,previewEnvironment(internalEnv)))
+ for(const [system,config] of [[{},connected],[testEnv,connected],[verified,{...offline,VITE_SUPABASE_ANON_KEY:'other'}],
+  [verified,{...previewEnvironment(internalEnv),VITE_SHARED_COURSES_TEST:'true'}],
+  [{...verified,GITHUB_REF:'refs/heads/main'},connected],[{...verified,GITHUB_EVENT_NAME:'push'},connected],
+  [{...verified,RUNNIT_VERIFIED_COURSE_REF:'other'},connected],
+  [{...verified,RUNNIT_EXTERNAL_BETA:'true'},connected],[internalEnv,offline]])
+   assert.throws(()=>assertSharedCourseBuild(system,config),/verified synthetic project/)
+});
+
+test('device package keeps exact Street assets including dynamic voice, runner and replay files',t=>{
+ const {dir}=bundleFixture(t,previewEnvironment({}));
+ const out=join(dir,'street');
+ cpSync('public/street',out,{recursive:true,filter:path=>!archivedRunnerAsset(relative('public/street',path))});
+ verifyStreetAssets(dir);
+ for(const name of ['kit/accessory-0.webp','kit/f-hair-5.webp','athletes/zoe-head.bin']){
+  const stale=join(out,name);
+  copyFileSync(join('public/street',name),stale);
+  assert.throws(()=>verifyStreetAssets(dir),/inventory differs/);
+  rmSync(stale);
+ }
+ const file=join(out,'athletes','zoe-comic.bin');
+ copyFileSync(join(out,'athletes','zak-comic.bin'),file);
+ assert.throws(()=>verifyStreetAssets(dir),/mismatched Street asset: athletes\/zoe-comic/);
+ copyFileSync('public/street/athletes/zoe-comic.bin',file);
+ writeFileSync(join(out,'voice','Zak-route.mp3'),'');
+ assert.throws(()=>verifyStreetAssets(dir),/mismatched Street asset: voice/);
+ copyFileSync('public/street/voice/Zak-route.mp3',join(out,'voice','Zak-route.mp3'));
+ const orphan=join(out,'replay','unused.webp');
+ writeFileSync(orphan,'stale');
+ assert.throws(()=>verifyStreetAssets(dir),/inventory differs: replay/);
+ rmSync(orphan);
+ const source=join(dir,'synthetic');
+ cpSync(out,join(source,'street'),{recursive:true});
+ for(const [root,other] of [[source,dir],[dir,source]]){
+  for(const name of ['replay/zak-1.webp','voice']){
+   const target=join(root,'street',name),original=join(other,'street',name);
+   rmSync(target,{recursive:true});
+   symlinkSync(original,target);
+   assert.throws(()=>verifyStreetAssets(dir,source),/mismatched Street asset/);
+   rmSync(target);
+   cpSync(original,target,{recursive:true});
+  }
+ }
+ for(const relative of ['voice/Zak-6.mp3','voice/Zoe-solo.mp3','kit/city-MaiS.webp']){
+  for(const root of [source,dir])rmSync(join(root,'street',relative));
+  assert.throws(()=>verifyStreetAssets(dir,source),{message:'Missing Street asset: '+relative});
+  for(const root of [source,dir])copyFileSync(join('public/street',relative),join(root,'street',relative));
+ }
+ for(const root of [source,dir])rmSync(join(root,'street','replay','zak-1.webp'));
+ assert.throws(()=>verifyStreetAssets(dir,source),/Missing Street asset: replay\/zak-1/);
+});
+
+const documentText=JSON.stringify({version:'fixture-1',
+ ...Object.fromEntries(['privacy','terms','imprint'].map(title=>[title,{
+  title,sections:[{heading:'Heading',body:'Body '+title}]
+ }]))});
+function reviewEnv(raw=documentText){
+ const hash=createHash('sha256').update(raw).digest('hex');
+ return {...internalEnv,RUNNIT_NATIVE_REVIEWED_ACCOUNT:'true',RUNNIT_NATIVE_LEGAL_PAGES_JSON:raw,
+  RUNNIT_NATIVE_ACCOUNT_REVIEW:[dispatchSha,internalEnv.RUNNIT_NATIVE_TEST_REF,hash].join(':')};
+}
+test('account candidate is explicit and binds exact documents, project and checked-out revision',()=>{
+ const env=reviewEnv();
+ assert.doesNotThrow(()=>validateNativeDispatch(env,dispatchSha));
+ const config=previewEnvironment(env);
+ assert.equal(config.VITE_LEGAL_PAGES_ENABLED,'true');
+ assert.equal(config.VITE_ACCOUNT_DELETION_REQUESTS_ENABLED,'true');
+ const pages=JSON.parse(config.VITE_APPROVED_LEGAL_PAGES_JSON);
+ assert.deepEqual(Object.keys(pages),['version','privacy','terms','imprint']);
+ for(const key of ['privacy','terms','imprint'])assert.deepEqual(pages[key],JSON.parse(documentText)[key]);
+ for(const flag of ['VITE_IOS_PREVIEW_SMOKE','VITE_SHARED_COURSES_TEST','VITE_BETA_REGIONS_ENABLED','VITE_BETA_ELO_ENABLED'])
+  assert.equal(config[flag],'false');
+ const disabled=previewEnvironment({...env,RUNNIT_NATIVE_REVIEWED_ACCOUNT:'false'});
+ assert.deepEqual(disabled,previewEnvironment(internalEnv));
+ for(const patch of [{RUNNIT_NATIVE_ACCOUNT_REVIEW:undefined},{RUNNIT_NATIVE_REVIEWED_ACCOUNT:'yes'},
+   {RUNNIT_NATIVE_ACCOUNT_REVIEW:env.RUNNIT_NATIVE_ACCOUNT_REVIEW.replace(internalEnv.RUNNIT_NATIVE_TEST_REF,'abcdefghijklmnopqrst')},
+   {RUNNIT_NATIVE_LEGAL_PAGES_JSON:documentText+' '},{RUNNIT_NATIVE_LEGAL_PAGES_JSON:undefined},
+   {GITHUB_SHA:'b'.repeat(40),RUNNIT_EXPECTED_COMMIT:'b'.repeat(40)},
+   {GITHUB_REF:'refs/heads/main'},{RUNNIT_EXTERNAL_BETA:'true'},{RUNNIT_TEST_BACKEND:'true'},
+   {RUNNIT_NATIVE_INTERNAL_BETA:'false'},{RUNNIT_BUILD_TESTFLIGHT:'false'},
+   {RUNNIT_BUILD_SIMULATOR:'true'},{RUNNIT_UPLOAD_TESTFLIGHT:'true',GITHUB_RUN_ATTEMPT:'2'}]){
+  assert.throws(()=>previewEnvironment({...env,...patch}));
+ }
+ for(const mode of ['test','offline'])assert.throws(()=>previewEnvironment({...env,RUNNIT_NATIVE_BACKEND_MODE:mode}));
+ assert.throws(()=>validateNativeDispatch(env,'b'.repeat(40)));
+});
+test('review hash alone cannot enable missing, malformed, draft or oversized legal text',()=>{
+ for(const raw of ['{}','not JSON',documentText.replace('fixture-1','QA 1'),
+   documentText.replace('Body terms','Kein gültiger Rechtstext.'),
+   JSON.stringify({...JSON.parse(documentText),internalNote:'not for bundling'}),documentText.replace('Body terms','[OFFEN]'),
+   documentText.replace('Body terms','ü'.repeat(14000)).replace('Body imprint','ü'.repeat(14000))]){
+  assert.throws(()=>previewEnvironment(reviewEnv(raw)),/invalid approved account documents/);
+ }
+});
+test('reviewed internal build requires read-only sprint confirmation after the email check',async()=>{
+ const config=previewEnvironment(reviewEnv());
+ const token='runnit/sprint-60-v1';
+ const reply={ok:true,status:200,redirected:false,json:async()=>token};
+ let checked=0;
+ const probe=async response=>{
+  const calls=[];
+  const request=async(url,init)=>{
+   calls.push(url);
+   if(calls.length===1)return {...reply,json:async()=>({external:{email:true}})};
+   assert.equal(url,config.VITE_SUPABASE_URL+'/rest/v1/rpc/runnit_sprint_capability');
+   assert.equal(init.method,'POST');
+   assert.equal(init.body,'{}');
+   assert.equal(init.headers['x-client-info'],token);
+   assert.equal(init.headers.apikey,config.VITE_SUPABASE_ANON_KEY);
+   assert.equal(init.headers.authorization,undefined);
+   assert.equal(init.cache,'no-store');
+   assert.equal(init.redirect,'error');
+   assert.ok(init.signal instanceof AbortSignal);
+   checked++;
+   return response;
+  };
+  await checkTestBackend(config,request,{internalBeta:true});
+  assert.equal(calls.length,2);
+ };
+ await probe(reply);
+ for(const patch of [{status:204},{ok:false},{redirected:true},{json:async()=>[token]},
+   {json:async()=>null},{json:async()=>{throw Error('private response');}}]){
+  await assert.rejects(probe({...reply,...patch}),{message:'Current sprint contract unconfirmed on RUNNIT-BETA'});
+ }
+ assert.equal(checked,7);
+});
+test('upload without optional account features also requires the exact live sprint contract',async()=>{
+ const config=previewEnvironment({...internalEnv,RUNNIT_UPLOAD_TESTFLIGHT:'true'});
+ assert.notEqual(config.VITE_ACCOUNT_DELETION_REQUESTS_ENABLED,'true');
+ const token='runnit/sprint-60-v1';
+ const probe=async response=>{
+  const calls=[];
+  const request=async(url,init)=>{
+   calls.push([url,init.method,init.body]);
+   if(calls.length===1)return Response.json({external:{email:true}});
+   return response;
+  };
+  await checkTestBackend(config,request,{internalBeta:true,upload:true});
+  assert.deepEqual(calls,[[config.VITE_SUPABASE_URL+'/auth/v1/settings','GET',undefined],
+   [config.VITE_SUPABASE_URL+'/rest/v1/rpc/runnit_sprint_capability','POST','{}']]);
+ };
+ await probe(Response.json(token));
+ for(const response of [new Response('details',{status:404}),Response.json([token]),
+   Response.json(null),Response.json('runnit/sprint-60-v0'),new Response('not JSON')]){
+  await assert.rejects(probe(response),{message:'Current sprint contract unconfirmed on RUNNIT-BETA'});
+ }
+ const synthetic=previewEnvironment(testEnv);
+ for(const options of [{upload:true},{internalBeta:true,upload:'false'}])
+  await assert.rejects(checkTestBackend(synthetic,assert.fail,options),/Invalid TestFlight upload target/);
+ const source=readFileSync(new URL('../scripts/build-native-preview-web.mjs',import.meta.url),'utf8');
+ assert.match(source,/await checkTestBackend\(config,fetch,\{\s*internalBeta,upload:process.env.RUNNIT_UPLOAD_TESTFLIGHT==='true'/);
+});
+test('reviewed content never enters the signing or simulator jobs',()=>{
+ const flow=readFileSync(new URL('../.github/workflows/ios-preview.yml',import.meta.url),'utf8');
+ assert.match(flow,/reviewed_account:\s*\n\s*description:[^\n]*\n\s*required: true\s*\n\s*type: boolean\s*\n\s*default: false/);
+ for(const key of ['RUNNIT_NATIVE_LEGAL_PAGES_JSON','RUNNIT_NATIVE_ACCOUNT_REVIEW']){
+  const input='inputs.reviewed_account && secrets.'+key;
+  assert.ok(!flow.includes('vars.'+key));
+  assert.equal(flow.split(input).length,2);
+  assert.ok(flow.indexOf('RUNNIT_NATIVE_REVIEWED_ACCOUNT:')<flow.indexOf(' --validate-dispatch'));
+  assert.ok(flow.lastIndexOf(input)>flow.indexOf('Build explicitly authorized internal mixed-data beta'));
+  assert.ok(flow.lastIndexOf(input)<flow.indexOf('Prepare clean native shell'));
+ }
+});
+
+test('shared replays require an independent review for this signed project, commit and account text',()=>{
+ const account=reviewEnv();
+ const approval='replay-v1:'+account.RUNNIT_NATIVE_ACCOUNT_REVIEW;
+ const env={...account,RUNNIT_NATIVE_REVIEWED_REPLAY:'true',RUNNIT_NATIVE_REPLAY_REVIEW:approval};
+ assert.doesNotThrow(()=>validateNativeDispatch(env,dispatchSha));
+ const config=previewEnvironment(env);
+ assert.deepEqual(config,previewEnvironment(account));
+ assert.equal(reviewedReplayBuild(account,config),false);
+ assert.equal(reviewedReplayBuild({...account,VITE_DUEL_REPLAY_ENABLED:'true'},config),false);
+ for(const patch of [{RUNNIT_NATIVE_REVIEWED_ACCOUNT:'false'},{RUNNIT_NATIVE_REVIEWED_REPLAY:'yes'},
+   {RUNNIT_NATIVE_REPLAY_REVIEW:undefined},{RUNNIT_NATIVE_REPLAY_REVIEW:account.RUNNIT_NATIVE_ACCOUNT_REVIEW},
+   {RUNNIT_NATIVE_REPLAY_REVIEW:approval.replace(dispatchSha,'b'.repeat(40))},
+   {RUNNIT_NATIVE_REPLAY_REVIEW:approval.replace(account.RUNNIT_NATIVE_TEST_REF,testEnv.RUNNIT_NATIVE_TEST_REF)},
+   {...reviewEnv(documentText+' ')},{RUNNIT_NATIVE_BACKEND_MODE:'test'},{RUNNIT_NATIVE_BACKEND_MODE:'offline'}])
+  assert.throws(()=>previewEnvironment({...env,...patch}));
+ const child={...env,RUNNIT_VERIFIED_REPLAY_COMMIT:dispatchSha};
+ for(const k of ['RUNNIT_NATIVE_REPLAY_REVIEW','RUNNIT_NATIVE_ACCOUNT_REVIEW','RUNNIT_NATIVE_LEGAL_PAGES_JSON'])delete child[k];
+ assert.equal(reviewedReplayBuild(child,config),true);
+ assert.throws(()=>reviewedReplayBuild(env,config));
+ for(const patch of [{RUNNIT_VERIFIED_REPLAY_COMMIT:'b'.repeat(40)},{GITHUB_REF:'refs/heads/main'},
+  {RUNNIT_NATIVE_REVIEWED_ACCOUNT:'false'},{RUNNIT_NATIVE_BACKEND_MODE:'test'},{RUNNIT_EXTERNAL_BETA:'true'}])
+  assert.throws(()=>reviewedReplayBuild({...child,...patch},config));
+ for(const patch of [{VITE_SUPABASE_URL:previewEnvironment(testEnv).VITE_SUPABASE_URL},{VITE_IOS_PREVIEW_SMOKE:'true'},
+  {VITE_LEGAL_PAGES_ENABLED:'false'},{VITE_ACCOUNT_DELETION_REQUESTS_ENABLED:'false'}])
+  assert.throws(()=>reviewedReplayBuild(child,{...config,...patch}));
+});
+
+test('reject stale, partial or unreviewed replay clients in the actual device output',t=>{
+ const config=previewEnvironment(reviewEnv());
+ const {dir}=bundleFixture(t,config);
+ const opts={internalBeta:true,replay:true};
+ const js=join(dir,'assets','controls.js');
+ for(const partial of ['','duel_replay','Replay-Freigabe beenden','duel-pair-consent',
+   'duel_replay Replay-Freigabe beenden','duel_replay duel-pair-consent','duel-pair-consent Replay-Freigabe beenden']){
+  writeFileSync(js,partial);
+  assert.throws(()=>verifyPreviewBundle(dir,config,opts),/history withdrawal/);
+  if(partial)assert.throws(()=>verifyPreviewBundle(dir,config,{internalBeta:true}),/history withdrawal/);
+ }
+ writeFileSync(js,'duel_replay duel-pair-consent Replay-Freigabe beenden');
+ verifyPreviewBundle(dir,config,opts);
+ assert.throws(()=>verifyPreviewBundle(dir,config,{internalBeta:true}),/history withdrawal/);
+ assert.throws(()=>verifyPreviewBundle(dir,config,{externalBeta:true,replay:true}));
+});
+
+test('only the selected internal web preparation receives the replay review',()=>{
+ const flow=readFileSync(new URL('../.github/workflows/ios-preview.yml',import.meta.url),'utf8');
+ const script=readFileSync(new URL('../scripts/build-native-preview-web.mjs',import.meta.url),'utf8');
+ assert.match(flow,/reviewed_replay:\s*\n\s*description:[^\n]*\n\s*required: true\s*\n\s*type: boolean\s*\n\s*default: false/);
+ const key='inputs.reviewed_replay && secrets.RUNNIT_NATIVE_REPLAY_REVIEW';
+ assert.equal(flow.split('secrets.RUNNIT_NATIVE_REPLAY_REVIEW').length,2);
+ assert.equal(flow.split('RUNNIT_NATIVE_REVIEWED_REPLAY:').length,3);
+ assert.ok(flow.indexOf(key)>flow.indexOf('Build explicitly authorized internal mixed-data beta'));
+ assert.ok(flow.indexOf(key)<flow.indexOf('Prepare clean native shell'));
+ assert.ok(script.includes('delete env.RUNNIT_NATIVE_REPLAY_REVIEW;'));
 });

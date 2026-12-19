@@ -39,9 +39,10 @@ test('finish retry and abort synchronously exclude one another before either asy
  assert.match(source,/const pendingActionRef = useRef<'retry' \| 'abort' \| null>\(null\)/);
  assert.match(retry,/if \(pendingActionRef.current !== null\) return;\s*pendingActionRef.current = 'retry';\s*setRetryBusy\(true\);\s*try \{ await onRetrySubmit\(\); \}/);
  assert.match(retry,/finally \{\s*pendingActionRef.current = null;\s*setRetryBusy\(false\);/);
+ assert.match(abort,/if \(awaitingVerdict \|\| checking\) return;/);
  assert.match(abort,/if \(pendingActionRef.current !== null\) return;\s*pendingActionRef.current = 'abort';\s*setAbortBusy\(true\);/);
  assert.match(abort,/catch \{\s*pendingActionRef.current = null;\s*setAbortError/);
- assert.match(source,/void retrySubmission\(\); \}\} disabled=\{retryBusy \|\| abortBusy\}/);
- assert.match(source,/disabled=\{abortBusy \|\| retryBusy\} onClick=\{\(\) => \{ void abort\(\); \}\}/);
- assert.match(source,/disabled=\{retryBusy \|\| abortBusy\} onClick=\{\(\) => setConfirmAbort\(true\)\}/);
+ assert.match(source,/void retrySubmission\(\); \}\} disabled=\{retryBusy \|\| abortBusy \|\| checking\}/);
+ assert.match(source,/disabled=\{abortBusy \|\| retryBusy \|\| checking\} onClick=\{\(\) => \{ void abort\(\); \}\}/);
+ assert.match(source,/disabled=\{retryBusy \|\| abortBusy \|\| checking\} onClick=\{\(\) => setConfirmAbort\(true\)\}/);
 });

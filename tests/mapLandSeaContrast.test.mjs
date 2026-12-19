@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const source = readFileSync(
-  new URL('../src/components/map/ArcadeMapLibreView.tsx', import.meta.url), 'utf8',
+  new URL('../src/lib/mapDaylight.ts', import.meta.url), 'utf8',
 );
 
 const luminance = hex => {
@@ -48,10 +48,11 @@ test('distant relief and landuse overlays stop drowning out Greece and islands',
   assert.match(source, /3, 0\.012, 7, 0\.045, 10, 0\.14, 14, 0\.56/);
 });
 
-test('near-city colors and existing true race signals remain intact', () => {
-  assert.match(source, /13, '#10243d'/);
-  assert.match(source, /13, '#123852'/);
-  assert.match(source, /function syncDistantDots\(/);
-  assert.match(source, /installCommunityLayers\(map\)/);
+test('near-city colors and existing true race signals use daylight colors at street zoom', () => {
+  assert.match(source, /13, '#d4f1ed'/);
+  assert.match(source, /13, '#21b8f5'/);
+  const renderer = readFileSync(new URL('../src/components/map/ArcadeMapLibreView.tsx', import.meta.url), 'utf8');
+  assert.match(renderer, /function syncDistantDots\(/);
+  assert.match(renderer, /installCommunityLayers\(map\)/);
   assert.match(source, /map\.setPaintProperty\(layer\.id, 'line-opacity',/);
 });

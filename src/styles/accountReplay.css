@@ -1,0 +1,16 @@
+.dark .account-replay {
+  width:100%;
+  min-width:0;
+  color:white;
+  text-align:left;
+  font:500 .92rem/1.26 var(--aero-font);
+  font-variant-numeric:tabular-nums;
+  container-type:inline-size;
+}
+.dark .account-replay > p[role=status] {min-height:48px;text-align:center}
+.dark [data-verdict] .account-replay button:focus-visible {outline-offset:0}
+@media(min-width:650px) and (orientation:landscape) {
+  .dark .race-arcade-finish[data-verdict][data-podium] .account-replay {
+    grid-row:2/7;
+  }
+}

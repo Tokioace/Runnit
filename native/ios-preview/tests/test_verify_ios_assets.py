@@ -1,16 +1,67 @@
 """Synthetic web asset copy regression tests; no iOS SDK needed."""
 import importlib.util
+import io
 import json
 import plistlib
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 
 spec = importlib.util.spec_from_file_location(
     "verify_ios_project", Path(__file__).resolve().parents[3] / "scripts/verify-ios-project.py"
 )
 verifier = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(verifier)
+
+WORKFLOW = {"GITHUB_ACTIONS": "true", "GITHUB_RUN_NUMBER": "1002", "GITHUB_SHA": "ab" * 20}
+
+
+class NativeBridgeTest(unittest.TestCase):
+    def setUp(self):
+        folder = Path(__file__).resolve().parents[1]
+        install_spec = importlib.util.spec_from_file_location(
+            "install_ios_vault", folder.parents[1] / "scripts/install-ios-vault.py")
+        installer = importlib.util.module_from_spec(install_spec)
+        install_spec.loader.exec_module(installer)
+        with tempfile.TemporaryDirectory() as temp:
+            scene = Path(temp) / "SceneDelegate.swift"
+            scene.write_text("window?.rootViewController = CAPBridgeViewController()")
+            installer.install(scene, folder / "RunnitSessionVault.swift", folder / "RunnitSensorProbe.swift",
+                              folder / "RunnitSprintEstimator.swift")
+            self.scene = scene.read_text()
+
+    def test_installer_preserves_all_native_bridges(self):
+        verifier.validate_bridge_scene(self.scene)
+
+    def test_installed_card_pins_stats_separately_from_training_and_duel_routes(self):
+        card = self.scene.split("@objc(RunnitTimeCard)", 1)[1].split("@objc(RunnitSessionVault)", 1)[0]
+        self.assertIn('let path = parts.percentEncodedPath', card)
+        self.assertIn('if path == "/routes"', card)
+        self.assertIn('parts.fragment == nil, let query = parts.percentEncodedQuery', card)
+        self.assertIn('return path + "?" + query', card)
+        self.assertIn('guard path == "/ghost-run" || path == "/map" || path == "/stats" else', card)
+        for method, source in [('share', 'race'), ('shareStats', 'stats'), ('shareRoute', 'route')]:
+            self.assertRegex(card, r'func '+method+r'\(_ call: CAPPluginCall\) \{\s+presentCard\(call, source: \.'+source+r'\)')
+        self.assertRegex(card, r'let path = self.cardPath\(\),\s+\(path == "/stats"\) == \(source == \.stats\),')
+        self.assertIn('path.hasPrefix("/routes?run=") == (source == .route)', card)
+        self.assertEqual(card.count("self.cardPath()"), 3)
+        self.assertNotIn('call.getString("path")', card)
+
+    def test_missing_or_duplicate_haptics_plugin_is_rejected(self):
+        for marker in ("registerPluginInstance(RunnitHaptics())",
+                       "class RunnitHaptics: CAPPlugin, CAPBridgedPlugin"):
+            for modified in (self.scene.replace(marker, ""), self.scene + marker):
+                with self.assertRaisesRegex(AssertionError, "missing or duplicate"):
+                    verifier.validate_bridge_scene(modified)
+
+    def test_missing_or_duplicate_time_card_registration_is_rejected(self):
+        registration = "registerPluginInstance(RunnitTimeCard())"
+        for modified in (self.scene.replace(registration, ""), self.scene + registration):
+            with self.assertRaisesRegex(AssertionError, "missing or duplicate"):
+                verifier.validate_bridge_scene(modified)
 
 
 class BundledAssetsTest(unittest.TestCase):
@@ -33,6 +84,52 @@ class BundledAssetsTest(unittest.TestCase):
     def test_matching_assets_and_native_generated_support_file(self):
         (self.bundled / "capacitor.js").write_bytes(b"native")
         self.verify()
+
+    def test_build_metadata_contains_only_workflow_identity(self):
+        with patch.dict(verifier.os.environ, WORKFLOW):
+            identity = verifier.workflow_identity()
+        verifier.install_build_metadata(self.web, self.bundled, identity)
+        expected = b'{"version":"1.1","build":"1002","commit":"' + b'ab' * 20 + b'"}'
+        for folder in (self.web, self.bundled):
+            self.assertEqual((folder / "runnit-ios-build.json").read_bytes(), expected)
+            verifier.validate_build_metadata(folder, identity)
+        with self.assertRaisesRegex(AssertionError, "preexisting"):
+            verifier.install_build_metadata(self.web, self.bundled, identity)
+
+    def test_local_preparation_must_not_claim_a_workflow_revision(self):
+        with patch.dict(verifier.os.environ, {}, clear=True):
+            identity = verifier.workflow_identity()
+        self.assertIsNone(identity)
+        verifier.install_build_metadata(self.web, self.bundled, identity)
+        for folder in (self.web, self.bundled):
+            self.assertFalse((folder / verifier.BUILD_METADATA).exists())
+        (self.bundled / verifier.BUILD_METADATA).write_bytes(b"{}")
+        with self.assertRaisesRegex(AssertionError, "unexpected local"):
+            verifier.validate_build_metadata(self.bundled, identity)
+
+    def test_reject_incomplete_or_invalid_workflow(self):
+        for env in ({"GITHUB_ACTIONS": "true"}, {"GITHUB_RUN_NUMBER": "1002"}, {"GITHUB_SHA": "a" * 40},
+                    {**WORKFLOW, "GITHUB_RUN_NUMBER": "951"}, {**WORKFLOW, "GITHUB_RUN_NUMBER": "01002"},
+                    *({**WORKFLOW, "GITHUB_SHA": value} for value in ("", "b"*39, "C"*40, "a"*40+"\n"))):
+            with self.subTest(env=env), patch.dict(verifier.os.environ, env, clear=True):
+                with self.assertRaises(AssertionError):
+                    verifier.workflow_identity()
+
+    def test_existing_or_linked_second_target_rejected_before_first_write(self):
+        target = self.bundled / verifier.BUILD_METADATA
+        external = self.bundled.parent / "missing"
+        with patch.dict(verifier.os.environ, WORKFLOW):
+            identity = verifier.workflow_identity()
+        for link in (False, True):
+            if link:
+                target.symlink_to(external)
+            else:
+                target.write_bytes(b"existing")
+            with self.assertRaisesRegex(AssertionError, "preexisting"):
+                verifier.install_build_metadata(self.web, self.bundled, identity)
+            self.assertFalse((self.web / verifier.BUILD_METADATA).exists())
+            self.assertFalse(external.exists())
+            target.unlink()
 
     def test_missing_nested_asset_fails(self):
         (self.bundled / "assets/style.css").unlink()
@@ -63,8 +160,320 @@ class BundledAssetsTest(unittest.TestCase):
             self.verify()
 
 
+class SignedAccessTest(unittest.TestCase):
+    def setUp(self):
+        self.team = "TEAM000001"
+        self.prefix = "OLDID00001"
+        self.app_id = self.prefix + ".app.runnit.ios"
+        self.info = {"CFBundleIdentifier": "app.runnit.ios"}
+        self.ent = {"application-identifier": self.app_id, "com.apple.developer.team-identifier": self.team}
+        self.allowed = {"application-identifier": self.app_id}
+        self.profile = {"TeamIdentifier": [self.team], "ApplicationIdentifierPrefix": [self.prefix],
+                        "Entitlements": self.allowed}
+
+    def verify(self, **changes):
+        args = dict(info=self.info, ent=self.ent, profile=self.profile, team=self.team, previous_app_id=self.app_id)
+        verifier.verify_signed_access(**{**args, **changes})
+
+    def reject(self, **changes):
+        with self.assertRaises(ValueError) as failure:
+            self.verify(**changes)
+        for value in (self.prefix, self.team):
+            self.assertNotIn(value, str(failure.exception))
+
+    def test_implicit_default_group_and_distinct_historical_prefix(self):
+        self.verify()
+        self.ent["keychain-access-groups"] = []
+        self.verify()
+
+    def test_explicit_default_group_requires_profile_permission(self):
+        self.ent["keychain-access-groups"] = [self.app_id]
+        self.reject()
+        for grant in ([self.app_id], [self.prefix + ".*", "com.apple.token"]):
+            self.allowed["keychain-access-groups"] = grant
+            self.verify()
+        for grant in ([], self.app_id, ["*"], [self.team + ".*"], [self.prefix + ".app.*"], [self.app_id, 1]):
+            self.allowed["keychain-access-groups"] = grant
+            self.reject()
+
+    def test_profile_wildcard_does_not_authorize_an_extra_signed_group(self):
+        self.allowed["keychain-access-groups"] = [self.prefix + ".*"]
+        other = self.prefix + ".other"
+        for groups in (None, self.app_id, [other], [self.prefix + ".*"], [self.app_id, other],
+                       [other, self.app_id], [self.app_id, self.app_id]):
+            self.ent["keychain-access-groups"] = groups
+            self.reject()
+
+    def test_matching_new_signature_and_profile_cannot_replace_previous_app_id(self):
+        changed = self.team + ".app.runnit.ios"
+        self.ent["application-identifier"] = self.allowed["application-identifier"] = changed
+        self.profile["ApplicationIdentifierPrefix"] = [self.team]
+        self.reject()
+        self.verify(previous_app_id=changed)
+
+    def test_missing_or_malformed_previous_app_id_fails_even_if_repeated(self):
+        for candidate in (None, "", self.app_id.lower(), self.app_id + "\n", self.app_id[1:],
+                          "A" + self.app_id, self.app_id.replace(".app.", ".other.")):
+            self.ent["application-identifier"] = self.allowed["application-identifier"] = candidate
+            self.profile["ApplicationIdentifierPrefix"] = [candidate.split(".")[0] if candidate else ""]
+            self.reject(previous_app_id=candidate)
+
+    def test_bundle_team_profile_and_app_id_checks(self):
+        self.reject(info={"CFBundleIdentifier": "app.other.ios"})
+        self.reject(team="")
+        for field in ("application-identifier", "com.apple.developer.team-identifier"):
+            self.reject(ent={**self.ent, field: "other"})
+        for key, bad in (("TeamIdentifier", [self.prefix]), ("TeamIdentifier", self.team),
+                         ("ApplicationIdentifierPrefix", [self.team]), ("ApplicationIdentifierPrefix", self.prefix),
+                         ("ApplicationIdentifierPrefix", [self.prefix, self.team]), ("Entitlements", {}),
+                         ("Entitlements", {"application-identifier": self.prefix + ".*"})):
+            self.reject(profile={**self.profile, key: bad})
+        for key in ("info", "ent", "profile"):
+            self.reject(**{key: None})
+
+    def test_development_ad_hoc_and_enterprise_exports_rejected(self):
+        self.ent["get-task-allow"] = self.allowed["get-task-allow"] = False
+        self.verify()
+        for bad in (True, 0, "false"):
+            self.reject(ent={**self.ent, "get-task-allow": bad})
+            self.reject(profile={**self.profile, "Entitlements": {**self.allowed, "get-task-allow": bad}})
+        self.reject(profile={**self.profile, "ProvisionedDevices": ["test-device"]})
+        self.reject(profile={**self.profile, "ProvisionsAllDevices": True})
+
+
+class HistoricalExportTest(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.app = Path(temp.name) / "Original export.app"
+        self.app.mkdir()
+        self.team = "TEAM000001"
+        self.app_id = "OLDID00001.app.runnit.ios"
+        self.info = {"CFBundleIdentifier": "app.runnit.ios", "CFBundleShortVersionString": "1.0",
+                     "CFBundleVersion": "951", "CFBundlePackageType": "APPL",
+                     "CFBundleSupportedPlatforms": ["iPhoneOS"]}
+        self.ent = {"application-identifier": self.app_id, "com.apple.developer.team-identifier": self.team,
+                    "keychain-access-groups": [self.app_id]}
+        self.now = datetime(2026, 12, 18, 12, 0)
+        self.profile_format = plistlib.FMT_BINARY
+        self.profile = {"Platform": ["iOS"], "TeamIdentifier": [self.team],
+                        "CreationDate": self.now - timedelta(days=1), "ExpirationDate": self.now + timedelta(days=1),
+                        "DeveloperCertificates": [b"abc"], "ApplicationIdentifierPrefix": ["OLDID00001"],
+                        "Entitlements": {**self.ent, "keychain-access-groups": ["OLDID00001.*"],
+                                         "beta-reports-active": True}}
+        self.mobile = self.app / "embedded.mobileprovision"
+        self.mobile.write_bytes(b"synthetic profile")
+        self.write_info()
+        self.fail_step = None
+        self.calls = []
+        self.stdout = io.StringIO()
+        for mock in (patch.object(verifier.sys, "platform", "darwin"),
+                     patch.object(verifier, "_utc_now", return_value=self.now.replace(tzinfo=timezone.utc)),
+                     patch.object(verifier.sys, "stdout", self.stdout),
+                     patch.object(verifier.subprocess, "run", side_effect=self.tool)):
+            mock.start()
+            self.addCleanup(mock.stop)
+
+    def write_info(self):
+        (self.app / "Info.plist").write_bytes(plistlib.dumps(self.info, fmt=plistlib.FMT_BINARY))
+
+    def tool(self, command, **options):
+        self.calls.append(command)
+        self.assertTrue(options["check"])
+        self.assertEqual(options["stderr"], subprocess.DEVNULL)
+        self.assertEqual(options["stdin"], subprocess.DEVNULL)
+        self.assertEqual(options["stdout"], subprocess.PIPE)
+        self.assertGreater(options["timeout"], 0)
+        if self.fail_step == len(self.calls):
+            raise subprocess.CalledProcessError(1, command, stderr=self.app_id.encode())
+        output = b""
+        if "--display" in command:
+            output = plistlib.dumps(self.ent)
+        elif "cms" in command:
+            output = plistlib.dumps(self.profile, fmt=self.profile_format)
+        return subprocess.CompletedProcess(command, 0, output)
+
+    def cli(self, *extra):
+        verifier.check_951_cli([str(self.app), self.team, *extra])
+
+    def reject(self, *extra):
+        with self.assertRaises(SystemExit) as failure:
+            self.cli(*extra)
+        self.assertNotIn(self.app_id, str(failure.exception))
+        self.assertNotIn(self.team, str(failure.exception))
+        self.assertEqual(self.stdout.getvalue(), "")
+
+    def test_local_commands_pin_apple_distribution_team_and_profile_signer(self):
+        self.cli()
+        self.assertIn("1.0 (951)", self.stdout.getvalue())
+        self.assertNotIn(self.app_id, self.stdout.getvalue())
+        self.assertNotIn(self.team, self.stdout.getvalue())
+        verify = ("/usr/bin/codesign", "--verify", "--strict", "--all-architectures")
+        self.assertEqual(len(self.calls), 4)
+        self.assertEqual(self.calls[0], (*verify, "--deep", str(self.app)))
+        self.assertEqual(self.calls[1], ("/usr/bin/codesign", "--display", "--entitlements", "-", str(self.app)))
+        self.assertEqual(self.calls[2], ("/usr/bin/security", "cms", "-D", "-i", str(self.mobile)))
+        self.assertEqual(self.calls[3][:-2], verify)
+        self.assertEqual(self.calls[3][-1], str(self.app))
+        requirement = self.calls[3][-2]
+        self.assertTrue(requirement.startswith('-R=anchor apple generic and identifier "app.runnit.ios"'))
+        for part in ('certificate 1[field.1.2.840.113635.100.6.2.1] exists',
+                     'certificate leaf[field.1.2.840.113635.100.6.1.4] exists',
+                     f'certificate leaf[subject.OU] = "{self.team}"',
+                     f'entitlement[application-identifier] = "{self.app_id}"',
+                     'certificate leaf = H"a9993e364706816aba3e25717850c26c9cd0d89d"'):
+            self.assertIn(part, requirement)
+
+    def candidate(self, *, signed_beta=True, **overrides):
+        if signed_beta is None:
+            self.ent.pop("beta-reports-active", None)
+        else:
+            self.ent["beta-reports-active"] = signed_beta
+        self.info.update(CFBundleShortVersionString="1.1", CFBundleVersion="1002")
+        self.write_info()
+        env = {"UPLOAD_TESTFLIGHT": "true", "APPLE_TEAM_ID": self.team, "PREVIOUS_APP_ID": self.app_id}
+        with patch.dict(verifier.os.environ, {**env, **overrides}, clear=True):
+            verifier.verify_candidate_signature(self.app, "1002")
+
+    def test_profile_authorization_cannot_replace_signed_testflight_entitlement(self):
+        for upload in ("false", "true"):
+            for value in (None, False, 1, "true"):
+                with self.subTest(upload=upload, value=value):
+                    with self.assertRaisesRegex(ValueError, "signed TestFlight entitlement"):
+                        self.candidate(signed_beta=value, UPLOAD_TESTFLIGHT=upload)
+        self.assertEqual(self.stdout.getvalue(), "")
+
+    def test_candidate_accepts_creation_instant_but_rejects_expiration_instant(self):
+        second = timedelta(seconds=1)
+        for fmt in (plistlib.FMT_XML, plistlib.FMT_BINARY):
+            with self.subTest(fmt=fmt):
+                self.profile_format = fmt
+                self.profile.update(CreationDate=self.now, ExpirationDate=self.now + second)
+                self.candidate()
+                for start, end in ((-1, 0), (-2, -1), (1, 2), (0, 0), (1, -1)):
+                    self.profile.update(CreationDate=self.now + start * second, ExpirationDate=self.now + end * second)
+                    with self.assertRaisesRegex(ValueError, "validity period"):
+                        self.candidate()
+
+    def test_candidate_rejects_missing_or_mistyped_dates_without_disclosure(self):
+        for field in ("CreationDate", "ExpirationDate"):
+            for value in (None, self.app_id, True, 0):
+                with self.subTest(field=field, kind=type(value)), patch.dict(self.profile):
+                    if value is None:
+                        self.profile.pop(field)
+                    else:
+                        self.profile[field] = value
+                    with self.assertRaisesRegex(ValueError, "valid dates") as failure:
+                        self.candidate()
+                    self.assertNotIn(self.app_id, str(failure.exception))
+        self.assertEqual(self.stdout.getvalue(), "")
+
+    def test_expired_profile_allowed_only_as_historical_evidence(self):
+        self.profile["ExpirationDate"] = self.now - timedelta(seconds=1)
+        self.cli()
+        self.assertIn("1.0 (951)", self.stdout.getvalue())
+        for previous in (self.app_id, ""):
+            with self.assertRaisesRegex(ValueError, "validity period"):
+                self.candidate(UPLOAD_TESTFLIGHT="false", PREVIOUS_APP_ID=previous)
+
+    def test_candidate_requires_apple_distribution_signer_from_its_own_profile(self):
+        self.profile["DeveloperCertificates"].append(b"second certificate")
+        self.candidate()
+        self.assertEqual(len(self.calls), 4)
+        self.assertIn("--deep", self.calls[0])
+        self.assertIn("--all-architectures", self.calls[-1])
+        self.assertNotIn("--deep", self.calls[-1])
+        requirement = self.calls[-1][-2]
+        self.assertIn('certificate leaf = H"a9993e364706816aba3e25717850c26c9cd0d89d" or certificate leaf = H"', requirement)
+        self.assertIn('entitlement[application-identifier] = "' + self.app_id + '"', requirement)
+        self.assertEqual(self.stdout.getvalue(), "")
+
+    def test_candidate_rejects_unrelated_or_incomplete_distribution_profiles(self):
+        for source, field, value in (
+                (self.profile, "Platform", ["macOS"]), (self.profile, "DeveloperCertificates", []),
+                (self.profile, "DeveloperCertificates", [b"abc", b""]),
+                (self.profile["Entitlements"], "beta-reports-active", False),
+                (self.profile["Entitlements"], "com.apple.developer.team-identifier", "OTHER00001"),
+                (self.info, "CFBundleSupportedPlatforms", ["iPhoneSimulator"]),
+                (self.info, "CFBundlePackageType", "FMWK")):
+            with self.subTest(field=field), patch.dict(source, {field: value}), self.assertRaises(ValueError):
+                self.candidate()
+
+    def test_candidate_fails_closed_when_signer_is_not_in_profile(self):
+        self.fail_step = 4
+        with self.assertRaisesRegex(ValueError, "signer and profile match failed") as failure:
+            self.candidate()
+        for private in (self.team, self.app_id, str(self.app), "certificate leaf"):
+            self.assertNotIn(private, str(failure.exception))
+        self.assertEqual(self.stdout.getvalue(), "")
+
+    def test_candidate_upload_never_infers_historical_identifier(self):
+        for env in ({"PREVIOUS_APP_ID": ""}, {"PREVIOUS_APP_ID": "ALTID00001.app.runnit.ios"},
+                    {"UPLOAD_TESTFLIGHT": ""}, {"UPLOAD_TESTFLIGHT": "FALSE"},
+                    {"PREVIOUS_APP_ID": "ALTID00001.app.runnit.ios", "UPLOAD_TESTFLIGHT": "false"}):
+            with self.subTest(fields=list(env)), self.assertRaises(ValueError):
+                self.candidate(**env)
+        self.assertEqual(self.stdout.getvalue(), "")
+        self.calls.clear()
+        self.candidate(PREVIOUS_APP_ID="", UPLOAD_TESTFLIGHT="false")
+        self.assertIn("Keychain continuity with 951 is unverified", self.stdout.getvalue())
+        self.assertEqual(len(self.calls), 4)
+
+    def test_only_explicit_output_discloses_the_confirmed_identifier(self):
+        self.reject("--show")
+        self.reject("--show-identifier", "extra")
+        self.ent.pop("keychain-access-groups")
+        self.cli("--show-identifier")
+        self.assertEqual(self.stdout.getvalue(), self.app_id + "\n")
+
+    def test_any_tool_failure_stops_before_disclosure(self):
+        for step in range(1, 5):
+            self.calls.clear()
+            self.fail_step = step
+            self.reject("--show-identifier")
+            self.assertEqual(len(self.calls), step)
+
+    def test_only_original_device_app_accepted(self):
+        for field, value in (("CFBundleIdentifier", "other"), ("CFBundleVersion", "952"),
+                             ("CFBundleVersion", 951), ("CFBundleShortVersionString", "1.1"),
+                             ("CFBundleSupportedPlatforms", ["iPhoneSimulator"]), ("CFBundlePackageType", "FMWK")):
+            with patch.dict(self.info, {field: value}):
+                self.write_info()
+                self.reject("--show-identifier")
+
+    def test_reject_incompatible_profile_team_groups_or_distribution(self):
+        for source, field, value in (
+                (self.profile, "DeveloperCertificates", []), (self.profile, "DeveloperCertificates", ["abc"]),
+                (self.profile, "Platform", ["macOS"]), (self.profile, "ProvisionedDevices", ["test"]),
+                (self.profile["Entitlements"], "beta-reports-active", False),
+                (self.profile["Entitlements"], "com.apple.developer.team-identifier", "OTHER00001"),
+                (self.ent, "keychain-access-groups", [self.app_id, "OLDID00001.other"]),
+                (self.ent, "com.apple.developer.team-identifier", "OTHER00001")):
+            with patch.dict(source, {field: value}):
+                self.reject("--show-identifier")
+
+    def test_reject_untrusted_inputs_without_running_tools(self):
+        with patch.object(verifier.sys, "platform", "linux"):
+            self.reject()
+        with patch.object(self, "team", "invalid"):
+            self.reject()
+        self.mobile.unlink()
+        self.reject()
+        self.mobile.symlink_to(self.app / "Info.plist")
+        self.reject()
+        self.assertEqual(self.calls, [])
+
+    def test_malformed_plist_does_not_disclose_identifiers(self):
+        for damaged in (b"<plist><dict>", self.app_id.encode(), plistlib.dumps([self.app_id])):
+            (self.app / "Info.plist").write_bytes(damaged)
+            self.reject("--show-identifier")
+
+
 class CompiledAppTest(unittest.TestCase):
     def setUp(self):
+        env = patch.dict(verifier.os.environ, {}, clear=True)
+        env.start()
+        self.addCleanup(env.stop)
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         root = Path(self.temp.name)
@@ -75,6 +484,7 @@ class CompiledAppTest(unittest.TestCase):
             (folder / "index.html").write_bytes(b"html")
             (folder / "app.js").write_bytes(b"script")
         self.manifest = {"CFBundleIdentifier": "app.runnit.ios",
+                         "CFBundleShortVersionString": "1.1", "CFBundleVersion": "952",
                          "CFBundleExecutable": "App", "ITSAppUsesNonExemptEncryption": False, **verifier.PURPOSES}
         self.write_manifest()
         (self.app / "App").write_bytes(b"synthetic binary")
@@ -107,27 +517,107 @@ class CompiledAppTest(unittest.TestCase):
     def test_valid_compiled_app(self):
         self.verify()
 
-    def test_signed_build_identity_matches_workflow(self):
-        self.manifest.update(CFBundleShortVersionString="1.0", CFBundleVersion="123")
+    def test_portrait_requires_explicit_experiment(self):
+        original = self.manifest.copy()
+        verifier.configure_street_portrait(self.manifest, False)
+        self.assertEqual(self.manifest, original)
+
+    def test_portrait_must_survive_compilation(self):
+        verifier.configure_street_portrait(self.manifest, True)
+        (self.generated_config.parent / "Info.plist").write_bytes(plistlib.dumps(self.manifest))
         self.write_manifest()
         self.verify()
-        self.assertEqual(verifier.signed_build_identity(self.app, "123"),
-                         {"bundleIdentifier": "app.runnit.ios", "version": "1.0", "build": "123"})
+        for key in verifier.ORIENTATION_KEYS:
+            with self.subTest(key=key):
+                self.manifest[key].append("UIInterfaceOrientationLandscapeLeft")
+                self.write_manifest()
+                with self.assertRaisesRegex(AssertionError, "portrait-only"):
+                    self.verify()
+                self.manifest[key].pop()
+        self.manifest.pop("UIRequiresFullScreen")
+        self.write_manifest()
+        with self.assertRaisesRegex(AssertionError, "full-screen"):
+            self.verify()
+
+    def test_prepared_version_keeps_identity_and_requires_both_configurations(self):
+        settings = "MARKETING_VERSION = 1.0; CURRENT_PROJECT_VERSION = 1; PRODUCT_BUNDLE_IDENTIFIER = app.runnit.ios;"
+        prepared = verifier.versioned_project(settings * 2, "1002")
+        self.assertEqual(prepared.count("MARKETING_VERSION = 1.1;"), 2)
+        self.assertEqual(prepared.count("CURRENT_PROJECT_VERSION = 1002;"), 2)
+        self.assertEqual(prepared.count("PRODUCT_BUNDLE_IDENTIFIER = app.runnit.ios;"), 2)
+        with patch.dict(verifier.os.environ, WORKFLOW):
+            identity = verifier.workflow_identity()
+        verifier.validate_project_version(prepared, identity)
+        for setting in ("MARKETING_VERSION", "CURRENT_PROJECT_VERSION"):
+            with self.assertRaisesRegex(AssertionError, "wrong Xcode"):
+                verifier.validate_project_version(prepared.replace(setting, "OTHER", 1), identity)
+        for unexpected in (settings, settings * 3, prepared):
+            with self.assertRaisesRegex(AssertionError, "unexpected Xcode version"):
+                verifier.versioned_project(unexpected, "1003")
+
+    def test_reject_previous_marketing_version_and_previous_upload_number(self):
+        self.manifest.update(CFBundleShortVersionString="1.0", CFBundleVersion="1002")
+        self.write_manifest()
+        with self.assertRaisesRegex(AssertionError, "signed marketing version differs"):
+            verifier.signed_build_identity(self.app, "1002")
+        for number in ("951", "950"):
+            with self.assertRaisesRegex(AssertionError, "previous TestFlight upload"):
+                verifier.signed_build_identity(self.app, number)
+
+    def prepare_workflow(self):
+        self.manifest.update(CFBundleShortVersionString="1.1", CFBundleVersion="1002")
+        self.write_manifest()
+        verifier.install_build_metadata(self.web, self.prepared_public, verifier.workflow_identity())
+        (self.app / "public" / verifier.BUILD_METADATA).write_bytes((self.web / verifier.BUILD_METADATA).read_bytes())
+
+    @patch.dict(verifier.os.environ, WORKFLOW)
+    def test_signed_build_identity_matches_workflow(self):
+        self.prepare_workflow()
+        self.verify()
+        self.assertEqual(verifier.signed_build_identity(self.app, "1002"),
+                         {"bundleIdentifier": "app.runnit.ios", "version": "1.1", "build": "1002"})
+
+    @patch.dict(verifier.os.environ, WORKFLOW)
+    def test_same_tampering_in_all_asset_copies_cannot_override_workflow_identity(self):
+        self.prepare_workflow()
+        for folder in (self.web, self.prepared_public, self.app / "public"):
+            path = folder / verifier.BUILD_METADATA
+            path.write_bytes(path.read_bytes().replace(b'ab' * 20, b'ba' * 20))
+        with self.assertRaisesRegex(AssertionError, "workflow build metadata"):
+            self.verify()
+        with self.assertRaisesRegex(AssertionError, "workflow build metadata"):
+            verifier.signed_build_identity(self.app, "1002")
+
+    @patch.dict(verifier.os.environ, WORKFLOW)
+    def test_compiled_identity_must_match_even_on_simulator(self):
+        self.prepare_workflow()
+        for key, value in (("CFBundleVersion", "1003"), ("CFBundleShortVersionString", "1.0")):
+            with patch.dict(self.manifest, {key: value}):
+                self.write_manifest()
+                with self.assertRaisesRegex(AssertionError, "compiled .* mismatch"):
+                    self.verify()
+
+    def test_signed_build_needs_matching_run_and_revision(self):
+        self.verify()
+        for env in ({}, WORKFLOW):
+            with patch.dict(verifier.os.environ, env):
+                with self.assertRaisesRegex(AssertionError, "matching workflow identity"):
+                    verifier.signed_build_identity(self.app, "952")
 
     def test_signed_build_identity_rejects_mismatched_build(self):
-        self.manifest.update(CFBundleShortVersionString="1.0", CFBundleVersion="122")
+        self.manifest.update(CFBundleShortVersionString="1.1", CFBundleVersion="1001")
         self.write_manifest()
         with self.assertRaisesRegex(AssertionError, "signed build number differs"):
-            verifier.signed_build_identity(self.app, "123")
+            verifier.signed_build_identity(self.app, "1002")
 
     def test_signed_build_identity_rejects_invalid_versions(self):
-        self.manifest["CFBundleVersion"] = "123"
+        self.manifest["CFBundleVersion"] = "1002"
         for version in (None, "1.0\nInjected", "", 1, "1.0.0.1"):
             self.manifest["CFBundleShortVersionString"] = version if version is not None else ""
             self.write_manifest()
             with self.assertRaisesRegex(AssertionError, "invalid signed marketing version"):
-                verifier.signed_build_identity(self.app, "123")
-        self.manifest["CFBundleShortVersionString"] = "1.0"
+                verifier.signed_build_identity(self.app, "1002")
+        self.manifest["CFBundleShortVersionString"] = "1.1"
         self.write_manifest()
         for number in ("", "0", "001", "123\n", "-1"):
             with self.assertRaisesRegex(AssertionError, "invalid expected build number"):
@@ -317,6 +807,38 @@ class PreparedInputTest(unittest.TestCase):
 
 
 class NativeDependencyTest(unittest.TestCase):
+    def test_swift_package_matches_locked_capacitor_and_rejects_unsynced_template(self):
+        root = Path(__file__).resolve().parents[1]
+        packages = json.loads((root / "package-lock.json").read_text())["packages"]
+        version = packages["node_modules/@capacitor/ios"]["version"]
+        project = 'relativePath = "CapApp-SPM";'
+        pin = f'.package(url: "https://github.com/ionic-team/capacitor-swift-pm.git", exact: "{version}")'
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp, "CapApp-SPM", "Package.swift")
+            path.parent.mkdir()
+            source = f'let package = Package(\n    dependencies: [\n        {pin}\n    ],\n    targets: []\n)'
+            path.write_text(source)
+            verifier.validate_spm_dependency(path, project)
+            for other in (pin.replace(f'exact: "{version}"', 'from: "8.0.0"'),
+                          pin.replace("exact:", "from:"), pin.replace(version, "8.6.1"),
+                          pin.replace("ionic-team", "other"), "// " + pin,
+                          pin + ',\n        .package(path: "../extra")'):
+                with self.subTest(other=other), self.assertRaisesRegex(AssertionError, "Swift dependency"):
+                    path.write_text(source.replace(pin, other))
+                    verifier.validate_spm_dependency(path, project)
+            path.write_text(source)
+            for changed in ("", project + "\nisa = XCRemoteSwiftPackageReference;"):
+                with self.assertRaisesRegex(AssertionError, "Xcode package reference"):
+                    verifier.validate_spm_dependency(path, changed)
+            path.unlink()
+            with self.assertRaisesRegex(AssertionError, "Swift manifest"):
+                verifier.validate_spm_dependency(path, project)
+            copy = Path(temp, "linked.swift")
+            copy.write_text(source)
+            path.symlink_to(copy)
+            with self.assertRaisesRegex(AssertionError, "Swift manifest"):
+                verifier.validate_spm_dependency(path, project)
+
     def test_native_build_tools_use_patched_locked_versions(self):
         root = Path(__file__).resolve().parents[1]
         manifest = json.loads((root / "package.json").read_text())

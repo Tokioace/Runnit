@@ -3,7 +3,10 @@
 -- No new definer, table access, role bypass, or replicated participant policy.
 DO $guard$
 BEGIN
- IF current_database() NOT IN ('runnit_test','runnit_schema_test')
+ IF (current_database() NOT IN ('runnit_test','runnit_schema_test') AND (
+     current_database()<>'runnit_951_restored' OR to_regnamespace('runnit_rehearsal_fixture') IS NULL
+     OR current_setting('test.upgrade_restored_xid',true) IS DISTINCT FROM pg_current_xact_id()::text
+     OR current_setting('runnit.sprint_upgrade_xid',true) IS DISTINCT FROM pg_current_xact_id()::text))
  OR current_user <> 'postgres'
  OR to_regprocedure('runnit_session_private.has_live_session()') IS NULL
  OR to_regprocedure('public.get_duel_results(uuid)') IS NULL THEN
@@ -49,5 +52,5 @@ BEGIN
  ORDER BY requested.position;
 END
 $batch$;
-REVOKE ALL ON FUNCTION public.get_duel_history_pairs(uuid[]) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.get_duel_history_pairs(uuid[]) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.get_duel_history_pairs(uuid[]) TO authenticated;

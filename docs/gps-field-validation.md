@@ -1,5 +1,9 @@
 # GPS-Feldvalidierung – experimentell, nicht produktiv
 
+## Aktuelle Sprintziele
+
+Für neue Prüfungen von Solo, Ghost und 1v1 gelten ausschließlich 50, 60 und 100 m. Das gilt auch für R05 im [Freigabeplan](https://github.com/Tokioace/Runnit/issues/399). Die früheren Distanzlisten in den Nachweisen dokumentieren den jeweils geprüften Stand. Archivserien sind kein Nachweis für die aktuelle Auswahl. Für die [Geräteabnahme](ghost-native-acceptance.md) bleibt jede aktuelle Distanz einzeln zu prüfen.
+
 ## Geltungsbereich
 - `/gps-lab`: ausschließlich synthetische Testdaten, keine Gerätestandortberechtigung.
 - `/gps-field-test`: manuell aktivierte Browser-Geolocation, Testwerte nur im Arbeitsspeicher der geöffneten Seite.
@@ -8,7 +12,7 @@
 - Der optionale Export enthält nur zusammengefasste Kennzahlen und eine ggf. eingegebene Referenzzeit; keine rohen Breiten-/Längengrade, keine Laufspur, keine Benutzerkennung.
 
 ## Testablauf auf einem iPhone
-1. Eine freie, möglichst gerade Strecke mit unabhängiger Messmethode über 50, 75 oder 100 Meter festlegen und Start/Ziel eindeutig markieren. Nicht auf Straßen oder in gefährlichen Bereichen testen.
+1. Eine freie, möglichst gerade Strecke mit unabhängiger Messmethode über 50, 60 oder 100 Meter festlegen und Start/Ziel eindeutig markieren. Nicht auf Straßen oder in gefährlichen Bereichen testen.
 2. Im Browser die sichere Preview öffnen, `/gps-field-test` wählen und das Telefon im Vordergrund mit eingeschaltetem Bildschirm lassen.
 3. Am Startpunkt warten und **GPS vorbereiten** drücken. Der Browser fragt dabei erstmals nach der Ortsfreigabe. Start ist nur bei einem maximal 3 Sekunden alten Fix mit angegebener Genauigkeit von höchstens 15 m möglich.
 4. **Jetzt Testlauf starten** drücken; der Referenzzeitnehmer soll einen unabhängig erfassten, eindeutig definierten Startzeitpunkt messen. Die Differenz zwischen Klick und tatsächlichem Bewegungsbeginn muss bei der Interpretation berücksichtigt werden.
@@ -68,9 +72,13 @@ Native Kernpfade (erneut geprüft auf `f1d142e03178ff2f153bfe013f372f331fcd1976`
 
 
 ## Auswertung der geplanten Feldtestserie (R06)
-Vor dem ersten Test 30–50 Versuchsslots festlegen, mindestens zehn je Distanz (50/75/100 m). Die Aufteilung ist ein vorgeschlagenes Testdesign, kein statistischer Genauigkeitsnachweis. Gerät/OS, Empfangsbedingungen, unabhängige Referenzmethode, vergleichbare Start-/Zielereignisse und zulässige Fehler- sowie Ausfallgrenzen vor Beginn dokumentieren und freigeben. Keine Grenzwerte nach Sichtung der Ergebnisse anpassen. Browser-GPS und native GPS/IMU getrennt auswerten.
+Vor dem ersten Test 30–50 Versuchsslots festlegen, mindestens zehn je Distanz (50/60/100 m). Die Aufteilung ist ein vorgeschlagenes Testdesign, kein statistischer Genauigkeitsnachweis. Gerät/OS, Empfangsbedingungen, unabhängige Referenzmethode, vergleichbare Start-/Zielereignisse und zulässige Fehler- sowie Ausfallgrenzen vor Beginn dokumentieren und freigeben. Keine Grenzwerte nach Sichtung der Ergebnisse anpassen. Browser-GPS und native GPS/IMU getrennt auswerten.
  
 Für die Browser-GPS-Serie eine lokale JSON-Datei mit einem Array aller geplanten Slots führen. Jeder Slot hat genau `id` (T01 bis T50, eindeutig), `distanceMeters`, `outcome` und `report`. Initial steht jeder Slot auf `not-run` und `report: null`. Nach einem begonnenen Versuch den Original-JSON-Export als Objekt unter `report` übernehmen und `outcome: "report"` setzen. Wenn kein Export möglich war, den Slot als `failed-no-export` mit `report: null` erfassen. Existiert ein unlesbarer, inkompatibler oder nachweislich inkonsistenter Export, nach Prüfung ausdrücklich `failed-invalid-export` mit `report: null` setzen. Das Original getrennt lokal aufbewahren und die konkrete Ursache im Testprotokoll notieren. Ein ungültiges `report`-Objekt wird weiterhin abgelehnt, niemals automatisch zum fehlgeschlagenen Versuch umgedeutet. Keine abgebrochenen oder ungünstigen Versuche entfernen. Keine Namen, Koordinaten oder sonstigen Identifikatoren in diese Datei übernehmen.
+
+Das Feld `distanceSet` im Auswertungsbericht unterscheidet `active-50-60-100` von `archive-50-75-100`. Alte Reihen bleiben separat auswertbar. Der Auswerter lehnt eine Mischung von 60 und 75 m ab. Die bisherigen Nachweistabellen weiter unten beziehen sich auf die jeweils angegebenen früheren Commits.
+
+Unter `coverage` stehen geplante und durchgeführte Versuche, Ziele mit auswertbarem Zeitvergleich, Versuche ohne auswertbaren Zeitvergleich und nicht gelaufene Slots. Auch eine vollständige Reihe liefert keine Bestätigung der Unabhängigkeit oder Messgenauigkeit. Das Feld `acceptance` bleibt `not-assessed`.
 
 ### Leere Versuchsserie erzeugen
 
@@ -82,7 +90,7 @@ node scripts/summarize-gps-field-trials.mjs --plan ghost > ghost-plan.json
 node scripts/summarize-gps-field-trials.mjs --plan duel 10 15 15 > duel-plan.json
 ```
 
-Standard: je zehn Slots pro Distanz (30 insgesamt). Optional genau drei ganzzahlige Slotzahlen in der Reihenfolge 50/75/100 m, je mindestens zehn, insgesamt höchstens 50. Vor Beginn festlegen; nur neue Dateinamen verwenden, da die Shell-Umleitung bestehende Dateien überschreiben kann. Jeder Slot beginnt mit `not-run` und `report: null`, Ghost/Duel zusätzlich mit `referenceSeconds: null` und `referencePerformance: null`. Keine automatisch gestarteten oder als erfolgreich markierten Versuche. Pro Modus/Gerät eine getrennte Serie; unabhängige Referenz und Grenzwerte weiterhin vorab festlegen.
+Standard: je zehn Slots pro Distanz (30 insgesamt). Optional genau drei ganzzahlige Slotzahlen in der Reihenfolge 50/60/100 m, je mindestens zehn, insgesamt höchstens 50. Vor Beginn festlegen; nur neue Dateinamen verwenden, da die Shell-Umleitung bestehende Dateien überschreiben kann. Jeder Slot beginnt mit `not-run` und `report: null`, Ghost/Duel zusätzlich mit `referenceSeconds: null` und `referencePerformance: null`. Keine automatisch gestarteten oder als erfolgreich markierten Versuche. Pro Modus/Gerät eine getrennte Serie; unabhängige Referenz und Grenzwerte weiterhin vorab festlegen.
 
 Auswertung ohne Netzwerk: `node scripts/summarize-gps-field-trials.mjs pfad-zur-lokalen-datei.json`. Die Ausgabe zeigt pro Distanz geplante, durchgeführte, nicht gestartete, nicht exportierte, ungültig exportierte und unvollständige Versuche, bestätigte Ziele, fehlende Referenzen, auswertbare Vergleiche, Anteil ohne bestätigtes Ziel sowie Anteil ohne Referenzvergleich (Nenner: alle begonnenen Versuche). Zeitfehler werden ausschließlich aus bestätigten Zielzeiten mit unabhängiger Referenz berechnet, nicht aus Abbrüchen. `noExport` und `invalidExport` bleiben getrennt. Beide zählen im Nenner aller begonnenen Versuche und im Anteil ohne belegten Zielabschluss; ein fehlender oder ungültiger Export ist kein Beweis für einen tatsächlich gescheiterten Lauf. `referencesWithoutReport` zählt vorhandene unabhängige Zeitreferenzen ohne verwertbaren Export (Ghost/Duel), ohne diese in die Fehlerstatistik aufzunehmen.
 
@@ -229,3 +237,17 @@ Geprüfter Code-Stand: develop `77dfbfac9b371508af38c6c8be2407c929c17a64` (Merge
 Exakte CI-Evidenz: [PR Quality](https://github.com/Tokioace/Runnit/actions/runs/48183723460) und [Merge Quality](https://github.com/Tokioace/Runnit/actions/runs/48184012092) jeweils **1386/1386**, 0 Fehler, 0 abgebrochen, 0 übersprungen; TypeScript, Produktionsbuild und synthetische Beta-Artefakte erfolgreich. Fünf PR- und fünf Merge-Workflows grün, einschließlich isolierter SQL-Validierung und iOS-Vorbereitung. Das ist keine echte Ausführung auf zwei Geräten, kein signierter iOS-Export-Test und keine Produktions-SQL-Freigabe.
 
 Offen: U09 (signierter Ghost-TestFlight-Gerätebuild, GO/Bridge/Export und modusspezifische native 1v1-Abnahme), U10 (30–50 Referenzsprints, Fehler-/Ausfallgrenzen, CPU/RAM/Akku), D01–D12, R03/R04/R05/R06/R11. Native 1v1 bleibt diagnostisch nicht aktiviert; offizielle native Fusion bleibt gesperrt. U08s realer TestFlight-Export ist ausdrücklich ein verbleibender Abnahmepunkt, nicht als bestanden zu werten. Bei neuen reproduzierbaren Integrationsfehlern U07/U08 wieder öffnen. 8/10 technische Phase-2-Kriterien; Release 8/20, praktische Multiplayer-Abnahme 0/12 unverändert. Wegen Geräteblocker unabhängige Phase-3-Arbeit nach AGENTS fortsetzen.
+
+## V417
+
+Beim Browser-Feldtest kann dieselbe Aufnahme nach Korrektur der externen Zeit wieder exportiert werden. Ohne Aufnahme-ID lässt sich bei vollständig gleichen Messwerten kein eigenständiger Lauf belegen. Die Auswertung vergleicht daher bei allen abgeschlossenen Browserläufen die Gerätefelder einschließlich vorhandener optionaler Diagnosen. Reihenfolge der JSON-Felder, eingetragene Referenz und daraus abgeleitete Differenz ändern den Vergleich nicht.
+
+Bei einem Treffer bleiben alle betroffenen Versuche im Nenner. Die Auswertung weist sie unter `identicalReports` aus und lässt ihre Zeiten aus dem Fehlervergleich heraus. Vorhandene Referenzzeiten werden unter `referencesWithoutReport` gezählt. Gleiche Endzeiten mit unterschiedlichen Messwerten sind weiterhin auswertbar. Der Vergleich erkennt keine Kopien mit geänderten Gerätefeldern. Bei der realen Abnahme jeden Lauf eigenständig protokollieren und dem vorab festgelegten Platz zuordnen.
+
+Der synthetische Test mit je zehn Kopien für 50, 60 und 100 m ergibt 30 Versuche und null belastbare Zeitvergleiche. Er ersetzt keine der notwendigen Messungen. Die App, die Live-Wertung und die Dateien der Teilnehmenden bleiben unverändert.
+
+## V429
+
+Eine kopierte synthetische 60-m-Diagnose mit geändertem Zielintervall von nur 1 ms erschien als zweiter Lauf und ergab einen scheinbar fehlerfreien Gleichstand. Die Offline-Auswertung prüft nun vor dem Vergleich beider Bahnen die Grenzen des gemeinsamen GPS-Verfahrens. Für Browser, Ghost und 1v1 gilt bei interpoliertem Ziel ein Abstand zwischen den akzeptierten Messpunkten von 200 bis 3.000 ms einschließlich. Die gemessene GPS-Spitzengeschwindigkeit darf höchstens 12 m/s betragen. Ein Ziel nach einer Lücke bleibt gesondert ausgewiesen und hat kein Interpolationsintervall.
+
+Die Grenzen betreffen die Messberichte. Unabhängige Referenzen behalten ihre eigene Auflösung. Bei einem ungültigen Export das Original lokal unverändert lassen und den Versuch mit `failed-invalid-export` und `report: null` erfassen. Die Prüfung kann weder die Echtheit eines plausiblen Berichts noch zwei unabhängige Geräte belegen. Zeitnahme, gespeicherte Rennen und Wertung bleiben unverändert.

@@ -11,11 +11,11 @@ test('app allows opt-in guests to browse and preserves explicit login route', ()
   assert.match(app, /location\.pathname === AUTH_CALLBACK_PATH/);
   assert.ok(app.includes("!auth.user && accountPage"));
   assert.match(app, /<WelcomeAuthScreen/);
-  assert.match(app, /<Route path="\/map" element=\{<MapScreen key=\{auth\.user\?\.id \?\? 'guest'\} auth=\{auth\} \/>\}/);
+  assert.match(app, /<Route path="\/map" element=\{<MapScreen key=\{raceSessionKey\(auth\.user\)\} auth=\{auth\} onRematch=\{openRematch\} \/>\}/);
 });
 
 test('Authenticated profiles show live account details and safe ranking opt-in', () => {
-  const s=read('src/screens/ProfileScreen.tsx');assert.match(s,/const \{ user, loading, signOut, updateDisplayName, changePassword, beginAccountMutation \} = auth;/);assert.match(read('src/App.tsx'), /<ProfileScreen key=\{auth\.user\?\.id \?\? 'guest'\} auth=\{auth\}/);assert.match(s,/<AccountDetailsPanel/);assert.match(s,/\.update\(\{ leaderboard_opt_in: next \}\)/);assert.doesNotMatch(s,/Runner8|9\.33\s?s|Demo-Profil|<AccountAuthPanel/);
+  const s=read('src/screens/ProfileScreen.tsx');assert.match(s,/const \{ user, loading, signOut, updateDisplayName, changePassword, beginAccountMutation \} = auth;/);assert.match(read('src/App.tsx'), /<ProfileScreen key=\{raceSessionKey\(auth\.user\)\} auth=\{auth\}/);assert.match(s,/<AccountDetailsPanel/);assert.match(s,/return update\(\{ leaderboard_opt_in: next \}\)/);assert.doesNotMatch(s,/Runner8|9\.33\s?s|Demo-Profil|<AccountAuthPanel/);
 });
 
 test('account flows stay within Supabase Auth and never store passwords in custom browser storage', () => {

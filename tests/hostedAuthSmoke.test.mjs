@@ -12,7 +12,7 @@ test('hosted smoke refuses production and missing explicit synthetic identity',(
  for(const change of [{RUNNIT_NATIVE_TEST_REF:'fcbffqcmvgdojsdfwgyt'},{RUNNIT_NATIVE_TEST_REF:'jyimbfnrqszduomisvfj'},{RUNNIT_NATIVE_TEST_DATA_CONFIRMED:''},{RUNNIT_NATIVE_TEST_PUBLISHABLE_KEY:'sb_secret_never'},{RUNNIT_API_TEST_EMAIL_A:'real@example.invalid'},{RUNNIT_API_TEST_ID_B:idA},{RUNNIT_API_TEST_PASSWORD_A:''}])assert.throws(()=>readConfig({...env,...change}));
 });
 function fixture({leak=false,stale=false,error=false,revokedRefresh=false,badRotation=false,badRejection=false,profileLeak=false,emptyProfile=false,badColumnDenial=false,badNickname=false,guestProfileLeak=false,invalidExpiry=false,nearExpiry=false,expireOnLogout=false,invalidateOnRotation=false,badRole=false}={}){
- const sessions=new Map(),tokens=new Map(),refreshes=new Map();let sequence=0,logoutCount=0,refreshCount=0,clock=1000000;
+ const sessions=new Map(),tokens=new Map(),refreshes=new Map(),consentReads=[];let sequence=0,logoutCount=0,refreshCount=0,clock=1000000;
  const reply=(data,status=200)=>({ok:status>=200&&status<300,status,json:async()=>data});
  const request=async(url,opts)=>{
   const u=new URL(url);assert.equal(u.hostname,'abcdefghijklmnopqrst.supabase.co');assert.equal(opts.redirect,'error');assert.equal(opts.cache,'no-store');assert.ok(opts.signal);
@@ -43,6 +43,22 @@ function fixture({leak=false,stale=false,error=false,revokedRefresh=false,badRot
    assert.equal(u.searchParams.get('scope'),'local');tokens.get(token).revoked=true;logoutCount++;if(expireOnLogout)clock=4600000;return reply(null,204);
   }
   const session=tokens.get(token),isPrefs=u.pathname.endsWith('runner_stats_preferences');
+  if(u.pathname==='/rest/v1/ghost_run_sessions'){
+   assert.equal(opts.method,'GET');
+   assert.equal(u.searchParams.get('select'),'user_id,target_distance_m');
+   assert.equal(u.searchParams.get('user_id'),'eq.'+idA);
+   assert.equal(u.searchParams.get('limit'),'1');
+   const distance=u.searchParams.get('target_distance_m');
+   const modern=opts.headers['x-client-info']==='runnit/sprint-60-v1';
+   if(session?.id!==idA||session.revoked){
+    assert.equal(distance,'in.(50,60)');
+    assert.ok(modern);
+    return reply([]);
+   }
+   assert.ok(['eq.50','eq.60'].includes(distance));
+   if(!modern&&distance==='eq.60')return reply([]);
+   return reply([{user_id:idA,target_distance_m:Number(distance.slice(3))}]);
+  }
   const field=isPrefs?'user_id':'id',wanted=u.searchParams.get(field).slice(3);
   if(error&&wanted===idB&&session?.id===idA)return reply(null,500);
   if(!session||session.revoked&&!stale){
@@ -51,6 +67,12 @@ function fixture({leak=false,stale=false,error=false,revokedRefresh=false,badRot
   }
   if(!isPrefs){
    const select=u.searchParams.get('select');
+   if(select==='id,leaderboard_opt_in'){
+    assert.equal(opts.method,'GET');
+    assert.equal(wanted,session.id);
+    consentReads.push(wanted);
+    return reply([{id:wanted,leaderboard_opt_in:wanted===idA}]);
+   }
    if(select==='id,username')return reply([{id:wanted,username:'Synthetic Runner',...(badNickname?{location:'synthetic'}:{})}]);
    if(select!=='id'){
     if(profileLeak)return reply([{[select]:'synthetic'}]);
@@ -60,14 +82,53 @@ function fixture({leak=false,stale=false,error=false,revokedRefresh=false,badRot
   }
   return reply((session.id===wanted||leak)?[{[field]:wanted}]:[]);
  };
- return {request,sessions,now:()=>clock,get logoutCount(){return logoutCount;},get refreshCount(){return refreshCount;}};
+ return {request,sessions,consentReads,now:()=>clock,get logoutCount(){return logoutCount;},get refreshCount(){return refreshCount;}};
 }
 test('real request contract proves independent sessions and explicit revoked bearer denial',async()=>{
  const f=fixture();const result=await runAuthSmoke(readConfig(env),f.request,f.now);
+ assert.equal(result.sprintHistoryCompatibility,true);assert.equal(result.privateGhostIsolation,true);
  assert.equal(result.revocationBeforeTokenExpiry,true);assert.equal(result.revokedBearerDenied,true);assert.equal(result.independentSessionRetained,true);
  assert.equal(f.logoutCount,3);assert.equal(f.refreshCount,2);assert.ok([...f.sessions.values()].every(s=>s.revoked));
  assert.equal(result.publicNicknameReadable,true);assert.equal(result.privateProfileColumnsDenied,true);assert.equal(result.guestProfileDenied,true);
+ assert.equal(result.ownLeaderboardConsentReadable,true);
+ assert.deepEqual(f.consentReads,[idA,idB]);
  assert.equal(result.refreshRotation,true);assert.equal(result.revokedRefreshDenied,true);assert.equal(result.independentRefreshRetained,true);
+});
+test('own ranking consent requires the exact profile, one row and a boolean on each account',async()=>{
+ for(const id of [idA,idB]){
+  const valid={id,leaderboard_opt_in:false};
+  for(const rows of [[],[valid,valid],[{...valid,id:id===idA?idB:idA}],[{id}],
+   ...[null,0,1,'false','true'].map(value=>[{id,leaderboard_opt_in:value}]),[{...valid,location:'synthetic'}]]){
+   const f=fixture();
+   const request=async(url,opts)=>{
+    const response=await f.request(url,opts);
+    const query=new URL(url).searchParams;
+    if(query.get('select')==='id,leaderboard_opt_in'&&query.get('id')==='eq.'+id)return Response.json(rows);
+    return response;
+   };
+   await assert.rejects(runAuthSmoke(readConfig(env),request,f.now),/Own fixture row missing|Unexpected ranking consent/);
+   assert.equal(f.logoutCount,3);
+  }
+ }
+});
+
+test('guest and revoked REST denials reject invalid JSON and unrelated authorization errors',async()=>{
+ for(const [status,guest] of [[401,true],[403,false]]){
+  for(const body of ['<html>Gateway failure</html>','null','{}','{"code":"PGRST301"}','{"code":42501}','{"code":"42501"}']){
+   const f=fixture();
+   const request=async(url,opts)=>{
+    const response=await f.request(url,opts);
+    const {pathname,searchParams}=new URL(url);
+    if(pathname==='/rest/v1/users'&&searchParams.get('select')==='id'&&
+     (guest?!opts.headers.authorization:f.logoutCount>0))return new Response(body,{status});
+    return response;
+   };
+   const check=runAuthSmoke(readConfig(env),request,f.now);
+   if(body==='{"code":"42501"}')await check;
+   else await assert.rejects(check,/permission rejection|privilege rejection/);
+   assert.equal(f.logoutCount,3);
+  }
+ }
 });
 test('privacy leak, stale bearer access and server error fail and clean up',async()=>{
  for(const options of [{leak:true},{stale:true},{error:true}]){
@@ -125,5 +186,35 @@ test('direct smoke rejects both known real-data targets before any request',asyn
   let calls=0;
   await assert.rejects(runAuthSmoke({...config,url:'https://'+ref+'.supabase.co'},async()=>{calls++;throw Error('unexpected');}),/Synthetic-only URL required/);
   assert.equal(calls,0);
+ }
+});
+
+test('Ghost history switches between legacy and 60 m reads and survives a separate logout',async()=>{
+ const f=fixture(),visits=[];
+ await runAuthSmoke(readConfig(env),async(url,opts)=>{
+  const response=await f.request(url,opts);
+  if(url.includes('/ghost_run_sessions?')){
+   visits.push([f.logoutCount,opts.headers['x-client-info'],new URL(url).searchParams.get('target_distance_m')]);
+  }
+  return response;
+ },f.now);
+ const modern='runnit/sprint-60-v1';
+ const own=(count,header)=>[50,60].map(distance=>[count,header,'eq.'+distance]);
+ const denied=count=>[count,modern,'in.(50,60)'];
+ assert.deepEqual(visits,[...own(0,undefined),...own(0,modern),...own(0,'supabase-js-web/legacy'),
+  denied(0),denied(0),...own(0,modern),...own(0,modern),denied(1),denied(1),...own(1,modern)]);
+});
+test('Ghost history rejects missing compatibility, wrong owner, unexpected payload and failed reads',async()=>{
+ const row={user_id:idA,target_distance_m:60};
+ for(const [index,body,status=200] of [[1,[row]],[3,[]],[3,[{...row,user_id:idB}]],[3,[row,row]],
+  [3,[{...row,unexpected:1}]],[3,[row],206],[5,[row]],[6,[row]],[7,[row]],[9,[]],[11,[]],[12,[row]],[13,[],503],[13,[],206],[15,[]]]){
+  const f=fixture();
+  let i=0;
+  await assert.rejects(runAuthSmoke(readConfig(env),async(url,opts)=>{
+   const response=await f.request(url,opts);
+   if(url.includes('/ghost_run_sessions?')&&i++===index)return Response.json(body,{status});
+   return response;
+  },f.now),/history|Ghost|Protected data|Denied read/);
+  assert.equal(f.logoutCount,3);
  }
 });

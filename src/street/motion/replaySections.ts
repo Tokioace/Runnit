@@ -1,0 +1,45 @@
+import type {Progress} from '../geometry.ts'
+import {raceCentiseconds} from '../../lib/raceTimeDisplay.ts'
+
+// Sprint traces can pause or move backwards. A distance jump seeks its
+// first crossing, while time scrubbing preserves every reversal and hold.
+export function crossing(points:Progress[],distance:number,ms:number,m:number){
+  if(m<=0)return 0
+  if(m>=distance)return ms
+  const i=points.findIndex(p=>p.m>=m)
+  if(i<=0)return null
+  const a=points[i-1],b=points[i]
+  return Math.round(a.ms+(m-a.m)/(b.m-a.m)*(b.ms-a.ms))
+}
+
+export function replaySplits(points:Progress[],distance:number,ms:number){
+  return [0,1,2,3,4].flatMap(index=>{
+    const m=distance*index/4
+    const time=crossing(points,distance,ms,m)
+    return time===null?[]:[{m,time}]
+  })
+}
+
+// At least one observation in each interval. Do not rank two sections
+// whose interpolated times tie at the precision shown in the player.
+export function sectionTimes(splits:ReturnType<typeof replaySplits>,points:Progress[]){
+  if(splits.length!==5)return []
+  return splits.slice(1).map(({m,time},i)=>{
+    const from=splits[i].time
+    // GO and the exact finish are synthesized by recordedSprint. A real
+    // fix at 3/4 distance can support the last leg, the goal anchor cannot.
+    const observed=time>from&&points.some((p,index)=>index>0&&index<points.length-1&&
+      (p.ms>from||i===3&&p.ms===from)&&p.ms<=time)
+    return {label:[splits[i].m,m].map(x=>String(x).replace('.',',')).join('–'),
+      from,to:time,duration:observed?time-from:null}
+  })
+}
+
+export function pairedSections(own:ReturnType<typeof sectionTimes>,other:ReturnType<typeof sectionTimes>){
+  if(own.length!==4||other.length!==4)return []
+  return own.map((row,i)=>{
+    const a=row.duration,b=other[i].duration
+    const delta=a===null||b===null?0:raceCentiseconds(a)-raceCentiseconds(b)
+    return {...row,other:b,faster:delta<0?'own':delta>0?'other':null}
+  })
+}

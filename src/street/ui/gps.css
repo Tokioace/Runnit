@@ -1,0 +1,143 @@
+/* Preflight. Anchor starting blocks to the pickers, independent of status
+   length. The two inset selector rails change width, never height, on tap. */
+.dark .runnit-ghost-page[data-sprint]:has(.st-reception) {
+  --mast:clamp(72px,calc(46dvh - 211px),min(57vw,252px));
+  --line:calc(var(--mast) + 60px + env(safe-area-inset-top,0px));
+  --horizon:calc(var(--line) - min(45vw,268px));
+  background:
+    linear-gradient(#001835 0,transparent 97px),
+    linear-gradient(#007dd2 var(--horizon),transparent calc(var(--horizon) + 36px),transparent var(--line),#002852 calc(var(--line) + 130px),#00142d),
+    url('/street/blocks.webp') center var(--horizon) / min(100%,600px) auto no-repeat,
+    linear-gradient(#0086d1,#012648);
+}
+.dark [data-sprint] .runnit-ghost-wrap:has(.st-reception) {gap:5px}
+.dark [data-sprint] .runnit-ghost-wrap:has(.st-reception) .runnit-ghost-hero {
+  min-height:var(--mast);margin:0;padding:0 6px clamp(2px,1.3dvh,15px)
+}
+.dark [data-sprint] .runnit-ghost-wrap:has(.st-reception) .runnit-ghost-hero p {
+  background:linear-gradient(90deg,#d9ff4f,#abff00);
+  box-shadow:0 3px 6px #00275391;letter-spacing:.07em;
+}
+.dark [data-sprint] .runnit-ghost-wrap:has(.st-reception) .runnit-ghost-hero p::after {
+  content:"";position:absolute;inset:0 -25px 0 100%;background:conic-gradient(#caff19 25%,transparent 0 50%,#caff19 0 75%,transparent 0) 0 0/16px 16px
+}
+.dark [data-sprint] .runnit-ghost-wrap:has(.st-reception) .runnit-ghost-hero h1 {
+  font-size:clamp(40px,min(18vw,10dvh),89px);line-height:1.04;margin:0;
+  letter-spacing:-.04em;word-spacing:-.12em;width:fit-content;padding-right:.18em;
+  transform:skewX(-6deg);font-variant-numeric:tabular-nums
+}
+.dark [data-sprint] .runnit-ghost-hero h1 small {font-size:.67em}
+.dark [data-sprint] .runnit-ghost-card:has(.st-reception) {
+  grid-template-columns:minmax(0,1.24fr) minmax(0,1fr);
+  gap:clamp(5px,1.2dvh,12px);padding:clamp(8px,2.8vw,16px);
+  border-radius:28px;box-shadow:var(--run-stroke),inset 0 2px 6px #bbf7ff99,0 -1px 5px #40cdff;
+  background:linear-gradient(167deg,#a4eaff53,transparent 27%,transparent 72%,#4998c822),linear-gradient(122deg,#093f6beb,#001633ef 62%,#054d70ee)
+}
+.dark [data-sprint] .runnit-ghost-card:has(.st-reception)>* {grid-column:1/-1}
+.dark [data-sprint] .runnit-ghost-card:has(.st-reception)>:is(.sr-demo-link,.sr-demo-link + button) {
+  grid-column:auto;display:flex;align-items:center;justify-content:center;text-align:center;
+  gap:6px;line-height:1.12;padding:5px;font-size:clamp(.8rem,3.8vw,1.02rem);letter-spacing:0;text-wrap:balance;
+}
+.dark [data-sprint] .runnit-ghost-card :is(.sr-demo-link,.sr-demo-link + button) svg {flex:none;width:18px}
+.dark [data-sprint] .sprint-mode .runnit-ghost-secondary {font-size:1.1rem;letter-spacing:.045em}
+.dark [data-sprint] .runnit-ghost-card .runnit-ghost-targets button {align-items:center;font-size:clamp(20px,6.45vw,31px);padding:0}
+.dark [data-sprint] .runnit-ghost-targets button small {font-size:.65em;text-transform:lowercase}
+.dark [data-sprint] .runnit-ghost-card:has(.st-reception) .runnit-ghost-small {
+  font-size:.91rem;line-height:1.26;border-inline-start:3px solid #6de6ff;padding-left:9px;
+}
+.dark [data-sprint] .st-reception {
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+  background:linear-gradient(147deg,#235d8e94,transparent 58%),#021b38be;
+  box-shadow:inset 0 1px 5px #051532,0 1px 1px #abe8ff55;
+  padding:10px 0;border-radius:16px;color:#ceefff;
+  font:650 clamp(.8rem,3.6vw,.99rem)/1.2 var(--aero-font);font-variant-numeric:tabular-nums
+}
+.dark [data-sprint] .st-reception div {
+  padding:0 3px;display:grid;align-content:space-between;text-align:center;gap:4px;
+  overflow-wrap:anywhere;min-width:0
+}
+.dark [data-sprint] .st-reception dt {display:flex;gap:4px;justify-content:center;align-items:center}
+.dark [data-sprint] .st-reception svg {width:16px;height:16px;color:var(--aero-cyan)}
+.dark [data-sprint] .st-reception div+div {border-left:1px solid #91daff55}
+.dark [data-sprint] .st-reception dd {margin:0;color:white;font:italic 780 clamp(.92rem,4.7vw,1.27rem)/1.1 var(--aero-font)}
+.dark [data-sprint=ready] .st-reception .st-signal {color:var(--aero-lime)}
+.dark [data-sprint=acquiring] .st-reception .st-signal {color:#81efff}
+.dark [data-sprint=error] .runnit-ghost-status {color:#ffe2ae}
+.dark [data-sprint] .st-reception+.runnit-ghost-status {min-height:2.5em;display:grid;align-items:center;text-wrap:pretty;font-size:clamp(.89rem,4vw,1.06rem)}
+.dark [data-sprint] .runnit-ghost-safety summary {font-size:.91rem;line-height:1.2;padding:13px 10px}
+.dark [data-sprint] .runnit-ghost-safety p {font-size:.88rem;line-height:1.4;padding:0 10px}
+@media(max-width:359px) {
+  .dark [data-sprint] .st-reception svg {display:none}
+}
+@media(max-height:750px) {
+  .dark [data-sprint] .runnit-ghost-card:has(.st-reception) {gap:5px;padding:8px;grid-template-columns:minmax(0,1.44fr) minmax(0,1fr)}
+  .dark [data-sprint] .runnit-ghost-card:has(.st-reception)>:is(.runnit-ghost-targets,.sprint-mode) {grid-column:auto}
+  .dark [data-sprint] .sprint-mode {gap:4px;align-items:center}
+  .dark [data-sprint] .sprint-mode .runnit-ghost-secondary {font-size:.87rem;padding:3px}
+  .dark [data-sprint] .runnit-ghost-card .runnit-ghost-targets button {font-size:clamp(15px,4.7vw,21px)}
+  .dark [data-sprint] .st-reception {padding-block:6px}
+}
+@media(max-height:610px){
+  .dark .runnit-ghost-page[data-sprint]:has(.st-reception) {padding-top:max(4px,env(safe-area-inset-top))}
+  .dark [data-sprint] .runnit-ghost-wrap:has(.st-reception) .runnit-ghost-hero h1 {font-size:2.48rem}
+  .dark [data-sprint] .sr-demo-link + button svg {display:none}
+}
+
+/* The course and the local ghost are paired above the sensor console.
+   The save preference stays a separate, readable tap target. */
+.dark [data-sprint] .st-reference,
+.dark [data-sprint] .runnit-ghost-wrap>.runnit-ghost-optin {
+  display:flex;align-items:center;min-height:44px;
+  padding:6px 12px;font-size:.88rem;line-height:1.2;
+  background:linear-gradient(116deg,#0d487be8,#011d3fde);box-shadow:var(--run-stroke);border-radius:17px 9px
+}
+.dark [data-sprint] .st-reference {color:#ebffab;font-weight:720;overflow-wrap:anywhere}
+.dark [data-sprint] .runnit-ghost-wrap:has(.st-reception)>.runnit-ghost-card:not(:has(.st-reception)) {order:2}
+@media (max-height:610px) and (orientation:portrait) {
+  .dark .runnit-ghost-page[data-sprint]:has(.st-reception) {--mast:clamp(50px,calc(100dvh - 460px),95px)}
+  .dark [data-sprint] .runnit-ghost-wrap:has(.st-reception) {gap:3px}
+  .dark [data-sprint] .runnit-ghost-wrap:has(.st-reception) .runnit-ghost-hero {
+    flex-direction:row;align-items:center;justify-content:space-between;padding:0 6px;
+  }
+  .dark [data-sprint] .runnit-ghost-card:has(.st-reception) {gap:3px;padding:5px 7px}
+  .dark [data-sprint] .st-reception+.runnit-ghost-status {line-height:1.15;font-size:.86rem;min-height:2.3em}
+  .dark [data-sprint] .runnit-ghost-card:has(.st-reception) .race-arcade-primary {min-height:44px;padding:7px}
+  .dark [data-sprint] .st-reference,.dark [data-sprint] .runnit-ghost-wrap>.runnit-ghost-optin {font-size:.82rem;padding:4px 8px}
+  .dark [data-sprint] .st-reference {min-height:38px}
+  .dark [data-sprint] .runnit-ghost-wrap:has(.st-reception) .runnit-ghost-safety summary {padding-block:9px}
+  .dark .runnit-ghost-page[data-sprint]:has(.st-reception) {padding-inline:7px}
+  .dark [data-sprint] .runnit-ghost-card:has(.st-reception) {grid-template-columns: minmax(145px,1.3fr) minmax(0,1fr)}
+}
+@media (min-width:540px) and (max-height:540px) and (orientation:landscape) {
+  .dark .runnit-ghost-page[data-sprint]:has(.st-reception) {
+    --mast:64px;
+    padding:max(4px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) var(--aero-bottom) max(8px,env(safe-area-inset-left));
+    background:linear-gradient(90deg,transparent 28%,#032a56 53%,#001631 92%,#035080),
+      linear-gradient(#001736ca,transparent 24%,transparent 42%,#03294c 74%),
+      url('/street/blocks.webp') left top / max(56vw,64dvh) auto no-repeat,#04264a;
+  }
+  .dark [data-sprint] .runnit-ghost-wrap:has(.st-reception) {
+    max-width:1100px;grid-template-columns:minmax(0,42fr) minmax(0,58fr);gap:3px 8px;
+    grid-template-rows:auto minmax(var(--mast),1fr) auto auto auto;
+    min-height:calc(100dvh - var(--aero-bottom) - 8px - env(safe-area-inset-top,0px));
+  }
+  .dark [data-sprint] .runnit-ghost-wrap:has(.st-reception)>* {grid-column:1}
+  .dark [data-sprint] .runnit-ghost-wrap:has(.st-reception) .runnit-ghost-hero {grid-row:2;justify-content:center;padding-bottom:0}
+  .dark [data-sprint] .runnit-ghost-wrap:has(.st-reception) .runnit-ghost-beta {display:none}
+  .dark [data-sprint] .runnit-ghost-wrap:has(.st-reception) .runnit-ghost-top span:nth-child(2) {max-width:180px;margin:auto}
+  .dark [data-sprint] .runnit-ghost-wrap:has(.st-reception) .runnit-ghost-safety {grid-row:5;line-height:1.1}
+  .dark [data-sprint] .runnit-ghost-wrap:has(.st-reception) .runnit-ghost-safety summary {padding:10px 2px;font-size:.83rem}
+  .dark [data-sprint] .runnit-ghost-wrap:has(.st-reception)>.runnit-ghost-card:not(:has(.st-reception)) {grid-column:1/-1}
+  .dark [data-sprint] .runnit-ghost-wrap>.runnit-ghost-card:has(.st-reception) {
+    grid-area:1/2/6/3;align-self:center;gap:clamp(4px,calc(10dvh - 28px),12px);padding:6px 8px;
+    grid-template-columns:minmax(145px,1.4fr) minmax(0,1fr);
+  }
+  .dark [data-sprint] .runnit-ghost-card:has(.st-reception) .race-arcade-primary {min-height:44px;padding:6px}
+  .dark [data-sprint] .st-reception {font-size:.83rem;padding-block:5px}
+  .dark [data-sprint] .runnit-ghost-card .runnit-ghost-targets button {font-size:clamp(1rem,2.75vw,1.38rem)}
+  .dark [data-sprint] .st-reference {min-height:38px}
+  .dark [data-sprint] .st-reception dd {font-size:1.04rem}
+  .dark [data-sprint] .st-reception+.runnit-ghost-status {font-size:.86rem;line-height:1.16;min-height:2.32em}
+  .dark [data-sprint] .runnit-ghost-card:has(.st-reception)>:is(.sr-demo-link,.sr-demo-link + button) {font-size:.86rem}
+  .dark [data-sprint] .st-reference,.dark [data-sprint] .runnit-ghost-wrap>.runnit-ghost-optin {padding:4px 6px;font-size:.82rem}
+}

@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+# Synthetic CI only. Run as the postgres OS account inside the same
+# networkless PostGIS container, after the single-cluster drift tests.
+set +x
+set -euo pipefail
+umask 077
+[[ $# == 0 && ${POSTGRES_DB:-} == runnit_schema_test &&
+   ${POSTGRES_USER:-} == postgres && $(id -un) == postgres && ${PG_MAJOR:-} == 17 ]]
+cd /tmp/db/release-candidates
+unset PGSERVICE PGSERVICEFILE PGHOSTADDR PGOPTIONS PGPASSWORD
+export PGUSER=postgres PGPORT=5432 PGCONNECT_TIMEOUT=5
+source_socket=/var/run/postgresql
+source_db=runnit_951_source
+target_db=runnit_951_restored
+sql=(psql -X -qAtw -v ON_ERROR_STOP=1)
+inventory() {
+  local report
+  report=$("${sql[@]}" -h "$1" -d "$2" -f sprint_restore_951.sql) || return 1
+  [[ ${report%%$'\n'*} =~ ^t(\|t){17}$ &&
+     ${report#*$'\n'} =~ ^[a-f0-9]{64}\|[a-f0-9]{64}$ ]] || return 1
+  printf '%s' "${report#*$'\n'}"
+}
+fingerprint() {
+  "${sql[@]}" -h "$1" -d "$2" -c "SET timezone='UTC'" -f "$3" | sha256sum
+}
+
+# Verify the synthetic marker, exact population, grants and two accounts
+# before copying anything. The source is never the target of an upgrade.
+baseline=$(fingerprint "$source_socket" "$source_db" test_sprint_restore_check.sql)
+history=$(fingerprint "$source_socket" "$source_db" test_sprint_history_rows.sql)
+before=$(inventory "$source_socket" "$source_db")
+
+# A fresh initdb gives a separate system identifier and no inherited roles.
+# No network listeners, mounted backups, role exports or persisted dumps.
+work=$(mktemp -d /tmp/runnit-cluster.XXXXXXXX)
+cleanup() {
+  if [[ -f $work/data/postmaster.pid ]]; then
+    pg_ctl -D "$work/data" -m fast -w -t 25 stop >/dev/null || exit 1
+  fi
+  # The workflow destroys the entire disposable container after this job.
+}
+trap cleanup EXIT
+initdb -D "$work/data" -U postgres --auth-local=peer --auth-host=scram-sha-256 >/dev/null
+pg_ctl -D "$work/data" -l "$work/server.log" -w -t 25 \
+  -o "-c listen_addresses='' -k $work -p $PGPORT" start >/dev/null
+"${sql[@]}" -h "$work" -d postgres <<'SQL'
+CREATE ROLE anon NOLOGIN;
+CREATE ROLE authenticated NOLOGIN;
+CREATE ROLE service_role NOLOGIN BYPASSRLS;
+CREATE ROLE authenticator LOGIN;
+GRANT authenticated, anon TO authenticator;
+SQL
+createdb -w -h "$work" --template=template0 "$target_db"
+pg_dump -w -h "$source_socket" --format=custom --dbname="$source_db" |
+  pg_restore -w -h "$work" --single-transaction --exit-on-error --dbname="$target_db"
+restored=$(inventory "$work" "$target_db")
+after=$(inventory "$source_socket" "$source_db")
+[[ $before == "$after" && ${before%%|*} != "${restored%%|*}" &&
+   ${before#*|} == "${restored#*|}" ]]
+actual=$(fingerprint "$work" "$target_db" test_sprint_restore_check.sql)
+[[ $actual == "$baseline" ]]
+echo '[sprint-cluster] separate PG17 cluster, stable source, access and inventory verified'
+
+"${sql[@]}" -h "$work" -d "$target_db" -f test_sprint_restored_upgrade.sql >/dev/null
+flags=$("${sql[@]}" -h "$work" -d "$target_db" -f sprint_transition_preflight.sql)
+[[ $flags =~ ^t(\|t){15}$ ]]
+upgraded=$(fingerprint "$work" "$target_db" test_sprint_history_rows.sql)
+unchanged=$(inventory "$source_socket" "$source_db")
+[[ $upgraded == "$history" && $unchanged == "$before" ]]
+echo '[sprint-cluster] restored upgrade preserved account history and the original source'
+
+# A new connection is not a server restart. Retain one real commit on
+# the synthetic target, then reopen only its private data directory.
+target=("${sql[@]}" -h "$work" -d "$target_db")
+"${target[@]}" -f test_sprint_training_60.sql
+committed=$(fingerprint "$work" "$target_db" test_sprint_history_rows.sql)
+[[ $committed != "$upgraded" ]]
+started=$("${target[@]}" -c 'SELECT pg_postmaster_start_time()')
+pg_ctl -D "$work/data" -l "$work/server.log" -w -t 25 -m fast \
+  -o "-c listen_addresses='' -k $work -p $PGPORT" restart >/dev/null
+restarted=$("${target[@]}" -c 'SELECT pg_postmaster_start_time()')
+[[ -n $started && -n $restarted && $started != "$restarted" ]]
+recovered=$(fingerprint "$work" "$target_db" test_sprint_history_rows.sql)
+[[ $recovered == "$committed" ]]
+for client in legacy current; do
+  "${target[@]}" -v client="$client" -f test_sprint_reconnect.sql
+done
+for meters in 50 100; do
+  "${target[@]}" -v phase="$meters" -v client=mixed -v race='' -v fingerprint='' -f test_sprint_duel_mixed.sql
+done
+"${target[@]}" -f test_sprint_after_restart.sql
+after_restart=$("${target[@]}" -f sprint_transition_preflight.sql)
+[[ $after_restart == "$flags" ]]
+final=$(fingerprint "$work" "$target_db" test_sprint_history_rows.sql)
+source_after=$(inventory "$source_socket" "$source_db")
+[[ $final == "$committed" && $source_after == "$before" ]]
+echo '[sprint-cluster] reboot preserved training, both clients, 50/60/100 only and original source'

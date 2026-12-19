@@ -1,3 +1,4 @@
+import {SPRINT_DISTANCES} from '../src/lib/sprintDistance.ts';
 import {hasUniqueOwnedHistoryRows,hasValidGhostHistoryMeasurements} from '../src/lib/runnerHistory.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -82,7 +83,7 @@ test('malformed, duplicate or other-account Ghost Run history rows cannot replac
  const check=(error,data,user)=>buildCheck(error,data,user,hasUniqueOwnedHistoryRows,hasValidGhostHistoryMeasurements);
  const valid={id:'run-a',user_id:'a',created_at:'2026-11-27T18:00:00Z',target_distance_m:50,run_state:'finished',elapsed_ms:9000,steps_count:30,observed_distance_m:51};
  const user={id:'a'};
- for(const rows of [null,{},[null],[valid,valid],[{...valid,user_id:'b'}],[{...valid,id:''}],[{...valid,created_at:'invalid'}],[{...valid,target_distance_m:60}],[{...valid,run_state:'unknown'}],[{...valid,elapsed_ms:NaN}],[{...valid,elapsed_ms:0}],[{...valid,run_state:'stopped'}],[{...valid,steps_count:-1}],[{...valid,observed_distance_m:Infinity}]]){
+ for(const rows of [null,{},[null],[valid,valid],[{...valid,user_id:'b'}],[{...valid,id:''}],[{...valid,created_at:'invalid'}],[{...valid,target_distance_m:65}],[{...valid,run_state:'unknown'}],[{...valid,elapsed_ms:NaN}],[{...valid,elapsed_ms:0}],[{...valid,run_state:'stopped'}],[{...valid,steps_count:-1}],[{...valid,observed_distance_m:Infinity}]]){
   assert.equal(check(null,rows,user),null);
  }
  assert.equal(check({message:'offline'},[valid],user),null);
@@ -100,12 +101,12 @@ test('Ghost history retirement aborts initial and direct post-save reads, withou
  const block=source.slice(source.indexOf('const refreshSaved ='),source.indexOf('const changeSavePreference ='))
   .replace('let assertAccount: () => void;', 'let assertAccount;').replace('return data as SavedRun[];', 'return data;');
  assert.match(block,/controller\.abort\(\)/);
- const setup=new Function('useCallback','useEffect','user','lifetime','beginAccountMutation','measurementAccountCurrent','savedRunsRead','savedRunsControllerRef','withRequestDeadline','supabase','hasUniqueOwnedHistoryRows','hasValidGhostHistoryMeasurements','setSavedRuns','createFinishRefresh','window','document',block+'return refreshSaved;');
+ const setup=new Function('SPRINT_DISTANCES','useCallback','useEffect','user','lifetime','beginAccountMutation','measurementAccountCurrent','savedRunsRead','savedRunsControllerRef','withRequestDeadline','supabase','hasUniqueOwnedHistoryRows','hasValidGhostHistoryMeasurements','setSavedRuns','createFinishRefresh','window','document',block+'return refreshSaved;');
  const life=createMeasurementLifetime();life.open();
  const reader={current:createLatestRead()},scope={current:null},signals=[],releases=[],applied=[],cleanups=[];
  const events={addEventListener(){},removeEventListener(){},visibilityState:'visible'};
- const q={select:()=>q,eq:()=>q,order:()=>q,limit:()=>q,abortSignal:s=>{signals.push(s);return new Promise(r=>releases.push(r));}};
- const mount=()=>setup(fn=>fn,fn=>cleanups.push(fn()),{id:'runner'},{current:life},()=>()=>{},measurementAccountCurrent,reader,scope,withRequestDeadline,{from:()=>q},hasUniqueOwnedHistoryRows,hasValidGhostHistoryMeasurements,v=>applied.push(v),createFinishRefresh,events,events);
+ const q={select:()=>q,eq:()=>q,in:(field,values)=>{assert.equal(field,"target_distance_m");assert.deepEqual(values,[50,60,100]);return q;},order:()=>q,limit:()=>q,abortSignal:s=>{signals.push(s);return new Promise(r=>releases.push(r));}};
+ const mount=()=>setup(SPRINT_DISTANCES,fn=>fn,fn=>cleanups.push(fn()),{id:'runner'},{current:life},()=>()=>{},measurementAccountCurrent,reader,scope,withRequestDeadline,{from:()=>q},hasUniqueOwnedHistoryRows,hasValidGhostHistoryMeasurements,v=>applied.push(v),createFinishRefresh,events,events);
  const direct=mount();
  const oldDirect=direct();
  assert.equal(signals.length,2);

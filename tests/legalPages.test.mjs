@@ -38,3 +38,17 @@ test('Vite validates effective build-mode configuration without logging legal pa
  assert.match(config,/assertLegalBuildConfiguration\(env\.VITE_APPROVED_LEGAL_PAGES_JSON, env\.VITE_LEGAL_PAGES_ENABLED\)/);
  assert.doesNotMatch(config,/console\.log/);
 });
+
+test('the compiled client excludes disabled document text even with a populated build variable',async()=>{
+ const {build}=await import('vite');
+ const marker='PRIVATE_UNAPPROVED_SYNTHETIC_468';
+ for(const flag of ['false',undefined,'true']){
+  const result=await build({configFile:false,envFile:false,logLevel:'silent',define:{
+   'import.meta.env.VITE_LEGAL_PAGES_ENABLED':JSON.stringify(flag)??'undefined',
+   'import.meta.env.VITE_APPROVED_LEGAL_PAGES_JSON':JSON.stringify(JSON.stringify({...fixture,version:marker})),
+  },build:{write:false,copyPublicDir:false,lib:{entry:'src/lib/legalPages.ts',formats:['es']}}});
+  const js=[result].flat().flatMap(bundle=>bundle.output).filter(file=>file.type==='chunk').map(file=>file.code).join('\n');
+  assert.ok(js.length>0);
+  assert.equal(js.includes(marker),flag==='true','Document text in client when flag is '+String(flag));
+ }
+});

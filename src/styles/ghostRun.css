@@ -98,3 +98,35 @@
 .runnit-ghost-metric{padding:6px 2px;gap:6px}
 .runnit-ghost-targets button{min-height:48px}
 /* Preserve scrolling as an accessibility fallback for large text or extra error messages. */
+
+/* Sprint in the isolated street preview. */
+[data-sprint] .sprint-mode{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+[data-sprint] .sprint-mode button{font-size:15px}
+[data-sprint] .sprint-mode [aria-pressed=true]{background:var(--aero-press);color:var(--aero-navy)}
+[data-sprint] .runnit-ghost-small,[data-sprint] .runnit-ghost-status,
+[data-sprint] .runnit-ghost-safety,[data-sprint] .runnit-ghost-disclaimer{font-size:13px;line-height:1.35}
+[data-sprint] .runnit-ghost-metric{flex-wrap:wrap;overflow-wrap:anywhere}
+[data-sprint] .runnit-ghost-safety summary{min-height:44px;padding-block:12px}
+[data-sprint] .runnit-ghost-progress span{background:linear-gradient(90deg,#48cfaa,#ceff13)}
+[data-sprint] .sprint-reference span{transform-origin:left;background:linear-gradient(90deg,#18b7ff,#aaefff);transition:transform 75ms linear}
+[data-sprint=running] .runnit-ghost-hero,[data-sprint=running] .runnit-ghost-safety,
+[data-sprint=finished] .runnit-ghost-hero{display:none}
+[data-sprint=running]{display:grid;align-content:center;padding-block:calc(10px + env(safe-area-inset-top,0px)) calc(10px + env(safe-area-inset-bottom,0px))}
+[data-sprint=running] .runnit-ghost-metric{padding-block:0}
+[data-sprint=running] .runnit-ghost-timer{font-size:clamp(44px,17vw,80px)}
+@media(max-height:650px){
+  [data-sprint=running] .runnit-ghost-wrap{gap:4px}
+  [data-sprint=running] .runnit-ghost-card{gap:6px;padding:8px}
+  [data-sprint=running] .runnit-ghost-grid svg{display:none}
+}
+.runnit-ghost-card [data-legacy-sprint] {
+  border-inline-start: 3px solid #61e9ff;
+  background: linear-gradient(110deg, #123f65, #0b2744);
+  border-radius: 6px 12px 12px 6px;
+  padding: 8px 10px;
+  font-size: .84rem;
+  line-height: 1.35;
+  color: #e2fbff;
+}
+.runnit-ghost-card [data-legacy-sprint] p { margin: 0 }
+.runnit-ghost-card [data-legacy-sprint] label { min-height: 44px; align-items: center; cursor: pointer }
