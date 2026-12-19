@@ -223,7 +223,7 @@ try {
     }
     await page.getByText('Wegpunkt per Koordinaten').click()
     await page.getByText(/FOSSGIS erhält/).waitFor()
-    assert.equal(await button('Strecke speichern').count(),0)
+    assert.equal(await page.locator('.rt-commit button').count(),0)
     assert.equal(searches,0)
     assert.deepEqual(errors,[])
     requested = true
@@ -243,7 +243,7 @@ try {
       await page.locator('.rt-choices button').first().click()
       const selected=await name.getAttribute('placeholder')
       assert.match(selected,/^Street Run · /)
-      await button('Strecke speichern').click()
+      await button('Nur im Tab behalten').click()
       await page.getByRole('heading',{name:selected,exact:true}).waitFor()
       await page.getByText('A → B',{exact:true}).waitFor()
       await capture('offset-detail')
@@ -279,7 +279,7 @@ try {
     await page.evaluate(() => window.scrollTo(0,0))
     await capture('editor')
     if (!enabled && width>=390 && height>530) {
-      const save=await button('Strecke speichern').boundingBox()
+      const save=await button('Nur im Tab behalten').boundingBox()
       const dock=await page.locator('.runnit-game-dock,.aero-dock').boundingBox()
       assert.ok(save.y+save.height<=dock.y,'Save hidden by dock at '+width)
     }
@@ -291,9 +291,12 @@ try {
           url.searchParams.get('id')==='eq.'+id && url.searchParams.get('user_id')==='eq.'+owner.user.id
       })
       try {
-        await Promise.all([button('Strecke speichern').click(),exactRead])
+        await Promise.all([button('Privat speichern').click(),exactRead])
         assert.equal(page.url(),editor,'Must await readback before leaving editor')
         assert.equal(writes,1)
+        await page.locator('.rt-titlebar a').click()
+        assert.equal(page.url(),editor)
+        assert.equal(await page.locator('.rt-exit[open]').count(),0)
       } finally { readback.resolve() }
       const detail=origin+'/routes?id='+id
       const heading=page.getByRole('heading',{name:title,exact:true})
@@ -472,7 +475,7 @@ try {
       console.log(width,'ok: private opt-in, lost acknowledgement, owner readback, account switch and delete')
       continue
     }
-    await button('Strecke speichern').click()
+    await button('Nur im Tab behalten').click()
     await page.waitForURL(/^http:\/\/127\.0\.0\.1:4173\/routes\?id=local-[a-f0-9-]+$/)
     const detail = page.url()
     const original = new URL(detail).searchParams.get('id')
@@ -485,7 +488,7 @@ try {
     await button('Rundkurs schließen').click()
     await page.getByRole('heading',{name:/4 Punkte/}).waitFor()
     await page.getByLabel('Streckenname').fill(title+' Loop')
-    await button('Strecke speichern').click()
+    await button('Nur im Tab behalten').click()
     await page.locator('h1').filter({hasText:title+' Loop'}).waitFor()
     const version = new URL(page.url()).searchParams.get('id')
     assert.match(version,/^local-[a-f0-9-]+$/)
@@ -508,6 +511,20 @@ try {
     await link(/Aero Park/).click()
     await page.waitForURL(detail)
     assert.equal((await trace.getAttribute('points')).trim().split(' ').length,3)
+    await checkStorage()
+    // Changing the name alone is an edit. Discard it without creating a
+    // second version, then leave the unchanged original without prompting.
+    await link(/Neue Version/).click()
+    await page.getByLabel('Streckenname').fill('Aero Park Test')
+    await page.locator('.rt-titlebar a').click()
+    await button('Änderungen verwerfen').click()
+    await page.waitForURL(origin+'/routes')
+    assert.equal(await link(/Aero Park Test/).count(),0)
+    await link(/Aero Park/).click()
+    await link(/Neue Version/).click()
+    await page.getByLabel('Streckenname').waitFor()
+    await page.locator('.rt-titlebar a').click()
+    await page.waitForURL(origin+'/routes')
     await checkStorage()
     // Reload with another account. No geometry may survive in Web Storage.
     await switchSession(other,detail)

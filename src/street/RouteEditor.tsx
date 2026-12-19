@@ -1,4 +1,4 @@
-import { useState, useRef, useLayoutEffect, useMemo } from 'react'
+import { useState, useRef, useLayoutEffect, useMemo, useId } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ArrowDownUp, Check, ChevronDown, Flag, Globe, LockKeyhole, PencilLine, RotateCcw, Route, Smartphone, Undo2 } from 'lucide-react'
 import type { Point } from './geometry'
@@ -28,6 +28,7 @@ type EditorProps = {
 // The host supplies account persistence. Without it only a temporary,
 // account-scoped draft can be saved. Remount for each owner and course.
 export default function RouteEditor({course,userId,sessionSignal,saveLocal,saveRoute,accountStorage,retryStorage,allowPublic,allowStart,preloadMap}:EditorProps){
+  const storageNote=useId()
   const [expired,expire]=useState(false)
   const [draft,move]=useState<Point[]>(course?.points||[])
   const [manual,draw]=useState(!!course)
@@ -64,6 +65,11 @@ export default function RouteEditor({course,userId,sessionSignal,saveLocal,saveR
   const {distance,defaultName,loop,requestedLoop}=courseSummary(points,stops)
   const step=stops.length<2?0:!manual&&!chosen?1:2
   const localNotice=allowStart?'Beim Schließen des Tabs verfallen Strecke und Zeiten.':'Nur in diesem Tab. Beim Neuladen oder Abmelden geht der Entwurf verloren.'
+  const original=course?.points??empty
+  // A tool switch alone does not change the geometry. Undoing every edit
+  // should also let the runner leave without a warning.
+  const dirty=name!==(course?.name??'')||!!chosen||draft.length!==original.length||
+    draft.some(([x,y],i)=>x!==original[i][0]||y!==original[i][1])
   if(expired||sessionSignal?.aborted)return <p role="alert">Sitzung beendet. Bitte melde dich erneut an.</p>
   function cancelPlan(){
     current.current?.abort()
@@ -119,7 +125,8 @@ export default function RouteEditor({course,userId,sessionSignal,saveLocal,saveR
       if(!c.signal.aborted){warn(e.message);lock(false);saving.current=undefined}
     }
   }
-  return <section className="rt-editor st-stack" data-step={step}>
+  return <section className="rt-editor st-stack" data-step={step}
+    data-exit={accountStorage?(busy?'saving':dirty?'unsaved':undefined):undefined}>
     <header className="rt-titlebar">
       <Link className="aero-glass" to="/routes" aria-label="Street Routes"><ArrowLeft size={21}/></Link>
       <h1>{course?'Neue Version':'Neue Strecke'}</h1>
@@ -176,20 +183,24 @@ export default function RouteEditor({course,userId,sessionSignal,saveLocal,saveR
         </div>}
         {accountStorage==='loading'&&<p role="status">Privater Speicher wird geprüft …</p>}
         {accountStorage==='failed'?<div className="rt-storage-warning">
-          <p role="alert"><strong>Privater Speicher nicht erreichbar.</strong> {localNotice}</p>
+          <p id={storageNote} role="alert"><strong>Privater Speicher nicht erreichbar.</strong> {localNotice}</p>
           {retryStorage&&<button type="button" className="aero-button" disabled={busy}
             onClick={retryStorage}><RotateCcw size={17} aria-hidden/>Speicher erneut prüfen</button>}
         </div>:
          visibility==='public'?<p role="alert">Alle sehen den genauen Verlauf inklusive Start und Ziel. Vermeide private Adressen. Frühere Versionen bleiben bestehen.</p>:
-         visibility==='device'?<p>{localNotice}</p>:
-         accountStorage?<p>Name und genauer Verlauf werden privat in deinem RUNNIT-Konto gespeichert.</p>:
+         visibility==='device'?<p id={storageNote}>{localNotice}</p>:
+         accountStorage?<p id={storageNote}>Name und genauer Verlauf werden privat in deinem RUNNIT-Konto gespeichert.</p>:
          <p>Privat · Kann bei Neustart verfallen.</p>}
         {issue&&<p role="status">{issue}</p>}
       </>}
       {error&&<p role="alert">{error}</p>}
       {step===2&&<>
         <div className="rt-commit">
-          <button disabled={busy||!!issue} onClick={()=>save(false)} className={allowStart?'aero-button':'aero-cta'} aria-label="Strecke speichern">{accountStorage?(busy?'Speichern …':visibility==='private'?'Privat speichern':'Lokal speichern'):'Speichern'}</button>
+          <button disabled={busy||!!issue} onClick={()=>save(false)} className={allowStart?'aero-button':'aero-cta'}
+            aria-label={accountStorage?undefined:'Strecke speichern'} aria-describedby={accountStorage?storageNote:undefined}>
+            {accountStorage?(busy?'Speichern …':visibility==='private'?<><LockKeyhole size={18} aria-hidden/>Privat speichern</>:
+              <><Smartphone size={18} aria-hidden/>Nur im Tab behalten</>):'Speichern'}
+          </button>
           {allowStart&&<button disabled={busy||!!issue} onClick={()=>save(true)} className="aero-cta"><Flag size={18}/>{busy?'Speichern …':'Speichern & zum Start'}</button>}
         </div>
       </>}

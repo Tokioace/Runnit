@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createClient } from '@supabase/supabase-js';
-import { acquireRouteTrainingSlot } from '../src/db/routeTrainingSlot.ts';
+import { acquireRouteTrainingSlot, RouteTrainingUnavailable } from '../src/db/routeTrainingSlot.ts';
 import { createAuthSessionLifetime } from '../src/lib/authSessionLifetime.ts';
 
 const user = '00000000-0000-4000-8000-000000000001';
@@ -12,6 +12,9 @@ const session = (sub=user,session_id=user,suffix='sig') => ({
 });
 const ok = (ttl_ms,generation=8) => ({data:{ok:true,generation,ttl_ms},error:null,status:200});
 const denied = {data:{ok:false,generation:null,ttl_ms:0},error:null,status:200};
+const missing = {status:404,data:null,error:{code:'PGRST202',message:
+  'Could not find the function public.route_training_slot(p_action, p_attempt_id, p_generation, p_user_id) in the schema cache'}};
+const ordinaryFailure = error => error instanceof Error && !(error instanceof RouteTrainingUnavailable);
 const flush = () => new Promise(resolve=>setImmediate(resolve));
 
 function setup(t, answer=()=>undefined) {
@@ -76,6 +79,46 @@ test('probe and unique claim bind a single attempt through renewal, refresh and 
     if(i) assert.deepEqual([c.p_attempt_id,c.p_generation],[calls[1].p_attempt_id,8]);
   }
   assert.equal(state.lost,0);
+});
+
+test('only the exact missing training probe reports unavailable, with no claim, renewal or retry',async t=>{
+  let reply = missing;
+  const {acquire,actions,state}=setup(t,()=>reply);
+  await assert.rejects(acquire(),RouteTrainingUnavailable);
+  t.mock.timers.tick(61000);
+  assert.deepEqual(actions(),['probe']);
+  for (reply of [{...missing,status:500},{...missing,data:[]},{...missing,error:{...missing.error,code:'42501'}},
+    {...missing,error:{...missing.error,message:'Function unavailable'}},
+    {...missing,error:{...missing.error,message:missing.error.message.replace('p_generation','p_other')}}])
+    await assert.rejects(acquire(),ordinaryFailure);
+  assert.ok(actions().every(action=>action==='probe'));
+  assert.equal(state.lost,0);
+});
+
+test('a late missing probe cannot classify a different login or cancelled attempt',async t=>{
+  const late=Promise.withResolvers();
+  const {acquire,controller,state,actions}=setup(t,()=>{
+    if(actions().length===2)return late.promise;
+    state.session=session(user,other);
+    return missing;
+  });
+  await assert.rejects(acquire(),ordinaryFailure);
+  state.session=session();
+  const pending=acquire();
+  await flush();
+  assert.deepEqual(actions(),['probe','probe']);
+  controller.abort();
+  late.resolve(missing);
+  await assert.rejects(pending,ordinaryFailure);
+  await flush();
+  assert.deepEqual(actions(),['probe','probe']);
+});
+
+test('a missing response after the probe stays an unconfirmed claim and fences the attempt',async t=>{
+  const {acquire,actions}=setup(t,action=>action==='claim'?missing:undefined);
+  await assert.rejects(acquire(),ordinaryFailure);
+  await flush();
+  assert.deepEqual(actions(),['probe','claim','release']);
 });
 
 test('missing RPC, invalid accounts, malformed generations and failed probes never admit',async t=>{
@@ -237,4 +280,20 @@ test('SDK request bearer stays bound through a storage switch before release',as
   current=session(other);
   await slot.release();
   assert.deepEqual(actions,[['probe',true],['claim',true],['release',true]]);
+});
+
+test('the SDK recognizes the missing training signature without contacting another endpoint',async()=>{
+  const current=session(),calls=[];
+  const client=createClient('https://training.invalid','fixture',{
+    auth:{detectSessionInUrl:false,autoRefreshToken:false,persistSession:true,
+      storage:{getItem:()=>JSON.stringify(current),setItem(){},removeItem(){}}},
+    global:{fetch:async(url,init)=>{
+      calls.push([new URL(url).pathname,JSON.parse(init.body).p_action]);
+      return Response.json(missing.error,{status:404});
+    }},
+  });
+  const scope=createAuthSessionLifetime().update(current);
+  await assert.rejects(acquireRouteTrainingSlot(client,user,scope,new AbortController().signal,()=>assert.fail()),
+    RouteTrainingUnavailable);
+  assert.deepEqual(calls,[['/rest/v1/rpc/route_training_slot','probe']]);
 });

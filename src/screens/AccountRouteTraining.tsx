@@ -2,7 +2,7 @@ import { locationPermission } from '../lib/locationPermission';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Flag, Ghost, Play, RotateCcw, Satellite } from 'lucide-react';
-import { acquireRouteTrainingSlot, type RouteTrainingSlot } from '../db/routeTrainingSlot';
+import { acquireRouteTrainingSlot, RouteTrainingUnavailable, type RouteTrainingSlot } from '../db/routeTrainingSlot';
 import { useRaceMusic } from '../hooks/useRaceMusic';
 import { useScreenWakeLock } from '../hooks/useScreenWakeLock';
 import { createAccountRouteTraining, type RouteTrainingState } from '../lib/accountRouteTraining';
@@ -40,6 +40,7 @@ const clock = () => ({wallMs:Date.now(), monoMs:performance.now(), visible:docum
 const gpsOptions = {enableHighAccuracy:true, maximumAge:0, timeout:15000};
 const sessionError = 'Anmeldung nicht bestätigt. Bitte melde dich erneut an.';
 const slotError = 'Trainingsplatz nicht mehr bestätigt. Bitte prüfe die Verbindung und starte erneut.';
+const serverUnavailable = 'GPS-Training ist auf diesem Server noch nicht verfügbar.';
 const duelError = 'Prüfe zuerst dein Duell und den letzten Zieleinlauf auf der Karte.';
 
 export default function AccountRouteTraining({course, userId, sessionSignal, beginAccountMutation, verifyAccess}: Props) {
@@ -51,6 +52,7 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
   const [confirmed, agree] = useState(false);
   const [checking, check] = useState(false);
   const [failure, warn] = useState('');
+  const previewOnly = failure === serverUnavailable;
   const [state, display] = useState<RouteTrainingState>();
   const current = useRef<AbortController>();
   const phase = checking ? 'checking' : failure ? 'error' : state?.phase ?? 'idle';
@@ -243,8 +245,10 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
             if (error?.code === 1 || stillWaiting()) failed(error);
           }, gpsOptions, signal, failed);
       }, 500);
-    } catch {
-      if (!signal.aborted) reset(issue);
+    } catch (error) {
+      if (error instanceof RouteTrainingUnavailable) {
+        if (valid()) reset(serverUnavailable);
+      } else if (!signal.aborted) reset(issue);
     }
   }
 
@@ -290,7 +294,7 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
     </header>
     {!running && !done && <div className="rt-pregame aero-glass">
       {failure ? <div className="rt-gps">
-        <b><Satellite size={18} aria-hidden/>Lauf gestoppt</b>
+        <b><Satellite size={18} aria-hidden/>{previewOnly?'Nur Vorschau':'Lauf gestoppt'}</b>
         <p role="status">{failure}</p>
       </div> : <div className="rt-brief-title"><small>START BEI A</small><strong>{km(course.meters)}</strong></div>}
       <RouteTrace path={course.points} progress={0} preview/>
@@ -323,6 +327,10 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
           </b>
           <p role="status">{checking?'Prüfe Konto und laufende Duelle …':state?.notice}</p>
         </div>
+      </> : previewOnly ? <>
+        <h2 className="rt-format"><Play size={22}/>Strecke erkunden</h2>
+        <p>Die Vorschau zeigt den Weg von A nach B. Sie ruft keinen Standort ab und speichert keine Laufzeit.</p>
+        <Link className="aero-cta" to={back} replace>Strecke ansehen</Link>
       </> : <>
         {failure===duelError ? <Link className="aero-button" to="/map">Zur Duellkarte</Link> :
           <h2 className="rt-format"><Play size={22}/>{opponent?'Ghost-Training':'Solo-Training'}</h2>}

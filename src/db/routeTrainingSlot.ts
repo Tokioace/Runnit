@@ -9,6 +9,7 @@ const deadlineMs = 10_000;
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 type Action = 'probe'|'claim'|'renew'|'release';
 export type RouteTrainingSlot = Readonly<{ valid():boolean; release():Promise<void> }>;
+export class RouteTrainingUnavailable extends Error {}
 const unavailable = () => new Error('Trainingsplatz nicht bestätigt.');
 
 function confirm(action: Action, expected: number|null, data: unknown) {
@@ -66,6 +67,14 @@ export async function acquireRouteTrainingSlot(
     const {data, status, error} = await supabase.rpc('route_training_slot', {
       p_user_id:userId, p_action:action, p_attempt_id:action === 'probe' ? null : attempt, p_generation:expected,
     }).setHeader('Authorization','Bearer '+token).abortSignal(request);
+    // A missing entry point is distinct from a refused reservation or an
+    // outage. Never downgrade an active reservation to a preview.
+    if (!request.aborted && action === 'probe' && status === 404 && data === null &&
+        error?.code === 'PGRST202' && error.message ===
+          'Could not find the function public.route_training_slot(p_action, p_attempt_id, p_generation, p_user_id) in the schema cache') {
+      await bearer(request);
+      throw new RouteTrainingUnavailable();
+    }
     if (request.aborted || status !== 200 || error !== null) throw unavailable();
     return confirm(action,expected,data);
   }
@@ -131,8 +140,9 @@ export async function acquireRouteTrainingSlot(
     generation = probe.generation;
     await extend('claim');
     return Object.freeze({valid,release});
-  } catch {
+  } catch (error) {
     void release();
+    if (error instanceof RouteTrainingUnavailable && !signal.aborted && !session.aborted) throw error;
     throw unavailable();
   }
 }

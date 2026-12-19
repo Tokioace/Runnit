@@ -1,6 +1,6 @@
-import { lazy, Suspense, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, type MouseEvent, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
-import { Trash2 } from 'lucide-react';
+import { Route, Trash2 } from 'lucide-react';
 import AccountCourseHistory from './AccountCourseHistory';
 import { clearRouteHistory } from '../lib/accountRouteHistory';
 import Nav from '../street/ui/Nav';
@@ -132,13 +132,34 @@ function Drafts({id, editing, owner, sessionSignal, training, beginAccountMutati
     }
   }
 
+  const exit = useRef<HTMLDialogElement>(null);
+  const destination = useRef('');
+  const exitTitle = useId();
+  const exitDescription = useId();
+  // Guard only this editor’s back arrow and dock. Do not intercept new
+  // tabs, map credits, auth redirects or the confirmed save navigation.
+  function requestExit(event: MouseEvent<HTMLElement>) {
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey ||
+        event.defaultPrevented || !(event.target instanceof Element)) return;
+    const link = event.target.closest<HTMLAnchorElement>('.rt-titlebar a, .aero-dock a');
+    if (!link || link.origin !== location.origin || link.target || link.hasAttribute('download')) return;
+    const state = event.currentTarget.querySelector('.rt-editor')?.getAttribute('data-exit');
+    if (!state) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (state === 'saving' || sessionSignal.aborted) return;
+    destination.current = link.pathname + link.search + link.hash;
+    link.focus({preventScroll:true});
+    exit.current?.showModal();
+  }
+
   const notice = storage === 'failed' ? <>
     <p role="alert">Private Strecken konnten nicht geladen werden.</p>
     <button className="aero-button" onClick={()=>retry(n=>n+1)}>Erneut versuchen</button>
   </> : storage === 'loading' ? <p role="status">Private Strecken laden …</p>
     : storage === 'unavailable' ? <p>Privater Speicher ist noch nicht verfügbar.</p> : null;
 
-  return <main className="aero-page rt-page account-routes" data-route-view={view}
+  return <main className="aero-page rt-page account-routes" data-route-view={view} onClickCapture={editing ? requestExit : undefined}
     data-can-share={communityEnabled && view==='detail' && !local || undefined}>
     <div className="aero-wrap st-stack">
       <Suspense fallback={<p role="status">Streckenansicht lädt …</p>}>
@@ -188,6 +209,15 @@ function Drafts({id, editing, owner, sessionSignal, training, beginAccountMutati
         </CourseDirectory>}
       </Suspense>
     </div>
+    {editing && <dialog ref={exit} className="rt-exit" aria-labelledby={exitTitle} aria-describedby={exitDescription}>
+      <h2 id={exitTitle}><Route size={23} aria-hidden/> Planung verlassen?</h2>
+      <p id={exitDescription}>Deine Änderungen gehen verloren. Bisher gespeicherte Strecken bleiben erhalten.</p>
+      <button type="button" className="aero-cta" onClick={()=>exit.current?.close()}>Weiterplanen</button>
+      <button type="button" className="aero-button" onClick={()=>{
+        exit.current?.close();
+        if (!sessionSignal.aborted && destination.current) navigate(destination.current);
+      }}>Änderungen verwerfen</button>
+    </dialog>}
     {!training && <Nav userId={owner} account />}
   </main>;
 }

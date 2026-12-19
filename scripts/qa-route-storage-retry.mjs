@@ -58,6 +58,9 @@ export async function inspectRouteStorageRetry(browser,root,output,{session,orig
         return route.fulfill({json:[]})
       }
     }
+    if(get&&url.origin===backend&&req.headers().authorization==='Bearer '+other.access_token&&
+        path==='/rest/v1/private_courses'&&q.get('user_id')==='eq.'+otherId&&q.get('limit')==='100'&&
+        q.get('select')==='id,user_id,name,points,meters,parent_id,created_at')return route.fulfill({json:[]})
     if(url.origin===backend&&req.headers().authorization==='Bearer '+session.access_token){
       if(get&&path==='/auth/v1/user')return route.fulfill({json:session.user})
       if(get&&path==='/rest/v1/private_courses'&&q.get('user_id')==='eq.'+owner){
@@ -93,6 +96,16 @@ export async function inspectRouteStorageRetry(browser,root,output,{session,orig
     try{
       await page.evaluate(async()=>{await document.fonts.ready})
       for(const [width,height] of [[320,568],[390,844]]){
+        if(state==='exit'){
+          await page.setViewportSize({width,height})
+          assert.ok(await page.locator('.rt-exit').evaluate(el=>{
+            const box=el.getBoundingClientRect()
+            return box.x>=0&&box.y>=0&&box.right<=innerWidth&&box.bottom<=innerHeight&&
+              el.scrollWidth<=el.clientWidth&&el.scrollHeight<=el.clientHeight&&
+              [...el.querySelectorAll('button')].every(b=>b.getBoundingClientRect().height>=44)
+          }))
+          continue
+        }
         await page.setViewportSize({width,height})
         await button('Prüfen · zu den Streckenoptionen').click()
         const safe=await page.locator('.rt-summary').evaluate(async el=>{
@@ -106,7 +119,7 @@ export async function inspectRouteStorageRetry(browser,root,output,{session,orig
         })
         assert.ok(safe,'Route save covered after Prüfen at '+width+' ('+state+')')
       }
-      const clip=await page.locator('.rt-summary').evaluate(el=>{
+      const clip=await page.locator(state==='exit'?'.rt-exit':'.rt-summary').evaluate(el=>{
         const {x,y,width,height}=el.getBoundingClientRect()
         // Capture at the actual scroll position reached by the runner.
         return {x:x+scrollX,y:y+scrollY,width,height,scale:1}
@@ -144,18 +157,39 @@ export async function inspectRouteStorageRetry(browser,root,output,{session,orig
     await edit()
     assert.equal(probes,1)
     assert.equal(await button('Privat').count(),0)
+    async function checkDestination(label,description){
+      const note=await button(label).evaluate(el=>document.getElementById(el.getAttribute('aria-describedby'))?.textContent)
+      assert.match(note,description)
+    }
+    const temporary=/Neuladen oder Abmelden/
+    await checkDestination('Nur im Tab behalten',temporary)
     await capture('failed')
+    const dialog=page.getByRole('dialog',{name:'Planung verlassen?'})
+    const back=page.locator('.rt-titlebar a')
+    await back.click()
+    await dialog.waitFor()
+    assert.ok(await button('Weiterplanen').evaluate(el=>el===document.activeElement))
+    await capture('exit')
+    await button('Weiterplanen').click()
+    assert.ok(await back.evaluate(el=>el===document.activeElement))
+    await page.getByRole('link',{name:'Rennen',exact:true}).click()
+    await dialog.waitFor()
+    await page.keyboard.press('Escape')
+    await dialog.waitFor({state:'hidden'})
+    assert.deepEqual([probes,searches,writes],[1,1,0])
     await retry.click()
     await button('Privat').waitFor()
     assert.equal(await page.getByLabel('Streckenname').inputValue(),name)
     assert.equal(await page.locator('.rt-choices button').nth(1).getAttribute('aria-pressed'),'true')
     assert.equal(await button('Dieser Tab').getAttribute('aria-pressed'),'true')
     assert.equal(await button('Privat').getAttribute('aria-pressed'),'false')
+    await checkDestination('Nur im Tab behalten',temporary)
     await capture('restored')
     await button('Privat').click()
     assert.deepEqual([probes,searches,writes],[2,1,0])
     allowWrite=true
-    await button('Strecke speichern').click()
+    await checkDestination('Privat speichern',/Name und genauer Verlauf.*RUNNIT-Konto/)
+    await button('Privat speichern').click()
     await page.getByRole('heading',{name,exact:true}).waitFor()
     assert.equal(page.url(),origin+'/routes?id='+saved.id)
     assert.ok(reads>=2)
@@ -180,7 +214,18 @@ export async function inspectRouteStorageRetry(browser,root,output,{session,orig
     assert.equal(await page.locator('.rt-editor').getAttribute('data-step'),'0')
     assert.equal(await page.evaluate(()=>[localStorage,sessionStorage].some(s=>Object.values(s)
       .some(value=>String(value).includes('Aero Park')))),false)
-    assert.equal(writes,1)
+    // A single waypoint is already work. Discarding it must reach the
+    // requested destination without writing even a partial version.
+    await page.getByText('Wegpunkt per Koordinaten').click()
+    await page.getByLabel('Breitengrad, Längengrad').fill('10, 0')
+    await button('Wegpunkt hinzufügen').click()
+    await page.getByRole('heading',{name:'Ziel B setzen'}).waitFor()
+    await back.click()
+    await button('Änderungen verwerfen').click()
+    await page.waitForURL(origin+'/routes')
+    await page.getByRole('link',{name:'Neue Strecke erstellen'}).waitFor()
+    assert.equal(await page.locator('.rt-course').count(),0)
+    assert.deepEqual([probes,searches,writes],[4,2,1])
     assert.deepEqual(errors,[])
     console.log('route storage retry ok')
   }finally{release.resolve();await page.close()}

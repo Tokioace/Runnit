@@ -36,7 +36,7 @@ const sent = action => req => req.url()===slotUrl && req.method()==='POST' && re
 const browser = await chromium.launch({executablePath:process.env.STREET_QA_BROWSER})
 try {
   await inspectRouteStorageRetry(browser,root,output,{session,origin,backend})
-  for (const scenario of ['finish','removed','removed-after-claim','mismatched','duel','missing-slot','claim-denied','renew-denied','expired-slot','lost','permission','late-denial','cancel','background','history']) {
+  for (const scenario of ['finish','removed','removed-after-claim','mismatched','duel','missing-slot','unknown-slot','claim-denied','renew-denied','expired-slot','lost','permission','late-denial','cancel','background','history']) {
     const history=scenario==='history'
     const completes=history || scenario==='finish'
     const page = await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block',
@@ -94,6 +94,9 @@ try {
         }
         checks.push(action)
         if(probing && scenario==='missing-slot')
+          return route.fulfill({status:404,json:{code:'PGRST202',message:
+            'Could not find the function public.route_training_slot(p_action, p_attempt_id, p_generation, p_user_id) in the schema cache'}})
+        if(probing && scenario==='unknown-slot')
           return route.fulfill({status:404,json:{code:'PGRST202',message:'Function unavailable'}})
         if(action==='claim' && scenario==='finish')await claimGate.promise
         if((action==='claim' && scenario==='claim-denied') || (action==='renew' && scenario==='renew-denied'))
@@ -473,7 +476,25 @@ try {
       assert.deepEqual(checks,['identity',...versionCheck,'duel'])
       assert.deepEqual(await calls(),{watch:0,clear:[],single:0})
       await capture('duel')
-    } else if (scenario==='missing-slot' || scenario==='claim-denied') {
+    } else if (scenario==='missing-slot') {
+      await phase('error')
+      assert.match(await panel.innerText(),/GPS-Training ist auf diesem Server noch nicht verfügbar/)
+      assert.doesNotMatch(await panel.innerText(),/Verbindung|Lauf gestoppt|Trainingsplatz/)
+      assert.equal(await start.count(),0)
+      assert.equal(await panel.getByRole('checkbox').count(),0)
+      const preview=button('Rennvorschau ohne GPS')
+      for (const [width,height] of [[320,568],[390,844]]) {
+        await page.setViewportSize({width,height})
+        await page.evaluate(()=>window.scrollTo(0,0))
+        await capture(scenario)
+        for(const control of [back,preview])await control.click({trial:true})
+      }
+      await preview.click()
+      const dialog=page.getByRole('dialog',{name:'Streckenvorschau'})
+      await dialog.getByRole('button',{name:'Vorschau schließen'}).click()
+      await dialog.waitFor({state:'hidden'})
+      assert.deepEqual(await calls(),{watch:0,clear:[],single:0})
+    } else if (scenario==='unknown-slot' || scenario==='claim-denied') {
       await phase('error')
       assert.match(await panel.innerText(),/Trainingsplatz/)
       assert.deepEqual(await calls(),{watch:0,clear:[],single:0})
@@ -588,7 +609,7 @@ try {
         await briefing('permission')
       } else await capture(scenario)
     }
-    const expected=scenario==='duel'?['identity',...versionCheck,'duel']:scenario==='missing-slot'?[...preflight,'probe']:
+    const expected=scenario==='duel'?['identity',...versionCheck,'duel']:['missing-slot','unknown-slot'].includes(scenario)?[...preflight,'probe']:
       scenario==='claim-denied'?[...preflight,'probe','claim','release']:
       scenario==='permission'?[...admitted,'release',...admitted,'release']:
       [...admitted,...(['finish','history','renew-denied','late-denial'].includes(scenario)?['renew']:[]),'release']

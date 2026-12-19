@@ -122,3 +122,14 @@
   .account-routes .rt-directory .rt-course[data-single] .rt-sketch{min-height:68px}
   .account-routes .rt-directory .rt-course[data-single]>span{font-size:1.05rem}
 }
+
+.account-routes .rt-exit {
+  margin:auto;width:min(22rem,calc(100% - 28px));max-height:calc(100dvh - 28px);
+  padding:16px;border:1px solid var(--rt-edge);border-radius:22px;color:#fff;
+  background:var(--rt-ocean);box-shadow:var(--aero-rim),0 16px 48px #0008;
+}
+.account-routes .rt-exit::backdrop{background:#00152fbd;backdrop-filter:blur(4px)}
+.account-routes .rt-exit h2{display:flex;align-items:center;gap:8px;font-size:1.1rem;font-weight:900;font-style:italic}
+.account-routes .rt-exit svg{color:var(--aero-lime);flex:none}
+.account-routes .rt-exit p{margin:10px 0 6px;line-height:1.4;color:#e3f5ff}
+.account-routes .rt-exit button{width:100%;min-height:46px;margin-top:9px;scroll-margin:4px}

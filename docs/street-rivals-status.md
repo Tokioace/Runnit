@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 19. Dezember 2026 · V492 · Sprintregeln nach einem Serverneustart · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 19. Dezember 2026 · V493 · Streckenentwürfe und Trainingszugang · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V492
+## Aktueller Prüfstand V493
+
+[V493](street-qa.md#v493) schützt Änderungen am Namen und Weg im regulären Editor. Die Sitzung und eine private Kontoversion haben getrennte, zugängliche Aktionen. Eine fehlende Trainingsschnittstelle lässt die Vorschau offen und löst keine Standortabfrage aus. Am 19. Dezember um 04:26 UTC fehlten auf RUNNIT-BETA laut Katalog der Streckenspeicher, die Trainingsreservierung und der Sprintvertrag für 60 m. Keine Änderung am Server oder der TestFlight-Version.
+
+## Prüfstand V492
 
 [V492](street-qa.md#v492) erweitert ausschließlich die Wiederherstellungsprobe. Auf der zweiten Datenbank wird nach dem Upgrade eine 60-m-Zeit festgeschrieben und nach einem Neustart wieder abgerufen. Die Tests verlangen weiterhin genau 50, 60 und 100 m als Sprintziele. Die geschützte Webvorschau bleibt auf dem geprüften App-Code von V491. Für den echten Server fehlen weiterhin eine nachgewiesene Wiederherstellung des genehmigten Backups und die geschützte Umstellung.
 

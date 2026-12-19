@@ -31,6 +31,7 @@ try{
     },{sources,width})
     await writeFile(resolve(root,name+'.webp'),Buffer.from(result,'base64'))
   }
+  await sheet('training-access',['training/unknown-slot-390','training/missing-slot-390','training/missing-slot-320'],300)
   await sheet('finish',['training/history-ghost-finish-390','training/route-card-390','training/history-ghost-finish-insets-390','training/route-card-320'],222)
   await sheet('map',['map/map-classic-denied-390','map/map-classic-ready-390','map/map-retry-390','map/map-list-390'],260)
   await sheet('account',['account/account-profile','account/account-creator'],240)
