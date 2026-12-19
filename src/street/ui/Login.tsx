@@ -1,3 +1,4 @@
+import { sprintRouteRedirect } from '../../lib/sprintNavigation'
 import {useEffect,useState,type ReactNode} from 'react'
 import {Link,Navigate,useSearchParams} from 'react-router-dom'
 import {ArrowLeft,ChevronRight,Eye,EyeOff} from 'lucide-react'
@@ -18,7 +19,9 @@ function publicDestination(pathname:string,search:string){
 }
 
 function loginDestination(next:string|null){
-  const target=next?.startsWith('/') && /^\/[a-z0-9-]+(?:\?[a-zA-Z0-9&=_-]+)?$/.test(next)?next:'/'
+  const candidate=next?.startsWith('/') && /^\/[a-z0-9-]+(?:\?[a-zA-Z0-9&=_-]+)?$/.test(next)?next:'/'
+  const [route,query='']=candidate.split('?')
+  const target=sprintRouteRedirect(route,query)??candidate
   const [path,search='']=target.split('?')
   const sprint=path==='/ghost-run'||path==='/map'
   const mode=path==='/map'?'1v1':new URLSearchParams(search).get('mode')==='ghost'?'Ghost':'Solo'

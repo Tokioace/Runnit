@@ -174,3 +174,7 @@ SQL
 # committed copy before the next test uses the unchanged schema database.
 [[ $(docker inspect --format '{{.HostConfig.NetworkMode}}' "$db") == none ]]
 docker exec "$db" bash /tmp/db/release-candidates/test_sprint_restore.sh
+# Only these two generated scripts may inherit a restrictive runner umask.
+docker exec "$db" chmod 0644 /tmp/db/release-candidates/upgrade_sprint_slots.sql \
+  /tmp/db/release-candidates/test_clock_in_transaction.sql
+docker exec --user postgres "$db" bash /tmp/db/release-candidates/test_sprint_cluster_restore.sh

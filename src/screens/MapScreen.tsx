@@ -1177,6 +1177,9 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
   React.useLayoutEffect(() => () => setRaceAudioMuted(false), []);
   const [matchedNames, setMatchedNames] = useState<Record<string, string>>({});
   const joiningRunRef = useRef<string | null>(null);
+  // Keep the tap lock while authorization is in progress. Once invalidated,
+  // even a new open offer with the same ID requires another deliberate tap.
+  const checkingOffer = useRef<OpenRun | null>(null);
   const hostingRunPendingRef = useRef(false);
   const matchStartHandledRef = useRef<string | null>(null);
   const duelStartLatch = useRef(createDuelStartLatch());
@@ -2059,6 +2062,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
             // A withdrawn offer might have been hidden by a temporary block.
             // Retire the marker immediately, but do not tombstone the ID.
             const retired = new Set<string>(payload.retired);
+            if (checkingOffer.current && retired.has(checkingOffer.current.id)) checkingOffer.current = null;
             if (retired.size) {
               offerRevision.current++;
               setOpenRuns(previous => previous.filter(run => !retired.has(run.id)));
@@ -2069,6 +2073,14 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
             return;
           }
           if (!row) return;
+          // Realtime can arrive before React commits the updated marker list.
+          const choice = checkingOffer.current;
+          if (choice && choice.id === row.id &&
+              (row.status !== 'open' || row.target_distance_m !== choice.targetDistanceM ||
+               row.host_user_id !== choice.hostUserId ||
+               (typeof row.expires_at === 'string' && !isOpenEventAvailable(row.expires_at)))) {
+            checkingOffer.current = null;
+          }
           if (payload.eventType === 'DELETE' || row.status !== 'open') {
             knownNonOpenRunIdsRef.current.add(row.id);
             setRegionalRuns(previous => removeRaceById(previous, row.id));
@@ -2749,11 +2761,18 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
     }
     
     joiningRunRef.current = run.id;
+    checkingOffer.current = run;
     setRaceNotice('Beitritt wird geprüft …');
     try {
       // Inspect the RPC response, not just a Realtime event which iOS may miss.
       const access = await requestDuelAccess(authUser);
       if (finishAccountRef.current !== authUser.id || joiningRunRef.current !== run.id) return;
+      if (checkingOffer.current !== run) {
+        setRaceNotice('Angebot geändert. Wähle dein Duell erneut.');
+        setDiscoveryRefreshTick(tick => tick + 1);
+        return;
+      }
+      checkingOffer.current = null;
       if (knownNonOpenRunIdsRef.current.has(run.id) || (run.expiresAt && !isOpenEventAvailable(run.expiresAt))) {
         setRaceNotice('Dieses Rennen ist bereits besetzt oder nicht mehr verfügbar.');
         setDiscoveryRefreshTick(tick => tick + 1);
@@ -2803,6 +2822,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
       if (kind !== 'permission') requestMatchRecoveryRef.current?.();
     } finally {
       joiningRunRef.current = null;
+      checkingOffer.current = null;
     }
   };
 
@@ -2822,6 +2842,13 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
     ((isSprintDistance(run.targetDistanceM) && run.targetDistanceM === run.distanceMeters) || (!!authUser && run.hostUserId === authUser.id)) &&
     (!plan || (run.reservedPost === plan.post && run.hostUserId === plan.host))
   ), [openRuns,plan,conflict,authUser?.id]);
+  React.useLayoutEffect(() => {
+    const choice = checkingOffer.current;
+    if (choice && (hasOpenOffer || !shownRuns.some(item =>
+      item.id === choice.id && item.hostUserId === choice.hostUserId &&
+      item.targetDistanceM === choice.targetDistanceM && item.reservedPost === choice.reservedPost &&
+      (!item.expiresAt || isOpenEventAvailable(item.expiresAt))))) checkingOffer.current = null;
+  }, [shownRuns, hasOpenOffer]);
   const joinArcadeRun = (id: string) => {
     if (hasOpenOffer) {
       setArcadeMapView('list');

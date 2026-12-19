@@ -1,0 +1,39 @@
+import { SPRINT_DISTANCES } from './sprintDistance.ts';
+
+export function invalidSprintDistance(params: URLSearchParams) {
+  const values = params.getAll('distance');
+  return values.length > 1 || (values.length === 1 && !SPRINT_DISTANCES.some(m => String(m) === values[0]));
+}
+
+/** Reject ambiguous sprint links before mounting a race or forwarding a login.
+ * Keep bare public links. Invitations require an explicit, single distance.
+ * Never carry a private context or an automatic start flag to the picker. */
+export function sprintRouteRedirect(pathname: string, search: string, supportsInvites = true) {
+  // React Router also matches encoded segments, mixed case and trailing slashes.
+  let path: string;
+  try { path = decodeURIComponent(pathname).toLowerCase(); }
+  catch { return null; }
+  while (path.endsWith('/')) path = path.slice(0, -1);
+  const params = new URLSearchParams(search);
+  const invalid = invalidSprintDistance(params);
+  const reserved = path === '/map' && params.has('private');
+  const shared = path === '/ghost-run' && (params.has('post') || params.has('room'));
+  if (reserved || shared) {
+    // The regular entry has no private-plan or shared-ghost reader.
+    // It must not turn a Street-only invitation into a public challenge.
+    if (!supportsInvites || invalid || !params.has('distance')) return '/rivals';
+    // The private-plan reader is bound to the exact map path. A router
+    // alias must never open the public host flow for a private invitation.
+    if (reserved && (pathname !== '/map' || params.getAll('private').length !== 1 || params.get('private') !== '1')) return '/rivals';
+    if (shared) {
+      const post = Number(params.get('post'));
+      if (params.getAll('room').length !== 1 || !params.get('room') ||
+          params.getAll('post').length !== 1 || !Number.isSafeInteger(post) || post <= 0 ||
+          String(post) !== params.get('post')) return '/rivals';
+    }
+  }
+  if (!invalid) return null;
+  if (path === '/leaderboard') return '/leaderboard';
+  if (path === '/rivals' || path.startsWith('/community-profile/')) return '/rivals';
+  return ['/map', '/ghost-run', '/races', '/demo', '/start'].includes(path) ? '/races' : null;
+}

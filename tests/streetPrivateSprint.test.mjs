@@ -219,6 +219,7 @@ test('private map navigation is scoped to the current pair and never encodes the
   const plan={room:'room',host:'a',peer:'b',name:'A',post:315,slot:Date.now(),distance:60}
   assert.equal(readPlan(link,{plan},'b'),plan)
   for(const [search,state,id] of [[link,null,'a'],[link,{plan},'c'],[link,{plan},''],
+    [link+'&distance=75',{plan},'b'],[link+'&distance=60',{plan},'b'],[link+'&private=1',{plan},'b'],
     ['?distance=100&private=1',{plan},'b'],['?distance=60',{plan},'a'],[link,{plan:{...plan,post:0}},'b']]){
     assert.equal(readPlan(search,state,id),undefined)
   }

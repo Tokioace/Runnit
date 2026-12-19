@@ -1,3 +1,4 @@
+import { sprintRouteRedirect } from '../lib/sprintNavigation.ts'
 import { isSprintDistance } from '../lib/sprintDistance.ts'
 
 // The agreed slot authorizes a private start strictly inside ±1 hour.
@@ -9,6 +10,7 @@ export type SprintPlan = {
   post:number;room:string;slot:number;host:string;peer:string;name:string;distance:number
 }
 export function readPlan(search:string,state:unknown,userId?:string):SprintPlan|undefined {
+  if(sprintRouteRedirect('/map',search))return
   const params=new URLSearchParams(search)
   const p=(state as {plan?:SprintPlan}|null)?.plan
   if(!p||!userId||!Number.isSafeInteger(p.post)||p.post<=0||params.get('private')!=='1'||

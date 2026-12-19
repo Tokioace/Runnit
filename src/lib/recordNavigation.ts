@@ -2,12 +2,7 @@ import { SPRINT_DISTANCES, duelMapEntry, isSprintDistance, requestedSprint, type
 
 export type RecordTab = 'rivals' | 'ladder' | 'records';
 
-// Replace unsupported or ambiguous bookmarks before mounting a board or
-// loading any times. Drop the whole query, including private return values.
-export function invalidRankingDistance(params:URLSearchParams) {
-  const values=params.getAll('distance');
-  return values.length>1 || (values.length===1 && !SPRINT_DISTANCES.some(m=>String(m)===values[0]));
-}
+export { invalidSprintDistance as invalidRankingDistance } from './sprintNavigation.ts';
 
 export function recordSelection(search:string):{tab:RecordTab;distance:SprintDistance} {
   const params=new URLSearchParams(search);

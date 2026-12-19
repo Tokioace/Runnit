@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 19. Dezember 2026 · V486 · Explizite Sprintziele und Widerruf · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 19. Dezember 2026 · V487 · Alte Rennlinks und getrennte Wiederherstellung · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V486
+## Aktueller Prüfstand V487
+
+[V487](street-qa.md#v487) führt veraltete Links zur Sprintauswahl zurück, bevor die Karte, der Ghost oder eine Demo startet. Gültige Links mit einem Ziel von 50, 60 oder 100 m bleiben erhalten. Bei widersprüchlicher Einladung öffnet die App die Rivalen. Eine geänderte oder verschwundene Challenge braucht einen neuen bewussten Beitritt. Frei erstellte Strecken bleiben unverändert.
+
+## Prüfstand V486
 
 [V486](street-qa.md#v486) verlangt eine ausdrückliche Rennlänge beim Erstellen, Finden und Bestätigen eines Duells. Bei unvollständigen offenen Meldungen verschwindet die alte Markierung. Die App fragt weitere Angebote erneut ab und behandelt eine spätere gültige Meldung desselben Duells normal. Freie Strecken bleiben unabhängig vom Sprintfilter. Eine unterbrochene Verlaufsabfrage darf in der laufenden Sitzung keinen bereits zugänglichen Widerruf verhindern.
 

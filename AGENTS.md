@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 19.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V486
+Stand 19.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V487
 
 ## Jetzt einsteigen
 
@@ -18,6 +18,7 @@ Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritt
 
 - Vorrang seit 17.12. hat die externe Beta. Die Überarbeitung der Hände ist beendet. Creator und Replay parallel zur Integration weiterentwickeln. Die bisherige interne TestFlight-Diagnose ist keine externe Freigabe.
 - Eine eigene Art Direction prüft den vollständigen Ablauf mit der Referenzmatrix und realen Renderings, schlägt konkrete Verbesserungen vor und setzt die ausgewählten Entwürfe um. Regelmäßig die Übersicht aktualisieren und kleine Bildschirme, Fehlerzustände und Zwischenansichten einschließen.
+- V487 [Alte Rennlinks und getrennte Wiederherstellung](docs/street-qa.md#v487). Alte oder mehrdeutige Sprintlinks immer vor der Rennansicht zur Auswahl zurückführen. Kein automatischer Start, kein Standardduell. Einladungen ohne bestätigten Kontext führen zu den Rivalen. Die [getrennte Wiederherstellungsprobe](docs/fresh-database-rehearsal.md#v487--independent-postgresql-cluster-in-ci) verwendet ausschließlich synthetische Konten.
 - V486 [Explizite Sprintziele und Widerruf](docs/street-qa.md#v486). Auf der Karte nie einen Suchradius, einen Stadteintrag ohne Ziel oder eine leere Serverantwort als Sprintlänge auslegen. Bei ungültiger Distanz nur das Absagen eigener Angebote ermöglichen. [Replay im internen Paket](docs/ios-native-preview.md#v486--gemeinsame-replays-im-bestehenden-ios-workflow) bleibt ohne getrennte Nachweise aus.
 - V485 [Alte Zielantworten und zeitgleiche Sprints](docs/street-qa.md#v485). Nach einem leeren Abruf aus 951 darf nur für ein aktives Sprintziel ein erneutes Senden möglich sein. Der Verlauf darf einen Widerruf ohne Zugriff auf die Laufspuren anfordern. Den [Replay-Ablauf](docs/duel-replay.md#v485--widerruf-nach-dem-schließen-des-zielbilds) vor einer Aktivierung im signierten Paket separat nachweisen.
 - V484 [Neue Ergebnisse und private Rivalen](docs/street-qa.md#v484). Nur aktuelle Sprintziele dürfen einen neuen Zieleinlauf oder einen Kontakt zwischen zwei Konten begründen. Bereits gespeicherte Bestätigungen müssen bei Wiederholung lesbar bleiben. Die Umstellungsprobe prüft beide Konten und die Löschung der Testdaten.

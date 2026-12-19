@@ -77,7 +77,7 @@ test('timed-out join releases its lock without retiring the marker or starting a
  const joinDuel=new Function('bindDuelAccess','withRequestDeadline',js+'return joinDuel;')(bindDuelAccess,fn=>withRequestDeadline(fn,25));
  const map=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8');
  const block=map.slice(map.indexOf('const handleJoinRun ='),map.indexOf('// Both views use the exact same secure callbacks')).replace('(run: OpenRun)','(run)');
- const setup=new Function('requestDuelAccess','legacySprint60','requireRaceAccount','currentUser','authUser','joiningRunRef','finishAccountRef','race','activeDuelIdRef','unconfirmedRecoveryHintRef','hostingRunPendingRef','knownNonOpenRunIdsRef','isOpenEventAvailable','setOpenRuns','setHostedOpenDuels','setRegionalRuns','setSelectedRunId','setDiscoveryRefreshTick','setRaceNotice','supabase','joinDuel','applyMatchedDuel','endedDuelIdsRef','completedDuelIdsRef','classifyDuelJoinError','requestMatchRecoveryRef','removeRaceById','isSprintDistance','awaitingFinish',block+'return handleJoinRun;').bind(null,requestDuelAccess,legacySprint60);
+ const setup=new Function('requestDuelAccess','legacySprint60','requireRaceAccount','currentUser','authUser','joiningRunRef','finishAccountRef','race','activeDuelIdRef','unconfirmedRecoveryHintRef','hostingRunPendingRef','knownNonOpenRunIdsRef','isOpenEventAvailable','setOpenRuns','setHostedOpenDuels','setRegionalRuns','setSelectedRunId','setDiscoveryRefreshTick','setRaceNotice','supabase','joinDuel','applyMatchedDuel','endedDuelIdsRef','completedDuelIdsRef','classifyDuelJoinError','requestMatchRecoveryRef','removeRaceById','isSprintDistance','awaitingFinish','checkingOffer',block+'return handleJoinRun;').bind(null,requestDuelAccess,legacySprint60);
  for(const target of [50,60,100])for(const retire of ['none','account','matched']){
   const run={id:'race',hostUserId:'host',targetDistanceM:target,distanceMeters:target};
   const account={current:'runner'},joining={current:null},active={current:null},known={current:new Set()},notices=[],calls=[],transitions=[],reads=[],markers=[];
@@ -88,13 +88,31 @@ test('timed-out join releases its lock without retiring the marker or starting a
    return calls.length===1?new Promise(r=>{release=r;}):Promise.resolve({data:row,error:null});
   }})};
   const mutate=()=>markers.push('retired');
-  const join=setup(()=>true,{}, {id:'runner'},joining,account,{status:'idle'},active,{current:null},{current:false},known,()=>true,mutate,mutate,mutate,mutate,()=>{},v=>notices.push(v),supabase,joinDuel,v=>transitions.push(v),{current:new Set()},{current:new Set()},classifyDuelJoinError,{current:()=>reads.push('recovery')},removeRaceById,isSprintDistance,()=>false);
+  const checkingOffer={current:null};
+  const join=setup(()=>true,{}, {id:'runner'},joining,account,{status:'idle'},active,{current:null},{current:false},known,()=>true,mutate,mutate,mutate,mutate,()=>{},v=>notices.push(v),supabase,joinDuel,v=>transitions.push(v),{current:new Set()},{current:new Set()},classifyDuelJoinError,{current:()=>reads.push('recovery')},removeRaceById,isSprintDistance,()=>false,checkingOffer);
   for(const targetDistanceM of [75,undefined,null,'60',0,target===60?100:60]){
    await join({...run,targetDistanceM});
    assert.match(notices.pop(),/nicht gestartet/);
   }
   assert.equal(calls.length,0);assert.equal(joining.current,null);
-  const first=join(run);await Promise.resolve();assert.equal(joining.current,'race');assert.ok(signal instanceof AbortSignal);
+  const update=new Function('row','checkingOffer','isOpenEventAvailable',
+    map.split('// Realtime can arrive before React commits the updated marker list.')[1].split("if (payload.eventType === 'DELETE'")[0]);
+  const original={id:run.id,status:'open',host_user_id:run.hostUserId,target_distance_m:target};
+  for(const changed of [{target_distance_m:75},{target_distance_m:undefined},{target_distance_m:target===60?100:60},
+    {host_user_id:'other'},{status:'matched'},{expires_at:'expired'}]){
+    const attempt=join(run);
+    assert.equal(checkingOffer.current,run);
+    update({...original,...changed},checkingOffer,()=>false);
+    update(original,checkingOffer,()=>true);
+    await attempt;
+    assert.equal(joining.current,null);
+    assert.equal(calls.length,0);
+    assert.deepEqual(notices.splice(0),['Beitritt wird geprüft …','Angebot geändert. Wähle dein Duell erneut.']);
+  }
+  const first=join(run);
+  update({...original,id:'unrelated',target_distance_m:75},checkingOffer,()=>true);
+  update(original,checkingOffer,()=>true);
+  await Promise.resolve();assert.equal(joining.current,'race');assert.ok(signal instanceof AbortSignal);
   await join(run);assert.equal(calls.length,1);
   if(retire==='account')account.current=null;
   if(retire==='matched')active.current='race';

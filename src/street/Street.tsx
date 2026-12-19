@@ -1,3 +1,4 @@
+import { sprintRouteRedirect } from '../lib/sprintNavigation'
 import { cityMode } from './city/mode'
 import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from 'react'
 import { Link, Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router-dom'
@@ -82,6 +83,8 @@ function Profile({userId,name}:Account){
 export default function Street(){
   const ended=useSyncExternalStore(observeSession,sessionEnded)
   const {pathname,search}=useLocation()
+  const redirect=sprintRouteRedirect(pathname,search)
+  if(redirect)return <Navigate replace to={redirect}/>
   if(!ended)return <Session/>
   return <ExpiredSession pathname={pathname} search={search}/>
 }

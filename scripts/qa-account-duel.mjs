@@ -2122,7 +2122,10 @@ async function exerciseDuels(browser,root,output) {
           if(++completedFittings===2)bothFitted.resolve()
           await bothFitted.promise
         }
-        await page.goto(origin+'/map?distance='+distance,{waitUntil:'domcontentloaded'})
+        // Restore the old server match from a clean entry. A retired
+        // sprint URL now leads back to the picker before mounting the map.
+        const entry=distance===75?'/map':'/map?distance='+distance
+        await page.goto(origin+entry,{waitUntil:'domcontentloaded'})
         await page.locator('.race-arcade-lobby').waitFor({timeout:20000})
         if(checkActivation)assert.equal(probes,1)
         if(paired)assert.equal(await page.locator('#arcade-lobby-title b').textContent(),'1v1 · '+distance+' m')

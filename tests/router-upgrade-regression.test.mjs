@@ -1,3 +1,5 @@
+import { sprintRouteRedirect } from '../src/lib/sprintNavigation.ts';
+import { requestedSprint, duelMapEntry } from '../src/lib/sprintDistance.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -136,7 +138,11 @@ test('secondary account views load on demand with their original account props a
       assert.ok(element.includes(history
         ? "auth.user?.sessionSignal && menu.get('view') !== 'week' && menu.get('classic') !== '1' ? <AccountHistory"
         : "menu.get('view') === 'records' || menu.get('classic') === '1' ? <LeaderboardScreen"));
-      if (!history) assert.ok(element.includes('invalidRankingDistance(menu) ? <Navigate to="/leaderboard" replace/>'));
+      if (!history) {
+        const redirect = source.indexOf('if (redirect) return <Navigate to={redirect} replace />;');
+        assert.ok(redirect > 0 && redirect < source.indexOf('<Routes>'));
+        assert.equal(sprintRouteRedirect('/leaderboard', '?distance=75'), '/leaderboard');
+      }
       assert.equal(element.match(/<Nav /g)?.length, 1);
       assert.ok(element.endsWith("} <Nav userId={auth.user?.id} account/> </>}"));
       assert.doesNotMatch(source, /styles\/(?:statsPerformance|runnitCompetition|legendsShowcase)\.css/);
@@ -157,4 +163,56 @@ test('secondary account views load on demand with their original account props a
     const screenSource = readFileSync(new URL('../src/screens/' + path + '.tsx', import.meta.url), 'utf8');
     for (const style of styleNames) assert.ok(!screenSource.includes("import '../styles/" + style + "';"));
   }
+});
+
+test('invalid public sprint links lose all start flags and private values before a race mounts', () => {
+  const street = readFileSync(new URL('../src/street/Street.tsx', import.meta.url), 'utf8');
+  assert.match(source, /const redirect = sprintRouteRedirect\(location.pathname, location.search, false\);\s*if \(redirect\) return <Navigate to=\{redirect\} replace \/>/);
+  assert.match(street, /sprintRouteRedirect\(pathname,search\)\s*if\(redirect\)return <Navigate replace to=\{redirect\}\/>\s*if\(!ended\)return <Session\/>/);
+  for (const path of ['/map','/MAP/','/%6dap','/ghost-run','/races','/demo','/start']) {
+    for (const query of ['distance=75','distance=%37%35','distance=60&distance=75','distance=75&distance=60',
+      'distance=60&distance=60','distance=50&distance=100','distance=060','distance=','distance=60.0','distance=90']) {
+      assert.equal(sprintRouteRedirect(path, '?start=1&mode=ghost&duel=1&'+query+'&next=secret'), '/races');
+    }
+    for (const query of ['', '?mode=solo', '?distance=50', '?distance=60&mode=live', '?distance=100&view=stadium&start=1']) {
+      assert.equal(sprintRouteRedirect(path, query), null);
+    }
+  }
+  for (const path of ['/routes','/stats','/profile','/login','/auth/callback']) {
+    assert.equal(sprintRouteRedirect(path, '?distance=75&run=track'), null);
+  }
+  for (const signedIn of [true,false]) assert.equal(duelMapEntry(75,signedIn),'/races');
+});
+
+test('private and shared challenges cannot become public races via an ambiguous link', () => {
+  for (const [path,invite] of [['/map','private=1'],['/ghost-run','mode=ghost&room=red&post=7']]) {
+    for (const distance of ['','&distance=75','&distance=60&distance=75','&distance=100&distance=100']) {
+      assert.equal(sprintRouteRedirect(path,'?'+invite+distance),'/rivals');
+    }
+    for(const distance of [50,60,100]){
+      const query='?'+invite+'&distance='+distance;
+      assert.equal(sprintRouteRedirect(path,query),null);
+      assert.equal(sprintRouteRedirect(path,query,false),'/rivals');
+    }
+  }
+  assert.equal(sprintRouteRedirect('/map','?distance=60&private=1&private=0'),'/rivals');
+  assert.equal(sprintRouteRedirect('/MAP/','?distance=60&private=1'),'/rivals');
+  for(const invite of ['post=7','room=abc&post=0','room=abc&post=7&post=8','room=abc&post=07','room=abc&post=7&room=b'])
+    assert.equal(sprintRouteRedirect('/ghost-run','?distance=60&'+invite),'/rivals');
+});
+
+test('isolated login validates nested sprint links before constructing labels and recovery links',()=>{
+  const login=readFileSync(new URL('../src/street/ui/Login.tsx', import.meta.url), 'utf8');
+  const functions=login.slice(login.indexOf('function publicDestination('),login.indexOf('// The hard reload'));
+  const js=ts.transpileModule(functions,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText;
+  const resolve=new Function('sprintRouteRedirect','requestedSprint',js+'return loginDestination;')(sprintRouteRedirect,requestedSprint);
+  for(const path of ['/map?distance=75','/ghost-run?mode=ghost&distance=60&distance=75','/demo?start=1&distance=75']) {
+    const result=resolve(path);
+    assert.equal(result.target,'/races');
+    assert.equal(result.sprint,false);
+    assert.doesNotMatch(result.back+result.publicTarget,/distance=|start=/);
+  }
+  assert.equal(resolve('/map?distance=75&private=1').target,'/rivals');
+  for(const path of ['/map','/map?distance=60','/ghost-run?mode=ghost&distance=50','/routes?run=track'])
+    assert.equal(resolve(path).target,path);
 });

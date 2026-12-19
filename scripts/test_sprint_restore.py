@@ -63,6 +63,78 @@ printf '%064d|%064d\\n' "0x$instance" "0x$data"
             calls = Path(temp, 'calls')
             return result.returncode, calls.read_text().splitlines() if calls.exists() else []
 
+    def test_disposable_cluster_rejects_bad_copies_before_upgrading(self):
+        # Substitute every database executable. No Docker or sockets here.
+        script = INVENTORY.with_name('test_sprint_cluster_restore.sh').read_text()
+        wrapper = INVENTORY.with_name('test_sprint_transition_preflight.sh').read_text()
+        self.assertLess(wrapper.index('HostConfig.NetworkMode'), wrapper.index('docker exec --user postgres'))
+        self.assertIn('test_sprint_cluster_restore.sh', wrapper)
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            program = script.replace('/tmp/db/release-candidates', temp).replace('/tmp/runnit-cluster.', temp + '/c.')
+            fake = root / 'fake'
+            fake.write_text(r"""#!/bin/bash
+set -eu
+case "${0##*/}" in
+  id) echo postgres ;;
+  initdb) mkdir "$2" ;;
+  pg_ctl)
+    if [[ ${!#} == start ]]; then touch "$2/postmaster.pid"
+    else echo stopped >>calls; fi ;;
+  createdb) [[ $* == *'--template=template0 runnit_951_restored' ]] ;;
+  pg_dump)
+    [[ $* == *'-h /var/run/postgresql --format=custom --dbname=runnit_951_source' ]]
+    echo payload
+    [[ $CASE != broken ]] ;;
+  pg_restore)
+    [[ $* != *'/var/run/postgresql'* && $* == *'--single-transaction --exit-on-error --dbname=runnit_951_restored' ]]
+    grep -qx payload ;;
+  psql)
+    source=false
+    [[ $* != *'/var/run/postgresql'* ]] || source=true
+    case "${!#}" in
+      postgres) cat >/dev/null ;;
+      sprint_restore_951.sql)
+        sys=1; data=2
+        if ! $source; then
+          [[ $CASE == same ]] || sys=3
+          [[ $CASE != drift ]] || data=4
+        elif [[ -e read && $CASE == changed ]]; then data=4
+        else touch read; fi
+        printf 't'; printf '|t%.0s' {1..17}
+        printf '\n%064d|%064d\n' "$sys" "$data" ;;
+      test_sprint_history_rows.sql|test_sprint_restore_check.sql)
+        echo rows
+        if ! $source && [[ $CASE == altered && ${!#} == test_sprint_history_rows.sql ]]; then echo changed; fi ;;
+      test_sprint_restored_upgrade.sql)
+        ! $source || exit 1
+        [[ $* == *'-d runnit_951_restored '* ]]
+        echo upgrade >>calls ;;
+      sprint_transition_preflight.sql)
+        [[ $CASE != invalid ]] || exit 1
+        printf 't'; printf '|t%.0s' {1..15} ;;
+      *) exit 2 ;;
+    esac ;;
+  *) exit 2 ;;
+esac
+""")
+            fake.chmod(0o700)
+            for name in ('id', 'psql', 'initdb', 'pg_ctl', 'createdb', 'pg_dump', 'pg_restore'):
+                (root / name).symlink_to(fake)
+            for case in ('match', 'same', 'drift', 'changed', 'broken', 'invalid', 'altered'):
+                with self.subTest(case=case):
+                    (root/'calls').write_text('')
+                    (root/'read').unlink(missing_ok=True)
+                    env = dict(PATH=temp + ':/usr/bin:/bin', PG_MAJOR='17', POSTGRES_USER='postgres',
+                               POSTGRES_DB='runnit_schema_test', CASE=case)
+                    result = subprocess.run(['bash','-x'], input=program, env=env, text=True,
+                                            capture_output=True, timeout=6)
+                    self.assertEqual(result.returncode == 0, case == 'match', result.stderr)
+                    self.assertNotIn('0'*24, result.stdout + result.stderr)
+                    upgraded = case in ('match', 'invalid', 'altered')
+                    self.assertEqual((root/'calls').read_text().splitlines(),
+                                     ['upgrade', 'stopped'] if upgraded else ['stopped'])
+
     def test_requires_distinct_clusters_and_stable_source(self):
         self.assertEqual(self.exercise('match'), (0, ['source', 'recovery', 'source']))
         for case in ('same', 'changed', 'drift', 'failure', 'malformed'):

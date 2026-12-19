@@ -1233,6 +1233,28 @@ try {
     assert.equal(await launch.evaluate(()=>window.menuPlays.early),0,'Lobby play attempted before Home')
     assert.deepEqual(errors,[])
   } finally { await launch.close() }
+  // A stale link must never turn into an automatic start or a 50 m offer.
+  // Inspect the regular entry before loading the timed menu tests below.
+  const retired=await context.newPage()
+  try {
+    const mounted=[]
+    retired.on('request',req=>{
+      const path=new URL(req.url()).pathname
+      if(/\/(MapScreen|GhostRunScreen|RacePreview)-[^/]+\.js$/.test(path) ||
+        /\/rpc\/(join_duel|get_duels_nearby)$/.test(path))mounted.push(path)
+    })
+    for(const url of ['/map?distance=75&view=list','/ghost-run?mode=ghost&distance=60&distance=75',
+      '/demo?distance=%37%35&start=1&duel=1']){
+      await retired.goto(origin+url)
+      await retired.waitForURL(origin+'/races')
+      const hero=retired.locator('.sr-race-hero')
+      await hero.waitFor()
+      assert.deepEqual(await hero.locator('.sr-race-picks button').allTextContents(),['50 m','60 m','100 m'])
+      assert.equal(await retired.locator('a[href*="distance=75"],[data-sprint=running]').count(),0)
+    }
+    assert.deepEqual(mounted,[])
+    console.log('Retired sprint links return to the three-distance picker without entering a race')
+  }finally{await retired.close()}
   // Independent tabs, one fresh and one with an older Ghost selection.
   // Hold the sprint module until a second tap and keyboard navigation.
   for (const choice of ['','?distance=50&mode=solo']) {
