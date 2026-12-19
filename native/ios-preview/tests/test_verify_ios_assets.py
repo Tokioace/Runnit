@@ -324,12 +324,24 @@ class HistoricalExportTest(unittest.TestCase):
                      'certificate leaf = H"a9993e364706816aba3e25717850c26c9cd0d89d"'):
             self.assertIn(part, requirement)
 
-    def candidate(self, **overrides):
+    def candidate(self, *, signed_beta=True, **overrides):
+        if signed_beta is None:
+            self.ent.pop("beta-reports-active", None)
+        else:
+            self.ent["beta-reports-active"] = signed_beta
         self.info.update(CFBundleShortVersionString="1.1", CFBundleVersion="1002")
         self.write_info()
         env = {"UPLOAD_TESTFLIGHT": "true", "APPLE_TEAM_ID": self.team, "PREVIOUS_APP_ID": self.app_id}
         with patch.dict(verifier.os.environ, {**env, **overrides}, clear=True):
             verifier.verify_candidate_signature(self.app, "1002")
+
+    def test_profile_authorization_cannot_replace_signed_testflight_entitlement(self):
+        for upload in ("false", "true"):
+            for value in (None, False, 1, "true"):
+                with self.subTest(upload=upload, value=value):
+                    with self.assertRaisesRegex(ValueError, "signed TestFlight entitlement"):
+                        self.candidate(signed_beta=value, UPLOAD_TESTFLIGHT=upload)
+        self.assertEqual(self.stdout.getvalue(), "")
 
     def test_candidate_accepts_creation_instant_but_rejects_expiration_instant(self):
         second = timedelta(seconds=1)

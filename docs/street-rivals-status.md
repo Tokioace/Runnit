@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 19. Dezember 2026 · V482 · Kontoprüfung im iOS-Build und Wiederverbindung · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 19. Dezember 2026 · V483 · Duellkarte ohne alte Startaufforderung · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V482
+## Aktueller Prüfstand V483
+
+[V483](street-qa.md#v483) entfernt die falsche Bereitschaftsaufforderung beim Zurückkehren zur Karte. Der gemeinsame Player für Zielansicht, Konto und Streckenbestzeit ist vom Start der Lobby entkoppelt. Die bisher leere Fläche neben dem 1v1-Zeitvergleich führt erkennbar zu Runner DNA. V482 bestand fünf von sechs Prüfungen, der erneute Browsertest läuft mit den beiden Korrekturen. Der reale Server verwendet weiterhin die bisherige Fassung.
+
+## Prüfstand V482
 
 [V482](street-qa.md#v482) bereitet die beiden Kontofunktionen für denselben signierten Build vor. Der neue Schalter bleibt aus, bis die geprüften Texte und die Bearbeitung von Löschanträgen bestätigt sind. Im Crew-Chat soll die erneute Verbindung den Entwurf erhalten, der Replay-Player kann nach einem Ladefehler erneut angefordert werden. Die Streckenüberschrift ist sofort sichtbar. Im Creator wird der Grafikkontext nach dem Entfernen der Zeichenfläche freigegeben. GitHub-Prüfung und visueller Vergleich stehen aus.
 

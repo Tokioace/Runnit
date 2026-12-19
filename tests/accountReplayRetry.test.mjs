@@ -4,8 +4,7 @@ import { readFileSync } from 'node:fs';
 import { jsx, jsxs } from 'react/jsx-runtime';
 import ts from 'typescript';
 
-const source = readFileSync(new URL('../src/components/race/AccountReplay.tsx', import.meta.url), 'utf8');
-const load = new Function('exports', 'require', ts.transpileModule(source, {
+const load = path => new Function('exports', 'require', ts.transpileModule(readFileSync(new URL(path, import.meta.url), 'utf8'), {
   compilerOptions:{target:ts.ScriptTarget.ES2022, module:ts.ModuleKind.CommonJS, jsx:ts.JsxEmit.ReactJSX},
 }).outputText);
 
@@ -27,20 +26,24 @@ function fixture() {
       return () => result ??= importPlayer().then(module => module.default);
     },
   };
-  load(component, name => {
+  const panelModule = {};
+  const resolveModule = name => {
     switch (name) {
       case 'react': return hooks;
       case 'react/jsx-runtime': return {jsx, jsxs};
       case '../../styles/accountReplay.css': return {};
       case '../../lib/raceTimeDisplay': return {preciseDuelFinish: () => false};
       case '../../lib/sprintGhost': return {decodeGhost: (_, run) => run};
-      case '../../street/ui/SprintReplay':
+      case '../../street/ui/ReplayPanel': return panelModule;
+      case './SprintReplay':
         requests++;
         if (offline) throw new Error('asset unavailable');
         return {default:player};
       default: throw new Error(name);
     }
-  });
+  };
+  load('../src/street/ui/ReplayPanel.tsx')(panelModule, resolveModule);
+  load('../src/components/race/AccountReplay.tsx')(component, resolveModule);
   const run = {timeMs:8500,points:[]};
   const render = extra => {
     const panel = component.default({mode:'duel',distance:60,userId:'a',run,ms:run.timeMs,...extra})?.props.children;

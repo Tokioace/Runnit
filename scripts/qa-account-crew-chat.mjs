@@ -336,6 +336,10 @@ try{
     await current()
     assert.equal(await input.inputValue(),draft)
     assert.ok(await input.evaluate(el=>document.activeElement===el))
+    // The older-page capture scrolled to the first post. Refresh preserves
+    // the reader's position, so resume following before expecting a null cursor.
+    await thread.getByRole('log').evaluate(log=>{log.scrollTop=log.scrollHeight})
+    await frame()
     // Neither event by itself implies a page suspension or a new identity.
     for(const event of ['focus','online']){
       await recheck(event)

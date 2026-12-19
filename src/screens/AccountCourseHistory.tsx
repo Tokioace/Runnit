@@ -1,11 +1,10 @@
-import { lazy, Suspense, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Flag, Timer, Trophy } from 'lucide-react';
 import { clearRouteHistory, readRouteHistory } from '../lib/accountRouteHistory';
 import type { DraftCourse } from '../lib/sessionCourses';
 import { formatRaceClock } from '../lib/raceTimeDisplay';
-
-const SprintReplay = lazy(() => import('../street/ui/SprintReplay'));
+import { ReplayPanel } from '../street/ui/ReplayPanel';
 
 type Props = {course:DraftCourse; userId:string; sessionSignal:AbortSignal};
 
@@ -39,10 +38,8 @@ export default function AccountCourseHistory({course,userId,sessionSignal}:Props
       <button className="aero-button" aria-expanded={replay} onClick={()=>show(!replay)}>
         {replay?'Replay schließen':'Replay ansehen'}
       </button>
-      {replay && <Suspense fallback={<p role="status">Bestzeit laden …</p>}>
-        <SprintReplay mode="route" label="Meine Bestzeit" userId={userId} distance={course.meters}
-          ms={best.ms} points={best.points} path={course.points}/>
-      </Suspense>}
+      {replay && <ReplayPanel key={userId} mode="route" label="Meine Bestzeit" userId={userId} distance={course.meters}
+          ms={best.ms} points={best.points} path={course.points}/>}
       {confirm ? <div className="st-stack" role="group" aria-label="Verlauf löschen">
         <p>Alle Trainingszeiten und den Ghost dieser Streckenversion entfernen?</p>
         <button className="aero-button" onClick={()=>ask(false)}>Behalten</button>

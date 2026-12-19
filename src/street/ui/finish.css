@@ -144,6 +144,18 @@
   .dark .st-standing dd { font-size:1.13rem; }
   .dark .st-result .st-duo>:not(dialog) { font-size:.81rem; }
 }
+/* Duels without steps or speed still link to Runner DNA. Keep the action
+   distinct from readings and use the existing single row on wide boards. */
+.st-dna-open { display:none; }
+@container (min-width:276px) {
+  .dark .race-arcade-finish[data-verdict] .st-race-pair+.st-metrics:has(>.st-dna-open) {
+    grid-template-columns:1fr auto 17px 1fr; align-content:center; column-gap:2px;
+    & .st-dna { justify-content:center; justify-self:center; }
+    & .st-dna em { position:static; clip-path:none; width:auto; height:auto; overflow:visible; }
+    & .st-dna-open { display:block; grid-column:2; color:var(--aero-cyan); font-size:.86rem; }
+    & >svg { display:block; margin-left:0; }
+  }
+}
 .dark .st-timeline {
   background:linear-gradient(160deg,#054582a6,#01163ce8 73%),url('/street/blocks.webp') center 62% / cover;
   min-width:0; color:white; overflow:hidden;

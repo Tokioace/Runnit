@@ -20,7 +20,8 @@ import { Celebration } from './ui/Celebration'
 import { readPref } from './motion/settings'
 import type { Account } from './Street'
 import './street.css'
-import SprintReplay, { type SprintReplayProps } from './ui/SprintReplay'
+import type { SprintReplayProps } from './ui/SprintReplay'
+import { ReplayPanel } from './ui/ReplayPanel'
 
 type Review = {complete:boolean,pb?:number|null,rank?:number,previous?:number|null,rival?:Person}
 type Run = {
@@ -33,7 +34,7 @@ type Run = {
 type Stored = Run & {id:string,route_id?:string,duel_id?:string,created:number,complete?:number,eligible?:number}
 
 export function Replay(props:SprintReplayProps) {
-  return <SprintReplay {...props} label={cityMode?'Demo':'Web-Beta'}/>
+  return <ReplayPanel key={props.userId} {...props} label={cityMode?'Demo':'Web-Beta'}/>
 }
 
 const modeNames={route:'Street Routes',duel:'1v1',solo:'Solo',ghost:'Ghost'}

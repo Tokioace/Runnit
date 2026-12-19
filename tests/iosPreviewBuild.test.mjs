@@ -527,8 +527,10 @@ test('upload requires an independent 951 identity before macOS and checks the si
  const flow=read('.github/workflows/ios-preview.yml');
  const prepare=flow.split('  prepare:')[1].split('  simulator:')[0];
  const archive=flow.split('  testflight_archive:')[1];
- const binding='PREVIOUS_APP_ID: ${{ vars.RUNNIT_SIGNED_IDENTIFIER_951 }}';
+ const binding='PREVIOUS_APP_ID: ${{ secrets.RUNNIT_SIGNED_IDENTIFIER_951 }}';
  assert.ok(prepare.includes(binding)&&archive.includes(binding));
+ assert.doesNotMatch(flow,/vars\.RUNNIT_SIGNED_IDENTIFIER_951/);
+ assert.equal(flow.match(/RUNNIT_SIGNED_IDENTIFIER_951/g)?.length,2);
  assert.match(prepare,/if: github.event_name == 'workflow_dispatch' && inputs.upload_testflight\s+env:\s+PREVIOUS_APP_ID:/);
  assert.ok(prepare.indexOf(binding)<prepare.indexOf('run: npm ci'));
  assert.ok(archive.includes('UPLOAD_TESTFLIGHT: ${{ inputs.upload_testflight }}'));

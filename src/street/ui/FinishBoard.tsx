@@ -52,6 +52,7 @@ export function FinishMetrics({profile,speed,peak,steps,onExit}:Metrics){
     <span className="st-dna"><img src="/street/finish-helix.webp" width={39} height={52} alt=""/><b><em>Runner </em>DNA</b></span>
     {speed!==null&&<span><small>{peak?'Spitze':'Durchschnitt'}</small>{speed.toFixed(1).replace('.',',')} km/h</span>}
     {steps>0&&<span><small>Schritte</small>{steps}</span>}
+    {speed===null&&!(steps>0)&&<small className="st-dna-open">Öffnen</small>}
     <ChevronRight size={17} aria-hidden/>
   </Link>
 }

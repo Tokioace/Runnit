@@ -121,7 +121,7 @@ jobs:
       - name: Require the confirmed 951 application identifier before an upload
         if: github.event_name == 'workflow_dispatch' && inputs.upload_testflight
         env:
-          PREVIOUS_APP_ID: ${{ vars.RUNNIT_SIGNED_IDENTIFIER_951 }}
+          PREVIOUS_APP_ID: ${{ secrets.RUNNIT_SIGNED_IDENTIFIER_951 }}
         run: |
           [[ "$PREVIOUS_APP_ID" =~ ^[A-Z0-9]{10}\.app\.runnit\.ios$ ]] || {
             echo "::error::Missing or invalid confirmed 951 application identifier"
@@ -353,7 +353,7 @@ jobs:
           ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           ASC_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
           APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
-          PREVIOUS_APP_ID: ${{ vars.RUNNIT_SIGNED_IDENTIFIER_951 }}
+          PREVIOUS_APP_ID: ${{ secrets.RUNNIT_SIGNED_IDENTIFIER_951 }}
           UPLOAD_TESTFLIGHT: ${{ inputs.upload_testflight }}
         run: |
           set -euo pipefail

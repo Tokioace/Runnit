@@ -3139,7 +3139,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
       {matchedDuel && dismissedMatchId === matchedDuel.id && race.status === 'idle' && (
         <button type="button" onClick={() => setDismissedMatchId(null)}
           className="absolute inset-x-4 bottom-28 z-[1050] rounded-xl border border-cyan-300 bg-[#13204b] p-3 text-sm font-extrabold text-white shadow-xl">
-          DUELL GEFUNDEN · BEREITSCHAFT ÖFFNEN
+          {archivedLobby ? 'DUELL ÖFFNEN' : 'DUELL GEFUNDEN · BEREITSCHAFT ÖFFNEN'}
         </button>
       )}
 

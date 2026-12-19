@@ -404,6 +404,10 @@ def _verify_distribution_app(app: Path, team: str, version: str, build: str, pre
         raise ValueError("Expected an iOS App Store distribution profile with signing certificates")
 
     if require_current_profile:
+        # The profile authorizes TestFlight, but the exported candidate must
+        # also carry the entitlement. The 951 check only recovers its identity.
+        if ent.get("beta-reports-active") is not True:
+            raise ValueError("Missing or invalid signed TestFlight entitlement")
         # plistlib decodes XML and binary dates as naive UTC by default.
         # Never interpret those timestamps in the build machine's local zone.
         created = profile.get("CreationDate")

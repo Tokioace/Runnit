@@ -302,6 +302,12 @@ jobs:
           STREET_QA_BROWSER: /usr/bin/google-chrome
           STREET_QA_PLAYWRIGHT: ${{ runner.temp }}/browser/node_modules/playwright-core
         run: node scripts/qa-account-login.mjs dist "$RUNNER_TEMP/login"
+      - name: End a blocking 951 match without offering a new race
+        env:
+          STREET_QA_BROWSER: /usr/bin/google-chrome
+          STREET_QA_PLAYWRIGHT: ${{ runner.temp }}/browser/node_modules/playwright-core
+          STREET_QA_DUEL_RECOVERY: '1'
+        run: node scripts/qa-account-duel.mjs dist "$RUNNER_TEMP/duel-recovery"
       - name: Check crew chat reconnects and revocation without retaining messages
         env:
           STREET_QA_BROWSER: /usr/bin/google-chrome

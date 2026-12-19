@@ -109,7 +109,7 @@ export default function ReadyLobby(props: ReadyLobbyProps) {
         {archived ? (
           <section className="archive-notice">
             <img src="/street/wordmark.svg" alt="RUNNIT" width="172" />
-            <h2 id="arcade-lobby-title">Altes Duell noch offen</h2>
+            <h2 id="arcade-lobby-title">Duell noch offen</h2>
             <p>Beende das offene Duell, um ein neues zu starten. Deine gespeicherten Zeiten bleiben erhalten.</p>
           </section>
         ) : <>
@@ -171,7 +171,9 @@ export default function ReadyLobby(props: ReadyLobbyProps) {
               DUELL FÜR BEIDE ABBRECHEN
             </button>
           )}
-          <button className="race-arcade-link" type="button" disabled={confirmAbort || aborting} onClick={onBack}>ZUR KARTE · LOBBY BLEIBT AKTIV</button>
+          <button className="race-arcade-link" type="button" disabled={confirmAbort || aborting} onClick={onBack}>
+            {archived ? 'ZUR KARTE' : 'ZUR KARTE · LOBBY BLEIBT AKTIV'}
+          </button>
         </div>
       </div>
     </div>

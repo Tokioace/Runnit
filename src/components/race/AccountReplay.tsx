@@ -1,30 +1,9 @@
-import { lazy, Suspense, useMemo, useState, type ComponentType } from 'react';
+import { useMemo } from 'react';
 import { preciseDuelFinish } from '../../lib/raceTimeDisplay';
 import { decodeGhost, type SprintGhost } from '../../lib/sprintGhost';
 import type { Look } from '../../street/motion/settings';
-import type { SprintReplayProps } from '../../street/ui/SprintReplay';
+import { ReplayPanel } from '../../street/ui/ReplayPanel';
 import '../../styles/accountReplay.css';
-
-// React.lazy remembers the first outcome, including a failed asset request.
-// Keep that outcome local to this mounted run. Only an explicit retry swaps
-// the loader. An ordinary result refresh must preserve the player's clock.
-function createPlayer() {
-  return lazy<ComponentType<SprintReplayProps & {onRetry: () => void}>>(() =>
-    import('../../street/ui/SprintReplay').catch(() => ({
-      default: ({onRetry}: {onRetry: () => void}) => <div>
-        <p role="status">Die Wiedergabe konnte nicht geladen werden.</p>
-        <button type="button" className="aero-button" onClick={onRetry}>Replay erneut laden</button>
-      </div>,
-    }))
-  );
-}
-
-function ReplayPanel(props: SprintReplayProps) {
-  const [Player, setPlayer] = useState(createPlayer);
-  return <Suspense fallback={<p role="status">Wiedergabe lädt …</p>}>
-    <Player {...props} onRetry={() => setPlayer(createPlayer)}/>
-  </Suspense>;
-}
 
 type Props = {
   userId: string;

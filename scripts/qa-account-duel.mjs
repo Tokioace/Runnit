@@ -1735,7 +1735,8 @@ async function exerciseDuels(browser,root,output) {
   const gaps=process.env.STREET_QA_REPLAY_GAP
   const both=gaps==='both'
   assert.ok(!both||!paired60,'Select either the isolated 60 m duel or the interrupted 100 m duel')
-  const distances=paired60?[60]:both||!accepted?[100]:[75,50,60,100]
+  const distances=paired60?[60]:both||!accepted?[100]:
+    process.env.STREET_QA_DUEL_RECOVERY==='1'?[75]:[75,50,60,100]
   for (const distance of distances) {
     const paired = paired60 || distance === 100
     const results = new Map()
@@ -2154,10 +2155,26 @@ async function exerciseDuels(browser,root,output) {
           }
         }
         if (distance===75) {
-          assert.equal(await page.locator('.race-arcade-lobby .race-arcade-primary').count(),0)
-          assert.doesNotMatch(await page.locator('.race-arcade-lobby').innerText(),/READY|75 M|GEGNER GEFUNDEN|Archiv/i)
-          assert.match(await page.locator('.race-arcade-lobby').innerText(),/Duell noch offen/i)
-          await page.locator('.race-arcade-lobby .race-arcade-danger-link').click()
+          // A blocking match can be reviewed and ended. Returning to the
+          // map must never advertise readiness, even to a screen reader.
+          const review=page.getByRole('dialog',{name:/^Duell noch offen$/i})
+          const verifyReview=async()=>{
+            await review.waitFor()
+            assert.equal(await review.locator('.race-arcade-primary').count(),0)
+            assert.doesNotMatch(await review.innerText(),/READY|75\s*M|GEGNER GEFUNDEN|Archiv|Bereitschaft|Lobby/i)
+            assert.equal(await page.locator('.race-arcade-countdown,.race-arcade-live').count(),0)
+            assert.deepEqual(mutations,[])
+          }
+          await verifyReview()
+          await review.getByRole('button',{name:/^Zur Karte$/i}).click()
+          await lobby.waitFor({state:'hidden'})
+          const reopen=page.getByRole('button',{name:/^Duell öffnen$/i})
+          await reopen.waitFor()
+          assert.equal(await page.getByRole('button',{name:/Bereitschaft öffnen|Duell gefunden/i}).count(),0)
+          await capture('review-map')
+          await reopen.click()
+          await verifyReview()
+          await review.getByRole('button',{name:/^Duell für beide abbrechen$/i}).click()
         } else if (distance===50) {
           assert.ok(await page.locator('.race-arcade-lobby .race-arcade-primary').isDisabled())
           await page.locator('.race-arcade-lobby .race-arcade-danger-link').click()
@@ -2460,6 +2477,16 @@ async function exerciseDuels(browser,root,output) {
               })
               await capture(width===390?'result':'result-'+width)
               assert.ok(await finish.evaluate(el=>el.scrollWidth<=el.clientWidth),'Horizontal overflow at '+width)
+              // With no speed or steps this tile is still a usable DNA link.
+              assert.ok(await result.locator('.st-metrics').evaluate(link=>{
+                const card=link.getBoundingClientRect()
+                const [runner,name,open,arrow]=['.st-dna em','.st-dna b','.st-dna-open',':scope > svg']
+                  .map(selector=>link.querySelector(selector).getBoundingClientRect())
+                const contained=r=>r.width>8 && r.height>8 && r.left>=card.left && r.right<=card.right &&
+                  r.top>=card.top && r.bottom<=card.bottom
+                return [runner,name,open,arrow].every(contained) && open.right<=arrow.left &&
+                  (name.bottom<=open.top || name.right<=open.left)
+              }),'Runner DNA link clipped or obscured at '+width)
               for(const control of [action,result.getByRole('button',{name:/^Karte teilen$/i})]){
                 assert.ok(await control.evaluate(el=>{
                   const r=el.getBoundingClientRect()
