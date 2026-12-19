@@ -266,5 +266,5 @@ test('951 exposes current single-distance times and personal history, never mixe
   assert.equal(decide(()=>false,'ladder',distance,'wins').skipBoard,false);
  }
  assert.ok(src.includes('showTotals={!legacyTotals}'));
- assert.ok(src.includes("showTotals?countLabel(row.races_count,'Duell','Duelle'):'Bestzeit'"));
+ assert.match(src,/showTotals\?countLabel\(row.races_count,'Duell','Duelle'\):\s*ties.has\(row.value\)\?<span aria-hidden="true">Zeitgleich<\/span>:'Bestzeit'/);
 });

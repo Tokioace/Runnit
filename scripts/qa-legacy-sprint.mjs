@@ -313,7 +313,7 @@ async function inspectTrainingBoard(page,withGhost){
     await distances.getByRole('button',{name:distance+' m',exact:true}).click()
     const result=page.locator('.record-board').filter({hasText:'Bestzeiten · '+distance+' m'}).locator('.soc-row')
     await checkTiedTimes(result)
-    assert.deepEqual(await result.locator('.soc-grow small').allTextContents(),Array(3).fill('Bestzeit'))
+    assert.deepEqual(await result.locator('.soc-grow small').allTextContents(),['Zeitgleich','Zeitgleich','Bestzeit'])
     if(!withGhost && distance===50)await capture(page,'records-tied')
   }
   await distances.getByRole('button',{name:'60 m',exact:true}).click()
@@ -335,6 +335,22 @@ async function checkTiedTimes(rows){
   assert.deepEqual(await rows.locator('.soc-rank').allTextContents(),['=','=','3'])
   assert.equal(await rows.locator('.soc-line[data-rank="tie"] .soc-rank[aria-label="Zeitgleich"]').count(),2)
   assert.equal(await rows.locator('.soc-rank svg').count(),0)
+  const labels=rows.locator('.soc-line[data-rank="tie"] .soc-grow small')
+  assert.deepEqual(await labels.allTextContents(),['Zeitgleich','Zeitgleich'])
+  await labels.first().evaluate(()=>document.fonts.ready.then(()=>true))
+  const fits=await labels.evaluateAll(items=>{
+    const root=document.documentElement.style
+    const saved=root.fontSize
+    try{
+      return [saved,'125%'].every(size=>{
+        root.fontSize=size
+        return items.every(el=>el.clientHeight>0 && el.scrollWidth<=el.clientWidth+1 &&
+          el.getBoundingClientRect().right<=el.closest('.soc-line').querySelector('strong').getBoundingClientRect().left+1)
+      })
+    }finally{root.fontSize=saved}
+  })
+  assert.ok(fits,'The tie label must leave both sprint times clear')
+
   assert.doesNotMatch((await rows.allInnerTexts()).join(' '),/(77|71) (Siege|Duelle)/)
 }
 

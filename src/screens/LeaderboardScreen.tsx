@@ -66,7 +66,8 @@ function Board({title,rows,metric,userId,showTotals=true,portraitOwner,loading,e
       {row===own && portraitOwner && portraitOwner===userId ? <Runner userId={portraitOwner} head className="soc-badge"/> :
        <RaceCrest name={row.username} className="soc-badge"/>}
       <div className="soc-grow"><b><bdi>{row.username}</bdi></b>
-       <small>{row.user_id===userId?'Du · ':''}{showTotals?countLabel(row.races_count,'Duell','Duelle'):'Bestzeit'}</small>
+       <small>{row.user_id===userId?'Du · ':''}{showTotals?countLabel(row.races_count,'Duell','Duelle'):
+        ties.has(row.value)?<span aria-hidden="true">Zeitgleich</span>:'Bestzeit'}</small>
       </div>
       <strong>{format(row.value)}</strong>
      </div>

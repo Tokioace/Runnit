@@ -148,7 +148,8 @@ function isApprovedTestConfig(config,{externalBeta=false,internalBeta=false}={})
   typeof config.VITE_SUPABASE_ANON_KEY==='string'&&
   /^sb_publishable_[A-Za-z0-9_-]{16,128}$/.test(config.VITE_SUPABASE_ANON_KEY);
 }
-export async function checkTestBackend(config,request=fetch,{internalBeta=false}={}){
+export async function checkTestBackend(config,request=fetch,{internalBeta=false,upload=false}={}){
+ if(typeof upload!=='boolean'||(upload&&internalBeta!==true))throw Error('Invalid TestFlight upload target');
  if(!isApprovedTestConfig(config,{internalBeta}))throw Error('Invalid test backend configuration');
  // The app signs in with email. Existing invitees can still sign in when
  // signup is disabled. This read-only check cannot verify RLS or test data.
@@ -165,7 +166,9 @@ export async function checkTestBackend(config,request=fetch,{internalBeta=false}
  try{settings=await response.json();}catch{throw Error('Invalid test backend Auth settings');}
  if(typeof settings?.external?.email!=='boolean')throw Error('Invalid test backend Auth settings');
  if(!settings.external.email)throw Error('Test backend email sign-in disabled');
- if(internalBeta&&config.VITE_ACCOUNT_DELETION_REQUESTS_ENABLED==='true'){
+ // Every upload needs the live 60 m contract, even with optional
+ // account screens disabled. An export-only rehearsal may use 951.
+ if(internalBeta&&(upload||config.VITE_ACCOUNT_DELETION_REQUESTS_ENABLED==='true')){
   // Read only the same anonymous, zero-argument capability as the client.
   // Never create a user or submit a deletion request during preparation.
   const capability='runnit/sprint-60-v1';
@@ -311,7 +314,9 @@ async function main(){
   if(checkout.error||checkout.status!==0)throw Error('Cannot verify internal beta checkout identity');
   validateNativeDispatch(process.env,checkout.stdout.trim());
  }
- if(internalBeta||process.env.RUNNIT_NATIVE_BACKEND_MODE==='test')await checkTestBackend(config,fetch,{internalBeta});
+ if(internalBeta||process.env.RUNNIT_NATIVE_BACKEND_MODE==='test')await checkTestBackend(config,fetch,{
+  internalBeta,upload:process.env.RUNNIT_UPLOAD_TESTFLIGHT==='true'
+ });
  // Do not pass build credential source variables into the build subprocess.
  const env={...process.env,...config};
  delete env.RUNNIT_VERIFIED_COURSE_REF;

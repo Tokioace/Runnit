@@ -247,6 +247,8 @@ svg.soc-badge { padding:2px; }
 .soc-standing strong { font-size:1.4rem; color:var(--aero-lime); }
 .soc-league .soc-line { min-height:50px; }
 .soc-league .soc-line[data-rank] .soc-rank { font-size:1.22rem; letter-spacing:-.04em; color:white; }
+.soc-league .soc-line[data-rank='tie'] .soc-grow small { overflow-wrap:anywhere; line-height:1.15; font-weight:700; }
+.soc-league .soc-row:not(.soc-earned) .soc-line[data-rank='tie'] :is(.soc-rank,small) { color:#86faff; }
 .soc-league .soc-line[data-rank='1'] .soc-rank { color:#ffea71; }
 .soc-league .soc-line[data-rank='2'] .soc-rank { color:#cef6ff; }
 .soc-league .soc-line[data-rank='3'] .soc-rank { color:#ffc299; }

@@ -176,7 +176,9 @@ export function RankedResults({board,distance,chosen,compare,signedIn=!!board.mi
           <BoardRank rank={s.rank} tied={ties.has(s.ms)}/>
           {s===mine ? <Runner userId={mine.id} head className="soc-badge"/> :
             <RaceCrest name={s.name} className="soc-badge"/>}
-          <div className="soc-grow"><b><bdi>{s.name}</bdi></b></div>
+          <div className="soc-grow"><b><bdi>{s.name}</bdi></b>
+            {ties.has(s.ms)&&<small aria-hidden="true">Zeitgleich</small>}
+          </div>
           <strong>{clock(s.ms,s===mine||s===rival?gap:0)}</strong>
         </div>
         {mine && s!==mine && <button type="button" className="soc-versus" aria-label={'Mit '+s.name+' vergleichen'}

@@ -434,6 +434,32 @@ test('reviewed internal build requires read-only sprint confirmation after the e
  }
  assert.equal(checked,7);
 });
+test('upload without optional account features also requires the exact live sprint contract',async()=>{
+ const config=previewEnvironment({...internalEnv,RUNNIT_UPLOAD_TESTFLIGHT:'true'});
+ assert.notEqual(config.VITE_ACCOUNT_DELETION_REQUESTS_ENABLED,'true');
+ const token='runnit/sprint-60-v1';
+ const probe=async response=>{
+  const calls=[];
+  const request=async(url,init)=>{
+   calls.push([url,init.method,init.body]);
+   if(calls.length===1)return Response.json({external:{email:true}});
+   return response;
+  };
+  await checkTestBackend(config,request,{internalBeta:true,upload:true});
+  assert.deepEqual(calls,[[config.VITE_SUPABASE_URL+'/auth/v1/settings','GET',undefined],
+   [config.VITE_SUPABASE_URL+'/rest/v1/rpc/runnit_sprint_capability','POST','{}']]);
+ };
+ await probe(Response.json(token));
+ for(const response of [new Response('details',{status:404}),Response.json([token]),
+   Response.json(null),Response.json('runnit/sprint-60-v0'),new Response('not JSON')]){
+  await assert.rejects(probe(response),{message:'Current sprint contract unconfirmed on RUNNIT-BETA'});
+ }
+ const synthetic=previewEnvironment(testEnv);
+ for(const options of [{upload:true},{internalBeta:true,upload:'false'}])
+  await assert.rejects(checkTestBackend(synthetic,assert.fail,options),/Invalid TestFlight upload target/);
+ const source=readFileSync(new URL('../scripts/build-native-preview-web.mjs',import.meta.url),'utf8');
+ assert.match(source,/await checkTestBackend\(config,fetch,\{\s*internalBeta,upload:process.env.RUNNIT_UPLOAD_TESTFLIGHT==='true'/);
+});
 test('reviewed content never enters the signing or simulator jobs',()=>{
  const flow=readFileSync(new URL('../.github/workflows/ios-preview.yml',import.meta.url),'utf8');
  assert.match(flow,/reviewed_account:\s*\n\s*description:[^\n]*\n\s*required: true\s*\n\s*type: boolean\s*\n\s*default: false/);

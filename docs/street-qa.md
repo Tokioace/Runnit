@@ -2129,3 +2129,11 @@ Der [V486-Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/504310250
 Ein eigener PostgreSQL-17-Cluster im netzlosen CI-Container erhält eine direkte Kopie der synthetischen 951-Daten. Unterschiedliche Systemkennungen, unveränderte Quelle, identisches Inventar und Kontoschutz vor dem Upgrade prüfen. Danach alle 16 Vertragsprüfungen und sieben Tabellen mit Vorher-Nachher-Vergleich verlangen. [Verfahren und Grenzen](fresh-database-rehearsal.md#v487--independent-postgresql-cluster-in-ci).
 
 Lokal bestanden 2.825 Fälle in 428 Dateien, 76 iOS-Projektprüfungen, 10 API-Tests im Prozess, 65 Prüfungen der Datenbankschritte einschließlich simulierter Übertragungsfehler, Typprüfung und drei Webbuilds. Der getrennte Cluster und die neuen Browserpfade sind erst durch die folgenden CI-Ergebnisse belegbar. Am 19. Dezember um 02:36 UTC waren auf RUNNIT-BETA alle 18 Prüfungen für die 951-Ausgangslage erfüllt. Die 60-m-Schnittstelle und die gemeinsame Wiederholung waren dort nicht installiert. Rein lesende Abfrage ohne Nutzerdaten. Die unabhängige Wiederherstellung des echten Backups, 60 m auf dem Server, Gerätetests und TestFlight bleiben offen.
+
+## V488
+
+Im vorherigen Stand konnte die Freigabeprüfung des internen Builds ohne aktivierte Kontofunktionen nach der Prüfung der Anmeldekonfiguration enden. [V488](ios-native-preview.md#v488--serverbestätigung-vor-dem-upload) prüft für Uploads auch ohne diese Option den vorhandenen anonymen Abruf. Die Tests decken die exakte Bestätigung, falsche Typen, alte Version, fehlende Funktion und ungültiges JSON ab. Kein Versuch zur Anmeldung oder zum Upload auf einem realen Gerät.
+
+In den beiden Ansichten für identische 1v1-Zeiten die sichtbare Ergänzung unter dem Namen prüfen. Bei vergrößerter Schrift dürfen sich „Zeitgleich“ und Zeitspalte nicht überdecken. Das Gleichheitszeichen bleibt mit der vorhandenen Vorlesebeschriftung zugänglich. 7,110 s und 7,111 s dürfen nicht als gleich gelten.
+
+Lokal bestanden 2.826 Tests in 428 Dateien, 76 iOS-Projektprüfungen und 10 API-Tests im Prozess, Typprüfung und drei Webbuilds. V487 und V488 gemeinsam auf dem PR-Zweig prüfen. Die Abnahme der gerenderten Ranglisten und die unabhängige Clusterprobe folgen im GitHub-Lauf. Kein neuer TestFlight-Build verfügbar.
