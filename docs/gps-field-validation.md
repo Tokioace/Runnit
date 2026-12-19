@@ -1,5 +1,9 @@
 # GPS-Feldvalidierung – experimentell, nicht produktiv
 
+## Aktuelle Sprintziele
+
+Für neue Prüfungen von Solo, Ghost und 1v1 gelten ausschließlich 50, 60 und 100 m. Das gilt auch für R05 im [Freigabeplan](https://github.com/Tokioace/Runnit/issues/399). Die früheren Distanzlisten in den Nachweisen dokumentieren den jeweils geprüften Stand. Archivserien sind kein Nachweis für die aktuelle Auswahl. Für die [Geräteabnahme](ghost-native-acceptance.md) bleibt jede aktuelle Distanz einzeln zu prüfen.
+
 ## Geltungsbereich
 - `/gps-lab`: ausschließlich synthetische Testdaten, keine Gerätestandortberechtigung.
 - `/gps-field-test`: manuell aktivierte Browser-Geolocation, Testwerte nur im Arbeitsspeicher der geöffneten Seite.

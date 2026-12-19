@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 19.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V500
+Stand 19.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V501
 
 ## Jetzt einsteigen
 
@@ -18,6 +18,7 @@ Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritt
 
 - Vorrang seit 17.12. hat die externe Beta. Die Überarbeitung der Hände ist beendet. Creator und Replay parallel zur Integration weiterentwickeln. Die bisherige interne TestFlight-Diagnose ist keine externe Freigabe.
 - Eine eigene Art Direction prüft den vollständigen Ablauf mit der Referenzmatrix und realen Renderings, schlägt konkrete Verbesserungen vor und setzt die ausgewählten Entwürfe um. Regelmäßig die Übersicht aktualisieren und kleine Bildschirme, Fehlerzustände und Zwischenansichten einschließen.
+- V501 [Sprintfilter in Verlauf und Runner DNA](docs/street-qa.md#v501). Ungültige oder doppelte Sprintziele vor dem Anzeigen von Verlauf, Runner DNA oder der Rückkehr aus der Ranglistenfreigabe entfernen. Keine Ersatzdistanz im Link. Wochenansicht und gültige Reiter erhalten. Die Länge einer frei geplanten Strecke bleibt unabhängig.
 - V500 [Zeitgleich am Podiumsrand und sicherer Streckenstart](docs/street-qa.md#v500). Auf dem 951-Vertrag bei Zeitgleichheit über Platz drei hinaus nur die gemeinsame Zeit auf Home zeigen. Die vierte Zeile dient allein der Prüfung. Bei mehreren gleich schnellen Rivalen keine automatische Auswahl nach früheren Duellzahlen. Beim Streckenstart die Prüfung vor Ort und das freiwillige Merken der Zeit getrennt kennzeichnen.
 - V499 [Streckentraining nach einem alten Duell](docs/street-qa.md#v499). Ein alter Vermerk darf nur nach bestätigter leerer Duellliste und leerer Einzelabfrage dem Streckentraining weichen. Vermerk dabei erhalten. Bei offener Zielzeit, geändertem Vermerk oder unklarer Antwort vor GPS stoppen. Groß- und Kleinschreibung gültiger Duell-IDs nur beim Vergleich vereinheitlichen.
 - V498 [Direkt zur eigenen Strecke](docs/street-qa.md#v498). Den leeren Streckeneditor nach Anmeldung im selben Fenster wieder öffnen. Keine privaten Ziele über die Anmeldung weiterreichen. Die manuelle Planung akzeptiert deutsche Dezimalkommas mit eindeutigem Trennzeichen und prüft weiterhin die Kartengrenzen.

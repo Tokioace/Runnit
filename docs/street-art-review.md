@@ -6,6 +6,14 @@ Vergleichsbasis bfdc8ee5, Webexperiment Street Rivals, 13.12.2026. Abgleich der 
 
 A Home mit Läufer in Untersicht, Glas über nassem Asphalt und Startblock. B Sprint-Trio mit Kartenwahl, Rückenansicht am Start, Fluchtpunkt im Livebild. C Zielbogen, Ergebnisvergleich und Replay. D Street-Routes-Trio mit Panorama, Karteneditor und Streckenübersicht. E Identität, Radar und Ganzkörper. F öffentliches Profil mit Porträt und Form. G Crew-Chat am Wasser. H Startmotiv im Hochformat, zweimal geliefert. I breites Startmotiv. J neun Storyboard-Einstellungen über 16 Sekunden. K Tutorial-Trio inklusive Creator. L Charakterbogen. Die Bezeichnungen der Figuren aus L sind durch Zak und Zoe ersetzt. L bestimmt die Figuren, H–K die Regie. E liefert die Komposition, die Tageslichtpalette kommt aus A–D.
 
+## V500 · Sprintauswahl und Zeitgleichheit
+
+[A/B/F · Die drei Sprintziele](review/v500-sprintziele.webp) im regulären Einstieg bei 390 × 844 CSS-Pixeln. Synthetische Konten und Serverantworten im [Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/50456802170). Links teilen sich zwei Läufer die dritte Zeit. In der Mitte ist der Server für 60 m noch unbestätigt. Rechts erreichen vier Läufer dieselbe Zeit. Die Uhr bleibt lesbar und bei einer geteilten Zeit zeigt das Gleichheitszeichen auf die vollständige Liste. Die alte Duellzahl verleiht niemandem eine Einzelplatzierung auf Home.
+
+[A/B · Streckenstart vor und nach der Anpassung](review/v500-streckenstart.webp) bei 320 × 568. Links der frühere Stand, in der Mitte die getrennte Kennzeichnung und rechts die bestätigte Sicherheitsprüfung ohne Speicherung. Bei 320 und 390 Pixeln bleiben beide Beschriftungen und die vollständige Starttaste sichtbar. Cyan hebt die Pflichtangabe hervor, Grün kennzeichnet die Bestätigung und den freigegebenen Start. Die Uhr und die gemessene Strecke sind davon unabhängig.
+
+Für die Abnahme der älteren Bildgruppen 055–060, 073–078 und 097–102 gilt jetzt die Auswahl aus [AGENTS.md](../AGENTS.md). Bei ausschließlich früheren, inzwischen entfernten Sprintzielen muss die normale Ansicht für den ersten Sprint erscheinen. Aufnahmen alter Ansichten dienen nur dem historischen Vergleich.
+
 ## V447–448 · Verlauf, Rangliste, Creator und Ziel
 
 - C/E. [Meine Rennen](review/v447-verlauf.webp) zeigt vor und nach der Korrektur denselben einzelnen Lauf. Rechts folgt der Wochenziel-Link der Liste. Er verschwindet auch bei größerer Schrift nach dem Scrollen nicht unter der Navigation.
@@ -41,7 +49,7 @@ In Gruppe 031–036 (C/D/E) war bei 320 × 568 px der Zieleinlauf vom Ergebnisba
 | 055–060 | 07 | Ranglisten, Rekorde, Rivalen, Archiv · C/F | Distanz, Zeitraum und Freigabe jederzeit eindeutig |
 | 061–066 | 08 | Laden, Fehler, leer, Ausfall, Zustimmung, privat · C/F | Kein vorgetäuschter Rang, klarer Ausweg |
 | 067–072 | 09 | Profil, Verlauf, Einzel- und Duellergebnis, Woche, Trend · C/E | Lange Namen, Einheiten, Rückkehr zum Filter |
-| 073–078 | 10 | Leere Statistik, historischer 75-m-Lauf, Form, DNA, Wochenziel · E/F | Archiv bleibt lesbar, keine neue 75-m-Auswahl |
+| 073–078 | 10 | Leere Statistik, historischer 75-m-Lauf, Form, DNA, Wochenziel · E/F | Heute denselben leeren Zustand wie beim ersten Sprint prüfen |
 | 079–084 | — | Einzelreplays, Vergleich, DNA, Ghost-Ziel und Zeitkarte · C/D/E | Derselbe gespeicherte Runner, korrekte Zuordnung der Spuren |
 | 085–090 | — | Ton, Datenschutz, Ranglistenfehler, Netz, Stadion · A/B/F/K | Einstellungen behalten, Fehler ohne Datenverlust verlassen |
 | 091–096 | — | Konto, Ghost löschen, Duell und Zieleinläufe kompakt · C/E | Bestätigung und Zeitlupe oberhalb sicherer Ränder |

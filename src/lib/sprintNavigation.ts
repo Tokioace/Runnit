@@ -1,3 +1,4 @@
+import { dnaTabs } from './rankingPrivacy.ts';
 import { SPRINT_DISTANCES } from './sprintDistance.ts';
 
 export function invalidSprintDistance(params: URLSearchParams) {
@@ -37,6 +38,20 @@ export function sprintRouteRedirect(pathname: string, search: string, supportsIn
   // link first, including mode. Only Street serves the dashboard at /.
   if (path === '/home' || path === '/coach') return path;
   if (supportsInvites && !path) return '/';
+  // Don't carry stale sprint filters into a later tab change or a
+  // privacy return. Never rewrite the length of an independent course.
+  if (path === '/stats') {
+    if (!supportsInvites && (params.get('view')==='week' || params.get('classic')==='1')) return '/stats?view=week';
+    if (params.getAll('routes').length===1 && params.get('routes')==='1') return '/stats?routes=1';
+    return '/stats';
+  }
+  if (!supportsInvites && path === '/dna') {
+    const tabs = params.getAll('tab');
+    return tabs.length===1 && dnaTabs.some(([id])=>id===tabs[0]) ? '/dna?tab='+tabs[0] : '/dna';
+  }
+  if (!supportsInvites && path === '/profile' && params.get('classic')==='1' && params.get('privacy')==='ranking') {
+    return '/profile?classic=1&privacy=ranking';
+  }
   if (path === '/leaderboard') return '/leaderboard';
   if (path === '/rivals' || path.startsWith('/community-profile/')) return '/rivals';
   return ['/map', '/ghost-run', '/races', '/demo', '/start'].includes(path) ? '/races' : null;

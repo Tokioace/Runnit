@@ -1,6 +1,9 @@
 # RUNNIT NEXT GEN — verbindlicher Entwicklungsauftrag
 Stand: 12.12.2026. Eigentümerauftrag: experimentelle Kopie der vorhandenen App, vollständige Web-Beta zur persönlichen Bewertung, keine Übernahme in die bisherige App ohne Freigabe.
 
+**Ergänzung vom 19. Dezember 2026 zur Sprintauswahl**
+Der aktuelle Auftrag in [AGENTS.md](../AGENTS.md) hat Vorrang vor der ursprünglichen Archivansicht. In der App gelten ausschließlich 50, 60 und 100 m als Sprint. Das gilt auch für Verlauf, Statistik, Profil, Wertungen, Demos, Replay und Sprachbedienung. Alte Belege bleiben intern für die Datenübernahme und Bestätigung verfügbar. Freie Strecken behalten ihre eigene Länge.
+
 ## 0. Start und Isolation
 - Basis: develop e9da9682030051a2d1bd31ba4f3fe7c1fad80f94 (Merge #913); Ziel ausschließlich experiment/runnit-next-gen. Bestehende AGENTS.md vollständig lesen, offenen PRs, CI, #399 und Architektur prüfen; bei Abweichungen dokumentieren. Neuere ausdrückliche Nutzerentscheidungen erlauben die nachfolgend definierten Funktionen und Parallelisierung ausschließlich im Experiment. Bestehende Wartung und Release-Tracker nicht überschreiben.
 - Keine Änderung an develop/main, keine automatischen Merges dorthin, keine produktive DB, keine Produktionssecrets, keine produktiven Daten/Benutzer, keine TestFlight-/App-Store-Freigabe. Separate Preview und isoliertes Testbackend bzw. lokale Testdaten; vor Netzwerkzugriff prüfen, dass kein Produktionsziel konfiguriert ist. Keine kostenpflichtigen Dienste oder Zusatzcredits ohne Freigabe. Falls sichere Backend-/Preview-Umgebung fehlt, lokale Integration mit echten Testdiensten durchführen und Blocker melden, niemals Mock-Funktion als fertig deklarieren.

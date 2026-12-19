@@ -170,8 +170,12 @@ test('ranking consent returns only to a known DNA view and an active distance',(
     assert.ok(render('tab='+tab+'&distance='+distance).includes('href="'+url.replaceAll('&','&amp;')+'"'));
     assert.equal(privacyReturn(params).href,'/dna?distance='+distance+'&tab='+tab);
   }
-  for(const search of ['from=dna&tab=form&distance=75','from=dna&tab=//invalid&distance=60',
-     'from=dna&tab=form&tab=history&distance=100','from=dna&tab=form&distance=60&distance=75',
+  for(const search of ['from=dna&tab=form&distance=75','from=dna&tab=form&distance=60&distance=75',
+    'from=dna&tab=history','distance=060','distance=100&distance=100']){
+    assert.deepEqual(privacyReturn(new URLSearchParams(search)),{href:'/leaderboard',label:'Zur Rangliste'});
+  }
+  for(const search of ['from=dna&tab=//invalid&distance=60',
+     'from=dna&tab=form&tab=history&distance=100',
      'from=dna&from=dna&tab=history&distance=100','next=https://example.invalid&distance=50']){
     assert.match(privacyReturn(new URLSearchParams(search)).href,/^\/leaderboard\?distance=(50|60|100)$/);
   }

@@ -179,7 +179,7 @@ test('invalid public sprint links lose all start flags and private values before
       assert.equal(sprintRouteRedirect(path, query), null);
     }
   }
-  for (const path of ['/routes','/stats','/profile','/login','/auth/callback']) {
+  for (const path of ['/routes','/profile','/login','/auth/callback']) {
     assert.equal(sprintRouteRedirect(path, '?distance=75&run=track'), null);
   }
   for (const signedIn of [true,false]) assert.equal(duelMapEntry(75,signedIn),'/races');
@@ -245,3 +245,28 @@ test('isolated login validates nested sprint links before constructing labels an
   for(const path of ['/map','/map?distance=60','/ghost-run?mode=ghost&distance=50','/routes?run=track'])
     assert.equal(resolve(path).target,path);
 });
+
+test('old results lose the invalid sprint context before changing a DNA tab or returning from privacy',()=>{
+  for(const fragment of ['distance=75','distance=%37%35','distance=50&distance=75','distance=100&distance=100']){
+    const search='?'+fragment+'&history=1&mode=live&start=1&next=private'
+    for(const street of [true,false]){
+      for(const extra of ['', '&run=', '&run=track']){
+        assert.equal(sprintRouteRedirect('/stats',search+extra,street),'/stats')
+        assert.equal(sprintRouteRedirect('/routes',search+extra,street),null)
+      }
+      assert.equal(sprintRouteRedirect('/stats',search+'&routes=1',street),'/stats?routes=1')
+    }
+    for(const extra of ['&view=week','&view=week&routes=1','&classic=1&routes=1']){
+      assert.equal(sprintRouteRedirect('/stats',search+extra,false),'/stats?view=week')
+    }
+    assert.equal(sprintRouteRedirect('/stats',search+'&classic=1',false),'/stats?view=week')
+    assert.equal(sprintRouteRedirect('/DNA/',search+'&tab=history',false),'/dna?tab=history')
+    for(const tab of ['form&tab=history','%2Fprivate','form%26start%3D1']){
+      assert.equal(sprintRouteRedirect('/dna',search+'&tab='+tab,false),'/dna')
+    }
+    assert.equal(sprintRouteRedirect('/profile',search+'&classic=1&privacy=ranking',false),'/profile?classic=1&privacy=ranking')
+  }
+  for(const distance of [50,60,100])for(const path of ['/stats','/dna','/profile']){
+    assert.equal(sprintRouteRedirect(path,'?distance='+distance+'&tab=form',false),null)
+  }
+})

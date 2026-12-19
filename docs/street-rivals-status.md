@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 19. Dezember 2026 · V500 · Zeitgleich am Podiumsrand und sicherer Streckenstart · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 19. Dezember 2026 · V501 · Sprintfilter in Verlauf und Runner DNA · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V500
+## Aktueller Prüfstand V501
+
+[V501](street-qa.md#v501) bereinigt alte und mehrdeutige Sprintlinks im Verlauf und in Runner DNA. Die Ranglistenfreigabe kehrt bei fehlender eindeutiger Distanz zur neutralen Liste zurück. Der Browser prüft zusätzlich, was die Sprachbedienung aus dem Verlauf lesen kann.
+
+## Prüfstand V500
 
 [V500](street-qa.md#v500) zeigt auf Home bei einem Gleichstand zwischen Platz drei und vier die gemeinsame Sprintzeit mit Link zur Rangliste. Beim Start auf freien Strecken sind die Sicherheitsbestätigung und das freiwillige Speichern für die Sitzung klar getrennt. Die Änderungen betreffen den regulären Kontoeinstieg.
 

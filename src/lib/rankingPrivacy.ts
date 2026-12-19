@@ -10,9 +10,11 @@ export function rankingPrivacy(distance:SprintDistance, tab?:Tab) {
 // Never replay a supplied return URL or forward selected runners, invites or tokens.
 export function privacyReturn(query:URLSearchParams) {
   const distance = requestedSprint(query.toString());
+  if (query.getAll('distance').length!==1 || String(distance)!==query.get('distance')) {
+    return {href:'/leaderboard', label:'Zur Rangliste'};
+  }
   const tab = dnaTabs.find(([id])=>id===query.get('tab'))?.[0];
-  if (query.get('from')==='dna' && tab && ['from','tab','distance'].every(key=>query.getAll(key).length===1)
-      && String(distance)===query.get('distance')) {
+  if (query.get('from')==='dna' && tab && ['from','tab'].every(key=>query.getAll(key).length===1)) {
     return {href:'/dna?distance='+distance+'&tab='+tab, label:'Zur Runner DNA · '+distance+' m'};
   }
   return {href:'/leaderboard?distance='+distance, label:'Zur Rangliste · '+distance+' m'};

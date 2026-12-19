@@ -327,6 +327,9 @@ try{
   }
   async function supportedSprints(scope){
     assert.doesNotMatch(await scope.innerText(),/\b75\s*m\b|\b12,340?\s*s\b/i)
+    const spoken=await scope.ariaSnapshot()
+    assert.ok(!/\b75\s*[-–]?\s*(?:m|Meter)\b|\b12,340?\s*s\b/i.test(spoken),
+      'Retired sprint or time in accessible history')
     assert.equal(await scope.locator('a[href*="distance=75"]').count(),0)
     assert.equal(await scope.getByRole('button',{name:/\b75\s*m\b/i}).count(),0)
   }
@@ -433,6 +436,7 @@ try{
     await supportedSprints(ledger)
     await capture('stats-75')
     await page.goto(origin+'/stats?distance=75')
+    await page.waitForURL(origin+'/stats')
     await debut.waitFor()
     await supportedSprints(ledger)
     assert.equal(await rows.count()+await result.count(),0)
@@ -440,9 +444,11 @@ try{
     // The historical result must never become today's distance. Restore the
     // same active 60 m choice that the regular Home screen saves for this tab.
     await page.evaluate(()=>sessionStorage.setItem('runnit.home.sprint','distance=60&mode=solo'))
-    await page.goto(origin+'/dna?tab=history')
+    await page.goto(origin+'/dna?tab=history&distance=50&distance=75&mode=live')
+    await page.waitForURL(origin+'/dna?tab=history')
     const dna=page.locator('.account-dna')
     await dna.getByRole('button',{name:'Form',exact:true}).click()
+    await page.waitForURL(origin+'/dna?tab=form')
     const formChoices=dna.locator('.soc-lens')
     await formChoices.waitFor()
     const emptyForm=dna.locator('.ad-form-start')
