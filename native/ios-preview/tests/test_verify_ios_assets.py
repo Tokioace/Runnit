@@ -788,6 +788,36 @@ class PrivacyRegistrationTest(unittest.TestCase):
 
 
 class PreparedInputTest(unittest.TestCase):
+    def test_upload_checks_are_immutable_from_preparation_through_export(self):
+        modules = ("check-ios-backend.mjs", "synthetic-test-target.mjs")
+        with tempfile.TemporaryDirectory() as temp, patch.object(verifier, "ROOT", Path(temp)):
+            for name in ("package.json", "package-lock.json", "capacitor.config.json",
+                         "build-ios-preview.sh", "verify-ios-project.py", "smoke-ios-preview.sh",
+                         verifier.PRIVACY_NAME, verifier.ICON_NAME, *modules):
+                (Path(temp) / name).write_text(name)
+            recorded = verifier.hashes()
+            verifier.verify_prepared_build_inputs(recorded, verifier.hashes())
+            for name in modules:
+                with self.subTest(module=name):
+                    self.assertIn(name, recorded)
+                    with self.assertRaisesRegex(AssertionError, "unexpected application input"):
+                        verifier.verify_prepared_build_inputs(
+                            {k: v for k, v in recorded.items() if k != name}, verifier.hashes())
+                    path = Path(temp) / name
+                    path.write_text("changed")
+                    with self.assertRaisesRegex(AssertionError, "input changed"):
+                        verifier.verify_prepared_build_inputs(recorded, verifier.hashes())
+                    path.unlink()
+                    with self.assertRaisesRegex(AssertionError, "missing or linked"):
+                        verifier.hashes()
+                    copy = path.with_suffix(".copy")
+                    copy.write_text(name)
+                    path.symlink_to(copy)
+                    with self.assertRaisesRegex(AssertionError, "missing or linked"):
+                        verifier.hashes()
+                    path.unlink()
+                    copy.rename(path)
+
     def test_new_workspace_metadata_allowed_but_checked_inputs_immutable(self):
         recorded = {"www/index.html": "a", "ios/App/App/public/cordova.js": "b",
                     "ios/App/App/SceneDelegate.swift": "c"}

@@ -4,7 +4,7 @@ import { ReplayStart, nextReplaySpeed, replaySpeed, watchReplay, type ReplayRate
 import { replayLaunch } from '../motion/replayLaunch'
 import { replayComparison } from '../motion/replayComparison'
 import { crossing, replaySplits, sectionTimes, pairedSections } from '../motion/replaySections'
-import PairLane from './PairLane.tsx'
+import PairLane, {laneMetres} from './PairLane.tsx'
 import ReplayRunner from '../motion/ReplayRunner'
 import RouteTrace from '../RouteTrace'
 import { atTime, type Progress, type Point } from '../geometry'
@@ -85,7 +85,12 @@ export function comparisonLabel(pair:Pair,frame:ReturnType<Pair['at']>,elapsed:n
   if(elapsed>=pair.firstFinishMs&&pair.winner&&!frame.leader)
     return (pair.winner==='own'?'Du':rival)+' im Ziel'
   const {leader,gapM}=frame
-  return leader?(leader==='own'?'Du':rival)+' +'+replayDistance(gapM):'Gleichauf'
+  if(!leader)return 'Gleichauf'
+  // Before either arrival the two visible lane distances must add up.
+  // Never feed display rounding back into the camera, pass or finish.
+  const shown=elapsed<pair.firstFinishMs
+    ?Math.abs(Number(laneMetres(frame.ownM))-Number(laneMetres(frame.rivalM))):gapM
+  return (leader==='own'?'Du':rival)+' +'+replayDistance(shown||gapM)
 }
 
 export default function SprintReplay(props:SprintReplayProps){

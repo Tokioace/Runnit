@@ -178,6 +178,36 @@ for(const [mode,label] of [['ghost','Ghost'],['duel','Rivale']]){
   })
 }
 
+test('the live lead agrees with both lane readouts in either direction without rounding the tracks',t=>{
+  const elapsed=5250
+  const log=t.mock.method(console,'error',warning=>assert.match(warning,/useLayoutEffect does nothing on the server/))
+  for(const distance of [50,60,100]){
+    const timeMs=distance*100+3000
+    function run(m){
+      const points=[{ms:0,m:0},{ms:2500,m:12},{ms:elapsed,m}]
+      for(let ms=elapsed+1000;ms<timeMs;ms+=1000)
+        points.push({ms,m:m+(distance-m)*(ms-elapsed)/(timeMs-elapsed)})
+      return {timeMs,points:[...points,{ms:timeMs,m:distance}]}
+    }
+    for(const [ahead,behind,lead] of [[28.36,23.74,'4,7'],[28.34,23.66,'4,6']]){
+      for(const [mode,label] of [['duel','Rivale'],['ghost','Ghost']]){
+        for(const [mine,theirs] of [[ahead,behind],[behind,ahead]]){
+          const pair=replayComparison(distance,run(mine),run(theirs))
+          const frame=pair.at(elapsed)
+          const html=renderToStaticMarkup(h(PairLane,{mode,pair,frame,elapsed,expanded:false,
+            distance,ownMs:timeMs,rivalMs:timeMs}))
+          for(const value of [mine,theirs])assert.ok(html.includes('<b>'+value.toFixed(1).replace('.',',')+' m</b>'))
+          assert.equal(comparisonLabel(pair,frame,elapsed,label),(mine>theirs?'Du':label)+' +'+lead+' m')
+          assert.equal(frame.gapM,ahead-behind)
+          assert.equal(frame.ownM,mine)
+          assert.equal(frame.rivalM,theirs)
+        }
+      }
+    }
+  }
+  log.mock.restore()
+})
+
 test('the first arrival retains a moving distance gap until both lanes finish',()=>{
   const fast={timeMs:7500,points}
   for(const label of ['Ghost','Rivale']){

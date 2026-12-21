@@ -252,6 +252,16 @@ async function inspectPairPixels(time,ms,stress=false){
   },{ms,stress})
 }
 
+// At a paused chase frame, check the arithmetic a viewer can actually see.
+export async function inspectLiveLead(theater,sides,positions,opponent){
+  const readings=await Promise.all(sides.map(side=>side.locator('.st-pair-label b').textContent()))
+  assert.deepEqual(readings,positions.map(m=>m.toFixed(1).replace('.',',')+' m'))
+  const [mine,theirs]=readings.map(value=>Number(value.replace(' m','').replace(',','')))
+  const lead=(Math.abs(mine-theirs)/10).toFixed(1).replace('.',',')+' m'
+  const leader=mine>theirs?'Du':opponent
+  assert.equal(await theater.locator('.st-clock span').textContent(),leader+' +'+lead)
+}
+
 // Exercise the lane shortcuts from a running clock in both full-screen layouts.
 export async function inspectFinishJumps(theater,ownMs,rivalMs,mode){
   const page=theater.page(),viewport=page.viewportSize()
@@ -1420,6 +1430,7 @@ function sharedDuelReplay(duel,results,output){
         assert.equal(await lane.locator('.st-pair-line').count(),0)
         const ahead=positions[0]>positions[1]?ids[0]:ids[1]
         assert.equal(ahead,t===chase?peer:host)
+        await inspectLiveLead(theater,sides,positions,'Rivale')
       }
       if(t!==chase)assert.equal(await lane.locator('.st-pair-cue').count(),0)
     }

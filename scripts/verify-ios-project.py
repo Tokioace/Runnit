@@ -473,19 +473,25 @@ def signed_build_identity(app: Path, expected_build: str):
     validate_build_metadata(app / "public", identity)
     return {"bundleIdentifier": info["CFBundleIdentifier"], "version": version, "build": expected_build}
 
+BACKEND_CHECKS = ("check-ios-backend.mjs", "synthetic-test-target.mjs")
+
 def hashes():
     files = [ROOT / "package.json", ROOT / "package-lock.json", ROOT / "capacitor.config.json",
              ROOT / "build-ios-preview.sh", ROOT / "verify-ios-project.py", ROOT / "smoke-ios-preview.sh", ROOT / PRIVACY_NAME, ROOT / ICON_NAME]
+    # These modules run on the signing host after export, outside the IPA.
+    files.extend(ROOT / name for name in BACKEND_CHECKS)
+    assert all(p.is_file() and not p.is_symlink() for p in files), "missing or linked preview input"
     for folder in (ROOT / "www", ROOT / "ios"):
         files.extend(p for p in folder.rglob("*") if p.is_file() and not p.is_symlink())
-    return {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(files)}
+    return {str(p.relative_to(ROOT)): hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(files)}
 
 def verify_prepared_build_inputs(recorded, current):
     """Xcode may generate new workspace metadata, but must not change checked inputs."""
     assert isinstance(recorded, dict) and recorded, "invalid prepared hash manifest"
     assert all(current.get(path) == digest for path, digest in recorded.items()), "prepared project input changed during compilation"
     app_prefixes = ("www/", "ios/App/App/")
-    assert not any(path.startswith(app_prefixes) and path not in recorded for path in current), "unexpected application input after compilation"
+    assert not any((path.startswith(app_prefixes) or path in BACKEND_CHECKS)
+                   and path not in recorded for path in current), "unexpected application input after compilation"
 
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--verify-951"]:

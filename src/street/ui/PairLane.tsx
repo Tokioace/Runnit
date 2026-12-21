@@ -27,6 +27,8 @@ type Props={
   rivalMs:number
 }
 
+// Keep the readout and the pre-finish comparison at the same precision.
+export const laneMetres=(m:number)=>m.toFixed(1)
 const number=(n:number)=>n.toFixed(1).replace('.',',')
 function placement(position:number,expanded:boolean){
   // Translate the lane anchor after zooming about it. Reversing the
@@ -74,8 +76,9 @@ export default function PairLane({model,ready,expanded,outfit,rivalLook:shared,e
   const times=duelComparison(ownMs,rivalMs)
   // Tenths of a metre can round up to the line before the recorded finish.
   function progress(m:number,finish:number,spoken=false){
-    if(elapsed<finish&&number(m)===number(distance))return (spoken?'unter ':'<')+distance+' m'
-    return number(m)+' m'
+    const reading=laneMetres(m)
+    if(elapsed<finish&&reading===laneMetres(distance))return (spoken?'unter ':'<')+distance+' m'
+    return reading.replace('.',',')+' m'
   }
   // A finished lane stays at max while the other runner is still moving.
   // Native End emits no input at max. Both views must seek the exact time.

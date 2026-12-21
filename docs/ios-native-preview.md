@@ -237,3 +237,7 @@ Der Export ohne Upload kann weiter die Kompatibilität mit 951 erproben. Bei akt
 Die Vorbereitung unter Linux und die Prüfung unmittelbar vor dem Upload verwenden dieselbe Anmelde- und Sprintprüfung. Nach der Prüfung der Signatur und der eingebetteten Dateien liest der macOS-Job das Projekt und den öffentlichen Schlüssel aus dem entpackten IPA. Der Prüfprozess erhält nur den Suchpfad. Er führt kein JavaScript aus dem App-Paket aus. Ein anderes Projekt, mehrdeutige Angaben, deaktivierte E-Mail-Anmeldung oder eine fehlende Bestätigung für 60 m stoppen den Upload vor dem Apple-Aufruf. Die reine Exportprobe bleibt möglich.
 
 Die Tests simulieren eine Serverumstellung zwischen Vorbereitung und Upload. Für die spätere Geräteprüfung bleiben der vorherige Build, die Keychain, der tatsächliche Upload und die Testergruppe separat nachzuweisen.
+
+## V505 · Integrität der Serverprüfung
+
+Die vorbereitete Dateiliste enthält auch `check-ios-backend.mjs` und dessen Import `synthetic-test-target.mjs`. Beide liegen außerhalb der IPA. Bei der Vorbereitung, vor der Kompilierung und nach dem Export müssen die Originaldateien vorliegen. Fehlende Dateien, symbolische Links und nachträglich geänderte Inhalte stoppen die Prüfung. Der Test arbeitet in einem temporären Verzeichnis ohne Zugang zu Apple oder Supabase. Die tatsächliche Antwort des Beta-Servers bleibt unmittelbar vor dem Upload separat zu prüfen.

@@ -2,7 +2,7 @@
 // Production entry, synthetic sessions, intercepted HTTP only. No live map or routing service.
 import { comparisonSeconds, formatRaceSeconds } from '../src/lib/raceTimeDisplay.ts'
 import { teamLook } from '../src/street/motion/studio/teamLook.ts'
-import { inspectFinishJumps } from './qa-account-duel.mjs'
+import { inspectFinishJumps, inspectLiveLead } from './qa-account-duel.mjs'
 import { createDistrict } from './street-qa-district.mjs'
 import { inboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
 import { checkInPageChoices } from './qa-in-page-choice.mjs'
@@ -638,6 +638,7 @@ async function inspectGhostDialog(page,best,ms,stopCounting){
   assert.deepEqual(await seek(ms),[100,100])
   const middle=await seek(Math.round(ms*.45))
   assert.ok(middle.every(m=>m>0 && m<100))
+  await inspectLiveLead(theater,[own,rival],middle,'Ghost')
   const summary=theater.locator('.st-pair-times')
   assert.deepEqual(await summary.locator('div span').allTextContents(),['Du','Ghost'])
   assert.equal(await summary.locator('button b').count(),8)

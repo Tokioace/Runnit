@@ -2272,3 +2272,13 @@ Alle sechs Workflows von V503 bestanden. Der [Browserlauf](https://github.com/To
 V504 prüft die horizontalen Grenzen der Distanzwahl bei leerer 60-m-Liste, ladender 50-m-Liste und fehlgeschlagener 100-m-Abfrage. Bei 320, 390, 440 und 844 Pixeln müssen die drei Tasten gleich breit, mindestens 44 Pixel hoch und an beiden Kanten erreichbar bleiben. Die aktive Schrift darf weiter wachsen. Den Ablauf auf einem iPhone separat prüfen.
 
 Die [Wiederherstellungsprobe](fresh-database-rehearsal.md#v504) kombiniert private Strecken, die 16 Street-Signaturen und das vollständige Duell nach dem Neustart. Die lokalen Tests für Ablauf und Fehlerpfade (10), Eingangsbedingungen (22) und Upgrade-Generator (8) bestanden. PostgreSQL und Chromium separat in der CI auswerten.
+
+## V505
+
+In [V504](https://github.com/Tokioace/Runnit/actions/runs/50883889979) zeigten die Profil-Replays beider Konten bei 5,250 s die Bahnen mit 28,4 m und 23,7 m, aber einen separat gerundeten Abstand von 4,6 m. V505 zeigt in diesem Beispiel 4,7 m. Bis zum ersten Zieleinlauf werden dafür die sichtbaren Zehntelmeter verglichen. Die Interpolation, das Fenster für Gleichauf, die Verfolgung, das Überholen und die Zielzeiten bleiben unverändert. Nach dem ersten Zieleinlauf wechselt die betreffende Bahn zur Zeit. Erst wenn beide im Ziel sind, gilt die Zeitdifferenz.
+
+Lokal bestanden TypeScript und 94 Tests zu Wiedergabe, Uhr und Vergleich. Die neue Prüfung rendert zwei unterschiedliche Rundungsfälle je Richtung, Modus (1v1 und Ghost) und Distanz (50, 60 und 100 m). Der Browser prüft zusätzlich die beiden sichtbaren Bahnwerte und die führende Person vor und nach dem Überholen sowie beim persönlichen Ghost. Die V505-CI separat auswerten.
+
+Die [SQL-Probe von V504](https://github.com/Tokioace/Runnit/actions/runs/50883889940/job/157062301955) bestätigte im isolierten PostgreSQL 17 beide 60-m-Ergebnisse über die Neustarts, 16 Schnittstellen und den gesamten Weg der privaten Strecke bis zum Löschen. Die [iOS-Vorbereitung](https://github.com/Tokioace/Runnit/actions/runs/50883889952) erzeugte das unsignierte Projekt 1.1 (1262). Beides gilt nur für die Testumgebung.
+
+Die [iOS-Prüfung V505](ios-native-preview.md#v505--integrität-der-serverprüfung) umfasst lokal 77 bestandene Python-Tests, 30 Prüfungen der iOS-Vorbereitung und des Uploadablaufs sowie drei gezielte Backendtests mit simulierten Antworten. Die lokale Probe enthält keinen signierten Export und keinen echten Upload.
