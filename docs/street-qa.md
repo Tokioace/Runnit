@@ -2290,3 +2290,9 @@ Im [V505-Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/5089057963
 Bei 320 und 390 Pixeln misst Chromium die tatsächliche Zielzeit und zusätzlich 12,021 s sowie 120,085 s an einer Kopie desselben Rasters. Text und Einheit müssen vollständig in einer Zeile liegen und die Taste mindestens 44 Pixel hoch bleiben. Lokal bestanden die Syntaxprüfung und 94 Replay-Tests. Die Bildschirmprüfung separat auswerten.
 
 Das [Prüfpaket von V505](https://github.com/Tokioace/Runnit/actions/runs/50890579632) für Installation und Rücknahme stimmte beim lokalen Nachbau einschließlich Manifest bytegenau überein. Dieser Vergleich betrifft ausschließlich das synthetische Paket. Es gab keine Änderung am echten Server.
+
+## V507
+
+Alle sechs [Prüfabläufe von V506](https://github.com/Tokioace/Runnit/commit/ab4acc7edf465c22decf5ba2c711af9c5f211eac/checks) bestanden. 2.882 Tests, beide Web-Builds und die schmale Zielzeile mit Millisekunden wurden geprüft. Die beiden 60-m-Perspektiven zeigten bei 5,25 s dieselben 28,3 m und 23,4 m mit 4,9 m Abstand. Das iOS-Projekt 1.1 (1264) war unsigniert.
+
+V507 simuliert eine Zusage über 60 m und die Absage durch den Gastgeber, während der Gast den Termin geöffnet hat. Nach dem abgelehnten Check-in darf „Zurück zum Termin“ keine alte Zusage mehr anzeigen. Solange die neue Abfrage läuft oder die Verbindung ausfällt, dürfen weder Check-in noch Absage auf der alten Revision angeboten werden. Bei erfolgreicher Abfrage ohne Termin ist ein neuer Vorschlag möglich. Kein automatisches Einchecken, Absagen oder Wiederholen der letzten Änderung. Die neue Browserprobe erfasst beide Zustände bei 320 und 390 Pixeln.

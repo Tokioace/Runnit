@@ -42,13 +42,14 @@ let viewer=owner, plan=null, expected, held
 const actions=[],privateTokens=[wave.name,wave.id,wave.version,...slots.map(String),...slots.map(local)]
 const arrivals=[]
 const duelId=version()
-let attempt, delayed, generation=1, paired=false
+let attempt, delayed, revoked, generation=1, paired=false
 async function checkIn(route,args){
   assert.equal(viewer,owner)
-  assert.ok(plan?.slot && plan.distance===60)
+  const target=revoked??plan
+  assert.ok(target?.slot && target.distance===60)
   const action=args.p_action
   const input={p_user_id:owner.user.id,p_action:action,p_peer_id:wave.id,p_version:wave.version,
-    p_plan_id:plan.id,p_revision:plan.revision,p_generation:null,p_attempt_id:null}
+    p_plan_id:target.id,p_revision:target.revision,p_generation:null,p_attempt_id:null}
   if(action==='arrive'){
     assert.equal(attempt,undefined)
     assert.match(args.p_attempt_id,/^[a-f0-9-]{14}4[a-f0-9-]{21}$/)
@@ -76,7 +77,7 @@ async function checkIn(route,args){
   // The third arrival commits, but its acknowledgement is lost and the
   // following read is denied. Keep the exact attempt for an explicit leave.
   if(action==='arrive' && generation===3)return route.abort('connectionreset')
-  if(action==='probe' && generation===3 && attempt)
+  if(action==='probe' && (revoked || (generation===3 && attempt)))
     return route.fulfill({json:{ok:false,state:'denied',generation:null,ttl_ms:0,duel_id:null}})
   // A fresh generation receives a match on the next authorized read,
   // without another arrival or a Ready call.
@@ -113,7 +114,7 @@ async function reply(route,args){
     // The server accepted one time, but the acknowledgement was lost.
     return route.abort('connectionreset')
   }
-  if(held)await held.promise
+  if(held && await held.promise==='offline')return route.abort('connectionreset')
   return route.fulfill({json:{ok:true,plan:viewer===owner?plan:null}})
 }
 const browser = await chromium.launch({executablePath:process.env.STREET_QA_BROWSER,args:['--enable-unsafe-swiftshader']})
@@ -284,9 +285,43 @@ try {
   await capture('plans-cancelled')
 
   const slot=Math.floor(Date.now()/60000)*60000+600000
-  plan={id:version(),revision:version(),host_id:wave.id,distance:60,slots:[slot],slot}
-  privateTokens.push(plan.id,plan.revision,String(slot))
-  await button('Aktualisieren').click()
+  const loadAccepted=async()=>{
+    plan={id:version(),revision:version(),host_id:wave.id,distance:60,slots:[slot],slot}
+    privateTokens.push(plan.id,plan.revision,String(slot))
+    await button('Aktualisieren').click()
+    await button('Zum Check-in').waitFor()
+  }
+  // The host cancels while this appointment is on screen. A denied probe
+  // cannot tell us why. Never restore the cached slot while rereading it.
+  await loadAccepted()
+  revoked=plan
+  plan=null
+  const beforeReturn=actions.length
+  await button('Zum Check-in').click()
+  await panel.locator('.plan-check [role=alert]').filter({hasText:/abgelehnt/i}).waitFor()
+  held=Promise.withResolvers()
+  try {
+    await button('Zurück zum Termin').click()
+    await panel.locator('.plan-board[aria-busy="true"]').waitFor()
+    assert.equal(await panel.locator('.plan-slot, .plan-track, .plan-check').count(),0)
+    assert.equal(await button('Zum Check-in').count()+await button('Absagen').count(),0)
+  } finally {
+    held.resolve('offline')
+  }
+  await button('Status neu prüfen').waitFor()
+  held=undefined
+  assert.equal(await panel.locator('.plan-slot, .plan-track, .plan-check, form').count(),0)
+  assert.deepEqual(actions.slice(beforeReturn),['list'])
+  await capture('check-in-return-offline')
+  await button('Status neu prüfen').click()
+  await inputs.first().waitFor()
+  assert.equal(await button('Zum Check-in').count()+await button('Absagen').count(),0)
+  assert.deepEqual(actions.slice(beforeReturn),['list','list'])
+  assert.deepEqual(arrivals.splice(0),['probe'])
+  await capture('check-in-revoked')
+  revoked=undefined
+
+  await loadAccepted()
   await button('Zum Check-in').click()
   await button('Ich bin vor Ort').waitFor()
   assert.deepEqual(arrivals,['probe'])

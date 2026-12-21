@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 21. Dezember 2026 · V506 · Zielzeit im schmalen Replay · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 21. Dezember 2026 · V507 · Privater Check-in und Revanche · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V506
+## Aktueller Prüfstand V507
+
+[V507](street-qa.md#v507) prüft beim Verlassen des Check-ins die Verabredung erneut. Die [Wiederherstellungsprobe](fresh-database-rehearsal.md#v507) führt vom 60-m-Ergebnis über die Rivalenanfrage bis zur privaten Revanche. Die Katalogprüfung am 21. Dezember ergab für RUNNIT-BETA weiterhin keine Sprint-Freigabe und 16 fehlende Street-Signaturen. Keine echte Serverumstellung. Vor der Übernahme die Sicherung unter Schreibpause getrennt wiederherstellen, die Abnahmen mit beiden iPhones und den signierten Apple-Ablauf belegen.
+
+## Prüfstand V506
 
 [V506](street-qa.md#v506) hält die Zielzeit im Replay auch ohne geteilte Gegnerspur auf einer Zeile. Die bisherige Prüfung für zwei Bahnen gilt jetzt auch für die Einzelansicht. Die [iOS-Vorbereitung von V505](https://github.com/Tokioace/Runnit/actions/runs/50890579817) ist unsigniert. Der private Webzugang bleibt bei V503. Vor jeder Freigabe die Prüfungen zum tatsächlichen Kandidaten, die Wiederherstellung der echten Sicherung, die Serverumstellung und die Geräteabnahmen separat kontrollieren.
 

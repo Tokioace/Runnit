@@ -89,7 +89,11 @@ case "${0##*/}" in
       start) touch "$2/postmaster.pid" ;;
       restart)
         [[ -f "$2/postmaster.pid" && -f written && $* == *"listen_addresses='' -k "* ]]
-        if [[ -f restarted ]]; then
+        if [[ -f planned ]]; then
+          [[ -f reopened ]]
+          echo restart_plan >>calls
+          touch resumed
+        elif [[ -f restarted ]]; then
           [[ -f finished ]]
           echo reopen >>calls
           touch reopened
@@ -126,7 +130,8 @@ case "${0##*/}" in
         echo training >>calls ;;
       'SELECT pg_postmaster_start_time()')
         [[ $source == false && -f written ]]
-        if [[ -f reopened && $CASE != stale_duel ]]; then echo 3
+        if [[ -f resumed && $CASE != stale_plan ]]; then echo 4
+        elif [[ -f reopened && $CASE != stale_duel ]]; then echo 3
         elif [[ -f restarted && $CASE != stale ]]; then echo 2
         else echo 1; fi ;;
       street_contract_preflight.sql)
@@ -143,6 +148,20 @@ case "${0##*/}" in
         [[ $source == false && -f reopened && $* == *'target_distance_m=60'* ]]
         echo race >>calls
         if [[ $CASE != absent ]]; then echo 30000000-0000-4000-8000-000000000060; fi ;;
+      test_sprint_rematch_restore.sql)
+        [[ $source == false && -f reopened && $* == *'-d runnit_951_restored '* ]]
+        if [[ $* == *'save=true '* ]]; then
+          echo plan >>calls
+          touch planned
+          [[ $CASE != plan ]] || exit 1
+          [[ $CASE != empty_plan ]] || exit 0
+        else
+          [[ $* == *'save=false '* && -f resumed ]]
+          echo rejoin >>calls
+          [[ $CASE != cancelled ]] || exit 1
+          if [[ $CASE == different_plan ]]; then printf '%064d\n' 8; exit 0; fi
+        fi
+        printf '%064d\n' 7 ;;
       test_sprint_duel_history.sql)
         [[ $source == false && -f reopened && $* == *'-d runnit_951_restored '* &&
            $* == *'race=30000000-0000-4000-8000-000000000060 '* ]]
@@ -168,6 +187,7 @@ case "${0##*/}" in
           if [[ $CASE == leak && -e checked ]]; then echo leaked; fi
           if [[ -e finished && $CASE != missing_commit ]]; then echo duel; fi
           if [[ -e reopened && $CASE == changed_finish ]]; then echo replaced; fi
+          if [[ -e resumed && $CASE == leaked_rematch ]]; then echo extra; fi
         fi
         if ! $source && [[ $CASE == altered && ${!#} == test_sprint_history_rows.sql ]]; then echo changed; fi ;;
       test_sprint_restored_upgrade.sql)
@@ -192,7 +212,7 @@ esac
             # Last successfully reached stage for each simulated outcome.
             order = ['upgrade', 'training', 'restart', 'street', 'legacy', 'current', '50', '100',
                      'slots', 'courses', 'rechecked', 'duel', 'reopen', 'street_again', 'race',
-                     'legacy-71', 'legacy-72', 'current-71', 'current-72']
+                     'legacy-71', 'legacy-72', 'current-71', 'current-72', 'plan', 'restart_plan', 'rejoin']
             for case, last in {
                 'same': None, 'drift': None, 'changed': None, 'broken': None,
                 'invalid': 'upgrade', 'altered': 'upgrade', 'stale': 'restart',
@@ -200,11 +220,13 @@ esac
                 'permissions': 'rechecked', 'missing_rpc': 'street', 'extra_rpc': 'street',
                 'courses': 'courses', 'duel': 'duel', 'missing_commit': 'duel',
                 'stale_duel': 'reopen', 'drift_rpc': 'street_again', 'absent': 'race',
-                'changed_finish': 'current-72', 'missing_history': 'current-72', 'match': 'current-72',
+                'changed_finish': 'current-72', 'missing_history': 'current-72',
+                'plan': 'plan', 'empty_plan': 'plan', 'stale_plan': 'restart_plan',
+                'different_plan': 'rejoin', 'cancelled': 'rejoin', 'leaked_rematch': 'rejoin', 'match': 'rejoin',
             }.items():
                 with self.subTest(case=case):
                     (root/'calls').write_text('')
-                    for state in ('read', 'written', 'restarted', 'checked', 'finished', 'reopened'):
+                    for state in ('read', 'written', 'restarted', 'checked', 'finished', 'reopened', 'planned', 'resumed'):
                         (root/state).unlink(missing_ok=True)
                     env = dict(PATH=temp + ':/usr/bin:/bin', PG_MAJOR='17', POSTGRES_USER='postgres',
                                POSTGRES_DB='runnit_schema_test', CASE=case)

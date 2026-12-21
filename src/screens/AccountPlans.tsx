@@ -145,6 +145,13 @@ export default function AccountPlans({userId,session,peer,fromCalendar,initialDi
     if(plan)return watchPlanBoundary(plan,now,tick);
   },[now,plan]);
 
+  const returnToPlan=()=>{
+    // A denied check-in can mean cancellation or a temporary conflict.
+    // Retire the cached slot until a fresh, read-only list confirms it.
+    show(undefined);
+    void request();
+  };
+
   if(session.aborted || peer.state!=='accepted' || !peer.version || userId===peer.id)return null;
   const mine=plan?.host_id===userId;
   const blocked=legacySprint60(plan?.distance ?? distance);
@@ -211,7 +218,7 @@ export default function AccountPlans({userId,session,peer,fromCalendar,initialDi
         <PlanSlots plan={plan} now={now} mine={mine} disabled={busy||confirm||blocked} tick={tick} request={request}/>
         {serverStatus}
         {checkIn && !blocked ? <AccountDuelCheckIn key={plan.revision} userId={userId} session={session} peer={peer}
-          plan={plan} close={()=>enter(false)}/> : <>
+          plan={plan} close={returnToPlan}/> : <>
         {plan.slot && !blocked && !confirm && (Math.abs(plan.slot-now)<3600000 ?
           <button className="aero-cta" disabled={busy} onClick={()=>enter(true)}>Zum Check-in</button> :
           <p>Check-in ab {format.format(plan.slot-3600000)}</p>)}

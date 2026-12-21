@@ -269,3 +269,9 @@ The independent PG17 recovery now checks all 16 Street signatures after each res
 The same 60 m race drill runs on both disposable restores. The host and guest requests switch session authorization to the gateway and then select the authenticated role. On the independent cluster the duel runs after the first restart. The test commits both finishes under contention, retries the slower finish, and checks consent for rankings and replay. A second restart must preserve the resulting history. Both clients read the completed pairing for each account over fresh connections. The source inventory must still match.
 
 All writes are confined to synthetic fixtures. No HTTP gateway, hosted data recovery, real user login or device measurement is implied.
+
+## V507
+
+The synthetic 60 m finish is now the starting point for a private rematch on the second PG17 cluster. Two restored sessions request and accept a contact, reject the retired target, agree on 60 m and retry the same acceptance. Commit the appointment only on the disposable copy. After a third restart require both calendars to agree on the host, contact version, plan, revision, distance and exact slot. A session belonging to the other runner must reveal no calendar.
+
+In a subtransaction cancel the appointment. A late probe and check-in must fail and the guest must see an empty calendar and plan. Undo the cancellation for the separate admission test. Require a legacy client to be denied, both current clients to recover the same private match without a location or automatic start, and no active appointment to remain. Roll back the match and compare the seven original history relations and source inventory. These checks use simulated login claims, never real records.

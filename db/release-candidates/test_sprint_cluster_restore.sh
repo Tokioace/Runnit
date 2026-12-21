@@ -131,3 +131,15 @@ reopened=$(fingerprint "$work" "$target_db" test_sprint_history_rows.sql)
 source_after=$(inventory "$source_socket" "$source_db")
 [[ $reopened == "$finished" && $source_after == "$before" ]]
 echo '[sprint-cluster] 16 Street RPC contracts, private courses and completed 60 m duel verified across restarts'
+
+# Use the two real synthetic receipts as opponent evidence. Persist only
+# the appointment on the disposable copy and reopen both calendars.
+plan=$("${target[@]}" -v save=true -f test_sprint_rematch_restore.sql)
+[[ $plan =~ ^[a-f0-9]{64}$ ]]
+restart_target
+rejoined=$("${target[@]}" -v save=false -f test_sprint_rematch_restore.sql)
+[[ $rejoined == "$plan" ]]
+post_plan=$(fingerprint "$work" "$target_db" test_sprint_history_rows.sql)
+source_after=$(inventory "$source_socket" "$source_db")
+[[ $post_plan == "$finished" && $source_after == "$before" ]]
+echo '[sprint-cluster] 60 m appointment restored, cancelled check-in rejected and both private match receipts verified'

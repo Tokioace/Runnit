@@ -374,3 +374,7 @@ jobs:
             ${{ runner.temp }}/plans/check-in-390.png
             ${{ runner.temp }}/plans/check-in-denied-320.png
             ${{ runner.temp }}/plans/check-in-denied-390.png
+            ${{ runner.temp }}/plans/check-in-return-offline-320.png
+            ${{ runner.temp }}/plans/check-in-return-offline-390.png
+            ${{ runner.temp }}/plans/check-in-revoked-320.png
+            ${{ runner.temp }}/plans/check-in-revoked-390.png
