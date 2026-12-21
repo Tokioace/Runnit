@@ -44,6 +44,7 @@ initdb -D "$work/data" -U postgres --auth-local=peer --auth-host=scram-sha-256 >
 pg_ctl -D "$work/data" -l "$work/server.log" -w -t 25 \
   -o "-c listen_addresses='' -k $work -p $PGPORT" start >/dev/null
 "${sql[@]}" -h "$work" -d postgres <<'SQL'
+CREATE ROLE supabase_auth_admin LOGIN;
 CREATE ROLE anon NOLOGIN;
 CREATE ROLE authenticated NOLOGIN;
 CREATE ROLE service_role NOLOGIN BYPASSRLS;
@@ -114,7 +115,7 @@ echo '[sprint-cluster] reboot preserved training, both clients, 50/60/100 only a
 # Run the same two-account start, concurrent finish, retry, leaderboard
 # consent and replay drill as the first restore, now on the rebooted copy.
 # Only the drill may change the recovered history. A second restart must
-# leave both finishes and the rest of the seven relations byte-identical.
+# leave both finishes and the rest of the nine relations byte-identical.
 bash test_sprint_duel.sh "$work"
 finished=$(fingerprint "$work" "$target_db" test_sprint_history_rows.sql)
 [[ $finished != "$committed" ]]

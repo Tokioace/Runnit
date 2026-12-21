@@ -40,6 +40,19 @@ SELECT relname,relrowsecurity,relforcerowsecurity FROM pg_class
  WHERE relnamespace='public'::regnamespace AND relkind IN ('r','p')
  ORDER BY relname;
 
+-- Read the synthetic chain as Auth, without operator privileges.
+SET LOCAL ROLE supabase_auth_admin;
+DO $login$
+BEGIN
+ IF (SELECT count(*) FROM auth.identities)<>2 OR (SELECT count(*) FROM auth.refresh_tokens)<>2
+ OR (SELECT count(DISTINCT u.id) FROM auth.users u JOIN auth.identities i ON i.user_id=u.id
+     JOIN auth.sessions s ON s.user_id=u.id JOIN auth.refresh_tokens r ON r.session_id=s.id
+     WHERE i.provider='email' AND NOT r.revoked)<>2
+ THEN RAISE EXCEPTION 'Missing synthetic sign-in links'; END IF;
+END
+$login$;
+RESET ROLE;
+
 SET LOCAL ROLE authenticated;
 SET LOCAL test.actor='00000000-0000-4000-8000-000000000071';
 SET LOCAL test.session='10000000-0000-4000-8000-000000000071';

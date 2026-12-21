@@ -142,6 +142,8 @@ type MatchedDuelState = {
   hostReady: boolean;
   challengerReady: boolean;
   startAt: string | null;
+  // Display only. Keep the first monotonic start while 60 m is unconfirmed.
+  heldStartDeadline?: number;
 };
 
 // German translations for Runnit
@@ -1497,10 +1499,15 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
         setRace({ status: 'countdown', duelId: row.id, startsAt, targetDistanceM });
       } else if (matchStartHandledRef.current !== key) {
         // Do not start an hours-old duel from a resumed Safari tab.
+        const heldStartDeadline = legacySprint60(targetDistanceM) && isDuelStartRecoverable(deadline, monoNow)
+          ? deadline : undefined;
         setMatchedDuel(previous => mergeDuelReadiness(previous, {
           id: row.id, hostUserId: row.host_user_id,
           challengerUserId: row.challenger_user_id, targetDistanceM,
           hostReady: row.host_ready === true, challengerReady: row.challenger_ready === true, startAt,
+          // Repeated snapshots cannot extend or reopen an expired window.
+          heldStartDeadline: previous?.id === row.id && previous.startAt !== null
+            ? previous.heldStartDeadline : heldStartDeadline,
         }));
       }
       return;
@@ -2264,6 +2271,11 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
   useEffect(() => {
     const pruneExpired = () => {
       const now = Date.now();
+      // The lobby can outlive its eligibility even without another server read.
+      const monoNow = performance.now();
+      setMatchedDuel(previous => previous?.heldStartDeadline !== undefined &&
+        !isDuelStartRecoverable(previous.heldStartDeadline, monoNow)
+        ? { ...previous, heldStartDeadline: undefined } : previous);
       // Let an in-flight cancellation resolve; otherwise an expired event
       // must not leave a stale confirmation dialog covering the map.
       if (!cancelHostedPendingRef.current) {
@@ -3187,7 +3199,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
           targetDistanceM={matchedDuel.targetDistanceM}
           readyBusy={readyBusy}
           readyError={readyError}
-          startMissed={matchedDuel.startAt !== null && !trainingOnly}
+          startMissed={matchedDuel.startAt !== null && matchedDuel.heldStartDeadline === undefined}
           soundEnabled={raceSoundEnabled}
           onReady={() => {
             // A restored lobby with a confirmed start cannot be made Ready again.

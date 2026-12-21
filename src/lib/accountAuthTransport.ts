@@ -26,7 +26,8 @@ function createSessionRefresh(request: typeof fetch): typeof fetch {
       // Do not retain credentials or schedule a second retry loop.
       retryAt = Number.isFinite(until) ? Math.min(until, now + 300_000) : now + (status === 429 ? 1000 : 0);
     }
-    if (status === 408 || status === 429 || status >= 500) return unavailable();
+    // 425 Too Early allows a retry once the connection is ready.
+    if (status === 408 || status === 425 || status === 429 || status >= 500) return unavailable();
     // In particular, let Auth retire revoked and expired refresh tokens.
     if (!response.ok) return response;
     if (status !== 200 || response.redirected) return unavailable();

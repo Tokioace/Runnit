@@ -296,6 +296,11 @@ esac
         self.assertIn('FROM ONLY %I.%I', sql)
         self.assertIn('aclexplode(g.acl)', sql)
         self.assertTrue(sql.rstrip().endswith('ROLLBACK;'))
+        # Privilege names are catalog arguments, never statements.
+        for privilege in ('INSERT', 'UPDATE', 'DELETE'):
+            probe = f"has_table_privilege(r.oid,c.oid,'{privilege}')"
+            self.assertIn(probe, sql)
+            sql = sql.replace(probe, '')
         self.assertNotRegex(sql, r'(?i)\b(?:INSERT|UPDATE|DELETE|TRUNCATE|ALTER|DROP|CREATE|COPY|COMMIT|nextval|setval)\b')
 
     def test_postgrest_requires_effective_connect_and_preserves_distinct_grants(self):

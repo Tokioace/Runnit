@@ -56,6 +56,26 @@ BEGIN
       AND EXISTS (SELECT FROM pg_database WHERE datname=current_database() AND datallowconn AND datconnlimit<>0)
   ) THEN RAISE EXCEPTION 'Missing PostgREST database access' USING ERRCODE='RNCON'; END IF;
 
+  -- Restoring a database does not restore LOGIN or connection limits.
+  -- Even when the gateway works, Auth needs its own connection and the
+  -- table owner's access under RLS for account lookup and session rotation.
+  IF NOT EXISTS (
+    SELECT FROM pg_roles r
+    WHERE r.rolname='supabase_auth_admin' AND r.rolcanlogin AND r.rolconnlimit<>0
+      AND NOT r.rolsuper AND NOT r.rolbypassrls
+      AND has_database_privilege(r.oid,current_database(),'CONNECT')
+      AND has_schema_privilege(r.oid,'auth','USAGE')
+      AND has_sequence_privilege(r.oid,to_regclass('auth.refresh_tokens_id_seq'),'USAGE')
+      AND (SELECT count(*) FROM pg_class c
+           WHERE c.relnamespace='auth'::regnamespace AND c.relkind IN ('r','p')
+             AND c.relname IN ('users','sessions','identities','refresh_tokens')
+             AND c.relowner=r.oid AND c.relrowsecurity AND NOT c.relforcerowsecurity
+             AND has_table_privilege(r.oid,c.oid,'SELECT')
+             AND has_table_privilege(r.oid,c.oid,'INSERT')
+             AND has_table_privilege(r.oid,c.oid,'UPDATE')
+             AND has_table_privilege(r.oid,c.oid,'DELETE'))=4
+  ) THEN RAISE EXCEPTION 'Missing Auth database access' USING ERRCODE='RNAUT'; END IF;
+
   -- Comparing two identical but unusable publications is insufficient.
   -- The 951 schema publishes complete duel rows for discovery and Ready.
   -- Require the existing primary-key identity, never full old row images.

@@ -2334,3 +2334,11 @@ Während einer laufenden Abfrage ein privates Duell melden. Auch ein noch sichtb
 Für das [iOS-Paket](ios-native-preview.md#v512) nur Testdokumente verwenden.
 
 Der [Browserlauf für V512](https://github.com/Tokioace/Runnit/actions/runs/50917832990) bestand einschließlich der Rückkehr zur 60-m-Karte. Die Karte erhielt beim Wechsel keine Schreibanfrage. In den Vergleichsbildern für 320 und 390 Pixel bleiben die Quellenangabe und die verschiebbare Kartenfläche unter der Vorschau frei. Das Profil und die 60-m-Historie blieben in der 951-Simulation nach HTTP 500 und Neustart erhalten. Die [Testsuite](https://github.com/Tokioace/Runnit/actions/runs/50917832926) meldete 2.909 bestandene Tests. Die iOS-Vorbereitung erzeugte ein unsigniertes Projekt 1.1 (1270).
+
+## V513
+
+Mit dem installierten Auth-SDK und simuliertem Schlüsselbund eine bestehende 951-Sitzung im Hintergrund ablaufen lassen. Beim ersten Wechsel zurück HTTP 425 simulieren. Der Schlüsselbund muss unverändert bleiben, ohne Abmeldung oder Erfolgsmeldung. Beim zweiten Wechsel muss das SDK die Anmeldung in derselben App-Instanz erneuern. Zusätzlich einen Neustart nach 425 und die ausdrückliche Ablehnung eines ungültigen Tokens getrennt prüfen.
+
+Bei unbestätigter 60-m-Freigabe einen geplanten Start mit zwei Bereitschaftsmeldungen laden. Bei 9.999 ms Verspätung darf die Lobby noch keinen verpassten Start anzeigen. Ab 10.000 ms gilt der Start beim nächsten Kartentakt als verpasst, auch ohne weitere Antwort. Eine alte Antwort darf das Fenster nicht verlängern. Bei ausstehender Zielzeit hat die Wiederaufnahme des Ergebnisses Vorrang.
+
+[Zugriff des Anmeldediensts prüfen](fresh-database-rehearsal.md#v513). Die Proben ersetzen kein signiertes Upgrade mit echter Keychain und kein Duell mit zwei iPhones.

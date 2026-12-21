@@ -215,7 +215,7 @@ function refreshFixture(t){
  // Freeze the SDK's periodic ticker and its initial zero-delay tick.
  t.mock.timers.enable({apis:['setTimeout','setInterval']});
  const renewed=()=>session(Math.floor(now/1000)+3600,'rotated');
- async function boot(reply=()=>Response.json(renewed())){
+ async function boot(reply=()=>Response.json(renewed()),exerciseVisibility){
   globalThis.window={location:{href:'capacitor://localhost/'},Capacitor:{
    async nativePromise(plugin,method,{key,value}){
     assert.equal(plugin,'RunnitSessionVault');
@@ -226,6 +226,22 @@ function refreshFixture(t){
     assert.fail('Unexpected vault operation');
    }
   }};
+  let visibility;
+  if(exerciseVisibility){
+   // Only this case starts with a still-valid login, then suspends the WebView.
+   vault.set(key,JSON.stringify(session(Math.floor(now/1000)+3600,'original')));
+   for(const [name,value] of [['document',{visibilityState:'visible'}],['BroadcastChannel',undefined]]){
+    const original=Object.getOwnPropertyDescriptor(globalThis,name);
+    Object.defineProperty(globalThis,name,{configurable:true,value});
+    t.after(()=>{
+     if(original)Object.defineProperty(globalThis,name,original);
+     else delete globalThis[name];
+    });
+   }
+   t.mock.method(console,'warn',()=>{});
+   window.addEventListener=(name,fn)=>{if(name==='visibilitychange')visibility=fn;};
+   window.removeEventListener=(name,fn)=>{if(name==='visibilitychange'&&fn===visibility)visibility=undefined;};
+  }
   const requests=[],events=[],initial=deferred();
   const transport=createAccountAuthTransport(async(url,init)=>{
    // Exhaust this request's backoff window without sleeping.
@@ -244,6 +260,13 @@ function refreshFixture(t){
   try{
    assert.equal((await auth.initialize()).error,null);
    await initial.promise;
+   if(exerciseVisibility)await exerciseVisibility(async(state,elapsed=0)=>{
+    now+=elapsed;
+    document.visibilityState=state;
+    // Await the actual SDK listener before reading the vault. A getSession()
+    // here could itself refresh and obscure the result of the visibility event.
+    await visibility(new Event('visibilitychange'));
+   },events,requests);
    const {data,error}=await auth.getSession();
    for(const request of requests)assert.deepEqual(request,[base+'/auth/v1/token?grant_type=refresh_token','POST',{refresh_token:'original'}]);
    return {session:data.session,error,events,attempts:requests.length};
@@ -268,6 +291,7 @@ for(const [kind,reply] of [
  ['invalid expiry',session=>Response.json({...session,expires_at:'not a timestamp'})],
  ['no content',()=>new Response(null,{status:204})],
  ['request timeout',()=>new Response(null,{status:408})],
+ ['too early',()=>new Response(null,{status:425})],
 ]){
  test('951 vault survives refresh failure and recovers on restart: '+kind,async t=>{
   const f=refreshFixture(t);
@@ -286,6 +310,33 @@ for(const [kind,reply] of [
   assert.deepEqual(JSON.parse(f.stored()),restart.session);
  });
 }
+
+test('951 vault survives 425 on foreground and refreshes on the next return without restarting',async t=>{
+ const f=refreshFixture(t);
+ let early=true;
+ const result=await f.boot(session=>early?new Response(null,{status:425}):Response.json(session),
+  async(change,events,requests)=>{
+   const original=f.stored();
+   assert.deepEqual(events.at(-1),['INITIAL_SESSION',f.id]);
+   assert.equal(requests.length,0);
+   const before=events.slice();
+   await change('hidden');
+   await change('visible',3601000);
+   assert.equal(requests.length,1);
+   assert.deepEqual(f.mutations,[]);
+   assert.equal(f.stored(),original);
+   assert.deepEqual(events,before);
+   early=false;
+   await change('hidden');
+   await change('visible');
+   assert.equal(requests.length,2);
+   assert.deepEqual(events,[...before,['TOKEN_REFRESHED',f.id]]);
+   assert.equal(JSON.parse(f.stored()).refresh_token,'rotated');
+  });
+ assert.equal(result.error,null);
+ assert.equal(result.attempts,2);
+ assert.deepEqual(result.session,JSON.parse(f.stored()));
+});
 
 test('951 vault drops an explicitly rejected refresh token across restart',async t=>{
  const f=refreshFixture(t);

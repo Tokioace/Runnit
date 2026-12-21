@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 21. Dezember 2026 · V512 · Kartenrückkehr und Prüfung des iOS-Webpakets · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 21. Dezember 2026 · V513 · Anmeldung und verpasste Duellstarts · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V512
+## Aktueller Prüfstand V513
+
+[V513](street-qa.md#v513) erhält die gespeicherte Anmeldung bei einer verfrühten Erneuerungsanfrage (HTTP 425). Die Lobby unterscheidet auch ohne erneute Serverantwort zwischen einem bevorstehenden und einem verpassten 60-m-Start. Die [Wiederherstellungsprobe](fresh-database-rehearsal.md#v513) prüft den Datenbankzugang des Anmeldedienstes separat vom Zugang der API. Der isolierte Rechtevergleich im Katalog von RUNNIT-BETA war am 21. Dezember erfolgreich. Die Sprint-Kennung und die 16 Street-Signaturen fehlten weiterhin. Wiederherstellung unter Schreibpause, Serverfreigabe, Geräteabnahme, signierter Upload und Verfügbarkeit für externe Tester stehen aus.
+
+Alle sechs [Prüfungen von V512](https://github.com/Tokioace/Runnit/commit/ef4e41d86e9605d164849122da1148c4e557848b/checks) bestanden, einschließlich 2.909 Tests und unsignierter Vorbereitung 1.1 (1271).
+
+## Prüfstand V512
 
 [V512](street-qa.md#v512) hält die Vorschau bei neu eingehenden privaten Duellen und eigenen offenen Angeboten bis zur erneuten Prüfung gesperrt. Beim Zurückkehren aus der Vorschau bleibt die gewählte Karte erhalten. Die Weltkarte verwendet hellere Küstenfarben. Die [Paketprüfung](ios-native-preview.md#v512) prüft nun auch die tatsächlich ausgelieferten Rechtstexte und die Bedienelemente für Löschanträge. Alle sechs [Prüfungen von V511](https://github.com/Tokioace/Runnit/commit/18c861c2bf7c86169eaa73a3071a3a94e33a2da3/checks) bestanden mit 2.905 Tests und unsignierter Vorbereitung 1.1 (1269).
 

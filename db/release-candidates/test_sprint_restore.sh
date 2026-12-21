@@ -15,6 +15,23 @@ BEGIN;
 SET LOCAL test.seed_951='runnit_951_source';
 \ir test_seed_951.sql
 \ir test_sprint_inline_951.sql
+RESET ROLE;
+-- Model only the Auth relationships and permissions. Never create secrets.
+CREATE ROLE supabase_auth_admin LOGIN;
+GRANT USAGE ON SCHEMA auth TO supabase_auth_admin;
+CREATE TABLE auth.identities(user_id uuid PRIMARY KEY REFERENCES auth.users(id), provider text NOT NULL);
+CREATE TABLE auth.refresh_tokens(id bigserial PRIMARY KEY, session_id uuid NOT NULL REFERENCES auth.sessions(id),
+                                 revoked boolean NOT NULL);
+INSERT INTO auth.identities SELECT id,'email' FROM auth.users;
+INSERT INTO auth.refresh_tokens(session_id,revoked) SELECT id,false FROM auth.sessions ORDER BY id;
+ALTER TABLE auth.users OWNER TO supabase_auth_admin;
+ALTER TABLE auth.sessions OWNER TO supabase_auth_admin;
+ALTER TABLE auth.identities OWNER TO supabase_auth_admin;
+ALTER TABLE auth.refresh_tokens OWNER TO supabase_auth_admin;
+ALTER TABLE auth.users ENABLE ROW LEVEL SECURITY;
+ALTER TABLE auth.sessions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE auth.identities ENABLE ROW LEVEL SECURITY;
+ALTER TABLE auth.refresh_tokens ENABLE ROW LEVEL SECURITY;
 UPDATE public.users SET leaderboard_opt_in=false WHERE id IN
  ('00000000-0000-4000-8000-000000000071','00000000-0000-4000-8000-000000000072');
 SET LOCAL ROLE authenticated;
@@ -93,6 +110,19 @@ for client_role in anon authenticated; do
   "${sql[@]}" -d runnit_schema_test -c "ALTER ROLE $client_role NOBYPASSRLS"
 done
 echo '[sprint-inventory] client RLS bypass rejected on restore, input and locked upgrade'
+expect_auth_refusal() {
+  local report
+  if report=$("${sql[@]}" -d "$1" -v VERBOSITY=sqlstate -f sprint_restore_inventory.sql 2>&1) ||
+     [[ $report != *RNAUT ]]; then
+    echo 'Expected Auth access refusal' >&2
+    exit 1
+  fi
+}
+for restriction in 'NOLOGIN' 'LOGIN CONNECTION LIMIT 0' 'CONNECTION LIMIT -1 BYPASSRLS'; do
+  "${sql[@]}" -d runnit_schema_test -c "ALTER ROLE supabase_auth_admin $restriction"
+  expect_auth_refusal "$restored_db"
+done
+"${sql[@]}" -d runnit_schema_test -c 'ALTER ROLE supabase_auth_admin NOBYPASSRLS'
 original_inventory=$(inventory "$source_db")
 restored_inventory=$(inventory "$restored_db")
 [[ $original_inventory == "$restored_inventory" ]]
@@ -133,12 +163,35 @@ check_drift() {
 # PUBLIC initially supplies CONNECT. Change only this clone's database ACL.
 check_drift 'GRANT CONNECT ON DATABASE runnit_951_drift TO authenticator' 'direct grant alongside PUBLIC'
 check_drift 'GRANT CONNECT ON DATABASE runnit_951_drift TO authenticator WITH GRANT OPTION' 'CONNECT grant option'
-check_drift 'REVOKE CONNECT ON DATABASE runnit_951_drift FROM PUBLIC' 'direct access only'
+"${sql[@]}" -d runnit_951_drift -c 'REVOKE CONNECT ON DATABASE runnit_951_drift FROM PUBLIC'
+expect_auth_refusal runnit_951_drift
+check_drift 'GRANT CONNECT ON DATABASE runnit_951_drift TO supabase_auth_admin' 'direct access only'
 "${sql[@]}" -d runnit_951_drift -c 'REVOKE CONNECT ON DATABASE runnit_951_drift FROM authenticator'
 expect_connect_refusal runnit_951_drift
+"${sql[@]}" -d runnit_951_drift -c 'REVOKE CONNECT ON DATABASE runnit_951_drift FROM supabase_auth_admin'
 check_drift 'GRANT CONNECT ON DATABASE runnit_951_drift TO PUBLIC' 'restored PUBLIC access'
 [[ $previous == "$changed_auth" ]]
 echo '[sprint-inventory] PostgREST login, SET ROLE, PUBLIC, direct grants and missing CONNECT verified'
+
+reject_auth_change() {
+  "${sql[@]}" -d runnit_951_drift -c "$1"
+  expect_auth_refusal runnit_951_drift
+  "${sql[@]}" -d runnit_951_drift -c "$2"
+  [[ $(inventory runnit_951_drift) == "$previous" ]]
+}
+reject_auth_change 'REVOKE USAGE ON SCHEMA auth FROM supabase_auth_admin' \
+                   'GRANT USAGE ON SCHEMA auth TO supabase_auth_admin'
+reject_auth_change 'REVOKE USAGE ON SEQUENCE auth.refresh_tokens_id_seq FROM supabase_auth_admin' \
+                   'GRANT USAGE ON SEQUENCE auth.refresh_tokens_id_seq TO supabase_auth_admin'
+reject_auth_change 'REVOKE UPDATE ON auth.refresh_tokens FROM supabase_auth_admin' \
+                   'GRANT UPDATE ON auth.refresh_tokens TO supabase_auth_admin'
+reject_auth_change 'ALTER TABLE auth.sessions FORCE ROW LEVEL SECURITY' \
+                   'ALTER TABLE auth.sessions NO FORCE ROW LEVEL SECURITY'
+reject_auth_change 'ALTER TABLE auth.identities DISABLE ROW LEVEL SECURITY' \
+                   'ALTER TABLE auth.identities ENABLE ROW LEVEL SECURITY'
+check_drift 'UPDATE auth.refresh_tokens SET revoked=true WHERE id=1' 'revocation'
+check_drift "UPDATE auth.identities SET provider='fixture'" 'provider mapping'
+echo '[sprint-inventory] Auth login, session access, identity and rotation differences verified'
 
 check_drift 'ALTER FUNCTION auth.uid() VOLATILE' 'auth routine definition'
 check_drift 'REVOKE EXECUTE ON FUNCTION runnit_session_private.has_live_session() FROM authenticated' 'session function grant'
