@@ -873,7 +873,8 @@ class NativeDependencyTest(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         manifest = json.loads((root / "package.json").read_text())
         packages = json.loads((root / "package-lock.json").read_text())["packages"]
-        for name, minimum in (("cross-spawn", (7, 1, 2)), ("minimatch", (11, 0, 10))):
+        for name, minimum in (("cross-spawn", (7, 1, 2)), ("minimatch", (11, 0, 10)),
+                              ("plist", (5, 0, 1))):
             entries = [entry for path, entry in packages.items()
                        if path.endswith("node_modules/" + name)]
             self.assertTrue(entries, name)
@@ -882,8 +883,8 @@ class NativeDependencyTest(unittest.TestCase):
                 self.assertEqual(entry["resolved"],
                                  f"https://registry.npmjs.org/{name}/-/{name}-{entry['version']}.tgz")
                 self.assertRegex(entry["integrity"], r"^sha512-[A-Za-z0-9+/]{86}==$")
-        self.assertEqual(manifest["overrides"]["cross-spawn"],
-                         packages["node_modules/cross-spawn"]["version"])
+        for name in ("cross-spawn", "plist"):
+            self.assertEqual(manifest["overrides"][name], packages["node_modules/" + name]["version"])
 
 
 if __name__ == "__main__":

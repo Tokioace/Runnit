@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 21. Dezember 2026 · V507 · Privater Check-in und Revanche · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 21. Dezember 2026 · V508 · iOS-Vorbereitung und Terminansicht · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V507
+## Aktueller Prüfstand V508
+
+Die [iOS-Vorbereitung von V507](https://github.com/Tokioace/Runnit/actions/runs/50898662507/job/157113176521) stoppte beim Audit der nativen Werkzeuge. [V508](street-qa.md#v508) setzt die korrigierte Version von `plist` fest und prüft die Kompatibilität am echten Datenschutzmanifest. Die [isolierte SQL-Prüfung von V507](https://github.com/Tokioace/Runnit/actions/runs/50898662401) bestätigte den privaten 60-m-Termin nach einem Neustart samt Ablehnung nach Absage. Die Wiederherstellung der echten 951-Sicherung, die Serverfreigabe und die signierte Geräte- und TestFlight-Abnahme sind weiterhin offen.
+
+## Prüfstand V507
 
 [V507](street-qa.md#v507) prüft beim Verlassen des Check-ins die Verabredung erneut. Die [Wiederherstellungsprobe](fresh-database-rehearsal.md#v507) führt vom 60-m-Ergebnis über die Rivalenanfrage bis zur privaten Revanche. Die Katalogprüfung am 21. Dezember ergab für RUNNIT-BETA weiterhin keine Sprint-Freigabe und 16 fehlende Street-Signaturen. Keine echte Serverumstellung. Vor der Übernahme die Sicherung unter Schreibpause getrennt wiederherstellen, die Abnahmen mit beiden iPhones und den signierten Apple-Ablauf belegen.
 

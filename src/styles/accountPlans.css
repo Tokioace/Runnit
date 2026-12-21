@@ -27,8 +27,10 @@
 .account-plans .soc-caption span {display:flex;align-items:center;gap:5px}
 @media(max-width:370px),(max-height:670px) {
   .account-plans .plan-refresh span {display:none}
-  .account-plans .plan-refresh {min-width:44px}
-  .account-plans .plan-board header h2 {flex:1}
+  .account-plans .plan-refresh {min-width:44px;padding-inline:8px}
+  .account-plans .plan-board header h2 {flex:1 1 auto}
+  .account-plans .plan-board form > p {margin-block:0}
+  .account-plans section.plan-board > a.aero-button {margin-top:0}
   .account-plans .plan-board {padding:10px}
   .account-plans :is(.plan-board,form) {gap:7px}
   .account-plans.soc-rivals .soc-head {min-height:0}

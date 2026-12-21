@@ -199,6 +199,17 @@ jobs:
           npm ci --ignore-scripts
           cmp package-lock.json "$GITHUB_WORKSPACE/native/ios-preview/package-lock.json"
           npm audit --audit-level=high
+          # Exercise both CommonJS consumers of the ESM parser with the shipped manifest.
+          node --input-type=commonjs <<'NODE'
+          const assert = require('node:assert/strict')
+          const plist = require('plist')
+          const simple = require('simple-plist')
+          const xml = require('node:fs').readFileSync('PrivacyInfo.xcprivacy', 'utf8')
+          const manifest = plist.parse(xml)
+          assert.ok(manifest.NSPrivacyAccessedAPITypes.length > 0)
+          assert.deepEqual(simple.parse(plist.build(manifest)), manifest)
+          assert.deepEqual(plist.parse(simple.stringify(manifest)), manifest)
+          NODE
           ./node_modules/.bin/cap --version
           bash -n smoke-ios-preview.sh
           bash build-ios-preview.sh --prepare-only

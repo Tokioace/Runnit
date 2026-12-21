@@ -174,6 +174,20 @@ try {
       })
       if(target)await target.scrollIntoViewIfNeeded()
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+      if(scene==='check-in-return-offline'||scene==='plans-uncertain'){
+        const heading=panel.locator('.plan-board header h2')
+        assert.equal(await heading.textContent(),'Termin')
+        assert.equal(await heading.evaluate(el=>{
+          const range=document.createRange()
+          range.selectNodeContents(el.lastChild)
+          return range.getClientRects().length
+        }),1,'Termin must fit on one line at '+width+'px')
+      }
+      if(scene==='check-in-revoked'){
+        const search=await panel.getByRole('link',{name:'Aktives Duell suchen'}).boundingBox()
+        const dock=await page.locator('.aero-dock').boundingBox()
+        assert.ok(search.y+search.height+8<=dock.y,'Duel search must clear the dock at '+width+'px')
+      }
       await page.screenshot({path:resolve(output,scene+'-'+width+'.png'),animations:'disabled'})
       assert.deepEqual(errors,[])
     }
