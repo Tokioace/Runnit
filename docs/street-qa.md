@@ -2282,3 +2282,11 @@ Lokal bestanden TypeScript und 94 Tests zu Wiedergabe, Uhr und Vergleich. Die ne
 Die [SQL-Probe von V504](https://github.com/Tokioace/Runnit/actions/runs/50883889940/job/157062301955) bestätigte im isolierten PostgreSQL 17 beide 60-m-Ergebnisse über die Neustarts, 16 Schnittstellen und den gesamten Weg der privaten Strecke bis zum Löschen. Die [iOS-Vorbereitung](https://github.com/Tokioace/Runnit/actions/runs/50883889952) erzeugte das unsignierte Projekt 1.1 (1262). Beides gilt nur für die Testumgebung.
 
 Die [iOS-Prüfung V505](ios-native-preview.md#v505--integrität-der-serverprüfung) umfasst lokal 77 bestandene Python-Tests, 30 Prüfungen der iOS-Vorbereitung und des Uploadablaufs sowie drei gezielte Backendtests mit simulierten Antworten. Die lokale Probe enthält keinen signierten Export und keinen echten Upload.
+
+## V506
+
+Im [V505-Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/50890579630) zeigten beide Konten nach 5,250 s dieselben 29,1 m und 20,4 m und aus beiden Perspektiven den Vorsprung von 8,7 m. Beim persönlichen Ghost ergaben 30,0 m und 20,5 m korrekt 9,5 m. Im Bild `duel/60-peer-replay-320.png` stand das „s“ von 12,021 s dagegen allein in der nächsten Zeile. Auch nach einem Widerruf bleibt die bestätigte Zielzeit präzise. Deshalb richtet sich die Schriftgröße im letzten Feld jetzt nach der Breite der Taste, unabhängig von der Freigabe einer zweiten Spur.
+
+Bei 320 und 390 Pixeln misst Chromium die tatsächliche Zielzeit und zusätzlich 12,021 s sowie 120,085 s an einer Kopie desselben Rasters. Text und Einheit müssen vollständig in einer Zeile liegen und die Taste mindestens 44 Pixel hoch bleiben. Lokal bestanden die Syntaxprüfung und 94 Replay-Tests. Die Bildschirmprüfung separat auswerten.
+
+Das [Prüfpaket von V505](https://github.com/Tokioace/Runnit/actions/runs/50890579632) für Installation und Rücknahme stimmte beim lokalen Nachbau einschließlich Manifest bytegenau überein. Dieser Vergleich betrifft ausschließlich das synthetische Paket. Es gab keine Änderung am echten Server.

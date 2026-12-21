@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 21.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V505
+Stand 21.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V506
 
 ## Jetzt einsteigen
 
@@ -18,6 +18,7 @@ Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritt
 
 - Vorrang seit 17.12. hat die externe Beta. Die Überarbeitung der Hände ist beendet. Creator und Replay parallel zur Integration weiterentwickeln. Die bisherige interne TestFlight-Diagnose ist keine externe Freigabe.
 - Eine eigene Art Direction prüft den vollständigen Ablauf mit der Referenzmatrix und realen Renderings, schlägt konkrete Verbesserungen vor und setzt die ausgewählten Entwürfe um. Regelmäßig die Übersicht aktualisieren und kleine Bildschirme, Fehlerzustände und Zwischenansichten einschließen.
+- V506 [Zielzeit im schmalen Replay](docs/street-qa.md#v506). Auch bei einem einzelnen sichtbaren Läufer bleiben Millisekunden und Einheit zusammen. Weiterhin die echte Sicherung, den Zielserver und anschließend das signierte Upgrade auf einem iPhone nachweisen.
 - V505 [Vorsprung im 1v1 und gegen den Ghost](docs/street-qa.md#v505). Solange beide laufen, den angezeigten Abstand an den beiden Bahnwerten prüfen. Das Ergebnis und die Bewegung folgen weiter den ursprünglichen Daten. Vor der echten Umstellung die Wiederherstellung der gesicherten 951-Daten unter Schreibpause nachweisen.
 - V504 [60 m nach Wiederherstellung und Neustart](docs/street-qa.md#v504). Auf der getrennten Testkopie beide Zielbelege über einen zweiten Neustart prüfen. Die drei Distanzflächen der Rangliste behalten ihre Position. Prüfungen am echten Server, iPhone-Abnahme und externe Verteilung bleiben offen.
 - V503 [Replay, Routen, Chat und Freigabe](docs/street-qa.md#v503). Start und erster Zieleinlauf bleiben auf der gemeinsamen Replay-Uhr. Verbindungsrückkehr nur lesend behandeln. Vor dem Apple-Aufruf die öffentliche Konfiguration des signierten Pakets gegen RUNNIT-BETA prüfen. Bei der Wiederherstellung Rollenwechsel ohne Vererbung prüfen. 60 m auf der echten Beta und externe Verteilung weiter offen.

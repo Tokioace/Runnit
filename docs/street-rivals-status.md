@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 21. Dezember 2026 · V505 · Vorsprung und Bahnwerte im Replay · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 21. Dezember 2026 · V506 · Zielzeit im schmalen Replay · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V505
+## Aktueller Prüfstand V506
+
+[V506](street-qa.md#v506) hält die Zielzeit im Replay auch ohne geteilte Gegnerspur auf einer Zeile. Die bisherige Prüfung für zwei Bahnen gilt jetzt auch für die Einzelansicht. Die [iOS-Vorbereitung von V505](https://github.com/Tokioace/Runnit/actions/runs/50890579817) ist unsigniert. Der private Webzugang bleibt bei V503. Vor jeder Freigabe die Prüfungen zum tatsächlichen Kandidaten, die Wiederherstellung der echten Sicherung, die Serverumstellung und die Geräteabnahmen separat kontrollieren.
+
+## Prüfstand V505
 
 [V505](street-qa.md#v505) gleicht die Abstandsangabe in der laufenden Wiederholung mit den beiden sichtbaren Bahnen ab. Die Browserprüfung liest den Vorsprung aus beiden Perspektiven des 60-m-Duells und beim 100-m-Ghost. Die [beiden Skripte zur Serverprüfung](ios-native-preview.md#v505--integrität-der-serverprüfung) werden im iOS-Projekt bis nach dem Export auf Änderungen geprüft. Die signierte Installation über 951, Messungen auf echten iPhones und die externe TestFlight-Gruppe sind offen.
 

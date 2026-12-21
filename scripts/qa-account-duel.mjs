@@ -262,6 +262,34 @@ export async function inspectLiveLead(theater,sides,positions,opponent){
   assert.equal(await theater.locator('.st-clock span').textContent(),leader+' +'+lead)
 }
 
+async function inspectFinishWidth(theater,width){
+  // The simulated timings vary slightly between runs. Measure the live
+  // split and a fixed millisecond case in a hidden copy of the same grid.
+  const fits=await theater.locator('.st-cuts').evaluate(async grid=>{
+    await document.fonts.ready
+    const check=button=>{
+      const range=document.createRange()
+      range.selectNodeContents(button.querySelector('span'))
+      const rects=range.getClientRects(),bounds=button.getBoundingClientRect()
+      return bounds.height>=44&&rects.length===1&&rects[0].left>=bounds.left&&rects[0].right<=bounds.right&&
+        rects[0].bottom<=bounds.bottom
+    }
+    const probe=grid.cloneNode(true)
+    probe.setAttribute('aria-hidden','true')
+    Object.assign(probe.style,{position:'absolute',visibility:'hidden',width:grid.getBoundingClientRect().width+'px'})
+    if(!check(grid.lastElementChild))return false
+    grid.before(probe)
+    try{
+      const finish=probe.lastElementChild
+      return ['12,021 s','120,085 s'].every(time=>{
+        finish.querySelector('span').textContent=time
+        return check(finish)
+      })
+    }finally{probe.remove()}
+  })
+  assert.ok(fits,'A millisecond finish must fit on one line at '+width)
+}
+
 // Exercise the lane shortcuts from a running clock in both full-screen layouts.
 export async function inspectFinishJumps(theater,ownMs,rivalMs,mode){
   const page=theater.page(),viewport=page.viewportSize()
@@ -277,28 +305,7 @@ export async function inspectFinishJumps(theater,ownMs,rivalMs,mode){
   try{
     for(const [width,height] of [[320,568],[390,844]]){
       await page.setViewportSize({width,height})
-      // The simulated timings vary slightly between runs. Measure the live
-      // split and a fixed millisecond case in a hidden copy of the same grid.
-      const fits=await theater.locator('.st-cuts').evaluate(async grid=>{
-        await document.fonts.ready
-        const check=button=>{
-          const range=document.createRange()
-          range.selectNodeContents(button.querySelector('span'))
-          const rects=range.getClientRects(),bounds=button.getBoundingClientRect()
-          return bounds.height>=44&&rects.length===1&&rects[0].left>=bounds.left&&rects[0].right<=bounds.right&&
-            rects[0].bottom<=bounds.bottom
-        }
-        const probe=grid.cloneNode(true)
-        probe.setAttribute('aria-hidden','true')
-        Object.assign(probe.style,{position:'absolute',visibility:'hidden',width:grid.getBoundingClientRect().width+'px'})
-        probe.lastElementChild.querySelector('span').textContent='12,085 s'
-        // Keep the adjacent lane selector and the actual grid width.
-        const live=check(grid.lastElementChild)
-        grid.before(probe)
-        try{return live&&check(probe.lastElementChild)}
-        finally{probe.remove()}
-      })
-      assert.ok(fits,'A millisecond finish must fit on one line at '+width)
+      await inspectFinishWidth(theater,width)
       const clockFits=await theater.locator('.st-clock').evaluate(clock=>{
         // Exercise the same width, font and track spacing as the actual
         // paired clock without altering the running time or the controls.
@@ -475,6 +482,7 @@ export async function inspectAccountReplay(page,ms,distance,capture,touch=false,
       await document.fonts.ready
       await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))
     })
+    await inspectFinishWidth(theater,width)
     if(replayKit){
       const canvas=await theater.locator('.st-replay-runner[data-live]').boundingBox()
       const shadow=theater.locator('.st-replay-ground')
