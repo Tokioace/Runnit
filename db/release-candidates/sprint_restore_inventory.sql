@@ -37,13 +37,22 @@ BEGIN
 
   -- The operator can inspect a recovery even when PostgREST cannot connect.
   -- Check effective access through PUBLIC, inherited roles or a direct grant.
-  -- SET ROLE must land on two roles subject to row-level security.
+  -- The gateway switches explicitly. A database-only restore omits role
+  -- memberships, and PG17 stores inheritance separately on every grant.
   IF (SELECT pg_catalog.count(*) FROM pg_catalog.pg_roles
      WHERE rolname IN ('anon','authenticated') AND NOT rolsuper AND NOT rolbypassrls)<>2 OR NOT EXISTS (
     SELECT FROM pg_roles WHERE rolname='authenticator'
-      AND rolcanlogin AND rolconnlimit<>0 AND NOT rolsuper AND NOT rolbypassrls
+      AND rolcanlogin AND rolconnlimit<>0 AND NOT rolsuper AND NOT rolbypassrls AND NOT rolinherit
       AND has_database_privilege(oid,current_database(),'CONNECT')
-      AND pg_has_role(oid,'authenticated','SET') AND pg_has_role(oid,'anon','SET')
+      AND (SELECT count(*) FROM pg_roles target
+           WHERE target.rolname IN ('anon','authenticated','service_role')
+             AND pg_has_role(pg_roles.oid,target.oid,'SET')
+             AND NOT pg_has_role(pg_roles.oid,target.oid,'USAGE')
+             AND EXISTS (SELECT FROM pg_auth_members m
+                         WHERE m.member=pg_roles.oid AND m.roleid=target.oid
+                           AND m.set_option AND NOT m.inherit_option AND NOT m.admin_option))=3
+      AND NOT EXISTS (SELECT FROM pg_auth_members m
+                      WHERE m.member=pg_roles.oid AND m.admin_option)
       AND EXISTS (SELECT FROM pg_database WHERE datname=current_database() AND datallowconn AND datconnlimit<>0)
   ) THEN RAISE EXCEPTION 'Missing PostgREST database access' USING ERRCODE='RNCON'; END IF;
 
@@ -113,6 +122,10 @@ BEGIN
     INTO STRICT digest
     FROM (
       SELECT to_jsonb(p)::text AS item FROM pg_policies p WHERE schemaname=ANY(schemas)
+      UNION ALL
+      SELECT jsonb_build_array('gateway_membership',pg_get_userbyid(m.roleid),
+                 pg_get_userbyid(m.grantor),m.set_option,m.inherit_option,m.admin_option)::text
+        FROM pg_auth_members m WHERE m.member='authenticator'::regrole
       UNION ALL
       -- Compare grants by role name, independent of the recovery database name.
       -- A direct grant can mask a lost PUBLIC grant and vice versa.

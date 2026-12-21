@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 19. Dezember 2026 · V502 · Check-in zurückziehen und Fußwege unterscheiden · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 21. Dezember 2026 · V503 · Replay, Strecken und Beta-Prüfung · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V502
+## Aktueller Prüfstand V503
+
+[V503](street-qa.md#v503) verbessert die Darstellung des ersten Zieleinlaufs, das Laden privater Chats nach Verbindungsabbruch und Fußwege an Kreuzungen. Bei nur einer gemeinsamen Zeit nutzt Home auf kurzen Displays die ganze Zeile. [Wiederherstellung](fresh-database-rehearsal.md#v503--gateway-role-recovery) und [Upload](ios-native-preview.md#v503--serverprüfung-vor-der-übertragung) prüfen zusätzliche Voraussetzungen.
+
+Am 21. Dezember erfüllt RUNNIT-BETA lesend alle 18 Eingangsprüfungen für den Vorgänger und die Prüfung der Gateway-Rollen. Der 60-m-Nachweis und alle 16 geprüften Street-Schnittstellen fehlen. Keine Umstellung vorgenommen. Weiter offen bleiben die Wiederherstellung der echten Sicherung auf einem getrennten System unter Schreibpause, die kontrollierte Umstellung und die signierte externe Beta.
+
+## Prüfstand V502
 
 [V502](street-qa.md#v502) hält den Widerruf eines privaten Check-ins nach Verbindungsabbruch erreichbar. Auf Home steht ohne Messwert „Deine Läufe“. Gleiche Fußwege erscheinen nur einmal. Die Sprintauswahl bleibt auf 50, 60 und 100 m begrenzt.
 

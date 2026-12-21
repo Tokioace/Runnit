@@ -21,6 +21,9 @@ WITH expected(signature,hash,occurrences) AS (
 ), checked AS (
  SELECT pg_catalog.split_part(pg_catalog.split_part(e.signature,'(',1),'.',2) AS rpc,
    CASE WHEN p.prokind='f' AND p.prosecdef
+    -- STRICT skips the body for optional sensor, distance or region inputs.
+    AND (NOT p.proisstrict OR p.proname NOT IN ('submit_duel_result','list_beta_duel_leaderboard',
+      'list_beta_runnit_regional_records','list_beta_runnit_regional_elo'))
     AND (pg_catalog.split_part(e.signature,'(',1)<>'public.submit_duel_result' OR p.provolatile='v')
     AND p.proowner=current_user::regrole AND p.prolang=(SELECT oid FROM pg_catalog.pg_language WHERE lanname='plpgsql')
     AND (SELECT pg_catalog.count(*) FROM pg_catalog.pg_proc other WHERE other.pronamespace=p.pronamespace AND other.proname=p.proname)=1

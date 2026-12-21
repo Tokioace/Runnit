@@ -8,7 +8,7 @@ import type { RivalContact } from '../db/rivalContacts';
 import { rivalMessages, RivalMessageLimit, RivalMessagesDenied, RivalMessagesUnavailable, validRivalText, type RivalMessage } from '../db/rivalMessages';
 import { reportRivalMessage, rivalReportingAvailable, type RivalReportReason } from '../db/rivalReporting';
 import { supabase } from '../lib/supabaseClient';
-import { subscribeVisibleRefresh } from '../lib/visibleRefresh';
+import { subscribeContactRefresh } from '../lib/contactRefresh';
 import Runner from '../street/motion/Runner';
 import RaceCrest from '../street/ui/RaceCrest';
 import { Screen } from '../street/social/RankingUI';
@@ -64,6 +64,7 @@ export default function AccountChat({userId,session,peer}:Props) {
   const [draft,edit] = useState('');
   const [limit, warn] = useState('');
   const [busy,setBusy] = useState(false);
+  const [disconnected,setDisconnected] = useState(false);
   const [unread,mark] = useState(false);
   const pending = useRef<Outbound>();
   const gate = useRef(false);
@@ -73,13 +74,14 @@ export default function AccountChat({userId,session,peer}:Props) {
   const submission = useRef<Submission>();
   const before = useRef<number>();
   const flight = useRef<AbortController>();
+  const lifecycle = useRef<ReturnType<typeof subscribeContactRefresh>>();
   const automatic = useRef<AbortController>();
   const log = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
   const lastSeen = useRef(0);
   const missingInbox = useRef(false);
   const reload = useCallback(async (outbound?:Outbound, background=false)=>{
-    if (session.aborted || document.visibilityState!=='visible' || flight.current || submitted.current) return;
+    if (session.aborted || !lifecycle.current?.available() || flight.current || submitted.current) return;
     const request = flight.current = new AbortController();
     if (background || reviewing.current) automatic.current = request;
     const scope = {userId,session,signal:request.signal};
@@ -149,8 +151,9 @@ export default function AccountChat({userId,session,peer}:Props) {
       flight.current?.abort();
       flight.current = undefined;
     };
-    const hide = ()=>{
+    const hide = (offline:boolean)=>{
       retire();
+      setDisconnected(offline);
       setBusy(false);
       display(undefined);
       gate.current=false;
@@ -161,21 +164,21 @@ export default function AccountChat({userId,session,peer}:Props) {
         show('hidden');
       }
     };
-    const visibility = ()=>{ if(document.visibilityState!=='visible') hide(); };
-    const restore = (event:PageTransitionEvent)=>{ if(event.persisted) void reload(); };
-    const unsubscribe = subscribeVisibleRefresh(()=>void reload(),window,document);
-    window.addEventListener('pagehide',hide);
-    window.addEventListener('pageshow',restore);
-    document.addEventListener('visibilitychange',visibility);
-    void reload();
+    // A cached page can still report visible. Wait for pageshow and a
+    // connection, then recheck access and read only, even after a lost send.
+    const observer = lifecycle.current = subscribeContactRefresh(()=>{
+      setDisconnected(false);
+      void reload();
+    },hide,window,document);
+    observer.refresh();
+    session.addEventListener('abort',retire);
     return ()=>{
       retire();
-      unsubscribe();
-      window.removeEventListener('pagehide',hide);
-      window.removeEventListener('pageshow',restore);
-      document.removeEventListener('visibilitychange',visibility);
+      session.removeEventListener('abort',retire);
+      observer.dispose();
+      lifecycle.current=undefined;
     };
-  },[reload]);
+  },[reload,session]);
   useEffect(()=>{
     if ((view!=='ready' && view!=='report') || busy) return;
     // The private table is not published. Recheck access on each visible read.
@@ -203,7 +206,7 @@ export default function AccountChat({userId,session,peer}:Props) {
     let timer:number|undefined;
     let sending=false;
     const visible=()=>{
-      if(sending || missingInbox.current || controller.signal.aborted || document.visibilityState!=='visible' ||
+      if(sending || missingInbox.current || controller.signal.aborted || !lifecycle.current?.available() ||
         !document.hasFocus() || session.aborted || flight.current || reviewing.current || !gate.current)return;
       // The newest incoming message may be above a long outgoing reply or
       // on an older page. Pair the ordered incoming DOM nodes with this
@@ -236,6 +239,7 @@ export default function AccountChat({userId,session,peer}:Props) {
     window.addEventListener('blur',schedule);
     window.addEventListener('resize',schedule);
     window.addEventListener('pagehide',retire);
+    window.addEventListener('offline',retire);
     session.addEventListener('abort',retire);
     document.addEventListener('visibilitychange',schedule);
     schedule();
@@ -243,6 +247,7 @@ export default function AccountChat({userId,session,peer}:Props) {
       retire();
       session.removeEventListener('abort',retire);
       window.removeEventListener('pagehide',retire);
+      window.removeEventListener('offline',retire);
       window.removeEventListener('scroll',schedule,true);
       window.removeEventListener('focus',schedule);
       window.removeEventListener('blur',schedule);
@@ -290,7 +295,7 @@ export default function AccountChat({userId,session,peer}:Props) {
   }
   async function sendReport(reason?:RivalReportReason){
     interruptPoll();
-    if ((!reviewing.current && !submission.current) || flight.current || session.aborted || document.visibilityState!=='visible') return;
+    if ((!reviewing.current && !submission.current) || flight.current || session.aborted || !lifecycle.current?.available()) return;
     if (reason && selected && view==='report' && reviewing.current) {
       reviewing.current=false;
       submitted.current=true;
@@ -338,11 +343,13 @@ export default function AccountChat({userId,session,peer}:Props) {
       <Flag size={32} aria-hidden/>
       {view==='reported' ? <p role="status">Meldung eingegangen. Der Kontakt ist gesperrt.</p> : <>
         <p role="alert">Meldung nicht bestätigt. Beim erneuten Prüfen wird dieselbe Meldung mit Sperre nochmals angefordert.</p>
-        <button className="aero-button" onClick={()=>void sendReport()}>Erneut prüfen</button>
+        <button className="aero-button" disabled={disconnected} onClick={()=>void sendReport()}>Erneut prüfen</button>
       </>}
       <Link className="aero-cta" to={contacts}>Zurück zu Kontakten</Link>
     </section>}
-    {view==='loading' && <p role="status">Chat wird geladen …</p>}
+    {view==='reportUnknown' && disconnected && <p role="status">Offline. Prüfe die Meldung nach der Wiederverbindung.</p>}
+    {view==='hidden' && disconnected && <p role="status">{pending.current?'Offline. Versand nicht bestätigt. Nach der Wiederverbindung wird der Verlauf geprüft.':'Offline. Der Chat wird nach der Wiederverbindung neu geladen.'}</p>}
+    {(view==='loading'||(view==='hidden' && busy)) && <p role="status">Chat wird geladen …</p>}
     {(view==='missing'||view==='lost') && <section className="aero-glass soc-locked">
       <LockKeyhole size={32} aria-hidden/>
       <h2>{view==='lost'?'Chat nicht verfügbar':'Chat noch nicht verfügbar'}</h2>

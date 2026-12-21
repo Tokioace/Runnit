@@ -44,6 +44,7 @@ on:
       - 'scripts/instrument-ios-951.py'
       - 'scripts/build-ios-account-simulator.mjs'
       - 'scripts/build-native-preview-web.mjs'
+      - 'scripts/check-ios-backend.mjs'
       - 'package*.json'
 
 permissions:

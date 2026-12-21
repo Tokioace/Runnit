@@ -54,13 +54,25 @@ expect_connect_refusal() {
 # Cluster roles are absent from a single-database dump. Test the login
 # attributes in this disposable networkless cluster without credentials.
 expect_connect_refusal "$restored_db"
-"${sql[@]}" -d runnit_schema_test -c 'CREATE ROLE authenticator NOLOGIN'
+"${sql[@]}" -d runnit_schema_test -c 'CREATE ROLE authenticator NOLOGIN NOINHERIT'
 expect_connect_refusal "$restored_db"
 "${sql[@]}" -d runnit_schema_test -c 'ALTER ROLE authenticator LOGIN'
 expect_connect_refusal "$restored_db"
 "${sql[@]}" -d runnit_schema_test -c 'GRANT authenticated TO authenticator'
 expect_connect_refusal "$restored_db"
 "${sql[@]}" -d runnit_schema_test -c 'GRANT anon TO authenticator'
+expect_connect_refusal "$restored_db"
+"${sql[@]}" -d runnit_schema_test -c 'GRANT service_role TO authenticator WITH INHERIT FALSE, SET TRUE'
+inventory "$restored_db" >/dev/null
+for target in anon authenticated service_role; do
+  for option in 'INHERIT TRUE' 'SET FALSE' 'ADMIN TRUE'; do
+    "${sql[@]}" -d runnit_schema_test -c "GRANT $target TO authenticator WITH $option"
+    expect_connect_refusal "$restored_db"
+    "${sql[@]}" -d runnit_schema_test -c "GRANT $target TO authenticator WITH INHERIT FALSE, SET TRUE, ADMIN FALSE"
+    inventory "$restored_db" >/dev/null
+  done
+done
+echo '[sprint-inventory] gateway membership, explicit role switch and inheritance checked'
 for restriction in 'NOLOGIN' 'LOGIN CONNECTION LIMIT 0' 'CONNECTION LIMIT -1 BYPASSRLS'; do
   "${sql[@]}" -d runnit_schema_test -c "ALTER ROLE authenticator $restriction"
   expect_connect_refusal "$restored_db"

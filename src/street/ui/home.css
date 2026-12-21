@@ -744,3 +744,22 @@
     background:var(--aero-press); color:var(--aero-navy);
   }
 }
+
+/* One shared time owns the whole compact row. Keep the lamp and all
+   three sprint choices fixed while the standings change. */
+@container (min-width:17.1rem) {
+  @media (max-width:619px) and (max-height:735px), (max-height:540px) {
+    .sr-home .sr-standings li:only-child .sr-shared-time {
+      display:flex; align-items:center; gap:.65rem; padding-inline:.8rem;
+      font-size:.94rem;
+    }
+    .sr-standings li:only-child .sr-shared-time .sr-place {
+      flex:none; width:1.55em; line-height:1.6; transform:skewX(-9deg);
+      border-radius:10px 3px; background:var(--aero-press); color:var(--aero-navy);
+      font-size:1.18em; text-shadow:none;
+    }
+    .sr-standings li:only-child .sr-shared-time strong {
+      margin-left:auto; font-size:1.36em; font-weight:900; white-space:nowrap;
+    }
+  }
+}

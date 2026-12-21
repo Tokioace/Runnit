@@ -1,0 +1,82 @@
+// Shared by Linux preparation and the final check on the verified IPA.
+// No npm dependencies or Apple configuration required on the signing host.
+import {PRODUCTION_REF,MIXED_BETA_REF,isSyntheticTestProjectRef} from './synthetic-test-target.mjs';
+import {lstatSync,readFileSync,readdirSync} from 'node:fs';
+import {join} from 'node:path';
+import {pathToFileURL} from 'node:url';
+
+export function isApprovedTestConfig(config,{externalBeta=false,internalBeta=false}={}){
+ return typeof config?.VITE_SUPABASE_URL==='string'&&
+  /^https:\/\/[a-z]{20}\.supabase\.co$/.test(config.VITE_SUPABASE_URL)&&
+  config.VITE_SUPABASE_URL!=='https://'+PRODUCTION_REF+'.supabase.co'&&
+  (internalBeta ? config.VITE_SUPABASE_URL==='https://'+MIXED_BETA_REF+'.supabase.co' :
+   (externalBeta||isSyntheticTestProjectRef(config.VITE_SUPABASE_URL.slice(8,-12))))&&
+  typeof config.VITE_SUPABASE_ANON_KEY==='string'&&
+  /^sb_publishable_[A-Za-z0-9_-]{16,128}$/.test(config.VITE_SUPABASE_ANON_KEY);
+}
+export async function checkTestBackend(config,request=fetch,{internalBeta=false,upload=false}={}){
+ if(typeof upload!=='boolean'||(upload&&internalBeta!==true))throw Error('Invalid TestFlight upload target');
+ if(!isApprovedTestConfig(config,{internalBeta}))throw Error('Invalid test backend configuration');
+ // The app signs in with email. Existing invitees can still sign in when
+ // signup is disabled. This read-only check cannot verify RLS or test data.
+ let response;
+ try{
+  response=await request(config.VITE_SUPABASE_URL+'/auth/v1/settings',{
+   method:'GET',headers:{apikey:config.VITE_SUPABASE_ANON_KEY},
+   redirect:'error',cache:'no-store',signal:AbortSignal.timeout(10000)
+  });
+ }catch{throw Error('Test backend unreachable');}
+ if(!response.ok)throw Error('Test backend rejected public credential');
+ if(response.status!==200||response.redirected)throw Error('Invalid test backend Auth settings');
+ let settings;
+ try{settings=await response.json();}catch{throw Error('Invalid test backend Auth settings');}
+ if(typeof settings?.external?.email!=='boolean')throw Error('Invalid test backend Auth settings');
+ if(!settings.external.email)throw Error('Test backend email sign-in disabled');
+ // Every upload needs the live 60 m contract, even with optional
+ // account screens disabled. An export-only rehearsal may use 951.
+ if(internalBeta&&(upload||config.VITE_ACCOUNT_DELETION_REQUESTS_ENABLED==='true')){
+  // Read only the same anonymous, zero-argument capability as the client.
+  // Never create a user or submit a deletion request during preparation.
+  const capability='runnit/sprint-60-v1';
+  try{
+   const result=await request(config.VITE_SUPABASE_URL+'/rest/v1/rpc/runnit_sprint_capability',{
+    method:'POST',headers:{apikey:config.VITE_SUPABASE_ANON_KEY,'Content-Type':'application/json',
+     'x-client-info':capability},body:'{}',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(10000)
+   });
+   if(result.ok && result.status===200 && !result.redirected && await result.json()===capability)return;
+  }catch{ /* Do not forward untrusted backend text to the build log. */ }
+  throw Error('Current sprint contract unconfirmed on RUNNIT-BETA');
+ }
+}
+
+// verify-ios-project.py has already compared this tree byte-for-byte to
+// the prepared app. Never execute its JS or use an endpoint from the job.
+export async function checkSignedBackend(directory,request=fetch){
+ const urls=new Set(),keys=new Set();
+ function inspect(folder){
+  if(!lstatSync(folder).isDirectory())throw Error('Invalid signed web directory');
+  for(const entry of readdirSync(folder,{withFileTypes:true})){
+   const file=join(folder,entry.name);
+   if(entry.isDirectory()){inspect(file);continue;}
+   if(!entry.isFile())throw Error('Unexpected signed web entry');
+   if(!/\.m?js$/.test(entry.name))continue;
+   const source=readFileSync(file,'utf8');
+   for(const [url] of source.matchAll(/https?:\/\/[a-z0-9]{20}\.supabase\.co\b/gi))urls.add(url);
+   for(const [key] of source.matchAll(/\bsb_publishable_[A-Za-z0-9_-]{16,}/g))keys.add(key);
+  }
+ }
+ inspect(directory);
+ if(urls.size!==1||keys.size!==1)throw Error('Missing or ambiguous signed beta configuration');
+ const [VITE_SUPABASE_URL]=urls,[VITE_SUPABASE_ANON_KEY]=keys;
+ await checkTestBackend({VITE_SUPABASE_URL,VITE_SUPABASE_ANON_KEY},request,{internalBeta:true,upload:true});
+}
+
+if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){
+ try{
+  if(process.argv.length!==3)throw Error();
+  await checkSignedBackend(process.argv[2]);
+ }catch{
+  console.error('Signed beta backend or 60 m capability unconfirmed. Upload stopped.');
+  process.exitCode=1;
+ }
+}

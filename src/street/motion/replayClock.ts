@@ -102,6 +102,7 @@ type Playback={
   displayed?:number
   playing:boolean
   duration:number
+  firstFinishMs?:number
   rate:ReplayRate
   expanded:()=>boolean
   seek:(time:number)=>void
@@ -110,7 +111,7 @@ type Playback={
 
 // The signed position includes only the optional lead-in before Web GO.
 // Seeking, speed changes and pause retain a single source of playback time.
-export function watchReplay({model,position,displayed,playing,duration,rate,expanded,seek,stop}:Playback){
+export function watchReplay({model,position,displayed,playing,duration,firstFinishMs,rate,expanded,seek,stop}:Playback){
   if(!playing&&position.current>=0)return
   let frame:number|undefined,last=0,next=0
   let start=performance.now(),initial=position.current
@@ -151,16 +152,18 @@ export function watchReplay({model,position,displayed,playing,duration,rate,expa
       // hasn't arrived, start the position marker at zero instead.
       waiting=0
       start=now
-      if(model?.loading())initial=position.current=0
+      // Keep the previous negative tick until the GO check below.
+      if(model?.loading())initial=0
     }
     const previous=position.current
     position.current=Math.min(duration,advance(initial,Math.max(0,now-start),rate))
     // Opening the dialog changes only the paint cadence.
     const smooth=expanded()&&!reduced.matches
-    // Publish GO and the return to normal speed even on skipped frames.
-    // A pause immediately afterwards must not retain a stale label.
+    // Publish GO, the return to normal speed and the first arrival even
+    // on skipped frames. A late tick still advances both lanes together.
     const crossed=(previous<0&&position.current>=0)||
-      (rate==='start'&&previous<firstSteps&&position.current>=firstSteps)
+      (rate==='start'&&previous<firstSteps&&position.current>=firstSteps)||
+      (firstFinishMs!==undefined&&previous<firstFinishMs&&position.current>=firstFinishMs)
     // Allow a quarter of the 60 Hz interval for timestamp jitter. That
     // is half a 120 Hz tick. Keep the target on the original timeline.
     const due=smooth?now+interval/4>=next:now-last>=30

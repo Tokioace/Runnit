@@ -316,6 +316,28 @@ class SprintInputTest(unittest.TestCase):
         self.assertEqual(tuple(re.findall(r' AS (\w+)(?:,|\n)', projection)), controls + rpc_names)
         self.assertNotRegex(projection, r'(?i)\b(?:prosrc|pg_get_functiondef|signature|hash|current_database)\b|SELECT \*')
 
+    def test_nullable_rpc_guards_and_isolated_strict_drift(self):
+        names = ('submit_duel_result', 'list_beta_duel_leaderboard',
+                 'list_beta_runnit_regional_records', 'list_beta_runnit_regional_elo')
+        source = builder['SOURCE']
+        transition = (source / 'sprint_transition_preflight.sql').read_text()
+        for sql in (query, real, synthetic, transition):
+            guarded = sql.split('NOT p.proisstrict OR p.proname NOT IN (')[1].split(')')[0]
+            helpers = ('submit_duel_result_core', 'validate_ranking_scope') if sql == transition else ()
+            self.assertCountEqual(re.findall(r"'(\w+)'", guarded), names + helpers)
+        fixture = (source / 'test_upgrade_sprint_slots.sql').read_text()
+        probe = fixture.split('$strict_probe$;')[0].split('AS $strict_probe$')[1]
+        for signature, _, _ in builder['CONTRACT']:
+            if signature.split('.')[1].split('(')[0] in names:
+                self.assertIn(f"'{signature}'", probe)
+        self.assertIn("EXECUTE 'ALTER FUNCTION '||signature||' STRICT'", probe)
+        self.assertIn('FROM sprint_fixture_input s', probe)
+        self.assertIn('PERFORM pg_temp.expect_sprint_acl_refusal(signature)', probe)
+        self.assertIn('distance_result_and_ranking_rpcs FROM sprint_fixture_transition', probe)
+        before, after = fixture.split(r'\ir upgrade_sprint_slots_fixture.sql')
+        self.assertIn('SELECT pg_temp.expect_strict_refusal(false);\nROLLBACK TO SAVEPOINT strict_input;', before)
+        self.assertIn('SELECT pg_temp.expect_strict_refusal(true);\nROLLBACK TO SAVEPOINT strict_output;', after)
+
     def test_rpc_grants_and_replacement_guards(self):
         original = real.split('FROM pg_proc p WHERE p.oid=fn')[1].split('   changed:=')[0]
         checked = query.split('), checked AS (')[1].split('), session_tables AS (')[0]
@@ -348,7 +370,7 @@ class SprintInputTest(unittest.TestCase):
         # prerequisite, including the nested policy block imported from disk.
         before_ddl = real[real.index(' LOCK TABLE'):real.index('   changed:=')]
         self.assertEqual(sha256(before_ddl.encode()).hexdigest(),
-                         '26c190c17f800d2547723ca6f0717ee5c60e3c29353d280e4304e8d715fb270b')
+                         '11bfb7f9acb86f68efc9c9e4295f5520a6b4f7f60e7c043709e46c54a282f1b1')
         tables = before_ddl.split('FOREACH tab IN ARRAY ')[1].split(' LOOP')[0]
         self.assertIn('unnest(' + tables + ')', query)
         self.assertEqual(query.count("'(SELECTrunnit_session_private.has_live_session()AShas_live_session)'"), 2)
@@ -437,6 +459,8 @@ END
 $slot_guard$;
 CREATE TEMP VIEW sprint_input_report AS
 {query}
+CREATE TEMP VIEW sprint_fixture_input AS
+{stub_query}
 DO $slot_input$
 DECLARE status jsonb;
 BEGIN
@@ -445,9 +469,7 @@ BEGIN
     IS DISTINCT FROM ARRAY['list_beta_duel_leaderboard','list_beta_runnit_elo','list_beta_runnit_records',
                            'list_beta_runnit_regional_elo','list_beta_runnit_regional_records','submit_duel_result']::text[]
  THEN RAISE EXCEPTION 'Incorrect legacy / synthetic distinction %',status; END IF;
- SELECT to_jsonb(probe) INTO STRICT status FROM (
-{stub_query.rstrip()[:-1]}
- ) probe;
+ SELECT to_jsonb(probe) INTO STRICT status FROM sprint_fixture_input probe;
  IF (SELECT count(*) FROM jsonb_each(status) WHERE value='true'::jsonb)<>18
  THEN RAISE EXCEPTION 'Incorrect legacy sprint input status %',status; END IF;
 END

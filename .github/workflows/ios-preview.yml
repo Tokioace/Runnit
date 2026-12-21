@@ -8,6 +8,7 @@ on:
       - '.github/workflows/ios-preview.yml'
       - 'scripts/build-ios-preview.sh'
       - 'scripts/build-native-preview-web.mjs'
+      - 'scripts/check-ios-backend.mjs'
       - 'scripts/synthetic-test-target.mjs'
       - 'scripts/verify-ios-project.py'
       - 'scripts/smoke-ios-preview.sh'
@@ -34,6 +35,7 @@ on:
       - '.github/workflows/ios-preview.yml'
       - 'scripts/build-ios-preview.sh'
       - 'scripts/build-native-preview-web.mjs'
+      - 'scripts/check-ios-backend.mjs'
       - 'scripts/synthetic-test-target.mjs'
       - 'scripts/verify-ios-project.py'
       - 'scripts/smoke-ios-preview.sh'
@@ -190,6 +192,7 @@ jobs:
             web="$RUNNER_TEMP/runnit-ios-account/dist"
           fi
           cp -R "$web/." "$RUNNER_TEMP/runnit-ios-preview/www/"
+          cp scripts/check-ios-backend.mjs scripts/synthetic-test-target.mjs "$RUNNER_TEMP/runnit-ios-preview/"
           cp scripts/build-ios-preview.sh scripts/smoke-ios-preview.sh scripts/verify-ios-project.py scripts/install-ios-vault.py native/ios-preview/RunnitSessionVault.swift native/ios-preview/RunnitSensorProbe.swift native/ios-preview/RunnitSprintEstimator.swift "$RUNNER_TEMP/runnit-ios-preview/"
           cd "$RUNNER_TEMP/runnit-ios-preview"
           test -f www/index.html
@@ -408,6 +411,9 @@ jobs:
           printf 'Signed candidate IPA SHA-256: %s\n' "$ipa_sha256"
           echo "Signed App Store export verified."
           if [[ "$UPLOAD_TESTFLIGHT" == true ]]; then
+            # The preparation check predates the macOS queue and signing.
+            # Use only the verified IPA's public configuration, never Apple secrets.
+            env -i PATH="$PATH" node check-ios-backend.mjs "$app/public"
             # altool locates the key in API_PRIVATE_KEYS_DIR; keep it in the existing
             # temporary directory and never publish it as a workflow artifact.
             export API_PRIVATE_KEYS_DIR="$keydir"

@@ -292,6 +292,13 @@ async function inspectSharedPodium(page){
       await capture(page,'home-tie-'+distance,tie)
       await checkHomeHistory(page,distance)
       assert.ok(await tie.locator('b').evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Tie label clipped')
+      if(distance===100 && size.width===320)assert.ok(await tie.evaluate(link=>{
+        const label=link.querySelector('b').getBoundingClientRect()
+        const time=link.querySelector('strong').getBoundingClientRect()
+        const row=link.getBoundingClientRect()
+        return row.height>=44 && label.right<time.left && time.right<=row.right &&
+          time.top<label.bottom && time.bottom>label.top && time.height>label.height
+      }),'Single tied time must be prominent beside the label on a compact phone')
     }
     assert.equal(await page.evaluate(()=>window.gpsRequests),0)
     await tie.click()

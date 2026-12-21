@@ -301,8 +301,11 @@ function simulate({mode='offline',upgrade=true,fault='',old='951',next='952',sou
    const log=openSync(file('log'),'wx',0o600);
    let result;
    try{
+     // The account fixture starts multiple processes for six screenshots
+     // and vault restarts. Allow slow CI hosts to finish the shell harness.
+     // The simulated app's poll limits and required receipts stay unchanged.
      result=spawnSync('bash',['-c',simulatorDouble+read('scripts/smoke-ios-preview.sh')],
-       {cwd,env,stdio:['ignore',log,log],timeout:15000});
+       {cwd,env,stdio:['ignore',log,log],timeout:account==='1'?60000:15000});
    }finally{closeSync(log);}
    assert.equal(result.error?.code,undefined);
    const get=name=>existsSync(file(name))?readFileSync(file(name),'utf8'):'';
@@ -541,6 +544,8 @@ test('upload requires an independent 951 identity before macOS and checks the si
  assert.ok(check>0&&check<cli.indexOf('signed_build_identity(product, sys.argv[3])'));
  const order=['ditto -x -k "${ipas[0]}"','app="${apps[0]}"',
   'python3 verify-ios-project.py --verify-signed-app "$app" "$GITHUB_RUN_NUMBER"',
+  'if [[ "$UPLOAD_TESTFLIGHT" == true ]]; then',
+  'env -i PATH="$PATH" node check-ios-backend.mjs "$app/public"',
   'xcrun altool --upload-app --type ios --file "${ipas[0]}"'];
  let last=-1;
  for(const step of order){
@@ -548,4 +553,30 @@ test('upload requires an independent 951 identity before macOS and checks the si
   assert.ok(next>last,step);
   last=next;
  }
+});
+
+test('a failed signed backend check prevents altool and receives no signing environment',t=>{
+ const flow=read('.github/workflows/ios-preview.yml');
+ assert.ok(flow.includes('cp scripts/check-ios-backend.mjs scripts/synthetic-test-target.mjs "$RUNNER_TEMP/runnit-ios-preview/"'));
+ const archive=flow.split('  testflight_archive:')[1];
+ const gate=archive.slice(archive.indexOf('if [[ "$UPLOAD_TESTFLIGHT" == true ]]; then'));
+ assert.match(archive,/set -euo pipefail/);
+ const cwd=mkdtempSync(join(tmpdir(),'final-gate-'));
+ t.after(()=>rmSync(cwd,{recursive:true,force:true}));
+ writeFileSync(join(cwd,'check-ios-backend.mjs'),`
+   import {writeFileSync} from 'node:fs';
+   if(process.argv[2]!=='App.app/public'||process.env.ASC_KEY_ID||process.env.APPLE_TEAM_ID)process.exit(3);
+   writeFileSync('checked','yes');
+   process.exit(9);
+ `);
+ const run=upload=>spawnSync('bash',['-c',`set -euo pipefail
+   app=App.app; ipas=(dummy); keydir=empty
+   xcrun(){ touch uploaded; }
+   ${gate}`],{cwd,env:{PATH:process.env.PATH,UPLOAD_TESTFLIGHT:upload,ASC_KEY_ID:'fixture',
+     APPLE_TEAM_ID:'fixture',ASC_ISSUER_ID:'fixture'}});
+ assert.equal(run('false').status,0);
+ assert.equal(existsSync(join(cwd,'checked')),false);
+ assert.equal(run('true').status,9);
+ assert.equal(existsSync(join(cwd,'checked')),true);
+ assert.equal(existsSync(join(cwd,'uploaded')),false);
 });

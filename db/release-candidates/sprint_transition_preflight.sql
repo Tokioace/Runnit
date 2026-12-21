@@ -97,6 +97,10 @@ WITH roles AS (
      AND NOT EXISTS(SELECT FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a
         WHERE a.grantee<>p.proowner AND (a.grantee NOT IN (r.app,r.guest) OR a.is_grantable))))
    AND (p.proname<>'submit_duel_result' OR p.provolatile='v')
+   -- The fresh schema forwards nullable arguments to two private helpers.
+   AND (NOT p.proisstrict OR p.proname NOT IN ('submit_duel_result','list_beta_duel_leaderboard',
+     'list_beta_runnit_regional_records','list_beta_runnit_regional_elo',
+     'submit_duel_result_core','validate_ranking_scope'))
    AND (kind='inline' OR p.proconfig=CASE WHEN kind='entry' THEN ARRAY['search_path=pg_catalog, public'] ELSE ARRAY['search_path=pg_catalog'] END)
    AND encode(sha256(convert_to(CASE WHEN kind<>'inline' OR p.proname='submit_duel_result' THEN p.prosrc
      WHEN cardinality(string_to_array(p.prosrc,'(50, 60, 100)'))=1+x.spaced_count

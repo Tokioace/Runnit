@@ -528,3 +528,35 @@ test('only the selected internal web preparation receives the replay review',()=
  assert.ok(flow.indexOf(key)<flow.indexOf('Prepare clean native shell'));
  assert.ok(script.includes('delete env.RUNNIT_NATIVE_REPLAY_REVIEW;'));
 });
+
+test('signed app rechecks the verified project after preparation and fails on a rollback',async t=>{
+ const {checkSignedBackend}=await import('../scripts/check-ios-backend.mjs');
+ const directory=mkdtempSync(join(tmpdir(),'signed-web-'));
+ t.after(()=>rmSync(directory,{recursive:true,force:true}));
+ const assets=join(directory,'assets');
+ mkdirSync(assets);
+ const config=previewEnvironment({...internalEnv,RUNNIT_UPLOAD_TESTFLIGHT:'true'});
+ const url=config.VITE_SUPABASE_URL,key=config.VITE_SUPABASE_ANON_KEY;
+ const write=value=>writeFileSync(join(assets,'index.js'),JSON.stringify(value));
+ write([url,key,url,key]);
+ let online=true;
+ const calls=[];
+ const request=async(endpoint,options)=>{
+  calls.push([endpoint,options.headers.apikey]);
+  if(endpoint===url+'/auth/v1/settings')return Response.json({external:{email:true}});
+  return online?Response.json('runnit/sprint-60-v1'):new Response('private failure',{status:404});
+ };
+ await checkTestBackend(config,request,{internalBeta:true,upload:true});
+ online=false;
+ await assert.rejects(checkSignedBackend(directory,request),/Current sprint contract unconfirmed/);
+ online=true;
+ await checkSignedBackend(directory,request);
+ assert.deepEqual(calls,Array(3).fill([[url+'/auth/v1/settings',key],
+  [url+'/rest/v1/rpc/runnit_sprint_capability',key]]).flat());
+ for(const content of [[url],[key],[url,key,key+'X'],[url,key,'https://abcdefghijklmnopqrst.supabase.co'],
+   ['https://abcdefghijklmnopqrst.supabase.co',key]]){
+  write(content);
+  await assert.rejects(checkSignedBackend(directory,request),/configuration/);
+ }
+ assert.equal(calls.length,6);
+});

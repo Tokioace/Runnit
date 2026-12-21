@@ -122,6 +122,9 @@ BEGIN
    fn:=to_regprocedure(entry.signature);
    SELECT p.prosrc, pg_get_functiondef(p.oid) INTO src,ddl
    FROM pg_proc p WHERE p.oid=fn AND p.prokind='f' AND p.prosecdef
+    -- The body digest cannot detect STRICT on nullable RPCs.
+    AND (NOT p.proisstrict OR p.proname NOT IN ('submit_duel_result','list_beta_duel_leaderboard',
+      'list_beta_runnit_regional_records','list_beta_runnit_regional_elo'))
     AND (split_part(entry.signature,'(',1)<>'public.submit_duel_result' OR p.provolatile='v')
     AND p.proowner=current_user::regrole AND p.prolang=(SELECT oid FROM pg_language WHERE lanname='plpgsql')
     AND (SELECT count(*) FROM pg_proc other WHERE other.pronamespace=p.pronamespace AND other.proname=p.proname)=1

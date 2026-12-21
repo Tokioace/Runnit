@@ -47,8 +47,8 @@ pg_ctl -D "$work/data" -l "$work/server.log" -w -t 25 \
 CREATE ROLE anon NOLOGIN;
 CREATE ROLE authenticated NOLOGIN;
 CREATE ROLE service_role NOLOGIN BYPASSRLS;
-CREATE ROLE authenticator LOGIN;
-GRANT authenticated, anon TO authenticator;
+CREATE ROLE authenticator LOGIN NOINHERIT;
+GRANT authenticated, anon, service_role TO authenticator WITH INHERIT FALSE, SET TRUE;
 SQL
 createdb -w -h "$work" --template=template0 "$target_db"
 pg_dump -w -h "$source_socket" --format=custom --dbname="$source_db" |

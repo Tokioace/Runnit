@@ -179,3 +179,37 @@ test('two via points cannot silently collapse onto one crossing or switch places
   const [walk]=pedestrianChoices(stops,{code:'Ok',routes:[leg(stops,95)]})
   assert.equal(walk.snap,0)
 })
+
+test('repeating a vertex cannot supply an extra stop at a crossing, start or finish',()=>{
+  const line=xs=>xs.map(x=>xy(x,0))
+  for(const [requested,duplicate] of [
+    [[0,50,56,150],[0,50,50,50,150]],
+    [[0,6,150],[0,0,150]],
+    [[0,144,150],[0,150,150]],
+  ]){
+    const stops=line(requested)
+    const skipped=leg(line(duplicate),80), valid=leg(stops,100)
+    assert.throws(()=>pedestrianChoices(stops,{code:'Ok',routes:[skipped]}),/Reihenfolge/)
+    for(const routes of [[skipped,valid],[valid,skipped]]){
+      const [walk]=pedestrianChoices(stops,{code:'Ok',routes})
+      assert.equal(walk.seconds,100)
+      assert.equal(walk.snap,0)
+    }
+  }
+})
+
+test('repeated samples cannot understate the offset to a distinct second stop',()=>{
+  const stops=[0,50,56,150].map(x=>xy(x,0))
+  const path=[0,50,50,80,150].map(x=>xy(x,0))
+  const [walk]=pedestrianChoices(stops,{code:'Ok',routes:[leg(path,105)]})
+  assert.equal(Math.round(walk.snap),24)
+})
+
+test('returning to a crossing after a detour still counts as a separate visit',()=>{
+  const start=xy(0,0), crossing=xy(80,0), turn=xy(80,60), end=xy(160,0)
+  const stops=[start,crossing,turn,crossing,end]
+  const path=[start,crossing,[...crossing],turn,[...crossing],end]
+  const [walk]=pedestrianChoices(stops,{code:'Ok',routes:[leg(path,180)]})
+  assert.deepEqual(walk.points,stops)
+  assert.equal(walk.snap,0)
+})

@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {releaseDetachedCanvas,ReplayStart,nextReplaySpeed,replaySpeed,watchReplay} from '../src/street/motion/replayClock.ts'
 
-function replay(t,{playing=true,time=-780,reduced=false,rate=1,loading=false,hidden=false}={}){
+const installed=new WeakSet()
+function replay(t,{playing=true,time=-780,reduced=false,rate=1,loading=false,hidden=false,firstFinishMs}={}){
   const media=Object.assign(new EventTarget(),{matches:reduced})
   const page=Object.assign(new EventTarget(),{hidden})
   let now=1000,frame=0
@@ -14,14 +15,19 @@ function replay(t,{playing=true,time=-780,reduced=false,rate=1,loading=false,hid
     cancelAnimationFrame:id=>queue.delete(id)
   }
   for(const [name,value] of Object.entries(globals)){
-    const old=Object.getOwnPropertyDescriptor(globalThis,name)
+    // A test may mount several clocks. Restore only the original globals,
+    // never a previous fake window that would leak into profile rendering.
+    if(!installed.has(t)){
+      const old=Object.getOwnPropertyDescriptor(globalThis,name)
+      t.after(()=>{if(old)Object.defineProperty(globalThis,name,old);else delete globalThis[name]})
+    }
     Object.defineProperty(globalThis,name,{value,configurable:true})
-    t.after(()=>{if(old)Object.defineProperty(globalThis,name,old);else delete globalThis[name]})
   }
+  installed.add(t)
   const position={current:time}
   const model=new ReplayStart()
   model.prepare(loading)
-  const close=watchReplay({model,position,playing,duration:9000,rate,expanded:()=>true,
+  const close=watchReplay({model,position,playing,duration:9000,firstFinishMs,rate,expanded:()=>true,
     seek:value=>painted.push(value),stop:done=>stopped.push(done)})
   function advance(ms){
     now+=ms
@@ -420,6 +426,54 @@ function device(){
     deleteSync(fence){assert.ok(!this.deleted.includes(fence));this.deleted.push(fence)}
   }
 }
+
+test('a late second model publishes GO even when the first draw is still pending',t=>{
+  const r=replay(t,{loading:true})
+  const gpu=device()
+  r.model.submitted(gpu)
+  r.advance(800)
+  assert.deepEqual(r.painted,[0])
+  r.advance(20)
+  assert.deepEqual(r.painted,[0])
+  r.model.prepare(false)
+  r.model.release(gpu)
+  r.advance(20)
+  assert.deepEqual(r.painted,[0,40])
+  r.close()
+})
+
+test('the first finish survives a pending draw without pausing the second lane',t=>{
+  const r=replay(t,{time:8900,firstFinishMs:8910,rate:.25})
+  const gpu=device()
+  r.advance(20)
+  r.model.submitted(gpu)
+  r.advance(24)
+  assert.deepEqual(r.painted,[8905,8911])
+  assert.deepEqual(r.stopped,[])
+  r.advance(24)
+  assert.equal(r.position.current,8917)
+  assert.deepEqual(r.painted,[8905,8911])
+  r.advance(332)
+  assert.deepEqual(r.painted,[8905,8911,9000])
+  assert.deepEqual(r.stopped,[true])
+  r.model.release(gpu)
+  r.close()
+})
+
+test('a close pair can cross on adjacent 120 Hz ticks or together in one late frame',t=>{
+  const r=replay(t,{time:8976,firstFinishMs:8992})
+  r.advance(8)
+  r.advance(8)
+  r.advance(8)
+  assert.deepEqual(r.painted,[8984,8992,9000])
+  assert.deepEqual(r.stopped,[true])
+  r.close()
+  const late=replay(t,{time:8984,firstFinishMs:8992})
+  late.advance(30)
+  assert.deepEqual(late.painted,[9000])
+  assert.deepEqual(late.stopped,[true])
+  late.close()
+})
 
 test('solo GPU backpressure preserves the slow cut boundary and resumes on release',t=>{
   const r=replay(t,{time:1490,rate:'start'})

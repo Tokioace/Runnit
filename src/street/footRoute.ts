@@ -93,9 +93,12 @@ export function pedestrianChoices(stops:Point[],body:{code:string,routes?:Candid
     const raw=r?.geometry?.coordinates
     if(r?.geometry?.type!=='LineString'||!Array.isArray(raw)||raw.length<2||raw.length>20000||!raw.every(validPoint)||
        !Number.isFinite(r.duration)||r.duration<=0||!Number.isFinite(r.distance)||r.distance<=0)continue
-    const snap=orderedSnap(stops,raw)
+    // Consecutive copies of a junction are a single visit, even at A or B.
+    // Keep later returns to that junction on a loop or out-and-back route.
+    const path=raw.filter(([x,y],i)=>i===0||x!==raw[i-1][0]||y!==raw[i-1][1])
+    const snap=orderedSnap(stops,path)
     if(snap>MAX_SNAP){reason='Der Fußweg erreicht nicht alle Punkte in der gewählten Reihenfolge.';continue}
-    const points=simplify(raw)
+    const points=simplify(path)
     if(!points){reason='Zu viele Kurven. Teile die Strecke in kürzere Abschnitte.';continue}
     const issue=routeIssue(points)
     if(issue){reason=issue;continue}

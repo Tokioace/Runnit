@@ -212,9 +212,14 @@ esac
         self.assertIn("SELECT FROM pg_roles WHERE rolname='authenticator'", guard)
         self.assertIn("has_database_privilege(oid,current_database(),'CONNECT')", guard)
         for clause in ['rolcanlogin', 'rolconnlimit<>0', 'NOT rolsuper', 'NOT rolbypassrls',
-                       "pg_has_role(oid,'authenticated','SET')", "pg_has_role(oid,'anon','SET')",
+                       "target.rolname IN ('anon','authenticated','service_role')", 'NOT rolinherit',
+                       "pg_has_role(pg_roles.oid,target.oid,'SET')",
+                       "NOT pg_has_role(pg_roles.oid,target.oid,'USAGE')",
+                       'm.set_option AND NOT m.inherit_option AND NOT m.admin_option',
                        'datallowconn AND datconnlimit<>0']:
             self.assertIn(clause,guard)
+        self.assertIn("jsonb_build_array('gateway_membership',pg_get_userbyid(m.roleid)", digest)
+        self.assertIn("pg_get_userbyid(m.grantor),m.set_option,m.inherit_option,m.admin_option", digest)
         acl = digest.split("jsonb_build_array('database_connect',")[1].split('UNION ALL')[0]
         self.assertIn("aclexplode(coalesce(d.datacl,acldefault('d',d.datdba)))", acl)
         self.assertIn("d.datname=current_database() AND a.privilege_type='CONNECT'", acl)
@@ -252,8 +257,9 @@ esac
                  'createdb --template="$restored_db" runnit_951_drift', 'reject_realtime()',
                  '-f test_sprint_restored_upgrade.sql', 'inventory "$restored_db" >/dev/null',
                  'bash test_sprint_duel.sh']
-        positions = [caller.index(step) for step in steps]
-        self.assertEqual(positions, sorted(positions))
+        position = 0
+        for step in steps:
+            position = caller.index(step, position) + len(step)
         probe = caller.split('reject_realtime() {', 1)[1].split('\n}', 1)[0]
         self.assertNotIn('$source_db', probe)
         self.assertNotIn('$restored_db', probe)

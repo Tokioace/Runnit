@@ -165,6 +165,7 @@ function ReplayTimeline({points,distance,ms,ghost,rivalLook,externalGhost,userId
   // Both runners share one clock. Splits and the inline scrubber
   // follow the account runner. Full screen also exposes the other lane.
   const duration=pair?.durationMs??ms
+  const firstFinishMs=pair?.firstFinishMs
   const elapsed=Math.min(duration,Math.max(0,stamp))
   useLayoutEffect(()=>{
     // Never carry the start animation or a rival's longer finish into the
@@ -200,12 +201,12 @@ function ReplayTimeline({points,distance,ms,ghost,rivalLook,externalGhost,userId
   // Attach the transport before paint. A seek or pause must retire an
   // old animation callback before it can overwrite the requested split.
   useLayoutEffect(()=>watchReplay({
-    model,position:pos,displayed:stamp,playing,duration,rate,expanded:()=>!!theater.current?.open,seek,
+    model,position:pos,displayed:stamp,playing,duration,firstFinishMs,rate,expanded:()=>!!theater.current?.open,seek,
     stop:finished=>{
       toggle(false)
       if(finished&&(rate===.25||rate==='start'))speed(1)
     }
-  }),[model,playing,rate,duration,cut,pausedLeadIn])
+  }),[model,playing,rate,duration,firstFinishMs,cut,pausedLeadIn])
   if(!points || points.length<2)return <p>Keine vollständige Spur für das Replay.</p>
   // Use one observation for the lead, both readouts and both poses.
   const frame=pair?.at(elapsed)
@@ -226,7 +227,7 @@ function ReplayTimeline({points,distance,ms,ghost,rivalLook,externalGhost,userId
     if(part==='pass'){
       if(pair?.passMs==null)return
       pos.current=Math.max(0,pair.passMs-750)
-    }else pos.current=part==='start'?startTime():Math.max(0,(pair?.firstFinishMs??ms)-1500)
+    }else pos.current=part==='start'?startTime():Math.max(0,(firstFinishMs??ms)-1500)
     seek(pos.current)
     markStarted(true)
     speed(part==='start'?'start':.25)

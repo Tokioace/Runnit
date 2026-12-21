@@ -158,6 +158,37 @@ ALTER FUNCTION public.submit_duel_result(uuid,integer,integer,double precision,d
 SELECT pg_temp.expect_sprint_acl_refusal('public.submit_duel_result(uuid,integer,integer,double precision,double precision,double precision,double precision,jsonb)');
 ROLLBACK TO SAVEPOINT check_elo_acl;
 RELEASE SAVEPOINT check_elo_acl;
+-- Change only the null-input flag, leaving each pinned body untouched.
+CREATE FUNCTION pg_temp.expect_strict_refusal(upgraded boolean)
+RETURNS void LANGUAGE plpgsql AS $strict_probe$
+DECLARE signature text; rpc text; flags jsonb;
+BEGIN
+ FOREACH signature IN ARRAY ARRAY[
+   'public.submit_duel_result(uuid,integer,integer,double precision,double precision,double precision,double precision,jsonb)',
+   'public.list_beta_duel_leaderboard(integer,integer)',
+   'public.list_beta_runnit_regional_records(text,integer,integer,text,text,text)',
+   'public.list_beta_runnit_regional_elo(integer,text,text,text)'
+ ] LOOP
+  rpc:=split_part(split_part(signature,'(',1),'.',2);
+  EXECUTE 'ALTER FUNCTION '||signature||' STRICT';
+  IF upgraded THEN
+   IF (SELECT distance_result_and_ranking_rpcs FROM sprint_fixture_transition) IS DISTINCT FROM false
+   THEN RAISE EXCEPTION 'STRICT % passed postflight',rpc; END IF;
+  ELSE
+   SELECT to_jsonb(s) INTO STRICT flags FROM sprint_fixture_input s;
+   IF (flags->rpc) IS DISTINCT FROM 'false'::jsonb
+    OR (SELECT count(*) FROM jsonb_each(flags) WHERE value='true'::jsonb)<>17
+   THEN RAISE EXCEPTION 'Wrong preflight result for STRICT %',rpc; END IF;
+   PERFORM pg_temp.expect_sprint_acl_refusal(signature);
+  END IF;
+  EXECUTE 'ALTER FUNCTION '||signature||' CALLED ON NULL INPUT';
+ END LOOP;
+END
+$strict_probe$;
+SAVEPOINT strict_input;
+SELECT pg_temp.expect_strict_refusal(false);
+ROLLBACK TO SAVEPOINT strict_input;
+RELEASE SAVEPOINT strict_input;
 \echo [sprint-elo-acl] two restricted readers, exposed and nonvolatile finish rejected
 -- Even an overload created after the input check must abort the entire upgrade.
 SAVEPOINT capability_collision;
@@ -293,6 +324,10 @@ BEGIN
  THEN RAISE EXCEPTION 'Unexpected upgrade side effects'; END IF;
 END
 $preserved$;
+SAVEPOINT strict_output;
+SELECT pg_temp.expect_strict_refusal(true);
+ROLLBACK TO SAVEPOINT strict_output;
+RELEASE SAVEPOINT strict_output;
 DO $capability_acl$
 BEGIN
  IF NOT EXISTS(SELECT FROM pg_proc p WHERE p.oid=to_regprocedure('public.runnit_sprint_capability()')

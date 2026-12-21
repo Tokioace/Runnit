@@ -231,3 +231,9 @@ Der Build prüft die Auswahl vor dem Signieren. Vite erhält nur eine interne Ma
 Bei jedem ausgewählten TestFlight-Upload prüft die Webvorbereitung am bestätigten RUNNIT-BETA-Ziel nach der E-Mail-Anmeldungskonfiguration auch die Sprintfähigkeit. Nur HTTP 200 und die exakte Antwort als JSON-Zeichenkette `runnit/sprint-60-v1` ohne Weiterleitung erlauben die Fortsetzung. Die Anfrage sendet keine Sitzung und legt keinen Lauf an. Ein deaktivierter Kontoschalter darf die Prüfung für den Upload nicht auslassen.
 
 Der Export ohne Upload kann weiter die Kompatibilität mit 951 erproben. Bei aktivierter Kontoprüfung bleibt der Nachweis auch dort Pflicht. Schutz der vorhandenen Keychain-Identität, Geräteprüfung, Apple-Verarbeitung und Verfügbarkeit in den bisherigen Testergruppen separat belegen.
+
+## V503 · Serverprüfung vor der Übertragung
+
+Die Vorbereitung unter Linux und die Prüfung unmittelbar vor dem Upload verwenden dieselbe Anmelde- und Sprintprüfung. Nach der Prüfung der Signatur und der eingebetteten Dateien liest der macOS-Job das Projekt und den öffentlichen Schlüssel aus dem entpackten IPA. Der Prüfprozess erhält nur den Suchpfad. Er führt kein JavaScript aus dem App-Paket aus. Ein anderes Projekt, mehrdeutige Angaben, deaktivierte E-Mail-Anmeldung oder eine fehlende Bestätigung für 60 m stoppen den Upload vor dem Apple-Aufruf. Die reine Exportprobe bleibt möglich.
+
+Die Tests simulieren eine Serverumstellung zwischen Vorbereitung und Upload. Für die spätere Geräteprüfung bleiben der vorherige Build, die Keychain, der tatsächliche Upload und die Testergruppe separat nachzuweisen.
