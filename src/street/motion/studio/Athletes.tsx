@@ -16,6 +16,9 @@ export default function Athletes({back,close,tryTeam}:Props){
   const [attempt,retry]=useState(0);
   const [status,report]=useState<'loading'|'ready'|'failed'>('loading');
   const canvas=useRef<HTMLCanvasElement>(null);
+  // The canvas survives a model switch. Keep its last context until the
+  // next view opens, even if a draw fails or the user exits mid-load.
+  const releaseDetached=useRef<()=>void>();
   const exit=useRef<HTMLButtonElement>(null);
   const yaw=useRef(0);
   const drag=useRef<{id:number;x:number}>();
@@ -67,9 +70,10 @@ export default function Athletes({back,close,tryTeam}:Props){
       const {openAthlete}=await import('./athleteView');
       if(signal.aborted)return;
       const view=await openAthlete(el,model,signal);
-      if(signal.aborted){view?.dispose();return;}
+      if(signal.aborted){view?.dispose();view?.releaseDetached();return;}
       if(!view){fail();return;}
       clearTimeout(timeout);
+      releaseDetached.current=view.releaseDetached;
       release=()=>view.dispose();
       reduced.addEventListener('change',resetBlink);
       document.addEventListener('visibilitychange',resetBlink);
@@ -101,7 +105,10 @@ export default function Athletes({back,close,tryTeam}:Props){
       redraw.current();
     }
     void start().catch(fail);
-    return stop;
+    return ()=>{
+      stop();
+      releaseDetached.current?.();
+    };
   },[model,attempt]);
 
   return <>

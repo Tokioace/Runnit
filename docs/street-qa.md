@@ -2318,3 +2318,9 @@ Alle sechs [Prüfungen von V509](https://github.com/Tokioace/Runnit/commit/855a6
 Nach der Rückkehr zur leeren Terminplanung verdeckte die untere Navigation in V509 auf 320 × 568 Pixeln den Hinweis zur Standortweitergabe. Im leeren Formular und nach abgesagtem Check-in die ganze Mitteilung einschließlich der Frist mit acht Pixeln Abstand über der Navigation prüfen. Bei mehreren Zeiten auch das Scrollziel kontrollieren. Für Eingaben, Tasten und Links mindestens 44 Pixel in beiden Richtungen verlangen. Die Prüfung umfasst 320 und 390 Pixel Breite.
 
 Auf der isolierten Testkopie muss der Gast bei 50 m trotz später eingehender Meldung gewinnen. Bei 100 m gewinnt der Gastgeber. Nach dem Neustart beide Konten, die 60-m-Ergebnisse und die gemeinsame Rangliste prüfen. Keine echten Standorte oder Konten verwenden.
+
+## V511
+
+In „Meine Looks“ die 3D-Galerie öffnen, von Zak zu Zoe wechseln und während des Ladens zurückkehren. Die sichtbare Fläche muss bei der Modellauswahl erhalten bleiben. Beim Verlassen auch dann den letzten Grafikkontext freigeben, wenn das folgende Modell noch fehlt. Im Creator dieselbe Reihenfolge prüfen. Ein schon verlorener Kontext darf nicht erneut verworfen werden.
+
+Vor der Korrektur scheiterten fünf der zwölf Fälle in `tests/creatorContext.test.mjs`, danach bestanden alle zwölf mit simuliertem Grafikgerät. Im Chromium-Lauf den Kontextverlust in der Galerie auslösen, erneut laden und den neuen Kontext vor und nach „Zurück zu Meine Looks“ prüfen. Erst nach dem Entfernen des Canvas muss er freigegeben sein. Der Wechsel darf keine gespeicherten Looks ändern. Die Messung des Speicherverbrauchs und wiederholte Wechsel auf einem signierten iPhone bleiben separat erforderlich.

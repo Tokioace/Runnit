@@ -933,7 +933,14 @@ try {
     await gallery.locator('canvas').evaluate(el=>el.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext())
     await toggle('Erneut laden')
     await gallery.locator('canvas').waitFor({state:'visible'})
-    await toggle('Zurück zu Meine Looks')
+    const restored=await gallery.locator('canvas').evaluateHandle(el=>el.getContext('webgl2'))
+    try{
+      assert.ok(await restored.evaluate(gl=>gl.canvas.isConnected&&!gl.isContextLost()))
+      await toggle('Zurück zu Meine Looks')
+      await page.waitForFunction(gl=>!gl.canvas.isConnected&&gl.isContextLost(),restored,{timeout:5000})
+    }finally{
+      await restored.dispose()
+    }
     await button('Looks schließen').click()
     assert.deepEqual(await locker(),before)
     for(const [name,label] of [['Zak','Mann'],['Zoe','Frau']]){

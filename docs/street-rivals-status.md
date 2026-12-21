@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 21. Dezember 2026 · V510 · Gemeinsame Wertung und private Termine · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 21. Dezember 2026 · V511 · Creator und Galerie beim Modellwechsel · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V510
+## Aktueller Prüfstand V511
+
+[V511](street-qa.md#v511) gibt den WebGL-Kontext beim Verlassen der 3D-Galerie und des Creators auch während eines Modellwechsels frei. Die [Datenbankprobe von V510](https://github.com/Tokioace/Runnit/actions/runs/50912305960) bestätigte in der unabhängigen synthetischen Testkopie nach dem Neustart beide Konten, die drei Sprintdistanzen und die Gesamtwertung. Auf den [Chromium-Bildern](https://github.com/Tokioace/Runnit/actions/runs/50912306040) für 320 und 390 Pixel sind Standortschutz und Check-in-Frist vollständig über der Navigation zu sehen. Für RUNNIT-BETA fehlen weiterhin der Wiederherstellungsnachweis unter Schreibpause und die tatsächliche 60-m- und Street-Freigabe. Signiertes Upgrade, Geräteabnahme und externer Testerkreis bleiben offen.
+
+## Prüfstand V510
 
 [V510](street-qa.md#v510) ergänzt die [Wiederherstellungsprobe](fresh-database-rehearsal.md#v510) um gemischte 50- und 100-m-Zieleinläufe. Bei privaten Terminen bleiben Ortszeit, Standortschutz und Check-in-Frist im Blick. Die erneute reine Katalogabfrage am 21. Dezember zeigte auf RUNNIT-BETA weiterhin keine Sprint-Kennung und 16 fehlende Street-Signaturen. Kein Schreibzugriff auf das Ziel. Nächster Schritt am echten System bleibt die unabhängige Wiederherstellung der 951-Sicherung unter Schreibpause. Geräteabnahmen, Signierung, Upload und externer Testerkreis sind offen.
 
