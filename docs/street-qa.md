@@ -2310,3 +2310,11 @@ Im [Browserlauf von V508](https://github.com/Tokioace/Runnit/actions/runs/509033
 Bei abgelaufener 951-Sitzung konnte Auth 2.71.1 nach HTTP 429, 500 oder einer unvollständigen Erfolgsmeldung den Schlüsselbundeintrag löschen. Nur die Sitzungserneuerung am konfigurierten Auth-Endpunkt behandelt HTTP 408, 429, Serverfehler und unbrauchbare Erfolgsmeldungen als vorübergehend. Das SDK behält seine eigene Wiederholungslogik. Bei 429 und 503 berücksichtigt der Client die angegebene Wartezeit bis fünf Minuten. Weder Anmeldung noch Abmeldung dürfen über diesen Pfad laufen.
 
 Mit dem echten SDK und simuliertem Tresor erst einen Fehlschlag ohne Kontoanzeige, Schreibvorgang oder Löschung verlangen. Beim Neustart dasselbe Konto mit neuer Sitzungserneuerung wiederherstellen. Im Gegenversuch muss eine ausdrückliche Ablehnung des Refresh-Tokens auch nach Neustart abgemeldet bleiben. Die Browserprobe simuliert vor der erfolgreichen Erneuerung einmal HTTP 500 und prüft nach erneutem Öffnen das Profil samt 60-m-Zeit. Keine echten Anmeldedaten oder Netzwerkaufrufe.
+
+## V510
+
+Alle sechs [Prüfungen von V509](https://github.com/Tokioace/Runnit/commit/855a6163c4c4b87045def46cdf94498d4cc744c6/checks) bestanden mit 2.898 automatisierten Tests und beiden Web-Builds. Der Browser bestätigte nach HTTP 500 erneut das Profil und die 60-m-Historie. In den beiden 1v1-Perspektiven lagen die Läufer nach 5,25 s bei 27,7 m und 22,5 m. Die Anzeige des Vorsprungs von 5,2 m wechselte korrekt mit der Perspektive. Im persönlichen Ghost-Vergleich stimmten 30,0 m zu 20,4 m mit 9,6 m Vorsprung überein. Das iOS-Projekt 1.1 (1267) war unsigniert.
+
+Nach der Rückkehr zur leeren Terminplanung verdeckte die untere Navigation in V509 auf 320 × 568 Pixeln den Hinweis zur Standortweitergabe. Im leeren Formular und nach abgesagtem Check-in die ganze Mitteilung einschließlich der Frist mit acht Pixeln Abstand über der Navigation prüfen. Bei mehreren Zeiten auch das Scrollziel kontrollieren. Für Eingaben, Tasten und Links mindestens 44 Pixel in beiden Richtungen verlangen. Die Prüfung umfasst 320 und 390 Pixel Breite.
+
+Auf der isolierten Testkopie muss der Gast bei 50 m trotz später eingehender Meldung gewinnen. Bei 100 m gewinnt der Gastgeber. Nach dem Neustart beide Konten, die 60-m-Ergebnisse und die gemeinsame Rangliste prüfen. Keine echten Standorte oder Konten verwenden.

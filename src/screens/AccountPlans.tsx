@@ -195,7 +195,7 @@ export default function AccountPlans({userId,session,peer,fromCalendar,initialDi
             aria-pressed={m===distance} onClick={()=>{if(m!==distance){markProbe('idle');select(m);}}}>{m} m</button>)}
         </div>
         {blocked ? serverStatus : <>
-        <p>Schlag bis zu vier Startzeiten vor. Ihr seht die Uhrzeiten jeweils in eurer Ortszeit.</p>
+        <p>Bis zu vier Startzeiten in deiner Ortszeit.</p>
         {slots.map((value,i)=><div className="plan-input" key={i}>
           <input type="datetime-local" required disabled={busy} value={value} aria-label={'Termin '+(i+1)}
             onChange={e=>edit(slots.map((old,j)=>i===j?e.target.value:old))}/>
@@ -229,8 +229,8 @@ export default function AccountPlans({userId,session,peer,fromCalendar,initialDi
         </div>:<button className="aero-button" disabled={busy} onClick={()=>ask(true)}>{closing}</button>}
         </>}
       </>}
-      {plan!==undefined && !checkIn && <small>Der Termin enthält keinen Standort.
-        {!blocked && ' Der Check-in ist von einer Stunde vor bis eine Stunde nach dem Termin möglich.'}</small>}
+      {plan!==undefined && !checkIn && <small className="plan-privacy">Der Termin enthält keinen Standort.
+        {!blocked && <span>Check-in ab 1 Std. davor bis 1 Std. danach.</span>}</small>}
     </section>
   </Screen>;
 }

@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 21. Dezember 2026 · V509 · Kontenerhalt beim Upgrade · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 21. Dezember 2026 · V510 · Gemeinsame Wertung und private Termine · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V509
+## Aktueller Prüfstand V510
+
+[V510](street-qa.md#v510) ergänzt die [Wiederherstellungsprobe](fresh-database-rehearsal.md#v510) um gemischte 50- und 100-m-Zieleinläufe. Bei privaten Terminen bleiben Ortszeit, Standortschutz und Check-in-Frist im Blick. Die erneute reine Katalogabfrage am 21. Dezember zeigte auf RUNNIT-BETA weiterhin keine Sprint-Kennung und 16 fehlende Street-Signaturen. Kein Schreibzugriff auf das Ziel. Nächster Schritt am echten System bleibt die unabhängige Wiederherstellung der 951-Sicherung unter Schreibpause. Geräteabnahmen, Signierung, Upload und externer Testerkreis sind offen.
+
+## Prüfstand V509
 
 [V509](street-qa.md#v509) schützt vorhandene Anmeldungen vor dem Löschen bei vorübergehenden Fehlern der Sitzungserneuerung. Mit dem festgelegten SDK und einem simulierten Schlüsselbund sind die Wiederaufnahme nach Neustart und das Entfernen widerrufener Sitzungen geprüft. Die [iOS-Vorbereitung von V508](https://github.com/Tokioace/Runnit/actions/runs/50903373013) bestand einschließlich des nativen Audits und der Swift-Proben. Das Projekt 1.1 (1266) war unsigniert. Die echte Wiederherstellung der 951-Sicherung, die 60-m- und Street-Freigaben, das Upgrade auf dem iPhone und die externe TestFlight-Verfügbarkeit sind weiter gesondert zu belegen.
 

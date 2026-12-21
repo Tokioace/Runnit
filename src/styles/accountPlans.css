@@ -23,6 +23,8 @@
 .account-plans .plan-slot time {min-width:0;font:italic 770 1.05rem/1.3 var(--aero-font)}
 .account-plans .plan-slot svg {color:var(--aero-lime);flex:none}
 .account-plans .plan-board small {color:#d1f2ff;line-height:1.35}
+.account-plans .plan-privacy {scroll-margin-bottom:calc(var(--aero-bottom) + 4px)}
+.account-plans .plan-privacy span {display:block}
 .account-plans .plan-board button:disabled {opacity:.65}
 .account-plans .soc-caption span {display:flex;align-items:center;gap:5px}
 @media(max-width:370px),(max-height:670px) {
@@ -36,6 +38,11 @@
   .account-plans.soc-rivals .soc-head {min-height:0}
   .account-plans .plan-board p {font-size:.9rem}
   .account-plans .plan-board .soc-tools button {font-size:.84rem;padding-inline:8px}
+}
+@media(max-height:600px) and (orientation:portrait) {
+  .account-plans:has(form) .soc-head > div {margin-top:24vw;gap:3px}
+  .account-plans:has(form) .soc-head h1 {font-size:2rem}
+  .account-plans :is(.plan-board:has(form),form) {gap:6px}
 }
 .account-plans .plan-refresh[hidden] {display:none}
 .account-plans .plan-check {display:grid;gap:10px;text-align:left}

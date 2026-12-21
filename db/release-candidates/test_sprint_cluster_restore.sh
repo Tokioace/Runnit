@@ -143,3 +143,17 @@ post_plan=$(fingerprint "$work" "$target_db" test_sprint_history_rows.sql)
 source_after=$(inventory "$source_socket" "$source_db")
 [[ $post_plan == "$finished" && $source_after == "$before" ]]
 echo '[sprint-cluster] 60 m appointment restored, cancelled check-in rejected and both private match receipts verified'
+
+# Finish mixed-client races only after checking the original rematch.
+# The primary restore still has its exact 951 client-history fixture.
+for meters in 50 100; do
+  "${target[@]}" -v meters="$meters" -f test_sprint_mixed_finishes.sql
+done
+all_finishes=$(fingerprint "$work" "$target_db" test_sprint_history_rows.sql)
+[[ $all_finishes != "$finished" ]]
+restart_target
+"${target[@]}" -f test_sprint_all_distances.sql
+history_after=$(fingerprint "$work" "$target_db" test_sprint_history_rows.sql)
+source_after=$(inventory "$source_socket" "$source_db")
+[[ $history_after == "$all_finishes" && $source_after == "$before" ]]
+echo '[sprint-cluster] mixed 50/100 m receipts, all three histories, private defaults and combined standings verified after restart'

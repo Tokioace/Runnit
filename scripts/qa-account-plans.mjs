@@ -183,10 +183,18 @@ try {
           return range.getClientRects().length
         }),1,'Termin must fit on one line at '+width+'px')
       }
-      if(scene==='check-in-revoked'){
+      if(scene==='check-in-revoked'||scene==='plans-empty'||scene==='plans-form'){
+        const privacy=panel.locator('.plan-privacy')
+        if(scene==='plans-form')await privacy.evaluate(el=>el.scrollIntoView({block:'end',behavior:'instant'}))
         const search=await panel.getByRole('link',{name:'Aktives Duell suchen'}).boundingBox()
         const dock=await page.locator('.aero-dock').boundingBox()
-        assert.ok(search.y+search.height+8<=dock.y,'Duel search must clear the dock at '+width+'px')
+        const note=await privacy.boundingBox()
+        assert.ok(search.y+search.height<=note.y&&note.y+note.height+8<=dock.y,
+          'Privacy and check-in notice must clear the dock at '+width+'px in '+scene)
+        assert.ok(await panel.locator('.plan-board :is(button,input,a)').evaluateAll(controls=>controls.every(el=>{
+          const {width,height}=el.getBoundingClientRect()
+          return width>=44&&height>=44
+        })),'Small appointment target at '+width+'px in '+scene)
       }
       await page.screenshot({path:resolve(output,scene+'-'+width+'.png'),animations:'disabled'})
       assert.deepEqual(errors,[])
