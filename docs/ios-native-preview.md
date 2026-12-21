@@ -241,3 +241,9 @@ Die Tests simulieren eine Serverumstellung zwischen Vorbereitung und Upload. Fü
 ## V505 · Integrität der Serverprüfung
 
 Die vorbereitete Dateiliste enthält auch `check-ios-backend.mjs` und dessen Import `synthetic-test-target.mjs`. Beide liegen außerhalb der IPA. Bei der Vorbereitung, vor der Kompilierung und nach dem Export müssen die Originaldateien vorliegen. Fehlende Dateien, symbolische Links und nachträglich geänderte Inhalte stoppen die Prüfung. Der Test arbeitet in einem temporären Verzeichnis ohne Zugang zu Apple oder Supabase. Die tatsächliche Antwort des Beta-Servers bleibt unmittelbar vor dem Upload separat zu prüfen.
+
+## V512
+
+Die Paketprüfung liest die erzeugten JavaScript-Dateien als Syntaxbaum, ohne sie auszuführen. Bei aktivierten Rechtsseiten müssen die vorgesehenen Dokumente als identischer Text und die drei Pfade für Datenschutz, Nutzungsbedingungen und Impressum enthalten sein. Für den Löschantrag werden das Bestätigungselement und die Aufrufe zum Lesen und Anlegen des Antrags geprüft. Bei deaktivierter Funktion müssen die entsprechenden Merkmale fehlen. Die Prüfung gibt keine Dokumentinhalte aus.
+
+Diese statische Prüfung ergänzt die Browserprobe. Sie belegt keine Rechtsfreigabe, bearbeitete Löschanträge oder externe TestFlight-Verfügbarkeit. Die Vorgaben für signierte Builds und den bestehenden Kontenzugang bleiben unverändert.

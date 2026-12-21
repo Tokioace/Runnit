@@ -101,10 +101,13 @@ export function styleDaylight(map: GLMap, street = import.meta.env?.MODE === 'st
         map.setPaintProperty(layer.id, 'fill-opacity',
           ['interpolate', ['linear'], ['zoom'], 3, 0.012, 7, 0.045, 10, 0.14, 14, 0.56]);
       } else if (layer.type === 'background') {
+        // At continental scale the real coastline is the primary reference.
+        // Transition back to the same roads and roofs at city zoom.
         map.setPaintProperty(layer.id, 'background-color',
           ['interpolate', ['linear'], ['zoom'],
-            0, '#1c3e53', 2, '#1b3b51', 4, '#1b3c50',
-            7, '#18394e', 10, '#6dabad', 13, '#d4f1ed', 15, street ? '#2b8075' : '#d4f1ed']);
+            0, street ? '#58cdbd' : '#1c3e53', 2, street ? '#56cbb8' : '#1b3b51',
+            4, street ? '#47c2b9' : '#1b3c50', 7, street ? '#42ada6' : '#18394e',
+            10, '#6dabad', 13, '#d4f1ed', 15, street ? '#2b8075' : '#d4f1ed']);
       } else if (layer.type === 'fill' && /building/.test(name)) {
         map.setPaintProperty(layer.id, 'fill-color', street ? '#a7cae0' : '#74aed0');
         map.setPaintProperty(layer.id, 'fill-opacity', 0.94);
@@ -127,8 +130,9 @@ export function styleDaylight(map: GLMap, street = import.meta.env?.MODE === 'st
         // On world/Europe zoom, water must be substantially darker than land.
         map.setPaintProperty(layer.id, 'fill-color',
           ['interpolate', ['linear'], ['zoom'],
-            0, '#05101f', 2, '#061425', 4, '#071728',
-            7, '#0a2033', 10, '#096faf', 13, '#21b8f5']);
+            0, street ? '#064774' : '#05101f', 2, street ? '#074e81' : '#061425',
+            4, street ? '#064c82' : '#071728', 7, street ? '#094775' : '#0a2033',
+            10, '#096faf', 13, '#21b8f5']);
         map.setPaintProperty(layer.id, 'fill-outline-color',
           ['interpolate', ['linear'], ['zoom'],
             0, 'rgba(104,213,245,0.56)',

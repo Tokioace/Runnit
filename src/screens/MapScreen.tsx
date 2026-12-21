@@ -23,7 +23,7 @@ import { createDuelStartLatch, isDuelStartRecoverable } from '../lib/duelStartLa
 import { bindDuelAccess, duelWriteAccess } from '../lib/duelWriteAccess';
 import { createDuelWriteGate } from '../lib/duelWriteGate';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { isOpenEventAvailable } from '../lib/duelExpiry.ts';
 import { Globe2, LocateFixed, LockKeyhole, Play, RefreshCw } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
@@ -918,6 +918,7 @@ function DuelGpsSignal({ fix, problem, retry }: {
 // Main Screen
 export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { auth: UseSupabaseUserReturn; plan?: SprintPlan; onRematch?:(draft:DuelRematch)=>void; confirmedCity?: string }) {
   const navigate = useNavigate();
+  const mapEntry = useLocation();
   // Legacy links use the same presentation in place. Only the build mode
   // controls the isolated preview's client and demo behavior.
   const streetRace = true;
@@ -1002,6 +1003,17 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
   const [arcadeMapView, setArcadeMapView] = useState<ArcadeMapView>(() =>
     typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('view') === 'list'
       ? 'list' : 'map');
+  const selectMapView = (view: ArcadeMapView) => {
+    setArcadeMapView(view);
+    // A cold list link is also the history entry restored by the demo.
+    // Keep its distance and any other navigation context on the way back.
+    const params = new URLSearchParams(mapEntry.search);
+    if (view === 'map' && params.get('view') === 'list') {
+      params.delete('view');
+      navigate({pathname: mapEntry.pathname, search: params.toString(), hash: mapEntry.hash},
+        {replace: true, state: mapEntry.state, preventScrollReset: true});
+    }
+  };
   // The account list needs GPS and duel discovery, but no WebGL worker or tiles.
   // Once opened, keep the same map mounted so list visits preserve its camera.
   const [ArcadeMapLibreView, setMapRenderer] = useState<typeof import('../components/map/ArcadeMapLibreView').default>();
@@ -1028,6 +1040,9 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
   // Reuse the two account-scoped reads already required by the map.
   const [previewHostChecked, setPreviewHostChecked] = useState<string | null>(null);
   const [previewMatchClear, setPreviewMatchClear] = useState<string | null>(null);
+  // Realtime can arrive during an older, empty discovery read and before
+  // React removes the Link. Invalidate only the detour, never a race read.
+  const previewRevisionRef = useRef(0);
   const [cancelConfirmation, setCancelConfirmation] = useState<HostedOpenDuel | null>(null);
   const cancelPanel = useStreetMapDialog(Boolean(cancelConfirmation));
   const CancelSurface = street ? 'dialog' : 'section';
@@ -1919,6 +1934,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
     const recoveryController = new AbortController();
     const queue = createDuelRecoveryQueue(async () => {
       const revision = recoveryRevisionRef.current;
+      const previewRead = previewRevisionRef.current;
       const current = () => isCurrentRecovery(active, finishAccountRef.current, authUser.id,
         recoveryRevisionRef.current, revision);
       if (!current()) return;
@@ -1939,7 +1955,10 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
       // Discovery can fail while the account's exact status is still readable.
       // Never treat that failure as an empty list or accept a partial row.
       const data = error ? null : candidate;
-      if (streetRace && (error || data)) setPreviewMatchClear(null);
+      if (streetRace && (error || data)) {
+        previewRevisionRef.current++;
+        setPreviewMatchClear(null);
+      }
       reserveStoredDuel();
       const activeBeforeRecovery = activeDuelIdRef.current;
       if (data && (!activeBeforeRecovery || data.id === activeBeforeRecovery) &&
@@ -1957,7 +1976,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
       if (activeId) activeDuelIdRef.current = activeId;
       if (!activeId) {
         if (error) return;
-        if (streetRace && !data) setPreviewMatchClear(authUser.id);
+        if (streetRace && !data && previewRead === previewRevisionRef.current) setPreviewMatchClear(authUser.id);
         setMatchedDuel(null);
         return;
       }
@@ -2093,6 +2112,8 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
           if (row.host_user_id === authUser.id && row.status === 'open' &&
               payload.eventType !== 'DELETE' && row.challenger_user_id == null &&
               typeof row.expires_at === 'string' && isOpenEventAvailable(row.expires_at)) {
+            previewRevisionRef.current++;
+            setPreviewHostChecked(null);
             hostedCreationRevisionRef.current += 1;
             requestHostedDiscoveryRef.current?.();
           }
@@ -2134,6 +2155,8 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
           // matched. A real start_at is created after BOTH players confirm ready.
           if (payload.eventType === 'INSERT' && row.status === 'matched' &&
               (row.host_user_id === authUser.id || row.challenger_user_id === authUser.id)) {
+            previewRevisionRef.current++;
+            setPreviewMatchClear(null);
             // A private pair enters directly without a public lobby. Always
             // read the authorized row before showing the Ready controls.
             requestMatchRecoveryRef.current?.();
@@ -2901,14 +2924,16 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
   // can leave the last pin in place without triggering hostRecovery.
   const canRefreshDraft = idlePin && !sessionChecking && !sessionProblem && !insecureContext &&
     !unsupported && locationError !== 'denied';
+  const previewRevision = previewRevisionRef.current;
+  const canLeaveMap = () => !!authUser && previewRevision === previewRevisionRef.current &&
+    finishAccountRef.current === authUser.id && !authUser.sessionSignal?.aborted &&
+    !hostingRunPendingRef.current && !activeDuelIdRef.current && !joiningRunRef.current && !awaitingFinish();
   // The rankings page offers a manual server check. Keep drafts, private
   // appointments and recovered races here. Recheck live refs on tap too.
   const canReviewSprint = !street && legacySprint60(60) && authUser && browsing && arcadeMapView === 'list' &&
     previewHostChecked === authUser.id && !hostedDuelsLoadError && previewMatchClear === authUser.id &&
     !plan && !hostLocation && !hasOpenOffer && !recoveredFinishId
-    ? () => finishAccountRef.current === authUser.id && !authUser.sessionSignal?.aborted && !hostingRunPendingRef.current &&
-      !activeDuelIdRef.current && !joiningRunRef.current && !latestFinishPayloadRef.current
-    : undefined;
+    ? canLeaveMap : undefined;
   // This is a separate, unranked playback. Never take a runner away
   // from a private plan, open offer, lobby or interrupted session.
   const previewDistance = streetRace && locationProblem && !provisional && !sessionProblem &&
@@ -3035,7 +3060,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
           </span>
           {(locationProblem || mapTilesUnavailable) && (
             <div className="contents runnit-map-alerts" data-provisional={provisional ? true : undefined}
-              data-preview={previewDistance || undefined}>
+              data-preview={previewDistance || undefined} data-unlocated={!userCoords && !locating || undefined}>
               {locationProblem && (
                 <div role="alert" style={{ top: 'calc(var(--runnit-map-tools-top) + 56px)' }}
                   className="pointer-events-auto absolute inset-x-3 z-[950] mx-auto max-h-[34dvh] max-w-sm overflow-y-auto rounded-xl border border-cyan-300/60 bg-[#092c55]/95 p-3 text-sm text-white shadow-lg">
@@ -3056,6 +3081,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
               )}
               {previewDistance && (
                 <Link className="st-map-preview" to={'/demo?distance='+previewDistance+'&view=stadium'}
+                  onClick={event => { if (!canLeaveMap()) event.preventDefault(); }}
                   state={{fromPicker:true,fromMap:true}}>
                   <Play size={22} fill="currentColor" aria-hidden />
                   <span>Rennvorschau<small>{previewDistance} m · Ohne GPS</small></span>
@@ -3094,7 +3120,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
         canReviewSprint={canReviewSprint}
         listNotice={streetRace ? raceNotice : null}
         view={arcadeMapView}
-        onViewChange={setArcadeMapView}
+        onViewChange={selectMapView}
         cityName={cityName}
         hasGps={Boolean(userCoords && !locationProblem && !locating)}
         lastPosition={oldPin}

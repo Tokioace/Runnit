@@ -369,6 +369,59 @@ function reviewEnv(raw=documentText){
  return {...internalEnv,RUNNIT_NATIVE_REVIEWED_ACCOUNT:'true',RUNNIT_NATIVE_LEGAL_PAGES_JSON:raw,
   RUNNIT_NATIVE_ACCOUNT_REVIEW:[dispatchSha,internalEnv.RUNNIT_NATIVE_TEST_REF,hash].join(':')};
 }
+function documentChunk(config){
+ return JSON.stringify([config.VITE_APPROVED_LEGAL_PAGES_JSON,'/privacy','/terms','/imprint']);
+}
+const deletionChunk=[
+ 'form({id:"confirm-account-deletion"})',
+ 'client.from("account_deletion_requests").select("user_id,requested_at")',
+ 'client.from("account_deletion_requests").insert({user_id:id})',
+];
+test('account verification requires the exact reviewed document literal, all routes and deletion controls',t=>{
+ const config=previewEnvironment(reviewEnv());
+ const {dir}=bundleFixture(t,config);
+ const docs=documentChunk(config),controls=deletionChunk.join(';');
+ const file=join(dir,'assets','account.mjs');
+ const check=()=>verifyPreviewBundle(dir,config,{internalBeta:true});
+ const error={message:'Account documents or deletion request differ from build configuration'};
+ writeFileSync(join(dir,'decoy.txt'),docs+';'+controls);
+ for(const content of ['',docs,controls,'/*'+docs+'*/;'+controls,
+   ...['privacy','terms','imprint'].map(key=>docs.replace('Body '+key,'Other')+';'+controls),
+   ...['/privacy','/terms','/imprint'].map(path=>docs.replace(path,'/missing')+';'+controls),
+   ...deletionChunk.map(part=>docs+';'+controls.replace(part,''))]){
+  writeFileSync(file,content);
+  assert.throws(check,error);
+ }
+ writeFileSync(file,docs+';'+controls);
+ check();
+ const stale=join(dir,'assets','stale.js');
+ writeFileSync(stale,docs.replace('fixture-1','other'));
+ assert.throws(check,error);
+ writeFileSync(stale,'');
+ for(const content of [docs,...deletionChunk]){
+  writeFileSync(file,content);
+  assert.throws(()=>verifyPreviewBundle(dir,previewEnvironment(internalEnv),{internalBeta:true}),error);
+ }
+ writeFileSync(file,docs);
+ verifyPreviewBundle(dir,{...config,VITE_ACCOUNT_DELETION_REQUESTS_ENABLED:'false'},{externalBeta:true});
+});
+
+test('account verification reads Vite-escaped documents and compiled deletion calls without executing JS',async t=>{
+ const {build}=await import('vite');
+ const raw=documentText.replace('Body privacy',JSON.stringify('Übung: "Zitat"\n\\ <strong>Text</strong> `').slice(1,-1));
+ const config=previewEnvironment(reviewEnv(raw));
+ const {dir}=bundleFixture(t,config);
+ // Only compile the account modules. No app build, local .env, public assets or service calls.
+ const result=await build({configFile:false,envFile:false,logLevel:'silent',define:{
+  'import.meta.env.VITE_LEGAL_PAGES_ENABLED':'"true"',
+  'import.meta.env.VITE_APPROVED_LEGAL_PAGES_JSON':JSON.stringify(config.VITE_APPROVED_LEGAL_PAGES_JSON),
+ },build:{write:false,copyPublicDir:false,lib:{formats:['es'],entry:{
+  pages:'src/components/legal/LegalLinks.tsx',request:'src/components/profile/AccountDeletionPanel.tsx'
+ }},rollupOptions:{external:['react','react/jsx-runtime','react-router-dom','../lib/supabaseClient']}}});
+ for(const file of [result].flat().flatMap(bundle=>bundle.output))if(file.type==='chunk')
+  writeFileSync(join(dir,'assets',file.fileName),file.code);
+ verifyPreviewBundle(dir,config,{internalBeta:true});
+});
 test('account candidate is explicit and binds exact documents, project and checked-out revision',()=>{
  const env=reviewEnv();
  assert.doesNotThrow(()=>validateNativeDispatch(env,dispatchSha));
@@ -503,6 +556,7 @@ test('shared replays require an independent review for this signed project, comm
 test('reject stale, partial or unreviewed replay clients in the actual device output',t=>{
  const config=previewEnvironment(reviewEnv());
  const {dir}=bundleFixture(t,config);
+ writeFileSync(join(dir,'assets','account.js'),documentChunk(config)+';'+deletionChunk.join(';'));
  const opts={internalBeta:true,replay:true};
  const js=join(dir,'assets','controls.js');
  for(const partial of ['','duel_replay','Replay-Freigabe beenden','duel-pair-consent',

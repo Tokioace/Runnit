@@ -2324,3 +2324,11 @@ Auf der isolierten Testkopie muss der Gast bei 50 m trotz später eingehender Me
 In „Meine Looks“ die 3D-Galerie öffnen, von Zak zu Zoe wechseln und während des Ladens zurückkehren. Die sichtbare Fläche muss bei der Modellauswahl erhalten bleiben. Beim Verlassen auch dann den letzten Grafikkontext freigeben, wenn das folgende Modell noch fehlt. Im Creator dieselbe Reihenfolge prüfen. Ein schon verlorener Kontext darf nicht erneut verworfen werden.
 
 Vor der Korrektur scheiterten fünf der zwölf Fälle in `tests/creatorContext.test.mjs`, danach bestanden alle zwölf mit simuliertem Grafikgerät. Im Chromium-Lauf den Kontextverlust in der Galerie auslösen, erneut laden und den neuen Kontext vor und nach „Zurück zu Meine Looks“ prüfen. Erst nach dem Entfernen des Canvas muss er freigegeben sein. Der Wechsel darf keine gespeicherten Looks ändern. Die Messung des Speicherverbrauchs und wiederholte Wechsel auf einem signierten iPhone bleiben separat erforderlich.
+
+## V512
+
+Bei gesperrtem Standort aus der 60-m-Liste zur Karte wechseln, die ungewertete Vorschau öffnen und schließen. Zurück muss die Karte mit 60 m erscheinen, ohne einen Start oder ein Ergebnis zu schreiben. Bei 320 und 390 Pixeln die Vorschau sowie die Kartensteuerung unter ihr und die Quellenangabe prüfen. Die synthetische Küste dient nur dem Kontrastvergleich. Sie ersetzt keine echte Kartensichtung.
+
+Während einer laufenden Abfrage ein privates Duell melden. Auch ein noch sichtbarer alter Link muss sofort gesperrt sein. Die verspätete leere Antwort darf die Vorschau nicht freigeben. Erst die anschließende neue, leere Abfrage darf das. Im Test außerdem fremde Ereignisse und den Beitritt auf demselben Gerät prüfen. Beide Konten und der Wechsel vom Hintergrund zurück ins laufende Duell bleiben signiert zu prüfen.
+
+Für das [iOS-Paket](ios-native-preview.md#v512) nur Testdokumente verwenden.

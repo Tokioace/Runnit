@@ -23,7 +23,9 @@ export async function captureMapStates(page,origin,capture,factory,legacy=false,
   await page.addInitScript(({position,legacy})=>{
     if(!['/map','/leaderboard'].includes(location.pathname))return
     const watches=new Map()
-    let requests=0,last=0,accuracy=legacy||location.pathname==='/leaderboard'||new URLSearchParams(location.search).get('view')==='list'?4:'denied'
+    const query=new URLSearchParams(location.search)
+    const locatedList=query.get('view')==='list'&&!query.has('distance')
+    let requests=0,last=0,accuracy=legacy||location.pathname==='/leaderboard'||locatedList?4:'denied'
     const send=(ok,fail)=>{
       if(accuracy==='denied')return fail({code:1})
       if(accuracy===null)return
@@ -269,6 +271,23 @@ export async function captureMapStates(page,origin,capture,factory,legacy=false,
       assert.equal(await page.locator('.st-map-preview').getAttribute('href'),'/demo?distance=60&view=stadium')
     }
     await capture('map-missing')
+    if(!factory){
+      // A runner who switched away from the list expects the same map
+      // after closing the unranked GPS-free preview, even on Back.
+      await page.goto(origin+'/map?view=list&distance=60',{waitUntil:'domcontentloaded'})
+      await status('STANDORT FEHLT')
+      await button('KARTE').click()
+      const demo=page.locator('.st-map-preview')
+      await demo.click()
+      await page.waitForURL(origin+'/demo?distance=60&view=stadium')
+      await button('Vorschau schließen').click()
+      await page.waitForURL(origin+'/map?distance=60')
+      await demo.waitFor()
+      assert.equal(await button('KARTE').getAttribute('aria-pressed'),'true')
+      assert.equal(await demo.getAttribute('href'),'/demo?distance=60&view=stadium')
+      assert.deepEqual(mutations,[],'No duel writes from the preview round trip')
+      await mapLayers(true)
+    }
 
     await fix(38)
     await button('Standort erneut prüfen').click()
@@ -650,6 +669,10 @@ async function main(){
           }
           const [a,b,c]=await Promise.all([retry,preview,credits].map(el=>el.boundingBox()))
           assert.ok(b.y>=a.y+a.height+5 && b.y+b.height<c.y,'GPS / preview / attribution overlap at '+width)
+          assert.ok(width===320?b.height<=70:b.height>=98,'Unexpected preview size at '+width)
+          assert.ok(c.y-b.y-b.height>=(width===320?80:240),'Leave the map accessible below preview at '+width)
+          assert.ok(await page.evaluate(y=>document.elementFromPoint(innerWidth/2,y)?.matches('.maplibregl-canvas'),
+            (b.y+b.height+c.y)/2),'Map gestures are blocked at '+width)
           assert.equal(await page.locator('.runnit-community-map-legend').count(),0)
         }
         if(list){

@@ -260,6 +260,11 @@
   }
 }
 @media (orientation:portrait) and (min-height:700px) {
+  .dark [data-street-map] .runnit-map-alerts[data-unlocated]:not(:has(.runnit-tile-alert)) .st-map-preview {
+    min-height:clamp(98px,14dvh,120px);
+    padding-inline:16px;
+    background-size:100% 100%,auto 138%;
+  }
   .dark [data-street-map] .runnit-map-alerts:has(.runnit-tile-alert) .st-map-preview {
     min-height:clamp(88px,13dvh,118px);
   }

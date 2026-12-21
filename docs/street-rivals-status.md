@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 21. Dezember 2026 · V511 · Creator und Galerie beim Modellwechsel · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 21. Dezember 2026 · V512 · Kartenrückkehr und Prüfung des iOS-Webpakets · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V511
+## Aktueller Prüfstand V512
+
+[V512](street-qa.md#v512) hält die Vorschau bei neu eingehenden privaten Duellen und eigenen offenen Angeboten bis zur erneuten Prüfung gesperrt. Beim Zurückkehren aus der Vorschau bleibt die gewählte Karte erhalten. Die Weltkarte verwendet hellere Küstenfarben. Die [Paketprüfung](ios-native-preview.md#v512) prüft nun auch die tatsächlich ausgelieferten Rechtstexte und die Bedienelemente für Löschanträge. Alle sechs [Prüfungen von V511](https://github.com/Tokioace/Runnit/commit/18c861c2bf7c86169eaa73a3071a3a94e33a2da3/checks) bestanden mit 2.905 Tests und unsignierter Vorbereitung 1.1 (1269).
+
+Auf RUNNIT-BETA fehlten bei der Katalogprüfung am 21. Dezember weiterhin die Sprint-Kennung und die 16 Street-Signaturen. Die echte Sicherung unter Schreibpause auf einem unabhängigen System wiederherstellen und prüfen. Erst nach Freigabe den Server umstellen. Signiertes Upgrade, Geräteabnahme und externer Testerkreis bleiben offen.
+
+## Prüfstand V511
 
 [V511](street-qa.md#v511) gibt den WebGL-Kontext beim Verlassen der 3D-Galerie und des Creators auch während eines Modellwechsels frei. Die [Datenbankprobe von V510](https://github.com/Tokioace/Runnit/actions/runs/50912305960) bestätigte in der unabhängigen synthetischen Testkopie nach dem Neustart beide Konten, die drei Sprintdistanzen und die Gesamtwertung. Auf den [Chromium-Bildern](https://github.com/Tokioace/Runnit/actions/runs/50912306040) für 320 und 390 Pixel sind Standortschutz und Check-in-Frist vollständig über der Navigation zu sehen. Für RUNNIT-BETA fehlen weiterhin der Wiederherstellungsnachweis unter Schreibpause und die tatsächliche 60-m- und Street-Freigabe. Signiertes Upgrade, Geräteabnahme und externer Testerkreis bleiben offen.
 

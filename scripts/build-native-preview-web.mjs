@@ -3,6 +3,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { createHash } from 'node:crypto';
 import { parseApprovedLegalPages } from '../src/lib/parseApprovedLegalPages.ts';
 import { spawnSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { closeSync, constants, fstatSync, lstatSync, openSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -146,6 +147,49 @@ export function previewEnvironment(env){
 // JS, fixture keys or receipts should survive a build for a physical phone.
 const smokeMarkers=['runnit-ios-offline-account-v1','account-seed','account-verify','account-exit','runnit-951-offline-phase','sb-runnit-preview-smoke-auth-token','synthetic-simulator-smoke-v1',
  'sb-runnit-upgrade951-auth-token','runnit-951-upgrade-v1','previewSmokeComplete','Missing sprint capability on candidate data request'];
+// Read literal values from the emitted JS without executing it. Vite can
+// change quoting and escaping, including inside the reviewed JSON string.
+// Dispatch validation runs before npm ci, so load the parser only here.
+function accountBundleCheck(config){
+ const enabled=config.VITE_LEGAL_PAGES_ENABLED==='true';
+ const deletion=config.VITE_ACCOUNT_DELETION_REQUESTS_ENABLED==='true';
+ const approved=config.VITE_APPROVED_LEGAL_PAGES_JSON;
+ const routes=new Set(['/privacy','/terms','/imprint']);
+ const operations=new Set(['select','insert']);
+ let documents=false,confirmation=false,table=false;
+ const reject=()=>{throw Error('Account documents or deletion request differ from build configuration');};
+ if(enabled&&!parseApprovedLegalPages(approved,'true'))reject();
+ function inspect(source){
+  if(!/privacy|imprint|\/terms|confirm-account-deletion|account_deletion_requests/.test(source))return;
+  const ts=createRequire(import.meta.url)('typescript');
+  const file=ts.createSourceFile('bundle.js',source,ts.ScriptTarget.Latest,false,ts.ScriptKind.JS);
+  if(file.parseDiagnostics.length)reject();
+  function visit(node){
+   if(ts.isStringLiteralLike(node)){
+    const text=node.text;
+    routes.delete(text);
+    if(text==='account_deletion_requests')table=true;
+    if(text==='confirm-account-deletion')confirmation=true;
+    if(text.trimStart().startsWith('{')&&text.includes('"privacy"')&&text.includes('"sections"')){
+     if(!enabled||text!==approved)reject();
+     documents=true;
+    }
+   }
+   if(ts.isCallExpression(node)&&ts.isPropertyAccessExpression(node.expression)){
+    const from=node.expression.expression;
+    if(ts.isCallExpression(from)&&ts.isPropertyAccessExpression(from.expression)&&from.expression.name.text==='from'&&
+       from.arguments[0]&&ts.isStringLiteralLike(from.arguments[0])&&from.arguments[0].text==='account_deletion_requests')
+     operations.delete(node.expression.name.text);
+   }
+   ts.forEachChild(node,visit);
+  }
+  visit(file);
+ }
+ return {inspect,verify(){
+  if(documents!==enabled||(enabled&&routes.size)||confirmation!==deletion||table!==deletion||
+     (deletion&&operations.size))reject();
+ }};
+}
 export function verifyPreviewBundle(directory,config,{externalBeta=false,internalBeta=false,replay=false}={}){
  const offline=config?.VITE_SUPABASE_URL==='https://runnit-preview.invalid'&&config?.VITE_SUPABASE_ANON_KEY==='preview-not-a-real-key';
  if((internalBeta||!offline)&&!isApprovedTestConfig(config,{externalBeta,internalBeta}))throw Error('Invalid preview backend configuration');
@@ -156,6 +200,7 @@ export function verifyPreviewBundle(directory,config,{externalBeta=false,interna
  if(!root.isDirectory()||root.isSymbolicLink())throw Error('Invalid preview output directory');
  if(!lstatSync(join(directory,'index.html')).isFile())throw Error('Missing preview entry');
  if(replay&&(!internalBeta||externalBeta))throw Error('Shared replay requires internal beta');
+ const account=accountBundleCheck(config);
  let hasUrl=false,hasKey=false,hasReplay=false,hasConsent=false,hasWithdrawal=false;
  function walk(folder){
   for(const entry of readdirSync(folder,{withFileTypes:true})){
@@ -178,6 +223,7 @@ export function verifyPreviewBundle(directory,config,{externalBeta=false,interna
     if(match[0]!==config.VITE_SUPABASE_ANON_KEY)throw Error('Unexpected Supabase publishable key in preview');
    }
    if(/\.(?:js|mjs)$/.test(entry.name)){
+    account.inspect(content);
     hasReplay ||= bytes.includes('duel_replay');
     hasConsent ||= bytes.includes('duel-pair-consent');
     hasWithdrawal ||= bytes.includes('Replay-Freigabe beenden');
@@ -190,6 +236,7 @@ export function verifyPreviewBundle(directory,config,{externalBeta=false,interna
  if(!offline&&(hasReplay!==replay||hasConsent!==replay||hasWithdrawal!==replay))
   throw Error('Shared replay and history withdrawal must match the reviewed build');
  if(!hasUrl||!hasKey)throw Error('Expected preview backend configuration missing from JavaScript');
+ account.verify();
 }
 // Static files have no import graph. Runtime-selected kits, voices
 // and replay strips can otherwise disappear before Capacitor takes its copy.
