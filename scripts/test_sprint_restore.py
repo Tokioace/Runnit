@@ -72,6 +72,12 @@ printf '%064d|%064d\\n' "0x$instance" "0x$data"
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             program = script.replace('/tmp/db/release-candidates', temp).replace('/tmp/runnit-cluster.', temp + '/c.')
+            (root / 'test_sprint_duel.sh').write_text("""set -eu
+[[ $# == 1 && -f $1/data/postmaster.pid && -f checked && -f restarted ]]
+echo duel >>calls
+touch finished
+[[ $CASE != duel ]]
+""")
             fake = root / 'fake'
             fake.write_text(r"""#!/bin/bash
 set -eu
@@ -83,7 +89,11 @@ case "${0##*/}" in
       start) touch "$2/postmaster.pid" ;;
       restart)
         [[ -f "$2/postmaster.pid" && -f written && $* == *"listen_addresses='' -k "* ]]
-        echo restart >>calls
+        if [[ -f restarted ]]; then
+          [[ -f finished ]]
+          echo reopen >>calls
+          touch reopened
+        else echo restart >>calls; fi
         touch restarted ;;
       stop) echo stopped >>calls ;;
       *) exit 2 ;;
@@ -116,7 +126,31 @@ case "${0##*/}" in
         echo training >>calls ;;
       'SELECT pg_postmaster_start_time()')
         [[ $source == false && -f written ]]
-        if [[ -f restarted && $CASE != stale ]]; then echo 2; else echo 1; fi ;;
+        if [[ -f reopened && $CASE != stale_duel ]]; then echo 3
+        elif [[ -f restarted && $CASE != stale ]]; then echo 2
+        else echo 1; fi ;;
+      street_contract_preflight.sql)
+        [[ $source == false && -f restarted && $* == *'-d runnit_951_restored '* ]]
+        if [[ -f reopened ]]; then echo street_again >>calls; else echo street >>calls; fi
+        if [[ $CASE == missing_rpc || ( -f reopened && $CASE == drift_rpc ) ]]; then echo 'f|{}'
+        elif [[ $CASE == extra_rpc ]]; then printf 't|{}\nt|{}\n'
+        else echo 't|{"rival_calendar": "matched"}'; fi ;;
+      test_street_courses_after_restart.sql)
+        [[ $source == false && -f restarted && $* == *'-d runnit_951_restored '* ]]
+        echo courses >>calls
+        [[ $CASE != courses ]] ;;
+      'SELECT id FROM public.duels '*)
+        [[ $source == false && -f reopened && $* == *'target_distance_m=60'* ]]
+        echo race >>calls
+        if [[ $CASE != absent ]]; then echo 30000000-0000-4000-8000-000000000060; fi ;;
+      test_sprint_duel_history.sql)
+        [[ $source == false && -f reopened && $* == *'-d runnit_951_restored '* &&
+           $* == *'race=30000000-0000-4000-8000-000000000060 '* ]]
+        for x in "$@"; do
+          case $x in client=*) client=${x#*=} ;; runner=*) runner=${x#*=} ;; esac
+        done
+        echo "$client-$runner" >>calls
+        [[ $CASE != missing_history || $client != current || $runner != 72 ]] ;;
       test_sprint_reconnect.sql|test_sprint_duel_mixed.sql|test_sprint_after_restart.sql)
         [[ $source == false && -f restarted && $* == *'-d runnit_951_restored '* ]]
         case "$*" in
@@ -132,6 +166,8 @@ case "${0##*/}" in
         if ! $source && [[ -f written ]]; then
           if [[ $CASE != lost || ! -e restarted ]]; then echo training; fi
           if [[ $CASE == leak && -e checked ]]; then echo leaked; fi
+          if [[ -e finished && $CASE != missing_commit ]]; then echo duel; fi
+          if [[ -e reopened && $CASE == changed_finish ]]; then echo replaced; fi
         fi
         if ! $source && [[ $CASE == altered && ${!#} == test_sprint_history_rows.sql ]]; then echo changed; fi ;;
       test_sprint_restored_upgrade.sql)
@@ -154,16 +190,21 @@ esac
             for name in ('id', 'psql', 'initdb', 'pg_ctl', 'createdb', 'pg_dump', 'pg_restore'):
                 (root / name).symlink_to(fake)
             # Last successfully reached stage for each simulated outcome.
-            order = ['upgrade', 'training', 'restart', 'legacy', 'current', '50', '100', 'slots', 'rechecked']
+            order = ['upgrade', 'training', 'restart', 'street', 'legacy', 'current', '50', '100',
+                     'slots', 'courses', 'rechecked', 'duel', 'reopen', 'street_again', 'race',
+                     'legacy-71', 'legacy-72', 'current-71', 'current-72']
             for case, last in {
                 'same': None, 'drift': None, 'changed': None, 'broken': None,
                 'invalid': 'upgrade', 'altered': 'upgrade', 'stale': 'restart',
                 'lost': 'restart', 'disconnect': 'current', 'leak': 'rechecked',
-                'permissions': 'rechecked', 'match': 'rechecked',
+                'permissions': 'rechecked', 'missing_rpc': 'street', 'extra_rpc': 'street',
+                'courses': 'courses', 'duel': 'duel', 'missing_commit': 'duel',
+                'stale_duel': 'reopen', 'drift_rpc': 'street_again', 'absent': 'race',
+                'changed_finish': 'current-72', 'missing_history': 'current-72', 'match': 'current-72',
             }.items():
                 with self.subTest(case=case):
                     (root/'calls').write_text('')
-                    for state in ('read', 'written', 'restarted', 'checked'):
+                    for state in ('read', 'written', 'restarted', 'checked', 'finished', 'reopened'):
                         (root/state).unlink(missing_ok=True)
                     env = dict(PATH=temp + ':/usr/bin:/bin', PG_MAJOR='17', POSTGRES_USER='postgres',
                                POSTGRES_DB='runnit_schema_test', CASE=case)

@@ -75,13 +75,27 @@ target=("${sql[@]}" -h "$work" -d "$target_db")
 "${target[@]}" -f test_sprint_training_60.sql
 committed=$(fingerprint "$work" "$target_db" test_sprint_history_rows.sql)
 [[ $committed != "$upgraded" ]]
-started=$("${target[@]}" -c 'SELECT pg_postmaster_start_time()')
-pg_ctl -D "$work/data" -l "$work/server.log" -w -t 25 -m fast \
-  -o "-c listen_addresses='' -k $work -p $PGPORT" restart >/dev/null
-restarted=$("${target[@]}" -c 'SELECT pg_postmaster_start_time()')
-[[ -n $started && -n $restarted && $started != "$restarted" ]]
+restart_target() {
+  local started restarted
+  started=$("${target[@]}" -c 'SELECT pg_postmaster_start_time()')
+  pg_ctl -D "$work/data" -l "$work/server.log" -w -t 25 -m fast \
+    -o "-c listen_addresses='' -k $work -p $PGPORT" restart >/dev/null
+  restarted=$("${target[@]}" -c 'SELECT pg_postmaster_start_time()')
+  [[ -n $started && -n $restarted && $started != "$restarted" ]]
+}
+
+check_street() {
+  local report
+  report=$("${target[@]}" -f street_contract_preflight.sql)
+  # The first column requires all 16 matches. Never accept an empty
+  # inventory, another result row or the textual result of a failed check.
+  [[ $report == 't|{'*'}' && $report != *$'\n'* ]]
+}
+
+restart_target
 recovered=$(fingerprint "$work" "$target_db" test_sprint_history_rows.sql)
 [[ $recovered == "$committed" ]]
+check_street
 for client in legacy current; do
   "${target[@]}" -v client="$client" -f test_sprint_reconnect.sql
 done
@@ -89,9 +103,31 @@ for meters in 50 100; do
   "${target[@]}" -v phase="$meters" -v client=mixed -v race='' -v fingerprint='' -f test_sprint_duel_mixed.sql
 done
 "${target[@]}" -f test_sprint_after_restart.sql
+"${target[@]}" -f test_street_courses_after_restart.sql
 after_restart=$("${target[@]}" -f sprint_transition_preflight.sql)
 [[ $after_restart == "$flags" ]]
 final=$(fingerprint "$work" "$target_db" test_sprint_history_rows.sql)
 source_after=$(inventory "$source_socket" "$source_db")
 [[ $final == "$committed" && $source_after == "$before" ]]
 echo '[sprint-cluster] reboot preserved training, both clients, 50/60/100 only and original source'
+
+# Run the same two-account start, concurrent finish, retry, leaderboard
+# consent and replay drill as the first restore, now on the rebooted copy.
+# Only the drill may change the recovered history. A second restart must
+# leave both finishes and the rest of the seven relations byte-identical.
+bash test_sprint_duel.sh "$work"
+finished=$(fingerprint "$work" "$target_db" test_sprint_history_rows.sql)
+[[ $finished != "$committed" ]]
+restart_target
+check_street
+race=$("${target[@]}" -c "SELECT id FROM public.duels WHERE target_distance_m=60 AND status='completed'")
+[[ $race =~ ^[0-9a-f-]{36}$ ]]
+for client in legacy current; do
+  for runner in 71 72; do
+    "${target[@]}" -v client="$client" -v runner="$runner" -v race="$race" -f test_sprint_duel_history.sql
+  done
+done
+reopened=$(fingerprint "$work" "$target_db" test_sprint_history_rows.sql)
+source_after=$(inventory "$source_socket" "$source_db")
+[[ $reopened == "$finished" && $source_after == "$before" ]]
+echo '[sprint-cluster] 16 Street RPC contracts, private courses and completed 60 m duel verified across restarts'

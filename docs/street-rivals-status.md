@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 21. Dezember 2026 · V503 · Replay, Strecken und Beta-Prüfung · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 21. Dezember 2026 · V504 · 60-m-Duell auf der wiederhergestellten Testkopie · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V503
+## Aktueller Prüfstand V504
+
+[V504](street-qa.md#v504) verbindet das 60-m-Duell mit der [Wiederherstellung auf einem zweiten PostgreSQL-System](fresh-database-rehearsal.md#v504). Beide Konten müssen auch nach erneutem Neustart die richtigen Ergebnisse erhalten. Die Probe prüft zusätzlich private Strecken, Widerruf und alle 16 Street-Schnittstellen. In der Rangliste bleiben die Tippflächen beim Distanzwechsel fest.
+
+Der letzte vollständig geprüfte Stand ist [V503](https://github.com/Tokioace/Runnit/commit/cba94d948b01a4ed037f5e39a4cbac9c530e9b5c/checks). Der geschützte Webzugang und die unsignierte iOS-Vorbereitung 1.1 (1261) gehören zu V503. Vor Übernahme die CI und die Ranglistenbilder von V504 prüfen. Die getrennte Wiederherstellung der echten Sicherung unter Schreibpause und die echte Serverumstellung sind weiter offen.
+
+## Prüfstand V503
 
 [V503](street-qa.md#v503) verbessert die Darstellung des ersten Zieleinlaufs, das Laden privater Chats nach Verbindungsabbruch und Fußwege an Kreuzungen. Bei nur einer gemeinsamen Zeit nutzt Home auf kurzen Displays die ganze Zeile. [Wiederherstellung](fresh-database-rehearsal.md#v503--gateway-role-recovery) und [Upload](ios-native-preview.md#v503--serverprüfung-vor-der-übertragung) prüfen zusätzliche Voraussetzungen.
 

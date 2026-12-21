@@ -261,3 +261,11 @@ After taking the locks, the installer checks both contracts before it creates th
 The 21 December read-only RUNNIT-BETA catalog check confirmed the original 18 input conditions and three explicit PostgREST memberships. The gateway may assume anon, authenticated and service_role, but does not inherit their privileges or administer those roles. The recovery inventory now checks that separation and compares the direct memberships by name, grantor and options. A database-only backup cannot supply those memberships. Recreate them only on the approved independent recovery system via its operators. Do not change hosted roles to make the check pass.
 
 The disposable PostgreSQL 17 fixtures exercise a missing service membership, unwanted inheritance, denied role switching and administrative authority. A passing catalog check on the source alone cannot confirm a backup, a write pause, a working restore or the 60 m rollout.
+
+## V504
+
+The independent PG17 recovery now checks all 16 Street signatures after each restart. Two synthetic accounts save a private route, verify isolation, share it, revoke the link and delete the original. The second account retains its own route with the same private ID. This probe rolls back before the next history comparison.
+
+The same 60 m race drill runs on both disposable restores. The host and guest requests switch session authorization to the gateway and then select the authenticated role. On the independent cluster the duel runs after the first restart. The test commits both finishes under contention, retries the slower finish, and checks consent for rankings and replay. A second restart must preserve the resulting history. Both clients read the completed pairing for each account over fresh connections. The source inventory must still match.
+
+All writes are confined to synthetic fixtures. No HTTP gateway, hosted data recovery, real user login or device measurement is implied.

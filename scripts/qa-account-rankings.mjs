@@ -124,6 +124,7 @@ try {
   page.on('pageerror',err=>errors.push(err.message))
   page.setDefaultTimeout(7500)
   const requestBounds=new Map()
+  const distanceBounds=new Map()
   async function capture(scene){
     const allSizes=scene==='rankings-100'||scene==='rankings-records'||scene==='rankings-loading'||scene.startsWith('dna-')||scene==='rankings-error'||scene==='rankings-empty'
     for(const [width,height] of (allSizes?[[390,844],[320,568],[440,956],[844,390]]:[[390,844],[320,568]])){
@@ -156,6 +157,17 @@ try {
       }
       if(['rankings-error','rankings-loading','rankings-empty'].includes(scene)){
         const meters={'rankings-error':100,'rankings-loading':50,'rankings-empty':60}[scene]
+        const targets=await tabs.evaluateAll(buttons=>buttons.map(button=>{
+          const {x,y,width,height}=button.getBoundingClientRect()
+          const reachable=[y+2,y+height-2].every(top=>button.contains(document.elementFromPoint(x+width/2,top)))
+          return {x,width,height,reachable}
+        }))
+        assert.equal(targets.length,3)
+        assert.ok(targets.every(t=>t.reachable&&t.height>=44&&t.width>=44&&Math.abs(t.width-targets[0].width)<1),
+          'Unequal or clipped distance targets at '+width+' in '+scene)
+        const columns=targets.map(({x,width})=>[x,width])
+        if(scene==='rankings-empty')distanceBounds.set(width,columns)
+        else assert.deepEqual(columns,distanceBounds.get(width),'Distance columns moved at '+width+' in '+scene)
         assert.ok(await page.locator('.soc-results > .soc-league').evaluate((card,m)=>{
           const panel=card.closest('.soc-results').getBoundingClientRect()
           const box=card.getBoundingClientRect()

@@ -1,14 +1,21 @@
 #!/usr/bin/env bash
-# Called only by test_sprint_restore.sh inside the disposable PostGIS service.
+# Only inside the disposable PostGIS service, on one of the two synthetic restores.
 set -euo pipefail
 [[ ${POSTGRES_DB:-} == runnit_schema_test && ${POSTGRES_USER:-} == postgres ]]
 cd /tmp/db/release-candidates
 export PGHOST=/var/run/postgresql PGUSER=postgres PGPORT=5432
-sql=(psql -X -qAt -v ON_ERROR_STOP=1 -d runnit_951_restored)
+if (( $# )); then
+  # Only the second, networkless PG17 cluster created by the recovery drill.
+  [[ $# == 1 && $1 =~ ^/tmp/runnit-cluster\.[a-zA-Z0-9]{8}$ && $(id -un) == postgres &&
+     -O $1 && ! -L $1 && -S $1/.s.PGSQL.5432 && -f $1/data/postmaster.pid ]]
+  export PGHOST=$1
+fi
+unset PGSERVICE PGSERVICEFILE PGHOSTADDR PGOPTIONS PGPASSWORD
+sql=(psql -X -qAtw -h "$PGHOST" -v ON_ERROR_STOP=1 -d runnit_951_restored)
 "${sql[@]}" <<'SQL'
 DO $guard$
 BEGIN
- IF current_database()<>'runnit_951_restored' OR current_user<>'postgres'
+ IF current_database()<>'runnit_951_restored' OR current_user<>'postgres' OR inet_client_addr() IS NOT NULL
  OR to_regnamespace('runnit_rehearsal_fixture') IS NULL OR public.runnit_test_erasure_gate() IS NOT TRUE
  OR (SELECT count(*) FROM auth.users)<>2 OR (SELECT count(*) FROM auth.sessions)<>2
  OR (SELECT count(*) FROM public.users WHERE leaderboard_opt_in IS FALSE)<>2
@@ -21,12 +28,13 @@ $guard$;
 SQL
 
 # Each request uses a fresh connection. Only setup and clock observation
-# use the fixture owner. No administrator writes results or replaces start_at.
+# use the fixture owner. Switch session authorization before SET ROLE to
+# exercise the gateway membership rather than relying on superuser rights.
 request() {
   local runner=$1
   shift
   [[ "$runner" == 71 || "$runner" == 72 ]]
-  "${sql[@]}" -c "SET ROLE authenticated;
+  "${sql[@]}" -c "SET SESSION AUTHORIZATION authenticator; SET ROLE authenticated;
     SET test.actor='00000000-0000-4000-8000-0000000000$runner';
     SET test.session='10000000-0000-4000-8000-0000000000$runner';
     SET request.headers='{\"x-client-info\":\"runnit/sprint-60-v1\"}';" "$@" -f -
@@ -39,7 +47,7 @@ DECLARE start_ms double precision; reported double precision;
 BEGIN
  start_ms:=extract(epoch FROM clock_timestamp())::double precision*1000;
  reported:=public.duel_server_clock();
- IF reported IS NULL OR reported<start_ms OR reported>extract(epoch FROM clock_timestamp())::double precision*1000
+ IF session_user<>'authenticator' OR current_user<>'authenticated' OR reported IS NULL OR reported<start_ms OR reported>extract(epoch FROM clock_timestamp())::double precision*1000
  THEN RAISE EXCEPTION 'Invalid server clock sample'; END IF;
 END
 $clock_probe$;

@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 21.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V503
+Stand 21.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V504
 
 ## Jetzt einsteigen
 
@@ -18,6 +18,7 @@ Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritt
 
 - Vorrang seit 17.12. hat die externe Beta. Die Überarbeitung der Hände ist beendet. Creator und Replay parallel zur Integration weiterentwickeln. Die bisherige interne TestFlight-Diagnose ist keine externe Freigabe.
 - Eine eigene Art Direction prüft den vollständigen Ablauf mit der Referenzmatrix und realen Renderings, schlägt konkrete Verbesserungen vor und setzt die ausgewählten Entwürfe um. Regelmäßig die Übersicht aktualisieren und kleine Bildschirme, Fehlerzustände und Zwischenansichten einschließen.
+- V504 [60 m nach Wiederherstellung und Neustart](docs/street-qa.md#v504). Auf der getrennten Testkopie beide Zielbelege über einen zweiten Neustart prüfen. Die drei Distanzflächen der Rangliste behalten ihre Position. Prüfungen am echten Server, iPhone-Abnahme und externe Verteilung bleiben offen.
 - V503 [Replay, Routen, Chat und Freigabe](docs/street-qa.md#v503). Start und erster Zieleinlauf bleiben auf der gemeinsamen Replay-Uhr. Verbindungsrückkehr nur lesend behandeln. Vor dem Apple-Aufruf die öffentliche Konfiguration des signierten Pakets gegen RUNNIT-BETA prüfen. Bei der Wiederherstellung Rollenwechsel ohne Vererbung prüfen. 60 m auf der echten Beta und externe Verteilung weiter offen.
 - V502 [Check-in zurückziehen und Fußwege unterscheiden](docs/street-qa.md#v502). Bei unlesbarem Duellvermerk keine neue Ankunft senden, keine bestehende ID überschreiben und kein Streckentraining starten. Ein bereits gesendeter Check-in bleibt auch nach einer abgewiesenen Statusabfrage ausdrücklich widerrufbar. Die Freigabe für eine Ankunft und die Prüfung vor Ready bleiben getrennt. Bei identischer Weglinie nur die schnellste Gehzeit zeigen.
 - V501 [Sprintfilter in Verlauf und Runner DNA](docs/street-qa.md#v501). Ungültige oder doppelte Sprintziele vor dem Anzeigen von Verlauf, Runner DNA oder der Rückkehr aus der Ranglistenfreigabe entfernen. Keine Ersatzdistanz im Link. Wochenansicht und gültige Reiter erhalten. Die Länge einer frei geplanten Strecke bleibt unabhängig.
