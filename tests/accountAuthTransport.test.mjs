@@ -9,6 +9,37 @@ import { createAccountMutationGuard } from '../src/lib/accountMutationGuard.ts';
 const id = '10000000-0000-4000-8000-000000000001';
 const origin = 'https://account.invalid';
 const endpoint = origin + '/auth/v1/user';
+const renewal = origin + '/auth/v1/token?grant_type=refresh_token';
+
+test('refresh throttling respects Retry-After without pausing sign-in, logout or other traffic',async t=>{
+  const start = Date.UTC(2026,0,1);
+  let now = start;
+  t.mock.method(Date,'now',()=>now);
+  for (const [status,after] of [[429,'3'],[503,new Date(start+3000).toUTCString()]]) {
+    now=start;
+    const calls=[];
+    const transport=createAccountAuthTransport(async (url,init)=>{
+      calls.push(url);
+      if(url!==renewal)return new Response(null,{status:429});
+      assert.equal(init.redirect,'error');
+      assert.equal(init.cache,'no-store');
+      if(now<start+3000)return new Response(null,{status,headers:{'Retry-After':after}});
+      return Response.json({...login(),expires_in:3600});
+    },origin);
+    const post=url=>transport.fetch(url,{method:'POST'});
+    assert.equal((await post(renewal)).status,503);
+    now+=2999;
+    assert.equal((await post(renewal)).status,503);
+    assert.deepEqual(calls,[renewal]);
+    for(const url of [renewal.replace('refresh_token','password'),renewal.replace(origin,'https://other.invalid'),origin+'/rest/v1/rpc/example']){
+      assert.equal((await post(url)).status,429);
+    }
+    assert.equal((await post(origin+'/auth/v1/logout?scope=global')).status,409);
+    now++;
+    assert.deepEqual(await (await post(renewal)).json(),{...login(),expires_in:3600});
+  }
+});
+
 function login(n = 1, iat = 1, owner = id) {
   const session_id = '20000000-0000-4000-8000-00000000000' + n;
   const claims = Buffer.from(JSON.stringify({sub:owner,session_id,iat})).toString('base64url');

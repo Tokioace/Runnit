@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createClient} from '@supabase/supabase-js';
-import {createNativeAuthStorage} from '../src/lib/nativeAuthStorage.ts';
+import {createNativeAuthStorage,nativeAuthStorageForWindow} from '../src/lib/nativeAuthStorage.ts';
+import {createAccountAuthTransport} from '../src/lib/accountAuthTransport.ts';
 import {launchDestination} from '../src/lib/launchDestination.ts';
 import {createAuthSnapshotGuard,shareSessionRead} from '../src/lib/authSnapshotGuard.ts';
 import {createAuthSessionLifetime} from '../src/lib/authSessionLifetime.ts';
@@ -191,4 +192,107 @@ test('expired native session + retryable refresh keeps the error and vault, not 
  for(const call of methods)assert.deepEqual(call,['RunnitSessionVault','readSession','sb-upgrade-auth-token']);
  const loadError=guard.isCurrent(captured)&&Boolean(error);
  assert.equal(launchDestination({pathname:'/',search:'',hash:''},{opening:true,loadError,playIntro:()=>false}),null);
+});
+
+// Start a fresh SDK and adapter on every boot. Only the synthetic 951 vault survives.
+function refreshFixture(t){
+ const base='https://upgrade.invalid',key='sb-upgrade-auth-token';
+ const id='00000000-0000-4000-8000-000000000001',session_id='00000000-0000-4000-8000-000000000002';
+ const session=(expires_at,refresh_token)=>{
+  const claims=Buffer.from(JSON.stringify({sub:id,session_id,exp:expires_at})).toString('base64url');
+  return {user:{id},access_token:'synthetic.'+claims+'.fixture',refresh_token,expires_at,expires_in:3600,token_type:'bearer'};
+ };
+ const expired=JSON.stringify(session(1,'original'));
+ const vault=new Map([[key,expired]]),mutations=[];
+ const previous=Object.getOwnPropertyDescriptor(globalThis,'window');
+ t.after(()=>{
+  if(previous)Object.defineProperty(globalThis,'window',previous);
+  else delete globalThis.window;
+ });
+ let now=Date.now();
+ t.mock.method(Date,'now',()=>now);
+ t.mock.method(console,'error',()=>{});
+ // Freeze the SDK's periodic ticker and its initial zero-delay tick.
+ t.mock.timers.enable({apis:['setTimeout','setInterval']});
+ const renewed=()=>session(Math.floor(now/1000)+3600,'rotated');
+ async function boot(reply=()=>Response.json(renewed())){
+  globalThis.window={location:{href:'capacitor://localhost/'},Capacitor:{
+   async nativePromise(plugin,method,{key,value}){
+    assert.equal(plugin,'RunnitSessionVault');
+    if(method==='readSession')return {value:vault.get(key)??null};
+    mutations.push([method,key]);
+    if(method==='writeSession')return void vault.set(key,value);
+    if(method==='removeSession')return void vault.delete(key);
+    assert.fail('Unexpected vault operation');
+   }
+  }};
+  const requests=[],events=[],initial=deferred();
+  const transport=createAccountAuthTransport(async(url,init)=>{
+   // Exhaust this request's backoff window without sleeping.
+   now+=31000;
+   requests.push([url,init.method,JSON.parse(init.body)]);
+   return reply(renewed());
+  },base);
+  const {auth}=createClient(base,'synthetic',{
+   auth:{storage:nativeAuthStorageForWindow(),persistSession:true,detectSessionInUrl:false,autoRefreshToken:true},
+   global:{fetch:transport.fetch},
+  });
+  const {data:{subscription}}=auth.onAuthStateChange((event,session)=>{
+   events.push([event,session?.user?.id??null]);
+   if(event==='INITIAL_SESSION')initial.resolve();
+  });
+  try{
+   assert.equal((await auth.initialize()).error,null);
+   await initial.promise;
+   const {data,error}=await auth.getSession();
+   for(const request of requests)assert.deepEqual(request,[base+'/auth/v1/token?grant_type=refresh_token','POST',{refresh_token:'original'}]);
+   return {session:data.session,error,events,attempts:requests.length};
+  }finally{
+   subscription.unsubscribe();
+   await auth.stopAutoRefresh();
+  }
+ }
+ return {boot,expired,mutations,stored:()=>vault.get(key),id};
+}
+
+for(const [kind,reply] of [
+ ['429',()=>Response.json({message:'Too many requests'},{status:429,headers:{'Retry-After':'0'}})],
+ ['500',()=>Response.json({message:'Temporary failure'},{status:500})],
+ ['empty 200',()=>new Response(null)],
+ ['truncated 200',()=>new Response('{"user":')],
+ ['incomplete 200',()=>Response.json({})],
+ ['missing refresh token',session=>Response.json({...session,refresh_token:undefined})],
+ ['missing user',session=>Response.json({...session,user:undefined})],
+ ['empty access token',session=>Response.json({...session,access_token:' '})],
+ ['missing lifetime',session=>Response.json({...session,expires_in:undefined})],
+ ['invalid expiry',session=>Response.json({...session,expires_at:'not a timestamp'})],
+ ['no content',()=>new Response(null,{status:204})],
+ ['request timeout',()=>new Response(null,{status:408})],
+]){
+ test('951 vault survives refresh failure and recovers on restart: '+kind,async t=>{
+  const f=refreshFixture(t);
+  const first=await f.boot(reply);
+  assert.ok(first.attempts>0);
+  assert.deepEqual(f.mutations,[]);
+  assert.equal(f.stored(),f.expired);
+  assert.equal(first.session,null);
+  assert.equal(first.error?.name,'AuthRetryableFetchError');
+  assert.deepEqual(first.events,[['INITIAL_SESSION',null]]);
+  const restart=await f.boot();
+  assert.equal(restart.attempts,1);
+  assert.equal(restart.error,null);
+  assert.equal(restart.session.user.id,f.id);
+  assert.equal(restart.session.refresh_token,'rotated');
+  assert.deepEqual(JSON.parse(f.stored()),restart.session);
+ });
+}
+
+test('951 vault drops an explicitly rejected refresh token across restart',async t=>{
+ const f=refreshFixture(t);
+ const first=await f.boot(()=>Response.json({error:'invalid_grant',error_code:'refresh_token_not_found'},{status:400}));
+ assert.equal(first.attempts,1);
+ assert.equal(first.session,null);
+ assert.ok(first.events.some(([event])=>event==='SIGNED_OUT'));
+ assert.equal(f.stored(),undefined);
+ assert.deepEqual(await f.boot(),{session:null,error:null,events:[['INITIAL_SESSION',null]],attempts:0});
 });

@@ -9,12 +9,49 @@ type Permit = {
   observedStorage?: boolean;
 };
 
+// auth-js 2.71 clears persistent storage on a non-retryable refresh error.
+// It only classifies 502/503/504 as retryable HTTP responses. Let its own
+// retry loop handle temporary failures, without returning a stale login.
+function createSessionRefresh(request: typeof fetch): typeof fetch {
+  let retryAt = 0;
+  const unavailable = () => new Response(null, { status: 503 });
+  return async (input, init) => {
+    if (Date.now() < retryAt) return unavailable();
+    const response = await request(input, { ...init, redirect: 'error', cache: 'no-store' });
+    const status = response.status;
+    if (status === 429 || status === 503) {
+      const after = response.headers.get('retry-after')?.trim();
+      const now = Date.now();
+      const until = !after ? NaN : /^\d+$/.test(after) ? now + Number(after) * 1000 : Date.parse(after);
+      // Do not retain credentials or schedule a second retry loop.
+      retryAt = Number.isFinite(until) ? Math.min(until, now + 300_000) : now + (status === 429 ? 1000 : 0);
+    }
+    if (status === 408 || status === 429 || status >= 500) return unavailable();
+    // In particular, let Auth retire revoked and expired refresh tokens.
+    if (!response.ok) return response;
+    if (status !== 200 || response.redirected) return unavailable();
+    try {
+      const data = await response.clone().json();
+      if (typeof data?.access_token !== 'string' || !data.access_token.trim() ||
+          typeof data.refresh_token !== 'string' || !data.refresh_token.trim() ||
+          typeof data.user?.id !== 'string' || !data.user.id.trim() ||
+          !Number.isSafeInteger(data.expires_in) || data.expires_in <= 0 ||
+          (data.expires_at !== undefined && (!Number.isSafeInteger(data.expires_at) || data.expires_at <= 0))) {
+        return unavailable();
+      }
+      return response;
+    } catch { return unavailable(); }
+  };
+}
+
 // Auth selects its bearer under a separate lock after the identity read.
 // Check the actual SDK request synchronously, without retaining its payload.
 export function createAccountAuthTransport(request: typeof fetch = fetch, baseUrl?: string,
   readBrowserSession?: () => string | null | undefined) {
   const endpoint = baseUrl && new URL('auth/v1/user', baseUrl.endsWith('/') ? baseUrl : baseUrl + '/');
   const logout = endpoint && new URL('logout', endpoint);
+  const refresh = endpoint && new URL('token?grant_type=refresh_token', endpoint);
+  const refreshSession = createSessionRefresh(request);
   let active: Permit | undefined;
 
   // A local conflict avoids treating a refused dispatch as a retryable
@@ -39,6 +76,7 @@ export function createAccountAuthTransport(request: typeof fetch = fetch, baseUr
     const url = new URL(original?.url ?? String(input), endpoint || 'https://local.invalid');
     let action: Permit['action'] = 'update';
     if (method === 'POST') {
+      if (refresh && url.href === refresh.href) return refreshSession(input, init);
       if (url.pathname !== (logout ? logout.pathname : '/auth/v1/logout')) return request(input, init);
       // Only the offline iOS rehearsal explicitly requests local sign-out.
       // Auth treats 401, 403 and 404 as successful logout and drops storage.

@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 21. Dezember 2026 · V508 · iOS-Vorbereitung und Terminansicht · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 21. Dezember 2026 · V509 · Kontenerhalt beim Upgrade · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V508
+## Aktueller Prüfstand V509
+
+[V509](street-qa.md#v509) schützt vorhandene Anmeldungen vor dem Löschen bei vorübergehenden Fehlern der Sitzungserneuerung. Mit dem festgelegten SDK und einem simulierten Schlüsselbund sind die Wiederaufnahme nach Neustart und das Entfernen widerrufener Sitzungen geprüft. Die [iOS-Vorbereitung von V508](https://github.com/Tokioace/Runnit/actions/runs/50903373013) bestand einschließlich des nativen Audits und der Swift-Proben. Das Projekt 1.1 (1266) war unsigniert. Die echte Wiederherstellung der 951-Sicherung, die 60-m- und Street-Freigaben, das Upgrade auf dem iPhone und die externe TestFlight-Verfügbarkeit sind weiter gesondert zu belegen.
+
+## Prüfstand V508
 
 Die [iOS-Vorbereitung von V507](https://github.com/Tokioace/Runnit/actions/runs/50898662507/job/157113176521) stoppte beim Audit der nativen Werkzeuge. [V508](street-qa.md#v508) setzt die korrigierte Version von `plist` fest und prüft die Kompatibilität am echten Datenschutzmanifest. Die [isolierte SQL-Prüfung von V507](https://github.com/Tokioace/Runnit/actions/runs/50898662401) bestätigte den privaten 60-m-Termin nach einem Neustart samt Ablehnung nach Absage. Die Wiederherstellung der echten 951-Sicherung, die Serverfreigabe und die signierte Geräte- und TestFlight-Abnahme sind weiterhin offen.
 

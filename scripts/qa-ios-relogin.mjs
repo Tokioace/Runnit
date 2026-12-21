@@ -38,7 +38,7 @@ function checkHistoryRead(req,url,duels=false){
 
 // Separate from the simulator transport. Advance only the new WebView clock,
 // never edit the initial SDK session. A refresh preserves the login identity.
-function afterPause(original,runs,rejected){
+function afterPause(original,runs,rejected,interruptOnce){
   const prior=JSON.parse(original)
   const {iss,sub,session_id,exp}=claims(prior.access_token)
   assert.ok(iss==='runnit-ios-offline-account-v1' && sub===owner && prior.user.id===owner &&
@@ -49,7 +49,7 @@ function afterPause(original,runs,rejected){
     refresh_token:'synthetic-rotated-'+session_id,
     access_token:[encode({typ:'JWT',alg:'none'}),encode({...claims(prior.access_token),iat,exp:iat+1200}),
       encode(['synthetic-rotated',iat])].join('.')}
-  let refreshes=0,profiles=0,duels=0
+  let refreshes=0,profiles=0,duels=0,interruptions=0
   let loggedOut=false,guestBoard=false
   function respond(req){
     const url=new URL(req.url()),h=req.headers()
@@ -70,6 +70,10 @@ function afterPause(original,runs,rejected){
       const body=req.postDataJSON()
       assert.ok(Object.keys(body).length===1 && body.refresh_token===prior.refresh_token)
       assert.equal(refreshes,0)
+      if(interruptOnce && !interruptions){
+        interruptions++
+        return {status:500,json:{message:'Temporary outage'}}
+      }
       refreshes++
       if(rejected)return {status:400,json:{code:'refresh_token_not_found',message:'Invalid Refresh Token'}}
       return {json:next}
@@ -91,7 +95,7 @@ function afterPause(original,runs,rejected){
     return !rejected && refreshes===1 && value?.access_token===next.access_token &&
       value.refresh_token===next.refresh_token && value.expires_at===next.expires_at && value.user?.id===owner
   }
-  return {respond,stored,clock:new Date(iat*1000),counts:()=>({refreshes,profiles,duels}),
+  return {respond,stored,clock:new Date(iat*1000),counts:()=>({refreshes,profiles,duels,interruptions}),
     endSession(){
       assert.ok(!loggedOut && !rejected && refreshes===1 && profiles>0)
       loggedOut=true
@@ -157,7 +161,7 @@ export async function reloginAccount(original){
     return {status:reply.status,contentType:'application/json',body:await reply.text()}
   }
   return {respond,stored:raw=>JSON.parse(raw??'null')?.access_token===next.access_token,
-    afterPause:rejected=>afterPause(original,runs,rejected),
+    afterPause:(rejected,interruptOnce=false)=>afterPause(original,runs,rejected,interruptOnce),
     counts:()=>({profiles,consents,goals})}
 }
 
@@ -412,12 +416,12 @@ async function checkPause({browser,root,out,pausedVault,key,proof,origin,serve,a
         await page.locator('[data-profile=guest] .st-identity h1').filter({hasText:'Gast'}).waitFor()
         assert.equal(await page.evaluate(()=>window.qaMemberShown),false)
         assert.ok(!vault.has(key))
-        assert.deepEqual(account.counts(),{refreshes:1,profiles:0,duels:0})
+        assert.deepEqual(account.counts(),{refreshes:1,profiles:0,duels:0,interruptions:0})
       }else{
         await checkTimes(page)
         assert.ok(account.stored(vault.get(key)))
         const reads=account.counts()
-        assert.ok(reads.refreshes===1 && reads.profiles>before.profiles && reads.duels>before.duels)
+        assert.ok(reads.interruptions===1 && reads.refreshes===1 && reads.profiles>before.profiles && reads.duels>before.duels)
       }
       assert.equal(page.url(),origin+'/profile')
       assert.ok(await page.evaluate(k=>localStorage.getItem(k)===null&&sessionStorage.getItem(k)===null,key))
@@ -443,7 +447,8 @@ export async function checkRelogin({ctx,root,out,vault,pausedVault,key,proof,ori
   assert.ok(pausedVault.get(key)===original && pausedVault.get(proof)===legacy)
   for(const rejected of [false,true]){
     await checkPause({browser:ctx.browser(),root,out,pausedVault,key,proof,origin,serve,
-      account:account.afterPause(rejected),rejected})
+      account:account.afterPause(rejected,!rejected),rejected})
+    if(!rejected)console.log('951 refresh recovered after HTTP 500, same profile and 60 m history after restart')
   }
   const failures=[]
   const page=await regularPage({ctx,root,vault,key,origin,serve,account,failures})

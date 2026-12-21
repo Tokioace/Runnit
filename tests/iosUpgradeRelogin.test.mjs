@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {createClient} from '@supabase/supabase-js'
+import {createAccountAuthTransport} from '../src/lib/accountAuthTransport.ts'
 import {createNativeAuthStorage} from '../src/lib/nativeAuthStorage.ts'
 import {reloginAccount,checkRegularEntry} from '../scripts/qa-ios-relogin.mjs'
 import {accountSprintProfile} from '../src/lib/accountSprintProfile.ts'
@@ -58,8 +59,9 @@ test('951 re-login fixture enforces a fresh session and keeps raw 951 data out o
   assert.deepEqual(JSON.parse(consent.body),[{id,leaderboard_opt_in:false}])
   assert.deepEqual(account.counts(),{profiles:1,consents:1,goals:1})
 
-  for(const rejected of [false,true])await t.test(rejected?'expired refresh denied':'expired session refreshed once',async t=>{
-    const paused=account.afterPause(rejected)
+  for(const scenario of ['refreshed once','recovered after HTTP 500','denied'])await t.test('expired session '+scenario,async t=>{
+    const rejected=scenario==='denied',interrupted=scenario==='recovered after HTTP 500'
+    const paused=account.afterPause(rejected,interrupted)
     const key='sb-runnit-preview-auth-token'
     const vault=new Map([[key,original]])
     const calls=[]
@@ -92,7 +94,8 @@ test('951 re-login fixture enforces a fresh session and keeps raw 951 data out o
     }
     for(let start=0;start<2;start++){
       const sdk=createClient('https://runnit-preview.invalid',headers.apikey,{
-        global:{fetch,headers:{'X-Client-Info':headers['x-client-info']}},
+        global:{fetch:createAccountAuthTransport(fetch,'https://runnit-preview.invalid').fetch,
+          headers:{'X-Client-Info':headers['x-client-info']}},
         auth:{storage,autoRefreshToken:true,persistSession:true,detectSessionInUrl:false},
       })
       try{
@@ -122,8 +125,8 @@ test('951 re-login fixture enforces a fresh session and keeps raw 951 data out o
         }
       }finally{await sdk.auth.stopAutoRefresh()}
     }
-    assert.deepEqual(calls,rejected?['POST']:['POST','GET','GET'])
-    assert.deepEqual(paused.counts(),{refreshes:1,profiles:rejected?0:2,duels:0})
+    assert.deepEqual(calls,rejected?['POST']:interrupted?['POST','POST','GET','GET']:['POST','GET','GET'])
+    assert.deepEqual(paused.counts(),{refreshes:1,profiles:rejected?0:2,duels:0,interruptions:Number(interrupted)})
     headers.authorization='Bearer '+prior.access_token
     assert.throws(()=>paused.respond(request('/rest/v1/ghost_run_sessions?'+q)))
     headers.authorization='Bearer '+headers.apikey
