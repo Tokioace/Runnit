@@ -256,40 +256,40 @@ test('a local Ready attempt switches only a confirmed lobby to time-bounded exac
 });
 
 test('a private match blocks the live preview click and an older empty response until the queued read completes',async()=>{
- const source=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8')
- const owner='host',clear=[],pending=[]
+ const source=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8');
+ const owner='host',clear=[],pending=[];
  const scope={
   createDuelRecoveryQueue,isCurrentRecovery,active:true,finishAccountRef:{current:owner},authUser:{id:owner},
   recoveryRevisionRef:{current:0},previewRevisionRef:{current:0},activeDuelIdRef:{current:null},
   recoveryController:new AbortController(),readyLobbyId:null,streetRace:true,hostingRunPendingRef:{current:false},
   joiningRunRef:{current:null},awaitingFinish:()=>false,reserveStoredDuel(){},readActiveDuelId:()=>null,
   setMatchedDuel(){},setPreviewMatchClear:id=>clear.push(id),
-  withRequestDeadline:()=>{const p=Promise.withResolvers();pending.push(p);return p.promise}
- }
+  withRequestDeadline:()=>{const p=Promise.withResolvers();pending.push(p);return p.promise;}
+ };
  const extract=(from,to,result)=>{
-  const start=source.indexOf(from),end=source.indexOf(to,start)
-  assert.ok(start>=0&&end>start)
-  return new Function(...Object.keys(scope),source.slice(start,end)+';return '+result)(...Object.values(scope))
- }
- const queue=extract('const queue = createDuelRecoveryQueue(async () => {','requestMatchRecoveryRef.current = queue.request;', 'queue')
- const click=()=>extract('const previewRevision = previewRevisionRef.current;', '// The rankings page', 'canLeaveMap')
- const previous=click()
- assert.ok(previous())
- queue.poll()
+  const start=source.indexOf(from),end=source.indexOf(to,start);
+  assert.ok(start>=0&&end>start);
+  return new Function(...Object.keys(scope),source.slice(start,end)+';return '+result)(...Object.values(scope));
+ };
+ const queue=extract('const queue = createDuelRecoveryQueue(async () => {','requestMatchRecoveryRef.current = queue.request;', 'queue');
+ const click=()=>extract('const previewRevision = previewRevisionRef.current;', '// The rankings page', 'canLeaveMap');
+ const previous=click();
+ assert.ok(previous());
+ queue.poll();
  Object.assign(scope,{payload:{eventType:'INSERT'},row:{status:'matched',challenger_user_id:owner},
-   requestMatchRecoveryRef:{current:queue.request}})
- extract("if (payload.eventType === 'INSERT' && row.status === 'matched'", "if (payload.eventType === 'UPDATE' && row.status === 'matched'",'null')
- assert.equal(previous(),false)
- assert.deepEqual(clear,[null])
- pending[0].resolve({data:null,error:null})
- await turn()
- assert.deepEqual(clear,[null])
- assert.equal(pending.length,2)
- pending[1].resolve({data:null,error:null})
- await turn()
- assert.deepEqual(clear,[null,owner])
- assert.ok(click()())
- scope.joiningRunRef.current='race'
- assert.equal(click()(),false)
- queue.close()
-})
+   requestMatchRecoveryRef:{current:queue.request}});
+ extract("if (payload.eventType === 'INSERT' && row.status === 'matched'", "if (payload.eventType === 'UPDATE' && row.status === 'matched'",'null');
+ assert.equal(previous(),false);
+ assert.deepEqual(clear,[null]);
+ pending[0].resolve({data:null,error:null});
+ await turn();
+ assert.deepEqual(clear,[null]);
+ assert.equal(pending.length,2);
+ pending[1].resolve({data:null,error:null});
+ await turn();
+ assert.deepEqual(clear,[null,owner]);
+ assert.ok(click()());
+ scope.joiningRunRef.current='race';
+ assert.equal(click()(),false);
+ queue.close();
+});
