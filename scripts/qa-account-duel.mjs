@@ -973,7 +973,8 @@ function sharedDuelReplay(duel,results,output){
   const distance=duel.target_distance_m
   let revoking=false,closed=false,withdrawals=0,uncertainReads=0,failNextPoll=false
   let awaitingRetry=false
-  function rpc(actor,body){
+  let beforeFailure
+  async function rpc(actor,body){
     assert.ok(opened.has(actor)&&!suspended.has(actor)&&results.size===2&&duel.status==='completed')
     const {p_action:action,p_run:run}=body
     assert.equal(Object.keys(body).sort().join(','),'p_action,p_duel_id,p_run,p_user_id')
@@ -992,6 +993,13 @@ function sharedDuelReplay(duel,results,output){
       assert.equal(action,'status')
       assert.equal(run,null)
       assert.ok(taken.has(host)&&runs.size===2)
+      // Only the moving-playback case holds this synthetic response. Auth
+      // and the production request/freshness deadlines have already started.
+      if(beforeFailure){
+        const start=beforeFailure
+        beforeFailure=undefined
+        await start()
+      }
       failNextPoll=false
       awaitingRetry=true
       return null
@@ -1526,8 +1534,8 @@ function sharedDuelReplay(duel,results,output){
     await review(page,'duel-inline-reconnected-approved')
   }
   async function interruptPlayback(page,playhead){
-    // Leave enough time for a real status poll while both lanes are moving.
-    // No virtual clock, extended grant or retained handle to the old player.
+    // Keep the real clock and the normal grant. Start the lanes only once
+    // the next status POST reaches the fixture, then fail it during motion.
     await playhead.evaluate(input=>{
       input.valueAsNumber=500
       input.dispatchEvent(new Event('input',{bubbles:true}))
@@ -1536,22 +1544,16 @@ function sharedDuelReplay(duel,results,output){
     for(let i=0;i<4;i++)await tempo.click()
     assert.equal(await tempo.textContent(),'0,25×')
     // A previous status request can still be in flight after the seek and
-    // tempo changes. Align playback with a completed, successful poll so the
-    // injected failure belongs to the next real check on the moving lane.
-    const approved=await page.waitForResponse(response=>{
+    // tempo changes. Wait for a successful poll before arming the next one.
+    const statusResponse=response=>{
       const req=response.request()
       return new URL(response.url()).pathname==='/rest/v1/rpc/duel_replay'&&
         req.method()==='POST'&&req.postDataJSON()?.p_action==='status'
-    },{timeout:15000})
+    }
+    const approved=await page.waitForResponse(statusResponse,{timeout:15000})
     assert.equal(approved.status(),200)
     assert.equal((await approved.json()).state,'ready')
     assert.ok(await page.locator(pair).isVisible())
-    await button(page,'Replay starten').click()
-    await page.waitForFunction(()=>{
-      const panel=document.querySelector('.duel-pair-replay')
-      const input=panel?.querySelector('input[aria-label="Zeit im Replay"]')
-      return input?.valueAsNumber>500&&!!panel.querySelector('button[aria-label="Pause"]')
-    })
     await playhead.evaluate(input=>{
       const observer=new MutationObserver(records=>{
         for(const record of records)for(const node of record.removedNodes){
@@ -1567,15 +1569,33 @@ function sharedDuelReplay(duel,results,output){
     })
     const checks=watchReplayChecks(page)
     const armed=performance.now()
+    let moving=false,delivered=false
+    beforeFailure=async()=>{
+      await button(page,'Replay starten').click()
+      await page.waitForFunction(()=>{
+        const panel=document.querySelector('.duel-pair-replay')
+        const input=panel?.querySelector('input[aria-label="Zeit im Replay"]')
+        return input?.valueAsNumber>500&&!!panel.querySelector('button[aria-label="Pause"]')&&
+          panel.querySelectorAll('.st-lane[data-pair=duel] [data-side]').length===2
+      })
+      moving=true
+    }
     failNextPoll=true
     try{
-      await page.getByText(/Freigabe konnte nicht geprüft werden/).waitFor({timeout:15000})
-      assert.equal(failNextPoll,false)
+      await Promise.all([
+        page.waitForResponse(statusResponse,{timeout:15000}).then(response=>{
+          assert.equal(response.status(),502)
+          delivered=true
+        }),
+        page.getByText(/Freigabe konnte nicht geprüft werden/).waitFor({timeout:15000})
+      ])
+      assert.ok(moving&&delivered&&!failNextPoll&&awaitingRetry)
       await localOnly(host)
     }finally{
+      beforeFailure=undefined
       checks.stop()
       console.log('Replay interruption',JSON.stringify({elapsedMs:Math.round(performance.now()-armed),
-        failureDelivered:!failNextPoll,checks:checks.read()}))
+        moving,failureDelivered:delivered,checks:checks.read()}))
     }
     const held=await page.evaluate(()=>{
       const time=window.qaRemovedClock
@@ -2044,7 +2064,7 @@ async function exerciseDuels(browser,root,output) {
                   return route.fulfill({status:404,json:{code:'PGRST202',
                     message:'Could not find the function public.duel_replay(p_action, p_duel_id, p_run, p_user_id) in the schema cache'}})
                 }
-                const json=shared.rpc(actor,req.postDataJSON())
+                const json=await shared.rpc(actor,req.postDataJSON())
                 if(json===null)return route.fulfill({status:502,json:{message:'No receipt'}})
                 return route.fulfill({json,headers:{'cache-control':'no-store'}})
               }catch{

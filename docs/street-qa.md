@@ -2556,3 +2556,9 @@ In der lokalen V544-Bildprüfung blieben die nummerierten Schaltflächen für Ob
 In `tests/catalogueSelection.test.mjs` die bisherige Einzelprüfung jeweils mit nur einer sichtbaren Variante durchführen. Bei zwei sichtbaren Oberteilen und zwei Ausfällen am ersten Bild muss die zweite Variante vor dem letzten Versuch am ersten Bild erscheinen. Nach drei aufeinanderfolgenden Ausfällen darf kein Timer aktiv sein. Nach Scrollen die ausgewählte und dann die neue sichtbare Variante prüfen. Die vorherige unsichtbare Nachbarkachel bleibt ausgelassen.
 
 In einer Simulation mit sieben sichtbaren Oberteilen und zwei aufeinanderfolgenden Fehlschlägen am ausgewählten Bild lieferte V544 kein Bild und V546 alle sieben. Bei einer dauerhaft defekten Kachel waren es sechs. Der Versuch mit künstlichen Übertragungsfehlern ersetzt keine Prüfung des Grafiktreibers auf dem Gerät.
+
+## V547
+
+Im 60-m-Duell bei 500 ms und Vierteltempo eine erfolgreiche Statusantwort abwarten. Die nächste reguläre Statusanfrage des ersten Kontos muss beim Testserver eintreffen. Erst dann dort die Antwort kurz zurückhalten und im Browser die Wiedergabe starten. Sobald die Uhr weiterläuft und beide Bahnen angezeigt werden, liefert der Testserver HTTP 502. Kein Anhalten der Systemzeit und keine Verlängerung der Freigabe.
+
+In „Replay interruption“ müssen `moving` und `failureDelivered` wahr sein. Letzteres erfordert eine im Browser beobachtete 502 auf die Statusabfrage. Die Fehlermeldung allein genügt nicht. Innerhalb des bisherigen 15-Sekunden-Limits müssen Antwort und Meldung vorliegen. Die Gegenspur und das fremde Modell müssen verschwinden, die eigene Uhr muss am Unterbrechungspunkt stehen bleiben. Zur Wiederaufnahme erneut Status und Spuren abrufen. Auf echten Geräten das Verhalten unter Grafiklast separat prüfen.

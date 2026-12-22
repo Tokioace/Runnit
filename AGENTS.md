@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 22.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V546
+Stand 22.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V547
 
 ## Jetzt einsteigen
 
@@ -18,6 +18,7 @@ Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritt
 
 - Vorrang seit 17.12. hat die externe Beta. Die Überarbeitung der Hände ist beendet. Creator und Replay parallel zur Integration weiterentwickeln. Die bisherige interne TestFlight-Diagnose ist keine externe Freigabe.
 - Eine eigene Art Direction prüft den vollständigen Ablauf mit der Referenzmatrix und realen Renderings, schlägt konkrete Verbesserungen vor und setzt die ausgewählten Entwürfe um. Regelmäßig die Übersicht aktualisieren und kleine Bildschirme, Fehlerzustände und Zwischenansichten einschließen.
+- V547 [Unterbrechung der Replay-Freigabe im Browser](docs/street-qa.md#v547). Bei der laufenden Wiedergabe die Fehlerantwort erst nach Versand der Statusanfrage und sichtbarer Bewegung auslösen. Die empfangene 502 und den Wechsel zur eigenen Spur getrennt nachweisen.
 - V546 [Begrenzte Wiederholung für einzelne Vorschauen](docs/street-qa.md#v546). Bei nur einer fehlenden Vorschau nach dem zweiten Fehler anhalten. Einen dritten Versuch erst nach erfolgreicher Übertragung einer anderen Kachel zulassen. Ohne weitere Arbeit keinen Timer hinterlassen.
 - V545 [Kleidervorschauen nach zwei Bildausfällen](docs/street-qa.md#v545). Bei zwei fehlgeschlagenen Übertragungen zuerst andere sichtbare Varianten laden. Nach drei aufeinanderfolgenden Ausfällen pausieren. Die Nummern bleiben bedienbar.
 - V544 [Replay mit getrennter Einwilligung über HTTP](docs/street-qa.md#v544). Den TypeScript-Client aus der App für beide Seiten eines abgeschlossenen 60-m-Duells einsetzen. Nur eine Seite gibt ihren Look frei. Nach dem Widerruf Laufspuren, Sitzungstags, Profile und Ergebnisse prüfen.

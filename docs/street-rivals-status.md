@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 22. Dezember 2026 · V546 · Begrenzte Wiederholung für einzelne Vorschauen · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 22. Dezember 2026 · V547 · Unterbrechung der Replay-Freigabe im Browser · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V546
+## Aktueller Prüfstand V547
+
+Beim [ersten V546-Lauf](https://github.com/Tokioace/Runnit/actions/runs/51122781636/job/157872757810) zeigte der Browser die Fehlermeldung, bevor die geplante Störung der Freigabeabfrage ankam. Die Diagnose erfasste nur den Login mit HTTP 200. Der [zweite Lauf](https://github.com/Tokioace/Runnit/actions/runs/51122781636/job/157881763085) erreichte die Statusabfrage mit HTTP 502 und bestätigte auch die Creator-Vorschauen nach zwei simulierten Grafikfehlern. Die Ursache des Zeitverzugs bleibt offen.
+
+[V547](street-qa.md#v547) trennt im Browsertest die simulierte Unterbrechung von einem vorzeitigen Abbruch der Statusprüfung. Die Zeitgrenzen und die Datenfreigabe in der App bleiben unverändert.
+
+## Prüfstand V546
 
 Die [Tests in V545](https://github.com/Tokioace/Runnit/actions/runs/51121951244/job/157869623689) meldeten einen offenen Timer nach zwei Fehlversuchen. [V546](street-qa.md#v546) unterscheidet den Fall einer einzelnen Kachel von dem einer Leiste mit weiteren sichtbaren Varianten. Beim ersten Fall bleibt die bisherige Grenze von zwei Versuchen erhalten. Beim zweiten kann eine andere Variante den Ladevorgang wieder in Gang bringen.
 
