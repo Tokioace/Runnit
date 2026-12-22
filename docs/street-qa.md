@@ -2568,3 +2568,11 @@ In „Replay interruption“ müssen `moving` und `failureDelivered` wahr sein. 
 Der [manuelle Auth-Test](hosted-auth-smoke.md#v548) fragt die beiden öffentlichen Versionsfunktionen über denselben REST-Zugang wie die anschließenden Profil- und Verlaufstests ab. Der simulierte Transport verlangt die richtigen Pfade, den aktuellen Client-Header und einen leeren JSON-Parameter ohne Sitzung. Beide Antworten müssen vor der ersten Passwortanfrage vorliegen.
 
 Je Funktion prüfen die Tests elf Fehlerfälle einschließlich fehlender Funktion, unvollständiger Antwort, falscher Version, ungültigem JSON und Verbindungsfehler. In jedem Fall muss die Aufrufliste an der betroffenen Funktion enden und die Zahl der Testsitzungen bei null bleiben. Der Test verwendet lokale Antwortattrappen. Für den gehosteten Lauf die Voraussetzungen aus [R03](https://github.com/Tokioace/Runnit/issues/399) beachten.
+
+## V549
+
+Im gerenderten 60-m-Duell mit den synthetischen Zeiten 9,001 und 9,002 s fehlte für die erste Spur ein Messpunkt ab 45 m. Der letzte echte Punkt lag bei 44,5 m. Die Ziellinie allein reicht nicht aus. Auf der zweiten Bahn stützt ein Punkt bei genau 45 m die letzte Abschnittszeit von 2.252 ms. Als Anzeige ergeben sich 2,25 s.
+
+Im Zweiervergleich zeigt die betroffene Zelle „Lücke“. Die zugängliche Beschriftung nennt „Zu wenige Messpunkte“. Der Sprung zum Abschnitt bleibt verfügbar. Keine Fahne für einen unvollständigen Vergleich. Die Zielzeiten und die Wertung bleiben unverändert.
+
+`tests/sprintReplay.test.mjs` rendert die React-Komponente aus beiden Blickrichtungen und bei einer Lücke auf beiden Bahnen. Auch den Ghost mit lückenhaften Abschnitten prüfen. `scripts/qa-replay-http.mjs` kontrolliert die Berechnung nach dem Abruf über PostgREST aus beiden Sitzungen mit und ohne Profil-Look. Beide Nachweise sind synthetisch. Auf iPhones die letzte Zeile in Hoch- und Querformat mit großer Schrift und VoiceOver kontrollieren.

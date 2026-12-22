@@ -322,15 +322,15 @@ function ReplayTimeline({points,distance,ms,ghost,rivalLook,externalGhost,userId
           <section className="st-sectors st-pair-times" aria-label="Abschnittszeiten im Vergleich">
             <div><h3>Abschnitt</h3><span>Du</span><span>{rivalLabel}</span></div>
             {paired.map(({label,from,to,duration,other,faster},i)=>{
-              const a=duration===null?'—':replayTime(duration)
-              const b=other===null?'—':replayTime(other)
-              const lead=faster==='own'?'Du schneller':faster?rivalLabel+' schneller':duration===null||other===null?'Vergleich offen':'Zeitgleich'
+              const a=duration===null?null:replayTime(duration)
+              const b=other===null?null:replayTime(other)
+              const lead=faster==='own'?'Du schneller':faster?rivalLabel+' schneller':duration===null||other===null?'Vergleich offen. Zu wenige Messpunkte':'Zeitgleich'
               return <button type="button" key={label} aria-current={elapsed>=from&&(elapsed<to||i===3)?'step':undefined}
-                aria-label={label+' Meter. Du '+a+', '+rivalLabel+' '+b+'. '+lead+'. Zum Abschnitt springen'}
+                aria-label={label+' Meter. Du '+(a??'ohne Teilzeit')+', '+rivalLabel+' '+(b??'ohne Teilzeit')+'. '+lead+'. Zum Abschnitt springen'}
                 onClick={()=>jump(from)}>
                 <span>{label} m</span>
-                <b data-faster={faster==='own'}>{faster==='own'&&<Flag size={13} aria-hidden/>}{a}</b>
-                <b data-faster={faster==='other'}>{faster==='other'&&<Flag size={13} aria-hidden/>}{b}</b>
+                <b data-faster={faster==='own'}>{faster==='own'&&<Flag size={13} aria-hidden/>}{a??'Lücke'}</b>
+                <b data-faster={faster==='other'}>{faster==='other'&&<Flag size={13} aria-hidden/>}{b??'Lücke'}</b>
               </button>
             })}
           </section>}

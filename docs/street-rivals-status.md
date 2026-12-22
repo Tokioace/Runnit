@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 22. Dezember 2026 · V548 · Versionsprüfung vor dem gehosteten Login · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 22. Dezember 2026 · V549 · Messlücken im gemeinsamen Replay · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V548
+## Aktueller Prüfstand V549
+
+V548 bestand [2.979 Tests](https://github.com/Tokioace/Runnit/actions/runs/51138212032/job/157926590195) und die [isolierte Serverprüfung](https://github.com/Tokioace/Runnit/actions/runs/51138212031/job/157926591977). Im [Browsertest](https://github.com/Tokioace/Runnit/actions/runs/51138212086/job/157926592465) blieben bei der simulierten Wiederanmeldung von 951 der 60-m-Bestwert, der lokale Ghost und der Look erhalten. Die [iOS-Vorbereitung](https://github.com/Tokioace/Runnit/actions/runs/51138212096) lief ohne signiertes Archiv und ohne Upload.
+
+[V549](street-qa.md#v549) erklärt fehlende Abschnittszeiten in den Zweiervergleichen. Im gerenderten 60-m-Beispiel zeigte die Ansicht für 45–60 m auf einer Bahn nur einen Strich. Jetzt nennt die Spalte die Lücke und die Vorlesefunktion erhält den Grund. Der Test mit zwei gehosteten Konten, die Geräteprüfung einschließlich VoiceOver, die visuelle Abnahme und der externe TestFlight-Nachweis bleiben offen.
+
+## Prüfstand V548
 
 Der [Browsertest in V547](https://github.com/Tokioace/Runnit/actions/runs/51133159917/job/157908964284) hat bei laufender Wiedergabe die unterbrochene Freigabe und den Rückwechsel zur eigenen Spur bestätigt. Alle sechs Prüfungen waren erfolgreich.
 

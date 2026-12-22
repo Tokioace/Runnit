@@ -462,15 +462,34 @@ test('two-lane theatre compares matching sections, not cumulative leads',t=>{
 test('interpolated sections never award a tie or a missing measurement',t=>{
   const sparse={timeMs:8200,points:[{ms:0,m:0},{ms:2250,m:19},{ms:4250,m:31},{ms:6250,m:43},{ms:8200,m:60}]}
   const html=render(t,{mode:'ghost',ghost:sparse,onGhostClose:()=>{}})
-  assert.equal(html.match(/Vergleich offen/g)?.length,2)
-  assert.ok(html.includes('45–60 Meter. Du 1,50 s, Ghost —. Vergleich offen.'))
-  assert.ok(html.includes('0–15 Meter. Du 1,50 s, Ghost —. Vergleich offen.'))
-  assert.match(html,/<button[^>]+aria-label="0–15 Meter[^>]*><span>0–15 m<\/span><b data-faster="false">1,50 s<\/b><b data-faster="false">—<\/b>/)
+  assert.equal(html.match(/Vergleich offen\. Zu wenige Messpunkte/g)?.length,2)
+  assert.ok(html.includes('45–60 Meter. Du 1,50 s, Ghost ohne Teilzeit. Vergleich offen. Zu wenige Messpunkte.'))
+  assert.ok(html.includes('0–15 Meter. Du 1,50 s, Ghost ohne Teilzeit. Vergleich offen. Zu wenige Messpunkte.'))
+  assert.match(html,/<button[^>]+aria-label="0–15 Meter[^>]*><span>0–15 m<\/span><b data-faster="false">1,50 s<\/b><b data-faster="false">Lücke<\/b>/)
   const close=structuredClone(opponent)
   close.points[2].ms=1503
   const tied=render(t,{mode:'duel',ghost:close,onGhostClose:()=>{}})
   assert.ok(tied.includes('0–15 Meter. Du 1,50 s, Rivale 1,50 s. Zeitgleich.'))
   assert.doesNotMatch(render(t,{mode:'duel',onGhostClose:()=>{}}),/st-pair-times/)
+})
+
+test('the 60 m finish stays precise while a missing last section follows its own runner',t=>{
+  // The isolated HTTP fixture has an observation at 44.5 m for the first
+  // runner and at exactly 45 m for the second. The finish is not a fix.
+  const trace=(timeMs,meters)=>({timeMs,points:[0,2250,4500,6750,timeMs].map((ms,i)=>({ms,m:meters[i]}))})
+  const first=trace(9001,[0,13.5,29,44.5,60]),second=trace(9002,[0,14,28,45,60])
+  for(const [own,ghost,description,labels] of [
+    [first,second,'Du ohne Teilzeit, Rivale 2,25 s',['Lücke','2,25 s']],
+    [second,first,'Du 2,25 s, Rivale ohne Teilzeit',['2,25 s','Lücke']],
+    [first,first,'Du ohne Teilzeit, Rivale ohne Teilzeit',['Lücke','Lücke']]
+  ]){
+    const html=render(t,{mode:'duel',points:own.points,ms:own.timeMs,ghost,onGhostClose:()=>{}})
+    const row=html.match(/<button[^>]+aria-label="45–60 Meter[^>]*>.*?<\/button>/)?.[0]
+    assert.ok(row?.includes(description+'. Vergleich offen. Zu wenige Messpunkte. Zum Abschnitt springen'))
+    assert.deepEqual([...row.matchAll(/<b data-faster="false">([^<]+)<\/b>/g)].map(m=>m[1]),labels)
+    assert.doesNotMatch(row,/data-faster="true"|Zeitgleich|schneller/)
+    if(own!==ghost)assert.ok(html.includes(own.timeMs===9001?'9,001 s':'9,002 s'))
+  }
 })
 
 test('only an expanded pair with a sustained change of lead offers the slow pass',t=>{

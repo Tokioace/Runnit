@@ -3,6 +3,9 @@
 import {isDeepStrictEqual as same} from 'node:util';
 import {createAuthSessionLifetime} from '../src/lib/authSessionLifetime.ts';
 import {duelReplay} from '../src/db/duelReplay.ts';
+import {replaySplits,sectionTimes,pairedSections} from '../src/street/motion/replaySections.ts';
+
+const sections=run=>sectionTimes(replaySplits(run.points,60,run.timeMs),run.points);
 
 export async function checkReplay({call,check,modern,runner,a,b}){
   const match=await call('/duels?select=id&target_distance_m=eq.60&status=eq.completed&limit=2',a,modern);
@@ -55,11 +58,17 @@ export async function checkReplay({call,check,modern,runner,a,b}){
       for(const action of ['take','take_look']){
         const reply=await self.expect(action,'ready');
         check(same(reply.mine,self.run)&&same(reply.peer,peer.run),'finish times and lanes');
+        // Only the second runner has a fix at the 45 m boundary. The
+        // synthetic finish alone cannot justify a split or a sector win.
+        const last=pairedSections(sections(reply.mine),sections(reply.peer))[3];
+        check(last?.faster===null&&last.duration===(self===first?null:2252)&&
+          last.other===(self===first?2252:null),'missing final observation follows its lane');
         const expected=action==='take_look'&&self===first?look:undefined;
         check(same(reply.rivalLook,expected),'opponent outfit consent');
         check(reply.remainingMs>0&&reply.remainingMs<=600000,'replay expiration');
       }
     }
+    console.log('[replay-http] final section gap and 2252 ms verified from both sides');
     await first.expect('revoke','closed');
     await first.expect('take','closed');
     await second.expect('take_look','closed');
