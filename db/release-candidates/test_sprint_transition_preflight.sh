@@ -225,10 +225,39 @@ END
 $fixture$;
 DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
 GRANT ALL ON public.users TO anon;
+-- Model both narrow 951 permissions and overlapping table-level bootstrap
+-- permissions. A successful post-repair digest alone is not the oracle.
+GRANT SELECT (id,username,leaderboard_opt_in), UPDATE (leaderboard_opt_in) ON public.users TO authenticated;
+GRANT INSERT (host_user_id,location,max_distance_km,status,target_distance_m), UPDATE (status) ON public.duels TO authenticated;
+GRANT SELECT (requested_at,user_id), INSERT (user_id) ON public.account_deletion_requests TO authenticated;
+GRANT SELECT ON public.users TO authenticated;
+GRANT INSERT, UPDATE ON public.duels TO authenticated;
+GRANT SELECT, INSERT ON public.account_deletion_requests TO authenticated;
 GRANT EXECUTE ON FUNCTION public.handle_new_auth_user() TO authenticated;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO authenticated;
 FIXTURE
   echo '[sprint-catalog] disposable template and local grants prepared'
+  column_snapshot() {
+    copy_catalog_session <<'COLUMNS'
+SELECT c.relname,a.attname,g.privilege_type,g.is_grantable
+ FROM pg_catalog.pg_attribute a JOIN pg_catalog.pg_class c ON c.oid=a.attrelid
+ CROSS JOIN LATERAL pg_catalog.aclexplode(a.attacl) g
+ WHERE c.relnamespace='public'::regnamespace AND c.relname IN ('users','duels','account_deletion_requests')
+   AND a.attnum>0 AND NOT a.attisdropped AND g.grantee='authenticated'::regrole
+ ORDER BY 1,2,3,4;
+COLUMNS
+  }
+  columns_before=$(column_snapshot)
+  [[ -n $columns_before ]]
+  # Reproduce the old regression in a separate transaction.
+  [[ $(copy_catalog_session <<'CONTROL'
+BEGIN;
+REVOKE SELECT ON public.users FROM authenticated;
+SELECT NOT has_column_privilege('authenticated','public.users','username','SELECT');
+ROLLBACK;
+CONTROL
+  ) == t ]]
+  [[ $(column_snapshot) == "$columns_before" ]]
   old=$(copy_catalog_session < sprint_restore_inventory.sql)
   # Exercise the trigger as the synthetic Auth owner, never as the operator.
   # The same signup must fail to produce profiles on the broken control.
@@ -292,6 +321,18 @@ SELECT EXISTS(SELECT FROM pg_trigger WHERE tgrelid='auth.users'::regclass
 VERIFY
   ) == t ]]
   echo '[sprint-catalog] wrong target and source change rolled back, verified copy committed'
+  [[ $(column_snapshot) == "$columns_before" ]]
+  [[ $(copy_catalog_session <<'NARROW'
+SELECT NOT has_table_privilege('authenticated','public.users','SELECT')
+   AND has_column_privilege('authenticated','public.users','username','SELECT')
+   AND NOT has_table_privilege('authenticated','public.duels','UPDATE')
+   AND has_column_privilege('authenticated','public.duels','status','UPDATE')
+   AND NOT has_column_privilege('authenticated','public.duels','start_at','UPDATE')
+   AND NOT has_table_privilege('authenticated','public.account_deletion_requests','INSERT')
+   AND has_column_privilege('authenticated','public.account_deletion_requests','user_id','INSERT');
+NARROW
+  ) == t ]]
+  echo '[sprint-catalog] reproduced column loss and preserved scoped profile, duel and erasure grants'
   signup_probe private
   [[ $(copy_catalog_session < sprint_restore_inventory.sql) == "$projected" ]]
   echo '[sprint-catalog] Auth owner: no profiles before repair, two private profiles after repair, signup rollback verified'

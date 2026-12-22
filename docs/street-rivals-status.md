@@ -1,10 +1,18 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 22. Dezember 2026 · V536 · Profilanlage nach der Wiederherstellung · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 22. Dezember 2026 · V537 · Spaltenrechte in der lokalen Kopie · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V536
+## Aktueller Prüfstand V537
+
+[V537](street-qa.md#v537) sichert während des lokalen Abgleichs die expliziten Spaltenrechte an Profilen, Duellen und Löschanträgen. Der Entzug breiter Tabellenrechte kann diese Rechte ebenfalls entfernen. Eine verbliebene Differenz wird nach festen Kategorien gemeldet. Die vollständige Übereinstimmung vor dem Speichern bleibt Pflicht.
+
+Die vorige Fassung meldete in der privaten Probe einen Stopp vor dem Speichern. Aus der alten Meldung allein lässt sich der genaue Grund nicht ableiten. Die echte Übereinstimmung, die Wiederherstellung unter Schreibpause und die Abnahme von Anmeldung und Update sind weiterhin offen.
+
+Die [isolierte Prüfung in V536](https://github.com/Tokioace/Runnit/actions/runs/51076002163/job/157708515894) bestätigte den Unterschied bei der Profilanlage. Ohne Trigger entstanden keine Profile. Nach dem lokalen Abgleich erhielten beide synthetischen Konten private Profile. Nach der Rücknahme stimmte das Inventar wieder überein.
+
+## Prüfstand V536
 
 [V536](street-qa.md#v536) prüft in einer separaten Testdatenbank die Auswirkung des fehlenden Profiltriggers. Dieselben beiden künstlichen Konten müssen vor der Korrektur ohne Profil bleiben und danach zwei private Profile erhalten. Die Testkonten werden jeweils zurückgerollt. Der Bedienablauf der privaten Korrektur aus V535 bleibt unverändert.
 
