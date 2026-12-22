@@ -1,10 +1,18 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 22. Dezember 2026 · V537 · Spaltenrechte in der lokalen Kopie · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 22. Dezember 2026 · V538 · Externe Testgruppen · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V537
+## Aktueller Prüfstand V538
+
+[V538](street-qa.md#v538) schließt eine Lücke im privaten TestFlight-Nachweis. Die bisherige Abfrage akzeptierte in der Simulation eine zusätzliche externe Gruppe und eine unvollständige Gruppenliste. Beide Abfragen müssen jetzt die gesamte vorgesehene externe Verteilung bestätigen. Das Skript liest nur und ändert keine Gruppen.
+
+Alle sechs [Prüfungen von V537](https://github.com/Tokioace/Runnit/commit/27e0c579b36ada06dcff9d35cb1f0ee1fc98eac5/checks) bestanden. Die [Browserprobe](https://github.com/Tokioace/Runnit/actions/runs/51076881584) erhielt das synthetische Profil und die 60-m-Historie nach erneuter Anmeldung. Der [isolierte SQL-Test](https://github.com/Tokioace/Runnit/actions/runs/51076881630/job/157711513556) bestätigte die Profilanlage, private Strecken und die 16 Street-Schnittstellen nach Neustarts.
+
+Vor der Umstellung bleiben die unabhängige Wiederherstellungsprüfung unter Schreibpause und die Abnahme auf der getrennten Testumgebung erforderlich. Ein privater Inventarvergleich zu einem Zeitpunkt reicht dafür nicht aus. Geräte-, Bild- und Feldabnahme, signierter Upload und tatsächliche externe Verfügbarkeit stehen aus.
+
+## Prüfstand V537
 
 [V537](street-qa.md#v537) sichert während des lokalen Abgleichs die expliziten Spaltenrechte an Profilen, Duellen und Löschanträgen. Der Entzug breiter Tabellenrechte kann diese Rechte ebenfalls entfernen. Eine verbliebene Differenz wird nach festen Kategorien gemeldet. Die vollständige Übereinstimmung vor dem Speichern bleibt Pflicht.
 

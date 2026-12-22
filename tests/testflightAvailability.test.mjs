@@ -136,3 +136,55 @@ test('a replaced or revoked build during group checks cannot produce a positive 
     assert.equal(f.paths.filter(path=>path==='/v1/builds').length,2);
   }
 });
+
+function addGroup(f, id, internal) {
+  const ref = {type:'betaGroups', id};
+  f.relationships.betaGroups.data.push(ref);
+  f.result.included.push({...ref, attributes:{isInternalGroup:internal}});
+}
+
+test('external distribution must equal the intended groups in either order, ignoring internal groups',async()=>{
+  const f=fixture();
+  addGroup(f,'internal',true);
+  f.relationships.betaGroups.data.reverse();
+  f.relationships.betaGroups.meta={paging:{total:3}};
+  const report=await checkTestFlight(args,token,f.request);
+  assert.equal(report.assignedExternalGroupsWithMembers,2);
+  assert.equal(f.paths.length,4);
+  assert.ok(!f.paths.some(path=>path.includes('internal')));
+});
+
+test('unexpected external, ambiguous and truncated assignments never pass or expose IDs',async()=>{
+  for(const change of [
+    f=>addGroup(f,'unplanned',false),f=>addGroup(f,'unplanned',null),
+    f=>f.relationships.betaGroups.data.push({type:'betaGroups',id:'unplanned'}),
+    f=>f.relationships.betaGroups.links={next:'more'},
+    f=>f.relationships.betaGroups.meta={paging:{total:3}},
+    f=>f.relationships.betaGroups.meta={paging:{total:1}},
+    f=>{ addGroup(f,'unplanned',true); f.relationships.betaGroups.data.push(f.relationships.betaGroups.data[2]); }
+  ]){
+    const f=fixture(); change(f);
+    await assert.rejects(checkTestFlight(args,token,f.request),error=>!error.message.includes('unplanned'));
+    assert.deepEqual(f.paths,['/v1/builds']);
+  }
+});
+
+test('at the included group limit a matching total is required to exclude a hidden page',async()=>{
+  const f=fixture();
+  for(let i=0;i<48;i++) addGroup(f,'internal-'+i,true);
+  await assert.rejects(checkTestFlight(args,token,f.request),/Gruppenliste/);
+  f.relationships.betaGroups.meta={paging:{total:50}};
+  assert.equal((await checkTestFlight(args,token,f.request)).assignedExternalGroupsWithMembers,2);
+  addGroup(f,'overflow',true);
+  f.relationships.betaGroups.meta.paging.total=51;
+  await assert.rejects(checkTestFlight(args,token,f.request),/Gruppenliste/);
+});
+
+test('an additional external group during membership reads invalidates the final report',async()=>{
+  const f=fixture();
+  await assert.rejects(checkTestFlight(args,token,async(url,init)=>{
+    if(url.pathname.includes('group-two')) addGroup(f,'unplanned',false);
+    return f.request(url,init);
+  }),/Unerwartete externe Testgruppe/);
+  assert.equal(f.paths.filter(path=>path==='/v1/builds').length,2);
+});

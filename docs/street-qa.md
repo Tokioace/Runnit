@@ -2504,3 +2504,9 @@ Beide Versuche zurückrollen und jedes Mal das komplette Inventar mit dem Zustan
 In der separaten Probe aus V536 Tabellenrechte und explizite Spaltenrechte gleichzeitig setzen. In einer eigenen Transaktion das Leserecht für die Profiltabelle entfernen. Der Zugriff auf den Anzeigenamen muss dabei ebenfalls verloren gehen. Nach der Rücknahme die vollständige Liste der direkten Spaltenrechte mit dem Ausgangszustand vergleichen. Den Abgleich der Kopie ausführen. Die direkten Spaltenrechte müssen erhalten bleiben, die überzähligen Tabellenrechte müssen entfallen. Statusänderungen dürfen nicht zum Schreiben der Startzeit berechtigen.
 
 Auf der isolierten Kopie ausschließlich mit dem aktuellen Stand der Skripte und dem Aufruf aus V535 arbeiten. Die Korrektur stellt nur vorher explizit vom Eigentümer vergebene, nicht delegierbare Spaltenrechte für die fest begrenzten Felder wieder her. Kein pauschales GRANT. Bei einer erneuten Abweichung vor dem Speichern geben REST-Zeilen die verbliebenen Gruppen an. Bei SQL-Fehlern nur die festen Stoppmeldungen auswerten. Vor einer erneuten Ausführung bei unklarem Speicherstatus immer erst lesend prüfen.
+
+## V538
+
+Mit `node --test tests/testflightAvailability.test.mjs` die Gruppenliste ohne Apple-Zugang prüfen. Eine vertauschte Reihenfolge und eine zusätzliche interne Gruppe müssen zulässig bleiben. Für interne Gruppen dürfen keine Mitgliedschaften gelesen werden. Zusätzliche externe Gruppen auch dann ablehnen, wenn sie erst bei der Schlussabfrage auftauchen. Fehlende Gruppendetails, doppelte Verknüpfungen, Folgeseiten, widersprüchliche Gesamtzahlen und eine volle Seite ohne Gesamtzahl dürfen keinen positiven Nachweis liefern. In der Fehlermeldung dürfen keine Gruppenkennungen stehen.
+
+Die [private Prüfung](ios-native-preview.md#v538) erst nach dem signierten Upload für den richtigen Build vornehmen. Die Tests verwenden ausschließlich simulierte Antworten und stellen keine Einladung oder Geräteabnahme dar.

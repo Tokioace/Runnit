@@ -70,13 +70,24 @@ function validateBuild(result, {app, build, groups}) {
     requireCheck(linked(included, review, 'betaAppReviewSubmissions').betaReviewState === 'APPROVED',
       'Die zugehörige Beta-Prüfung ist nicht freigegeben.');
   }
-  const refs = rel.betaGroups?.data;
-  requireCheck(Array.isArray(refs));
-  for (const id of groups) {
-    const matching = refs.filter(ref => ref?.type === 'betaGroups' && ref.id === id);
-    requireCheck(matching.length === 1 && linked(included, matching[0], 'betaGroups').isInternalGroup === false,
-      'Mindestens eine vorgesehene externe Gruppe ist nicht eindeutig zugeordnet.');
+  // A subset is insufficient. Every assigned group must be identified
+  // before we can rule out additional external distribution.
+  const assignment = rel.betaGroups;
+  const refs = assignment?.data, total = assignment?.meta?.paging?.total;
+  requireCheck(Array.isArray(refs) && refs.length <= 50 && !assignment.links?.next &&
+    (total === undefined ? refs.length < 50 : total === refs.length),
+    'Gruppenliste unvollständig. Zuordnung in App Store Connect prüfen.');
+  const seen = new Set(), remaining = new Set(groups);
+  for (const ref of refs) {
+    const group = linked(included, ref, 'betaGroups');
+    requireCheck(!seen.has(ref.id) && typeof group.isInternalGroup === 'boolean',
+      'Gruppenzuordnung nicht eindeutig.');
+    seen.add(ref.id);
+    if (!group.isInternalGroup) {
+      requireCheck(remaining.delete(ref.id), 'Unerwartete externe Testgruppe.');
+    }
   }
+  requireCheck(remaining.size === 0, 'Mindestens eine vorgesehene externe Gruppe fehlt.');
   return {id:row.id, expires, reviewed:review !== null};
 }
 

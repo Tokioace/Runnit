@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 22.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V537
+Stand 22.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V538
 
 ## Jetzt einsteigen
 
@@ -18,6 +18,7 @@ Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritt
 
 - Vorrang seit 17.12. hat die externe Beta. Die Überarbeitung der Hände ist beendet. Creator und Replay parallel zur Integration weiterentwickeln. Die bisherige interne TestFlight-Diagnose ist keine externe Freigabe.
 - Eine eigene Art Direction prüft den vollständigen Ablauf mit der Referenzmatrix und realen Renderings, schlägt konkrete Verbesserungen vor und setzt die ausgewählten Entwürfe um. Regelmäßig die Übersicht aktualisieren und kleine Bildschirme, Fehlerzustände und Zwischenansichten einschließen.
+- V538 [Externe Testgruppen](docs/ios-native-preview.md#v538). Die vollständige externe Gruppenliste vor und nach den Mitgliedschaftsabfragen mit der vorgesehenen Verteilung vergleichen. Zusätzliche externe Gruppen und unvollständige Angaben schließen eine Bestätigung aus. Interne Gruppen gesondert behandeln.
 - V537 [Spaltenrechte in der Kopie](docs/street-qa.md#v537). Tabellenrechte können beim Entzug auch direkte Spaltenrechte entfernen. Nur zuvor ausdrücklich erteilte, nicht delegierbare Rechte auf die bestimmten 951-Felder wiederherstellen. Jede verbliebene Abweichung vor dem Speichern sperrt die Korrektur.
 - V536 [Profilanlage nach lokalem Abgleich](docs/street-qa.md#v536). Nur in der wegwerfbaren Datenbank zwei synthetische Auth-Einträge mit und ohne Profiltrigger vergleichen. Rollen, private Voreinstellungen und das ursprüngliche Inventar nach der Rücknahme prüfen. Reale Anmeldung und Update separat abnehmen.
 - V535 [Nur die isolierte Kopie abgleichen](docs/street-qa.md#v535). Der gesonderte lokale Aufruf darf ausschließlich beim dokumentierten Abweichungsmuster arbeiten. Den gesamten Bestand vor dem Speichern in derselben Sitzung prüfen. Kein Schreibzugriff auf RUNNIT-BETA, keine Freigabe aus der Momentaufnahme ableiten.
