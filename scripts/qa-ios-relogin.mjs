@@ -38,7 +38,7 @@ function checkHistoryRead(req,url,duels=false){
 
 // Separate from the simulator transport. Advance only the new WebView clock,
 // never edit the initial SDK session. A refresh preserves the login identity.
-function afterPause(original,runs,rejected,interruptOnce){
+function afterPause(original,runs,rejected,outages){
   const prior=JSON.parse(original)
   const {iss,sub,session_id,exp}=claims(prior.access_token)
   assert.ok(iss==='runnit-ios-offline-account-v1' && sub===owner && prior.user.id===owner &&
@@ -70,10 +70,7 @@ function afterPause(original,runs,rejected,interruptOnce){
       const body=req.postDataJSON()
       assert.ok(Object.keys(body).length===1 && body.refresh_token===prior.refresh_token)
       assert.equal(refreshes,0)
-      if(interruptOnce && !interruptions){
-        interruptions++
-        return {status:500,json:{message:'Temporary outage'}}
-      }
+      if(interruptions<outages.length)return outages[interruptions++]
       refreshes++
       if(rejected)return {status:400,json:{code:'refresh_token_not_found',message:'Invalid Refresh Token'}}
       return {json:next}
@@ -161,7 +158,7 @@ export async function reloginAccount(original){
     return {status:reply.status,contentType:'application/json',body:await reply.text()}
   }
   return {respond,stored:raw=>JSON.parse(raw??'null')?.access_token===next.access_token,
-    afterPause:(rejected,interruptOnce=false)=>afterPause(original,runs,rejected,interruptOnce),
+    afterPause:(rejected,outages=[])=>afterPause(original,runs,rejected,outages),
     counts:()=>({profiles,consents,goals})}
 }
 
@@ -421,7 +418,7 @@ async function checkPause({browser,root,out,pausedVault,key,proof,origin,serve,a
         await checkTimes(page)
         assert.ok(account.stored(vault.get(key)))
         const reads=account.counts()
-        assert.ok(reads.interruptions===1 && reads.refreshes===1 && reads.profiles>before.profiles && reads.duels>before.duels)
+        assert.ok(reads.interruptions===2 && reads.refreshes===1 && reads.profiles>before.profiles && reads.duels>before.duels)
       }
       assert.equal(page.url(),origin+'/profile')
       assert.ok(await page.evaluate(k=>localStorage.getItem(k)===null&&sessionStorage.getItem(k)===null,key))
@@ -447,8 +444,11 @@ export async function checkRelogin({ctx,root,out,vault,pausedVault,key,proof,ori
   assert.ok(pausedVault.get(key)===original && pausedVault.get(proof)===legacy)
   for(const rejected of [false,true]){
     await checkPause({browser:ctx.browser(),root,out,pausedVault,key,proof,origin,serve,
-      account:account.afterPause(rejected,!rejected),rejected})
-    if(!rejected)console.log('951 refresh recovered after HTTP 500, same profile and 60 m history after restart')
+      account:account.afterPause(rejected,rejected?[]:[
+        {status:500,json:{message:'Temporary outage'}},
+        {status:403,contentType:'text/html',body:'<html>Gateway unavailable</html>'},
+      ]),rejected})
+    if(!rejected)console.log('951 refresh recovered after HTTP 500 and gateway HTML 403, same profile and 60 m history after restart')
   }
   const failures=[]
   const page=await regularPage({ctx,root,vault,key,origin,serve,account,failures})

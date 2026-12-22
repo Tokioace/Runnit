@@ -281,6 +281,13 @@ function refreshFixture(t){
 for(const [kind,reply] of [
  ['429',()=>Response.json({message:'Too many requests'},{status:429,headers:{'Retry-After':'0'}})],
  ['500',()=>Response.json({message:'Temporary failure'},{status:500})],
+ ['gateway HTML 403',()=>new Response('<html>Blocked</html>',{status:403})],
+ ['truncated 400',()=>new Response('{',{status:400})],
+ ['missing endpoint 404',()=>new Response('<html>Not found</html>',{status:404})],
+ ['invalid API key 401',()=>Response.json({message:'Invalid API key'},{status:401})],
+ ['unrelated error',()=>Response.json({code:'unexpected_failure'},{status:400})],
+ ['conflicting codes',()=>Response.json({error_code:'session_expired',code:'unexpected_failure'},{status:400})],
+ ['wrong status for rejection',()=>Response.json({code:'session_expired'},{status:409})],
  ['empty 200',()=>new Response(null)],
  ['truncated 200',()=>new Response('{"user":')],
  ['incomplete 200',()=>Response.json({})],
@@ -343,9 +350,16 @@ test('951 vault survives 425 on foreground and refreshes on the next return with
  assert.deepEqual(result.session,JSON.parse(f.stored()));
 });
 
-test('951 vault drops an explicitly rejected refresh token across restart',async t=>{
+for(const [status,reason] of [
+ [400,{error:'invalid_grant',error_code:'refresh_token_not_found'}],
+ [400,{code:'refresh_token_already_used'}],
+ [401,{code:'session_not_found'}],
+ [403,{error_code:'session_expired',code:403}],
+ [403,{code:'user_banned'}],
+ [400,{code:'user_not_found'}],
+])test('951 vault drops an explicitly rejected refresh token across restart: '+(reason.error_code??reason.code),async t=>{
  const f=refreshFixture(t);
- const first=await f.boot(()=>Response.json({error:'invalid_grant',error_code:'refresh_token_not_found'},{status:400}));
+ const first=await f.boot(()=>Response.json(reason,{status}));
  assert.equal(first.attempts,1);
  assert.equal(first.session,null);
  assert.ok(first.events.some(([event])=>event==='SIGNED_OUT'));
@@ -360,7 +374,7 @@ for(const status of [200,400])test('late '+status+' during 951 refresh cannot ov
    const claims=Buffer.from(JSON.stringify({sub:f.id,session_id:'00000000-0000-4000-8000-000000000098'})).toString('base64url');
    replacement=JSON.stringify({...renewed,access_token:'header.'+claims+'.sig',refresh_token:'new-login'});
    f.replace(replacement);
-   return Response.json(status===200?renewed:{error:'invalid_grant'},{status});
+   return Response.json(status===200?renewed:{code:'refresh_token_not_found'},{status});
  });
  assert.equal(result.attempts,1);
  assert.deepEqual(f.mutations,[]);

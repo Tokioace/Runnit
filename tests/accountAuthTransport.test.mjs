@@ -361,7 +361,7 @@ for (const status of [200,400]) test('changing the browser login during a stream
           streaming.resolve();
           await release.promise;
           controller.enqueue(new TextEncoder().encode(JSON.stringify(status===200
-            ?{...login(1,2),expires_in:3600,refresh_token:'later'}:{error:'invalid_grant'})));
+            ?{...login(1,2),expires_in:3600,refresh_token:'later'}:{code:'refresh_token_not_found'})));
           controller.close();
         }
       }),{status});

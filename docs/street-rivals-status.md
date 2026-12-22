@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 22. Dezember 2026 · V521 · Zielzeit bei einem Uhrwechsel während der Prüfung · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 22. Dezember 2026 · V522 · Kontenerhalt bei einer gestörten Anmeldung · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V521
+## Aktueller Prüfstand V522
+
+Eine HTML-Fehlerseite mit HTTP 403 oder eine unvollständige Antwort mit HTTP 400 konnte beim Erneuern einer abgelaufenen Sitzung die gespeicherte Anmeldung löschen. [V522](street-qa.md#v522) hält den Zugang bei unklarer Antwort gesperrt und bewahrt die Sitzung für den erneuten Versuch auf. Sechs eindeutige Ablehnungsgründe führen weiterhin zur Abmeldung. Die private Prüfung der 951-Kopie kontrolliert auch die Fremdschlüsselprüfung auf beiden Seiten und verwaiste Sitzungsverweise.
+
+Alle sechs [Prüfungen von V521](https://github.com/Tokioace/Runnit/commit/4cbd9881a0155e248f555f73fd0f6715dface1c9/checks) bestanden mit 2.938 Tests und unsignierter Vorbereitung 1.1 (1280). Die sieben Browseransichten zeigten lesbare Hinweise bis 320 Pixel und im Querformat. Am 22. Dezember ist auf RUNNIT-BETA die Verknüpfung von Refresh-Token und Sitzung im Katalog aktiv. Die 60-m-Freigabefunktion fehlt. Wiederherstellung unter Schreibpause, Serverumstellung, iPhone-Abnahme, Signierung und externe Verteilung bleiben offen.
+
+## Prüfstand V521
 
 Beim manuellen Abgleich einer 60-m-Zeit konnte ein Uhrsprung die Meldung „Keine lokale Zielzeit mehr verfügbar“ auslösen, obwohl der Beleg vorhanden war. Der Test in [V521](street-qa.md#v521) reproduzierte den Fehler. Nach der Korrektur unterscheidet die App zwischen Uhrkonflikt, ersetztem und entferntem Beleg. Bei einer einzelnen fremden Ausschreibung zeigt die Liste, warum der nächste Start warten muss.
 

@@ -61,7 +61,7 @@ test('951 re-login fixture enforces a fresh session and keeps raw 951 data out o
 
   for(const scenario of ['refreshed once','recovered after HTTP 500','denied'])await t.test('expired session '+scenario,async t=>{
     const rejected=scenario==='denied',interrupted=scenario==='recovered after HTTP 500'
-    const paused=account.afterPause(rejected,interrupted)
+    const paused=account.afterPause(rejected,interrupted?[{status:500,json:{message:'Temporary outage'}}]:[])
     const key='sb-runnit-preview-auth-token'
     const vault=new Map([[key,original]])
     const calls=[]

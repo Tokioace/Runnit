@@ -31,6 +31,20 @@ async function bindRefresh(read: ReadSession | undefined, body: BodyInit | null 
   }};
 }
 
+// A proxy can answer with a 4xx even while the saved login remains valid.
+// Supabase uses code on current responses and error_code on older ones
+// (where code may instead be the numeric HTTP status).
+function rejectsRefresh(status: number, data: unknown) {
+  if (![400, 401, 403].includes(status) || !data || typeof data !== 'object') return false;
+  const {code, error_code} = data as {code?: unknown; error_code?: unknown};
+  if (typeof code === 'string' && error_code !== undefined && code !== error_code) return false;
+  const reason = error_code ?? code;
+  return typeof reason === 'string' && [
+    'refresh_token_not_found', 'refresh_token_already_used', 'session_not_found',
+    'session_expired', 'user_not_found', 'user_banned',
+  ].includes(reason);
+}
+
 // auth-js 2.71 clears persistent storage on a non-retryable refresh error.
 // It only classifies 502/503/504 as retryable HTTP responses. Let its own
 // retry loop handle temporary failures, without returning a stale login.
@@ -57,8 +71,10 @@ function createSessionRefresh(request: typeof fetch, read?: ReadSession): typeof
       // Fetch resolves at headers. Wait for the entire body even on rejection:
       // a stale 400 could otherwise clear the replacement login during parsing.
       const bytes = await response.arrayBuffer();
-      if (response.ok) {
-        const data = JSON.parse(new TextDecoder().decode(bytes));
+      const data = JSON.parse(new TextDecoder().decode(bytes));
+      if (!response.ok) {
+        if (!rejectsRefresh(status, data)) return unavailable();
+      } else {
         if (typeof data?.access_token !== 'string' || !data.access_token.trim() ||
             typeof data.refresh_token !== 'string' || !data.refresh_token.trim() ||
             typeof data.user?.id !== 'string' || !data.user.id.trim() ||

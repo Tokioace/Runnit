@@ -189,6 +189,17 @@ reject_auth_change 'ALTER TABLE auth.sessions FORCE ROW LEVEL SECURITY' \
                    'ALTER TABLE auth.sessions NO FORCE ROW LEVEL SECURITY'
 reject_auth_change 'ALTER TABLE auth.identities DISABLE ROW LEVEL SECURITY' \
                    'ALTER TABLE auth.identities ENABLE ROW LEVEL SECURITY'
+# Only the disposable drift database. Leave no synthetic orphan behind.
+for relation in auth.refresh_tokens auth.sessions; do
+  reject_auth_change "ALTER TABLE $relation DISABLE TRIGGER ALL" \
+                     "ALTER TABLE $relation ENABLE TRIGGER ALL"
+done
+reject_auth_change "ALTER TABLE auth.refresh_tokens DISABLE TRIGGER ALL;
+                    INSERT INTO auth.refresh_tokens(id,session_id,revoked)
+                      VALUES(-1,'00000000-0000-4000-8000-000000000999',false);
+                    ALTER TABLE auth.refresh_tokens ENABLE TRIGGER ALL" \
+                   'DELETE FROM auth.refresh_tokens WHERE id=-1'
+echo '[sprint-inventory] disabled Auth references on either side and orphan after re-enable rejected'
 reject_auth_change 'ALTER TABLE auth.refresh_tokens ALTER COLUMN id SET DEFAULT 3' \
                    "ALTER TABLE auth.refresh_tokens ALTER COLUMN id SET DEFAULT nextval('auth.refresh_tokens_id_seq')"
 reject_auth_change 'ALTER SEQUENCE auth.refresh_tokens_id_seq OWNED BY NONE' \
