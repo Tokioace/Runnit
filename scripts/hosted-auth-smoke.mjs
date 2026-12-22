@@ -116,10 +116,11 @@ export async function runAuthSmoke(config,request=fetch,now=Date.now){
  }
  const [a,b]=accounts;
  // Check the same URLs on either side of the compatibility switch. Query
- // one distance at a time so more recent 50 m runs cannot mask a 60 m row.
+ // one distance at a time so newer runs cannot hide a missing distance.
+ const activeDistances=[50,60,100];
  const ghosts='/rest/v1/ghost_run_sessions?select=user_id,target_distance_m&user_id=eq.'+a.id+'&limit=1&target_distance_m=';
  async function ghostHistory(token,clientInfo){
-  for(const distance of [50,60]){
+  for(const distance of activeDistances){
    const response=await call(ghosts+'eq.'+distance,{token,clientInfo});
    const data=await json(response,'Ghost history');
    requireThat(response.status===200&&Array.isArray(data),'Unexpected Ghost history response');
@@ -131,7 +132,7 @@ export async function runAuthSmoke(config,request=fetch,now=Date.now){
    }
   }
  }
- const protectedGhosts=ghosts+'in.(50,60)';
+ const protectedGhosts=ghosts+'in.('+activeDistances.join(',')+')';
  let report;
  try{
   const first=await login(a),second=await login(a),peer=await login(b);

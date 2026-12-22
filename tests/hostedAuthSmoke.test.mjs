@@ -51,11 +51,11 @@ function fixture({leak=false,stale=false,error=false,revokedRefresh=false,badRot
    const distance=u.searchParams.get('target_distance_m');
    const modern=opts.headers['x-client-info']==='runnit/sprint-60-v1';
    if(session?.id!==idA||session.revoked){
-    assert.equal(distance,'in.(50,60)');
+    assert.equal(distance,'in.(50,60,100)');
     assert.ok(modern);
     return reply([]);
    }
-   assert.ok(['eq.50','eq.60'].includes(distance));
+   assert.ok(['eq.50','eq.60','eq.100'].includes(distance));
    if(!modern&&distance==='eq.60')return reply([]);
    return reply([{user_id:idA,target_distance_m:Number(distance.slice(3))}]);
   }
@@ -189,7 +189,7 @@ test('direct smoke rejects both known real-data targets before any request',asyn
  }
 });
 
-test('Ghost history switches between legacy and 60 m reads and survives a separate logout',async()=>{
+test('Ghost history covers all three distances across legacy, current and independent logins',async()=>{
  const f=fixture(),visits=[];
  await runAuthSmoke(readConfig(env),async(url,opts)=>{
   const response=await f.request(url,opts);
@@ -199,22 +199,42 @@ test('Ghost history switches between legacy and 60 m reads and survives a separa
   return response;
  },f.now);
  const modern='runnit/sprint-60-v1';
- const own=(count,header)=>[50,60].map(distance=>[count,header,'eq.'+distance]);
- const denied=count=>[count,modern,'in.(50,60)'];
+ const own=(count,header)=>[50,60,100].map(distance=>[count,header,'eq.'+distance]);
+ const denied=count=>[count,modern,'in.(50,60,100)'];
  assert.deepEqual(visits,[...own(0,undefined),...own(0,modern),...own(0,'supabase-js-web/legacy'),
   denied(0),denied(0),...own(0,modern),...own(0,modern),denied(1),denied(1),...own(1,modern)]);
 });
+// Count occurrences within each query, independently of other distances.
+// Owner reads: no header, current, legacy, both credentials, separate login.
+// Denial reads: second account, guest, then both logged-out credentials.
+async function rejectGhostRead(filter,occurrence,body,status=200){
+ const f=fixture();
+ let seen=0;
+ await assert.rejects(runAuthSmoke(readConfig(env),async(url,opts)=>{
+  const response=await f.request(url,opts);
+  if(url.includes('/ghost_run_sessions?')&&new URL(url).searchParams.get('target_distance_m')===filter&&
+     ++seen===occurrence)return Response.json(body,{status});
+  return response;
+ },f.now),/history|Ghost|Protected data|Denied read/);
+ assert.equal(seen,occurrence);
+ assert.equal(f.logoutCount,3);
+}
+
 test('Ghost history rejects missing compatibility, wrong owner, unexpected payload and failed reads',async()=>{
  const row={user_id:idA,target_distance_m:60};
- for(const [index,body,status=200] of [[1,[row]],[3,[]],[3,[{...row,user_id:idB}]],[3,[row,row]],
-  [3,[{...row,unexpected:1}]],[3,[row],206],[5,[row]],[6,[row]],[7,[row]],[9,[]],[11,[]],[12,[row]],[13,[],503],[13,[],206],[15,[]]]){
-  const f=fixture();
-  let i=0;
-  await assert.rejects(runAuthSmoke(readConfig(env),async(url,opts)=>{
-   const response=await f.request(url,opts);
-   if(url.includes('/ghost_run_sessions?')&&i++===index)return Response.json(body,{status});
-   return response;
-  },f.now),/history|Ghost|Protected data|Denied read/);
-  assert.equal(f.logoutCount,3);
+ for(const [occurrence,body,status] of [[1,[row]],[2,[]],[2,[{...row,user_id:idB}]],[2,[row,row]],
+  [2,[{...row,unexpected:1}]],[2,[row],206],[3,[row]],[4,[]],[5,[]],[6,[]]]){
+  await rejectGhostRead('eq.60',occurrence,body,status);
+ }
+ for(const i of [1,2,3])await rejectGhostRead('in.(50,60,100)',i,[row]);
+ for(const status of [503,206])await rejectGhostRead('in.(50,60,100)',4,[],status);
+});
+
+test('both 951 distances remain independently visible and private through refresh and logout',async()=>{
+ for(const distance of [50,100]){
+  const row={user_id:idA,target_distance_m:distance};
+  for(let i=1;i<=6;i++)await rejectGhostRead('eq.'+distance,i,[]);
+  await rejectGhostRead('eq.'+distance,2,[{...row,target_distance_m:distance===50?100:50}]);
+  for(let i=1;i<=4;i++)await rejectGhostRead('in.(50,60,100)',i,[row]);
  }
 });

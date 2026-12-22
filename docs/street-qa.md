@@ -2514,3 +2514,9 @@ Die [private Prüfung](ios-native-preview.md#v538) erst nach dem signierten Uplo
 ## V539
 
 Mit `node --experimental-strip-types --test tests/gpsFieldTrialSummary.test.mjs` die [Referenzprüfung](gps-field-validation.md#v539) ausführen. Für 50, 60 und 100 m jeweils denselben synthetischen Browserbericht mit und ohne Spitzenbeschleunigung eintragen. Erwartet werden sechs begonnene Versuche, sechs mehrdeutige Berichte und kein Zeitvergleich. Bei zwei unterschiedlichen gemessenen Beschleunigungen pro Distanz müssen alle sechs Vergleiche möglich bleiben. Ein dritter verkürzter Bericht für 60 m kann zu beiden Varianten passen. Dann bleiben alle drei 60-m-Berichte unabhängig von der Reihenfolge ausgeschlossen. Ungültige Referenzen und unerlaubte Felder müssen weiterhin einen Fehler auslösen.
+
+## V540
+
+`node --test tests/hostedAuthSmoke.test.mjs` verwendet nur simulierte Antworten. Für 50 und 100 m jeweils einen fehlenden Eintrag in jedem der sechs Lesevorgänge nachstellen. Vertauschte Distanzen und eine sichtbare Zeile im Zweitkonto, im Gastmodus oder unter einem der beiden abgemeldeten Zugangsnachweise müssen zum Fehlschlag führen. In jedem Fehlerfall die Abmeldung aller drei Testsitzungen prüfen. Die 60-m-Regel für alte Clients bleibt unverändert.
+
+Der [reale Test](hosted-auth-smoke.md#v540) erfordert weiterhin ein gesondert genehmigtes Projekt mit ausschließlich synthetischen Konten und Läufen. In dieser Prüfung keine Anmeldung bei RUNNIT-BETA oder Runnit vornehmen.

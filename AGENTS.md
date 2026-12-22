@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 22.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V539
+Stand 22.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V540
 
 ## Jetzt einsteigen
 
@@ -18,6 +18,7 @@ Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritt
 
 - Vorrang seit 17.12. hat die externe Beta. Die Überarbeitung der Hände ist beendet. Creator und Replay parallel zur Integration weiterentwickeln. Die bisherige interne TestFlight-Diagnose ist keine externe Freigabe.
 - Eine eigene Art Direction prüft den vollständigen Ablauf mit der Referenzmatrix und realen Renderings, schlägt konkrete Verbesserungen vor und setzt die ausgewählten Entwürfe um. Regelmäßig die Übersicht aktualisieren und kleine Bildschirme, Fehlerzustände und Zwischenansichten einschließen.
+- V540 [Privater Ghost-Verlauf](docs/hosted-auth-smoke.md#v540). Für den getrennten REST-Test über alle drei aktuellen Distanzen je einen synthetischen Lauf vorbereiten. 50 und 100 m müssen auch mit dem älteren Client sichtbar bleiben. Zugriffe von Gästen, Zweitkonto und abgemeldeten Sitzungen prüfen. Keine echten Konten verwenden.
 - V539 [Browser-Feldtest](docs/gps-field-validation.md#v539). Bei unterschiedlichem Umfang der Exporte gemeinsame Messfelder vergleichen. Fehlende optionale Felder allein belegen keinen zweiten Lauf. Versuche weiterhin im Nenner behalten.
 - V538 [Externe Testgruppen](docs/ios-native-preview.md#v538). Die vollständige externe Gruppenliste vor und nach den Mitgliedschaftsabfragen mit der vorgesehenen Verteilung vergleichen. Zusätzliche externe Gruppen und unvollständige Angaben schließen eine Bestätigung aus. Interne Gruppen gesondert behandeln.
 - V537 [Spaltenrechte in der Kopie](docs/street-qa.md#v537). Tabellenrechte können beim Entzug auch direkte Spaltenrechte entfernen. Nur zuvor ausdrücklich erteilte, nicht delegierbare Rechte auf die bestimmten 951-Felder wiederherstellen. Jede verbliebene Abweichung vor dem Speichern sperrt die Korrektur.

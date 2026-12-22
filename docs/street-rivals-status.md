@@ -1,10 +1,18 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 22. Dezember 2026 · V539 · Auswertung der Referenzläufe · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 22. Dezember 2026 · V540 · Privater Verlauf über alle Sprintdistanzen · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V539
+## Aktueller Prüfstand V540
+
+Der [vorbereitete REST-Test](hosted-auth-smoke.md#v540) prüft nun den privaten Ghost-Verlauf über 50, 60 und 100 m. Die bisherige Simulation bestand auch bei fehlender 100-m-Zeit. Die neue Probe verlangt den passenden Eintrag bei der Anmeldung, vor der Abmeldung und nach Erneuerung der unabhängigen Sitzung. Sie prüft auch den Zugriffsschutz für alle drei Distanzen.
+
+Die [Qualitätsprüfung zu V539](https://github.com/Tokioace/Runnit/actions/runs/51089987206/job/157757165763) bestand mit 2.970 Tests, darunter die verkürzten Browserberichte. Die [isolierte Datenbank](https://github.com/Tokioace/Runnit/actions/runs/51089987404/job/157757165935) erhielt alle drei Verläufe und private Strecken über Neustarts hinweg.
+
+Nächster externer Nachweis ist der Test mit zwei synthetischen Konten auf einem getrennten, genehmigten Dienst. Die lokale Wiederherstellungsprobe, der tatsächlich ausgelieferte Datenbankzugriff und die Anmeldung beim iPhone-Update sind getrennt zu belegen. Visuelle Abnahme, Feldmessungen, Signierung und externe Verteilung bleiben offen.
+
+## Prüfstand V539
 
 [V539](gps-field-validation.md#v539) erkennt mehrdeutige Browserberichte mit unterschiedlichem Detailumfang. Im reproduzierten Beispiel ergaben drei simulierte Sprints mit je einem verkürzten zweiten Export sechs vermeintlich fehlerfreie Vergleiche. Jetzt bleiben sechs Versuche und kein belastbarer Referenzvergleich. Gleich schnelle Läufe mit unterschiedlichen gemeinsamen Messwerten bleiben auswertbar.
 
