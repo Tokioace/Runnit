@@ -2528,3 +2528,7 @@ Im GitHub-Job „Fresh schema and combined release candidates“ startet `script
 `scripts/qa-sprint-http.mjs` verlangt beide öffentlichen Versionsantworten und je HTTP 201 für den 50-m-Lauf des älteren und den 100-m-Lauf des aktuellen Clients. Der Besitzer muss beide Läufe mit und ohne Versionsangabe sehen, den wiederhergestellten 60-m-Lauf ausschließlich mit der aktuellen Angabe. Gast, zweites Konto und eine im Sitzungsbestand fehlende Sitzung dürfen auf keiner der drei Distanzen einen Eintrag lesen. Abschließend muss die gültige Sitzung des Besitzers den 60-m-Lauf wieder sehen.
 
 Der Test protokolliert nur Prüfschritte, HTTP-Status und gegebenenfalls Fehlercodes. Für Supabase Auth, die tatsächliche Weiterleitung der Header im gehosteten Projekt und das Update auf dem iPhone sind eigene Nachweise erforderlich.
+
+## V542
+
+Das PostgREST-Image startet das Programm über den Docker-Standardbefehl. Ein angehängtes `--version` ersetzt ihn und verhinderte den Test. Den Dienst direkt starten und die beiden Versionsabfragen der App über den privaten Socket abwarten. Bei Fehlern nur den Containerstatus und vorab festgelegte Fehlerklassen ausgeben. Weder rohe Protokolle noch Zugangsdaten protokollieren.

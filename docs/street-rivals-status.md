@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 22. Dezember 2026 · V541 · Sprintverlauf über PostgREST · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 22. Dezember 2026 · V542 · PostgREST-Start im SQL-Test · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V541
+## Aktueller Prüfstand V542
+
+Im [ersten Versuch](https://github.com/Tokioace/Runnit/actions/runs/51104502727/job/157808163025) endete die Versionsabfrage mit Docker-Code 127 vor dem HTTP-Test. [V542](street-qa.md#v542) behält den Startbefehl des Images bei. Der Prüfumfang für die drei Sprintdistanzen bleibt unverändert.
+
+## Prüfstand V541
 
 Der [isolierte SQL-Test](street-qa.md#v541) prüft nun auch echte HTTP-Anfragen an PostgREST. Er nutzt eine weitere Kopie der synthetischen 951-Wiederherstellung. Neben den beiden Versionsabfragen muss die API 50 und 100 m speichern und den vorhandenen 60-m-Lauf nur für den passenden Client anzeigen. Auch nach einem Wechsel von Konto und Sitzung muss der Verlauf privat bleiben.
 

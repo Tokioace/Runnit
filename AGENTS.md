@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 22.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V541
+Stand 22.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V542
 
 ## Jetzt einsteigen
 
@@ -18,6 +18,7 @@ Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritt
 
 - Vorrang seit 17.12. hat die externe Beta. Die Überarbeitung der Hände ist beendet. Creator und Replay parallel zur Integration weiterentwickeln. Die bisherige interne TestFlight-Diagnose ist keine externe Freigabe.
 - Eine eigene Art Direction prüft den vollständigen Ablauf mit der Referenzmatrix und realen Renderings, schlägt konkrete Verbesserungen vor und setzt die ausgewählten Entwürfe um. Regelmäßig die Übersicht aktualisieren und kleine Bildschirme, Fehlerzustände und Zwischenansichten einschließen.
+- V542 [PostgREST-Start im SQL-Test](docs/street-qa.md#v542). Das festgelegte Image mit seinem Standardbefehl starten. Erst die HTTP-Antworten belegen die Erreichbarkeit.
 - V541 [PostgREST in der isolierten Wiederherstellung](docs/street-qa.md#v541). Die Kontrolle über HTTP verwendet ausschließlich zwei künstliche Konten und einen privaten Unix-Socket. Die separate Prüfung der gehosteten Anmeldung und der echte Gerätetest bleiben offen.
 - V540 [Privater Ghost-Verlauf](docs/hosted-auth-smoke.md#v540). Für den getrennten REST-Test über alle drei aktuellen Distanzen je einen synthetischen Lauf vorbereiten. 50 und 100 m müssen auch mit dem älteren Client sichtbar bleiben. Zugriffe von Gästen, Zweitkonto und abgemeldeten Sitzungen prüfen. Keine echten Konten verwenden.
 - V539 [Browser-Feldtest](docs/gps-field-validation.md#v539). Bei unterschiedlichem Umfang der Exporte gemeinsame Messfelder vergleichen. Fehlende optionale Felder allein belegen keinen zweiten Lauf. Versuche weiterhin im Nenner behalten.

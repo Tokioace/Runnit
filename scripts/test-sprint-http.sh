@@ -10,7 +10,16 @@ db=${1:?missing fixture}
 work=$(mktemp -d /tmp/runnit-http.XXXXXXXX)
 gateway=''
 cleanup() {
-  if [[ -n $gateway ]]; then docker rm -fv "$gateway" >/dev/null; fi
+  local result=$?
+  if [[ -n $gateway ]]; then
+    if (( result != 0 )); then
+      docker inspect -f 'Gateway state {{.State.Status}}, exit {{.State.ExitCode}}' "$gateway" || true
+      # Never expose raw logs, connection strings or request metadata.
+      docker logs --tail 20 "$gateway" 2>&1 | grep -Eio \
+        'permission denied|read-only file system|connection refused|authentication failed|schema cache|PGRST[0-9]{3}|role does not exist|database system is starting up' | sort -u || true
+    fi
+    docker rm -fv "$gateway" >/dev/null
+  fi
   rm -rf -- "$work"
 }
 trap cleanup EXIT
@@ -21,8 +30,7 @@ if ! timeout 60s docker --config "$work/config" pull "$source"; then
   source=mirror.gcr.io/$image
   timeout 60s docker --config "$work/config" pull "$source"
 fi
-docker --config "$work/config" run --rm --pull=never --network=none --cap-drop=ALL \
-  --security-opt=no-new-privileges --read-only "$source" --version
+# The pinned image uses CMD for the binary. Leave it intact on startup.
 # A private temporary database preserves the upstream history and role checks.
 psql_fixture() {
   docker exec -i --user postgres "$db" psql -X -qAtw -U postgres -d "$1" -v ON_ERROR_STOP=1
