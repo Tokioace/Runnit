@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 22. Dezember 2026 · V519 · Sitzungserneuerung nach der Wiederherstellung · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 22. Dezember 2026 · V520 · Rennkarte bei offener Zielzeit · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V519
+## Aktueller Prüfstand V520
+
+[V520](street-qa.md#v520) ersetzt den Startaufruf bei einer noch ungeklärten Zielzeit durch den passenden nächsten Schritt. Die Karte bleibt verfügbar. Liste und Kartenmarker erklären die Sperre auch bei einem neu eintreffenden Duell. Fehlt ein bestätigter Name, zeigt die App den freien Platz.
+
+Die [SQL-Prüfung von V519](https://github.com/Tokioace/Runnit/actions/runs/50960803617) bestätigte nach der synthetischen Sitzungserneuerung und einem weiteren Neustart beide Konten und alle drei Sprintverläufe. Die absichtlich beschädigte ID-Vergabe wurde abgewiesen. Die [Qualitätsprüfung](https://github.com/Tokioace/Runnit/actions/runs/50960803688) bestand mit 2.937 Tests. Die [iOS-Vorbereitung](https://github.com/Tokioace/Runnit/actions/runs/50960803671) lieferte unsignierte Eingaben für 1.1 (1278). Die unabhängige echte 951-Wiederherstellung, Serverfreigabe, Abnahme auf iPhones und Verteilung bleiben offen.
+
+## Prüfstand V519
 
 [V519](street-qa.md#v519) prüft vor der Umstellung, ob die Datenbank der nächsten Sitzungserneuerung eine freie ID zuweisen kann. Auf der separaten synthetischen Kopie muss ein Konto seinen Eintrag erneuern können, ohne den zweiten Zugang oder die Sprintverläufe zu verändern. Nach einem weiteren Neustart werden beide Konten und alle drei Distanzen erneut geprüft.
 

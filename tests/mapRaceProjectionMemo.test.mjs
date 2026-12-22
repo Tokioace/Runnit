@@ -8,10 +8,10 @@ test('race projections track coordinates, ownership and event changes',()=>{
  assert.ok(source.includes('run.reservedPost === plan.post && run.hostUserId === plan.host'));
  const block=source.split('const arcadeRuns: ArcadeMapEntry[] = useMemo(')[1].split('return (\n    <div')[0];
  assert.match(block,/haversineM\(userCoords.lat, userCoords.lng, run.location.lat, run.location.lng\)/);
- assert.ok(block.includes('joinBlocked: hasOpenOffer'));
+ assert.ok(block.includes('joinBlocked,'));
  assert.ok(source.includes('const pending60 = legacySprint60(60)'));
  assert.ok(block.includes('trainingOnly: pending60 &&'));
- assert.ok(block.includes('[pending60, hasOpenOffer, shownRuns, userCoords?.lat, userCoords?.lng, authUser?.id, hostedOpenDuels]'));
+ assert.ok(block.includes('[pending60, joinBlocked, shownRuns, userCoords?.lat, userCoords?.lng, authUser?.id, hostedOpenDuels]'));
  assert.ok(block.includes('...arcadeRuns[index]'));
  assert.ok(block.includes('location: run.location'));
  assert.ok(block.includes('[shownRuns, arcadeRuns]'));

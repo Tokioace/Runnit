@@ -230,7 +230,7 @@ function detailElement(run: ArcadeVectorRun, onJoin: () => void, onCancel: () =>
   const distanceText = distance == null || !Number.isFinite(distance) ? 'Entfernung nicht verfügbar' :
     distance >= 1000 ? (distance / 1000).toFixed(1).replace('.', ',') + ' km entfernt' : Math.round(distance) + ' m entfernt';
   addLine('⌖ ' + distanceText);
-  if (isSprintDistance(run.distanceMeters)) addLine('♧ 1/2 · ' + run.distanceMeters + ' m · @' + run.hostUsername);
+  if (isSprintDistance(run.distanceMeters)) addLine('♧ 1/2 · ' + run.distanceMeters + ' m · ' + (run.hostUsername ? '@'+run.hostUsername : 'Ein Platz frei'));
   else addLine('Sage das offene Duell ab, um ein neues zu starten.');
   if (run.isDemo) addLine('DEMO · FIKTIVER GEGNER', 'runnit-gl-demo-status');
   if (run.isOwn) addLine('DEIN OFFENES RENNEN', 'runnit-gl-own-status');
@@ -256,7 +256,7 @@ function detailElement(run: ArcadeVectorRun, onJoin: () => void, onCancel: () =>
   button.textContent = run.isOwn ? 'ABSAGEN' : 'BEITRETEN »';
   if ((run.joinBlocked || run.trainingOnly) && !run.isOwn) {
     button.disabled = true;
-    button.textContent = run.trainingOnly ? '1v1 nicht bestätigt' : 'Erst dein Duell absagen';
+    button.textContent = run.trainingOnly ? '1v1 nicht bestätigt' : run.joinBlocked ?? '';
   }
   button.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -1190,7 +1190,9 @@ export default function ArcadeMapLibreView({
 
   return (
     <>
-      <div ref={canvasRef} className="runnit-gl-canvas" role="application" aria-label="Dreidimensionale Karte mit Rennen in deiner Nähe. Zum Veranstalten Karte an einem Punkt im 500-Meter-Radar länger gedrückt halten." />
+      <div ref={canvasRef} className="runnit-gl-canvas" role="application" aria-label={canPickStart
+        ? 'Dreidimensionale Karte mit Rennen in deiner Nähe. Zum Veranstalten Karte an einem Punkt im 500-Meter-Radar länger gedrückt halten.'
+        : 'Dreidimensionale Karte mit Rennen in deiner Nähe.'} />
       <div ref={atmosphereRef} className={'runnit-gl-distance-atmosphere' + (view === 'list' ? ' is-hidden' : '')} aria-hidden="true" />
       {streetMap && view === 'map' && ready && mapped && canPickStart &&
         userCoords && mapRef.current && !hostPreview && !popupVisible &&

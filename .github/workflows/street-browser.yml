@@ -197,6 +197,19 @@ jobs:
           node scripts/qa-account-realtime.mjs dist ../screens/realtime
           STREET_QA_REPLAY_GAP=both node scripts/qa-account-duel.mjs dist ../screens/duel
           node scripts/qa-account-map.mjs dist ../screens/map
+      - name: Keep a compact review of the saved finish and competing offer
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: street-finish-recovery-review
+          retention-days: 3
+          if-no-files-found: warn
+          path: |
+            screens/realtime/realtime-clock-hold-390.png
+            screens/realtime/realtime-pending-390.png
+            screens/realtime/realtime-recovery-offer-390.png
+            screens/realtime/realtime-pending-320.png
+            screens/realtime/realtime-clock-hold-844.png
       - name: Assemble the visual comparison sheets
         working-directory: candidate
         env:

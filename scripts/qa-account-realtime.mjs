@@ -68,7 +68,7 @@ function intercept(socket){
       const acknowledge=()=>reply({postgres_changes:[{...changes,id:binding}]})
       const notify=(type,record)=>socket.send(JSON.stringify({topic,event:'postgres_changes',ref:null,join_ref,
         payload:{ids:[binding],data:{schema:'public',table:'duels',type,errors:null,
-          commit_timestamp:new Date().toISOString(),columns:[],old_record:{id:record.id},record:{...record,location:null}}}}))
+          commit_timestamp:new Date().toISOString(),columns:[],old_record:{id:record.id},record:{...record,location:record.location??null}}}}))
       joins.push({socket,acknowledge,insert:row=>notify('INSERT',row),update:row=>notify('UPDATE',row)})
       if(joins.length!==2)acknowledge()
     }catch(error){errors.push(error.message)}
@@ -200,7 +200,8 @@ try{
   async function capture(scene){
     const result=scene==='realtime-list-unavailable'
     const clockHold=scene==='realtime-clock-hold'
-    const sizes=result||clockHold||scene.startsWith('finish-')?[[390,844],[320,568],[440,956],[844,390],[393,852]]:[[390,844],[320,568]]
+    const recovery=clockHold||scene==='realtime-pending'
+    const sizes=result||recovery||scene.startsWith('finish-')?[[390,844],[320,568],[440,956],[844,390],[393,852]]:[[390,844],[320,568]]
     const checkingList=scene==='realtime-list'||scene==='realtime-abandoned'
     if(checkingList)sizes.push([568,320])
     const cdp=sizes.some(([width])=>width===393)?await context.newCDPSession(page):null
@@ -212,6 +213,17 @@ try{
         await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))
       })
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+      if(recovery){
+        const panel=page.locator('.runnit-arcade-map-list')
+        const details=panel.locator('[data-recovery="'+(clockHold?'clock':'pending')+'"]')
+        await details.waitFor()
+        assert.match(await details.innerText(),clockHold?/automatische Uhrzeit/i:/Rennstatus/i)
+        assert.doesNotMatch(await panel.innerText(),/Zur Karte|Startpunkt|Eigenes 1v1|BEITRETEN/i)
+        assert.ok(await details.locator('p').evaluate(el=>{
+          const box=el.getBoundingClientRect(),feed=el.closest('.st-map-entries').getBoundingClientRect()
+          return box.height>0 && box.bottom<=feed.bottom+1 && box.left>=feed.left-1 && box.right<=feed.right+1
+        }),'Recovery instructions clipped at '+width)
+      }
       if(clockHold){
         const visible=await page.locator('[data-clock-hold]').evaluate(el=>{
           const box=el.getBoundingClientRect()
@@ -435,6 +447,19 @@ try{
     assert.equal(await page.locator('.race-arcade-screen').count(),0)
     assert.deepEqual(errors,[])
     assert.equal(await active(),otherDuel)
+    // A reserved finish pauses list polling. A different open challenge
+    // may still arrive on the headerless Realtime channel.
+    const competing={...silentOffer,id:id(11),target_distance_m:100}
+    const blocked=page.getByRole('article',{name:'1v1-Duell, 100 Meter'})
+    joins[2].insert(competing)
+    await blocked.getByText('Erst Zielzeit prüfen',{exact:true}).waitFor()
+    assert.match(await blocked.innerText(),/Ein Platz frei/i)
+    assert.doesNotMatch(await blocked.innerText(),/@host/i)
+    assert.equal(await blocked.getByRole('button',{name:/BEITRETEN/i}).count(),0)
+    assert.equal(await page.getByRole('button',{name:/Eigenes 1v1 starten/i}).count(),0)
+    await capture('realtime-recovery-offer')
+    joins[2].update({...competing,status:'cancelled'})
+    await blocked.waitFor({state:'detached'})
     phase='manual'
     await check.click()
     await until(()=>reads.includes('manual:exact'),'manual verification of the saved finish')

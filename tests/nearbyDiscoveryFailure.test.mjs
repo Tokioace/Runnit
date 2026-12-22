@@ -10,7 +10,7 @@ const nearby=map.slice(map.indexOf('// Guests have an empty real challenge feed'
 test('optional nickname lookup cannot discard confirmed open races',()=>{
   assert.match(nearby,/let hostUsers: Array<\{ id: string; username: string \}> = \[\];/);
   assert.match(nearby,/if \(hostIds.length > 0\) \{\s*try \{[\s\S]*?if \(!namesError && Array\.isArray\(names\)\) hostUsers = names\.filter\([\s\S]*?\);\s*\} catch \{[\s\S]*?\}\s*\}/);
-  assert.match(nearby,/hostUsername: hostById.get\(d.host_user_id\)\?\.username \|\| 'host'/);
+  assert.match(nearby,/hostUsername: hostById.get\(d.host_user_id\)\?\.username.trim\(\) \|\| ''/);
   assert.ok(nearby.indexOf('mapped = offers')>nearby.indexOf('A rejected nickname request'));
 });
 test('nearby transport rejection preserves the last feed and retired accounts cannot publish results',()=>{
@@ -64,7 +64,7 @@ test('nearby timeout preserves confirmed races and optional nickname timeout per
   if(scenario==='names'){
    assert.equal(publications.length,1);
    assert.equal(publications[0][0].id,'race');
-   assert.equal(publications[0][0].hostUsername,'host');
+   assert.equal(publications[0][0].hostUsername,'');
    assert.equal(publications[0][0].targetDistanceM,60);
   }else assert.deepEqual(publications,[]);
   release({data:scenario==='nearby'?[row]:[{id:'rival',username:'late'}],error:null});
@@ -104,7 +104,7 @@ test('only confirmed nearby lists replace markers; malformed optional nicknames 
   data=[row];
   for(const invalid of [null,{},'bad',[null,{id:'rival',username:7}]]){
    names=invalid;await load();const rows=published.pop();
-   assert.equal(rows[0].id,'race');assert.equal(rows[0].hostUsername,'host');assert.equal(rows[0].targetDistanceM,target);
+   assert.equal(rows[0].id,'race');assert.equal(rows[0].hostUsername,'');assert.equal(rows[0].targetDistanceM,target);
   }
   names=[null,{id:'rival',username:'Rival'}];await load();
   assert.equal(published.pop()[0].hostUsername,'Rival');

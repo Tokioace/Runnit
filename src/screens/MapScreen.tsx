@@ -1768,7 +1768,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
                 id: d.id,
                 hostUserId: d.host_user_id,
                 reservedPost: street ? d.invitation?.post : undefined,
-                hostUsername: hostById.get(d.host_user_id)?.username || 'host',
+                hostUsername: hostById.get(d.host_user_id)?.username.trim() || '',
                 distanceMeters: target,
                 location,
                 createdAt: d.created_at,
@@ -2229,7 +2229,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
             const updated: OpenRun = {
               id: row.id,
               hostUserId: row.host_user_id,
-              hostUsername: 'host',
+              hostUsername: prev.find(run => run.id === row.id && run.hostUserId === row.host_user_id)?.hostUsername ?? '',
               reservedPost: street ? row.invitation?.post : undefined,
               distanceMeters: target,
               location,
@@ -2918,6 +2918,14 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
   })), [players]);
 
   const pending60 = legacySprint60(60);
+  // The list, pin popup and recovery control must agree on the next action.
+  const finishRecovery = authUser && race.status === 'idle' && !matchedDuel && !matchOverlay
+    ? finishClockConflict ? 'clock'
+      : recoveredFinishId && recoveredFinishId === unconfirmedRecoveryHintRef.current ? 'pending' : undefined
+    : undefined;
+  const joinBlocked = finishRecovery === 'clock' ? 'Erst Uhrzeit prüfen'
+    : finishRecovery === 'pending' ? 'Erst Zielzeit prüfen'
+    : hasOpenOffer ? 'Erst dein Duell absagen' : undefined;
   const arcadeRuns: ArcadeMapEntry[] = useMemo(() => shownRuns.map((run) => ({
     reserved: Boolean(run.reservedPost),
     id: run.id,
@@ -2926,10 +2934,10 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
     distanceAwayMeters: userCoords ? haversineM(userCoords.lat, userCoords.lng, run.location.lat, run.location.lng) : null,
     isOwn: Boolean(authUser && (run.hostUserId === authUser.id || hostedOpenDuels.some(own => own.id === run.id))),
     isDemo: run.id.startsWith('demo-run-'),
-    joinBlocked: hasOpenOffer,
+    joinBlocked,
     trainingOnly: pending60 && !run.id.startsWith('demo-run-') && run.targetDistanceM === 60,
     expiresAt: run.expiresAt,
-  })), [pending60, hasOpenOffer, shownRuns, userCoords?.lat, userCoords?.lng, authUser?.id, hostedOpenDuels]);
+  })), [pending60, joinBlocked, shownRuns, userCoords?.lat, userCoords?.lng, authUser?.id, hostedOpenDuels]);
   const arcadeMapRuns = useMemo(() => shownRuns.map((run, index) => ({
     ...arcadeRuns[index],
     location: run.location,
@@ -2977,7 +2985,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
         hotspotFocus={hotspotFocus}
         onWideViewChange={setWideMapView}
         onCameraChange={setMapCamera}
-        canPickStart={Boolean(streetRace && !invited && authUser && !hostOpen && !hasOpenOffer && !matchedDuel &&
+        canPickStart={Boolean(streetRace && !finishRecovery && !invited && authUser && !hostOpen && !hasOpenOffer && !matchedDuel &&
           !mapTilesUnavailable && !locationProblem && !locating && !raceNotice &&
           race.status === 'idle' && !wideMapView)}
         hostDialogOpen={hostOpen}
@@ -3134,6 +3142,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
       {/* KARTE stays unobstructed. LISTE contains the interactive run cards. */}
       <ArcadeMapChrome
         street={streetRace}
+        finishRecovery={finishRecovery}
         canReviewSprint={canReviewSprint}
         listNotice={streetRace ? raceNotice : null}
         view={arcadeMapView}
@@ -3372,13 +3381,12 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
         />
       )}
 
-      {authUser && finishClockConflict && race.status === 'idle' && !matchedDuel && !matchOverlay && (
+      {finishRecovery === 'clock' && (
         <div className="race-arcade-resume" role="status" data-clock-hold>
           <strong>Zielzeit lokal gesichert</strong>Automatische Uhrzeit am Gerät prüfen
         </div>
       )}
-      {authUser && !finishClockConflict && recoveredFinishId && recoveredFinishId === unconfirmedRecoveryHintRef.current &&
-        race.status === 'idle' && !matchedDuel && !matchOverlay && (
+      {authUser && recoveredFinishId && finishRecovery === 'pending' && (
         <button type="button" className="race-arcade-resume" disabled={checkingFinish}
           onClick={async () => {
             const check = checkRecoveryRef.current;
