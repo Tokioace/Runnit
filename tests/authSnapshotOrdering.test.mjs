@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createClient} from '@supabase/supabase-js';
-import {createNativeAuthStorage,nativeAuthStorageForWindow} from '../src/lib/nativeAuthStorage.ts';
+import {createNativeAuthStorage,nativeAuthStorageForWindow,nativeSessionVault} from '../src/lib/nativeAuthStorage.ts';
 import {createAccountAuthTransport} from '../src/lib/accountAuthTransport.ts';
 import {launchDestination} from '../src/lib/launchDestination.ts';
 import {createAuthSnapshotGuard,shareSessionRead} from '../src/lib/authSnapshotGuard.ts';
@@ -248,7 +248,7 @@ function refreshFixture(t){
    now+=31000;
    requests.push([url,init.method,JSON.parse(init.body)]);
    return reply(renewed());
-  },base);
+  },base,undefined,()=>nativeSessionVault().getItem(key));
   const {auth}=createClient(base,'synthetic',{
    auth:{storage:nativeAuthStorageForWindow(),persistSession:true,detectSessionInUrl:false,autoRefreshToken:true},
    global:{fetch:transport.fetch},
@@ -275,7 +275,7 @@ function refreshFixture(t){
    await auth.stopAutoRefresh();
   }
  }
- return {boot,expired,mutations,stored:()=>vault.get(key),id};
+ return {boot,expired,mutations,stored:()=>vault.get(key),replace:value=>vault.set(key,value),id};
 }
 
 for(const [kind,reply] of [
@@ -289,6 +289,11 @@ for(const [kind,reply] of [
  ['empty access token',session=>Response.json({...session,access_token:' '})],
  ['missing lifetime',session=>Response.json({...session,expires_in:undefined})],
  ['invalid expiry',session=>Response.json({...session,expires_at:'not a timestamp'})],
+ ['wrong owner',session=>Response.json({...session,user:{id:'other'}})],
+ ['changed login',session=>{
+    const claims=Buffer.from(JSON.stringify({sub:session.user.id,session_id:'00000000-0000-4000-8000-000000000099'})).toString('base64url');
+    return Response.json({...session,access_token:'header.'+claims+'.sig'});
+ }],
  ['no content',()=>new Response(null,{status:204})],
  ['request timeout',()=>new Response(null,{status:408})],
  ['too early',()=>new Response(null,{status:425})],
@@ -346,4 +351,20 @@ test('951 vault drops an explicitly rejected refresh token across restart',async
  assert.ok(first.events.some(([event])=>event==='SIGNED_OUT'));
  assert.equal(f.stored(),undefined);
  assert.deepEqual(await f.boot(),{session:null,error:null,events:[['INITIAL_SESSION',null]],attempts:0});
+});
+
+for(const status of [200,400])test('late '+status+' during 951 refresh cannot overwrite or delete a new vault session',async t=>{
+ const f=refreshFixture(t);
+ let replacement;
+ const result=await f.boot(renewed=>{
+   const claims=Buffer.from(JSON.stringify({sub:f.id,session_id:'00000000-0000-4000-8000-000000000098'})).toString('base64url');
+   replacement=JSON.stringify({...renewed,access_token:'header.'+claims+'.sig',refresh_token:'new-login'});
+   f.replace(replacement);
+   return Response.json(status===200?renewed:{error:'invalid_grant'},{status});
+ });
+ assert.equal(result.attempts,1);
+ assert.deepEqual(f.mutations,[]);
+ assert.equal(f.stored(),replacement);
+ assert.equal(result.session?.refresh_token,'new-login');
+ assert.ok(!result.events.some(([event])=>event==='SIGNED_OUT'||event==='TOKEN_REFRESHED'));
 });

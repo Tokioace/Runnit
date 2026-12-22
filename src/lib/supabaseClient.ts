@@ -2,8 +2,9 @@
 import { createClient } from '@supabase/supabase-js';
 import { withRequestDeadline } from './requestDeadline.ts';
 import { createAccountAuthTransport } from './accountAuthTransport.ts';
+import { browserAuthStorage } from './browserAuthStorage.ts';
 import { isNativeAuthRuntime } from './authRedirect';
-import { nativeAuthStorageForWindow, nativeVaultAvailable } from './nativeAuthStorage';
+import { nativeAuthStorageForWindow, nativeSessionVault, nativeVaultAvailable } from './nativeAuthStorage';
 
 // Vite only rewrites statically referenced import.meta.env.VITE_* variables.
 // Dynamic/optional access (import.meta?.env?.[name]) leaves the local dev
@@ -40,12 +41,16 @@ const transport: { global: { fetch?: typeof fetch; headers: Record<string, strin
 // Match the pinned SDK's default key. Never replace browser storage or
 // copy a native Keychain item to the browser.
 const accountKey = () => 'sb-' + new URL(SUPABASE_URL || '').hostname.split('.')[0] + '-auth-token';
+const browserStorage = isNativeAuthRuntime() ? undefined : browserAuthStorage();
 function readBrowserSession() {
-  if (isNativeAuthRuntime() || typeof window === 'undefined') return undefined;
-  try { return window.localStorage.getItem(accountKey()); }
-  catch { return undefined; } // Browser storage unavailable, SDK may use memory.
+  return browserStorage?.getItem(accountKey());
 }
-export const accountAuthTransport = createAccountAuthTransport(transport.global.fetch, SUPABASE_URL, readBrowserSession);
+function readRefreshSession() {
+  if (!isNativeAuthRuntime()) return readBrowserSession();
+  return withRequestDeadline(() => nativeSessionVault().getItem(accountKey()));
+}
+export const accountAuthTransport = createAccountAuthTransport(
+  transport.global.fetch, SUPABASE_URL, readBrowserSession, readRefreshSession);
 
 // Persist the Supabase session in this browser across refreshes and restarts.
 // Keep the SDK's default storage key so existing users remain signed in.
@@ -54,7 +59,7 @@ const createAccountClient = () => createClient(SUPABASE_URL || '', SUPABASE_ANON
   global: { ...transport.global, fetch: accountAuthTransport.fetch },
   auth: {
     persistSession: true,
-    ...(isNativeAuthRuntime() ? { storage: nativeAuthStorageForWindow() } : {}),
+    ...(isNativeAuthRuntime() ? { storage: nativeAuthStorageForWindow() } : { storage: browserStorage }),
     autoRefreshToken: true,
     // Native URL callbacks are not implemented; never import tokens from a WebView URL.
     detectSessionInUrl: !isNativeAuthRuntime(),

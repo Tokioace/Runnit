@@ -347,3 +347,90 @@ test('nickname and ranking consent cannot migrate to a later login during PostgR
   await assert.rejects(accountRow(sdk,id,undefined,controller.signal));
   assert.equal(writes.length,2);
 });
+
+for (const status of [200,400]) test('changing the browser login during a streamed refresh '+status+' retires the old request',async()=>{
+  const old=login(), body=JSON.stringify({refresh_token:old.refresh_token});
+  const init={method:'POST',body};
+  for (const change of [null,login(2),{...login(),refresh_token:'rotated'}]){
+    let saved=old, calls=0;
+    const streaming=Promise.withResolvers(), release=Promise.withResolvers();
+    const transport=createAccountAuthTransport(async()=>{
+      calls++;
+      return new Response(new ReadableStream({
+        async pull(controller) {
+          streaming.resolve();
+          await release.promise;
+          controller.enqueue(new TextEncoder().encode(JSON.stringify(status===200
+            ?{...login(1,2),expires_in:3600,refresh_token:'later'}:{error:'invalid_grant'})));
+          controller.close();
+        }
+      }),{status});
+    },origin,()=>saved&&JSON.stringify(saved));
+    const response=transport.fetch(renewal,init);
+    await streaming.promise;
+    saved=change;
+    release.resolve();
+    assert.equal((await response).status,503);
+    if(change?.refresh_token!==old.refresh_token){
+      assert.equal((await transport.fetch(renewal,init)).status,503);
+      assert.equal(calls,1);
+    }
+  }
+});
+
+test('a late Retry-After cannot block a replacement login, and a failed vault read does not contact Auth',async()=>{
+  let saved=login(),calls=0;
+  const request=async()=>{
+    if(++calls===1){
+      saved={...login(2),refresh_token:'other'};
+      return new Response(null,{status:429,headers:{'Retry-After':'300'}});
+    }
+    return Response.json({...saved,expires_in:3600});
+  };
+  const transport=createAccountAuthTransport(request,origin,()=>JSON.stringify(saved));
+  const send=client=>client.fetch(renewal,{method:'POST',body:JSON.stringify({refresh_token:saved.refresh_token})});
+  assert.equal((await send(transport)).status,503);
+  assert.equal((await send(transport)).status,200);
+  const locked=createAccountAuthTransport(request,origin,undefined,async()=>{throw Error('locked');});
+  assert.equal((await send(locked)).status,503);
+  assert.equal(calls,2);
+});
+
+test('Auth and transport share the same SDK login even when Web Storage reads succeed but writes fail',async t=>{
+  const {browserAuthStorage}=await import('../src/lib/browserAuthStorage.ts');
+  for(const mode of ['normal','full','denied']){
+    const disk=new Map();
+    let readOnly=mode==='full';
+    const storage=browserAuthStorage(()=>{
+      if(mode==='denied')throw Error('No access');
+      return {
+        getItem:key=>disk.get(key)??null,
+        setItem:(key,value)=>{if(readOnly)throw Error('QuotaExceededError');disk.set(key,value);},
+        removeItem:key=>disk.delete(key),
+      };
+    });
+    assert.equal(disk.size,0);
+    const key='sb-account-auth-token';
+    let calls=0;
+    const transport=createAccountAuthTransport(async url=>{
+      calls++;
+      if(url===renewal)return Response.json({...login(1,2),expires_in:3600,refresh_token:'renewed'});
+      assert.equal(url,renewal.replace('refresh_token','password'));
+      return Response.json({...login(),expires_in:3600});
+    },origin,()=>storage.getItem(key));
+    const {auth}=createClient(origin,'synthetic',{global:{fetch:transport.fetch},
+      auth:{storage,storageKey:key,persistSession:true,detectSessionInUrl:false,autoRefreshToken:false}});
+    t.after(()=>auth.stopAutoRefresh());
+    const first=await auth.signInWithPassword({email:'runner@example.invalid',password:'fixture'});
+    assert.equal(first.error,null);
+    readOnly=false; // Storage becoming writable must not move this login.
+    const {data,error}=await auth.refreshSession();
+    assert.equal(error,null);
+    assert.equal(calls,2);
+    assert.equal(data.session.refresh_token,'renewed');
+    assert.equal(JSON.parse(storage.getItem(key)).refresh_token,'renewed');
+    assert.equal(disk.has(key),mode==='normal');
+    storage.removeItem(key);
+    assert.equal(storage.getItem(key),null);
+  }
+});

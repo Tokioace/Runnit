@@ -1,4 +1,4 @@
-import { matchesRaceSession } from './authSessionLifetime.ts';
+import { createAuthSessionLifetime, matchesRaceSession } from './authSessionLifetime.ts';
 
 type Permit = {
   action: 'update' | 'logout' | 'logout-local';
@@ -9,38 +9,64 @@ type Permit = {
   observedStorage?: boolean;
 };
 
+type ReadSession = () => string | null | undefined | Promise<string | null | undefined>;
+
+// The SDK may retry the same request after another window has signed out,
+// rotated the token, or signed in again. Never call Auth inside its own lock.
+// Keep only this request's login scope, never an extra stored credential.
+async function bindRefresh(read: ReadSession | undefined, body: BodyInit | null | undefined) {
+  if (!read) return {current: async () => true};
+  const raw = await read();
+  if (raw == null || typeof body !== 'string') return;
+  const saved = JSON.parse(raw);
+  const sent = JSON.parse(body)?.refresh_token;
+  if (typeof sent !== 'string' || !sent || sent !== saved?.refresh_token) return;
+  const session = createAuthSessionLifetime().update(saved);
+  if (!session) return;
+  return {session, current: async () => {
+    const latest = await read();
+    if (latest == null) return false;
+    const stored = JSON.parse(latest);
+    return stored?.refresh_token === sent && matchesRaceSession(session, stored);
+  }};
+}
+
 // auth-js 2.71 clears persistent storage on a non-retryable refresh error.
 // It only classifies 502/503/504 as retryable HTTP responses. Let its own
 // retry loop handle temporary failures, without returning a stale login.
-function createSessionRefresh(request: typeof fetch): typeof fetch {
+function createSessionRefresh(request: typeof fetch, read?: ReadSession): typeof fetch {
   let retryAt = 0;
   const unavailable = () => new Response(null, { status: 503 });
   return async (input, init) => {
     if (Date.now() < retryAt) return unavailable();
-    const response = await request(input, { ...init, redirect: 'error', cache: 'no-store' });
-    const status = response.status;
-    if (status === 429 || status === 503) {
-      const after = response.headers.get('retry-after')?.trim();
-      const now = Date.now();
-      const until = !after ? NaN : /^\d+$/.test(after) ? now + Number(after) * 1000 : Date.parse(after);
-      // Do not retain credentials or schedule a second retry loop.
-      retryAt = Number.isFinite(until) ? Math.min(until, now + 300_000) : now + (status === 429 ? 1000 : 0);
-    }
-    // 425 Too Early allows a retry once the connection is ready.
-    if (status === 408 || status === 425 || status === 429 || status >= 500) return unavailable();
-    // In particular, let Auth retire revoked and expired refresh tokens.
-    if (!response.ok) return response;
-    if (status !== 200 || response.redirected) return unavailable();
     try {
-      const data = await response.clone().json();
-      if (typeof data?.access_token !== 'string' || !data.access_token.trim() ||
-          typeof data.refresh_token !== 'string' || !data.refresh_token.trim() ||
-          typeof data.user?.id !== 'string' || !data.user.id.trim() ||
-          !Number.isSafeInteger(data.expires_in) || data.expires_in <= 0 ||
-          (data.expires_at !== undefined && (!Number.isSafeInteger(data.expires_at) || data.expires_at <= 0))) {
-        return unavailable();
+      const bound = await bindRefresh(read, init?.body);
+      if (!bound) return unavailable();
+      const response = await request(input, { ...init, redirect: 'error', cache: 'no-store' });
+      const status = response.status;
+      if (status === 429 || status === 503) {
+        if (!await bound.current()) return unavailable();
+        const after = response.headers.get('retry-after')?.trim();
+        const now = Date.now();
+        const until = !after ? NaN : /^\d+$/.test(after) ? now + Number(after) * 1000 : Date.parse(after);
+        retryAt = Number.isFinite(until) ? Math.min(until, now + 300_000) : now + (status === 429 ? 1000 : 0);
       }
-      return response;
+      if (status === 408 || status === 425 || status === 429 || status >= 500 ||
+          response.redirected || (response.ok && status !== 200)) return unavailable();
+
+      // Fetch resolves at headers. Wait for the entire body even on rejection:
+      // a stale 400 could otherwise clear the replacement login during parsing.
+      const bytes = await response.arrayBuffer();
+      if (response.ok) {
+        const data = JSON.parse(new TextDecoder().decode(bytes));
+        if (typeof data?.access_token !== 'string' || !data.access_token.trim() ||
+            typeof data.refresh_token !== 'string' || !data.refresh_token.trim() ||
+            typeof data.user?.id !== 'string' || !data.user.id.trim() ||
+            !Number.isSafeInteger(data.expires_in) || data.expires_in <= 0 ||
+            (data.expires_at !== undefined && (!Number.isSafeInteger(data.expires_at) || data.expires_at <= 0)) ||
+            (bound.session && !matchesRaceSession(bound.session, data))) return unavailable();
+      }
+      return await bound.current() ? new Response(bytes, response) : unavailable();
     } catch { return unavailable(); }
   };
 }
@@ -48,11 +74,11 @@ function createSessionRefresh(request: typeof fetch): typeof fetch {
 // Auth selects its bearer under a separate lock after the identity read.
 // Check the actual SDK request synchronously, without retaining its payload.
 export function createAccountAuthTransport(request: typeof fetch = fetch, baseUrl?: string,
-  readBrowserSession?: () => string | null | undefined) {
+  readBrowserSession?: () => string | null | undefined, readRefreshSession: ReadSession | undefined = readBrowserSession) {
   const endpoint = baseUrl && new URL('auth/v1/user', baseUrl.endsWith('/') ? baseUrl : baseUrl + '/');
   const logout = endpoint && new URL('logout', endpoint);
   const refresh = endpoint && new URL('token?grant_type=refresh_token', endpoint);
-  const refreshSession = createSessionRefresh(request);
+  const refreshSession = createSessionRefresh(request, readRefreshSession);
   let active: Permit | undefined;
 
   // A local conflict avoids treating a refused dispatch as a retryable

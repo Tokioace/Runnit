@@ -57,6 +57,12 @@ export function nativeAuthStorageForWindow(){
   for(const area of ['localStorage','sessionStorage'] as const){
     try{purgeLegacyNativeAuth(nativeWindow[area]);}catch{/* Never read or import legacy tokens. */}
   }
+  return nativeSessionVault();
+}
+
+// Rechecking a delayed Auth response must not rerun browser storage cleanup.
+export function nativeSessionVault(){
+  const nativeWindow=window as Window & {Capacitor?:Partial<Bridge>};
   // Capacitor can become available after the SDK is constructed. Resolve
   // it on each attempt, so an unavailable vault never looks like sign-out
   // and a retry can read the original account without rebuilding the client.

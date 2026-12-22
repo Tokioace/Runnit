@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 22. Dezember 2026 · V517 · Externe TestFlight-Gruppen · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 22. Dezember 2026 · V518 · Kontowechsel während der Sitzungserneuerung · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V517
+## Aktueller Prüfstand V518
+
+[V518](street-qa.md#v518) prüft beim Erneuern einer gespeicherten Anmeldung die Sitzung vor dem Senden und nach dem vollständigen Empfang der Antwort. In vier reproduzierten Fehlerfällen hatte das SDK die falsche Sitzung geschrieben oder die neue gelöscht. 171 gezielte Tests, elf weitere Prüfungen zu Start und Sprint-Kennung sowie die isolierte Typprüfung des Clients bestanden. Ist der Browser-Speicher schreibgeschützt oder voll, nutzen SDK und Erneuerung für die laufende Seite denselben Arbeitsspeicher. Die Überprüfung verwendet den bisherigen Browser-Speicher beziehungsweise die bestehende native Brücke. Sie ist kein atomarer Vergleich beim Schreiben und ersetzt den Test mit dem echten Schlüsselbund nicht.
+
+Alle sechs [Prüfungen von V517](https://github.com/Tokioace/Runnit/commit/4de9ad952f65438de12ef8a6eb0a1eb38731c098/checks) bestanden mit 2.929 Tests und unsignierter Vorbereitung 1.1 (1276). Weiter offen sind die unabhängige Wiederherstellung der echten 951-Sicherung unter Schreibpause, die Umstellung des Beta-Servers, der signierte Upload und der Nachweis der externen Verteilung. Auf dem iPhone das Update mit einem bestehenden Konto, Sperren während der Erneuerung und den Wechsel zu einer zweiten Anmeldung prüfen.
+
+## Prüfstand V517
 
 [V517](ios-native-preview.md#v517--externe-testflight-gruppen-nach-dem-upload) ergänzt einen privaten, lesenden Abgleich nach dem Upload. Die sieben lokalen Tests mit simulierten Apple-Antworten bestanden. Ein Zugriff auf den echten Apple-Status war nicht möglich. Upload, externe Verfügbarkeit und Installation auf einem iPhone bleiben offen.
 

@@ -2366,3 +2366,13 @@ Den Hinweis zur Uhrzeit bei 320, 390 und 440 Pixel Breite sowie in 844 × 390 un
 ## V517
 
 Mit `node --test tests/testflightAvailability.test.mjs` die [Abfrage der externen Gruppen](ios-native-preview.md#v517--externe-testflight-gruppen-nach-dem-upload) gegen simulierte Apple-Antworten prüfen. Vertauschte IDs, falsche Bundle-ID, abweichende Plattform, mehrdeutige Builds, interne oder leere Gruppen, abgelaufene Tests, fehlende Exportfreigabe und Entzug während der Prüfung müssen scheitern. Auch ein genehmigter Review ohne aktiven externen Test reicht nicht. Keine personenbezogenen Angaben, Token oder fremden Fehlermeldungen ausgeben.
+
+## V518
+
+In der 951-Probe mit dem festgelegten Supabase-SDK zwischen dem Versand einer Erneuerungsanfrage und der Antwort eine neue Anmeldung desselben Kontos in den simulierten Schlüsselbund setzen. Bei Erfolg der alten Anfrage und bei einem abgewiesenen alten Token müssen die neue Anmeldung und ihr Speicherwert unverändert bleiben. Keine alte Erneuerung und keine Abmeldung melden. Antworten mit abweichender Nutzerkennung oder neuer Sitzungskennung dürfen den ursprünglichen Beleg nicht überschreiben. Nach einem Neustart muss die normale Erneuerung wieder möglich sein.
+
+Im Browser denselben Wechsel erst während der Übertragung des Antwortinhalts auslösen. Zusätzlich das Entfernen der Anmeldung, eine inzwischen erfolgte Tokenrotation und eine späte Drosselung prüfen. Die ungültige alte Anfrage darf die neue Anmeldung nicht sperren. Eine ausdrückliche Ablehnung der noch aktuellen Sitzung muss dagegen weiterhin zur Abmeldung führen. Im Schlüsselbund bleibt eine gesperrte oder unlesbare Sitzung unangetastet.
+
+Auf dem Gerät die bestehende 951-Anmeldung ohne Abmeldung überinstallieren, während der Erneuerung das Display sperren, entsperren und Profil und Verlauf prüfen. Den Kontowechsel sowie eine reguläre Abmeldung wiederholen. Keine echten Anmeldedaten oder Speicherwerte protokollieren.
+
+Bei vollem, gesperrtem und normalem Browser-Speicher mit demselben SDK anmelden und die Sitzung erneuern. Eine später aufgehobene Speicherbegrenzung darf den Anmeldezustand während der laufenden Seite nicht auswechseln. Nur bei regulär beschreibbarem Speicher bleibt die Anmeldung über das Schließen hinaus bestehen.
