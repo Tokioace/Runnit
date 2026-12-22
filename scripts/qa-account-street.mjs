@@ -1120,7 +1120,7 @@ try {
             return route.abort()
           }
           runs.unshift({...run,created_at:new Date().toISOString()})
-          // The SDK normalizes this 404 to a 200 without an error.
+          // Without the REST guard the SDK returns a 200 without an error.
           if(training.posts===1)return route.fulfill({status:404,json:[]})
           return route.fulfill({status:201,body:''})
         }

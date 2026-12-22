@@ -172,6 +172,9 @@ jobs:
         with:
           name: street-sprint-save-review
           path: |
+            screens/duel/60-save-unknown.png
+            screens/duel-profile-*.webp
+            screens/duel-expanded-*.webp
             screens/ghost-clock-hold.webp
             screens/ghost-save-unknown.webp
             screens/ghost-save-confirmed.webp

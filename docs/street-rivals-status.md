@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 22. Dezember 2026 · V526 · Start und Speicherung privater Sprints · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 22. Dezember 2026 · V527 · Verlässliche Rückmeldungen im 1v1 · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V526
+## Aktueller Prüfstand V527
+
+Bei einem 1v1 konnte ein fehlgeschlagener Abruf wie eine leere Ergebnisliste aussehen. Damit konnte die App den Knopf zum erneuten Senden zu früh anzeigen. Umgekehrt konnte eine fehlende Bestätigung wie eine erfolgreiche Speicherung aussehen. [V527](street-qa.md#v527) fängt mehrdeutige 404-Antworten vor der Auswertung durch das SDK ab. Das schützt auch die Kontrolle aktiver Duelle und die Abfrage eigener Löschanträge. Eindeutige Meldungen zu fehlenden Schnittstellen bleiben erhalten.
+
+Im [Browsertest von V526](https://github.com/Tokioace/Runnit/actions/runs/50991932073) blieb eine offene 60-m-Zeit beim Versuch, 100 m solo zu starten, unverändert. GPS blieb aus. Im zweiten Versuch wurde der simulierte Lauf über 100 m mit 12,44 Sekunden nur einmal gesendet. Der Vergleich mit dem persönlichen Ghost zeigte bei 30,0 m einen Vorsprung von 9,5 m. Die unsignierte iOS-Vorbereitung 1.1 (1285) und 2.959 Tests bestanden. Live-Umstellung des Servers, Apple-Verteilung und Gerätetests bleiben offen.
+
+## Prüfstand V526
 
 Die Bibliothek kann eine leere 404-Antwort als erfolgreichen Schreibzugriff melden. [V526](street-qa.md#v526) verlangt bei Solo und Ghost für die direkte Bestätigung HTTP 201 ohne Rückgabedaten und Fehler. Bei unklarem Ausgang prüft die App Kennung, Konto und Messwerte mit einer Leseanfrage. Eine unbestätigte Duellzeit bleibt auch bei verstellter Uhr geschützt. Sind die lokalen Daten nicht lesbar, prüft die App sie auf Wunsch erneut, ohne GPS einzuschalten.
 

@@ -434,3 +434,54 @@ test('Auth and transport share the same SDK login even when Web Storage reads su
     assert.equal(storage.getItem(key),null);
   }
 });
+
+test('ambiguous REST 404s cannot confirm a 60 m submission or an empty result, duel or account list',async()=>{
+  let reply;
+  const paths=[];
+  const transport=createAccountAuthTransport(async input=>{
+    paths.push(new URL(input).pathname);
+    return reply();
+  },origin);
+  const sdk=createClient(origin,'synthetic',{
+    auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false},
+    global:{fetch:transport.fetch},
+  });
+  const duel='20000000-0000-4000-8000-000000000060';
+  const args={p_duel_id:duel};
+  for(const body of ['', '[]', '[{}]', 'null', 'false', '<html>Gateway error</html>']){
+    reply=()=>new Response(body,{status:404});
+    const results=[
+      await sdk.rpc('submit_duel_result',{...args,p_time_ms:8123,p_distance_m:60}),
+      await sdk.rpc('get_duel_results',args),
+      await sdk.from('duels').select('id').or('host_user_id.eq.'+id+',challenger_user_id.eq.'+id)
+        .in('status',['open','matched']).limit(1),
+      await sdk.from('account_deletion_requests').select('user_id,requested_at').eq('user_id',id),
+    ];
+    for(const result of results){
+      assert.ok(result.error,'missing error for HTTP 404 '+body);
+      assert.equal(result.data,null);
+      assert.equal(result.status,0);
+    }
+    assert.deepEqual(paths.splice(0),['/rest/v1/rpc/submit_duel_result','/rest/v1/rpc/get_duel_results',
+      '/rest/v1/duels','/rest/v1/account_deletion_requests']);
+  }
+  reply=()=>Response.json([]);
+  const empty=await sdk.rpc('get_duel_results',args);
+  assert.equal(empty.status,200);
+  assert.equal(empty.error,null);
+  assert.deepEqual(empty.data,[]);
+  const missing={code:'PGRST202',message:'Missing function',details:null,hint:null};
+  reply=()=>Response.json(missing,{status:404});
+  const unavailable=await sdk.rpc('get_duel_results',args);
+  assert.equal(unavailable.status,404);
+  assert.equal(unavailable.data,null);
+  assert.deepEqual(unavailable.error,missing);
+  reply=()=>Response.json({...missing,details:'0 rows'},{status:404});
+  const ambiguous=await sdk.from('duels').select('id').eq('id',duel).maybeSingle();
+  assert.ok(ambiguous.error);
+  assert.equal(ambiguous.status,0);
+  reply=()=>new Response(null,{status:404});
+  for(const url of [origin+'/auth/v1/user',origin+'/storage/v1/object',origin+'/rest/v10/list','https://other.invalid/rest/v1/duels']){
+    assert.equal((await transport.fetch(url)).status,404);
+  }
+});

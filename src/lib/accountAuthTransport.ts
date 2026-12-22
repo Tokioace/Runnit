@@ -87,11 +87,32 @@ function createSessionRefresh(request: typeof fetch, read?: ReadSession): typeof
   };
 }
 
+// The pinned PostgREST SDK turns an array-shaped 404 into a successful
+// empty list and a blank 404 into a successful write. Keep structured
+// server rejections (including missing RPCs) but surface unconfirmed replies
+// as transport failures. Never replay a request here.
+async function checkRestResponse(response: Response) {
+  if (response.status !== 404) return response;
+  const bytes = await response.arrayBuffer();
+  let rejection;
+  try { rejection = JSON.parse(new TextDecoder().decode(bytes)); }
+  catch { /* A gateway may send an empty body or an HTML error page. */ }
+  // maybeSingle also turns details containing "0 rows" into a 200,
+  // even on a failed request. A 404 is never evidence of zero matches.
+  if (typeof rejection?.code !== 'string' || !rejection.code.trim() ||
+      typeof rejection.message !== 'string' || !rejection.message.trim() ||
+      (typeof rejection.details === 'string' && rejection.details.includes('0 rows'))) {
+    throw new TypeError('Unconfirmed database response');
+  }
+  return new Response(bytes, response);
+}
+
 // Auth selects its bearer under a separate lock after the identity read.
 // Check the actual SDK request synchronously, without retaining its payload.
 export function createAccountAuthTransport(request: typeof fetch = fetch, baseUrl?: string,
   readBrowserSession?: () => string | null | undefined, readRefreshSession: ReadSession | undefined = readBrowserSession) {
   const endpoint = baseUrl && new URL('auth/v1/user', baseUrl.endsWith('/') ? baseUrl : baseUrl + '/');
+  const rest = endpoint && new URL('../../rest/v1/', endpoint);
   const logout = endpoint && new URL('logout', endpoint);
   const refresh = endpoint && new URL('token?grant_type=refresh_token', endpoint);
   const refreshSession = createSessionRefresh(request, readRefreshSession);
@@ -115,8 +136,11 @@ export function createAccountAuthTransport(request: typeof fetch = fetch, baseUr
   const guardedFetch: typeof fetch = (input, init) => {
     const original = input instanceof Request ? input : undefined;
     const method = (init?.method ?? original?.method)?.toUpperCase();
-    if (method !== 'PUT' && method !== 'POST') return request(input, init);
     const url = new URL(original?.url ?? String(input), endpoint || 'https://local.invalid');
+    if (rest && url.origin === rest.origin && url.pathname.startsWith(rest.pathname)) {
+      return request(input, init).then(checkRestResponse);
+    }
+    if (method !== 'PUT' && method !== 'POST') return request(input, init);
     let action: Permit['action'] = 'update';
     if (method === 'POST') {
       if (refresh && url.href === refresh.href) return refreshSession(input, init);

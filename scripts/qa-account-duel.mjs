@@ -1838,7 +1838,7 @@ async function exerciseDuels(browser,root,output) {
       const recovery=new Set()
       const showReadyError=paired60?Promise.withResolvers():null
       let readyLost=false,readyReads=0,readyLists=0,readStart=null
-      // The first result snapshot predates the 502 on the host's write.
+      // The first result snapshot predates the failed acknowledgement.
       // A fresh successful read is available only on the manual status check.
       const beforeCommit=paired60&&actor===host?Promise.withResolvers():null
       const failRead=beforeCommit?Promise.withResolvers():null
@@ -2085,7 +2085,8 @@ async function exerciseDuels(browser,root,output) {
                   // Inspect the stale empty snapshot before a fetch error can
                   // mask a retry button that should never have been offered.
                   await failRead.promise
-                  return route.fulfill({status:502,json:{message:'gateway'}})
+                  // A gateway array on 404 is not an empty result set.
+                  return route.fulfill({status:404,json:[]})
                 }
                 await confirmTime.promise
               }
@@ -2135,6 +2136,8 @@ async function exerciseDuels(browser,root,output) {
                 results.set(actor,{user_id:actor,username:names[actor],time_ms,distance_m})
                 if (results.size===2) duel.status='completed'
                 // Simulate a lost response after committing the first time.
+                // The SDK alone treats this blank 404 as a successful 204.
+                if(beforeCommit && results.size===1)return route.fulfill({status:404,body:''})
                 return results.size===1 ? route.fulfill({status:502,json:{message:'gateway'}})
                   : route.fulfill({json:results.get(actor)})
               }
