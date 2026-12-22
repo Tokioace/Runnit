@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 22. Dezember 2026 · V535 · Profilanlage und Berechtigungen der Testkopie · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 22. Dezember 2026 · V536 · Profilanlage nach der Wiederherstellung · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V535
+## Aktueller Prüfstand V536
+
+[V536](street-qa.md#v536) prüft in einer separaten Testdatenbank die Auswirkung des fehlenden Profiltriggers. Dieselben beiden künstlichen Konten müssen vor der Korrektur ohne Profil bleiben und danach zwei private Profile erhalten. Die Testkonten werden jeweils zurückgerollt. Der Bedienablauf der privaten Korrektur aus V535 bleibt unverändert.
+
+Der [PostgreSQL-Test von V535](https://github.com/Tokioace/Runnit/actions/runs/51074345145/job/157702777577) bestätigte beide Rücknahmen und die Speicherung mit passendem Gesamtinventar. Die [iOS-Vorbereitung](https://github.com/Tokioace/Runnit/actions/runs/51074345171) erzeugte Eingaben für Version 1.1 (1296) und bestand die synthetischen Swift-Tests. Der signierte Upload wurde übersprungen.
+
+## Prüfstand V535
 
 [V535](street-qa.md#v535) bietet einen separaten lokalen Abgleich für die bei der Wiederherstellung beobachteten Katalogunterschiede. Er ergänzt in der isolierten Testkopie den Trigger für die Profilanlage und fehlende Suchindizes. Er entfernt überzählige Rechte der beiden Clientrollen an bekannten Objekten. Der Gesamtvergleich bleibt verbindlich. Die bestehende Diagnose arbeitet weiterhin nur lesend.
 

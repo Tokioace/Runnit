@@ -230,6 +230,42 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO authenticated;
 FIXTURE
   echo '[sprint-catalog] disposable template and local grants prepared'
   old=$(copy_catalog_session < sprint_restore_inventory.sql)
+  # Exercise the trigger as the synthetic Auth owner, never as the operator.
+  # The same signup must fail to produce profiles on the broken control.
+  signup_probe() {
+    local state
+    state=$(copy_catalog_session <<'SIGNUP'
+BEGIN;
+DO $guard$
+BEGIN
+ IF current_database()<>'runnit_catalog_fixture'
+   OR to_regnamespace('runnit_rehearsal_fixture') IS NULL
+   OR NOT EXISTS(SELECT FROM public.users)
+ THEN RAISE EXCEPTION 'Disposable seeded copy required'; END IF;
+END
+$guard$;
+SET LOCAL ROLE supabase_auth_admin;
+INSERT INTO auth.users(id,email,raw_user_meta_data) VALUES
+ ('00000000-0000-4000-8000-000000000531','recovered-1@example.invalid',
+  '{"display_name":"  Sprint Neustart  ","leaderboard_opt_in":true}'),
+ ('00000000-0000-4000-8000-000000000532','recovered-2@example.invalid',
+  '{"display_name":"   "}');
+RESET ROLE;
+SELECT CASE WHEN count(*)=0 THEN 'absent'
+  WHEN count(*)=2 AND bool_and(leaderboard_opt_in IS FALSE AND joined_at IS NOT NULL)
+   AND count(*) FILTER (WHERE id='00000000-0000-4000-8000-000000000531' AND username='Sprint Neustart')=1
+   AND count(*) FILTER (WHERE id='00000000-0000-4000-8000-000000000532' AND username='Runnit-Läufer')=1
+   AND NOT has_function_privilege('anon','public.handle_new_auth_user()','EXECUTE')
+   AND NOT has_function_privilege('authenticated','public.handle_new_auth_user()','EXECUTE')
+   THEN 'private' ELSE 'unexpected' END
+FROM public.users WHERE id IN ('00000000-0000-4000-8000-000000000531','00000000-0000-4000-8000-000000000532');
+ROLLBACK;
+SIGNUP
+    )
+    [[ $state == "$1" ]] || { echo '[sprint-catalog] unexpected signup state' >&2; exit 1; }
+  }
+  signup_probe absent
+  [[ $(copy_catalog_session < sprint_restore_inventory.sql) == "$old" ]]
   projected=$({
     echo 'BEGIN; SET LOCAL client_min_messages=error;'
     copy_catalog_sql
@@ -256,6 +292,9 @@ SELECT EXISTS(SELECT FROM pg_trigger WHERE tgrelid='auth.users'::regclass
 VERIFY
   ) == t ]]
   echo '[sprint-catalog] wrong target and source change rolled back, verified copy committed'
+  signup_probe private
+  [[ $(copy_catalog_session < sprint_restore_inventory.sql) == "$projected" ]]
+  echo '[sprint-catalog] Auth owner: no profiles before repair, two private profiles after repair, signup rollback verified'
 )
 # Only these two generated scripts may inherit a restrictive runner umask.
 docker exec "$db" chmod 0644 /tmp/db/release-candidates/upgrade_sprint_slots.sql \
