@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 22. Dezember 2026 · V522 · Kontenerhalt bei einer gestörten Anmeldung · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 22. Dezember 2026 · V523 · Prüfung der Street-Dienste vor TestFlight · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V522
+## Aktueller Prüfstand V523
+
+Der Upload konnte bei funktionierender E-Mail-Konfiguration und aktiver 60-m-Schnittstelle trotz fehlender Strecken- und Community-Dienste die Serverprüfung bestehen. [V523](ios-native-preview.md#v523) verlangt bei ausgewähltem Upload zusätzlich ein aktuelles Ergebnis der 16 Katalogprüfungen. Die Vorbereitung und die letzte Prüfung des signierten Pakets nutzen dieselbe Funktion. Eine Probe ohne Upload kann weiter mit dem 951-Stand arbeiten.
+
+Die sechs [Prüfungen von V522](https://github.com/Tokioace/Runnit/commit/29972f46dd2defe410922f66079094903998b90f/checks) bestanden mit 2.950 Tests und der unsignierten Vorbereitung 1.1 (1281). Chromium bestätigte dasselbe Profil und den 60-m-Verlauf nach HTTP 500 und einer HTML-Antwort mit HTTP 403. Der isolierte Datenbanktest wies beide deaktivierten Verknüpfungsprüfungen und den verwaisten Sitzungsverweis zurück. Auf RUNNIT-BETA fehlten am 22. Dezember die 60-m-Funktion und alle 16 Street-Schnittstellen. Vor der echten Umstellung bleiben die unabhängige Wiederherstellung unter Schreibpause und die Abnahme der Dienste offen. Das iPhone-Upgrade, die Signatur und die externe Verfügbarkeit sind nicht belegt.
+
+## Prüfstand V522
 
 Eine HTML-Fehlerseite mit HTTP 403 oder eine unvollständige Antwort mit HTTP 400 konnte beim Erneuern einer abgelaufenen Sitzung die gespeicherte Anmeldung löschen. [V522](street-qa.md#v522) hält den Zugang bei unklarer Antwort gesperrt und bewahrt die Sitzung für den erneuten Versuch auf. Sechs eindeutige Ablehnungsgründe führen weiterhin zur Abmeldung. Die private Prüfung der 951-Kopie kontrolliert auch die Fremdschlüsselprüfung auf beiden Seiten und verwaiste Sitzungsverweise.
 

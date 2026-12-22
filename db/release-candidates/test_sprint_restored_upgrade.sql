@@ -44,6 +44,43 @@ $batch_access$;
 \ir rival_crew_messages.sql
 \ir shared_courses.sql
 \ir duel_replay.sql
+-- Only the restored fixture. Exercise hosted grants and a partial rollback
+-- while the old public sprint marker still succeeds.
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT EXECUTE ON FUNCTIONS TO service_role;
+\ir street_upload_capability.sql
+ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE EXECUTE ON FUNCTIONS FROM service_role;
+SET LOCAL ROLE anon;
+DO $available$
+BEGIN
+ IF public.runnit_street_capability() IS DISTINCT FROM 'runnit/street-v1'
+ THEN RAISE EXCEPTION 'No anonymous Street capability'; END IF;
+END
+$available$;
+RESET ROLE;
+SAVEPOINT missing_course;
+ALTER FUNCTION public.save_private_course(uuid,uuid,text,jsonb,uuid) RENAME TO missing_private_course;
+SET LOCAL ROLE anon;
+DO $missing$
+BEGIN
+ IF public.runnit_sprint_capability() IS DISTINCT FROM 'runnit/sprint-60-v1'
+ OR public.runnit_street_capability() IS NOT NULL
+ THEN RAISE EXCEPTION 'Missing course service was not detected'; END IF;
+END
+$missing$;
+ROLLBACK TO SAVEPOINT missing_course;
+RELEASE SAVEPOINT missing_course;
+SAVEPOINT unsafe_calendar;
+GRANT EXECUTE ON FUNCTION public.rival_calendar(uuid) TO anon;
+SET LOCAL ROLE anon;
+DO $unsafe$
+BEGIN
+ IF public.runnit_street_capability() IS NOT NULL
+ THEN RAISE EXCEPTION 'Invalid calendar grants were not detected'; END IF;
+END
+$unsafe$;
+ROLLBACK TO SAVEPOINT unsafe_calendar;
+RELEASE SAVEPOINT unsafe_calendar;
+\echo [street-upload] anonymous catalog check rejected missing course and unsafe calendar access
 DO $guard$
 DECLARE clock_state record; pair_state record;
 BEGIN

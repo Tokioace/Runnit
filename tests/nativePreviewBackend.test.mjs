@@ -496,11 +496,13 @@ test('upload without optional account features also requires the exact live spri
   const request=async(url,init)=>{
    calls.push([url,init.method,init.body]);
    if(calls.length===1)return Response.json({external:{email:true}});
+   if(calls.length===3)return Response.json('runnit/street-v1');
    return response;
   };
   await checkTestBackend(config,request,{internalBeta:true,upload:true});
   assert.deepEqual(calls,[[config.VITE_SUPABASE_URL+'/auth/v1/settings','GET',undefined],
-   [config.VITE_SUPABASE_URL+'/rest/v1/rpc/runnit_sprint_capability','POST','{}']]);
+   [config.VITE_SUPABASE_URL+'/rest/v1/rpc/runnit_sprint_capability','POST','{}'],
+   [config.VITE_SUPABASE_URL+'/rest/v1/rpc/runnit_street_capability','POST','{}']]);
  };
  await probe(Response.json(token));
  for(const response of [new Response('details',{status:404}),Response.json([token]),
@@ -512,6 +514,34 @@ test('upload without optional account features also requires the exact live spri
   await assert.rejects(checkTestBackend(synthetic,assert.fail,options),/Invalid TestFlight upload target/);
  const source=readFileSync(new URL('../scripts/build-native-preview-web.mjs',import.meta.url),'utf8');
  assert.match(source,/await checkTestBackend\(config,fetch,\{\s*internalBeta,upload:process.env.RUNNIT_UPLOAD_TESTFLIGHT==='true'/);
+});
+test('an upload rejects missing Street services even when email and 60 m work',async()=>{
+ const config=previewEnvironment({...internalEnv,RUNNIT_UPLOAD_TESTFLIGHT:'true'});
+ const version='runnit/street-v1';
+ const valid={ok:true,status:200,redirected:false,json:async()=>version};
+ for(const patch of [{status:404,ok:false},{status:206},{redirected:true},{json:async()=>null},
+   {json:async()=>[version]},{json:async()=>true},{json:async()=>'runnit/street-v0'},
+   {json:async()=>{throw Error('private reply');}},undefined]){
+  const calls=[];
+  const probe=checkTestBackend(config,async(url,options)=>{
+   if(url.endsWith('/auth/v1/settings'))return Response.json({external:{email:true}});
+   if(url.endsWith('/runnit_sprint_capability'))return Response.json('runnit/sprint-60-v1');
+   calls.push([url,options]);
+   return {...valid,...patch};
+  },{internalBeta:true,upload:true});
+  if(patch)await assert.rejects(probe,{message:'Street services unconfirmed on RUNNIT-BETA'});
+  else await probe;
+  assert.equal(calls.length,1);
+  const [[url,options]]=calls;
+  assert.equal(url,config.VITE_SUPABASE_URL+'/rest/v1/rpc/runnit_street_capability');
+  assert.equal(options.method,'POST');
+  assert.equal(options.body,'{}');
+  assert.equal(options.redirect,'error');
+  assert.equal(options.cache,'no-store');
+  assert.ok(options.signal instanceof AbortSignal);
+  assert.deepEqual(options.headers,{apikey:config.VITE_SUPABASE_ANON_KEY,'Content-Type':'application/json',
+   'x-client-info':'runnit/sprint-60-v1'});
+ }
 });
 test('reviewed content never enters the signing or simulator jobs',()=>{
  const flow=readFileSync(new URL('../.github/workflows/ios-preview.yml',import.meta.url),'utf8');
@@ -593,24 +623,28 @@ test('signed app rechecks the verified project after preparation and fails on a 
  const url=config.VITE_SUPABASE_URL,key=config.VITE_SUPABASE_ANON_KEY;
  const write=value=>writeFileSync(join(assets,'index.js'),JSON.stringify(value));
  write([url,key,url,key]);
- let online=true;
+ let offline;
  const calls=[];
  const request=async(endpoint,options)=>{
   calls.push([endpoint,options.headers.apikey]);
   if(endpoint===url+'/auth/v1/settings')return Response.json({external:{email:true}});
-  return online?Response.json('runnit/sprint-60-v1'):new Response('private failure',{status:404});
+  if(endpoint===offline)return new Response('private failure',{status:404});
+  return Response.json(endpoint===sprint?'runnit/sprint-60-v1':'runnit/street-v1');
  };
+ const sprint=url+'/rest/v1/rpc/runnit_sprint_capability',street=url+'/rest/v1/rpc/runnit_street_capability';
  await checkTestBackend(config,request,{internalBeta:true,upload:true});
- online=false;
+ offline=sprint;
  await assert.rejects(checkSignedBackend(directory,request),/Current sprint contract unconfirmed/);
- online=true;
+ offline=street;
+ await assert.rejects(checkSignedBackend(directory,request),/Street services unconfirmed/);
+ offline=undefined;
  await checkSignedBackend(directory,request);
- assert.deepEqual(calls,Array(3).fill([[url+'/auth/v1/settings',key],
-  [url+'/rest/v1/rpc/runnit_sprint_capability',key]]).flat());
+ const full=[[url+'/auth/v1/settings',key],[sprint,key],[street,key]];
+ assert.deepEqual(calls,[...full,...full.slice(0,2),...full,...full]);
  for(const content of [[url],[key],[url,key,key+'X'],[url,key,'https://abcdefghijklmnopqrst.supabase.co'],
    ['https://abcdefghijklmnopqrst.supabase.co',key]]){
   write(content);
   await assert.rejects(checkSignedBackend(directory,request),/configuration/);
  }
- assert.equal(calls.length,6);
+ assert.equal(calls.length,11);
 });

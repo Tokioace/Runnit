@@ -2400,3 +2400,9 @@ Beim Tippen den Abruf des exakten Duells anhalten. Die Gerätezeit zwei Minuten 
 Die abgelaufene synthetische 951-Anmeldung im regulären Einstieg zuerst mit HTTP 500 und danach mit einer HTML-Fehlerseite mit HTTP 403 konfrontieren. Nach der ersten erfolgreichen Erneuerung und erneutem Öffnen müssen dasselbe Profil und die 60-m-Zeit vorliegen. Im SDK-Test zusätzlich abgebrochene Antworten und unbekannte Fehler prüfen. Kein Zugriff aus der abgelaufenen Sitzung, keine Löschung und kein Ersatz der späteren Anmeldung. Bei eindeutigem Widerruf bleibt das Profil auch nach dem Neustart verborgen. Den echten Schlüsselbund und den verbundenen Auth-Dienst separat prüfen.
 
 Nur auf der synthetischen dritten PG17-Kopie die internen Trigger von auth.refresh_tokens und auth.sessions einzeln deaktivieren. Danach mit ausgesetzter Prüfung einen verwaisten Verweis anlegen und die Prüfung vor dem Lesen wieder aktivieren. In allen drei Fällen muss der Abgleich mit RNAUT stoppen und nach Rücknahme wieder exakt den vorherigen Bestand erkennen. Keine Testschreibvorgänge am echten Server oder dessen Sicherung.
+
+## V523
+
+Beim simulierten TestFlight-Upload nach erfolgreicher Anmelde- und Sprintprüfung eine fehlende oder fehlerhafte Street-Antwort einspeisen. Auch nach einer erfolgreichen Vorbereitung muss der zweite Abruf mit den Daten des signierten Pakets einen zwischenzeitlichen Ausfall erkennen. Bei einem Fehler keine Serverantwort protokollieren.
+
+Nur auf der isolierten 951-Kopie den [SQL-Kandidaten](ios-native-preview.md#v523) nach den Strecken- und Community-Diensten einspielen. Vorübergehend die Speicherfunktion für private Strecken umbenennen und separat ein unzulässiges Leserecht für den Kalender erteilen. Die anonyme Katalogprüfung muss jeweils NULL liefern. Nach Rücknahme beider Änderungen und Neustart in einer neuen Verbindung die Versionskennung erneut prüfen. Keine dieser Änderungen auf einem verbundenen Projekt ausführen.

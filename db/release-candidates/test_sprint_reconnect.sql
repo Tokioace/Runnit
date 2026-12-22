@@ -7,7 +7,8 @@ DO $guest$
 BEGIN
  IF current_database()<>'runnit_951_restored' OR current_setting('request.headers',true) IS NOT NULL
  OR public.runnit_sprint_capability() IS DISTINCT FROM 'runnit/sprint-60-v1'
- THEN RAISE EXCEPTION 'Anonymous sprint capability unavailable after commit'; END IF;
+ OR public.runnit_street_capability() IS DISTINCT FROM 'runnit/street-v1'
+ THEN RAISE EXCEPTION 'Anonymous sprint or Street capability unavailable after commit'; END IF;
 END
 $guest$;
 RESET ROLE;

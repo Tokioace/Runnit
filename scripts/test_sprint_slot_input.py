@@ -98,11 +98,25 @@ class SprintInputTest(unittest.TestCase):
         self.assertIn('CREATE TEMP VIEW sprint_street_contract AS\n' + inventory, fixture_probe())
         self.assertNotIn('sprint_street_contract', real + synthetic)
 
+    def test_anonymous_street_check_uses_the_reviewed_catalog_query(self):
+        generate = runpy.run_path(str(Path(__file__).with_name('build-street-capability.py')))['candidate']
+        _, query = read_candidate(builder['SOURCE'], 'street_contract_preflight.sql')
+        output = generate(query)
+        body = output.split('$street$')[1]
+        self.assertEqual(body.split('FROM (\n', 1)[1].split('\n) AS inventory')[0], query[:-1])
+        self.assertIn('LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog', output)
+        self.assertNotIn('CREATE OR REPLACE', output)
+        self.assertNotIn('runnit_street_capability', real + synthetic)
+        for injection in ('SELECT 1;', '$street$', '$install$', r'\ir other.sql'):
+            with self.assertRaises(ValueError):
+                generate(query.replace('FROM contract;', injection + '\nFROM contract;'))
+
     def test_recovered_copy_uses_original_rpc_digests_and_unchanged_upgrade(self):
         source = builder['SOURCE']
         recovery = (source / 'test_sprint_restored_upgrade.sql').read_text(encoding='utf-8')
         self.assertEqual(re.findall(r'^\\ir (.+)$', recovery, re.M),
-                         ['upgrade_sprint_slots.sql', 'history_pair_batch.sql', 'test_clock_in_transaction.sql', *street_order])
+                         ['upgrade_sprint_slots.sql', 'history_pair_batch.sql', 'test_clock_in_transaction.sql', *street_order,
+                          'street_upload_capability.sql'])
         self.assertTrue(recovery.endswith('COMMIT;\n'))
         self.assertIn("current_database()<>'runnit_951_restored'", recovery)
         self.assertIn("current_database()<>'runnit_951_restored'", synthetic)

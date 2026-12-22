@@ -35,17 +35,21 @@ export async function checkTestBackend(config,request=fetch,{internalBeta=false,
  // Every upload needs the live 60 m contract, even with optional
  // account screens disabled. An export-only rehearsal may use 951.
  if(internalBeta&&(upload||config.VITE_ACCOUNT_DELETION_REQUESTS_ENABLED==='true')){
-  // Read only the same anonymous, zero-argument capability as the client.
-  // Never create a user or submit a deletion request during preparation.
-  const capability='runnit/sprint-60-v1';
-  try{
-   const result=await request(config.VITE_SUPABASE_URL+'/rest/v1/rpc/runnit_sprint_capability',{
-    method:'POST',headers:{apikey:config.VITE_SUPABASE_ANON_KEY,'Content-Type':'application/json',
-     'x-client-info':capability},body:'{}',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(10000)
-   });
-   if(result.ok && result.status===200 && !result.redirected && await result.json()===capability)return;
-  }catch{ /* Do not forward untrusted backend text to the build log. */ }
-  throw Error('Current sprint contract unconfirmed on RUNNIT-BETA');
+  const client='runnit/sprint-60-v1';
+  async function confirm(name,expected,error){
+   try{
+    const result=await request(config.VITE_SUPABASE_URL+'/rest/v1/rpc/'+name,{
+     method:'POST',headers:{apikey:config.VITE_SUPABASE_ANON_KEY,'Content-Type':'application/json',
+      'x-client-info':client},body:'{}',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(10000)
+    });
+    if(result.ok && result.status===200 && !result.redirected && await result.json()===expected)return;
+   }catch{ /* Never forward backend responses to the signing log. */ }
+   throw Error(error);
+  }
+  await confirm('runnit_sprint_capability',client,'Current sprint contract unconfirmed on RUNNIT-BETA');
+  // The sprint upgrade can succeed before courses and rivals are installed.
+  // Read only a catalog verdict. Never invoke account RPCs from the build.
+  if(upload)await confirm('runnit_street_capability','runnit/street-v1','Street services unconfirmed on RUNNIT-BETA');
  }
 }
 
@@ -76,7 +80,7 @@ if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){
   if(process.argv.length!==3)throw Error();
   await checkSignedBackend(process.argv[2]);
  }catch{
-  console.error('Signed beta backend or 60 m capability unconfirmed. Upload stopped.');
+  console.error('Signed beta backend, 60 m or Street services unconfirmed. Upload stopped.');
   process.exitCode=1;
  }
 }
