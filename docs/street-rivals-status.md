@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 22. Dezember 2026 · V532 · Privater Vergleich der Testkopie · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 22. Dezember 2026 · V533 · Unterschiede der Testkopie eingrenzen · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V532
+## Aktueller Prüfstand V533
+
+[V533](street-qa.md#v533) ergänzt bei abweichendem Inventar einen privaten, lesenden Vergleich nach 27 Bereichen. Er trennt zum Beispiel Änderungen an Anmeldesitzungen von Profilen, Duellen und Tabellenrechten. Die Ursache der gemeldeten Abweichung ist offen. Die Serverumstellung bleibt ausgesetzt.
+
+In [V532](https://github.com/Tokioace/Runnit/actions/runs/51063383930/job/157665198203) erreichte der simulierte Ausfall die Freigabeabfrage während der Wiedergabe nicht innerhalb der 15 Sekunden. Die Ursache ist ungeklärt. Der Browsertest wartet nun nach der Tempowahl eine erfolgreiche Statusantwort ab, bevor er die Wiedergabe und die nächste Störung prüft. Die App und ihre Fristen bleiben unverändert. Die übrigen fünf Workflows von V532 bestanden, darunter 2.965 Tests und die isolierte SQL-Probe.
+
+## Prüfstand V532
 
 [V532](street-qa.md#v532) kann in einer privaten Sitzung die Datenbank eines verknüpften Supabase-Projekts vor und nach der isolierten Testkopie lesen. Auf dem Host genügt die CLI-Anmeldung auch ohne installierten PostgreSQL-Client. Der Vergleich prüft Cluster, Zugriffsregeln, Tabellen und Inventare. Die echte Übereinstimmung und eine durchgängige Schreibpause sind noch offen.
 

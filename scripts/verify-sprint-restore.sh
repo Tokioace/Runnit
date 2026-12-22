@@ -7,8 +7,8 @@ umask 077
 ulimit -c 0
 mode=${1:-}
 if [[ -n ${CI:-} || -n ${GITHUB_ACTIONS:-} ]] ||
-   ! [[ $# == 0 || ( $# == 1 && ( $mode == --local-copy || $mode == --compare-local || $mode == --probe-linked ) ) ]]; then
-  echo 'Private operator session required. Optional: --local-copy, --compare-local or --probe-linked.' >&2
+   ! [[ $# == 0 || ( $# == 1 && ( $mode == --local-copy || $mode == --compare-local || $mode == --probe-linked || $mode == --diagnose-linked ) ) ]]; then
+  echo 'Private operator session required. Optional: --local-copy, --compare-local, --probe-linked or --diagnose-linked.' >&2
   exit 2
 fi
 cd -- "$(dirname -- "$0")/../db/release-candidates"
@@ -39,8 +39,8 @@ inventory() {
   local report
   if [[ $1 == local ]]; then
     report=$(local_inventory "$cid" postgres) || return 1
-  elif [[ $mode == --probe-linked && $1 == runnit_beta_source ]]; then
-    report=$(python3 -I -B ../../scripts/sprint-linked-read.py) || return 1
+  elif [[ ( $mode == --probe-linked || $mode == --diagnose-linked ) && $1 == runnit_beta_source ]]; then
+    report=$(python3 -I -B ../../scripts/sprint-linked-read.py "$mode") || return 1
   else
     report=$(env -i HOME="$HOME" PATH="$PATH" PGCONNECT_TIMEOUT=10 \
       psql -X -qAtw -v ON_ERROR_STOP=1 -d "service=$1 sslmode=verify-full gssencmode=disable" \
@@ -53,7 +53,11 @@ inventory() {
     return 1
   fi
   report=${report#*$'\n'}
-  [[ $report =~ ^[a-f0-9]{64}\|[a-f0-9]{64}$ ]] || { echo STOP_INVENTAR >&2; return 1; }
+  local pattern='^[a-f0-9]{64}\|[a-f0-9]{64}$'
+  if [[ $mode == --diagnose-linked ]]; then
+    pattern='^[a-f0-9]{64}\|[a-f0-9]{64}(:[a-f0-9]{64}){27}$'
+  fi
+  [[ $report =~ $pattern ]] || { echo STOP_INVENTAR >&2; return 1; }
   printf '%s' "$report"
 }
 
@@ -82,8 +86,23 @@ elif [[ $source_before != "$source_after" ]]; then
   echo STOP_SERVER_GEAENDERT >&2
 elif [[ ${source_before#*|} != "${restored#*|}" ]]; then
   echo INVENTAR_ABWEICHEND >&2
+  if [[ $mode == --diagnose-linked ]]; then
+    # Position zero is the full digest, never print any values from SQL.
+    names=(GESAMT
+      AUTH_KONTEN AUTH_SITZUNGEN AUTH_VERSION AUTH_SONSTIGE PROFILE DUELLE GHOST
+      WEITERE_DATEN TABELLEN SEQUENZEN RLS ROLLEN VERBINDUNG REALTIME ERWEITERUNGEN
+      SCHEMATA SICHTEN STANDARDRECHTE FUNKTIONEN TRIGGER INDIZES REGELN SPALTEN
+      TABELLENRECHTE SCHEMARECHTE FUNKTIONSRECHTE SPALTENRECHTE)
+    IFS=: read -r -a src <<< "${source_before#*|}"
+    IFS=: read -r -a dst <<< "${restored#*|}"
+    diff=()
+    for ((i=1;i<${#names[@]};i++)); do
+      if [[ ${src[i]} != "${dst[i]}" ]]; then diff+=("${names[i]}"); fi
+    done
+    echo "ABWEICHUNG ${diff[*]:-NICHT_ZUGEORDNET}" >&2
+  fi
 else
-  if [[ $mode == --probe-linked ]]; then
+  if [[ $mode == --probe-linked || $mode == --diagnose-linked ]]; then
     echo 'MOMENTAUFNAHME_OK (kein Nachweis einer Schreibpause)'
   else
     echo '951 preflight passed on distinct clusters with matching inventories. Separate recovery checks still required.'

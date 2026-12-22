@@ -21,7 +21,11 @@ local_sql() {
   while IFS= read -r line; do
     case "$line" in
       '\ir sprint_slot_input_preflight.sql'|'\ir sprint_restore_inventory.sql')
-        cat -- "${line#* }" || return 1 ;;
+        if [[ ${mode:-} == --diagnose-linked && ${line#* } == sprint_restore_inventory.sql ]]; then
+          python3 -I -B ../../scripts/sprint-linked-read.py --sections-sql || return 1
+        else
+          cat -- "${line#* }" || return 1
+        fi ;;
       \\*) return 1 ;;
       *) printf '%s\n' "$line" ;;
     esac

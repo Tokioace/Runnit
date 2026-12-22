@@ -351,7 +351,16 @@ case "$scenario" in
      for ((i=1;i<18;i++)); do printf '|t'; done
      [[ $scenario != invalid ]] || printf '|f' ;;
 esac
-printf '\n%064d|%064d\n' "0x$instance" "0x$data"
+printf '\n%064d|%064d' "0x$instance" "0x$data"
+if grep -q 'groups_by_kind' "$HOME/sql"; then
+  for ((i=1;i<=27;i++)); do
+    value=b
+    if [[ $scenario == drift && ( $i == 2 || $i == 24 || $i == 27 ) ]]; then value=d; fi
+    if [[ $scenario == incomplete && $i == 27 ]]; then break; fi
+    printf ':%064d' "0x$value"
+  done
+fi
+printf '\n'
 """)
             stub.chmod(0o700)
             (root / 'psql').symlink_to(stub)
@@ -383,6 +392,9 @@ else:
     result = {'encode': '0'*62+'10', 'current_setting': '0'*62+'11'}
     if case == 'changed' and (home/'sql').exists():
         result['current_setting'] = 'f'*64
+    if 'groups_by_kind' in sql:
+        (home/'sections').write_text(sql)
+        result['current_setting'] += (':' + '0'*62 + '11') * (26 if case == 'short-server' else 27)
     if case == 'bad-json':
         print('private-result')
         sys.exit(0)
@@ -402,6 +414,12 @@ print(json.dumps([result]))
                 expected = INVENTORY.with_name('sprint_restore_951.sql').read_text()
                 for path in (INVENTORY.with_name('sprint_slot_input_preflight.sql'), INVENTORY):
                     expected = expected.replace(r'\ir ' + path.name + '\n', path.read_text())
+                if args == ('--diagnose-linked',):
+                    parts = (root / 'sections').read_text()
+                    self.assertIn('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;', parts)
+                    self.assertIn('AS label,', parts)
+                    self.assertTrue(parts.endswith('ROLLBACK;\n'))
+                    expected = expected.replace(INVENTORY.read_text(), parts)
                 self.assertEqual((root / 'sql').read_text(), expected)
             return proc.returncode, commands.read_text().splitlines() if commands.exists() else [], output
 
@@ -465,6 +483,24 @@ print(json.dumps([result]))
                     self.assertEqual(calls, ['checks', 'inventory', 'copy', 'checks', 'inventory'])
                 else:
                     self.assertNotIn('copy', calls)
+
+    def test_linked_sections_preserve_checks_and_report_only_fixed_labels(self):
+        for case, message in [('match', 'MOMENTAUFNAHME_OK'), ('changed', 'STOP_SERVER_GEAENDERT'),
+                              ('same', 'STOP_GLEICHER_CLUSTER'), ('incomplete', 'STOP_INVENTAR'),
+                              ('short-server', 'STOP_SERVER_INVENTAR'), ('denied', 'STOP_ANMELDUNG'),
+                              ('connected', 'STOP_NETZ'), ('reconnected', 'STOP_NETZ'),
+                              ('drift', 'ABWEICHUNG AUTH_SITZUNGEN TABELLENRECHTE SPALTENRECHTE')]:
+            with self.subTest(case=case):
+                code, calls, output = self.local_copy(case, '--diagnose-linked')
+                self.assertEqual(code, 0 if case == 'match' else 1)
+                self.assertIn(message, output)
+                if case != 'drift':
+                    self.assertNotIn('ABWEICHUNG ', output)
+                if case in ('match', 'changed', 'same', 'drift'):
+                    self.assertEqual(calls, ['checks', 'inventory', 'copy', 'checks', 'inventory'])
+                if case in ('short-server', 'denied', 'connected'):
+                    self.assertNotIn('copy', calls)
+        self.assertEqual(self.local_copy('match', '--diagnose-linked', CI='true')[:2], (2, []))
 
     def test_requires_distinct_clusters_and_stable_source(self):
         self.assertEqual(self.exercise('match'), (0, ['source', 'recovery', 'source']))

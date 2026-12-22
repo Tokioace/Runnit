@@ -1535,6 +1535,17 @@ function sharedDuelReplay(duel,results,output){
     const tempo=button(page,'Wiedergabetempo')
     for(let i=0;i<4;i++)await tempo.click()
     assert.equal(await tempo.textContent(),'0,25×')
+    // A previous status request can still be in flight after the seek and
+    // tempo changes. Align playback with a completed, successful poll so the
+    // injected failure belongs to the next real check on the moving lane.
+    const approved=await page.waitForResponse(response=>{
+      const req=response.request()
+      return new URL(response.url()).pathname==='/rest/v1/rpc/duel_replay'&&
+        req.method()==='POST'&&req.postDataJSON()?.p_action==='status'
+    },{timeout:15000})
+    assert.equal(approved.status(),200)
+    assert.equal((await approved.json()).state,'ready')
+    assert.ok(await page.locator(pair).isVisible())
     await button(page,'Replay starten').click()
     await page.waitForFunction(()=>{
       const panel=document.querySelector('.duel-pair-replay')

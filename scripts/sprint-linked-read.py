@@ -36,19 +36,82 @@ def query(ref, directory, sql):
     return rows[0]
 
 
+# The canonical digest remains first. Only the optional diagnostic reads
+# append hashes of fixed categories, in the same repeatable-read snapshot.
+# Accept only the pinned query and require every anchor exactly once.
+def with_sections(inventory):
+    sql = inventory.decode('utf-8')
+    for anchor, expanded in (
+        ("sequence_state jsonb;",
+         """sequence_state jsonb;
+  sections jsonb := '{}'::jsonb;
+  category text;
+  entries text[];"""),
+        ("manifest := manifest || to_jsonb(t)::text || digest;",
+         """manifest := manifest || to_jsonb(t)::text || digest;
+    category := CASE
+      WHEN t.nspname='auth' AND t.relname IN ('users','identities') THEN 'AUTH_KONTEN'
+      WHEN t.nspname='auth' AND t.relname IN ('sessions','refresh_tokens') THEN 'AUTH_SITZUNGEN'
+      WHEN t.nspname='auth' AND t.relname='schema_migrations' THEN 'AUTH_VERSION'
+      WHEN t.nspname='auth' THEN 'AUTH_SONSTIGE'
+      WHEN t.nspname='public' AND t.relname='users' THEN 'PROFILE'
+      WHEN t.nspname='public' AND t.relname IN ('duels','duel_results') THEN 'DUELLE'
+      WHEN t.nspname='public' AND t.relname IN ('ghost_runs','ghost_run_sessions') THEN 'GHOST'
+      ELSE 'WEITERE_DATEN' END;
+    sections := sections || jsonb_build_object(category,
+      coalesce(sections->>category,'') || jsonb_build_array(t.nspname,t.relname,digest)::text);
+    sections := sections || jsonb_build_object('TABELLEN',
+      coalesce(sections->>'TABELLEN','') || to_jsonb(t)::text);"""),
+        ("manifest := manifest || to_jsonb(t)::text || sequence_state::text;",
+         """manifest := manifest || to_jsonb(t)::text || sequence_state::text;
+    sections := sections || jsonb_build_object('SEQUENZEN',
+      coalesce(sections->>'SEQUENZEN','') || to_jsonb(t)::text || sequence_state::text);"""),
+        ("    INTO STRICT digest\n    FROM (",
+         """    , array_agg(item)
+    INTO STRICT digest, entries
+    FROM ("""),
+        ("  PERFORM set_config('runnit.restore_inventory',digest,true);",
+         """  SELECT sections || coalesce(jsonb_object_agg(label,content),'{}'::jsonb)
+    INTO STRICT sections
+    FROM (
+      SELECT CASE WHEN jsonb_typeof(val::jsonb)='object' THEN 'policy'
+                  WHEN val::jsonb->>0='grant' THEN 'grant_' || (val::jsonb->>1)
+                  ELSE val::jsonb->>0 END AS label,
+             string_agg(val,'' ORDER BY val COLLATE "C") AS content
+      FROM unnest(entries) AS items(val) GROUP BY 1
+    ) groups_by_kind;
+  SELECT digest || ':' || string_agg(
+    encode(sha256(convert_to(coalesce(sections->>label,''),'UTF8')),'hex'),':' ORDER BY ord)
+    INTO STRICT digest FROM unnest(ARRAY['AUTH_KONTEN','AUTH_SITZUNGEN','AUTH_VERSION','AUTH_SONSTIGE','PROFILE','DUELLE','GHOST','WEITERE_DATEN','TABELLEN','SEQUENZEN','policy','gateway_membership','database_connect','publication','extension','schema','view','default_grant','routine','trigger','index','constraint','column','grant_relation','grant_schema','grant_routine','grant_column']) WITH ORDINALITY AS labels(label,ord);
+  PERFORM set_config('runnit.restore_inventory',digest,true);"""),
+    ):
+        if sql.count(anchor) != 1:
+            raise SystemExit('STOP_PRUEFDATEI')
+        sql = sql.replace(anchor, expanded)
+    return sql.encode('utf-8')
+
+
 def main():
-    if len(sys.argv) != 1 or os.getenv('CI') or os.getenv('GITHUB_ACTIONS') or not stat.S_ISFIFO(os.fstat(1).st_mode):
+    if sys.argv[1:] not in ([], ['--probe-linked'], ['--diagnose-linked'], ['--sections-sql']):
         raise SystemExit('STOP_KONTEXT')
+    if os.getenv('CI') or os.getenv('GITHUB_ACTIONS') or not stat.S_ISFIFO(os.fstat(1).st_mode):
+        raise SystemExit('STOP_KONTEXT')
+    preflight = approved('sprint_slot_input_preflight.sql',
+                         '95bf19d453e6ae9e580627e3004b2d4b98a001e5d114f8e9f6ff3cf0eab3cbd4')
+    inventory = approved('sprint_restore_inventory.sql',
+                         '474ab502863d26a52cfa09b1d16fe1b6fb678be5ae3f8a3601ced3fce7c6e95c')
+    detailed = sys.argv[1:] in (['--diagnose-linked'], ['--sections-sql'])
+    if detailed:
+        inventory = with_sections(inventory)
+    if sys.argv[1:] == ['--sections-sql']:
+        sys.stdout.buffer.write(inventory)
+        return
     link = Path.home() / 'runnit-check/supabase/.temp/project-ref'
     if not link.is_file() or link.is_symlink():
         raise SystemExit('STOP_PROJEKT')
     ref = link.read_text().strip()
     if not re.fullmatch('[a-z0-9]{20}', ref):
         raise SystemExit('STOP_PROJEKT')
-    preflight = approved('sprint_slot_input_preflight.sql',
-                         '95bf19d453e6ae9e580627e3004b2d4b98a001e5d114f8e9f6ff3cf0eab3cbd4')
-    inventory = approved('sprint_restore_inventory.sql',
-                         '474ab502863d26a52cfa09b1d16fe1b6fb678be5ae3f8a3601ced3fce7c6e95c')
     with tempfile.TemporaryDirectory(dir=Path.home()) as directory:
         checks = query(ref, directory, b'BEGIN ISOLATION LEVEL READ COMMITTED READ ONLY;\n'
                        b"SET LOCAL lock_timeout='2s'; SET LOCAL statement_timeout='60s';\n"
@@ -56,8 +119,10 @@ def main():
         if len(checks) != 18 or not all(value is True for value in checks.values()):
             raise SystemExit('STOP_SERVER_951')
         row = query(ref, directory, inventory)
-        if set(row) != {'encode', 'current_setting'} or not all(
-                isinstance(v, str) and re.fullmatch('[0-9a-f]{64}', v) for v in row.values()):
+        pattern = '[0-9a-f]{64}' + ('(:[0-9a-f]{64}){27}' if detailed else '')
+        if (set(row) != {'encode', 'current_setting'}
+                or not isinstance(row['encode'], str) or not re.fullmatch('[0-9a-f]{64}', row['encode'])
+                or not isinstance(row['current_setting'], str) or not re.fullmatch(pattern, row['current_setting'])):
             raise SystemExit('STOP_SERVER_INVENTAR')
         # stdout is the private pipe to the parent shell. Never print diagnostics here.
         print('|'.join(['t'] * 18))

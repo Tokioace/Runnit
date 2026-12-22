@@ -2468,3 +2468,11 @@ Nur privat und nach Kontrolle der Projektverknüpfung in `~/runnit-check` den Be
 Der Leser akzeptiert nur die festgelegten SQL-Dateien nach Prüfung ihrer SHA-256-Werte. Beide Transaktionen sind explizit lesend und enden mit ROLLBACK. Der CLI-Filter für einfache SELECT-Anweisungen akzeptiert die Transaktionsgrenzen und den DO-Block nicht. Deshalb bestätigt das Skript ausschließlich die festgelegten Abfragen selbst. Der private libpq-Prüfweg bleibt unverändert verfügbar.
 
 Bei `STOP_ANMELDUNG` zuerst die CLI-Anmeldung prüfen. Bei `STOP_SERVER_GEAENDERT` war die Quelle instabil. `INVENTAR_ABWEICHEND` bedeutet, dass die beiden Lesungen der Quelle übereinstimmten und die Kopie abwich. `MOMENTAUFNAHME_OK` belegt die Übereinstimmung zum Prüfzeitpunkt. Für die Freigabe bleiben ein unabhängiger Vergleich unter Schreibpause, Anmelde- und Wiederanlauftests sowie die gesonderte Serverfreigabe erforderlich.
+
+## V533
+
+Wenn die Momentaufnahme von V532 abweicht, in derselben privaten Umgebung `bash scripts/verify-sprint-restore.sh --diagnose-linked` starten. Der Vergleich prüft weiterhin alle 18 Bedingungen und den vollständigen Inventarwert. Beide Lesungen der Quelle müssen auch in den Teilwerten übereinstimmen. Bei gleicher Clusterkennung, unvollständiger Antwort oder Netzwerkanschluss der Kopie abbrechen. Keine Werte der Datenbank oder Prüfsummen ausgeben.
+
+Die zusätzliche Zeile `ABWEICHUNG` nennt nur feste Bereiche. Die ersten acht Bereiche vergleichen Tabelleninhalte samt Tabellennamen. Leere oder fehlende Tabellen und eine andere Spaltenfolge können deshalb ebenfalls einen Unterschied auslösen. TABELLEN erfasst Eigentümer und RLS-Merkmale, SEQUENZEN die Zuordnung und den Zählerstand. Die restlichen Kategorien unterscheiden Definitionen und Rechte. Bei NICHT_ZUGEORDNET bleibt der Gesamtvergleich gesperrt. Keine Rechte automatisch ergänzen, Daten überspringen oder eine Abweichung als Freigabe behandeln.
+
+Im 60-m-Duell bei Vierteltempo vor dem Start eine echte erfolgreiche Statusantwort abwarten. Die Uhr muss laufen, bevor die nächste Statusabfrage fehlschlägt. Innerhalb von 15 Sekunden die Fehlermeldung und das Entfernen der Gegenspur prüfen. Nach manueller Freigabe muss der eigene Lauf am gehaltenen Zeitpunkt pausiert bleiben.
