@@ -434,27 +434,47 @@ try {
     for(const kit of [capri, {...capri,fabric:2}, {...coachLooks.Zak,top:6,legs:4}]){
       // Neither an outdated material pass nor an unmarked body should
       // appear, even if the cached preferences match the requested kit.
-      await page.evaluate(([k,art,kit])=>{
+      // Only the first look loses its full-size export. Verify that the
+      // fallback still displays the correct outfit without changing storage.
+      const fallback=kit===capri
+      await page.evaluate(([k,art,kit,fallback])=>{
+        if(fallback){
+          const proto=HTMLCanvasElement.prototype,encode=proto.toDataURL
+          window.restoreBodyEncoder=()=>{proto.toDataURL=encode}
+          proto.toDataURL=function(...args){
+            if(args[0]==='image/webp'&&this.width===352&&this.height===752){
+              window.restoreBodyEncoder()
+              window.bodyExportFailed=true
+              throw new Error('Simulated full-size export failure')
+            }
+            return encode.apply(this,args)
+          }
+        }
         const old=document.querySelector('.st-plinth image')?.getAttribute('href')
         window.oldBody=old
         if(old?.startsWith('data:image/'))localStorage.setItem(art,JSON.stringify({look:kit,body:old,portrait:old,head:old,rig:kit.legs===7?'rcb2':undefined}))
         window.originalArt=localStorage.getItem(art)
         localStorage.setItem(k,JSON.stringify(kit))
         window.dispatchEvent(new Event('runnit:outfit'))
-      },[runnerKey,artKey,kit])
+      },[runnerKey,artKey,kit,fallback])
       await page.waitForFunction(()=>{
         const src=document.querySelector('.st-plinth image')?.getAttribute('href')
         return src?.startsWith('data:image/')&&src!==window.oldBody
       },null,{timeout:15000})
-      const pixels=await preview.evaluate(async el=>{
+      const {pixels,width,height}=await preview.evaluate(async el=>{
         const img=new Image()
         img.src=el.getAttribute('href')
         await img.decode()
         const ctx=document.createElement('canvas').getContext('2d')
         ctx.drawImage(img,0,0,100,140)
-        return ctx.getImageData(0,0,100,140).data.filter((v,i)=>i%4===3&&v>100).length
+        const pixels=ctx.getImageData(0,0,100,140).data.filter((v,i)=>i%4===3&&v>100).length
+        return {pixels,width:img.naturalWidth,height:img.naturalHeight}
       })
       assert.ok(pixels>900,'Expected the complete profile runner')
+      if(fallback)assert.equal(await page.evaluate(()=>window.bodyExportFailed),true)
+      assert.deepEqual([width,height],fallback?[176,376]:[352,752])
+      assert.deepEqual(await deviceLook(),kit)
+      console.log('Restored profile body',width,height,fallback?'fallback':'full')
       if(kit.legs===7 && kit.fabric===2){
         // Only fabric changed. Compare the same opaque thigh/knee pixels
         // below the jersey, ignoring small WebP quantisation differences.
@@ -467,7 +487,9 @@ try {
             canvas.width=176
             canvas.height=60
             const ctx=canvas.getContext('2d')
-            ctx.drawImage(img,0,220,176,60,0,0,176,60)
+            // Use the entire decoded body at the same logical scale for
+            // both pixel densities. The canvas clips rows 220 through 279.
+            ctx.drawImage(img,0,-220,176,376)
             return ctx.getImageData(0,0,176,60).data
           }
           const before=await crop(window.oldBody),after=await crop(el.getAttribute('href'))
@@ -528,6 +550,9 @@ try {
         if(value===null)localStorage.removeItem(key)
         else localStorage.setItem(key,value)
       }
+      window.restoreBodyEncoder?.()
+      delete window.restoreBodyEncoder
+      delete window.bodyExportFailed
       delete window.oldBody
       delete window.originalArt
       window.dispatchEvent(new Event('runnit:outfit'))

@@ -2608,3 +2608,9 @@ In Chromium lokal das Kontoprofil mit synthetischen Läufen und zwei individuell
 Der Renderer zeichnet das Ganzkörperbild bereits mit 352 × 752 Pixeln. Bei einem fehlenden lokalen Bild übernimmt das Profil diese Auflösung direkt. Kopf, Porträt und die dauerhaft gespeicherten Creator-Bilder behalten ihre Größen. Bei einem zu großen oder fehlgeschlagenen Export nutzt die App denselben Bildpuffer für den zweiten Versuch mit 176 × 376 Pixeln. Die fünf Tests in `tests/duelPortrait.test.mjs` prüfen beide Modelle, die getrennte Porträtanforderung, den Abbruch beim Kontowechsel und beide Fehlerfälle.
 
 Beim gemeinsamen Replay mit 5.250 ms zeigt die eigene Bahn bei 320 Pixeln 34,2 m und bei umgekehrter Perspektive auf 390 Pixeln 33,7 m. Die fehlende Teilzeit von 45 bis 60 m wechselt zusammen mit Zoe die Spalte. Zak behält 2,25 s. Keine der beiden Zellen bekommt eine Siegerflagge. In der Browserprüfung sind die Vergleiche der beiden Puffertypen für CodeQL eindeutiger formatiert.
+
+## V554
+
+Der bisherige Test verglich 176 × 60 Quellpixel ab Zeile 220. Bei einem Bild mit 352 × 752 Pixeln erfasste er damit die linke Hälfte auf halber relativer Höhe. Die in V553 gezählten 3.504 blauen Pixel belegen daher den Stoffwechsel an der Hose nicht zuverlässig.
+
+`scripts/qa-account-studio.mjs` zeichnet beide vollständigen Bilder auf dieselbe logische Größe von 176 × 376 Pixeln und verschiebt sie um 220 Pixel nach oben. Der sichtbare Ausschnitt umfasst jeweils die Zeilen 220 bis 279. Beim ersten Zoe-Look scheitert der Export mit 352 × 752 Pixeln absichtlich einmal. Das Profil muss die kleinere Aufnahme zeigen. Nach dem Stoffwechsel und für Zak muss das Bild in voller Größe dekodieren. Gespeicherte Einstellungen und Bilddaten nach jedem Schritt vergleichen. Den Wechsel zu einem anderen Konto und die Rückkehr mit beschädigtem Bild weiterhin prüfen.

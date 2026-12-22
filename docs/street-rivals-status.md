@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 22. Dezember 2026 · V553 · Profil nach Wiederherstellung · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 22. Dezember 2026 · V554 · Bildprüfung nach der Wiederherstellung · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V553
+## Aktueller Prüfstand V554
+
+V553 bestand [2.985 Tests](https://github.com/Tokioace/Runnit/actions/runs/51186781383/job/158095293386), die [isolierte Serverprüfung](https://github.com/Tokioace/Runnit/actions/runs/51186781512/job/158095294786) und den [Browsertest](https://github.com/Tokioace/Runnit/actions/runs/51186781427/job/158095457866). Die [Projektvorbereitung](https://github.com/Tokioace/Runnit/actions/runs/51186781464) erzeugte die Eingaben für 1.1 (1314). Signierung und Upload blieben aus.
+
+[V554](street-qa.md#v554) korrigiert den Ausschnitt des Stoffvergleichs für die höhere Auflösung. Der Browsertest prüft auch den Rückfall auf die kleine Bildgröße. Gehostete Konten, Feldmessungen, native Sichtprüfung und externe Verteilung bleiben offen.
+
+## Prüfstand V553
 
 Für V552 sind [Serverprüfung](https://github.com/Tokioace/Runnit/actions/runs/51183576888), [Qualitätsprüfungen](https://github.com/Tokioace/Runnit/actions/runs/51183576863) und [iOS-Projektvorbereitung](https://github.com/Tokioace/Runnit/actions/runs/51183576885) erfolgreich. Der signierte Upload wurde übersprungen.
 
