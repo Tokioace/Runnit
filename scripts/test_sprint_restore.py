@@ -355,10 +355,46 @@ printf '\n%064d|%064d\n' "0x$instance" "0x$data"
 """)
             stub.chmod(0o700)
             (root / 'psql').symlink_to(stub)
+            link = root / 'runnit-check/supabase/.temp'
+            link.mkdir(parents=True)
+            (link / 'project-ref').write_text('replayfixtureprojref')
+            cli = root / 'npx'
+            cli.write_text(r"""#!/usr/bin/env python3
+from pathlib import Path
+import json, sys
+home = Path.home()
+case = (home / 'case').read_text()
+assert sys.argv[1:] == ['--yes', 'supabase@3.7.0', 'db', 'query', '--profile', 'supabase',
+                       '--remote=replayfixtureprojref', '--agent=no', '-o', 'json', '--yes']
+sql = sys.stdin.read()
+assert sql.strip().endswith('ROLLBACK;')
+print('private-diagnostic', file=sys.stderr)
+if 'BEGIN ISOLATION LEVEL READ COMMITTED READ ONLY;' in sql:
+    step = 'checks'
+    result = {str(i): True for i in range(18)}
+    if case == 'denied':
+        print('401', file=sys.stderr)
+        sys.exit(1)
+    if case == 'false-flag':
+        result['1'] = False
+else:
+    assert 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;' in sql
+    step = 'inventory'
+    result = {'encode': '0'*62+'10', 'current_setting': '0'*62+'11'}
+    if case == 'changed' and (home/'sql').exists():
+        result['current_setting'] = 'f'*64
+    if case == 'bad-json':
+        print('private-result')
+        sys.exit(0)
+with (home/'calls').open('a') as f:
+    print(step, file=f)
+print(json.dumps([result]))
+""")
+            cli.chmod(0o700)
             env = dict(HOME=tmp, PATH=tmp + os.pathsep + '/usr/bin:/bin',
                        DOCKER_HOST='tcp://invalid', PGHOST='invalid', PGPASSWORD='private', **settings)
             proc = subprocess.run(['bash', '-x', str(CHECK), *args], env=env,
-                                  capture_output=True, text=True, timeout=8)
+                                  capture_output=True, text=True, timeout=15)
             output = proc.stdout + proc.stderr
             self.assertNotIn('private-', output)
             self.assertNotIn('0'*24, output)
@@ -401,7 +437,7 @@ printf '\n%064d|%064d\n' "0x$instance" "0x$data"
                          (0, ['source', 'copy', 'source']))
 
     def test_local_rejects_network_and_overrides_before_reads(self):
-        for mode in ('--local-copy', '--compare-local'):
+        for mode in ('--local-copy', '--compare-local', '--probe-linked'):
             for case in ('absent', 'connected', 'host', 'shared', 'stopped', 'mixed', 'spoof'):
                 with self.subTest(mode=mode, case=case):
                     self.assertEqual(self.local_copy(case, mode)[:2], (1, []))
@@ -415,6 +451,20 @@ printf '\n%064d|%064d\n' "0x$instance" "0x$data"
                 code, calls, _ = self.local_copy(case, '--compare-local')
                 self.assertEqual(code, 0 if case == 'match' else 1)
                 self.assertEqual(calls, ['source', 'copy'] + ([] if case == 'failure' else ['source']))
+
+    def test_linked_snapshot_rejects_changes_and_redacts_all_data(self):
+        for case, message in [('match', 'MOMENTAUFNAHME_OK'), ('drift', 'INVENTAR_ABWEICHEND'),
+                              ('same', 'STOP_GLEICHER_CLUSTER'), ('changed', 'STOP_SERVER_GEAENDERT'),
+                              ('denied', 'STOP_ANMELDUNG'), ('false-flag', 'STOP_SERVER_951'),
+                              ('bad-json', 'STOP_CLI')]:
+            with self.subTest(case=case):
+                code, calls, output = self.local_copy(case, '--probe-linked')
+                self.assertIn(message, output)
+                self.assertEqual(code, 0 if case == 'match' else 1)
+                if case in ('match', 'drift', 'same', 'changed'):
+                    self.assertEqual(calls, ['checks', 'inventory', 'copy', 'checks', 'inventory'])
+                else:
+                    self.assertNotIn('copy', calls)
 
     def test_requires_distinct_clusters_and_stable_source(self):
         self.assertEqual(self.exercise('match'), (0, ['source', 'recovery', 'source']))

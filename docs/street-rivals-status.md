@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 22. Dezember 2026 · V531 · Diagnose der lokalen Testkopie · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 22. Dezember 2026 · V532 · Privater Vergleich der Testkopie · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V531
+## Aktueller Prüfstand V532
+
+[V532](street-qa.md#v532) kann in einer privaten Sitzung die Datenbank eines verknüpften Supabase-Projekts vor und nach der isolierten Testkopie lesen. Auf dem Host genügt die CLI-Anmeldung auch ohne installierten PostgreSQL-Client. Der Vergleich prüft Cluster, Zugriffsregeln, Tabellen und Inventare. Die echte Übereinstimmung und eine durchgängige Schreibpause sind noch offen.
+
+Alle sechs [Workflows zu V531](https://github.com/Tokioace/Runnit/commit/de3379f0e1c4ba336aba7c5d27cf53c298da58d1/checks) bestanden. Der [Docker-Test](https://github.com/Tokioace/Runnit/actions/runs/51050720108/job/157621855414) bestätigte beide Aufrufwege mit synthetischen Konten. Der signierte Upload wurde übersprungen.
+
+## Prüfstand V531
 
 [V531](street-qa.md#v531) nennt bei einer vollständigen lokalen Prüfreihe die fehlgeschlagenen Bedingungen direkt. So lässt sich zum Beispiel eine unerwartete Freigabe der Duellfunktionen ohne zweiten Diagnoseaufruf eingrenzen. Der SQL-Test vergleicht den über Docker eingelesenen Prüfauftrag mit der Ausführung der Dateien im isolierten PostGIS-Container. Er verwendet ausschließlich künstliche Daten.
 

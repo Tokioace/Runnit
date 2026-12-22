@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 22.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V531
+Stand 22.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V532
 
 ## Jetzt einsteigen
 
@@ -18,6 +18,7 @@ Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritt
 
 - Vorrang seit 17.12. hat die externe Beta. Die Überarbeitung der Hände ist beendet. Creator und Replay parallel zur Integration weiterentwickeln. Die bisherige interne TestFlight-Diagnose ist keine externe Freigabe.
 - Eine eigene Art Direction prüft den vollständigen Ablauf mit der Referenzmatrix und realen Renderings, schlägt konkrete Verbesserungen vor und setzt die ausgewählten Entwürfe um. Regelmäßig die Übersicht aktualisieren und kleine Bildschirme, Fehlerzustände und Zwischenansichten einschließen.
+- V532 [Vergleich mit angemeldeter CLI](docs/street-qa.md#v532). Der private Vergleich über die Management-API ist eine Momentaufnahme. Den unabhängigen Nachweis mit bestätigter Schreibpause und die Abnahme der Wiederherstellung vor einer Umstellung beibehalten.
 - V531 [Docker-Inventur und Fehlerdiagnose](docs/street-qa.md#v531). Im wegwerfbaren PostGIS-Container dieselben 951-Bedingungen und Inventare über beide Aufrufwege prüfen. Bei unvollständiger Ausgabe keine Namen ableiten. Die private Prüfung bleibt in CI gesperrt.
 - V530 [Lokale Wiederherstellung prüfen](docs/street-qa.md#v530). Die lokale Inventur im isolierten Container und den vollständigen Vergleich mit der Quelle getrennt ausweisen. Keine Datenbankwerte oder Prüfsummen veröffentlichen. Die Schreibpause bleibt für den Vergleich erforderlich.
 - V529 [Freigabe im laufenden Replay](docs/street-qa.md#v529). Nach spätestens einem Prüfintervall plus Anfragefrist ohne Bestätigung die Gegenspur und den Look ausblenden. Das frühere Ende der Serverfreigabe hat Vorrang. Nach Fehlern bleibt der Zugriff bis zur ausdrücklichen Prüfung gesperrt.

@@ -7,8 +7,8 @@ umask 077
 ulimit -c 0
 mode=${1:-}
 if [[ -n ${CI:-} || -n ${GITHUB_ACTIONS:-} ]] ||
-   ! [[ $# == 0 || ( $# == 1 && ( $mode == --local-copy || $mode == --compare-local ) ) ]]; then
-  echo 'Private operator session required. Optional: --local-copy or --compare-local.' >&2
+   ! [[ $# == 0 || ( $# == 1 && ( $mode == --local-copy || $mode == --compare-local || $mode == --probe-linked ) ) ]]; then
+  echo 'Private operator session required. Optional: --local-copy, --compare-local or --probe-linked.' >&2
   exit 2
 fi
 cd -- "$(dirname -- "$0")/../db/release-candidates"
@@ -39,6 +39,8 @@ inventory() {
   local report
   if [[ $1 == local ]]; then
     report=$(local_inventory "$cid" postgres) || return 1
+  elif [[ $mode == --probe-linked && $1 == runnit_beta_source ]]; then
+    report=$(python3 -I -B ../../scripts/sprint-linked-read.py) || return 1
   else
     report=$(env -i HOME="$HOME" PATH="$PATH" PGCONNECT_TIMEOUT=10 \
       psql -X -qAtw -v ON_ERROR_STOP=1 -d "service=$1 sslmode=verify-full gssencmode=disable" \
@@ -74,9 +76,18 @@ if ! source_before=$(inventory runnit_beta_source) ||
   echo '951 preflight or inventory failed, incomplete or busy.' >&2
   exit 1
 fi
-if [[ ${source_before%%|*} == "${restored%%|*}" || $source_before != "$source_after" ||
-      ${source_before#*|} != "${restored#*|}" ]]; then
-  echo 'Same cluster, changing source or different restore. Stop.' >&2
-  exit 1
+if [[ ${source_before%%|*} == "${restored%%|*}" ]]; then
+  echo STOP_GLEICHER_CLUSTER >&2
+elif [[ $source_before != "$source_after" ]]; then
+  echo STOP_SERVER_GEAENDERT >&2
+elif [[ ${source_before#*|} != "${restored#*|}" ]]; then
+  echo INVENTAR_ABWEICHEND >&2
+else
+  if [[ $mode == --probe-linked ]]; then
+    echo 'MOMENTAUFNAHME_OK (kein Nachweis einer Schreibpause)'
+  else
+    echo '951 preflight passed on distinct clusters with matching inventories. Separate recovery checks still required.'
+  fi
+  exit 0
 fi
-echo '951 preflight passed on distinct clusters with matching inventories. Separate recovery checks still required.'
+exit 1

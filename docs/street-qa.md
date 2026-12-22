@@ -2460,3 +2460,11 @@ Die [Aufrufe für die Wiederherstellung](#v530) bleiben gleich. `--local-copy` p
 Bei `STOP_951` enthält die Ausgabe nur dann die fehlgeschlagenen Prüfungen, wenn alle 18 Wahrheitswerte lesbar sind. Für den Test mit zu weit reichenden Duellrechten die vier Namen `session_schema_acl`, `join_duel`, `ready_for_duel` und `submit_duel_result` erwarten. Die Namen grenzen die Ursache ein. Sie erteilen keine Freigabe für Änderungen an der Quelle.
 
 Der isolierte SQL-Lauf prüft in `test_sprint_transition_preflight.sh` nach dem Wiederherstellungsversuch die unveränderte synthetische Datenbank `runnit_951_source`. Die gemeinsame Docker-Funktion muss dieselben 18 positiven Ergebnisse und beide Inventarwerte liefern wie der direkte Aufruf von `sprint_restore_951.sql` im Container. Im Protokoll nur die Bestätigung `[sprint-docker]` ausgeben. Die private Verbindung und das Skript für den Betreiber bleiben außerhalb dieses Tests.
+
+## V532
+
+Nur privat und nach Kontrolle der Projektverknüpfung in `~/runnit-check` den Befehl `bash scripts/verify-sprint-restore.sh --probe-linked` ausführen. Die Kopie bleibt vom Netzwerk getrennt. Benötigt werden Bash, Python 3, Docker, npx und die Anmeldung beim Standardprofil von Supabase. npx kann die CLI 3.7.0 herunterladen. Die Zugangsdaten bleiben in der lokalen CLI. Keine Sicherung, Anmeldedaten oder Inventarwerte in Chat, CI oder Repository übernehmen.
+
+Der Leser akzeptiert nur die festgelegten SQL-Dateien nach Prüfung ihrer SHA-256-Werte. Beide Transaktionen sind explizit lesend und enden mit ROLLBACK. Der CLI-Filter für einfache SELECT-Anweisungen akzeptiert die Transaktionsgrenzen und den DO-Block nicht. Deshalb bestätigt das Skript ausschließlich die festgelegten Abfragen selbst. Der private libpq-Prüfweg bleibt unverändert verfügbar.
+
+Bei `STOP_ANMELDUNG` zuerst die CLI-Anmeldung prüfen. Bei `STOP_SERVER_GEAENDERT` war die Quelle instabil. `INVENTAR_ABWEICHEND` bedeutet, dass die beiden Lesungen der Quelle übereinstimmten und die Kopie abwich. `MOMENTAUFNAHME_OK` belegt die Übereinstimmung zum Prüfzeitpunkt. Für die Freigabe bleiben ein unabhängiger Vergleich unter Schreibpause, Anmelde- und Wiederanlauftests sowie die gesonderte Serverfreigabe erforderlich.
