@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 22. Dezember 2026 · V534 · Katalogunterschiede der Testkopie · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 22. Dezember 2026 · V535 · Profilanlage und Berechtigungen der Testkopie · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V534
+## Aktueller Prüfstand V535
+
+[V535](street-qa.md#v535) bietet einen separaten lokalen Abgleich für die bei der Wiederherstellung beobachteten Katalogunterschiede. Er ergänzt in der isolierten Testkopie den Trigger für die Profilanlage und fehlende Suchindizes. Er entfernt überzählige Rechte der beiden Clientrollen an bekannten Objekten. Der Gesamtvergleich bleibt verbindlich. Die bestehende Diagnose arbeitet weiterhin nur lesend.
+
+Der [Datenbanktest von V534](https://github.com/Tokioace/Runnit/actions/runs/51071463977) bestand nach Korrektur der simulierten Abweichung. Für die echte Umstellung fehlen weiterhin die unabhängige Wiederherstellung unter Schreibpause, die Prüfung der Anmeldung einschließlich neuer Profilanlage, die Serverfreigabe und das signierte Update mit Geräteabnahme.
+
+## Prüfstand V534
 
 [V534](street-qa.md#v534) gliedert Unterschiede bei Triggern, Indizes und Berechtigungen weiter auf. Die Diagnose unterscheidet fehlende und zusätzliche Gruppen von geänderten Definitionen. Eine abweichende Wiederherstellung sperrt die Umstellung weiterhin. Die Diagnose verändert weder die Kopie noch die Quelle.
 

@@ -431,7 +431,7 @@ print(json.dumps([result]))
                 expected = INVENTORY.with_name('sprint_restore_951.sql').read_text()
                 for path in (INVENTORY.with_name('sprint_slot_input_preflight.sql'), INVENTORY):
                     expected = expected.replace(r'\ir ' + path.name + '\n', path.read_text())
-                if args == ('--diagnose-linked',):
+                if args in (('--diagnose-linked',), ('--align-local-copy',)):
                     parts = (root / 'sections').read_text()
                     self.assertIn('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;', parts)
                     self.assertIn('AS label,', parts)
@@ -500,6 +500,17 @@ print(json.dumps([result]))
                     self.assertEqual(calls, ['checks', 'inventory', 'copy', 'checks', 'inventory'])
                 else:
                     self.assertNotIn('copy', calls)
+
+    def test_copy_alignment_never_writes_on_unrelated_drift_or_ci(self):
+        for case, message in [('match', 'MOMENTAUFNAHME_OK'), ('drift', 'STOP_ANDERE_ABWEICHUNG'),
+                              ('changed', 'STOP_SERVER_GEAENDERT'), ('connected', 'STOP_NETZ'),
+                              ('same', 'STOP_GLEICHER_CLUSTER'), ('denied', 'STOP_ANMELDUNG')]:
+            with self.subTest(case=case):
+                code, calls, output = self.local_copy(case, '--align-local-copy')
+                self.assertIn(message, output)
+                self.assertEqual(code, 0 if case == 'match' else 1)
+                self.assertLessEqual(calls.count('copy'), 1)
+        self.assertEqual(self.local_copy('match', '--align-local-copy', CI='true')[:2], (2, []))
 
     def test_catalogue_display_order_matches_sql(self):
         reader = CHECK.with_name('sprint-linked-read.py').read_text()

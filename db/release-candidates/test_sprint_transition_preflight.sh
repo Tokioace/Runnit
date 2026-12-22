@@ -200,6 +200,53 @@ docker exec "$db" bash /tmp/db/release-candidates/test_sprint_restore.sh
   [[ $streamed == "$baseline" && ${streamed%%$'\n'*} =~ ^t(\|t){17}$ &&
      ${streamed#*$'\n'} =~ ^[a-f0-9]{64}\|[a-f0-9]{64}$ ]]
   echo '[sprint-docker] isolated stdin and in-container 951 inventories match'
+  # Use a third disposable database, never the source or a real login.
+  # Rehearse the same session protocol, including both rollback paths.
+  source ../../scripts/sprint-copy-catalog.sh
+  cid=$db
+  local_docker exec "$cid" createdb -U postgres -T runnit_951_source runnit_catalog_fixture
+  copy_catalog_session() {
+    local_docker exec -i "$cid" psql -X -qAtw -U postgres -d runnit_catalog_fixture -v ON_ERROR_STOP=1 -f -
+  }
+  copy_catalog_session <<'FIXTURE'
+SET client_min_messages=error;
+ALTER TABLE auth.users ADD COLUMN IF NOT EXISTS created_at timestamptz,
+  ADD COLUMN IF NOT EXISTS email text, ADD COLUMN IF NOT EXISTS raw_user_meta_data jsonb,
+  ADD COLUMN IF NOT EXISTS last_sign_in_at timestamptz;
+CREATE OR REPLACE FUNCTION public.handle_new_auth_user() RETURNS trigger LANGUAGE plpgsql
+AS $$ BEGIN RETURN NEW; END $$;
+DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
+GRANT ALL ON public.users TO anon;
+GRANT EXECUTE ON FUNCTION public.handle_new_auth_user() TO authenticated;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO authenticated;
+FIXTURE
+  old=$(copy_catalog_session < sprint_restore_inventory.sql)
+  projected=$({
+    echo 'BEGIN; SET LOCAL client_min_messages=error;'
+    copy_catalog_sql
+    copy_catalog_inventory
+    echo 'ROLLBACK;'
+  } | copy_catalog_session)
+  [[ $projected =~ ^[0-9a-f]{64}\|[0-9a-f]{64}$ && $old != "$projected" ]]
+  source_before=stable
+  inventory() { echo "$mock_source"; }
+  mock_source=stable
+  if align_copy "$old" "${old#*|}"; then exit 1; fi
+  [[ $(copy_catalog_session < sprint_restore_inventory.sql) == "$old" ]]
+  mock_source=changed
+  if align_copy "$old" "${projected#*|}"; then exit 1; fi
+  [[ $(copy_catalog_session < sprint_restore_inventory.sql) == "$old" ]]
+  mock_source=stable
+  align_copy "$old" "${projected#*|}"
+  [[ $(copy_catalog_session < sprint_restore_inventory.sql) == "$projected" ]]
+  [[ $(copy_catalog_session <<'VERIFY'
+SELECT EXISTS(SELECT FROM pg_trigger WHERE tgrelid='auth.users'::regclass
+  AND tgname='on_auth_user_created' AND tgenabled='O')
+  AND to_regclass('auth.idx_users_name') IS NOT NULL
+  AND NOT has_table_privilege('anon','public.users','SELECT');
+VERIFY
+  ) == t ]]
+  echo '[sprint-catalog] wrong target and source change rolled back, verified copy committed'
 )
 # Only these two generated scripts may inherit a restrictive runner umask.
 docker exec "$db" chmod 0644 /tmp/db/release-candidates/upgrade_sprint_slots.sql \

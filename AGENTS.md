@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 22.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V534
+Stand 22.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V535
 
 ## Jetzt einsteigen
 
@@ -18,6 +18,7 @@ Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritt
 
 - Vorrang seit 17.12. hat die externe Beta. Die Überarbeitung der Hände ist beendet. Creator und Replay parallel zur Integration weiterentwickeln. Die bisherige interne TestFlight-Diagnose ist keine externe Freigabe.
 - Eine eigene Art Direction prüft den vollständigen Ablauf mit der Referenzmatrix und realen Renderings, schlägt konkrete Verbesserungen vor und setzt die ausgewählten Entwürfe um. Regelmäßig die Übersicht aktualisieren und kleine Bildschirme, Fehlerzustände und Zwischenansichten einschließen.
+- V535 [Nur die isolierte Kopie abgleichen](docs/street-qa.md#v535). Der gesonderte lokale Aufruf darf ausschließlich beim dokumentierten Abweichungsmuster arbeiten. Den gesamten Bestand vor dem Speichern in derselben Sitzung prüfen. Kein Schreibzugriff auf RUNNIT-BETA, keine Freigabe aus der Momentaufnahme ableiten.
 - V534 [Katalogabweichungen der Kopie](docs/street-qa.md#v534). Feste Gruppen für Trigger, Indizes, Standardrechte und Zugriffe lesen. Keine automatische Rechteänderung oder Umstellung. Bei fehlendem Profiltrigger vor einer Freigabe die Wiederherstellung und neue Anmeldung auf getrennter Testumgebung prüfen.
 - V533 [Inventarabweichungen eingrenzen](docs/street-qa.md#v533). Bei abweichender privater Kopie nur feste Kategorien ausgeben. Vollvergleich, Schreibpause und Abnahmen bleiben erforderlich. Beim 60-m-Replay den Ausfall erst nach einem bestätigten Status und laufender Wiedergabe simulieren. Fristen beibehalten.
 - V532 [Vergleich mit angemeldeter CLI](docs/street-qa.md#v532). Der private Vergleich über die Management-API ist eine Momentaufnahme. Den unabhängigen Nachweis mit bestätigter Schreibpause und die Abnahme der Wiederherstellung vor einer Umstellung beibehalten.

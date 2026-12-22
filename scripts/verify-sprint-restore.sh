@@ -6,9 +6,14 @@ set -euo pipefail
 umask 077
 ulimit -c 0
 mode=${1:-}
+align=false
+if [[ $mode == --align-local-copy ]]; then
+  align=true
+  mode=--diagnose-linked
+fi
 if [[ -n ${CI:-} || -n ${GITHUB_ACTIONS:-} ]] ||
    ! [[ $# == 0 || ( $# == 1 && ( $mode == --local-copy || $mode == --compare-local || $mode == --probe-linked || $mode == --diagnose-linked ) ) ]]; then
-  echo 'Private operator session required. Optional: --local-copy, --compare-local, --probe-linked or --diagnose-linked.' >&2
+  echo 'Private operator session required. Optional: --local-copy, --compare-local, --probe-linked or --diagnose-linked. --align-local-copy changes only the isolated copy.' >&2
   exit 2
 fi
 cd -- "$(dirname -- "$0")/../db/release-candidates"
@@ -124,6 +129,23 @@ elif [[ ${source_before#*|} != "${restored#*|}" ]]; then
       fi
       echo "$kind ${groups[j]}" >&2
     done
+    if [[ $align == true ]]; then
+      if [[ ${diff[*]} != 'STANDARDRECHTE TRIGGER INDIZES TABELLENRECHTE FUNKTIONSRECHTE' ||
+            ${src[28]%%-*} != 1 || ${dst[28]%%-*} != 0 ||
+            ${src[33]%%-*} != 15 || ${dst[33]%%-*} -ge 15 ]]; then
+        echo STOP_ANDERE_ABWEICHUNG >&2
+        exit 1
+      fi
+      source ../../scripts/sprint-copy-catalog.sh
+      # Recheck the same local cluster before committing. A second invocation
+      # on an already matching copy never opens a writable session.
+      align_copy "${restored%%:*}" "${src[0]}" || exit 1
+      confirmed=$(inventory local) && latest=$(inventory runnit_beta_source) &&
+        [[ ${confirmed%%|*} == "${restored%%|*}" && ${confirmed#*|} == "${source_before#*|}" &&
+           $latest == "$source_before" ]] || { echo STOP_NACHKONTROLLE >&2; exit 1; }
+      echo 'KOPIE_OK (Momentaufnahme, keine Serverfreigabe)'
+      exit 0
+    fi
   fi
 else
   if [[ $mode == --probe-linked || $mode == --diagnose-linked ]]; then
