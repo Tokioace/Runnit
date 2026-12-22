@@ -366,7 +366,7 @@ if grep -q 'groups_by_kind' "$HOME/sql"; then
       case $i in
         1) n=0 ;;
         6) value=d ;;
-        10) n=1 ;;
+        11) n=1 ;;
         14) n=3 ;;
         29) n=1 ;;
       esac
@@ -500,6 +500,14 @@ print(json.dumps([result]))
                     self.assertEqual(calls, ['checks', 'inventory', 'copy', 'checks', 'inventory'])
                 else:
                     self.assertNotIn('copy', calls)
+
+    def test_catalogue_display_order_matches_sql(self):
+        reader = CHECK.with_name('sprint-linked-read.py').read_text()
+        sql_labels = reader.split('FROM unnest(ARRAY[')[-1].split(']) WITH ORDINALITY', 1)[0]
+        labels = [word.strip().strip("'") for word in sql_labels.split(',')]
+        shell_labels = CHECK.read_text().split('    groups=(', 1)[1].split(')', 1)[0].split()
+        self.assertEqual(len(set(labels)), 29)
+        self.assertEqual(labels, shell_labels)
 
     def test_linked_sections_preserve_checks_and_report_only_fixed_labels(self):
         for case, message in [('match', 'MOMENTAUFNAHME_OK'), ('changed', 'STOP_SERVER_GEAENDERT'),
