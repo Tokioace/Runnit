@@ -2520,3 +2520,11 @@ Mit `node --experimental-strip-types --test tests/gpsFieldTrialSummary.test.mjs`
 `node --test tests/hostedAuthSmoke.test.mjs` verwendet nur simulierte Antworten. Für 50 und 100 m jeweils einen fehlenden Eintrag in jedem der sechs Lesevorgänge nachstellen. Vertauschte Distanzen und eine sichtbare Zeile im Zweitkonto, im Gastmodus oder unter einem der beiden abgemeldeten Zugangsnachweise müssen zum Fehlschlag führen. In jedem Fehlerfall die Abmeldung aller drei Testsitzungen prüfen. Die 60-m-Regel für alte Clients bleibt unverändert.
 
 Der [reale Test](hosted-auth-smoke.md#v540) erfordert weiterhin ein gesondert genehmigtes Projekt mit ausschließlich synthetischen Konten und Läufen. In dieser Prüfung keine Anmeldung bei RUNNIT-BETA oder Runnit vornehmen.
+
+## V541
+
+Im GitHub-Job „Fresh schema and combined release candidates“ startet `scripts/test-sprint-http.sh` nach der getrennten Wiederherstellungsprobe einen über den Image-Digest festgelegten PostgREST-Container. Er nutzt den abgeschotteten Netzwerkbereich der PostGIS-Testdatenbank und einen privaten Unix-Socket. Die neue Testdatenbank ist ein Klon der aktualisierten 951-Kopie mit zwei künstlichen Konten. Der Test erzeugt für diesen Lauf eine eigene Datenbankrolle und einen eigenen Schlüssel.
+
+`scripts/qa-sprint-http.mjs` verlangt beide öffentlichen Versionsantworten und je HTTP 201 für den 50-m-Lauf des älteren und den 100-m-Lauf des aktuellen Clients. Der Besitzer muss beide Läufe mit und ohne Versionsangabe sehen, den wiederhergestellten 60-m-Lauf ausschließlich mit der aktuellen Angabe. Gast, zweites Konto und eine im Sitzungsbestand fehlende Sitzung dürfen auf keiner der drei Distanzen einen Eintrag lesen. Abschließend muss die gültige Sitzung des Besitzers den 60-m-Lauf wieder sehen.
+
+Der Test protokolliert nur Prüfschritte, HTTP-Status und gegebenenfalls Fehlercodes. Für Supabase Auth, die tatsächliche Weiterleitung der Header im gehosteten Projekt und das Update auf dem iPhone sind eigene Nachweise erforderlich.

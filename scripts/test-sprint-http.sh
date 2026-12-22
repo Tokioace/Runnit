@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# Only the networkless GitHub PostGIS fixture. No hosted URL or account input.
+set +x
+set -euo pipefail
+umask 077
+db=${1:?missing fixture}
+[[ $# == 1 && ${GITHUB_ACTIONS:-} == true && $db =~ ^[0-9a-f]{64}$ ]]
+[[ $(docker inspect -f '{{.HostConfig.NetworkMode}}' "$db") == none ]]
+[[ $(docker exec "$db" printenv POSTGRES_DB) == runnit_schema_test ]]
+work=$(mktemp -d /tmp/runnit-http.XXXXXXXX)
+gateway=''
+cleanup() {
+  if [[ -n $gateway ]]; then docker rm -fv "$gateway" >/dev/null; fi
+  rm -rf -- "$work"
+}
+trap cleanup EXIT
+mkdir "$work/config" "$work/socket"
+image=postgrest/postgrest@sha256:c9dc201e555f5d8e37e7f39cdd4df0229774996e213bfd7de8d10ac609030f2c
+source=docker.io/$image
+if ! timeout 60s docker --config "$work/config" pull "$source"; then
+  source=mirror.gcr.io/$image
+  timeout 60s docker --config "$work/config" pull "$source"
+fi
+docker --config "$work/config" run --rm --pull=never --network=none --cap-drop=ALL \
+  --security-opt=no-new-privileges --read-only "$source" --version
+# A private temporary database preserves the upstream history and role checks.
+psql_fixture() {
+  docker exec -i --user postgres "$db" psql -X -qAtw -U postgres -d "$1" -v ON_ERROR_STOP=1
+}
+psql_fixture runnit_951_restored <<'SQL'
+DO $guard$
+BEGIN
+ IF current_database()<>'runnit_951_restored' OR inet_client_addr() IS NOT NULL
+ OR to_regnamespace('runnit_rehearsal_fixture') IS NULL OR public.runnit_test_erasure_gate() IS NOT TRUE
+ OR (SELECT count(*) FROM auth.users)<>2 OR (SELECT count(*) FROM auth.sessions)<>2
+ OR (SELECT count(*) FROM auth.users WHERE email IN ('slot-a@example.invalid','slot-b@example.invalid'))<>2
+ OR (SELECT count(*) FROM public.ghost_run_sessions)<>2
+ THEN RAISE EXCEPTION 'Isolated 951 restore required'; END IF;
+END
+$guard$;
+SQL
+psql_fixture postgres <<'SQL'
+CREATE DATABASE runnit_http_fixture TEMPLATE runnit_951_restored;
+SQL
+password=$(openssl rand -hex 24)
+{
+  printf "CREATE ROLE runnit_http_client LOGIN NOINHERIT PASSWORD '%s';\n" "$password"
+  cat <<'SQL'
+GRANT anon, authenticated TO runnit_http_client;
+GRANT CONNECT ON DATABASE runnit_http_fixture TO runnit_http_client;
+-- The existing fixture models Auth through these two transaction-local settings.
+-- Take their values from PostgREST's verified synthetic claims, never a URL.
+CREATE FUNCTION public.runnit_http_identity() RETURNS void
+LANGUAGE plpgsql SET search_path=pg_catalog AS $fn$
+DECLARE claims jsonb := current_setting('request.jwt.claims')::jsonb;
+BEGIN
+ PERFORM set_config('test.actor',coalesce(claims->>'sub',''),true);
+ PERFORM set_config('test.session',coalesce(claims->>'session_id',''),true);
+END
+$fn$;
+REVOKE ALL ON FUNCTION public.runnit_http_identity() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.runnit_http_identity() TO authenticated,anon;
+SQL
+} | psql_fixture runnit_http_fixture
+
+export PGRST_DB_URI="postgres://runnit_http_client:$password@127.0.0.1:5432/runnit_http_fixture"
+export PGRST_JWT_SECRET
+PGRST_JWT_SECRET=$(openssl rand -hex 32)
+# Share only the isolated network namespace and a new private socket directory.
+# No host TCP port, application files, credentials or registry login.
+gateway=$(docker --config "$work/config" create --pull=never --network="container:$db" \
+  --user "$(id -u):$(id -g)" --cap-drop=ALL --security-opt=no-new-privileges --read-only \
+  --mount "type=bind,source=$work/socket,target=/probe" \
+  -e PGRST_DB_URI -e PGRST_JWT_SECRET -e PGRST_DB_ANON_ROLE=anon -e PGRST_DB_SCHEMAS=public \
+  -e PGRST_DB_PRE_REQUEST=public.runnit_http_identity -e PGRST_DB_CONFIG=false \
+  -e PGRST_DB_POOL=1 -e PGRST_SERVER_UNIX_SOCKET=/probe/rest.sock -e PGRST_LOG_LEVEL=error "$source")
+unset PGRST_DB_URI password
+docker start "$gateway" >/dev/null
+for attempt in {1..60}; do
+  [[ -S $work/socket/rest.sock ]] && break
+  [[ $(docker inspect -f '{{.State.Running}}' "$gateway") == true ]] || break
+  sleep 0.5
+done
+[[ -S $work/socket/rest.sock ]] || { echo 'Isolated PostgREST did not start' >&2; exit 1; }
+timeout 45s node "$(dirname "$0")/qa-sprint-http.mjs" "$work/socket/rest.sock"

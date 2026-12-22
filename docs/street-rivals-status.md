@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 22. Dezember 2026 · V540 · Privater Verlauf über alle Sprintdistanzen · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 22. Dezember 2026 · V541 · Sprintverlauf über PostgREST · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V540
+## Aktueller Prüfstand V541
+
+Der [isolierte SQL-Test](street-qa.md#v541) prüft nun auch echte HTTP-Anfragen an PostgREST. Er nutzt eine weitere Kopie der synthetischen 951-Wiederherstellung. Neben den beiden Versionsabfragen muss die API 50 und 100 m speichern und den vorhandenen 60-m-Lauf nur für den passenden Client anzeigen. Auch nach einem Wechsel von Konto und Sitzung muss der Verlauf privat bleiben.
+
+Die Anmeldung wird dabei simuliert. Für die [gehostete Gegenprobe](hosted-auth-smoke.md#v541), die Geräteabnahme und die externe Verteilung fehlen weiterhin getrennte Nachweise.
+
+## Prüfstand V540
 
 Der [vorbereitete REST-Test](hosted-auth-smoke.md#v540) prüft nun den privaten Ghost-Verlauf über 50, 60 und 100 m. Die bisherige Simulation bestand auch bei fehlender 100-m-Zeit. Die neue Probe verlangt den passenden Eintrag bei der Anmeldung, vor der Abmeldung und nach Erneuerung der unabhängigen Sitzung. Sie prüft auch den Zugriffsschutz für alle drei Distanzen.
 

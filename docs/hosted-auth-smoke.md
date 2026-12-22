@@ -36,3 +36,7 @@ The transport tests exercise these cases offline. The browser test checks the ac
 Use only the separately approved synthetic target described above. Include a completed 100 m session owned by account A before starting the probe. The client requests each distance separately for the owner. It checks both credential generations before local logout, then confirms that an independent session can still read all three distances after refresh. A missing 100 m row or a 50 m row returned for 100 m fails the test.
 
 For the other account, guest and both logged-out credentials the query includes all three distances in a single filter. Any visible row fails the test. The query limits the result to one row, so a failed run need not enumerate all exposed rows. The [offline regression](street-qa.md#v540) uses simulated HTTP responses. The hosted check remains a separate manual operation.
+
+## V541
+
+The [isolated SQL job](street-qa.md#v541) exercises HTTP over a private Unix socket with a disposable PostgREST instance and a clone of the upgraded synthetic 951 database. A fixture-only pre-request function maps the verified synthetic claims into the two transaction-local settings used by the existing Auth stubs. The signing key and database login are unique to the run. There is no hosted endpoint or external credential input. The test covers version discovery, two training inserts, owner visibility and privacy after changing clients and identities. Keep the separately approved hosted Auth and REST check above as a release requirement.

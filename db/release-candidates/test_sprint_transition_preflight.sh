@@ -341,3 +341,7 @@ NARROW
 docker exec "$db" chmod 0644 /tmp/db/release-candidates/upgrade_sprint_slots.sql \
   /tmp/db/release-candidates/test_clock_in_transaction.sql
 docker exec --user postgres "$db" bash /tmp/db/release-candidates/test_sprint_cluster_restore.sh
+# Run the HTTP check on the host against a clone of the primary synthetic restore.
+if [[ ${GITHUB_ACTIONS:-} == true ]]; then
+  bash "$here/../../scripts/test-sprint-http.sh" "$db"
+fi
