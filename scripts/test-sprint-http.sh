@@ -71,6 +71,29 @@ GRANT EXECUTE ON FUNCTION public.runnit_http_identity() TO authenticated,anon;
 SQL
 } | psql_fixture runnit_http_fixture
 
+# Only the disposable clone may run this maintenance heartbeat. Preserve
+# the exact four sprint receipts and both profiles across all HTTP activity.
+evidence() {
+  psql_fixture runnit_http_fixture <<'SQL' | sha256sum
+SELECT jsonb_agg(r ORDER BY duel_id,user_id) FROM public.duel_results r;
+SELECT jsonb_agg(u ORDER BY id) FROM public.users u;
+SQL
+}
+before=$(evidence)
+psql_fixture runnit_http_fixture <<'SQL'
+DO $guard$
+BEGIN
+ IF current_database()<>'runnit_http_fixture' OR inet_client_addr() IS NOT NULL
+ OR (SELECT count(*) FROM public.duel_results)<>4 OR (SELECT count(*) FROM public.users)<>2
+ OR EXISTS(SELECT FROM runnit_private.duel_replays)
+ OR EXISTS(SELECT FROM runnit_private.duel_replay_sweep)
+ THEN RAISE EXCEPTION 'Expected two duels and unused replay storage'; END IF;
+ IF runnit_private.cleanup_duel_replays() IS DISTINCT FROM 0
+ THEN RAISE EXCEPTION 'Unexpected replay backlog'; END IF;
+END
+$guard$;
+SQL
+
 export PGRST_DB_URI="postgres://runnit_http_client:$password@127.0.0.1:5432/runnit_http_fixture"
 export PGRST_JWT_SECRET
 PGRST_JWT_SECRET=$(openssl rand -hex 32)
@@ -91,3 +114,11 @@ for attempt in {1..60}; do
 done
 [[ -S $work/socket/rest.sock ]] || { echo 'Isolated PostgREST did not start' >&2; exit 1; }
 timeout 45s node "$(dirname "$0")/qa-sprint-http.mjs" "$work/socket/rest.sock"
+[[ $(evidence) == "$before" ]]
+[[ $(psql_fixture runnit_http_fixture <<'SQL'
+SELECT count(*)=1 AND bool_and(r.run_lo IS NULL AND r.run_hi IS NULL
+  AND r.tag_lo IS NULL AND r.tag_hi IS NULL AND d.target_distance_m IS NOT DISTINCT FROM 60)
+FROM runnit_private.duel_replays r LEFT JOIN public.duels d ON d.id=r.duel_id;
+SQL
+) == t ]]
+echo '[replay-http] private traces cleared after withdrawal, both profiles and four results unchanged'

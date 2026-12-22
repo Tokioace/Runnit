@@ -1,5 +1,6 @@
 // Loopback PostgREST contract only. The JWT key lives for this synthetic
 // container and is unrelated to any hosted API. No email, password or user input.
+import {checkReplay} from './qa-replay-http.mjs';
 import {checkCourses} from './qa-course-http.mjs';
 import {createHmac} from 'node:crypto';
 import {request} from 'node:http';
@@ -21,7 +22,7 @@ function syntheticSession(user,session){
 const safeCode=data=>/^[A-Z0-9]{5,10}$/.test(data?.code??'')?data.code:'';
 const modern='runnit/sprint-60-v1';
 const a=syntheticSession(71,71), b=syntheticSession(72,72), stale=syntheticSession(71,99);
-function call(path,token,client,body){
+function call(path,token,client,body,parent){
   const rpc=path.startsWith('/rpc/');
   const headers={Accept:'application/json'};
   if(token)headers.Authorization='Bearer '+token;
@@ -30,7 +31,9 @@ function call(path,token,client,body){
   if(body&&!rpc)headers.Prefer='return=minimal';
   return new Promise((resolve,reject)=>{
     const fail=()=>reject(Error('Isolated PostgREST transport failure'));
-    const req=request({socketPath,path,headers,method:(rpc||body)?'POST':'GET',agent:false,signal:AbortSignal.timeout(5000)},res=>{
+    const timeout=AbortSignal.timeout(5000);
+    const signal=parent?AbortSignal.any([parent,timeout]):timeout;
+    const req=request({socketPath,path,headers,method:(rpc||body)?'POST':'GET',agent:false,signal},res=>{
       let raw='';
       res.setEncoding('utf8');
       res.on('error',fail);
@@ -90,3 +93,4 @@ check(final.status===200&&Array.isArray(final.data)&&final.data.length===1&&
 console.log('[sprint-http] 50/60/100 m visibility, client switching, peer, guest and missing session checked');
 
 await checkCourses({call,check,modern,owner:a,peer:b,ownerId:runner(71),stale});
+await checkReplay({call,check,modern,runner,a,b});

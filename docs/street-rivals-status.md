@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 22. Dezember 2026 · V543 · Private Strecken über PostgREST · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 22. Dezember 2026 · V544 · Replay mit getrennter Einwilligung über HTTP · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V543
+## Aktueller Prüfstand V544
+
+Die [isolierte Prüfung in V543](https://github.com/Tokioace/Runnit/actions/runs/51106406834/job/157814874400) bestätigte das Speichern, Teilen und Zurückziehen einer freien Strecke über PostgREST. Die berechnete Länge stimmte mit der App überein.
+
+[V544](street-qa.md#v544) verwendet den Replay-Client der App für das 60-m-Duell aus der wiederhergestellten Testdatenbank. Nur der zweite Runner teilt sein Outfit. Nach Widerruf durch den ersten Runner muss die Wiedergabe für beide gesperrt bleiben. Die Auth-Auskünfte sind simuliert. Visuelle Abnahme, echter Kontowechsel, zwei iPhones und externe TestFlight-Verfügbarkeit bleiben gesondert nachzuweisen.
+
+## Prüfstand V543
 
 [V542 im isolierten SQL-Test](https://github.com/Tokioace/Runnit/actions/runs/51105389617/job/157811306007) bestätigte beide Versionsabfragen über HTTP, das Speichern von 50 und 100 m sowie die Sichtbarkeit über alle drei Distanzen nach dem Wechsel von Client und Konto. Gast, fremdes Konto und eine unbekannte Sitzung erhielten keinen privaten Lauf.
 
