@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 22. Dezember 2026 · V550 · Zeitpunkt des Überholens im Browsertest · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 22. Dezember 2026 · V551 · Diagnose für den 100-m-Ghost · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V550
+## Aktueller Prüfstand V551
+
+V550 bestand [2.981 Tests](https://github.com/Tokioace/Runnit/actions/runs/51144391653/job/157948171867) und die [isolierte Serverprüfung](https://github.com/Tokioace/Runnit/actions/runs/51144392361/job/157948176703). Im [ersten Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/51144392328/job/157948175455) bestand der Überholtest. Nach der Ankündigung des 100-m-Tests blieb die Ausgabe bis zum Ablauf des Auftrags aus. Der [zweite Lauf](https://github.com/Tokioace/Runnit/actions/runs/51144392328/job/157975147684) bestand auf demselben Commit. Die genaue Ursache ist offen.
+
+[V551](street-qa.md#v551) grenzt einen erneuten Stillstand im 100-m-Test, bei der anschließenden Profilprüfung oder beim Schließen des Testkontexts ein. Die Abnahme auf iPhones, der Bildvergleich der neuen Replay-Zellen, der gehostete Kontentest und die signierte Verteilung bleiben offen.
+
+## Prüfstand V550
 
 In V549 waren die [2.980 Tests](https://github.com/Tokioace/Runnit/actions/runs/51142837105/job/157942831623) und der [isolierte Serververgleich](https://github.com/Tokioace/Runnit/actions/runs/51142836935/job/157942827282) erfolgreich. Der [Browsertest](https://github.com/Tokioace/Runnit/actions/runs/51142836856/job/157942828326) stoppte beim Sprung zur Überholzeitlupe. Die Anzeige stand bei 5.492 ms, die Testrechnung erwartete 5.491 ms.
 

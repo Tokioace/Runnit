@@ -2584,3 +2584,11 @@ Die frühere Intervallsuche mit 32 Schritten liefert bei einem synthetischen Wec
 Die Browserprüfung ermittelt die zwei benachbarten ganzzahligen Zeitpunkte aus den übermittelten relativen Positionen. Direkt in der Mitte entscheidet der Abstand der Bahnen über den näheren Zeitpunkt. Nur bei Gleichstand innerhalb von 10⁻¹² m und einem echten Seitenwechsel kommen beide Nachbarn infrage. Die erste Ansicht legt die Auswahl für die weiteren Ansichten fest. Auch beim erneuten Sprung in laufender Wiedergabe muss die Zeitlupe genau 750 ms vor diesem Zeitpunkt einsetzen.
 
 `tests/duelReplayDiagnostics.test.mjs` prüft den Halbwert und beide Seiten im Abstand von 0,000001 ms, eine ganze Millisekunde, fehlenden Wechsel und die falsche Richtung.
+
+## V551
+
+Am 22. Dezember endete die Ausgabe des ersten Browserlaufs von V550 um 19:19:31 UTC nach „Checking saved 100 m Solo → Ghost menu“. GitHub beendete den Auftrag um 19:41:20 UTC. In diesem Zeitraum lagen mehrere Testabschnitte ohne weitere Ausgaben. Die letzte Meldung belegt keinen Fehler beim Start eines 100-m-Laufs.
+
+`scripts/qa-account-street.mjs` meldet feste Prüfschritte für Solo, Nachlesen der Zielzeit, Replay, Ghost-Wechsel, Ziel, Zeitkarte, Rückkehr zum Menü, Profil und Abschluss. Der Timer in `scripts/qa-training-progress.mjs` läuft in Node und beginnt nur an diesen Stellen neu. Bleibt die nächste Bestätigung drei Minuten lang aus, schlägt der Test fehl. Der bestehende Aufräumpfad schließt den Browser. Die kürzeren Zeitgrenzen für Browseraktionen und das Zeitbudget des Auftrags bleiben bestehen.
+
+`tests/trainingProgress.test.mjs` simuliert ausbleibende Antworten, einen Fortschritt unmittelbar vor Ablauf sowie Erfolg und Fehler. Die Überwachung betrifft nur die isolierte Browserprüfung. Die unabhängige Feldmessung bleibt erforderlich.

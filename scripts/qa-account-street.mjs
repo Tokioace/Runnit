@@ -6,6 +6,7 @@ import { inspectFinishJumps, inspectLiveLead } from './qa-account-duel.mjs'
 import { createDistrict } from './street-qa-district.mjs'
 import { inboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
 import { checkInPageChoices } from './qa-in-page-choice.mjs'
+import { watchTrainingProgress } from './qa-training-progress.mjs'
 import assert from 'node:assert/strict'
 import { statSync } from 'node:fs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
@@ -657,7 +658,7 @@ async function inspectGhostDialog(page,best,ms,stopCounting){
 
 // Separate from the seeded checks. Only a confirmed Solo save can
 // provide the local trace for a fresh visit to the Ghost menu.
-async function inspectSavedTraining(page,training,seed){
+async function inspectSavedTraining(page,training,seed,step){
   const {runs}=training
   async function captureResult(mode){
     const result=page.locator('[data-sprint=finished] .st-result')
@@ -748,6 +749,7 @@ async function inspectSavedTraining(page,training,seed){
   assert.equal(await page.evaluate(k=>localStorage.getItem(k),pendingKey),heldFinish)
   await review.scrollIntoViewIfNeeded()
   await captureGhost(page,'ghost-clock-hold')
+  step('Solo start after pending finish cleared')
   await seed.evaluate(k=>localStorage.removeItem(k),pendingKey)
   await page.reload()
   await releaseSensors.tap()
@@ -764,6 +766,7 @@ async function inspectSavedTraining(page,training,seed){
     return url.pathname==='/rest/v1/ghost_run_sessions' && url.searchParams.has('id') &&
       response.ok() && training.reads>=2
   },{timeout:24000})
+  step('Solo readback with wrong finish time')
   await mismatch.finished()
   const saved=page.getByText(/Messzusammenfassung privat im Konto gespeichert/)
   const retry=page.getByRole('button',{name:'Speicherstatus prüfen',exact:true})
@@ -791,6 +794,7 @@ async function inspectSavedTraining(page,training,seed){
   await page.touchscreen.tap(...point)
   await saved.waitFor()
   assert.equal(new URL(page.url()).pathname,'/ghost-run')
+  step('Solo confirmed after retry')
   await captureGhost(page,'ghost-save-confirmed')
   await captureResult('solo')
   assert.ok(training.reads>=3&&training.reads>before)
@@ -813,6 +817,7 @@ async function inspectSavedTraining(page,training,seed){
   const dialog=page.getByRole('dialog',{name:'Ghost-Replay',exact:true})
   // Simulate an immediate tap before the first model arrives. Pause
   // through the real control while the response is still withheld.
+  step('Saved Solo slow start with delayed model')
   teamDelay=Promise.withResolvers()
   try{
     await page.getByRole('button',{name:'Ghost-Replay ansehen',exact:true}).tap()
@@ -886,6 +891,7 @@ async function inspectSavedTraining(page,training,seed){
   assert.equal(await canvas.getAttribute('data-live'),null)
   const held=await clock.inputValue()
   assert.ok(Number(held)>halfway&&Number(held)<ms)
+  step('Solo replay resume')
   const resumed=[]
   const countModel=req=>{
     const path=new URL(req.url()).pathname
@@ -927,6 +933,7 @@ async function inspectSavedTraining(page,training,seed){
   assert.ok(await page.evaluate(([k,raw])=>localStorage.getItem(k)===raw,[key,raw]))
 
   // The race screen must keep its local reference current until arming.
+  step('Ghost replacement and recovery before start')
   const race=page.getByRole('link',{name:'Ghost starten',exact:true})
   assert.equal(await race.getAttribute('href'),'/ghost-run?mode=ghost&distance=100')
   await checkReactionTest(page,100)
@@ -1005,6 +1012,7 @@ async function inspectSavedTraining(page,training,seed){
   assert.equal(runs.length,1)
   await page.evaluate(()=>{window.ghostSpeed=11})
   await prepareGhost()
+  step('Ghost countdown and finish')
   await startGhost.tap()
   await page.locator('[data-sprint=countdown]').waitFor()
   await seed.evaluate(([k,v])=>localStorage.setItem(k,v),[key,faster])
@@ -1046,12 +1054,15 @@ async function inspectSavedTraining(page,training,seed){
     return canvas?.width>1 && canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data.some(v=>v)
   })
   await page.waitForTimeout(450)
+  step('Ghost result and finish layouts')
   await captureGhost(page,'ghost-finish')
   await captureResult('ghost')
+  step('Ghost comparison and time card')
   await inspectGhostPair(page,best,ms)
   await page.emulateMedia({reducedMotion:'reduce'})
   await confetti.waitFor({state:'detached'})
   // Only the next race and its replay should target the new personal best.
+  step('New best time in the Ghost menu')
   await result.getByRole('button',{name:/Nochmal/i}).tap()
   await reference.filter({hasText:seconds(best)}).waitFor()
   await page.goto(menu)
@@ -1793,17 +1804,22 @@ try {
     throw error
   }
   await menu.close()
-  console.log('Checking saved 100 m Solo → Ghost menu')
-  soloPage=await context.newPage()
-  soloPage.setDefaultTimeout(7500)
-  soloPage.on('pageerror',err=>errors.push(err.message))
-  await inspectSavedTraining(soloPage,training,tour)
-  await soloPage.close()
-  const profilePage=await context.newPage()
-  profilePage.setDefaultTimeout(7500)
-  profilePage.on('pageerror',err=>errors.push(err.message))
-  for(const other of context.pages())if(other!==profilePage)await other.close()
-  await inspectLoginChange(profilePage)
-  assert.deepEqual(errors,[])
-  await context.close()
+  // A stalled page must unwind to browser.close() even if it never
+  // answers a screenshot or animation-frame request.
+  await watchTrainingProgress(async step=>{
+    soloPage=await context.newPage()
+    soloPage.setDefaultTimeout(7500)
+    soloPage.on('pageerror',err=>errors.push(err.message))
+    await inspectSavedTraining(soloPage,training,tour,step)
+    step('Profile and login change')
+    await soloPage.close()
+    const profilePage=await context.newPage()
+    profilePage.setDefaultTimeout(7500)
+    profilePage.on('pageerror',err=>errors.push(err.message))
+    for(const other of context.pages())if(other!==profilePage)await other.close()
+    await inspectLoginChange(profilePage)
+    assert.deepEqual(errors,[])
+    step('Close synthetic browser context')
+    await context.close()
+  })
 } finally { await browser.close() }
