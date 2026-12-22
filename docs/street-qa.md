@@ -2356,3 +2356,9 @@ Die Startzeit bleibt im Arbeitsspeicher der laufenden WebView. Nach einem vollst
 Nach lokal gesichertem 60-m-Zieleinlauf eine veraltete Duellkennung hinterlegen und mit zwei Minuten zurückgestellter Uhr neu laden. Die Karte muss auf die Gerätezeit hinweisen. Weder die falsche noch die vorläufig gesperrte Kennung einzeln abfragen. Keine Zeit einreichen und kein Rennen starten. Bei korrigierter Uhr und erneuter Verbindung muss derselbe unveränderte Beleg wieder zur Prüfung erscheinen. Die Bestätigung des Servers bleibt erforderlich.
 
 Im Speichertest beide Speicherplätze und die alte 60-m-Ablage prüfen. Bis einschließlich zwei Sekunden Vorlauf bleibt die bestehende Toleranz. Darüber bis einschließlich vier Stunden nur sonst gültige Einträge behalten. Den Platz gegen Überschreiben schützen und das Streckentraining sowie den nächsten Duellstart sperren. Ein anderer gültiger Beleg bleibt lesbar. Größere Abweichungen, beschädigte Einträge und fremde Konten dürfen keine solche Sperre erzeugen. Auf einem echten iPhone die Rückkehr nach Offline-Betrieb und Zeitkorrektur separat prüfen.
+
+## V516
+
+Den Rücksprung der Uhr zwischen der Duellliste und der Antwort auf die Einzelabfrage auslösen. Trotz leerer Antwort und startbereitem 50-m-Duell müssen die 60-m-Kennung und der unveränderte Beleg erhalten bleiben. Nach der Korrektur den Beleg erneut lesen. Vor der Startbereinigung einen 50-m-Beleg im ausschließlich für 60 m vorgesehenen Platz simulieren. Er darf die Sicherung einer gültigen 60-m-Zeit weder bei korrekter noch bei zurückgestellter Uhr verhindern.
+
+Den Hinweis zur Uhrzeit bei 320, 390 und 440 Pixel Breite sowie in 844 × 390 und 393 × 852 mit Sicherheitsabständen prüfen. Er muss frei sichtbar sein, ohne die Duellliste zu überdecken.

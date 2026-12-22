@@ -293,3 +293,48 @@ test('clock hold excludes malformed, wrong-slot, foreign and unbounded times and
   assert.equal(data.size,1)
   assert.equal(inspectDuelStart(userId),'occupied')
 })
+
+test('a misplaced 50 m entry cannot block the next valid 60 m save before startup cleanup',t=>{
+  const {data}=fixture(t)
+  const now=Date.now()
+  for(const startedAt of [now-20000,now+110000]){
+    data.set(v2,JSON.stringify({...finish,duelId:next,targetDistanceM:50,startedAt}))
+    assert.equal(inspectDuelStart(userId),'free')
+    assert.equal(rememberPendingFinish({...finish,startedAt:now-20000}),true)
+    assert.equal(readPendingDuelId(userId),duelId)
+  }
+})
+
+test('a clock rollback during the exact lookup prevents switching to a new ready match',async t=>{
+  const {canReleaseUnconfirmedDuelHint}=await import('../src/lib/duelRecoveryHint.ts')
+  const {data:store}=fixture(t)
+  const map=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8')
+  const start=map.indexOf('const { data: latest, error: statusError } = await withRequestDeadline')
+  const end=map.indexOf('// Never infer termination',start)
+  assert.ok(start>0&&end>start)
+  const now=Date.now()
+  let clock=now
+  t.mock.method(Date,'now',()=>clock)
+  const saved=JSON.stringify({...finish,startedAt:now-20000})
+  store.set(v2,saved)
+  const changes=[]
+  const scope={
+    authUser:{id:userId},activeId:duelId,current:()=>true,direct:false,recoveryController:new AbortController(),
+    activeDuelIdRef:{current:duelId},unconfirmedRecoveryHintRef:{current:duelId},
+    latestFinishPayloadRef:{current:null},endedDuelIdsRef:{current:new Set()},completedDuelIdsRef:{current:new Set()},
+    data:{id:next,target_distance_m:50,status:'matched',host_user_id:userId,challenger_user_id:other,
+      host_ready:true,challenger_ready:true,start_at:new Date(now+10000).toISOString()},
+    canReleaseUnconfirmedDuelHint,readPendingFinish,duelStartLatch:{current:{accept:()=>true}},
+    reserveStoredDuel:()=>!readPendingDuelId(userId)&&hasFinishClockConflict(userId),
+    withRequestDeadline:async()=>{clock=now-120000;return {data:null,error:null}},
+    forgetActiveDuelId:()=>changes.push('cleared'),applyMatchedDuel:()=>changes.push('replaced')
+  }
+  assert.equal(readPendingDuelId(userId),duelId)
+  await new Function(...Object.keys(scope),'return (async()=>{'+map.slice(start,end)+'})()')(...Object.values(scope))
+  assert.deepEqual(changes,[])
+  assert.equal(scope.activeDuelIdRef.current,duelId)
+  assert.equal(scope.unconfirmedRecoveryHintRef.current,duelId)
+  assert.equal(store.get(v2),saved)
+  clock=now
+  assert.equal(readPendingDuelId(userId),duelId)
+})

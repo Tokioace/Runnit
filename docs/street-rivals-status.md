@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 22. Dezember 2026 · V515 · Lokale Zielzeit nach Uhrenwechsel · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 22. Dezember 2026 · V516 · Rückkehr zum richtigen Duell · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V515
+## Aktueller Prüfstand V516
+
+[V516](street-qa.md#v516) erhält die ursprüngliche Zuordnung auch dann, wenn die Uhr erst während des einzelnen Statusabrufs zurückspringt. Der Schreibpfad akzeptiert im 60-m-Speicherplatz dieselben Belege wie der Lesepfad. Beide Fehler wurden vor der Korrektur reproduziert, danach bestanden 625 gezielte Tests. Die [Qualitätsprüfung V515](https://github.com/Tokioace/Runnit/actions/runs/50937144609) bestand mit 2.920 Tests. Die [iOS-Vorbereitung](https://github.com/Tokioace/Runnit/actions/runs/50937144548) erzeugte unsignierte Eingaben für 1.1 (1274).
+
+Am 22. Dezember erfüllte RUNNIT-BETA bei der lesenden Prüfung alle 18 Bedingungen in `sprint_slot_input_preflight.sql` für den bisherigen 951-Stand. Die Sprint-Kennung fehlte weiterhin. Vor einer Umstellung bleibt die Sicherung unter Schreibpause auf einem unabhängigen System wiederherzustellen und zu vergleichen. Reale 60-m-Wertung, Gerätemessung, signiertes Update und externe TestFlight-Gruppe sind separat nachzuweisen.
+
+## Prüfstand V515
 
 [V515](street-qa.md#v515) schützt eine noch unbestätigte Zielzeit vor dem Löschen nach einem Rücksprung der Geräteuhr. Die Karte und der Start eines Streckentrainings erklären, wie die Uhrzeit korrigiert werden kann. Erst danach darf die App den Beleg wieder für den Abgleich mit dem Server verwenden. 623 lokale Tests und die isolierte Typprüfung des Speichermoduls bestanden.
 

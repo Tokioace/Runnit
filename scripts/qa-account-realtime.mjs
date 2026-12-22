@@ -199,7 +199,8 @@ try{
   }
   async function capture(scene){
     const result=scene==='realtime-list-unavailable'
-    const sizes=result||scene.startsWith('finish-')?[[390,844],[320,568],[440,956],[844,390],[393,852]]:[[390,844],[320,568]]
+    const clockHold=scene==='realtime-clock-hold'
+    const sizes=result||clockHold||scene.startsWith('finish-')?[[390,844],[320,568],[440,956],[844,390],[393,852]]:[[390,844],[320,568]]
     const checkingList=scene==='realtime-list'||scene==='realtime-abandoned'
     if(checkingList)sizes.push([568,320])
     const cdp=sizes.some(([width])=>width===393)?await context.newCDPSession(page):null
@@ -211,6 +212,16 @@ try{
         await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))
       })
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+      if(clockHold){
+        const visible=await page.locator('[data-clock-hold]').evaluate(el=>{
+          const box=el.getBoundingClientRect()
+          const list=document.querySelector('.runnit-arcade-map-list')?.getBoundingClientRect()
+          return box.height>=44 && box.left>=0 && box.right<=innerWidth && box.bottom<=innerHeight &&
+            (!list || list.bottom<=box.top+1) && el.scrollWidth<=el.clientWidth+1 && el.scrollHeight<=el.clientHeight+1 &&
+            [box.top+5,box.bottom-5].every(y=>el.contains(document.elementFromPoint(box.x+box.width/2,y)))
+        })
+        assert.ok(visible,'Clock correction notice clipped or covered at '+width)
+      }
       if(checkingList){
         const valid=await page.locator('.runnit-arcade-map-list').evaluate((panel,abandoned)=>{
           const heading=panel.querySelector('.runnit-arcade-map-list-heading h2')

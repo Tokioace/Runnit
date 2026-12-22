@@ -83,7 +83,7 @@ export function rememberPendingFinish(payload: PendingFinish): boolean {
     const key = (clean.targetDistanceM === 60 ? SPRINT_60 : PREFIX) + clean.userId;
     const encoded = JSON.stringify(clean);
     const raw = storage.getItem(key);
-    const previous = decodeStoredFinish(raw, clean.userId, Date.now());
+    const previous = decodeStoredFinish(raw, clean.userId, Date.now(), clean.targetDistanceM === 60);
     if (previous === CLOCK_HOLD) return false;
     if (clean.targetDistanceM !== 60 && previous?.targetDistanceM === 60) {
       // A failed upgrade copy must not be overwritten by a later v1 save.

@@ -1993,7 +1993,9 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
       const { data: latest, error: statusError } = await withRequestDeadline(signal => supabase.from('duels')
         .select('id, status, host_user_id, challenger_user_id, start_at, target_distance_m, host_ready, challenger_ready')
         .abortSignal(signal).eq('id', activeId).maybeSingle(), direct ? 3000 : 15000, recoveryController.signal);
-      if (current()) reserveStoredDuel();
+      // The clock or the saved finish can change during this second request.
+      // Never release the original hint while its receipt is suspended.
+      if (current() && reserveStoredDuel()) return;
       if (!current() || statusError || activeDuelIdRef.current !== activeId) return;
       // A different row cannot confirm the state of this active duel.
       if (latest && latest.id !== activeId) return;
@@ -2947,11 +2949,11 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
   // appointments and recovered races here. Recheck live refs on tap too.
   const canReviewSprint = !street && legacySprint60(60) && authUser && browsing && arcadeMapView === 'list' &&
     previewHostChecked === authUser.id && !hostedDuelsLoadError && previewMatchClear === authUser.id &&
-    !plan && !hostLocation && !hasOpenOffer && !recoveredFinishId
+    !plan && !hostLocation && !hasOpenOffer && !recoveredFinishId && !finishClockConflict
     ? canLeaveMap : undefined;
   // This is a separate, unranked playback. Never take a runner away
   // from a private plan, open offer, lobby or interrupted session.
-  const previewDistance = streetRace && locationProblem && !provisional && !sessionProblem &&
+  const previewDistance = streetRace && locationProblem && !provisional && !sessionProblem && !finishClockConflict &&
     authUser && previewHostChecked === authUser.id && !hostedDuelsLoadError &&
     previewMatchClear === authUser.id && !activeDuelIdRef.current &&
     !plan && !hasOpenOffer && !matchOverlay && !matchedDuel && !raceNotice && race.status === 'idle'
@@ -3454,7 +3456,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
         sprintDraft={!street && pending60 && hostOpen && hostLocation && authUser?.sessionSignal &&
           !plan && !invited && !sessionChecking && !sessionProblem && !hostedDuelsLoadError &&
           previewHostChecked === authUser.id && previewMatchClear === authUser.id &&
-          !hasOpenOffer && !recoveredFinishId && !matchedDuel && !matchOverlay && race.status==='idle'
+          !hasOpenOffer && !recoveredFinishId && !finishClockConflict && !matchedDuel && !matchOverlay && race.status==='idle'
           ? {session:authUser.sessionSignal, ready:()=>finishAccountRef.current === authUser.id &&
               !hostingRunPendingRef.current && !hasConfirmedOrJoiningDuel()}
           : undefined}
