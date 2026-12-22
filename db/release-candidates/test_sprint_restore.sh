@@ -189,6 +189,15 @@ reject_auth_change 'ALTER TABLE auth.sessions FORCE ROW LEVEL SECURITY' \
                    'ALTER TABLE auth.sessions NO FORCE ROW LEVEL SECURITY'
 reject_auth_change 'ALTER TABLE auth.identities DISABLE ROW LEVEL SECURITY' \
                    'ALTER TABLE auth.identities ENABLE ROW LEVEL SECURITY'
+reject_auth_change 'ALTER TABLE auth.refresh_tokens ALTER COLUMN id SET DEFAULT 3' \
+                   "ALTER TABLE auth.refresh_tokens ALTER COLUMN id SET DEFAULT nextval('auth.refresh_tokens_id_seq')"
+reject_auth_change 'ALTER SEQUENCE auth.refresh_tokens_id_seq OWNED BY NONE' \
+                   'ALTER SEQUENCE auth.refresh_tokens_id_seq OWNED BY auth.refresh_tokens.id'
+for state in '1,true' '2,false' '9223372036854775807,true'; do
+  reject_auth_change "SELECT setval('auth.refresh_tokens_id_seq',$state)" \
+                     "SELECT setval('auth.refresh_tokens_id_seq',2,true)" >/dev/null
+done
+echo '[sprint-inventory] broken Auth default, ownership, reused IDs and exhaustion rejected'
 check_drift 'UPDATE auth.refresh_tokens SET revoked=true WHERE id=1' 'revocation'
 check_drift "UPDATE auth.identities SET provider='fixture'" 'provider mapping'
 echo '[sprint-inventory] Auth login, session access, identity and rotation differences verified'

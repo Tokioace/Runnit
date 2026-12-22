@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 22. Dezember 2026 · V518 · Kontowechsel während der Sitzungserneuerung · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 22. Dezember 2026 · V519 · Sitzungserneuerung nach der Wiederherstellung · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V518
+## Aktueller Prüfstand V519
+
+[V519](street-qa.md#v519) prüft vor der Umstellung, ob die Datenbank der nächsten Sitzungserneuerung eine freie ID zuweisen kann. Auf der separaten synthetischen Kopie muss ein Konto seinen Eintrag erneuern können, ohne den zweiten Zugang oder die Sprintverläufe zu verändern. Nach einem weiteren Neustart werden beide Konten und alle drei Distanzen erneut geprüft.
+
+Alle sechs [Prüfungen von V518](https://github.com/Tokioace/Runnit/commit/122b04d87659afb6938479943a6e6b4e38e79061/checks) bestanden mit 2.937 Tests und unsignierter Vorbereitung 1.1 (1277). Der Beta-Server hatte bei der lesenden Prüfung am 22.12. noch keine Funktion `public.runnit_sprint_capability()`. Die echte Wiederherstellung unter Schreibpause, die Serverumstellung, die signierte Aktualisierung und die externe TestFlight-Verfügbarkeit bleiben offen.
+
+## Prüfstand V518
 
 [V518](street-qa.md#v518) prüft beim Erneuern einer gespeicherten Anmeldung die Sitzung vor dem Senden und nach dem vollständigen Empfang der Antwort. In vier reproduzierten Fehlerfällen hatte das SDK die falsche Sitzung geschrieben oder die neue gelöscht. 171 gezielte Tests, elf weitere Prüfungen zu Start und Sprint-Kennung sowie die isolierte Typprüfung des Clients bestanden. Ist der Browser-Speicher schreibgeschützt oder voll, nutzen SDK und Erneuerung für die laufende Seite denselben Arbeitsspeicher. Die Überprüfung verwendet den bisherigen Browser-Speicher beziehungsweise die bestehende native Brücke. Sie ist kein atomarer Vergleich beim Schreiben und ersetzt den Test mit dem echten Schlüsselbund nicht.
 

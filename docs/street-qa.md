@@ -2376,3 +2376,9 @@ Im Browser denselben Wechsel erst während der Übertragung des Antwortinhalts a
 Auf dem Gerät die bestehende 951-Anmeldung ohne Abmeldung überinstallieren, während der Erneuerung das Display sperren, entsperren und Profil und Verlauf prüfen. Den Kontowechsel sowie eine reguläre Abmeldung wiederholen. Keine echten Anmeldedaten oder Speicherwerte protokollieren.
 
 Bei vollem, gesperrtem und normalem Browser-Speicher mit demselben SDK anmelden und die Sitzung erneuern. Eine später aufgehobene Speicherbegrenzung darf den Anmeldezustand während der laufenden Seite nicht auswechseln. Nur bei regulär beschreibbarem Speicher bleibt die Anmeldung über das Schließen hinaus bestehen.
+
+## V519
+
+Die 951-Bestandsprüfung liest die ID-Vergabe für Sitzungserneuerungen, ohne eine Nummer anzufordern. Auf der isolierten Fehlerkopie nacheinander den Standardwert ersetzen, die Zuordnung der Sequenz lösen, den Zähler hinter die vorhandenen IDs setzen, die letzte vergebene ID erneut anbieten und den Wertebereich ausschöpfen. Jeder Fall muss mit `RNAUT` abbrechen. Nach jeder Korrektur muss der vorherige Prüfwert wieder stimmen.
+
+Nur auf der unabhängigen synthetischen PG17-Kopie nach den drei Duellen als Auth-Rolle den ersten Eintrag widerrufen und einen neuen für dieselbe Sitzung anlegen. Ein zweiter Widerruf des alten aktiven Eintrags muss null Zeilen treffen. Der zweite Zugang und die acht übrigen Tabellen müssen unverändert bleiben. Nach dem Neustart die Sequenz, beide Verknüpfungen, alle neun Tabellen, die privaten Voreinstellungen, Zeiten und Wertungen für 50, 60 und 100 m erneut prüfen. Die Quelle bleibt unverändert. Der Test enthält keine Token und deckt weder den echten Supabase-Login noch den iOS-Schlüsselbund ab.

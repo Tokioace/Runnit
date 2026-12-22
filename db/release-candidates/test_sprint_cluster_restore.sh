@@ -21,7 +21,7 @@ inventory() {
   printf '%s' "${report#*$'\n'}"
 }
 fingerprint() {
-  "${sql[@]}" -h "$1" -d "$2" -c "SET timezone='UTC'" -f "$3" | sha256sum
+  "${sql[@]}" -h "$1" -d "$2" -c "SET timezone='UTC'" "${@:4}" -f "$3" | sha256sum
 }
 
 # Verify the synthetic marker, exact population, grants and two accounts
@@ -158,3 +158,18 @@ history_after=$(fingerprint "$work" "$target_db" test_sprint_history_rows.sql)
 source_after=$(inventory "$source_socket" "$source_db")
 [[ $history_after == "$all_finishes" && $source_after == "$before" ]]
 echo '[sprint-cluster] mixed 50/100 m receipts, all three histories, private defaults and combined standings verified after restart'
+
+# Rotate one synthetic session as Auth. Compare the other eight relations
+# across the write, then all nine across a new restart of the copy.
+stable=$(fingerprint "$work" "$target_db" test_sprint_history_rows.sql -v exclude_refresh=true)
+"${target[@]}" -v rotate=true -f test_sprint_auth_rotation.sql
+after_auth=$(fingerprint "$work" "$target_db" test_sprint_history_rows.sql -v exclude_refresh=true)
+rotated=$(fingerprint "$work" "$target_db" test_sprint_history_rows.sql)
+[[ $stable == "$after_auth" && $rotated != "$history_after" ]]
+restart_target
+"${target[@]}" -v rotate=false -f test_sprint_auth_rotation.sql
+"${target[@]}" -f test_sprint_all_distances.sql
+recovered_auth=$(fingerprint "$work" "$target_db" test_sprint_history_rows.sql)
+source_after=$(inventory "$source_socket" "$source_db")
+[[ $recovered_auth == "$rotated" && $source_after == "$before" ]]
+echo '[sprint-cluster] synthetic Auth rotation, second account and three sprint histories verified after restart'

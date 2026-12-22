@@ -89,7 +89,11 @@ case "${0##*/}" in
       start) touch "$2/postmaster.pid" ;;
       restart)
         [[ -f "$2/postmaster.pid" && -f written && $* == *"listen_addresses='' -k "* ]]
-        if [[ -f hundred ]]; then
+        if [[ -f rotated ]]; then
+          [[ -f all_reopened ]]
+          echo restart_auth >>calls
+          touch auth_reopened
+        elif [[ -f hundred ]]; then
           [[ -f fifty && -f resumed ]]
           echo restart_all >>calls
           touch all_reopened
@@ -134,7 +138,8 @@ case "${0##*/}" in
         echo training >>calls ;;
       'SELECT pg_postmaster_start_time()')
         [[ $source == false && -f written ]]
-        if [[ -f all_reopened && $CASE != stale_all ]]; then echo 5
+        if [[ -f auth_reopened && $CASE != stale_auth ]]; then echo 6
+        elif [[ -f all_reopened && $CASE != stale_all ]]; then echo 5
         elif [[ -f resumed && $CASE != stale_plan ]]; then echo 4
         elif [[ -f reopened && $CASE != stale_duel ]]; then echo 3
         elif [[ -f restarted && $CASE != stale ]]; then echo 2
@@ -179,10 +184,26 @@ case "${0##*/}" in
           touch hundred
           [[ $CASE != second_finish ]]
         fi ;;
+      test_sprint_auth_rotation.sql)
+        [[ $source == false && -f all_reopened && $* == *'-d runnit_951_restored '* ]]
+        if [[ $* == *'rotate=true '* ]]; then
+          echo rotation >>calls
+          touch rotated
+          [[ $CASE != no_access ]]
+        else
+          [[ $* == *'rotate=false '* && -f auth_reopened ]]
+          echo verify_auth >>calls
+          [[ $CASE != missing_link ]]
+        fi ;;
       test_sprint_all_distances.sql)
         [[ $source == false && -f all_reopened && $* == *'-d runnit_951_restored '* ]]
-        echo standings >>calls
-        [[ $CASE != bad_standings ]] ;;
+        if [[ -f auth_reopened ]]; then
+          echo after_auth >>calls
+          [[ $CASE != lost_standings ]]
+        else
+          echo standings >>calls
+          [[ $CASE != bad_standings ]]
+        fi ;;
       test_sprint_duel_history.sql)
         [[ $source == false && -f reopened && $* == *'-d runnit_951_restored '* &&
            $* == *'race=30000000-0000-4000-8000-000000000060 '* ]]
@@ -211,6 +232,9 @@ case "${0##*/}" in
           if [[ -e resumed && $CASE == leaked_rematch ]]; then echo extra; fi
           if [[ -e hundred && $CASE != missing_mixed ]]; then echo mixed; fi
           if [[ -e all_reopened && $CASE == leaked_consent ]]; then echo opt_in; fi
+          if [[ -e rotated && $CASE == changed_profile ]]; then echo profile; fi
+          if [[ -e rotated && $* != *'exclude_refresh=true '* && $CASE != no_rotation ]]; then echo auth; fi
+          if [[ -e auth_reopened && $CASE == changed_auth ]]; then echo unexpected; fi
         fi
         if ! $source && [[ $CASE == altered && ${!#} == test_sprint_history_rows.sql ]]; then echo changed; fi ;;
       test_sprint_restored_upgrade.sql)
@@ -236,7 +260,8 @@ esac
             order = ['upgrade', 'training', 'restart', 'street', 'legacy', 'current', '50', '100',
                      'slots', 'courses', 'rechecked', 'duel', 'reopen', 'street_again', 'race',
                      'legacy-71', 'legacy-72', 'current-71', 'current-72', 'plan', 'restart_plan', 'rejoin',
-                     'finish50', 'finish100', 'restart_all', 'standings']
+                     'finish50', 'finish100', 'restart_all', 'standings',
+                     'rotation', 'restart_auth', 'verify_auth', 'after_auth']
             for case, last in {
                 'same': None, 'drift': None, 'changed': None, 'broken': None,
                 'invalid': 'upgrade', 'altered': 'upgrade', 'stale': 'restart',
@@ -249,12 +274,14 @@ esac
                 'different_plan': 'rejoin', 'cancelled': 'rejoin', 'leaked_rematch': 'rejoin',
                 'first_finish': 'finish50', 'second_finish': 'finish100', 'missing_mixed': 'finish100',
                 'stale_all': 'restart_all', 'bad_standings': 'standings', 'leaked_consent': 'standings',
-                'match': 'standings',
+                'no_access': 'rotation', 'changed_profile': 'rotation', 'no_rotation': 'rotation',
+                'stale_auth': 'restart_auth', 'missing_link': 'verify_auth',
+                'lost_standings': 'after_auth', 'changed_auth': 'after_auth', 'match': 'after_auth',
             }.items():
                 with self.subTest(case=case):
                     (root/'calls').write_text('')
                     for state in ('read', 'written', 'restarted', 'checked', 'finished', 'reopened', 'planned', 'resumed',
-                                  'fifty', 'hundred', 'all_reopened'):
+                                  'fifty', 'hundred', 'all_reopened', 'rotated', 'auth_reopened'):
                         (root/state).unlink(missing_ok=True)
                     env = dict(PATH=temp + ':/usr/bin:/bin', PG_MAJOR='17', POSTGRES_USER='postgres',
                                POSTGRES_DB='runnit_schema_test', CASE=case)
@@ -301,6 +328,10 @@ esac
             probe = f"has_table_privilege(r.oid,c.oid,'{privilege}')"
             self.assertIn(probe, sql)
             sql = sql.replace(probe, '')
+        # This exact literal compares the catalog expression, without calling it.
+        probe = "pg_get_expr(d.adbin,d.adrelid)=format('nextval(%L::regclass)',s.seqrelid::regclass::text)"
+        self.assertIn(probe, sql)
+        sql = sql.replace(probe, '')
         self.assertNotRegex(sql, r'(?i)\b(?:INSERT|UPDATE|DELETE|TRUNCATE|ALTER|DROP|CREATE|COPY|COMMIT|nextval|setval)\b')
 
     def test_postgrest_requires_effective_connect_and_preserves_distinct_grants(self):

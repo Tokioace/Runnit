@@ -76,6 +76,23 @@ BEGIN
              AND has_table_privilege(r.oid,c.oid,'DELETE'))=4
   ) THEN RAISE EXCEPTION 'Missing Auth database access' USING ERRCODE='RNAUT'; END IF;
 
+  -- Matching copies can share a broken serial default or a rewound
+  -- allocator. Check the 951 Auth schema without allocating any IDs.
+  IF NOT EXISTS (
+    SELECT FROM pg_sequence s
+    JOIN pg_attribute a ON a.attrelid='auth.refresh_tokens'::regclass
+      AND a.attname='id' AND NOT a.attisdropped
+    JOIN pg_attrdef d ON d.adrelid=a.attrelid AND d.adnum=a.attnum
+    CROSS JOIN auth.refresh_tokens_id_seq q
+    WHERE s.seqrelid='auth.refresh_tokens_id_seq'::regclass
+      AND pg_get_serial_sequence('auth.refresh_tokens','id')::regclass=s.seqrelid
+      AND pg_get_expr(d.adbin,d.adrelid)=format('nextval(%L::regclass)',s.seqrelid::regclass::text)
+      AND s.seqincrement=1 AND NOT s.seqcycle
+      AND q.last_value::numeric + q.is_called::int <= s.seqmax
+      AND NOT EXISTS (SELECT FROM auth.refresh_tokens rt
+                      WHERE rt.id>q.last_value OR (rt.id=q.last_value AND NOT q.is_called))
+  ) THEN RAISE EXCEPTION 'Invalid Auth refresh allocator' USING ERRCODE='RNAUT'; END IF;
+
   -- Comparing two identical but unusable publications is insufficient.
   -- The 951 schema publishes complete duel rows for discovery and Ready.
   -- Require the existing primary-key identity, never full old row images.
