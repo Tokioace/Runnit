@@ -359,6 +359,21 @@ if grep -q 'groups_by_kind' "$HOME/sql"; then
     if [[ $scenario == incomplete && $i == 27 ]]; then break; fi
     printf ':%064d' "0x$value"
   done
+  for ((i=1;i<=29;i++)); do
+    n=2
+    value=b
+    if [[ $scenario == drift ]]; then
+      case $i in
+        1) n=0 ;;
+        6) value=d ;;
+        10) n=1 ;;
+        14) n=3 ;;
+        29) n=1 ;;
+      esac
+    fi
+    [[ $scenario != badcount || $i != 1 ]] || n='private-row'
+    printf ':%s-%064d' "$n" "0x$value"
+  done
 fi
 printf '\n'
 """)
@@ -395,6 +410,8 @@ else:
     if 'groups_by_kind' in sql:
         (home/'sections').write_text(sql)
         result['current_setting'] += (':' + '0'*62 + '11') * (26 if case == 'short-server' else 27)
+        result['current_setting'] += (':2-' + '0'*62 + '11') * 28
+        result['current_setting'] += (':0-' if case == 'drift' else ':2-') + '0'*62 + '11'
     if case == 'bad-json':
         print('private-result')
         sys.exit(0)
@@ -489,13 +506,20 @@ print(json.dumps([result]))
                               ('same', 'STOP_GLEICHER_CLUSTER'), ('incomplete', 'STOP_INVENTAR'),
                               ('short-server', 'STOP_SERVER_INVENTAR'), ('denied', 'STOP_ANMELDUNG'),
                               ('connected', 'STOP_NETZ'), ('reconnected', 'STOP_NETZ'),
-                              ('drift', 'ABWEICHUNG AUTH_SITZUNGEN TABELLENRECHTE SPALTENRECHTE')]:
+                              ('badcount', 'STOP_INVENTAR'), ('drift', 'ABWEICHUNG AUTH_SITZUNGEN')]:
             with self.subTest(case=case):
                 code, calls, output = self.local_copy(case, '--diagnose-linked')
                 self.assertEqual(code, 0 if case == 'match' else 1)
                 self.assertIn(message, output)
                 if case != 'drift':
                     self.assertNotIn('ABWEICHUNG ', output)
+                    self.assertNotIn('TRG_KONTO', output)
+                else:
+                    self.assertEqual(output[output.index('INVENTAR_ABWEICHEND'):].splitlines(), [
+                        'INVENTAR_ABWEICHEND', 'ABWEICHUNG AUTH_SITZUNGEN',
+                        'ABWEICHUNG TABELLENRECHTE', 'ABWEICHUNG SPALTENRECHTE',
+                        'FEHLT TRG_KONTO', 'ANDERS IDX_AUTH_USER', 'WENIGER STD_AUTH',
+                        'MEHR TAB_AUTH', 'ZUSAETZLICH FN_ROLLEN'])
                 if case in ('match', 'changed', 'same', 'drift'):
                     self.assertEqual(calls, ['checks', 'inventory', 'copy', 'checks', 'inventory'])
                 if case in ('short-server', 'denied', 'connected'):

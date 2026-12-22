@@ -2476,3 +2476,11 @@ Wenn die Momentaufnahme von V532 abweicht, in derselben privaten Umgebung `bash 
 Die zusätzliche Zeile `ABWEICHUNG` nennt nur feste Bereiche. Die ersten acht Bereiche vergleichen Tabelleninhalte samt Tabellennamen. Leere oder fehlende Tabellen und eine andere Spaltenfolge können deshalb ebenfalls einen Unterschied auslösen. TABELLEN erfasst Eigentümer und RLS-Merkmale, SEQUENZEN die Zuordnung und den Zählerstand. Die restlichen Kategorien unterscheiden Definitionen und Rechte. Bei NICHT_ZUGEORDNET bleibt der Gesamtvergleich gesperrt. Keine Rechte automatisch ergänzen, Daten überspringen oder eine Abweichung als Freigabe behandeln.
 
 Im 60-m-Duell bei Vierteltempo vor dem Start eine echte erfolgreiche Statusantwort abwarten. Die Uhr muss laufen, bevor die nächste Statusabfrage fehlschlägt. Innerhalb von 15 Sekunden die Fehlermeldung und das Entfernen der Gegenspur prüfen. Nach manueller Freigabe muss der eigene Lauf am gehaltenen Zeitpunkt pausiert bleiben.
+
+## V534
+
+Die private Abfrage aus V533 bleibt unverändert aufzurufen. Nach der Übersichtszeile erscheint jeder Bereich einzeln. Für Katalogunterschiede folgen feste Kürzel. FEHLT bedeutet, dass die Gruppe nur in der Quelle vorkommt. ZUSAETZLICH gilt im umgekehrten Fall. WENIGER und MEHR beziehen sich auf die Anzahl der Einträge in der Kopie. ANDERS bedeutet gleiche Anzahl bei abweichendem Inhalt. Die Anzahl allein belegt keine Teilmengenbeziehung.
+
+TRG_KONTO bezeichnet den Trigger für die Profilanlage auf auth.users. TRG_PROFIL und TRG_DUELL betreffen public.users und public.duels. IDX unterscheidet Indizes der Authentifizierung und der App. STD steht für Standardrechte, TAB für Rechte an Tabellen und anderen Relationen, FN für Funktionsrechte. Die Rechte werden sowohl nach Objekten als auch nach Empfängergruppen verglichen. Beide Meldungen können dieselbe Abweichung beschreiben.
+
+Nur die vorgegebenen Kürzel ausgeben. Mit synthetischen Antworten fehlende, zusätzliche, anders definierte und unvollständige Gruppen prüfen. Bei instabiler Quelle und unvollständiger Ausgabe keine Gruppen zuordnen. Auch bei übereinstimmenden Nutzdaten niemals Rechte aus der Anzahl ableiten oder einzelne Prüfteile ignorieren. Vor Freigabe einen vollständigen Abgleich in bestätigter Schreibpause und eine isolierte Prüfung der Profilanlage durchführen.

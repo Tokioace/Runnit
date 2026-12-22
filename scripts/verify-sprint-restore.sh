@@ -55,7 +55,7 @@ inventory() {
   report=${report#*$'\n'}
   local pattern='^[a-f0-9]{64}\|[a-f0-9]{64}$'
   if [[ $mode == --diagnose-linked ]]; then
-    pattern='^[a-f0-9]{64}\|[a-f0-9]{64}(:[a-f0-9]{64}){27}$'
+    pattern='^[a-f0-9]{64}\|[a-f0-9]{64}(:[a-f0-9]{64}){27}(:(0|[1-9][0-9]{0,8})-[a-f0-9]{64}){29}$'
   fi
   [[ $report =~ $pattern ]] || { echo STOP_INVENTAR >&2; return 1; }
   printf '%s' "$report"
@@ -99,7 +99,31 @@ elif [[ ${source_before#*|} != "${restored#*|}" ]]; then
     for ((i=1;i<${#names[@]};i++)); do
       if [[ ${src[i]} != "${dst[i]}" ]]; then diff+=("${names[i]}"); fi
     done
-    echo "ABWEICHUNG ${diff[*]:-NICHT_ZUGEORDNET}" >&2
+    # Short lines for a phone. Compare both counts and definitions. Fewer
+    # entries alone does not establish that the copy is a strict subset.
+    if ((${#diff[@]}==0)); then echo 'ABWEICHUNG NICHT_ZUGEORDNET' >&2; fi
+    for name in "${diff[@]}"; do echo "ABWEICHUNG $name" >&2; done
+    groups=(
+      TRG_KONTO TRG_AUTH_REST TRG_PROFIL TRG_DUELL TRG_REST
+      IDX_AUTH_USER IDX_AUTH_SESSION IDX_AUTH_REST IDX_DUELL IDX_APP_REST
+      STD_AUTH STD_PUBLIC STD_REST TAB_AUTH TAB_DUELLE
+      TAB_PROFILE TAB_GHOST TAB_REST FN_AUTH FN_PUBLIC
+      FN_PRIVAT TAB_ANON TAB_MITGLIED TAB_SERVICE TAB_ROLLEN
+      FN_ANON FN_MITGLIED FN_SERVICE FN_ROLLEN)
+    for j in "${!groups[@]}"; do
+      i=$((${#names[@]}+j))
+      [[ ${src[i]} != "${dst[i]}" ]] || continue
+      a=${src[i]%%-*}
+      b=${dst[i]%%-*}
+      if ((b<a)); then
+        if ((b==0)); then kind=FEHLT; else kind=WENIGER; fi
+      elif ((b>a)); then
+        if ((a==0)); then kind=ZUSAETZLICH; else kind=MEHR; fi
+      else
+        kind=ANDERS
+      fi
+      echo "$kind ${groups[j]}" >&2
+    done
   fi
 else
   if [[ $mode == --probe-linked || $mode == --diagnose-linked ]]; then

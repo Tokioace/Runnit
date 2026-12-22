@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 22. Dezember 2026 · V533 · Unterschiede der Testkopie eingrenzen · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 22. Dezember 2026 · V534 · Katalogunterschiede der Testkopie · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V533
+## Aktueller Prüfstand V534
+
+[V534](street-qa.md#v534) gliedert Unterschiede bei Triggern, Indizes und Berechtigungen weiter auf. Die Diagnose unterscheidet fehlende und zusätzliche Gruppen von geänderten Definitionen. Eine abweichende Wiederherstellung sperrt die Umstellung weiterhin. Die Diagnose verändert weder die Kopie noch die Quelle.
+
+Alle sechs [Workflows zu V533](https://github.com/Tokioace/Runnit/commit/82e2747dfd5e8a34937fcc418e28e2535c30185b/checks) bestanden. Im [60-m-Test](https://github.com/Tokioace/Runnit/actions/runs/51066228928/job/157674923168) wurde der simulierte Freigabefehler während der Wiedergabe ausgeliefert. Die Prüfung einschließlich lokaler Spur endete nach 6,834 Sekunden. Auch der Kontowechsel und die Wiederherstellung der privaten Strecke bestanden im isolierten Browser. Die [iOS-Vorbereitung](https://github.com/Tokioace/Runnit/actions/runs/51066230559) erzeugte Eingaben für 1.1 (1292). Signierung und Upload wurden übersprungen.
+
+## Prüfstand V533
 
 [V533](street-qa.md#v533) ergänzt bei abweichendem Inventar einen privaten, lesenden Vergleich nach 27 Bereichen. Er trennt zum Beispiel Änderungen an Anmeldesitzungen von Profilen, Duellen und Tabellenrechten. Die Ursache der gemeldeten Abweichung ist offen. Die Serverumstellung bleibt ausgesetzt.
 

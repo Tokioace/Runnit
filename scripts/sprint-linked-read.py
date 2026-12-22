@@ -83,6 +83,57 @@ def with_sections(inventory):
   SELECT digest || ':' || string_agg(
     encode(sha256(convert_to(coalesce(sections->>label,''),'UTF8')),'hex'),':' ORDER BY ord)
     INTO STRICT digest FROM unnest(ARRAY['AUTH_KONTEN','AUTH_SITZUNGEN','AUTH_VERSION','AUTH_SONSTIGE','PROFILE','DUELLE','GHOST','WEITERE_DATEN','TABELLEN','SEQUENZEN','policy','gateway_membership','database_connect','publication','extension','schema','view','default_grant','routine','trigger','index','constraint','column','grant_relation','grant_schema','grant_routine','grant_column']) WITH ORDINALITY AS labels(label,ord);
+  -- All labels and their order are fixed. No object names or SQL leave
+  -- PostgreSQL. Count and fingerprint each group inside the same snapshot.
+  WITH raw AS (
+    SELECT val, val::jsonb AS j FROM unnest(entries) AS items(val)
+  ), classified AS (
+    SELECT val, CASE j->>0
+      WHEN 'trigger' THEN CASE
+        WHEN j->>1='auth.users' AND split_part(j->>3,' ',3)='on_auth_user_created' THEN 'TRG_KONTO'
+        WHEN j->>1 LIKE 'auth.%' THEN 'TRG_AUTH_REST'
+        WHEN j->>1='public.users' THEN 'TRG_PROFIL'
+        WHEN j->>1='public.duels' THEN 'TRG_DUELL'
+        ELSE 'TRG_REST' END
+      WHEN 'index' THEN CASE
+        WHEN j->>1 LIKE '% ON auth.users %' THEN 'IDX_AUTH_USER'
+        WHEN j->>1 LIKE '% ON auth.sessions %' OR j->>1 LIKE '% ON auth.refresh_tokens %' THEN 'IDX_AUTH_SESSION'
+        WHEN j->>1 LIKE '% ON auth.%' THEN 'IDX_AUTH_REST'
+        WHEN j->>1 LIKE '% ON public.duels %' OR j->>1 LIKE '% ON public.duel_results %' THEN 'IDX_DUELL'
+        ELSE 'IDX_APP_REST' END
+      WHEN 'default_grant' THEN CASE j->>2 WHEN 'auth' THEN 'STD_AUTH'
+        WHEN 'public' THEN 'STD_PUBLIC' ELSE 'STD_REST' END
+      WHEN 'grant' THEN CASE j->>1
+        WHEN 'relation' THEN CASE
+          WHEN j->>2 LIKE 'auth.%' THEN 'TAB_AUTH'
+          WHEN j->>2 IN ('public.duels','public.duel_results') THEN 'TAB_DUELLE'
+          WHEN j->>2='public.users' THEN 'TAB_PROFILE'
+          WHEN j->>2 IN ('public.ghost_runs','public.ghost_run_sessions') THEN 'TAB_GHOST'
+          ELSE 'TAB_REST' END
+        WHEN 'routine' THEN CASE
+          WHEN j->>2 LIKE 'auth.%' THEN 'FN_AUTH'
+          WHEN j->>2 LIKE 'public.%' THEN 'FN_PUBLIC'
+          ELSE 'FN_PRIVAT' END END
+    END AS label FROM raw
+    UNION ALL
+    SELECT val, (CASE j->>1 WHEN 'relation' THEN 'TAB_' ELSE 'FN_' END) ||
+      CASE j->>5 WHEN 'anon' THEN 'ANON' WHEN 'authenticated' THEN 'MITGLIED'
+        WHEN 'service_role' THEN 'SERVICE' ELSE 'ROLLEN' END
+    FROM raw WHERE j->>0='grant' AND j->>1 IN ('relation','routine')
+  ), counts AS (
+    SELECT label,count(*) AS n,string_agg(val,'' ORDER BY val COLLATE "C") AS content
+    FROM classified WHERE label IS NOT NULL GROUP BY label
+  )
+  SELECT digest || ':' || string_agg(coalesce(n,0)::text || '-' ||
+    encode(sha256(convert_to(coalesce(content,''),'UTF8')),'hex'),':' ORDER BY ord)
+    INTO STRICT digest FROM unnest(ARRAY[
+      'TRG_KONTO','TRG_AUTH_REST','TRG_PROFIL','TRG_DUELL','TRG_REST',
+      'IDX_AUTH_USER','IDX_AUTH_SESSION','IDX_AUTH_REST','IDX_DUELL','IDX_APP_REST',
+      'STD_AUTH','STD_PUBLIC','STD_REST','TAB_AUTH','TAB_DUELLE',
+      'TAB_PROFILE','TAB_GHOST','TAB_REST','FN_AUTH','FN_PUBLIC',
+      'FN_PRIVAT','TAB_ANON','TAB_MITGLIED','TAB_SERVICE','TAB_ROLLEN',
+      'FN_ANON','FN_MITGLIED','FN_SERVICE','FN_ROLLEN'
+    ]) WITH ORDINALITY AS labels(label,ord) LEFT JOIN counts USING(label);
   PERFORM set_config('runnit.restore_inventory',digest,true);"""),
     ):
         if sql.count(anchor) != 1:
@@ -119,7 +170,7 @@ def main():
         if len(checks) != 18 or not all(value is True for value in checks.values()):
             raise SystemExit('STOP_SERVER_951')
         row = query(ref, directory, inventory)
-        pattern = '[0-9a-f]{64}' + ('(:[0-9a-f]{64}){27}' if detailed else '')
+        pattern = '[0-9a-f]{64}' + ('(:[0-9a-f]{64}){27}(:(0|[1-9][0-9]{0,8})-[0-9a-f]{64}){29}' if detailed else '')
         if (set(row) != {'encode', 'current_setting'}
                 or not isinstance(row['encode'], str) or not re.fullmatch('[0-9a-f]{64}', row['encode'])
                 or not isinstance(row['current_setting'], str) or not re.fullmatch(pattern, row['current_setting'])):
