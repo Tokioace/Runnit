@@ -206,20 +206,29 @@ docker exec "$db" bash /tmp/db/release-candidates/test_sprint_restore.sh
   cid=$db
   local_docker exec "$cid" createdb -U postgres -T runnit_951_source runnit_catalog_fixture
   copy_catalog_session() {
-    local_docker exec -i "$cid" psql -X -qAtw -U postgres -d runnit_catalog_fixture -v ON_ERROR_STOP=1 -f -
+    docker --host unix:///var/run/docker.sock exec -i "$cid" psql -X -qAtw -U postgres -d runnit_catalog_fixture -v ON_ERROR_STOP=1 -f -
   }
   copy_catalog_session <<'FIXTURE'
 SET client_min_messages=error;
 ALTER TABLE auth.users ADD COLUMN IF NOT EXISTS created_at timestamptz,
   ADD COLUMN IF NOT EXISTS email text, ADD COLUMN IF NOT EXISTS raw_user_meta_data jsonb,
   ADD COLUMN IF NOT EXISTS last_sign_in_at timestamptz;
-CREATE OR REPLACE FUNCTION public.handle_new_auth_user() RETURNS trigger LANGUAGE plpgsql
-AS $$ BEGIN RETURN NEW; END $$;
+-- The scheduled cleanup is installed separately from the fresh schema.
+-- This fixture needs its signature and ACL, never the scheduled task.
+DO $fixture$
+BEGIN
+  IF to_regprocedure('public.runnit_close_stale_duels()') IS NULL THEN
+    CREATE FUNCTION public.runnit_close_stale_duels() RETURNS integer
+      LANGUAGE sql AS 'SELECT 0';
+  END IF;
+END
+$fixture$;
 DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
 GRANT ALL ON public.users TO anon;
 GRANT EXECUTE ON FUNCTION public.handle_new_auth_user() TO authenticated;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO authenticated;
 FIXTURE
+  echo '[sprint-catalog] disposable template and local grants prepared'
   old=$(copy_catalog_session < sprint_restore_inventory.sql)
   projected=$({
     echo 'BEGIN; SET LOCAL client_min_messages=error;'
