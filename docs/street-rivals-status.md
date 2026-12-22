@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 22. Dezember 2026 · V530 · Wiederherstellung der Testkopie · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 22. Dezember 2026 · V531 · Diagnose der lokalen Testkopie · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V530
+## Aktueller Prüfstand V531
+
+[V531](street-qa.md#v531) nennt bei einer vollständigen lokalen Prüfreihe die fehlgeschlagenen Bedingungen direkt. So lässt sich zum Beispiel eine unerwartete Freigabe der Duellfunktionen ohne zweiten Diagnoseaufruf eingrenzen. Der SQL-Test vergleicht den über Docker eingelesenen Prüfauftrag mit der Ausführung der Dateien im isolierten PostGIS-Container. Er verwendet ausschließlich künstliche Daten.
+
+Die [SQL-Prüfung von V530](https://github.com/Tokioace/Runnit/actions/runs/51048227724) bestätigte den Wiederherstellungsversuch auf zwei getrennten PostgreSQL-Instanzen einschließlich Neustart. Der private Vergleich mit der tatsächlichen Sicherung und die Freigabe für die Beta bleiben offen.
+
+## Prüfstand V530
 
 [V530](street-qa.md#v530) prüft eine vorhandene, vom Netzwerk getrennte Docker-Kopie mit den 18 Bedingungen für 951 und der vollständigen Inventur. Ein getrennter Aufruf vergleicht die Kopie mit zwei Lesungen der Quelle. Beide Wege lesen nur. Die Prüfung setzt keine Rechte und nimmt keine Serverumstellung vor.
 

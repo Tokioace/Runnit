@@ -2452,3 +2452,11 @@ Nur in einer privaten Sitzung aus einem geprüften Checkout ausführen. Die Sich
 3. Bei einem Stopp die Kopie isoliert lassen. `STOP_CONTAINER` und `STOP_NETZ` betreffen die Testumgebung. Bei `STOP_951` die Voraussetzungen der alten Beta prüfen. `STOP_AUTH`, `STOP_POSTGREST` und `STOP_REALTIME` grenzen Fehler auf Anmeldung, Datenbankzugang und Veröffentlichung der Duelle ein. Keine ungeprüfte Rechtekorrektur ausführen. Nur den Status weitergeben. Auch bei Übereinstimmung bleiben Anmeldung, Wiederaufnahme, Neustart und Freigabe gesondert zu prüfen.
 
 `python3 -B scripts/test_sprint_restore.py` prüft mit synthetischen Ausgaben unter anderem die Reihenfolge, die Sperre in CI, abweichende Inventare, eine erneute Netzverbindung sowie das Unterdrücken von Prüfsummen und Fehlermeldungen. In CI niemals eine echte Sicherung oder Verbindung bereitstellen.
+
+## V531
+
+Die [Aufrufe für die Wiederherstellung](#v530) bleiben gleich. `--local-copy` prüft an der lokalen Docker-Schnittstelle den laufenden Container vor und nach dem Lesen. Zulässig sind ein vom Netzwerk getrennter Container oder Docker mit `--network=none` und ausschließlich dem zugehörigen Nullnetz. Der Test lehnt weitere Netze, den Host und den Netzwerkzugriff über einen anderen Container ab.
+
+Bei `STOP_951` enthält die Ausgabe nur dann die fehlgeschlagenen Prüfungen, wenn alle 18 Wahrheitswerte lesbar sind. Für den Test mit zu weit reichenden Duellrechten die vier Namen `session_schema_acl`, `join_duel`, `ready_for_duel` und `submit_duel_result` erwarten. Die Namen grenzen die Ursache ein. Sie erteilen keine Freigabe für Änderungen an der Quelle.
+
+Der isolierte SQL-Lauf prüft in `test_sprint_transition_preflight.sh` nach dem Wiederherstellungsversuch die unveränderte synthetische Datenbank `runnit_951_source`. Die gemeinsame Docker-Funktion muss dieselben 18 positiven Ergebnisse und beide Inventarwerte liefern wie der direkte Aufruf von `sprint_restore_951.sql` im Container. Im Protokoll nur die Bestätigung `[sprint-docker]` ausgeben. Die private Verbindung und das Skript für den Betreiber bleiben außerhalb dieses Tests.

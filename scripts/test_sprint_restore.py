@@ -316,6 +316,9 @@ if [[ $0 == */docker ]]; then
     else
       [[ $6 == "$id" ]]
       case "$scenario" in
+        none) echo 'true 1 none none' ;;
+        spoof) echo 'true 1 none' ;;
+        mixed) echo 'true 2 none none' ;;
         host) echo 'true 0 host' ;;
         shared) echo 'true 0 container:other' ;;
         connected) echo 'true 1 bridge' ;;
@@ -340,9 +343,14 @@ else
   echo source >> "$HOME/calls"
   if [[ $scenario == changed && $(wc -l < "$HOME/calls") == 3 ]]; then data=d; fi
 fi
-printf t
-for ((i=1;i<18;i++)); do printf '|t'; done
-[[ $scenario != invalid ]] || printf '|f'
+case "$scenario" in
+  acl) printf 't|f|t|t|t|t|t|t|t|t|f|f|f|t|t|t|t|t' ;;
+  all-false) printf 'f|f|f|f|f|f|f|f|f|f|f|f|f|f|f|f|f|f' ;;
+  malformed) printf 'f|private-row' ;;
+  *) printf t
+     for ((i=1;i<18;i++)); do printf '|t'; done
+     [[ $scenario != invalid ]] || printf '|f' ;;
+esac
 printf '\n%064d|%064d\n' "0x$instance" "0x$data"
 """)
             stub.chmod(0o700)
@@ -373,9 +381,28 @@ printf '\n%064d|%064d\n' "0x$instance" "0x$data"
                 if case == 'realtime':
                     self.assertIn('STOP_REALTIME', output)
 
+    def test_failed_checks_show_only_known_local_labels_in_query_order(self):
+        import re
+        query = INVENTORY.with_name('sprint_slot_input_preflight.sql').read_text()
+        output_columns = query.rsplit('\nSELECT\n', 1)[1]
+        names = re.findall(r' AS ([a-z0-9_]+),?$', output_columns, re.M)
+        self.assertEqual(len(names), 18)
+        for case, expected in [('all-false', names), ('malformed', []), ('invalid', []),
+                               ('acl', ['session_schema_acl', 'join_duel', 'ready_for_duel',
+                                        'submit_duel_result'])]:
+            with self.subTest(case=case):
+                code, calls, output = self.local_copy(case, '--local-copy')
+                self.assertEqual((code, calls), (1, ['copy']))
+                self.assertEqual(output.split('STOP_951\n', 1)[1].splitlines(), expected)
+
+    def test_docker_none_is_allowed_only_with_its_null_attachment(self):
+        self.assertEqual(self.local_copy('none', '--local-copy')[:2], (0, ['copy']))
+        self.assertEqual(self.local_copy('none', '--compare-local')[:2],
+                         (0, ['source', 'copy', 'source']))
+
     def test_local_rejects_network_and_overrides_before_reads(self):
         for mode in ('--local-copy', '--compare-local'):
-            for case in ('absent', 'connected', 'host', 'shared', 'stopped'):
+            for case in ('absent', 'connected', 'host', 'shared', 'stopped', 'mixed', 'spoof'):
                 with self.subTest(mode=mode, case=case):
                     self.assertEqual(self.local_copy(case, mode)[:2], (1, []))
             self.assertEqual(self.local_copy('match', mode, CI='true')[:2], (2, []))

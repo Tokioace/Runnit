@@ -187,6 +187,20 @@ SQL
 # committed copy before the next test uses the unchanged schema database.
 [[ $(docker inspect --format '{{.HostConfig.NetworkMode}}' "$db") == none ]]
 docker exec "$db" bash /tmp/db/release-candidates/test_sprint_restore.sh
+# Exercise the private verifier's Docker transport on the disposable source
+# only. Keep the operator entry point, libpq services and real copies out of CI.
+(
+  set +x
+  cd "$here"
+  source ../../scripts/sprint-restore-docker.sh
+  [[ $db =~ ^[a-f0-9]{64}$ ]]
+  streamed=$(local_inventory "$db" runnit_951_source)
+  baseline=$(local_docker exec "$db" psql -X -qAtw -U postgres -d runnit_951_source \
+    -v ON_ERROR_STOP=1 -f /tmp/db/release-candidates/sprint_restore_951.sql)
+  [[ $streamed == "$baseline" && ${streamed%%$'\n'*} =~ ^t(\|t){17}$ &&
+     ${streamed#*$'\n'} =~ ^[a-f0-9]{64}\|[a-f0-9]{64}$ ]]
+  echo '[sprint-docker] isolated stdin and in-container 951 inventories match'
+)
 # Only these two generated scripts may inherit a restrictive runner umask.
 docker exec "$db" chmod 0644 /tmp/db/release-candidates/upgrade_sprint_slots.sql \
   /tmp/db/release-candidates/test_clock_in_transaction.sql
