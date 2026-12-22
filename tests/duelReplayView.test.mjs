@@ -778,3 +778,92 @@ test('temporary withdrawal hints expire and are never created for retired sprint
   f.login.abort()
   assert.deepEqual(pendingReplayWithdrawals(login),[])
 })
+
+test('a hung status removes both the rival and their Look until a manual fresh take',async t=>{
+  const f=fixture(t)
+  f.look_support=async()=>answer('available')
+  f.take_look=async()=>({...answer('ready'),peer:{timeMs:8200},rivalLook:{hair:1},remainingMs:f.ttl})
+  f.issue('status')
+  await tick()
+  assert.ok(f.current.rivalLook)
+  const held=Promise.withResolvers()
+  let pending
+  f.status=signal=>{pending=signal;return held.promise}
+  t.mock.timers.tick(5000)
+  await tick()
+  t.mock.timers.tick(7999)
+  assert.ok(f.current.peer)
+  t.mock.timers.tick(1)
+  await tick()
+  assert.deepEqual(f.current,{phase:'error',peer:undefined,canRevoke:true})
+  assert.ok(pending.aborted)
+  held.resolve(answer('ready'))
+  f.event('online')
+  t.mock.timers.tick(15000)
+  await tick()
+  assert.equal(f.current.phase,'error')
+  assert.equal(f.calls.length,4)
+  f.status=undefined
+  f.issue('status')
+  await tick()
+  assert.deepEqual(f.calls.slice(4),['status','take_look'])
+  assert.ok(f.current.rivalLook)
+})
+
+test('a late status microtask cannot renew display before delayed timer delivery',async t=>{
+  const f=fixture(t)
+  let now=0
+  t.mock.method(performance,'now',()=>now)
+  f.issue('status')
+  await tick()
+  const held=Promise.withResolvers()
+  f.status=()=>held.promise
+  now=5000
+  t.mock.timers.tick(5000)
+  now=13001
+  held.resolve(answer('ready'))
+  await tick()
+  assert.deepEqual(f.current,{phase:'error',peer:undefined,canRevoke:true})
+})
+
+test('a dropped connection before the offline event clears the pair during a status read',async t=>{
+  const f=fixture(t)
+  f.issue('status')
+  await tick()
+  const held=Promise.withResolvers()
+  f.status=()=>held.promise
+  t.mock.timers.tick(5000)
+  navigator.onLine=false
+  held.resolve(answer('ready'))
+  await tick()
+  assert.equal(f.current.phase,'paused')
+  assert.equal(f.current.peer,undefined)
+  navigator.onLine=true
+  f.status=undefined
+  f.event('online')
+  await tick()
+  assert.deepEqual(f.calls.slice(4),['status','take'])
+  assert.ok(f.current.peer)
+})
+
+test('a delayed timer cannot keep a shorter server grant alive across a status response',async t=>{
+  const f=fixture(t)
+  let now=50
+  t.mock.method(performance,'now',()=>now)
+  f.ttl=7000
+  f.issue('status')
+  await tick()
+  const held=Promise.withResolvers()
+  f.status=()=>held.promise
+  now+=5000
+  t.mock.timers.tick(5000)
+  now+=2000
+  held.resolve(answer('ready'))
+  await tick()
+  assert.equal(f.current.phase,'closed')
+  assert.equal(f.current.peer,undefined)
+  t.mock.timers.tick(30000)
+  await tick()
+  assert.equal(f.current.phase,'closed')
+  assert.equal(f.calls.length,4)
+})

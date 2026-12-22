@@ -1554,10 +1554,18 @@ function sharedDuelReplay(duel,results,output){
       })
       observer.observe(input.closest('.duel-pair-replay'),{childList:true})
     })
+    const checks=watchReplayChecks(page)
+    const armed=performance.now()
     failNextPoll=true
-    await page.getByText(/Freigabe konnte nicht geprüft werden/).waitFor({timeout:15000})
-    assert.equal(failNextPoll,false)
-    await localOnly(host)
+    try{
+      await page.getByText(/Freigabe konnte nicht geprüft werden/).waitFor({timeout:15000})
+      assert.equal(failNextPoll,false)
+      await localOnly(host)
+    }finally{
+      checks.stop()
+      console.log('Replay interruption',JSON.stringify({elapsedMs:Math.round(performance.now()-armed),
+        failureDelivered:!failNextPoll,checks:checks.read()}))
+    }
     const held=await page.evaluate(()=>{
       const time=window.qaRemovedClock
       delete window.qaRemovedClock

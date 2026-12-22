@@ -5,6 +5,8 @@ import { choices, type Look } from '../street/motion/settings.ts';
 import { isSprintDistance } from '../lib/sprintDistance.ts';
 import { decodeGhost, sameSprintGhost, type SprintGhost } from '../lib/sprintGhost.ts';
 
+export const replayRequestMs=8000;
+
 export type DuelReplayScope = {
   userId:string; duelId:string; distance:number; ms:number; opponentMs:number;
   session:AbortSignal; signal:AbortSignal; run?:SprintGhost; look?:Look;
@@ -111,7 +113,7 @@ export async function duelReplay(client:SupabaseClient, scope:DuelReplayScope|Wi
           (state!=='closed' && state!=='waiting' && state!=='available' && state!=='ready') ||
           (action==='revoke' && state!=='closed') || (sharing && state==='available')) throw failed();
       return {state,mine:null,peer:null};
-    },8000,operation.signal);
+    },replayRequestMs,operation.signal);
     if (operation.signal.aborted) throw failed();
     return result;
   } catch {

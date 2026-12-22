@@ -1,7 +1,10 @@
 import {isSprintDistance, type SprintDistance} from './sprintDistance.ts';
-import type { DuelReplayAction, DuelReplayResult } from '../db/duelReplay.ts';
+import { replayRequestMs, type DuelReplayAction, type DuelReplayResult } from '../db/duelReplay.ts';
 import type { Look } from '../street/motion/settings.ts';
 import type { SprintGhost } from './sprintGhost.ts';
+
+const pollMs=5000;
+const maxUnconfirmedMs=pollMs+replayRequestMs;
 
 type Phase='idle'|'checking'|'available'|'sharing'|'waiting'|'ready'|'revoking'|'uncertain'|'closed'|'paused'|'unavailable'|'error';
 export type ReplayView={phase:Phase; peer?:SprintGhost; canRevoke:boolean; canShareLook?:boolean; rivalLook?:Look};
@@ -92,6 +95,8 @@ export function openDuelReplayView(session:AbortSignal,duelId:string,call:Call,s
   }
   let poll:ReturnType<typeof setTimeout>|undefined;
   let expiry:ReturnType<typeof setTimeout>|undefined;
+  let freshness:ReturnType<typeof setTimeout>|undefined;
+  let checkBy=0,expiresBy=0;
   let pending:AbortController|undefined;
   let phase:Phase='idle',peer:SprintGhost|undefined;
   let manualRetry:'error'|'unavailable'|undefined;
@@ -100,7 +105,10 @@ export function openDuelReplayView(session:AbortSignal,duelId:string,call:Call,s
   const visible=()=>!away&&document.visibilityState==='visible'&&navigator.onLine!==false;
   function present(next:Phase,trace?:SprintGhost,rivalLook?:Look){
     if(disposed)return;
-    if(!trace)clearTimeout(expiry);
+    if(!trace){
+      clearTimeout(expiry);
+      clearTimeout(freshness);
+    }
     // Keep only the retry prompt through overlapping page and network
     // pauses. A lifecycle event is not a request to load the peer again.
     if(next!=='paused')manualRetry=next==='error'||next==='unavailable'?next:undefined;
@@ -115,6 +123,19 @@ export function openDuelReplayView(session:AbortSignal,duelId:string,call:Call,s
     clearTimeout(poll);
     pending?.abort();
     pending=undefined;
+  }
+  // A stalled renderer can delay the poll itself and can run a response
+  // microtask before overdue timers. Never extend the server's own expiry.
+  function endDisplay(phase:'error'|'closed'){
+    cancel();
+    present(phase);
+  }
+  function displayElapsed(){
+    if(!peer)return false;
+    const now=performance.now();
+    if(now<expiresBy && now<checkBy)return false;
+    endDisplay(now>=expiresBy?'closed':'error');
+    return true;
   }
   function close(){
     supportsLook=undefined;
@@ -138,6 +159,7 @@ export function openDuelReplayView(session:AbortSignal,duelId:string,call:Call,s
     if(intent()==='revoking')return present('revoking');
     if(action==='revoke')return withdraw(visible,signal=>call('revoke',signal));
     if(!visible())return pause();
+    if(displayElapsed())return;
     if(pending)return;
     // A second controller can still display an old consent prompt.
     // Recheck the login-wide intent before either upload can replace it.
@@ -182,24 +204,32 @@ export function openDuelReplayView(session:AbortSignal,duelId:string,call:Call,s
       // A read can overtake an upload. Do not invite a duplicate.
       if(result.state==='available'&&intent()==='shared')return present('error');
       if(result.state==='ready'){
+        if(displayElapsed())return;
+        const now=performance.now();
         if(!peer){
           const {peer:trace,remainingMs}=result;
           if(!trace||!remainingMs)return present('error');
           // Status polls must never refresh the permission to display.
-          expiry=setTimeout(()=>{
-            cancel();
-            present('closed');
-          },remainingMs);
-          present('ready',trace,result.rivalLook);
+          expiresBy=now+remainingMs;
+          expiry=setTimeout(()=>endDisplay('closed'),remainingMs);
         }
+        clearTimeout(freshness);
+        checkBy=now+maxUnconfirmedMs;
+        if(checkBy<expiresBy)freshness=setTimeout(()=>endDisplay('error'),maxUnconfirmedMs);
+        if(!peer && result.peer)present('ready',result.peer,result.rivalLook);
       }else present(result.state);
       if(active()&&(result.state==='ready'||result.state==='waiting')){
-        poll=setTimeout(()=>void request('status'),5000);
+        poll=setTimeout(()=>void request('status'),pollMs);
       }
     }catch{
       if(active())present(intent()==='uncertain'?'uncertain':'error');
     }finally{
-      if(pending===task)pending=undefined;
+      if(pending===task){
+        pending=undefined;
+        // The connectivity flag can flip before the corresponding event.
+        // Do not strand a visible peer with no follow-up poll.
+        if(!visible())pause();
+      }
     }
   }
   function resume(){
@@ -237,6 +267,7 @@ export function openDuelReplayView(session:AbortSignal,duelId:string,call:Call,s
     release();
     cancel();
     clearTimeout(expiry);
+    clearTimeout(freshness);
     peer=undefined;
     session.removeEventListener('abort',retire);
     document.removeEventListener('visibilitychange',resume);

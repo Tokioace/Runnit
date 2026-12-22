@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 22. Dezember 2026 · V528 · Abnahme der 100-m-Zeitkarten · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 22. Dezember 2026 · V529 · Freigabe im gemeinsamen Replay · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V528
+## Aktueller Prüfstand V529
+
+[V529](street-qa.md#v529) begrenzt die Anzeige der Gegenspur und des zugehörigen Looks auch dann, wenn eine Abfrage hängen bleibt oder ein Zeitgeber verspätet reagiert. Die App prüft vor einem neuen Abruf und bei der Antwort die verstrichene Zeit. Ein Verbindungswechsel während der Abfrage kann den Vergleich schon vor dem Offline-Ereignis pausieren. Der eigene Lauf bleibt verfügbar.
+
+Die sechs [Prüfungen von V528](https://github.com/Tokioace/Runnit/commit/d9e767b0f214cb0e3870326bc3b547700bdc075d/checks) bestanden mit 2.961 Tests und der unsignierten iOS-Vorbereitung 1.1 (1287). Der erste Browserlauf überschritt beim simulierten Ausfall der 60-m-Replay-Freigabe das Zeitlimit. Der unveränderte [zweite Lauf](https://github.com/Tokioace/Runnit/actions/runs/50999682907/job/157455398674) bestätigte beide Konten über 60 m und beide unterbrochenen 100-m-Läufe. Die genaue Ursache des ersten Zeitlimits bleibt offen. Echte Wiederherstellung, Serverumstellung, signiertes Update, externe Gruppe und Gerätetests stehen aus.
+
+## Prüfstand V528
 
 Der [Browserlauf von V527](https://github.com/Tokioace/Runnit/actions/runs/50996462232/job/157439023771) bestätigte beide Seiten des 60-m-Duells und eine Seite beim unterbrochenen 100-m-Lauf. Die Diagnoseaufnahme der anderen Seite überschritt das Zeitlimit und verdeckte den ursprünglichen Fehler. Seine Ursache bleibt offen. [V528](street-qa.md#v528) sichert den ersten Fehler und prüft die beiden Zeitkarten nacheinander. Die Abläufe der App bleiben unverändert.
 
