@@ -2,40 +2,58 @@
 -- No calls to application functions or reads of account or moderation rows.
 -- A passing signature does not establish behavior, policy activation,
 -- PostgREST schema refresh, device readiness or authorization to deploy.
-WITH expected(fn, signature, arguments, result_type, defaults) AS (
+-- Exact UTF-8 bodies from the reviewed final definitions. For messages
+-- and crews, also pin the earlier implementation moved behind the gate.
+WITH expected(fn, signature, arguments, result_type, defaults, body_hash, delegate_hash) AS (
  VALUES
   ('save_private_course', '(uuid,uuid,text,jsonb,uuid)',
-    '{p_user_id,p_id,p_name,p_points,p_parent_id}'::text[], 'uuid'::regtype, 1),
+    '{p_user_id,p_id,p_name,p_points,p_parent_id}'::text[], 'uuid'::regtype, 1,
+    'f84bd45312407a1ef581b3209d1488ab0f1a85690173373489c51dcf7c54369b', NULL),
   ('delete_private_course', '(uuid,uuid)',
-    '{p_user_id,p_id}'::text[], 'boolean'::regtype, 0),
+    '{p_user_id,p_id}'::text[], 'boolean'::regtype, 0,
+    'ed6bb2f0a446fc52c8fc9e9215d525e86b7d6b63939d2b807cdd4e12abf52ea2', NULL),
   ('shared_courses', '(text,uuid,uuid)',
-    '{p_action,p_id,p_course}'::text[], 'jsonb'::regtype, 2),
+    '{p_action,p_id,p_course}'::text[], 'jsonb'::regtype, 2,
+    'f0afcca9d7f080c9e063f7b275b440b5bc9329e2d53caa45f6156b7be20723e7', NULL),
   ('route_training_slot', '(uuid,text,uuid,integer)',
-    '{p_user_id,p_action,p_attempt_id,p_generation}'::text[], 'jsonb'::regtype, 0),
+    '{p_user_id,p_action,p_attempt_id,p_generation}'::text[], 'jsonb'::regtype, 0,
+    '19f3238e3ebb1305d79a1c5cb19f6cb3950d1a51ed2bd270deedc34c5f4386c5', NULL),
   ('rival_contacts', '(uuid,text,uuid,uuid)',
-    '{p_user_id,p_action,p_peer_id,p_version}'::text[], 'jsonb'::regtype, 0),
+    '{p_user_id,p_action,p_peer_id,p_version}'::text[], 'jsonb'::regtype, 0,
+    'a0d7eae4a79b566334f5bb67b9fca852d0130e108bbadb7f44551db605d5efab', NULL),
   ('rival_messages', '(uuid,text,uuid,uuid,uuid,text,bigint)',
-    '{p_user_id,p_action,p_peer_id,p_version,p_client_id,p_text,p_before}'::text[], 'jsonb'::regtype, 0),
+    '{p_user_id,p_action,p_peer_id,p_version,p_client_id,p_text,p_before}'::text[], 'jsonb'::regtype, 0,
+    'dbe4c7f578201269ea4a4d69fca7ca29a52157fd5ce0e97c3be976eecc583f22', '0e4b39b182f9bf0ce938571fa7cd6422564e520dae3af34726d8187c83d0a04b'),
   ('rival_reporting_available', '()',
-    '{}'::text[], 'boolean'::regtype, 0),
+    '{}'::text[], 'boolean'::regtype, 0,
+    '8e1b4161a57e5115fc1b649922bf25f7df83704b68f76d275a846743133f4ffd', NULL),
   ('report_rival_message', '(uuid,uuid,uuid,text)',
-    '{p_rival_id,p_revision,p_message_id,p_reason}'::text[], 'boolean'::regtype, 0),
+    '{p_rival_id,p_revision,p_message_id,p_reason}'::text[], 'boolean'::regtype, 0,
+    'b7c359fe253ac8c933db7ee9b8631f6143b57dd5fb020e75e4ab1a0ec1a7d4aa', NULL),
   ('rival_duel_plans', '(uuid,text,uuid,uuid,uuid,uuid,integer,bigint[],bigint)',
-    '{p_user_id,p_action,p_peer_id,p_version,p_plan_id,p_revision,p_distance,p_slots,p_slot}'::text[], 'jsonb'::regtype, 0),
+    '{p_user_id,p_action,p_peer_id,p_version,p_plan_id,p_revision,p_distance,p_slots,p_slot}'::text[], 'jsonb'::regtype, 0,
+    '08c7258cdf036bda5b1868657b8e5ac7f2fa563daa908001e56ccf99801a8770', NULL),
   ('rival_duel_start', '(uuid,text,uuid,uuid,uuid,uuid,uuid,integer)',
-    '{p_user_id,p_action,p_peer_id,p_version,p_plan_id,p_revision,p_attempt_id,p_generation}'::text[], 'jsonb'::regtype, 0),
+    '{p_user_id,p_action,p_peer_id,p_version,p_plan_id,p_revision,p_attempt_id,p_generation}'::text[], 'jsonb'::regtype, 0,
+    'd7eafbc55512dbc8876e1d372dccc73665bdc2373dc98aa73229f1033c76ef7f', NULL),
   ('rival_inbox', '(uuid,text,uuid,uuid,bigint)',
-    '{p_user_id,p_action,p_peer_id,p_version,p_through}'::text[], 'jsonb'::regtype, 0),
+    '{p_user_id,p_action,p_peer_id,p_version,p_through}'::text[], 'jsonb'::regtype, 0,
+    'a61807b8453d84c9c4c9be7c184876ebc5a1e1a0aa4b9a0376bedbb32d12f915', NULL),
   ('rival_calendar', '(uuid)',
-    '{p_user_id}'::text[], 'jsonb'::regtype, 0),
+    '{p_user_id}'::text[], 'jsonb'::regtype, 0,
+    '7491e6fe524b4ab9f80b0f484353c164699333087cafa9adf9031c65b3a3205b', NULL),
   ('rival_crews', '(uuid,text,uuid,uuid,text,uuid,uuid)',
-    '{p_user_id,p_action,p_crew_id,p_revision,p_title,p_peer_id,p_version}'::text[], 'jsonb'::regtype, 0),
+    '{p_user_id,p_action,p_crew_id,p_revision,p_title,p_peer_id,p_version}'::text[], 'jsonb'::regtype, 0,
+    '56befbfacb95828a4eb3deb118bfee09742942311926cc4b22c6b90070cd51b1', '9d69754e4bba611c96c40b477d2aef1292355b3e75fb1b1d93012337b7927fac'),
   ('report_rival_crew', '(uuid,uuid,uuid,text)',
-    '{p_user_id,p_crew_id,p_revision,p_reason}'::text[], 'boolean'::regtype, 0),
+    '{p_user_id,p_crew_id,p_revision,p_reason}'::text[], 'boolean'::regtype, 0,
+    'fba54a2e25f4e4be9fd090140100300a16f49e68803748672bd53d9343eca22a', NULL),
   ('rival_crew_messages', '(uuid,text,uuid,uuid,uuid,text,bigint)',
-    '{p_user_id,p_action,p_crew_id,p_revision,p_client_id,p_text,p_before}'::text[], 'jsonb'::regtype, 0),
+    '{p_user_id,p_action,p_crew_id,p_revision,p_client_id,p_text,p_before}'::text[], 'jsonb'::regtype, 0,
+    '24cac1e00ef1afc4c8119753f04072964dd630596302aef8fff0667331786a2e', NULL),
   ('report_rival_crew_message', '(uuid,uuid,uuid,uuid,uuid,text)',
-    '{p_user_id,p_crew_id,p_revision,p_sender_id,p_message_id,p_reason}'::text[], 'boolean'::regtype, 0)
+    '{p_user_id,p_crew_id,p_revision,p_sender_id,p_message_id,p_reason}'::text[], 'boolean'::regtype, 0,
+    'ee1707c836c5a530fcab0145db4ff4c53300ac8e71e00e115453848427d5134a', NULL)
 ), contract AS (
  SELECT e.fn,
    CASE WHEN p.oid IS NULL THEN 'missing-signature'
@@ -45,8 +63,29 @@ WITH expected(fn, signature, arguments, result_type, defaults) AS (
         -- call; STABLE or IMMUTABLE cannot perform writes or acquire row locks.
         WHEN p.prokind<>'f' OR p.proretset OR p.prorettype<>e.result_type
           OR p.proisstrict OR p.provolatile<>'v'
-          OR p.pronargdefaults<>e.defaults OR p.proargmodes IS NOT NULL
+          OR p.pronargdefaults<>e.defaults OR p.proargmodes IS NOT NULL OR p.provariadic<>0
+          OR (e.defaults>0 AND pg_catalog.pg_get_expr(p.proargdefaults,0)
+              IS DISTINCT FROM CASE e.defaults WHEN 1 THEN 'NULL::uuid' ELSE 'NULL::uuid, NULL::uuid' END)
           OR coalesce(p.proargnames,'{}'::text[]) IS DISTINCT FROM e.arguments THEN 'incompatible'
+        WHEN p.proparallel<>'u' OR p.proleakproof
+          OR p.prolang IS DISTINCT FROM (SELECT oid FROM pg_catalog.pg_language
+             WHERE lanname=CASE WHEN e.fn='rival_reporting_available' THEN 'sql' ELSE 'plpgsql' END)
+          OR pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(p.prosrc,'UTF8')),'hex')
+              IS DISTINCT FROM e.body_hash THEN 'unsafe-definition'
+        -- Resolve by catalog identity. The upload role has no private schema
+        -- access and must never invoke these functions to check availability.
+        WHEN e.delegate_hash IS NOT NULL AND NOT EXISTS (
+          SELECT FROM pg_catalog.pg_proc d JOIN pg_catalog.pg_namespace n ON n.oid=d.pronamespace
+           WHERE n.nspname='runnit_private' AND d.proname=p.proname AND d.proargtypes=p.proargtypes
+             AND d.prokind='f' AND d.prosecdef AND d.proowner=p.proowner AND d.prolang=p.prolang
+             AND NOT d.proretset AND NOT d.proisstrict AND d.prorettype=p.prorettype
+             AND d.provolatile='v' AND d.proparallel='u' AND NOT d.proleakproof
+             AND d.pronargdefaults=0 AND d.proargmodes IS NULL AND d.provariadic=0
+             AND d.proargnames=p.proargnames AND d.proconfig=ARRAY['search_path=pg_catalog']
+             AND pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(d.prosrc,'UTF8')),'hex')=e.delegate_hash
+             AND NOT EXISTS (SELECT FROM pg_catalog.aclexplode(coalesce(d.proacl,pg_catalog.acldefault('f',d.proowner))) a
+                             WHERE a.grantee<>d.proowner)
+        ) THEN 'unsafe-definition'
         -- A matching public signature alone cannot establish that the
         -- private opponent selector excludes retired sprint evidence.
         WHEN e.fn='rival_contacts' AND NOT EXISTS (

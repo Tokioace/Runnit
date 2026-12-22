@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 22. Dezember 2026 · V524 · Private Strecken nach Verbindungsabbruch · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 22. Dezember 2026 · V525 · Serverversion vor TestFlight · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V524
+## Aktueller Prüfstand V525
+
+Die bisherige Upload-Prüfung konnte veraltete Serverfunktionen mit gleichen Parametern und Rechten akzeptieren. [V525](ios-native-preview.md#v525) gleicht den geprüften Code der 16 öffentlichen Street-Funktionen und der zwei internen Implementierungen für Nachrichten und Crews ab. Vorbereitung und Upload verlangen die neue Antwort `runnit/street-v2`. Der echte Beta-Server bestand am 22. Dezember die 18 Eingangsprüfungen für 951. Alle 16 Street-Signaturen, die Sprint- und Street-Kennungen und das gemeinsame Replay fehlten noch. Vor der Umstellung bleiben Schreibpause und unabhängige Wiederherstellung erforderlich.
+
+Alle sechs [Prüfungen von V524](https://github.com/Tokioace/Runnit/commit/f01b2ac492787de9603e848e3da46dbd44089ad5/checks) bestanden mit 2.957 Tests und der unsignierten Vorbereitung 1.1 (1283). Chromium öffnete die 441-m-Alternative nach verlorener Bestätigung mit einem einzigen Upload. Die beiden 60-m-Perspektiven zeigten bei 5,250 Sekunden denselben Vorsprung von 4,1 Metern. Im Ghost-Vergleich betrug der Abstand am 30-m-Punkt 9,5 Meter. Das waren Testkonten mit simulierten Zeiten. Apple-Upload, externe Gruppen und reale Messabnahme bleiben offen.
+
+## Prüfstand V524
 
 Bei einer verlorenen Bestätigung konnte die Rückkehr zu einer früheren Variante im Editor dieselbe Strecke ein zweites Mal anlegen. [V524](street-qa.md#v524) behält die Kennung je Variante bis zum Verlassen des Editors im Arbeitsspeicher. Beim erneuten Speichern bestätigt eine identische eigene Strecke den ersten Versuch. Nur bei einer erfolgreichen Abfrage mit bestätigter Trefferzahl null darf die App dieselbe Kennung erneut senden. Die Prüfung umfasst Name, Ursprung und alle Punkte in Laufrichtung.
 

@@ -266,8 +266,18 @@ Der Bericht enthält bei Erfolg den Zeitpunkt, die Version, den Build, den Ablau
 
 ## V523
 
+Seit [V525](#v525) ersetzt die zweite Version die hier dokumentierte erste Antwort.
+
 Für jeden ausgewählten Upload fragt die bestehende Prüfung nach E-Mail-Konfiguration und Sprintvertrag auch `runnit_street_capability()` auf RUNNIT-BETA ab. Nur HTTP 200 ohne Weiterleitung und die JSON-Zeichenkette `"runnit/street-v1"` gelten als Bestätigung. Die Prüfung läuft im Vorbereitungsjob und erneut direkt vor dem Upload mit der geprüften Konfiguration aus dem signierten Paket. Der reine Export behält seine bisherigen Bedingungen.
 
 `python3 -B scripts/build-street-capability.py` gibt den separaten SQL-Kandidaten zur Prüfung aus. Der Generator verbindet sich mit keiner Datenbank. Der Kandidat gehört nach den Street-Diensten ans Ende ihrer geprüften Transaktion. Er übernimmt den [Katalogabgleich](../db/release-candidates/street_contract_preflight.sql) und berechnet das Ergebnis bei jedem Aufruf neu. Die Funktion läuft mit den Rechten des Aufrufers. Nur die anonyme Rolle erhält neben dem Eigentümer das Ausführungsrecht. Die Antwort enthält weder Einzelbefunde noch Kontodaten.
 
 Der [Wiederherstellungstest](street-qa.md#v523) erprobt diesen Schritt nur auf der isolierten Kopie. Der Katalogabgleich bestätigt weder das Verhalten aller Funktionen noch ihre Erreichbarkeit über den aktuell geladenen PostgREST-Katalog. Vor dem verbundenen Test die einzelnen Wege mit getrennten Testkonten, Freigaben und Widerruf prüfen. Die Schutzmaßnahmen für 951, die bisherigen Freigabeentscheidungen und die Abnahme auf iPhones bleiben erforderlich.
+
+## V525
+
+Vorbereitung und Upload des verbundenen Builds verlangen für `runnit_street_capability()` jetzt ausschließlich die JSON-Zeichenkette `"runnit/street-v2"`. Eine veraltete Installation mit der ersten Kennung stoppt den Upload. Der geprüfte SQL-Kandidat aus [V523](#v523) ist weiterhin für die Erstinstallation am Ende der geprüften Street-Transaktion vorgesehen. Er überschreibt keine vorhandene Funktion.
+
+Der [Katalogabgleich](../db/release-candidates/street_contract_preflight.sql) vergleicht die exakten UTF-8-Funktionskörper der 16 öffentlichen Schnittstellen, ihre Sprache und die erwarteten Standardwerte. Bei Nachrichten und Crews müssen sowohl die öffentlichen Prüfungen als auch die beiden ins private Schema verschobenen Implementierungen passen. Auch Leerraum im Funktionskörper zählt. Bei Abweichungen die geprüften Quellen vergleichen und die [isolierte Probe](street-qa.md#v525) wiederholen. Keine Prüfsumme aus einem ungeprüften Zielsystem übernehmen.
+
+Die Abfrage führt keine dieser Anwendungsfunktionen aus. Das Ergebnis bestätigt weder die laufende Moderation und Bereinigung noch Berechtigungen aller Tabellen, reale Kontenzugriffe oder den Ablauf mit zwei Geräten. Für gemeinsames Replay gelten die separaten Anforderungen aus V486.

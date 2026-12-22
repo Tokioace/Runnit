@@ -90,6 +90,27 @@ class RivalUpgradeProbeTest(unittest.TestCase):
         self.assertIn("WHERE value='unexpected-grants')<>16", usage)
         self.assertFalse(end.strip())
 
+    def test_street_inventory_pins_final_public_bodies_and_moved_delegates(self):
+        # Later reporting candidates move the original implementations into
+        # runnit_private and put permission checks at the public entry points.
+        bodies = {}
+        for name in ('route_training_slots.sql', 'private_courses.sql', *MODULE['ORDER']):
+            source = (SOURCE / name).read_bytes()
+            for match in re.finditer(rb'CREATE FUNCTION public\.(\w+)\((.*?)\bAS\s+(\$\w*\$)(.*?)\3', source, re.S):
+                function, header, _, body = match.groups()
+                language = b'sql' if function == b'rival_reporting_available' else b'plpgsql'
+                self.assertIn(b'LANGUAGE ' + language + b' ', header)
+                bodies.setdefault(function.decode(), []).append(hashlib.sha256(body).hexdigest())
+        self.assertEqual(len(bodies), 16)
+        self.assertEqual({name for name, versions in bodies.items() if len(versions)>1},
+                         {'rival_messages', 'rival_crews'})
+        inventory = (SOURCE / 'street_contract_preflight.sql').read_text()
+        for name, versions in bodies.items():
+            with self.subTest(function=name):
+                self.assertLessEqual(len(versions), 2)
+                row = inventory.split("  ('" + name + "',", 1)[1].split('\n  (', 1)[0].split('\n), contract', 1)[0]
+                self.assertEqual(re.findall(r"'([0-9a-f]{64})'", row), versions[::-1])
+
     def test_contact_inventory_pins_the_current_sprint_selector(self):
         _, body, _ = (SOURCE / 'rival_contacts.sql').read_bytes().split(b'$opponents$')
         self.assertIn(b'd.target_distance_m IN (50,60,100)', body)

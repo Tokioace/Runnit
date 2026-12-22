@@ -52,7 +52,7 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE EXECUTE ON FUNCTIONS FROM servi
 SET LOCAL ROLE anon;
 DO $available$
 BEGIN
- IF public.runnit_street_capability() IS DISTINCT FROM 'runnit/street-v1'
+ IF public.runnit_street_capability() IS DISTINCT FROM 'runnit/street-v2'
  THEN RAISE EXCEPTION 'No anonymous Street capability'; END IF;
 END
 $available$;
@@ -80,7 +80,43 @@ END
 $unsafe$;
 ROLLBACK TO SAVEPOINT unsafe_calendar;
 RELEASE SAVEPOINT unsafe_calendar;
-\echo [street-upload] anonymous catalog check rejected missing course and unsafe calendar access
+-- Same owner, grants, argument names, defaults and language. Only the
+-- body differs. Never call either replacement in the disposable restore.
+SAVEPOINT stale_body;
+CREATE OR REPLACE FUNCTION public.save_private_course(
+ p_user_id uuid, p_id uuid, p_name text, p_points jsonb, p_parent_id uuid DEFAULT NULL
+) RETURNS uuid LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path='pg_catalog'
+AS $stale$ BEGIN RETURN p_id; END $stale$;
+SET LOCAL ROLE anon;
+DO $public_drift$
+BEGIN
+ IF public.runnit_street_capability() IS NOT NULL
+ THEN RAISE EXCEPTION 'Stale private course implementation went undetected'; END IF;
+END
+$public_drift$;
+ROLLBACK TO SAVEPOINT stale_body;
+CREATE OR REPLACE FUNCTION runnit_private.rival_messages(
+ p_user_id uuid,p_action text,p_peer_id uuid,p_version uuid,p_client_id uuid,p_text text,p_before bigint
+) RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path='pg_catalog'
+AS $stale$ BEGIN RETURN NULL; END $stale$;
+SET LOCAL ROLE anon;
+DO $delegate_drift$
+BEGIN
+ IF public.runnit_street_capability() IS NOT NULL
+ THEN RAISE EXCEPTION 'Stale implementation behind the messaging gate went undetected'; END IF;
+END
+$delegate_drift$;
+ROLLBACK TO SAVEPOINT stale_body;
+RELEASE SAVEPOINT stale_body;
+SET LOCAL ROLE anon;
+DO $recovered$
+BEGIN
+ IF public.runnit_street_capability() IS DISTINCT FROM 'runnit/street-v2'
+ THEN RAISE EXCEPTION 'Street capability unavailable after restoring reviewed implementations'; END IF;
+END
+$recovered$;
+RESET ROLE;
+\echo [street-upload] rejected missing course, unsafe calendar access and stale public and private implementations
 DO $guard$
 DECLARE clock_state record; pair_state record;
 BEGIN
