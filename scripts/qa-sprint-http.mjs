@@ -1,5 +1,6 @@
 // Loopback PostgREST contract only. The JWT key lives for this synthetic
 // container and is unrelated to any hosted API. No email, password or user input.
+import {checkCourses} from './qa-course-http.mjs';
 import {createHmac} from 'node:crypto';
 import {request} from 'node:http';
 import {setTimeout as delay} from 'node:timers/promises';
@@ -19,14 +20,14 @@ function syntheticSession(user,session){
 }
 const safeCode=data=>/^[A-Z0-9]{5,10}$/.test(data?.code??'')?data.code:'';
 const modern='runnit/sprint-60-v1';
-const a=syntheticSession(71,71), b=syntheticSession(72,72);
+const a=syntheticSession(71,71), b=syntheticSession(72,72), stale=syntheticSession(71,99);
 function call(path,token,client,body){
   const rpc=path.startsWith('/rpc/');
   const headers={Accept:'application/json'};
   if(token)headers.Authorization='Bearer '+token;
   if(client)headers['X-Client-Info']=client;
   if(rpc||body)headers['Content-Type']='application/json';
-  if(body)headers.Prefer='return=minimal';
+  if(body&&!rpc)headers.Prefer='return=minimal';
   return new Promise((resolve,reject)=>{
     const fail=()=>reject(Error('Isolated PostgREST transport failure'));
     const req=request({socketPath,path,headers,method:(rpc||body)?'POST':'GET',agent:false,signal:AbortSignal.timeout(5000)},res=>{
@@ -42,7 +43,7 @@ function call(path,token,client,body){
       });
     });
     req.on('error',fail);
-    req.end(rpc?'{}':JSON.stringify(body));
+    req.end(JSON.stringify(body??(rpc?{}:undefined)));
   });
 }
 for(const [name,value] of [['sprint',modern],['street','runnit/street-v2']]){
@@ -78,7 +79,7 @@ for(const client of [undefined,modern,'supabase-js-web/legacy']){
       distance+' m owner read, HTTP '+status);
   }
 }
-for(const [role,token] of [['peer',b],['guest',undefined],['unknown session',syntheticSession(71,99)]]){
+for(const [role,token] of [['peer',b],['guest',undefined],['unknown session',stale]]){
   const {status,data}=await call(history+'in.(50,60,100)',token,modern);
   check((status===200&&Array.isArray(data)&&data.length===0)||
     ([401,403].includes(status)&&data?.code==='42501'),role+' privacy, HTTP '+status);
@@ -87,3 +88,5 @@ const final=await call(history+'eq.60',a,modern);
 check(final.status===200&&Array.isArray(final.data)&&final.data.length===1&&
   final.data[0]?.user_id===runner(71)&&final.data[0].target_distance_m===60,'owner after negative controls');
 console.log('[sprint-http] 50/60/100 m visibility, client switching, peer, guest and missing session checked');
+
+await checkCourses({call,check,modern,owner:a,peer:b,ownerId:runner(71),stale});

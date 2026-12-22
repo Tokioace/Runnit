@@ -2532,3 +2532,9 @@ Der Test protokolliert nur Prüfschritte, HTTP-Status und gegebenenfalls Fehlerc
 ## V542
 
 Das PostgREST-Image startet das Programm über den Docker-Standardbefehl. Ein angehängtes `--version` ersetzt ihn und verhinderte den Test. Den Dienst direkt starten und die beiden Versionsabfragen der App über den privaten Socket abwarten. Bei Fehlern nur den Containerstatus und vorab festgelegte Fehlerklassen ausgeben. Weder rohe Protokolle noch Zugangsdaten protokollieren.
+
+## V543
+
+Im selben privaten PostgREST-Test wie [V541](#v541) prüft `scripts/qa-course-http.mjs` die frei geplante Strecke „Aero Park“ aus `scripts/qa-shared-courses.mjs`. Die drei Punkte ergeben mit `lengthOf` aus `src/street/geometry.ts` rund 441,40 m. Bei der Wiederholung des Speicherns muss dieselbe ID zurückkommen. Die Abfrage der privaten Version muss Punkte, Länge, Besitzer und Erstellungszeit liefern. Fremdkonto und fehlende Sitzung dürfen die private Zeile nicht sehen.
+
+Vor Veröffentlichung sind die Liste leer und der Einzelabruf gesperrt. Während der Freigabe müssen Liste und Einzelabruf ausschließlich Link-ID, Name, Punkte und Länge liefern. Das zweite Konto darf die Freigabe nicht widerrufen. Nach Widerruf durch den Besitzer müssen beide Abrufe gesperrt oder leer sein, die Wiederverwendung des Links scheitern und die private Zeile unverändert bleiben. Die Geometrie ist synthetisch und belegt keine GPS-Genauigkeit.
