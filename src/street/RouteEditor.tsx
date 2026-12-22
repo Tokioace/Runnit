@@ -49,6 +49,9 @@ export default function RouteEditor({course,userId,sessionSignal,saveLocal,saveR
     sessionSignal?.addEventListener('abort',retire)
     return ()=>{sessionSignal?.removeEventListener('abort',retire);cancel()}
   },[sessionSignal])
+  useLayoutEffect(()=>{
+    if(error&&accountStorage&&!busy&&visibility==='private')summary.current?.querySelector('.rt-commit')?.scrollIntoView({block:'nearest'})
+  },[error,accountStorage,busy,visibility])
   // Switching the drawing tool is a preview, never an edit. Keep the
   // requested waypoints and all returned alternatives until a real change.
   // Manual editing starts on the selected path, including snapped A and B.
@@ -175,7 +178,7 @@ export default function RouteEditor({course,userId,sessionSignal,saveLocal,saveR
         <p>{loop!==requestedLoop&&<strong>{loop?'Dieser Fußweg endet am Start. ':'Dieser Fußweg hat ein separates Ziel B. '}</strong>}{chosen.snap>2&&<strong>Wegpunkte um bis zu {Math.ceil(chosen.snap)} m verschoben. </strong>}{!manual&&'Gehzeit geschätzt · '}FOSSGIS, © OpenStreetMap-Mitwirkende</p>
       </>}
       {step===2&&<>
-        <label className="rt-name"><PencilLine size={18}/><input aria-label="Streckenname" maxLength={64} disabled={busy} value={name} onChange={e=>rename(e.target.value)} placeholder={defaultName}/></label>
+        <label className="rt-name"><PencilLine size={18}/><input aria-label="Streckenname" maxLength={64} disabled={busy} value={name} onChange={e=>{rename(e.target.value);warn('')}} placeholder={defaultName}/></label>
         {userId&&saveRoute&&<div className="rt-storage" role="group" aria-label="Speicherort">
           <button aria-pressed={visibility==='device'} disabled={busy} onClick={()=>{share('device');warn('')}}><Smartphone size={17}/>Dieser Tab</button>
           <button aria-pressed={visibility==='private'} disabled={busy} onClick={()=>{share('private');warn('')}}><LockKeyhole size={17}/>Privat</button>

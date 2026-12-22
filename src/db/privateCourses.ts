@@ -74,17 +74,26 @@ export async function checkPrivateCourses(
 // Older versions may be outside the most recent 100 directory entries.
 export async function getPrivateCourse(
   supabase: SupabaseClient, userId: string, session: AbortSignal, id: string, signal: AbortSignal,
+  verifyAbsence = false,
 ): Promise<DraftCourse | null> {
   requireSession(userId, session, signal);
   if (!courseId(id)) throw new Error('Ungültige Streckenkennung.');
   const response = await withCourseSession(supabase, userId, session, signal, (bearer, s) => supabase.from('private_courses')
-    .select(fields).eq('user_id', userId).eq('id', id).setHeader('Authorization', bearer).abortSignal(s).maybeSingle());
+    .select(fields, verifyAbsence ? {count:'exact'} : {}).eq('user_id', userId).eq('id', id).setHeader('Authorization', bearer).abortSignal(s));
   requireSession(userId, session, signal);
   checkAvailability(response);
   const {status, data, error} = response;
-  if (error || status !== 200) throw new Error('Strecke konnte nicht geladen werden.');
-  if (data === null) return null;
-  const saved = decode(data, userId);
+  // Only an explicit [] may admit another attempt. maybeSingle also returns
+  // null for a missing response body, which leaves the previous write unknown.
+  if (error || status !== 200 || !Array.isArray(data) || data.length > 1)
+    throw new Error('Strecke konnte nicht geladen werden.');
+  if (data.length === 0) {
+    // postgrest-js maps HTTP 404 with an array body to 200/[] without
+    // Content-Range. Require the database count before retrying a write.
+    if (verifyAbsence && response.count !== 0) throw new Error('Fehlende Streckenbestätigung.');
+    return null;
+  }
+  const saved = decode(data[0], userId);
   if (saved.id !== id) throw new Error('Strecke nicht bestätigt.');
   return saved;
 }
@@ -96,7 +105,11 @@ export async function confirmPrivateCourse(
 ): Promise<boolean> {
   const saved = await getPrivateCourse(supabase, userId, session, draft.id, signal);
   requireSession(userId, session, signal);
-  return !!saved && saved.name === draft.name && saved.parent === draft.parent &&
+  return !!saved && sameCourse(saved, draft);
+}
+
+function sameCourse(saved: DraftCourse, draft: Draft) {
+  return saved.id === draft.id && saved.name === draft.name && saved.parent === draft.parent &&
     saved.points.length === draft.points.length &&
     saved.points.every(([x,y], i) => x === draft.points[i][0] && y === draft.points[i][1]);
 }
@@ -117,13 +130,17 @@ export async function listPrivateCourses(
   return courses;
 }
 
+function validateEdit(draft: Draft) {
+  validate(draft);
+  if (draft.name !== draft.name.trim()) throw new Error('Ungültiger Streckenname.');
+}
+
 export async function savePrivateCourse(
   supabase: SupabaseClient, userId: string, session: AbortSignal, draft: Draft, signal: AbortSignal,
 ): Promise<{id:string}> {
   requireSession(userId, session, signal);
   const {id, name, parent, points} = structuredClone(draft);
-  validate({id, name, parent, points});
-  if (name !== name.trim()) throw new Error('Ungültiger Streckenname.');
+  validateEdit({id, name, parent, points});
   const message = 'Speicherung nicht bestätigt. Bitte prüfe deine privaten Strecken.';
   // Never resend an ambiguous mutation. An explicit retry reuses this UUID.
   let dispatched = false;
@@ -160,21 +177,34 @@ export async function deletePrivateCourse(
   if (error || status !== 200 || data !== true) throw new Error('Löschung nicht bestätigt.');
 }
 
-// One writer per mounted editor. Keep the retry ID only in memory and bind
-// it to the exact edit. A manual retry cannot create a duplicate version.
+// Keep each attempted version local to this editor, including edits undone
+// after a lost acknowledgement. Never persist names or coordinates for retry.
 export function privateCourseWriter(supabase: SupabaseClient, userId:string, session:AbortSignal) {
-  let intent: {key:string;id:string} | undefined;
+  const attempts = new Map<string, string>();
   return async (draft: Omit<Draft,'id'> & {public:boolean}, signal:AbortSignal) => {
     requireSession(userId, session, signal);
     if (draft.public !== false) throw new Error('Speicherort nicht verfügbar.');
-    const {name, points, parent} = draft;
-    const key = JSON.stringify([name, points, parent]);
-    if (intent?.key !== key) intent = {key, id:crypto.randomUUID()};
     try {
-      return await savePrivateCourse(supabase, userId, session, {id:intent.id, name, points, parent}, signal);
+      const {name, points, parent} = structuredClone(draft);
+      const key = JSON.stringify([name, points, parent]);
+      const previous = attempts.get(key);
+      const id = previous ?? crypto.randomUUID();
+      const snapshot = {id, name, points, parent};
+      validateEdit(snapshot);
+      if (previous) {
+        const saved = await getPrivateCourse(supabase, userId, session, id, signal, true);
+        requireSession(userId, session, signal);
+        if (saved) {
+          if (!sameCourse(saved, snapshot)) throw new Error('Abweichende Strecke.');
+          return {id};
+        }
+      } else {
+        attempts.set(key, id);
+      }
+      return await savePrivateCourse(supabase, userId, session, snapshot, signal);
     } catch {
       // Do not surface transport messages that may contain route data.
-      throw new Error('Speicherung nicht bestätigt. Prüfe deine privaten Strecken oder versuche es erneut.');
+      throw new Error('Speicherung nicht bestätigt. Beim nächsten Versuch prüfen wir zuerst, ob die Strecke schon gespeichert ist.');
     }
   };
 }

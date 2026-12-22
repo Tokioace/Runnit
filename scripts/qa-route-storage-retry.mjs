@@ -81,6 +81,7 @@ export async function inspectRouteStorageRetry(browser,root,output,{session,orig
         }
         if(saved&&q.get('id')==='eq.'+saved.id){
           reads++
+          if(reads===1)return route.fulfill({status:503,json:{message:'Offline'}})
           return route.fulfill({json:[saved]})
         }
       }
@@ -93,7 +94,8 @@ export async function inspectRouteStorageRetry(browser,root,output,{session,orig
           p_id:body.p_id,p_parent_id:null,p_points:selected})){
           saved={id:body.p_id,user_id:owner,name,points:selected,meters:lengthOf(selected),
             parent_id:null,created_at:'2026-03-01T10:00:00Z'}
-          return route.fulfill({json:saved.id})
+          // The server kept the route, but the acknowledgement and first lookup were lost.
+          return route.fulfill({status:503,json:{message:'Lost acknowledgement'}})
         }
       }
     }
@@ -272,10 +274,20 @@ export async function inspectRouteStorageRetry(browser,root,output,{session,orig
     assert.deepEqual([probes,searches,writes],[2,1,0])
     allowWrite=true
     await checkDestination('Privat speichern',/Name und genauer Verlauf.*RUNNIT-Konto/)
+    const editorUrl=page.url()
+    await button('Privat speichern').click()
+    await page.locator('.rt-summary [role=alert]').filter({hasText:/Speicherung nicht bestätigt/}).waitFor()
+    assert.equal(page.url(),editorUrl)
+    assert.equal(await page.getByLabel('Streckenname').inputValue(),name)
+    assert.equal(await page.locator('.rt-choices button').nth(1).getAttribute('aria-pressed'),'true')
+    assert.equal(await button('Privat').getAttribute('aria-pressed'),'true')
+    await capture('unconfirmed')
+    assert.deepEqual([writes,reads],[1,1])
     await button('Privat speichern').click()
     await page.getByRole('heading',{name,exact:true}).waitFor()
     assert.equal(page.url(),origin+'/routes?id='+saved.id)
-    assert.ok(reads>=2)
+    assert.equal(writes,1)
+    assert.ok(reads>=3)
     // A second probe retires with its editor. Delay its response until
     // another account has opened a fresh page without the draft.
     await edit()

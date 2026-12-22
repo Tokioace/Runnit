@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 22. Dezember 2026 · V523 · Prüfung der Street-Dienste vor TestFlight · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 22. Dezember 2026 · V524 · Private Strecken nach Verbindungsabbruch · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V523
+## Aktueller Prüfstand V524
+
+Bei einer verlorenen Bestätigung konnte die Rückkehr zu einer früheren Variante im Editor dieselbe Strecke ein zweites Mal anlegen. [V524](street-qa.md#v524) behält die Kennung je Variante bis zum Verlassen des Editors im Arbeitsspeicher. Beim erneuten Speichern bestätigt eine identische eigene Strecke den ersten Versuch. Nur bei einer erfolgreichen Abfrage mit bestätigter Trefferzahl null darf die App dieselbe Kennung erneut senden. Die Prüfung umfasst Name, Ursprung und alle Punkte in Laufrichtung.
+
+Die sechs [Prüfungen von V523](https://github.com/Tokioace/Runnit/commit/42d5489cef07c43468132d6bdb4112b73e03bce7/checks) bestanden mit 2.951 Tests und der unsignierten Vorbereitung 1.1 (1282). Die isolierte Datenbankprobe ersetzt weder die Wiederherstellung des echten Kontenbestands noch die Freigabe der Street-Dienste und der 60-m-Wertung. Signierter Apple-Upload, externe Verfügbarkeit und Gerätetests bleiben offen.
+
+## Prüfstand V523
 
 Der Upload konnte bei funktionierender E-Mail-Konfiguration und aktiver 60-m-Schnittstelle trotz fehlender Strecken- und Community-Dienste die Serverprüfung bestehen. [V523](ios-native-preview.md#v523) verlangt bei ausgewähltem Upload zusätzlich ein aktuelles Ergebnis der 16 Katalogprüfungen. Die Vorbereitung und die letzte Prüfung des signierten Pakets nutzen dieselbe Funktion. Eine Probe ohne Upload kann weiter mit dem 951-Stand arbeiten.
 

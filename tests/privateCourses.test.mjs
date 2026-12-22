@@ -31,11 +31,10 @@ function sdk(...responses) {
   const calls = [];
   function query(call) {
     return {
-      select(columns) { call.columns=columns; return this; },
+      select(columns,options) { call.columns=columns; if(options?.count)call.count=options.count; return this; },
       eq(key, value) { call.filters.push([key,value]); return this; },
       order(key, {ascending}) { call.order.push([key,ascending]); return this; },
       limit(size) { call.limit=size; return this; },
-      maybeSingle() { call.single=true; return this; },
       setHeader(name,value) { assert.equal(name,'Authorization'); call.bearer=value; return this; },
       abortSignal(request) { call.signal=request; return this; },
       then(resolve,reject) {
@@ -98,7 +97,7 @@ test('a malformed, foreign, oversized or duplicate response fails the entire dir
 
 test('save validates a snapshot and reads back the same owner, ID, version and ordered points after one write', async () => {
   for (const answer of [ok(id),failure(0),failure(408),failure(503),()=>{throw Error('response lost');}]) {
-    const client = sdk(answer,ok(row));
+    const client = sdk(answer,ok([row]));
     const input = structuredClone(draft);
     const saving = savePrivateCourse(client,user,owner,input,signal);
     input.points[0][0]=42;
@@ -109,23 +108,22 @@ test('save validates a snapshot and reads back the same owner, ID, version and o
     assert.deepEqual(write.args,{p_user_id:user,p_id:id,p_name:draft.name,p_points:draft.points,p_parent_id:parent});
     assert.equal(read.table,'private_courses');
     assert.deepEqual(read.filters,[['user_id',user],['id',id]]);
-    assert.equal(read.single,true);
   }
 });
 
 test('no save confirmation on mismatch, ambiguous read, access refusal or conflicting intent', async () => {
   for (const data of [null, {...row,user_id:other}, {...row,id:other}, {...row,parent_id:null},
     {...row,name:'Elsewhere'}, {...row,points:[...row.points].reverse()}]) {
-    const client = sdk(ok(id),ok(data));
+    const client = sdk(ok(id),ok(data===null?[]:[data]));
     await assert.rejects(savePrivateCourse(client,user,owner,draft,signal));
     assert.equal(client.calls.length,2);
   }
   for (const denied of [ok(other),failure(409,'23505'),failure(403,'42501')]) {
-    const client = sdk(denied,ok(row));
+    const client = sdk(denied,ok([row]));
     await assert.rejects(savePrivateCourse(client,user,owner,draft,signal));
     assert.equal(client.calls.length,1);
   }
-  const client = sdk(failure(503),failure(503),ok(id),ok(row));
+  const client = sdk(failure(503),failure(503),ok(id),ok([row]));
   await assert.rejects(savePrivateCourse(client,user,owner,draft,signal));
   assert.equal(client.calls.length,2);
   assert.deepEqual(await savePrivateCourse(client,user,owner,draft,signal),{id});
@@ -157,11 +155,11 @@ test('invalid inputs never dispatch to the SDK', async () => {
 test('session retirement cancels each phase and suppresses late replies, including a committed save', async () => {
   for (const [action,before,late] of [
     [(client,s)=>listPrivateCourses(client,user,owner,s),[],ok([row])],
-    [(client,s)=>getPrivateCourse(client,user,owner,id,s),[],ok(row)],
-    [(client,s)=>confirmPrivateCourse(client,user,owner,draft,s),[],ok(row)],
+    [(client,s)=>getPrivateCourse(client,user,owner,id,s),[],ok([row])],
+    [(client,s)=>confirmPrivateCourse(client,user,owner,draft,s),[],ok([row])],
     [(client,s)=>checkPrivateCourses(client,user,owner,s),[],ok([])],
     [(client,s)=>savePrivateCourse(client,user,owner,draft,s),[],ok(id)],
-    [(client,s)=>savePrivateCourse(client,user,owner,draft,s),[ok(id)],ok(row)],
+    [(client,s)=>savePrivateCourse(client,user,owner,draft,s),[ok(id)],ok([row])],
     [(client,s)=>deletePrivateCourse(client,user,owner,id,s),[],ok(true)],
   ]) {
     const retired = sdk();
@@ -184,7 +182,7 @@ test('session retirement cancels each phase and suppresses late replies, includi
 test('private training rechecks the exact owned version even when length and ID still match', async () => {
   for (const changed of [null, {...row,name:'Another path'}, {...row,parent_id:null},
     {...row,points:row.points.toReversed()}]) {
-    const client = sdk(ok(row),ok(changed));
+    const client = sdk(ok([row]),ok(changed===null?[]:[changed]));
     assert.equal(await confirmPrivateCourse(client,user,owner,draft,signal),true);
     assert.equal(await confirmPrivateCourse(client,user,owner,draft,signal),false);
     assert.equal(client.verified.length,2);
@@ -193,7 +191,7 @@ test('private training rechecks the exact owned version even when length and ID 
       assert.deepEqual(call.filters,[['user_id',user],['id',id]]);
     }
   }
-  for (const reply of [ok({...row,user_id:other}),ok({...row,id:other}),failure(503),missing])
+  for (const reply of [ok([{...row,user_id:other}]),ok([{...row,id:other}]),failure(503),missing])
     await assert.rejects(confirmPrivateCourse(sdk(reply),user,owner,draft,signal));
 });
 
@@ -210,7 +208,7 @@ test('editor checks one owned key without downloading stored paths or offering u
 });
 
 test('direct version links require the requested owner and ID even outside the directory window', async () => {
-  const client = sdk(ok(row),ok(null),ok({...row,id:other}),ok({...row,user_id:other}));
+  const client = sdk(ok([row]),ok([]),ok([{...row,id:other}]),ok([{...row,user_id:other}]));
   assert.equal((await getPrivateCourse(client,user,owner,id,signal)).id,id);
   assert.equal(await getPrivateCourse(client,user,owner,id,signal),null);
   await assert.rejects(getPrivateCourse(client,user,owner,id,signal));
@@ -221,7 +219,7 @@ test('direct version links require the requested owner and ID even outside the d
 });
 
 test('editor explicitly retries with the same UUID until name, geometry, parent or editor changes', async () => {
-  const client = sdk(...Array(6).fill(failure(409)));
+  const client = sdk(failure(409),{...ok([]),count:0},...Array(5).fill(failure(409)));
   const write = privateCourseWriter(client,user,owner);
   const input = {name:draft.name,points:draft.points,parent,public:false};
   await assert.rejects(write({...input,public:true},signal));
@@ -231,7 +229,7 @@ test('editor explicitly retries with the same UUID until name, geometry, parent 
     {...input,name:'B',parent:undefined,points:draft.points.toReversed()}])
     await assert.rejects(write(attempt,signal),/Speicherung nicht bestätigt/);
   await assert.rejects(privateCourseWriter(client,user,owner)({...input,name:'B',parent:undefined,points:draft.points.toReversed()},signal));
-  const attempts = client.calls.map(c=>c.args.p_id);
+  const attempts = client.calls.filter(c=>c.args).map(c=>c.args.p_id);
   assert.equal(attempts.length,6);
   assert.equal(attempts[0],attempts[1]);
   assert.equal(new Set(attempts).size,5);
@@ -291,7 +289,7 @@ test('a same-owner replacement during verification, write, readback or delete ca
   for (const phase of ['verification','save','readback','delete','directory']) {
     const change = data=>()=>{ client.active=login(parent); return ok(data); };
     const client = sdk(...({
-      verification:[ok(id)], save:[change(id)], readback:[ok(id),change(row)],
+      verification:[ok(id)], save:[change(id)], readback:[ok(id),change([row])],
       delete:[change(true)],directory:[change([row])],
     })[phase]);
     if (phase==='verification') client.auth.getUser=async()=>{
@@ -307,16 +305,17 @@ test('a same-owner replacement during verification, write, readback or delete ca
 
 test('a same-login token refresh allows manual retry with the original UUID and freshly verified bearer',async()=>{
   const auth=createAuthSessionLifetime();
-  const client=sdk(failure(409),failure(409));
+  const client=sdk(failure(409),{...ok([]),count:0},failure(409));
   const write=privateCourseWriter(client,user,auth.update(active));
   const input={name:draft.name,points:draft.points,public:false};
   await assert.rejects(write(input,signal));
   client.active=login(id,1);
   auth.update(client.active);
   await assert.rejects(write(input,signal));
-  assert.equal(client.calls.length,2);
-  assert.equal(client.calls[0].args.p_id,client.calls[1].args.p_id);
-  assert.deepEqual(client.verified,[active.access_token,client.active.access_token]);
+  assert.equal(client.calls.length,3);
+  assert.deepEqual(client.calls[1].filters,[['user_id',user],['id',client.calls[0].args.p_id]]);
+  assert.equal(client.calls[0].args.p_id,client.calls[2].args.p_id);
+  assert.deepEqual(client.verified,[active.access_token,client.active.access_token,client.active.access_token]);
   assert.deepEqual(client.calls.map(c=>c.bearer),client.verified.map(token=>'Bearer '+token));
 });
 
@@ -324,7 +323,7 @@ test('private save deadlines never dispatch after late Auth and only read back a
   t.mock.timers.enable({apis:['setTimeout']});
   for (const auth of [true,false]) {
     const late=Promise.withResolvers();
-    const client=sdk(()=>late.promise,ok(row));
+    const client=sdk(()=>late.promise,ok([row]));
     if (auth) client.auth.getUser=()=>late.promise;
     const pending=savePrivateCourse(client,user,owner,draft,signal);
     await new Promise(resolve=>setImmediate(resolve));
@@ -367,4 +366,101 @@ test('real SDK sends the verified bearer for private save, exact readback and de
     ['/rest/v1/private_courses',pin,'eq.'+id],
     ['/rest/v1/rpc/delete_private_course',pin,null],
   ]);
+});
+
+test('returning to an unconfirmed route after another edit recovers the first ID without resending',async()=>{
+  const client=sdk(failure(503),failure(503),failure(409),()=>ok([{...row,id:client.calls[0].args.p_id}]));
+  const write=privateCourseWriter(client,user,owner);
+  const input={...draft,public:false};
+  await assert.rejects(write(input,signal));
+  await assert.rejects(write({...input,name:'Park West'},signal));
+  const first=client.calls[0].args.p_id;
+  assert.notEqual(client.calls[2].args.p_id,first);
+  assert.deepEqual(await write(structuredClone(input),signal),{id:first});
+  assert.deepEqual(client.calls.map(c=>c.name||'read'),['save_private_course','read','save_private_course','read']);
+  assert.deepEqual(client.calls[3].filters,[['user_id',user],['id',first]]);
+});
+
+test('only a confirmed empty result permits an explicit second write of the original snapshot',async()=>{
+  const client=sdk(failure(503),failure(503),{...ok([]),count:0},()=>ok(client.calls[0].args.p_id),
+    ()=>ok([{...row,id:client.calls[0].args.p_id}]));
+  const write=privateCourseWriter(client,user,owner);
+  const input=structuredClone({...draft,public:false});
+  await assert.rejects(write(input,signal));
+  const retry=write(input,signal);
+  input.points.reverse();
+  assert.deepEqual(await retry,{id:client.calls[0].args.p_id});
+  assert.deepEqual(client.calls.map(c=>c.name||'read'),['save_private_course','read','read','save_private_course','read']);
+  assert.equal(client.calls[2].count,'exact');
+  assert.deepEqual(client.calls[0].args,client.calls[3].args);
+  assert.deepEqual(client.calls[3].args.p_points,draft.points);
+});
+
+test('ambiguous or conflicting route reads never confirm or authorize another upload',async()=>{
+  for (const reply of [()=>failure(503),()=>ok(null),()=>ok([]),()=>({...ok([]),count:1}),()=>({...ok([]),status:206,count:0}),
+    r=>ok(r),r=>ok([r,r]),r=>ok([{...r,user_id:other}]),r=>ok([{...r,id:other}]),
+    r=>ok([{...r,points:r.points.toReversed()}]),r=>ok([{...r,name:'Park West'}]),r=>ok([{...r,parent_id:null}])]) {
+    const client=sdk(failure(503),failure(503),()=>reply({...row,id:client.calls[0].args.p_id}));
+    const write=privateCourseWriter(client,user,owner);
+    const input={...draft,public:false};
+    await assert.rejects(write(input,signal));
+    await assert.rejects(write(input,signal),/Speicherung nicht bestätigt/);
+    assert.deepEqual(client.calls.map(c=>c.name||'read'),['save_private_course','read','read']);
+  }
+});
+
+test('retiring the editor or login during the retry read prevents any later write',async()=>{
+  for (const retireAccount of [true,false]) {
+    const session=createAuthSessionLifetime(), editor=new AbortController();
+    const started=Promise.withResolvers(), pending=Promise.withResolvers();
+    const client=sdk(failure(409),()=>{started.resolve();return pending.promise});
+    const write=privateCourseWriter(client,user,session.update(active));
+    const input={...draft,public:false};
+    await assert.rejects(write(input,editor.signal));
+    const retry=write(input,editor.signal);
+    await started.promise;
+    if(retireAccount) session.close(); else editor.abort();
+    await assert.rejects(retry);
+    pending.resolve(ok([]));
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.deepEqual(client.calls.map(c=>c.name||'read'),['save_private_course','read']);
+  }
+});
+
+test('real SDK distinguishes empty HTTP bodies and JSON null from an empty route list', async()=>{
+  const bodies=['','null','{}','[]'];
+  const client=createClient('https://runnit-preview.invalid','offline',{
+    auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false},
+    global:{fetch:async()=>new Response(bodies.shift(),{status:200,headers:{'Content-Type':'application/json'}})},
+  });
+  client.auth.getSession=async()=>({data:{session:active},error:null});
+  client.auth.getUser=async()=>({data:{user:active.user},error:null});
+  for(let i=0;i<3;i++)await assert.rejects(getPrivateCourse(client,user,owner,id,signal));
+  assert.equal(await getPrivateCourse(client,user,owner,id,signal),null);
+  assert.equal(bodies.length,0);
+});
+
+test('real SDK requires a zero count before an empty result may authorize resending a private route',async()=>{
+  const reads=[new Response('[]',{status:404}), Response.json([]), Response.json([],{headers:{'Content-Range':'*/0'}})];
+  const writes=[], preferences=[];
+  const client=createClient('https://runnit-preview.invalid','offline',{
+    auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false},
+    global:{fetch:async(url,init)=>{
+      if(init.method==='POST'){
+        writes.push(JSON.parse(init.body));
+        return Response.json({message:'Conflict'},{status:409});
+      }
+      preferences.push(new Headers(init.headers).get('Prefer'));
+      return reads.shift();
+    }},
+  });
+  client.auth.getSession=async()=>({data:{session:active},error:null});
+  client.auth.getUser=async()=>({data:{user:active.user},error:null});
+  const write=privateCourseWriter(client,user,owner);
+  for(const count of [1,1,1,2]){
+    await assert.rejects(write({...draft,public:false},signal));
+    assert.equal(writes.length,count);
+  }
+  assert.deepEqual(writes[0],writes[1]);
+  assert.deepEqual(preferences,Array(3).fill('count=exact'));
 });
