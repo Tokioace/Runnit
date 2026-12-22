@@ -1,4 +1,5 @@
 """Exercise operator control flow with a local stand-in and no database."""
+from hashlib import sha256
 import os
 from pathlib import Path
 import subprocess
@@ -12,6 +13,18 @@ INVENTORY = ROOT / 'db' / 'release-candidates' / 'sprint_restore_inventory.sql'
 
 
 class RestoreTests(unittest.TestCase):
+    def test_postgis_bodies_come_from_the_951_query(self):
+        migration = (ROOT / 'db/one_active_event_60min_lifecycle.sql').read_text()
+        body = migration.split('CREATE OR REPLACE FUNCTION public.get_duels_nearby(', 1)[1].split('$fn$')[1]
+        qualified = (body.replace('ST_DWithin(', 'extensions.ST_DWithin(')
+                         .replace('ST_MakePoint(', 'extensions.ST_MakePoint(')
+                         .replace('::geography', '::extensions.geography'))
+        inventory = INVENTORY.read_text()
+        for schema, sql in [('public', body), ('extensions', qualified)]:
+            digest = sha256(sql.encode()).hexdigest()
+            self.assertIn(f"WHEN '{schema}' THEN '{digest}'", inventory)
+        self.assertIn("extnamespace=ANY(schema_ids) OR extname='postgis'", inventory)
+
     def exercise(self, case, *, ci=False, extra=()):
         with tempfile.TemporaryDirectory() as temp:
             psql = Path(temp, 'psql')
@@ -580,6 +593,14 @@ print(json.dumps([result]))
         for privilege in ('INSERT', 'UPDATE', 'DELETE'):
             probe = f"has_table_privilege(r.oid,c.oid,'{privilege}')"
             self.assertIn(probe, sql)
+            sql = sql.replace(probe, '')
+        for probe in (
+            "has_schema_privilege(r.oid,n.oid,'CREATE')",
+            "has_schema_privilege(r.oid,'public','CREATE')",
+            "has_table_privilege(r.oid,s.oid,'INSERT,UPDATE,DELETE,TRUNCATE,TRIGGER,REFERENCES,MAINTAIN')",
+            "has_any_column_privilege(r.oid,s.oid,'INSERT,UPDATE,REFERENCES')",
+        ):
+            self.assertEqual(sql.count(probe), 1)
             sql = sql.replace(probe, '')
         # This exact literal compares the catalog expression, without calling it.
         probe = "pg_get_expr(d.adbin,d.adrelid)=format('nextval(%L::regclass)',s.seqrelid::regclass::text)"

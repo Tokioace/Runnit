@@ -2585,6 +2585,14 @@ Die Browserprüfung ermittelt die zwei benachbarten ganzzahligen Zeitpunkte aus 
 
 `tests/duelReplayDiagnostics.test.mjs` prüft den Halbwert und beide Seiten im Abstand von 0,000001 ms, eine ganze Millisekunde, fehlenden Wechsel und die falsche Richtung.
 
+## V552
+
+Die 951-Inventur prüft die Umkreissuche in Quelle und Kopie anhand des PostgreSQL-Katalogs. Sie ruft keine Standortsuche auf. Die beiden erwarteten SQL-Rümpfe stammen aus `db/one_active_event_60min_lifecycle.sql` und der Variante mit drei expliziten `extensions`-Verweisen. Die Prüfung ist auf diese 951-Varianten begrenzt. Bei einer abweichenden Definition vor der Freigabe den tatsächlichen Funktionsrumpf und den Suchpfad untersuchen.
+
+Im isolierten PostgreSQL-17-Test müssen neun einzelne Eingriffe jeweils mit `RNGEO` scheitern. Dazu zählen Schreibrechte auf eine einzelne Spalte, TRUNCATE, CREATE, drei entzogene PostGIS-Aufrufrechte und drei Änderungen an der Umkreissuche. Nach den automatischen Rollbacks muss die Prüfsumme wieder mit der unveränderten Kopie übereinstimmen. Beide privaten Aufrufwege prüfen die neue SHA-256-Summe der Inventur.
+
+Lokal liefen 20 Wiederherstellungs-, 23 Eingabe- und 8 Upgrade-Tests erfolgreich. In einer zusätzlichen wegwerfbaren Datenbank mit PostGIS 3.5.2 unter `extensions` lieferte die Suche als angemeldete Rolle die erwarteten synthetischen Duelle in der richtigen Reihenfolge. Ohne Schemazugriff lehnte die Prüfung die Kopie ab. Auf der wiederhergestellten Testdatenbank bestanden die 18 Eingangs- und 16 Übergangsbedingungen sowie die Prüfungen für 50, 60 und 100 m einschließlich zweier gleichzeitiger 60-m-Zieleinläufe. Das ist kein gehosteter Konten- oder Feldtest.
+
 ## V551
 
 Am 22. Dezember endete die Ausgabe des ersten Browserlaufs von V550 um 19:19:31 UTC nach „Checking saved 100 m Solo → Ghost menu“. GitHub beendete den Auftrag um 19:41:20 UTC. In diesem Zeitraum lagen mehrere Testabschnitte ohne weitere Ausgaben. Die letzte Meldung belegt keinen Fehler beim Start eines 100-m-Laufs.

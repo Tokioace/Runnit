@@ -139,6 +139,31 @@ check_951_report "$source_db" "$valid_flags"
 check_951_report "$restored_db" "$valid_flags"
 # Isolate the negative controls so that neither source nor restore is edited.
 createdb --template="$restored_db" runnit_951_drift
+# Each mutation uses a separate connection. The expected error rolls back
+# the whole transaction, including the grant. Reject unrelated SQL errors.
+reject_geo() {
+  local report
+  if report=$({
+    printf 'BEGIN;\n%s;\n' "$1"
+    sed '/^BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;$/d' sprint_restore_inventory.sql
+  } | "${sql[@]}" -d runnit_951_drift -v VERBOSITY=sqlstate 2>&1) ||
+     [[ $report != *RNGEO ]]; then
+    echo "Expected PostGIS refusal for $1" >&2
+    exit 1
+  fi
+}
+reject_geo 'GRANT UPDATE(srid) ON public.spatial_ref_sys TO anon'
+reject_geo 'GRANT TRUNCATE ON public.spatial_ref_sys TO authenticated'
+reject_geo 'GRANT CREATE ON SCHEMA public TO anon'
+reject_geo 'REVOKE EXECUTE ON FUNCTION public.st_makepoint(float8,float8) FROM PUBLIC,authenticated'
+reject_geo 'REVOKE EXECUTE ON FUNCTION public.st_dwithin(public.geography,public.geography,float8,bool) FROM PUBLIC,authenticated'
+reject_geo 'REVOKE EXECUTE ON FUNCTION public.geography(public.geometry) FROM PUBLIC,authenticated'
+reject_geo 'ALTER FUNCTION public.get_duels_nearby(float8,float8,float8) SET search_path=pg_catalog'
+reject_geo 'ALTER FUNCTION public.get_duels_nearby(float8,float8,float8) SECURITY DEFINER'
+reject_geo 'REVOKE EXECUTE ON FUNCTION public.get_duels_nearby(float8,float8,float8) FROM PUBLIC,authenticated'
+[[ $(inventory runnit_951_drift) == "$restored_inventory" ]]
+echo '[sprint-inventory] spatial reference privileges, discovery RPC and PostGIS dependencies checked'
+
 "${sql[@]}" -d runnit_951_drift -c 'UPDATE public.ghost_run_sessions SET elapsed_ms=elapsed_ms+1'
 changed_time=$(inventory runnit_951_drift)
 [[ $changed_time != "$original_inventory" ]]

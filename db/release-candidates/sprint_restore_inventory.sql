@@ -115,6 +115,52 @@ BEGIN
                       WHERE rt.id>q.last_value OR (rt.id=q.last_value AND NOT q.is_called))
   ) THEN RAISE EXCEPTION 'Invalid Auth refresh allocator' USING ERRCODE='RNAUT'; END IF;
 
+  -- PostGIS lives in extensions on the beta and in public in the original
+  -- fixture. A restore can retain both location columns and the SQL text,
+  -- yet lose schema usage or EXECUTE on an extension member. Inspect the
+  -- catalog only. Never invoke the RPC or enumerate locations here.
+  IF NOT EXISTS (
+    SELECT FROM pg_extension e JOIN pg_namespace n ON n.oid=e.extnamespace
+    JOIN pg_class s ON s.relnamespace=n.oid AND s.relname='spatial_ref_sys' AND s.relkind='r'
+    JOIN pg_type g ON g.typnamespace=n.oid AND g.typname='geography'
+    JOIN pg_proc f ON f.oid=to_regprocedure('public.get_duels_nearby(float8,float8,float8)')
+    WHERE e.extname='postgis' AND n.nspname IN ('public','extensions')
+      AND (SELECT count(*) FROM pg_depend d
+           WHERE d.refclassid='pg_extension'::regclass AND d.refobjid=e.oid AND d.deptype='e'
+             AND ((d.classid='pg_class'::regclass AND d.objid=s.oid)
+               OR (d.classid='pg_type'::regclass AND d.objid=g.oid)))=2
+      AND has_schema_privilege('authenticated',n.oid,'USAGE')
+      AND has_schema_privilege('authenticated','public','USAGE')
+      AND NOT EXISTS (
+        SELECT FROM pg_roles r WHERE r.rolname IN ('anon','authenticated')
+          AND (has_schema_privilege(r.oid,n.oid,'CREATE')
+               OR has_schema_privilege(r.oid,'public','CREATE')
+               OR has_table_privilege(r.oid,s.oid,'INSERT,UPDATE,DELETE,TRUNCATE,TRIGGER,REFERENCES,MAINTAIN')
+               OR has_any_column_privilege(r.oid,s.oid,'INSERT,UPDATE,REFERENCES')))
+      AND (SELECT count(*) FROM pg_attribute a
+           WHERE a.attrelid IN ('public.users'::regclass,'public.duels'::regclass)
+             AND a.attname='location' AND NOT a.attisdropped AND a.atttypid=g.oid)=2
+      AND f.prokind='f' AND f.provolatile='s' AND NOT f.prosecdef AND f.proretset AND f.prorettype='public.duels'::regtype
+      AND f.proargnames=ARRAY['lat','lng','radius_km']
+      AND f.prolang=(SELECT oid FROM pg_language WHERE lanname='sql')
+      AND has_function_privilege('authenticated',f.oid,'EXECUTE')
+      AND f.proconfig=ARRAY['search_path=pg_catalog, public']
+      AND encode(sha256(convert_to(f.prosrc,'UTF8')),'hex')=CASE n.nspname
+        WHEN 'public' THEN '84bbd1a6b46fbd08248ea687a7dd660c2b3edd90277715cf2f09605545687c0f'
+        WHEN 'extensions' THEN '1da440c0c425809f4efc7fdc02f22ee49acfaf2e657b0b5c51e3a6896f8a8a9c'
+      END
+      AND (SELECT count(*) FROM pg_proc p JOIN pg_depend d
+             ON d.classid='pg_proc'::regclass AND d.objid=p.oid AND d.deptype='e'
+            AND d.refclassid='pg_extension'::regclass AND d.refobjid=e.oid
+           WHERE p.pronamespace=n.oid AND has_function_privilege('authenticated',p.oid,'EXECUTE')
+             AND p.oid IN (
+               to_regprocedure(format('%I.st_makepoint(float8,float8)',n.nspname)),
+               to_regprocedure(format('%1$I.geography(%1$I.geometry)',n.nspname)),
+               to_regprocedure(format('%1$I.st_dwithin(%1$I.geography,%1$I.geography,float8,bool)',n.nspname))
+             ))=3
+  ) THEN RAISE EXCEPTION 'Invalid PostGIS discovery contract' USING ERRCODE='RNGEO'; END IF;
+
+
   -- Comparing two identical but unusable publications is insufficient.
   -- The 951 schema publishes complete duel rows for discovery and Ready.
   -- Require the existing primary-key identity, never full old row images.
@@ -201,7 +247,7 @@ BEGIN
         FROM pg_publication p WHERE p.pubname='supabase_realtime'
       UNION ALL
       SELECT jsonb_build_array('extension',extname,extversion,extnamespace::regnamespace::text)::text
-        FROM pg_extension WHERE extnamespace=ANY(schema_ids)
+        FROM pg_extension WHERE extnamespace=ANY(schema_ids) OR extname='postgis'
       UNION ALL
       SELECT jsonb_build_array('schema',nspname,pg_get_userbyid(nspowner))::text
         FROM pg_namespace WHERE oid=ANY(schema_ids)

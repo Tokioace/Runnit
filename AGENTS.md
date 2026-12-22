@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 22.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V551
+Stand 22.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V552
 
 ## Jetzt einsteigen
 
@@ -18,6 +18,7 @@ Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritt
 
 - Vorrang seit 17.12. hat die externe Beta. Die Überarbeitung der Hände ist beendet. Creator und Replay parallel zur Integration weiterentwickeln. Die bisherige interne TestFlight-Diagnose ist keine externe Freigabe.
 - Eine eigene Art Direction prüft den vollständigen Ablauf mit der Referenzmatrix und realen Renderings, schlägt konkrete Verbesserungen vor und setzt die ausgewählten Entwürfe um. Regelmäßig die Übersicht aktualisieren und kleine Bildschirme, Fehlerzustände und Zwischenansichten einschließen.
+- V552 [PostGIS bei der Wiederherstellung](docs/street-qa.md#v552). Vor dem 951-Upgrade müssen Quelle und Kopie die Umkreissuche mit den vorgesehenen Rechten unterstützen. Bei `RNGEO` anhalten. Die Prüfung verändert weder Berechtigungen noch den Standort der Erweiterung.
 - V551 [Diagnose für den 100-m-Ghost](docs/street-qa.md#v551). Im Browserlauf ab dem gespeicherten Solo die Prüfschritte außerhalb der Browserseite überwachen. Bei einem Stillstand die letzte Stelle melden und die Browsersitzung beenden. Keine Kontodaten oder Messspuren ausgeben.
 - V550 [Zeitpunkt des Überholens im Browsertest](docs/street-qa.md#v550). Die Mitte zwischen zwei Millisekunden direkt prüfen. Bei gleicher Entfernung müssen beide Blickrichtungen, die Kompaktansicht und der Neustart dieselbe Zeit verwenden.
 - V549 [Messlücken im gemeinsamen Replay](docs/street-qa.md#v549). Bei fehlender Abschnittszeit die betroffene Bahn kennzeichnen und den Vergleich offenlassen. Bei einem Perspektivwechsel weder eine Zeit noch einen Abschnittssieg aus der Zielmarke ableiten.
