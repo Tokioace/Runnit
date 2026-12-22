@@ -137,6 +137,17 @@ export async function runAuthSmoke(config,request=fetch,now=Date.now){
    }
   }
  }
+ // Pin one synthetic course for every session. Never request names or geometry.
+ const courses='/rest/v1/private_courses?select=user_id,id&user_id=eq.'+a.id+'&limit=1';
+ async function ownCourse(token,expected){
+  const path=courses+(expected?'&id=eq.'+expected:'&order=id.asc');
+  const response=await call(path,{token,clientInfo:modern});
+  const data=await json(response,'Private course');
+  requireThat(response.status===200&&Array.isArray(data)&&data.length===1&&
+    data[0]?.user_id===a.id&&typeof data[0].id==='string'&&UUID.test(data[0].id)&&
+    Object.keys(data[0]).length===2&&(!expected||data[0].id===expected),'Missing or unexpected private course');
+  return data[0].id;
+ }
  const protectedGhosts=ghosts+'in.('+activeDistances.join(',')+')';
  let report;
  try{
@@ -172,6 +183,10 @@ export async function runAuthSmoke(config,request=fetch,now=Date.now){
   await ghostHistory(tokenA);
   await ghostHistory(tokenA,modern);
   await ghostHistory(tokenA,'supabase-js-web/legacy');
+  const courseId=await ownCourse(tokenA);
+  const protectedCourse=courses+'&id=eq.'+courseId;
+  await denied(protectedCourse,tokenB,modern);
+  await denied(protectedCourse,undefined,modern);
   await denied(protectedGhosts,tokenB,modern);
   await denied(protectedGhosts,undefined,modern);
   // Both token generations must actually be usable immediately before logout.
@@ -181,6 +196,7 @@ export async function runAuthSmoke(config,request=fetch,now=Date.now){
    own(await rows('runner_stats_preferences',current.token,'user_id=eq.'+a.id),a.id,'user_id');
    own(await rows('users',current.token,'id=eq.'+a.id),a.id,'id');
    await ghostHistory(current.token,modern);
+   await ownCourse(current.token,courseId);
    requireUnexpired(current);
   }
   await logout(refreshed);
@@ -190,6 +206,7 @@ export async function runAuthSmoke(config,request=fetch,now=Date.now){
    requireUnexpired(current);
    await denied(prefs+a.id,current.token);
    await denied(protectedGhosts,current.token,modern);
+   await denied(protectedCourse,current.token,modern);
    await denied('/rest/v1/users?select=id&id=eq.'+a.id,current.token);
    requireUnexpired(current);
   }
@@ -199,8 +216,10 @@ export async function runAuthSmoke(config,request=fetch,now=Date.now){
   const secondRefreshed=await rotate(second,a);
   own(await rows('runner_stats_preferences',secondRefreshed.token,'user_id=eq.'+a.id),a.id,'user_id');
   await ghostHistory(secondRefreshed.token,modern);
+  await ownCourse(secondRefreshed.token,courseId);
   await logout(secondRefreshed);await logout(peer);
-  report={sprintCapability:true,streetCapability:true,sprintHistoryCompatibility:true,privateGhostIsolation:true,passwordSignIn:true,privateOwnRows:true,crossAccountDenied:true,guestDenied:true,
+  report={privateCourseIsolation:true,privateCourseRetained:true,
+   sprintCapability:true,streetCapability:true,sprintHistoryCompatibility:true,privateGhostIsolation:true,passwordSignIn:true,privateOwnRows:true,crossAccountDenied:true,guestDenied:true,
    ownLeaderboardConsentReadable:true,publicNicknameReadable:true,privateProfileColumnsDenied:true,guestProfileDenied:true,
    revokedBearerDenied:true,revocationBeforeTokenExpiry:true,independentSessionRetained:true,localLogout:true,
    refreshRotation:true,revokedRefreshDenied:true,independentRefreshRetained:true};

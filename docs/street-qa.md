@@ -2614,3 +2614,9 @@ Beim gemeinsamen Replay mit 5.250 ms zeigt die eigene Bahn bei 320 Pixeln 34,2 m
 Der bisherige Test verglich 176 × 60 Quellpixel ab Zeile 220. Bei einem Bild mit 352 × 752 Pixeln erfasste er damit die linke Hälfte auf halber relativer Höhe. Die in V553 gezählten 3.504 blauen Pixel belegen daher den Stoffwechsel an der Hose nicht zuverlässig.
 
 `scripts/qa-account-studio.mjs` zeichnet beide vollständigen Bilder auf dieselbe logische Größe von 176 × 376 Pixeln und verschiebt sie um 220 Pixel nach oben. Der sichtbare Ausschnitt umfasst jeweils die Zeilen 220 bis 279. Beim ersten Zoe-Look scheitert der Export mit 352 × 752 Pixeln absichtlich einmal. Das Profil muss die kleinere Aufnahme zeigen. Nach dem Stoffwechsel und für Zak muss das Bild in voller Größe dekodieren. Gespeicherte Einstellungen und Bilddaten nach jedem Schritt vergleichen. Den Wechsel zu einem anderen Konto und die Rückkehr mit beschädigtem Bild weiterhin prüfen.
+
+## V555
+
+`tests/hostedAuthSmoke.test.mjs` prüft den vorbereiteten [gehosteten Kontentest](hosted-auth-smoke.md#v555) mit simulierten HTTP-Antworten. Für Konto A eine einzelne private Strecke anhand ihrer Kennung auswählen. Einen anderen Datensatz nach Erneuerung der Sitzung ablehnen. Keine Namen, Geometrien oder GPS-Punkte anfordern. Der Test für die zweite Anmeldung muss dieselbe Kennung prüfen wie der erste Abruf.
+
+Bei Konto B, beim Gast und bei beiden abgemeldeten Zugangsdaten darf keine Zeile sichtbar sein. Eine unvollständige Antwort, ein Serverfehler oder eine fremde Fehlerkennung belegen keine Zugriffssperre. Auch bei fehlgeschlagenen Prüfungen müssen die Testsitzungen abgemeldet werden. Der echte Durchlauf bleibt bis zur separaten Freigabe eines synthetischen Testprojekts und der Übernahme nach develop offen.

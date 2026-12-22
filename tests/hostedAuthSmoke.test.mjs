@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readConfig,runAuthSmoke} from '../scripts/hosted-auth-smoke.mjs';
 const idA='00000000-0000-4000-8000-000000000011',idB='00000000-0000-4000-8000-000000000012';
+const courseId='30000000-0000-4000-8000-000000000001';
 const env={RUNNIT_NATIVE_TEST_REF:'abcdefghijklmnopqrst',RUNNIT_NATIVE_TEST_DATA_CONFIRMED:'synthetic-only',
  RUNNIT_NATIVE_TEST_PUBLISHABLE_KEY:'sb_publishable_fake_test_key_123456',
  RUNNIT_API_TEST_EMAIL_A:'runnit-test-a@example.invalid',RUNNIT_API_TEST_EMAIL_B:'runnit-test-b@example.invalid',
@@ -58,6 +59,15 @@ function fixture({leak=false,stale=false,error=false,revokedRefresh=false,badRot
    assert.equal(u.searchParams.get('scope'),'local');tokens.get(token).revoked=true;logoutCount++;if(expireOnLogout)clock=4600000;return reply(null,204);
   }
   const session=tokens.get(token),isPrefs=u.pathname.endsWith('runner_stats_preferences');
+  if(u.pathname==='/rest/v1/private_courses'){
+   assert.equal(opts.method,'GET');
+   assert.equal(opts.headers['x-client-info'],'runnit/sprint-60-v1');
+   assert.equal(u.searchParams.get('select'),'user_id,id');
+   assert.equal(u.searchParams.get('user_id'),'eq.'+idA);
+   assert.equal(u.searchParams.get('limit'),'1');
+   if(session?.id!==idA||session.revoked)return reply([]);
+   return reply([{user_id:idA,id:courseId}]);
+  }
   if(u.pathname==='/rest/v1/ghost_run_sessions'){
    assert.equal(opts.method,'GET');
    assert.equal(u.searchParams.get('select'),'user_id,target_distance_m');
@@ -284,5 +294,58 @@ test('both 951 distances remain independently visible and private through refres
   for(let i=1;i<=6;i++)await rejectGhostRead('eq.'+distance,i,[]);
   await rejectGhostRead('eq.'+distance,2,[{...row,target_distance_m:distance===50?100:50}]);
   for(let i=1;i<=4;i++)await rejectGhostRead('in.(50,60,100)',i,[row]);
+ }
+});
+
+test('private course reads pin one owner row across refresh, logout and an independent login',async()=>{
+ const f=fixture(),visits=[];
+ const report=await runAuthSmoke(readConfig(env),async(url,opts)=>{
+  const response=await f.request(url,opts);
+  const u=new URL(url);
+  if(u.pathname==='/rest/v1/private_courses'){
+   const token=opts.headers.authorization?.slice(7);
+   const actor=token?JSON.parse(Buffer.from(token.split('.')[1],'base64url')):null;
+   const query=visits.length?{id:'eq.'+courseId}:{order:'id.asc'};
+   assert.deepEqual(Object.fromEntries(u.searchParams),{select:'user_id,id',user_id:'eq.'+idA,limit:'1',...query});
+   visits.push([f.logoutCount,actor?.sub,actor?.session_id,token]);
+  }
+  return response;
+ },f.now);
+ assert.deepEqual(visits.map(([count,id])=>[count,id]),[
+  [0,idA],[0,idB],[0,undefined],[0,idA],[0,idA],[1,idA],[1,idA],[1,idA]
+ ]);
+ assert.equal(visits[0][3],visits[4][3]);
+ assert.notEqual(visits[3][3],visits[4][3]);
+ assert.equal(visits[3][3],visits[5][3]);
+ assert.equal(visits[4][3],visits[6][3]);
+ assert.notEqual(visits[0][2],visits[7][2]);
+ assert.equal(report.privateCourseIsolation,true);
+ assert.equal(report.privateCourseRetained,true);
+ assert.ok(!JSON.stringify(report).includes(courseId));
+});
+
+test('private course probe rejects changed identity, extra fields, data leaks and incomplete responses',async()=>{
+ const row={user_id:idA,id:courseId};
+ async function rejectAt(index,body,status=200){
+  const f=fixture();
+  let seen=0;
+  await assert.rejects(runAuthSmoke(readConfig(env),async(url,opts)=>{
+   const response=await f.request(url,opts);
+   if(new URL(url).pathname==='/rest/v1/private_courses'&&++seen===index)return Response.json(body,{status});
+   return response;
+  },f.now),/private course|Private course|Protected data|Protected read|Denied read/);
+  assert.equal(seen,index);
+  assert.equal(f.logoutCount,3);
+  assert.ok([...f.sessions.values()].every(s=>s.revoked));
+ }
+ for(const i of [1,4,5,8])await rejectAt(i,[]);
+ for(const item of [{...row,id:'invalid'},{...row,user_id:idB},{...row,name:'unexpected'}])await rejectAt(1,[item]);
+ await rejectAt(1,[row,row]);
+ await rejectAt(1,[row],206);
+ for(const i of [4,5,8])await rejectAt(i,[{...row,id:'30000000-0000-4000-8000-000000000002'}]);
+ for(const i of [2,3,6,7]){
+  await rejectAt(i,[row]);
+  await rejectAt(i,[],503);
+  await rejectAt(i,{code:'PGRST204'},403);
  }
 });

@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 22. Dezember 2026 · V554 · Bildprüfung nach der Wiederherstellung · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 22. Dezember 2026 · V555 · Private Strecken beim Sitzungswechsel · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V554
+## Aktueller Prüfstand V555
+
+V554 bestand [2.985 Tests](https://github.com/Tokioace/Runnit/actions/runs/51190624703), die [isolierte Serverprüfung](https://github.com/Tokioace/Runnit/actions/runs/51190624904) und den [Browsertest](https://github.com/Tokioace/Runnit/actions/runs/51190624631/job/158108461893). Nach einem simulierten Fehler zeigte das Profil 176 × 376 Pixel und anschließend zweimal 352 × 752 Pixel. Der korrigierte Ausschnitt ergab 192 geänderte blaue Pixel.
+
+[V555](street-qa.md#v555) erweitert den bestehenden manuellen Kontentest um eine private Strecke. Die getrennte Anmeldung von A muss nach dem Abmelden der ersten Sitzung dieselbe Strecke sehen. Das zweite Konto, Gäste und die abgemeldete Sitzung dürfen sie nicht lesen. Die gehostete Prüfung bleibt offen, ebenso Wiederherstellung, reale iPhone-Abnahme und signierte Verteilung.
+
+## Prüfstand V554
 
 V553 bestand [2.985 Tests](https://github.com/Tokioace/Runnit/actions/runs/51186781383/job/158095293386), die [isolierte Serverprüfung](https://github.com/Tokioace/Runnit/actions/runs/51186781512/job/158095294786) und den [Browsertest](https://github.com/Tokioace/Runnit/actions/runs/51186781427/job/158095457866). Die [Projektvorbereitung](https://github.com/Tokioace/Runnit/actions/runs/51186781464) erzeugte die Eingaben für 1.1 (1314). Signierung und Upload blieben aus.
 
