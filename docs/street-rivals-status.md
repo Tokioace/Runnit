@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 21. Dezember 2026 · V513 · Anmeldung und verpasste Duellstarts · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 22. Dezember 2026 · V514 · Zeitprüfung bei Duellrückkehr · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V513
+## Aktueller Prüfstand V514
+
+[V514](street-qa.md#v514) hält die erste Startzeit des aktiven Duells auch bei einem Wechsel zur Rangliste und zurück fest. Eine verspätete Antwort darf ein abgelaufenes Zeitfenster nicht neu öffnen. Ein neuer Login bekommt eine eigene Zeitprüfung. Die reine Katalogabfrage auf RUNNIT-BETA am 22. Dezember zeigte weiterhin keine Sprint-Kennung und 16 fehlende Street-Signaturen.
+
+Alle sechs [Prüfungen von V513](https://github.com/Tokioace/Runnit/commit/0b18c609bee7a769fff3f2f04031c274553edf27/checks) bestanden mit 2.912 Tests und unsignierter Vorbereitung 1.1 (1272). Die [isolierte Wiederherstellung](https://github.com/Tokioace/Runnit/actions/runs/50927931319) erkannte fehlende Auth-Rechte. Die [Browserbilder](https://github.com/Tokioace/Runnit/actions/runs/50927931292) zeigen die gewählten Outfits in Creator, Start und Sprint. Die beiden Testprofile sehen nach 5,250 Sekunden denselben Abstand von 4,3 m aus entgegengesetzten Perspektiven. Die echte Sicherung, Serverfreigabe, signierte Geräteabnahme und externe Verfügbarkeit bleiben offen.
+
+## Prüfstand V513
 
 [V513](street-qa.md#v513) erhält die gespeicherte Anmeldung bei einer verfrühten Erneuerungsanfrage (HTTP 425). Die Lobby unterscheidet auch ohne erneute Serverantwort zwischen einem bevorstehenden und einem verpassten 60-m-Start. Die [Wiederherstellungsprobe](fresh-database-rehearsal.md#v513) prüft den Datenbankzugang des Anmeldedienstes separat vom Zugang der API. Der isolierte Rechtevergleich im Katalog von RUNNIT-BETA war am 21. Dezember erfolgreich. Die Sprint-Kennung und die 16 Street-Signaturen fehlten weiterhin. Wiederherstellung unter Schreibpause, Serverfreigabe, Geräteabnahme, signierter Upload und Verfügbarkeit für externe Tester stehen aus.
 

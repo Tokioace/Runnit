@@ -1743,6 +1743,49 @@ if(import.meta.main){
   finally { await browser.close() }
 }
 
+// A second read of a confirmed start must not open a new recovery window
+// when the phone clock moves back during suspension. Only Date.now changes.
+async function checkMissedReturn(page,lobby,duel,actor) {
+  const missed=lobby.getByRole('button',{name:'START VERPASST',exact:true})
+  await missed.waitFor()
+  assert.ok(await missed.isDisabled())
+  const fresh=page.waitForRequest(req=>{
+    const url=new URL(req.url())
+    return req.method()==='GET' && url.pathname==='/rest/v1/duels' &&
+      url.searchParams.get('status')==='eq.matched' && url.searchParams.get('select')?.includes('start_at')
+  })
+  await page.evaluate(({start,id,actor})=>{
+    // Observe the accepted row as well as its HTTP response. Seeing only
+    // a disabled button while the second read is in flight is insufficient.
+    const put=Storage.prototype.setItem
+    Storage.prototype.setItem=function(key,value){
+      put.call(this,key,value)
+      if(key==='runnit:active-duel:v1:'+actor && value===id)window.acceptedAgain=Date.now()-start
+    }
+    const race='.race-arcade-countdown,.race-arcade-live,.race-arcade-finish'
+    window.reentered=!!document.querySelector(race)
+    new MutationObserver(records=>{
+      for(const record of records)for(const node of record.addedNodes){
+        if(node.matches?.(race)||node.querySelector?.(race))window.reentered=true
+      }
+    }).observe(document.body,{childList:true,subtree:true})
+    Object.defineProperty(document,'visibilityState',{configurable:true,value:'hidden'})
+    document.dispatchEvent(new Event('visibilitychange'))
+    const now=Date.now,shift=now()-start+2000
+    Date.now=()=>now()-shift
+    delete document.visibilityState
+    document.dispatchEvent(new Event('visibilitychange'))
+  },{start:Date.parse(duel.start_at),id:duel.id,actor})
+  const response=await (await fresh).response()
+  assert.equal(response?.status(),200)
+  assert.deepEqual(await response.json(),[duel])
+  await page.waitForFunction(()=>Number.isFinite(window.acceptedAgain))
+  assert.ok(await page.evaluate(()=>window.acceptedAgain<10000),'the changed wall clock alone would permit this start')
+  await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
+  assert.equal(await page.evaluate(()=>window.reentered),false)
+  assert.ok(await missed.isVisible() && await missed.isDisabled())
+}
+
 async function exerciseDuels(browser,root,output) {
   // Run both clients against one shared contact state. A separate negative
   // run simulates a revoked contact instead of inventing asymmetric consent.
@@ -1754,8 +1797,8 @@ async function exerciseDuels(browser,root,output) {
   const gaps=process.env.STREET_QA_REPLAY_GAP
   const both=gaps==='both'
   assert.ok(!both||!paired60,'Select either the isolated 60 m duel or the interrupted 100 m duel')
-  const distances=paired60?[60]:both||!accepted?[100]:
-    process.env.STREET_QA_DUEL_RECOVERY==='1'?[75]:[75,50,60,100]
+  const recoveryOnly=process.env.STREET_QA_DUEL_RECOVERY==='1'
+  const distances=paired60?[60]:both||!accepted?[100]:recoveryOnly?[75,60]:[75,50,60,100]
   for (const distance of distances) {
     const paired = paired60 || distance === 100
     const results = new Map()
@@ -1768,6 +1811,8 @@ async function exerciseDuels(browser,root,output) {
     const names = {[host]:'AeroPilot',[peer]:'NeonRush'}
     const duel = {id:'20000000-0000-4000-8000-000000000001',host_user_id:host,challenger_user_id:peer,
       status:'matched',target_distance_m:distance,host_ready:false,challenger_ready:!paired,start_at:null}
+    const missedReturn=recoveryOnly&&!paired&&distance===60
+    if(missedReturn)Object.assign(duel,{host_ready:true,start_at:new Date(Date.now()-20000).toISOString()})
     const shared=paired60&&replayKit&&accepted&&!gaps?sharedDuelReplay(duel,results,output):null
     const bothFitted=shared?Promise.withResolvers():null
     let completedFittings=0
@@ -2151,6 +2196,13 @@ async function exerciseDuels(browser,root,output) {
         if (distance!==75) await page.locator('.race-arcade-lobby').getByText(names[actor===host?peer:host]).first().waitFor()
         if (distance===50) await page.locator('.race-arcade-primary').filter({hasText:/Standort gesperrt/i}).waitFor()
         const lobby=page.locator('.race-arcade-lobby')
+        if(missedReturn){
+          await checkMissedReturn(page,lobby,duel,actor)
+          assert.deepEqual(mutations,[])
+          assert.deepEqual(failures,[])
+          console.log('60 m missed start stayed closed after clock rollback and fresh match read')
+          return
+        }
         const notice=lobby.locator('.race-arcade-help[role=status][data-caution]').filter({hasText:/Ohne Zeitabgleich/})
         if(clockMissing && !lateClock){
           await notice.waitFor()

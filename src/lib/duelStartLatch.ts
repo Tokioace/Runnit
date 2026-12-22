@@ -1,4 +1,5 @@
 import { isRecordedDistance } from './sprintDistance.ts';
+import { duelClockDiscontinuous } from './duelClock.ts';
 
 type RaceIdentity = {
   id:string; host_user_id:string; challenger_user_id:string;
@@ -52,4 +53,55 @@ export function createDuelStartLatch() {
  * This is a client recovery cutoff, not a clock synchronization guarantee. */
 export function isDuelStartRecoverable(startsAt: number, nowMs: number): boolean {
   return Number.isFinite(startsAt) && Number.isFinite(nowMs) && startsAt > nowMs - 10_000;
+}
+
+// Store one confirmed start per login, including across a trip to rankings
+// to recheck 60 m support. Monotonic times are only valid in this WebView.
+const windows = new WeakMap<AbortSignal, ReturnType<typeof createStartWindow>>();
+
+export function duelStartWindowFor(session?: AbortSignal) {
+  if (!session) return createStartWindow();
+  let current = windows.get(session);
+  if (!current) {
+    current = createStartWindow(session);
+    windows.set(session, current);
+  }
+  return current;
+}
+
+function createStartWindow(session?: AbortSignal) {
+  type Start = {
+    duelId: string; serverStart: number; deadline: number; clockEpochOffsetMs: number;
+    measurementStartedAt: number; usesDeviceClock: boolean;
+  };
+  let first: Start | undefined;
+  let lastMono = 0;
+  let closed = false;
+  function expired(wall: number, mono: number) {
+    if (!first) return false;
+    closed ||= !!session?.aborted || mono < lastMono ||
+      duelClockDiscontinuous(first.clockEpochOffsetMs, wall, mono) ||
+      !isDuelStartRecoverable(first.deadline, mono);
+    lastMono = mono;
+    return closed;
+  }
+  return {
+    expired,
+    observe(duelId: string, serverStart: number, calibratedDeadline: number | null,
+            localNow: number, monoNow: number) {
+      if (!first || first.duelId !== duelId) {
+        const deadline = calibratedDeadline ?? (monoNow + (serverStart - localNow));
+        first = {
+          duelId, serverStart, deadline, clockEpochOffsetMs: localNow - monoNow,
+          measurementStartedAt: calibratedDeadline === null ? serverStart : localNow + (deadline - monoNow),
+          usesDeviceClock: calibratedDeadline === null,
+        };
+        lastMono = monoNow;
+        closed = false;
+      }
+      // A late response cannot replace the initial calibration, or give a
+      // missed start a second chance after the device clock moves back.
+      return { ...first, eligible: first.serverStart === serverStart && !expired(localNow, monoNow) };
+    },
+  };
 }

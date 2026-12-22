@@ -2342,3 +2342,11 @@ Mit dem installierten Auth-SDK und simuliertem Schlüsselbund eine bestehende 95
 Bei unbestätigter 60-m-Freigabe einen geplanten Start mit zwei Bereitschaftsmeldungen laden. Bei 9.999 ms Verspätung darf die Lobby noch keinen verpassten Start anzeigen. Ab 10.000 ms gilt der Start beim nächsten Kartentakt als verpasst, auch ohne weitere Antwort. Eine alte Antwort darf das Fenster nicht verlängern. Bei ausstehender Zielzeit hat die Wiederaufnahme des Ergebnisses Vorrang.
 
 [Zugriff des Anmeldediensts prüfen](fresh-database-rehearsal.md#v513). Die Proben ersetzen kein signiertes Upgrade mit echter Keychain und kein Duell mit zwei iPhones.
+
+## V514
+
+Im isolierten Browserlauf mit `STREET_QA_DUEL_RECOVERY=1` zusätzlich einen bestätigten 60-m-Start von vor 20 Sekunden zurückgeben. Die Seite in den Hintergrund versetzen, nur die Geräteuhr auf zwei Sekunden vor den Start zurückstellen und die Seite wieder einblenden. Auf eine neue erfolgreiche Abfrage und die Verarbeitung derselben Duell-ID durch die App warten. Der verpasste Start bleibt gesperrt. Weder Countdown noch Live-Rennen oder Ergebnis dürfen erscheinen. Keine Bereitschaft, Zeit oder Absage schreiben.
+
+Im Zeitmodell die erste Kalibrierung über einen Wechsel zur Rangliste behalten. Bei 9.999 ms Verspätung bleibt der Start möglich, bei 10.000 ms ist er verpasst. Ein Sprung der Gerätezeit um mehr als 250 ms gegenüber der monotonen Uhr schließt das Fenster dauerhaft für diesen Start. Neue Duelle und neue Anmeldungen getrennt prüfen. Ein offener Zielbeleg behält Vorrang.
+
+Die Startzeit bleibt im Arbeitsspeicher der laufenden WebView. Nach einem vollständigen Neustart braucht die App eine neue Prüfung des Serverstands. Gesperrtes Display, echter Uhrenwechsel und paralleler Start auf zwei iPhones sind separat zu prüfen.

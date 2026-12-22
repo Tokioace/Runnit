@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { duelStartWindowFor } from '../src/lib/duelStartLatch.ts';
 import { raceMonotonicElapsedMs } from '../src/lib/raceClockIntegrity.ts';
 import assert from 'node:assert/strict';
 import { estimateDuelClock, duelServerNow, sampleDuelClock, requestDuelClock, fetchDuelClock, watchDuelClock, duelMonotonicDeadline, duelClockDiscontinuous } from '../src/lib/duelClock.ts';
@@ -268,7 +269,7 @@ test('calibrated countdown and measurement share the same local start', async ()
   const {readFileSync} = await import('node:fs');
   const source = readFileSync(new URL('../src/screens/MapScreen.tsx', import.meta.url), 'utf8');
   assert.ok(source.includes('calibration.duelId === row.id'));
-  assert.ok(source.includes('calibratedDeadline === null ? serverStart : localNow + (deadline - monoNow)'));
+  assert.ok(source.includes('startWindow.observe(row.id, serverStart, calibratedDeadline, localNow, monoNow)'));
   assert.ok(source.includes('startsAt={matchOverlay.measurementStartedAt ?? matchOverlay.startsAt}'));
   assert.ok(source.includes('startedAt: race.startsAt, measurementStartedAt: handoffWall + (deadline - handoffMono)'));
 });
@@ -284,7 +285,7 @@ test('calibrated countdown uses monotonic deadline and preserves legacy fallback
 test('GO recovery uses monotonic time for calibrated and fallback deadlines', async () => {
  const {readFileSync} = await import('node:fs');
  const source = readFileSync(new URL('../src/screens/MapScreen.tsx', import.meta.url), 'utf8');
- assert.ok(source.includes('const deadline = calibratedDeadline ?? (monoNow + (serverStart - localNow))'));
+ assert.ok(source.includes('startWindow.expired(handoffWall, handoffMono)'));
  assert.ok(source.includes('isDuelStartRecoverable(deadline, handoffMono)'));
 });
 
@@ -386,7 +387,7 @@ test('both race modes check clock integrity during sensor silence using existing
 test('duel GO rejects countdown clock jumps before either calibrated or fallback handoff', async () => {
   const {readFileSync} = await import('node:fs');
   const map = readFileSync(new URL('../src/screens/MapScreen.tsx', import.meta.url), 'utf8');
-  assert.ok(map.includes('clockEpochOffsetMs: localNow - monoNow'));
+  assert.ok(map.includes('monotonicDeadline: deadline, clockEpochOffsetMs, lobby:'));
   assert.ok(map.includes('clockEpochOffsetMs: wallNow - monoNow'));
   const handoff = map.slice(map.indexOf('const handoffWall = Date.now()'), map.indexOf('{race.status === \'running\' && authUser'));
   assert.ok(handoff.includes('const clockChanged = duelClockDiscontinuous(matchOverlay.clockEpochOffsetMs, handoffWall, handoffMono)'));
@@ -485,13 +486,15 @@ async function mapDuelClockSteps() {
  const {isDuelStartRecoverable}=await import('../src/lib/duelStartLatch.ts');
  const source=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8');
  const start=source.indexOf('const calibratedDeadline =');
- const end=source.indexOf('if (isDuelStartRecoverable(deadline, monoNow)',start);
+ const end=source.indexOf('if (eligible &&',start);
  assert.ok(start>=0&&end>start);
- const admit=new Function('calibration','authUser','row','serverStart','monoNow','localNow','duelMonotonicDeadline',source.slice(start,end)+'return {calibratedDeadline,deadline,measurementStartedAt};');
+ const admission=new Function('startWindow','calibration','authUser','row','serverStart','monoNow','localNow','duelMonotonicDeadline',source.slice(start,end)+'return {calibratedDeadline,deadline,measurementStartedAt};');
+ const admit=(...args)=>admission(duelStartWindowFor(),...args);
  const goStart=source.indexOf('const deadline = matchOverlay.monotonicDeadline;');
  const goEnd=source.indexOf('return true;',goStart);
  assert.ok(goStart>=0&&goEnd>goStart);
- const go=new Function('matchOverlay','Date','performance','duelClockDiscontinuous','isDuelStartRecoverable','setRace','setMatchedDuel','setDismissedMatchId','setRaceNotice','race','unconfirmed',source.slice(goStart,goEnd)+'return true;');
+ const handoff=new Function('startWindow','matchOverlay','Date','performance','duelClockDiscontinuous','isDuelStartRecoverable','setRace','setMatchedDuel','setDismissedMatchId','setRaceNotice','race','unconfirmed',source.slice(goStart,goEnd)+'return true;');
+ const go=(...args)=>handoff(duelStartWindowFor(),...args);
  return {source,admit,go,isDuelStartRecoverable};
 }
 

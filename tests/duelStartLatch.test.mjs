@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {createDuelStartLatch} from '../src/lib/duelStartLatch.ts';
+import {createDuelStartLatch,duelStartWindowFor} from '../src/lib/duelStartLatch.ts';
 
 test('old lobby rows cannot reset a server-confirmed start',()=>{
  const latch=createDuelStartLatch();
@@ -91,4 +91,47 @@ test('a result must match both runners, distance and canonical start from admiss
     {target_distance_m:100},{start_at:null},{start_at:'2026-12-01T00:00:00.001Z'}])
    assert.equal(latch.matchesStartedRace({...row,...change}),false);
  assert.equal(latch.matchesStartedRace({...row,start_at:'2026-12-01T01:00:00+01:00'}),true);
+});
+
+test('a confirmed start keeps its first clock across navigation and a late 60 m check',()=>{
+ const {signal}=new AbortController();
+ const server=1800000000000;
+ const window=duelStartWindowFor(signal);
+ const first=window.observe('a',server,5000,server-30000,1000);
+ assert.equal(first.eligible,true);
+ assert.equal(first.usesDeviceClock,false);
+ assert.equal(first.measurementStartedAt,server-26000);
+ // The lobby clock sample is gone after leaving for rankings.
+ const returned=duelStartWindowFor(signal);
+ assert.deepEqual(returned.observe('a',server,null,server-29000,2000),first);
+ assert.equal(returned.observe('a',server,null,server-16001,14999).eligible,true);
+ assert.equal(returned.observe('a',server,null,server-16000,15000).eligible,false);
+ // The wall clock would still place the race 16 s in the future.
+ assert.equal(returned.observe('a',server,31000,server-15999,15001).eligible,false);
+ assert.equal(returned.observe('b',server+1000,null,server,31000).eligible,true);
+});
+
+test('a recorded clock discontinuity cannot be undone by a second correction',()=>{
+ const server=1800000000000;
+ for(const [wallDelta,monoDelta] of [[-251,0],[251,0],[15000,0],[0,-1],[NaN,1],[1,Infinity]]){
+  const window=duelStartWindowFor();
+  assert.equal(window.observe('a',server,null,server-2000,1000).eligible,true);
+  assert.equal(window.expired(server-2000+wallDelta,1000+monoDelta),true);
+  assert.equal(window.observe('a',server,null,server-1000,2000).eligible,false);
+ }
+});
+
+test('start windows separate new logins and do not move GO after small clock adjustments',()=>{
+ const old=new AbortController();
+ const session=duelStartWindowFor(old.signal);
+ const server=1800000000000;
+ const first=session.observe('a',server,null,server-3000,1000);
+ assert.equal(first.deadline,4000);
+ assert.equal(first.usesDeviceClock,true);
+ assert.deepEqual(session.observe('a',server,null,server-2250,2000),first);
+ assert.equal(session.observe('a',server+1,null,server-2000,2000).eligible,false);
+ old.abort();
+ assert.equal(session.observe('a',server,null,server-2000,2000).eligible,false);
+ const next=duelStartWindowFor(new AbortController().signal);
+ assert.equal(next.observe('a',server,null,server-2000,2000).eligible,true);
 });

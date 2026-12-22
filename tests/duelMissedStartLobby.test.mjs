@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {isDuelStartRecoverable} from '../src/lib/duelStartLatch.ts';
+import {duelStartWindowFor} from '../src/lib/duelStartLatch.ts';
 import {mergeDuelReadiness} from '../src/lib/duelReadiness.ts';
 import {isSprintDistance} from '../src/lib/sprintDistance.ts';
 const lobby=readFileSync(new URL('../src/components/race/ReadyLobby.tsx',import.meta.url),'utf8');
@@ -17,7 +17,7 @@ test('a missed server start does not trigger new sensor permission, audio or Rea
  const a=map.indexOf('<ReadyLobby'),b=map.indexOf('<RaceCountdown',a);
  assert.ok(a>=0&&b>a);
  const block=map.slice(a,b);
- assert.match(block,/startMissed=\{matchedDuel.startAt !== null && matchedDuel.heldStartDeadline === undefined\}/);
+ assert.match(block,/startMissed=\{matchedDuel.startAt !== null && !matchedDuel.awaitingSprintSupport\}/);
  const handler=block.slice(block.indexOf('onReady={() => {'),block.indexOf('onSoundToggle='));
  const guard=handler.indexOf('if (matchedDuel.startAt !== null) return;');
  assert.ok(guard>=0);
@@ -39,7 +39,7 @@ test('unconfirmed 60 m distinguishes a scheduled start from a missed start, even
   row,serverStart,startAt:new Date(serverStart).toISOString(),targetDistanceM:60,authUser:{id:'a'},key:'d:'+serverStart,
   performance:{now:()=>mono},Date:{now:()=>wall},lobbyClockRef:{current:null},
   matchStartHandledRef:{current:null},latestFinishPayloadRef:{current:null},readPendingFinish:()=>pending,
-  isDuelStartRecoverable,mergeDuelReadiness,isSprintDistance,legacySprint60:m=>m===60,
+  startWindow:duelStartWindowFor(),mergeDuelReadiness,isSprintDistance,legacySprint60:m=>m===60,
   setMatchedDuel:update=>{lobby=typeof update==='function'?update(lobby):update;},
   setRace:race=>{assert.equal(race.status,'finished');finish=race;},
   setMatchOverlay:value=>assert.equal(value,null),setFinishSubmissionError:value=>assert.equal(value.unconfirmed,true),
@@ -48,12 +48,17 @@ test('unconfirmed 60 m distinguishes a scheduled start from a missed start, even
  run(recover);
  assert.equal(missed(lobby),false);
  mono+=12999;
+ wall+=12999;
  run(prune);
  assert.equal(missed(lobby),false);
  mono++;
+ wall++;
  run(prune);
  assert.equal(missed(lobby),true);
- // A repeated read with a slow local wall clock cannot revive the slot.
+ // A fresh support confirmation plus a local clock rollback used to
+ // restart this expired slot even though the lobby said it was missed.
+ wall=serverStart-2000;
+ bindings.legacySprint60=()=>false;
  run(recover);
  assert.equal(missed(lobby),true);
  lobby=null;

@@ -19,7 +19,7 @@ import { ghostFixOrder, inspectGhostGpsFix } from '../lib/ghostGpsReadiness';
 import { classifyDuelJoinError } from '../lib/duelJoinError';
 import { canReleaseUnconfirmedDuelHint } from '../lib/duelRecoveryHint';
 import { mergeDuelReadiness, clearReadyRequest, readyRequestView } from '../lib/duelReadiness';
-import { createDuelStartLatch, isDuelStartRecoverable } from '../lib/duelStartLatch';
+import { createDuelStartLatch, duelStartWindowFor, isDuelStartRecoverable } from '../lib/duelStartLatch';
 import { bindDuelAccess, duelWriteAccess } from '../lib/duelWriteAccess';
 import { createDuelWriteGate } from '../lib/duelWriteGate';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -142,8 +142,7 @@ type MatchedDuelState = {
   hostReady: boolean;
   challengerReady: boolean;
   startAt: string | null;
-  // Display only. Keep the first monotonic start while 60 m is unconfirmed.
-  heldStartDeadline?: number;
+  awaitingSprintSupport?: boolean;
 };
 
 // German translations for Runnit
@@ -1200,6 +1199,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
   const hostingRunPendingRef = useRef(false);
   const matchStartHandledRef = useRef<string | null>(null);
   const duelStartLatch = useRef(createDuelStartLatch());
+  const [startWindow] = useState(() => duelStartWindowFor(street ? sessionSignal : authUser?.sessionSignal));
   // The account-keyed screen must reserve the saved duel before Realtime
   // or discovery can replace it. Storage is a recovery hint, not a server result.
   const [initialActiveDuelId] = useState(() => authUser ? readActiveDuelId(authUser.id) : null);
@@ -1483,31 +1483,26 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
       const localNow = Date.now();
       const calibratedDeadline = calibration?.accountId === authUser.id && calibration.duelId === row.id
         ? duelMonotonicDeadline(calibration.sample, serverStart, monoNow) : null;
-      // Without a server sample, retain the existing local-wall assumption
-      // at admission, but do not let later clock corrections move GO.
-      const deadline = calibratedDeadline ?? (monoNow + (serverStart - localNow));
-      const measurementStartedAt = calibratedDeadline === null ? serverStart : localNow + (deadline - monoNow);
-      if (isDuelStartRecoverable(deadline, monoNow) &&
+      const { deadline, measurementStartedAt, clockEpochOffsetMs, usesDeviceClock, eligible } =
+        startWindow.observe(row.id, serverStart, calibratedDeadline, localNow, monoNow);
+      if (eligible &&
           matchStartHandledRef.current !== key && isSprintDistance(row.target_distance_m) && !legacySprint60(targetDistanceM)) {
         matchStartHandledRef.current = key;
         const startsAt = serverStart; // exact DB timestamp; late devices catch up instead of shifting GO
         setMatchedDuel(null);
-        setMatchOverlay({ duelId: row.id, startsAt, targetDistanceM, measurementStartedAt, monotonicDeadline: deadline, clockEpochOffsetMs: localNow - monoNow, lobby: {
+        setMatchOverlay({ duelId: row.id, startsAt, targetDistanceM, measurementStartedAt, monotonicDeadline: deadline, clockEpochOffsetMs, lobby: {
           id: row.id, hostUserId: row.host_user_id, challengerUserId: row.challenger_user_id,
           targetDistanceM, hostReady: row.host_ready === true, challengerReady: row.challenger_ready === true, startAt,
-        }, usesDeviceClock: calibratedDeadline === null });
+        }, usesDeviceClock });
         setRace({ status: 'countdown', duelId: row.id, startsAt, targetDistanceM });
       } else if (matchStartHandledRef.current !== key) {
         // Do not start an hours-old duel from a resumed Safari tab.
-        const heldStartDeadline = legacySprint60(targetDistanceM) && isDuelStartRecoverable(deadline, monoNow)
-          ? deadline : undefined;
+        const awaitingSprintSupport = eligible && legacySprint60(targetDistanceM);
         setMatchedDuel(previous => mergeDuelReadiness(previous, {
           id: row.id, hostUserId: row.host_user_id,
           challengerUserId: row.challenger_user_id, targetDistanceM,
           hostReady: row.host_ready === true, challengerReady: row.challenger_ready === true, startAt,
-          // Repeated snapshots cannot extend or reopen an expired window.
-          heldStartDeadline: previous?.id === row.id && previous.startAt !== null
-            ? previous.heldStartDeadline : heldStartDeadline,
+          awaitingSprintSupport,
         }));
       }
       return;
@@ -1517,7 +1512,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
       challengerUserId: row.challenger_user_id, targetDistanceM,
       hostReady: row.host_ready === true, challengerReady: row.challenger_ready === true, startAt: null,
     }));
-  }, [authUser?.id, removeDuelFromLocalDiscovery]);
+  }, [authUser?.id, removeDuelFromLocalDiscovery, startWindow]);
 
   // Calibrate only while a confirmed, not-yet-started lobby is active.
   // Missing staged RPCs must not prevent Ready or existing race recovery.
@@ -2272,10 +2267,10 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
     const pruneExpired = () => {
       const now = Date.now();
       // The lobby can outlive its eligibility even without another server read.
-      const monoNow = performance.now();
-      setMatchedDuel(previous => previous?.heldStartDeadline !== undefined &&
-        !isDuelStartRecoverable(previous.heldStartDeadline, monoNow)
-        ? { ...previous, heldStartDeadline: undefined } : previous);
+      if (startWindow.expired(now, performance.now())) {
+        setMatchedDuel(previous => previous?.awaitingSprintSupport
+          ? { ...previous, awaitingSprintSupport: false } : previous);
+      }
       // Let an in-flight cancellation resolve; otherwise an expired event
       // must not leave a stale confirmation dialog covering the map.
       if (!cancelHostedPendingRef.current) {
@@ -2304,7 +2299,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
       window.clearInterval(interval);
       document.removeEventListener('visibilitychange', pruneExpired);
     };
-  }, []);
+  }, [startWindow]);
 
   // Guest restriction applies to every entry point, including handlers.
   // There is no local guest race creation or guest race countdown.
@@ -3199,7 +3194,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
           targetDistanceM={matchedDuel.targetDistanceM}
           readyBusy={readyBusy}
           readyError={readyError}
-          startMissed={matchedDuel.startAt !== null && matchedDuel.heldStartDeadline === undefined}
+          startMissed={matchedDuel.startAt !== null && !matchedDuel.awaitingSprintSupport}
           soundEnabled={raceSoundEnabled}
           onReady={() => {
             // A restored lobby with a confirmed start cannot be made Ready again.
@@ -3272,7 +3267,8 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
               const handoffWall = Date.now();
               const handoffMono = performance.now();
               const clockChanged = duelClockDiscontinuous(matchOverlay.clockEpochOffsetMs, handoffWall, handoffMono);
-              if (clockChanged || !isDuelStartRecoverable(deadline, handoffMono) || unconfirmed) {
+              if (clockChanged || !isDuelStartRecoverable(deadline, handoffMono) || unconfirmed ||
+                  (matchOverlay.lobby && startWindow.expired(handoffWall, handoffMono))) {
                 setRace({ status: 'idle' });
                 setMatchedDuel(matchOverlay.lobby ?? null);
                 setDismissedMatchId(null);
