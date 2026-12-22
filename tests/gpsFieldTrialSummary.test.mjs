@@ -480,7 +480,12 @@ test('current browser peak diagnostic additions remain compatible with historica
   maxAccelMps2:0,
   peakAccelerationInterval:{startOffsetMs:1000,middleOffsetMs:2000,endOffsetMs:3000,previousSpeedMps:8,currentSpeedMps:8}};
  attach(trials[0],basic);attach(trials[1],current);
- assert.equal(summarizeFieldTrials(trials).distances[0].compared,2);
+ // Each projection remains valid by itself. Shared evidence alone is ambiguous.
+ for(const report of [basic,current]){
+  const single=plan();attach(single[0],report);
+  assert.equal(summarizeFieldTrials(single).distances[0].compared,1);
+ }
+ assert.equal(summarizeFieldTrials(trials).distances[0].identicalReports,2);
  for(const patch of [
   {peakSpeedInterval:{...current.peakSpeedInterval,latitude:0}},
   {peakSpeedPositionContext:{...current.peakSpeedPositionContext,neighboringIntervals:{before:{durationMs:1000,speedMps:5,longitude:0},after:null}}},
@@ -491,7 +496,33 @@ test('current browser peak diagnostic additions remain compatible with historica
   assert.throws(()=>summarizeFieldTrials(trials));
  }
  attach(trials[1],{...basic,peakSpeedInterval:null,peakSpeedPositionContext:null,maxAccelMps2:null,peakAccelerationInterval:null});
+ assert.equal(summarizeFieldTrials(trials).distances[0].identicalReports,2);
+ trials[1].report.acceptedSamples++;
  assert.equal(summarizeFieldTrials(trials).distances[0].compared,2);
+});
+test('a short browser export cannot add a second sprint or resolve two different peak measurements',()=>{
+ const trials=createFieldTrialPlan('browser');
+ for(const i of [0,10,20]){
+  const m=trials[i].distanceMeters, seconds=m/5;
+  attach(trials[i],{...finished(m,seconds,seconds),maxAccelMps2:2});
+  attach(trials[i+1],finished(m,seconds,seconds));
+ }
+ const result=summarizeFieldTrials(trials);
+ assert.deepEqual(result.coverage,{planned:30,attempted:6,timedWithReference:0,withoutTimingComparison:6,notRun:24});
+ for(const g of result.distances){
+  assert.deepEqual([g.identicalReports,g.referencesWithoutReport,g.meanAbsoluteErrorSeconds],[2,2,null]);
+ }
+ assert.deepEqual(summarizeFieldTrials(trials.toReversed()),result);
+ // Independent observations with the same time remain comparable.
+ for(const i of [1,11,21])trials[i].report.maxAccelMps2=3;
+ assert.equal(summarizeFieldTrials(trials).coverage.timedWithReference,6);
+ // A third, shorter report with a corrected reference matches either 60 m finish.
+ attach(trials[12],finished(60,12,12.25));
+ const g=summarizeFieldTrials(trials).distances[1];
+ assert.deepEqual([g.identicalReports,g.attempted,g.compared,g.referencesWithoutReport],[3,3,0,3]);
+ assert.deepEqual(summarizeFieldTrials(trials.toReversed()).distances[1],g);
+ trials[12].report.differenceSeconds=0;
+ assert.throws(()=>summarizeFieldTrials(trials),/Inconsistent reference difference/);
 });
 test('all modes reject missing or earlier GPS observation at a claimed finish',()=>{
  for(const mode of ['browser','ghost','duel']){

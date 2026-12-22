@@ -251,3 +251,11 @@ Der synthetische Test mit je zehn Kopien für 50, 60 und 100 m ergibt 30 Versuch
 Eine kopierte synthetische 60-m-Diagnose mit geändertem Zielintervall von nur 1 ms erschien als zweiter Lauf und ergab einen scheinbar fehlerfreien Gleichstand. Die Offline-Auswertung prüft nun vor dem Vergleich beider Bahnen die Grenzen des gemeinsamen GPS-Verfahrens. Für Browser, Ghost und 1v1 gilt bei interpoliertem Ziel ein Abstand zwischen den akzeptierten Messpunkten von 200 bis 3.000 ms einschließlich. Die gemessene GPS-Spitzengeschwindigkeit darf höchstens 12 m/s betragen. Ein Ziel nach einer Lücke bleibt gesondert ausgewiesen und hat kein Interpolationsintervall.
 
 Die Grenzen betreffen die Messberichte. Unabhängige Referenzen behalten ihre eigene Auflösung. Bei einem ungültigen Export das Original lokal unverändert lassen und den Versuch mit `failed-invalid-export` und `report: null` erfassen. Die Prüfung kann weder die Echtheit eines plausiblen Berichts noch zwei unabhängige Geräte belegen. Zeitnahme, gespeicherte Rennen und Wertung bleiben unverändert.
+
+## V539
+
+Für den aktuellen Feldtest in allen drei Modi 50, 60 und 100 m einplanen. Die ältere 75-m-Angabe in R05 des [Freigabetrackers](https://github.com/Tokioace/Runnit/issues/399) betrifft den früheren Distanzsatz. Beim Update überprüfen, dass vorhandene 75-m-Zeiten ihre ursprüngliche Distanz behalten. Diese Zeiten dürfen keinen 60-m-Versuch ersetzen.
+
+Die Browser-Auswertung vergleicht bei abgeschlossenen Läufen die Messfelder, die in beiden Exporten vorhanden sind. Ältere Berichte ohne optionale Spitzendiagnosen bleiben einzeln verwendbar. Fehlt bei ansonsten gleichen Messwerten ein optionales Feld, gelten beide Berichte als mehrdeutig. Ein kurzer Bericht kann zu mehreren ausführlichen passen. Alle betroffenen Versuche bleiben im Nenner und erscheinen unter `identicalReports`. Ihre Referenzen zählen unter `referencesWithoutReport`. Die Zeitfehler bleiben ohne auswertbaren Vergleich leer.
+
+Die Prüfung erkennt keine veränderten Messwerte als Kopie. Auch zwei echte Läufe können bei gleichen gemeinsamen Feldern ununterscheidbar sein. Originale unverändert lokal aufbewahren und die Zuordnung vor Ort prüfen. Der [Regressionstest](street-qa.md#v539) bewertet weder die Sensorqualität noch die Genauigkeit auf dem iPhone.

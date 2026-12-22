@@ -1,10 +1,18 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 22. Dezember 2026 · V538 · Externe Testgruppen · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 22. Dezember 2026 · V539 · Auswertung der Referenzläufe · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V538
+## Aktueller Prüfstand V539
+
+[V539](gps-field-validation.md#v539) erkennt mehrdeutige Browserberichte mit unterschiedlichem Detailumfang. Im reproduzierten Beispiel ergaben drei simulierte Sprints mit je einem verkürzten zweiten Export sechs vermeintlich fehlerfreie Vergleiche. Jetzt bleiben sechs Versuche und kein belastbarer Referenzvergleich. Gleich schnelle Läufe mit unterschiedlichen gemeinsamen Messwerten bleiben auswertbar.
+
+Alle sechs [Prüfungen von V538](https://github.com/Tokioace/Runnit/commit/d9470cacd9d38eddaba65f881793122f206821c3/checks) bestanden. Die [Tests der externen Gruppen](https://github.com/Tokioace/Runnit/actions/runs/51083654510/job/157735029534) verwendeten simulierte Antworten. Im [Browsertest](https://github.com/Tokioace/Runnit/actions/runs/51083654428) blieben Profil und 60-m-Historie nach erneuter Anmeldung erhalten.
+
+Die [Gerätematrix](duel-two-device-recovery-matrix.md) und die unabhängigen Referenzläufe über 50, 60 und 100 m bleiben offen. 75 m sind historisch. Die visuelle Abnahme, getrennte Serverprobe, Wiederherstellung unter Schreibpause, signierte Installation und Verfügbarkeit in den vorgesehenen Gruppen sind gesondert nachzuweisen.
+
+## Prüfstand V538
 
 [V538](street-qa.md#v538) schließt eine Lücke im privaten TestFlight-Nachweis. Die bisherige Abfrage akzeptierte in der Simulation eine zusätzliche externe Gruppe und eine unvollständige Gruppenliste. Beide Abfragen müssen jetzt die gesamte vorgesehene externe Verteilung bestätigen. Das Skript liest nur und ändert keine Gruppen.
 

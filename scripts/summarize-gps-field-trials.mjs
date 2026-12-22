@@ -150,10 +150,10 @@ const duelKeys = new Set([
 // performance, rhythm or nested peak metadata. Missing fields cannot
 // establish a second measurement. Different observations present on both
 // sides can distinguish a real tie. Both reports still require validation.
-function sameDuelEvidence(a,b) {
+function sameMeasuredEvidence(a,b) {
   if (a === b) return true;
   if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
-  return Object.keys(a).every(key => !Object.hasOwn(b,key) || sameDuelEvidence(a[key],b[key]));
+  return Object.keys(a).every(key => !Object.hasOwn(b,key) || sameMeasuredEvidence(a[key],b[key]));
 }
 
 // Compare each pair, including across plans. A shorter report may be
@@ -161,12 +161,12 @@ function sameDuelEvidence(a,b) {
 export function repeatedDuelTrials(trials) {
   const rows = trials.filter(row => row?.report);
   return new Set(rows.filter((row,i) => rows.some((other,j) =>
-    i !== j && sameDuelEvidence(row.report, other.report))));
+    i !== j && sameMeasuredEvidence(row.report, other.report))));
 }
 
 // The browser can export one finish again after a reference correction.
-// Compare the entire device record, preserving optional diagnostic fields
-// and ignoring key order. There is no timestamp to identify an original.
+// Compare shared device fields as in duels. An older projection may lack
+// a peak diagnostic. Its absence cannot establish an independent finish.
 function repeatedBrowserFinishes(trials) {
   const rows = trials.filter(row => row?.report?.finished === true);
   const captures = rows.map(({report}) => {
@@ -174,7 +174,7 @@ function repeatedBrowserFinishes(trials) {
     return measurement;
   });
   return new Set(rows.filter((row,i) => captures.some((other,j) =>
-    i !== j && isDeepStrictEqual(captures[i],other))));
+    i !== j && sameMeasuredEvidence(captures[i],other))));
 }
 
 function validateDuelReport(report, distance, referenceSeconds) {
