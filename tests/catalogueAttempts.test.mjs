@@ -27,7 +27,7 @@ test('one broken preview leaves only its own numbered fallback', () => {
 
 test('a stalled renderer stops after three consecutive failures, even with more tiles', () => {
   assert.deepEqual(render(() => true), { calls:[2, 2, 1], missing:[2, 1, 0] });
-  assert.deepEqual(render(() => true, [0]), { calls:[0, 0, 0], missing:[0] });
+  assert.deepEqual(render(() => true, [0]), { calls:[0, 0], missing:[0] });
 });
 
 test('fresh visibility and selection order control each new request', () => {

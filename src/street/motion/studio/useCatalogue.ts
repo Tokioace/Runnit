@@ -90,7 +90,8 @@ export function useCatalogue(
           return index===current || (y<rail.clientHeight && y+node.offsetHeight>0);
         }).sort((a,b)=>Math.abs(a.index-current)-Math.abs(b.index-current));
       const batch=attempts;
-      const index=batch.next(ordered.map(entry=>entry.index));
+      const indices=ordered.map(entry=>entry.index);
+      const index=batch.next(indices);
       if(index===undefined)return;
       pending=true;
       const item=candidate(part,look,index);
@@ -98,7 +99,10 @@ export function useCatalogue(
       pending=false;
       if(stopped)return;
       batch.complete(index,!!image);
-      if(!image){schedule();return;}
+      if(!image){
+        if(batch!==attempts||batch.next(indices)!==undefined)schedule();
+        return;
+      }
       if(loaded.size>=40)loaded.delete(loaded.keys().next().value);
       loaded.set(photoKey(part,look,index),image);
       refresh(n=>n+1);

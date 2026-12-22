@@ -113,9 +113,11 @@ test('a late sample cannot cross another kit, category, overlay or context loss'
   }
 })
 
-test('a failed transfer retries once for each selection and then sleeps',async t=>{
-  const {render,tick,reads,timers}=fixture(t)
+test('a single failed transfer retries once for each selection and then sleeps',async t=>{
+  const {render,tick,reads,timers,rail}=fixture(t)
+  rail.clientHeight=50
   for(const top of [1,8]){
+    rail.scrollTop=50*top
     render({...initialLook,top})
     for(let i=0;i<2;++i){
       tick()
@@ -126,6 +128,40 @@ test('a failed transfer retries once for each selection and then sleeps',async t
     assert.equal(timers.size,0)
   }
   assert.equal(reads.length,4)
+})
+
+test('two failed shirt transfers let the neighbour render before retrying the original',async t=>{
+  const {render,tick,reads,timers}=fixture(t)
+  render(initialLook)
+  for(const image of [undefined,undefined,'singlet','jacket']){
+    tick()
+    reads.at(-1).finish(image)
+    await Promise.resolve()
+  }
+  tick()
+  assert.equal(timers.size,0)
+  assert.deepEqual(reads.map(r=>r.look.top),[0,0,1,0])
+  assert.deepEqual(render(initialLook).slice(0,2),['jacket','singlet'])
+})
+
+test('a stalled strip sleeps after probing one neighbour and wakes on user scroll',async t=>{
+  const {render,tick,reads,timers,rail}=fixture(t)
+  render(initialLook)
+  for(let i=0;i<3;i++){
+    tick()
+    reads.at(-1).finish(undefined)
+    await Promise.resolve()
+  }
+  assert.deepEqual(reads.map(r=>r.look.top),[0,0,1])
+  assert.equal(timers.size,0)
+  rail.scrollTop=100
+  rail.dispatchEvent(new Event('scroll'))
+  tick()
+  assert.equal(reads.at(-1).look.top,0,'selected item retains priority')
+  reads.at(-1).finish('jacket')
+  await Promise.resolve()
+  tick()
+  assert.equal(reads.at(-1).look.top,2,'hidden neighbour stays asleep')
 })
 
 test('short idle windows cannot starve the three face tiles after one lost transfer',async t=>{

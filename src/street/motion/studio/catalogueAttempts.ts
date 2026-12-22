@@ -9,7 +9,7 @@ export function createCatalogueAttempts() {
       // Try the closest tile twice, then let its neighbours render before
       // one last attempt. A broken thumbnail cannot starve the whole strip.
       return indices.find(i => (failures.get(i) ?? 0) < 2)
-        ?? indices.find(i => failures.get(i) === 2);
+        ?? (consecutive === 0 ? indices.find(i => failures.get(i) === 2) : undefined);
     },
     complete(index: number, success: boolean) {
       if (success) {

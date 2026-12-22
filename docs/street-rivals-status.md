@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 22. Dezember 2026 · V545 · Kleidervorschauen nach zwei Bildausfällen · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 22. Dezember 2026 · V546 · Begrenzte Wiederholung für einzelne Vorschauen · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V545
+## Aktueller Prüfstand V546
+
+Die [Tests in V545](https://github.com/Tokioace/Runnit/actions/runs/51121951244/job/157869623689) meldeten einen offenen Timer nach zwei Fehlversuchen. [V546](street-qa.md#v546) unterscheidet den Fall einer einzelnen Kachel von dem einer Leiste mit weiteren sichtbaren Varianten. Beim ersten Fall bleibt die bisherige Grenze von zwei Versuchen erhalten. Beim zweiten kann eine andere Variante den Ladevorgang wieder in Gang bringen.
+
+Der lokale Zeitabgleich im Duell, die tatsächliche Leistung auf iPhones, der gehostete Kontotest und die externe TestFlight-Verfügbarkeit bleiben offen.
+
+## Prüfstand V545
 
 Die [sechs Prüfungen für V544](https://github.com/Tokioace/Runnit/commit/01e6e7d28a4315827ca5ec05bd435d06082a6896/checks) bestanden. In der separaten lokalen Bildprüfung zeigten beide Profile die jeweiligen Trikots, Frisuren und Visiere. Sechs Chromium-Aufnahmen der Replay-Komponente mit synthetischen Läufen zeigten die richtige Zuordnung der Bahnen und keine Überbreite bei 320, 390 und 440 Pixeln sowie 844 × 390. Die vollständige lokale Duellprobe blieb beim simulierten Zeitabgleich stehen. Die Creator-Leiste zeigte dort teilweise nur Nummern.
 

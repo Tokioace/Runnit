@@ -2550,3 +2550,9 @@ Vor der zweiten Einwilligung darf keine Spur sichtbar sein. Beide Perspektiven m
 In der lokalen V544-Bildprüfung blieben die nummerierten Schaltflächen für Oberteile auch nach 60 Sekunden sichtbar. Der bisherige Ablauf konnte nach zwei Fehlschlägen am selben Bild die restliche Leiste unbearbeitet lassen. Die neue Auswahl in `catalogueAttempts.ts` verschiebt ein zweimal fehlgeschlagenes Bild hinter die anderen sichtbaren Varianten. Pro Bild sind höchstens drei Versuche vorgesehen. Drei aufeinanderfolgende Fehlschläge beenden die automatische Folge. Neue Auswahl, Scrollen und Rückkehr zur sichtbaren Leiste erlauben einen neuen Versuch. Die App übernimmt weiterhin nur passende gerenderte Bilder in den Cache.
 
 `tests/catalogueAttempts.test.mjs` prüft zwei Ausfälle, ein dauerhaft defektes Bild, ein stehen gebliebenes Grafiksystem und die geänderte Auswahl. `scripts/qa-account-studio.mjs` simuliert bei der Gesichtsauswahl zweimal hintereinander einen fehlgeschlagenen WebGL-Transfer. Alle drei Varianten müssen anschließend ohne Neuladen als dekodierte Bilder vorliegen. Zusätzlich die Oberteilvorschau und die bedienbaren Nummern auf echten Geräten prüfen.
+
+## V546
+
+In `tests/catalogueSelection.test.mjs` die bisherige Einzelprüfung jeweils mit nur einer sichtbaren Variante durchführen. Bei zwei sichtbaren Oberteilen und zwei Ausfällen am ersten Bild muss die zweite Variante vor dem letzten Versuch am ersten Bild erscheinen. Nach drei aufeinanderfolgenden Ausfällen darf kein Timer aktiv sein. Nach Scrollen die ausgewählte und dann die neue sichtbare Variante prüfen. Die vorherige unsichtbare Nachbarkachel bleibt ausgelassen.
+
+In einer Simulation mit sieben sichtbaren Oberteilen und zwei aufeinanderfolgenden Fehlschlägen am ausgewählten Bild lieferte V544 kein Bild und V546 alle sieben. Bei einer dauerhaft defekten Kachel waren es sechs. Der Versuch mit künstlichen Übertragungsfehlern ersetzt keine Prüfung des Grafiktreibers auf dem Gerät.
