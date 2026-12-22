@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 22. Dezember 2026 · V527 · Verlässliche Rückmeldungen im 1v1 · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 22. Dezember 2026 · V528 · Abnahme der 100-m-Zeitkarten · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V527
+## Aktueller Prüfstand V528
+
+Der [Browserlauf von V527](https://github.com/Tokioace/Runnit/actions/runs/50996462232/job/157439023771) bestätigte beide Seiten des 60-m-Duells und eine Seite beim unterbrochenen 100-m-Lauf. Die Diagnoseaufnahme der anderen Seite überschritt das Zeitlimit und verdeckte den ursprünglichen Fehler. Seine Ursache bleibt offen. [V528](street-qa.md#v528) sichert den ersten Fehler und prüft die beiden Zeitkarten nacheinander. Die Abläufe der App bleiben unverändert.
+
+Die übrigen fünf Prüfungen von V527 bestanden, darunter 2.960 Tests und die unsignierte iOS-Vorbereitung 1.1 (1286). Die beiden Replay-Aufnahmen desselben Testduells zeigen nach 5,250 s übereinstimmend 29,1 m für Zak und 25,2 m für Zoe. Die Outfits und Brillen entsprechen beiden Profilen. Die echte Wiederherstellung der Konten, die Serverfreigabe für 60 m und Street, der signierte Upload, die externe Gruppe und Gerätetests sind offen.
+
+## Prüfstand V527
 
 Bei einem 1v1 konnte ein fehlgeschlagener Abruf wie eine leere Ergebnisliste aussehen. Damit konnte die App den Knopf zum erneuten Senden zu früh anzeigen. Umgekehrt konnte eine fehlende Bestätigung wie eine erfolgreiche Speicherung aussehen. [V527](street-qa.md#v527) fängt mehrdeutige 404-Antworten vor der Auswertung durch das SDK ab. Das schützt auch die Kontrolle aktiver Duelle und die Abfrage eigener Löschanträge. Eindeutige Meldungen zu fehlenden Schnittstellen bleiben erhalten.
 

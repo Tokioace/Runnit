@@ -2430,3 +2430,9 @@ Beim ersten privaten Lauf im Browsertest den Messwert behalten und auf den Schre
 Mit dem installierten SDK die 60-m-Zeit absenden sowie Ergebnisse, aktive Duelle und eigene Löschanträge lesen. Für jede Anfrage HTTP 404 mit leerem Text, JSON-Liste, null, false oder HTML simulieren. Alle müssen als unbestätigt gelten. Auch ein 404-Hinweis mit „0 rows“ darf bei einer Einzelabfrage keinen Erfolg melden. Als Gegenprobe eine erfolgreiche leere Liste und eine strukturierte Meldung für eine fehlende Serverfunktion prüfen. Die Regel gilt nur für den eigenen Datenbankpfad. Sitzungen, Abmeldung und Dateispeicher getrennt prüfen.
 
 Im 60-m-Browsertest die erste Zielzeit auf dem simulierten Server behalten und zunächst ohne Inhalt mit 404 antworten. Danach die Ergebnisabfrage mit 404 und einer leeren Liste beantworten. Bis zur erfolgreichen Statusprüfung muss die Zeit unbestätigt bleiben. Die App darf währenddessen weder eine erneute Übermittlung anbieten noch selbstständig senden. Im Artefakt `street-sprint-save-review` die Aufnahme `duel/60-save-unknown.png` sowie beide Profilansichten und Replay-Perspektiven prüfen.
+
+## V528
+
+`node --test --test-isolation=none tests/duelReplayDiagnostics.test.mjs` muss bei erfolgreicher und bei fehlgeschlagener Diagnoseaufnahme denselben ursprünglichen Fehler weitergeben. Der erste Eintrag nennt die betroffene Seite und den Stand der letzten Aufnahme. Die optionale Diagnoseaufnahme hat drei Sekunden Zeit. Die regulären Aufnahmen und Aktionen behalten ihre Grenzen.
+
+Im Browserlauf mit `STREET_QA_REPLAY_GAP=both` müssen beide Testkonten trotz GPS-Unterbrechung die bestätigten Zeiten des 100-m-Duells erhalten. Die beiden PNG-Exporte mit 1080 × 1080 Pixeln laufen auf der gemeinsamen Grafikausgabe nacheinander. Rennen und Ergebniskontrolle bleiben parallel. Für beide Konten die Zeitkarte, den Hinweis auf die unterbrochene Ortung, die gesperrte Wiedergabe und die Revanche prüfen.

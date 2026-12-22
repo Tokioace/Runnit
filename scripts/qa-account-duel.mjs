@@ -1786,6 +1786,18 @@ async function checkMissedReturn(page,lobby,duel,actor) {
   assert.ok(await missed.isVisible() && await missed.isDisabled())
 }
 
+// The renderer may already be stuck. A second timeout while collecting a
+// diagnostic must never hide the failed check or turn it into a pass.
+export async function reportDuelFailure(error,context,capture,log=console.error){
+  log('Duel check failed',context,error)
+  try{
+    await capture('failure',3000)
+  }catch{
+    log('Duel diagnostic screenshot unavailable')
+  }
+  throw error
+}
+
 async function exerciseDuels(browser,root,output) {
   // Run both clients against one shared contact state. A separate negative
   // run simulates a revoked contact instead of inventing asymmetric consent.
@@ -2152,7 +2164,14 @@ async function exerciseDuels(browser,root,output) {
         return route.abort()
       })
       page.setDefaultTimeout(9000)
-      const capture = async name=>page.screenshot({path:resolve(output,distance+'-'+(actor===peer?'peer-':'')+name+'.png'),animations:'disabled'})
+      let lastCapture,rendering=false
+      async function capture(name,timeout=9000){
+        lastCapture=name
+        rendering=true
+        await page.screenshot({path:resolve(output,distance+'-'+(actor===peer?'peer-':'')+name+'.png'),
+          animations:'disabled',timeout})
+        rendering=false
+      }
       let studio
       try {
         if(shared){
@@ -2574,11 +2593,9 @@ async function exerciseDuels(browser,root,output) {
               }
             }
             await page.setViewportSize({width:390,height:844})
-            // Keep the 1080 px PNG export off the other phone's WebGL
-            // inspection. Do not serialize the race or any consent checks.
-            const inspectCard=()=>inspectDuelCard(page,result,pair.mine,distance,capture)
-            if(shared)await inspectGraphics(inspectCard)
-            else await inspectCard()
+            // Both phones export a 1080 px PNG, even when GPS gaps rule
+            // out playback. Share the graphics queue for those exports only.
+            await inspectGraphics(()=>inspectDuelCard(page,result,pair.mine,distance,capture))
             if(interrupt){
               assert.equal(await page.evaluate(()=>window.qaInterrupted),actor===host?2:3)
               assert.equal(await finish.locator('section.account-replay').count(),0)
@@ -2716,9 +2733,9 @@ async function exerciseDuels(browser,root,output) {
         peerAtFinish?.resolve()
         waitingReplay?.resolve()
         finalRead?.resolve()
-        await capture('failure')
-        console.error(failures,mutations,{finishStatus,finishReads,resultCount:results.size,serverStatus:duel.status})
-        throw error
+        await reportDuelFailure(error,{distance,side:actor===host?'host':'peer',lastCapture,rendering,
+          finishStatus,finishReads,resultCount:results.size,serverStatus:duel.status,
+          failedRequests:failures.length,writeCount:mutations.length},capture)
       }
     }
     await Promise.all((paired?[host,peer]:[host]).map(participant))

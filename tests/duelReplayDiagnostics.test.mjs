@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {EventEmitter} from 'node:events'
 import test from 'node:test'
-import {observeReplayFrames,watchReplayChecks} from '../scripts/qa-account-duel.mjs'
+import {observeReplayFrames,reportDuelFailure,watchReplayChecks} from '../scripts/qa-account-duel.mjs'
 
 test('duel inspection keeps only the latest checks, including pending calls, without URLs or payloads',()=>{
   const page=new EventEmitter()
@@ -52,4 +52,20 @@ test('browser diagnostics keep bounded relative times and no script or frame met
   assert.deepEqual(result.frames,[{ageMs:230,durationMs:60,renderMs:25}])
   Observer.supportedEntryTypes=[]
   assert.deepEqual(observeReplayFrames()(),{tasks:null,frames:null})
+})
+
+test('a failed diagnostic capture cannot replace or swallow the original duel failure',async()=>{
+  for(const stuck of [false,true]){
+    const original=new Error('finish check')
+    const context={distance:100,side:'host',lastCapture:'card',rendering:false}
+    const events=[]
+    const capture=async(name,timeout)=>{
+      events.push([name,timeout])
+      if(stuck)throw new Error('capture timeout')
+    }
+    await assert.rejects(reportDuelFailure(original,context,capture,(...args)=>events.push(args)),
+      error=>error===original)
+    assert.deepEqual(events,[['Duel check failed',context,original],['failure',3000],
+      ...(stuck?[['Duel diagnostic screenshot unavailable']]:[])])
+  }
 })

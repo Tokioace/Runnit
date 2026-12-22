@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 22.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V527
+Stand 22.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V528
 
 ## Jetzt einsteigen
 
@@ -18,6 +18,7 @@ Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritt
 
 - Vorrang seit 17.12. hat die externe Beta. Die Überarbeitung der Hände ist beendet. Creator und Replay parallel zur Integration weiterentwickeln. Die bisherige interne TestFlight-Diagnose ist keine externe Freigabe.
 - Eine eigene Art Direction prüft den vollständigen Ablauf mit der Referenzmatrix und realen Renderings, schlägt konkrete Verbesserungen vor und setzt die ausgewählten Entwürfe um. Regelmäßig die Übersicht aktualisieren und kleine Bildschirme, Fehlerzustände und Zwischenansichten einschließen.
+- V528 [Fehler im 100-m-Duell](docs/street-qa.md#v528). Den ursprünglichen Fehler vor der Diagnoseaufnahme protokollieren und auch bei einem zweiten Fehler weitergeben. Beim Test mit zwei GPS-Unterbrechungen beide Zeitkarten einzeln exportieren. Die Prüfung beider Konten bleibt verpflichtend.
 - V527 [Serverantwort beim 1v1](docs/street-qa.md#v527). Die gemeinsame Kontoschnittstelle muss uneindeutige 404-Antworten vor der Auswertung durch PostgREST abfangen. Eine fehlgeschlagene Abfrage bestätigt weder eine Speicherung noch das Fehlen einer Zeit. Anmeldeanfragen und reguläre Fehlermeldungen getrennt behandeln.
 - V526 [Solo und Ghost bei unklarer Zielzeit](docs/street-qa.md#v526). Vor dem Start beide lokalen Plätze des eigenen Kontos prüfen. Bei Uhrkonflikt zur Karte führen, bei Lesefehlern ohne Sensorstart erneut prüfen. Nur eine eindeutige Speicherbestätigung oder die exakt passende eigene Messung darf den privaten Lauf bestätigen.
 - V525 [Geprüfte Implementierungen vor dem Upload](docs/ios-native-preview.md#v525). Für den verbundenen Upload ausschließlich `runnit/street-v2` verwenden. Bei Änderungen an den 16 öffentlichen Routinen und den beiden internen Implementierungen für Nachrichten und Crews die Funktionskörper fachlich prüfen und den Katalogabgleich aktualisieren. Keine automatische Übernahme abweichender Serverdefinitionen.
