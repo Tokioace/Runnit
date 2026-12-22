@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 22. Dezember 2026 · V514 · Zeitprüfung bei Duellrückkehr · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 22. Dezember 2026 · V515 · Lokale Zielzeit nach Uhrenwechsel · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V514
+## Aktueller Prüfstand V515
+
+[V515](street-qa.md#v515) schützt eine noch unbestätigte Zielzeit vor dem Löschen nach einem Rücksprung der Geräteuhr. Die Karte und der Start eines Streckentrainings erklären, wie die Uhrzeit korrigiert werden kann. Erst danach darf die App den Beleg wieder für den Abgleich mit dem Server verwenden. 623 lokale Tests und die isolierte Typprüfung des Speichermoduls bestanden.
+
+Alle sechs [Prüfungen von V514](https://github.com/Tokioace/Runnit/commit/5e84bd134272b9a96a244d1f80ce98a13c15bf58/checks) bestanden mit 2.915 Tests und unsignierter Vorbereitung 1.1 (1273). Nächster Nachweis ist die Rückkehr zur richtigen 60-m-Zielzeit im Browser. Für die externe Beta bleiben getrennt die Wiederherstellung der 951-Sicherung, die Serverintegration samt 60-m-Wertung, reale iPhone-Tests, Signierung und Verfügbarkeit in der Testergruppe offen.
+
+## Prüfstand V514
 
 [V514](street-qa.md#v514) hält die erste Startzeit des aktiven Duells auch bei einem Wechsel zur Rangliste und zurück fest. Eine verspätete Antwort darf ein abgelaufenes Zeitfenster nicht neu öffnen. Ein neuer Login bekommt eine eigene Zeitprüfung. Die reine Katalogabfrage auf RUNNIT-BETA am 22. Dezember zeigte weiterhin keine Sprint-Kennung und 16 fehlende Street-Signaturen.
 

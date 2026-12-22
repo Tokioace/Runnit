@@ -54,7 +54,7 @@ import { cancelHostedOpenDuel, cancelHostedDuelMessage, listHostedOpenDuels, typ
 import { abortMatchedDuel } from '../db/abortMatchedDuel';
 import { readActiveDuelId as storedDuelId, rememberActiveDuelId, forgetActiveDuelId } from '../lib/activeDuelStorage';
 import { LiveStepPeakCounter, raceStepTimestamps } from '../lib/liveStepPeaks';
-import { readPendingDuelId, readPendingFinish as storedFinish, rememberPendingFinish, forgetPendingFinish, type PendingFinish } from '../lib/pendingDuelFinish.ts';
+import { hasFinishClockConflict, readPendingDuelId, readPendingFinish as storedFinish, rememberPendingFinish, forgetPendingFinish, type PendingFinish } from '../lib/pendingDuelFinish.ts';
 import { DuelMotionCapture, requestDuelMotionPermission, motionEventSample } from '../lib/duelMotionEvidence';
 import type { RhythmDiagnosticReader } from '../lib/rhythmRaceDiagnostic';
 import { createDuelGpsMeasurement, advanceDuelGpsMeasurement, duelGpsMetrics, resumeDuelGpsMeasurement, duelReferenceReport, type DuelReferenceReport } from '../lib/duelGpsMeasurement';
@@ -1210,6 +1210,8 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
   const [recoveredFinishId, setRecoveredFinishId] = useState(() =>
     !street && authUser && initialActiveDuelId && readPendingDuelId(authUser.id) === initialActiveDuelId
       ? initialActiveDuelId : null);
+  const [finishClockConflict, setFinishClockConflict] = useState(() =>
+    !street && !!authUser && !recoveredFinishId && hasFinishClockConflict(authUser.id));
   const [checkingFinish, setCheckingFinish] = useState(false);
   const checkRecoveryRef = useRef<(() => Promise<void>) | null>(null);
   const recoveryRevisionRef = useRef(0);
@@ -1227,6 +1229,11 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
     if (street || !authUser || finishAccountRef.current !== authUser.id ||
         activeDuelIdRef.current !== unconfirmedRecoveryHintRef.current) return;
     const pending = readPendingDuelId(authUser.id);
+    // A clock conflict cannot identify a duel. Wait for a valid local
+    // measurement before letting discovery replace or start it.
+    const hold = !pending && hasFinishClockConflict(authUser.id);
+    setFinishClockConflict(hold);
+    if (hold) return true;
     const id = pending ?? activeDuelIdRef.current ?? storedDuelId(authUser.id);
     if (!id || endedDuelIdsRef.current.has(id)) return;
     activeDuelIdRef.current = id;
@@ -1961,8 +1968,9 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
         previewRevisionRef.current++;
         setPreviewMatchClear(null);
       }
-      reserveStoredDuel();
+      const clockConflict = reserveStoredDuel();
       const activeBeforeRecovery = activeDuelIdRef.current;
+      if (clockConflict) return;
       if (data && (!activeBeforeRecovery || data.id === activeBeforeRecovery) &&
           !endedDuelIdsRef.current.has(data.id) && !completedDuelIdsRef.current.has(data.id)) {
         applyMatchedDuel(data);
@@ -2166,7 +2174,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
           if (payload.eventType === 'UPDATE' &&
               (row.host_user_id === authUser.id || row.challenger_user_id === authUser.id) &&
               (row.status === 'matched' || row.status === 'completed' || row.status === 'abandoned')) {
-            reserveStoredDuel();
+            if (reserveStoredDuel()) return;
           }
           if (payload.eventType === 'UPDATE' && row.status === 'matched') {
             applyMatchedDuel(row);
@@ -2313,7 +2321,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
   // of whether this account is the host or challenger. An unconfirmed
   // recovery hint alone does not prove that a match is still active.
   const awaitingFinish = () => !!authUser && (latestFinishPayloadRef.current?.userId === authUser.id ||
-    (street ? !!heldFinish(authUser.id) : !!readPendingDuelId(authUser.id)));
+    (street ? !!heldFinish(authUser.id) : !!readPendingDuelId(authUser.id) || hasFinishClockConflict(authUser.id)));
   const hasConfirmedOrJoiningDuel = () => joiningRunRef.current !== null || awaitingFinish() ||
     (activeDuelIdRef.current !== null &&
       activeDuelIdRef.current !== unconfirmedRecoveryHintRef.current);
@@ -3362,7 +3370,12 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
         />
       )}
 
-      {authUser && recoveredFinishId && recoveredFinishId === unconfirmedRecoveryHintRef.current &&
+      {authUser && finishClockConflict && race.status === 'idle' && !matchedDuel && !matchOverlay && (
+        <div className="race-arcade-resume" role="status" data-clock-hold>
+          <strong>Zielzeit lokal gesichert</strong>Automatische Uhrzeit am Gerät prüfen
+        </div>
+      )}
+      {authUser && !finishClockConflict && recoveredFinishId && recoveredFinishId === unconfirmedRecoveryHintRef.current &&
         race.status === 'idle' && !matchedDuel && !matchOverlay && (
         <button type="button" className="race-arcade-resume" disabled={checkingFinish}
           onClick={async () => {

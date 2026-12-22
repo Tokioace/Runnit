@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {readActiveDuelId} from '../src/lib/activeDuelStorage.ts'
-import {parsePendingFinish, rememberPendingFinish, readPendingDuelId, hasPendingDuelFinish, readPendingFinish,
+import {inspectDuelStart, hasFinishClockConflict, parsePendingFinish, rememberPendingFinish, readPendingDuelId, hasPendingDuelFinish, readPendingFinish,
   forgetPendingFinish, pruneRaceRecoveryStorage} from '../src/lib/pendingDuelFinish.ts'
 
 const userId='00000000-0000-4000-8000-000000000001'
@@ -233,4 +233,63 @@ test('an explicit local save after a failed 60 m write cannot send or replace an
   events.length=0
   await retry.retryFinishedTime(duelId)
   assert.deepEqual(events,[['secured',null],['submit',finish,{...finish,metrics:undefined}]])
+})
+
+for(const [distance,key] of [[50,v1],[60,v2],[60,v1],[100,v1]])test('clock rollback protects '+distance+' m in '+key.split(":")[2]+' until the same finish is plausible again',t=>{
+  const {data}=fixture(t)
+  const end=1800000000000
+  const original={...finish,targetDistanceM:distance,startedAt:end-86400000,measurementStartedAt:end-finish.timeMs}
+  if(distance===50){
+    original.startedAt=original.measurementStartedAt
+    delete original.measurementStartedAt
+  }
+  const encoded=JSON.stringify(original)
+  data.set(key,encoded)
+  let now=end-120000
+  t.mock.method(Date,'now',()=>now)
+  pruneRaceRecoveryStorage()
+  assert.equal(readPendingDuelId(userId),null)
+  assert.equal(readPendingFinish(userId,duelId),null)
+  assert.equal(hasFinishClockConflict(userId),true)
+  assert.equal(hasFinishClockConflict(other),false)
+  assert.equal(inspectDuelStart(userId),'occupied')
+  assert.equal(hasPendingDuelFinish(userId),true)
+  assert.equal(rememberPendingFinish({...finish,targetDistanceM:key===v1?50:60,duelId:next,startedAt:now-10000}),false)
+  forgetPendingFinish(userId,duelId)
+  assert.deepEqual([...data],[[key,encoded]])
+  now=end-2001
+  assert.equal(readPendingFinish(userId,duelId),null)
+  now=end-2000
+  assert.equal(hasFinishClockConflict(userId),false)
+  assert.equal(readPendingDuelId(userId),duelId)
+  const recovered=readPendingFinish(userId,duelId)
+  assert.equal(recovered.timeMs,original.timeMs)
+  assert.equal(recovered.startedAt,original.startedAt)
+  assert.equal(recovered.targetDistanceM,distance)
+  pruneRaceRecoveryStorage()
+  assert.equal(data.has(distance===60?v2:v1),true)
+  forgetPendingFinish(userId,duelId)
+  assert.equal(inspectDuelStart(userId),'free')
+  assert.equal(data.size,0)
+})
+
+test('clock hold excludes malformed, wrong-slot, foreign and unbounded times and never hides a valid sibling',t=>{
+  const {data}=fixture(t)
+  const now=1800000000000
+  t.mock.method(Date,'now',()=>now)
+  for(const value of [{...finish,timeMs:-1},{...finish,userId:other},{...finish,targetDistanceM:50},
+    {...finish,measurementStartedAt:now+4*3600000},{...finish,duelId:'unknown'}]){
+    data.set(v2,JSON.stringify({...value,startedAt:now}))
+    pruneRaceRecoveryStorage()
+    assert.equal(hasFinishClockConflict(userId),false)
+    assert.equal(data.size,0)
+  }
+  data.set(v2,JSON.stringify({...finish,startedAt:now}))
+  data.set(v1,JSON.stringify({...finish,targetDistanceM:100,duelId:next,startedAt:now-15000}))
+  assert.equal(readPendingDuelId(userId),next)
+  assert.equal(readPendingFinish(userId,next).timeMs,finish.timeMs)
+  assert.equal(hasFinishClockConflict(userId),true)
+  forgetPendingFinish(userId,next)
+  assert.equal(data.size,1)
+  assert.equal(inspectDuelStart(userId),'occupied')
 })

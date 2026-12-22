@@ -382,12 +382,39 @@ try{
     await check.waitFor()
     assert.deepEqual(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key),pending)
     // A stale key for a different race must not hide the newer pending time.
-    phase='restore'
+    phase='clock-hold'
+    // One reload with the phone clock behind the saved measurement.
+    await page.addInitScript(()=>{
+      if(sessionStorage.getItem('test-clock-hold')!=='once')return
+      sessionStorage.removeItem('test-clock-hold')
+      const now=Date.now
+      Date.now=()=>now()-120000
+      window.correctClock=()=>{Date.now=now}
+    })
+    await page.evaluate(()=>sessionStorage.setItem('test-clock-hold','once'))
     const otherDuel='aBC00009-0000-4000-8000-000000000009'
     await page.evaluate(({viewer,otherDuel})=>localStorage.setItem('runnit:active-duel:v1:'+viewer,otherDuel),{viewer,otherDuel})
     await page.reload({waitUntil:'domcontentloaded'})
     await live.waitFor()
-    await until(()=>reads.filter(r=>r==='restore:exact').length>=2,'restored finish and subscription')
+    const clockNotice=page.locator('[role=status][data-clock-hold]')
+    await clockNotice.waitFor()
+    await until(()=>reads.filter(r=>r==='clock-hold:matched').length>=2,'suspended finish and subscription')
+    assert.equal(await check.count(),0)
+    assert.equal(await page.locator('.race-arcade-screen').count(),0)
+    assert.deepEqual(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key),pending)
+    assert.equal(await active(),otherDuel)
+    await capture('realtime-clock-hold')
+    assert.equal(reads.includes('clock-hold:exact'),false)
+    phase='restore'
+    await page.evaluate(()=>{
+      window.correctClock()
+      window.dispatchEvent(new Event('online'))
+    })
+    await check.waitFor()
+    await clockNotice.waitFor({state:'detached'})
+    await until(()=>reads.includes('restore:exact'),'same pending finish after clock correction')
+    assert.deepEqual(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key),pending)
+    console.log('60 m pending finish retained across clock rollback, reload and reconnect')
     assert.equal(joins.length,3)
     phase='unconfirmed'
     joins[2].update(completed)

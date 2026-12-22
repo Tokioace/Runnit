@@ -9,7 +9,7 @@ import { createAccountRouteTraining, type RouteTrainingState } from '../lib/acco
 import { createRouteRecorder, readRouteHistory } from '../lib/accountRouteHistory';
 import { inspectActiveDuelId } from '../lib/activeDuelStorage';
 import { playArcadeFinishSfx, unlockRaceAudio } from '../lib/arcadeRaceAudio';
-import { hasPendingDuelFinish } from '../lib/pendingDuelFinish';
+import { hasFinishClockConflict, hasPendingDuelFinish } from '../lib/pendingDuelFinish';
 import { formatRaceClock, routeGhostGap } from '../lib/raceTimeDisplay';
 import { withRequestDeadline } from '../lib/requestDeadline';
 import type { DraftCourse } from '../lib/sessionCourses';
@@ -144,7 +144,9 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
       const hint = inspectActiveDuelId(userId);
       if (hint === undefined) { reset(storageError); return false; }
       if (hasPendingDuelFinish(userId) || hint !== initialHint) {
-        reset(duelError);
+        reset(hasFinishClockConflict(userId)
+          ? 'Zielzeit lokal gesichert. Prüfe die automatische Uhrzeit am Gerät und öffne die Karte.'
+          : duelError);
         return false;
       }
       return !slot || slot.valid();

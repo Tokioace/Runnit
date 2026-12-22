@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 22.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V514
+Stand 22.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V515
 
 ## Jetzt einsteigen
 
@@ -18,6 +18,7 @@ Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritt
 
 - Vorrang seit 17.12. hat die externe Beta. Die Überarbeitung der Hände ist beendet. Creator und Replay parallel zur Integration weiterentwickeln. Die bisherige interne TestFlight-Diagnose ist keine externe Freigabe.
 - Eine eigene Art Direction prüft den vollständigen Ablauf mit der Referenzmatrix und realen Renderings, schlägt konkrete Verbesserungen vor und setzt die ausgewählten Entwürfe um. Regelmäßig die Übersicht aktualisieren und kleine Bildschirme, Fehlerzustände und Zwischenansichten einschließen.
+- V515 [Zielzeit bei zurückgestellter Uhr](docs/street-qa.md#v515). Gültig aufgebaute, lokal gesicherte Zielbelege bei einem Zeitvorlauf über zwei Sekunden bis vier Stunden erhalten und den Platz sperren. Erst bei passender Uhrzeit das Duell erneut abgleichen.
 - V514 [Startfenster nach Rückkehr](docs/street-qa.md#v514). Die erste Startzeit pro aktivem Duell in der laufenden Anmeldung beibehalten. Verpasste Starts auch bei Uhrenwechsel und nach der Freigabeprüfung sperren. Kontowechsel und neue Duelle unabhängig halten.
 - V513 [Anmeldung und verpasster Start](docs/street-qa.md#v513). Bei HTTP 425 die Sitzung für den nächsten Versuch erhalten. Eine ausstehende 60-m-Freigabe darf einen verpassten Start nicht verdecken. Im privaten Wiederherstellungstest zusätzlich den Zugang des Anmeldediensts prüfen. Keine Produktivänderung.
 - V512 [Kartenvorschau und Paketprüfung](docs/street-qa.md#v512). Nach einem privaten Match die Vorschau sofort sperren. Alte Abfragen dürfen die Sperre nicht aufheben. Im iOS-Webpaket die freigegebenen Dokumente und den Löschantrag prüfen. Keine Änderung der Freigaben.

@@ -2350,3 +2350,9 @@ Im isolierten Browserlauf mit `STREET_QA_DUEL_RECOVERY=1` zusätzlich einen best
 Im Zeitmodell die erste Kalibrierung über einen Wechsel zur Rangliste behalten. Bei 9.999 ms Verspätung bleibt der Start möglich, bei 10.000 ms ist er verpasst. Ein Sprung der Gerätezeit um mehr als 250 ms gegenüber der monotonen Uhr schließt das Fenster dauerhaft für diesen Start. Neue Duelle und neue Anmeldungen getrennt prüfen. Ein offener Zielbeleg behält Vorrang.
 
 Die Startzeit bleibt im Arbeitsspeicher der laufenden WebView. Nach einem vollständigen Neustart braucht die App eine neue Prüfung des Serverstands. Gesperrtes Display, echter Uhrenwechsel und paralleler Start auf zwei iPhones sind separat zu prüfen.
+
+## V515
+
+Nach lokal gesichertem 60-m-Zieleinlauf eine veraltete Duellkennung hinterlegen und mit zwei Minuten zurückgestellter Uhr neu laden. Die Karte muss auf die Gerätezeit hinweisen. Weder die falsche noch die vorläufig gesperrte Kennung einzeln abfragen. Keine Zeit einreichen und kein Rennen starten. Bei korrigierter Uhr und erneuter Verbindung muss derselbe unveränderte Beleg wieder zur Prüfung erscheinen. Die Bestätigung des Servers bleibt erforderlich.
+
+Im Speichertest beide Speicherplätze und die alte 60-m-Ablage prüfen. Bis einschließlich zwei Sekunden Vorlauf bleibt die bestehende Toleranz. Darüber bis einschließlich vier Stunden nur sonst gültige Einträge behalten. Den Platz gegen Überschreiben schützen und das Streckentraining sowie den nächsten Duellstart sperren. Ein anderer gültiger Beleg bleibt lesbar. Größere Abweichungen, beschädigte Einträge und fremde Konten dürfen keine solche Sperre erzeugen. Auf einem echten iPhone die Rückkehr nach Offline-Betrieb und Zeitkorrektur separat prüfen.

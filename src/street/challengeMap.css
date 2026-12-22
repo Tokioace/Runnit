@@ -628,6 +628,15 @@
   position:absolute;bottom:8px;z-index:960;
   border-radius:22px 10px;background:var(--aero-press);box-shadow:var(--aero-rim)
 }
+.dark [data-street-map] > .race-arcade-resume[data-clock-hold] {
+  display:grid;place-content:center;gap:2px;text-align:center;
+  padding:6px 8px;min-height:50px;color:#e2faff;border-color:#88edff;
+  background:linear-gradient(165deg,#0b5682,#052448 58%,#06395c);
+  font:650 .8rem/1.13 var(--aero-font,system-ui);text-transform:none
+}
+.dark [data-street-map] > [data-clock-hold] strong {
+  color:var(--aero-lime,#d6ff47);font:italic 900 .93rem/1.1 var(--aero-font,system-ui)
+}
 .dark [data-street-map]:has(> .race-arcade-resume) .runnit-map-alerts {
   max-height:calc(100% - var(--runnit-map-tools-top) - 122px)
 }

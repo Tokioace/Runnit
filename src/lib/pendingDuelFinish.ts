@@ -19,6 +19,7 @@ const SPRINT_60 = 'runnit:pending-finish:v2:';
 const PREFIXES = [PREFIX, SPRINT_60];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MAX_AGE_MS = 4 * 60 * 60 * 1000;
+const CLOCK_HOLD = Symbol('pending finish ahead of device clock');
 
 function finiteFields(source: Record<string, unknown>, names: readonly string[]): Record<string, number> {
   const result: Record<string, number> = {};
@@ -83,6 +84,7 @@ export function rememberPendingFinish(payload: PendingFinish): boolean {
     const encoded = JSON.stringify(clean);
     const raw = storage.getItem(key);
     const previous = decodeStoredFinish(raw, clean.userId, Date.now());
+    if (previous === CLOCK_HOLD) return false;
     if (clean.targetDistanceM !== 60 && previous?.targetDistanceM === 60) {
       // A failed upgrade copy must not be overwritten by a later v1 save.
       migrateSprint60(storage, previous, raw);
@@ -96,10 +98,22 @@ export function rememberPendingFinish(payload: PendingFinish): boolean {
     return storage.getItem(key) === encoded;
   } catch { return false; }
 }
-function decodeStoredFinish(raw: string | null, userId: string, now: number): PendingFinish | null {
+// A clock correction after a loss of connectivity can put a genuine finish
+// ahead of the device. Keep only a bounded reservation, never expose that
+// time or its ID for discovery, migration, display or submission.
+function decodeStoredFinish(raw: string | null, userId: string, now: number,
+  sprintOnly = false): PendingFinish | typeof CLOCK_HOLD | null {
   if (raw === null) return null;
   try {
-    return validatedFinish(JSON.parse(raw), userId, now);
+    const value = JSON.parse(raw);
+    const start = value?.measurementStartedAt === undefined ? value?.startedAt : value.measurementStartedAt;
+    if (sprintOnly && value?.targetDistanceM !== 60) return null;
+    if (typeof start === 'number' && typeof value.timeMs === 'number') {
+      const end = start + value.timeMs;
+      if (Number.isFinite(now) && end > now + 2000 && end <= now + MAX_AGE_MS &&
+          validatedFinish(value, userId, end)) return CLOCK_HOLD;
+    }
+    return validatedFinish(value, userId, now);
   } catch { return null; }
 }
 
@@ -114,11 +128,11 @@ function migrateSprint60(storage: Storage, finish: PendingFinish, source: string
   if (storage.getItem(to) === encoded && storage.getItem(from) === source) storage.removeItem(from);
 }
 
-function readSlot(storage: Storage, prefix: string, userId: string, now: number, prune: boolean): PendingFinish | null {
+function readSlot(storage: Storage, prefix: string, userId: string, now: number, prune: boolean) {
   const key = prefix + userId;
   const raw = storage.getItem(key);
-  const clean = decodeStoredFinish(raw, userId, now);
-  if (clean && (prefix === PREFIX || clean.targetDistanceM === 60)) return clean;
+  const clean = decodeStoredFinish(raw, userId, now, prefix === SPRINT_60);
+  if (clean) return clean;
   if (prune && raw !== null && storage.getItem(key) === raw) storage.removeItem(key);
   return null;
 }
@@ -131,7 +145,7 @@ function findFinish(userId: string, duelId?: string): PendingFinish | null {
   for (const prefix of PREFIXES) {
     try {
       const stored = readSlot(window.localStorage, prefix, userId, now, duelId !== undefined);
-      if (!stored) continue;
+      if (!stored || stored === CLOCK_HOLD) continue;
       const item = normalized(stored);
       if (duelId !== undefined && item.duelId !== duelId) continue;
       if (!found || item.duelId === found.duelId ||
@@ -149,6 +163,15 @@ function findFinish(userId: string, duelId?: string): PendingFinish | null {
 export function readPendingDuelId(userId: string): string | null {
   if (typeof userId !== 'string' || !UUID.test(userId) || typeof window === 'undefined') return null;
   return findFinish(userId)?.duelId ?? null;
+}
+
+export function hasFinishClockConflict(userId: string): boolean {
+  if (typeof userId !== 'string' || !UUID.test(userId) || typeof window === 'undefined') return false;
+  const now = Date.now();
+  return PREFIXES.some(prefix => {
+    try { return readSlot(window.localStorage, prefix, userId, now, false) === CLOCK_HOLD; }
+    catch { return false; }
+  });
 }
 
 /** A pre-start read must distinguish an empty account from an unreadable
@@ -191,12 +214,12 @@ export function pruneRaceRecoveryStorage(now = Date.now()): void {
           const userId = key.slice(prefix.length);
           if (!UUID.test(userId)) continue;
           const item = readSlot(storage, prefix, userId, now, true);
-          if (prefix === PREFIX && item?.targetDistanceM === 60) {
+          if (prefix === PREFIX && item !== CLOCK_HOLD && item?.targetDistanceM === 60) {
             // Prune an expired destination regardless of enumeration order.
             readSlot(storage, SPRINT_60, userId, now, true);
             const raw = storage.getItem(key);
             const current = decodeStoredFinish(raw, userId, now);
-            if (current?.targetDistanceM === 60) migrateSprint60(storage, current, raw);
+            if (current !== CLOCK_HOLD && current?.targetDistanceM === 60) migrateSprint60(storage, current, raw);
           }
         } else {
           pruneInvalidActiveDuelId(storage, key);
@@ -220,7 +243,7 @@ export function forgetPendingFinish(userId: string, duelId: string): void {
       const key = prefix + userId;
       const raw = storage.getItem(key);
       const item = decodeStoredFinish(raw, userId, Date.now());
-      if (item && (prefix === PREFIX || item.targetDistanceM === 60) &&
+      if (item && item !== CLOCK_HOLD && (prefix === PREFIX || item.targetDistanceM === 60) &&
           item.duelId.toLowerCase() === expected && storage.getItem(key) === raw) storage.removeItem(key);
     } catch { /* storage may be unavailable */ }
   }
