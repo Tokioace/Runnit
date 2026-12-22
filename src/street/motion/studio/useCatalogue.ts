@@ -1,4 +1,5 @@
 import {useLayoutEffect, useRef, useState, type RefObject} from 'react';
+import {createCatalogueAttempts} from './catalogueAttempts.ts';
 import {choices, type Look} from '../settings';
 import type {Capture} from './Studio';
 import type {AthleteCataloguePart} from './studioView.ts';
@@ -45,12 +46,15 @@ export function useCatalogue(
     let timer:number|undefined, idle:number|undefined;
     let pending=false, visible=false, stopped=false;
     let idleLimit=0;
-    let resumed=false, retryFor:number|undefined;
-    function onVisibilityChange(){
-      // A suspended frame can time out immediately after the tab resumes.
-      // Remember that wakeup only for the in-flight transfer.
-      if(pending&&!document.hidden)resumed=true;
+    let attempts=createCatalogueAttempts();
+    function wakeRail(){
+      // A new selection, scroll or return from the background can retry.
+      // An older transfer must not consume this new set of attempts.
+      attempts=createCatalogueAttempts();
       schedule();
+    }
+    function onVisibilityChange(){
+      if(!document.hidden)wakeRail();
     }
     function schedule(){
       if(stopped||pending||!visible||timer!==undefined||idle!==undefined||document.hidden)return;
@@ -79,50 +83,44 @@ export function useCatalogue(
       // an entire hidden rail on load or when the user changes category.
       const look=selected.current;
       const current=look[part];
-      const next=Array.from(rail.children).map((child,index)=>({node:child as HTMLElement,index}))
+      const ordered=Array.from(rail.children).map((child,index)=>({node:child as HTMLElement,index}))
         .filter(({node,index})=>{
           if(loaded.has(photoKey(part,look,index)))return false;
           const y=node.offsetTop-rail.scrollTop;
           return index===current || (y<rail.clientHeight && y+node.offsetHeight>0);
-        }).sort((a,b)=>Math.abs(a.index-current)-Math.abs(b.index-current))[0];
-      if(!next)return;
+        }).sort((a,b)=>Math.abs(a.index-current)-Math.abs(b.index-current));
+      const batch=attempts;
+      const index=batch.next(ordered.map(entry=>entry.index));
+      if(index===undefined)return;
       pending=true;
-      resumed=false;
-      const item=candidate(part,look,next.index);
+      const item=candidate(part,look,index);
       const image=await studio.current.sample(part,item);
       pending=false;
       if(stopped)return;
-      if(!image){
-        // Retry one dropped readback while the same rail is still visible.
-        // Never start a polling loop on a stalled or unsupported device.
-        if(resumed||retryFor!==current||selected.current[part]!==current){
-          retryFor=current;
-          schedule();
-        }
-        return;
-      }
-      retryFor=undefined;
+      batch.complete(index,!!image);
+      if(!image){schedule();return;}
       if(loaded.size>=40)loaded.delete(loaded.keys().next().value);
-      loaded.set(photoKey(part,look,next.index),image);
+      loaded.set(photoKey(part,look,index),image);
       refresh(n=>n+1);
       schedule();
     }
     const visibility=new IntersectionObserver(entries=>{
+      const wasVisible=visible;
       visible=entries[0].isIntersecting;
-      schedule();
+      if(visible&&!wasVisible)wakeRail();
     });
-    wake.current=schedule;
+    wake.current=wakeRail;
     visibility.observe(rail);
     const size=new ResizeObserver(schedule);
     size.observe(rail);
-    rail.addEventListener('scroll',schedule);
+    rail.addEventListener('scroll',wakeRail);
     document.addEventListener('visibilitychange',onVisibilityChange);
     return ()=>{
       stopped=true;
       wake.current=undefined;
       visibility.disconnect();
       size.disconnect();
-      rail.removeEventListener('scroll',schedule);
+      rail.removeEventListener('scroll',wakeRail);
       document.removeEventListener('visibilitychange',onVisibilityChange);
       clearTimeout(timer);
       if(idle!==undefined)cancelIdleCallback(idle);

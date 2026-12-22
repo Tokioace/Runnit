@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 22. Dezember 2026 · V544 · Replay mit getrennter Einwilligung über HTTP · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 22. Dezember 2026 · V545 · Kleidervorschauen nach zwei Bildausfällen · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V544
+## Aktueller Prüfstand V545
+
+Die [sechs Prüfungen für V544](https://github.com/Tokioace/Runnit/commit/01e6e7d28a4315827ca5ec05bd435d06082a6896/checks) bestanden. In der separaten lokalen Bildprüfung zeigten beide Profile die jeweiligen Trikots, Frisuren und Visiere. Sechs Chromium-Aufnahmen der Replay-Komponente mit synthetischen Läufen zeigten die richtige Zuordnung der Bahnen und keine Überbreite bei 320, 390 und 440 Pixeln sowie 844 × 390. Die vollständige lokale Duellprobe blieb beim simulierten Zeitabgleich stehen. Die Creator-Leiste zeigte dort teilweise nur Nummern.
+
+[V545](street-qa.md#v545) korrigiert einen möglichen Stillstand der sichtbaren Vorschauen nach zwei fehlgeschlagenen Übertragungen. Die genaue Ursache der lokalen Ausfälle und die Abnahme auf iPhones bleiben offen.
+
+## Prüfstand V544
 
 Die [isolierte Prüfung in V543](https://github.com/Tokioace/Runnit/actions/runs/51106406834/job/157814874400) bestätigte das Speichern, Teilen und Zurückziehen einer freien Strecke über PostgREST. Die berechnete Länge stimmte mit der App überein.
 

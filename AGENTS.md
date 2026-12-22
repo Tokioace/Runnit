@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 22.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V544
+Stand 22.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V545
 
 ## Jetzt einsteigen
 
@@ -18,6 +18,7 @@ Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritt
 
 - Vorrang seit 17.12. hat die externe Beta. Die Überarbeitung der Hände ist beendet. Creator und Replay parallel zur Integration weiterentwickeln. Die bisherige interne TestFlight-Diagnose ist keine externe Freigabe.
 - Eine eigene Art Direction prüft den vollständigen Ablauf mit der Referenzmatrix und realen Renderings, schlägt konkrete Verbesserungen vor und setzt die ausgewählten Entwürfe um. Regelmäßig die Übersicht aktualisieren und kleine Bildschirme, Fehlerzustände und Zwischenansichten einschließen.
+- V545 [Kleidervorschauen nach zwei Bildausfällen](docs/street-qa.md#v545). Bei zwei fehlgeschlagenen Übertragungen zuerst andere sichtbare Varianten laden. Nach drei aufeinanderfolgenden Ausfällen pausieren. Die Nummern bleiben bedienbar.
 - V544 [Replay mit getrennter Einwilligung über HTTP](docs/street-qa.md#v544). Den TypeScript-Client aus der App für beide Seiten eines abgeschlossenen 60-m-Duells einsetzen. Nur eine Seite gibt ihren Look frei. Nach dem Widerruf Laufspuren, Sitzungstags, Profile und Ergebnisse prüfen.
 - V543 [Private Strecken über PostgREST](docs/street-qa.md#v543). Die Sichtbarkeit vor, während und nach dem Teilen mit zwei künstlichen Konten prüfen. Die API-Länge muss mit der Streckenberechnung der App übereinstimmen.
 - V542 [PostgREST-Start im SQL-Test](docs/street-qa.md#v542). Das festgelegte Image mit seinem Standardbefehl starten. Erst die HTTP-Antworten belegen die Erreichbarkeit.

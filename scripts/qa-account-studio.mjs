@@ -758,15 +758,16 @@ try {
       await page.screenshot({path:resolve(output,name+'.png'),animations:'disabled',timeout:20000})
     }
     const category=name=>page.locator('.kit-options').getByRole('button',{name,exact:true})
-    // Lose the first catalogue transfer once. The rail must recover without
+    // Lose two consecutive catalogue transfers on the same rail. The rail must recover without
     // substituting a generic portrait, a second WebGL context or a page reload.
     await page.evaluate(()=>{
       const proto=WebGL2RenderingContext.prototype
       const wait=proto.clientWaitSync
+      window.droppedFaceTiles=0
       proto.clientWaitSync=function(...args){
         if(this.canvas.matches('.kit-canvas')&&document.querySelector('.kit-samples[data-section="face"]')){
-          proto.clientWaitSync=wait
-          window.droppedFaceTile=true
+          window.droppedFaceTiles++
+          if(window.droppedFaceTiles===2)proto.clientWaitSync=wait
           return this.WAIT_FAILED
         }
         return wait.apply(this,args)
@@ -825,7 +826,7 @@ try {
       }
       await faces.nth(start).click()
     }
-    assert.equal(await page.evaluate(()=>window.droppedFaceTile),true)
+    assert.equal(await page.evaluate(()=>window.droppedFaceTiles),2)
     await category('Haare').click()
     const hair=page.locator('.kit-samples[data-section="hair"] button')
     const savedHair=await hair.evaluateAll(nodes=>nodes.findIndex(n=>n.getAttribute('aria-pressed')==='true'))
