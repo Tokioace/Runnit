@@ -2362,3 +2362,7 @@ Im Speichertest beide Speicherplätze und die alte 60-m-Ablage prüfen. Bis eins
 Den Rücksprung der Uhr zwischen der Duellliste und der Antwort auf die Einzelabfrage auslösen. Trotz leerer Antwort und startbereitem 50-m-Duell müssen die 60-m-Kennung und der unveränderte Beleg erhalten bleiben. Nach der Korrektur den Beleg erneut lesen. Vor der Startbereinigung einen 50-m-Beleg im ausschließlich für 60 m vorgesehenen Platz simulieren. Er darf die Sicherung einer gültigen 60-m-Zeit weder bei korrekter noch bei zurückgestellter Uhr verhindern.
 
 Den Hinweis zur Uhrzeit bei 320, 390 und 440 Pixel Breite sowie in 844 × 390 und 393 × 852 mit Sicherheitsabständen prüfen. Er muss frei sichtbar sein, ohne die Duellliste zu überdecken.
+
+## V517
+
+Mit `node --test tests/testflightAvailability.test.mjs` die [Abfrage der externen Gruppen](ios-native-preview.md#v517--externe-testflight-gruppen-nach-dem-upload) gegen simulierte Apple-Antworten prüfen. Vertauschte IDs, falsche Bundle-ID, abweichende Plattform, mehrdeutige Builds, interne oder leere Gruppen, abgelaufene Tests, fehlende Exportfreigabe und Entzug während der Prüfung müssen scheitern. Auch ein genehmigter Review ohne aktiven externen Test reicht nicht. Keine personenbezogenen Angaben, Token oder fremden Fehlermeldungen ausgeben.

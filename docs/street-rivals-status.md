@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 22. Dezember 2026 · V516 · Rückkehr zum richtigen Duell · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 22. Dezember 2026 · V517 · Externe TestFlight-Gruppen · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V516
+## Aktueller Prüfstand V517
+
+[V517](ios-native-preview.md#v517--externe-testflight-gruppen-nach-dem-upload) ergänzt einen privaten, lesenden Abgleich nach dem Upload. Die sieben lokalen Tests mit simulierten Apple-Antworten bestanden. Ein Zugriff auf den echten Apple-Status war nicht möglich. Upload, externe Verfügbarkeit und Installation auf einem iPhone bleiben offen.
+
+Alle sechs [Prüfungen von V516](https://github.com/Tokioace/Runnit/commit/6cdd8969c8558643148c70062fab49a3c99f64bd/checks) bestanden mit 2.922 Tests und unsignierter Vorbereitung 1.1 (1275). Die [Browserprüfung](https://github.com/Tokioace/Runnit/actions/runs/50937754929) erhielt die 60-m-Zeit nach Uhrenwechsel und bestätigte fünf Größen des Hinweises. Am 22. Dezember fehlten auf RUNNIT-BETA weiterhin die Sprint-Kennung und alle 16 Street-Signaturen. Als Nächstes die echte 951-Sicherung unter Schreibpause unabhängig wiederherstellen und prüfen. Der [isolierte SQL-Lauf](https://github.com/Tokioace/Runnit/actions/runs/50937754966) nutzte ausschließlich Testdaten.
+
+## Prüfstand V516
 
 [V516](street-qa.md#v516) erhält die ursprüngliche Zuordnung auch dann, wenn die Uhr erst während des einzelnen Statusabrufs zurückspringt. Der Schreibpfad akzeptiert im 60-m-Speicherplatz dieselben Belege wie der Lesepfad. Beide Fehler wurden vor der Korrektur reproduziert, danach bestanden 625 gezielte Tests. Die [Qualitätsprüfung V515](https://github.com/Tokioace/Runnit/actions/runs/50937144609) bestand mit 2.920 Tests. Die [iOS-Vorbereitung](https://github.com/Tokioace/Runnit/actions/runs/50937144548) erzeugte unsignierte Eingaben für 1.1 (1274).
 

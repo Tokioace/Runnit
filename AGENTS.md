@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 22.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V516
+Stand 22.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V517
 
 ## Jetzt einsteigen
 
@@ -18,6 +18,7 @@ Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritt
 
 - Vorrang seit 17.12. hat die externe Beta. Die Überarbeitung der Hände ist beendet. Creator und Replay parallel zur Integration weiterentwickeln. Die bisherige interne TestFlight-Diagnose ist keine externe Freigabe.
 - Eine eigene Art Direction prüft den vollständigen Ablauf mit der Referenzmatrix und realen Renderings, schlägt konkrete Verbesserungen vor und setzt die ausgewählten Entwürfe um. Regelmäßig die Übersicht aktualisieren und kleine Bildschirme, Fehlerzustände und Zwischenansichten einschließen.
+- V517 [Externe TestFlight-Gruppen](docs/ios-native-preview.md#v517--externe-testflight-gruppen-nach-dem-upload). Nach dem belegten Upload den Apple-Status und die vorgesehenen externen Gruppen lesen. Die Soll-Liste privat mit der bisherigen Verteilung abgleichen. Der lokale Prüfer ist nur mit simulierten Antworten getestet. Die iPhone-Installation bleibt separat nachzuweisen.
 - V516 [Uhrsprung während des Abgleichs](docs/street-qa.md#v516). Die lokale Sperre nach jeder Serverantwort erneut prüfen. Der separate 60-m-Platz gilt beim Sichern und Lesen nur für 60 m. RUNNIT-BETA erfüllt am 22. Dezember die 18 Eingangsbedingungen des 951-Stands. Die Wiederherstellung auf einem unabhängigen System unter Schreibpause bleibt offen.
 - V515 [Zielzeit bei zurückgestellter Uhr](docs/street-qa.md#v515). Gültig aufgebaute, lokal gesicherte Zielbelege bei einem Zeitvorlauf über zwei Sekunden bis vier Stunden erhalten und den Platz sperren. Erst bei passender Uhrzeit das Duell erneut abgleichen.
 - V514 [Startfenster nach Rückkehr](docs/street-qa.md#v514). Die erste Startzeit pro aktivem Duell in der laufenden Anmeldung beibehalten. Verpasste Starts auch bei Uhrenwechsel und nach der Freigabeprüfung sperren. Kontowechsel und neue Duelle unabhängig halten.

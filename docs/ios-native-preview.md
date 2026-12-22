@@ -247,3 +247,19 @@ Die vorbereitete Dateiliste enthält auch `check-ios-backend.mjs` und dessen Imp
 Die Paketprüfung liest die erzeugten JavaScript-Dateien als Syntaxbaum, ohne sie auszuführen. Bei aktivierten Rechtsseiten müssen die vorgesehenen Dokumente als identischer Text und die drei Pfade für Datenschutz, Nutzungsbedingungen und Impressum enthalten sein. Für den Löschantrag werden das Bestätigungselement und die Aufrufe zum Lesen und Anlegen des Antrags geprüft. Bei deaktivierter Funktion müssen die entsprechenden Merkmale fehlen. Die Prüfung gibt keine Dokumentinhalte aus.
 
 Diese statische Prüfung ergänzt die Browserprobe. Sie belegt keine Rechtsfreigabe, bearbeitete Löschanträge oder externe TestFlight-Verfügbarkeit. Die Vorgaben für signierte Builds und den bestehenden Kontenzugang bleiben unverändert.
+
+## V517 · Externe TestFlight-Gruppen nach dem Upload
+
+Für den bereits signierten und hochgeladenen Build 1.1 die Nummer aus dem erfolgreichen Uploadprotokoll verwenden. Dort auch den ausgewählten develop-Commit, die IPA-Prüfsumme und die Übereinstimmung mit der signierten 951-Identität prüfen. Die Laufnummer einer reinen Vorbereitung reicht dafür nicht. Die bisherige Verteilung und die Vorgänger-App während der Prüfung erhalten.
+
+`scripts/check-testflight.mjs` ist eine **optionale, rein lesende Abfrage** in der privaten Sitzung des Apple-Betreibers mit Node 22 oder neuer. Sie nimmt die numerische Apple-App-ID, die Buildnummer und die vollständige Liste der vorgesehenen externen Gruppen-IDs entgegen. Die Gruppenliste vorab mit der bisherigen Verteilung vergleichen. Das Skript kennt nur die angegebenen Gruppen. Für jede Gruppe liest es höchstens eine Mitgliedskennung ohne Profil. Es ändert keine Zuordnung und verschickt keine Einladung.
+
+Ein kurzlebiges, für diese GET-Aufrufe zugelassenes App-Store-Connect-Token direkt aus dem privaten Aussteller per Pipe zuführen. Im Beispiel steht `private_token_provider` für diesen eigenen Aussteller. Keine Schlüssel oder Tokens in Argumenten, im Repository, in CI, im Chat oder in Protokollen ablegen.
+
+```sh
+private_token_provider | node scripts/check-testflight.mjs "$APPLE_APP_ID" "$SIGNED_BUILD" "${EXTERNAL_GROUP_IDS[@]}"
+```
+
+Abfrage über [Builds](https://developer.apple.com/documentation/appstoreconnectapi/get-v1-builds) mit den verknüpften App-, Versions-, Test-, Review- und Gruppenressourcen. Die [generierten Schnittstellen](https://github.com/AvdLee/appstoreconnect-swift-sdk/tree/e8cd653aba7f5fe28f75351e6ef686fe13f7cc82/Sources/OpenAPI/Generated) dienen als zweite Referenz. Alle vorgesehenen Gruppen müssen in der Antwort enthalten sein. Bei mehr als 50 Gruppen oder unvollständiger Darstellung die Zuordnung direkt in App Store Connect prüfen. Jeder fehlende Nachweis führt zum Abbruch. Für jede Gruppe muss die Beziehung zu mindestens einer Testperson bestehen. Anschließend werden derselbe Apple-Build, die Ablaufzeit und alle Zuordnungen erneut geprüft.
+
+Der Bericht enthält bei Erfolg den Zeitpunkt, die Version, den Build, den Ablaufzeitpunkt, die Anzahl der geprüften Gruppen und den externen Status `IN_BETA_TESTING`. Ein vorhandener Review muss genehmigt sein. Bei explizit leerer Beziehung bleibt `review` null. Der Bericht ist eine Momentaufnahme. Die Abfragen sind nicht atomar. Die Teilnahme einer bestimmten Person, der Erhalt der Einladung und ein funktionierendes Update mit erhaltener Sitzung sind separat auf dem iPhone zu belegen. Diese Prüfung selbst ist noch nicht mit einem echten Apple-Konto abgenommen.
