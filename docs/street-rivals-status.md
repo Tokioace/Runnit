@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 22. Dezember 2026 · V529 · Freigabe im gemeinsamen Replay · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 22. Dezember 2026 · V530 · Wiederherstellung der Testkopie · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V529
+## Aktueller Prüfstand V530
+
+[V530](street-qa.md#v530) prüft eine vorhandene, vom Netzwerk getrennte Docker-Kopie mit den 18 Bedingungen für 951 und der vollständigen Inventur. Ein getrennter Aufruf vergleicht die Kopie mit zwei Lesungen der Quelle. Beide Wege lesen nur. Die Prüfung setzt keine Rechte und nimmt keine Serverumstellung vor.
+
+Im synthetischen Test auf zwei PostgreSQL-17-Instanzen bestand der Vergleich vor und nach einer gezielten Abweichung. Während der Abweichung stoppte er. Der Test ersetzte den Docker-Aufruf durch einen lokalen Prozess. Für die tatsächliche Sicherung sind der Vergleich in einer Schreibpause und die gesonderte Abnahme der Wiederherstellung offen.
+
+## Prüfstand V529
 
 [V529](street-qa.md#v529) begrenzt die Anzeige der Gegenspur und des zugehörigen Looks auch dann, wenn eine Abfrage hängen bleibt oder ein Zeitgeber verspätet reagiert. Die App prüft vor einem neuen Abruf und bei der Antwort die verstrichene Zeit. Ein Verbindungswechsel während der Abfrage kann den Vergleich schon vor dem Offline-Ereignis pausieren. Der eigene Lauf bleibt verfügbar.
 

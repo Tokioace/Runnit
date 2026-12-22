@@ -292,6 +292,103 @@ esac
                     expected = order[:order.index(last)+1] if last else []
                     self.assertEqual((root/'calls').read_text().splitlines(), expected + ['stopped'])
 
+    def local_copy(self, case, *args, **settings):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / 'case').write_text(case)
+            commands = root / 'calls'
+            stub = root / 'docker'
+            stub.write_text(r"""#!/bin/bash
+set -eu
+[[ -z ${DOCKER_HOST:-} && -z ${PGHOST:-} && -z ${PGPASSWORD:-} ]]
+scenario=$(cat "$HOME/case")
+[[ $0 == */docker ]] || echo private-diagnostic >&2
+instance=a
+data=b
+if [[ $0 == */docker ]]; then
+  [[ $1 == --host && $2 == unix:///var/run/docker.sock ]]
+  shift 2
+  id=$(printf '%064d' 1)
+  if [[ $1 == inspect ]]; then
+    if [[ $6 == supabase_db_runnit-check ]]; then
+      [[ $scenario == absent ]] && exit 1
+      echo "$id"
+    else
+      [[ $6 == "$id" ]]
+      case "$scenario" in
+        host) echo 'true 0 host' ;;
+        shared) echo 'true 0 container:other' ;;
+        connected) echo 'true 1 bridge' ;;
+        stopped) echo 'false 0 bridge' ;;
+        reconnected) [[ -f $HOME/sql ]] && echo 'true 1 bridge' || echo 'true 0 bridge' ;;
+        *) echo 'true 0 supabase_network_runnit-check' ;;
+      esac
+    fi
+    exit 0
+  fi
+  [[ $1 == exec && $2 == -i && $3 == "$id" ]]
+  [[ "$*" == *'default_transaction_read_only=on'* && "$*" == *'-h /var/run/postgresql -U postgres -d postgres -f -' ]]
+  echo copy >> "$HOME/calls"
+  cat > "$HOME/sql"
+  [[ $scenario == same ]] || instance=c
+  [[ $scenario != drift ]] || data=d
+  [[ $scenario != failure ]] || { echo private-error; exit 1; }
+  [[ $scenario != realtime ]] || { echo 'ERROR:  RN442' >&2; exit 1; }
+  [[ $scenario != extra ]] || echo private-result
+else
+  [[ "$*" == *'service=runnit_beta_source sslmode=verify-full gssencmode=disable'* ]]
+  echo source >> "$HOME/calls"
+  if [[ $scenario == changed && $(wc -l < "$HOME/calls") == 3 ]]; then data=d; fi
+fi
+printf t
+for ((i=1;i<18;i++)); do printf '|t'; done
+[[ $scenario != invalid ]] || printf '|f'
+printf '\n%064d|%064d\n' "0x$instance" "0x$data"
+""")
+            stub.chmod(0o700)
+            (root / 'psql').symlink_to(stub)
+            env = dict(HOME=tmp, PATH=tmp + os.pathsep + '/usr/bin:/bin',
+                       DOCKER_HOST='tcp://invalid', PGHOST='invalid', PGPASSWORD='private', **settings)
+            proc = subprocess.run(['bash', '-x', str(CHECK), *args], env=env,
+                                  capture_output=True, text=True, timeout=8)
+            output = proc.stdout + proc.stderr
+            self.assertNotIn('private-', output)
+            self.assertNotIn('0'*24, output)
+            if (root / 'sql').exists():
+                expected = INVENTORY.with_name('sprint_restore_951.sql').read_text()
+                for path in (INVENTORY.with_name('sprint_slot_input_preflight.sql'), INVENTORY):
+                    expected = expected.replace(r'\ir ' + path.name + '\n', path.read_text())
+                self.assertEqual((root / 'sql').read_text(), expected)
+            return proc.returncode, commands.read_text().splitlines() if commands.exists() else [], output
+
+    def test_local_inventory_is_private_and_never_opens_the_source(self):
+        code, calls, output = self.local_copy('match', '--local-copy')
+        self.assertEqual((code, calls), (0, ['copy']))
+        self.assertIn('LOKAL_OK', output)
+        for case in ('failure', 'realtime', 'invalid', 'extra', 'reconnected'):
+            with self.subTest(case=case):
+                code, calls, output = self.local_copy(case, '--local-copy')
+                self.assertEqual((code, calls), (1, ['copy']))
+                self.assertNotIn('LOKAL_OK', output)
+                if case == 'realtime':
+                    self.assertIn('STOP_REALTIME', output)
+
+    def test_local_rejects_network_and_overrides_before_reads(self):
+        for mode in ('--local-copy', '--compare-local'):
+            for case in ('absent', 'connected', 'host', 'shared', 'stopped'):
+                with self.subTest(mode=mode, case=case):
+                    self.assertEqual(self.local_copy(case, mode)[:2], (1, []))
+            self.assertEqual(self.local_copy('match', mode, CI='true')[:2], (2, []))
+            self.assertEqual(self.local_copy('match', mode, GITHUB_ACTIONS='true')[:2], (2, []))
+            self.assertEqual(self.local_copy('match', mode, 'other')[:2], (2, []))
+
+    def test_local_comparison_requires_two_stable_source_reads(self):
+        for case in ('match', 'same', 'drift', 'changed', 'failure'):
+            with self.subTest(case=case):
+                code, calls, _ = self.local_copy(case, '--compare-local')
+                self.assertEqual(code, 0 if case == 'match' else 1)
+                self.assertEqual(calls, ['source', 'copy'] + ([] if case == 'failure' else ['source']))
+
     def test_requires_distinct_clusters_and_stable_source(self):
         self.assertEqual(self.exercise('match'), (0, ['source', 'recovery', 'source']))
         for case in ('same', 'changed', 'drift', 'failure', 'malformed'):
