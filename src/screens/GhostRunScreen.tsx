@@ -1,6 +1,6 @@
 import { locationPermission } from '../lib/locationPermission';
 import { legacySprint60 } from '../lib/legacySprint60';
-import { readPendingDuelId } from '../lib/pendingDuelFinish';
+import { inspectPendingFinish } from '../lib/pendingDuelFinish';
 import AccountSprintFinish from '../components/race/AccountSprintFinish';
 import AccountReplay from '../components/race/AccountReplay';
 import { useLocalGhost } from '../hooks/useLocalGhost';
@@ -66,7 +66,7 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
   const [street] = useState(() => preview || new URLSearchParams(window.location.search).get('classic') !== '1');
   const scope = preview ? 'street' : 'account';
   const [phase, setPhase] = useState<Phase>('idle');
-  const [recovery, setRecovery] = useState<'session' | 'duel' | null>(null);
+  const [recovery, setRecovery] = useState<'session' | 'duel' | 'clock' | 'storage' | null>(null);
   const [target, setTarget] = useState<SprintDistance>(() => requestedSprint(window.location.search));
   const [mode, setMode] = useState<'solo' | 'ghost'>(() =>
     street && new URLSearchParams(window.location.search).get('mode') === 'ghost' ? 'ghost' : 'solo');
@@ -266,7 +266,7 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
       }
       error = response.error;
       // A transport or gateway failure may arrive after the insert committed.
-      uncertain = isUncertainGhostSave(response.status, response.error);
+      uncertain = isUncertainGhostSave(response.status, response.error, response.data);
       if (isGhostSaveConflict(response.error)) uncertain = true;
     } catch {
       uncertain = true;
@@ -275,10 +275,10 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
     // A failed or empty read cannot authorize another blind insert.
     if (uncertain && measurementAccountCurrent(isLive, assertAccount)) {
       try {
-        const { data, error: readError } = await withRequestDeadline(signal => supabase.from('ghost_run_sessions')
+        const { data, error: readError, status } = await withRequestDeadline(signal => supabase.from('ghost_run_sessions')
           .select('id,user_id,target_distance_m,run_state,elapsed_ms,observed_distance_m,steps_count,gps_accepted,gps_rejected,motion_samples,motion_gaps,max_speed_mps,motion_permission,interrupted,source' + ('max_accel_mps2' in payload ? ',max_accel_mps2' : ''))
           .eq('user_id', user.id).eq('id', payload.id).abortSignal(signal).maybeSingle());
-        if (!readError && matchesGhostSave(payload, data)) {
+        if (status === 200 && readError === null && matchesGhostSave(payload, data)) {
           uncertain = false;
           error = null;
         }
@@ -515,9 +515,19 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
   // The current device may still hold the only copy of a duel finish.
   // Guard both sides of asynchronous preparation and the hand-off at GO.
   const pendingDuel = () => {
-    if (preview || !user || !readPendingDuelId(user.id)) return false;
-    setRecovery('duel');
-    failGpsPreparation('Eine Zielzeit wartet auf Bestätigung. Prüfe dein Duell vor dem nächsten Sprint.');
+    if (preview || !user) return false;
+    const state = inspectPendingFinish(user.id);
+    if (state === 'free') return false;
+    if (state === 'unavailable') {
+      setRecovery('storage');
+      failGpsPreparation('Lokale Zielzeiten konnten nicht geprüft werden. Prüfe den Gerätespeicher und versuche es erneut.');
+    } else if (state === 'clock') {
+      setRecovery('clock');
+      failGpsPreparation('Zielzeit lokal gesichert. Prüfe die automatische Uhrzeit am Gerät und öffne die Karte.');
+    } else {
+      setRecovery('duel');
+      failGpsPreparation('Eine Zielzeit wartet auf Bestätigung. Prüfe dein Duell vor dem nächsten Sprint.');
+    }
     return true;
   };
 
@@ -581,6 +591,7 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
     const startWatch = (after: number | null = null) => {
       if (!measurementAccountCurrent(isLive, assertAccount)) return;
       confirmGpsRef.current = null;
+      if (pendingDuel()) return;
       if (watchReference.current && !watchReference.current()) {
         failGpsPreparation('Ghost hat sich geändert. Bitte Sensoren erneut freigeben.');
         return;
@@ -1075,10 +1086,10 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
       measurementAccountCurrent(isLive, assertAccount);
     const refresh = createFinishRefresh(async () => {
       if (!current() || document.visibilityState !== 'visible') return;
-      const { data, error } = await withRequestDeadline(signal => supabase.from('ghost_run_sessions')
+      const { data, error, status } = await withRequestDeadline(signal => supabase.from('ghost_run_sessions')
         .select('id,user_id,target_distance_m,run_state,elapsed_ms,observed_distance_m,steps_count,gps_accepted,gps_rejected,motion_samples,motion_gaps,max_speed_mps,motion_permission,interrupted,source' + ('max_accel_mps2' in payload ? ',max_accel_mps2' : ''))
         .eq('user_id', payload.user_id).eq('id', payload.id).abortSignal(signal).maybeSingle(), 15000, recoveryController.signal);
-      if (!current() || error || !matchesGhostSave(payload, data)) return;
+      if (!current() || status !== 200 || error !== null || !matchesGhostSave(payload, data)) return;
       uncertainSaveRef.current = null;
       setSaveStatus('saved');
       setSaveCheck('confirmed');
@@ -1351,11 +1362,11 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
                   {street ? <dl className="st-reception" aria-label="Sensor-Check">
                     <div><dt><LocateFixed aria-hidden />GPS</dt><dd className="st-signal">{accuracyM !== null && accuracyM >= 0
                       ? '± ' + safeNumber(accuracyM,1) + ' m'
-                      : searching ? 'Suche …' : phase === 'error' ? 'Kein Fix' : 'Inaktiv'}</dd></div>
+                      : searching ? 'Suche …' : phase === 'error' && !recovery ? 'Kein Fix' : 'Inaktiv'}</dd></div>
                     <div><dt><Timer aria-hidden />{searching ? 'Wartezeit' : 'Letzter Fix'}</dt><dd className="st-signal">{searching
                       ? searchSeconds + ' s'
                       : fixTimestampMs === null || fixTimestampMs > now ? '—' : ((now - fixTimestampMs) / 1000).toFixed(1) + ' s'}</dd></div>
-                    <div><dt><Activity aria-hidden />Bewegung</dt><dd>{phase === 'idle' || phase === 'checking' ? '—'
+                    <div><dt><Activity aria-hidden />Bewegung</dt><dd>{phase === 'idle' || phase === 'checking' || recovery ? '—'
                       : motionPermission === 'granted' ? 'Erlaubt' : motionPermission === 'denied' ? 'Gesperrt' : 'Ohne'}</dd></div>
                   </dl> : <>
                   <p className="runnit-ghost-kicker">02 // SENSOR-CHECK</p>
@@ -1383,6 +1394,15 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
                     <button className="race-arcade-primary" type="button" disabled aria-busy="true">VORBEREITUNG …</button>
                   ) : phase === 'error' && recovery === 'duel' ? (
                     <Link className="race-arcade-primary text-center" to="/map?view=list">ZUM AKTIVEN DUELL »</Link>
+                  ) : phase === 'error' && recovery === 'clock' ? (
+                    <Link className="race-arcade-primary text-center" to="/map?view=list">ZIELZEIT PRÜFEN »</Link>
+                  ) : phase === 'error' && recovery === 'storage' ? (
+                    <button className="race-arcade-primary" type="button" onClick={() => {
+                      if (pendingDuel()) return;
+                      setRecovery(null);
+                      setCurrentPhase('idle');
+                      setNotice('Keine offene Zielzeit. Gib die Sensoren frei, wenn du bereit bist.');
+                    }}>ERNEUT PRÜFEN »</button>
                   ) : phase === 'error' && recovery === 'session' ? (
                     <button className="race-arcade-primary" type="button" onClick={() => window.location.reload()}>ANMELDUNG NEU LADEN »</button>
                   ) : phase !== 'ready' ? (

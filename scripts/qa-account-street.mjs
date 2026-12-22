@@ -715,7 +715,42 @@ async function inspectSavedTraining(page,training,seed){
   assert.equal(await solo.getAttribute('href'),'/ghost-run?mode=solo&distance=100')
   await checkReactionTest(page,100)
   await solo.tap()
-  await page.getByRole('button',{name:/Sensoren freigeben/i}).tap()
+  const pendingKey='runnit:pending-finish:v2:'+owner.user.id
+  const releaseSensors=page.getByRole('button',{name:/Sensoren freigeben/i})
+  await releaseSensors.waitFor()
+  // A read error is not an empty slot. Retrying must not start the sensors.
+  await page.evaluate(key=>{
+    const read=Storage.prototype.getItem
+    Storage.prototype.getItem=function(k){
+      if(k===key)throw new DOMException('storage unavailable','SecurityError')
+      return read.call(this,k)
+    }
+    window.restoreRead=()=>{Storage.prototype.getItem=read}
+  },pendingKey)
+  await releaseSensors.tap()
+  await page.getByText(/Lokale Zielzeiten konnten nicht geprüft werden/).waitFor()
+  await page.evaluate(()=>window.restoreRead())
+  await page.locator('[data-sprint=error]').getByRole('button',{name:/Erneut prüfen/i}).tap()
+  await releaseSensors.waitFor()
+  assert.equal(await page.evaluate(()=>window.gpsRequests),0)
+  // Another tab received an unconfirmed time while the device clock was behind.
+  const heldFinish=JSON.stringify({userId:owner.user.id,duelId:'20000000-0000-4000-8000-000000000071',
+    timeMs:8200,targetDistanceM:60,startedAt:Date.now()+90000})
+  await seed.evaluate(([k,v])=>localStorage.setItem(k,v),[pendingKey,heldFinish])
+  await releaseSensors.tap()
+  const blocked=page.locator('[data-sprint=error]')
+  await blocked.getByText(/automatische Uhrzeit/).waitFor()
+  const review=blocked.getByRole('link',{name:/Zielzeit prüfen/i})
+  assert.equal(await review.getAttribute('href'),'/map?view=list')
+  assert.equal(await blocked.locator('.st-signal').first().textContent(),'Inaktiv')
+  assert.equal(await page.evaluate(()=>window.gpsRequests+window.watches.size),0)
+  assert.equal(training.posts,0)
+  assert.equal(await page.evaluate(k=>localStorage.getItem(k),pendingKey),heldFinish)
+  await review.scrollIntoViewIfNeeded()
+  await captureGhost(page,'ghost-clock-hold')
+  await seed.evaluate(k=>localStorage.removeItem(k),pendingKey)
+  await page.reload()
+  await releaseSensors.tap()
   const start=page.getByRole('button',{name:/Solo starten/i})
   const gps=page.getByRole('button',{name:/GPS aktivieren/i})
   await start.or(gps).waitFor({timeout:11000})
@@ -1085,7 +1120,8 @@ try {
             return route.abort()
           }
           runs.unshift({...run,created_at:new Date().toISOString()})
-          if(training.posts===1)return route.fulfill({status:503,json:{message:'Gateway unavailable'}})
+          // The SDK normalizes this 404 to a 200 without an error.
+          if(training.posts===1)return route.fulfill({status:404,json:[]})
           return route.fulfill({status:201,body:''})
         }
         if(req.method()==='GET'&&url.searchParams.has('id')){

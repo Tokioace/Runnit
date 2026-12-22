@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {readActiveDuelId} from '../src/lib/activeDuelStorage.ts'
-import {inspectDuelStart, hasFinishClockConflict, parsePendingFinish, rememberPendingFinish, readPendingDuelId, hasPendingDuelFinish, readPendingFinish,
+import {inspectPendingFinish, inspectDuelStart, hasFinishClockConflict, parsePendingFinish, rememberPendingFinish, readPendingDuelId, hasPendingDuelFinish, readPendingFinish,
   forgetPendingFinish, pruneRaceRecoveryStorage} from '../src/lib/pendingDuelFinish.ts'
 
 const userId='00000000-0000-4000-8000-000000000001'
@@ -235,6 +235,35 @@ test('an explicit local save after a failed 60 m write cannot send or replace an
   assert.deepEqual(events,[['secured',null],['submit',finish,{...finish,metrics:undefined}]])
 })
 
+test('a pre-start check keeps readable evidence when the other slot fails and never writes',t=>{
+  const {data,storage}=fixture(t)
+  const changes=[]
+  storage.setItem=(...args)=>changes.push(args)
+  storage.removeItem=(...args)=>changes.push(args)
+  let broken
+  storage.getItem=key=>{
+    if(key===broken)throw Error('storage unavailable')
+    return data.get(key)??null
+  }
+  assert.equal(inspectPendingFinish('bad-id'),'unavailable')
+  for(const [key,failed] of [[v1,v2],[v2,v1]]){
+    data.clear()
+    broken=failed
+    assert.equal(inspectPendingFinish(userId),'unavailable')
+    assert.equal(inspectDuelStart(userId),'unavailable')
+    assert.equal(inspectPendingFinish(other),'free')
+    data.set(key,JSON.stringify({...finish,startedAt:Date.now()+90000}))
+    assert.equal(inspectPendingFinish(userId),'clock')
+    assert.equal(inspectDuelStart(userId),'occupied')
+    data.set(key,JSON.stringify(finish))
+    assert.equal(inspectPendingFinish(userId),'pending')
+    assert.equal(inspectDuelStart(userId),'occupied')
+  }
+  t.mock.method(Date,'now',()=>NaN)
+  assert.equal(inspectPendingFinish(other),'unavailable')
+  assert.deepEqual(changes,[])
+})
+
 for(const [distance,key] of [[50,v1],[60,v2],[60,v1],[100,v1]])test('clock rollback protects '+distance+' m in '+key.split(":")[2]+' until the same finish is plausible again',t=>{
   const {data}=fixture(t)
   const end=1800000000000
@@ -252,6 +281,8 @@ for(const [distance,key] of [[50,v1],[60,v2],[60,v1],[100,v1]])test('clock rollb
   assert.equal(readPendingFinish(userId,duelId),null)
   assert.equal(hasFinishClockConflict(userId),true)
   assert.equal(hasFinishClockConflict(other),false)
+  assert.equal(inspectPendingFinish(userId),'clock')
+  assert.equal(inspectPendingFinish(other),'free')
   assert.equal(inspectDuelStart(userId),'occupied')
   assert.equal(hasPendingDuelFinish(userId),true)
   assert.equal(rememberPendingFinish({...finish,targetDistanceM:key===v1?50:60,duelId:next,startedAt:now-10000}),false)
@@ -260,6 +291,7 @@ for(const [distance,key] of [[50,v1],[60,v2],[60,v1],[100,v1]])test('clock rollb
   now=end-2001
   assert.equal(readPendingFinish(userId,duelId),null)
   now=end-2000
+  assert.equal(inspectPendingFinish(userId),'pending')
   assert.equal(hasFinishClockConflict(userId),false)
   assert.equal(readPendingDuelId(userId),duelId)
   const recovered=readPendingFinish(userId,duelId)
@@ -270,6 +302,7 @@ for(const [distance,key] of [[50,v1],[60,v2],[60,v1],[100,v1]])test('clock rollb
   assert.equal(data.has(distance===60?v2:v1),true)
   forgetPendingFinish(userId,duelId)
   assert.equal(inspectDuelStart(userId),'free')
+  assert.equal(inspectPendingFinish(userId),'free')
   assert.equal(data.size,0)
 })
 

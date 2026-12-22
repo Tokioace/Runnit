@@ -28,7 +28,7 @@ test('unresolved ghost run is rechecked only by exact account and payload identi
  assert.match(effect,/saveStatus !== 'unknown' \|\| !payload \|\| payload.user_id !== user\?\.id/);
  assert.match(effect,/const current = \(\) => active && uncertainSaveRef.current === payload &&\s*measurementAccountCurrent\(isLive, assertAccount\);/);
  assert.match(effect,/\.eq\('user_id', payload.user_id\)\.eq\('id', payload.id\)\.abortSignal\(signal\)\.maybeSingle\(\), 15000, recoveryController\.signal\);/);
- assert.match(effect,/if \(!current\(\) \|\| error \|\| !matchesGhostSave\(payload, data\)\) return;\s*uncertainSaveRef.current = null;\s*setSaveStatus\('saved'\);/);
+ assert.match(effect,/if \(!current\(\) \|\| status !== 200 \|\| error !== null \|\| !matchesGhostSave\(payload, data\)\) return;\s*uncertainSaveRef.current = null;\s*setSaveStatus\('saved'\);/);
  assert.doesNotMatch(effect,/\.insert\(|\.upsert\(|\.update\(|setSaveStatus\('error'\)/);
 });
 test('reconnect listeners are visible-only, cleaned up and invalidated on reset',()=>{
@@ -75,7 +75,7 @@ test('retired exact Ghost recovery aborts its read and cannot publish or restart
  cleanup();assert.equal(signal.aborted,true);
  assert.equal(manual.current,null);
  await pending;await verify();assert.deepEqual(busy,['checking']);
- ref.current={id:'new',user_id:'runner'};release({data:payload,error:null});
+ ref.current={id:'new',user_id:'runner'};release({data:payload,error:null,status:200});
  await new Promise(r=>setImmediate(r));queued();
  assert.equal(calls,1);assert.deepEqual(changes,[]);assert.equal(ref.current.id,'new');
  assert.equal(listeners.size,0);
@@ -94,7 +94,7 @@ test('manual Ghost verification coalesces taps, ignores near matches and never s
  const doc={...events,visibilityState:'visible'};
  const win={...events,setInterval:()=>1,clearInterval(){}};
  const table={select:()=>table,eq:()=>table,abortSignal:()=>table,
-  maybeSingle:()=>new Promise(resolve=>reads.push(data=>resolve({data,error:null})))};
+  maybeSingle:()=>new Promise(resolve=>reads.push((data,status=200)=>resolve({data,error:null,status})))};
  recoveryEffect()(fn=>{close=fn();},owner,'unknown',{id:'runner'},{current:life},()=>()=>{},
   measurementAccountCurrent,createFinishRefresh,doc,win,withRequestDeadline,{from:()=>table},
   matchesGhostSave,v=>statuses.push(v),v=>messages.push(v),async()=>{refreshes++;},manual,v=>busy.push(v));
@@ -116,11 +116,15 @@ test('manual Ghost verification coalesces taps, ignores near matches and never s
   doc.visibilityState='visible';
   const b=manual.current();
   assert.equal(reads.length,3);
-  reads[2]({...row});
-  await b;await manual.current();
-  assert.equal(reads.length,3);
+  reads[2]({...row},206);
+  await b;
+  assert.equal(owner.current,row);assert.deepEqual(statuses,[]);
+  const c=manual.current();
+  reads[3]({...row});
+  await c;await manual.current();
+  assert.equal(reads.length,4);
   assert.deepEqual(statuses,['saved']);assert.equal(refreshes,1);
- assert.deepEqual(busy,['checking','idle','checking','confirmed']);
+  assert.deepEqual(busy,['checking','idle','checking','idle','checking','confirmed']);
   assert.equal(owner.current,null);
  }finally{close();}
 });

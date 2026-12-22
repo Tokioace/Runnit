@@ -159,7 +159,7 @@ test('match recovery releases a timed-out candidate or exact status read without
  const ghost=readFileSync(new URL('../src/screens/GhostRunScreen.tsx',import.meta.url),'utf8');
  const recovery=ghost.slice(ghost.indexOf('// A lost response can also prevent the initial readback.'),ghost.indexOf('const exportJson ='));
  assert.match(recovery,/await withRequestDeadline\(signal => supabase.from\('ghost_run_sessions'\)/);
- assert.match(recovery,/if \(!current\(\) \|\| error \|\| !matchesGhostSave\(payload, data\)\) return;/);
+ assert.match(recovery,/if \(!current\(\) \|\| status !== 200 \|\| error !== null \|\| !matchesGhostSave\(payload, data\)\) return;/);
  assert.doesNotMatch(recovery,/\.insert\(|\.upsert\(|\.update\(/);
 });
 

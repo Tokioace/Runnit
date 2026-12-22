@@ -174,17 +174,34 @@ export function hasFinishClockConflict(userId: string): boolean {
   });
 }
 
-/** A pre-start read must distinguish an empty account from an unreadable
- * slot. Never prune or migrate a finish from a read-only probe. */
+// A missing ID is not proof that the runner is free to start. A clock
+// hold intentionally hides the ID, and a storage error can hide either slot.
+// Read both generations without pruning or migrating a pending measurement.
+export function inspectPendingFinish(userId: string): 'free' | 'pending' | 'clock' | 'unavailable' {
+  const now = Date.now();
+  if (typeof window === 'undefined' || typeof userId !== 'string' ||
+      !UUID.test(userId) || !Number.isFinite(now)) return 'unavailable';
+  let state: 'free' | 'clock' | 'unavailable' = 'free';
+  for (const prefix of PREFIXES) {
+    try {
+      const saved = readSlot(window.localStorage, prefix, userId, now, false);
+      if (saved === CLOCK_HOLD) state = 'clock';
+      else if (saved) return 'pending';
+    } catch {
+      if (state === 'free') state = 'unavailable';
+    }
+  }
+  return state;
+}
+
 export function inspectDuelStart(userId: string, matchedId: string | null = null) {
   const active = inspectActiveDuelId(userId);
   if (active === undefined) return 'unavailable';
   if (active && active !== matchedId) return 'occupied';
-  const now = Date.now();
-  try {
-    if (PREFIXES.some(prefix => readSlot(window.localStorage, prefix, userId, now, false))) return 'occupied';
-    return active ? 'matched' : 'free';
-  } catch { return 'unavailable'; }
+  const finish = inspectPendingFinish(userId);
+  if (finish === 'unavailable') return 'unavailable';
+  if (finish !== 'free') return 'occupied';
+  return active ? 'matched' : 'free';
 }
 
 /** A new route attempt must never take precedence over a pending finish. */

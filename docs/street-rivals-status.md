@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 22. Dezember 2026 · V525 · Serverversion vor TestFlight · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 22. Dezember 2026 · V526 · Start und Speicherung privater Sprints · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V525
+## Aktueller Prüfstand V526
+
+Die Bibliothek kann eine leere 404-Antwort als erfolgreichen Schreibzugriff melden. [V526](street-qa.md#v526) verlangt bei Solo und Ghost für die direkte Bestätigung HTTP 201 ohne Rückgabedaten und Fehler. Bei unklarem Ausgang prüft die App Kennung, Konto und Messwerte mit einer Leseanfrage. Eine unbestätigte Duellzeit bleibt auch bei verstellter Uhr geschützt. Sind die lokalen Daten nicht lesbar, prüft die App sie auf Wunsch erneut, ohne GPS einzuschalten.
+
+Alle sechs [Prüfungen von V525](https://github.com/Tokioace/Runnit/commit/7dd80ccbe39568e22adbaa90c04600b1710b8876/checks) bestanden mit 2.957 Tests und der unsignierten Vorbereitung 1.1 (1284). Die Umstellung des echten Servers, die signierte Verteilung über Apple und die Messabnahme am Gerät stehen aus.
+
+## Prüfstand V525
 
 Die bisherige Upload-Prüfung konnte veraltete Serverfunktionen mit gleichen Parametern und Rechten akzeptieren. [V525](ios-native-preview.md#v525) gleicht den geprüften Code der 16 öffentlichen Street-Funktionen und der zwei internen Implementierungen für Nachrichten und Crews ab. Vorbereitung und Upload verlangen die neue Antwort `runnit/street-v2`. Der echte Beta-Server bestand am 22. Dezember die 18 Eingangsprüfungen für 951. Alle 16 Street-Signaturen, die Sprint- und Street-Kennungen und das gemeinsame Replay fehlten noch. Vor der Umstellung bleiben Schreibpause und unabhängige Wiederherstellung erforderlich.
 
