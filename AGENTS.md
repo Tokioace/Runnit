@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 22.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V549
+Stand 22.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V550
 
 ## Jetzt einsteigen
 
@@ -18,6 +18,7 @@ Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritt
 
 - Vorrang seit 17.12. hat die externe Beta. Die Überarbeitung der Hände ist beendet. Creator und Replay parallel zur Integration weiterentwickeln. Die bisherige interne TestFlight-Diagnose ist keine externe Freigabe.
 - Eine eigene Art Direction prüft den vollständigen Ablauf mit der Referenzmatrix und realen Renderings, schlägt konkrete Verbesserungen vor und setzt die ausgewählten Entwürfe um. Regelmäßig die Übersicht aktualisieren und kleine Bildschirme, Fehlerzustände und Zwischenansichten einschließen.
+- V550 [Zeitpunkt des Überholens im Browsertest](docs/street-qa.md#v550). Die Mitte zwischen zwei Millisekunden direkt prüfen. Bei gleicher Entfernung müssen beide Blickrichtungen, die Kompaktansicht und der Neustart dieselbe Zeit verwenden.
 - V549 [Messlücken im gemeinsamen Replay](docs/street-qa.md#v549). Bei fehlender Abschnittszeit die betroffene Bahn kennzeichnen und den Vergleich offenlassen. Bei einem Perspektivwechsel weder eine Zeit noch einen Abschnittssieg aus der Zielmarke ableiten.
 - V548 [Versionsprüfung vor dem gehosteten Login](docs/street-qa.md#v548). Im getrennten Auth-Test zuerst beide öffentlichen Versionsantworten prüfen. Erst danach Zugangsdaten senden. Den manuellen Lauf auf `develop` erst nach Übernahme der geprüften Version starten.
 - V547 [Unterbrechung der Replay-Freigabe im Browser](docs/street-qa.md#v547). Bei der laufenden Wiedergabe die Fehlerantwort erst nach Versand der Statusanfrage und sichtbarer Bewegung auslösen. Die empfangene 502 und den Wechsel zur eigenen Spur getrennt nachweisen.

@@ -2576,3 +2576,11 @@ Im gerenderten 60-m-Duell mit den synthetischen Zeiten 9,001 und 9,002 s fehlte 
 Im Zweiervergleich zeigt die betroffene Zelle „Lücke“. Die zugängliche Beschriftung nennt „Zu wenige Messpunkte“. Der Sprung zum Abschnitt bleibt verfügbar. Keine Fahne für einen unvollständigen Vergleich. Die Zielzeiten und die Wertung bleiben unverändert.
 
 `tests/sprintReplay.test.mjs` rendert die React-Komponente aus beiden Blickrichtungen und bei einer Lücke auf beiden Bahnen. Auch den Ghost mit lückenhaften Abschnitten prüfen. `scripts/qa-replay-http.mjs` kontrolliert die Berechnung nach dem Abruf über PostgREST aus beiden Sitzungen mit und ohne Profil-Look. Beide Nachweise sind synthetisch. Auf iPhones die letzte Zeile in Hoch- und Querformat mit großer Schrift und VoiceOver kontrollieren.
+
+## V550
+
+Die frühere Intervallsuche mit 32 Schritten liefert bei einem synthetischen Wechsel nach genau 6.241,5 ms den Näherungswert 6.241,499999846565 ms. Das ergibt abgerundet 6.241 ms. Der Browserlauf V549 protokollierte die beiden Startwerte, aber keine Rohspuren. Damit lässt sich der Rundungsfall im Test reproduzieren, die genaue Stelle des damaligen Spurwechsels bleibt offen.
+
+Die Browserprüfung ermittelt die zwei benachbarten ganzzahligen Zeitpunkte aus den übermittelten relativen Positionen. Direkt in der Mitte entscheidet der Abstand der Bahnen über den näheren Zeitpunkt. Nur bei Gleichstand innerhalb von 10⁻¹² m und einem echten Seitenwechsel kommen beide Nachbarn infrage. Die erste Ansicht legt die Auswahl für die weiteren Ansichten fest. Auch beim erneuten Sprung in laufender Wiedergabe muss die Zeitlupe genau 750 ms vor diesem Zeitpunkt einsetzen.
+
+`tests/duelReplayDiagnostics.test.mjs` prüft den Halbwert und beide Seiten im Abstand von 0,000001 ms, eine ganze Millisekunde, fehlenden Wechsel und die falsche Richtung.

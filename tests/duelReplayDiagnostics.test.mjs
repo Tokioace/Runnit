@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {EventEmitter} from 'node:events'
 import test from 'node:test'
-import {observeReplayFrames,reportDuelFailure,watchReplayChecks} from '../scripts/qa-account-duel.mjs'
+import {nearestPassTicks,observeReplayFrames,reportDuelFailure,watchReplayChecks} from '../scripts/qa-account-duel.mjs'
 
 test('duel inspection keeps only the latest checks, including pending calls, without URLs or payloads',()=>{
   const page=new EventEmitter()
@@ -68,4 +68,14 @@ test('a failed diagnostic capture cannot replace or swallow the original duel fa
     assert.deepEqual(events,[['Duel check failed',context,original],['failure',3000],
       ...(stuck?[['Duel diagnostic screenshot unavailable']]:[])])
   }
+})
+
+test('the replay cut uses the nearest millisecond on both sides of a half-tick',()=>{
+  const ticks=ms=>nearestPassTicks(t=>(t-ms)*.0045,5250,7600)
+  assert.deepEqual(ticks(6241.5),[6241,6242])
+  assert.deepEqual(ticks(6241.499999),[6241])
+  assert.deepEqual(ticks(6241.500001),[6242])
+  assert.deepEqual(ticks(6242),[6242])
+  assert.throws(()=>nearestPassTicks(()=>0,5250,7600))
+  assert.throws(()=>nearestPassTicks(t=>6241.5-t,5250,7600))
 })

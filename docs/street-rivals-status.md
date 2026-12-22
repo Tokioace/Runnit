@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 22. Dezember 2026 · V549 · Messlücken im gemeinsamen Replay · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 22. Dezember 2026 · V550 · Zeitpunkt des Überholens im Browsertest · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V549
+## Aktueller Prüfstand V550
+
+In V549 waren die [2.980 Tests](https://github.com/Tokioace/Runnit/actions/runs/51142837105/job/157942831623) und der [isolierte Serververgleich](https://github.com/Tokioace/Runnit/actions/runs/51142836935/job/157942827282) erfolgreich. Der [Browsertest](https://github.com/Tokioace/Runnit/actions/runs/51142836856/job/157942828326) stoppte beim Sprung zur Überholzeitlupe. Die Anzeige stand bei 5.492 ms, die Testrechnung erwartete 5.491 ms.
+
+[V550](street-qa.md#v550) korrigiert die unabhängige Berechnung im Browsertest. Der Player, die Zielzeiten und die Wertung bleiben unverändert. Im erneuten Browserlauf auf beide Perspektiven und den Neustart bei 320 Pixeln achten. Echte Geräte, gehostete Konten, die visuelle Abnahme und TestFlight bleiben offen.
+
+## Prüfstand V549
 
 V548 bestand [2.979 Tests](https://github.com/Tokioace/Runnit/actions/runs/51138212032/job/157926590195) und die [isolierte Serverprüfung](https://github.com/Tokioace/Runnit/actions/runs/51138212031/job/157926591977). Im [Browsertest](https://github.com/Tokioace/Runnit/actions/runs/51138212086/job/157926592465) blieben bei der simulierten Wiederanmeldung von 951 der 60-m-Bestwert, der lokale Ghost und der Look erhalten. Die [iOS-Vorbereitung](https://github.com/Tokioace/Runnit/actions/runs/51138212096) lief ohne signiertes Archiv und ohne Upload.
 

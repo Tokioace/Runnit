@@ -964,6 +964,27 @@ export function observeReplayFrames(){
   }
 }
 
+// The synthetic chase has one crossing. Search to adjacent integer ticks,
+// then test the half-millisecond boundary directly. A rounded midpoint
+// after a fixed iteration count can fall on the wrong side of an exact tie.
+export function nearestPassTicks(delta,low,high){
+  assert.ok(Number.isSafeInteger(low)&&Number.isSafeInteger(high)&&low<high)
+  assert.ok(delta(low)<0&&delta(high)>0)
+  while(high-low>1){
+    const mid=low+Math.floor((high-low)/2)
+    if(delta(mid)>0)high=mid
+    else low=mid
+  }
+  const gap=delta(low+.5)
+  assert.ok(Number.isFinite(gap))
+  // Only floating-point noise in metres, never a one-tick allowance.
+  if(Math.abs(gap)<=1e-12){
+    assert.ok(delta(low)<0&&delta(high)>0)
+    return [low,high]
+  }
+  return [gap>0?low:high]
+}
+
 // Both runners finish their independent local replay checks before either
 // opens sharing. No stored traces, account metadata or consent on entry.
 function sharedDuelReplay(duel,results,output){
@@ -1123,6 +1144,7 @@ function sharedDuelReplay(duel,results,output){
   // Use the two existing guest visits. At 5.25 s the upper lane is
   // chasing, so its label must fit all four lines below the expand button.
   const pursuitMs=5250
+  let sharedPassMs
   async function inspectInlineFlags(page,lane,compact){
     const width=page.viewportSize().width
     assert.equal(width,compact?320:390)
@@ -1298,14 +1320,7 @@ function sharedDuelReplay(duel,results,output){
     // Locate the interpolated crossover independently of the bookmark.
     // The host is behind at 5.25 s and clearly ahead at 7.6 s.
     const delta=t=>atTime(runs.get(host).points,t)-atTime(runs.get(peer).points,t)
-    let low=chase,high=7600
-    assert.ok(delta(low)<0&&delta(high)>0)
-    for(let i=0;i<32;i++){
-      const mid=(low+high)/2
-      if(delta(mid)>0)high=mid
-      else low=mid
-    }
-    const passMs=Math.round((low+high)/2)
+    const nearest=nearestPassTicks(delta,chase,7600)
     const pass=theater.getByRole('button',{name:'Überholen in Zeitlupe',exact:true})
     await pass.waitFor({timeout:5000})
     assert.ok(await pass.evaluate(el=>{
@@ -1328,7 +1343,10 @@ function sharedDuelReplay(duel,results,output){
     })
     await pass.click()
     await button(theater,'Replay starten').waitFor()
-    assert.equal(Number(await clock.inputValue()),passMs-750)
+    const passMs=Number(await clock.inputValue())+750
+    assert.ok(nearest.includes(passMs),'Overtake '+passMs+' ms must match '+nearest.join(' or ')+' ms')
+    sharedPassMs??=passMs
+    assert.equal(passMs,sharedPassMs,'Both perspectives and the compact player must agree exactly')
     if(compact){
       // Restart the cut while it is actually playing. Let the app clock,
       // not a slider seek, carry both runners past the crossover.
