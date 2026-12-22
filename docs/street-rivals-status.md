@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 22. Dezember 2026 · V547 · Unterbrechung der Replay-Freigabe im Browser · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 22. Dezember 2026 · V548 · Versionsprüfung vor dem gehosteten Login · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V547
+## Aktueller Prüfstand V548
+
+Der [Browsertest in V547](https://github.com/Tokioace/Runnit/actions/runs/51133159917/job/157908964284) hat bei laufender Wiedergabe die unterbrochene Freigabe und den Rückwechsel zur eigenen Spur bestätigt. Alle sechs Prüfungen waren erfolgreich.
+
+[V548](street-qa.md#v548) prüft vor der ersten Anmeldung im getrennten Testprojekt, ob der Server die erwarteten Sprint- und Street-Versionen meldet. Der gehostete Test mit zwei künstlichen Konten, die Serverumstellung mit Kontenerhalt, die Geräteabnahme und der signierte externe TestFlight-Build bleiben offen.
+
+## Prüfstand V547
 
 Beim [ersten V546-Lauf](https://github.com/Tokioace/Runnit/actions/runs/51122781636/job/157872757810) zeigte der Browser die Fehlermeldung, bevor die geplante Störung der Freigabeabfrage ankam. Die Diagnose erfasste nur den Login mit HTTP 200. Der [zweite Lauf](https://github.com/Tokioace/Runnit/actions/runs/51122781636/job/157881763085) erreichte die Statusabfrage mit HTTP 502 und bestätigte auch die Creator-Vorschauen nach zwei simulierten Grafikfehlern. Die Ursache des Zeitverzugs bleibt offen.
 

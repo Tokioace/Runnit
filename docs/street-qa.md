@@ -2562,3 +2562,9 @@ In einer Simulation mit sieben sichtbaren Oberteilen und zwei aufeinanderfolgend
 Im 60-m-Duell bei 500 ms und Vierteltempo eine erfolgreiche Statusantwort abwarten. Die nächste reguläre Statusanfrage des ersten Kontos muss beim Testserver eintreffen. Erst dann dort die Antwort kurz zurückhalten und im Browser die Wiedergabe starten. Sobald die Uhr weiterläuft und beide Bahnen angezeigt werden, liefert der Testserver HTTP 502. Kein Anhalten der Systemzeit und keine Verlängerung der Freigabe.
 
 In „Replay interruption“ müssen `moving` und `failureDelivered` wahr sein. Letzteres erfordert eine im Browser beobachtete 502 auf die Statusabfrage. Die Fehlermeldung allein genügt nicht. Innerhalb des bisherigen 15-Sekunden-Limits müssen Antwort und Meldung vorliegen. Die Gegenspur und das fremde Modell müssen verschwinden, die eigene Uhr muss am Unterbrechungspunkt stehen bleiben. Zur Wiederaufnahme erneut Status und Spuren abrufen. Auf echten Geräten das Verhalten unter Grafiklast separat prüfen.
+
+## V548
+
+Der [manuelle Auth-Test](hosted-auth-smoke.md#v548) fragt die beiden öffentlichen Versionsfunktionen über denselben REST-Zugang wie die anschließenden Profil- und Verlaufstests ab. Der simulierte Transport verlangt die richtigen Pfade, den aktuellen Client-Header und einen leeren JSON-Parameter ohne Sitzung. Beide Antworten müssen vor der ersten Passwortanfrage vorliegen.
+
+Je Funktion prüfen die Tests elf Fehlerfälle einschließlich fehlender Funktion, unvollständiger Antwort, falscher Version, ungültigem JSON und Verbindungsfehler. In jedem Fall muss die Aufrufliste an der betroffenen Funktion enden und die Zahl der Testsitzungen bei null bleiben. Der Test verwendet lokale Antwortattrappen. Für den gehosteten Lauf die Voraussetzungen aus [R03](https://github.com/Tokioace/Runnit/issues/399) beachten.

@@ -11,12 +11,27 @@ test('hosted smoke refuses production and missing explicit synthetic identity',(
  const config=readConfig(env);assert.equal(config.url,'https://abcdefghijklmnopqrst.supabase.co');
  for(const change of [{RUNNIT_NATIVE_TEST_REF:'fcbffqcmvgdojsdfwgyt'},{RUNNIT_NATIVE_TEST_REF:'jyimbfnrqszduomisvfj'},{RUNNIT_NATIVE_TEST_DATA_CONFIRMED:''},{RUNNIT_NATIVE_TEST_PUBLISHABLE_KEY:'sb_secret_never'},{RUNNIT_API_TEST_EMAIL_A:'real@example.invalid'},{RUNNIT_API_TEST_ID_B:idA},{RUNNIT_API_TEST_PASSWORD_A:''}])assert.throws(()=>readConfig({...env,...change}));
 });
+const capabilities=[
+ ['/rest/v1/rpc/runnit_sprint_capability','runnit/sprint-60-v1'],
+ ['/rest/v1/rpc/runnit_street_capability','runnit/street-v2']
+];
 function fixture({leak=false,stale=false,error=false,revokedRefresh=false,badRotation=false,badRejection=false,profileLeak=false,emptyProfile=false,badColumnDenial=false,badNickname=false,guestProfileLeak=false,invalidExpiry=false,nearExpiry=false,expireOnLogout=false,invalidateOnRotation=false,badRole=false}={}){
  const sessions=new Map(),tokens=new Map(),refreshes=new Map(),consentReads=[];let sequence=0,logoutCount=0,refreshCount=0,clock=1000000;
  const reply=(data,status=200)=>({ok:status>=200&&status<300,status,json:async()=>data});
  const request=async(url,opts)=>{
   const u=new URL(url);assert.equal(u.hostname,'abcdefghijklmnopqrst.supabase.co');assert.equal(opts.redirect,'error');assert.equal(opts.cache,'no-store');assert.ok(opts.signal);
   assert.equal(opts.headers.apikey,env.RUNNIT_NATIVE_TEST_PUBLISHABLE_KEY);
+  if(u.pathname.startsWith('/rest/v1/rpc/')){
+   assert.equal(sessions.size,0);
+   assert.equal(opts.method,'POST');
+   assert.equal(opts.body,'{}');
+   assert.equal(u.search,'');
+   assert.deepEqual(opts.headers,{apikey:env.RUNNIT_NATIVE_TEST_PUBLISHABLE_KEY,accept:'application/json',
+    'x-client-info':'runnit/sprint-60-v1','content-type':'application/json'});
+   const entry=capabilities.find(([path])=>path===u.pathname);
+   assert.ok(entry);
+   return reply(entry[1]);
+  }
   const token=opts.headers.authorization?.slice(7);
   function issue(session,previous){
    const t='fake.'+Buffer.from(JSON.stringify({sub:session.id,session_id:session.sid,role:badRole?'anon':'authenticated',exp:invalidExpiry?undefined:nearExpiry?1020:4600})).toString('base64url')+'.'+(++sequence);
@@ -84,6 +99,39 @@ function fixture({leak=false,stale=false,error=false,revokedRefresh=false,badRot
  };
  return {request,sessions,consentReads,now:()=>clock,get logoutCount(){return logoutCount;},get refreshCount(){return refreshCount;}};
 }
+test('both public versions are required in order before the first password request',async()=>{
+ const f=fixture(),paths=[];
+ const result=await runAuthSmoke(readConfig(env),async(url,opts)=>{
+  paths.push(new URL(url).pathname);
+  return f.request(url,opts);
+ },f.now);
+ assert.deepEqual(paths.slice(0,3),[...capabilities.map(([path])=>path),'/auth/v1/token']);
+ assert.equal(result.sprintCapability,true);
+ assert.equal(result.streetCapability,true);
+});
+
+test('missing, stale or malformed capability replies stop before credentials or protected reads',async()=>{
+ for(const [index,[path,expected]] of capabilities.entries()){
+  for(const respond of [
+   ()=>Response.json(expected,{status:206}),()=>Response.json({code:'PGRST202'},{status:404}),
+   ()=>Response.json(expected,{status:403}),()=>Response.json(expected,{status:503}),
+   ()=>Response.json(null),()=>Response.json([expected]),()=>Response.json({version:expected}),
+   ()=>Response.json('runnit/street-v1'),()=>Response.json(capabilities[1-index][1]),
+   ()=>new Response('invalid'),()=>{throw Error('offline');}
+  ]){
+   const f=fixture(),paths=[];
+   await assert.rejects(runAuthSmoke(readConfig(env),async(url,opts)=>{
+    const current=new URL(url).pathname;
+    paths.push(current);
+    const valid=await f.request(url,opts);
+    return current===path?respond():valid;
+   },f.now),/capability|Test API request failed/);
+   assert.deepEqual(paths,capabilities.slice(0,index+1).map(([name])=>name));
+   assert.equal(f.sessions.size,0);
+  }
+ }
+});
+
 test('real request contract proves independent sessions and explicit revoked bearer denial',async()=>{
  const f=fixture();const result=await runAuthSmoke(readConfig(env),f.request,f.now);
  assert.equal(result.sprintHistoryCompatibility,true);assert.equal(result.privateGhostIsolation,true);

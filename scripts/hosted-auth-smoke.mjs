@@ -114,6 +114,11 @@ export async function runAuthSmoke(config,request=fetch,now=Date.now){
   requireThat(response.status===403&&!response.ok,'Restricted profile column not explicitly denied');
   await privilegeRejection(response,'Profile column');
  }
+ // Match the app's public version discovery before sending any login data.
+ for(const [name,expected] of [['sprint',modern],['street','runnit/street-v2']]){
+  const response=await call('/rest/v1/rpc/runnit_'+name+'_capability',{method:'POST',body:{},clientInfo:modern});
+  requireThat(response.status===200&&await json(response,name+' capability')===expected,name+' capability mismatch');
+ }
  const [a,b]=accounts;
  // Check the same URLs on either side of the compatibility switch. Query
  // one distance at a time so newer runs cannot hide a missing distance.
@@ -195,7 +200,7 @@ export async function runAuthSmoke(config,request=fetch,now=Date.now){
   own(await rows('runner_stats_preferences',secondRefreshed.token,'user_id=eq.'+a.id),a.id,'user_id');
   await ghostHistory(secondRefreshed.token,modern);
   await logout(secondRefreshed);await logout(peer);
-  report={sprintHistoryCompatibility:true,privateGhostIsolation:true,passwordSignIn:true,privateOwnRows:true,crossAccountDenied:true,guestDenied:true,
+  report={sprintCapability:true,streetCapability:true,sprintHistoryCompatibility:true,privateGhostIsolation:true,passwordSignIn:true,privateOwnRows:true,crossAccountDenied:true,guestDenied:true,
    ownLeaderboardConsentReadable:true,publicNicknameReadable:true,privateProfileColumnsDenied:true,guestProfileDenied:true,
    revokedBearerDenied:true,revocationBeforeTokenExpiry:true,independentSessionRetained:true,localLogout:true,
    refreshRotation:true,revokedRefreshDenied:true,independentRefreshRetained:true};
@@ -210,5 +215,5 @@ export async function runAuthSmoke(config,request=fetch,now=Date.now){
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  // Fixed, non-sensitive error messages; never log response bodies or credentials.
  try{console.log(JSON.stringify(await runAuthSmoke(readConfig(process.env))));}
- catch{console.error('Auth API smoke failed; verify synthetic fixtures, RLS, logout and connectivity.');process.exitCode=1;}
+ catch{console.error('Auth API smoke failed; verify capabilities, synthetic fixtures, RLS, logout and connectivity.');process.exitCode=1;}
 }
