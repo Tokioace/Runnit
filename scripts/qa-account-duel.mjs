@@ -60,8 +60,8 @@ function watchProfileUploads(){
       window.qaStartPortraitUpload=true
     }
     if(!subject(this.canvas)||this.isContextLost())return result
-    const vertex=target===this.ARRAY_BUFFER&&data instanceof Uint8Array
-    const index=target===this.ELEMENT_ARRAY_BUFFER&&data instanceof Uint32Array
+    const vertex=target===this.ARRAY_BUFFER && data instanceof Uint8Array
+    const index=target===this.ELEMENT_ARRAY_BUFFER && data instanceof Uint32Array
     if(vertex||index){
       const binding=this.getParameter(vertex?this.ARRAY_BUFFER_BINDING:this.ELEMENT_ARRAY_BUFFER_BINDING)
       const start=args[1]??0

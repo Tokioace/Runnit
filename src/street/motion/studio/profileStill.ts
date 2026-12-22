@@ -15,11 +15,22 @@ async function capture(kit:Look,request:AbortController,portraitOnly:boolean):Pr
   let athlete:Awaited<ReturnType<typeof openAthlete>>
   const {signal}=request
   function take(frame:Cut,width:number,height:number){
-    target.width=width
-    target.height=height
     if(!athlete?.draw(-.32,false,hideShield(id,kit.accessory),0,0,{frame,look:kit,width,height}))throw Error('No profile frame')
-    target.getContext('2d')!.drawImage(stage,0,0,width,height)
-    const image=target.toDataURL('image/webp',.94)
+    function encode(w:number,h:number){
+      target.width=w
+      target.height=h
+      target.getContext('2d')!.drawImage(stage,0,0,w,h)
+      return target.toDataURL('image/webp',.94)
+    }
+    // The full figure can fill the profile podium. Reuse its existing 2x
+    // framebuffer without another draw or a larger persistent image.
+    if(frame==='body'&&stage.width===2*width&&stage.height===2*height){
+      try{
+        const full=encode(stage.width,stage.height)
+        if(isRunnerImage(full))return full
+      }catch{ /* Retry at the original size on constrained devices. */ }
+    }
+    const image=encode(width,height)
     if(!isRunnerImage(image))throw Error('Invalid profile frame')
     return image
   }

@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 22. Dezember 2026 · V552 · Umkreissuche nach der Wiederherstellung · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 22. Dezember 2026 · V553 · Profil nach Wiederherstellung · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V552
+## Aktueller Prüfstand V553
+
+Für V552 sind [Serverprüfung](https://github.com/Tokioace/Runnit/actions/runs/51183576888), [Qualitätsprüfungen](https://github.com/Tokioace/Runnit/actions/runs/51183576863) und [iOS-Projektvorbereitung](https://github.com/Tokioace/Runnit/actions/runs/51183576885) erfolgreich. Der signierte Upload wurde übersprungen.
+
+[V553](street-qa.md#v553) verbessert das Ganzkörperbild, wenn nach der Wiederherstellung nur die Einstellungen des Runners zur Verfügung stehen. Der lokale Bildvergleich umfasst beide Modelle und das gemeinsame 60-m-Replay aus beiden Perspektiven. Die Wiederherstellung mit echten Konten im dafür vorgesehenen Testprojekt, die Sichtprüfung auf iPhones, die Feldmessungen und die externe Verteilung bleiben offen.
+
+## Prüfstand V552
 
 V551 bestand den [Browsertest](https://github.com/Tokioace/Runnit/actions/runs/51158415259), die [Qualitätsprüfungen](https://github.com/Tokioace/Runnit/actions/runs/51158415434) und die [isolierte Serverprüfung](https://github.com/Tokioace/Runnit/actions/runs/51158415222).
 
