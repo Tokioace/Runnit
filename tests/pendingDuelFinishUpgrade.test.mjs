@@ -338,3 +338,45 @@ test('a clock rollback during the exact lookup prevents switching to a new ready
   clock=now
   assert.equal(readPendingDuelId(userId),duelId)
 })
+
+test('manual status check distinguishes a suspended, replaced or removed 60 m finish',async t=>{
+  const {data}=fixture(t)
+  const map=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8')
+  const start=map.indexOf('const check = checkRecoveryRef.current;')
+  const end=map.indexOf('}}>{checkingFinish',start)
+  assert.ok(start>0 && end>start)
+  const now=Date.now()
+  let clock=now
+  t.mock.method(Date,'now',()=>clock)
+  for(const outcome of ['clock','replace','remove','unchanged','retired']){
+    clock=now
+    const saved=JSON.stringify({...finish,startedAt:now-20000})
+    data.set(v2,saved)
+    const notices=[],ids=[],holds=[]
+    const finishAccountRef={current:userId}
+    const check=async()=>{
+      if(outcome==='clock')clock-=120000
+      if(outcome==='replace')data.set(v2,JSON.stringify({...finish,duelId:next,startedAt:now-15000}))
+      if(outcome==='remove')data.delete(v2)
+      if(outcome==='retired')finishAccountRef.current=null
+    }
+    const ctx={
+      checkRecoveryRef:{current:check},checkingFinish:false,finishAccountRef,authUser:{id:userId},
+      activeDuelIdRef:{current:duelId},unconfirmedRecoveryHintRef:{current:duelId},recoveredFinishId:duelId,
+      setCheckingFinish:()=>{},setRaceNotice:value=>{if(value)notices.push(value)},
+      setRecoveredFinishId:id=>ids.push(id),setFinishClockConflict:value=>holds.push(value),
+      readPendingDuelId,hasFinishClockConflict,reserveStoredDuel:()=>ids.push(readPendingDuelId(userId))
+    }
+    await new Function(...Object.keys(ctx),'return (async()=>{'+map.slice(start,end)+'})()')(...Object.values(ctx))
+    if(outcome==='remove')assert.match(notices[0],/Keine lokale Zielzeit/)
+    else if(outcome==='unchanged')assert.match(notices[0],/Rennstatus noch offen/)
+    else assert.deepEqual(notices,[],outcome)
+    assert.deepEqual(ids,outcome==='replace'?[next]:outcome==='remove'?[null]:[],outcome)
+    assert.deepEqual(holds,outcome==='clock'?[true]:[],outcome)
+    if(outcome==='clock'){
+      assert.equal(data.get(v2),saved)
+      clock=now
+      assert.equal(readPendingDuelId(userId),duelId)
+    }
+  }
+})

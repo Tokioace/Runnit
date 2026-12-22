@@ -2030,6 +2030,8 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
     });
     requestMatchRecoveryRef.current = queue.request;
     checkRecoveryRef.current = queue.requestAndWait;
+    // A retired queue cannot release the new view's action on completion.
+    setCheckingFinish(false);
     const whenVisible = () => {
       if (document.visibilityState === 'visible') {
         queue.request();
@@ -3392,12 +3394,24 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
             const check = checkRecoveryRef.current;
             if (!check || checkingFinish || finishAccountRef.current !== authUser.id ||
                 activeDuelIdRef.current !== recoveredFinishId) return;
+            setRaceNotice(null);
             setCheckingFinish(true);
             await check();
             if (checkRecoveryRef.current !== check || finishAccountRef.current !== authUser.id) return;
             setCheckingFinish(false);
             if (unconfirmedRecoveryHintRef.current !== recoveredFinishId) return;
-            if (readPendingDuelId(authUser.id) !== recoveredFinishId) {
+            // A reading can disappear temporarily if the clock changed
+            // during the request. Another tab can also reserve a new one.
+            const pending = readPendingDuelId(authUser.id);
+            if (!pending && hasFinishClockConflict(authUser.id)) {
+              setFinishClockConflict(true);
+              return;
+            }
+            if (pending && pending !== recoveredFinishId) {
+              reserveStoredDuel();
+              return;
+            }
+            if (!pending) {
               setRecoveredFinishId(null);
               setRaceNotice('Keine lokale Zielzeit mehr verfügbar.');
             } else setRaceNotice('Rennstatus noch offen. Deine Zielzeit bleibt vorerst auf diesem Gerät.');

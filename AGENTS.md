@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 22.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V520
+Stand 22.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V521
 
 ## Jetzt einsteigen
 
@@ -18,6 +18,7 @@ Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritt
 
 - Vorrang seit 17.12. hat die externe Beta. Die Überarbeitung der Hände ist beendet. Creator und Replay parallel zur Integration weiterentwickeln. Die bisherige interne TestFlight-Diagnose ist keine externe Freigabe.
 - Eine eigene Art Direction prüft den vollständigen Ablauf mit der Referenzmatrix und realen Renderings, schlägt konkrete Verbesserungen vor und setzt die ausgewählten Entwürfe um. Regelmäßig die Übersicht aktualisieren und kleine Bildschirme, Fehlerzustände und Zwischenansichten einschließen.
+- V521 [Uhrwechsel beim Prüfen](docs/street-qa.md#v521). Eine zurückgestellte Uhr oder ein neuer Zieleinlauf in einem zweiten Fenster dürfen bei der manuellen Abfrage keine Verlustmeldung auslösen. Bei einem einzelnen eintreffenden Duell die Ursache der Startsperre erklären. Keine Zeit vor Bestätigung als gewertet darstellen.
 - V520 [Karte bei offener Zielzeit](docs/street-qa.md#v520). Bei offener Bestätigung oder Zeitkonflikt müssen Liste, Startpunktwahl und Kartenmarker zur Wiederherstellung passen. Die lokal gesicherte Zeit bleibt bis zum Nachweis des Ergebnisses unbestätigt. Keine erfundenen Benutzernamen in offenen Duellen.
 - V519 [Sitzungen nach der Wiederherstellung](docs/street-qa.md#v519). Die schreibfreie Bestandsprüfung muss auch bei zwei identischen Kopien eine unbrauchbare ID-Vergabe erkennen. Sitzungswechsel ausschließlich auf der synthetischen PG17-Kopie erproben. Die echte Sicherung, der Auth-Dienst und das iPhone bleiben getrennte Nachweise.
 - V518 [Verspätete Erneuerung](docs/street-qa.md#v518). Die gespeicherte Anmeldung vor und nach der Erneuerungsanfrage gegen die ursprüngliche Sitzung prüfen. Eine alte Antwort darf die inzwischen aktive Anmeldung weder ersetzen noch löschen. Keine Schlüsselbundwerte in den Browser übernehmen.

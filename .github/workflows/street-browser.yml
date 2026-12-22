@@ -208,6 +208,8 @@ jobs:
             screens/realtime/realtime-clock-hold-390.png
             screens/realtime/realtime-pending-390.png
             screens/realtime/realtime-recovery-offer-390.png
+            screens/realtime/realtime-recovery-offer-320.png
+            screens/realtime/realtime-clock-offer-390.png
             screens/realtime/realtime-pending-320.png
             screens/realtime/realtime-clock-hold-844.png
       - name: Assemble the visual comparison sheets

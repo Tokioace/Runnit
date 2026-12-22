@@ -32,6 +32,7 @@ let opponentMs,resultsOffline=false,failedReads=0
 const holdResults=Promise.withResolvers(),holdRepeat=Promise.withResolvers()
 const tie=process.env.STREET_QA_DUEL_TIE==='1'
 const admission=Promise.withResolvers(),terminal=Promise.withResolvers(),manual=Promise.withResolvers()
+const manualClock=Promise.withResolvers()
 // No Realtime INSERT announces this offer. Headerless subscriptions
 // cannot see an open 60 m row, even on a fully connected client.
 const silentOffer={id:id(10),host_user_id:peer,status:'open',target_distance_m:60,
@@ -119,6 +120,7 @@ async function respond(route){
       if(phase==='list-unavailable')return send([confirmedFinish])
       if(['another-tab','restore','unconfirmed'].includes(phase))return send([])
       if(phase==='manual'){await manual.promise;return send([])}
+      if(phase==='manual-clock'){await manualClock.promise;return send([])}
       assert.equal(phase,'rejoined')
       await terminal.promise
       return send([{...duel,status:'abandoned'}])
@@ -213,6 +215,18 @@ try{
         await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))
       })
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+      if(scene==='realtime-recovery-offer'||scene==='realtime-clock-offer'){
+        const kind=scene==='realtime-clock-offer'?'clock':'pending'
+        const note=page.locator('[data-finish-note="'+kind+'"]')
+        assert.match(await note.innerText(),kind==='clock'?/Automatische Uhrzeit/i:/Bestätigung vom Server/i)
+        assert.ok(await note.evaluate(el=>{
+          const feed=el.closest('.st-map-entries')
+          const rect=el.getBoundingClientRect()
+          return rect.height>0 && rect.top>=el.previousElementSibling.getBoundingClientRect().bottom &&
+            rect.bottom<=feed.getBoundingClientRect().bottom+1 && feed.scrollWidth<=feed.clientWidth+1 &&
+            el.contains(document.elementFromPoint(rect.x+rect.width/2,rect.bottom-4))
+        }),'Saved finish details outside the visible list at '+width)
+      }
       if(recovery){
         const panel=page.locator('.runnit-arcade-map-list')
         const details=panel.locator('[data-recovery="'+(clockHold?'clock':'pending')+'"]')
@@ -411,7 +425,8 @@ try{
       if(sessionStorage.getItem('test-clock-hold')!=='once')return
       sessionStorage.removeItem('test-clock-hold')
       const now=Date.now
-      Date.now=()=>now()-120000
+      window.suspendClock=()=>{Date.now=()=>now()-120000}
+      window.suspendClock()
       window.correctClock=()=>{Date.now=now}
     })
     await page.evaluate(()=>sessionStorage.setItem('test-clock-hold','once'))
@@ -458,6 +473,26 @@ try{
     assert.equal(await blocked.getByRole('button',{name:/BEITRETEN/i}).count(),0)
     assert.equal(await page.getByRole('button',{name:/Eigenes 1v1 starten/i}).count(),0)
     await capture('realtime-recovery-offer')
+    phase='manual-clock'
+    await check.click()
+    await until(()=>reads.includes('manual-clock:exact'),'in-flight manual check before rollback')
+    await page.evaluate(()=>window.suspendClock())
+    manualClock.resolve()
+    await clockNotice.waitFor()
+    await blocked.getByText('Erst Uhrzeit prüfen',{exact:true}).waitFor()
+    await capture('realtime-clock-offer')
+    assert.equal(await page.getByText(/Keine lokale Zielzeit/).count(),0)
+    assert.deepEqual(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key),pending)
+    phase='restore'
+    const restores=reads.filter(r=>r==='restore:exact').length
+    await page.evaluate(()=>{
+      window.correctClock()
+      window.dispatchEvent(new Event('online'))
+    })
+    await until(()=>reads.filter(r=>r==='restore:exact').length>restores,'manual check after clock correction')
+    await check.waitFor()
+    assert.ok(await check.isEnabled())
+    console.log('60 m manual status check protected through clock rollback with an incoming 100 m offer')
     joins[2].update({...competing,status:'cancelled'})
     await blocked.waitFor({state:'detached'})
     phase='manual'

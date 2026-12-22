@@ -209,9 +209,16 @@
 .dark [data-street-map] .st-offer-guide svg {color:var(--aero-lime);flex:none}
 .dark [data-street-map] .st-offer-guide b {display:block;color:white;font:italic 850 1rem var(--aero-font)}
 .dark [data-street-map] .st-offer-guide span {flex:1}
+.dark [data-street-map] .st-offer-guide[data-finish-note] {
+  overflow-wrap:anywhere;gap:10px;padding:10px 12px;
+}
+.dark [data-street-map] [data-finish-note] b {line-height:1.14;margin-bottom:3px}
+.dark [data-street-map] [data-finish-note=clock] svg {color:#ffdc81}
 @media(max-height:610px){
   .dark [data-street-map] .runnit-arcade-map-list {padding:10px 8px}
   .dark [data-street-map] .is-list-card {padding:9px}
+  .dark [data-street-map] .st-offer-guide[data-finish-note] {padding:6px 8px;gap:6px;font-size:.81rem}
+  .dark [data-street-map] [data-finish-note] b {font-size:.91rem}
 }
 .dark [data-street-map] .runnit-host-setup-panel {border:1px solid #b1edff;border-radius:24px;background:var(--aero-glass);box-shadow:var(--aero-rim)}
 .dark [data-street-map] .runnit-gl-canvas:not(.is-offline) .maplibregl-canvas-container::after {

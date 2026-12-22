@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 22. Dezember 2026 · V520 · Rennkarte bei offener Zielzeit · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 22. Dezember 2026 · V521 · Zielzeit bei einem Uhrwechsel während der Prüfung · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V520
+## Aktueller Prüfstand V521
+
+Beim manuellen Abgleich einer 60-m-Zeit konnte ein Uhrsprung die Meldung „Keine lokale Zielzeit mehr verfügbar“ auslösen, obwohl der Beleg vorhanden war. Der Test in [V521](street-qa.md#v521) reproduzierte den Fehler. Nach der Korrektur unterscheidet die App zwischen Uhrkonflikt, ersetztem und entferntem Beleg. Bei einer einzelnen fremden Ausschreibung zeigt die Liste, warum der nächste Start warten muss.
+
+Alle sechs [Prüfungen von V520](https://github.com/Tokioace/Runnit/commit/4c5276a54c6c8f8e15f861682347148462617c24/checks) bestanden mit 2.937 Tests und unsignierter iOS-Vorbereitung 1.1 (1279). Die fünf Browserbilder zeigten lesbare Anweisungen bis 320 Pixel Breite und im Querformat. Unter dem einzelnen 100-m-Angebot blieb viel dunkle Fläche. V521 nutzt dort die helle Bahn der regulären Einzelansicht. Die echte 951-Wiederherstellung, Serverumstellung, iPhone-Abnahme, Signierung und externe Verteilung stehen aus.
+
+## Prüfstand V520
 
 [V520](street-qa.md#v520) ersetzt den Startaufruf bei einer noch ungeklärten Zielzeit durch den passenden nächsten Schritt. Die Karte bleibt verfügbar. Liste und Kartenmarker erklären die Sperre auch bei einem neu eintreffenden Duell. Fehlt ein bestätigter Name, zeigt die App den freien Platz.
 

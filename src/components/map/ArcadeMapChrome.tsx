@@ -192,6 +192,16 @@ export default function ArcadeMapChrome({
             {orderedEntries.map((entry) => (
               <ArcadeRunCard street={street} key={entry.id} entry={entry} selected={entry.id === selectedId} onJoin={onJoin} onCancel={onCancel} />
             ))}
+            {street && finishRecovery && entries.length === 1 && !entries[0].isOwn && !discoveryError && !listNotice &&
+              <div className="st-offer-guide" data-finish-note={finishRecovery}>
+                {finishRecovery === 'clock' ? <>
+                  <Clock3 size={24} aria-hidden/>
+                  <span><b>Automatische Uhrzeit aktivieren</b>Kehre danach zu RUNNIT zurück.</span>
+                </> : <>
+                  <Timer size={24} aria-hidden/>
+                  <span><b>Letzter Sprint lokal gesichert</b>Die Bestätigung vom Server fehlt.</span>
+                </>}
+              </div>}
             {canReviewSprint?.() &&
               <Link className="st-offer-guide" to="/leaderboard?distance=60" aria-label="60 m · Server prüfen"
                 onClick={event=>{if(!canReviewSprint())event.preventDefault()}}>
