@@ -319,6 +319,7 @@ inventory "$restored_db" >/dev/null
 # Run the catalog query unchanged, then perturb only the isolated restored
 # copy inside the rollback-only test. The duel simulation needs pristine ACLs.
 { echo 'CREATE TEMP VIEW replay_report AS'; cat duel_replay_preflight.sql; } > replay_preflight_ci.sql
+{ echo 'CREATE TEMP VIEW sweep_report AS'; cat duel_replay_worker_health.sql; } > sweep_health_ci.sql
 "${sql[@]}" -d "$restored_db" -f test_duel_replay_preflight.sql
 echo '[sprint-consent] replay catalog and rollback-only negative controls verified'
 bash test_ready_wait.sh

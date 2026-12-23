@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Im [Wiederherstellungstest](db/release-candidates/test_sprint_duel.sh) muss die Replay-Freigabe bei einer gesperrten abgelaufenen Zeile schließen und nach dem Aufräumen zurückkehren. Die Prüfung des Zeitplans verwendet einen simulierten Katalog. Den tatsächlichen Lauf auf RUNNIT-BETA getrennt belegen.
+
 Bei Strecken zwischen „Diese Sitzung“ und „Privat“ unterscheiden. Auf dem iPhone keine Browserbegriffe für Entwürfe verwenden. Eine dauerhafte Speicherung im Konto erst nach Bestätigung anzeigen.
 
 Eine gemeinsame Beta auf dem bestehenden Zweig. Kein zusätzlicher Testbranch. Bei der Übernahme von 951 die Installationsdatei und den Schlüsselbund erhalten. Die Zeitgrenze für gemeinsame Replays gilt auch bei pausierter WebView. Vor Aktivierung den [Löschlauf](docs/duel-replay.md#ablauf-und-löschung) samt Rückstand und Wiederanlauf prüfen. Die bestehende Bereinigung abgelaufener Duelle auf RUNNIT-BETA hat zehn erfolgreiche Minutenläufe gezeigt. Sie umfasst keine Replays.

@@ -24,6 +24,10 @@ Beide Antworten erneut gegen die bestätigten Konten, Distanz und Zeiten prüfen
 
 ## Ablauf und Löschung
 
+Ein Löschlauf mit null entfernten Zeilen kann einen Rückstand haben. Der [Paralleltest](../db/release-candidates/test_sprint_duel.sh) sperrt einen abgelaufenen leeren Beleg. Die Bereinigung muss ihn überspringen, die bisherige Bestätigung zurücknehmen und damit das Angebot einer neuen Freigabe für das 60-m-Duell sperren. Erst nach Freigabe der Zeile und erfolgreichem Folgelauf darf das Angebot wieder erscheinen.
+
+Der Betriebscheck verlangt genau einen passenden Zeitplan. Auch ein zweiter pausierter Auftrag mit demselben Bereinigungsaufruf löst eine Warnung aus. Der [isolierte Katalogtest](../db/release-candidates/test_duel_replay_preflight.sql) bildet die Zeitplanzeilen nur innerhalb einer zurückgerollten Transaktion nach. Er installiert keinen Dienst.
+
 Der [Zeitplan für Supabase Cron](../db/release-candidates/duel_replay_worker.sql) ist ein separat zu prüfender Kandidat. Erst nach bestandener Katalogprüfung und Freigabe der Aufbewahrung einrichten. Er benötigt den vorhandenen Scheduler und die geprüfte private Bereinigungsfunktion. Ein bereits belegter Name oder ein anderer sichtbarer Replay-Auftrag führt zum Abbruch. Der Auftrag für abgelaufene Duelle bleibt unverändert.
 
 Der [Betriebscheck](../db/release-candidates/duel_replay_worker_health.sql) liefert nach Installation nur den Zeitplanstatus, die Aktualität des letzten vollständigen Durchlaufs und die Anzahl überfälliger Einträge. Eine Restmenge nach einem Durchlauf entzieht die bisherige Bestätigung sofort. Neue Freigaben bleiben gesperrt, bis der Rückstand abgearbeitet ist. Bei einer vollen Charge den nächsten Durchlauf abwarten oder als Betreiber eine weitere kurze Transaktion ausführen. Die App darf den Löschlauf weder auslösen noch bestätigen.

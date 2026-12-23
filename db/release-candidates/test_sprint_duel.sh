@@ -154,17 +154,19 @@ $overlap$;
 COMMIT;
 SQL
 barrier=$!
-locked=false
-for attempt in {1..100}; do
-  if [[ $("${sql[@]}" -c "SELECT EXISTS(SELECT FROM pg_locks JOIN pg_stat_activity USING(pid)
-    WHERE application_name='sprint_barrier' AND locktype='advisory' AND granted
-      AND classid=951 AND objid=60 AND objsubid=2)") == t ]]; then
-    locked=true
-    break
-  fi
-  sleep 0.02
-done
-[[ "$locked" == true ]]
+await_barrier() {
+  local key=$1 attempt
+  for attempt in {1..100}; do
+    if [[ $("${sql[@]}" -c "SELECT EXISTS(SELECT FROM pg_locks JOIN pg_stat_activity USING(pid)
+      WHERE application_name='sprint_barrier' AND locktype='advisory' AND granted
+        AND classid=951 AND objid=$key AND objsubid=2)") == t ]]; then
+      return 0
+    fi
+    sleep 0.02
+  done
+  return 1
+}
+await_barrier 60
 PGAPPNAME=sprint_a finish 71 9001 61.4 9001 & host=$!
 PGAPPNAME=sprint_b finish 72 9002 60.3 9002 & guest=$!
 wait "$barrier"
@@ -180,4 +182,56 @@ done
 "${sql[@]}" -v race="$race" -f test_sprint_duel_ranking.sql
 "${sql[@]}" -v race="$race" -f test_sprint_duel_replay.sql
 echo '[sprint-replay] both 60 m traces verified with matching finishes and mutual consent, then revoked'
+
+# The previous test rolled back both consents. Leave the live 60 m fixture
+# untouched and use the archived fixture only as the FK for an expired,
+# empty cancellation receipt. No trace or session tag goes into the receipt.
+offer() {
+  local state
+  state=$(request 71 -v race="$race" <<'SQL'
+SELECT public.duel_replay(auth.uid(),:'race','status',NULL)->>'state';
+SQL
+)
+  [[ $state == "$1" ]]
+}
+sweep() {
+  local removed
+  removed=$("${sql[@]}" -c "SET statement_timeout='3s'" -c 'SELECT runnit_private.cleanup_duel_replays(100);')
+  [[ $removed == "$1" ]]
+}
+sweep 0
+offer available
+"${sql[@]}" <<'SQL'
+INSERT INTO runnit_private.duel_replays(duel_id,lo,hi,expires_at)
+ SELECT id,least(host_user_id,challenger_user_id),greatest(host_user_id,challenger_user_id),
+        clock_timestamp()-interval '1 second'
+ FROM public.duels WHERE id='30000000-0000-4000-8000-000000000075';
+SQL
+PGAPPNAME=sprint_barrier "${sql[@]}" <<'SQL' &
+BEGIN ISOLATION LEVEL READ COMMITTED;
+DO $hold$
+BEGIN
+ PERFORM 1 FROM runnit_private.duel_replays WHERE expires_at<=clock_timestamp() FOR UPDATE;
+ IF NOT FOUND OR NOT EXISTS(SELECT FROM runnit_private.duel_replay_sweep)
+ THEN RAISE EXCEPTION 'Missing locked receipt or initial sweep'; END IF;
+ PERFORM pg_advisory_xact_lock(951,61);
+ FOR attempt IN 1..400 LOOP
+  IF NOT EXISTS(SELECT FROM runnit_private.duel_replay_sweep) THEN RETURN; END IF;
+  PERFORM pg_sleep(0.02);
+ END LOOP;
+ RAISE EXCEPTION 'Skipped lock left the previous receipt valid';
+END
+$hold$;
+ROLLBACK;
+SQL
+barrier=$!
+await_barrier 61
+sweep 0
+wait "$barrier"
+offer closed
+sweep 1
+offer available
+# Restore the exact initial empty worker state for the next recovery drill.
+"${sql[@]}" -c 'DELETE FROM runnit_private.duel_replay_sweep WHERE singleton'
+echo '[sprint-replay] locked expiry blocked consent despite zero removals, next sweep reopened it'
 echo '[sprint-duel] 60 m paired start, concurrent finishes, retry, archive, fresh client reads and ranking consent verified'

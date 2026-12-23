@@ -71,5 +71,46 @@ ALTER TABLE runnit_private.rival_contacts DISABLE TRIGGER stop_duel_replays;
 SELECT pg_temp.expect_replay('contact_stop','unsafe-trigger');
 ROLLBACK TO drift;
 SELECT pg_temp.expect_replay();
+
+-- Only the isolated fixture. Model the catalog inside this rollback and
+-- exercise the unmodified operator query. Do not install or run pg_cron.
+CREATE SCHEMA cron;
+CREATE TABLE cron.job(jobname text,database text,username text,active boolean,schedule text,command text);
+\ir sweep_health_ci.sql
+CREATE FUNCTION pg_temp.expect_sweep(job_ok boolean, fresh boolean, pending bigint)
+RETURNS void LANGUAGE plpgsql AS $check$
+DECLARE report record;
+BEGIN
+ SELECT * INTO STRICT report FROM pg_temp.sweep_report;
+ IF report.scheduled IS DISTINCT FROM job_ok OR report.recent IS DISTINCT FROM fresh
+ OR report.overdue IS DISTINCT FROM pending
+ OR report.caught_up IS DISTINCT FROM (job_ok AND fresh AND pending=0)
+ THEN RAISE EXCEPTION 'Unexpected replay cleanup health'; END IF;
+END
+$check$;
+SELECT pg_temp.expect_sweep(false,false,0);
+INSERT INTO cron.job VALUES ('runnit-replay-expiry',current_database(),'postgres',true,
+ '* * * * *','SELECT runnit_private.cleanup_duel_replays(100);');
+SELECT pg_temp.expect_sweep(true,false,0);
+SELECT runnit_private.cleanup_duel_replays(100);
+SELECT pg_temp.expect_sweep(true,true,0);
+SAVEPOINT healthy;
+UPDATE cron.job SET active=false;
+SELECT pg_temp.expect_sweep(false,true,0);
+ROLLBACK TO healthy;
+INSERT INTO cron.job SELECT 'another-worker',database,username,false,schedule,command FROM cron.job;
+SELECT pg_temp.expect_sweep(false,true,0);
+ROLLBACK TO healthy;
+UPDATE runnit_private.duel_replay_sweep SET last_ok=clock_timestamp()-interval '3 minutes';
+SELECT pg_temp.expect_sweep(true,false,0);
+ROLLBACK TO healthy;
+INSERT INTO runnit_private.duel_replays(duel_id,lo,hi,expires_at)
+ SELECT id,least(host_user_id,challenger_user_id),greatest(host_user_id,challenger_user_id),
+        clock_timestamp()-interval '1 second'
+ FROM public.duels WHERE id='30000000-0000-4000-8000-000000000075';
+SELECT pg_temp.expect_sweep(true,true,1);
+SELECT runnit_private.cleanup_duel_replays(100);
+SELECT pg_temp.expect_sweep(true,true,0);
 ROLLBACK;
+\echo [sprint-replay-monitor] simulated schedule, duplicate, pause, stale sweep and backlog verified
 \echo [sprint-replay-catalog] restored match and twelve isolated drift probes verified

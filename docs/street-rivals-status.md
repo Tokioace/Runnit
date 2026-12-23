@@ -4,6 +4,12 @@ Stand 23. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Replay und Kontenerhalt
+
+Für [53aefa3f](https://github.com/Tokioace/Runnit/commit/53aefa3f) bestanden alle sechs PR-Prüfungen. Der [Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/51300385105) prüfte die erneute Anmeldung, die 60-m-Bestzeit, den lokalen Ghost und die Profileinstellungen mit simulierten Konten. Der [PostGIS-Test](https://github.com/Tokioace/Runnit/actions/runs/51300384975) bestätigte die gespeicherten Zeiten über 50, 60 und 100 m sowie den Widerruf geteilter Spuren. Die iOS-Pipeline übersprang den Simulator und den signierten Upload.
+
+Die anschließende [Prüfung der Replay-Bereinigung](duel-replay.md#ablauf-und-löschung) umfasst zwei gleichzeitige Verbindungen und einen simulierten Zeitplan. Vor dem Einrichten auf RUNNIT-BETA bleiben Wiederherstellung, Wartungsfenster, Löschfristen und Betriebsfreigabe offen.
+
 ## Strecken auf dem iPhone
 
 „Diese Sitzung“ und „Nur vorübergehend behalten“ bezeichnen den Entwurf im Arbeitsspeicher. Ein App-Neustart oder Abmelden verwirft ihn. Die private Speicherung erfordert weiterhin eine ausdrückliche Auswahl und eine Bestätigung vom Server. Wenn die Verbindung zurückkehrt, bleibt der Entwurf vorübergehend, bis die Person selbst „Privat“ wählt und speichert.
