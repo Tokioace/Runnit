@@ -46,7 +46,7 @@ class NativeBridgeTest(unittest.TestCase):
     def test_real_installation_marker_on_disk(self):
         # Compile the exact Foundation-only code from the installed scene.
         start = self.scene.index("enum RunnitInstallation {")
-        end = self.scene.index("@objc(RunnitSessionVault)", start)
+        end = self.scene.index("final class RunnitBridgeViewController:", start)
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp)
             source = path / "main.swift"
