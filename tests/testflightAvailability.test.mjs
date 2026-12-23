@@ -188,3 +188,101 @@ test('an additional external group during membership reads invalidates the final
   }),/Unerwartete externe Testgruppe/);
   assert.equal(f.paths.filter(path=>path==='/v1/builds').length,2);
 });
+
+// The final release check must see older marketing versions, including 951.
+// The normal pre-cutover check remains usable while both versions coexist.
+const finalArgs=['--only-active',...args];
+function distribution(){
+  const f=fixture();
+  const inventory=structuredClone(f.result);
+  const row=inventory.data[0];
+  delete row.relationships.betaGroups;
+  delete row.relationships.betaAppReviewSubmission;
+  inventory.included=inventory.included.filter(x=>['apps','preReleaseVersions','buildBetaDetails'].includes(x.type));
+  const old=structuredClone(row);
+  old.id='previous';
+  old.attributes.version='951';
+  old.relationships.preReleaseVersion.data.id='older-release';
+  old.relationships.buildBetaDetail.data.id='older-detail';
+  const oldState={externalBuildState:'READY_FOR_BETA_TESTING'};
+  inventory.data.unshift(old);
+  inventory.meta={paging:{total:2,limit:200}};
+  inventory.included.push(
+    {type:'preReleaseVersions',id:'older-release',attributes:{version:'1.0',platform:'IOS'}},
+    {type:'buildBetaDetails',id:'older-detail',attributes:oldState}
+  );
+  const reads=[];
+  async function request(url,init){
+    if(url.pathname==='/v1/builds' && !url.searchParams.has('filter[version]')){
+      assert.equal(url.origin,'https://api.appstoreconnect.apple.com');
+      assert.equal(init.method,'GET');
+      assert.equal(init.redirect,'error');
+      assert.equal(init.cache,'no-store');
+      assert.equal(init.headers.Authorization,'Bearer '+token);
+      assert.ok(init.signal instanceof AbortSignal);
+      const params=url.searchParams;
+      assert.equal(params.get('filter[app]'),args[0]);
+      assert.equal(params.get('filter[preReleaseVersion.platform]'),'IOS');
+      assert.equal(params.get('filter[processingState]'),'VALID');
+      assert.equal(params.get('filter[buildAudienceType]'),'APP_STORE_ELIGIBLE');
+      assert.equal(params.get('filter[expired]'),'false');
+      assert.equal(params.get('limit'),'200');
+      assert.equal(params.get('include'),'app,preReleaseVersion,buildBetaDetail');
+      assert.doesNotMatch(url.search,/betaGroups|individualTesters|preReleaseVersion\.version|betaAppReviewSubmission/);
+      reads.push(f.paths.filter(p=>p.includes('/relationships/')).length);
+      return Response.json(inventory);
+    }
+    return f.request(url,init);
+  }
+  return {request,inventory,old,oldState,row,reads,f};
+}
+
+test('only-active checks all iOS versions on both sides of the membership reads',async()=>{
+  const d=distribution();
+  const report=await checkTestFlight(finalArgs,token,d.request);
+  assert.deepEqual(d.reads,[0,2]);
+  assert.equal(report.onlyActiveExternalIOSBuild,true);
+  assert.equal(report.build,args[1]);
+  assert.doesNotMatch(JSON.stringify(report),/previous|"951"|private-tester|group-one|fixture|2345678910/);
+});
+
+test('the existing access check can pass during handover but the sole-build check cannot',async()=>{
+  const d=distribution();
+  d.oldState.externalBuildState='IN_BETA_TESTING';
+  const report=await checkTestFlight(args,token,d.request);
+  assert.equal(report.onlyActiveExternalIOSBuild,undefined);
+  assert.deepEqual(d.reads,[]);
+  await assert.rejects(checkTestFlight(finalArgs,token,d.request),/Weitere externe/);
+  assert.deepEqual(d.reads,[2]);
+});
+
+test('another active version or a missing candidate during group verification stops the final check',async()=>{
+  for(const change of [d=>d.oldState.externalBuildState='IN_BETA_TESTING',d=>d.row.id='substitute']){
+    const d=distribution();
+    await assert.rejects(checkTestFlight(finalArgs,token,(url,init)=>{
+      if(url.pathname.includes('group-two'))change(d);
+      return d.request(url,init);
+    }));
+    assert.deepEqual(d.reads,[0,2]);
+  }
+});
+
+test('a truncated, inconsistent or unsupported inventory cannot establish sole distribution',async()=>{
+  for(const change of [
+    d=>d.inventory.links={next:'https://invalid.example/'+token},
+    d=>delete d.inventory.meta, d=>d.inventory.meta.paging.total=3,
+    d=>d.inventory.data=[],d=>d.old.id=d.row.id,d=>d.old.relationships.app.data.id='foreign',
+    d=>d.inventory.included.at(-2).attributes.platform='TV_OS',
+    d=>d.old.attributes.buildAudienceType='INTERNAL_ONLY',d=>d.row.attributes.expired=true,
+    d=>d.row.attributes.expirationDate='2099-01-01T00:00:00Z',
+    d=>d.row.attributes.version='other',d=>d.old.relationships.buildBetaDetail.data.id='missing',
+    d=>d.oldState.externalBuildState=token,d=>delete d.oldState.externalBuildState,
+    d=>d.inventory.included.push(d.inventory.included.at(-1)),
+    d=>d.inventory.included.find(r=>r.id==='detail').attributes.externalBuildState='BETA_APPROVED'
+  ]){
+    const d=distribution();
+    change(d);
+    await assert.rejects(checkTestFlight(finalArgs,token,d.request),e=>!e.message.includes(token),String(change));
+    assert.deepEqual(d.reads,[0]);
+  }
+});

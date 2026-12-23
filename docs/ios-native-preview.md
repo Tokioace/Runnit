@@ -293,4 +293,16 @@ Die Abfrage führt keine dieser Anwendungsfunktionen aus. Das Ergebnis bestätig
 
 Seit V538 prüft das Skript für den gewählten Build alle gelieferten Gruppen vor und nach dem Lesen der Mitgliedschaften. Eine zusätzliche externe Gruppe führt zum Abbruch. Eindeutig interne Gruppen dürfen zusätzlich vorhanden sein. Ihre Mitgliedschaften werden nicht abgefragt. Für die Vollständigkeit zählen interne und externe Gruppen zusammen. Bei einer Folgeseite, einer widersprüchlichen Gesamtzahl oder 50 Einträgen ohne Gesamtzahl bleibt der Nachweis offen. Die Zuordnung dann direkt in App Store Connect mit der vollständigen bisherigen externen Verteilung abgleichen.
 
+## Einzige aktive externe iOS-Beta
+
+Während des Übergangs die [Gruppenprüfung](#v517--externe-testflight-gruppen-nach-dem-upload) ohne Zusatzoption verwenden. Den Zugang zur bisherigen Beta erhalten, bis der neue Build verfügbar und das Update über 951 mit bestehender Anmeldung und gespeicherten Läufen auf dem iPhone bestätigt ist. Erst nach dem kontrollierten Wechsel kann der Betreiber in derselben privaten Umgebung die abschließende Prüfung ausführen.
+
+```sh
+private_token_provider | node scripts/check-testflight.mjs --only-active "$APPLE_APP_ID" "$SIGNED_BUILD" "${EXTERNAL_GROUP_IDS[@]}"
+```
+
+Die Option ergänzt zwei lesende [Build-Abfragen](https://developer.apple.com/documentation/appstoreconnectapi/get-v1-builds) vor und nach der Prüfung der Gruppenmitglieder. Sie umfassen alle Versionsnummern der App auf iOS. Apple muss den ausgewählten Build als einzigen gültigen, nicht abgelaufenen, extern geeigneten Build im [Status](https://github.com/AvdLee/appstoreconnect-swift-sdk/blob/e8cd653aba7f5fe28f75351e6ef686fe13f7cc82/Sources/OpenAPI/Generated/Entities/ExternalBetaState.swift) `IN_BETA_TESTING` ausweisen. Eine zweite aktive Version, ein unbekannter Status, eine fehlende Gesamtzahl, eine Folgeseite oder widersprüchliche Beziehungen verhindern die Bestätigung. Bei mehr als 200 Treffern alle Seiten direkt in App Store Connect prüfen.
+
+Nur nach beiden erfolgreichen Abgleichen enthält der Bericht `onlyActiveExternalIOSBuild: true`. Die Momentaufnahme ändert weder die Verteilung noch den Ablauf eines Builds. Sie ersetzt keine Installation auf einem Gerät. Der Ablauf wurde mit simulierten Apple-Antworten geprüft. Der Nachweis in App Store Connect steht aus.
+
 Die Abfrage verändert die Verteilung nicht. Auch bei einer passenden Gruppenliste muss das Update mit bestehender Anmeldung auf dem Gerät separat geprüft werden.

@@ -6,19 +6,24 @@ const origin = 'https://api.appstoreconnect.apple.com/v1/';
 const version = '1.1';
 const bundle = 'app.runnit.ios';
 const identifier = value => typeof value === 'string' && /^[a-zA-Z0-9-]{1,100}$/.test(value);
+const inactiveStates = new Set(['READY_FOR_BETA_SUBMISSION','WAITING_FOR_BETA_REVIEW','IN_BETA_REVIEW',
+  'MISSING_EXPORT_COMPLIANCE','IN_EXPORT_COMPLIANCE_REVIEW','BETA_REJECTED','BETA_APPROVED',
+  'READY_FOR_BETA_TESTING','EXPIRED','PROCESSING','PROCESSING_EXCEPTION','NOT_APPLICABLE']);
 
 class CheckFailure extends Error {}
 function requireCheck(condition, message = 'Unvollständige Antwort von App Store Connect.') {
   if (!condition) throw new CheckFailure(message);
 }
 
-function target([app, build, ...groups]) {
+function target(args) {
+  const onlyActive = args[0] === '--only-active';
+  const [app, build, ...groups] = onlyActive ? args.slice(1) : args;
   requireCheck(typeof app === 'string' && /^[1-9][0-9]{0,19}$/.test(app) &&
     typeof build === 'string' && /^[1-9][0-9]{0,14}$/.test(build) && Number(build) > 951 &&
     groups.length > 0 && groups.length <= 50 && groups.every(identifier) &&
     new Set(groups).size === groups.length,
     'Apple-App-ID, Build nach 951 und eindeutige externe Gruppen-IDs erforderlich.');
-  return {app, build, groups};
+  return {app, build, groups, onlyActive};
 }
 
 // Resolve by type AND ID through this build's relationships. An unrelated
@@ -59,10 +64,7 @@ function validateBuild(result, {app, build, groups}) {
   const state = detail.externalBuildState;
   if (state !== 'IN_BETA_TESTING') {
     // Only emit known states, never forward a remote string to the terminal.
-    const pending = ['READY_FOR_BETA_SUBMISSION','WAITING_FOR_BETA_REVIEW','IN_BETA_REVIEW',
-      'MISSING_EXPORT_COMPLIANCE','IN_EXPORT_COMPLIANCE_REVIEW','BETA_REJECTED','BETA_APPROVED',
-      'READY_FOR_BETA_TESTING','EXPIRED','PROCESSING','PROCESSING_EXCEPTION','NOT_APPLICABLE'];
-    throw new CheckFailure('Externer Test nicht aktiv. ' + (pending.includes(state) ? state : 'Unbekannter Status.'));
+    throw new CheckFailure('Externer Test nicht aktiv. ' + (inactiveStates.has(state) ? state : 'Unbekannter Status.'));
   }
   // Apple may not require another submission for a later build of this version.
   const review = rel.betaAppReviewSubmission?.data;
@@ -91,6 +93,47 @@ function validateBuild(result, {app, build, groups}) {
   return {id:row.id, expires, reviewed:review !== null};
 }
 
+// After handover only. The candidate query cannot see 951 or a parallel
+// release because it filters by both build number and marketing version.
+async function verifyOnlyActive(read, {app, build}, candidate) {
+  const limit = 200;
+  const list = await read('builds', {
+    'filter[app]':app, 'filter[preReleaseVersion.platform]':'IOS',
+    'filter[expired]':'false', 'filter[processingState]':'VALID',
+    'filter[buildAudienceType]':'APP_STORE_ELIGIBLE', limit:String(limit),
+    include:'app,preReleaseVersion,buildBetaDetail',
+    'fields[builds]':'version,expirationDate,expired,processingState,buildAudienceType,app,preReleaseVersion,buildBetaDetail',
+    'fields[apps]':'bundleId', 'fields[preReleaseVersions]':'version,platform',
+    'fields[buildBetaDetails]':'externalBuildState'
+  });
+  const rows = list?.data, included = list?.included;
+  requireCheck(Array.isArray(rows) && rows.length > 0 && rows.length <= limit && Array.isArray(included) &&
+    list.links?.next == null && list.meta?.paging?.total === rows.length,
+    'Buildliste unvollständig. Alle iOS-Versionen in App Store Connect prüfen.');
+  const seen = new Set(), details = new Set();
+  for (const row of rows) {
+    const rel = row?.relationships, attr = row?.attributes;
+    const identity = linked(included, rel?.app?.data, 'apps');
+    const release = linked(included, rel.preReleaseVersion?.data, 'preReleaseVersions');
+    const detail = linked(included, rel.buildBetaDetail?.data, 'buildBetaDetails');
+    requireCheck(row.type === 'builds' && identifier(row.id) && !seen.has(row.id) &&
+      !details.has(rel.buildBetaDetail.data.id) && rel.app.data.id === app && identity.bundleId === bundle &&
+      release.platform === 'IOS' && attr?.expired === false && attr.processingState === 'VALID' &&
+      attr.buildAudienceType === 'APP_STORE_ELIGIBLE', 'Buildliste widersprüchlich.');
+    seen.add(row.id);
+    details.add(rel.buildBetaDetail.data.id);
+    if (row.id === candidate.id) {
+      requireCheck(attr.version === build && release.version === version &&
+        expiration(attr.expirationDate) === candidate.expires && detail.externalBuildState === 'IN_BETA_TESTING',
+        'Ausgewählter Build in der Gesamtliste nicht bestätigt.');
+    } else {
+      requireCheck(detail.externalBuildState !== 'IN_BETA_TESTING', 'Weitere externe iOS-Beta aktiv.');
+      requireCheck(inactiveStates.has(detail.externalBuildState), 'Externer Buildstatus unbekannt.');
+    }
+  }
+  requireCheck(seen.has(candidate.id), 'Ausgewählter Build fehlt in der Gesamtliste.');
+}
+
 export async function checkTestFlight(args, token, request = fetch) {
   const expected = target(args);
   requireCheck(typeof token === 'string' && token.length <= 8192 && /^[\w-]+\.[\w-]+\.[\w-]+$/.test(token),
@@ -115,6 +158,7 @@ export async function checkTestFlight(args, token, request = fetch) {
     'fields[betaGroups]':'isInternalGroup', 'limit[betaGroups]':'50', limit:'2'
   };
   const before = validateBuild(await read('builds', query), expected);
+  if (expected.onlyActive) await verifyOnlyActive(read, expected, before);
   for (const id of expected.groups) {
     // Relationship identifiers only. No email address, profile or invite.
     const members = await read('betaGroups/' + id + '/relationships/betaTesters', {limit:'1'});
@@ -127,11 +171,13 @@ export async function checkTestFlight(args, token, request = fetch) {
   // resource and every assignment before reporting the distribution state.
   const {id, expires, reviewed} = validateBuild(await read('builds', query), expected);
   requireCheck(id === before.id && expires === before.expires, 'Build während der Prüfung geändert.');
+  if (expected.onlyActive) await verifyOnlyActive(read, expected, before);
   const checked = Date.now();
   requireCheck(expires > checked, 'TestFlight-Build während der Prüfung abgelaufen.');
   return {bundle, version, build:expected.build, checkedAt:new Date(checked).toISOString(),
     expiresAt:new Date(expires).toISOString(), externalBuildState:'IN_BETA_TESTING',
-    review:reviewed ? 'APPROVED' : null, assignedExternalGroupsWithMembers:expected.groups.length};
+    review:reviewed ? 'APPROVED' : null, assignedExternalGroupsWithMembers:expected.groups.length,
+    ...(expected.onlyActive ? {onlyActiveExternalIOSBuild:true} : {})};
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

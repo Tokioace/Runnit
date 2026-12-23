@@ -4,7 +4,13 @@ Stand 23. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Externe Verteilung
+
+Die [Abschlussprüfung für TestFlight](ios-native-preview.md#einzige-aktive-externe-ios-beta) kann auch weitere aktive iOS-Versionen erkennen. Die vier ergänzten Tests schlugen vor der Änderung fehl. Danach bestanden alle 15 lokalen TestFlight-Prüfungen mit simulierten Antworten. Ein signierter Upload des neuen Stands und die externe Verfügbarkeit sind weiterhin offen.
+
 ## Kompaktes Replay unter Last
+
+Der [erneute Browserlauf für eb042eff](https://github.com/Tokioace/Runnit/actions/runs/51429557559/job/158918601332) bestand einschließlich des kompakten Überholens. Die Bilder beider Konten zeigen beim selben Stand von 5,25 s einen Abstand von 5,3 m. Frisur, Visier und Trikot der Profil-Runner blieben in den jeweils zugehörigen Bahnen erkennbar. Die [Testsuite](https://github.com/Tokioace/Runnit/actions/runs/51429557601) bestand mit 3 024 Tests. Die Belastung auf iPhones bleibt separat zu prüfen.
 
 Im [Browserlauf für 6cc6c9ac](https://github.com/Tokioace/Runnit/actions/runs/51426455306/job/158908118536) bestand die Zielbestätigung aus 951 in drei Breiten. Beim späteren Überholen in der kompakten Ansicht verschwand die Gegenspur wegen einer fehlenden Freigabebestätigung. Der Browser protokollierte mehrere Aufgaben von etwa 1,8 s. Die Ursache dieser langen Aufgaben ist offen.
 

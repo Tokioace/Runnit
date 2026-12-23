@@ -1,5 +1,9 @@
 # Lokale Abnahme für Street Rivals
 
+## TestFlight nach dem Wechsel
+
+Mit `node --test tests/testflightAvailability.test.mjs` die [Prüfung aller iOS-Versionen](ios-native-preview.md#einzige-aktive-externe-ios-beta) ohne Apple-Zugriff testen. Ein gültiger Gruppenstatus für 1.1 darf bei gleichzeitig aktivem 951 keine alleinige externe Verfügbarkeit melden. Die zweite Abfrage muss auch eine Änderung während der Mitgliedschaftsprüfung erkennen. Weder Kennungen der Testpersonen und Gruppen noch Zugangsdaten im Ergebnis ausgeben.
+
 ## Überholen bei verzögerten Bildern
 
 Im kompakten Vergleich bei 320 Pixeln nach der Rückkehr zum Replay den Überholvorgang während der Wiedergabe erneut starten. Die Uhr muss bei Vierteltempo über den Wechsel laufen und die Reihenfolge beider Bahnen muss stimmen. Bei einem Freigabefehler bleibt die fremde Spur verborgen. Die Prüfung muss in diesem Fall weiterhin fehlschlagen.

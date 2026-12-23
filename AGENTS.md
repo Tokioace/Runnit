@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Die [externe Verteilung nach dem Wechsel](docs/ios-native-preview.md#einzige-aktive-externe-ios-beta) getrennt von der Gruppenprüfung des neuen Builds bestätigen. Zuerst Zugang und Update über 951 auf einem iPhone prüfen. Erst nach dem kontrollierten Wechsel alle iOS-Versionen auf eine zweite aktive externe Beta abgleichen. Bei unvollständiger Liste bleibt die Verteilung offen.
+
 Das [Überholen bei verzögerten Bildern](docs/street-qa.md#überholen-bei-verzögerten-bildern) im kompakten Replay mit zwei echten Profilmodellen prüfen. Die Freigabefristen und der Entzug der Gegenspur bei fehlender Bestätigung gelten weiterhin. Leistung und Netzwechsel auf iPhones separat messen.
 
 Beim [Update aus 951](docs/street-qa.md#anzeige-der-zielbestätigung-aus-951) die Rückmeldung nach jeder bestätigten Zeit prüfen. Solange beide Zeiten vorliegen und der Abschluss noch fehlt, keinen Abbruch und keine Platzierung anbieten. Den Ablauf nach dem signierten Update auf einem iPhone separat belegen.
