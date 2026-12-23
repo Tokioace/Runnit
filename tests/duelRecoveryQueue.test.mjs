@@ -112,7 +112,7 @@ test('match recovery releases a timed-out candidate or exact status read without
  const block=screen.slice(start,end);
  assert.equal((block.match(/await withRequestDeadline\(/g)||[]).length,2);
  assert.equal((block.match(/\.abortSignal\(signal\)/g)||[]).length,2);
- const setup=new Function('createDuelRecoveryQueue','isCurrentRecovery','withRequestDeadline','supabase','active','finishAccountRef','authUser','recoveryRevisionRef','activeDuelIdRef','endedDuelIdsRef','completedDuelIdsRef','applyMatchedDuel','readActiveDuelId','setMatchedDuel','canReleaseUnconfirmedDuelHint','unconfirmedRecoveryHintRef','clearAbortedDuel','showCompletedDuel','recoveryController','streetRace','setPreviewMatchClear','reserveStoredDuel','readyLobbyId','previewRevisionRef',block+'return queue;');
+ const setup=new Function('createDuelRecoveryQueue','isCurrentRecovery','withRequestDeadline','supabase','active','finishAccountRef','authUser','recoveryRevisionRef','activeDuelIdRef','endedDuelIdsRef','completedDuelIdsRef','applyMatchedDuel','readActiveDuelId','setMatchedDuel','canReleaseUnconfirmedDuelHint','unconfirmedRecoveryHintRef','clearAbortedDuel','showCompletedDuel','recoveryController','streetRace','setPreviewMatchClear','reserveStoredDuel','directDuelId','previewRevisionRef',block+'return queue;');
  for(const target of [50,60,100]) for(const stalled of ['candidate','status']) for(const retired of [false,true]){
   const calls=[],transitions=[],signals=[];
   const row={id:'race',status:'completed',host_user_id:'runner',challenger_user_id:'rival',target_distance_m:target};
@@ -214,7 +214,17 @@ test('a local Ready attempt switches only a confirmed lobby to time-bounded exac
  const block=source.slice(start,source.indexOf('requestMatchRecoveryRef.current = queue.request;',start));
  const expression=source.slice(source.indexOf('const readyLobbyId ='),source.indexOf('const [raceSoundEnabled'));
  const choose=new Function('street','matchedDuel','ownReady','readyBusy','readyRequestError',expression+'return readyLobbyId;');
- assert.equal((source.match(/\[authUser\?\.id, readyLobbyId, applyMatchedDuel/g)??[]).length,1);
+ assert.equal((source.match(/\[authUser\?\.id, directDuelId, applyMatchedDuel/g)??[]).length,1);
+ const selector=source.slice(source.indexOf('const directDuelId ='),source.indexOf('const replayId = race.status'));
+ const prioritize=new Function('street','race','readyLobbyId',selector+'return directDuelId;');
+ for(const status of ['countdown','running']){
+  const race={status,duelId:'active'};
+  assert.equal(prioritize(false,race,null),'active');
+  assert.equal(prioritize(true,race,null),null);
+  assert.equal(prioritize(false,{status,duelId:'demo-run-1'},null),null);
+ }
+ assert.equal(prioritize(false,{status:'idle'},'race'),'race');
+ assert.equal(prioritize(false,{status:'finished',duelId:'active'},null),null);
  const lobby={id:'race',startAt:null};
  for(const [mine,busy,error] of [[false,true,null],[false,false,'lost'],[true,false,null]]){
   assert.equal(choose(false,lobby,mine,busy,error),'race');
@@ -241,7 +251,7 @@ test('a local Ready attempt switches only a confirmed lobby to time-bounded exac
    return query;
   }};
   const scope={createDuelRecoveryQueue,isCurrentRecovery,supabase,active:true,finishAccountRef:{current:'host'},
-   authUser:{id:'host'},recoveryController,readyLobbyId:'race',previewRevisionRef:{current:0},recoveryRevisionRef:{current:0},
+   authUser:{id:'host'},recoveryController,directDuelId:'race',previewRevisionRef:{current:0},recoveryRevisionRef:{current:0},
    activeDuelIdRef:{current:'race'},unconfirmedRecoveryHintRef:{current:hint},
    streetRace:true,reserveStoredDuel(){},setPreviewMatchClear(){},applyMatchedDuel:row=>updates.push(row),
    withRequestDeadline:(request,ms,parent)=>{budgets.push(ms);return withRequestDeadline(request,15,parent);}};
@@ -263,7 +273,7 @@ test('a private match blocks the live preview click and an older empty response 
  const scope={
   createDuelRecoveryQueue,isCurrentRecovery,active:true,finishAccountRef:{current:owner},authUser:{id:owner},
   recoveryRevisionRef:{current:0},previewRevisionRef:{current:0},activeDuelIdRef:{current:null},
-  recoveryController:new AbortController(),readyLobbyId:null,streetRace:true,hostingRunPendingRef:{current:false},
+  recoveryController:new AbortController(),directDuelId:null,streetRace:true,hostingRunPendingRef:{current:false},
   joiningRunRef:{current:null},awaitingFinish:()=>false,reserveStoredDuel(){},readActiveDuelId:()=>null,
   setMatchedDuel(){},setPreviewMatchClear:id=>clear.push(id),
   withRequestDeadline:()=>{const p=Promise.withResolvers();pending.push(p);return p.promise;}

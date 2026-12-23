@@ -1246,6 +1246,10 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
     | { status: 'running'; duelId: string; startedAt: number; measurementStartedAt?: number; clockEpochOffsetMs: number; targetDistanceM: number }
     | { status: 'finished'; duelId: string; startedAt: number; endedAt: number; targetDistanceM: number; referenceReport?: DuelReferenceReport; rhythmDiagnosticReader?: RhythmDiagnosticReader }
   >({ status: 'idle' });
+  // Keep the exact check through GO. A stale list of open matches must
+  // not delay an opponent's abort or hide a missing acknowledgement.
+  const directDuelId = !street && (race.status === 'countdown' || race.status === 'running') &&
+    !race.duelId.startsWith('demo-run-') ? race.duelId : readyLobbyId;
   const replayId = race.status === 'idle' ? null : race.duelId;
   const replay = useMemo(() => streetRace && replayId ? createDuelReplay() : null, [streetRace, authUser?.id, replayId]);
   const lastCandidate = useRef(candidate);
@@ -1947,10 +1951,9 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
       const current = () => isCurrentRecovery(active, finishAccountRef.current, authUser.id,
         recoveryRevisionRef.current, revision);
       if (!current()) return;
-      // Switching to the exact lobby retires any older discovery request.
-      // Saved IDs remain untrusted until a matching row has been validated.
-      const direct = readyLobbyId !== null && readyLobbyId === activeDuelIdRef.current &&
-        unconfirmedRecoveryHintRef.current !== readyLobbyId;
+      // A saved ID alone is never enough to bypass discovery.
+      const direct = directDuelId !== null && directDuelId === activeDuelIdRef.current &&
+        unconfirmedRecoveryHintRef.current !== directDuelId;
       const { data: candidate, error } = direct ? { data: null, error: null }
         : await withRequestDeadline(signal => supabase.from('duels')
         .select('id, status, host_user_id, challenger_user_id, target_distance_m, host_ready, challenger_ready, start_at')
@@ -2052,7 +2055,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
         checkRecoveryRef.current = null;
       }
     };
-  }, [authUser?.id, readyLobbyId, applyMatchedDuel, clearAbortedDuel, showCompletedDuel, reserveStoredDuel]);
+  }, [authUser?.id, directDuelId, applyMatchedDuel, clearAbortedDuel, showCompletedDuel, reserveStoredDuel]);
 
   // No Realtime subscription while exploring as an unauthenticated guest.
   // Realtime updates for duels
@@ -2697,8 +2700,13 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
       clearAbortedDuel(duelId, false);
     } catch (error) {
       // Realtime may already have retired this duel while the RPC was pending.
-      // A lost acknowledgement must trigger a read, not another abort write.
-      if (stillCurrent()) requestMatchRecoveryRef.current?.();
+      // Keep GPS and the abort button suspended until a read begun after
+      // the lost reply has settled. Allow for one older 3 s read in flight.
+      // Repeated reconnects must not keep the action locked indefinitely.
+      if (!stillCurrent()) return;
+      const check = directDuelId === duelId && checkRecoveryRef.current;
+      if (check) await withRequestDeadline(() => check(), 6500).catch(() => {});
+      else requestMatchRecoveryRef.current?.();
       if (stillCurrent()) throw error;
     } finally {
       releaseWrite();

@@ -4,6 +4,12 @@ Stand 23. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Abbruch ohne Empfangsbestätigung
+
+Während des Countdowns und im aktiven 1v1 fragt RUNNIT den bestätigten Lauf direkt über seine Kennung ab. Der Umweg über die Liste entfällt. Geht die Abbruchantwort verloren, bleibt die Messung während einer begrenzten Rückfrage angehalten. Bei weiterhin unklarem Status bleibt der Abbruch unbestätigt. Ein zweiter Abbruch erfordert eine ausdrückliche Auswahl. [Prüfung mit simulierten Konten](street-qa.md#abbruch-ohne-empfangsbestätigung).
+
+Der [Browserlauf für fc276c47](https://github.com/Tokioace/Runnit/actions/runs/51393290505) bestätigte den Stopp der 60-m-Messung bei entzogenem Standortzugriff. Es gab weder eine Zielmeldung noch einen automatischen Abbruch. Die Meldung und der Abbruchknopf waren bei 320 und 390 Pixeln sichtbar. Der [Qualitätslauf](https://github.com/Tokioace/Runnit/actions/runs/51393290523) bestand mit 3.016 Tests.
+
 ## Standortzugriff im 1v1
 
 Wenn die laufende Ortung einen verweigerten Standortzugriff meldet, stoppt die Messung dieses Duells. Auch ein verspäteter GPS-Punkt kann danach keine Zielzeit mehr bestätigen. Das Duell bleibt offen, bis der Abbruch bestätigt ist oder der Server es beendet. Bei einem vorübergehenden GPS-Ausfall gelten weiterhin die bisherigen Regeln für neue Messpunkte. [Prüfung und Gerätetest](street-qa.md#standortzugriff-im-1v1).

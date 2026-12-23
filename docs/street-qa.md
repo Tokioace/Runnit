@@ -1,5 +1,12 @@
 # Lokale Abnahme für Street Rivals
 
+## Abbruch ohne Empfangsbestätigung
+
+- In `tests/duelAbortActionScope.test.mjs` beim Fehlschlag des Abbruchs eine ältere Statusanfrage offen halten. Erst eine danach begonnene Prüfung darf die Aktion abschließen. Während der Prüfung weder eine zweite Abbruchmeldung noch eine Zielzeit durchlassen. Ein Kontowechsel oder ein bereits beendetes Rennen muss die alte Aktion entwerten.
+- In `tests/duelRecoveryQueue.test.mjs` beim Countdown und beim Laufen die direkte Abfrage des bestätigten Duells prüfen. Bei einer ausschließlich lokal vorliegenden Kennung die normale Suche beibehalten.
+- In `scripts/qa-account-duel.mjs` mit `STREET_QA_REPLAY_GAP=both` beim 60-m-Duell den Abbruch übernehmen, aber HTTP 502 zurückgeben. Die Statusantwort verzögern. Der Abbruchknopf bleibt gesperrt und die gespeicherte Kennung erhalten. Erst nach Bestätigung zur Karte zurückkehren. Ein zweites Duell auf derselben Seite öffnen und die neue Kennung kontrollieren.
+- Auf zwei iPhones noch offen. Nach dem Start die Verbindung direkt nach dem Abbruch unterbrechen, wiederherstellen und auf beiden Geräten das Ende des richtigen Duells prüfen. Anschließend ein neues Duell starten und sicherstellen, dass eine verspätete Antwort des alten Laufs es nicht beendet.
+
 ## Standortzugriff im 1v1
 
 - In `tests/duelGpsErrorRecovery.test.mjs` den Zugriff nach dem ersten Punkt hinter der Ziellinie entziehen. Der nächste Punkt würde die Zeit bestätigen. Im Vordergrund, im Hintergrund und während eines scheiternden Abbruchs dürfen nach der Verweigerung keine Messdaten mehr übernommen werden. Bereits beendete oder geschlossene Messungen bleiben unverändert.

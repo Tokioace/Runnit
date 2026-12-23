@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Beim Abbruch nach „Ready“ die Antwort des Servers einmal ausfallen lassen. Die laufende Messung bleibt während der Rückfrage angehalten. Erst nach bestätigtem Abbruch den alten Platz freigeben. Auf zwei Geräten die [Rückkehr zur Karte](docs/street-qa.md#abbruch-ohne-empfangsbestätigung) und ein neues Duell prüfen.
+
 Im aktiven 1v1 den Entzug der Standortberechtigung von einem vorübergehenden GPS-Ausfall unterscheiden. Bei verweigertem Zugriff keine weiteren Messpunkte für diesen Lauf verwenden. Ein Abbruch für beide bleibt eine ausdrückliche Entscheidung. Auf zwei iPhones den [Rechteentzug im Rennen](docs/street-qa.md#standortzugriff-im-1v1) und die Rückkehr nach erneutem Erlauben prüfen.
 
 Beim Kaltstart mit vorübergehend gesperrtem Schlüsselbund auf dem iPhone die Rückkehr aus dem Hintergrund prüfen. Das ursprüngliche Konto samt Bestzeit muss ohne erneute Anforderung einer E-Mail erscheinen. Auch die Antwort einer vor dem Sperren begonnenen Prüfung abwarten. Bei einem Fehler nur nach tatsächlicher Rückkehr oder manueller Auswahl erneut prüfen. Den Gerätetest getrennt vom [synthetischen Ablauf](docs/street-qa.md#anmeldung-nach-dem-entsperren) belegen.

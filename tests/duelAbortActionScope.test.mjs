@@ -24,7 +24,7 @@ test('ambiguous abort and Ready responses request immediate read-only recovery f
  const ready=source.slice(source.indexOf('const confirmMatchReady ='),source.indexOf('// Joining and starting races'));
  const abortCatch=abort.slice(abort.indexOf('} catch (error) {'));
  const readyCatch=ready.slice(ready.indexOf('} catch (error) {'));
- assert.match(abortCatch,/if \(stillCurrent\(\)\) requestMatchRecoveryRef.current\?\.\(\);\s*if \(stillCurrent\(\)\) throw error;/);
+ assert.match(abortCatch,/if \(!stillCurrent\(\)\) return;[\s\S]*?else requestMatchRecoveryRef.current\?\.\(\);\s*if \(stillCurrent\(\)\) throw error;/);
  assert.match(readyCatch,/if \(stillCurrent\(\)\) requestMatchRecoveryRef.current\?\.\(\);\s*\} finally \{\s*releaseWrite\(\);/);
  assert.doesNotMatch(abortCatch,/clearAbortedDuel\(|abortMatchedDuel\(/);
  assert.doesNotMatch(readyCatch,/applyMatchedDuel\(|readyForDuel\(/);
@@ -37,7 +37,7 @@ test('timed-out abort releases its local gate and requests read-only recovery, n
  const js=db.slice(db.indexOf('export async function')).replace("export async function abortMatchedDuel(supabase: SupabaseClient, duelId: string, access: DuelWriteAccess): Promise<{ id: string; status: 'abandoned' }>","async function abortMatchedDuel(supabase, duelId, access)");
  const makeAbort=new Function('bindDuelAccess','withRequestDeadline',js+'return abortMatchedDuel;');
  const abortMatchedDuel=makeAbort(bindDuelAccess,fn=>withRequestDeadline(fn,25));
- const makeConfirm=new Function('requestDuelAccess','authUser','finishAccountRef','activeDuelIdRef','endedDuelIdsRef','completedDuelIdsRef','duelWriteGate','supabase','abortMatchedDuel','clearAbortedDuel','requestMatchRecoveryRef',abort.replace('(duelId: string)','(duelId)')+'return confirmAbortMatchedDuel;');
+ const makeConfirm=new Function('requestDuelAccess','authUser','finishAccountRef','activeDuelIdRef','endedDuelIdsRef','completedDuelIdsRef','duelWriteGate','supabase','abortMatchedDuel','clearAbortedDuel','requestMatchRecoveryRef','directDuelId',abort.replace('(duelId: string)','(duelId)')+'return confirmAbortMatchedDuel;');
  const duelId='12345678-1234-4234-8234-123456789abc';
  for(const target of [50,60,100])for(const retire of [false,true]){
   const gate=createDuelWriteGate(),active={current:duelId},ended={current:new Set()},completed={current:new Set()};
@@ -62,5 +62,56 @@ test('timed-out abort releases its local gate and requests read-only recovery, n
   release({data:{id:duelId,status:'abandoned'},error:null});
   await Promise.resolve();
   assert.deepEqual(transitions,[]);assert.equal(calls.length,1);
+ }
+});
+
+test('a lost live abort waits for fresh exact status while the finish gate stays closed',async()=>{
+ const {withRequestDeadline}=await import('../src/lib/requestDeadline.ts');
+ const {createDuelWriteGate}=await import('../src/lib/duelWriteGate.ts');
+ const {createDuelRecoveryQueue}=await import('../src/lib/duelRecovery.ts');
+ const makeConfirm=new Function('requestDuelAccess','authUser','finishAccountRef','activeDuelIdRef',
+  'endedDuelIdsRef','completedDuelIdsRef','duelWriteGate','supabase','abortMatchedDuel',
+  'clearAbortedDuel','requestMatchRecoveryRef','directDuelId','checkRecoveryRef','withRequestDeadline',
+  abort.replace('(duelId: string)','(duelId)')+'return confirmAbortMatchedDuel;');
+ for (const result of ['abandoned','matched','unavailable','other-account','completed','deadline']) {
+  const id='12345678-1234-4234-8234-123456789abc';
+  const gate=createDuelWriteGate(),active={current:id},account={current:'runner'};
+  const ended={current:new Set()},completed={current:new Set()};
+  const previous=Promise.withResolvers(),fresh=Promise.withResolvers();
+  let reads=0,writes=0,settled=false;
+  const queue=createDuelRecoveryQueue(async()=>{
+   if(++reads===1)return previous.promise;
+   await fresh.promise;
+   if(result==='unavailable')throw Error('offline');
+   if(result==='abandoned'){ended.current.add(id);active.current=null;}
+   if(result==='completed')completed.current.add(id);
+   if(result==='other-account')account.current='peer';
+  });
+  const confirm=makeConfirm(requestDuelAccess,{id:'runner'},account,active,ended,completed,
+   {current:gate},{},async()=>{writes++;throw Error('lost acknowledgement')},
+   ()=>assert.fail('an error cannot retire a race'),{current:()=>assert.fail('unexpected discovery')},
+   id,{current:queue.requestAndWait},(request,ms)=>{
+    assert.equal(ms,6500);
+    return withRequestDeadline(request,result==='deadline'?50:ms);
+   });
+  queue.poll();
+  const outcome=confirm(id).then(()=>true,error=>{assert.match(error.message,/lost acknowledgement/);return false})
+   .finally(()=>{settled=true});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(reads,1);
+  assert.equal(settled,false);
+  previous.resolve();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(reads,2);
+  assert.equal(settled,false);
+  assert.equal(gate.tryAcquire(id),null);
+  if(result!=='deadline')fresh.resolve();
+  assert.equal(await outcome,['abandoned','completed','other-account'].includes(result));
+  assert.equal(writes,1);
+  const release=gate.tryAcquire(id);
+  assert.ok(release);
+  release();
+  fresh.resolve();
+  queue.close();
  }
 });

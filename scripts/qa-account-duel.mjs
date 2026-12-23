@@ -1910,6 +1910,9 @@ async function exerciseDuels(browser,root,output) {
       const recovery=new Set()
       const showReadyError=paired60?Promise.withResolvers():null
       let readyLost=false,readyReads=0,readyLists=0,readStart=null
+      const lostAbort=both && distance===60
+      const abortProof=lostAbort?Promise.withResolvers():null
+      let checkingAbort=false,abortReads=0,abortLists=0
       // The first result snapshot predates the failed acknowledgement.
       // A fresh successful read is available only on the manual status check.
       const beforeCommit=paired60&&actor===host?Promise.withResolvers():null
@@ -2053,6 +2056,13 @@ async function exerciseDuels(browser,root,output) {
               const exact=url.searchParams.get('id')==='eq.'+duel.id
               const matched=url.searchParams.get('status')==='eq.matched'
               if (hideDuel && (exact || matched)) return route.fulfill({json:[]})
+              if(checkingAbort && matched)abortLists++
+              if(checkingAbort && exact){
+                abortReads++
+                const row={...duel}
+                await abortProof.promise
+                return route.fulfill({json:[row]})
+              }
               if (paired && matched) {
                 if (url.searchParams.get('or')!=='(host_user_id.eq.'+actor+',challenger_user_id.eq.'+actor+')' ||
                     url.searchParams.get('limit')!=='1') failures.push('Unscoped match recovery')
@@ -2228,6 +2238,10 @@ async function exerciseDuels(browser,root,output) {
               }
               if (path==='/rest/v1/rpc/abort_duel') {
                 duel.status='abandoned'
+                if(lostAbort){
+                  checkingAbort=true
+                  return route.fulfill({status:502,json:{message:'gateway'}})
+                }
                 return route.fulfill({json:duel})
               }
             }
@@ -2787,9 +2801,40 @@ async function exerciseDuels(browser,root,output) {
           }
           await cancel.click()
         }
-        await page.locator('.race-arcade-confirm-actions button').last().click()
+        const confirmAbort=page.locator('.race-arcade-confirm-actions button').last()
+        await confirmAbort.click()
+        const activeKey='runnit:active-duel:v1:'+actor
+        if(lostAbort){
+          try{
+            const until=Date.now()+5000
+            while(!abortReads && Date.now()<until)await new Promise(resolve=>setTimeout(resolve,25))
+            assert.equal(abortReads,1)
+            assert.equal(abortLists,0)
+            assert.ok(await confirmAbort.isDisabled())
+            assert.equal(await page.evaluate(k=>localStorage.getItem(k),activeKey),duel.id)
+            assert.equal(await page.locator('.race-arcade-confirm [role=alert]').count(),0)
+          }finally{
+            checkingAbort=false
+            abortProof.resolve()
+          }
+        }
         await page.locator('.race-arcade-screen').waitFor({state:'hidden'})
         assert.deepEqual(mutations,(distance!==60?['abort_duel']:['ready_for_duel','abort_duel']).map(name=>'/rest/v1/rpc/'+name))
+        if(lostAbort){
+          await page.getByText('Duell abgebrochen. Du kannst ein neues Rennen starten.',{exact:true}).first().waitFor()
+          assert.equal(await page.evaluate(k=>localStorage.getItem(k),activeKey),null)
+          assert.equal(await page.locator('.race-arcade-live,.race-arcade-finish').count(),0)
+          await saveDuelView(page,output,'duel-abort-return')
+          // A new server match can occupy the released slot on the same screen.
+          Object.assign(duel,{id:'20000000-0000-4000-8000-000000000002',status:'matched',
+            host_ready:false,challenger_ready:true,start_at:null})
+          await page.evaluate(()=>window.dispatchEvent(new Event('online')))
+          await lobby.waitFor()
+          assert.equal(await page.evaluate(k=>localStorage.getItem(k),activeKey),duel.id)
+          assert.deepEqual(mutations,['/rest/v1/rpc/ready_for_duel','/rest/v1/rpc/abort_duel'])
+          await saveDuelView(page,output,'duel-abort-next')
+          console.log('60 m lost abort recovered via exact status, new match opened without a second write')
+        }
         if(distance===75){
           // A separate 951 match had a measured finish but no reply. A
           // successful empty read must not allow posting it as a new finish.
@@ -2820,6 +2865,7 @@ async function exerciseDuels(browser,root,output) {
         assert.deepEqual(failures,[])
         console.log(distance,'ok')
       } catch (error) {
+        abortProof?.resolve()
         peerPrimed?.resolve()
         hostConfirmed?.resolve()
         showReadyError?.resolve()
