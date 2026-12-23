@@ -1,5 +1,13 @@
 # Lokale Abnahme für Street Rivals
 
+## Zielzeiten über PostgREST
+
+Im SQL-Job „Fresh schema and combined release candidates“ liest `scripts/qa-duel-finish-http.mjs` die beiden abgeschlossenen Rennen aus der isolierten Testdatenbank. Beim historischen 75-m-Duell zuerst die Kennung des alten Clients verwenden, anschließend mit der neuen App dieselbe Startzeit, Distanz und beide Zielzeiten (12 581 und 12 582 ms) bestätigen. Diese alte Distanz bleibt für neue Sprints gesperrt.
+
+Beim 60-m-Duell müssen beide Läufer dasselbe Rennen sehen. Die Anzeige muss 9,001 s und 9,002 s mit 1 ms Abstand und entgegengesetzter Wertung ausgeben. Das Feld `metrics_json` des Gegenübers bleibt leer. Eine inaktive Sitzung erhält keine Ergebnisse, ein Gast einen Berechtigungsfehler. Die Replay-Prüfung verwendet anschließend dieselbe Duell-ID.
+
+Auf zwei iPhones beim Übergang von 951 zur signierten Beta die App nach der Zielmeldung schließen und wieder öffnen. Ergebnisse und Konto vor und nach dem Wechsel vergleichen, doppelte Zielmeldungen ausschließen und beim aktuellen Duell auch beide Replays prüfen.
+
 ## Zielbilder im Training
 
 Im 100-m-Training die gerenderten Solo- und Ghost-Zielbilder bei 320 × 568 und 390 × 844 prüfen. Nach dem Wechsel zur Zielansicht zwei Bilder abwarten. Bei einem Zeitlimit der statischen Aufnahme die Ansicht erneut prüfen und genau eine weitere Aufnahme zulassen. Fehlendes Zielmotiv, abweichende Bildgröße, fehlende Überschrift oder ein zweites Zeitlimit bleiben Fehler. Die laufende Konfetti-Animation nur einmal aufnehmen. `tests/trainingProgress.test.mjs` prüft die Fehlergrenzen. Weder den Lauf noch eine Speicherung wiederholen.

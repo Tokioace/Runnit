@@ -7,10 +7,7 @@ import {replaySplits,sectionTimes,pairedSections} from '../src/street/motion/rep
 
 const sections=run=>sectionTimes(replaySplits(run.points,60,run.timeMs),run.points);
 
-export async function checkReplay({call,check,modern,runner,a,b}){
-  const match=await call('/duels?select=id&target_distance_m=eq.60&status=eq.completed&limit=2',a,modern);
-  check(match.status===200&&Array.isArray(match.data)&&match.data.length===1,'one finished 60 m duel');
-  const duelId=match.data[0].id;
+export async function checkReplay({call,check,modern,runner,a,b,duelId}){
   const look={model:1,face:1,skin:3,hair:5,tint:1,build:1,top:2,legs:3,shoes:0,accessory:7,accent:3,fabric:0};
   function participant(n,token,timeMs,opponentMs,distances){
     const userId=runner(n), lifetime=createAuthSessionLifetime();

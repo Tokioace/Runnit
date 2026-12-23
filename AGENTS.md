@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Die [Zielzeiten über PostgREST](docs/street-qa.md#zielzeiten-über-postgrest) für beide Teilnehmer prüfen. Beim Wiederöffnen eines alten Ergebnisses muss die damalige Distanz erhalten bleiben. Der Abruf darf keine weitere Zielmeldung auslösen. Die Prüfung auf zwei iPhones nach einem signierten Update bleibt separat offen.
+
 Bei den statischen Zielbildern aus dem 100-m-Training auf zwei Bilder nach dem Größenwechsel warten und die Überschrift sowie das Zielmotiv erneut prüfen. Nur die Aufnahme darf nach einem Zeitlimit einmal wiederholt werden. Die [Testbedingungen](docs/street-qa.md#zielbilder-im-training) gelten für Solo und Ghost.
 
 Den [unterbrochenen Zieleinlauf aus 951](docs/street-qa.md#unterbrochene-zielbestätigung-beim-update-ab-v201) im Browserlauf prüfen. Die alte App erzeugt die Zeit selbst. Nur sie darf das Ergebnis senden. Auf dem iPhone denselben Ablauf nach einem signierten Update inklusive Kontowechsel und Neustart separat nachweisen.

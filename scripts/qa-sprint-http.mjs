@@ -3,6 +3,7 @@
 import {checkTrainingReceipts} from './qa-training-http.mjs';
 import {isGhostAccelerationColumnMissing} from '../src/lib/ghostSaveResponse.ts';
 import {checkReplay} from './qa-replay-http.mjs';
+import {checkDuelFinishes} from './qa-duel-finish-http.mjs';
 import {checkCourses} from './qa-course-http.mjs';
 import {createHmac} from 'node:crypto';
 import {request} from 'node:http';
@@ -120,4 +121,6 @@ await checkTrainingReceipts({call,check,modern,legacy,a,b,stale,rows:attempts});
 console.log('[training-http] full 50/60/100 m receipts confirmed once, legacy column fallback and private reads verified');
 await verifyOwner(modern);
 await checkCourses({call,check,modern,owner:a,peer:b,ownerId:runner(71),stale});
-await checkReplay({call,check,modern,runner,a,b});
+const duelId=await checkDuelFinishes({call,check,modern,legacy,runner,a,b,stale});
+console.log('[duel-http] archived 951 pair and 60 m photo finish verified for both runners, guest and inactive session excluded');
+await checkReplay({call,check,modern,runner,a,b,duelId});

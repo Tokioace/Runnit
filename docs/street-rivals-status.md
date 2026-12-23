@@ -4,6 +4,14 @@ Stand 23. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Duellergebnisse nach dem Update
+
+Der [Browserlauf für 566aee1b](https://github.com/Tokioace/Runnit/actions/runs/51419244435) bestand einschließlich der 100-m-Zielbilder für Solo und Ghost in beiden Größen. Die [Qualitätsprüfung](https://github.com/Tokioace/Runnit/actions/runs/51419244421) bestand mit 3 019 Tests.
+
+Der isolierte Serverlauf prüft jetzt auch die [Zielzeiten über PostgREST](street-qa.md#zielzeiten-über-postgrest) mit den Abfragen der Karte und der Zielansicht. Alle 100 lokal ausgewählten Tests bestanden. Der Geräteversuch mit zwei Konten steht aus.
+
+Die reine Katalogabfrage auf RUNNIT-BETA am 23.12.2026 um 19:52 UTC ergab für gespeicherte Trainings noch 50, 75 und 100 m. Beide Freigabefunktionen, die 16 erwarteten Street-Signaturen, die Replay-Funktion und die Tabelle für private Strecken fehlten. Vor der Umstellung Wiederherstellbarkeit und Rückweg klären. Anschließend beide Freigaben am Zielserver prüfen.
+
 ## Zielbilder im Training
 
 Im [Browserlauf für a4df0eb5](https://github.com/Tokioace/Runnit/actions/runs/51415472756/job/158870258796) bestätigte der ursprüngliche 951-Client einen einzelnen Sendeversuch mit verlorener Antwort. Die neue App hielt Solo an, zeigte die eigene Zeit erst nach erfolgreicher Abfrage und hielt sie vom anderen Konto getrennt. Nach Abschluss und Neustart blieb das Ergebnis geschlossen. Die vier synthetischen Ansichten zeigen die Startsperre, die ausstehende Bestätigung, den erfolgreichen Abruf und den Abschluss. Die installierte iOS-App ist separat zu prüfen.
