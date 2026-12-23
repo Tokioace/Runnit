@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Im isolierten HTTP-Test nach der 951-Wiederherstellung die vollständigen Trainings für 50, 60 und 100 m mit dem tatsächlichen Prüfcode der App nachlesen. Bei 100 m darf nur die eindeutige Ablehnung der optionalen Beschleunigungsspalte einen zweiten Schreibversuch mit derselben Kennung erlauben. Die Nachprüfung selbst bleibt rein lesend. Bei Abweichungen zwischen gespeichertem Lauf und Prüfvermerk zuerst die tatsächlich zurückgelieferten Felder und die Genauigkeit der Messwerte prüfen.
+
 Bei der Browserprüfung nach dem wiederholten Ghost-Jubel zuerst das Ende der Animation abwarten, dann beide Zielansichten mit 320 und 390 Pixeln prüfen. Bei einem Abbruch die letzte protokollierte Aufnahme und die tatsächliche Bildgröße kontrollieren.
 
 Bei einer fehlenden Speicherbestätigung im privaten Training die Rückkehr aus dem Hintergrund und aus dem Flugmodus prüfen. Eine alte Antwort darf den Prüfvermerk nicht löschen. Nach der Rückkehr soll die App nur noch offene Einträge lesen. In der Sprintvorbereitung oder unter „Meine Rennen“ darf ausschließlich das ursprüngliche Konto die Zusammenfassung nachlesen. Ein abweichender Wert, auch eine Millisekunde, bleibt unbestätigt. Kein zweiter Schreibversuch, kein Sensorstart und kein Ersatz des lokalen Ghosts. Auf dem iPhone die Wiederaufnahme nach Prozessende sowie nach Kontowechsel noch prüfen.

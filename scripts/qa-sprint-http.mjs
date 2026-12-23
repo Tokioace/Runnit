@@ -1,5 +1,7 @@
 // Loopback PostgREST contract only. The JWT key lives for this synthetic
 // container and is unrelated to any hosted API. No email, password or user input.
+import {checkTrainingReceipts} from './qa-training-http.mjs';
+import {isGhostAccelerationColumnMissing} from '../src/lib/ghostSaveResponse.ts';
 import {checkReplay} from './qa-replay-http.mjs';
 import {checkCourses} from './qa-course-http.mjs';
 import {createHmac} from 'node:crypto';
@@ -61,6 +63,7 @@ for(const [name,value] of [['sprint',modern],['street','runnit/street-v2']]){
 console.log('[sprint-http] both anonymous capability RPCs returned the expected values');
 // Keep HTTP writes distinct from the 951 history and the SQL reconnect probe.
 const legacy='supabase-js-web/legacy';
+const attempts=[];
 const stored=[
   {id:'20000000-0000-4000-8000-000000000075',distance:75,elapsed:12340},
   {id:'20000000-0000-4000-8000-000000000060',distance:60,elapsed:9001}
@@ -69,17 +72,25 @@ for(const distance of [50,60,100,75]){
   const body={
     id:'21000000-0000-4000-8000-000000000'+String(distance).padStart(3,'0'),
     user_id:runner(71),target_distance_m:distance,run_state:'finished',
-    elapsed_ms:distance*160+100,observed_distance_m:distance,steps_count:distance*0.6,
-    gps_accepted:12,gps_rejected:0,motion_samples:100,motion_gaps:0,max_speed_mps:8,
+    elapsed_ms:distance*160+100,observed_distance_m:distance+0.12,steps_count:distance*0.6,
+    gps_accepted:12,gps_rejected:0,motion_samples:100,motion_gaps:0,max_speed_mps:8.123456789012345,
     motion_permission:'granted',interrupted:false,source:'ios-web-beta'
   };
   const client=distance===50?legacy:modern;
+  if(distance===100){
+    // This restore predates the optional acceleration column. Only a
+    // definite rejection may be followed by the same ID without that field.
+    const rejected=await call('/ghost_run_sessions',a,client,{...body,max_accel_mps2:4.25});
+    check(isGhostAccelerationColumnMissing(rejected.status,rejected.data),
+      'optional column rejected before insert, HTTP '+rejected.status+' '+safeCode(rejected.data));
+  }
   const {status,data}=await call('/ghost_run_sessions',a,client,body);
   if(distance===75){
     check(status===403&&data?.code==='42501','75 m insert policy, HTTP '+status+' '+safeCode(data));
     continue;
   }
   check(status===201&&data===null,distance+' m training write, HTTP '+status+' '+safeCode(data));
+  attempts.push(body);
   stored.push({id:body.id,distance,elapsed:body.elapsed_ms});
 }
 const history='/ghost_run_sessions?select=id,user_id,target_distance_m,elapsed_ms&user_id=eq.'+runner(71);
@@ -105,5 +116,8 @@ await verifyOwner(modern);
 console.log('[sprint-http] 50/60/100 m writes and exact history verified, old 75 m retained, new 75 m denied');
 console.log('[sprint-http] current, legacy and headerless clients checked for owner, peer, guest and missing session');
 
+await checkTrainingReceipts({call,check,modern,legacy,a,b,stale,rows:attempts});
+console.log('[training-http] full 50/60/100 m receipts confirmed once, legacy column fallback and private reads verified');
+await verifyOwner(modern);
 await checkCourses({call,check,modern,owner:a,peer:b,ownerId:runner(71),stale});
 await checkReplay({call,check,modern,runner,a,b});

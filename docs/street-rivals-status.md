@@ -6,7 +6,9 @@ Stand 23. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 ## Private Trainings nach einem Neustart
 
-Der [Browserlauf auf 0dd94927](https://github.com/Tokioace/Runnit/actions/runs/51363571290/job/158689875702) blieb nach dem zweiten Ghost-Jubel beim Prüfen der Zielansichten stehen. Aus dem Protokoll war der genaue Aufruf nicht ersichtlich. Die Prüfung trennt jetzt Aufnahme, Ende der Animation und Größenwechsel. Im abgebrochenen Lauf wurde der Kontowechsel im Verlauf noch nicht erreicht.
+Der [Browserlauf auf 474a066f](https://github.com/Tokioace/Runnit/actions/runs/51368386769/job/158706510505) bestand nach dem [Abbruch bei den Ghost-Aufnahmen](https://github.com/Tokioace/Runnit/actions/runs/51363571290/job/158689875702) beide Zielansichten in 320 und 390 Pixeln. Unter „Meine Rennen“ blieb die offene 60-m-Bestätigung beim richtigen Testkonto. Nach der simulierten Wiederverbindung genügte dort eine einzige Abfrage.
+
+Die [isolierte Serverprüfung](street-qa.md#private-trainings-nach-einem-neustart) vergleicht jetzt zusätzlich alle Felder der drei privaten Trainings über PostgREST. Die neue Messung über 60 m muss trotz eines älteren 60-m-Eintrags anhand der eigenen Laufkennung bestätigt werden. Die echte Serverumstellung und die Anmeldung nach dem Geräteupdate stehen aus.
 
 Wenn eine Speicherbestätigung ausbleibt, kann RUNNIT die Zusammenfassung im selben Konto erneut prüfen. Seit [98805f26](https://github.com/Tokioace/Runnit/actions/runs/51358121544) ist die manuelle Bestätigung nach einem simulierten Neustart für 100 m belegt. Bei Verbindungsverlust und im Hintergrund bricht RUNNIT die laufende Prüfung jetzt ab. Bei der Rückkehr liest die App im aktiven Konto automatisch nach. Der [Neustarttest](street-qa.md#private-trainings-nach-einem-neustart) simuliert eine abweichende und anschließend die passende Antwort. Das ist keine Offline-Warteschlange. Ohne Servereintrag kann die App den Lauf daraus nicht wiederherstellen. Der lokale Ghost und die Replay-Spur werden aus dem Prüfwert nicht rekonstruiert. Tests mit echter Gerätebeendigung und freigegebenen Serverkonten stehen aus.
 
