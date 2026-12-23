@@ -78,6 +78,7 @@ export function createRouteRecorder(
   session.active?.discard();
   let points: Progress[] = [];
   let last: Progress | undefined;
+  let returnLimitM = 0;
   let count = 0;
   let stride = 1;
   let closed = false;
@@ -111,9 +112,18 @@ export function createRouteRecorder(
       const dt = ms - last.ms;
       // routeTracker can snap the last metre to B. Check every observation
       // against its real predecessor, including points omitted from playback.
+      const maxM = Math.max(last.m + dt * .012 + accuracyM, returnLimitM + dt * .012);
       if (dt <= 0 || dt > MAX_LIVE_FIX_AGE_MS || m < last.m ||
-          m > last.m + dt * .012 + accuracyM + (done ? 1 : 0)) return discard();
+          m > maxM + (done ? 1 : 0)) return discard();
     }
+    // Validate each alternative step independently. The replay still
+    // contains only the original progress at each observation.
+    const limit = state.returnLimitM;
+    if (limit !== undefined && (!last || !Number.isFinite(limit) ||
+        limit <= m || limit > meters || limit > ms * .012 ||
+        limit > last.m + (ms-last.ms) * .012 + accuracyM ||
+        limit > Math.max(last.m, returnLimitM) + (ms-last.ms) * .012)) return discard();
+    returnLimitM = limit ?? 0;
     last = {m, ms};
     if (points.length === maxPoints) {
       points = points.filter((_, index) => index % 2 === 0);

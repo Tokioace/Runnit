@@ -44,6 +44,21 @@ function crossesFinish(a:Point, b:Point, last:Fix, fix:Fix) {
 const projectionTieM=1e-6
 const progressTieM=.001
 
+// Check each crossed waypoint against the observations during that step.
+// Opposite sides of a narrow bend can otherwise match its endpoints.
+function coversBends(path:Point[], distances:number[], from:number, to:number, last:Fix, fix:Fix, scale:number){
+  const a=last.point, b=fix.point
+  const x=(b[0]-a[0])*scale, y=b[1]-a[1]
+  for(let i=1;i<path.length-1 && distances[i]<to;i++){
+    if(distances[i]<=from)continue
+    const corner=path[i]
+    const ratio=Math.max(0,Math.min(1,((corner[0]-a[0])*scale*x+(corner[1]-a[1])*y)/(x*x+y*y||1)))
+    const off=meters(corner,[a[0]+ratio*(b[0]-a[0]),a[1]+ratio*y])
+    if(off>Math.max(last.accuracy,fix.accuracy)+4)return false
+  }
+  return true
+}
+
 // Two visits to one point also occur at ordinary crossings. A straight
 // out-and-back has a vertex halfway between the visits, with no detour
 // on either side. Allow for different waypoint splits on the two legs.
@@ -63,6 +78,9 @@ export function routeTracker(path:Point[], mode?:'private-training') {
   const distances=cumulative(path)
   const total=distances[path.length-1]
   let last:Fix | undefined
+  // One observation can match both sides of a straight turnaround. Keep
+  // the reachable alternative for the very next fix, never in the trace.
+  let alternate:{segment:number,m:number}|undefined
   let m=0, finished=false, turnPending=false
   const trace:Progress[]=[]
   return (fix:Fix) => {
@@ -77,30 +95,49 @@ export function routeTracker(path:Point[], mode?:'private-training') {
       const reach=dt*.012
       if(movement>reach+fix.accuracy+last.accuracy) throw Error('Unplausible Bewegung')
       let best=Infinity, next=m, segment=0, ambiguous=false
-      let projected:Point | undefined
+      let projected:Point | undefined, candidate:typeof alternate
       const scale=Math.cos(fix.point[1]*Math.PI/180)
-      for(let i=1;i<path.length && distances[i-1]<=m+reach+fix.accuracy;i++){
+      const maxM=m+reach+fix.accuracy
+      const returnMax=Math.max(maxM,(alternate?.m??m)+reach)
+      for(let i=1;i<path.length && distances[i-1]<=returnMax;i++){
         if(distances[i]<m-fix.accuracy) continue
         const a=path[i-1], b=path[i], x=(b[0]-a[0])*scale, y=b[1]-a[1]
         const t=Math.max(0,Math.min(1,(((fix.point[0]-a[0])*scale*x+(fix.point[1]-a[1])*y)/(x*x+y*y || 1))))
         const along=distances[i-1]+t*(distances[i]-distances[i-1])
-        if(along>m+reach+fix.accuracy || along<m-fix.accuracy) continue
+        if(along>returnMax || along<m-fix.accuracy) continue
         const point:Point=[a[0]+t*(b[0]-a[0]),a[1]+t*y]
         const off=meters(fix.point,point)
+        if(along>maxM){
+          // A held distance can make the next step look too long. Only
+          // recover on the same return segment, moving forward, when no
+          // ordinary projection fits. Never seed a new alternative here.
+          if(alternate?.segment===i && along>alternate.m && best===Infinity && off<=fix.accuracy){
+            best=off;next=along;segment=i
+          }
+          continue
+        }
         // A completed leg can still be within GPS accuracy. Only prefer
         // the return projection when the confirmed distance has reached
         // the turnaround (the midpoint between these two projections).
-        const sameReturn=projected && m>0 && next<=m && Math.abs(off-best)<=projectionTieM &&
+        const sameReturn=projected && m>0 && Math.abs(off-best)<=projectionTieM &&
           meters(projected,point)<=projectionTieM &&
           straightReturn(path,distances,segment,i,point,next,along)
         const retracing=sameReturn && next<m && (next+along)/2<=m+progressTieM
         if(off+projectionTieM<best || retracing){
           best=off;next=along;projected=point;segment=i
-          ambiguous=false
-        }else if(sameReturn && (next+along)/2>m+progressTieM){
+          ambiguous=false;candidate=undefined
+        }else if(sameReturn && (next+along)/2>Math.max(m,next)+progressTieM){
           // Either a stop before the turn or a return between fixes.
           // Pause live comparisons only. Never infer a new trace point.
-          ambiguous=true
+          if(next<=m)ambiguous=true
+          // Every step of the alternative must be possible at 12 m/s
+          // without spending the accuracy margin. At a high sample rate
+          // the two legs can still overlap on several successive fixes.
+          const continuing=alternate?.segment===i && along>=alternate.m && along<=alternate.m+reach
+          if(!candidate && off<=fix.accuracy && along<=fix.ms*.012 &&
+             (continuing || (along<=m+reach && coversBends(path,distances,m,along,last,fix,scale)))){
+            candidate={segment:i,m:along}
+          }
         }
       }
       // Only relax proximity to B if the nearest reachable projection is
@@ -108,26 +145,23 @@ export function routeTracker(path:Point[], mode?:'private-training') {
       const crossed=mode==='private-training' && next===total && fix.ms*.012>=total &&
         crossesFinish(path[path.length-2],path[path.length-1],last,fix)
       if((!crossed && best>fix.accuracy+4) || next>fix.ms*.012+fix.accuracy) throw Error('Strecke verlassen oder abgekürzt')
-      // Endpoints alone can match opposite sides of a narrow bend. Require
-      // any crossed waypoint to be near the segment between observations.
-      for(let i=1;i<path.length-1 && distances[i]<next;i++){
-        if(distances[i]<=m)continue
-        const a=last.point, b=fix.point, corner=path[i]
-        const x=(b[0]-a[0])*scale, y=b[1]-a[1]
-        const ratio=Math.max(0,Math.min(1,((corner[0]-a[0])*scale*x+(corner[1]-a[1])*y)/(x*x+y*y||1)))
-        const off=meters(corner,[a[0]+ratio*(b[0]-a[0]),a[1]+ratio*y])
-        if(off>Math.max(last.accuracy,fix.accuracy)+4)throw Error('Kurve nicht ausreichend erfasst')
-      }
+      // Only a continuous return on that exact segment has already
+      // passed the bend check. All other paths must prove it now.
+      const onReturn=alternate?.segment===segment && next>alternate.m &&
+        next<=alternate.m+reach && best<=fix.accuracy
+      if(!onReturn && !coversBends(path,distances,m,next,last,fix,scale))
+        throw Error('Kurve nicht ausreichend erfasst')
       // Shorter sampling intervals shrink the search window. Do not
       // resume a paused comparison until progress actually advances.
       turnPending=ambiguous || (turnPending && next<=m+progressTieM)
+      alternate=candidate && candidate.m>Math.max(m,next) ? candidate : undefined
       m=Math.max(m,next)
       finished=crossed || (m>=total-1 && meters(fix.point,path[path.length-1])<=fix.accuracy+2 && fix.ms*.012>=total)
       if(finished) m=total
     }
     last=fix
     if(mode!=='private-training') trace.push({m,ms:fix.ms})
-    return {m,finished,trace,turnPending:turnPending&&!finished}
+    return {m,finished,trace,turnPending:turnPending&&!finished,returnLimitM:finished?undefined:alternate?.m}
   }
 }
 export function atTime(trace: Progress[], ms:number){

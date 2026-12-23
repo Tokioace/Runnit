@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { accountSprintProfile } from '../src/lib/accountSprintProfile.ts';
 import { clearRouteHistory, createRouteRecorder, pinRouteAward, readRouteHistory, routeAward } from '../src/lib/accountRouteHistory.ts';
 import { createAccountRouteTraining } from '../src/lib/accountRouteTraining.ts';
-import { atTime, lengthOf } from '../src/street/geometry.ts';
+import { atTime, lengthOf, routeTracker } from '../src/street/geometry.ts';
 
 const signal = () => new AbortController().signal;
 const course = { id: 'local-' + crypto.randomUUID(), meters: 100 };
@@ -45,6 +45,45 @@ test('out-and-back training records the outbound leg before the return, even wit
     const {best, times} = readRouteHistory(session, version);
     assert.deepEqual(times,[leg*400]);
     for (const m of [leg-5,leg,leg+5]) assert.ok(Math.abs(atTime(best.points,m*200)-m)<.01);
+  }
+});
+
+test('a fast return after a missed turn keeps both recorded traces and the original timestamps', () => {
+  const point = m => [m/111195,0];
+  const points = [0,50,100,0].map(point);
+  for (const [shift,accuracy] of [[300,3],[500,3],[600,3],[500,10]]) {
+    const session = signal();
+    const version = { id:crypto.randomUUID(), meters:lengthOf(points) };
+    const clock = t => ({wallMs:1_800_000_000_000+t,monoMs:t,visible:true});
+    const training = createAccountRouteTraining(points, {...clock(0), sessionSignal:session, confirmed:true});
+    const record = createRouteRecorder(session, version, signal());
+    const server = routeTracker(points);
+    let result;
+    const timesMs = [0,...Array.from({length:20},(_,i)=>shift+1000*i),20000];
+    for (const ms of timesMs) {
+      const location = point(100-Math.abs(100-ms/100));
+      const fix = training.fix({longitude:location[0],latitude:0,accuracyM:accuracy,timestampMs:clock(ms).wallMs},clock(ms));
+      assert.equal(fix.phase,ms===20000?'finished':'running',ms+' '+fix.notice);
+      assert.equal(record(fix),ms===20000);
+      result = server({point:location,ms,accuracy});
+      assert.equal(fix.distanceM,result.m);
+      if (ms===10000+shift) assert.ok(Math.abs(result.m-(95+Math.abs(shift-500)/100))<.001);
+      if (accuracy===10 && ms===11500) {
+        assert.ok(result.turnPending);
+        assert.ok(Math.abs(result.m-95)<.001);
+      }
+      if (ms===(accuracy===10?12000:11000)+shift) {
+        assert.ok(Math.abs(result.m-ms/100)<.001);
+        assert.equal(result.turnPending,false);
+      }
+    }
+    const {best,times} = readRouteHistory(session,version);
+    assert.deepEqual(times,[20000]);
+    assert.deepEqual(best.points,result.trace);
+    assert.equal(best.points.length,22);
+    assert.ok(best.points.every(p=>Object.keys(p).sort().join(',')==='m,ms'));
+    assert.ok(Math.abs(best.points[11].m-(95+Math.abs(shift-500)/100))<.001);
+    assert.deepEqual(best.points.map(p=>p.ms),timesMs);
   }
 });
 
@@ -136,6 +175,7 @@ test('bad starts, reversals, stale gaps, impossible pace, wrong finishes and sto
     state(-1, 11), state(NaN, 11), state(1001.5, 11), state(1_800_000_000_000, 11),
     {...state(2000, 15), eligibility:'eligible'}, {...state(2000, 15), accuracyM:Infinity},
     {...state(2000, 15), accuracyM:null},
+    ...[NaN,Infinity,15,23,101].map(returnLimitM=>({...state(2000,15), returnLimitM})),
   ]) {
     const record = createRouteRecorder(session, course, signal());
     record(start);

@@ -1,5 +1,13 @@
 # Lokale Abnahme für Street Rivals
 
+## Schneller Rückweg
+
+Mit `node --test tests/accountRouteHistory.test.mjs tests/accountRouteTraining.test.mjs tests/streetRaceService.test.mjs` die Wende zwischen den Messpunkten prüfen. Für 100 m hin und zurück mit synthetischen 10 m/s und Messungen im Sekundenabstand den ersten Punkt nach dem Start um 300, 500 und 600 ms versetzen. Bei 500 ms und ±3 m muss nach zweimal 95 m der Punkt bei 85 m als 115 m Fortschritt erkannt werden. Bei ±10 m bleibt der Vergleich einen weiteren Punkt lang aus. Nach 20 s die 22 ursprünglichen Zeitstempel im privaten Verlauf mit dem Streckenrechner des Testservers vergleichen. Nur Meter und Millisekunden dürfen im Replay stehen.
+
+Die Folge 93, 93, 83 m bei ±3 m darf keinen Rückweg belegen. Für den Umweg um die 100-m-Marke wären 14 m in einer Sekunde nötig. Auch 95, 95, 82 m scheitert am zweiten Schritt. Bei ±1 m sind selbst 94, 94, 83 m zu weit von der Wende entfernt. Stillstand bei 89 m darf keine Reichweite ansammeln.
+
+Auf dem iPhone eine markierte Strecke in sicherem Tempo hin und zurück laufen. Die hohen simulierten Geschwindigkeiten dienen nur dem Rechentest. Mit Referenzzeit, Messintervallen, Abstand zur Wende, Anzeige der Pause und anschließendem Verlauf vergleichen. Fehlende Messpunkte und abgebrochene Versuche mitprüfen.
+
 ## Unklare Wende im Training
 
 Mit `node --test tests/accountRouteTraining.test.mjs tests/routeMetres.test.mjs tests/streetMotion.test.mjs` Wende, Stillstand, GPS-Ausfall, schnelleren Folgepunkt und die Rückkehr der Hinweise prüfen. Die Trainingsspur behält nur Meter und Millisekunden. Eine verpasste Wende wird nicht nachträglich als Messung eingetragen.

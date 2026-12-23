@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Den [schnellen Rückweg](docs/street-qa.md#schneller-rückweg) nach einer Wende zwischen zwei Messpunkten mit dem gespeicherten Verlauf vergleichen. Die alternative Position darf weder als zusätzlicher Punkt auftauchen noch für einen späteren Abschnitt gelten. Reale Geräteprüfung separat halten.
+
 Bei [unklarer Wende im Training](docs/street-qa.md#unklare-wende-im-training) die Pause des Live-Vergleichs auf dem iPhone prüfen. Die Uhr läuft weiter. Ghost und Coach dürfen erst nach erneutem Fortschritt zurückkehren. Die Anzeige ersetzt keine Messabnahme.
 
 Den [Ghost unmittelbar nach der Wende](docs/street-qa.md#ghost-auf-dem-rückweg) auch bei kurzen Schritten mit dem Lauf vergleichen. Eine echte Kreuzung darf keinen Wechsel auf einen späteren Abschnitt auslösen. Auf dem iPhone die Fälle mit und ohne Messpunkt an der Wende getrennt prüfen.

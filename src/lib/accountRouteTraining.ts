@@ -11,6 +11,7 @@ export type RouteTrainingState = Readonly<{
   notice:string;
   distanceM:number;
   turnPending:boolean;
+  returnLimitM?:number;
   elapsedMs:number|null;
   accuracyM:number|null;
   fixAgeMs:number|null;
@@ -136,7 +137,8 @@ export function createAccountRouteTraining(points:Point[], start:Admission) {
       if (progress.finished) track = undefined;
       state = Object.freeze({...empty, phase:progress.finished?'finished':'running',
         notice:progress.finished?'Trainingsziel erreicht. Ohne Wertung.':'',
-        elapsedMs:ms, distanceM:progress.m, turnPending:progress.turnPending, accuracyM, fixAgeMs});
+        elapsedMs:ms, distanceM:progress.m, turnPending:progress.turnPending,
+        returnLimitM:progress.returnLimitM, accuracyM, fixAgeMs});
       return state;
     } catch (reason) {
       return end(reason instanceof Error ? reason.message : 'Streckenprüfung fehlgeschlagen.');

@@ -4,6 +4,14 @@ Stand 23. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Schneller Rückweg
+
+Für [a94c15d9](https://github.com/Tokioace/Runnit/commit/a94c15d9eed18a0d64fad7b6266f7a4fba0df2d2) bestanden alle sechs Workflows einschließlich [3 037 Tests](https://github.com/Tokioace/Runnit/actions/runs/51458465282) und der [Browserprüfung](https://github.com/Tokioace/Runnit/actions/runs/51458465279). Bei synthetischen 10 m/s konnte das Training nach einer Wende zwischen Messpunkten dennoch fälschlich abbrechen.
+
+Der [Streckenrechner](street-qa.md#schneller-rückweg) prüft bei deckungsgleichen Positionen auf Hin- und Rückweg zusätzlich die Rückrichtung. Jeder Schritt dieser Alternative muss auf demselben Rücksegment mit höchstens 12 m/s möglich sein. Die Kurvenprüfung gilt für das Messintervall, in dem die Wende lag. Der Verlauf prüft die Entfernungsgrenzen erneut und behält die ursprünglichen Messzeiten und Fortschrittswerte.
+
+In 12 960 lokalen Simulationen mit 10 m/s und 8 640 mit 5 m/s stimmten die relativen Punkte und die Zeiten mit dem SQLite-Testserver überein. Kein Wertungseintrag. Eine unklare Richtung kann die Anzeige weiterhin vorübergehend bis zu 20 m hinter den simulierten Lauf zurückfallen lassen. Bei zu großen Abständen zur Wende bricht der Versuch ab. Geräteprüfung mit Referenzlauf, echte Serverintegration und signiertes Update bleiben offen.
+
 ## Unklare Wende im Training
 
 Für [14d43d5b](https://github.com/Tokioace/Runnit/commit/14d43d5b5c082c4dcfe3ff348ccca771d6f3497d) bestanden [3 033 Tests](https://github.com/Tokioace/Runnit/actions/runs/51451672704), [Datenbank](https://github.com/Tokioace/Runnit/actions/runs/51451672596), [Browser](https://github.com/Tokioace/Runnit/actions/runs/51451672628), [iOS-Vorbereitung 1342](https://github.com/Tokioace/Runnit/actions/runs/51451672622) und beide Sicherheitsprüfungen. Ohne Punkt an der Wende lag der Fortschritt in einer Simulation dennoch vorübergehend bis 20 m zurück.

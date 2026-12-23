@@ -42,6 +42,23 @@ test('a shared outbound and return line cannot switch legs before the turn',()=>
   for(let m=0;m<=90;m+=5)short(fix(m,m*200))
   assert.throws(()=>short(fix(85,19000)),/Strecke verlassen|Kurve/)
 })
+test('a possible return cannot borrow GPS accuracy to skip a turn or cover an impossible second step',()=>{
+  const line=[0,50,100,0].map(m=>fix(m).point)
+  for(const [accuracy,approach,back] of [
+    [1,[90,94,94],83], // Reachable in time, but the bend is outside the 5 m corridor.
+    [3,[90,93,93],83], // 14 m around the turn in one second.
+    [15,[89,89,89],73], // A long wait does not accumulate distance.
+    [3,[90,95,95],82], // 10 m around the turn, then 13 m in one second.
+  ]){
+    const follow=routeTracker(line)
+    let ms=0
+    for(const m of [0,10,20,30,40,50,60,70,80,...approach]){
+      follow(fix(m,ms,accuracy))
+      ms+=1000
+    }
+    assert.throws(()=>follow(fix(back,ms,accuracy)),/Strecke verlassen|Kurve/)
+  }
+})
 test('short steps retrace the line only after reaching each turn, even with multiple overlapping legs',()=>{
   const line=[0,50,45,100].map(m=>fix(m).point)
   const follow=routeTracker(line)
