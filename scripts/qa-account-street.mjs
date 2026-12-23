@@ -6,7 +6,7 @@ import { inspectFinishJumps, inspectLiveLead } from './qa-account-duel.mjs'
 import { createDistrict } from './street-qa-district.mjs'
 import { inboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
 import { checkInPageChoices } from './qa-in-page-choice.mjs'
-import { watchTrainingProgress } from './qa-training-progress.mjs'
+import { captureFinishLayout, watchTrainingProgress } from './qa-training-progress.mjs'
 import assert from 'node:assert/strict'
 import { statSync } from 'node:fs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
@@ -662,11 +662,14 @@ async function inspectSavedTraining(page,training,seed,step){
   const {runs}=training
   // Use Playwright's bounded screenshot path for the animated finish.
   // Keep the actual viewport pixels and verify the image size before resizing.
-  async function finishFrame(name){
+  async function finishFrame(name,prepare){
     step('Capture '+name)
     const {width,height}=page.viewportSize()
-    const png=await page.screenshot({path:resolve(output,'races-'+name+'.png'),type:'png',timeout:20000})
+    const capture=()=>page.screenshot({type:'png',timeout:20000})
+    // Never retry the live confetti frame at a different point in time.
+    const png=prepare ? await captureFinishLayout(prepare,capture,()=>step('Retry screenshot '+name)) : await capture()
     assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],[width,height])
+    await writeFile(resolve(output,'races-'+name+'.png'),png)
   }
   async function captureResult(mode){
     step('Verify '+mode+' finish photo')
@@ -686,13 +689,18 @@ async function inspectSavedTraining(page,training,seed,step){
       for(const [width,height] of [[320,568],[390,844]]){
         step('Layout '+mode+' finish at '+width)
         await page.setViewportSize({width,height})
-        await header.evaluate(el=>el.scrollIntoView({block:'start',behavior:'instant'}))
-        await page.waitForFunction(([w,h])=>{
-          const box=document.querySelector('[data-sprint=finished] header.st-victory')?.getBoundingClientRect()
-          return innerWidth===w&&innerHeight===h&&box?.width>0&&box.bottom>0&&box.top<h
-        },[width,height])
-        assert.match(await header.evaluate(el=>getComputedStyle(el,'::before').backgroundImage),/\/street\/finish\.webp/)
-        await finishFrame(mode+'-finish-'+width)
+        await finishFrame(mode+'-finish-'+width,async()=>{
+          await page.bringToFront()
+          await header.evaluate(el=>el.scrollIntoView({block:'start',behavior:'instant'}))
+          await page.waitForFunction(async([w,h])=>{
+            const frame=()=>new Promise(done=>requestAnimationFrame(done))
+            await frame()
+            await frame()
+            const box=document.querySelector('[data-sprint=finished] header.st-victory')?.getBoundingClientRect()
+            return !document.hidden&&innerWidth===w&&innerHeight===h&&box?.width>0&&box.bottom>0&&box.top<h
+          },[width,height])
+          assert.match(await header.evaluate(el=>getComputedStyle(el,'::before').backgroundImage),/\/street\/finish\.webp/)
+        })
       }
     }finally{await page.setViewportSize(viewport)}
   }

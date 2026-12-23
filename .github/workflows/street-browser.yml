@@ -19,6 +19,7 @@ on:
       - 'scripts/qa-street-sheets.mjs'
       - 'scripts/qa-browser-session.mjs'
       - 'scripts/qa-account-street.mjs'
+      - 'scripts/qa-training-progress.mjs'
       - 'scripts/qa-legacy-sprint.mjs'
       - 'scripts/synthetic-test-target.mjs'
       - 'vite.config.ts'

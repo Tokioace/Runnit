@@ -1,6 +1,26 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {watchTrainingProgress} from '../scripts/qa-training-progress.mjs'
+import {captureFinishLayout,watchTrainingProgress} from '../scripts/qa-training-progress.mjs'
+
+test('only a screenshot timeout rechecks the finish layout and takes one more frame',async()=>{
+  const calls=[]
+  const prepare=async()=>{calls.push('layout')}
+  const retry=()=>calls.push('retry')
+  const timeout=Object.assign(new Error('screenshot stalled'),{name:'TimeoutError'})
+  const frame=Buffer.from('frame')
+  const shot=async()=>{calls.push('shot');if(calls.length===2)throw timeout;return frame}
+  assert.equal(await captureFinishLayout(prepare,shot,retry),frame)
+  assert.deepEqual(calls,['layout','shot','retry','layout','shot'])
+  calls.length=0
+  await assert.rejects(captureFinishLayout(prepare,async()=>{calls.push('shot');throw timeout},retry),e=>e===timeout)
+  assert.deepEqual(calls,['layout','shot','retry','layout','shot'])
+  calls.length=0
+  await assert.rejects(captureFinishLayout(async()=>{throw timeout},shot,retry),e=>e===timeout)
+  assert.deepEqual(calls,[])
+  const error=new Error('wrong viewport')
+  await assert.rejects(captureFinishLayout(prepare,async()=>{throw error},retry),e=>e===error)
+  assert.deepEqual(calls,['layout'])
+})
 
 test('a stalled browser call fails from Node at its last training milestone',async t=>{
   t.mock.timers.enable({apis:['setTimeout']})

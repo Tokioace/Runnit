@@ -1,3 +1,17 @@
+// A viewport resize can leave Chromium waiting for a frame even after the
+// layout has changed. Only the screenshot itself may be retried, once.
+export async function captureFinishLayout(prepare, capture, onRetry){
+  await prepare()
+  try{
+    return await capture()
+  }catch(error){
+    if(error?.name!=='TimeoutError')throw error
+    onRetry()
+    await prepare()
+    return capture()
+  }
+}
+
 // Browser-side evaluation and DevTools calls can outlive Playwright's
 // locator timeout. Only explicit test milestones reset this Node timer.
 export async function watchTrainingProgress(run,log=console.log){

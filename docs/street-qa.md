@@ -1,5 +1,9 @@
 # Lokale Abnahme für Street Rivals
 
+## Zielbilder im Training
+
+Im 100-m-Training die gerenderten Solo- und Ghost-Zielbilder bei 320 × 568 und 390 × 844 prüfen. Nach dem Wechsel zur Zielansicht zwei Bilder abwarten. Bei einem Zeitlimit der statischen Aufnahme die Ansicht erneut prüfen und genau eine weitere Aufnahme zulassen. Fehlendes Zielmotiv, abweichende Bildgröße, fehlende Überschrift oder ein zweites Zeitlimit bleiben Fehler. Die laufende Konfetti-Animation nur einmal aufnehmen. `tests/trainingProgress.test.mjs` prüft die Fehlergrenzen. Weder den Lauf noch eine Speicherung wiederholen.
+
 ## Neustart mit Zielzeit
 
 - In `tests/duelRecoveryQueue.test.mjs` für 50, 60 und 100 m nur die gespeicherte Messung des angemeldeten Kontos priorisieren. Die exakte Abfrage hat drei Sekunden Zeit. Eine fremde Kennung, fehlende Teilnahme und fehlerhafte Antworten dürfen kein Ergebnis öffnen. Ohne passende Messung wieder die normale Suche verwenden.

@@ -4,6 +4,12 @@ Stand 23. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Zielbilder im Training
+
+Im [Browserlauf für a4df0eb5](https://github.com/Tokioace/Runnit/actions/runs/51415472756/job/158870258796) bestätigte der ursprüngliche 951-Client einen einzelnen Sendeversuch mit verlorener Antwort. Die neue App hielt Solo an, zeigte die eigene Zeit erst nach erfolgreicher Abfrage und hielt sie vom anderen Konto getrennt. Nach Abschluss und Neustart blieb das Ergebnis geschlossen. Die vier synthetischen Ansichten zeigen die Startsperre, die ausstehende Bestätigung, den erfolgreichen Abruf und den Abschluss. Die installierte iOS-App ist separat zu prüfen.
+
+Später scheiterte derselbe Browserlauf nach der bestätigten Solo-Speicherung an der Aufnahme des 320-Pixel-Zielbilds. Der Browser meldete geladene Schriften, lieferte aber binnen 20 Sekunden kein Bild. Die genaue Ursache ist offen. Die [Bildprüfung](street-qa.md#zielbilder-im-training) wartet nun zwei Bilder ab und wiederholt bei einem Aufnahmezeitlimit nur den statischen Bildschritt einmal.
+
 ## Unterbrochener Zieleinlauf beim Update
 
 Der Browserlauf baut den ursprünglichen Stand `42b5e79a` für die [Prüfung einer verlorenen Zielbestätigung](street-qa.md#unterbrochene-zielbestätigung-beim-update-ab-v201) vor der Anpassung für den Simulator. Die alte Messung stammt aus der GPS-Verarbeitung dieses Builds mit simulierten Positionen. Nur der alte Build startet den historischen Lauf. Der neue muss ihn lesen, bei einem Kontowechsel schützen und nach Abschluss aus der Wiederaufnahme entfernen.

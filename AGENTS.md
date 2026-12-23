@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Bei den statischen Zielbildern aus dem 100-m-Training auf zwei Bilder nach dem Größenwechsel warten und die Überschrift sowie das Zielmotiv erneut prüfen. Nur die Aufnahme darf nach einem Zeitlimit einmal wiederholt werden. Die [Testbedingungen](docs/street-qa.md#zielbilder-im-training) gelten für Solo und Ghost.
+
 Den [unterbrochenen Zieleinlauf aus 951](docs/street-qa.md#unterbrochene-zielbestätigung-beim-update-ab-v201) im Browserlauf prüfen. Die alte App erzeugt die Zeit selbst. Nur sie darf das Ergebnis senden. Auf dem iPhone denselben Ablauf nach einem signierten Update inklusive Kontowechsel und Neustart separat nachweisen.
 
 Nach einem Neustart mit lokal gesicherter Zielzeit das reservierte Duell direkt prüfen. Die Liste neuer Duelle kann diese Messung nicht bestätigen. Bei ausbleibender Antwort die Zielzeit und ein separates ungelesenes Ergebnis erhalten. Auf einem iPhone [Neustart mit Zielzeit](docs/street-qa.md#neustart-mit-zielzeit) einschließlich Kontowechsel und langsamer Verbindung prüfen.
