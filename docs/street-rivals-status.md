@@ -4,7 +4,15 @@ Stand 23. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Strecken mit Wendepunkt
+
+Vor der Korrektur wechselte der Streckenrechner in der [Wendeprobe](street-qa.md#strecken-mit-wendepunkt) bei 95 m auf 105 m und brach beim Erreichen der Wende ab. Die Distanzberechnung bevorzugt jetzt bei einem Unterschied von höchstens einem Mikrometer im seitlichen Abstand den früheren erreichbaren Abschnitt. Die bestehenden Grenzen für GPS, Abkürzungen und Tempo bleiben erhalten.
+
+In der lokalen Simulation mit einem zusätzlichen Wegpunkt auf dem Hinweg brachen zuvor 23 von 1 080 Läufen ab. Nach der Korrektur bestanden alle 1 080 Richtungsfälle einschließlich Kontoverlauf und Ghost. 153 lokale Streckentests und TypeScript bestanden. Echte Wendemanöver auf dem iPhone bleiben offen.
+
 ## Externe Verteilung
+
+Für [bc91f64f](https://github.com/Tokioace/Runnit/commit/bc91f64f3de5779ce5a1d8ac98ac9518666f6a50) bestanden alle sechs Workflows einschließlich [3 028 Tests](https://github.com/Tokioace/Runnit/actions/runs/51434784515), [isolierter Datenbankprüfung](https://github.com/Tokioace/Runnit/actions/runs/51434784604) und [Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/51434784608). In den 60-m-Aufnahmen zeigten beide Profile bei 5,25 s genau 4,2 m Abstand. [iOS-Vorbereitung 1340](https://github.com/Tokioace/Runnit/actions/runs/51434784863) übersprang Simulator, Signierung und Upload.
 
 Die [Abschlussprüfung für TestFlight](ios-native-preview.md#einzige-aktive-externe-ios-beta) kann auch weitere aktive iOS-Versionen erkennen. Die vier ergänzten Tests schlugen vor der Änderung fehl. Danach bestanden alle 15 lokalen TestFlight-Prüfungen mit simulierten Antworten. Ein signierter Upload des neuen Stands und die externe Verfügbarkeit sind weiterhin offen.
 

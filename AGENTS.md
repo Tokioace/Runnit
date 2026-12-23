@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Bei [Strecken mit Wendepunkt](docs/street-qa.md#strecken-mit-wendepunkt) den Fortschritt kurz vor der Wende, am Wendepunkt und auf dem Rückweg mit dem gespeicherten Ghost vergleichen. Das gilt auch bei identischem Start und Ziel. Die Kontrollläufe auf dem iPhone bleiben separat offen.
+
 Die [externe Verteilung nach dem Wechsel](docs/ios-native-preview.md#einzige-aktive-externe-ios-beta) getrennt von der Gruppenprüfung des neuen Builds bestätigen. Zuerst Zugang und Update über 951 auf einem iPhone prüfen. Erst nach dem kontrollierten Wechsel alle iOS-Versionen auf eine zweite aktive externe Beta abgleichen. Bei unvollständiger Liste bleibt die Verteilung offen.
 
 Das [Überholen bei verzögerten Bildern](docs/street-qa.md#überholen-bei-verzögerten-bildern) im kompakten Replay mit zwei echten Profilmodellen prüfen. Die Freigabefristen und der Entzug der Gegenspur bei fehlender Bestätigung gelten weiterhin. Leistung und Netzwechsel auf iPhones separat messen.

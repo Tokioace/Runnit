@@ -30,6 +30,18 @@ test('loop starts at A even when B is identical and cannot finish by standing st
   const follow=routeTracker([...path,path[0]])
   for(let i=0;i<60;i++)assert.equal(follow(fix(0,1000*i)).finished,false)
 })
+test('a shared outbound and return line cannot switch legs before the turn',()=>{
+  const line=[fix(0).point,fix(100).point,fix(0).point]
+  const follow=routeTracker(line)
+  for(let m=0;m<=200;m+=5){
+    const result=follow(fix(100-Math.abs(100-m),m*200))
+    assert.ok(Math.abs(result.m-m)<.001,`expected ${m} m but got ${result.m}`)
+    assert.equal(result.finished,m===200)
+  }
+  const short=routeTracker(line)
+  for(let m=0;m<=90;m+=5)short(fix(m,m*200))
+  assert.throws(()=>short(fix(85,19000)),/Strecke verlassen|Kurve/)
+})
 test('private route ticket is single use, scoped, and discards raw observations on finish',t=>{
   const db=accounts(t)
   const call=(action,data,user='red')=>routes(db,user,'routes.'+action,data)

@@ -19,6 +19,35 @@ function finish(session, version = course, ms = 10000, first = 10) {
   assert.equal(record(end), false);
 }
 
+test('out-and-back training records the outbound leg before the return, even with an extra outbound waypoint', () => {
+  for (const leg of [50,60,100]) for (let degrees=1; degrees<=360; degrees++) {
+    const angle = degrees*Math.PI/180;
+    const u = Math.cos(angle), v = Math.sin(angle);
+    const point = (m,offset=0) => [
+      11.582+(m*u-offset*v)/111195/Math.cos(48.135*Math.PI/180),
+      48.135+(m*v+offset*u)/111195,
+    ];
+    const points = [point(0),point(leg/2),point(leg),point(0)];
+    const session = signal();
+    const version = { id:crypto.randomUUID(), meters:lengthOf(points) };
+    const clock = t => ({wallMs:1_800_000_000_000+t,monoMs:t,visible:true});
+    const training = createAccountRouteTraining(points, {...clock(0), sessionSignal:session, confirmed:true});
+    const record = createRouteRecorder(session, version, signal());
+    // Sample one metre beside the route, at 5 m/s, including the turn.
+    for (let m=0; m<=leg*2; m+=5) {
+      const [longitude,latitude] = point(leg-Math.abs(leg-m),1);
+      const now = clock(m*200);
+      const fix = training.fix({latitude,longitude,accuracyM:3,timestampMs:now.wallMs},now);
+      assert.equal(fix.phase,m===leg*2?'finished':'running');
+      assert.ok(Math.abs(fix.distanceM-m)<.01, `${leg} m leg at ${degrees}° and ${m} m, got ${fix.distanceM}`);
+      assert.equal(record(fix),m===leg*2);
+    }
+    const {best, times} = readRouteHistory(session, version);
+    assert.deepEqual(times,[leg*400]);
+    for (const m of [leg-5,leg,leg+5]) assert.ok(Math.abs(atTime(best.points,m*200)-m)<.01);
+  }
+});
+
 test('real training states produce only relative accepted progress, no device times, IDs or route geometry', () => {
   const session = signal();
   const attempt = new AbortController();

@@ -70,7 +70,10 @@ export function routeTracker(path:Point[], mode?:'private-training') {
         const along=distances[i-1]+t*(distances[i]-distances[i-1])
         if(along>m+reach+fix.accuracy || along<m-fix.accuracy) continue
         const off=meters(fix.point,[a[0]+t*(b[0]-a[0]),a[1]+t*y])
-        if(off<best){best=off;next=along}
+        // Projecting the same line in reverse can round to a different
+        // coordinate. Break sub-micrometre ties in route order so the
+        // return leg cannot win before the turn on floating-point noise.
+        if(off+1e-6<best){best=off;next=along}
       }
       // Only relax proximity to B if the nearest reachable projection is
       // already the endpoint. Keep speed, direction and all bend checks.

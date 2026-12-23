@@ -1,5 +1,13 @@
 # Lokale Abnahme für Street Rivals
 
+## Strecken mit Wendepunkt
+
+Mit `node --test tests/accountRouteHistory.test.mjs tests/streetRaceService.test.mjs tests/accountRouteTraining.test.mjs` die Zuordnung zur Hin- und Rückstrecke prüfen. Der Kontentest läuft mit synthetischen GPS-Daten in 360 Richtungen je 50, 60 und 100 m Schenkellänge. Auf dem Hinweg liegt ein zusätzlicher Punkt in der Mitte. Die Beobachtungen liegen einen Meter neben der Linie, mit 3 m gemeldeter Genauigkeit und 5 m/s. Die Sitzung muss jeweils genau eine Zeit enthalten. Der Ghost muss die Strecke 5 m vor der Wende, an der Wende und 5 m danach in der richtigen Reihenfolge wiedergeben.
+
+Für den gemeinsamen Streckenrechner zusätzlich 100 m hin und zurück prüfen. Bei 95 m darf die Rückrichtung keinen Sprung auf 105 m auslösen. Eine Wende schon bei 90 m, eine übersprungene Haarnadelkurve und eine GPS-Lücke von mehr als drei Sekunden müssen weiterhin scheitern.
+
+Auf dem iPhone die Richtung auf einer vor Ort geprüften Strecke bei mäßigem Tempo wechseln. Vorher und nachher Fortschritt, Ziel und gespeicherten Verlauf vergleichen. Die synthetische Probe liefert keine Aussage zur tatsächlichen GPS-Genauigkeit.
+
 ## TestFlight nach dem Wechsel
 
 Mit `node --test tests/testflightAvailability.test.mjs` die [Prüfung aller iOS-Versionen](ios-native-preview.md#einzige-aktive-externe-ios-beta) ohne Apple-Zugriff testen. Ein gültiger Gruppenstatus für 1.1 darf bei gleichzeitig aktivem 951 keine alleinige externe Verfügbarkeit melden. Die zweite Abfrage muss auch eine Änderung während der Mitgliedschaftsprüfung erkennen. Weder Kennungen der Testpersonen und Gruppen noch Zugangsdaten im Ergebnis ausgeben.
