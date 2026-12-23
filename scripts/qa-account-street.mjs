@@ -660,7 +660,16 @@ async function inspectGhostDialog(page,best,ms,stopCounting){
 // provide the local trace for a fresh visit to the Ghost menu.
 async function inspectSavedTraining(page,training,seed,step){
   const {runs}=training
+  // Use Playwright's bounded screenshot path for the animated finish.
+  // Keep the actual viewport pixels and verify the image size before resizing.
+  async function finishFrame(name){
+    step('Capture '+name)
+    const {width,height}=page.viewportSize()
+    const png=await page.screenshot({path:resolve(output,'races-'+name+'.png'),type:'png',timeout:20000})
+    assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],[width,height])
+  }
   async function captureResult(mode){
+    step('Verify '+mode+' finish photo')
     const result=page.locator('[data-sprint=finished] .st-result')
     const header=result.locator('header.st-victory')
     await header.waitFor()
@@ -675,11 +684,15 @@ async function inspectSavedTraining(page,training,seed,step){
     const viewport=page.viewportSize()
     try{
       for(const [width,height] of [[320,568],[390,844]]){
+        step('Layout '+mode+' finish at '+width)
         await page.setViewportSize({width,height})
         await header.evaluate(el=>el.scrollIntoView({block:'start',behavior:'instant'}))
-        await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
+        await page.waitForFunction(([w,h])=>{
+          const box=document.querySelector('[data-sprint=finished] header.st-victory')?.getBoundingClientRect()
+          return innerWidth===w&&innerHeight===h&&box?.width>0&&box.bottom>0&&box.top<h
+        },[width,height])
         assert.match(await header.evaluate(el=>getComputedStyle(el,'::before').backgroundImage),/\/street\/finish\.webp/)
-        await captureGhost(page,mode+'-finish-'+width)
+        await finishFrame(mode+'-finish-'+width)
       }
     }finally{await page.setViewportSize(viewport)}
   }
@@ -1062,8 +1075,13 @@ async function inspectSavedTraining(page,training,seed,step){
     return canvas?.width>1 && canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data.some(v=>v)
   })
   await page.waitForTimeout(450)
-  step('Ghost result and finish layouts')
-  await captureGhost(page,'ghost-finish')
+  await finishFrame('ghost-finish')
+  // Finish the second burst before changing the canvas viewport twice.
+  step('Release repeated Ghost celebration')
+  await page.waitForFunction(()=>{
+    const canvas=document.querySelector('.st-result header > canvas.sr-confetti')
+    return canvas?.width===1&&canvas.height===1
+  })
   await captureResult('ghost')
   step('Ghost comparison and time card')
   await inspectGhostPair(page,best,ms)

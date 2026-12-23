@@ -6,6 +6,8 @@ Stand 23. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 ## Private Trainings nach einem Neustart
 
+Der [Browserlauf auf 0dd94927](https://github.com/Tokioace/Runnit/actions/runs/51363571290/job/158689875702) blieb nach dem zweiten Ghost-Jubel beim Prüfen der Zielansichten stehen. Aus dem Protokoll war der genaue Aufruf nicht ersichtlich. Die Prüfung trennt jetzt Aufnahme, Ende der Animation und Größenwechsel. Im abgebrochenen Lauf wurde der Kontowechsel im Verlauf noch nicht erreicht.
+
 Wenn eine Speicherbestätigung ausbleibt, kann RUNNIT die Zusammenfassung im selben Konto erneut prüfen. Seit [98805f26](https://github.com/Tokioace/Runnit/actions/runs/51358121544) ist die manuelle Bestätigung nach einem simulierten Neustart für 100 m belegt. Bei Verbindungsverlust und im Hintergrund bricht RUNNIT die laufende Prüfung jetzt ab. Bei der Rückkehr liest die App im aktiven Konto automatisch nach. Der [Neustarttest](street-qa.md#private-trainings-nach-einem-neustart) simuliert eine abweichende und anschließend die passende Antwort. Das ist keine Offline-Warteschlange. Ohne Servereintrag kann die App den Lauf daraus nicht wiederherstellen. Der lokale Ghost und die Replay-Spur werden aus dem Prüfwert nicht rekonstruiert. Tests mit echter Gerätebeendigung und freigegebenen Serverkonten stehen aus.
 
 ## Profilbild und 60-m-Replay
