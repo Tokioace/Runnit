@@ -48,6 +48,28 @@ test('out-and-back training records the outbound leg before the return, even wit
   }
 });
 
+test('the recorded ghost advances on every short return step within the reported GPS accuracy', () => {
+  const point = m => [m/111195,0];
+  for (const leg of [50,60,100]) for (const accuracyM of [3,15]) {
+    const points = [point(0),point(leg),point(leg-3),point(0)];
+    const session = signal();
+    const version = { id:crypto.randomUUID(), meters:lengthOf(points) };
+    const clock = t => ({wallMs:1_800_000_000_000+t,monoMs:t,visible:true});
+    const training = createAccountRouteTraining(points, {...clock(0), sessionSignal:session, confirmed:true});
+    const record = createRouteRecorder(session, version, signal());
+    for (let m=0; m<=2*leg; m+=2) {
+      const now = clock(m*500);
+      const [longitude,latitude] = point(leg-Math.abs(leg-m));
+      const fix = training.fix({latitude,longitude,accuracyM,timestampMs:now.wallMs},now);
+      assert.equal(record(fix),m===2*leg);
+    }
+    const {best} = readRouteHistory(session, version);
+    for (let m=leg-2; m<=leg+16; m++) {
+      assert.ok(Math.abs(atTime(best.points,m*500)-m)<.001,`ghost at ${m} m on ${leg} m leg`);
+    }
+  }
+});
+
 test('real training states produce only relative accepted progress, no device times, IDs or route geometry', () => {
   const session = signal();
   const attempt = new AbortController();

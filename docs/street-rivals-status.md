@@ -4,6 +4,12 @@ Stand 23. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Ghost auf dem Rückweg
+
+Bei [b748a7d2](https://github.com/Tokioace/Runnit/commit/b748a7d2b2c4f667b7e75c1dc9fae21838d58440) bestanden alle sechs Workflows einschließlich [3 030 automatisierter Tests](https://github.com/Tokioace/Runnit/actions/runs/51441538204). Bei kürzeren Schritten blieb der Ghost dennoch an der Wende stehen, solange der Hinweg innerhalb der GPS-Genauigkeit lag. Die neuen Tests zeigten bei 51 m noch 50 m Fortschritt.
+
+Für den [Rückweg](street-qa.md#ghost-auf-dem-rückweg) prüft der Streckenrechner jetzt bei deckungsgleichen Projektionen, ob dazwischen eine gerade, bereits erreichte Wende liegt. In 1 080 synthetischen Läufen mit zwei Metern pro Sekunde und 15 m gemeldeter Genauigkeit stimmten die relativen Aufzeichnungen von Training und lokalem SQLite-Testserver überein. Das prüft weder die GPS-Messung am Gerät noch den Betrieb auf RUNNIT-BETA.
+
 ## Strecken mit Wendepunkt
 
 Vor der Korrektur wechselte der Streckenrechner in der [Wendeprobe](street-qa.md#strecken-mit-wendepunkt) bei 95 m auf 105 m und brach beim Erreichen der Wende ab. Die Distanzberechnung bevorzugt jetzt bei einem Unterschied von höchstens einem Mikrometer im seitlichen Abstand den früheren erreichbaren Abschnitt. Die bestehenden Grenzen für GPS, Abkürzungen und Tempo bleiben erhalten.

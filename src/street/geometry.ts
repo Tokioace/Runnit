@@ -41,8 +41,23 @@ function crossesFinish(a:Point, b:Point, last:Fix, fix:Fix) {
   ]
   return meters(crossing,b)<=Math.min(last.accuracy,fix.accuracy)+2
 }
-// Directional projection on the next reachable segment. Keep the earliest
-// projection at a crossing, including at the shared start/end of loops.
+const projectionTieM=1e-6
+const progressTieM=.001
+
+// Two visits to one point also occur at ordinary crossings. A straight
+// out-and-back has a vertex halfway between the visits, with no detour
+// on either side. Allow for different waypoint splits on the two legs.
+function straightReturn(path:Point[], distances:number[], first:number, last:number,
+                        point:Point, from:number, to:number) {
+  const leg=(to-from)/2
+  for(let i=first;i<last;i++){
+    if(Math.abs(distances[i]-from-leg)<=progressTieM &&
+       Math.abs(meters(point,path[i])-leg)<=progressTieM) return true
+  }
+  return false
+}
+
+// Keep the earliest reachable projection at crossings and loop starts.
 export function routeTracker(path:Point[], mode?:'private-training') {
   if(path.length<2 || !path.every(validPoint)) throw Error('Strecke unvollständig')
   const distances=cumulative(path)
@@ -61,7 +76,8 @@ export function routeTracker(path:Point[], mode?:'private-training') {
       const movement=meters(last.point,fix.point)
       const reach=dt*.012
       if(movement>reach+fix.accuracy+last.accuracy) throw Error('Unplausible Bewegung')
-      let best=Infinity, next=m
+      let best=Infinity, next=m, segment=0
+      let projected:Point | undefined
       const scale=Math.cos(fix.point[1]*Math.PI/180)
       for(let i=1;i<path.length && distances[i-1]<=m+reach+fix.accuracy;i++){
         if(distances[i]<m-fix.accuracy) continue
@@ -69,11 +85,17 @@ export function routeTracker(path:Point[], mode?:'private-training') {
         const t=Math.max(0,Math.min(1,(((fix.point[0]-a[0])*scale*x+(fix.point[1]-a[1])*y)/(x*x+y*y || 1))))
         const along=distances[i-1]+t*(distances[i]-distances[i-1])
         if(along>m+reach+fix.accuracy || along<m-fix.accuracy) continue
-        const off=meters(fix.point,[a[0]+t*(b[0]-a[0]),a[1]+t*y])
-        // Projecting the same line in reverse can round to a different
-        // coordinate. Break sub-micrometre ties in route order so the
-        // return leg cannot win before the turn on floating-point noise.
-        if(off+1e-6<best){best=off;next=along}
+        const point:Point=[a[0]+t*(b[0]-a[0]),a[1]+t*y]
+        const off=meters(fix.point,point)
+        // A completed leg can still be within GPS accuracy. Only prefer
+        // the return projection when the confirmed distance has reached
+        // the turnaround (the midpoint between these two projections).
+        const retracing=projected && next<m && Math.abs(off-best)<=projectionTieM &&
+          (next+along)/2<=m+progressTieM && meters(projected,point)<=projectionTieM &&
+          straightReturn(path,distances,segment,i,point,next,along)
+        if(off+projectionTieM<best || retracing){
+          best=off;next=along;projected=point;segment=i
+        }
       }
       // Only relax proximity to B if the nearest reachable projection is
       // already the endpoint. Keep speed, direction and all bend checks.

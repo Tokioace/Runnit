@@ -42,6 +42,33 @@ test('a shared outbound and return line cannot switch legs before the turn',()=>
   for(let m=0;m<=90;m+=5)short(fix(m,m*200))
   assert.throws(()=>short(fix(85,19000)),/Strecke verlassen|Kurve/)
 })
+test('short steps retrace the line only after reaching each turn, even with multiple overlapping legs',()=>{
+  const line=[0,50,45,100].map(m=>fix(m).point)
+  const follow=routeTracker(line)
+  let ms=0
+  function check(position,expected){
+    const result=follow(fix(position,ms,15))
+    assert.ok(Math.abs(result.m-expected)<.001,`at ${position} m expected ${expected} m but got ${result.m}`)
+    ms+=500
+  }
+  for(let m=0;m<=50;m++)check(m,m)
+  check(50,50)
+  for(let back=1;back<=4;back++)check(50-back,50+back)
+  check(47,54) // Neither the missed turn at 45 nor the final leg can be assumed.
+  check(45,55)
+  for(let m=46;m<=60;m++)check(m,m+10)
+  const early=routeTracker([0,50,0].map(m=>fix(m).point))
+  for(let m=0;m<50;m++)early(fix(m,m*500,15))
+  assert.ok(Math.abs(early(fix(48,25000,15)).m-49)<.001)
+})
+test('a later crossing cannot replace a retraced leg and skip an unobserved bend',()=>{
+  const p=(x,y)=>[x/111195,y/111195]
+  const follow=routeTracker([p(0,0),p(50,0),p(45,5),p(45,-25)])
+  for(let m=0;m<=50;m+=5)follow(fix(m,m*200,15))
+  const last=follow({point:p(47,3),ms:11000,accuracy:15})
+  const crossing=follow({point:p(45,0),ms:12000,accuracy:15})
+  assert.equal(crossing.m,last.m)
+})
 test('private route ticket is single use, scoped, and discards raw observations on finish',t=>{
   const db=accounts(t)
   const call=(action,data,user='red')=>routes(db,user,'routes.'+action,data)

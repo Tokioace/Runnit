@@ -1,5 +1,13 @@
 # Lokale Abnahme für Street Rivals
 
+## Ghost auf dem Rückweg
+
+Mit `node --test tests/accountRouteHistory.test.mjs tests/streetRaceService.test.mjs` die ersten Meter nach einer erreichten Wende prüfen. Bei 2 m/s, einem Punkt pro Sekunde und 3 bzw. 15 m gemeldeter Genauigkeit muss der gespeicherte Ghost auch zwischen zwei Beobachtungen weiterlaufen. Je 50, 60 und 100 m bis zur Wende prüfen, mit einem zusätzlichen Wegpunkt drei Meter nach der Wende.
+
+Bei zwei dicht aufeinanderfolgenden Wenden auf derselben Linie zunächst anhalten, die zweite Wende knapp verfehlen und dann erreichen. Weder Stillstand noch eine vorzeitige Richtungsänderung darf die nächste Teilstrecke freigeben. Bei einer Kreuzung vor einer noch offenen Kurve darf der Fortschritt nicht auf den späteren Abschnitt springen.
+
+Auf dem iPhone zusätzlich ohne Messpunkt direkt an der Wende prüfen. Für diesen Fall gibt es keine neue Richtungsannahme. GPS-Streuung, verzögerte Beobachtungen und die tatsächliche Abweichung vom Referenzlauf bleiben offen.
+
 ## Strecken mit Wendepunkt
 
 Mit `node --test tests/accountRouteHistory.test.mjs tests/streetRaceService.test.mjs tests/accountRouteTraining.test.mjs` die Zuordnung zur Hin- und Rückstrecke prüfen. Der Kontentest läuft mit synthetischen GPS-Daten in 360 Richtungen je 50, 60 und 100 m Schenkellänge. Auf dem Hinweg liegt ein zusätzlicher Punkt in der Mitte. Die Beobachtungen liegen einen Meter neben der Linie, mit 3 m gemeldeter Genauigkeit und 5 m/s. Die Sitzung muss jeweils genau eine Zeit enthalten. Der Ghost muss die Strecke 5 m vor der Wende, an der Wende und 5 m danach in der richtigen Reihenfolge wiedergeben.
