@@ -4,6 +4,12 @@ Stand 23. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Standortzugriff im 1v1
+
+Wenn die laufende Ortung einen verweigerten Standortzugriff meldet, stoppt die Messung dieses Duells. Auch ein verspäteter GPS-Punkt kann danach keine Zielzeit mehr bestätigen. Das Duell bleibt offen, bis der Abbruch bestätigt ist oder der Server es beendet. Bei einem vorübergehenden GPS-Ausfall gelten weiterhin die bisherigen Regeln für neue Messpunkte. [Prüfung und Gerätetest](street-qa.md#standortzugriff-im-1v1).
+
+Im [Browserlauf für 5c740833](https://github.com/Tokioace/Runnit/actions/runs/51387435744) kehrte nach dem simulierten Entsperren das ursprüngliche Profil mit seiner 60-m-Bestzeit von 8,12 s ohne erneute Anmeldung zurück. Der [Qualitätslauf](https://github.com/Tokioace/Runnit/actions/runs/51387435430) bestand mit 3.015 Tests. Die iOS-Pipeline übersprang Simulator und Upload.
+
 ## Anmeldung nach dem Entsperren
 
 Wenn RUNNIT beim Start die gespeicherte Anmeldung noch nicht lesen kann, bleibt das Profil geschützt. Bei der Rückkehr zur App wird der Zugriff erneut geprüft. „Erneut versuchen“ bleibt verfügbar. Die Prüfung endet, sobald der Kontodienst bereit ist. Die Anmeldung und laufende Rennen werden danach wie bisher verwaltet. [Ablauf und offene Geräteprüfung](street-qa.md#anmeldung-nach-dem-entsperren).

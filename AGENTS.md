@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Im aktiven 1v1 den Entzug der Standortberechtigung von einem vorübergehenden GPS-Ausfall unterscheiden. Bei verweigertem Zugriff keine weiteren Messpunkte für diesen Lauf verwenden. Ein Abbruch für beide bleibt eine ausdrückliche Entscheidung. Auf zwei iPhones den [Rechteentzug im Rennen](docs/street-qa.md#standortzugriff-im-1v1) und die Rückkehr nach erneutem Erlauben prüfen.
+
 Beim Kaltstart mit vorübergehend gesperrtem Schlüsselbund auf dem iPhone die Rückkehr aus dem Hintergrund prüfen. Das ursprüngliche Konto samt Bestzeit muss ohne erneute Anforderung einer E-Mail erscheinen. Auch die Antwort einer vor dem Sperren begonnenen Prüfung abwarten. Bei einem Fehler nur nach tatsächlicher Rückkehr oder manueller Auswahl erneut prüfen. Den Gerätetest getrennt vom [synthetischen Ablauf](docs/street-qa.md#anmeldung-nach-dem-entsperren) belegen.
 
 Nach einer verlorenen Bestätigung im Streckeneditor bei der Rückkehr ins Netz nur die privat angeforderte Version lesen. Gleiche Länge bei entgegengesetzter Richtung reicht nicht. Ohne passende Antwort den Entwurf behalten. Nach einer Bestätigung auf „Strecke öffnen“ warten. Einen echten Wechsel zwischen zwei Konten auf dem iPhone getrennt prüfen.

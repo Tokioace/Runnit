@@ -172,7 +172,7 @@ test('duel page suspension shares the visibility boundary without accepting cach
   const overlay = source.slice(source.indexOf('function RaceOverlay('));
   const effect = overlay.slice(overlay.indexOf('// Shared foreground peak detector'),overlay.indexOf('// GPS remains authoritative'));
   const from = effect.indexOf('let wasVisible = true;');
-  const to = effect.lastIndexOf('}, []);');
+  const to = effect.lastIndexOf('}, [gpsBlocked]);');
   assert.ok(from >= 0 && to > from);
   const target = () => {
     const listeners = new Map();
@@ -267,9 +267,9 @@ test('actual duel GPS watch shares both foreground edges with IMU and cannot fin
     finishCallbackRef:{current(){finishes++;}}
   };
   const run=body=>new Function(...Object.keys(ctx),body)(...Object.values(ctx));
-  const stopGps=run(gps.slice(gps.indexOf('let active = true;'),gps.lastIndexOf('}, []);'))
+  const stopGps=run(gps.slice(gps.indexOf('let active = true;'),gps.lastIndexOf('}, [gpsBlocked]);'))
     .replace('pos: GeolocationPosition','pos').replace('error: GeolocationPositionError','error'));
-  const stopMotion=run(motion.slice(motion.indexOf('let wasVisible = true;'),motion.lastIndexOf('}, []);'))
+  const stopMotion=run(motion.slice(motion.indexOf('let wasVisible = true;'),motion.lastIndexOf('}, [gpsBlocked]);'))
     .replace('event: DeviceMotionEvent','event'));
   const observe=(m,t)=>{const p=fix(m,t);watch.success({timestamp:p.timestampMs,coords:{
     latitude:p.latitude,longitude:p.longitude,accuracy:p.accuracyM}});};

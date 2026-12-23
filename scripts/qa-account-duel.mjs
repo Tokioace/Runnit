@@ -985,6 +985,14 @@ export function nearestPassTicks(delta,low,high){
   return [gap>0?low:high]
 }
 
+async function saveDuelView(page,output,file){
+  const cdp=await page.context().newCDPSession(page)
+  try{
+    const {data}=await cdp.send('Page.captureScreenshot',{format:'webp',quality:84})
+    await writeFile(resolve(output,'../'+file+'.webp'),Buffer.from(data,'base64'))
+  }finally{await cdp.detach()}
+}
+
 // Both runners finish their independent local replay checks before either
 // opens sharing. No stored traces, account metadata or consent on entry.
 function sharedDuelReplay(duel,results,output){
@@ -1114,13 +1122,7 @@ function sharedDuelReplay(duel,results,output){
     })
     assert.ok(result,'Replay consent text and controls must stay separate and fit the panel')
   }
-  async function review(page,file){
-    const cdp=await page.context().newCDPSession(page)
-    try{
-      const {data}=await cdp.send('Page.captureScreenshot',{format:'webp',quality:84})
-      await writeFile(resolve(output,'../'+file+'.webp'),Buffer.from(data,'base64'))
-    }finally{await cdp.detach()}
-  }
+  const review=(page,file)=>saveDuelView(page,output,file)
   async function profile(actor){
     // Reopen the same local render after the revoke. Do not save it
     // again here, since doing so could hide damage to the original.
@@ -1868,7 +1870,7 @@ async function exerciseDuels(browser,root,output) {
   const both=gaps==='both'
   assert.ok(!both||!paired60,'Select either the isolated 60 m duel or the interrupted 100 m duel')
   const recoveryOnly=process.env.STREET_QA_DUEL_RECOVERY==='1'
-  const distances=paired60?[60]:both||!accepted?[100]:recoveryOnly?[75,60]:[75,50,60,100]
+  const distances=paired60?[60]:both?[100,60]:!accepted?[100]:recoveryOnly?[75,60]:[75,50,60,100]
   for (const distance of distances) {
     const paired = paired60 || distance === 100
     const results = new Map()
@@ -1934,7 +1936,7 @@ async function exerciseDuels(browser,root,output) {
       await page.routeWebSocket('**/*', socket=>socket.close())
       // An outage interrupts local playback evidence, not the other
       // runner or the server's subsequent confirmation of both times.
-      const interrupt=both || (paired && actor===peer && gaps==='1')
+      const interrupt=paired && (both || (actor===peer && gaps==='1'))
       // Allow time for the first runner's lost response and subsequent
       // authenticated read before the shorter race is complete.
       const speed=actor===host?8:paired60?5:6
@@ -1987,7 +1989,7 @@ async function exerciseDuels(browser,root,output) {
           getCurrentPosition(cb,fail){setTimeout(()=>denied?fail({code:1}):cb(fix()),0)},
           watchPosition(cb,fail,options){
             let sent=false
-            return setInterval(()=>{
+            const id=setInterval(()=>{
               if(denied)return fail({code:1})
               if(failureCode && !sent && options?.timeout===5000 && performance.now()-start>2000){
                 sent=true
@@ -1996,8 +1998,21 @@ async function exerciseDuels(browser,root,output) {
               }
               cb(fix())
             },500)
+            if(options?.timeout===5000 && document.querySelector('.race-arcade-live')){
+              window.qaRaceWatch=id
+              window.qaRevokeLocation=()=>{
+                fail({code:1})
+                // A position and transient error already queued by the provider.
+                cb(fix())
+                fail({code:3})
+              }
+            }
+            return id
           },
-          clearWatch(id){clearInterval(id)}
+          clearWatch(id){
+            if(id===window.qaRaceWatch)window.qaRaceWatch=null
+            clearInterval(id)
+          }
         }})
       },[user,token,distance===50,speed,interrupt?(actor===host?2:3):null,shared?sharedLook(actor):replayKit?kit:null,shared?(actor===host?'chaser':'leader'):null])
       await page.route('**/*',async route=>{
@@ -2745,7 +2760,32 @@ async function exerciseDuels(browser,root,output) {
             console.log(distance,names[actor],'ok')
             return
           }
-          await page.locator('.race-arcade-live .race-arcade-danger-link').click()
+          const cancel=page.locator('.race-arcade-live .race-arcade-danger-link')
+          if(both && distance===60){
+            await page.waitForFunction(()=>typeof window.qaRevokeLocation==='function')
+            await page.evaluate(()=>window.qaRevokeLocation())
+            const blocked=page.locator('.duel-location-blocked[role=alert]')
+            await blocked.waitFor()
+            await page.waitForFunction(()=>window.qaRaceWatch===null)
+            assert.match(await blocked.innerText(),/keine Zielzeit gesendet/)
+            assert.equal(await page.locator('.race-arcade-finish,.st-sprint-time').count(),0)
+            for(const [width,height] of [[390,844],[320,568]]){
+              await page.setViewportSize({width,height})
+              await cancel.click({trial:true})
+              assert.ok(await cancel.evaluate(el=>{
+                const r=el.getBoundingClientRect()
+                return r.top>=0 && r.bottom<=innerHeight && r.left>=0 && r.right<=innerWidth
+              }))
+              await saveDuelView(page,output,'duel-location-blocked-'+width)
+            }
+            await cancel.click()
+            await page.locator('.race-arcade-confirm-actions button').first().click()
+            await blocked.waitFor()
+            assert.deepEqual(mutations,['/rest/v1/rpc/ready_for_duel'])
+            assert.equal(results.size,0)
+            console.log('60 m permission revoked during measurement, no finish or automatic abort')
+          }
+          await cancel.click()
         }
         await page.locator('.race-arcade-confirm-actions button').last().click()
         await page.locator('.race-arcade-screen').waitFor({state:'hidden'})

@@ -1,5 +1,11 @@
 # Lokale Abnahme für Street Rivals
 
+## Standortzugriff im 1v1
+
+- In `tests/duelGpsErrorRecovery.test.mjs` den Zugriff nach dem ersten Punkt hinter der Ziellinie entziehen. Der nächste Punkt würde die Zeit bestätigen. Im Vordergrund, im Hintergrund und während eines scheiternden Abbruchs dürfen nach der Verweigerung keine Messdaten mehr übernommen werden. Bereits beendete oder geschlossene Messungen bleiben unverändert.
+- In `scripts/qa-account-duel.mjs` mit `STREET_QA_REPLAY_GAP=both` den 100-m-Lauf mit zwei vorübergehenden GPS-Ausfällen und anschließend das 60-m-Duell mit verweigertem Standort prüfen. Die Anzeige bei 320 und 390 Pixeln sichern. Erst nach ausdrücklicher Bestätigung darf ein Abbruch gesendet werden. Vorher darf nur die Bereitschaft geschrieben worden sein.
+- Noch offen auf zwei iPhones. Während des Duells in den Einstellungen den Standortzugriff entziehen und zur App zurückkehren. Prüfen, ob iOS die Verweigerung an die laufende Messung meldet. Bei Verweigerung müssen Messung und Replay gestoppt bleiben. Auf beiden Geräten Abbruch und Rückkehr zur Karte prüfen. Anschließend Zugriff erlauben und ein neues Duell starten.
+
 ## Anmeldung nach dem Entsperren
 
 - In `tests/nativeAccountStartup.test.mjs` einen verzögerten Zugriff, mehrfache Rückkehr, einen verdeckten Start und das Ende einer noch laufenden Prüfung simulieren. Während der Prüfung keine zweite Anfrage beginnen. Nach einem Erfolg alle Startbeobachter entfernen.

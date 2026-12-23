@@ -25,7 +25,7 @@ import { createDuelWriteGate } from '../lib/duelWriteGate';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { isOpenEventAvailable } from '../lib/duelExpiry.ts';
-import { Globe2, LocateFixed, LockKeyhole, Play, RefreshCw } from 'lucide-react';
+import { Globe2, LocateFixed, LockKeyhole, MapPinOff, Play, RefreshCw } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
 import { fetchDuelClock, watchDuelClock, duelMonotonicDeadline, duelClockDiscontinuous } from '../lib/duelClock';
 import { raceMonotonicElapsedMs } from '../lib/raceClockIntegrity';
@@ -3602,10 +3602,12 @@ function RaceOverlay({ replay, streetRace, runnerId, audioEnabled, startedAt, cl
       setAbortError('Rennabbruch nicht bestätigt. Bitte Verbindung prüfen und erneut versuchen.');
     }
   };
+  const [gpsBlocked, setGpsBlocked] = useState(false);
   const watchIdRef = useRef<number | null>(null);
   // Shared by the existing GPS and IMU callbacks, including cached-page suspension.
   const pageHiddenRef = useRef(false);
   useEffect(() => {
+    if (gpsBlocked) return;
     const isLive = measurementLifetime.current.capture();
     const id = setInterval(() => {
       if (!isLive()) return;
@@ -3618,12 +3620,12 @@ function RaceOverlay({ replay, streetRace, runnerId, audioEnabled, startedAt, cl
       setElapsedMs(timerAnchor.elapsedMs + raceMonotonicElapsedMs(timerAnchor.monoMs, monoNow));
     }, 50);
     return () => clearInterval(id);
-  }, [timerAnchor]);
+  }, [timerAnchor, gpsBlocked]);
 
   // Use GPS fix timestamps, not callback arrival times. Keep measurement and
   // completion side effects outside React state updaters (which may be replayed).
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (gpsBlocked || typeof window === 'undefined') return;
     if (!('geolocation' in navigator)) {
       setGpsErrorNotice('GPS wird auf diesem Gerät nicht unterstützt.');
       return;
@@ -3660,7 +3662,16 @@ function RaceOverlay({ replay, streetRace, runnerId, audioEnabled, startedAt, cl
       }
     };
     const handleError = (error: GeolocationPositionError) => {
-      if (!active || !isLive() || finishedRef.current || clockInvalidRef.current) return;
+      if (!active || !isLive() || (finishedRef.current && !abortBusyRef.current)) return;
+      // Permission revocation ends this watch even in the background or
+      // during an unconfirmed abort. Retire queued fixes before React cleans up.
+      if (error.code === 1) {
+        active = false;
+        replay?.locationError(error.code);
+        setGpsBlocked(true);
+        return;
+      }
+      if (finishedRef.current || clockInvalidRef.current) return;
       if (pageHiddenRef.current || document.visibilityState !== 'visible') return;
       const errorAtMs = Date.now();
       if (measurementClockInvalid(errorAtMs, performance.now())) return;
@@ -3688,10 +3699,11 @@ function RaceOverlay({ replay, streetRace, runnerId, audioEnabled, startedAt, cl
         watchIdRef.current = null;
       }
     };
-  }, []);
+  }, [gpsBlocked]);
 
   // Shared foreground peak detector; no extrapolation across iOS sensor suspensions.
   useEffect(() => {
+    if (gpsBlocked) return;
     let wasVisible = true;
     const isLive = measurementLifetime.current.capture();
     const handler = (event: DeviceMotionEvent) => {
@@ -3747,56 +3759,66 @@ function RaceOverlay({ replay, streetRace, runnerId, audioEnabled, startedAt, cl
       window.removeEventListener('pageshow', onPageShow);
       window.removeEventListener('devicemotion', handler);
     };
-  }, []);
+  }, [gpsBlocked]);
 
   // GPS remains authoritative for measured distance. Live steps are diagnostics.
   const seconds = formatRaceSeconds(elapsedMs);
   const gpsNotice = duelGpsLiveNotice(measurementRef.current.sprint, Date.now(), gpsErrorNotice);
   const observed = measurementRef.current;
-  useRaceCoach({ userId: runnerId, active: streetRace && !abortBusy && !clockInvalidRef.current,
+  useRaceCoach({ userId: runnerId, active: streetRace && !gpsBlocked && !abortBusy && !clockInvalidRef.current,
     remainingM: gpsNotice || observed.recoveryEpisodes || observed.sprint.observationGapCount
       ? null : Math.max(0, targetDistanceM - observed.sprint.distanceM), audioEnabled });
   const progress = Math.max(0, Math.min(100, displayDistanceM / targetDistanceM * 100));
   return (
-    <div className="race-arcade-screen race-arcade-live">
+    <div className="race-arcade-screen race-arcade-live" data-location-blocked={gpsBlocked || undefined}>
       <div className="race-arcade-light race-arcade-light-a" aria-hidden="true" />
       <div className="race-arcade-light race-arcade-light-b" aria-hidden="true" />
       <div className="race-arcade-shell">
-        <div className="race-arcade-topline"><span>RUNNIT // LIVE RACE</span><span>● LIVE</span></div>
-        {!streetRace && <div className="race-arcade-headline">
-          <h2>FULL SPEED!</h2>
-          <div className="race-arcade-duel-tag">1V1 DUELL <b>· {targetDistanceM} M</b></div>
-        </div>}
-        <div className="race-arcade-live-panel">
-          {streetRace ? <LiveSprint mode="1V1 DUELL" elapsedMs={elapsedMs} target={targetDistanceM}
-            gps={observed.sprint} gpsWarning={!!gpsNotice} speedPeak={maxSpeed}
-            steps={motionCapture.current.hasSamples ? liveStepCount : null} /> : <>
-            <p className="race-arcade-eyebrow">LIVE TIMER</p>
-            <p className="race-arcade-live-big">{seconds}<span style={{ fontSize: '.38em', color: '#d0ff25' }}>s</span></p>
-            <p className="race-arcade-live-distance">{displayDistanceM.toFixed(1)} / {targetDistanceM} M</p>
-            <div className="race-arcade-live-meter" role="progressbar" aria-label="Gelaufene Distanz"
-              aria-valuemin={0} aria-valuemax={targetDistanceM}
-              aria-valuenow={Math.min(targetDistanceM, Math.round(displayDistanceM))}>
-              <span style={{ width: `${progress}%` }} />
-            </div>
-            <div className="race-arcade-mini-stat">
-              <span>LIVE STEPS · EXPERIMENTELL</span><strong>{liveStepCount}</strong>
-            </div>
-            <div className="race-arcade-mini-stat">
-              <span>GPS MAX SPEED</span><strong>{(maxSpeed ?? 0).toFixed(1)} m/s</strong>
-            </div>
-          </>}
-          <p className="race-arcade-wake">{streetRace && !observed.usedPrestartFix
-            ? <>Kein GPS-Punkt am Start · Messung unsicher{gpsNotice ? ' · ' + gpsNotice : ''}</>
-            : <>GPS-Bewertung experimentell · nicht verifiziert{gpsNotice ? ' · ' + gpsNotice : ''}</>}</p>
-        </div>
-        {wakeStatus !== 'idle' && <p className="race-arcade-wake">{screenWakeLockMessage(wakeStatus)}</p>}
+        {gpsBlocked ? (
+          <section className="duel-location-blocked" role="alert">
+            <MapPinOff aria-hidden size={42}/>
+            <strong>1V1 DUELL · {targetDistanceM} M</strong>
+            <h1>Messung gestoppt</h1>
+            <p>Der Standortzugriff wurde verweigert. Für diesen Lauf wird keine Zielzeit gesendet.</p>
+            <p>Brich das Duell ab und erlaube den Standortzugriff vor dem nächsten Start.</p>
+          </section>
+        ) : <>
+          <div className="race-arcade-topline"><span>RUNNIT // LIVE RACE</span><span>● LIVE</span></div>
+          {!streetRace && <div className="race-arcade-headline">
+            <h2>FULL SPEED!</h2>
+            <div className="race-arcade-duel-tag">1V1 DUELL <b>· {targetDistanceM} M</b></div>
+          </div>}
+          <div className="race-arcade-live-panel">
+            {streetRace ? <LiveSprint mode="1V1 DUELL" elapsedMs={elapsedMs} target={targetDistanceM}
+              gps={observed.sprint} gpsWarning={!!gpsNotice} speedPeak={maxSpeed}
+              steps={motionCapture.current.hasSamples ? liveStepCount : null} /> : <>
+              <p className="race-arcade-eyebrow">LIVE TIMER</p>
+              <p className="race-arcade-live-big">{seconds}<span style={{ fontSize: '.38em', color: '#d0ff25' }}>s</span></p>
+              <p className="race-arcade-live-distance">{displayDistanceM.toFixed(1)} / {targetDistanceM} M</p>
+              <div className="race-arcade-live-meter" role="progressbar" aria-label="Gelaufene Distanz"
+                aria-valuemin={0} aria-valuemax={targetDistanceM}
+                aria-valuenow={Math.min(targetDistanceM, Math.round(displayDistanceM))}>
+                <span style={{ width: `${progress}%` }} />
+              </div>
+              <div className="race-arcade-mini-stat">
+                <span>LIVE STEPS · EXPERIMENTELL</span><strong>{liveStepCount}</strong>
+              </div>
+              <div className="race-arcade-mini-stat">
+                <span>GPS MAX SPEED</span><strong>{(maxSpeed ?? 0).toFixed(1)} m/s</strong>
+              </div>
+            </>}
+            <p className="race-arcade-wake">{streetRace && !observed.usedPrestartFix
+              ? <>Kein GPS-Punkt am Start · Messung unsicher{gpsNotice ? ' · ' + gpsNotice : ''}</>
+              : <>GPS-Bewertung experimentell · nicht verifiziert{gpsNotice ? ' · ' + gpsNotice : ''}</>}</p>
+          </div>
+          {wakeStatus !== 'idle' && <p className="race-arcade-wake">{screenWakeLockMessage(wakeStatus)}</p>}
+        </>}
         {confirmAbort ? (
           <div className="race-arcade-confirm" role="alertdialog" aria-label="Rennen abbrechen">
             <p>RENNEN WIRKLICH ABBRECHEN? Beide Spieler werden zurück zur Karte geschickt. Der Lauf zählt nicht.</p>
             <div className="race-arcade-confirm-actions">
               <button type="button" disabled={abortBusy} onClick={() => setConfirmAbort(false)}>
-                {street ? 'WEITERLAUFEN' : 'NEIN, WEITER RENNEN'}
+                {gpsBlocked ? 'ZURÜCK' : street ? 'WEITERLAUFEN' : 'NEIN, WEITER RENNEN'}
               </button>
               <button type="button" disabled={abortBusy} onClick={() => { void doAbort(); }}>
                 {abortBusy ? 'WIRD ABGEBROCHEN…' : street ? 'FÜR BEIDE ABBRECHEN' : 'JA, FÜR BEIDE ABBRECHEN'}

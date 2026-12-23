@@ -52,7 +52,7 @@ test('live error callback installs a GPS boundary but does not abort or discard 
  const b=source.indexOf('    try {',a);
  assert.ok(a>=0&&b>a);
  const error=source.slice(a,b);
- assert.match(error,/if \(!active \|\| !isLive\(\) \|\| finishedRef.current \|\| clockInvalidRef.current\) return;/);
+ assert.match(error,/if \(!active \|\| !isLive\(\) \|\| \(finishedRef.current && !abortBusyRef.current\)\) return;[\s\S]*?if \(error.code === 1\) \{\s*active = false;\s*replay\?\.locationError\(error.code\);\s*setGpsBlocked\(true\);\s*return;\s*\}\s*if \(finishedRef.current \|\| clockInvalidRef.current\) return;/);
  assert.match(error,/const errorAtMs = Date\.now\(\);\s*if \(measurementClockInvalid\(errorAtMs, performance\.now\(\)\)\) return;/);
  assert.match(error,/measurementRef.current = resumeDuelGpsMeasurement\(measurementRef.current, errorAtMs\);/);
  assert.ok(error.indexOf('measurementClockInvalid(errorAtMs') < error.indexOf('setGpsErrorNotice('));
@@ -107,4 +107,41 @@ test('GPS error callback validates the exact recovery timestamp and latches tran
  const ghost=readFileSync(new URL('../src/screens/GhostRunScreen.tsx',import.meta.url),'utf8');
  const ghostError=ghost.slice(ghost.indexOf('const onGpsError ='),ghost.indexOf('const onGpsError =')+2000);
  assert.match(ghostError,/if \(phaseRef.current === 'running'\) \{[\s\S]*?stopRun\('stopped'/);
+});
+
+test('denial retires the actual race watch before a queued fix can confirm a crossing', async()=>{
+ const {createDuelReplay}=await import('../src/lib/sprintGhost.ts');
+ const source=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8');
+ const gps=source.slice(source.indexOf('// Use GPS fix timestamps'),source.indexOf('// Shared foreground peak detector'));
+ const body=gps.slice(gps.indexOf('let active = true;'),gps.lastIndexOf('}, [gpsBlocked]);'))
+  .replace('pos: GeolocationPosition','pos').replace('error: GeolocationPositionError','error');
+ for(const phase of ['live','hidden','aborting','finished','retired']){
+  let callbacks,blocked=0,cleared=0;
+  const before=apply(approaching(),51,6000);
+  assert.equal(apply(before,54,6600).sprint.finishTimestampMs,start+5500);
+  const ctx={
+   measurementLifetime:{current:{capture:()=>()=>phase!=='retired'}},
+   pageHiddenRef:{current:phase==='hidden'},finishedRef:{current:phase==='aborting'||phase==='finished'},
+   abortBusyRef:{current:phase==='aborting'},clockInvalidRef:{current:false},
+   document:{visibilityState:'visible'},measurementRef:{current:before},watchIdRef:{current:null},
+   navigator:{geolocation:{watchPosition(ok,fail){callbacks={ok,fail};return 0;},
+    clearWatch(id){assert.equal(id,0);cleared++}}},
+   replay:createDuelReplay(),setGpsBlocked(value){assert.equal(value,true);blocked++},
+   measurementClockInvalid(){assert.fail('late position reached the race clock')},
+   finishCallbackRef:{current(){assert.fail('late finish')}}
+  };
+  const dispose=new Function(...Object.keys(ctx),body)(...Object.values(ctx));
+  callbacks.fail({code:1});
+  ctx.pageHiddenRef.current=false;
+  if(phase==='aborting')ctx.finishedRef.current=ctx.abortBusyRef.current=false;
+  callbacks.fail({code:2});
+  const p=fix(54,6600);
+  callbacks.ok({timestamp:p.timestampMs,coords:{latitude:p.latitude,longitude:p.longitude,accuracy:3}});
+  const ignored=phase==='finished'||phase==='retired';
+  assert.equal(blocked,ignored?0:1,phase);
+  assert.equal(ctx.replay.issue,ignored?null:'permission',phase);
+  assert.equal(ctx.measurementRef.current,before);
+  dispose();
+  assert.equal(cleared,1);
+ }
 });

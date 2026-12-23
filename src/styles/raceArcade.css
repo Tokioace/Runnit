@@ -406,3 +406,25 @@
     & .race-arcade-result-versus {grid-area:1/2/3/3}
   }
 }
+
+/* After a permission denial the local clock is no longer a live result. */
+.race-arcade-live[data-location-blocked] .race-arcade-shell {
+  display:flex; flex-direction:column; justify-content:center; gap:16px;
+}
+.duel-location-blocked {
+  display:grid; justify-items:center; gap:12px; text-align:center;
+  padding:clamp(16px,4dvh,34px) 18px; border:1px solid #a9efff; border-radius:24px 12px;
+  background:linear-gradient(155deg,#237da9ee,#042449f5 45%,#01172cfa);
+  box-shadow:inset 0 2px 6px #bdefff77,0 8px 18px #01162777; color:white;
+}
+.duel-location-blocked svg,.duel-location-blocked strong {color:#dcff48}
+.duel-location-blocked strong {font:italic 850 .88rem/1.2 var(--aero-font);letter-spacing:.08em}
+.duel-location-blocked h1 {margin:0;font:italic 900 clamp(1.6rem,7vw,2rem)/1.08 var(--aero-font)}
+.duel-location-blocked p {margin:0;font-size:1rem;line-height:1.35}
+@media (orientation:landscape) and (max-height:500px) {
+  .dark [data-street-map] .race-arcade-live[data-location-blocked] .race-arcade-shell {
+    display:flex; min-height:fit-content; width:min(100%,560px);
+  }
+  .duel-location-blocked {gap:5px;padding:10px}
+  .duel-location-blocked svg {display:none}
+}
