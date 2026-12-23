@@ -195,7 +195,7 @@ function complete(images:RunnerImages){
 type StudioExport={userId:string|undefined;look:Look;raw:string};
 // Only called by an explicit save. If a texture, head or shader was unavailable,
 // preserve a complete set for this same owner and cut before doing GPU readback.
-export function rememberLookArt(userId:string|undefined,look:Look,fitted:boolean,capture:()=>RunnerImages,last?:StudioExport){
+export function rememberLookArt(userId:string|undefined,look:Look,fitted:boolean,capture:()=>RunnerImages & {compactBody?:()=>string},last?:StudioExport){
   try{
     const saved=JSON.parse(readPref(userId,'runner')||'null');
     if(!matchesArt(look,saved,null))return;
@@ -213,10 +213,20 @@ export function rememberLookArt(userId:string|undefined,look:Look,fitted:boolean
       if(matchesArt(look,cached?.look,null)&&complete(cached))return;
     }catch{ /* A broken cache can be replaced. */ }
   }
-  const images=capture();
+  const {compactBody,...images}=capture();
   if(!complete(images))return;
-  const raw=JSON.stringify({...images,look,...fitted?runnerArtVersion:{}});
-  if(writePref(userId,'runnerArt',raw)&&fitted)return {userId,look:{...look},raw};
+  const encode=()=>JSON.stringify({...images,look,...fitted?runnerArtVersion:{}});
+  let raw=encode();
+  if(!writePref(userId,'runnerArt',raw)){
+    // Never delete an older image to make space. A failed replacement
+    // leaves it intact, including when the compact retry also fails.
+    if(!fitted||!compactBody)return;
+    try{images.body=compactBody();}catch{return;}
+    if(!isRunnerImage(images.body))return;
+    raw=encode();
+    if(!writePref(userId,'runnerArt',raw))return;
+  }
+  if(fitted)return {userId,look:{...look},raw};
 }
 
 export function shouldPlayIntro() {

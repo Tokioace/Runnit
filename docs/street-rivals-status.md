@@ -4,6 +4,12 @@ Stand 23. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Profilbild und 60-m-Replay
+
+Das lokal gespeicherte Ganzkörperbild verwendet beim nächsten bewussten Speichern die vorhandene höhere Auflösung des Creator-Bildes. Das Format der privaten Kontosicherung bleibt bei zwölf Einstellungen. Ein gescheiterter Bildexport oder eine abgewiesene Speicherung kann auf die kompakte Fassung zurückfallen. Der [Testablauf](street-qa.md#profilbild-bei-knappem-speicher) unterscheidet den sicheren Wechsel von der tatsächlichen Sichtprüfung am Gerät.
+
+Die [Anmeldeprüfung von 72e3982e](https://github.com/Tokioace/Runnit/actions/runs/51349633164/job/158641801942) bestand den simulierten Neustart mit bereits vorhandenem E-Mail-Code sowie den ausdrücklich angeforderten erneuten Versand. Die [reguläre Testsuite](https://github.com/Tokioace/Runnit/actions/runs/51349633146) meldete 2.996 bestandene Tests. Der Browser ersetzt weder Mailversand noch iPhone-Abnahme.
+
 ## Registrierung auf dem iPhone
 
 Nach einem Neustart ist „Ich habe schon einen E-Mail-Code“ über Anmeldung und Registrierung erreichbar. Adresse und Code bleiben beim Beenden ungespeichert. Nur die Schaltfläche für den erneuten Versand fordert eine weitere Bestätigung an. Die Wartezeit berücksichtigt die Zeit in der Mail-App. Die [Testanleitung](street-qa.md#anmeldung-nach-dem-wechsel-zu-mail) trennt simulierte Abläufe von der Prüfung am Gerät.

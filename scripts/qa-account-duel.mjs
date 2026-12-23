@@ -1136,6 +1136,7 @@ function sharedDuelReplay(duel,results,output){
       const img=new Image()
       img.src=art.body
       await img.decode()
+      if(img.naturalWidth!==352||img.naturalHeight!==752)return null
       return art.look
     },actor)
     assert.deepEqual(saved,sharedLook(actor))

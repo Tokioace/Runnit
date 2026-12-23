@@ -57,7 +57,8 @@ async function checkArtwork(expected:Look){
     image.src=art[camera];
     await image.decode();
     const [width,height]=sizes[camera];
-    if(image.naturalWidth!==width||image.naturalHeight!==height)throw failure();
+    const fullBody=camera==='body'&&image.naturalWidth===352&&image.naturalHeight===752;
+    if(!fullBody&&(image.naturalWidth!==width||image.naturalHeight!==height))throw failure();
     // A lost context can encode a valid but fully transparent canvas.
     const probe=document.createElement('canvas');
     probe.width=probe.height=16;

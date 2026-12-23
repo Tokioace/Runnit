@@ -340,3 +340,80 @@ test('session portrait invalidation retires late or stale draws on page cache, o
   assert.equal(read(),undefined)
   cleanup()
 })
+
+test('full-size Creator export keeps the same frame available for a compact storage retry',async t=>{
+  const {savedBody}=await import('../src/street/motion/studio/savedBody.ts')
+  const owner='owner',look={...coachLooks.Zoe}
+  const key=field=>'runnit:street:v1:'+JSON.stringify([owner,field])
+  const storage=new Map([[key('runner'),JSON.stringify(look)]])
+  const large='data:image/webp;base64,AAAA',small='data:image/webp;base64,BBBB'
+  const portrait='data:image/webp;base64,CCCC',head='data:image/webp;base64,DDDD'
+  const sizes=[]
+  let writes=0,limit='none',fault='',captures=0
+  const stage={width:352,height:752,pose:'body'}
+  function install(name,value){
+    const original=Object.getOwnPropertyDescriptor(globalThis,name)
+    Object.defineProperty(globalThis,name,{value,configurable:true})
+    t.after(()=>{if(original)Object.defineProperty(globalThis,name,original);else delete globalThis[name]})
+  }
+  install('document',{createElement(){
+    const target={
+      getContext:()=>({drawImage(source){target.pose=source.pose}}),
+      toDataURL(){
+        sizes.push([this.width,this.height])
+        if(this.pose!=='body')return 'data:,'
+        if(this.width===352){
+          if(fault==='throw')throw Error('encoder failed')
+          if(fault==='size')return large+'A'.repeat(300000)
+          return large
+        }
+        return fault==='small'?'data:,':small
+      }
+    }
+    return target
+  }})
+  install('localStorage',{
+    getItem:k=>storage.get(k)??null,
+    setItem(k,v){
+      writes++
+      if(limit==='all'||(limit==='full'&&JSON.parse(v).body===large))throw Error('quota')
+      storage.set(k,v)
+    }
+  })
+  function capture(){
+    captures++
+    stage.pose='body'
+    const result=savedBody(stage)
+    stage.pose='head'
+    return {...result,portrait,head}
+  }
+  const save=last=>rememberLookArt(owner,look,true,capture,last)
+  const read=()=>JSON.parse(storage.get(key('runnerArt')))
+  const first=save()
+  assert.equal(first.raw,storage.get(key('runnerArt')))
+  assert.equal(read().body,large)
+  assert.equal(save(first),first)
+  assert.deepEqual([captures,writes,sizes],[1,1,[[352,752]]])
+  limit='full'
+  const retried=save()
+  assert.equal(retried.raw,storage.get(key('runnerArt')))
+  assert.deepEqual(read(),{body:small,portrait,head,look,rig:'rcb2',materials:2})
+  assert.equal(save(retried),retried)
+  assert.deepEqual([captures,writes,sizes.slice(1)],[2,3,[[352,752],[176,376]]])
+  limit='all'
+  assert.equal(save(),undefined)
+  assert.equal(storage.get(key('runnerArt')),retried.raw)
+  assert.equal(writes,5)
+  limit='full'
+  fault='small'
+  assert.equal(save(),undefined)
+  assert.equal(storage.get(key('runnerArt')),retried.raw)
+  assert.equal(writes,6)
+  limit='none'
+  for(fault of ['throw','size']){
+    assert.ok(save())
+    assert.equal(read().body,small)
+    assert.deepEqual(sizes.slice(-2),[[352,752],[176,376]])
+  }
+  assert.equal(storage.size,2)
+})

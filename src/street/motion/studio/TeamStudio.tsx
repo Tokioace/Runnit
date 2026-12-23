@@ -1,5 +1,6 @@
 import {forwardRef, useImperativeHandle, useLayoutEffect, useRef, useState} from 'react';
 import {hasVisor,rememberLookArt} from '../settings';
+import {savedBody} from './savedBody';
 import type {Capture, StudioProps} from './Studio';
 import {blinkOnset,blinkSpan,studioAngle} from './studioView.ts';
 
@@ -160,13 +161,17 @@ export default forwardRef<Capture,StudioProps & {id:0|1}>(function TeamStudio(
     yaw.current+=step*Math.PI/4;
     refresh.current?.();
   }
+  function drawFrame(frame:'head'|'portrait'|'body',width:number,height:number){
+    if(!canvas.current||!gpu.current?.draw(-.32,false,false,0,0,{frame,look,width,height}))
+      throw Error('Team capture unavailable');
+    return canvas.current;
+  }
   function capture(frame:'head'|'portrait'|'body',width:number,height:number){
     const target=document.createElement('canvas');
     target.width=width;target.height=height;
     const ctx=target.getContext('2d');
-    if(!ctx||!gpu.current?.draw(-.32,false,false,0,0,{frame,look,width,height}))
-      throw Error('Team capture unavailable');
-    ctx.drawImage(canvas.current!,0,0,width,height);
+    if(!ctx)throw Error('Team capture unavailable');
+    ctx.drawImage(drawFrame(frame,width,height),0,0,width,height);
     return target.toDataURL('image/webp',.94);
   }
   useImperativeHandle(ref,()=>({
@@ -192,7 +197,7 @@ export default forwardRef<Capture,StudioProps & {id:0|1}>(function TeamStudio(
         lastExport.current=rememberLookArt(userId,look,true,()=>{
           drew=true;
           return {
-            body:capture('body',176,376),
+            ...savedBody(drawFrame('body',176,376)),
             portrait:capture('portrait',160,160),
             head:capture('head',144,144),
           };

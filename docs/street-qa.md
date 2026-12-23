@@ -1,5 +1,11 @@
 # Lokale Abnahme für Street Rivals
 
+## Profilbild bei knappem Speicher
+
+- Das Vollbild im Profil hat nach dem Speichern auf Chromium 352 × 752 Bildpunkte. Für „Meine Looks“ bleibt es bei 176 × 376. Bei beiden Figuren dieselbe Pose und Kleidung bei gleicher Darstellungsgröße vergleichen. Der Lauf prüft in beiden Perspektiven zusätzlich die Zuordnung im gemeinsamen 60-m-Replay.
+- Bei einer simulierten Speichergrenze das erste Schreiben der Bilder ablehnen. Nur die Ganzkörperaufnahme wird aus demselben Stand verkleinert. Das geänderte Visier und die übrigen Einstellungen müssen nach dem Neuladen erhalten bleiben. Scheitert auch die kleinere Fassung, keine alte Aufnahme löschen oder einem anderen Outfit zuordnen.
+- Auf dem iPhone nach einem Update ein altes Bild prüfen, den Look erneut speichern und den Maßstab bei 320, 390 und 440 Pixeln vergleichen. Speicherverbrauch und Rückkehr nach einer Unterbrechung auf dem Gerät separat messen.
+
 ## Anmeldung nach dem Wechsel zu Mail
 
 `scripts/qa-account-login.mjs` prüft mit abgefangenen Anfragen und simuliertem Schlüsselbund die Wiederaufnahme bei Passwortregistrierung und Anmeldung. Ein Neuladen ersetzt dabei den Prozesswechsel. Der echte iOS-Test steht aus.

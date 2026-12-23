@@ -691,7 +691,7 @@ try {
     const saved=window.studioSaves={looks:0,sets:0,sizes:[]}
     HTMLCanvasElement.prototype.toDataURL=function(...args){
       const size=this.width+'x'+this.height
-      if(args[0]==='image/webp'&&['176x376','160x160','144x144'].includes(size))saved.sizes.push(size)
+      if(args[0]==='image/webp'&&['352x752','176x376','160x160','144x144'].includes(size))saved.sizes.push(size)
       return encode.apply(this,args)
     }
     Storage.prototype.setItem=function(key,value){
@@ -706,7 +706,7 @@ try {
   for(const looks of [1,2]){
     await button('Look speichern').click()
     const counts=await page.evaluate(()=>window.studioSaves)
-    assert.deepEqual(counts,{looks,sets:1,sizes:['176x376','160x160','144x144']})
+    assert.deepEqual(counts,{looks,sets:1,sizes:['352x752','160x160','144x144']})
     console.log('Creator saves',looks,'image exports',counts.sizes.length)
   }
   await page.reload()
@@ -1323,9 +1323,31 @@ try {
       assert.deepEqual(JSON.parse(saved[1]),entry.look)
       assert.deepEqual(images.look,entry.look)
       assert.equal(images.rig,'rcb2')
-      assert.ok(images.body===entry.art,'Saved body differs from the slot preview')
+      // A 2x body and its 1x locker slot must show the same runner. Compare
+      // at a common scale, allowing for the two different WebP encodings.
+      assert.ok(await page.evaluate(async sources=>{
+        const [full,slot]=await Promise.all(sources.map(async src=>{
+          const image=new Image()
+          image.src=src
+          await image.decode()
+          const target=document.createElement('canvas')
+          target.width=176
+          target.height=376
+          const ctx=target.getContext('2d')
+          ctx.drawImage(image,0,0,176,376)
+          return ctx.getImageData(0,0,176,376).data
+        }))
+        let opaque=0,changed=0,edge=0
+        for(let i=0;i<full.length;i+=4){
+          if(Math.abs(full[i+3]-slot[i+3])>60)edge++
+          if(full[i+3]<230||slot[i+3]<230)continue
+          opaque++
+          if(Math.abs(full[i]-slot[i])+Math.abs(full[i+1]-slot[i+1])+Math.abs(full[i+2]-slot[i+2])>75)changed++
+        }
+        return opaque>3300&&edge<opaque*.02&&changed<opaque*.08
+      },[images.body,entry.art]),'Saved body differs from the slot preview')
       assert.ok(await page.evaluate(async images=>{
-        for(const [key,width,height] of [['body',176,376],['portrait',160,160],['head',144,144]]){
+        for(const [key,width,height] of [['body',352,752],['portrait',160,160],['head',144,144]]){
           if(!images[key]?.startsWith('data:image/'))return false
           const image=new Image()
           image.src=images[key]
@@ -1421,6 +1443,19 @@ try {
         await button('Ohne').click()
         await checkExtra('Ohne',both)
         assert.ok(isDeepStrictEqual(await locker(),saved),'Accessory preview modified storage')
+        // Reject just the first image-set write. The outfit itself still
+        // fits, and the retry must contain the newly selected bare head.
+        await page.evaluate(key=>{
+          const store=Storage.prototype.setItem
+          Storage.prototype.setItem=function(name,value){
+            if(this===localStorage&&name===key){
+              Storage.prototype.setItem=store
+              window.rejectedLargeBody=JSON.parse(value).body
+              throw new DOMException('Synthetic quota','QuotaExceededError')
+            }
+            return store.call(this,name,value)
+          }
+        },artKey)
         await button('Look speichern').click()
         await page.getByText('Auf diesem Gerät gespeichert.',{exact:true}).waitFor()
         const plain=await locker()
@@ -1428,6 +1463,16 @@ try {
         const plainArt=JSON.parse(plain[2])
         assert.deepEqual(plainArt.look,JSON.parse(plain[1]))
         assert.ok(plainArt.head&&plainArt.head!==images.head,'Saved the old visor portrait')
+        assert.deepEqual(await page.evaluate(async src=>{
+          const sizes=[]
+          for(const data of [window.rejectedLargeBody,src]){
+            const img=new Image()
+            img.src=data
+            await img.decode()
+            sizes.push([img.naturalWidth,img.naturalHeight])
+          }
+          return sizes
+        },plainArt.body),[[352,752],[176,376]])
         await page.reload()
         await team.waitFor({state:'visible'})
         assert.equal(await page.evaluate(()=>window.teamDraw.offset),4*both)
