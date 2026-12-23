@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 23. Dezember 2026 · V557 · Zielzeiten beim Sitzungswechsel · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 23. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V557
+## Kontenerhalt und Replay
+
+Beim Update von 951 führt eine unlesbare oder beschädigte Installationsdatei zum Abbruch des Zugriffs. Der Schlüsselbund bleibt in diesem Fall erhalten. Der Replay-Client berücksichtigt bei unterbrochener WebView zusätzlich die verstrichene Systemzeit. Fünf neue Regressionstests scheiterten vor der Änderung. Danach bestanden alle 63 Replay-Tests.
+
+Die lesende Prüfung von RUNNIT-BETA ergab 18 passende Voraussetzungen für den Sprintumbau. Die beiden Freigabefunktionen, alle 16 Street-Schnittstellen und die sieben geprüften Replay-Objekte fehlen. Der vorhandene Minutenjob für abgelaufene Duelle entsprach dem geprüften Funktionskörper und lief zehnmal erfolgreich. Der [Replay-Löschlauf](duel-replay.md#ablauf-und-löschung) ist separat vorbereitet. Es gab keine Installation. Kontenerhalt auf dem iPhone, echter Serverbetrieb, Feldläufe, gestalterische Abnahme und externe Verteilung sind offen.
+
+## Prüfstand V557
 
 Der [isolierte Serverlauf für V556](https://github.com/Tokioace/Runnit/actions/runs/51269244657/job/158369783751) bestätigte den neuen 60-m-Lauf mit 9.700 ms getrennt vom vorhandenen Lauf mit 9.001 ms sowie die neuen Läufe über 50 und 100 m. Die [2.987 Tests](https://github.com/Tokioace/Runnit/actions/runs/51269244765/job/158369783911) und der [Chromium-Lauf](https://github.com/Tokioace/Runnit/actions/runs/51269244827/job/158369784864) bestanden. Die iOS-Pipeline übersprang die Signierung und den Upload.
 

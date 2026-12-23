@@ -588,7 +588,8 @@ $purged$;
 
 -- Simulate old receipts on the isolated DB. No clock override in the RPC.
 UPDATE runnit_private.duel_replays SET expires_at=clock_timestamp()-interval '1 second';
-UPDATE runnit_private.duel_replay_sweep SET last_ok=clock_timestamp()-interval '121 seconds';
+-- Keep a recent success to exercise backpressure before the heartbeat ages out.
+UPDATE runnit_private.duel_replay_sweep SET last_ok=clock_timestamp()-interval '1 second';
 DO $cleanup$
 DECLARE last_sweep timestamptz;
 BEGIN
@@ -598,8 +599,8 @@ BEGIN
   RAISE EXCEPTION 'Unbounded cleanup permitted';
  EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
  IF runnit_private.cleanup_duel_replays(2)<>2 THEN RAISE EXCEPTION 'Batch limit'; END IF;
- IF (SELECT last_ok FROM runnit_private.duel_replay_sweep) IS DISTINCT FROM last_sweep
- THEN RAISE EXCEPTION 'Partial batch confirmed a complete sweep'; END IF;
+ IF EXISTS(SELECT FROM runnit_private.duel_replay_sweep)
+ THEN RAISE EXCEPTION 'Partial batch left uploads enabled'; END IF;
  IF runnit_private.cleanup_duel_replays()<>3 THEN RAISE EXCEPTION 'Remaining receipts'; END IF;
  IF NOT EXISTS(SELECT FROM runnit_private.duel_replay_sweep
                WHERE last_ok>last_sweep AND last_ok BETWEEN clock_timestamp()-interval '2 minutes' AND clock_timestamp())

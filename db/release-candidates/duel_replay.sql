@@ -81,6 +81,10 @@ BEGIN
  IF NOT EXISTS(SELECT FROM runnit_private.duel_replays WHERE expires_at<=cutoff) THEN
   INSERT INTO runnit_private.duel_replay_sweep VALUES(true,cutoff)
   ON CONFLICT(singleton) DO UPDATE SET last_ok=excluded.last_ok;
+ ELSE
+  -- The last success may still be inside the two-minute grace period.
+  -- A known backlog (including skipped locks) must stop new uploads now.
+  DELETE FROM runnit_private.duel_replay_sweep WHERE singleton AND last_ok<=cutoff;
  END IF;
  RETURN removed;
 END

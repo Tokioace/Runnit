@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 23.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V557
+Stand 23.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals`
 
 ## Jetzt einsteigen
 
@@ -13,6 +13,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 - Vor der nächsten Änderung den offenen Entwurf samt Annotationen prüfen. Gescheiterte Checks zuerst im selben Zweig korrigieren. Bei grünem Stand sofort den folgenden Integrationsschritt im Zweig umsetzen.
 
 ## Nächster verbindlicher Schritt
+
+Eine gemeinsame Beta auf dem bestehenden Zweig. Kein zusätzlicher Testbranch. Bei der Übernahme von 951 die Installationsdatei und den Schlüsselbund erhalten. Die Zeitgrenze für gemeinsame Replays gilt auch bei pausierter WebView. Vor Aktivierung den [Löschlauf](docs/duel-replay.md#ablauf-und-löschung) samt Rückstand und Wiederanlauf prüfen. Die bestehende Bereinigung abgelaufener Duelle auf RUNNIT-BETA hat zehn erfolgreiche Minutenläufe gezeigt. Sie umfasst keine Replays.
 
 Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritte. Die [Entwicklung V173 bis V259](docs/archive/agents-v173-v259.md) enthält die bisherigen Entscheidungen, Risiken und Nachweise. Die darin benannten Abnahmen gelten fort, soweit sie nicht inzwischen belegt oder durch eine neuere Entscheidung ersetzt sind.
 

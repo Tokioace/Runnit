@@ -1,5 +1,5 @@
 import {isSprintDistance, type SprintDistance} from './sprintDistance.ts';
-import { replayRequestMs, type DuelReplayAction, type DuelReplayResult } from '../db/duelReplay.ts';
+import { replayElapsedClock, replayRequestMs, type DuelReplayAction, type DuelReplayResult } from '../db/duelReplay.ts';
 import type { Look } from '../street/motion/settings.ts';
 import type { SprintGhost } from './sprintGhost.ts';
 
@@ -97,6 +97,7 @@ export function openDuelReplayView(session:AbortSignal,duelId:string,call:Call,s
   let expiry:ReturnType<typeof setTimeout>|undefined;
   let freshness:ReturnType<typeof setTimeout>|undefined;
   let checkBy=0,expiresBy=0;
+  let elapsed:(()=>number)|undefined;
   let pending:AbortController|undefined;
   let phase:Phase='idle',peer:SprintGhost|undefined;
   let manualRetry:'error'|'unavailable'|undefined;
@@ -106,6 +107,7 @@ export function openDuelReplayView(session:AbortSignal,duelId:string,call:Call,s
   function present(next:Phase,trace?:SprintGhost,rivalLook?:Look){
     if(disposed)return;
     if(!trace){
+      elapsed=undefined;
       clearTimeout(expiry);
       clearTimeout(freshness);
     }
@@ -130,9 +132,8 @@ export function openDuelReplayView(session:AbortSignal,duelId:string,call:Call,s
     cancel();
     present(phase);
   }
-  function displayElapsed(){
+  function displayElapsed(now=elapsed?.()??0){
     if(!peer)return false;
-    const now=performance.now();
     if(now<expiresBy && now<checkBy)return false;
     endDisplay(now>=expiresBy?'closed':'error');
     return true;
@@ -204,13 +205,14 @@ export function openDuelReplayView(session:AbortSignal,duelId:string,call:Call,s
       // A read can overtake an upload. Do not invite a duplicate.
       if(result.state==='available'&&intent()==='shared')return present('error');
       if(result.state==='ready'){
-        if(displayElapsed())return;
-        const now=performance.now();
+        const now=elapsed?.()??0;
+        if(displayElapsed(now))return;
         if(!peer){
           const {peer:trace,remainingMs}=result;
           if(!trace||!remainingMs)return present('error');
           // Status polls must never refresh the permission to display.
-          expiresBy=now+remainingMs;
+          elapsed=replayElapsedClock();
+          expiresBy=remainingMs;
           expiry=setTimeout(()=>endDisplay('closed'),remainingMs);
         }
         clearTimeout(freshness);

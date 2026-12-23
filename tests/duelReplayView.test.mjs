@@ -826,6 +826,36 @@ test('a late status microtask cannot renew display before delayed timer delivery
   assert.deepEqual(f.current,{phase:'error',peer:undefined,canRevoke:true})
 })
 
+for(const [reason,ttl,wallStep,monoStep,phase] of [
+  ['server expiry during sleep',7000,4000,0,'closed'],
+  ['stale consent during sleep',60000,8001,0,'error'],
+  ['wall clock rollback',60000,-10,50,'closed'],
+  ['monotonic clock rollback',60000,50,-10,'closed'],
+])test('a late poll removes the replay and Look after '+reason,async t=>{
+  const f=fixture(t)
+  let wall=Date.now(),mono=50
+  t.mock.method(Date,'now',()=>wall)
+  t.mock.method(performance,'now',()=>mono)
+  f.look_support=async()=>answer('available')
+  f.take_look=async()=>({...answer('ready'),peer:{timeMs:8200},rivalLook:{hair:1},remainingMs:ttl})
+  f.issue('status')
+  await tick()
+  assert.ok(f.current.rivalLook)
+  const held=Promise.withResolvers()
+  f.status=()=>held.promise
+  wall+=5000
+  mono+=5000
+  t.mock.timers.tick(5000)
+  wall+=wallStep
+  mono+=monoStep
+  held.resolve(answer('ready'))
+  await tick()
+  assert.deepEqual(f.current,{phase,peer:undefined,canRevoke:true})
+  t.mock.timers.tick(30000)
+  await tick()
+  assert.equal(f.calls.length,4)
+})
+
 test('a dropped connection before the offline event clears the pair during a status read',async t=>{
   const f=fixture(t)
   f.issue('status')

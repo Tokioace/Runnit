@@ -14,7 +14,7 @@ WITH roles AS (
  ('runnit_private','valid_duel_replay','(jsonb,integer,integer)',ARRAY['body','target','expected_ms'],
   'boolean','i',0,'0d9c76f931081b5ac612e9ea066d10ac43d6486fe70fc52127c7950458a8bdb6'),
  ('runnit_private','cleanup_duel_replays','(integer)',ARRAY['p_limit'],
-  'integer','v',1,'62b4e4148325cc3f3c3f57abecadf381fc2c395c0363ae220f79eb7493b63446'),
+  'integer','v',1,'381ced12f6f25f2a31be512c03adcc8185637abeedd627a36b3f896474e4ef49'),
  ('runnit_private','stop_duel_replays','()',NULL::text[],
   'trigger','v',0,'906f7e7d7287df495a89f90b7811b43ff97ed2cffdf94728cb69294d78dc796c')
 ), routines AS (

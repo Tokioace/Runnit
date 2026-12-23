@@ -3,6 +3,7 @@ import importlib.util
 import io
 import json
 import plistlib
+import shutil
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import subprocess
@@ -35,6 +36,62 @@ class NativeBridgeTest(unittest.TestCase):
 
     def test_installer_preserves_all_native_bridges(self):
         verifier.validate_bridge_scene(self.scene)
+
+    def test_vault_checks_installation_before_resetting_the_service(self):
+        self.assertIn("try RunnitInstallation.prepare(in: folder) {", self.scene)
+        self.assertNotIn("!fm.fileExists(atPath: marker.path)", self.scene)
+        self.assertEqual(self.scene.count("SecItemDelete(query() as CFDictionary)"), 1)
+
+    @unittest.skipUnless(shutil.which("swiftc"), "Swift compiler required")
+    def test_real_installation_marker_on_disk(self):
+        # Compile the exact Foundation-only code from the installed scene.
+        start = self.scene.index("enum RunnitInstallation {")
+        end = self.scene.index("@objc(RunnitSessionVault)", start)
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp)
+            source = path / "main.swift"
+            source.write_text("import Foundation\n" + self.scene[start:end] + """
+let fm = FileManager.default
+let parent = URL(fileURLWithPath: fm.currentDirectoryPath)
+let folder = parent.appendingPathComponent("RunnitAuth")
+let marker = folder.appendingPathComponent("installation-v1")
+var resets = 0
+func prepare() throws {
+    try RunnitInstallation.prepare(in: folder) { resets += 1 }
+}
+func refuse() {
+    let before = resets
+    do { try prepare(); fatalError("accepted unknown installation") } catch {}
+    precondition(resets == before)
+}
+refuse() // no readable parent
+try fm.createDirectory(at: folder, withIntermediateDirectories: false)
+do {
+    try RunnitInstallation.prepare(in: folder) { throw CocoaError(.fileWriteNoPermission) }
+    fatalError("failed Keychain reset accepted")
+} catch {}
+precondition(!fm.fileExists(atPath: marker.path))
+try prepare()
+let bytes = try Data(contentsOf: marker)
+precondition(bytes == Data([1]) && resets == 1)
+try prepare()
+precondition(resets == 1)
+for data in [Data(), Data([2]), Data([1,1])] {
+    try data.write(to: marker)
+    refuse()
+}
+try fm.removeItem(at: marker)
+let other = parent.appendingPathComponent("other")
+try fm.createSymbolicLink(at: marker, withDestinationURL: other)
+refuse()
+try Data([1]).write(to: other)
+refuse()
+try fm.removeItem(at: marker)
+try fm.createDirectory(at: marker, withIntermediateDirectories: false)
+refuse()
+""")
+            subprocess.run(["swiftc", source, "-o", path / "check"], cwd=path, check=True)
+            subprocess.run([path / "check"], cwd=path, check=True)
 
     def test_installed_card_pins_stats_separately_from_training_and_duel_routes(self):
         card = self.scene.split("@objc(RunnitTimeCard)", 1)[1].split("@objc(RunnitSessionVault)", 1)[0]

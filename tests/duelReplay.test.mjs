@@ -134,6 +134,7 @@ test('only a bounded server lifetime can release the second lane',async()=>{
 
 test('round trip time counts against the remaining display time',async t=>{
   let now=1000
+  t.mock.method(Date,'now',()=>1000)
   t.mock.method(performance,'now',()=>now)
   for(const elapsed of [84.5,300,340]){
     const f=fixture()
@@ -142,6 +143,20 @@ test('round trip time counts against the remaining display time',async t=>{
     const response=await f.call('take')
     if(elapsed>=300)assert.deepEqual(response,result('closed'))
     else assert.equal(response.remainingMs,215)
+  }
+})
+
+test('a suspended or reversed WebView clock cannot extend a replay download',async t=>{
+  let wall=Date.now(),mono=1000
+  t.mock.method(Date,'now',()=>wall)
+  t.mock.method(performance,'now',()=>mono)
+  for(const [wallStep,monoStep,remaining] of [[120,0,180],[4000,0,0],[-1,20,0],[20,-1,0]]){
+    const f=fixture()
+    f.reply={...ready(),remainingMs:300}
+    f.onSend=()=>{wall+=wallStep;mono+=monoStep}
+    const response=await f.call('take_look')
+    if(remaining)assert.equal(response.remainingMs,remaining)
+    else assert.deepEqual(response,result('closed'))
   }
 })
 

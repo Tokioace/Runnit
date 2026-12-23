@@ -174,6 +174,22 @@ class SprintInputTest(unittest.TestCase):
         self.assertLess(caller.index('check_contract sprint_transition_preflight.sql'), step)
         self.assertLess(step, caller.index('bash test_sprint_duel.sh'))
 
+    def test_replay_worker_uses_the_reviewed_private_sweep_and_matches_monitor(self):
+        source = builder['SOURCE']
+        worker = (source / 'duel_replay_worker.sql').read_text()
+        health = (source / 'duel_replay_worker_health.sql').read_text()
+        body = (source / 'duel_replay.sql').read_bytes().split(b'$cleanup$')[1]
+        self.assertIn(sha256(body).hexdigest(), worker)
+        for value in ("'runnit-replay-expiry'", "'* * * * *'",
+                      "'SELECT runnit_private.cleanup_duel_replays(100);'"):
+            self.assertIn(value, worker)
+            self.assertIn(value, health)
+        self.assertLess(worker.index("FROM cron.job WHERE jobname"), worker.index("SELECT cron.schedule("))
+        self.assertNotRegex(worker, r'(?i)\b(?:GRANT|CREATE EXTENSION|cron\.unschedule|cron\.alter_job)\b')
+        self.assertNotRegex(health, r'(?i)\b(?:INSERT|UPDATE|DELETE|CALL|DO|ALTER|CREATE|GRANT)\b')
+        self.assertIn("interval '2 minutes'", health)
+        self.assertIn("overdue=0", health)
+
     def test_clock_remains_in_the_same_recovery_transaction(self):
         source = builder['SOURCE']
         clock = (source / 'duel_server_clock.sql').read_text()

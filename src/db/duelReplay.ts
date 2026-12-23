@@ -7,6 +7,21 @@ import { decodeGhost, sameSprintGhost, type SprintGhost } from '../lib/sprintGho
 
 export const replayRequestMs=8000;
 
+// A sleeping WebView can pause performance.now() and defer lifecycle events.
+// Charge the longer interval each time and retire the grant if either clock
+// goes backwards. A poll must never recover time lost during suspension.
+export function replayElapsedClock(){
+  let wall=Date.now(), mono=performance.now(), elapsed=0;
+  return ()=>{
+    const nextWall=Date.now(), nextMono=performance.now();
+    const wallStep=nextWall-wall, monoStep=nextMono-mono;
+    wall=nextWall;
+    mono=nextMono;
+    elapsed+=wallStep>=0 && monoStep>=0 ? Math.max(wallStep,monoStep) : Infinity;
+    return elapsed;
+  };
+}
+
 export type DuelReplayScope = {
   userId:string; duelId:string; distance:number; ms:number; opponentMs:number;
   session:AbortSignal; signal:AbortSignal; run?:SprintGhost; look?:Look;
@@ -83,7 +98,7 @@ export async function duelReplay(client:SupabaseClient, scope:DuelReplayScope|Wi
       const verified=await client.auth.getUser(token);
       if (request.aborted || verified.error || verified.data.user?.id!==userId || token!==await current()) throw failed();
       if (request.aborted) throw failed();
-      const sent=performance.now();
+      const elapsed=replayElapsedClock();
       const {status,error,data}=await client.rpc('duel_replay',{
         p_user_id:userId,p_duel_id:duelId,p_action:action,p_run:upload,
       }).setHeader('Authorization','Bearer '+token).abortSignal(request);
@@ -102,7 +117,7 @@ export async function duelReplay(client:SupabaseClient, scope:DuelReplayScope|Wi
             ttl<1 || ttl>600000) throw failed();
         // Subtract the entire round trip conservatively. Never restart a
         // full ten-minute window on a late response or foreground resume.
-        const remainingMs=ttl-Math.ceil(performance.now()-sent);
+        const remainingMs=ttl-Math.ceil(elapsed());
         if (remainingMs<=0) return {state:'closed',mine:null,peer:null};
         return {state:'ready',mine:own,peer,remainingMs,...(rivalLook?{rivalLook}:{})};
       }

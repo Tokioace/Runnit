@@ -245,6 +245,33 @@ public final class RunnitTimeCard: CAPPlugin, CAPBridgedPlugin {
     }
 }
 
+// Build 951 stored exactly one byte here. A locked/unreadable file must
+// never be mistaken for an uninstall and wipe the shared auth service.
+enum RunnitInstallation {
+    static func prepare(in folder: URL, reset: () throws -> Void) throws {
+        let fm = FileManager.default
+        let marker = folder.appendingPathComponent("installation-v1")
+        let invalid = CocoaError(.fileReadCorruptFile)
+        let directory = try fm.attributesOfItem(atPath: folder.path)
+        guard directory[.type] as? FileAttributeType == .typeDirectory else { throw invalid }
+        let attributes: [FileAttributeKey: Any]
+        do {
+            attributes = try fm.attributesOfItem(atPath: marker.path)
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+            // Confirm the parent is still readable. FileManager.fileExists
+            // alone returns false on both missing files and access errors.
+            guard try !fm.contentsOfDirectory(atPath: folder.path).contains(marker.lastPathComponent)
+            else { throw invalid }
+            try reset()
+            try Data([1]).write(to: marker, options: .atomic)
+            return
+        }
+        guard attributes[.type] as? FileAttributeType == .typeRegular,
+              (attributes[.size] as? NSNumber)?.intValue == 1,
+              try Data(contentsOf: marker) == Data([1]) else { throw invalid }
+    }
+}
+
 @objc(RunnitSessionVault)
 public class RunnitSessionVault: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "RunnitSessionVault"
@@ -285,13 +312,11 @@ public class RunnitSessionVault: CAPPlugin, CAPBridgedPlugin {
         var values = URLResourceValues()
         values.isExcludedFromBackup = true
         try folder.setResourceValues(values)
-        let marker = folder.appendingPathComponent("installation-v1")
-        if !fm.fileExists(atPath: marker.path) {
+        try RunnitInstallation.prepare(in: folder) {
             let status = SecItemDelete(query() as CFDictionary)
             guard status == errSecSuccess || status == errSecItemNotFound else {
                 throw NSError(domain: "RunnitSessionVault", code: Int(status))
             }
-            try Data([1]).write(to: marker, options: .atomic)
         }
         prepared = true
     }
