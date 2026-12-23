@@ -18,7 +18,7 @@ type Props = Pick<UseSupabaseUserReturn,
   'signInWithProvider' | 'sendMagicLink' | 'verifyEmailOtp' | 'signIn' | 'signUp' | 'loadError' | 'retrySession'
 > & { onContinueAsGuest: () => void; returnPath?: string; initialMode?: 'signin' | 'signup' };
 
-type EmailMode = 'hidden' | 'magic-link' | 'password';
+type EmailMode = 'confirm-signup' | 'hidden' | 'magic-link' | 'password';
 
 const providers: { id: SocialProvider; title: string; marker: string; style: string }[] = [
   { id: 'apple', title: 'Mit Apple fortfahren', marker: '', style: 'border-white/15 bg-white text-slate-950 hover:bg-white/90' },
@@ -60,6 +60,7 @@ function authErrorMessage(error: unknown): string {
 export default function WelcomeAuthScreen({ signInWithProvider, sendMagicLink, verifyEmailOtp, signIn, signUp, loadError, retrySession, onContinueAsGuest, returnPath, initialMode = 'signin' }: Props) {
   const nativeAuth = isNativeAuthRuntime();
   const [emailMode, setEmailMode] = useState<EmailMode>('password');
+  const confirming = emailMode === 'confirm-signup';
   const [email, setEmail] = useState('');
   // Keep the last successful recipient in this mounted form only. Editing
   // clears the digits immediately. Switching back must not require a resend.
@@ -85,6 +86,14 @@ export default function WelcomeAuthScreen({ signInWithProvider, sendMagicLink, v
     }, 1000);
     return () => window.clearInterval(interval);
   }, [emailResendCooldown > 0]);
+
+  // Signup already requested the confirmation email. Keep its recipient
+  // in this screen only, without dispatching a separate login request.
+  const confirmSignup = (address: string) => {
+    setEmail(address);
+    setRequestedEmail(address);
+    switchEmailMode('confirm-signup');
+  };
 
   // All non-password auth actions share one synchronous dispatch gate.
   // An SDK request already dispatched may still emit an authoritative Auth
@@ -160,7 +169,8 @@ export default function WelcomeAuthScreen({ signInWithProvider, sendMagicLink, v
           </h1>
           {emailMode === 'password' ? (
             <AccountAuthPanel signIn={signIn} signUp={signUp} initialMode={initialMode} hideModeSwitch
-              retrySession={loadError && initialMode === 'signin' && !pending ? retrySession : undefined} />
+              retrySession={loadError && initialMode === 'signin' && !pending ? retrySession : undefined}
+              onConfirmation={nativeAuth && initialMode === 'signup' ? confirmSignup : undefined} />
           ) : emailMode === 'hidden' ? (
             <div className="auth-options">
               <h2 className="text-lg font-extrabold">Mit einem Anbieter fortfahren</h2>
@@ -184,30 +194,39 @@ export default function WelcomeAuthScreen({ signInWithProvider, sendMagicLink, v
               )}
             </div>
           ) : (
-            <section aria-label="Anmeldelink und E-Mail-Code" className="auth-options">
-              <button type="button" disabled={Boolean(pending)} onClick={() => switchEmailMode('password')}
-                className="inline-flex min-h-10 items-center gap-2 text-xs font-semibold text-cyan-200 hover:text-white">
-                <ChevronLeft className="h-4 w-4" aria-hidden="true" /> Zur Anmeldung mit Passwort
-              </button>
-              <h2 className="text-lg font-extrabold">Ohne Passwort anmelden</h2>
-              <p className="text-xs leading-5 text-white/60">{nativeAuth ? 'Melde dich mit dem sechsstelligen E-Mail-Code in deinem bestehenden Konto an. Danach kannst du unter Profil → Konto → Passwort ändern ein neues Passwort setzen. Der direkte Anmeldelink wird in der iOS-Vorschau noch nicht unterstützt.' : 'Nutze deinen Anmeldelink oder den sechsstelligen Code aus der E-Mail. Mit einer neuen Adresse kann ein Konto entstehen.'}</p>
-              <form onSubmit={event => { void submitEmail(event); }} className="auth-form">
-                <label htmlFor="welcome-email" className="block text-xs font-bold text-white/75">E-Mail-Adresse</label>
-                <input id="welcome-email" type="email" required autoComplete="email" inputMode="email"
-                  disabled={Boolean(pending)} value={email} onChange={e => { setEmail(e.target.value); setOtpCode(''); setError(null); setNotice(null); }}
-                  placeholder="name@beispiel.de"
-                  className="min-h-14 w-full rounded-2xl border border-white/20 bg-[#0d1322] px-4 text-sm text-white outline-none placeholder:text-white/30 focus:ring-2 focus:ring-cyan-300/50" />
-                <button type="submit" disabled={Boolean(pending) || emailResendCooldown > 0}
-                  className="aero-cta">
-                  {pending === 'email' ? 'E-Mail wird angefordert …' : emailResendCooldown > 0 ? `Erneut senden in ${emailResendCooldown} s` : verificationEmail ? (nativeAuth ? 'Neuen Code senden' : 'Neuen Link oder Code senden') : (nativeAuth ? 'E-Mail-Code senden' : 'Anmeldelink senden')}
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </form>
+            <section aria-label={confirming ? 'E-Mail bestätigen' : 'Anmeldelink und E-Mail-Code'} className="auth-options">
+              {confirming ? (
+                <div role="status">
+                  <h2 className="text-lg font-extrabold">E-Mail bestätigen</h2>
+                  <p>Falls die Registrierung möglich ist, erhältst du eine E-Mail. Gib den Code hier ein.</p>
+                </div>
+              ) : (
+                <>
+                  <button type="button" disabled={Boolean(pending)} onClick={() => switchEmailMode('password')}
+                    className="inline-flex min-h-10 items-center gap-2 text-xs font-semibold text-cyan-200 hover:text-white">
+                    <ChevronLeft className="h-4 w-4" aria-hidden="true" /> Zur Anmeldung mit Passwort
+                  </button>
+                  <h2 className="text-lg font-extrabold">Ohne Passwort anmelden</h2>
+                  <p className="text-xs leading-5 text-white/60">{nativeAuth ? 'Melde dich mit dem sechsstelligen E-Mail-Code in deinem bestehenden Konto an. Danach kannst du unter Profil → Konto → Passwort ändern ein neues Passwort setzen. Ein Anmeldelink öffnet den Browser.' : 'Nutze deinen Anmeldelink oder den sechsstelligen Code aus der E-Mail. Mit einer neuen Adresse kann ein Konto entstehen.'}</p>
+                  <form onSubmit={event => { void submitEmail(event); }} className="auth-form">
+                    <label htmlFor="welcome-email" className="block text-xs font-bold text-white/75">E-Mail-Adresse</label>
+                    <input id="welcome-email" type="email" required autoComplete="email" inputMode="email"
+                      disabled={Boolean(pending)} value={email} onChange={e => { setEmail(e.target.value); setOtpCode(''); setError(null); setNotice(null); }}
+                      placeholder="name@beispiel.de"
+                      className="min-h-14 w-full rounded-2xl border border-white/20 bg-[#0d1322] px-4 text-sm text-white outline-none placeholder:text-white/30 focus:ring-2 focus:ring-cyan-300/50" />
+                    <button type="submit" disabled={Boolean(pending) || emailResendCooldown > 0}
+                      className="aero-cta">
+                      {pending === 'email' ? 'E-Mail wird angefordert …' : emailResendCooldown > 0 ? `Erneut senden in ${emailResendCooldown} s` : verificationEmail ? (nativeAuth ? 'Neuen Code senden' : 'Neuen Link oder Code senden') : (nativeAuth ? 'E-Mail-Code senden' : 'Anmeldelink senden')}
+                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </form>
+                </>
+              )}
               {verificationEmail && (
                 <form onSubmit={event => { void submitOtpCode(event); }} className="auth-form">
-                  <p className="flex items-center gap-2 text-xs font-bold text-emerald-200">
+                  {!confirming && <p className="flex items-center gap-2 text-xs font-bold text-emerald-200">
                     <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> E-Mail angefordert
-                  </p>
+                  </p>}
                   <label htmlFor="welcome-otp" className="block text-xs font-semibold text-white/75">{nativeAuth ? 'Sechsstelliger E-Mail-Code' : 'Sechsstelliger E-Mail-Code (falls vorhanden)'}</label>
                   <input id="welcome-otp" name="one-time-code" type="text" inputMode="numeric"
                     autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required
@@ -228,9 +247,22 @@ export default function WelcomeAuthScreen({ signInWithProvider, sendMagicLink, v
                     className="min-h-14 w-full rounded-2xl border border-emerald-300/20 bg-[#0d1322] px-4 text-center text-lg font-black tracking-[0.2em] text-white outline-none placeholder:text-white/20 focus:ring-2 focus:ring-emerald-300/50" />
                   <button type="submit" disabled={Boolean(pending) || otpCode.length !== 6}
                     className="aero-cta">
-                    {pending === 'otp' ? 'Code wird geprüft …' : 'Mit Code anmelden'}
+                    {pending === 'otp' ? 'Code wird geprüft …' : confirming ? 'Bestätigen und anmelden' : 'Mit Code anmelden'}
                   </button>
-                  <p className="text-[11px] leading-5 text-white/55">{nativeAuth ? 'Falls du nur einen Link erhältst, muss die E-Mail-Code-Vorlage zuerst eingerichtet werden. Ohne Code oder gültiges Passwort kannst du dich in dieser iOS-Vorschau noch nicht anmelden.' : 'Kein Code in der E-Mail? Öffne den Link in diesem Browser. Dein Passwort änderst du danach unter Profil → Konto → Passwort ändern.'}</p>
+                  <p className="text-[11px] leading-5 text-white/55">{confirming
+                    ? 'Nur ein Link in der E-Mail? Bestätige damit deine Adresse. Kehre zu RUNNIT zurück und wähle „Jetzt anmelden“ für die Anmeldung mit Passwort.'
+                    : nativeAuth ? 'Nur ein Link in der E-Mail? Damit meldest du dich im Browser an. Für die App brauchst du den Code oder dein Passwort.' : 'Kein Code in der E-Mail? Öffne den Link in diesem Browser. Dein Passwort änderst du danach unter Profil → Konto → Passwort ändern.'}</p>
+                  {confirming && (
+                    <button type="button" className="min-h-11 text-sm font-bold text-cyan-200" disabled={Boolean(pending)}
+                      onClick={() => {
+                        if (submitting.current) return;
+                        setEmail('');
+                        setRequestedEmail(null);
+                        switchEmailMode('password');
+                      }}>
+                      Erneut registrieren
+                    </button>
+                  )}
                 </form>
               )}
             </section>
@@ -253,7 +285,7 @@ export default function WelcomeAuthScreen({ signInWithProvider, sendMagicLink, v
             {!nativeAuth && <button type="button" disabled={Boolean(pending)} onClick={() => switchEmailMode('hidden')}>
               Weitere Anmeldearten (Apple, Google, Facebook)
             </button>}
-            {nativeAuth && initialMode === 'signup' && <p>Bestätige die Registrierung zunächst im Browser und melde dich danach hier an.</p>}
+            {nativeAuth && initialMode === 'signup' && <p>Prüfe nach der Registrierung dein E-Mail-Postfach.</p>}
           </div>}
           <button type="button" className="aero-button" onClick={onContinueAsGuest} disabled={Boolean(pending)}>
             Als Gast fortfahren

@@ -167,6 +167,10 @@ try {
             calls.push('request')
             return route.fulfill({json:{}})
           }
+          if(native && path==='/auth/v1/verify' && body.type==='email' && body.token==='000000' && calls.at(-1)==='signup'){
+            calls.push('denied')
+            return route.fulfill({status:403,json:{code:'otp_expired',message:'Token has expired or is invalid'}})
+          }
           if(path==='/auth/v1/verify' && body.type==='email' && body.token===otp){
             calls.push('verify')
             return route.fulfill({json:session})
@@ -533,7 +537,21 @@ try {
     assert.equal(Boolean(await storage(pendingKey)),!native)
     assert.deepEqual(calls,['password','signup'])
     await loggedOut()
-    if (!native) {
+    if (native) {
+      await page.getByRole('heading',{name:'E-Mail bestätigen'}).waitFor()
+      assert.equal(await emailBox.count(),0)
+      assert.equal(await pass.count(),0)
+      assert.equal(await page.locator('#welcome-email').count(),0)
+      assert.ok(await button('Bestätigen und anmelden').isDisabled())
+      await capture('signup-code')
+      await page.locator('#welcome-otp').fill('012345')
+      await button('Erneut registrieren').click()
+      await button('Konto erstellen').waitFor()
+      assert.equal(await page.locator('#welcome-otp').count(),0)
+      assert.ok(await emailBox.inputValue()==='' && await pass.inputValue()==='')
+      await loggedOut()
+    } else {
+      assert.equal(await page.locator('#welcome-otp').count(),0)
       await page.goto(origin)
       await page.waitForURL(origin+'/register')
       await button('Erneut registrieren').waitFor()
@@ -785,6 +803,30 @@ try {
     await checkEmptyBoard('member-ranking')
     assert.equal(updates,1)
     assert.deepEqual(calls,['password','signup','request','verify','update','password'])
+    if(native){
+      // A fresh synthetic signup confirms in the app with its first email.
+      vault.clear()
+      activeSession=session
+      await page.goto(origin+'/register')
+      await nickname.fill('AeroPilot')
+      await emailBox.fill(email)
+      await fillPassword(pass,password)
+      await button('Konto erstellen').click()
+      const confirmSignup=button('Bestätigen und anmelden')
+      await confirmSignup.waitFor()
+      assert.equal(await code.inputValue(),'')
+      await code.fill('000000')
+      await confirmSignup.click()
+      await page.getByRole('alert').filter({hasText:'ungültig oder abgelaufen'}).waitFor()
+      await loggedOut()
+      await code.fill(otp)
+      await confirmSignup.click()
+      await signedIn()
+      await page.reload()
+      await signedIn()
+      await checkPasswordStorage()
+      assert.deepEqual(calls,['password','signup','request','verify','update','password','signup','denied','verify'])
+    }
     await context.close()
     assert.deepEqual(surfaces,native?['intro','home','home']:[])
     assert.deepEqual(errors,[])

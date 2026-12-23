@@ -6,7 +6,7 @@ import { hasPendingWebRegistration, rememberWebRegistration, forgetWebRegistrati
 import { getAccountDisplayNameError } from '../../lib/accountProfile';
 import { createMeasurementLifetime } from '../../lib/measurementLifetime';
 
-type Props = Pick<UseSupabaseUserReturn, 'signIn' | 'signUp'> & { initialMode?: Mode; hideModeSwitch?: boolean; retrySession?: () => void };
+type Props = Pick<UseSupabaseUserReturn, 'signIn' | 'signUp'> & { initialMode?: Mode; hideModeSwitch?: boolean; retrySession?: () => void; onConfirmation?: (address: string) => void };
 type Mode = 'signin' | 'signup';
 
 function PasswordInput({type, ...props}: InputHTMLAttributes<HTMLInputElement>) {
@@ -47,7 +47,7 @@ function publicAuthError(error: unknown): string {
   return 'Die Anmeldung konnte nicht abgeschlossen werden. Bitte prüfe die Angaben und versuche es erneut.';
 }
 
-export default function AccountAuthPanel({ signIn, signUp, initialMode = 'signin', hideModeSwitch = false, retrySession }: Props) {
+export default function AccountAuthPanel({ signIn, signUp, initialMode = 'signin', hideModeSwitch = false, retrySession, onConfirmation }: Props) {
   const [mode, setMode] = useState<Mode>(initialMode);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -101,6 +101,10 @@ export default function AccountAuthPanel({ signIn, signUp, initialMode = 'signin
         // marker. The authoritative Auth event owns navigation.
         if (result.session) return;
         if (hideModeSwitch) {
+          if (isNativeAuthRuntime() && onConfirmation) {
+            onConfirmation(email.trim());
+            return;
+          }
           // Keep registration and login distinct: never switch the form to login
           // underneath a /register URL after a successful account request.
           if (!isNativeAuthRuntime()) rememberWebRegistration();

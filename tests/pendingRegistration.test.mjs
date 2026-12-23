@@ -55,31 +55,33 @@ test('retired registration responses cannot resurrect a marker and same-tick sub
  const end=src.indexOf('\n  return (',start);
  assert.ok(start>=0&&end>start);
  const body=src.slice(start,end).replace('event: FormEvent<HTMLFormElement>','event');
- for(const scenario of ['pending','session','retired','rejected','retired-rejection','reopened','signin','native']){
+ for(const scenario of ['pending','session','retired','rejected','retired-rejection','reopened','signin','native','native-session','retired-native']){
   const lifetime={current:createMeasurementLifetime()},submitting={current:false};
   lifetime.current.open();
   let resolve,reject,calls=0,markers=0,submitted=0,errors=0,info=0,passwordClears=0;
   const deferred=new Promise((yes,no)=>{resolve=yes;reject=no;});
   const mode=scenario==='signin'?'signin':'signup';
   const sign=()=>{calls++;return deferred;};
+  const confirmations=[];
   const submit=new Function('lifetime','submitting','mode','email','password','displayName','hideModeSwitch',
    'getAccountDisplayNameError','setError','setInfo','setPending','signIn','signUp','setPassword',
-   'isNativeAuthRuntime','rememberWebRegistration','setRegistrationSubmitted','setMode','publicAuthError',
-   body+'\nreturn submit;')(lifetime,submitting,mode,'test@example.invalid','synthetic-password','Runner',true,
+   'isNativeAuthRuntime','rememberWebRegistration','setRegistrationSubmitted','setMode','publicAuthError','onConfirmation',
+   body+'\nreturn submit;')(lifetime,submitting,mode,'  test@example.invalid  ','synthetic-password','Runner',true,
    ()=>null,e=>{if(e)errors++;},i=>{if(i)info++;},()=>{},sign,sign,()=>passwordClears++,
-   ()=>scenario==='native',()=>markers++,()=>submitted++,()=>{},()=> 'error');
+   ()=>scenario.includes('native'),()=>markers++,()=>submitted++,()=>{},()=> 'error',address=>confirmations.push(address));
   const event={preventDefault(){}};
   const first=submit(event);await submit(event);assert.equal(calls,1);
   if(scenario.startsWith('retired')||scenario==='reopened')lifetime.current.close();
   if(scenario==='reopened'){lifetime.current.open();submitting.current=true;}
   if(scenario.includes('rejection')||scenario==='rejected')reject(Error('synthetic failure'));
-  else resolve({session:scenario==='session'?{}:null});
+  else resolve({session:scenario.endsWith('session')?{}:null});
   await first;
   assert.equal(markers,scenario==='pending'?1:0);
-  assert.equal(submitted,scenario==='pending'||scenario==='native'?1:0);
+  assert.deepEqual(confirmations,scenario==='native'?['test@example.invalid']:[]);
+  assert.equal(submitted,scenario==='pending'?1:0);
   assert.equal(info,submitted);
   assert.equal(errors,scenario==='rejected'?1:0);
-  assert.equal(passwordClears,['pending','session','native'].includes(scenario)?1:0);
+  assert.equal(passwordClears,['pending','session','native','native-session'].includes(scenario)?1:0);
   assert.equal(submitting.current,scenario.startsWith('retired')||scenario==='reopened');
  }
  assert.match(src,/useLayoutEffect\(\(\) => \{\s*lifetime.current.open\(\);[\s\S]*?return \(\) => lifetime.current.close\(\)/);
