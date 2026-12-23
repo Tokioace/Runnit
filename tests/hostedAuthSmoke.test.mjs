@@ -77,7 +77,6 @@ function fixture({leak=false,stale=false,error=false,revokedRefresh=false,badRot
    const modern=opts.headers['x-client-info']==='runnit/sprint-60-v1';
    if(session?.id!==idA||session.revoked){
     assert.equal(distance,'in.(50,60,100)');
-    assert.ok(modern);
     return reply([]);
    }
    assert.ok(['eq.50','eq.60','eq.100'].includes(distance));
@@ -258,9 +257,9 @@ test('Ghost history covers all three distances across legacy, current and indepe
  },f.now);
  const modern='runnit/sprint-60-v1';
  const own=(count,header)=>[50,60,100].map(distance=>[count,header,'eq.'+distance]);
- const denied=count=>[count,modern,'in.(50,60,100)'];
+ const denied=count=>[undefined,modern,'supabase-js-web/legacy'].map(header=>[count,header,'in.(50,60,100)']);
  assert.deepEqual(visits,[...own(0,undefined),...own(0,modern),...own(0,'supabase-js-web/legacy'),
-  denied(0),denied(0),...own(0,modern),...own(0,modern),denied(1),denied(1),...own(1,modern)]);
+  ...denied(0),...denied(0),...own(0,modern),...own(0,modern),...denied(1),...denied(1),...own(1,modern)]);
 });
 // Count occurrences within each query, independently of other distances.
 // Owner reads: no header, current, legacy, both credentials, separate login.
@@ -284,7 +283,7 @@ test('Ghost history rejects missing compatibility, wrong owner, unexpected paylo
   [2,[{...row,unexpected:1}]],[2,[row],206],[3,[row]],[4,[]],[5,[]],[6,[]]]){
   await rejectGhostRead('eq.60',occurrence,body,status);
  }
- for(const i of [1,2,3])await rejectGhostRead('in.(50,60,100)',i,[row]);
+ for(let i=1;i<=12;i++)await rejectGhostRead('in.(50,60,100)',i,[row]);
  for(const status of [503,206])await rejectGhostRead('in.(50,60,100)',4,[],status);
 });
 
@@ -293,7 +292,7 @@ test('both 951 distances remain independently visible and private through refres
   const row={user_id:idA,target_distance_m:distance};
   for(let i=1;i<=6;i++)await rejectGhostRead('eq.'+distance,i,[]);
   await rejectGhostRead('eq.'+distance,2,[{...row,target_distance_m:distance===50?100:50}]);
-  for(let i=1;i<=4;i++)await rejectGhostRead('in.(50,60,100)',i,[row]);
+  for(let i=1;i<=12;i++)await rejectGhostRead('in.(50,60,100)',i,[row]);
  }
 });
 

@@ -455,7 +455,8 @@ try {
         if(old?.startsWith('data:image/'))localStorage.setItem(art,JSON.stringify({look:kit,body:old,portrait:old,head:old,rig:kit.legs===7?'rcb2':undefined}))
         window.originalArt=localStorage.getItem(art)
         localStorage.setItem(k,JSON.stringify(kit))
-        window.dispatchEvent(new Event('runnit:outfit'))
+        if(fallback)window.dispatchEvent(new Event('runnit:outfit'))
+        else window.dispatchEvent(new StorageEvent('storage',{key:k,storageArea:localStorage}))
       },[runnerKey,artKey,kit,fallback])
       await page.waitForFunction(()=>{
         const src=document.querySelector('.st-plinth image')?.getAttribute('href')
@@ -518,6 +519,28 @@ try {
       }finally{await cdp.detach()}
     }
     await captureBody('original')
+    // Restored custom looks have no matching saved image. Unrelated writes
+    // must not discard the only usable frame or trigger another GPU capture.
+    const stable=await preview.evaluate(async(el,otherId)=>{
+      const src=el.getAttribute('href')
+      const proto=HTMLCanvasElement.prototype,encode=proto.toDataURL
+      let exports=0
+      proto.toDataURL=function(...args){
+        if(args[0]==='image/webp'&&this.width===352&&this.height===752)exports++
+        return encode.apply(this,args)
+      }
+      try{
+        const keys=['unrelated',...['runner','runnerArt'].map(field=>
+          'runnit:street:v1:'+JSON.stringify([otherId,field]))]
+        for(const key of keys){
+          window.dispatchEvent(new StorageEvent('storage',{key,storageArea:localStorage}))
+          await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))
+          if(!el.isConnected||el.getAttribute('href')!==src)return false
+        }
+        return exports===0
+      }finally{proto.toDataURL=encode}
+    },other.user.id)
+    assert.ok(stable,'Unrelated storage change discarded or redrew a restored runner')
     await page.evaluate(([key,value])=>localStorage.setItem(key,value),[artKey,corrupt])
     await switchSession(other)
     await defaultRender('.st-plinth','body')

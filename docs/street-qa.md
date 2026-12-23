@@ -2620,3 +2620,11 @@ Der bisherige Test verglich 176 × 60 Quellpixel ab Zeile 220. Bei einem Bild mi
 `tests/hostedAuthSmoke.test.mjs` prüft den vorbereiteten [gehosteten Kontentest](hosted-auth-smoke.md#v555) mit simulierten HTTP-Antworten. Für Konto A eine einzelne private Strecke anhand ihrer Kennung auswählen. Einen anderen Datensatz nach Erneuerung der Sitzung ablehnen. Keine Namen, Geometrien oder GPS-Punkte anfordern. Der Test für die zweite Anmeldung muss dieselbe Kennung prüfen wie der erste Abruf.
 
 Bei Konto B, beim Gast und bei beiden abgemeldeten Zugangsdaten darf keine Zeile sichtbar sein. Eine unvollständige Antwort, ein Serverfehler oder eine fremde Fehlerkennung belegen keine Zugriffssperre. Auch bei fehlgeschlagenen Prüfungen müssen die Testsitzungen abgemeldet werden. Der echte Durchlauf bleibt bis zur separaten Freigabe eines synthetischen Testprojekts und der Übernahme nach develop offen.
+
+## V556
+
+In `qa-account-studio.mjs` nach dem Wiederherstellen eines eigenen Looks ohne passendes Bild drei Speicherereignisse auslösen. Ein fremder Schlüssel und die beiden Outfit-Schlüssel des anderen Kontos müssen das geladene Bild im DOM erhalten. Es darf kein weiterer großer Körperexport folgen. Echte Änderungen des eigenen Looks müssen weiterhin Stoff und Modell wechseln. Der Test scheiterte am unveränderten V555-Build und bestand diese Stelle nach der Korrektur. Das ist eine Chromium-Probe mit Testkonten.
+
+In der isolierten 951-Kopie schreibt `qa-sprint-http.mjs` über PostgREST 50, 60 und 100 m mit eigenen Kennungen. Die Antwort auf einen neuen 75-m-Lauf muss HTTP 403 und SQLSTATE 42501 enthalten. Beim erneuten Lesen müssen die Zeiten je Kennung stimmen, auch die alten 75 m mit 12.340 ms und die vorbereiteten 60 m mit 9.001 ms. Die neue 60-m-Zeit beträgt 9.700 ms. Der aktuelle Client sieht fünf Läufe, der ältere und der ohne Kennung je drei. Fremde Konten, Gäste und eine unbekannte Sitzung dürfen keinen davon lesen. Diese Schreibprobe bleibt auf die wegwerfbare Kopie beschränkt.
+
+Der [gehostete Test](hosted-auth-smoke.md#v556) nutzt weiter ausschließlich Lesezugriffe auf den Laufverlauf. Die lokalen Tests simulieren für jede der zwölf Zugriffskombinationen eine unerwartet sichtbare Zeile pro aktiver Distanz und prüfen die Abmeldung aller drei Testsitzungen.

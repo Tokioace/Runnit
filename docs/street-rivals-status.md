@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 22. Dezember 2026 · V555 · Private Strecken beim Sitzungswechsel · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 23. Dezember 2026 · V556 · Profil und Sprintverlauf · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V555
+## Aktueller Prüfstand V556
+
+[V556](street-qa.md#v556) erhält das wiederhergestellte Profilbild bei Speicherereignissen anderer Konten. Der neue Chromium-Test scheiterte auf V555 und bestand diese Prüfung nach der Änderung. Lokal bestanden 35 gezielte Tests, TypeScript und der Offline-Webbuild. Der letzte grüne [Serverlauf für V555](https://github.com/Tokioace/Runnit/actions/runs/51195241555) prüfte beim Lesen noch einen vorbereiteten 60-m-Lauf. Für V556 den eigenen HTTP-Schreibnachweis im neuen Lauf prüfen. Die gehostete Kontenprobe, echte Wiederherstellung, Feldmessungen und signierte Verteilung sind offen.
+
+## Prüfstand V555
 
 V554 bestand [2.985 Tests](https://github.com/Tokioace/Runnit/actions/runs/51190624703), die [isolierte Serverprüfung](https://github.com/Tokioace/Runnit/actions/runs/51190624904) und den [Browsertest](https://github.com/Tokioace/Runnit/actions/runs/51190624631/job/158108461893). Nach einem simulierten Fehler zeigte das Profil 176 × 376 Pixel und anschließend zweimal 352 × 752 Pixel. Der korrigierte Ausschnitt ergab 192 geänderte blaue Pixel.
 

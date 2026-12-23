@@ -148,7 +148,10 @@ export async function runAuthSmoke(config,request=fetch,now=Date.now){
     Object.keys(data[0]).length===2&&(!expected||data[0].id===expected),'Missing or unexpected private course');
   return data[0].id;
  }
- const protectedGhosts=ghosts+'in.('+activeDistances.join(',')+')';
+ async function deniedGhosts(token){
+  const path=ghosts+'in.('+activeDistances.join(',')+')';
+  for(const header of [undefined,modern,'supabase-js-web/legacy'])await denied(path,token,header);
+ }
  let report;
  try{
   const first=await login(a),second=await login(a),peer=await login(b);
@@ -187,8 +190,8 @@ export async function runAuthSmoke(config,request=fetch,now=Date.now){
   const protectedCourse=courses+'&id=eq.'+courseId;
   await denied(protectedCourse,tokenB,modern);
   await denied(protectedCourse,undefined,modern);
-  await denied(protectedGhosts,tokenB,modern);
-  await denied(protectedGhosts,undefined,modern);
+  await deniedGhosts(tokenB);
+  await deniedGhosts(undefined);
   // Both token generations must actually be usable immediately before logout.
   // Otherwise an already-invalid token could give a false revocation result.
   for(const current of [first,refreshed]){
@@ -205,7 +208,7 @@ export async function runAuthSmoke(config,request=fetch,now=Date.now){
   for(const current of [first,refreshed]){
    requireUnexpired(current);
    await denied(prefs+a.id,current.token);
-   await denied(protectedGhosts,current.token,modern);
+   await deniedGhosts(current.token);
    await denied(protectedCourse,current.token,modern);
    await denied('/rest/v1/users?select=id&id=eq.'+a.id,current.token);
    requireUnexpired(current);

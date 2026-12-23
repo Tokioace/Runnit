@@ -106,9 +106,12 @@ export function parseLook(data: unknown): Look {
 export type Identity = { userId?: string };
 // Discard demo outfits and coach choices together with the fictional runner.
 const previewPrefs=new Map<string,string>()
+export function preferenceKey(userId:string|undefined, field:string) {
+  return 'runnit:street:v1:' + JSON.stringify([userId ?? null, field]);
+}
 function loadPref(userId: string | undefined, field: string) {
   if(userId==='street-luca')return previewPrefs.get(field)??null
-  return localStorage.getItem('runnit:street:v1:' + JSON.stringify([userId ?? null, field]));
+  return localStorage.getItem(preferenceKey(userId,field));
 }
 export function readPref(userId: string | undefined, field: string) {
   try { return loadPref(userId,field); }
@@ -117,7 +120,7 @@ export function readPref(userId: string | undefined, field: string) {
 export function writePref(userId: string | undefined, field: string, value: string) {
   try {
     if(userId==='street-luca')previewPrefs.set(field,value)
-    else localStorage.setItem('runnit:street:v1:' + JSON.stringify([userId ?? null, field]), value);
+    else localStorage.setItem(preferenceKey(userId,field), value);
     if (field === 'audio' || field === 'pulse' || field === 'coach') {
       window.dispatchEvent(new Event('runnit:coach'));
     }

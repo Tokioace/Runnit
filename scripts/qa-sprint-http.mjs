@@ -59,38 +59,51 @@ for(const [name,value] of [['sprint',modern],['street','runnit/street-v2']]){
   check(response.status===200&&response.data===value,name+' capability HTTP '+response.status+' '+safeCode(response.data));
 }
 console.log('[sprint-http] both anonymous capability RPCs returned the expected values');
-for(const distance of [50,100]){
+// Keep HTTP writes distinct from the 951 history and the SQL reconnect probe.
+const legacy='supabase-js-web/legacy';
+const stored=[
+  {id:'20000000-0000-4000-8000-000000000075',distance:75,elapsed:12340},
+  {id:'20000000-0000-4000-8000-000000000060',distance:60,elapsed:9001}
+];
+for(const distance of [50,60,100,75]){
   const body={
-    id:'20000000-0000-4000-8000-000000000'+String(distance).padStart(3,'0'),
+    id:'21000000-0000-4000-8000-000000000'+String(distance).padStart(3,'0'),
     user_id:runner(71),target_distance_m:distance,run_state:'finished',
     elapsed_ms:distance*160+100,observed_distance_m:distance,steps_count:distance*0.6,
     gps_accepted:12,gps_rejected:0,motion_samples:100,motion_gaps:0,max_speed_mps:8,
     motion_permission:'granted',interrupted:false,source:'ios-web-beta'
   };
-  const client=distance===50?'supabase-js-web/legacy':modern;
+  const client=distance===50?legacy:modern;
   const {status,data}=await call('/ghost_run_sessions',a,client,body);
+  if(distance===75){
+    check(status===403&&data?.code==='42501','75 m insert policy, HTTP '+status+' '+safeCode(data));
+    continue;
+  }
   check(status===201&&data===null,distance+' m training write, HTTP '+status+' '+safeCode(data));
+  stored.push({id:body.id,distance,elapsed:body.elapsed_ms});
 }
-console.log('[sprint-http] legacy 50 m and current 100 m training writes accepted');
-const history='/ghost_run_sessions?select=user_id,target_distance_m&user_id=eq.'+runner(71)+'&limit=1&target_distance_m=';
-for(const client of [undefined,modern,'supabase-js-web/legacy']){
-  for(const distance of [50,60,100]){
-    const {status,data}=await call(history+'eq.'+distance,a,client);
-    const hidden=distance===60 && client!==modern;
-    check(status===200&&Array.isArray(data)&&data.length===(hidden?0:1)&&
-      (hidden||(data[0]?.user_id===runner(71)&&data[0].target_distance_m===distance&&Object.keys(data[0]).length===2)),
-      distance+' m owner read, HTTP '+status);
+const history='/ghost_run_sessions?select=id,user_id,target_distance_m,elapsed_ms&user_id=eq.'+runner(71);
+async function verifyOwner(client){
+  const {status,data}=await call(history,a,client);
+  const expected=stored.filter(row=>row.distance!==60||client===modern);
+  check(status===200&&Array.isArray(data)&&data.length===expected.length,'owner history size, HTTP '+status);
+  for(const {id,distance,elapsed} of expected){
+    const row=data.find(r=>r?.id===id);
+    check(row?.user_id===runner(71)&&row.target_distance_m===distance&&row.elapsed_ms===elapsed&&
+      Object.keys(row).length===4,distance+' m owner readback for '+(client??'headerless'));
   }
 }
-for(const [role,token] of [['peer',b],['guest',undefined],['unknown session',stale]]){
-  const {status,data}=await call(history+'in.(50,60,100)',token,modern);
-  check((status===200&&Array.isArray(data)&&data.length===0)||
-    ([401,403].includes(status)&&data?.code==='42501'),role+' privacy, HTTP '+status);
+for(const client of [undefined,modern,legacy]){
+  await verifyOwner(client);
+  for(const [role,token] of [['peer',b],['guest',undefined],['unknown session',stale]]){
+    const {status,data}=await call(history,token,client);
+    check((status===200&&Array.isArray(data)&&data.length===0)||
+      ([401,403].includes(status)&&data?.code==='42501'),role+' privacy, HTTP '+status);
+  }
 }
-const final=await call(history+'eq.60',a,modern);
-check(final.status===200&&Array.isArray(final.data)&&final.data.length===1&&
-  final.data[0]?.user_id===runner(71)&&final.data[0].target_distance_m===60,'owner after negative controls');
-console.log('[sprint-http] 50/60/100 m visibility, client switching, peer, guest and missing session checked');
+await verifyOwner(modern);
+console.log('[sprint-http] 50/60/100 m writes and exact history verified, old 75 m retained, new 75 m denied');
+console.log('[sprint-http] current, legacy and headerless clients checked for owner, peer, guest and missing session');
 
 await checkCourses({call,check,modern,owner:a,peer:b,ownerId:runner(71),stale});
 await checkReplay({call,check,modern,runner,a,b});

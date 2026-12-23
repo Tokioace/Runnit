@@ -52,3 +52,7 @@ These version checks alone cannot prove that every RPC is installed or that the 
 Keep at least one private course owned by A on the approved synthetic project. Use an invented path. The smoke never creates, edits, publishes or deletes a course. It selects only the owner ID and course ID, with a one-row limit. The initial read orders by ID. All further requests use that exact pair of IDs so a different course cannot satisfy the recovery check.
 
 B and a guest must have no access. Both generations of A's first login must read the course immediately before local logout and lose access afterwards while unexpired. The refreshed independent login must still read it. A successful report contains only boolean results, including `privateCourseIsolation` and `privateCourseRetained`. These checks establish visibility of the same row. They do not compare geometry or prove a backup restore. Run only on the approved synthetic project after the reviewed checks have reached develop.
+
+## V556
+
+Check account B, the anonymous reader and both revoked bearers with each of the three client variants. Omit the compatibility header, send the current value, then send the legacy value. All twelve requests must deny access to A's training history. Keep the existing one-row limit. The isolated PostgREST write test uses a separate disposable database and must never run on the hosted target.

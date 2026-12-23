@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 22.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V555
+Stand 23.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V556
 
 ## Jetzt einsteigen
 
@@ -18,6 +18,7 @@ Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritt
 
 - Vorrang seit 17.12. hat die externe Beta. Die Überarbeitung der Hände ist beendet. Creator und Replay parallel zur Integration weiterentwickeln. Die bisherige interne TestFlight-Diagnose ist keine externe Freigabe.
 - Eine eigene Art Direction prüft den vollständigen Ablauf mit der Referenzmatrix und realen Renderings, schlägt konkrete Verbesserungen vor und setzt die ausgewählten Entwürfe um. Regelmäßig die Übersicht aktualisieren und kleine Bildschirme, Fehlerzustände und Zwischenansichten einschließen.
+- V556 [Profil und Sprintverlauf](docs/street-qa.md#v556). Bei fremden Speicherereignissen das vorhandene Runner-Bild behalten. Den neuen 60-m-Lauf in der isolierten HTTP-Probe getrennt vom vorhandenen 60-m-Lauf nachweisen. Die Freigabe für gehostete Konten bleibt separat.
 - V555 [Private Strecke beim Sitzungswechsel](docs/hosted-auth-smoke.md#v555). Für den getrennten Supabase-Test bei A eine erfundene private Strecke vorsehen. Nach lokaler Abmeldung müssen beide abgemeldeten Zugangsdaten den Zugriff verlieren. Die unabhängige Sitzung muss dieselbe Strecke weiterhin sehen.
 - V554 [Profilbilder in beiden Auflösungen prüfen](docs/street-qa.md#v554). Beim ersten wiederhergestellten Look den großen Export einmal scheitern lassen. Danach den Hosenstoff bei gleicher Bildposition vergleichen und beide Modelle in voller Auflösung prüfen.
 - V553 [Profil nach Wiederherstellung](docs/street-qa.md#v553). Für ein eigenes Outfit ohne gespeichertes Bild die vorhandene volle Auflösung des Ganzkörperbilds nutzen. Bei fehlgeschlagenem Export auf die bisherige Größe zurückfallen. Die Profildaten und die Vorschau im Spind bleiben unverändert.
