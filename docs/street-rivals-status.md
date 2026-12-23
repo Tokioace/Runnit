@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 23. Dezember 2026 · V556 · Profil und Sprintverlauf · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 23. Dezember 2026 · V557 · Zielzeiten beim Sitzungswechsel · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V556
+## Aktueller Prüfstand V557
+
+Der [isolierte Serverlauf für V556](https://github.com/Tokioace/Runnit/actions/runs/51269244657/job/158369783751) bestätigte den neuen 60-m-Lauf mit 9.700 ms getrennt vom vorhandenen Lauf mit 9.001 ms sowie die neuen Läufe über 50 und 100 m. Die [2.987 Tests](https://github.com/Tokioace/Runnit/actions/runs/51269244765/job/158369783911) und der [Chromium-Lauf](https://github.com/Tokioace/Runnit/actions/runs/51269244827/job/158369784864) bestanden. Die iOS-Pipeline übersprang die Signierung und den Upload.
+
+[V557](street-qa.md#v557) prüft in der vorbereiteten Kontenprobe für jede aktive Sprintdistanz die Laufkennung und Zielzeit. Lokal bestanden 20 Tests mit simulierten HTTP-Antworten und 92 weitere gezielte Prüfungen. Die gehostete Anmeldung mit getrennten Testkonten, die Wiederherstellung über Build 951, Feldtests und externe Verteilung bleiben offen.
+
+## Prüfstand V556
 
 [V556](street-qa.md#v556) erhält das wiederhergestellte Profilbild bei Speicherereignissen anderer Konten. Der neue Chromium-Test scheiterte auf V555 und bestand diese Prüfung nach der Änderung. Lokal bestanden 35 gezielte Tests, TypeScript und der Offline-Webbuild. Der letzte grüne [Serverlauf für V555](https://github.com/Tokioace/Runnit/actions/runs/51195241555) prüfte beim Lesen noch einen vorbereiteten 60-m-Lauf. Für V556 den eigenen HTTP-Schreibnachweis im neuen Lauf prüfen. Die gehostete Kontenprobe, echte Wiederherstellung, Feldmessungen und signierte Verteilung sind offen.
 

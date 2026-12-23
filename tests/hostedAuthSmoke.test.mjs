@@ -3,6 +3,10 @@ import assert from 'node:assert/strict';
 import {readConfig,runAuthSmoke} from '../scripts/hosted-auth-smoke.mjs';
 const idA='00000000-0000-4000-8000-000000000011',idB='00000000-0000-4000-8000-000000000012';
 const courseId='30000000-0000-4000-8000-000000000001';
+function completedRun(distance){
+ return {user_id:idA,target_distance_m:distance,run_state:'finished',elapsed_ms:distance*150,
+  id:'40000000-0000-4000-8000-'+String(distance).padStart(12,'0')};
+}
 const env={RUNNIT_NATIVE_TEST_REF:'abcdefghijklmnopqrst',RUNNIT_NATIVE_TEST_DATA_CONFIRMED:'synthetic-only',
  RUNNIT_NATIVE_TEST_PUBLISHABLE_KEY:'sb_publishable_fake_test_key_123456',
  RUNNIT_API_TEST_EMAIL_A:'runnit-test-a@example.invalid',RUNNIT_API_TEST_EMAIL_B:'runnit-test-b@example.invalid',
@@ -17,6 +21,7 @@ const capabilities=[
  ['/rest/v1/rpc/runnit_street_capability','runnit/street-v2']
 ];
 function fixture({leak=false,stale=false,error=false,revokedRefresh=false,badRotation=false,badRejection=false,profileLeak=false,emptyProfile=false,badColumnDenial=false,badNickname=false,guestProfileLeak=false,invalidExpiry=false,nearExpiry=false,expireOnLogout=false,invalidateOnRotation=false,badRole=false}={}){
+ const seenRuns=new Set();
  const sessions=new Map(),tokens=new Map(),refreshes=new Map(),consentReads=[];let sequence=0,logoutCount=0,refreshCount=0,clock=1000000;
  const reply=(data,status=200)=>({ok:status>=200&&status<300,status,json:async()=>data});
  const request=async(url,opts)=>{
@@ -70,18 +75,22 @@ function fixture({leak=false,stale=false,error=false,revokedRefresh=false,badRot
   }
   if(u.pathname==='/rest/v1/ghost_run_sessions'){
    assert.equal(opts.method,'GET');
-   assert.equal(u.searchParams.get('select'),'user_id,target_distance_m');
-   assert.equal(u.searchParams.get('user_id'),'eq.'+idA);
-   assert.equal(u.searchParams.get('limit'),'1');
    const distance=u.searchParams.get('target_distance_m');
    const modern=opts.headers['x-client-info']==='runnit/sprint-60-v1';
-   if(session?.id!==idA||session.revoked){
-    assert.equal(distance,'in.(50,60,100)');
+   const base={user_id:'eq.'+idA,limit:'1',select:'user_id,target_distance_m',target_distance_m:distance};
+   const denied=session?.id!==idA||session.revoked;
+   if(denied||(!modern&&distance==='eq.60')){
+    if(denied)assert.equal(distance,'in.(50,60,100)');
+    assert.deepEqual(Object.fromEntries(u.searchParams),base);
     return reply([]);
    }
    assert.ok(['eq.50','eq.60','eq.100'].includes(distance));
-   if(!modern&&distance==='eq.60')return reply([]);
-   return reply([{user_id:idA,target_distance_m:Number(distance.slice(3))}]);
+   const run=completedRun(Number(distance.slice(3)));
+   const filter=seenRuns.has(distance)?{id:'eq.'+run.id}:{order:'id.asc'};
+   assert.deepEqual(Object.fromEntries(u.searchParams),{...base,select:base.select+',id,run_state,elapsed_ms',
+    run_state:'eq.finished',...filter});
+   seenRuns.add(distance);
+   return reply([run]);
   }
   const field=isPrefs?'user_id':'id',wanted=u.searchParams.get(field).slice(3);
   if(error&&wanted===idB&&session?.id===idA)return reply(null,500);
@@ -144,6 +153,8 @@ test('missing, stale or malformed capability replies stop before credentials or 
 test('real request contract proves independent sessions and explicit revoked bearer denial',async()=>{
  const f=fixture();const result=await runAuthSmoke(readConfig(env),f.request,f.now);
  assert.equal(result.sprintHistoryCompatibility,true);assert.equal(result.privateGhostIsolation,true);
+ assert.equal(result.sprintFinishesRetained,true);
+ assert.ok(Object.values(result).every(value=>value===true));
  assert.equal(result.revocationBeforeTokenExpiry,true);assert.equal(result.revokedBearerDenied,true);assert.equal(result.independentSessionRetained,true);
  assert.equal(f.logoutCount,3);assert.equal(f.refreshCount,2);assert.ok([...f.sessions.values()].every(s=>s.revoked));
  assert.equal(result.publicNicknameReadable,true);assert.equal(result.privateProfileColumnsDenied,true);assert.equal(result.guestProfileDenied,true);
@@ -277,8 +288,26 @@ async function rejectGhostRead(filter,occurrence,body,status=200){
  assert.equal(f.logoutCount,3);
 }
 
+test('a different run or a one-millisecond change fails on both credentials and the independent login',async()=>{
+ for(const distance of [50,60,100]){
+  const row=completedRun(distance);
+  for(const occurrence of distance===60?[4,5,6]:[2,3,4,5,6]){
+   await rejectGhostRead('eq.'+distance,occurrence,[{...row,id:'50000000-0000-4000-8000-000000000011'}]);
+   await rejectGhostRead('eq.'+distance,occurrence,[{...row,elapsed_ms:row.elapsed_ms+1}]);
+  }
+ }
+});
+
+test('each distance needs its own valid finished run before comparing results',async()=>{
+ const row=completedRun(60);
+ for(const patch of [{id:null},{id:'invalid'},{id:completedRun(50).id},{run_state:'stopped'},
+  ...[null,0,-1,'9000',9000.5,3600001].map(elapsed_ms=>({elapsed_ms}))]){
+  await rejectGhostRead('eq.60',2,[{...row,...patch}]);
+ }
+});
+
 test('Ghost history rejects missing compatibility, wrong owner, unexpected payload and failed reads',async()=>{
- const row={user_id:idA,target_distance_m:60};
+ const row=completedRun(60);
  for(const [occurrence,body,status] of [[1,[row]],[2,[]],[2,[{...row,user_id:idB}]],[2,[row,row]],
   [2,[{...row,unexpected:1}]],[2,[row],206],[3,[row]],[4,[]],[5,[]],[6,[]]]){
   await rejectGhostRead('eq.60',occurrence,body,status);
@@ -289,7 +318,7 @@ test('Ghost history rejects missing compatibility, wrong owner, unexpected paylo
 
 test('both 951 distances remain independently visible and private through refresh and logout',async()=>{
  for(const distance of [50,100]){
-  const row={user_id:idA,target_distance_m:distance};
+  const row=completedRun(distance);
   for(let i=1;i<=6;i++)await rejectGhostRead('eq.'+distance,i,[]);
   await rejectGhostRead('eq.'+distance,2,[{...row,target_distance_m:distance===50?100:50}]);
   for(let i=1;i<=12;i++)await rejectGhostRead('in.(50,60,100)',i,[row]);

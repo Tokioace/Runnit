@@ -2628,3 +2628,9 @@ In `qa-account-studio.mjs` nach dem Wiederherstellen eines eigenen Looks ohne pa
 In der isolierten 951-Kopie schreibt `qa-sprint-http.mjs` über PostgREST 50, 60 und 100 m mit eigenen Kennungen. Die Antwort auf einen neuen 75-m-Lauf muss HTTP 403 und SQLSTATE 42501 enthalten. Beim erneuten Lesen müssen die Zeiten je Kennung stimmen, auch die alten 75 m mit 12.340 ms und die vorbereiteten 60 m mit 9.001 ms. Die neue 60-m-Zeit beträgt 9.700 ms. Der aktuelle Client sieht fünf Läufe, der ältere und der ohne Kennung je drei. Fremde Konten, Gäste und eine unbekannte Sitzung dürfen keinen davon lesen. Diese Schreibprobe bleibt auf die wegwerfbare Kopie beschränkt.
 
 Der [gehostete Test](hosted-auth-smoke.md#v556) nutzt weiter ausschließlich Lesezugriffe auf den Laufverlauf. Die lokalen Tests simulieren für jede der zwölf Zugriffskombinationen eine unerwartet sichtbare Zeile pro aktiver Distanz und prüfen die Abmeldung aller drei Testsitzungen.
+
+## V557
+
+Mit `node tests/hostedAuthSmoke.test.mjs` den [Kontentest](hosted-auth-smoke.md#v557) offline prüfen. Im bisherigen Test genügte ein beliebiger Lauf derselben Distanz. Eine andere Kennung oder eine um 1 ms veränderte Zielzeit muss jetzt für jede der drei Distanzen zum Fehler führen. Beide Zugangsdaten der ersten Sitzung und die erneuerte unabhängige Anmeldung prüfen. Abgebrochene Läufe, doppelte Kennungen und ungültige Zeiten dürfen die Ausgangsprobe nicht erfüllen.
+
+Für negative Leseproben weder auf die Kennung noch auf abgeschlossene Läufe einschränken. Alle drei Testsitzungen auch nach einem Vergleichsfehler abmelden. Die lokale Probe verwendet simulierte HTTP-Antworten und verändert keine Daten in Supabase.

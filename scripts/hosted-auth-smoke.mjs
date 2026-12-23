@@ -120,20 +120,35 @@ export async function runAuthSmoke(config,request=fetch,now=Date.now){
   requireThat(response.status===200&&await json(response,name+' capability')===expected,name+' capability mismatch');
  }
  const [a,b]=accounts;
- // Check the same URLs on either side of the compatibility switch. Query
- // one distance at a time so newer runs cannot hide a missing distance.
+ // Pin one finished result per distance across clients and sessions. Keep
+ // negative checks broad: even a stopped or different run must be hidden.
  const activeDistances=[50,60,100];
- const ghosts='/rest/v1/ghost_run_sessions?select=user_id,target_distance_m&user_id=eq.'+a.id+'&limit=1&target_distance_m=';
+ const runs=new Map();
+ const ghosts='/rest/v1/ghost_run_sessions?user_id=eq.'+a.id+'&limit=1&select=user_id,target_distance_m';
  async function ghostHistory(token,clientInfo){
   for(const distance of activeDistances){
-   const response=await call(ghosts+'eq.'+distance,{token,clientInfo});
+   const hidden=distance===60&&clientInfo!==modern;
+   const prior=runs.get(distance);
+   const target='&target_distance_m=eq.'+distance;
+   const path=hidden?ghosts+target:ghosts+',id,run_state,elapsed_ms'+target+
+     '&run_state=eq.finished'+(prior?'&id=eq.'+prior.id:'&order=id.asc');
+   const response=await call(path,{token,clientInfo});
    const data=await json(response,'Ghost history');
    requireThat(response.status===200&&Array.isArray(data),'Unexpected Ghost history response');
-   if(distance===60&&clientInfo!==modern){
+   if(hidden){
     requireThat(data.length===0,'Legacy history includes unsupported distance');
+    continue;
+   }
+   const row=data[0];
+   requireThat(data.length===1&&row?.user_id===a.id&&row.target_distance_m===distance&&
+     typeof row.id==='string'&&UUID.test(row.id)&&row.run_state==='finished'&&
+     Number.isSafeInteger(row.elapsed_ms)&&row.elapsed_ms>0&&row.elapsed_ms<=3600000&&
+     Object.keys(row).length===5,'Missing or unexpected Ghost finish');
+   if(prior){
+    requireThat(row.id===prior.id&&row.elapsed_ms===prior.ms,'Ghost finish changed');
    }else{
-    requireThat(data.length===1&&data[0]?.user_id===a.id&&data[0].target_distance_m===distance&&
-      Object.keys(data[0]).length===2,'Missing or unexpected Ghost distance');
+    requireThat(!Array.from(runs.values()).some(run=>run.id.toLowerCase()===row.id.toLowerCase()),'Duplicate Ghost finish');
+    runs.set(distance,{id:row.id,ms:row.elapsed_ms});
    }
   }
  }
@@ -149,7 +164,7 @@ export async function runAuthSmoke(config,request=fetch,now=Date.now){
   return data[0].id;
  }
  async function deniedGhosts(token){
-  const path=ghosts+'in.('+activeDistances.join(',')+')';
+  const path=ghosts+'&target_distance_m=in.('+activeDistances.join(',')+')';
   for(const header of [undefined,modern,'supabase-js-web/legacy'])await denied(path,token,header);
  }
  let report;
@@ -221,7 +236,7 @@ export async function runAuthSmoke(config,request=fetch,now=Date.now){
   await ghostHistory(secondRefreshed.token,modern);
   await ownCourse(secondRefreshed.token,courseId);
   await logout(secondRefreshed);await logout(peer);
-  report={privateCourseIsolation:true,privateCourseRetained:true,
+  report={privateCourseIsolation:true,privateCourseRetained:true,sprintFinishesRetained:true,
    sprintCapability:true,streetCapability:true,sprintHistoryCompatibility:true,privateGhostIsolation:true,passwordSignIn:true,privateOwnRows:true,crossAccountDenied:true,guestDenied:true,
    ownLeaderboardConsentReadable:true,publicNicknameReadable:true,privateProfileColumnsDenied:true,guestProfileDenied:true,
    revokedBearerDenied:true,revocationBeforeTokenExpiry:true,independentSessionRetained:true,localLogout:true,

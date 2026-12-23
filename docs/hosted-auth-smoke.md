@@ -25,7 +25,7 @@ A negative protected read can return a successful empty array under row-level se
 
 The fixture and assertions below include the [V540 extension](#v540).
 
-Prepare at least one synthetic Ghost session per distance (50, 60 and 100 m) owned by account A, with the reviewed sprint upgrade installed on the isolated target. Only the owner ID and target distance are requested, one row per distance. The reads do not depend on the ordering of a long race history. The smoke never inserts a run.
+Prepare at least one synthetic Ghost session per distance (50, 60 and 100 m) owned by account A, with the reviewed sprint upgrade installed on the isolated target. Use completed runs with positive integer times in milliseconds. See [V557](#v557) for the exact fields checked on each read. The smoke never inserts a run.
 
 The same account must see both 50 and 100 m with or without a compatibility header. It must see 60 m only with the current `X-Client-Info: runnit/sprint-60-v1` value. The negative controls send no header and `supabase-js-web/legacy` respectively, on either side of the current client's reads. Both require HTTP 200 and an empty array at 60 m. Account B, anonymous access and both logged-out credentials must not read A's sessions even when they send the current header. The independent login must still see all three distances after refreshing. Only boolean outcomes are logged.
 
@@ -56,3 +56,9 @@ B and a guest must have no access. Both generations of A's first login must read
 ## V556
 
 Check account B, the anonymous reader and both revoked bearers with each of the three client variants. Omit the compatibility header, send the current value, then send the legacy value. All twelve requests must deny access to A's training history. Keep the existing one-row limit. The isolated PostgREST write test uses a separate disposable database and must never run on the hosted target.
+
+## V557
+
+Select one finished synthetic result for each distance, ordered by ID on the first successful read. Fetch only the owner, distance, run ID, state and elapsed milliseconds. Compare the same ID and exact time on all subsequent authorized reads, including the independent login after the first login signs out. Each distance must have a distinct run ID. The report includes only boolean outcomes, including `sprintFinishesRetained`. The comparison covers three selected results within this test. It cannot establish a full backup restore.
+
+Keep every denial read free of run ID and state filters. Even an interrupted run must remain private. The old client and the reader without a version header must still see zero 60 m rows.
