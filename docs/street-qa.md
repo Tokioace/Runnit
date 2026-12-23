@@ -1,5 +1,11 @@
 # Lokale Abnahme für Street Rivals
 
+## Neustart mit Zielzeit
+
+- In `tests/duelRecoveryQueue.test.mjs` für 50, 60 und 100 m nur die gespeicherte Messung des angemeldeten Kontos priorisieren. Die exakte Abfrage hat drei Sekunden Zeit. Eine fremde Kennung, fehlende Teilnahme und fehlerhafte Antworten dürfen kein Ergebnis öffnen. Ohne passende Messung wieder die normale Suche verwenden.
+- In `scripts/qa-account-realtime.mjs` die 60-m-Zeit bei unerreichbarer Duellliste manuell prüfen und zweimal neu laden. Bei beiden Neustarts nur das eigene Rennen abfragen, die ursprüngliche Messung und die Kennung eines weiteren ungelesenen Ergebnisses behalten. In `scripts/qa-account-upgrade-finish.mjs` den historischen Lauf aus 951 nach einem Kontowechsel wiederfinden. Keine neue Zielzeit senden.
+- Auf dem iPhone offen. Nach einer Messung mit ausbleibender Antwort RUNNIT beenden und bei schlechter Verbindung neu öffnen. Mit einem anderen Konto darf die Zeit nicht sichtbar sein. Mit dem ursprünglichen Konto nach der Rückkehr ins Netz genau ein Ergebnis prüfen. Kontrollieren, dass die App bei ausstehendem Status keinen Sieg und keine bestätigte Zeit meldet.
+
 ## Abbruch ohne Empfangsbestätigung
 
 - In `tests/duelAbortActionScope.test.mjs` beim Fehlschlag des Abbruchs eine ältere Statusanfrage offen halten. Erst eine danach begonnene Prüfung darf die Aktion abschließen. Während der Prüfung weder eine zweite Abbruchmeldung noch eine Zielzeit durchlassen. Ein Kontowechsel oder ein bereits beendetes Rennen muss die alte Aktion entwerten.

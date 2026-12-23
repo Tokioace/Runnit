@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Nach einem Neustart mit lokal gesicherter Zielzeit das reservierte Duell direkt prüfen. Die Liste neuer Duelle kann diese Messung nicht bestätigen. Bei ausbleibender Antwort die Zielzeit und ein separates ungelesenes Ergebnis erhalten. Auf einem iPhone [Neustart mit Zielzeit](docs/street-qa.md#neustart-mit-zielzeit) einschließlich Kontowechsel und langsamer Verbindung prüfen.
+
 Beim Abbruch nach „Ready“ die Antwort des Servers einmal ausfallen lassen. Die laufende Messung bleibt während der Rückfrage angehalten. Erst nach bestätigtem Abbruch den alten Platz freigeben. Auf zwei Geräten die [Rückkehr zur Karte](docs/street-qa.md#abbruch-ohne-empfangsbestätigung) und ein neues Duell prüfen.
 
 Im aktiven 1v1 den Entzug der Standortberechtigung von einem vorübergehenden GPS-Ausfall unterscheiden. Bei verweigertem Zugriff keine weiteren Messpunkte für diesen Lauf verwenden. Ein Abbruch für beide bleibt eine ausdrückliche Entscheidung. Auf zwei iPhones den [Rechteentzug im Rennen](docs/street-qa.md#standortzugriff-im-1v1) und die Rückkehr nach erneutem Erlauben prüfen.

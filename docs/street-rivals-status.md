@@ -4,6 +4,12 @@ Stand 23. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Neustart mit Zielzeit
+
+Nach einem Neustart oder bei „Zielzeit lokal · Prüfen“ fragt RUNNIT das reservierte Rennen direkt ab, wenn eine passende Messung des angemeldeten Kontos vorliegt. Damit entfällt das Warten auf die Duellliste. Nach drei Sekunden ohne Antwort bleibt der Status offen. Eine Kennung ohne Messung durchläuft weiterhin die normale Suche. Die [Geräteprüfung](street-qa.md#neustart-mit-zielzeit) steht aus.
+
+Für `daae779a` bestätigte der [Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/51401497982) beim simulierten 60-m-Duell den Abbruch trotz verlorener Antwort und ein neues Duell ohne zweiten Abbruch. Der [Qualitätslauf](https://github.com/Tokioace/Runnit/actions/runs/51401498095) bestand mit 3.017 Tests. In den Profilen und beiden Replay-Ansichten blieben die Outfits zugeordnet. Beide Perspektiven zeigten bei 5,25 s denselben Vorsprung von 5,5 m. Auf der simulierten Karte fehlten Straßenkacheln. Eine Abnahme am echten Ort ist offen.
+
 ## Abbruch ohne Empfangsbestätigung
 
 Während des Countdowns und im aktiven 1v1 fragt RUNNIT den bestätigten Lauf direkt über seine Kennung ab. Der Umweg über die Liste entfällt. Geht die Abbruchantwort verloren, bleibt die Messung während einer begrenzten Rückfrage angehalten. Bei weiterhin unklarem Status bleibt der Abbruch unbestätigt. Ein zweiter Abbruch erfordert eine ausdrückliche Auswahl. [Prüfung mit simulierten Konten](street-qa.md#abbruch-ohne-empfangsbestätigung).

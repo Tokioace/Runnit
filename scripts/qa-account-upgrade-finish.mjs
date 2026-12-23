@@ -133,13 +133,14 @@ try {
       await page.goto(origin+'/qa-login')
       await page.evaluate(([key,value])=>localStorage.setItem(key,JSON.stringify(value)),[sessionKey,session])
     }
-    // The first matched lookup must use the logged-in account. This is also
-    // our readiness signal when external map tiles have been blocked.
+    // Returning with a saved measurement checks only that race. The other
+    // account and a clean start still discover matches scoped to the viewer.
     await Promise.all([
       path==='/map' && page.waitForResponse(response=>{
         const url=new URL(response.url())
         return url.origin===backend && url.pathname==='/rest/v1/duels' &&
-          url.searchParams.get('status')==='eq.matched' && response.ok()
+          (stage==='return' ? url.searchParams.get('id')==='eq.'+duel.id :
+            url.searchParams.get('status')==='eq.matched') && response.ok()
       }),
       page.goto(origin+path,{waitUntil:'domcontentloaded'})
     ])

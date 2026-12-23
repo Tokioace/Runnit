@@ -1951,9 +1951,13 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
       const current = () => isCurrentRecovery(active, finishAccountRef.current, authUser.id,
         recoveryRevisionRef.current, revision);
       if (!current()) return;
-      // A saved ID alone is never enough to bypass discovery.
-      const direct = directDuelId !== null && directDuelId === activeDuelIdRef.current &&
-        unconfirmedRecoveryHintRef.current !== directDuelId;
+      // On relaunch a saved time reserves one race. A list of newer matches
+      // cannot confirm it. A bare ID still needs discovery to recover stale hints.
+      const activeRace = activeDuelIdRef.current;
+      const direct = activeRace !== null && (
+        (activeRace === directDuelId && unconfirmedRecoveryHintRef.current !== activeRace) ||
+        (!street && readPendingDuelId(authUser.id) === activeRace)
+      );
       const { data: candidate, error } = direct ? { data: null, error: null }
         : await withRequestDeadline(signal => supabase.from('duels')
         .select('id, status, host_user_id, challenger_user_id, target_distance_m, host_ready, challenger_ready, start_at')

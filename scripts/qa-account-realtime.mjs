@@ -502,17 +502,17 @@ try{
     manual.resolve()
     await page.getByText(/Rennstatus noch offen/).waitFor()
     assert.equal(await check.isEnabled(),true)
-    assert.deepEqual(reads.filter(r=>r.startsWith('manual:')),['manual:matched','manual:exact'])
+    assert.deepEqual(reads.filter(r=>r.startsWith('manual:')),['manual:exact'])
     assert.deepEqual(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key),pending)
     assert.deepEqual(errors,[])
-    // No further Realtime notifications. A failed list cannot confirm an
-    // empty lobby, and must not strand a finish whose exact row is readable.
+    // Neither a failed check nor a restart should request an unrelated
+    // match list when the local measurement identifies the exact race.
     confirmedFinish={...completed,status:'matched'}
     for(const next of ['both-unavailable','list-unavailable']){
       phase=next
       await check.click()
-      await until(()=>reads.includes(next+':matched'),'failed match listing')
       await until(()=>reads.includes(next+':exact'),'status of the original saved finish')
+      assert.equal(reads.includes(next+':matched'),false)
       if(next==='both-unavailable'){
         await page.locator('button.race-arcade-resume:enabled').waitFor()
         assert.equal(await check.isEnabled(),true)
@@ -577,7 +577,11 @@ try{
       opponentMs=undefined
       await page.reload({waitUntil:'domcontentloaded'})
       await waiting.getByText('Deine Zeit ist gespeichert',{exact:true}).waitFor()
+      assert.equal(reads.includes('list-unavailable:matched'),false)
+      assert.equal(await active(),otherDuel)
+      assert.deepEqual(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key),pending)
     }
+    console.log('60 m saved finish recovered directly after two reloads without listing matches or replacing an unread race')
     await abort.click()
     await waiting.getByRole('alertdialog').waitFor()
     await waiting.getByRole('button',{name:'NEIN'}).focus()
