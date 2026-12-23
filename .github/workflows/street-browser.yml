@@ -34,6 +34,7 @@ on:
       - 'scripts/qa-account-inbox.mjs'
       - 'scripts/qa-account-rankings.mjs'
       - 'scripts/qa-account-realtime.mjs'
+      - 'scripts/qa-account-upgrade-finish.mjs'
       - 'scripts/qa-account-duel.mjs'
       - 'scripts/qa-account-map.mjs'
       - 'scripts/street-qa-district.mjs'
@@ -95,8 +96,12 @@ jobs:
           mkdir predecessor
           git -C source-951 archive HEAD -- src public native/ios-preview scripts index.html package.json package-lock.json vite.config.ts tsconfig.json tailwind.config.js postcss.config.js | tar -xf - -C predecessor
           cd predecessor
-          python3 -B ../candidate/scripts/instrument-ios-951.py "$PWD"
           npm ci --ignore-scripts --no-fund --no-audit
+          # Keep the original GPS and account path for the interrupted race.
+          # The simulator instrumentation replaces the transport for its own test.
+          node scripts/build-native-preview-web.mjs
+          mv dist "$RUNNER_TEMP/finish-951"
+          python3 -B ../candidate/scripts/instrument-ios-951.py "$PWD"
           node scripts/build-native-preview-web.mjs
           python3 -B ../candidate/scripts/instrument-ios-951.py "$PWD" --verify-built-web
       - name: Verify the candidate and its disposable browser bridge
@@ -115,6 +120,23 @@ jobs:
           RUNNIT_QA_951_CONTRACT=true node scripts/build-native-preview-web.mjs
           mv dist "$RUNNER_TEMP/legacy-web"
           node scripts/build-native-preview-web.mjs
+      - name: Recover an interrupted finish from the original 951 client
+        working-directory: candidate
+        env:
+          STREET_QA_BROWSER: /usr/bin/google-chrome
+          STREET_QA_PLAYWRIGHT: ${{ runner.temp }}/browser/node_modules/playwright-core
+        run: node scripts/qa-account-upgrade-finish.mjs "$RUNNER_TEMP/finish-951" dist "$RUNNER_TEMP/finish-upgrade"
+      - name: Keep synthetic finish recovery views
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: street-951-finish-review
+          retention-days: 3
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/finish-upgrade/upgrade-solo-blocked.png
+            ${{ runner.temp }}/finish-upgrade/upgrade-unconfirmed.png
+            ${{ runner.temp }}/finish-upgrade/return-confirmed.png
+            ${{ runner.temp }}/finish-upgrade/upgrade-completed.png
       - name: Verify 60 m activation in the regular beta build
         working-directory: candidate
         env:

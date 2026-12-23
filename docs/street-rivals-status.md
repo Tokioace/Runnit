@@ -4,6 +4,12 @@ Stand 23. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Unterbrochener Zieleinlauf beim Update
+
+Der Browserlauf baut den ursprünglichen Stand `42b5e79a` für die [Prüfung einer verlorenen Zielbestätigung](street-qa.md#unterbrochene-zielbestätigung-beim-update-ab-v201) vor der Anpassung für den Simulator. Die alte Messung stammt aus der GPS-Verarbeitung dieses Builds mit simulierten Positionen. Nur der alte Build startet den historischen Lauf. Der neue muss ihn lesen, bei einem Kontowechsel schützen und nach Abschluss aus der Wiederaufnahme entfernen.
+
+Der [Browserlauf für ea78f651](https://github.com/Tokioace/Runnit/actions/runs/51408926574) bestätigte separat die direkte Prüfung der gespeicherten 60-m-Zeit nach zwei Neustarts ohne Abfrage der Duellliste. Die Kennung eines weiteren ungelesenen Ergebnisses blieb erhalten. Im Replay zeigten beide Perspektiven bei 5,25 s denselben Vorsprung von 5,2 m und die Outfits aus den Profilen. Der [Qualitätslauf](https://github.com/Tokioace/Runnit/actions/runs/51408926526) bestand mit 3.018 Tests. Die Geräteabnahme bleibt offen.
+
 ## Neustart mit Zielzeit
 
 Nach einem Neustart oder bei „Zielzeit lokal · Prüfen“ fragt RUNNIT das reservierte Rennen direkt ab, wenn eine passende Messung des angemeldeten Kontos vorliegt. Damit entfällt das Warten auf die Duellliste. Nach drei Sekunden ohne Antwort bleibt der Status offen. Eine Kennung ohne Messung durchläuft weiterhin die normale Suche. Die [Geräteprüfung](street-qa.md#neustart-mit-zielzeit) steht aus.

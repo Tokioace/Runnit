@@ -43,7 +43,7 @@ try {
   async function open(stage,session,path='/map',login=false){
     await page?.close()
     const old=stage==='951', root=old?oldRoot:newRoot
-    const state={reads:0,rejected:false}
+    const state={reads:0,rejected:false,exact:0,lists:0,allowReceipt:stage!=='guard'}
     page=await context.newPage()
     page.setDefaultTimeout(15000)
     page.on('pageerror',error=>failures.push(stage+': '+error.name))
@@ -66,6 +66,7 @@ try {
       const req=route.request(), url=new URL(req.url()), p=url.pathname, query=url.searchParams
       const unexpected=()=>{
         failures.push(stage+' '+req.method()+' '+p)
+        console.error('Unexpected fixture request',stage,req.method(),p)
         return route.abort()
       }
       if(url.origin===origin){
@@ -88,10 +89,12 @@ try {
         if(p==='/rest/v1/duels'){
           if(query.has('id')){
             if(!mine || query.get('id')!=='eq.'+duel.id)return unexpected()
+            if(query.get('select')?.split(',').includes('host_ready'))state.exact++
             return route.fulfill({json:[duel]})
           }
           if(query.get('status')==='eq.matched'){
             if(query.get('or')!=='(host_user_id.eq.'+session.user.id+',challenger_user_id.eq.'+session.user.id+')')return unexpected()
+            state.lists++
             return route.fulfill({json:mine && duel.status==='matched'?[duel]:[]})
           }
           return route.fulfill({json:[]})
@@ -103,9 +106,9 @@ try {
       const body=req.postDataJSON()
       if(!mine || body?.p_duel_id!==duel.id)return unexpected()
       if(p==='/rest/v1/rpc/get_duel_results'){
-        if(old || (stage==='guard' && !state.rejected)){
-          // No old-client readback before shutdown. Also exercise one
-          // unavailable read after the update before allowing confirmation.
+        if(old || !state.allowReceipt){
+          // Keep the receipt offline through the first visible error. An
+          // automatic refresh must not race the check for a false success.
           state.rejected=true
           return route.fulfill({status:503,json:{message:'fixture unavailable'}})
         }
@@ -131,7 +134,10 @@ try {
     })
     if(login){
       await page.goto(origin+'/qa-login')
-      await page.evaluate(([key,value])=>localStorage.setItem(key,JSON.stringify(value)),[sessionKey,session])
+      await page.evaluate(([key,value])=>{
+        localStorage.setItem(key,JSON.stringify(value))
+        localStorage.setItem('runnit:street:v1:'+JSON.stringify([value.user.id,'tour']),'done')
+      },[sessionKey,session])
     }
     // Returning with a saved measurement checks only that race. The other
     // account and a clean start still discover matches scoped to the viewer.
@@ -173,6 +179,7 @@ try {
   assert.equal(pending.timeMs,results[0].time_ms)
   assert.equal(pending.metrics.distanceM,results[0].distance_m)
   await capture('951-unconfirmed')
+  console.log('951 submitted one finish and retained the unacknowledged measurement')
 
   // The first new launch uses the untouched login and pending finish.
   const guard=await open('guard',owner,'/ghost-run?mode=solo&distance=50')
@@ -180,6 +187,7 @@ try {
   await page.getByText(/Eine Zielzeit wartet auf Bestätigung/).first().waitFor()
   assert.equal(await page.evaluate(()=>window.gpsCalls),0)
   assert.equal(await storage(pendingKey),original)
+  assert.equal(guard.lists,0)
   const resume=page.getByRole('link',{name:/Zum aktiven Duell/i})
   assert.equal(await resume.getAttribute('href'),'/map?view=list')
   assert.equal(await page.getByRole('button',{name:/Sensoren freigeben/i}).count(),0)
@@ -197,13 +205,20 @@ try {
     const state=stage==='upgrade'?guard:await open(stage,owner,'/map',login)
     const finish=page.locator('.race-arcade-finish')
     if(stage==='upgrade'){
-      await finish.getByText(/Rennstatus konnte nicht geladen werden/).first().waitFor()
+      await finish.getByRole('status').filter({hasText:/Abruf fehlgeschlagen/}).waitFor()
       assert.ok(state.rejected)
+      assert.equal(state.reads,0)
       assert.equal(await storage(pendingKey),original)
       assert.equal(await finish.getByText('Deine Zeit ist gespeichert',{exact:true}).count(),0)
+      assert.equal(await finish.locator('.race-arcade-result-retry').count(),0)
+      await capture('upgrade-unconfirmed')
+      state.allowReceipt=true
+      await page.evaluate(()=>window.dispatchEvent(new Event('online')))
     }
     await finish.getByText('Deine Zeit ist gespeichert',{exact:true}).waitFor()
     assert.ok(state.reads>0)
+    assert.ok(state.exact>0)
+    assert.equal(state.lists,0)
     assert.equal(await finish.getAttribute('data-verdict'),'recovery')
     assert.doesNotMatch(await finish.innerText(),/75\s*m|Archiv|Sieg!|Niederlage/i)
     assert.equal(await finish.locator('.race-arcade-result-retry,.st-result,.race-arcade-result-runner').count(),0)
@@ -215,6 +230,7 @@ try {
     return finish
   }
   await restored('upgrade')
+  console.log('Update kept the session, blocked Solo and verified the original race directly')
   const other=await open('other',stranger,'/map',true)
   await page.getByRole('button',{name:'LISTE',exact:true}).click()
   await page.locator('.runnit-arcade-map-empty').waitFor()
