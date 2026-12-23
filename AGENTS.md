@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Das [Überholen bei verzögerten Bildern](docs/street-qa.md#überholen-bei-verzögerten-bildern) im kompakten Replay mit zwei echten Profilmodellen prüfen. Die Freigabefristen und der Entzug der Gegenspur bei fehlender Bestätigung gelten weiterhin. Leistung und Netzwechsel auf iPhones separat messen.
+
 Beim [Update aus 951](docs/street-qa.md#anzeige-der-zielbestätigung-aus-951) die Rückmeldung nach jeder bestätigten Zeit prüfen. Solange beide Zeiten vorliegen und der Abschluss noch fehlt, keinen Abbruch und keine Platzierung anbieten. Den Ablauf nach dem signierten Update auf einem iPhone separat belegen.
 
 Die [Zielzeiten über PostgREST](docs/street-qa.md#zielzeiten-über-postgrest) für beide Teilnehmer prüfen. Beim Wiederöffnen eines alten Ergebnisses muss die damalige Distanz erhalten bleiben. Der Abruf darf keine weitere Zielmeldung auslösen. Die Prüfung auf zwei iPhones nach einem signierten Update bleibt separat offen.

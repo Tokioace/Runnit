@@ -122,12 +122,23 @@ export function watchReplay({model,position,displayed,playing,duration,firstFini
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)')
   const interval=1000/60
   let retryAfter=150
+  let yieldUntil=0
   function canPaint(now:number){
+    if(yieldUntil && performance.now()<yieldUntil)return false
     const submitted=model?.hasDraws
     const elapsed=now-(last||start)
+    const busy=model?.busy()
+    // A stalled two-lane renderer can consume a whole network turn on
+    // every draw. A single RAF can already be queued with an old timestamp.
+    // Leave 100 ms of actual time for input and consent replies once per
+    // delayed pair, even when the driver has missed its retry deadline.
+    if(!yieldUntil && firstFinishMs!==undefined && submitted && elapsed>=1000){
+      yieldUntil=performance.now()+100
+      return false
+    }
     // Probe even on a very late frame. Replacing the fence on every
     // missed deadline can queue an entire pair behind a slow driver.
-    if(model?.busy()){
+    if(busy){
       if(elapsed<retryAfter)return false
       retryAfter=Math.min(1200,retryAfter*2)
       return true
@@ -170,6 +181,7 @@ export function watchReplay({model,position,displayed,playing,duration,firstFini
     // Coalesce only ordinary ticks. Keep seeks and race boundaries
     // immediate, and cap the hold if a driver never signals completion.
     if(crossed||position.current===duration||(due&&canPaint(now))){
+      yieldUntil=0
       seek(position.current)
       last=now
       // After a stall, skip missed frames instead of queuing.

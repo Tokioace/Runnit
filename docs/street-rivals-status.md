@@ -4,6 +4,12 @@ Stand 23. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Kompaktes Replay unter Last
+
+Im [Browserlauf für 6cc6c9ac](https://github.com/Tokioace/Runnit/actions/runs/51426455306/job/158908118536) bestand die Zielbestätigung aus 951 in drei Breiten. Beim späteren Überholen in der kompakten Ansicht verschwand die Gegenspur wegen einer fehlenden Freigabebestätigung. Der Browser protokollierte mehrere Aufgaben von etwa 1,8 s. Die Ursache dieser langen Aufgaben ist offen.
+
+Zwei [Zeitprüfungen](street-qa.md#überholen-bei-verzögerten-bildern) schlugen zunächst fehl. Mit der kurzen Unterbrechung weiterer Zeichnungen bestanden lokal 205 Tests und die TypeScript-Prüfung. Anmeldeprüfung, Freigabefrist und Zugriffsschutz bleiben unverändert.
+
 ## Rückmeldung nach einer verlorenen Antwort
 
 Die Chromium-Aufnahme von `f353b212` zeigte nach Bestätigung der eigenen Zeit weiterhin „Duell prüfen“. Die [Anzeige der Zielbestätigung](street-qa.md#anzeige-der-zielbestätigung-aus-951) folgt jetzt den bestätigten Daten. Sie zeigt auch den Zwischenstand bei zwei Zeiten vor dem abschließenden Duellstatus. Lokal bestanden 146 gezielte Tests und die TypeScript-Prüfung mit den Abhängigkeiten aus dem Lockfile.

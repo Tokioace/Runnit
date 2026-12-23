@@ -1,5 +1,11 @@
 # Lokale Abnahme für Street Rivals
 
+## Überholen bei verzögerten Bildern
+
+Im kompakten Vergleich bei 320 Pixeln nach der Rückkehr zum Replay den Überholvorgang während der Wiedergabe erneut starten. Die Uhr muss bei Vierteltempo über den Wechsel laufen und die Reihenfolge beider Bahnen muss stimmen. Bei einem Freigabefehler bleibt die fremde Spur verborgen. Die Prüfung muss in diesem Fall weiterhin fehlschlagen.
+
+In `tests/replayClock.test.mjs` eine Bildverzögerung von 1 780 ms mit fertiger und noch belegter Grafik testen. Bei einem Paar mit mindestens einer Sekunde Verzögerung vor der nächsten regulären Zeichnung einmal 100 ms für Eingaben und Antworten frei lassen. Die Uhr, der erste Zieleinlauf und das Ende müssen unabhängig davon weiterlaufen.
+
 ## Anzeige der Zielbestätigung aus 951
 
 Bei einer verlorenen Antwort muss „Bestätigung offen“ sichtbar sein. Erst mit der eigenen Serverzeit wechselt die Überschrift zu „Im Ziel“. Dann im Test die zweite Zielzeit liefern, während der Duellstatus noch `matched` lautet. „Ergebnis ausstehend“ und „Beide Zeiten gespeichert“ müssen zusammen erscheinen. Der lokale Beleg bleibt erhalten, ein Abbruch ist gesperrt. Erst nach `completed` und beiden bestätigten Zeiten erscheint „Duell abgeschlossen“.

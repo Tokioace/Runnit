@@ -545,6 +545,42 @@ test('a delayed compositor leaves one frame for input before publishing the curr
   r.close()
 })
 
+test('a pair delayed beyond a second leaves a real input window even with an overdue fence',t=>{
+  for(const pending of [true,false]){
+    const r=replay(t,{time:4000,rate:.25,firstFinishMs:7000})
+    const own=device(),peer=device()
+    r.advance(20)
+    r.model.submitted(own)
+    r.model.submitted(peer)
+    own.pending=false
+    peer.pending=pending
+    r.advance(1780)
+    for(let frame=0;frame<5;frame++)r.advance(16)
+    assert.deepEqual(r.painted,[4005])
+    assert.equal(r.position.current,4470)
+    r.advance(20)
+    assert.deepEqual(r.painted,[4005,4475])
+    r.model.release(peer)
+    r.advance(20)
+    assert.equal(r.painted.at(-1),4480)
+    r.close()
+  }
+})
+
+test('a paired finish overrides the input window and publishes both arrivals on time',t=>{
+  const r=replay(t,{time:7000,firstFinishMs:8850})
+  r.advance(20)
+  r.model.submitted(device())
+  r.advance(1780)
+  assert.equal(r.position.current,8800)
+  assert.deepEqual(r.painted,[7020])
+  r.advance(50)
+  r.advance(150)
+  assert.deepEqual(r.painted,[7020,8850,9000])
+  assert.deepEqual(r.stopped,[true])
+  r.close()
+})
+
 test('repeated GPU stalls back off together and immediately resume at the common clock',t=>{
   const r=replay(t,{time:0})
   const slow=device()
