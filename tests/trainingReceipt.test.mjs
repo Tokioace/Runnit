@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { watchTrainingReceipts } from '../src/lib/trainingRecovery.ts';
 import assert from 'node:assert/strict';
 import {
   forgetTrainingReceipt, matchTrainingReceipt, rememberTrainingReceipt, trainingColumns, trainingReceipts,
@@ -95,4 +96,111 @@ test('unreadable storage and failed writes leave earlier receipts alone',async t
   assert.deepEqual([...data],original);
   data.set(original[0][0],'[{"id":"invalid"}]');
   assert.deepEqual(trainingReceipts(owner),[]);
+});
+
+function fixture(t,online=true){
+  storage(t);
+  const win=Object.assign(new EventTarget(),{navigator:{onLine:online}});
+  const doc=Object.assign(new EventTarget(),{visibilityState:'visible'});
+  const reads=[],reports=[];
+  const confirmed=Promise.withResolvers();
+  function watch(user,session){
+    const observer=watchTrainingReceipts(user,session.signal,(item,signal)=>{
+      const {promise,resolve}=Promise.withResolvers();
+      reads.push({item,signal,reply:(data,status=200,error=null)=>resolve({status,error,data})});
+      return promise;
+    },report=>{
+      reports.push(report);
+      if(report.confirmed.length)confirmed.resolve(report);
+    },win,doc);
+    t.after(()=>observer?.close());
+    return observer;
+  }
+  return {watch,reads,reports,confirmed:confirmed.promise,
+    fire:name=>win.dispatchEvent(new Event(name)),
+    connect:value=>{
+      win.navigator.onLine=value;
+      win.dispatchEvent(new Event(value?'online':'offline'));
+    },
+    visible:value=>{
+      doc.visibilityState=value?'visible':'hidden';
+      doc.dispatchEvent(new Event('visibilitychange'));
+    }};
+}
+
+const tick=()=>new Promise(resolve=>setImmediate(resolve));
+
+test('a late response cannot clear the reminder during a switch or leak it to another account',{timeout:3000},async t=>{
+  const {watch,reads,reports,confirmed,fire}=fixture(t);
+  const row=run();
+  await rememberTrainingReceipt(row,current);
+  const first=new AbortController();
+  const old=watch(owner,first);
+  assert.equal(reads.length,1);
+  old.refresh();
+  first.abort();
+  assert.ok(reads[0].signal.aborted);
+  assert.equal(watch(other,new AbortController()),undefined);
+  reads[0].reply(row);
+  fire('online');
+  await tick();
+  assert.equal(reads.length,1);
+  assert.equal(reports.length,1);
+  assert.equal(trainingReceipts(owner)[0].id,row.id);
+  watch(owner,new AbortController());
+  reads[1].reply(row);
+  assert.deepEqual((await confirmed).confirmed,[{distance:60,elapsedMs:7215}]);
+  assert.equal(trainingReceipts(owner).length,0);
+});
+
+test('returning online rechecks a single time, only in the foreground',{timeout:3000},async t=>{
+  const {watch,reads,reports,connect,confirmed,visible,fire}=fixture(t,false);
+  const row=run(100);
+  await rememberTrainingReceipt(row,current);
+  watch(owner,new AbortController());
+  assert.equal(reports.at(-1).offline,true);
+  visible(false);
+  connect(true);
+  assert.equal(reads.length,0);
+  visible(true);
+  assert.equal(reads.length,1);
+  connect(false);
+  assert.equal(reads[0].signal.aborted,true);
+  reads[0].reply(row);
+  await tick();
+  assert.equal(trainingReceipts(owner).length,1);
+  connect(true);
+  assert.equal(reads.length,2);
+  fire('pagehide');
+  fire('focus');
+  fire('online');
+  reads[1].reply(row);
+  await tick();
+  assert.equal(reads.length,2);
+  assert.equal(trainingReceipts(owner).length,1);
+  fire('pageshow');
+  assert.equal(reads.length,3);
+  reads[2].reply(row);
+  assert.equal((await confirmed).remaining,0);
+  fire('online');
+  assert.equal(reads.length,3);
+  assert.equal(trainingReceipts(owner).length,0);
+});
+
+test('a reconnect burst queues only one fresh read for the still unresolved run',{timeout:3000},async t=>{
+  const {watch,reads,fire,confirmed}=fixture(t);
+  const first=run(50),second=run(100);
+  for(const row of [first,second])await rememberTrainingReceipt(row,current);
+  watch(owner,new AbortController());
+  for(let i=0;i<5;i++)fire('online');
+  assert.equal(reads.length,2);
+  reads.find(r=>r.item.id===first.id).reply(first);
+  reads.find(r=>r.item.id===second.id).reply(second,503);
+  assert.equal((await confirmed).remaining,1);
+  await tick();
+  assert.equal(reads.length,3);
+  assert.equal(reads[2].item.id,second.id);
+  reads[2].reply(second,200,{message:'failure'});
+  await tick();
+  assert.equal(trainingReceipts(owner)[0].id,second.id);
 });

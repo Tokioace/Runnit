@@ -4,7 +4,8 @@
 
 - Für 50, 60 und 100 m mit und ohne das optionale Beschleunigungsfeld die Zuordnung aller Messwerte, die Kontotrennung, den Ablauf nach 24 Stunden und nicht verfügbaren Gerätespeicher prüfen. Dafür dient `tests/trainingReceipt.test.mjs`.
 - In `scripts/qa-account-street.mjs` den Prüfvermerk eines 100-m-Solos mit verlorener Antwort nach einem schnelleren Ghost wieder einlesen. Nach dem Neuladen muss eine um 1 ms falsche Zeit unbestätigt bleiben. Erst die passende Antwort bestätigt den Lauf. Kein weiterer Schreibzugriff auf die Trainingstabelle, kein GPS-Start und keine Änderung am schnelleren Ghost.
-- Noch offen auf dem iPhone mit freigegebenen Testkonten. Nach einem bestätigten Serverschreibvorgang die Antwort unterbrechen und die App vollständig beenden. Im zweiten Konto darf der Vermerk weder sichtbar sein noch eine Abfrage auslösen. Im ersten Konto unter „Meine Rennen“ den exakten Eintrag genau einmal bestätigen. Auch Speichern ohne Kontoeintrag prüfen.
+- In `scripts/qa-account-history.mjs` unter „Meine Rennen“ einen offenen 60-m-Lauf beim Kontowechsel prüfen. Eine um 1 ms abweichende Antwort bleibt offen. Im zweiten Konto dürfen weder Hinweis noch Abfrage erscheinen. Das ursprüngliche Konto mit simuliertem Offline-Status öffnen. Bei der Wiederverbindung genau einmal auf Übereinstimmung prüfen. Die übrigen Verlaufsdaten werden im Test weiter lokal geliefert.
+- Noch offen auf dem iPhone mit freigegebenen Testkonten. Nach einem bestätigten Serverschreibvorgang die Antwort unterbrechen und die App vollständig beenden. Im zweiten Konto darf der Vermerk weder sichtbar sein noch eine Abfrage auslösen. Im ersten Konto unter „Meine Rennen“ den exakten Eintrag genau einmal bestätigen. Die Prüfung auch im Flugmodus und nach Rückkehr aus dem Hintergrund wiederholen. Auch Speichern ohne Kontoeintrag prüfen.
 
 ## Profilbild bei knappem Speicher
 

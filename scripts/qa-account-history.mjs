@@ -4,6 +4,8 @@
 import { checkInPageChoices } from './qa-in-page-choice.mjs'
 import assert from 'node:assert/strict'
 import { access, mkdir } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import { trainingColumns } from '../src/lib/trainingReceipt.ts'
 import { createRequire } from 'node:module'
 import { resolve, sep } from 'node:path'
 
@@ -36,6 +38,9 @@ const mixed=[
   training(2,60,8123),training(3,60,8124),
   ...Array.from({length:12},(_,n)=>training(4+n,100,13100+n*30)),archive,
 ]
+const receiptRun={...mixed[2],gps_accepted:10,gps_rejected:2,motion_gaps:0,max_speed_mps:8.6,
+  max_accel_mps2:4.2,interrupted:false,source:'ios-web-beta'}
+let receiptReads=0,exactReceipt=false
 const duelId=uuid(640)
 let duel=null
 let withdrawal=null
@@ -102,6 +107,13 @@ try{
         return route.fulfill({json:viewer.user})
       }
       if(q.get('user_id')==='eq.'+viewer.user.id){
+        if(path==='/rest/v1/ghost_run_sessions'&&q.get('id')==='eq.'+receiptRun.id&&
+          q.get('select')===trainingColumns(true)&&q.size===3&&viewer===owner){
+          receiptReads++
+          const row=Object.fromEntries(trainingColumns(true).split(',').map(k=>[k,receiptRun[k]]))
+          if(!exactReceipt)row.elapsed_ms++
+          return route.fulfill({json:[row]})
+        }
         if(weekly&&path==='/rest/v1/runner_stats_preferences'){
           reads.push('goal')
           return route.fulfill({json:[{user_id:viewer.user.id,weekly_distance_goal_m:goalM}]})
@@ -286,6 +298,62 @@ try{
   async function login(account){
     viewer=account
     await page.evaluate(([key,value])=>localStorage.setItem(key,JSON.stringify(value)),[sessionKey,viewer])
+  }
+  async function checkReceiptSwitch(){
+    const key='runnit:training-receipts:v1:'+owner.user.id
+    const values=trainingColumns(true).split(',').map(field=>receiptRun[field])
+    const digest=createHash('sha256').update(JSON.stringify(values)).digest('hex')
+    const raw=JSON.stringify([{id:receiptRun.id,at:Date.now(),digest,acceleration:true}])
+    const marker=()=>page.evaluate(k=>localStorage.getItem(k),key)
+    const card=ledger.getByRole('region',{name:'Frühere Trainings'})
+    const sameDocument=await page.evaluateHandle(()=>document)
+    async function switchTo(next){
+      await login(next)
+      await page.evaluate(([key,session])=>{
+        const channel=new BroadcastChannel(key)
+        channel.postMessage({event:'SIGNED_IN',session})
+        channel.close()
+      },[sessionKey,next])
+    }
+    await page.evaluate(([k,v])=>localStorage.setItem(k,v),[key,raw])
+    await switchTo(owner)
+    await card.getByRole('button',{name:'Frühere Läufe prüfen'}).waitFor()
+    await rows.first().waitFor()
+    assert.equal(await marker(),raw)
+    assert.ok(receiptReads>0)
+    await privacy()
+    await switchTo(second)
+    await debut.waitFor()
+    await frame()
+    assert.equal(await card.count(),0)
+    assert.equal(await marker(),raw)
+    assert.equal(await rows.count(),0)
+    await privacy()
+    // Reopen the original account with the device offline. Only the
+    // confirmation reader is under test, all history requests stay simulated.
+    await page.evaluate(()=>{
+      Object.defineProperty(navigator,'onLine',{configurable:true,value:false})
+      window.dispatchEvent(new Event('offline'))
+    })
+    const before=receiptReads
+    await switchTo(owner)
+    await card.getByText(/Sobald du online bist/).waitFor()
+    await rows.first().waitFor()
+    assert.equal(receiptReads,before)
+    assert.equal(await marker(),raw)
+    exactReceipt=true
+    await page.evaluate(()=>{
+      delete navigator.onLine
+      window.dispatchEvent(new Event('online'))
+    })
+    await card.getByText('Privat gespeichert · 60 m · 8,12 s',{exact:true}).waitFor()
+    await rows.first().waitFor()
+    assert.equal(receiptReads,before+1)
+    assert.equal(await marker(),null)
+    assert.ok(await sameDocument.evaluate(doc=>doc===document))
+    await sameDocument.dispose()
+    await privacy()
+    console.log('Private 60 m confirmation stayed with its account and recovered once on reconnect')
   }
   async function filter(name){
     const button=filters.getByRole('button',{name,exact:true})
@@ -809,6 +877,7 @@ try{
     assert.doesNotMatch(await ledger.textContent(),/12,74|6,91|8,123|AeroPilot/)
     assert.ok(reads.includes('training')&&reads.includes('/rest/v1/duel_results'))
     await privacy()
+    await checkReceiptSwitch()
     await context.close()
     assert.deepEqual(errors,[])
   }catch(error){
