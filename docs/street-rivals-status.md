@@ -4,6 +4,12 @@ Stand 23. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Rückmeldung nach einer verlorenen Antwort
+
+Die Chromium-Aufnahme von `f353b212` zeigte nach Bestätigung der eigenen Zeit weiterhin „Duell prüfen“. Die [Anzeige der Zielbestätigung](street-qa.md#anzeige-der-zielbestätigung-aus-951) folgt jetzt den bestätigten Daten. Sie zeigt auch den Zwischenstand bei zwei Zeiten vor dem abschließenden Duellstatus. Lokal bestanden 146 gezielte Tests und die TypeScript-Prüfung mit den Abhängigkeiten aus dem Lockfile.
+
+Der [isolierte PostgREST-Lauf](https://github.com/Tokioace/Runnit/actions/runs/51425014615/job/158903019755) für `f353b212` bestätigte beide Perspektiven beim alten Duell und beim 60-m-Zieleinlauf mit 1 ms Abstand. Gäste und inaktive Sitzungen erhielten keine Ergebnisse. Nach dem Widerruf waren die geteilten Spuren entfernt und beide Profile sowie alle vier Zielzeiten unverändert. Die [automatisierte Testsuite](https://github.com/Tokioace/Runnit/actions/runs/51425014632) bestand mit 3 022 Tests.
+
 ## Duellergebnisse nach dem Update
 
 Der [Browserlauf für 566aee1b](https://github.com/Tokioace/Runnit/actions/runs/51419244435) bestand einschließlich der 100-m-Zielbilder für Solo und Ghost in beiden Größen. Die [Qualitätsprüfung](https://github.com/Tokioace/Runnit/actions/runs/51419244421) bestand mit 3 019 Tests.

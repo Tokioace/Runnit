@@ -1,5 +1,11 @@
 # Lokale Abnahme für Street Rivals
 
+## Anzeige der Zielbestätigung aus 951
+
+Bei einer verlorenen Antwort muss „Bestätigung offen“ sichtbar sein. Erst mit der eigenen Serverzeit wechselt die Überschrift zu „Im Ziel“. Dann im Test die zweite Zielzeit liefern, während der Duellstatus noch `matched` lautet. „Ergebnis ausstehend“ und „Beide Zeiten gespeichert“ müssen zusammen erscheinen. Der lokale Beleg bleibt erhalten, ein Abbruch ist gesperrt. Erst nach `completed` und beiden bestätigten Zeiten erscheint „Duell abgeschlossen“.
+
+`scripts/qa-account-upgrade-finish.mjs` prüft bei 320, 390 und 440 Pixeln die Trennung von Symbol und Überschrift sowie die Erreichbarkeit aller sichtbaren Aktionen vor und nach der Bestätigung. Die alte Distanz, Platzierungen und neue Sendeversuche bleiben ausgeschlossen.
+
 ## Zielzeiten über PostgREST
 
 Im SQL-Job „Fresh schema and combined release candidates“ liest `scripts/qa-duel-finish-http.mjs` die beiden abgeschlossenen Rennen aus der isolierten Testdatenbank. Beim historischen 75-m-Duell zuerst die Kennung des alten Clients verwenden, anschließend mit der neuen App dieselbe Startzeit, Distanz und beide Zielzeiten (12 581 und 12 582 ms) bestätigen. Diese alte Distanz bleibt für neue Sprints gesperrt.

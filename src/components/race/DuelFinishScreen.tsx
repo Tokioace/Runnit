@@ -6,7 +6,7 @@ import { useDuelRematch, type DuelRematch } from '../../hooks/useDuelRematch';
 import AccountReplay from './AccountReplay';
 import DuelPairReplay from './DuelPairReplay';
 import { confirmedDuelReplay, type ReplayIssue, type SprintGhost } from '../../lib/sprintGhost';
-import { ArrowLeft, CircleHelp, Clock3, Info, RefreshCw, ShieldEllipsis } from 'lucide-react';
+import { ArrowLeft, Check, CircleHelp, Clock3, Flag, Info, RefreshCw, ShieldEllipsis, X } from 'lucide-react';
 import Result from '../../street/Result';
 import { pendingTrace } from '../../street/live/pendingTrace';
 import { sessionOwner } from '../../street/api';
@@ -317,6 +317,14 @@ export default function DuelFinishScreen({
   // A results read can already contain both times while the preceding
   // duel read still says matched. Never offer cancellation in this gap.
   const awaitingVerdict = awaitingResult && other !== undefined;
+  // A saved finish is distinct from a completed duel. Recovery never awards
+  // a podium or exposes the retired distance, including between the two reads.
+  const recoveryTitle = completed ? 'Duell abgeschlossen'
+    : status === 'abandoned' ? 'Duell abgebrochen'
+    : status === 'unavailable' ? 'Status offen'
+    : status === 'completed' || awaitingVerdict ? 'Ergebnis ausstehend'
+    : ownTimeConfirmed ? 'Im Ziel' : 'Duell prüfen';
+  const RecoveryIcon = completed ? Flag : status === 'abandoned' ? X : ownTimeConfirmed ? Check : Clock3;
   // Match the final pair's precision while leaving placement to the completed duel.
   const pendingTimes = awaitingVerdict && mine && other ? duelComparison(mine.time_ms, other.time_ms) : null;
   const [checking, setChecking] = useState(false);
@@ -414,8 +422,9 @@ export default function DuelFinishScreen({
         {!activeSprint ? <>
           <div className="duel-finish-brand"><img alt="RUNNIT" src="/street/wordmark.svg"/><span>Konto</span></div>
           <div className="duel-finish-hero" aria-live="polite">
-            <h2 id="duel-finish-title">{completed ? 'Duell abgeschlossen' : status==='abandoned' ? 'Duell abgebrochen' : 'Duell prüfen'}</h2>
-            {!terminalWithoutResult && <p>{completed || ownTimeConfirmed ? 'Deine Zeit ist gespeichert' : 'Speicherung prüfen'}</p>}
+            <RecoveryIcon className="duel-recovery-icon" aria-hidden strokeWidth={2.5}/>
+            <h2 id="duel-finish-title">{recoveryTitle}</h2>
+            {!terminalWithoutResult && <p>{awaitingVerdict ? 'Beide Zeiten gespeichert' : completed || ownTimeConfirmed ? 'Deine Zeit ist gespeichert' : 'Bestätigung offen'}</p>}
           </div>
         </> : <>
         {regular && !pair ? <div className="duel-finish-brand">

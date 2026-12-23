@@ -241,6 +241,20 @@
   letter-spacing:-.055em;color:white;text-shadow:0 3px #00356a,0 5px 9px #001539;transform:rotate(-3deg)
 }
 .duel-finish-hero p{color:#002755;background:linear-gradient(170deg,#f6ffa6,#bbff00 60%);border-color:#f7ffd0;transform:skew(-6deg)}
+.duel-recovery-icon {
+  flex:none;margin-block:auto;width:clamp(48px,15dvh,126px);height:auto;aspect-ratio:1;
+  box-sizing:border-box;padding:clamp(9px,3dvh,25px);border-radius:50%;color:#fff;
+  border:2px solid #dfffff;background:linear-gradient(165deg,#c1ffff,#088ecb 40%,#033c81 58%,#00c6ff);
+  box-shadow:inset 0 3px 6px #fff9,inset 0 -3px 1px #00eeff,0 6px 18px #003468a6;
+  filter:drop-shadow(0 2px 2px #003b75);
+}
+[data-verdict=recovery] .duel-finish-hero h2 {text-wrap:balance;overflow-wrap:anywhere}
+@media(orientation:portrait) {
+  .dark .race-arcade-finish[data-verdict=recovery] .race-arcade-shell {
+    min-height:calc(100dvh - 20px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));
+  }
+  [data-verdict=recovery] .duel-finish-hero {flex:1 0 auto}
+}
 [data-verdict] .race-arcade-result-runner{background:var(--aero-glass);padding:16px 9px}
 [data-verdict] .race-arcade-result-runner.winner{background:linear-gradient(155deg,#1c6892,#012950 66%);border-color:#ceff37}
 [data-verdict] .race-arcade-result-runner span,[data-verdict] .race-arcade-result-runner small{font-size:.76rem;color:white}

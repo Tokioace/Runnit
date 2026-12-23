@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Beim [Update aus 951](docs/street-qa.md#anzeige-der-zielbestätigung-aus-951) die Rückmeldung nach jeder bestätigten Zeit prüfen. Solange beide Zeiten vorliegen und der Abschluss noch fehlt, keinen Abbruch und keine Platzierung anbieten. Den Ablauf nach dem signierten Update auf einem iPhone separat belegen.
+
 Die [Zielzeiten über PostgREST](docs/street-qa.md#zielzeiten-über-postgrest) für beide Teilnehmer prüfen. Beim Wiederöffnen eines alten Ergebnisses muss die damalige Distanz erhalten bleiben. Der Abruf darf keine weitere Zielmeldung auslösen. Die Prüfung auf zwei iPhones nach einem signierten Update bleibt separat offen.
 
 Bei den statischen Zielbildern aus dem 100-m-Training auf zwei Bilder nach dem Größenwechsel warten und die Überschrift sowie das Zielmotiv erneut prüfen. Nur die Aufnahme darf nach einem Zeitlimit einmal wiederholt werden. Die [Testbedingungen](docs/street-qa.md#zielbilder-im-training) gelten für Solo und Ghost.

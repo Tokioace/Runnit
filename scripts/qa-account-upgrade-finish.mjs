@@ -201,6 +201,25 @@ try {
   await resume.click()
   await page.waitForURL(origin+'/map?view=list')
 
+  async function checkRecoveryLayout(finish){
+    for(const [width,height] of [[320,568],[440,956],[390,844]]){
+      await page.setViewportSize({width,height})
+      await finish.evaluate(async panel=>{
+        await document.fonts.ready
+        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+        const icon=panel.querySelector('.duel-recovery-icon').getBoundingClientRect()
+        const title=panel.querySelector('h2').getBoundingClientRect()
+        if(icon.width<44 || icon.bottom>title.top || panel.scrollWidth>panel.clientWidth+1)
+          throw Error('Clipped recovery header at '+innerWidth)
+        const buttons=[...panel.querySelectorAll('button')]
+        if(!buttons.length || buttons.some(button=>{
+          const r=button.getBoundingClientRect()
+          return r.top<0 || r.bottom>innerHeight+1 ||
+            !button.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+        }))throw Error('Unreachable recovery action at '+innerWidth)
+      })
+    }
+  }
   async function restored(stage,login=false){
     const state=stage==='upgrade'?guard:await open(stage,owner,'/map',login)
     const finish=page.locator('.race-arcade-finish')
@@ -209,13 +228,17 @@ try {
       assert.ok(state.rejected)
       assert.equal(state.reads,0)
       assert.equal(await storage(pendingKey),original)
+      await finish.getByRole('heading',{name:'Duell prüfen',exact:true}).waitFor()
+      await finish.getByText('Bestätigung offen',{exact:true}).waitFor()
       assert.equal(await finish.getByText('Deine Zeit ist gespeichert',{exact:true}).count(),0)
       assert.equal(await finish.locator('.race-arcade-result-retry').count(),0)
+      await checkRecoveryLayout(finish)
       await capture('upgrade-unconfirmed')
       state.allowReceipt=true
       await page.evaluate(()=>window.dispatchEvent(new Event('online')))
     }
     await finish.getByText('Deine Zeit ist gespeichert',{exact:true}).waitFor()
+    await finish.getByRole('heading',{name:'Im Ziel',exact:true}).waitFor()
     assert.ok(state.reads>0)
     assert.ok(state.exact>0)
     assert.equal(state.lists,0)
@@ -226,6 +249,7 @@ try {
     assert.equal(await storage(activeKey),duel.id)
     assert.equal(await storage(pendingKey),original)
     assert.equal(await storage(sprint60Key),null)
+    if(stage==='return')await checkRecoveryLayout(finish)
     await capture(stage+'-confirmed')
     return finish
   }
@@ -245,6 +269,11 @@ try {
   const finish=await restored('return',true)
   results.push({user_id:peer.user.id,username:peer.user.user_metadata.display_name,
     time_ms:results[0].time_ms+1500,distance_m:75.1})
+  // Both receipts can arrive before the match is marked complete.
+  await finish.getByRole('heading',{name:'Ergebnis ausstehend',exact:true}).waitFor()
+  await finish.getByText('Beide Zeiten gespeichert',{exact:true}).waitFor()
+  assert.equal(await finish.getByRole('button',{name:/abbrechen/i}).count(),0)
+  assert.equal(await storage(pendingKey),original)
   duel.status='completed'
   await finish.getByRole('heading',{name:'Duell abgeschlossen',exact:true}).waitFor()
   assert.equal(await finish.getAttribute('data-verdict'),'recovery')
@@ -253,6 +282,7 @@ try {
   assert.equal(await finish.getByRole('button',{name:/Revanche|erneut speichern/i}).count(),0)
   await page.waitForFunction(key=>localStorage.getItem(key)===null,pendingKey)
   assert.equal(await storage(activeKey),duel.id)
+  await checkRecoveryLayout(finish)
   await capture('upgrade-completed')
   await finish.getByRole('button',{name:/^ZUR KARTE/i}).click()
   await finish.waitFor({state:'hidden'})
