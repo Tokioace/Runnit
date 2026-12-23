@@ -1,5 +1,11 @@
 # Lokale Abnahme für Street Rivals
 
+## Anmeldung nach dem Entsperren
+
+- In `tests/nativeAccountStartup.test.mjs` einen verzögerten Zugriff, mehrfache Rückkehr, einen verdeckten Start und das Ende einer noch laufenden Prüfung simulieren. Während der Prüfung keine zweite Anfrage beginnen. Nach einem Erfolg alle Startbeobachter entfernen.
+- In `scripts/qa-ios-relogin.mjs` beim Start der regulären App die native Verbindung verzögern, einen gesperrten Schlüsselbund und eine unlesbare Antwort simulieren. Keine Kontodaten oder Gastansicht zeigen. Fokus und Netzwechsel dürfen keine neue Prüfung anstoßen. Nach der simulierten Rückkehr ohne weiteren Tastendruck das Profil AeroPilot und die 60-m-Bestzeit von 8,12 s prüfen. Keine echten Anmeldedaten verwenden.
+- Auf dem iPhone noch offen. Nach dem Update von 951 mit freigegebenem Testkonto beim Start sperren, entsperren und zur App zurückkehren. Bei verfügbarer Sitzung Profil, Bestzeit und Verlauf vergleichen. Wenn die Anmeldung weiterhin nicht lesbar ist, muss der manuelle Versuch erreichbar bleiben. Den Test mit bereits geöffneter App getrennt durchführen.
+
 ## Private Strecke nach einem Verbindungsabbruch
 
 - In `scripts/qa-route-storage-retry.mjs` die Bestätigung des privaten Speichervorgangs und das erste Nachlesen ausfallen lassen. Zuerst eine Version mit vertauschten Endpunkten liefern. Der Entwurf muss offen bleiben. Nach einer passenden Antwort müssen Name und ausgewählte Alternative erhalten sein. Erst „Strecke öffnen“ wechselt in die Detailansicht. Nach Kontowechsel und Rückkehr die Version vom Server laden. Nur ein Schreibzugriff.

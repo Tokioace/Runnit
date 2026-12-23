@@ -6,6 +6,7 @@ import { Link } from 'react-router-dom';
 import { ArrowLeft, RotateCcw } from 'lucide-react';
 import { Wordmark } from './street/ui/Home';
 import { legacySprint60, resolveSprintContract } from './lib/legacySprint60';
+import { startNativeAccount } from './lib/nativeAccountStartup';
 import { supabase, ensureAccountClient } from './lib/supabaseClient';
 import { launchDestination } from './lib/launchDestination';
 import { PortraitProvider } from './street/motion/portraitSession';
@@ -145,33 +146,28 @@ function RouteReady({onReady}: {onReady: (path:string|null)=>void}) {
 }
 
 export default function App() {
-  const [ready, setReady] = useState(() => Boolean(supabase));
-  const [attempt, setAttempt] = useState(0);
-  const [checking, setChecking] = useState(!ready);
+  const [startup, setStartup] = useState<'checking' | 'paused' | 'ready'>(supabase ? 'ready' : 'checking');
+  const gate = useRef<ReturnType<typeof startNativeAccount>>();
+  const ready = startup === 'ready';
   useEffect(() => {
     if (ready) return;
-    let active = true;
-    void ensureAccountClient().then(opened => {
-      if (!active) return;
-      if (opened) setReady(true);
-      else setChecking(false);
-    });
-    return () => { active = false; };
-  }, [ready, attempt]);
+    const current = startNativeAccount(ensureAccountClient, setStartup, window, document);
+    gate.current = current;
+    return () => {
+      gate.current = undefined;
+      current.dispose();
+    };
+  }, [ready]);
   if (ready) return <ConnectedApp />;
-  if (checking) return <AppLoadingScreen message="Anmeldung prüfen …"/>;
+  if (startup === 'checking') return <AppLoadingScreen message="Anmeldung prüfen …"/>;
   return <main className="runnit-native-auth-safe aero-page st-login st-confirm">
     <div className="aero-wrap">
       <img className="st-brand" src="/street/wordmark.svg" alt="RUNNIT"/>
       <section className="aero-glass st-box" role="alert" aria-labelledby="vault-retry-title">
         <small>RUNNIT · Street Rivals</small>
         <h1 id="vault-retry-title" className="aero-title">Anmeldung pausiert</h1>
-        <p>{attempt > 0 ? 'Dein iPhone ist noch nicht bereit. Öffne RUNNIT erneut.' :
-          'RUNNIT kann gerade nicht auf deine gespeicherte Anmeldung zugreifen.'}</p>
-        <button type="button" className="aero-cta" onClick={()=>{
-          setChecking(true);
-          setAttempt(n => n + 1);
-        }}>
+        <p>RUNNIT kann deine gespeicherte Anmeldung gerade nicht lesen. Wenn du zur App zurückkehrst, prüfen wir sie erneut.</p>
+        <button type="button" className="aero-cta" onClick={()=>void gate.current?.retry()}>
           <RotateCcw size={18} aria-hidden/> Erneut versuchen
         </button>
       </section>

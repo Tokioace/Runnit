@@ -381,8 +381,11 @@ async function checkPause({browser,root,out,pausedVault,key,proof,origin,serve,a
         const guard=page.getByRole('alert',{name:'Anmeldung pausiert'})
         await guard.waitFor()
         await page.screenshot({path:resolve(out,'account-late-bridge.png'),animations:'disabled'})
+        await page.setViewportSize({width:320,height:568})
+        await page.screenshot({path:resolve(out,'account-paused-compact.png'),animations:'disabled'})
+        await page.setViewportSize({width:390,height:844})
         await retry.click()
-        await guard.getByText('Öffne RUNNIT erneut.',{exact:false}).waitFor()
+        await guard.getByText('Wenn du zur App zurückkehrst',{exact:false}).waitFor()
         assert.deepEqual(account.counts(),before)
         assert.ok(account.stored(vault.get(key)))
         // A registered plugin is not proof of an unlocked, readable Keychain.
@@ -406,8 +409,20 @@ async function checkPause({browser,root,out,pausedVault,key,proof,origin,serve,a
           assert.equal(await page.locator('[data-profile],.st-last').count(),0)
           assert.equal(await page.getByRole('link',{name:'Zur Anmeldung'}).count(),0)
         }
-        await page.evaluate(()=>{window.Capacitor.nativePromise=window.qaReloginVault})
-        await retry.click()
+        // A network change or keyboard focus must not probe the vault.
+        // Return from the background with the original login readable again.
+        await page.evaluate(()=>{
+          window.dispatchEvent(new Event('online'))
+          window.dispatchEvent(new Event('focus'))
+          window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}))
+          window.dispatchEvent(new Event('focus'))
+        })
+        assert.deepEqual(await page.evaluate(()=>window.qaReadAttempts),['readSession','readSession'])
+        assert.deepEqual(account.counts(),before)
+        await page.evaluate(()=>{
+          window.Capacitor.nativePromise=window.qaReloginVault
+          window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}))
+        })
       }
       if(rejected){
         await page.locator('[data-profile=guest] .st-identity h1').filter({hasText:'Gast'}).waitFor()
@@ -416,6 +431,10 @@ async function checkPause({browser,root,out,pausedVault,key,proof,origin,serve,a
         assert.deepEqual(account.counts(),{refreshes:1,profiles:0,duels:0,interruptions:0})
       }else{
         await checkTimes(page)
+        if(lateBridge){
+          await page.screenshot({path:resolve(out,'account-reopened.png'),animations:'disabled'})
+          console.log('Cold start resumed from the protected vault without a tap or a second sign-in')
+        }
         assert.ok(account.stored(vault.get(key)))
         const reads=account.counts()
         assert.ok(reads.interruptions===2 && reads.refreshes===1 && reads.profiles>before.profiles && reads.duels>before.duels)

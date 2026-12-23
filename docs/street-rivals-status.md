@@ -4,6 +4,12 @@ Stand 23. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Anmeldung nach dem Entsperren
+
+Wenn RUNNIT beim Start die gespeicherte Anmeldung noch nicht lesen kann, bleibt das Profil geschützt. Bei der Rückkehr zur App wird der Zugriff erneut geprüft. „Erneut versuchen“ bleibt verfügbar. Die Prüfung endet, sobald der Kontodienst bereit ist. Die Anmeldung und laufende Rennen werden danach wie bisher verwaltet. [Ablauf und offene Geräteprüfung](street-qa.md#anmeldung-nach-dem-entsperren).
+
+Der [Browserlauf für fa3eed8d](https://github.com/Tokioace/Runnit/actions/runs/51380419947) bestätigte den Erhalt der privaten Strecke im Editor. Der [isolierte Serverlauf](https://github.com/Tokioace/Runnit/actions/runs/51380419912) fand die Strecke nach verlorener Antwort mit einem Schreibvorgang wieder. Die zwei Profilaufnahmen und beide Perspektiven des 60-m-Replays zeigten dieselben Outfits und Visiere. Bei 5,250 s lagen die Figuren bei 29,0 und 24,7 m. Die Anzeige des Vorsprungs von 4,3 m wechselte korrekt zwischen „Du“ und „Rivale“.
+
 ## Private Strecke nach einem Verbindungsabbruch
 
 Bleibt nach „Privat speichern“ die Bestätigung aus, prüft der offene Editor die Version bei der Rückkehr in den Vordergrund oder ins Netz erneut. Erst nach Übereinstimmung von Konto, Kennung, Name, Ursprungsversion und geordneten Wegpunkten erscheint „Strecke öffnen“. Es gibt keinen automatischen Upload und keinen automatischen Seitenwechsel. Ungespeicherte Entwürfe bleiben auf die Sitzung beschränkt. Für die [Prüfung](street-qa.md#private-strecke-nach-einem-verbindungsabbruch) werden erfundene Strecken und Konten verwendet.

@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Beim Kaltstart mit vorübergehend gesperrtem Schlüsselbund auf dem iPhone die Rückkehr aus dem Hintergrund prüfen. Das ursprüngliche Konto samt Bestzeit muss ohne erneute Anforderung einer E-Mail erscheinen. Auch die Antwort einer vor dem Sperren begonnenen Prüfung abwarten. Bei einem Fehler nur nach tatsächlicher Rückkehr oder manueller Auswahl erneut prüfen. Den Gerätetest getrennt vom [synthetischen Ablauf](docs/street-qa.md#anmeldung-nach-dem-entsperren) belegen.
+
 Nach einer verlorenen Bestätigung im Streckeneditor bei der Rückkehr ins Netz nur die privat angeforderte Version lesen. Gleiche Länge bei entgegengesetzter Richtung reicht nicht. Ohne passende Antwort den Entwurf behalten. Nach einer Bestätigung auf „Strecke öffnen“ warten. Einen echten Wechsel zwischen zwei Konten auf dem iPhone getrennt prüfen.
 
 Im isolierten HTTP-Test nach der 951-Wiederherstellung die vollständigen Trainings für 50, 60 und 100 m mit dem tatsächlichen Prüfcode der App nachlesen. Bei 100 m darf nur die eindeutige Ablehnung der optionalen Beschleunigungsspalte einen zweiten Schreibversuch mit derselben Kennung erlauben. Die Nachprüfung selbst bleibt rein lesend. Bei Abweichungen zwischen gespeichertem Lauf und Prüfvermerk zuerst die tatsächlich zurückgelieferten Felder und die Genauigkeit der Messwerte prüfen.
