@@ -167,6 +167,11 @@ try {
             calls.push('request')
             return route.fulfill({json:{}})
           }
+          if(native && path==='/auth/v1/resend' && body.type==='signup' && callback===null &&
+             !('password' in body) && !('data' in body) && calls.at(-1)==='verify'){
+            calls.push('resend')
+            return route.fulfill({json:{}})
+          }
           if(native && path==='/auth/v1/verify' && body.type==='email' && body.token==='000000' && calls.at(-1)==='signup'){
             calls.push('denied')
             return route.fulfill({status:403,json:{code:'otp_expired',message:'Token has expired or is invalid'}})
@@ -543,6 +548,7 @@ try {
       assert.equal(await pass.count(),0)
       assert.equal(await page.locator('#welcome-email').count(),0)
       assert.ok(await button('Bestätigen und anmelden').isDisabled())
+      assert.ok(await page.getByRole('button',{name:/Erneut senden in/}).isDisabled())
       await capture('signup-code')
       await page.locator('#welcome-otp').fill('012345')
       await button('Erneut registrieren').click()
@@ -715,6 +721,24 @@ try {
     await invalidPaste.waitFor({state:'hidden'})
     assert.ok(await code.inputValue()===otp,'Formatted code should paste in full')
     assert.deepEqual(calls,['password','signup','request'])
+    if(native){
+      // Simulate process loss in Mail. Restore no identity, digits or draft.
+      await page.reload()
+      await button('Ich habe schon einen E-Mail-Code').click()
+      const address=page.locator('#resume-email')
+      assert.equal(await address.inputValue(),'')
+      assert.equal(await code.inputValue(),'')
+      await address.fill(email)
+      await code.fill(otp)
+      await address.fill('different@example.invalid')
+      assert.equal(await code.inputValue(),'')
+      await address.fill(email)
+      await code.fill(otp)
+      await loggedOut()
+      assert.deepEqual(calls,['password','signup','request'])
+    }else{
+      assert.equal(await button('Ich habe schon einen E-Mail-Code').count(),0)
+    }
     await button('Mit Code anmelden').click()
     await signedIn()
     await page.reload()
@@ -819,13 +843,38 @@ try {
       await confirmSignup.click()
       await page.getByRole('alert').filter({hasText:'ungültig oder abgelaufen'}).waitFor()
       await loggedOut()
+      await page.reload()
+      await button('Ich habe schon einen E-Mail-Code').click()
+      const resume=page.locator('#resume-email')
+      assert.equal(await resume.inputValue(),'')
+      assert.equal(await code.inputValue(),'')
+      await resume.fill(email)
       await code.fill(otp)
       await confirmSignup.click()
       await signedIn()
       await page.reload()
       await signedIn()
       await checkPasswordStorage()
-      assert.deepEqual(calls,['password','signup','request','verify','update','password','signup','denied','verify'])
+      const beforeResend=['password','signup','request','verify','update','password','signup','denied','verify']
+      assert.deepEqual(calls,beforeResend)
+      // Only a deliberate tap can send another confirmation. No password,
+      // second signup or redirect should be present in that request.
+      vault.clear()
+      await page.goto(origin+'/register')
+      await button('Ich habe schon einen E-Mail-Code').click()
+      const resend=button('Bestätigung erneut senden')
+      assert.ok(await resend.isDisabled())
+      await resume.fill('invalid-address')
+      await resend.click()
+      assert.deepEqual(calls,beforeResend)
+      await resume.fill(email)
+      await code.fill('123456')
+      await resend.click()
+      await page.getByRole('status').filter({hasText:'Verwende den neuesten Code'}).waitFor()
+      assert.equal(await code.inputValue(),'')
+      assert.ok(await page.getByRole('button',{name:/Erneut senden in/}).isDisabled())
+      await loggedOut()
+      assert.deepEqual(calls,[...beforeResend,'resend'])
     }
     await context.close()
     assert.deepEqual(surfaces,native?['intro','home','home']:[])

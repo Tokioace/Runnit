@@ -14,7 +14,7 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
-Bei der Registrierung auf iOS den Bestätigungscode aus derselben Mail verwenden. Keine zweite Anmeldung anfordern. Für die [Abnahme](docs/ios-native-preview.md#native-email-authentication--stage-2) beide Mailvorlagen, den Versand und das Wiederöffnen der App auf dem Gerät getrennt prüfen. Keine echten Codes oder Kontodaten protokollieren.
+Bei der Registrierung auf iOS den Bestätigungscode aus derselben Mail verwenden. Keine zweite Anmeldung anfordern. Nach einem Neustart über „Ich habe schon einen E-Mail-Code“ fortsetzen. Nur eine ausdrückliche Nutzeraktion darf eine neue Bestätigung anfordern. Für die [Abnahme](docs/ios-native-preview.md#native-email-authentication--stage-2) beide Mailvorlagen, den Versand und das Wiederöffnen der App auf dem Gerät getrennt prüfen. Keine echten Codes oder Kontodaten protokollieren.
 
 Im [Wiederherstellungstest](db/release-candidates/test_sprint_duel.sh) muss die Replay-Freigabe bei einer gesperrten abgelaufenen Zeile schließen und nach dem Aufräumen zurückkehren. Die Prüfung des Zeitplans verwendet einen simulierten Katalog. Den tatsächlichen Lauf auf RUNNIT-BETA getrennt belegen.
 

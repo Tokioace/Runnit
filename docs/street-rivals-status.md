@@ -6,11 +6,15 @@ Stand 23. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 ## Registrierung auf dem iPhone
 
+Nach einem Neustart ist „Ich habe schon einen E-Mail-Code“ über Anmeldung und Registrierung erreichbar. Adresse und Code bleiben beim Beenden ungespeichert. Nur die Schaltfläche für den erneuten Versand fordert eine weitere Bestätigung an. Die Wartezeit berücksichtigt die Zeit in der Mail-App. Die [Testanleitung](street-qa.md#anmeldung-nach-dem-wechsel-zu-mail) trennt simulierte Abläufe von der Prüfung am Gerät.
+
 Die App nimmt den sechsstelligen Bestätigungscode direkt nach der Passwortregistrierung an. Sie fordert dafür keine zweite Mail an. Bei einer Mail mit ausschließlich einem Link bleibt nach der Bestätigung die Anmeldung mit Passwort möglich. Die Webregistrierung behält den bisherigen Rücksprung.
 
 Der [Browserablauf](../scripts/qa-account-login.mjs) simuliert einen falschen Code, die Korrektur und das erneute Öffnen mit derselben Konto-ID. Für den echten Versand müssen „Confirm signup“ und „Magic Link“ den Code enthalten. Die [Vorlagen](ios-native-preview.md#native-email-authentication--stage-2), die Weiterleitungsziele und die Bestätigung auf einem iPhone sind noch separat zu prüfen.
 
 ## Replay und Kontenerhalt
+
+Die [Chromium-Aufnahmen von 9a27eb20](https://github.com/Tokioace/Runnit/actions/runs/51347595772/artifacts/17670350788) zeigen die beiden gespeicherten Testprofile und ihr 60-m-Replay. Bei 5,250 s stimmen Trikots, Haare und Visiere in beiden Perspektiven mit dem jeweiligen Profil überein. Aus 25,0 m und 28,8 m ergibt sich der angezeigte Abstand von 3,8 m. Beim Perspektivwechsel wechselt auch die führende Bahn von „Rivale“ zu „Du“. Der kompakte Spieler bei 320 Pixeln zeigt alle fünf Zeitmarken. Die freistehenden Profile wirken weicher als die Schrift. Bewegungsqualität und Lesbarkeit auf realen Geräten bleiben offen.
 
 Für [53aefa3f](https://github.com/Tokioace/Runnit/commit/53aefa3f) bestanden alle sechs PR-Prüfungen. Der [Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/51300385105) prüfte die erneute Anmeldung, die 60-m-Bestzeit, den lokalen Ghost und die Profileinstellungen mit simulierten Konten. Der [PostGIS-Test](https://github.com/Tokioace/Runnit/actions/runs/51300384975) bestätigte die gespeicherten Zeiten über 50, 60 und 100 m sowie den Widerruf geteilter Spuren. Die iOS-Pipeline übersprang den Simulator und den signierten Upload.
 

@@ -350,6 +350,7 @@ function ConnectedApp() {
         verifyEmailOtp={auth.verifyEmailOtp}
         signIn={auth.signIn}
         signUp={auth.signUp}
+        resendSignupConfirmation={auth.resendSignupConfirmation}
         loadError={auth.loadError}
         retrySession={auth.retrySession}
         onContinueAsGuest={enterGuestMode}

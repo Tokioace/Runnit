@@ -15,10 +15,10 @@ import '../../styles/accountLogin.css';
 import { createMeasurementLifetime } from '../../lib/measurementLifetime';
 
 type Props = Pick<UseSupabaseUserReturn,
-  'signInWithProvider' | 'sendMagicLink' | 'verifyEmailOtp' | 'signIn' | 'signUp' | 'loadError' | 'retrySession'
+  'signInWithProvider' | 'sendMagicLink' | 'verifyEmailOtp' | 'signIn' | 'signUp' | 'resendSignupConfirmation' | 'loadError' | 'retrySession'
 > & { onContinueAsGuest: () => void; returnPath?: string; initialMode?: 'signin' | 'signup' };
 
-type EmailMode = 'confirm-signup' | 'hidden' | 'magic-link' | 'password';
+type EmailMode = 'resume-code' | 'confirm-signup' | 'hidden' | 'magic-link' | 'password';
 
 const providers: { id: SocialProvider; title: string; marker: string; style: string }[] = [
   { id: 'apple', title: 'Mit Apple fortfahren', marker: '', style: 'border-white/15 bg-white text-slate-950 hover:bg-white/90' },
@@ -57,20 +57,29 @@ function authErrorMessage(error: unknown): string {
   return 'Anmeldung konnte nicht gestartet werden. Bitte versuche es erneut oder nutze E-Mail.';
 }
 
-export default function WelcomeAuthScreen({ signInWithProvider, sendMagicLink, verifyEmailOtp, signIn, signUp, loadError, retrySession, onContinueAsGuest, returnPath, initialMode = 'signin' }: Props) {
+export default function WelcomeAuthScreen({ signInWithProvider, sendMagicLink, verifyEmailOtp, signIn, signUp, resendSignupConfirmation, loadError, retrySession, onContinueAsGuest, returnPath, initialMode = 'signin' }: Props) {
   const nativeAuth = isNativeAuthRuntime();
   const [emailMode, setEmailMode] = useState<EmailMode>('password');
-  const confirming = emailMode === 'confirm-signup';
+  const resuming = emailMode === 'resume-code';
+  const confirming = emailMode === 'confirm-signup' || (resuming && initialMode === 'signup');
+  const resumeAddress = useRef<HTMLInputElement>(null);
   const [email, setEmail] = useState('');
   // Keep the last successful recipient in this mounted form only. Editing
   // clears the digits immediately. Switching back must not require a resend.
   const [requestedEmail, setRequestedEmail] = useState<string | null>(null);
-  const verificationEmail = requestedEmail === email.trim() ? requestedEmail : null;
+  const verificationEmail = resuming
+    ? email.trim() || null
+    : requestedEmail === email.trim() ? requestedEmail : null;
   const [otpCode, setOtpCode] = useState('');
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [emailResendCooldown, setEmailResendCooldown] = useState(0);
+  const [emailResendCooldown, setRemainingSeconds] = useState(0);
+  const resendAt = useRef(0);
+  const startEmailCooldown = () => {
+    resendAt.current = Date.now() + 60_000;
+    setRemainingSeconds(60);
+  };
   const lifetime = useRef(createMeasurementLifetime());
   const submitting = useRef(false);
   useLayoutEffect(() => {
@@ -81,10 +90,17 @@ export default function WelcomeAuthScreen({ signInWithProvider, sendMagicLink, v
 
   useEffect(() => {
     if (emailResendCooldown <= 0) return;
-    const interval = window.setInterval(() => {
-      setEmailResendCooldown(seconds => Math.max(0, seconds - 1));
-    }, 1000);
-    return () => window.clearInterval(interval);
+    // iOS may suspend timers while the runner checks Mail.
+    const update = () => {
+      const remaining = Math.ceil((resendAt.current - Date.now()) / 1000);
+      setRemainingSeconds(seconds => Math.max(0, Math.min(seconds, remaining)));
+    };
+    const interval = window.setInterval(update, 1000);
+    document.addEventListener('visibilitychange', update);
+    return () => {
+      document.removeEventListener('visibilitychange', update);
+      window.clearInterval(interval);
+    };
   }, [emailResendCooldown > 0]);
 
   // Signup already requested the confirmation email. Keep its recipient
@@ -92,6 +108,7 @@ export default function WelcomeAuthScreen({ signInWithProvider, sendMagicLink, v
   const confirmSignup = (address: string) => {
     setEmail(address);
     setRequestedEmail(address);
+    startEmailCooldown();
     switchEmailMode('confirm-signup');
   };
 
@@ -130,10 +147,22 @@ export default function WelcomeAuthScreen({ signInWithProvider, sendMagicLink, v
     await runAuthRequest('email', async isLive => {
       await sendMagicLink(email);
       if (!isLive()) return;
-      setEmailResendCooldown(60);
+      startEmailCooldown();
       setRequestedEmail(email.trim());
       setOtpCode('');
       setNotice(nativeAuth ? 'Falls die E-Mail zugestellt wird, gib den sechsstelligen Code hier ein. Ein Link allein meldet dich nicht in dieser App an. Prüfe auch den Spamordner.' : 'Falls die E-Mail zugestellt wird, enthält sie deinen Anmeldelink. Wenn zusätzlich ein sechsstelliger Code enthalten ist, kannst du ihn direkt hier eingeben. Prüfe auch den Spamordner.');
+    });
+  };
+
+  const resendConfirmation = async () => {
+    if (!nativeAuth || !confirming || !verificationEmail || emailResendCooldown > 0) return;
+    if (resuming && !resumeAddress.current?.reportValidity()) return;
+    await runAuthRequest('resend', async isLive => {
+      await resendSignupConfirmation(verificationEmail);
+      if (!isLive()) return;
+      startEmailCooldown();
+      setOtpCode('');
+      setNotice('Falls die Bestätigung noch aussteht, erhältst du eine neue E-Mail. Verwende den neuesten Code.');
     });
   };
 
@@ -195,7 +224,12 @@ export default function WelcomeAuthScreen({ signInWithProvider, sendMagicLink, v
             </div>
           ) : (
             <section aria-label={confirming ? 'E-Mail bestätigen' : 'Anmeldelink und E-Mail-Code'} className="auth-options">
-              {confirming ? (
+              {resuming ? (
+                <div>
+                  <h2 className="text-lg font-extrabold">E-Mail-Code eingeben</h2>
+                  <p>Gib die Adresse ein, an die der Code geschickt wurde.</p>
+                </div>
+              ) : confirming ? (
                 <div role="status">
                   <h2 className="text-lg font-extrabold">E-Mail bestätigen</h2>
                   <p>Falls die Registrierung möglich ist, erhältst du eine E-Mail. Gib den Code hier ein.</p>
@@ -222,9 +256,24 @@ export default function WelcomeAuthScreen({ signInWithProvider, sendMagicLink, v
                   </form>
                 </>
               )}
-              {verificationEmail && (
+              {(resuming || verificationEmail) && (
                 <form onSubmit={event => { void submitOtpCode(event); }} className="auth-form">
-                  {!confirming && <p className="flex items-center gap-2 text-xs font-bold text-emerald-200">
+                  {resuming && (
+                    <>
+                      <label htmlFor="resume-email" className="text-xs font-bold">E-Mail-Adresse</label>
+                      <input id="resume-email" ref={resumeAddress} type="email" inputMode="email" autoComplete="email"
+                        autoCapitalize="none" spellCheck={false} required disabled={Boolean(pending)}
+                        placeholder="name@beispiel.de" value={email}
+                        onChange={event => {
+                          setEmail(event.target.value);
+                          setOtpCode('');
+                          setError(null);
+                          setNotice(null);
+                        }}
+                        className="min-h-12 rounded-2xl border border-white/20 bg-[#0d1322] px-4 text-base text-white"/>
+                    </>
+                  )}
+                  {!resuming && !confirming && <p className="flex items-center gap-2 text-xs font-bold text-emerald-200">
                     <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> E-Mail angefordert
                   </p>}
                   <label htmlFor="welcome-otp" className="block text-xs font-semibold text-white/75">{nativeAuth ? 'Sechsstelliger E-Mail-Code' : 'Sechsstelliger E-Mail-Code (falls vorhanden)'}</label>
@@ -245,7 +294,7 @@ export default function WelcomeAuthScreen({ signInWithProvider, sendMagicLink, v
                     }}
                     placeholder="123456"
                     className="min-h-14 w-full rounded-2xl border border-emerald-300/20 bg-[#0d1322] px-4 text-center text-lg font-black tracking-[0.2em] text-white outline-none placeholder:text-white/20 focus:ring-2 focus:ring-emerald-300/50" />
-                  <button type="submit" disabled={Boolean(pending) || otpCode.length !== 6}
+                  <button type="submit" disabled={Boolean(pending) || !verificationEmail || otpCode.length !== 6}
                     className="aero-cta">
                     {pending === 'otp' ? 'Code wird geprüft …' : confirming ? 'Bestätigen und anmelden' : 'Mit Code anmelden'}
                   </button>
@@ -253,6 +302,18 @@ export default function WelcomeAuthScreen({ signInWithProvider, sendMagicLink, v
                     ? 'Nur ein Link in der E-Mail? Bestätige damit deine Adresse. Kehre zu RUNNIT zurück und wähle „Jetzt anmelden“ für die Anmeldung mit Passwort.'
                     : nativeAuth ? 'Nur ein Link in der E-Mail? Damit meldest du dich im Browser an. Für die App brauchst du den Code oder dein Passwort.' : 'Kein Code in der E-Mail? Öffne den Link in diesem Browser. Dein Passwort änderst du danach unter Profil → Konto → Passwort ändern.'}</p>
                   {confirming && (
+                    <button type="button" className="min-h-11 text-sm font-bold text-cyan-200 disabled:opacity-60"
+                      disabled={Boolean(pending) || emailResendCooldown > 0 || !verificationEmail}
+                      onClick={() => { void resendConfirmation(); }}>
+                      {pending === 'resend' ? 'E-Mail wird angefordert …' : emailResendCooldown > 0
+                        ? `Erneut senden in ${emailResendCooldown} s` : 'Bestätigung erneut senden'}
+                    </button>
+                  )}
+                  {resuming && !confirming && (
+                    <button type="button" className="min-h-11 text-sm font-bold text-cyan-200" disabled={Boolean(pending)}
+                      onClick={openEmail}>Neuen Code anfordern</button>
+                  )}
+                  {(confirming || resuming) && (
                     <button type="button" className="min-h-11 text-sm font-bold text-cyan-200" disabled={Boolean(pending)}
                       onClick={() => {
                         if (submitting.current) return;
@@ -260,7 +321,7 @@ export default function WelcomeAuthScreen({ signInWithProvider, sendMagicLink, v
                         setRequestedEmail(null);
                         switchEmailMode('password');
                       }}>
-                      Erneut registrieren
+                      {confirming ? 'Erneut registrieren' : 'Zur Anmeldung mit Passwort'}
                     </button>
                   )}
                 </form>
@@ -285,7 +346,11 @@ export default function WelcomeAuthScreen({ signInWithProvider, sendMagicLink, v
             {!nativeAuth && <button type="button" disabled={Boolean(pending)} onClick={() => switchEmailMode('hidden')}>
               Weitere Anmeldearten (Apple, Google, Facebook)
             </button>}
-            {nativeAuth && initialMode === 'signup' && <p>Prüfe nach der Registrierung dein E-Mail-Postfach.</p>}
+            {nativeAuth && (
+              <button type="button" disabled={Boolean(pending)} onClick={() => switchEmailMode('resume-code')}>
+                Ich habe schon einen E-Mail-Code
+              </button>
+            )}
           </div>}
           <button type="button" className="aero-button" onClick={onContinueAsGuest} disabled={Boolean(pending)}>
             Als Gast fortfahren

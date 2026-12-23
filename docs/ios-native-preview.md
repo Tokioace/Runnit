@@ -19,6 +19,8 @@ The bundled app uses a six-digit code for both passwordless login and signup con
 
 Password registration with an immediate session proceeds directly. Otherwise the native registration page accepts the confirmation code for the submitted address without a second email request. The address and digits stay in the mounted form. With a link-only email, confirm externally and return to the app to sign in with the password. Native passwordless login requests set `shouldCreateUser=false`. Neither native request specifies a callback URL. The web flow retains its HTTPS redirect and account-creation behavior.
 
+On both native entry screens, “Ich habe schon einen E-Mail-Code” accepts the recipient and code again after the app has been closed. The app does not persist the unfinished form or request a new email on resume. Editing the address clears the digits. Only an explicit tap on “Bestätigung erneut senden” requests a signup confirmation through `auth.resend`. The current screen counts time spent in Mail toward its 60-second wait. Server rate limits still apply after a restart.
+
 Social buttons remain hidden on iOS, the hook rejects OAuth and the SDK ignores sessions in native WebView URLs. The code flow does not import link tokens or provide native deep links. Check delivery, rejection of an invalid code, successful verification, UUID preservation after restart and sign-out on device. No hosted templates, redirect settings or accounts were changed here.
 
 ## Native session vault — stage 3

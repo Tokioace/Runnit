@@ -207,6 +207,13 @@ export function useSupabaseUser() {
     return data;
   }, []);
 
+  const resendSignupConfirmation = useCallback(async (email: string) => {
+    const address = email.trim();
+    if (!isNativeAuthRuntime() || !address) throw new Error('Invalid confirmation request');
+    const { error } = await supabase.auth.resend({ type: 'signup', email: address });
+    if (error) throw error;
+  }, []);
+
   const signInWithProvider = useCallback(async (provider: SocialProvider) => {
     if (isNativeAuthRuntime()) throw new Error('Native provider login disabled until secure callback support is available.');
     const { data, error } = await supabase.auth.signInWithOAuth({
@@ -296,7 +303,7 @@ export function useSupabaseUser() {
   }, [user?.id, user?.sessionSignal, beginAccountMutation]);
 
   return { user, loading, loadError: Boolean(loadError), logoutConflict: loadError === 'logout',
-    retrySession, signIn, signUp, signInWithProvider, sendMagicLink, verifyEmailOtp, changePassword, updateDisplayName, signOut, beginAccountMutation } as const;
+    retrySession, signIn, signUp, resendSignupConfirmation, signInWithProvider, sendMagicLink, verifyEmailOtp, changePassword, updateDisplayName, signOut, beginAccountMutation } as const;
 }
 
 export type UseSupabaseUserReturn = ReturnType<typeof useSupabaseUser>;

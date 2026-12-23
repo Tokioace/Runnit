@@ -1,5 +1,14 @@
 # Lokale Abnahme für Street Rivals
 
+## Anmeldung nach dem Wechsel zu Mail
+
+`scripts/qa-account-login.mjs` prüft mit abgefangenen Anfragen und simuliertem Schlüsselbund die Wiederaufnahme bei Passwortregistrierung und Anmeldung. Ein Neuladen ersetzt dabei den Prozesswechsel. Der echte iOS-Test steht aus.
+
+1. Im freigegebenen Testkonto einen Code anfordern. Beim Wechsel zu Mail die App beenden. RUNNIT öffnen, „Ich habe schon einen E-Mail-Code“ wählen. Es darf keine weitere Mail ausgelöst werden. Die App darf keine früheren Eingaben wiederherstellen.
+2. Adresse und Code eingeben. Adresse korrigieren und das Leeren der Ziffern prüfen. Mit dem gültigen Code im selben Konto fortfahren. Nach Neustart die Konto-ID und bestehende Zeiten vergleichen.
+3. Bei einer offenen Registrierung die Bestätigung gezielt erneut anfordern. Der Vorgang darf kein Passwort und keine neue Registrierung übertragen. Auch nach dem Wechsel zu Mail die Wartezeit und das Verhalten bei einem Versandlimit prüfen.
+4. Nur das Ergebnis erfassen. Keine Mailadresse, Codes, Sitzungsschlüssel oder Kontodaten in Protokolle oder Bilder übernehmen.
+
 ## Wiederholen
 
 Auf dem integrierten Experiment mit laufendem lokalen Preview-Server ausführen. Die Browsertests nehmen ausschließlich HTTP auf `127.0.0.1` an. Sie blockieren browserseitige Anfragen an externe Origins und verwenden erfundene Konten und Koordinaten.
