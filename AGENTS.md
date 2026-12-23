@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Die [Kontoverknüpfungen nach Wiederherstellung](docs/fresh-database-rehearsal.md#account-links-after-restore) getrennt von der reinen Strukturprüfung auf RUNNIT-BETA behandeln. Bei RNAUT stoppen. Eine erfolgreiche Strukturprüfung belegt weder eine wiederherstellbare Sicherung noch die Anmeldung nach dem Update.
+
 Den [schnellen Rückweg](docs/street-qa.md#schneller-rückweg) nach einer Wende zwischen zwei Messpunkten mit dem gespeicherten Verlauf vergleichen. Die alternative Position darf weder als zusätzlicher Punkt auftauchen noch für einen späteren Abschnitt gelten. Reale Geräteprüfung separat halten.
 
 Bei [unklarer Wende im Training](docs/street-qa.md#unklare-wende-im-training) die Pause des Live-Vergleichs auf dem iPhone prüfen. Die Uhr läuft weiter. Ghost und Coach dürfen erst nach erneutem Fortschritt zurückkehren. Die Anzeige ersetzt keine Messabnahme.

@@ -79,24 +79,41 @@ BEGIN
   -- An interrupted data-only restore can leave internal FK triggers
   -- disabled. Enabling them later does not recheck rows already imported.
   -- PG17 installs two per side. Generated names include cluster-local OIDs.
-  IF NOT EXISTS (
-    SELECT FROM pg_constraint fk
-    JOIN pg_attribute src ON src.attrelid=fk.conrelid AND src.attname='session_id' AND NOT src.attisdropped
-    JOIN pg_attribute dst ON dst.attrelid=fk.confrelid AND dst.attname='id' AND NOT dst.attisdropped
-    JOIN pg_trigger tr ON tr.tgconstraint=fk.oid AND tr.tgisinternal
-    WHERE fk.contype='f' AND fk.convalidated
-      AND fk.conrelid='auth.refresh_tokens'::regclass AND fk.confrelid='auth.sessions'::regclass
-      AND fk.conkey=ARRAY[src.attnum] AND fk.confkey=ARRAY[dst.attnum]
-    GROUP BY fk.oid, fk.conrelid, fk.confrelid
-    HAVING bool_and(tr.tgenabled IN ('O','A'))
-      AND count(*) FILTER (WHERE tr.tgrelid=fk.conrelid)=2
-      AND count(*) FILTER (WHERE tr.tgrelid=fk.confrelid)=2
+  -- The 951 schema allows a refresh row without a session. A linked row
+  -- must resolve, as must every profile, provider identity and session.
+  IF EXISTS (
+    WITH expected(child, col, parent, required) AS (VALUES
+      ('public.users'::regclass, 'id', 'auth.users'::regclass, true),
+      ('auth.identities'::regclass, 'user_id', 'auth.users'::regclass, true),
+      ('auth.sessions'::regclass, 'user_id', 'auth.users'::regclass, true),
+      ('auth.refresh_tokens'::regclass, 'session_id', 'auth.sessions'::regclass, false)
+    )
+    SELECT FROM expected e WHERE NOT EXISTS (
+      SELECT FROM pg_constraint fk
+      JOIN pg_attribute src ON src.attrelid=fk.conrelid AND src.attname=e.col AND NOT src.attisdropped
+      JOIN pg_attribute dst ON dst.attrelid=fk.confrelid AND dst.attname='id' AND NOT dst.attisdropped
+      JOIN pg_trigger tr ON tr.tgconstraint=fk.oid AND tr.tgisinternal
+      WHERE fk.contype='f' AND fk.convalidated AND NOT fk.condeferrable
+        AND fk.confdeltype='c' AND fk.confupdtype='a'
+        AND fk.conrelid=e.child AND fk.confrelid=e.parent
+        AND src.attnotnull=e.required AND src.atttypid='uuid'::regtype AND dst.atttypid='uuid'::regtype
+        AND fk.conkey=ARRAY[src.attnum] AND fk.confkey=ARRAY[dst.attnum]
+      HAVING count(DISTINCT fk.oid)=1 AND bool_and(tr.tgenabled IN ('O','A'))
+        AND count(*) FILTER (WHERE tr.tgrelid=e.child)=2
+        AND count(*) FILTER (WHERE tr.tgrelid=e.parent)=2
+    )
+  ) OR EXISTS (
+    SELECT FROM public.users p WHERE NOT EXISTS (SELECT FROM auth.users u WHERE u.id=p.id)
+  ) OR EXISTS (
+    SELECT FROM auth.identities i WHERE NOT EXISTS (SELECT FROM auth.users u WHERE u.id=i.user_id)
+  ) OR EXISTS (
+    SELECT FROM auth.sessions s WHERE NOT EXISTS (SELECT FROM auth.users u WHERE u.id=s.user_id)
   ) OR EXISTS (
     SELECT FROM auth.refresh_tokens rt
     WHERE rt.session_id IS NOT NULL AND NOT EXISTS (
       SELECT FROM auth.sessions sess WHERE sess.id=rt.session_id
     )
-  ) THEN RAISE EXCEPTION 'Invalid Auth session relationship' USING ERRCODE='RNAUT'; END IF;
+  ) THEN RAISE EXCEPTION 'Invalid account or session relationship' USING ERRCODE='RNAUT'; END IF;
 
   -- Matching copies can share a broken serial default or a rewound
   -- allocator. Check the 951 Auth schema without allocating any IDs.

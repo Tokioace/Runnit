@@ -118,7 +118,7 @@ align_copy() (
   set -euo pipefail
   local original=$1 expected=$2 before after writefd readfd pid answer fresh
   [[ $original =~ ^[0-9a-f]{64}\|[0-9a-f]{64}$ && $expected =~ ^[0-9a-f]{64}$ ]] || exit 1
-  [[ $(sha256sum sprint_restore_inventory.sql) == 'd53843fa1d6ac0d8fc92f15abed53a00849d76b03d62757d7514cfc3e2de3418  sprint_restore_inventory.sql' ]] || exit 1
+  [[ $(sha256sum sprint_restore_inventory.sql) == 'cc761a77c7462a47148ddcf9e0f899584e954d12a2ff0698c2bb64517eb2e300  sprint_restore_inventory.sql' ]] || exit 1
   isolated "$cid" || exit 1
   coproc COPY_DB { copy_catalog_session; }
   pid=$COPY_DB_PID

@@ -4,6 +4,12 @@ Stand 23. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Kontoverknüpfungen nach Wiederherstellung
+
+Für [25f3f613](https://github.com/Tokioace/Runnit/commit/25f3f613aebad7c2983b42d235eddac5472cce97) bestanden alle sechs Workflows einschließlich [3 039 Tests](https://github.com/Tokioace/Runnit/actions/runs/51463700115) und der [isolierten Datenbankprobe](https://github.com/Tokioace/Runnit/actions/runs/51463699960). Am 23.12.2026 um 23:54 UTC bestätigte die reine Katalogprüfung auf RUNNIT-BETA die vier Verknüpfungen zwischen Profil, Auth-Konto, Identitäten, Sitzungen und Sitzungsverlängerung. Die 18 Voraussetzungen der bisherigen Sprintversion waren erfüllt. Die 16 erwarteten Street-Signaturen fehlten. Keine Kontodaten gelesen oder geändert.
+
+Der [Wiederherstellungsvergleich](fresh-database-rehearsal.md#account-links-after-restore) prüft nun alle vier Verknüpfungen auf ausgefallene Trigger und verwaiste Einträge. Nur die synthetische Probe verändert Testdaten. Die Bestätigung der Sicherung, ein freigegebener Wiederherstellungstest und das Update mit bestehender Anmeldung auf dem iPhone bleiben offen.
+
 ## Schneller Rückweg
 
 Für [a94c15d9](https://github.com/Tokioace/Runnit/commit/a94c15d9eed18a0d64fad7b6266f7a4fba0df2d2) bestanden alle sechs Workflows einschließlich [3 037 Tests](https://github.com/Tokioace/Runnit/actions/runs/51458465282) und der [Browserprüfung](https://github.com/Tokioace/Runnit/actions/runs/51458465279). Bei synthetischen 10 m/s konnte das Training nach einer Wende zwischen Messpunkten dennoch fälschlich abbrechen.

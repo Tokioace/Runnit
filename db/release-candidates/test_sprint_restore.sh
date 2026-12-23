@@ -19,8 +19,8 @@ RESET ROLE;
 -- Model only the Auth relationships and permissions. Never create secrets.
 CREATE ROLE supabase_auth_admin LOGIN;
 GRANT USAGE ON SCHEMA auth TO supabase_auth_admin;
-CREATE TABLE auth.identities(user_id uuid PRIMARY KEY REFERENCES auth.users(id), provider text NOT NULL);
-CREATE TABLE auth.refresh_tokens(id bigserial PRIMARY KEY, session_id uuid NOT NULL REFERENCES auth.sessions(id),
+CREATE TABLE auth.identities(user_id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE, provider text NOT NULL);
+CREATE TABLE auth.refresh_tokens(id bigserial PRIMARY KEY, session_id uuid REFERENCES auth.sessions(id) ON DELETE CASCADE,
                                  revoked boolean NOT NULL);
 INSERT INTO auth.identities SELECT id,'email' FROM auth.users;
 INSERT INTO auth.refresh_tokens(session_id,revoked) SELECT id,false FROM auth.sessions ORDER BY id;
@@ -215,16 +215,42 @@ reject_auth_change 'ALTER TABLE auth.sessions FORCE ROW LEVEL SECURITY' \
 reject_auth_change 'ALTER TABLE auth.identities DISABLE ROW LEVEL SECURITY' \
                    'ALTER TABLE auth.identities ENABLE ROW LEVEL SECURITY'
 # Only the disposable drift database. Leave no synthetic orphan behind.
-for relation in auth.refresh_tokens auth.sessions; do
+for relation in public.users auth.users auth.identities auth.sessions auth.refresh_tokens; do
   reject_auth_change "ALTER TABLE $relation DISABLE TRIGGER ALL" \
                      "ALTER TABLE $relation ENABLE TRIGGER ALL"
 done
+reject_auth_change 'ALTER TABLE auth.sessions ALTER COLUMN user_id DROP NOT NULL' \
+                   'ALTER TABLE auth.sessions ALTER COLUMN user_id SET NOT NULL'
+reject_auth_change 'ALTER TABLE auth.identities DROP CONSTRAINT identities_user_id_fkey,
+                    ADD CONSTRAINT identities_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id)' \
+                   'ALTER TABLE auth.identities DROP CONSTRAINT identities_user_id_fkey,
+                    ADD CONSTRAINT identities_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE'
+orphan='00000000-0000-4000-8000-000000000999'
+reject_auth_change "ALTER TABLE public.users DISABLE TRIGGER ALL;
+                    INSERT INTO public.users(id,username) VALUES('$orphan','Orphan');
+                    ALTER TABLE public.users ENABLE TRIGGER ALL" \
+                   "DELETE FROM public.users WHERE id='$orphan'"
+reject_auth_change "ALTER TABLE auth.identities DISABLE TRIGGER ALL;
+                    INSERT INTO auth.identities(user_id,provider) VALUES('$orphan','fixture');
+                    ALTER TABLE auth.identities ENABLE TRIGGER ALL" \
+                   "DELETE FROM auth.identities WHERE user_id='$orphan'"
+reject_auth_change "ALTER TABLE auth.sessions DISABLE TRIGGER ALL;
+                    INSERT INTO auth.sessions(id,user_id) VALUES('$orphan','$orphan');
+                    ALTER TABLE auth.sessions ENABLE TRIGGER ALL" \
+                   "DELETE FROM auth.sessions WHERE id='$orphan'"
 reject_auth_change "ALTER TABLE auth.refresh_tokens DISABLE TRIGGER ALL;
                     INSERT INTO auth.refresh_tokens(id,session_id,revoked)
                       VALUES(-1,'00000000-0000-4000-8000-000000000999',false);
                     ALTER TABLE auth.refresh_tokens ENABLE TRIGGER ALL" \
                    'DELETE FROM auth.refresh_tokens WHERE id=-1'
-echo '[sprint-inventory] disabled Auth references on either side and orphan after re-enable rejected'
+# A legacy row with no session link is not a dangling reference. It must
+# still affect the inventory and must not allocate a new sequence value.
+"${sql[@]}" -d runnit_951_drift -c 'INSERT INTO auth.refresh_tokens(id,session_id,revoked) VALUES(-1,NULL,true)'
+unlinked=$(inventory runnit_951_drift)
+[[ $unlinked != "$previous" ]]
+"${sql[@]}" -d runnit_951_drift -c 'DELETE FROM auth.refresh_tokens WHERE id=-1'
+[[ $(inventory runnit_951_drift) == "$previous" ]]
+echo '[sprint-inventory] profile, identity, session and refresh links checked on both sides, orphans after re-enable rejected'
 reject_auth_change 'ALTER TABLE auth.refresh_tokens ALTER COLUMN id SET DEFAULT 3' \
                    "ALTER TABLE auth.refresh_tokens ALTER COLUMN id SET DEFAULT nextval('auth.refresh_tokens_id_seq')"
 reject_auth_change 'ALTER SEQUENCE auth.refresh_tokens_id_seq OWNED BY NONE' \

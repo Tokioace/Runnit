@@ -150,7 +150,7 @@ def main():
     preflight = approved('sprint_slot_input_preflight.sql',
                          '95bf19d453e6ae9e580627e3004b2d4b98a001e5d114f8e9f6ff3cf0eab3cbd4')
     inventory = approved('sprint_restore_inventory.sql',
-                         'd53843fa1d6ac0d8fc92f15abed53a00849d76b03d62757d7514cfc3e2de3418')
+                         'cc761a77c7462a47148ddcf9e0f899584e954d12a2ff0698c2bb64517eb2e300')
     detailed = sys.argv[1:] in (['--diagnose-linked'], ['--sections-sql'])
     if detailed:
         inventory = with_sections(inventory)
