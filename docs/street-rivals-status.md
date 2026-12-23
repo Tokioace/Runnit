@@ -4,6 +4,10 @@ Stand 23. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Private Trainings nach einem Neustart
+
+Wenn eine Speicherbestätigung ausbleibt, kann RUNNIT die Zusammenfassung im selben Konto erneut prüfen. Der [Neustarttest](street-qa.md#private-trainings-nach-einem-neustart) simuliert eine abweichende und anschließend die passende Antwort. Das ist keine Offline-Warteschlange. Ohne Servereintrag kann die App den Lauf daraus nicht wiederherstellen. Der lokale Ghost und die Replay-Spur werden aus dem Prüfwert nicht rekonstruiert. Tests mit echter Gerätebeendigung und freigegebenen Serverkonten stehen aus.
+
 ## Profilbild und 60-m-Replay
 
 Das lokal gespeicherte Ganzkörperbild verwendet beim nächsten bewussten Speichern die vorhandene höhere Auflösung des Creator-Bildes. Das Format der privaten Kontosicherung bleibt bei zwölf Einstellungen. Ein gescheiterter Bildexport oder eine abgewiesene Speicherung kann auf die kompakte Fassung zurückfallen. Der [Testablauf](street-qa.md#profilbild-bei-knappem-speicher) unterscheidet den sicheren Wechsel von der tatsächlichen Sichtprüfung am Gerät.

@@ -778,6 +778,13 @@ async function inspectSavedTraining(page,training,seed,step){
   assert.equal(await page.locator('section.account-replay').count(),0)
   assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),null)
   assert.equal(training.posts,1)
+  const receiptKey='runnit:training-receipts:v1:'+owner.user.id
+  const unfinished=await page.evaluate(k=>localStorage.getItem(k),receiptKey)
+  assert.ok(unfinished)
+  const [receipt]=JSON.parse(unfinished)
+  assert.deepEqual(Object.keys(receipt).sort(),['acceleration','at','digest','id'])
+  assert.equal(receipt.id,runs[0].id)
+  assert.match(receipt.digest,/^[0-9a-f]{64}$/)
   await captureGhost(page,'ghost-save-unknown')
   // Focus or online events must not unlock an exact match before the tap.
   await retry.evaluate(el=>el.addEventListener('click',()=>{window.qaCheckSave=true},{capture:true,once:true}))
@@ -794,6 +801,7 @@ async function inspectSavedTraining(page,training,seed,step){
   await page.touchscreen.tap(...point)
   await saved.waitFor()
   assert.equal(new URL(page.url()).pathname,'/ghost-run')
+  assert.equal(await page.evaluate(k=>localStorage.getItem(k),receiptKey),null)
   step('Solo confirmed after retry')
   await captureGhost(page,'ghost-save-confirmed')
   await captureResult('solo')
@@ -1074,6 +1082,32 @@ async function inspectSavedTraining(page,training,seed,step){
   await dialog.getByRole('button',{name:'Replay schließen'}).tap()
   await dialog.waitFor({state:'hidden'})
   assert.equal(await page.evaluate(()=>window.gpsRequests),0)
+
+  // Reopen with just the marker captured after the missing acknowledgement.
+  // The newer, faster Ghost must not be overwritten by this older receipt.
+  step('Recover the exact earlier Solo after a cold start')
+  assert.equal(await page.evaluate(k=>localStorage.getItem(k),receiptKey),null)
+  const fastest=await page.evaluate(k=>localStorage.getItem(k),key)
+  await page.evaluate(([k,v])=>localStorage.setItem(k,v),[receiptKey,unfinished])
+  training.recovering=receipt.id
+  const url=origin+'/ghost-run?mode=solo&distance=100'
+  await page.goto(url)
+  const card=page.getByRole('region',{name:'Frühere Trainings'})
+  const reviewEarlier=card.getByRole('button',{name:'Frühere Läufe prüfen'})
+  await reviewEarlier.waitFor()
+  assert.match(await card.innerText(),/noch nicht bestätigt/)
+  assert.equal(await page.evaluate(k=>localStorage.getItem(k),receiptKey),unfinished)
+  await page.evaluate(()=>{window.qaCheckSave=true})
+  await reviewEarlier.tap()
+  await card.getByText('Privat gespeichert · 100 m · '+seconds(ms),{exact:true}).waitFor()
+  assert.equal(await page.evaluate(k=>localStorage.getItem(k),receiptKey),null)
+  assert.ok(await page.evaluate(([k,v])=>localStorage.getItem(k)===v,[key,fastest]))
+  assert.equal(await page.evaluate(()=>window.gpsRequests),0)
+  assert.equal(training.posts,2)
+  await page.reload()
+  await releaseSensors.waitFor()
+  assert.equal(await card.count(),0)
+  assert.equal(training.posts,2)
 }
 
 const browser = await chromium.launch({executablePath:process.env.STREET_QA_BROWSER,args:['--enable-unsafe-swiftshader']})
@@ -1138,8 +1172,8 @@ try {
         if(req.method()==='GET'&&url.searchParams.has('id')){
           const query=url.searchParams
           const fields=query.get('select')?.split(',')??[]
-          const row=runs[0]
-          if(runs.length!==1||query.size!==3||query.get('user_id')!=='eq.'+owner.user.id||
+          const row=training.recovering ? runs.find(run=>run.id===training.recovering) : runs[0]
+          if(!row||runs.length!==(training.recovering?2:1)||query.size!==3||query.get('user_id')!=='eq.'+owner.user.id||
             query.get('id')!=='eq.'+row.id||fields.some(field=>!trainingFields.has(field))||
             Object.keys(row).some(field=>field!=='created_at'&&!fields.includes(field))){
             errors.push('Unexpected training readback')

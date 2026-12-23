@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Bei einem privaten Solo- oder Ghost-Lauf mit fehlender Speicherbestätigung den Neustart prüfen. In der Sprintvorbereitung oder unter „Meine Rennen“ darf ausschließlich das ursprüngliche Konto die Zusammenfassung nachlesen. Ein abweichender Wert, auch eine Millisekunde, bleibt unbestätigt. Kein zweiter Schreibversuch, kein Sensorstart und kein Ersatz des lokalen Ghosts. Auf dem iPhone die Wiederaufnahme nach Prozessende sowie nach Kontowechsel noch prüfen.
+
 Beim Speichern im Creator das Ganzkörperbild mit 352 × 752 Pixeln und bei knappem Platz den Rückfall auf 176 × 376 prüfen. Die drei Spindplätze, Kopf, Porträt und vorhandene Bilder behalten ihr Format. Für den Sichtvergleich beide Testprofile bei 390 Pixeln gegen [9a27eb20](https://github.com/Tokioace/Runnit/actions/runs/51347595772/artifacts/17670350788) halten. Bei einer Änderung der Optik die Darstellung im gemeinsamen Replay prüfen.
 
 Bei der Registrierung auf iOS den Bestätigungscode aus derselben Mail verwenden. Keine zweite Anmeldung anfordern. Nach einem Neustart über „Ich habe schon einen E-Mail-Code“ fortsetzen. Nur eine ausdrückliche Nutzeraktion darf eine neue Bestätigung anfordern. Für die [Abnahme](docs/ios-native-preview.md#native-email-authentication--stage-2) beide Mailvorlagen, den Versand und das Wiederöffnen der App auf dem Gerät getrennt prüfen. Keine echten Codes oder Kontodaten protokollieren.

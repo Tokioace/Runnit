@@ -42,7 +42,7 @@ test('every Ghost network boundary is bounded and timeout cannot authorize anoth
  assert.equal((save.match(/\.insert\(/g)||[]).length,2);
  // The sole second insert requires a definitive optional-column rejection,
  // an active account lifetime and the original run ID; both calls are bounded.
- assert.match(save,/if \('max_accel_mps2' in payload && isGhostAccelerationColumnMissing\(response.status, response.error\)\) \{\s*if \(!measurementAccountCurrent\(isLive, assertAccount\)\) return;\s*payload = legacyPayload;\s*response = await withRequestDeadline\(signal => supabase.from\('ghost_run_sessions'\).insert\(payload\).abortSignal\(signal\)\);\s*\}/);
+ assert.match(save,/if \('max_accel_mps2' in payload && isGhostAccelerationColumnMissing\(response.status, response.error\)\) \{\s*if \(!measurementAccountCurrent\(isLive, assertAccount\)\) return;\s*payload = legacyPayload;\s*if \(!preview\) \{\s*forgetTrainingReceipt\(user.id, payload.id\);\s*await rememberTrainingReceipt\(payload, current\);\s*if \(!current\(\)\) return;\s*\}\s*response = await withRequestDeadline\(signal => supabase.from\('ghost_run_sessions'\).insert\(payload\).abortSignal\(signal\)\);\s*\}/);
  assert.equal((save.match(/withRequestDeadline\(signal => supabase.from\('ghost_run_sessions'\).insert\(payload\).abortSignal\(signal\)\)/g)||[]).length,2);
  const recovery=source.slice(source.indexOf('// A lost response can also prevent the initial readback.'),source.indexOf('const exportJson ='));
  assert.doesNotMatch(recovery,/\.insert\(|\.upsert\(|\.update\(/);

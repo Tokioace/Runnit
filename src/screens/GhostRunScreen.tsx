@@ -1,3 +1,5 @@
+import TrainingRecovery from '../components/race/TrainingRecovery';
+import { forgetTrainingReceipt, rememberTrainingReceipt, trainingColumns } from '../lib/trainingReceipt';
 import { locationPermission } from '../lib/locationPermission';
 import { legacySprint60 } from '../lib/legacySprint60';
 import { inspectPendingFinish } from '../lib/pendingDuelFinish';
@@ -253,6 +255,11 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
     setSaveCheck('idle');
     setSaveStatus('saving');
     setSavedMessage('');
+    const current = () => measurementAccountCurrent(isLive, assertAccount);
+    if (!preview) {
+      await rememberTrainingReceipt(payload, current);
+      if (!current()) return;
+    }
     let error: unknown = null;
     let uncertain = false;
     try {
@@ -262,6 +269,11 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
       if ('max_accel_mps2' in payload && isGhostAccelerationColumnMissing(response.status, response.error)) {
         if (!measurementAccountCurrent(isLive, assertAccount)) return;
         payload = legacyPayload;
+        if (!preview) {
+          forgetTrainingReceipt(user.id, payload.id);
+          await rememberTrainingReceipt(payload, current);
+          if (!current()) return;
+        }
         response = await withRequestDeadline(signal => supabase.from('ghost_run_sessions').insert(payload).abortSignal(signal));
       }
       error = response.error;
@@ -276,7 +288,7 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
     if (uncertain && measurementAccountCurrent(isLive, assertAccount)) {
       try {
         const { data, error: readError, status } = await withRequestDeadline(signal => supabase.from('ghost_run_sessions')
-          .select('id,user_id,target_distance_m,run_state,elapsed_ms,observed_distance_m,steps_count,gps_accepted,gps_rejected,motion_samples,motion_gaps,max_speed_mps,motion_permission,interrupted,source' + ('max_accel_mps2' in payload ? ',max_accel_mps2' : ''))
+          .select(trainingColumns('max_accel_mps2' in payload))
           .eq('user_id', user.id).eq('id', payload.id).abortSignal(signal).maybeSingle());
         if (status === 200 && readError === null && matchesGhostSave(payload, data)) {
           uncertain = false;
@@ -286,6 +298,7 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
     }
     if (!measurementAccountCurrent(isLive, assertAccount)) return;
     savePendingRef.current = false;
+    if (!preview && !uncertain) forgetTrainingReceipt(user.id, payload.id);
     if (uncertain) {
       uncertainSaveRef.current = payload;
       setSaveStatus('unknown');
@@ -1087,12 +1100,13 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
     const refresh = createFinishRefresh(async () => {
       if (!current() || document.visibilityState !== 'visible') return;
       const { data, error, status } = await withRequestDeadline(signal => supabase.from('ghost_run_sessions')
-        .select('id,user_id,target_distance_m,run_state,elapsed_ms,observed_distance_m,steps_count,gps_accepted,gps_rejected,motion_samples,motion_gaps,max_speed_mps,motion_permission,interrupted,source' + ('max_accel_mps2' in payload ? ',max_accel_mps2' : ''))
+        .select(trainingColumns('max_accel_mps2' in payload))
         .eq('user_id', payload.user_id).eq('id', payload.id).abortSignal(signal).maybeSingle(), 15000, recoveryController.signal);
       if (!current() || status !== 200 || error !== null || !matchesGhostSave(payload, data)) return;
       uncertainSaveRef.current = null;
       setSaveStatus('saved');
       setSaveCheck('confirmed');
+      if (!preview) forgetTrainingReceipt(payload.user_id, payload.id);
       setSavedMessage('Messzusammenfassung privat im Konto gespeichert. Keine Ranglistenwertung.');
       void refreshSaved().catch(() => {});
     }, () => { /* retain unknown status */ });
@@ -1536,6 +1550,8 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
               </section>
             )}
 
+            {!preview && phase === 'idle' && user.sessionSignal &&
+              <TrainingRecovery userId={user.id} session={user.sessionSignal} onConfirmed={refreshSaved}/>}
             {!isActive && !showSummary && savedRuns.length > 0 && (
               <section className="runnit-ghost-card">
                 <h2>DEINE LETZTEN MESSUNGEN</h2>

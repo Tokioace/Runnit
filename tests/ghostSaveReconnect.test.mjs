@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createFinishRefresh} from '../src/lib/finishRefresh.ts';
+import {forgetTrainingReceipt,trainingColumns} from '../src/lib/trainingReceipt.ts';
 const source=readFileSync(new URL('../src/screens/GhostRunScreen.tsx',import.meta.url),'utf8');
 
 test('reconnect readback is single-flight and retired reads cannot publish',async()=>{
@@ -52,7 +53,8 @@ function recoveryEffect(){
  const end=source.indexOf('  const exportJson =',start);
  assert.ok(start>=0&&end>start);
  const block=source.slice(start,end).replace('let assertAccount: () => void;','let assertAccount;');
- return new Function('useEffect','uncertainSaveRef','saveStatus','user','lifetime','beginAccountMutation','measurementAccountCurrent','createFinishRefresh','document','window','withRequestDeadline','supabase','matchesGhostSave','setSaveStatus','setSavedMessage','refreshSaved','verifySaveRef','setSaveCheck',block);
+ const run=new Function('useEffect','uncertainSaveRef','saveStatus','user','lifetime','beginAccountMutation','measurementAccountCurrent','createFinishRefresh','document','window','withRequestDeadline','supabase','matchesGhostSave','setSaveStatus','setSavedMessage','refreshSaved','verifySaveRef','setSaveCheck','preview','forgetTrainingReceipt','trainingColumns',block);
+ return (...args)=>run(...args,false,forgetTrainingReceipt,trainingColumns);
 }
 
 test('retired exact Ghost recovery aborts its read and cannot publish or restart',async()=>{

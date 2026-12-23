@@ -1,5 +1,6 @@
 declare const __RUNNIT_REVIEWED_REPLAY__:boolean;
 import { pendingReplayWithdrawals } from '../lib/duelReplayView';
+import TrainingRecovery from '../components/race/TrainingRecovery';
 import HistoryWithdrawal from '../components/race/HistoryWithdrawal';
 import {legacySprint60} from '../lib/legacySprint60';
 import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
@@ -168,6 +169,7 @@ function PersonalRuns({userId,session}:Props){
           <span><Timer size={16} aria-hidden/>Beste Zeit der Liste</span><strong>{time(fastest)}<Play size={16} fill="currentColor"/></strong>
         </button>}
     </header>
+    {!selected&&!routes&&!distance&&<TrainingRecovery userId={userId} session={session} onConfirmed={refresh}/>}
     {error?<p role="alert">{error} <button className="aero-button" onClick={refresh}>Erneut laden</button></p>:
       loading?<p role="status">Läufe werden geladen …</p>:<>
       {selection===undefined&&query.get('history')==='1'&&state?.historyTicket===null&&

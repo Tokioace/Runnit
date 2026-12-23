@@ -1,5 +1,11 @@
 # Lokale Abnahme für Street Rivals
 
+## Private Trainings nach einem Neustart
+
+- Für 50, 60 und 100 m mit und ohne das optionale Beschleunigungsfeld die Zuordnung aller Messwerte, die Kontotrennung, den Ablauf nach 24 Stunden und nicht verfügbaren Gerätespeicher prüfen. Dafür dient `tests/trainingReceipt.test.mjs`.
+- In `scripts/qa-account-street.mjs` den Prüfvermerk eines 100-m-Solos mit verlorener Antwort nach einem schnelleren Ghost wieder einlesen. Nach dem Neuladen muss eine um 1 ms falsche Zeit unbestätigt bleiben. Erst die passende Antwort bestätigt den Lauf. Kein weiterer Schreibzugriff auf die Trainingstabelle, kein GPS-Start und keine Änderung am schnelleren Ghost.
+- Noch offen auf dem iPhone mit freigegebenen Testkonten. Nach einem bestätigten Serverschreibvorgang die Antwort unterbrechen und die App vollständig beenden. Im zweiten Konto darf der Vermerk weder sichtbar sein noch eine Abfrage auslösen. Im ersten Konto unter „Meine Rennen“ den exakten Eintrag genau einmal bestätigen. Auch Speichern ohne Kontoeintrag prüfen.
+
 ## Profilbild bei knappem Speicher
 
 - Das Vollbild im Profil hat nach dem Speichern auf Chromium 352 × 752 Bildpunkte. Für „Meine Looks“ bleibt es bei 176 × 376. Bei beiden Figuren dieselbe Pose und Kleidung bei gleicher Darstellungsgröße vergleichen. Der Lauf prüft in beiden Perspektiven zusätzlich die Zuordnung im gemeinsamen 60-m-Replay.
