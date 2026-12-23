@@ -67,7 +67,7 @@ export default function RouteEditor({course,userId,sessionSignal,saveLocal,saveR
   const issue=routeIssue(points)
   const {distance,defaultName,loop,requestedLoop}=courseSummary(points,stops)
   const step=stops.length<2?0:!manual&&!chosen?1:2
-  const localNotice=allowStart?'Beim Schließen des Tabs verfallen Strecke und Zeiten.':'Nur in diesem Tab. Beim Neuladen oder Abmelden geht der Entwurf verloren.'
+  const localNotice=allowStart?'Strecke und Zeiten bleiben nur für diese Sitzung erhalten.':'Beim App-Neustart oder Abmelden geht der Entwurf verloren.'
   const original=course?.points??empty
   // A tool switch alone does not change the geometry. Undoing every edit
   // should also let the runner leave without a warning.
@@ -180,7 +180,7 @@ export default function RouteEditor({course,userId,sessionSignal,saveLocal,saveR
       {step===2&&<>
         <label className="rt-name"><PencilLine size={18}/><input aria-label="Streckenname" maxLength={64} disabled={busy} value={name} onChange={e=>{rename(e.target.value);warn('')}} placeholder={defaultName}/></label>
         {userId&&saveRoute&&<div className="rt-storage" role="group" aria-label="Speicherort">
-          <button aria-pressed={visibility==='device'} disabled={busy} onClick={()=>{share('device');warn('')}}><Smartphone size={17}/>Dieser Tab</button>
+          <button aria-pressed={visibility==='device'} disabled={busy} onClick={()=>{share('device');warn('')}}><Smartphone size={17}/>Diese Sitzung</button>
           <button aria-pressed={visibility==='private'} disabled={busy} onClick={()=>{share('private');warn('')}}><LockKeyhole size={17}/>Privat</button>
           {allowPublic&&<button aria-pressed={visibility==='public'} disabled={busy} onClick={()=>{share('public');warn('')}}><Globe size={17}/>Öffentlich</button>}
         </div>}
@@ -202,7 +202,7 @@ export default function RouteEditor({course,userId,sessionSignal,saveLocal,saveR
           <button disabled={busy||!!issue} onClick={()=>save(false)} className={allowStart?'aero-button':'aero-cta'}
             aria-label={accountStorage?undefined:'Strecke speichern'} aria-describedby={accountStorage?storageNote:undefined}>
             {accountStorage?(busy?'Speichern …':visibility==='private'?<><LockKeyhole size={18} aria-hidden/>Privat speichern</>:
-              <><Smartphone size={18} aria-hidden/>Nur im Tab behalten</>):'Speichern'}
+              <><Smartphone size={18} aria-hidden/>Nur vorübergehend behalten</>):'Speichern'}
           </button>
           {allowStart&&<button disabled={busy||!!issue} onClick={()=>save(true)} className="aero-cta"><Flag size={18}/>{busy?'Speichern …':'Speichern & zum Start'}</button>}
         </div>

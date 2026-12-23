@@ -17,7 +17,7 @@ export function practiceCourses(owner?:string):Course[]{
 }
 function persist(owner:string|undefined,rows:Course[]){
   try{sessionStorage.setItem(key(owner),JSON.stringify(rows))}
-  catch{throw Error('Kein Speicher im Browser verfügbar. Prüfe den privaten Modus oder lösche alte Strecken.')}
+  catch{throw Error('Für diese Sitzung ist kein Speicherplatz verfügbar.')}
 }
 export function keepPractice(owner:string|undefined,name:string,points:Point[],parent?:string){
   const issue=routeIssue(points)
@@ -30,7 +30,7 @@ export function keepPractice(owner:string|undefined,name:string,points:Point[],p
 export function keepPracticeTime(owner:string|undefined,id:string,points:Progress[],ms:number){
   const rows=practiceCourses(owner)
   const course=rows.find(c=>c.id===id)
-  if(!course)throw Error('Die private Strecke ist nicht mehr in diesem Tab.')
+  if(!course)throw Error('Diese Strecke ist nicht mehr verfügbar.')
   const time={id:crypto.randomUUID(),user_id:owner||'guest',name:'Du',ms,points,created:Date.now(),eligible:0}
   course.history=[...course.history,time].sort((a,b)=>a.ms-b.ms).slice(0,10)
   persist(owner,rows)

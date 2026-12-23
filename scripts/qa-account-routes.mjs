@@ -243,7 +243,7 @@ try {
       await page.locator('.rt-choices button').first().click()
       const selected=await name.getAttribute('placeholder')
       assert.match(selected,/^Street Run · /)
-      await button('Nur im Tab behalten').click()
+      await button('Nur vorübergehend behalten').click()
       await page.getByRole('heading',{name:selected,exact:true}).waitFor()
       await page.getByText('A → B',{exact:true}).waitFor()
       await capture('offset-detail')
@@ -265,7 +265,7 @@ try {
     assert.equal(await button('Öffentlich').count(),0)
     if (enabled) {
       await button('Privat').waitFor()
-      assert.equal(await button('Dieser Tab').getAttribute('aria-pressed'),'true')
+      assert.equal(await button('Diese Sitzung').getAttribute('aria-pressed'),'true')
       assert.equal(await button('Privat').getAttribute('aria-pressed'),'false')
       assert.equal(writes,0)
       await button('Privat').click()
@@ -279,7 +279,7 @@ try {
     await page.evaluate(() => window.scrollTo(0,0))
     await capture('editor')
     if (!enabled && width>=390 && height>530) {
-      const save=await button('Nur im Tab behalten').boundingBox()
+      const save=await button('Nur vorübergehend behalten').boundingBox()
       const dock=await page.locator('.runnit-game-dock,.aero-dock').boundingBox()
       assert.ok(save.y+save.height<=dock.y,'Save hidden by dock at '+width)
     }
@@ -475,7 +475,7 @@ try {
       console.log(width,'ok: private opt-in, lost acknowledgement, owner readback, account switch and delete')
       continue
     }
-    await button('Nur im Tab behalten').click()
+    await button('Nur vorübergehend behalten').click()
     await page.waitForURL(/^http:\/\/127\.0\.0\.1:4173\/routes\?id=local-[a-f0-9-]+$/)
     const detail = page.url()
     const original = new URL(detail).searchParams.get('id')
@@ -488,7 +488,7 @@ try {
     await button('Rundkurs schließen').click()
     await page.getByRole('heading',{name:/4 Punkte/}).waitFor()
     await page.getByLabel('Streckenname').fill(title+' Loop')
-    await button('Nur im Tab behalten').click()
+    await button('Nur vorübergehend behalten').click()
     await page.locator('h1').filter({hasText:title+' Loop'}).waitFor()
     const version = new URL(page.url()).searchParams.get('id')
     assert.match(version,/^local-[a-f0-9-]+$/)

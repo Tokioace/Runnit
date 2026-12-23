@@ -171,11 +171,11 @@ try {
       await coordinates.click()
       await page.getByRole('heading',{name:/3 Punkte/}).waitFor()
       await page.getByLabel('Streckenname').fill('Aero Park')
-      await button('Dieser Tab').click()
+      await button('Diese Sitzung').click()
       await button('Strecke speichern').click()
       await page.waitForURL(url=>url.pathname==='/routes'&&/^local-/.test(url.searchParams.get('id')))
       await page.getByRole('heading',{name:'Aero Park',exact:true}).waitFor()
-      await page.getByText('In diesem Tab · Street Routes',{exact:true}).waitFor()
+      await page.getByText('Diese Sitzung · Street Routes',{exact:true}).waitFor()
       await sketch.waitFor()
       await capture('routes-detail')
     }

@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Bei Strecken zwischen „Diese Sitzung“ und „Privat“ unterscheiden. Auf dem iPhone keine Browserbegriffe für Entwürfe verwenden. Eine dauerhafte Speicherung im Konto erst nach Bestätigung anzeigen.
+
 Eine gemeinsame Beta auf dem bestehenden Zweig. Kein zusätzlicher Testbranch. Bei der Übernahme von 951 die Installationsdatei und den Schlüsselbund erhalten. Die Zeitgrenze für gemeinsame Replays gilt auch bei pausierter WebView. Vor Aktivierung den [Löschlauf](docs/duel-replay.md#ablauf-und-löschung) samt Rückstand und Wiederanlauf prüfen. Die bestehende Bereinigung abgelaufener Duelle auf RUNNIT-BETA hat zehn erfolgreiche Minutenläufe gezeigt. Sie umfasst keine Replays.
 
 Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritte. Die [Entwicklung V173 bis V259](docs/archive/agents-v173-v259.md) enthält die bisherigen Entscheidungen, Risiken und Nachweise. Die darin benannten Abnahmen gelten fort, soweit sie nicht inzwischen belegt oder durch eine neuere Entscheidung ersetzt sind.

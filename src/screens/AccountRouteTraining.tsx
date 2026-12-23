@@ -360,7 +360,7 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
           <span id={storageLabel}>Training für diese Sitzung merken</span>
           <small id={optional}>Optional</small>
         </label>
-        {remember && <p>Bis zum Neuladen oder Abmelden bleiben fünf Zeiten und dein bester Ghost im Speicher. Im Ziel erhältst du einmal 50 XP für diese Sitzung. Keine GPS-Positionen.</p>}
+        {remember && <p>Bis zum App-Neustart oder Abmelden bleiben fünf Zeiten und dein bester Ghost im Speicher. Im Ziel erhältst du einmal 50 XP für diese Sitzung. Keine GPS-Positionen.</p>}
         <label className="rt-verify rt-choice"><input type="checkbox" required checked={confirmed} onChange={event=>{
           agree(event.target.checked);
           if (event.target.checked && readPref(userId,'audio')==='on') void unlockRaceAudio();

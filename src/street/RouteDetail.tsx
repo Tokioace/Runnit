@@ -65,7 +65,7 @@ export default function Detail({course:c,userId}:{course:Course,userId?:string})
   }
   const start=destination(selected?'&ghost='+encodeURIComponent(selected.id):'')
   return <>
-    <CourseHeading course={c} visibility={local?'In diesem Tab':c.public?'Öffentlich':'Privat'} editable={local||userId===c.owner}/>
+    <CourseHeading course={c} visibility={local?'Diese Sitzung':c.public?'Öffentlich':'Privat'} editable={local||userId===c.owner}/>
     <RouteMap points={c.points} stops={endpoints}/>
     <div className="rt-times">
       {board.length>0&&<button className="aero-glass" onClick={()=>pick(board[0].id)}>
@@ -90,7 +90,7 @@ export default function Detail({course:c,userId}:{course:Course,userId?:string})
     <Elevation points={c.points}/>
     {c.history.length>0&&<section className="st-box aero-glass rt-history">
       {local?<h2><Timer size={21}/>Zeiten &amp; Ghosts</h2>:<div className="rt-switch">{['Rangliste','Verlauf'].map(t=><button key={t} aria-pressed={t===tab} onClick={()=>view(t)}>{t}</button>)}</div>}
-      <p>{!rows.length?'Noch keine Zeiten.':local?'Deine zehn besten Trainingszeiten in diesem Tab':tab==='Rangliste'?'Geteilte Bestzeiten · ungeprüfte Testwertung':'Eigene Aufzeichnungen dieser Version'}</p>
+      <p>{!rows.length?'Noch keine Zeiten.':local?'Deine zehn besten Trainingszeiten dieser Sitzung':tab==='Rangliste'?'Geteilte Bestzeiten · ungeprüfte Testwertung':'Eigene Aufzeichnungen dieser Version'}</p>
       {rows.map(r=><button className="st-row" key={r.id} onClick={()=>pick(r.id===ghost?'':r.id)} aria-pressed={ghost===r.id}
         data-own={tab==='Rangliste'&&r.user_id===userId||undefined}>
         {tab==='Rangliste'?<>
@@ -105,7 +105,7 @@ export default function Detail({course:c,userId}:{course:Course,userId?:string})
       <Link className="aero-cta" to={start}>Ghost herausfordern</Link><Replay key={selected.id} mode="route" path={c.points} userId={userId} points={selected.points} distance={c.meters} ms={selected.ms}/>{selected.user_id===userId&&Boolean(selected.eligible)&&<button className="aero-button" onClick={()=>withdraw(selected.id)}>Zeit nicht mehr teilen</button>}</>}
       {ghost&&<button className="aero-button" onClick={()=>pick('')}>Ghost abwählen</button>}
     </section>}
-    {local&&<button className="aero-button" onClick={()=>{if(confirm('Strecke und Trainingszeiten aus diesem Tab löschen?')){deletePractice(userId,c.id);navigate({},{replace:true})}}}><Trash2 size={16}/>Strecke löschen</button>}
+    {local&&<button className="aero-button" onClick={()=>{if(confirm('Strecke und Trainingszeiten dieser Sitzung löschen?')){deletePractice(userId,c.id);navigate({},{replace:true})}}}><Trash2 size={16}/>Strecke löschen</button>}
     {c.owner===userId&&Boolean(c.public)&&<button className="aero-button" onClick={()=>withdraw()}><LockKeyhole size={18}/>Version privat machen</button>}
   </>
 }

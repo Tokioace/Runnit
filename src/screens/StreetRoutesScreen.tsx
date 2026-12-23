@@ -185,7 +185,7 @@ function Drafts({id, editing, owner, sessionSignal, training, beginAccountMutati
         : course ? <>
           <CourseHeading course={course} visibility={local?'Entwurf':'Eigene Version'} editable/>
           {local && <p className="rt-retention rt-draft-note">
-            <strong>Entwurf verfällt beim Neuladen oder Abmelden.</strong> Weg vor Ort prüfen.
+            <strong>Entwurf verfällt beim App-Neustart oder Abmelden.</strong> Weg vor Ort prüfen.
           </p>}
           <RouteMap points={course.points} stops={stops} requireMapConsent sessionSignal={sessionSignal} />
           <AccountCourseHistory course={course} userId={owner} sessionSignal={sessionSignal}/>
@@ -204,7 +204,7 @@ function Drafts({id, editing, owner, sessionSignal, training, beginAccountMutati
           {!!cards.length && notice}
           {!cards.length && storage==='unavailable' && notice}
           {storage === 'ready' && !remote.length && <p>Wähle beim Speichern „Privat“, um eine Strecke in deinem Konto zu sichern.</p>}
-          {!!courses.length && <p>Entwürfe gehen beim Neuladen oder Abmelden verloren.</p>}
+          {!!courses.length && <p>Entwürfe gehen beim App-Neustart oder Abmelden verloren.</p>}
           {remote.length === 100 && <p>Die letzten 100 privaten Versionen</p>}
         </CourseDirectory>}
       </Suspense>

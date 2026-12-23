@@ -187,7 +187,7 @@ export default function AccountPlans({userId,session,peer,fromCalendar,initialDi
         if(blocked)return;
         const sorted=proposalTimes(slots,Date.now());
         if(!sorted){tick(Date.now());return;}
-        if(typeof crypto?.randomUUID!=='function'){warn('Für eine sichere Anfrage ist ein aktueller Browser erforderlich.');return;}
+        if(typeof crypto?.randomUUID!=='function'){warn('Sichere Anfrage nicht möglich. Prüfe, ob ein Systemupdate verfügbar ist.');return;}
         void request({action:'propose',id:crypto.randomUUID(),distance,slots:sorted});
       }}>
         <div className="soc-tabs aero-glass" role="group" aria-label="Distanz">

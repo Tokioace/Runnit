@@ -243,11 +243,12 @@ export async function inspectRouteStorageRetry(browser,root,output,{session,orig
     assert.equal(probes,1)
     assert.equal(await button('Privat').count(),0)
     async function checkDestination(label,description){
+      assert.doesNotMatch(await page.locator('.rt-editor').innerText(),/\bTabs?\b/i)
       const note=await button(label).evaluate(el=>document.getElementById(el.getAttribute('aria-describedby'))?.textContent)
       assert.match(note,description)
     }
-    const temporary=/Neuladen oder Abmelden/
-    await checkDestination('Nur im Tab behalten',temporary)
+    const temporary=/App-Neustart oder Abmelden/
+    await checkDestination('Nur vorübergehend behalten',temporary)
     await capture('failed')
     const dialog=page.getByRole('dialog',{name:'Planung verlassen?'})
     const back=page.locator('.rt-titlebar a')
@@ -266,9 +267,9 @@ export async function inspectRouteStorageRetry(browser,root,output,{session,orig
     await button('Privat').waitFor()
     assert.equal(await page.getByLabel('Streckenname').inputValue(),name)
     assert.equal(await page.locator('.rt-choices button').nth(1).getAttribute('aria-pressed'),'true')
-    assert.equal(await button('Dieser Tab').getAttribute('aria-pressed'),'true')
+    assert.equal(await button('Diese Sitzung').getAttribute('aria-pressed'),'true')
     assert.equal(await button('Privat').getAttribute('aria-pressed'),'false')
-    await checkDestination('Nur im Tab behalten',temporary)
+    await checkDestination('Nur vorübergehend behalten',temporary)
     await capture('restored')
     await button('Privat').click()
     assert.deepEqual([probes,searches,writes],[2,1,0])

@@ -222,7 +222,7 @@ function WalkingLab({ walkingCalibration }: LabProps) {
     });
     } catch {
       stop();
-      setStatus('GPS konnte nicht gestartet werden · Berechtigung/Browser prüfen');
+      setStatus('GPS konnte nicht gestartet werden · Standortzugriff prüfen');
       return;
     }
     ticker.current = setInterval(() => { if (recording.current) setElapsed(Math.round((performance.now() - start.current) / 1000)); }, 1000);
@@ -473,7 +473,7 @@ function WalkingLab({ walkingCalibration }: LabProps) {
             </div>
             <p className="text-xs text-amber-200">Echte IMU-Sensorlücken über 250 ms: {motionGaps.length} insgesamt, {visibleGaps.length} im Ausschnitt (gelb). Längste Unterbrechung: {(summarizeImuGaps(motionGaps).longestGapMs / 1000).toFixed(2)} s; gesamte Lückenzeit: {(summarizeImuGaps(motionGaps).totalGapMs / 1000).toFixed(2)} s. Diagramm-Ausdünnung wird nicht als Sensorlücke gezählt.</p>
             <p className="text-xs text-white/60">Orange Punkte unten: {candidates.filter(p => p.reason !== 'accepted').length} verworfene Kandidaten. Die Achsen sind gerätebezogen.</p>
-            <p className="text-xs text-white/60">Zeitauflösung: Achse 2 s, Schieberegler 0,1 s · Im Ausschnitt {accepted.length} gezählte Schritte · Gesamter Test: {report.detectedSteps}. Diagramm zeigt eine reduzierte Signalstichprobe, Marker stammen aus der vollständigen Schritterkennung. Nur im Browser-Arbeitsspeicher.</p>
+            <p className="text-xs text-white/60">Zeitauflösung: Achse 2 s, Schieberegler 0,1 s · Im Ausschnitt {accepted.length} gezählte Schritte · Gesamter Test: {report.detectedSteps}. Diagramm zeigt eine reduzierte Signalstichprobe, Marker stammen aus der vollständigen Schritterkennung. Nur im Arbeitsspeicher.</p>
           </div>
         );
       })()}

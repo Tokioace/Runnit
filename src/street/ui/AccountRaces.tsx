@@ -70,7 +70,7 @@ function TrackDraft({track,distance,session}:{track:Track;distance:Distance;sess
       <Route size={18} aria-hidden/>Als Entwurf öffnen
     </button>
     {error && <p role="alert">{error}</p>}
-    <p>Street Routes · Nur bis zum Neuladen oder Abmelden. Im Editor kannst du die Strecke privat speichern.</p>
+    <p>Street Routes · Entwurf bis zum App-Neustart oder Abmelden. Im Editor kannst du die Strecke privat speichern.</p>
   </>;
 }
 

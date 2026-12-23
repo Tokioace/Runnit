@@ -113,6 +113,6 @@ export function screenWakeLockMessage(status: ScreenWakeLockStatus): string {
     case 'hidden': return 'App im Hintergrund. Messung möglicherweise unterbrochen.';
     case 'blocked': return 'Sperre bleibt möglich. Bildschirm bitte anlassen.';
     case 'released': return 'Bildschirm anlassen. Eine Sperre kann die Messung unterbrechen.';
-    case 'unsupported': return 'Browser kann die Sperre nicht verhindern. Bildschirm anlassen.';
+    case 'unsupported': return 'Eine automatische Sperre ist möglich. Bildschirm bitte anlassen.';
   }
 }

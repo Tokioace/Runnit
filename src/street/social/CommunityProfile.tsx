@@ -194,7 +194,7 @@ function Profile({id,me}:{id:string,me:string}) {
               </div>
               {canPin ? <button className="aero-glass soc-pin" aria-label={a.name+' im Profil'} aria-pressed={pinned} onClick={()=>{
                 const saved=writePref(me,'medal',pinned?'':a.id);
-                notify(saved ? (pinned?'Abzeichen entfernt.':a.name+' ist jetzt dein Abzeichen.') : 'Speichern nicht möglich. Prüfe deinen Browserspeicher.');
+                notify(saved ? (pinned?'Abzeichen entfernt.':a.name+' ist jetzt dein Abzeichen.') : 'Speichern nicht möglich. Prüfe den verfügbaren Speicherplatz.');
               }}>{pinned?<PinOff size={19}/>:<Pin size={19}/>}</button>
                 :<strong>{a.earned?'+':<small>Offen</small>}{a.xp} XP</strong>}
             </div>;

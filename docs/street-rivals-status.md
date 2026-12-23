@@ -4,6 +4,12 @@ Stand 23. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Strecken auf dem iPhone
+
+„Diese Sitzung“ und „Nur vorübergehend behalten“ bezeichnen den Entwurf im Arbeitsspeicher. Ein App-Neustart oder Abmelden verwirft ihn. Die private Speicherung erfordert weiterhin eine ausdrückliche Auswahl und eine Bestätigung vom Server. Wenn die Verbindung zurückkehrt, bleibt der Entwurf vorübergehend, bis die Person selbst „Privat“ wählt und speichert.
+
+Lokal bestanden 402 Node-Tests zu Strecken, GPS und verwandten Funktionen. Chromium bestätigte 17 Trainingsszenarien. Die Speicherprüfung mit simuliertem Server umfasst den Ausfall und die Rückkehr der Verbindung, die unbestätigte Speicherung und die Warnung beim Verlassen. Ein Test auf dem iPhone mit einem eigenen Testkonto steht aus.
+
 ## Kontenerhalt und Replay
 
 Beim Update von 951 führt eine unlesbare oder beschädigte Installationsdatei zum Abbruch des Zugriffs. Der Schlüsselbund bleibt in diesem Fall erhalten. Der Replay-Client berücksichtigt bei unterbrochener WebView zusätzlich die verstrichene Systemzeit. Fünf neue Regressionstests scheiterten vor der Änderung. Danach bestanden alle 63 Replay-Tests.

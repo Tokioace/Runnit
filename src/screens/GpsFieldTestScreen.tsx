@@ -150,7 +150,7 @@ export default function GpsFieldTestScreen() {
     if (!mountedRef.current || document.hidden ||
         (phaseRef.current !== 'idle' && phaseRef.current !== 'error')) return;
     if (!('geolocation' in navigator)) {
-      setStatus('Dieser Browser unterstützt keine GPS-Ortung.');
+      setStatus('GPS-Ortung ist nicht verfügbar. Prüfe die Ortungsdienste.');
       setCurrentPhase('error');
       return;
     }
@@ -243,7 +243,7 @@ export default function GpsFieldTestScreen() {
         stopWatching();
       }, GPS_OPTIONS);
     } catch {
-      setStatus('GPS konnte nicht gestartet werden. Bitte Browserberechtigungen prüfen.');
+      setStatus('GPS konnte nicht gestartet werden. Bitte Standortzugriff prüfen.');
       setCurrentPhase('error');
       stopWatching();
     }

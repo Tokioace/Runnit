@@ -1208,7 +1208,7 @@ try {
       if(scene==='track-draft'){
         const sketch=page.locator('.rt-map[data-map=sketch]')
         const draft=page.locator('.rt-draft-note')
-        assert.match(await draft.textContent(),/Neuladen oder Abmelden/)
+        assert.match(await draft.textContent(),/App-Neustart oder Abmelden/)
         const dock=await page.locator('.aero-base').boundingBox()
         for(const target of [draft,sketch.locator('.rt-locate'),sketch.locator('.rt-state'),
           page.getByRole('link',{name:'GPS-Training',exact:true})]){

@@ -27,13 +27,13 @@ function Directory({userId}:Account){
   useEffect(()=>{
     const c=new AbortController()
     api<Tile[]>('routes.list',{},c.signal).then(rows=>{
-      if(!c.signal.aborted)set(rows.map(row=>courseCard({...row,points:JSON.parse(row.points)},onDevice(row.id)?'dieser Tab':row.public?'öffentlich':'privat',row.mine)))
+      if(!c.signal.aborted)set(rows.map(row=>courseCard({...row,points:JSON.parse(row.points)},onDevice(row.id)?'diese Sitzung':row.public?'öffentlich':'privat',row.mine)))
     }).catch(e=>{if(!c.signal.aborted)warn(e.message)})
     return ()=>c.abort()
   },[])
-  const saved=useMemo(()=>practiceCourses(userId).map(r=>courseCard(r,'dieser Tab',true)),[userId])
+  const saved=useMemo(()=>practiceCourses(userId).map(r=>courseCard(r,'diese Sitzung',true)),[userId])
   const cards=useMemo(()=>[...saved,...(rows||[])],[saved,rows])
-  return <CourseDirectory cards={cards} waiting={error?<p role="alert">{error} Du kannst in diesem Tab trainieren.</p>:
+  return <CourseDirectory cards={cards} waiting={error?<p role="alert">{error} Du kannst trotzdem trainieren.</p>:
     !rows&&!saved.length?<p role="status">Strecken laden …</p>:null}/>
 }
 function PreviewEditor({userId,course}:Account & {course?:Course}){
@@ -51,7 +51,7 @@ export default function Streets({userId}:Account){
     if(onDevice(id)){
       const saved=practiceCourses(userId).find(c=>c.id===id)
       if(saved)set(saved)
-      else warn('Diese private Strecke ist in diesem Tab nicht mehr verfügbar.')
+      else warn('Diese Strecke ist nicht mehr verfügbar.')
       return
     }
     if(!id)return

@@ -30,7 +30,7 @@ export default function AccountCourseHistory({course,userId,sessionSignal}:Props
     <Link to={'?run='+encodeURIComponent(course.id)} className="aero-cta"><Flag size={18}/> GPS-Training</Link>
     {best && <section className="aero-glass st-box rt-history">
       <h2><Trophy size={19}/> Diese Sitzung</h2>
-      <p>Training ohne Wertung · bis zum Neuladen oder Abmelden</p>
+      <p>Training ohne Wertung · bis zum App-Neustart oder Abmelden</p>
       {times.map((ms,index)=><div className="st-row" key={index}>
         <span>{index===0?'Letzter Lauf':index===1?'Ein Lauf zuvor':index+' Läufe zuvor'}</span>
         <strong>{formatRaceClock(ms)}</strong>

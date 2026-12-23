@@ -79,7 +79,7 @@ function Lookup({ points, sessionSignal }: Props) {
     <summary><MountainSnow aria-hidden size={21} /> Höhenprofil <ChevronDown aria-hidden size={19} /></summary>
     {profile ? <Plot profile={profile} /> : <div>
       {points.length < 2 ? <p>Lege zuerst Start und Ziel fest.</p>
-        : typeof createImageBitmap !== 'function' ? <p>Dieser Browser unterstützt keine Höhenvorschau.</p>
+        : typeof createImageBitmap !== 'function' ? <p>Die Höhenvorschau ist auf diesem Gerät nicht verfügbar.</p>
         : <>
           <p>Beim Laden erhält Amazon Web Services deine IP-Adresse und bis zu acht Kartenkachel-IDs. Daraus lässt sich die ungefähre Lage auch privater Strecken ableiten. Die genauen Wegpunkte werden nicht an AWS gesendet.</p>
           <button type="button" className="aero-button" onClick={busy ? cancel : load}>{busy ? 'Laden abbrechen' : 'Höhen von AWS laden'}</button>

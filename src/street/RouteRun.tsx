@@ -231,7 +231,7 @@ export default function RouteRun({course,userId,ghost,duel}:Props){
             if(fixes.length<4)throw Error('Zu wenige Messpunkte für den Zieleinlauf.')
             fixes.length=0
             try{keepPracticeTime(userId,course.id,result.trace,ms);warn('')}
-            catch{warn('Dein Ergebnis konnte in diesem Tab nicht gespeichert werden.')}
+            catch{warn('Dein Ergebnis konnte nicht für diese Sitzung gespeichert werden.')}
             saveTrace(result.trace);set('finished');return
           }
           // A lost response is not a rejected run. Once the upload starts,
@@ -337,7 +337,7 @@ export default function RouteRun({course,userId,ghost,duel}:Props){
       {!locating&&<CoursePreview path={course.points} distance={course.meters} userId={userId}/>}
     </div>}
     {done?<>{duel&&standing?.state!=='completed'&&<p role="status">{standing?.state==='aborted'?'Kein Duellergebnis.':'Warte auf die zweite bestätigte Zeit …'}</p>}
-      {local&&<p role="status">{note||'Privates Training · nur in diesem Tab · keine Rangwertung'}</p>}
+      {local&&<p role="status">{note||'Privates Training · nur für diese Sitzung · keine Rangwertung'}</p>}
       <Result pendingDuel={pendingDuel} path={course.points} userId={userId} routeId={course.id} id={ticket.current} mode="route" ms={step.ms} distance={course.meters} points={trace} opponentMs={duel ? standing?.state==='completed' ? standing.opponentMs : undefined : ghost?.ms}/></>:
       <div className="st-box aero-glass">
         {active||phase==='saving'?<>
@@ -365,12 +365,12 @@ export default function RouteRun({course,userId,ghost,duel}:Props){
             <span>START IN</span><strong key={count}>{count}</strong>
             <progress max={10} value={count} aria-label="Sekunden bis zum Start"/>
           </div>:locating?<p className="rt-consent">
-            {local?'Nur in diesem Tab':share?'Zeit und Ghost öffentlich':duel?'Zeit für deinen Gegner sichtbar':'Privater Verlauf'}
+            {local?'Nur für diese Sitzung':share?'Zeit und Ghost öffentlich':duel?'Zeit für deinen Gegner sichtbar':'Privater Verlauf'}
             {' · '}{duel?'Gemeinsamer Start bei A':'Automatischer Start bei A'}
           </p>:<>
           {inLobby?<p className="rt-disclosure">GPS-Spur zur Prüfung an den Testserver. Dein Gegner sieht deine Zeit.</p>:<>
           <p className="rt-signal"><b>{duel?'Gemeinsamer Countdown bei A.':'Start mit genauem GPS bei A.'}</b> Display anlassen, Blick auf den Weg.</p>
-          <p>{local?'Training in diesem Tab. GPS-Daten bleiben auf deinem Gerät.':'GPS-Spur zur Prüfung an den Testserver. Zeit und Fortschritt im Verlauf.'}{duel&&' Dein Gegner sieht deine Zeit.'}</p>
+          <p>{local?'Training nur für diese Sitzung. GPS-Daten bleiben auf deinem Gerät.':'GPS-Spur zur Prüfung an den Testserver. Zeit und Fortschritt im Verlauf.'}{duel&&' Dein Gegner sieht deine Zeit.'}</p>
           </>}
           <label className="rt-verify"><input type="checkbox" checked={ready} disabled={busy} onChange={e=>{agree(e.target.checked);if(e.target.checked&&readPref(userId,'audio')==='on')void unlockRaceAudio()}}/> Strecke und Auslauf vor Ort geprüft</label>
           {Boolean(course.public)&&<label className="rt-post-time"><input type="checkbox" disabled={busy} checked={share} onChange={e=>publish(e.target.checked)}/> Zeit und Ghost öffentlich teilen</label>}

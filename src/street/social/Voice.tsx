@@ -65,7 +65,7 @@ export default function Voice({send,busy}:{send:(data:string,nonce:string,done:(
     };
   },[]);
 
-  if(!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder==='undefined') return <p>Sprachnachrichten sind in diesem Browser nicht verfügbar.</p>;
+  if(!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder==='undefined') return <p>Sprachnachrichten sind auf diesem Gerät nicht verfügbar.</p>;
   const visible=()=>!document.hidden && panel.current?.closest('details')?.open;
   async function record() {
     if(phase!=='idle'||busy||!visible())return;

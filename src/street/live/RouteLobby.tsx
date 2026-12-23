@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Flag, UsersRound } from 'lucide-react';
 import { duelMonotonicDeadline, estimateDuelClock } from '../../lib/duelClock';
 import { isFreshLiveGpsFix, MAX_ACCURACY_M } from '../../lib/sprintGps';
+import { locationPermission } from '../../lib/locationPermission';
 import { api } from '../api';
 import { meters, validPoint, type Point } from '../geometry';
 import { readPosition } from '../position';
@@ -64,7 +65,7 @@ function Lobby({userId,routeId,origin,onStart}:Props) {
       probe.current = undefined;
       setGps({state:'pass',text});
       dispatch.current?.('ready',match.lobby);
-    },error=>fail(error?.code===1 ? 'Standort gesperrt. Bitte im Browser erlauben.' :
+    },error=>fail(error?.code===1 ? 'Standort gesperrt. '+locationPermission().short+'.' :
       'Kein GPS-Signal. Standort aktivieren und im Freien erneut prüfen.'),
     {enableHighAccuracy:true,maximumAge:0,timeout:15000},request.signal);
   }
