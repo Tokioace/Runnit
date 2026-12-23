@@ -181,6 +181,7 @@ function Drafts({id, editing, owner, sessionSignal, training, beginAccountMutati
         : editing ? <Editor userId={owner} course={course} sessionSignal={sessionSignal}
           accountStorage={storage} retryStorage={() => retry(n=>n+1)}
           saveRoute={storage === 'ready' ? writePrivate : undefined}
+          checkSave={storage === 'ready' ? writePrivate.confirm : undefined}
           saveLocal={(name,points,parent) => saveDraft(sessionSignal, name, points, parent)}/>
         : course ? <>
           <CourseHeading course={course} visibility={local?'Entwurf':'Eigene Version'} editable/>

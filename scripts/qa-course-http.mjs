@@ -1,15 +1,75 @@
 // Called only by qa-sprint-http.mjs on the disposable, upgraded 951 clone.
 import {isDeepStrictEqual as same} from 'node:util';
 import {lengthOf} from '../src/street/geometry.ts';
+import {privateCourseWriter} from '../src/db/privateCourses.ts';
+import {createAuthSessionLifetime} from '../src/lib/authSessionLifetime.ts';
+
+const fields='id,user_id,name,points,meters,parent_id,created_at';
+const coursePath=(owner,id)=>'/private_courses?select='+fields+'&user_id=eq.'+owner+'&id=eq.'+id;
+
+// Exercise the real writer and session checks. Only Auth and the lost
+// replies are simulated. The insert and final lookup go through PostgREST.
+async function saveAfterConnectionLoss({call,check,modern,owner,ownerId},name,points){
+  const login={user:{id:ownerId},access_token:owner,expires_at:Math.floor(Date.now()/1000)+90};
+  const lifetime=createAuthSessionLifetime();
+  const session=lifetime.update(login);
+  const signal=AbortSignal.timeout(15000);
+  const draft={name,points,public:false};
+  let writes=0,reads=0,committed;
+  const lost={status:503,data:null,error:{message:'Offline'}};
+  function authorized(send){
+    return {setHeader(key,value){
+      check(key==='Authorization'&&value==='Bearer '+owner,'course session binding');
+      return {abortSignal:send};
+    }};
+  }
+  const client={
+    auth:{
+      getSession:async()=>({data:{session:login},error:null}),
+      getUser:async token=>({data:{user:token===owner?login.user:null},error:null}),
+    },
+    rpc(fn,body){
+      check(++writes===1&&fn==='save_private_course'&&same(body,{
+        p_user_id:ownerId,p_id:body.p_id,p_name:name,p_points:points,p_parent_id:null,
+      }),'one private route write');
+      return authorized(async s=>{
+        const reply=await call('/rpc/'+fn,owner,modern,body,s);
+        if(reply.status===200&&reply.data===body.p_id)committed=body.p_id;
+        return lost;
+      });
+    },
+    from(table){
+      const filters=[];
+      return {
+        select(columns){check(table==='private_courses'&&columns===fields,'course read fields');return this;},
+        eq(key,value){filters.push([key,value]);return this;},
+        ...authorized(async s=>{
+          check(same(filters,[['user_id',ownerId],['id',committed]]),'course read scope');
+          if(++reads===1)return lost;
+          const reply=await call(coursePath(ownerId,committed),owner,modern,undefined,s);
+          return {...reply,error:reply.status===200?null:reply.data};
+        }),
+      };
+    },
+  };
+  const writer=privateCourseWriter(client,ownerId,session);
+  try{
+    const outcome=await writer(draft,signal).then(()=>true,()=>false);
+    check(!outcome&&committed&&reads===1,'unconfirmed course after a committed save');
+    const id=await writer.confirm(draft,signal);
+    check(id===committed&&writes===1&&reads===2,'private course recovery without duplicate write');
+    return id;
+  }finally{lifetime.close();}
+}
 
 export async function checkCourses({call,check,modern,owner,peer,ownerId,stale}){
   // Match the A → B path with an intermediate point in qa-shared-courses.mjs.
-  const course='30000000-0000-4000-8000-000000000001';
   const link='40000000-0000-4000-8000-000000000001';
   const name='Aero Park', points=[[0,10],[0,10.002],[0.002,10.002]];
+  const course=await saveAfterConnectionLoss({call,check,modern,owner,ownerId},name,points);
+  console.log('[course-http] private course recovered by the app after lost replies with one write');
   const save={p_user_id:ownerId,p_id:course,p_name:name,p_points:points,p_parent_id:null};
-  const fields='id,user_id,name,points,meters,parent_id,created_at';
-  const path='/private_courses?select='+fields+'&user_id=eq.'+ownerId+'&id=eq.'+course;
+  const path=coursePath(ownerId,course);
   const empty={ok:true,items:[]}, denied={ok:false,items:[]};
   const rpc=(token,fn,body)=>call('/rpc/'+fn,token,modern,body);
   async function expect(response,expected,label){
@@ -22,7 +82,7 @@ export async function checkCourses({call,check,modern,owner,peer,ownerId,stale})
       p_course:action==='publish'?course:null
     }),expected,action);
   }
-  await expect(rpc(owner,'save_private_course',save),course,'save');
+  // Separately check server idempotence for an explicit retry.
   await expect(rpc(owner,'save_private_course',save),course,'retry');
   const {status,data}=await call(path,owner,modern);
   check(status===200&&Array.isArray(data)&&data.length===1,'private course read');

@@ -4,6 +4,12 @@ Stand 23. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Private Strecke nach einem Verbindungsabbruch
+
+Bleibt nach „Privat speichern“ die Bestätigung aus, prüft der offene Editor die Version bei der Rückkehr in den Vordergrund oder ins Netz erneut. Erst nach Übereinstimmung von Konto, Kennung, Name, Ursprungsversion und geordneten Wegpunkten erscheint „Strecke öffnen“. Es gibt keinen automatischen Upload und keinen automatischen Seitenwechsel. Ungespeicherte Entwürfe bleiben auf die Sitzung beschränkt. Für die [Prüfung](street-qa.md#private-strecke-nach-einem-verbindungsabbruch) werden erfundene Strecken und Konten verwendet.
+
+Die [isolierte Serverprüfung von 3de2e285](https://github.com/Tokioace/Runnit/actions/runs/51375116394/job/158729929643) bestätigte den vollständigen Abgleich der drei privaten Sprintdistanzen nach dem 951-Update. Beim lesenden Abgleich auf RUNNIT-BETA am 23. Dezember 2026 waren alle 18 Eingangsbedingungen für den Sprintumbau erfüllt. Die neue 60-m-Freigabe, die 16 Street-Schnittstellen und die private Streckentabelle fehlten noch.
+
 ## Private Trainings nach einem Neustart
 
 Der [Browserlauf auf 474a066f](https://github.com/Tokioace/Runnit/actions/runs/51368386769/job/158706510505) bestand nach dem [Abbruch bei den Ghost-Aufnahmen](https://github.com/Tokioace/Runnit/actions/runs/51363571290/job/158689875702) beide Zielansichten in 320 und 390 Pixeln. Unter „Meine Rennen“ blieb die offene 60-m-Bestätigung beim richtigen Testkonto. Nach der simulierten Wiederverbindung genügte dort eine einzige Abfrage.

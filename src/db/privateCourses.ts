@@ -181,12 +181,28 @@ export async function deletePrivateCourse(
 // after a lost acknowledgement. Never persist names or coordinates for retry.
 export function privateCourseWriter(supabase: SupabaseClient, userId:string, session:AbortSignal) {
   const attempts = new Map<string, string>();
-  return async (draft: Omit<Draft,'id'> & {public:boolean}, signal:AbortSignal) => {
+  type Input = Omit<Draft,'id'> & {public:boolean};
+  const keyOf = ({name,points,parent}:Omit<Draft,'id'>) => JSON.stringify([name,points,parent]);
+  // Foreground recovery is deliberately separate from an explicit save.
+  // Even a confirmed empty lookup here must never issue an insert.
+  async function confirm(draft:Input, signal:AbortSignal):Promise<string|null> {
+    requireSession(userId,session,signal);
+    if (draft.public !== false) return null;
+    const {name,points,parent} = structuredClone(draft);
+    const id = attempts.get(keyOf({name,points,parent}));
+    if (!id) return null;
+    const snapshot = {id,name,points,parent};
+    validateEdit(snapshot);
+    const saved = await confirmPrivateCourse(supabase,userId,session,snapshot,signal);
+    requireSession(userId,session,signal);
+    return saved ? id : null;
+  }
+  async function write(draft:Input, signal:AbortSignal) {
     requireSession(userId, session, signal);
     if (draft.public !== false) throw new Error('Speicherort nicht verfügbar.');
     try {
       const {name, points, parent} = structuredClone(draft);
-      const key = JSON.stringify([name, points, parent]);
+      const key = keyOf({name,points,parent});
       const previous = attempts.get(key);
       const id = previous ?? crypto.randomUUID();
       const snapshot = {id, name, points, parent};
@@ -206,5 +222,6 @@ export function privateCourseWriter(supabase: SupabaseClient, userId:string, ses
       // Do not surface transport messages that may contain route data.
       throw new Error('Speicherung nicht bestätigt. Beim nächsten Versuch prüfen wir zuerst, ob die Strecke schon gespeichert ist.');
     }
-  };
+  }
+  return Object.assign(write,{confirm});
 }

@@ -5,6 +5,8 @@ import type { Point } from './geometry'
 import { closeCourse, courseSummary } from './courseShape'
 import { planWalk, routeIssue, MAX_STOPS, type Walk } from './footRoute'
 
+import { subscribeContactRefresh } from '../lib/contactRefresh'
+import { createFinishRefresh } from '../lib/finishRefresh'
 import { km } from './courseUnits'
 import type { Course } from './Routes'
 import RouteMap from './RouteMap'
@@ -12,12 +14,14 @@ import Elevation from './ui/Elevation'
 
 const empty:Point[]=[]
 const onDevice=(id?:string)=>!!id?.startsWith('local-')
+type Submission={name:string;points:Point[];public:boolean;parent?:string}
 type EditorProps = {
   course?:Pick<Course,'id'|'name'|'points'>
   userId?:string
   sessionSignal?:AbortSignal
   saveLocal:(name:string,points:Point[],parent?:string)=>{id:string}
-  saveRoute?:(draft:{name:string;points:Point[];public:boolean;parent?:string},signal:AbortSignal)=>Promise<{id:string}>
+  saveRoute?:(draft:Submission,signal:AbortSignal)=>Promise<{id:string}>
+  checkSave?:(draft:Submission,signal:AbortSignal)=>Promise<string|null>
   accountStorage?:'loading' | 'ready' | 'unavailable' | 'failed'
   retryStorage?:()=>void
   allowPublic?:boolean
@@ -27,7 +31,7 @@ type EditorProps = {
 
 // The host supplies account persistence. Without it only a temporary,
 // account-scoped draft can be saved. Remount for each owner and course.
-export default function RouteEditor({course,userId,sessionSignal,saveLocal,saveRoute,accountStorage,retryStorage,allowPublic,allowStart,preloadMap}:EditorProps){
+export default function RouteEditor({course,userId,sessionSignal,saveLocal,saveRoute,checkSave,accountStorage,retryStorage,allowPublic,allowStart,preloadMap}:EditorProps){
   const storageNote=useId()
   const [expired,expire]=useState(false)
   const [draft,move]=useState<Point[]>(course?.points||[])
@@ -68,6 +72,36 @@ export default function RouteEditor({course,userId,sessionSignal,saveLocal,saveR
   const {distance,defaultName,loop,requestedLoop}=courseSummary(points,stops)
   const step=stops.length<2?0:!manual&&!chosen?1:2
   const localNotice=allowStart?'Strecke und Zeiten bleiben nur für diese Sitzung erhalten.':'Beim App-Neustart oder Abmelden geht der Entwurf verloren.'
+  const submission=useMemo(()=>({
+    points,name:name.trim()||defaultName,public:visibility==='public',
+    parent:onDevice(course?.id)?undefined:course?.id
+  }),[points,name,defaultName,visibility,course?.id])
+  const [receipt,setReceipt]=useState<{draft:Submission;id?:string}>()
+  const matching=receipt?.draft===submission&&visibility==='private'&&step===2&&!issue
+  const confirmed=matching?receipt?.id:undefined
+  // Leave the editor open. Only an explicit tap may save or open a route.
+  useLayoutEffect(()=>{
+    if(!matching||confirmed||!checkSave||!sessionSignal||sessionSignal.aborted||busy||planning)return
+    let read:AbortController|undefined
+    const queue=createFinishRefresh(async()=>{
+      if(sessionSignal.aborted||saving.current||!observer.available())return
+      const request=new AbortController()
+      read=request
+      const id=await checkSave(submission,request.signal)
+      if(!id||request.signal.aborted||sessionSignal.aborted||saving.current||!observer.available())return
+      setReceipt({draft:submission,id})
+      warn('')
+    },()=>{ /* An inconclusive read leaves the existing retry available. */ })
+    const observer=subscribeContactRefresh(()=>void queue.refresh(true),()=>read?.abort(),window,document)
+    function stop(){
+      observer.dispose()
+      queue.close()
+      read?.abort()
+      sessionSignal?.removeEventListener('abort',stop)
+    }
+    sessionSignal.addEventListener('abort',stop,{once:true})
+    return stop
+  },[matching,confirmed,checkSave,submission,sessionSignal,busy,planning])
   const original=course?.points??empty
   // A tool switch alone does not change the geometry. Undoing every edit
   // should also let the runner leave without a warning.
@@ -115,21 +149,24 @@ export default function RouteEditor({course,userId,sessionSignal,saveLocal,saveR
   async function save(start:boolean){
     if(busy||planning||saving.current||sessionSignal?.aborted)return
     if(issue){warn(issue);return}
-    const title=name.trim()||defaultName
+    if(confirmed){navigate({id:confirmed},{replace:true});return}
     const c=saving.current=new AbortController()
-    lock(true);warn('')
+    lock(true);warn('');setReceipt(undefined)
     try{
       if(visibility!=='device'&&(!userId||!saveRoute||(visibility==='public'&&!allowPublic)))throw Error('Speicherort nicht verfügbar.')
-      const data=visibility==='device'?saveLocal(title,points,course?.id):
-        await saveRoute({points,name:title,public:visibility==='public',parent:onDevice(course?.id)?undefined:course?.id},c.signal)
+      const data=visibility==='device'?saveLocal(submission.name,points,course?.id):
+        await saveRoute(submission,c.signal)
       if(!data?.id)throw Error('Bestätigung fehlt.')
       if(!c.signal.aborted)navigate(start?{run:data.id}:{id:data.id},{replace:true})
     }catch(e){
-      if(!c.signal.aborted){warn(e.message);lock(false);saving.current=undefined}
+      if(!c.signal.aborted){
+        if(visibility==='private'&&checkSave)setReceipt({draft:submission})
+        warn(e.message);lock(false);saving.current=undefined
+      }
     }
   }
   return <section className="rt-editor st-stack" data-step={step}
-    data-exit={accountStorage?(busy?'saving':dirty?'unsaved':undefined):undefined}>
+    data-exit={accountStorage?(busy?'saving':dirty&&!confirmed?'unsaved':undefined):undefined}>
     <header className="rt-titlebar">
       <Link className="aero-glass" to="/routes" aria-label="Street Routes"><ArrowLeft size={21}/></Link>
       <h1>{course?'Neue Version':'Neue Strecke'}</h1>
@@ -192,6 +229,7 @@ export default function RouteEditor({course,userId,sessionSignal,saveLocal,saveR
         </div>:
          visibility==='public'?<p role="alert">Alle sehen den genauen Verlauf inklusive Start und Ziel. Vermeide private Adressen. Frühere Versionen bleiben bestehen.</p>:
          visibility==='device'?<p id={storageNote}>{localNotice}</p>:
+         confirmed?<p role="status" id={storageNote}>Privat in deinem RUNNIT-Konto gespeichert.</p>:
          accountStorage?<p id={storageNote}>Name und genauer Verlauf werden privat in deinem RUNNIT-Konto gespeichert.</p>:
          <p>Privat · Kann bei Neustart verfallen.</p>}
         {issue&&<p role="status">{issue}</p>}
@@ -201,7 +239,7 @@ export default function RouteEditor({course,userId,sessionSignal,saveLocal,saveR
         <div className="rt-commit">
           <button disabled={busy||!!issue} onClick={()=>save(false)} className={allowStart?'aero-button':'aero-cta'}
             aria-label={accountStorage?undefined:'Strecke speichern'} aria-describedby={accountStorage?storageNote:undefined}>
-            {accountStorage?(busy?'Speichern …':visibility==='private'?<><LockKeyhole size={18} aria-hidden/>Privat speichern</>:
+            {accountStorage?(busy?'Speichern …':confirmed?<><Check size={18} aria-hidden/>Strecke öffnen</>:visibility==='private'?<><LockKeyhole size={18} aria-hidden/>Privat speichern</>:
               <><Smartphone size={18} aria-hidden/>Nur vorübergehend behalten</>):'Speichern'}
           </button>
           {allowStart&&<button disabled={busy||!!issue} onClick={()=>save(true)} className="aero-cta"><Flag size={18}/>{busy?'Speichern …':'Speichern & zum Start'}</button>}

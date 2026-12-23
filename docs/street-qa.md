@@ -1,5 +1,11 @@
 # Lokale Abnahme für Street Rivals
 
+## Private Strecke nach einem Verbindungsabbruch
+
+- In `scripts/qa-route-storage-retry.mjs` die Bestätigung des privaten Speichervorgangs und das erste Nachlesen ausfallen lassen. Zuerst eine Version mit vertauschten Endpunkten liefern. Der Entwurf muss offen bleiben. Nach einer passenden Antwort müssen Name und ausgewählte Alternative erhalten sein. Erst „Strecke öffnen“ wechselt in die Detailansicht. Nach Kontowechsel und Rückkehr die Version vom Server laden. Nur ein Schreibzugriff.
+- In `scripts/qa-course-http.mjs` den Speichercode der App an den isolierten PostgREST-Dienst anschließen. Nach dem tatsächlichen Schreiben die Bestätigung und das erste Nachlesen als ausgefallen simulieren. Die nächste Prüfung muss dieselbe Version mit genau einem Schreibzugriff bestätigen. Danach die wiederholte Übermittlung derselben Kennung separat auf Serverseite prüfen.
+- Auf dem iPhone noch offen. Bei unterbrochenem Speichern den Editor verlassen oder im Hintergrund halten, Konto wechseln und eine gleich lange Strecke in Gegenrichtung prüfen. Ohne bestätigten Servereintrag nach einem Neustart keine Wiederherstellung versprechen.
+
 ## Private Trainings nach einem Neustart
 
 - Der bestehende 951-Test in `scripts/qa-sprint-http.mjs` verwendet ausschließlich die synthetische Datenbank im isolierten SQL-Job. Beim 100-m-Lauf zuerst die unbekannte Beschleunigungsspalte senden. Nur nach HTTP 400 und dem passenden `PGRST204` darf die App dieselbe Kennung ohne das optionale Feld verwenden.

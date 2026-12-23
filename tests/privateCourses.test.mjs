@@ -464,3 +464,43 @@ test('real SDK requires a zero count before an empty result may authorize resend
   assert.deepEqual(writes[0],writes[1]);
   assert.deepEqual(preferences,Array(3).fill('count=exact'));
 });
+
+test('returning to a private draft checks only its attempted version and never resends',async()=>{
+  const saved=()=>({...row,id:client.calls[0].args.p_id});
+  const client=sdk(failure(503),failure(503),{...ok([]),count:0},
+    ()=>ok([{...saved(),points:row.points.toReversed()}]),
+    ()=>ok([{...saved(),parent_id:null}]),
+    ()=>ok([{...saved(),name:'Changed'}]),
+    ()=>ok([saved()]));
+  const input={name:draft.name,points:draft.points,parent,public:false};
+  const write=privateCourseWriter(client,user,owner);
+  assert.equal(await write.confirm(input,signal),null);
+  await assert.rejects(write(input,signal));
+  for(const changed of [{name:'West'},{points:row.points.toReversed()},{parent:undefined},{public:true}]){
+    assert.equal(await write.confirm({...input,...changed},signal),null);
+  }
+  assert.equal(client.calls.length,2);
+  for(let i=0;i<4;i++)assert.equal(await write.confirm(input,signal),null);
+  assert.equal(await write.confirm(input,signal),saved().id);
+  assert.deepEqual(client.calls.map(c=>c.name||'read'),['save_private_course',...Array(6).fill('read')]);
+  for(const read of client.calls.slice(1))assert.deepEqual(read.filters,[['user_id',user],['id',saved().id]]);
+});
+
+test('passive confirmation rejects an old login, even if an identical route arrives late',async()=>{
+  for(const leave of ['editor','account']){
+    const lifetime=createAuthSessionLifetime(),editor=new AbortController();
+    const started=Promise.withResolvers(),pending=Promise.withResolvers();
+    const client=sdk(failure(503),failure(503),()=>{started.resolve();return pending.promise});
+    const write=privateCourseWriter(client,user,lifetime.update(active));
+    const input={name:draft.name,points:draft.points,parent,public:false};
+    await assert.rejects(write(input,editor.signal));
+    const check=write.confirm(input,editor.signal);
+    await started.promise;
+    if(leave==='editor')editor.abort();else lifetime.update(login(other));
+    await assert.rejects(check);
+    assert.ok(client.calls[2].signal.aborted);
+    pending.resolve(ok([{...row,id:client.calls[0].args.p_id}]));
+    await assert.rejects(write.confirm(input,editor.signal));
+    assert.equal(client.calls.length,3);
+  }
+});

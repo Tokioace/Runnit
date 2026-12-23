@@ -82,6 +82,7 @@ export async function inspectRouteStorageRetry(browser,root,output,{session,orig
         if(saved&&q.get('id')==='eq.'+saved.id){
           reads++
           if(reads===1)return route.fulfill({status:503,json:{message:'Offline'}})
+          if(reads===2)return route.fulfill({json:[{...saved,points:saved.points.toReversed()}]})
           return route.fulfill({json:[saved]})
         }
       }
@@ -284,11 +285,28 @@ export async function inspectRouteStorageRetry(browser,root,output,{session,orig
     assert.equal(await button('Privat').getAttribute('aria-pressed'),'true')
     await capture('unconfirmed')
     assert.deepEqual([writes,reads],[1,1])
-    await button('Privat speichern').click()
+    const reconnect=()=>page.evaluate(()=>window.dispatchEvent(new Event('online')))
+    const reversed=page.waitForResponse(response=>response.url().startsWith(backend+'/rest/v1/private_courses?')&&
+      new URL(response.url()).searchParams.get('id')==='eq.'+saved.id)
+    await reconnect()
+    await (await reversed).finished()
+    await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
+    assert.equal(await button('Strecke öffnen').count(),0)
+    assert.equal(await page.locator('.rt-editor').getAttribute('data-exit'),'unsaved')
+    assert.deepEqual([writes,reads],[1,2])
+    await reconnect()
+    await button('Strecke öffnen').waitFor()
+    await checkDestination('Strecke öffnen',/Privat in deinem RUNNIT-Konto gespeichert/)
+    assert.equal(page.url(),editorUrl)
+    assert.equal(await page.getByLabel('Streckenname').inputValue(),name)
+    assert.equal(await page.locator('.rt-editor').getAttribute('data-exit'),null)
+    assert.deepEqual([writes,reads,searches],[1,3,1])
+    await capture('confirmed')
+    await button('Strecke öffnen').click()
     await page.getByRole('heading',{name,exact:true}).waitFor()
     assert.equal(page.url(),origin+'/routes?id='+saved.id)
     assert.equal(writes,1)
-    assert.ok(reads>=3)
+    assert.equal(reads,4)
     // A second probe retires with its editor. Delay its response until
     // another account has opened a fresh page without the draft.
     await edit()
@@ -322,6 +340,12 @@ export async function inspectRouteStorageRetry(browser,root,output,{session,orig
     await page.getByRole('link',{name:'Neue Strecke erstellen'}).waitFor()
     assert.equal(await page.locator('.rt-course').count(),0)
     assert.deepEqual([probes,searches,writes],[4,2,1])
+    // Return to the original account in a fresh document. Only the server
+    // can supply the confirmed route after the editor has been retired.
+    await page.evaluate(([key,session])=>localStorage.setItem(key,JSON.stringify(session)),[key,session])
+    await page.goto(origin+'/routes?id='+saved.id)
+    await page.getByRole('heading',{name,exact:true}).waitFor()
+    assert.deepEqual([writes,reads,searches],[1,5,2])
     assert.deepEqual(errors,[])
     console.log('route storage retry ok')
   }finally{release.resolve();await page.close()}
