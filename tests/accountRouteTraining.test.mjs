@@ -16,6 +16,51 @@ function started(){
   return run;
 }
 
+test('a missed turn pauses comparisons without adding distance, losing time or changing the trace',()=>{
+  const points=[0,50,100,0].map(m=>[m/111195,0]);
+  const training=createAccountRouteTraining(points,admission());
+  const follow=routeTracker(points);
+  for(let ms=0;ms<=40500;ms=ms===0?500:ms+1000){
+    const m=ms/200;
+    const observation={...sample(ms,100-Math.abs(100-m)),accuracyM:15};
+    const state=training.fix(observation,clock(ms));
+    const result=follow({point:[observation.longitude,0],ms,accuracy:15});
+    const pending=ms>=20500&&ms<=23500;
+    assert.equal(state.turnPending,pending,`training at ${ms} ms`);
+    assert.equal(result.turnPending,pending,`shared tracker at ${ms} ms`);
+    assert.equal(state.distanceM,result.m);
+    assert.equal(state.elapsedMs,ms);
+    assert.equal(state.phase,ms===40500?'finished':'running');
+    assert.deepEqual(result.trace.at(-1),{m:result.m,ms});
+    if(pending)assert.ok(Math.abs(result.m-97.5)<.001);
+    if(ms===24500)assert.ok(Math.abs(result.m-122.5)<.001);
+  }
+});
+
+test('a faster GPS callback alone cannot clear an unresolved direction',()=>{
+  const points=[0,50,0].map(m=>[m/111195,0]);
+  const training=createAccountRouteTraining(points,admission());
+  for(let m=0;m<=48;m+=6)training.fix(sample(m*200,m),clock(m*200));
+  const fix=(t,m)=>training.fix(sample(t,m),clock(t));
+  assert.equal(fix(10600,47).turnPending,true);
+  assert.equal(fix(10700,47).turnPending,true);
+  const resumed=fix(11700,49);
+  assert.equal(resumed.turnPending,false);
+  assert.ok(Math.abs(resumed.distanceM-49)<.001);
+});
+
+test('a measured turn, a normal stop and repeated fixes at a loop start do not pause comparisons',()=>{
+  const points=[0,50,0].map(m=>[m/111195,0]);
+  const training=createAccountRouteTraining(points,admission());
+  let ms=0;
+  for(const m of [0,0,10,20,20,30,40,50,50,49,48,47,45,40,30,20,10,0]){
+    const state=training.fix(sample(ms,m),clock(ms));
+    assert.equal(state.turnPending,false);
+    assert.equal(state.phase,ms===17000?'finished':'running');
+    ms+=1000;
+  }
+});
+
 test('training requires a visible, explicitly confirmed live attempt and valid route',()=>{
   for (const bad of [null,[],[[0,0],[0,.0001]],[[0,0],[0,NaN]],[[0,0],[0,1]]])
     assert.throws(()=>createAccountRouteTraining(bad,admission()));

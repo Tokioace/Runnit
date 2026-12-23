@@ -63,7 +63,7 @@ export function routeTracker(path:Point[], mode?:'private-training') {
   const distances=cumulative(path)
   const total=distances[path.length-1]
   let last:Fix | undefined
-  let m=0, finished=false
+  let m=0, finished=false, turnPending=false
   const trace:Progress[]=[]
   return (fix:Fix) => {
     if(finished || !fix || !validPoint(fix.point) || !Number.isSafeInteger(fix.ms) || fix.ms<0 ||
@@ -76,7 +76,7 @@ export function routeTracker(path:Point[], mode?:'private-training') {
       const movement=meters(last.point,fix.point)
       const reach=dt*.012
       if(movement>reach+fix.accuracy+last.accuracy) throw Error('Unplausible Bewegung')
-      let best=Infinity, next=m, segment=0
+      let best=Infinity, next=m, segment=0, ambiguous=false
       let projected:Point | undefined
       const scale=Math.cos(fix.point[1]*Math.PI/180)
       for(let i=1;i<path.length && distances[i-1]<=m+reach+fix.accuracy;i++){
@@ -90,11 +90,17 @@ export function routeTracker(path:Point[], mode?:'private-training') {
         // A completed leg can still be within GPS accuracy. Only prefer
         // the return projection when the confirmed distance has reached
         // the turnaround (the midpoint between these two projections).
-        const retracing=projected && next<m && Math.abs(off-best)<=projectionTieM &&
-          (next+along)/2<=m+progressTieM && meters(projected,point)<=projectionTieM &&
+        const sameReturn=projected && m>0 && next<=m && Math.abs(off-best)<=projectionTieM &&
+          meters(projected,point)<=projectionTieM &&
           straightReturn(path,distances,segment,i,point,next,along)
+        const retracing=sameReturn && next<m && (next+along)/2<=m+progressTieM
         if(off+projectionTieM<best || retracing){
           best=off;next=along;projected=point;segment=i
+          ambiguous=false
+        }else if(sameReturn && (next+along)/2>m+progressTieM){
+          // Either a stop before the turn or a return between fixes.
+          // Pause live comparisons only. Never infer a new trace point.
+          ambiguous=true
         }
       }
       // Only relax proximity to B if the nearest reachable projection is
@@ -112,13 +118,16 @@ export function routeTracker(path:Point[], mode?:'private-training') {
         const off=meters(corner,[a[0]+ratio*(b[0]-a[0]),a[1]+ratio*y])
         if(off>Math.max(last.accuracy,fix.accuracy)+4)throw Error('Kurve nicht ausreichend erfasst')
       }
+      // Shorter sampling intervals shrink the search window. Do not
+      // resume a paused comparison until progress actually advances.
+      turnPending=ambiguous || (turnPending && next<=m+progressTieM)
       m=Math.max(m,next)
       finished=crossed || (m>=total-1 && meters(fix.point,path[path.length-1])<=fix.accuracy+2 && fix.ms*.012>=total)
       if(finished) m=total
     }
     last=fix
     if(mode!=='private-training') trace.push({m,ms:fix.ms})
-    return {m,finished,trace}
+    return {m,finished,trace,turnPending:turnPending&&!finished}
   }
 }
 export function atTime(trace: Progress[], ms:number){

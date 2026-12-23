@@ -4,6 +4,12 @@ Stand 23. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Unklare Wende im Training
+
+Für [14d43d5b](https://github.com/Tokioace/Runnit/commit/14d43d5b5c082c4dcfe3ff348ccca771d6f3497d) bestanden [3 033 Tests](https://github.com/Tokioace/Runnit/actions/runs/51451672704), [Datenbank](https://github.com/Tokioace/Runnit/actions/runs/51451672596), [Browser](https://github.com/Tokioace/Runnit/actions/runs/51451672628), [iOS-Vorbereitung 1342](https://github.com/Tokioace/Runnit/actions/runs/51451672622) und beide Sicherheitsprüfungen. Ohne Punkt an der Wende lag der Fortschritt in einer Simulation dennoch vorübergehend bis 20 m zurück.
+
+Beim [Live-Vergleich](street-qa.md#unklare-wende-im-training) bleiben Uhr und letzte bestätigte Distanz sichtbar. Solange Hin- und Rückweg bei ausbleibendem Fortschritt nicht auseinanderzuhalten sind, pausieren Ghost-Abstand und Coach. Die gespeicherten Werte und die Regeln für das Ziel bleiben unverändert. In der lokalen Simulation mit 5 m/s, 50, 60 und 100 m je Richtung, 360 Richtungen und vier Genauigkeitsangaben erkannte die Berechnung die Unklarheit bei allen 4 320 um eine halbe Sekunde versetzten Läufen. Bei allen 4 320 Läufen mit erfasster Wende blieb der Vergleich aktiv. Die Geräteabnahme steht aus.
+
 ## Ghost auf dem Rückweg
 
 Bei [b748a7d2](https://github.com/Tokioace/Runnit/commit/b748a7d2b2c4f667b7e75c1dc9fae21838d58440) bestanden alle sechs Workflows einschließlich [3 030 automatisierter Tests](https://github.com/Tokioace/Runnit/actions/runs/51441538204). Bei kürzeren Schritten blieb der Ghost dennoch an der Wende stehen, solange der Hinweg innerhalb der GPS-Genauigkeit lag. Die neuen Tests zeigten bei 51 m noch 50 m Fortschritt.

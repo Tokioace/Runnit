@@ -15,7 +15,7 @@ import { withRequestDeadline } from '../lib/requestDeadline';
 import type { DraftCourse } from '../lib/sessionCourses';
 import { MAX_ACCURACY_M } from '../lib/sprintGps';
 import { supabase } from '../lib/supabaseClient';
-import { km, routeGhostComparison, routeMetres } from '../street/courseUnits';
+import { km, routeGhostComparison, routeLiveHint, routeMetres } from '../street/courseUnits';
 import { atTime, cumulative } from '../street/geometry';
 import Runner from '../street/motion/Runner';
 import { readPref } from '../street/motion/settings';
@@ -63,20 +63,21 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
   const done = phase === 'finished';
   const busy = checking || running || phase === 'waiting';
   const gps = state?.accuracyM != null;
+  const progressReady = gps && !state.turnPending;
   const distance = state?.distanceM ?? 0;
   const metres = routeMetres(course.meters, distance);
   const remaining = Math.max(0, course.meters-distance);
   const routeDistances = useMemo(()=>cumulative(course.points), [course.points]);
   const opponent = challenge ? best : undefined;
-  const ghostM = opponent && running && gps && state.elapsedMs < opponent.ms
+  const ghostM = opponent && running && progressReady && state.elapsedMs < opponent.ms
     ? atTime(opponent.points,state.elapsedMs) : undefined;
   // A visual comparison on a planned path, using the last accepted fix
   // only. Match the V172 HUD and coach threshold for two uncertain fixes.
   const comparison = routeGhostComparison(distance,ghostM,2 * MAX_ACCURACY_M);
   const wake = useScreenWakeLock(busy);
   useRaceMusic(busy ? 'running' : 'menu');
-  useRaceCoach({userId, route:true, active:running, ghostGapM:comparison.gapM, finished:done, audioEnabled:gps,
-    routePoints:course.points, routeDistances, progressM:distance, remainingM:running && gps ? remaining : null});
+  useRaceCoach({userId, route:true, active:running, ghostGapM:comparison.gapM, finished:done, audioEnabled:progressReady,
+    routePoints:course.points, routeDistances, progressM:distance, remainingM:running && progressReady ? remaining : null});
 
   const back = '/routes?id='+encodeURIComponent(course.id);
   useLayoutEffect(() => {
@@ -321,7 +322,7 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
           <span data-ready={gps}><Satellite size={16} aria-hidden/>{gps?'GPS ± '+Math.ceil(state.accuracyM)+' m':'GPS wartet'}</span>
         </div>
         <b className="rt-clock" role="timer" data-long={state.elapsedMs>=5_999_995||undefined}>{formatRaceClock(state.elapsedMs)}</b>
-        <div className="rt-live-trace" data-stale={!gps||undefined}>
+        <div className="rt-live-trace" data-stale={!progressReady||undefined}>
           <RouteTrace path={course.points} progress={distance} ghost={comparison.ghostM}/>
           <div className="rt-live-progress">
             <span><small>Distanz</small>{metres.done}</span>
@@ -329,10 +330,10 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
             <span><small>Noch</small>{metres.left}</span>
           </div>
         </div>
-        {gps && opponent && <strong className="rt-gap rt-ghost">
+        {progressReady && opponent && <strong className="rt-gap rt-ghost">
           <span>Ghost</span> {comparison.label}
         </strong>}
-        <small className="rt-screen">{!gps?'Letzter Messstand · Warte auf GPS':wake==='held'?'Display bleibt an · Blick auf die Strecke':'Display aktiv lassen · Nicht sperren'}</small>
+        <small className="rt-screen" role="status">{routeLiveHint(gps,state.turnPending,wake==='held')}</small>
       </> : busy ? <>
         <p className="rt-consent">Privates Training · Automatischer Start bei A</p>
         <div className={'rt-gps '+(gps?'ready':'')}>

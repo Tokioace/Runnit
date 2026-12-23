@@ -1,6 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {routeGhostComparison,routeMetres} from '../src/street/courseUnits.ts'
+import {routeGhostComparison,routeLiveHint,routeMetres} from '../src/street/courseUnits.ts'
+
+test('GPS loss takes priority over turn uncertainty and the screen reminder returns after recovery',()=>{
+  for(const awake of [true,false]){
+    assert.match(routeLiveHint(false,true,awake),/Warte auf GPS/)
+    assert.match(routeLiveHint(true,true,awake),/Wende unklar.*Zeit läuft weiter/)
+    assert.match(routeLiveHint(true,false,awake),/^Display/)
+  }
+})
 
 test('halfway through a 111 m route the two labels still sum to 111 m',()=>{
   assert.deepEqual(routeMetres(111.195,55.5975),{total:'111 m',done:'56 m',left:'55 m'})

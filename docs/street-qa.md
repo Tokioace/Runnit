@@ -1,5 +1,13 @@
 # Lokale Abnahme für Street Rivals
 
+## Unklare Wende im Training
+
+Mit `node --test tests/accountRouteTraining.test.mjs tests/routeMetres.test.mjs tests/streetMotion.test.mjs` Wende, Stillstand, GPS-Ausfall, schnelleren Folgepunkt und die Rückkehr der Hinweise prüfen. Die Trainingsspur behält nur Meter und Millisekunden. Eine verpasste Wende wird nicht nachträglich als Messung eingetragen.
+
+Im Verlaufstest von `scripts/qa-route-training.mjs` auf dem Hinweg einen eindeutigen Ghost-Vergleich aufbauen. Beim zweiten Lauf die Wende zwischen zwei Punkten passieren. Bei 91 m muss „Wende unklar“ trotz frischem GPS erscheinen. Der alte Abstand wäre größer als die 30-m-Grenze. Weder Ghost-Marke noch Abstand anzeigen. Bei 102 m den Vergleich wieder zeigen. Der Zieleinlauf bleibt bei 10,80 s. Diese Zeit ohne Einwilligung nicht in den Verlauf übernehmen.
+
+Auf dem iPhone vor Ort mit Beobachter und deutlich markierter Wende prüfen. Bei unklarer Richtung keine neue Ansage zum Abstand, keine nachgeholte Ansage beim ersten eindeutigen Punkt. Bei zusätzlichem GPS-Ausfall hat der GPS-Hinweis Vorrang. Die Zeit läuft nur bis zum regulären GPS-Abbruch weiter.
+
 ## Ghost auf dem Rückweg
 
 Mit `node --test tests/accountRouteHistory.test.mjs tests/streetRaceService.test.mjs` die ersten Meter nach einer erreichten Wende prüfen. Bei 2 m/s, einem Punkt pro Sekunde und 3 bzw. 15 m gemeldeter Genauigkeit muss der gespeicherte Ghost auch zwischen zwei Beobachtungen weiterlaufen. Je 50, 60 und 100 m bis zur Wende prüfen, mit einem zusätzlichen Wegpunkt drei Meter nach der Wende.

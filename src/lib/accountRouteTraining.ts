@@ -10,6 +10,7 @@ export type RouteTrainingState = Readonly<{
   phase:'waiting'|'running'|'finished'|'stopped';
   notice:string;
   distanceM:number;
+  turnPending:boolean;
   elapsedMs:number|null;
   accuracyM:number|null;
   fixAgeMs:number|null;
@@ -43,7 +44,7 @@ export function createAccountRouteTraining(points:Point[], start:Admission) {
   const path = structuredClone(points);
   const origin = path[0];
   let track: ReturnType<typeof routeTracker> | undefined = routeTracker(path,'private-training');
-  const empty = {distanceM:0, elapsedMs:null, accuracyM:null, fixAgeMs:null, eligibility:'not-eligible'} as const;
+  const empty = {distanceM:0, turnPending:false, elapsedMs:null, accuracyM:null, fixAgeMs:null, eligibility:'not-eligible'} as const;
   let state:RouteTrainingState = Object.freeze({...empty, phase:'waiting', notice:'GPS bei Start A suchen …'});
   let lastWall = openedWall;
   let lastMono = openedMono;
@@ -135,7 +136,7 @@ export function createAccountRouteTraining(points:Point[], start:Admission) {
       if (progress.finished) track = undefined;
       state = Object.freeze({...empty, phase:progress.finished?'finished':'running',
         notice:progress.finished?'Trainingsziel erreicht. Ohne Wertung.':'',
-        elapsedMs:ms, distanceM:progress.m, accuracyM, fixAgeMs});
+        elapsedMs:ms, distanceM:progress.m, turnPending:progress.turnPending, accuracyM, fixAgeMs});
       return state;
     } catch (reason) {
       return end(reason instanceof Error ? reason.message : 'Streckenprüfung fehlgeschlagen.');

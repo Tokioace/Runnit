@@ -26,8 +26,6 @@ const session = {
   access_token:'header.'+token+'.sig', refresh_token:'fixture', expires_at:Math.floor(Date.now()/1000)+3600,
   user:{id:owner,user_metadata:{display_name:'AeroPilot'},app_metadata:{provider:'email'},aud:'authenticated'}
 }
-const points = [[0,0],[.001,0]]
-const course = {id,user_id:owner,name:'Aero Park',points,parent_id:null,meters:lengthOf(points),created_at:'2026-03-01T10:00:00Z'}
 const slotUrl = backend+'/rest/v1/rpc/route_training_slot'
 const versionCheck = ['identity','version']
 const preflight = ['identity',...versionCheck,'duel','identity']
@@ -38,6 +36,10 @@ try {
   await inspectRouteStorageRetry(browser,root,output,{session,origin,backend})
   for (const scenario of ['finish','removed','removed-after-claim','mismatched','duel','recovery','missing-slot','unknown-slot','claim-denied','renew-denied','expired-slot','lost','permission','late-denial','cancel','background','history']) {
     const history=scenario==='history'
+    // Both paths are twelve equal steps long. For the ghost, retrace the
+    // last two steps so the second run can straddle the turnaround.
+    const points=history?[[0,0],[10/12000,0],[8/12000,0]]:[[0,0],[.001,0]]
+    const course={id,user_id:owner,name:'Aero Park',points,parent_id:null,meters:lengthOf(points),created_at:'2026-03-01T10:00:00Z'}
     const completes=history || scenario==='finish'
     const page = await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block',
       isMobile:true,hasTouch:true,deviceScaleFactor:1,reducedMotion:'reduce'})
@@ -384,11 +386,12 @@ try {
       assert.ok(await start.isDisabled())
     }
     async function noStorage(){
-      assert.equal(await page.evaluate(({name,id,attempts})=>[localStorage,sessionStorage].some(storage=>
+      assert.equal(await page.evaluate(({name,id,attempts,points})=>[localStorage,sessionStorage].some(storage=>
         Object.keys(storage).some(key=>{
           const text=key+' '+storage.getItem(key)
           return attempts.some(attempt=>text.includes(attempt))||text.includes(id)||text.includes(name)||
-            /explorer|"medal"|longitude|latitude|gps_trace|\[0\.001,0\]|"ms":(?:12000|18000|10800)\b/i.test(text)
+            points.slice(1).some(point=>text.includes(JSON.stringify(point)))||
+            /explorer|"medal"|longitude|latitude|gps_trace|"ms":(?:12000|18000|10800)\b/i.test(text)
         })),{...course,attempts}),false,'Session award, private path, slot identifier, trace or GPS in browser storage')
     }
     async function explorer(earned){
@@ -636,7 +639,7 @@ try {
         for(let i=1;i<=12;i++){
           // Both first attempts reach the 15 s renewal deadline, one after
           // an extra wait at A and the other with a slower training pace.
-          const advance=()=>fix(i,history?1500:1000)
+          const advance=()=>fix(history&&i>10?20-i:i,history?1500:1000)
           if(i===(history?9:11))await Promise.all([page.waitForResponse(r=>sent('renew')(r.request())),advance()])
           else await advance()
           if(i===6 && !history){
@@ -784,7 +787,29 @@ try {
       await fix(0)
       await phase('running')
       for(let i=1;i<=12;i++){
-        await fix(i,900)
+        if(i===10){
+          await fix(9.8,900)
+          await panel.locator('.rt-ghost-point').waitFor()
+          await fix(9.7,200)
+          // Both projections are reachable. The previous lead exceeds
+          // 30 m, so a plain accuracy-margin check would still show it.
+          const hint=panel.getByRole('status').filter({hasText:'Wende unklar'})
+          await hint.waitFor()
+          assert.equal(await panel.locator('.rt-ghost,.rt-ghost-point').count(),0)
+          await panel.locator('.rt-telemetry [data-ready="true"]').waitFor()
+          assert.equal(Math.round(await panel.locator('progress').evaluate(el=>el.value)),91)
+          for(const [width,height] of [[320,568],[390,844]]){
+            await page.setViewportSize({width,height})
+            await capture('history-ghost-finish-approach')
+            const box=await hint.boundingBox()
+            assert.ok(box.y>=0&&box.y+box.height<=height,'Turn hint clipped at '+width)
+          }
+        }else if(i===11){
+          await fix(9,700)
+          await panel.locator('.rt-ghost-point').waitFor()
+          assert.doesNotMatch(await panel.innerText(),/Wende unklar/)
+          assert.equal(Math.round(await panel.locator('progress').evaluate(el=>el.value)),102)
+        }else await fix(i===12?8:i,900)
         // Never announce a lead inside the V172 combined accuracy margin.
         if(i===1||i===8){
           await panel.locator('.rt-ghost').filter({hasText:/Abstand unklar/}).waitFor()
