@@ -289,6 +289,12 @@ Der [Katalogabgleich](../db/release-candidates/street_contract_preflight.sql) ve
 
 Die Abfrage führt keine dieser Anwendungsfunktionen aus. Das Ergebnis bestätigt weder die laufende Moderation und Bereinigung noch Berechtigungen aller Tabellen, reale Kontenzugriffe oder den Ablauf mit zwei Geräten. Für gemeinsames Replay gelten die separaten Anforderungen aus V486.
 
+## Geteilte Strecken im Paket
+
+Die bestehende Auswahl für Community-Strecken bleibt unverändert. Nur der Offline-Aufbau und das ausdrücklich synthetische Testziel dürfen die Freigabeoberfläche laden. Wenn die Funktion ausgeschaltet ist, entfernt der Build bereits die dynamischen Importe. Die Vorbereitung kontrolliert auch nachgeladene JavaScript-Dateien auf bekannte Kennzeichen der Schnittstelle und ihrer Bedienelemente. Die Upload-Prüfung führt denselben Abgleich vor jeder Netzwerkanfrage im verifizierten App-Verzeichnis durch. Der Abgleich erkennt bekannte Paketfehler und ist kein Nachweis von Serverrechten.
+
+Der [zugehörige Test](street-qa.md#streckenfreigaben-im-ios-paket) prüft ein Paket mit einer überzähligen Datei. Bestehende private Strecken und das separat geregelte gemeinsame Duell-Replay bleiben unabhängig davon.
+
 ## Leserechte für private Strecken
 
 Die Upload-Prüfung und der getrennte Test der gehosteten Anmeldung erwarten für `runnit_street_capability()` jetzt die JSON-Zeichenkette `"runnit/street-v4"`. Frühere Kennungen bis einschließlich `runnit/street-v3` bestätigen die gemeinsame Startuhr nicht. Die App liest private Strecken direkt aus der Tabelle. Die beiden Funktionen zum Speichern und Löschen können noch vorhanden sein, wenn dieser Leseweg bereits fehlt.

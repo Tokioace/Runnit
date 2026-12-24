@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { checkSharingRoundTrip } from '../scripts/qa-course-http.mjs';
 import { sharedCourses, SharedCoursesUnavailable } from '../src/db/sharedCourses.ts';
 import { createAuthSessionLifetime } from '../src/lib/authSessionLifetime.ts';
 import { lengthOf } from '../src/street/geometry.ts';
@@ -224,4 +225,64 @@ test('revoking the owning login retires pending verification and transport even 
     await next();
     assert.equal(sdk.calls.length,auth?0:1);
   }
+});
+
+// Exercise the isolated HTTP probe itself. A gateway outage must not count
+// as enforced privacy, nor may a new code cancel a previous report.
+async function sharingProbe(change) {
+  const owner=session.access_token,peerId=key(9);
+  const claims=Buffer.from(JSON.stringify({sub:peerId,session_id:key(10)})).toString('base64url');
+  const peer='fixture.'+claims+'.0';
+  const route={...path,id:course,meters:path.meters+0.000001};
+  const calls=[];
+  let current,reported=false;
+  async function call(url,token,client,body,signal){
+    assert.equal(url,'/rpc/shared_courses');
+    assert.equal(client,'modern');
+    assert.ok(signal instanceof AbortSignal);
+    const action=body.p_action;
+    calls.push([token===owner?'owner':'peer',action]);
+    let response=ok([]);
+    if(action==='publish'){
+      assert.equal(token,owner);
+      assert.equal(body.p_course,course);
+      current=body.p_id;
+      response=ok([{id:current,course_id:course}]);
+    }else if(action==='withdraw'){
+      assert.equal(token,owner);
+      assert.equal(current,body.p_id);
+      current=undefined;
+    }else if(action==='mine'&&current){
+      response=ok([{id:current,course_id:course,name:path.name}]);
+    }else if(action==='report'){
+      assert.equal(token,peer);
+      reported=true;
+    }else if(action==='get'){
+      response=body.p_id===current && (token===owner||!reported)
+        ? ok([{...route,id:current}]) : {status:200,data:{ok:false,items:[]}};
+    }
+    return change?.({response,action,reported,current,token,peer})??response;
+  }
+  await checkSharingRoundTrip({call,check:assert.ok,modern:'modern',owner,peer,ownerId:user,peerId},route);
+  return calls;
+}
+
+test('sharing probe reads back ambiguous writes once and uses the exact session for each action',async()=>{
+  assert.deepEqual(await sharingProbe(),[
+    ['owner','publish'],['owner','mine'],['peer','get'],['peer','report'],
+    ['peer','list'],['peer','get'],['owner','withdraw'],['owner','mine'],['owner','get'],
+    ['owner','publish'],['owner','get'],['peer','list'],['peer','get'],['owner','withdraw'],['owner','mine'],
+  ]);
+});
+
+test('sharing probe distinguishes report enforcement from a missing response or private field leak',async()=>{
+  await assert.rejects(sharingProbe(({action,reported})=>action==='get'&&reported?{status:503,data:null}:undefined),
+    /sharing dispatch get/);
+  await assert.rejects(sharingProbe(({action,reported})=>action==='get'&&!reported?ok([{...path,user_id:user}]):undefined),
+    /sharing payload get/);
+  const published=new Set();
+  await assert.rejects(sharingProbe(({action,current,token,peer})=>{
+    if(action==='publish')published.add(current);
+    if(published.size===2&&action==='get'&&token===peer)return ok([{...path,id:current}]);
+  }),/sharing denial get/);
 });

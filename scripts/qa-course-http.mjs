@@ -1,6 +1,7 @@
 // Called only by qa-sprint-http.mjs on the disposable, upgraded 951 clone.
 import {isDeepStrictEqual as same} from 'node:util';
 import {lengthOf} from '../src/street/geometry.ts';
+import {sharedCourses} from '../src/db/sharedCourses.ts';
 import {privateCourseWriter} from '../src/db/privateCourses.ts';
 import {createAuthSessionLifetime} from '../src/lib/authSessionLifetime.ts';
 
@@ -62,7 +63,80 @@ async function saveAfterConnectionLoss({call,check,modern,owner,ownerId},name,po
   }finally{lifetime.close();}
 }
 
-export async function checkCourses({call,check,modern,owner,peer,ownerId,stale}){
+// Use the same course request builder, login checks and response decoder
+// as the app. Simulate Auth and lost responses only. Verify the actual
+// PostgREST verdict separately so a transport error cannot pass as denial.
+export async function checkSharingRoundTrip({call,check,modern,owner,peer,ownerId,peerId},route){
+  const first='40000000-0000-4000-8000-000000000002';
+  const next='40000000-0000-4000-8000-000000000003';
+  const signal=AbortSignal.timeout(15000);
+  const empty={courses:[],links:[]};
+  const link=id=>({id,course_id:route.id});
+  const visible=id=>({id,name:route.name,points:route.points,meters:lengthOf(route.points)});
+  const mutations=[];
+  function account(token,id){
+    const login={user:{id},access_token:token,expires_at:Math.floor(Date.now()/1000)+90};
+    const lifetime=createAuthSessionLifetime();
+    const session=lifetime.update(login);
+    async function send(request,expected,lose=false){
+      const {action}=request;
+      let response,dispatches=0;
+      const client={
+        auth:{
+          getSession:async()=>({data:{session:login},error:null}),
+          getUser:async bearer=>({data:{user:bearer===token?login.user:null},error:null}),
+        },
+        rpc(fn,body){
+          check(fn==='shared_courses'&&same(body,{p_action:action,p_id:request.id??null,
+            p_course:request.course??null}),'sharing request fields');
+          return {setHeader(key,value){
+            check(key==='Authorization'&&value==='Bearer '+token,'sharing session binding');
+            return {async abortSignal(inner){
+              dispatches++;
+              if(['publish','withdraw','report'].includes(action))mutations.push(action);
+              response=await call('/rpc/'+fn,token,modern,body,inner);
+              if(lose)return {status:503,data:null,error:{message:'Offline'}};
+              return {...response,error:response.status===200?null:response.data};
+            }};
+          }};
+        },
+      };
+      const result=await sharedCourses(client,id,session,request,signal).catch(()=>null);
+      check(dispatches===1&&response?.status===200,'sharing dispatch '+action);
+      if(expected===null){
+        check(same(response.data,{ok:false,items:[]})&&result===null,'sharing denial '+action);
+      }else{
+        const items=action==='get'||action==='list'
+          ? expected.courses.map(item=>({...item,meters:route.meters})) : expected.links;
+        check(same(response.data,{ok:true,items}),'sharing payload '+action);
+        check(same(result,lose?null:expected),'app sharing outcome '+action);
+      }
+    }
+    return {send,close:()=>lifetime.close()};
+  }
+  const author=account(owner,ownerId),reader=account(peer,peerId);
+  try{
+    await author.send({action:'publish',id:first,course:route.id},{...empty,links:[link(first)]},true);
+    await author.send({action:'mine'},{...empty,links:[{...link(first),name:route.name}]});
+    await reader.send({action:'get',id:first},{...empty,courses:[visible(first)]});
+    await reader.send({action:'report',id:first},empty);
+    await reader.send({action:'list'},empty);
+    await reader.send({action:'get',id:first},null);
+    await author.send({action:'withdraw',id:first},empty,true);
+    await author.send({action:'mine'},empty);
+    await author.send({action:'get',id:first},null);
+    // A report follows the immutable source version, not its public code.
+    await author.send({action:'publish',id:next,course:route.id},{...empty,links:[link(next)]});
+    await author.send({action:'get',id:next},{...empty,courses:[visible(next)]});
+    await reader.send({action:'list'},empty);
+    await reader.send({action:'get',id:next},null);
+    await author.send({action:'withdraw',id:next},empty);
+    await author.send({action:'mine'},empty);
+    check(same(mutations,['publish','report','withdraw','publish','withdraw']),'sharing write count');
+  }finally{author.close();reader.close();}
+}
+
+export async function checkCourses({call,check,modern,owner,peer,ownerId,peerId,stale}){
   // Match the A → B path with an intermediate point in qa-shared-courses.mjs.
   const link='40000000-0000-4000-8000-000000000001';
   const name='Aero Park', points=[[0,10],[0,10.002],[0.002,10.002]];
@@ -120,6 +194,9 @@ export async function checkCourses({call,check,modern,owner,peer,ownerId,stale})
   await shared(peer,'list',empty);
   await shared(owner,'publish',denied);
   await shared(peer,'get',denied);
+  await checkSharingRoundTrip({call,check,modern,owner,peer,ownerId,peerId},route);
+  await expect(call(path,peer,modern),[],'private source after report');
   await expect(call(path,owner,modern),[route],'source after withdrawal');
+  console.log('[course-http] app recovered lost share and withdrawal replies, reported version hidden after republishing');
   console.log('[course-http] app length, private save and retry, scoped sharing, withdrawal and unchanged source verified');
 }

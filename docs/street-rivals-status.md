@@ -4,6 +4,12 @@ Stand 24. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Streckenfreigaben im iOS-Paket
+
+Trotz deaktivierter Freigabe enthielt der Offline-Kontentest die ungenutzte JavaScript-Datei für geteilte Strecken. Der Schalter steuert jetzt schon den Import. Im lokalen Vergleich entfielen 14.378 Byte nachgeladenes JavaScript. Speichern, Löschen und die Trainingsreservierung blieben erhalten. Ein Zugriff auf echte Strecken lässt sich aus dem früher mitgelieferten Code nicht ableiten.
+
+Vorbereitung und Upload prüfen das Paket zusätzlich auf bekannte Bestandteile der Freigabe. 144 lokale Tests, TypeScript und der isolierte App-Build bestanden. Der [Ablauf mit zwei Konten](street-qa.md#streckenfreigaben-im-ios-paket) prüft den App-Code auch bei verlorenen Antworten und beim erneuten Teilen einer gemeldeten Version. Die gehostete Beta bleibt unverändert.
+
 ## Streckendetails nach Netzverlust
 
 Die Ansicht einer privaten oder geteilten Strecke blieb beim Netzverlust auch mit einer offenen Bestätigung sichtbar. Die App schließt jetzt die Ansicht, verwirft die Bestätigung und zeigt einen Weg zurück zu „Meine Strecken“. Erst nach der Rückkehr und bei bestehender Verbindung wird die Version erneut abgefragt. Laufendes Training, temporäre Entwürfe und Editor bleiben außerhalb dieser Änderung.

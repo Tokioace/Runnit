@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Bei [Streckenfreigaben im iOS-Paket](docs/street-qa.md#streckenfreigaben-im-ios-paket) das ausgelieferte JavaScript prüfen. Das Teilen ist weiter auf den Offline- und synthetischen Testbetrieb beschränkt. Der [Browsertest zu eb88ba76](https://github.com/Tokioace/Runnit/actions/runs/51664909770/job/159702877673) schloss nach Netzverlust offene Bestätigungen und verweigerte eine zurückgezogene Version.
+
 Bei [Streckendetails nach Netzverlust](docs/street-qa.md#streckendetails-nach-netzverlust) den Abbruch einer Löschbestätigung und den Zugriff nach Rückkehr auf dem iPhone prüfen. Freigaben nur im dafür eingerichteten Prüfmodus testen. Bei [2def02f1](https://github.com/Tokioace/Runnit/actions/runs/51659884662/job/159686241484) hat der Browser nach der Rückkehr zur privaten Liste nur einmal gelesen und keine alte Folgeseite ergänzt.
 
 In [Meine Strecken nach Netzverlust](docs/street-qa.md#meine-strecken-nach-netzverlust) auf zwei iPhones die Liste beim Laden älterer Strecken unterbrechen. Nach der Rückkehr nur aktuelle Versionen des angemeldeten Kontos anzeigen. Lokale Entwürfe müssen im selben Login bleiben. Beim [vorigen Browsertest](https://github.com/Tokioace/Runnit/actions/runs/51655716480/job/159672458073) wurde der Trainingsplatz nach einem simulierten Lesefehler genau einmal freigegeben.

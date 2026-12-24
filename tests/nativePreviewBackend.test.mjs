@@ -317,6 +317,37 @@ test('a public flag alone cannot enable community routes against an unverified b
    assert.throws(()=>assertSharedCourseBuild(system,config),/verified synthetic project/)
 });
 
+test('disabled course sharing excludes stale route code before signing and in the final upload check',async t=>{
+ const {checkSignedBackend}=await import('../scripts/check-ios-backend.mjs');
+ const config=previewEnvironment(internalEnv);
+ const {dir}=bundleFixture(t,config);
+ const unused=join(dir,'assets','old.mjs');
+ const options={internalBeta:true};
+ let calls=0;
+ const network=async()=>{calls++;throw Error('unexpected network');};
+ const offline={...previewEnvironment({}),VITE_SHARED_COURSES_TEST:'false'};
+ const rehearsal=bundleFixture(t,offline);
+ const trial=previewEnvironment(testEnv);
+ const synthetic=bundleFixture(t,trial);
+ for(const source of [
+  'client.rpc(`shared_courses`,args)',
+  'button.textContent="Streckencode kopieren"',
+  "title='Strecke melden'",
+ ]){
+  writeFileSync(unused,source);
+  writeFileSync(join(rehearsal.dir,'assets','old.js'),source);
+  writeFileSync(join(synthetic.dir,'assets','trial.js'),source);
+  assert.throws(()=>verifyPreviewBundle(dir,config,options),/Community course/);
+  assert.throws(()=>verifyPreviewBundle(dir,{...config,VITE_SHARED_COURSES_TEST:'true'},{externalBeta:true}),/Community course/);
+  assert.throws(()=>verifyPreviewBundle(rehearsal.dir,offline),/Community course/);
+  await assert.rejects(checkSignedBackend(dir,network),/Community course/);
+  verifyPreviewBundle(synthetic.dir,trial);
+ }
+ assert.equal(calls,0);
+ writeFileSync(unused,JSON.stringify(['save_private_course','delete_private_course','route_training_slot','Community-Strecken']));
+ verifyPreviewBundle(dir,config,options);
+});
+
 test('device package keeps exact Street assets including dynamic voice, runner and replay files',t=>{
  const {dir}=bundleFixture(t,previewEnvironment({}));
  const out=join(dir,'street');

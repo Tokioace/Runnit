@@ -1,5 +1,12 @@
 # Lokale Abnahme für Street Rivals
 
+## Streckenfreigaben im iOS-Paket
+
+1. Im [Offline-Kontentest](../scripts/qa-device-web.mjs) mit deaktivierter Freigabe den erzeugten JavaScript-Bestand prüfen. Privates Speichern, Löschen und Trainingsreservierung bleiben im Paket. Die Schnittstelle zum Teilen und die Bedienelemente für Kopieren und Melden dürfen nicht enthalten sein. Der Text „Community-Strecken“ allein stammt auch aus der gemeinsamen Listenansicht.
+2. [Paketprüfung](../tests/nativePreviewBackend.test.mjs) mit einer veralteten JavaScript-Datei ausführen. Vorbereitung und Upload-Prüfung müssen sie ablehnen. Beim Upload darf zuvor keine Serveranfrage stattfinden. Für synthetische Tests mit aktivierter Funktion muss der Code weiterhin verfügbar sein.
+3. Der [isolierte PostgREST-Test](../scripts/qa-course-http.mjs) verwendet zwei Testkonten. Nach verlorener Antwort auf Freigabe und Widerruf nur die eigenen Freigaben abfragen. Nach einer Meldung muss auch ein neuer Code für dieselbe Version für das meldende Konto gesperrt bleiben. Das andere Konto muss die erneut freigegebene Version weiterhin lesen können. Der Test unterscheidet eine bestätigte Ablehnung von einem Netzfehler.
+4. Vor einer Öffnung für echte Konten bleiben Datenschutz, Meldebearbeitung, Lasttests und Abnahme mit zwei iPhones zu klären. Der Test führt keine gehosteten Änderungen aus.
+
 ## Streckendetails nach Netzverlust
 
 1. Im Testkonto eine private Strecke öffnen, „Version löschen“ antippen und vor der endgültigen Bestätigung die Verbindung trennen. Den letzten Schritt nicht bestätigen. Name, Karte, Verlauf, Bearbeiten und Löschbestätigung müssen verschwinden. „Meine Strecken“ muss erreichbar bleiben.

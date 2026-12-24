@@ -9,7 +9,7 @@ import { closeSync, constants, fstatSync, lstatSync, openSync, readdirSync, read
 import { join } from 'node:path';
 import { archivedRunnerAsset } from './bundle-import-report.mjs';
 
-import {isApprovedTestConfig,checkTestBackend,replayBundleCheck} from './check-ios-backend.mjs';
+import {isApprovedTestConfig,checkTestBackend,replayBundleCheck,assertNoCourseSharing} from './check-ios-backend.mjs';
 export {checkTestBackend};
 import {PRODUCTION_REF,MIXED_BETA_REF,isSyntheticTestProjectRef} from './synthetic-test-target.mjs';
 // Account requests and legal text are a single, opt-in content change to
@@ -224,6 +224,7 @@ export function verifyPreviewBundle(directory,config,{externalBeta=false,interna
     if(match[0]!==config.VITE_SUPABASE_ANON_KEY)throw Error('Unexpected Supabase publishable key in preview');
    }
    if(/\.(?:js|mjs)$/.test(entry.name)){
+    if(beta||config.VITE_SHARED_COURSES_TEST!=='true')assertNoCourseSharing(content);
     account.inspect(content);
     shared.inspect(bytes);
     hasUrl ||= bytes.includes(config.VITE_SUPABASE_URL);

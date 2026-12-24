@@ -19,8 +19,9 @@ import '../street/routes.css';
 import '../styles/streetRoutes.css';
 
 const communityEnabled = import.meta.env.VITE_SHARED_COURSES_TEST === 'true';
-const SharedRoutes = lazy(() => import('./SharedRoutes'));
-const Publication = lazy(() => import('./SharedRoutes').then(m => ({default:m.Publication})));
+// Gate the imports themselves so a disabled build ships no sharing RPC.
+const SharedRoutes = communityEnabled ? lazy(() => import('./SharedRoutes')) : null;
+const Publication = communityEnabled ? lazy(() => import('./SharedRoutes').then(m => ({default:m.Publication}))) : null;
 const Editor = lazy(() => import('../street/RouteEditor'));
 const Training = lazy(() => import('./AccountRouteTraining'));
 const RouteMap = lazy(() => import('../street/RouteMap'));
@@ -56,7 +57,7 @@ export default function StreetRoutesScreen({userId, sessionSignal, beginAccountM
   const id = query.get('run') ?? query.get('edit') ?? query.get('id');
   const editing = query.has('create') || query.has('edit');
   if (query.has('discover') || id?.startsWith('shared-')) {
-    if (!communityEnabled || editing || (query.has('discover') && id !== null)) return <Navigate to="/routes" replace />;
+    if (!SharedRoutes || editing || (query.has('discover') && id !== null)) return <Navigate to="/routes" replace />;
     const shared = <Suspense fallback={<p role="status">Strecken laden …</p>}>
       <SharedRoutes key={JSON.stringify([userId,id,training])} userId={userId} sessionSignal={sessionSignal}
         beginAccountMutation={beginAccountMutation} id={id} training={training}/>
@@ -266,7 +267,7 @@ function Drafts({id, editing, owner, sessionSignal, training, beginAccountMutati
           <AccountCourseHistory course={course} userId={owner} sessionSignal={sessionSignal}/>
           <Elevation points={course.points} sessionSignal={sessionSignal}/>
           {!local && <p className="rt-retention">In deinem RUNNIT-Konto. Prüfe den Weg vor Ort.</p>}
-          {communityEnabled && !local && !confirm && <Publication course={course} userId={owner}
+          {Publication && !local && !confirm && <Publication course={course} userId={owner}
             sessionSignal={sessionSignal} beginAccountMutation={beginAccountMutation}/>}
           {confirm ? <section role="group" aria-label={local?'Entwurf löschen':'Version löschen'} className="aero-glass st-box">
             <p>{local?'Nur diesen Entwurf unwiderruflich löschen?':'Diese Version und ihre Freigabe unwiderruflich löschen?'}</p>

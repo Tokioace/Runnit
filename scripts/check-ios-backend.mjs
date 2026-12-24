@@ -14,6 +14,13 @@ export function isApprovedTestConfig(config,{externalBeta=false,internalBeta=fal
   typeof config.VITE_SUPABASE_ANON_KEY==='string'&&
   /^sb_publishable_[A-Za-z0-9_-]{16,128}$/.test(config.VITE_SUPABASE_ANON_KEY);
 }
+// The regular private directory can contain the shared navigation label.
+// Reject the actual RPC or its dedicated copy/report controls, even in a
+// stale lazy chunk. This check also runs without npm on the signing host.
+export function assertNoCourseSharing(source){
+ if(/(["'`]) *(?:shared_courses|Streckencode kopieren|Strecke melden) *\1/.test(source))
+  throw Error('Community course sharing found in a disabled build');
+}
 export function replayBundleCheck(){
  const markers=['duel_replay','duel-pair-consent','Replay-Freigabe beenden'];
  const seen=new Set();
@@ -80,6 +87,7 @@ export async function checkSignedBackend(directory,request=fetch){
    if(!entry.isFile())throw Error('Unexpected signed web entry');
    if(!/\.m?js$/.test(entry.name))continue;
    const source=readFileSync(file,'utf8');
+   assertNoCourseSharing(source);
    replay.inspect(source);
    for(const [url] of source.matchAll(/https?:\/\/[a-z0-9]{20}\.supabase\.co\b/gi))urls.add(url);
    for(const [key] of source.matchAll(/\bsb_publishable_[A-Za-z0-9_-]{16,}/g))keys.add(key);
