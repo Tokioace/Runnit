@@ -11,6 +11,47 @@ type Read = (item:TrainingReceipt, signal:AbortSignal) => PromiseLike<{
 type Confirmed = {distance:number; elapsedMs:number};
 type State = {checking:boolean; offline:boolean; remaining:number; confirmed:Confirmed[]};
 
+// Start listening before the write. A lost acknowledgement can arrive
+// after pagehide while the document still claims to be visible. Only the
+// readback is cancellable here, never the original insert.
+export function watchTrainingReadback(
+  win:Parameters<typeof subscribeContactRefresh>[2],
+  doc:Parameters<typeof subscribeContactRefresh>[3],
+){
+  let reading:AbortController|undefined;
+  let changed:(()=>void)|undefined;
+  function cancel(){
+    reading?.abort();
+    reading=undefined;
+  }
+  const lifecycle=subscribeContactRefresh(()=>changed?.(),()=>{
+    cancel();
+    changed?.();
+  },win,doc);
+  return {
+    available:lifecycle.available,
+    begin(){
+      if(!lifecycle.available())return;
+      cancel();
+      reading=new AbortController();
+      return reading.signal;
+    },
+    listen(notify:()=>void){
+      changed=notify;
+      return ()=>{
+        if(changed!==notify)return;
+        changed=undefined;
+        cancel();
+      };
+    },
+    close(){
+      lifecycle.dispose();
+      changed=undefined;
+      cancel();
+    },
+  };
+}
+
 // A background response must not consume the only reminder. When the app
 // returns, start a new read using the active account and its current receipts.
 export function watchTrainingReceipts(

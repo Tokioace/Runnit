@@ -1,5 +1,14 @@
 # Lokale Abnahme für Street Rivals
 
+## Private Zielzeit nach einem Verbindungsabbruch
+
+1. Im Testkonto einen privaten 100-m-Solo-Lauf abschließen. Die Speicherantwort unterbrechen. Eine leere Antwort und eine um eine Millisekunde abweichende Zeit dürfen weder das Replay freigeben noch den Prüfbeleg löschen.
+2. Bei laufender Statusabfrage die App wechseln und die Verbindung trennen. Frühe Netz- oder Fokusereignisse und eine verspätete passende Antwort dürfen keine Bestätigung auslösen. Nach der Rückkehr ohne Netz muss „Warte auf Verbindung …“ deaktiviert sein.
+3. Die Verbindung wiederherstellen und die erste Abfrage erneut mit der abweichenden Zeit beantworten. Bei „Speicherstatus prüfen“ die exakte Messung liefern. Eine einzige Speicherung, die ursprüngliche Zeit, das Replay und die Entfernung des Prüfbelegs erwarten. Ein schneller zweiter Tipp darf keine andere Aktion auslösen.
+4. Mit einem Ghost wiederholen. Während der offenen Prüfung ins zweite Testkonto wechseln. Die ausstehende Bestätigung darf dort nicht erscheinen. Erst im ursprünglichen Konto unter „Meine Rennen“ mit denselben Laufdaten bestätigen.
+
+Der [Browserlauf](../scripts/qa-account-street.mjs) verwendet abgefangene Anfragen und eine simulierte 100-m-Messung. Die [Tests mit zurückgehaltenen Antworten](../tests/ghostSaveReconnect.test.mjs) prüfen auch das Beenden der Sitzung. Die Prüfung mit echtem Funkwechsel auf dem iPhone bleibt offen.
+
 ## Duell-Replay nach einer Unterbrechung
 
 1. Auf zwei Testgeräten ein bestätigtes 60-m-Duell mit freigegebenen Profil-Looks öffnen. Auf dem schnelleren Gerät bis zum späteren Ziel des Gegenübers springen. Auf dem zweiten Gerät das Vollbild bei 5,25 s pausieren.

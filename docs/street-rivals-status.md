@@ -4,6 +4,12 @@ Stand 24. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Private Zielzeit nach einem Verbindungsabbruch
+
+Wenn beim privaten Solo- oder Ghost-Lauf die Speicherantwort ausblieb, konnte eine verspätete Statusabfrage im Hintergrund den lokalen Prüfbeleg entfernen. RUNNIT beobachtet den App-Wechsel bereits vor dem Speichern. Es bricht beim Verlassen oder Netzverlust nur die Statusabfrage ab. Der Schreibvorgang bleibt unangetastet. Nach der Rückkehr mit Verbindung prüft die App Konto, Laufkennung und Messwerte erneut. Offline ist der Prüfknopf deaktiviert.
+
+Drei lokale Tests reproduzierten die verfrühte Bestätigung bei Seitenwechsel, ausgeblendeter App und Netzverlust. Alle drei bewahren jetzt den Beleg bis zur frischen Antwort. Eine weitere Prüfung deckt den App-Wechsel während des Speicherns und den Kontowechsel während des Lesens ab. Die [Abnahme auf dem iPhone](street-qa.md#private-zielzeit-nach-einem-verbindungsabbruch) steht aus.
+
 ## Duell-Replay nach einer Unterbrechung
 
 Beim Netzverlust oder App-Wechsel sprang das gemeinsame Replay auf null. Die eigene Abspielzeit bleibt jetzt im geöffneten Lauf erhalten, höchstens bis zur eigenen Zielzeit. Die App entfernt die fremde Spur und das Vollbild sofort. Für die Rückkehr zum Vergleich braucht sie eine neue Freigabeprüfung und einen neuen Abruf. Bei abgewiesener Freigabe bleibt die eigene Bahn allein.

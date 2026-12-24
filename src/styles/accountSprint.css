@@ -19,6 +19,11 @@
 .dark .account-fixes summary {line-height:1.25;padding:12px 0;cursor:pointer;color:#cff7ff}
 .dark .account-fixes p {text-align:left;font-size:.92rem;line-height:1.4}
 
+.dark .runnit-ghost-finish .aero-button[aria-busy]:disabled {
+  opacity:1;color:#d9faff;background:#082e4c;border-color:#76ccdf80;
+  box-shadow:inset 0 2px 6px #00182880;text-shadow:none;
+}
+
 /* Keep the verified summary in the footprint of the readback control. */
 .dark .runnit-ghost-finish .account-save-receipt {
   display:flex;align-items:center;justify-content:center;gap:8px;

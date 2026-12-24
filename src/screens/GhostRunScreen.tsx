@@ -1,4 +1,5 @@
 import TrainingRecovery from '../components/race/TrainingRecovery';
+import { watchTrainingReadback } from '../lib/trainingRecovery';
 import { forgetTrainingReceipt, rememberTrainingReceipt, trainingColumns } from '../lib/trainingReceipt';
 import { locationPermission } from '../lib/locationPermission';
 import { legacySprint60 } from '../lib/legacySprint60';
@@ -126,6 +127,8 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
   const savedRunsControllerRef = useRef<AbortController | null>(null);
   const [savedMessage, setSavedMessage] = useState('');
   const verifySaveRef = useRef<(() => Promise<void>) | null>(null);
+  const readbackRef = useRef<ReturnType<typeof watchTrainingReadback>>();
+  const [saveOffline, setSaveOffline] = useState(false);
   const [saveCheck, setSaveCheck] = useState<'idle'|'checking'|'confirmed'>('idle');
   const checkingSave = saveCheck === 'checking';
   const [motionGaps, setMotionGaps] = useState(0);
@@ -285,12 +288,15 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
     }
     // The primary key identifies this measurement, not a similar recent run.
     // A failed or empty read cannot authorize another blind insert.
-    if (uncertain && measurementAccountCurrent(isLive, assertAccount)) {
+    const readback = readbackRef.current;
+    const request = uncertain && current() ? readback?.begin() : undefined;
+    if (request) {
       try {
         const { data, error: readError, status } = await withRequestDeadline(signal => supabase.from('ghost_run_sessions')
           .select(trainingColumns('max_accel_mps2' in payload))
-          .eq('user_id', user.id).eq('id', payload.id).abortSignal(signal).maybeSingle());
-        if (status === 200 && readError === null && matchesGhostSave(payload, data)) {
+          .eq('user_id', user.id).eq('id', payload.id).abortSignal(signal).maybeSingle(), 15000, request);
+        if (!request.aborted && readback?.available() &&
+            status === 200 && readError === null && matchesGhostSave(payload, data)) {
           uncertain = false;
           error = null;
         }
@@ -303,7 +309,7 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
       uncertainSaveRef.current = payload;
       setSaveStatus('unknown');
       setSavedMessage('Speicherstatus unklar. Wir prüfen automatisch weiter. Diagnose bei Bedarf sichern.');
-      void refreshSaved().catch(() => {});
+      if (readback?.available()) void refreshSaved().catch(() => {});
     } else if (error) {
       savedRef.current = false;
       setSaveStatus('error');
@@ -1050,12 +1056,15 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
     exportPendingRef.current = false;
     setExportPending(false);
     const session = user?.sessionSignal;
+    const readback = readbackRef.current = watchTrainingReadback(window, document);
     const retire = () => {
       if (unmountedRef.current) return;
       lifetime.current.close();
       unmountedRef.current = true;
       phaseRef.current = 'idle';
       stopGps();
+      readback.close();
+      readbackRef.current = undefined;
       countdownAtRef.current = null;
       countdownClockRef.current = null;
       preparationLifetime.current.close();
@@ -1094,14 +1103,18 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
     let assertAccount: () => void;
     try { assertAccount = beginAccountMutation(); } catch { return; }
     let active = true;
-    const recoveryController = new AbortController();
+    const readback = readbackRef.current;
+    if (!readback) return;
     const current = () => active && uncertainSaveRef.current === payload &&
       measurementAccountCurrent(isLive, assertAccount);
     const refresh = createFinishRefresh(async () => {
-      if (!current() || document.visibilityState !== 'visible') return;
+      if (!current()) return;
+      const request = readback.begin();
+      if (!request) return;
       const { data, error, status } = await withRequestDeadline(signal => supabase.from('ghost_run_sessions')
         .select(trainingColumns('max_accel_mps2' in payload))
-        .eq('user_id', payload.user_id).eq('id', payload.id).abortSignal(signal).maybeSingle(), 15000, recoveryController.signal);
+        .eq('user_id', payload.user_id).eq('id', payload.id).abortSignal(signal).maybeSingle(), 15000, request);
+      if (request.aborted || !readback.available()) return;
       if (!current() || status !== 200 || error !== null || !matchesGhostSave(payload, data)) return;
       uncertainSaveRef.current = null;
       setSaveStatus('saved');
@@ -1114,7 +1127,7 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
     // poll waits for a fresh read, never a second write.
     let manual = false;
     const verify = async () => {
-      if (manual || !current() || document.visibilityState !== 'visible') return;
+      if (manual || !current() || !readback.available()) return;
       manual = true;
       setSaveCheck('checking');
       try {
@@ -1126,27 +1139,24 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
       }
     };
     verifySaveRef.current = verify;
-    const whenVisible = () => {
-      if (document.visibilityState === 'visible' && current()) void refresh.refresh(true);
+    const connectionChanged = () => {
+      if (!current()) return;
+      setSaveOffline(window.navigator.onLine === false);
+      if (readback.available()) void refresh.refresh(true);
     };
-    window.addEventListener('online', whenVisible);
-    window.addEventListener('focus', whenVisible);
-    document.addEventListener('visibilitychange', whenVisible);
+    const stopListening = readback.listen(connectionChanged);
     // Explicit recovery queues one follow-up; routine polling drops overlap.
     // The reader rechecks visibility and exact payload before any queued read.
     const timer = window.setInterval(() => {
-      if (document.visibilityState === 'visible' && current()) void refresh.refresh();
+      if (readback.available() && current()) void refresh.refresh();
     }, 15_000);
-    whenVisible();
+    connectionChanged();
     return () => {
       active = false;
       refresh.close();
       window.clearInterval(timer);
-      recoveryController.abort();
+      stopListening();
       if (verifySaveRef.current === verify) verifySaveRef.current = null;
-      window.removeEventListener('online', whenVisible);
-      window.removeEventListener('focus', whenVisible);
-      document.removeEventListener('visibilitychange', whenVisible);
     };
   }, [saveStatus, user?.id, beginAccountMutation, refreshSaved]);
 
@@ -1521,12 +1531,16 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
                     <div><WifiOff size={19}/><strong>{showSummary.gps_rejected}</strong><small>{street ? 'GPS verworfen' : 'GPS VERWORFEN'}</small></div>
                   </div>
                 </>}
-                <p className="runnit-ghost-small" role="status">{savedMessage || (localOnly ? 'Ohne Kontoeintrag. Kein neuer Ghost.' : saveStatus === 'saving' ? 'Speichere private Zusammenfassung …' : street && !saveToAccount ? ((streetResult || accountResult) ? 'Keine Speicherung im Konto. Kein neuer Ghost.' : 'Keine Speicherung im Konto.') : 'Messung abgeschlossen.')}</p>
+                <p className="runnit-ghost-small" role="status">
+                  {saveStatus === 'unknown' && saveOffline
+                    ? 'Offline. RUNNIT prüft die Speicherung automatisch, sobald du wieder online bist.'
+                    : savedMessage || (localOnly ? 'Ohne Kontoeintrag. Kein neuer Ghost.' : saveStatus === 'saving' ? 'Speichere private Zusammenfassung …' : street && !saveToAccount ? ((streetResult || accountResult) ? 'Keine Speicherung im Konto. Kein neuer Ghost.' : 'Keine Speicherung im Konto.') : 'Messung abgeschlossen.')}
+                </p>
                 {interrupted && <p className="runnit-ghost-alert">Unterbrechung erkannt. Sensorwerte können fehlen.</p>}
                 {saveStatus === 'unknown' &&
-                  <button type="button" className="aero-button" aria-busy={checkingSave} disabled={checkingSave}
+                  <button type="button" className="aero-button" aria-busy={checkingSave} disabled={checkingSave || saveOffline}
                     onClick={() => { void verifySaveRef.current?.(); }}>
-                    {checkingSave ? 'Prüfe Speicherstatus …' : 'Speicherstatus prüfen'}
+                    {saveOffline ? <><WifiOff size={18} aria-hidden/>Warte auf Verbindung …</> : checkingSave ? 'Prüfe Speicherstatus …' : 'Speicherstatus prüfen'}
                   </button>}
                 {/* A second tap must not land on the profile or export action. */}
                 {saveStatus === 'saved' && saveCheck === 'confirmed' &&

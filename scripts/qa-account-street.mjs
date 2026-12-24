@@ -807,6 +807,46 @@ async function inspectSavedTraining(page,training,seed,step){
   assert.equal(receipt.id,runs[0].id)
   assert.match(receipt.digest,/^[0-9a-f]{64}$/)
   await captureGhost(page,'ghost-save-unknown')
+  // An early online event can arrive while a suspended page still reports
+  // visible. The exact confirmation must wait for pageshow, even on a tap.
+  const readsAtHide=training.reads
+  await retry.evaluate(el=>{
+    window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}))
+    window.dispatchEvent(new Event('online'))
+    window.dispatchEvent(new Event('focus'))
+    el.click()
+  })
+  await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
+  assert.equal(training.reads,readsAtHide)
+  assert.equal(await page.evaluate(k=>localStorage.getItem(k),receiptKey),unfinished)
+  await page.evaluate(()=>{
+    Object.defineProperty(navigator,'onLine',{configurable:true,value:false})
+    window.dispatchEvent(new Event('offline'))
+    window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}))
+  })
+  const offline=page.getByRole('button',{name:'Warte auf Verbindung …',exact:true})
+  await offline.waitFor()
+  await page.getByRole('status').filter({hasText:'Offline. RUNNIT prüft die Speicherung automatisch'}).waitFor()
+  assert.ok(await offline.isDisabled())
+  assert.ok(await offline.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&getComputedStyle(el).opacity==='1'))
+  await captureGhost(page,'ghost-save-offline')
+  assert.equal(training.reads,readsAtHide)
+  const fresh=page.waitForResponse(response=>{
+    const url=new URL(response.url())
+    return url.pathname==='/rest/v1/ghost_run_sessions'&&url.searchParams.get('id')==='eq.'+receipt.id&&response.ok()
+  })
+  await page.evaluate(()=>{
+    delete navigator.onLine
+    window.dispatchEvent(new Event('online'))
+  })
+  await (await fresh).finished()
+  await page.locator('dialog.runnit-session-check').waitFor({state:'hidden'})
+  await retry.waitFor()
+  assert.ok(await retry.isEnabled())
+  assert.equal(await page.evaluate(k=>localStorage.getItem(k),receiptKey),unfinished)
+  assert.equal(training.posts,1)
+  assert.equal(await saved.count(),0)
+  step('Solo readback resumed after pageshow without a second insert')
   // Focus or online events must not unlock an exact match before the tap.
   await retry.evaluate(el=>el.addEventListener('click',()=>{window.qaCheckSave=true},{capture:true,once:true}))
   const before=training.reads
