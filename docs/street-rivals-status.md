@@ -4,6 +4,12 @@ Stand 24. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Meine Strecken nach Netzverlust
+
+Die private Liste behielt beim Netzverlust die Namen und Skizzen vom Server. Eine verspätete Antwort konnte sie ergänzen. Eine Unterbrechung beendet jetzt den Zugriff auf die erste Seite, die zuletzt geöffnete Version und alle Folgeseiten gemeinsam. Nach der Rückkehr liest die App im selben Login die erste Seite erneut. Die Suche und lokale Entwürfe bleiben im Arbeitsspeicher. Editor und aktives Training behalten ihre eigene Behandlung von Unterbrechungen.
+
+Im lokalen Test verschwand der private Treffer beim Verbindungsabbruch und der lokale Entwurf blieb sichtbar. Die verspätete Seite konnte die neue Liste nicht verändern. 901 Tests aus 119 Dateien, TypeScript und der isolierte App-Build bestanden. [Prüfung mit zwei Geräten](street-qa.md#meine-strecken-nach-netzverlust) und Abgleich mit RUNNIT-BETA stehen aus.
+
 ## Streckentraining bei Lesefehlern
 
 Bei einem simulierten Sprung der Geräteuhr um fünf Stunden löschte die Startprüfung für Strecken eine vorübergehend als abgelaufen eingestufte Duellzeit. Bei unlesbarem Speicher verwies sie auf ein Duell. Startprüfung und GPS-Rückmeldungen lesen die beiden lokalen Speicherformate jetzt ohne Änderungen und unterscheiden Lesefehler, Uhrzeitkonflikt und offene Zielzeit. Die Gültigkeitsdauer und die getrennte Bereinigung beim App-Start bleiben gleich.

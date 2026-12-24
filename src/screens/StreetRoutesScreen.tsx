@@ -3,6 +3,7 @@ import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { Route, Trash2 } from 'lucide-react';
 import AccountCourseHistory, { UnavailableTraining } from './AccountCourseHistory';
 import VisibleCourse from './VisibleCourse';
+import { subscribePrivateVisit } from '../lib/contactRefresh';
 import { clearRouteHistory } from '../lib/accountRouteHistory';
 import Nav from '../street/ui/Nav';
 import { deleteDraft, saveDraft, sessionCourses, type DraftCourse } from '../lib/sessionCourses';
@@ -81,10 +82,11 @@ function Drafts({id, editing, owner, sessionSignal, training, beginAccountMutati
   const [selectedCard, setSelectedCard] = useState<ReturnType<typeof courseCard>>();
   const [writePrivate] = useState(() => privateCourseWriter(supabase, owner, sessionSignal));
   const [remote, setRemote] = useState<DraftCourse[]>([]);
+  const [directoryOffline, setDirectoryOffline] = useState(false);
   const [directory, setDirectory] = useState<ReturnType<typeof courseCard>[]>([]);
-  const [next, setNext] = useState<CourseCursor>();
+  const [next, setNext] = useState<{cursor:CourseCursor; signal:AbortSignal}>();
   const [paging, setPaging] = useState<'idle'|'loading'|'failed'>('idle');
-  const pendingPage = useRef<AbortController>();
+  const pendingPage = useRef<AbortSignal>();
   const cards = useMemo(() => [
     ...courses.map(c => courseCard(c, 'Entwurf', true)),
     ...directory,
@@ -106,16 +108,9 @@ function Drafts({id, editing, owner, sessionSignal, training, beginAccountMutati
   const stops = useMemo(() => course && [course.points[0], course.points[course.points.length - 1]], [course]);
 
   useLayoutEffect(() => {
-    const request = new AbortController();
-    const retire = () => {
-      request.abort();
-      deletion.current?.abort();
-      pendingPage.current?.abort();
-    };
-    sessionSignal.addEventListener('abort', retire);
-    const {signal} = request;
-    async function load() {
+    async function load(signal:AbortSignal) {
       if (sessionSignal.aborted || (local && !editing)) return;
+      setDirectoryOffline(false);
       setStorage('loading');
       try {
         let rows: DraftCourse[] = [];
@@ -131,7 +126,7 @@ function Drafts({id, editing, owner, sessionSignal, training, beginAccountMutati
           // Keep the compact cards only. Opening a route rechecks the full version.
           setDirectory(page.courses.map(c => courseCard(c, 'eigene Version', true)));
           setSelectedCard(page.selected ? courseCard(page.selected, 'zuletzt geöffnet', true) : undefined);
-          setNext(page.next);
+          setNext(page.next ? {cursor:page.next, signal} : undefined);
         }
         if (signal.aborted) return;
         setRemote(rows);
@@ -140,7 +135,26 @@ function Drafts({id, editing, owner, sessionSignal, training, beginAccountMutati
         if (!signal.aborted) setStorage(reason instanceof PrivateCoursesUnavailable ? 'unavailable' : 'failed');
       }
     }
-    void load();
+    if (id === null && !editing) {
+      // Only fetch server cards during a visible, online visit. Local drafts
+      // and the search belong to this login, not to the current page request.
+      return subscribePrivateVisit(sessionSignal, signal => void load(signal), offline => {
+        pendingPage.current = undefined;
+        setDirectory([]);
+        setSelectedCard(undefined);
+        setNext(undefined);
+        setPaging('idle');
+        setDirectoryOffline(offline);
+        setStorage('loading');
+      }, window, document);
+    }
+    const request = new AbortController();
+    const retire = () => {
+      request.abort();
+      deletion.current?.abort();
+    };
+    sessionSignal.addEventListener('abort', retire);
+    void load(request.signal);
     return () => {
       sessionSignal.removeEventListener('abort', retire);
       retire();
@@ -148,22 +162,23 @@ function Drafts({id, editing, owner, sessionSignal, training, beginAccountMutati
   }, [sessionSignal, owner, id, local, editing, revision, restore]);
 
   async function loadOlder() {
-    if (!next || sessionSignal.aborted || pendingPage.current) return;
-    const request = pendingPage.current = new AbortController();
+    if (!next || next.signal.aborted || sessionSignal.aborted || pendingPage.current) return;
+    const {signal, cursor} = next;
+    pendingPage.current = signal;
     setPaging('loading');
     try {
-      const page = await listPrivateCourses(supabase, owner, sessionSignal, request.signal, next);
-      if (request.signal.aborted || sessionSignal.aborted) return;
+      const page = await listPrivateCourses(supabase, owner, sessionSignal, signal, cursor);
+      if (signal.aborted || sessionSignal.aborted) return;
       const seen = new Set(directory.map(c => c.id));
       if (page.courses.some(c => seen.has(c.id))) throw new Error('Doppelte Streckenkennung.');
       if (!page.next || page.courses.some(c => c.id === selectedCard?.id)) setSelectedCard(undefined);
       setDirectory([...directory, ...page.courses.map(c => courseCard(c, 'eigene Version', true))]);
-      setNext(page.next);
+      setNext(page.next ? {cursor:page.next, signal} : undefined);
       setPaging('idle');
     } catch {
-      if (!request.signal.aborted && !sessionSignal.aborted) setPaging('failed');
+      if (!signal.aborted && !sessionSignal.aborted) setPaging('failed');
     } finally {
-      pendingPage.current = undefined;
+      if (pendingPage.current === signal) pendingPage.current = undefined;
     }
   }
 
@@ -212,7 +227,8 @@ function Drafts({id, editing, owner, sessionSignal, training, beginAccountMutati
   const notice = storage === 'failed' ? <>
     <p role="alert">Private Strecken konnten nicht geladen werden.</p>
     <button className="aero-button" onClick={()=>retry(n=>n+1)}>Erneut versuchen</button>
-  </> : storage === 'loading' ? <p role="status">Private Strecken laden …</p>
+  </> : directoryOffline ? <p role="status">Offline. Deine privaten Strecken laden wir, sobald du wieder online bist.</p>
+    : storage === 'loading' ? <p role="status">Private Strecken laden …</p>
     : storage === 'unavailable' ? <p>Privater Speicher ist noch nicht verfügbar.</p> : null;
 
   return <main className="aero-page rt-page account-routes" data-route-view={view} onClickCapture={editing ? requestExit : undefined}

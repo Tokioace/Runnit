@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { subscribeContactRefresh, subscribePlanRefresh } from '../src/lib/contactRefresh.ts';
+import { subscribeContactRefresh, subscribePrivateVisit } from '../src/lib/contactRefresh.ts';
 
 function setup(online=true) {
   const win=Object.assign(new EventTarget(),{navigator:{onLine:online}});
@@ -82,7 +82,7 @@ function appointment(online=true) {
   const win=Object.assign(new EventTarget(),{navigator:{onLine:online}});
   const doc=Object.assign(new EventTarget(),{visibilityState:'visible'});
   const views=[],retired=[];
-  const close=subscribePlanRefresh(account.signal,signal=>views.push(signal),offline=>{
+  const close=subscribePrivateVisit(account.signal,signal=>views.push(signal),offline=>{
     assert.ok(views.every(view=>view.aborted),'check-in still active during retirement');
     retired.push(offline);
   },win,doc);

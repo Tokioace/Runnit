@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+In [Meine Strecken nach Netzverlust](docs/street-qa.md#meine-strecken-nach-netzverlust) auf zwei iPhones die Liste beim Laden älterer Strecken unterbrechen. Nach der Rückkehr nur aktuelle Versionen des angemeldeten Kontos anzeigen. Lokale Entwürfe müssen im selben Login bleiben. Beim [vorigen Browsertest](https://github.com/Tokioace/Runnit/actions/runs/51655716480/job/159672458073) wurde der Trainingsplatz nach einem simulierten Lesefehler genau einmal freigegeben.
+
 Im [Streckentraining bei Lesefehlern](docs/street-qa.md#streckentraining-bei-lesefehlern) auf dem iPhone die Freigabe des Trainingsplatzes und das Ende der Ortung nach einer Unterbrechung prüfen. Die lokale Startprüfung darf keine offene Zielzeit löschen. Für [c8b0b50a](https://github.com/Tokioace/Runnit/actions/runs/51650421658/job/159654762962) bestanden alle sechs Workflows einschließlich privater Termine nach Netzverlust und 3.070 automatisierter Tests. Die iOS-Vorbereitung 1.1 (1374) umfasste keinen Upload.
 
 Bei [privaten 1v1-Terminen](docs/street-qa.md#privater-termin-nach-netzverlust) auf zwei iPhones eine Absage während eines Funkwechsels prüfen. Die Rückkehr darf nur den aktuellen Termin laden und eine verspätete Lobby darf kein aktives Duell hinterlegen. Für [97b93dc4](https://github.com/Tokioace/Runnit/actions/runs/51644919952/job/159636395273) bestanden alle sechs Workflows einschließlich Kartenliste und 60-m-Wiederaufnahme. Die iOS-Vorbereitung 1.1 (1373) umfasste keinen Upload.

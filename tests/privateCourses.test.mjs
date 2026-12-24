@@ -6,6 +6,7 @@ import {
 } from '../src/db/privateCourses.ts';
 import { createClient } from '@supabase/supabase-js';
 import { createAuthSessionLifetime } from '../src/lib/authSessionLifetime.ts';
+import { subscribePrivateVisit } from '../src/lib/contactRefresh.ts';
 import { lengthOf } from '../src/street/geometry.ts';
 
 const user = '00000000-0000-4000-8000-000000000071';
@@ -117,6 +118,73 @@ test('delayed older page is retired with the original login', async () => {
   const client=sdk(()=>{lifetime.close();return {...ok([]),count:0};});
   await assert.rejects(listPrivateCourses(client,user,scope,signal,{id,createdAt:row.created_at}));
   assert.equal(client.calls.length,1);
+});
+
+function directoryVisits(scope) {
+  const win=Object.assign(new EventTarget(),{navigator:{onLine:true}});
+  const doc=Object.assign(new EventTarget(),{visibilityState:'visible'});
+  const views=[];
+  const close=subscribePrivateVisit(scope,view=>views.push(view),()=>{},win,doc);
+  return {views,close,connect(online){
+    win.navigator.onLine=online;
+    win.dispatchEvent(new Event(online?'online':'offline'));
+  },page(type){win.dispatchEvent(new Event(type));}};
+}
+
+test('reconnect discards the old directory cursor and authenticates a fresh first page exactly once',async()=>{
+  const {views,close,connect,page}=directoryVisits(owner);
+  const started=Promise.withResolvers(),reply=Promise.withResolvers();
+  const client=sdk({...ok([row]),status:206,count:2},()=>{
+    started.resolve();
+    return reply.promise;
+  },{...ok([]),count:0});
+  try {
+    const {next}=await openPrivateDirectory(client,user,owner,views[0]);
+    const old=listPrivateCourses(client,user,owner,views[0],next);
+    await started.promise;
+    connect(false);
+    assert.ok(client.calls[1].signal.aborted);
+    page('pagehide');
+    connect(true);
+    page('focus');
+    assert.equal(views.length,1);
+    page('pageshow');
+    connect(true);
+    page('focus');
+    assert.equal(views.length,2);
+    await assert.rejects(old);
+    const fresh=await openPrivateDirectory(client,user,owner,views[1]);
+    assert.deepEqual(fresh.courses,[]);
+    assert.equal(fresh.next,undefined);
+    assert.equal(client.calls[2].or,undefined);
+    assert.equal(client.verified.length,3);
+    await assert.rejects(listPrivateCourses(client,user,owner,views[0],next));
+    assert.equal(client.calls.length,3);
+  } finally {
+    reply.resolve(ok([{...row,id:parent,parent_id:null}]));
+    close();
+  }
+});
+
+test('same runner signing in again retires a delayed selection and cannot reopen the old directory',async()=>{
+  const lifetime=createAuthSessionLifetime();
+  const scope=lifetime.update(active);
+  const {views,close,connect,page}=directoryVisits(scope);
+  const first={...row,parent_id:null,id:parent};
+  const client=sdk({...ok([first]),count:2,status:206},()=>{
+    lifetime.update(login(parent));
+    return ok([row]);
+  });
+  await assert.rejects(openPrivateDirectory(client,user,scope,views[0],id));
+  assert.ok(views[0].aborted);
+  assert.ok(client.calls[1].signal.aborted);
+  connect(false);
+  connect(true);
+  page('pageshow');
+  assert.equal(views.length,1);
+  assert.equal(client.calls.length,2);
+  close();
+  lifetime.close();
 });
 
 test('return to an older private version reads only the first page and the selected ID',async()=>{

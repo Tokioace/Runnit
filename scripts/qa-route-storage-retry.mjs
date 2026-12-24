@@ -29,6 +29,9 @@ export async function inspectRouteStorageRetry(browser,root,output,{session,orig
   const held=Promise.withResolvers()
   const button=name=>page.getByRole('button',{name,exact:true})
   const retry=button('Speicher erneut prüfen')
+  const olderHeld=Promise.withResolvers(),olderRelease=Promise.withResolvers()
+  const olderDone=Promise.withResolvers()
+  let directoryReads=0,replaced=false
   let olderReads=0,archive=false,versionReads=0,removed=false
   const timestamp='2026-02-28T10:00:00.123459+00:00'
   const archiveId=n=>'30000000-0000-4000-8000-'+String(n).padStart(12,'0')
@@ -84,10 +87,21 @@ export async function inspectRouteStorageRetry(browser,root,output,{session,orig
         if(archive&&q.get('limit')==='100'&&q.get('order')==='created_at.desc,id.asc'&&
            req.headers().prefer?.includes('count=exact')){
           const counted=range=>({'content-range':range,'access-control-expose-headers':'Content-Range'})
-          if(!q.has('or'))return route.fulfill({status:206,headers:counted('0-99/101'),
-            json:Array.from({length:100},(_,i)=>archiveRow(i+1))})
+          if(!q.has('or')){
+            directoryReads++
+            if(replaced)return route.fulfill({headers:counted('0-0/1'),json:[{...archiveRow(102),name:'Park 102 am Hafen'}]})
+            return route.fulfill({status:206,headers:counted('0-99/101'),
+              json:Array.from({length:100},(_,i)=>archiveRow(i+1))})
+          }
           if(q.get('or')===`(created_at.lt."${timestamp}",and(created_at.eq."${timestamp}",id.gt.${archiveId(100)}))`){
             if(++olderReads===1)return route.fulfill({status:503,json:{message:'Offline'}})
+            if(olderReads===3){
+              olderHeld.resolve()
+              await olderRelease.promise
+              await route.fulfill({headers:counted('0-0/1'),json:[archiveRow(101)]}).catch(()=>{})
+              olderDone.resolve()
+              return
+            }
             return route.fulfill({headers:counted('0-0/1'),json:[archiveRow(101)]})
           }
         }
@@ -452,7 +466,55 @@ export async function inspectRouteStorageRetry(browser,root,output,{session,orig
     assert.equal(await page.evaluate(()=>[localStorage,sessionStorage].some(s=>Object.values(s)
       .some(value=>String(value).includes('Flussweg')))||JSON.stringify(history.state).includes('Flussweg')),false)
     console.log('Private route return restored search and focus, rechecked one version and omitted a removed course')
+    // A second device replaces the directory while an older page is in
+    // flight. The active search stays, but no card or cursor may cross visits.
+    const before=directoryReads
+    await search.fill('Park 10')
+    assert.equal(await cards.count(),2)
+    await older.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
+    await older.click()
+    let guard
+    try{
+      await Promise.race([olderHeld.promise,new Promise((_,reject)=>{
+        guard=setTimeout(()=>reject(new Error('Older page not requested')),7500)
+      })])
+    }finally{clearTimeout(guard)}
+    await page.evaluate(()=>{
+      Object.defineProperty(navigator,'onLine',{configurable:true,value:false})
+      window.dispatchEvent(new Event('offline'))
+    })
+    await page.locator('.rt-directory [role=status]').filter({hasText:'Offline.'}).waitFor()
+    assert.equal(await cards.count(),0)
+    assert.equal(await older.count(),0)
+    assert.equal(await search.inputValue(),'Park 10')
+    await page.evaluate(()=>{
+      window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}))
+      delete navigator.onLine
+      window.dispatchEvent(new Event('online'))
+      window.dispatchEvent(new Event('focus'))
+    })
+    assert.equal(directoryReads,before)
+    replaced=true
+    await page.evaluate(()=>{
+      window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}))
+      window.dispatchEvent(new Event('focus'))
+      window.dispatchEvent(new Event('online'))
+    })
+    await cards.filter({hasText:'Park 102 am Hafen'}).waitFor()
+    olderRelease.resolve()
+    await olderDone.promise
+    await page.locator('dialog.runnit-session-check').waitFor({state:'hidden'})
+    assert.equal(await search.inputValue(),'Park 10')
+    await search.fill('')
+    assert.equal(await returned.count(),0)
+    assert.equal(await cards.count(),1)
+    assert.equal(await older.count(),0)
+    assert.deepEqual([directoryReads-before,writes,olderReads,versionReads],[1,1,3,6])
+    assert.equal(page.url(),origin+'/routes')
+    await cards.first().scrollIntoViewIfNeeded()
+    await directoryImage('reconnect')
+    console.log('Route directory: delayed page retired offline, one fresh list after pageshow, no repeated write')
     assert.deepEqual(errors,[])
     console.log('route storage retry ok')
-  }finally{release.resolve();await page.close()}
+  }finally{olderRelease.resolve();release.resolve();await page.close()}
 }

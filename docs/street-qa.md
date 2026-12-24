@@ -1,5 +1,13 @@
 # Lokale Abnahme für Street Rivals
 
+## Meine Strecken nach Netzverlust
+
+1. Im Testkonto mit mehr als einer Seite privater Strecken einen lokalen Entwurf anlegen und unter „Meine Strecken“ suchen. „Ältere Strecken laden“ antippen und vor der Antwort die Verbindung trennen. Private Treffer und der Knopf für die nächste Seite müssen verschwinden. Der Suchtext bleibt. Der lokale Entwurf muss bei passendem Suchtext weiter erreichbar sein.
+2. RUNNIT in den Hintergrund schicken. Auf dem zweiten Gerät die Liste des Testkontos ändern. Verbindung wiederherstellen und zur App zurückkehren. Erst beim Öffnen die erste Seite genau einmal neu lesen. Keine gespeicherte Strecke erneut schreiben. Eine verspätete Antwort der älteren Seite darf keinen entfernten Treffer ergänzen.
+3. Während der Rückkehr aus einer Detailansicht abmelden und erneut mit demselben Konto anmelden. Die vorige Liste, der Suchtext und die lokalen Entwürfe des alten Logins dürfen nicht zurückkehren.
+
+Der [Browsertest](../scripts/qa-route-storage-retry.mjs) hält die zweite Seite zurück und wechselt von 100 geladenen Versionen zu einer neuen Strecke. Er simuliert die Konten und die Verbindung. Die Prüfung mit zwei Geräten steht aus.
+
 ## Streckentraining bei Lesefehlern
 
 1. Im Testkonto eine private Strecke auswählen. Bei der Startprüfung den Zugriff auf den Duellhinweis oder die gespeicherte 50- bzw. 60-m-Zeit sperren. Der Hinweis muss den Speicherzugriff nennen. Weder GPS noch die Reservierung des Trainingsplatzes dürfen starten.

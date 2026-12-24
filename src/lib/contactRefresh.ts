@@ -39,10 +39,10 @@ export function subscribeContactRefresh(
   }};
 }
 
-/** One private appointment view per uninterrupted visit. A normal focus
- * event must not drop an active check-in. Retire its requests immediately,
+/** One signal per uninterrupted visit to a private view. Ordinary focus
+ * must not drop a check-in or directory page. Retire its requests immediately,
  * before a fast reconnect can expose late responses to the next visit. */
-export function subscribePlanRefresh(
+export function subscribePrivateVisit(
   session: AbortSignal,
   load: (view: AbortSignal) => void,
   retire: (offline: boolean) => void,

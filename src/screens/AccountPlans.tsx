@@ -2,7 +2,7 @@ import {useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {Link} from 'react-router-dom';
 import {CalendarClock, Check, Clock, LockKeyhole, RefreshCw, X} from 'lucide-react';
 import {Screen} from '../street/social/RankingUI';
-import {subscribePlanRefresh} from '../lib/contactRefresh';
+import {subscribePrivateVisit} from '../lib/contactRefresh';
 import {supabase} from '../lib/supabaseClient';
 import {SPRINT_DISTANCES, type SprintDistance} from '../lib/sprintDistance';
 import {legacySprint60, recheckSprintContract} from '../lib/legacySprint60';
@@ -120,7 +120,7 @@ export default function AccountPlans({userId,session,peer,fromCalendar,initialDi
       flight.current?.abort();
       flight.current=undefined;
     };
-    const close=subscribePlanRefresh(session,signal=>{
+    const close=subscribePrivateVisit(session,signal=>{
       view.current=signal;
       setOffline(false);
       void request();
