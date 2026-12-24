@@ -1,7 +1,8 @@
-import {useCallback, useEffect, useRef, useState} from 'react';
+import {useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {Link} from 'react-router-dom';
 import {CalendarClock, Check, Clock, LockKeyhole, RefreshCw, X} from 'lucide-react';
 import {Screen} from '../street/social/RankingUI';
+import {subscribePlanRefresh} from '../lib/contactRefresh';
 import {supabase} from '../lib/supabaseClient';
 import {SPRINT_DISTANCES, type SprintDistance} from '../lib/sprintDistance';
 import {legacySprint60, recheckSprintContract} from '../lib/legacySprint60';
@@ -57,6 +58,8 @@ export function PlanSlots({plan,now,mine,disabled,tick,request}:{
 export default function AccountPlans({userId,session,peer,fromCalendar,initialDistance=60}:Props) {
   const [plan,show]=useState<RivalDuelPlan|null>();
   const [busy,working]=useState(false);
+  const [offline,setOffline]=useState(false);
+  const view=useRef<AbortSignal>();
   const [probe,markProbe]=useState<'idle'|'checking'|'unconfirmed'|'offline'>('idle');
   const board=useRef<HTMLElement>(null);
   const [error,warn]=useState('');
@@ -68,10 +71,13 @@ export default function AccountPlans({userId,session,peer,fromCalendar,initialDi
   const flight=useRef<AbortController>();
   const request=useCallback(async(action?:RivalPlanCommand|'check60')=>{
     const command=action==='check60'?undefined:action;
-    if(flight.current || session.aborted || document.visibilityState!=='visible')return;
+    const active=view.current;
+    if(!active || active.aborted || flight.current || session.aborted ||
+        document.visibilityState!=='visible' || window.navigator.onLine===false)return;
     const task=new AbortController();
     flight.current=task;
-    const current=()=>flight.current===task && !task.signal.aborted && !session.aborted && document.visibilityState==='visible';
+    const current=()=>flight.current===task && !task.signal.aborted && !session.aborted &&
+      !active.aborted && document.visibilityState==='visible';
     working(true);
     markProbe(action==='check60'?'checking':'idle');
     ask(false);
@@ -81,7 +87,6 @@ export default function AccountPlans({userId,session,peer,fromCalendar,initialDi
       if(action==='check60'){
         const url=window.location.href;
         const here=()=>current() && !!board.current?.isConnected && window.location.href===url;
-        if(!navigator.onLine){markProbe('offline');return;}
         const accepted=await recheckSprintContract(supabase,task.signal,here);
         if(!here())return;
         if(!accepted){markProbe(navigator.onLine?'unconfirmed':'offline');return;}
@@ -109,35 +114,28 @@ export default function AccountPlans({userId,session,peer,fromCalendar,initialDi
     }
   },[userId,session,peer]);
 
-  useEffect(()=>{
-    let paused=false;
-    const hide=()=>{
-      paused=true;
+  useLayoutEffect(()=>{
+    const cancel=()=>{
+      view.current=undefined;
       flight.current?.abort();
       flight.current=undefined;
-      show(undefined);ask(false);enter(false);working(false);markProbe('idle');warn('');edit(['']);
     };
-    const resume=()=>{
-      if(!paused || document.visibilityState!=='visible')return;
-      paused=false;
+    const close=subscribePlanRefresh(session,signal=>{
+      view.current=signal;
+      setOffline(false);
       void request();
-    };
-    const visibility=()=>document.visibilityState==='visible'?resume():hide();
-    document.addEventListener('visibilitychange',visibility);
-    window.addEventListener('pagehide',hide);
-    window.addEventListener('pageshow',resume);
-    session.addEventListener('abort',hide);
+    },disconnected=>{
+      cancel();
+      setOffline(disconnected);
+      show(undefined);ask(false);enter(false);working(false);markProbe('idle');warn('');
+      // Keep unsent times during a network interruption only while visible.
+      if(!disconnected)edit(['']);
+    },window,document);
     const timer=window.setInterval(()=>tick(Date.now()),15000);
-    if(document.visibilityState==='visible')void request();
-    else paused=true;
     return ()=>{
       window.clearInterval(timer);
-      flight.current?.abort();
-      flight.current=undefined;
-      document.removeEventListener('visibilitychange',visibility);
-      window.removeEventListener('pagehide',hide);
-      window.removeEventListener('pageshow',resume);
-      session.removeEventListener('abort',hide);
+      close();
+      cancel();
     };
   },[request,session]);
 
@@ -175,11 +173,12 @@ export default function AccountPlans({userId,session,peer,fromCalendar,initialDi
     <section ref={board} className="aero-glass plan-board" aria-busy={busy}>
       <header>
         <h2><CalendarClock size={22} aria-hidden/>{plan===undefined?'Termin':<bdi>{peer.name}</bdi>}</h2>
-        <button className="aero-button plan-refresh" disabled={busy || (checkIn && !elapsed)} aria-label={error?'Status neu prüfen':'Aktualisieren'}
-          hidden={checkIn && !elapsed} onClick={()=>void request()}>
+        <button className="aero-button plan-refresh" disabled={offline || busy || (checkIn && !elapsed)} aria-label={error?'Status neu prüfen':'Aktualisieren'}
+          hidden={offline || (checkIn && !elapsed)} onClick={()=>void request()}>
           <RefreshCw size={16} aria-hidden/>{error?'Status neu prüfen':<span>Aktualisieren</span>}
         </button>
       </header>
+      {offline && <p role="status">Offline. Sobald du wieder online bist, prüfen wir den Termin. Dein Check-in wird nicht automatisch wiederholt.</p>}
       {busy && probe!=='checking' && <p role="status">Termin wird geprüft …</p>}
       {error && <p role="alert">{error}</p>}
       {plan===null && <form onSubmit={event=>{
@@ -217,7 +216,7 @@ export default function AccountPlans({userId,session,peer,fromCalendar,initialDi
           <span>{plan.slot?'Zugesagt':mine?'Antwort offen':'Rennanfrage'}</span></div>
         <PlanSlots plan={plan} now={now} mine={mine} disabled={busy||confirm||blocked} tick={tick} request={request}/>
         {serverStatus}
-        {checkIn && !blocked ? <AccountDuelCheckIn key={plan.revision} userId={userId} session={session} peer={peer}
+        {checkIn && !blocked && view.current ? <AccountDuelCheckIn key={plan.revision} view={view.current} userId={userId} session={session} peer={peer}
           plan={plan} close={returnToPlan}/> : <>
         {plan.slot && !blocked && !confirm && (Math.abs(plan.slot-now)<3600000 ?
           <button className="aero-cta" disabled={busy} onClick={()=>enter(true)}>Zum Check-in</button> :

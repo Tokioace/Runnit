@@ -1,5 +1,13 @@
 # Lokale Abnahme für Street Rivals
 
+## Privater Termin nach Netzverlust
+
+1. Zwei Zeiten für ein privates 60-m-Duell eingeben. Die Verbindung unterbrechen, die Ansicht offen lassen. Offline dürfen weder Namen noch Termindaten oder Aktionen angezeigt werden. Nach Wiederverbindung bei weiterhin leerem Serverstand müssen die beiden Zeiten ohne Versand wieder erscheinen.
+2. Einen bestätigten Termin öffnen und beim Eintritt in den Check-in die Statusantwort zurückhalten. Die Verbindung unterbrechen und den Termin im zweiten Testkonto absagen. Auf dem ersten Gerät die App wechseln. Die Verbindung vor der Rückkehr wiederherstellen.
+3. Erst bei sichtbarer App den Termin genau einmal neu lesen. Die alte Statusantwort mit einer Lobby-ID verspätet freigeben. Kein automatischer Check-in, kein Ready, kein alter Termin, kein Lobby-Link und keine gespeicherte Duell-ID. Nach einem Kontowechsel dürfen auch keine privaten Entwürfe erscheinen.
+
+Der [Browserlauf](../scripts/qa-account-plans.mjs) simuliert Netz- und App-Wechsel sowie den alten Serverstand. Die [Ereignistests](../tests/contactRefresh.test.mjs) prüfen auch eine Wiederverbindung im Hintergrund, Sitzungsende und das Schließen der Ansicht. Den echten Funkwechsel und Sperrbildschirm auf iPhones separat prüfen.
+
 ## Duell bei gesperrtem Gerätespeicher
 
 Im anschließenden [Kartentest](../scripts/qa-account-map.mjs) die leere Liste und die Liste mit Ladefehler bei 390 × 844, 320 × 568 und 844 × 390 prüfen. Nach einem Zeitablauf beim Screenshot müssen dieselbe Ansicht und eine erreichbare Aktion vor dem zweiten Versuch erneut belegt sein. Eine falsche PNG-Größe, ein zweiter Zeitablauf oder eine verdeckte Aktion müssen den Test stoppen.

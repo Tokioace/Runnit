@@ -38,3 +38,44 @@ export function subscribeContactRefresh(
     win.removeEventListener('offline',offline);
   }};
 }
+
+/** One private appointment view per uninterrupted visit. A normal focus
+ * event must not drop an active check-in. Retire its requests immediately,
+ * before a fast reconnect can expose late responses to the next visit. */
+export function subscribePlanRefresh(
+  session: AbortSignal,
+  load: (view: AbortSignal) => void,
+  retire: (offline: boolean) => void,
+  win: Pick<Window,'addEventListener'|'removeEventListener'|'navigator'>,
+  doc: Pick<Document,'visibilityState'|'addEventListener'|'removeEventListener'>,
+) {
+  let visit: AbortController | undefined;
+  const cancel = () => {
+    visit?.abort();
+    visit = undefined;
+  };
+  const hide = (offline: boolean) => {
+    cancel();
+    retire(offline);
+  };
+  const observer = subscribeContactRefresh(() => {
+    if (visit || session.aborted) return;
+    visit = new AbortController();
+    load(visit.signal);
+  },hide,win,doc);
+  const close = () => {
+    observer.dispose();
+    cancel();
+    session.removeEventListener('abort',logout);
+  };
+  const logout = () => {
+    close();
+    retire(false);
+  };
+  if (session.aborted) logout();
+  else {
+    session.addEventListener('abort',logout);
+    observer.refresh();
+  }
+  return close;
+}

@@ -38,7 +38,7 @@ const day=86400000
 const tomorrow=Math.floor(Date.now()/day)*day+day
 const slots=[tomorrow+18*3600000,tomorrow+day+19*3600000]
 const local=ms=>new Date(ms).toISOString().slice(0,16) // Browser timezone is UTC.
-let viewer=owner, plan=null, expected, held
+let viewer=owner, plan=null, expected, held, pendingProbe
 const actions=[],privateTokens=[wave.name,wave.id,wave.version,...slots.map(String),...slots.map(local)]
 const arrivals=[]
 const duelId=version()
@@ -65,6 +65,11 @@ async function checkIn(route,args){
   assert.deepEqual(args,input)
   assert.equal(route.request().headers()['x-client-info'],'runnit/sprint-60-v1')
   arrivals.push(action)
+  if(pendingProbe){
+    assert.equal(action,'probe')
+    await pendingProbe.promise
+    return route.fulfill({json:{ok:true,state:'matched',generation:null,ttl_ms:0,duel_id:duelId}})
+  }
   if(action==='leave'){generation++;attempt=undefined;delayed=undefined}
   // First attempt did not arrive. A probe must not cause an automatic
   // retry. The next explicit attempt commits but its response is lost.
@@ -247,10 +252,25 @@ try {
   await inputs.nth(1).fill(local(slots[1]))
   await capture('plans-form')
   assert.deepEqual(actions,['list'])
+  await page.evaluate(()=>{
+    Object.defineProperty(navigator,'onLine',{configurable:true,value:false})
+    window.dispatchEvent(new Event('offline'))
+  })
+  await panel.getByRole('status').filter({hasText:'Offline.'}).waitFor()
+  assert.equal(await inputs.count(),0)
+  await noStoredPlan()
+  await page.evaluate(()=>{
+    delete navigator.onLine
+    window.dispatchEvent(new Event('online'))
+    window.dispatchEvent(new Event('focus'))
+  })
+  await inputs.nth(1).waitFor()
+  assert.deepEqual(await inputs.evaluateAll(nodes=>nodes.map(el=>el.value)),slots.map(local))
+  assert.deepEqual(actions,['list','list'])
   expected='propose'
   await button('Anfrage senden').click()
   await button('Zurückziehen').waitFor()
-  assert.deepEqual(actions,['list','propose'])
+  assert.deepEqual(actions,['list','list','propose'])
   assert.equal(await accept.count(),0)
   await capture('plans-outgoing')
   await noStoredPlan()
@@ -342,6 +362,59 @@ try {
   assert.deepEqual(arrivals.splice(0),['probe'])
   await capture('check-in-revoked')
   revoked=undefined
+
+  // A probe that was in flight at disconnect must never reserve an old
+  // match. Return to the appointment only after a fresh, read-only list.
+  await loadAccepted()
+  const interrupted=actions.length
+  pendingProbe=Promise.withResolvers()
+  try {
+    await Promise.all([
+      page.waitForRequest(req=>new URL(req.url()).pathname==='/rest/v1/rpc/rival_duel_start'&&req.postDataJSON().p_action==='probe'),
+      button('Zum Check-in').click()
+    ])
+    await page.evaluate(()=>{
+      Object.defineProperty(navigator,'onLine',{configurable:true,value:false})
+      window.dispatchEvent(new Event('offline'))
+    })
+    await panel.getByRole('status').filter({hasText:'Offline.'}).waitFor()
+    assert.equal(await panel.locator('.plan-slot,.plan-track,.plan-check,form').count(),0)
+    assert.equal(await panel.locator('.plan-board button:visible').count(),0)
+    assert.ok(!(await panel.innerText()).includes(wave.name))
+    await capture('check-in-interrupted')
+    await page.evaluate(()=>{
+      window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}))
+      delete navigator.onLine
+      window.dispatchEvent(new Event('online'))
+      window.dispatchEvent(new Event('focus'))
+    })
+    assert.deepEqual(actions.slice(interrupted),[])
+    plan=null
+    held=Promise.withResolvers()
+    await Promise.all([
+      page.waitForRequest(req=>new URL(req.url()).pathname===plans&&req.postDataJSON().p_action==='list'),
+      page.evaluate(()=>{
+        window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}))
+        window.dispatchEvent(new Event('online'))
+        window.dispatchEvent(new Event('focus'))
+      })
+    ])
+    await panel.locator('.plan-board[aria-busy="true"]').waitFor()
+    assert.equal(await panel.locator('.plan-slot,.plan-check').count(),0)
+  } finally {
+    pendingProbe.resolve()
+    pendingProbe=undefined
+    held?.resolve()
+    held=undefined
+  }
+  await inputs.first().waitFor()
+  assert.equal(await button('Zum Check-in').count()+await button('Absagen').count(),0)
+  assert.equal(await panel.getByRole('link',{name:'Zum Duell'}).count(),0)
+  assert.equal(await page.evaluate(id=>localStorage.getItem('runnit:active-duel:v1:'+id),owner.user.id),null)
+  assert.deepEqual(actions.slice(interrupted),['list'])
+  assert.deepEqual(arrivals.splice(0),['probe'])
+  await noStoredPlan()
+  console.log('Private 60 m appointment retired offline, one list after pageshow and no stale lobby')
 
   await loadAccepted()
   await button('Zum Check-in').click()

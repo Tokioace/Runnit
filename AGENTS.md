@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Bei [privaten 1v1-Terminen](docs/street-qa.md#privater-termin-nach-netzverlust) auf zwei iPhones eine Absage während eines Funkwechsels prüfen. Die Rückkehr darf nur den aktuellen Termin laden und eine verspätete Lobby darf kein aktives Duell hinterlegen. Für [97b93dc4](https://github.com/Tokioace/Runnit/actions/runs/51644919952/job/159636395273) bestanden alle sechs Workflows einschließlich Kartenliste und 60-m-Wiederaufnahme. Die iOS-Vorbereitung 1.1 (1373) umfasste keinen Upload.
+
 Bei [df4c202f](https://github.com/Tokioace/Runnit/actions/runs/51641200034/job/159624049689) bestanden beide Unterbrechungen der 60-m-Zeit im Browser. Danach überschritt eine Aufnahme der statischen Kartenliste bei „Rennen erneut suchen“ die Frist. Die erneute Aufnahme muss dieselbe Ansicht und eine erreichbare Aktion zeigen. Die 3.067 automatisierten Tests und die iOS-Projektvorbereitung für 1.1 (1372) bestanden.
 
 Bei einer [vorübergehend unlesbaren Zielzeit](docs/street-qa.md#duell-bei-gesperrtem-gerätespeicher) auf dem iPhone die Wiederaufnahme nach Sperre und App-Wechsel prüfen. Erst nach lesbarem Speicher darf das ursprüngliche 1v1 wieder geöffnet werden. Für [ffb6a1c0](https://github.com/Tokioace/Runnit/actions/runs/51623125622/job/159563638131) bestanden alle sechs Workflows einschließlich 3.066 automatischer Tests. Signierung und Upload bleiben offen.

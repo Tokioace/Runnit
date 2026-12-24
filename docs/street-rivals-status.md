@@ -4,6 +4,12 @@ Stand 24. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Privater Termin nach Netzverlust
+
+Die Terminansicht blieb im lokalen Versuch nach Netzverlust sichtbar. Bei einem zu frühen Sichtbarkeitswechsel lud sie vor der vollständigen Rückkehr und blieb nach der Wiederverbindung ohne neue Abfrage. Jetzt verschwindet der private Termin sofort. Eine laufende Check-in-Abfrage wird abgebrochen. Erst bei sichtbarer Ansicht, verfügbarer Verbindung und fortbestehender Anmeldung folgt eine neue Terminabfrage. Ein ungesendeter Entwurf kann einen kurzen Netzausfall in der offenen Ansicht überstehen. Beim App-Wechsel wird er verworfen.
+
+Lokal bestanden 352 Tests, TypeScript und der isolierte App-Build. Mit einer zurückgehaltenen Lobbyantwort übernahm die unverändert aktive Ansicht die Duell-ID. Nach Verbindungsausfall, App-Wechsel, Sitzungsende oder Verlassen der Ansicht blieb der Speicher leer. [Prüfung mit zwei Geräten](street-qa.md#privater-termin-nach-netzverlust) und Abgleich mit dem echten Beta-Server stehen aus.
+
 ## Duell bei gesperrtem Gerätespeicher
 
 Der [Browserlauf für df4c202f](https://github.com/Tokioace/Runnit/actions/runs/51641200034/job/159624049689) bestätigte den Erhalt der 60-m-Zeit nach Neustart und während der manuellen Abfrage mit einem 100-m-Angebot. Später überschritt Chromium bei der Aufnahme der Kartenliste mit Ladefehler die Frist von 15 Sekunden. Nur bei einem Zeitablauf der Bildaufnahme einer statischen Liste prüft der Test jetzt Ansicht, Größe und Bedienbarkeit erneut und erlaubt eine weitere Aufnahme. Fehler in der Bedienprüfung bleiben unmittelbar sichtbar.

@@ -1,4 +1,4 @@
-import {useCallback, useEffect, useRef, useState} from 'react';
+import {useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {Link} from 'react-router-dom';
 import {Flag, Timer} from 'lucide-react';
 import {supabase} from '../lib/supabaseClient';
@@ -9,8 +9,8 @@ import {rivalWithdrawal, rivalDuelStart, RivalStartDenied, RivalStartUnavailable
 import {rememberActiveDuelId} from '../lib/activeDuelStorage';
 import {inspectDuelStart} from '../lib/pendingDuelFinish';
 
-type Props={userId:string; session:AbortSignal; peer:RivalContact; plan:RivalDuelPlan; close:()=>void};
-export default function AccountDuelCheckIn({userId,session,peer,plan,close}:Props) {
+type Props={userId:string; session:AbortSignal; view:AbortSignal; peer:RivalContact; plan:RivalDuelPlan; close:()=>void};
+export default function AccountDuelCheckIn({userId,session,view,peer,plan,close}:Props) {
   const [result,show]=useState<RivalStartResult>();
   const [error,warn]=useState('');
   const [busy,working]=useState(false);
@@ -22,10 +22,11 @@ export default function AccountDuelCheckIn({userId,session,peer,plan,close}:Prop
   const expires=useRef(0);
 
   const check=useCallback(async(command?:RivalStartCommand)=>{
-    if(request.current || session.aborted || document.visibilityState!=='visible')return;
+    if(request.current || session.aborted || view.aborted ||
+       document.visibilityState!=='visible' || window.navigator.onLine===false)return;
     const controller=new AbortController();
     request.current=controller;
-    const live=()=>request.current===controller && !session.aborted && !controller.signal.aborted &&
+    const live=()=>request.current===controller && !session.aborted && !view.aborted && !controller.signal.aborted &&
       document.visibilityState==='visible';
     working(true);warn('');
     try {
@@ -52,15 +53,20 @@ export default function AccountDuelCheckIn({userId,session,peer,plan,close}:Prop
         if(!controller.signal.aborted && !session.aborted)working(false);
       }
     }
-  },[userId,session,peer,plan]);
+  },[userId,session,view,peer,plan]);
 
-  useEffect(()=>{
-    void check();
-    return ()=>{
+  useLayoutEffect(()=>{
+    const cancel=()=>{
       request.current?.abort();
       request.current=undefined;
     };
-  },[check]);
+    view.addEventListener('abort',cancel);
+    void check();
+    return ()=>{
+      view.removeEventListener('abort',cancel);
+      cancel();
+    };
+  },[check,view]);
   useEffect(()=>{
     if(result?.state!=='waiting')return;
     const clock=window.setInterval(()=>tick(Math.max(0,Math.ceil((expires.current-performance.now())/1000))),500);
