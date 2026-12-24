@@ -85,10 +85,17 @@ function PersonalRuns({userId,session}:Props){
   const key=selection===undefined&&hint?hint.mode+':'+hint.id:selection?.session===session?selection.key:null;
   const ready=!loading&&!error;
   const selected=ready&&key?visible.find(row=>rowKey(row)===key):undefined;
-  // The full history can fail on an unrelated row or omit a recent duel
-  // if the phone clock is behind. Retain the withdrawal for this login.
-  const unlisted=pendingReplayWithdrawals(session).filter(action=>!ready||
-    !runs.some(row=>row.mode==='duel' && row.id===action.duelId));
+  // Keep one control per duel across filters and refreshes, including
+  // when a failed read temporarily removes the selected result.
+  const withdrawals=new Map<string,{distance:number;date:string}>();
+  if(selected?.mode==='duel' && selected.opponentMs!==null)
+    withdrawals.set(selected.id,{distance:selected.distance,date:stamp(selected)});
+  for(const action of pendingReplayWithdrawals(session)){
+    if(withdrawals.has(action.duelId))continue;
+    const run=ready&&runs.find(row=>row.mode==='duel'&&row.id===action.duelId);
+    withdrawals.set(action.duelId,{distance:action.distance,
+      date:run?stamp(run):'Replay-Aktion um '+new Date(action.at).toLocaleTimeString('de-DE')});
+  }
   const choice=distance?distance+' m':routes?'Routen':'Alle';
   const options=['Alle',...SPRINT_DISTANCES.map(d=>d+' m'),'Routen'];
   const feature=!selected&&!distance&&!routes&&runs.length===1?runs[0]:undefined;
@@ -222,14 +229,8 @@ function PersonalRuns({userId,session}:Props){
     {((import.meta.env.VITE_IOS_PREVIEW_SMOKE === 'true' &&
        import.meta.env.VITE_SUPABASE_URL === 'https://runnit-preview.invalid') ||
       (typeof __RUNNIT_REVIEWED_REPLAY__ !== 'undefined' && __RUNNIT_REVIEWED_REPLAY__)) &&
-      <>
-        {selected?.mode==='duel' && selected.opponentMs!==null &&
-          <HistoryWithdrawal key={rowKey(selected)} userId={userId} session={session} duelId={selected.id}
-            distance={selected.distance} date={stamp(selected)}/>}
-        {unlisted.map(action=><HistoryWithdrawal key={action.duelId} userId={userId} session={session}
-          duelId={action.duelId} distance={action.distance}
-          date={'Replay um '+new Date(action.at).toLocaleTimeString('de-DE')}/>)}
-      </>}
+      Array.from(withdrawals,([duelId,info])=><HistoryWithdrawal key={duelId}
+        userId={userId} session={session} duelId={duelId} {...info}/>)}
   </footer>
   </main>;
 }

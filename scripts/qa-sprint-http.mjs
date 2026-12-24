@@ -3,7 +3,7 @@
 import {checkTrainingReceipts} from './qa-training-http.mjs';
 import {isGhostAccelerationColumnMissing} from '../src/lib/ghostSaveResponse.ts';
 import {checkReplay} from './qa-replay-http.mjs';
-import {checkDuelFinishes} from './qa-duel-finish-http.mjs';
+import {checkDuelFinishes,checkWithdrawnHistory} from './qa-duel-finish-http.mjs';
 import {checkCourses} from './qa-course-http.mjs';
 import {fetchDuelClock,duelMonotonicDeadline} from '../src/lib/duelClock.ts';
 import {duelStartWindowFor} from '../src/lib/duelStartLatch.ts';
@@ -158,3 +158,4 @@ await checkCourses({call,check,modern,owner:a,peer:b,ownerId:runner(71),stale});
 const duelId=await checkDuelFinishes({call,check,modern,legacy,runner,a,b,stale});
 console.log('[duel-http] archived 951 pair and 60 m photo finish verified for both runners, guest and inactive session excluded');
 await checkReplay({call,check,modern,runner,a,b,duelId});
+await checkWithdrawnHistory({call,check,modern,runner,a,b,stale,duelId});

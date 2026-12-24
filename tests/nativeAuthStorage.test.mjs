@@ -94,19 +94,19 @@ test('vault byte limits agree for ASCII and multibyte UTF-8 before contacting th
 });
 
 test('native cleanup survives Web Storage reordering when keys disappear',()=>{
-  const keys=['theme','runnit:music-volume-v2',key,key+'-user',key+'-code-verifier']
-  const valuesRead=[]
+  const keys=['theme','runnit:music-volume-v2',key,key+'-user',key+'-code-verifier'];
+  const valuesRead=[];
   const storage={
-    get length(){return keys.length},
+    get length(){return keys.length;},
     key:i=>keys[i]??null,
     getItem:k=>valuesRead.push(k),
     removeItem:k=>{
-      const i=keys.indexOf(k)
-      if(i>=0)keys.splice(i,1)
-      keys.reverse()
+      const i=keys.indexOf(k);
+      if(i>=0)keys.splice(i,1);
+      keys.reverse();
     },
-  }
-  purgeLegacyNativeAuth(storage)
-  assert.deepEqual(keys.sort(),['runnit:music-volume-v2','theme'])
-  assert.deepEqual(valuesRead,[])
-})
+  };
+  purgeLegacyNativeAuth(storage);
+  assert.deepEqual(keys.sort(),['runnit:music-volume-v2','theme']);
+  assert.deepEqual(valuesRead,[]);
+});

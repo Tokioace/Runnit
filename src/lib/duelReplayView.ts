@@ -47,10 +47,14 @@ function replayConsent(session:AbortSignal,duelId:string){
     if(next==='closed')delete consent.hint;
     for(const notify of consent.views)notify(next);
   }
-  async function withdraw(visible:()=>boolean,revoke:(signal:AbortSignal)=>Promise<DuelReplayResult>){
+  async function withdraw(visible:()=>boolean,revoke:(signal:AbortSignal)=>Promise<DuelReplayResult>,distance?:number){
     // Remove all local copies before the first network call. The write
     // belongs to the login and can outlive the view that requested it.
     if(session.aborted||consent.intent==='closed'||consent.intent==='revoking')return;
+    // A user can withdraw from a reopened result without ever viewing
+    // the shared replay in this login. Keep the retry reachable even if
+    // refreshing the history now fails. An explicit retry renews the hint.
+    if(isSprintDistance(distance))consent.hint={distance,at:Date.now()};
     if(!visible())return broadcast('uncertain');
     broadcast('revoking');
     if(session.aborted)return;
@@ -66,7 +70,7 @@ function replayConsent(session:AbortSignal,duelId:string){
 // History never reads either trace or the other runner's consent. The
 // delayed receipt belongs to this login even if its detail page closes.
 export function historyWithdrawal(session:AbortSignal,duelId:string,
-  revoke:(signal:AbortSignal)=>Promise<DuelReplayResult>,show:(state:Withdrawal)=>void){
+  revoke:(signal:AbortSignal)=>Promise<DuelReplayResult>,show:(state:Withdrawal)=>void,distance?:number){
   const {consent,release,withdraw}=replayConsent(session,duelId);
   let disposed=session.aborted;
   function dispose(){
@@ -82,7 +86,7 @@ export function historyWithdrawal(session:AbortSignal,duelId:string,
     if(consent.intent && consent.intent!=='shared')show(consent.intent);
   }
   return {dispose,confirm(){
-    if(!disposed)void withdraw(()=>document.visibilityState==='visible' && navigator.onLine!==false,revoke);
+    if(!disposed)void withdraw(()=>document.visibilityState==='visible' && navigator.onLine!==false,revoke,distance);
   }};
 }
 
@@ -158,7 +162,7 @@ export function openDuelReplayView(session:AbortSignal,duelId:string,call:Call,s
     if(disposed||session.aborted)return;
     if(intent()==='closed')return present('closed');
     if(intent()==='revoking')return present('revoking');
-    if(action==='revoke')return withdraw(visible,signal=>call('revoke',signal));
+    if(action==='revoke')return withdraw(visible,signal=>call('revoke',signal),distance);
     if(!visible())return pause();
     if(displayElapsed())return;
     if(pending)return;

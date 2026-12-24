@@ -1,6 +1,9 @@
 // Read the two completed races from the disposable 951 restore. Never create
 // another race or resubmit a finish to obtain a receipt.
 import {getDuelResults} from '../src/db/getDuelResults.ts';
+import {getHistoryPairBatch} from '../src/db/getHistoryPairBatch.ts';
+import {hasUniqueOwnedHistoryRows,hasRequestedDuelMetadata,raceHistoryFromServer} from '../src/lib/runnerHistory.ts';
+import {accountHistory} from '../src/lib/accountHistory.ts';
 import {createDuelStartLatch} from '../src/lib/duelStartLatch.ts';
 import {createDuelFinishEvidence} from '../src/lib/duelFinishEvidence.ts';
 import {determineDuelOutcome,validateDuelResultRows} from '../src/lib/duelOutcome.ts';
@@ -66,4 +69,47 @@ export async function checkDuelFinishes({call,check,modern,legacy,runner,a,b,sta
     check([401,403].includes(guest.status)&&guest.data?.code==='42501','guest result access denied, HTTP '+guest.status);
   }
   return current;
+}
+
+// Reopen Meine Rennen after both traces were withdrawn. The native build
+// reads individual pairs. Check the staged batch against the same history
+// independently, without enabling that path in the app.
+export async function checkWithdrawnHistory({call,check,modern,runner,a,b,stale,duelId}){
+  const fields='duel_id,user_id,time_ms,steps_count,distance_m,created_at,max_speed_mps,max_accel_mps2,metrics_json,duels!inner(target_distance_m)';
+  const ownPath=user=>'/duel_results?select='+fields+'&user_id=eq.'+user+
+    '&duels.target_distance_m=in.(50,60,100)&order=created_at.desc,duel_id.desc&limit=150';
+  for(const [lane,token] of [a,b].entries()){
+    const owner=runner(71+lane),peer=runner(72-lane);
+    const own=await call(ownPath(owner),token,modern);
+    check(own.status===200&&Array.isArray(own.data)&&own.data.length===1&&
+      hasUniqueOwnedHistoryRows(own.data,'duel_id',owner)&&own.data[0].duel_id===duelId&&
+      own.data[0].duels?.target_distance_m===60,'filtered owner history after withdrawal, HTTP '+own.status);
+    const meta=await call('/duels?select=id,status,target_distance_m,host_user_id,challenger_user_id,created_at&id=in.('+duelId+')',token,modern);
+    check(meta.status===200&&Array.isArray(meta.data)&&meta.data.length===1&&
+      hasRequestedDuelMetadata(meta.data,[duelId],owner),'owner history metadata');
+    const client={rpc(name,args){
+      check(['get_duel_results','get_duel_history_pairs'].includes(name),'history reads only');
+      return {async abortSignal(signal){
+        const reply=await call('/rpc/'+name,token,modern,args,signal);
+        check(reply.status===200,'paired history HTTP '+reply.status);
+        return {...reply,error:null};
+      }};
+    }};
+    const single=await getDuelResults(client,duelId);
+    const batch=await getHistoryPairBatch(client,[duelId],AbortSignal.timeout(5000));
+    for(const pairs of [new Map([[duelId,single.data]]),batch]){
+      const races=raceHistoryFromServer(owner,own.data,meta.data,pairs);
+      const rows=accountHistory(races,[],Date.now());
+      const row=rows[0];
+      check(rows.length===1&&row.mode==='duel'&&row.id===duelId&&row.distance===60&&
+        row.ms===9001+lane&&row.opponentMs===9002-lane&&row.outcome===(lane?'lost':'won')&&
+        races[0].opponentUserId===peer&&duelComparison(row.ms,row.opponentMs).gap==='1 ms',
+        'reopened result must retain the exact verdict without either trace');
+    }
+    for(const denied of [lane?a:b,stale]){
+      const reply=await call(ownPath(owner),denied,modern);
+      check(reply.status===200&&Array.isArray(reply.data)&&reply.data.length===0,'private history denied');
+    }
+  }
+  console.log('[history-http] both 60 m verdicts retained after withdrawal, 1 ms gap, single and batch reads, private rows isolated');
 }

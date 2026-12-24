@@ -18,7 +18,7 @@ export default function HistoryWithdrawal({userId,session,duelId,distance,date}:
     },'revoke'),next=>{
       page?.close();
       setPhase(next);
-    });
+    },distance);
     control.current=active;
     return ()=>{control.current=undefined;active.dispose();page?.close();};
   },[userId,session,duelId,distance]);

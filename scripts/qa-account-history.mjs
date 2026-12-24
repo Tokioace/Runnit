@@ -468,16 +468,39 @@ try{
     // Returning to the list must neither forget the failed receipt nor
     // submit another request without an explicit user action.
     await closeTo(rows.first())
+    const retry=ledger.locator('.history-withdraw').getByRole('button',{name:'Erneut versuchen',exact:true})
+    await retry.waitFor()
+    await filters.getByRole('button',{name:'100 m',exact:true}).click()
+    assert.equal(await rows.count(),0)
+    assert.equal(await retry.count(),1)
+    await filters.getByRole('button',{name:'60 m',exact:true}).click()
     await rows.first().click()
     await page.getByText(/Widerruf nicht bestätigt/i).waitFor()
+    assert.equal(await retry.count(),1)
+    // A reconnect can invalidate the entire list on an unrelated bad
+    // training row. Keep only the explicit retry for this login.
+    foreign=true
+    await page.evaluate(()=>window.dispatchEvent(new Event('online')))
+    await ledger.getByRole('alert').waitFor()
+    assert.equal(await rows.count()+await result.count(),0)
+    await retry.waitFor()
+    await ledger.getByText(/Replay-Aktion um/).waitFor()
+    await privacy()
+    await page.screenshot({path:resolve(output,'history-withdraw-unlisted.png'),animations:'disabled'})
     assert.deepEqual(withdrawal,['verify','revoke'])
-    await page.getByRole('button',{name:'Erneut versuchen',exact:true}).click()
+    await retry.click()
+    await page.getByText(/Gemeinsames Replay geschlossen/i).waitFor()
+    foreign=false
+    await ledger.getByRole('button',{name:'Erneut laden',exact:true}).click()
+    await result.waitFor()
+    assert.equal(await retry.count(),0)
+    assert.equal(await end.count(),0)
     await page.getByText(/Gemeinsames Replay geschlossen/i).waitFor()
     assert.deepEqual(withdrawal,['verify','revoke','verify','revoke'])
     assert.equal(await ledger.locator('.st-timeline,.account-replay').count(),0)
     await privacy()
     withdrawal=null
-    console.log('History withdrawal, cancellation, lost receipt and explicit retry passed')
+    console.log('History withdrawal, cancellation, lost receipt and explicit retry passed across filters and failed reload')
   }
   try{
     await page.goto(origin+'/?classic=1')

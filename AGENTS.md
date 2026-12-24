@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Beim [Widerruf aus dem Verlauf](docs/street-qa.md#widerruf-aus-dem-verlauf) nach einer verlorenen Antwort zwischen den Distanzen wechseln und die Liste erneut laden. Ein fehlgeschlagener Abruf darf die erneute Bestätigung in derselben Anmeldung nicht verhindern. Beide Ergebnisse nach dem Widerruf getrennt vom Löschen der Spuren prüfen.
+
 Die [Startzeit beider Teilnehmer](docs/street-qa.md#gemeinsame-startzeit) nach der freigegebenen Serverumstellung über den tatsächlichen App-Zugang und auf zwei iPhones prüfen. Die isolierte HTTP-Probe nutzt zwei simulierte Uhren auf demselben Rechner.
 
 Vor dem Upload die [Leserechte für private Strecken](docs/ios-native-preview.md#leserechte-für-private-strecken) zusammen mit den 16 Funktionen prüfen. Bei `course-access` oder einer alten Serverkennung anhalten. Das Lesen mit zwei getrennten Testkonten und die Bestätigung des Rückwegs auf RUNNIT-BETA bleiben eigene Schritte.

@@ -763,6 +763,40 @@ test('a missing history cannot strand a share and its hint contains no trace, ti
   assert.deepEqual(pendingReplayWithdrawals(login),[])
 })
 
+test('a history-only withdrawal survives a lost reply and a missing list without another write',async t=>{
+  const f=fixture(t)
+  const login=f.login.signal
+  const calls=[],states=[]
+  const pending=Promise.withResolvers()
+  const attach=()=>historyWithdrawal(login,'reopened',signal=>{
+    calls.push(signal)
+    return calls.length===1?pending.promise:Promise.resolve(answer('closed'))
+  },state=>states.push(state),60)
+  const first=attach()
+  assert.deepEqual(pendingReplayWithdrawals(login),[])
+  first.confirm()
+  first.dispose()
+  const [hint]=pendingReplayWithdrawals(login)
+  assert.ok(hint)
+  assert.deepEqual(hint,{duelId:'reopened',distance:60,at:hint.at})
+  assert.ok(Number.isFinite(hint.at))
+  pending.reject(Error('reply lost'))
+  await tick()
+  assert.deepEqual(pendingReplayWithdrawals(login),[hint])
+  assert.deepEqual(pendingReplayWithdrawals(new AbortController().signal),[])
+  const retry=attach()
+  assert.deepEqual(states,['revoking','uncertain'])
+  assert.deepEqual(calls,[login])
+  retry.confirm()
+  await tick()
+  assert.deepEqual(calls,[login,login])
+  assert.equal(states.at(-1),'closed')
+  assert.deepEqual(pendingReplayWithdrawals(login),[])
+  retry.dispose()
+  retry.confirm()
+  assert.deepEqual(pendingReplayWithdrawals(login),[])
+})
+
 test('temporary withdrawal hints expire and are never created for retired sprints',async t=>{
   const f=fixture(t)
   const login=f.login.signal

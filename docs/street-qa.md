@@ -1,5 +1,11 @@
 # Lokale Abnahme für Street Rivals
 
+## Widerruf aus dem Verlauf
+
+Unter „Meine Rennen“ ein gespeichertes 60-m-Duell nach erneuter Anmeldung öffnen. Ohne vorheriges Abspielen die Replay-Freigabe beenden und die Antwort verlieren. In die Liste wechseln, auf 100 m filtern und wieder das Duell öffnen. Der erneute Versuch muss genau einmal angeboten werden. Mit einem fehlerhaften Trainingseintrag die Liste beim Netzwechsel ungültig machen. Zeiten ausblenden und den Widerruf weiterhin für diese Anmeldung anbieten. Erst nach einem ausdrücklichen Tipp erneut senden. Bei bestätigter Sperre und erneut geladener Liste darf es keinen dritten Versand geben.
+
+Die [Browserprobe](../scripts/qa-account-history.mjs) simuliert Antworten. Im [getrennten HTTP-Test](../scripts/qa-duel-finish-http.mjs) das 60-m-Ergebnis für beide Konten nach dem Widerruf erneut laden. Einzelabruf und Sammelabfrage müssen 9,001 s und 9,002 s den richtigen Seiten zuordnen. Der alte 75-m-Eintrag darf nicht in die aktive Liste gelangen. Die Gegenseite und die abgelaufene Sitzung dürfen keine privaten Ergebniszeilen lesen. Auf zwei iPhones bleiben Netzwechsel und Wiederanmeldung am freigegebenen Dienst zu prüfen.
+
 ## Gemeinsame Startzeit
 
 Im wiederhergestellten Testbestand `duel_server_clock()` vorübergehend umbenennen und getrennt das Ausführungsrecht für angemeldete Konten entziehen. In beiden Fällen darf der anonyme Aufruf keine Freigabe liefern. Nach dem Zurückrollen müssen die Rechte und die Freigabe wieder stimmen.
