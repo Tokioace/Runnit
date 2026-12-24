@@ -297,6 +297,14 @@ Der [Katalogabgleich](../db/release-candidates/street_contract_preflight.sql) pr
 
 Bei einer älteren Installation vor der Umstellung die Unterschiede im Katalog prüfen. Der Generator überschreibt weiterhin keine vorhandene Funktion. Die neue Kennung gehört nur zum Serververtrag. Weder die Bundle-ID noch die bestehende Installation auf dem iPhone wechseln.
 
+## Serverprüfung für gemeinsames Replay
+
+Wenn für einen Upload das separat geprüfte gemeinsame Replay ausgewählt ist, verlangt die Vorbereitung zusätzlich zu Sprint und Street die Antwort `"runnit/replay-v1"` von `runnit_replay_capability()`. Unmittelbar vor der Übertragung prüft der Signierjob das erneut. Er erkennt die Auswahl an den drei bereits abgeglichenen Bestandteilen des Pakets für Schnittstelle, Einwilligung und Widerruf. Fehlt nur ein Teil, bricht die Prüfung ab. Bei einem Paket ohne gemeinsames Replay bleiben die bisherigen Anforderungen für Sprint und Street bestehen.
+
+Der [Generator](../scripts/build-street-capability.py) enthält die zusätzliche Funktion im vorbereiteten SQL für die Erstinstallation. Sie läuft mit den Rechten des aufrufenden Gasts und verwendet die [sieben Katalogprüfungen](../db/release-candidates/duel_replay_preflight.sql). Die Antwort enthält nur die Kennung oder einen leeren Wert. Die Abfrage liest keine Läufe, Konten oder Auftragsprotokolle. Ein früherer Server ohne die Funktion bestätigt die Auswahl nicht.
+
+Vor der Aktivierung separat den [Löschlauf](../db/release-candidates/duel_replay_worker_health.sql) und das Verhalten mit zwei angemeldeten Teilnehmern prüfen. Die Kennung belegt weder einen aktiven Zeitplan noch eine Zustimmung oder eine Freigabe zur Übertragung.
+
 ## Serverzeit für das 1v1
 
 Der Generator liest zusätzlich die [bestehende Prüfung der Serveruhr](../db/release-candidates/duel_server_clock_preflight.sql) ein. Die Freigabe erfordert genau einen Treffer mit dem Ergebnis `matched`. Der anonyme Aufruf prüft über den Katalog, ob die authentifizierte App die vorgesehene Uhr verwenden darf. Er ruft die Uhr selbst nie auf. Auch beim Ausfall zwischen Vorbereitung und Upload muss die Prüfung scheitern.

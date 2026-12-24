@@ -513,7 +513,8 @@ test('upload without optional account features also requires the exact live spri
  for(const options of [{upload:true},{internalBeta:true,upload:'false'}])
   await assert.rejects(checkTestBackend(synthetic,assert.fail,options),/Invalid TestFlight upload target/);
  const source=readFileSync(new URL('../scripts/build-native-preview-web.mjs',import.meta.url),'utf8');
- assert.match(source,/await checkTestBackend\(config,fetch,\{\s*internalBeta,upload:process.env.RUNNIT_UPLOAD_TESTFLIGHT==='true'/);
+ assert.match(source,/const upload=process\.env\.RUNNIT_UPLOAD_TESTFLIGHT==='true';/);
+ assert.match(source,/await checkTestBackend\(config,fetch,\{\s*internalBeta,upload,replay:upload&&selectedReplay\(process\.env\)/);
 });
 test('an upload rejects missing Street services even when email and 60 m work',async()=>{
  const config=previewEnvironment({...internalEnv,RUNNIT_UPLOAD_TESTFLIGHT:'true'});
@@ -612,6 +613,51 @@ test('only the selected internal web preparation receives the replay review',()=
  assert.ok(flow.indexOf(key)>flow.indexOf('Build explicitly authorized internal mixed-data beta'));
  assert.ok(flow.indexOf(key)<flow.indexOf('Prepare clean native shell'));
  assert.ok(script.includes('delete env.RUNNIT_NATIVE_REPLAY_REVIEW;'));
+});
+
+test('reviewed shared replay requires the exact catalog verdict again inside the signed app',async t=>{
+ const {checkSignedBackend}=await import('../scripts/check-ios-backend.mjs');
+ const directory=mkdtempSync(join(tmpdir(),'signed-replay-'));
+ t.after(()=>rmSync(directory,{recursive:true,force:true}));
+ const account=reviewEnv();
+ const config=previewEnvironment({...account,RUNNIT_UPLOAD_TESTFLIGHT:'true',
+  RUNNIT_NATIVE_REVIEWED_REPLAY:'true',RUNNIT_NATIVE_REPLAY_REVIEW:'replay-v1:'+account.RUNNIT_NATIVE_ACCOUNT_REVIEW});
+ const url=config.VITE_SUPABASE_URL,key=config.VITE_SUPABASE_ANON_KEY;
+ const options={internalBeta:true,upload:true,replay:true};
+ const calls=[];
+ let verdict=()=>Response.json('runnit/replay-v1');
+ const request=async(endpoint,init)=>{
+  if(endpoint===url+'/auth/v1/settings')return Response.json({external:{email:true}});
+  if(endpoint===url+'/rest/v1/rpc/runnit_sprint_capability')return Response.json('runnit/sprint-60-v1');
+  if(endpoint===url+'/rest/v1/rpc/runnit_street_capability')return Response.json('runnit/street-v4');
+  calls.push([endpoint,init]);
+  return verdict();
+ };
+ await checkTestBackend(config,request,options);
+ writeFileSync(join(directory,'index.js'),JSON.stringify([url,key,'duel_replay']));
+ writeFileSync(join(directory,'share.mjs'),'duel-pair-consent');
+ await assert.rejects(checkSignedBackend(directory,assert.fail),/history withdrawal/);
+ writeFileSync(join(directory,'history.js'),'Replay-Freigabe beenden');
+ await checkSignedBackend(directory,request);
+ assert.equal(calls.length,2);
+ for(const [endpoint,init] of calls){
+  assert.equal(endpoint,url+'/rest/v1/rpc/runnit_replay_capability');
+  assert.equal(init.method,'POST');
+  assert.equal(init.body,'{}');
+  assert.equal(init.redirect,'error');
+  assert.equal(init.cache,'no-store');
+  assert.deepEqual(init.headers,{apikey:key,'Content-Type':'application/json','x-client-info':'runnit/sprint-60-v1'});
+ }
+ for(const fail of [()=>Response.json(null),()=>Response.json('runnit/street-v4'),
+   ()=>Response.json(['runnit/replay-v1']),()=>Response.json('runnit/replay-v1',{status:206}),
+   ()=>({ok:true,status:200,redirected:true,json:async()=>'runnit/replay-v1'}),
+   ()=>new Response('private failure',{status:404}),()=>{throw Error('private failure');}]){
+  verdict=fail;
+  for(const probe of [()=>checkTestBackend(config,request,options),()=>checkSignedBackend(directory,request)])
+   await assert.rejects(probe(),{message:'Shared replay unconfirmed on RUNNIT-BETA'});
+ }
+ for(const patch of [{upload:false},{replay:'true'},{internalBeta:false}])
+  await assert.rejects(checkTestBackend(config,assert.fail,{...options,...patch}),/Invalid TestFlight upload target/);
 });
 
 test('signed app rechecks the verified project after preparation and fails on a rollback',async t=>{

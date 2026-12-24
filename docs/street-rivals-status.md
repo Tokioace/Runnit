@@ -4,6 +4,10 @@ Stand 24. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Gemeinsames Replay vor dem Upload
+
+Der [Browserlauf für 7150642e](https://github.com/Tokioace/Runnit/actions/runs/51507034792/job/159179136349) bestätigte den Rückweg zur ausgewählten Strecke und das Entfernen eines inzwischen gelöschten Eintrags. Alle sechs Workflows bestanden. Beim nächsten Integrationsschritt prüft ein für gemeinsame Replays ausgewählter Upload vor dem Signieren und unmittelbar vor der Übertragung zusätzlich die [Replay-Schnittstelle, Tabellenrechte und Kontaktsperre](ios-native-preview.md#serverprüfung-für-gemeinsames-replay). Die Prüfung gehört zum SQL-Kandidaten. Eine Installation auf RUNNIT-BETA, ein betriebsbereiter Löschauftrag oder ein Apple-Upload sind damit nicht belegt.
+
 ## Rückkehr aus einer privaten Strecke
 
 Der [Browserlauf für a90271bb](https://github.com/Tokioace/Runnit/actions/runs/51503147973/job/159166362190) bestätigte die Suche und das Öffnen der 101. Version nach einem Ladefehler. Bei der Rückkehr zur Liste gingen jedoch der Filter und der Bezug zur älteren Strecke verloren. Die App merkt sich die Auswahl jetzt nur für den direkten Rückweg innerhalb der Anmeldung. Sie lädt die erste Seite und bei Bedarf die einzelne gewählte Strecke neu. Bei einem weiteren Abruf älterer Seiten darf keine doppelte Karte erscheinen. [Prüfung des Rückwegs](street-qa.md#rückkehr-zur-streckenliste). Die Abnahme auf dem iPhone bleibt offen.

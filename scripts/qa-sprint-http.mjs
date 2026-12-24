@@ -54,7 +54,7 @@ function call(path,token,client,body,parent){
     req.end(JSON.stringify(body??(rpc?{}:undefined)));
   });
 }
-for(const [name,value] of [['sprint',modern],['street','runnit/street-v4']]){
+for(const [name,value] of [['sprint',modern],['street','runnit/street-v4'],['replay','runnit/replay-v1']]){
   const path='/rpc/runnit_'+name+'_capability';
   let response=await call(path,undefined,modern);
   for(let n=0;n<10&&response.status===503;n++){
@@ -63,7 +63,7 @@ for(const [name,value] of [['sprint',modern],['street','runnit/street-v4']]){
   }
   check(response.status===200&&response.data===value,name+' capability HTTP '+response.status+' '+safeCode(response.data));
 }
-console.log('[sprint-http] both anonymous capability RPCs returned the expected values');
+console.log('[sprint-http] sprint, Street and replay catalog checks passed without a login');
 // Same gateway and clock as the lobby. Use distinct monotonic origins
 // and deliberately wrong wall clocks on the two simulated phones.
 const guestClock=await call('/rpc/duel_server_clock',undefined,modern);

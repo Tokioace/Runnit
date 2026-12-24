@@ -17,6 +17,12 @@ RETURNS void LANGUAGE plpgsql AS $check$
 DECLARE report record;
 BEGIN
  SELECT * INTO STRICT report FROM pg_temp.replay_report;
+ SET LOCAL ROLE anon;
+ IF public.runnit_replay_capability() IS DISTINCT FROM
+    (CASE WHEN item IS NULL THEN 'runnit/replay-v1'::text END)
+ OR public.runnit_street_capability() IS DISTINCT FROM 'runnit/street-v4'
+ THEN RAISE EXCEPTION 'Unexpected anonymous replay or Street verdict for %', item; END IF;
+ RESET ROLE;
  IF report.replay_match IS DISTINCT FROM (item IS NULL)
  OR (item IS NOT NULL AND (report.replay_status->>item) IS DISTINCT FROM expected)
  THEN RAISE EXCEPTION 'Expected replay check (%, %), found %',item,expected,report.replay_status; END IF;
@@ -71,6 +77,7 @@ ALTER TABLE runnit_private.rival_contacts DISABLE TRIGGER stop_duel_replays;
 SELECT pg_temp.expect_replay('contact_stop','unsafe-trigger');
 ROLLBACK TO drift;
 SELECT pg_temp.expect_replay();
+\echo '[sprint-consent] anonymous replay verdict closed on all 12 catalog changes, Street stayed available'
 
 -- Only the isolated fixture. Model the catalog inside this rollback and
 -- exercise the unmodified operator query. Do not install or run pg_cron.

@@ -9,7 +9,7 @@ import { closeSync, constants, fstatSync, lstatSync, openSync, readdirSync, read
 import { join } from 'node:path';
 import { archivedRunnerAsset } from './bundle-import-report.mjs';
 
-import {isApprovedTestConfig,checkTestBackend} from './check-ios-backend.mjs';
+import {isApprovedTestConfig,checkTestBackend,replayBundleCheck} from './check-ios-backend.mjs';
 export {checkTestBackend};
 import {PRODUCTION_REF,MIXED_BETA_REF,isSyntheticTestProjectRef} from './synthetic-test-target.mjs';
 // Account requests and legal text are a single, opt-in content change to
@@ -201,7 +201,8 @@ export function verifyPreviewBundle(directory,config,{externalBeta=false,interna
  if(!lstatSync(join(directory,'index.html')).isFile())throw Error('Missing preview entry');
  if(replay&&(!internalBeta||externalBeta))throw Error('Shared replay requires internal beta');
  const account=accountBundleCheck(config);
- let hasUrl=false,hasKey=false,hasReplay=false,hasConsent=false,hasWithdrawal=false;
+ const shared=replayBundleCheck();
+ let hasUrl=false,hasKey=false;
  function walk(folder){
   for(const entry of readdirSync(folder,{withFileTypes:true})){
    const file=join(folder,entry.name);
@@ -224,16 +225,14 @@ export function verifyPreviewBundle(directory,config,{externalBeta=false,interna
    }
    if(/\.(?:js|mjs)$/.test(entry.name)){
     account.inspect(content);
-    hasReplay ||= bytes.includes('duel_replay');
-    hasConsent ||= bytes.includes('duel-pair-consent');
-    hasWithdrawal ||= bytes.includes('Replay-Freigabe beenden');
+    shared.inspect(bytes);
     hasUrl ||= bytes.includes(config.VITE_SUPABASE_URL);
     hasKey ||= bytes.includes(config.VITE_SUPABASE_ANON_KEY);
    }
   }
  }
  walk(directory);
- if(!offline&&(hasReplay!==replay||hasConsent!==replay||hasWithdrawal!==replay))
+ if(!offline&&shared.enabled()!==replay)
   throw Error('Shared replay and history withdrawal must match the reviewed build');
  if(!hasUrl||!hasKey)throw Error('Expected preview backend configuration missing from JavaScript');
  account.verify();
@@ -320,8 +319,9 @@ async function main(){
   if(checkout.error||checkout.status!==0)throw Error('Cannot verify internal beta checkout identity');
   validateNativeDispatch(process.env,checkout.stdout.trim());
  }
+ const upload=process.env.RUNNIT_UPLOAD_TESTFLIGHT==='true';
  if(internalBeta||process.env.RUNNIT_NATIVE_BACKEND_MODE==='test')await checkTestBackend(config,fetch,{
-  internalBeta,upload:process.env.RUNNIT_UPLOAD_TESTFLIGHT==='true'
+  internalBeta,upload,replay:upload&&selectedReplay(process.env)
  });
  // Do not pass build credential source variables into the build subprocess.
  const env={...process.env,...config};

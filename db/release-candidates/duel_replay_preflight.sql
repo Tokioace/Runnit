@@ -43,7 +43,11 @@ WITH roles AS (
     THEN 'unexpected-grants'
   ELSE 'matched' END AS status
  FROM expected e CROSS JOIN roles r
- LEFT JOIN pg_catalog.pg_proc p ON p.oid=pg_catalog.to_regprocedure(e.ns||'.'||e.fn||e.sig)
+ -- Resolve private objects through catalogs. The anonymous build probe
+ -- must not need schema USAGE, even to identify a missing function.
+ LEFT JOIN pg_catalog.pg_namespace ns ON ns.nspname=e.ns
+ LEFT JOIN pg_catalog.pg_proc p ON p.pronamespace=ns.oid AND p.proname=e.fn
+   AND '('||pg_catalog.replace(pg_catalog.oidvectortypes(p.proargtypes),' ','')||')'=e.sig
 ), storage AS (
  SELECT e.tbl AS item, CASE
   WHEN c.oid IS NULL THEN 'missing-table'
@@ -65,17 +69,22 @@ WITH roles AS (
  FROM (VALUES('duel_replays'),('duel_replay_sweep')) e(tbl) CROSS JOIN roles r
  LEFT JOIN pg_catalog.pg_namespace n ON n.nspname='runnit_private'
  LEFT JOIN pg_catalog.pg_class c ON c.relnamespace=n.oid AND c.relname=e.tbl
+), contact_triggers AS (
+ SELECT t.* FROM pg_catalog.pg_trigger t
+ JOIN pg_catalog.pg_class c ON c.oid=t.tgrelid
+ JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+ WHERE n.nspname='runnit_private' AND c.relname='rival_contacts' AND t.tgname='stop_duel_replays'
 ), contact_stop AS (
  -- Row-level AFTER INSERT OR UPDATE. A disabled or redirected trigger would
  -- leave existing traces in place when either participant blocks the other.
  SELECT 'contact_stop' AS item, CASE WHEN NOT EXISTS(
-   SELECT FROM pg_catalog.pg_trigger t
-   WHERE t.tgrelid=pg_catalog.to_regclass('runnit_private.rival_contacts') AND t.tgname='stop_duel_replays'
+   SELECT FROM contact_triggers
  ) THEN 'missing-trigger' WHEN EXISTS(
-   SELECT FROM pg_catalog.pg_trigger t
-   WHERE t.tgrelid=pg_catalog.to_regclass('runnit_private.rival_contacts')
-    AND t.tgname='stop_duel_replays' AND NOT t.tgisinternal AND t.tgenabled='O'
-    AND t.tgfoid=pg_catalog.to_regprocedure('runnit_private.stop_duel_replays()')
+   SELECT FROM contact_triggers t
+   JOIN pg_catalog.pg_proc fn ON fn.oid=t.tgfoid
+   JOIN pg_catalog.pg_namespace n ON n.oid=fn.pronamespace
+   WHERE n.nspname='runnit_private' AND fn.proname='stop_duel_replays' AND fn.pronargs=0
+    AND NOT t.tgisinternal AND t.tgenabled='O'
     AND t.tgtype=21 AND t.tgnargs=0 AND pg_catalog.cardinality(t.tgattr)=0
     AND pg_catalog.strpos(pg_catalog.regexp_replace(pg_catalog.lower(pg_catalog.pg_get_triggerdef(t.oid)),
          '[()[:space:]]','','g'),'whennew.stopped_loornew.stopped_hiexecutefunction')>0

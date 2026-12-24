@@ -14,8 +14,21 @@ export function isApprovedTestConfig(config,{externalBeta=false,internalBeta=fal
   typeof config.VITE_SUPABASE_ANON_KEY==='string'&&
   /^sb_publishable_[A-Za-z0-9_-]{16,128}$/.test(config.VITE_SUPABASE_ANON_KEY);
 }
-export async function checkTestBackend(config,request=fetch,{internalBeta=false,upload=false}={}){
- if(typeof upload!=='boolean'||(upload&&internalBeta!==true))throw Error('Invalid TestFlight upload target');
+export function replayBundleCheck(){
+ const markers=['duel_replay','duel-pair-consent','Replay-Freigabe beenden'];
+ const seen=new Set();
+ return {
+  inspect(source){for(const marker of markers)if(source.includes(marker))seen.add(marker);},
+  enabled(){
+   if(seen.size!==0&&seen.size!==markers.length)
+    throw Error('Shared replay and history withdrawal must match the reviewed build');
+   return seen.size===markers.length;
+  }
+ };
+}
+export async function checkTestBackend(config,request=fetch,{internalBeta=false,upload=false,replay=false}={}){
+ if(typeof upload!=='boolean'||typeof replay!=='boolean'||(replay&&!upload)||(upload&&internalBeta!==true))
+  throw Error('Invalid TestFlight upload target');
  if(!isApprovedTestConfig(config,{internalBeta}))throw Error('Invalid test backend configuration');
  // The app signs in with email. Existing invitees can still sign in when
  // signup is disabled. This read-only check cannot verify RLS or test data.
@@ -50,6 +63,7 @@ export async function checkTestBackend(config,request=fetch,{internalBeta=false,
   // The sprint upgrade can succeed before courses and rivals are installed.
   // Read only a catalog verdict. Never invoke account RPCs from the build.
   if(upload)await confirm('runnit_street_capability','runnit/street-v4','Street services unconfirmed on RUNNIT-BETA');
+  if(replay)await confirm('runnit_replay_capability','runnit/replay-v1','Shared replay unconfirmed on RUNNIT-BETA');
  }
 }
 
@@ -57,6 +71,7 @@ export async function checkTestBackend(config,request=fetch,{internalBeta=false,
 // the prepared app. Never execute its JS or use an endpoint from the job.
 export async function checkSignedBackend(directory,request=fetch){
  const urls=new Set(),keys=new Set();
+ const replay=replayBundleCheck();
  function inspect(folder){
   if(!lstatSync(folder).isDirectory())throw Error('Invalid signed web directory');
   for(const entry of readdirSync(folder,{withFileTypes:true})){
@@ -65,6 +80,7 @@ export async function checkSignedBackend(directory,request=fetch){
    if(!entry.isFile())throw Error('Unexpected signed web entry');
    if(!/\.m?js$/.test(entry.name))continue;
    const source=readFileSync(file,'utf8');
+   replay.inspect(source);
    for(const [url] of source.matchAll(/https?:\/\/[a-z0-9]{20}\.supabase\.co\b/gi))urls.add(url);
    for(const [key] of source.matchAll(/\bsb_publishable_[A-Za-z0-9_-]{16,}/g))keys.add(key);
   }
@@ -72,7 +88,7 @@ export async function checkSignedBackend(directory,request=fetch){
  inspect(directory);
  if(urls.size!==1||keys.size!==1)throw Error('Missing or ambiguous signed beta configuration');
  const [VITE_SUPABASE_URL]=urls,[VITE_SUPABASE_ANON_KEY]=keys;
- await checkTestBackend({VITE_SUPABASE_URL,VITE_SUPABASE_ANON_KEY},request,{internalBeta:true,upload:true});
+ await checkTestBackend({VITE_SUPABASE_URL,VITE_SUPABASE_ANON_KEY},request,{internalBeta:true,upload:true,replay:replay.enabled()});
 }
 
 if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){
@@ -80,7 +96,7 @@ if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){
   if(process.argv.length!==3)throw Error();
   await checkSignedBackend(process.argv[2]);
  }catch{
-  console.error('Signed beta backend, 60 m or Street services unconfirmed. Upload stopped.');
+  console.error('Signed beta backend, 60 m, Street or selected replay services unconfirmed. Upload stopped.');
   process.exitCode=1;
  }
 }

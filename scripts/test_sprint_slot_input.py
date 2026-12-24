@@ -123,6 +123,21 @@ class SprintInputTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 generate(inventory, clock.replace('SELECT CASE', extra + '\nSELECT CASE'))
 
+    def test_optional_replay_probe_uses_the_same_private_catalog_checks(self):
+        generate = runpy.run_path(str(Path(__file__).with_name('build-street-capability.py')))['candidate']
+        _, inventory = read_candidate(builder['SOURCE'], 'street_contract_preflight.sql')
+        report = (builder['SOURCE'] / 'duel_replay_preflight.sql').read_text()
+        output = generate(inventory)
+        body = output.split('$replay$')[1]
+        self.assertIn(re.sub(r'(?m)^\s*--[^\n]*', '', report).strip()[:-1], body)
+        self.assertIn("CASE WHEN replay_match THEN 'runnit/replay-v1'", body)
+        self.assertNotIn('SECURITY DEFINER', output)
+        self.assertNotIn('to_regprocedure(', body)
+        self.assertNotIn('to_regclass(', body)
+        for extra in ('SELECT 1;', '$replay$', '$install$', r'\ir other.sql'):
+            with self.assertRaises(ValueError):
+                generate(inventory, replay=report.replace('FROM checks;', extra + '\nFROM checks;'))
+
     def test_recovered_copy_uses_original_rpc_digests_and_unchanged_upgrade(self):
         source = builder['SOURCE']
         recovery = (source / 'test_sprint_restored_upgrade.sql').read_text(encoding='utf-8')

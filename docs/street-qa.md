@@ -1,5 +1,11 @@
 # Lokale Abnahme für Street Rivals
 
+## Serverbestätigung des gemeinsamen Replays
+
+Im [isolierten 951-Bestand](../db/release-candidates/test_duel_replay_preflight.sql) die Antwort als Gast bei jeder der zwölf Abweichungen prüfen. Der Replay-Nachweis muss ausbleiben, während die übrigen Street-Dienste weiterhin bestätigt werden. Nach dem Zurückrollen und beim erneuten Verbindungsaufbau muss der Nachweis zurückkehren. Die [HTTP-Probe](../scripts/qa-sprint-http.mjs) verwendet dafür keine Anmeldung.
+
+Im [Build-Test](../tests/nativePreviewBackend.test.mjs) eine funktionsfähige Vorbereitung und eine anschließende Serveränderung simulieren. Leere oder frühere Antworten, Weiterleitung, Teilantwort, Fehler oder ein unvollständiges Paket verhindern die Übertragung. Dieselben Kontrollen für einen Build ohne gemeinsames Replay müssen ohne den zusätzlichen Dienst auskommen. Geräte, Löschauftrag und tatsächliche Signierung sind getrennt zu prüfen.
+
 ## Rückkehr zur Streckenliste
 
 Aus „Meine Strecken“ eine ältere Version öffnen und mit dem Pfeil zurückgehen. Suche und Rundkursfilter sollen erhalten bleiben. Die gewählte Karte soll auch ohne Suchfilter sichtbar oberhalb der Navigation stehen. Keine erneute Standortabfrage. Wenn der Nutzer bereits tippt, darf eine verspätete Antwort den Fokus nicht verschieben.

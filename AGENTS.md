@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Für einen Upload mit gemeinsamem Replay die [zusätzliche Serverprüfung](docs/ios-native-preview.md#serverprüfung-für-gemeinsames-replay) vor der Signierung und am geprüften Paket beachten. Bei fehlender Kennung anhalten. Den tatsächlichen Löschlauf, Einwilligung und Widerruf auf zwei Geräten gesondert nachweisen. Beim [Browserlauf für 7150642e](https://github.com/Tokioace/Runnit/actions/runs/51507034792/job/159179136349) bestanden die Rückkehr zur älteren Strecke und das Ausblenden der entfernten Version.
+
 Bei der [Rückkehr zur Streckenliste](docs/street-qa.md#rückkehr-zur-streckenliste) die Suche mit und ohne Tastatur auf dem iPhone prüfen. Der [Browserlauf für a90271bb](https://github.com/Tokioace/Runnit/actions/runs/51503147973/job/159166362190) bestätigte das Öffnen der 101. Strecke nach Netzfehler. Für den Rückweg die neu abgerufene Karte und das Verhalten nach Entfernung auf einem zweiten Gerät getrennt prüfen.
 
 Bei [älteren privaten Strecken](docs/street-qa.md#ältere-private-strecken) nach einem Ladefehler die Suche beibehalten und die ältere Version neu öffnen. Die Reihenfolge bei gleicher Speicherzeit und den Kontowechsel auf dem iPhone prüfen. Der [Browserlauf für 120f6589](https://github.com/Tokioace/Runnit/actions/runs/51490148631/job/159123698877) hat den erneuten Replay-Widerruf bei fehlender Liste bestätigt.

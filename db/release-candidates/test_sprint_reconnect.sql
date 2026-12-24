@@ -8,7 +8,8 @@ BEGIN
  IF current_database()<>'runnit_951_restored' OR current_setting('request.headers',true) IS NOT NULL
  OR public.runnit_sprint_capability() IS DISTINCT FROM 'runnit/sprint-60-v1'
  OR public.runnit_street_capability() IS DISTINCT FROM 'runnit/street-v4'
- THEN RAISE EXCEPTION 'Anonymous sprint or Street capability unavailable after commit'; END IF;
+ OR public.runnit_replay_capability() IS DISTINCT FROM 'runnit/replay-v1'
+ THEN RAISE EXCEPTION 'Anonymous sprint, Street or replay capability unavailable after commit'; END IF;
 END
 $guest$;
 RESET ROLE;
