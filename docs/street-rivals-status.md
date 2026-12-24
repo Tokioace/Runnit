@@ -4,6 +4,12 @@ Stand 24. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Streckenviertel im Replay
+
+Im Replay der persönlichen Streckenbestzeit kann man zu Start, 25 %, 50 %, 75 % und Ziel springen. Der Spieler hält an und zeigt den Zeitpunkt der ersten Passage. Die Zwischenwerte sind aus dem aufgezeichneten Fortschritt interpoliert. Die [Bedienprüfung](street-qa.md#streckenviertel-im-replay) umfasst die schmale Ansicht und einen Rückweg auf derselben Strecke. Der Umfang der Speicherung bleibt unverändert. Bedienung und VoiceOver auf einem iPhone stehen aus.
+
+Für [11543db1](https://github.com/Tokioace/Runnit/commit/11543db193ec6161d3c49a9d18a909455d3c273e) bestanden alle sechs Workflows. Der [isolierte Serverlauf](https://github.com/Tokioace/Runnit/actions/runs/51512432933/job/159196793242) erkannte alle zwölf Abweichungen. Bei der lesenden Prüfung von RUNNIT-BETA am 24.12. um 04:50 UTC fehlten die 16 Street-Funktionen, die gemeinsame Startuhr und die sieben geprüften Replay-Bestandteile. Die Wiederherstellungsprobe, der Serverumbau und die Geräteabnahme bleiben offen.
+
 ## Gemeinsames Replay vor dem Upload
 
 Der [Browserlauf für 7150642e](https://github.com/Tokioace/Runnit/actions/runs/51507034792/job/159179136349) bestätigte den Rückweg zur ausgewählten Strecke und das Entfernen eines inzwischen gelöschten Eintrags. Alle sechs Workflows bestanden. Beim nächsten Integrationsschritt prüft ein für gemeinsame Replays ausgewählter Upload vor dem Signieren und unmittelbar vor der Übertragung zusätzlich die [Replay-Schnittstelle, Tabellenrechte und Kontaktsperre](ios-native-preview.md#serverprüfung-für-gemeinsames-replay). Die Prüfung gehört zum SQL-Kandidaten. Eine Installation auf RUNNIT-BETA, ein betriebsbereiter Löschauftrag oder ein Apple-Upload sind damit nicht belegt.

@@ -222,6 +222,7 @@
   color:white; background:#092648ba; border-radius:9px; border:1px solid #86d5f377;
 }
 .dark .st-cuts button small { display:block; font-size:.78rem; color:#d5eeff; letter-spacing:0; padding-bottom:2px; }
+.dark .st-course-stops button { padding-inline:0; white-space:nowrap; }
 /* A confirmed duel keeps milliseconds even after sharing ends. Fit the
    finish to its button independently of the number of visible lanes. */
 .dark .st-cuts button:last-child {

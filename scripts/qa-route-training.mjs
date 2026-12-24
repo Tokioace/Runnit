@@ -2,7 +2,7 @@
 // Regular offline build. All identities, GPS observations and HTTP responses
 // are synthetic. No network, mapping service, physical sensor or race writes.
 import assert from 'node:assert/strict'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, writeFile } from 'node:fs/promises'
 import { isDeepStrictEqual } from 'node:util'
 import { createRequire } from 'node:module'
 import { resolve, sep } from 'node:path'
@@ -760,8 +760,33 @@ try {
       }
       await erase.waitFor()
       await openReplay()
+      const stops=timeline.getByRole('group',{name:'Zur Streckenposition springen'})
+      await stops.waitFor()
+      const labels=['Start','25 %','50 %','75 %','Ziel']
+      for(const [width,height] of [[320,568],[390,844]]){
+        await page.setViewportSize({width,height})
+        await timeline.evaluate(el=>el.scrollIntoView({block:'center'}))
+        await button('Replay starten').tap()
+        await button('Pause').waitFor()
+        for(const i of [3,0,4,1,2]){
+          const seek=stops.getByRole('button',{name:labels[i],exact:true})
+          const box=await seek.boundingBox()
+          assert.ok(box.width>=44&&box.height>=44&&box.x>=0&&box.x+box.width<=width,'Course stop target at '+width)
+          await seek.tap()
+          await button('Replay starten').waitFor()
+          assert.equal(await slider.inputValue(),String(i*4500))
+          assert.equal(await stops.locator('[aria-current=step]').textContent(),labels[i])
+          assert.equal(await slider.getAttribute('aria-valuetext'),(await seek.getAttribute('aria-description')).split(' · ').reverse().join(' · '))
+        }
+        const cdp=await page.context().newCDPSession(page)
+        try {
+          const {data}=await cdp.send('Page.captureScreenshot',{format:'webp',quality:80})
+          await writeFile(resolve(output,'../route-storage-replay-'+width+'.webp'),Buffer.from(data,'base64'))
+        } finally { await cdp.detach() }
+      }
       await slider.press('End')
       assert.equal(await slider.inputValue(),'18000')
+      assert.equal(await stops.locator('[aria-current=step]').textContent(),'Ziel')
       assert.equal(await slider.getAttribute('aria-valuetext'),'0:18,00 · '+course.meters.toFixed(1).replace('.',',')+' m')
       await timeline.evaluate(el=>el.scrollIntoView({block:'center'}))
       await capture('history-replay',true)

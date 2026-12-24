@@ -71,6 +71,18 @@ test('a planned route uses its reconstruction without a stadium or GPS coordinat
   assert.doesNotMatch(html,/10[.]123456|10[.]124456|st-stadium|Replay vergrößern/)
 })
 
+test('course jumps use distance, the first arrival at a hold and the recorded finish',t=>{
+  const route={mode:'route',path:[[0,0],[.001,0]],distance:111.2,ms:60000,
+    points:[{ms:0,m:0},{ms:8000,m:27.8},{ms:15000,m:27.8},{ms:35000,m:83.4},{ms:60000,m:111.2}]}
+  const html=render(t,route)
+  assert.match(html,/Zur Streckenposition springen/)
+  for(const [label,clock] of [['Start','0:00,00'],['25 %','0:08,00'],['50 %','0:25,00'],['75 %','0:35,00'],['Ziel','1:00,00']])
+    assert.ok(html.includes(clock+'">'+label+'</button>'))
+  for(const bad of [{ms:61000},{distance:112},{points:route.points.slice(1)},
+    {points:route.points.slice(0,-1)},{points},{points:route.points.map((p,i)=>i===2?{...p,ms:8000}:p)}])
+    assert.doesNotMatch(render(t,{...route,...bad}),/Zur Streckenposition springen/)
+})
+
 test('the saved account Ghost opens a single full player with start slow motion and all four splits',t=>{
   const html=render(t,{mode:'ghost',label:'Auf diesem Gerät',onGhostClose:()=>{}})
   assert.match(html,/Auf diesem Gerät · 60 m/)

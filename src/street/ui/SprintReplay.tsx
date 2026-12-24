@@ -3,7 +3,7 @@ import { ChevronsRight, Flag, Maximize2, X, Pause, Play } from 'lucide-react'
 import { ReplayStart, nextReplaySpeed, replaySpeed, watchReplay, type ReplayRate } from '../motion/replayClock'
 import { replayLaunch } from '../motion/replayLaunch'
 import { replayComparison } from '../motion/replayComparison'
-import { crossing, replaySplits, sectionTimes, pairedSections } from '../motion/replaySections'
+import { courseStops, crossing, replaySplits, sectionTimes, pairedSections } from '../motion/replaySections'
 import PairLane, {laneMetres} from './PairLane.tsx'
 import ReplayRunner from '../motion/ReplayRunner'
 import RouteTrace from '../RouteTrace'
@@ -187,6 +187,7 @@ function ReplayTimeline({points,distance,ms,ghost,rivalLook,externalGhost,userId
   const longClock=pairTime&&pairTime(duration).length>=8
   const clockTime=pairTime&&elapsed>0?pairTime(elapsed):replayTime(elapsed)
   const launch=useMemo(()=>canExpand&&points?replayLaunch(points):undefined,[canExpand,points])
+  const stops=useMemo(()=>onCourse&&points?courseStops(points,distance,ms):[],[onCourse,points,distance,ms])
   const splits=useMemo(()=>onCourse||!points||points.length<2?[]:replaySplits(points,distance,ms),[onCourse,points,distance,ms])
   const sections=useMemo(()=>points?sectionTimes(splits,points):[],[splits,points])
   const paired=useMemo(()=>pair&&ghost
@@ -259,7 +260,16 @@ function ReplayTimeline({points,distance,ms,ghost,rivalLook,externalGhost,userId
     ?'Springt 1,5 Sekunden vor den ersten Zieleinlauf und spielt mit Vierteltempo ab.'
     :'Springt 1,5 Sekunden vor den Zieleinlauf und spielt mit Vierteltempo ab.'
   const controls=<>
-    {onCourse?<RouteTrace path={path} progress={m}/>:<>
+    {onCourse?<>
+      <RouteTrace path={path} progress={m}/>
+      {stops.length>0&&<div className="st-cuts st-course-stops" aria-label="Zur Streckenposition springen" role="group">
+        {stops.map((stop,i)=><button type="button" key={i} onClick={()=>jump(stop.time)}
+          aria-current={elapsed>=stop.time&&(!stops[i+1]||elapsed<stops[i+1].time)?'step':undefined}
+          aria-description={replayDistance(stop.m)+' · '+replayTime(stop.time)}>
+          {i===0?'Start':i===4?'Ziel':i*25+' %'}
+        </button>)}
+      </div>}
+    </>:<>
       {pair&&frame&&ghost?<PairLane externalGhost={externalGhost} rivalLook={rivalLook} frame={frame} model={model} ready={ready} expanded={expanded>0} outfit={outfit} distance={distance}
         goTo={jumpDistance} jumpToTime={jump} mode={mode==='duel'?'duel':'ghost'} pair={pair} elapsed={elapsed} ownMs={ms} rivalMs={ghost.timeMs}/>:
         <SprintLane model={model} ready={ready} follow={canExpand&&!expanded} expanded={expanded>0} outfit={outfit} m={m} distance={distance} goTo={jumpDistance}/>}

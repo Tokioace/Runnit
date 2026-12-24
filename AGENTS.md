@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Im [Strecken-Replay](docs/street-qa.md#streckenviertel-im-replay) die Sprünge bei laufender Wiedergabe und nach einer Pause auf einem kleinen iPhone prüfen. Der [Serverlauf für 11543db1](https://github.com/Tokioace/Runnit/actions/runs/51512432933/job/159196793242) erkannte alle zwölf Abweichungen beim gemeinsamen Replay. Alle sechs Workflows bestanden. Auf RUNNIT-BETA fehlten am 24.12. um 04:50 UTC die 16 Street-Funktionen, die gemeinsame Startuhr und die sieben geprüften Replay-Bestandteile. Der Abgleich war rein lesend.
+
 Für einen Upload mit gemeinsamem Replay die [zusätzliche Serverprüfung](docs/ios-native-preview.md#serverprüfung-für-gemeinsames-replay) vor der Signierung und am geprüften Paket beachten. Bei fehlender Kennung anhalten. Den tatsächlichen Löschlauf, Einwilligung und Widerruf auf zwei Geräten gesondert nachweisen. Beim [Browserlauf für 7150642e](https://github.com/Tokioace/Runnit/actions/runs/51507034792/job/159179136349) bestanden die Rückkehr zur älteren Strecke und das Ausblenden der entfernten Version.
 
 Bei der [Rückkehr zur Streckenliste](docs/street-qa.md#rückkehr-zur-streckenliste) die Suche mit und ohne Tastatur auf dem iPhone prüfen. Der [Browserlauf für a90271bb](https://github.com/Tokioace/Runnit/actions/runs/51503147973/job/159166362190) bestätigte das Öffnen der 101. Strecke nach Netzfehler. Für den Rückweg die neu abgerufene Karte und das Verhalten nach Entfernung auf einem zweiten Gerät getrennt prüfen.

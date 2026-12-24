@@ -20,6 +20,19 @@ export function replaySplits(points:Progress[],distance:number,ms:number){
   })
 }
 
+// GPS training records progress on the planned path, including any return
+// leg. Only offer shortcuts when the trace itself contains both endpoints.
+// In particular, crossing() alone would always supply a finish.
+export function courseStops(points:Progress[],distance:number,ms:number){
+  const end=points[points.length-1]
+  if(points.length<2||!Number.isFinite(distance)||distance<=0||!Number.isSafeInteger(ms)||ms<=0||
+    points[0].ms!==0||points[0].m!==0||end.ms!==ms||end.m!==distance||
+    points.some((p,i)=>!Number.isSafeInteger(p.ms)||!Number.isFinite(p.m)||
+      (i>0&&(p.ms<=points[i-1].ms||p.m<points[i-1].m))))return []
+  const stops=replaySplits(points,distance,ms)
+  return stops.length===5&&stops.every((stop,i)=>!i||stop.time>stops[i-1].time)?stops:[]
+}
+
 // At least one observation in each interval. Do not rank two sections
 // whose interpolated times tie at the precision shown in the player.
 export function sectionTimes(splits:ReturnType<typeof replaySplits>,points:Progress[]){

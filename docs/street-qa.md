@@ -1,5 +1,11 @@
 # Lokale Abnahme für Street Rivals
 
+## Streckenviertel im Replay
+
+In einer angemeldeten Sitzung die Aufzeichnung für eine private Strecke wählen. Nach dem Zieleinlauf über „Zur Strecke“ das Replay öffnen. Während der Wiedergabe zu 75 %, Start, Ziel, 25 % und 50 % wechseln. Jede Auswahl pausiert den Spieler. Uhr, Regler, Markierung auf der Strecke und hervorgehobene Taste müssen zusammenpassen. Nach dem Spulen bis zum Ende muss „Ziel“ ausgewählt sein.
+
+Die [Browserprobe](../scripts/qa-route-training.mjs) nutzt eine Strecke mit Rückweg und 18 Sekunden Dauer bei 320 und 390 Pixel Breite. Die [Komponententests](../tests/sprintReplay.test.mjs) prüfen die erste Passage vor einer Pause, ungleichmäßiges Tempo und fehlende Endpunkte. Bei unvollständiger Aufzeichnung keine Streckensprünge anbieten. Auf dem iPhone die Bedienung mit VoiceOver, die Zeitansage und alle fünf Berührungsflächen prüfen. Es entstehen keine zusätzlichen gespeicherten Positionen.
+
 ## Serverbestätigung des gemeinsamen Replays
 
 Im [isolierten 951-Bestand](../db/release-candidates/test_duel_replay_preflight.sql) die Antwort als Gast bei jeder der zwölf Abweichungen prüfen. Der Replay-Nachweis muss ausbleiben, während die übrigen Street-Dienste weiterhin bestätigt werden. Nach dem Zurückrollen und beim erneuten Verbindungsaufbau muss der Nachweis zurückkehren. Die [HTTP-Probe](../scripts/qa-sprint-http.mjs) verwendet dafür keine Anmeldung.
