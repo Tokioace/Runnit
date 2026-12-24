@@ -6,6 +6,8 @@ Stand 24. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 ## Widerruf nach einem unterbrochenen Abruf
 
+Der isolierte [HTTP-Test für 25c739dc](https://github.com/Tokioace/Runnit/actions/runs/51485027914/job/159106649839) bestätigte nach dem Widerruf beide Ergebnisse mit einer Millisekunde Abstand. Die Browserprobe erfasst die Zeilen erst nach sichtbarer Filterauswahl. Das [Backup von RUNNIT-BETA](fresh-database-rehearsal.md) ist im Dashboard gelistet. Der Wiederherstellungsnachweis steht aus.
+
 Bei [578fb77b](https://github.com/Tokioace/Runnit/commit/578fb77b676063f5711bc88c7684acb659affb06) bestanden alle sechs Workflows. Der [isolierte Serverlauf](https://github.com/Tokioace/Runnit/actions/runs/51480465385/job/159091505369) bestätigte den Zeitabgleich beider Konten und das Entfernen beider Spuren bei unveränderten Ergebnissen. Die [iOS-Vorbereitung](https://github.com/Tokioace/Runnit/actions/runs/51480465372) hat nichts hochgeladen.
 
 Der [erneute Versuch aus „Meine Rennen“](street-qa.md#widerruf-aus-dem-verlauf) bleibt nach einem fehlgeschlagenen Widerruf auch bei leerem Filter oder fehlerhafter Liste für dieselbe Anmeldung erreichbar. Beim Abruf werden Hinweise auf Aktionen vor mehr als zehn Minuten verworfen. Sie enthalten keine Laufspur. Die Sammelabfrage bleibt im iOS-Build deaktiviert. Die Prüfung am echten Dienst und die Geräteabnahme sind offen.
