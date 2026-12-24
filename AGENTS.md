@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Den [Wechsel im gemeinsamen Replay](docs/street-qa.md#duell-replay-nach-einer-unterbrechung) auf zwei iPhones prüfen. Beim Wechsel in den Hintergrund muss die fremde Bahn sofort verschwinden. Nur die eigene pausierte Zeit bis zum eigenen Ziel darf mit dem geöffneten Lauf erhalten bleiben. Für [d22c541a](https://github.com/Tokioace/Runnit/actions/runs/51605756169/job/159505323597) bestanden alle sechs Workflows einschließlich 3.062 automatischer Tests. Die Apple-Gruppen waren simuliert.
+
 Vor der Serverumstellung die private Sicherungsprobe klären. Am 24.12. um 14:30 UTC bestätigte RUNNIT-BETA alle 18 Merkmale des Ausgangsstands von 951. Nach einem signierten Upload 1.1 die [externen Gruppen beider Builds](docs/ios-native-preview.md#gemeinsame-testgruppen-während-des-updates) prüfen. Die Prüfung verändert keine Gruppen. Für [ab8bf713](https://github.com/Tokioace/Runnit/actions/runs/51601415693/job/159490846635) bestanden alle sechs Workflows einschließlich des Kontowechsels im Rennverlauf.
 
 Auf dem iPhone die [Rückkehr zur bisherigen Bestzeit](docs/street-qa.md#position-im-rennverlauf) prüfen, auch mit VoiceOver und nach einem Kontowechsel. Für [a233ae5c](https://github.com/Tokioace/Runnit/actions/runs/51594967277/job/159469316110) bestanden alle sechs Workflows einschließlich 3.058 Tests und des letzten Schritts im Sprint-Replay.

@@ -1520,10 +1520,18 @@ function sharedDuelReplay(duel,results,output){
     assert.equal(await local.getAttribute('max'),String(ms))
     assert.equal(await page.locator('.account-replay .st-cuts button:last-child span').textContent(),time)
   }
+  const replayClock=page=>page.locator('section.account-replay input[aria-label="Zeit im Replay"]')
+  async function pausedAt(page,expected){
+    assert.equal(Number(await replayClock(page).inputValue()),expected)
+    assert.ok(await button(page,'Replay starten').isVisible())
+  }
   async function suspend(actor){
     const page=clients.get(actor)
     if(actor===host)await page.context().setOffline(true)
-    else await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true})))
+    else assert.ok(await page.evaluate(()=>{
+      window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}))
+      return !document.querySelector('dialog[open].st-theater,[data-side=rival]')
+    }),'Both lanes and the fullscreen player must detach before the page freezes')
     await page.getByText(/Vergleich pausiert/).waitFor()
     await localOnly(actor)
     await button(page.locator('.st-result'),'Zur Karte').waitFor()
@@ -1545,6 +1553,11 @@ function sharedDuelReplay(duel,results,output){
     const notice=page.getByText(/Freigabe konnte nicht geprüft werden/)
     await notice.waitFor({timeout:15000})
     assert.ok(!failNextPoll&&awaitingRetry)
+    const seek=3600
+    await replayClock(page).evaluate((input,t)=>{
+      input.valueAsNumber=t
+      input.dispatchEvent(new Event('input',{bubbles:true}))
+    },seek)
     await suspend(host)
     suspended.delete(host)
     await page.context().setOffline(false)
@@ -1553,6 +1566,7 @@ function sharedDuelReplay(duel,results,output){
     // reauthorize the comparison or keep the rematch button hidden.
     await page.locator('.st-result').getByRole('button',{name:/Revanche/i}).waitFor()
     await localOnly(host)
+    await pausedAt(page,seek)
     assert.ok(await button(page,'Freigabe widerrufen').isVisible())
     await checkPanel(page)
     await review(page,'duel-inline-reconnected')
@@ -1561,6 +1575,7 @@ function sharedDuelReplay(duel,results,output){
     await button(page,'Erneut prüfen').click()
     await page.locator(pair).waitFor({timeout:15000})
     assert.ok(!awaitingRetry&&taken.has(host)&&!resuming.has(host))
+    await pausedAt(page,seek)
     await assertPairKits(page.locator(pair),host,192)
     await review(page,'duel-inline-reconnected-approved')
   }
@@ -1748,18 +1763,28 @@ function sharedDuelReplay(duel,results,output){
       return true
     },requested)
     await interruptPlayback(owner,playhead)
+    // At the rival's later finish, only the host's own finish can survive.
+    // The guest is still paused mid-race in the fullscreen player.
+    await playhead.press('End')
+    assert.equal(Number(await playhead.inputValue()),runs.get(peer).timeMs)
+    const guest=clients.get(peer)
+    assert.equal(Number(await replayClock(guest).inputValue()),pursuitMs)
     await Promise.all([host,peer].map(suspend))
+    await pausedAt(owner,runs.get(host).timeMs)
+    await pausedAt(guest,pursuitMs)
     // Online can precede pageshow. A cached page remains suspended even
     // if Chromium still reports visibilityState=visible during this event.
     await clients.get(peer).evaluate(()=>window.dispatchEvent(new Event('online')))
     await resume(host)
+    await pausedAt(owner,runs.get(host).timeMs)
     await localOnly(peer)
     assert.ok(await button(clients.get(peer).locator('.st-result'),'Zur Karte').isVisible())
     assert.ok(await clients.get(peer).getByText(/Vergleich pausiert/).isVisible())
     assert.ok(!taken.has(peer))
     await resume(peer)
+    await pausedAt(guest,pursuitMs)
     await reconnectAfterError(owner)
-    const guest=clients.get(peer)
+    console.log('60 m pair: own finish, fullscreen position and manual seek preserved across suspension and fresh consent checks')
     await guest.setViewportSize({width:320,height:568})
     await inspect(peer,true)
     // The guest is still viewing both lanes when the host withdraws.

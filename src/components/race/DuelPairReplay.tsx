@@ -1,4 +1,5 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { RefreshCw, Shield, ShieldAlert, ShieldCheck, X } from 'lucide-react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { duelReplay } from '../../db/duelReplay';
@@ -55,7 +56,8 @@ export default function DuelPairReplay({supabase,session,duelId,userId,distance,
     if(!scope||scope.session.aborted)return;
     const {supabase,session,run,...race}=scope;
     // Remount the player to retire both GPU lanes on loss of permission.
-    // Only the owner's displayed time survives a failed check and retry.
+    // Only the owner's displayed time survives a pause or failed check.
+    // ReplayTimeline already clamps it to this runner's own finish.
     let ownTime:{current:number}|undefined;
     const controller=openDuelReplayView(session,race.duelId,(op,signal)=>duelReplay(supabase,{
       ...race,session,signal,run:op==='share'||op==='take'||op==='share_look'||op==='take_look'?run:undefined,
@@ -64,8 +66,13 @@ export default function DuelPairReplay({supabase,session,duelId,userId,distance,
       if(!next.peer&&root.current?.querySelector('dialog[open] .st-lane[data-pair=duel]'))
         restoreFocus.current=true;
       if(next.peer)ownTime??={current:0};
-      else if(next.phase!=='error'&&next.phase!=='checking')ownTime=undefined;
-      show({...next,scope,ownTime});
+      else if(next.phase!=='error'&&next.phase!=='checking'&&next.phase!=='paused')ownTime=undefined;
+      const update={...next,scope,ownTime};
+      // The app may freeze before React commits a queued render. Detach
+      // the shared lanes during the event, even on a rapid hide/show.
+      if(next.phase==='paused'&&root.current?.querySelector('.st-lane[data-pair=duel]'))
+        flushSync(()=>show(update));
+      else show(update);
     },race.distance);
     issue.current=controller.issue;
     return ()=>{

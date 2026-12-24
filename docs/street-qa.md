@@ -1,5 +1,14 @@
 # Lokale Abnahme für Street Rivals
 
+## Duell-Replay nach einer Unterbrechung
+
+1. Auf zwei Testgeräten ein bestätigtes 60-m-Duell mit freigegebenen Profil-Looks öffnen. Auf dem schnelleren Gerät bis zum späteren Ziel des Gegenübers springen. Auf dem zweiten Gerät das Vollbild bei 5,25 s pausieren.
+2. Auf dem ersten Gerät das Netz trennen und auf dem zweiten die App wechseln. Die fremde Spur und das Vollbild müssen sofort verschwinden. Auf dem ersten Gerät bleibt nur die eigene Zielzeit, auf dem zweiten die gewählte Position. Die Wiedergabe bleibt pausiert.
+3. Die Verbindung wiederherstellen, dann zur App zurückkehren. Die fremde Bahn darf erst nach erneuter Bestätigung und frischem Abruf erscheinen. Bei zwischenzeitlichem Widerruf muss sie verschwunden bleiben.
+4. Bei einer fehlgeschlagenen Statusprüfung die eigene Spur auf 3,60 s setzen. Das Netz trennen und wieder verbinden. Erst „Erneut prüfen“ darf den Vergleich neu laden. Die Position muss bei 3,60 s bleiben. Beim Kontowechsel darf das zweite Konto weder Spur noch Position übernehmen.
+
+Der [Browserlauf mit zwei simulierten Konten](../scripts/qa-account-duel.mjs) prüft Netzverlust, Seitenwechsel, erneute Freigabe und manuelle Wiederaufnahme. Die eigene Zeit verbleibt nur im geöffneten Replay. Das präzisiert die frühere Regel aus V435 für die gemeinsame Abspielposition. Die Geräteabnahme mit Sperrbildschirm und Mobilfunkwechsel bleibt offen.
+
 ## Position im Rennverlauf
 
 1. In „Meine Rennen“ die 100-m-Liste öffnen. „Beste Zeit der Liste“ wählen und unterhalb des Ergebnisses mehrere Einträge nach unten scrollen. Mit VoiceOver eine Zeile auswählen. Mindestens eine Minute warten. Die Uhr darf weder die Seite nach oben bewegen noch den Fokus zum Zurück-Knopf ziehen.

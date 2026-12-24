@@ -4,6 +4,12 @@ Stand 24. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Duell-Replay nach einer Unterbrechung
+
+Beim Netzverlust oder App-Wechsel sprang das gemeinsame Replay auf null. Die eigene Abspielzeit bleibt jetzt im geöffneten Lauf erhalten, höchstens bis zur eigenen Zielzeit. Die App entfernt die fremde Spur und das Vollbild sofort. Für die Rückkehr zum Vergleich braucht sie eine neue Freigabeprüfung und einen neuen Abruf. Bei abgewiesener Freigabe bleibt die eigene Bahn allein.
+
+Im lokalen Chromium-Versuch mit simulierten Antworten blieben 5.250 ms bei 60 m und 6.400 ms bei 100 m erhalten. Bei 50 m wurde die spätere Position von 12.400 ms auf das eigene Ziel bei 12.000 ms begrenzt. Alle drei Versuche hatten zuvor null gezeigt. [Geräteprüfung](street-qa.md#duell-replay-nach-einer-unterbrechung) und Serverintegration sind offen.
+
 ## Übergang von 951 auf 1.1
 
 Die optionale [Prüfung der externen Gruppen](ios-native-preview.md#gemeinsame-testgruppen-während-des-updates) vergleicht die Zuordnungen beider Builds vor und nach den Einladungsabfragen. Sie ändert keine Verteilung. Die bisherige Einzelprüfung lässt den Zugang zu 951 offen. Die Abschlussprüfung verlangt weiterhin genau eine aktive externe iOS-Beta. Die Tests verwenden simulierte Antworten. Ob Apple den bisherigen Build noch anbietet, bleibt ungeklärt.
