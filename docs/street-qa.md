@@ -1,5 +1,11 @@
 # Lokale Abnahme für Street Rivals
 
+## Streckenliste nach dem letzten Training
+
+Im [simulierten Verlauf](../scripts/qa-route-training.mjs) den Sprintabruf verzögern und scheitern lassen. Unter „Routen“ bei 320 × 568 und 390 × 844 Pixeln prüfen, dass „Erneut laden“, der erste gemerkte Lauf und „Alle Strecken“ vollständig über der Navigation liegen. Die Zeit bleibt beim erneuten Abruf erhalten.
+
+Nur im Testkonto das letzte gemerkte Training einer nicht mehr verfügbaren Strecke löschen. Während die Sprintzeiten erneut laden, muss „Strecken öffnen“ bereits erreichbar sein. Nach dem Fehler dürfen weder die entfernte Zeit noch eine Aufforderung zum ersten Sprint erscheinen. Erst „Strecken öffnen“ darf nach erneuter Kontoprüfung die private Liste abrufen. Keine Positionsabfrage, Trainingsreservierung oder neue Sitzung. Mit echtem Netzwechsel und sicherem Bildschirmbereich auf dem iPhone wiederholen.
+
 ## Verknüpfungen der Laufhistorie
 
 Beim [Vergleich der Sicherung](fresh-database-rehearsal.md#runner-history-links-after-restore) Quelle und isolierte Wiederherstellung getrennt prüfen. Auch nach dem Einschalten der Trigger können Verweise auf fehlende Profile oder Duelle bestehen bleiben. Bei `RNHIS` oder `STOP_LAUFVERLAUF` die Umstellung unterbrechen und die Ursache klären. Keine Konten oder Läufe zur Bereinigung löschen.

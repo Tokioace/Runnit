@@ -435,17 +435,19 @@ try {
       assert.equal(reads,detailReads,'Listing training fetched private geometry')
       const toHistory=page.getByRole('link',{name:'Zurück zum Verlauf',exact:true})
       if(unavailable){
-        async function captureControls(state,controls){
+        async function captureControls(state,controls,aboveDock=false){
           const snapshot=await page.context().newCDPSession(page)
           try{
             for(const [width,height] of [[320,568],[390,844]]){
               await page.setViewportSize({width,height})
               await page.evaluate(async()=>{await document.fonts.ready;window.scrollTo(0,0)})
-              for(const control of controls)assert.ok(await control.evaluate(el=>{
+              for(const control of controls)assert.ok(await control.evaluate((el,checkDock)=>{
                 const box=el.getBoundingClientRect()
+                const bottom=document.querySelector('.aero-base')?.getBoundingClientRect().top??innerHeight
                 return box.height>=44 && box.left>=0 && box.right<=innerWidth &&
+                  (!checkDock || box.top>=0 && box.bottom<=bottom && el.scrollWidth<=el.clientWidth) &&
                   el.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2))
-              }),state+' control covered at '+width)
+              },aboveDock),state+' control covered at '+width)
               const {data}=await snapshot.send('Page.captureScreenshot',{format:'webp',quality:80})
               await writeFile(resolve(output,'../route-storage-'+state+'-'+width+'.webp'),Buffer.from(data,'base64'))
             }
@@ -454,7 +456,8 @@ try {
         const alert=page.locator('.account-history [role=alert]').filter({hasText:'Sprintzeiten'})
         await alert.waitFor()
         assert.equal(await button('Routen').getAttribute('aria-pressed'),'true')
-        await captureControls('sprints-failed',[button('Routen'),alert.getByRole('button')])
+        await captureControls('sprints-failed',[button('Routen'),alert.getByRole('button'),entry,
+          card.getByRole('link',{name:'Alle Strecken',exact:true})],true)
         const retries=profileReads.filter(path=>path==='/rest/v1/duel_results').length
         sprintHold=undefined
         await alert.getByRole('button',{name:'Erneut laden'}).tap()
@@ -492,9 +495,27 @@ try {
         await erase.tap()
         await button('Verlauf endgültig löschen').tap()
         await page.getByText('Trainingsverlauf gelöscht.',{exact:true}).waitFor()
+        // Even with the last training gone, the route directory belongs to
+        // this session and must not wait for a successful sprint request.
+        sprintHold=Promise.withResolvers()
         await toHistory.tap()
+        await page.getByText('Läufe werden geladen …',{exact:true}).waitFor()
+        const directory=page.getByRole('link',{name:'Strecken öffnen',exact:true})
+        await directory.waitFor()
+        sprintHold.resolve()
+        await alert.waitFor()
         await page.getByRole('heading',{name:'Deine Street Routes'}).waitFor()
+        assert.equal(await button('Routen').getAttribute('aria-pressed'),'true')
         assert.equal(await card.count(),0)
+        assert.equal(await page.locator('.account-history .st-debut').count(),0)
+        await captureControls('cleared-offline',[button('Routen'),alert.getByRole('button'),directory],true)
+        assert.equal(pendingRead,undefined)
+        expectPrivate('directory')
+        await directory.tap()
+        await page.getByText(/Wähle beim Speichern .*Privat/).waitFor()
+        assert.equal(await page.locator('.rt-course').count(),0)
+        assert.equal(documents,1)
+        console.log('Course directory opened after clearing the last training during a sprint outage')
         assert.equal(reads,detailReads+2)
         assert.deepEqual(await calls(),before)
         assert.deepEqual(checks,slotChecks)
@@ -901,7 +922,7 @@ try {
       await erase.waitFor()
       await historyIndex(true)
       if(unavailable){
-        assert.deepEqual(verifiedReads,['detail','detail','detail','detail'])
+        assert.deepEqual(verifiedReads,['detail','detail','detail','detail','directory'])
         assert.equal(pendingRead,undefined)
         assert.deepEqual(errors,[])
         await page.close()

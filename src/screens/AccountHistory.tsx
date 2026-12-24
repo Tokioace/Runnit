@@ -183,8 +183,9 @@ function PersonalRuns({userId,session}:Props){
         </button>}
     </header>
     {!selected&&!routes&&!distance&&<TrainingRecovery userId={userId} session={session} onConfirmed={refresh}/>}
-    {error?<p role="alert" className={courses.length?'aero-glass st-box st-stack':undefined}>
-      {courses.length?'Sprintzeiten konnten nicht geladen werden. Deine Trainings bleiben unter „Routen“ verfügbar.':error}
+    {error?<p role="alert" className={routes?'aero-glass account-sprint-retry':courses.length?'aero-glass st-box st-stack':undefined}>
+      {routes?<span>Sprintzeiten nicht geladen.</span>:
+        courses.length?'Sprintzeiten konnten nicht geladen werden. Deine Trainings bleiben unter „Routen“ verfügbar.':error}
       {' '}<button className="aero-button" onClick={refresh}>Erneut laden</button></p>:
       loading?<p role="status">Läufe werden geladen …</p>:<>
       {selection===undefined&&query.get('history')==='1'&&state?.historyTicket===null&&
@@ -193,24 +194,29 @@ function PersonalRuns({userId,session}:Props){
       {selected&&<HistoricalFinish key={rowKey(selected)} run={selected} gap={gap(selected)}/>}
     </>}
     {/* Keep session training reachable from a distance filter while sprint reads are pending or failed. */}
-    {(courses.length>0||(ready&&runs.length>0))&&<div className="aero-glass st-filters" role="group" aria-label="Läufe anzeigen">
+    {(routes||courses.length>0||error||(ready&&runs.length>0))&&<div className="aero-glass st-filters" role="group" aria-label="Läufe anzeigen">
       {options.map(label=><button key={label} aria-pressed={choice===label} onClick={()=>filter(label)}>{label}</button>)}
     </div>}
-    {ready&&<>
+    {/* A sprint outage must not block the way back to the course directory after clearing the last training. */}
+    {routes&&!showCourses&&<section className="aero-glass st-box st-ledger">
+      <h2>Deine Street Routes</h2>
+      <p>Hier erscheinen deine gemerkten Streckentrainings bis zum Abmelden oder App-Neustart.</p>
+      <Link to="/routes" className="aero-cta"><Flag aria-hidden/>Strecken öffnen</Link>
+    </section>}
+    {ready&&!routes&&<>
       {!selected&&delta!==null&&<section className="aero-glass st-trend">
         <FormGraph form={trend} caption={<>
           <span>Letzter Vergleich<small>{distance} m · {trend.length} Zeiten</small></span>
           <strong>{delta===0?'Gleich schnell':boardMargin(Math.abs(delta))+(delta<0?' schneller':' langsamer')}</strong>
         </>}/>
       </section>}
-      {!visible.length&&showCourses?null:!runs.length&&!routes?<FirstRun key={distance??0} search={query.toString()}/>:
+      {!visible.length&&showCourses?null:!runs.length?<FirstRun key={distance??0} search={query.toString()}/>:
         <section className="aero-glass st-box st-ledger">
           {!feature&&visible.length>0&&<small>{visible.length} {visible.length===1?'Lauf':'Läufe'} · Geladene Zeiten</small>}
           {!visible.length&&<>
-            <h2>{routes?'Deine Street Routes':distance?'Keine geladene Zeit über '+distance+' m':'Keine Läufe geladen'}</h2>
-            {routes&&<p>Gemerkte Trainings findest du bei der jeweiligen Strecke in dieser Sitzung.</p>}
-            <Link to={routes?'/routes':distance?'/races?distance='+distance:'/races'} className="aero-cta">
-                <Flag/>{routes?'Strecken öffnen':'Zum Start'}</Link>
+            <h2>{distance?'Keine geladene Zeit über '+distance+' m':'Keine Läufe geladen'}</h2>
+            <Link to={distance?'/races?distance='+distance:'/races'} className="aero-cta">
+                <Flag/>Zum Start</Link>
           </>}
           {visible.map(row=><button className="st-row" key={rowKey(row)} aria-pressed={row===selected}
             ref={el=>{if(el)buttons.current.set(rowKey(row),el);else buttons.current.delete(rowKey(row));}}

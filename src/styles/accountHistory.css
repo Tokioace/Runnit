@@ -11,6 +11,12 @@
   background:linear-gradient(115deg,#0dbbff38,transparent 42%),var(--aero-glass);
 }
 .account-history .account-stats svg {color:var(--aero-cyan)}
+.account-history .account-sprint-retry {
+  display:flex;align-items:center;flex-wrap:wrap;gap:8px;
+  padding:8px 10px;border-radius:18px;line-height:1.3;
+}
+.account-sprint-retry span {flex:1 1 8rem;overflow-wrap:anywhere}
+.account-sprint-retry .aero-button {flex:1 0 auto;padding-inline:10px}
 .account-history .st-ledger .st-row>span:not(.st-keepsake){overflow-wrap:anywhere}
 .account-history .account-courses {container-type:inline-size}
 .account-history .account-courses h2 {font:italic 850 1.15rem/1.2 var(--aero-font)}

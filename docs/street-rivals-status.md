@@ -4,6 +4,12 @@ Stand 24. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Streckenliste bei fehlenden Sprintzeiten
+
+Unter „Meine Rennen“ führt „Routen“ auch dann zur Streckenliste, wenn der Abruf der Sprintzeiten hängt oder scheitert und das letzte gemerkte Training gelöscht wurde. Bei vorhandenen Trainings steht die kürzere Fehlermeldung neben „Erneut laden“, soweit die Breite ausreicht. [Bedienung und erneute Kontoprüfung](street-qa.md#streckenliste-nach-dem-letzten-training) mit und ohne gemerkte Zeit prüfen.
+
+Für [30391789](https://github.com/Tokioace/Runnit/commit/3039178966e03b21e3e7bc043aa0d8da36f1d8fc) bestanden alle sechs Workflows mit [3.057 Tests](https://github.com/Tokioace/Runnit/actions/runs/51565603113/job/159371345403). Die [Wiederherstellungsprobe](https://github.com/Tokioace/Runnit/actions/runs/51565603044/job/159371344653) wies alle 15 zusätzlichen Fehlerfälle mit künstlichen Daten zurück.
+
 ## Erhalt der Laufhistorie
 
 Am 24.12. um 10:24 UTC waren auf RUNNIT-BETA alle vier Verknüpfungen für die Anmeldung und zehn für die App im Datenbankkatalog aktiv. Es wurden keine Nutzerzeilen gelesen. Die [Prüfung der Wiederherstellung](street-qa.md#verknüpfungen-der-laufhistorie) sucht auf beiden Seiten auch nach Ergebnissen ohne zugehöriges Duell und Läufen mit ungültiger Profilreferenz. Der Vergleich mit der echten Sicherung steht aus.
