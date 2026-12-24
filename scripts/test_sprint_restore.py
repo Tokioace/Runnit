@@ -2,6 +2,8 @@
 from hashlib import sha256
 import os
 from pathlib import Path
+import re
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -395,13 +397,42 @@ printf '\n'
             (root / 'psql').symlink_to(stub)
             link = root / 'runnit-check/supabase/.temp'
             link.mkdir(parents=True)
-            (link / 'project-ref').write_text('replayfixtureprojref')
+            # Use the reviewed target file format, with fixture references only.
+            scripts = root / 'scripts'
+            scripts.mkdir()
+            db = root / 'db/release-candidates'
+            db.mkdir(parents=True)
+            for name in ('verify-sprint-restore.sh', 'sprint-restore-docker.sh', 'sprint-linked-read.py', 'sprint-copy-catalog.sh'):
+                shutil.copyfile(CHECK.with_name(name), scripts / name)
+            for name in ('sprint_slot_input_preflight.sql', 'sprint_restore_951.sql', INVENTORY.name):
+                shutil.copyfile(INVENTORY.with_name(name), db / name)
+            definitions = CHECK.with_name('synthetic-test-target.mjs').read_text()
+            expected = 'replayfixtureprojref'
+            production = 'p' * 20
+            for var, value in [('MIXED_BETA_REF', expected), ('PRODUCTION_REF', production)]:
+                pattern = rf"^export const {var}='[a-z0-9]{{20}}';$"
+                definitions, matched = re.subn(pattern, f"export const {var}='{value}';", definitions, flags=re.M)
+                self.assertEqual(matched, 1)
+            if case == 'duplicate-project':
+                definitions += f"\nexport const MIXED_BETA_REF='{expected}';\n"
+            if case == 'ambiguous-project':
+                definitions = definitions.replace(production, expected)
+            (scripts / 'synthetic-test-target.mjs').write_text(definitions)
+            project = link / 'project-ref'
+            if case == 'symlink':
+                (root / 'other').write_text(expected)
+                project.symlink_to(root / 'other')
+            elif case != 'unlinked':
+                project.write_bytes({'production': production, 'other-project': 'x' * 20,
+                                     'extra-line': expected + '\n' + production,
+                                     'newline': expected + '\r\n'}.get(case, expected).encode())
             cli = root / 'npx'
             cli.write_text(r"""#!/usr/bin/env python3
 from pathlib import Path
-import json, sys
+import json, re, sys
 home = Path.home()
 case = (home / 'case').read_text()
+(home / 'cli-started').touch()
 assert sys.argv[1:] == ['--yes', 'supabase@3.7.0', 'db', 'query', '--profile', 'supabase',
                        '--remote=replayfixtureprojref', '--agent=no', '-o', 'json', '--yes']
 sql = sys.stdin.read()
@@ -409,12 +440,19 @@ assert sql.strip().endswith('ROLLBACK;')
 print('private-diagnostic', file=sys.stderr)
 if 'BEGIN ISOLATION LEVEL READ COMMITTED READ ONLY;' in sql:
     step = 'checks'
-    result = {str(i): True for i in range(18)}
+    fields = re.findall(r' AS ([a-z0-9_]+),?$', sql.rsplit('\nSELECT\n', 1)[-1], re.M)
+    assert len(fields) == 18
+    result = dict.fromkeys(reversed(fields), True)
     if case == 'denied':
         print('401', file=sys.stderr)
         sys.exit(1)
     if case == 'false-flag':
-        result['1'] = False
+        result['live_session_rls'] = False
+    if case == 'wrong-fields':
+        result['unrelated'] = result.pop('live_session_rls')
+    if case == 'duplicate-field':
+        print('[{"live_session_rls":false,' + json.dumps(result)[1:] + ']')
+        sys.exit(0)
 else:
     assert 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;' in sql
     step = 'inventory'
@@ -429,6 +467,8 @@ else:
     if case == 'bad-json':
         print('private-result')
         sys.exit(0)
+if (case, step) in [('relink-before-inventory', 'checks'), ('relink-after-inventory', 'inventory')]:
+    (home/'runnit-check/supabase/.temp/project-ref').write_text('p' * 20)
 with (home/'calls').open('a') as f:
     print(step, file=f)
 print(json.dumps([result]))
@@ -436,10 +476,15 @@ print(json.dumps([result]))
             cli.chmod(0o700)
             env = dict(HOME=tmp, PATH=tmp + os.pathsep + '/usr/bin:/bin',
                        DOCKER_HOST='tcp://invalid', PGHOST='invalid', PGPASSWORD='private', **settings)
-            proc = subprocess.run(['bash', '-x', str(CHECK), *args], env=env,
+            proc = subprocess.run(['bash', '-x', str(scripts / CHECK.name), *args], env=env,
                                   capture_output=True, text=True, timeout=15)
             output = proc.stdout + proc.stderr
             self.assertNotIn('private-', output)
+            self.assertNotIn(expected, output)
+            self.assertNotIn(production, output)
+            if args == ('--check-link',) or case in ('unlinked', 'production', 'other-project', 'extra-line',
+                                                   'duplicate-project', 'ambiguous-project', 'symlink'):
+                self.assertFalse((root / 'cli-started').exists())
             self.assertNotIn('0'*24, output)
             if (root / 'sql').exists():
                 expected = INVENTORY.with_name('sprint_restore_951.sql').read_text()
@@ -504,10 +549,34 @@ print(json.dumps([result]))
                 self.assertEqual(code, 0 if case == 'match' else 1)
                 self.assertEqual(calls, ['source', 'copy'] + ([] if case == 'failure' else ['source']))
 
+    def test_beta_link_check_is_offline_and_blocks_unintended_projects(self):
+        for case in ('match', 'newline'):
+            code, calls, output = self.local_copy(case, '--check-link')
+            self.assertEqual((code, calls), (0, []))
+            self.assertIn('PROJEKT_OK', output)
+        for case in ('production', 'other-project', 'unlinked', 'symlink', 'extra-line',
+                     'duplicate-project', 'ambiguous-project'):
+            for mode in ('--check-link', '--probe-linked', '--diagnose-linked', '--align-local-copy'):
+                with self.subTest(case=case, mode=mode):
+                    code, calls, output = self.local_copy(case, mode)
+                    self.assertEqual((code, calls), (1, []))
+                    self.assertIn('STOP_PROJEKT', output)
+                    self.assertNotIn('PROJEKT_OK', output)
+        self.assertEqual(self.local_copy('match', '--check-link', CI='true')[:2], (2, []))
+        self.assertEqual(self.local_copy('match', '--check-link', 'extra')[:2], (2, []))
+
+    def test_relinked_source_stops_before_reading_the_copy(self):
+        for case, expected in [('relink-before-inventory', ['checks']),
+                               ('relink-after-inventory', ['checks', 'inventory'])]:
+            code, calls, output = self.local_copy(case, '--probe-linked')
+            self.assertEqual((code, calls), (1, expected))
+            self.assertIn('STOP_PROJEKT', output)
+
     def test_linked_snapshot_rejects_changes_and_redacts_all_data(self):
         for case, message in [('match', 'MOMENTAUFNAHME_OK'), ('drift', 'INVENTAR_ABWEICHEND'),
                               ('same', 'STOP_GLEICHER_CLUSTER'), ('changed', 'STOP_SERVER_GEAENDERT'),
                               ('denied', 'STOP_ANMELDUNG'), ('false-flag', 'STOP_SERVER_951'),
+                              ('wrong-fields', 'STOP_SERVER_951'), ('duplicate-field', 'STOP_ANTWORT'),
                               ('bad-json', 'STOP_CLI')]:
             with self.subTest(case=case):
                 code, calls, output = self.local_copy(case, '--probe-linked')

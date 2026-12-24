@@ -4,6 +4,12 @@ Stand 24. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Projektzuordnung vor dem privaten Vergleich
+
+Der Vergleich über die Supabase-CLI akzeptiert nur die für den iOS-Build hinterlegte Beta. Die [lokale Vorprüfung](street-qa.md#projektwahl-vor-der-wiederherstellungsprüfung) benötigt keinen Netzwerkzugriff. Am 24.12. stimmten die beiden hinterlegten Ziele mit RUNNIT-BETA und Runnit im Supabase-Projektverzeichnis überein. Das prüft weder eine private CLI-Verknüpfung noch den Inhalt einer Sicherung.
+
+Auf RUNNIT-BETA fehlten am 24.12. um 12:19 UTC die Tabellen für private Strecken und Trainingsplätze sowie die Funktion für Reservierung und Freigabe. Die Strukturprüfung für 951 bestätigte alle 18 Merkmale. Für [7d12b401](https://github.com/Tokioace/Runnit/commit/7d12b4016711195678e6b90aebc46c81de2574bb) bestanden alle sechs Workflows. Der [Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/51583536161/job/159431221957) bestätigte, dass der Entwurf den simulierten Wechsel überstand und die Zielzeit nach einem fehlgeschlagenen Abruf wieder erschien. Der [isolierte SQL-Lauf](https://github.com/Tokioace/Runnit/actions/runs/51583536242/job/159431221700) prüfte zehn Fälle konkurrierender Trainings- und Duellstarts.
+
 ## Privates Training nach einem App-Wechsel
 
 Auch in der Trainingsansicht prüft RUNNIT beim Zurückkehren die Anmeldung und die genaue Version der Strecke. Währenddessen bleiben Weg, Start, Vorschau und Ergebnis ausgeblendet. Eine laufende Messung bleibt gestoppt. Vor dem nächsten Start muss der Läufer die Sicherheit erneut bestätigen. Die Zielzeit eines abgeschlossenen Trainings bleibt bei einem vorübergehenden Lesefehler im Arbeitsspeicher der Ansicht. Nach „Erneut prüfen“ und erfolgreichem Abgleich ist sie wieder sichtbar. [Geräteprüfung mit GPS, Netzwechsel und ungesichertem Entwurf](street-qa.md#streckentraining-und-entwurf-nach-einer-unterbrechung) offen.

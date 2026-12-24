@@ -1,5 +1,13 @@
 # Lokale Abnahme für Street Rivals
 
+## Projektwahl vor der Wiederherstellungsprüfung
+
+Auf dem geschützten Rechner mit Bash und Python 3 zuerst im geprüften Projektordner `bash scripts/verify-sprint-restore.sh --check-link` ausführen. Dafür werden weder Docker noch eine Anmeldung benötigt. Die Prüfung liest die vorhandene lokale Verknüpfung in `~/runnit-check/supabase/.temp/project-ref` und vergleicht sie mit dem Ziel des iOS-Builds in `scripts/synthetic-test-target.mjs`. Bei `STOP_PROJEKT` Projekt und Verknüpfung im Dashboard und in der CLI prüfen. Niemals den Inhalt der Datei zur Umgehung der Prüfung ändern.
+
+`PROJEKT_OK` bestätigt ausschließlich die lokale Zuordnung. Kein Export, keine Schreibpause, keine Wiederherstellung und keine Serverfreigabe. Die [CLI-Prüfung](#v532) und [Diagnose](#v533) kontrollieren die Zuordnung unabhängig bei beiden Quellabfragen. Ein Wechsel während der Abfrage führt zum Abbruch. Die privaten libpq-Dienste sind ein eigener Zugangsweg. Deren Ziel wie bisher unabhängig bestätigen.
+
+Mit `python3 -B scripts/test_sprint_restore.py` und den eingebauten Attrappen die falsche Projektwahl, die Umschaltung vor und nach der Inventur, einen unbekannten Prüfnamen und eine doppelte Spalte prüfen. Der Test darf weder echte Verbindungen verwenden noch Projektkennungen oder Inventarwerte ausgeben.
+
 ## Streckentraining und Entwurf nach einer Unterbrechung
 
 Im [Streckentest](../scripts/qa-route-training.mjs) während der GPS-Messung die App verlassen. Den erneuten Abruf der privaten Strecke verzögern und eine verspätete Zielposition einspielen. Der GPS-Empfang muss stoppen und die App die Reservierung genau einmal freigeben. Bis zur Bestätigung weder den Weg anzeigen noch einen weiteren Start anbieten. Nach erfolgreicher Prüfung bleibt der Lauf abgebrochen. Die Sicherheitsbestätigung muss erneut angekreuzt werden. Vor dem nächsten Start die Version auf einem zweiten Testgerät entfernen. Bei der Rückkehr dürfen Name, Weg, Vorschau und Start nicht erscheinen.

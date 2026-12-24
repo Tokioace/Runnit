@@ -12,11 +12,15 @@ if [[ $mode == --align-local-copy ]]; then
   mode=--diagnose-linked
 fi
 if [[ -n ${CI:-} || -n ${GITHUB_ACTIONS:-} ]] ||
-   ! [[ $# == 0 || ( $# == 1 && ( $mode == --local-copy || $mode == --compare-local || $mode == --probe-linked || $mode == --diagnose-linked ) ) ]]; then
-  echo 'Private operator session required. Optional: --local-copy, --compare-local, --probe-linked or --diagnose-linked. --align-local-copy changes only the isolated copy.' >&2
+   ! [[ $# == 0 || ( $# == 1 && ( $mode == --check-link || $mode == --local-copy || $mode == --compare-local || $mode == --probe-linked || $mode == --diagnose-linked ) ) ]]; then
+  echo 'Private operator session required. Optional: --check-link, --local-copy, --compare-local, --probe-linked or --diagnose-linked. --align-local-copy changes only the isolated copy.' >&2
   exit 2
 fi
 cd -- "$(dirname -- "$0")/../db/release-candidates"
+
+if [[ $mode == --check-link ]]; then
+  exec python3 -I -B ../../scripts/sprint-linked-read.py --check-link
+fi
 
 if [[ -n $mode ]]; then
   source ../../scripts/sprint-restore-docker.sh

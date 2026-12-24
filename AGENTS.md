@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Vor der privaten [Wiederherstellungsprüfung über die CLI](docs/street-qa.md#projektwahl-vor-der-wiederherstellungsprüfung) mit `bash scripts/verify-sprint-restore.sh --check-link` die lokale Zuordnung zu RUNNIT-BETA prüfen. Bei `STOP_PROJEKT` anhalten. Die Zuordnung ersetzt weder die Freigabe noch die Wiederherstellungsprobe. Alle sechs Workflows für [7d12b401](https://github.com/Tokioace/Runnit/actions/runs/51583536161/job/159431221957) bestanden einschließlich der simulierten Rückkehr zu Training und Entwurf.
+
 Auf dem iPhone [Streckentraining und Entwurf nach einer Unterbrechung](docs/street-qa.md#streckentraining-und-entwurf-nach-einer-unterbrechung) mit echtem GPS, App-Wechsel und Netzverlust prüfen. Den Trainingsplatz nach dem Abbruch am Server kontrollieren. Für [7db247c1](https://github.com/Tokioace/Runnit/actions/runs/51579157420/job/159416580330) bestanden alle sechs Workflows einschließlich der erneuten Zugriffsprüfung in der privaten Detailansicht.
 
 Auf dem iPhone die [private Strecke nach einer Unterbrechung](docs/street-qa.md#private-strecke-nach-einer-unterbrechung) mit und ohne Entfernung auf einem zweiten Gerät prüfen. Beim Wechsel aus dem Editor den ungesicherten Entwurf erhalten. Bei einem laufenden Training den Abbruch und die Freigabe des Trainingsplatzes getrennt prüfen. Für [4c5e4fb9](https://github.com/Tokioace/Runnit/actions/runs/51574565809/job/159401259300) bestanden alle sechs Workflows einschließlich des Rückwegs zur Streckenliste bei fehlenden Sprintzeiten.

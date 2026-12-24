@@ -298,6 +298,12 @@ Under the existing write pause, the read-only 951 inventory checks the serial de
 
 Only the networkless synthetic cluster runs test_sprint_auth_rotation.sql. After the three sprint distances, the Auth role revokes one fixture row and inserts its replacement with a generated ID. Verify the other account and eight unaffected relations across that write, then all nine relations, sequence position, links and standings across a further restart. No Auth endpoint or actual refresh credentials are involved.
 
+## Linked source selection
+
+Run `bash scripts/verify-sprint-restore.sh --check-link` on the private operator machine to compare the existing local CLI link with the same RUNNIT-BETA reference used by the native build. No CLI, Docker or network request is made by this check. The linked reader independently checks the project before and after the pinned read-only queries and requires exactly the 18 named checks. It stops on mismatched, missing or duplicate fields. No project reference or server response belongs in logs. Operators using the separate libpq service path must still verify both endpoints independently.
+
+Only an approved recovery comparison with writes paused can establish that the saved export matches the source at the chosen point. A local link check is independent of that evidence.
+
 ## Account links after restore
 
 The 951 comparison requires four validated foreign keys. Profiles, identities and sessions must reference an Auth user. Each non-null refresh session ID must reference a session. Check the original column nullability, immediate enforcement, cascade on deletion and the two internal triggers on each side in PostgreSQL 17. Re-enabling a trigger after an interrupted import does not validate the imported rows. The private read-only comparison therefore checks the four relationships against stored rows too. It reports RNAUT without disclosing identifiers. Stop on failure and investigate each side independently. Do not repair or delete records as part of this check.

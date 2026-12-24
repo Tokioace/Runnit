@@ -1,4 +1,4 @@
-"""Internal reader for verify-sprint-restore.sh --probe-linked only."""
+"""Private CLI reader for the linked RUNNIT-BETA restore comparison."""
 from hashlib import sha256
 import json
 import os
@@ -17,6 +17,30 @@ def approved(name, digest):
     return data
 
 
+def beta_link():
+    # Use the same reviewed targets as the native build. A syntactically
+    # valid CLI link might point to production or to a different project.
+    targets = Path(__file__).with_name('synthetic-test-target.mjs')
+    link = Path.home() / 'runnit-check/supabase/.temp/project-ref'
+    if not targets.is_file() or targets.is_symlink() or not link.is_file() or link.is_symlink():
+        raise SystemExit('STOP_PROJEKT')
+    source = targets.read_text(encoding='utf-8')
+    beta = re.findall(r"^export const MIXED_BETA_REF='([a-z0-9]{20})';$", source, re.M)
+    live = re.findall(r"^export const PRODUCTION_REF='([a-z0-9]{20})';$", source, re.M)
+    if len(beta) != 1 or len(live) != 1 or beta == live:
+        raise SystemExit('STOP_PROJEKT')
+    if link.read_bytes() not in tuple(beta[0].encode() + end for end in (b'', b'\n', b'\r\n')):
+        raise SystemExit('STOP_PROJEKT')
+    return beta[0]
+
+
+def unique_fields(pairs):
+    row = dict(pairs)
+    if len(row) != len(pairs):
+        raise SystemExit('STOP_ANTWORT')
+    return row
+
+
 def query(ref, directory, sql):
     # The CLI's SELECT-only parser rejects BEGIN, SET LOCAL, DO and ROLLBACK.
     # Only the two pinned, explicitly read-only transactions can reach it.
@@ -30,7 +54,7 @@ def query(ref, directory, sql):
                (b'401', b'login', b'access token', b'log in')):
             raise SystemExit('STOP_ANMELDUNG')
         raise SystemExit('STOP_SUPABASE')
-    rows = json.loads(result.stdout)
+    rows = json.loads(result.stdout, object_pairs_hook=unique_fields)
     if not isinstance(rows, list) or len(rows) != 1 or not isinstance(rows[0], dict):
         raise SystemExit('STOP_ANTWORT')
     return rows[0]
@@ -143,9 +167,15 @@ def with_sections(inventory):
 
 
 def main():
-    if sys.argv[1:] not in ([], ['--probe-linked'], ['--diagnose-linked'], ['--sections-sql']):
+    if sys.argv[1:] not in ([], ['--probe-linked'], ['--diagnose-linked'], ['--sections-sql'], ['--check-link']):
         raise SystemExit('STOP_KONTEXT')
-    if os.getenv('CI') or os.getenv('GITHUB_ACTIONS') or not stat.S_ISFIFO(os.fstat(1).st_mode):
+    if os.getenv('CI') or os.getenv('GITHUB_ACTIONS'):
+        raise SystemExit('STOP_KONTEXT')
+    if sys.argv[1:] == ['--check-link']:
+        beta_link()
+        print('PROJEKT_OK (RUNNIT-BETA, nur lokale Zuordnung geprüft)')
+        return
+    if not stat.S_ISFIFO(os.fstat(1).st_mode):
         raise SystemExit('STOP_KONTEXT')
     preflight = approved('sprint_slot_input_preflight.sql',
                          '95bf19d453e6ae9e580627e3004b2d4b98a001e5d114f8e9f6ff3cf0eab3cbd4')
@@ -157,19 +187,23 @@ def main():
     if sys.argv[1:] == ['--sections-sql']:
         sys.stdout.buffer.write(inventory)
         return
-    link = Path.home() / 'runnit-check/supabase/.temp/project-ref'
-    if not link.is_file() or link.is_symlink():
-        raise SystemExit('STOP_PROJEKT')
-    ref = link.read_text().strip()
-    if not re.fullmatch('[a-z0-9]{20}', ref):
-        raise SystemExit('STOP_PROJEKT')
+    ref = beta_link()
+    # Match the column names of the pinned SELECT, independent of JSON order.
+    columns = preflight.decode('utf-8').rsplit('\nSELECT\n', 1)[-1]
+    required = set(re.findall(r' AS ([a-z0-9_]+),?$', columns, re.M))
+    if len(required) != 18:
+        raise SystemExit('STOP_PRUEFDATEI')
     with tempfile.TemporaryDirectory(dir=Path.home()) as directory:
         checks = query(ref, directory, b'BEGIN ISOLATION LEVEL READ COMMITTED READ ONLY;\n'
                        b"SET LOCAL lock_timeout='2s'; SET LOCAL statement_timeout='60s';\n"
                        + preflight + b'\nROLLBACK;\n')
-        if len(checks) != 18 or not all(value is True for value in checks.values()):
+        if set(checks) != required or not all(value is True for value in checks.values()):
             raise SystemExit('STOP_SERVER_951')
+        if beta_link() != ref:
+            raise SystemExit('STOP_PROJEKT')
         row = query(ref, directory, inventory)
+        if beta_link() != ref:
+            raise SystemExit('STOP_PROJEKT')
         pattern = '[0-9a-f]{64}' + ('(:[0-9a-f]{64}){27}(:(0|[1-9][0-9]{0,8})-[0-9a-f]{64}){29}' if detailed else '')
         if (set(row) != {'encode', 'current_setting'}
                 or not isinstance(row['encode'], str) or not re.fullmatch('[0-9a-f]{64}', row['encode'])
