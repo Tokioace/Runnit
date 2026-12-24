@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { matchesRaceSession } from '../lib/authSessionLifetime.ts';
+import { duelWriteAccess } from '../lib/duelWriteAccess.ts';
 import { duelClockDiscontinuous } from '../lib/duelClock.ts';
 import { withRequestDeadline } from '../lib/requestDeadline.ts';
 
@@ -14,9 +14,9 @@ const unavailable = () => new Error('Trainingsplatz nicht bestätigt.');
 
 async function routeBearer(client: SupabaseClient, userId: string, session: AbortSignal, request: AbortSignal) {
   const {data,error} = await client.auth.getSession();
-  if (request.aborted || error || data.session?.user?.id !== userId ||
-      !matchesRaceSession(session,data.session)) throw unavailable();
-  return data.session.access_token;
+  const access = duelWriteAccess(session,userId,data.session);
+  if (request.aborted || error || !access || !('token' in access)) throw unavailable();
+  return access.token;
 }
 
 /** Check open races in either role, or a specific recovery hint in any state.
@@ -130,13 +130,15 @@ export async function acquireRouteTrainingSlot(
   async function extend(action: 'claim'|'renew') {
     const sent = now();
     const answer = await withRequestDeadline(async request => {
-      const token = await bearer(request);
+      let token = await bearer(request);
       if (request.aborted || (action === 'renew' && !valid())) throw unavailable();
       // Even if the response is lost, release this exact pair. The server
       // fences late claims against an earlier release of the same generation.
       cleanup = () => withRequestDeadline(s=>send('release',token,s),deadlineMs);
       const result = await send(action,token,request);
-      await bearer(request);
+      // A refresh while awaiting the reply can retire the original token.
+      // Keep cleanup bound to the latest verified token of this login only.
+      token = await bearer(request);
       return result;
     }, deadlineMs, operation.signal);
     const received = now();

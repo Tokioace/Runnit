@@ -43,6 +43,59 @@ function setup(t, answer=()=>undefined) {
     acquire:(id=user,scope=sessionSignal)=>acquireRouteTrainingSlot(sdk,id,scope,controller.signal,()=>state.lost++)};
 }
 
+test('expired or missing login lifetime cannot open a training reservation or clear a duel check',async t=>{
+  const {acquire,state,calls,login,controller}=setup(t);
+  const scope=login.update(state.session);
+  let queries=0;
+  const client={
+    auth:{getSession:async()=>({data:{session:state.session},error:null})},
+    from(){queries++;throw Error('expired read');},
+  };
+  for (const expires_at of [undefined,NaN,Infinity,'later',Date.now()/1000+0.5,Date.now()/1000,Date.now()/1000-1]) {
+    state.session={...session(),expires_at};
+    await assert.rejects(acquire(),ordinaryFailure);
+    await assert.rejects(hasRouteDuel(client,user,scope,controller.signal),ordinaryFailure);
+  }
+  assert.equal(queries,0);
+  assert.equal(calls.length,0);
+});
+
+for (const stage of ['claim','renew']) {
+  test('release uses the refreshed credential of the same login during '+stage,async t=>{
+    const fresh=session(user,user,'refreshed');
+    const {acquire,state,calls,actions}=setup(t,(action,current)=>{
+      if(action===stage)current.session=fresh;
+    });
+    const slot=await acquire();
+    if(stage==='renew'){t.mock.timers.tick(15000);await flush();}
+    assert.equal(slot.valid(),true);
+    state.session=session(user,other);
+    await slot.release();
+    assert.deepEqual(actions(),stage==='renew'?['probe','claim','renew','release']:['probe','claim','release']);
+    assert.equal(calls.at(-1).Authorization,'Bearer '+fresh.access_token);
+    assert.equal(calls.at(-1).p_attempt_id,calls[1].p_attempt_id);
+    assert.equal(state.lost,0);
+  });
+
+  test('expiry while awaiting '+stage+' retires that attempt once',async t=>{
+    const {acquire,state,calls,actions}=setup(t,(action,current)=>{
+      if(action===stage)current.session={...session(),expires_at:Date.now()/1000};
+    });
+    if(stage==='claim')await assert.rejects(acquire(),ordinaryFailure);
+    else {
+      const slot=await acquire();
+      t.mock.timers.tick(15000);
+      await flush();
+      assert.equal(slot.valid(),false);
+      await slot.release();
+    }
+    await flush();
+    assert.equal(state.lost,stage==='claim'?0:1);
+    assert.deepEqual(actions(),stage==='renew'?['probe','claim','renew','release']:['probe','claim','release']);
+    assert.equal(calls.at(-1).p_attempt_id,calls[1].p_attempt_id);
+  });
+}
+
 test('the first probe requires the login that opened training, even before Auth reports a change',async t=>{
   const {acquire,state,login,calls}=setup(t);
   state.session=session(user,other);

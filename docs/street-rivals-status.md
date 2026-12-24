@@ -4,6 +4,12 @@ Stand 24. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Trainingsplatz und Sitzungswechsel
+
+Die Streckenprüfung verwendet dieselbe Prüfung der Sitzungsdauer wie die Duellanmeldung. Erneuert sich die Anmeldung während einer bestätigten Reservierung oder Verlängerung, bleibt die spätere Freigabe an den zuletzt geprüften Zugang derselben Sitzung gebunden. Ein Kontowechsel übernimmt den Trainingsplatz nicht. Die Freigabe bei Netzverlust bleibt ein Versuch. Der Server beendet eine unbestätigte Verlängerung spätestens 60 Sekunden nach der letzten erfolgreichen Reservierung oder Verlängerung.
+
+Fünf [Tests](../tests/routeTrainingSlot.test.mjs) zeigten vor der Korrektur abgelaufene Anmeldungen und die Freigabe mit veraltetem Zugang. Anschließend bestanden alle 129 gezielten lokalen Tests und die TypeScript-Prüfung. Die [HTTP-Probe](street-qa.md#trainingsplatz-und-sitzungswechsel) verwendet künstliche Sitzungen und die isolierte 951-Wiederherstellung. Die Prüfung am Gerät und die Anbindung von RUNNIT-BETA stehen aus.
+
 ## Gemeinsamer Startschutz
 
 Die bisherige Serverbestätigung konnte auch dann passen, wenn die Funktion für Streckentraining noch vorhanden war, aber ihre Reservierungstabelle oder der Schutz vor einem gleichzeitigen Duell fehlte. Der [Katalogabgleich](../db/release-candidates/street_contract_preflight.sql) prüft nun auch diese Abhängigkeiten. Die Upload-Prüfung und die Anmeldeprobe erwarten `runnit/street-v5`.

@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Bei [Trainingsplatz und Sitzungswechsel](docs/street-qa.md#trainingsplatz-und-sitzungswechsel) die automatische Erneuerung einer Anmeldung und den Wechsel zu einem neuen Login getrennt prüfen. Vor der Geräteprüfung müssen auf dem freigegebenen Ziel die Serverfunktionen für die gemeinsame Sperre vorhanden sein.
+
 Beim [gemeinsamen Startschutz](docs/street-qa.md#gemeinsamer-startschutz) die Reservierung für Training und die 1v1-Zulassung zusammen prüfen. Die Kennung `runnit/street-v5` setzt beides voraus. Auf RUNNIT-BETA fehlten am 24.12. um 21:54 UTC alle 16 geprüften Street-Signaturen. Vor der freigegebenen Umstellung Sicherung und Wiederherstellung privat prüfen. Keine echten Konten im Testbetrieb verwenden.
 
 Bei [Streckenfreigaben im iOS-Paket](docs/street-qa.md#streckenfreigaben-im-ios-paket) das ausgelieferte JavaScript prüfen. Das Teilen ist weiter auf den Offline- und synthetischen Testbetrieb beschränkt. Der [Browsertest zu eb88ba76](https://github.com/Tokioace/Runnit/actions/runs/51664909770/job/159702877673) schloss nach Netzverlust offene Bestätigungen und verweigerte eine zurückgezogene Version.

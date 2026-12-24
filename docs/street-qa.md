@@ -1,5 +1,12 @@
 # Lokale Abnahme für Street Rivals
 
+## Trainingsplatz und Sitzungswechsel
+
+1. Im [App-Test](../tests/routeTrainingSlot.test.mjs) Anmeldung vor der Duellabfrage, während einer Reservierung und bei Verlängerung ablaufen lassen. Ohne bestätigte Anmeldung darf kein neuer Platz entstehen. Bei unklarer Antwort die ursprüngliche Reservierung einmal freigeben. Standortbeobachtungen nach Abbruch verwerfen.
+2. Erneuert sich der Zugang derselben Sitzung vor Bestätigung des Platzes, für die spätere Freigabe den zuletzt geprüften Zugang verwenden. Eine andere Sitzung desselben Kontos darf die Freigabe nicht übernehmen. Beim Abbruch keine neue Anmeldung anfordern.
+3. Am Ende des [isolierten HTTP-Tests](../scripts/qa-route-slot-http.mjs) die erste erfolgreiche Antwort auf die Reservierung verwerfen. Nach der Freigabe mit einem neuen Versuch starten. Die verspätete alte Freigabe muss abgewiesen werden. Ein 60-m-Duell muss während des Trainings abgewiesen werden und nach dessen Ende gelingen. Mit offenem Duell darf der Server keinen neuen Trainingsplatz anbieten. Die Testdatenbank wird anschließend verworfen.
+4. Auf zwei iPhones nach einer Netzunterbrechung denselben Ablauf mit einem freigegebenen Testkonto prüfen. Bei ganz ausgefallener Verbindung kann die Freigabe ausbleiben. In diesem Fall bis zum Ablauf der serverseitigen Reservierung warten. Keine Übernahme eines unterbrochenen Laufs durch eine neue Anmeldung.
+
 ## Gemeinsamer Startschutz
 
 1. Im [isolierten 951-Test](../db/release-candidates/test_sprint_restored_upgrade.sql) als `anon` die Kennung `runnit/street-v5` prüfen. Alle 16 öffentlichen Funktionen bleiben vorhanden. Jeweils nur einen Fehler simulieren und sofort zurückrollen.

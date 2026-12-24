@@ -4,6 +4,7 @@ import {checkTrainingReceipts} from './qa-training-http.mjs';
 import {isGhostAccelerationColumnMissing} from '../src/lib/ghostSaveResponse.ts';
 import {checkReplay} from './qa-replay-http.mjs';
 import {checkDuelFinishes,checkWithdrawnHistory} from './qa-duel-finish-http.mjs';
+import {checkRouteAdmission} from './qa-route-slot-http.mjs';
 import {checkCourses} from './qa-course-http.mjs';
 import {fetchDuelClock,duelMonotonicDeadline} from '../src/lib/duelClock.ts';
 import {duelStartWindowFor} from '../src/lib/duelStartLatch.ts';
@@ -18,9 +19,9 @@ check(process.env.GITHUB_ACTIONS==='true' && process.argv.length===3 &&
   /^[a-f0-9]{64}$/.test(secret??''),'private CI fixture required');
 const runner=n=>'00000000-0000-4000-8000-0000000000'+n;
 const encode=value=>Buffer.from(JSON.stringify(value)).toString('base64url');
-function syntheticSession(user,session){
+function syntheticSession(user,session,lifetime=120){
   const payload=encode({role:'authenticated',sub:runner(user),session_id:'10000000-0000-4000-8000-0000000000'+session,
-    exp:Math.floor(Date.now()/1000)+120});
+    exp:Math.floor(Date.now()/1000)+lifetime});
   const data=encode({alg:'HS256',typ:'JWT'})+'.'+payload;
   return data+'.'+createHmac('sha256',secret).update(data).digest('base64url');
 }
@@ -159,3 +160,5 @@ const duelId=await checkDuelFinishes({call,check,modern,legacy,runner,a,b,stale}
 console.log('[duel-http] archived 951 pair and 60 m photo finish verified for both runners, guest and inactive session excluded');
 await checkReplay({call,check,modern,runner,a,b,duelId});
 await checkWithdrawnHistory({call,check,modern,runner,a,b,stale,duelId});
+await checkRouteAdmission({call,check,modern,owner:a,refreshed:syntheticSession(71,71,180),userId:runner(71)});
+console.log('[route-slot-http] lost claim retired, stale release denied, 60 m duel and training mutually exclusive');
