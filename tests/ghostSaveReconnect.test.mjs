@@ -58,7 +58,7 @@ function recoveryEffect(setSaveOffline=()=>{}){
   const readback=watchTrainingReadback(win,doc);
   run(effect=>mount(()=>{
    const cleanup=effect();
-   return ()=>{readback.close();cleanup()};
+   return ()=>{readback.close();cleanup();};
   }),...args,false,forgetTrainingReceipt,trainingColumns,{current:readback},setSaveOffline);
  };
 }
@@ -147,14 +147,14 @@ for(const pause of ['pagehide','hidden','offline']){
   const owner={current:row},manual={current:null},reads=[],events=[];
   let close,poll,offline;
   const doc=Object.assign(new EventTarget(),{visibilityState:'visible'});
-  const win=Object.assign(new EventTarget(),{navigator:{onLine:true},setInterval:fn=>{poll=fn;return 1},clearInterval(){}});
+  const win=Object.assign(new EventTarget(),{navigator:{onLine:true},setInterval:fn=>{poll=fn;return 1;},clearInterval(){}});
   const table={select:()=>table,eq:()=>table,abortSignal:signal=>({
     maybeSingle:()=>new Promise(resolve=>reads.push({signal,finish:()=>resolve({data:row,error:null,status:200})}))
   })};
   const tick=()=>new Promise(resolve=>setImmediate(resolve));
-  recoveryEffect(value=>{offline=value})(fn=>{close=fn();},owner,'unknown',{id:'runner'},{current:life},()=>()=>{},
+  recoveryEffect(value=>{offline=value;})(fn=>{close=fn();},owner,'unknown',{id:'runner'},{current:life},()=>()=>{},
    measurementAccountCurrent,createFinishRefresh,doc,win,withRequestDeadline,{from:()=>table},
-   matchesGhostSave,v=>events.push(v),()=>{},async()=>{events.push('history')},manual,()=>{});
+   matchesGhostSave,v=>events.push(v),()=>{},async()=>{events.push('history');},manual,()=>{});
   try{
    assert.equal(reads.length,1);
    const verify=manual.current();
@@ -192,7 +192,7 @@ for(const pause of ['pagehide','hidden','offline']){
    assert.equal(owner.current,null);
    poll();await manual.current();
    assert.equal(reads.length,2);
-  }finally{close()}
+  }finally{close();}
  });
 }
 
@@ -218,5 +218,5 @@ test('first readback respects a suspension during the insert and an account chan
   assert.equal(next.aborted,true);
   assert.equal(previous.begin(),undefined);
   assert.equal(other.begin().aborted,false);
- }finally{other.close()}
+ }finally{other.close();}
 });
