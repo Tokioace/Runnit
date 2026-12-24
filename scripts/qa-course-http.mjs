@@ -92,6 +92,19 @@ export async function checkCourses({call,check,modern,owner,peer,ownerId,stale})
     Math.abs(route.meters-lengthOf(points))<0.00001,'course geometry and app length');
   await expect(call(path,peer,modern),[],'peer before sharing');
   await expect(call(path,stale,modern),[],'unregistered session');
+  // Exercise the same composite cursor as the app over the real gateway.
+  // Limit to the known test row so the probe needs no extra stored paths.
+  function after(createdAt,id){
+    const filter=`(created_at.lt."${createdAt}",and(created_at.eq."${createdAt}",id.gt.${id}))`;
+    return path+'&order=created_at.desc,id.asc&limit=100&or='+encodeURIComponent(filter);
+  }
+  const before=after(route.created_at,'00000000-0000-4000-8000-000000000000');
+  await expect(call(before,owner,modern),[route],'same timestamp, later UUID');
+  await expect(call(after(route.created_at,course),owner,modern),[],'exclude cursor itself');
+  await expect(call(after('2099-01-01T00:00:00.123456+00:00',course),owner,modern),[route],'earlier timestamp');
+  await expect(call(before,peer,modern),[],'private directory for peer');
+  await expect(call(before,stale,modern),[],'private directory after logout');
+  console.log('[course-http] private course cursor, timestamp ties and session isolation verified');
   await shared(peer,'list',empty);
   await shared(peer,'get',denied);
   await shared(owner,'publish',{ok:true,items:[{id:link,course_id:course}]});

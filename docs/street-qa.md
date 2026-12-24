@@ -1,5 +1,11 @@
 # Lokale Abnahme für Street Rivals
 
+## Ältere private Strecken
+
+Bei 101 privaten Versionen mit gleichem Zeitstempel die letzte über „Strecken suchen“ suchen. Auf der ersten Seite muss erkennbar sein, dass die Suche bisher nur geladene Strecken umfasst. „Ältere Strecken laden“ antippen und die Verbindung unterbrechen. Einen Eintrag der ersten Seite weiterhin finden, dann die ursprüngliche Suche wiederholen. Erst „Erneut versuchen“ darf die zweite Anfrage senden. Den Treffer öffnen und die aktuelle Version erneut aus dem Konto lesen. Ohne Suchbegriff müssen alle 101 Karten genau einmal erscheinen. Den Kontowechsel bei noch ausstehender Antwort getrennt prüfen.
+
+Die [Browserprobe](../scripts/qa-route-storage-retry.mjs) nutzt simulierte Daten. Die [HTTP-Probe](../scripts/qa-course-http.mjs) prüft den Filter mit PostgREST und zwei Konten im isolierten Bestand. Auf dem iPhone zusätzlich bei großer Schrift und mit aktiver Tastatur prüfen.
+
 ## Widerruf aus dem Verlauf
 
 Unter „Meine Rennen“ ein gespeichertes 60-m-Duell nach erneuter Anmeldung öffnen. Ohne vorheriges Abspielen die Replay-Freigabe beenden und die Antwort verlieren. In die Liste wechseln, auf 100 m filtern und wieder das Duell öffnen. Der erneute Versuch muss genau einmal angeboten werden. Mit einem fehlerhaften Trainingseintrag die Liste beim Netzwechsel ungültig machen. Zeiten ausblenden und den Widerruf weiterhin für diese Anmeldung anbieten. Erst nach einem ausdrücklichen Tipp erneut senden. Bei bestätigter Sperre und erneut geladener Liste darf es keinen dritten Versand geben.

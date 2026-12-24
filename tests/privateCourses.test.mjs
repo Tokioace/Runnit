@@ -33,6 +33,7 @@ function sdk(...responses) {
     return {
       select(columns,options) { call.columns=columns; if(options?.count)call.count=options.count; return this; },
       eq(key, value) { call.filters.push([key,value]); return this; },
+      or(value) { call.or=value; return this; },
       order(key, {ascending}) { call.order.push([key,ascending]); return this; },
       limit(size) { call.limit=size; return this; },
       setHeader(name,value) { assert.equal(name,'Authorization'); call.bearer=value; return this; },
@@ -63,17 +64,58 @@ function sdk(...responses) {
   return client;
 }
 
-test('directory selects only the latest 100 owned versions in stable order', async () => {
+test('directory selects at most 100 owned versions per page in stable order', async () => {
   const rows = [{...row,parent_id:null}];
   const client = sdk(ok(rows),ok([]));
-  const result = await listPrivateCourses(client,user,owner,signal);
+  const {courses:result,next} = await listPrivateCourses(client,user,owner,signal);
+  assert.equal(next,undefined);
   assert.deepEqual(result,[{...draft,parent:undefined,meters:row.meters}]);
   assert.notEqual(result[0].points[0],rows[0].points[0]);
   const {signal:request,bearer,...call} = client.calls[0];
   assert.equal(bearer,'Bearer '+active.access_token);
   assert.deepEqual(call,{table:'private_courses',columns:'id,user_id,name,points,meters,parent_id,created_at',
-    filters:[['user_id',user]],order:[['created_at',false],['id',true]],limit:100});
-  assert.deepEqual(await listPrivateCourses(client,user,owner,signal),[]);
+    filters:[['user_id',user]],order:[['created_at',false],['id',true]],limit:100,count:'exact'});
+  assert.deepEqual((await listPrivateCourses(client,user,owner,signal)).courses,[]);
+});
+
+test('directory keeps server precision and UUID ties across pages even with a smaller server cap', async () => {
+  const createdAt='2026-03-01T10:00:00.123459+00:00';
+  const first={...row,created_at:createdAt,parent_id:null};
+  const tie={...first,id:parent};
+  const earlier={...first,id:'10000000-0000-4000-8000-000000000071',created_at:'2026-03-01T10:00:00.123458Z'};
+  const client=sdk({...ok([first]),status:206,count:3},{...ok([tie,earlier]),count:2});
+  const {next}=await listPrivateCourses(client,user,owner,signal);
+  assert.deepEqual(next,{id,createdAt});
+  const page=await listPrivateCourses(client,user,owner,signal,next);
+  assert.deepEqual(page.courses.map(c=>c.id),[parent,earlier.id]);
+  assert.equal(page.next,undefined);
+  assert.deepEqual(client.calls[1].filters,[['user_id',user]]);
+  assert.equal(client.calls[1].or,`created_at.lt."${createdAt}",and(created_at.eq."${createdAt}",id.gt.${id})`);
+  assert.equal(client.calls[1].bearer,'Bearer '+active.access_token);
+});
+
+test('older page rejects overlaps, reversed rows, unconfirmed emptiness and malformed cursors', async () => {
+  const cursor={id,createdAt:row.created_at};
+  const older={...row,created_at:'2026-12-12T00:00:00Z',parent_id:null,id:parent};
+  for (const response of [ok([row]),ok([older,row]),ok([]),{...ok([]),count:1},
+    {...ok([older]),count:0},ok([{...older,user_id:other}])]) {
+    await assert.rejects(listPrivateCourses(sdk(response),user,owner,signal,cursor));
+  }
+  const empty=await listPrivateCourses(sdk({...ok([]),count:0}),user,owner,signal,cursor);
+  assert.deepEqual(empty.courses,[]);
+  assert.equal(empty.next,undefined);
+  const client=sdk();
+  for (const bad of [{...cursor,id:'local-'+id},{...cursor,createdAt:row.created_at+'"'},{...cursor,createdAt:'?'}])
+    await assert.rejects(listPrivateCourses(client,user,owner,signal,bad));
+  assert.equal(client.calls.length,0);
+});
+
+test('delayed older page is retired with the original login', async () => {
+  const lifetime=createAuthSessionLifetime();
+  const scope=lifetime.update(active);
+  const client=sdk(()=>{lifetime.close();return {...ok([]),count:0};});
+  await assert.rejects(listPrivateCourses(client,user,scope,signal,{id,createdAt:row.created_at}));
+  assert.equal(client.calls.length,1);
 });
 
 test('missing-table fallback requires an exact PostgREST response for this relation', async () => {
@@ -254,7 +296,7 @@ test('both session retirement and editor dismissal prevent a late save from init
 
 test('directory accepts Postgres character counts and btrim boundaries while new edits are normalized',async()=>{
   for (const name of ['🏃'.repeat(64),'\u00a0Park']) {
-    const [saved]=await listPrivateCourses(sdk(ok([{...row,name}])),user,owner,signal);
+    const {courses:[saved]}=await listPrivateCourses(sdk(ok([{...row,name}])),user,owner,signal);
     assert.equal(saved.name,name);
   }
   await assert.rejects(listPrivateCourses(sdk(ok([{...row,name:'🏃'.repeat(65)}])),user,owner,signal));

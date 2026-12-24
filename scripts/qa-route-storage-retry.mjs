@@ -29,6 +29,10 @@ export async function inspectRouteStorageRetry(browser,root,output,{session,orig
   const held=Promise.withResolvers()
   const button=name=>page.getByRole('button',{name,exact:true})
   const retry=button('Speicher erneut prüfen')
+  let olderReads=0,archive=false
+  const timestamp='2026-02-28T10:00:00.123459+00:00'
+  const archiveId=n=>'30000000-0000-4000-8000-'+String(n).padStart(12,'0')
+  const archiveRow=n=>({...saved,id:archiveId(n),created_at:timestamp,name:n===101?'Flussweg':'Park '+n})
   let logins=0
   const email='aeropilot@example.invalid', password='Test-Only-42'
   await page.addInitScript(()=>{
@@ -73,6 +77,17 @@ export async function inspectRouteStorageRetry(browser,root,output,{session,orig
     if(url.origin===backend&&req.headers().authorization==='Bearer '+session.access_token){
       if(get&&path==='/auth/v1/user')return route.fulfill({json:session.user})
       if(get&&path==='/rest/v1/private_courses'&&q.get('user_id')==='eq.'+owner){
+        if(archive&&q.get('id')==='eq.'+archiveId(101))return route.fulfill({json:[archiveRow(101)]})
+        if(archive&&q.get('limit')==='100'&&q.get('order')==='created_at.desc,id.asc'&&
+           req.headers().prefer?.includes('count=exact')){
+          const counted=range=>({'content-range':range,'access-control-expose-headers':'Content-Range'})
+          if(!q.has('or'))return route.fulfill({status:206,headers:counted('0-99/101'),
+            json:Array.from({length:100},(_,i)=>archiveRow(i+1))})
+          if(q.get('or')===`(created_at.lt."${timestamp}",and(created_at.eq."${timestamp}",id.gt.${archiveId(100)}))`){
+            if(++olderReads===1)return route.fulfill({status:503,json:{message:'Offline'}})
+            return route.fulfill({headers:counted('0-0/1'),json:[archiveRow(101)]})
+          }
+        }
         if(q.get('select')==='id,user_id'&&q.get('limit')==='1'&&!q.has('id')){
           probes++
           if(probes===1||probes===3)return route.fulfill({status:503,json:{message:'Offline'}})
@@ -346,6 +361,45 @@ export async function inspectRouteStorageRetry(browser,root,output,{session,orig
     await page.goto(origin+'/routes?id='+saved.id)
     await page.getByRole('heading',{name,exact:true}).waitFor()
     assert.deepEqual([writes,reads,searches],[1,5,2])
+    archive=true
+    await page.goto(origin+'/routes')
+    const older=button('Ältere Strecken laden')
+    await older.waitFor()
+    const cards=page.locator('.rt-course')
+    assert.equal(await cards.count(),100)
+    const search=page.getByRole('searchbox',{name:'Strecken suchen'})
+    await search.fill('Flussweg')
+    await page.getByText('Kein Treffer in den geladenen Strecken.').waitFor()
+    await older.click()
+    await page.getByRole('alert').filter({hasText:'Ältere Strecken'}).waitFor()
+    assert.equal(olderReads,1)
+    await search.fill('Park 100')
+    await cards.filter({hasText:'Park 100'}).waitFor()
+    await search.fill('Flussweg')
+    const again=button('Erneut versuchen')
+    await again.scrollIntoViewIfNeeded()
+    async function directoryImage(state){
+      const cdp=await page.context().newCDPSession(page)
+      try{
+        const {data}=await cdp.send('Page.captureScreenshot',{format:'webp',quality:68})
+        await writeFile(resolve(output,'../route-storage-older-'+state+'.webp'),Buffer.from(data,'base64'))
+      }finally{await cdp.detach()}
+    }
+    await directoryImage('retry')
+    await again.click()
+    await cards.filter({hasText:'Flussweg'}).waitFor()
+    assert.equal(await search.inputValue(),'Flussweg')
+    assert.equal(await older.count(),0)
+    assert.equal(await cards.count(),1)
+    await search.fill('')
+    assert.equal(await cards.count(),101)
+    await search.fill('Flussweg')
+    await cards.filter({hasText:'Flussweg'}).scrollIntoViewIfNeeded()
+    await directoryImage('found')
+    await cards.filter({hasText:'Flussweg'}).click()
+    await page.getByRole('heading',{name:'Flussweg',exact:true}).waitFor()
+    assert.deepEqual([writes,olderReads],[1,2])
+    console.log('Private version 101 recovered across a failed page and reopened with the same search')
     assert.deepEqual(errors,[])
     console.log('route storage retry ok')
   }finally{release.resolve();await page.close()}

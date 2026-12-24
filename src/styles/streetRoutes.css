@@ -18,6 +18,8 @@
   .account-routes .rt-course[data-single] :is(small,strong){margin-top:2px}
 }
 .account-routes .rt-directory p{line-height:1.35}
+.account-routes .rt-older{display:grid;gap:8px}
+.account-routes .rt-older button{width:100%;min-height:46px;white-space:normal}
 .account-routes .rt-titlebar>svg{margin:8px}
 .account-routes .rt-editor .rt-commit:has(>button:only-child){grid-template-columns:1fr}
 /* Local sketches need a discoverable coordinate action before map consent. */

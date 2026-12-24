@@ -94,7 +94,7 @@ try {
             // Include another version with a closer start than the first row.
             const loop=[[0.003,10.003],[0.005,10.003],[0.005,10.005],[0.003,10.003]]
             const otherCourse={...row,id:'30000000-0000-4000-8000-000000000552',
-              name:'Küstenrunde',points:loop,meters:lengthOf(loop)}
+              created_at:'2026-02-28T10:00:00Z',name:'Küstenrunde',points:loop,meters:lengthOf(loop)}
             return route.fulfill(enabled?{json:owned?[row,otherCourse]:[]}:legacy)
           }
           if (enabled && id && query.get('select')===fields && query.get('id')==='eq.'+id) {

@@ -4,6 +4,12 @@ Stand 24. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Ältere private Strecken
+
+„Meine Strecken“ konnte nur die jüngsten 100 privaten Versionen anzeigen. Weitere Seiten lassen sich jetzt bei Bedarf über Speicherzeit und Kennung laden. Die Suche und die bisherigen Karten bleiben bei einem Ladefehler erhalten. Zum Öffnen wird die ausgewählte Strecke im aktiven Konto neu abgerufen. [Prüfung der Seite ab Version 101](street-qa.md#ältere-private-strecken). Die Prüfung auf dem freigegebenen Server und die iPhone-Abnahme stehen aus.
+
+Der [Browserlauf für 120f6589](https://github.com/Tokioace/Runnit/actions/runs/51490148631/job/159123698877) bestätigt den erneuten Widerruf nach Filterwechsel und Ladefehler. Alle sechs Workflows bestanden, ohne signierten Upload.
+
 ## Widerruf nach einem unterbrochenen Abruf
 
 Der isolierte [HTTP-Test für 25c739dc](https://github.com/Tokioace/Runnit/actions/runs/51485027914/job/159106649839) bestätigte nach dem Widerruf beide Ergebnisse mit einer Millisekunde Abstand. Die Browserprobe erfasst die Zeilen erst nach sichtbarer Filterauswahl. Das [Backup von RUNNIT-BETA](fresh-database-rehearsal.md) ist im Dashboard gelistet. Der Wiederherstellungsnachweis steht aus.

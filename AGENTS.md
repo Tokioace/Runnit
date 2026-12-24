@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Bei [älteren privaten Strecken](docs/street-qa.md#ältere-private-strecken) nach einem Ladefehler die Suche beibehalten und die ältere Version neu öffnen. Die Reihenfolge bei gleicher Speicherzeit und den Kontowechsel auf dem iPhone prüfen. Der [Browserlauf für 120f6589](https://github.com/Tokioace/Runnit/actions/runs/51490148631/job/159123698877) hat den erneuten Replay-Widerruf bei fehlender Liste bestätigt.
+
 Die [Sicherung von RUNNIT-BETA](docs/fresh-database-rehearsal.md) ist im Dashboard belegt. Der Support bestätigt keine Wiederherstellbarkeit. PostgreSQL 17 beibehalten. Kein In-place-Restore zur Probe und kein weiteres gehostetes Projekt. Für den privaten Export und die Wiederherstellungsprobe fehlt eine zugelassene Rechnerumgebung mit Datenbankzugriff.
 
 Beim [Widerruf aus dem Verlauf](docs/street-qa.md#widerruf-aus-dem-verlauf) nach einer verlorenen Antwort zwischen den Distanzen wechseln und die Liste erneut laden. Ein fehlgeschlagener Abruf darf die erneute Bestätigung in derselben Anmeldung nicht verhindern. Beide Ergebnisse nach dem Widerruf getrennt vom Löschen der Spuren prüfen.

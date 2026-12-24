@@ -114,20 +114,51 @@ function sameCourse(saved: DraftCourse, draft: Draft) {
     saved.points.every(([x,y], i) => x === draft.points[i][0] && y === draft.points[i][1]);
 }
 
+export type CourseCursor = {id:string; createdAt:string};
+
+// Keep PostgreSQL's microseconds. Date alone would skip versions saved
+// within the same millisecond. Only validated server values enter .or().
+function position({id,createdAt}:CourseCursor) {
+  const timestamp = typeof createdAt === 'string' &&
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.(\d{1,6}))?(?:Z|[+-]\d{2}:\d{2})$/.exec(createdAt);
+  if (!courseId(id) || !timestamp || !Number.isFinite(Date.parse(createdAt)))
+    throw new Error('Ungültige Streckenposition.');
+  const micros = (timestamp[1] ?? '').padEnd(6,'0').slice(3);
+  return {id, time:BigInt(Date.parse(createdAt)) * BigInt(1000) + BigInt(micros)};
+}
+
 export async function listPrivateCourses(
   supabase: SupabaseClient, userId: string, session: AbortSignal, signal: AbortSignal,
-): Promise<DraftCourse[]> {
+  after?: CourseCursor,
+): Promise<{courses:DraftCourse[]; next?:CourseCursor}> {
   requireSession(userId, session, signal);
-  const {data, error, status} = await withCourseSession(supabase, userId, session, signal, (bearer, s) => supabase.from('private_courses')
-    .select(fields).eq('user_id', userId).order('created_at', {ascending:false})
-    .order('id', {ascending:true}).limit(100).setHeader('Authorization', bearer).abortSignal(s));
+  const cursor = after && {...after};
+  let previous = cursor && position(cursor);
+  const {data, error, status, count} = await withCourseSession(supabase, userId, session, signal, (bearer, s) => {
+    const query = supabase.from('private_courses').select(fields,{count:'exact'}).eq('user_id', userId);
+    if (cursor) query.or(`created_at.lt."${cursor.createdAt}",and(created_at.eq."${cursor.createdAt}",id.gt.${cursor.id})`);
+    return query.order('created_at', {ascending:false}).order('id', {ascending:true})
+      .limit(100).setHeader('Authorization', bearer).abortSignal(s);
+  });
   requireSession(userId, session, signal);
   checkAvailability({status, data, error});
-  if (error || status !== 200 || !Array.isArray(data) || data.length > 100)
+  if (error || ![200,206].includes(status) || !Array.isArray(data) || data.length > 100 ||
+      (count != null && (!Number.isSafeInteger(count) || count < data.length || (!data.length && count))) ||
+      (status === 206 && !data.length) || (cursor && !data.length && count !== 0))
     throw new Error('Private Strecken konnten nicht geladen werden.');
-  const courses = data.map(row => decode(row, userId));
+  let last:CourseCursor | undefined;
+  const courses = data.map(row => {
+    const course = decode(row, userId);
+    last = {id:course.id, createdAt:row.created_at};
+    const current = position(last);
+    if (previous && (current.time > previous.time || (current.time === previous.time && current.id <= previous.id)))
+      throw new Error('Reihenfolge der Strecken nicht bestätigt.');
+    previous = current;
+    return course;
+  });
   if (new Set(courses.map(c => c.id)).size !== courses.length) throw new Error('Doppelte Streckenkennung.');
-  return courses;
+  const more = count == null ? status === 206 || data.length === 100 : count > data.length;
+  return {courses,next:more ? last : undefined};
 }
 
 function validateEdit(draft: Draft) {

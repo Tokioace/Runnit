@@ -8,7 +8,7 @@ import { deleteDraft, saveDraft, sessionCourses, type DraftCourse } from '../lib
 import { supabase } from '../lib/supabaseClient';
 import {
   checkPrivateCourses, confirmPrivateCourse, deletePrivateCourse, getPrivateCourse, listPrivateCourses,
-  privateCourseWriter, PrivateCoursesUnavailable,
+  privateCourseWriter, PrivateCoursesUnavailable, type CourseCursor,
 } from '../db/privateCourses';
 import CourseDirectory, { courseCard } from '../street/CourseDirectory';
 import CourseHeading from '../street/CourseHeading';
@@ -61,10 +61,14 @@ function Drafts({id, editing, owner, sessionSignal, training, beginAccountMutati
   const [courses] = useState(() => sessionCourses(sessionSignal));
   const [writePrivate] = useState(() => privateCourseWriter(supabase, owner, sessionSignal));
   const [remote, setRemote] = useState<DraftCourse[]>([]);
+  const [directory, setDirectory] = useState<ReturnType<typeof courseCard>[]>([]);
+  const [next, setNext] = useState<CourseCursor>();
+  const [paging, setPaging] = useState<'idle'|'loading'|'failed'>('idle');
+  const pendingPage = useRef<AbortController>();
   const cards = useMemo(() => [
     ...courses.map(c => courseCard(c, 'Entwurf', true)),
-    ...remote.map(c => courseCard(c, 'eigene Version', true)),
-  ], [courses,remote]);
+    ...directory,
+  ], [courses,directory]);
   const [storage, setStorage] = useState<StorageState>('loading');
   const [revision, retry] = useState(0);
   const [confirm, setConfirm] = useState(false);
@@ -82,6 +86,7 @@ function Drafts({id, editing, owner, sessionSignal, training, beginAccountMutati
     const retire = () => {
       request.abort();
       deletion.current?.abort();
+      pendingPage.current?.abort();
     };
     sessionSignal.addEventListener('abort', retire);
     const {signal} = request;
@@ -96,7 +101,11 @@ function Drafts({id, editing, owner, sessionSignal, training, beginAccountMutati
         } else if (editing) {
           await checkPrivateCourses(supabase, owner, sessionSignal, signal);
         } else {
-          rows = await listPrivateCourses(supabase, owner, sessionSignal, signal);
+          const page = await listPrivateCourses(supabase, owner, sessionSignal, signal);
+          if (signal.aborted) return;
+          // Keep the compact cards only. Opening a route rechecks the full version.
+          setDirectory(page.courses.map(c => courseCard(c, 'eigene Version', true)));
+          setNext(page.next);
         }
         if (signal.aborted) return;
         setRemote(rows);
@@ -111,6 +120,25 @@ function Drafts({id, editing, owner, sessionSignal, training, beginAccountMutati
       retire();
     };
   }, [sessionSignal, owner, id, local, editing, revision]);
+
+  async function loadOlder() {
+    if (!next || sessionSignal.aborted || pendingPage.current) return;
+    const request = pendingPage.current = new AbortController();
+    setPaging('loading');
+    try {
+      const page = await listPrivateCourses(supabase, owner, sessionSignal, request.signal, next);
+      if (request.signal.aborted || sessionSignal.aborted) return;
+      const seen = new Set(directory.map(c => c.id));
+      if (page.courses.some(c => seen.has(c.id))) throw new Error('Doppelte Streckenkennung.');
+      setDirectory([...directory, ...page.courses.map(c => courseCard(c, 'eigene Version', true))]);
+      setNext(page.next);
+      setPaging('idle');
+    } catch {
+      if (!request.signal.aborted && !sessionSignal.aborted) setPaging('failed');
+    } finally {
+      pendingPage.current = undefined;
+    }
+  }
 
   async function remove() {
     if (!confirm || !course || sessionSignal.aborted || deletion.current) return;
@@ -200,13 +228,18 @@ function Drafts({id, editing, owner, sessionSignal, training, beginAccountMutati
             <button type="button" className="aero-button" disabled={removing} onClick={remove}>Endgültig löschen</button>
             {error && <p role="alert">{error}</p>}
           </section> : <button type="button" className="aero-button" onClick={()=>setConfirm(true)}><Trash2 size={18}/> {local?'Entwurf löschen':'Version löschen'}</button>}
-        </> : <CourseDirectory cards={cards} sessionSignal={sessionSignal} discover={communityEnabled && storage==='ready'}
+        </> : <CourseDirectory cards={cards} sessionSignal={sessionSignal} partial={!!next} discover={communityEnabled && storage==='ready'}
           waiting={!cards.length && (storage==='loading'||storage==='failed') ? notice : null}>
           {!!cards.length && notice}
           {!cards.length && storage==='unavailable' && notice}
-          {storage === 'ready' && !remote.length && <p>Wähle beim Speichern „Privat“, um eine Strecke in deinem Konto zu sichern.</p>}
+          {storage === 'ready' && !directory.length && <p>Wähle beim Speichern „Privat“, um eine Strecke in deinem Konto zu sichern.</p>}
           {!!courses.length && <p>Entwürfe gehen beim App-Neustart oder Abmelden verloren.</p>}
-          {remote.length === 100 && <p>Die letzten 100 privaten Versionen</p>}
+          {next && <div className="rt-older">
+            {paging === 'failed' && <p role="alert">Ältere Strecken konnten nicht geladen werden.</p>}
+            <button type="button" className="aero-button" disabled={paging === 'loading'} onClick={loadOlder}>
+              {paging === 'loading' ? 'Lädt …' : paging === 'failed' ? 'Erneut versuchen' : 'Ältere Strecken laden'}
+            </button>
+          </div>}
         </CourseDirectory>}
       </Suspense>
     </div>

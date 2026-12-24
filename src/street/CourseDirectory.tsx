@@ -20,7 +20,8 @@ export function courseCard(course:{id:string,name:string,meters:number,points:Po
 }
 
 // The shared directory gets only explicitly published versions, never private rows.
-export default function CourseDirectory({cards,sessionSignal,waiting,children,community=false,discover=false}:{
+export default function CourseDirectory({cards,sessionSignal,waiting,children,community=false,discover=false,partial=false}:{
+  partial?:boolean
   cards:Card[],sessionSignal?:AbortSignal,waiting?:ReactNode,children?:ReactNode,community?:boolean,discover?:boolean
 }){
   const [filter,search]=useState('')
@@ -62,7 +63,8 @@ export default function CourseDirectory({cards,sessionSignal,waiting,children,co
         <button className="aero-button" aria-label={pending?'Standortsuche abbrechen':here?'Entfernung ausblenden':'Nach Nähe sortieren'} aria-pressed={!!here} onClick={nearby}><LocateFixed size={19}/>{pending?'Stopp':'Nähe'}</button>
       </div>
       {locationNote&&<p className="rt-nearby" role="status">{locationNote}</p>}
-      {waiting || (!list.length && (term?<p className="rt-empty" role="status"><RouteOff size={20}/>Keine passende Strecke gefunden.</p>:
+      {partial&&<p role="status">{list.length?'Suche und Sortierung gelten für geladene Strecken.':'Kein Treffer in den geladenen Strecken.'}</p>}
+      {waiting || (!partial && !list.length && (term?<p className="rt-empty" role="status"><RouteOff size={20}/>Keine passende Strecke gefunden.</p>:
         <Link className="rt-first" to="?create=1"><span>{account&&alternate?'Noch kein Rundkurs':alternate?'Noch keine Strecke gespeichert':'Noch keine Strecke verfügbar'}</span>
           <strong>{account&&alternate?'Rundkurs planen':'Deinen ersten Lauf planen'} <ChevronRight size={17}/></strong></Link>))}
       {list.map(r=><Link className="st-row rt-course" data-single={single||undefined} key={r.id} to={'?id='+encodeURIComponent(r.id)}>
