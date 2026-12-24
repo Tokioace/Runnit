@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Bei einer [vorübergehend unlesbaren Zielzeit](docs/street-qa.md#duell-bei-gesperrtem-gerätespeicher) auf dem iPhone die Wiederaufnahme nach Sperre und App-Wechsel prüfen. Erst nach lesbarem Speicher darf das ursprüngliche 1v1 wieder geöffnet werden. Für [ffb6a1c0](https://github.com/Tokioace/Runnit/actions/runs/51623125622/job/159563638131) bestanden alle sechs Workflows einschließlich 3.066 automatischer Tests. Signierung und Upload bleiben offen.
+
 Bei [offenen Solo- und Ghost-Zeiten](docs/street-qa.md#private-zielzeit-nach-einem-verbindungsabbruch) auf dem iPhone die Verbindung zwischen Speichern und Abruf trennen, dann die App wechseln. Die Prüfung darf erst nach der Rückkehr mit Netz und im ursprünglichen Konto fortfahren. Für [9827b447](https://github.com/Tokioace/Runnit/actions/runs/51611207013/job/159523644353) bestanden alle sechs Workflows einschließlich des gemeinsamen 60-m-Replays mit zwei Testkonten.
 
 Den [Wechsel im gemeinsamen Replay](docs/street-qa.md#duell-replay-nach-einer-unterbrechung) auf zwei iPhones prüfen. Beim Wechsel in den Hintergrund muss die fremde Bahn sofort verschwinden. Nur die eigene pausierte Zeit bis zum eigenen Ziel darf mit dem geöffneten Lauf erhalten bleiben. Für [d22c541a](https://github.com/Tokioace/Runnit/actions/runs/51605756169/job/159505323597) bestanden alle sechs Workflows einschließlich 3.062 automatischer Tests. Die Apple-Gruppen waren simuliert.

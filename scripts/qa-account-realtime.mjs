@@ -33,6 +33,7 @@ const holdResults=Promise.withResolvers(),holdRepeat=Promise.withResolvers()
 const tie=process.env.STREET_QA_DUEL_TIE==='1'
 const admission=Promise.withResolvers(),terminal=Promise.withResolvers(),manual=Promise.withResolvers()
 const manualClock=Promise.withResolvers()
+const manualStorage=Promise.withResolvers()
 // No Realtime INSERT announces this offer. Headerless subscriptions
 // cannot see an open 60 m row, even on a fully connected client.
 const silentOffer={id:id(10),host_user_id:peer,status:'open',target_distance_m:60,
@@ -118,8 +119,9 @@ async function respond(route){
       }
       if(phase==='both-unavailable')return route.fulfill({status:503,json:{message:'Status unavailable'}})
       if(phase==='list-unavailable')return send([confirmedFinish])
-      if(['another-tab','restore','unconfirmed'].includes(phase))return send([])
+      if(['another-tab','restore','unconfirmed','storage-restored'].includes(phase))return send([])
       if(phase==='manual'){await manual.promise;return send([])}
+      if(phase==='manual-storage'){await manualStorage.promise;return send([])}
       if(phase==='manual-clock'){await manualClock.promise;return send([])}
       assert.equal(phase,'rejoined')
       await terminal.promise
@@ -202,7 +204,8 @@ try{
   async function capture(scene){
     const result=scene==='realtime-list-unavailable'
     const clockHold=scene==='realtime-clock-hold'
-    const recovery=clockHold||scene==='realtime-pending'
+    const storageHold=scene==='realtime-storage-hold'
+    const recovery=clockHold||storageHold||scene==='realtime-pending'
     const sizes=result||recovery||scene.startsWith('finish-')?[[390,844],[320,568],[440,956],[844,390],[393,852]]:[[390,844],[320,568]]
     const checkingList=scene==='realtime-list'||scene==='realtime-abandoned'
     if(checkingList)sizes.push([568,320])
@@ -215,10 +218,10 @@ try{
         await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))
       })
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
-      if(scene==='realtime-recovery-offer'||scene==='realtime-clock-offer'){
-        const kind=scene==='realtime-clock-offer'?'clock':'pending'
+      if(['realtime-recovery-offer','realtime-clock-offer','realtime-storage-offer'].includes(scene)){
+        const kind=scene==='realtime-storage-offer'?'unavailable':scene==='realtime-clock-offer'?'clock':'pending'
         const note=page.locator('[data-finish-note="'+kind+'"]')
-        assert.match(await note.innerText(),kind==='clock'?/Automatische Uhrzeit/i:/Bestätigung vom Server/i)
+        assert.match(await note.innerText(),kind==='unavailable'?/Speicher nicht lesbar/i:kind==='clock'?/Automatische Uhrzeit/i:/Bestätigung vom Server/i)
         assert.ok(await note.evaluate(el=>{
           const feed=el.closest('.st-map-entries')
           const rect=el.getBoundingClientRect()
@@ -229,14 +232,22 @@ try{
       }
       if(recovery){
         const panel=page.locator('.runnit-arcade-map-list')
-        const details=panel.locator('[data-recovery="'+(clockHold?'clock':'pending')+'"]')
+        const details=panel.locator('[data-recovery="'+(storageHold?'unavailable':clockHold?'clock':'pending')+'"]')
         await details.waitFor()
-        assert.match(await details.innerText(),clockHold?/automatische Uhrzeit/i:/Rennstatus/i)
+        assert.match(await details.innerText(),storageHold?/Speicher nicht lesbar/i:clockHold?/automatische Uhrzeit/i:/Rennstatus/i)
         assert.doesNotMatch(await panel.innerText(),/Zur Karte|Startpunkt|Eigenes 1v1|BEITRETEN/i)
         assert.ok(await details.locator('p').evaluate(el=>{
           const box=el.getBoundingClientRect(),feed=el.closest('.st-map-entries').getBoundingClientRect()
           return box.height>0 && box.bottom<=feed.bottom+1 && box.left>=feed.left-1 && box.right<=feed.right+1
         }),'Recovery instructions clipped at '+width)
+      }
+      if(storageHold||scene==='realtime-storage-offer'){
+        assert.ok(await page.locator('button.race-arcade-resume').evaluate(el=>{
+          const box=el.getBoundingClientRect()
+          return box.height>=44 && box.left>=0 && box.right<=innerWidth && box.bottom<=innerHeight &&
+            el.scrollWidth<=el.clientWidth+1 && [box.top+5,box.bottom-5].every(y=>
+              el.contains(document.elementFromPoint(box.x+box.width/2,y)))
+        }),'Storage retry clipped or covered at '+width)
       }
       if(clockHold){
         const visible=await page.locator('[data-clock-hold]').evaluate(el=>{
@@ -421,19 +432,35 @@ try{
     // A stale key for a different race must not hide the newer pending time.
     phase='clock-hold'
     // One reload with the phone clock behind the saved measurement.
-    await page.addInitScript(()=>{
+    await page.addInitScript(key=>{
       if(sessionStorage.getItem('test-clock-hold')!=='once')return
       sessionStorage.removeItem('test-clock-hold')
       const now=Date.now
       window.suspendClock=()=>{Date.now=()=>now()-120000}
       window.suspendClock()
       window.correctClock=()=>{Date.now=now}
-    })
+      const get=Storage.prototype.getItem
+      window.lockFinish=()=>{
+        Storage.prototype.getItem=function(name){
+          if(name===key)throw new DOMException('Locked','SecurityError')
+          return get.call(this,name)
+        }
+      }
+      window.unlockFinish=()=>{Storage.prototype.getItem=get}
+      window.lockFinish()
+    },key)
     await page.evaluate(()=>sessionStorage.setItem('test-clock-hold','once'))
     const otherDuel='aBC00009-0000-4000-8000-000000000009'
     await page.evaluate(({viewer,otherDuel})=>localStorage.setItem('runnit:active-duel:v1:'+viewer,otherDuel),{viewer,otherDuel})
     await page.reload({waitUntil:'domcontentloaded'})
     await live.waitFor()
+    const retryStorage=page.getByRole('button',{name:'Speicher erneut prüfen',exact:true})
+    await retryStorage.waitFor()
+    await capture('realtime-storage-hold')
+    assert.equal(await active(),otherDuel)
+    assert.equal(reads.includes('clock-hold:exact'),false)
+    await retryStorage.evaluate(el=>el.addEventListener('click',window.unlockFinish,{once:true}))
+    await retryStorage.click()
     const clockNotice=page.locator('[role=status][data-clock-hold]')
     await clockNotice.waitFor()
     await until(()=>reads.filter(r=>r==='clock-hold:matched').length>=2,'suspended finish and subscription')
@@ -473,6 +500,26 @@ try{
     assert.equal(await blocked.getByRole('button',{name:/BEITRETEN/i}).count(),0)
     assert.equal(await page.getByRole('button',{name:/Eigenes 1v1 starten/i}).count(),0)
     await capture('realtime-recovery-offer')
+    phase='manual-storage'
+    await check.click()
+    await until(()=>reads.includes('manual-storage:exact'),'in-flight status before storage lock')
+    await page.evaluate(()=>window.lockFinish())
+    manualStorage.resolve()
+    await retryStorage.waitFor()
+    await blocked.getByText('Erst Speicher prüfen',{exact:true}).waitFor()
+    await capture('realtime-storage-offer')
+    await retryStorage.click()
+    await page.getByText('Speicher noch nicht lesbar. Bitte später erneut prüfen.',{exact:true}).waitFor()
+    assert.equal(await page.getByText(/Keine lokale Zielzeit/).count(),0)
+    assert.equal(await blocked.getByRole('button',{name:/BEITRETEN/i}).count(),0)
+    assert.equal(await active(),otherDuel)
+    phase='storage-restored'
+    await retryStorage.evaluate(el=>el.addEventListener('click',window.unlockFinish,{once:true}))
+    await retryStorage.click()
+    await until(()=>reads.includes('storage-restored:exact'),'original finish after unlock')
+    await check.waitFor()
+    assert.deepEqual(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key),pending)
+    console.log('60 m finish preserved across storage lock on reload and during status check with 100 m offer')
     phase='manual-clock'
     await check.click()
     await until(()=>reads.includes('manual-clock:exact'),'in-flight manual check before rollback')

@@ -21,7 +21,7 @@ export type ArcadeMapEntry = {
 };
 type Props = {
   street?: boolean;
-  finishRecovery?: 'clock' | 'pending';
+  finishRecovery?: 'clock' | 'pending' | 'unavailable';
   listNotice?: string | null;
   canReviewSprint?: () => boolean;
   view: ArcadeMapView;
@@ -170,8 +170,11 @@ export default function ArcadeMapChrome({
               </div> : <p className="runnit-arcade-map-list-hint" role="status">Rennen werden geladen …</p>)}
             {!discoveryError && !loading && entries.length === 0 && (finishRecovery ? (
               <div className="runnit-arcade-map-empty" data-recovery={finishRecovery}>
-                <DiscoveryBadge state={finishRecovery}/>
-                {finishRecovery==='clock' ? <>
+                <DiscoveryBadge state={finishRecovery === 'unavailable' ? 'retry' : finishRecovery}/>
+                {finishRecovery === 'unavailable' ? <>
+                  <h2>Speicher nicht lesbar</h2>
+                  <p>RUNNIT kann gerade keine lokale Zielzeit prüfen. Versuche es gleich noch einmal.</p>
+                </> : finishRecovery === 'clock' ? <>
                   <h2>Uhrzeit prüfen</h2>
                   <p>Aktiviere die automatische Uhrzeit am Gerät und kehre zu RUNNIT zurück.</p>
                 </> : <>
@@ -194,7 +197,10 @@ export default function ArcadeMapChrome({
             ))}
             {street && finishRecovery && entries.length === 1 && !entries[0].isOwn && !discoveryError && !listNotice &&
               <div className="st-offer-guide" data-finish-note={finishRecovery}>
-                {finishRecovery === 'clock' ? <>
+                {finishRecovery === 'unavailable' ? <>
+                  <TriangleAlert size={24} aria-hidden/>
+                  <span><b>Speicher nicht lesbar</b>Prüfe ihn vor dem nächsten Start.</span>
+                </> : finishRecovery === 'clock' ? <>
                   <Clock3 size={24} aria-hidden/>
                   <span><b>Automatische Uhrzeit aktivieren</b>Kehre danach zu RUNNIT zurück.</span>
                 </> : <>

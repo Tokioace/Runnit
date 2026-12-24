@@ -1,5 +1,12 @@
 # Lokale Abnahme für Street Rivals
 
+## Duell bei gesperrtem Gerätespeicher
+
+1. Im Testkonto eine offene 60-m-Zeit und den älteren Hinweis auf ein anderes Duell hinterlegen. Beim Neustart den Zugriff auf die Zielzeit unterbrechen. Trotz des Hinweises darf kein fremdes Duell geöffnet werden. „Speicher erneut prüfen“ muss erreichbar bleiben.
+2. Den Zugriff bei zurückgestellter Geräteuhr wieder erlauben. Die Uhrzeitwarnung muss den Speicherhinweis ersetzen. Nach der Zeitkorrektur nur die ursprüngliche Duell-ID prüfen.
+3. Ein 100-m-Angebot einblenden. Während der manuellen Prüfung der 60-m-Zeit den Zugriff erneut sperren. Die Zeit darf weder als gelöscht erscheinen noch einen Beitritt erlauben. Mit gesperrtem Speicher erneut prüfen, danach entsperren und wiederholen. Die lokal hinterlegte Messung muss unverändert sein.
+4. [Automatischer Browserlauf](../scripts/qa-account-realtime.mjs) mit abgefangenen Anfragen und simuliertem Lesefehler. [Lokale Tests](../tests/pendingDuelFinishUpgrade.test.mjs) prüfen auch den Ausfall jeweils einer von zwei Speicherstellen. Auf dem iPhone separat mit einem echten App-Wechsel und Sperrbildschirm prüfen. Ob iOS dabei denselben Lesefehler erzeugt, ist offen.
+
 ## Private Zielzeit nach einem Verbindungsabbruch
 
 1. Im Testkonto einen privaten 100-m-Solo-Lauf abschließen. Die Speicherantwort unterbrechen. Eine leere Antwort und eine um eine Millisekunde abweichende Zeit dürfen weder das Replay freigeben noch den Prüfbeleg löschen.

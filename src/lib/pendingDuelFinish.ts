@@ -139,12 +139,14 @@ function readSlot(storage: Storage, prefix: string, userId: string, now: number,
 
 // Different duels can coexist after a rollback. Pick the newer local
 // measurement for discovery, but allow exact recovery of either duel.
-function findFinish(userId: string, duelId?: string): PendingFinish | null {
-  const now = Date.now();
+function findFinish(userId: string, now: number, duelId?: string) {
+  let clock = false;
+  let unreadable = false;
   let found: PendingFinish | null = null;
   for (const prefix of PREFIXES) {
     try {
       const stored = readSlot(window.localStorage, prefix, userId, now, duelId !== undefined);
+      if (stored === CLOCK_HOLD) clock = true;
       if (!stored || stored === CLOCK_HOLD) continue;
       const item = normalized(stored);
       if (duelId !== undefined && item.duelId !== duelId) continue;
@@ -152,46 +154,39 @@ function findFinish(userId: string, duelId?: string): PendingFinish | null {
           (item.measurementStartedAt ?? item.startedAt) >= (found.measurementStartedAt ?? found.startedAt)) {
         found = item;
       }
-    } catch { /* An unreadable slot must not hide its sibling. */ }
+    } catch { unreadable = true; }
   }
-  return found;
+  return {found, clock, unreadable};
 }
 
 /** Read-only fallback when the active-duel key is missing. The ID only
  * selects the server row to check. Re-read the matching finish after
  * confirming membership, start and distance, even if this hint was valid. */
 export function readPendingDuelId(userId: string): string | null {
-  if (typeof userId !== 'string' || !UUID.test(userId) || typeof window === 'undefined') return null;
-  return findFinish(userId)?.duelId ?? null;
+  return inspectFinishRecovery(userId).duelId;
 }
 
 export function hasFinishClockConflict(userId: string): boolean {
-  if (typeof userId !== 'string' || !UUID.test(userId) || typeof window === 'undefined') return false;
-  const now = Date.now();
-  return PREFIXES.some(prefix => {
-    try { return readSlot(window.localStorage, prefix, userId, now, false) === CLOCK_HOLD; }
-    catch { return false; }
-  });
+  return typeof window !== 'undefined' && typeof userId === 'string' && UUID.test(userId) &&
+    findFinish(userId, Date.now()).clock;
 }
 
-// A missing ID is not proof that the runner is free to start. A clock
-// hold intentionally hides the ID, and a storage error can hide either slot.
-// Read both generations without pruning or migrating a pending measurement.
-export function inspectPendingFinish(userId: string): 'free' | 'pending' | 'clock' | 'unavailable' {
+// Read both slots once. A readable sibling is evidence for a start guard,
+// but an incomplete read must never redirect recovery to a different race.
+export function inspectFinishRecovery(userId: string) {
   const now = Date.now();
   if (typeof window === 'undefined' || typeof userId !== 'string' ||
-      !UUID.test(userId) || !Number.isFinite(now)) return 'unavailable';
-  let state: 'free' | 'clock' | 'unavailable' = 'free';
-  for (const prefix of PREFIXES) {
-    try {
-      const saved = readSlot(window.localStorage, prefix, userId, now, false);
-      if (saved === CLOCK_HOLD) state = 'clock';
-      else if (saved) return 'pending';
-    } catch {
-      if (state === 'free') state = 'unavailable';
-    }
+      !UUID.test(userId) || !Number.isFinite(now)) {
+    return {duelId: null, hold: 'unavailable', clock: false} as const;
   }
-  return state;
+  const {found, clock, unreadable} = findFinish(userId, now);
+  const hold: 'unavailable' | 'clock' | null = unreadable ? 'unavailable' : clock && !found ? 'clock' : null;
+  return {duelId: found?.duelId ?? null, hold, clock} as const;
+}
+
+export function inspectPendingFinish(userId: string): 'free' | 'pending' | 'clock' | 'unavailable' {
+  const {duelId, clock, hold} = inspectFinishRecovery(userId);
+  return duelId ? 'pending' : clock ? 'clock' : hold ?? 'free';
 }
 
 export function inspectDuelStart(userId: string, matchedId: string | null = null) {
@@ -249,7 +244,7 @@ export function pruneRaceRecoveryStorage(now = Date.now()): void {
 export function readPendingFinish(userId: string, duelId: string): PendingFinish | null {
   const expected = canonicalDuelId(duelId);
   if (typeof userId !== 'string' || !UUID.test(userId) || !expected || typeof window === 'undefined') return null;
-  return findFinish(userId, expected);
+  return findFinish(userId, Date.now(), expected).found;
 }
 export function forgetPendingFinish(userId: string, duelId: string): void {
   const expected = canonicalDuelId(duelId);

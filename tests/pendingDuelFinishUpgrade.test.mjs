@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {readActiveDuelId} from '../src/lib/activeDuelStorage.ts'
-import {inspectPendingFinish, inspectDuelStart, hasFinishClockConflict, parsePendingFinish, rememberPendingFinish, readPendingDuelId, hasPendingDuelFinish, readPendingFinish,
+import {inspectFinishRecovery, inspectPendingFinish, inspectDuelStart, hasFinishClockConflict, parsePendingFinish, rememberPendingFinish, readPendingDuelId, hasPendingDuelFinish, readPendingFinish,
   forgetPendingFinish, pruneRaceRecoveryStorage} from '../src/lib/pendingDuelFinish.ts'
 
 const userId='00000000-0000-4000-8000-000000000001'
@@ -358,7 +358,7 @@ test('a clock rollback during the exact lookup prevents switching to a new ready
     data:{id:next,target_distance_m:50,status:'matched',host_user_id:userId,challenger_user_id:other,
       host_ready:true,challenger_ready:true,start_at:new Date(now+10000).toISOString()},
     canReleaseUnconfirmedDuelHint,readPendingFinish,duelStartLatch:{current:{accept:()=>true}},
-    reserveStoredDuel:()=>!readPendingDuelId(userId)&&hasFinishClockConflict(userId),
+    reserveStoredDuel:()=>inspectFinishRecovery(userId).hold,
     withRequestDeadline:async()=>{clock=now-120000;return {data:null,error:null}},
     forgetActiveDuelId:()=>changes.push('cleared'),applyMatchedDuel:()=>changes.push('replaced')
   }
@@ -372,8 +372,9 @@ test('a clock rollback during the exact lookup prevents switching to a new ready
   assert.equal(readPendingDuelId(userId),duelId)
 })
 
-test('manual status check distinguishes a suspended, replaced or removed 60 m finish',async t=>{
-  const {data}=fixture(t)
+test('manual status check distinguishes an unreadable, suspended, replaced or removed 60 m finish',async t=>{
+  const {data,storage}=fixture(t)
+  const get=storage.getItem
   const map=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8')
   const start=map.indexOf('const check = checkRecoveryRef.current;')
   const end=map.indexOf('}}>{checkingFinish',start)
@@ -381,13 +382,18 @@ test('manual status check distinguishes a suspended, replaced or removed 60 m fi
   const now=Date.now()
   let clock=now
   t.mock.method(Date,'now',()=>clock)
-  for(const outcome of ['clock','replace','remove','unchanged','retired']){
+  for(const outcome of ['unreadable','clock','replace','remove','unchanged','retired']){
+    storage.getItem=get
     clock=now
     const saved=JSON.stringify({...finish,startedAt:now-20000})
     data.set(v2,saved)
     const notices=[],ids=[],holds=[]
     const finishAccountRef={current:userId}
     const check=async()=>{
+      if(outcome==='unreadable')storage.getItem=key=>{
+        if(key===v2)throw Error('locked')
+        return get(key)
+      }
       if(outcome==='clock')clock-=120000
       if(outcome==='replace')data.set(v2,JSON.stringify({...finish,duelId:next,startedAt:now-15000}))
       if(outcome==='remove')data.delete(v2)
@@ -397,19 +403,57 @@ test('manual status check distinguishes a suspended, replaced or removed 60 m fi
       checkRecoveryRef:{current:check},checkingFinish:false,finishAccountRef,authUser:{id:userId},
       activeDuelIdRef:{current:duelId},unconfirmedRecoveryHintRef:{current:duelId},recoveredFinishId:duelId,
       setCheckingFinish:()=>{},setRaceNotice:value=>{if(value)notices.push(value)},
-      setRecoveredFinishId:id=>ids.push(id),setFinishClockConflict:value=>holds.push(value),
-      readPendingDuelId,hasFinishClockConflict,reserveStoredDuel:()=>ids.push(readPendingDuelId(userId))
+      setRecoveredFinishId:id=>ids.push(id),setFinishHold:value=>holds.push(value),
+      inspectFinishRecovery,reserveStoredDuel:()=>ids.push(readPendingDuelId(userId))
     }
     await new Function(...Object.keys(ctx),'return (async()=>{'+map.slice(start,end)+'})()')(...Object.values(ctx))
     if(outcome==='remove')assert.match(notices[0],/Keine lokale Zielzeit/)
     else if(outcome==='unchanged')assert.match(notices[0],/Rennstatus noch offen/)
     else assert.deepEqual(notices,[],outcome)
     assert.deepEqual(ids,outcome==='replace'?[next]:outcome==='remove'?[null]:[],outcome)
-    assert.deepEqual(holds,outcome==='clock'?[true]:[],outcome)
-    if(outcome==='clock'){
+    assert.deepEqual(holds,outcome==='clock'?['clock']:outcome==='unreadable'?['unavailable']:[],outcome)
+    if(outcome==='unreadable'||outcome==='clock'){
+      storage.getItem=get
       assert.equal(data.get(v2),saved)
-      clock=now
+      storage.getItem=get
+    clock=now
       assert.equal(readPendingDuelId(userId),duelId)
     }
+  }
+})
+
+test('partial storage reads cannot replace a reserved finish with an older duel or release it',t=>{
+  const {data,storage}=fixture(t)
+  const map=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8')
+  const start=map.indexOf('const reserveStoredDuel = React.useCallback(() => {')
+  const end=map.indexOf('}, [authUser?.id]);',start)
+  assert.ok(start>0 && end>start)
+  const original=storage.getItem
+  for(const [newer,older] of [[v2,v1],[v1,v2]]){
+    const targetDistanceM=newer===v2?60:50
+    const saved=JSON.stringify({...finish,targetDistanceM})
+    data.set(newer,saved)
+    data.set(older,JSON.stringify({...finish,duelId:next,targetDistanceM:older===v2?60:100,startedAt:finish.startedAt-9000}))
+    const changes=[],holds=[]
+    const ctx={
+      street:false,authUser:{id:userId},finishAccountRef:{current:userId},
+      activeDuelIdRef:{current:duelId},unconfirmedRecoveryHintRef:{current:duelId},
+      endedDuelIdsRef:{current:new Set()},storedDuelId:()=>next,inspectFinishRecovery,
+      setFinishHold:value=>holds.push(value),setRecoveredFinishId:value=>changes.push(value)
+    }
+    const reserve=new Function(...Object.keys(ctx),map.slice(map.indexOf('{',start)+1,end))
+    storage.getItem=key=>{
+      if(key===newer)throw Error('locked')
+      return original(key)
+    }
+    assert.equal(reserve(...Object.values(ctx)),'unavailable')
+    assert.deepEqual(changes,[])
+    assert.equal(ctx.activeDuelIdRef.current,duelId)
+    assert.equal(ctx.unconfirmedRecoveryHintRef.current,duelId)
+    storage.getItem=original
+    reserve(...Object.values(ctx))
+    assert.deepEqual(holds,['unavailable',null])
+    assert.deepEqual(changes,[duelId])
+    assert.equal(data.get(newer),saved)
   }
 })

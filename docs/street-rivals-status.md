@@ -4,6 +4,12 @@ Stand 24. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Duell bei gesperrtem Gerätespeicher
+
+War die lokale Zielzeit während einer Statusabfrage nicht lesbar, meldete die App fälschlich „Keine lokale Zielzeit mehr verfügbar.“ Der Fehler wurde im lokalen Test reproduziert. RUNNIT prüft jetzt beide Speicherformate gemeinsam, hält das Duell bei einem Lesefehler reserviert und bietet „Speicher erneut prüfen“ an. Auch eine noch lesbare ältere Messung darf die Reservierung nicht übernehmen. Die erneute Prüfung übermittelt keine neue Zeit.
+
+Lokal bestanden 406 Tests zu Duellen, Wiederaufnahme und Kartenbedienung sowie TypeScript und der isolierte App-Build. Der [Abnahmeablauf](street-qa.md#duell-bei-gesperrtem-gerätespeicher) beschreibt die simulierte Unterbrechung und die ausstehende Geräteprüfung. Die [Browserprüfung des Vorgängerstands](https://github.com/Tokioace/Runnit/actions/runs/51623125691/job/159563639785) deckte bereits die Wiederaufnahme nach einer Uhrzeitkorrektur ab.
+
 ## Private Zielzeit nach einem Verbindungsabbruch
 
 Wenn beim privaten Solo- oder Ghost-Lauf die Speicherantwort ausblieb, konnte eine verspätete Statusabfrage im Hintergrund den lokalen Prüfbeleg entfernen. RUNNIT beobachtet den App-Wechsel bereits vor dem Speichern. Es bricht beim Verlassen oder Netzverlust nur die Statusabfrage ab. Der Schreibvorgang bleibt unangetastet. Nach der Rückkehr mit Verbindung prüft die App Konto, Laufkennung und Messwerte erneut. Offline ist der Prüfknopf deaktiviert.
