@@ -299,9 +299,11 @@ Bei einer älteren Installation vor der Umstellung die Unterschiede im Katalog p
 
 ## Serverprüfung für gemeinsames Replay
 
-Wenn für einen Upload das separat geprüfte gemeinsame Replay ausgewählt ist, verlangt die Vorbereitung zusätzlich zu Sprint und Street die Antwort `"runnit/replay-v1"` von `runnit_replay_capability()`. Unmittelbar vor der Übertragung prüft der Signierjob das erneut. Er erkennt die Auswahl an den drei bereits abgeglichenen Bestandteilen des Pakets für Schnittstelle, Einwilligung und Widerruf. Fehlt nur ein Teil, bricht die Prüfung ab. Bei einem Paket ohne gemeinsames Replay bleiben die bisherigen Anforderungen für Sprint und Street bestehen.
+Wenn für einen Upload das separat geprüfte gemeinsame Replay ausgewählt ist, verlangt die Vorbereitung zusätzlich zu Sprint und Street die Antwort `"runnit/replay-v2"` von `runnit_replay_capability()`. Unmittelbar vor der Übertragung prüft der Signierjob das erneut. Er erkennt die Auswahl an den drei bereits abgeglichenen Bestandteilen des Pakets für Schnittstelle, Einwilligung und Widerruf. Fehlt nur ein Teil, bricht die Prüfung ab. Bei einem Paket ohne gemeinsames Replay bleiben die bisherigen Anforderungen für Sprint und Street bestehen.
 
 Der [Generator](../scripts/build-street-capability.py) enthält die zusätzliche Funktion im vorbereiteten SQL für die Erstinstallation. Sie läuft mit den Rechten des aufrufenden Gasts und verwendet die [sieben Katalogprüfungen](../db/release-candidates/duel_replay_preflight.sql). Die Antwort enthält nur die Kennung oder einen leeren Wert. Die Abfrage liest keine Läufe, Konten oder Auftragsprotokolle. Ein früherer Server ohne die Funktion bestätigt die Auswahl nicht.
+
+Die frühere Kennung `runnit/replay-v1` bestätigt die Verknüpfung mit dem Duell und beiden Konten nicht. Beide Upload-Prüfungen lehnen sie ab. Die gesonderte Zustimmung zur Funktion bleibt an den ausgewählten Commit und die geprüften Kontotexte gebunden. Der Wechsel der Serverkennung ändert weder die App-Identität noch die Zustimmung der Teilnehmer.
 
 Vor der Aktivierung separat den [Löschlauf](../db/release-candidates/duel_replay_worker_health.sql) und das Verhalten mit zwei angemeldeten Teilnehmern prüfen. Die Kennung belegt weder einen aktiven Zeitplan noch eine Zustimmung oder eine Freigabe zur Übertragung.
 

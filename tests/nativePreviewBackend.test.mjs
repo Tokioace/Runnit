@@ -625,7 +625,7 @@ test('reviewed shared replay requires the exact catalog verdict again inside the
  const url=config.VITE_SUPABASE_URL,key=config.VITE_SUPABASE_ANON_KEY;
  const options={internalBeta:true,upload:true,replay:true};
  const calls=[];
- let verdict=()=>Response.json('runnit/replay-v1');
+ let verdict=()=>Response.json('runnit/replay-v2');
  const request=async(endpoint,init)=>{
   if(endpoint===url+'/auth/v1/settings')return Response.json({external:{email:true}});
   if(endpoint===url+'/rest/v1/rpc/runnit_sprint_capability')return Response.json('runnit/sprint-60-v1');
@@ -649,8 +649,9 @@ test('reviewed shared replay requires the exact catalog verdict again inside the
   assert.deepEqual(init.headers,{apikey:key,'Content-Type':'application/json','x-client-info':'runnit/sprint-60-v1'});
  }
  for(const fail of [()=>Response.json(null),()=>Response.json('runnit/street-v4'),
-   ()=>Response.json(['runnit/replay-v1']),()=>Response.json('runnit/replay-v1',{status:206}),
-   ()=>({ok:true,status:200,redirected:true,json:async()=>'runnit/replay-v1'}),
+   ()=>Response.json('runnit/replay-v1'),
+   ()=>Response.json(['runnit/replay-v2']),()=>Response.json('runnit/replay-v2',{status:206}),
+   ()=>({ok:true,status:200,redirected:true,json:async()=>'runnit/replay-v2'}),
    ()=>new Response('private failure',{status:404}),()=>{throw Error('private failure');}]){
   verdict=fail;
   for(const probe of [()=>checkTestBackend(config,request,options),()=>checkSignedBackend(directory,request)])

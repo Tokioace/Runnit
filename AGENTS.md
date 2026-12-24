@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Für das gemeinsame Replay die [Verknüpfungen mit Duell und Profilen](docs/street-qa.md#löschung-eines-duells-und-seines-replays) nach der Wiederherstellung prüfen. Die Serverkennung muss bei fehlender automatischer Löschung ausbleiben. Auf RUNNIT-BETA fehlten am 24.12. um 08:49 UTC die vier Replay-Funktionen, beide Tabellen und der Sperrtrigger. Der [Browserlauf für 7a6bbb5c](https://github.com/Tokioace/Runnit/actions/runs/51543856306/job/159299060670) bestätigte den Rückweg bei fehlender Strecke. Alle sechs Workflows bestanden.
+
 Im [Streckenverlauf ohne Serverzugriff](docs/street-qa.md#streckenverlauf-ohne-serverzugriff) die Rückkehr zum Filter, Abbruch und gezieltes Löschen auf dem iPhone prüfen. Der [Browserlauf für 6ba0b919](https://github.com/Tokioace/Runnit/actions/runs/51531106060/job/159257406881) bestätigte das Öffnen des Trainingsverlaufs und die erneute Versionsprüfung. Alle sechs Workflows bestanden.
 
 Den [Streckenverlauf im Konto](docs/street-qa.md#streckentraining-in-meine-rennen) mit zwei Anmeldungen am selben iPhone prüfen. Gemerkte Trainings gehören nur zur aktuellen Anmeldung. Beim Öffnen die private Version erneut abrufen. Für [5c3c1727](https://github.com/Tokioace/Runnit/actions/runs/51525730993/job/159239892521) bestanden alle sechs Workflows einschließlich der fünf Sprünge im Replay bei 320 und 390 Pixel Breite. Die reale Zwei-Geräte-Prüfung bleibt offen.

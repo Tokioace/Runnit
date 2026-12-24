@@ -130,7 +130,7 @@ class SprintInputTest(unittest.TestCase):
         output = generate(inventory)
         body = output.split('$replay$')[1]
         self.assertIn(re.sub(r'(?m)^\s*--[^\n]*', '', report).strip()[:-1], body)
-        self.assertIn("CASE WHEN replay_match THEN 'runnit/replay-v1'", body)
+        self.assertIn("CASE WHEN replay_match THEN 'runnit/replay-v2'", body)
         self.assertNotIn('SECURITY DEFINER', output)
         self.assertNotIn('to_regprocedure(', body)
         self.assertNotIn('to_regclass(', body)

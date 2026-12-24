@@ -66,7 +66,7 @@ GRANT EXECUTE ON FUNCTION public.runnit_street_capability() TO anon;
 CREATE FUNCTION public.runnit_replay_capability() RETURNS text
 LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog
 AS $replay$
-SELECT CASE WHEN replay_match THEN 'runnit/replay-v1'::text END
+SELECT CASE WHEN replay_match THEN 'runnit/replay-v2'::text END
 FROM (
 """ + paired[:-1] + """
 ) AS inventory

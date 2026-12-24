@@ -1,5 +1,11 @@
 # Lokale Abnahme für Street Rivals
 
+## Löschung eines Duells und seines Replays
+
+Nur im [isolierten SQL-Test](../db/release-candidates/test_duel_replay.sql) das synthetische 60-m-Duell mit einer ausstehenden Freigabe löschen. Der betreffende Replay-Eintrag muss verschwinden. Die vier anderen Replay-Einträge, beide Profile und beide Ergebnisse des 50-m-Duells müssen erhalten bleiben. Die Löschung zurückrollen und den Test der Kontolöschung getrennt ausführen.
+
+Auf der [synthetischen Wiederherstellung](../db/release-candidates/test_duel_replay_preflight.sql) die Fremdschlüssel und ihre Trigger einzeln prüfen. Eine reine Umbenennung soll weiter funktionieren. Bei falschem Ziel, fehlendem Schlüssel, fehlender Löschweitergabe, optionaler Teilnehmerkennung, aufgeschobener oder fehlender Prüfung sowie deaktivierten Triggern muss die Replay-Bestätigung ausbleiben. Die übrigen Street-Funktionen bleiben davon unabhängig. Die reale Prüfung von Widerruf, Ablauf und Sperre auf zwei Geräten steht aus.
+
 ## Streckenverlauf ohne Serverzugriff
 
 Über „Meine Rennen“ eine gemerkte Strecke öffnen. Bei einem Ladefehler „Verlauf löschen“ und „Behalten“ antippen. Zurück zum Filter „Routen“ wechseln. Beim nächsten Öffnen nach Entfernung auf einem zweiten Gerät darf weder die alte Karte noch der Name erscheinen. Keine GPS-Abfrage, keine Wiedergabe und kein Schreibzugriff. Erst nach Bestätigung nur die gemerkten Zeiten und den Ghost der betreffenden Version entfernen. Beim Rückweg muss der Eintrag fehlen.

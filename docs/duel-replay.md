@@ -78,7 +78,9 @@ Die [Katalogprüfung für Replay-Daten](../db/release-candidates/duel_replay_pre
 
 Sie vergleicht die vier geprüften Funktionskörper, Parameter, Rückgabetypen, Ausführungsrechte und den Standardwert der Bereinigung. Für beide privaten Tabellen kontrolliert sie unter anderem Spaltenrechte, RLS und den Ausschluss aus der Realtime-Publikation. Der Sperrtrigger muss nach neuen oder geänderten Kontakten auf die vorgesehene Funktion verweisen und aktiv sein.
 
-Die getrennte [isolierte Gegenprobe](../db/release-candidates/test_duel_replay_preflight.sql) verwendet nur die wiederhergestellte 951-Kopie in CI. Sie verändert nacheinander zwölf Eigenschaften in einer zurückgerollten Transaktion. Den Test und die Installationsskripte niemals auf dem gehosteten Projekt ausführen.
+Für `duel_replays` müssen genau drei Fremdschlüssel bestehen. Die Duellkennung verweist auf `public.duels.id`, beide Teilnehmer auf `public.users.id`. Alle drei UUIDs sind Pflichtfelder. Die Datenbank muss die Schlüssel validiert haben und sofort prüfen. Beim Löschen einer referenzierten Zeile wird der Replay-Eintrag automatisch entfernt. Die Prüfung kontrolliert die internen Trigger auf beiden Seiten jedes Schlüssels. Bei Abweichung meldet der interne Bericht `unsafe-links`. Ein anderer Name der Verknüpfung nach einer Wiederherstellung ist zulässig.
+
+Die getrennte [isolierte Gegenprobe](../db/release-candidates/test_duel_replay_preflight.sql) verwendet nur die wiederhergestellte 951-Kopie in CI. Sie verändert nacheinander zwanzig Eigenschaften in einer zurückgerollten Transaktion. Den Test und die Installationsskripte niemals auf dem gehosteten Projekt ausführen.
 
 Am 17. Dezember 2026 um 19:43 UTC lieferte die rein lesende Katalogprüfung auf RUNNIT-BETA vier fehlende Signaturen, zwei fehlende Tabellen und einen fehlenden Sperrtrigger. Die individuelle Wiedergabe bleibt möglich. Ein späterer positiver Katalogvergleich allein belegt weder das regelmäßige Löschen noch die Wirkung von Widerruf und Sperre über zwei Geräte.
 

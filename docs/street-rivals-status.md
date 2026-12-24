@@ -4,6 +4,12 @@ Stand 24. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Löschung eines Duells und seines Replays
+
+Für einen Upload mit gemeinsamem Replay verlangt der [Serverabgleich](ios-native-preview.md#serverprüfung-für-gemeinsames-replay) die automatische Löschung bei Wegfall des Duells oder eines der beiden Profile. Die [isolierte Probe](street-qa.md#löschung-eines-duells-und-seines-replays) enthält einen Löschtest mit fiktiven Konten und acht zusätzliche Gegenproben. Der lesende Katalogabgleich auf RUNNIT-BETA ergab am 24.12. um 08:49 UTC weiterhin vier fehlende Funktionen, zwei fehlende Tabellen und den fehlenden Sperrtrigger.
+
+Für [7a6bbb5c](https://github.com/Tokioace/Runnit/commit/7a6bbb5c90bb18f2bf20d2d5714c84b28f7f4eed) bestanden sechs Workflows und [3.052 Einzeltests](https://github.com/Tokioace/Runnit/actions/runs/51543856265/job/159299059727). Die echte Wiederherstellung, Serverumstellung und Geräteabnahme bleiben offen.
+
 ## Streckenverlauf ohne Serverzugriff
 
 Beim Öffnen aus „Meine Rennen“ führt der Pfeil wieder zum gewählten Filter. Fehlt der Zugriff auf die Version, bleiben die eigenen gemerkten Zeiten bis zur ausdrücklichen Löschung oder zum Ende der Sitzung erhalten. Die Ansicht zeigt keine alte Geometrie und bietet weder GPS-Start noch Replay an. [Prüfung mit fehlgeschlagener und leerer Antwort](street-qa.md#streckenverlauf-ohne-serverzugriff).

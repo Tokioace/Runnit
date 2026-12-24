@@ -56,6 +56,34 @@ WITH roles AS (
     OR EXISTS(SELECT FROM pg_catalog.pg_policy WHERE polrelid=c.oid)
     OR EXISTS(SELECT FROM pg_catalog.pg_publication_tables WHERE schemaname=n.nspname AND tablename=c.relname)
     THEN 'unsafe-storage'
+  -- Deleting a duel or either profile must remove its private replay.
+  -- PostgreSQL 17 creates two internal triggers on each side per key.
+  -- Check the actual column bindings, independent of generated names.
+  WHEN e.tbl='duel_replays' AND (
+    (SELECT count(*) FROM pg_catalog.pg_constraint fk
+     WHERE fk.conrelid=c.oid AND fk.contype='f')<>3
+    OR EXISTS (
+      SELECT FROM (VALUES ('duel_id','duels'),('lo','users'),('hi','users')) link(col,parent_table)
+      WHERE NOT EXISTS (
+        SELECT FROM pg_catalog.pg_constraint fk
+        JOIN pg_catalog.pg_class parent ON parent.oid=fk.confrelid
+        JOIN pg_catalog.pg_namespace ns ON ns.oid=parent.relnamespace
+        JOIN pg_catalog.pg_attribute src ON src.attrelid=fk.conrelid AND src.attname=link.col
+        JOIN pg_catalog.pg_attribute dst ON dst.attrelid=fk.confrelid AND dst.attname='id'
+        JOIN pg_catalog.pg_trigger tr ON tr.tgconstraint=fk.oid AND tr.tgisinternal
+        WHERE fk.conrelid=c.oid AND fk.contype='f' AND fk.convalidated AND NOT fk.condeferrable
+          AND fk.confdeltype='c' AND fk.confupdtype='a'
+          AND ns.nspname='public' AND parent.relname=link.parent_table
+          AND NOT src.attisdropped AND NOT dst.attisdropped AND src.attnotnull
+          AND src.atttypid='uuid'::regtype AND dst.atttypid='uuid'::regtype
+          AND fk.conkey=ARRAY[src.attnum] AND fk.confkey=ARRAY[dst.attnum]
+        GROUP BY fk.oid
+        HAVING count(*)=4 AND bool_and(tr.tgenabled IN ('O','A'))
+           AND count(*) FILTER (WHERE tr.tgrelid=fk.conrelid)=2
+           AND count(*) FILTER (WHERE tr.tgrelid=fk.confrelid)=2
+      )
+    )
+  ) THEN 'unsafe-links'
   WHEN EXISTS(SELECT FROM pg_catalog.aclexplode(coalesce(c.relacl,pg_catalog.acldefault('r',c.relowner))) a
               WHERE a.grantee<>c.relowner)
     OR EXISTS(SELECT FROM pg_catalog.pg_attribute col CROSS JOIN LATERAL pg_catalog.aclexplode(col.attacl) a

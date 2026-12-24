@@ -19,7 +19,7 @@ BEGIN
  SELECT * INTO STRICT report FROM pg_temp.replay_report;
  SET LOCAL ROLE anon;
  IF public.runnit_replay_capability() IS DISTINCT FROM
-    (CASE WHEN item IS NULL THEN 'runnit/replay-v1'::text END)
+    (CASE WHEN item IS NULL THEN 'runnit/replay-v2'::text END)
  OR public.runnit_street_capability() IS DISTINCT FROM 'runnit/street-v4'
  THEN RAISE EXCEPTION 'Unexpected anonymous replay or Street verdict for %', item; END IF;
  RESET ROLE;
@@ -76,8 +76,39 @@ ROLLBACK TO drift;
 ALTER TABLE runnit_private.rival_contacts DISABLE TRIGGER stop_duel_replays;
 SELECT pg_temp.expect_replay('contact_stop','unsafe-trigger');
 ROLLBACK TO drift;
+-- Each fault is local to this savepoint. Never inspect a replay row.
+ALTER TABLE runnit_private.duel_replays RENAME CONSTRAINT duel_replays_hi_fkey TO restored_profile_fk;
 SELECT pg_temp.expect_replay();
-\echo '[sprint-consent] anonymous replay verdict closed on all 12 catalog changes, Street stayed available'
+ROLLBACK TO drift;
+ALTER TABLE runnit_private.duel_replays DROP CONSTRAINT duel_replays_duel_id_fkey;
+SELECT pg_temp.expect_replay('duel_replays','unsafe-links');
+ROLLBACK TO drift;
+ALTER TABLE runnit_private.duel_replays DROP CONSTRAINT duel_replays_lo_fkey,
+ ADD FOREIGN KEY (lo) REFERENCES public.users(id);
+SELECT pg_temp.expect_replay('duel_replays','unsafe-links');
+ROLLBACK TO drift;
+ALTER TABLE runnit_private.duel_replays DROP CONSTRAINT duel_replays_hi_fkey,
+ ADD FOREIGN KEY (hi) REFERENCES public.duels(id) ON DELETE CASCADE;
+SELECT pg_temp.expect_replay('duel_replays','unsafe-links');
+ROLLBACK TO drift;
+ALTER TABLE runnit_private.duel_replays ALTER COLUMN lo DROP NOT NULL;
+SELECT pg_temp.expect_replay('duel_replays','unsafe-links');
+ROLLBACK TO drift;
+ALTER TABLE runnit_private.duel_replays DROP CONSTRAINT duel_replays_hi_fkey,
+ ADD FOREIGN KEY (hi) REFERENCES public.users(id) ON DELETE CASCADE NOT VALID;
+SELECT pg_temp.expect_replay('duel_replays','unsafe-links');
+ROLLBACK TO drift;
+ALTER TABLE runnit_private.duel_replays ALTER CONSTRAINT duel_replays_duel_id_fkey DEFERRABLE;
+SELECT pg_temp.expect_replay('duel_replays','unsafe-links');
+ROLLBACK TO drift;
+ALTER TABLE runnit_private.duel_replays DISABLE TRIGGER ALL;
+SELECT pg_temp.expect_replay('duel_replays','unsafe-links');
+ROLLBACK TO drift;
+ALTER TABLE public.users DISABLE TRIGGER ALL;
+SELECT pg_temp.expect_replay('duel_replays','unsafe-links');
+ROLLBACK TO drift;
+SELECT pg_temp.expect_replay();
+\echo '[sprint-consent] anonymous replay verdict closed on all 20 catalog changes, Street stayed available'
 
 -- Only the isolated fixture. Model the catalog inside this rollback and
 -- exercise the unmodified operator query. Do not install or run pg_cron.
@@ -120,4 +151,4 @@ SELECT runnit_private.cleanup_duel_replays(100);
 SELECT pg_temp.expect_sweep(true,true,0);
 ROLLBACK;
 \echo [sprint-replay-monitor] simulated schedule, duplicate, pause, stale sweep and backlog verified
-\echo [sprint-replay-catalog] restored match and twelve isolated drift probes verified
+\echo [sprint-replay-catalog] restored match and twenty isolated drift probes verified

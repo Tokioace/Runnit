@@ -539,6 +539,31 @@ $mixed_erasure$;
 ROLLBACK TO SAVEPOINT mixed_replay;
 RELEASE SAVEPOINT mixed_replay;
 RESET ROLE;
+-- A deleted 60 m duel must not erase the other four replay receipts,
+-- either profile or the unrelated 50 m result pair. Synthetic rows only.
+SAVEPOINT erase_duel;
+DO $erase_duel$
+DECLARE
+ target constant uuid:='20000000-0000-4000-8000-000000000092';
+ other constant uuid:='20000000-0000-4000-8000-000000000093';
+ untouched jsonb;
+BEGIN
+ SELECT jsonb_agg(r ORDER BY r.duel_id) INTO untouched FROM runnit_private.duel_replays r
+ WHERE r.duel_id<>target;
+ IF jsonb_array_length(untouched) IS DISTINCT FROM 4
+ OR NOT EXISTS(SELECT FROM runnit_private.duel_replays WHERE duel_id=target AND run_lo IS NOT NULL)
+ THEN RAISE EXCEPTION 'Missing replay cascade fixture'; END IF;
+ DELETE FROM public.duels WHERE id=target;
+ IF NOT FOUND OR EXISTS(SELECT FROM runnit_private.duel_replays WHERE duel_id=target)
+ OR (SELECT jsonb_agg(r ORDER BY r.duel_id) FROM runnit_private.duel_replays r) IS DISTINCT FROM untouched
+ OR (SELECT count(*) FROM public.users WHERE id IN (current_setting('test.a')::uuid,current_setting('test.b')::uuid))<>2
+ OR (SELECT count(*) FROM public.duel_results WHERE duel_id=other)<>2
+ THEN RAISE EXCEPTION 'Incorrect replay cascade for one duel'; END IF;
+END
+$erase_duel$;
+ROLLBACK TO erase_duel;
+RELEASE SAVEPOINT erase_duel;
+\echo [replay-cascade] one 60 m replay removed, four other receipts, two profiles and both 50 m results preserved
 SAVEPOINT erase_profile;
 DELETE FROM auth.users WHERE id=current_setting('test.b')::uuid;
 DO $erasure$
