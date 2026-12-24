@@ -272,11 +272,11 @@ export async function checkTimes(page){
 // the synthetic vault read, never the network or a real Keychain item.
 async function checkCachedProfile(page,vault,key,out,account,origin){
   const member=page.locator('[data-profile=member]')
-  for(const state of ['same','unavailable','signed-out']){
+  for(const state of ['same','unavailable','timeout','signed-out']){
     const signedOut=state==='signed-out'
     await member.waitFor()
     const prior=await member.elementHandle()
-    await page.evaluate(failRead=>{
+    await page.evaluate(mode=>{
       // Like the regional search dialog, this element lives outside #root.
       const probe=document.createElement('div')
       probe.setAttribute('role','dialog')
@@ -286,17 +286,22 @@ async function checkCachedProfile(page,vault,key,out,account,origin){
       const call=bridge.nativePromise
       const hold=new Promise(resolve=>{window.qaReleaseVault=resolve})
       window.qaVaultPending=false
+      window.qaLateVaultReply=false
       bridge.nativePromise=async(plugin,method,options)=>{
         if(plugin==='RunnitSessionVault'&&method==='readSession'){
           bridge.nativePromise=call
           window.qaVaultPending=true
           await hold
-          if(failRead)throw Error('Synthetic vault unavailable')
+          if(mode==='unavailable')throw Error('Synthetic vault unavailable')
+          if(mode==='timeout'){
+            window.qaLateVaultReply=true
+            return {value:null}
+          }
         }
         return call(plugin,method,options)
       }
       window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}))
-    },state==='unavailable')
+    },state)
     assert.equal(await page.locator('#root').evaluate(node=>getComputedStyle(node).opacity),'0')
     const portal=page.locator('#qa-region-portal')
     assert.equal(await portal.evaluate(node=>getComputedStyle(node).opacity),'0')
@@ -315,7 +320,9 @@ async function checkCachedProfile(page,vault,key,out,account,origin){
       assert.ok(await shield.isVisible())
       if(signedOut)await page.screenshot({path:resolve(out,'account-session-check.png'),animations:'disabled'})
     }finally{
-      await page.evaluate(()=>window.qaReleaseVault())
+      // The timeout case holds the bridge response past a successful
+      // retry. A deadline on the UI alone would leave the SDK lock held.
+      if(state!=='timeout')await page.evaluate(()=>window.qaReleaseVault())
     }
     await page.waitForFunction(()=>getComputedStyle(document.getElementById('root')).opacity==='1')
     assert.equal(await portal.evaluate(node=>getComputedStyle(node).opacity),'1')
@@ -330,7 +337,7 @@ async function checkCachedProfile(page,vault,key,out,account,origin){
       await page.locator('.sr-board-body p').filter({hasText:'Noch keine öffentliche 1v1-Zeit.'}).waitFor()
       assert.ok(account.guestBoardRead())
       await page.screenshot({path:resolve(out,'account-after-logout.png'),animations:'disabled'})
-    }else if(state==='unavailable'){
+    }else if(state==='unavailable'||state==='timeout'){
       const retry=page.getByRole('button',{name:'Erneut versuchen',exact:true})
       await retry.waitFor()
       assert.equal(page.url(),origin+'/profile')
@@ -338,9 +345,19 @@ async function checkCachedProfile(page,vault,key,out,account,origin){
       assert.doesNotMatch(await page.locator('#root').innerText(),/AeroPilot|12,34 s|8,12 s/)
       assert.equal(await page.getByRole('link',{name:'Zur Anmeldung'}).getAttribute('href'),'/login?next=%2Fprofile')
       assert.ok(account.stored(vault.get(key)))
-      await page.screenshot({path:resolve(out,'account-vault-unavailable.png'),animations:'disabled'})
+      if(state==='unavailable')await page.screenshot({path:resolve(out,'account-vault-unavailable.png'),animations:'disabled'})
       await retry.click()
       await checkTimes(page)
+      if(state==='timeout'){
+        assert.equal(await page.evaluate(()=>window.qaLateVaultReply),false)
+        await page.evaluate(()=>window.qaReleaseVault())
+        await page.waitForFunction(()=>window.qaLateVaultReply)
+        await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))))
+        await checkTimes(page)
+        assert.equal(account.counts().refreshes,1)
+        await page.screenshot({path:resolve(out,'account-vault-recovered.png'),animations:'disabled'})
+        console.log('Late empty vault reply ignored after retry, 951 profile and 60 m history restored')
+      }
       assert.equal(page.url(),origin+'/profile')
       assert.ok(account.stored(vault.get(key)))
     }else{

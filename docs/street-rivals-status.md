@@ -1,8 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 23. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 24. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
+
+## Erneute Anmeldung nach ausbleibender Schlüsselbundantwort
+
+Für [5d236d10](https://github.com/Tokioace/Runnit/commit/5d236d101e4d5923a3da266a1192b3295dea32b0) bestanden alle sechs Workflows einschließlich [3 039 Tests](https://github.com/Tokioace/Runnit/actions/runs/51468287993) und [Wiederherstellungsprüfung](https://github.com/Tokioace/Runnit/actions/runs/51468287945).
+
+Eine ausbleibende Antwort des Schlüsselbunds hielt im SDK-Test die Sitzungssperre über die Wartezeit der Oberfläche hinaus. Jetzt endet der einzelne Leseversuch nach acht Sekunden. Im lokalen Test konnte das SDK dieselbe Sitzung erneut lesen und eine verspätete leere Antwort ignorieren. Schreiben und Löschen bleiben unverändert. Die [Abnahme](street-qa.md#ausbleibende-schlüsselbundantwort) mit dem echten iOS-Schlüsselbund nach dem Update von 951 steht aus.
 
 ## Kontoverknüpfungen nach Wiederherstellung
 

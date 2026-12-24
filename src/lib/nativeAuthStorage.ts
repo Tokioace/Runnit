@@ -1,3 +1,5 @@
+import {withRequestDeadline} from './requestDeadline.ts';
+
 // Native session storage for the bundled iOS WebView only. No dependency in the
 // browser bundle on a secure-storage plugin's insecure web fallback.
 type Bridge = { nativePromise(plugin:string, method:string, options:Record<string,string>): Promise<unknown> };
@@ -22,7 +24,11 @@ export function purgeLegacyNativeAuth(storage:StorageLike):void {
 }
 export function createNativeAuthStorage(bridge:Bridge) {
   const invoke = async (method:string, options:Record<string,string>) => {
-    try { return await bridge.nativePromise('RunnitSessionVault',method,options); }
+    // Auth holds its session lock while reading. Bound the read inside the
+    // SDK, before the screen's 15 s deadline, so retry can take that lock.
+    // A missing reply is never an empty vault. Do not race writes or deletes.
+    const call = () => bridge.nativePromise('RunnitSessionVault',method,options);
+    try { return await (method==='readSession' ? withRequestDeadline(call,8000) : call()); }
     catch { throw new Error('Native session storage unavailable'); }
   };
   return {

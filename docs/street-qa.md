@@ -1,5 +1,11 @@
 # Lokale Abnahme für Street Rivals
 
+## Ausbleibende Schlüsselbundantwort
+
+Bei der Rückkehr zum Profil eine Antwort von `readSession` zurückhalten. Nach acht Sekunden muss „Erneut versuchen“ verfügbar sein, ohne private Daten anzuzeigen. Den Versuch starten, bevor die erste Antwort eintrifft. Dasselbe Profil mit der 60-m-Zeit von 8,12 s muss auch nach der verspäteten leeren Antwort sichtbar bleiben. Anschließend eine echte Abmeldung im Testkonto simulieren und den Wechsel zum Gast prüfen.
+
+`tests/nativeVaultRecovery.test.mjs` prüft die Freigabe der Sperre im Supabase-SDK. `tests/nativeAuthStorage.test.mjs` prüft, dass Schreiben und Löschen weiter auf die Bestätigung warten. `scripts/qa-ios-relogin.mjs` nutzt das synthetische 951-Konto in Chromium. Auf dem iPhone bleiben das Update über die bestehende Installation, Sperren, Entsperren und ein Kaltstart mit demselben Konto offen.
+
 ## Schneller Rückweg
 
 Mit `node --test tests/accountRouteHistory.test.mjs tests/accountRouteTraining.test.mjs tests/streetRaceService.test.mjs` die Wende zwischen den Messpunkten prüfen. Für 100 m hin und zurück mit synthetischen 10 m/s und Messungen im Sekundenabstand den ersten Punkt nach dem Start um 300, 500 und 600 ms versetzen. Bei 500 ms und ±3 m muss nach zweimal 95 m der Punkt bei 85 m als 115 m Fortschritt erkannt werden. Bei ±10 m bleibt der Vergleich einen weiteren Punkt lang aus. Nach 20 s die 22 ursprünglichen Zeitstempel im privaten Verlauf mit dem Streckenrechner des Testservers vergleichen. Nur Meter und Millisekunden dürfen im Replay stehen.

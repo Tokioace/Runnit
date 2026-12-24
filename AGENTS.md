@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 23.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals`
+Stand 24.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals`
 
 ## Jetzt einsteigen
 
@@ -13,6 +13,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 - Vor der nächsten Änderung den offenen Entwurf samt Annotationen prüfen. Gescheiterte Checks zuerst im selben Zweig korrigieren. Bei grünem Stand sofort den folgenden Integrationsschritt im Zweig umsetzen.
 
 ## Nächster verbindlicher Schritt
+
+Beim Update von 951 die [ausbleibende Schlüsselbundantwort](docs/street-qa.md#ausbleibende-schlüsselbundantwort) berücksichtigen. Nach Entsperren und erneutem Versuch müssen Konto, Profil und Verlauf erhalten bleiben. Das auf dem iPhone prüfen.
 
 Die [Kontoverknüpfungen nach Wiederherstellung](docs/fresh-database-rehearsal.md#account-links-after-restore) getrennt von der reinen Strukturprüfung auf RUNNIT-BETA behandeln. Bei RNAUT stoppen. Eine erfolgreiche Strukturprüfung belegt weder eine wiederherstellbare Sicherung noch die Anmeldung nach dem Update.
 
