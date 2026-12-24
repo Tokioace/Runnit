@@ -1,3 +1,4 @@
+import { withRequestDeadline } from './requestDeadline.ts';
 import { createAuthSessionLifetime, matchesRaceSession } from './authSessionLifetime.ts';
 
 type Permit = {
@@ -51,15 +52,20 @@ function rejectsRefresh(status: number, data: unknown) {
 function createSessionRefresh(request: typeof fetch, read?: ReadSession): typeof fetch {
   let retryAt = 0;
   const unavailable = () => new Response(null, { status: 503 });
-  return async (input, init) => {
-    if (Date.now() < retryAt) return unavailable();
-    try {
+  return (input, init) => {
+    if (Date.now() < retryAt) return Promise.resolve(unavailable());
+    const parent = init?.signal ?? (input instanceof Request ? input.signal : undefined);
+    // The SDK owns its session lock until this attempt settles. Bound both
+    // headers and body, even if a suspended WebView ignores cancellation.
+    // Retry stays with Auth. A timeout is never proof of a revoked login.
+    return withRequestDeadline(async signal => {
       const bound = await bindRefresh(read, init?.body);
-      if (!bound) return unavailable();
-      const response = await request(input, { ...init, redirect: 'error', cache: 'no-store' });
+      if (!bound || signal.aborted || Date.now() < retryAt) return unavailable();
+      const response = await request(input, { ...init, signal, redirect: 'error', cache: 'no-store' });
+      if (signal.aborted) return unavailable();
       const status = response.status;
       if (status === 429 || status === 503) {
-        if (!await bound.current()) return unavailable();
+        if (!await bound.current() || signal.aborted) return unavailable();
         const after = response.headers.get('retry-after')?.trim();
         const now = Date.now();
         const until = !after ? NaN : /^\d+$/.test(after) ? now + Number(after) * 1000 : Date.parse(after);
@@ -71,6 +77,7 @@ function createSessionRefresh(request: typeof fetch, read?: ReadSession): typeof
       // Fetch resolves at headers. Wait for the entire body even on rejection:
       // a stale 400 could otherwise clear the replacement login during parsing.
       const bytes = await response.arrayBuffer();
+      if (signal.aborted) return unavailable();
       const data = JSON.parse(new TextDecoder().decode(bytes));
       if (!response.ok) {
         if (!rejectsRefresh(status, data)) return unavailable();
@@ -82,8 +89,8 @@ function createSessionRefresh(request: typeof fetch, read?: ReadSession): typeof
             (data.expires_at !== undefined && (!Number.isSafeInteger(data.expires_at) || data.expires_at <= 0)) ||
             (bound.session && !matchesRaceSession(bound.session, data))) return unavailable();
       }
-      return await bound.current() ? new Response(bytes, response) : unavailable();
-    } catch { return unavailable(); }
+      return await bound.current() && !signal.aborted ? new Response(bytes, response) : unavailable();
+    }, 8000, parent).catch(unavailable);
   };
 }
 

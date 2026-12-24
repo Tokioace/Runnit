@@ -378,6 +378,62 @@ for (const status of [200,400]) test('changing the browser login during a stream
   }
 });
 
+test('a late vault reply cannot dispatch a timed-out refresh or throttle the next attempt',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  const saved=JSON.stringify(login());
+  const init={method:'POST',body:JSON.stringify({refresh_token:'fixture'})};
+  for(const phase of ['before','after']){
+    let calls=0,reads=0;
+    const pending=Promise.withResolvers(),waiting=Promise.withResolvers();
+    const transport=createAccountAuthTransport(async()=>{
+      calls++;
+      if(phase==='after'&&calls===1)return new Response(null,{status:429,headers:{'Retry-After':'300'}});
+      return Response.json({...login(),expires_in:3600});
+    },origin,undefined,async()=>{
+      if(++reads===(phase==='before'?1:2)){
+        waiting.resolve();
+        return pending.promise;
+      }
+      return saved;
+    });
+    const first=transport.fetch(renewal,init);
+    await waiting.promise;
+    t.mock.timers.tick(8000);
+    assert.equal((await first).status,503);
+    pending.resolve(saved);
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(calls,phase==='before'?0:1);
+    assert.equal((await transport.fetch(renewal,init)).status,200);
+    assert.equal(calls,phase==='before'?1:2);
+  }
+});
+
+test('a cancelled refresh cannot apply a late rate limit or block a new login',async()=>{
+  for(const source of ['request','init']){
+    const controller=new AbortController();
+    const started=Promise.withResolvers(),pending=Promise.withResolvers();
+    let calls=0;
+    const transport=createAccountAuthTransport(async(_input,options)=>{
+      if(++calls!==1)return Response.json({...login(2),expires_in:3600});
+      started.resolve(options.signal);
+      return pending.promise;
+    },origin);
+    const init={method:'POST',signal:controller.signal};
+    const request=source==='request'?new Request(renewal,init):renewal;
+    const send=()=>transport.fetch(request,source==='init'?init:undefined);
+    const first=send();
+    const signal=await started.promise;
+    controller.abort();
+    assert.equal(signal.aborted,true);
+    assert.equal((await first).status,503);
+    pending.resolve(new Response(null,{status:429,headers:{'Retry-After':'300'}}));
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal((await send()).status,503);
+    assert.equal(calls,1);
+    assert.equal((await transport.fetch(renewal,{method:'POST'})).status,200);
+  }
+});
+
 test('a late Retry-After cannot block a replacement login, and a failed vault read does not contact Auth',async()=>{
   let saved=login(),calls=0;
   const request=async()=>{

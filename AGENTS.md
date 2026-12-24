@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Bei [verzögerter Anmeldung nach dem Update](docs/street-qa.md#verzögerte-anmeldung-nach-dem-update) die Rückkehr aus dem Hintergrund mit abgelaufener Sitzung und stockender Verbindung auf einem iPhone prüfen. Der Browserlauf verwendet einen simulierten Schlüsselbund. Keine echte Anmeldung oder Schlüssel aus dem Gerät exportieren.
+
 Bei [Trainingsplatz und Sitzungswechsel](docs/street-qa.md#trainingsplatz-und-sitzungswechsel) die automatische Erneuerung einer Anmeldung und den Wechsel zu einem neuen Login getrennt prüfen. Vor der Geräteprüfung müssen auf dem freigegebenen Ziel die Serverfunktionen für die gemeinsame Sperre vorhanden sein.
 
 Beim [gemeinsamen Startschutz](docs/street-qa.md#gemeinsamer-startschutz) die Reservierung für Training und die 1v1-Zulassung zusammen prüfen. Die Kennung `runnit/street-v5` setzt beides voraus. Auf RUNNIT-BETA fehlten am 24.12. um 21:54 UTC alle 16 geprüften Street-Signaturen. Vor der freigegebenen Umstellung Sicherung und Wiederherstellung privat prüfen. Keine echten Konten im Testbetrieb verwenden.

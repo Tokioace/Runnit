@@ -247,7 +247,7 @@ function refreshFixture(t){
    // Exhaust this request's backoff window without sleeping.
    now+=31000;
    requests.push([url,init.method,JSON.parse(init.body)]);
-   return reply(renewed());
+   return reply(renewed(),init.signal);
   },base,undefined,()=>nativeSessionVault().getItem(key));
   const {auth}=createClient(base,'synthetic',{
    auth:{storage:nativeAuthStorageForWindow(),persistSession:true,detectSessionInUrl:false,autoRefreshToken:true},
@@ -322,6 +322,59 @@ for(const [kind,reply] of [
   assert.deepEqual(JSON.parse(f.stored()),restart.session);
  });
 }
+
+for(const mode of ['headers','body'])test('a stalled '+mode+' refresh releases the 951 login for a later foreground recovery',async t=>{
+ const f=refreshFixture(t);
+ const stalled=deferred(),delayed=deferred();
+ t.after(()=>delayed.resolve(new Response(null,{status:503})));
+ // Advance the transport timer without also firing the SDK's independent
+ // zero-delay startup and foreground refresh ticks inside its session lock.
+ const schedule=globalThis.setTimeout;
+ t.mock.method(globalThis,'setTimeout',(fn,ms,...args)=>schedule(fn,ms===0?60000:ms,...args));
+ let slow=true;
+ const result=await f.boot((session,signal)=>{
+  if(!slow)return Response.json(session);
+  if(mode==='headers'){
+   stalled.resolve(signal);
+   return delayed.promise;
+  }
+  const response=Response.json({code:'refresh_token_not_found'},{status:400});
+  response.arrayBuffer=async()=>{
+   stalled.resolve(signal);
+   await delayed.promise;
+   return new TextEncoder().encode(JSON.stringify({code:'refresh_token_not_found'})).buffer;
+  };
+  return response;
+ },async(change,events,requests)=>{
+  const original=f.stored(),before=events.slice();
+  await change('hidden');
+  const suspended=change('visible',3601000);
+  const signal=await stalled.promise;
+  t.mock.timers.tick(7999);
+  assert.equal(signal?.aborted,false);
+  t.mock.timers.tick(1);
+  assert.equal(signal.aborted,true);
+  await suspended;
+  assert.equal(requests.length,1);
+  assert.deepEqual(f.mutations,[]);
+  assert.equal(f.stored(),original);
+  assert.deepEqual(events,before);
+  slow=false;
+  await change('hidden');
+  await change('visible');
+  const recovered=f.stored();
+  assert.equal(JSON.parse(recovered).refresh_token,'rotated');
+  const writes=f.mutations.slice();
+  delayed.resolve(Response.json({code:'refresh_token_not_found'},{status:400}));
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(f.stored(),recovered);
+  assert.deepEqual(f.mutations,writes);
+  assert.deepEqual(events,[...before,['TOKEN_REFRESHED',f.id]]);
+ });
+ assert.equal(result.error,null);
+ assert.equal(result.attempts,2);
+ assert.deepEqual(result.session,JSON.parse(f.stored()));
+});
 
 test('951 vault survives 425 on foreground and refreshes on the next return without restarting',async t=>{
  const f=refreshFixture(t);

@@ -4,6 +4,12 @@ Stand 24. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Verzögerte Anmeldung nach dem Update
+
+Bei einer blockierten Antwort auf die Erneuerung konnte die Anmeldesperre des SDK trotz einer sichtbaren Wiederholungsoption belegt bleiben. Jeder Erneuerungsversuch ist jetzt auf acht Sekunden begrenzt. Das umfasst die Sitzungsprüfung und den Empfang der ganzen Antwort. Eine Zeitüberschreitung lässt die gespeicherte Anmeldung bestehen. Über einen weiteren Versuch entscheidet das SDK.
+
+In der [lokalen Prüfung](street-qa.md#verzögerte-anmeldung-nach-dem-update) erholte sich die Sitzung beim nächsten Wechsel in den Vordergrund. Eine verspätete Ablehnung änderte die erneuerte Sitzung nicht. 146 gezielte Tests und die TypeScript-Prüfung bestanden. Die iPhone-Prüfung mit dem echten Schlüsselbund und einem Netzwechsel bleibt offen.
+
 ## Trainingsplatz und Sitzungswechsel
 
 Die Streckenprüfung verwendet dieselbe Prüfung der Sitzungsdauer wie die Duellanmeldung. Erneuert sich die Anmeldung während einer bestätigten Reservierung oder Verlängerung, bleibt die spätere Freigabe an den zuletzt geprüften Zugang derselben Sitzung gebunden. Ein Kontowechsel übernimmt den Trainingsplatz nicht. Die Freigabe bei Netzverlust bleibt ein Versuch. Der Server beendet eine unbestätigte Verlängerung spätestens 60 Sekunden nach der letzten erfolgreichen Reservierung oder Verlängerung.

@@ -34,6 +34,10 @@ Retry keeps the subscription and rejoins a pending SDK read when the caller has 
 
 For device acceptance, use the existing installation with a previously authenticated test account. Let the access token expire, launch offline and verify the recovery screen without a guest transition. Restore connectivity, retry and check the original profile, account preferences and archived runs. Check sign-out separately while a restore is pending. No browser fixture certifies Keychain storage or actual iOS connectivity.
 
+### Session renewal after a stalled response
+
+Each refresh attempt has an eight-second deadline, including the storage checks and the response body. The SDK handles retries. A timeout alone cannot clear the 951 login. The [upgrade checks](street-qa.md#verzögerte-anmeldung-nach-dem-update) also cover a delayed rejection after successful recovery. The deadline does not apply to Keychain writes or deletes. Device suspension and SDK backoff can extend the overall wait.
+
 ### V322 · Legacy session cleanup
 
 The native adapter inspects key names in both WebView storage areas before the first SDK operation. It snapshots matching names separately in each store before removing them. This avoids skipping entries if WebKit changes the key order after a removal. The existing allowlist covers Supabase session, user and code verifier entries, including former project prefixes. A denied getter or removal cannot prevent an attempt in the other store. The cleanup stays best effort. It never imports a legacy value or issues a Keychain write.

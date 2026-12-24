@@ -378,6 +378,21 @@ async function checkPause({browser,root,out,pausedVault,key,proof,origin,serve,a
       const before=account.counts()
       const lateBridge=start===1&&!rejected
       const page=await regularPage({ctx,root,vault,key,origin,serve,account,failures,lateBridge})
+      // The old WebView transport can hang after dispatch and deliver a
+      // rejection after Auth has already rotated the same login. Hold only
+      // the first refresh, without recording credentials or session data.
+      const stall=start===0&&!rejected
+      if(stall)await page.addInitScript(endpoint=>{
+        const request=window.fetch.bind(window)
+        window.fetch=(url,options)=>{
+          const address=url instanceof Request?url.url:String(url)
+          if(address!==endpoint||window.qaLateRefresh)return request(url,options)
+          return new Promise(resolve=>{
+            options.signal.addEventListener('abort',()=>{window.qaRefreshAborted=true},{once:true})
+            window.qaLateRefresh=()=>resolve(Response.json({code:'refresh_token_not_found'},{status:400}))
+          })
+        }
+      },backend+'/auth/v1/token?grant_type=refresh_token')
       if(rejected)await page.addInitScript(()=>{
         window.qaMemberShown=false
         new MutationObserver(records=>{
@@ -388,6 +403,12 @@ async function checkPause({browser,root,out,pausedVault,key,proof,origin,serve,a
         }).observe(document,{childList:true,subtree:true})
       })
       await page.goto(origin+'/profile')
+      if(stall){
+        await page.waitForFunction(()=>typeof window.qaLateRefresh==='function')
+        assert.ok(vault.get(key)===pausedVault.get(key))
+        assert.deepEqual(account.counts(),before)
+        await page.waitForFunction(()=>window.qaRefreshAborted)
+      }
       if(lateBridge){
         const retry=page.getByRole('button',{name:'Erneut versuchen',exact:true})
         await retry.waitFor()
@@ -448,6 +469,17 @@ async function checkPause({browser,root,out,pausedVault,key,proof,origin,serve,a
         assert.deepEqual(account.counts(),{refreshes:1,profiles:0,duels:0,interruptions:0})
       }else{
         await checkTimes(page)
+        if(stall){
+          const recovered=vault.get(key)
+          assert.ok(account.stored(recovered))
+          await page.evaluate(async()=>{
+            window.qaLateRefresh()
+            await new Promise(resolve=>setTimeout(resolve,0))
+          })
+          await checkTimes(page)
+          assert.ok(vault.get(key)===recovered)
+          console.log('Stalled 951 refresh expired, late rejection ignored, profile and run times preserved')
+        }
         if(lateBridge){
           await page.screenshot({path:resolve(out,'account-reopened.png'),animations:'disabled'})
           console.log('Cold start resumed from the protected vault without a tap or a second sign-in')

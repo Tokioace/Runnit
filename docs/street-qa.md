@@ -1,5 +1,12 @@
 # Lokale Abnahme für Street Rivals
 
+## Verzögerte Anmeldung nach dem Update
+
+1. Im [SDK-Test](../tests/authSnapshotOrdering.test.mjs) die Sitzung aus Build 951 im Hintergrund ablaufen lassen. Einmal die ganze Antwort, einmal nur den restlichen Inhalt der Antwort zurückhalten. Nach acht Sekunden endet der einzelne Versuch. Der Schlüsselbund bleibt erhalten. Bei der nächsten Rückkehr muss die Erneuerung derselben Sitzung möglich sein. Eine verspätete Ablehnung darf den neuen Stand nicht löschen.
+2. Im [Transporttest](../tests/accountAuthTransport.test.mjs) die Schlüsselbundabfrage vor und nach dem Versand verzögern. Nach Fristablauf keine verspätete Anfrage und keine Sperrzeit aus einer veralteten Antwort übernehmen. Den Abbruch über ein Request-Objekt und über die Optionen testen.
+3. Im [Browserlauf](../scripts/qa-ios-relogin.mjs) die erste Erneuerung ohne Antwort lassen. Nach der Zeitüberschreitung und zwei vorübergehenden HTTP-Fehlern dieselbe Anmeldung wiederherstellen. Danach die alte Ablehnung zustellen und Profil, 60-m-Zeit und erneuten Start prüfen. Eine aktuelle, eindeutige Ablehnung muss weiterhin abmelden.
+4. Mit einem freigegebenen Testkonto auf einem iPhone während der Erneuerung das Netz wechseln. Nach der Rückkehr Profil, 60-m-Verlauf, lokalen Lauf und Einstellungen mit dem Ausgangsstand vergleichen. Die acht Sekunden gelten je Versuch. Automatische Wiederholungen und eine pausierte App können die Wartezeit verlängern.
+
 ## Trainingsplatz und Sitzungswechsel
 
 1. Im [App-Test](../tests/routeTrainingSlot.test.mjs) Anmeldung vor der Duellabfrage, während einer Reservierung und bei Verlängerung ablaufen lassen. Ohne bestätigte Anmeldung darf kein neuer Platz entstehen. Bei unklarer Antwort die ursprüngliche Reservierung einmal freigeben. Standortbeobachtungen nach Abbruch verwerfen.
