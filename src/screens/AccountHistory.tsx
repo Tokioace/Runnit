@@ -7,7 +7,9 @@ import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ChartNoAxesCombined, ChevronRight, Flag, History, Play, RotateCcw, Timer } from 'lucide-react';
 import { useRunnerHistory } from '../hooks/useRunnerHistory';
-import { duelComparison } from '../lib/raceTimeDisplay';
+import { duelComparison, formatRaceClock } from '../lib/raceTimeDisplay';
+import { rememberedCourses } from '../lib/accountRouteHistory';
+import { km } from '../street/courseUnits';
 import { accountHistory, type HistoryRun } from '../lib/accountHistory';
 import { closeHistorySelection, selectedRun } from '../lib/historySelection';
 import { isSprintDistance, SPRINT_DISTANCES } from '../lib/sprintDistance';
@@ -85,6 +87,10 @@ function PersonalRuns({userId,session}:Props){
   const key=selection===undefined&&hint?hint.mode+':'+hint.id:selection?.session===session?selection.key:null;
   const ready=!loading&&!error;
   const selected=ready&&key?visible.find(row=>rowKey(row)===key):undefined;
+  // Training is optional and session-only. A missing sprint list must
+  // neither hide these entries nor turn them into ranked results.
+  const courses=rememberedCourses(session);
+  const showCourses=!distance&&!selected&&courses.length>0;
   // Keep one control per duel across filters and refreshes, including
   // when a failed read temporarily removes the selected result.
   const withdrawals=new Map<string,{distance:number;date:string}>();
@@ -183,7 +189,7 @@ function PersonalRuns({userId,session}:Props){
         <p role="status">Direktauswahl nicht verfügbar.{visible.length>0?' Wähle einen Lauf aus der Liste.':''}</p>}
       {key&&!selected&&<p role="status">Der Lauf ist nicht mehr in der aktuellen Liste.</p>}
       {selected&&<HistoricalFinish key={rowKey(selected)} run={selected} gap={gap(selected)}/>}
-      {runs.length>0&&<div className="aero-glass st-filters" role="group" aria-label="Läufe anzeigen">
+      {(runs.length>0||courses.length>0)&&<div className="aero-glass st-filters" role="group" aria-label="Läufe anzeigen">
         {options.map(label=><button key={label} aria-pressed={choice===label} onClick={()=>filter(label)}>{label}</button>)}
       </div>}
       {!selected&&delta!==null&&<section className="aero-glass st-trend">
@@ -192,7 +198,7 @@ function PersonalRuns({userId,session}:Props){
           <strong>{delta===0?'Gleich schnell':boardMargin(Math.abs(delta))+(delta<0?' schneller':' langsamer')}</strong>
         </>}/>
       </section>}
-      {!runs.length&&!routes?<FirstRun key={distance??0} search={query.toString()}/>:
+      {!visible.length&&showCourses?null:!runs.length&&!routes?<FirstRun key={distance??0} search={query.toString()}/>:
         <section className="aero-glass st-box st-ledger">
           {!feature&&visible.length>0&&<small>{visible.length} {visible.length===1?'Lauf':'Läufe'} · Geladene Zeiten</small>}
           {!visible.length&&<>
@@ -223,6 +229,19 @@ function PersonalRuns({userId,session}:Props){
           </Link>}
         </section>}
     </>}
+    {showCourses&&<section className="aero-glass st-box st-ledger account-courses" aria-label="Gemerkte Streckentrainings">
+      <h2>Streckentraining</h2>
+      <p>Nur diese Sitzung · Ohne Wertung</p>
+      {courses.map(({id,meters,lastMs,bestMs})=>
+        <Link key={id} className="st-row" to={'/routes?id='+encodeURIComponent(id)}>
+          <i data-mode="route" aria-hidden/>
+          <span>{km(meters)}<small>{id.startsWith('local-')?'Entwurf':id.startsWith('shared-')?'Community':'Privat'}</small></span>
+          <strong><small>Zuletzt</small>{formatRaceClock(lastMs)}</strong>
+          <strong><small>Bestzeit</small>{formatRaceClock(bestMs)}</strong>
+          <ChevronRight size={16} aria-hidden/>
+        </Link>)}
+      <Link to="/routes" className="aero-button"><Flag size={17} aria-hidden/>Alle Strecken</Link>
+    </section>}
   </div>
   <footer><Link to="/stats?view=week" className="aero-glass account-stats"><ChartNoAxesCombined size={20}/>Statistik und Wochenziel<ChevronRight size={18}/></Link>
     {/* A failed probe may suspend a new share, never an existing withdrawal. */}

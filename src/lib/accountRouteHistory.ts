@@ -40,6 +40,16 @@ export function readRouteHistory(signal: AbortSignal, {id, meters}: Version): Ro
   return structuredClone(entry.history);
 }
 
+// This list is private to the current login. Do not copy the replay, fetch
+// course names or change which version is evicted by the next recording.
+export function rememberedCourses(signal: AbortSignal) {
+  const entries = !signal.aborted && sessions.get(signal)?.entries;
+  if (!entries) return [];
+  return Array.from(entries).reverse().flatMap(([id, {meters, history}]) =>
+    history.best && history.times.length
+      ? [{id, meters, lastMs: history.times[0], bestMs: history.best.ms}] : []);
+}
+
 export function clearRouteHistory(signal: AbortSignal, id: string) {
   const session = sessions.get(signal);
   if (session?.active?.id === id) session.active.discard();

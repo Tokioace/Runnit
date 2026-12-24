@@ -1,5 +1,11 @@
 # Lokale Abnahme für Street Rivals
 
+## Streckentraining in Meine Rennen
+
+Im [Browserlauf](../scripts/qa-route-training.mjs) ein privates Streckentraining ohne bisherige Sprintzeiten für diese Sitzung merken. Über Profil und „Meine Rennen“ zunächst „Alle“, danach „60 m“ und „Routen“ wählen. Nur bei „Alle“ und „Routen“ dürfen letzte Zeit und Bestzeit der Strecke sichtbar sein. Beim Öffnen muss die App Anmeldung und Version erneut prüfen. Kein automatischer GPS-Start und keine automatische Wiedergabe. Nach dem Löschen des Trainingsverlaufs darf es keinen Eintrag mehr geben.
+
+Mit [zwei getrennten Sitzungen](../tests/accountRouteHistory.test.mjs) die gleiche Streckenkennung verwenden. Abweichende Zeiten, private und geteilte Version, Abmelden und Löschen getrennt prüfen. Die Zusammenfassung darf keine GPS-Daten oder Replay-Punkte enthalten. Auf einem iPhone zusätzlich den Kontowechsel sowie den Fall prüfen, dass die Strecke zwischenzeitlich auf einem zweiten Gerät entfernt wurde. Dann darf die alte Karte nicht erscheinen.
+
 ## Streckenviertel im Replay
 
 In einer angemeldeten Sitzung die Aufzeichnung für eine private Strecke wählen. Nach dem Zieleinlauf über „Zur Strecke“ das Replay öffnen. Während der Wiedergabe zu 75 %, Start, Ziel, 25 % und 50 % wechseln. Jede Auswahl pausiert den Spieler. Uhr, Regler, Markierung auf der Strecke und hervorgehobene Taste müssen zusammenpassen. Nach dem Spulen bis zum Ende muss „Ziel“ ausgewählt sein.

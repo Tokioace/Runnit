@@ -4,6 +4,12 @@ Stand 24. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Streckentraining in Meine Rennen
+
+Über „Profil“ und „Meine Rennen“ lassen sich gemerkte Streckentrainings unter „Alle“ und „Routen“ wieder öffnen, auch ohne gespeicherten Sprint. Die Übersicht zeigt Distanz, Art der Strecke, letzte Zeit und Bestzeit aus der aktuellen Anmeldung. Beim Öffnen gelten die bisherigen Zugriffsprüfungen für die gewählte Version. Beim Abmelden oder App-Neustart verfallen diese Trainings wie bisher. Sprintwertung und Serverdaten bleiben unverändert. [Prüfung mit getrennten Sitzungen](street-qa.md#streckentraining-in-meine-rennen).
+
+Für [5c3c1727](https://github.com/Tokioace/Runnit/commit/5c3c1727850bf33e06355969efa5c4a5074428b5) bestanden alle sechs Workflows und [3.050 Tests](https://github.com/Tokioace/Runnit/actions/runs/51525731042/job/159239891628). Die [Browserprüfung](https://github.com/Tokioace/Runnit/actions/runs/51525730993/job/159239892521) bestätigte die Sprünge zu den Streckenvierteln auf 320 und 390 Pixel breiten Ansichten. Der signierte Test auf iPhones bleibt offen.
+
 ## Streckenviertel im Replay
 
 Im Replay der persönlichen Streckenbestzeit kann man zu Start, 25 %, 50 %, 75 % und Ziel springen. Der Spieler hält an und zeigt den Zeitpunkt der ersten Passage. Die Zwischenwerte sind aus dem aufgezeichneten Fortschritt interpoliert. Die [Bedienprüfung](street-qa.md#streckenviertel-im-replay) umfasst die schmale Ansicht und einen Rückweg auf derselben Strecke. Der Umfang der Speicherung bleibt unverändert. Bedienung und VoiceOver auf einem iPhone stehen aus.

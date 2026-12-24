@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { accountSprintProfile } from '../src/lib/accountSprintProfile.ts';
-import { clearRouteHistory, createRouteRecorder, pinRouteAward, readRouteHistory, routeAward } from '../src/lib/accountRouteHistory.ts';
+import { clearRouteHistory, createRouteRecorder, pinRouteAward, readRouteHistory, rememberedCourses, routeAward } from '../src/lib/accountRouteHistory.ts';
 import { createAccountRouteTraining } from '../src/lib/accountRouteTraining.ts';
 import { atTime, lengthOf, routeTracker } from '../src/street/geometry.ts';
 
@@ -240,6 +240,31 @@ test('attempt cancellation, replacement, version deletion and session rotation s
   assert.deepEqual(readRouteHistory(signal(), fork), {times:[]});
 });
 
+test('remembered training summaries stay inside one login and contain no route or replay data', () => {
+  const first = new AbortController(), second = signal();
+  const id = crypto.randomUUID();
+  const own = {id, meters:100}, shared = {...own,id:'shared-'+id};
+  const active = createRouteRecorder(first.signal, own, signal());
+  active(start);
+  assert.deepEqual(rememberedCourses(first.signal), []);
+  finish(first.signal, own);
+  finish(first.signal, own, 12000);
+  finish(first.signal, shared, 11000);
+  const rows = rememberedCourses(first.signal);
+  assert.deepEqual(rows, [
+    {...shared,lastMs:11000,bestMs:11000},
+    {...own,lastMs:12000,bestMs:10000},
+  ]);
+  rows[1].bestMs = 1;
+  assert.deepEqual(rememberedCourses(second), []);
+  finish(second, own, 13000);
+  clearRouteHistory(first.signal, shared.id);
+  assert.deepEqual(rememberedCourses(first.signal), [{...own,lastMs:12000,bestMs:10000}]);
+  first.abort();
+  assert.deepEqual(rememberedCourses(first.signal), []);
+  assert.deepEqual(rememberedCourses(second), [{...own,lastMs:13000,bestMs:13000}]);
+});
+
 test('25 versions per session, reads refresh recency and failed recordings do not evict', () => {
   const session = signal();
   const versions = Array.from({length:26}, () => ({...course, id:crypto.randomUUID()}));
@@ -251,7 +276,9 @@ test('25 versions per session, reads refresh recency and failed recordings do no
     assert.equal(record(end), false);
   }
   assert.ok(readRouteHistory(session, versions[0]).best);
+  assert.equal(rememberedCourses(session).length,25);
   finish(session, latest);
+  assert.equal(rememberedCourses(session).some(row=>row.id===versions[1].id),false);
   assert.deepEqual(readRouteHistory(session, versions[1]), {times:[]});
   for (const version of versions.filter((_, i) => i !== 1)) assert.ok(readRouteHistory(session, version).best);
 });

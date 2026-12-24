@@ -394,6 +394,55 @@ try {
             /explorer|"medal"|longitude|latitude|gps_trace|"ms":(?:12000|18000|10800)\b/i.test(text)
         })),{...course,attempts}),false,'Session award, private path, slot identifier, trace or GPS in browser storage')
     }
+    async function historyIndex(remembered){
+      const before=await calls(),slotChecks=checks.slice(),detailReads=reads
+      if(remembered)await page.locator('.aero-dock a[href="/profile"]').click()
+      await page.locator('.st-club .st-shortcuts a[href="/stats"]').click()
+      const card=page.getByRole('region',{name:'Gemerkte Streckentrainings'})
+      if(!remembered){
+        await page.locator('.account-history .st-debut').waitFor()
+        assert.equal(await card.count(),0,'Removed training remained in account history')
+        assert.equal(reads,detailReads)
+        return
+      }
+      const filters=page.getByRole('group',{name:'Läufe anzeigen'})
+      await filters.waitFor()
+      await card.waitFor()
+      assert.equal(await page.locator('.account-history .st-debut').count(),0)
+      await filters.getByRole('button',{name:'60 m',exact:true}).click()
+      await page.locator('.account-history .st-debut').waitFor()
+      assert.equal(await card.count(),0,'A free course was listed as a sprint')
+      await filters.getByRole('button',{name:'Routen',exact:true}).click()
+      const entry=card.locator('.st-row')
+      await entry.waitFor()
+      assert.deepEqual(await entry.locator('strong').allTextContents(),['Zuletzt0:18,00','Bestzeit0:18,00'])
+      assert.doesNotMatch(await card.textContent(),/Aero Park/)
+      assert.equal(reads,detailReads,'Listing training fetched private geometry')
+      const cdp=await page.context().newCDPSession(page)
+      try{
+        for(const [width,height] of [[320,568],[390,844]]){
+          await page.setViewportSize({width,height})
+          await entry.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
+          await page.evaluate(()=>document.fonts.ready)
+          assert.ok(await entry.evaluate(el=>{
+            const box=el.getBoundingClientRect()
+            return box.height>=44 && el.scrollWidth<=el.clientWidth && box.left>=0 && box.right<=innerWidth &&
+              el.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2))
+          }),'Training link clipped at '+width)
+          const {data}=await cdp.send('Page.captureScreenshot',{format:'webp',quality:80})
+          await writeFile(resolve(output,'../route-storage-history-'+width+'.webp'),Buffer.from(data,'base64'))
+        }
+      }finally{await cdp.detach()}
+      expectPrivate('detail')
+      await entry.tap()
+      await train.waitFor()
+      await erase.waitFor()
+      assert.equal(reads,detailReads+1,'Opening from history must recheck the private version')
+      assert.equal(await timeline.count(),0,'No automatic playback from the history list')
+      assert.deepEqual(await calls(),before,'History triggered GPS')
+      assert.deepEqual(checks,slotChecks,'History triggered training admission')
+      await noStorage()
+    }
     async function explorer(earned){
       const before=await calls(),slotChecks=checks.slice(),readCount=profileReads.length
       const profile=page.locator('.st-club')
@@ -759,6 +808,7 @@ try {
         assert.match(await timeline.textContent(),/Rekonstruktion/)
       }
       await erase.waitFor()
+      await historyIndex(true)
       await openReplay()
       const stops=timeline.getByRole('group',{name:'Zur Streckenposition springen'})
       await stops.waitFor()
@@ -895,9 +945,10 @@ try {
     assert.equal(await page.locator('.rt-history').count(),0)
     assert.equal(await page.locator('.rt-times em').textContent(),'Noch keine Zeit')
     if(completes)await explorer(false)
+    if(history)await historyIndex(false)
     assert.equal(pendingRead,undefined)
     assert.deepEqual(verifiedReads,history
-      ? ['detail','detail','detail','detail','directory','detail','detail','detail']
+      ? ['detail','detail','detail','detail','detail','directory','detail','detail','detail']
       : ['detail','detail'])
     assert.deepEqual(errors,[])
     await page.close()
