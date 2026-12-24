@@ -1,5 +1,11 @@
 # Lokale Abnahme für Street Rivals
 
+## Streckentraining bei verzögerten Sprintzeiten
+
+Über `node --test tests/accountRouteHistory.test.mjs` die Reihenfolge der letzten abgeschlossenen Trainings prüfen. Eine ältere Strecke öffnen und einen weiteren Lauf abbrechen. Die Liste darf sich erst nach einem gemerkten Zieleinlauf umsortieren. Eine langsamere neue Zeit ändert die Bestzeit nicht. Bei 25 gespeicherten Streckenversionen bleibt die zuletzt aufgerufene Version vor Verdrängung geschützt.
+
+Mit [simuliertem Sprintverlauf](../scripts/qa-route-training.mjs) während des Ladens „60 m“ wählen, den Abruf fehlschlagen lassen und über „Routen“ zum Streckentraining zurückkehren. Die Sprintliste darf keinen leeren Verlauf vortäuschen. Die Trainingszeit muss während der Störung und nach „Erneut laden“ gleich sein. Weder GPS noch die Abfrage privater Streckendaten dürfen dadurch starten. Filter und erneuten Abruf bei 320 und 390 Pixel Breite prüfen. Die Geräteprüfung bei echtem Netzwechsel bleibt offen.
+
 ## TestFlight-Einladungen
 
 Mit `node --test tests/testflightAvailability.test.mjs` die [Gruppenprüfung](ios-native-preview.md#einladungen-vor-dem-wechsel-prüfen) ausschließlich mit simulierten Antworten ausführen. Die Standardprüfung muss bei einer Mitgliedskennung bleiben. Während 951 noch verteilt wird, darf die Einladungsprüfung für 1.1 gelingen, die Bestätigung als einzige externe Beta muss ausbleiben. Bei ausschließlich offenen Einladungen muss die Zahl der Gruppen mit beobachteter Annahme null sein. Ein Widerruf in der zweiten Gruppe ohne weitere Einladung, unbekannte Zustände und eine entfernte Zuordnung müssen eine Bestätigung verhindern. Keine fremden Folgelinks aufrufen oder Personenkennungen ausgeben.

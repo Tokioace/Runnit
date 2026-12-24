@@ -183,15 +183,20 @@ function PersonalRuns({userId,session}:Props){
         </button>}
     </header>
     {!selected&&!routes&&!distance&&<TrainingRecovery userId={userId} session={session} onConfirmed={refresh}/>}
-    {error?<p role="alert">{error} <button className="aero-button" onClick={refresh}>Erneut laden</button></p>:
+    {error?<p role="alert" className={courses.length?'aero-glass st-box st-stack':undefined}>
+      {courses.length?'Sprintzeiten konnten nicht geladen werden. Deine Trainings bleiben unter „Routen“ verfügbar.':error}
+      {' '}<button className="aero-button" onClick={refresh}>Erneut laden</button></p>:
       loading?<p role="status">Läufe werden geladen …</p>:<>
       {selection===undefined&&query.get('history')==='1'&&state?.historyTicket===null&&
         <p role="status">Direktauswahl nicht verfügbar.{visible.length>0?' Wähle einen Lauf aus der Liste.':''}</p>}
       {key&&!selected&&<p role="status">Der Lauf ist nicht mehr in der aktuellen Liste.</p>}
       {selected&&<HistoricalFinish key={rowKey(selected)} run={selected} gap={gap(selected)}/>}
-      {(runs.length>0||courses.length>0)&&<div className="aero-glass st-filters" role="group" aria-label="Läufe anzeigen">
-        {options.map(label=><button key={label} aria-pressed={choice===label} onClick={()=>filter(label)}>{label}</button>)}
-      </div>}
+    </>}
+    {/* Keep session training reachable from a distance filter while sprint reads are pending or failed. */}
+    {(courses.length>0||(ready&&runs.length>0))&&<div className="aero-glass st-filters" role="group" aria-label="Läufe anzeigen">
+      {options.map(label=><button key={label} aria-pressed={choice===label} onClick={()=>filter(label)}>{label}</button>)}
+    </div>}
+    {ready&&<>
       {!selected&&delta!==null&&<section className="aero-glass st-trend">
         <FormGraph form={trend} caption={<>
           <span>Letzter Vergleich<small>{distance} m · {trend.length} Zeiten</small></span>

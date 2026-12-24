@@ -6,7 +6,8 @@ import { MAX_ACCURACY_M, MAX_LIVE_FIX_AGE_MS } from './sprintGps.ts';
 export type RouteHistory = { times: number[]; best?: { ms: number; points: Progress[] } };
 type Version = Pick<DraftCourse, 'id' | 'meters'>;
 type Session = {
-  entries: Map<string, { meters: number; history: RouteHistory }>;
+  entries: Map<string, { meters: number; history: RouteHistory; finishOrder: number }>;
+  finishes: number;
   explorerPinned?: boolean;
   active?: { id: string; discard: () => void };
 };
@@ -21,7 +22,7 @@ const maxElapsed = 12 * 60 * 60 * 1000 + MAX_LIVE_FIX_AGE_MS;
 function sessionFor(signal: AbortSignal) {
   const existing = sessions.get(signal);
   if (existing) return existing;
-  const session: Session = { entries: new Map() };
+  const session: Session = { entries: new Map(), finishes: 0 };
   sessions.set(signal, session);
   signal.addEventListener('abort', () => {
     session.active?.discard();
@@ -45,7 +46,9 @@ export function readRouteHistory(signal: AbortSignal, {id, meters}: Version): Ro
 export function rememberedCourses(signal: AbortSignal) {
   const entries = !signal.aborted && sessions.get(signal)?.entries;
   if (!entries) return [];
-  return Array.from(entries).reverse().flatMap(([id, {meters, history}]) =>
+  // Map order tracks usage for eviction. A replay or a detail view is not
+  // another finish. Use session order even if the device clock changes.
+  return Array.from(entries).sort((a,b)=>b[1].finishOrder-a[1].finishOrder).flatMap(([id, {meters, history}]) =>
     history.best && history.times.length
       ? [{id, meters, lastMs: history.times[0], bestMs: history.best.ms}] : []);
 }
@@ -148,7 +151,7 @@ export function createRouteRecorder(
     history.times = [ms, ...history.times.slice(0, 4)];
     if (!history.best || ms < history.best.ms) history.best = {ms, points};
     entries.delete(id);
-    entries.set(id, {meters, history});
+    entries.set(id, {meters, history, finishOrder: ++session.finishes});
     if (entries.size > maxVersions) entries.delete(entries.keys().next().value!);
     discard();
     return true;

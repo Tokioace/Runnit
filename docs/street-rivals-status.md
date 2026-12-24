@@ -4,6 +4,12 @@ Stand 24. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Reihenfolge der Streckentrainings
+
+„Meine Rennen“ sortiert gemerkte Strecken nach dem letzten abgeschlossenen Training. Das Öffnen eines älteren Replays beeinflusst nur, welche Strecken bei knappem Sitzungsspeicher erhalten bleiben. Während die Sprintzeiten laden und bei einem Fehler bleibt der Wechsel zu „Routen“ mit gemerkten Trainings möglich. [Prüfung der Reihenfolge und der Filter](street-qa.md#streckentraining-bei-verzögerten-sprintzeiten).
+
+Für [0d5c9de2](https://github.com/Tokioace/Runnit/commit/0d5c9de2352f78df95bc8425a1aa8d9648e70afa) bestanden sechs Workflows mit [3.056 Einzeltests](https://github.com/Tokioace/Runnit/actions/runs/51555065724/job/159336131159). Der [Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/51555065767/job/159336132078) bestätigte den Erhalt der 60-m-Bestzeit und des lokalen Ghosts beim simulierten Wechsel von 951. Die reale Geräteabnahme bleibt offen.
+
 ## TestFlight-Einladungen beim Wechsel
 
 Vor der Ablösung von 951 kann der Betreiber die [Einladungen prüfen](ios-native-preview.md#einladungen-vor-dem-wechsel-prüfen). Der abschließende Abgleich der einzigen aktiven externen Beta enthält dieselbe Prüfung. Die [lokale Probe](street-qa.md#testflight-einladungen) trennt offene, angenommene und widerrufene Einladungen. Signierter Upload, reale Apple-Antworten und das Update auf dem iPhone bleiben offen.

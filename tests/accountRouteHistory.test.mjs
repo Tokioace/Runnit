@@ -265,6 +265,28 @@ test('remembered training summaries stay inside one login and contain no route o
   assert.deepEqual(rememberedCourses(second), [{...own,lastMs:13000,bestMs:13000}]);
 });
 
+test('opening an old course does not turn it into the newest training, but finishing it again does', () => {
+  const session=signal();
+  const a={...course,id:crypto.randomUUID()}, b={...course,id:crypto.randomUUID()};
+  const c={...course,id:'shared-'+a.id};
+  for (const version of [a,b,c]) finish(session,version);
+  const ids=()=>rememberedCourses(session).map(row=>row.id);
+  assert.deepEqual(ids(),[c.id,b.id,a.id]);
+  assert.ok(readRouteHistory(session,a).best);
+  assert.deepEqual(ids(),[c.id,b.id,a.id]);
+  const cancelled=new AbortController();
+  const record=createRouteRecorder(session,b,cancelled.signal);
+  record(start);
+  cancelled.abort();
+  assert.equal(record(end),false);
+  assert.deepEqual(ids(),[c.id,b.id,a.id]);
+  finish(session,a,13000);
+  assert.deepEqual(ids(),[a.id,c.id,b.id]);
+  assert.deepEqual(rememberedCourses(session)[0],{...a,lastMs:13000,bestMs:10000});
+  clearRouteHistory(session,c.id);
+  assert.deepEqual(ids(),[a.id,b.id]);
+});
+
 test('25 versions per session, reads refresh recency and failed recordings do not evict', () => {
   const session = signal();
   const versions = Array.from({length:26}, () => ({...course, id:crypto.randomUUID()}));
@@ -277,7 +299,10 @@ test('25 versions per session, reads refresh recency and failed recordings do no
   }
   assert.ok(readRouteHistory(session, versions[0]).best);
   assert.equal(rememberedCourses(session).length,25);
+  assert.equal(rememberedCourses(session).at(-1).id,versions[0].id);
   finish(session, latest);
+  assert.equal(rememberedCourses(session)[0].id,latest.id);
+  assert.equal(rememberedCourses(session).at(-1).id,versions[0].id);
   assert.equal(rememberedCourses(session).some(row=>row.id===versions[1].id),false);
   assert.deepEqual(readRouteHistory(session, versions[1]), {times:[]});
   for (const version of versions.filter((_, i) => i !== 1)) assert.ok(readRouteHistory(session, version).best);

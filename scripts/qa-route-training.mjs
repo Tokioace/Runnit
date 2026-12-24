@@ -76,6 +76,7 @@ try {
       return route.fulfill({json:[course]})
     }
     const profileReads=[]
+    let sprintHold
     const attempts=[]
     const claimGate=Promise.withResolvers()
     const hintKey='runnit:active-duel:v1:'+owner
@@ -136,6 +137,10 @@ try {
               '/rest/v1/archived_personal_duel_times'].includes(path)){
               // No server sprints. Only the remembered route can award XP.
               profileReads.push(path)
+              if(sprintHold&&path==='/rest/v1/duel_results'&&new URL(page.url()).pathname==='/stats'){
+                await sprintHold.promise
+                return route.fulfill({status:403,json:{code:'42501',message:'History unavailable'}})
+              }
               return route.fulfill({json:[]})
             }
             if(history && path==='/rest/v1/private_courses' && !query.has('id') && query.get('limit')==='100')
@@ -400,6 +405,7 @@ try {
     async function historyIndex(remembered){
       const before=await calls(),slotChecks=checks.slice(),detailReads=reads
       if(remembered)await page.locator('.aero-dock a[href="/profile"]').click()
+      if(unavailable&&remembered)sprintHold=Promise.withResolvers()
       await page.locator('.st-club .st-shortcuts a[href="/stats"]').click()
       const card=page.getByRole('region',{name:'Gemerkte Streckentrainings'})
       if(!remembered){
@@ -412,8 +418,14 @@ try {
       await filters.waitFor()
       await card.waitFor()
       assert.equal(await page.locator('.account-history .st-debut').count(),0)
+      if(unavailable)await page.getByText('Läufe werden geladen …',{exact:true}).waitFor()
       await filters.getByRole('button',{name:'60 m',exact:true}).click()
-      await page.locator('.account-history .st-debut').waitFor()
+      if(unavailable){
+        sprintHold.resolve()
+        await page.locator('.account-history [role=alert]').getByRole('button',{name:'Erneut laden'}).waitFor()
+        assert.equal(await page.locator('.account-history .st-debut').count(),0)
+        assert.equal(await button('60 m').getAttribute('aria-pressed'),'true')
+      }else await page.locator('.account-history .st-debut').waitFor()
       assert.equal(await card.count(),0,'A free course was listed as a sprint')
       await filters.getByRole('button',{name:'Routen',exact:true}).click()
       const entry=card.locator('.st-row')
@@ -423,6 +435,37 @@ try {
       assert.equal(reads,detailReads,'Listing training fetched private geometry')
       const toHistory=page.getByRole('link',{name:'Zurück zum Verlauf',exact:true})
       if(unavailable){
+        async function captureControls(state,controls){
+          const snapshot=await page.context().newCDPSession(page)
+          try{
+            for(const [width,height] of [[320,568],[390,844]]){
+              await page.setViewportSize({width,height})
+              await page.evaluate(async()=>{await document.fonts.ready;window.scrollTo(0,0)})
+              for(const control of controls)assert.ok(await control.evaluate(el=>{
+                const box=el.getBoundingClientRect()
+                return box.height>=44 && box.left>=0 && box.right<=innerWidth &&
+                  el.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2))
+              }),state+' control covered at '+width)
+              const {data}=await snapshot.send('Page.captureScreenshot',{format:'webp',quality:80})
+              await writeFile(resolve(output,'../route-storage-'+state+'-'+width+'.webp'),Buffer.from(data,'base64'))
+            }
+          }finally{await snapshot.detach()}
+        }
+        const alert=page.locator('.account-history [role=alert]').filter({hasText:'Sprintzeiten'})
+        await alert.waitFor()
+        assert.equal(await button('Routen').getAttribute('aria-pressed'),'true')
+        await captureControls('sprints-failed',[button('Routen'),alert.getByRole('button')])
+        const retries=profileReads.filter(path=>path==='/rest/v1/duel_results').length
+        sprintHold=undefined
+        await alert.getByRole('button',{name:'Erneut laden'}).tap()
+        await alert.waitFor({state:'hidden'})
+        await page.getByText('Läufe werden geladen …',{exact:true}).waitFor({state:'hidden'})
+        assert.equal(profileReads.filter(path=>path==='/rest/v1/duel_results').length,retries+1)
+        assert.equal(await button('Routen').getAttribute('aria-pressed'),'true')
+        assert.deepEqual(await entry.locator('strong').allTextContents(),['Zuletzt0:18,00','Bestzeit0:18,00'])
+        assert.equal(reads,detailReads)
+        assert.deepEqual(await calls(),before)
+        console.log('Route filters and remembered training survived delayed, failed and retried sprint history')
         unavailableReply='failed'
         expectPrivate('detail')
         await entry.tap()
@@ -445,20 +488,7 @@ try {
         await entry.tap()
         await page.getByRole('heading',{name:'Strecke nicht verfügbar'}).waitFor()
         await safe()
-        const snapshot=await page.context().newCDPSession(page)
-        try{
-          for(const [width,height] of [[320,568],[390,844]]){
-            await page.setViewportSize({width,height})
-            await page.evaluate(async()=>{await document.fonts.ready;window.scrollTo(0,0)})
-            for(const control of [toHistory,erase])assert.ok(await control.evaluate(el=>{
-              const box=el.getBoundingClientRect()
-              return box.height>=44 && box.left>=0 && box.right<=innerWidth &&
-                el.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2))
-            }),'Unavailable route control covered at '+width)
-            const {data}=await snapshot.send('Page.captureScreenshot',{format:'webp',quality:80})
-            await writeFile(resolve(output,'../route-storage-removed-'+width+'.webp'),Buffer.from(data,'base64'))
-          }
-        }finally{await snapshot.detach()}
+        await captureControls('removed',[toHistory,erase])
         await erase.tap()
         await button('Verlauf endgültig löschen').tap()
         await page.getByText('Trainingsverlauf gelöscht.',{exact:true}).waitFor()
