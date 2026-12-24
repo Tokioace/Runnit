@@ -496,7 +496,7 @@ test('upload without optional account features also requires the exact live spri
   const request=async(url,init)=>{
    calls.push([url,init.method,init.body]);
    if(calls.length===1)return Response.json({external:{email:true}});
-   if(calls.length===3)return Response.json('runnit/street-v2');
+   if(calls.length===3)return Response.json('runnit/street-v3');
    return response;
   };
   await checkTestBackend(config,request,{internalBeta:true,upload:true});
@@ -517,10 +517,11 @@ test('upload without optional account features also requires the exact live spri
 });
 test('an upload rejects missing Street services even when email and 60 m work',async()=>{
  const config=previewEnvironment({...internalEnv,RUNNIT_UPLOAD_TESTFLIGHT:'true'});
- const version='runnit/street-v2';
+ const version='runnit/street-v3';
  const valid={ok:true,status:200,redirected:false,json:async()=>version};
  for(const patch of [{status:404,ok:false},{status:206},{redirected:true},{json:async()=>null},
    {json:async()=>[version]},{json:async()=>true},{json:async()=>'runnit/street-v0'},{json:async()=>'runnit/street-v1'},
+   {json:async()=>'runnit/street-v2'},
    {json:async()=>{throw Error('private reply');}},undefined]){
   const calls=[];
   const probe=checkTestBackend(config,async(url,options)=>{
@@ -624,7 +625,7 @@ test('signed app rechecks the verified project after preparation and fails on a 
  const write=value=>writeFileSync(join(assets,'index.js'),JSON.stringify(value));
  write([url,key,url,key]);
  let offline;
- let streetVersion='runnit/street-v2';
+ let streetVersion='runnit/street-v3';
  const calls=[];
  const request=async(endpoint,options)=>{
   calls.push([endpoint,options.headers.apikey]);
@@ -639,9 +640,9 @@ test('signed app rechecks the verified project after preparation and fails on a 
  offline=street;
  await assert.rejects(checkSignedBackend(directory,request),/Street services unconfirmed/);
  offline=undefined;
- streetVersion='runnit/street-v1';
- await assert.rejects(checkSignedBackend(directory,request),/Street services unconfirmed/);
  streetVersion='runnit/street-v2';
+ await assert.rejects(checkSignedBackend(directory,request),/Street services unconfirmed/);
+ streetVersion='runnit/street-v3';
  await checkSignedBackend(directory,request);
  const full=[[url+'/auth/v1/settings',key],[sprint,key],[street,key]];
  assert.deepEqual(calls,[...full,...full.slice(0,2),...full,...full,...full]);

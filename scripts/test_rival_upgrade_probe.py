@@ -43,12 +43,24 @@ class RivalUpgradeProbeTest(unittest.TestCase):
         query = re.sub(r'--.*', '', inventory).strip()
         self.assertEqual(query.count(';'), 1)
         self.assertTrue(query.startswith('WITH expected('))
-        self.assertNotRegex(query.replace("'EXECUTE WITH GRANT OPTION'", "''"), r'(?i)\b(insert|update|delete|execute|do|alter|drop|create|call|copy|grant|revoke)\b(?!\x27)')
+        statements = query
+        for acl in ('EXECUTE WITH GRANT OPTION', 'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN',
+                    'INSERT,UPDATE,REFERENCES'):
+            statements = statements.replace("'" + acl + "'", "''")
+        self.assertNotRegex(statements, r'(?i)\b(insert|update|delete|execute|do|alter|drop|create|call|copy|grant|revoke)\b(?!\x27)')
         self.assertNotRegex(query, r'(?i)\b(public|auth|runnit_private)\.\w')
         functions = set(re.findall(r'CREATE FUNCTION public\.(\w+)\(', self.sql))
         expected = re.findall(r"^  \('(\w+)',", query, re.M)
         self.assertEqual(len(expected), 16)
         self.assertEqual(set(expected), functions)
+
+    def test_private_course_reads_require_the_reviewed_session_guard(self):
+        inventory = (SOURCE / 'street_contract_preflight.sql').read_text()
+        _, body, _ = (SOURCE / 'session_access_guard.sql').read_bytes().split(b'$session$')
+        self.assertIn(hashlib.sha256(body).hexdigest(), inventory)
+        self.assertIn("live.proname='has_live_session'", inventory)
+        self.assertIn("pol.polname='read_own_courses'", inventory)
+        self.assertIn("THEN 'course-access'", inventory)
 
     def test_default_acl_simulation_is_scoped_to_the_disposable_savepoint(self):
         before, inside = self.sql.split('SAVEPOINT combined_fixture;', 1)

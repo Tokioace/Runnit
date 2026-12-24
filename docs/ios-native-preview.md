@@ -289,6 +289,14 @@ Der [Katalogabgleich](../db/release-candidates/street_contract_preflight.sql) ve
 
 Die Abfrage führt keine dieser Anwendungsfunktionen aus. Das Ergebnis bestätigt weder die laufende Moderation und Bereinigung noch Berechtigungen aller Tabellen, reale Kontenzugriffe oder den Ablauf mit zwei Geräten. Für gemeinsames Replay gelten die separaten Anforderungen aus V486.
 
+## Leserechte für private Strecken
+
+Die Upload-Prüfung und der getrennte Test der gehosteten Anmeldung erwarten für `runnit_street_capability()` jetzt die JSON-Zeichenkette `"runnit/street-v3"`. Das ersetzt die Kennungen aus V523 und V525. Die App liest private Strecken direkt aus der Tabelle. Die beiden Funktionen zum Speichern und Löschen können noch vorhanden sein, wenn dieser Leseweg bereits fehlt.
+
+Der [Katalogabgleich](../db/release-candidates/street_contract_preflight.sql) prüft deshalb auch die sieben Spalten von `private_courses`, die Leserechte, die Eigentümerregel mit aktiver Sitzung und die zugehörige Sitzungsfunktion. Bei Abweichung zeigt der interne Bericht für die betroffenen Funktionen `course-access`. Der anonyme Aufruf gibt nur die Kennung oder einen leeren Wert zurück. Die Prüfung liest keine Strecken. Sie ersetzt weder den Test mit zwei Konten noch die Bestätigung der Sicherung.
+
+Bei einer älteren Installation vor der Umstellung die Unterschiede im Katalog prüfen. Der Generator überschreibt weiterhin keine vorhandene Funktion. Die neue Kennung gehört nur zum Serververtrag. Weder die Bundle-ID noch die bestehende Installation auf dem iPhone wechseln.
+
 ## V538
 
 Seit V538 prüft das Skript für den gewählten Build alle gelieferten Gruppen vor und nach dem Lesen der Mitgliedschaften. Eine zusätzliche externe Gruppe führt zum Abbruch. Eindeutig interne Gruppen dürfen zusätzlich vorhanden sein. Ihre Mitgliedschaften werden nicht abgefragt. Für die Vollständigkeit zählen interne und externe Gruppen zusammen. Bei einer Folgeseite, einer widersprüchlichen Gesamtzahl oder 50 Einträgen ohne Gesamtzahl bleibt der Nachweis offen. Die Zuordnung dann direkt in App Store Connect mit der vollständigen bisherigen externen Verteilung abgleichen.

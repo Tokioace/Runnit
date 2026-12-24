@@ -115,7 +115,7 @@ export async function runAuthSmoke(config,request=fetch,now=Date.now){
   await privilegeRejection(response,'Profile column');
  }
  // Match the app's public version discovery before sending any login data.
- for(const [name,expected] of [['sprint',modern],['street','runnit/street-v2']]){
+ for(const [name,expected] of [['sprint',modern],['street','runnit/street-v3']]){
   const response=await call('/rest/v1/rpc/runnit_'+name+'_capability',{method:'POST',body:{},clientInfo:modern});
   requireThat(response.status===200&&await json(response,name+' capability')===expected,name+' capability mismatch');
  }

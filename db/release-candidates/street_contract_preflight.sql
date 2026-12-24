@@ -111,6 +111,53 @@ WITH expected(fn, signature, arguments, result_type, defaults, body_hash, delega
              WHERE a.grantee<>p.proowner AND
                (a.grantee IS DISTINCT FROM pg_catalog.to_regrole('authenticated') OR a.is_grantable))
           OR pg_catalog.has_function_privilege('authenticated',p.oid,'EXECUTE WITH GRANT OPTION') THEN 'unexpected-grants'
+        -- The app reads courses directly after a save or deletion. Matching
+        -- RPCs can survive a partial rollback of the table or its policies.
+        -- Resolve by name at call time, including on the pre-upgrade schema.
+        WHEN e.fn IN ('save_private_course','delete_private_course') AND NOT EXISTS (
+          SELECT FROM pg_catalog.pg_class c
+          JOIN pg_catalog.pg_namespace ns ON ns.oid=c.relnamespace
+          JOIN pg_catalog.pg_roles app ON app.rolname='authenticated'
+          JOIN pg_catalog.pg_policy pol ON pol.polrelid=c.oid
+          WHERE ns.nspname='public' AND c.relname='private_courses'
+            AND c.relkind='r' AND c.relowner=pg_catalog.to_regrole('postgres')
+            AND c.relrowsecurity AND NOT app.rolbypassrls AND NOT app.rolsuper
+            AND NOT pg_catalog.pg_has_role(app.oid,c.relowner,'USAGE')
+            AND pol.polname='read_own_courses' AND pol.polcmd='r' AND pol.polpermissive
+            AND pol.polroles=ARRAY[app.oid] AND pol.polwithcheck IS NULL
+            AND NOT EXISTS (SELECT FROM pg_catalog.pg_policy other
+                            WHERE other.polrelid=c.oid AND other.oid<>pol.oid)
+            AND pg_catalog.regexp_replace(pg_catalog.pg_get_expr(pol.polqual,c.oid),'[[:space:]]','','g')
+              ='((user_id=(SELECTauth.uid()ASuid))AND(SELECTrunnit_session_private.has_live_session()AShas_live_session))'
+            AND EXISTS (
+              SELECT FROM pg_catalog.pg_proc live JOIN pg_catalog.pg_namespace s ON s.oid=live.pronamespace
+              WHERE s.nspname='runnit_session_private' AND live.proname='has_live_session'
+                AND live.pronargs=0 AND live.prokind='f' AND live.prosecdef AND live.proowner=c.relowner
+                AND live.provolatile='s' AND live.prorettype='bool'::regtype AND NOT live.proretset
+                AND live.prolang=(SELECT oid FROM pg_catalog.pg_language WHERE lanname='plpgsql')
+                AND live.proconfig=ARRAY['search_path=pg_catalog']
+                AND pg_catalog.has_schema_privilege(app.oid,s.oid,'USAGE')
+                AND pg_catalog.has_function_privilege(app.oid,live.oid,'EXECUTE')
+                AND pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(live.prosrc,'UTF8')),'hex')
+                  ='f75b026a80ff0514d09994bcc7bb94567ca69f63eb2ea9143fde81959e420842')
+            AND pg_catalog.has_table_privilege(app.oid,c.oid,'SELECT')
+            AND NOT EXISTS (SELECT FROM pg_catalog.pg_roles client
+              WHERE client.rolname IN ('anon','authenticated','service_role') AND (
+                (client.oid<>app.oid AND pg_catalog.has_any_column_privilege(client.oid,c.oid,'SELECT'))
+                OR pg_catalog.has_table_privilege(client.oid,c.oid,'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN')
+                OR pg_catalog.has_any_column_privilege(client.oid,c.oid,'INSERT,UPDATE,REFERENCES')))
+            AND NOT EXISTS (SELECT FROM pg_catalog.aclexplode(c.relacl) a
+                           WHERE a.grantee<>c.relowner AND
+                             (a.grantee<>app.oid OR a.privilege_type<>'SELECT' OR a.is_grantable))
+            AND (SELECT count(*)=7 AND bool_and(col.attacl IS NULL AND col.atttypid=
+                    CASE col.attname
+                      WHEN 'user_id' THEN 'uuid'::regtype WHEN 'id' THEN 'uuid'::regtype
+                      WHEN 'parent_id' THEN 'uuid'::regtype WHEN 'name' THEN 'text'::regtype
+                      WHEN 'points' THEN 'jsonb'::regtype WHEN 'meters' THEN 'float8'::regtype
+                      WHEN 'created_at' THEN 'timestamptz'::regtype ELSE 0::oid END)
+                 FROM pg_catalog.pg_attribute col
+                 WHERE col.attrelid=c.oid AND col.attnum>0 AND NOT col.attisdropped)
+        ) THEN 'course-access'
         ELSE 'matched' END AS status
  FROM expected e
  LEFT JOIN pg_catalog.pg_proc p ON p.oid=pg_catalog.to_regprocedure('public.'||e.fn||e.signature)

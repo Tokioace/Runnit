@@ -1,5 +1,11 @@
 # Lokale Abnahme für Street Rivals
 
+## Zugriff auf private Strecken
+
+Im [isolierten 951-Test](../db/release-candidates/test_sprint_restored_upgrade.sql) bleiben alle 16 Funktionen installiert. Getrennt prüfen, ob die anonyme Upload-Abfrage bei fehlender Tabelle, fehlender Punktespalte, abgeschalteter RLS, entfallener Sitzungsbedingung, zusätzlicher Regel, fehlendem Leserecht, Spaltenzugriff für Gäste, geerbtem Schreibrecht und entzogener Sitzungsprüfung jeweils keine Kennung liefert. Jede Abweichung im Test sofort zurückrollen. Danach und nach dem Neustart muss wieder `runnit/street-v3` erscheinen.
+
+Die simulierte Anmeldung und der geprüfte iOS-Export müssen ältere Antworten ablehnen. Auf dem freigegebenen Ziel separat mit zwei Konten prüfen, ob der Ersteller die private Strecke nach dem Neustart wiederfindet und das andere Konto die Strecke nicht sieht.
+
 ## Ausbleibende Schlüsselbundantwort
 
 Bei der Rückkehr zum Profil eine Antwort von `readSession` zurückhalten. Nach acht Sekunden muss „Erneut versuchen“ verfügbar sein, ohne private Daten anzuzeigen. Den Versuch starten, bevor die erste Antwort eintrifft. Dasselbe Profil mit der 60-m-Zeit von 8,12 s muss auch nach der verspäteten leeren Antwort sichtbar bleiben. Anschließend eine echte Abmeldung im Testkonto simulieren und den Wechsel zum Gast prüfen.

@@ -4,6 +4,12 @@ Stand 24. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Private Strecken vor dem Upload
+
+Für [396bc47f](https://github.com/Tokioace/Runnit/commit/396bc47f174e64a87a7698fcd37dafacf75f8419) bestanden alle sechs Workflows inklusive [3 041 Tests](https://github.com/Tokioace/Runnit/actions/runs/51473762575). Der [Browserlauf mit dem synthetischen 951-Konto](https://github.com/Tokioace/Runnit/actions/runs/51473762675/job/159069186152) zeigte nach dem erneuten Versuch und der verspäteten leeren Antwort wieder AeroPilot mit 8,12 s über 60 m. Die [iOS-Vorbereitung 1346](https://github.com/Tokioace/Runnit/actions/runs/51473762522) hat keinen Build hochgeladen.
+
+Die [Serverprüfung für private Strecken](ios-native-preview.md#leserechte-für-private-strecken) umfasst jetzt auch den direkten Leseweg. Die lokalen Tests zur Anmeldung und zur iOS-Prüfung lehnen die alte Kennung ab. Die [neun isolierten Gegenproben](street-qa.md#zugriff-auf-private-strecken) gehören zur Datenbankprüfung. RUNNIT-BETA bleibt unverändert. Die Umstellung mit geprüftem Rückweg, echte Konten nach dem Update und externe Verfügbarkeit sind offen.
+
 ## Erneute Anmeldung nach ausbleibender Schlüsselbundantwort
 
 Für [5d236d10](https://github.com/Tokioace/Runnit/commit/5d236d101e4d5923a3da266a1192b3295dea32b0) bestanden alle sechs Workflows einschließlich [3 039 Tests](https://github.com/Tokioace/Runnit/actions/runs/51468287993) und [Wiederherstellungsprüfung](https://github.com/Tokioace/Runnit/actions/runs/51468287945).

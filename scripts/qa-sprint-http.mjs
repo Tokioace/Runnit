@@ -52,7 +52,7 @@ function call(path,token,client,body,parent){
     req.end(JSON.stringify(body??(rpc?{}:undefined)));
   });
 }
-for(const [name,value] of [['sprint',modern],['street','runnit/street-v2']]){
+for(const [name,value] of [['sprint',modern],['street','runnit/street-v3']]){
   const path='/rpc/runnit_'+name+'_capability';
   let response=await call(path,undefined,modern);
   for(let n=0;n<10&&response.status===503;n++){

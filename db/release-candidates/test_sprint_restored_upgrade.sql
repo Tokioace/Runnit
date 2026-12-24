@@ -52,7 +52,7 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE EXECUTE ON FUNCTIONS FROM servi
 SET LOCAL ROLE anon;
 DO $available$
 BEGIN
- IF public.runnit_street_capability() IS DISTINCT FROM 'runnit/street-v2'
+ IF public.runnit_street_capability() IS DISTINCT FROM 'runnit/street-v3'
  THEN RAISE EXCEPTION 'No anonymous Street capability'; END IF;
 END
 $available$;
@@ -69,6 +69,92 @@ END
 $missing$;
 ROLLBACK TO SAVEPOINT missing_course;
 RELEASE SAVEPOINT missing_course;
+-- Only in this disposable restore. All 16 public RPCs remain in place.
+-- Exercise the same anonymous call that runs before the signed upload.
+SAVEPOINT course_access;
+ALTER TABLE public.private_courses RENAME TO unavailable_courses;
+SET LOCAL ROLE anon;
+DO $check$
+BEGIN
+ IF public.runnit_street_capability() IS NOT NULL
+ THEN RAISE EXCEPTION 'Missing private course table went undetected'; END IF;
+END
+$check$;
+ROLLBACK TO SAVEPOINT course_access;
+ALTER TABLE public.private_courses RENAME COLUMN points TO old_points;
+SET LOCAL ROLE anon;
+DO $check$
+BEGIN
+ IF public.runnit_street_capability() IS NOT NULL
+ THEN RAISE EXCEPTION 'Missing points column went undetected'; END IF;
+END
+$check$;
+ROLLBACK TO SAVEPOINT course_access;
+ALTER TABLE public.private_courses DISABLE ROW LEVEL SECURITY;
+SET LOCAL ROLE anon;
+DO $check$
+BEGIN
+ IF public.runnit_street_capability() IS NOT NULL
+ THEN RAISE EXCEPTION 'Disabled course RLS went undetected'; END IF;
+END
+$check$;
+ROLLBACK TO SAVEPOINT course_access;
+ALTER POLICY read_own_courses ON public.private_courses USING (user_id=(SELECT auth.uid()));
+SET LOCAL ROLE anon;
+DO $check$
+BEGIN
+ IF public.runnit_street_capability() IS NOT NULL
+ THEN RAISE EXCEPTION 'Missing course session requirement went undetected'; END IF;
+END
+$check$;
+ROLLBACK TO SAVEPOINT course_access;
+CREATE POLICY additional_read ON public.private_courses FOR SELECT TO authenticated USING (false);
+SET LOCAL ROLE anon;
+DO $check$
+BEGIN
+ IF public.runnit_street_capability() IS NOT NULL
+ THEN RAISE EXCEPTION 'Additional course policy went undetected'; END IF;
+END
+$check$;
+ROLLBACK TO SAVEPOINT course_access;
+REVOKE SELECT ON public.private_courses FROM authenticated;
+SET LOCAL ROLE anon;
+DO $check$
+BEGIN
+ IF public.runnit_street_capability() IS NOT NULL
+ THEN RAISE EXCEPTION 'Missing course read access went undetected'; END IF;
+END
+$check$;
+ROLLBACK TO SAVEPOINT course_access;
+GRANT SELECT (points) ON public.private_courses TO anon;
+SET LOCAL ROLE anon;
+DO $check$
+BEGIN
+ IF public.runnit_street_capability() IS NOT NULL
+ THEN RAISE EXCEPTION 'Unexpected course column access went undetected'; END IF;
+END
+$check$;
+ROLLBACK TO SAVEPOINT course_access;
+GRANT pg_write_all_data TO authenticated;
+SET LOCAL ROLE anon;
+DO $check$
+BEGIN
+ IF public.runnit_street_capability() IS NOT NULL
+ THEN RAISE EXCEPTION 'Inherited course write access went undetected'; END IF;
+END
+$check$;
+ROLLBACK TO SAVEPOINT course_access;
+REVOKE EXECUTE ON FUNCTION runnit_session_private.has_live_session() FROM authenticated;
+SET LOCAL ROLE anon;
+DO $check$
+BEGIN
+ IF public.runnit_street_capability() IS NOT NULL
+ THEN RAISE EXCEPTION 'Unavailable session check went undetected'; END IF;
+END
+$check$;
+ROLLBACK TO SAVEPOINT course_access;
+RELEASE SAVEPOINT course_access;
+\echo [street-upload] rejected nine private course access changes with all 16 RPCs installed
 SAVEPOINT unsafe_calendar;
 GRANT EXECUTE ON FUNCTION public.rival_calendar(uuid) TO anon;
 SET LOCAL ROLE anon;
@@ -111,7 +197,7 @@ RELEASE SAVEPOINT stale_body;
 SET LOCAL ROLE anon;
 DO $recovered$
 BEGIN
- IF public.runnit_street_capability() IS DISTINCT FROM 'runnit/street-v2'
+ IF public.runnit_street_capability() IS DISTINCT FROM 'runnit/street-v3'
  THEN RAISE EXCEPTION 'Street capability unavailable after restoring reviewed implementations'; END IF;
 END
 $recovered$;

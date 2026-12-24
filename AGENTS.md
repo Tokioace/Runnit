@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Vor dem Upload die [Leserechte für private Strecken](docs/ios-native-preview.md#leserechte-für-private-strecken) zusammen mit den 16 Funktionen prüfen. Bei `course-access` oder einer alten Serverkennung anhalten. Das Lesen mit zwei getrennten Testkonten und die Bestätigung des Rückwegs auf RUNNIT-BETA bleiben eigene Schritte.
+
 Beim Update von 951 die [ausbleibende Schlüsselbundantwort](docs/street-qa.md#ausbleibende-schlüsselbundantwort) berücksichtigen. Nach Entsperren und erneutem Versuch müssen Konto, Profil und Verlauf erhalten bleiben. Das auf dem iPhone prüfen.
 
 Die [Kontoverknüpfungen nach Wiederherstellung](docs/fresh-database-rehearsal.md#account-links-after-restore) getrennt von der reinen Strukturprüfung auf RUNNIT-BETA behandeln. Bei RNAUT stoppen. Eine erfolgreiche Strukturprüfung belegt weder eine wiederherstellbare Sicherung noch die Anmeldung nach dem Update.
