@@ -157,6 +157,26 @@ test('a lost duel check and fresh comparison mount paused at the same local time
   }
 })
 
+test('the last tenth stays selectable until the actual sprint finish, including after sharing ends',t=>{
+  for(const distance of [50,60,100]){
+    const trace=timeMs=>({timeMs,points:Array.from({length:21},(_,i)=>({ms:timeMs*i/20,m:distance*i/20}))})
+    for(const ghost of [trace(12500),undefined]){
+      const draw=current=>render(t,{mode:'duel',distance,ms:12000,points:trace(12000).points,ghost,ownTime:{current}})
+      const lane=html=>html.match(/<input[^>]*aria-label="Streckenposition im Replay"[^>]*>/)[0]
+      const before=draw(11999),finish=draw(12000)
+      assert.equal(before.includes('data-side="rival"'),!!ghost)
+      assert.ok(lane(before).includes('unter '+distance+' m'))
+      assert.ok(lane(before).includes('value="'+(distance-.1)+'"'))
+      assert.ok(lane(finish).includes('value="'+distance+'"'))
+      if(!ghost){
+        assert.ok(before.includes(' · &lt;'+distance+' m'))
+        assert.ok(before.includes('aria-valuetext="12,00 s · unter '+distance+' m"'))
+        assert.ok(finish.includes('aria-valuetext="12,00 s · '+distance+',0 m"'))
+      }
+    }
+  }
+})
+
 test('a duel cannot carry set time or the later rival finish into the local player or other modes',t=>{
   for(const [current,expected] of [[-780,0],[8200,7500],[NaN,0],[Infinity,0],[4000,4000]]){
     for(const mode of ['duel','ghost','solo']){

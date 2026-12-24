@@ -1,5 +1,11 @@
 # Lokale Abnahme für Street Rivals
 
+## Letzter Schritt im Sprint-Replay
+
+Im Solo-Replay für 50, 60 und 100 m den Zeitregler ans Ende setzen und eine Millisekunde zurückgehen. In der Browserprüfung dazu mit Fokus auf der Zeit die linke Pfeiltaste drücken. Bei einem normalen Sprinttempo liegt der Läufer noch wenige Millimeter vor dem Ziel. Die gerundete Zeit kann bereits mit der Zielzeit übereinstimmen. Bei 60 m muss dann „<60 m“ erscheinen und der zugängliche Wert „unter 60 m“ lauten. Der letzte Schritt am Distanzregler bleibt frei. Ein Tippen auf dessen rechtes Ende oder die Ende-Taste muss auf die genaue Zielzeit springen. Erst jetzt erscheinen „60,0 m“ und die letzte Zwischenzeit als aktiv.
+
+Mit Ghost und 1v1 beide Bahnen getrennt prüfen. Während der zweite Läufer noch läuft, bleibt der erste im Ziel. Den Test nach Ende der Freigabe mit der eigenen Spur wiederholen. Auf dem iPhone die kompakte und große Ansicht per Berührung und VoiceOver prüfen. Die Wiedergabe darf keinen weiteren Lauf speichern. Automatisch mit `tests/sprintReplay.test.mjs` und dem Kontenablauf in `scripts/qa-account-duel.mjs` prüfen.
+
 ## Projektwahl vor der Wiederherstellungsprüfung
 
 Auf dem geschützten Rechner mit Bash und Python 3 zuerst im geprüften Projektordner `bash scripts/verify-sprint-restore.sh --check-link` ausführen. Dafür werden weder Docker noch eine Anmeldung benötigt. Die Prüfung liest die vorhandene lokale Verknüpfung in `~/runnit-check/supabase/.temp/project-ref` und vergleicht sie mit dem Ziel des iOS-Builds in `scripts/synthetic-test-target.mjs`. Bei `STOP_PROJEKT` Projekt und Verknüpfung im Dashboard und in der CLI prüfen. Niemals den Inhalt der Datei zur Umgehung der Prüfung ändern.

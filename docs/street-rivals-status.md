@@ -4,6 +4,12 @@ Stand 24. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Zielzeit im Sprint-Replay
+
+Eine Millisekunde vor dem Ziel konnte der Distanzregler auf volle 50, 60 oder 100 m runden und den letzten Sprung verschlucken. Die Bedienung reserviert den letzten Schritt jetzt bis zur Zielzeit jeder Bahn. Messpunkte, Laufbewegung und Wertung bleiben unverändert. [Prüfung am iPhone](street-qa.md#letzter-schritt-im-sprint-replay) offen.
+
+Beim vorigen Stand [a1e225f7](https://github.com/Tokioace/Runnit/actions/runs/51587614487/job/159444815540) bestanden alle sechs Workflows. Der Vergleich der beiden Bestände gelang mit synthetischen Daten. Ein Wiederherstellungsnachweis für echte Konten fehlt weiterhin.
+
 ## Projektzuordnung vor dem privaten Vergleich
 
 Der Vergleich über die Supabase-CLI akzeptiert nur die für den iOS-Build hinterlegte Beta. Die [lokale Vorprüfung](street-qa.md#projektwahl-vor-der-wiederherstellungsprüfung) benötigt keinen Netzwerkzugriff. Am 24.12. stimmten die beiden hinterlegten Ziele mit RUNNIT-BETA und Runnit im Supabase-Projektverzeichnis überein. Das prüft weder eine private CLI-Verknüpfung noch den Inhalt einer Sicherung.

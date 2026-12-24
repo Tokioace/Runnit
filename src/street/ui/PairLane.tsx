@@ -29,6 +29,15 @@ type Props={
 
 // Keep the readout and the pre-finish comparison at the same precision.
 export const laneMetres=(m:number)=>m.toFixed(1)
+// Native ranges snap to tenths. Keep the final step selectable until the
+// recorded arrival, even when the displayed metres would round up early.
+export function lanePosition(m:number,distance:number,arrived:boolean){
+  const reading=laneMetres(m)
+  const short=!arrived&&reading===laneMetres(distance)
+  const label=short?'<'+distance+' m':reading.replace('.',',')+' m'
+  return {label,spoken:short?'unter '+distance+' m':label,
+    value:arrived?distance:Math.min(m,distance-.1)}
+}
 const number=(n:number)=>n.toFixed(1).replace('.',',')
 function placement(position:number,expanded:boolean){
   // Translate the lane anchor after zooming about it. Reversing the
@@ -74,12 +83,8 @@ export default function PairLane({model,ready,expanded,outfit,rivalLook:shared,e
   const zoom=1+.17*space*space*(3-2*space)
   const finishX=pair.winner==='rival'?positions.rival:positions.own
   const times=duelComparison(ownMs,rivalMs)
-  // Tenths of a metre can round up to the line before the recorded finish.
-  function progress(m:number,finish:number,spoken=false){
-    const reading=laneMetres(m)
-    if(elapsed<finish&&reading===laneMetres(distance))return (spoken?'unter ':'<')+distance+' m'
-    return reading.replace('.',',')+' m'
-  }
+  const own=lanePosition(frame.ownM,distance,elapsed>=ownMs)
+  const rival=lanePosition(frame.rivalM,distance,elapsed>=rivalMs)
   // A finished lane stays at max while the other runner is still moving.
   // Native End emits no input at max. Both views must seek the exact time.
   function endpoint(event:KeyboardEvent<HTMLInputElement>,finish:number){
@@ -99,13 +104,14 @@ export default function PairLane({model,ready,expanded,outfit,rivalLook:shared,e
       const chase=frame.closing===lane.side
       const trend=frame.gaining===lane.side
       const mine=lane.side==='own'
+      const progress=mine?own:rival
       const look=mine?outfit:rivalLook
       const hint=chase?(mine?'Holst auf':'Holt auf'):trend?(mine?'Legst zu':'Legt zu'):''
       const extra=trend&&chase?(mine?' und legst zu':' und legt zu'):''
       const pace=lane.speed!==null?'Ø '+number(lane.speed)+' m/s':''
       const readout=<>
         <strong>{lane.label}<Flag size={13} fill="currentColor" aria-hidden/></strong>
-        <b>{arrived?lane.time:progress(lane.m,lane.finish)}</b>
+        <b>{arrived?lane.time:progress.label}</b>
         <span className="st-pair-pace">
           <small title={pace?'Durchschnitt der letzten Sekunde':undefined}>{arrived?'Im Ziel':pace}</small>
           {hint&&<span className="st-pair-cue">
@@ -119,7 +125,7 @@ export default function PairLane({model,ready,expanded,outfit,rivalLook:shared,e
       return <div key={lane.side} data-side={lane.side} data-private={!mine&&!rivalLook||undefined} data-m={lane.m} className="st-pair-row">
         <button type="button" className="st-pair-label"
           aria-label={lane.label+' – zum Zieleinlauf springen'}
-          aria-description={'Pausiert bei '+lane.time+'. '+(arrived?'Im Ziel':progress(lane.m,lane.finish,true)+' '+pace+' '+hint+extra)}
+          aria-description={'Pausiert bei '+lane.time+'. '+(arrived?'Im Ziel':progress.spoken+' '+pace+' '+hint+extra)}
           aria-current={elapsed===lane.finish?'time':undefined}
           title={lane.label+' · Zieleinlauf bei '+lane.time}
           onClick={()=>jumpToTime(lane.finish)}>{readout}</button>
@@ -135,10 +141,11 @@ export default function PairLane({model,ready,expanded,outfit,rivalLook:shared,e
     })}
     {expanded ? lanes.map(lane=>{
       const mine=lane.side==='own'
+      const progress=mine?own:rival
       return <input key={lane.side} data-seek={lane.side} type="range" min={0} max={distance} step={.1}
-        value={lane.m}
+        value={progress.value}
         aria-label={mine?'Streckenposition im Replay':'Streckenposition '+lane.label}
-        aria-valuetext={lane.label+' '+progress(lane.m,lane.finish,true)}
+        aria-valuetext={lane.label+' '+progress.spoken}
         aria-description="Zum ersten Erreichen der Distanz springen. Pausiert beide Bahnen."
         title={lane.label+' · Distanz wählen'}
         onKeyDown={event=>endpoint(event,lane.finish)}
@@ -146,8 +153,8 @@ export default function PairLane({model,ready,expanded,outfit,rivalLook:shared,e
           const time=pair.timeAt(lane.side,Number(event.target.value))
           if(time!==null)jumpToTime(time)
         }}/>
-    }) : <input type="range" min={0} max={distance} step={.1} value={frame.ownM} aria-label="Streckenposition im Replay"
-      aria-valuetext={'Du '+progress(frame.ownM,ownMs,true)+', '+lanes[0].label+' '+progress(frame.rivalM,rivalMs,true)}
+    }) : <input type="range" min={0} max={distance} step={.1} value={own.value} aria-label="Streckenposition im Replay"
+      aria-valuetext={'Du '+own.spoken+', '+lanes[0].label+' '+rival.spoken}
       onKeyDown={event=>endpoint(event,ownMs)}
       title="Zur eigenen ersten Überquerung springen" onChange={e=>goTo(Number(e.target.value))}/>}
   </div>

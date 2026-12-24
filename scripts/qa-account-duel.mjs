@@ -516,6 +516,16 @@ export async function inspectAccountReplay(page,ms,distance,capture,touch=false,
   assert.equal(Number(await lane(theater).inputValue()),distance)
   const expected=(confirmedFinish??(formatRaceSeconds(ms).replace('.',',')+' s'))+' · '+distance+',0 m'
   assert.equal(await time(theater).getAttribute('aria-valuetext'),expected)
+  // One millisecond before the line the rounded distance used to pin
+  // the native range at its maximum and swallow the final seek.
+  await time(theater).press('ArrowLeft')
+  assert.equal(Number(await time(theater).inputValue()),ms-1)
+  assert.ok(Number(await lane(theater).inputValue())<distance)
+  assert.equal(await lane(theater).getAttribute('aria-valuetext'),'unter '+distance+' m')
+  assert.equal(await theater.locator('.st-clock span').textContent(),'<'+distance+' m')
+  await lane(theater).press('End')
+  assert.equal(Number(await time(theater).inputValue()),ms)
+  assert.equal(await time(theater).getAttribute('aria-valuetext'),expected)
   if(replayKit&&kit){
     assert.ok(await page.evaluate(()=>!window.qaStartPortraitUpload),'Unexpected offscreen athlete upload during start')
     // Lose the actual paused model at the same split captured above.

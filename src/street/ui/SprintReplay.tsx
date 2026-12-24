@@ -4,7 +4,7 @@ import { ReplayStart, nextReplaySpeed, replaySpeed, watchReplay, type ReplayRate
 import { replayLaunch } from '../motion/replayLaunch'
 import { replayComparison } from '../motion/replayComparison'
 import { courseStops, crossing, replaySplits, sectionTimes, pairedSections } from '../motion/replaySections'
-import PairLane, {laneMetres} from './PairLane.tsx'
+import PairLane, {laneMetres, lanePosition} from './PairLane.tsx'
 import ReplayRunner from '../motion/ReplayRunner'
 import RouteTrace from '../RouteTrace'
 import { atTime, type Progress, type Point } from '../geometry'
@@ -36,7 +36,7 @@ export type SprintReplayProps = {
 
 const replayDistance=(m:number)=>m.toFixed(1).replace('.',',')+' m'
 
-function SprintLane({outfit,m,distance,goTo,expanded,follow,ready,model}:{model:ReplayStart,ready:number,follow:boolean,expanded:boolean,outfit:Look|undefined,m:number,distance:number,goTo:(m:number)=>void}){
+function SprintLane({outfit,m,distance,progress,goTo,expanded,follow,ready,model}:{model:ReplayStart,ready:number,follow:boolean,expanded:boolean,outfit:Look|undefined,m:number,distance:number,progress:ReturnType<typeof lanePosition>,goTo:(m:number)=>void}){
   const canvas=useRef<HTMLCanvasElement>(null)
   const failed=useSyncExternalStore(model.listen,()=>model.unavailable,()=>false)
   // Horizontal position is trace data. The joint cycle is an illustration,
@@ -64,8 +64,8 @@ function SprintLane({outfit,m,distance,goTo,expanded,follow,ready,model}:{model:
           {!outfit||failed?<><b>Zeitspur</b>{outfit?'3D nicht verfügbar':'Look nicht verfügbar'}</>:null}
         </span>
       </>}
-      <input type="range" min={0} max={distance} step={.1} value={m}
-        aria-label="Streckenposition im Replay" aria-valuetext={replayDistance(m)}
+      <input type="range" min={0} max={distance} step={.1} value={progress.value}
+        aria-label="Streckenposition im Replay" aria-valuetext={progress.spoken}
         title="Zur ersten Überquerung springen" onChange={e=>goTo(Number(e.target.value))}/>
     </div>
   </div>
@@ -218,7 +218,9 @@ function ReplayTimeline({points,distance,ms,ghost,rivalLook,externalGhost,userId
   const frame=pair?.at(elapsed)
   const m=frame?.ownM??launch?.metersAt(elapsed)??atTime(points,elapsed)
   const rivalLabel=mode==='duel'?'Rivale':'Ghost'
-  const position=pair&&frame?comparisonLabel(pair,frame,elapsed,rivalLabel):replayDistance(m)
+  const progress=lanePosition(m,distance,elapsed>=ms)
+  const position=pair&&frame?comparisonLabel(pair,frame,elapsed,rivalLabel):canExpand?progress.label:replayDistance(m)
+  const spokenPosition=canExpand&&!pair?progress.spoken:position
   const jump=(time:number)=>{
     toggle(false)
     markStarted(false)
@@ -272,7 +274,7 @@ function ReplayTimeline({points,distance,ms,ghost,rivalLook,externalGhost,userId
     </>:<>
       {pair&&frame&&ghost?<PairLane externalGhost={externalGhost} rivalLook={rivalLook} frame={frame} model={model} ready={ready} expanded={expanded>0} outfit={outfit} distance={distance}
         goTo={jumpDistance} jumpToTime={jump} mode={mode==='duel'?'duel':'ghost'} pair={pair} elapsed={elapsed} ownMs={ms} rivalMs={ghost.timeMs}/>:
-        <SprintLane model={model} ready={ready} follow={canExpand&&!expanded} expanded={expanded>0} outfit={outfit} m={m} distance={distance} goTo={jumpDistance}/>}
+        <SprintLane model={model} ready={ready} follow={canExpand&&!expanded} expanded={expanded>0} outfit={outfit} m={m} distance={distance} progress={progress} goTo={jumpDistance}/>}
       <div className="st-cuts" aria-label="Zur Zwischenzeit springen" role="group">
         {splits.map((split,index)=>{
           const next=splits[index+1]
@@ -288,7 +290,7 @@ function ReplayTimeline({points,distance,ms,ghost,rivalLook,externalGhost,userId
       <button aria-label={playing?'Pause':'Replay starten'} onClick={play}>{playing?<Pause/>:<Play/>}</button>
       <input type="range" min={0} max={duration} step={1} aria-label="Zeit im Replay"
         style={{backgroundSize:(elapsed/duration*100)+'% 6px,100% 6px'}}
-        aria-valuetext={clockTime+' · '+position} value={elapsed} onChange={e=>jump(Number(e.target.value))}/>
+        aria-valuetext={clockTime+' · '+spokenPosition} value={elapsed} onChange={e=>jump(Number(e.target.value))}/>
       <button aria-label="Wiedergabetempo" aria-description={tempoHint} title={tempoHint}
         onClick={()=>speed(nextPace)}>{tempo(pace)}</button>
       {expanded>0&&<button className="st-slo" aria-label="Start in Zeitlupe" title="Start und erste 1,5 Sekunden mit Vierteltempo"
