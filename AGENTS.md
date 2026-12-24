@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Bei der [Prüfung der TestFlight-Einladungen](docs/ios-native-preview.md#einladungen-vor-dem-wechsel-prüfen) zuerst den Zugang zu 1.1 prüfen, während 951 erhalten bleibt. Angenommene Einladungen allein belegen kein Update. Erst nach dem echten Konten- und Laufvergleich über 951 die Verteilung umstellen und danach die einzige aktive externe iOS-Beta prüfen. Für [2d5f0194](https://github.com/Tokioace/Runnit/actions/runs/51549392117/job/159317406482) bestanden alle sechs Workflows einschließlich 20 isolierter Replay-Gegenproben.
+
 Für das gemeinsame Replay die [Verknüpfungen mit Duell und Profilen](docs/street-qa.md#löschung-eines-duells-und-seines-replays) nach der Wiederherstellung prüfen. Die Serverkennung muss bei fehlender automatischer Löschung ausbleiben. Auf RUNNIT-BETA fehlten am 24.12. um 08:49 UTC die vier Replay-Funktionen, beide Tabellen und der Sperrtrigger. Der [Browserlauf für 7a6bbb5c](https://github.com/Tokioace/Runnit/actions/runs/51543856306/job/159299060670) bestätigte den Rückweg bei fehlender Strecke. Alle sechs Workflows bestanden.
 
 Im [Streckenverlauf ohne Serverzugriff](docs/street-qa.md#streckenverlauf-ohne-serverzugriff) die Rückkehr zum Filter, Abbruch und gezieltes Löschen auf dem iPhone prüfen. Der [Browserlauf für 6ba0b919](https://github.com/Tokioace/Runnit/actions/runs/51531106060/job/159257406881) bestätigte das Öffnen des Trainingsverlaufs und die erneute Versionsprüfung. Alle sechs Workflows bestanden.

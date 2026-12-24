@@ -17,13 +17,14 @@ function requireCheck(condition, message = 'Unvollständige Antwort von App Stor
 
 function target(args) {
   const onlyActive = args[0] === '--only-active';
-  const [app, build, ...groups] = onlyActive ? args.slice(1) : args;
+  const invitations = onlyActive || args[0] === '--check-invitations';
+  const [app, build, ...groups] = invitations ? args.slice(1) : args;
   requireCheck(typeof app === 'string' && /^[1-9][0-9]{0,19}$/.test(app) &&
     typeof build === 'string' && /^[1-9][0-9]{0,14}$/.test(build) && Number(build) > 951 &&
     groups.length > 0 && groups.length <= 50 && groups.every(identifier) &&
     new Set(groups).size === groups.length,
     'Apple-App-ID, Build nach 951 und eindeutige externe Gruppen-IDs erforderlich.');
-  return {app, build, groups, onlyActive};
+  return {app, build, groups, onlyActive, invitations};
 }
 
 // Resolve by type AND ID through this build's relationships. An unrelated
@@ -134,6 +135,37 @@ async function verifyOnlyActive(read, {app, build}, candidate) {
   requireCheck(seen.has(candidate.id), 'Ausgewählter Build fehlt in der Gesamtliste.');
 }
 
+// A relationship alone provides no evidence of an invitation. Only explicit
+// checks request state. This is a bounded existence check, not an export or a
+// build-specific install count. Never follow a server-supplied next URL.
+async function checkInvitation(read, group) {
+  const limit = 50;
+  const page = await read('betaGroups/' + group + '/betaTesters', {
+    'fields[betaTesters]':'state', limit:String(limit)
+  });
+  const rows = page?.data, total = page?.meta?.paging?.total;
+  const invalid = 'Status der externen Testgruppe nicht eindeutig.';
+  requireCheck(Array.isArray(rows) && rows.length <= limit &&
+    (total === undefined || (Number.isSafeInteger(total) && total >= rows.length)), invalid);
+  const seen = new Set();
+  let invited = false, accepted = false;
+  for (const row of rows) {
+    requireCheck(row?.type === 'betaTesters' && identifier(row.id) && !seen.has(row.id), invalid);
+    seen.add(row.id);
+    switch (row.attributes?.state) {
+      case 'INSTALLED':
+      case 'ACCEPTED': accepted = true; break;
+      case 'INVITED': invited = true; break;
+      case 'NOT_INVITED':
+      case 'REVOKED': break;
+      default: throw new CheckFailure(invalid);
+    }
+  }
+  requireCheck(invited || accepted,
+    'Keine offene oder angenommene Einladung auf der ersten Seite belegt. Testgruppe in App Store Connect prüfen.');
+  return accepted;
+}
+
 export async function checkTestFlight(args, token, request = fetch) {
   const expected = target(args);
   requireCheck(typeof token === 'string' && token.length <= 8192 && /^[\w-]+\.[\w-]+\.[\w-]+$/.test(token),
@@ -159,8 +191,13 @@ export async function checkTestFlight(args, token, request = fetch) {
   };
   const before = validateBuild(await read('builds', query), expected);
   if (expected.onlyActive) await verifyOnlyActive(read, expected, before);
+  let groupsWithObservedAcceptance = 0;
   for (const id of expected.groups) {
-    // Relationship identifiers only. No email address, profile or invite.
+    if (expected.invitations) {
+      if (await checkInvitation(read, id)) groupsWithObservedAcceptance++;
+      continue;
+    }
+    // Keep the default check limited to one relationship identifier.
     const members = await read('betaGroups/' + id + '/relationships/betaTesters', {limit:'1'});
     requireCheck(Array.isArray(members?.data) && members.data.length === 1 &&
       members.data[0]?.type === 'betaTesters' && identifier(members.data[0].id) &&
@@ -177,6 +214,7 @@ export async function checkTestFlight(args, token, request = fetch) {
   return {bundle, version, build:expected.build, checkedAt:new Date(checked).toISOString(),
     expiresAt:new Date(expires).toISOString(), externalBuildState:'IN_BETA_TESTING',
     review:reviewed ? 'APPROVED' : null, assignedExternalGroupsWithMembers:expected.groups.length,
+    ...(expected.invitations ? {groupsWithObservedAcceptance} : {}),
     ...(expected.onlyActive ? {onlyActiveExternalIOSBuild:true} : {})};
 }
 

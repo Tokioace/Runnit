@@ -1,5 +1,9 @@
 # Lokale Abnahme für Street Rivals
 
+## TestFlight-Einladungen
+
+Mit `node --test tests/testflightAvailability.test.mjs` die [Gruppenprüfung](ios-native-preview.md#einladungen-vor-dem-wechsel-prüfen) ausschließlich mit simulierten Antworten ausführen. Die Standardprüfung muss bei einer Mitgliedskennung bleiben. Während 951 noch verteilt wird, darf die Einladungsprüfung für 1.1 gelingen, die Bestätigung als einzige externe Beta muss ausbleiben. Bei ausschließlich offenen Einladungen muss die Zahl der Gruppen mit beobachteter Annahme null sein. Ein Widerruf in der zweiten Gruppe ohne weitere Einladung, unbekannte Zustände und eine entfernte Zuordnung müssen eine Bestätigung verhindern. Keine fremden Folgelinks aufrufen oder Personenkennungen ausgeben.
+
 ## Löschung eines Duells und seines Replays
 
 Nur im [isolierten SQL-Test](../db/release-candidates/test_duel_replay.sql) das synthetische 60-m-Duell mit einer ausstehenden Freigabe löschen. Der betreffende Replay-Eintrag muss verschwinden. Die vier anderen Replay-Einträge, beide Profile und beide Ergebnisse des 50-m-Duells müssen erhalten bleiben. Die Löschung zurückrollen und den Test der Kontolöschung getrennt ausführen.

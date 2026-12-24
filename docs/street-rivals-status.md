@@ -4,6 +4,12 @@ Stand 24. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## TestFlight-Einladungen beim Wechsel
+
+Vor der Ablösung von 951 kann der Betreiber die [Einladungen prüfen](ios-native-preview.md#einladungen-vor-dem-wechsel-prüfen). Der abschließende Abgleich der einzigen aktiven externen Beta enthält dieselbe Prüfung. Die [lokale Probe](street-qa.md#testflight-einladungen) trennt offene, angenommene und widerrufene Einladungen. Signierter Upload, reale Apple-Antworten und das Update auf dem iPhone bleiben offen.
+
+Für [2d5f0194](https://github.com/Tokioace/Runnit/commit/2d5f01941ec1ee5f21be37e8995d8da5f4e97cf9) bestanden sechs Workflows mit [3.052 Einzeltests](https://github.com/Tokioace/Runnit/actions/runs/51549392154/job/159317406368). In der [isolierten Datenbank](https://github.com/Tokioace/Runnit/actions/runs/51549392117/job/159317406482) entfernte die Löschung eines 60-m-Duells nur dessen Replay. Beide Profile, beide 50-m-Zeiten und vier weitere Replay-Einträge blieben erhalten.
+
 ## Löschung eines Duells und seines Replays
 
 Für einen Upload mit gemeinsamem Replay verlangt der [Serverabgleich](ios-native-preview.md#serverprüfung-für-gemeinsames-replay) die automatische Löschung bei Wegfall des Duells oder eines der beiden Profile. Die [isolierte Probe](street-qa.md#löschung-eines-duells-und-seines-replays) enthält einen Löschtest mit fiktiven Konten und acht zusätzliche Gegenproben. Der lesende Katalogabgleich auf RUNNIT-BETA ergab am 24.12. um 08:49 UTC weiterhin vier fehlende Funktionen, zwei fehlende Tabellen und den fehlenden Sperrtrigger.

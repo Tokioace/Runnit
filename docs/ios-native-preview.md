@@ -317,9 +317,21 @@ Vor einer Umstellung auf RUNNIT-BETA die Zeitquelle und die Berechtigungen separ
 
 Seit V538 prüft das Skript für den gewählten Build alle gelieferten Gruppen vor und nach dem Lesen der Mitgliedschaften. Eine zusätzliche externe Gruppe führt zum Abbruch. Eindeutig interne Gruppen dürfen zusätzlich vorhanden sein. Ihre Mitgliedschaften werden nicht abgefragt. Für die Vollständigkeit zählen interne und externe Gruppen zusammen. Bei einer Folgeseite, einer widersprüchlichen Gesamtzahl oder 50 Einträgen ohne Gesamtzahl bleibt der Nachweis offen. Die Zuordnung dann direkt in App Store Connect mit der vollständigen bisherigen externen Verteilung abgleichen.
 
+## Einladungen vor dem Wechsel prüfen
+
+Die Standardabfrage ohne Option belegt nur eine Mitgliedschaft je Gruppe. Vor der Ablösung der bisherigen Beta mit denselben privaten Eingaben die Einladungen für die vorgesehenen Gruppen prüfen. 951 darf währenddessen weiter verfügbar sein.
+
+```sh
+private_token_provider | node scripts/check-testflight.mjs --check-invitations "$APPLE_APP_ID" "$SIGNED_BUILD" "${EXTERNAL_GROUP_IDS[@]}"
+```
+
+Diese Option und die Abschlussprüfung mit `--only-active` fordern bei [Apple](https://developer.apple.com/documentation/appstoreconnectapi/get-v1-betagroups-_id_-betatesters) nur das Feld `state` für die ersten maximal 50 Mitglieder pro externer Gruppe an. Keine Namen, E-Mail-Adressen oder Geräteangaben anfordern. Die Antwort enthält auch Kennungen, die weder gespeichert noch ausgegeben werden. Pro Gruppe muss mindestens eine Einladung offen (`INVITED`) oder angenommen (`ACCEPTED`, `INSTALLED`) sein. `NOT_INVITED` und `REVOKED` zählen nicht. Fehlen auf dieser Seite Belege oder ist ein Status unbekannt, die Gruppe in App Store Connect prüfen. [Abfrage](https://github.com/AvdLee/appstoreconnect-swift-sdk/blob/e8cd653aba7f5fe28f75351e6ef686fe13f7cc82/Sources/OpenAPI/Generated/Paths/PathsV1BetaGroupsWithIDBetaTesters.swift) und [Statuswerte](https://github.com/AvdLee/appstoreconnect-swift-sdk/blob/e8cd653aba7f5fe28f75351e6ef686fe13f7cc82/Sources/OpenAPI/Generated/Entities/BetaTesterState.swift) in der generierten Schnittstelle.
+
+`groupsWithObservedAcceptance` zählt Gruppen mit mindestens einer beobachteten Annahme. Der Wert kann bei offenen Einladungen null sein. Auch `INSTALLED` belegt hier keine Installation genau dieses Builds. Den tatsächlichen Zugang und das Update über 951 mit bestehendem Konto und Laufverlauf gesondert auf dem iPhone prüfen. Der Aufruf versendet keine Einladungen und ändert die Verteilung nicht.
+
 ## Einzige aktive externe iOS-Beta
 
-Während des Übergangs die [Gruppenprüfung](#v517--externe-testflight-gruppen-nach-dem-upload) ohne Zusatzoption verwenden. Den Zugang zur bisherigen Beta erhalten, bis der neue Build verfügbar und das Update über 951 mit bestehender Anmeldung und gespeicherten Läufen auf dem iPhone bestätigt ist. Erst nach dem kontrollierten Wechsel kann der Betreiber in derselben privaten Umgebung die abschließende Prüfung ausführen.
+Während des Übergangs die [Einladungen prüfen](#einladungen-vor-dem-wechsel-prüfen). Den Zugang zur bisherigen Beta erhalten, bis der neue Build verfügbar und das Update über 951 mit bestehender Anmeldung und gespeicherten Läufen auf dem iPhone bestätigt ist. Erst nach dem kontrollierten Wechsel kann der Betreiber in derselben privaten Umgebung die abschließende Prüfung ausführen.
 
 ```sh
 private_token_provider | node scripts/check-testflight.mjs --only-active "$APPLE_APP_ID" "$SIGNED_BUILD" "${EXTERNAL_GROUP_IDS[@]}"

@@ -211,8 +211,25 @@ function distribution(){
     {type:'preReleaseVersions',id:'older-release',attributes:{version:'1.0',platform:'IOS'}},
     {type:'buildBetaDetails',id:'older-detail',attributes:oldState}
   );
-  const reads=[];
+  const reads=[],groups=[];
+  const testers = new Map(args.slice(2).map(group=>[group,{
+    data:[{type:'betaTesters',id:'private-tester',attributes:{state:'ACCEPTED'}}]
+  }]));
   async function request(url,init){
+    if(url.pathname.startsWith('/v1/betaGroups/')&&!url.pathname.includes('/relationships/')){
+      assert.equal(url.origin,'https://api.appstoreconnect.apple.com');
+      assert.equal(init.method,'GET');
+      assert.equal(init.redirect,'error');
+      assert.equal(init.cache,'no-store');
+      assert.equal(init.headers.Authorization,'Bearer '+token);
+      assert.ok(init.signal instanceof AbortSignal);
+      const group=url.pathname.split('/')[3];
+      assert.ok(testers.has(group));
+      assert.equal(url.pathname,'/v1/betaGroups/'+group+'/betaTesters');
+      assert.deepEqual(Object.fromEntries(url.searchParams),{'fields[betaTesters]':'state',limit:'50'});
+      groups.push(group);
+      return Response.json(testers.get(group));
+    }
     if(url.pathname==='/v1/builds' && !url.searchParams.has('filter[version]')){
       assert.equal(url.origin,'https://api.appstoreconnect.apple.com');
       assert.equal(init.method,'GET');
@@ -229,19 +246,21 @@ function distribution(){
       assert.equal(params.get('limit'),'200');
       assert.equal(params.get('include'),'app,preReleaseVersion,buildBetaDetail');
       assert.doesNotMatch(url.search,/betaGroups|individualTesters|preReleaseVersion\.version|betaAppReviewSubmission/);
-      reads.push(f.paths.filter(p=>p.includes('/relationships/')).length);
+      reads.push(groups.length+f.paths.filter(p=>p.includes('/relationships/')).length);
       return Response.json(inventory);
     }
     return f.request(url,init);
   }
-  return {request,inventory,old,oldState,row,reads,f};
+  return {request,inventory,old,oldState,row,reads,f,testers,groups};
 }
 
 test('only-active checks all iOS versions on both sides of the membership reads',async()=>{
   const d=distribution();
   const report=await checkTestFlight(finalArgs,token,d.request);
   assert.deepEqual(d.reads,[0,2]);
+  assert.deepEqual(d.groups,args.slice(2));
   assert.equal(report.onlyActiveExternalIOSBuild,true);
+  assert.equal(report.groupsWithObservedAcceptance,2);
   assert.equal(report.build,args[1]);
   assert.doesNotMatch(JSON.stringify(report),/previous|"951"|private-tester|group-one|fixture|2345678910/);
 });
@@ -251,9 +270,77 @@ test('the existing access check can pass during handover but the sole-build chec
   d.oldState.externalBuildState='IN_BETA_TESTING';
   const report=await checkTestFlight(args,token,d.request);
   assert.equal(report.onlyActiveExternalIOSBuild,undefined);
+  assert.equal(report.groupsWithObservedAcceptance,undefined);
+  assert.deepEqual(d.groups,[]);
   assert.deepEqual(d.reads,[]);
   await assert.rejects(checkTestFlight(finalArgs,token,d.request),/Weitere externe/);
   assert.deepEqual(d.reads,[2]);
+});
+
+function members(...states){
+  return {data:states.map((state,i)=>({type:'betaTesters',id:'private-tester-'+i,attributes:{state}}))};
+}
+
+test('check-invitations works before cutover, keeps 951 available and rechecks the candidate',async()=>{
+  const input=['--check-invitations',...args];
+  const d=distribution();
+  d.oldState.externalBuildState='IN_BETA_TESTING';
+  d.testers.set('group-one',members('INVITED'));
+  d.testers.set('group-two',members('INVITED'));
+  const report=await checkTestFlight(input,token,d.request);
+  assert.equal(report.groupsWithObservedAcceptance,0);
+  assert.equal(report.onlyActiveExternalIOSBuild,undefined);
+  assert.deepEqual(d.reads,[]);
+  assert.deepEqual(d.groups,args.slice(2));
+  assert.deepEqual(d.f.paths,['/v1/builds','/v1/builds']);
+  d.testers.set('group-two',members('REVOKED'));
+  await assert.rejects(checkTestFlight(input,token,d.request),/Einladung/);
+  d.testers.set('group-two',members('ACCEPTED'));
+  await assert.rejects(checkTestFlight(input,token,(url,init)=>{
+    if(url.pathname.includes('group-two'))d.f.relationships.betaGroups.data.pop();
+    return d.request(url,init);
+  }),/Gruppe/);
+});
+
+test('only-active distinguishes a pending invitation from observed acceptance without claiming this build was installed',async()=>{
+  const d=distribution();
+  d.testers.set('group-one',members('NOT_INVITED','REVOKED','INVITED'));
+  d.testers.set('group-two',members('INVITED','INSTALLED','ACCEPTED'));
+  const report=await checkTestFlight(finalArgs,token,d.request);
+  assert.equal(report.groupsWithObservedAcceptance,1);
+  assert.equal(report.assignedExternalGroupsWithMembers,2);
+  assert.doesNotMatch(JSON.stringify(report),/private-tester|group-one|group-two|INSTALLED|INVITED|ACCEPTED/);
+});
+
+test('uninvited, revoked, missing or contradictory tester evidence stops the final check in either group',async()=>{
+  for(const id of args.slice(2)) for(const change of [
+    ()=>members('REVOKED','NOT_INVITED'),()=>members(null),()=>members(token),()=>members(),
+    ()=>({data:[{type:'betaGroups',id:'invalid',attributes:{state:'ACCEPTED'}}]}),
+    ()=>({data:Array(2).fill(members('ACCEPTED').data[0])}),
+    ()=>({...members('INVITED'),meta:{paging:{total:0}}}),
+    ()=>members(...Array(51).fill('INSTALLED')),
+    ()=>({...members('REVOKED'),links:{next:'https://invalid.example/'+token}})
+  ]){
+    const d=distribution();
+    d.testers.set(id,change());
+    await assert.rejects(checkTestFlight(finalArgs,token,d.request),error=>{
+      assert.match(error.message,/Einladung|Testgruppe/);
+      assert.doesNotMatch(error.message,/fixture|group-one|group-two|private-tester/);
+      return true;
+    });
+    assert.deepEqual(d.groups,args.slice(2,args.indexOf(id)+1));
+    assert.deepEqual(d.reads,[0]);
+  }
+});
+
+test('an accepted member suffices on the first page without following a supplied link or counting other pages',async()=>{
+  const d=distribution();
+  d.testers.set('group-one',{...members('INSTALLED'),links:{next:'https://invalid.example/'+token},meta:{paging:{total:70}}});
+  d.testers.set('group-two',members('INVITED'));
+  const report=await checkTestFlight(finalArgs,token,d.request);
+  assert.equal(report.groupsWithObservedAcceptance,1);
+  assert.deepEqual(d.groups,args.slice(2));
+  assert.deepEqual(d.reads,[0,2]);
 });
 
 test('another active version or a missing candidate during group verification stops the final check',async()=>{
