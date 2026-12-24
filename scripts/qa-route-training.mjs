@@ -49,7 +49,7 @@ try {
     let reads = 0, attempt, generation=8, documents=0
     // Each navigation gets exactly one fresh identity check before its
     // private GET. Keep those separate from admission after explicit start.
-    let pendingRead, unavailableReply
+    let pendingRead, unavailableReply, resumeHold
     const verifiedReads=[]
     function expectPrivate(kind) {
       assert.equal(pendingRead,undefined,'Unfinished private course read')
@@ -148,6 +148,7 @@ try {
           }
           if (path==='/rest/v1/private_courses' && query.get('id')==='eq.'+id && query.get('user_id')==='eq.'+owner) {
             reads++
+            if(resumeHold)await resumeHold.promise
             return privateReply(route,'detail')
           }
           if (path==='/auth/v1/user') {
@@ -486,11 +487,28 @@ try {
         await toHistory.tap()
         await entry.waitFor()
         assert.equal(await button('Routen').getAttribute('aria-pressed'),'true')
-        unavailableReply='gone'
+        unavailableReply=undefined
         expectPrivate('detail')
         await entry.tap()
+        await replay.tap()
+        await timeline.waitFor()
+        await button('Replay starten').tap()
+        await button('Pause').waitFor()
+        // A second device removed the private version during a short
+        // app switch. Both notifications can arrive in one JS task.
+        unavailableReply='gone'
+        expectPrivate('detail')
+        assert.ok(await timeline.evaluate(el=>{
+          Object.defineProperty(document,'visibilityState',{configurable:true,value:'hidden'})
+          document.dispatchEvent(new Event('visibilitychange'))
+          const detached=!el.isConnected && !document.querySelector('.rt-view,.rt-times')
+          delete document.visibilityState
+          document.dispatchEvent(new Event('visibilitychange'))
+          return detached
+        }),'Previous route and replay remained mounted during suspension')
         await page.getByRole('heading',{name:'Strecke nicht verfügbar'}).waitFor()
         await safe()
+        console.log('Private course removed while away: no stale path, playback or GPS after a fast return')
         await captureControls('removed',[toHistory,erase])
         await erase.tap()
         await button('Verlauf endgültig löschen').tap()
@@ -516,7 +534,7 @@ try {
         assert.equal(await page.locator('.rt-course').count(),0)
         assert.equal(documents,1)
         console.log('Course directory opened after clearing the last training during a sprint outage')
-        assert.equal(reads,detailReads+2)
+        assert.equal(reads,detailReads+3)
         assert.deepEqual(await calls(),before)
         assert.deepEqual(checks,slotChecks)
         await noStorage()
@@ -922,7 +940,7 @@ try {
       await erase.waitFor()
       await historyIndex(true)
       if(unavailable){
-        assert.deepEqual(verifiedReads,['detail','detail','detail','detail','directory'])
+        assert.deepEqual(verifiedReads,['detail','detail','detail','detail','detail','directory'])
         assert.equal(pendingRead,undefined)
         assert.deepEqual(errors,[])
         await page.close()
@@ -961,6 +979,53 @@ try {
       await timeline.evaluate(el=>el.scrollIntoView({block:'center'}))
       await capture('history-replay',true)
       await noStorage()
+
+      // Reopen the suspended view only after a new identity and version
+      // read, even when the cached document never reports hidden.
+      const beforeResume=await calls(),count=reads
+      const captureResume=async state=>{
+        const cdp=await page.context().newCDPSession(page)
+        try{
+          await page.evaluate(async()=>{await document.fonts.ready;window.scrollTo(0,0)})
+          const {data}=await cdp.send('Page.captureScreenshot',{format:'webp',quality:80})
+          await writeFile(resolve(output,'../route-storage-resume-'+state+'.webp'),Buffer.from(data,'base64'))
+        }finally{await cdp.detach()}
+      }
+      resumeHold=Promise.withResolvers()
+      expectPrivate('detail')
+      try{
+        const [,detached]=await Promise.all([
+          page.waitForRequest(req=>{
+            const url=new URL(req.url())
+            return url.pathname==='/rest/v1/private_courses' && url.searchParams.get('id')==='eq.'+id
+          }),
+          timeline.evaluate(el=>{
+            window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}))
+            const removed=!el.isConnected
+            window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}))
+            return removed
+          })
+        ])
+        assert.ok(detached,'Cached replay remained attached')
+        await page.getByText('Private Strecken laden …',{exact:true}).waitFor()
+        await page.locator('dialog.runnit-session-check').waitFor({state:'hidden'})
+        assert.equal(await page.locator('.rt-view,.rt-times,.st-timeline').count(),0)
+        assert.equal(await train.count()+await replay.count(),0)
+        assert.doesNotMatch(await page.locator('main.account-routes').innerText(),/Aero Park/)
+        await captureResume('checking')
+      }finally{
+        resumeHold.resolve()
+        resumeHold=undefined
+      }
+      await replay.waitFor()
+      assert.equal(reads,count+1)
+      assert.equal(pendingRead,undefined)
+      assert.equal(await timeline.count(),0)
+      assert.deepEqual(await calls(),beforeResume)
+      assert.deepEqual(checks,expected)
+      await captureResume('verified')
+      await openReplay()
+      console.log('Private course checked again after page restore, 18 s preserved, replay reopened manually at zero')
 
       // A ghost is a comparison, not permission to save a new personal best.
       await training()
@@ -1068,7 +1133,7 @@ try {
     if(history)await historyIndex(false)
     assert.equal(pendingRead,undefined)
     assert.deepEqual(verifiedReads,history
-      ? ['detail','detail','detail','detail','detail','detail','directory','detail','detail','detail']
+      ? ['detail','detail','detail','detail','detail','detail','detail','directory','detail','detail','detail']
       : ['detail','detail'])
     assert.deepEqual(errors,[])
     await page.close()

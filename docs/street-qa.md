@@ -1,5 +1,11 @@
 # Lokale Abnahme für Street Rivals
 
+## Private Strecke nach einer Unterbrechung
+
+Im [Streckentest](../scripts/qa-route-training.mjs) eine private Strecke mit 18 Sekunden Trainingszeit und geöffnetem Replay ausblenden. Bei der Rückkehr die Antwort zur Strecke zurückhalten. Name, Karte, Zeit, Trainingsstart und Wiedergabe müssen bis zur erneuten Prüfung von Anmeldung und Version ausgeblendet bleiben. Nach Bestätigung bleibt die Zeit erhalten. Das Replay erst manuell bei null öffnen. Keine neue GPS-Abfrage oder Reservierung.
+
+Während der Wiedergabe kurz die App wechseln. Bei inzwischen entfernter Version dürfen der alte Name, die Karte und das Replay nicht wieder erscheinen. Die gemerkte Zeit kann aus dem Sitzungsverlauf entfernt werden. Mit zwei Testgeräten und einem echten Netzwechsel wiederholen. Auch eine laufende Messung, einen offenen Entwurf und einen Kontowechsel getrennt prüfen. Keine echten Nutzerdaten für den Löschtest verwenden.
+
 ## Streckenliste nach dem letzten Training
 
 Im [simulierten Verlauf](../scripts/qa-route-training.mjs) den Sprintabruf verzögern und scheitern lassen. Unter „Routen“ bei 320 × 568 und 390 × 844 Pixeln prüfen, dass „Erneut laden“, der erste gemerkte Lauf und „Alle Strecken“ vollständig über der Navigation liegen. Die Zeit bleibt beim erneuten Abruf erhalten.

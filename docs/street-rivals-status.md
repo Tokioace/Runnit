@@ -4,6 +4,12 @@ Stand 24. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Rückkehr zur privaten Streckenansicht
+
+Beim Ausblenden der App schließt die private Detailansicht die Karte und das Replay. Bei der Rückkehr prüft sie Anmeldung und Streckenversion erneut. Erst nach Bestätigung ist der Weg wieder sichtbar. Die Trainingszeit bleibt an die laufende Sitzung gebunden. Das Replay startet nur auf Wunsch. [Prüfung mit zwei Geräten](street-qa.md#private-strecke-nach-einer-unterbrechung) offen.
+
+Für [4c5e4fb9](https://github.com/Tokioace/Runnit/commit/4c5e4fb9f213c6c356e7ceee3640c7af08e573b5) waren alle sechs Workflows erfolgreich. Der [Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/51574565809/job/159401259300) bestätigte den Rückweg zur Streckenliste nach dem Löschen des letzten gemerkten Trainings trotz ausgefallenem Sprintabruf. Beim simulierten Update von 951 waren Profil und 60-m-Verlauf nach dem Neustart vorhanden.
+
 ## Streckenliste bei fehlenden Sprintzeiten
 
 Unter „Meine Rennen“ führt „Routen“ auch dann zur Streckenliste, wenn der Abruf der Sprintzeiten hängt oder scheitert und das letzte gemerkte Training gelöscht wurde. Bei vorhandenen Trainings steht die kürzere Fehlermeldung neben „Erneut laden“, soweit die Breite ausreicht. [Bedienung und erneute Kontoprüfung](street-qa.md#streckenliste-nach-dem-letzten-training) mit und ohne gemerkte Zeit prüfen.

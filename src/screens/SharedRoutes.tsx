@@ -10,39 +10,18 @@ import CourseHeading from '../street/CourseHeading';
 import Nav from '../street/ui/Nav';
 import {CopyCourseCode,OpenCourseCode} from './SharedCourseCode';
 import AccountCourseHistory, { UnavailableTraining } from './AccountCourseHistory';
+import VisibleCourse from './VisibleCourse';
 
 const RouteMap = lazy(() => import('../street/RouteMap'));
 const Elevation = lazy(() => import('../street/ui/Elevation'));
 const Training = lazy(() => import('./AccountRouteTraining'));
 type Account = {userId:string;sessionSignal:AbortSignal;beginAccountMutation:()=>()=>void};
 
-// Discard the downloaded paths on suspension. Re-check access after a
-// withdrawal, report, block or session change before displaying them again.
-function useVisibleSession(session:AbortSignal) {
-  const [visible,show]=useState(document.visibilityState==='visible');
-  useLayoutEffect(()=>{
-    const update=()=>show(!session.aborted && document.visibilityState==='visible');
-    const hide=()=>show(false);
-    document.addEventListener('visibilitychange',update);
-    window.addEventListener('pagehide',hide);
-    window.addEventListener('pageshow',update);
-    session.addEventListener('abort',hide);
-    update();
-    return ()=>{
-      session.removeEventListener('abort',hide);
-      document.removeEventListener('visibilitychange',update);
-      window.removeEventListener('pagehide',hide);
-      window.removeEventListener('pageshow',update);
-    };
-  },[session]);
-  return visible && !session.aborted;
-}
-
 type Owner = Account & {course:DraftCourse};
 export function Publication(props:Owner){
   const [open,setOpen]=useState(false);
-  const visible=useVisibleSession(props.sessionSignal);
-  if(!visible)return null;
+  // Mounted inside the owner's visible private detail only.
+  if(props.sessionSignal.aborted)return null;
   return open?<OwnerAccess {...props}/>:<button type="button" className="aero-button rt-manage"
     onClick={()=>setOpen(true)}><Globe size={18}/> Freigabe verwalten</button>;
 }
@@ -155,11 +134,12 @@ function MyShares({userId,sessionSignal}:{userId:string;sessionSignal:AbortSigna
 
 type View = Account & {id:string|null;training:boolean};
 export default function SharedRoutes(props:View) {
-  const visible=useVisibleSession(props.sessionSignal);
   const [attempt,retry]=useState(0);
   return <main className="aero-page rt-page account-routes" data-route-view={props.training?'run':props.id?'detail':'directory'}>
     <div className="aero-wrap st-stack">
-      {visible&&<Community key={attempt} {...props} retry={()=>retry(n=>n+1)}/>}
+      <VisibleCourse session={props.sessionSignal}>
+        <Community key={attempt} {...props} retry={()=>retry(n=>n+1)}/>
+      </VisibleCourse>
     </div>
     {!props.training&&<Nav userId={props.userId} account/>}
   </main>;

@@ -2,6 +2,7 @@ import { lazy, Suspense, type MouseEvent, useId, useLayoutEffect, useMemo, useRe
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { Route, Trash2 } from 'lucide-react';
 import AccountCourseHistory, { UnavailableTraining } from './AccountCourseHistory';
+import VisibleCourse from './VisibleCourse';
 import { clearRouteHistory } from '../lib/accountRouteHistory';
 import Nav from '../street/ui/Nav';
 import { deleteDraft, saveDraft, sessionCourses, type DraftCourse } from '../lib/sessionCourses';
@@ -60,9 +61,14 @@ export default function StreetRoutesScreen({userId, sessionSignal, beginAccountM
         beginAccountMutation={beginAccountMutation} id={id} training={training}/>
     </Suspense>;
   }
-  return <Drafts key={JSON.stringify([userId, id, editing, training])} owner={userId}
+  const content = <Drafts key={JSON.stringify([userId, id, editing, training])} owner={userId}
     selection={selection} remember={remember}
     id={id} editing={editing} training={training} beginAccountMutation={beginAccountMutation} sessionSignal={sessionSignal} />;
+  // The editor owns unsaved work and the training screen owns GPS cleanup.
+  // Neither may be restarted by a detail refresh.
+  return detail && !detail.startsWith('local-')
+    ? <VisibleCourse session={sessionSignal}>{content}</VisibleCourse>
+    : content;
 }
 
 function Drafts({id, editing, owner, sessionSignal, training, beginAccountMutation, selection, remember}: {
