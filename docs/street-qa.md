@@ -1,5 +1,11 @@
 # Lokale Abnahme für Street Rivals
 
+## Verknüpfungen der Laufhistorie
+
+Beim [Vergleich der Sicherung](fresh-database-rehearsal.md#runner-history-links-after-restore) Quelle und isolierte Wiederherstellung getrennt prüfen. Auch nach dem Einschalten der Trigger können Verweise auf fehlende Profile oder Duelle bestehen bleiben. Bei `RNHIS` oder `STOP_LAUFVERLAUF` die Umstellung unterbrechen und die Ursache klären. Keine Konten oder Läufe zur Bereinigung löschen.
+
+Nur im isolierten SQL-Test die neun Strukturfehler und sechs ungültigen Verweise einzeln einspielen. Jede Probe muss genau `RNHIS` liefern. Ein alter Ghost-Lauf mit zulässig leerer Profil-ID muss die Prüfung bestehen. Anschließend muss der Ausgangsbestand unverändert sein.
+
 ## Streckentraining bei verzögerten Sprintzeiten
 
 Über `node --test tests/accountRouteHistory.test.mjs` die Reihenfolge der letzten abgeschlossenen Trainings prüfen. Eine ältere Strecke öffnen und einen weiteren Lauf abbrechen. Die Liste darf sich erst nach einem gemerkten Zieleinlauf umsortieren. Eine langsamere neue Zeit ändert die Bestzeit nicht. Bei 25 gespeicherten Streckenversionen bleibt die zuletzt aufgerufene Version vor Verdrängung geschützt.

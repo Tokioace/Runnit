@@ -350,6 +350,7 @@ if [[ $0 == */docker ]]; then
   [[ $scenario != drift ]] || data=d
   [[ $scenario != failure ]] || { echo private-error; exit 1; }
   [[ $scenario != realtime ]] || { echo 'ERROR:  RN442' >&2; exit 1; }
+  [[ $scenario != runner-link ]] || { echo 'private-result ERROR:  RNHIS' >&2; exit 1; }
   [[ $scenario != extra ]] || echo private-result
 else
   [[ "$*" == *'service=runnit_beta_source sslmode=verify-full gssencmode=disable'* ]]
@@ -457,13 +458,16 @@ print(json.dumps([result]))
         code, calls, output = self.local_copy('match', '--local-copy')
         self.assertEqual((code, calls), (0, ['copy']))
         self.assertIn('LOKAL_OK', output)
-        for case in ('failure', 'realtime', 'invalid', 'extra', 'reconnected'):
+        for case in ('failure', 'realtime', 'runner-link', 'invalid', 'extra', 'reconnected'):
             with self.subTest(case=case):
                 code, calls, output = self.local_copy(case, '--local-copy')
                 self.assertEqual((code, calls), (1, ['copy']))
                 self.assertNotIn('LOKAL_OK', output)
                 if case == 'realtime':
                     self.assertIn('STOP_REALTIME', output)
+                if case == 'runner-link':
+                    self.assertIn('STOP_LAUFVERLAUF', output)
+                    self.assertNotIn('private-result', output)
 
     def test_failed_checks_show_only_known_local_labels_in_query_order(self):
         import re

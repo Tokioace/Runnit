@@ -140,18 +140,19 @@ check_951_report "$restored_db" "$valid_flags"
 # Isolate the negative controls so that neither source nor restore is edited.
 createdb --template="$restored_db" runnit_951_drift
 # Each mutation uses a separate connection. The expected error rolls back
-# the whole transaction, including the grant. Reject unrelated SQL errors.
-reject_geo() {
+# the whole transaction. Reject unrelated SQL errors.
+reject_inventory() {
   local report
   if report=$({
-    printf 'BEGIN;\n%s;\n' "$1"
+    printf 'BEGIN;\n%s;\n' "$2"
     sed '/^BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;$/d' sprint_restore_inventory.sql
   } | "${sql[@]}" -d runnit_951_drift -v VERBOSITY=sqlstate 2>&1) ||
-     [[ $report != *RNGEO ]]; then
-    echo "Expected PostGIS refusal for $1" >&2
+     [[ $report != *"$1" ]]; then
+    echo "Expected inventory refusal $1 in synthetic probe" >&2
     exit 1
   fi
 }
+reject_geo() { reject_inventory RNGEO "$1"; }
 reject_geo 'GRANT UPDATE(srid) ON public.spatial_ref_sys TO anon'
 reject_geo 'GRANT TRUNCATE ON public.spatial_ref_sys TO authenticated'
 reject_geo 'GRANT CREATE ON SCHEMA public TO anon'
@@ -163,6 +164,40 @@ reject_geo 'ALTER FUNCTION public.get_duels_nearby(float8,float8,float8) SECURIT
 reject_geo 'REVOKE EXECUTE ON FUNCTION public.get_duels_nearby(float8,float8,float8) FROM PUBLIC,authenticated'
 [[ $(inventory runnit_951_drift) == "$restored_inventory" ]]
 echo '[sprint-inventory] spatial reference privileges, discovery RPC and PostGIS dependencies checked'
+
+# The account fixture above has the same two IDs in auth.users and
+# public.users. Row existence alone cannot detect a misdirected FK.
+reject_history() { reject_inventory RNHIS "$1"; }
+reject_history 'ALTER TABLE public.ghost_run_sessions DISABLE TRIGGER ALL'
+reject_history 'ALTER TABLE public.duels DISABLE TRIGGER ALL'
+reject_history 'ALTER TABLE public.duels DROP CONSTRAINT duels_challenger_user_id_fkey,
+  ADD FOREIGN KEY (challenger_user_id) REFERENCES public.users(id) ON DELETE CASCADE'
+reject_history 'ALTER TABLE public.runner_stats_preferences DROP CONSTRAINT runner_stats_preferences_user_id_fkey,
+  ADD FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE'
+reject_history 'ALTER TABLE public.archived_personal_duel_times DROP CONSTRAINT archived_personal_duel_times_user_id_fkey,
+  ADD FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE NOT VALID'
+reject_history 'ALTER TABLE public.ghost_run_sessions ALTER COLUMN user_id DROP NOT NULL'
+reject_history 'ALTER TABLE public.ghost_runs DROP CONSTRAINT ghost_runs_user_id_fkey'
+reject_history 'ALTER TABLE public.runner_ranking_regions ALTER CONSTRAINT runner_ranking_regions_user_id_fkey DEFERRABLE'
+reject_history 'ALTER TABLE public.account_deletion_requests DROP CONSTRAINT account_deletion_requests_user_id_fkey'
+# Model an interrupted load followed by trigger re-enablement. Every
+# mutation targets an existing row only in this disposable database.
+for field in duels.host_user_id duels.challenger_user_id duel_results.duel_id duel_results.user_id \
+             ghost_run_sessions.user_id runner_stats_preferences.user_id; do
+  relation=public.${field%.*}
+  reject_history "ALTER TABLE $relation DISABLE TRIGGER ALL;
+    UPDATE $relation SET ${field#*.}='00000000-0000-4000-8000-000000000999'
+      WHERE ctid=(SELECT ctid FROM $relation LIMIT 1);
+    ALTER TABLE $relation ENABLE TRIGGER ALL"
+done
+# A legitimately nullable 951 field is different from an orphan. Check
+# this inside a transaction ending with the inventory's own rollback.
+{
+  printf '%s\n' 'BEGIN;' "INSERT INTO public.ghost_runs(user_id,city,time_ms) VALUES(NULL,'Fixture',12340);"
+  sed '/^BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;$/d' sprint_restore_inventory.sql
+} | "${sql[@]}" -d runnit_951_drift >/dev/null
+[[ $(inventory runnit_951_drift) == "$restored_inventory" ]]
+echo '[sprint-inventory] ten runner links verified, nine structural changes and six orphaned references rejected'
 
 "${sql[@]}" -d runnit_951_drift -c 'UPDATE public.ghost_run_sessions SET elapsed_ms=elapsed_ms+1'
 changed_time=$(inventory runnit_951_drift)

@@ -44,6 +44,7 @@ local_inventory() {
       case "$result" in
         *RN442*) echo STOP_REALTIME >&2 ;;
         *RNAUT*) echo STOP_AUTH >&2 ;;
+        *RNHIS*) echo STOP_LAUFVERLAUF >&2 ;;
         *RNCON*) echo STOP_POSTGREST >&2 ;;
         *) echo STOP_LOKALE_ABFRAGE >&2 ;;
       esac

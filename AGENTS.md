@@ -14,6 +14,10 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Vor der Serverumstellung [Konten und Laufhistorie](docs/street-qa.md#verknüpfungen-der-laufhistorie) an Quelle und isolierter Wiederherstellung vergleichen. Am 24.12. um 10:24 UTC bestätigte der Katalog von RUNNIT-BETA alle 14 erwarteten Fremdschlüssel mit aktiven Triggern. Die privaten Daten und die Wiederherstellung bleiben ungeprüft. Bei `STOP_LAUFVERLAUF` die Umstellung aussetzen.
+
+Für [89306ae9](https://github.com/Tokioace/Runnit/commit/89306ae92e1ca5d2b4e8074edf7fd141eb36c744) bestanden sechs Workflows, darunter [3.057 Tests](https://github.com/Tokioace/Runnit/actions/runs/51559374966/job/159350510534) und die [Browserprüfung](https://github.com/Tokioace/Runnit/actions/runs/51559375002/job/159350511287) der Routenfilter bei verzögertem, fehlgeschlagenem und erneutem Abruf.
+
 Bei [Streckentrainings im Verlauf](docs/street-qa.md#streckentraining-bei-verzögerten-sprintzeiten) die Reihenfolge nach dem Öffnen einer älteren Strecke und die Rückkehr aus dem 60-m-Filter bei einem Ladefehler auf dem iPhone prüfen. Für [0d5c9de2](https://github.com/Tokioace/Runnit/actions/runs/51555065724/job/159336131159) bestanden sechs Workflows und 3.056 Tests. Die Prüfung der Einladungen verwendete simulierte Apple-Antworten.
 
 Bei der [Prüfung der TestFlight-Einladungen](docs/ios-native-preview.md#einladungen-vor-dem-wechsel-prüfen) zuerst den Zugang zu 1.1 prüfen, während 951 erhalten bleibt. Angenommene Einladungen allein belegen kein Update. Erst nach dem echten Konten- und Laufvergleich über 951 die Verteilung umstellen und danach die einzige aktive externe iOS-Beta prüfen. Für [2d5f0194](https://github.com/Tokioace/Runnit/actions/runs/51549392117/job/159317406482) bestanden alle sechs Workflows einschließlich 20 isolierter Replay-Gegenproben.
