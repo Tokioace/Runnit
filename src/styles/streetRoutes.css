@@ -79,6 +79,9 @@
   .account-routes .rt-editor .rt-summary:has(.rt-storage){gap:4px;padding-block:7px}
   .account-routes .rt-editor .rt-summary:has(.rt-storage) p{font-size:.875rem;line-height:1.2}
 }
+.account-routes .rt-disconnected{margin-top:clamp(2rem,22svh,12rem);text-align:center}
+.account-routes .rt-disconnected h1{display:flex;align-items:center;justify-content:center;gap:10px}
+.account-routes .rt-disconnected h1 svg{color:var(--aero-lime)}
 .account-routes .rt-sharing{display:grid;gap:10px;line-height:1.35}
 .account-routes .rt-sharing strong{display:flex;align-items:center;justify-content:center;gap:8px}
 .account-routes .rt-sharing strong svg{flex:none;color:#ceff39}

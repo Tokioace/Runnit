@@ -57,10 +57,11 @@ export default function StreetRoutesScreen({userId, sessionSignal, beginAccountM
   const editing = query.has('create') || query.has('edit');
   if (query.has('discover') || id?.startsWith('shared-')) {
     if (!communityEnabled || editing || (query.has('discover') && id !== null)) return <Navigate to="/routes" replace />;
-    return <Suspense fallback={<p role="status">Strecken laden …</p>}>
+    const shared = <Suspense fallback={<p role="status">Strecken laden …</p>}>
       <SharedRoutes key={JSON.stringify([userId,id,training])} userId={userId} sessionSignal={sessionSignal}
         beginAccountMutation={beginAccountMutation} id={id} training={training}/>
     </Suspense>;
+    return training ? shared : <VisibleCourse session={sessionSignal} userId={userId}>{shared}</VisibleCourse>;
   }
   const content = <Drafts key={JSON.stringify([userId, id, editing, training])} owner={userId}
     selection={selection} remember={remember}
@@ -68,7 +69,7 @@ export default function StreetRoutesScreen({userId, sessionSignal, beginAccountM
   // The editor owns unsaved work and the training screen owns GPS cleanup.
   // Neither may be restarted by a detail refresh.
   return detail && !detail.startsWith('local-')
-    ? <VisibleCourse session={sessionSignal}>{content}</VisibleCourse>
+    ? <VisibleCourse session={sessionSignal} userId={userId}>{content}</VisibleCourse>
     : content;
 }
 

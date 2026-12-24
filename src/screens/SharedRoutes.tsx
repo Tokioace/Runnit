@@ -10,7 +10,7 @@ import CourseHeading from '../street/CourseHeading';
 import Nav from '../street/ui/Nav';
 import {CopyCourseCode,OpenCourseCode} from './SharedCourseCode';
 import AccountCourseHistory, { UnavailableTraining } from './AccountCourseHistory';
-import VisibleCourse from './VisibleCourse';
+import {useCourseVisibility} from './VisibleCourse';
 
 const RouteMap = lazy(() => import('../street/RouteMap'));
 const Elevation = lazy(() => import('../street/ui/Elevation'));
@@ -135,11 +135,12 @@ function MyShares({userId,sessionSignal}:{userId:string;sessionSignal:AbortSigna
 type View = Account & {id:string|null;training:boolean};
 export default function SharedRoutes(props:View) {
   const [attempt,retry]=useState(0);
+  // Browsing already retires in StreetRoutesScreen. In training the slot
+  // lease, not an offline event, determines when a run must end.
+  const visible=useCourseVisibility(props.sessionSignal,props.training);
   return <main className="aero-page rt-page account-routes" data-route-view={props.training?'run':props.id?'detail':'directory'}>
     <div className="aero-wrap st-stack">
-      <VisibleCourse session={props.sessionSignal}>
-        <Community key={attempt} {...props} retry={()=>retry(n=>n+1)}/>
-      </VisibleCourse>
+      {visible && <Community key={attempt} {...props} retry={()=>retry(n=>n+1)}/>}
     </div>
     {!props.training&&<Nav userId={props.userId} account/>}
   </main>;

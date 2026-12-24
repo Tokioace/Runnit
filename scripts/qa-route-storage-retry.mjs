@@ -36,6 +36,9 @@ export async function inspectRouteStorageRetry(browser,root,output,{session,orig
   const timestamp='2026-02-28T10:00:00.123459+00:00'
   const archiveId=n=>'30000000-0000-4000-8000-'+String(n).padStart(12,'0')
   const archiveRow=n=>({...saved,id:archiveId(n),created_at:timestamp,name:n===101?'Flussweg':'Park '+n})
+  const published='40000000-0000-4000-8000-000000000022'
+  const sharing=[]
+  let withdrawn=false
   let logins=0
   const email='aeropilot@example.invalid', password='Test-Only-42'
   await page.addInitScript(()=>{
@@ -117,6 +120,16 @@ export async function inspectRouteStorageRetry(browser,root,output,{session,orig
           if(reads===2)return route.fulfill({json:[{...saved,points:saved.points.toReversed()}]})
           return route.fulfill({json:[saved]})
         }
+      }
+      if(replaced&&req.method()==='POST'&&path==='/rest/v1/rpc/shared_courses'){
+        const data=req.postDataJSON()
+        sharing.push(data.p_action)
+        if(isDeepStrictEqual(data,{p_action:'get',p_id:published,p_course:null}))
+          return route.fulfill({json:withdrawn?{ok:false,items:[]}:{ok:true,items:[
+            {id:published,name:'Hafenrunde',points:selected,meters:lengthOf(selected)}
+          ]}})
+        if(isDeepStrictEqual(data,{p_action:'mine',p_id:null,p_course:null}))
+          return route.fulfill({json:{ok:true,items:[]}})
       }
       if(saved&&req.method()==='POST'&&path==='/rest/v1/rpc/shared_courses'&&
          isDeepStrictEqual(req.postDataJSON(),{p_action:'mine',p_id:null,p_course:null}))
@@ -514,6 +527,69 @@ export async function inspectRouteStorageRetry(browser,root,output,{session,orig
     await cards.first().scrollIntoViewIfNeeded()
     await directoryImage('reconnect')
     console.log('Route directory: delayed page retired offline, one fresh list after pageshow, no repeated write')
+
+    // An open confirmation belongs to the exact version seen before
+    // disconnection. Never send it on reconnect or expose it during lookup.
+    const disconnect=()=>page.evaluate(()=>{
+      Object.defineProperty(navigator,'onLine',{configurable:true,value:false})
+      window.dispatchEvent(new Event('offline'))
+    })
+    const resume=()=>page.evaluate(()=>{
+      delete navigator.onLine
+      window.dispatchEvent(new Event('online'))
+      window.dispatchEvent(new Event('focus'))
+    })
+    const offline=page.locator('[data-route-view=offline]')
+    const noDetail=async title=>{
+      await offline.getByRole('status').waitFor()
+      assert.equal(await page.locator('.rt-route-title,.rt-map,.rt-history,.rt-manage').count(),0)
+      assert.ok(!(await offline.innerText()).includes(title))
+      assert.equal(await page.locator('a[href*="?run="],a[href*="?edit="]').count(),0)
+    }
+    await page.goto(origin+'/routes?id='+saved.id)
+    const remove=button('Version löschen')
+    const confirmDelete=button('Endgültig löschen')
+    await remove.click()
+    await confirmDelete.waitFor()
+    const privateReads=reads
+    await disconnect()
+    await noDetail(name)
+    assert.equal(await confirmDelete.count(),0)
+    for(const [width,height] of [[320,568],[390,844]]){
+      await page.setViewportSize({width,height})
+      const back=offline.getByRole('link',{name:'Meine Strecken',exact:true})
+      await back.waitFor()
+      assert.ok(await back.evaluate(el=>{
+        const rect=el.getBoundingClientRect()
+        return rect.height>=44&&rect.top>=0&&rect.bottom<=innerHeight&&
+          el.contains(document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2))
+      }),'Offline return action obstructed at '+width)
+      await directoryImage('offline-'+width)
+    }
+    await resume()
+    await remove.waitFor()
+    await page.getByRole('heading',{name,exact:true}).waitFor()
+    assert.equal(await confirmDelete.count(),0)
+    assert.deepEqual([reads-privateReads,writes],[1,1])
+
+    await page.goto(origin+'/routes?id=shared-'+published)
+    await button('Strecke melden').click()
+    const report=button('Melden und ausblenden')
+    await report.waitFor()
+    await disconnect()
+    await noDetail('Hafenrunde')
+    assert.equal(await report.count(),0)
+    await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true})))
+    withdrawn=true
+    await resume()
+    assert.deepEqual(sharing,['get','mine'])
+    await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})))
+    await page.getByRole('heading',{name:'Strecke nicht verfügbar',exact:true}).waitFor()
+    assert.deepEqual(sharing,['get','mine','get'])
+    assert.equal(await page.locator('.rt-route-title,.rt-map,.rt-history').count(),0)
+    assert.equal(await report.count(),0)
+    assert.equal(writes,1)
+    console.log('Route detail: delete and report confirmations retired offline, withdrawn share refused on return')
     assert.deepEqual(errors,[])
     console.log('route storage retry ok')
   }finally{olderRelease.resolve();release.resolve();await page.close()}

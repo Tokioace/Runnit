@@ -4,6 +4,12 @@ Stand 24. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Streckendetails nach Netzverlust
+
+Die Ansicht einer privaten oder geteilten Strecke blieb beim Netzverlust auch mit einer offenen Bestätigung sichtbar. Die App schließt jetzt die Ansicht, verwirft die Bestätigung und zeigt einen Weg zurück zu „Meine Strecken“. Erst nach der Rückkehr und bei bestehender Verbindung wird die Version erneut abgefragt. Laufendes Training, temporäre Entwürfe und Editor bleiben außerhalb dieser Änderung.
+
+Im lokalen Test blieb die alte Ansicht vor der Änderung sichtbar. Nach der Änderung bestand der Test auch beim Start ohne Netz, bei schneller Wiederverbindung, Rückkehr aus dem Hintergrund und Abmeldung. 901 Tests aus 119 Dateien, TypeScript und der isolierte App-Build bestanden. [Praxisprüfung](street-qa.md#streckendetails-nach-netzverlust) offen. Community-Strecken bleiben im verbundenen iOS-Build deaktiviert.
+
 ## Meine Strecken nach Netzverlust
 
 Die private Liste behielt beim Netzverlust die Namen und Skizzen vom Server. Eine verspätete Antwort konnte sie ergänzen. Eine Unterbrechung beendet jetzt den Zugriff auf die erste Seite, die zuletzt geöffnete Version und alle Folgeseiten gemeinsam. Nach der Rückkehr liest die App im selben Login die erste Seite erneut. Die Suche und lokale Entwürfe bleiben im Arbeitsspeicher. Editor und aktives Training behalten ihre eigene Behandlung von Unterbrechungen.

@@ -1,5 +1,13 @@
 # Lokale Abnahme für Street Rivals
 
+## Streckendetails nach Netzverlust
+
+1. Im Testkonto eine private Strecke öffnen, „Version löschen“ antippen und vor der endgültigen Bestätigung die Verbindung trennen. Den letzten Schritt nicht bestätigen. Name, Karte, Verlauf, Bearbeiten und Löschbestätigung müssen verschwinden. „Meine Strecken“ muss erreichbar bleiben.
+2. Verbindung wiederherstellen. Dieselbe Version muss nach einer neuen Zugriffsprüfung erscheinen. Die Löschbestätigung bleibt geschlossen. Bei schnellem Netzwechsel und nach Entsperren wiederholen. Keine erneute Speicherung, Löschung oder automatische Wiedergabe.
+3. Nur mit freigeschalteter Testfunktion eine geteilte Strecke öffnen, „Strecke melden“ wählen und vor Bestätigung die Verbindung trennen. Während RUNNIT im Hintergrund ist, die Freigabe am zweiten Gerät zurückziehen. Bei Rückkehr muss die Ansicht „Strecke nicht verfügbar“ zeigen. Keine Meldung senden.
+
+Der [Browsertest](../scripts/qa-route-storage-retry.mjs) simuliert Netz- und Zugriffswechsel. Er kontrolliert die Rückkehr zur Liste bei 320 und 390 Pixel Breite. Training und ungespeicherte Eingaben im Editor behalten ihre eigenen Regeln.
+
 ## Meine Strecken nach Netzverlust
 
 1. Im Testkonto mit mehr als einer Seite privater Strecken einen lokalen Entwurf anlegen und unter „Meine Strecken“ suchen. „Ältere Strecken laden“ antippen und vor der Antwort die Verbindung trennen. Private Treffer und der Knopf für die nächste Seite müssen verschwinden. Der Suchtext bleibt. Der lokale Entwurf muss bei passendem Suchtext weiter erreichbar sein.
