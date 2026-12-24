@@ -54,6 +54,16 @@ class RivalUpgradeProbeTest(unittest.TestCase):
         self.assertEqual(len(expected), 16)
         self.assertEqual(set(expected), functions)
 
+    def test_training_and_duel_entry_require_the_same_reviewed_lock(self):
+        inventory = (SOURCE / 'street_contract_preflight.sql').read_text()
+        source = (SOURCE / 'route_training_slots.sql').read_bytes()
+        for tag in (b'$lock$', b'$slot$'):
+            _, body, _ = source.split(tag)
+            self.assertIn(hashlib.sha256(body).hexdigest(), inventory)
+        self.assertIn("c.relname='route_training_slots'", inventory)
+        self.assertIn("pol.polname='runnit_active_distance'", inventory)
+        self.assertIn("THEN 'training-access'", inventory)
+
     def test_private_course_reads_require_the_reviewed_session_guard(self):
         inventory = (SOURCE / 'street_contract_preflight.sql').read_text()
         _, body, _ = (SOURCE / 'session_access_guard.sql').read_bytes().split(b'$session$')
@@ -120,7 +130,7 @@ class RivalUpgradeProbeTest(unittest.TestCase):
         for name, versions in bodies.items():
             with self.subTest(function=name):
                 self.assertLessEqual(len(versions), 2)
-                row = inventory.split("  ('" + name + "',", 1)[1].split('\n  (', 1)[0].split('\n), contract', 1)[0]
+                row = inventory.split("  ('" + name + "',", 1)[1].split('\n  (', 1)[0].split('\n), training_helpers', 1)[0]
                 self.assertEqual(re.findall(r"'([0-9a-f]{64})'", row), versions[::-1])
 
     def test_contact_inventory_pins_the_current_sprint_selector(self):

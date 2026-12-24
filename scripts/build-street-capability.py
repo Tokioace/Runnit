@@ -38,7 +38,7 @@ BEGIN
 CREATE FUNCTION public.runnit_street_capability() RETURNS text
 LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog
 AS $street$
-SELECT CASE WHEN all_signatures_match AND clock_ready THEN 'runnit/street-v4'::text END
+SELECT CASE WHEN all_signatures_match AND clock_ready THEN 'runnit/street-v5'::text END
 FROM (
 """ + query[:-1] + """
 ) AS inventory
@@ -52,7 +52,7 @@ $street$;
 REVOKE ALL ON FUNCTION public.runnit_street_capability() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.runnit_street_capability() TO anon;
  fn := 'public.runnit_street_capability()'::regprocedure;
- IF public.runnit_street_capability() IS DISTINCT FROM 'runnit/street-v4'
+ IF public.runnit_street_capability() IS DISTINCT FROM 'runnit/street-v5'
  OR NOT pg_catalog.has_function_privilege('anon',fn,'EXECUTE')
  OR pg_catalog.has_function_privilege('authenticated',fn,'EXECUTE')
  OR pg_catalog.has_function_privilege('service_role',fn,'EXECUTE')

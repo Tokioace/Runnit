@@ -54,6 +54,60 @@ WITH expected(fn, signature, arguments, result_type, defaults, body_hash, delega
   ('report_rival_crew_message', '(uuid,uuid,uuid,uuid,uuid,text)',
     '{p_user_id,p_crew_id,p_revision,p_sender_id,p_message_id,p_reason}'::text[], 'boolean'::regtype, 0,
     'ee1707c836c5a530fcab0145db4ff4c53300ac8e71e00e115453848427d5134a', NULL)
+), training_helpers(ns,fn,definer,body_hash) AS (
+ VALUES
+   ('runnit_private','lock_race_actor',false,
+    '18b4b88b4eae840403f363c735a65a909b099afe216877fba1f740a9bbe5bc98'),
+   ('runnit_session_private','can_enter_duel',true,
+    'f857046685001914a85dc7d49c9fb64aa234f74151c23f3e85f029ae259f7a4d')
+), training_ready AS (
+ -- Both the training RPC and duel admission rely on the same actor lock.
+ -- Use catalog identifiers only. The anonymous caller cannot enter either schema.
+ SELECT
+  NOT EXISTS (
+   SELECT FROM training_helpers h WHERE NOT EXISTS (
+    SELECT FROM pg_catalog.pg_proc f JOIN pg_catalog.pg_namespace n ON n.oid=f.pronamespace
+    WHERE n.nspname=h.ns AND f.proname=h.fn AND f.pronargs=0
+     AND NOT EXISTS (SELECT FROM pg_catalog.pg_proc other
+       WHERE other.pronamespace=n.oid AND other.proname=f.proname AND other.oid<>f.oid)
+     AND f.prokind='f' AND f.prorettype='bool'::regtype AND NOT f.proretset
+     AND f.prosecdef=h.definer AND f.provolatile='v' AND f.proparallel='u'
+     AND f.prolang=(SELECT oid FROM pg_catalog.pg_language WHERE lanname='plpgsql')
+     AND f.proowner=pg_catalog.to_regrole('postgres') AND f.proconfig=ARRAY['search_path=pg_catalog']
+     AND pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(f.prosrc,'UTF8')),'hex')=h.body_hash
+     AND pg_catalog.has_schema_privilege('authenticated',n.oid,'USAGE')=h.definer
+     AND pg_catalog.has_function_privilege('authenticated',f.oid,'EXECUTE')=h.definer
+     AND NOT pg_catalog.has_function_privilege('anon',f.oid,'EXECUTE')
+     AND NOT EXISTS (SELECT FROM pg_catalog.aclexplode(coalesce(f.proacl,pg_catalog.acldefault('f',f.proowner))) a
+       WHERE a.grantee<>f.proowner AND
+         (NOT h.definer OR a.grantee<>pg_catalog.to_regrole('authenticated') OR a.is_grantable))
+   )
+  ) AND EXISTS (
+   SELECT FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+   WHERE n.nspname='runnit_private' AND c.relname='route_training_slots'
+    AND c.relkind='r' AND c.relpersistence='p' AND c.relrowsecurity
+    AND c.relowner=pg_catalog.to_regrole('postgres')
+    AND NOT EXISTS (SELECT FROM pg_catalog.aclexplode(c.relacl) a WHERE a.grantee<>c.relowner)
+    AND NOT EXISTS (SELECT FROM pg_catalog.pg_publication_tables t
+      WHERE t.pubname='supabase_realtime' AND t.schemaname=n.nspname AND t.tablename=c.relname)
+    AND (SELECT count(*)=4 AND bool_and(col.attacl IS NULL
+          AND col.attnotnull=(col.attname IN ('user_id','generation'))
+          AND col.atttypid=CASE col.attname
+           WHEN 'user_id' THEN 'uuid'::regtype WHEN 'generation' THEN 'int4'::regtype
+           WHEN 'binding' THEN 'bytea'::regtype WHEN 'expires_at' THEN 'timestamptz'::regtype ELSE 0::oid END)
+         FROM pg_catalog.pg_attribute col WHERE col.attrelid=c.oid AND col.attnum>0 AND NOT col.attisdropped)
+    AND EXISTS (SELECT FROM pg_catalog.pg_constraint pk
+      JOIN pg_catalog.pg_attribute id ON id.attrelid=c.oid AND id.attname='user_id'
+      WHERE pk.conrelid=c.oid AND pk.contype='p' AND pk.convalidated
+        AND NOT pk.condeferrable AND pk.conkey=ARRAY[id.attnum])
+  ) AND EXISTS (
+   SELECT FROM pg_catalog.pg_policy pol JOIN pg_catalog.pg_class d ON d.oid=pol.polrelid
+   WHERE d.relnamespace=pg_catalog.to_regnamespace('public') AND d.relname='duels'
+    AND d.relrowsecurity AND pol.polname='runnit_active_distance' AND pol.polcmd='a'
+    AND NOT pol.polpermissive AND pol.polroles=ARRAY[pg_catalog.to_regrole('authenticated')::oid]
+    AND pg_catalog.regexp_replace(pg_catalog.pg_get_expr(pol.polwithcheck,d.oid),'[[:space:]]','','g')
+     ='((target_distance_m=ANY(ARRAY[50,60,100]))AND((target_distance_m<>60)ORrunnit_session_private.supports_sprint_60())ANDrunnit_session_private.can_enter_duel())'
+  ) AS ready
 ), contract AS (
  SELECT e.fn,
    CASE WHEN p.oid IS NULL THEN 'missing-signature'
@@ -111,6 +165,8 @@ WITH expected(fn, signature, arguments, result_type, defaults, body_hash, delega
              WHERE a.grantee<>p.proowner AND
                (a.grantee IS DISTINCT FROM pg_catalog.to_regrole('authenticated') OR a.is_grantable))
           OR pg_catalog.has_function_privilege('authenticated',p.oid,'EXECUTE WITH GRANT OPTION') THEN 'unexpected-grants'
+        WHEN e.fn='route_training_slot' AND (SELECT ready FROM training_ready) IS NOT TRUE
+          THEN 'training-access'
         -- The app reads courses directly after a save or deletion. Matching
         -- RPCs can survive a partial rollback of the table or its policies.
         -- Resolve by name at call time, including on the pre-upgrade schema.

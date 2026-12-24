@@ -297,7 +297,7 @@ Der [zugehörige Test](street-qa.md#streckenfreigaben-im-ios-paket) prüft ein P
 
 ## Leserechte für private Strecken
 
-Die Upload-Prüfung und der getrennte Test der gehosteten Anmeldung erwarten für `runnit_street_capability()` jetzt die JSON-Zeichenkette `"runnit/street-v4"`. Frühere Kennungen bis einschließlich `runnit/street-v3` bestätigen die gemeinsame Startuhr nicht. Die App liest private Strecken direkt aus der Tabelle. Die beiden Funktionen zum Speichern und Löschen können noch vorhanden sein, wenn dieser Leseweg bereits fehlt.
+Die Upload-Prüfung und der getrennte Test der gehosteten Anmeldung erwarten für `runnit_street_capability()` jetzt die JSON-Zeichenkette `"runnit/street-v5"`. Version 4 prüfte die gemeinsame Startuhr. Version 5 verlangt zusätzlich die private Reservierungstabelle samt Spalten, Primärschlüssel und Zugriffsrechten sowie die beiden Sperrfunktionen und die Einfügeregel für Duelle. Bei einer Abweichung meldet der interne Bericht für `route_training_slot` den Status `training-access`. [Prüfung des Startschutzes](street-qa.md#gemeinsamer-startschutz). Die App liest private Strecken direkt aus der Tabelle. Die beiden Funktionen zum Speichern und Löschen können noch vorhanden sein, wenn dieser Leseweg bereits fehlt.
 
 Der [Katalogabgleich](../db/release-candidates/street_contract_preflight.sql) prüft deshalb auch die sieben Spalten von `private_courses`, die Leserechte, die Eigentümerregel mit aktiver Sitzung und die zugehörige Sitzungsfunktion. Bei Abweichung zeigt der interne Bericht für die betroffenen Funktionen `course-access`. Der anonyme Aufruf gibt nur die Kennung oder einen leeren Wert zurück. Die Prüfung liest keine Strecken. Sie ersetzt weder den Test mit zwei Konten noch die Bestätigung der Sicherung.
 

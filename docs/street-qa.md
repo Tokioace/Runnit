@@ -1,5 +1,12 @@
 # Lokale Abnahme für Street Rivals
 
+## Gemeinsamer Startschutz
+
+1. Im [isolierten 951-Test](../db/release-candidates/test_sprint_restored_upgrade.sql) als `anon` die Kennung `runnit/street-v5` prüfen. Alle 16 öffentlichen Funktionen bleiben vorhanden. Jeweils nur einen Fehler simulieren und sofort zurückrollen.
+2. Tabelle oder Ablaufspalte umbenennen, Leserecht auf die Bindung vergeben oder RLS abschalten. In jedem Fall muss die Kennung ausbleiben. Dasselbe gilt bei entzogenem Ausführungsrecht, falscher Volatilität der Sperrfunktion, fehlender Zulassungsbedingung oder veralteter Implementierung von `can_enter_duel`. Nach Rücknahme und Neustart die Kennung erneut prüfen.
+3. Im simulierten Upload vor dem Build und nach der Signierung sowie im Anmeldetest vor der Passwortübermittlung die frühere Kennung ablehnen. Bei einer Abweichung keine neue Sitzung anlegen.
+4. Nach freigegebener Umstellung auf zwei iPhones mit demselben Testkonto Training und 1v1 gleichzeitig starten. Nur eine Reservierung darf gelingen. Nach Freigabe den anderen Start erneut versuchen. Geräteprüfung offen.
+
 ## Streckenfreigaben im iOS-Paket
 
 1. Im [Offline-Kontentest](../scripts/qa-device-web.mjs) mit deaktivierter Freigabe den erzeugten JavaScript-Bestand prüfen. Privates Speichern, Löschen und Trainingsreservierung bleiben im Paket. Die Schnittstelle zum Teilen und die Bedienelemente für Kopieren und Melden dürfen nicht enthalten sein. Der Text „Community-Strecken“ allein stammt auch aus der gemeinsamen Listenansicht.
@@ -185,7 +192,7 @@ In der isolierten PostgREST-Probe müssen Gäste abgewiesen werden. Für zwei Te
 
 ## Zugriff auf private Strecken
 
-Im [isolierten 951-Test](../db/release-candidates/test_sprint_restored_upgrade.sql) bleiben alle 16 Funktionen installiert. Getrennt prüfen, ob die anonyme Upload-Abfrage bei fehlender Tabelle, fehlender Punktespalte, abgeschalteter RLS, entfallener Sitzungsbedingung, zusätzlicher Regel, fehlendem Leserecht, Spaltenzugriff für Gäste, geerbtem Schreibrecht und entzogener Sitzungsprüfung jeweils keine Kennung liefert. Jede Abweichung im Test sofort zurückrollen. Danach und nach dem Neustart muss wieder `runnit/street-v4` erscheinen.
+Im [isolierten 951-Test](../db/release-candidates/test_sprint_restored_upgrade.sql) bleiben alle 16 Funktionen installiert. Getrennt prüfen, ob die anonyme Upload-Abfrage bei fehlender Tabelle, fehlender Punktespalte, abgeschalteter RLS, entfallener Sitzungsbedingung, zusätzlicher Regel, fehlendem Leserecht, Spaltenzugriff für Gäste, geerbtem Schreibrecht und entzogener Sitzungsprüfung jeweils keine Kennung liefert. Jede Abweichung im Test sofort zurückrollen. Danach und nach dem Neustart muss wieder `runnit/street-v5` erscheinen.
 
 Die simulierte Anmeldung und der geprüfte iOS-Export müssen ältere Antworten ablehnen. Auf dem freigegebenen Ziel separat mit zwei Konten prüfen, ob der Ersteller die private Strecke nach dem Neustart wiederfindet und das andere Konto die Strecke nicht sieht.
 

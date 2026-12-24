@@ -52,7 +52,7 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE EXECUTE ON FUNCTIONS FROM servi
 SET LOCAL ROLE anon;
 DO $available$
 BEGIN
- IF public.runnit_street_capability() IS DISTINCT FROM 'runnit/street-v4'
+ IF public.runnit_street_capability() IS DISTINCT FROM 'runnit/street-v5'
  THEN RAISE EXCEPTION 'No anonymous Street capability'; END IF;
 END
 $available$;
@@ -91,6 +91,85 @@ END
 $check$;
 ROLLBACK TO SAVEPOINT clock_access;
 RELEASE SAVEPOINT clock_access;
+-- Only the isolated restore. Keep every public RPC in place, change
+-- one dependency at a time and roll back the role together with the DDL.
+SAVEPOINT training_access;
+ALTER TABLE runnit_private.route_training_slots RENAME TO missing_slots;
+SET LOCAL ROLE anon;
+DO $training$
+BEGIN
+ IF public.runnit_street_capability() IS NOT NULL
+ THEN RAISE EXCEPTION 'Missing training table went undetected'; END IF;
+END
+$training$;
+ROLLBACK TO SAVEPOINT training_access;
+ALTER TABLE runnit_private.route_training_slots RENAME COLUMN expires_at TO old_expiry;
+SET LOCAL ROLE anon;
+DO $training$
+BEGIN
+ IF public.runnit_street_capability() IS NOT NULL
+ THEN RAISE EXCEPTION 'Missing expiry went undetected'; END IF;
+END
+$training$;
+ROLLBACK TO SAVEPOINT training_access;
+GRANT SELECT (binding) ON runnit_private.route_training_slots TO authenticated;
+SET LOCAL ROLE anon;
+DO $training$
+BEGIN
+ IF public.runnit_street_capability() IS NOT NULL
+ THEN RAISE EXCEPTION 'Unexpected column access went undetected'; END IF;
+END
+$training$;
+ROLLBACK TO SAVEPOINT training_access;
+ALTER TABLE runnit_private.route_training_slots DISABLE ROW LEVEL SECURITY;
+SET LOCAL ROLE anon;
+DO $training$
+BEGIN
+ IF public.runnit_street_capability() IS NOT NULL
+ THEN RAISE EXCEPTION 'Missing training RLS went undetected'; END IF;
+END
+$training$;
+ROLLBACK TO SAVEPOINT training_access;
+REVOKE EXECUTE ON FUNCTION runnit_session_private.can_enter_duel() FROM authenticated;
+SET LOCAL ROLE anon;
+DO $training$
+BEGIN
+ IF public.runnit_street_capability() IS NOT NULL
+ THEN RAISE EXCEPTION 'Missing admission permission went undetected'; END IF;
+END
+$training$;
+ROLLBACK TO SAVEPOINT training_access;
+ALTER FUNCTION runnit_private.lock_race_actor() STABLE;
+SET LOCAL ROLE anon;
+DO $training$
+BEGIN
+ IF public.runnit_street_capability() IS NOT NULL
+ THEN RAISE EXCEPTION 'Stale actor lock went undetected'; END IF;
+END
+$training$;
+ROLLBACK TO SAVEPOINT training_access;
+ALTER POLICY runnit_active_distance ON public.duels WITH CHECK (target_distance_m IN (50,60,100));
+SET LOCAL ROLE anon;
+DO $training$
+BEGIN
+ IF public.runnit_street_capability() IS NOT NULL
+ THEN RAISE EXCEPTION 'Missing admission condition went undetected'; END IF;
+END
+$training$;
+ROLLBACK TO SAVEPOINT training_access;
+CREATE OR REPLACE FUNCTION runnit_session_private.can_enter_duel()
+RETURNS boolean LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path='pg_catalog'
+AS $stale$ BEGIN RETURN false; END $stale$;
+SET LOCAL ROLE anon;
+DO $training$
+BEGIN
+ IF public.runnit_street_capability() IS NOT NULL
+ THEN RAISE EXCEPTION 'Stale admission implementation went undetected'; END IF;
+END
+$training$;
+ROLLBACK TO SAVEPOINT training_access;
+RELEASE SAVEPOINT training_access;
+\echo [street-upload] rejected eight training storage, permission and duel admission changes
 -- Only in this disposable restore. All 16 public RPCs remain in place.
 -- Exercise the same anonymous call that runs before the signed upload.
 SAVEPOINT course_access;
@@ -219,7 +298,7 @@ RELEASE SAVEPOINT stale_body;
 SET LOCAL ROLE anon;
 DO $recovered$
 BEGIN
- IF public.runnit_street_capability() IS DISTINCT FROM 'runnit/street-v4'
+ IF public.runnit_street_capability() IS DISTINCT FROM 'runnit/street-v5'
  THEN RAISE EXCEPTION 'Street capability unavailable after restoring reviewed implementations'; END IF;
 END
 $recovered$;

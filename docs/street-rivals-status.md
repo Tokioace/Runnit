@@ -4,6 +4,12 @@ Stand 24. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Gemeinsamer Startschutz
+
+Die bisherige Serverbestätigung konnte auch dann passen, wenn die Funktion für Streckentraining noch vorhanden war, aber ihre Reservierungstabelle oder der Schutz vor einem gleichzeitigen Duell fehlte. Der [Katalogabgleich](../db/release-candidates/street_contract_preflight.sql) prüft nun auch diese Abhängigkeiten. Die Upload-Prüfung und die Anmeldeprobe erwarten `runnit/street-v5`.
+
+Am 24.12. um 21:54 UTC fand die rein lesende Prüfung auf RUNNIT-BETA keine der 16 erwarteten Street-Signaturen. Das ist eine genauere Aufschlüsselung des bisherigen Serverstands. Der [isolierte Test](street-qa.md#gemeinsamer-startschutz) ersetzt weder die Umstellung noch den gleichzeitigen Startversuch auf echten Geräten.
+
 ## Streckenfreigaben im iOS-Paket
 
 Trotz deaktivierter Freigabe enthielt der Offline-Kontentest die ungenutzte JavaScript-Datei für geteilte Strecken. Der Schalter steuert jetzt schon den Import. Im lokalen Vergleich entfielen 14.378 Byte nachgeladenes JavaScript. Speichern, Löschen und die Trainingsreservierung blieben erhalten. Ein Zugriff auf echte Strecken lässt sich aus dem früher mitgelieferten Code nicht ableiten.

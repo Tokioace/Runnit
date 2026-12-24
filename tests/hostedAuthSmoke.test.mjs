@@ -18,7 +18,7 @@ test('hosted smoke refuses production and missing explicit synthetic identity',(
 });
 const capabilities=[
  ['/rest/v1/rpc/runnit_sprint_capability','runnit/sprint-60-v1'],
- ['/rest/v1/rpc/runnit_street_capability','runnit/street-v4']
+ ['/rest/v1/rpc/runnit_street_capability','runnit/street-v5']
 ];
 function fixture({leak=false,stale=false,error=false,revokedRefresh=false,badRotation=false,badRejection=false,profileLeak=false,emptyProfile=false,badColumnDenial=false,badNickname=false,guestProfileLeak=false,invalidExpiry=false,nearExpiry=false,expireOnLogout=false,invalidateOnRotation=false,badRole=false}={}){
  const seenRuns=new Set();
@@ -135,6 +135,7 @@ test('missing, stale or malformed capability replies stop before credentials or 
    ()=>Response.json(expected,{status:403}),()=>Response.json(expected,{status:503}),
    ()=>Response.json(null),()=>Response.json([expected]),()=>Response.json({version:expected}),
    ()=>Response.json('runnit/street-v1'),()=>Response.json('runnit/street-v2'),()=>Response.json('runnit/street-v3'),
+   ()=>Response.json('runnit/street-v4'),
    ()=>Response.json(capabilities[1-index][1]),
    ()=>new Response('invalid'),()=>{throw Error('offline');}
   ]){
