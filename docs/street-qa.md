@@ -2,6 +2,8 @@
 
 ## Duell bei gesperrtem Gerätespeicher
 
+Im anschließenden [Kartentest](../scripts/qa-account-map.mjs) die leere Liste und die Liste mit Ladefehler bei 390 × 844, 320 × 568 und 844 × 390 prüfen. Nach einem Zeitablauf beim Screenshot müssen dieselbe Ansicht und eine erreichbare Aktion vor dem zweiten Versuch erneut belegt sein. Eine falsche PNG-Größe, ein zweiter Zeitablauf oder eine verdeckte Aktion müssen den Test stoppen.
+
 1. Im Testkonto eine offene 60-m-Zeit und den älteren Hinweis auf ein anderes Duell hinterlegen. Beim Neustart den Zugriff auf die Zielzeit unterbrechen. Trotz des Hinweises darf kein fremdes Duell geöffnet werden. „Speicher erneut prüfen“ muss erreichbar bleiben.
 2. Den Zugriff bei zurückgestellter Geräteuhr wieder erlauben. Die Uhrzeitwarnung muss den Speicherhinweis ersetzen. Nach der Zeitkorrektur nur die ursprüngliche Duell-ID prüfen.
 3. Ein 100-m-Angebot einblenden. Während der manuellen Prüfung der 60-m-Zeit den Zugriff erneut sperren. Die Zeit darf weder als gelöscht erscheinen noch einen Beitritt erlauben. Mit gesperrtem Speicher erneut prüfen, danach entsperren und wiederholen. Die lokal hinterlegte Messung muss unverändert sein.

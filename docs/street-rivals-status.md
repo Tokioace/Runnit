@@ -6,6 +6,8 @@ Stand 24. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 ## Duell bei gesperrtem Gerätespeicher
 
+Der [Browserlauf für df4c202f](https://github.com/Tokioace/Runnit/actions/runs/51641200034/job/159624049689) bestätigte den Erhalt der 60-m-Zeit nach Neustart und während der manuellen Abfrage mit einem 100-m-Angebot. Später überschritt Chromium bei der Aufnahme der Kartenliste mit Ladefehler die Frist von 15 Sekunden. Nur bei einem Zeitablauf der Bildaufnahme einer statischen Liste prüft der Test jetzt Ansicht, Größe und Bedienbarkeit erneut und erlaubt eine weitere Aufnahme. Fehler in der Bedienprüfung bleiben unmittelbar sichtbar.
+
 War die lokale Zielzeit während einer Statusabfrage nicht lesbar, meldete die App fälschlich „Keine lokale Zielzeit mehr verfügbar.“ Der Fehler wurde im lokalen Test reproduziert. RUNNIT prüft jetzt beide Speicherformate gemeinsam, hält das Duell bei einem Lesefehler reserviert und bietet „Speicher erneut prüfen“ an. Auch eine noch lesbare ältere Messung darf die Reservierung nicht übernehmen. Die erneute Prüfung übermittelt keine neue Zeit.
 
 Lokal bestanden 406 Tests zu Duellen, Wiederaufnahme und Kartenbedienung sowie TypeScript und der isolierte App-Build. Der [Abnahmeablauf](street-qa.md#duell-bei-gesperrtem-gerätespeicher) beschreibt die simulierte Unterbrechung und die ausstehende Geräteprüfung. Die [Browserprüfung des Vorgängerstands](https://github.com/Tokioace/Runnit/actions/runs/51623125691/job/159563639785) deckte bereits die Wiederaufnahme nach einer Uhrzeitkorrektur ab.

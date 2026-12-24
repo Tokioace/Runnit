@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Bei [df4c202f](https://github.com/Tokioace/Runnit/actions/runs/51641200034/job/159624049689) bestanden beide Unterbrechungen der 60-m-Zeit im Browser. Danach überschritt eine Aufnahme der statischen Kartenliste bei „Rennen erneut suchen“ die Frist. Die erneute Aufnahme muss dieselbe Ansicht und eine erreichbare Aktion zeigen. Die 3.067 automatisierten Tests und die iOS-Projektvorbereitung für 1.1 (1372) bestanden.
+
 Bei einer [vorübergehend unlesbaren Zielzeit](docs/street-qa.md#duell-bei-gesperrtem-gerätespeicher) auf dem iPhone die Wiederaufnahme nach Sperre und App-Wechsel prüfen. Erst nach lesbarem Speicher darf das ursprüngliche 1v1 wieder geöffnet werden. Für [ffb6a1c0](https://github.com/Tokioace/Runnit/actions/runs/51623125622/job/159563638131) bestanden alle sechs Workflows einschließlich 3.066 automatischer Tests. Signierung und Upload bleiben offen.
 
 Bei [offenen Solo- und Ghost-Zeiten](docs/street-qa.md#private-zielzeit-nach-einem-verbindungsabbruch) auf dem iPhone die Verbindung zwischen Speichern und Abruf trennen, dann die App wechseln. Die Prüfung darf erst nach der Rückkehr mit Netz und im ursprünglichen Konto fortfahren. Für [9827b447](https://github.com/Tokioace/Runnit/actions/runs/51611207013/job/159523644353) bestanden alle sechs Workflows einschließlich des gemeinsamen 60-m-Replays mit zwei Testkonten.

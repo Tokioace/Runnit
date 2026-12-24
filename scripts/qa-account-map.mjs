@@ -6,6 +6,7 @@ import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { resolve, sep } from 'node:path'
+import { captureFinishLayout as captureStaticLayout } from './qa-training-progress.mjs'
 
 const center={latitude:48.761,longitude:10.237}
 const style='https://tiles.openfreemap.org/styles/liberty'
@@ -675,18 +676,27 @@ async function main(){
             (b.y+b.height+c.y)/2),'Map gestures are blocked at '+width)
           assert.equal(await page.locator('.runnit-community-map-legend').count(),0)
         }
+        const screenshot=()=>page.screenshot({path:resolve(output,scene+'-'+width+'.png'),animations:'disabled'})
         if(list){
-          const badge=page.locator('.st-discovery-badge')
-          assert.equal(await badge.getAttribute('data-state'),scene==='map-list'?'empty':'retry')
-          assert.equal(await badge.getAttribute('aria-hidden'),'true')
-          const action=page.locator('.runnit-arcade-map-empty button')
-          await action.scrollIntoViewIfNeeded()
-          assert.ok(await action.evaluate(el=>{
-            const r=el.getBoundingClientRect()
-            return r.height>=44 && el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
-          }),scene+' action obscured at '+width)
-        }
-        await page.screenshot({path:resolve(output,scene+'-'+width+'.png'),animations:'disabled'})
+          // Only repeat a static list frame. The same state and action must
+          // still be visible and reachable before Chromium gets another try.
+          const checkList=async()=>{
+            assert.deepEqual(errors,[])
+            assert.ok(await page.evaluate(([w,h])=>innerWidth===w && innerHeight===h &&
+              document.documentElement.scrollWidth<=w,[width,height]),scene+' viewport at '+width)
+            const badge=page.locator('.st-discovery-badge')
+            assert.equal(await badge.getAttribute('data-state'),scene==='map-list'?'empty':'retry')
+            assert.equal(await badge.getAttribute('aria-hidden'),'true')
+            const action=page.locator('.runnit-arcade-map-empty button')
+            await action.scrollIntoViewIfNeeded()
+            assert.ok(await action.evaluate(el=>{
+              const r=el.getBoundingClientRect()
+              return r.height>=44 && el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+            }),scene+' action obscured at '+width)
+          }
+          const png=await captureStaticLayout(checkList,screenshot,()=>console.log('Retry list screenshot',scene,width,height))
+          assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],[width,height])
+        }else await screenshot()
         assert.deepEqual(errors,[])
       }
       await page.setViewportSize({width:390,height:844})
