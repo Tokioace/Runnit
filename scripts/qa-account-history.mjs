@@ -486,7 +486,11 @@ try{
     await ledger.getByRole('alert').waitFor()
     assert.equal(await rows.count()+await result.count(),0)
     await retry.waitFor()
-    await ledger.getByText(/Replay-Aktion um/).waitFor()
+    // The closed confirmation dialog repeats the timestamp. Verify only
+    // the visible label belonging to the single retry, outside the dialog.
+    await ledger.locator('.history-withdraw > strong').filter({hasText:/Replay-Aktion um/}).waitFor()
+    await retry.scrollIntoViewIfNeeded()
+    await frame()
     await privacy()
     await page.screenshot({path:resolve(output,'history-withdraw-unlisted.png'),animations:'disabled'})
     assert.deepEqual(withdrawal,['verify','revoke'])
@@ -495,9 +499,9 @@ try{
     foreign=false
     await ledger.getByRole('button',{name:'Erneut laden',exact:true}).click()
     await result.waitFor()
+    await page.getByText(/Gemeinsames Replay geschlossen/i).waitFor()
     assert.equal(await retry.count(),0)
     assert.equal(await end.count(),0)
-    await page.getByText(/Gemeinsames Replay geschlossen/i).waitFor()
     assert.deepEqual(withdrawal,['verify','revoke','verify','revoke'])
     assert.equal(await ledger.locator('.st-timeline,.account-replay').count(),0)
     await privacy()
