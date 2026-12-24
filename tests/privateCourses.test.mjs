@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  openPrivateDirectory,
   checkPrivateCourses, confirmPrivateCourse, getPrivateCourse, privateCourseWriter, listPrivateCourses, savePrivateCourse, deletePrivateCourse, PrivateCoursesUnavailable,
 } from '../src/db/privateCourses.ts';
 import { createClient } from '@supabase/supabase-js';
@@ -116,6 +117,41 @@ test('delayed older page is retired with the original login', async () => {
   const client=sdk(()=>{lifetime.close();return {...ok([]),count:0};});
   await assert.rejects(listPrivateCourses(client,user,scope,signal,{id,createdAt:row.created_at}));
   assert.equal(client.calls.length,1);
+});
+
+test('return to an older private version reads only the first page and the selected ID',async()=>{
+  const first={...row,parent_id:null,id:parent};
+  for(const count of [2,4000]){
+    const client=sdk({...ok([first]),count,status:206},ok([row]));
+    const page=await openPrivateDirectory(client,user,owner,signal,id);
+    assert.equal(page.selected.id,id);
+    assert.equal(!!page.next,count>2);
+    assert.deepEqual(client.calls[1].filters,[['user_id',user],['id',id]]);
+    assert.equal(client.calls.length,2);
+  }
+});
+
+test('return rechecks a removed version and never substitutes another runner’s row',async()=>{
+  const first={...row,parent_id:null,id:parent};
+  const head={...ok([first]),count:3,status:206};
+  const client=sdk(head,ok([]));
+  const page=await openPrivateDirectory(client,user,owner,signal,id);
+  assert.equal(page.selected,null);
+  assert.equal(page.next.id,parent);
+  for(const reply of [failure(503),ok([{...row,user_id:other}]),ok([first])])
+    await assert.rejects(openPrivateDirectory(sdk(head,reply),user,owner,signal,id));
+  const scope=createAuthSessionLifetime();
+  const retired=sdk(head,()=>{scope.close();return ok([row]);});
+  await assert.rejects(openPrivateDirectory(retired,user,scope.update(active),signal,id));
+});
+
+test('no extra lookup if the first page contains the selection or is complete',async()=>{
+  for(const count of [1,5]){
+    const client=sdk({...ok([row]),count});
+    const page=await openPrivateDirectory(client,user,owner,signal,count===1?parent:id);
+    assert.equal(page.selected,null);
+    assert.equal(client.calls.length,1);
+  }
 });
 
 test('missing-table fallback requires an exact PostgREST response for this relation', async () => {

@@ -8,9 +8,9 @@ import { deleteDraft, saveDraft, sessionCourses, type DraftCourse } from '../lib
 import { supabase } from '../lib/supabaseClient';
 import {
   checkPrivateCourses, confirmPrivateCourse, deletePrivateCourse, getPrivateCourse, listPrivateCourses,
-  privateCourseWriter, PrivateCoursesUnavailable, type CourseCursor,
+  openPrivateDirectory, privateCourseWriter, PrivateCoursesUnavailable, type CourseCursor,
 } from '../db/privateCourses';
-import CourseDirectory, { courseCard } from '../street/CourseDirectory';
+import CourseDirectory, { courseCard, type DirectorySelection } from '../street/CourseDirectory';
 import CourseHeading from '../street/CourseHeading';
 import '../street/street.css';
 import '../street/routes.css';
@@ -31,6 +31,16 @@ type StorageState = 'loading' | 'ready' | 'unavailable' | 'failed';
 export default function StreetRoutesScreen({userId, sessionSignal, beginAccountMutation}: Props) {
   const [query] = useSearchParams();
   const [lifetime] = useState(sessionSignal);
+  // Only for the immediate directory → detail → directory trip. Never put
+  // searches, names or location data into the URL or navigation history.
+  const [selection, remember] = useState<DirectorySelection>();
+  const detail = query.has('run') || query.has('create') || query.has('edit') || query.has('discover')
+    ? null : query.get('id');
+  useLayoutEffect(() => {
+    // The click can commit before the router changes the page. Only
+    // consume the selection when entering a different view.
+    remember(previous => previous?.id === detail ? previous : undefined);
+  }, [detail]);
   const [expired, setExpired] = useState(false);
   useLayoutEffect(() => {
     const retire = () => setExpired(true);
@@ -51,14 +61,18 @@ export default function StreetRoutesScreen({userId, sessionSignal, beginAccountM
     </Suspense>;
   }
   return <Drafts key={JSON.stringify([userId, id, editing, training])} owner={userId}
+    selection={selection} remember={remember}
     id={id} editing={editing} training={training} beginAccountMutation={beginAccountMutation} sessionSignal={sessionSignal} />;
 }
 
-function Drafts({id, editing, owner, sessionSignal, training, beginAccountMutation}: {
+function Drafts({id, editing, owner, sessionSignal, training, beginAccountMutation, selection, remember}: {
+  selection?:DirectorySelection; remember:(value?:DirectorySelection) => void;
   training: boolean; beginAccountMutation: () => () => void;
   id: string | null; editing: boolean; owner: string; sessionSignal: AbortSignal
 }) {
   const [courses] = useState(() => sessionCourses(sessionSignal));
+  const [restore] = useState(() => id === null && !editing ? selection : undefined);
+  const [selectedCard, setSelectedCard] = useState<ReturnType<typeof courseCard>>();
   const [writePrivate] = useState(() => privateCourseWriter(supabase, owner, sessionSignal));
   const [remote, setRemote] = useState<DraftCourse[]>([]);
   const [directory, setDirectory] = useState<ReturnType<typeof courseCard>[]>([]);
@@ -68,7 +82,8 @@ function Drafts({id, editing, owner, sessionSignal, training, beginAccountMutati
   const cards = useMemo(() => [
     ...courses.map(c => courseCard(c, 'Entwurf', true)),
     ...directory,
-  ], [courses,directory]);
+    ...(selectedCard ? [selectedCard] : []),
+  ], [courses,directory,selectedCard]);
   const [storage, setStorage] = useState<StorageState>('loading');
   const [revision, retry] = useState(0);
   const [confirm, setConfirm] = useState(false);
@@ -101,10 +116,12 @@ function Drafts({id, editing, owner, sessionSignal, training, beginAccountMutati
         } else if (editing) {
           await checkPrivateCourses(supabase, owner, sessionSignal, signal);
         } else {
-          const page = await listPrivateCourses(supabase, owner, sessionSignal, signal);
+          const target = restore?.id.startsWith('local-') ? undefined : restore?.id;
+          const page = await openPrivateDirectory(supabase, owner, sessionSignal, signal, target);
           if (signal.aborted) return;
           // Keep the compact cards only. Opening a route rechecks the full version.
           setDirectory(page.courses.map(c => courseCard(c, 'eigene Version', true)));
+          setSelectedCard(page.selected ? courseCard(page.selected, 'zuletzt geöffnet', true) : undefined);
           setNext(page.next);
         }
         if (signal.aborted) return;
@@ -119,7 +136,7 @@ function Drafts({id, editing, owner, sessionSignal, training, beginAccountMutati
       sessionSignal.removeEventListener('abort', retire);
       retire();
     };
-  }, [sessionSignal, owner, id, local, editing, revision]);
+  }, [sessionSignal, owner, id, local, editing, revision, restore]);
 
   async function loadOlder() {
     if (!next || sessionSignal.aborted || pendingPage.current) return;
@@ -130,6 +147,7 @@ function Drafts({id, editing, owner, sessionSignal, training, beginAccountMutati
       if (request.signal.aborted || sessionSignal.aborted) return;
       const seen = new Set(directory.map(c => c.id));
       if (page.courses.some(c => seen.has(c.id))) throw new Error('Doppelte Streckenkennung.');
+      if (!page.next || page.courses.some(c => c.id === selectedCard?.id)) setSelectedCard(undefined);
       setDirectory([...directory, ...page.courses.map(c => courseCard(c, 'eigene Version', true))]);
       setNext(page.next);
       setPaging('idle');
@@ -150,6 +168,7 @@ function Drafts({id, editing, owner, sessionSignal, training, beginAccountMutati
       else await deletePrivateCourse(supabase, owner, sessionSignal, course.id, request.signal);
       if (request.signal.aborted || sessionSignal.aborted) return;
       clearRouteHistory(sessionSignal,course.id);
+      remember(undefined);
       navigate('/routes', {replace:true});
     } catch {
       if (request.signal.aborted) return;
@@ -229,6 +248,7 @@ function Drafts({id, editing, owner, sessionSignal, training, beginAccountMutati
             {error && <p role="alert">{error}</p>}
           </section> : <button type="button" className="aero-button" onClick={()=>setConfirm(true)}><Trash2 size={18}/> {local?'Entwurf löschen':'Version löschen'}</button>}
         </> : <CourseDirectory cards={cards} sessionSignal={sessionSignal} partial={!!next} discover={communityEnabled && storage==='ready'}
+          restore={restore} remember={remember}
           waiting={!cards.length && (storage==='loading'||storage==='failed') ? notice : null}>
           {!!cards.length && notice}
           {!cards.length && storage==='unavailable' && notice}

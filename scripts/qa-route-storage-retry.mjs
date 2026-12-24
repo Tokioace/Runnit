@@ -29,7 +29,7 @@ export async function inspectRouteStorageRetry(browser,root,output,{session,orig
   const held=Promise.withResolvers()
   const button=name=>page.getByRole('button',{name,exact:true})
   const retry=button('Speicher erneut prüfen')
-  let olderReads=0,archive=false
+  let olderReads=0,archive=false,versionReads=0,removed=false
   const timestamp='2026-02-28T10:00:00.123459+00:00'
   const archiveId=n=>'30000000-0000-4000-8000-'+String(n).padStart(12,'0')
   const archiveRow=n=>({...saved,id:archiveId(n),created_at:timestamp,name:n===101?'Flussweg':'Park '+n})
@@ -77,7 +77,10 @@ export async function inspectRouteStorageRetry(browser,root,output,{session,orig
     if(url.origin===backend&&req.headers().authorization==='Bearer '+session.access_token){
       if(get&&path==='/auth/v1/user')return route.fulfill({json:session.user})
       if(get&&path==='/rest/v1/private_courses'&&q.get('user_id')==='eq.'+owner){
-        if(archive&&q.get('id')==='eq.'+archiveId(101))return route.fulfill({json:[archiveRow(101)]})
+        if(archive&&q.get('id')==='eq.'+archiveId(101)){
+          versionReads++
+          return route.fulfill({json:removed?[]:[archiveRow(101)]})
+        }
         if(archive&&q.get('limit')==='100'&&q.get('order')==='created_at.desc,id.asc'&&
            req.headers().prefer?.includes('count=exact')){
           const counted=range=>({'content-range':range,'access-control-expose-headers':'Content-Range'})
@@ -400,6 +403,44 @@ export async function inspectRouteStorageRetry(browser,root,output,{session,orig
     await page.getByRole('heading',{name:'Flussweg',exact:true}).waitFor()
     assert.deepEqual([writes,olderReads],[1,2])
     console.log('Private version 101 recovered across a failed page and reopened with the same search')
+    const backToList=page.locator('.rt-route-title a[aria-label="Street Routes"]')
+    await backToList.click()
+    const returned=cards.filter({hasText:'Flussweg'})
+    await page.locator('.rt-course:focus').filter({hasText:'Flussweg'}).waitFor()
+    assert.equal(await search.inputValue(),'Flussweg')
+    assert.equal(await cards.count(),1)
+    assert.equal(await older.count(),0)
+    assert.deepEqual([olderReads,versionReads],[2,2])
+    assert.equal(page.url(),origin+'/routes')
+    assert.ok(await returned.evaluate(el=>{
+      const box=el.getBoundingClientRect()
+      return box.top>=0&&box.bottom<=document.querySelector('.aero-dock').getBoundingClientRect().top
+    }))
+    await directoryImage('return')
+    await search.fill('')
+    assert.equal(await cards.count(),101)
+    await returned.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
+    await returned.click()
+    await page.getByRole('heading',{name:'Flussweg',exact:true}).waitFor()
+    await backToList.click()
+    await page.locator('.rt-course:focus').filter({hasText:'Flussweg'}).waitFor()
+    assert.ok(await returned.evaluate(el=>{
+      const box=el.getBoundingClientRect()
+      return box.top>=0&&box.bottom<=document.querySelector('.aero-dock').getBoundingClientRect().top
+    }))
+    await directoryImage('position')
+    await returned.click()
+    await page.getByRole('heading',{name:'Flussweg',exact:true}).waitFor()
+    // The version disappears between reading the list and the extra ID check.
+    removed=true
+    await backToList.click()
+    await older.waitFor()
+    assert.equal(await returned.count(),0)
+    assert.equal(await cards.count(),100)
+    assert.deepEqual([writes,olderReads,versionReads],[1,2,6])
+    assert.equal(await page.evaluate(()=>[localStorage,sessionStorage].some(s=>Object.values(s)
+      .some(value=>String(value).includes('Flussweg')))||JSON.stringify(history.state).includes('Flussweg')),false)
+    console.log('Private route return restored search and focus, rechecked one version and omitted a removed course')
     assert.deepEqual(errors,[])
     console.log('route storage retry ok')
   }finally{release.resolve();await page.close()}

@@ -130,7 +130,7 @@ function position({id,createdAt}:CourseCursor) {
 export async function listPrivateCourses(
   supabase: SupabaseClient, userId: string, session: AbortSignal, signal: AbortSignal,
   after?: CourseCursor,
-): Promise<{courses:DraftCourse[]; next?:CourseCursor}> {
+): Promise<{courses:DraftCourse[]; next?:CourseCursor; remaining?:number}> {
   requireSession(userId, session, signal);
   const cursor = after && {...after};
   let previous = cursor && position(cursor);
@@ -158,7 +158,19 @@ export async function listPrivateCourses(
   });
   if (new Set(courses.map(c => c.id)).size !== courses.length) throw new Error('Doppelte Streckenkennung.');
   const more = count == null ? status === 206 || data.length === 100 : count > data.length;
-  return {courses,next:more ? last : undefined};
+  return {courses,next:more ? last : undefined,remaining:count == null ? undefined : count - courses.length};
+}
+
+// A return from detail needs at most one extra version, even if the runner
+// reached it through many pages. Recheck access instead of caching paths.
+export async function openPrivateDirectory(
+  supabase: SupabaseClient, userId:string, session:AbortSignal, signal:AbortSignal, selectedId?:string,
+) {
+  const page = await listPrivateCourses(supabase, userId, session, signal);
+  const outside = selectedId && page.next && !page.courses.some(course => course.id === selectedId);
+  const selected = outside ? await getPrivateCourse(supabase, userId, session, selectedId, signal) : null;
+  requireSession(userId, session, signal);
+  return {...page, next:selected && page.remaining === 1 ? undefined : page.next, selected};
 }
 
 function validateEdit(draft: Draft) {

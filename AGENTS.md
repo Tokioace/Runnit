@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Bei der [Rückkehr zur Streckenliste](docs/street-qa.md#rückkehr-zur-streckenliste) die Suche mit und ohne Tastatur auf dem iPhone prüfen. Der [Browserlauf für a90271bb](https://github.com/Tokioace/Runnit/actions/runs/51503147973/job/159166362190) bestätigte das Öffnen der 101. Strecke nach Netzfehler. Für den Rückweg die neu abgerufene Karte und das Verhalten nach Entfernung auf einem zweiten Gerät getrennt prüfen.
+
 Bei [älteren privaten Strecken](docs/street-qa.md#ältere-private-strecken) nach einem Ladefehler die Suche beibehalten und die ältere Version neu öffnen. Die Reihenfolge bei gleicher Speicherzeit und den Kontowechsel auf dem iPhone prüfen. Der [Browserlauf für 120f6589](https://github.com/Tokioace/Runnit/actions/runs/51490148631/job/159123698877) hat den erneuten Replay-Widerruf bei fehlender Liste bestätigt.
 
 Die [Sicherung von RUNNIT-BETA](docs/fresh-database-rehearsal.md) ist im Dashboard belegt. Der Support bestätigt keine Wiederherstellbarkeit. PostgreSQL 17 beibehalten. Kein In-place-Restore zur Probe und kein weiteres gehostetes Projekt. Für den privaten Export und die Wiederherstellungsprobe fehlt eine zugelassene Rechnerumgebung mit Datenbankzugriff.

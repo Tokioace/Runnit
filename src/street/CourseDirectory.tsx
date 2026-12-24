@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, ChevronRight, Flag, MapPin, Plus, Zap, Compass, Route, Navigation, LocateFixed, Search, RouteOff } from 'lucide-react'
 import CoursePath from './CoursePath'
@@ -19,13 +19,43 @@ export function courseCard(course:{id:string,name:string,meters:number,points:Po
     loop:isClosedCourse(points)}
 }
 
+export type DirectorySelection = {id:string; filter:string; alternate:boolean}
+
 // The shared directory gets only explicitly published versions, never private rows.
-export default function CourseDirectory({cards,sessionSignal,waiting,children,community=false,discover=false,partial=false}:{
+export default function CourseDirectory({cards,sessionSignal,waiting,children,community=false,discover=false,partial=false,restore,remember}:{
+  restore?:DirectorySelection
+  remember?:(selection:DirectorySelection)=>void
   partial?:boolean
   cards:Card[],sessionSignal?:AbortSignal,waiting?:ReactNode,children?:ReactNode,community?:boolean,discover?:boolean
 }){
-  const [filter,search]=useState('')
-  const [alternate,select]=useState(false)
+  const [filter,search]=useState(restore?.filter ?? '')
+  const [alternate,select]=useState(restore?.alternate ?? false)
+  const anchor=useRef<HTMLAnchorElement>(null)
+  const pendingReturn=useRef(!!restore)
+  useLayoutEffect(()=>{
+    if(!pendingReturn.current||!restore||!sessionSignal)return
+    const stop=()=>{pendingReturn.current=false}
+    window.addEventListener('pointerdown',stop,true)
+    window.addEventListener('keydown',stop,true)
+    window.addEventListener('wheel',stop,true)
+    // Let the general page-entry scroll reset finish first. Never move
+    // focus if the runner has already started another interaction.
+    let frame=requestAnimationFrame(()=>{
+      frame=requestAnimationFrame(()=>{
+        const row=anchor.current
+        if(!row||!pendingReturn.current||sessionSignal.aborted)return
+        stop()
+        row.focus({preventScroll:true})
+        row.scrollIntoView({block:'center',behavior:'instant'})
+      })
+    })
+    return ()=>{
+      cancelAnimationFrame(frame)
+      window.removeEventListener('pointerdown',stop,true)
+      window.removeEventListener('keydown',stop,true)
+      window.removeEventListener('wheel',stop,true)
+    }
+  },[cards,restore,sessionSignal])
   const {point:here,note:locationNote,pending,toggle:nearby}=useCourseLocation(sessionSignal)
   const account=!!sessionSignal
   const sorted=useMemo(()=>cards.map(r=>({...r,away:here?meters(here,r.start):0})).sort((a,b)=>a.away-b.away),[cards,here])
@@ -67,7 +97,11 @@ export default function CourseDirectory({cards,sessionSignal,waiting,children,co
       {waiting || (!partial && !list.length && (term?<p className="rt-empty" role="status"><RouteOff size={20}/>Keine passende Strecke gefunden.</p>:
         <Link className="rt-first" to="?create=1"><span>{account&&alternate?'Noch kein Rundkurs':alternate?'Noch keine Strecke gespeichert':'Noch keine Strecke verfügbar'}</span>
           <strong>{account&&alternate?'Rundkurs planen':'Deinen ersten Lauf planen'} <ChevronRight size={17}/></strong></Link>))}
-      {list.map(r=><Link className="st-row rt-course" data-single={single||undefined} key={r.id} to={'?id='+encodeURIComponent(r.id)}>
+      {list.map(r=><Link className="st-row rt-course" data-single={single||undefined} key={r.id} to={'?id='+encodeURIComponent(r.id)}
+        ref={restore?.id===r.id?anchor:undefined} onClick={event=>{
+          if(event.button===0&&!event.defaultPrevented&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey&&!event.altKey)
+            remember?.({id:r.id,filter,alternate})
+        }}>
         <CoursePath sketch={r.sketch}/>
         <span>
           {r.name}

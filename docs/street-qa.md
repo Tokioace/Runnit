@@ -1,5 +1,11 @@
 # Lokale Abnahme für Street Rivals
 
+## Rückkehr zur Streckenliste
+
+Aus „Meine Strecken“ eine ältere Version öffnen und mit dem Pfeil zurückgehen. Suche und Rundkursfilter sollen erhalten bleiben. Die gewählte Karte soll auch ohne Suchfilter sichtbar oberhalb der Navigation stehen. Keine erneute Standortabfrage. Wenn der Nutzer bereits tippt, darf eine verspätete Antwort den Fokus nicht verschieben.
+
+Die [Browserprobe](../scripts/qa-route-storage-retry.mjs) öffnet „Flussweg“ mit und ohne Suche. Jede Rückkehr fragt die erste Seite und höchstens die ausgewählte ältere Version erneut ab. Keine Wiederholung der übrigen Seiten. Wird die Version inzwischen entfernt, muss sie aus der Liste verschwinden. Den Suchtext weder in den Navigationszustand noch in beständige Speicher schreiben. Auf dem iPhone mit Tastatur, großer Schrift, Kontowechsel und langsamer Verbindung prüfen.
+
 ## Ältere private Strecken
 
 Bei 101 privaten Versionen mit gleichem Zeitstempel die letzte über „Strecken suchen“ suchen. Auf der ersten Seite muss erkennbar sein, dass die Suche bisher nur geladene Strecken umfasst. „Ältere Strecken laden“ antippen und die Verbindung unterbrechen. Einen Eintrag der ersten Seite weiterhin finden, dann die ursprüngliche Suche wiederholen. Erst „Erneut versuchen“ darf die zweite Anfrage senden. Den Treffer öffnen und die aktuelle Version erneut aus dem Konto lesen. Ohne Suchbegriff müssen alle 101 Karten genau einmal erscheinen. Den Kontowechsel bei noch ausstehender Antwort getrennt prüfen.

@@ -2,6 +2,7 @@
 .account-routes .rt-retention{padding:4px 8px;font-size:.9rem;text-align:center;line-height:1.35;color:#f3fbff;text-shadow:0 1px 3px #001834;background:#01274edb;border-radius:12px}
 .account-routes .rt-draft-note strong{color:#ffeb9c}
 .account-routes .rt-course span{min-width:0;overflow-wrap:anywhere}
+.account-routes .rt-course:focus{outline:2px solid var(--aero-lime);outline-offset:2px;border-radius:16px}
 /* A single private result has room for the local sketch and a clear destination. */
 .account-routes .rt-course[data-single]{
   display:grid;grid-template-columns:43% minmax(0,1fr);gap:12px;
