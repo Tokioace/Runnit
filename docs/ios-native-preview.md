@@ -329,6 +329,22 @@ Diese Option und die Abschlussprüfung mit `--only-active` fordern bei [Apple](h
 
 `groupsWithObservedAcceptance` zählt Gruppen mit mindestens einer beobachteten Annahme. Der Wert kann bei offenen Einladungen null sein. Auch `INSTALLED` belegt hier keine Installation genau dieses Builds. Den tatsächlichen Zugang und das Update über 951 mit bestehendem Konto und Laufverlauf gesondert auf dem iPhone prüfen. Der Aufruf versendet keine Einladungen und ändert die Verteilung nicht.
 
+## Gemeinsame Testgruppen während des Updates
+
+Für den Wechsel vom [nachgewiesenen Upload 1.0 (951)](https://github.com/Tokioace/Runnit/actions/runs/48654038078/job/149537277096) auf 1.1 ist eine zusätzliche, rein lesende Prüfung möglich. An einem iPhone oder iPad in [App Store Connect](https://appstoreconnect.apple.com/apps) unter RUNNIT → TestFlight → iOS beide Builds öffnen. Jeweils Version und Buildnummer, externen Teststatus, Ablaufdatum und die zugeordneten externen Gruppen vergleichen. Die Gruppen müssen mit der vorgesehenen Liste übereinstimmen. Unter den externen Gruppen zusätzlich prüfen, ob Einladungen offen oder angenommen sind. Keine Einladungen verschicken und den bisherigen Build während der Prüfung aktiv lassen.
+
+Alternativ kann die berechtigte Person mit dem [privaten Zugang](#v517--externe-testflight-gruppen-nach-dem-upload) und der Nummer des tatsächlich hochgeladenen Builds 1.1 beide Zuordnungen zusammen prüfen.
+
+```sh
+private_token_provider | node scripts/check-testflight.mjs --check-handover "$APPLE_APP_ID" "$SIGNED_BUILD" "${EXTERNAL_GROUP_IDS[@]}"
+```
+
+Diese Option prüft zuerst 1.1 und 1.0 (951), dann einmal pro Gruppe den [Einladungsstatus](#einladungen-vor-dem-wechsel-prüfen), anschließend beide Builds in umgekehrter Reihenfolge. Beide müssen noch aktiv und eindeutig voneinander unterscheidbar sein. Bei Erfolg enthält der Bericht `previousExternalBuild` mit der Nummer und dem Ablaufzeitpunkt von 951 sowie `sameExternalGroups: true`. Einladungen gehören zur Gruppe. Daraus lässt sich keine Installation einer bestimmten Version ableiten.
+
+Wenn 951 schon abgelaufen ist oder andere Gruppen hat, kann das Skript die gemeinsame Verfügbarkeit nicht bestätigen. Den tatsächlichen Zugang in App Store Connect klären. Die Einzelprüfung für 1.1 bleibt verfügbar. Die Momentaufnahme bestätigt weder eine lückenlose Erreichbarkeit noch die Anzahl aller aktiven Builds.
+
+Auf einem iPhone mit installierter 951 vor dem Update die bestehende Anmeldung, das Profil und wiedererkennbare Läufe prüfen. Ohne vorheriges Löschen der App auf den ausgewählten Build aktualisieren, dieselben Daten erneut kontrollieren und nach einem Neustart nochmals vergleichen. Die [Abschlussprüfung](#einzige-aktive-externe-ios-beta) gehört erst hinter den kontrollierten Wechsel.
+
 ## Einzige aktive externe iOS-Beta
 
 Während des Übergangs die [Einladungen prüfen](#einladungen-vor-dem-wechsel-prüfen). Den Zugang zur bisherigen Beta erhalten, bis der neue Build verfügbar und das Update über 951 mit bestehender Anmeldung und gespeicherten Läufen auf dem iPhone bestätigt ist. Erst nach dem kontrollierten Wechsel kann der Betreiber in derselben privaten Umgebung die abschließende Prüfung ausführen.

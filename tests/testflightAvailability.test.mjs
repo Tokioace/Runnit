@@ -281,6 +281,107 @@ function members(...states){
   return {data:states.map((state,i)=>({type:'betaTesters',id:'private-tester-'+i,attributes:{state}}))};
 }
 
+const handoverArgs=['--check-handover',...args];
+function handover(){
+  const d=distribution(), old=fixture(), order=[];
+  old.result.data[0].id='previous';
+  old.attributes.version='951';
+  old.resources.release.version='1.0';
+  function rename(relationship,id){
+    const ref=old.relationships[relationship].data;
+    const resource=old.result.included.find(x=>x.type===ref.type&&x.id===ref.id);
+    ref.id=resource.id=id;
+  }
+  rename('preReleaseVersion','previous-release');
+  rename('buildBetaDetail','previous-detail');
+  rename('betaAppReviewSubmission','previous-review');
+  const request=async(url,init)=>{
+    const build=url.searchParams.get('filter[version]');
+    order.push(build??'group');
+    if(build!=='951')return d.request(url,init);
+    assert.equal(url.origin,'https://api.appstoreconnect.apple.com');
+    assert.equal(url.pathname,'/v1/builds');
+    assert.equal(url.searchParams.get('filter[app]'),args[0]);
+    assert.equal(url.searchParams.get('filter[preReleaseVersion.platform]'),'IOS');
+    assert.equal(url.searchParams.get('filter[preReleaseVersion.version]'),'1.0');
+    assert.equal(init.method,'GET');
+    assert.equal(init.redirect,'error');
+    assert.equal(init.cache,'no-store');
+    assert.equal(init.headers.Authorization,'Bearer '+token);
+    return Response.json(old.result);
+  };
+  return {...d,old,order,rename,request};
+}
+
+test('handover checks 1.0 (951) and 1.1 on either side of one invitation read per group',async()=>{
+  const d=handover();
+  addGroup(d.old,'old-internal',true);
+  d.old.relationships.betaGroups.data.reverse();
+  d.old.relationships.betaAppReviewSubmission.data=null;
+  d.testers.set('group-two',members('INVITED'));
+  const report=await checkTestFlight(handoverArgs,token,d.request);
+  assert.deepEqual(d.order,[args[1],'951','group','group','951',args[1]]);
+  assert.deepEqual(d.groups,args.slice(2));
+  assert.deepEqual(d.reads,[]);
+  assert.equal(report.build,args[1]);
+  assert.equal(report.sameExternalGroups,true);
+  assert.deepEqual(report.previousExternalBuild,{version:'1.0',build:'951',expiresAt:d.old.attributes.expirationDate});
+  assert.equal(report.groupsWithObservedAcceptance,1);
+  assert.equal(report.onlyActiveExternalIOSBuild,undefined);
+  assert.doesNotMatch(JSON.stringify(report),/private-tester|group-one|group-two|previous-detail|fixture|2345678910/);
+});
+
+test('a missing or different 951 audience, build or approval cannot establish overlap',async()=>{
+  for(const change of [
+    d=>d.old.result.data.pop(), d=>d.old.attributes.expired=true,
+    d=>d.old.resources.release.version='1.1', d=>d.old.attributes.version=args[1],
+    d=>d.old.resources.detail.externalBuildState='READY_FOR_BETA_TESTING',
+    d=>d.old.resources.review.betaReviewState='IN_REVIEW',
+    d=>d.old.relationships.betaGroups.data.pop(), d=>addGroup(d.old,'unexpected',false),
+    d=>d.old.resources['group-one'].isInternalGroup=true,
+    d=>d.old.result.data[0].id='candidate', d=>d.rename('buildBetaDetail','detail'),
+    d=>d.rename('preReleaseVersion','release'), d=>d.rename('betaAppReviewSubmission','review')
+  ]){
+    const d=handover();
+    change(d);
+    await assert.rejects(checkTestFlight(handoverArgs,token,d.request),e=>{
+      assert.doesNotMatch(e.message,/unexpected|group-one|fixture|2345678910/);
+      return true;
+    },String(change));
+    assert.deepEqual(d.groups,[]);
+  }
+});
+
+test('handover stops on a revoked invitation or changes to either build during the check',async()=>{
+  for(const change of [
+    d=>d.testers.set('group-two',members('REVOKED')),
+    d=>d.old.attributes.expired=true, d=>d.old.relationships.betaGroups.data.pop(),
+    d=>d.old.result.data[0].id='replacement', d=>d.rename('buildBetaDetail','new-detail'),
+    d=>d.rename('preReleaseVersion','new-release'), d=>d.rename('betaAppReviewSubmission','new-review'),
+    d=>d.f.relationships.betaAppReviewSubmission.data=null, d=>d.f.relationships.betaGroups.data.pop()
+  ]){
+    const d=handover();
+    await assert.rejects(checkTestFlight(handoverArgs,token,(url,init)=>{
+      if(url.pathname.includes('group-two'))change(d);
+      return d.request(url,init);
+    }),String(change));
+    assert.deepEqual(d.groups,args.slice(2));
+  }
+});
+
+test('951 must remain unexpired through the last read of the new build',async t=>{
+  const d=handover();
+  let now=Date.now();
+  const deadline=now+10000;
+  t.mock.method(Date,'now',()=>now);
+  d.old.attributes.expirationDate=new Date(deadline).toISOString();
+  await assert.rejects(checkTestFlight(handoverArgs,token,(url,init)=>{
+    if(d.order.length===5)now=deadline;
+    return d.request(url,init);
+  }),/abgelaufen/);
+  assert.equal(d.order.length,6);
+});
+
 test('check-invitations works before cutover, keeps 951 available and rechecks the candidate',async()=>{
   const input=['--check-invitations',...args];
   const d=distribution();
@@ -363,6 +464,8 @@ test('a truncated, inconsistent or unsupported inventory cannot establish sole d
     d=>d.old.attributes.buildAudienceType='INTERNAL_ONLY',d=>d.row.attributes.expired=true,
     d=>d.row.attributes.expirationDate='2099-01-01T00:00:00Z',
     d=>d.row.attributes.version='other',d=>d.old.relationships.buildBetaDetail.data.id='missing',
+    d=>d.row.relationships.buildBetaDetail.data.id=d.inventory.included.find(r=>r.id==='detail').id='other-detail',
+    d=>d.row.relationships.preReleaseVersion.data.id=d.inventory.included.find(r=>r.id==='release').id='other-release',
     d=>d.oldState.externalBuildState=token,d=>delete d.oldState.externalBuildState,
     d=>d.inventory.included.push(d.inventory.included.at(-1)),
     d=>d.inventory.included.find(r=>r.id==='detail').attributes.externalBuildState='BETA_APPROVED'

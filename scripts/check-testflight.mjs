@@ -4,6 +4,7 @@ import {pathToFileURL} from 'node:url';
 
 const origin = 'https://api.appstoreconnect.apple.com/v1/';
 const version = '1.1';
+const predecessor = {version:'1.0', build:'951'};
 const bundle = 'app.runnit.ios';
 const identifier = value => typeof value === 'string' && /^[a-zA-Z0-9-]{1,100}$/.test(value);
 const inactiveStates = new Set(['READY_FOR_BETA_SUBMISSION','WAITING_FOR_BETA_REVIEW','IN_BETA_REVIEW',
@@ -17,14 +18,15 @@ function requireCheck(condition, message = 'Unvollständige Antwort von App Stor
 
 function target(args) {
   const onlyActive = args[0] === '--only-active';
-  const invitations = onlyActive || args[0] === '--check-invitations';
+  const handover = args[0] === '--check-handover';
+  const invitations = onlyActive || handover || args[0] === '--check-invitations';
   const [app, build, ...groups] = invitations ? args.slice(1) : args;
   requireCheck(typeof app === 'string' && /^[1-9][0-9]{0,19}$/.test(app) &&
-    typeof build === 'string' && /^[1-9][0-9]{0,14}$/.test(build) && Number(build) > 951 &&
+    typeof build === 'string' && /^[1-9][0-9]{0,14}$/.test(build) && Number(build) > Number(predecessor.build) &&
     groups.length > 0 && groups.length <= 50 && groups.every(identifier) &&
     new Set(groups).size === groups.length,
     'Apple-App-ID, Build nach 951 und eindeutige externe Gruppen-IDs erforderlich.');
-  return {app, build, groups, onlyActive, invitations};
+  return {app, build, groups, onlyActive, invitations, handover, version};
 }
 
 // Resolve by type AND ID through this build's relationships. An unrelated
@@ -45,7 +47,7 @@ function expiration(value) {
   return Date.parse(value);
 }
 
-function validateBuild(result, {app, build, groups}) {
+function validateBuild(result, {app, build, groups, version}) {
   requireCheck(Array.isArray(result?.data) && result.data.length === 1 && !result.links?.next &&
     (result.meta?.paging?.total === undefined || result.meta.paging.total === 1),
     'Kein eindeutiger Build für RUNNIT gefunden.');
@@ -91,7 +93,8 @@ function validateBuild(result, {app, build, groups}) {
     }
   }
   requireCheck(remaining.size === 0, 'Mindestens eine vorgesehene externe Gruppe fehlt.');
-  return {id:row.id, expires, reviewed:review !== null};
+  return {id:row.id, expires, reviewId:review?.id ?? null,
+    releaseId:rel.preReleaseVersion.data.id, detailId:rel.buildBetaDetail.data.id};
 }
 
 // After handover only. The candidate query cannot see 951 or a parallel
@@ -125,6 +128,7 @@ async function verifyOnlyActive(read, {app, build}, candidate) {
     details.add(rel.buildBetaDetail.data.id);
     if (row.id === candidate.id) {
       requireCheck(attr.version === build && release.version === version &&
+        rel.preReleaseVersion.data.id === candidate.releaseId && rel.buildBetaDetail.data.id === candidate.detailId &&
         expiration(attr.expirationDate) === candidate.expires && detail.externalBuildState === 'IN_BETA_TESTING',
         'Ausgewählter Build in der Gesamtliste nicht bestätigt.');
     } else {
@@ -181,15 +185,35 @@ export async function checkTestFlight(args, token, request = fetch) {
     } catch { /* Never print transport errors, credentials or Apple's response body. */ }
     throw new CheckFailure('App Store Connect konnte nicht gelesen werden. Zugriff und Verbindung prüfen.');
   }
-  const query = {
-    'filter[app]':expected.app, 'filter[version]':expected.build,
-    'filter[preReleaseVersion.version]':version, 'filter[preReleaseVersion.platform]':'IOS',
-    include:'app,preReleaseVersion,buildBetaDetail,betaAppReviewSubmission,betaGroups',
-    'fields[apps]':'bundleId', 'fields[preReleaseVersions]':'version,platform',
-    'fields[buildBetaDetails]':'externalBuildState', 'fields[betaAppReviewSubmissions]':'betaReviewState',
-    'fields[betaGroups]':'isInternalGroup', 'limit[betaGroups]':'50', limit:'2'
-  };
-  const before = validateBuild(await read('builds', query), expected);
+  async function inspect(target, initial) {
+    const result = await read('builds', {
+      'filter[app]':target.app, 'filter[version]':target.build,
+      'filter[preReleaseVersion.version]':target.version, 'filter[preReleaseVersion.platform]':'IOS',
+      include:'app,preReleaseVersion,buildBetaDetail,betaAppReviewSubmission,betaGroups',
+      'fields[apps]':'bundleId', 'fields[preReleaseVersions]':'version,platform',
+      'fields[buildBetaDetails]':'externalBuildState', 'fields[betaAppReviewSubmissions]':'betaReviewState',
+      'fields[betaGroups]':'isInternalGroup', 'limit[betaGroups]':'50', limit:'2'
+    });
+    let found;
+    try { found = validateBuild(result, target); }
+    catch (error) {
+      if (target.build === predecessor.build && error instanceof CheckFailure)
+        throw new CheckFailure('Build 951 konnte nicht bestätigt werden. ' + error.message);
+      throw error;
+    }
+    if (initial) requireCheck(found.id === initial.id && found.expires === initial.expires &&
+      found.releaseId === initial.releaseId && found.detailId === initial.detailId &&
+      found.reviewId === initial.reviewId, 'Build während der Prüfung geändert.');
+    return found;
+  }
+  // Invitation state belongs to the group. Check the same external group
+  // set on both builds around a single read of that group's invitations.
+  const before = await inspect(expected);
+  const previous = expected.handover ? {...expected,...predecessor} : null;
+  const old = previous && await inspect(previous);
+  if (old) requireCheck(old.id !== before.id && old.releaseId !== before.releaseId &&
+    old.detailId !== before.detailId && (!old.reviewId || old.reviewId !== before.reviewId),
+    'Die beiden TestFlight-Builds sind nicht eindeutig getrennt.');
   if (expected.onlyActive) await verifyOnlyActive(read, expected, before);
   let groupsWithObservedAcceptance = 0;
   for (const id of expected.groups) {
@@ -206,14 +230,16 @@ export async function checkTestFlight(args, token, request = fetch) {
   }
   // Group membership reads span separate requests. Recheck the same Apple
   // resource and every assignment before reporting the distribution state.
-  const {id, expires, reviewed} = validateBuild(await read('builds', query), expected);
-  requireCheck(id === before.id && expires === before.expires, 'Build während der Prüfung geändert.');
+  if (old) await inspect(previous, old);
+  const {expires, reviewId} = await inspect(expected, before);
   if (expected.onlyActive) await verifyOnlyActive(read, expected, before);
   const checked = Date.now();
-  requireCheck(expires > checked, 'TestFlight-Build während der Prüfung abgelaufen.');
+  requireCheck(expires > checked && (!old || old.expires > checked), 'TestFlight-Build während der Prüfung abgelaufen.');
   return {bundle, version, build:expected.build, checkedAt:new Date(checked).toISOString(),
     expiresAt:new Date(expires).toISOString(), externalBuildState:'IN_BETA_TESTING',
-    review:reviewed ? 'APPROVED' : null, assignedExternalGroupsWithMembers:expected.groups.length,
+    review:reviewId ? 'APPROVED' : null, assignedExternalGroupsWithMembers:expected.groups.length,
+    ...(old ? {previousExternalBuild:{...predecessor,expiresAt:new Date(old.expires).toISOString()},
+      sameExternalGroups:true} : {}),
     ...(expected.invitations ? {groupsWithObservedAcceptance} : {}),
     ...(expected.onlyActive ? {onlyActiveExternalIOSBuild:true} : {})};
 }

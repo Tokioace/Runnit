@@ -55,6 +55,10 @@ Nur im isolierten SQL-Test die neun Strukturfehler und sechs ungültigen Verweis
 
 Mit [simuliertem Sprintverlauf](../scripts/qa-route-training.mjs) während des Ladens „60 m“ wählen, den Abruf fehlschlagen lassen und über „Routen“ zum Streckentraining zurückkehren. Die Sprintliste darf keinen leeren Verlauf vortäuschen. Die Trainingszeit muss während der Störung und nach „Erneut laden“ gleich sein. Weder GPS noch die Abfrage privater Streckendaten dürfen dadurch starten. Filter und erneuten Abruf bei 320 und 390 Pixel Breite prüfen. Die Geräteprüfung bei echtem Netzwechsel bleibt offen.
 
+## TestFlight beim Wechsel von 951
+
+Mit `node tests/testflightAvailability.test.mjs` die [gemeinsamen Testgruppen](ios-native-preview.md#gemeinsame-testgruppen-während-des-updates) für die beiden iOS-Versionen ausschließlich mit simulierten Apple-Antworten prüfen. Die Reihenfolge für zwei Gruppen lautet 1.1, 951, erste Gruppe, zweite Gruppe, 951, 1.1. Die erste Seite jeder Gruppe wird nur einmal gelesen. Auch bei einer fehlenden oder zusätzlichen externen Gruppe, einem Statuswechsel, widersprüchlichen Kennungen oder dem Ablauf von 951 während der letzten Abfrage darf keine Bestätigung erscheinen. Der Bericht enthält keine Gruppen- oder Testpersonenkennungen.
+
 ## TestFlight-Einladungen
 
 Mit `node --test tests/testflightAvailability.test.mjs` die [Gruppenprüfung](ios-native-preview.md#einladungen-vor-dem-wechsel-prüfen) ausschließlich mit simulierten Antworten ausführen. Die Standardprüfung muss bei einer Mitgliedskennung bleiben. Während 951 noch verteilt wird, darf die Einladungsprüfung für 1.1 gelingen, die Bestätigung als einzige externe Beta muss ausbleiben. Bei ausschließlich offenen Einladungen muss die Zahl der Gruppen mit beobachteter Annahme null sein. Ein Widerruf in der zweiten Gruppe ohne weitere Einladung, unbekannte Zustände und eine entfernte Zuordnung müssen eine Bestätigung verhindern. Keine fremden Folgelinks aufrufen oder Personenkennungen ausgeben.

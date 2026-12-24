@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Vor der Serverumstellung die private Sicherungsprobe klären. Am 24.12. um 14:30 UTC bestätigte RUNNIT-BETA alle 18 Merkmale des Ausgangsstands von 951. Nach einem signierten Upload 1.1 die [externen Gruppen beider Builds](docs/ios-native-preview.md#gemeinsame-testgruppen-während-des-updates) prüfen. Die Prüfung verändert keine Gruppen. Für [ab8bf713](https://github.com/Tokioace/Runnit/actions/runs/51601415693/job/159490846635) bestanden alle sechs Workflows einschließlich des Kontowechsels im Rennverlauf.
+
 Auf dem iPhone die [Rückkehr zur bisherigen Bestzeit](docs/street-qa.md#position-im-rennverlauf) prüfen, auch mit VoiceOver und nach einem Kontowechsel. Für [a233ae5c](https://github.com/Tokioace/Runnit/actions/runs/51594967277/job/159469316110) bestanden alle sechs Workflows einschließlich 3.058 Tests und des letzten Schritts im Sprint-Replay.
 
 Im [Sprint-Replay unmittelbar vor dem Ziel](docs/street-qa.md#letzter-schritt-im-sprint-replay) auf dem iPhone beide Regler und die angesagte Distanz bei 50, 60 und 100 m prüfen. Für [a1e225f7](https://github.com/Tokioace/Runnit/actions/runs/51587614487/job/159444815540) bestanden alle sechs Workflows einschließlich 22 Prüfungen des Sicherungsvergleichs mit Testdaten. Die echte Wiederherstellungsprobe steht aus.

@@ -4,6 +4,12 @@ Stand 24. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Übergang von 951 auf 1.1
+
+Die optionale [Prüfung der externen Gruppen](ios-native-preview.md#gemeinsame-testgruppen-während-des-updates) vergleicht die Zuordnungen beider Builds vor und nach den Einladungsabfragen. Sie ändert keine Verteilung. Die bisherige Einzelprüfung lässt den Zugang zu 951 offen. Die Abschlussprüfung verlangt weiterhin genau eine aktive externe iOS-Beta. Die Tests verwenden simulierte Antworten. Ob Apple den bisherigen Build noch anbietet, bleibt ungeklärt.
+
+Am 24.12.2026 um 14:30 UTC bestätigte RUNNIT-BETA auf PostgreSQL 17.12 alle 18 Merkmale des Ausgangsstands 951. Die Bestätigungsfunktionen für Sprint, Street und Replay, die Tabelle für private Strecken, die Trainingsreservierung und das gemeinsame Replay fehlten. Nur der Katalog wurde abgefragt. Für [ab8bf713](https://github.com/Tokioace/Runnit/actions/runs/51601415693/job/159490846635) bestanden alle sechs Workflows einschließlich der neuen Prüfung des Verlaufs beim Kontowechsel.
+
 ## Rückkehr zum geöffneten Lauf
 
 Im Verlauf konnte der minütliche Abgleich der Uhr den Fokus und die Leseposition zurücksetzen. Die Ergebnisansicht folgt jetzt der gewählten Laufkennung und einer bewussten erneuten Auswahl. Löst eine neu geladene Zeit die geöffnete Bestzeit ab, führt „Zurück zum Verlauf“ zur Zeile des ursprünglichen Laufs. [Prüfung am iPhone](street-qa.md#position-im-rennverlauf) offen.
