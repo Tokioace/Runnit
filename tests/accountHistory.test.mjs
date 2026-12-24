@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { closeHistorySelection, historySelection, selectedRun } from '../src/lib/historySelection.ts';
+import { courseHistoryReturn, closeHistorySelection, historySelection, selectedRun } from '../src/lib/historySelection.ts';
 import { accountHistory } from '../src/lib/accountHistory.ts';
 import { archivedPersonalTimes, calculateActivityTotals, currentLocalWeekStart, raceHistoryFromServer } from '../src/lib/runnerHistory.ts';
 
@@ -153,4 +153,12 @@ test('retired targets stay out of all history views, including personal and mixe
   assert.deepEqual(accountHistory(retired,[oldGhost],now),[]);
   assert.deepEqual(accountHistory([...retired,{...duel,id:'active'}],[oldGhost],now).map(r=>r.id),['active']);
   assert.deepEqual(retired.map(r=>r.distanceM),[75,75]);
+});
+
+test('course back navigation accepts only the two history filters, never an address', () => {
+  assert.equal(courseHistoryReturn({trainingHistory:'routes'}),'/stats?routes=1');
+  assert.equal(courseHistoryReturn({trainingHistory:'all'}),'/stats');
+  for(const value of [null,undefined,'routes',[],{}, {trainingHistory:'/routes?run=1'},
+    {trainingHistory:'https://example.invalid'}, {trainingHistory:['routes']}])
+    assert.equal(courseHistoryReturn(value),undefined);
 });

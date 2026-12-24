@@ -27,3 +27,11 @@ export function selectedRun(session:AbortSignal,state:unknown){
 export function closeHistorySelection(session:AbortSignal,state:unknown){
   if(selectedRun(session,state))hints.delete(session);
 }
+
+// Only the filter travels with the link. No return URL, course data or
+// permission to read the selected version can come from navigation state.
+export function courseHistoryReturn(state:unknown) {
+  if (!state || typeof state!=='object' || !('trainingHistory' in state)) return;
+  if (state.trainingHistory==='routes') return '/stats?routes=1';
+  if (state.trainingHistory==='all') return '/stats';
+}

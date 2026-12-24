@@ -1,7 +1,9 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Flag, Timer, Trophy } from 'lucide-react';
-import { clearRouteHistory, readRouteHistory } from '../lib/accountRouteHistory';
+import { courseHistoryReturn } from '../lib/historySelection';
+import { km } from '../street/courseUnits';
+import { clearRouteHistory, readRouteHistory, rememberedCourses } from '../lib/accountRouteHistory';
 import type { DraftCourse } from '../lib/sessionCourses';
 import { formatRaceClock } from '../lib/raceTimeDisplay';
 import { ReplayPanel } from '../street/ui/ReplayPanel';
@@ -11,14 +13,12 @@ type Props = {course:DraftCourse; userId:string; sessionSignal:AbortSignal};
 export default function AccountCourseHistory({course,userId,sessionSignal}:Props) {
   const [{best,times},setHistory] = useState(() => readRouteHistory(sessionSignal,course));
   const [replay,show] = useState(false);
-  const [confirm,ask] = useState(false);
   if (sessionSignal.aborted) return null;
 
   function clear() {
     clearRouteHistory(sessionSignal,course.id);
     setHistory({times:[]});
     show(false);
-    ask(false);
   }
   return <>
     <div className="rt-times">
@@ -40,11 +40,38 @@ export default function AccountCourseHistory({course,userId,sessionSignal}:Props
       </button>
       {replay && <ReplayPanel key={userId} mode="route" label="Meine Bestzeit" userId={userId} distance={course.meters}
           ms={best.ms} points={best.points} path={course.points}/>}
-      {confirm ? <div className="st-stack" role="group" aria-label="Verlauf löschen">
-        <p>Alle Trainingszeiten und den Ghost dieser Streckenversion entfernen?</p>
-        <button className="aero-button" onClick={()=>ask(false)}>Behalten</button>
-        <button className="aero-button" onClick={clear}>Verlauf endgültig löschen</button>
-      </div> : <button className="aero-button" onClick={()=>ask(true)}>Verlauf löschen</button>}
+      <ForgetTraining onConfirm={clear}/>
     </section>}
+  </>;
+}
+
+function ForgetTraining({onConfirm}:{onConfirm:()=>void}) {
+  const [confirm,ask] = useState(false);
+  return confirm ? <div className="st-stack" role="group" aria-label="Verlauf löschen">
+    <p>Alle Trainingszeiten und den Ghost dieser Streckenversion entfernen?</p>
+    <button className="aero-button" onClick={()=>ask(false)}>Behalten</button>
+    <button className="aero-button" onClick={onConfirm}>Verlauf endgültig löschen</button>
+  </div> : <button className="aero-button" onClick={()=>ask(true)}>Verlauf löschen</button>;
+}
+
+// Even if the version was withdrawn elsewhere, allow the runner to erase
+// their own in-memory history. Never load a cached path or replay here.
+export function UnavailableTraining({id,session}:{id:string;session:AbortSignal}) {
+  const destination=courseHistoryReturn(useLocation().state);
+  const [cleared,setCleared]=useState(false);
+  const entry=rememberedCourses(session).find(row=>row.id===id);
+  if(session.aborted || (!entry && !destination && !cleared))return null;
+  return <>
+    <Link className="aero-cta" to={destination??'/stats?routes=1'}>Zurück zum Verlauf</Link>
+    {entry ? <section className="aero-glass st-box rt-history rt-unavailable">
+      <h2><Timer size={19}/> Diese Sitzung</h2>
+      <div className="st-row"><span>{km(entry.meters)} · Zuletzt</span>
+        <strong>{formatRaceClock(entry.lastMs)}</strong></div>
+      <p>Du kannst deine Zeiten und den Ghost löschen, ohne die Strecke zu ändern.</p>
+      <ForgetTraining onConfirm={()=>{
+        clearRouteHistory(session,id);
+        setCleared(true);
+      }}/>
+    </section> : cleared && <p className="rt-retention" role="status">Trainingsverlauf gelöscht.</p>}
   </>;
 }

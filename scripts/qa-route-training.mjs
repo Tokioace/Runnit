@@ -34,8 +34,9 @@ const sent = action => req => req.url()===slotUrl && req.method()==='POST' && re
 const browser = await chromium.launch({executablePath:process.env.STREET_QA_BROWSER})
 try {
   await inspectRouteStorageRetry(browser,root,output,{session,origin,backend})
-  for (const scenario of ['finish','removed','removed-after-claim','mismatched','duel','recovery','missing-slot','unknown-slot','claim-denied','renew-denied','expired-slot','lost','permission','late-denial','cancel','background','history']) {
-    const history=scenario==='history'
+  for (const scenario of ['finish','removed','removed-after-claim','mismatched','duel','recovery','missing-slot','unknown-slot','claim-denied','renew-denied','expired-slot','lost','permission','late-denial','cancel','background','unavailable-history','history']) {
+    const unavailable=scenario==='unavailable-history'
+    const history=unavailable || scenario==='history'
     // Both paths are twelve equal steps long. For the ghost, retrace the
     // last two steps so the second run can straddle the turnaround.
     const points=history?[[0,0],[10/12000,0],[8/12000,0]]:[[0,0],[.001,0]]
@@ -48,7 +49,7 @@ try {
     let reads = 0, attempt, generation=8, documents=0
     // Each navigation gets exactly one fresh identity check before its
     // private GET. Keep those separate from admission after explicit start.
-    let pendingRead
+    let pendingRead, unavailableReply
     const verifiedReads=[]
     function expectPrivate(kind) {
       assert.equal(pendingRead,undefined,'Unfinished private course read')
@@ -70,6 +71,8 @@ try {
       }
       verifiedReads.push(kind)
       pendingRead=undefined
+      if(unavailableReply==='failed')return route.fulfill({status:500,json:{message:'Offline'}})
+      if(unavailableReply==='gone')return route.fulfill({json:[]})
       return route.fulfill({json:[course]})
     }
     const profileReads=[]
@@ -418,6 +421,56 @@ try {
       assert.deepEqual(await entry.locator('strong').allTextContents(),['Zuletzt0:18,00','Bestzeit0:18,00'])
       assert.doesNotMatch(await card.textContent(),/Aero Park/)
       assert.equal(reads,detailReads,'Listing training fetched private geometry')
+      const toHistory=page.getByRole('link',{name:'Zurück zum Verlauf',exact:true})
+      if(unavailable){
+        unavailableReply='failed'
+        expectPrivate('detail')
+        await entry.tap()
+        await button('Erneut versuchen').waitFor()
+        await erase.tap()
+        await button('Behalten').tap()
+        await erase.waitFor()
+        const safe=async()=>{
+          assert.equal(await page.locator('.rt-view,.rt-times,.st-timeline').count(),0)
+          assert.equal(await train.count()+await replay.count(),0)
+          assert.doesNotMatch(await page.locator('main.account-routes').innerText(),/Aero Park/)
+          assert.match(await page.locator('.rt-unavailable').innerText(),/0:18,00/)
+        }
+        await safe()
+        await toHistory.tap()
+        await entry.waitFor()
+        assert.equal(await button('Routen').getAttribute('aria-pressed'),'true')
+        unavailableReply='gone'
+        expectPrivate('detail')
+        await entry.tap()
+        await page.getByRole('heading',{name:'Strecke nicht verfügbar'}).waitFor()
+        await safe()
+        const snapshot=await page.context().newCDPSession(page)
+        try{
+          for(const [width,height] of [[320,568],[390,844]]){
+            await page.setViewportSize({width,height})
+            await page.evaluate(async()=>{await document.fonts.ready;window.scrollTo(0,0)})
+            for(const control of [toHistory,erase])assert.ok(await control.evaluate(el=>{
+              const box=el.getBoundingClientRect()
+              return box.height>=44 && box.left>=0 && box.right<=innerWidth &&
+                el.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2))
+            }),'Unavailable route control covered at '+width)
+            const {data}=await snapshot.send('Page.captureScreenshot',{format:'webp',quality:80})
+            await writeFile(resolve(output,'../route-storage-removed-'+width+'.webp'),Buffer.from(data,'base64'))
+          }
+        }finally{await snapshot.detach()}
+        await erase.tap()
+        await button('Verlauf endgültig löschen').tap()
+        await page.getByText('Trainingsverlauf gelöscht.',{exact:true}).waitFor()
+        await toHistory.tap()
+        await page.getByRole('heading',{name:'Deine Street Routes'}).waitFor()
+        assert.equal(await card.count(),0)
+        assert.equal(reads,detailReads+2)
+        assert.deepEqual(await calls(),before)
+        assert.deepEqual(checks,slotChecks)
+        await noStorage()
+        return
+      }
       const cdp=await page.context().newCDPSession(page)
       try{
         for(const [width,height] of [[320,568],[390,844]]){
@@ -438,6 +491,14 @@ try {
       await train.waitFor()
       await erase.waitFor()
       assert.equal(reads,detailReads+1,'Opening from history must recheck the private version')
+      await toHistory.tap()
+      await entry.waitFor()
+      assert.equal(await button('Routen').getAttribute('aria-pressed'),'true')
+      expectPrivate('detail')
+      await entry.tap()
+      await train.waitFor()
+      await erase.waitFor()
+      assert.equal(reads,detailReads+2,'Returning to a course must recheck the version again')
       assert.equal(await timeline.count(),0,'No automatic playback from the history list')
       assert.deepEqual(await calls(),before,'History triggered GPS')
       assert.deepEqual(checks,slotChecks,'History triggered training admission')
@@ -778,7 +839,7 @@ try {
     const expected=scenario==='duel'?['identity',...versionCheck,'duel']:['missing-slot','unknown-slot'].includes(scenario)?[...preflight,'probe']:
       scenario==='claim-denied'?[...preflight,'probe','claim','release']:
       scenario==='permission'?[...admitted,'release',...admitted,'release']:
-      [...admitted,...(['finish','history','renew-denied','late-denial'].includes(scenario)?['renew']:[]),'release']
+      [...admitted,...(['finish','history','unavailable-history','renew-denied','late-denial'].includes(scenario)?['renew']:[]),'release']
     if(expected.includes('release')&&!checks.includes('release'))await page.waitForRequest(sent('release'))
     // No deferred retries after expiry, cancellation, failure or completion.
     await page.clock.fastForward(61000)
@@ -809,6 +870,14 @@ try {
       }
       await erase.waitFor()
       await historyIndex(true)
+      if(unavailable){
+        assert.deepEqual(verifiedReads,['detail','detail','detail','detail'])
+        assert.equal(pendingRead,undefined)
+        assert.deepEqual(errors,[])
+        await page.close()
+        console.log('History kept on failed read and cleared on request after removal')
+        continue
+      }
       await openReplay()
       const stops=timeline.getByRole('group',{name:'Zur Streckenposition springen'})
       await stops.waitFor()
@@ -948,7 +1017,7 @@ try {
     if(history)await historyIndex(false)
     assert.equal(pendingRead,undefined)
     assert.deepEqual(verifiedReads,history
-      ? ['detail','detail','detail','detail','detail','directory','detail','detail','detail']
+      ? ['detail','detail','detail','detail','detail','detail','directory','detail','detail','detail']
       : ['detail','detail'])
     assert.deepEqual(errors,[])
     await page.close()

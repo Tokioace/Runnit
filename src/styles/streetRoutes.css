@@ -136,3 +136,10 @@
 .account-routes .rt-exit svg{color:var(--aero-lime);flex:none}
 .account-routes .rt-exit p{margin:10px 0 6px;line-height:1.4;color:#e3f5ff}
 .account-routes .rt-exit button{width:100%;min-height:46px;margin-top:9px;scroll-margin:4px}
+
+.account-routes .rt-unavailable h2 {justify-content:center}
+.account-routes .rt-unavailable .st-row {flex-wrap:wrap}
+.account-routes .rt-unavailable .st-row strong {color:var(--aero-lime)}
+.account-routes .rt-unavailable button {min-height:44px;white-space:normal;overflow-wrap:anywhere}
+.account-routes .rt-unavailable [role=group] button:last-child {color:#ffe3a5;border-color:#ffc65d;background:#092c50}
+.account-routes .aero-wrap>.rt-retention[role=status] {margin-top:0}

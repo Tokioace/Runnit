@@ -4,6 +4,12 @@ Stand 24. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Streckenverlauf ohne Serverzugriff
+
+Beim Öffnen aus „Meine Rennen“ führt der Pfeil wieder zum gewählten Filter. Fehlt der Zugriff auf die Version, bleiben die eigenen gemerkten Zeiten bis zur ausdrücklichen Löschung oder zum Ende der Sitzung erhalten. Die Ansicht zeigt keine alte Geometrie und bietet weder GPS-Start noch Replay an. [Prüfung mit fehlgeschlagener und leerer Antwort](street-qa.md#streckenverlauf-ohne-serverzugriff).
+
+Bei [6ba0b919](https://github.com/Tokioace/Runnit/commit/6ba0b919b162a3534249107ab9556a1c8413ba57) bestanden alle sechs Workflows und [3.051 Tests](https://github.com/Tokioace/Runnit/actions/runs/51531106066/job/159257406733). Der signierte Gerätewechsel und die Live-Umstellung sind offen.
+
 ## Streckentraining in Meine Rennen
 
 Über „Profil“ und „Meine Rennen“ lassen sich gemerkte Streckentrainings unter „Alle“ und „Routen“ wieder öffnen, auch ohne gespeicherten Sprint. Die Übersicht zeigt Distanz, Art der Strecke, letzte Zeit und Bestzeit aus der aktuellen Anmeldung. Beim Öffnen gelten die bisherigen Zugriffsprüfungen für die gewählte Version. Beim Abmelden oder App-Neustart verfallen diese Trainings wie bisher. Sprintwertung und Serverdaten bleiben unverändert. [Prüfung mit getrennten Sitzungen](street-qa.md#streckentraining-in-meine-rennen).

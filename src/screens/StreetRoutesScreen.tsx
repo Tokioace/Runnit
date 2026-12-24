@@ -1,7 +1,7 @@
 import { lazy, Suspense, type MouseEvent, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { Route, Trash2 } from 'lucide-react';
-import AccountCourseHistory from './AccountCourseHistory';
+import AccountCourseHistory, { UnavailableTraining } from './AccountCourseHistory';
 import { clearRouteHistory } from '../lib/accountRouteHistory';
 import Nav from '../street/ui/Nav';
 import { deleteDraft, saveDraft, sessionCourses, type DraftCourse } from '../lib/sessionCourses';
@@ -212,6 +212,7 @@ function Drafts({id, editing, owner, sessionSignal, training, beginAccountMutati
       <Suspense fallback={<p role="status">Streckenansicht lädt …</p>}>
         {id !== null && !course ? <>
           {local || storage === 'ready' ? <h1>Strecke nicht verfügbar</h1> : notice}
+          {view==='detail' && (local || storage!=='loading') && <UnavailableTraining id={id} session={sessionSignal}/>}
           <Link className="aero-button" to="/routes">Meine Entwürfe</Link>
         </> : training && course ? <Training course={course} userId={owner} sessionSignal={sessionSignal}
           beginAccountMutation={beginAccountMutation} verifyAccess={local ? undefined : async signal => {

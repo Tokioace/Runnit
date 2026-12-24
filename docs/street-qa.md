@@ -1,5 +1,11 @@
 # Lokale Abnahme für Street Rivals
 
+## Streckenverlauf ohne Serverzugriff
+
+Über „Meine Rennen“ eine gemerkte Strecke öffnen. Bei einem Ladefehler „Verlauf löschen“ und „Behalten“ antippen. Zurück zum Filter „Routen“ wechseln. Beim nächsten Öffnen nach Entfernung auf einem zweiten Gerät darf weder die alte Karte noch der Name erscheinen. Keine GPS-Abfrage, keine Wiedergabe und kein Schreibzugriff. Erst nach Bestätigung nur die gemerkten Zeiten und den Ghost der betreffenden Version entfernen. Beim Rückweg muss der Eintrag fehlen.
+
+Die [Browserprobe](../scripts/qa-route-training.mjs) simuliert eine fehlgeschlagene und eine leere Serverantwort sowie das erneute Öffnen bei vorhandenem Zugriff. Auf iPhones zusätzlich Kontowechsel, Community-Widerruf, große Schrift und VoiceOver beim Bestätigen prüfen.
+
 ## Streckentraining in Meine Rennen
 
 Im [Browserlauf](../scripts/qa-route-training.mjs) ein privates Streckentraining ohne bisherige Sprintzeiten für diese Sitzung merken. Über Profil und „Meine Rennen“ zunächst „Alle“, danach „60 m“ und „Routen“ wählen. Nur bei „Alle“ und „Routen“ dürfen letzte Zeit und Bestzeit der Strecke sichtbar sein. Beim Öffnen muss die App Anmeldung und Version erneut prüfen. Kein automatischer GPS-Start und keine automatische Wiedergabe. Nach dem Löschen des Trainingsverlaufs darf es keinen Eintrag mehr geben.

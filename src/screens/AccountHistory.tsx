@@ -233,7 +233,7 @@ function PersonalRuns({userId,session}:Props){
       <h2>Streckentraining</h2>
       <p>Nur diese Sitzung · Ohne Wertung</p>
       {courses.map(({id,meters,lastMs,bestMs})=>
-        <Link key={id} className="st-row" to={'/routes?id='+encodeURIComponent(id)}>
+        <Link key={id} className="st-row" state={{trainingHistory:routes?'routes':'all'}} to={'/routes?id='+encodeURIComponent(id)}>
           <i data-mode="route" aria-hidden/>
           <span>{km(meters)}<small>{id.startsWith('local-')?'Entwurf':id.startsWith('shared-')?'Community':'Privat'}</small></span>
           <strong><small>Zuletzt</small>{formatRaceClock(lastMs)}</strong>
