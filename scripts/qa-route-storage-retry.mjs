@@ -267,6 +267,17 @@ export async function inspectRouteStorageRetry(browser,root,output,{session,orig
       assert.match(note,description)
     }
     const temporary=/App-Neustart oder Abmelden/
+    // Unlike a downloaded route preview, unsaved edits must survive a
+    // round trip through the background without publishing the draft.
+    await page.evaluate(()=>{
+      window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}))
+      window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}))
+    })
+    await page.locator('dialog.runnit-session-check').waitFor({state:'hidden'})
+    assert.equal(await page.getByLabel('Streckenname').inputValue(),name)
+    assert.equal(await page.locator('.rt-choices button').nth(1).getAttribute('aria-pressed'),'true')
+    assert.deepEqual([probes,searches,writes],[1,1,0])
+    console.log('Unsaved route name and selected alternative survived suspension without a write')
     await checkDestination('Nur vorübergehend behalten',temporary)
     await capture('failed')
     const dialog=page.getByRole('dialog',{name:'Planung verlassen?'})

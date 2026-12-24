@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Auf dem iPhone [Streckentraining und Entwurf nach einer Unterbrechung](docs/street-qa.md#streckentraining-und-entwurf-nach-einer-unterbrechung) mit echtem GPS, App-Wechsel und Netzverlust prüfen. Den Trainingsplatz nach dem Abbruch am Server kontrollieren. Für [7db247c1](https://github.com/Tokioace/Runnit/actions/runs/51579157420/job/159416580330) bestanden alle sechs Workflows einschließlich der erneuten Zugriffsprüfung in der privaten Detailansicht.
+
 Auf dem iPhone die [private Strecke nach einer Unterbrechung](docs/street-qa.md#private-strecke-nach-einer-unterbrechung) mit und ohne Entfernung auf einem zweiten Gerät prüfen. Beim Wechsel aus dem Editor den ungesicherten Entwurf erhalten. Bei einem laufenden Training den Abbruch und die Freigabe des Trainingsplatzes getrennt prüfen. Für [4c5e4fb9](https://github.com/Tokioace/Runnit/actions/runs/51574565809/job/159401259300) bestanden alle sechs Workflows einschließlich des Rückwegs zur Streckenliste bei fehlenden Sprintzeiten.
 
 Auf dem iPhone den [Weg zur Streckenliste bei fehlenden Sprintzeiten](docs/street-qa.md#streckenliste-nach-dem-letzten-training) auch nach dem Löschen des letzten gemerkten Trainings prüfen. Für [30391789](https://github.com/Tokioace/Runnit/commit/3039178966e03b21e3e7bc043aa0d8da36f1d8fc) bestanden alle sechs Workflows. Die [isolierte SQL-Prüfung](https://github.com/Tokioace/Runnit/actions/runs/51565603044/job/159371344653) erkannte neun Strukturfehler und sechs verwaiste Verweise. Der Vergleich echter Daten bleibt offen.

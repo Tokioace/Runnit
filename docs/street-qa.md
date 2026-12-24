@@ -1,5 +1,13 @@
 # Lokale Abnahme für Street Rivals
 
+## Streckentraining und Entwurf nach einer Unterbrechung
+
+Im [Streckentest](../scripts/qa-route-training.mjs) während der GPS-Messung die App verlassen. Den erneuten Abruf der privaten Strecke verzögern und eine verspätete Zielposition einspielen. Der GPS-Empfang muss stoppen und die App die Reservierung genau einmal freigeben. Bis zur Bestätigung weder den Weg anzeigen noch einen weiteren Start anbieten. Nach erfolgreicher Prüfung bleibt der Lauf abgebrochen. Die Sicherheitsbestätigung muss erneut angekreuzt werden. Vor dem nächsten Start die Version auf einem zweiten Testgerät entfernen. Bei der Rückkehr dürfen Name, Weg, Vorschau und Start nicht erscheinen.
+
+Nach einem abgeschlossenen Training von 12,00 Sekunden den ersten Abruf nach der Rückkehr ablehnen. Erst nach „Erneut prüfen“ und erfolgreichem Abruf darf die bisherige Zielzeit erneut erscheinen. GPS und Reservierung bleiben aus. Im [Editor](../scripts/qa-route-storage-retry.mjs) vor dem Speichern die App wechseln. Name und gewählte Wegalternative müssen ohne weitere Wegsuche oder Schreibzugriff erhalten bleiben.
+
+Die Simulation durch eine Prüfung mit zwei Testkonten auf echten Geräten ergänzen. Insbesondere die tatsächliche Freigabe am Server bei unterbrochenem Netz kontrollieren. Ein gesendeter Freigabeauftrag allein belegt diese Wirkung nicht. Keine echte Nutzerstrecke löschen.
+
 ## Private Strecke nach einer Unterbrechung
 
 Im [Streckentest](../scripts/qa-route-training.mjs) eine private Strecke mit 18 Sekunden Trainingszeit und geöffnetem Replay ausblenden. Bei der Rückkehr die Antwort zur Strecke zurückhalten. Name, Karte, Zeit, Trainingsstart und Wiedergabe müssen bis zur erneuten Prüfung von Anmeldung und Version ausgeblendet bleiben. Nach Bestätigung bleibt die Zeit erhalten. Das Replay erst manuell bei null öffnen. Keine neue GPS-Abfrage oder Reservierung.

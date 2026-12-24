@@ -71,6 +71,7 @@ try {
       }
       verifiedReads.push(kind)
       pendingRead=undefined
+      if(unavailableReply==='denied')return route.fulfill({status:403,json:{code:'42501',message:'Read denied'}})
       if(unavailableReply==='failed')return route.fulfill({status:500,json:{message:'Offline'}})
       if(unavailableReply==='gone')return route.fulfill({json:[]})
       return route.fulfill({json:[course]})
@@ -229,6 +230,23 @@ try {
     await page.clock.install({time:new Date(now)})
     await page.clock.pauseAt(new Date(now+10000))
     const panel=page.locator('.rt-run')
+    async function suspendTraining(){
+      expectPrivate('detail')
+      assert.ok(await panel.evaluate(el=>{
+        window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}))
+        const detached=!el.isConnected
+        window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}))
+        return detached
+      }),'Private training remained visible during suspension')
+    }
+    async function captureResume(state){
+      const cdp=await page.context().newCDPSession(page)
+      try{
+        await page.evaluate(async()=>{await document.fonts.ready;window.scrollTo(0,0)})
+        const {data}=await cdp.send('Page.captureScreenshot',{format:'webp',quality:80})
+        await writeFile(resolve(output,'../route-storage-resume-'+state+'.webp'),Buffer.from(data,'base64'))
+      }finally{await cdp.detach()}
+    }
     const phase=name=>page.locator('.rt-run[data-phase='+name+']').waitFor()
     const calls=()=>page.evaluate(()=>window.gpsCalls)
     const button=name=>page.getByRole('button',{name,exact:true})
@@ -887,10 +905,17 @@ try {
         if (scenario==='expired-slot') await page.clock.fastForward(600)
         if (scenario==='lost') await page.clock.fastForward(MAX_LIVE_FIX_AGE_MS+1000)
         if (scenario==='cancel') await button('Abbrechen').click()
-        if (scenario==='background') await page.evaluate(()=>{
-          dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}))
-          dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}))
-        })
+        if (scenario==='background') {
+          resumeHold=Promise.withResolvers()
+          try{
+            await Promise.all([page.waitForRequest(sent('release')),suspendTraining()])
+            await page.getByText('Private Strecke wird geprüft …',{exact:true}).waitFor()
+            await page.evaluate(()=>window.fix(12))
+            assert.equal(await panel.count(),0)
+            assert.deepEqual((await calls()).clear,[0])
+            assert.doesNotMatch(await page.locator('main.account-routes').innerText(),/Aero Park/)
+          }finally{resumeHold.resolve();resumeHold=undefined}
+        }
         await phase('error')
         assert.match(await panel.innerText(),{lost:/GPS-Signal verloren/,cancel:/abgebrochen/i,background:/Hintergrund/,
           permission:/Kein Zugriff auf den Standort/,'late-denial':/Kein Zugriff auf den Standort/,'renew-denied':/Trainingsplatz/,'expired-slot':/Trainingsplatz/}[scenario])
@@ -914,7 +939,45 @@ try {
     await page.clock.fastForward(61000)
     assert.deepEqual(checks,expected)
     await noStorage()
+    if(scenario==='background'){
+      assert.equal(await safety.isChecked(),false)
+      assert.ok(await start.isDisabled())
+      await safety.check()
+      unavailableReply='gone'
+      await suspendTraining()
+      await page.getByText('Diese Streckenversion ist nicht mehr verfügbar.',{exact:true}).waitFor()
+      await page.locator('dialog.runnit-session-check').waitFor({state:'hidden'})
+      await captureResume('training-removed')
+      assert.equal(await panel.count()+await start.count(),0)
+      assert.doesNotMatch(await page.locator('main.account-routes').innerText(),/Aero Park/)
+      await page.getByRole('link',{name:'Meine Strecken',exact:true}).click({trial:true})
+      assert.equal((await calls()).watch,1)
+      assert.deepEqual(checks,expected)
+      assert.deepEqual(verifiedReads,['detail','detail','detail'])
+      assert.deepEqual(errors,[])
+      await page.close()
+      console.log('Interrupted training released once, ignored the late fix and hid the removed course')
+      continue
+    }
     if(scenario==='finish'){
+      const before=await calls()
+      unavailableReply='denied'
+      await suspendTraining()
+      const retry=button('Erneut prüfen')
+      await retry.waitFor()
+      await page.locator('dialog.runnit-session-check').waitFor({state:'hidden'})
+      await captureResume('training-retry')
+      assert.equal(await panel.count(),0)
+      assert.doesNotMatch(await page.locator('main.account-routes').innerText(),/Aero Park|0:12,00/)
+      unavailableReply=undefined
+      expectPrivate('detail')
+      await retry.click()
+      await phase('finished')
+      assert.match(await panel.innerText(),/12[.,]00/)
+      assert.deepEqual(await calls(),before)
+      assert.deepEqual(checks,expected)
+      await captureResume('training-finish')
+      console.log('Private finish preserved after denied read and explicit retry, no extra GPS or slot')
       await button('Noch einmal').click()
       await phase('idle')
       assert.equal(await safety.isChecked(),false)
@@ -983,14 +1046,6 @@ try {
       // Reopen the suspended view only after a new identity and version
       // read, even when the cached document never reports hidden.
       const beforeResume=await calls(),count=reads
-      const captureResume=async state=>{
-        const cdp=await page.context().newCDPSession(page)
-        try{
-          await page.evaluate(async()=>{await document.fonts.ready;window.scrollTo(0,0)})
-          const {data}=await cdp.send('Page.captureScreenshot',{format:'webp',quality:80})
-          await writeFile(resolve(output,'../route-storage-resume-'+state+'.webp'),Buffer.from(data,'base64'))
-        }finally{await cdp.detach()}
-      }
       resumeHold=Promise.withResolvers()
       expectPrivate('detail')
       try{
@@ -1134,7 +1189,7 @@ try {
     assert.equal(pendingRead,undefined)
     assert.deepEqual(verifiedReads,history
       ? ['detail','detail','detail','detail','detail','detail','detail','directory','detail','detail','detail']
-      : ['detail','detail'])
+      : scenario==='finish'?['detail','detail','detail','detail']:['detail','detail'])
     assert.deepEqual(errors,[])
     await page.close()
     console.log(scenario,'ok')

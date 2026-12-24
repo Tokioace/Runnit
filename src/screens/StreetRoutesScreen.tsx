@@ -100,6 +100,9 @@ function Drafts({id, editing, owner, sessionSignal, training, beginAccountMutati
   const view = training ? 'run' : editing ? 'editor' : id !== null ? 'detail' : 'directory';
   const local = id?.startsWith('local-');
   const course = (local ? courses : remote).find(c => c.id === id);
+  const review = useMemo(() => training && course && !local
+    ? (signal:AbortSignal) => confirmPrivateCourse(supabase, owner, sessionSignal, course, signal)
+    : undefined, [training, course, local, owner, sessionSignal]);
   const stops = useMemo(() => course && [course.points[0], course.points[course.points.length - 1]], [course]);
 
   useLayoutEffect(() => {
@@ -221,11 +224,11 @@ function Drafts({id, editing, owner, sessionSignal, training, beginAccountMutati
           {view==='detail' && (local || storage!=='loading') && <UnavailableTraining id={id} session={sessionSignal}/>}
           <Link className="aero-button" to="/routes">Meine Entwürfe</Link>
         </> : training && course ? <Training course={course} userId={owner} sessionSignal={sessionSignal}
-          beginAccountMutation={beginAccountMutation} verifyAccess={local ? undefined : async signal => {
+          beginAccountMutation={beginAccountMutation} reviewOnReturn={review} verifyAccess={!review ? undefined : async signal => {
             // The owner may have removed this version on a second device
             // while reading the safety notice or waiting for a slot.
             try {
-              if (await confirmPrivateCourse(supabase, owner, sessionSignal, course, signal)) return true;
+              if (await review(signal)) return true;
             } catch {
               if (!signal.aborted && !sessionSignal.aborted) setStorage('failed');
             }

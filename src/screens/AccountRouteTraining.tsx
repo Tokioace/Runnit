@@ -26,6 +26,7 @@ import RouteTrace from '../street/RouteTrace';
 import ResultCard from '../street/ui/ResultCard';
 import { FinishHero } from '../street/ui/FinishBoard';
 import { CoursePreview } from '../street/ui/RacePreview';
+import { useCourseVisibility } from './VisibleCourse';
 import '../styles/accountRouteTraining.css';
 
 type Props = {
@@ -34,6 +35,7 @@ type Props = {
   sessionSignal: AbortSignal;
   beginAccountMutation: () => () => void;
   verifyAccess?: (signal: AbortSignal) => Promise<boolean>;
+  reviewOnReturn?: (signal: AbortSignal) => Promise<boolean>;
 };
 
 const clock = () => ({wallMs:Date.now(), monoMs:performance.now(), visible:document.visibilityState==='visible'});
@@ -44,7 +46,7 @@ const serverUnavailable = 'GPS-Training ist auf diesem Server noch nicht verfüg
 const storageError = 'Duell auf diesem Gerät nicht lesbar. Prüfe den Speicherzugriff und versuche es erneut.';
 const duelError = 'Prüfe zuerst dein Duell und den letzten Zieleinlauf auf der Karte.';
 
-export default function AccountRouteTraining({course, userId, sessionSignal, beginAccountMutation, verifyAccess}: Props) {
+export default function AccountRouteTraining({course, userId, sessionSignal, beginAccountMutation, verifyAccess, reviewOnReturn}: Props) {
   const storageLabel = useId();
   const optional = useId();
   const [remember, setRemember] = useState(false);
@@ -80,6 +82,31 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
     routePoints:course.points, routeDistances, progressM:distance, remainingM:running && progressReady ? remaining : null});
 
   const back = '/routes?id='+encodeURIComponent(course.id);
+  const visible = useCourseVisibility(sessionSignal, !!reviewOnReturn);
+  const [review, setReview] = useState<'ready'|'pending'|'missing'|'failed'>('ready');
+  useLayoutEffect(() => {
+    if (!reviewOnReturn || sessionSignal.aborted) return;
+    if (!visible) {
+      // The active attempt has its own synchronous GPS and slot cleanup.
+      // Clear start consent even when still reading the safety briefing.
+      agree(false);
+      setReview('pending');
+      return;
+    }
+    if (review !== 'pending') return;
+    const request = new AbortController();
+    const retire = () => request.abort();
+    sessionSignal.addEventListener('abort', retire);
+    void reviewOnReturn(request.signal).then(available => {
+      if (!request.signal.aborted) setReview(available ? 'ready' : 'missing');
+    }, () => {
+      if (!request.signal.aborted) setReview('failed');
+    });
+    return () => {
+      sessionSignal.removeEventListener('abort', retire);
+      retire();
+    };
+  }, [visible, review, reviewOnReturn, sessionSignal]);
   useLayoutEffect(() => {
     const retire = () => current.current?.abort();
     sessionSignal.addEventListener('abort', retire);
@@ -102,7 +129,7 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
   }
 
   async function start() {
-    if (!confirmed || current.current || sessionSignal.aborted || document.visibilityState !== 'visible') return;
+    if (!visible || review !== 'ready' || !confirmed || current.current || sessionSignal.aborted || document.visibilityState !== 'visible') return;
     if (!window.isSecureContext || !navigator.geolocation) return reset('Standortzugriff nicht verfügbar.');
     const initialHint = inspectActiveDuelId(userId);
     if (initialHint === undefined) return reset(storageError);
@@ -267,7 +294,13 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
     }
   }
 
-  if (sessionSignal.aborted) return null;
+  if (!visible) return null;
+  if (review !== 'ready') return <section className="st-stack st-box aero-glass" aria-label="Streckenprüfung">
+    <p role="status">{review === 'pending' ? 'Private Strecke wird geprüft …' :
+      review === 'missing' ? 'Diese Streckenversion ist nicht mehr verfügbar.' : 'Strecke konnte nicht geprüft werden.'}</p>
+    {review === 'failed' && <button className="aero-cta" type="button" onClick={()=>setReview('pending')}>Erneut prüfen</button>}
+    <Link className="aero-button" to="/routes" replace>Meine Strecken</Link>
+  </section>;
   // Use the V172 finish artwork without implying a verified race, rank or win.
   // The result is the observed finish fix, never an extrapolated crossing time.
   const margin=done ? routeGhostGap(state?.elapsedMs,opponent?.ms) : null;

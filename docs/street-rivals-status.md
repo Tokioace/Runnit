@@ -4,6 +4,12 @@ Stand 24. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Privates Training nach einem App-Wechsel
+
+Auch in der Trainingsansicht prüft RUNNIT beim Zurückkehren die Anmeldung und die genaue Version der Strecke. Währenddessen bleiben Weg, Start, Vorschau und Ergebnis ausgeblendet. Eine laufende Messung bleibt gestoppt. Vor dem nächsten Start muss der Läufer die Sicherheit erneut bestätigen. Die Zielzeit eines abgeschlossenen Trainings bleibt bei einem vorübergehenden Lesefehler im Arbeitsspeicher der Ansicht. Nach „Erneut prüfen“ und erfolgreichem Abgleich ist sie wieder sichtbar. [Geräteprüfung mit GPS, Netzwechsel und ungesichertem Entwurf](street-qa.md#streckentraining-und-entwurf-nach-einer-unterbrechung) offen.
+
+Für [7db247c1](https://github.com/Tokioace/Runnit/commit/7db247c1a1c5126eef46441acdc005a4929f8bf0) bestanden alle sechs Workflows. Der [Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/51579157420/job/159416580330) bestätigte das Ausblenden der privaten Detailansicht nach der Entfernung auf einem simulierten zweiten Gerät und den manuellen Replay-Start nach erfolgreicher Prüfung.
+
 ## Rückkehr zur privaten Streckenansicht
 
 Beim Ausblenden der App schließt die private Detailansicht die Karte und das Replay. Bei der Rückkehr prüft sie Anmeldung und Streckenversion erneut. Erst nach Bestätigung ist der Weg wieder sichtbar. Die Trainingszeit bleibt an die laufende Sitzung gebunden. Das Replay startet nur auf Wunsch. [Prüfung mit zwei Geräten](street-qa.md#private-strecke-nach-einer-unterbrechung) offen.
