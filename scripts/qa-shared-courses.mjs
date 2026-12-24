@@ -1,17 +1,12 @@
 // node scripts/qa-shared-courses.mjs dist /tmp/shared-courses
 // Regular offline build, two isolated SDK sessions. All HTTP is intercepted.
 import assert from 'node:assert/strict'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { resolve, sep } from 'node:path'
 import { lengthOf } from '../src/street/geometry.ts'
 import { inboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
 
-const {chromium}=createRequire(import.meta.url)(process.env.STREET_QA_PLAYWRIGHT||'playwright')
-const [dist,output]=process.argv.slice(2)
-assert.ok(dist&&output,'Expected offline preview dist and screenshot directory')
-await mkdir(output,{recursive:true})
-const root=resolve(dist)
 const origin='http://127.0.0.1:4173'
 const routes=origin+'/routes'
 const discover=routes+'?discover=1'
@@ -35,9 +30,10 @@ const secondId='40000000-0000-4000-8000-000000000002'
 const privateURL=routes+'?id='+primary.id
 const sharedURL=id=>routes+'?id=shared-'+id
 
-async function scenario(browser,width,height){
+async function scenario(browser,root,output,review,width,height){
   const errors=[], calls=[],slots=[]
   const gate=Promise.withResolvers()
+  const reportGate=Promise.withResolvers()
   const delayed=width===440
   let failList=false, attempt
   let published,withdrawn=false,reported=false,deniedPrivateReads=0
@@ -116,7 +112,7 @@ async function scenario(browser,width,height){
       }
       if(url.origin===backend&&req.headers().authorization==='Bearer '+session.access_token){
         if(delayed && session===guest){
-          if(get && path==='/rest/v1/duels' && q.get('select')==='id' && req.headers().prefer==='count=exact' &&
+          if(get && path==='/rest/v1/duels' && q.get('select')==='id' && req.headers().prefer?.split(',').some(v=>v.trim()==='count=exact') &&
               q.get('status')==='in.(open,matched)' && q.get('limit')==='1' &&
               q.get('or')==='(host_user_id.eq.'+guest.user.id+',challenger_user_id.eq.'+guest.user.id+')')
             return route.fulfill({json:[],headers:{'content-range':'*/0','access-control-expose-headers':'Content-Range'}})
@@ -142,6 +138,10 @@ async function scenario(browser,width,height){
             if(failList && args.p_action==='list')return route.fulfill({status:503,json:{message:'Offline'}})
             const json=shared(session,args)
             // A lost response must not replay a write. Require exact readback.
+            if(width===320 && args.p_action==='report'){
+              await reportGate.promise
+              return route.fulfill({status:502,json:{message:'Gateway timeout'}})
+            }
             if(width===320 && ['publish','withdraw'].includes(args.p_action))
               return route.fulfill({status:502,json:{message:'Gateway timeout'}})
             return route.fulfill({json})
@@ -154,7 +154,9 @@ async function scenario(browser,width,height){
           if(q.get('select')==='id,user_id'&&q.get('limit')==='1'&&!q.has('id'))
             return route.fulfill({json:rows.slice(0,1).map(({id,user_id})=>({id,user_id}))})
           if(q.get('select')===fields){
-            if(q.get('limit')==='100'&&!q.has('id'))return route.fulfill({json:rows})
+            if(q.get('limit')==='100'&&!q.has('id')&&q.get('order')==='created_at.desc,id.asc')
+              return route.fulfill({json:rows,headers:{'content-range':rows.length?'0-1/2':'*/0',
+                'access-control-expose-headers':'Content-Range'}})
             if(q.get('id')==='eq.'+primary.id){
               if(session===guest)deniedPrivateReads++
               return route.fulfill({json:rows.slice(0,1)})
@@ -183,6 +185,13 @@ async function scenario(browser,width,height){
       assert.equal(await page.evaluate(()=>[sessionStorage,localStorage].some(storage=>
         Object.values(storage).some(value=>/Aero Park|Küstenrunde|10[.]002|11[.]002/.test(value)))),false,'Stored geometry or name')
       await page.screenshot({path:resolve(output,name+'-'+width+'.png'),animations:'disabled'})
+      if(['report-unknown','withdrawn-training'].includes(name)){
+        const cdp=await context.newCDPSession(page)
+        try{
+          const {data}=await cdp.send('Page.captureScreenshot',{format:'webp',quality:75})
+          await writeFile(resolve(review,'shared-'+name+'-'+width+'.webp'),Buffer.from(data,'base64'))
+        }finally{await cdp.detach()}
+      }
       assert.deepEqual(errors,[])
     }
     return {page,button,link,heading,shot,context}
@@ -308,10 +317,27 @@ async function scenario(browser,width,height){
     const report=button('Melden und ausblenden')
     await shot('report',report)
     assert.equal(count('report'),0)
-    const response=page.waitForResponse(r=>r.url()===backend+rpc&&r.request().postDataJSON().p_action==='report')
-    await report.click()
-    assert.ok((await response).ok())
-    await heading(second.name).waitFor({state:'hidden'})
+    if(width===320){
+      await report.click()
+      await page.getByText('Meldung wird gesendet …',{exact:true}).waitFor()
+      assert.equal(await heading(second.name).count(),0)
+      assert.equal(await train.count(),0)
+      reportGate.resolve()
+      const recheck=button('Zugriff erneut prüfen')
+      await shot('report-unknown',recheck)
+      assert.doesNotMatch(await page.locator('body').innerText(),/Küstenrunde/)
+      assert.equal(await train.count(),0)
+      assert.equal(await report.count(),0)
+      const reads=count('get')
+      await recheck.click()
+      await unavailable('report-rechecked')
+      assert.equal(count('get'),reads+1)
+    }else{
+      const response=page.waitForResponse(r=>r.url()===backend+rpc&&r.request().postDataJSON().p_action==='report')
+      await report.click()
+      assert.ok((await response).ok())
+      await page.waitForURL(discover)
+    }
     assert.equal(count('report'),1)
     await page.goto(sharedURL(secondId))
     await unavailable('reported')
@@ -343,12 +369,15 @@ async function scenario(browser,width,height){
       await claim
     }
     const before=count('get')
+    const released=delayed?page.waitForResponse(r=>r.url()===backend+'/rest/v1/rpc/route_training_slot' &&
+      r.request().postDataJSON().p_action==='release'):null
     await withdraw.click()
     await author.shot('withdrawn',publish)
     assert.equal(count('withdraw'),1)
     if(width===320)await start.click()
     else if(!delayed)await train.click()
     await unavailable('withdrawn-training')
+    if(released)assert.ok((await released).ok())
     assert.deepEqual(slots,delayed?['probe','claim','release']:[])
     assert.ok(count('get')>before,'Stale detail must not admit GPS training')
     await page.goto(sharedURL(published))
@@ -363,12 +392,22 @@ async function scenario(browser,width,height){
     throw error
   }finally{
     gate.resolve()
+    reportGate.resolve()
     await viewer.context.close()
     await author.context.close()
   }
 }
 
-const browser=await chromium.launch({executablePath:process.env.STREET_QA_BROWSER})
-try{
-  for(const [width,height] of [[390,844],[320,568],[440,956]])await scenario(browser,width,height)
-}finally{await browser.close()}
+export async function inspectSharedCourses(browser,root,output,review=output){
+  await mkdir(output,{recursive:true})
+  for(const [width,height] of [[390,844],[320,568],[440,956]])await scenario(browser,root,output,review,width,height)
+}
+
+if(import.meta.main){
+  const {chromium}=createRequire(import.meta.url)(process.env.STREET_QA_PLAYWRIGHT||'playwright')
+  const [dist,output]=process.argv.slice(2)
+  assert.ok(dist&&output,'Expected offline preview dist and screenshot directory')
+  const browser=await chromium.launch({executablePath:process.env.STREET_QA_BROWSER})
+  try{await inspectSharedCourses(browser,resolve(dist),output)}
+  finally{await browser.close()}
+}

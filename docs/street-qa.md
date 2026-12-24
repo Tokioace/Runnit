@@ -1,5 +1,12 @@
 # Lokale Abnahme für Street Rivals
 
+## Fehlende Bestätigung für Strecken
+
+1. Im [privaten Streckentest](../scripts/qa-route-storage-retry.mjs) die Antwort auf „Endgültig löschen“ zurückhalten und dann ablehnen. Währenddessen und nach der Ablehnung dürfen Name, Karte, Bearbeiten, Training und Löschbestätigung nicht mehr erscheinen. „Strecke erneut prüfen“ darf nur die Version abrufen. Ist sie vorhanden, müssen beide Löschschritte wieder erforderlich sein.
+2. Im zweiten Versuch die Testversion serverseitig entfernen, die Antwort aber durch HTTP 502 ersetzen. Erst nach manueller Prüfung darf „Strecke nicht verfügbar“ erscheinen. Das ist keine Löschquittung. Die App darf weder die Löschung wiederholen noch deshalb den lokalen Trainingsverlauf entfernen.
+3. Der [reguläre Trainingslauf](../scripts/qa-route-training.mjs) startet zusätzlich die [isolierte Prüfung mit zwei Konten](../scripts/qa-shared-courses.mjs) in 320, 390 und 440 Pixel Breite. Bei 320 Pixeln gehen die Bestätigungen für Freigabe, Meldung und Widerruf verloren. Nach der Meldung nur den Zugriff neu prüfen. Bei 440 Pixeln die Freigabe während der Reservierung zurückziehen. Ohne gültigen Zugriff darf kein GPS starten. Genau diese Reservierung muss wieder frei werden.
+4. Auf dem iPhone eine entbehrliche private Teststrecke verwenden. Während des Löschens die Verbindung wechseln. Nach Rückkehr prüfen, ob der Stand neu geladen wird. Keine echten privaten Laufwege für diese Prüfung teilen.
+
 ## Verzögerte Anmeldung nach dem Update
 
 1. Im [SDK-Test](../tests/authSnapshotOrdering.test.mjs) die Sitzung aus Build 951 im Hintergrund ablaufen lassen. Einmal die ganze Antwort, einmal nur den restlichen Inhalt der Antwort zurückhalten. Nach acht Sekunden endet der einzelne Versuch. Der Schlüsselbund bleibt erhalten. Bei der nächsten Rückkehr muss die Erneuerung derselben Sitzung möglich sein. Eine verspätete Ablehnung darf den neuen Stand nicht löschen.

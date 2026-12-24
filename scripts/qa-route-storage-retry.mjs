@@ -31,6 +31,8 @@ export async function inspectRouteStorageRetry(browser,root,output,{session,orig
   const retry=button('Speicher erneut prüfen')
   const olderHeld=Promise.withResolvers(),olderRelease=Promise.withResolvers()
   const olderDone=Promise.withResolvers()
+  const deleteReply=Promise.withResolvers()
+  let deletes=0
   let directoryReads=0,replaced=false
   let olderReads=0,archive=false,versionReads=0,removed=false
   const timestamp='2026-02-28T10:00:00.123459+00:00'
@@ -116,10 +118,20 @@ export async function inspectRouteStorageRetry(browser,root,output,{session,orig
         }
         if(saved&&q.get('id')==='eq.'+saved.id){
           reads++
+          if(deletes===2)return route.fulfill({json:[]})
           if(reads===1)return route.fulfill({status:503,json:{message:'Offline'}})
           if(reads===2)return route.fulfill({json:[{...saved,points:saved.points.toReversed()}]})
           return route.fulfill({json:[saved]})
         }
+      }
+      if(saved&&req.method()==='POST'&&path==='/rest/v1/rpc/delete_private_course'&&
+         isDeepStrictEqual(req.postDataJSON(),{p_id:saved.id,p_user_id:owner})){
+        if(++deletes===1){
+          await deleteReply.promise
+          return route.fulfill({json:false})
+        }
+        // A later explicit deletion committed, but its acknowledgement was lost.
+        return route.fulfill({status:502,json:{message:'Bad Gateway'}})
       }
       if(replaced&&req.method()==='POST'&&path==='/rest/v1/rpc/shared_courses'){
         const data=req.postDataJSON()
@@ -572,6 +584,38 @@ export async function inspectRouteStorageRetry(browser,root,output,{session,orig
     assert.equal(await confirmDelete.count(),0)
     assert.deepEqual([reads-privateReads,writes],[1,1])
 
+    const recheck=button('Strecke erneut prüfen')
+    async function noStaleActions(){
+      assert.equal(await page.locator('.rt-route-title,.rt-map,.rt-history,.rt-manage').count(),0)
+      assert.equal(await page.locator('a[href*="?run="],a[href*="?edit="]').count(),0)
+      assert.equal(await confirmDelete.count(),0)
+      assert.equal(await remove.count(),0)
+      assert.ok(!(await page.locator('body').innerText()).includes(name))
+    }
+    await remove.click()
+    await confirmDelete.click()
+    await page.getByText('Strecke wird gelöscht …',{exact:true}).waitFor()
+    await noStaleActions()
+    deleteReply.resolve()
+    await recheck.waitFor()
+    await noStaleActions()
+    assert.deepEqual([deletes,reads-privateReads],[1,1])
+    await directoryImage('delete-unknown')
+    await recheck.click()
+    await remove.waitFor()
+    assert.equal(await confirmDelete.count(),0)
+    assert.deepEqual([deletes,reads-privateReads],[1,2])
+    await remove.click()
+    await confirmDelete.click()
+    await recheck.waitFor()
+    await noStaleActions()
+    assert.deepEqual([deletes,reads-privateReads],[2,2])
+    await recheck.click()
+    await page.getByRole('heading',{name:'Strecke nicht verfügbar',exact:true}).waitFor()
+    await noStaleActions()
+    assert.deepEqual([deletes,reads-privateReads],[2,3])
+    console.log('Private deletion: pending, refused and lost replies retired the path, only explicit reads followed')
+
     await page.goto(origin+'/routes?id=shared-'+published)
     await button('Strecke melden').click()
     const report=button('Melden und ausblenden')
@@ -592,5 +636,5 @@ export async function inspectRouteStorageRetry(browser,root,output,{session,orig
     console.log('Route detail: delete and report confirmations retired offline, withdrawn share refused on return')
     assert.deepEqual(errors,[])
     console.log('route storage retry ok')
-  }finally{olderRelease.resolve();release.resolve();await page.close()}
+  }finally{deleteReply.resolve();olderRelease.resolve();release.resolve();await page.close()}
 }

@@ -4,6 +4,12 @@ Stand 24. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Fehlende Bestätigung für Strecken
+
+Nach einer unbeantworteten Löschung konnte die alte Streckenansicht weiterhin zum Bearbeiten und Training führen. Die App blendet den Weg ab der endgültigen Bestätigung aus. Bei unklarem Ausgang lässt sich die Version neu abrufen. Eine noch vorhandene Strecke erfordert für einen weiteren Löschversuch beide Bestätigungen. Eine fehlende Version beweist keine erfolgreiche Löschung. Die App entfernt die Trainingszeiten nur bei einer bestätigten Löschung oder auf eigenen Wunsch.
+
+Für Meldungen im isolierten Test gilt derselbe Schutz vor einer veralteten Ansicht. Der [Streckentest](street-qa.md#fehlende-bestätigung-für-strecken) umfasst jetzt die bisher separate Prüfung mit zwei Konten. 159 gezielte lokale Tests und TypeScript bestanden. Die Freigabe für echte Konten bleibt aus. Praxistest und Serverumstellung stehen aus.
+
 ## Verzögerte Anmeldung nach dem Update
 
 Bei einer blockierten Antwort auf die Erneuerung konnte die Anmeldesperre des SDK trotz einer sichtbaren Wiederholungsoption belegt bleiben. Jeder Erneuerungsversuch ist jetzt auf acht Sekunden begrenzt. Das umfasst die Sitzungsprüfung und den Empfang der ganzen Antwort. Eine Zeitüberschreitung lässt die gespeicherte Anmeldung bestehen. Über einen weiteren Versuch entscheidet das SDK.

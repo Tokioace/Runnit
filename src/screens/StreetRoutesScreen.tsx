@@ -185,7 +185,8 @@ function Drafts({id, editing, owner, sessionSignal, training, beginAccountMutati
   }
 
   async function remove() {
-    if (!confirm || !course || sessionSignal.aborted || deletion.current) return;
+    if (!confirm || !course || sessionSignal.aborted || deletion.current ||
+        document.visibilityState !== 'visible') return;
     const request = deletion.current = new AbortController();
     setRemoving(true);
     setError('');
@@ -197,11 +198,18 @@ function Drafts({id, editing, owner, sessionSignal, training, beginAccountMutati
       remember(undefined);
       navigate('/routes', {replace:true});
     } catch {
-      if (request.signal.aborted) return;
+      if (request.signal.aborted || sessionSignal.aborted) return;
       deletion.current = undefined;
       setRemoving(false);
-      setError(local ? 'Entwurf konnte nicht entfernt werden. Versuche es erneut.'
-        : 'Löschung nicht bestätigt. Prüfe deine privaten Strecken.');
+      if (local) {
+        setError('Entwurf konnte nicht entfernt werden. Versuche es erneut.');
+        return;
+      }
+      // The server may have committed the deletion. Discard the old version
+      // and confirmation, but keep session times until a positive receipt.
+      setConfirm(false);
+      setRemote([]);
+      setError('Löschung nicht bestätigt. Prüfe, ob die Strecke noch verfügbar ist.');
     }
   }
 
@@ -237,7 +245,17 @@ function Drafts({id, editing, owner, sessionSignal, training, beginAccountMutati
     data-can-share={communityEnabled && view==='detail' && !local || undefined}>
     <div className="aero-wrap st-stack">
       <Suspense fallback={<p role="status">Streckenansicht lädt …</p>}>
-        {id !== null && !course ? <>
+        {!local && (removing || error) ? <section className="aero-glass st-box rt-sharing rt-disconnected">
+          {removing ? <p role="status">Strecke wird gelöscht …</p> : <>
+            <p role="alert">{error}</p>
+            <button type="button" className="aero-cta" onClick={()=>{
+              setError('');
+              setStorage('loading');
+              retry(n=>n+1);
+            }}>Strecke erneut prüfen</button>
+            <Link className="aero-button" to="/routes">Meine Strecken</Link>
+          </>}
+        </section> : id !== null && !course ? <>
           {local || storage === 'ready' ? <h1>Strecke nicht verfügbar</h1> : notice}
           {view==='detail' && (local || storage!=='loading') && <UnavailableTraining id={id} session={sessionSignal}/>}
           <Link className="aero-button" to="/routes">Meine Entwürfe</Link>

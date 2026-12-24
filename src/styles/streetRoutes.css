@@ -80,6 +80,7 @@
   .account-routes .rt-editor .rt-summary:has(.rt-storage) p{font-size:.875rem;line-height:1.2}
 }
 .account-routes .rt-disconnected{margin-top:clamp(2rem,22svh,12rem);text-align:center}
+.account-routes.rt-page[data-route-view=detail] .aero-wrap>.rt-disconnected{grid-column:1/-1;justify-self:center;max-width:28rem}
 .account-routes .rt-disconnected h1{display:flex;align-items:center;justify-content:center;gap:10px}
 .account-routes .rt-disconnected h1 svg{color:var(--aero-lime)}
 .account-routes .rt-sharing{display:grid;gap:10px;line-height:1.35}

@@ -124,7 +124,7 @@ try {
         }
         if (enabled && current===owner && row && req.method()==='POST' && path==='/rest/v1/rpc/delete_private_course' &&
             isDeepStrictEqual(req.postDataJSON(),{p_id:id,p_user_id:owner.user.id})) {
-          // A negative acknowledgement must leave the saved version on screen.
+          // A negative acknowledgement requires a fresh read before another attempt.
           if (++deletes===1) return route.fulfill({json:false})
           row = undefined
           return route.fulfill({json:true})
@@ -460,6 +460,14 @@ try {
       await page.getByText(/Löschung nicht bestätigt/).waitFor()
       assert.equal(page.url(),detail)
       assert.equal(deletes,1)
+      assert.equal(await heading.count(),0)
+      assert.equal(await button('Endgültig löschen').count(),0)
+      const beforeRecheck=ownerReads
+      await button('Strecke erneut prüfen').click()
+      await heading.waitFor()
+      assert.equal(ownerReads,beforeRecheck+1)
+      assert.equal(deletes,1)
+      await button('Version löschen').click()
       await button('Endgültig löschen').click()
       await page.waitForURL(origin+'/routes')
       await emptyPrivate.waitFor()

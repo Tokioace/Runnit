@@ -179,6 +179,15 @@ function Community({userId,sessionSignal,id,training,beginAccountMutation,retry}
   const cards=useMemo(()=>rows?.map(c=>courseCard(c,'Community',false))??[],[rows]);
   const course=rows?.[0];
   const stops=useMemo(()=>course&&[course.points[0],course.points[course.points.length-1]],[course]);
+  // Hide the path and its actions immediately. A lost acknowledgement can
+  // mean this version is already blocked for the reporting account.
+  if(report==='busy'||report==='error')return <section className="aero-glass st-box rt-sharing rt-disconnected">
+    {report==='busy'?<p role="status">Meldung wird gesendet …</p>:<>
+      <p role="alert">Meldung nicht bestätigt. Die Strecke bleibt bis zur Prüfung ausgeblendet.</p>
+      <button className="aero-cta" onClick={retry}>Zugriff erneut prüfen</button>
+      <Link className="aero-button" to="/routes?discover=1">Community-Strecken</Link>
+    </>}
+  </section>;
   if(failed || (rows && id && !course))return <section className="aero-glass st-box rt-sharing">
     <h1>{id?'Strecke nicht verfügbar':'Community-Strecken nicht verfügbar'}</h1>
     {!id&&<>
@@ -238,11 +247,8 @@ function Community({userId,sessionSignal,id,training,beginAccountMutation,retry}
           <p>Eine unsichere Strecke oder private Adresse entdeckt? Die Meldung blendet diese Version für dich aus.</p>
           <button className="aero-cta" onClick={sendReport}>Melden und ausblenden</button>
           <button className="aero-button" onClick={()=>confirm('idle')}>Abbrechen</button>
-        </>:report==='error'?<>
-          <p role="alert">Meldung nicht bestätigt.</p>
-          <button className="aero-button" onClick={retry}>Zugriff erneut prüfen</button>
-        </>:<button className="aero-button" disabled={report==='busy'} onClick={()=>confirm('ask')}>
-          <ShieldAlert size={18}/>{report==='busy'?'Meldung wird gesendet …':'Strecke melden'}
+        </>:<button className="aero-button" onClick={()=>confirm('ask')}>
+          <ShieldAlert size={18}/>Strecke melden
         </button>}
       </section>}
   </>;

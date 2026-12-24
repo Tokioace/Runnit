@@ -9,6 +9,7 @@ import { resolve, sep } from 'node:path'
 import { lengthOf } from '../src/street/geometry.ts'
 import { MAX_LIVE_FIX_AGE_MS } from '../src/lib/sprintGps.ts'
 import { inspectRouteStorageRetry } from './qa-route-storage-retry.mjs'
+import { inspectSharedCourses } from './qa-shared-courses.mjs'
 
 const { chromium } = createRequire(import.meta.url)(process.env.STREET_QA_PLAYWRIGHT || 'playwright')
 const [dist, output] = process.argv.slice(2)
@@ -34,6 +35,7 @@ const sent = action => req => req.url()===slotUrl && req.method()==='POST' && re
 const browser = await chromium.launch({executablePath:process.env.STREET_QA_BROWSER})
 try {
   await inspectRouteStorageRetry(browser,root,output,{session,origin,backend})
+  await inspectSharedCourses(browser,root,resolve(output,'shared'),resolve(output,'..'))
   for (const scenario of ['finish','removed','removed-after-claim','mismatched','duel','recovery','missing-slot','unknown-slot','claim-denied','renew-denied','expired-slot','lost','permission','late-denial','cancel','background','unavailable-history','history']) {
     const unavailable=scenario==='unavailable-history'
     const history=unavailable || scenario==='history'

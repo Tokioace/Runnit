@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Bei [fehlender Bestätigung für Strecken](docs/street-qa.md#fehlende-bestätigung-für-strecken) die private Löschung nur mit einer eigens dafür angelegten Teststrecke prüfen. Die Freigabe und Meldung mit zwei Konten bleibt auf den isolierten Test beschränkt. Keine Aktivierung auf RUNNIT-BETA.
+
 Bei [verzögerter Anmeldung nach dem Update](docs/street-qa.md#verzögerte-anmeldung-nach-dem-update) die Rückkehr aus dem Hintergrund mit abgelaufener Sitzung und stockender Verbindung auf einem iPhone prüfen. Der Browserlauf verwendet einen simulierten Schlüsselbund. Keine echte Anmeldung oder Schlüssel aus dem Gerät exportieren.
 
 Bei [Trainingsplatz und Sitzungswechsel](docs/street-qa.md#trainingsplatz-und-sitzungswechsel) die automatische Erneuerung einer Anmeldung und den Wechsel zu einem neuen Login getrennt prüfen. Vor der Geräteprüfung müssen auf dem freigegebenen Ziel die Serverfunktionen für die gemeinsame Sperre vorhanden sein.
