@@ -299,6 +299,14 @@ try{
     viewer=account
     await page.evaluate(([key,value])=>localStorage.setItem(key,JSON.stringify(value)),[sessionKey,viewer])
   }
+  async function switchTo(next){
+    await login(next)
+    await page.evaluate(([key,session])=>{
+      const channel=new BroadcastChannel(key)
+      channel.postMessage({event:'SIGNED_IN',session})
+      channel.close()
+    },[sessionKey,next])
+  }
   async function checkReceiptSwitch(){
     const key='runnit:training-receipts:v1:'+owner.user.id
     const values=trainingColumns(true).split(',').map(field=>receiptRun[field])
@@ -307,14 +315,6 @@ try{
     const marker=()=>page.evaluate(k=>localStorage.getItem(k),key)
     const card=ledger.getByRole('region',{name:'Frühere Trainings'})
     const sameDocument=await page.evaluateHandle(()=>document)
-    async function switchTo(next){
-      await login(next)
-      await page.evaluate(([key,session])=>{
-        const channel=new BroadcastChannel(key)
-        channel.postMessage({event:'SIGNED_IN',session})
-        channel.close()
-      },[sessionKey,next])
-    }
     await page.evaluate(([k,v])=>localStorage.setItem(k,v),[key,raw])
     await switchTo(owner)
     await card.getByRole('button',{name:'Frühere Läufe prüfen'}).waitFor()
@@ -392,6 +392,55 @@ try{
         el.contains(document.elementFromPoint(b.left+b.width/2,b.top+b.height/2))
     }),'Closing history must restore an unobscured, focused row')
     await privacy()
+  }
+  async function checkHistoryReturn(){
+    await page.clock.install({time:new Date()})
+    for(const [width,height] of [[320,568],[390,844]]){
+      runs=mixed
+      await page.setViewportSize({width,height})
+      await page.goto(origin+'/stats?distance=100')
+      await quickest.click()
+      await opened(/12,74(?:0)? s/)
+      const deepRow=rows.nth(9)
+      await deepRow.evaluate(el=>{
+        el.scrollIntoView({block:'center',behavior:'instant'})
+        el.focus({preventScroll:true})
+      })
+      await frame()
+      const top=await page.evaluate(()=>scrollY)
+      assert.ok(top>100)
+      const before=reads.length
+      await page.clock.fastForward(61000)
+      await frame()
+      assert.equal(reads.length,before)
+      assert.equal(await page.evaluate(()=>scrollY),top,'History clock moved the list')
+      assert.ok(await deepRow.evaluate(el=>document.activeElement===el),'History clock stole focus')
+      // Reopening the same run explicitly should still return to the result.
+      await rows.first().click()
+      await frame()
+      assert.ok(await close.evaluate(el=>document.activeElement===el&&scrollY===0))
+      await closeTo(rows.first())
+      await quickest.click()
+      await opened(/12,74(?:0)? s/)
+      // On the smaller screen, also push the old best below the dock.
+      const recent=Array.from({length:width===320?8:1},(_,i)=>training(-1-i,100,i?13500+i:12100))
+      runs=[...recent,...mixed]
+      await page.evaluate(()=>window.dispatchEvent(new Event('online')))
+      await rows.nth(12+recent.length).waitFor()
+      await opened(/12,74(?:0)? s/)
+      const oldBest=rows.nth(recent.length)
+      await closeTo(oldBest)
+      assert.match(await quickest.textContent(),/12,10(?:0)? s/)
+      assert.match(await oldBest.textContent(),/12,74(?:0)? s/)
+      await page.screenshot({path:resolve(output,'history-new-best-'+width+'.png'),animations:'disabled'})
+    }
+    await rows.nth(1).click()
+    await opened(/12,74(?:0)? s/)
+    await switchTo(second)
+    await debut.waitFor()
+    assert.equal(await result.count()+await rows.count()+await quickest.count(),0)
+    await privacy()
+    console.log('History kept its place across a minute tick, returned to the displaced best and cleared on account switch')
   }
   async function supportedSprints(scope){
     assert.doesNotMatch(await scope.innerText(),/\b75\s*m\b|\b12,340?\s*s\b/i)
@@ -907,6 +956,7 @@ try{
     assert.ok(reads.includes('training')&&reads.includes('/rest/v1/duel_results'))
     await privacy()
     await checkReceiptSwitch()
+    await checkHistoryReturn()
     await context.close()
     assert.deepEqual(errors,[])
   }catch(error){

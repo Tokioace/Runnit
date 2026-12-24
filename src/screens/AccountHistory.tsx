@@ -143,24 +143,32 @@ function PersonalRuns({userId,session}:Props){
     if(!anchor.current && selected)anchor.current={key:rowKey(selected),top:80};
     choose(null);
   }
+  // The minute clock rebuilds every row. Focus only when a detail becomes
+  // visible or is explicitly opened, including another tap on the same row.
+  const selectedKey=selected&&rowKey(selected);
+  const quickKey=!selected&&fastest?rowKey(fastest):null;
   useLayoutEffect(()=>{
-    if(selected){
+    if(selectedKey){
       exit.current?.focus({preventScroll:true});
       window.scrollTo(0,0);
     }else if(restoring.current&&anchor.current&&ready){
       const {key,top,quick:fromQuick}=anchor.current;
       restoring.current=false;
       anchor.current=undefined;
-      const button=(fromQuick&&quick.current)||buttons.current.get(key);
+      // A faster run may have arrived while the old best was open.
+      const button=(fromQuick&&quickKey===key&&quick.current)||buttons.current.get(key);
       if(!button)return;
       const box=button.getBoundingClientRect();
       const bottom=document.querySelector('.aero-base')?.getBoundingClientRect().top||innerHeight;
       const page=button.closest('main');
       const safeTop=page?parseFloat(getComputedStyle(page).paddingTop):10;
-      window.scrollBy(0,box.top-Math.max(safeTop,Math.min(top,bottom-box.height-4)));
+      const displaced=fromQuick&&quickKey!==key;
+      const target=displaced?(safeTop+bottom-box.height)/2:top;
+      if(!displaced||box.top<safeTop||box.bottom>bottom-4)
+        window.scrollBy(0,box.top-Math.max(safeTop,Math.min(target,bottom-box.height-4)));
       button.focus({preventScroll:true});
     }
-  },[selected,ready]);
+  },[selectedKey,selection,ready,quickKey]);
   function filter(label:string){
     if(label===choice)return;
     closeHistorySelection(session,state);

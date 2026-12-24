@@ -4,6 +4,12 @@ Stand 24. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Rückkehr zum geöffneten Lauf
+
+Im Verlauf konnte der minütliche Abgleich der Uhr den Fokus und die Leseposition zurücksetzen. Die Ergebnisansicht folgt jetzt der gewählten Laufkennung und einer bewussten erneuten Auswahl. Löst eine neu geladene Zeit die geöffnete Bestzeit ab, führt „Zurück zum Verlauf“ zur Zeile des ursprünglichen Laufs. [Prüfung am iPhone](street-qa.md#position-im-rennverlauf) offen.
+
+Für [a233ae5c](https://github.com/Tokioace/Runnit/actions/runs/51594967232/job/159469316685) bestanden alle sechs Workflows einschließlich der Replay-Prüfungen mit simulierten Konten. Der iOS-Lauf bereitete das Projekt vor. Signierung und Upload wurden übersprungen.
+
 ## Zielzeit im Sprint-Replay
 
 Eine Millisekunde vor dem Ziel konnte der Distanzregler auf volle 50, 60 oder 100 m runden und den letzten Sprung verschlucken. Die Bedienung reserviert den letzten Schritt jetzt bis zur Zielzeit jeder Bahn. Messpunkte, Laufbewegung und Wertung bleiben unverändert. [Prüfung am iPhone](street-qa.md#letzter-schritt-im-sprint-replay) offen.

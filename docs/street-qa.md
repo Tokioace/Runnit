@@ -1,5 +1,14 @@
 # Lokale Abnahme für Street Rivals
 
+## Position im Rennverlauf
+
+1. In „Meine Rennen“ die 100-m-Liste öffnen. „Beste Zeit der Liste“ wählen und unterhalb des Ergebnisses mehrere Einträge nach unten scrollen. Mit VoiceOver eine Zeile auswählen. Mindestens eine Minute warten. Die Uhr darf weder die Seite nach oben bewegen noch den Fokus zum Zurück-Knopf ziehen.
+2. Den bereits geöffneten Lauf erneut antippen. Jetzt soll die App zum Ergebnis springen. Beim Schließen über „Zurück zum Verlauf“ soll der gewählte Eintrag wieder sichtbar und bedienbar sein.
+3. Die Bestzeit erneut öffnen. In der Testumgebung beim Wiederverbinden eine schnellere Zeit laden. Das Ergebnis muss beim bisherigen Lauf bleiben. Beim Schließen muss der Fokus auf dessen Listenzeile zurückkehren, auch wenn neuere Läufe diese nach unten verschoben haben. Die Abkürzung oben zeigt die neue Bestzeit.
+4. Bei geöffnetem Ergebnis ins zweite Testkonto wechseln. Die Auswahl und die Zeiten des ersten Kontos müssen verschwinden.
+
+`scripts/qa-account-history.mjs` simuliert den Minutenwechsel, die erneute Verbindung und die Kontoübergabe. Bei 320 Pixeln kommen acht Läufe hinzu, bei 390 Pixeln einer. Die Geräteprüfung einschließlich VoiceOver bleibt offen.
+
 ## Letzter Schritt im Sprint-Replay
 
 Im Solo-Replay für 50, 60 und 100 m den Zeitregler ans Ende setzen und eine Millisekunde zurückgehen. In der Browserprüfung dazu mit Fokus auf der Zeit die linke Pfeiltaste drücken. Bei einem normalen Sprinttempo liegt der Läufer noch wenige Millimeter vor dem Ziel. Die gerundete Zeit kann bereits mit der Zielzeit übereinstimmen. Bei 60 m muss dann „<60 m“ erscheinen und der zugängliche Wert „unter 60 m“ lauten. Der letzte Schritt am Distanzregler bleibt frei. Ein Tippen auf dessen rechtes Ende oder die Ende-Taste muss auf die genaue Zielzeit springen. Erst jetzt erscheinen „60,0 m“ und die letzte Zwischenzeit als aktiv.
