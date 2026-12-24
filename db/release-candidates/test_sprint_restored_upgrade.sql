@@ -52,7 +52,7 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE EXECUTE ON FUNCTIONS FROM servi
 SET LOCAL ROLE anon;
 DO $available$
 BEGIN
- IF public.runnit_street_capability() IS DISTINCT FROM 'runnit/street-v3'
+ IF public.runnit_street_capability() IS DISTINCT FROM 'runnit/street-v4'
  THEN RAISE EXCEPTION 'No anonymous Street capability'; END IF;
 END
 $available$;
@@ -69,6 +69,28 @@ END
 $missing$;
 ROLLBACK TO SAVEPOINT missing_course;
 RELEASE SAVEPOINT missing_course;
+-- Recheck after installation. The 16 Street services alone cannot
+-- establish that the authenticated lobby can read the shared clock.
+SAVEPOINT clock_access;
+ALTER FUNCTION public.duel_server_clock() RENAME TO unavailable_clock;
+SET LOCAL ROLE anon;
+DO $check$
+BEGIN
+ IF public.runnit_street_capability() IS NOT NULL
+ THEN RAISE EXCEPTION 'Missing duel clock went undetected'; END IF;
+END
+$check$;
+ROLLBACK TO SAVEPOINT clock_access;
+REVOKE EXECUTE ON FUNCTION public.duel_server_clock() FROM authenticated;
+SET LOCAL ROLE anon;
+DO $check$
+BEGIN
+ IF public.runnit_street_capability() IS NOT NULL
+ THEN RAISE EXCEPTION 'Unavailable duel clock went undetected'; END IF;
+END
+$check$;
+ROLLBACK TO SAVEPOINT clock_access;
+RELEASE SAVEPOINT clock_access;
 -- Only in this disposable restore. All 16 public RPCs remain in place.
 -- Exercise the same anonymous call that runs before the signed upload.
 SAVEPOINT course_access;
@@ -197,7 +219,7 @@ RELEASE SAVEPOINT stale_body;
 SET LOCAL ROLE anon;
 DO $recovered$
 BEGIN
- IF public.runnit_street_capability() IS DISTINCT FROM 'runnit/street-v3'
+ IF public.runnit_street_capability() IS DISTINCT FROM 'runnit/street-v4'
  THEN RAISE EXCEPTION 'Street capability unavailable after restoring reviewed implementations'; END IF;
 END
 $recovered$;

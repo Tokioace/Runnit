@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Die [Startzeit beider Teilnehmer](docs/street-qa.md#gemeinsame-startzeit) nach der freigegebenen Serverumstellung über den tatsächlichen App-Zugang und auf zwei iPhones prüfen. Die isolierte HTTP-Probe nutzt zwei simulierte Uhren auf demselben Rechner.
+
 Vor dem Upload die [Leserechte für private Strecken](docs/ios-native-preview.md#leserechte-für-private-strecken) zusammen mit den 16 Funktionen prüfen. Bei `course-access` oder einer alten Serverkennung anhalten. Das Lesen mit zwei getrennten Testkonten und die Bestätigung des Rückwegs auf RUNNIT-BETA bleiben eigene Schritte.
 
 Beim Update von 951 die [ausbleibende Schlüsselbundantwort](docs/street-qa.md#ausbleibende-schlüsselbundantwort) berücksichtigen. Nach Entsperren und erneutem Versuch müssen Konto, Profil und Verlauf erhalten bleiben. Das auf dem iPhone prüfen.

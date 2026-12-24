@@ -5,6 +5,8 @@ import {isGhostAccelerationColumnMissing} from '../src/lib/ghostSaveResponse.ts'
 import {checkReplay} from './qa-replay-http.mjs';
 import {checkDuelFinishes} from './qa-duel-finish-http.mjs';
 import {checkCourses} from './qa-course-http.mjs';
+import {fetchDuelClock,duelMonotonicDeadline} from '../src/lib/duelClock.ts';
+import {duelStartWindowFor} from '../src/lib/duelStartLatch.ts';
 import {createHmac} from 'node:crypto';
 import {request} from 'node:http';
 import {setTimeout as delay} from 'node:timers/promises';
@@ -52,7 +54,7 @@ function call(path,token,client,body,parent){
     req.end(JSON.stringify(body??(rpc?{}:undefined)));
   });
 }
-for(const [name,value] of [['sprint',modern],['street','runnit/street-v3']]){
+for(const [name,value] of [['sprint',modern],['street','runnit/street-v4']]){
   const path='/rpc/runnit_'+name+'_capability';
   let response=await call(path,undefined,modern);
   for(let n=0;n<10&&response.status===503;n++){
@@ -62,6 +64,38 @@ for(const [name,value] of [['sprint',modern],['street','runnit/street-v3']]){
   check(response.status===200&&response.data===value,name+' capability HTTP '+response.status+' '+safeCode(response.data));
 }
 console.log('[sprint-http] both anonymous capability RPCs returned the expected values');
+// Same gateway and clock as the lobby. Use distinct monotonic origins
+// and deliberately wrong wall clocks on the two simulated phones.
+const guestClock=await call('/rpc/duel_server_clock',undefined,modern);
+check([401,403].includes(guestClock.status)&&guestClock.data?.code==='42501','guest clock denied');
+const clocks=[];
+for(const [token,origin,skew] of [[a,5000,120000],[b,90000,-120000]]){
+  let replies=0;
+  const sample=await fetchDuelClock({rpc(name){
+    return {async abortSignal(signal){
+      const before=Date.now();
+      const {status,data}=await call('/rpc/'+name,token,modern,{},signal);
+      // PostgreSQL and this process share the CI host clock.
+      if(status!==200||!Number.isFinite(data)||data<before-1||data>Date.now()+1)
+        return {data:null,error:true};
+      replies++;
+      return {data,error:null};
+    }};
+  }},undefined,()=>performance.now()+origin);
+  check(sample&&replies===3,'three authenticated millisecond clock replies');
+  clocks.push({sample,origin,skew});
+}
+const epoch=Date.now()+5000;
+const starts=clocks.map(({sample,origin,skew})=>{
+  const mono=performance.now()+origin;
+  const deadline=duelMonotonicDeadline(sample,epoch,mono);
+  const start=duelStartWindowFor().observe('clock-probe',epoch,deadline,Date.now()+skew,mono);
+  check(start.eligible&&!start.usesDeviceClock&&start.deadline>mono,'server-calibrated countdown');
+  return start.deadline-origin;
+});
+check(Math.abs(starts[0]-starts[1])<=clocks[0].sample.uncertaintyMs+clocks[1].sample.uncertaintyMs+1,
+  'both countdowns agree within request uncertainty');
+console.log('[clock-http] both clients calibrated despite opposite two-minute offsets, guest denied');
 // Keep HTTP writes distinct from the 951 history and the SQL reconnect probe.
 const legacy='supabase-js-web/legacy';
 const attempts=[];

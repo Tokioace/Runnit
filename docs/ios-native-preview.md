@@ -291,11 +291,17 @@ Die Abfrage führt keine dieser Anwendungsfunktionen aus. Das Ergebnis bestätig
 
 ## Leserechte für private Strecken
 
-Die Upload-Prüfung und der getrennte Test der gehosteten Anmeldung erwarten für `runnit_street_capability()` jetzt die JSON-Zeichenkette `"runnit/street-v3"`. Das ersetzt die Kennungen aus V523 und V525. Die App liest private Strecken direkt aus der Tabelle. Die beiden Funktionen zum Speichern und Löschen können noch vorhanden sein, wenn dieser Leseweg bereits fehlt.
+Die Upload-Prüfung und der getrennte Test der gehosteten Anmeldung erwarten für `runnit_street_capability()` jetzt die JSON-Zeichenkette `"runnit/street-v4"`. Frühere Kennungen bis einschließlich `runnit/street-v3` bestätigen die gemeinsame Startuhr nicht. Die App liest private Strecken direkt aus der Tabelle. Die beiden Funktionen zum Speichern und Löschen können noch vorhanden sein, wenn dieser Leseweg bereits fehlt.
 
 Der [Katalogabgleich](../db/release-candidates/street_contract_preflight.sql) prüft deshalb auch die sieben Spalten von `private_courses`, die Leserechte, die Eigentümerregel mit aktiver Sitzung und die zugehörige Sitzungsfunktion. Bei Abweichung zeigt der interne Bericht für die betroffenen Funktionen `course-access`. Der anonyme Aufruf gibt nur die Kennung oder einen leeren Wert zurück. Die Prüfung liest keine Strecken. Sie ersetzt weder den Test mit zwei Konten noch die Bestätigung der Sicherung.
 
 Bei einer älteren Installation vor der Umstellung die Unterschiede im Katalog prüfen. Der Generator überschreibt weiterhin keine vorhandene Funktion. Die neue Kennung gehört nur zum Serververtrag. Weder die Bundle-ID noch die bestehende Installation auf dem iPhone wechseln.
+
+## Serverzeit für das 1v1
+
+Der Generator liest zusätzlich die [bestehende Prüfung der Serveruhr](../db/release-candidates/duel_server_clock_preflight.sql) ein. Die Freigabe erfordert genau einen Treffer mit dem Ergebnis `matched`. Der anonyme Aufruf prüft über den Katalog, ob die authentifizierte App die vorgesehene Uhr verwenden darf. Er ruft die Uhr selbst nie auf. Auch beim Ausfall zwischen Vorbereitung und Upload muss die Prüfung scheitern.
+
+Vor einer Umstellung auf RUNNIT-BETA die Zeitquelle und die Berechtigungen separat prüfen. Die [HTTP-Probe](street-qa.md#gemeinsame-startzeit) in der isolierten Umgebung ersetzt keinen Netzwechsel und keinen Countdown auf zwei Geräten.
 
 ## V538
 

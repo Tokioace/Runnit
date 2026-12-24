@@ -111,6 +111,18 @@ class SprintInputTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 generate(query.replace('FROM contract;', injection + '\nFROM contract;'))
 
+    def test_upload_also_requires_the_reviewed_clock_without_executing_it(self):
+        generate = runpy.run_path(str(Path(__file__).with_name('build-street-capability.py')))['candidate']
+        _, inventory = read_candidate(builder['SOURCE'], 'street_contract_preflight.sql')
+        _, clock = read_candidate(builder['SOURCE'], 'duel_server_clock_preflight.sql')
+        body = generate(inventory, clock).split('$street$')[1]
+        self.assertIn(re.sub(r'(?m)^\s*--[^\n]*', '', clock).strip()[:-1], body)
+        self.assertIn("count(*)=1 AND bool_and(clock_status='matched')", body)
+        self.assertNotIn('duel_server_clock()', body)
+        for extra in ('SELECT 1;', '$street$', r'\ir other.sql'):
+            with self.assertRaises(ValueError):
+                generate(inventory, clock.replace('SELECT CASE', extra + '\nSELECT CASE'))
+
     def test_recovered_copy_uses_original_rpc_digests_and_unchanged_upgrade(self):
         source = builder['SOURCE']
         recovery = (source / 'test_sprint_restored_upgrade.sql').read_text(encoding='utf-8')

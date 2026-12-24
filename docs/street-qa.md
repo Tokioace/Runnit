@@ -1,8 +1,14 @@
 # Lokale Abnahme für Street Rivals
 
+## Gemeinsame Startzeit
+
+Im wiederhergestellten Testbestand `duel_server_clock()` vorübergehend umbenennen und getrennt das Ausführungsrecht für angemeldete Konten entziehen. In beiden Fällen darf der anonyme Aufruf keine Freigabe liefern. Nach dem Zurückrollen müssen die Rechte und die Freigabe wieder stimmen.
+
+In der isolierten PostgREST-Probe müssen Gäste abgewiesen werden. Für zwei Testkonten liest die App je drei Zeitwerte in Millisekunden. Die beiden simulierten Geräteuhren gehen zwei Minuten vor beziehungsweise nach. Die aus derselben Startzeit berechneten Termine müssen nach Abzug der unterschiedlichen Zeitursprünge innerhalb der Summe beider halber Umlaufzeiten plus einer Millisekunde liegen. Eine Berechnung über die Geräteuhr zählt als Fehler. Auf zwei iPhones getrennt mit Mobilfunk, WLAN und nach Rückkehr aus dem Hintergrund prüfen.
+
 ## Zugriff auf private Strecken
 
-Im [isolierten 951-Test](../db/release-candidates/test_sprint_restored_upgrade.sql) bleiben alle 16 Funktionen installiert. Getrennt prüfen, ob die anonyme Upload-Abfrage bei fehlender Tabelle, fehlender Punktespalte, abgeschalteter RLS, entfallener Sitzungsbedingung, zusätzlicher Regel, fehlendem Leserecht, Spaltenzugriff für Gäste, geerbtem Schreibrecht und entzogener Sitzungsprüfung jeweils keine Kennung liefert. Jede Abweichung im Test sofort zurückrollen. Danach und nach dem Neustart muss wieder `runnit/street-v3` erscheinen.
+Im [isolierten 951-Test](../db/release-candidates/test_sprint_restored_upgrade.sql) bleiben alle 16 Funktionen installiert. Getrennt prüfen, ob die anonyme Upload-Abfrage bei fehlender Tabelle, fehlender Punktespalte, abgeschalteter RLS, entfallener Sitzungsbedingung, zusätzlicher Regel, fehlendem Leserecht, Spaltenzugriff für Gäste, geerbtem Schreibrecht und entzogener Sitzungsprüfung jeweils keine Kennung liefert. Jede Abweichung im Test sofort zurückrollen. Danach und nach dem Neustart muss wieder `runnit/street-v4` erscheinen.
 
 Die simulierte Anmeldung und der geprüfte iOS-Export müssen ältere Antworten ablehnen. Auf dem freigegebenen Ziel separat mit zwei Konten prüfen, ob der Ersteller die private Strecke nach dem Neustart wiederfindet und das andere Konto die Strecke nicht sieht.
 

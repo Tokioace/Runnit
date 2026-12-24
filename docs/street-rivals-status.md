@@ -4,6 +4,12 @@ Stand 24. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Gemeinsame Startzeit im 1v1
+
+Im [isolierten Datenbanktest für 468901f6](https://github.com/Tokioace/Runnit/actions/runs/51479135410/job/159087103966) bestanden die neun Gegenproben für private Strecken. Beim Speichern trotz fehlender Antwort entstand genau eine Strecke. Nach einem Neustart stimmten die 16 Street-Funktionen und die Sprintverläufe beider Testkonten.
+
+Die lesende Prüfung von RUNNIT-BETA am 24. Dezember um 01:10 UTC meldete für die Ausgangsversion 951 alle 18 Voraussetzungen als erfüllt. Die Serveruhr, die gebündelte Abfrage früherer Duelle und das gemeinsame Replay fehlten. Die [Upload-Prüfung](ios-native-preview.md#serverzeit-für-das-1v1) berücksichtigt jetzt auch die Serveruhr. Tatsächliche Umstellung, Gerätevergleich und externe Freigabe sind offen.
+
 ## Private Strecken vor dem Upload
 
 Für [396bc47f](https://github.com/Tokioace/Runnit/commit/396bc47f174e64a87a7698fcd37dafacf75f8419) bestanden alle sechs Workflows inklusive [3 041 Tests](https://github.com/Tokioace/Runnit/actions/runs/51473762575). Der [Browserlauf mit dem synthetischen 951-Konto](https://github.com/Tokioace/Runnit/actions/runs/51473762675/job/159069186152) zeigte nach dem erneuten Versuch und der verspäteten leeren Antwort wieder AeroPilot mit 8,12 s über 60 m. Die [iOS-Vorbereitung 1346](https://github.com/Tokioace/Runnit/actions/runs/51473762522) hat keinen Build hochgeladen.
