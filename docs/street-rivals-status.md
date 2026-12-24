@@ -4,6 +4,12 @@ Stand 24. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Streckentraining bei Lesefehlern
+
+Bei einem simulierten Sprung der Geräteuhr um fünf Stunden löschte die Startprüfung für Strecken eine vorübergehend als abgelaufen eingestufte Duellzeit. Bei unlesbarem Speicher verwies sie auf ein Duell. Startprüfung und GPS-Rückmeldungen lesen die beiden lokalen Speicherformate jetzt ohne Änderungen und unterscheiden Lesefehler, Uhrzeitkonflikt und offene Zielzeit. Die Gültigkeitsdauer und die getrennte Bereinigung beim App-Start bleiben gleich.
+
+Die [lokalen Tests](../tests/pendingDuelFinishUpgrade.test.mjs) prüfen für 50, 60 und 100 m den bytegleichen Erhalt nach einer vor- und zurückgestellten Uhr sowie den Abbruch bei geändertem Duell. 784 Tests, TypeScript und der isolierte App-Build bestanden lokal. [Abnahme auf echten iPhones](street-qa.md#streckentraining-bei-lesefehlern) und Bestätigung des Trainingsplatzes am Beta-Server stehen aus.
+
 ## Privater Termin nach Netzverlust
 
 Die Terminansicht blieb im lokalen Versuch nach Netzverlust sichtbar. Bei einem zu frühen Sichtbarkeitswechsel lud sie vor der vollständigen Rückkehr und blieb nach der Wiederverbindung ohne neue Abfrage. Jetzt verschwindet der private Termin sofort. Eine laufende Check-in-Abfrage wird abgebrochen. Erst bei sichtbarer Ansicht, verfügbarer Verbindung und fortbestehender Anmeldung folgt eine neue Terminabfrage. Ein ungesendeter Entwurf kann einen kurzen Netzausfall in der offenen Ansicht überstehen. Beim App-Wechsel wird er verworfen.

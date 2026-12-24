@@ -1,5 +1,13 @@
 # Lokale Abnahme für Street Rivals
 
+## Streckentraining bei Lesefehlern
+
+1. Im Testkonto eine private Strecke auswählen. Bei der Startprüfung den Zugriff auf den Duellhinweis oder die gespeicherte 50- bzw. 60-m-Zeit sperren. Der Hinweis muss den Speicherzugriff nennen. Weder GPS noch die Reservierung des Trainingsplatzes dürfen starten.
+2. Eine Zeit kurz vor der lokalen Geräteuhr simulieren, deren Zieleinlauf noch in der Zukunft liegt. Uhrzeitwarnung und „Zur Duellkarte“ erwarten. Die getrennte Prüfung mit einem Uhrsprung um fünf Stunden darf die gespeicherten Daten weder löschen noch neu schreiben. Nach Korrektur muss dieselbe Duell-ID wieder lesbar sein.
+3. Ohne offene Zeit ein Streckentraining starten. Erst nach der Reservierung bei der GPS-Suche eine unlesbare 60-m-Zeit hinterlegen. Beim nächsten Standort die Ortung beenden und den Trainingsplatz genau einmal freigeben. Den Zugriff wieder erlauben und eine verspätete Zielposition liefern. Keine Wertung und kein automatischer Neustart. Die Sicherheitsbestätigung muss zurückgesetzt sein.
+
+Der [Browserlauf](../scripts/qa-route-training.mjs) simuliert GPS, Speicher und Serverantworten. Beim iPhone-Test im selben Konto die Freigabe auch auf einem zweiten Gerät prüfen. Lesefehler und Sperrbildschirm können sich auf dem Gerät unterschiedlich verhalten.
+
 ## Privater Termin nach Netzverlust
 
 1. Zwei Zeiten für ein privates 60-m-Duell eingeben. Die Verbindung unterbrechen, die Ansicht offen lassen. Offline dürfen weder Namen noch Termindaten oder Aktionen angezeigt werden. Nach Wiederverbindung bei weiterhin leerem Serverstand müssen die beiden Zeiten ohne Versand wieder erscheinen.

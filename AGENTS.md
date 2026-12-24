@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Im [Streckentraining bei Lesefehlern](docs/street-qa.md#streckentraining-bei-lesefehlern) auf dem iPhone die Freigabe des Trainingsplatzes und das Ende der Ortung nach einer Unterbrechung prüfen. Die lokale Startprüfung darf keine offene Zielzeit löschen. Für [c8b0b50a](https://github.com/Tokioace/Runnit/actions/runs/51650421658/job/159654762962) bestanden alle sechs Workflows einschließlich privater Termine nach Netzverlust und 3.070 automatisierter Tests. Die iOS-Vorbereitung 1.1 (1374) umfasste keinen Upload.
+
 Bei [privaten 1v1-Terminen](docs/street-qa.md#privater-termin-nach-netzverlust) auf zwei iPhones eine Absage während eines Funkwechsels prüfen. Die Rückkehr darf nur den aktuellen Termin laden und eine verspätete Lobby darf kein aktives Duell hinterlegen. Für [97b93dc4](https://github.com/Tokioace/Runnit/actions/runs/51644919952/job/159636395273) bestanden alle sechs Workflows einschließlich Kartenliste und 60-m-Wiederaufnahme. Die iOS-Vorbereitung 1.1 (1373) umfasste keinen Upload.
 
 Bei [df4c202f](https://github.com/Tokioace/Runnit/actions/runs/51641200034/job/159624049689) bestanden beide Unterbrechungen der 60-m-Zeit im Browser. Danach überschritt eine Aufnahme der statischen Kartenliste bei „Rennen erneut suchen“ die Frist. Die erneute Aufnahme muss dieselbe Ansicht und eine erreichbare Aktion zeigen. Die 3.067 automatisierten Tests und die iOS-Projektvorbereitung für 1.1 (1372) bestanden.

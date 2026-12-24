@@ -457,3 +457,76 @@ test('partial storage reads cannot replace a reserved finish with an older duel 
     assert.equal(data.get(newer),saved)
   }
 })
+
+test('route admission leaves both finish formats intact through a temporary wall clock jump',t=>{
+  const {data,storage}=fixture(t)
+  const now=Date.now()
+  let at=now
+  t.mock.method(Date,'now',()=>at)
+  const changes=[]
+  storage.setItem=(key,value)=>{changes.push(key);data.set(key,value)}
+  storage.removeItem=key=>{changes.push(key);data.delete(key)}
+  for(const targetDistanceM of [50,60,100]){
+    data.clear()
+    const key=targetDistanceM===60?v2:v1
+    const saved=JSON.stringify({...finish,targetDistanceM,startedAt:now-30000})
+    data.set(key,saved)
+    for(const delta of [0,5*3600000,-5*3600000,0]){
+      at=now+delta
+      // The four-hour admission window still applies. Only the dedicated
+      // recovery sweep or an exact read may prune obsolete records.
+      assert.equal(hasPendingDuelFinish(userId),delta===0)
+      assert.equal(data.get(key),saved)
+      assert.deepEqual(changes,[])
+    }
+    assert.equal(readPendingDuelId(userId),duelId)
+  }
+})
+
+test('route GPS checks distinguish lost storage, suspended time, pending finish and changed duel',t=>{
+  const {data,storage}=fixture(t)
+  const screen=readFileSync(new URL('../src/screens/AccountRouteTraining.tsx',import.meta.url),'utf8')
+  const start=screen.indexOf('function valid() {')
+  const end=screen.indexOf('async function identity()',start)
+  assert.ok(start>0&&end>start)
+  const reset=[],attempt=new AbortController()
+  let locked,hint=null,checks=0
+  const get=storage.getItem
+  storage.getItem=key=>{
+    if(key===locked)throw Error('locked')
+    return get(key)
+  }
+  const scope={
+    signal:attempt.signal,sessionSignal:new AbortController().signal,current:{current:attempt},attempt,
+    document:{visibilityState:'visible'},assertCurrent:()=>{},userId,initialHint:null,
+    inspectActiveDuelId:()=>hint,inspectPendingFinish,reset:why=>reset.push(why),
+    duelError:'duel',storageError:'storage',clockError:'clock',slot:{valid:()=>{checks++;return true}},
+  }
+  const valid=new Function(...Object.keys(scope),screen.slice(start,end)+'return valid;')(...Object.values(scope))
+  assert.equal(valid(),true)
+  for(const [key,targetDistanceM] of [[v1,50],[v2,60],[v1,100]]){
+    const original=JSON.stringify({...finish,targetDistanceM})
+    data.set(key,original)
+    locked=key
+    assert.equal(valid(),false)
+    assert.equal(reset.pop(),'storage')
+    locked=undefined
+    assert.equal(valid(),false)
+    assert.equal(reset.pop(),'duel')
+    assert.equal(data.get(key),original)
+    data.set(key,JSON.stringify({...finish,targetDistanceM,startedAt:Date.now()+60000}))
+    assert.equal(valid(),false)
+    assert.equal(reset.pop(),'clock')
+    data.delete(key)
+  }
+  hint=next
+  assert.equal(valid(),false)
+  assert.equal(reset.pop(),'duel')
+  hint=null
+  assert.equal(valid(),true)
+  assert.equal(checks,2)
+  attempt.abort()
+  assert.equal(valid(),false)
+  assert.equal(checks,2)
+  assert.deepEqual(reset,[])
+})

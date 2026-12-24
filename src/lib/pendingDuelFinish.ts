@@ -199,12 +199,10 @@ export function inspectDuelStart(userId: string, matchedId: string | null = null
   return active ? 'matched' : 'free';
 }
 
-/** A new route attempt must never take precedence over a pending finish. */
+// Admission may run on every GPS callback. It must not remove a receipt
+// on a transient clock jump. Leave expiry cleanup to recovery itself.
 export function hasPendingDuelFinish(userId: string): boolean {
-  if (typeof userId !== 'string' || !UUID.test(userId)) return true;
-  const now = Date.now();
-  try { return PREFIXES.some(prefix => readSlot(window.localStorage, prefix, userId, now, true) !== null); }
-  catch { return true; }
+  return inspectPendingFinish(userId) !== 'free';
 }
 
 /** One startup sweep for account-keyed race recovery records.

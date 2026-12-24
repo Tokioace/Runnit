@@ -9,7 +9,7 @@ import { createAccountRouteTraining, type RouteTrainingState } from '../lib/acco
 import { createRouteRecorder, readRouteHistory } from '../lib/accountRouteHistory';
 import { inspectActiveDuelId } from '../lib/activeDuelStorage';
 import { playArcadeFinishSfx, unlockRaceAudio } from '../lib/arcadeRaceAudio';
-import { hasFinishClockConflict, hasPendingDuelFinish } from '../lib/pendingDuelFinish';
+import { inspectPendingFinish } from '../lib/pendingDuelFinish';
 import { formatRaceClock, routeGhostGap } from '../lib/raceTimeDisplay';
 import { withRequestDeadline } from '../lib/requestDeadline';
 import type { DraftCourse } from '../lib/sessionCourses';
@@ -43,7 +43,8 @@ const gpsOptions = {enableHighAccuracy:true, maximumAge:0, timeout:15000};
 const sessionError = 'Anmeldung nicht bestätigt. Bitte melde dich erneut an.';
 const slotError = 'Trainingsplatz nicht mehr bestätigt. Bitte prüfe die Verbindung und starte erneut.';
 const serverUnavailable = 'GPS-Training ist auf diesem Server noch nicht verfügbar.';
-const storageError = 'Duell auf diesem Gerät nicht lesbar. Prüfe den Speicherzugriff und versuche es erneut.';
+const storageError = 'Lokale Renndaten nicht lesbar. Prüfe den Speicherzugriff und versuche es erneut.';
+const clockError = 'Zielzeit lokal gesichert. Prüfe die automatische Uhrzeit am Gerät und öffne die Karte.';
 const duelError = 'Prüfe zuerst dein Duell und den letzten Zieleinlauf auf der Karte.';
 
 export default function AccountRouteTraining({course, userId, sessionSignal, beginAccountMutation, verifyAccess, reviewOnReturn}: Props) {
@@ -170,11 +171,10 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
       if (document.visibilityState !== 'visible') { background(); return false; }
       try { assertCurrent(); } catch { reset(sessionError); return false; }
       const hint = inspectActiveDuelId(userId);
-      if (hint === undefined) { reset(storageError); return false; }
-      if (hasPendingDuelFinish(userId) || hint !== initialHint) {
-        reset(hasFinishClockConflict(userId)
-          ? 'Zielzeit lokal gesichert. Prüfe die automatische Uhrzeit am Gerät und öffne die Karte.'
-          : duelError);
+      const finish = inspectPendingFinish(userId);
+      if (hint === undefined || finish === 'unavailable') { reset(storageError); return false; }
+      if (finish !== 'free' || hint !== initialHint) {
+        reset(finish === 'clock' ? clockError : duelError);
         return false;
       }
       return !slot || slot.valid();
@@ -380,7 +380,7 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
         <p>Die Vorschau zeigt den Weg von A nach B. Sie ruft keinen Standort ab und speichert keine Laufzeit.</p>
         <Link className="aero-cta" to={back} replace>Strecke ansehen</Link>
       </> : <>
-        {failure===duelError ? <Link className="aero-button" to="/map">Zur Duellkarte</Link> :
+        {failure===duelError || failure===clockError ? <Link className="aero-button" to="/map">Zur Duellkarte</Link> :
           <h2 className="rt-format"><Play size={22}/>{opponent?'Ghost-Training':'Solo-Training'}</h2>}
         <p className="rt-signal"><b>Automatischer GPS-Start bei A.</b> Display anlassen, Blick auf den Weg.</p>
         <p>Dein Konto wird für das Training reserviert. Keine Rangwertung.</p>

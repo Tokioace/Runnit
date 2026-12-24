@@ -708,24 +708,31 @@ try {
       // Keep one page and login. Only the fixture retires a receipt or restores
       // the old hint between explicit starts, never the route under test.
       const failures=['uncounted-active','failed','missing','uncounted']
-      for(const mode of ['pending','unreadable-hint','readable',...failures,'new-hint','new-finish','empty']){
+      const blockedKeys=new Map([['unreadable-hint',hintKey],['unreadable-legacy',legacyKey],['unreadable-60',sixtyKey]])
+      const blockRead=key=>page.evaluate(blocked=>{
+        const get=Storage.prototype.getItem
+        Storage.prototype.getItem=function(key){
+          if(this===localStorage && key===blocked)throw new DOMException('Blocked','SecurityError')
+          return get.call(this,key)
+        }
+        window.restoreRead=()=>{Storage.prototype.getItem=get;delete window.restoreRead}
+      },key)
+      const future=JSON.stringify({...JSON.parse(newFinish),startedAt:now+60000})
+      for(const mode of ['pending',...blockedKeys.keys(),'clock','readable',...failures,'new-hint','new-finish','empty']){
         recovery=mode
+        const legacy=mode==='pending'?oldFinish:mode==='unreadable-legacy'?receipt(duel,50):null
+        const sprint=mode==='clock'?future:mode==='unreadable-60'?newFinish:null
         if(mode!=='pending'){
-          await page.evaluate(([key,value,old,newer])=>{
+          await page.evaluate(([key,value,old,newer,first,second])=>{
             localStorage.setItem(key,value)
-            localStorage.removeItem(old)
-            localStorage.removeItem(newer)
-          },[hintKey,duel,legacyKey,sixtyKey])
+            if(first)localStorage.setItem(old,first)
+            else localStorage.removeItem(old)
+            if(second)localStorage.setItem(newer,second)
+            else localStorage.removeItem(newer)
+          },[hintKey,duel,legacyKey,sixtyKey,legacy,sprint])
           await safety.check()
         }
-        if(mode==='unreadable-hint')await page.evaluate(hint=>{
-          const get=Storage.prototype.getItem
-          Storage.prototype.getItem=function(key){
-            if(this===localStorage && key===hint)throw new DOMException('Blocked','SecurityError')
-            return get.call(this,key)
-          }
-          window.restoreRead=()=>{Storage.prototype.getItem=get;delete window.restoreRead}
-        },hintKey)
+        if(blockedKeys.has(mode))await blockRead(blockedKeys.get(mode))
         const before=checks.length
         const claims=mode==='new-hint'||mode==='new-finish'||mode==='empty'
         const release=claims?page.waitForResponse(r=>sent('release')(r.request())):null
@@ -741,22 +748,50 @@ try {
         await release
         assert.ok(await start.isDisabled())
         if(mode!=='empty'){
-          if(mode==='unreadable-hint'){
+          if(blockedKeys.has(mode)){
             await page.evaluate(()=>window.restoreRead())
             assert.match(await panel.innerText(),/Speicherzugriff/)
+            assert.equal(await page.getByRole('link',{name:'Zur Duellkarte'}).count(),0)
+          }else if(mode==='clock'){
+            assert.match(await panel.innerText(),/automatische Uhrzeit/)
+            await page.getByRole('link',{name:'Zur Duellkarte'}).waitFor()
           }else if(failures.includes(mode))assert.match(await panel.innerText(),/Duellprüfung fehlgeschlagen/)
           else await page.getByRole('link',{name:'Zur Duellkarte'}).waitFor()
           assert.deepEqual(await calls(),{watch:0,clear:[],single:0})
         }else assert.deepEqual((await calls()).clear,[0])
         assert.doesNotMatch(await panel.innerText(),/75\s*m|12,34/)
         assert.deepEqual(await stored(),[mode==='new-hint'?replacement:duel,
-          mode==='pending'?oldFinish:null,mode==='new-finish'?newFinish:null],mode)
-        const expected=mode==='pending'||mode==='unreadable-hint'?[]:mode==='uncounted-active'?active:!claims?exact:
+          legacy,mode==='new-finish'?newFinish:sprint],mode)
+        const expected=mode==='pending'||mode==='clock'||blockedKeys.has(mode)?[]:mode==='uncounted-active'?active:!claims?exact:
           [...claimed,...(mode==='empty'?versionCheck:[]),'release']
         assert.deepEqual(checks.slice(before),expected,mode)
         if(claims){generation++;attempt=undefined}
       }
-      assert.equal(attempts.length,3)
+      // A receipt becomes unreadable after the reservation. The next
+      // observation must stop GPS, release once and leave the receipt alone.
+      recovery='lost-access'
+      const before=checks.length
+      await safety.check()
+      await start.click()
+      await phase('waiting')
+      assert.equal((await calls()).watch,2)
+      await blockRead(sixtyKey)
+      await page.evaluate(([key,value])=>localStorage.setItem(key,value),[sixtyKey,newFinish])
+      await Promise.all([
+        page.waitForResponse(r=>sent('release')(r.request())),
+        page.evaluate(()=>window.fix(0))
+      ])
+      await phase('error')
+      assert.match(await panel.innerText(),/Speicherzugriff/)
+      await page.evaluate(()=>{window.restoreRead();window.fix(12)})
+      await page.clock.fastForward(61000)
+      assert.deepEqual(await stored(),[duel,null,newFinish])
+      assert.deepEqual((await calls()).clear,[0,0])
+      assert.ok(await start.isDisabled())
+      assert.equal(await safety.isChecked(),false)
+      assert.deepEqual(checks.slice(before),[...claimed,...versionCheck,'release'])
+      assert.equal(attempts.length,4)
+      console.log('Route storage: unreadable 50/60 m receipts blocked admission, lost access released GPS and slot once')
       await noStorage()
       assert.deepEqual(errors,[])
       await page.close()
