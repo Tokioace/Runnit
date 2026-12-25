@@ -91,8 +91,8 @@ export default function AccountDuelCheckIn({userId,session,view,peer,plan,close}
       occupied ? <p>Prüfe zuerst dein bestehendes Duell auf der Karte.</p> :
       result?.state==='idle' ? <>
         {attemptId ? <p role="status">Dein Check-in ist noch unbestätigt. Er kann verspätet ankommen. Du kannst ihn zurückziehen oder erneut bestätigen.</p> :
-          <p>Seid ihr beide an einem sicheren Startpunkt? Wenn ihr innerhalb von 90 Sekunden eincheckt, öffnet ihr gemeinsam die Lobby.</p>}
-        <p>Der Countdown beginnt erst, wenn ihr dort beide Ready drückt.</p>
+          <p>Checkt am sicheren Startpunkt innerhalb von 90 Sekunden ein.</p>}
+        <p>Der Countdown startet erst, wenn ihr beide „Ich bin ready“ drückt.</p>
         <small>Nur ihr könnt beitreten. Für das Ergebnis gelten eure Ranglisten-Einstellungen.</small>
         <button className="aero-cta" disabled={busy} onClick={arrive}>{attemptId?'Erneut einchecken':'Ich bin vor Ort'}</button>
       </> : result?.state==='waiting' ? <>

@@ -4,6 +4,10 @@ Stand 25. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Check-in auf kleinen Displays
+
+Auf der [Aufnahme vor der Anpassung](https://github.com/Tokioace/Runnit/actions/runs/51785639908/artifacts/17849325185) lag bei 320 × 568 Pixeln der Rückweg zum Termin unterhalb der sichtbaren Fläche. Die kompakte Ansicht nutzt jetzt weniger Platz für Überschrift und Abstände. Die [Bedienprüfung](street-qa.md#check-in-auf-kleinen-displays) unterscheidet den ersten Check-in von der Rückkehr nach einer Ablehnung.
+
 ## Revanche bis zum Countdown
 
 Der Ergebnisbildschirm wartet wie der Terminplaner auf die Anmeldeprüfung, bevor er den früheren Gegner als Kontakt nachlädt. Eine zwischenzeitliche Sperre entfernt die Möglichkeit zur Revanche. Das Ergebnis selbst bleibt unabhängig von der Kontaktabfrage sichtbar.

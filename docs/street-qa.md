@@ -1,5 +1,11 @@
 # Lokale Abnahme für Street Rivals
 
+## Check-in auf kleinen Displays
+
+1. Im [Browsertest](../scripts/qa-account-plans.mjs) den 60-m-Termin bei 320 × 568, 375 × 667, 390 × 844 und 440 × 956 Pixeln öffnen. Bei Standardschrift müssen „Ich bin vor Ort“ und „Zurück zum Termin“ ohne Scrollen erreichbar sein.
+2. Nach einer unsicheren Ankunft und abgelehnter Prüfung müssen Zurückziehen, Prüfen und Rückkehr gleichzeitig erreichbar sein. Jedes Ziel misst mindestens 44 × 44 Pixel. Mindestens acht Pixel Abstand zur unteren Navigation lassen. Die Vorher- und Nachherbilder bei 320 und 390 Pixeln vergleichen.
+3. Am iPhone sichere Bildschirmränder und größere Schrift mit langen Namen kontrollieren. Bei vergrößerten Inhalten müssen alle Aktionen durch Scrollen erreichbar bleiben.
+
 ## Revanche bis zum Countdown
 
 1. Im [Ergebnisbildschirm](../tests/duelRematch.test.mjs) den Kontakt nach dem Verlassen ausblenden. Bei der Rückkehr dürfen Fokus, Netz und Sichtbarkeit die Anmeldeprüfung nicht überholen. Bei Abmeldung bleibt die Abfrage aus. Nach einer Sperre darf die bisherige Einladung nicht wieder erscheinen.

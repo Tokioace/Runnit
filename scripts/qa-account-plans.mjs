@@ -169,7 +169,9 @@ try {
   page.on('pageerror',err=>errors.push(err.message))
   page.setDefaultTimeout(7500)
   async function capture(scene,target){
-    for(const [width,height] of [[390,844],[320,568]]){
+    const checkButtons=scene==='check-in'||scene==='check-in-denied'
+    const sizes=checkButtons?[[440,956],[375,667],[390,844],[320,568]]:[[390,844],[320,568]]
+    for(const [width,height] of sizes){
       await page.setViewportSize({width,height})
       await page.evaluate(async()=>{
         scrollTo(0,0)
@@ -177,7 +179,18 @@ try {
         await Promise.all([...document.images].filter(el=>el.currentSrc).map(el=>el.decode()))
         await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))
       })
-      if(target)await target.scrollIntoViewIfNeeded()
+      if(checkButtons){
+        const dock=await page.locator('.aero-dock').boundingBox()
+        const controls=await panel.locator('.plan-check button').evaluateAll(buttons=>buttons.map(button=>{
+          const {x,y,width,height,bottom}=button.getBoundingClientRect()
+          return {x,y,width,height,bottom}
+        }))
+        assert.equal(controls.length,scene==='check-in'?2:3)
+        const last=controls.at(-1)
+        console.log(scene,width,'last button bottom',last.bottom,'dock top',dock.y)
+        assert.ok(controls.every(rect=>rect.width>=44&&rect.height>=44&&rect.x>=0&&rect.y>=0&&
+          rect.x+rect.width<=width&&rect.bottom+8<=dock.y),'Check-in controls must clear the dock without scrolling')
+      }else if(target)await target.scrollIntoViewIfNeeded()
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
       if(scene==='check-in-return-offline'||scene==='plans-uncertain'){
         const heading=panel.locator('.plan-board header h2')
@@ -201,7 +214,8 @@ try {
           return width>=44&&height>=44
         })),'Small appointment target at '+width+'px in '+scene)
       }
-      await page.screenshot({path:resolve(output,scene+'-'+width+'.png'),animations:'disabled'})
+      if(width===390||width===320)
+        await page.screenshot({path:resolve(output,scene+'-'+width+'.png'),animations:'disabled'})
       assert.deepEqual(errors,[])
     }
     await page.setViewportSize({width:390,height:844})

@@ -44,8 +44,20 @@
   .account-plans:has(form) .soc-head h1 {font-size:2rem}
   .account-plans :is(.plan-board:has(form),form) {gap:6px}
 }
+@media(max-height:700px) and (orientation:portrait) {
+  /* Keep the complete check-in above the dock on compact screens.
+     Larger text and long contact names can still expand the page. */
+  .account-plans:has(.plan-check) .soc-head {min-height:0}
+  .account-plans:has(.plan-check) .soc-head > div {margin-top:clamp(60px,calc(30dvh - 106px),28vw);gap:3px}
+  .account-plans:has(.plan-check) .soc-head h1 {font-size:1.9rem}
+  .account-plans .plan-board:has(.plan-check) {gap:5px}
+  .account-plans .plan-board:has(.plan-check) :is(.plan-track,.plan-slot) {padding-block:6px}
+  .account-plans .plan-board .plan-check {gap:6px}
+  .account-plans .plan-check p {margin-block:0}
+}
 .account-plans .plan-refresh[hidden] {display:none}
 .account-plans .plan-check {display:grid;gap:10px;text-align:left}
+.account-plans .plan-check :is(a,button) {scroll-margin-bottom:calc(var(--aero-bottom) + 8px)}
 .account-plans .plan-check strong {font:italic 850 1.2rem var(--aero-font)}
 .account-plans .plan-clock {display:flex;gap:8px;align-items:center;justify-content:center;
   font:italic 950 2rem var(--aero-font);font-variant-numeric:tabular-nums;
