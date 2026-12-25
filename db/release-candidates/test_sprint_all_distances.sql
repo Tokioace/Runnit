@@ -15,6 +15,7 @@ END
 $guard$;
 SET LOCAL SESSION AUTHORIZATION authenticator;
 SET LOCAL ROLE authenticated;
+\ir test_sprint_profile_rows.sql
 SET LOCAL request.headers='{"x-client-info":"runnit/sprint-60-v1"}';
 DO $all_distances$
 DECLARE

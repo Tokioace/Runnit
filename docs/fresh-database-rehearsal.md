@@ -290,13 +290,13 @@ Restart only the isolated copy a fourth time. Both accounts must see only their 
 
 Check the Auth service independently of the PostgREST connection. The read-only inventory requires the 951 service role to be able to log in, connect, use the Auth schema and refresh sequence, and access its four account and session tables as owner with RLS enabled. A missing permission, forced owner policy or privileged bypass fails the check. Keep both services offline during the private restore comparison. Do not copy credentials into test logs.
 
-The disposable fixture links two synthetic identities to sessions and revocation flags without storing any tokens. Read both chains as the Auth role after restore. Compare nine relations through the upgrade and restarts. On the disposable copies, test disabled login, exhausted connection limit, missing database, schema, sequence and table privileges, and different RLS settings. Changing an identity provider or a single revocation flag must change the inventory. Verify real Auth renewal separately after authorized recovery.
+The disposable fixture links two synthetic identities to sessions and revocation flags without storing any tokens. Read both chains as the Auth role after restore. Compare thirteen relations through the upgrade and restarts. On the disposable copies, test disabled login, exhausted connection limit, missing database, schema, sequence and table privileges, and different RLS settings. Changing an identity provider or a single revocation flag must change the inventory. Verify real Auth renewal separately after authorized recovery.
 
 ## V519
 
 Under the existing write pause, the read-only 951 inventory checks the serial default and ownership of the Auth refresh ID sequence. Its next allocation must exceed all stored IDs and fit within the noncycling sequence. Two matching inventories can otherwise share the same collision. Stop on RNAUT and investigate the source and the restore separately. The verifier never reserves an ID or repairs the counter.
 
-Only the networkless synthetic cluster runs test_sprint_auth_rotation.sql. After the three sprint distances, the Auth role revokes one fixture row and inserts its replacement with a generated ID. Verify the other account and eight unaffected relations across that write, then all nine relations, sequence position, links and standings across a further restart. No Auth endpoint or actual refresh credentials are involved.
+Only the networkless synthetic cluster runs test_sprint_auth_rotation.sql. After the three sprint distances, the Auth role revokes one fixture row and inserts its replacement with a generated ID. Verify the other account and twelve unaffected relations across that write, then all thirteen relations, sequence position, links and standings across a further restart. No Auth endpoint or actual refresh credentials are involved.
 
 ## Linked source selection
 
@@ -314,4 +314,8 @@ The disposable fixture disables triggers and introduces an orphan for each link,
 
 The read-only inventory also checks ten 951 links for duel participants, results, ghost runs and sessions, archived times, regional rankings, statistics preferences and deletion requests. A missing challenger may legitimately be null. Deleting a challenger must retain the duel and clear that reference. An existing reference must always resolve, even after an import with triggers disabled.
 
-Check source and restored data independently during the write pause. Stop on RNHIS (STOP_LAUFVERLAUF) and investigate privately. Never run the fault injections against either real database. Only the disposable fixture exercises nine schema changes, six orphaned references with triggers re-enabled and a valid legacy ghost run with a null user ID. Recheck the inventory after rollback.
+Check source and restored data independently during the write pause. Stop on RNHIS (STOP_LAUFVERLAUF) and investigate privately. Never run the fault injections against either real database. Only the disposable fixture exercises nine schema changes, ten orphaned references with triggers re-enabled and a valid legacy ghost run with a null user ID. Recheck the inventory after rollback.
+
+## Account visibility across recovery
+
+The 951 fixture carries one historical Ghost run, one personal archive entry, one ranking region and one deletion request. Compare their values alongside the other nine relations through the upgrade and restarts. On the disposable drift copy only, change one value in each table independently, verify that the history fingerprint changes and roll back. Verify the two owners and both crossed sessions through the authenticated role before the upgrade and after racing. The historical leaderboard must omit account IDs and coordinates. No erasure worker runs in this drill.

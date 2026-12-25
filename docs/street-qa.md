@@ -1,5 +1,11 @@
 # Lokale Abnahme für Street Rivals
 
+## Kontenerhalt nach der Umstellung
+
+1. Nur im [isolierten Datenbanktest](../db/release-candidates/test_sprint_restore.sh) alle zehn fehlerhaften Verknüpfungen einzeln ablehnen. Bei unveränderter Zeilenzahl je eine Ghost-Zeit, archivierte Zeit, Stadt und Antragszeit ändern. Jede Änderung muss im Vergleich auffallen. Nach dem Zurückrollen muss der ursprüngliche Wert wieder vorliegen.
+2. [Beide Anmeldungen](../db/release-candidates/test_sprint_profile_rows.sql) prüfen. Nur Konto A sieht seine Region und archivierte Zeit. Nur Konto B sieht seine Löschanfrage. Beide sehen den Ghost-Eintrag ohne Nutzer-ID und Koordinaten. Mit vertauschten Sitzungen bleiben alle vier Ansichten leer.
+3. Im [zweiten lokalen Datenbankprozess](../db/release-candidates/test_sprint_cluster_restore.sh) 13 Tabellen über den Neustart vergleichen. Nur während des Austauschs der synthetischen Auth-Daten die eine geänderte Tabelle ausnehmen. Danach erneut alle 13 und den Zugriff beider Konten prüfen. Die echte Wiederherstellung separat abnehmen.
+
 ## Rückkehr zum gespeicherten Duell
 
 1. Im [Wiederherstellungstest](../tests/duelRecoveryQueue.test.mjs) für beide Rollen bei 50, 60 und 100 m zuerst die gespeicherte ID prüfen. Eine falsche ID, zwei fremde Teilnehmer oder ein Fehler dürfen kein Duell übernehmen. Bei leerem Ergebnis die Liste abrufen und die alte ID nochmals prüfen, bevor eine andere bestätigte Paarung Vorrang erhält.

@@ -54,6 +54,7 @@ $login$;
 RESET ROLE;
 
 SET LOCAL ROLE authenticated;
+\ir test_sprint_profile_rows.sql
 SET LOCAL test.actor='00000000-0000-4000-8000-000000000071';
 SET LOCAL test.session='10000000-0000-4000-8000-000000000071';
 DO $owner$

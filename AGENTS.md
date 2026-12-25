@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Beim [Kontenerhalt nach der Umstellung](docs/street-qa.md#kontenerhalt-nach-der-umstellung) alle 13 Tabellen nach dem Neustart und beide Konten mit vertauschten Sitzungen prüfen. Der isolierte Test ersetzt die private Sicherung und Wiederherstellung von RUNNIT-BETA nicht.
+
 Bei der [Rückkehr zum gespeicherten Duell](docs/street-qa.md#rückkehr-zum-gespeicherten-duell) den ersten Statusabruf und die noch offene Bereitschaft des zweiten Kontos prüfen. Nach dem Neuladen darf der Gastgeber keine weitere Bereitschaft senden müssen. Bei gesperrtem Speicher und Uhrkonflikt beide Listenabfragen erhalten und keine andere ID übernehmen. Der echte Kaltstart mit bestehender Anmeldung auf zwei iPhones steht aus.
 
 Beim [Wechsel von der Karte ins Rennmenü](docs/street-qa.md#wechsel-von-der-karte-ins-rennmenü) eine verspätete Antwort und einen laufenden Statusabruf getrennt prüfen. Nach Abmeldung darf der neue Login keine alte Sperre erben. Anschließend die Kartenliste im Querformat prüfen.

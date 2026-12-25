@@ -34,7 +34,17 @@ ALTER TABLE auth.identities ENABLE ROW LEVEL SECURITY;
 ALTER TABLE auth.refresh_tokens ENABLE ROW LEVEL SECURITY;
 UPDATE public.users SET leaderboard_opt_in=false WHERE id IN
  ('00000000-0000-4000-8000-000000000071','00000000-0000-4000-8000-000000000072');
+-- Fill the other four account-linked tables before either restore. These
+-- rows are synthetic. No external service processes deletion requests.
+INSERT INTO public.ghost_runs(user_id,city,time_ms)
+ VALUES ('00000000-0000-4000-8000-000000000071','Recovery',13241);
+INSERT INTO public.archived_personal_duel_times(user_id,occurred_at,target_distance_m,time_ms,steps_count,distance_m)
+ VALUES ('00000000-0000-4000-8000-000000000071','2026-12-01 08:00:00+00',100,14712,51,100.25);
+INSERT INTO public.account_deletion_requests(user_id,requested_at)
+ VALUES ('00000000-0000-4000-8000-000000000072','2026-12-01 09:00:00+00');
 SET LOCAL ROLE authenticated;
+INSERT INTO public.runner_ranking_regions(user_id,country_code,city_id,city_name)
+ VALUES (auth.uid(),'ZZ','osm:N:951','Recovery');
 INSERT INTO public.runner_stats_preferences(user_id,weekly_distance_goal_m) VALUES(auth.uid(),3000);
 COMMIT;
 SQL
@@ -183,7 +193,8 @@ reject_history 'ALTER TABLE public.account_deletion_requests DROP CONSTRAINT acc
 # Model an interrupted load followed by trigger re-enablement. Every
 # mutation targets an existing row only in this disposable database.
 for field in duels.host_user_id duels.challenger_user_id duel_results.duel_id duel_results.user_id \
-             ghost_run_sessions.user_id runner_stats_preferences.user_id; do
+             ghost_run_sessions.user_id runner_stats_preferences.user_id ghost_runs.user_id \
+             archived_personal_duel_times.user_id runner_ranking_regions.user_id account_deletion_requests.user_id; do
   relation=public.${field%.*}
   reject_history "ALTER TABLE $relation DISABLE TRIGGER ALL;
     UPDATE $relation SET ${field#*.}='00000000-0000-4000-8000-000000000999'
@@ -197,7 +208,25 @@ done
   sed '/^BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;$/d' sprint_restore_inventory.sql
 } | "${sql[@]}" -d runnit_951_drift >/dev/null
 [[ $(inventory runnit_951_drift) == "$restored_inventory" ]]
-echo '[sprint-inventory] ten runner links verified, nine structural changes and six orphaned references rejected'
+echo '[sprint-inventory] ten runner links verified, nine structural changes and ten orphaned references rejected'
+
+# The cross-version history stream has its own projection. Ensure that
+# changing one value without changing row counts is observable there too.
+probe_history() {
+  "${sql[@]}" -d runnit_951_drift -c "BEGIN; SET LOCAL timezone='UTC'; $1" \
+    -f test_sprint_history_rows.sql -c ROLLBACK | sha256sum
+}
+unchanged=$(probe_history '')
+for mutation in 'UPDATE public.ghost_runs SET time_ms=time_ms+1' \
+                'UPDATE public.archived_personal_duel_times SET time_ms=time_ms+1' \
+                "UPDATE public.runner_ranking_regions SET city_name='Different'" \
+                "UPDATE public.account_deletion_requests SET requested_at=requested_at+interval '1 second'"; do
+  modified=$(probe_history "$mutation")
+  [[ $modified != "$unchanged" ]]
+done
+reverted=$(probe_history '')
+[[ $reverted == "$unchanged" ]]
+echo '[sprint-restore] four independent history changes detected with equal row counts, original state after rollback'
 
 "${sql[@]}" -d runnit_951_drift -c 'UPDATE public.ghost_run_sessions SET elapsed_ms=elapsed_ms+1'
 changed_time=$(inventory runnit_951_drift)

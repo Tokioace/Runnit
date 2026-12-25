@@ -50,8 +50,14 @@ BEGIN
   SET LOCAL ROLE authenticated;
   PERFORM set_config('test.actor',viewer.actor::text,true);
   PERFORM set_config('test.session',viewer.login,true);
-  INSERT INTO public.runner_ranking_regions(user_id,country_code,city_id,city_name)
-   VALUES(auth.uid(),'ZZ',viewer.city_id,viewer.city_name);
+  IF viewer.actor=a THEN
+   UPDATE public.runner_ranking_regions SET city_id=viewer.city_id,city_name=viewer.city_name
+    WHERE user_id=auth.uid() AND country_code='ZZ' AND city_id='osm:N:951';
+   IF NOT FOUND THEN RAISE EXCEPTION 'Original region missing after upgrade'; END IF;
+  ELSE
+   INSERT INTO public.runner_ranking_regions(user_id,country_code,city_id,city_name)
+    VALUES(auth.uid(),'ZZ',viewer.city_id,viewer.city_name);
+  END IF;
  END LOOP;
 
  -- Neither, A only, both, B only (now first), neither. Each change must

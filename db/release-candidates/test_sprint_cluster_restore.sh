@@ -115,7 +115,7 @@ echo '[sprint-cluster] reboot preserved training, both clients, 50/60/100 only a
 # Run the same two-account start, concurrent finish, retry, leaderboard
 # consent and replay drill as the first restore, now on the rebooted copy.
 # Only the drill may change the recovered history. A second restart must
-# leave both finishes and the rest of the nine relations byte-identical.
+# leave both finishes and the rest of the thirteen relations byte-identical.
 bash test_sprint_duel.sh "$work"
 finished=$(fingerprint "$work" "$target_db" test_sprint_history_rows.sql)
 [[ $finished != "$committed" ]]
@@ -159,8 +159,8 @@ source_after=$(inventory "$source_socket" "$source_db")
 [[ $history_after == "$all_finishes" && $source_after == "$before" ]]
 echo '[sprint-cluster] mixed 50/100 m receipts, all three histories, private defaults and combined standings verified after restart'
 
-# Rotate one synthetic session as Auth. Compare the other eight relations
-# across the write, then all nine across a new restart of the copy.
+# Rotate one synthetic session as Auth. Compare the other twelve relations
+# across the write, then all thirteen across a new restart of the copy.
 stable=$(fingerprint "$work" "$target_db" test_sprint_history_rows.sql -v exclude_refresh=true)
 "${target[@]}" -v rotate=true -f test_sprint_auth_rotation.sql
 after_auth=$(fingerprint "$work" "$target_db" test_sprint_history_rows.sql -v exclude_refresh=true)
@@ -172,4 +172,5 @@ restart_target
 recovered_auth=$(fingerprint "$work" "$target_db" test_sprint_history_rows.sql)
 source_after=$(inventory "$source_socket" "$source_db")
 [[ $recovered_auth == "$rotated" && $source_after == "$before" ]]
+echo '[sprint-cluster] 13 relations preserved across final restart, private region, archive, deletion request, redacted Ghost and both mismatched sessions checked'
 echo '[sprint-cluster] synthetic Auth rotation, second account and three sprint histories verified after restart'

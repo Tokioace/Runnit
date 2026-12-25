@@ -4,6 +4,10 @@ Stand 25. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Kontenerhalt nach der Umstellung
+
+Das Inventar vor der Umstellung berücksichtigte bereits vier weitere Tabellen, die beim späteren Vergleich fehlten. Der [Vergleich](../db/release-candidates/test_sprint_history_rows.sql) umfasst jetzt 13 Tabellen. Er prüft zusätzlich ältere Ghost-Läufe, archivierte persönliche Zeiten, Ranglistenregionen und Löschanfragen. [Zwei simulierte Konten](../db/release-candidates/test_sprint_profile_rows.sql) prüfen die Sichtbarkeit vor und nach der Umstellung. Es wird keine Löschung ausgeführt. Die echte Sicherung und die Abnahme von RUNNIT-BETA bleiben offen.
+
 ## Rückkehr zum gespeicherten Duell
 
 Beim Öffnen der Karte konnte die Suche in der Duellliste den Abruf des gespeicherten Rennens um bis zu 15 Sekunden verzögern. Der [neue Test](street-qa.md#rückkehr-zum-gespeicherten-duell) zeigte zuerst diese Reihenfolge. Die reguläre App liest jetzt zuerst den Status der gespeicherten ID mit einem Zeitlimit von drei Sekunden. Bei einer leeren Antwort folgt die Suche samt erneuter Prüfung der ursprünglichen ID. Eine lokal gesicherte Zielzeit hat weiterhin Vorrang.
