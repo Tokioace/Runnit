@@ -52,7 +52,7 @@ export function useRivalInbox(userId:string|undefined,session:AbortSignal|undefi
     // Contacts already refresh on ordinary focus, so avoid a second poll.
     const stop=subscribeVisibleRefresh(()=>{
       if(retired)void refresh();
-    },window,document,{pageRestore:true});
+    },window,document,{pageRestore:true,onScenePause:hide});
     const visibility=()=>{if(document.visibilityState!=='visible')hide();};
     session.addEventListener('abort',hide);
     document.addEventListener('visibilitychange',visibility);

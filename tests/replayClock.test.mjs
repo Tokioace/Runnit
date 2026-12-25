@@ -309,7 +309,7 @@ test('manual quarter speed spans the sprint and leaves the route cycle unchanged
   r.close()
 })
 
-for(const event of ['pause','pagehide','visibilitychange']){
+for(const event of ['pause','pagehide','visibilitychange','native pause','native resume']){
   test(event+' freezes the last tick before cleanup and never resumes on its own',t=>{
     const r=replay(t,{time:2000,rate:5})
     r.advance(100)
@@ -318,6 +318,7 @@ for(const event of ['pause','pagehide','visibilitychange']){
     const queued=[...r.queue.values()][0]
     if(event==='pause')r.model.pause()
     else if(event==='pagehide')window.dispatchEvent(new Event(event))
+    else if(event.startsWith('native '))r.page.dispatchEvent(new Event(event.slice(7)))
     else {
       r.page.hidden=true
       r.page.dispatchEvent(new Event(event))
@@ -328,6 +329,7 @@ for(const event of ['pause','pagehide','visibilitychange']){
     r.page.hidden=false
     r.page.dispatchEvent(new Event('visibilitychange'))
     window.dispatchEvent(new Event('pageshow'))
+    r.page.dispatchEvent(new Event('resume'))
     queued(18000)
     r.advance(16000)
     assert.equal(r.position.current,2540)

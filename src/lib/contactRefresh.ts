@@ -20,7 +20,7 @@ export function subscribeContactRefresh(
   const offline = () => retire(true);
   // A restored view can report visible and online before Auth finishes.
   // Gate both automatic reads and explicit taps on the same login check.
-  const unsubscribe = subscribeVisibleRefresh(refresh,win,doc,{pageRestore:true});
+  const unsubscribe = subscribeVisibleRefresh(refresh,win,doc,{pageRestore:true,onScenePause:hide});
   doc.addEventListener('visibilitychange',visibility);
   win.addEventListener('pagehide',hide);
   win.addEventListener('offline',offline);

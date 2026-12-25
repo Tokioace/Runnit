@@ -1576,10 +1576,19 @@ function sharedDuelReplay(duel,results,output){
   async function suspend(actor){
     const page=clients.get(actor)
     if(actor===host)await page.context().setOffline(true)
-    else assert.ok(await page.evaluate(()=>{
+    else await page.evaluate(()=>{
+      // Capacitor 8.6.2 forwards the scene transition to document. It can
+      // arrive while the page is still visible and before any pagehide.
+      const lanes='dialog[open].st-theater,[data-side=rival]'
+      const audio=document.createElement('audio')
+      document.body.append(audio)
+      audio.dispatchEvent(new Event('pause',{bubbles:true}))
+      audio.remove()
+      if(!document.querySelector(lanes))throw Error('Media pause hid the duel')
+      document.dispatchEvent(new Event('pause'))
+      if(document.querySelector(lanes))throw Error('Shared lanes remained during scene suspension')
       window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}))
-      return !document.querySelector('dialog[open].st-theater,[data-side=rival]')
-    }),'Both lanes and the fullscreen player must detach before the page freezes')
+    })
     await page.getByText(/Vergleich pausiert/).waitFor()
     await localOnly(actor)
     await button(page.locator('.st-result'),'Zur Karte').waitFor()
@@ -1591,7 +1600,7 @@ function sharedDuelReplay(duel,results,output){
     suspended.delete(actor)
     resuming.set(actor,'status')
     if(actor===host)await page.context().setOffline(false)
-    else await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})))
+    else await page.evaluate(()=>document.dispatchEvent(new Event('resume')))
     await page.locator(pair).waitFor({timeout:15000})
     await page.locator('.st-result').getByRole('button',{name:/Revanche/i}).waitFor()
     assert.ok(taken.has(actor)&&!resuming.has(actor))
@@ -1820,9 +1829,11 @@ function sharedDuelReplay(duel,results,output){
     await Promise.all([host,peer].map(suspend))
     await pausedAt(owner,runs.get(host).timeMs)
     await pausedAt(guest,pursuitMs)
-    // Online can precede pageshow. A cached page remains suspended even
-    // if Chromium still reports visibilityState=visible during this event.
-    await clients.get(peer).evaluate(()=>window.dispatchEvent(new Event('online')))
+    // Both online and pageshow can precede the scene's foreground event.
+    await guest.evaluate(()=>{
+      window.dispatchEvent(new Event('online'))
+      window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}))
+    })
     await resume(host)
     await pausedAt(owner,runs.get(host).timeMs)
     await localOnly(peer)
@@ -1831,6 +1842,7 @@ function sharedDuelReplay(duel,results,output){
     assert.ok(!taken.has(peer))
     await resume(peer)
     await pausedAt(guest,pursuitMs)
+    console.log('60 m pair: simulated Capacitor pause removed both lanes synchronously, pageshow waited for resume and fresh permission')
     await reconnectAfterError(owner)
     console.log('60 m pair: own finish, fullscreen position and manual seek preserved across suspension and fresh consent checks')
     await guest.setViewportSize({width:320,height:568})

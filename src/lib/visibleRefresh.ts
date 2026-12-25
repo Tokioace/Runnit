@@ -6,16 +6,17 @@ export function subscribeVisibleRefresh(
   windowTarget: Pick<Window, 'addEventListener' | 'removeEventListener'>,
   documentTarget: Pick<Document, 'visibilityState' | 'addEventListener' | 'removeEventListener'>
     & Partial<Pick<Document, 'querySelector'>>,
-  { now = () => performance.now(), pageRestore = false }:
-    { now?: () => number; pageRestore?: boolean } = {},
+  { now = () => performance.now(), pageRestore = false, onScenePause }:
+    { now?: () => number; pageRestore?: boolean; onScenePause?: () => void } = {},
 ) {
   const burstMs = 250;
   let active = true;
   let away = false;
+  let scenePaused = false;
   let checking: HTMLDialogElement | null = null;
   let last: number | undefined;
 
-  const canPoll = () => active && !away && !checking && documentTarget.visibilityState === 'visible';
+  const canPoll = () => active && !away && !scenePaused && !checking && documentTarget.visibilityState === 'visible';
   const onFocus = () => {
     if (!canPoll()) return;
     const at = now();
@@ -64,6 +65,27 @@ export function subscribeVisibleRefresh(
     watchCheck();
     onFocus();
   };
+  // Capacitor forwards UIScene changes independently of the page cache.
+  // A pageshow, a completed login check or a reconnect cannot lift this hold.
+  const onScene = (event: Event) => {
+    if (!active || event.target !== event.currentTarget) return;
+    // The bridge may skip the background event while a page is loading.
+    // Even a lone resume must discard previously accepted private data.
+    if (!scenePaused) {
+      scenePaused = true;
+      last = undefined;
+      onScenePause?.();
+    }
+    if (active && event.type === 'resume') {
+      scenePaused = false;
+      if (pageRestore) watchCheck();
+      onFocus();
+    }
+  };
+  if (onScenePause) {
+    documentTarget.addEventListener('pause', onScene);
+    documentTarget.addEventListener('resume', onScene);
+  }
   if (pageRestore) {
     // A view mounted during the check may have missed pageshow entirely.
     watchCheck();
@@ -76,6 +98,10 @@ export function subscribeVisibleRefresh(
   const stop = () => {
     if (!active) return;
     active = false;
+    if (onScenePause) {
+      documentTarget.removeEventListener('pause', onScene);
+      documentTarget.removeEventListener('resume', onScene);
+    }
     if (pageRestore) {
       clearCheck();
       windowTarget.removeEventListener('pagehide', onHide);

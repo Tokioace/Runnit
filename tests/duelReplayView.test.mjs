@@ -41,6 +41,77 @@ function fixture(t){
   return f
 }
 
+for(const first of ['pageshow','resume']){
+  test('Capacitor and page suspensions each need their own return, first '+first,async t=>{
+    const f=fixture(t)
+    f.look_support=async()=>answer('available')
+    f.take_look=async()=>({...answer('ready'),peer:{timeMs:8200},rivalLook:{hair:3},remainingMs:f.ttl})
+    f.issue('status')
+    await tick()
+    assert.ok(f.current.peer&&f.current.rivalLook)
+    const scene=event=>document.dispatchEvent(new Event(event))
+    scene('pause')
+    assert.deepEqual(f.current,{phase:'paused',peer:undefined,canRevoke:false})
+    f.event('pagehide')
+    f.event('online')
+    scene('visibilitychange')
+    if(first==='pageshow')f.event(first)
+    else scene(first)
+    t.mock.timers.tick(10000)
+    await tick()
+    assert.equal(f.current.phase,'paused')
+    assert.deepEqual(f.calls,['status','look_support','take_look'])
+    f.status=async()=>answer('closed')
+    if(first==='pageshow')scene('resume')
+    else f.event('pageshow')
+    await tick()
+    assert.deepEqual(f.calls,['status','look_support','take_look','status'])
+    assert.equal(f.current.phase,'closed')
+    assert.ok(!f.current.rivalLook&&!f.current.peer)
+  })
+}
+
+test('resume alone clears the old pair before requesting a fresh status and two new lanes',async t=>{
+  const f=fixture(t)
+  f.issue('status')
+  await tick()
+  assert.equal(f.current.peer.timeMs,8200)
+  const pending=Promise.withResolvers()
+  f.status=()=>pending.promise
+  f.take=async()=>({...answer('ready'),peer:{timeMs:8210},remainingMs:f.ttl})
+  document.dispatchEvent(new Event('resume'))
+  assert.equal(f.current.peer,undefined)
+  assert.equal(f.current.phase,'checking')
+  assert.equal(f.states.at(-2),'paused')
+  assert.deepEqual(f.calls,['status','look_support','take','status'])
+  pending.resolve(answer('ready'))
+  await tick()
+  assert.equal(f.calls.at(-1),'take')
+  assert.equal(f.current.peer.timeMs,8210)
+  f.login.abort()
+  for(const name of ['pause','resume'])assert.equal(getEventListeners(document,name).length,0)
+})
+
+test('an iOS return retires a delayed take and preserves the manual retry after failure',async t=>{
+  const f=fixture(t)
+  const late=Promise.withResolvers()
+  let download
+  f.take=signal=>{download=signal;return late.promise}
+  f.issue('status')
+  await tick()
+  f.status=async()=>{throw Error('offline')}
+  document.dispatchEvent(new Event('resume'))
+  assert.ok(download.aborted)
+  late.resolve({...answer('ready'),peer:{timeMs:8200},remainingMs:f.ttl})
+  await tick()
+  assert.equal(f.current.phase,'error')
+  document.dispatchEvent(new Event('pause'))
+  document.dispatchEvent(new Event('resume'))
+  await tick()
+  assert.deepEqual(f.current,{phase:'error',peer:undefined,canRevoke:true})
+  assert.deepEqual(f.calls,['status','look_support','take','status'])
+})
+
 test('returning online before pageshow cannot fetch or reveal a cached opponent',async t=>{
   const f=fixture(t)
   assert.deepEqual(f.calls,[])

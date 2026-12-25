@@ -87,6 +87,7 @@ function appointment(online=true) {
     retired.push(offline);
   },win,doc);
   return {views,retired,close,account,
+    scene:type=>doc.dispatchEvent(new Event(type)),
     page:type=>win.dispatchEvent(new Event(type)),
     connect(value){
       win.navigator.onLine=value;
@@ -98,6 +99,28 @@ function appointment(online=true) {
     },
   };
 }
+
+test('scene suspension cancels a private appointment while the page is still visible',()=>{
+  const {views,retired,close,scene,page,connect}=appointment();
+  scene('pause');
+  scene('pause');
+  assert.ok(views[0].aborted);
+  assert.deepEqual(retired,[false]);
+  page('focus');
+  connect(false);
+  connect(true);
+  assert.equal(views.length,1);
+  scene('resume');
+  page('focus');
+  assert.equal(views.length,2);
+  assert.ok(!views[1].aborted);
+  close();
+  assert.ok(views[1].aborted);
+  scene('pause');
+  scene('resume');
+  assert.equal(views.length,2);
+  assert.deepEqual(retired,[false,true]);
+});
 
 test('appointment retires check-in offline and waits for pageshow before one private read',()=>{
   const {views,retired,close,page,connect,visible}=appointment();

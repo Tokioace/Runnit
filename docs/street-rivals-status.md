@@ -4,6 +4,10 @@ Stand 25. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Replay und Revanche nach der Rückkehr
+
+Auf den [Sichtschutz im iOS-Fenster](https://github.com/Tokioace/Runnit/commit/4249d88b6220809405204761370e058cd10ba79d) folgt die [Prüfung der App-Rückkehr](street-qa.md#freigabe-nach-der-rückkehr). Das Replay reagiert jetzt auch auf die Szenenereignisse von Capacitor. Die Gegenspur und der fremde Look benötigen eine frische Bestätigung. Die eigene Wiedergabe bleibt pausiert. Kontaktabfrage, Revanche, Termine und Posteingang berücksichtigen die Pause auch bei sichtbarer Seite. Die Reihenfolge der iOS-Ereignisse, der erste sichtbare Frame und der Widerruf zwischen zwei echten Geräten bleiben zu prüfen.
+
 ## Privatsphäre beim Wechsel zwischen Apps
 
 Der Stand [01107a82](https://github.com/Tokioace/Runnit/commit/01107a828d067b374ead73ddb065f5e8e46ba6f1) bestand die [isolierte Prüfung über 50, 60 und 100 m](https://github.com/Tokioace/Runnit/actions/runs/51795203987/job/160125506226). Für den Wechsel aus dem Replay gibt es jetzt einen [Sichtschutz im iOS-Fenster](street-qa.md#sichtschutz-beim-app-wechsel). Er deckt auch Profil und private Karte ab, während die Szene inaktiv ist. Die Webansicht verwaltet die Freigabe beider Laufspuren weiterhin separat. Die tatsächliche Systemvorschau und die Rückkehr aus Dialogen bleiben am Gerät zu prüfen.

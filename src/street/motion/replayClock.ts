@@ -217,18 +217,25 @@ export function watchReplay({model,position,displayed,playing,duration,firstFini
     stop(false)
   }
   function hide(){if(document.hidden)pause()}
+  // A scene may return without a matching visibility event. Never count
+  // time spent outside RUNNIT or treat a media element as the whole app.
+  function sceneChanged(event:Event){if(event.target===document)pause()}
   function retire(){
     retired=true
     if(frame!==undefined)cancelAnimationFrame(frame)
     model?.removeEventListener('pause',pause)
     model?.removeEventListener('unavailable',skipLeadIn)
     reduced.removeEventListener('change',skipLeadIn)
+    document.removeEventListener('pause',sceneChanged)
+    document.removeEventListener('resume',sceneChanged)
     document.removeEventListener('visibilitychange',hide)
     window.removeEventListener('pagehide',pause)
   }
   if(playing){
     model?.addEventListener('pause',pause)
     window.addEventListener('pagehide',pause)
+    document.addEventListener('pause',sceneChanged)
+    document.addEventListener('resume',sceneChanged)
     document.addEventListener('visibilitychange',hide)
     if(document.hidden)pause()
     else frame=requestAnimationFrame(render)

@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Bei der [Rückkehr aus dem Hintergrund](docs/street-qa.md#freigabe-nach-der-rückkehr) den Vergleich erst nach der neuen Freigabe und die Revanche erst nach der Kontaktabfrage anzeigen. Ein zweites iPhone widerruft während der Unterbrechung. Eigene Zeit, ausgeblendete Gegenspur und pausierte Wiedergabe prüfen. Die simulierten Capacitor-Ereignisse und die echte iOS-Vorschau getrennt bewerten.
+
 Den [Sichtschutz beim App-Wechsel](docs/street-qa.md#sichtschutz-beim-app-wechsel) auf iPhone und iPad mit Profil, privater Strecke und gemeinsamem Replay prüfen. Beim Wechsel in die App-Übersicht darf das Vorschaufenster nur RUNNIT zeigen. Nach der Rückkehr müssen Bedienelemente und VoiceOver wieder funktionieren. Die synthetische Swift-Prüfung bildet die Fensterereignisse nach. Die iOS-Aufnahme bleibt offen.
 
 Den [Verlauf nach dem Replay-Widerruf](docs/street-qa.md#drei-distanzen-nach-dem-widerruf) für 50, 60 und 100 m auf beiden Konten prüfen. Die HTTP-Probe nutzt ausschließlich die vorhandene isolierte Testdatenbank. Auf zwei iPhones bleiben die Wiederaufnahme nach App-Wechsel, die Zielzeiten und die Freigabe der Profil-Looks offen.

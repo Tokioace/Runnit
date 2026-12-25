@@ -1,5 +1,12 @@
 # Lokale Abnahme für Street Rivals
 
+## Freigabe nach der Rückkehr
+
+1. Capacitor 8.6.2 meldet den Hintergrund und die Rückkehr einer geladenen Szene über `pause` und `resume` am Dokument. Diese Ereignisse können unabhängig von `pagehide`, `pageshow` und der sichtbaren Verbindung eintreffen. In [der Browserprüfung](../scripts/qa-account-duel.mjs) bleibt beim Pausieren eines Audioelements das gemeinsame 60-m-Replay bestehen. Die simulierte App-Pause muss dagegen das Vollbild und die fremde Spur noch während des Ereignisses entfernen.
+2. Beide Reihenfolgen mit [Replay](../tests/duelReplayView.test.mjs), [Revanche](../tests/duelRematch.test.mjs) und [Termin](../tests/contactRefresh.test.mjs) prüfen. Solange eine der beiden Unterbrechungen anhält, dürfen weder ein sichtbares Fenster noch eine neue Verbindung die Gegenspur zurückholen. Die Revanche wartet zusätzlich auf die laufende Anmeldeprüfung. Die private Terminansicht verwirft ausstehende Antworten.
+3. Auch eine einzelne Rückkehrmeldung muss die alte Gegenspur einschließlich Look und einen verspäteten Abruf verwerfen. Nach neuer Bestätigung die eigene Stelle im Replay kontrollieren. Die [Wiedergabe](../tests/replayClock.test.mjs) bleibt angehalten. Nach einem Prüffehler darf erst „Erneut prüfen“ wieder Daten anfordern.
+4. Am Gerät zusätzlich mit einem zweiten Testkonto während des App-Wechsels widerrufen oder den Kontakt blockieren. Nach Entsperrung den ersten sichtbaren Frame, den Fokus, die eigene Zielzeit, beide Profile und den Zugang zur Revanche kontrollieren. Keine echten Konten oder GPS-Daten in die Browserprüfung übernehmen.
+
 ## Sichtschutz beim App-Wechsel
 
 1. Mit Swift und Python `python3 native/ios-preview/tests/test_verify_ios_assets.py` ausführen. Die Prüfung verwendet die [installierten Szenenmethoden](../native/ios-preview/RunnitSessionVault.swift) und [synthetische Fenster](../native/ios-preview/tests/snapshotWindows.swift). Fremde Szenen dürfen den Schutz weder setzen noch aufheben. Bei zwei Hintergrundmeldungen muss eine einzige Abdeckung vor dem zuletzt erschienenen Dialog liegen. Nach der Aktivierung müssen beide ursprünglichen Ansichten erhalten sein.

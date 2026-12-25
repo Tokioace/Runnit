@@ -106,8 +106,8 @@ export function openDuelReplayView(session:AbortSignal,duelId:string,call:Call,s
   let phase:Phase='idle',peer:SprintGhost|undefined;
   let manualRetry:'error'|'unavailable'|undefined;
   let supportsLook:boolean|undefined;
-  let disposed=session.aborted,away=false;
-  const visible=()=>!away&&document.visibilityState==='visible'&&navigator.onLine!==false;
+  let disposed=session.aborted,away=false,scenePaused=false;
+  const visible=()=>!away&&!scenePaused&&document.visibilityState==='visible'&&navigator.onLine!==false;
   function present(next:Phase,trace?:SprintGhost,rivalLook?:Look){
     if(disposed)return;
     if(!trace){
@@ -246,6 +246,17 @@ export function openDuelReplayView(session:AbortSignal,duelId:string,call:Call,s
   }
   function hide(){away=true;pause();}
   function restore(){away=false;resume();}
+  // Capacitor forwards UIScene transitions to document independently of
+  // pagehide/pageshow. Neither return can clear the other's suspension.
+  function onScene(event:Event){
+    if(event.target!==document)return;
+    scenePaused=event.type==='pause';
+    if(scenePaused)return pause();
+    // A WebView can receive only the return. Invalidate an old pair and
+    // any response already in flight before requesting a fresh status.
+    if(peer||pending)pause();
+    resume();
+  }
   function issue(action:Action){
     if(disposed||session.aborted)return;
     if(action==='close')return close();
@@ -261,6 +272,8 @@ export function openDuelReplayView(session:AbortSignal,duelId:string,call:Call,s
     try{close();}finally{dispose();}
   }
   session.addEventListener('abort',retire);
+  document.addEventListener('pause',onScene);
+  document.addEventListener('resume',onScene);
   document.addEventListener('visibilitychange',resume);
   window.addEventListener('pagehide',hide);
   window.addEventListener('pageshow',restore);
@@ -276,6 +289,8 @@ export function openDuelReplayView(session:AbortSignal,duelId:string,call:Call,s
     clearTimeout(freshness);
     peer=undefined;
     session.removeEventListener('abort',retire);
+    document.removeEventListener('pause',onScene);
+    document.removeEventListener('resume',onScene);
     document.removeEventListener('visibilitychange',resume);
     window.removeEventListener('pagehide',hide);
     window.removeEventListener('pageshow',restore);

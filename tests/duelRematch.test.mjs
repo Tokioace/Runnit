@@ -35,12 +35,52 @@ function mount(t,online=true,checking=false){
     dialog.open=value
     if(!value)dialog.dispatchEvent(new Event('close'))
   },emit(name){
+    if(name==='pause'||name==='resume')return document.dispatchEvent(new Event(name))
     if(name==='offline'||name==='online')navigator.onLine=name==='online'
     window.dispatchEvent(new Event(name))
   },visible(show){
     document.visibilityState=show?'visible':'hidden'
     document.dispatchEvent(new Event('visibilitychange'))
   }}
+}
+
+test('a lone scene return hides the old rematch while rechecking a blocked rival',async t=>{
+  const {requests,draft,emit}=mount(t)
+  requests[0].resolve([accepted])
+  await setImmediate()
+  assert.equal(draft().peer,accepted)
+  emit('resume')
+  assert.equal(draft(),undefined)
+  assert.equal(requests.length,2)
+  requests[1].resolve([{...accepted,state:'blocked'}])
+  await setImmediate()
+  assert.equal(draft(),undefined)
+})
+
+for(const first of ['resume','pageshow','login']){
+  test('rematch waits for the scene, page and login after '+first+' returns first',async t=>{
+    const {requests,draft,emit,checking,visible}=mount(t)
+    requests[0].resolve([accepted])
+    await setImmediate()
+    assert.equal(draft().peer,accepted)
+    emit('pause')
+    assert.equal(draft(),undefined)
+    emit('pagehide')
+    checking(true)
+    if(first==='resume')emit('resume')
+    if(first==='login')checking(false)
+    emit('pageshow')
+    visible(true)
+    emit('online')
+    assert.equal(requests.length,1)
+    if(first==='pageshow')checking(false)
+    if(first!=='resume')emit('resume')
+    else checking(false)
+    assert.equal(requests.length,2)
+    requests[1].resolve([{...accepted,state:'blocked'}])
+    await setImmediate()
+    assert.equal(draft(),undefined)
+  })
 }
 
 test('a rematch waits for the restored login and discards an earlier acceptance',async t=>{

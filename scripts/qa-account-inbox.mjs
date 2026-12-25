@@ -225,6 +225,7 @@ async function exercise(width,height){
     await page.getByRole('link',{name:'Meldungen',exact:true}).waitFor()
     assert.equal(await bell(4).count(),0)
     await page.evaluate(()=>{
+      document.dispatchEvent(new Event('pause'))
       window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}))
       delete navigator.onLine
       window.dispatchEvent(new Event('online'))
@@ -239,11 +240,15 @@ async function exercise(width,height){
       window.dispatchEvent(new Event('online'))
     })
     await page.locator('dialog.runnit-session-check').waitFor({state:'hidden'})
+    await settle()
+    assert.equal(summaries(),initial)
+    assert.equal(await bell(4).count(),0)
+    await page.evaluate(()=>document.dispatchEvent(new Event('resume')))
     await bell(4).waitFor()
     await settle()
     assert.equal(summaries(),initial+1)
     assert.deepEqual(errors,[])
-    console.log('Inbox',width,'offline count cleared, one summary after session check')
+    console.log('Inbox',width,'offline count cleared, one summary after session check and simulated Capacitor resume')
     stage='contacts'
     await bell(4).click()
     await checkList(true)
