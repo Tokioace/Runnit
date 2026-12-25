@@ -4,6 +4,12 @@ Stand 25. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Verlorene Bereitschaftsantwort
+
+Nach einer verlorenen Antwort ließ die Lobby eine neue Eingabe zu, während der Status noch ungeklärt war. Jetzt wartet die reguläre App auf eine neue Abfrage genau dieses Duells. Bei bestätigter Bereitschaft bleibt die Taste gesperrt. Ist die eigene Bereitschaft ausdrücklich noch nicht gespeichert, bietet die App einen neuen Versuch an. Die Steuerung für Abbruch und Rückkehr zur Karte bleibt verfügbar.
+
+Der [Eingabetest](../tests/duelReadyRequestScope.test.mjs) scheiterte zuerst an der fehlenden Sperre. Nach der Korrektur bestanden 251 gezielte Tests aus 42 Dateien und die Typprüfung. Der [Browserablauf](street-qa.md#verlorene-bereitschaftsantwort) führt das gemeinsame 60-m-Duell nach verspäteter Erstellung bis zum Start fort. Die Prüfung mit zwei echten iPhones bleibt offen.
+
 ## Beitritt vor der Erstellungsantwort
 
 Bei verzögerter Bestätigung blieb der Erstellen-Dialog über der bereits geöffneten Lobby. Jetzt schließt er, sobald das bestätigte Duell, der Countdown, der Lauf oder das Ergebnis vorliegt. Die Anfrage bleibt bis zu ihrer Antwort gegen doppelten Versand gesperrt.

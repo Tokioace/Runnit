@@ -555,7 +555,9 @@ async function checkPairDuringCreation(host,origin,root,output,session){
     isMobile:true,hasTouch:true,deviceScaleFactor:1,reducedMotion:'reduce'})
   const errors=[],writes=[]
   const inserted=Promise.withResolvers(),release=Promise.withResolvers()
-  let offer,match
+  const inspectMiss=Promise.withResolvers(),inspectCommit=Promise.withResolvers()
+  const starts=new Map()
+  let offer,match,failedHost=false
   const table=backend+'/rest/v1/duels'
   const feed=backend+'/rest/v1/rpc/get_duels_nearby'
   const scope=url=>url.origin===backend
@@ -575,9 +577,16 @@ async function checkPairDuringCreation(host,origin,root,output,session){
         if(q.get('status')==='eq.matched'){
           const actor=account.user.id
           assert.equal(q.get('or'),'(host_user_id.eq.'+actor+',challenger_user_id.eq.'+actor+')')
-          return send(match?[match]:[])
+          // Never let an unscoped list release the test's exact-read barrier.
+          return send(match && !match.start_at?[match]:[])
         }
-        if(match && q.get('id')==='eq.'+match.id)return send([match])
+        if(match && q.get('id')==='eq.'+match.id){
+          const snapshot={...match}
+          if(owner && failedHost && !snapshot.host_ready)await inspectMiss.promise
+          if(!owner && snapshot.start_at)await inspectCommit.promise
+          if(snapshot.start_at)starts.set(account.user.id,snapshot.start_at)
+          return send([snapshot])
+        }
         return send([])
       }
     }
@@ -600,6 +609,24 @@ async function checkPairDuringCreation(host,origin,root,output,session){
         inserted.resolve()
         await release.promise
         return send(offer)
+      }
+      if(url.pathname==='/rest/v1/rpc/ready_for_duel'){
+        assert.deepEqual(req.postDataJSON(),{p_duel_id:match.id})
+        writes.push(owner?'host-ready':'guest-ready')
+        if(owner && !failedHost){
+          // The first host request never reached the database.
+          failedHost=true
+          return route.fulfill({status:502,json:{message:'gateway'}})
+        }
+        if(owner){
+          match={...match,host_ready:true}
+          return send(match)
+        }
+        // The guest's request did commit. Both accounts must read one
+        // server start, even without a websocket or a successful reply.
+        assert.equal(match.host_ready,true)
+        match={...match,challenger_ready:true,start_at:new Date(Date.now()+10000).toISOString()}
+        return route.fulfill({status:502,json:{message:'gateway'}})
       }
       if(!owner && url.pathname==='/rest/v1/rpc/join_duel'){
         writes.push('join')
@@ -689,7 +716,57 @@ async function checkPairDuringCreation(host,origin,root,output,session){
     assert.deepEqual(writes,['create','join'])
     assert.deepEqual(errors,[])
     console.log('60 m pair before host acknowledgement. Same race on both accounts, no stale offer or duplicate write.')
+
+    const ready=page=>lobby(page).locator('.race-arcade-primary')
+    const verifyHold=async page=>{
+      await lobby(page).getByRole('alert').filter({hasText:'Bereitschaft noch nicht bestätigt'}).waitFor()
+      assert.equal(await ready(page).isDisabled(),true)
+      assert.match(await ready(page).innerText(),/Status wird geprüft/i)
+      await ready(page).evaluate(button=>button.click())
+      assert.equal(await page.locator('.race-arcade-countdown,.race-arcade-live').count(),0)
+    }
+    const captureReady=async (name,disabled)=>{
+      const box=ready(host)
+      for(const [width,height] of [[320,568],[390,844]]){
+        await host.setViewportSize({width,height})
+        const check=async()=>{
+          await host.evaluate(()=>document.fonts.ready.then(()=>true))
+          assert.equal(await box.isDisabled(),disabled)
+          assert.ok(await box.evaluate(button=>{
+            const r=button.getBoundingClientRect()
+            return r.height>=44 && r.top>=0 && r.bottom<=innerHeight &&
+              button.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+          }),'Ready control outside the visible lobby at '+width)
+        }
+        const path=resolve(output,'ready-'+name+'-'+width+'.png')
+        await captureStaticLayout(check,()=>host.screenshot({path,animations:'disabled'}),
+          ()=>console.log('Retry Ready screenshot',name,width))
+      }
+    }
+    await ready(host).tap()
+    await verifyHold(host)
+    await captureReady('checking',true)
+    assert.deepEqual(writes,['create','join','host-ready'])
+    inspectMiss.resolve()
+    await lobby(host).locator('.race-arcade-primary:enabled').waitFor()
+    await lobby(host).getByText('Noch nicht bereit. Bitte erneut tippen.',{exact:true}).waitFor()
+    await captureReady('retry',false)
+    assert.deepEqual(writes,['create','join','host-ready'])
+    await ready(host).tap()
+    await lobby(host).getByText('1 / 2 bereit',{exact:true}).waitFor()
+    assert.ok(await ready(host).isDisabled())
+    await ready(guest).tap()
+    await verifyHold(guest)
+    inspectCommit.resolve()
+    await Promise.all([host,guest].map(page=>page.locator('.race-arcade-countdown').waitFor()))
+    for(const id of [session.user.id,peerId])assert.equal(starts.get(id),match.start_at)
+    await Promise.all([host,guest].map(page=>page.locator('.race-arcade-live').waitFor({timeout:15000})))
+    assert.deepEqual(writes,['create','join','host-ready','host-ready','guest-ready'])
+    assert.deepEqual(errors,[])
+    console.log('60 m pair through GO. Host retry only after negative read, guest commit recovered once, same server start.')
   }finally{
+    inspectMiss.resolve()
+    inspectCommit.resolve()
     inserted.resolve()
     release.resolve()
     await context.close()

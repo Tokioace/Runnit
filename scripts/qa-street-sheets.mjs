@@ -66,7 +66,8 @@ try{
     ['gps-duel','map/map-missing map/map-poor map/map-stale realtime/realtime-silent-offer realtime/finish-stale realtime/realtime-list-unavailable'],
     ['identity','studio/profile rankings/dna-form history/history-older-form rankings/dna-consent rankings/ranking-uncertain rankings/rankings-guest'],
     ['duel-entry','map/guest-empty map/map-poor map/map-stale map/map-ready legacy/legacy-host legacy/active-host'],
-    ['duel-pair','legacy/paired-host legacy/paired-peer']
+    ['duel-pair','legacy/paired-host legacy/paired-peer'],
+    ['duel-ready','legacy/ready-checking legacy/ready-retry']
   ]
   await mkdir(resolve(root,'design'),{recursive:true})
   for(const [index,[area,names]] of groups.entries()){

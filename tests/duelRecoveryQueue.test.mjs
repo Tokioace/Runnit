@@ -214,7 +214,7 @@ test('a local Ready attempt switches only a confirmed lobby to time-bounded exac
  const block=source.slice(start,source.indexOf('requestMatchRecoveryRef.current = queue.request;',start));
  const expression=source.slice(source.indexOf('const readyLobbyId ='),source.indexOf('const [raceSoundEnabled'));
  const choose=new Function('street','matchedDuel','ownReady','readyBusy','readyRequestError',expression+'return readyLobbyId;');
- assert.equal((source.match(/\[authUser\?\.id, directDuelId, applyMatchedDuel/g)??[]).length,1);
+ assert.equal((source.match(/\[authUser\?\.id, directDuelId, pendingReady, applyMatchedDuel/g)??[]).length,1);
  const selector=source.slice(source.indexOf('const directDuelId ='),source.indexOf('const replayId = race.status'));
  const prioritize=new Function('street','race','readyLobbyId',selector+'return directDuelId;');
  for(const status of ['countdown','running']){
@@ -251,7 +251,7 @@ test('a local Ready attempt switches only a confirmed lobby to time-bounded exac
    return query;
   }};
   const scope={createDuelRecoveryQueue,isCurrentRecovery,supabase,active:true,finishAccountRef:{current:'host'},
-   authUser:{id:'host'},recoveryController,directDuelId:'race',street:false,readPendingDuelId:()=>null,previewRevisionRef:{current:0},recoveryRevisionRef:{current:0},
+   authUser:{id:'host'},recoveryController,directDuelId:'race',pendingReady:null,street:false,readPendingDuelId:()=>null,previewRevisionRef:{current:0},recoveryRevisionRef:{current:0},
    activeDuelIdRef:{current:'race'},unconfirmedRecoveryHintRef:{current:hint},
    streetRace:true,reserveStoredDuel(){},setPreviewMatchClear(){},applyMatchedDuel:row=>updates.push(row),
    withRequestDeadline:(request,ms,parent)=>{budgets.push(ms);return withRequestDeadline(request,15,parent);}};
@@ -347,3 +347,49 @@ test('a private match blocks the live preview click and an older empty response 
  assert.equal(click()(),false);
  queue.close();
 });
+
+test('only a new exact negative Ready read releases the matching failed gesture',async()=>{
+ const source=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8')
+ const start=source.indexOf('const queue = createDuelRecoveryQueue(async () => {')
+ const block=source.slice(start,source.indexOf('requestMatchRecoveryRef.current = queue.request;',start))
+ for(const targetDistanceM of [50,60,100])for(const owner of ['host','peer']){
+  const check={id:'race',hostUserId:'host',challengerUserId:'peer',targetDistanceM}
+  const failed={duelId:'race',check,message:'lost'}
+  const row={id:'race',status:'matched',target_distance_m:targetDistanceM,start_at:null,
+   host_user_id:'host',challenger_user_id:'peer',host_ready:owner!=='host',challenger_ready:owner!=='peer'}
+  let error=failed,result,updates=0
+  const scope={createDuelRecoveryQueue,isCurrentRecovery,active:true,finishAccountRef:{current:owner},authUser:{id:owner},
+   recoveryController:new AbortController(),directDuelId:'race',street:false,streetRace:true,readPendingDuelId:()=>null,
+   previewRevisionRef:{current:0},recoveryRevisionRef:{current:0},activeDuelIdRef:{current:'race'},
+   unconfirmedRecoveryHintRef:{current:null},reserveStoredDuel(){},applyMatchedDuel(){updates++},
+   setReadyError:fn=>{error=fn(error)},withRequestDeadline:async()=>result}
+  const make=pendingReady=>new Function(...Object.keys(scope),'pendingReady',block+'return queue;')(...Object.values(scope),pendingReady)
+  const prior=make(null)
+  const fresh=make(failed)
+  result={data:row}
+  await prior.requestAndWait()
+  assert.equal(updates,1)
+  assert.equal(error,failed)
+  prior.close()
+  const mine=owner==='host'?'host_ready':'challenger_ready'
+  for(const sample of [null,{...row,id:'other'},{...row,host_user_id:'other'},{...row,challenger_user_id:'other'},
+    {...row,target_distance_m:75},{...row,start_at:'not a date'},{...row,[mine]:null},{...row,[mine]:'false'},
+    {...row,[mine]:true},{...row,[mine]:undefined},{...row,host_ready:undefined},{...row,challenger_ready:undefined}]){
+   result={data:sample}
+   await fresh.requestAndWait()
+   assert.equal(error,failed)
+  }
+  result={data:row,error:true}
+  await fresh.requestAndWait()
+  assert.equal(error,failed)
+  const newer={...failed}
+  error=newer
+  result={data:row}
+  await fresh.requestAndWait()
+  assert.equal(error,newer)
+  error=failed
+  await fresh.requestAndWait()
+  assert.deepEqual(error,{duelId:'race',message:'Noch nicht bereit. Bitte erneut tippen.'})
+  fresh.close()
+ }
+})

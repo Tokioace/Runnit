@@ -1188,7 +1188,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
   const [matchedDuel, setMatchedDuel] = useState<MatchedDuelState | null>(null);
   const [dismissedMatchId, setDismissedMatchId] = useState<string | null>(null);
   const [readyBusyDuelId, setReadyBusy] = useState<string | null>(null);
-  const [readyErrorForDuel, setReadyError] = useState<{ duelId: string; message: string } | null>(null);
+  const [readyErrorForDuel, setReadyError] = useState<{ duelId: string; message: string; check?: MatchedDuelState } | null>(null);
   const ownReady = matchedDuel !== null && (matchedDuel.hostUserId === authUser?.id
     ? matchedDuel.hostReady : matchedDuel.challengerReady);
   const { busy: readyBusy, error: readyRequestError } = readyRequestView(
@@ -1303,8 +1303,12 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
   // finish recovered. It must not trigger a new Ready gesture or sensor prompt.
   const archivedLobby = matchedDuel !== null && !isSprintDistance(matchedDuel.targetDistanceM);
   const trainingOnly = matchedDuel !== null && legacySprint60(matchedDuel.targetDistanceM);
+  // A lost write can still have committed. Keep abort and navigation available
+  // while a new exact read checks whether another gesture would duplicate it.
+  const pendingReady = !street && readyRequestError && readyErrorForDuel?.check ? readyErrorForDuel : null;
   const readyHold = archivedLobby ? 'Duell beenden'
     : trainingOnly ? '1v1 nicht bestätigt'
+    : pendingReady ? 'Status wird geprüft'
     : sessionChecking || sessionProblem ? 'Sitzung prüfen'
     : insecureContext ? 'HTTPS erforderlich'
     : unsupported ? 'Standort nicht verfügbar'
@@ -2040,6 +2044,18 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
         showCompletedDuel(latest);
       } else if (latest?.status === 'matched') {
         applyMatchedDuel(latest);
+        // Only the queue created after this failure may re-enable Ready.
+        // Never use discovery, a missing flag, or another runner's status.
+        if (direct && pendingReady?.check && latest.start_at === null &&
+            latest.id === pendingReady.duelId &&
+            latest.target_distance_m === pendingReady.check.targetDistanceM &&
+            latest.host_user_id === pendingReady.check.hostUserId &&
+            latest.challenger_user_id === pendingReady.check.challengerUserId &&
+            typeof latest.host_ready === 'boolean' && typeof latest.challenger_ready === 'boolean' &&
+            (latest.host_user_id === authUser.id ? latest.host_ready : latest.challenger_ready) === false) {
+          setReadyError(previous => previous === pendingReady
+            ? { duelId: activeId, message: 'Noch nicht bereit. Bitte erneut tippen.' } : previous);
+        }
       }
     });
     requestMatchRecoveryRef.current = queue.request;
@@ -2066,7 +2082,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
         checkRecoveryRef.current = null;
       }
     };
-  }, [authUser?.id, directDuelId, applyMatchedDuel, clearAbortedDuel, showCompletedDuel, reserveStoredDuel]);
+  }, [authUser?.id, directDuelId, pendingReady, applyMatchedDuel, clearAbortedDuel, showCompletedDuel, reserveStoredDuel]);
 
   // No Realtime subscription while exploring as an unauthenticated guest.
   // Realtime updates for duels
@@ -2757,13 +2773,18 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
     if (!releaseWrite) return;
     setReadyBusy(matchedDuel.id);
     setReadyError(null);
+    let attempted = false;
     try {
       const access = await requestDuelAccess(authUser);
       if (!stillCurrent()) return;
+      attempted = true;
       const { data, error } = await readyForDuel(supabase, matchedDuel.id, access);
       if (!stillCurrent()) return;
       if (error) throw error;
-      if (!data || data.id !== matchedDuel.id || data.status !== 'matched') {
+      if (!data || data.id !== matchedDuel.id || data.status !== 'matched' ||
+          typeof data.host_ready !== 'boolean' || typeof data.challenger_ready !== 'boolean' ||
+          (data.start_at !== null && (typeof data.start_at !== 'string' || !Number.isFinite(Date.parse(data.start_at)) ||
+            !data.host_ready || !data.challenger_ready))) {
         throw new Error('Der Server hat den Bereitschaftsstatus nicht bestätigt.');
       }
       if (data.target_distance_m !== matchedDuel.targetDistanceM ||
@@ -2774,10 +2795,12 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
       }
       applyMatchedDuel(data);
     } catch (error) {
+      const permission = classifyDuelJoinError(error) === 'permission';
       if (stillCurrent()) setReadyError({ duelId: matchedDuel.id,
-        message: classifyDuelJoinError(error) === 'permission'
-          ? 'Bitte prüfe deine Anmeldung, bevor du dich bereit meldest.'
-          : 'Bereitschaft noch nicht bestätigt. Rennstatus wird geprüft.' });
+        check: attempted && !permission ? matchedDuel : undefined,
+        message: permission ? 'Bitte prüfe deine Anmeldung, bevor du dich bereit meldest.'
+          : attempted ? 'Bereitschaft noch nicht bestätigt. Rennstatus wird geprüft.'
+          : 'Verbindung prüfen und erneut bereit melden.' });
       // The Ready write may already have committed despite a lost response.
       if (stillCurrent()) requestMatchRecoveryRef.current?.();
     } finally {

@@ -2403,6 +2403,7 @@ async function exerciseDuels(browser,root,output) {
             const error=lobby.locator('.race-arcade-error[role=alert]').filter({hasText:/Bereitschaft noch nicht bestätigt/})
             await error.waitFor()
             assert.ok(readyLost)
+            assert.ok(await lobby.locator('.race-arcade-primary').isDisabled())
             assert.deepEqual(mutations,['/rest/v1/rpc/ready_for_duel'])
             assert.equal(await countdown.count(),0)
             showReadyError.resolve()

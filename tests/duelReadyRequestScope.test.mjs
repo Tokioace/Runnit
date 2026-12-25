@@ -56,7 +56,7 @@ test('timed-out Ready releases its duel gate without a local start or stale UI u
   await first;
   assert.equal(signal.aborted,true);assert.equal(busy,retire?'next':null);
   assert.deepEqual(transitions,[]);assert.deepEqual(reads,retire?[]:['race']);
-  assert.deepEqual(errors,retire?[null]:[null,{duelId:'race',message:'Bereitschaft noch nicht bestätigt. Rennstatus wird geprüft.'}]);
+  assert.deepEqual(errors,retire?[null]:[null,{duelId:'race',check:lobby,message:'Bereitschaft noch nicht bestätigt. Rennstatus wird geprüft.'}]);
   assert.deepEqual(calls,[{name:'ready_for_duel',args:{p_duel_id:'race'}}]);
   const unlock=gate.tryAcquire('race');assert.ok(unlock);unlock();
   release({data:row,error:null});await Promise.resolve();await Promise.resolve();
@@ -79,5 +79,25 @@ test('a Ready acknowledgement must match the exact lobby before any countdown',a
    applyMatchedDuel:()=>events.push('apply'),requestMatchRecoveryRef:{current:()=>events.push('reread')},isSprintDistance}
   await new Function(...Object.keys(scope),block+'return confirmMatchReady();')(...Object.values(scope))
   assert.deepEqual(events,[target_distance_m===60?'apply':'reread','release'])
+ }
+})
+
+test('after a lost Ready response another gesture cannot start audio, motion or a second write',()=>{
+ const controls=map.slice(map.indexOf('const archivedLobby ='),map.indexOf('const gpsSignal ='))
+ const handler=map.slice(map.indexOf('onReady={() => {')+'onReady={'.length,map.indexOf('onSoundToggle=')).trim().slice(0,-1)
+ for(const targetDistanceM of [50,60,100])for(const host of [true,false]){
+  const lobby={id:'race',hostUserId:'host',challengerUserId:'peer',hostReady:false,challengerReady:false,targetDistanceM,startAt:null}
+  const actions=[]
+  const scope={street:false,matchedDuel:lobby,authUser:{id:host?'host':'peer'},ownReady:false,readyRequestError:'checking',
+    readyErrorForDuel:{duelId:'race',message:'checking',check:lobby},isSprintDistance,legacySprint60,
+    sessionChecking:false,sessionProblem:false,insecureContext:false,unsupported:false,locating:false,locationError:null,
+    displayedGps:{issue:'ready'},gpsProblem:null,raceSoundEnabled:true,unlockRaceAudio:()=>actions.push('audio'),
+    requestDuelMotionPermission:()=>actions.push('motion'),confirmMatchReady:()=>actions.push('write')}
+  const tap=()=>new Function(...Object.keys(scope),controls+'('+handler+')(); return readyHold;')(...Object.values(scope))
+  assert.equal(tap(),'Status wird geprüft')
+  assert.deepEqual(actions,[])
+  scope.readyErrorForDuel={duelId:'race',message:'login'}
+  assert.equal(tap(),undefined)
+  assert.deepEqual(actions,['audio','motion','write'])
  }
 })

@@ -1,5 +1,12 @@
 # Lokale Abnahme für Street Rivals
 
+## Verlorene Bereitschaftsantwort
+
+1. Im [Eingabetest](../tests/duelReadyRequestScope.test.mjs) und im [Test der erneuten Abfrage](../tests/duelRecoveryQueue.test.mjs) beide Rollen über 50, 60 und 100 m prüfen. Ein früherer Abruf, fehlende Angaben, fremde Teilnehmer oder eine andere Distanz dürfen keinen neuen Versuch freigeben.
+2. Im [Browserlauf](../scripts/qa-account-map.mjs) nach dem Beitritt vor der Erstellungsantwort die erste Bereitschaft des Gastgebers ohne Speicherung scheitern lassen. Während der Statusprüfung muss „Status wird geprüft“ gesperrt sein. Nach einer neuen negativen Antwort „Noch nicht bereit. Bitte erneut tippen.“ und die aktive Taste bei 320 und 390 Pixel Breite prüfen. Beide Ansichten stehen in der Bildübersicht „duel-ready“.
+3. Den Gastgeber erneut bereit melden. Erst bei „1 / 2 bereit“ den Gast bestätigen. Beim Gast nur die Antwort verlieren. Auf beiden Seiten dieselbe Startzeit aus der Abfrage des Duells und den Übergang vom Countdown zum Lauf prüfen. Zwei bewusste Versuche beim Gastgeber, eine Anfrage beim Gast. Keine automatische Wiederholung.
+4. Mit freigegebenen Konten auf zwei iPhones die Verbindung während der Eingabe unterbrechen. Nach Rückkehr Serverstatus, Bedienbarkeit, Startsignal und Wertung kontrollieren. Die Rollen tauschen. Der Browsertest misst keine Startabweichung echter Geräte.
+
 ## Beitritt vor der Erstellungsantwort
 
 1. Im [Dialogtest](../tests/hostCreationConfirmation.test.mjs) für 50, 60 und 100 m den Entwurf, ein offenes Duell, die Lobby, den Countdown, den Lauf und das Ergebnis jeweils mit und ohne ausstehende Antwort prüfen. Ein bestätigtes Paar oder Ergebnis muss den Dialog schließen. Die laufende Anfrage behält ihre Sperre.
