@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { resolve, sep } from 'node:path'
+import { captureFinishLayout as captureStaticLayout } from './qa-training-progress.mjs'
 
 const { chromium }=createRequire(import.meta.url)(process.env.STREET_QA_PLAYWRIGHT||'playwright')
 const [dist,output]=process.argv.slice(2)
@@ -197,13 +198,26 @@ try{
     await privateOnly()
   }
   async function capture(name,target){
+    const writes=[sends.length,reports.length]
     for(const [width,height] of [[390,844],[320,568],[844,390]]){
       await page.setViewportSize({width,height})
-      await page.evaluate(async()=>{scrollTo(0,0);await document.fonts.ready})
-      await frame()
-      if(target)await target.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
-      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),name+' overflow '+width)
-      await page.screenshot({path:resolve(output,name+'-'+width+'.png'),animations:'disabled'})
+      // Only a stalled frame can be repeated. Never re-enter the user
+      // action (send, report or revoke) to recreate a screenshot.
+      const prepare=async()=>{
+        await page.evaluate(async()=>{scrollTo(0,0);await document.fonts.ready})
+        await frame()
+        await target.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
+        assert.ok(await target.isVisible(),name+' missing target '+width)
+        assert.ok(await page.evaluate(([w,h])=>innerWidth===w && innerHeight===h &&
+          document.documentElement.scrollWidth<=w,[width,height]),name+' viewport '+width)
+        assert.deepEqual([sends.length,reports.length],writes)
+        if(name==='crew-chat-revoked'||name==='crew-chat-reported')await hidden()
+        else await privateOnly()
+      }
+      const shot=()=>page.screenshot({path:resolve(output,name+'-'+width+'.png'),animations:'disabled'})
+      const png=await captureStaticLayout(prepare,shot,()=>console.log('Retry screenshot',name,width))
+      assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],[width,height])
+      assert.deepEqual([sends.length,reports.length],writes)
       await privateOnly()
     }
     await page.setViewportSize({width:390,height:844})

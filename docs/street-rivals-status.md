@@ -10,6 +10,8 @@ Der Dialog meldete nach einer verlorenen Antwort einen Fehlschlag und bot diesel
 
 Der neue [Dialogtest](street-qa.md#fehlende-bestätigung-nach-dem-erstellen) scheiterte zunächst an der Zeitüberschreitung. Nach der Korrektur bestanden alle 24 Fälle über drei Distanzen, insgesamt 166 gezielte Tests und die Typprüfung. Der Netzwechsel auf zwei echten iPhones bleibt offen.
 
+Die [Aufnahmen aus 06590d7e](https://github.com/Tokioace/Runnit/actions/runs/51706981041/artifacts/17817023309) zeigen nach der Prüfung genau ein eigenes 100-m-Duell mit „Absagen“ neben einem fremden 60-m-Angebot. Auf 320 und 390 Pixel Breite blieb die eigene Aktion erreichbar. Im zweiten [Browserjob](https://github.com/Tokioace/Runnit/actions/runs/51706981041/job/159841662927) brach die Aufnahme des simulierten Crew-Chats nach neun Sekunden ab. Der [erneute Aufnahmeversuch](street-qa.md#bildschirmaufnahme-im-crew-chat) prüft den Zustand vorab und wiederholt keine Nachrichten oder Meldungen.
+
 ## Vorübergehend gesperrte Duell-ID
 
 Wenn beide Zielzeitspeicher leer waren, konnte die Karte eine unlesbare Duell-ID wie eine freie Auswahl behandeln. Die Karte hält Beitritt und Erstellung jetzt an, bis die ID wieder lesbar ist. Eine vollständig lesbare Zielzeit kann die App weiterhin anhand ihrer eigenen Duell-ID prüfen.

@@ -1,5 +1,9 @@
 # Lokale Abnahme für Street Rivals
 
+## Bildschirmaufnahme im Crew-Chat
+
+Im [isolierten Chat-Test](../scripts/qa-account-crew-chat.mjs) vor jeder Aufnahme das sichtbare Ziel, das Bildschirmformat und den Schutz der Testnachrichten prüfen. Nach einem Entzug oder einer Meldung müssen auch Texte und Entwürfe verschwunden bleiben. Bei einer Zeitüberschreitung der Aufnahme einmal nach erneuter Prüfung das Bild wiederholen. Keine Aktion erneut auslösen. Bei einem zweiten Timeout oder einem Prüffehler abbrechen.
+
 ## Fehlende Bestätigung nach dem Erstellen
 
 1. Im [Dialogtest](../tests/hostCreationConfirmation.test.mjs) für 50, 60 und 100 m Fehler vor und nach dem Versand unterscheiden. Bei fehlender Bestätigung nach dem Versand muss der Dialog zur Prüfung führen. Bei abgewiesener Berechtigung und bereits vorhandenem Duell bleibt die jeweilige Meldung erhalten.

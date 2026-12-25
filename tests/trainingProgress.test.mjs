@@ -22,6 +22,15 @@ test('only a screenshot timeout rechecks the finish layout and takes one more fr
   assert.deepEqual(calls,['layout'])
 })
 
+test('a failed privacy or layout check after a screenshot timeout prevents the second frame',async()=>{
+  let checks=0,shots=0
+  const timeout=Object.assign(new Error('stalled frame'),{name:'TimeoutError'})
+  const prepare=async()=>{if(++checks===2)throw Error('changed view')}
+  const capture=async()=>{shots++;throw timeout}
+  await assert.rejects(captureFinishLayout(prepare,capture,()=>{}),/changed view/)
+  assert.deepEqual([checks,shots],[2,1])
+})
+
 test('a stalled browser call fails from Node at its last training milestone',async t=>{
   t.mock.timers.enable({apis:['setTimeout']})
   const labels=[]
