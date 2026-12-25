@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Bei der [Zuordnung der Duellzeiten](docs/street-qa.md#ergebnisse-den-teilnehmern-zuordnen) eine fremde, aber gültige Kontokennung und einen verbleibenden Gastgeber getrennt prüfen. Den privaten Vergleich auf beiden Seiten nur während der freigegebenen Schreibpause ausführen.
+
 Bei der [Rückkehr zur Streckenbestzeit](docs/street-qa.md#rückkehr-zur-streckenbestzeit) die gezeichnete Strecke und alle fünf Sprungmarken vergleichen. Die Zielanzeige erst am letzten Messpunkt bestätigen. Den App-Wechsel und die Ansage mit VoiceOver am Gerät prüfen.
 
 Im [Replay im Hochformat](docs/street-qa.md#replay-im-hochformat) beide Zeitlupentasten und die Abschnittszeiten bei 320 und 390 Pixeln prüfen. Beim Wechsel durch fünf Geschwindigkeiten müssen Regler und pausierter Zeitpunkt stabil bleiben. Die Bedienung mit dem Daumen auf dem iPhone bleibt offen.

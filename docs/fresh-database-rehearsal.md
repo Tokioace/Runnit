@@ -314,6 +314,8 @@ The disposable fixture disables triggers and introduces an orphan for each link,
 
 ## Runner history links after restore
 
+The two foreign keys on a finish can resolve even when the runner did not take part in that duel. Require a recorded finish to identify a duel and one of its participants. Verify that at least one valid, immediate, unconditional unique index covers exactly those two keys in either order. The original 951 migrations can leave two such indexes. Leave both intact. A missing opponent or an unrecorded finish alone does not invalidate the remaining participant's time.
+
 The read-only inventory also checks ten 951 links for duel participants, results, ghost runs and sessions, archived times, regional rankings, statistics preferences and deletion requests. A missing challenger may legitimately be null. Deleting a challenger must retain the duel and clear that reference. An existing reference must always resolve, even after an import with triggers disabled.
 
 Check source and restored data independently during the write pause. Stop on RNHIS (STOP_LAUFVERLAUF) and investigate privately. Never run the fault injections against either real database. Only the disposable fixture exercises nine schema changes, ten orphaned references with triggers re-enabled and a valid legacy ghost run with a null user ID. Recheck the inventory after rollback.

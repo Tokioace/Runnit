@@ -131,6 +131,25 @@ BEGIN
     END IF;
   END LOOP;
 
+  -- The two result FKs can both resolve for a runner outside this duel.
+  -- Check each recorded result, even if both snapshots agree. A participant
+  -- may have no finish and an old duel may have lost its challenger.
+  IF NOT EXISTS (
+    SELECT FROM pg_index i
+    JOIN pg_attribute d ON d.attrelid=i.indrelid AND d.attname='duel_id' AND NOT d.attisdropped
+    JOIN pg_attribute u ON u.attrelid=i.indrelid AND u.attname='user_id' AND NOT u.attisdropped
+    WHERE i.indrelid='public.duel_results'::regclass
+      AND i.indisunique AND i.indimmediate AND i.indisvalid AND i.indisready AND i.indislive
+      AND i.indpred IS NULL AND i.indnkeyatts=2
+      AND ((i.indkey[0]=d.attnum AND i.indkey[1]=u.attnum)
+        OR (i.indkey[0]=u.attnum AND i.indkey[1]=d.attnum))
+  ) OR EXISTS (
+    SELECT FROM public.duel_results r LEFT JOIN public.duels d ON d.id=r.duel_id
+    WHERE r.user_id IS NULL OR d.id IS NULL
+       OR (r.user_id IS DISTINCT FROM d.host_user_id
+           AND r.user_id IS DISTINCT FROM d.challenger_user_id)
+  ) THEN RAISE EXCEPTION 'Invalid duel result ownership' USING ERRCODE='RNHIS'; END IF;
+
   -- The session FK alone also accepts another account's existing session.
   -- Compare the UUID as text so malformed input never appears in a cast
   -- error. A nullable revocation flag is not proof of revocation.

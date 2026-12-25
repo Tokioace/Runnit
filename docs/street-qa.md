@@ -1,5 +1,9 @@
 # Lokale Abnahme für Street Rivals
 
+## Ergebnisse den Teilnehmern zuordnen
+
+Im [privaten Vergleich](fresh-database-rehearsal.md#runner-history-links-after-restore) jede vorhandene Zeit den Teilnehmern des jeweiligen Duells zuordnen. In der isolierten PostgreSQL-Probe eine Zeit auf ein drittes existierendes Testkonto übertragen. Dieser Fall, ein fehlender Duell- oder Kontoverweis und ein lediglich partieller eindeutiger Index müssen mit `RNHIS` stoppen. Die Zeit des Gastgebers bleibt gültig, wenn der Herausforderer und dessen Ergebnis fehlen. Nach jedem Versuch die Änderungen zurückrollen. Die echten Daten bleiben bis zur Freigabe der Sicherungsprobe ungeprüft.
+
 ## Rückkehr zur Streckenbestzeit
 
 Im [Streckentest](../scripts/qa-route-training.mjs) das Replay der Bestzeit bei 320 und 390 Pixeln öffnen. Bei der 18-Sekunden-Aufzeichnung einen Zeitschritt vom Ziel zurückgehen. Bei 17.999 ms zeigen Regler und Anzeige „0:18,00 · vor dem Ziel“. Die Markierung bleibt bei 75 %. Erst bei 18.000 ms müssen die volle Distanz und „Ziel“ erscheinen. Nach einer Unterbrechung müssen Anmeldung und Zugriff auf die Streckenversion erneut bestätigt sein. Das Replay manuell öffnen, Zeichnung und fünf Sprungmarken vergleichen und ohne neue Ortung zur Hälfte springen.

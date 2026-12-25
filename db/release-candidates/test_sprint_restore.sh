@@ -210,6 +210,35 @@ done
 [[ $(inventory runnit_951_drift) == "$restored_inventory" ]]
 echo '[sprint-inventory] ten runner links verified, nine structural changes and ten orphaned references rejected'
 
+# Both individual FKs are valid for this third runner. The profile trigger
+# must run, and the substitution must preserve the number of results.
+reject_history "INSERT INTO auth.users(id,email,raw_user_meta_data)
+    VALUES('00000000-0000-4000-8000-000000000073','slot-c@example.invalid','{}');
+  UPDATE public.duel_results SET user_id='00000000-0000-4000-8000-000000000073'
+    WHERE user_id='00000000-0000-4000-8000-000000000072'"
+reject_history 'UPDATE public.duel_results SET duel_id=NULL'
+reject_history 'UPDATE public.duel_results SET user_id=NULL'
+# The legacy migrations can leave two equivalent indexes. A partial
+# replacement only covers some finishes, even if both rows qualify today.
+reject_history 'DROP INDEX public.duel_results_one_per_runner, public.duel_results_one_per_runner_uidx;
+  CREATE UNIQUE INDEX duel_results_one_per_runner ON public.duel_results(duel_id,user_id) WHERE time_ms>0'
+# Keep the host result after the challenger is gone. One full index in
+# the opposite order still enforces the same pair uniqueness.
+{
+  cat <<'SQL'
+BEGIN;
+DROP INDEX public.duel_results_one_per_runner, public.duel_results_one_per_runner_uidx;
+CREATE UNIQUE INDEX fixture_runner_pair ON public.duel_results(user_id,duel_id);
+DELETE FROM public.duel_results WHERE user_id='00000000-0000-4000-8000-000000000072';
+ALTER TABLE public.duels DISABLE TRIGGER USER;
+UPDATE public.duels SET challenger_user_id=NULL;
+ALTER TABLE public.duels ENABLE TRIGGER USER;
+SQL
+  sed '/^BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;$/d' sprint_restore_inventory.sql
+} | "${sql[@]}" -d runnit_951_drift >/dev/null
+[[ $(inventory runnit_951_drift) == "$restored_inventory" ]]
+echo '[sprint-inventory] foreign runner, incomplete results and partial uniqueness rejected, single host finish preserved'
+
 # The cross-version history stream has its own projection. Ensure that
 # changing one value without changing row counts is observable there too.
 probe_history() {
