@@ -38,7 +38,7 @@ export default function DashboardScreen({ displayName, userId, sessionSignal }: 
   const [params] = useSearchParams();
   const inbox=useRivalInbox(userId ?? undefined,sessionSignal,'summary',params.get('classic')!=='1');
   const alerts=inbox ? inbox.requests+inbox.plans+inbox.unread : undefined;
-  const snapshot = useMemo(() => ready ? {profile:accountSprintProfile(races,ghostSessions,now.getTime(),sessionSignal)} : undefined,
+  const snapshot = useMemo(() => ready ? {nowMs:now.getTime(),profile:accountSprintProfile(races,ghostSessions,now.getTime(),sessionSignal)} : undefined,
     [ready,races,ghostSessions,now,sessionSignal]);
   const wins = ready ? totals.wins : null;
   const duels = ready ? totals.completedDuels : null;

@@ -45,6 +45,17 @@ async function home(path, respond, denyStorage=false) {
 }
 const ready = page => page.locator('.sr-board-body[aria-busy=false]').waitFor()
 const choose = (page,m) => page.getByLabel(m+' Meter').click()
+async function checkSprintRail(page,meters){
+  const rail=page.locator('.sr-rail')
+  assert.equal(await rail.getAttribute('data-meters'),String(meters))
+  const [fill,flare,transition]=await rail.evaluate(el=>{
+    const fill=getComputedStyle(el.querySelector('.sr-rail-fill'))
+    const flare=getComputedStyle(el.querySelector('.sr-rail-flare'))
+    return [new DOMMatrix(fill.transform).a,new DOMMatrix(flare.transform).e,flare.transitionDuration]
+  })
+  assert.equal(transition,'0s','Reduced motion must snap directly to the new distance')
+  assert.ok(Math.abs(fill*100-meters)<.01 && Math.abs(flare-meters)<.01,'Rail must show selected distance')
+}
 const layout = page => page.evaluate(async ()=>{
   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
   const rect = selector => document.querySelector(selector).getBoundingClientRect()
@@ -111,10 +122,13 @@ try {
   })
   await shot(guest,'guest')
   await inspectHome(guest,'guest')
+  await checkSprintRail(guest,100)
+  assert.equal(await guest.locator('.sr-distances [data-finished]').count(),0)
   const panel = await guest.locator('.sr-standings').elementHandle()
   const original = await layout(guest)
   await choose(guest,60)
   await guest.locator('.sr-board-body[aria-busy=true]').waitFor()
+  await checkSprintRail(guest,60)
   await verifyLinks(guest,60)
   assert.equal(await guest.locator('.sr-standings li').count(),0)
   assert.deepEqual(await layout(guest),original)
@@ -127,6 +141,7 @@ try {
   assert.deepEqual(await guest.locator('.sr-place').allTextContents(),['1','1','3'])
   await choose(guest,50)
   await ready(guest)
+  await checkSprintRail(guest,50)
   await verifyLinks(guest,50)
   assert.equal(await guest.locator('.sr-records').getAttribute('href'),'/leaderboard?distance=50&all=1')
   assert.equal(await guest.locator('.sr-standings li').count(),0)
@@ -151,10 +166,15 @@ try {
     }
   })
   await tight.getByRole('button',{name:'Tutorial überspringen'}).tap()
+  // Only 100 m is in the personal history, despite a public rank in each event.
+  const flag=tight.locator('.sr-distances [data-finished]')
+  await flag.waitFor()
+  assert.equal(await flag.getAttribute('aria-description'),'Deine Bestzeit: 8,92 s')
   await tight.setViewportSize({width:320,height:504})
   for(const [m,split] of [[50,'0,06 s vorn'],[60,'Gleichauf'],[100,'1 ms bis #1']]){
     await choose(tight,m)
     await ready(tight)
+    assert.deepEqual(await flag.allTextContents(),['100 m'])
     assert.equal(await tight.locator('.sr-split').innerText(),split)
   }
   assert.deepEqual(await tight.locator('.sr-standings li strong').allTextContents(),['10,859 s','10,860 s','10,95 s'])

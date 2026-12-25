@@ -119,6 +119,94 @@ async function captureGhost(page,name){
   }finally{await session.detach()}
 }
 
+// Same offline application and intercepted account as the other checks.
+// The guest can sample the stadium without requesting any sensor or login.
+async function checkHomeJourney(context,errors){
+  const view=await context.newPage()
+  view.setDefaultTimeout(12000)
+  view.on('pageerror',e=>errors.push(e.message))
+  const capture=async (scene,sizes=[[390,844],[320,568]])=>{
+    for(const [width,height] of sizes){
+      await view.setViewportSize({width,height})
+      await view.evaluate(async()=>{
+        await document.fonts.ready
+        await Promise.all([...document.images].filter(el=>el.currentSrc).map(el=>el.decode()))
+        await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
+      })
+      assert.ok(await view.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Overflow on '+scene+' '+width)
+      await captureGhost(view,'aero-'+scene+'-'+width)
+    }
+    await view.setViewportSize({width:390,height:844})
+  }
+  try{
+    await view.addInitScript(()=>{
+      window.locationChecks=0
+      navigator.geolocation.getCurrentPosition=navigator.geolocation.watchPosition=()=>++window.locationChecks
+    })
+    await view.route('https://runnit-preview.invalid/rest/v1/rpc/list_beta_runnit_records',route=>{
+      const req=route.request()
+      if(req.method()==='POST'&&req.headers().authorization==='Bearer preview-not-a-real-key'&&
+        req.postDataJSON().p_limit===3)return route.fulfill({json:[]})
+      return route.fallback()
+    })
+    await view.goto(origin+'/home?distance=100')
+    await view.locator('.sr-board-body[aria-busy=false]').waitFor()
+    await capture('guest')
+    const picker=m=>view.getByRole('button',{name:m+' Meter',exact:true})
+    for(const d of [100,60,50]){
+      await picker(d).click()
+      assert.equal(await view.locator('.sr-demo').getAttribute('href'),'/demo?distance='+d+'&view=stadium')
+    }
+    assert.equal(await view.locator('.sr-cup,[data-finished]').count(),0)
+    await view.locator('.sr-demo').click()
+    await view.locator('.demo-camera[aria-pressed=true]').waitFor()
+    assert.match(await view.locator('.demo-label').textContent(),/DEMO .*50 m/)
+    await view.getByRole('button',{name:'Vorschau schließen'}).click()
+    await view.locator('.sr-distances button[aria-pressed=true][aria-label="50 Meter"]').waitFor()
+    assert.equal(await view.evaluate(()=>window.locationChecks),0)
+    assert.equal(await view.evaluate(k=>localStorage.getItem(k)===null,sessionKey),true)
+    await view.evaluate(([key,session])=>localStorage.setItem(key,JSON.stringify(session)),[sessionKey,owner])
+
+    // Two personal records on different days. Never seed the shared test
+    // account's history or infer a new day from a second same-day finish.
+    // Freeze just the displayed calendar for this page so midnight cannot
+    // split the comparison. The animation clock remains independent.
+    const now=Date.now()
+    await view.clock.setFixedTime(new Date(now))
+    const runs=[1,2].map(n=>({
+      id:'10000000-0000-4000-8000-00000000001'+n,user_id:owner.user.id,
+      run_state:'finished',elapsed_ms:7423+113*n,target_distance_m:50,observed_distance_m:50,
+      steps_count:31,max_speed_mps:9.4,max_accel_mps2:3.4,created_at:new Date(now-n*86400000).toISOString()
+    }))
+    await view.route(/^https:\/\/runnit-preview\.invalid\/rest\/v1\/ghost_run_sessions\?/,route=>{
+      const req=route.request()
+      if(req.method()==='GET'&&req.headers().authorization==='Bearer '+owner.access_token&&
+        new URL(req.url()).searchParams.get('user_id')==='eq.'+owner.user.id)return route.fulfill({json:runs})
+      return route.fallback()
+    })
+    await view.goto(origin+'/home?distance=50&mode=solo')
+    await view.locator('.sr-cup').waitFor()
+    const days=Math.min(2,new Date(now).getUTCDate()-1)
+    assert.ok((await view.locator('.sr-cup').textContent()).includes(days+'/3'))
+    assert.equal(await view.locator('.sr-distances [data-finished]').getAttribute('aria-label'),'50 Meter')
+    assert.equal(await view.locator('.sr-demo').count(),0)
+    await capture('home',[[390,844],[320,568],[440,956],[844,390]])
+    await view.locator('.sr-dna').click()
+    const summary=view.locator('.month-cup summary')
+    await summary.waitFor()
+    assert.ok((await summary.textContent()).includes(days+' von 3 Tagen'))
+    await capture('dna')
+    await summary.click()
+    await view.locator('.month-cup[open] .mc-story').waitFor()
+    await capture('details')
+    await view.goto(origin+'/profile')
+    await view.locator('.st-plinth .st-me image').waitFor()
+    await view.locator('.st-identity-band').waitFor()
+    await capture('profile')
+    assert.deepEqual(errors,[])
+  }finally{await view.close()}
+}
+
 // One paused, unscored frame for both captures. Keep the same camera,
 // progress and account through the unavailable asset and GPU restart.
 async function inspectStadium(page){
@@ -1202,8 +1290,9 @@ async function inspectSavedTraining(page,training,seed,step){
 
 const browser = await chromium.launch({executablePath:process.env.STREET_QA_BROWSER,args:['--enable-unsafe-swiftshader']})
 try {
-  const context = await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block',
-    timezoneId:'UTC',isMobile:true,hasTouch:true,deviceScaleFactor:1,reducedMotion:'reduce'})
+  const options={viewport:{width:390,height:844},serviceWorkers:'block',
+    timezoneId:'UTC',isMobile:true,hasTouch:true,deviceScaleFactor:1,reducedMotion:'reduce'}
+  const context = await browser.newContext(options)
   const center={latitude:48.761,longitude:10.237}
   const district=createDistrict(origin,center)
   let looking=false,consent=false,queries=0,styles=0
@@ -1213,7 +1302,7 @@ try {
   const runs=[]
   const training={runs,posts:0,reads:0}
   await context.routeWebSocket('**/*', socket=>socket.close())
-  await context.route('**/*',async route=>{
+  const serveOffline=async route=>{
     const req=route.request(),url=new URL(req.url()),path=url.pathname
     if(looking && url.href==='https://overpass-api.de/api/interpreter'){
       queries++
@@ -1313,7 +1402,15 @@ try {
     }
     errors.push(req.method()+' '+url.origin+' '+req.resourceType())
     return route.abort()
-  })
+  }
+  await context.route('**/*',serveOffline)
+  // Keep the original cold-start context empty, including audio and intro preferences.
+  const journey=await browser.newContext(options)
+  try{
+    await journey.routeWebSocket('**/*',socket=>socket.close())
+    await journey.route('**/*',serveOffline)
+    await checkHomeJourney(journey,errors)
+  }finally{await journey.close()}
   const page=await context.newPage()
   page.on('pageerror',err=>errors.push(err.message))
   page.setDefaultTimeout(7500)

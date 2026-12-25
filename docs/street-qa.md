@@ -1,5 +1,13 @@
 # Lokale Abnahme für Street Rivals
 
+## Stadion-Demo und Monatspokal
+
+1. Als Gast auf Home 100, 60 und 50 m auswählen. Die Stadion-Demo muss jeweils die passende Distanz anbieten. Ohne GPS und ohne Konto zur Vorschau wechseln. Nach dem Schließen ist dieselbe Distanz aktiv. Keine Bestzeit, kein Pokal und kein erfasster Lauf.
+2. Im Konto den Fortschritt auf Home und unter Runner DNA abgleichen. Nur gespeicherte Läufe der gewählten Distanz zählen. Ein zweiter Lauf am selben Tag kann die Zeit verbessern. Der dritte verschiedene Tag füllt die letzte Pokalstufe. Frühere Pokale stammen nur aus dem geladenen Verlauf. Tageswechsel, Monatswechsel, Schaltjahr, Kontoübergang und rein lokale 60 m prüfen.
+3. Im Vergleich bei 320 und 390 Pixeln auf die Lesbarkeit der Distanz, die Zielflaggen und das Profillicht achten. Der Bogen gehört hinter den Runner. Ohne Bewegung müssen Distanz und Abzeichen vollständig lesbar sein. Bei hoher Schriftgröße müssen alle Ziele erreichbar bleiben. Den Übergang zur Demo und den Rückweg auf dem iPhone mit VoiceOver prüfen.
+
+Die automatischen Prüfungen in `qa-account-street.mjs` verwenden ausschließlich synthetische Konten und abgefangene Anfragen. Sie belegen weder echtes GPS noch eine Bindungswirkung. Die Darstellung der aktuellen Distanz und der Pokal hängen nicht von einer zusätzlichen Serverabfrage ab.
+
 ## Neues Konto nach der Wiederherstellung
 
 Auf der isolierten PostgreSQL-17-Instanz prüft `test_sprint_new_runner.sql` nach dem letzten Neustart die Profilanlage durch den Auth-Dienst. Das neue Testkonto hat keinen Anzeigenamen. Es erhält einen neutralen Namen und nimmt nicht automatisch an der Rangliste teil. Die zwei übernommenen Laufverläufe bleiben privat.

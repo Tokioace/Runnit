@@ -48,6 +48,35 @@ function render(query='',history={},props={}) {
   return renderToStaticMarkup(h(StaticRouter,{location:'/dna?'+query},h(Screen,{name:'Testpilot',userId:'owner',...props})));
 }
 
+test('Private month cup reflects the loaded sprint distance and links only to planning or history',()=>{
+  const ghostSessions = [solo('first',2,11987),solo('second',0,11750)];
+  const html = render('distance=100',{races:[duel],ghostSessions});
+  assert.match(html,/Monatspokal/);
+  assert.match(html,/3 von 3 Tagen/);
+  assert.match(html,/Monatsbestzeit<\/b> 11,75 s/);
+  assert.match(html,/href="\/dna\?distance=100&amp;tab=history"/);
+  assert.equal((html.match(/data-lit="true"/g)||[]).length,3);
+  const other = render('distance=50',{ghostSessions});
+  assert.match(other,/0 von 3 Tagen/);
+  assert.match(other,/href="\/races\?distance=50&amp;mode=solo"/);
+  assert.doesNotMatch(other,/11,75 s|Monatsbestzeit/);
+  const pause = render('distance=100',{ghostSessions});
+  assert.match(pause,/2 von 3 Tagen/);
+  assert.match(pause,/Pause/);
+  assert.doesNotMatch(pause,/mode=solo/);
+  for (const [history, props] of [[{loading:true},{}],[{error:'Offline'},{}],[{},{sessionSignal:AbortSignal.abort()}]]) {
+    assert.doesNotMatch(render('distance=100',{ghostSessions,...history},props),/Monatspokal|11,75 s/);
+  }
+});
+
+test('A local-only 60 m session cannot claim account progress for this month',t=>{
+  const original=Object.getOwnPropertyDescriptor(globalThis,'__RUNNIT_LEGACY_951__');
+  t.after(()=>original ? Object.defineProperty(globalThis,'__RUNNIT_LEGACY_951__',original) : delete globalThis.__RUNNIT_LEGACY_951__);
+  Object.defineProperty(globalThis,'__RUNNIT_LEGACY_951__',{value:true,configurable:true});
+  assert.doesNotMatch(render('distance=60'),/Monatspokal/);
+  for (const meters of [50,100]) assert.match(render('distance='+meters),/Monatspokal/);
+});
+
 test('Account DNA compares non-overlapping 28-day periods without inventing motion or route evidence',()=>{
   const html = render('distance=100',{races:[duel],ghostSessions:[
     solo('one',0,12000,100,10),solo('two',2,12800),solo('edge',28,12700,100,7.5),

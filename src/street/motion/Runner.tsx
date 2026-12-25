@@ -36,11 +36,24 @@ export function useSavedOutfit(userId?:string) {
 // No image or identifying data is sent to another account.
 export type Frame = 'head' | 'portrait' | 'body' | 'top' | 'legs' | 'shoes';
 const noSubscription=()=>()=>{};
-type Props = Identity & { preparePortrait?:boolean; imageOnly?: boolean; renderMissing?:boolean; look?: Look; portrait?: boolean; head?: boolean; className?: string; frame?:Frame };
-export default function Runner({ userId, preparePortrait, imageOnly, renderMissing=true, look, portrait, head, className, frame }: Props) {
+type Props = Identity & { preparePortrait?:boolean; portraitBadge?:boolean; imageOnly?: boolean; renderMissing?:boolean; look?: Look; portrait?: boolean; head?: boolean; className?: string; frame?:Frame };
+
+// Home needs one portrait for the greeting and a smaller cut of that same
+// portrait in the standings. Profile can show the full body alongside an
+// avatar, so keep its existing shared three-frame request.
+export function runnerFrame({frame,look,head,portrait,preparePortrait,portraitBadge}:Props) {
+  const camera = frame ?? (head ? 'head' : portrait ? 'portrait' : 'body');
+  const portraitOnly = !frame && !look && (
+    (camera==='portrait' && !!preparePortrait) || (camera==='head' && !!portraitBadge)
+  );
+  return {camera,portraitOnly};
+}
+
+export default function Runner(props: Props) {
+  const {userId,preparePortrait,imageOnly,renderMissing=true,look,className,frame}=props;
   const {saved, change} = useSavedOutfit(userId);
   const kit = look ?? saved;
-  const camera = frame ?? (head ? 'head' : portrait ? 'portrait' : 'body');
+  const {camera,portraitOnly} = runnerFrame(props);
   const session=useContext(PortraitContext);
   // Read-only race views may reuse a verified portrait. Locker previews
   // and explicit crops never publish or receive the signed-in image.
@@ -99,10 +112,10 @@ export default function Runner({ userId, preparePortrait, imageOnly, renderMissi
     let active=true,release:(()=>void)|undefined;
     void import('./studio/profileStill').then(async({requestStills})=>{
       if(!active)return;
-      // A completed duel needs the same face twice. Crop the small badge
-      // from the portrait instead of blocking replay on three GPU readbacks.
-      const crop=camera==='head'&&!!accept;
-      const task=requestStills(userId,kit,crop);
+      // Only a head badge crops the portrait. The greeting uses the full
+      // square and remains the only writer on Home.
+      const crop=camera==='head'&&(portraitOnly||!!accept);
+      const task=requestStills(userId,kit,portraitOnly||crop);
       release=task.release;
       const images=await task.images;
       if(active&&images){
@@ -112,7 +125,7 @@ export default function Runner({ userId, preparePortrait, imageOnly, renderMissi
       }
     }).catch(()=>{ /* Keep the mark on a device without a matching 3D frame. */ });
     return ()=>{active=false;release?.();};
-  },[kit,userId,cached,camera,imageOnly,renderMissing,writer]);
+  },[kit,userId,cached,camera,imageOnly,renderMissing,writer,portraitOnly]);
   const width=camera==='body'?176:160,height=camera==='body'?376:160;
   const transient=portraitSrc?{src:portraitSrc,width,height,viewport:'0 0 '+width+' '+height}:undefined;
   const image=cached??transient??(rendered&&rendered.kit===kit&&rendered.owner===userId&&rendered.cut===camera?

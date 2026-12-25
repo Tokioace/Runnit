@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Den [Einstieg und den Monatspokal](docs/street-qa.md#stadion-demo-und-monatspokal) bei 320, 390 und 440 Pixeln sowie mit VoiceOver und reduzierter Bewegung vergleichen. Die Gast-Demo über Home bleibt ohne Sensoren und Wertung. Im Konto die gewählte Distanz, die drei verschiedenen Lauftage und den Wechsel zwischen Konten prüfen. Keine geschätzten oder lokalen Ersatzzeiten für den Pokal verwenden.
+
 Den [Einstieg nach der Wiederherstellung](docs/street-qa.md#neues-konto-nach-der-wiederherstellung) für beide bestehenden Konten und ein neues Konto getrennt bewerten. Der isolierte Datenbanktest ruft die 16 Street-Funktionen mit der App-Rolle auf. Echte Anmeldung, gesicherte Datenübernahme und Installation auf RUNNIT-BETA bleiben getrennte Schritte.
 
 Den [Duellabbruch bei Netzverlust](docs/street-qa.md#duellabbruch-bei-netzverlust) auf zwei iPhones prüfen. Beim Wechsel in den Hintergrund die offene Abbruchfrage schließen. Während einer verzögerten Anmeldung auf dem zweiten Gerät ins Ziel laufen. Ein alter Tastendruck darf nach der Rückkehr keine Änderung auslösen.

@@ -1,6 +1,7 @@
 import { legacySprint60 } from '../../lib/legacySprint60';
 import { useLocalGhost } from '../../hooks/useLocalGhost';
-import { Ghost } from 'lucide-react';
+import { Ghost, Trophy } from 'lucide-react';
+import { monthCup } from '../../lib/monthCup';
 import { km } from '../courseUnits';
 import { letsRace } from '../motion/announcer'
 import { disciplines, sprintSelection, rememberSprint } from './sprintSelection';
@@ -36,11 +37,11 @@ export type ProfileSnapshot = {
   speeds?: Record<SprintDistance, number | null>;
   duelsByDistance?: Record<SprintDistance, {wins:number; duels:number}>;
   form?: number[];
-  recent: {id?:string; ms:number; distance:number; mode:string; routeId?:string|null}[];
+  recent: {id?:string; ms:number; distance:number; mode:string; at?:number; routeId?:string|null}[];
 };
 type Score = {id:string; name:string; ms:number; rank:number};
 type Board = {scores:Score[]; mine?:Score; sharedTimeMs?:number};
-type Snapshot = { profile?: ProfileSnapshot; inbox?: Inbox };
+type Snapshot = { profile?: ProfileSnapshot; inbox?: Inbox; nowMs?: number };
 
 
 export function useSnapshot(userId?: string, includeInbox = true) {
@@ -100,6 +101,29 @@ export function Wordmark() {
       <span>Run · Race · Compete</span>
     </div>
   );
+}
+
+// Ten divisions over 100 m. This only reflects the selected distance,
+// never a runner's speed, a race in progress or a result.
+function SprintRail({ distance }: { distance: SprintDistance }) {
+  return <div className="sr-event-title">
+    <h2 className="aero-title">Nächstes Rennen</h2>
+    <span className="sr-rail" aria-hidden="true" data-meters={distance}>
+      <svg viewBox="0 0 124 30" preserveAspectRatio="none" fill="none">
+        <g transform="translate(9 21) skewY(-7)">
+          <path d="M-2 5 2-5H104L100 5Z" fill="#002344" stroke="#aadcf0"/>
+          <path d="M0 0H100" className="sr-rail-fill" stroke="#18deff" strokeWidth="6"/>
+          <path d="M1-1H101" stroke="#f4ffff" strokeOpacity=".7"/>
+          {Array.from({length:9},(_,i)=>
+            <path key={i} d="M-2 5 2-5" transform={`translate(${(i+1)*10})`} stroke="#00284b" strokeWidth="1.75"/>)}
+          <g className="sr-rail-flare">
+            <circle r="6" fill="#ceff0d" stroke="#012444" strokeWidth="2"/>
+            <path d="M-13 0-2-2 2-10 2-2 14 0 2 2-2 10-2 2Z" fill="white"/>
+          </g>
+        </g>
+      </svg>
+    </span>
+  </div>;
 }
 
 // Outlined numerals keep the wide, raked display lettering independent of
@@ -241,7 +265,7 @@ function Standings({userId,distance,load,account,sessionSignal}:HomeProps & {dis
             className={entry.id===userId ? 'sr-me' : ''}>
             <BoardRank rank={entry.rank} tied={ties.has(entry.ms)} compact/>
             <span className="sr-racer" aria-hidden>
-              {entry.id===userId ? <Runner userId={userId} head className="soc-badge"/> : <Badge name={entry.name}/>}
+              {entry.id===userId ? <Runner userId={userId} head portraitBadge={account} className="soc-badge"/> : <Badge name={entry.name}/>}
             </span>
             <b>{entry.id===userId ? 'Du' : entry.name}</b>
             <strong>{clock(entry.ms,entry.id===userId||entry.id===rival?.id?Math.abs(delta):0)}</strong>
@@ -295,7 +319,9 @@ export function HomeView({userId,name,sessionSignal,snapshot,failed,refresh,load
   const last = profile?.recent.find(run => run.distance === distance && run.mode !== 'route' && !run.routeId);
   const map='/map?distance='+distance;
   const records = account ? '/leaderboard?tab=records&distance='+distance : '/leaderboard?distance='+distance+'&all=1';
-  const dna = guest ? '/stats' : account ? '/dna?distance='+distance : userId ? profilePath(userId)+'?distance='+distance : '/runner';
+  const dna = account ? '/dna?distance='+distance : userId ? profilePath(userId)+'?distance='+distance : '/runner';
+  const cup = account && userId && !localOnly && !failed && !sessionSignal?.aborted &&
+    profile && Number.isFinite(snapshot?.nowMs) ? monthCup(profile.recent,distance,snapshot.nowMs) : null;
   return (
     <main className="sr-home" aria-busy={pending}>
       <div className="sr-stage">
@@ -335,7 +361,7 @@ export function HomeView({userId,name,sessionSignal,snapshot,failed,refresh,load
         {failed && <div role="alert" className="aero-glass sr-error">Daten nicht verfügbar. <button className="aero-button" onClick={refresh}>Erneut laden</button></div>}
         <div className="sr-panels">
           <section aria-label="Sprint" className="aero-glass sr-sprint" data-discipline={mode.id}>
-            <h2 className="aero-title">Nächstes Rennen</h2>
+            <SprintRail distance={distance}/>
             <div className="sr-event">
               <SprintNumber distance={distance}/>
               <span aria-hidden className="sr-discipline">{mode.name} <ChevronDown size={17} aria-hidden /></span>
@@ -346,8 +372,17 @@ export function HomeView({userId,name,sessionSignal,snapshot,failed,refresh,load
             </div>
             <div className="sr-action">
               <div role="group" aria-label="Sprintdistanz" className="sr-distances">
-                {SPRINT_DISTANCES.map(m => <button key={m} aria-label={m+' Meter'} aria-pressed={distance===m}
-                  onClick={() => choose({ distance: m, mode })}>{m}<small> m</small></button>)}
+                {SPRINT_DISTANCES.map(m => {
+                  // A saved personal time, never an opponent, a local-only
+                  // Ghost or the public standings, earns the finish flag.
+                  const record = userId && !failed && !sessionSignal?.aborted && !(account && legacySprint60(m))
+                    ? profile?.records[m] : undefined;
+                  const earned = record > 0 && Number.isFinite(record);
+                  return <button key={m} aria-label={m+' Meter'} aria-pressed={distance===m}
+                    aria-description={earned ? 'Deine Bestzeit: '+formatRaceTime(record) : undefined}
+                    data-finished={earned || undefined}
+                    onClick={() => choose({ distance: m, mode })}>{m}<small> m</small></button>;
+                })}
               </div>
               {localOnly && mode.id==='live' ?
                 <Link to="/leaderboard?distance=60" className="aero-cta">1v1 prüfen <ChevronsRight size={18} aria-hidden /></Link> :
@@ -373,19 +408,30 @@ export function HomeView({userId,name,sessionSignal,snapshot,failed,refresh,load
               {!best && <ChevronRight aria-hidden />}
             </p>
           </Link>
-          <Link className="aero-glass sr-tile sr-dna" to={dna}>
-            <h2><Dna aria-hidden />Runner DNA</h2>
-            <p>{speed ? 'Top-Speed' : last ? 'Letzter Lauf' : guest ? 'Statistik' : userId ? 'Deine Form' : 'Dein Runner'}{' '}
+          {guest ? <Link replace className="aero-glass sr-tile sr-dna sr-demo" to={'/demo?distance='+distance+'&view=stadium'}
+            state={{fromGuestHome:true}}>
+            <h2>Stadion-Demo</h2>
+            <span className="sr-demo-play" aria-hidden><Play fill="currentColor" /></span>
+            <p>Ohne GPS</p>
+            <strong>{distance} m<ChevronRight aria-hidden /></strong>
+          </Link> : <Link className="aero-glass sr-tile sr-dna" to={dna}>
+            <h2><Dna aria-hidden />Runner DNA
+              {cup && <span className="sr-cup" data-earned={cup.earned || undefined}>
+                <Trophy aria-hidden/><span className="sr-only">Monatspokal </span>
+                {cup.days}/{cup.target}<span className="sr-only"> Lauftage</span>
+              </span>}
+            </h2>
+            <p>{speed ? 'Top-Speed' : last ? 'Letzter Lauf' : userId ? 'Deine Form' : 'Dein Runner'}{' '}
               {userId && <span>{distance} m</span>}
             </p>
             <strong>{speed ? (speed*3.6).toFixed(1).replace('.',',')+' km/h'
-              : last ? formatRaceTime(last.ms) : userId || guest ? 'Ansehen' : 'Erstellen'}
+              : last ? formatRaceTime(last.ms) : userId ? 'Ansehen' : 'Erstellen'}
               {!speed && !last && <ChevronRight aria-hidden />}
             </strong>
             {balance && balance.duels>0 && <small><Crown size={13} aria-hidden />
               {account ? '1v1-Siege '+balance.wins+'/'+balance.duels : balance.wins+' von '+balance.duels+' gewonnen'}
             </small>}
-          </Link>
+          </Link>}
           <Link className="aero-glass sr-tile sr-routes" to="/routes">
             <h2><MapPin aria-hidden />Street Routes</h2>
             <strong>Strecken finden<ChevronRight aria-hidden /></strong>

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useId, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Activity, ArrowLeft, ChevronRight, Dna, History, Settings, GraduationCap, Clapperboard, PlayCircle, Shirt, UserPlus } from 'lucide-react'
 import { cityMode } from '../city/mode'
@@ -102,6 +102,29 @@ function ProfileHighlights({data,href,userId,account,openRun,clock}:{clock:(ms:n
   </section>
 }
 
+// The light follows the podium, independent of the outfit and camera.
+function PodiumLight(){
+  const id=useId()
+  return <svg className="st-orbit" viewBox="0 0 200 400" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+    <defs>
+      <linearGradient id={id} x2=".22" y2="1">
+        <stop stopColor="#e9ffff"/>
+        <stop offset=".18" stopColor="#30eeff"/>
+        <stop offset=".47" stopColor="#328aff" stopOpacity=".15"/>
+        <stop offset=".72" stopColor="#00d9ff"/>
+        <stop offset=".92" stopColor="#f5ffff"/>
+        <stop offset="1" stopColor="#55bcff" stopOpacity="0"/>
+      </linearGradient>
+    </defs>
+    <path d="M56 373C-71 319 89 41 166 48Q194 51 187 107C194 8 81 108 34 245Q2 341 56 373Z"
+      fill={'url(#'+id+')'}/>
+    <path d="M30 357C-64 243 166 -64 193 82M169 153Q189 119 189 89M9 304Q10 260 40 206"
+      stroke="#d7ffff" strokeWidth="1.5" opacity=".8" fill="none"/>
+    <path fill="var(--aero-lime)" d="M18 281Q16 347 55 367Q12 356 18 281Z"/>
+    <path className="st-glint" fill="white" d="M159 32L161 47L175 49L161 51L159 66L157 51L142 49L157 47Z"/>
+  </svg>
+}
+
 export function ProfileView({userId,name,data,failed,refresh,account=false,session,sessionRoute,openRun}:{
   userId?:string;name?:string;data?:ProfileSnapshot;failed:boolean;refresh:()=>void;account?:boolean;session:ReactNode;sessionRoute?:boolean;openRun?:OpenRun
 }){
@@ -121,7 +144,10 @@ export function ProfileView({userId,name,data,failed,refresh,account=false,sessi
       </Link>:null}
     </header>
     <section className="st-identity">
-      <div className="st-plinth"><Runner userId={userId} className="st-me" preparePortrait={account}/></div>
+      <div className="st-plinth">
+        <Runner userId={userId} className="st-me" preparePortrait={account}/>
+        <PodiumLight/>
+      </div>
       <div className="st-entry">
         {!userId&&<small>RUNNER PROFIL</small>}
         <div className={data?'st-identity-band':undefined}>

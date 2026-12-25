@@ -108,6 +108,19 @@
 }
 .st-records-next {position:absolute;top:8px;right:5px;color:var(--aero-cyan)}
 .st-plinth {isolation:isolate;position:relative;align-self:stretch}
+.st-orbit {
+  position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;
+  background:radial-gradient(ellipse 52% 47% at 50% 53%,#022965b8 24%,#02356896 60%,transparent);
+}
+.st-me[data-unavailable]+.st-orbit {display:none}
+@media (prefers-reduced-motion:no-preference) {
+  .st-glint {animation:st-arrival .68s ease-out both}
+  @keyframes st-arrival {
+    from {opacity:0;transform:translate(-47px,28px)}
+    55% {opacity:1;transform:translate(-21px,7px)}
+    to {opacity:1;transform:translate(0,0)}
+  }
+}
 .st-me {position:absolute;inset:auto auto 7% 50%;transform:translateX(-50%);width:117%;height:93%;filter:drop-shadow(1px 5px 5px #00254ba6)}
 .st-plinth::before {
   content:"";position:absolute;bottom:5%;left:0;width:92%;height:8%;

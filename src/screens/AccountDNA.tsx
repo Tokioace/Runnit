@@ -18,6 +18,8 @@ import { writePref } from '../street/motion/settings';
 import { Crest, pinnedAward } from '../street/ui/Award';
 import DnaRadar, { type Comparison } from '../street/social/DnaRadar';
 import FormGraph from '../street/social/FormGraph';
+import MonthCup from '../street/ui/MonthCup.tsx';
+import { legacySprint60 } from '../lib/legacySprint60';
 import '../street/ui/aero.css';
 import '../street/street.css';
 import '../street/social/social.css';
@@ -137,6 +139,7 @@ function PrivateDNA({userId,name,sessionSignal}:Props) {
             {tabs.map(([key,label])=><button key={key} aria-pressed={tab===key} onClick={()=>select('tab',key)}>{label}</button>)}
           </div>
           {tab==='dna' && <>
+            {!legacySprint60(distance) && <MonthCup key={distance} recent={profile.recent} distance={distance} nowMs={now.getTime()}/>}
             <section className="soc-records">
               <h2>Gesamt <span>{distance} m</span></h2>
               <dl>

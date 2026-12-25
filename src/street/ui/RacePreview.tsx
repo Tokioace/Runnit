@@ -293,7 +293,7 @@ function Playback({distance,path,userId,exit,trial}:PreviewProps & {exit:()=>voi
       {won&&<Celebration preview kind={path?'finish':'win'} userId={userId} sound={sound} auto={!photo} repeatable/>}
       {path?<><h1 className="aero-title">Im Ziel!</h1><p>Vorschau beendet · {total} m</p></>:<>
         <div className="demo-verdict" role="status">{won&&<Crown size={37} fill="currentColor" aria-hidden/>}
-          <h1 className="aero-title">{won?'Sieg!':drawGame?'Remis':'Ghost siegt'}</h1>
+          <h1 className="aero-title">{!trial && state?.fromGuestHome ? 'Demo-Ziel' : won?'Sieg!':drawGame?'Remis':'Ghost siegt'}</h1>
           <b>{trial?reaction:clock}<em>{trial?' ms':' s'}</em></b>
         </div>
         <p className="demo-margin">{won&&<Trophy size={19} aria-hidden/>}
@@ -351,7 +351,7 @@ function Playback({distance,path,userId,exit,trial}:PreviewProps & {exit:()=>voi
         :<button key="pause" className="aero-button" onClick={()=>{trial?.stopGo();pause(!paused)}}>{paused?<><Play/>Fortsetzen</>:<><Pause/>Pause</>}</button>)}
       {trial&&!finished&&!photo?<button className="aero-button" onClick={()=>{trial.stopGo();seek(end,false)}}>
         Zum Ergebnis
-      </button>:<button className="aero-button" onClick={trial&&!challenge?trial.choose:exit}>{trial?.rival?(state?.fromChat?'Zum Chat':state?.fromMap?'Zur Karte':state?.fromSetup?'Zur Rennwahl':trial.rival.ranking?'Zur Rangliste':'Zum Profil'):trial?.rematch?'Zum Verlauf':trial?'Ghost wählen':state?.fromMap?'Zur Karte':'Zurück zur Auswahl'}</button>}
+      </button>:<button className="aero-button" onClick={trial&&!challenge?trial.choose:exit}>{trial?.rival?(state?.fromChat?'Zum Chat':state?.fromMap?'Zur Karte':state?.fromSetup?'Zur Rennwahl':trial.rival.ranking?'Zur Rangliste':'Zum Profil'):trial?.rematch?'Zum Verlauf':trial?'Ghost wählen':state?.fromGuestHome?'Zurück zu Home':state?.fromMap?'Zur Karte':'Zurück zur Auswahl'}</button>}
     </footer>
   </section>
 }
@@ -360,7 +360,8 @@ export default function RacePreview({userId}:{userId?:string}){
   const {search,state}=useLocation()
   const go=useNavigate()
   const distance=requestedSprint(search)
-  const exit=()=>state?.fromPicker?go(-1):go('/races?distance='+distance,{replace:true})
+  const exit=()=>state?.fromGuestHome ? go('/home?distance='+distance,{replace:true})
+    : state?.fromPicker ? go(-1) : go('/races?distance='+distance,{replace:true})
   const props={distance,userId,exit}
   const Start=cityMode&&(state?.cityRival||state?.rematch)?CityStart:GhostStart
   if(new URLSearchParams(search).get('duel')==='1')return <main>

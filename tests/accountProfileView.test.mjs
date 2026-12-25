@@ -77,6 +77,24 @@ test('Home follows the selected distance, the profile follows the latest active 
   assert.match(archiveOnly,/mode=solo&amp;distance=100/);
   assert.doesNotMatch(archiveOnly,/1v1-Siege|distance=75/);
 });
+test('Home offers the selected guest demo or the matching private month cup, never both',()=>{
+  const profile=accountSprintProfile([], [solo(0,8300,60),solo(1,7682,50),solo(2,7600,50)],+now);
+  const snapshot={profile,nowMs:+now};
+  const home=(distance,props)=>renderToStaticMarkup(h(StaticRouter,{location:'/home?distance='+distance},
+    h(HomeView,{account:true,snapshot,...props})));
+  for(const [distance,count] of [[50,2],[60,1],[100,0]]){
+    const guest=home(distance,{});
+    assert.ok(guest.includes('href="/demo?distance='+distance+'&amp;view=stadium"'));
+    assert.doesNotMatch(guest,/Monatspokal|data-finished|8,30 s|7,60 s/);
+    const privateView=home(distance,{userId:'owner'});
+    assert.ok(privateView.includes('href="/dna?distance='+distance+'"'));
+    assert.ok(privateView.includes('Monatspokal </span>'+count+'/3'));
+    assert.doesNotMatch(privateView,/Stadion-Demo/);
+    for (const props of [{snapshot:undefined},{failed:true},{sessionSignal:AbortSignal.abort()}]){
+      assert.doesNotMatch(home(distance,{userId:'owner',...props}),/Monatspokal|data-finished/);
+    }
+  }
+});
 test('Home reserves Bestzeit for a measured time at the selected distance',()=>{
   function tile(distance,props){
     const html=renderToStaticMarkup(h(StaticRouter,{location:'/home?distance='+distance},

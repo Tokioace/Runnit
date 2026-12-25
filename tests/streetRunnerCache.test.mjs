@@ -20,8 +20,21 @@ const hooks=registerHooks({
     }).outputText}
   }
 })
-const {default:Runner}=await import('../src/street/motion/Runner.tsx')
+const {default:Runner,runnerFrame}=await import('../src/street/motion/Runner.tsx')
 hooks.deregister()
+
+test('Home shares one portrait capture across the greeting and own rank without splitting full profile requests',()=>{
+  assert.deepEqual(runnerFrame({portrait:true,preparePortrait:true}),{camera:'portrait',portraitOnly:true})
+  assert.deepEqual(runnerFrame({head:true,portraitBadge:true}),{camera:'head',portraitOnly:true})
+  for(const [props,camera] of [
+    [{preparePortrait:true},'body'],
+    [{portrait:true},'portrait'],
+    [{head:true},'head'],
+    [{head:true,portraitBadge:true,look:initialLook},'head'],
+    [{portrait:true,preparePortrait:true,frame:'portrait'},'portrait'],
+    [{head:true,portraitBadge:true,frame:'body'},'body']
+  ])assert.deepEqual(runnerFrame(props),{camera,portraitOnly:false})
+})
 
 test('profile renders matching local images across the single-model upgrade without sharing them',t=>{
   const storage=new Map()
@@ -39,6 +52,8 @@ test('profile renders matching local images across the single-model upgrade with
   put('runnerArt',art)
   assert.ok(render().includes(art.body))
   assert.ok(render({head:true}).includes(art.head))
+  assert.ok(render({head:true,portraitBadge:true}).includes(art.head))
+  assert.ok(render({portrait:true,preparePortrait:true}).includes(art.portrait))
   assert.ok(render({portrait:true}).includes(art.portrait))
   assert.match(render({userId:'other'}),/athletes\/zak-body\.webp/)
   for(const saved of [{...old,model:1},initialLook,{...old,face:1},{...old,hair:undefined}]){
