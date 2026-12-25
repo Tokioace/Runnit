@@ -478,6 +478,71 @@ export async function captureMapStates(page,origin,capture,factory,legacy=false,
   }
 }
 
+// Simulate a committed insert whose response was lost. Keep the owner
+// snapshot offline until the user deliberately asks to check the list.
+async function checkHostRecovery(page,origin,capture,session){
+  const owner=session.user.id
+  const table=url=>url.origin===backend && url.pathname==='/rest/v1/duels'
+  const attempts=[]
+  let owned,online=false
+  // Retire only the two local fixtures from the preceding join scenario.
+  await page.evaluate(id=>{
+    localStorage.removeItem('runnit:active-duel:v1:'+id)
+    localStorage.removeItem('runnit:pending-finish:v1:'+id)
+  },owner)
+  const intercept=async route=>{
+    const request=route.request()
+    const params=new URL(request.url()).searchParams
+    if(request.headers().authorization!=='Bearer '+session.access_token)return route.fallback()
+    if(request.method()==='POST'){
+      const input=request.postDataJSON()
+      attempts.push(input.target_distance_m)
+      assert.equal(input.host_user_id,owner)
+      assert.equal(input.status,'open')
+      owned={...input,id:'40000000-0000-4000-8000-000000000010',
+        created_at:new Date().toISOString(),expires_at:new Date(Date.now()+3600000).toISOString()}
+      return route.fulfill({status:503,json:{message:'unconfirmed fixture'}})
+    }
+    if(owned && request.method()==='GET' && params.get('status')==='eq.open' &&
+       params.get('host_user_id')==='eq.'+owner && params.get('challenger_user_id')==='is.null'){
+      if(!online)return route.fulfill({status:400,json:{message:'snapshot unavailable'}})
+      return route.fulfill({json:[owned]})
+    }
+    return route.fallback()
+  }
+  await page.route(table,intercept)
+  try{
+    await page.goto(origin+'/map?distance=100',{waitUntil:'domcontentloaded'})
+    await page.getByText('GPS ± 4 m',{exact:true}).first().waitFor()
+    await page.getByRole('button',{name:'Startpunkt wählen',exact:true}).click()
+    await page.getByRole('button',{name:/Startpunkt übernehmen/}).click()
+    const host=page.locator('.runnit-host-setup-panel')
+    const submit=host.getByRole('button',{name:/Challenge erstellen/i})
+    const unavailable=page.waitForResponse(r=>table(new URL(r.url())) && r.status()===400)
+    await submit.click()
+    await unavailable
+    await host.getByRole('alert').filter({hasText:'Bestätigung fehlt'}).waitFor()
+    assert.equal(await submit.count(),0)
+    assert.equal(await host.locator('.runnit-host-setup-distances button:disabled').count(),3)
+    const review=host.getByRole('button',{name:/Offene Rennen prüfen/i})
+    await review.waitFor()
+    await capture('host-unconfirmed')
+    assert.deepEqual(attempts,[100])
+    online=true
+    await review.click()
+    await host.waitFor({state:'hidden'})
+    const card=page.getByRole('article',{name:'1v1-Duell, 100 Meter',exact:true})
+    await card.getByText('Dein Duell ist offen',{exact:true}).waitFor()
+    await card.getByRole('button',{name:/Absagen/i}).waitFor()
+    assert.equal(await card.count(),1)
+    await capture('host-restored')
+    assert.deepEqual(attempts,[100])
+    console.log('100 m public host recovered after lost response and failed owner read. One insert only.')
+  }finally{
+    await page.unroute(table,intercept)
+  }
+}
+
 // Exercise the regular client router and SDK with no preloaded account.
 // Empty and populated public boards both lead back to the chosen distance.
 async function checkGuestDuel(page,origin,capture,session) {
@@ -757,7 +822,10 @@ async function main(){
       if(!legacy)await checkGuestDuel(page,origin,capture,session)
       assert.equal(capabilities,legacy?5:0)
       assert.equal(lookups,0,'Map entry must not query IP geolocation, reverse geocoding or city rankings')
-      if(legacy)assert.ok(hostQueries>0,'Missing host nickname query')
+      if(legacy){
+        assert.ok(hostQueries>0,'Missing host nickname query')
+        await checkHostRecovery(page,origin,capture,session)
+      }
       assert.ok(nearby>0,'Missing intercepted duel discovery')
     } catch (error) {
       await page.screenshot({path:resolve(output,'map-failure.png')}).catch(()=>{})
@@ -766,7 +834,7 @@ async function main(){
     }
     await context.close()
     assert.deepEqual(errors,[])
-    console.log('Map and host setup without writes. Intercepted optional location lookups:',lookups)
+    console.log('Offline map and host setup. Intercepted optional location lookups:',lookups)
   } finally { await browser.close() }
 }
 

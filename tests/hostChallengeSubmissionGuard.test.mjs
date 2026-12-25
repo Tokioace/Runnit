@@ -26,7 +26,7 @@ test('host creation checks the account before preflight and after each network b
 });
 test('latest GPS radius is rechecked after successful preflight before inserting the event',()=>{
  const host=map.slice(map.indexOf('const handleHostRun ='),map.indexOf('const handleCancelHostedRun ='));
- assert.match(host,/const latestCoords = liveUserCoordsRef.current;\s*if \(!latestCoords \|\| !canHostAt\(latestCoords, hostLocation\)\) \{[\s\S]*?throw new Error\([^)]*\);\s*\}\s*const \{ data, error \} = await createDuel/);
+ assert.match(host,/const latestCoords = liveUserCoordsRef.current;\s*if \(!latestCoords \|\| !canHostAt\(latestCoords, hostLocation\)\) \{[\s\S]*?throw new Error\([^)]*\);\s*\}\s*awaitingCreation = true;\s*const \{ data, error \} = await createDuel/);
  assert.ok(host.indexOf('if (activeHosted.length)')<host.indexOf('const latestCoords'));
  assert.match(map,/liveUserCoordsRef.current = userCoords;/);
 });
@@ -58,7 +58,7 @@ test('host creation owns a synchronous lock until all requests settle and joinin
 test('failed creation reconciles owned events without retrying or claiming success',()=>{
  const host=map.slice(map.indexOf('const handleHostRun ='),map.indexOf('const handleCancelHostedRun ='));
  const recovery=host.slice(host.lastIndexOf('} catch (error) {'));
- assert.match(recovery,/if \(finishAccountRef.current === authUser.id\) \{\s*hostedCreationRevisionRef.current \+= 1;\s*if \(streetRace\) setHostRecheck\(hostedCreationRevisionRef.current\);\s*requestHostedDiscoveryRef.current\?\.\(\);\s*\}\s*throw error;\s*\} finally \{\s*hostingRunPendingRef.current = false;/);
+ assert.match(recovery,/if \(finishAccountRef.current === authUser.id\) \{\s*hostedCreationRevisionRef.current \+= 1;\s*if \(streetRace\) setHostRecheck\(hostedCreationRevisionRef.current\);\s*requestHostedDiscoveryRef.current\?\.\(\);[\s\S]*?if \(!street && streetRace && awaitingCreation\)[\s\S]*?RUNNIT_HOST_UNCONFIRMED[\s\S]*?\}\s*throw error;\s*\} finally \{\s*hostingRunPendingRef.current = false;/);
  assert.doesNotMatch(recovery,/createDuel\(|setOpenRuns\(|setHostedOpenDuels\(|setRaceNotice\(/);
  assert.equal((host.match(/await createDuel\(/g)??[]).length,1);
 });

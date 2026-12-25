@@ -1,5 +1,11 @@
 # Lokale Abnahme für Street Rivals
 
+## Fehlende Bestätigung nach dem Erstellen
+
+1. Im [Dialogtest](../tests/hostCreationConfirmation.test.mjs) für 50, 60 und 100 m Fehler vor und nach dem Versand unterscheiden. Bei fehlender Bestätigung nach dem Versand muss der Dialog zur Prüfung führen. Bei abgewiesener Berechtigung und bereits vorhandenem Duell bleibt die jeweilige Meldung erhalten.
+2. Im [Browserlauf](../scripts/qa-account-map.mjs) das 100-m-Duell im simulierten Dienst anlegen, die Antwort verlieren und die erste Abfrage eigener Rennen scheitern lassen. „Offene Rennen prüfen“ muss die Liste öffnen und das bestätigte Duell genau einmal mit „Absagen“ anzeigen. Nur eine Anfrage zum Erstellen zulassen.
+3. Auf dem iPhone mit freigegebenem Testkonto unmittelbar nach dem Antippen das Netz wechseln. Nach Rückkehr zuerst den Rennstatus prüfen. Den Versuch mit einem zweiten iPhone wiederholen, das während der Unterbrechung beitritt. Dann die gemeinsame Lobby und die Duell-ID auf beiden Geräten vergleichen. Kein zweites Duell und keine doppelte Wertung.
+
 ## Vorübergehend gesperrte Duell-ID
 
 1. Im [Kontotest](../tests/pendingDuelFinishUpgrade.test.mjs) nur den Zugriff auf die aktive Duell-ID sperren. Beim Neustart und während der Statusabfrage darf kein anderes Duell die bisherige Auswahl ersetzen. Eine vollständig lesbare lokale Zeit hat weiter Vorrang. Ein anderes Konto bleibt unabhängig.

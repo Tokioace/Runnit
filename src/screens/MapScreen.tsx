@@ -507,6 +507,7 @@ function HostRunDialog({
   open,
   onClose,
   onHost,
+  onReviewOpen,
   onDemo,
   defaultDistance,
   plannedPeer,
@@ -522,6 +523,7 @@ function HostRunDialog({
   open: boolean;
   onClose: () => void;
   onHost: (distanceMeters: number) => Promise<void>;
+  onReviewOpen: VoidFunction;
   onDemo: () => void;
   defaultDistance?: number;
   plannedPeer?: string;
@@ -539,6 +541,7 @@ function HostRunDialog({
   const panel = useStreetMapDialog(open, streetLayout);
   const [checkSession, setCheckSession] = useState(false);
   const [checkPlan, setCheckPlan] = useState(false);
+  const [checkOpen, setCheckOpen] = useState(false);
   const [hostError, setHostError] = useState<string | null>(null);
   // A fast GPS fix can replace Retry with a public action under the finger.
   // Don't turn the second half of a double tap into a published challenge.
@@ -553,6 +556,7 @@ function HostRunDialog({
     if (open) {
       setCheckSession(false);
       setCheckPlan(false);
+      setCheckOpen(false);
       setDistance(defaultDistance ?? 50);
       setHostError(null);
     }
@@ -578,7 +582,10 @@ function HostRunDialog({
       // PostgREST errors can be plain objects. Never print raw server details.
       const message = typeof error === 'object' && error && 'message' in error
         ? String(error.message).toLowerCase() : '';
-      if (street && (code === '401' || code === '403' || code === 'PGRST301')) {
+      if (!street && code === 'RUNNIT_HOST_UNCONFIRMED') {
+        setCheckOpen(true);
+        setHostError('Bestätigung fehlt. Dein Duell könnte bereits offen sein.');
+      } else if (street && (code === '401' || code === '403' || code === 'PGRST301')) {
         setCheckSession(true);
         setHostError('Testsitzung unterbrochen. Prüfe dein Konto, bevor du die Challenge erstellst.');
       } else if (street && (code === '429' || code.startsWith('5') || message.includes('deadline'))) {
@@ -661,7 +668,7 @@ function HostRunDialog({
           <div className="runnit-host-setup-distances" role="group" aria-labelledby="runnit-host-distance-label">
             {SPRINT_DISTANCES.map(value => {
               const trainingOnly = legacySprint60(value);
-              return <button type="button" key={value} disabled={submitting || (trainingOnly && !probeAllowed)}
+              return <button type="button" key={value} disabled={submitting || checkOpen || (trainingOnly && !probeAllowed)}
                 aria-pressed={distance === value}
                 data-training-only={trainingOnly || undefined}
                 aria-label={trainingOnly ? '60 m · 1v1 nicht bestätigt' : undefined}
@@ -679,13 +686,15 @@ function HostRunDialog({
               probeAllowed && phase==='unconfirmed' ? '60 m sind weiterhin nicht bestätigt.' :
               'Der Server hat 1v1 für 60 m noch nicht bestätigt.'}
           </p>}
-          {!checkPlan && !unavailable && <p className="runnit-host-setup-note">{plannedPeer
+          {!checkPlan && !checkOpen && !unavailable && <p className="runnit-host-setup-note">{plannedPeer
             ? 'Nur ihr beide seht den Startpunkt. Max. 60 Min.':streetLayout
             ? 'Startpunkt 60 Min. öffentlich sichtbar. Ein Duell pro Runner.'
             : 'OFFENE CHALLENGE · 60 MINUTEN ZEIT FÜR EINEN GEGNER. NUR EIN AKTIVES EVENT PRO USER.'}</p>}
         </div>
         {hostError && <p role="alert" className="runnit-host-setup-error">{hostError}</p>}
-        {checkPlan && onReviewPlan ? <button type="button" key="review" className="runnit-host-setup-create"
+        {checkOpen ? <button type="button" key="review-open" className="runnit-host-setup-create"
+          onClick={onReviewOpen}>OFFENE RENNEN PRÜFEN</button> :
+        checkPlan && onReviewPlan ? <button type="button" key="review" className="runnit-host-setup-create"
           onClick={onReviewPlan}>TERMIN PRÜFEN ›</button> :
         checkSession ? <button type="button" className="runnit-host-setup-create"
           onClick={() => plannedPeer?window.location.reload():window.location.replace('/map?distance=' + distance)}>KONTO PRÜFEN ›</button> :
@@ -705,7 +714,7 @@ function HostRunDialog({
           {unavailable ? <><LockKeyhole size={16} aria-hidden/> 60 M · NICHT BESTÄTIGT</> :
             submitting ? 'RENNEN WIRD GESPEICHERT …' : !street && streetLayout && lastPosition ? 'AKTUELLES GPS NÖTIG' : plannedPeer?'PRIVAT EINLADEN ›':'CHALLENGE ERSTELLEN  ›'}</button>}
         <div className="runnit-host-setup-bottom">
-          <button type="button" onClick={onClose} disabled={submitting}>ABBRECHEN</button>
+          <button type="button" onClick={onClose} disabled={submitting}>{checkOpen ? 'SCHLIESSEN' : 'ABBRECHEN'}</button>
           {!streetLayout && <button type="button" onClick={onDemo} disabled={submitting}>SIMULATION TESTEN ↗</button>}
         </div>
       </Surface>
@@ -2400,6 +2409,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
       throw new Error('Der gewählte Punkt liegt jetzt außerhalb deines 500-m-Radars. Bitte wähle erneut einen Punkt.');
     }
 
+    let awaitingCreation = false;
     if (hostingRunPendingRef.current) throw new Error('Ein Event wird bereits gespeichert.');
     hostingRunPendingRef.current = true;
     try {
@@ -2443,6 +2453,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
       if (!latestCoords || !canHostAt(latestCoords, hostLocation)) {
         throw new Error('Der gewählte Punkt liegt jetzt außerhalb deines 500-m-Radars. Bitte wähle erneut einen Punkt.');
       }
+      awaitingCreation = true;
       const { data, error } = await createDuel(supabase, {
         hostUserId: authUser.id,
         location: hostLocation,
@@ -2459,6 +2470,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
       if (data.host_user_id !== authUser.id || data.target_distance_m !== distanceMeters) {
         throw new Error('Renn-Erstellung stimmt nicht mit dem angeforderten Event überein.');
       }
+      awaitingCreation = false;
 
       // Realtime may have already observed a match or terminal transition while
       // the create response was in flight. Never restore that event as open.
@@ -2509,6 +2521,14 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
         hostedCreationRevisionRef.current += 1;
         if (streetRace) setHostRecheck(hostedCreationRevisionRef.current);
         requestHostedDiscoveryRef.current?.();
+        // A timeout after dispatch can hide a committed insert. Keep the
+        // next action read-only, without masking explicit database refusals.
+        if (!street && streetRace && awaitingCreation) {
+          const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : '';
+          if (code !== '23505' && code !== '42501') {
+            throw Object.assign(new Error('Rennstatus unklar.'), {code: 'RUNNIT_HOST_UNCONFIRMED'});
+          }
+        }
       }
       throw error;
     } finally {
@@ -3523,6 +3543,13 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
         open={hostOpen && Boolean(authUser)}
         onClose={() => { setHostOpen(false); setHostLocation(null); }}
         onHost={handleHostRun}
+        onReviewOpen={() => {
+          setHostOpen(false);
+          setHostLocation(null);
+          setArcadeMapView('list');
+          requestHostedDiscoveryRef.current?.();
+          requestMatchRecoveryRef.current?.();
+        }}
         lastPosition={oldPin}
         gpsStatus={streetRace ? gpsStatus : undefined}
         refreshGps={canRefreshDraft ? requestOnce : undefined}

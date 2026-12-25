@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Bei [fehlender Bestätigung nach dem Erstellen](docs/street-qa.md#fehlende-bestätigung-nach-dem-erstellen) mit zwei freigegebenen iPhone-Testkonten das eigene offene Duell und den zwischenzeitlichen Beitritt getrennt prüfen. Keine doppelte Veröffentlichung.
+
 Bei [vorübergehend gesperrter Duell-ID](docs/street-qa.md#vorübergehend-gesperrte-duell-id) die App auf dem iPhone neu öffnen. Mit einem freigegebenen Testkonto nach dem Entsperren zuerst das bisherige Duell prüfen. Ein erneuter Beitritt erfordert eine neue Eingabe.
 
 Bei [Zielzeit während des Beitritts](docs/street-qa.md#zielzeit-während-des-beitritts) auf zwei iPhones die alte Zielzeit und das neu bestätigte Duell nacheinander prüfen. Keine Wiederholung des Beitritts bei verlorener Antwort. Nur freigegebene Testkonten verwenden.

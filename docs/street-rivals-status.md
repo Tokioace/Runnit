@@ -4,6 +4,12 @@ Stand 25. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Fehlende Bestätigung nach dem Erstellen
+
+Der Dialog meldete nach einer verlorenen Antwort einen Fehlschlag und bot dieselbe Veröffentlichung erneut an. Jetzt kann der Gastgeber über „Offene Rennen prüfen“ zur Liste wechseln. Die App fragt die eigenen offenen und bereits besetzten Duelle ab. Erst der Serverstatus entscheidet, ob ein Duell angezeigt wird.
+
+Der neue [Dialogtest](street-qa.md#fehlende-bestätigung-nach-dem-erstellen) scheiterte zunächst an der Zeitüberschreitung. Nach der Korrektur bestanden alle 24 Fälle über drei Distanzen, insgesamt 166 gezielte Tests und die Typprüfung. Der Netzwechsel auf zwei echten iPhones bleibt offen.
+
 ## Vorübergehend gesperrte Duell-ID
 
 Wenn beide Zielzeitspeicher leer waren, konnte die Karte eine unlesbare Duell-ID wie eine freie Auswahl behandeln. Die Karte hält Beitritt und Erstellung jetzt an, bis die ID wieder lesbar ist. Eine vollständig lesbare Zielzeit kann die App weiterhin anhand ihrer eigenen Duell-ID prüfen.
