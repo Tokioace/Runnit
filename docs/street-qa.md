@@ -1,5 +1,12 @@
 # Lokale Abnahme für Street Rivals
 
+## Revanche bis zum Countdown
+
+1. Im [Ergebnisbildschirm](../tests/duelRematch.test.mjs) den Kontakt nach dem Verlassen ausblenden. Bei der Rückkehr dürfen Fokus, Netz und Sichtbarkeit die Anmeldeprüfung nicht überholen. Bei Abmeldung bleibt die Abfrage aus. Nach einer Sperre darf die bisherige Einladung nicht wieder erscheinen.
+2. In der [isolierten HTTP-Probe](../scripts/qa-rival-inbox-http.mjs) nach der ersten Absage eine neue Einladung für dieselbe Zeit annehmen. Beide App-Clients melden sich einzeln an der Startlinie. Die erfolgreiche zweite Antwort verwerfen. Beide Teilnehmer müssen dieselbe Duell-ID durch Statusabfragen wiederfinden. Die Kalender sind leer. Kein Teilnehmer ist schon bereit.
+3. Beide Bereitschaftsmeldungen einzeln senden. Erst die zweite setzt den Start auf zehn Sekunden nach der Serverentscheidung. Beide Konten müssen dieselbe Uhrzeit lesen. Im Countdown abbrechen und die Ablehnung beider alten Check-ins prüfen. Die [Datenbankkontrolle](../scripts/test-sprint-http.sh) erwartet genau ein abgebrochenes privates Duell ohne Standort, unveränderte Profile und alle vier bisherigen Ergebniszeilen.
+4. Am echten Gerät Wiederaufnahme, Sichtbarkeit der Revanche, gemeinsame Startzeit und Freigabe des Rennplatzes nach dem Abbruch auf beiden Seiten nachprüfen. Die HTTP-Probe misst keine Sensordaten oder iPhone-Latenzen.
+
 ## Revanche mit Termin
 
 1. Im [Browser mit simulierten Antworten](../scripts/qa-account-plans.mjs) nach der verlorenen 100-m-Zusage den Termin lesen und die Absage öffnen. Ansicht verlassen und bei Netz und Fokus zurückkehren. Die Bestätigung muss verschwinden. Nach der Anmeldeprüfung muss genau eine Abfrage denselben Termin anzeigen. Weder Zusage noch Absage darf erneut gesendet werden.

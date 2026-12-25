@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Bei der [Revanche bis zum Countdown](docs/street-qa.md#revanche-bis-zum-countdown) auf zwei iPhones eine verlorene Antwort beim zweiten Check-in prüfen. Nach dem Wiederöffnen muss jedes Konto sein eigenes Ergebnis behalten. Der erste Bereitschaftsknopf darf keinen Start auslösen. Nach einem gemeinsamen Abbruch darf kein zusätzlicher Lauf erscheinen.
+
 Bei der [Revanche mit Termin](docs/street-qa.md#revanche-mit-termin) die Rückkehr während einer offenen Absage und die Kalender beider Teilnehmer prüfen. Auf zwei iPhones eine verlorene Zusageantwort und den Check-in nach einer Absage nachstellen. Die isolierte Probe verwendet zwei Testkonten und simuliert das zweite Gerät.
 
 Beim [Posteingang nach einem Duell](docs/street-qa.md#posteingang-nach-einem-duell) das Ausblenden der Zähler bei Netzverlust und die Wiederaufnahme nach der Anmeldeprüfung kontrollieren. Auf zwei iPhones die Zuordnung der Nachrichten und die Wirkung der Sperre prüfen. Die simulierte Moderationsfreigabe gilt ausschließlich im isolierten HTTP-Test.

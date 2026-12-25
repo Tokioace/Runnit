@@ -131,6 +131,10 @@ SELECT NOT EXISTS(SELECT FROM runnit_private.rival_messages)
  AND NOT EXISTS(SELECT FROM runnit_private.rival_duel_arrivals)
  AND NOT EXISTS(SELECT FROM runnit_private.rival_duel_matches)
  AND NOT EXISTS(SELECT FROM runnit_private.rival_duel_plans)
+ AND (SELECT count(*)=1 AND bool_and(host_ready AND challenger_ready AND start_at IS NOT NULL AND location IS NULL)
+      FROM public.duels WHERE status='abandoned' AND target_distance_m=60
+       AND host_user_id='00000000-0000-4000-8000-000000000071'
+       AND challenger_user_id='00000000-0000-4000-8000-000000000072')
  AND (SELECT count(*)=2 AND bool_and(cardinality(stamps)=1) FROM runnit_private.rival_send_window)
  AND (SELECT count(*) FROM runnit_private.rival_contacts WHERE stopped_hi AND NOT accepted)=1;
 SQL

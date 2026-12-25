@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { setImmediate } from 'node:timers/promises'
 import ts from 'typescript'
 import { isSprintDistance } from '../src/lib/sprintDistance.ts'
+import { subscribeContactRefresh } from '../src/lib/contactRefresh.ts'
 
 // Drive one mounted result. The contact endpoint deliberately permits
 // responses after cancellation so stale drafts cannot pass unnoticed.
@@ -11,13 +12,17 @@ const source=readFileSync(new URL('../src/hooks/useDuelRematch.ts',import.meta.u
 const load=new Function('exports','require','window','document','navigator',
   ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText)
 const accepted={id:'peer',state:'accepted',version:'v1'}
-function mount(t,online=true){
+function mount(t,online=true,checking=false){
   const window=new EventTarget(),document=Object.assign(new EventTarget(),{visibilityState:'visible'})
   const navigator={onLine:online},session=new AbortController(),requests=[],exports={}
+  const dialog=Object.assign(new EventTarget(),{open:checking})
+  window.navigator=navigator
+  document.querySelector=selector=>selector==='dialog.runnit-session-check[open]'&&dialog.open?dialog:null
   let draft
   const imports={
     react:{useState:()=>[draft,next=>{draft=next}],useEffect:run=>t.after(run())},
     '../lib/sprintDistance':{isSprintDistance},
+    '../lib/contactRefresh':{subscribeContactRefresh},
     '../db/rivalContacts':{rivalContacts:(_,scope)=>{
       const task=Promise.withResolvers()
       requests.push({...scope,...task})
@@ -26,7 +31,10 @@ function mount(t,online=true){
   }
   load(exports,name=>imports[name],window,document,navigator)
   exports.useDuelRematch({},'owner',session.signal,'peer',60)
-  return {requests,session,draft:()=>draft,emit(name){
+  return {requests,session,draft:()=>draft,checking(value){
+    dialog.open=value
+    if(!value)dialog.dispatchEvent(new Event('close'))
+  },emit(name){
     if(name==='offline'||name==='online')navigator.onLine=name==='online'
     window.dispatchEvent(new Event(name))
   },visible(show){
@@ -34,6 +42,36 @@ function mount(t,online=true){
     document.dispatchEvent(new Event('visibilitychange'))
   }}
 }
+
+test('a rematch waits for the restored login and discards an earlier acceptance',async t=>{
+  const {requests,draft,emit,checking,visible}=mount(t)
+  requests[0].resolve([accepted])
+  await setImmediate()
+  assert.equal(draft().peer,accepted)
+  emit('pagehide')
+  checking(true)
+  emit('pageshow')
+  visible(true)
+  emit('online')
+  emit('focus')
+  assert.equal(draft(),undefined)
+  assert.equal(requests.length,1)
+  checking(false)
+  emit('focus')
+  assert.equal(requests.length,2)
+  requests[1].resolve([{...accepted,state:'blocked'}])
+  await setImmediate()
+  assert.equal(draft(),undefined)
+})
+
+test('a finish mounted during a login change cannot look up the old opponent',t=>{
+  const {requests,session,checking,emit}=mount(t,true,true)
+  session.abort()
+  checking(false)
+  emit('focus')
+  emit('online')
+  assert.equal(requests.length,0)
+})
 
 test('rematch retries a failed read once on reconnect and drops a revoked contact',async t=>{
   const {requests,draft,emit,visible}=mount(t,false)

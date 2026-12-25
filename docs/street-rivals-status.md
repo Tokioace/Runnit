@@ -4,6 +4,12 @@ Stand 25. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Revanche bis zum Countdown
+
+Der Ergebnisbildschirm wartet wie der Terminplaner auf die Anmeldeprüfung, bevor er den früheren Gegner als Kontakt nachlädt. Eine zwischenzeitliche Sperre entfernt die Möglichkeit zur Revanche. Das Ergebnis selbst bleibt unabhängig von der Kontaktabfrage sichtbar.
+
+Die [isolierte Prüfung](street-qa.md#revanche-bis-zum-countdown) verwendet beide App-Zugriffe auf den Check-in und simuliert einen leeren Gerätespeicher. Sie verbindet eine zweite ausdrückliche Einladung über 60 m mit der Wiederaufnahme der gemeinsamen Lobby, beiden Bereitschaftsmeldungen und einem Abbruch im Countdown. Die Geräteprüfung und die Umstellung des echten Servers stehen aus.
+
 ## Revanche mit Termin
 
 Beim Wiederöffnen einer privaten Ansicht warten Kalender und Check-in auf die Anmeldeprüfung. Das gilt auch, wenn die Ansicht erst während der Prüfung erscheint. Offene Bestätigungen verfallen beim Verlassen.
