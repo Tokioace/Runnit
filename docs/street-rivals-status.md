@@ -4,6 +4,10 @@ Stand 25. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Rückkehr zu Verlauf und Duell
+
+Beim [Öffnen der zwischengespeicherten Ansicht](street-qa.md#rückkehr-zum-ausgewählten-lauf) wartet die Aktualisierung auf die Anmeldeprüfung. Eine frühe Netz- oder Fokusmeldung startete zuvor bereits zwei Verlaufsabfragen. Die regelmäßige Duell- und Ergebnisabfrage wartet jetzt ebenfalls. 164 lokale Tests und TypeScript bestanden. Echte Unterbrechungen auf iOS bleiben offen.
+
 ## Zuordnung der Duellzeiten
 
 Der Vergleich vor der Umstellung [prüft die Teilnehmer](street-qa.md#ergebnisse-den-teilnehmern-zuordnen) zusätzlich zu den einzelnen Verweisen auf Konto und Duell. Er verlangt, dass die Datenbank doppelte Zeiten pro Teilnehmer und Duell verhindert. 56 lokale Prüfungen der Werkzeuge und 20 Zuordnungskombinationen im Speicher bestanden. Der reine Katalogabgleich auf RUNNIT-BETA bestätigte die Eindeutigkeit. Sicherung, Wiederherstellung und Abgleich echter Konten stehen aus.

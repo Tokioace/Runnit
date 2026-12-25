@@ -185,7 +185,7 @@ export function useRunnerHistory(userId: string | null | undefined, completeMode
       sessionScope?.addEventListener('abort', retireSession, { once: true });
       void queue.refresh();
     }
-    const stopVisibleRefresh = subscribeVisibleRefresh(request, window, document);
+    const stopVisibleRefresh = subscribeVisibleRefresh(request, window, document, { pageRestore: true });
     return () => {
       active = false;
       queue.close();

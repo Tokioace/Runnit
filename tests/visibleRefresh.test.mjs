@@ -11,7 +11,7 @@ function fixture(refresh) {
  });
  const window=target('w:'),document={...target('d:'),visibilityState:'visible'};
  let time=100;
- const close=subscribeVisibleRefresh(refresh,window,document,()=>time);
+ const close=subscribeVisibleRefresh(refresh,window,document,{now:()=>time});
  return {listeners,document,close,advance:ms=>{time+=ms;},emit:name=>listeners.get(name)()};
 }
 
@@ -51,6 +51,47 @@ test('retired subscriptions reject late events and a replacement account starts 
  next.emit('w:focus');next.emit('d:visibilitychange');
  assert.equal(a,1);assert.equal(b,1);
  next.close();
+});
+
+test('race polling waits for the current session check and ignores a retired dialog',()=>{
+ const win=new EventTarget();
+ const modal=()=>Object.assign(new EventTarget(),{open:true});
+ let dialog=modal(),calls=0;
+ const doc=Object.assign(new EventTarget(),{visibilityState:'visible',querySelector:()=>dialog});
+ const stop=subscribeVisibleRefresh(()=>calls++,win,doc,{now:()=>100,pageRestore:true});
+ const emit=type=>win.dispatchEvent(Object.assign(new Event(type),{persisted:true}));
+ const close=el=>{el.open=false;el.dispatchEvent(new Event('close'));};
+ emit('pagehide');emit('online');emit('focus');
+ assert.equal(stop.canPoll(),false);
+ emit('pageshow');emit('online');emit('focus');
+ assert.equal(stop.canPoll(),false);
+ const first=dialog;
+ emit('pagehide');dialog=modal();emit('pageshow');
+ close(first);
+ assert.equal(calls,0);
+ assert.equal(stop.canPoll(),false);
+ close(dialog);
+ assert.equal(stop.canPoll(),true);
+ assert.equal(calls,1);
+ emit('focus');doc.dispatchEvent(new Event('visibilitychange'));
+ assert.equal(calls,1);
+ emit('pagehide');dialog=modal();emit('pageshow');
+ stop();close(dialog);
+ assert.equal(calls,1);
+ assert.equal(stop.canPoll(),false);
+});
+
+test('a restored race waits for visibility when the app is still hidden',()=>{
+ const win=new EventTarget(),doc=Object.assign(new EventTarget(),{visibilityState:'hidden'});
+ let calls=0;
+ const stop=subscribeVisibleRefresh(()=>calls++,win,doc,{pageRestore:true});
+ win.dispatchEvent(Object.assign(new Event('pageshow'),{persisted:true}));
+ win.dispatchEvent(new Event('online'));
+ assert.equal(calls,0);
+ doc.visibilityState='visible';
+ doc.dispatchEvent(new Event('visibilitychange'));
+ assert.equal(calls,1);
+ stop();
 });
 
 test('a resume burst does not schedule an extra history batch, but reconnect and explicit retry still can',async()=>{

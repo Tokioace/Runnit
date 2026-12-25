@@ -79,7 +79,7 @@ test('explicit reconnect still schedules one follow-up while routine polls are s
 test('map uses routine polls only for the interval and explicit requests for visible reconnect',()=>{
  const screen=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8');
  const recovery=screen.slice(screen.indexOf('// Mobile Safari may suspend Realtime'),screen.indexOf('// No Realtime subscription'));
- assert.match(recovery,/setInterval\(\(\) => \{ if \(document.visibilityState === 'visible'\) queue.poll\(\); \}, 4_000\)/);
+ assert.match(recovery,/setInterval\(\(\) => \{ if \(stopVisibleRefresh\.canPoll\(\)\) queue.poll\(\); \}, 4_000\)/);
  assert.match(recovery,/const whenVisible = \(\) => \{\s*if \(document.visibilityState === 'visible'\) \{\s*queue.request\(\)/);
 });
 

@@ -1,5 +1,11 @@
 # Lokale Abnahme für Street Rivals
 
+## Rückkehr zum ausgewählten Lauf
+
+Im regulären Build bei 320 und 390 Pixeln eine 100-m-Zeit öffnen. In der simulierten Pause kommt eine neue Bestzeit hinzu. Netz und Fokus kehren zurück, während die Ansicht noch im Cache liegt. Vor der Rückkehr darf dadurch keine Verlaufsabfrage starten. Nach der Anmeldeprüfung genau einmal laden. Die Auswahl muss beim ursprünglichen Lauf bleiben und beim Schließen zur verschobenen Zeile zurückkehren. Bei einem Kontowechsel während der Pause ohne Benachrichtigung darf keine frühere Zeit erscheinen.
+
+Für Duell und Zieleinlauf die regelmäßigen Abfragen während der Pause und der Anmeldeprüfung aussetzen. Die bestehende Warteschlange darf bei einer laufenden Anfrage nur eine Folgeabfrage starten. Auf dem iPhone zusätzlich Bildschirm sperren, App wechseln und Netz wiederherstellen. Einen Zielversuch niemals automatisch erneut senden.
+
 ## Ergebnisse den Teilnehmern zuordnen
 
 Im [privaten Vergleich](fresh-database-rehearsal.md#runner-history-links-after-restore) jede vorhandene Zeit den Teilnehmern des jeweiligen Duells zuordnen. In der isolierten PostgreSQL-Probe eine Zeit auf ein drittes existierendes Testkonto übertragen. Dieser Fall, ein fehlender Duell- oder Kontoverweis und ein lediglich partieller eindeutiger Index müssen mit `RNHIS` stoppen. Die Zeit des Gastgebers bleibt gültig, wenn der Herausforderer und dessen Ergebnis fehlen. Nach jedem Versuch die Änderungen zurückrollen. Die echten Daten bleiben bis zur Freigabe der Sicherungsprobe ungeprüft.

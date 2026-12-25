@@ -2083,8 +2083,8 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
       }
     };
     queue.request();
-    const id = window.setInterval(() => { if (document.visibilityState === 'visible') queue.poll(); }, 4_000);
-    const stopVisibleRefresh = subscribeVisibleRefresh(whenVisible, window, document);
+    const stopVisibleRefresh = subscribeVisibleRefresh(whenVisible, window, document, { pageRestore: true });
+    const id = window.setInterval(() => { if (stopVisibleRefresh.canPoll()) queue.poll(); }, 4_000);
     return () => {
       active = false;
       queue.close();

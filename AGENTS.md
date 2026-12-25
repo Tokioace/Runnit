@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Bei der [Rückkehr zum ausgewählten Lauf](docs/street-qa.md#rückkehr-zum-ausgewählten-lauf) eine neue Bestzeit und einen stillen Anmeldewechsel getrennt prüfen. Bildschirm sperren, Netzwechsel und Rückkehr in ein 1v1 auf dem iPhone nachprüfen.
+
 Bei der [Zuordnung der Duellzeiten](docs/street-qa.md#ergebnisse-den-teilnehmern-zuordnen) eine fremde, aber gültige Kontokennung und einen verbleibenden Gastgeber getrennt prüfen. Den privaten Vergleich auf beiden Seiten nur während der freigegebenen Schreibpause ausführen.
 
 Bei der [Rückkehr zur Streckenbestzeit](docs/street-qa.md#rückkehr-zur-streckenbestzeit) die gezeichnete Strecke und alle fünf Sprungmarken vergleichen. Die Zielanzeige erst am letzten Messpunkt bestätigen. Den App-Wechsel und die Ansage mit VoiceOver am Gerät prüfen.

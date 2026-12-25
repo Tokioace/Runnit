@@ -240,7 +240,7 @@ test('visible reconnect reuses the existing ranking refresh and detaches all lis
  const window=target('w:'),document={...target('d:'),visibilityState:'visible'};
  let cleanup,refreshes=0;
  new Function('useEffect','window','document','refresh','userId','subscribeVisibleRefresh',src.slice(start,end))(
-  fn=>{cleanup=fn();},window,document,()=>refreshes++,'A',(fn,w,d)=>subscribeVisibleRefresh(fn,w,d,()=>100));
+  fn=>{cleanup=fn();},window,document,()=>refreshes++,'A',(fn,w,d)=>subscribeVisibleRefresh(fn,w,d,{now:()=>100}));
  assert.deepEqual([...listeners.keys()],['w:focus','w:online','d:visibilitychange']);
  listeners.get('d:visibilitychange')();listeners.get('w:focus')();assert.equal(refreshes,1);
   listeners.get('w:online')();assert.equal(refreshes,2);

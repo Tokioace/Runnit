@@ -251,11 +251,11 @@ export default function DuelFinishScreen({
     const refresh = request.refresh;
     refreshResults.current = request.refreshAndWait;
     void refresh();
-    const timer = window.setInterval(() => {
-      if (document.visibilityState === 'visible') void refresh();
-    }, 3000);
     const onVisible = () => { if (document.visibilityState === 'visible') void refresh(true); };
-    const stopVisibleRefresh = subscribeVisibleRefresh(onVisible, window, document);
+    const stopVisibleRefresh = subscribeVisibleRefresh(onVisible, window, document, { pageRestore: true });
+    const timer = window.setInterval(() => {
+      if (stopVisibleRefresh.canPoll()) void refresh();
+    }, 3000);
     return () => {
       active = false;
       request.close();

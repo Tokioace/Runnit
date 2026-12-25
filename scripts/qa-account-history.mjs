@@ -425,9 +425,22 @@ try{
       // On the smaller screen, also push the old best below the dock.
       const recent=Array.from({length:width===320?8:1},(_,i)=>training(-1-i,100,i?13500+i:12100))
       runs=[...recent,...mixed]
-      await page.evaluate(()=>window.dispatchEvent(new Event('online')))
+      const countTraining=()=>reads.filter(read=>read==='training').length
+      const prior=countTraining()
+      // Reconnect may precede restoration while visibilityState still says
+      // visible. The new best must arrive in one batch after login resumes.
+      await page.evaluate(()=>{
+        window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}))
+        window.dispatchEvent(new Event('online'))
+        window.dispatchEvent(new Event('focus'))
+      })
+      await frame()
+      assert.equal(countTraining(),prior,'History refreshed before pageshow')
+      await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})))
       await rows.nth(12+recent.length).waitFor()
       await opened(/12,74(?:0)? s/)
+      assert.equal(countTraining(),prior+1,'Expected one history batch after pageshow')
+      assert.equal(await page.locator('dialog.runnit-session-check[open]').count(),0)
       const oldBest=rows.nth(recent.length)
       await closeTo(oldBest)
       assert.match(await quickest.textContent(),/12,10(?:0)? s/)
@@ -440,7 +453,19 @@ try{
     await debut.waitFor()
     assert.equal(await result.count()+await rows.count()+await quickest.count(),0)
     await privacy()
-    console.log('History kept its place across a minute tick, returned to the displaced best and cleared on account switch')
+    // Replace the stored login while away, without a BroadcastChannel
+    // notification. The retired view must not query as its old owner.
+    await switchTo(owner)
+    await rows.nth(1).click()
+    await opened(/12,74(?:0)? s/)
+    await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true})))
+    await login(second)
+    await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})))
+    await debut.waitFor()
+    assert.equal(await result.count()+await rows.count()+await quickest.count(),0)
+    assert.doesNotMatch(await ledger.textContent(),/12,74|12,10|AeroPilot/)
+    await privacy()
+    console.log('History refreshed once after pageshow, kept the selected 100 m run and cleared on account switch')
   }
   async function supportedSprints(scope){
     assert.doesNotMatch(await scope.innerText(),/\b75\s*m\b|\b12,340?\s*s\b/i)

@@ -61,7 +61,8 @@ function mount(t) {
     for (const effect of effects.splice(0)) effect();
     return view; // The pre-effect render, before any state updates from this commit.
   }
-  return {render, requests, reconnect:()=>window.dispatchEvent(new Event('online'))};
+  const emit = type => window.dispatchEvent(new Event(type));
+  return {render, requests, emit, reconnect:()=>emit('online')};
 }
 
 const created_at = '2025-01-01T12:00:00Z';
@@ -99,6 +100,29 @@ function empty(view, loading) {
   assert.equal(view.totals.recordedSessions, 0);
   assert.equal(view.totals.ghostBestTimes[60], null);
 }
+
+test('restoring the history view refreshes once and never revives a retired login', async t => {
+  const screen = mount(t);
+  const {render, requests, emit} = screen;
+  const session = new AbortController();
+  render(session);
+  await populate(screen, session, 'first');
+  emit('pageshow'); // Initial navigation already loaded the history.
+  emit('pagehide');
+  emit('online');
+  emit('focus');
+  assert.equal(requests.length, 3);
+  emit('pageshow');
+  emit('focus');
+  assert.equal(requests.length, 5);
+  await populate(screen, session, 'restored');
+  assert.equal(requests.length, 6);
+  emit('pagehide');
+  session.abort();
+  emit('pageshow');
+  empty(render(session), false);
+  assert.equal(requests.length, 6);
+});
 
 test('bounded history isolates two logins of the same user before effects and during loading', async t => {
   const screen = mount(t);

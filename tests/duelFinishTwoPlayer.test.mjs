@@ -33,7 +33,7 @@ test('duel result screen fetches authoritative status/results on both devices an
   assert.match(finish, /getDuelResults\(supabase, duelId, recoveryController\.signal\)/);
   assert.match(finish, /\.select\('id, status, host_user_id, challenger_user_id, target_distance_m, start_at'\)/);
   assert.match(finish, /window\.setInterval\(\(\) =>/);
-  assert.match(finish, /const stopVisibleRefresh = subscribeVisibleRefresh\(onVisible, window, document\)/);
+  assert.match(finish, /const stopVisibleRefresh = subscribeVisibleRefresh\(onVisible, window, document, \{ pageRestore: true \}\)/);
   assert.match(finish, /const onVisible = \(\) => \{ if \(document.visibilityState === 'visible'\) void refresh\(true\); \};/);
   assert.match(finish, /active = false;\s*request.close\(\);\s*recoveryController.abort\(\);\s*window.clearInterval\(timer\);\s*stopVisibleRefresh\(\);/);
   const visible = read('src/lib/visibleRefresh.ts');

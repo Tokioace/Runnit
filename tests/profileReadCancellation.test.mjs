@@ -276,7 +276,7 @@ test('visible privacy recovery reuses guarded refresh and removes event listener
   const target=prefix=>({addEventListener:(name,fn)=>listeners.set(prefix+name,fn),removeEventListener:(name,fn)=>{assert.equal(listeners.get(prefix+name),fn);listeners.delete(prefix+name);}});
   const window=target('w:'),document={...target('d:'),visibilityState:'visible'};
   let cleanup;
-  new Function('useEffect','user','pane','window','document','refreshConsent','subscribeVisibleRefresh',source.slice(start,end))(fn=>{cleanup=fn();},user,pane,window,document,refresh,(fn,w,d)=>subscribeVisibleRefresh(fn,w,d,()=>100));
+  new Function('useEffect','user','pane','window','document','refreshConsent','subscribeVisibleRefresh',source.slice(start,end))(fn=>{cleanup=fn();},user,pane,window,document,refresh,(fn,w,d)=>subscribeVisibleRefresh(fn,w,d,{now:()=>100}));
   if(!user||pane!=='privacy'){assert.equal(listeners.size,0);continue;}
   assert.equal(listeners.size,3);
   listeners.get('w:focus')();listeners.get('d:visibilitychange')();assert.equal(revision,1);

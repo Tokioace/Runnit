@@ -6,7 +6,7 @@ import {createFinishRefresh} from '../src/lib/finishRefresh.ts';
 const source=readFileSync(new URL('../src/components/race/DuelFinishScreen.tsx',import.meta.url),'utf8');
 test('reconnect refreshes result reads immediately and unregisters with the screen',()=>{
  assert.match(source,/const onVisible = \(\) => \{ if \(document.visibilityState === 'visible'\) void refresh\(true\); \};/);
- assert.match(source,/const stopVisibleRefresh = subscribeVisibleRefresh\(onVisible, window, document\);/);
+ assert.match(source,/const stopVisibleRefresh = subscribeVisibleRefresh\(onVisible, window, document, \{ pageRestore: true \}\);/);
  assert.match(source,/active = false;\s*request.close\(\);[\s\S]*?stopVisibleRefresh\(\);/);
 });
 test('a valid own result is authoritative, while contradictory results cannot suppress retry',()=>{

@@ -4,15 +4,20 @@
 export function subscribeVisibleRefresh(
   refresh: () => void,
   windowTarget: Pick<Window, 'addEventListener' | 'removeEventListener'>,
-  documentTarget: Pick<Document, 'visibilityState' | 'addEventListener' | 'removeEventListener'>,
-  now = () => performance.now(),
-): () => void {
+  documentTarget: Pick<Document, 'visibilityState' | 'addEventListener' | 'removeEventListener'>
+    & Partial<Pick<Document, 'querySelector'>>,
+  { now = () => performance.now(), pageRestore = false }:
+    { now?: () => number; pageRestore?: boolean } = {},
+) {
   const burstMs = 250;
   let active = true;
+  let away = false;
+  let checking: HTMLDialogElement | null = null;
   let last: number | undefined;
 
+  const canPoll = () => active && !away && !checking && documentTarget.visibilityState === 'visible';
   const onFocus = () => {
-    if (!active || documentTarget.visibilityState !== 'visible') return;
+    if (!canPoll()) return;
     const at = now();
     if (last !== undefined && at >= last && at - last < burstMs) return;
     last = at;
@@ -28,16 +33,52 @@ export function subscribeVisibleRefresh(
   };
   // A real reconnect may recover a failed/in-flight read. Do not throttle it.
   const onOnline = () => {
-    if (active && documentTarget.visibilityState === 'visible') refresh();
+    if (canPoll()) refresh();
   };
+  // A cached WebView may still report visible, then return without focus
+  // or visibilitychange. Screens with their own restore logic opt out.
+  const clearCheck = () => {
+    checking?.removeEventListener('close', onChecked);
+    checking = null;
+  };
+  function onChecked() {
+    if (!checking || checking.open) return;
+    clearCheck();
+    onFocus();
+  }
+  const onHide = () => {
+    clearCheck();
+    away = true;
+    last = undefined;
+  };
+  const onShow = (event: PageTransitionEvent) => {
+    if (!active || (!away && !event.persisted)) return;
+    away = false;
+    // The capture-phase Auth guard closes this dialog after committing the
+    // current login. A replacement screen retires our listener at unmount.
+    clearCheck();
+    checking = documentTarget.querySelector?.<HTMLDialogElement>('dialog.runnit-session-check[open]') ?? null;
+    checking?.addEventListener('close', onChecked);
+    onFocus();
+  };
+  if (pageRestore) {
+    windowTarget.addEventListener('pagehide', onHide);
+    windowTarget.addEventListener('pageshow', onShow);
+  }
   windowTarget.addEventListener('focus', onFocus);
   windowTarget.addEventListener('online', onOnline);
   documentTarget.addEventListener('visibilitychange', onVisibility);
-  return () => {
+  const stop = () => {
     if (!active) return;
     active = false;
+    if (pageRestore) {
+      clearCheck();
+      windowTarget.removeEventListener('pagehide', onHide);
+      windowTarget.removeEventListener('pageshow', onShow);
+    }
     windowTarget.removeEventListener('focus', onFocus);
     windowTarget.removeEventListener('online', onOnline);
     documentTarget.removeEventListener('visibilitychange', onVisibility);
   };
+  return Object.assign(stop, { canPoll });
 }

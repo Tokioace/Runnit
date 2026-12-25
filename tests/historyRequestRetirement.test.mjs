@@ -87,7 +87,7 @@ test('history subscribes once per account to shared visible recovery and removes
  const s=readFileSync(new URL('../src/hooks/useRunnerHistory.ts',import.meta.url),'utf8');
  const block=s.slice(s.indexOf('const stopVisibleRefresh ='),s.indexOf('// Calendar boundaries'));
  assert.match(s,/import \{ subscribeVisibleRefresh \} from '\.\.\/lib\/visibleRefresh'/);
- assert.match(block,/subscribeVisibleRefresh\(request, window, document\)/);
+ assert.match(block,/subscribeVisibleRefresh\(request, window, document, \{ pageRestore: true \}\)/);
  assert.match(block,/active = false;[\s\S]*?queue.close\(\);[\s\S]*?controller.abort\(\);[\s\S]*?stopVisibleRefresh\(\);/);
  assert.doesNotMatch(block,/setInterval|addEventListener/);
 });
