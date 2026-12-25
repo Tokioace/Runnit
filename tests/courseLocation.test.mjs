@@ -57,6 +57,42 @@ test('one explicit local fix, cancellation on a second tap, no refresh and expir
   assert.equal(f.calls.length,2)
 })
 
+for(const first of ['resume','pageshow'])test('a late GPS fix cannot cross the app pause, '+first+' first',t=>{
+  const f=setup(t)
+  f.toggle()
+  f.doc.dispatchEvent(new Event('pause'))
+  assert.ok(f.calls[0].signal.aborted)
+  f.calls[0].fix(position())
+  assert.deepEqual(f.state,{note:''})
+  f.browser.dispatchEvent(new Event('pagehide'))
+  const resume=()=>f.doc.dispatchEvent(new Event('resume'))
+  const show=()=>f.browser.dispatchEvent(new Event('pageshow'))
+  const [early,late]=first==='resume'?[resume,show]:[show,resume]
+  early()
+  f.doc.dispatchEvent(new Event('visibilitychange'))
+  f.toggle()
+  assert.equal(f.calls.length,1)
+  // A directory mounted during suspension must inherit the same holds.
+  f.close()
+  const next=courseLocation(f.session.signal,state=>f.state=state,
+    (fix,fail,options,signal)=>f.calls.push({fix,signal}))
+  try{
+    next.toggle()
+    assert.equal(f.calls.length,1)
+    late()
+    assert.equal(f.calls.length,1)
+    next.toggle()
+    f.calls[1].fix(position())
+    assert.deepEqual(f.state.point,[9,48])
+    f.doc.dispatchEvent(new Event('resume'))
+    assert.ok(f.calls[1].signal.aborted)
+    assert.deepEqual(f.state,{note:''})
+    next.toggle()
+    f.calls[2].fix(position())
+    assert.deepEqual(f.state.point,[9,48])
+  }finally{next.close()}
+})
+
 test('hiding, page suspension and session retirement discard points and pending requests without restarting',t=>{
   const f=setup(t)
   f.toggle()

@@ -1,5 +1,12 @@
 # Lokale Abnahme für Street Rivals
 
+## Streckentraining nach dem App-Wechsel
+
+1. Im [Standorttest](../tests/courseLocation.test.mjs) den angeforderten Fix erst nach der simulierten App-Pause liefern. Die Rückkehr der Seite und der App in beiden Reihenfolgen prüfen. Auch ein inzwischen neu geöffnetes Verzeichnis darf erst nach beiden Ereignissen und einem weiteren Tipp auf „Nähe“ GPS anfordern.
+2. In [der Browserprüfung](../scripts/qa-route-training.mjs) für eine private Strecke den Lauf beginnen. Das Pausieren eines Audioelements darf den Lauf nicht beenden. Bei der App-Pause muss die GPS-Beobachtung sofort enden. Die ursprüngliche Reservierung genau einmal freigeben. Ein verspäteter Zielpunkt darf keine Zeit erzeugen. Auch bei einer einzelnen Rückkehrmeldung die Sicherheitsbestätigung zurücksetzen.
+3. Im isolierten Test mit einer geteilten Strecke das Ziel in 12 Sekunden erreichen, ohne die Zeit zu speichern. Während der neuen Prüfung müssen Name, Weg und Ergebnis verborgen bleiben. Bei identischer Version die Zielzeit wieder anzeigen, ohne GPS oder Reservierung zu erneuern. Bei umgekehrter Punktfolge trotz gleicher Länge das Ergebnis und die Strecke verborgen halten.
+4. Auf dem iPhone den Wechsel vor der ersten Antwort, während der GPS-Suche, im Lauf und nach dem Zieleinlauf prüfen. Auf einem zweiten Gerät den Zugriff während der Pause entziehen. Den ersten sichtbaren Zustand nach dem Entsperren, die GPS-Anzeige des Systems und die vorherige Zeit prüfen. Ein Neustart des Prozesses stellt ungespeicherte Zielzeiten nicht wieder her.
+
 ## Freigabe nach der Rückkehr
 
 1. Capacitor 8.6.2 meldet den Hintergrund und die Rückkehr einer geladenen Szene über `pause` und `resume` am Dokument. Diese Ereignisse können unabhängig von `pagehide`, `pageshow` und der sichtbaren Verbindung eintreffen. In [der Browserprüfung](../scripts/qa-account-duel.mjs) bleibt beim Pausieren eines Audioelements das gemeinsame 60-m-Replay bestehen. Die simulierte App-Pause muss dagegen das Vollbild und die fremde Spur noch während des Ereignisses entfernen.

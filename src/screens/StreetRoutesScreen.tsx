@@ -2,7 +2,7 @@ import { lazy, Suspense, type MouseEvent, useId, useLayoutEffect, useMemo, useRe
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { Route, Trash2 } from 'lucide-react';
 import AccountCourseHistory, { UnavailableTraining } from './AccountCourseHistory';
-import VisibleCourse from './VisibleCourse';
+import VisibleCourse, { useTrainingVisit } from './VisibleCourse';
 import { subscribePrivateVisit } from '../lib/contactRefresh';
 import { clearRouteHistory } from '../lib/accountRouteHistory';
 import Nav from '../street/ui/Nav';
@@ -104,6 +104,10 @@ function Drafts({id, editing, owner, sessionSignal, training, beginAccountMutati
   const view = training ? 'run' : editing ? 'editor' : id !== null ? 'detail' : 'directory';
   const local = id?.startsWith('local-');
   const course = (local ? courses : remote).find(c => c.id === id);
+  const visit = useTrainingVisit(sessionSignal, training);
+  // Cancel an unfinished first read. Once mounted, the training component
+  // owns its result and rechecks the exact same version on return.
+  const holdRead = visit === 'hidden' && !course;
   const review = useMemo(() => training && course && !local
     ? (signal:AbortSignal) => confirmPrivateCourse(supabase, owner, sessionSignal, course, signal)
     : undefined, [training, course, local, owner, sessionSignal]);
@@ -137,6 +141,7 @@ function Drafts({id, editing, owner, sessionSignal, training, beginAccountMutati
         if (!signal.aborted) setStorage(reason instanceof PrivateCoursesUnavailable ? 'unavailable' : 'failed');
       }
     }
+    if (holdRead) return;
     if (id === null && !editing) {
       // Only fetch server cards during a visible, online visit. Local drafts
       // and the search belong to this login, not to the current page request.
@@ -161,7 +166,7 @@ function Drafts({id, editing, owner, sessionSignal, training, beginAccountMutati
       sessionSignal.removeEventListener('abort', retire);
       retire();
     };
-  }, [sessionSignal, owner, id, local, editing, revision, restore]);
+  }, [sessionSignal, owner, id, local, editing, revision, restore, holdRead]);
 
   async function loadOlder() {
     if (!next || next.signal.aborted || sessionSignal.aborted || pendingPage.current) return;
@@ -259,7 +264,7 @@ function Drafts({id, editing, owner, sessionSignal, training, beginAccountMutati
           {local || storage === 'ready' ? <h1>Strecke nicht verfügbar</h1> : notice}
           {view==='detail' && (local || storage!=='loading') && <UnavailableTraining id={id} session={sessionSignal}/>}
           <Link className="aero-button" to="/routes">Meine Entwürfe</Link>
-        </> : training && course ? <Training course={course} userId={owner} sessionSignal={sessionSignal}
+        </> : training && course ? <Training course={course} visit={visit} userId={owner} sessionSignal={sessionSignal}
           beginAccountMutation={beginAccountMutation} reviewOnReturn={review} verifyAccess={!review ? undefined : async signal => {
             // The owner may have removed this version on a second device
             // while reading the safety notice or waiting for a slot.

@@ -1,4 +1,5 @@
 import { locationPermission } from './locationPermission.ts';
+import { courseForeground } from './courseForeground.ts'
 import { OWN_GPS_MAX_ACCURACY_METERS, OWN_GPS_MAX_FIX_AGE_MS } from './mapOwnGpsProximity.ts'
 import { validPoint, type Point } from '../street/geometry.ts'
 import { streetAuthPulse } from '../street/sessionPulse.ts'
@@ -10,8 +11,9 @@ type ReadPosition = typeof import('../street/position.ts').readPosition
 // a permission dialog open after cancellation, so always check the owner.
 export function courseLocation(session:AbortSignal|undefined, show:(state:CourseLocation)=>void, read:ReadPosition) {
   let active:AbortController|undefined
-  let suspended=false, closed=false, resumed=0
-  const visible=()=>!closed && !session?.aborted && !suspended && document.visibilityState==='visible'
+  let closed=false, resumed=0
+  const foreground=courseForeground()
+  const visible=()=>!closed && !session?.aborted && foreground.visible()
   function clear(note='') {
     active?.abort()
     active=undefined
@@ -21,13 +23,9 @@ export function courseLocation(session:AbortSignal|undefined, show:(state:Course
     resumed=Date.now()
     clear()
   }
-  function hide(){suspended=true;reset()}
-  function restore(){suspended=false;reset()}
   const account=(e:StorageEvent)=>{if(e.key===streetAuthPulse||e.key===null)reset()}
   if(!session)window.addEventListener('storage',account)
-  window.addEventListener('pagehide',hide)
-  window.addEventListener('pageshow',restore)
-  document.addEventListener('visibilitychange',reset)
+  const unsubscribe=foreground.subscribe(reset)
   session?.addEventListener('abort',reset)
 
   function toggle(){
@@ -79,9 +77,7 @@ export function courseLocation(session:AbortSignal|undefined, show:(state:Course
     clear()
     session?.removeEventListener('abort',reset)
     if(!session)window.removeEventListener('storage',account)
-    window.removeEventListener('pagehide',hide)
-    window.removeEventListener('pageshow',restore)
-    document.removeEventListener('visibilitychange',reset)
+    unsubscribe()
   }
   return {toggle,close}
 }

@@ -4,6 +4,10 @@ Stand 25. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## GPS-Unterbrechung und bereits erreichte Zielzeit
+
+Nach dem [Replay-Schutz](https://github.com/Tokioace/Runnit/commit/8a9ab8aa04a8ee3da57460dda76345348c19ac9c) berücksichtigt auch das [Streckentraining](street-qa.md#streckentraining-nach-dem-app-wechsel) den App-Wechsel unabhängig von der Sichtbarkeit der Seite. Das Streckenverzeichnis verwirft den Standort. Wer bei A wartet oder schon läuft, muss nach der Rückkehr neu starten. Ist das Ziel schon erreicht, bleibt die Zeit im Arbeitsspeicher. Bei privaten und geteilten Strecken erscheint sie erst nach einer erneuten Prüfung derselben Streckenversion. Die Freigabe für Community-Strecken im echten Betrieb, die tatsächliche GPS-Unterbrechung und die Abnahme auf zwei Geräten bleiben offen.
+
 ## Replay und Revanche nach der Rückkehr
 
 Auf den [Sichtschutz im iOS-Fenster](https://github.com/Tokioace/Runnit/commit/4249d88b6220809405204761370e058cd10ba79d) folgt die [Prüfung der App-Rückkehr](street-qa.md#freigabe-nach-der-rückkehr). Das Replay reagiert jetzt auch auf die Szenenereignisse von Capacitor. Die Gegenspur und der fremde Look benötigen eine frische Bestätigung. Die eigene Wiedergabe bleibt pausiert. Kontaktabfrage, Revanche, Termine und Posteingang berücksichtigen die Pause auch bei sichtbarer Seite. Die Reihenfolge der iOS-Ereignisse, der erste sichtbare Frame und der Widerruf zwischen zwei echten Geräten bleiben zu prüfen.

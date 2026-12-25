@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { WifiOff } from 'lucide-react';
 import { subscribePrivateVisit } from '../lib/contactRefresh';
+import { courseForeground } from '../lib/courseForeground';
 import Nav from '../street/ui/Nav';
 
 // Only for browsing server versions. Retire the entire detail, including
@@ -39,36 +40,30 @@ export default function VisibleCourse({session,userId,children}:{
   </main>;
 }
 
-// Training keeps its completed time in memory across the same boundary.
-// Only the view is retired while the caller rechecks the inspected version.
-export function useCourseVisibility(session:AbortSignal, enabled=true) {
-  const [visible,show]=useState(()=>document.visibilityState==='visible');
+// Observe before fetching the route or loading the lazy training screen.
+// Keep a completed attempt mounted but never show its old version on return.
+export function useTrainingVisit(session:AbortSignal, enabled:boolean) {
+  const [visit,show]=useState<'initial'|'hidden'|'returned'>(()=>courseForeground().visible()?'initial':'hidden');
   useLayoutEffect(()=>{
     if(!enabled)return;
-    let away=false;
-    const retire=()=>show(false);
+    const foreground=courseForeground();
+    const retire=()=>show('hidden');
     const suspend=()=>{
       // WebKit can deliver hide and show before React commits a batch.
-      // Unmount now so the next view must verify the account and version.
+      // Commit the interruption before any queued GPS callback can run.
       flushSync(retire);
     };
     const update=()=>{
-      if(document.visibilityState!=='visible')suspend();
-      else if(!away && !session.aborted)show(true);
+      if(!foreground.visible())suspend();
+      else if(!session.aborted)show(previous=>previous==='hidden'?'returned':previous);
     };
-    const leave=()=>{away=true;suspend();};
-    const resume=()=>{away=false;update();};
-    document.addEventListener('visibilitychange',update);
-    window.addEventListener('pagehide',leave);
-    window.addEventListener('pageshow',resume);
+    const unsubscribe=foreground.subscribe(update);
     session.addEventListener('abort',retire);
-    show(!session.aborted && document.visibilityState==='visible');
+    if(session.aborted || !foreground.visible())retire();
     return ()=>{
       session.removeEventListener('abort',retire);
-      document.removeEventListener('visibilitychange',update);
-      window.removeEventListener('pagehide',leave);
-      window.removeEventListener('pageshow',resume);
+      unsubscribe();
     };
   },[session,enabled]);
-  return (!enabled || visible) && !session.aborted;
+  return enabled ? visit : 'initial';
 }

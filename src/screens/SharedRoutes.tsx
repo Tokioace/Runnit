@@ -10,7 +10,7 @@ import CourseHeading from '../street/CourseHeading';
 import Nav from '../street/ui/Nav';
 import {CopyCourseCode,OpenCourseCode} from './SharedCourseCode';
 import AccountCourseHistory, { UnavailableTraining } from './AccountCourseHistory';
-import {useCourseVisibility} from './VisibleCourse';
+import {useTrainingVisit} from './VisibleCourse';
 
 const RouteMap = lazy(() => import('../street/RouteMap'));
 const Elevation = lazy(() => import('../street/ui/Elevation'));
@@ -137,10 +137,9 @@ export default function SharedRoutes(props:View) {
   const [attempt,retry]=useState(0);
   // Browsing already retires in StreetRoutesScreen. In training the slot
   // lease, not an offline event, determines when a run must end.
-  const visible=useCourseVisibility(props.sessionSignal,props.training);
   return <main className="aero-page rt-page account-routes" data-route-view={props.training?'run':props.id?'detail':'directory'}>
     <div className="aero-wrap st-stack">
-      {visible && <Community key={attempt} {...props} retry={()=>retry(n=>n+1)}/>}
+      <Community key={attempt} {...props} retry={()=>retry(n=>n+1)}/>
     </div>
     {!props.training&&<Nav userId={props.userId} account/>}
   </main>;
@@ -155,7 +154,17 @@ function Community({userId,sessionSignal,id,training,beginAccountMutation,retry}
   const lifetime=useRef<AbortController>();
   const reporting=useRef(false);
   const publicId=id?.slice('shared-'.length);
+  const course=rows?.[0];
+  const visit=useTrainingVisit(sessionSignal,training);
+  const holdRead=visit==='hidden' && !course;
+  const review=useMemo(()=>training && course && publicId ? async (signal:AbortSignal)=>{
+    const {courses}=await sharedCourses(supabase,userId,sessionSignal,{action:'get',id:publicId},signal);
+    const latest=courses[0];
+    return latest.name===course.name && latest.meters===course.meters &&
+      JSON.stringify(latest.points)===JSON.stringify(course.points);
+  } : undefined,[training,course,publicId,userId,sessionSignal]);
   useLayoutEffect(()=>{
+    if(holdRead)return;
     const controller=lifetime.current=new AbortController();
     const {signal}=controller;
     const stop=()=>controller.abort();
@@ -174,11 +183,11 @@ function Community({userId,sessionSignal,id,training,beginAccountMutation,retry}
     }
     if(!sessionSignal.aborted)void fetchCourses();
     return ()=>{sessionSignal.removeEventListener('abort',stop);stop();};
-  },[userId,id,publicId,training,sessionSignal]);
+  },[userId,id,publicId,training,sessionSignal,holdRead]);
 
   const cards=useMemo(()=>rows?.map(c=>courseCard(c,'Community',false))??[],[rows]);
-  const course=rows?.[0];
   const stops=useMemo(()=>course&&[course.points[0],course.points[course.points.length-1]],[course]);
+  if(holdRead)return null;
   // Hide the path and its actions immediately. A lost acknowledgement can
   // mean this version is already blocked for the reporting account.
   if(report==='busy'||report==='error')return <section className="aero-glass st-box rt-sharing rt-disconnected">
@@ -205,15 +214,12 @@ function Community({userId,sessionSignal,id,training,beginAccountMutation,retry}
     <MyShares userId={userId} sessionSignal={sessionSignal}/>
   </CourseDirectory>;
   if(!course)return null;
-  if(training)return <Training course={course} userId={userId} sessionSignal={sessionSignal}
-    beginAccountMutation={beginAccountMutation} verifyAccess={async signal=>{
+  if(training)return <Training course={course} visit={visit} userId={userId} sessionSignal={sessionSignal}
+    beginAccountMutation={beginAccountMutation} reviewOnReturn={review} verifyAccess={async signal=>{
       // The owner can withdraw while the runner reads the safety notice.
       // Discard the old preview before any GPS or slot request on failure.
       try{
-        const {courses}=await sharedCourses(supabase,userId,sessionSignal,{action:'get',id:publicId!},signal);
-        const latest=courses[0];
-        if(latest.name===course.name && latest.meters===course.meters &&
-           JSON.stringify(latest.points)===JSON.stringify(course.points))return true;
+        if(review && await review(signal))return true;
       }catch{ /* a missing or inconclusive read cannot admit the attempt */ }
       if(!signal.aborted && !sessionSignal.aborted){load(undefined);fail(true);}
       return false;

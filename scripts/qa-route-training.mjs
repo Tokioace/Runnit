@@ -36,7 +36,8 @@ const browser = await chromium.launch({executablePath:process.env.STREET_QA_BROW
 try {
   await inspectRouteStorageRetry(browser,root,output,{session,origin,backend})
   await inspectSharedCourses(browser,root,resolve(output,'shared'),resolve(output,'..'))
-  for (const scenario of ['finish','removed','removed-after-claim','mismatched','duel','recovery','missing-slot','unknown-slot','claim-denied','renew-denied','expired-slot','lost','permission','late-denial','cancel','background','unavailable-history','history']) {
+  for (const scenario of ['finish','shared-finish','removed','removed-after-claim','mismatched','duel','recovery','missing-slot','unknown-slot','claim-denied','renew-denied','expired-slot','lost','permission','late-denial','cancel','background','unavailable-history','history']) {
+    const shared=scenario==='shared-finish'
     const unavailable=scenario==='unavailable-history'
     const history=unavailable || scenario==='history'
     // Both paths are twelve equal steps long. For the ghost, retrace the
@@ -127,6 +128,19 @@ try {
           return route.fulfill({json:{ok:false,generation:null,ttl_ms:0}})
         const ttl_ms=probing || action==='release' ? 0 : scenario==='expired-slot' ? 7500 : 60000
         return route.fulfill({json:{ok:true,generation,ttl_ms}})
+      }
+      if(shared && req.method()==='POST' && url.href===backend+'/rest/v1/rpc/shared_courses' &&
+          req.headers().authorization==='Bearer '+session.access_token &&
+          isDeepStrictEqual(req.postDataJSON(),{p_action:'get',p_id:id,p_course:null})){
+        reads++
+        if(pendingRead?.kind==='detail' && pendingRead.verified){
+          verifiedReads.push('detail')
+          pendingRead=undefined
+        }else if(!pendingRead && checks.at(-1)==='identity')checks.push('version')
+        else errors.push('Unverified course access')
+        if(resumeHold)await resumeHold.promise
+        const path=unavailableReply==='changed'?points.toReversed():points
+        return route.fulfill({json:{ok:true,items:[{id,name:course.name,meters:course.meters,points:path}]}})
       }
       if (req.method()==='GET') {
         if (url.origin===origin && !path.startsWith('/api/')) {
@@ -691,7 +705,7 @@ try {
       localStorage.setItem(key,finish)
     },[hintKey,duel,legacyKey,oldFinish])
     expectPrivate('detail')
-    await page.goto(origin+'/routes?run='+id)
+    await page.goto(origin+'/routes?run='+(shared?'shared-':'')+id)
     await phase('idle')
     assert.ok(reads>0)
     assert.ok(await start.isDisabled())
@@ -855,6 +869,50 @@ try {
         assert.deepEqual(await calls(),{watch:0,clear:[],single:0},'GPS must wait for claim confirmation')
       } finally { claimGate.resolve() }
     }else await start.click()
+    if(shared){
+      await phase('waiting')
+      assert.deepEqual(checks,admitted)
+      const released=page.waitForResponse(r=>sent('release')(r.request()))
+      for(let i=0;i<=12;i++)await fix(i)
+      await phase('finished')
+      await released
+      assert.match(await panel.innerText(),/0:12,00/)
+      const before=await calls()
+      assert.deepEqual(before.clear,[0])
+      assert.equal(before.watch,1)
+      for(const changed of [false,true]){
+        unavailableReply=changed?'changed':undefined
+        expectPrivate('detail')
+        resumeHold=Promise.withResolvers()
+        try{
+          assert.ok(await panel.evaluate(el=>{
+            document.dispatchEvent(new Event('pause'))
+            const hidden=!el.isConnected
+            document.dispatchEvent(new Event('resume'))
+            return hidden
+          }))
+          await page.getByText('Freigabe wird geprüft …',{exact:true}).waitFor()
+          assert.doesNotMatch(await page.locator('main.account-routes').innerText(),/Aero Park|0:12,00/)
+        }finally{resumeHold.resolve();resumeHold=undefined}
+        if(!changed){
+          await phase('finished')
+          assert.match(await panel.innerText(),/0:12,00/)
+          await captureResume('shared-finish')
+        }else{
+          await page.getByText('Diese Streckenversion ist nicht mehr verfügbar.',{exact:true}).waitFor()
+          assert.equal(await panel.count(),0)
+          assert.doesNotMatch(await page.locator('main.account-routes').innerText(),/Aero Park|0:12,00/)
+        }
+      }
+      assert.deepEqual(verifiedReads,['detail','detail','detail'])
+      assert.deepEqual(await calls(),before)
+      assert.deepEqual(checks,[...admitted,'release'])
+      await noStorage()
+      assert.deepEqual(errors,[])
+      await page.close()
+      console.log('Shared finish survived app switch only for the same course, no repeat GPS or reservation')
+      continue
+    }
     if (scenario==='duel') {
       await phase('error')
       await page.getByRole('link',{name:'Zur Duellkarte'}).waitFor()
@@ -1007,7 +1065,28 @@ try {
         if (scenario==='background') {
           resumeHold=Promise.withResolvers()
           try{
-            await Promise.all([page.waitForRequest(sent('release')),suspendTraining()])
+            const before=reads
+            const release=page.waitForRequest(sent('release'))
+            await panel.evaluate(el=>{
+              const audio=document.createElement('audio')
+              el.append(audio)
+              audio.dispatchEvent(new Event('pause',{bubbles:true}))
+              audio.remove()
+              if(!el.isConnected||window.gpsCalls.clear.length)throw Error('Media pause stopped training')
+              document.dispatchEvent(new Event('pause'))
+              if(el.isConnected||window.gpsCalls.clear.length!==1)throw Error('GPS still active after Capacitor pause')
+              window.fix(12)
+              window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}))
+              window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}))
+            })
+            await release
+            await page.locator('dialog.runnit-session-check').waitFor({state:'hidden'})
+            await page.clock.fastForward(250)
+            assert.equal(reads,before,'Page restoration lifted the app pause')
+            assert.equal(await panel.count(),0)
+            assert.deepEqual((await calls()).clear,[0])
+            expectPrivate('detail')
+            await page.evaluate(()=>document.dispatchEvent(new Event('resume')))
             await page.getByText('Private Strecke wird geprüft …',{exact:true}).waitFor()
             await page.evaluate(()=>window.fix(12))
             assert.equal(await panel.count(),0)
@@ -1046,6 +1125,17 @@ try {
       assert.equal(await safety.isChecked(),false)
       assert.ok(await start.isDisabled())
       await safety.check()
+      // The WebView may deliver only the foreground event. A safety
+      // confirmation from before the app switch must not enable a start.
+      expectPrivate('detail')
+      assert.ok(await panel.evaluate(el=>{
+        document.dispatchEvent(new Event('resume'))
+        return !el.isConnected
+      }))
+      await phase('error')
+      assert.equal(await safety.isChecked(),false)
+      assert.ok(await start.isDisabled())
+      await safety.check()
       unavailableReply='gone'
       await suspendTraining()
       await page.getByText('Diese Streckenversion ist nicht mehr verfügbar.',{exact:true}).waitFor()
@@ -1056,10 +1146,10 @@ try {
       await page.getByRole('link',{name:'Meine Strecken',exact:true}).click({trial:true})
       assert.equal((await calls()).watch,1)
       assert.deepEqual(checks,expected)
-      assert.deepEqual(verifiedReads,['detail','detail','detail'])
+      assert.deepEqual(verifiedReads,['detail','detail','detail','detail'])
       assert.deepEqual(errors,[])
       await page.close()
-      console.log('Interrupted training released once, ignored the late fix and hid the removed course')
+      console.log('Capacitor pause retired GPS before pageshow, released once, ignored late fixes and reset consent even on standalone resume')
       continue
     }
     if(scenario==='finish'){

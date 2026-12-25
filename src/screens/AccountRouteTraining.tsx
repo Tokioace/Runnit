@@ -26,11 +26,11 @@ import RouteTrace from '../street/RouteTrace';
 import ResultCard from '../street/ui/ResultCard';
 import { FinishHero } from '../street/ui/FinishBoard';
 import { CoursePreview } from '../street/ui/RacePreview';
-import { useCourseVisibility } from './VisibleCourse';
 import '../styles/accountRouteTraining.css';
 
 type Props = {
   course: DraftCourse;
+  visit: 'initial'|'hidden'|'returned';
   userId: string;
   sessionSignal: AbortSignal;
   beginAccountMutation: () => () => void;
@@ -48,7 +48,7 @@ const storageError = 'Lokale Renndaten nicht lesbar. Prüfe den Speicherzugriff 
 const clockError = 'Zielzeit lokal gesichert. Prüfe die automatische Uhrzeit am Gerät und öffne die Karte.';
 const duelError = 'Prüfe zuerst dein Duell und den letzten Zieleinlauf auf der Karte.';
 
-export default function AccountRouteTraining({course, userId, sessionSignal, beginAccountMutation, verifyAccess, reviewOnReturn}: Props) {
+export default function AccountRouteTraining({course, visit, userId, sessionSignal, beginAccountMutation, verifyAccess, reviewOnReturn}: Props) {
   const storageLabel = useId();
   const optional = useId();
   const [remember, setRemember] = useState(false);
@@ -87,18 +87,21 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
     routePoints:course.points, routeDistances, progressM:distance, remainingM:running && progressReady ? remaining : null});
 
   const back = '/routes?id='+encodeURIComponent(course.id);
-  const visible = useCourseVisibility(sessionSignal, !!reviewOnReturn);
-  const [review, setReview] = useState<'ready'|'pending'|'missing'|'failed'>('ready');
+  const visible = visit !== 'hidden' && !sessionSignal.aborted;
+  // The initial request or lazy component itself can span an app switch.
+  const [review, setReview] = useState<'ready'|'pending'|'missing'|'failed'>(
+    reviewOnReturn && visit!=='initial' ? 'pending' : 'ready');
   useLayoutEffect(() => {
-    if (!reviewOnReturn || sessionSignal.aborted) return;
+    if (sessionSignal.aborted) return;
     if (!visible) {
-      // The active attempt has its own synchronous GPS and slot cleanup.
-      // Clear start consent even when still reading the safety briefing.
-      agree(false);
-      setReview('pending');
+      // Retire GPS and the exact slot synchronously, including a pending
+      // admission. A finished attempt has no controller, keep its result.
+      if (current.current) reset('Training im Hintergrund unterbrochen.');
+      else agree(false);
+      if (reviewOnReturn) setReview('pending');
       return;
     }
-    if (review !== 'pending') return;
+    if (!reviewOnReturn || review !== 'pending') return;
     const request = new AbortController();
     const retire = () => request.abort();
     sessionSignal.addEventListener('abort', retire);
@@ -154,7 +157,6 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
     const background = () => {
       if (!signal.aborted) reset('Training im Hintergrund unterbrochen.');
     };
-    const visibility = () => { if (document.visibilityState !== 'visible') background(); };
     const clearWatch = (id:number) => {
       try { navigator.geolocation.clearWatch(id); } catch { /* Retired callbacks are also gated below. */ }
     };
@@ -162,13 +164,9 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
       current.current = undefined;
       training?.stop();
       window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', visibility);
-      window.removeEventListener('pagehide', background);
       window.removeEventListener('storage', valid);
       if (watch !== undefined) clearWatch(watch);
     }, {once:true});
-    document.addEventListener('visibilitychange', visibility);
-    window.addEventListener('pagehide', background);
     window.addEventListener('storage', valid);
 
     function valid() {
@@ -308,7 +306,7 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
 
   if (!visible) return null;
   if (review !== 'ready') return <section className="st-stack st-box aero-glass" aria-label="Streckenprüfung">
-    <p role="status">{review === 'pending' ? 'Private Strecke wird geprüft …' :
+    <p role="status">{review === 'pending' ? (course.id.startsWith('shared-') ? 'Freigabe wird geprüft …' : 'Private Strecke wird geprüft …') :
       review === 'missing' ? 'Diese Streckenversion ist nicht mehr verfügbar.' : 'Strecke konnte nicht geprüft werden.'}</p>
     {review === 'failed' && <button className="aero-cta" type="button" onClick={()=>setReview('pending')}>Erneut prüfen</button>}
     <Link className="aero-button" to="/routes" replace>Meine Strecken</Link>
