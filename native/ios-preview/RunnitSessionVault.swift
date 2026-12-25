@@ -11,6 +11,47 @@ import UniformTypeIdentifiers
 import CoreLocation
 #endif
 
+// The switcher can snapshot a window before WebKit delivers visibilitychange.
+// Cover this scene synchronously, including any presented app controllers.
+// Never capture, blur or retain a copy of the account or replay underneath.
+extension SceneDelegate {
+    private func coverForSnapshot(_ scene: UIScene) {
+        guard let window = window, window.windowScene === scene else { return }
+        let cover = runnitSnapshotCover ?? UILabel(frame: window.bounds)
+        cover.frame = window.bounds
+        cover.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        cover.backgroundColor = UIColor(red: 0.016, green: 0.078, blue: 0.153, alpha: 1)
+        cover.isOpaque = true
+        cover.isUserInteractionEnabled = true
+        cover.accessibilityViewIsModal = true
+        cover.text = "RUNNIT"
+        cover.font = .systemFont(ofSize: 28, weight: .heavy)
+        cover.textAlignment = .center
+        cover.textColor = .white
+        if cover.superview !== window {
+            window.addSubview(cover)
+            runnitSnapshotCover = cover
+        } else {
+            window.bringSubviewToFront(cover)
+        }
+    }
+
+    func sceneWillResignActive(_ scene: UIScene) {
+        coverForSnapshot(scene)
+    }
+
+    func sceneDidEnterBackground(_ scene: UIScene) {
+        // A presentation can finish between deactivation and the snapshot.
+        coverForSnapshot(scene)
+    }
+
+    func sceneDidBecomeActive(_ scene: UIScene) {
+        guard window?.windowScene === scene else { return }
+        runnitSnapshotCover?.removeFromSuperview()
+        runnitSnapshotCover = nil
+    }
+}
+
 // Build 951 stored exactly one byte here. A locked/unreadable file must
 // never be mistaken for an uninstall and wipe the shared auth service.
 enum RunnitInstallation {

@@ -4,6 +4,10 @@ Stand 25. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Privatsphäre beim Wechsel zwischen Apps
+
+Der Stand [01107a82](https://github.com/Tokioace/Runnit/commit/01107a828d067b374ead73ddb065f5e8e46ba6f1) bestand die [isolierte Prüfung über 50, 60 und 100 m](https://github.com/Tokioace/Runnit/actions/runs/51795203987/job/160125506226). Für den Wechsel aus dem Replay gibt es jetzt einen [Sichtschutz im iOS-Fenster](street-qa.md#sichtschutz-beim-app-wechsel). Er deckt auch Profil und private Karte ab, während die Szene inaktiv ist. Die Webansicht verwaltet die Freigabe beider Laufspuren weiterhin separat. Die tatsächliche Systemvorschau und die Rückkehr aus Dialogen bleiben am Gerät zu prüfen.
+
 ## 1v1 über alle drei Sprintdistanzen
 
 Die [isolierte Prüfung](street-qa.md#drei-distanzen-nach-dem-widerruf) verbindet die 50- und 100-m-Zieleinläufe aus dem Mischbetrieb der beiden App-Stände mit dem 60-m-Fotofinish. Beide Testkonten öffnen die Replays mit getrennter Zustimmung zum Profil-Look und lesen nach dem Widerruf die Ergebnisse, Siege und Bestzeiten erneut. Die Fortschrittsdaten im Replay sind simuliert. Die Prüfung umfasst weder Live-Konten noch eine Messung im Freien.

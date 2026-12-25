@@ -1,5 +1,12 @@
 # Lokale Abnahme für Street Rivals
 
+## Sichtschutz beim App-Wechsel
+
+1. Mit Swift und Python `python3 native/ios-preview/tests/test_verify_ios_assets.py` ausführen. Die Prüfung verwendet die [installierten Szenenmethoden](../native/ios-preview/RunnitSessionVault.swift) und [synthetische Fenster](../native/ios-preview/tests/snapshotWindows.swift). Fremde Szenen dürfen den Schutz weder setzen noch aufheben. Bei zwei Hintergrundmeldungen muss eine einzige Abdeckung vor dem zuletzt erschienenen Dialog liegen. Nach der Aktivierung müssen beide ursprünglichen Ansichten erhalten sein.
+2. Im signierten Build ein Testprofil, eine private Karte und das gemeinsame Replay nacheinander öffnen. Aus jeder Ansicht in die iOS-App-Übersicht wechseln. Erwartet wird eine dunkelblaue Fläche mit RUNNIT. Auf dem iPad auch nach einer Größenänderung und im Querformat auf sichtbare Ränder achten. Keine persönlichen Daten als Nachweis speichern.
+3. Nach einem kurzen Wechsel ins Kontrollzentrum, einem Systemdialog und dem Entsperren prüfen, ob der Sichtschutz verschwindet. Navigation, Zeitkarte und VoiceOver müssen wieder erreichbar sein. Den Teilen-Dialog abbrechen und die ursprüngliche Ansicht kontrollieren. Die Abdeckung erstellt selbst kein Bildschirmfoto und verhindert keine manuellen Screenshots.
+4. Im gemeinsamen Replay während des App-Wechsels am zweiten Gerät die Freigabe widerrufen. Auf dem ersten Gerät nach der Rückkehr dürfen Spur und Profil-Look des Rivalen nicht erneut erscheinen. Die eigene Zielzeit muss erhalten bleiben. Die Sichtprüfung und die erneute Serverprüfung getrennt protokollieren.
+
 ## Drei Distanzen nach dem Widerruf
 
 1. In der bestehenden isolierten SQL-Prüfung ergänzt [test-sprint-http.sh](../scripts/test-sprint-http.sh) vor dem HTTP-Zugriff zwei abgeschlossene Duelle über das vorhandene [SQL-Szenario](../db/release-candidates/test_sprint_mixed_finishes.sql). Beim 50-m-Lauf startet die ältere App als Gastgeber, beim 100-m-Lauf als Herausforderer. Der ursprüngliche Testbestand bleibt für den Vergleich erhalten.

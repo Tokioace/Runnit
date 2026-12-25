@@ -23,6 +23,9 @@ PURPOSES = {
     "NSMotionUsageDescription": "RUNNIT verwendet Bewegungssensoren zur experimentellen Schritt- und Sprintmessung.",
 }
 REQUIRED = ("RunnitBridgeViewController()", "registerPluginInstance(RunnitSessionVault())",
+            "private weak var runnitSnapshotCover: UILabel?", "extension SceneDelegate {",
+            "func sceneWillResignActive(", "func sceneDidEnterBackground(", "func sceneDidBecomeActive(",
+            "window.addSubview(cover)", "runnitSnapshotCover?.removeFromSuperview()",
             "registerPluginInstance(RunnitSensorProbe())", "registerPluginInstance(RunnitTimeCard())",
             "registerPluginInstance(RunnitHaptics())", "class RunnitHaptics: CAPPlugin, CAPBridgedPlugin",
             "class RunnitTimeCard: CAPPlugin, CAPBridgedPlugin", "struct RunnitSprintEstimator",

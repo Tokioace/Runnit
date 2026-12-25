@@ -21,7 +21,18 @@ WORKFLOW = {"GITHUB_ACTIONS": "true", "GITHUB_RUN_NUMBER": "1002", "GITHUB_SHA":
 
 
 class NativeBridgeTest(unittest.TestCase):
+    template = """class SceneDelegate: UIResponder, UIWindowSceneDelegate {
+    var window: UIWindow?
+    func connect() {
+        window?.rootViewController = CAPBridgeViewController()
+    }
+}
+"""
+
     def setUp(self):
+        self.scene = self.install(self.template)
+
+    def install(self, template):
         folder = Path(__file__).resolve().parents[1]
         install_spec = importlib.util.spec_from_file_location(
             "install_ios_vault", folder.parents[1] / "scripts/install-ios-vault.py")
@@ -29,13 +40,45 @@ class NativeBridgeTest(unittest.TestCase):
         install_spec.loader.exec_module(installer)
         with tempfile.TemporaryDirectory() as temp:
             scene = Path(temp) / "SceneDelegate.swift"
-            scene.write_text("window?.rootViewController = CAPBridgeViewController()")
+            scene.write_text(template)
             installer.install(scene, folder / "RunnitSessionVault.swift", folder / "RunnitSensorProbe.swift",
                               folder / "RunnitSprintEstimator.swift")
-            self.scene = scene.read_text()
+            return scene.read_text()
 
     def test_installer_preserves_all_native_bridges(self):
         verifier.validate_bridge_scene(self.scene)
+
+    def test_unknown_snapshot_lifecycle_requires_review(self):
+        for conflict in ("sceneWillResignActive", "sceneDidBecomeActive", "sceneDidEnterBackground"):
+            with self.assertRaisesRegex(ValueError, "Unexpected Capacitor"):
+                self.install(self.template + f"extension SceneDelegate {{ func {conflict}(_ scene: UIScene) {{}} }}")
+        for fragment in ("    var window: UIWindow?\n", "window?.rootViewController = CAPBridgeViewController()"):
+            for replacement in ("", fragment * 2):
+                with self.assertRaisesRegex(ValueError, "Unexpected Capacitor"):
+                    self.install(self.template.replace(fragment, replacement))
+
+    def test_missing_or_duplicate_snapshot_protection_is_rejected(self):
+        for marker in ("private weak var runnitSnapshotCover: UILabel?", "func sceneWillResignActive(",
+                       "func sceneDidBecomeActive(", "func sceneDidEnterBackground(",
+                       "window.addSubview(cover)", "runnitSnapshotCover?.removeFromSuperview()"):
+            for modified in (self.scene.replace(marker, ""), self.scene + marker):
+                with self.assertRaisesRegex(AssertionError, "missing or duplicate"):
+                    verifier.validate_bridge_scene(modified)
+
+    @unittest.skipUnless(shutil.which("swiftc"), "Swift compiler required")
+    def test_installed_switcher_callbacks_with_synthetic_windows(self):
+        # Exercise the installed extension without an iOS SDK. Only UIKit can
+        # verify real snapshot timing, visual opacity and system presentations.
+        start = self.scene.index("extension SceneDelegate {")
+        end = self.scene.index("enum RunnitInstallation {", start)
+        harness = Path(__file__).with_name("snapshotWindows.swift").read_text()
+        delegate = self.scene[:self.scene.index("    func connect()")] + "}\n"
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp)
+            source = path / "main.swift"
+            source.write_text(harness.replace("// Installed delegate", delegate + self.scene[start:end]))
+            subprocess.run(["swiftc", source, "-o", path / "check"], cwd=path, check=True)
+            subprocess.run([path / "check"], cwd=path, check=True)
 
     def test_vault_checks_installation_before_resetting_the_service(self):
         self.assertIn("try RunnitInstallation.prepare(in: folder) {", self.scene)
