@@ -1968,9 +1968,12 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
       // A slow list can outlast the countdown on relaunch. Check the stored
       // ID first, but only a saved finish may keep bypassing discovery.
       const activeRace = activeDuelIdRef.current;
-      const savedFinish = activeRace !== null && !street && readPendingDuelId(authUser.id) === activeRace;
-      const probeHint = firstRecovery && !street && !savedFinish && directDuelId === null &&
-        activeRace !== null && unconfirmedRecoveryHintRef.current === activeRace;
+      // Only a freshly readable hint may skip the list. A locked finish
+      // slot or clock conflict can hide a receipt for a different duel.
+      const stored = activeRace !== null && !street ? inspectDuelRecovery(authUser.id) : null;
+      const savedFinish = activeRace !== null && stored?.pending === activeRace;
+      const probeHint = firstRecovery && directDuelId === null && activeRace !== null &&
+        unconfirmedRecoveryHintRef.current === activeRace && stored?.hint === activeRace;
       firstRecovery = false;
       const direct = savedFinish || probeHint || (activeRace !== null &&
         activeRace === directDuelId && unconfirmedRecoveryHintRef.current !== activeRace);

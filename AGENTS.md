@@ -14,7 +14,7 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
-Bei der [Rückkehr zum gespeicherten Duell](docs/street-qa.md#rückkehr-zum-gespeicherten-duell) den ersten Statusabruf und die noch offene Bereitschaft des zweiten Kontos prüfen. Nach dem Neuladen darf der Gastgeber keine weitere Bereitschaft senden müssen. Der echte Kaltstart mit bestehender Anmeldung auf zwei iPhones steht aus.
+Bei der [Rückkehr zum gespeicherten Duell](docs/street-qa.md#rückkehr-zum-gespeicherten-duell) den ersten Statusabruf und die noch offene Bereitschaft des zweiten Kontos prüfen. Nach dem Neuladen darf der Gastgeber keine weitere Bereitschaft senden müssen. Bei gesperrtem Speicher und Uhrkonflikt beide Listenabfragen erhalten und keine andere ID übernehmen. Der echte Kaltstart mit bestehender Anmeldung auf zwei iPhones steht aus.
 
 Beim [Wechsel von der Karte ins Rennmenü](docs/street-qa.md#wechsel-von-der-karte-ins-rennmenü) eine verspätete Antwort und einen laufenden Statusabruf getrennt prüfen. Nach Abmeldung darf der neue Login keine alte Sperre erben. Anschließend die Kartenliste im Querformat prüfen.
 

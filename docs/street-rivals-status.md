@@ -8,7 +8,9 @@ Stand 25. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 Beim Öffnen der Karte konnte die Suche in der Duellliste den Abruf des gespeicherten Rennens um bis zu 15 Sekunden verzögern. Der [neue Test](street-qa.md#rückkehr-zum-gespeicherten-duell) zeigte zuerst diese Reihenfolge. Die reguläre App liest jetzt zuerst den Status der gespeicherten ID mit einem Zeitlimit von drei Sekunden. Bei einer leeren Antwort folgt die Suche samt erneuter Prüfung der ursprünglichen ID. Eine lokal gesicherte Zielzeit hat weiterhin Vorrang.
 
-Nach der Änderung bestanden 254 gezielte Tests aus 42 Dateien und die Typprüfung. Der zusätzliche Browserfall verwendet zwei simulierte Konten und ein neu geladenes Dokument. Der echte Neustart mit iOS-Schlüsselbund, Netzwechsel und beiden Geräten bleibt offen.
+Der [Browserlauf für 31bb9ec1](https://github.com/Tokioace/Runnit/actions/runs/51728239348/job/159910903682) bestätigte das 60-m-Duell mit zwei simulierten Konten nach dem Neuladen. Die Bereitschaft blieb ohne zweiten Schreibversuch bestehen. Bei gesperrtem Speicher fehlte danach im separaten Realtime-Test eine der beiden erwarteten Listenabfragen. Der lokale Test reproduzierte den Fehler.
+
+Die App zieht die gespeicherte ID nur noch dann vor, wenn sie die Zielzeitspeicher und die passende ID beim Abruf lesen kann. Bei einer Sperre oder einem Uhrkonflikt bleibt die Suche aktiv, während die Übernahme eines anderen Rennens gesperrt bleibt. 255 gezielte Tests aus 42 Dateien und die Typprüfung bestanden. Der echte Neustart mit iOS-Schlüsselbund, Netzwechsel und beiden Geräten bleibt offen.
 
 ## Wechsel von der Karte ins Rennmenü
 

@@ -251,7 +251,7 @@ test('a local Ready attempt switches only a confirmed lobby to time-bounded exac
    return query;
   }};
   const scope={createDuelRecoveryQueue,isCurrentRecovery,supabase,active:true,finishAccountRef:{current:'host'},
-   authUser:{id:'host'},recoveryController,directDuelId:'race',pendingReady:null,street:false,readPendingDuelId:()=>null,previewRevisionRef:{current:0},recoveryRevisionRef:{current:0},
+   authUser:{id:'host'},recoveryController,directDuelId:'race',pendingReady:null,street:false,inspectDuelRecovery:()=>({pending:null,hint:null}),previewRevisionRef:{current:0},recoveryRevisionRef:{current:0},
    activeDuelIdRef:{current:'race'},unconfirmedRecoveryHintRef:{current:hint},
    streetRace:true,reserveStoredDuel(){},setPreviewMatchClear(){},applyMatchedDuel:row=>updates.push(row),
    withRequestDeadline:(request,ms,parent)=>{budgets.push(ms);return withRequestDeadline(request,15,parent);}};
@@ -279,7 +279,7 @@ test('a saved finish on restart bypasses discovery only for the same account and
    authUser:{id:'owner'},recoveryController:new AbortController(),directDuelId:null,street:false,
    previewRevisionRef:{current:0},recoveryRevisionRef:{current:0},activeDuelIdRef:{current:'race'},
    unconfirmedRecoveryHintRef:{current:'race'},streetRace:true,reserveStoredDuel(){},setPreviewMatchClear(){},
-   readPendingDuelId:owner=>{readers.push(owner);return saved;},
+   inspectDuelRecovery:owner=>{readers.push(owner);return {pending:saved,hint:null};},
    showCompletedDuel:record=>updates.push(record),
    withRequestDeadline:async(request,ms)=>{budgets.push(ms);return request(new AbortController().signal);},
    supabase:{from(table){
@@ -359,7 +359,7 @@ test('only a new exact negative Ready read releases the matching failed gesture'
    host_user_id:'host',challenger_user_id:'peer',host_ready:owner!=='host',challenger_ready:owner!=='peer'}
   let error=failed,result,updates=0
   const scope={createDuelRecoveryQueue,isCurrentRecovery,active:true,finishAccountRef:{current:owner},authUser:{id:owner},
-   recoveryController:new AbortController(),directDuelId:'race',street:false,streetRace:true,readPendingDuelId:()=>null,
+   recoveryController:new AbortController(),directDuelId:'race',street:false,streetRace:true,inspectDuelRecovery:()=>({pending:null,hint:null}),
    previewRevisionRef:{current:0},recoveryRevisionRef:{current:0},activeDuelIdRef:{current:'race'},
    unconfirmedRecoveryHintRef:{current:null},reserveStoredDuel(){},applyMatchedDuel(){updates++},
    setReadyError:fn=>{error=fn(error)},withRequestDeadline:async()=>result}
@@ -406,7 +406,7 @@ test('relaunch reads the reserved duel before discovery and falls back only afte
   const calls=[],updates=[],budgets=[]
   let result={data:row,error:null},discovery={data:null,error:true}
   const scope={createDuelRecoveryQueue,isCurrentRecovery,active:true,finishAccountRef:{current:owner},authUser:{id:owner},
-   recoveryController:new AbortController(),directDuelId:null,street:false,streetRace:true,readPendingDuelId:()=>null,
+   recoveryController:new AbortController(),directDuelId:null,street:false,streetRace:true,inspectDuelRecovery:()=>({pending:null,hint:'race'}),
    previewRevisionRef:{current:0},recoveryRevisionRef:{current:0},activeDuelIdRef:{current:'race'},
    unconfirmedRecoveryHintRef:{current:'race'},reserveStoredDuel(){},applyMatchedDuel:r=>updates.push(r),
    setPreviewMatchClear(){},pendingReady:null,endedDuelIdsRef:{current:new Set()},completedDuelIdsRef:{current:new Set()},
@@ -459,4 +459,32 @@ test('relaunch reads the reserved duel before discovery and falls back only afte
   assert.deepEqual(updates,[next])
   stale.close()
  }
+})
+
+test('locked finish storage and clock holds keep both list reads without probing a different stored ID',async()=>{
+ const source=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8')
+ const start=source.indexOf('let firstRecovery = true;')
+ const block=source.slice(start,source.indexOf('requestMatchRecoveryRef.current = queue.request;',start))
+ const reads=[],errors=[],holds=[]
+ let hold='unavailable'
+ const scope={createDuelRecoveryQueue:task=>createDuelRecoveryQueue(()=>task().catch(error=>errors.push(error))),
+  isCurrentRecovery,active:true,finishAccountRef:{current:'host'},authUser:{id:'host'},
+  recoveryController:new AbortController(),directDuelId:null,street:false,streetRace:true,
+  previewRevisionRef:{current:0},recoveryRevisionRef:{current:0},activeDuelIdRef:{current:'other'},
+  unconfirmedRecoveryHintRef:{current:'other'},reserveStoredDuel(){holds.push(hold);return hold},
+  inspectDuelRecovery:()=>({pending:null,hint:null,hold}),
+  withRequestDeadline:async request=>request(new AbortController().signal),
+  supabase:{from(){
+   const q={select:()=>q,eq:(key,value)=>{reads.push([key,value]);return q},or:()=>q,order:()=>q,limit:()=>q,
+    abortSignal:()=>q,maybeSingle:()=>({data:null,error:null})}
+   return q
+  }}}
+ const queue=new Function(...Object.keys(scope),block+'return queue;')(...Object.values(scope))
+ await queue.requestAndWait()
+ hold='clock'
+ await queue.requestAndWait()
+ queue.close()
+ assert.deepEqual(errors,[])
+ assert.deepEqual(holds,['unavailable','clock'])
+ assert.deepEqual(reads,[['status','matched'],['status','matched']])
 })
