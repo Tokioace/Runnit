@@ -1,5 +1,13 @@
 # Lokale Abnahme für Street Rivals
 
+## Neues Konto nach der Wiederherstellung
+
+Auf der isolierten PostgreSQL-17-Instanz prüft `test_sprint_new_runner.sql` nach dem letzten Neustart die Profilanlage durch den Auth-Dienst. Das neue Testkonto hat keinen Anzeigenamen. Es erhält einen neutralen Namen und nimmt nicht automatisch an der Rangliste teil. Die zwei übernommenen Laufverläufe bleiben privat.
+
+Mit der Datenbankrolle der App alle 16 Street-Aufrufe prüfen. Eine private Strecke anlegen und nur als Eigentümer löschen. Posteingang, Kontakte, Kalender und Crews müssen leer sein. Ohne Kontakt oder Freigabe müssen Termin, Check-in, Chats und Meldungen abgewiesen werden. Anschließend die Transaktion zurückrollen und alle 13 Tabellen mit dem vorherigen Stand vergleichen.
+
+Die Probe erzeugt keine E-Mail, keine echte Sitzung und keine Freigabe für Nachrichten. Den echten Anmeldeweg und die Zuordnung zu den alten Konten nach der genehmigten Umstellung auf zwei Geräten gesondert prüfen.
+
 ## Duellabbruch bei Netzverlust
 
 1. Nach der ersten bestätigten Zeit die Abbruchfrage öffnen, die App verlassen und die Ergebnisabfrage bei der Rückkehr verzögern. Die Frage muss verschwinden. Die eigene Zeit bleibt stehen. Der Status des Gegners bleibt bis zur neuen Antwort unbekannt.

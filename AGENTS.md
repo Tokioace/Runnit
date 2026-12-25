@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Den [Einstieg nach der Wiederherstellung](docs/street-qa.md#neues-konto-nach-der-wiederherstellung) für beide bestehenden Konten und ein neues Konto getrennt bewerten. Der isolierte Datenbanktest ruft die 16 Street-Funktionen mit der App-Rolle auf. Echte Anmeldung, gesicherte Datenübernahme und Installation auf RUNNIT-BETA bleiben getrennte Schritte.
+
 Den [Duellabbruch bei Netzverlust](docs/street-qa.md#duellabbruch-bei-netzverlust) auf zwei iPhones prüfen. Beim Wechsel in den Hintergrund die offene Abbruchfrage schließen. Während einer verzögerten Anmeldung auf dem zweiten Gerät ins Ziel laufen. Ein alter Tastendruck darf nach der Rückkehr keine Änderung auslösen.
 
 Die [Zielzeit nach dem App-Wechsel](docs/street-qa.md#zielzeit-nach-dem-app-wechsel) bei unterbrochener Bestätigung auf zwei iPhones prüfen. Eine alte leere Antwort darf nach der Rückkehr kein zweites Senden freigeben. Bestätigte Zeiten erhalten und im Serverprotokoll genau eine Übermittlung des ersten Laufs nachweisen.

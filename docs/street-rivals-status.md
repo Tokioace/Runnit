@@ -4,6 +4,10 @@ Stand 25. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Neues Konto nach der Wiederherstellung
+
+Die [isolierte Übernahme von 951](street-qa.md#neues-konto-nach-der-wiederherstellung) prüft jetzt auch ein neues Konto nach dem Neustart. Dazu gehören die Profilanlage, getrennte private Daten und das erwartete Verhalten aller 16 Street-Aufrufe bei einem Konto ohne Kontakte. Auf RUNNIT-BETA erfüllte der alte Stand am 25. Dezember alle 18 Katalogprüfungen. Keine der 16 neuen Signaturen war installiert. Die private Wiederherstellungsprobe, die Umstellung und die Prüfung durch die App stehen aus.
+
 ## Duellabbruch bei Netzverlust
 
 Nach einer Unterbrechung oder einem Abruffehler bleibt der Abbruch gesperrt, bis der Server ein laufendes Duell mit höchstens einer Zielzeit bestätigt. Direkt vor dem Senden prüft die App nochmals, ob der Tastendruck nach der Anmeldung noch gilt. Bei wiederholten Abruffehlern kann ein gesicherter Versuch auf der Karte weiter geprüft werden. Der [Gerätetest](street-qa.md#duellabbruch-bei-netzverlust) steht aus.

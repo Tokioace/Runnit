@@ -169,8 +169,10 @@ rotated=$(fingerprint "$work" "$target_db" test_sprint_history_rows.sql)
 restart_target
 "${target[@]}" -v rotate=false -f test_sprint_auth_rotation.sql
 "${target[@]}" -f test_sprint_all_distances.sql
+"${target[@]}" -f test_sprint_new_runner.sql
 recovered_auth=$(fingerprint "$work" "$target_db" test_sprint_history_rows.sql)
 source_after=$(inventory "$source_socket" "$source_db")
 [[ $recovered_auth == "$rotated" && $source_after == "$before" ]]
 echo '[sprint-cluster] 13 relations preserved across final restart, private region, archive, deletion request, redacted Ghost and both mismatched sessions checked'
 echo '[sprint-cluster] synthetic Auth rotation, second account and three sprint histories verified after restart'
+echo '[sprint-cluster] new private profile and 16 Street calls checked with gateway role, signup rolled back and 13 relations unchanged'

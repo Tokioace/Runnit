@@ -15,6 +15,16 @@ INVENTORY = ROOT / 'db' / 'release-candidates' / 'sprint_restore_inventory.sql'
 
 
 class RestoreTests(unittest.TestCase):
+    def test_new_runner_exercises_every_street_contract_entry(self):
+        catalog = (INVENTORY.parent / 'street_contract_preflight.sql').read_text()
+        probe = (INVENTORY.parent / 'test_sprint_new_runner.sql').read_text()
+        expected = set(re.findall(r"^\s*\('(\w+)', '\(", catalog, re.M))
+        self.assertEqual(len(expected), 16)
+        gateway = probe.split('SET LOCAL ROLE authenticated;', 1)[1]
+        self.assertEqual(set(re.findall(r'\bpublic\.(\w+)\(', gateway)), expected)
+        self.assertTrue(probe.rstrip().endswith('ROLLBACK;'))
+        self.assertNotRegex(probe, r'(?im)^\s*(COMMIT|END)\s*;')
+
     def test_postgis_bodies_come_from_the_951_query(self):
         migration = (ROOT / 'db/one_active_event_60min_lifecycle.sql').read_text()
         body = migration.split('CREATE OR REPLACE FUNCTION public.get_duels_nearby(', 1)[1].split('$fn$')[1]
@@ -210,6 +220,10 @@ case "${0##*/}" in
           echo verify_auth >>calls
           [[ $CASE != missing_link ]]
         fi ;;
+      test_sprint_new_runner.sql)
+        [[ $source == false && -f auth_reopened && $* == *'-d runnit_951_restored '* ]]
+        echo new_runner >>calls
+        [[ $CASE != broken_signup ]] ;;
       test_sprint_all_distances.sql)
         [[ $source == false && -f all_reopened && $* == *'-d runnit_951_restored '* ]]
         if [[ -f auth_reopened ]]; then
@@ -276,7 +290,7 @@ esac
                      'slots', 'courses', 'rechecked', 'duel', 'reopen', 'street_again', 'race',
                      'legacy-71', 'legacy-72', 'current-71', 'current-72', 'plan', 'restart_plan', 'rejoin',
                      'finish50', 'finish100', 'restart_all', 'standings',
-                     'rotation', 'restart_auth', 'verify_auth', 'after_auth']
+                     'rotation', 'restart_auth', 'verify_auth', 'after_auth', 'new_runner']
             for case, last in {
                 'same': None, 'drift': None, 'changed': None, 'broken': None,
                 'invalid': 'upgrade', 'altered': 'upgrade', 'stale': 'restart',
@@ -291,7 +305,8 @@ esac
                 'stale_all': 'restart_all', 'bad_standings': 'standings', 'leaked_consent': 'standings',
                 'no_access': 'rotation', 'changed_profile': 'rotation', 'no_rotation': 'rotation',
                 'stale_auth': 'restart_auth', 'missing_link': 'verify_auth',
-                'lost_standings': 'after_auth', 'changed_auth': 'after_auth', 'match': 'after_auth',
+                'lost_standings': 'after_auth', 'broken_signup': 'new_runner',
+                'changed_auth': 'new_runner', 'match': 'new_runner',
             }.items():
                 with self.subTest(case=case):
                     (root/'calls').write_text('')
