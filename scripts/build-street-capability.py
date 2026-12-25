@@ -5,8 +5,8 @@ import re
 SOURCE = Path(__file__).resolve().parents[1] / 'db/release-candidates'
 
 
-def candidate(inventory, clock=None, replay=None):
-    # Keep both private reports out of the API. Recheck at call time,
+def candidate(inventory, clock=None, replay=None, results=None):
+    # Keep private reports out of the API. Recheck at call time,
     # including after a partial rollback between export and upload.
     query = inventory.strip()
     statements = re.sub(r'(?m)^\s*--[^\n]*', '', query).strip()
@@ -20,6 +20,12 @@ def candidate(inventory, clock=None, replay=None):
     if (not timing.startswith('WITH expected AS (') or not timing.endswith('AND p.pronargs=0;')
             or ';' in timing[:-1] or '$' in timing or '\\' in timing):
         raise ValueError('Unexpected clock inventory boundary')
+    if results is None:
+        results = (SOURCE / 'duel_result_preflight.sql').read_text(encoding='utf-8')
+    finish = re.sub(r'(?m)^\s*--[^\n]*', '', results).strip()
+    if (not finish.startswith('SELECT EXISTS (') or not finish.endswith(') AS results_ready;')
+            or ';' in finish[:-1] or '$' in finish or '\\' in finish):
+        raise ValueError('Unexpected duel result inventory boundary')
     if replay is None:
         replay = (SOURCE / 'duel_replay_preflight.sql').read_text(encoding='utf-8')
     paired = re.sub(r'(?m)^\s*--[^\n]*', '', replay).strip()
@@ -38,7 +44,7 @@ BEGIN
 CREATE FUNCTION public.runnit_street_capability() RETURNS text
 LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog
 AS $street$
-SELECT CASE WHEN all_signatures_match AND clock_ready THEN 'runnit/street-v5'::text END
+SELECT CASE WHEN all_signatures_match AND clock_ready AND results_ready THEN 'runnit/street-v6'::text END
 FROM (
 """ + query[:-1] + """
 ) AS inventory
@@ -48,11 +54,14 @@ CROSS JOIN (
 """ + timing[:-1] + """
  ) AS timing
 ) AS calibration
+CROSS JOIN (
+""" + finish[:-1] + """
+) AS finish
 $street$;
 REVOKE ALL ON FUNCTION public.runnit_street_capability() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.runnit_street_capability() TO anon;
  fn := 'public.runnit_street_capability()'::regprocedure;
- IF public.runnit_street_capability() IS DISTINCT FROM 'runnit/street-v5'
+ IF public.runnit_street_capability() IS DISTINCT FROM 'runnit/street-v6'
  OR NOT pg_catalog.has_function_privilege('anon',fn,'EXECUTE')
  OR pg_catalog.has_function_privilege('authenticated',fn,'EXECUTE')
  OR pg_catalog.has_function_privilege('service_role',fn,'EXECUTE')

@@ -4,6 +4,12 @@ Stand 25. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Duellergebnisse vor dem Upload
+
+Die App benötigt beim Zieleinlauf und im Verlauf die Funktion `get_duel_results(uuid)`. Die [Serverprüfung](street-qa.md#duellergebnisse-vor-dem-upload) erkennt auch geänderte Rechte und eine ausgetauschte Implementierung. Die Bestätigung gilt nur für die geprüfte Definition. Eine richtige Anzeige auf zwei iPhones steht weiterhin aus.
+
+Am 25.12. um 10:47 UTC erfüllte RUNNIT-BETA die 18 geprüften Voraussetzungen des bisherigen Servers. Die Ergebnisfunktion entsprach dem erwarteten Stand. Alle 16 geprüften Street-Signaturen und die drei Serverbestätigungen fehlten. Es wurden nur Metadaten gelesen.
+
 ## Rückkehr zu Verlauf und Duell
 
 Beim [Öffnen der zwischengespeicherten Ansicht](street-qa.md#rückkehr-zum-ausgewählten-lauf) wartet die Aktualisierung auf die Anmeldeprüfung. Eine frühe Netz- oder Fokusmeldung startete zuvor bereits zwei Verlaufsabfragen. Die regelmäßige Duell- und Ergebnisabfrage wartet jetzt ebenfalls. 164 lokale Tests und TypeScript bestanden. Echte Unterbrechungen auf iOS bleiben offen.
@@ -116,7 +122,7 @@ Fünf [Tests](../tests/routeTrainingSlot.test.mjs) zeigten vor der Korrektur abg
 
 ## Gemeinsamer Startschutz
 
-Die bisherige Serverbestätigung konnte auch dann passen, wenn die Funktion für Streckentraining noch vorhanden war, aber ihre Reservierungstabelle oder der Schutz vor einem gleichzeitigen Duell fehlte. Der [Katalogabgleich](../db/release-candidates/street_contract_preflight.sql) prüft nun auch diese Abhängigkeiten. Die Upload-Prüfung und die Anmeldeprobe erwarten `runnit/street-v5`.
+Die bisherige Serverbestätigung konnte auch dann passen, wenn die Funktion für Streckentraining noch vorhanden war, aber ihre Reservierungstabelle oder der Schutz vor einem gleichzeitigen Duell fehlte. Der [Katalogabgleich](../db/release-candidates/street_contract_preflight.sql) prüft nun auch diese Abhängigkeiten. Die Upload-Prüfung und die Anmeldeprobe erwarten `runnit/street-v6`.
 
 Am 24.12. um 21:54 UTC fand die rein lesende Prüfung auf RUNNIT-BETA keine der 16 erwarteten Street-Signaturen. Das ist eine genauere Aufschlüsselung des bisherigen Serverstands. Der [isolierte Test](street-qa.md#gemeinsamer-startschutz) ersetzt weder die Umstellung noch den gleichzeitigen Startversuch auf echten Geräten.
 

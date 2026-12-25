@@ -123,6 +123,22 @@ class SprintInputTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 generate(inventory, clock.replace('SELECT CASE', extra + '\nSELECT CASE'))
 
+    def test_upload_requires_the_session_protected_result_without_reading_a_duel(self):
+        generate = runpy.run_path(str(Path(__file__).with_name('build-street-capability.py')))['candidate']
+        source = builder['SOURCE']
+        _, inventory = read_candidate(source, 'street_contract_preflight.sql')
+        report = (source / 'duel_result_preflight.sql').read_text(encoding='utf-8')
+        guard = (source / 'session_access_guard.sql').read_text(encoding='utf-8')
+        sql = guard.split('FUNCTION public.get_duel_results(', 1)[1].split('$function$')[1]
+        self.assertIn(sha256(sql.encode()).hexdigest(), report)
+        body = generate(inventory).split('$street$')[1]
+        self.assertIn(re.sub(r'(?m)^\s*--[^\n]*', '', report).strip()[:-1], body)
+        self.assertIn("AND clock_ready AND results_ready THEN 'runnit/street-v6'", body)
+        self.assertNotIn('public.get_duel_results(', body)
+        for extra in ('SELECT 1;', '$street$', '$install$', r'\ir other.sql'):
+            with self.assertRaises(ValueError):
+                generate(inventory, results=report.replace(') AS results_ready;', extra + '\n) AS results_ready;'))
+
     def test_optional_replay_probe_uses_the_same_private_catalog_checks(self):
         generate = runpy.run_path(str(Path(__file__).with_name('build-street-capability.py')))['candidate']
         _, inventory = read_candidate(builder['SOURCE'], 'street_contract_preflight.sql')

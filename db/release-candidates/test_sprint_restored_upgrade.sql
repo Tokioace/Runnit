@@ -52,7 +52,7 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE EXECUTE ON FUNCTIONS FROM servi
 SET LOCAL ROLE anon;
 DO $available$
 BEGIN
- IF public.runnit_street_capability() IS DISTINCT FROM 'runnit/street-v5'
+ IF public.runnit_street_capability() IS DISTINCT FROM 'runnit/street-v6'
  THEN RAISE EXCEPTION 'No anonymous Street capability'; END IF;
 END
 $available$;
@@ -91,6 +91,46 @@ END
 $check$;
 ROLLBACK TO SAVEPOINT clock_access;
 RELEASE SAVEPOINT clock_access;
+-- Mutate only this isolated copy. The guest should see no marker on any drift.
+CREATE FUNCTION pg_temp.check_finish_access() RETURNS void LANGUAGE plpgsql AS $check$
+BEGIN
+ SET LOCAL ROLE anon;
+ IF public.runnit_street_capability() IS NOT NULL
+ THEN RAISE EXCEPTION 'Invalid finish service went undetected'; END IF;
+ RESET ROLE;
+END
+$check$;
+SAVEPOINT finish_access;
+ALTER FUNCTION public.get_duel_results(uuid) RENAME TO unavailable_results;
+SELECT pg_temp.check_finish_access();
+ROLLBACK TO SAVEPOINT finish_access;
+REVOKE EXECUTE ON FUNCTION public.get_duel_results(uuid) FROM authenticated;
+SELECT pg_temp.check_finish_access();
+ROLLBACK TO SAVEPOINT finish_access;
+GRANT EXECUTE ON FUNCTION public.get_duel_results(uuid) TO anon;
+SELECT pg_temp.check_finish_access();
+ROLLBACK TO SAVEPOINT finish_access;
+GRANT EXECUTE ON FUNCTION public.get_duel_results(uuid) TO authenticated WITH GRANT OPTION;
+SELECT pg_temp.check_finish_access();
+ROLLBACK TO SAVEPOINT finish_access;
+ALTER FUNCTION public.get_duel_results(uuid) SECURITY INVOKER;
+SELECT pg_temp.check_finish_access();
+ROLLBACK TO SAVEPOINT finish_access;
+CREATE FUNCTION public.get_duel_results(text) RETURNS text LANGUAGE sql AS 'SELECT NULL::text';
+SELECT pg_temp.check_finish_access();
+ROLLBACK TO SAVEPOINT finish_access;
+-- Keep signature and grants intact while changing only the reviewed body.
+DO $change$
+DECLARE fn regprocedure := 'public.get_duel_results(uuid)'::regprocedure;
+BEGIN
+ EXECUTE replace(pg_get_functiondef(fn),'ORDER BY r.created_at ASC','ORDER BY r.created_at DESC');
+END
+$change$;
+SELECT pg_temp.check_finish_access();
+ROLLBACK TO SAVEPOINT finish_access;
+RELEASE SAVEPOINT finish_access;
+DROP FUNCTION pg_temp.check_finish_access();
+\echo '[sprint-results] Missing, revoked, guest, delegable, invoker, overloaded and changed result RPCs rejected'
 -- Only the isolated restore. Keep every public RPC in place, change
 -- one dependency at a time and roll back the role together with the DDL.
 SAVEPOINT training_access;
@@ -298,7 +338,7 @@ RELEASE SAVEPOINT stale_body;
 SET LOCAL ROLE anon;
 DO $recovered$
 BEGIN
- IF public.runnit_street_capability() IS DISTINCT FROM 'runnit/street-v5'
+ IF public.runnit_street_capability() IS DISTINCT FROM 'runnit/street-v6'
  THEN RAISE EXCEPTION 'Street capability unavailable after restoring reviewed implementations'; END IF;
 END
 $recovered$;
