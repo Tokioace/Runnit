@@ -2,6 +2,8 @@
 
 ## Kontoprüfung vor dem Trainingsstart
 
+Die Fehleranzeige muss den erreichten Zustand wiedergeben. Bei Zeitüberschreitung der Kontoabfrage oder abgelehnter Reservierung „Nicht gestartet“ erwarten. Nach einem Start bei A müssen Abbruch, Signalverlust oder entzogener Trainingsplatz „Lauf gestoppt“ anzeigen. Bei fehlender Trainingsschnittstelle bleibt es bei „Nur Vorschau“.
+
 1. Im [SDK-Test](../tests/accountAuthTransport.test.mjs) den Beginn oder den Rest einer Kontoantwort zurückhalten. Nach zehn Sekunden muss die nächste Sitzungsabfrage durchlaufen. Eine spätere Ablehnung darf die Anmeldung nicht löschen. Auch bei einer erneuten Anmeldung desselben Kontos oder nach einer Erneuerung prüfen. Die Ablehnung der aktuellen Sitzung muss weiterhin abmelden.
 2. Im [Streckentest](../scripts/qa-route-training.mjs) nach der Sicherheitsbestätigung die erste Kontoabfrage blockieren. Bei Zeitüberschreitung bleiben GPS und Trainingsreservierung aus. Erst mit erneuter Bestätigung und Start darf die App einen Platz belegen. Die verspätete Ablehnung des ersten Versuchs während der GPS-Suche darf den zweiten Versuch nicht beenden. Nach Abbruch genau eine Freigabe und keinen automatischen Neustart erwarten.
 3. Auf dem iPhone mit einem zugelassenen Testkonto während der Startprüfung das Netz wechseln. Nach erneuter Verbindung Profil, Laufzeiten und Start prüfen. Den Versuch abbrechen und denselben Ablauf nach neuer Anmeldung wiederholen. Keine Schlüssel oder Standortdaten aufzeichnen. Die zehn Sekunden gelten nur für die einzelne Kontoabfrage. Weitere Prüfungen und eine pausierte App können die Gesamtzeit verlängern.

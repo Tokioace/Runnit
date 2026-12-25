@@ -6,6 +6,8 @@ Stand 25. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 ## Kontoprüfung vor dem Trainingsstart
 
+Auf der Aufnahme aus [397ac1f7](https://github.com/Tokioace/Runnit/commit/397ac1f7bbd8d501ff81def4e4b369fedb59889e) meldete die App „Lauf gestoppt“, obwohl die Prüfung bereits vor der GPS-Suche endete. Sie zeigt nun „Nicht gestartet“, bis der Läufer bei A gestartet ist. Der [Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/51692018025/job/159792492624) bestätigte beim vorherigen Stand, dass die verspätete Ablehnung den zweiten Start nicht beendete und der Abbruch genau einen Platz freigab.
+
 Eine blockierte Kontoabfrage konnte im Supabase-SDK die nächste Anmeldung oder den nächsten Start aufhalten. Außerdem konnte die Ablehnung eines überholten Zugangs eine neuere Anmeldung löschen. Drei Tests mit dem installierten SDK reproduzierten diese Fehler.
 
 Die App begrenzt das Lesen der Kontoantwort auf zehn Sekunden und prüft bei einer als ungültig gemeldeten Sitzung, ob die Ablehnung noch zum gespeicherten Zugang gehört. Nach einer Zeitüberschreitung verlangt das Training eine erneute Startbestätigung. 256 gezielte lokale Tests und TypeScript bestanden. Die [Prüfung mit Netzwechsel](street-qa.md#kontoprüfung-vor-dem-trainingsstart) auf einem iPhone steht aus.

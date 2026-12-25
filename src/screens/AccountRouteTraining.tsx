@@ -59,6 +59,9 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
   const [confirmed, agree] = useState(false);
   const [checking, check] = useState(false);
   const [failure, warn] = useState('');
+  // Keep the start fact when reset discards the live GPS state. Admission
+  // and a location watch alone do not mean the runner has reached A.
+  const [started, setStarted] = useState(false);
   const previewOnly = failure === serverUnavailable;
   const [state, display] = useState<RouteTrainingState>();
   const current = useRef<AbortController>();
@@ -132,6 +135,7 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
 
   async function start() {
     if (!visible || review !== 'ready' || !confirmed || current.current || sessionSignal.aborted || document.visibilityState !== 'visible') return;
+    setStarted(false);
     if (!window.isSecureContext || !navigator.geolocation) return reset('Standortzugriff nicht verfügbar.');
     const initialHint = inspectActiveDuelId(userId);
     if (initialHint === undefined) return reset(storageError);
@@ -193,6 +197,7 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
     function update(next:RouteTrainingState) {
       if (signal.aborted) return;
       if (next.phase === 'stopped') return reset(next.notice);
+      if (next.phase === 'running') setStarted(true);
       display(interruptedAt !== undefined && next.phase === 'waiting'
         ? {...next, accuracyM:null, fixAgeMs:null, notice:'GPS kurzzeitig nicht verfügbar. Warte auf neuen Standort bei A …'}
         : next);
@@ -347,7 +352,7 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
     </header>
     {!running && !done && <div className="rt-pregame aero-glass">
       {failure ? <div className="rt-gps">
-        <b><Satellite size={18} aria-hidden/>{previewOnly?'Nur Vorschau':'Lauf gestoppt'}</b>
+        <b><Satellite size={18} aria-hidden/>{previewOnly?'Nur Vorschau':started?'Lauf gestoppt':'Nicht gestartet'}</b>
         <p role="status">{failure}</p>
       </div> : <div className="rt-brief-title"><small>START BEI A</small><strong>{km(course.meters)}</strong></div>}
       <RouteTrace path={course.points} progress={0} preview/>

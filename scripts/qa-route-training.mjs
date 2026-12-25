@@ -725,6 +725,7 @@ try {
       await page.clock.fastForward(10000)
       await phase('error')
       assert.equal(await page.evaluate(()=>window.identityAborted),true)
+      assert.equal(await panel.locator('.rt-gps b').innerText(),'Nicht gestartet')
       assert.match(await panel.innerText(),/Konto konnte nicht geprüft werden/)
       assert.doesNotMatch(await panel.innerText(),/melde dich erneut an/i)
       assert.equal(await safety.isChecked(),false)
@@ -879,6 +880,7 @@ try {
       assert.deepEqual(await calls(),{watch:0,clear:[],single:0})
     } else if (scenario==='unknown-slot' || scenario==='claim-denied') {
       await phase('error')
+      assert.equal(await panel.locator('.rt-gps b').innerText(),'Nicht gestartet')
       assert.match(await panel.innerText(),/Trainingsplatz/)
       assert.deepEqual(await calls(),{watch:0,clear:[],single:0})
       assert.ok(await start.isDisabled())
@@ -993,6 +995,8 @@ try {
           }finally{resumeHold.resolve();resumeHold=undefined}
         }
         await phase('error')
+        assert.equal(await panel.locator('.rt-gps b').innerText(),'Lauf gestoppt')
+        if(scenario==='cancel')await captureResume('stopped')
         assert.match(await panel.innerText(),{lost:/GPS-Signal verloren/,cancel:/abgebrochen/i,background:/Hintergrund/,
           permission:/Kein Zugriff auf den Standort/,'late-denial':/Kein Zugriff auf den Standort/,'renew-denied':/Trainingsplatz/,'expired-slot':/Trainingsplatz/}[scenario])
       }

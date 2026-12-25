@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Im [Streckentest](docs/street-qa.md#kontoprüfung-vor-dem-trainingsstart) vor und nach Erreichen von A abbrechen. Die Meldung muss zwischen fehlendem Start und gestopptem Lauf unterscheiden. Keine Übernahme der Meldung in einen neuen Versuch.
+
 Bei der [Kontoprüfung vor dem Trainingsstart](docs/street-qa.md#kontoprüfung-vor-dem-trainingsstart) auf einem iPhone nach Netzwechsel und erneuter Bestätigung nur einen GPS-Start und eine Freigabe prüfen. Bei einem zweiten Login mit demselben Konto darf eine verspätete Ablehnung der ersten Anmeldung die neue Sitzung nicht entfernen.
 
 Bei [fehlender Bestätigung für Strecken](docs/street-qa.md#fehlende-bestätigung-für-strecken) die private Löschung nur mit einer eigens dafür angelegten Teststrecke prüfen. Die Freigabe und Meldung mit zwei Konten bleibt auf den isolierten Test beschränkt. Keine Aktivierung auf RUNNIT-BETA.
