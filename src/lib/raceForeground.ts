@@ -35,11 +35,11 @@ function observe(doc: Document, win: Window) {
   }};
 }
 
-export function courseForeground() {
-  let context = contexts.get(document);
+export function raceForeground(doc: Document = document, win: Window = window) {
+  let context = contexts.get(doc);
   if (!context) {
-    context = observe(document, window);
-    contexts.set(document, context);
+    context = observe(doc, win);
+    contexts.set(doc, context);
   }
   return context;
 }

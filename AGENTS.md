@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Bei [Sprint und Duell beim App-Wechsel](docs/street-qa.md#sprint-und-duell-beim-app-wechsel) auf zwei iPhones die Unterbrechung im Countdown und kurz vor dem Ziel prüfen. Solo erfordert einen neuen Start. Im Duell bleibt die gemeinsame Startzeit erhalten. Verspätete Sensordaten dürfen keine Zielzeit erzeugen.
+
 Beim [Streckentraining nach dem App-Wechsel](docs/street-qa.md#streckentraining-nach-dem-app-wechsel) laufenden Versuch und erreichtes Ziel unterscheiden. Vor dem Start die Sicherheitsbestätigung neu verlangen. Im Lauf müssen GPS und Reservierung enden. Im Ziel die Zeit erst nach Prüfung der unveränderten Freigabe zeigen. Auf iPhones mit gesperrtem Display, verspätetem GPS und Widerruf auf dem zweiten Gerät nachprüfen. Die Community-Probe bleibt im isolierten Build.
 
 Bei der [Rückkehr aus dem Hintergrund](docs/street-qa.md#freigabe-nach-der-rückkehr) den Vergleich erst nach der neuen Freigabe und die Revanche erst nach der Kontaktabfrage anzeigen. Ein zweites iPhone widerruft während der Unterbrechung. Eigene Zeit, ausgeblendete Gegenspur und pausierte Wiedergabe prüfen. Die simulierten Capacitor-Ereignisse und die echte iOS-Vorschau getrennt bewerten.

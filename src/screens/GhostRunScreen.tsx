@@ -1,3 +1,4 @@
+import { raceForeground } from '../lib/raceForeground';
 import TrainingRecovery from '../components/race/TrainingRecovery';
 import { watchTrainingReadback } from '../lib/trainingRecovery';
 import { forgetTrainingReceipt, rememberTrainingReceipt, trainingColumns } from '../lib/trainingReceipt';
@@ -557,7 +558,7 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
       setCurrentPhase('error'); setNotice(locationPermission().unavailable); return;
     }
     if (preparingRef.current || !lifetime.current.isActive()) return;
-    if (document.visibilityState !== 'visible' ||
+    if (!raceForeground().visible() ||
         (phaseRef.current !== 'idle' && phaseRef.current !== 'error')) return;
     if (pendingDuel()) return;
     if (!referenceCurrent()) return;
@@ -1005,8 +1006,9 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
       setCurrentPhase('idle');
       setNotice(message);
     };
+    const foreground = raceForeground();
     const hidden = () => {
-      if (!active || !lifetime.current.isActive() || document.visibilityState === 'visible') return;
+      if (!active || !lifetime.current.isActive() || foreground.visible()) return;
       if (phaseRef.current === 'running') {
         interruptedRef.current = true;
         setInterrupted(true);
@@ -1023,30 +1025,10 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
         retirePreparation('GPS bei Hintergrundwechsel beendet. Bitte Sensoren erneut freigeben.');
       }
     };
-    const pageHide = () => {
-      if (!active || !lifetime.current.isActive()) return;
-      if (phaseRef.current === 'running') {
-        interruptedRef.current = true;
-        setInterrupted(true);
-        stopRun('stopped', 'Seite verlassen; Messung unvollständig.');
-      } else if (phaseRef.current === 'countdown') {
-        countdownAtRef.current = null;
-        countdownClockRef.current = null;
-        readyRef.current = null;
-        setCountdownAt(null);
-        retirePreparation('Countdown beim Verlassen der Seite gestoppt. Bitte Sensoren erneut freigeben.');
-      } else if (phaseRef.current === 'confirm-gps') {
-        retirePreparation('Standortanfrage unterbrochen. Bitte Sensoren erneut freigeben.');
-      } else if (preparingRef.current || phaseRef.current === 'acquiring' || phaseRef.current === 'ready') {
-        retirePreparation('GPS beim Verlassen der Seite beendet. Bitte Sensoren erneut freigeben.');
-      }
-    };
-    document.addEventListener('visibilitychange', hidden);
-    window.addEventListener('pagehide', pageHide);
+    const unsubscribe = foreground.subscribe(hidden);
     return () => {
       active = false;
-      document.removeEventListener('visibilitychange', hidden);
-      window.removeEventListener('pagehide', pageHide);
+      unsubscribe();
     };
   }, [stopRun, setCurrentPhase, stopGps]);
   useLayoutEffect(() => {

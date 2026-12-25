@@ -4,6 +4,12 @@ Stand 25. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Sprint und Duell beim App-Wechsel
+
+Die [Unterbrechung beim Streckentraining](https://github.com/Tokioace/Runnit/commit/afc1b1029c3b8590d1fd816fd95a48e7a0fb629a) und die Sprintmessung verwenden dieselben Signale von iOS und WebKit. Bei einer App-Pause verwirft der Solo- oder Ghost-Lauf die Startvorbereitung und stoppt eine laufende Messung. Im Duell bleibt die gemeinsame Uhr maßgeblich. Eine Pause trennt die GPS- und Bewegungsdaten vor und nach dem Wechsel. Eine einzelne Rückkehrmeldung schützt auch dann vor falscher Kontinuität, wenn die App keine Pause gemeldet hat.
+
+Die [Prüfung auf zwei iPhones](street-qa.md#sprint-und-duell-beim-app-wechsel) bleibt offen. Simulierte Ereignisse prüfen die Verarbeitung in der App. Die Reihenfolge echter iOS-Ereignisse und die Messgenauigkeit auf der Strecke sind damit noch nicht belegt.
+
 ## GPS-Unterbrechung und bereits erreichte Zielzeit
 
 Nach dem [Replay-Schutz](https://github.com/Tokioace/Runnit/commit/8a9ab8aa04a8ee3da57460dda76345348c19ac9c) berücksichtigt auch das [Streckentraining](street-qa.md#streckentraining-nach-dem-app-wechsel) den App-Wechsel unabhängig von der Sichtbarkeit der Seite. Das Streckenverzeichnis verwirft den Standort. Wer bei A wartet oder schon läuft, muss nach der Rückkehr neu starten. Ist das Ziel schon erreicht, bleibt die Zeit im Arbeitsspeicher. Bei privaten und geteilten Strecken erscheint sie erst nach einer erneuten Prüfung derselben Streckenversion. Die Freigabe für Community-Strecken im echten Betrieb, die tatsächliche GPS-Unterbrechung und die Abnahme auf zwei Geräten bleiben offen.

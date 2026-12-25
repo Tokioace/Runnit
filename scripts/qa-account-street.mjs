@@ -776,9 +776,33 @@ async function inspectSavedTraining(page,training,seed,step){
   await releaseSensors.tap()
   const start=page.getByRole('button',{name:/Solo starten/i})
   const gps=page.getByRole('button',{name:/GPS aktivieren/i})
-  await start.or(gps).waitFor({timeout:11000})
-  if(await gps.isVisible())await gps.tap()
-  await start.tap({timeout:11000})
+  const startSolo=async()=>{
+    await start.or(gps).waitFor({timeout:11000})
+    if(await gps.isVisible())await gps.tap()
+    await start.tap({timeout:11000})
+  }
+  await startSolo()
+  await page.locator('[data-sprint=countdown]').waitFor()
+  step('App pause cancels solo countdown until sensors are released again')
+  const requestsAtPause=await page.evaluate(()=>{
+    const audio=document.createElement('audio')
+    document.body.append(audio)
+    audio.dispatchEvent(new Event('pause',{bubbles:true}))
+    audio.remove()
+    if(!window.watches.size)throw Error('Audio pause interrupted GPS')
+    document.dispatchEvent(new Event('pause'))
+    if(window.watches.size)throw Error('Live GPS watch after app pause')
+    return window.gpsRequests
+  })
+  await page.locator('[data-sprint=idle]').waitFor()
+  await releaseSensors.tap()
+  await page.evaluate(()=>document.dispatchEvent(new Event('resume')))
+  await releaseSensors.waitFor()
+  assert.deepEqual(await page.evaluate(()=>[window.gpsRequests,window.watches.size]),[requestsAtPause,0])
+  assert.equal(training.posts,0)
+  assert.equal(runs.length,0)
+  await releaseSensors.tap()
+  await startSolo()
   await page.locator('[data-sprint=running]').waitFor({timeout:15000})
   // The write committed, but its acknowledgement was lost. Neither an
   // empty read nor a row with the same ID and wrong time confirms this run.

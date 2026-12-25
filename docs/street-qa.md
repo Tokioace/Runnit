@@ -1,5 +1,11 @@
 # Lokale Abnahme für Street Rivals
 
+## Sprint und Duell beim App-Wechsel
+
+1. Im [Browserlauf mit Testkonto](../scripts/qa-account-street.mjs) den 100-m-Countdown starten. Die Pause eines Audioelements lässt die Ortung aktiv. Eine simulierte App-Pause bei sichtbarer Seite muss die Ortung sofort beenden. Bis zur Rückkehr und erneuten Freigabe bleiben GPS, Ergebnis und Speicherung aus. Anschließend den normalen Lauf abschließen.
+2. Im [Duelltest](../tests/duelMotionEvidence.test.mjs) Seitenwechsel, App-Pause und eine einzelne Rückkehrmeldung auslösen. Keine Schritte oder Ziele über die Unterbrechung hinweg ergänzen. Auch alte Ereignisse nach einem Kontowechsel verwerfen.
+3. Auf iPhones für 50, 60 und 100 m beim Countdown und kurz vor dem Ziel in eine andere App wechseln. Im Solo- und Ghost-Lauf die neue Freigabe und den fehlenden Zieleintrag prüfen. Beim Duell die Startzeit beider Konten vergleichen. Kein Sprung im Replay und keine Wertung allein aus verspäteten Messpunkten. Auch eine Displaysperre und die Rückkehr nach einer bereits bestätigten Zielzeit prüfen. Geräteabnahme offen.
+
 ## Streckentraining nach dem App-Wechsel
 
 1. Im [Standorttest](../tests/courseLocation.test.mjs) den angeforderten Fix erst nach der simulierten App-Pause liefern. Die Rückkehr der Seite und der App in beiden Reihenfolgen prüfen. Auch ein inzwischen neu geöffnetes Verzeichnis darf erst nach beiden Ereignissen und einem weiteren Tipp auf „Nähe“ GPS anfordern.

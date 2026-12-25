@@ -1,3 +1,4 @@
+import { raceForeground } from '../lib/raceForeground';
 import { locationPermission } from '../lib/locationPermission';
 import type { DuelRematch } from '../hooks/useDuelRematch';
 import { randomIndex } from '../lib/randomIndex';
@@ -3354,7 +3355,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
           onDone={() => {
             // Visibility events may reach the countdown before this parent
             // has even begun checking the cookie. The ref closes that gap.
-            if (document.visibilityState !== 'visible') return 'defer';
+            if (!raceForeground().visible()) return 'defer';
             const unconfirmed = street && Boolean(retrySession.current);
             if (unconfirmed && (sessionChecking || !sessionProblem) &&
                 isDuelStartRecoverable(matchOverlay.monotonicDeadline, performance.now())) return 'defer';
@@ -3811,8 +3812,8 @@ function RaceOverlay({ replay, streetRace, runnerId, audioEnabled, startedAt, cl
     };
   }, [gpsBlocked]);
 
-  // Shared foreground peak detector; no extrapolation across iOS sensor suspensions.
-  useEffect(() => {
+  // Shared foreground peak detector. Set both sensor boundaries before GPS starts.
+  React.useLayoutEffect(() => {
     if (gpsBlocked) return;
     let wasVisible = true;
     const isLive = measurementLifetime.current.capture();
@@ -3828,9 +3829,11 @@ function RaceOverlay({ replay, streetRace, runnerId, audioEnabled, startedAt, cl
       const updated = liveStepCounter.current.push(sample);
       if (updated !== null) setLiveStepCount(updated);
     };
+    const foreground = raceForeground();
     const onVisibilityChange = () => {
       if (!isLive() || (finishedRef.current && !abortBusyRef.current)) return;
-      const visible = !pageHiddenRef.current && document.visibilityState === 'visible';
+      const visible = foreground.visible();
+      pageHiddenRef.current = !visible;
       if (visible === wasVisible) return;
       wasVisible = visible;
       const monoNow = performance.now();
@@ -3846,27 +3849,11 @@ function RaceOverlay({ replay, streetRace, runnerId, audioEnabled, startedAt, cl
       liveStepCounter.current.resumeAfter(boundary);
       motionCapture.current.resumeAfter(boundary);
     };
-    // A cached page may be suspended without a corresponding visibility
-    // notification. Treat pagehide/pageshow as the same observation boundary.
-    const onPageHide = () => {
-      if (!isLive() || (finishedRef.current && !abortBusyRef.current)) return;
-      pageHiddenRef.current = true;
-      onVisibilityChange();
-    };
-    const onPageShow = () => {
-      if (!isLive() || (finishedRef.current && !abortBusyRef.current)) return;
-      pageHiddenRef.current = false;
-      onVisibilityChange();
-    };
-    window.addEventListener('pagehide', onPageHide);
-    window.addEventListener('pageshow', onPageShow);
-    document.addEventListener('visibilitychange', onVisibilityChange);
+    const unsubscribe = foreground.subscribe(onVisibilityChange);
     onVisibilityChange();
     window.addEventListener('devicemotion', handler, { passive: true });
     return () => {
-      document.removeEventListener('visibilitychange', onVisibilityChange);
-      window.removeEventListener('pagehide', onPageHide);
-      window.removeEventListener('pageshow', onPageShow);
+      unsubscribe();
       window.removeEventListener('devicemotion', handler);
     };
   }, [gpsBlocked]);

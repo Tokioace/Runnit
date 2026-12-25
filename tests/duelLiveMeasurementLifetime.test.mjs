@@ -149,26 +149,30 @@ test('duel start anchor requires a compatible observed receipt epoch without rew
 });
 
 test('retired or terminal duel page events cannot change the active GPS/IMU visibility boundary',()=>{
- const a=overlay.indexOf('const onPageHide ='),b=overlay.indexOf("window.addEventListener('pagehide'",a);
+ const a=overlay.indexOf('const onVisibilityChange ='),b=overlay.indexOf('const unsubscribe = foreground.subscribe',a);
  assert.ok(a>=0&&b>a);
- const setup=new Function('isLive','finishedRef','abortBusyRef','pageHiddenRef','onVisibilityChange',overlay.slice(a,b)+'return {onPageHide,onPageShow};');
+ const setup=new Function('isLive','finishedRef','abortBusyRef','pageHiddenRef','foreground','measurementClockInvalid',
+   'let wasVisible=true;'+overlay.slice(a,b)+'return onVisibilityChange;');
  for(const target of [50,60,100]){
   const life=createMeasurementLifetime();life.open();
   const finished={current:false},busy={current:false},hidden={current:false},boundaries=[];
-  const old=setup(life.capture(),finished,busy,hidden,()=>boundaries.push([target,hidden.current]));
-  old.onPageHide();assert.equal(hidden.current,true);
-  old.onPageShow();assert.equal(hidden.current,false);
+  let visible=true;
+  const mount=()=>setup(life.capture(),finished,busy,hidden,{visible:()=>visible},
+    ()=>{boundaries.push([target,hidden.current]);return true;});
+  const old=mount();
+  visible=false;old();assert.equal(hidden.current,true);
+  visible=true;old();assert.equal(hidden.current,false);
   life.close();life.open();
-  const next=setup(life.capture(),finished,busy,hidden,()=>boundaries.push([target,hidden.current]));
-  old.onPageHide();assert.equal(hidden.current,false);
-  next.onPageHide();assert.equal(hidden.current,true);
-  old.onPageShow();assert.equal(hidden.current,true);
-  next.onPageShow();assert.equal(hidden.current,false);
+  const next=mount();
+  visible=false;old();assert.equal(hidden.current,false);
+  next();assert.equal(hidden.current,true);
+  visible=true;old();assert.equal(hidden.current,true);
+  next();assert.equal(hidden.current,false);
   finished.current=true;
-  next.onPageHide();assert.equal(hidden.current,false);
+  visible=false;next();assert.equal(hidden.current,false);
   busy.current=true; // a rejected abort may still need interruption recovery
-  next.onPageHide();assert.equal(hidden.current,true);
-  next.onPageShow();assert.equal(hidden.current,false);
+  next();assert.equal(hidden.current,true);
+  visible=true;next();assert.equal(hidden.current,false);
   assert.deepEqual(boundaries.map(x=>x[1]),[true,false,true,false,true,false]);
  }
 });

@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { WifiOff } from 'lucide-react';
 import { subscribePrivateVisit } from '../lib/contactRefresh';
-import { courseForeground } from '../lib/courseForeground';
+import { raceForeground } from '../lib/raceForeground';
 import Nav from '../street/ui/Nav';
 
 // Only for browsing server versions. Retire the entire detail, including
@@ -43,10 +43,10 @@ export default function VisibleCourse({session,userId,children}:{
 // Observe before fetching the route or loading the lazy training screen.
 // Keep a completed attempt mounted but never show its old version on return.
 export function useTrainingVisit(session:AbortSignal, enabled:boolean) {
-  const [visit,show]=useState<'initial'|'hidden'|'returned'>(()=>courseForeground().visible()?'initial':'hidden');
+  const [visit,show]=useState<'initial'|'hidden'|'returned'>(()=>raceForeground().visible()?'initial':'hidden');
   useLayoutEffect(()=>{
     if(!enabled)return;
-    const foreground=courseForeground();
+    const foreground=raceForeground();
     const retire=()=>show('hidden');
     const suspend=()=>{
       // WebKit can deliver hide and show before React commits a batch.

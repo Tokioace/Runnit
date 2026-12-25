@@ -1,5 +1,5 @@
 import { locationPermission } from './locationPermission.ts';
-import { courseForeground } from './courseForeground.ts'
+import { raceForeground } from './raceForeground.ts'
 import { OWN_GPS_MAX_ACCURACY_METERS, OWN_GPS_MAX_FIX_AGE_MS } from './mapOwnGpsProximity.ts'
 import { validPoint, type Point } from '../street/geometry.ts'
 import { streetAuthPulse } from '../street/sessionPulse.ts'
@@ -12,7 +12,7 @@ type ReadPosition = typeof import('../street/position.ts').readPosition
 export function courseLocation(session:AbortSignal|undefined, show:(state:CourseLocation)=>void, read:ReadPosition) {
   let active:AbortController|undefined
   let closed=false, resumed=0
-  const foreground=courseForeground()
+  const foreground=raceForeground()
   const visible=()=>!closed && !session?.aborted && foreground.visible()
   function clear(note='') {
     active?.abort()
