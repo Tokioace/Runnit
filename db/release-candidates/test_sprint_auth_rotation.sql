@@ -26,7 +26,8 @@ DECLARE
 BEGIN
  UPDATE auth.refresh_tokens SET revoked=true WHERE id=1 AND session_id=a AND NOT revoked;
  IF NOT FOUND THEN RAISE EXCEPTION 'Original fixture session unavailable'; END IF;
- INSERT INTO auth.refresh_tokens(session_id,revoked) VALUES (a,false);
+ INSERT INTO auth.refresh_tokens(session_id,user_id,revoked)
+ SELECT id,user_id::text,false FROM auth.sessions WHERE id=a;
  UPDATE auth.refresh_tokens SET revoked=true WHERE id=1 AND session_id=a AND NOT revoked;
  IF FOUND THEN RAISE EXCEPTION 'Consumed fixture row reused'; END IF;
 END
@@ -43,6 +44,7 @@ BEGIN
  ) AS expected(id,sid,uid,revoked)
  JOIN auth.refresh_tokens r ON r.id=expected.id AND r.session_id=expected.sid AND r.revoked=expected.revoked
  JOIN auth.sessions s ON s.id=r.session_id AND s.user_id=expected.uid AND s.not_after IS NULL
+   AND r.user_id=s.user_id::text
  JOIN auth.users u ON u.id=s.user_id
  JOIN auth.identities i ON i.user_id=u.id AND i.provider='email')<>3
  THEN RAISE EXCEPTION 'Incorrect recovered fixture session links'; END IF;

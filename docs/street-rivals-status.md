@@ -4,6 +4,10 @@ Stand 25. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Kontobindung der Sitzung
+
+Der [private Vergleich](fresh-database-rehearsal.md#account-links-after-restore) gleicht bei der Sitzungserneuerung auch das Konto ab. Zwei gültige Verweise können verschiedenen Personen gehören. Die [Probe](street-qa.md#kontobindung-der-sitzung) verwendet zwei künstliche Konten. Bei RUNNIT-BETA wurden dafür nur Spaltentypen und die Zulässigkeit leerer Felder geprüft. Der echte Kontenerhalt bleibt offen.
+
 ## Aktive Builds beim TestFlight-Wechsel
 
 Die beiden Einzelabfragen für 951 und 1.1 erkannten eine dritte aktive Beta im Test nicht. Die [Wechselprüfung](ios-native-preview.md#gemeinsame-testgruppen-während-des-updates) verlangt jetzt vor und nach dem Lesen der Einladungen die vollständige iOS-Liste mit genau diesen beiden aktiven Builds. Die [Abschlussprüfung](ios-native-preview.md#einzige-aktive-externe-ios-beta) verlangt anschließend nur noch den ausgewählten Build von 1.1. Die 25 lokalen Prüfungen verwendeten simulierte Antworten. Apple-Upload, echte Gruppenzuordnung und Installation über 951 bleiben offen.

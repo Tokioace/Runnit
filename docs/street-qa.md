@@ -1,5 +1,9 @@
 # Lokale Abnahme für Street Rivals
 
+## Kontobindung der Sitzung
+
+Nur in der isolierten Probe von `test_sprint_restore.sh` getrennt den Kontoverweis und die Sitzungskennung gegen die des zweiten Testkontos tauschen. Auch eine ungültige Kennung und eine fehlende Kennung bei unbekanntem Widerrufsstatus müssen jeweils mit `RNAUT` stoppen. Widerrufene Altzeilen ohne Kontoverweis und historische Zeilen ohne Sitzung bleiben im Vergleich enthalten. Vor und nach der simulierten Erneuerung die Zuordnung beider Konten kontrollieren. Keine echten Anmeldedaten ausgeben.
+
 ## Aktive Builds beim TestFlight-Wechsel
 
 1. Mit `node tests/testflightAvailability.test.mjs` die gemeinsame Verfügbarkeit von 951 und 1.1 mit simulierten Apple-Antworten prüfen. Einen weiteren inaktiven Build derselben Version zulassen.

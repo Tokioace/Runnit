@@ -306,6 +306,8 @@ Only an approved recovery comparison with writes paused can establish that the s
 
 ## Account links after restore
 
+A valid session reference can still belong to a different user. For every session-bound refresh record except explicitly revoked ones, compare the account text with the canonical session owner UUID, ignoring letter case. Missing or malformed owners stop the inventory with RNAUT even if the source and restore agree. A null revocation flag does not exempt a record. Historical rows without sessions and revoked records still contribute to the inventory digest.
+
 The 951 comparison requires four validated foreign keys. Profiles, identities and sessions must reference an Auth user. Each non-null refresh session ID must reference a session. Check the original column nullability, immediate enforcement, cascade on deletion and the two internal triggers on each side in PostgreSQL 17. Re-enabling a trigger after an interrupted import does not validate the imported rows. The private read-only comparison therefore checks the four relationships against stored rows too. It reports RNAUT without disclosing identifiers. Stop on failure and investigate each side independently. Do not repair or delete records as part of this check.
 
 The disposable fixture disables triggers and introduces an orphan for each link, then restores enforcement before checking for rejection. It also checks an incorrect deletion action, nullable session owner and an allowed legacy refresh row without a session. Only the fixture changes its schema. The hosted catalog check covers structure alone. Existing accounts, actual session renewal and the backup still require separate verification.

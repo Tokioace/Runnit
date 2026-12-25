@@ -6,7 +6,7 @@ SELECT user_id,provider FROM auth.identities ORDER BY user_id;
 \if :{?exclude_refresh}
 -- Only for comparing the twelve unaffected relations around Auth rotation.
 \else
-SELECT id,session_id,revoked FROM auth.refresh_tokens ORDER BY id;
+SELECT id,session_id,user_id,revoked FROM auth.refresh_tokens ORDER BY id;
 \endif
 SELECT to_jsonb(p) FROM public.users p ORDER BY id;
 SELECT to_jsonb(d) FROM public.duels d ORDER BY id;

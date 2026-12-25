@@ -131,6 +131,15 @@ BEGIN
     END IF;
   END LOOP;
 
+  -- The session FK alone also accepts another account's existing session.
+  -- Compare the UUID as text so malformed input never appears in a cast
+  -- error. A nullable revocation flag is not proof of revocation.
+  IF EXISTS (
+    SELECT FROM auth.refresh_tokens rt JOIN auth.sessions s ON s.id=rt.session_id
+    WHERE rt.revoked IS NOT TRUE
+      AND lower(rt.user_id COLLATE "C") IS DISTINCT FROM s.user_id::text
+  ) THEN RAISE EXCEPTION 'Invalid refresh session owner' USING ERRCODE='RNAUT'; END IF;
+
   -- Matching copies can share a broken serial default or a rewound
   -- allocator. Check the 951 Auth schema without allocating any IDs.
   IF NOT EXISTS (

@@ -21,9 +21,9 @@ CREATE ROLE supabase_auth_admin LOGIN;
 GRANT USAGE ON SCHEMA auth TO supabase_auth_admin;
 CREATE TABLE auth.identities(user_id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE, provider text NOT NULL);
 CREATE TABLE auth.refresh_tokens(id bigserial PRIMARY KEY, session_id uuid REFERENCES auth.sessions(id) ON DELETE CASCADE,
-                                 revoked boolean NOT NULL);
+                                 user_id varchar(255), revoked boolean);
 INSERT INTO auth.identities SELECT id,'email' FROM auth.users;
-INSERT INTO auth.refresh_tokens(session_id,revoked) SELECT id,false FROM auth.sessions ORDER BY id;
+INSERT INTO auth.refresh_tokens(session_id,user_id,revoked) SELECT id,user_id::text,false FROM auth.sessions ORDER BY id;
 ALTER TABLE auth.users OWNER TO supabase_auth_admin;
 ALTER TABLE auth.sessions OWNER TO supabase_auth_admin;
 ALTER TABLE auth.identities OWNER TO supabase_auth_admin;
@@ -315,6 +315,16 @@ unlinked=$(inventory runnit_951_drift)
 "${sql[@]}" -d runnit_951_drift -c 'DELETE FROM auth.refresh_tokens WHERE id=-1'
 [[ $(inventory runnit_951_drift) == "$previous" ]]
 echo '[sprint-inventory] profile, identity, session and refresh links checked on both sides, orphans after re-enable rejected'
+# Both users and sessions exist. No FK violation distinguishes these cases.
+reject_inventory RNAUT "UPDATE auth.refresh_tokens SET user_id='00000000-0000-4000-8000-000000000072' WHERE id=1"
+reject_inventory RNAUT "UPDATE auth.refresh_tokens SET session_id='10000000-0000-4000-8000-000000000072' WHERE id=1"
+reject_inventory RNAUT "UPDATE auth.refresh_tokens SET user_id='invalid-owner' WHERE id=1"
+reject_inventory RNAUT 'UPDATE auth.refresh_tokens SET user_id=NULL, revoked=NULL WHERE id=1'
+"${sql[@]}" -d runnit_951_drift -c 'UPDATE auth.refresh_tokens SET user_id=NULL, revoked=true WHERE id=1'
+inventory runnit_951_drift >/dev/null
+"${sql[@]}" -d runnit_951_drift -c 'UPDATE auth.refresh_tokens r SET user_id=s.user_id::text, revoked=false FROM auth.sessions s WHERE r.session_id=s.id AND r.id=1'
+[[ $(inventory runnit_951_drift) == "$previous" ]]
+echo '[sprint-inventory] crossed refresh owners and sessions, malformed and missing owners rejected, revoked legacy row allowed'
 reject_auth_change 'ALTER TABLE auth.refresh_tokens ALTER COLUMN id SET DEFAULT 3' \
                    "ALTER TABLE auth.refresh_tokens ALTER COLUMN id SET DEFAULT nextval('auth.refresh_tokens_id_seq')"
 reject_auth_change 'ALTER SEQUENCE auth.refresh_tokens_id_seq OWNED BY NONE' \

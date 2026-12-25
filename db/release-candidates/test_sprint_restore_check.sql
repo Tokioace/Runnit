@@ -47,7 +47,7 @@ BEGIN
  IF (SELECT count(*) FROM auth.identities)<>2 OR (SELECT count(*) FROM auth.refresh_tokens)<>2
  OR (SELECT count(DISTINCT u.id) FROM auth.users u JOIN auth.identities i ON i.user_id=u.id
      JOIN auth.sessions s ON s.user_id=u.id JOIN auth.refresh_tokens r ON r.session_id=s.id
-     WHERE i.provider='email' AND NOT r.revoked)<>2
+     WHERE i.provider='email' AND NOT r.revoked AND r.user_id=s.user_id::text)<>2
  THEN RAISE EXCEPTION 'Missing synthetic sign-in links'; END IF;
 END
 $login$;
