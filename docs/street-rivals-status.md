@@ -10,6 +10,8 @@ Bei verzögerter Bestätigung blieb der Erstellen-Dialog über der bereits geöf
 
 Der [Dialogtest](street-qa.md#beitritt-vor-der-erstellungsantwort) reproduzierte den Fehler zuerst bei ausstehender Antwort und sichtbarer Lobby. Danach bestanden alle 36 Kombinationen, insgesamt 195 gezielte Tests und die Typprüfung. Der Netzwechsel auf zwei echten iPhones steht aus.
 
+Die [Browserprüfung mit zwei getrennten Konten](https://github.com/Tokioace/Runnit/actions/runs/51711985578/job/159858064495) erreichte in 76aa9507 beide Lobbys über dasselbe simulierte 60-m-Duell. Für den direkten Bildvergleich enthält die Designübersicht zusätzlich beide Rollen bei 320 und 390 Pixel Breite.
+
 ## Fehlende Bestätigung nach dem Erstellen
 
 Der Dialog meldete nach einer verlorenen Antwort einen Fehlschlag und bot dieselbe Veröffentlichung erneut an. Jetzt kann der Gastgeber über „Offene Rennen prüfen“ zur Liste wechseln. Die App fragt die eigenen offenen und bereits besetzten Duelle ab. Erst der Serverstatus entscheidet, ob ein Duell angezeigt wird.

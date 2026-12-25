@@ -4,7 +4,8 @@
 
 1. Im [Dialogtest](../tests/hostCreationConfirmation.test.mjs) für 50, 60 und 100 m den Entwurf, ein offenes Duell, die Lobby, den Countdown, den Lauf und das Ergebnis jeweils mit und ohne ausstehende Antwort prüfen. Ein bestätigtes Paar oder Ergebnis muss den Dialog schließen. Die laufende Anfrage behält ihre Sperre.
 2. Im [Browserlauf](../scripts/qa-account-map.mjs) mit zwei getrennten Konten das Anlegen über 60 m beantworten, nachdem die zweite Person beigetreten ist und die Lobby beim Gastgeber sichtbar wurde. Bei beiden müssen Duell-ID und Distanz übereinstimmen, die Gegenseite erkennbar und die Bereitschaft noch unbestätigt sein. Genau einmal erstellen und einmal beitreten.
-3. Auf zwei iPhones mit freigegebenen Testkonten den Empfang beim Gastgeber während der Erstellung unterbrechen. Auf dem zweiten Gerät dem angebotenen Duell beitreten. Nach Wiederverbindung auf beiden Geräten Gegner, Distanz, „0 / 2 bereit“ und Bedienbarkeit prüfen. Anschließend nacheinander bereit melden und den gemeinsamen Start prüfen.
+3. Vor der verspäteten Antwort beim Gastgeber die Erreichbarkeit von „Ich bin ready“ ohne tatsächliches Auslösen prüfen. Danach bei 320 und 390 Pixel Breite für beide Konten die mindestens 44 Pixel hohe Taste und „0 / 2 bereit“ kontrollieren. Die Ansichten in der [Designübersicht](../scripts/qa-street-sheets.mjs) unter „duel-pair“ vergleichen.
+4. Auf zwei iPhones mit freigegebenen Testkonten den Empfang beim Gastgeber während der Erstellung unterbrechen. Auf dem zweiten Gerät dem angebotenen Duell beitreten. Nach Wiederverbindung auf beiden Geräten Gegner, Distanz, „0 / 2 bereit“ und Bedienbarkeit prüfen. Anschließend nacheinander bereit melden und den gemeinsamen Start prüfen.
 
 ## Bildschirmaufnahme im Crew-Chat
 

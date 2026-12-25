@@ -654,6 +654,7 @@ async function checkPairDuringCreation(host,origin,root,output,session){
     await lobby(host).waitFor()
     // The full-screen creation dialog must already have relinquished focus.
     assert.equal(await dialog.count(),0)
+    await lobby(host).locator('.race-arcade-primary:enabled').tap({trial:true})
     assert.deepEqual(writes,['create','join'])
     const reply=host.waitForResponse(r=>r.url().startsWith(table+'?')&&r.request().method()==='POST')
     release.resolve()
@@ -661,12 +662,29 @@ async function checkPairDuringCreation(host,origin,root,output,session){
     for(const [page,account,rival,role] of [[host,session,'NeonRush','host'],[guest,peer,'AeroPilot','peer']]){
       const panel=lobby(page)
       await panel.getByText(rival,{exact:true}).waitFor()
-      assert.equal(await panel.locator('#arcade-lobby-title b').textContent(),'1v1 · 60 m')
-      assert.equal(await panel.locator('.race-arcade-help strong').textContent(),'0 / 2 bereit')
-      await panel.locator('.race-arcade-primary:enabled').waitFor()
-      assert.equal(await page.evaluate(id=>localStorage.getItem('runnit:active-duel:v1:'+id),account.user.id),offer.id)
-      assert.equal(await page.locator('.runnit-host-setup-panel,[data-waiting=true]').count(),0)
-      await page.screenshot({path:resolve(output,'paired-'+role+'.png'),animations:'disabled'})
+      const ready=panel.locator('.race-arcade-primary:enabled')
+      for(const [width,height] of [[390,844],[320,568]]){
+        await page.setViewportSize({width,height})
+        const check=async()=>{
+          await page.evaluate(()=>document.fonts.ready.then(()=>true))
+          await ready.tap({trial:true})
+          assert.ok(await ready.evaluate(el=>{
+            const box=el.getBoundingClientRect()
+            return box.height>=44 && box.top>=0 && box.bottom<=innerHeight &&
+              el.scrollWidth<=el.clientWidth+1 && el.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2))
+          }),role+' ready button at '+width)
+          assert.equal(await panel.locator('#arcade-lobby-title b').textContent(),'1v1 · 60 m')
+          assert.equal(await panel.locator('.race-arcade-help strong').textContent(),'0 / 2 bereit')
+          assert.equal(await page.evaluate(id=>localStorage.getItem('runnit:active-duel:v1:'+id),account.user.id),offer.id)
+          assert.equal(await page.locator('.runnit-host-setup-panel,[data-waiting=true]').count(),0)
+          assert.deepEqual(writes,['create','join'])
+          assert.deepEqual(errors,[])
+        }
+        const path=resolve(output,'paired-'+role+'-'+width+'.png')
+        const shot=()=>page.screenshot({path,animations:'disabled'})
+        const png=await captureStaticLayout(check,shot,()=>console.log('Retry paired screenshot',role,width))
+        assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],[width,height])
+      }
     }
     assert.deepEqual(writes,['create','join'])
     assert.deepEqual(errors,[])
