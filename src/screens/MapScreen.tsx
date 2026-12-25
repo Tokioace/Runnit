@@ -54,7 +54,7 @@ import { cancelHostedOpenDuel, cancelHostedDuelMessage, listHostedOpenDuels, typ
 import { abortMatchedDuel } from '../db/abortMatchedDuel';
 import { readActiveDuelId as storedDuelId, rememberActiveDuelId, forgetActiveDuelId } from '../lib/activeDuelStorage';
 import { LiveStepPeakCounter, raceStepTimestamps } from '../lib/liveStepPeaks';
-import { inspectFinishRecovery, inspectPendingFinish, readPendingDuelId, readPendingFinish as storedFinish, rememberPendingFinish, forgetPendingFinish, type PendingFinish } from '../lib/pendingDuelFinish.ts';
+import { inspectDuelRecovery, readPendingDuelId, readPendingFinish as storedFinish, rememberPendingFinish, forgetPendingFinish, type PendingFinish } from '../lib/pendingDuelFinish.ts';
 import { DuelMotionCapture, requestDuelMotionPermission, motionEventSample } from '../lib/duelMotionEvidence';
 import type { RhythmDiagnosticReader } from '../lib/rhythmRaceDiagnostic';
 import { createDuelGpsMeasurement, advanceDuelGpsMeasurement, duelGpsMetrics, resumeDuelGpsMeasurement, duelReferenceReport, type DuelReferenceReport } from '../lib/duelGpsMeasurement';
@@ -1211,7 +1211,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
     !street && authUser && initialActiveDuelId && readPendingDuelId(authUser.id) === initialActiveDuelId
       ? initialActiveDuelId : null);
   const [finishHold, setFinishHold] = useState(() =>
-    !street && authUser ? inspectFinishRecovery(authUser.id).hold : null);
+    !street && authUser ? inspectDuelRecovery(authUser.id).hold : null);
   const [checkingFinish, setCheckingFinish] = useState(false);
   const checkRecoveryRef = useRef<(() => Promise<void>) | null>(null);
   const recoveryRevisionRef = useRef(0);
@@ -1229,10 +1229,10 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
     if (street || !authUser || finishAccountRef.current !== authUser.id ||
         activeDuelIdRef.current !== unconfirmedRecoveryHintRef.current) return;
     // Keep the reservation through clock changes and unreadable storage.
-    const {duelId: pending, hold} = inspectFinishRecovery(authUser.id);
+    const {pending, hint, hold} = inspectDuelRecovery(authUser.id);
     setFinishHold(hold);
     if (hold) return hold;
-    const id = pending ?? activeDuelIdRef.current ?? storedDuelId(authUser.id);
+    const id = pending ?? activeDuelIdRef.current ?? hint;
     if (!id || endedDuelIdsRef.current.has(id)) return;
     activeDuelIdRef.current = id;
     unconfirmedRecoveryHintRef.current = id;
@@ -2330,7 +2330,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
   // of whether this account is the host or challenger. An unconfirmed
   // recovery hint alone does not prove that a match is still active.
   const awaitingFinish = () => !!authUser && (latestFinishPayloadRef.current?.userId === authUser.id ||
-    (street ? !!heldFinish(authUser.id) : inspectPendingFinish(authUser.id) !== 'free'));
+    (street ? !!heldFinish(authUser.id) : inspectDuelRecovery(authUser.id).blocksOffer));
   const hasConfirmedOrJoiningDuel = () => joiningRunRef.current !== null || awaitingFinish() ||
     (activeDuelIdRef.current !== null &&
       activeDuelIdRef.current !== unconfirmedRecoveryHintRef.current);
@@ -3439,7 +3439,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
             setCheckingFinish(false);
             if (unconfirmedRecoveryHintRef.current !== recoveredFinishId) return;
             // The device can lock or its clock can change during the read.
-            const {duelId: pending, hold} = inspectFinishRecovery(authUser.id);
+            const {pending, hold} = inspectDuelRecovery(authUser.id);
             if (hold) {
               setFinishHold(hold);
               return;

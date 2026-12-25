@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {readActiveDuelId} from '../src/lib/activeDuelStorage.ts'
-import {inspectFinishRecovery, inspectPendingFinish, inspectDuelStart, hasFinishClockConflict, parsePendingFinish, rememberPendingFinish, readPendingDuelId, hasPendingDuelFinish, readPendingFinish,
+import {inspectDuelRecovery, inspectFinishRecovery, inspectPendingFinish, inspectDuelStart, hasFinishClockConflict, parsePendingFinish, rememberPendingFinish, readPendingDuelId, hasPendingDuelFinish, readPendingFinish,
   forgetPendingFinish, pruneRaceRecoveryStorage} from '../src/lib/pendingDuelFinish.ts'
 
 const userId='00000000-0000-4000-8000-000000000001'
@@ -404,7 +404,7 @@ test('manual status check distinguishes an unreadable, suspended, replaced or re
       activeDuelIdRef:{current:duelId},unconfirmedRecoveryHintRef:{current:duelId},recoveredFinishId:duelId,
       setCheckingFinish:()=>{},setRaceNotice:value=>{if(value)notices.push(value)},
       setRecoveredFinishId:id=>ids.push(id),setFinishHold:value=>holds.push(value),
-      inspectFinishRecovery,reserveStoredDuel:()=>ids.push(readPendingDuelId(userId))
+      inspectDuelRecovery,reserveStoredDuel:()=>ids.push(readPendingDuelId(userId))
     }
     await new Function(...Object.keys(ctx),'return (async()=>{'+map.slice(start,end)+'})()')(...Object.values(ctx))
     if(outcome==='remove')assert.match(notices[0],/Keine lokale Zielzeit/)
@@ -422,6 +422,66 @@ test('manual status check distinguishes an unreadable, suspended, replaced or re
   }
 })
 
+test('a locked hint does not hide an exact finish or restrict another account',t=>{
+  const {data,storage}=fixture(t)
+  const key='runnit:active-duel:v1:'+userId
+  const get=storage.getItem
+  data.set(key,next)
+  storage.getItem=name=>{
+    if(name===key)throw Error('locked')
+    return get(name)
+  }
+  assert.equal(inspectDuelRecovery(other).blocksOffer,false)
+  for(const distance of [50,60,100]){
+    const slot=distance===60?v2:v1
+    const saved=JSON.stringify({...finish,targetDistanceM:distance})
+    data.set(slot,saved)
+    assert.deepEqual(inspectDuelRecovery(userId),{pending:duelId,hint:null,hold:null,blocksOffer:true})
+    assert.equal(data.get(slot),saved)
+    assert.equal(data.get(key),next)
+    data.delete(slot)
+  }
+  assert.equal(inspectDuelRecovery(userId).hold,'unavailable')
+  storage.getItem=get
+  assert.deepEqual(inspectDuelRecovery(userId),{pending:null,hint:next,hold:null,blocksOffer:false})
+})
+
+test('a locked active duel alone blocks discovery until the original hint can be read',t=>{
+  const {data,storage}=fixture(t)
+  const key='runnit:active-duel:v1:'+userId
+  const get=storage.getItem
+  const map=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8')
+  const start=map.indexOf('const reserveStoredDuel = React.useCallback(() => {')
+  const end=map.indexOf('}, [authUser?.id]);',start)
+  const holds=[],ids=[]
+  const ctx={
+    street:false,authUser:{id:userId},finishAccountRef:{current:userId},
+    activeDuelIdRef:{current:null},unconfirmedRecoveryHintRef:{current:null},
+    endedDuelIdsRef:{current:new Set()},inspectDuelRecovery,
+    setFinishHold:value=>holds.push(value),setRecoveredFinishId:id=>ids.push(id)
+  }
+  const reserve=new Function(...Object.keys(ctx),map.slice(map.indexOf('{',start)+1,end)).bind(null,...Object.values(ctx))
+  data.set(key,duelId)
+  storage.getItem=name=>{
+    if(name===key)throw Error('locked')
+    return get(name)
+  }
+  assert.equal(reserve(),'unavailable')
+  assert.equal(ctx.activeDuelIdRef.current,null)
+  assert.deepEqual(ids,[])
+  ctx.activeDuelIdRef.current=ctx.unconfirmedRecoveryHintRef.current=duelId
+  assert.equal(reserve(),'unavailable')
+  assert.equal(ctx.activeDuelIdRef.current,duelId)
+  ctx.activeDuelIdRef.current=ctx.unconfirmedRecoveryHintRef.current=null
+  storage.getItem=get
+  reserve()
+  assert.equal(ctx.activeDuelIdRef.current,duelId)
+  assert.equal(ctx.unconfirmedRecoveryHintRef.current,duelId)
+  assert.deepEqual(ids,[null])
+  assert.deepEqual(holds,['unavailable','unavailable',null])
+  assert.deepEqual([...data],[[key,duelId]])
+})
+
 for(const boundary of ['authorization','confirmation','lost reply']){
   test('an interrupted finish wins over a competing join during '+boundary,async t=>{
     const {data,storage}=fixture(t)
@@ -432,12 +492,14 @@ for(const boundary of ['authorization','confirmation','lost reply']){
     const reserveStart=map.indexOf('const reserveStoredDuel = React.useCallback(() => {')
     const reserveEnd=map.indexOf('}, [authUser?.id]);',reserveStart)
     const reservation=map.slice(map.indexOf('{',reserveStart)+1,reserveEnd)
-    for(const targetDistanceM of [50,60,100])for(const mode of ['saved','clock','locked']){
-      const key=targetDistanceM===60?v2:v1
+    const guard=map.slice(map.indexOf('const awaitingFinish ='),map.indexOf('const hasConfirmedOrJoiningDuel ='))
+    for(const targetDistanceM of [50,60,100])for(const mode of ['saved','clock','locked','hint']){
+      const key=mode==='hint'?'runnit:active-duel:v1:'+userId:targetDistanceM===60?v2:v1
       data.clear()
       storage.getItem=get
-      const ticket=JSON.stringify({...finish,targetDistanceM,startedAt:Date.now()+(mode==='clock'?60000:-30000)})
-      const choice={id:next,hostUserId:other,targetDistanceM:60,distanceMeters:60}
+      const ticket=mode==='hint'?duelId:JSON.stringify({...finish,targetDistanceM,startedAt:Date.now()+(mode==='clock'?60000:-30000)})
+      const distance=mode==='hint'?targetDistanceM:60
+      const choice={id:next,hostUserId:other,targetDistanceM:distance,distanceMeters:distance}
       const access=Promise.withResolvers(),reply=Promise.withResolvers()
       const writes=[],matches=[],reads=[],holds=[],reserved=[]
       const scope={
@@ -445,8 +507,8 @@ for(const boundary of ['authorization','confirmation','lost reply']){
         requireRaceAccount:()=>true,currentUser:{},legacySprint60:()=>false,isSprintDistance:()=>true,
         knownNonOpenRunIdsRef:{current:new Set()},endedDuelIdsRef:{current:new Set()},completedDuelIdsRef:{current:new Set()},
         checkingOffer:{current:null},joiningRunRef:{current:null},hostingRunPendingRef:{current:false},
-        activeDuelIdRef:{current:null},unconfirmedRecoveryHintRef:{current:null},storedDuelId:()=>null,
-        inspectFinishRecovery,awaitingFinish:()=>inspectPendingFinish(userId)!=='free',
+        activeDuelIdRef:{current:null},unconfirmedRecoveryHintRef:{current:null},
+        inspectDuelRecovery,latestFinishPayloadRef:{current:null},
         setFinishHold:value=>holds.push(value),setRecoveredFinishId:value=>reserved.push(value),
         requestDuelAccess:()=>access.promise,requestMatchRecoveryRef:{current:()=>reads.push('status')},
         supabase:{},joinDuel:(_,id)=>{writes.push(id);return reply.promise},
@@ -454,7 +516,7 @@ for(const boundary of ['authorization','confirmation','lost reply']){
         classifyDuelJoinError:()=> 'unknown'
       }
       const reserve=new Function(...Object.keys(scope),reservation)
-      const join=new Function(...Object.keys(scope),'reserveStoredDuel',block+'return handleJoinRun;')(
+      const join=new Function(...Object.keys(scope),'reserveStoredDuel',guard+block+'return handleJoinRun;')(
         ...Object.values(scope),reserve.bind(null,...Object.values(scope)))
       const pending=join(choice)
       if(boundary!=='authorization'){
@@ -463,17 +525,17 @@ for(const boundary of ['authorization','confirmation','lost reply']){
         assert.deepEqual(writes,[next])
       }
       data.set(key,ticket)
-      if(mode==='locked')storage.getItem=name=>{
+      if(mode==='locked'||mode==='hint')storage.getItem=name=>{
         if(name===key)throw Error('locked')
         return get(name)
       }
       access.resolve({})
       if(boundary==='lost reply')reply.reject(Error('offline'))
-      else reply.resolve({id:next,status:'matched',host_user_id:other,challenger_user_id:userId,target_distance_m:60})
+      else reply.resolve({id:next,status:'matched',host_user_id:other,challenger_user_id:userId,target_distance_m:distance})
       await pending
       assert.deepEqual(writes,boundary==='authorization'?[]:[next])
       assert.deepEqual(matches,[])
-      assert.deepEqual(holds,[mode==='locked'?'unavailable':mode==='clock'?'clock':null])
+      assert.deepEqual(holds,[mode==='locked'||mode==='hint'?'unavailable':mode==='clock'?'clock':null])
       assert.deepEqual(reserved,mode==='saved'?[duelId]:[])
       assert.deepEqual(reads,['status'])
       assert.equal(scope.joiningRunRef.current,null)
@@ -499,7 +561,7 @@ test('partial storage reads cannot replace a reserved finish with an older duel 
     const ctx={
       street:false,authUser:{id:userId},finishAccountRef:{current:userId},
       activeDuelIdRef:{current:duelId},unconfirmedRecoveryHintRef:{current:duelId},
-      endedDuelIdsRef:{current:new Set()},storedDuelId:()=>next,inspectFinishRecovery,
+      endedDuelIdsRef:{current:new Set()},inspectDuelRecovery,
       setFinishHold:value=>holds.push(value),setRecoveredFinishId:value=>changes.push(value)
     }
     const reserve=new Function(...Object.keys(ctx),map.slice(map.indexOf('{',start)+1,end))

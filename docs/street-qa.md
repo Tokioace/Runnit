@@ -1,5 +1,11 @@
 # Lokale Abnahme für Street Rivals
 
+## Vorübergehend gesperrte Duell-ID
+
+1. Im [Kontotest](../tests/pendingDuelFinishUpgrade.test.mjs) nur den Zugriff auf die aktive Duell-ID sperren. Beim Neustart und während der Statusabfrage darf kein anderes Duell die bisherige Auswahl ersetzen. Eine vollständig lesbare lokale Zeit hat weiter Vorrang. Ein anderes Konto bleibt unabhängig.
+2. Im [Browserlauf](../scripts/qa-account-map.mjs) bei zwei leeren Zielzeitspeichern nach dem Antippen von „Beitreten“ nur die bisherige Duell-ID unlesbar machen. Die Liste zeigt „Erst Speicher prüfen“. Beim Antippen von „Speicher erneut prüfen“ entsperren. Die App muss das bisherige Duell abfragen und die ID unverändert lassen. Kein automatischer Beitritt. Anschließend die separate 100-m-Zeit prüfen.
+3. Auf dem iPhone mit Testkonto und ausstehender Duellbestätigung das Gerät sperren und die App erneut öffnen. Die tatsächliche Verfügbarkeit der lokalen Daten protokollieren. Das Sperren des Displays allein belegt keinen Lesefehler. Nach dem Entsperren Konto und bisherigen Rennstatus auf beiden Geräten vergleichen.
+
 ## Zielzeit während des Beitritts
 
 1. Im [lokalen Test](../tests/pendingDuelFinishUpgrade.test.mjs) für 50, 60 und 100 m jeweils eine offene Zielzeit, eine zurückgestellte Uhr und einen gesperrten Speicher simulieren. Den Wechsel während der Anmeldeprüfung, während der Zusage und vor einer verlorenen Antwort auslösen. Vor Versand darf kein Beitritt erfolgen. Nach Versand darf der eine Beitritt nicht wiederholt werden. Die App muss die ursprüngliche Zeit unverändert lassen und die ausstehende Prüfung anstoßen.

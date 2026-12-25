@@ -189,6 +189,20 @@ export function inspectPendingFinish(userId: string): 'free' | 'pending' | 'cloc
   return duelId ? 'pending' : clock ? 'clock' : hold ?? 'free';
 }
 
+// On the map a readable hint can be reconciled with a newer server match.
+// An unreadable one must not look like an empty slot. An exact pending time
+// already identifies the race to recover and takes priority over that hint.
+export function inspectDuelRecovery(userId: string) {
+  const {duelId, hold} = inspectFinishRecovery(userId);
+  const hint = duelId || hold ? null : inspectActiveDuelId(userId);
+  return {
+    pending: duelId,
+    hint: hint ?? null,
+    hold: hint === undefined ? 'unavailable' as const : hold,
+    blocksOffer: !!duelId || !!hold || hint === undefined,
+  };
+}
+
 export function inspectDuelStart(userId: string, matchedId: string | null = null) {
   const active = inspectActiveDuelId(userId);
   if (active === undefined) return 'unavailable';

@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Bei [vorübergehend gesperrter Duell-ID](docs/street-qa.md#vorübergehend-gesperrte-duell-id) die App auf dem iPhone neu öffnen. Mit einem freigegebenen Testkonto nach dem Entsperren zuerst das bisherige Duell prüfen. Ein erneuter Beitritt erfordert eine neue Eingabe.
+
 Bei [Zielzeit während des Beitritts](docs/street-qa.md#zielzeit-während-des-beitritts) auf zwei iPhones die alte Zielzeit und das neu bestätigte Duell nacheinander prüfen. Keine Wiederholung des Beitritts bei verlorener Antwort. Nur freigegebene Testkonten verwenden.
 
 Im [Streckentest](docs/street-qa.md#kontoprüfung-vor-dem-trainingsstart) vor und nach Erreichen von A abbrechen. Die Meldung muss zwischen fehlendem Start und gestopptem Lauf unterscheiden. Keine Übernahme der Meldung in einen neuen Versuch.

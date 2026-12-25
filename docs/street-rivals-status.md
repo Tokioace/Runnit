@@ -4,6 +4,12 @@ Stand 25. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Vorübergehend gesperrte Duell-ID
+
+Wenn beide Zielzeitspeicher leer waren, konnte die Karte eine unlesbare Duell-ID wie eine freie Auswahl behandeln. Die Karte hält Beitritt und Erstellung jetzt an, bis die ID wieder lesbar ist. Eine vollständig lesbare Zielzeit kann die App weiterhin anhand ihrer eigenen Duell-ID prüfen.
+
+Vier [Tests](street-qa.md#vorübergehend-gesperrte-duell-id) reproduzierten das Problem vor der Korrektur. Danach bestanden 154 gezielte Tests und die Typprüfung. Der Test eines echten App-Neustarts auf einem iPhone steht aus.
+
 ## Zielzeit während des Beitritts
 
 Eine beim Antippen noch nicht sichtbare Zielzeit konnte während der Anmeldeprüfung zurückkehren. Die Karte versuchte dann trotzdem, einem anderen Duell beizutreten. Auch eine verspätete Zusage konnte die neue Lobby vor der ursprünglichen Zeit öffnen. Der Beitritt prüft den Speicher nach der Anmeldung und bei Eintreffen der Antwort erneut. Eine ausstehende Zeit erhält Vorrang. Ein schon gesendeter Beitritt kann auf dem Server wirksam sein. Die App fragt den Status ab und sendet den Beitritt nicht erneut.

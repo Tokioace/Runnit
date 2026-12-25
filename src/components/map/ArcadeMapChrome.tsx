@@ -173,7 +173,7 @@ export default function ArcadeMapChrome({
                 <DiscoveryBadge state={finishRecovery === 'unavailable' ? 'retry' : finishRecovery}/>
                 {finishRecovery === 'unavailable' ? <>
                   <h2>Speicher nicht lesbar</h2>
-                  <p>RUNNIT kann gerade keine lokale Zielzeit prüfen. Versuche es gleich noch einmal.</p>
+                  <p>RUNNIT kann deinen letzten Lauf gerade nicht prüfen. Versuche es gleich noch einmal.</p>
                 </> : finishRecovery === 'clock' ? <>
                   <h2>Uhrzeit prüfen</h2>
                   <p>Aktiviere die automatische Uhrzeit am Gerät und kehre zu RUNNIT zurück.</p>
