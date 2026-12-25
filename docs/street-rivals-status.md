@@ -4,6 +4,12 @@ Stand 25. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Posteingang nach einem Duell
+
+Home und Kontakte verwerfen die Meldungszahlen bei Netzverlust. Bei der Rückkehr aus einer zwischengespeicherten Ansicht wartet die Abfrage auf die Anmeldeprüfung. Eine Meldungszahl gehört zur aktuell geladenen Kontaktliste.
+
+Die [isolierte Probe](street-qa.md#posteingang-nach-einem-duell) verbindet das abgeschlossene 60-m-Duell mit einer Kontaktanfrage, einer Nachricht mit verlorener Antwort, dem Lesestand und einer Sperre. Nur die beiden Testkonten verwenden das kurzzeitig aktivierte Meldeverfahren. Im echten Betrieb bleiben die Voraussetzungen für Moderation, regelmäßige Löschung und zwei angemeldete Geräte gesondert zu prüfen.
+
 ## Duellergebnisse vor dem Upload
 
 Die App benötigt beim Zieleinlauf und im Verlauf die Funktion `get_duel_results(uuid)`. Die [Serverprüfung](street-qa.md#duellergebnisse-vor-dem-upload) erkennt auch geänderte Rechte und eine ausgetauschte Implementierung. Die Bestätigung gilt nur für die geprüfte Definition. Eine richtige Anzeige auf zwei iPhones steht weiterhin aus.

@@ -214,6 +214,36 @@ async function exercise(width,height){
     await page.goto(origin+'/qa-session')
     await page.evaluate(value=>localStorage.setItem('sb-runnit-preview-auth-token',JSON.stringify(value)),session)
     await checkHome(4)
+    // A private count must disappear while disconnected. Neither an early
+    // network event nor a visible cached view authorizes a fresh read.
+    const summaries=()=>calls.filter(item=>item==='home:summary').length
+    const initial=summaries()
+    await page.evaluate(()=>{
+      Object.defineProperty(navigator,'onLine',{configurable:true,value:false})
+      window.dispatchEvent(new Event('offline'))
+    })
+    await page.getByRole('link',{name:'Meldungen',exact:true}).waitFor()
+    assert.equal(await bell(4).count(),0)
+    await page.evaluate(()=>{
+      window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}))
+      delete navigator.onLine
+      window.dispatchEvent(new Event('online'))
+      document.dispatchEvent(new Event('visibilitychange'))
+      window.dispatchEvent(new Event('focus'))
+    })
+    const settle=()=>page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
+    await settle()
+    assert.equal(summaries(),initial)
+    await page.evaluate(()=>{
+      window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}))
+      window.dispatchEvent(new Event('online'))
+    })
+    await page.locator('dialog.runnit-session-check').waitFor({state:'hidden'})
+    await bell(4).waitFor()
+    await settle()
+    assert.equal(summaries(),initial+1)
+    assert.deepEqual(errors,[])
+    console.log('Inbox',width,'offline count cleared, one summary after session check')
     stage='contacts'
     await bell(4).click()
     await checkList(true)

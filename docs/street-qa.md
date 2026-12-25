@@ -1,5 +1,11 @@
 # Lokale Abnahme für Street Rivals
 
+## Posteingang nach einem Duell
+
+1. Im [regulären Browseraufbau](../scripts/qa-account-inbox.mjs) bei 320 und 390 Pixeln vier Meldungen auf Home prüfen. Bei Netzverlust muss der Zähler verschwinden. Vor der Rückkehr darf auch bei Netz, Sichtbarkeit und Fokus keine Abfrage erfolgen. Nach der Anmeldeprüfung genau eine neue Zusammenfassung erwarten. Die beiden ungelesenen Nachrichten erst nach sichtbarer Anzeige im Chat bestätigen.
+2. In der [isolierten HTTP-Probe](../scripts/qa-rival-inbox-http.mjs) die regulären App-Funktionen mit den zwei Teilnehmern des wiederhergestellten 60-m-Duells aufrufen. Nur die netzisolierte Datenbank erhält ein fünfminütiges Meldefenster mit synthetischer Freigabe. Die Anmeldung und der Verlust einer erfolgreichen Sendeantwort sind simuliert. Über PostgREST die Anfrage annehmen, den Versand einmal nachlesen und Zusammenfassung und Liste getrennt vergleichen.
+3. Gast, falsches Konto und inaktive Sitzung dürfen den Lesestand nicht ändern. Nach einer Antwort die Verbindung blockieren. Der alte Chat muss unzugänglich sein, Nachrichten und Lesestand müssen verschwinden. Beide Profile und alle vier Ergebniszeilen müssen identisch bleiben. Eine Prüfung mit realen iPhones und laufender Moderation steht aus.
+
 ## Duellergebnisse vor dem Upload
 
 1. Die [lesende Abfrage](../db/release-candidates/duel_result_preflight.sql) prüft die einzige Signatur, Rückgabespalten, Funktionsinhalt, Eigentümer, Suchpfad und Rechte. Sie ruft keine Ergebnisse ab. Eine bestehende Ausführungsberechtigung für `service_role` ohne Weitergaberecht ist zulässig.

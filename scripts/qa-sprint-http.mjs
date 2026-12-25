@@ -2,6 +2,7 @@
 // container and is unrelated to any hosted API. No email, password or user input.
 import {checkTrainingReceipts} from './qa-training-http.mjs';
 import {isGhostAccelerationColumnMissing} from '../src/lib/ghostSaveResponse.ts';
+import {checkRivalInbox} from './qa-rival-inbox-http.mjs';
 import {checkReplay} from './qa-replay-http.mjs';
 import {checkDuelFinishes,checkWithdrawnHistory} from './qa-duel-finish-http.mjs';
 import {checkRouteAdmission} from './qa-route-slot-http.mjs';
@@ -159,6 +160,7 @@ await checkCourses({call,check,modern,owner:a,peer:b,ownerId:runner(71),peerId:r
 const duelId=await checkDuelFinishes({call,check,modern,legacy,runner,a,b,stale});
 console.log('[duel-http] archived 951 pair and 60 m photo finish verified for both runners, guest and inactive session excluded');
 await checkReplay({call,check,modern,runner,a,b,duelId});
+await checkRivalInbox({call,check,modern,runner,a,b,stale});
 await checkWithdrawnHistory({call,check,modern,runner,a,b,stale,duelId});
 await checkRouteAdmission({call,check,modern,owner:a,refreshed:syntheticSession(71,71,180),userId:runner(71)});
 console.log('[route-slot-http] lost claim retired, stale release denied, 60 m duel and training mutually exclusive');

@@ -87,9 +87,19 @@ BEGIN
  OR (SELECT count(*) FROM public.duel_results)<>4 OR (SELECT count(*) FROM public.users)<>2
  OR EXISTS(SELECT FROM runnit_private.duel_replays)
  OR EXISTS(SELECT FROM runnit_private.duel_replay_sweep)
+ OR EXISTS(SELECT FROM runnit_private.rival_contacts)
+ OR EXISTS(SELECT FROM runnit_private.rival_messages)
+ OR EXISTS(SELECT FROM runnit_private.rival_reports)
+ OR EXISTS(SELECT FROM runnit_private.rival_report_policy WHERE enabled)
  THEN RAISE EXCEPTION 'Expected two duels and unused replay storage'; END IF;
  IF runnit_private.cleanup_duel_replays() IS DISTINCT FROM 0
  THEN RAISE EXCEPTION 'Unexpected replay backlog'; END IF;
+ -- Model a short moderation window on the networkless copy only.
+ UPDATE runnit_private.rival_report_policy
+ SET enabled=true,retention_days=7,approved_until=clock_timestamp()+interval '5 minutes'
+ WHERE singleton;
+ IF NOT FOUND OR runnit_private.purge_expired_rival_reports() IS DISTINCT FROM 0
+ THEN RAISE EXCEPTION 'Expected empty synthetic report intake'; END IF;
 END
 $guard$;
 SQL
@@ -115,6 +125,13 @@ done
 [[ -S $work/socket/rest.sock ]] || { echo 'Isolated PostgREST did not start' >&2; exit 1; }
 timeout 45s node "$(dirname "$0")/qa-sprint-http.mjs" "$work/socket/rest.sock"
 [[ $(evidence) == "$before" ]]
+[[ $(psql_fixture runnit_http_fixture <<'SQL'
+SELECT NOT EXISTS(SELECT FROM runnit_private.rival_messages)
+ AND NOT EXISTS(SELECT FROM runnit_private.rival_inbox_seen)
+ AND (SELECT count(*)=2 AND bool_and(cardinality(stamps)=1) FROM runnit_private.rival_send_window)
+ AND (SELECT count(*) FROM runnit_private.rival_contacts WHERE stopped_hi AND NOT accepted)=1;
+SQL
+) == t ]]
 [[ $(psql_fixture runnit_http_fixture <<'SQL'
 SELECT count(*)=1 AND bool_and(r.run_lo IS NULL AND r.run_hi IS NULL
   AND r.tag_lo IS NULL AND r.tag_hi IS NULL AND d.target_distance_m IS NOT DISTINCT FROM 60)

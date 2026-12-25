@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Beim [Posteingang nach einem Duell](docs/street-qa.md#posteingang-nach-einem-duell) das Ausblenden der Zähler bei Netzverlust und die Wiederaufnahme nach der Anmeldeprüfung kontrollieren. Auf zwei iPhones die Zuordnung der Nachrichten und die Wirkung der Sperre prüfen. Die simulierte Moderationsfreigabe gilt ausschließlich im isolierten HTTP-Test.
+
 Bei der [Prüfung der Duellergebnisse](docs/street-qa.md#duellergebnisse-vor-dem-upload) zusätzlich zur Uhr die Rechte und Definition von `get_duel_results(uuid)` prüfen. Die bestehende Funktion passte am 25.12. auf RUNNIT-BETA. Alle 16 neuen Street-Signaturen fehlten. Die Prüfung mit zwei angemeldeten Teilnehmern steht aus.
 
 Bei der [Rückkehr zum ausgewählten Lauf](docs/street-qa.md#rückkehr-zum-ausgewählten-lauf) eine neue Bestzeit und einen stillen Anmeldewechsel getrennt prüfen. Bildschirm sperren, Netzwechsel und Rückkehr in ein 1v1 auf dem iPhone nachprüfen.

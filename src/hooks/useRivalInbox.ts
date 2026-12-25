@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { rivalInbox, RivalInboxUnavailable, type RivalInbox } from '../db/rivalInbox.ts';
+import { subscribeVisibleRefresh } from '../lib/visibleRefresh.ts';
 import { supabase } from '../lib/supabaseClient.ts';
 
-type Snapshot={userId:string;session:AbortSignal;mode:'summary'|'list';data:RivalInbox};
+type Snapshot={source:unknown;userId:string;session:AbortSignal;mode:'summary'|'list';data:RivalInbox};
 
 // Home asks for totals only. No chat data or counters survive unmount,
 // backgrounding or a change of login. Do not block the rest of Home if a
@@ -15,23 +16,25 @@ export function useRivalInbox(userId:string|undefined,session:AbortSignal|undefi
     if(!source || !userId || !session || session.aborted)return;
     let task:AbortController|undefined;
     let timer:number|undefined;
-    let hidden=false;
+    let retired=true;
     let unavailable=false;
     const hide=()=>{
-      hidden=true;
+      retired=true;
       task?.abort();
       task=undefined;
       clearTimeout(timer);
       show(undefined);
     };
+    const available=()=>!session.aborted && stop.canPoll() && navigator.onLine!==false;
     const refresh=async()=>{
-      if(session.aborted || task || unavailable || hidden || document.visibilityState!=='visible')return;
+      if(task || unavailable || !available())return;
+      retired=false;
       clearTimeout(timer);
       const controller=task=new AbortController();
-      const current=()=>controller===task && !session.aborted && !hidden && document.visibilityState==='visible';
+      const current=()=>controller===task && available();
       try {
         const data=await rivalInbox(supabase,{userId,session,signal:controller.signal},mode);
-        if(current())show({userId,session,mode,data});
+        if(current())show({userId,session,mode,source,data});
       } catch(error) {
         if(current()){
           unavailable=error instanceof RivalInboxUnavailable;
@@ -44,30 +47,29 @@ export function useRivalInbox(userId:string|undefined,session:AbortSignal|undefi
         }
       }
     };
-    const resume=()=>{
-      if(document.visibilityState!=='visible') return hide();
-      if(!hidden)return;
-      hidden=false;
-      void refresh();
-    };
+    // A cached iOS view can still look visible while Auth is replacing
+    // the login. Wait for its check before reading this account's counts.
+    // Contacts already refresh on ordinary focus, so avoid a second poll.
+    const stop=subscribeVisibleRefresh(()=>{
+      if(retired)void refresh();
+    },window,document,{pageRestore:true});
+    const visibility=()=>{if(document.visibilityState!=='visible')hide();};
     session.addEventListener('abort',hide);
-    document.addEventListener('visibilitychange',resume);
+    document.addEventListener('visibilitychange',visibility);
     window.addEventListener('pagehide',hide);
-    window.addEventListener('pageshow',resume);
-    window.addEventListener('online',refresh);
-    if(document.visibilityState==='visible')void refresh();
-    else hidden=true;
+    window.addEventListener('offline',hide);
+    void refresh();
     return ()=>{
+      stop();
       task?.abort();
       task=undefined;
       clearTimeout(timer);
       session.removeEventListener('abort',hide);
-      document.removeEventListener('visibilitychange',resume);
+      document.removeEventListener('visibilitychange',visibility);
       window.removeEventListener('pagehide',hide);
-      window.removeEventListener('pageshow',resume);
-      window.removeEventListener('online',refresh);
+      window.removeEventListener('offline',hide);
     };
   },[userId,session,mode,source]);
-  if(snapshot && source && snapshot.userId===userId && snapshot.session===session && !session.aborted &&
+  if(snapshot && source && snapshot.source===source && snapshot.userId===userId && snapshot.session===session && !session.aborted &&
      snapshot.mode===mode)return snapshot.data;
 }
