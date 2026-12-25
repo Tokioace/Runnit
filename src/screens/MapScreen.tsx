@@ -18,7 +18,7 @@ import { MAX_LIVE_FIX_AGE_MS } from '../lib/sprintGps';
 import { ghostFixOrder, inspectGhostGpsFix } from '../lib/ghostGpsReadiness';
 import { classifyDuelJoinError } from '../lib/duelJoinError';
 import { canReleaseUnconfirmedDuelHint } from '../lib/duelRecoveryHint';
-import { mergeDuelReadiness, clearReadyRequest, readyRequestView } from '../lib/duelReadiness';
+import { mergeDuelReadiness, clearReadyRequest, readyRequestView, readySessionFor } from '../lib/duelReadiness';
 import { createDuelStartLatch, duelStartWindowFor, isDuelStartRecoverable } from '../lib/duelStartLatch';
 import { bindDuelAccess, duelWriteAccess } from '../lib/duelWriteAccess';
 import { createDuelWriteGate } from '../lib/duelWriteGate';
@@ -1187,8 +1187,10 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
   const [clockWarning, setClockWarning] = useState<{ accountId: string; duelId: string } | null>(null);
   const [matchedDuel, setMatchedDuel] = useState<MatchedDuelState | null>(null);
   const [dismissedMatchId, setDismissedMatchId] = useState<string | null>(null);
-  const [readyBusyDuelId, setReadyBusy] = useState<string | null>(null);
-  const [readyErrorForDuel, setReadyError] = useState<{ duelId: string; message: string; check?: MatchedDuelState } | null>(null);
+  const [readySession] = useState(() => readySessionFor(street ? undefined : authUser?.sessionSignal));
+  const { setReadyBusy, setReadyError } = readySession;
+  const { busy: readyBusyDuelId, error: readyErrorForDuel } = React.useSyncExternalStore(
+    readySession.subscribe, readySession.snapshot);
   const ownReady = matchedDuel !== null && (matchedDuel.hostUserId === authUser?.id
     ? matchedDuel.hostReady : matchedDuel.challengerReady);
   const { busy: readyBusy, error: readyRequestError } = readyRequestView(
@@ -2807,6 +2809,8 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
       releaseWrite();
       if (finishAccountRef.current === authUser.id) {
         setReadyBusy(previous => clearReadyRequest(previous, matchedDuel.id));
+      } else {
+        readySession.finishAway(matchedDuel, attempted);
       }
     }
   };

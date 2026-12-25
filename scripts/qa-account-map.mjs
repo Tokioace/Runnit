@@ -555,6 +555,7 @@ async function checkPairDuringCreation(host,origin,root,output,session){
     isMobile:true,hasTouch:true,deviceScaleFactor:1,reducedMotion:'reduce'})
   const errors=[],writes=[]
   const inserted=Promise.withResolvers(),release=Promise.withResolvers()
+  const replyAfterReturn=Promise.withResolvers()
   const inspectMiss=Promise.withResolvers(),inspectCommit=Promise.withResolvers()
   const starts=new Map()
   let offer,match,failedHost=false
@@ -616,6 +617,7 @@ async function checkPairDuringCreation(host,origin,root,output,session){
         if(owner && !failedHost){
           // The first host request never reached the database.
           failedHost=true
+          await replyAfterReturn.promise
           return route.fulfill({status:502,json:{message:'gateway'}})
         }
         if(owner){
@@ -743,8 +745,25 @@ async function checkPairDuringCreation(host,origin,root,output,session){
           ()=>console.log('Retry Ready screenshot',name,width))
       }
     }
-    await ready(host).tap()
+    const revisitMap=async()=>{
+      await lobby(host).getByRole('button',{name:/Zur Karte.*Lobby bleibt aktiv/i}).tap()
+      await host.locator('.aero-dock [aria-label=Rennen]').tap()
+      await host.locator('main.sr-races .sr-race-hero').waitFor()
+      assert.equal(await host.locator('[data-street-map]').count(),0)
+      await host.locator('.aero-dock [aria-label=Karte]').tap()
+      await lobby(host).getByText('NeonRush',{exact:true}).waitFor()
+      assert.equal(await lobby(host).locator('#arcade-lobby-title b').textContent(),'1v1 · 60 m')
+      assert.equal(await ready(host).isDisabled(),true)
+      assert.deepEqual(writes,['create','join','host-ready'])
+    }
+    await Promise.all([host.waitForRequest(backend+'/rest/v1/rpc/ready_for_duel'),ready(host).tap()])
+    await revisitMap()
+    assert.match(await ready(host).innerText(),/READY WIRD BESTÄTIGT/i)
+    replyAfterReturn.resolve()
     await verifyHold(host)
+    await revisitMap()
+    await verifyHold(host)
+    console.log('60 m Ready stayed locked across two map visits, during dispatch and after lost acknowledgement.')
     await captureReady('checking',true)
     assert.deepEqual(writes,['create','join','host-ready'])
     inspectMiss.resolve()
@@ -765,6 +784,7 @@ async function checkPairDuringCreation(host,origin,root,output,session){
     assert.deepEqual(errors,[])
     console.log('60 m pair through GO. Host retry only after negative read, guest commit recovered once, same server start.')
   }finally{
+    replyAfterReturn.resolve()
     inspectMiss.resolve()
     inspectCommit.resolve()
     inserted.resolve()
@@ -1026,7 +1046,7 @@ async function main(){
         if(list){
           // Only repeat a static list frame. The same state and action must
           // still be visible and reachable before Chromium gets another try.
-          const checkList=async()=>{
+          const checkList=async(scroll)=>{
             assert.deepEqual(errors,[])
             assert.ok(await page.evaluate(([w,h])=>innerWidth===w && innerHeight===h &&
               document.documentElement.scrollWidth<=w,[width,height]),scene+' viewport at '+width)
@@ -1034,13 +1054,24 @@ async function main(){
             assert.equal(await badge.getAttribute('data-state'),scene==='map-list'?'empty':'retry')
             assert.equal(await badge.getAttribute('aria-hidden'),'true')
             const action=page.locator('.runnit-arcade-map-empty button')
-            await action.scrollIntoViewIfNeeded()
-            assert.ok(await action.evaluate(el=>{
+            // The map stays mounted behind the list. An already accessible
+            // action needs no Playwright scroll or wait for compositor frames.
+            const rect=await action.evaluate((el,scroll)=>{
+              const box=el.getBoundingClientRect()
+              if(scroll && (box.top<0 || box.bottom>innerHeight || box.left<0 || box.right>innerWidth))
+                el.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'})
               const r=el.getBoundingClientRect()
-              return r.height>=44 && el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
-            }),scene+' action obscured at '+width)
+              if(el.disabled || r.height<44 || r.width<44 ||
+                  !el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)))return null
+              return [r.x,r.y,r.width,r.height]
+            },scroll)
+            assert.ok(rect,scene+' action obscured at '+width)
+            return rect
           }
-          const png=await captureStaticLayout(checkList,screenshot,()=>console.log('Retry list screenshot',scene,width,height))
+          let before
+          const png=await captureStaticLayout(async()=>{before=await checkList(true)},screenshot,
+            ()=>console.log('Retry list screenshot',scene,width,height))
+          assert.deepEqual(await checkList(false),before,scene+' action moved during capture at '+width)
           assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],[width,height])
         }else await screenshot()
         assert.deepEqual(errors,[])

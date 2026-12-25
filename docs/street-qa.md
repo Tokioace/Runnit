@@ -1,5 +1,12 @@
 # Lokale Abnahme für Street Rivals
 
+## Wechsel von der Karte ins Rennmenü
+
+1. Im [Test zur Anmeldung](../tests/duelReadyRequestScope.test.mjs) für 50, 60 und 100 m die Karte während der Anmeldeprüfung, nach dem Versand und vor der Antwort schließen. Keine verspätete Antwort darf in der alten Ansicht starten. Eine neue Anmeldung desselben Kontos darf die Sperre nicht erben.
+2. Im [Zwei-Konten-Test](../scripts/qa-account-map.mjs) vor der ersten Antwort des Servers über „Zur Karte“ ins Menü „Rennen“ und wieder zur Karte wechseln. Das 60-m-Duell muss den richtigen Gegner und eine gesperrte Bereitschaftstaste zeigen. Nach Verlust der Antwort während der Statusprüfung denselben Weg wiederholen. Erst nach negativer Einzelabfrage erneut bereit melden und den gemeinsamen Start prüfen.
+3. Auf zwei iPhones zusätzlich während der Rückkehr das Netz wechseln. Nach kompletter Beendigung der App die Wiederherstellung aus dem Serverstatus separat prüfen. Die lokale Sperre gilt nur für die laufende Anmeldung im Speicher.
+4. Leere und fehlgeschlagene Rennsuche bei 320 × 568, 390 × 844 und 844 × 390 prüfen. Nur bei Bedarf scrollen. Vor und nach der Aufnahme müssen Zustand, Position, Größe und Erreichbarkeit der Taste übereinstimmen.
+
 ## Verlorene Bereitschaftsantwort
 
 1. Im [Eingabetest](../tests/duelReadyRequestScope.test.mjs) und im [Test der erneuten Abfrage](../tests/duelRecoveryQueue.test.mjs) beide Rollen über 50, 60 und 100 m prüfen. Ein früherer Abruf, fehlende Angaben, fremde Teilnehmer oder eine andere Distanz dürfen keinen neuen Versuch freigeben.

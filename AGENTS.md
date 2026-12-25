@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Beim [Wechsel von der Karte ins Rennmenü](docs/street-qa.md#wechsel-von-der-karte-ins-rennmenü) eine verspätete Antwort und einen laufenden Statusabruf getrennt prüfen. Nach Abmeldung darf der neue Login keine alte Sperre erben. Anschließend die Kartenliste im Querformat prüfen.
+
 Bei [verlorener Bereitschaftsantwort](docs/street-qa.md#verlorene-bereitschaftsantwort) beide Rollen und beide Serverausgänge prüfen. Während der Prüfung keine zweite Bereitschaft senden. Nur eine neue negative Bestätigung darf einen weiteren Versuch anbieten. Auf zwei iPhones Netzwechsel und gemeinsamen Start prüfen.
 
 Beim [Beitritt vor der Erstellungsantwort](docs/street-qa.md#beitritt-vor-der-erstellungsantwort) auf zwei iPhones prüfen, ob beide die gleiche Distanz und den richtigen Gegner sehen. „Ich bin ready“ muss auf beiden Geräten erreichbar bleiben. Die späte Bestätigung darf das Angebot nicht wieder öffnen. Die beiden Rollen anhand der Aufnahmen „duel-pair“ vergleichen.

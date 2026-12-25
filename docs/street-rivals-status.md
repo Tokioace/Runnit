@@ -4,6 +4,14 @@ Stand 25. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Wechsel von der Karte ins Rennmenü
+
+Der Status einer offenen Bereitschaftsanfrage gehörte nur zur geöffneten Karte. Jetzt bleibt er während derselben Anmeldung im Speicher, auch wenn der Gastgeber das Rennmenü besucht. Nach dem Versand darf die alte Karte keinen Start auslösen. Bei der Rückkehr liest die App den aktuellen Status. Vor dem Versand abgebrochene Anfragen lösen keine neue Sperre aus. Bei der Abmeldung verwirft die App den Zustand.
+
+253 gezielte Tests aus 42 Dateien und die Typprüfung bestanden. Die [Testfolge](street-qa.md#wechsel-von-der-karte-ins-rennmenü) enthält zusätzlich die Rückkehr über die App-Navigation. Ein Neustart des iPhones und der reale Netzwechsel stehen aus.
+
+Beim [ersten Browserlauf von 9d4f51ef](https://github.com/Tokioace/Runnit/actions/runs/51717045925/job/159874499978) wartete die Prüfung der leeren Kartenliste bei 844 × 390 auf eine stabile Taste zum Scrollen. Der [zweite Lauf](https://github.com/Tokioace/Runnit/actions/runs/51717045925/job/159886135497) bestand unverändert. Die eigentliche Ursache blieb offen. Der Test scrollt nun nur bei Bedarf und vergleicht das sichtbare Ziel vor und nach der Aufnahme.
+
 ## Verlorene Bereitschaftsantwort
 
 Nach einer verlorenen Antwort ließ die Lobby eine neue Eingabe zu, während der Status noch ungeklärt war. Jetzt wartet die reguläre App auf eine neue Abfrage genau dieses Duells. Bei bestätigter Bereitschaft bleibt die Taste gesperrt. Ist die eigene Bereitschaft ausdrücklich noch nicht gespeichert, bietet die App einen neuen Versuch an. Die Steuerung für Abbruch und Rückkehr zur Karte bleibt verfügbar.

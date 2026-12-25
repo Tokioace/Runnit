@@ -101,3 +101,78 @@ test('after a lost Ready response another gesture cannot start audio, motion or 
   assert.deepEqual(actions,['audio','motion','write'])
  }
 })
+
+test('returning to the map in the same login retains an outstanding Ready, never a previous login',async()=>{
+ const {readySessionFor}=await import('../src/lib/duelReadiness.ts')
+ const login=new AbortController()
+ const next=new AbortController()
+ const lobby={id:'race',hostUserId:'host',challengerUserId:'guest',targetDistanceM:60,hostReady:false,challengerReady:false}
+ const original=readySessionFor(login.signal)
+ const seen=[]
+ const remove=original.subscribe(()=>seen.push(original.snapshot().busy))
+ original.setReadyBusy('race')
+ remove()
+ const returned=readySessionFor(login.signal)
+ assert.equal(returned.snapshot().busy,'race')
+ const updates=[]
+ const dispose=returned.subscribe(()=>updates.push(returned.snapshot()))
+ original.finishAway(lobby,true)
+ assert.deepEqual(seen,['race'])
+ assert.equal(updates.length,1)
+ assert.equal(returned.snapshot().busy,null)
+ assert.equal(returned.snapshot().error.check,lobby)
+ const check=returned.snapshot().error
+ assert.equal(readySessionFor(login.signal).snapshot().error,check)
+ assert.equal(readySessionFor(next.signal).snapshot().error,null)
+ assert.notEqual(readySessionFor(),readySessionFor())
+ returned.setReadyError(e=>e===check?null:e)
+ returned.setReadyBusy('next')
+ original.finishAway(lobby,true)
+ assert.equal(returned.snapshot().busy,'next')
+ assert.equal(returned.snapshot().error,null)
+ returned.finishAway({...lobby,id:'next'},false)
+ assert.deepEqual(returned.snapshot(),{busy:null,error:null})
+ returned.setReadyBusy('race')
+ login.abort()
+ original.finishAway(lobby,true)
+ original.setReadyError(check)
+ assert.deepEqual(returned.snapshot(),{busy:null,error:null})
+ dispose()
+})
+
+test('leaving during authorization or a sent Ready retires the old map without enabling a blind retry',async()=>{
+ const {readySessionFor}=await import('../src/lib/duelReadiness.ts')
+ const {createDuelWriteGate}=await import('../src/lib/duelWriteGate.ts')
+ const block=map.slice(map.indexOf('const confirmMatchReady ='),map.indexOf('// Joining and starting races'))
+ for(const distance of [50,60,100])for(const exit of ['authorizing','success','lost','logout']){
+  const login=new AbortController()
+  const readySession=readySessionFor(login.signal)
+  const finishAccountRef={current:'host'}
+  const lobby={id:'race',hostUserId:'host',challengerUserId:'peer',hostReady:false,challengerReady:false,targetDistanceM:distance,startAt:null}
+  const gate=createDuelWriteGate()
+  const request=Promise.withResolvers()
+  let writes=0,staleUpdates=0
+  const scope={readySession,matchedDuel:lobby,authUser:{id:'host'},readyBusy:false,finishAccountRef,
+    activeDuelIdRef:{current:'race'},endedDuelIdsRef:{current:new Set()},completedDuelIdsRef:{current:new Set()},
+    duelWriteGate:{current:gate},supabase:{},setReadyBusy:readySession.setReadyBusy,setReadyError:readySession.setReadyError,
+    requestDuelAccess:()=>exit==='authorizing'?request.promise:Promise.resolve({}),
+    readyForDuel:()=>{writes++;return request.promise},applyMatchedDuel:()=>staleUpdates++,
+    requestMatchRecoveryRef:{current:()=>staleUpdates++},classifyDuelJoinError,clearReadyRequest,isSprintDistance,legacySprint60}
+  const result=new Function(...Object.keys(scope),block+'return confirmMatchReady();')(...Object.values(scope))
+  await Promise.resolve()
+  finishAccountRef.current=null
+  const returned=readySessionFor(login.signal)
+  assert.equal(returned.snapshot().busy,lobby.id)
+  if(exit==='logout')login.abort()
+  if(exit==='lost')request.reject(Error('offline'))
+  else request.resolve({data:{id:lobby.id,status:'matched',host_user_id:'host',challenger_user_id:'peer',host_ready:true,
+    challenger_ready:false,target_distance_m:distance,start_at:null}})
+  await result
+  assert.equal(staleUpdates,0)
+  assert.equal(writes,exit==='authorizing'?0:1)
+  assert.equal(returned.snapshot().busy,null)
+  if(exit==='success'||exit==='lost')assert.equal(returned.snapshot().error.check,lobby)
+  else assert.equal(returned.snapshot().error,null)
+  assert.ok(gate.tryAcquire(lobby.id))
+ }
+})
