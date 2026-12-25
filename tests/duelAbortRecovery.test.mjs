@@ -65,7 +65,7 @@ test('all three UIs confirm and use the shared server abort; no local-only termi
   const map = read('src/screens/MapScreen.tsx');
   const lobby = read('src/components/race/ReadyLobby.tsx');
   const countdown = read('src/components/race/RaceCountdown.tsx');
-  assert.match(map, /const confirmAbortMatchedDuel = async \(duelId: string\) =>/);
+  assert.match(map, /const confirmAbortMatchedDuel = async \(duelId: string, canWrite = \(\) => true\) =>/);
   assert.match(map, /await abortMatchedDuel\(supabase, duelId, access\)/);
   assert.match(map, /clearAbortedDuel\(duelId, false\)/);
   assert.match(map, /onAbort=\{\(\) => confirmAbortMatchedDuel\(matchedDuel.id\)\}/);

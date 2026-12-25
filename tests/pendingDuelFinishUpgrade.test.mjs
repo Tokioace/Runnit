@@ -1,3 +1,4 @@
+import {stripTypeScriptTypes} from 'node:module';
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -188,8 +189,7 @@ test('a replacement during migration survives readback and cleanup, and v2 rejec
 test('an explicit local save after a failed 60 m write cannot send or replace another pending result',async t=>{
   const {data,storage}=fixture(t)
   const map=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8')
-  const extract=(start,end)=>map.slice(map.indexOf('const '+start+' ='),map.indexOf('const '+end+' ='))
-    .replace('(duelId: string)','(duelId)')
+  const extract=(start,end)=>stripTypeScriptTypes(map.slice(map.indexOf('const '+start+' ='),map.indexOf('const '+end+' =')))
   const actions=new Function('unsavedFinishId','latestFinishPayloadRef','finishAccountRef','activeDuelIdRef',
     'endedDuelIdsRef','completedDuelIdsRef','rememberPendingFinish','setUnsavedFinishId','sendFinishedTime',
     extract('retryLocalFinish','sendFinishedTime')+extract('retryFinishedTime','confirmAbortMatchedDuel')+
@@ -231,7 +231,7 @@ test('an explicit local save after a failed 60 m write cannot send or replace an
   // measurement. No implicit retry follows an ambiguous local write.
   data.clear()
   events.length=0
-  await retry.retryFinishedTime(duelId)
+  await retry.retryFinishedTime(duelId,()=>true)
   assert.deepEqual(events,[['secured',null],['submit',finish,{...finish,metrics:undefined}]])
 })
 

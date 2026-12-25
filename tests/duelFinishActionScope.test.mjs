@@ -1,3 +1,4 @@
+import {stripTypeScriptTypes} from 'node:module';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -10,8 +11,31 @@ const sessionData={user:{id:'runner'},access_token:token,expires_at:Math.floor(D
 const authUser={sessionSignal:createAuthSessionLifetime().update(sessionData)};
 const source=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8');
 
-const block=source.slice(source.indexOf('const sendFinishedTime ='),source.indexOf('const retryFinishedTime =')).replace('(payload: PendingFinish)','(payload)').replace('true as const','true');
+const block=stripTypeScriptTypes(source.slice(source.indexOf('const sendFinishedTime ='),source.indexOf('const retryFinishedTime =')));
 const setup=new Function('street','authUser','duelWriteAccess','isSprintDistance','finishAccountRef','latestFinishPayloadRef','activeDuelIdRef','endedDuelIdsRef','completedDuelIdsRef','finishSubmittingRef','duelWriteGate','setFinishSubmissionError','supabase','submitDuelResult','requestMatchRecoveryRef','withRequestDeadline',block+'return sendFinishedTime;').bind(null,false,authUser,duelWriteAccess,isSprintDistance);
+
+test('a manual retry cannot outlive its receipt while checking the account',async()=>{
+ const {createDuelWriteGate}=await import('../src/lib/duelWriteGate.ts');
+ for(const targetDistanceM of [50,60,100]){
+  const payload={userId:'runner',duelId:'race',timeMs:8900,targetDistanceM};
+  const gate=createDuelWriteGate(),session=Promise.withResolvers(),submitting={current:null};
+  const events=[];
+  let allowed=true;
+  const send=setup({current:'runner'},{current:payload},{current:'race'},{current:new Set()},{current:new Set()},submitting,
+   {current:gate},v=>events.push(v),{auth:{getSession:()=>session.promise}},
+   async()=>{events.push('write');return {error:null};},{current:()=>events.push('recover')},fn=>fn());
+  const pending=send(payload,()=>allowed);
+  assert.equal(submitting.current,payload);
+  allowed=false;
+  session.resolve({data:{session:sessionData},error:null});
+  await pending;
+  assert.deepEqual(events,[]);
+  assert.equal(submitting.current,null);
+  // The original automatic submission remains independent of the screen.
+  await send(payload);
+  assert.deepEqual(events,['write','recover',null]);
+ }
+});
 
 test('a recovered finish outside the active sprint set cannot start a server write',async()=>{
  for(const targetDistanceM of [75,0,90,'60',undefined]){
@@ -27,9 +51,9 @@ test('a recovered finish outside the active sprint set cannot start a server wri
 
 test('finish retry is bound to the visible duel, not the most recent arbitrary payload',()=>{
  const retry=source.slice(source.indexOf('const retryFinishedTime ='),source.indexOf('const confirmAbortMatchedDuel ='));
- assert.match(retry,/async \(duelId: string\)/);
- assert.match(retry,/if \(payload\?\.duelId === duelId\) await sendFinishedTime\(payload\);/);
- assert.match(source,/onRetrySubmit=\{\(\) => retryFinishedTime\(race.duelId\)\}/);
+ assert.match(retry,/async \(duelId: string, canWrite: \(\) => boolean\)/);
+ assert.match(retry,/if \(payload\?\.duelId === duelId\) await sendFinishedTime\(payload, canWrite\);/);
+ assert.match(source,/onRetrySubmit=\{canWrite => retryFinishedTime\(race.duelId, canWrite\)\}/);
 });
 test('finish writes require the current account, active duel and nonterminal payload before and after awaits',()=>{
  const send=source.slice(source.indexOf('const sendFinishedTime ='),source.indexOf('const retryFinishedTime ='));

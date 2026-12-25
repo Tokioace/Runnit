@@ -90,9 +90,9 @@ test('failed finish submission has an explicit retry and does not score an unver
   assert.match(map, /setFinishSubmissionError\(\{ unconfirmed: true \}\)/);
   assert.match(finish, /verifiedAttempt\.attempt === uncertain/);
   const retry = map.slice(map.indexOf('const retryFinishedTime ='), map.indexOf('const confirmAbortMatchedDuel ='));
-  assert.match(retry, /const retryFinishedTime = async \(duelId: string\) =>/);
-  assert.match(retry, /if \(payload\?\.duelId === duelId\) await sendFinishedTime\(payload\);/);
-  assert.match(map, /onRetrySubmit=\{\(\) => retryFinishedTime\(race.duelId\)\}/);
+  assert.match(retry, /const retryFinishedTime = async \(duelId: string, canWrite: \(\) => boolean\) =>/);
+  assert.match(retry, /if \(payload\?\.duelId === duelId\) await sendFinishedTime\(payload, canWrite\);/);
+  assert.match(map, /onRetrySubmit=\{canWrite => retryFinishedTime\(race.duelId, canWrite\)\}/);
   assert.match(finish, /ZIELZEIT ERNEUT SPEICHERN/);
   assert.match(finish, /nicht als verifizierte Ranglistenwertung/);
   assert.doesNotMatch(map, /source: 'local-unverified'/);

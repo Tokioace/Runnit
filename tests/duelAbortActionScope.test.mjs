@@ -1,3 +1,4 @@
+import {stripTypeScriptTypes} from 'node:module';
 import {bindDuelAccess} from '../src/lib/duelWriteAccess.ts';
 const requestDuelAccess = async () => ({signal:new AbortController().signal,preview:true});
 import test from 'node:test';
@@ -37,7 +38,7 @@ test('timed-out abort releases its local gate and requests read-only recovery, n
  const js=db.slice(db.indexOf('export async function')).replace("export async function abortMatchedDuel(supabase: SupabaseClient, duelId: string, access: DuelWriteAccess): Promise<{ id: string; status: 'abandoned' }>","async function abortMatchedDuel(supabase, duelId, access)");
  const makeAbort=new Function('bindDuelAccess','withRequestDeadline',js+'return abortMatchedDuel;');
  const abortMatchedDuel=makeAbort(bindDuelAccess,fn=>withRequestDeadline(fn,25));
- const makeConfirm=new Function('requestDuelAccess','authUser','finishAccountRef','activeDuelIdRef','endedDuelIdsRef','completedDuelIdsRef','duelWriteGate','supabase','abortMatchedDuel','clearAbortedDuel','requestMatchRecoveryRef','directDuelId',abort.replace('(duelId: string)','(duelId)')+'return confirmAbortMatchedDuel;');
+ const makeConfirm=new Function('requestDuelAccess','authUser','finishAccountRef','activeDuelIdRef','endedDuelIdsRef','completedDuelIdsRef','duelWriteGate','supabase','abortMatchedDuel','clearAbortedDuel','requestMatchRecoveryRef','directDuelId',stripTypeScriptTypes(abort)+'return confirmAbortMatchedDuel;');
  const duelId='12345678-1234-4234-8234-123456789abc';
  for(const target of [50,60,100])for(const retire of [false,true]){
   const gate=createDuelWriteGate(),active={current:duelId},ended={current:new Set()},completed={current:new Set()};
@@ -65,6 +66,28 @@ test('timed-out abort releases its local gate and requests read-only recovery, n
  }
 });
 
+test('a finish abort that loses permission during login never starts a write',async()=>{
+ const {createDuelWriteGate}=await import('../src/lib/duelWriteGate.ts');
+ const makeConfirm=new Function('requestDuelAccess','authUser','finishAccountRef','activeDuelIdRef',
+  'endedDuelIdsRef','completedDuelIdsRef','duelWriteGate','supabase','abortMatchedDuel',
+  'clearAbortedDuel','requestMatchRecoveryRef','directDuelId',
+  stripTypeScriptTypes(abort)+'return confirmAbortMatchedDuel;');
+ const gate=createDuelWriteGate(),login=Promise.withResolvers(),events=[];
+ const confirm=makeConfirm(()=>login.promise,{id:'runner'},{current:'runner'},{current:'race'},{current:new Set()},
+  {current:new Set()},{current:gate},{},async()=>{events.push('abort');return {id:'race',status:'abandoned'};},
+  ()=>events.push('clear'),{current:()=>events.push('recover')},null);
+ let allowed=true;
+ const pending=confirm('race',()=>allowed);
+ assert.equal(gate.tryAcquire('race'),null);
+ allowed=false;
+ login.resolve(await requestDuelAccess());
+ await pending;
+ assert.deepEqual(events,[]);
+ // A fresh confirmation can take the same gate.
+ await confirm('race',()=>true);
+ assert.deepEqual(events,['abort','clear']);
+});
+
 test('a lost live abort waits for fresh exact status while the finish gate stays closed',async()=>{
  const {withRequestDeadline}=await import('../src/lib/requestDeadline.ts');
  const {createDuelWriteGate}=await import('../src/lib/duelWriteGate.ts');
@@ -72,7 +95,7 @@ test('a lost live abort waits for fresh exact status while the finish gate stays
  const makeConfirm=new Function('requestDuelAccess','authUser','finishAccountRef','activeDuelIdRef',
   'endedDuelIdsRef','completedDuelIdsRef','duelWriteGate','supabase','abortMatchedDuel',
   'clearAbortedDuel','requestMatchRecoveryRef','directDuelId','checkRecoveryRef','withRequestDeadline',
-  abort.replace('(duelId: string)','(duelId)')+'return confirmAbortMatchedDuel;');
+  stripTypeScriptTypes(abort)+'return confirmAbortMatchedDuel;');
  for (const result of ['abandoned','matched','unavailable','other-account','completed','deadline']) {
   const id='12345678-1234-4234-8234-123456789abc';
   const gate=createDuelWriteGate(),active={current:id},account={current:'runner'};

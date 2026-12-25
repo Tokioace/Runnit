@@ -2675,7 +2675,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
     if (rememberPendingFinish(payload)) setUnsavedFinishId(null);
   };
 
-  const sendFinishedTime = async (payload: PendingFinish) => {
+  const sendFinishedTime = async (payload: PendingFinish, canWrite = () => true) => {
     if (!isSprintDistance(payload.targetDistanceM)) return;
     const stillCurrent = () => finishAccountRef.current === payload.userId &&
       latestFinishPayloadRef.current === payload &&
@@ -2696,6 +2696,9 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
       const login = street ? sessionSignal : authUser?.sessionSignal;
       const { data: sessionData, error: sessionError } = await withRequestDeadline(() => supabase.auth.getSession(), undefined, login);
       if (!stillCurrent() || login?.aborted) return;
+      // A manual retry can lose its receipt while auth is refreshing.
+      // Do not cancel the original automatic submission or an RPC already sent.
+      if (!canWrite()) return;
       const access = street
         ? { signal: sessionSignal, preview: true as const }
         : duelWriteAccess(login, payload.userId, sessionData.session);
@@ -2730,13 +2733,13 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
     }
   };
 
-  const retryFinishedTime = async (duelId: string) => {
+  const retryFinishedTime = async (duelId: string, canWrite: () => boolean) => {
     retryLocalFinish(duelId);
     const payload = latestFinishPayloadRef.current;
-    if (payload?.duelId === duelId) await sendFinishedTime(payload);
+    if (payload?.duelId === duelId) await sendFinishedTime(payload, canWrite);
   };
 
-  const confirmAbortMatchedDuel = async (duelId: string) => {
+  const confirmAbortMatchedDuel = async (duelId: string, canWrite = () => true) => {
     if (!authUser || !duelId || duelId.startsWith('demo-run-')) {
       throw new Error('Du musst angemeldet sein, um dieses Rennen abzubrechen.');
     }
@@ -2751,6 +2754,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
       // Leave the countdown/race visible until Supabase confirms termination.
       const access = await requestDuelAccess(authUser);
       if (!stillCurrent()) return;
+      if (!canWrite()) return;
       const confirmed = await abortMatchedDuel(supabase, duelId, access);
       if (finishAccountRef.current !== authUser.id) return;
       if (!stillCurrent()) return;
@@ -3462,8 +3466,8 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
           replayIssue={replay?.issue}
           referenceReport={race.referenceReport}
           rhythmDiagnosticReader={race.rhythmDiagnosticReader}
-          onRetrySubmit={() => retryFinishedTime(race.duelId)}
-          onAbort={() => confirmAbortMatchedDuel(race.duelId)}
+          onRetrySubmit={canWrite => retryFinishedTime(race.duelId, canWrite)}
+          onAbort={canWrite => confirmAbortMatchedDuel(race.duelId, canWrite)}
           rematchSession={onRematch ? authUser.sessionSignal : undefined}
           onRematch={onRematch && (draft=>{
             if(draft.session===authUser.sessionSignal && !draft.session.aborted && draft.userId===authUser.id &&

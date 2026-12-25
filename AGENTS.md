@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Den [Duellabbruch bei Netzverlust](docs/street-qa.md#duellabbruch-bei-netzverlust) auf zwei iPhones prüfen. Beim Wechsel in den Hintergrund die offene Abbruchfrage schließen. Während einer verzögerten Anmeldung auf dem zweiten Gerät ins Ziel laufen. Ein alter Tastendruck darf nach der Rückkehr keine Änderung auslösen.
+
 Die [Zielzeit nach dem App-Wechsel](docs/street-qa.md#zielzeit-nach-dem-app-wechsel) bei unterbrochener Bestätigung auf zwei iPhones prüfen. Eine alte leere Antwort darf nach der Rückkehr kein zweites Senden freigeben. Bestätigte Zeiten erhalten und im Serverprotokoll genau eine Übermittlung des ersten Laufs nachweisen.
 
 Vor der Übertragung die [Kontaktsperre](docs/street-qa.md#kontaktsperre-vor-dem-upload) prüfen. Die Kennung `runnit/street-v7` verlangt zusätzlich die fünf Auslöser für Nachrichten, Termine, Check-in und Crews. Auf zwei iPhones beim Entfernen und erneuten Hinzufügen eines Kontakts das Verhalten beider Konten prüfen. Keine echten Kontakte für die isolierte Probe verwenden.

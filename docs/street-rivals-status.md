@@ -4,6 +4,10 @@ Stand 25. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Duellabbruch bei Netzverlust
+
+Nach einer Unterbrechung oder einem Abruffehler bleibt der Abbruch gesperrt, bis der Server ein laufendes Duell mit höchstens einer Zielzeit bestätigt. Direkt vor dem Senden prüft die App nochmals, ob der Tastendruck nach der Anmeldung noch gilt. Bei wiederholten Abruffehlern kann ein gesicherter Versuch auf der Karte weiter geprüft werden. Der [Gerätetest](street-qa.md#duellabbruch-bei-netzverlust) steht aus.
+
 ## Zielzeit nach dem App-Wechsel
 
 Wenn nach dem Absenden die Bestätigung fehlt, gilt eine leere Ergebnisliste nur bis zum nächsten App-Wechsel. Die App beendet ausstehende Leseanfragen, behält die lokale Zielzeit und prüft nach der Rückkehr erneut das Duell und die Ergebnisse. Bereits bestätigte Zeiten bleiben bei späteren widersprüchlichen Antworten erhalten. Die [Abnahme auf zwei iPhones](street-qa.md#zielzeit-nach-dem-app-wechsel) steht aus.

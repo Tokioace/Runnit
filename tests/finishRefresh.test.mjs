@@ -73,7 +73,8 @@ test('missing results can be minimized and cancellation allows a local exit with
  assert.match(s,/submissionError && !completed && !terminalWithoutResult/);
  assert.match(s,/!completed && !terminalWithoutResult && \(/);
  assert.match(s,/\) : terminalWithoutResult \? \(\s*<button[^>]*onClick=\{onClose\}/);
- const missing=s.slice(s.indexOf(") : status === 'unavailable' ? ("),s.indexOf(") : terminalWithoutResult ? ("));
+ assert.match(s,/const canMinimize = status === 'unavailable' \|\| \(regular && !onRetryLocal && !!readFailure\?\.repeated/);
+ const missing=s.slice(s.indexOf(") : canMinimize ? ("),s.indexOf(") : terminalWithoutResult ? ("));
  assert.match(missing,/minimize\(true\)/);
  assert.doesNotMatch(missing,/onClose|onAbort|onRetrySubmit/);
  assert.doesNotMatch(s,/status === 'unavailable'[^\n]*\n\s*pendingTrace\.discard/);
@@ -336,9 +337,23 @@ for(const distance of [50,60,100,75]) test('returning to '+distance+' m retires 
    assert.equal(proof.attempt,attempt);
    assert.equal(proof.signal.aborted,false);
    assert.deepEqual(errors,[]);
-   send(doc,'pause');send(doc,'resume');await turn();
-   reads[3].resolve({data:[],error:null});
-   await turn();
+   if(gap==='pause'){
+    const saved=proof;
+    const older=refresh.current();
+    await turn();
+    const recovery=refresh.current('lost-abort');
+    assert.ok(reads[3].signal.aborted && saved.signal.aborted);
+    reads[3].resolve({data:times,error:null});
+    await turn();
+    assert.equal(proof,null);
+    assert.equal(reads.length,5);
+    reads[4].resolve({data:[],error:null});
+    await Promise.all([older,recovery]);
+   }else{
+    send(doc,'pause');send(doc,'resume');await turn();
+    reads[3].resolve({data:[],error:null});
+    await turn();
+   }
    assert.deepEqual(rows,times);
    assert.equal(proof,null);
    assert.deepEqual(errors,['Bereits bestätigte Zeiten fehlen oder weichen ab.']);
@@ -536,7 +551,7 @@ test('pending time cards distinguish an unanswered lookup from an outstanding op
  const start=source.indexOf('const pendingCards =');
  const end=source.indexOf('const awaitingVerdict =',start);
  assert.ok(start>0&&end>start);
- const cards=new Function('regular','status','mine','other','readFailure','resultDataError',
+ const cards=new Function('regular','status','mine','other','readFailure','resultDataError','currentReceipt=true',
    "const awaitingResult=regular && status==='matched' && mine!==undefined;"+
    source.slice(start,end)+'return [missingMine,missingOther,awaitingOther];');
  const mine={time_ms:8214},other={time_ms:8213};
@@ -544,6 +559,7 @@ test('pending time cards distinguish an unanswered lookup from an outstanding op
  assert.deepEqual(cards(true,'loading'),[true,true,false]);
  assert.deepEqual(cards(true,'matched',undefined,other),[true,false,false]);
  assert.deepEqual(cards(true,'matched',mine),[false,true,true]);
+ assert.deepEqual(cards(true,'matched',mine,undefined,null,null,false),[false,true,false]);
  assert.deepEqual(cards(true,'matched',mine,undefined,failed),[false,true,false]);
  assert.deepEqual(cards(true,'matched',mine,undefined,null,'Invalid pair'),[false,true,false]);
  assert.deepEqual(cards(true,'matched',mine,undefined,nextDuelReadFailure(failed,null)),[false,true,true]);

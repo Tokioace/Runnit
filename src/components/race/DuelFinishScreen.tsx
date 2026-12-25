@@ -61,8 +61,8 @@ type Props = {
   replayIssue?: ReplayIssue | null;
   referenceReport?: DuelReferenceReport;
   rhythmDiagnosticReader?: RhythmDiagnosticReader;
-  onRetrySubmit: () => Promise<void>;
-  onAbort: () => Promise<void>;
+  onRetrySubmit: (canWrite: () => boolean) => Promise<void>;
+  onAbort: (canWrite: () => boolean) => Promise<void>;
   onClose: () => void;
   matchesStartedRace: ReturnType<typeof createDuelStartLatch>['matchesStartedRace'];
   rematchSession?: AbortSignal;
@@ -119,7 +119,7 @@ export default function DuelFinishScreen({
     setExportPending(false);
     return () => lifetime.close();
   }, [duelId, userId, referenceReport, rhythmDiagnosticReader]);
-  const refreshResults = useRef<() => Promise<void>>(async () => {});
+  const refreshResults = useRef<(reason?: 'lost-abort') => Promise<void>>(async () => {});
   const uncertain = typeof submissionError === 'object' ? submissionError : null;
   const uncertainRef = useRef(uncertain);
   const [verifiedAttempt, setVerifiedAttempt] = useState<{ attempt: typeof uncertain; signal: AbortSignal } | null>(null);
@@ -132,11 +132,6 @@ export default function DuelFinishScreen({
     playedRef.current = true;
     if (activeSprint && audioEnabled && !document.hidden) playArcadeFinishSfx();
   }, [audioEnabled, activeSprint]);
-
-  useEffect(() => {
-    if (status !== 'unavailable') minimize(false);
-    else setConfirmAbort(false);
-  }, [status]);
 
   useEffect(() => {
     if (uncertain && !isDemo) void refreshResults.current();
@@ -253,7 +248,14 @@ export default function DuelFinishScreen({
       if (active && !recoveryController.signal.aborted) setFetchError('Rennstatus konnte nicht geladen werden.');
     });
     const refresh = request.refresh;
-    refreshResults.current = request.refreshAndWait;
+    refreshResults.current = reason => {
+      if (reason === 'lost-abort' && active) {
+        // Even a read started just before a lost reply can still say matched.
+        recoveryController.abort();
+        setVerifiedAttempt(null);
+      }
+      return request.refreshAndWait();
+    };
     const onVisible = () => { if (document.visibilityState === 'visible') void refresh(true); };
     const stopVisibleRefresh = subscribeVisibleRefresh(onVisible, window, document, {
       pageRestore: true,
@@ -315,11 +317,20 @@ export default function DuelFinishScreen({
   // Only the validated two-row snapshot can award a podium. Keep the
   // preview receipt and its test-service calls entirely separate.
   const regular = streetRace && !isDemo && !streetFinish;
+  // Let a runner use the map during a prolonged outage without dismissing
+  // the race or exposing an unsafe cancellation. Keep unsaved local data in view.
+  const canMinimize = status === 'unavailable' || (regular && !onRetryLocal && !!readFailure?.repeated &&
+    (status === 'loading' || status === 'matched') && !abortBusy && !retryBusy);
+  useEffect(() => {
+    if (!canMinimize) minimize(false);
+  }, [canMinimize]);
   const verifySave = !!uncertain && !ownTimeConfirmed && !completed && !terminalWithoutResult;
   // An empty read can authorize a resend for current sprints only. On 951
   // a retry for an older target could otherwise create a brand-new result.
-  const mayRetry = activeSprint && verifiedAttempt && !verifiedAttempt.signal.aborted &&
-    (!uncertain || verifiedAttempt.attempt === uncertain);
+  const receiptSignal = verifiedAttempt?.signal;
+  const currentReceipt = !!verifiedAttempt && !verifiedAttempt.signal.aborted &&
+    (!uncertain || verifiedAttempt.attempt === uncertain || ownTimeConfirmed);
+  const mayRetry = activeSprint && currentReceipt;
   const awaitingResult = regular && ownTimeConfirmed;
   const showStatus = awaitingResult || verifySave;
   // Only a successful read with our stored time can show the other time
@@ -327,10 +338,26 @@ export default function DuelFinishScreen({
   const pendingCards = regular && (status === 'loading' || status === 'matched');
   const missingMine = pendingCards && !mine;
   const missingOther = pendingCards && !other;
-  const awaitingOther = missingOther && awaitingResult && !readFailure && !resultDataError;
+  const awaitingOther = missingOther && awaitingResult && currentReceipt && !readFailure && !resultDataError;
   // A results read can already contain both times while the preceding
   // duel read still says matched. Never offer cancellation in this gap.
   const awaitingVerdict = awaitingResult && other !== undefined;
+  const mayAbort = status === 'matched' && currentReceipt && !fetchError && !resultDataError && !(mine && other);
+  const retryAllowed = mayAbort && mayRetry && !ownTimeConfirmed && !!submissionError;
+  // Keep the permission stable over identical polls. Revoke it permanently
+  // for a pending auth check if the screen, foreground or available actions change.
+  const actions = useRef<{ abort: boolean; retry: boolean } | null>(null);
+  useLayoutEffect(() => {
+    actions.current = { abort: mayAbort, retry: retryAllowed };
+    if (!mayAbort) setConfirmAbort(false);
+    if (currentReceipt) setAbortError(null);
+    return () => { actions.current = null; };
+  }, [mayAbort, retryAllowed, currentReceipt, receiptSignal]);
+  const capturePermission = (action: 'abort' | 'retry') => {
+    const allowed = actions.current;
+    return () => !!allowed?.[action] && actions.current === allowed &&
+      !!receiptSignal && !receiptSignal.aborted && raceForeground().visible();
+  };
   // A saved finish is distinct from a completed duel. Recovery never awards
   // a podium or exposes the retired distance, including between the two reads.
   const recoveryTitle = completed ? 'Duell abgeschlossen'
@@ -393,11 +420,12 @@ export default function DuelFinishScreen({
     if (retryBusy || completed || terminalWithoutResult || ownTimeConfirmed) return;
     if (status !== 'matched' || fetchError || resultDataError || !mayRetry || checking) return;
     // A previous render's handler may run before React commits the pause.
-    if (verifiedAttempt.signal.aborted || !raceForeground().visible()) return;
+    const canWrite = capturePermission('retry');
+    if (!canWrite()) return;
     if (pendingActionRef.current !== null) return;
     pendingActionRef.current = 'retry';
     setRetryBusy(true);
-    try { await onRetrySubmit(); }
+    try { await onRetrySubmit(canWrite); }
     finally {
       pendingActionRef.current = null;
       setRetryBusy(false);
@@ -406,21 +434,26 @@ export default function DuelFinishScreen({
   const abort = async () => {
     if (abortBusy || completed || terminalWithoutResult) return;
     if (awaitingVerdict || checking) return;
+    const canWrite = capturePermission('abort');
+    if (!canWrite()) return;
     if (pendingActionRef.current !== null) return;
     pendingActionRef.current = 'abort';
     setAbortBusy(true);
     setAbortError(null);
-    try { await onAbort(); }
+    try { await onAbort(canWrite); }
     catch {
-      pendingActionRef.current = null;
       setAbortError('Abbruch noch offen. Wir prüfen den Rennstatus, sobald du wieder verbunden bist.');
+      void refreshResults.current('lost-abort');
+    } finally {
+      pendingActionRef.current = null;
+      setConfirmAbort(false);
       setAbortBusy(false);
     }
   };
 
   // Stay mounted on the map so a reconnect can restore the same result
   // without retiring the active duel, pending time or in-memory replay.
-  if (status === 'unavailable' && minimized) return (
+  if (canMinimize && minimized) return (
     <button type="button" className="race-arcade-resume" onClick={()=>{
       minimize(false);
       void refreshResults.current();
@@ -540,13 +573,13 @@ export default function DuelFinishScreen({
             {verifySave ? <p role="status">
               Speicherung noch nicht bestätigt.{' '}
               {fetchError ? 'Abruf fehlgeschlagen. Wir prüfen erneut.' :
-                !activeSprint && status === 'matched' ? 'Für dieses Duell kann keine Zeit mehr gesendet werden. Du kannst den Status prüfen oder das Duell abbrechen.' :
+                !activeSprint && mayAbort ? 'Für dieses Duell kann keine Zeit mehr gesendet werden. Du kannst den Status prüfen oder das Duell abbrechen.' :
                 mayRetry ? 'Deine Zeit fehlt beim letzten Abruf.' : 'Wir prüfen deine Zeit automatisch.'}
             </p> : readFailure ? <p role="alert">
               Letzter bestätigter Stand. {readFailure.message}{' '}
               {readFailure.repeated ? 'Tippe auf „Status prüfen“.' : 'Wir prüfen automatisch erneut.'}
             </p> : <p role="status">
-              {awaitingVerdict ? 'Wir warten auf das Endergebnis.' : 'Die Zielzeit deines Gegners steht noch aus.'}
+              {awaitingVerdict ? 'Wir warten auf das Endergebnis.' : awaitingOther ? 'Die Zielzeit deines Gegners steht noch aus.' : 'Wir prüfen den aktuellen Rennstand.'}
               {' '}Die Anzeige aktualisiert sich automatisch.
             </p>}
             <button ref={statusButton} type="button" disabled={checking || abortBusy || retryBusy} aria-busy={checking} onClick={checkStatus}>
@@ -620,17 +653,20 @@ export default function DuelFinishScreen({
           <button type="button" className="race-arcade-primary" onClick={onClose}>
             {regular ? 'ZUR KARTE »' : 'ERGEBNIS SCHLIESSEN · ZUR KARTE »'}
           </button>
-        ) : status === 'unavailable' ? (
-          <button type="button" className="race-arcade-primary" onClick={() => minimize(true)}>
-            ZUR KARTE · WEITER PRÜFEN »
-          </button>
+        ) : canMinimize ? (
+          <>
+            {abortError && <p className="race-arcade-error" role="alert">{abortError}</p>}
+            <button type="button" className="race-arcade-primary" onClick={() => minimize(true)}>
+              ZUR KARTE · WEITER PRÜFEN »
+            </button>
+          </>
         ) : terminalWithoutResult ? (
           <button type="button" className="race-arcade-primary" onClick={onClose}>
             {status === 'abandoned' ? 'ABGEBROCHEN · ZUR KARTE »' : 'ZUR KARTE »'}
           </button>
         ) : awaitingVerdict ? null : (
           <div ref={trackAbortActions} className="race-arcade-finish-actions">
-            {confirmAbort ? (
+            {confirmAbort && mayAbort ? (
               <div className="race-arcade-confirm" role="alertdialog" aria-label="Warten auf Gegner abbrechen">
                 <p>DUELL FÜR BEIDE ABBRECHEN? Bisherige Zeiten werden nicht gewertet.</p>
                 <div className="race-arcade-confirm-actions">
@@ -639,13 +675,13 @@ export default function DuelFinishScreen({
                     {abortBusy ? 'WIRD ABGEBROCHEN…' : 'JA, ABBRECHEN'}
                   </button>
                 </div>
-                {abortError && <p className="race-arcade-error" role="alert">{abortError}</p>}
               </div>
             ) : (
-              <button type="button" className="race-arcade-danger-link" disabled={retryBusy || abortBusy || checking} onClick={() => setConfirmAbort(true)}>
+              <button type="button" className="race-arcade-danger-link" disabled={!mayAbort || retryBusy || abortBusy || checking} onClick={() => setConfirmAbort(true)}>
                 DUELL ABBRECHEN, STATT ZU WARTEN
               </button>
             )}
+            {abortError && <p className="race-arcade-error" role="alert">{abortError}</p>}
           </div>
         )}
       </div>

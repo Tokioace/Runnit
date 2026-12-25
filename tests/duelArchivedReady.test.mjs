@@ -1,3 +1,4 @@
+import {stripTypeScriptTypes} from 'node:module';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -65,8 +66,7 @@ test('the cancel reason remains neutral after an earlier Ready on either client'
 
 test('direct Ready is also blocked while a user-confirmed abort can still retire the restored duel', async () => {
   const calls = [];
-  const actions = section('const confirmAbortMatchedDuel =', '// Joining and starting races')
-    .replace('(duelId: string)', '(duelId)');
+  const actions = stripTypeScriptTypes(section('const confirmAbortMatchedDuel =', '// Joining and starting races'));
   const { confirmMatchReady, confirmAbortMatchedDuel } = run(actions + 'return {confirmMatchReady, confirmAbortMatchedDuel};', {
     matchedDuel:lobby, authUser:{id:runner}, readyBusy:false, isSprintDistance,
     finishAccountRef:{current:runner}, activeDuelIdRef:{current:id}, endedDuelIdsRef:{current:new Set()},

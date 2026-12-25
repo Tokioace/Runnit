@@ -13,7 +13,7 @@ test('incomplete terminal results permit local exit but never abort or submit ag
  assert.match(source,/const terminalWithoutResult = status === 'abandoned' \|\| status === 'unavailable' \|\|\s*\(status === 'completed' && !completed\);/);
  const retry=source.slice(source.indexOf('const retrySubmission ='),source.indexOf('const abort ='));
  assert.match(retry,/if \(retryBusy \|\| completed \|\| terminalWithoutResult \|\| ownTimeConfirmed\) return;/);
- assert.ok(retry.indexOf('terminalWithoutResult || ownTimeConfirmed) return;') < retry.indexOf('await onRetrySubmit()'));
+ assert.ok(retry.indexOf('terminalWithoutResult || ownTimeConfirmed) return;') < retry.indexOf('await onRetrySubmit(canWrite)'));
  assert.match(source,/if \(abortBusy \|\| completed \|\| terminalWithoutResult\) return;/);
  assert.match(source,/submissionError && !completed && !terminalWithoutResult/);
  assert.match(source,/\) : terminalWithoutResult \? \(\s*<button[^>]*onClick=\{onClose\}/);

@@ -1,5 +1,13 @@
 # Lokale Abnahme für Street Rivals
 
+## Duellabbruch bei Netzverlust
+
+1. Nach der ersten bestätigten Zeit die Abbruchfrage öffnen, die App verlassen und die Ergebnisabfrage bei der Rückkehr verzögern. Die Frage muss verschwinden. Die eigene Zeit bleibt stehen. Der Status des Gegners bleibt bis zur neuen Antwort unbekannt.
+2. Zweimal den Abruf fehlschlagen lassen. Bei lokal gesichertem Versuch „Zur Karte · weiter prüfen“ und danach „1v1 · Ergebnis prüfen“ wählen. Keine Änderung senden. Beim nächsten bestätigten Einzelresultat darf die Abbruchfrage erst nach einem neuen Tastendruck erscheinen.
+3. Während der Anmeldeprüfung die App wechseln oder das zweite Ziel erreichen. Weder ein zuvor angeforderter Abbruch noch ein erneutes Senden darf dann starten. Bereits verschickte Daten weiter mit dem Server abgleichen. Nach einer ausgebliebenen Abbruchantwort nur lesen, bis ein neuer Abruf den Stand bestätigt.
+
+`scripts/qa-account-realtime.mjs` simuliert den Netzverlust im 60-m-Duell. Die Tests für die Anmeldung stehen in `tests/duelAbortActionScope.test.mjs` und `tests/duelFinishActionScope.test.mjs`. Auf zwei iPhones je 50, 60 und 100 m mit getrennten Konten wiederholen und die bestätigten Ergebnisse beider Teilnehmer vergleichen.
+
 ## Zielzeit nach dem App-Wechsel
 
 1. Im simulierten 60-m-Duell die erste Übermittlung speichern, die Antwort verlieren und nach einem Abruffehler eine leere Ergebnisliste liefern. „Zielzeit erneut speichern“ muss jetzt sichtbar sein.
