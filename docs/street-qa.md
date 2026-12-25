@@ -1,5 +1,13 @@
 # Lokale Abnahme für Street Rivals
 
+## Zielzeit nach dem App-Wechsel
+
+1. Im simulierten 60-m-Duell die erste Übermittlung speichern, die Antwort verlieren und nach einem Abruffehler eine leere Ergebnisliste liefern. „Zielzeit erneut speichern“ muss jetzt sichtbar sein.
+2. RUNNIT verlassen und wieder öffnen. Die erste neue Antwort zurückhalten. Auch bei „Status prüfen“ darf die alte Freigabe nicht mehr gelten. Die lokale Laufspur und der offene Versuch bleiben erhalten.
+3. Die gespeicherte Zeit zurückgeben. „Deine Zeit ist gespeichert“ und genau ein Aufruf von `submit_duel_result` für dieses Konto müssen zusammenpassen. Eine spätere leere Liste darf die bestätigte Zeit nicht entfernen.
+
+`tests/finishRefresh.test.mjs` prüft die Unterbrechung einer laufenden Abfrage durch App-Pause, alleinige Rückkehr, Seitenwechsel und Ausblenden. Die alten 75 m aus Build 951 bleiben auf das Lesen vorhandener Ergebnisse beschränkt. `scripts/qa-account-duel.mjs` prüft die Bedienung mit simulierten Antworten. Auf zwei echten Geräten mit Testkonten 50, 60 und 100 m einschließlich Bildschirmsperre, Netzwechsel und laufender Sitzungsprüfung wiederholen. Auf beiden Geräten Zeiten und Wertung abgleichen.
+
 ## Kontaktsperre vor dem Upload
 
 1. Nur im [isolierten 951-Test](../db/release-candidates/test_sprint_restored_upgrade.sql) die fünf Trigger einzeln abschalten. Auch eine verengte Bedingung, ein fehlendes Ereignis, eine wirkungslose Funktion, ein zusätzliches Ausführungsrecht, deaktivierte Zeilensicherheit und ein freigegebenes Textfeld müssen die Kennung jeweils zurückhalten. Nach jeder Abweichung die Änderung zurückrollen. Zuletzt als Gast erneut `runnit/street-v7` erwarten.

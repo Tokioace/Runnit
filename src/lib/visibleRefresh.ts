@@ -6,8 +6,8 @@ export function subscribeVisibleRefresh(
   windowTarget: Pick<Window, 'addEventListener' | 'removeEventListener'>,
   documentTarget: Pick<Document, 'visibilityState' | 'addEventListener' | 'removeEventListener'>
     & Partial<Pick<Document, 'querySelector'>>,
-  { now = () => performance.now(), pageRestore = false, onScenePause }:
-    { now?: () => number; pageRestore?: boolean; onScenePause?: () => void } = {},
+  { now = () => performance.now(), pageRestore = false, onScenePause, onSuspend }:
+    { now?: () => number; pageRestore?: boolean; onScenePause?: () => void; onSuspend?: () => void } = {},
 ) {
   const burstMs = 250;
   let active = true;
@@ -28,6 +28,7 @@ export function subscribeVisibleRefresh(
     if (!active) return;
     if (documentTarget.visibilityState !== 'visible') {
       last = undefined;
+      onSuspend?.();
       return;
     }
     onFocus();
@@ -48,9 +49,11 @@ export function subscribeVisibleRefresh(
     onFocus();
   }
   const onHide = () => {
+    if (!active) return;
     clearCheck();
     away = true;
     last = undefined;
+    onSuspend?.();
   };
   const watchCheck = () => {
     clearCheck();
@@ -75,6 +78,7 @@ export function subscribeVisibleRefresh(
       scenePaused = true;
       last = undefined;
       onScenePause?.();
+      onSuspend?.();
     }
     if (active && event.type === 'resume') {
       scenePaused = false;
@@ -82,7 +86,7 @@ export function subscribeVisibleRefresh(
       onFocus();
     }
   };
-  if (onScenePause) {
+  if (onScenePause || onSuspend) {
     documentTarget.addEventListener('pause', onScene);
     documentTarget.addEventListener('resume', onScene);
   }
@@ -98,7 +102,7 @@ export function subscribeVisibleRefresh(
   const stop = () => {
     if (!active) return;
     active = false;
-    if (onScenePause) {
+    if (onScenePause || onSuspend) {
       documentTarget.removeEventListener('pause', onScene);
       documentTarget.removeEventListener('resume', onScene);
     }

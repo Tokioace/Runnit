@@ -4,6 +4,10 @@ Stand 25. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Zielzeit nach dem App-Wechsel
+
+Wenn nach dem Absenden die Bestätigung fehlt, gilt eine leere Ergebnisliste nur bis zum nächsten App-Wechsel. Die App beendet ausstehende Leseanfragen, behält die lokale Zielzeit und prüft nach der Rückkehr erneut das Duell und die Ergebnisse. Bereits bestätigte Zeiten bleiben bei späteren widersprüchlichen Antworten erhalten. Die [Abnahme auf zwei iPhones](street-qa.md#zielzeit-nach-dem-app-wechsel) steht aus.
+
 ## Kontaktsperre und private Termine
 
 Die öffentlichen Schnittstellen können auch nach einem teilweisen Zurücksetzen des Servers noch vorhanden sein. Die [Uploadprüfung](../db/release-candidates/street_contract_preflight.sql) prüft deshalb zusätzlich die fünf privaten Trigger für Direktnachrichten, Terminlöschung, Check-in, Crew-Austritt und die Aktualisierung der Mitgliederliste. Auch die Zugriffsrechte der sechs zugehörigen Tabellen zählen. Die Kennung `runnit/street-v7` ersetzt die bisherige Serverantwort. App-Identität und Buildnummer bleiben unverändert.

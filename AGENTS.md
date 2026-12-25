@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Die [Zielzeit nach dem App-Wechsel](docs/street-qa.md#zielzeit-nach-dem-app-wechsel) bei unterbrochener Bestätigung auf zwei iPhones prüfen. Eine alte leere Antwort darf nach der Rückkehr kein zweites Senden freigeben. Bestätigte Zeiten erhalten und im Serverprotokoll genau eine Übermittlung des ersten Laufs nachweisen.
+
 Vor der Übertragung die [Kontaktsperre](docs/street-qa.md#kontaktsperre-vor-dem-upload) prüfen. Die Kennung `runnit/street-v7` verlangt zusätzlich die fünf Auslöser für Nachrichten, Termine, Check-in und Crews. Auf zwei iPhones beim Entfernen und erneuten Hinzufügen eines Kontakts das Verhalten beider Konten prüfen. Keine echten Kontakte für die isolierte Probe verwenden.
 
 Bei [Sprint und Duell beim App-Wechsel](docs/street-qa.md#sprint-und-duell-beim-app-wechsel) auf zwei iPhones die Unterbrechung im Countdown und kurz vor dem Ziel prüfen. Solo erfordert einen neuen Start. Im Duell bleibt die gemeinsame Startzeit erhalten. Verspätete Sensordaten dürfen keine Zielzeit erzeugen.

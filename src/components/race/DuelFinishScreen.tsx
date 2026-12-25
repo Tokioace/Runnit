@@ -27,6 +27,7 @@ import type { createDuelStartLatch } from '../../lib/duelStartLatch';
 import { createDuelFinishEvidence, finishSnapshot, nextDuelReadFailure } from '../../lib/duelFinishEvidence';
 import { createFinishRefresh } from '../../lib/finishRefresh';
 import { subscribeVisibleRefresh } from '../../lib/visibleRefresh';
+import { raceForeground } from '../../lib/raceForeground';
 import { withRequestDeadline } from '../../lib/requestDeadline';
 
 export type DuelResultRow = {
@@ -121,7 +122,7 @@ export default function DuelFinishScreen({
   const refreshResults = useRef<() => Promise<void>>(async () => {});
   const uncertain = typeof submissionError === 'object' ? submissionError : null;
   const uncertainRef = useRef(uncertain);
-  const [verifiedAttempt, setVerifiedAttempt] = useState<typeof uncertain>(null);
+  const [verifiedAttempt, setVerifiedAttempt] = useState<{ attempt: typeof uncertain; signal: AbortSignal } | null>(null);
   useLayoutEffect(() => { uncertainRef.current = uncertain; }, [uncertain]);
   const playedRef = useRef(false);
   const pendingActionRef = useRef<'retry' | 'abort' | null>(null);
@@ -144,15 +145,18 @@ export default function DuelFinishScreen({
   useEffect(() => {
     if (isDemo) return;
     let active = true;
+    const foreground = raceForeground();
     let terminalConfirmed = '';
     const evidence = createDuelFinishEvidence(targetDistanceM);
-    const recoveryController = new AbortController();
+    let recoveryController = new AbortController();
     const request = createFinishRefresh(async () => {
+      if (!foreground.visible() || !stopVisibleRefresh.canPoll()) return;
+      if (recoveryController.signal.aborted) recoveryController = new AbortController();
       const attemptAtReadStart = uncertainRef.current;
       const duelResponse = await withRequestDeadline(signal => supabase.from('duels')
         .select('id, status, host_user_id, challenger_user_id, target_distance_m, start_at')
         .abortSignal(signal).eq('id', duelId).maybeSingle(), 15000, recoveryController.signal);
-      if (!active) return;
+      if (!active || recoveryController.signal.aborted) return;
       if (duelResponse.error) {
         setFetchError('Rennstatus konnte nicht geladen werden.');
         return;
@@ -217,7 +221,7 @@ export default function DuelFinishScreen({
         setStatus('completed');
       }
       const resultsResponse = await getDuelResults(supabase, duelId, recoveryController.signal);
-      if (!active) return;
+      if (!active || recoveryController.signal.aborted) return;
       if (resultsResponse.error) {
         setFetchError('Rennstatus konnte nicht geladen werden.');
         return;
@@ -243,16 +247,25 @@ export default function DuelFinishScreen({
       // duel itself defines the target at the interpolated finish time.
       setConfirmedTarget(duel.status === 'completed' ? duel.target_distance_m : undefined);
       setRows(resultsResponse.data as DuelResultRow[]);
-      setVerifiedAttempt(attemptAtReadStart);
+      setVerifiedAttempt({ attempt: attemptAtReadStart, signal: recoveryController.signal });
       setFetchError(null);
     }, () => {
-      if (active) setFetchError('Rennstatus konnte nicht geladen werden.');
+      if (active && !recoveryController.signal.aborted) setFetchError('Rennstatus konnte nicht geladen werden.');
     });
     const refresh = request.refresh;
     refreshResults.current = request.refreshAndWait;
-    void refresh();
     const onVisible = () => { if (document.visibilityState === 'visible') void refresh(true); };
-    const stopVisibleRefresh = subscribeVisibleRefresh(onVisible, window, document, { pageRestore: true });
+    const stopVisibleRefresh = subscribeVisibleRefresh(onVisible, window, document, {
+      pageRestore: true,
+      onSuspend() {
+        // A missing receipt is only evidence from this foreground session.
+        // Keep confirmed times, the pending payload and any in-flight write.
+        recoveryController.abort();
+        setVerifiedAttempt(null);
+        setConfirmAbort(false);
+      },
+    });
+    void refresh();
     const timer = window.setInterval(() => {
       if (stopVisibleRefresh.canPoll()) void refresh();
     }, 3000);
@@ -305,7 +318,8 @@ export default function DuelFinishScreen({
   const verifySave = !!uncertain && !ownTimeConfirmed && !completed && !terminalWithoutResult;
   // An empty read can authorize a resend for current sprints only. On 951
   // a retry for an older target could otherwise create a brand-new result.
-  const mayRetry = activeSprint && (!uncertain || verifiedAttempt === uncertain);
+  const mayRetry = activeSprint && verifiedAttempt && !verifiedAttempt.signal.aborted &&
+    (!uncertain || verifiedAttempt.attempt === uncertain);
   const awaitingResult = regular && ownTimeConfirmed;
   const showStatus = awaitingResult || verifySave;
   // Only a successful read with our stored time can show the other time
@@ -378,6 +392,8 @@ export default function DuelFinishScreen({
   const retrySubmission = async () => {
     if (retryBusy || completed || terminalWithoutResult || ownTimeConfirmed) return;
     if (status !== 'matched' || fetchError || resultDataError || !mayRetry || checking) return;
+    // A previous render's handler may run before React commits the pause.
+    if (verifiedAttempt.signal.aborted || !raceForeground().visible()) return;
     if (pendingActionRef.current !== null) return;
     pendingActionRef.current = 'retry';
     setRetryBusy(true);

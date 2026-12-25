@@ -2271,7 +2271,9 @@ async function exerciseDuels(browser,root,output) {
                   beforeCommit.resolve()
                   return
                 }
-                if(!await page.evaluate(()=>window.qaCheckDuel===true)){
+                const receipt=await page.evaluate(()=>window.qaDuelReceipt)
+                if(receipt==='empty')return route.fulfill({json:[]})
+                if(receipt!=='confirm'){
                   // Inspect the stale empty snapshot before a fetch error can
                   // mask a retry button that should never have been offered.
                   await failRead.promise
@@ -2579,11 +2581,22 @@ async function exerciseDuels(browser,root,output) {
                   ['unconfirmed','unknown'])
                 assert.doesNotMatch(await cards.first().innerText(),/RUNNER|—/i)
                 await capture('save-unknown')
-                await check.evaluate(el=>el.addEventListener('click',()=>{window.qaCheckDuel=true},{capture:true,once:true}))
+                // A clean empty read after the lost acknowledgement permits a
+                // manual retry. It must not survive the next app switch.
+                await page.evaluate(()=>{window.qaDuelReceipt='empty'})
+                await check.click()
+                await retry.waitFor()
+                await page.evaluate(()=>{
+                  window.qaDuelReceipt='confirm'
+                  document.dispatchEvent(new Event('pause'))
+                })
+                await retry.waitFor({state:'detached'})
                 await Promise.all([
                   page.waitForRequest('https://runnit-preview.invalid/rest/v1/rpc/get_duel_results'),
-                  check.click()
+                  page.evaluate(()=>document.dispatchEvent(new Event('resume')))
                 ])
+                assert.equal(await retry.count(),0)
+                await check.click()
                 await finish.locator('button[aria-busy=true]').filter({hasText:/Prüfe Status/i}).waitFor()
                 assert.equal(await retry.count(),0)
                 assert.deepEqual(mutations,['/rest/v1/rpc/ready_for_duel','/rest/v1/rpc/submit_duel_result'])
