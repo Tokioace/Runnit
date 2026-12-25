@@ -422,6 +422,67 @@ test('manual status check distinguishes an unreadable, suspended, replaced or re
   }
 })
 
+for(const boundary of ['authorization','confirmation','lost reply']){
+  test('an interrupted finish wins over a competing join during '+boundary,async t=>{
+    const {data,storage}=fixture(t)
+    const get=storage.getItem
+    const map=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8')
+    const block=map.slice(map.indexOf('const handleJoinRun ='),map.indexOf('// Both views use the exact same secure callbacks'))
+      .replace('(run: OpenRun)','(run)')
+    const reserveStart=map.indexOf('const reserveStoredDuel = React.useCallback(() => {')
+    const reserveEnd=map.indexOf('}, [authUser?.id]);',reserveStart)
+    const reservation=map.slice(map.indexOf('{',reserveStart)+1,reserveEnd)
+    for(const targetDistanceM of [50,60,100])for(const mode of ['saved','clock','locked']){
+      const key=targetDistanceM===60?v2:v1
+      data.clear()
+      storage.getItem=get
+      const ticket=JSON.stringify({...finish,targetDistanceM,startedAt:Date.now()+(mode==='clock'?60000:-30000)})
+      const choice={id:next,hostUserId:other,targetDistanceM:60,distanceMeters:60}
+      const access=Promise.withResolvers(),reply=Promise.withResolvers()
+      const writes=[],matches=[],reads=[],holds=[],reserved=[]
+      const scope={
+        authUser:{id:userId},street:false,finishAccountRef:{current:userId},race:{status:'idle'},
+        requireRaceAccount:()=>true,currentUser:{},legacySprint60:()=>false,isSprintDistance:()=>true,
+        knownNonOpenRunIdsRef:{current:new Set()},endedDuelIdsRef:{current:new Set()},completedDuelIdsRef:{current:new Set()},
+        checkingOffer:{current:null},joiningRunRef:{current:null},hostingRunPendingRef:{current:false},
+        activeDuelIdRef:{current:null},unconfirmedRecoveryHintRef:{current:null},storedDuelId:()=>null,
+        inspectFinishRecovery,awaitingFinish:()=>inspectPendingFinish(userId)!=='free',
+        setFinishHold:value=>holds.push(value),setRecoveredFinishId:value=>reserved.push(value),
+        requestDuelAccess:()=>access.promise,requestMatchRecoveryRef:{current:()=>reads.push('status')},
+        supabase:{},joinDuel:(_,id)=>{writes.push(id);return reply.promise},
+        applyMatchedDuel:row=>matches.push(row),setRaceNotice(){},setDiscoveryRefreshTick(){},
+        classifyDuelJoinError:()=> 'unknown'
+      }
+      const reserve=new Function(...Object.keys(scope),reservation)
+      const join=new Function(...Object.keys(scope),'reserveStoredDuel',block+'return handleJoinRun;')(
+        ...Object.values(scope),reserve.bind(null,...Object.values(scope)))
+      const pending=join(choice)
+      if(boundary!=='authorization'){
+        access.resolve({})
+        await Promise.resolve()
+        assert.deepEqual(writes,[next])
+      }
+      data.set(key,ticket)
+      if(mode==='locked')storage.getItem=name=>{
+        if(name===key)throw Error('locked')
+        return get(name)
+      }
+      access.resolve({})
+      if(boundary==='lost reply')reply.reject(Error('offline'))
+      else reply.resolve({id:next,status:'matched',host_user_id:other,challenger_user_id:userId,target_distance_m:60})
+      await pending
+      assert.deepEqual(writes,boundary==='authorization'?[]:[next])
+      assert.deepEqual(matches,[])
+      assert.deepEqual(holds,[mode==='locked'?'unavailable':mode==='clock'?'clock':null])
+      assert.deepEqual(reserved,mode==='saved'?[duelId]:[])
+      assert.deepEqual(reads,['status'])
+      assert.equal(scope.joiningRunRef.current,null)
+      assert.equal(scope.checkingOffer.current,null)
+      assert.deepEqual([...data],[[key,ticket]])
+    }
+  })
+}
+
 test('partial storage reads cannot replace a reserved finish with an older duel or release it',t=>{
   const {data,storage}=fixture(t)
   const map=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8')

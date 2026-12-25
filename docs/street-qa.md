@@ -1,5 +1,11 @@
 # Lokale Abnahme für Street Rivals
 
+## Zielzeit während des Beitritts
+
+1. Im [lokalen Test](../tests/pendingDuelFinishUpgrade.test.mjs) für 50, 60 und 100 m jeweils eine offene Zielzeit, eine zurückgestellte Uhr und einen gesperrten Speicher simulieren. Den Wechsel während der Anmeldeprüfung, während der Zusage und vor einer verlorenen Antwort auslösen. Vor Versand darf kein Beitritt erfolgen. Nach Versand darf der eine Beitritt nicht wiederholt werden. Die App muss die ursprüngliche Zeit unverändert lassen und die ausstehende Prüfung anstoßen.
+2. Im [Browserlauf](../scripts/qa-account-map.mjs) nach Aktivierung von 60 m den Beitritt antippen und vor Abschluss der Anmeldung eine 100-m-Zeit in den Speicher des Testkontos legen. Nur den genauen Status des 100-m-Duells lesen. Der Beitrittsknopf muss „Erst Zielzeit prüfen“ weichen. Keine Zielzeit senden und keinen neuen Lauf starten.
+3. Mit zwei iPhones und einem freigegebenen Testkonto nach einer Netzunterbrechung eine verspätete Bestätigung prüfen. Zuerst das frühere Ergebnis auflösen, anschließend ein inzwischen serverseitig bestätigtes Duell aus der Statusabfrage übernehmen. Bei unklarer Antwort den Beitritt nicht wiederholen. Keine echten Zeiten verwenden.
+
 ## Kontoprüfung vor dem Trainingsstart
 
 Die Fehleranzeige muss den erreichten Zustand wiedergeben. Bei Zeitüberschreitung der Kontoabfrage oder abgelehnter Reservierung „Nicht gestartet“ erwarten. Nach einem Start bei A müssen Abbruch, Signalverlust oder entzogener Trainingsplatz „Lauf gestoppt“ anzeigen. Bei fehlender Trainingsschnittstelle bleibt es bei „Nur Vorschau“.

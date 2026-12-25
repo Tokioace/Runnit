@@ -2812,6 +2812,16 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
       return;
     }
     
+    // A finish can become readable during authorization or while the join
+    // response is in flight. Recover the older race first, without replaying
+    // the join or treating a lost response as proof that it was rejected.
+    const deferToFinish = () => {
+      if (!awaitingFinish()) return false;
+      reserveStoredDuel();
+      setRaceNotice(null);
+      requestMatchRecoveryRef.current?.();
+      return true;
+    };
     joiningRunRef.current = run.id;
     checkingOffer.current = run;
     setRaceNotice('Beitritt wird geprüft …');
@@ -2819,6 +2829,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
       // Inspect the RPC response, not just a Realtime event which iOS may miss.
       const access = await requestDuelAccess(authUser);
       if (finishAccountRef.current !== authUser.id || joiningRunRef.current !== run.id) return;
+      if (deferToFinish()) return;
       if (checkingOffer.current !== run) {
         setRaceNotice('Angebot geändert. Wähle dein Duell erneut.');
         setDiscoveryRefreshTick(tick => tick + 1);
@@ -2833,6 +2844,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
       if (activeDuelIdRef.current !== null && activeDuelIdRef.current !== unconfirmedRecoveryHintRef.current) return;
       const confirmed = await joinDuel(supabase, run.id, access);
       if (finishAccountRef.current !== authUser.id) return;
+      if (deferToFinish()) return;
       if (confirmed.challenger_user_id !== authUser.id) {
         throw new Error('Beitritt nicht für dieses Konto bestätigt.');
       }
@@ -2847,6 +2859,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
           endedDuelIdsRef.current.has(run.id) || completedDuelIdsRef.current.has(run.id) ||
           (activeDuelIdRef.current !== null &&
             activeDuelIdRef.current !== unconfirmedRecoveryHintRef.current)) return;
+      if (deferToFinish()) return;
       const kind = classifyDuelJoinError(e);
       if (kind === 'unavailable') {
         setOpenRuns(prev => removeRaceById(prev, run.id));

@@ -208,6 +208,27 @@ export async function captureMapStates(page,origin,capture,factory,legacy=false,
       assert.equal(await review.count(),0)
       await capture('active-join')
       assert.deepEqual(mutations,[],'Opening 60 m actions cannot submit a challenge or join one')
+      // Restore an older receipt in the same task as the tap, after the
+      // synchronous check and before the SDK can finish authorization.
+      const userId='10000000-0000-4000-8000-000000000001'
+      const duelId='40000000-0000-4000-8000-000000000009'
+      const key='runnit:pending-finish:v1:'+userId
+      const saved=JSON.stringify({userId,duelId,targetDistanceM:100,startedAt:Date.now()-30000,timeMs:12910})
+      const exact=page.waitForResponse(response=>{
+        const url=new URL(response.url())
+        return url.origin===backend && url.pathname==='/rest/v1/duels' && url.searchParams.get('id')==='eq.'+duelId
+      })
+      await join.evaluate((el,{key,saved})=>{
+        el.click()
+        localStorage.setItem(key,saved)
+      },{key,saved})
+      assert.ok((await exact).ok())
+      await stale.getByText('Erst Zielzeit prüfen',{exact:true}).waitFor()
+      assert.equal(await join.count(),0)
+      assert.equal(await page.evaluate(key=>localStorage.getItem(key),key),saved)
+      await capture('join-finish-recovery')
+      assert.deepEqual(mutations,[],'A restored 100 m finish must block the 60 m join before dispatch')
+      console.log('100 m receipt restored during 60 m join authorization. Exact read only, no join or result write.')
       return
     }
     if(!factory){

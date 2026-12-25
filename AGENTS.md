@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Bei [Zielzeit während des Beitritts](docs/street-qa.md#zielzeit-während-des-beitritts) auf zwei iPhones die alte Zielzeit und das neu bestätigte Duell nacheinander prüfen. Keine Wiederholung des Beitritts bei verlorener Antwort. Nur freigegebene Testkonten verwenden.
+
 Im [Streckentest](docs/street-qa.md#kontoprüfung-vor-dem-trainingsstart) vor und nach Erreichen von A abbrechen. Die Meldung muss zwischen fehlendem Start und gestopptem Lauf unterscheiden. Keine Übernahme der Meldung in einen neuen Versuch.
 
 Bei der [Kontoprüfung vor dem Trainingsstart](docs/street-qa.md#kontoprüfung-vor-dem-trainingsstart) auf einem iPhone nach Netzwechsel und erneuter Bestätigung nur einen GPS-Start und eine Freigabe prüfen. Bei einem zweiten Login mit demselben Konto darf eine verspätete Ablehnung der ersten Anmeldung die neue Sitzung nicht entfernen.

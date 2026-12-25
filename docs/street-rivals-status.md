@@ -4,6 +4,12 @@ Stand 25. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Zielzeit während des Beitritts
+
+Eine beim Antippen noch nicht sichtbare Zielzeit konnte während der Anmeldeprüfung zurückkehren. Die Karte versuchte dann trotzdem, einem anderen Duell beizutreten. Auch eine verspätete Zusage konnte die neue Lobby vor der ursprünglichen Zeit öffnen. Der Beitritt prüft den Speicher nach der Anmeldung und bei Eintreffen der Antwort erneut. Eine ausstehende Zeit erhält Vorrang. Ein schon gesendeter Beitritt kann auf dem Server wirksam sein. Die App fragt den Status ab und sendet den Beitritt nicht erneut.
+
+Drei [Tests](street-qa.md#zielzeit-während-des-beitritts) schlugen vor der Korrektur fehl. Danach bestanden alle 27 Kombinationen sowie insgesamt 152 gezielte Tests und die Typprüfung. Die Abnahme mit zwei iPhones steht aus.
+
 ## Kontoprüfung vor dem Trainingsstart
 
 Auf der Aufnahme aus [397ac1f7](https://github.com/Tokioace/Runnit/commit/397ac1f7bbd8d501ff81def4e4b369fedb59889e) meldete die App „Lauf gestoppt“, obwohl die Prüfung bereits vor der GPS-Suche endete. Sie zeigt nun „Nicht gestartet“, bis der Läufer bei A gestartet ist. Der [Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/51692018025/job/159792492624) bestätigte beim vorherigen Stand, dass die verspätete Ablehnung den zweiten Start nicht beendete und der Abbruch genau einen Platz freigab.
