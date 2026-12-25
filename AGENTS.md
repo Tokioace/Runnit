@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 24.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals`
+Stand 25.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals`
 
 ## Jetzt einsteigen
 
@@ -13,6 +13,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 - Vor der nächsten Änderung den offenen Entwurf samt Annotationen prüfen. Gescheiterte Checks zuerst im selben Zweig korrigieren. Bei grünem Stand sofort den folgenden Integrationsschritt im Zweig umsetzen.
 
 ## Nächster verbindlicher Schritt
+
+Bei der [Kontoprüfung vor dem Trainingsstart](docs/street-qa.md#kontoprüfung-vor-dem-trainingsstart) auf einem iPhone nach Netzwechsel und erneuter Bestätigung nur einen GPS-Start und eine Freigabe prüfen. Bei einem zweiten Login mit demselben Konto darf eine verspätete Ablehnung der ersten Anmeldung die neue Sitzung nicht entfernen.
 
 Bei [fehlender Bestätigung für Strecken](docs/street-qa.md#fehlende-bestätigung-für-strecken) die private Löschung nur mit einer eigens dafür angelegten Teststrecke prüfen. Die Freigabe und Meldung mit zwei Konten bleibt auf den isolierten Test beschränkt. Keine Aktivierung auf RUNNIT-BETA.
 

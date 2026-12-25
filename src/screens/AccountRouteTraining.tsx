@@ -41,6 +41,7 @@ type Props = {
 const clock = () => ({wallMs:Date.now(), monoMs:performance.now(), visible:document.visibilityState==='visible'});
 const gpsOptions = {enableHighAccuracy:true, maximumAge:0, timeout:15000};
 const sessionError = 'Anmeldung nicht bestätigt. Bitte melde dich erneut an.';
+const identityUnavailable = 'Konto konnte nicht geprüft werden. Prüfe deine Verbindung und versuche es erneut.';
 const slotError = 'Trainingsplatz nicht mehr bestätigt. Bitte prüfe die Verbindung und starte erneut.';
 const serverUnavailable = 'GPS-Training ist auf diesem Server noch nicht verfügbar.';
 const storageError = 'Lokale Renndaten nicht lesbar. Prüfe den Speicherzugriff und versuche es erneut.';
@@ -180,8 +181,12 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
       return !slot || slot.valid();
     }
     async function identity() {
-      const result = await withRequestDeadline(()=>supabase.auth.getUser(), 15000, signal);
+      const result = await withRequestDeadline(()=>supabase.auth.getUser(), 15000, signal).catch(()=>null);
       if (!valid()) return false;
+      if (!result || (result.error && (result.error.status === 0 || (result.error.status ?? 0) >= 500))) {
+        reset(identityUnavailable);
+        return false;
+      }
       if (result.error || result.data?.user?.id !== userId) { reset(sessionError); return false; }
       return true;
     }

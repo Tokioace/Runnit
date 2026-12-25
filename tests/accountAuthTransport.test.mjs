@@ -69,7 +69,7 @@ async function setup(t) {
     }
     assert.equal(url, endpoint);
     const user = f.stored.user;
-    if (init.method === 'GET') return Response.json(user);
+    if (init.method === 'GET') return f.identity?.(init) ?? Response.json(user);
     f.writes++;
     assert.equal(init.method, 'PUT');
     assert.equal(init.redirect, 'error');
@@ -92,6 +92,8 @@ async function setup(t) {
   });
   t.after(() => { data.subscription.unsubscribe(); auth.close(); });
   assert.equal((await sdk.auth.getUser()).data.user.id, id);
+  f.getUser = token => sdk.auth.getUser(token);
+  f.getSession = () => sdk.auth.getSession();
   f.update = () => sdk.auth.updateUser({data:{display_name:'Runner'}});
   f.signIn = () => sdk.auth.signInWithPassword({email:'runner@example.invalid',password:'fixture'});
   f.run = () => transport.run(id, session, check, f.update);
@@ -99,6 +101,97 @@ async function setup(t) {
   f.unbound = () => sdk.auth.signOut();
   return f;
 }
+
+const missingLogin = () => Response.json({error_code:'session_not_found',message:'Session missing'},{status:403});
+
+for (const stage of ['headers','body']) test('stalled identity '+stage+' releases the SDK lock before another attempt',async t=>{
+  const f=await setup(t);
+  t.mock.timers.enable({apis:['setTimeout']});
+  const pending=Promise.withResolvers(),entered=Promise.withResolvers();
+  f.identity=async init=>{
+    if(stage==='headers'){
+      entered.resolve(init);
+      return pending.promise;
+    }
+    return new Response(new ReadableStream({
+      async pull(controller){
+        entered.resolve(init);
+        const late=await pending.promise;
+        controller.enqueue(new Uint8Array(await late.arrayBuffer()));
+        controller.close();
+      }
+    }),{status:403});
+  };
+  const initial=f.getUser();
+  const init=await entered.promise;
+  f.identity=undefined;
+  let resumed=false;
+  const next=f.getSession().then(result=>{resumed=true;return result;});
+  try{
+    t.mock.timers.tick(9999);
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(resumed,false);
+    t.mock.timers.tick(1);
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(resumed,true);
+    assert.equal(init.signal.aborted,true);
+    assert.equal(init.cache,'no-store');
+    assert.equal(init.redirect,'error');
+    assert.equal((await initial).error.status,503);
+    assert.equal((await next).data.session.user.id,id);
+    assert.equal((await f.getUser()).data.user.id,id);
+  }finally{pending.resolve(missingLogin());}
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(f.signedOut,0);
+  assert.equal(f.stored.user.id,id);
+});
+
+test('a late identity rejection for an old bearer cannot clear a replacement login',async t=>{
+  const f=await setup(t);
+  for(const newer of [login(1,2),login(2)]){
+    const obsolete=f.stored.access_token;
+    f.stored=newer;
+    f.identity=missingLogin;
+    const result=await f.getUser(obsolete);
+    assert.ok(result.error);
+    assert.equal(f.signedOut,0);
+    assert.equal(f.stored,newer);
+  }
+  const result=await f.getUser();
+  assert.ok(result.error);
+  assert.equal(f.signedOut,1);
+  assert.equal(f.stored,null);
+});
+
+test('only a current identity rejection reaches Auth after a delayed native session read',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  const headers={authorization:'Bearer '+login().access_token};
+  for(const mode of ['current','replaced','locked','absent','timeout','cancel']){
+    const entered=Promise.withResolvers(),pending=Promise.withResolvers();
+    const transport=createAccountAuthTransport(async()=>Response.json({code:'session_not_found'},{
+      status:403,headers:{'X-Supabase-Api-Version':'2024-01-01'},
+    }),origin,undefined,async()=>{
+      entered.resolve();
+      return pending.promise;
+    });
+    const controller=new AbortController();
+    const result=transport.fetch(new Request(endpoint,{headers,signal:controller.signal}));
+    await entered.promise;
+    if(mode==='timeout')t.mock.timers.tick(10000);
+    if(mode==='cancel')controller.abort();
+    if(mode==='locked')pending.reject(Error('Unavailable'));
+    else if(mode==='absent')pending.resolve(null);
+    else if(mode==='replaced')pending.resolve(JSON.stringify(login(2)));
+    else if(mode==='current')pending.resolve(JSON.stringify(login()));
+    const response=await result;
+    pending.resolve(JSON.stringify(login()));
+    assert.equal(response.status,mode==='current'?403:503,mode);
+    if(mode==='current'){
+      assert.equal(response.headers.get('X-Supabase-Api-Version'),'2024-01-01');
+      assert.deepEqual(await response.json(),{code:'session_not_found'});
+    }else assert.equal(await response.text(),'');
+  }
+});
 
 test('global logout uses the refreshed bearer of the same login and expects SIGNED_OUT', async t => {
   const f = await setup(t);

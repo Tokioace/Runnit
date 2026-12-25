@@ -38,6 +38,10 @@ For device acceptance, use the existing installation with a previously authentic
 
 Each refresh attempt has an eight-second deadline, including the storage checks and the response body. The SDK handles retries. A timeout alone cannot clear the 951 login. The [upgrade checks](street-qa.md#verzögerte-anmeldung-nach-dem-update) also cover a delayed rejection after successful recovery. The deadline does not apply to Keychain writes or deletes. Device suspension and SDK backoff can extend the overall wait.
 
+### Identity check before training
+
+Each GET to the configured Auth user endpoint has a ten-second deadline covering the response body. The SDK can hold the session lock until this read settles. A failed check blocks training and allows a fresh attempt. Before passing a session-not-found response to the SDK, the transport compares the request bearer to the currently stored one. [Device checks](street-qa.md#kontoprüfung-vor-dem-trainingsstart) still require a network change and a second login on iOS. Never export credentials from the device.
+
 ### V322 · Legacy session cleanup
 
 The native adapter inspects key names in both WebView storage areas before the first SDK operation. It snapshots matching names separately in each store before removing them. This avoids skipping entries if WebKit changes the key order after a removal. The existing allowlist covers Supabase session, user and code verifier entries, including former project prefixes. A denied getter or removal cannot prevent an attempt in the other store. The cleanup stays best effort. It never imports a legacy value or issues a Keychain write.

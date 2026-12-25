@@ -1,8 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 24. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 25. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
+
+## Kontoprüfung vor dem Trainingsstart
+
+Eine blockierte Kontoabfrage konnte im Supabase-SDK die nächste Anmeldung oder den nächsten Start aufhalten. Außerdem konnte die Ablehnung eines überholten Zugangs eine neuere Anmeldung löschen. Drei Tests mit dem installierten SDK reproduzierten diese Fehler.
+
+Die App begrenzt das Lesen der Kontoantwort auf zehn Sekunden und prüft bei einer als ungültig gemeldeten Sitzung, ob die Ablehnung noch zum gespeicherten Zugang gehört. Nach einer Zeitüberschreitung verlangt das Training eine erneute Startbestätigung. 256 gezielte lokale Tests und TypeScript bestanden. Die [Prüfung mit Netzwechsel](street-qa.md#kontoprüfung-vor-dem-trainingsstart) auf einem iPhone steht aus.
 
 ## Fehlende Bestätigung für Strecken
 

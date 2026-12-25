@@ -228,6 +228,21 @@ try {
         clearWatch(id){calls.clear.push(id)}
       }})
     },session)
+    // Let one Auth read outlive its deadline even when fetch is aborted.
+    // Late rejection must not log out the runner during the next attempt.
+    if(scenario==='cancel')await page.addInitScript(endpoint=>{
+      const request=window.fetch.bind(window)
+      window.fetch=(url,options)=>{
+        const address=url instanceof Request?url.url:String(url)
+        if(!window.holdIdentity || address!==endpoint || options?.method!=='GET')return request(url,options)
+        window.holdIdentity=false
+        return new Promise(resolve=>{
+          options.signal.addEventListener('abort',()=>{window.identityAborted=true},{once:true})
+          window.rejectOldIdentity=()=>resolve(Response.json({error_code:'session_not_found'},{status:403}))
+          document.documentElement.dataset.identity='pending'
+        })
+      }
+    },backend+'/auth/v1/user')
     const now=Date.now()
     await page.clock.install({time:new Date(now)})
     await page.clock.pauseAt(new Date(now+10000))
@@ -702,6 +717,23 @@ try {
     if(scenario==='finish')await briefing('safety-only',[[320,568],[390,844]])
     assert.deepEqual(await calls(),{watch:0,clear:[],single:0})
     assert.equal(checks.length,0,'No admission before explicit consent and start')
+    if(scenario==='cancel'){
+      await page.evaluate(()=>{window.holdIdentity=true})
+      await start.click()
+      await page.locator('html[data-identity=pending]').waitFor({state:'attached'})
+      await phase('checking')
+      await page.clock.fastForward(10000)
+      await phase('error')
+      assert.equal(await page.evaluate(()=>window.identityAborted),true)
+      assert.match(await panel.innerText(),/Konto konnte nicht geprüft werden/)
+      assert.doesNotMatch(await panel.innerText(),/melde dich erneut an/i)
+      assert.equal(await safety.isChecked(),false)
+      assert.ok(await start.isDisabled())
+      assert.deepEqual(checks,[])
+      assert.deepEqual(await calls(),{watch:0,clear:[],single:0})
+      await captureResume('identity-timeout')
+      await safety.check()
+    }
     if(scenario==='recovery'){
       const active=['identity',...versionCheck,'duel']
       const exact=[...active,'exact']
@@ -854,6 +886,13 @@ try {
     } else {
       await phase('waiting')
       assert.deepEqual(checks,admitted)
+      if(scenario==='cancel'){
+        await page.evaluate(()=>window.rejectOldIdentity())
+        await page.clock.fastForward(100)
+        assert.ok(await page.evaluate(()=>!!localStorage.getItem('sb-runnit-preview-auth-token')))
+        assert.equal((await calls()).watch,1)
+        await phase('waiting')
+      }
       assert.equal((await calls()).maximumAge,0)
       await page.evaluate(()=>window.fix(0,10000))
       await phase('waiting')
@@ -975,6 +1014,8 @@ try {
     // No deferred retries after expiry, cancellation, failure or completion.
     await page.clock.fastForward(61000)
     assert.deepEqual(checks,expected)
+    if(scenario==='cancel')
+      console.log('Stalled identity expired before GPS. Explicit retry survived late rejection and released exactly one slot.')
     await noStorage()
     if(scenario==='background'){
       assert.equal(await safety.isChecked(),false)

@@ -45,12 +45,12 @@ const browserStorage = isNativeAuthRuntime() ? undefined : browserAuthStorage();
 function readBrowserSession() {
   return browserStorage?.getItem(accountKey());
 }
-function readRefreshSession() {
+function readStoredSession() {
   if (!isNativeAuthRuntime()) return readBrowserSession();
   return withRequestDeadline(() => nativeSessionVault().getItem(accountKey()));
 }
 export const accountAuthTransport = createAccountAuthTransport(
-  transport.global.fetch, SUPABASE_URL, readBrowserSession, readRefreshSession);
+  transport.global.fetch, SUPABASE_URL, readBrowserSession, readStoredSession);
 
 // Persist the Supabase session in this browser across refreshes and restarts.
 // Keep the SDK's default storage key so existing users remain signed in.

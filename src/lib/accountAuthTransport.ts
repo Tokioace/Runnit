@@ -94,6 +94,35 @@ function createSessionRefresh(request: typeof fetch, read?: ReadSession): typeof
   };
 }
 
+// getUser() keeps the SDK lock while it reads the response body. Its
+// explicit-token variant skips that lock but can still remove the stored
+// session on session_not_found, even after another login has replaced it.
+function readIdentity(request: typeof fetch, input: RequestInfo | URL, init: RequestInit | undefined,
+  read?: ReadSession): Promise<Response> {
+  const original = input instanceof Request ? input : undefined;
+  const parent = init?.signal ?? original?.signal;
+  const unavailable = () => new Response(null, { status: 503 });
+  const sent = new Headers(init?.headers ?? original?.headers).get('authorization');
+  return withRequestDeadline(async signal => {
+    const response = await request(input, { ...init, signal, redirect: 'error', cache: 'no-store' });
+    if (signal.aborted || response.redirected) return unavailable();
+    if (!response.body || response.status === 204 || response.status === 205) return response;
+    const bytes = await response.arrayBuffer();
+    if (signal.aborted) return unavailable();
+    if (!response.ok && read) {
+      const error = JSON.parse(new TextDecoder().decode(bytes));
+      if (error?.code === 'session_not_found' || error?.error_code === 'session_not_found') {
+        // Never call Auth recursively under its own lock. Check the same
+        // storage adapter it uses, after the last byte of the rejection.
+        const saved = await read();
+        const token = saved && JSON.parse(saved)?.access_token;
+        if (typeof token !== 'string' || !token || sent !== 'Bearer ' + token) return unavailable();
+      }
+    }
+    return signal.aborted ? unavailable() : new Response(bytes, response);
+  }, 10_000, parent).catch(unavailable);
+}
+
 // The pinned PostgREST SDK turns an array-shaped 404 into a successful
 // empty list and a blank 404 into a successful write. Keep structured
 // server rejections (including missing RPCs) but surface unconfirmed replies
@@ -117,12 +146,12 @@ async function checkRestResponse(response: Response) {
 // Auth selects its bearer under a separate lock after the identity read.
 // Check the actual SDK request synchronously, without retaining its payload.
 export function createAccountAuthTransport(request: typeof fetch = fetch, baseUrl?: string,
-  readBrowserSession?: () => string | null | undefined, readRefreshSession: ReadSession | undefined = readBrowserSession) {
+  readBrowserSession?: () => string | null | undefined, readStoredSession: ReadSession | undefined = readBrowserSession) {
   const endpoint = baseUrl && new URL('auth/v1/user', baseUrl.endsWith('/') ? baseUrl : baseUrl + '/');
   const rest = endpoint && new URL('../../rest/v1/', endpoint);
   const logout = endpoint && new URL('logout', endpoint);
   const refresh = endpoint && new URL('token?grant_type=refresh_token', endpoint);
-  const refreshSession = createSessionRefresh(request, readRefreshSession);
+  const refreshSession = createSessionRefresh(request, readStoredSession);
   let active: Permit | undefined;
 
   // A local conflict avoids treating a refused dispatch as a retryable
@@ -147,6 +176,8 @@ export function createAccountAuthTransport(request: typeof fetch = fetch, baseUr
     if (rest && url.origin === rest.origin && url.pathname.startsWith(rest.pathname)) {
       return request(input, init).then(checkRestResponse);
     }
+    if ((method ?? 'GET') === 'GET' && endpoint && url.href === endpoint.href)
+      return readIdentity(request, input, init, readStoredSession);
     if (method !== 'PUT' && method !== 'POST') return request(input, init);
     let action: Permit['action'] = 'update';
     if (method === 'POST') {
