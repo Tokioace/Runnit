@@ -4,6 +4,12 @@ Stand 25. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## GPS-Ausfall vor dem Streckenstart
+
+Bei einem kurzen GPS-Ausfall konnte eine alte Standortabfrage das Training am Startpunkt bis zum Ablauf ihrer Frist von 15,5 Sekunden blockieren. Im lokalen Versuch blieb der zweite Abruf aus. [Das Training](../src/screens/AccountRouteTraining.tsx) gibt jetzt beim Ausfall den nächsten regulären Abruf frei. Nur die zugehörige Antwort darf die Abfrage abschließen. Ein Zeitstempel aus der Zukunft darf die Sperre für Positionen von vor dem Ausfall nicht aufheben. Verweigert das Gerät den Standortzugriff, stoppt derselbe Versuch auch bei verspäteter Meldung.
+
+Die lokale Wiederholung mit simulierten Standortdaten bestätigte den erneuten Abruf, das Ignorieren alter Antworten und den Abbruch bei Signalverlust nach dem Start. [Prüfung im App-Ablauf](street-qa.md#gps-ausfall-vor-dem-streckenstart). Der Praxistest steht aus.
+
 ## Kontenerhalt nach der Umstellung
 
 Das Inventar vor der Umstellung berücksichtigte bereits vier weitere Tabellen, die beim späteren Vergleich fehlten. Der [Vergleich](../db/release-candidates/test_sprint_history_rows.sql) umfasst jetzt 13 Tabellen. Er prüft zusätzlich ältere Ghost-Läufe, archivierte persönliche Zeiten, Ranglistenregionen und Löschanfragen. [Zwei simulierte Konten](../db/release-candidates/test_sprint_profile_rows.sql) prüfen die Sichtbarkeit vor und nach der Umstellung. Es wird keine Löschung ausgeführt. Die echte Sicherung und die Abnahme von RUNNIT-BETA bleiben offen.

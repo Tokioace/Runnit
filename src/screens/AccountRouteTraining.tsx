@@ -150,7 +150,7 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
     let timer: number | undefined;
     let assertCurrent: () => void;
     let interruptedAt: number | undefined;
-    let generation = 0;
+    let pendingRead: symbol | undefined;
     const background = () => {
       if (!signal.aborted) reset('Training im Hintergrund unterbrochen.');
     };
@@ -208,7 +208,8 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
     }
     const receive = (position:GeolocationPosition) => {
       if (!valid() || !training) return;
-      if (interruptedAt !== undefined && !(position.timestamp > interruptedAt)) return;
+      if (interruptedAt !== undefined &&
+          !(position.timestamp > interruptedAt && position.timestamp <= Date.now())) return;
       interruptedAt = undefined;
       const {longitude, latitude, accuracy} = position.coords;
       const next = training.fix({longitude,latitude,accuracyM:accuracy,timestampMs:position.timestamp}, clock());
@@ -225,7 +226,9 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
       // Discard one-shots and samples taken before an outage. A provider
       // switch may recover before the start, never resume a broken run.
       if (training.snapshot().phase === 'running') return update(training.stop('gps'));
-      generation++;
+      // The old provider can keep a one-shot open for another 15 seconds.
+      // Let the next scheduled read replace it without restarting the watch.
+      pendingRead = undefined;
       interruptedAt = Date.now();
       update(training.tick(clock()));
     };
@@ -273,28 +276,27 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
       watch = navigator.geolocation.watchPosition(receive, failed, gpsOptions);
       // A synchronous error callback can retire the attempt before assignment.
       if (signal.aborted) { clearWatch(watch); return; }
-      let pending = false;
       let nextRead = performance.now()+2000;
       timer = window.setInterval(() => {
         if (!valid() || !training) return;
         const now = clock();
         const step = training.tick(now);
         update(step);
-        if (step.phase !== 'waiting' || pending || now.monoMs < nextRead) return;
+        if (step.phase !== 'waiting' || pendingRead || now.monoMs < nextRead) return;
         // Stationary devices may deliver the initial watch sample only once.
-        pending = true;
+        const request = pendingRead = Symbol();
         nextRead = now.monoMs+2000;
-        // The watch can start a run or report a new outage during a one-shot.
-        // Neither the old fix nor its timeout belongs to the new phase.
-        const requested = generation;
-        const stillWaiting = () => !signal.aborted && requested === generation &&
-          training?.snapshot().phase === 'waiting';
-        readPosition(position => { pending=false; if (stillWaiting()) receive(position); },
+        // A superseded callback must not unlock its replacement.
+        const complete = () => {
+          if (signal.aborted || pendingRead !== request) return false;
+          pendingRead = undefined;
+          return training?.snapshot().phase === 'waiting';
+        };
+        readPosition(position => { if (complete()) receive(position); },
           error => {
-            pending=false;
             // A denial applies to the whole attempt, even if the watch
             // started the run first. failed() rejects retired attempts.
-            if (error?.code === 1 || stillWaiting()) failed(error);
+            if (error?.code === 1 || complete()) failed(error);
           }, gpsOptions, signal, failed);
       }, 500);
     } catch (error) {

@@ -1,5 +1,12 @@
 # Lokale Abnahme für Street Rivals
 
+## GPS-Ausfall vor dem Streckenstart
+
+1. Im [Streckentest](../scripts/qa-route-training.mjs) bei laufender Einzelabfrage einen Ausfall der Standortüberwachung vor Start A melden. Ohne Bewegung muss im nächsten Zwei-Sekunden-Intervall ein neuer Abruf möglich sein.
+2. Einen Punkt aus der Zukunft, einen Punkt vom Zeitpunkt des Ausfalls und die alte Antwort mit aktuellem Zeitstempel zustellen. Es darf weder ein Start noch ein dritter Abruf erfolgen. Erst die Antwort der zweiten Abfrage bei A startet den Lauf. Bei erneutem Signalverlust muss der Lauf stoppen und genau eine Reservierung freigeben.
+3. Separat nach dem Ausfall über die laufende Standortüberwachung starten. Eine verspätete Ablehnung der ersten Abfrage nach deren Zeitlimit muss das Training weiterhin stoppen. Nach einem Neustart des Trainings dürfen alte Antworten den neuen Versuch nicht beeinflussen.
+4. Auf dem iPhone bei sicherem Stand im Freien einen kurzen GPS-Ausfall vor dem Start und den Entzug der Standortberechtigung getrennt prüfen. Keine echten Koordinaten protokollieren.
+
 ## Kontenerhalt nach der Umstellung
 
 1. Nur im [isolierten Datenbanktest](../db/release-candidates/test_sprint_restore.sh) alle zehn fehlerhaften Verknüpfungen einzeln ablehnen. Bei unveränderter Zeilenzahl je eine Ghost-Zeit, archivierte Zeit, Stadt und Antragszeit ändern. Jede Änderung muss im Vergleich auffallen. Nach dem Zurückrollen muss der ursprüngliche Wert wieder vorliegen.

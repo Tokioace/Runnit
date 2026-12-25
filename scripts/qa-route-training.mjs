@@ -210,10 +210,11 @@ try {
       })
       const calls=window.gpsCalls={watch:0,clear:[],single:0}
       const singles=[], watches=[]
-      window.failSingle=(index,code)=>singles[index]({code})
+      window.failSingle=(index,code)=>singles[index].fail({code})
+      window.startSingle=index=>singles[index].ok({timestamp:Date.now(),coords:{longitude:0,latitude:0,accuracy:3}})
       window.failWatch=(index,code)=>watches[index]({code})
       Object.defineProperty(navigator,'geolocation',{value:{
-        getCurrentPosition(ok,fail){ calls.single++; singles.push(fail) },
+        getCurrentPosition(ok,fail){ calls.single++; singles.push({ok,fail}) },
         watchPosition(ok,fail,options){
           calls.watch++
           watches.push(fail)
@@ -900,12 +901,32 @@ try {
       await phase('waiting')
       await fix(3)
       await panel.getByText(/bis Start A/).waitFor()
-      if (scenario==='finish' || scenario==='permission' || scenario==='late-denial') {
+      if (['finish','permission','late-denial','lost'].includes(scenario)) {
         if(scenario==='finish')await capture('waiting')
         await page.clock.fastForward(2100)
         assert.equal((await calls()).single,1)
       }
-      await fix(0)
+      if(scenario==='lost'){
+        // The watch loses its provider while the first one-shot is still
+        // pending. A stationary runner at A needs the next scheduled read.
+        await page.evaluate(()=>window.failWatch(0,2))
+        await panel.getByText(/GPS kurzzeitig nicht verfügbar/).waitFor()
+        await page.clock.fastForward(2100)
+        assert.equal((await calls()).single,2,'Old provider blocked a fresh GPS read')
+        await page.evaluate(()=>{
+          window.fix(0,-1000) // future timestamp cannot clear the outage
+          window.fix(0,2100) // acquired at the outage, before recovery
+          window.startSingle(0) // obsolete request, even with a current timestamp
+        })
+        await page.clock.fastForward(2100)
+        await phase('waiting')
+        assert.equal((await calls()).single,2,'Obsolete callback unlocked a second live request')
+        await page.evaluate(()=>window.startSingle(1))
+        console.log('Stationary GPS recovery used a fresh request after provider loss, ignoring future and superseded fixes')
+      }else{
+        if(scenario==='late-denial')await page.evaluate(()=>window.failWatch(0,2))
+        await fix(0)
+      }
       await phase('running')
       if (completes) {
         if(!history)await page.evaluate(()=>window.failSingle(0,3))

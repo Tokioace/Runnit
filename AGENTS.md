@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Beim [GPS-Ausfall vor dem Streckenstart](docs/street-qa.md#gps-ausfall-vor-dem-streckenstart) die nächste Abfrage im Stand prüfen. Alte Antworten dürfen weder starten noch eine neue Abfrage freigeben. Standortentzug und Signalverlust nach dem Start weiter getrennt prüfen. Der Test auf einem echten iPhone steht aus.
+
 Beim [Kontenerhalt nach der Umstellung](docs/street-qa.md#kontenerhalt-nach-der-umstellung) alle 13 Tabellen nach dem Neustart und beide Konten mit vertauschten Sitzungen prüfen. Der isolierte Test ersetzt die private Sicherung und Wiederherstellung von RUNNIT-BETA nicht.
 
 Bei der [Rückkehr zum gespeicherten Duell](docs/street-qa.md#rückkehr-zum-gespeicherten-duell) den ersten Statusabruf und die noch offene Bereitschaft des zweiten Kontos prüfen. Nach dem Neuladen darf der Gastgeber keine weitere Bereitschaft senden müssen. Bei gesperrtem Speicher und Uhrkonflikt beide Listenabfragen erhalten und keine andere ID übernehmen. Der echte Kaltstart mit bestehender Anmeldung auf zwei iPhones steht aus.
