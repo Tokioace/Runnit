@@ -579,7 +579,7 @@ body:has(.st-theater[open]) {overflow:hidden}
 .dark .st-sectors>div span {font:italic 720 .84rem var(--aero-font);color:var(--aero-lime)}
 .dark .st-sectors button {
   display:grid;width:100%;min-height:44px;grid-template-columns:6.25em 1fr 5.4em;align-items:center;
-  text-align:left;gap:6px;font:italic 750 clamp(.83rem,3.8vw,1.03rem) var(--aero-font);
+  text-align:left;gap:6px;font:italic 750 clamp(.875rem,3.8vw,1.03rem) var(--aero-font);
   font-variant-numeric:tabular-nums;border-top:1px solid #b5e3ff35;
 }
 /* Blue marks playback even when several splits share the lime best time.
@@ -606,11 +606,26 @@ body:has(.st-theater[open]) {overflow:hidden}
   .dark .st-theater .st-lane {--frame:clamp(134px,calc(100dvh - 350px),205px)}
   .dark .st-sectors {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:8px;padding:5px 6px}
   .dark .st-sectors>div {grid-column:1/-1}
-  .dark .st-sectors button {font-size:.77rem;grid-template-columns:1fr auto;gap:0 1px;align-content:center;row-gap:5px}
+  .dark .st-sectors button {grid-template-columns:1fr auto;gap:0 1px;align-content:center;row-gap:5px}
   .dark .st-sectors button b {grid-row:1;grid-column:2;gap:1px}
   .dark .st-sectors button b svg {width:11px}
   .dark .st-sectors button>i {grid-column:1/-1;height:6px}
-  .dark .st-theater .st-transport {padding:0 4px}
+}
+/* Keep the scrubber still through all five speeds. At 320px the 296px
+   strip leaves 88px after the four targets, three-pixel gaps and rim. */
+@media(orientation:portrait){
+  .dark .st-theater .st-transport {
+    gap:clamp(3px,calc(10vw - 29px),9px);
+    padding:0 clamp(3px,calc(5vw - 13px),6px);
+  }
+  .dark .st-theater .st-transport button {min-height:48px}
+  .dark .st-theater .st-transport input+button {
+    font:800 .9375rem/1 var(--aero-font);font-variant-numeric:tabular-nums;
+  }
+  .dark .st-theater .st-transport .st-slo {
+    min-width:clamp(50px,14vw,58px);font-size:.9375rem;
+  }
+  .dark .st-theater .st-transport .st-slo small {font-size:.8125rem}
 }
 @media(min-width:550px) and (orientation:landscape){
   .dark .st-theater .st-timeline {
@@ -990,11 +1005,14 @@ body:has(.st-theater[open]) {overflow:hidden}
   .dark .st-theater .st-pair-times b svg {width:10px}
   .dark .st-theater .st-pair-times b {gap:1px}
 }
+@media(orientation:portrait){
+  .dark .st-theater .st-pair-times button {font-size:clamp(.875rem,4.7cqw,1.04rem)}
+}
 @media(max-height:620px) and (orientation:portrait){
   .dark .st-theater .st-pair-times>div {display:flex;justify-content:start;gap:6px}
   .dark .st-theater .st-pair-times h3 {margin-right:auto}
   .dark .st-theater .st-pair-times>div span+span::before {content:'/';color:#72b4dc}
-  .dark .st-theater .st-pair-times button {grid-template-columns:1fr 1fr;gap:1px}
+  .dark .st-theater .st-pair-times button {grid-template-columns:1fr 1fr;gap:1px;line-height:1.1}
   .dark .st-theater .st-pair-times button span {grid-column:1/-1;text-align:center}
-  .dark .st-theater .st-pair-times button b {grid-row:2;grid-column:auto}
+  .dark .st-theater .st-pair-times button b {grid-row:2;grid-column:auto;min-height:1.75em;gap:1px}
 }

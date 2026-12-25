@@ -290,6 +290,43 @@ async function inspectFinishWidth(theater,width){
   assert.ok(fits,'A millisecond finish must fit on one line at '+width)
 }
 
+// Check the actual hit areas in the open player, including the space left
+// for seeking after the wider quarter-speed shortcuts have been laid out.
+async function inspectReplayControls(theater){
+  return theater.evaluate(async dialog=>{
+    await document.fonts.ready
+    const bar=dialog.querySelector('.st-transport')
+    const bounds=bar.getBoundingClientRect()
+    const box=node=>node.getBoundingClientRect()
+    const size=node=>parseFloat(getComputedStyle(node).fontSize)
+    const fail=reason=>{throw Error('Replay at '+innerWidth+'px: '+reason)}
+    let edge=bounds.left
+    for(const node of bar.children){
+      const {left,right,top,height,width}=box(node)
+      const hit=document.elementFromPoint(left+width/2,top+height/2)
+      if(!node.contains(hit)||left<edge||right>bounds.right||width<44||height<44)
+        fail('unreachable or overlapping '+node.getAttribute('aria-label'))
+      if(node.matches('button')&&(node.scrollWidth>node.clientWidth+1||node.scrollHeight>node.clientHeight+1))
+        fail('clipped '+node.textContent)
+      edge=right
+    }
+    const slider=box(bar.querySelector('input'))
+    if(slider.width<88)fail('time slider width '+slider.width)
+    const jumps=bar.querySelectorAll('.st-slo')
+    if(jumps.length!==2)fail('missing slow motion shortcut')
+    for(const jump of jumps){
+      if(box(jump).width<50||box(jump).height<48||size(jump)<15||size(jump.querySelector('small'))<13)
+        fail('small '+jump.textContent)
+    }
+    for(const row of dialog.querySelectorAll('.st-sectors button')){
+      if(box(row).height<44||row.scrollWidth>row.clientWidth+1||
+         [...row.querySelectorAll('b,span')].some(node=>size(node)<14||node.scrollWidth>node.clientWidth+1))
+        fail('section layout '+row.textContent)
+    }
+    return [slider.left,slider.width]
+  })
+}
+
 // Exercise the lane shortcuts from a running clock in both full-screen layouts.
 export async function inspectFinishJumps(theater,ownMs,rivalMs,mode){
   const page=theater.page(),viewport=page.viewportSize()
@@ -505,6 +542,16 @@ export async function inspectAccountReplay(page,ms,distance,capture,touch=false,
     }
     await capture('replay-'+width)
     assert.ok(await theater.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Replay overflow at '+width)
+    if(replayKit&&kit&&distance===60){
+      const rail=await inspectReplayControls(theater)
+      const tempo=button(theater,'Wiedergabetempo')
+      for(const rate of ['2×','5×','0,5×','0,25×','1×']){
+        await tempo.click()
+        assert.equal(await tempo.textContent(),rate)
+        assert.deepEqual(await inspectReplayControls(theater),rail,'Moving scrubber at '+rate)
+        assert.equal(Number(await time(theater).inputValue()),split)
+      }
+    }
     assert.equal(Number(await time(theater).inputValue()),split)
     if(replayKit){
       await inspectLaneSeek(theater,lane(theater),distance,touch)
@@ -1252,7 +1299,7 @@ function sharedDuelReplay(duel,results,output){
       }finally{await frames.dispose()}
     }
     assert.deepEqual(requests.sort(),['/street/athletes/zak-comic.bin','/street/athletes/zoe-comic.bin'])
-    if(!compact)await review(page,'duel-expanded-'+name)
+    await review(page,'duel-expanded-'+name+(compact?'-320':''))
     if(actor===peer&&!compact){
       await button(page,'Replay schließen').click()
       await assertPairKits(lane,actor,192)
@@ -1309,6 +1356,7 @@ function sharedDuelReplay(duel,results,output){
     const rows=comparison.locator('button')
     assert.deepEqual(await comparison.locator('div span').allTextContents(),['Du','Rivale'])
     assert.equal(await rows.count(),4)
+    await inspectReplayControls(theater)
     for(const [laneIndex,id] of ids.entries()){
       const {timeMs,points}=runs.get(id)
       // Independent interpolation by searching recorded time. Compare

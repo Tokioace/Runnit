@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Im [Replay im Hochformat](docs/street-qa.md#replay-im-hochformat) beide Zeitlupentasten und die Abschnittszeiten bei 320 und 390 Pixeln prüfen. Beim Wechsel durch fünf Geschwindigkeiten müssen Regler und pausierter Zeitpunkt stabil bleiben. Die Bedienung mit dem Daumen auf dem iPhone bleibt offen.
+
 Bei der [Kontobindung der Sitzung](docs/street-qa.md#kontobindung-der-sitzung) auch zwei gültige, aber vertauschte Verweise prüfen. Den privaten Vergleich auf beiden Seiten erst bei freigegebener Schreibpause ausführen. Die Anmeldung auf dem iPhone bleibt gesondert offen.
 
 Beim [TestFlight-Wechsel](docs/street-qa.md#aktive-builds-beim-testflight-wechsel) die iOS-Gesamtliste vor und nach der Gruppenprüfung abgleichen. Während des Updates dürfen nur 951 und der ausgewählte Build von 1.1 aktiv sein. Die Einzelprüfung für 1.1 bleibt auch ohne aktive 951 möglich. Die echte Verteilung in App Store Connect bleibt offen.

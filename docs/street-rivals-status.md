@@ -4,6 +4,10 @@ Stand 25. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Replay im Hochformat
+
+Die [Zeitlupentasten und Abschnittszeiten](street-qa.md#replay-im-hochformat) sind im großen Sprint-Replay auf kleinen Bildschirmen größer. Der Prüflauf vergleicht den pausierten Zeitpunkt und die Lage des Reglers bei fünf Geschwindigkeiten. 173 lokale Replay-Tests bestanden. Die Abnahme auf einem iPhone steht aus.
+
 ## Kontobindung der Sitzung
 
 Der [private Vergleich](fresh-database-rehearsal.md#account-links-after-restore) gleicht bei der Sitzungserneuerung auch das Konto ab. Zwei gültige Verweise können verschiedenen Personen gehören. Die [Probe](street-qa.md#kontobindung-der-sitzung) verwendet zwei künstliche Konten. Bei RUNNIT-BETA wurden dafür nur Spaltentypen und die Zulässigkeit leerer Felder geprüft. Der echte Kontenerhalt bleibt offen.

@@ -1,5 +1,11 @@
 # Lokale Abnahme für Street Rivals
 
+## Replay im Hochformat
+
+Im regulären 60-m-Kontolauf von `qa-account-duel.mjs` mit `STREET_QA_ACCOUNT_REPLAY_KIT=1` die Profil-Runner bei 320 × 568 und 390 × 844 prüfen. Im großen Replay auf halber Strecke pausieren und nacheinander 2×, 5×, 0,5×, 0,25× und 1× wählen. Position und Breite des Zeitreglers sowie die Laufzeit dürfen sich dabei nicht ändern.
+
+Die Automatik misst die erreichbaren Flächen im Solo- und Duell-Replay. Start und Ziel brauchen jeweils mindestens 50 × 48 CSS-Pixel, der Zeitregler 88 Pixel Breite. Die Abschnittszeiten müssen bei Standardschrift mindestens 14 Pixel groß sein und in ihre Spalten passen. Die Aufnahme `duel-expanded-zak-320.webp` mit der großen Ansicht vergleichen. Auf einem echten iPhone mit größerer Schrift und VoiceOver nachprüfen.
+
 ## Kontobindung der Sitzung
 
 Nur in der isolierten Probe von `test_sprint_restore.sh` getrennt den Kontoverweis und die Sitzungskennung gegen die des zweiten Testkontos tauschen. Auch eine ungültige Kennung und eine fehlende Kennung bei unbekanntem Widerrufsstatus müssen jeweils mit `RNAUT` stoppen. Widerrufene Altzeilen ohne Kontoverweis und historische Zeilen ohne Sitzung bleiben im Vergleich enthalten. Vor und nach der simulierten Erneuerung die Zuordnung beider Konten kontrollieren. Keine echten Anmeldedaten ausgeben.
