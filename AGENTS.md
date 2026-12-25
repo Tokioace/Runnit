@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Vor der Signierung den [iOS-Bestand bei Apple](docs/ios-native-preview.md#bestand-vor-dem-upload) prüfen. Die höchste belegte Nummer über alle iOS-Versionen und den tatsächlichen externen Status von 951 getrennt feststellen. Laufnummern der Projektvorbereitung sind kein Uploadnachweis. Die privaten Abfragen senden keine Einladungen.
+
 Beim [Check-in auf kleinen Displays](docs/street-qa.md#check-in-auf-kleinen-displays) die Rückkehr zum Termin auch bei abgelehntem Check-in kontrollieren. Auf dem iPhone besonders auf die untere Navigation, die sicheren Bildschirmränder und größere Systemschrift achten.
 
 Bei der [Revanche bis zum Countdown](docs/street-qa.md#revanche-bis-zum-countdown) auf zwei iPhones eine verlorene Antwort beim zweiten Check-in prüfen. Nach dem Wiederöffnen muss jedes Konto sein eigenes Ergebnis behalten. Der erste Bereitschaftsknopf darf keinen Start auslösen. Nach einem gemeinsamen Abbruch darf kein zusätzlicher Lauf erscheinen.

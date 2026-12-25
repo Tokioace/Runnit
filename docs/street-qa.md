@@ -1,5 +1,11 @@
 # Lokale Abnahme für Street Rivals
 
+## Bestand vor dem Signieren
+
+1. `node --test tests/testflightAvailability.test.mjs` mit simulierten Antworten ausführen. Die [Vorprüfung](ios-native-preview.md#bestand-vor-dem-upload) liest ausschließlich die iOS-Buildliste. Die Reihenfolge darf sich ändern. Eine höhere interne, abgelaufene oder noch verarbeitete Nummer muss im Vergleich erhalten bleiben.
+2. Fehlende 951, eine fremde App, eine andere Plattform, zusätzliche Seiten und Änderungen zwischen den beiden Antworten müssen die Auswertung stoppen. Eine interne oder abgelaufene 951 darf keinen aktiven externen Zugang vortäuschen.
+3. Vor dem echten Upload den aktuellen Apple-Bestand und laufende Uploads in der privaten Sitzung prüfen. Nach dem Upload die Gruppen, Einladungen und Installation gesondert nachweisen.
+
 ## Check-in auf kleinen Displays
 
 1. Im [Browsertest](../scripts/qa-account-plans.mjs) den 60-m-Termin bei 320 × 568, 375 × 667, 390 × 844 und 440 × 956 Pixeln öffnen. Bei Standardschrift müssen „Ich bin vor Ort“ und „Zurück zum Termin“ ohne Scrollen erreichbar sein.

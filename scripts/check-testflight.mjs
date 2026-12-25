@@ -1,12 +1,15 @@
-// Private operator check after the signed upload. No signing key, tester
+// Private operator checks before and after the signed upload. No signing key, tester
 // profiles, group names, persistent tokens or changes to distribution.
 import {pathToFileURL} from 'node:url';
+import {isDeepStrictEqual} from 'node:util';
 
 const origin = 'https://api.appstoreconnect.apple.com/v1/';
 const version = '1.1';
 const predecessor = {version:'1.0', build:'951'};
 const bundle = 'app.runnit.ios';
 const identifier = value => typeof value === 'string' && /^[a-zA-Z0-9-]{1,100}$/.test(value);
+const appId = value => typeof value === 'string' && /^[1-9][0-9]{0,19}$/.test(value);
+const buildNumber = value => typeof value === 'string' && /^[1-9][0-9]{0,14}$/.test(value);
 const inactiveStates = new Set(['READY_FOR_BETA_SUBMISSION','WAITING_FOR_BETA_REVIEW','IN_BETA_REVIEW',
   'MISSING_EXPORT_COMPLIANCE','IN_EXPORT_COMPLIANCE_REVIEW','BETA_REJECTED','BETA_APPROVED',
   'READY_FOR_BETA_TESTING','EXPIRED','PROCESSING','PROCESSING_EXCEPTION','NOT_APPLICABLE']);
@@ -17,12 +20,15 @@ function requireCheck(condition, message = 'Unvollständige Antwort von App Stor
 }
 
 function target(args) {
+  if (args[0] === '--before-upload') {
+    requireCheck(args.length === 2 && appId(args[1]), 'Nur die numerische Apple-App-ID angeben.');
+    return {beforeUpload:true, app:args[1]};
+  }
   const onlyActive = args[0] === '--only-active';
   const handover = args[0] === '--check-handover';
   const invitations = onlyActive || handover || args[0] === '--check-invitations';
   const [app, build, ...groups] = invitations ? args.slice(1) : args;
-  requireCheck(typeof app === 'string' && /^[1-9][0-9]{0,19}$/.test(app) &&
-    typeof build === 'string' && /^[1-9][0-9]{0,14}$/.test(build) && Number(build) > Number(predecessor.build) &&
+  requireCheck(appId(app) && buildNumber(build) && Number(build) > Number(predecessor.build) &&
     groups.length > 0 && groups.length <= 50 && groups.every(identifier) &&
     new Set(groups).size === groups.length,
     'Apple-App-ID, Build nach 951 und eindeutige externe Gruppen-IDs erforderlich.');
@@ -97,14 +103,13 @@ function validateBuild(result, {app, build, groups, version}) {
     releaseId:rel.preReleaseVersion.data.id, detailId:rel.buildBetaDetail.data.id};
 }
 
-// A version-filtered query cannot detect another active build. During
-// handover require the exact pair, and after cutover just the successor.
-async function verifyActiveBuilds(read, app, required) {
+// The build-number check must include expired, internal and processing
+// uploads. Only the distribution checks can use the narrower filters.
+async function iosInventory(read, app, filters) {
   const limit = 200;
   const list = await read('builds', {
     'filter[app]':app, 'filter[preReleaseVersion.platform]':'IOS',
-    'filter[expired]':'false', 'filter[processingState]':'VALID',
-    'filter[buildAudienceType]':'APP_STORE_ELIGIBLE', limit:String(limit),
+    ...filters, limit:String(limit),
     include:'app,preReleaseVersion,buildBetaDetail',
     'fields[builds]':'version,expirationDate,expired,processingState,buildAudienceType,app,preReleaseVersion,buildBetaDetail',
     'fields[apps]':'bundleId', 'fields[preReleaseVersions]':'version,platform',
@@ -114,16 +119,80 @@ async function verifyActiveBuilds(read, app, required) {
   requireCheck(Array.isArray(rows) && rows.length > 0 && rows.length <= limit && Array.isArray(included) &&
     list.links?.next == null && list.meta?.paging?.total === rows.length,
     'Buildliste unvollständig. Alle iOS-Versionen in App Store Connect prüfen.');
-  const seen = new Set(), details = new Set();
+  const seen = new Set();
+  const builds = [];
   for (const row of rows) {
     const rel = row?.relationships, attr = row?.attributes;
     const identity = linked(included, rel?.app?.data, 'apps');
     const release = linked(included, rel.preReleaseVersion?.data, 'preReleaseVersions');
+    requireCheck(row.type === 'builds' && identifier(row.id) && !seen.has(row.id) && attr &&
+      rel.app.data.id === app && identity.bundleId === bundle && release.platform === 'IOS',
+      'Buildliste widersprüchlich.');
+    seen.add(row.id);
+    builds.push({row,rel,attr,release});
+  }
+  return {builds,included};
+}
+
+async function beforeUpload(read, app) {
+  async function snapshot() {
+    const {builds,included} = await iosInventory(read, app, {});
+    const inventory = new Map(), details = new Set();
+    for (const {row,rel,attr,release} of builds) {
+      requireCheck(buildNumber(attr.version) && typeof release.version === 'string' && release.version.length > 0,
+        'Buildnummer oder iOS-Version nicht eindeutig. In App Store Connect prüfen.');
+      const key = JSON.stringify([release.version,attr.version]);
+      requireCheck(!inventory.has(key), 'Doppelter iOS-Build.');
+      const ref = rel.buildBetaDetail?.data;
+      const detail = ref == null ? null : linked(included, ref, 'buildBetaDetails');
+      if (ref) {
+        requireCheck(!details.has(ref.id), 'Mehrdeutiger Teststatus.');
+        details.add(ref.id);
+      }
+      let state, expires = null;
+      if (attr.expired === true) state = 'EXPIRED';
+      else if (['PROCESSING','FAILED','INVALID'].includes(attr.processingState)) state = attr.processingState;
+      else if (attr.buildAudienceType === 'INTERNAL_ONLY') state = 'INTERNAL_ONLY';
+      else {
+        requireCheck(attr.expired === false && attr.processingState === 'VALID' &&
+          attr.buildAudienceType === 'APP_STORE_ELIGIBLE', 'Buildstatus unbekannt.');
+        state = detail?.externalBuildState;
+        requireCheck(state === 'IN_BETA_TESTING' || inactiveStates.has(state), 'Externer Buildstatus unbekannt.');
+        expires = expiration(attr.expirationDate);
+      }
+      requireCheck(detail?.externalBuildState !== 'IN_BETA_TESTING' || state === 'IN_BETA_TESTING',
+        'Widersprüchliche externe Verteilung.');
+      inventory.set(key, {id:row.id, build:attr.version, release:rel.preReleaseVersion.data.id,
+        detail:ref?.id, state, expires, processing:attr.processingState, audience:attr.buildAudienceType,
+        external:detail?.externalBuildState, expired:attr.expired});
+    }
+    return inventory;
+  }
+  const initial = await snapshot();
+  const old = initial.get(JSON.stringify([predecessor.version,predecessor.build]));
+  requireCheck(old, 'Version 1.0 (951) fehlt im iOS-Bestand.');
+  requireCheck(isDeepStrictEqual(initial, await snapshot()), 'Buildbestand während der Prüfung geändert.');
+  const checked = Date.now(), records = [...initial.values()];
+  const active = records.filter(record => record.state === 'IN_BETA_TESTING');
+  requireCheck(active.every(record => record.expires > checked), 'Aktiver Testzeitraum abgelaufen.');
+  return {bundle, checkedAt:new Date(checked).toISOString(),
+    highestObservedIOSBuild:String(Math.max(...records.map(record => Number(record.build)))),
+    previousBuild:{...predecessor, state:old.state}, activeExternalIOSBuildCount:active.length};
+}
+
+// A version-filtered query cannot detect another active build. During
+// handover require the exact pair, and after cutover just the successor.
+async function verifyActiveBuilds(read, app, required) {
+  const {builds,included} = await iosInventory(read, app, {
+    'filter[expired]':'false', 'filter[processingState]':'VALID',
+    'filter[buildAudienceType]':'APP_STORE_ELIGIBLE'
+  });
+  const seen = new Set(), details = new Set();
+  for (const {row,rel,attr,release} of builds) {
     const detail = linked(included, rel.buildBetaDetail?.data, 'buildBetaDetails');
-    requireCheck(row.type === 'builds' && identifier(row.id) && !seen.has(row.id) &&
-      !details.has(rel.buildBetaDetail.data.id) && rel.app.data.id === app && identity.bundleId === bundle &&
-      release.platform === 'IOS' && attr?.expired === false && attr.processingState === 'VALID' &&
-      attr.buildAudienceType === 'APP_STORE_ELIGIBLE', 'Buildliste widersprüchlich.');
+    requireCheck(!details.has(rel.buildBetaDetail.data.id) && attr.expired === false &&
+      attr.processingState === 'VALID' && attr.buildAudienceType === 'APP_STORE_ELIGIBLE',
+      'Buildliste widersprüchlich.');
     seen.add(row.id);
     details.add(rel.buildBetaDetail.data.id);
     const candidate = required.find(resource => resource.id === row.id);
@@ -186,6 +255,7 @@ export async function checkTestFlight(args, token, request = fetch) {
     } catch { /* Never print transport errors, credentials or Apple's response body. */ }
     throw new CheckFailure('App Store Connect konnte nicht gelesen werden. Zugriff und Verbindung prüfen.');
   }
+  if (expected.beforeUpload) return beforeUpload(read, expected.app);
   async function inspect(target, initial) {
     const result = await read('builds', {
       'filter[app]':target.app, 'filter[version]':target.build,

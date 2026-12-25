@@ -192,6 +192,120 @@ test('an additional external group during membership reads invalidates the final
 // The final release check must see older marketing versions, including 951.
 // The normal pre-cutover check remains usable while both versions coexist.
 const finalArgs=['--only-active',...args];
+const beforeArgs=['--before-upload',args[0]];
+
+function beforeFixture(change=()=>{}){
+  const d=distribution(), calls=[];
+  d.oldState.externalBuildState='IN_BETA_TESTING';
+  return {...d,calls,async read(url,init){
+    calls.push(url.pathname);
+    assert.equal(url.origin,'https://api.appstoreconnect.apple.com');
+    assert.equal(url.pathname,'/v1/builds');
+    assert.equal(init.method,'GET');
+    assert.equal(init.redirect,'error');
+    assert.equal(init.cache,'no-store');
+    assert.equal(init.headers.Authorization,'Bearer '+token);
+    assert.deepEqual(Object.fromEntries(url.searchParams),{
+      'filter[app]':args[0],'filter[preReleaseVersion.platform]':'IOS',limit:'200',
+      include:'app,preReleaseVersion,buildBetaDetail',
+      'fields[builds]':'version,expirationDate,expired,processingState,buildAudienceType,app,preReleaseVersion,buildBetaDetail',
+      'fields[apps]':'bundleId','fields[preReleaseVersions]':'version,platform',
+      'fields[buildBetaDetails]':'externalBuildState',
+    });
+    if(calls.length===2)change(d);
+    return Response.json(d.inventory);
+  }};
+}
+
+test('before upload reads only the two complete iOS inventories and reports no private identifiers',async()=>{
+  const f=beforeFixture(d=>d.inventory.data.reverse());
+  const result=await checkTestFlight(beforeArgs,token,f.read);
+  assert.deepEqual(f.calls,['/v1/builds','/v1/builds']);
+  assert.ok(Number.isFinite(Date.parse(result.checkedAt)));
+  assert.deepEqual(result,{bundle:'app.runnit.ios',checkedAt:result.checkedAt,
+    previousBuild:{version:'1.0',build:'951',state:'IN_BETA_TESTING'},
+    highestObservedIOSBuild:'1207',activeExternalIOSBuildCount:2});
+});
+
+test('a later build still consumes its number before processing, after expiry or for internal tests',async()=>{
+  for(const patch of [{processingState:'PROCESSING'},{processingState:'FAILED'},
+    {processingState:'INVALID'},{expired:true},{buildAudienceType:'INTERNAL_ONLY'}]){
+    const f=beforeFixture();
+    Object.assign(f.row.attributes,patch,{version:'10000'});
+    delete f.row.relationships.buildBetaDetail;
+    delete f.row.attributes.expirationDate;
+    const result=await checkTestFlight(beforeArgs,token,f.read);
+    assert.equal(result.highestObservedIOSBuild,'10000');
+    assert.equal(result.activeExternalIOSBuildCount,1);
+    assert.equal(result.previousBuild.state,'IN_BETA_TESTING');
+  }
+});
+
+test('an expired or internal 951 is distinguishable from active access even before any successor exists',async()=>{
+  for(const [patch,state] of [[{expired:true},'EXPIRED'],[{buildAudienceType:'INTERNAL_ONLY'},'INTERNAL_ONLY']]){
+    const f=beforeFixture();
+    Object.assign(f.old.attributes,patch);
+    f.oldState.externalBuildState='NOT_APPLICABLE';
+    f.inventory.data=[f.old];
+    f.inventory.meta.paging.total=1;
+    const result=await checkTestFlight(beforeArgs,token,f.read);
+    assert.equal(result.highestObservedIOSBuild,'951');
+    assert.equal(result.previousBuild.state,state);
+    assert.equal(result.activeExternalIOSBuildCount,0);
+  }
+});
+
+test('pre-upload inventory refuses partial responses, conflicting evidence and changes between reads',async()=>{
+  for(const change of [
+    d=>d.inventory.links={next:'https://invalid.example/'+token},
+    d=>d.inventory.meta.paging.total=3,
+    d=>d.old.attributes.version='952',
+    d=>d.row.attributes.version='12.1',
+    d=>d.row.attributes.version='1208',
+    d=>d.old.id='changed',
+    d=>d.row.attributes.expired=true,
+    d=>d.old.attributes.buildAudienceType='INTERNAL_ONLY',
+    d=>d.old.attributes.expirationDate='2021-01-01T00:00:00Z',
+    d=>d.oldState.externalBuildState=token,
+    d=>d.old.relationships.buildBetaDetail=d.row.relationships.buildBetaDetail,
+    d=>d.inventory.included.find(x=>x.type==='apps').attributes.bundleId='other',
+    d=>d.inventory.included.find(x=>x.id==='older-release').attributes.platform='TV_OS',
+    d=>{d.inventory.data.push({...d.old,id:'duplicate'});d.inventory.meta.paging.total++;}
+  ]){
+    const f=beforeFixture(change);
+    await assert.rejects(checkTestFlight(beforeArgs,token,f.read),error=>!error.message.includes(token),String(change));
+    assert.deepEqual(f.calls,['/v1/builds','/v1/builds']);
+  }
+});
+
+test('before upload never accepts credentials or group arguments on the command line',async()=>{
+  const f=beforeFixture();
+  for(const input of [['--before-upload'],['--before-upload',token],[...beforeArgs,'group-one']])
+    await assert.rejects(checkTestFlight(input,token,f.read),/App-ID/);
+  await assert.rejects(checkTestFlight(beforeArgs,'',f.read),/Token/);
+  assert.deepEqual(f.calls,[]);
+});
+
+test('a consistently malformed inventory cannot yield a build-number recommendation',async()=>{
+  for(const change of [
+    d=>d.inventory.links={next:'https://invalid.example/'+token},
+    d=>d.inventory.meta.paging.total=4,
+    d=>d.row.attributes.version='123.4',
+    d=>d.old.attributes.version='950',
+    d=>d.oldState.externalBuildState=token,
+    d=>d.old.attributes.expirationDate='2021-01-01T00:00:00Z',
+    d=>d.row.attributes.buildAudienceType='INTERNAL_ONLY',
+    d=>d.old.attributes.expired=true,
+    d=>d.inventory.included.find(x=>x.type==='apps').attributes.bundleId='other',
+    d=>d.inventory.included.find(x=>x.id==='older-release').attributes.platform='TV_OS'
+  ]){
+    const f=beforeFixture();
+    change(f);
+    await assert.rejects(checkTestFlight(beforeArgs,token,f.read),error=>!error.message.includes(token),String(change));
+    assert.ok(f.calls.length>0&&f.calls.length<=2);
+  }
+});
+
 function distribution(){
   const f=fixture();
   const inventory=structuredClone(f.result);

@@ -4,6 +4,10 @@ Stand 25. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## TestFlight vor der Signierung
+
+Die [Bestandsprüfung](ios-native-preview.md#bestand-vor-dem-upload) ist bereits vor dem ersten Upload von 1.1 möglich. Der Betreiber kann den iOS-Bestand am iPhone nachsehen oder zwei rein lesende Abfragen auswerten. Vor dem Nummernvergleich bleiben auch interne und abgelaufene Builds berücksichtigt. Die [Tests](street-qa.md#bestand-vor-dem-signieren) verwenden simulierte Antworten. Der tatsächliche Apple-Bestand, die Signierung und der externe Zugang bleiben offen.
+
 ## Check-in auf kleinen Displays
 
 Auf der [Aufnahme vor der Anpassung](https://github.com/Tokioace/Runnit/actions/runs/51785639908/artifacts/17849325185) lag bei 320 × 568 Pixeln der Rückweg zum Termin unterhalb der sichtbaren Fläche. Die kompakte Ansicht nutzt jetzt weniger Platz für Überschrift und Abstände. Die [Bedienprüfung](street-qa.md#check-in-auf-kleinen-displays) unterscheidet den ersten Check-in von der Rückkehr nach einer Ablehnung.

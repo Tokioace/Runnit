@@ -1,4 +1,28 @@
-# iOS preview — stage 1
+# RUNNIT · iOS und TestFlight
+
+## Bestand vor dem Upload
+
+Der letzte belegte Upload ist [1.0 (951)](https://github.com/Tokioace/Runnit/actions/runs/48654038078/job/149537277096). Ob er noch für externe Tester verfügbar ist, steht in App Store Connect. Die nachfolgenden Entwicklungsstufen dokumentieren auch frühere Einschränkungen. Für 1.1 die [Prüfung des signierten Pakets](#phase-6--signed-testflight-candidate-evidence-open), den [Gruppenvergleich](#gemeinsame-testgruppen-während-des-updates) und die [Abschlussprüfung](#einzige-aktive-externe-ios-beta) getrennt durchführen.
+
+### Auf dem iPhone oder iPad
+
+1. In [App Store Connect](https://appstoreconnect.apple.com/apps) RUNNIT öffnen und unter TestFlight die iOS-Builds aller Versionen prüfen. Auch interne und abgelaufene Builds sowie laufende Verarbeitungen berücksichtigen. Die höchste vorhandene Buildnummer festhalten.
+2. Unter 1.0 den Build 951 öffnen. Externen Status, Ablaufdatum und Gruppenzuordnung prüfen. Andere aktive externe Builds ebenfalls erfassen. Den bisherigen Zugang bis zum geprüften Wechsel erhalten.
+3. Die neue signierte 1.1 benötigt eine frische Workflow-Laufnummer oberhalb der höchsten belegten Nummer. Eine reine Projektvorbereitung in GitHub sagt nichts über den Bestand bei Apple aus. Falls ein Upload noch läuft oder sein Ergebnis unklar ist, den Abschluss bei Apple klären, bevor der nächste Upload beginnt.
+
+### Optional in der privaten Sitzung des Apple-Betreibers
+
+Mit Node 22 oder neuer und dem [privaten Tokenanbieter](#v517--externe-testflight-gruppen-nach-dem-upload) kann der Betreiber vor dem Signieren zwei Bestandsabfragen vergleichen. Der Aufruf setzt weder eine bereits hochgeladene 1.1 noch eine Gruppenliste voraus.
+
+```sh
+private_token_provider | node scripts/check-testflight.mjs --before-upload "$APPLE_APP_ID"
+```
+
+Das Skript liest nur iOS-Builds von `app.runnit.ios` und deren verknüpfte App-, Versions- und Statusdaten. Es gibt die höchste beobachtete Nummer `highestObservedIOSBuild`, den Status `previousBuild.state` von 1.0 (951), den Zeitpunkt und die Zahl extern aktiver Builds `activeExternalIOSBuildCount` aus. Auch höhere interne, abgelaufene oder fehlgeschlagene Builds zählen beim Nummernvergleich. Bei fehlender 951, mehr als 200 Treffern, unvollständiger Liste, wechselndem Bestand oder abweichendem Nummernformat manuell prüfen.
+
+Die Abfrage reserviert keine Nummer. Sie liest weder Einladungen noch Testpersonen und ändert die Verteilung nicht. Für den Kontenerhalt das Update auf dem iPhone ohne Löschen der bisherigen Installation prüfen.
+
+## iOS preview — stage 1 (historical)
 
 Decision: Capacitor 8.6.2, SPM, bundled Vite assets, no remote web URL. This preserves the React UI and keeps the existing web build/dependencies unchanged. Capacitor 8 requires Node 22+ and Xcode 26+, also consistent with Apple's current minimum upload SDK (https://capacitorjs.com/docs/getting-started/environment-setup and https://developer.apple.com/news/upcoming-requirements/?id=04282026a). Selected bundle identifier app.runnit.ios; Apple registration, signing and distribution approval remain separate gates.
 
