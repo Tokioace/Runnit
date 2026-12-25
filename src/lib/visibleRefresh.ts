@@ -51,17 +51,22 @@ export function subscribeVisibleRefresh(
     away = true;
     last = undefined;
   };
+  const watchCheck = () => {
+    clearCheck();
+    checking = documentTarget.querySelector?.<HTMLDialogElement>('dialog.runnit-session-check[open]') ?? null;
+    checking?.addEventListener('close', onChecked);
+  };
   const onShow = (event: PageTransitionEvent) => {
     if (!active || (!away && !event.persisted)) return;
     away = false;
     // The capture-phase Auth guard closes this dialog after committing the
     // current login. A replacement screen retires our listener at unmount.
-    clearCheck();
-    checking = documentTarget.querySelector?.<HTMLDialogElement>('dialog.runnit-session-check[open]') ?? null;
-    checking?.addEventListener('close', onChecked);
+    watchCheck();
     onFocus();
   };
   if (pageRestore) {
+    // A view mounted during the check may have missed pageshow entirely.
+    watchCheck();
     windowTarget.addEventListener('pagehide', onHide);
     windowTarget.addEventListener('pageshow', onShow);
   }

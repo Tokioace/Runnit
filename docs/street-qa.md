@@ -1,5 +1,11 @@
 # Lokale Abnahme für Street Rivals
 
+## Revanche mit Termin
+
+1. Im [Browser mit simulierten Antworten](../scripts/qa-account-plans.mjs) nach der verlorenen 100-m-Zusage den Termin lesen und die Absage öffnen. Ansicht verlassen und bei Netz und Fokus zurückkehren. Die Bestätigung muss verschwinden. Nach der Anmeldeprüfung muss genau eine Abfrage denselben Termin anzeigen. Weder Zusage noch Absage darf erneut gesendet werden.
+2. In der [isolierten HTTP-Probe](../scripts/qa-rival-inbox-http.mjs) nach dem 60-m-Duell zwei Zeiten anbieten. Nachricht und Angebot müssen im selben Eintrag stehen. Die Antwort auf die erfolgreiche Zusage des zweiten Termins verwerfen. Über die App beide Kalender neu lesen und Zeit, Strecke, Kennung und Revision vergleichen.
+3. Die Ankunft des zweiten Testkontos direkt über die isolierte HTTP-Schnittstelle simulieren. Die App muss den Wartestatus lesen. Nach der Absage durch den Gastgeber muss der alte Check-in abgewiesen werden. Beide Kalender müssen leer sein. Die ungelesene Nachricht bleibt bis zur Sperre erhalten. Auf zwei echten Geräten separat prüfen.
+
 ## Posteingang nach einem Duell
 
 1. Im [regulären Browseraufbau](../scripts/qa-account-inbox.mjs) bei 320 und 390 Pixeln vier Meldungen auf Home prüfen. Bei Netzverlust muss der Zähler verschwinden. Vor der Rückkehr darf auch bei Netz, Sichtbarkeit und Fokus keine Abfrage erfolgen. Nach der Anmeldeprüfung genau eine neue Zusammenfassung erwarten. Die beiden ungelesenen Nachrichten erst nach sichtbarer Anzeige im Chat bestätigen.

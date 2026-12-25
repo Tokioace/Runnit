@@ -9,32 +9,26 @@ export function subscribeContactRefresh(
   win: Pick<Window,'addEventListener'|'removeEventListener'|'navigator'>,
   doc: Pick<Document,'visibilityState'|'addEventListener'|'removeEventListener'>,
 ) {
-  let away = false;
   let disposed = false;
-  const available = () => !disposed && !away && doc.visibilityState==='visible' && win.navigator.onLine!==false;
+  const available = ():boolean => unsubscribe.canPoll() && win.navigator.onLine!==false;
   const refresh = () => {
     if (available()) reload();
     else if (!disposed) retire(win.navigator.onLine===false);
   };
   const visibility = () => { if (doc.visibilityState!=='visible') retire(false); };
-  const hide = () => { away = true; retire(false); };
-  const restore = (event:PageTransitionEvent) => {
-    if (!away && !event.persisted) return;
-    away = false;
-    refresh();
-  };
+  const hide = () => retire(false);
   const offline = () => retire(true);
-  const unsubscribe = subscribeVisibleRefresh(refresh,win,doc);
+  // A restored view can report visible and online before Auth finishes.
+  // Gate both automatic reads and explicit taps on the same login check.
+  const unsubscribe = subscribeVisibleRefresh(refresh,win,doc,{pageRestore:true});
   doc.addEventListener('visibilitychange',visibility);
   win.addEventListener('pagehide',hide);
-  win.addEventListener('pageshow',restore);
   win.addEventListener('offline',offline);
   return {available,refresh,dispose() {
     disposed = true;
     unsubscribe();
     doc.removeEventListener('visibilitychange',visibility);
     win.removeEventListener('pagehide',hide);
-    win.removeEventListener('pageshow',restore);
     win.removeEventListener('offline',offline);
   }};
 }

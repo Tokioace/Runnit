@@ -4,6 +4,12 @@ Stand 25. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Revanche mit Termin
+
+Beim Wiederöffnen einer privaten Ansicht warten Kalender und Check-in auf die Anmeldeprüfung. Das gilt auch, wenn die Ansicht erst während der Prüfung erscheint. Offene Bestätigungen verfallen beim Verlassen.
+
+Die [Prüfung der Revanche](street-qa.md#revanche-mit-termin) verknüpft das 60-m-Duell mit einer Einladung, zwei Kalendern und der Absage nach einem Check-in. Für den Nachweis auf echten Geräten fehlen die Tests mit zwei iPhones am vorgesehenen Server.
+
 ## Posteingang nach einem Duell
 
 Home und Kontakte verwerfen die Meldungszahlen bei Netzverlust. Bei der Rückkehr aus einer zwischengespeicherten Ansicht wartet die Abfrage auf die Anmeldeprüfung. Eine Meldungszahl gehört zur aktuell geladenen Kontaktliste.

@@ -163,3 +163,53 @@ test('quick reconnect creates one independent visit and disposal is final',()=>{
   page('offline');
   assert.deepEqual(retired,[true]);
 });
+
+test('private appointments wait for the login check and reject a late close after logout',()=>{
+  const account=new AbortController();
+  const win=Object.assign(new EventTarget(),{navigator:{onLine:true}});
+  const dialog=()=>Object.assign(new EventTarget(),{open:true});
+  let modal;
+  const doc=Object.assign(new EventTarget(),{visibilityState:'visible',querySelector:()=>modal?.open?modal:null});
+  const visits=[];
+  const close=subscribePrivateVisit(account.signal,signal=>visits.push(signal),()=>{},win,doc);
+  const emit=type=>win.dispatchEvent(Object.assign(new Event(type),{persisted:true}));
+  const checked=()=>{modal.open=false;modal.dispatchEvent(new Event('close'));};
+  emit('pagehide');
+  assert.ok(visits[0].aborted);
+  modal=dialog();
+  emit('pageshow');
+  emit('focus');
+  emit('online');
+  doc.dispatchEvent(new Event('visibilitychange'));
+  assert.equal(visits.length,1);
+  checked();
+  emit('focus');
+  emit('online');
+  assert.equal(visits.length,2);
+  assert.ok(!visits[1].aborted);
+  emit('pagehide');
+  modal=dialog();
+  emit('pageshow');
+  account.abort();
+  checked();
+  assert.ok(visits[1].aborted);
+  assert.equal(visits.length,2);
+  close();
+});
+
+test('a calendar opened during Auth cannot start an automatic or manual read before confirmation',()=>{
+  const modal=Object.assign(new EventTarget(),{open:true});
+  const win=Object.assign(new EventTarget(),{navigator:{onLine:true}});
+  const doc=Object.assign(new EventTarget(),{visibilityState:'visible',querySelector:()=>modal});
+  let reads=0;
+  const observer=subscribeContactRefresh(()=>reads++,()=>{},win,doc);
+  observer.refresh();
+  win.dispatchEvent(new Event('online'));
+  assert.equal(observer.available(),false);
+  assert.equal(reads,0);
+  modal.open=false;
+  modal.dispatchEvent(new Event('close'));
+  assert.equal(observer.available(),true);
+  assert.equal(reads,1);
+  observer.dispose();
+});

@@ -128,6 +128,9 @@ timeout 45s node "$(dirname "$0")/qa-sprint-http.mjs" "$work/socket/rest.sock"
 [[ $(psql_fixture runnit_http_fixture <<'SQL'
 SELECT NOT EXISTS(SELECT FROM runnit_private.rival_messages)
  AND NOT EXISTS(SELECT FROM runnit_private.rival_inbox_seen)
+ AND NOT EXISTS(SELECT FROM runnit_private.rival_duel_arrivals)
+ AND NOT EXISTS(SELECT FROM runnit_private.rival_duel_matches)
+ AND NOT EXISTS(SELECT FROM runnit_private.rival_duel_plans)
  AND (SELECT count(*)=2 AND bool_and(cardinality(stamps)=1) FROM runnit_private.rival_send_window)
  AND (SELECT count(*) FROM runnit_private.rival_contacts WHERE stopped_hi AND NOT accepted)=1;
 SQL
