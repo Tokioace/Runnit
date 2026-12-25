@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Den [Monatspokal nach dem Solo-Ziel](docs/street-qa.md#monatspokal-nach-dem-solo-ziel) im Konto über 50, 60 und 100 m prüfen. Unbestätigte Zeiten dürfen keinen Pokalfortschritt suggerieren. Bei fehlender WebGL2-API bleiben vorhandene Porträts erhalten. Für einen individuellen Look ohne Bild das Ersatzzeichen und die ausbleibende Modellsuche kontrollieren.
+
 Den [Einstieg und den Monatspokal](docs/street-qa.md#stadion-demo-und-monatspokal) bei 320, 390 und 440 Pixeln sowie mit VoiceOver und reduzierter Bewegung vergleichen. Die Gast-Demo über Home bleibt ohne Sensoren und Wertung. Im Konto die gewählte Distanz, die drei verschiedenen Lauftage und den Wechsel zwischen Konten prüfen. Keine geschätzten oder lokalen Ersatzzeiten für den Pokal verwenden.
 
 Den [Einstieg nach der Wiederherstellung](docs/street-qa.md#neues-konto-nach-der-wiederherstellung) für beide bestehenden Konten und ein neues Konto getrennt bewerten. Der isolierte Datenbanktest ruft die 16 Street-Funktionen mit der App-Rolle auf. Echte Anmeldung, gesicherte Datenübernahme und Installation auf RUNNIT-BETA bleiben getrennte Schritte.

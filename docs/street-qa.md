@@ -8,6 +8,13 @@
 
 Die automatischen Prüfungen in `qa-account-street.mjs` verwenden ausschließlich synthetische Konten und abgefangene Anfragen. Sie belegen weder echtes GPS noch eine Bindungswirkung. Die Darstellung der aktuellen Distanz und der Pokal hängen nicht von einer zusätzlichen Serverabfrage ab.
 
+## Monatspokal nach dem Solo-Ziel
+
+1. Über 50, 60 und 100 m die private Speicherung unmittelbar und nach einer verlorenen Antwort prüfen. Erst ein bestätigter, ununterbrochener Solo-Lauf ersetzt den DNA-Hinweis durch den Pokal. Der Link öffnet die Statistik der gelaufenen Distanz. „Spitze“ und zuverlässige Schrittwerte bleiben sichtbar, auch auf kleinen Bildschirmen.
+2. Bei unklarer Speicherung oder offline bleiben der Haken und der Pokal aus. Nach erfolgreicher Nachprüfung muss der zweite Tipp auf derselben Stelle ohne weitere Speicherung oder Navigation bleiben. Ghost, lokal gespeicherte Läufe und Unterbrechungen behalten den üblichen DNA-Link. Erst der geladene Verlauf bestimmt die Anzahl der Lauftage.
+3. Ein alter Eintrag mit Zielzeit und gleichzeitiger Unterbrechung bleibt im Verlauf, löst aber weder eine neue Zielflagge noch einen Pokaltag aus. Die vorhandenen XP bleiben erhalten.
+4. Die Startseite mit eigener Kleidung, ohne gespeichertes Porträt und ohne WebGL2-API laden. Das Ersatzzeichen muss erscheinen. Kein Modell darf abgerufen werden. Vorhandene Bilder und die beiden Standardporträts bleiben nutzbar. Die Browserprobe simuliert die fehlende API, sie misst keine Ladezeit auf dem iPhone.
+
 ## Neues Konto nach der Wiederherstellung
 
 Auf der isolierten PostgreSQL-17-Instanz prüft `test_sprint_new_runner.sql` nach dem letzten Neustart die Profilanlage durch den Auth-Dienst. Das neue Testkonto hat keinen Anzeigenamen. Es erhält einen neutralen Namen und nimmt nicht automatisch an der Rangliste teil. Die zwei übernommenen Laufverläufe bleiben privat.

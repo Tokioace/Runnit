@@ -120,6 +120,20 @@
 .dark .st-metrics .st-dna { display:flex; align-items:center; text-transform:uppercase; }
 .dark .st-dna b {font-weight:inherit;overflow-wrap:normal}
 .dark .st-dna img { height:40px; width:32px; mix-blend-mode:screen; flex-shrink:0; }
+/* Replace the helix in its original slot when a solo save is confirmed. */
+.dark .st-dna .st-finish-cup {
+  display:grid;place-items:center;flex:0 0 32px;height:40px;color:var(--aero-lime);
+}
+.dark .st-finish-cup::before {
+  content:"";grid-area:1/1;width:32px;height:32px;border-radius:50%;border:2px solid transparent;
+  background:
+    radial-gradient(ellipse at 38% 0%,#ecffff99,transparent 52%) padding-box,
+    linear-gradient(165deg,#198dcd,#07548b 43%,#00214d 45%,#096caa) padding-box,
+    linear-gradient(155deg,#84c9ff,#fff 28%,#527aa6 55%,#c9ffff 80%,#5694d1) border-box;
+  box-shadow:inset 0 -2px 3px #4bdcff88,0 2px 3px #00102c;
+}
+.dark .st-finish-cup>svg {grid-area:1/1;filter:drop-shadow(0 1px 1px #001638)}
+.dark .st-dna .st-finish-cup+b {padding-left:4px;font-size:.94em;letter-spacing:-.015em}
 .dark .st-metrics span+span,.dark .st-metrics>svg { margin-left:auto; }
 .dark .st-metrics span small { display:block; font-size:.82rem; letter-spacing:0; color:#b9f1ff; }
 .dark .st-metrics>svg { color:var(--aero-cyan); flex-shrink:0; }
@@ -323,6 +337,21 @@
 }
 .dark [data-sprint=finished]:has(.st-result) .runnit-ghost-finish>.runnit-ghost-secondary {
   display:grid; place-items:center; padding:6px; letter-spacing:0;
+}
+/* Keep the retry tap on the passive receipt below, even on a fast reply. */
+.dark .runnit-ghost-finish .runnit-ghost-small.st-save-pass {
+  position:relative;isolation:isolate;padding-left:28px;color:#edfcff;
+  background:linear-gradient(105deg,#1373a59c,#022249b8 53%,#07618b75);
+  box-shadow:inset 0 1px #a0edff73,inset 0 -1px #6cdcff57,inset 2px 0 var(--aero-lime);
+}
+.dark .st-save-pass>svg {
+  position:absolute;left:5px;top:50%;transform:translateY(-50%);
+  width:19px;height:19px;color:var(--aero-lime);
+}
+.dark .st-save-pass::after {
+  content:"";position:absolute;inset:0 0 0 auto;width:64px;z-index:-1;
+  background:repeating-conic-gradient(#acf4ff 0 25%,#001431 25% 50%) right center/16px 16px;
+  mask-image:linear-gradient(110deg,transparent 15%,#0004);
 }
 @media (max-height:730px) {
   .dark .st-result { gap:5px; }

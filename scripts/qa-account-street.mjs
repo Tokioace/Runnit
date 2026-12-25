@@ -159,8 +159,14 @@ async function checkHomeJourney(context,errors){
     }
     assert.equal(await view.locator('.sr-cup,[data-finished]').count(),0)
     await view.locator('.sr-demo').click()
-    await view.locator('.demo-camera[aria-pressed=true]').waitFor()
+    // Reduced motion deliberately hides the switch for the 3D camera.
+    await view.locator('.demo-pacer[data-stadium=true][data-substitute=still]').waitFor()
+    assert.ok(await view.locator('.demo-camera').isHidden())
+    assert.ok(await view.locator('.demo-label').isVisible())
     assert.match(await view.locator('.demo-label').textContent(),/DEMO .*50 m/)
+    await view.getByRole('button',{name:'Pause',exact:true}).tap()
+    await view.getByRole('button',{name:'Fortsetzen',exact:true}).waitFor()
+    await capture('stadium')
     await view.getByRole('button',{name:'Vorschau schließen'}).click()
     await view.locator('.sr-distances button[aria-pressed=true][aria-label="50 Meter"]').waitFor()
     assert.equal(await view.evaluate(()=>window.locationChecks),0)
@@ -203,6 +209,22 @@ async function checkHomeJourney(context,errors){
     await view.locator('.st-plinth .st-me image').waitFor()
     await view.locator('.st-identity-band').waitFor()
     await capture('profile')
+    // On devices without the API, a custom look cannot be drawn. Keep
+    // the mark instead of loading the rig or substituting another look.
+    const models=[]
+    await view.addInitScript(()=>{
+      Object.defineProperty(window,'WebGL2RenderingContext',{configurable:true,value:undefined})
+    })
+    const lookKey='runnit:street:v1:'+JSON.stringify([owner.user.id,'runner'])
+    await view.evaluate(([key,look])=>localStorage.setItem(key,JSON.stringify(look)),[lookKey,teamLook(1,false,2)])
+    view.on('request',req=>{
+      if(/\.bin$/.test(new URL(req.url()).pathname))models.push(req.url())
+    })
+    await view.goto(origin+'/home?distance=50&mode=solo')
+    await view.locator('.sr-cup').waitFor()
+    await view.locator('.sr-portrait [data-unavailable=true]').waitFor()
+    await view.waitForLoadState('networkidle')
+    assert.deepEqual(models,[])
     assert.deepEqual(errors,[])
   }finally{await view.close()}
 }
@@ -789,6 +811,11 @@ async function inspectSavedTraining(page,training,seed,step){
           },[width,height])
           assert.match(await header.evaluate(el=>getComputedStyle(el,'::before').backgroundImage),/\/street\/finish\.webp/)
         })
+        if(mode==='solo'){
+          const stats=result.locator('.st-metrics:has(.st-finish-cup)')
+          assert.ok(await stats.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.getBoundingClientRect().right<=innerWidth))
+          await captureGhost(page,'aero-finish-'+width)
+        }
       }
     }finally{await page.setViewportSize(viewport)}
   }
@@ -908,6 +935,9 @@ async function inspectSavedTraining(page,training,seed,step){
   await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
   await page.getByText(/Speicherstatus unklar/).waitFor()
   assert.equal(await saved.count(),0)
+  const cupLink=page.locator('.st-metrics:has(.st-finish-cup)')
+  assert.equal(await cupLink.count(),0)
+  assert.equal(await page.locator('.st-save-pass').count(),0)
   assert.equal(await page.locator('section.account-replay').count(),0)
   assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),null)
   assert.equal(training.posts,1)
@@ -940,6 +970,8 @@ async function inspectSavedTraining(page,training,seed,step){
   await offline.waitFor()
   await page.getByRole('status').filter({hasText:'Offline. RUNNIT prüft die Speicherung automatisch'}).waitFor()
   assert.ok(await offline.isDisabled())
+  assert.equal(await cupLink.count(),0)
+  assert.equal(await page.locator('.st-save-pass').count(),0)
   assert.ok(await offline.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&getComputedStyle(el).opacity==='1'))
   await captureGhost(page,'ghost-save-offline')
   assert.equal(training.reads,readsAtHide)
@@ -974,6 +1006,8 @@ async function inspectSavedTraining(page,training,seed,step){
   await page.touchscreen.tap(...point)
   await saved.waitFor()
   assert.equal(new URL(page.url()).pathname,'/ghost-run')
+  assert.equal(await cupLink.getAttribute('href'),'/dna?distance=100')
+  assert.ok(await page.locator('.st-save-pass[role=status]').isVisible())
   assert.equal(await page.evaluate(k=>localStorage.getItem(k),receiptKey),null)
   step('Solo confirmed after retry')
   await captureGhost(page,'ghost-save-confirmed')
@@ -989,6 +1023,14 @@ async function inspectSavedTraining(page,training,seed,step){
   assert.deepEqual(Object.keys(trace).sort(),['points','timeMs'])
   assert.ok(trace.points.length>2 && trace.points.every(p=>Object.keys(p).sort().join(',')==='m,ms'))
   assert.deepEqual(trace.points.at(-1),{m:100,ms})
+  await cupLink.tap()
+  const cup=page.locator('.month-cup summary')
+  await cup.waitFor()
+  assert.ok((await cup.locator('.mc-season').textContent()).endsWith('100 m'))
+  const currentMonth=await page.evaluate(()=>new Date().toISOString().slice(0,7))
+  const day=runs[0].created_at.startsWith(currentMonth) ? 1 : 0
+  assert.equal(await cup.locator('.mc-track b').textContent(),day+' von 3 Tagen')
+  assert.equal(training.posts,1)
   // A later change to the runner's kit must not change the stored run.
   const lookKey='runnit:street:v1:'+JSON.stringify([owner.user.id,'runner'])
   await page.evaluate(([k,v])=>localStorage.setItem(k,JSON.stringify(v)),[lookKey,teamLook(1,false,2)])

@@ -6,6 +6,7 @@ type Finish = {
   ms: number;
   at?: number;
   routeId?: string | null;
+  interrupted?: boolean;
 };
 
 const target = 3;
@@ -18,8 +19,8 @@ export function monthCup(recent: readonly Finish[], distance: SprintDistance, no
   const month = now.getMonth();
   const start = new Date(now.getFullYear(), month, 1).getTime();
   const periods = new Map<number, Month>();
-  for (const {mode, distance: meters, at, ms, routeId} of recent) {
-    if (!isSprintDistance(meters) || meters !== distance || routeId != null ||
+  for (const {mode, distance: meters, at, ms, routeId, interrupted} of recent) {
+    if (!isSprintDistance(meters) || meters !== distance || routeId != null || interrupted ||
       (mode !== 'duel' && mode !== 'ghost') || !Number.isSafeInteger(ms) || ms <= 0 ||
       at == null || !Number.isSafeInteger(at) || at <= 0 || at > nowMs || !Number.isFinite(start)) continue;
     const date = new Date(at);

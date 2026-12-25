@@ -49,6 +49,13 @@ export function runnerFrame({frame,look,head,portrait,preparePortrait,portraitBa
   return {camera,portraitOnly};
 }
 
+// The still renderer fetches the mesh before opening its WebGL2 context.
+// Skip that work when the API is absent, without allocating a probe canvas.
+export function canCaptureRunner(camera:Frame):camera is 'head'|'portrait'|'body' {
+  return typeof WebGL2RenderingContext!=='undefined' &&
+    (camera==='head'||camera==='portrait'||camera==='body');
+}
+
 export default function Runner(props: Props) {
   const {userId,preparePortrait,imageOnly,renderMissing=true,look,className,frame}=props;
   const {saved, change} = useSavedOutfit(userId);
@@ -107,7 +114,7 @@ export default function Runner(props: Props) {
   useEffect(()=>{
     // Do not compile a shader and synchronously read three images while
     // acquiring the server clock or counting down to a measured start.
-    if(cached||!kit||imageOnly||!renderMissing||(camera!=='head'&&camera!=='portrait'&&camera!=='body'))return;
+    if(cached||!kit||imageOnly||!renderMissing||!canCaptureRunner(camera))return;
     const accept=writer?.prepare(userId,kit);
     let active=true,release:(()=>void)|undefined;
     void import('./studio/profileStill').then(async({requestStills})=>{

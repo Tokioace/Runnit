@@ -13,7 +13,10 @@ export function accountSprintProfile(races: readonly RaceHistoryItem[], ghosts: 
     typeof g.elapsed_ms === 'number' && g.elapsed_ms > 0 && Number.isFinite(g.elapsed_ms) && Date.parse(g.created_at) <= now);
   const recent = [
     ...duels.map(r=>({id:r.id, distance:r.distanceM, ms:r.timeMs, mode:'duel', at:Date.parse(r.occurredAt)})),
-    ...solo.map(g=>({id:g.id,distance:g.target_distance_m,ms:g.elapsed_ms!,mode:'ghost',at:Date.parse(g.created_at)})),
+    // Preserve historical results and XP. A legacy finish can still carry
+    // an interruption flag, which disqualifies it from the new milestones.
+    ...solo.map(g=>({id:g.id,distance:g.target_distance_m,ms:g.elapsed_ms!,mode:'ghost',at:Date.parse(g.created_at),
+      ...(g.interrupted === true ? {interrupted:true} : {})})),
   ].sort((a,b)=>b.at-a.at);
   const records: Record<number, number> = {};
   let improved = false;

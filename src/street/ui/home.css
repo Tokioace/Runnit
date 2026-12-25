@@ -791,6 +791,7 @@
     url('/street/intro-arena.webp') center 62% / cover no-repeat,#035b94;
 }
 .sr-demo::before {display:none}
+.dark .sr-home .sr-dna.sr-demo p {margin-left:38%}
 .sr-demo-play {
   display:grid;place-items:center;position:absolute;
   left:9%;top:60%;transform:translateY(-50%) skewX(-8deg);

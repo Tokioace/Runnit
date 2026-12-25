@@ -44,12 +44,17 @@ export function FinishPair({ms,opponentMs,label,opponent,finishTime}:Pair) {
 }
 
 type Metrics = {
-  profile:string; speed:number|null; peak:boolean; steps?:number|null;
+  profile:string; speed:number|null; peak:boolean; steps?:number|null; cup?:boolean;
   onExit?:React.MouseEventHandler<HTMLAnchorElement>
 }
-export function FinishMetrics({profile,speed,peak,steps,onExit}:Metrics){
+export function FinishMetrics({profile,speed,peak,steps,cup,onExit}:Metrics){
   return <Link className="st-metrics aero-glass" to={profile} onClick={onExit}>
-    <span className="st-dna"><img src="/street/finish-helix.webp" width={39} height={52} alt=""/><b><em>Runner </em>DNA</b></span>
+    <span className="st-dna">{cup ? <>
+      <span className="st-finish-cup" aria-hidden="true"><Trophy size={22}/></span>
+      <b>Monats<wbr/>pokal<span className="sr-only"> ansehen · Runner DNA</span></b>
+    </> : <>
+      <img src="/street/finish-helix.webp" width={39} height={52} alt=""/><b><em>Runner </em>DNA</b>
+    </>}</span>
     {speed!==null&&<span><small>{peak?'Spitze':'Durchschnitt'}</small>{speed.toFixed(1).replace('.',',')} km/h</span>}
     {steps>0&&<span><small>Schritte</small>{steps}</span>}
     {speed===null&&!(steps>0)&&<small className="st-dna-open">Öffnen</small>}

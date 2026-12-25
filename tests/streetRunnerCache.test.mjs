@@ -20,8 +20,24 @@ const hooks=registerHooks({
     }).outputText}
   }
 })
-const {default:Runner,runnerFrame}=await import('../src/street/motion/Runner.tsx')
+const {default:Runner,runnerFrame,canCaptureRunner}=await import('../src/street/motion/Runner.tsx')
 hooks.deregister()
+
+test('missing WebGL2 skips runner captures without hiding preset portraits or replacing custom ones',t=>{
+  const api='WebGL2RenderingContext'
+  const original=Object.getOwnPropertyDescriptor(globalThis,api)
+  t.after(()=>original?Object.defineProperty(globalThis,api,original):delete globalThis[api])
+  Object.defineProperty(globalThis,api,{configurable:true,value:undefined})
+  const views=['portrait','head','body']
+  for(const frame of views)assert.equal(canCaptureRunner(frame),false)
+  const look=teamLook(1,false)
+  const render=look=>renderToStaticMarkup(h(Runner,{portrait:true,look}))
+  assert.match(render(look),/zoe-portrait\.webp/)
+  assert.match(render({...look,accent:4}),/data-unavailable="true"/)
+  Object.defineProperty(globalThis,api,{configurable:true,value:class {}})
+  for(const frame of views)assert.equal(canCaptureRunner(frame),true)
+  for(const frame of ['top','legs','shoes'])assert.equal(canCaptureRunner(frame),false)
+})
 
 test('Home shares one portrait capture across the greeting and own rank without splitting full profile requests',()=>{
   assert.deepEqual(runnerFrame({portrait:true,preparePortrait:true}),{camera:'portrait',portraitOnly:true})

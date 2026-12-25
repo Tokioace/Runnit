@@ -8,6 +8,8 @@ Stand 25. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 Gäste können über Home eine [Stadion-Demo](street-qa.md#stadion-demo-und-monatspokal) in der gewählten Distanz öffnen. Im Konto markieren Zielflaggen eigene Bestzeiten. Der private Monatspokal zählt pro Distanz bis zu drei verschiedene lokale Lauftage aus dem geladenen Verlauf. Wiederholungen am selben Tag ändern nur die mögliche Bestzeit. Der Pokal vergibt keine XP und ändert keine Rangliste. Die Darstellung auf echten Geräten und die langfristige Nutzung sind noch offen.
 
+Der [Zieleinlauf](street-qa.md#monatspokal-nach-dem-solo-ziel) führt nach bestätigter privater Solo-Speicherung direkt zum Monatspokal in Runner DNA. Die Bestätigung zeigt einen Haken. Ein zusätzlicher Lauftag wird dort nicht vorweggenommen. Bei fehlender WebGL2-API lädt die Porträtansicht für einen eigenen Look ohne Bild kein 3D-Modell. Ein zeitlicher Vorteil auf dem iPhone wurde noch nicht gemessen.
+
 ## Neues Konto nach der Wiederherstellung
 
 Die [isolierte Übernahme von 951](street-qa.md#neues-konto-nach-der-wiederherstellung) prüft jetzt auch ein neues Konto nach dem Neustart. Dazu gehören die Profilanlage, getrennte private Daten und das erwartete Verhalten aller 16 Street-Aufrufe bei einem Konto ohne Kontakte. Auf RUNNIT-BETA erfüllte der alte Stand am 25. Dezember alle 18 Katalogprüfungen. Keine der 16 neuen Signaturen war installiert. Die private Wiederherstellungsprobe, die Umstellung und die Prüfung durch die App stehen aus.

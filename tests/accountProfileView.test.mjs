@@ -77,6 +77,13 @@ test('Home follows the selected distance, the profile follows the latest active 
   assert.match(archiveOnly,/mode=solo&amp;distance=100/);
   assert.doesNotMatch(archiveOnly,/1v1-Siege|distance=75/);
 });
+test('a legacy interrupted time stays in the account but earns no new flag or cup day',()=>{
+  const profile=accountSprintProfile([], [{...solo(0,8300,60),interrupted:true}],+now);
+  const html=renderToStaticMarkup(h(StaticRouter,{location:'/home?distance=60'},
+    h(HomeView,{userId:'owner',account:true,snapshot:{profile,nowMs:+now}})));
+  assert.doesNotMatch(html,/data-finished/);
+  assert.ok(html.includes('Monatspokal </span>0/3'));
+});
 test('Home offers the selected guest demo or the matching private month cup, never both',()=>{
   const profile=accountSprintProfile([], [solo(0,8300,60),solo(1,7682,50),solo(2,7600,50)],+now);
   const snapshot={profile,nowMs:+now};

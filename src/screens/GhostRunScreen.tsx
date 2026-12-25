@@ -1303,6 +1303,8 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
   const label = mode === 'ghost' ? 'GHOST' : 'SOLO';
   const streetResult = preview && finished && summary?.elapsed_ms !== null;
   const accountResult = !preview && street && finished && summary?.elapsed_ms !== null;
+  const savedToAccount = saveStatus === 'saved' && !localOnly;
+  const soloReceipt = accountResult && savedToAccount && mode === 'solo' && !interrupted && !summary?.interrupted;
   const completeTrace = !!recorded && recorded.timeMs === summary?.elapsed_ms && !interrupted && !summary?.interrupted;
   const stoppedReport = street && phase === 'stopped';
   const exportAction = (
@@ -1482,7 +1484,7 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
                 ghostMs={rival?.timeMs} completeTrace={completeTrace} interrupted={interrupted || !!summary.interrupted}
                 peakMps={speedPeak.current === null ? null : summary.max_speed_mps}
                 steps={summary.motion_samples ? summary.steps_count : null} motionGaps={summary.motion_gaps}
-                saving={saveStatus==='saving'} sound={soundEnabled} guardExit={guardFinishExit} reset={reset}/>
+                savedToAccount={savedToAccount} saving={saveStatus==='saving'} sound={soundEnabled} guardExit={guardFinishExit} reset={reset}/>
             )}
             {showSummary && (
               <section className="runnit-ghost-card runnit-ghost-finish">
@@ -1513,7 +1515,8 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
                     <div><WifiOff size={19}/><strong>{showSummary.gps_rejected}</strong><small>{street ? 'GPS verworfen' : 'GPS VERWORFEN'}</small></div>
                   </div>
                 </>}
-                <p className="runnit-ghost-small" role="status">
+                <p className={soloReceipt ? 'runnit-ghost-small st-save-pass' : 'runnit-ghost-small'} role="status">
+                  {soloReceipt && <CheckCircle2 size={20} aria-hidden/>}
                   {saveStatus === 'unknown' && saveOffline
                     ? 'Offline. RUNNIT prüft die Speicherung automatisch, sobald du wieder online bist.'
                     : savedMessage || (localOnly ? 'Ohne Kontoeintrag. Kein neuer Ghost.' : saveStatus === 'saving' ? 'Speichere private Zusammenfassung …' : street && !saveToAccount ? ((streetResult || accountResult) ? 'Keine Speicherung im Konto. Kein neuer Ghost.' : 'Keine Speicherung im Konto.') : 'Messung abgeschlossen.')}

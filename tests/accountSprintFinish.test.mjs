@@ -88,6 +88,26 @@ test('regular Solo uses Street finish art and links to the same distance without
     assert.doesNotMatch(html,/private-owner|Web-Beta|Demo|Rangliste|Bestzeit|st-race-pair|community-profile/)
   }
 })
+test('confirmed Solo points to the monthly cup on the same DNA link without awarding progress',()=>{
+  for(const distance of [50,60,100]){
+    const html=render({distance,savedToAccount:true})
+    assert.equal(html.match(/<a\b/g)?.length,1)
+    assert.ok(html.includes('href="/dna?distance='+distance+'"'))
+    assert.match(html,/class="st-finish-cup" aria-hidden="true"/)
+    assert.match(html,/Monats<wbr\/>pokal<span class="sr-only"> ansehen · Runner DNA<\/span>/)
+    assert.match(html,/25,2 km\/h/)
+    assert.match(html,/Schritte<\/small>48/)
+    assert.doesNotMatch(html,/finish-helix|von 3 Tagen|gewonnen|XP|Rangliste|private-owner/)
+  }
+})
+test('unconfirmed, pending, interrupted and Ghost finishes keep the standard DNA link',()=>{
+  for(const props of [{savedToAccount:false},{saving:true},{interrupted:true},{mode:'ghost'},{mode:'ghost',ghostMs:8100}]){
+    const html=render({savedToAccount:true,...props})
+    assert.ok(html.includes('href="/dna?distance=60"'))
+    assert.match(html,/finish-helix\.webp/)
+    assert.doesNotMatch(html,/st-finish-cup|Monatspokal/)
+  }
+})
 test('Ghost finish distinguishes ties and sub-centisecond leads, and awards no win on a draw',()=>{
   for(const [ghostMs,verdict,gap] of [
     [8014,'Sieg!','2 ms Vorsprung'],[8011,'Niederlage','1 ms Rückstand'],

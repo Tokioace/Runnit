@@ -37,7 +37,7 @@ export type ProfileSnapshot = {
   speeds?: Record<SprintDistance, number | null>;
   duelsByDistance?: Record<SprintDistance, {wins:number; duels:number}>;
   form?: number[];
-  recent: {id?:string; ms:number; distance:number; mode:string; at?:number; routeId?:string|null}[];
+  recent: {id?:string; ms:number; distance:number; mode:string; at?:number; routeId?:string|null; interrupted?:boolean}[];
 };
 type Score = {id:string; name:string; ms:number; rank:number};
 type Board = {scores:Score[]; mine?:Score; sharedTimeMs?:number};
@@ -377,7 +377,9 @@ export function HomeView({userId,name,sessionSignal,snapshot,failed,refresh,load
                   // Ghost or the public standings, earns the finish flag.
                   const record = userId && !failed && !sessionSignal?.aborted && !(account && legacySprint60(m))
                     ? profile?.records[m] : undefined;
-                  const earned = record > 0 && Number.isFinite(record);
+                  const earned = record > 0 && Number.isFinite(record) && (!account || profile.recent.some(
+                    run => run.distance===m && run.ms===record && !run.interrupted && !run.routeId &&
+                      (run.mode==='duel' || run.mode==='ghost')));
                   return <button key={m} aria-label={m+' Meter'} aria-pressed={distance===m}
                     aria-description={earned ? 'Deine Bestzeit: '+formatRaceTime(record) : undefined}
                     data-finished={earned || undefined}
