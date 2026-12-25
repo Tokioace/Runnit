@@ -4,6 +4,12 @@ Stand 25. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Beitritt vor der Erstellungsantwort
+
+Bei verzögerter Bestätigung blieb der Erstellen-Dialog über der bereits geöffneten Lobby. Jetzt schließt er, sobald das bestätigte Duell, der Countdown, der Lauf oder das Ergebnis vorliegt. Die Anfrage bleibt bis zu ihrer Antwort gegen doppelten Versand gesperrt.
+
+Der [Dialogtest](street-qa.md#beitritt-vor-der-erstellungsantwort) reproduzierte den Fehler zuerst bei ausstehender Antwort und sichtbarer Lobby. Danach bestanden alle 36 Kombinationen, insgesamt 195 gezielte Tests und die Typprüfung. Der Netzwechsel auf zwei echten iPhones steht aus.
+
 ## Fehlende Bestätigung nach dem Erstellen
 
 Der Dialog meldete nach einer verlorenen Antwort einen Fehlschlag und bot dieselbe Veröffentlichung erneut an. Jetzt kann der Gastgeber über „Offene Rennen prüfen“ zur Liste wechseln. Die App fragt die eigenen offenen und bereits besetzten Duelle ab. Erst der Serverstatus entscheidet, ob ein Duell angezeigt wird.

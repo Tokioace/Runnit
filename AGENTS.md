@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Beim [Beitritt vor der Erstellungsantwort](docs/street-qa.md#beitritt-vor-der-erstellungsantwort) auf zwei iPhones prüfen, ob beide die gleiche Distanz und den richtigen Gegner sehen. „Ich bin ready“ muss auf beiden Geräten erreichbar bleiben. Die späte Bestätigung darf das Angebot nicht wieder öffnen.
+
 Bei [fehlender Bestätigung nach dem Erstellen](docs/street-qa.md#fehlende-bestätigung-nach-dem-erstellen) mit zwei freigegebenen iPhone-Testkonten das eigene offene Duell und den zwischenzeitlichen Beitritt getrennt prüfen. Keine doppelte Veröffentlichung.
 
 Im [Crew-Chat](docs/street-qa.md#bildschirmaufnahme-im-crew-chat) bei einer Zeitüberschreitung der Aufnahme nur das Bild erneut anfordern. Bei einem Fehler in der Zugriffsprüfung abbrechen.

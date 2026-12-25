@@ -2370,19 +2370,26 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
   // The snapshot may also arrive while the POST is pending. Recheck on
   // failure even if the next read retains the same hostedOpenDuels array.
   // Never unlock a second write just because a feed message arrived.
-  useEffect(() => {
-    if (!streetRace || !hostOpen || !authUser || hostingRunPendingRef.current) return;
+  React.useLayoutEffect(() => {
+    if (!streetRace || !hostOpen || !authUser) return;
+    // The server can pair us before the insert reply arrives. Retire the
+    // modal before it can cover Ready, GO or a restored result. The request
+    // still owns its write lock until it settles.
+    if (matchedDuel || matchOverlay || race.status !== 'idle') {
+      setHostOpen(false);
+      setHostLocation(null);
+      return;
+    }
+    if (hostingRunPendingRef.current) return;
     const existing = hostedOpenDuels.find(run => run.hostUserId === authUser.id &&
       run.expiresAt && isOpenEventAvailable(run.expiresAt) && !knownNonOpenRunIdsRef.current.has(run.id));
-    if (!existing && !matchedDuel) return;
+    if (!existing) return;
     setHostOpen(false);
     setHostLocation(null);
-    if (existing && !matchedDuel) {
-      setRaceNotice(null);
-      setSelectedRunId(existing.id);
-      setArcadeMapView('list');
-    }
-  }, [hostOpen, hostedOpenDuels, matchedDuel, authUser, hostRecheck]);
+    setRaceNotice(null);
+    setSelectedRunId(existing.id);
+    setArcadeMapView('list');
+  }, [hostOpen, hostedOpenDuels, matchedDuel, matchOverlay, race.status, authUser, hostRecheck]);
 
   // A new duel is a lobby: it waits for a challenger before the countdown.
   // Only close the creation dialog after Supabase confirms the inserted row.

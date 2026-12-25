@@ -1,5 +1,11 @@
 # Lokale Abnahme für Street Rivals
 
+## Beitritt vor der Erstellungsantwort
+
+1. Im [Dialogtest](../tests/hostCreationConfirmation.test.mjs) für 50, 60 und 100 m den Entwurf, ein offenes Duell, die Lobby, den Countdown, den Lauf und das Ergebnis jeweils mit und ohne ausstehende Antwort prüfen. Ein bestätigtes Paar oder Ergebnis muss den Dialog schließen. Die laufende Anfrage behält ihre Sperre.
+2. Im [Browserlauf](../scripts/qa-account-map.mjs) mit zwei getrennten Konten das Anlegen über 60 m beantworten, nachdem die zweite Person beigetreten ist und die Lobby beim Gastgeber sichtbar wurde. Bei beiden müssen Duell-ID und Distanz übereinstimmen, die Gegenseite erkennbar und die Bereitschaft noch unbestätigt sein. Genau einmal erstellen und einmal beitreten.
+3. Auf zwei iPhones mit freigegebenen Testkonten den Empfang beim Gastgeber während der Erstellung unterbrechen. Auf dem zweiten Gerät dem angebotenen Duell beitreten. Nach Wiederverbindung auf beiden Geräten Gegner, Distanz, „0 / 2 bereit“ und Bedienbarkeit prüfen. Anschließend nacheinander bereit melden und den gemeinsamen Start prüfen.
+
 ## Bildschirmaufnahme im Crew-Chat
 
 Im [isolierten Chat-Test](../scripts/qa-account-crew-chat.mjs) vor jeder Aufnahme das sichtbare Ziel, das Bildschirmformat und den Schutz der Testnachrichten prüfen. Nach einem Entzug oder einer Meldung müssen auch Texte und Entwürfe verschwunden bleiben. Bei einer Zeitüberschreitung der Aufnahme einmal nach erneuter Prüfung das Bild wiederholen. Keine Aktion erneut auslösen. Bei einem zweiten Timeout oder einem Prüffehler abbrechen.

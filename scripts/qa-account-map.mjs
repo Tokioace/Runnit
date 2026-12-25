@@ -543,6 +543,142 @@ async function checkHostRecovery(page,origin,capture,session){
   }
 }
 
+// Two independent account stores. The challenger sees a committed offer
+// while the host's POST is still waiting for its original open response.
+async function checkPairDuringCreation(host,origin,root,output,session){
+  const peerId='10000000-0000-4000-8000-000000000002'
+  const claims=Buffer.from(JSON.stringify({sub:peerId,session_id:'20000000-0000-4000-8000-000000000002'})).toString('base64url')
+  const peer={...session,access_token:'header.'+claims+'.fixture',refresh_token:'peer-fixture',
+    user:{...session.user,id:peerId,user_metadata:{display_name:'NeonRush'}}}
+  const players=[{id:session.user.id,username:'AeroPilot'},{id:peerId,username:'NeonRush'}]
+  const context=await host.context().browser().newContext({viewport:{width:390,height:844},serviceWorkers:'block',
+    isMobile:true,hasTouch:true,deviceScaleFactor:1,reducedMotion:'reduce'})
+  const errors=[],writes=[]
+  const inserted=Promise.withResolvers(),release=Promise.withResolvers()
+  let offer,match
+  const table=backend+'/rest/v1/duels'
+  const feed=backend+'/rest/v1/rpc/get_duels_nearby'
+  const scope=url=>url.origin===backend
+  const api=account=>async route=>{
+    const req=route.request(),url=new URL(req.url()),q=url.searchParams
+    const send=json=>route.fulfill({json})
+    const owner=account===session
+    if(req.headers().authorization!=='Bearer '+account.access_token){
+      errors.push('Wrong account '+url.pathname)
+      return route.abort()
+    }
+    if(req.method()==='GET'){
+      if(url.pathname==='/auth/v1/user')return send(account.user)
+      if(url.pathname==='/rest/v1/users')return send(players.filter(p=>
+        q.get('id')?.startsWith('in.(')?q.get('id').includes(p.id):p.id===account.user.id))
+      if(url.pathname==='/rest/v1/duels'){
+        if(q.get('status')==='eq.matched'){
+          const actor=account.user.id
+          assert.equal(q.get('or'),'(host_user_id.eq.'+actor+',challenger_user_id.eq.'+actor+')')
+          return send(match?[match]:[])
+        }
+        if(match && q.get('id')==='eq.'+match.id)return send([match])
+        return send([])
+      }
+    }
+    if(req.method()==='POST'){
+      if(url.pathname==='/rest/v1/rpc/runnit_sprint_capability')return send('runnit/sprint-60-v1')
+      if(url.pathname==='/rest/v1/rpc/duel_server_clock')return send(Date.now())
+      if(url.href===feed){
+        if(owner)return send([])
+        await inserted.promise
+        return send(offer&&!match?[offer]:[])
+      }
+      if(owner && url.pathname==='/rest/v1/duels'){
+        writes.push('create')
+        const row=req.postDataJSON()
+        assert.equal(row.host_user_id,session.user.id)
+        assert.equal(row.target_distance_m,60)
+        assert.equal(row.status,'open')
+        offer={...row,id:'40000000-0000-4000-8000-000000000011',
+          created_at:new Date().toISOString(),expires_at:new Date(Date.now()+3600000).toISOString()}
+        inserted.resolve()
+        await release.promise
+        return send(offer)
+      }
+      if(!owner && url.pathname==='/rest/v1/rpc/join_duel'){
+        writes.push('join')
+        assert.deepEqual(req.postDataJSON(),{duel_id:offer.id})
+        match={...offer,status:'matched',challenger_user_id:peerId,host_ready:false,challenger_ready:false,start_at:null}
+        return send(match)
+      }
+    }
+    errors.push(req.method()+' '+url.pathname)
+    return route.abort()
+  }
+  const hostAPI=api(session)
+  await host.route(scope,hostAPI)
+  try{
+    await context.routeWebSocket('**/*',socket=>socket.close())
+    await context.route('**/*',async route=>{
+      const req=route.request(),url=new URL(req.url())
+      if(req.method()==='GET' && url.origin===origin){
+        const file=resolve(root,req.isNavigationRequest()?'index.html':'.'+url.pathname)
+        if(file.startsWith(root+sep))return route.fulfill({path:file}).catch(()=>route.abort())
+      }
+      errors.push('Unexpected request '+url.pathname)
+      return route.abort()
+    })
+    await context.route(scope,api(peer))
+    await context.addInitScript(({account,center})=>{
+      localStorage.setItem('sb-runnit-preview-auth-token',JSON.stringify(account))
+      localStorage.setItem('runnit:street:v1:'+JSON.stringify([account.user.id,'tour']),'done')
+      const fix=cb=>cb({timestamp:Date.now(),coords:{...center,accuracy:4,altitude:null,altitudeAccuracy:null,heading:null,speed:null}})
+      Object.defineProperty(navigator,'geolocation',{value:{
+        getCurrentPosition(cb){setTimeout(()=>fix(cb),0)},
+        watchPosition(cb){setTimeout(()=>fix(cb),0);return setInterval(()=>fix(cb),500)},
+        clearWatch(id){clearInterval(id)}
+      }})
+    },{account:peer,center})
+    const guest=await context.newPage()
+    guest.on('pageerror',err=>errors.push(err.name))
+    guest.setDefaultTimeout(12000)
+    await host.goto(origin+'/map?distance=60',{waitUntil:'domcontentloaded'})
+    await host.getByText('GPS ± 4 m',{exact:true}).first().waitFor()
+    await host.getByRole('button',{name:'Startpunkt wählen',exact:true}).click()
+    await host.getByRole('button',{name:/Startpunkt übernehmen/}).click()
+    const dialog=host.locator('.runnit-host-setup-panel')
+    const create=dialog.getByRole('button',{name:/Challenge erstellen/i})
+    await create.waitFor()
+    await Promise.all([guest.waitForRequest(feed),guest.goto(origin+'/map?view=list',{waitUntil:'domcontentloaded'})])
+    await create.click()
+    await guest.getByRole('article',{name:'1v1-Duell, 60 Meter',exact:true}).getByRole('button',{name:/Beitreten/i}).click()
+    const lobby=page=>page.locator('.race-arcade-lobby')
+    await lobby(guest).waitFor()
+    await host.evaluate(()=>window.dispatchEvent(new Event('online')))
+    await lobby(host).waitFor()
+    // The full-screen creation dialog must already have relinquished focus.
+    assert.equal(await dialog.count(),0)
+    assert.deepEqual(writes,['create','join'])
+    const reply=host.waitForResponse(r=>r.url().startsWith(table+'?')&&r.request().method()==='POST')
+    release.resolve()
+    assert.ok((await reply).ok())
+    for(const [page,account,rival,role] of [[host,session,'NeonRush','host'],[guest,peer,'AeroPilot','peer']]){
+      const panel=lobby(page)
+      await panel.getByText(rival,{exact:true}).waitFor()
+      assert.equal(await panel.locator('#arcade-lobby-title b').textContent(),'1v1 · 60 m')
+      assert.equal(await panel.locator('.race-arcade-help strong').textContent(),'0 / 2 bereit')
+      await panel.locator('.race-arcade-primary:enabled').waitFor()
+      assert.equal(await page.evaluate(id=>localStorage.getItem('runnit:active-duel:v1:'+id),account.user.id),offer.id)
+      assert.equal(await page.locator('.runnit-host-setup-panel,[data-waiting=true]').count(),0)
+      await page.screenshot({path:resolve(output,'paired-'+role+'.png'),animations:'disabled'})
+    }
+    assert.deepEqual(writes,['create','join'])
+    assert.deepEqual(errors,[])
+    console.log('60 m pair before host acknowledgement. Same race on both accounts, no stale offer or duplicate write.')
+  }finally{
+    inserted.resolve()
+    release.resolve()
+    await context.close()
+    await host.unroute(scope,hostAPI)
+  }
+}
+
 // Exercise the regular client router and SDK with no preloaded account.
 // Empty and populated public boards both lead back to the chosen distance.
 async function checkGuestDuel(page,origin,capture,session) {
@@ -825,6 +961,7 @@ async function main(){
       if(legacy){
         assert.ok(hostQueries>0,'Missing host nickname query')
         await checkHostRecovery(page,origin,capture,session)
+        await checkPairDuringCreation(page,origin,root,output,session)
       }
       assert.ok(nearby>0,'Missing intercepted duel discovery')
     } catch (error) {

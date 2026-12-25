@@ -2,6 +2,39 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const source=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8');
+test('a confirmed pair or result clears host setup before a delayed insert reply, without releasing its lock',()=>{
+ const start=source.indexOf('// A lost insert response');
+ const end=source.indexOf('// A new duel is a lobby',start);
+ assert.ok(start>0 && end>start);
+ const effect=source.slice(start,end);
+ const useEffect=fn=>fn();
+ const React={useLayoutEffect:useEffect};
+ for(const distance of [50,60,100])for(const pending of [true,false]){
+  for(const phase of ['draft','open','lobby','countdown','running','finished']){
+   const log=[];
+   const confirmed=['lobby','countdown','running','finished'].includes(phase);
+   const chosen=phase==='open'&&!pending;
+   const scope={
+    React,useEffect,streetRace:true,hostOpen:true,authUser:{id:'host'},hostRecheck:1,
+    hostingRunPendingRef:{current:pending},knownNonOpenRunIdsRef:{current:new Set()},
+    matchedDuel:phase==='lobby'?{id:'race',targetDistanceM:distance}:null,
+    matchOverlay:phase==='countdown'?{duelId:'race'}:null,
+    race:{status:!confirmed||phase==='lobby'?'idle':phase},
+    hostedOpenDuels:phase==='draft'?[]:[{hostUserId:'host',id:'race',distanceMeters:distance,expiresAt:'later'}],
+    isOpenEventAvailable:()=>true,
+    setHostOpen:value=>log.push(['open',value]),setHostLocation:value=>log.push(['point',value]),
+    setRaceNotice:value=>log.push(['notice',value]),setSelectedRunId:id=>log.push(['select',id]),
+    setArcadeMapView:view=>log.push(['view',view]),
+   };
+   new Function(...Object.keys(scope),effect)(...Object.values(scope));
+   const expected=confirmed||chosen?[['open',false],['point',null]]:[];
+   if(chosen)expected.push(['notice',null],['select','race'],['view','list']);
+   assert.deepEqual(log,expected,phase+' pending='+pending);
+   assert.equal(scope.hostingRunPendingRef.current,pending);
+  }
+ }
+});
+
 test('host creation rejects foreign owner or mismatched distance before publication',()=>{
  const guard=source.match(/if \(data.host_user_id !== authUser.id \|\| data.target_distance_m !== distanceMeters\) \{[\s\S]*?\}/);
  assert.ok(guard);
