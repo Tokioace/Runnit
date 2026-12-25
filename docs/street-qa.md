@@ -1,5 +1,11 @@
 # Lokale Abnahme für Street Rivals
 
+## Rückkehr zur Streckenbestzeit
+
+Im [Streckentest](../scripts/qa-route-training.mjs) das Replay der Bestzeit bei 320 und 390 Pixeln öffnen. Bei der 18-Sekunden-Aufzeichnung einen Zeitschritt vom Ziel zurückgehen. Bei 17.999 ms zeigen Regler und Anzeige „0:18,00 · vor dem Ziel“. Die Markierung bleibt bei 75 %. Erst bei 18.000 ms müssen die volle Distanz und „Ziel“ erscheinen. Nach einer Unterbrechung müssen Anmeldung und Zugriff auf die Streckenversion erneut bestätigt sein. Das Replay manuell öffnen, Zeichnung und fünf Sprungmarken vergleichen und ohne neue Ortung zur Hälfte springen.
+
+Der [lokale Test](../tests/accountRouteHistory.test.mjs) prüft 100,2 m mit ungleichmäßigen Zeitabständen. Bei 25 % müssen Sprungmarke und Anzeige trotz gerundeter 4.194 ms dieselben 25,1 m nennen. Ein abgebrochener Folgeversuch darf die Bestzeit und die gespeicherten Messpunkte nicht ändern. Die Zeiten bleiben auf die laufende Anmeldung begrenzt.
+
 ## Replay im Hochformat
 
 Im regulären 60-m-Kontolauf von `qa-account-duel.mjs` mit `STREET_QA_ACCOUNT_REPLAY_KIT=1` die Profil-Runner bei 320 × 568 und 390 × 844 prüfen. Im großen Replay auf halber Strecke pausieren und nacheinander 2×, 5×, 0,5×, 0,25× und 1× wählen. Position und Breite des Zeitreglers sowie die Laufzeit dürfen sich dabei nicht ändern.

@@ -4,6 +4,10 @@ Stand 25. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Rückkehr zur Streckenbestzeit
+
+Die Taste „Replay der Bestzeit“ benennt den gespeicherten Lauf. [Regler und Streckenmarken](street-qa.md#rückkehr-zur-streckenbestzeit) nutzen beim Sprung auf denselben Zeitpunkt dieselbe Distanz. Die Anzeige unterscheidet den letzten Messpunkt vom gerundeten Wert kurz davor. Der Verlauf und die Vergleichszeiten bleiben unverändert. TypeScript und 211 lokale Tests bestanden. App-Wechsel auf dem iPhone, VoiceOver und die GPS-Messung im Freien sind offen.
+
 ## Replay im Hochformat
 
 Die [Zeitlupentasten und Abschnittszeiten](street-qa.md#replay-im-hochformat) sind im großen Sprint-Replay auf kleinen Bildschirmen größer. Der Prüflauf vergleicht den pausierten Zeitpunkt und die Lage des Reglers bei fünf Geschwindigkeiten. 173 lokale Replay-Tests bestanden. Die Abnahme auf einem iPhone steht aus.

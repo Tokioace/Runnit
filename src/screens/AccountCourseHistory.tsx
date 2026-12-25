@@ -35,8 +35,9 @@ export default function AccountCourseHistory({course,userId,sessionSignal}:Props
         <span>{index===0?'Letzter Lauf':index===1?'Ein Lauf zuvor':index+' Läufe zuvor'}</span>
         <strong>{formatRaceClock(ms)}</strong>
       </div>)}
-      <button className="aero-button" aria-expanded={replay} onClick={()=>show(!replay)}>
-        {replay?'Replay schließen':'Replay ansehen'}
+      <button className="aero-button" aria-expanded={replay} aria-description={'Bestzeit '+formatRaceClock(best.ms)}
+        onClick={()=>show(!replay)}>
+        {replay?'Replay schließen':'Replay der Bestzeit'}
       </button>
       {replay && <ReplayPanel key={userId} mode="route" label="Meine Bestzeit" userId={userId} distance={course.meters}
           ms={best.ms} points={best.points} path={course.points}/>}

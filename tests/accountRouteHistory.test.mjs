@@ -4,6 +4,7 @@ import { accountSprintProfile } from '../src/lib/accountSprintProfile.ts';
 import { clearRouteHistory, createRouteRecorder, pinRouteAward, readRouteHistory, rememberedCourses, routeAward } from '../src/lib/accountRouteHistory.ts';
 import { createAccountRouteTraining } from '../src/lib/accountRouteTraining.ts';
 import { atTime, lengthOf, routeTracker } from '../src/street/geometry.ts';
+import { courseReplayFrame, courseStops, replayDistance } from '../src/street/motion/replaySections.ts';
 
 const signal = () => new AbortController().signal;
 const course = { id: 'local-' + crypto.randomUUID(), meters: 100 };
@@ -142,6 +143,42 @@ test('real training states produce only relative accepted progress, no device ti
   for (const p of best.points) assert.deepEqual(Object.keys(p).sort(), ['m','ms']);
   assert.equal(atTime(best.points, 500), 0);
   assert.equal(atTime(best.points, 11000), version.meters);
+});
+
+test('a reopened course keeps quarter labels, the final fix and the original best trace through an interrupted retry', () => {
+  const session=signal();
+  const version={...course,meters:100.2};
+  const recorder=createRouteRecorder(session,version,signal());
+  const samples=[[0,0],[2000,10],[3333,19.1],[5200,32],[8000,50],[10000,70],[12000,80],[14000,90],[16000,100.2]];
+  for(const [ms,m] of samples) {
+    const finished=ms===16000;
+    assert.equal(recorder(state(ms,m,finished?'finished':'running')),finished);
+  }
+  const retry=new AbortController();
+  const partial=createRouteRecorder(session,version,retry.signal);
+  partial(start);
+  partial(state(2000,15));
+  retry.abort();
+  assert.equal(partial(state(16000,100.2,'finished')),false);
+  const {best,times}=readRouteHistory(session,version);
+  assert.deepEqual(times,[16000]);
+  const stops=courseStops(best.points,version.meters,best.ms);
+  assert.equal(stops.length,5);
+  // Interpolation at the rounded crossing alone would display 25.0 m.
+  assert.equal(stops[1].time,4194);
+  assert.equal(replayDistance(atTime(best.points,4194)),'25,0 m');
+  const frame=ms=>courseReplayFrame(best.points,stops,ms);
+  assert.equal(frame(4194).label,'25,1 m');
+  for(const {m,time} of stops){
+    assert.deepEqual(frame(time),{m,label:replayDistance(m)});
+  }
+  assert.equal(frame(4193).m,atTime(best.points,4193));
+  assert.equal(frame(4195).m,atTime(best.points,4195));
+  assert.equal(frame(15999).label,'vor dem Ziel');
+  assert.equal(frame(16000).label,'100,2 m');
+  assert.equal(frame(15999).label,'vor dem Ziel');
+  assert.deepEqual(best.points,samples.map(([ms,m])=>({ms,m})));
+  assert.deepEqual(readRouteHistory(session,version).best,best);
 });
 
 test('newest five times and fastest ghost are independent snapshots, ties keep the prior ghost', () => {

@@ -1,4 +1,4 @@
-import type {Progress} from '../geometry.ts'
+import {atTime,type Progress} from '../geometry.ts'
 import {raceCentiseconds} from '../../lib/raceTimeDisplay.ts'
 
 // Sprint traces can pause or move backwards. A distance jump seeks its
@@ -31,6 +31,21 @@ export function courseStops(points:Progress[],distance:number,ms:number){
       (i>0&&(p.ms<=points[i-1].ms||p.m<points[i-1].m))))return []
   const stops=replaySplits(points,distance,ms)
   return stops.length===5&&stops.every((stop,i)=>!i||stop.time>stops[i-1].time)?stops:[]
+}
+
+export const replayDistance=(m:number)=>m.toFixed(1).replace('.',',')+' m'
+
+// Crossing times use whole milliseconds. Inverting the rounded time can
+// put a quarter just across the display's 0.1 m rounding boundary. Use the
+// selected mark for that tick only, without modifying the recorded trace.
+export function courseReplayFrame(points:Progress[],stops:ReturnType<typeof courseStops>,elapsed:number){
+  const stop=stops.find(s=>s.time===elapsed)
+  const m=stop?.m??atTime(points,elapsed)
+  const finish=stops[stops.length-1]
+  const label=replayDistance(m)
+  // Both the clock and the distance can round to the finish before the
+  // final fix. Keep that state distinct for the screen and VoiceOver.
+  return {m,label:finish&&elapsed<finish.time&&label===replayDistance(finish.m)?'vor dem Ziel':label}
 }
 
 // At least one observation in each interval. Do not rank two sections

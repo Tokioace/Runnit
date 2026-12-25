@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Bei der [Rückkehr zur Streckenbestzeit](docs/street-qa.md#rückkehr-zur-streckenbestzeit) die gezeichnete Strecke und alle fünf Sprungmarken vergleichen. Die Zielanzeige erst am letzten Messpunkt bestätigen. Den App-Wechsel und die Ansage mit VoiceOver am Gerät prüfen.
+
 Im [Replay im Hochformat](docs/street-qa.md#replay-im-hochformat) beide Zeitlupentasten und die Abschnittszeiten bei 320 und 390 Pixeln prüfen. Beim Wechsel durch fünf Geschwindigkeiten müssen Regler und pausierter Zeitpunkt stabil bleiben. Die Bedienung mit dem Daumen auf dem iPhone bleibt offen.
 
 Bei der [Kontobindung der Sitzung](docs/street-qa.md#kontobindung-der-sitzung) auch zwei gültige, aber vertauschte Verweise prüfen. Den privaten Vergleich auf beiden Seiten erst bei freigegebener Schreibpause ausführen. Die Anmeldung auf dem iPhone bleibt gesondert offen.

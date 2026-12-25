@@ -272,7 +272,7 @@ try {
     const remember=panel.getByRole('checkbox',{name:'Training für diese Sitzung merken',exact:true})
     const ghost=panel.getByRole('checkbox',{name:'Gegen meinen Ghost laufen',exact:true})
     const safety=panel.getByRole('checkbox',{name:'Strecke und Auslauf vor Ort geprüft',exact:true})
-    const replay=button('Replay ansehen')
+    const replay=button('Replay der Bestzeit')
     const timeline=page.locator('section.st-timeline')
     const erase=button('Verlauf löschen')
     const saved='Training gemerkt · EXPLORER für diese Sitzung.'
@@ -1097,6 +1097,7 @@ try {
         assert.equal(await page.locator('.rt-times strong').textContent(),'0:18,00')
         assert.deepEqual(await page.locator('.rt-history .st-row strong').allTextContents(),['0:18,00'])
         assert.equal(await replay.getAttribute('aria-expanded'),'false')
+        assert.equal(await replay.getAttribute('aria-description'),'Bestzeit 0:18,00')
         await replay.click()
         await slider.waitFor()
         assert.equal(await slider.getAttribute('max'),'18000')
@@ -1116,7 +1117,22 @@ try {
       await openReplay()
       const stops=timeline.getByRole('group',{name:'Zur Streckenposition springen'})
       await stops.waitFor()
+      // Only the rendered, synthetic course and relative playback labels.
+      // Equal total duration alone does not identify the original replay.
+      const readReplay=()=>timeline.evaluate(panel=>({
+        path:panel.querySelector('svg[role=img] polyline')?.getAttribute('points'),
+        marks:[...panel.querySelectorAll('.st-course-stops button')].map(b=>b.getAttribute('aria-description'))
+      }))
+      const original=await readReplay()
+      assert.ok(original.path&&original.marks.length===5&&original.marks.every(Boolean))
       const labels=['Start','25 %','50 %','75 %','Ziel']
+      async function captureReplay(view){
+        const cdp=await page.context().newCDPSession(page)
+        try {
+          const {data}=await cdp.send('Page.captureScreenshot',{format:'webp',quality:80})
+          await writeFile(resolve(output,'../route-storage-replay-'+view+'.webp'),Buffer.from(data,'base64'))
+        } finally { await cdp.detach() }
+      }
       for(const [width,height] of [[320,568],[390,844]]){
         await page.setViewportSize({width,height})
         await timeline.evaluate(el=>el.scrollIntoView({block:'center'}))
@@ -1132,11 +1148,22 @@ try {
           assert.equal(await stops.locator('[aria-current=step]').textContent(),labels[i])
           assert.equal(await slider.getAttribute('aria-valuetext'),(await seek.getAttribute('aria-description')).split(' · ').reverse().join(' · '))
         }
-        const cdp=await page.context().newCDPSession(page)
-        try {
-          const {data}=await cdp.send('Page.captureScreenshot',{format:'webp',quality:80})
-          await writeFile(resolve(output,'../route-storage-replay-'+width+'.webp'),Buffer.from(data,'base64'))
-        } finally { await cdp.detach() }
+        // Both numbers round to the finish on the penultimate tick.
+        // Going backwards must immediately leave the recorded finish.
+        await slider.press('End')
+        await slider.press('ArrowLeft')
+        assert.equal(await slider.inputValue(),'17999')
+        assert.equal(await stops.locator('[aria-current=step]').textContent(),'75 %')
+        const before='0:18,00 · vor dem Ziel'
+        assert.equal(await slider.getAttribute('aria-valuetext'),before)
+        assert.equal(await timeline.locator('.st-readout span').textContent(),before)
+        await captureReplay('approach-'+width)
+        await slider.press('ArrowRight')
+        assert.equal(await stops.locator('[aria-current=step]').textContent(),'Ziel')
+        assert.equal(await slider.getAttribute('aria-valuetext'),'0:18,00 · '+course.meters.toFixed(1).replace('.',',')+' m')
+        await captureReplay('finish-'+width)
+        await stops.getByRole('button',{name:'50 %',exact:true}).tap()
+        await captureReplay(width)
       }
       await slider.press('End')
       assert.equal(await slider.inputValue(),'18000')
@@ -1183,6 +1210,13 @@ try {
       assert.deepEqual(checks,expected)
       await captureResume('verified')
       await openReplay()
+      assert.ok(isDeepStrictEqual(await readReplay(),original),'Course or playback marks changed on return')
+      await stops.getByRole('button',{name:'50 %',exact:true}).tap()
+      assert.equal(await slider.inputValue(),'9000')
+      assert.equal(await slider.getAttribute('aria-valuetext'),original.marks[2].split(' · ').reverse().join(' · '))
+      await slider.press('Home')
+      assert.equal(await slider.inputValue(),'0')
+      assert.deepEqual(await calls(),beforeResume)
       console.log('Private course checked again after page restore, 18 s preserved, replay reopened manually at zero')
 
       // A ghost is a comparison, not permission to save a new personal best.

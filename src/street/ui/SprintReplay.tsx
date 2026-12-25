@@ -3,7 +3,7 @@ import { ChevronsRight, Flag, Maximize2, X, Pause, Play } from 'lucide-react'
 import { ReplayStart, nextReplaySpeed, replaySpeed, watchReplay, type ReplayRate } from '../motion/replayClock'
 import { replayLaunch } from '../motion/replayLaunch'
 import { replayComparison } from '../motion/replayComparison'
-import { courseStops, crossing, replaySplits, sectionTimes, pairedSections } from '../motion/replaySections'
+import { courseReplayFrame, courseStops, crossing, replayDistance, replaySplits, sectionTimes, pairedSections } from '../motion/replaySections'
 import PairLane, {laneMetres, lanePosition} from './PairLane.tsx'
 import ReplayRunner from '../motion/ReplayRunner'
 import RouteTrace from '../RouteTrace'
@@ -33,8 +33,6 @@ export type SprintReplayProps = {
   label?:string
   onGhostClose?:()=>void
 }
-
-const replayDistance=(m:number)=>m.toFixed(1).replace('.',',')+' m'
 
 function SprintLane({outfit,m,distance,progress,goTo,expanded,follow,ready,model}:{model:ReplayStart,ready:number,follow:boolean,expanded:boolean,outfit:Look|undefined,m:number,distance:number,progress:ReturnType<typeof lanePosition>,goTo:(m:number)=>void}){
   const canvas=useRef<HTMLCanvasElement>(null)
@@ -171,7 +169,9 @@ function ReplayTimeline({points,distance,ms,ghost,rivalLook,externalGhost,userId
   // follow the account runner. Full screen also exposes the other lane.
   const duration=pair?.durationMs??ms
   const firstFinishMs=pair?.firstFinishMs
-  const elapsed=Math.min(duration,Math.max(0,stamp))
+  // A range input rounds fractional values to its nearest step. Never let
+  // the course thumb reach a checkpoint ahead of the playback clock.
+  const elapsed=Math.min(duration,Math.max(0,onCourse?Math.floor(stamp):stamp))
   useLayoutEffect(()=>{
     // Never carry the start animation or a rival's longer finish into the
     // local timeline. Follow committed frames and local seeks, not wall time.
@@ -216,10 +216,11 @@ function ReplayTimeline({points,distance,ms,ghost,rivalLook,externalGhost,userId
   if(!points || points.length<2)return <p>Keine vollständige Spur für das Replay.</p>
   // Use one observation for the lead, both readouts and both poses.
   const frame=pair?.at(elapsed)
-  const m=frame?.ownM??launch?.metersAt(elapsed)??atTime(points,elapsed)
+  const course=onCourse?courseReplayFrame(points,stops,elapsed):null
+  const m=course?.m??frame?.ownM??launch?.metersAt(elapsed)??atTime(points,elapsed)
   const rivalLabel=mode==='duel'?'Rivale':'Ghost'
   const progress=lanePosition(m,distance,elapsed>=ms)
-  const position=pair&&frame?comparisonLabel(pair,frame,elapsed,rivalLabel):canExpand?progress.label:replayDistance(m)
+  const position=pair&&frame?comparisonLabel(pair,frame,elapsed,rivalLabel):canExpand?progress.label:course?.label??replayDistance(m)
   const spokenPosition=canExpand&&!pair?progress.spoken:position
   const jump=(time:number)=>{
     toggle(false)
