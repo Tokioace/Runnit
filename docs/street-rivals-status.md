@@ -4,6 +4,12 @@ Stand 25. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Kontaktsperre und private Termine
+
+Die öffentlichen Schnittstellen können auch nach einem teilweisen Zurücksetzen des Servers noch vorhanden sein. Die [Uploadprüfung](../db/release-candidates/street_contract_preflight.sql) prüft deshalb zusätzlich die fünf privaten Trigger für Direktnachrichten, Terminlöschung, Check-in, Crew-Austritt und die Aktualisierung der Mitgliederliste. Auch die Zugriffsrechte der sechs zugehörigen Tabellen zählen. Die Kennung `runnit/street-v7` ersetzt die bisherige Serverantwort. App-Identität und Buildnummer bleiben unverändert.
+
+Die [isolierten Tests](street-qa.md#kontaktsperre-vor-dem-upload) ändern ausschließlich synthetische Datenbanken. Die Prüfung mit zwei angemeldeten Teilnehmern auf dem freigegebenen System steht aus.
+
 ## Sprint und Duell beim App-Wechsel
 
 Die [Unterbrechung beim Streckentraining](https://github.com/Tokioace/Runnit/commit/afc1b1029c3b8590d1fd816fd95a48e7a0fb629a) und die Sprintmessung verwenden dieselben Signale von iOS und WebKit. Bei einer App-Pause verwirft der Solo- oder Ghost-Lauf die Startvorbereitung und stoppt eine laufende Messung. Im Duell bleibt die gemeinsame Uhr maßgeblich. Eine Pause trennt die GPS- und Bewegungsdaten vor und nach dem Wechsel. Eine einzelne Rückkehrmeldung schützt auch dann vor falscher Kontinuität, wenn die App keine Pause gemeldet hat.

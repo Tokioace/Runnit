@@ -52,11 +52,70 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE EXECUTE ON FUNCTIONS FROM servi
 SET LOCAL ROLE anon;
 DO $available$
 BEGIN
- IF public.runnit_street_capability() IS DISTINCT FROM 'runnit/street-v6'
+ IF public.runnit_street_capability() IS DISTINCT FROM 'runnit/street-v7'
  THEN RAISE EXCEPTION 'No anonymous Street capability'; END IF;
 END
 $available$;
 RESET ROLE;
+-- Only this guarded synthetic restore. A partial rollback must revoke
+-- approval even when all 16 public functions are still present.
+CREATE FUNCTION pg_temp.check_contact_cleanup() RETURNS void LANGUAGE plpgsql AS $check$
+BEGIN
+ SET LOCAL ROLE anon;
+ IF public.runnit_street_capability() IS NOT NULL
+ THEN RAISE EXCEPTION 'Missing private contact cleanup went undetected'; END IF;
+ RESET ROLE;
+END
+$check$;
+SAVEPOINT contact_cleanup;
+ALTER TABLE runnit_private.rival_contacts DISABLE TRIGGER rival_messages_contact_changed;
+SELECT pg_temp.check_contact_cleanup();
+ROLLBACK TO SAVEPOINT contact_cleanup;
+ALTER TABLE runnit_private.rival_contacts DISABLE TRIGGER rival_duel_plans_contact_changed;
+SELECT pg_temp.check_contact_cleanup();
+ROLLBACK TO SAVEPOINT contact_cleanup;
+ALTER TABLE runnit_private.rival_duel_plans DISABLE TRIGGER rival_duel_retired;
+SELECT pg_temp.check_contact_cleanup();
+ROLLBACK TO SAVEPOINT contact_cleanup;
+ALTER TABLE runnit_private.rival_contacts DISABLE TRIGGER rival_crews_contact_changed;
+SELECT pg_temp.check_contact_cleanup();
+ROLLBACK TO SAVEPOINT contact_cleanup;
+ALTER TABLE runnit_private.rival_crew_guests DISABLE TRIGGER rotate_crew_revision;
+SELECT pg_temp.check_contact_cleanup();
+ROLLBACK TO SAVEPOINT contact_cleanup;
+CREATE OR REPLACE TRIGGER rival_messages_contact_changed AFTER UPDATE ON runnit_private.rival_contacts
+ FOR EACH ROW WHEN (OLD.accepted AND NOT NEW.accepted)
+ EXECUTE FUNCTION runnit_private.purge_rival_messages();
+SELECT pg_temp.check_contact_cleanup();
+ROLLBACK TO SAVEPOINT contact_cleanup;
+CREATE OR REPLACE TRIGGER rival_crews_contact_changed AFTER UPDATE ON runnit_private.rival_contacts
+ FOR EACH ROW EXECUTE FUNCTION runnit_private.retire_crew_pair();
+SELECT pg_temp.check_contact_cleanup();
+ROLLBACK TO SAVEPOINT contact_cleanup;
+CREATE OR REPLACE FUNCTION runnit_private.purge_rival_duel_plans()
+ RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER SET search_path='pg_catalog'
+ AS $stale$ BEGIN RETURN NULL; END $stale$;
+SELECT pg_temp.check_contact_cleanup();
+ROLLBACK TO SAVEPOINT contact_cleanup;
+GRANT EXECUTE ON FUNCTION runnit_private.rotate_crew_revision() TO authenticated;
+SELECT pg_temp.check_contact_cleanup();
+ROLLBACK TO SAVEPOINT contact_cleanup;
+ALTER TABLE runnit_private.rival_duel_arrivals DISABLE ROW LEVEL SECURITY;
+SELECT pg_temp.check_contact_cleanup();
+ROLLBACK TO SAVEPOINT contact_cleanup;
+GRANT SELECT (body) ON runnit_private.rival_messages TO authenticated;
+SELECT pg_temp.check_contact_cleanup();
+ROLLBACK TO SAVEPOINT contact_cleanup;
+RELEASE SAVEPOINT contact_cleanup;
+SET LOCAL ROLE anon;
+DO $cleanup_restored$
+BEGIN
+ IF public.runnit_street_capability() IS DISTINCT FROM 'runnit/street-v7'
+ THEN RAISE EXCEPTION 'Street capability missing after contact cleanup recovery'; END IF;
+END
+$cleanup_restored$;
+RESET ROLE;
+\echo [street-contact] rejected 11 cleanup changes and confirmed recovery
 SAVEPOINT missing_course;
 ALTER FUNCTION public.save_private_course(uuid,uuid,text,jsonb,uuid) RENAME TO missing_private_course;
 SET LOCAL ROLE anon;
@@ -338,7 +397,7 @@ RELEASE SAVEPOINT stale_body;
 SET LOCAL ROLE anon;
 DO $recovered$
 BEGIN
- IF public.runnit_street_capability() IS DISTINCT FROM 'runnit/street-v6'
+ IF public.runnit_street_capability() IS DISTINCT FROM 'runnit/street-v7'
  THEN RAISE EXCEPTION 'Street capability unavailable after restoring reviewed implementations'; END IF;
 END
 $recovered$;

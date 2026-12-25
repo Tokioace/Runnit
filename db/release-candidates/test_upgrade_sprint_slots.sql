@@ -399,7 +399,17 @@ SAVEPOINT street_upgrade;
 DO $street_installed$
 BEGIN
  IF (SELECT all_signatures_match FROM sprint_street_contract) IS DISTINCT FROM true
- THEN RAISE EXCEPTION 'Street API after sprint upgrade: %',(SELECT function_status FROM sprint_street_contract); END IF;
+ THEN
+  -- The expected predicates use the PostgreSQL 17 catalog rendering.
+  -- Report only synthetic trigger definitions if that rendering changes.
+  IF (SELECT function_status->>'rival_contacts' FROM sprint_street_contract)='contact-cleanup' THEN
+   RAISE NOTICE 'Synthetic cleanup triggers %',(SELECT jsonb_agg(pg_get_triggerdef(oid) ORDER BY tgname)
+    FROM pg_trigger WHERE NOT tgisinternal AND tgrelid IN
+     ('runnit_private.rival_contacts'::regclass,'runnit_private.rival_duel_plans'::regclass,
+      'runnit_private.rival_crew_guests'::regclass));
+  END IF;
+  RAISE EXCEPTION 'Street API after sprint upgrade: %',(SELECT function_status FROM sprint_street_contract);
+ END IF;
  IF (SELECT count(*) FROM sprint_fixture_transition t,LATERAL jsonb_each(to_jsonb(t))
      WHERE value='true'::jsonb)<>16
  THEN RAISE EXCEPTION 'Combined upgrade failed sprint checks: %',(SELECT to_jsonb(t) FROM sprint_fixture_transition t); END IF;

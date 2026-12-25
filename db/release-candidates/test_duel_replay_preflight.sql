@@ -20,7 +20,7 @@ BEGIN
  SET LOCAL ROLE anon;
  IF public.runnit_replay_capability() IS DISTINCT FROM
     (CASE WHEN item IS NULL THEN 'runnit/replay-v2'::text END)
- OR public.runnit_street_capability() IS DISTINCT FROM 'runnit/street-v6'
+ OR public.runnit_street_capability() IS DISTINCT FROM 'runnit/street-v7'
  THEN RAISE EXCEPTION 'Unexpected anonymous replay or Street verdict for %', item; END IF;
  RESET ROLE;
  IF report.replay_match IS DISTINCT FROM (item IS NULL)

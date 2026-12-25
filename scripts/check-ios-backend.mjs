@@ -69,7 +69,7 @@ export async function checkTestBackend(config,request=fetch,{internalBeta=false,
   await confirm('runnit_sprint_capability',client,'Current sprint contract unconfirmed on RUNNIT-BETA');
   // The sprint upgrade can succeed before courses and rivals are installed.
   // Read only a catalog verdict. Never invoke account RPCs from the build.
-  if(upload)await confirm('runnit_street_capability','runnit/street-v6','Street services unconfirmed on RUNNIT-BETA');
+  if(upload)await confirm('runnit_street_capability','runnit/street-v7','Street services unconfirmed on RUNNIT-BETA');
   if(replay)await confirm('runnit_replay_capability','runnit/replay-v2','Shared replay unconfirmed on RUNNIT-BETA');
  }
 }

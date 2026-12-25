@@ -54,6 +54,24 @@ class RivalUpgradeProbeTest(unittest.TestCase):
         self.assertEqual(len(expected), 16)
         self.assertEqual(set(expected), functions)
 
+    def test_contact_cleanup_pins_the_five_private_trigger_bodies(self):
+        inventory = (SOURCE / 'street_contract_preflight.sql').read_text()
+        restore = (SOURCE / 'test_sprint_restored_upgrade.sql').read_text()
+        for file, routine, tag, trigger in (
+            ('rival_messages', 'purge_rival_messages', 'purge', 'rival_messages_contact_changed'),
+            ('rival_duel_plans', 'purge_rival_duel_plans', 'purge', 'rival_duel_plans_contact_changed'),
+            ('rival_duel_start', 'retire_duel_arrivals', 'retire', 'rival_duel_retired'),
+            ('rival_crews', 'retire_crew_pair', 'retire', 'rival_crews_contact_changed'),
+            ('rival_crews', 'rotate_crew_revision', 'rotate', 'rotate_crew_revision'),
+        ):
+            with self.subTest(routine=routine):
+                _, body, _ = (SOURCE / (file + '.sql')).read_bytes().split(('$' + tag + '$').encode())
+                self.assertIn(hashlib.sha256(body).hexdigest(), inventory)
+                self.assertIn("'" + routine + "'", inventory)
+                self.assertIn("'" + trigger + "'", inventory)
+                self.assertIn('DISABLE TRIGGER ' + trigger + ';', restore)
+        self.assertIn("THEN 'contact-cleanup'", inventory)
+
     def test_training_and_duel_entry_require_the_same_reviewed_lock(self):
         inventory = (SOURCE / 'street_contract_preflight.sql').read_text()
         source = (SOURCE / 'route_training_slots.sql').read_bytes()

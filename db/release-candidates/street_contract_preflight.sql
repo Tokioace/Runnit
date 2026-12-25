@@ -108,6 +108,57 @@ WITH expected(fn, signature, arguments, result_type, defaults, body_hash, delega
     AND pg_catalog.regexp_replace(pg_catalog.pg_get_expr(pol.polwithcheck,d.oid),'[[:space:]]','','g')
      ='((target_distance_m=ANY(ARRAY[50,60,100]))AND((target_distance_m<>60)ORrunnit_session_private.supports_sprint_60())ANDrunnit_session_private.can_enter_duel())'
   ) AS ready
+), cleanup_rules(tbl,trigger_name,fn,events,definer,body_hash) AS (
+ -- PostgreSQL tgtype includes the row bit (1), insert (4), delete (8)
+ -- and update (16). All five handlers run after the change.
+ VALUES
+   ('rival_contacts','rival_messages_contact_changed','purge_rival_messages',17,false,
+    'a81bed7a18860097caf5437885ab04162802c5239541aaf7120bcf27ca3cc22c'),
+   ('rival_contacts','rival_duel_plans_contact_changed','purge_rival_duel_plans',17,false,
+    'ed0a351d92a2e939a8417a6cf9b4a6b64da14b3c8e6eb154873818e0c99c0267'),
+   ('rival_duel_plans','rival_duel_retired','retire_duel_arrivals',17,false,
+    '2457731377f75af8b37b9555e3739513187608eaee2abb3836c627d6f90ada89'),
+   ('rival_contacts','rival_crews_contact_changed','retire_crew_pair',25,true,
+    '178ba21fe2aba0d07d18938e5730ae945ad7fb6324aea87d2e9651f074c745e6'),
+   ('rival_crew_guests','rotate_crew_revision','rotate_crew_revision',29,true,
+    'f12cf8163ea51aa7ce4c0e0ff08f825d0d7951b7ff1ec117c8f535810712757d')
+), cleanup_tables AS (
+ SELECT c.oid,c.relname,c.relnamespace,c.relowner
+ FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+ WHERE n.nspname='runnit_private' AND c.relname IN
+   ('rival_contacts','rival_messages','rival_duel_plans','rival_duel_arrivals','rival_crews','rival_crew_guests')
+   AND c.relkind='r' AND c.relpersistence='p' AND c.relrowsecurity
+   AND c.relowner=pg_catalog.to_regrole('postgres')
+   AND NOT EXISTS (SELECT FROM pg_catalog.aclexplode(c.relacl) a WHERE a.grantee<>c.relowner)
+   AND NOT EXISTS (SELECT FROM pg_catalog.pg_attribute col WHERE col.attrelid=c.oid
+                   AND col.attnum>0 AND NOT col.attisdropped AND col.attacl IS NOT NULL)
+   AND NOT EXISTS (SELECT FROM pg_catalog.pg_publication_tables p
+                   WHERE p.schemaname=n.nspname AND p.tablename=c.relname)
+), cleanup_ready AS (
+ -- The public contact endpoint can still match after a partial rollback
+ -- leaves private conversations, plans or crew access behind. Inspect only
+ -- the catalog, including the exact PG17 predicates and their grouping.
+ SELECT (SELECT count(*)=6 FROM cleanup_tables) AND count(*)=5 AS ready
+ FROM cleanup_rules r JOIN cleanup_tables c ON c.relname=r.tbl
+ JOIN pg_catalog.pg_trigger t ON t.tgrelid=c.oid AND t.tgname=r.trigger_name
+ JOIN pg_catalog.pg_proc f ON f.oid=t.tgfoid AND f.pronamespace=c.relnamespace AND f.proname=r.fn
+ WHERE NOT t.tgisinternal AND t.tgenabled='O' AND t.tgtype=r.events AND t.tgnargs=0
+   AND pg_catalog.cardinality(t.tgattr)=0 AND t.tgconstraint=0
+   AND f.proowner=c.relowner AND f.prokind='f' AND f.pronargs=0 AND NOT f.proretset
+   AND f.prorettype='trigger'::regtype AND f.prosecdef=r.definer AND f.provolatile='v'
+   AND NOT f.proisstrict AND NOT f.proleakproof AND f.proparallel='u'
+   AND f.prolang=(SELECT oid FROM pg_catalog.pg_language WHERE lanname='plpgsql')
+   AND f.proconfig=ARRAY['search_path=pg_catalog']
+   AND pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(f.prosrc,'UTF8')),'hex')=r.body_hash
+   AND NOT EXISTS (SELECT FROM pg_catalog.aclexplode(coalesce(f.proacl,pg_catalog.acldefault('f',f.proowner))) a
+                   WHERE a.grantee<>f.proowner)
+   AND CASE WHEN r.events<>17 THEN t.tgqual IS NULL
+       ELSE t.tgqual IS NOT NULL AND
+         pg_catalog.split_part(pg_catalog.split_part(pg_catalog.pg_get_triggerdef(t.oid),' WHEN (',2),') EXECUTE',1)
+           = CASE WHEN r.tbl='rival_contacts' THEN
+               '(old.accepted AND ((NOT new.accepted) OR new.stopped_lo OR new.stopped_hi OR (new.revision_lo IS DISTINCT FROM old.revision_lo) OR (new.revision_hi IS DISTINCT FROM old.revision_hi)))'
+             ELSE '((old.state = ''accepted''::text) AND ((new.state <> ''accepted''::text) OR (new.revision <> old.revision)))' END
+       END
 ), contract AS (
  SELECT e.fn,
    CASE WHEN p.oid IS NULL THEN 'missing-signature'
@@ -167,6 +218,8 @@ WITH expected(fn, signature, arguments, result_type, defaults, body_hash, delega
           OR pg_catalog.has_function_privilege('authenticated',p.oid,'EXECUTE WITH GRANT OPTION') THEN 'unexpected-grants'
         WHEN e.fn='route_training_slot' AND (SELECT ready FROM training_ready) IS NOT TRUE
           THEN 'training-access'
+        WHEN e.fn='rival_contacts' AND (SELECT ready FROM cleanup_ready) IS NOT TRUE
+          THEN 'contact-cleanup'
         -- The app reads courses directly after a save or deletion. Matching
         -- RPCs can survive a partial rollback of the table or its policies.
         -- Resolve by name at call time, including on the pre-upgrade schema.
