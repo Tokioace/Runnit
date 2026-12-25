@@ -1,4 +1,4 @@
--- Disposable independent 951 restore only, after the 60 m duel and appointment.
+-- Disposable 951 restore or its private PostgREST fixture after the 60 m duel.
 -- Keep real transaction boundaries for start_at, statement_timestamp and created_at.
 \set ON_ERROR_STOP on
 SET test.meters=:'meters';
@@ -7,7 +7,9 @@ DECLARE
  m integer:=current_setting('test.meters')::integer;
  expected integer:=CASE WHEN m=50 THEN 2 ELSE 3 END;
 BEGIN
- IF current_database()<>'runnit_951_restored' OR current_user<>'postgres'
+ IF (current_database()<>'runnit_951_restored' AND
+     (current_database()<>'runnit_http_fixture' OR to_regprocedure('public.runnit_http_identity()') IS NULL))
+ OR current_user<>'postgres'
  OR inet_client_addr() IS NOT NULL OR to_regnamespace('runnit_rehearsal_fixture') IS NULL
  OR public.runnit_test_erasure_gate() IS NOT TRUE OR m NOT IN (50,100)
  OR (SELECT count(*) FROM auth.users)<>2 OR (SELECT count(*) FROM auth.sessions)<>2

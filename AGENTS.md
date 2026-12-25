@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Den [Verlauf nach dem Replay-Widerruf](docs/street-qa.md#drei-distanzen-nach-dem-widerruf) für 50, 60 und 100 m auf beiden Konten prüfen. Die HTTP-Probe nutzt ausschließlich die vorhandene isolierte Testdatenbank. Auf zwei iPhones bleiben die Wiederaufnahme nach App-Wechsel, die Zielzeiten und die Freigabe der Profil-Looks offen.
+
 Vor der Signierung den [iOS-Bestand bei Apple](docs/ios-native-preview.md#bestand-vor-dem-upload) prüfen. Die höchste belegte Nummer über alle iOS-Versionen und den tatsächlichen externen Status von 951 getrennt feststellen. Laufnummern der Projektvorbereitung sind kein Uploadnachweis. Die privaten Abfragen senden keine Einladungen.
 
 Beim [Check-in auf kleinen Displays](docs/street-qa.md#check-in-auf-kleinen-displays) die Rückkehr zum Termin auch bei abgelehntem Check-in kontrollieren. Auf dem iPhone besonders auf die untere Navigation, die sicheren Bildschirmränder und größere Systemschrift achten.

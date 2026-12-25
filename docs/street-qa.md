@@ -1,5 +1,13 @@
 # Lokale Abnahme für Street Rivals
 
+## Drei Distanzen nach dem Widerruf
+
+1. In der bestehenden isolierten SQL-Prüfung ergänzt [test-sprint-http.sh](../scripts/test-sprint-http.sh) vor dem HTTP-Zugriff zwei abgeschlossene Duelle über das vorhandene [SQL-Szenario](../db/release-candidates/test_sprint_mixed_finishes.sql). Beim 50-m-Lauf startet die ältere App als Gastgeber, beim 100-m-Lauf als Herausforderer. Der ursprüngliche Testbestand bleibt für den Vergleich erhalten.
+2. Beide Testkonten lesen die Ergebnisse über PostgREST. Über 50 m gewinnt der Herausforderer mit 7,50 gegen 7,51 s, über 60 m der Gastgeber mit 9,001 gegen 9,002 s und über 100 m der Gastgeber mit 14,01 gegen 14,02 s. Gastzugriff und eine fehlende Sitzung dürfen keine Ergebnispaare liefern.
+3. [Gemeinsames Replay](../scripts/qa-replay-http.mjs) mit und ohne Profil-Look vergleichen. Im letzten Abschnitt liegen über 50 m nur für den Gastgeber 1.885 ms vor und über 60 m nur für den Herausforderer 2.252 ms. Keine Abschnittswertung bei fehlender Beobachtung. Über 100 m müssen beide Seiten den Gastgeber mit 3.380 gegenüber 3.520 ms vorn sehen.
+4. Nach dem Widerruf dürfen weder Laufspuren noch Sitzungskennzeichen übrig bleiben. Die acht Ergebniszeilen einschließlich der beiden archivierten Belege und beide Profile müssen unverändert sein. [Einzelabruf und Sammelabruf](../scripts/qa-duel-finish-http.mjs) müssen dieselben drei sichtbaren Duelle, persönlichen Bestzeiten sowie zwei Siege für den Gastgeber und einen für den Herausforderer ergeben. Den Sammelabruf in der App dafür nicht aktivieren.
+5. Auf zwei iPhones zusätzlich während des Replays die App wechseln. Nach Widerruf und Neustart kontrollieren, dass die freigegebene Ansicht verschwindet und die eigenen Ergebnisse weiterhin stimmen. Die isolierte Probe verwendet synthetische Sitzungen und Laufspuren.
+
 ## Bestand vor dem Signieren
 
 1. `node --test tests/testflightAvailability.test.mjs` mit simulierten Antworten ausführen. Die [Vorprüfung](ios-native-preview.md#bestand-vor-dem-upload) liest ausschließlich die iOS-Buildliste. Die Reihenfolge darf sich ändern. Eine höhere interne, abgelaufene oder noch verarbeitete Nummer muss im Vergleich erhalten bleiben.

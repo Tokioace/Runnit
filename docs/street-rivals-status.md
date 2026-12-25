@@ -4,6 +4,10 @@ Stand 25. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## 1v1 über alle drei Sprintdistanzen
+
+Die [isolierte Prüfung](street-qa.md#drei-distanzen-nach-dem-widerruf) verbindet die 50- und 100-m-Zieleinläufe aus dem Mischbetrieb der beiden App-Stände mit dem 60-m-Fotofinish. Beide Testkonten öffnen die Replays mit getrennter Zustimmung zum Profil-Look und lesen nach dem Widerruf die Ergebnisse, Siege und Bestzeiten erneut. Die Fortschrittsdaten im Replay sind simuliert. Die Prüfung umfasst weder Live-Konten noch eine Messung im Freien.
+
 ## TestFlight vor der Signierung
 
 Die [Bestandsprüfung](ios-native-preview.md#bestand-vor-dem-upload) ist bereits vor dem ersten Upload von 1.1 möglich. Der Betreiber kann den iOS-Bestand am iPhone nachsehen oder zwei rein lesende Abfragen auswerten. Vor dem Nummernvergleich bleiben auch interne und abgelaufene Builds berücksichtigt. Die [Tests](street-qa.md#bestand-vor-dem-signieren) verwenden simulierte Antworten. Der tatsächliche Apple-Bestand, die Signierung und der externe Zugang bleiben offen.

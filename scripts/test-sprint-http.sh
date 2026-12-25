@@ -71,8 +71,21 @@ GRANT EXECUTE ON FUNCTION public.runnit_http_identity() TO authenticated,anon;
 SQL
 } | psql_fixture runnit_http_fixture
 
-# Only the disposable clone may run this maintenance heartbeat. Preserve
-# the exact four sprint receipts and both profiles across all HTTP activity.
+# Check the original four receipts independently of the two new races.
+original_receipts() {
+  psql_fixture "$1" <<'SQL' | sha256sum
+SELECT jsonb_agg(r ORDER BY r.duel_id,r.user_id) FROM public.duel_results r
+JOIN public.duels d ON d.id=r.duel_id WHERE d.target_distance_m IN (60,75);
+SQL
+}
+original=$(original_receipts runnit_951_restored)
+# Finish the other two distances using the same two synthetic accounts and
+# the existing mixed-client script. Keep the primary 951 restore unchanged.
+for meters in 50 100; do
+  docker exec --user postgres "$db" psql -X -qAtw -U postgres -d runnit_http_fixture \
+    -v ON_ERROR_STOP=1 -v meters="$meters" -f /tmp/db/release-candidates/test_sprint_mixed_finishes.sql
+done
+# Preserve all eight sprint receipts and both profiles across HTTP activity.
 evidence() {
   psql_fixture runnit_http_fixture <<'SQL' | sha256sum
 SELECT jsonb_agg(r ORDER BY duel_id,user_id) FROM public.duel_results r;
@@ -84,14 +97,14 @@ psql_fixture runnit_http_fixture <<'SQL'
 DO $guard$
 BEGIN
  IF current_database()<>'runnit_http_fixture' OR inet_client_addr() IS NOT NULL
- OR (SELECT count(*) FROM public.duel_results)<>4 OR (SELECT count(*) FROM public.users)<>2
+ OR (SELECT count(*) FROM public.duel_results)<>8 OR (SELECT count(*) FROM public.users)<>2
  OR EXISTS(SELECT FROM runnit_private.duel_replays)
  OR EXISTS(SELECT FROM runnit_private.duel_replay_sweep)
  OR EXISTS(SELECT FROM runnit_private.rival_contacts)
  OR EXISTS(SELECT FROM runnit_private.rival_messages)
  OR EXISTS(SELECT FROM runnit_private.rival_reports)
  OR EXISTS(SELECT FROM runnit_private.rival_report_policy WHERE enabled)
- THEN RAISE EXCEPTION 'Expected two duels and unused replay storage'; END IF;
+ THEN RAISE EXCEPTION 'Expected four duels and unused replay storage'; END IF;
  IF runnit_private.cleanup_duel_replays() IS DISTINCT FROM 0
  THEN RAISE EXCEPTION 'Unexpected replay backlog'; END IF;
  -- Model a short moderation window on the networkless copy only.
@@ -125,6 +138,7 @@ done
 [[ -S $work/socket/rest.sock ]] || { echo 'Isolated PostgREST did not start' >&2; exit 1; }
 timeout 45s node "$(dirname "$0")/qa-sprint-http.mjs" "$work/socket/rest.sock"
 [[ $(evidence) == "$before" ]]
+[[ $(original_receipts runnit_http_fixture) == "$original" ]]
 [[ $(psql_fixture runnit_http_fixture <<'SQL'
 SELECT NOT EXISTS(SELECT FROM runnit_private.rival_messages)
  AND NOT EXISTS(SELECT FROM runnit_private.rival_inbox_seen)
@@ -140,9 +154,9 @@ SELECT NOT EXISTS(SELECT FROM runnit_private.rival_messages)
 SQL
 ) == t ]]
 [[ $(psql_fixture runnit_http_fixture <<'SQL'
-SELECT count(*)=1 AND bool_and(r.run_lo IS NULL AND r.run_hi IS NULL
-  AND r.tag_lo IS NULL AND r.tag_hi IS NULL AND d.target_distance_m IS NOT DISTINCT FROM 60)
+SELECT array_agg(d.target_distance_m::integer ORDER BY d.target_distance_m)=ARRAY[50,60,100]
+  AND bool_and(r.run_lo IS NULL AND r.run_hi IS NULL AND r.tag_lo IS NULL AND r.tag_hi IS NULL)
 FROM runnit_private.duel_replays r LEFT JOIN public.duels d ON d.id=r.duel_id;
 SQL
 ) == t ]]
-echo '[replay-http] private traces cleared after withdrawal, both profiles and four results unchanged'
+echo '[replay-http] private traces cleared on all three distances, both profiles and eight results unchanged'
