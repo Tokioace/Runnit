@@ -93,13 +93,13 @@ function validateBuild(result, {app, build, groups, version}) {
     }
   }
   requireCheck(remaining.size === 0, 'Mindestens eine vorgesehene externe Gruppe fehlt.');
-  return {id:row.id, expires, reviewId:review?.id ?? null,
+  return {id:row.id, version, build, expires, reviewId:review?.id ?? null,
     releaseId:rel.preReleaseVersion.data.id, detailId:rel.buildBetaDetail.data.id};
 }
 
-// After handover only. The candidate query cannot see 951 or a parallel
-// release because it filters by both build number and marketing version.
-async function verifyOnlyActive(read, {app, build}, candidate) {
+// A version-filtered query cannot detect another active build. During
+// handover require the exact pair, and after cutover just the successor.
+async function verifyActiveBuilds(read, app, required) {
   const limit = 200;
   const list = await read('builds', {
     'filter[app]':app, 'filter[preReleaseVersion.platform]':'IOS',
@@ -126,8 +126,9 @@ async function verifyOnlyActive(read, {app, build}, candidate) {
       attr.buildAudienceType === 'APP_STORE_ELIGIBLE', 'Buildliste widersprüchlich.');
     seen.add(row.id);
     details.add(rel.buildBetaDetail.data.id);
-    if (row.id === candidate.id) {
-      requireCheck(attr.version === build && release.version === version &&
+    const candidate = required.find(resource => resource.id === row.id);
+    if (candidate) {
+      requireCheck(attr.version === candidate.build && release.version === candidate.version &&
         rel.preReleaseVersion.data.id === candidate.releaseId && rel.buildBetaDetail.data.id === candidate.detailId &&
         expiration(attr.expirationDate) === candidate.expires && detail.externalBuildState === 'IN_BETA_TESTING',
         'Ausgewählter Build in der Gesamtliste nicht bestätigt.');
@@ -136,7 +137,7 @@ async function verifyOnlyActive(read, {app, build}, candidate) {
       requireCheck(inactiveStates.has(detail.externalBuildState), 'Externer Buildstatus unbekannt.');
     }
   }
-  requireCheck(seen.has(candidate.id), 'Ausgewählter Build fehlt in der Gesamtliste.');
+  requireCheck(required.every(resource => seen.has(resource.id)), 'Ausgewählter Build fehlt in der Gesamtliste.');
 }
 
 // A relationship alone provides no evidence of an invitation. Only explicit
@@ -214,7 +215,8 @@ export async function checkTestFlight(args, token, request = fetch) {
   if (old) requireCheck(old.id !== before.id && old.releaseId !== before.releaseId &&
     old.detailId !== before.detailId && (!old.reviewId || old.reviewId !== before.reviewId),
     'Die beiden TestFlight-Builds sind nicht eindeutig getrennt.');
-  if (expected.onlyActive) await verifyOnlyActive(read, expected, before);
+  const required = old ? [before, old] : expected.onlyActive ? [before] : null;
+  if (required) await verifyActiveBuilds(read, expected.app, required);
   let groupsWithObservedAcceptance = 0;
   for (const id of expected.groups) {
     if (expected.invitations) {
@@ -232,14 +234,14 @@ export async function checkTestFlight(args, token, request = fetch) {
   // resource and every assignment before reporting the distribution state.
   if (old) await inspect(previous, old);
   const {expires, reviewId} = await inspect(expected, before);
-  if (expected.onlyActive) await verifyOnlyActive(read, expected, before);
+  if (required) await verifyActiveBuilds(read, expected.app, required);
   const checked = Date.now();
   requireCheck(expires > checked && (!old || old.expires > checked), 'TestFlight-Build während der Prüfung abgelaufen.');
   return {bundle, version, build:expected.build, checkedAt:new Date(checked).toISOString(),
     expiresAt:new Date(expires).toISOString(), externalBuildState:'IN_BETA_TESTING',
     review:reviewId ? 'APPROVED' : null, assignedExternalGroupsWithMembers:expected.groups.length,
     ...(old ? {previousExternalBuild:{...predecessor,expiresAt:new Date(old.expires).toISOString()},
-      sameExternalGroups:true} : {}),
+      sameExternalGroups:true, activeExternalIOSBuildCount:required.length} : {}),
     ...(expected.invitations ? {groupsWithObservedAcceptance} : {}),
     ...(expected.onlyActive ? {onlyActiveExternalIOSBuild:true} : {})};
 }

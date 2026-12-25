@@ -292,12 +292,14 @@ function handover(){
     const resource=old.result.included.find(x=>x.type===ref.type&&x.id===ref.id);
     ref.id=resource.id=id;
   }
-  rename('preReleaseVersion','previous-release');
-  rename('buildBetaDetail','previous-detail');
+  rename('preReleaseVersion','older-release');
+  rename('buildBetaDetail','older-detail');
   rename('betaAppReviewSubmission','previous-review');
+  d.oldState.externalBuildState='IN_BETA_TESTING';
+  d.old.attributes.expirationDate=old.attributes.expirationDate;
   const request=async(url,init)=>{
     const build=url.searchParams.get('filter[version]');
-    order.push(build??'group');
+    order.push(build??(url.pathname==='/v1/builds'?'inventory':'group'));
     if(build!=='951')return d.request(url,init);
     assert.equal(url.origin,'https://api.appstoreconnect.apple.com');
     assert.equal(url.pathname,'/v1/builds');
@@ -310,7 +312,7 @@ function handover(){
     assert.equal(init.headers.Authorization,'Bearer '+token);
     return Response.json(old.result);
   };
-  return {...d,old,order,rename,request};
+  return {...d,listedOld:d.old,old,order,rename,request};
 }
 
 test('handover checks 1.0 (951) and 1.1 on either side of one invitation read per group',async()=>{
@@ -320,15 +322,60 @@ test('handover checks 1.0 (951) and 1.1 on either side of one invitation read pe
   d.old.relationships.betaAppReviewSubmission.data=null;
   d.testers.set('group-two',members('INVITED'));
   const report=await checkTestFlight(handoverArgs,token,d.request);
-  assert.deepEqual(d.order,[args[1],'951','group','group','951',args[1]]);
+  assert.deepEqual(d.order,[args[1],'951','inventory','group','group','951',args[1],'inventory']);
   assert.deepEqual(d.groups,args.slice(2));
-  assert.deepEqual(d.reads,[]);
+  assert.deepEqual(d.reads,[0,2]);
   assert.equal(report.build,args[1]);
   assert.equal(report.sameExternalGroups,true);
+  assert.equal(report.activeExternalIOSBuildCount,2);
   assert.deepEqual(report.previousExternalBuild,{version:'1.0',build:'951',expiresAt:d.old.attributes.expirationDate});
   assert.equal(report.groupsWithObservedAcceptance,1);
   assert.equal(report.onlyActiveExternalIOSBuild,undefined);
-  assert.doesNotMatch(JSON.stringify(report),/private-tester|group-one|group-two|previous-detail|fixture|2345678910/);
+  assert.doesNotMatch(JSON.stringify(report),/private-tester|group-one|group-two|older-detail|fixture|2345678910/);
+});
+
+function addParallelBuild(d,state){
+  const other=structuredClone(d.row);
+  other.id='parallel';
+  other.attributes.version='1206';
+  other.relationships.buildBetaDetail.data.id='parallel-detail';
+  d.inventory.data.push(other);
+  d.inventory.included.push({type:'buildBetaDetails',id:'parallel-detail',attributes:{externalBuildState:state}});
+  d.inventory.meta.paging.total++;
+}
+
+test('handover rejects a third active beta before reading invitations or appearing during the check',async()=>{
+  for(const later of [false,true]){
+    const d=handover();
+    if(!later)addParallelBuild(d,'IN_BETA_TESTING');
+    await assert.rejects(checkTestFlight(handoverArgs,token,(url,init)=>{
+      if(later && url.pathname.includes('group-two'))addParallelBuild(d,'IN_BETA_TESTING');
+      return d.request(url,init);
+    }),/Weitere externe/);
+    assert.deepEqual(d.reads,later?[0,2]:[0]);
+    assert.deepEqual(d.groups,later?args.slice(2):[]);
+  }
+});
+
+test('handover allows an inactive build of the same version but requires both active Apple resources',async()=>{
+  const d=handover();
+  addParallelBuild(d,'READY_FOR_BETA_TESTING');
+  assert.equal((await checkTestFlight(handoverArgs,token,d.request)).activeExternalIOSBuildCount,2);
+  for(const change of [
+    x=>{x.inventory.data.shift();x.inventory.meta.paging.total--},
+    x=>x.listedOld.attributes.version='952',
+    x=>x.listedOld.attributes.expirationDate='2099-01-01T00:00:00Z',
+    x=>x.listedOld.id='different',
+    x=>x.oldState.externalBuildState='READY_FOR_BETA_TESTING',
+    x=>x.inventory.links={next:'https://example.invalid/next'},
+    x=>delete x.inventory.meta.paging.total,
+    x=>addParallelBuild(x,token)
+  ]){
+    const invalid=handover();
+    change(invalid);
+    await assert.rejects(checkTestFlight(handoverArgs,token,invalid.request),e=>!e.message.includes(token),String(change));
+    assert.deepEqual(invalid.groups,[]);
+  }
 });
 
 test('a missing or different 951 audience, build or approval cannot establish overlap',async()=>{
@@ -369,17 +416,17 @@ test('handover stops on a revoked invitation or changes to either build during t
   }
 });
 
-test('951 must remain unexpired through the last read of the new build',async t=>{
+test('951 must remain unexpired through the last inventory read',async t=>{
   const d=handover();
   let now=Date.now();
   const deadline=now+10000;
   t.mock.method(Date,'now',()=>now);
-  d.old.attributes.expirationDate=new Date(deadline).toISOString();
+  d.listedOld.attributes.expirationDate=d.old.attributes.expirationDate=new Date(deadline).toISOString();
   await assert.rejects(checkTestFlight(handoverArgs,token,(url,init)=>{
-    if(d.order.length===5)now=deadline;
+    if(d.order.length===7)now=deadline;
     return d.request(url,init);
   }),/abgelaufen/);
-  assert.equal(d.order.length,6);
+  assert.equal(d.order.length,8);
 });
 
 test('check-invitations works before cutover, keeps 951 available and rechecks the candidate',async()=>{

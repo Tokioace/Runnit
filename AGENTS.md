@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Beim [TestFlight-Wechsel](docs/street-qa.md#aktive-builds-beim-testflight-wechsel) die iOS-Gesamtliste vor und nach der Gruppenprüfung abgleichen. Während des Updates dürfen nur 951 und der ausgewählte Build von 1.1 aktiv sein. Die Einzelprüfung für 1.1 bleibt auch ohne aktive 951 möglich. Die echte Verteilung in App Store Connect bleibt offen.
+
 Beim [GPS-Ausfall vor dem Streckenstart](docs/street-qa.md#gps-ausfall-vor-dem-streckenstart) die nächste Abfrage im Stand prüfen. Alte Antworten dürfen weder starten noch eine neue Abfrage freigeben. Standortentzug und Signalverlust nach dem Start weiter getrennt prüfen. Der Test auf einem echten iPhone steht aus.
 
 Beim [Kontenerhalt nach der Umstellung](docs/street-qa.md#kontenerhalt-nach-der-umstellung) alle 13 Tabellen nach dem Neustart und beide Konten mit vertauschten Sitzungen prüfen. Der isolierte Test ersetzt die private Sicherung und Wiederherstellung von RUNNIT-BETA nicht.

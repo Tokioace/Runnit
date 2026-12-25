@@ -4,6 +4,10 @@ Stand 25. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Aktive Builds beim TestFlight-Wechsel
+
+Die beiden Einzelabfragen für 951 und 1.1 erkannten eine dritte aktive Beta im Test nicht. Die [Wechselprüfung](ios-native-preview.md#gemeinsame-testgruppen-während-des-updates) verlangt jetzt vor und nach dem Lesen der Einladungen die vollständige iOS-Liste mit genau diesen beiden aktiven Builds. Die [Abschlussprüfung](ios-native-preview.md#einzige-aktive-externe-ios-beta) verlangt anschließend nur noch den ausgewählten Build von 1.1. Die 25 lokalen Prüfungen verwendeten simulierte Antworten. Apple-Upload, echte Gruppenzuordnung und Installation über 951 bleiben offen.
+
 ## GPS-Ausfall vor dem Streckenstart
 
 Bei einem kurzen GPS-Ausfall konnte eine alte Standortabfrage das Training am Startpunkt bis zum Ablauf ihrer Frist von 15,5 Sekunden blockieren. Im lokalen Versuch blieb der zweite Abruf aus. [Das Training](../src/screens/AccountRouteTraining.tsx) gibt jetzt beim Ausfall den nächsten regulären Abruf frei. Nur die zugehörige Antwort darf die Abfrage abschließen. Ein Zeitstempel aus der Zukunft darf die Sperre für Positionen von vor dem Ausfall nicht aufheben. Verweigert das Gerät den Standortzugriff, stoppt derselbe Versuch auch bei verspäteter Meldung.

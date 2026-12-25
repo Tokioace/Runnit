@@ -353,9 +353,11 @@ Alternativ kann die berechtigte Person mit dem [privaten Zugang](#v517--externe-
 private_token_provider | node scripts/check-testflight.mjs --check-handover "$APPLE_APP_ID" "$SIGNED_BUILD" "${EXTERNAL_GROUP_IDS[@]}"
 ```
 
-Diese Option prüft zuerst 1.1 und 1.0 (951), dann einmal pro Gruppe den [Einladungsstatus](#einladungen-vor-dem-wechsel-prüfen), anschließend beide Builds in umgekehrter Reihenfolge. Beide müssen noch aktiv und eindeutig voneinander unterscheidbar sein. Bei Erfolg enthält der Bericht `previousExternalBuild` mit der Nummer und dem Ablaufzeitpunkt von 951 sowie `sameExternalGroups: true`. Einladungen gehören zur Gruppe. Daraus lässt sich keine Installation einer bestimmten Version ableiten.
+Diese Option prüft zunächst 1.1 und 1.0 (951) einzeln und gleicht beide mit der vollständigen Liste der gültigen, extern geeigneten, nicht abgelaufenen iOS-Builds ab. Nach der [Einladungsprüfung](#einladungen-vor-dem-wechsel-prüfen) pro Gruppe liest sie die beiden Builds in umgekehrter Reihenfolge und dann die Gesamtliste erneut. In beiden Listen müssen genau 951 und der ausgewählte Build von 1.1 extern aktiv sein. Die Apple-Kennungen der Builds, Versionen und Statusangaben sowie die Ablaufzeiten müssen mit den Einzelabfragen übereinstimmen. Andere inaktive Builds bleiben zulässig.
 
-Wenn 951 schon abgelaufen ist oder andere Gruppen hat, kann das Skript die gemeinsame Verfügbarkeit nicht bestätigen. Den tatsächlichen Zugang in App Store Connect klären. Die Einzelprüfung für 1.1 bleibt verfügbar. Die Momentaufnahme bestätigt weder eine lückenlose Erreichbarkeit noch die Anzahl aller aktiven Builds.
+Bei Erfolg meldet das Skript `activeExternalIOSBuildCount` mit dem Wert 2, `sameExternalGroups` mit dem Wert `true` und unter `previousExternalBuild` die Nummer und den Ablaufzeitpunkt von 951. Eine weitere aktive Beta, unbekannte Zustände oder eine unvollständige Liste verhindern die Bestätigung. Am iPhone oder iPad auch bei der manuellen Prüfung alle iOS-Versionen in App Store Connect vor und nach der Gruppenprüfung kontrollieren. Bei mehr als 200 Treffern alle Seiten dort lesen.
+
+Ist 951 abgelaufen oder wurden andere Gruppen zugeordnet, den tatsächlichen Zugang in App Store Connect klären. Die Einzelprüfung für 1.1 bleibt verfügbar. Die beiden Momentaufnahmen belegen weder lückenlosen Zugang noch eine Installation.
 
 Auf einem iPhone mit installierter 951 vor dem Update die bestehende Anmeldung, das Profil und wiedererkennbare Läufe prüfen. Ohne vorheriges Löschen der App auf den ausgewählten Build aktualisieren, dieselben Daten erneut kontrollieren und nach einem Neustart nochmals vergleichen. Die [Abschlussprüfung](#einzige-aktive-externe-ios-beta) gehört erst hinter den kontrollierten Wechsel.
 

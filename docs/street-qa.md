@@ -1,5 +1,11 @@
 # Lokale Abnahme für Street Rivals
 
+## Aktive Builds beim TestFlight-Wechsel
+
+1. Mit `node tests/testflightAvailability.test.mjs` die gemeinsame Verfügbarkeit von 951 und 1.1 mit simulierten Apple-Antworten prüfen. Einen weiteren inaktiven Build derselben Version zulassen.
+2. Eine dritte aktive Beta vor der ersten Abfrage und separat während der Gruppenprüfung einblenden. Beide Fälle müssen scheitern. Im ersten Fall darf keine Einladung abgefragt werden. Die Prüfung muss auch bei einer fehlenden 951 in der Gesamtliste, einer abweichenden Ablaufzeit, unbekanntem Status oder einer weiteren Seite stoppen.
+3. [Realen Wechsel](ios-native-preview.md#gemeinsame-testgruppen-während-des-updates) erst nach signiertem Upload prüfen. Das Update ohne Löschen auf dem iPhone und den Kontenerhalt separat nachweisen. Erst nach erfolgtem Wechsel auf einen einzigen externen Build prüfen. Die Skripte ändern die Verteilung nicht.
+
 ## GPS-Ausfall vor dem Streckenstart
 
 1. Im [Streckentest](../scripts/qa-route-training.mjs) bei laufender Einzelabfrage einen Ausfall der Standortüberwachung vor Start A melden. Ohne Bewegung muss im nächsten Zwei-Sekunden-Intervall ein neuer Abruf möglich sein.
