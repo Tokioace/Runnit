@@ -4,6 +4,12 @@ Stand 25. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Rückkehr zum gespeicherten Duell
+
+Beim Öffnen der Karte konnte die Suche in der Duellliste den Abruf des gespeicherten Rennens um bis zu 15 Sekunden verzögern. Der [neue Test](street-qa.md#rückkehr-zum-gespeicherten-duell) zeigte zuerst diese Reihenfolge. Die reguläre App liest jetzt zuerst den Status der gespeicherten ID mit einem Zeitlimit von drei Sekunden. Bei einer leeren Antwort folgt die Suche samt erneuter Prüfung der ursprünglichen ID. Eine lokal gesicherte Zielzeit hat weiterhin Vorrang.
+
+Nach der Änderung bestanden 254 gezielte Tests aus 42 Dateien und die Typprüfung. Der zusätzliche Browserfall verwendet zwei simulierte Konten und ein neu geladenes Dokument. Der echte Neustart mit iOS-Schlüsselbund, Netzwechsel und beiden Geräten bleibt offen.
+
 ## Wechsel von der Karte ins Rennmenü
 
 Der Status einer offenen Bereitschaftsanfrage gehörte nur zur geöffneten Karte. Jetzt bleibt er während derselben Anmeldung im Speicher, auch wenn der Gastgeber das Rennmenü besucht. Nach dem Versand darf die alte Karte keinen Start auslösen. Bei der Rückkehr liest die App den aktuellen Status. Vor dem Versand abgebrochene Anfragen lösen keine neue Sperre aus. Bei der Abmeldung verwirft die App den Zustand.

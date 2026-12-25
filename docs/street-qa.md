@@ -1,5 +1,11 @@
 # Lokale Abnahme für Street Rivals
 
+## Rückkehr zum gespeicherten Duell
+
+1. Im [Wiederherstellungstest](../tests/duelRecoveryQueue.test.mjs) für beide Rollen bei 50, 60 und 100 m zuerst die gespeicherte ID prüfen. Eine falsche ID, zwei fremde Teilnehmer oder ein Fehler dürfen kein Duell übernehmen. Bei leerem Ergebnis die Liste abrufen und die alte ID nochmals prüfen, bevor eine andere bestätigte Paarung Vorrang erhält.
+2. Im [Zwei-Konten-Test](../scripts/qa-account-map.mjs) die App-Ansicht des bereits bereiten Gastgebers vollständig entladen. Die Karte ohne Distanzvorgabe und ohne erneutes Setzen der Anmeldedaten laden. Die Duellliste ist für den Gastgeber nicht erreichbar. Die erste Statusabfrage muss die gespeicherte ID verwenden. Gegner, 60 m, „1 / 2 bereit“ und die gesperrte Taste kontrollieren. Danach den Gast einmal bereit melden und den gemeinsamen Start prüfen.
+3. Auf zwei freigegebenen iPhones je einmal als Gastgeber und als Gast nach bestätigter Bereitschaft die App beenden und neu öffnen. Mit der bestehenden Anmeldung die Karte aufrufen. Netz wechseln, Uhrzeit und angezeigten Gegner vergleichen. Den zweiten Läufer erst dann bereit melden. Ohne erneuten Schreibversuch genau einen gemeinsamen Start nachweisen. Beim verpassten Start darf kein Lauf nachträglich beginnen.
+
 ## Wechsel von der Karte ins Rennmenü
 
 1. Im [Test zur Anmeldung](../tests/duelReadyRequestScope.test.mjs) für 50, 60 und 100 m die Karte während der Anmeldeprüfung, nach dem Versand und vor der Antwort schließen. Keine verspätete Antwort darf in der alten Ansicht starten. Eine neue Anmeldung desselben Kontos darf die Sperre nicht erben.

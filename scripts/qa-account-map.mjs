@@ -559,6 +559,8 @@ async function checkPairDuringCreation(host,origin,root,output,session){
   const inspectMiss=Promise.withResolvers(),inspectCommit=Promise.withResolvers()
   const starts=new Map()
   let offer,match,failedHost=false
+  let restoringLobby=false,afterRestart=false
+  const restartReads=[]
   const table=backend+'/rest/v1/duels'
   const feed=backend+'/rest/v1/rpc/get_duels_nearby'
   const scope=url=>url.origin===backend
@@ -575,6 +577,13 @@ async function checkPairDuringCreation(host,origin,root,output,session){
       if(url.pathname==='/rest/v1/users')return send(players.filter(p=>
         q.get('id')?.startsWith('in.(')?q.get('id').includes(p.id):p.id===account.user.id))
       if(url.pathname==='/rest/v1/duels'){
+        if(owner && afterRestart && q.get('select')?.split(',').includes('host_ready')){
+          if(q.get('status')==='eq.matched'){
+            restartReads.push('list')
+            return route.fulfill({status:503,json:{message:'unavailable'}})
+          }
+          if(q.has('id'))restartReads.push(q.get('id'))
+        }
         if(q.get('status')==='eq.matched'){
           const actor=account.user.id
           assert.equal(q.get('or'),'(host_user_id.eq.'+actor+',challenger_user_id.eq.'+actor+')')
@@ -583,7 +592,12 @@ async function checkPairDuringCreation(host,origin,root,output,session){
         }
         if(match && q.get('id')==='eq.'+match.id){
           const snapshot={...match}
-          if(owner && failedHost && !snapshot.host_ready)await inspectMiss.promise
+          // Each new map may read the stored ID once to rebuild the lobby.
+          // Block the following Ready verification until the manual check.
+          if(owner && failedHost && !snapshot.host_ready){
+            if(restoringLobby)restoringLobby=false
+            else await inspectMiss.promise
+          }
           if(!owner && snapshot.start_at)await inspectCommit.promise
           if(snapshot.start_at)starts.set(account.user.id,snapshot.start_at)
           return send([snapshot])
@@ -750,9 +764,11 @@ async function checkPairDuringCreation(host,origin,root,output,session){
       await host.locator('.aero-dock [aria-label=Rennen]').tap()
       await host.locator('main.sr-races .sr-race-hero').waitFor()
       assert.equal(await host.locator('[data-street-map]').count(),0)
+      restoringLobby=true
       await host.locator('.aero-dock [aria-label=Karte]').tap()
       await lobby(host).getByText('NeonRush',{exact:true}).waitFor()
       assert.equal(await lobby(host).locator('#arcade-lobby-title b').textContent(),'1v1 · 60 m')
+      assert.equal(restoringLobby,false)
       assert.equal(await ready(host).isDisabled(),true)
       assert.deepEqual(writes,['create','join','host-ready'])
     }
@@ -774,6 +790,25 @@ async function checkPairDuringCreation(host,origin,root,output,session){
     await ready(host).tap()
     await lobby(host).getByText('1 / 2 bereit',{exact:true}).waitFor()
     assert.ok(await ready(host).isDisabled())
+    // Discard the whole host document. Start a new app instance on the map
+    // without supplying a distance, a new credential or an in-memory lobby.
+    const empty=origin+'/qa-idle'
+    await host.route(empty,route=>route.fulfill({contentType:'text/html',body:'<!doctype html>'}),{times:1})
+    await host.goto(empty)
+    await host.evaluate(()=>{window.name='restart-with-saved-account'})
+    afterRestart=true
+    await host.goto(origin+'/map',{waitUntil:'domcontentloaded'})
+    await lobby(host).getByText('NeonRush',{exact:true}).waitFor()
+    await lobby(host).getByText('1 / 2 bereit',{exact:true}).waitFor()
+    assert.equal(await lobby(host).locator('#arcade-lobby-title b').textContent(),'1v1 · 60 m')
+    assert.ok(await ready(host).isDisabled())
+    assert.match(await ready(host).innerText(),/DU BIST READY/i)
+    assert.equal(await host.evaluate(id=>localStorage.getItem('runnit:active-duel:v1:'+id),session.user.id),match.id)
+    assert.equal(await host.evaluate(()=>window.qaRestoredWithoutSeed),true)
+    assert.equal(restartReads[0],'eq.'+match.id)
+    assert.deepEqual(writes,['create','join','host-ready','host-ready'])
+    assert.deepEqual(errors,[])
+    console.log('60 m host reloaded from stored account. Exact duel first, Ready preserved without a new write.')
     await ready(guest).tap()
     await verifyHold(guest)
     inspectCommit.resolve()
@@ -873,6 +908,11 @@ async function main(){
     let nearby=0,lookups=0,hostQueries=0
     await context.routeWebSocket('**/*',socket=>socket.close())
     await context.addInitScript(account=>{
+      if(location.pathname==='/qa-idle')return
+      if(window.name==='restart-with-saved-account'){
+        window.qaRestoredWithoutSeed=true
+        return
+      }
       if(location.pathname==='/leaderboard'||location.pathname==='/login'){
         localStorage.removeItem('sb-runnit-preview-auth-token')
         return

@@ -106,7 +106,7 @@ test('a rejected candidate does not suppress the exact active-duel status read',
 test('match recovery releases a timed-out candidate or exact status read without applying its late terminal row',{timeout:10000},async()=>{
  const {withRequestDeadline}=await import('../src/lib/requestDeadline.ts');
  const screen=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8');
- const start=screen.indexOf('const queue = createDuelRecoveryQueue(async () => {');
+ const start=screen.indexOf('let firstRecovery = true;');
  const end=screen.indexOf('requestMatchRecoveryRef.current = queue.request;',start);
  assert.ok(start>=0&&end>start);
  const block=screen.slice(start,end);
@@ -210,7 +210,7 @@ test('manual verification waits for one fresh read after an in-flight poll',asyn
 test('a local Ready attempt switches only a confirmed lobby to time-bounded exact recovery',async()=>{
  const source=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8');
  const {withRequestDeadline}=await import('../src/lib/requestDeadline.ts');
- const start=source.indexOf('const queue = createDuelRecoveryQueue(async () => {');
+ const start=source.indexOf('let firstRecovery = true;');
  const block=source.slice(start,source.indexOf('requestMatchRecoveryRef.current = queue.request;',start));
  const expression=source.slice(source.indexOf('const readyLobbyId ='),source.indexOf('const [raceSoundEnabled'));
  const choose=new Function('street','matchedDuel','ownReady','readyBusy','readyRequestError',expression+'return readyLobbyId;');
@@ -269,7 +269,7 @@ test('a local Ready attempt switches only a confirmed lobby to time-bounded exac
 
 test('a saved finish on restart bypasses discovery only for the same account and reserved race',async()=>{
  const source=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8');
- const start=source.indexOf('const queue = createDuelRecoveryQueue(async () => {');
+ const start=source.indexOf('let firstRecovery = true;');
  const block=source.slice(start,source.indexOf('requestMatchRecoveryRef.current = queue.request;',start));
  for(const distance of [50,60,100]){
   const calls=[],updates=[],readers=[],budgets=[];
@@ -325,7 +325,7 @@ test('a private match blocks the live preview click and an older empty response 
   assert.ok(start>=0&&end>start);
   return new Function(...Object.keys(scope),source.slice(start,end)+';return '+result)(...Object.values(scope));
  };
- const queue=extract('const queue = createDuelRecoveryQueue(async () => {','requestMatchRecoveryRef.current = queue.request;', 'queue');
+ const queue=extract('let firstRecovery = true;','requestMatchRecoveryRef.current = queue.request;', 'queue');
  const click=()=>extract('const previewRevision = previewRevisionRef.current;', '// The rankings page', 'canLeaveMap');
  const previous=click();
  assert.ok(previous());
@@ -350,7 +350,7 @@ test('a private match blocks the live preview click and an older empty response 
 
 test('only a new exact negative Ready read releases the matching failed gesture',async()=>{
  const source=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8')
- const start=source.indexOf('const queue = createDuelRecoveryQueue(async () => {')
+ const start=source.indexOf('let firstRecovery = true;')
  const block=source.slice(start,source.indexOf('requestMatchRecoveryRef.current = queue.request;',start))
  for(const targetDistanceM of [50,60,100])for(const owner of ['host','peer']){
   const check={id:'race',hostUserId:'host',challengerUserId:'peer',targetDistanceM}
@@ -391,5 +391,72 @@ test('only a new exact negative Ready read releases the matching failed gesture'
   await fresh.requestAndWait()
   assert.deepEqual(error,{duelId:'race',message:'Noch nicht bereit. Bitte erneut tippen.'})
   fresh.close()
+ }
+})
+
+test('relaunch reads the reserved duel before discovery and falls back only after checking the hint',async()=>{
+ const {createDuelStartLatch}=await import('../src/lib/duelStartLatch.ts')
+ const {canReleaseUnconfirmedDuelHint}=await import('../src/lib/duelRecoveryHint.ts')
+ const source=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8')
+ const start=source.indexOf('let firstRecovery = true;')
+ const block=source.slice(start,source.indexOf('requestMatchRecoveryRef.current = queue.request;',start))
+ for(const distance of [50,60,100])for(const owner of ['host','peer']){
+  const row={id:'race',status:'matched',host_user_id:'host',challenger_user_id:'peer',
+   host_ready:owner==='host',challenger_ready:owner==='peer',target_distance_m:distance,start_at:null}
+  const calls=[],updates=[],budgets=[]
+  let result={data:row,error:null},discovery={data:null,error:true}
+  const scope={createDuelRecoveryQueue,isCurrentRecovery,active:true,finishAccountRef:{current:owner},authUser:{id:owner},
+   recoveryController:new AbortController(),directDuelId:null,street:false,streetRace:true,readPendingDuelId:()=>null,
+   previewRevisionRef:{current:0},recoveryRevisionRef:{current:0},activeDuelIdRef:{current:'race'},
+   unconfirmedRecoveryHintRef:{current:'race'},reserveStoredDuel(){},applyMatchedDuel:r=>updates.push(r),
+   setPreviewMatchClear(){},pendingReady:null,endedDuelIdsRef:{current:new Set()},completedDuelIdsRef:{current:new Set()},
+   withRequestDeadline:async(request,ms)=>{budgets.push(ms);return request(new AbortController().signal)},
+   supabase:{from(table){
+    let filter
+    const q={select:()=>q,eq:(key,value)=>{filter=[table,key,value];return q},or:()=>q,order:()=>q,limit:()=>q,
+     abortSignal:()=>q,maybeSingle(){calls.push(filter);return filter[1]==='status'?discovery:result}}
+    return q
+   }}}
+  const errors=[]
+  scope.createDuelRecoveryQueue=task=>createDuelRecoveryQueue(()=>task().catch(error=>errors.push(error)))
+  const make=()=>new Function(...Object.keys(scope),block+'return queue;')(...Object.values(scope))
+  const exact=['duels','id','race'],list=['duels','status','matched']
+  const restored=make()
+  await restored.requestAndWait()
+  assert.deepEqual(calls,[exact])
+  assert.deepEqual(budgets,[3000])
+  assert.deepEqual(updates,[row])
+  restored.close()
+  updates.length=0
+  for(result of [{data:row,error:true},{data:{...row,id:'other'}},{data:{...row,host_user_id:'a',challenger_user_id:'b'}}]){
+   calls.length=0
+   const retry=make()
+   await retry.requestAndWait()
+   assert.deepEqual(calls,[exact])
+   assert.deepEqual(updates,[])
+   result={data:row,error:null}
+   await retry.requestAndWait()
+   assert.deepEqual(calls,[exact,list,exact])
+   assert.deepEqual(updates,[row])
+   updates.length=0
+   retry.close()
+  }
+  // An absent row can be stale. Queue ordinary discovery immediately, but
+  // recheck the original ID before yielding it to a different match.
+  calls.length=0
+  result={data:null,error:null}
+  const next={...row,id:'different'}
+  discovery={data:next,error:null}
+  const forgotten=[]
+  Object.assign(scope,{latestFinishPayloadRef:{current:null},readPendingFinish:()=>null,
+   canReleaseUnconfirmedDuelHint,
+   duelStartLatch:{current:createDuelStartLatch()},forgetActiveDuelId:(...args)=>forgotten.push(args)})
+  const stale=make()
+  await stale.requestAndWait()
+  assert.deepEqual(calls,[exact,list,exact])
+  assert.deepEqual(errors,[])
+  assert.deepEqual(forgotten,[[owner,'race']])
+  assert.deepEqual(updates,[next])
+  stale.close()
  }
 })

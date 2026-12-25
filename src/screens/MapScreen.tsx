@@ -1958,19 +1958,22 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
     }
     let active = true;
     const recoveryController = new AbortController();
+    let firstRecovery = true;
     const queue = createDuelRecoveryQueue(async () => {
       const revision = recoveryRevisionRef.current;
       const previewRead = previewRevisionRef.current;
       const current = () => isCurrentRecovery(active, finishAccountRef.current, authUser.id,
         recoveryRevisionRef.current, revision);
       if (!current()) return;
-      // On relaunch a saved time reserves one race. A list of newer matches
-      // cannot confirm it. A bare ID still needs discovery to recover stale hints.
+      // A slow list can outlast the countdown on relaunch. Check the stored
+      // ID first, but only a saved finish may keep bypassing discovery.
       const activeRace = activeDuelIdRef.current;
-      const direct = activeRace !== null && (
-        (activeRace === directDuelId && unconfirmedRecoveryHintRef.current !== activeRace) ||
-        (!street && readPendingDuelId(authUser.id) === activeRace)
-      );
+      const savedFinish = activeRace !== null && !street && readPendingDuelId(authUser.id) === activeRace;
+      const probeHint = firstRecovery && !street && !savedFinish && directDuelId === null &&
+        activeRace !== null && unconfirmedRecoveryHintRef.current === activeRace;
+      firstRecovery = false;
+      const direct = savedFinish || probeHint || (activeRace !== null &&
+        activeRace === directDuelId && unconfirmedRecoveryHintRef.current !== activeRace);
       const { data: candidate, error } = direct ? { data: null, error: null }
         : await withRequestDeadline(signal => supabase.from('duels')
         .select('id, status, host_user_id, challenger_user_id, target_distance_m, host_ready, challenger_ready, start_at')
@@ -2019,6 +2022,12 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
       if (!current() || statusError || activeDuelIdRef.current !== activeId) return;
       // A different row cannot confirm the state of this active duel.
       if (latest && latest.id !== activeId) return;
+      // A missing hint can only yield after discovery and a second exact
+      // read. Use the same queue so logout and a new finish still take priority.
+      if (probeHint && activeId === activeRace && latest === null) {
+        queue.request();
+        return;
+      }
       // Absence alone is not a terminal result. A saved, never-confirmed hint
       // may yield to a different confirmed match only when no finish is at risk.
       if (latest === null &&
