@@ -12,7 +12,10 @@ import {rivalDuelPlans, RivalPlanDenied, RivalPlansUnavailable,
 import AccountDuelCheckIn from './AccountDuelCheckIn';
 import '../styles/accountPlans.css';
 
-type Props={userId:string;session:AbortSignal;peer:RivalContact;fromCalendar?:boolean;initialDistance?:SprintDistance};
+type Props={
+  userId:string;session:AbortSignal;peer:RivalContact;fromCalendar?:boolean;
+  initialDistance?:SprintDistance;ownDuelTime?:string;
+};
 const format=new Intl.DateTimeFormat('de-DE',{weekday:'short',day:'2-digit',month:'short',year:'numeric',
   hour:'2-digit',minute:'2-digit',timeZoneName:'short'});
 
@@ -55,7 +58,7 @@ export function PlanSlots({plan,now,mine,disabled,tick,request}:{
   </div>);
 }
 
-export default function AccountPlans({userId,session,peer,fromCalendar,initialDistance=60}:Props) {
+export default function AccountPlans({userId,session,peer,fromCalendar,initialDistance=60,ownDuelTime}:Props) {
   const [plan,show]=useState<RivalDuelPlan|null>();
   const [busy,working]=useState(false);
   const [offline,setOffline]=useState(false);
@@ -194,6 +197,10 @@ export default function AccountPlans({userId,session,peer,fromCalendar,initialDi
             aria-pressed={m===distance} onClick={()=>{if(m!==distance){markProbe('idle');select(m);}}}>{m} m</button>)}
         </div>
         {blocked ? serverStatus : <>
+        {ownDuelTime && distance===initialDistance && <div className="soc-target plan-duel-time">
+          <span>Deine Zeit im Duell</span>
+          <strong>{ownDuelTime}</strong>
+        </div>}
         <p>Bis zu vier Startzeiten in deiner Ortszeit.</p>
         {slots.map((value,i)=><div className="plan-input" key={i}>
           <input type="datetime-local" required disabled={busy} value={value} aria-label={'Termin '+(i+1)}

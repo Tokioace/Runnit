@@ -12,6 +12,10 @@
   padding:8px;color:white;background:#00254ede;color-scheme:dark;font:700 1rem var(--aero-font)
 }
 .account-plans .plan-input button {width:44px;flex:none}
+.account-plans .plan-duel-time {
+  display:grid;grid-template-columns:minmax(0,1fr) auto;min-height:34px;text-wrap:balance
+}
+.account-plans .plan-duel-time strong {font-variant-numeric:tabular-nums}
 .account-plans .plan-track {
   background:linear-gradient(115deg,#03193cfa,#00568f36),url('/street/live-track.webp') center 65% / cover;
   border-radius:18px;padding:18px 10px;box-shadow:var(--aero-rim);color:white;

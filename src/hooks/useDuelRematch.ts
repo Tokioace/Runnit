@@ -6,6 +6,8 @@ import { isSprintDistance, type SprintDistance } from '../lib/sprintDistance';
 
 export type DuelRematch = Readonly<{
   userId:string; session:AbortSignal; peer:RivalContact; distance:SprintDistance;
+  // Attached on tap for the private planner only. Never part of the invitation.
+  ownDuelTime?:string;
 }>;
 
 // The result supplies the participant ID, never a display-name lookup.

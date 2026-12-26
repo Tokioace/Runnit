@@ -240,9 +240,12 @@
 .dark .st-course-stops button { padding-inline:0; white-space:nowrap; }
 /* A confirmed duel keeps milliseconds even after sharing ends. Fit the
    finish to its button independently of the number of visible lanes. */
-.dark .st-cuts button:last-child {
+.dark .st-cuts button[data-time-chars],.dark .st-cuts button:last-child {
   container-type:inline-size;padding-inline:0;
 }
+.dark .st-cuts button[data-time-chars] small {font-size:min(.78rem,27cqi);white-space:nowrap}
+.dark .st-cuts button[data-time-chars="7"]:not(:last-child) span {font-size:min(1em,27cqi);white-space:nowrap}
+.dark .st-cuts button[data-time-chars="8"]:not(:last-child) span {font-size:min(1em,23cqi);white-space:nowrap}
 .dark .st-cuts button:last-child span {
   white-space:nowrap;font-size:min(1em,21cqi);letter-spacing:-.02em;
 }
@@ -1049,6 +1052,12 @@ body:has(.st-theater[open]) {overflow:hidden}
   color:var(--aero-lime);box-shadow:inset 0 0 0 1px #b7fa473d;
   background:linear-gradient(160deg,#688e3c88,#134446a8);
 }
+/* After a long hold both splits can exceed 100 s. Reserve room for
+   the flag without changing the type size of adjacent short rows. */
+.dark .st-theater .st-pair-times button[data-time-chars="8"] b {
+  font-size:min(1em,6.45cqw);letter-spacing:-.02em;gap:1px;
+}
+.dark .st-theater .st-pair-times button[data-time-chars="8"] b svg {width:8px}
 @container(max-width:236px){
   /* Keep the last letter of ABSCHNITT in its column in landscape. */
   .dark .st-theater .st-pair-times>div small {font-size:min(.94em,6.1cqw);white-space:nowrap}
@@ -1085,5 +1094,7 @@ body:has(.st-theater[open]) {overflow:hidden}
   .dark .st-theater .st-pair-times button[aria-current]::before {left:-3px}
   .dark .st-theater .st-pair-times button span {grid-column:1/-1;text-align:center;color:#cdedff}
   .dark .st-theater .st-pair-times button b {grid-row:2;grid-column:auto;min-height:1.42em;gap:1px}
+  .dark .st-theater .st-pair-times button[data-time-chars="7"] b {font-size:min(1em,5.6cqw)}
+  .dark .st-theater .st-pair-times button[data-time-chars="8"] b {font-size:min(1em,5cqw)}
   .dark .st-theater .st-timeline:has(.st-pair-times) .st-lane {--frame:clamp(134px,calc(100dvh - 384px),205px)}
 }

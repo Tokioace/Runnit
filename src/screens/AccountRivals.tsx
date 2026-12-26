@@ -51,7 +51,7 @@ export default function AccountRivals({userId, sessionSignal, rematch}:Props) {
     if(query.get('plan')==='1' && rematch?.session===sessionSignal && rematch.userId===userId &&
        isSprintDistance(rematch.distance) && rematch.peer.id!==userId && rematch.peer.state==='accepted' && rematch.peer.version) {
       return <AccountPlans key={rematch.peer.version} userId={userId} session={sessionSignal}
-        peer={rematch.peer} initialDistance={rematch.distance}/>;
+        peer={rematch.peer} initialDistance={rematch.distance} ownDuelTime={rematch.ownDuelTime}/>;
     }
     return <AccountContacts key={userId} userId={userId} session={sessionSignal}/>;
   }

@@ -296,9 +296,9 @@ async function inspectFinishWidth(theater,width){
   // split and a fixed millisecond case in a hidden copy of the same grid.
   const fits=await theater.locator('.st-cuts').evaluate(async grid=>{
     await document.fonts.ready
-    const check=button=>{
+    const check=(button,selector='span')=>{
       const range=document.createRange()
-      range.selectNodeContents(button.querySelector('span'))
+      range.selectNodeContents(button.querySelector(selector))
       const rects=range.getClientRects(),bounds=button.getBoundingClientRect()
       return bounds.height>=44&&rects.length===1&&rects[0].left>=bounds.left&&rects[0].right<=bounds.right&&
         rects[0].bottom<=bounds.bottom
@@ -309,6 +309,13 @@ async function inspectFinishWidth(theater,width){
     if(!check(grid.lastElementChild))return false
     grid.before(probe)
     try{
+      const split=probe.children[3]
+      split.querySelector('small').textContent='37,5 m'
+      for(const time of ['14,00 s','104,00 s']){
+        split.dataset.timeChars=String(time.length)
+        split.querySelector('span').textContent=time
+        if(!check(split)||!check(split,'small'))return false
+      }
       const finish=probe.lastElementChild
       return ['12,021 s','120,085 s'].every(time=>{
         finish.querySelector('span').textContent=time
@@ -316,7 +323,7 @@ async function inspectFinishWidth(theater,width){
       })
     }finally{probe.remove()}
   })
-  assert.ok(fits,'A millisecond finish must fit on one line at '+width)
+  assert.ok(fits,'A split and millisecond finish must fit their own buttons at '+width)
 }
 
 // Check the actual hit areas in the open player, including the space left
@@ -1534,10 +1541,10 @@ function sharedDuelReplay(duel,results,output){
           if(probe.scrollWidth>probe.clientWidth+1||probe.offsetHeight>header.offsetHeight+1)
             throw Error('Long split label at '+innerWidth+' needs '+probe.scrollWidth+' of '+probe.clientWidth)
         }finally{probe.remove()}
-        for(const row of panel.querySelectorAll('button')){
+        function checkRow(row,visible){
           const r=row.getBoundingClientRect()
-          if(r.height<44||r.left<box.left||r.right>box.right||row.scrollWidth>row.clientWidth+1||
-            !row.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)))
+          if(r.height<44||row.scrollWidth>row.clientWidth+1||visible&&(r.left<box.left||r.right>box.right||
+            !row.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))))
             throw Error('Unreachable section at '+innerWidth+': '+row.textContent)
           for(const cell of row.querySelectorAll('span,b')){
             range.selectNodeContents(cell)
@@ -1550,6 +1557,22 @@ function sharedDuelReplay(duel,results,output){
               throw Error('Clipped section at '+innerWidth+': '+cell.textContent)
           }
         }
+        for(const row of panel.querySelectorAll('button'))checkRow(row,true)
+        // Stress both time columns with the winner's flag still in place.
+        const source=panel.querySelector('button:has(svg)')
+        const longRow=source.cloneNode(true)
+        longRow.setAttribute('aria-hidden','true')
+        longRow.tabIndex=-1
+        longRow.querySelector('span').textContent='37,5–50 m'
+        Object.assign(longRow.style,{position:'absolute',visibility:'hidden',width:source.getBoundingClientRect().width+'px'})
+        source.after(longRow)
+        try{
+          for(const time of ['14,00 s','104,00 s']){
+            longRow.dataset.timeChars=String(time.length)
+            for(const cell of longRow.querySelectorAll('b'))cell.lastChild.textContent=time
+            checkRow(longRow,false)
+          }
+        }finally{longRow.remove()}
       })
     }
     // Locate the interpolated crossover independently of the bookmark.
@@ -1711,6 +1734,7 @@ function sharedDuelReplay(duel,results,output){
               await checkPassHeader()
               assert.equal((await pausedPass()).ms,passMs)
               await review(page,'duel-expanded-pass-'+width+'-large')
+              await inspectFinishWidth(theater,width)
               await checkSections(passMs)
               const labels=await theater.evaluate(dialog=>{
                 const names=dialog.querySelectorAll('.st-pair-label strong,.st-pair-insight')
@@ -3121,11 +3145,45 @@ async function exerciseDuels(browser,root,output) {
               assert.equal(page.url(),origin+'/rivals?tab=contacts&plan=1')
               assert.equal(await planner.locator('.plan-board h2 bdi').textContent(),names[other])
               assert.deepEqual(await planner.locator('.soc-tabs button[aria-pressed="true"]').allTextContents(),[distance+' m'])
+              const reference=planner.locator('.plan-duel-time')
+              const ownTime=reference.locator('strong')
+              assert.equal(await ownTime.textContent(),pair.mine)
+              assert.equal(await reference.locator('span').textContent(),'Deine Zeit im Duell')
+              if(shared){
+                // The draft belongs to this login and only the distance just completed.
+                for(const m of [50,100,60]){
+                  const option=planner.locator('.soc-tabs').getByRole('button',{name:m+' m',exact:true})
+                  await option.click()
+                  assert.equal(await option.getAttribute('aria-pressed'),'true')
+                  assert.equal(await reference.count(),m===distance?1:0)
+                }
+                assert.equal(await ownTime.textContent(),pair.mine)
+                const viewport=page.viewportSize()
+                try{
+                  for(const [width,height] of actor===host?[[390,844],[440,956]]:[[320,568]]){
+                    await page.setViewportSize({width,height})
+                    await reference.scrollIntoViewIfNeeded()
+                    assert.ok(await reference.evaluate(async node=>{
+                      await document.fonts.ready
+                      const box=node.getBoundingClientRect()
+                      return box.left>=0&&box.right<=innerWidth&&node.scrollWidth<=node.clientWidth+1&&
+                        [...node.children].every(child=>{
+                          const r=child.getBoundingClientRect()
+                          return r.width>0&&r.left>=box.left-1&&r.right<=box.right+1&&
+                            child.scrollWidth<=child.clientWidth+1&&
+                            child.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))
+                        })
+                    }),'Unreadable personal time in the rematch planner at '+width)
+                    await saveDuelView(page,output,'aero-duel-rematch-'+width)
+                  }
+                }finally{await page.setViewportSize(viewport)}
+              }
               assert.equal(await planner.locator('input[type=datetime-local]').inputValue(),'')
               assert.ok(await planner.getByRole('button',{name:/^Anfrage senden$/i}).isDisabled())
               await capture('rematch')
               const navigation=await page.evaluate(()=>[...window.qaNavigation,[location.href,history.state]])
               assert.doesNotMatch(JSON.stringify(navigation),/[a-f0-9]{8}-[a-f0-9]{4}-|AeroPilot|NeonRush|NorthWing/i)
+              assert.ok(!JSON.stringify(navigation).includes(pair.mine),'Private time must stay out of navigation')
               assert.deepEqual(reads.filter(step=>step==='plans'),['plans'])
             }else assert.equal(await page.locator('.account-plans').count(),0)
             if(paired60 && accepted){

@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Im [Browserlauf auf a12d8d23](https://github.com/Tokioace/Runnit/actions/runs/52021490303/job/160846675619) bestand Schritt 12 mit beiden Profil-Runnern und dem Drehwechsel bei 125 % Schrift. Als Nächstes die [langen Teilzeiten](docs/street-qa.md#abschnittsvergleich-im-replay) und den Übergang vom 60-m-Ergebnis in die [private Revanche](docs/street-qa.md#eigene-zeit-bei-der-revanche) kontrollieren. Nur die eigene Zeit der gewählten Distanz anzeigen. Keine automatische Terminwahl oder Anfrage.
+
 Auf [c1675378](https://github.com/Tokioace/Runnit/actions/runs/52020386932) bestanden 3.202 Tests. Der [Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/52020387097/job/160843138891) meldete nach dem Drehen bei 568 × 320 eine abgeschnittene Abschnittszeile. Den [Vergleich](docs/street-qa.md#abschnittsvergleich-im-replay) mit 125 % Schrift in beiden Lagen prüfen. Im Querformat auch die fünf Sprungziele und den unteren Hinweis vollständig im Bild halten.
 
 Auf [d857ca90](https://github.com/Tokioace/Runnit/actions/runs/52013135047) bestanden 3.198 Tests. Die [Browserprobe](https://github.com/Tokioace/Runnit/actions/runs/52013135010/job/160819939650) erreichte über alle drei Distanzen die Solo-Vorbereitung, bei 60 m auch nach dem Formularwechsel. Im [Abschnittsvergleich](docs/street-qa.md#abschnittsvergleich-im-replay) die aktuelle Führung in Metern und den Zeitgewinn im markierten Intervall getrennt prüfen. Beim Drehen, Weiterlaufen und nach Widerruf auf die Zuordnung der zwei Spuren achten.

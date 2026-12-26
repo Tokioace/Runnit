@@ -291,10 +291,11 @@ function ReplayTimeline({points,distance,ms,ghost,rivalLook,externalGhost,userId
       <div className="st-cuts" aria-label="Zur Zwischenzeit springen" role="group">
         {splits.map((split,index)=>{
           const next=splits[index+1]
-          return <button key={index} onClick={()=>jump(split.time)}
+          const time=pairTime&&split.m===distance?pairTime(split.time):replayTime(split.time)
+          return <button key={index} onClick={()=>jump(split.time)} data-time-chars={time.length}
             aria-current={elapsed>=split.time&&(!next||elapsed<next.time)?'step':undefined}>
             <small>{String(split.m).replace('.',',')} m</small>
-            <span>{pairTime&&split.m===distance?pairTime(split.time):replayTime(split.time)}</span>
+            <span>{time}</span>
           </button>
         })}
       </div>
@@ -361,6 +362,7 @@ function ReplayTimeline({points,distance,ms,ghost,rivalLook,externalGhost,userId
               const {label,from,a,b,faster}=row
               const lead=row.gapCs===null?'Vergleich offen. Zu wenige Messpunkte':row.lead
               return <button type="button" key={label} aria-current={row===currentSection?'step':undefined}
+                data-time-chars={Math.max(a?.length??0,b?.length??0)}
                 aria-label={label+' Meter. Du '+(a??'ohne Teilzeit')+', '+rivalLabel+' '+(b??'ohne Teilzeit')+'. '+lead+'. Zum Abschnitt springen'}
                 onClick={()=>jump(from)}>
                 <span>{label} m</span>

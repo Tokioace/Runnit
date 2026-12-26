@@ -4,7 +4,13 @@ Stand 26. Dezember 2026 · Einstieg und Kontoverlauf · Branch `experiment/runni
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Eigene Zeit bei der Revanche
+
+Beim Wechsel vom bestätigten Duellergebnis in den privaten [Revanche-Planer](street-qa.md#eigene-zeit-bei-der-revanche) übernimmt der Entwurf die eigene angezeigte Zeit. Sie bleibt an die aktuelle Sitzung und Distanz gebunden und erscheint nur beim Planen eines neuen Termins. Die Einladung enthält den Vergleichswert nicht. Ob der persönliche Bezug zu mehr Folgeläufen führt, bleibt offen.
+
 ## Abschnittsvergleich im Replay
+
+Bei zwei langen Teilzeiten richtet sich die Schrift in beiden Spalten nach der längeren Anzeige. Die kurzen Zeilen behalten ihre Größe. Das gilt auch für die Auswahl der Zwischenzeiten nach einem längeren Halt im Ghost-Lauf.
 
 In der [Überholszene auf c1675378](https://github.com/Tokioace/Runnit/actions/runs/52020387097/artifacts/17939894350) wurde die Differenz bei 568 × 320 mit 125 % Schrift am rechten Rand abgeschnitten. Die Schrift der Vergleichszeile richtet sich jetzt nach dem verfügbaren Platz in der Spalte. Bei geringer Höhe werden die Zwischenräume kleiner. Die Tasten behalten ihre Mindesthöhe von 44 CSS-Pixeln.
 

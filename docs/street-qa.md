@@ -1,5 +1,11 @@
 # Lokale Abnahme für Street Rivals
 
+## Eigene Zeit bei der Revanche
+
+1. Mit zwei Testkonten die Zeit auf der 60-m-Zieltafel ablesen und „Revanche“ antippen. Bei beiden muss „Deine Zeit im Duell“ genau die jeweils eigene Anzeige einschließlich der letzten Stelle wiedergeben. Auf 320, 390 und 440 Pixeln die Aufnahmen `aero-duel-rematch-*` auf lesbare Ziffern, Abstand zum Dock und die leere Zeitwahl prüfen.
+2. Zuerst 50 m, dann 100 m, dann wieder 60 m wählen. Nur bei 60 m ist der Bezug zum Duell sichtbar. Es bleiben ein leeres Eingabefeld und eine deaktivierte Sendetaste. Es darf nur die Abfrage des Terminstands erfolgen. Kein Zeitwert aus dem Lauf in URL oder Navigationszustand.
+3. Ohne bestätigten Kontakt, beim Kontowechsel oder bei erneutem Login den Entwurf verwerfen. Während der Terminprüfung, bei bestehendem Termin und bei gesperrter Distanz die Zeit ausblenden. Auf dem iPhone zusätzlich den Wechsel in den Hintergrund und das Datumsfeld mit VoiceOver prüfen.
+
 ## Vom Demo-Ziel zum ersten Solo
 
 Bei `Guest finish` die vier gemessenen Tasten nach dem Loslassen und nach der Drehung kontrollieren. Breite und Höhe jeweils mindestens 44 CSS-Pixel, `edge` mindestens null, `overflowX` und `overflowY` höchstens ein Rundungspixel, `hit` im Mittelpunkt wahr. Auf dem Gerät zusätzlich die Rückmeldung beim Drücken und die Ränder der Taste prüfen.
@@ -18,6 +24,8 @@ Bei `Guest finish` die vier gemessenen Tasten nach dem Loslassen und nach der Dr
 ## Abschnittsvergleich im Replay
 
 In der [Aufnahme auf c1675378](https://github.com/Tokioace/Runnit/actions/runs/52020387097/artifacts/17939894350) endet „Rivale 1,77 s schneller“ rechts außerhalb des Bildes. In `duel-expanded-pass-568-large` zusätzlich den Abstand der letzten Tastenreihe zum unteren Rand kontrollieren. Die Browserprobe misst auch „37,5–50 m“ mit „Rivale 120,08 s schneller“ in einer unsichtbaren Kopie der Überschrift. Diese Werte dienen nur der Platzprüfung.
+
+Für ungewöhnlich lange Teilzeiten den 60-m-Ghost mit einem Halt von 101 bzw. 103 Sekunden und danach 5 m/s verwenden. Die ersten 15 m dauern dann 104,00 bzw. 106,00 s. Die Browserprobe misst die Breite der beiden Spalten einschließlich Fähnchen und die Zwischenzeittasten getrennt bei normaler und vergrößerter Schrift.
 
 1. Im simulierten 60-m-Duell bei 5,25 s die [bisherigen Bilder](https://github.com/Tokioace/Runnit/actions/runs/52013135010/artifacts/17938111468) und die neue Anzeige bei derselben Breite vergleichen. Der Abstand in Metern gehört zum Zeitpunkt. Die Differenz in Sekunden gehört zum ganzen markierten Abschnitt. Von beiden Konten aus die Werte anhand der jeweiligen Teilzeiten prüfen.
 2. Bei 320 × 568 die Zuordnung „Du“ links und „Rivale“ rechts für beide Spaltenpaare prüfen, im Ghost-Lauf entsprechend „Ghost“. Jede Taste muss mindestens 44 CSS-Pixel hoch sein und beim Antippen am eigenen Abschnittsanfang pausieren. Bei 125 % Schrift zwischen 320 × 568 und 568 × 320 drehen. Alle acht Zeiten, vier Distanzen und die Differenz müssen lesbar bleiben. Die aktuelle Markierung darf beim Pausieren nicht verspringen.

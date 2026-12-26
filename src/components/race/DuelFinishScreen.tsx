@@ -497,7 +497,9 @@ export default function DuelFinishScreen({
         {pair && mine && other ? <AccountDuelFinish key={JSON.stringify([userId,duelId])}
           userId={userId} distance={targetDistanceM} ms={mine.time_ms} opponentMs={other.time_ms}
           opponent={displayRunnerName(rematch?.peer.name ?? other.username)} peakMps={mine.max_speed_mps} steps={mine.steps_count}
-          onRematch={rematch && onRematch ? ()=>onRematch(rematch) : undefined}
+          onRematch={rematch && onRematch ? ()=>onRematch({
+            ...rematch, ownDuelTime:duelComparison(mine.time_ms,other.time_ms).mine
+          }) : undefined}
           sound={audioEnabled} onClose={onClose}/>
         : regular ? <div className="duel-finish-hero" aria-live="polite">
           <h2 id="duel-finish-title">{resultTitle}</h2>

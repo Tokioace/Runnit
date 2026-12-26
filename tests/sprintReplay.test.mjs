@@ -593,6 +593,23 @@ test('two-lane theatre compares matching sections, not cumulative leads',t=>{
   }
 })
 
+test('only the affected split reserves space after long holds by both runners',t=>{
+  const held=seconds=>({
+    timeMs:(seconds+12)*1000,
+    points:Array.from({length:seconds+13},(_,i)=>({ms:i*1000,m:Math.max(0,i-seconds)*5}))
+  })
+  for(const [pause,chars] of [[7,7],[101,8]]){
+    const own=held(pause),ghost=held(pause+2)
+    const html=render(t,{mode:'ghost',points:own.points,ms:own.timeMs,ghost,onGhostClose:()=>{}})
+    const rows=html.match(/<button[^>]+aria-label="[^"]+Zum Abschnitt springen"[^>]*>/g)
+    assert.equal(rows.length,4)
+    assert.ok(rows[0].includes('Du '+(pause+3)+',00 s, Ghost '+(pause+5)+',00 s. Du 2,00 s schneller.'))
+    assert.ok(rows[0].includes('data-time-chars="'+chars+'"'))
+    assert.ok(rows.slice(1).every(row=>row.includes('data-time-chars="6"')))
+    assert.match(html,new RegExp('data-time-chars="'+chars+'"[^>]*><small>15 m</small><span>'+(pause+3)+',00 s</span>'))
+  }
+})
+
 test('spoken gaps match the section labels across a rounding boundary from either side',t=>{
   const trace=first=>[0,first,4000,6000,8000].map((ms,i)=>({ms,m:i*15}))
   for(const [own,rival,expected] of [[2004,2005,'Du'],[2005,2004,'Rivale']]){

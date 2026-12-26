@@ -112,16 +112,18 @@ test('a contact deep link needs a live account session and never supplies an act
 test('a rematch cannot be rehydrated from a route or another login, even for the same account',()=>{
   const session=new AbortController().signal;
   const peer={id:'rival',state:'accepted',version:'v',name:'Secret Runner'};
-  const draft={userId:'owner',session,distance:100,peer};
+  const draft={userId:'owner',session,distance:100,peer,ownDuelTime:'12,063 s'};
   const renderPlan=rematch=>renderToStaticMarkup(h(StaticRouter,{location:'/rivals?tab=contacts&plan=1'},
     h(Screen,{userId:'owner',sessionSignal:session,rematch})));
   for(const invalid of [undefined,{...draft,distance:75},{...draft,userId:'someone'},{...draft,session:new AbortController().signal},
     {...draft,peer:{...peer,state:'blocked'}},{...draft,peer:{...peer,id:'owner'}},{...draft,peer:{...peer,version:null}}]){
     const html=renderPlan(invalid);
     assert.match(html,/Kontakte/);
-    assert.doesNotMatch(html,/1v1 planen|Secret Runner/);
+    assert.doesNotMatch(html,/1v1 planen|Secret Runner|12,063 s|Deine Zeit im Duell/);
   }
-  assert.match(renderPlan(draft),/1v1 planen/);
+  const checking=renderPlan(draft);
+  assert.match(checking,/1v1 planen/);
+  assert.doesNotMatch(checking,/12,063 s|Deine Zeit im Duell/);
 });
 
 test('the calendar only advertises check-in for an admitted sprint inside the actual window',t=>{
