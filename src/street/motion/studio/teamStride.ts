@@ -77,7 +77,8 @@ export function teamWeights(vertices:Uint8Array,id:0|1){
 }
 
 // The support file follows the hand and lower forearm vertices in RCB2
-// order. Pack it once per GL upload, retaining the original three weights.
+// order. Pack it once per GL upload. At the hip the same signed byte can
+// hold a fold mask without adding an attribute or changing hand offsets.
 export function teamBindings(vertices:Uint8Array,id:0|1,support:Uint8Array,run:Uint8Array){
   const joints=teamWeights(vertices,id);
   const view=new DataView(vertices.buffer,vertices.byteOffset,vertices.byteLength);
@@ -90,6 +91,13 @@ export function teamBindings(vertices:Uint8Array,id:0|1,support:Uint8Array,run:U
       out.set(support.subarray(cursor,cursor+6),offset+3);
       out.set(run.subarray(cursor,cursor+6),offset+9);
       cursor+=6;
+    }else if(a===0&&(b===3||b===8)){
+      const x=Math.abs(view.getInt16(i,true))/14500;
+      const y=view.getInt16(i+2,true)/14500,z=view.getInt16(i+4,true)/14500;
+      // Use the same falloff for the hem and the skin immediately under
+      // it to avoid clipping. The knee, waistband and centre seam stay put.
+      const panel=ease(.615,.74,y)*ease(.91,.75,y)*ease(0,.065,x)*ease(0,-.12,z);
+      out[offset+3]=Math.round(127*panel);
     }
   }
   if(cursor!==support.length||cursor!==run.length)throw Error('Mismatched hand support');

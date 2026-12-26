@@ -1,5 +1,11 @@
 # Lokale Abnahme für Street Rivals
 
+## Kniehub und Abstand zur Anzeige
+
+1. In der 50-m-Gastdemo mit reduzierter Bewegung bei 340 ms und 320 × 568 die Bilder `aero-stadium-first-340` und `aero-stadium-first-340-large` prüfen. Der Kontaktpunkt muss der Sohle folgen. Zwischen Unterkante seines Schattens und Fortschritt sollen bei beiden Schriftgrößen mindestens fünf CSS-Pixel frei bleiben. Mit 390 × 844 und im Querformat Positionen mit dem [bisherigen Lauf](https://github.com/Tokioace/Runnit/actions/runs/51994155045/artifacts/17930636955) vergleichen.
+2. Beide Teammodelle von hinten und von der Seite ansehen. Im Startblock bleibt der ursprüngliche Sitz der Shorts erhalten. Beim hohen Kniehub soll die hintere Stoffpartie mit dem Oberschenkel nachgeben. Den Übergang zur Haut am Saum, beide Schrittseiten und die Ferse bei 12,46 und 12,59 s prüfen. Dieselben Gelenke bewegen das Team-Replay. In der Zeitlupe dürfen weder Haut durch den Stoff noch einzelne Spitzen im Profil sichtbar werden.
+3. `node tests/teamStride.test.mjs` vergleicht die Höhe der hinteren Stoffpartie mit ihrer Höhe bei fester Bindung ans Becken. Der Test umfasst 96 Posen eines Schrittes pro Seite und die beiden Positionen bei 12,59 s. Das ist eine Kontrolle der Modellgeometrie. Die Bildrate und das Zusammenspiel von Controller, Kamera und Material auf dem iPhone sind offen.
+
 ## Demo-Uhr und Folgelauf
 
 1. Mit der regulären Offline-App in `scripts/qa-account-street.mjs` die Demo bei 340 ms sowie bei 4,92, 12,46 und 12,59 s betrachten. In Hochformat stehen die Distanz der Demo und die Zeit nebeneinander. Die Uhr bleibt der größte Wert. Messfeld, Titel und Zeit dürfen sich bei 320 Pixeln und 125 % Schrift nicht verdecken. Den schrägen Rand der Plakette und die Kontur des Ghosts vor der Bande mit den Bildern auf `1a260cce` vergleichen. Querformat, Zeitlupe, Arcade und Strecken behalten ihre Anordnung.

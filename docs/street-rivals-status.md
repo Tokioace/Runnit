@@ -4,6 +4,12 @@ Stand 26. Dezember 2026 · Einstieg und Kontoverlauf · Branch `experiment/runni
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Kniehub und Abstand zur Anzeige
+
+Auf [ef72534a](https://github.com/Tokioace/Runnit/actions/runs/51994155045/job/160759028838) übernahm der simulierte Folgelauf 7,146 s. Bei Unterbrechung endete die Ortung, der erste Ghost blieb erhalten und es kam kein weiterer Schreibversuch hinzu. In der [50-m-Aufnahme](https://github.com/Tokioace/Runnit/actions/runs/51994155045/artifacts/17930636955) bei großer Schrift kam der untere Schuh dem Balken zu nahe. Bei kurzen, schmalen Hochformaten können beide festen Posen jetzt bis zu 1,75 % der Höhe nach oben rücken.
+
+Im 100-m-Lauf wölbten sich die Shorts beim hohen Kniehub einseitig aus. Eine stärkere feste Bindung ans Becken erzeugte im lokalen 3D-Vergleich eine Spitze in der Startpose. Die gewählte Korrektur berücksichtigt Kniehub und Rumpfneigung. Sie nutzt einen freien Wert in den vorhandenen Gelenkdaten und greift auch im Team-Replay. Die [Modellprüfung](street-qa.md#kniehub-und-abstand-zur-anzeige) misst beide Seiten. Ob die Bewegung in Echtzeit auf dem iPhone überzeugt, bleibt zu prüfen.
+
 ## Demo-Uhr und Folgelauf
 
 Auf den [Ausgangsbildern](https://github.com/Tokioace/Runnit/actions/runs/51989066804/artifacts/17928789279) nahm die Zeitanzeige im Hochformat auf 390 Pixeln eine eigene Zeile über den Messwerten ein. Jetzt teilen sich Distanz und Uhr die obere Zeile. Die beiden Läufer behalten ihre Simulationszeit und Position. In der 3D-Demo folgt das Sohlenprofil dem Gummi beider Schuhe. Die Kamera und die Spiegelung bleiben unverändert.

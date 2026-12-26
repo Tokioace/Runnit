@@ -42,7 +42,21 @@ void pose(inout vec3 p,inout vec3 normal){
   float t=joints.z/255.;
   // IDENTITY_POSE
   vec4 a=bones[i],b=bones[j];
-  float u=dot(a,b)<0.?-t:t;
+  float alignment=dot(a,b);
+  // Dual-quaternion skinning can balloon the back of the shorts during
+  // a high knee drive. Ease the panel in only as the hip actually folds.
+  if(i==0 && supportOffset.x>0.){
+    // Both legs retain the original fit while the torso pitches down
+    // in the starting crouch. The root rotates about X in model space.
+    float angle=1.-abs(alignment);
+    float fold=smoothstep(.04,.4,angle)*(1.-smoothstep(.41,.70,abs(a.x)))*supportOffset.x/127.;
+    t*=1.-.4*fold*smoothstep(.716,.825,p.y);
+    vec2 scale=vec2(1.)-vec2(.11,.23)*fold;
+    p.xz*=scale;
+    normal.xz/=scale;
+    normal=normalize(normal);
+  }
+  float u=alignment<0.?-t:t;
   vec4 q=a*(1.-t)+b*u;
   vec4 d=bones[i+1]*(1.-t)+bones[j+1]*u;
   float k=inversesqrt(dot(q,q));

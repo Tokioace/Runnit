@@ -514,6 +514,12 @@ body:has(.demo-dialog[open]) {overflow:hidden}
     height:109%;bottom:-1.2%
   }
 }
+@media (orientation:portrait) and (max-width:360px) and (max-height:600px){
+  /* Reserve room below the 39dvh lanes when larger text wraps the footer. */
+  .sr-preview:not([data-trial])[data-photo=false] .demo-pacer[data-ice][data-substitute=still]{
+    top:clamp(36.75%,calc(100% - 39dvh - 7rem),38.5%);
+  }
+}
 .demo-pacer[data-stadium=true] .demo-local-pacer:where(:has(img[data-ready],canvas[data-live]))::before{
   content:"";position:absolute;left:50%;bottom:1%;transform:translateX(-50%);
   height:12%;aspect-ratio:7;

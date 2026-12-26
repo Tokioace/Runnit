@@ -782,6 +782,13 @@ async function checkDemoToSolo(context,errors){
               label.clientHeight<=parseFloat(getComputedStyle(label).lineHeight)+1 &&
               value.getBoundingClientRect().height<=1.6*parseFloat(getComputedStyle(n).fontSize)
           })),'Each sprint label and value fits on one line at '+(large?125:100)+'%')
+          const gap=await page.locator('.demo-local-pacer[data-runner=self] .st-compact-contact i').evaluate(foot=>{
+            const shadow=foot.getBoundingClientRect()
+            const track=foot.closest('.sr-preview').querySelector('.runnit-ghost-progress').getBoundingClientRect()
+            return shadow.height>0 && track.height>0 ? track.top-shadow.bottom : -1
+          })
+          assert.ok(gap>=5,'Keep the shoe shadow above the 50 m bar at '+(large?125:100)+'% ('+gap+'px)')
+          console.log('50 m shoe shadow to progress bar (px)',large?125:100,gap)
           await captureGhost(page,'aero-stadium-first-340'+(large?'-large':''))
           if(style)await style.evaluate(node=>node.remove())
         }

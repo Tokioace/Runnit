@@ -6,12 +6,23 @@ import {stadiumContacts} from '../src/street/motion/introTrack.ts'
 import {exhibitionFrame} from '../src/street/ui/ghostTrial.ts'
 import {teamStride,teamWeights,teamPaletteSize,teamBindings} from '../src/street/motion/studio/teamStride.ts'
 
+function smooth(a,b,x){
+  const t=Math.max(0,Math.min(1,(x-a)/(b-a)))
+  return t*t*(3-2*t)
+}
+
 // CPU mirror of the GPU skinning for measurement, including folded knees.
 // Do not infer motion or distance from the runner's illustrated anatomy.
 function project(points,palette,center,contact){
   let low=Infinity
-  for(const [x,y,z,i,j,t] of points){
+  for(const [px,y,pz,i,j,weight,panel] of points){
     const dot=palette[i]*palette[j]+palette[i+1]*palette[j+1]+palette[i+2]*palette[j+2]+palette[i+3]*palette[j+3]
+    // Same angle-driven correction as comic.vert, using the uploaded
+    // signed byte. A non-hip point has no panel data.
+    const angle=1-Math.abs(dot)
+    const fold=panel?smooth(.04,.4,angle)*(1-smooth(.41,.70,Math.abs(palette[i])))*panel/127:0
+    const t=panel?weight*(1-.4*fold*smooth(.716,.825,y)):weight
+    const x=px*(1-.11*fold),z=pz*(1-.23*fold)
     const b=dot<0?-t:t
     const q=n=>palette[i+n]*(1-t)+palette[j+n]*b
     const a=q(0),d=q(1),c=q(2),w=q(3)
@@ -44,6 +55,13 @@ for(const [id,name] of ['zak','zoe'].entries()){
   for(let i=0,k=0;i<vertices.length;i+=14,k+=3){
     const x=xyz(i),y=xyz(i+2),z=xyz(i+4),side=Number(x>0)
     const point=[x,y,z,8*weights[k],8*weights[k+1],weights[k+2]/255]
+    if(weights[k]===0&&bound[5*k+3]){
+      assert.ok([3,8].includes(weights[k+1])&&z<0&&y>.615&&y<.91)
+      assert.ok([1,2].includes(vertices[i+12]))
+      assert.ok(bound.subarray(5*k+4,5*k+15).every(v=>v===0))
+      assert.ok(bound[5*k+3]>0)
+      point.push(bound[5*k+3])
+    }
     const tag=vertices[i+12]
     if(tag===3&&x>0&&z<-.04&&y>.14)collar.push(point)
     if(tag===2&&x>0&&y<.75&&z<-.05)hem.push(point)
@@ -523,6 +541,31 @@ for(const [id,name] of ['zak','zoe'].entries()){
         const bend=(angle(knee,ankle)-angle(toe,heel))*180/Math.PI
         assert.ok(bend>65&&bend<95,'folded ankle '+bend)
       }
+    }
+  })
+
+  test(name+' limits rear panel drop on both knee drives without pinching the start',()=>{
+    const palette=new Float32Array(teamPaletteSize)
+    const {progress,lead}=exhibitionFrame(12590/12650,12650)
+    for(const side of [-1,1]){
+      const panel=shorts.filter(([x,y])=>y>.79&&x*side>.055&&x*side<.15)
+      assert.ok(panel.length>=8&&panel.every(p=>p[6]>0))
+      // Measure against the same cloth attached to the pelvis. This
+      // removes stride height, lane and camera from the comparison.
+      const drop=meters=>{
+        const {center}=teamStride(id,meters,100,palette)
+        return Math.max(...panel.map(p=>{
+          const rigid=[p[0],p[1],p[2],0,0,0]
+          return project([rigid],palette,center)-project([p],palette,center)
+        }))
+      }
+      const stride=Array.from({length:96},(_,n)=>drop(42+3.8*n/96))
+      assert.ok(Math.max(...stride)<(id?.12:.085),'rear panel during a stride')
+      for(const m of [progress*100,(progress+lead)*100]){
+        assert.ok(drop(m)<(id?.14:.10),'rear panel just before the line')
+      }
+      const {center}=teamStride(id,0,100,palette)
+      for(const p of panel)assert.equal(project([p],palette,center),project([p.slice(0,6)],palette,center))
     }
   })
 
