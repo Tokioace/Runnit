@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { accountSprintProfile } from '../src/lib/accountSprintProfile.ts';
-import { clearRouteHistory, createRouteRecorder, pinRouteAward, readRouteHistory, rememberedCourses, routeAward } from '../src/lib/accountRouteHistory.ts';
+import { clearRouteHistory, createRouteRecorder, pinRouteAward, readRouteHistory, rememberedCourses, routeAward, routeGhostTime } from '../src/lib/accountRouteHistory.ts';
 import { createAccountRouteTraining } from '../src/lib/accountRouteTraining.ts';
 import { atTime, lengthOf, routeTracker } from '../src/street/geometry.ts';
 import { courseReplayFrame, courseStops, replayDistance } from '../src/street/motion/replaySections.ts';
@@ -19,6 +19,26 @@ function finish(session, version = course, ms = 10000, first = 10) {
   assert.equal(record(state(ms, 100, 'finished')), true);
   assert.equal(record(end), false);
 }
+
+test('the next challenge uses only the current session best for this exact course version',()=>{
+  const account=new AbortController();
+  const session=account.signal;
+  assert.equal(routeGhostTime(session,course),undefined);
+  finish(session,course,12000);
+  const first=readRouteHistory(session,course).best;
+  finish(session,course,10000);
+  finish(session,course,11500);
+  assert.equal(first.ms,12000);
+  assert.equal(routeGhostTime(session,course),10000);
+  assert.equal(routeGhostTime(session,{...course,meters:101}),undefined);
+  assert.equal(routeGhostTime(session,{...course,id:crypto.randomUUID()}),undefined);
+  assert.equal(routeGhostTime(signal(),course),undefined);
+  clearRouteHistory(session,course.id);
+  assert.equal(routeGhostTime(session,course),undefined);
+  finish(session);
+  account.abort();
+  assert.equal(routeGhostTime(session,course),undefined);
+});
 
 test('out-and-back training records the outbound leg before the return, even with an extra outbound waypoint', () => {
   for (const leg of [50,60,100]) for (let degrees=1; degrees<=360; degrees++) {

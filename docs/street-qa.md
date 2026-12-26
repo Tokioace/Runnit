@@ -1,5 +1,11 @@
 # Lokale Abnahme für Street Rivals
 
+## Folgelauf auf eigener Strecke
+
+1. Die Streckenzeit von 18,00 s für diese Sitzung merken. Den Ghost wählen und den nächsten Lauf mit 10,80 s ohne Speichern abschließen. Im Ziel muss „Ghost fordern“ weiter 18,00 s zeigen. Ohne gemerkte Zeit bleibt „Zur Strecke“ allein in der ersten Zeile.
+2. „Ghost fordern“ öffnet die Vorbereitung mit der gemerkten Zeit. Sicherheitsprüfung und Speichern müssen leer bleiben, der Start gesperrt. GPS und Reservierung dürfen sich dabei nicht ändern. „Noch einmal“ bereitet ein freies Training vor. In `aero-route-rematch-*` bei 320 und 390 Pixeln die Zeiten und die Erreichbarkeit der Tasten vergleichen. Auf dem Gerät auch VoiceOver und große Schrift prüfen.
+3. Bei lesbarer Tabelle und eindeutig fehlendem `save_private_course` im Editor bleiben. Name und zweite Wegalternative müssen auch nach Rückkehr ins Netz erhalten sein. Erst „Nur vorübergehend behalten“ öffnet den Entwurf. `route-storage-missing-save.webp` auf den Hinweis zum Verlust prüfen. Bei unklarer Bestätigung stattdessen die identische Version im Konto nachlesen und keine zweite Schreibanfrage auslösen.
+
 ## Solo-Vergleich nach dem Ziel
 
 1. Im bestätigten Ergebnis eines 50-m-Solos „Zeit übernehmen“ antippen. Im Rennmenü und in der Vorbereitung die eigene Zeit abgleichen. Der Wechsel darf weder den Standort abfragen noch erneut speichern. Nach der Rückkehr ins Menü muss die Auswahl erloschen sein. In `aero-repeat-solo-*` bei 320 und 390 Pixeln prüfen, ob „Nächstes Solo“ vor dem Replay steht. Für 50 m die Zeit in `aero-repeat-finish-50` mit `aero-repeat-selected-50` vergleichen.

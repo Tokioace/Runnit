@@ -7,6 +7,7 @@ import { planWalk, routeIssue, MAX_STOPS, type Walk } from './footRoute'
 
 import { subscribeContactRefresh } from '../lib/contactRefresh'
 import { createFinishRefresh } from '../lib/finishRefresh'
+import { PrivateCourseWriteUnavailable } from '../db/privateCourses'
 import { km } from './courseUnits'
 import type { Course } from './Routes'
 import RouteMap from './RouteMap'
@@ -41,6 +42,7 @@ export default function RouteEditor({course,userId,sessionSignal,saveLocal,saveR
   const [name,rename]=useState(course?.name||'')
   const [visibility,share]=useState<'device'|'private'|'public'>(accountStorage||!userId||!saveRoute||onDevice(course?.id)?'device':'private')
   const [busy,lock]=useState(false)
+  const [writeUnavailable,disablePrivateWrite]=useState(false)
   const [planning,wait]=useState(false)
   const [error,warn]=useState('')
   const [,navigate]=useSearchParams()
@@ -54,8 +56,8 @@ export default function RouteEditor({course,userId,sessionSignal,saveLocal,saveR
     return ()=>{sessionSignal?.removeEventListener('abort',retire);cancel()}
   },[sessionSignal])
   useLayoutEffect(()=>{
-    if(error&&accountStorage&&!busy&&visibility==='private')summary.current?.querySelector('.rt-commit')?.scrollIntoView({block:'nearest'})
-  },[error,accountStorage,busy,visibility])
+    if(accountStorage&&!busy&&(writeUnavailable||error&&visibility==='private'))summary.current?.querySelector('.rt-commit')?.scrollIntoView({block:'nearest'})
+  },[error,accountStorage,busy,visibility,writeUnavailable])
   // Switching the drawing tool is a preview, never an edit. Keep the
   // requested waypoints and all returned alternatives until a real change.
   // Manual editing starts on the selected path, including snapped A and B.
@@ -160,6 +162,12 @@ export default function RouteEditor({course,userId,sessionSignal,saveLocal,saveR
       if(!c.signal.aborted)navigate(start?{run:data.id}:{id:data.id},{replace:true})
     }catch(e){
       if(!c.signal.aborted){
+        if(visibility==='private'&&accountStorage&&e instanceof PrivateCourseWriteUnavailable){
+          // Remain in this editor. Keeping a temporary draft takes a new tap.
+          share('device');disablePrivateWrite(true)
+          lock(false);saving.current=undefined
+          return
+        }
         if(visibility==='private'&&checkSave)setReceipt({draft:submission})
         warn(e.message);lock(false);saving.current=undefined
       }
@@ -216,13 +224,15 @@ export default function RouteEditor({course,userId,sessionSignal,saveLocal,saveR
       </>}
       {step===2&&<>
         <label className="rt-name"><PencilLine size={18}/><input aria-label="Streckenname" maxLength={64} disabled={busy} value={name} onChange={e=>{rename(e.target.value);warn('')}} placeholder={defaultName}/></label>
-        {userId&&saveRoute&&<div className="rt-storage" role="group" aria-label="Speicherort">
+        {userId&&saveRoute&&!writeUnavailable&&<div className="rt-storage" role="group" aria-label="Speicherort">
           <button aria-pressed={visibility==='device'} disabled={busy} onClick={()=>{share('device');warn('')}}><Smartphone size={17}/>Diese Sitzung</button>
           <button aria-pressed={visibility==='private'} disabled={busy} onClick={()=>{share('private');warn('')}}><LockKeyhole size={17}/>Privat</button>
           {allowPublic&&<button aria-pressed={visibility==='public'} disabled={busy} onClick={()=>{share('public');warn('')}}><Globe size={17}/>Öffentlich</button>}
         </div>}
         {accountStorage==='loading'&&<p role="status">Privater Speicher wird geprüft …</p>}
-        {accountStorage==='failed'?<div className="rt-storage-warning">
+        {writeUnavailable?<div className="rt-storage-warning">
+          <p id={storageNote} role="alert"><strong>Privates Speichern ist hier noch nicht verfügbar.</strong> {localNotice}</p>
+        </div>:accountStorage==='failed'?<div className="rt-storage-warning">
           <p id={storageNote} role="alert"><strong>Privater Speicher nicht erreichbar.</strong> {localNotice}</p>
           {retryStorage&&<button type="button" className="aero-button" disabled={busy}
             onClick={retryStorage}><RotateCcw size={17} aria-hidden/>Speicher erneut prüfen</button>}

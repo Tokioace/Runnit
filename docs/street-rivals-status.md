@@ -4,6 +4,12 @@ Stand 26. Dezember 2026 · Einstieg und Kontoverlauf · Branch `experiment/runni
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Folgelauf auf eigener Strecke
+
+„Ghost fordern“ bereitet einen Vergleich mit der in dieser Sitzung gemerkten Bestzeit derselben Streckenversion vor. Die Zielzeit steht direkt auf der Taste. „Noch einmal“ lässt den Vergleich frei. Beide Wege verlangen eine neue Sicherheitsbestätigung. Das Merken der Spur bleibt freiwillig.
+
+Ist nur die Speicherfunktion eindeutig nicht verfügbar, bleiben Name und gewählter Weg im Editor. Der Nutzer kann die Strecke bewusst bis zum Neustart oder Abmelden behalten. Bei ungewisser Serverantwort bleibt der bestehende Abgleich mit der eigenen Version erhalten. Lokal bestanden TypeScript, 511 ausgewählte Tests und beide Builds. Die [Bedienprobe](street-qa.md#folgelauf-auf-eigener-strecke) verwendet synthetische Antworten. Die Anbindung an die Beta und die Wirkung auf spätere Läufe sind separat zu prüfen.
+
 ## Solo-Vergleich nach dem Ziel
 
 Die [Aufnahmen nach der Umstellung](https://github.com/Tokioace/Runnit/actions/runs/51944734986/artifacts/17910878363) zeigen die Aktion vor dem Replay auf 320 und 390 Pixeln. Das erste 50-m-Solo zeigte oben 7,16 s, als nächste Vorgabe aber 7,159 s. Für bestätigte Solo-Läufe verwenden deshalb Zielkopf, Zeitkarte und Replay auch ohne vorherige Vergleichszeit die nötigen Nachkommastellen. Die Genauigkeit der GPS-Messung bleibt unverändert. Bei größerer Schrift bekommen die fünf Zwischenzeiten im eingebetteten Replay mehr Platz. Im Vollbild bleibt die vorhandene Anordnung erhalten.

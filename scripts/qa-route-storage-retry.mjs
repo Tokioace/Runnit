@@ -24,7 +24,7 @@ export async function inspectRouteStorageRetry(browser,root,output,{session,orig
   const crossing=[start,[.00004,10.001],corner,via,end]
   const selected=[start,corner,end]
   const errors=[]
-  let probes=0,searches=0,writes=0,reads=0,allowWrite=false,saved
+  let probes=0,searches=0,writes=0,reads=0,writeScenario,saved
   const release=Promise.withResolvers()
   const held=Promise.withResolvers()
   const button=name=>page.getByRole('button',{name,exact:true})
@@ -148,12 +148,17 @@ export async function inspectRouteStorageRetry(browser,root,output,{session,orig
         return route.fulfill({status:404,json:{code:'PGRST202',message:'Missing sharing interface'}})
       if(req.method()==='POST'&&path==='/rest/v1/rpc/save_private_course'){
         const body=req.postDataJSON()
-        if(++writes===1&&allowWrite&&isDeepStrictEqual(body,{p_user_id:owner,p_name:name,
+        writes++
+        if(isDeepStrictEqual(body,{p_user_id:owner,p_name:name,
           p_id:body.p_id,p_parent_id:null,p_points:selected})){
-          saved={id:body.p_id,user_id:owner,name,points:selected,meters:lengthOf(selected),
-            parent_id:null,created_at:'2026-03-01T10:00:00Z'}
-          // The server kept the route, but the acknowledgement and first lookup were lost.
-          return route.fulfill({status:503,json:{message:'Lost acknowledgement'}})
+          if(writes===1&&writeScenario==='lost'){
+            saved={id:body.p_id,user_id:owner,name,points:selected,meters:lengthOf(selected),
+              parent_id:null,created_at:'2026-03-01T10:00:00Z'}
+            // The server kept the route, but the acknowledgement and first lookup were lost.
+            return route.fulfill({status:503,json:{message:'Lost acknowledgement'}})
+          }
+          if(writes===2&&writeScenario==='missing')return route.fulfill({status:404,json:{code:'PGRST202',message:
+            'Could not find the function public.save_private_course(p_id, p_name, p_parent_id, p_points, p_user_id) in the schema cache'}})
         }
       }
     }
@@ -202,7 +207,7 @@ export async function inspectRouteStorageRetry(browser,root,output,{session,orig
       assert.fail('Editor review image exceeds budget')
     }finally{await cdp.detach()}
   }
-  async function edit(){
+  async function edit(expected=retry){
     if(!logins){
       for(const extra of ['&id=private','&create=1','&distance=75','#x']){
         await page.goto(origin+'/routes?create=1'+extra)
@@ -293,7 +298,7 @@ export async function inspectRouteStorageRetry(browser,root,output,{session,orig
     await choices.nth(1).click()
     assert.equal(await hint.count(),0)
     await page.getByLabel('Streckenname').fill(name)
-    await retry.waitFor()
+    await expected.waitFor()
   }
   try{
     await edit()
@@ -342,7 +347,7 @@ export async function inspectRouteStorageRetry(browser,root,output,{session,orig
     await capture('restored')
     await button('Privat').click()
     assert.deepEqual([probes,searches,writes],[2,1,0])
-    allowWrite=true
+    writeScenario='lost'
     await checkDestination('Privat speichern',/Name und genauer Verlauf.*RUNNIT-Konto/)
     const editorUrl=page.url()
     await button('Privat speichern').click()
@@ -634,6 +639,38 @@ export async function inspectRouteStorageRetry(browser,root,output,{session,orig
     assert.equal(await report.count(),0)
     assert.equal(writes,1)
     console.log('Route detail: delete and report confirmations retired offline, withdrawn share refused on return')
+
+    // A readable metadata table with no save RPC is distinct from the lost
+    // acknowledgement above. The runner can still keep the selected route.
+    await edit(button('Privat'))
+    await button('Privat').click()
+    const path=page.locator('svg[aria-label="Streckenskizze ohne Straßen"] polyline').last()
+    const geometry=await path.getAttribute('points')
+    assert.equal(geometry.trim().split(' ').length,selected.length)
+    assert.deepEqual([probes,searches,writes],[5,3,1])
+    writeScenario='missing'
+    await button('Privat speichern').click()
+    const missingSave=page.getByText('Privates Speichern ist hier noch nicht verfügbar.')
+    await missingSave.waitFor()
+    await reconnect()
+    await capture('missing-save')
+    await missingSave.waitFor()
+    assert.equal(page.url(),editorUrl)
+    assert.equal(await page.locator('.rt-editor').getAttribute('data-exit'),'unsaved')
+    assert.equal(await page.getByLabel('Streckenname').inputValue(),name)
+    assert.equal(await page.locator('.rt-choices button').nth(1).getAttribute('aria-pressed'),'true')
+    assert.equal(await path.getAttribute('points'),geometry)
+    assert.equal(await page.getByRole('button',{name:'Privat',exact:true,disabled:false}).count(),0)
+    assert.equal(await button('Privat speichern').count(),0)
+    assert.equal(await button('Strecke öffnen').count(),0)
+    assert.equal(writes,2)
+    await checkDestination('Nur vorübergehend behalten',temporary)
+    await button('Nur vorübergehend behalten').click()
+    await page.waitForURL(/^http:\/\/127\.0\.0\.1:4173\/routes\?id=local-[a-f0-9-]+$/)
+    await page.getByRole('heading',{name,exact:true}).waitFor()
+    assert.equal(await path.getAttribute('points'),geometry)
+    assert.deepEqual([searches,writes],[3,2])
+    console.log('Missing save RPC: name and selected path retained only by explicit session choice, no resend')
     assert.deepEqual(errors,[])
     console.log('route storage retry ok')
   }finally{deleteReply.resolve();olderRelease.resolve();release.resolve();await page.close()}

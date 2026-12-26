@@ -271,20 +271,22 @@ try {
         return detached
       }),'Private training remained visible during suspension')
     }
-    async function captureResume(state){
+    async function captureWebp(name){
       const cdp=await page.context().newCDPSession(page)
       try{
         await page.evaluate(async()=>{await document.fonts.ready;window.scrollTo(0,0)})
         const {data}=await cdp.send('Page.captureScreenshot',{format:'webp',quality:80})
-        await writeFile(resolve(output,'../route-storage-resume-'+state+'.webp'),Buffer.from(data,'base64'))
+        await writeFile(resolve(output,'../'+name+'.webp'),Buffer.from(data,'base64'))
       }finally{await cdp.detach()}
     }
+    const captureResume=state=>captureWebp('route-storage-resume-'+state)
     const phase=name=>page.locator('.rt-run[data-phase='+name+']').waitFor()
     const calls=()=>page.evaluate(()=>window.gpsCalls)
     const button=name=>page.getByRole('button',{name,exact:true})
     const start=button('GPS aktivieren & starten')
     const remember=panel.getByRole('checkbox',{name:'Training für diese Sitzung merken',exact:true})
     const ghost=panel.getByRole('checkbox',{name:'Gegen meinen Ghost laufen',exact:true})
+    const challenge=panel.locator('button.rt-challenge')
     const safety=panel.getByRole('checkbox',{name:'Strecke und Auslauf vor Ort geprüft',exact:true})
     const replay=button('Replay der Bestzeit')
     const timeline=page.locator('section.st-timeline')
@@ -334,6 +336,14 @@ try {
       const compared=name==='history-ghost-finish'
       assert.equal(await hero.locator('.st-gap').textContent(),compared?'7,20 s schneller als dein Ghost\nGPS-Schätzung':'GPS-Schätzung')
       assert.equal(await panel.locator('.rt-comparison').count(),compared?1:0)
+      const actions=[back,button('Noch einmal'),button('Zeitkarte')]
+      assert.equal(await challenge.count(),history?1:0,'Only a retained trace can offer a rematch')
+      if(history){
+        assert.equal(await challenge.locator('span').textContent(),'Ghost fordern')
+        assert.equal(await challenge.locator('strong').textContent(),'0:18,00')
+        assert.ok(await challenge.isEnabled())
+        actions.push(challenge)
+      }
       assert.equal(await panel.locator('.st-record,.st-race-pair,.st-standing,[data-podium]').count(),0)
       assert.equal(await panel.getByRole('img',{name:/Streckenverlauf · Von Start A bis Ziel B/}).count(),1)
       assert.equal(await panel.locator('.rt-finish-course dt').filter({hasText:'Letzter Fix'}).count(),1)
@@ -352,13 +362,14 @@ try {
           const bottom=await panel.locator('.rt-finish-summary').evaluate(el=>el.getBoundingClientRect().bottom)
           assert.ok(height-bottom>=8 && height-bottom<=36,name+' bottom gap '+(height-bottom)+' at '+width)
         }
-        for (const control of [back,button('Noch einmal'),button('Zeitkarte')]) {
+        for (const control of actions) {
           assert.ok(await control.evaluate(el=>{
             const box=el.getBoundingClientRect()
             return box.height>=44 && box.top>=0 && box.bottom<=innerHeight &&
               [box.top+3,box.bottom-3].every(y=>el.contains(document.elementFromPoint(box.x+box.width/2,y)))
           }),name+' action clipped at '+width)
         }
+        if(compared && (width===320 || width===390))await captureWebp('aero-route-rematch-finish-'+width)
       }
       const cdp=await page.context().newCDPSession(page)
       try{
@@ -370,7 +381,7 @@ try {
         }),'Result outside the safe area')
         await page.evaluate(()=>{document.documentElement.style.fontSize='125%'})
         await capture(name+'-zoom')
-        for(const control of [back,button('Noch einmal'),button('Zeitkarte')]){
+        for(const control of actions){
           await control.scrollIntoViewIfNeeded()
           assert.ok(await control.evaluate(el=>{
             const box=el.getBoundingClientRect()
@@ -1384,6 +1395,27 @@ try {
       await previewCard()
       if(checks.at(-1)!=='release')await page.waitForRequest(sent('release'))
       await page.clock.fastForward(61000)
+      // The faster 10.80 s finish was not retained. Choosing the old Ghost
+      // only prepares the next attempt, with both consents still off.
+      const beforeRematch=await calls(),admission=checks.slice()
+      await challenge.tap()
+      await phase('idle')
+      assert.equal(await panel.locator('.rt-format').textContent(),'Ghost-Training')
+      assert.ok(await ghost.isChecked())
+      assert.match(await ghost.evaluate(el=>el.closest('label').textContent),/0:18,00/)
+      assert.equal(await safety.isChecked(),false)
+      assert.equal(await remember.isChecked(),false)
+      assert.ok(await start.isDisabled())
+      for(const [width,height] of [[320,568],[390,844]]){
+        await page.setViewportSize({width,height})
+        await captureWebp('aero-route-rematch-selected-'+width)
+        assert.ok(await ghost.evaluate(el=>{
+          const box=el.closest('label').getBoundingClientRect()
+          return box.top>=0 && box.bottom<=innerHeight && box.left>=0 && box.right<=innerWidth
+        }),'Preselected Ghost clipped at '+width)
+      }
+      assert.deepEqual(await calls(),beforeRematch,'Ghost selection started GPS')
+      assert.deepEqual(checks,admission,'Ghost selection started another admission')
       await detail()
       await explorer(true)
       await openReplay()

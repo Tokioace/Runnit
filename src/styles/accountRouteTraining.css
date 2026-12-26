@@ -40,6 +40,25 @@
 .rt-finish-course dt svg {color:var(--aero-cyan)}
 .rt-finish-course dd {margin:0;font-weight:850;font-style:italic;color:var(--aero-lime)}
 .rt-finish-summary>p {line-height:1.26}
+.rt-finish-choice {
+  display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:8px;
+}
+.rt-finish-choice>:is(.aero-button,.aero-cta) {
+  min-width:0;min-height:44px;padding:2px 4px;
+  font-size:clamp(.89rem,4vw,1rem);line-height:1.06;text-wrap:balance;overflow-wrap:anywhere;
+}
+.rt-finish-choice>.aero-button {
+  background:linear-gradient(165deg,#347fac,#074979 44%,#032e5c 70%,#086893);
+}
+.rt-finish-choice>.rt-challenge {
+  flex-direction:column;gap:1px;
+  background:
+    conic-gradient(#07426920 25%,transparent 0 50%,#07426920 0 75%,transparent 0) right 8px center/12px 12px repeat-y,
+    var(--aero-press);
+}
+.rt-challenge>strong {
+  font-size:1.2em;font-weight:900;font-variant-numeric:tabular-nums;white-space:nowrap;
+}
 .rt-finish-actions {display:flex;gap:8px;flex-wrap:wrap}
 .rt-finish-actions>button {flex:1;min-height:44px;gap:5px;padding-inline:4px;font-size:clamp(.88rem,4vw,1rem)}
 .dark .account-training[data-phase=finished] .st-result .st-gap {
@@ -92,6 +111,7 @@
     text-wrap:balance;line-height:1.36;
   }
   .account-training[data-phase=finished] .rt-finish-summary>.aero-cta,
+  .account-training[data-phase=finished] .rt-finish-choice>*,
   .account-training[data-phase=finished] .rt-finish-actions>button {
     min-height:clamp(46px,6dvh,54px);
   }

@@ -32,6 +32,13 @@ function sessionFor(signal: AbortSignal) {
   return session;
 }
 
+// A finish may have replaced the opponent of this attempt. Read only the
+// current time for the next start, without copying a trace or changing LRU.
+export function routeGhostTime(signal: AbortSignal, {id, meters}: Version): number | undefined {
+  const entry = signal.aborted ? undefined : sessions.get(signal)?.entries.get(id);
+  return entry && entry.meters === meters ? entry.history.best?.ms : undefined;
+}
+
 export function readRouteHistory(signal: AbortSignal, {id, meters}: Version): RouteHistory {
   const entries = !signal.aborted && sessions.get(signal)?.entries;
   const entry = entries && entries.get(id);

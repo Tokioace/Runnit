@@ -17,6 +17,15 @@ export class PrivateCoursesUnavailable extends Error {
   }
 }
 
+// The account can still read its existing courses when only the writer
+// is missing. Never turn a lost acknowledgement into a local fallback.
+export class PrivateCourseWriteUnavailable extends Error {
+  constructor() {
+    super('Privates Speichern ist hier noch nicht verfügbar.');
+    this.name = 'PrivateCourseWriteUnavailable';
+  }
+}
+
 function requireSession(userId: string, session: AbortSignal, signal: AbortSignal) {
   if (!session || session.aborted || !signal || signal.aborted || typeof userId !== 'string' || !uuid.test(userId))
     throw new Error('Sitzung nicht verfügbar.');
@@ -197,6 +206,10 @@ export async function savePrivateCourse(
     return null;
   });
   requireSession(userId, session, signal);
+  if (written?.status === 404 && written.data === null && written.error?.code === 'PGRST202' &&
+      written.error.message === 'Could not find the function public.save_private_course(p_id, p_name, p_parent_id, p_points, p_user_id) in the schema cache') {
+    throw new PrivateCourseWriteUnavailable();
+  }
   if (written && ((written.status >= 400 && written.status < 500 && ![408,499].includes(written.status)) ||
       (written.data != null && written.data !== id))) throw new Error(message);
 
@@ -261,7 +274,8 @@ export function privateCourseWriter(supabase: SupabaseClient, userId:string, ses
         attempts.set(key, id);
       }
       return await savePrivateCourse(supabase, userId, session, snapshot, signal);
-    } catch {
+    } catch (error) {
+      if (error instanceof PrivateCourseWriteUnavailable) throw error;
       // Do not surface transport messages that may contain route data.
       throw new Error('Speicherung nicht bestätigt. Beim nächsten Versuch prüfen wir zuerst, ob die Strecke schon gespeichert ist.');
     }

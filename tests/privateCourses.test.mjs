@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  openPrivateDirectory,
+  openPrivateDirectory, PrivateCourseWriteUnavailable,
   checkPrivateCourses, confirmPrivateCourse, getPrivateCourse, privateCourseWriter, listPrivateCourses, savePrivateCourse, deletePrivateCourse, PrivateCoursesUnavailable,
 } from '../src/db/privateCourses.ts';
 import { createClient } from '@supabase/supabase-js';
@@ -255,6 +255,34 @@ test('save validates a snapshot and reads back the same owner, ID, version and o
     assert.equal(read.table,'private_courses');
     assert.deepEqual(read.filters,[['user_id',user],['id',id]]);
   }
+});
+
+test('a readable course table does not prove that the private save function exists',async()=>{
+  const message='Could not find the function public.save_private_course(p_id, p_name, p_parent_id, p_points, p_user_id) in the schema cache';
+  const absent=failure(404,'PGRST202',message);
+  const direct=sdk(absent);
+  await assert.rejects(savePrivateCourse(direct,user,owner,draft,signal),PrivateCourseWriteUnavailable);
+  assert.equal(direct.calls.length,1);
+  const editor=sdk(ok([]),absent);
+  await checkPrivateCourses(editor,user,owner,signal);
+  const write=privateCourseWriter(editor,user,owner);
+  await assert.rejects(write({...draft,public:false},signal),PrivateCourseWriteUnavailable);
+  assert.deepEqual(editor.calls.map(c=>c.name||c.columns),['id,user_id','save_private_course']);
+
+  // Neither an unrelated missing function nor a malformed reply may disable saving.
+  for(const response of [failure(403,'PGRST202',message),failure(404,'PGRST205',message),
+    failure(404,'PGRST202',message.replace('save_private_course','delete_private_course')),
+    failure(404,'PGRST202',message.replace('p_parent_id, ','')),failure(404,'PGRST202','Function unavailable'),
+    {...absent,data:[]},{...absent,data:undefined}]){
+    const client=sdk(response);
+    await assert.rejects(privateCourseWriter(client,user,owner)({...draft,public:false},signal),
+      e=>!(e instanceof PrivateCourseWriteUnavailable)&&/Speicherung nicht bestätigt/.test(e.message));
+    assert.equal(client.calls.length,1);
+  }
+  // An ambiguous gateway reply still requires readback, even with the same payload.
+  const gateway=sdk({...absent,status:503},ok([row]));
+  assert.deepEqual(await savePrivateCourse(gateway,user,owner,draft,signal),{id});
+  assert.deepEqual(gateway.calls.map(c=>c.name||c.table),['save_private_course','private_courses']);
 });
 
 test('no save confirmation on mismatch, ambiguous read, access refusal or conflicting intent', async () => {

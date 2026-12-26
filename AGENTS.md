@@ -14,7 +14,9 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
-Beim [Solo-Vergleich nach dem Ziel](docs/street-qa.md#solo-vergleich-nach-dem-ziel) auch ohne vorherige Vergleichszeit den Zielkopf, die Zeitkarte, das kleine und große Replay sowie die nächste Vorbereitung auf identische Zielzeiten prüfen. Auf iOS die Bedienung mit großer Schrift, VoiceOver und die tatsächliche Wiederkehr getrennt bewerten.
+Beim [Folgelauf auf eigener Strecke](docs/street-qa.md#folgelauf-auf-eigener-strecke) die gespeicherte Zeit und den freien Neustart vergleichen. Die neue Wahl darf weder GPS starten noch einen Platz reservieren. Im Editor die fehlende Speicherfunktion und eine verlorene Bestätigung getrennt prüfen. Auf iOS große Schrift und VoiceOver sowie die tatsächliche Wiederkehr gesondert bewerten.
+
+Bei [84565313](https://github.com/Tokioace/Runnit/actions/runs/51948317935/job/160614252204) bestanden alle sechs Prüfungen und [3.183 Tests](https://github.com/Tokioace/Runnit/actions/runs/51948317959/job/160614252154). Im 50-m-Test stimmten Ziel, Zeitkarte, beide Replays und nächste Vorbereitung mit 7,17 s überein. Die [Aufnahmen](https://github.com/Tokioace/Runnit/actions/runs/51948317935/artifacts/17912168355) decken auch die fünf Abschnitte des 100-m-Ergebnisses mit großer Schrift ab.
 
 Die [Browserprobe zu 205dffd2](https://github.com/Tokioace/Runnit/actions/runs/51944734986/job/160603023640) prüfte nach der abgelehnten 50-m-Speicherung die Wiederholung und einen zweiten Tipp auf den passiven Beleg. Bei 320 × 568 war „Zeit übernehmen“ vor dem Replay sichtbar. Die [Bilder](https://github.com/Tokioace/Runnit/actions/runs/51944734986/artifacts/17910878363) zeigten bei großer Schrift einen Umbruch vor der Einheit und eine zu kleine Zielzeit.
 
