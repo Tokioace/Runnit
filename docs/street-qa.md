@@ -7,6 +7,7 @@
 3. Bei aktiven Hinweisen mit gespeicherter Ghost-Auswahl ohne Modus im Link zurückkehren. Erst ohne Aufzeichnung prüfen, dann auf eine Distanz mit Ghost wechseln. Eine verspätete erste Ansage darf die zweite nicht beenden. In Solo beim Wechsel der Distanz keine doppelte Ansage. Bei gesperrtem 60-m-Duell keine Aufforderung zum Öffnen.
 
 4. Beim ersten Ghost-Hinweis den Abruf der Stimme länger als 4,5 s verzögern. Im Rennmenü erneut Ghost antippen, dann eine passende Spur bereitstellen. Die alte Aufnahme darf die neue weder abbrechen noch den Hinweis schließen. In `aero-coach-large-320` und `aero-coach-large-568` bei 125 % Schrift auf die Abstände zwischen Coach, Zurück, Karte und Rennarten achten. Auf dem iPhone die komplette Wiedergabe sowie den Stummschalter prüfen.
+5. Ohne Scrollen müssen auch die Distanzen, Modi, die lokale Zeit, Replay, Löschen, „Ghost vorbereiten“, Reaktionstest, Vorschau und der Auslaufhinweis über der Navigation liegen. Auf 568 × 320 bei 125 % Schrift prüfen, dass „Lokaler“ zusammenbleibt. Anschließend im Querformat das Laden des Replays abbrechen und die Fokusrückkehr prüfen.
 
 ## Folgelauf auf Home
 

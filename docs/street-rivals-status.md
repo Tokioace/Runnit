@@ -12,6 +12,8 @@ Die Hinweise von Zak und Zoe richten sich nach dem ausgewählten Modus und der t
 
 Der Hinweis belegt im Menü den Platz des Logos. Die Kopfzeile kann bei größerer Schrift mitwachsen. In den [Browseraufnahmen zu 88f3dbc0](https://github.com/Tokioace/Runnit/actions/runs/51920568947/artifacts/17900849070) stimmen die grünen und blauen Testoutfits mit dem beidseitig freigegebenen 60-m-Replay überein. Bei 5,250 s liegen aus beiden Perspektiven 5,6 m zwischen den Läufern. Der Test verwendet synthetische Spuren.
 
+Bei 568 × 320 mit vergrößerter Schrift verdeckte die Navigation im [ersten Querbild mit Coach](https://github.com/Tokioace/Runnit/actions/runs/51925086871/artifacts/17903442940) fast die gesamte Vorbereitung. Bei gespeichertem Ghost rücken Reaktionstest und Vorschau auf kurzen Querbildschirmen unter die Distanzwahl. Die freie Bahnlänge steht neben ihnen. Der [Test](street-qa.md#sprintvorbereitung) prüft auch die Bedienflächen und den Umbruch der Ghost-Bezeichnung.
+
 ## Folgelauf auf Home
 
 Home und „Meine Läufe“ fragen die 13 auf beiden Serverständen vorhandenen Trainingsfelder direkt ab. In der [simulierten Kontositzung](../tests/runnerHistoryScope.test.mjs) reicht dafür eine Trainingsabfrage. Die Ansicht mit Beschleunigung benötigt zwei, wenn das optionale Feld fehlt. Beide Wege liefern dieselben Zeiten und Unterbrechungsmerkmale. Ladezeiten auf iPhones sind offen.

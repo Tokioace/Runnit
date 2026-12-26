@@ -741,6 +741,26 @@ async function inspectGhostMenu(menu,seed){
         close.width>=44 && close.height>=44 && el.scrollWidth<=el.clientWidth+1
     }),'Large coach text overlapped the race controls at '+width)
     await captureGhost(menu,'aero-coach-large-'+width)
+    const blocked=await menu.locator('.sr-race-card').evaluate(card=>{
+      const dock=document.querySelector('.aero-base').getBoundingClientRect().top
+      const targets=card.querySelectorAll('.sr-race-picks button,.sr-ghost-actions button,.sr-race-setup a')
+      const failures=[]
+      for(const target of targets){
+        const r=target.getBoundingClientRect()
+        if(r.width<44 || r.height<44 || r.top<0 || r.bottom>dock+1 ||
+          !target.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)))
+          failures.push([target.getAttribute('aria-label')||target.textContent,r.toJSON(),dock])
+      }
+      const label=card.querySelector('#ghost-summary').firstChild
+      const range=new Range()
+      range.setStart(label,0)
+      range.setEnd(label,'Lokaler'.length)
+      if(range.getClientRects().length!==1)failures.push('Split word in local Ghost label')
+      if(card.querySelector('.sr-race-setup>p:last-child').getBoundingClientRect().bottom>dock+1)
+        failures.push('Runout notice behind dock')
+      return failures
+    })
+    assert.deepEqual(blocked,[],'Ghost controls at 125% font size, width '+width+': '+JSON.stringify(blocked))
   }
   await type.evaluate(el=>el.remove())
   await menu.setViewportSize({width:390,height:844})

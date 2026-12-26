@@ -14,7 +14,9 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
-Für [88f3dbc0](https://github.com/Tokioace/Runnit/actions/runs/51920568947/job/160526574684) bestanden alle sechs Workflows einschließlich [3.175 automatischer Tests](https://github.com/Tokioace/Runnit/actions/runs/51920568992/job/160526574446). Der Browser prüfte den Distanzwechsel ohne Standortanfrage. Die [Aufnahmen](https://github.com/Tokioace/Runnit/actions/runs/51920568947/artifacts/17901464778) zeigen die Auslaufmarkierung bei 50 und 100 m. Die mitwachsende Kopfzeile bei 125 % Schrift und der Wechsel der Ansage bei verzögerter erster Aufnahme folgen im nächsten Lauf.
+Im [Browserlauf zu ffe508e1](https://github.com/Tokioace/Runnit/actions/runs/51925086871/job/160541161136) bestand der Wechsel von der verzögerten Ghost-Ansage zur Streckenansage. Die [Bilder mit 125 % Schrift](https://github.com/Tokioace/Runnit/actions/runs/51925086871/artifacts/17903442940) zeigten im kleinen Querformat die verdeckte Hauptaktion. Bei der Nachprüfung von 568 × 320 zusätzlich die gesamte Karte bis zur Navigation prüfen.
+
+Für [88f3dbc0](https://github.com/Tokioace/Runnit/actions/runs/51920568947/job/160526574684) bestanden alle sechs Workflows einschließlich [3.175 automatischer Tests](https://github.com/Tokioace/Runnit/actions/runs/51920568992/job/160526574446). Der Browser prüfte den Distanzwechsel ohne Standortanfrage. Die [Aufnahmen](https://github.com/Tokioace/Runnit/actions/runs/51920568947/artifacts/17901464778) zeigen die Auslaufmarkierung bei 50 und 100 m.
 
 Bei der [Sprintvorbereitung](docs/street-qa.md#sprintvorbereitung) die freie Bahn, den Abstand zum Ziel und die Speicherwahl vor der Sensorfreigabe auf dem iPhone prüfen. Mit gespeichertem Ghost, ohne Ghost und mit verzögertem Ton wiederholen. Die [Home-Probe bei c169455f](https://github.com/Tokioace/Runnit/actions/runs/51913921773/job/160517248624) bestätigte die korrigierte Trefferfläche des X an allen vier Rändern im Browser.
 
