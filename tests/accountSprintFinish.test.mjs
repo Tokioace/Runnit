@@ -14,7 +14,7 @@ const root=new URL('../src/',import.meta.url)
 const hooks=registerHooks({
   resolve(specifier,context,next){
     if(context.parentURL?.startsWith(root.href)&&specifier.startsWith('.')&&!/\.(css|tsx?)$/.test(specifier))
-      specifier+=/\/(FinishBoard|ResultCard|Celebration)$/.test(specifier)?'.tsx':'.ts'
+      specifier+=/\/(FinishBoard|ResultCard|Celebration|RaceCrest|LiveSprint|Runner)$/.test(specifier)?'.tsx':'.ts'
     return next(specifier,context)
   },
   load(url,context,next){
@@ -23,15 +23,16 @@ const hooks=registerHooks({
       throw Error('Transport or preview storage imported by the finish')
     const module=source=>({format:'module',source,shortCircuit:true})
     if(url.endsWith('.css'))return module('')
-    if(url.endsWith('.tsx'))return module(ts.transpileModule(readFileSync(new URL(url),'utf8'),{
+    if(url.endsWith('.tsx'))return module(ts.transpileModule(readFileSync(new URL(url),'utf8').replaceAll('import.meta.env.MODE','"production"'),{
       compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext,jsx:ts.JsxEmit.ReactJSX},
     }).outputText)
     return next(url,context)
   },
 })
-const {default:Finish}=await import('../src/components/race/AccountSprintFinish.tsx')
+const {default:Finish,CompareTraining}=await import('../src/components/race/AccountSprintFinish.tsx')
 const {default:Duel}=await import('../src/components/race/AccountDuelFinish.tsx')
 const {default:LiveSprint}=await import('../src/street/ui/LiveSprint.tsx')
+const {default:Countdown}=await import('../src/components/race/RaceCountdown.tsx')
 hooks.deregister()
 const render=(props,Component=Finish)=>{
   const old=globalThis.matchMedia
@@ -136,12 +137,53 @@ test('unconfirmed, pending, interrupted and Ghost finishes keep the standard DNA
     assert.doesNotMatch(html,/st-finish-cup|Monatspokal/)
   }
 })
+test('the Solo countdown shows a private target without turning it into a Ghost or duel',t=>{
+  t.mock.method(console,'error',warning=>assert.match(warning,/useLayoutEffect does nothing on the server/))
+  const countdown=props=>renderToStaticMarkup(h(Countdown,{mode:'ghost',sprintMode:'solo',runnerId:'private-owner',
+    startsAt:Date.now()+10000,targetDistanceM:50,wakeStatus:'idle',soundEnabled:false,comparisonMs:8123,...props}))
+  const solo=countdown({})
+  assert.match(solo,/class="st-solo-reference">Vergleich · <strong>8,123 s<\/strong>/)
+  assert.doesNotMatch(solo,/st-start-pair|Dein Ghost|1V1 LIVE/)
+  const ghost=countdown({sprintMode:'ghost',ghostTimeMs:8124})
+  assert.match(ghost,/8,124 s/)
+  for(const html of [ghost,countdown({mode:'duel'}),countdown({ghostTimeMs:8124}),countdown({comparisonMs:undefined})])
+    assert.doesNotMatch(html,/st-solo-reference|8,123 s/)
+})
+test('a Solo comparison keeps the exact target separate from the moving clock and has no second runner',()=>{
+  const live=props=>renderToStaticMarkup(h(LiveSprint,{mode:'SOLO',target:50,elapsedMs:6234,
+    gps:null,speedPeak:null,steps:null,comparisonMs:8123,...props}))
+  for(const target of [50,60,100]){
+    const html=live({target})
+    assert.match(html,/class="st-solo-reference">Vergleich · <strong>8,123 s<\/strong>/)
+    assert.match(html,/aria-label="Laufzeit">0:06,23</)
+    assert.doesNotMatch(html,/Ghost|st-sprint-versus|data-ghost="true"|s vorn|s zurück|Gleichauf/)
+  }
+  for(const mode of ['GHOST','1V1 DUELL'])
+    assert.doesNotMatch(live({mode}),/st-solo-reference|8,123 s/)
+  for(const comparisonMs of [undefined,0,-1,1.5,NaN,Infinity])
+    assert.doesNotMatch(live({comparisonMs}),/st-solo-reference/)
+})
+test('a confirmed training links back to the same Solo distance without encoding the time or account in the URL',()=>{
+  const link=props=>render({distance:100,ms:15123,selectSolo:()=>{},guardExit:()=>{},...props},CompareTraining)
+  for(const distance of [50,60,100]){
+    const html=link({distance})
+    assert.match(html,/<a [^>]*class="[^"]*st-repeat-solo[^"]*"/)
+    assert.ok(html.includes('href="/races?mode=solo&amp;distance='+distance+'"'))
+    assert.match(html,/15,123 s/)
+    assert.doesNotMatch(html,/private-owner/)
+  }
+  assert.doesNotMatch(link({selectSolo:undefined}),/<a\b/)
+  assert.doesNotMatch(link({distance:75}),/<a\b/)
+  for(const ms of [undefined,null,0,-1,1.5,NaN,Infinity,Number.MAX_SAFE_INTEGER+1])
+    assert.doesNotMatch(link({ms}),/<a\b/)
+})
 test('the pinned Ghost keeps its exact training time while the moving clock stays in centiseconds',()=>{
   for(const [timeMs,label] of [[8120,'8,12 s'],[8123,'8,123 s'],[8124,'8,124 s']]){
     const rival={timeMs,points:[{ms:0,m:0},{ms:timeMs,m:50}]}
     const html=renderToStaticMarkup(h(LiveSprint,{mode:'GHOST',target:50,elapsedMs:6234,
-      gps:null,speedPeak:null,steps:null,rival,deltaSeconds:1}))
+      gps:null,speedPeak:null,steps:null,rival,deltaSeconds:1,comparisonMs:8999}))
     assert.ok(html.includes('Ghost · '+label))
+    assert.doesNotMatch(html,/st-solo-reference|8,999 s/)
     assert.ok(html.includes('0:06,23'))
     assert.ok(!html.includes('s vorn')&&!html.includes('s zurück'))
   }

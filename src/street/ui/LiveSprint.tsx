@@ -15,14 +15,21 @@ type LiveSprintProps = {
   imuGaps?: number
   rival?: SprintGhost | null
   deltaSeconds?: number | null
+  comparisonMs?: number
 }
 
 const decimal = (n: number) => n.toFixed(1).replace('.', ',')
 const time = (ms: number) => formatRaceSeconds(ms).replace('.', ',')
+
+export function SoloReference({ms}: {ms?: number}) {
+  if (ms == null || !Number.isSafeInteger(ms) || ms <= 0) return null
+  return <div className="st-solo-reference">Vergleich · <strong>{trainingTime(ms)}</strong></div>
+}
+
 /** A readout of one runner's sensor stream. A recorded Ghost is the only
  * reference with a known position. A live duel has no opponent telemetry. */
 export default function LiveSprint({mode, elapsedMs, target, gps, gpsWarning, speedPeak,
-  steps, imuGaps, rival, deltaSeconds}: LiveSprintProps) {
+  steps, imuGaps, rival, deltaSeconds, comparisonMs}: LiveSprintProps) {
   const last = gps?.lastAccepted
   const recent = last && !gpsWarning && isFreshLiveGpsFix(last, Date.now())
   const fresh = recent && gps.lastDecision !== 'poor-accuracy'
@@ -41,6 +48,7 @@ export default function LiveSprint({mode, elapsedMs, target, gps, gpsWarning, sp
       </span>
     </div>
     <div className="st-sprint-time" data-long={elapsedMs >= 599995} role="timer" aria-label="Laufzeit">{formatRaceClock(elapsedMs)}</div>
+    {mode === 'SOLO' && !rival && <SoloReference ms={comparisonMs}/>}
     <dl className="st-sprint-stats">
       <div><dt><Milestone aria-hidden />Distanz</dt><dd>{last ? decimal(distance) : '—'} <small>m</small></dd></div>
       <div><dt><Gauge aria-hidden />GPS-Max.</dt><dd>{speedPeak === null ? '—' : decimal(speedPeak * 3.6)} <small>km/h</small></dd></div>

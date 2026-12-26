@@ -4,6 +4,12 @@ Stand 26. Dezember 2026 · Einstieg und Kontoverlauf · Branch `experiment/runni
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Solo-Vergleich nach dem Ziel
+
+Nach der Bestätigung eines eigenen, ununterbrochenen Solo- oder Ghost-Trainings lässt sich dessen Zeit für einen Solo-Vergleich wählen. Der Weg führt über das Rennmenü. Die Zeit bleibt in der laufenden Sitzung und steht weder in der Adresse noch im Navigationsverlauf. Eine reine Zeit erzeugt keine zweite Bahn. Der Countdown und die Laufansicht trennen den Vergleich von der laufenden Uhr. „Nochmal“ bleibt ein Neustart ohne übernommene Solo-Zeit.
+
+Bei einem lokalen Ghost steht die Zeit jetzt neben der Herkunft. Der bisherige Umbruch erschwerte bei 320 Pixeln den Vergleich von 8,123 und 8,124 s. Lokal bestanden 326 gezielte Tests, TypeScript und beide Builds. Die [Bedienprobe](street-qa.md#solo-vergleich-nach-dem-ziel) verwendet synthetische Daten. Die Wirkung auf spätere Besuche muss mit freiwilligen Nutzern geprüft werden.
+
 ## Kompaktes Replay mit Abschnittsgewinn
 
 Die [Aufnahmen von 4fc24733](https://github.com/Tokioace/Runnit/actions/runs/51934492825/artifacts/17907247793) zeigen beim 60-m-Test auf 320 und 390 Pixeln einen gewonnenen ersten Abschnitt trotz Niederlage. Bei der Sichtprüfung fielen ein einzelner Schatten in der Bahnmitte und das unklare Ziel der Doppelpfeile auf. Das kompakte Replay verwendet jetzt bei zwei Bahnen für die 3D-Modelle die Projektion von Körper und Schuhen aus dem Vollbild. Die vorberechneten Posen behalten ihren einfachen Schatten. „Hinspringen“ weist auf die Aktion hin. Am pausierten Abschnittsanfang erscheint eine Markierung. Lokal bestanden TypeScript, beide Builds und 311 ausgewählte Tests. Die Wirkung auf dem Gerät ist offen.

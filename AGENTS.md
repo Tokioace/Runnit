@@ -14,7 +14,9 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
-Im [kompakten Replay](docs/street-qa.md#kompaktes-replay-mit-abschnittsgewinn) die projizierten Schatten beider Modelle bei 320 und 390 Pixeln prüfen. Auf der Siegerseite aus der Wiedergabe in den späteren Abschnitt springen. Der Anfang muss markiert sein und die Uhr dort pausieren. Nach Widerruf darf der Abschnittsgewinn nicht mehr sichtbar sein. Auf echten iPhones Bildzeiten und Bodenkontakt in Bewegung prüfen.
+Den [Solo-Vergleich nach dem Ziel](docs/street-qa.md#solo-vergleich-nach-dem-ziel) im Konto prüfen. „Zeit vergleichen“ muss die eigene bestätigte Zeit in die Auswahl und bis zum Ziel übernehmen. „Nochmal“ bleibt frei. Bei einem abgebrochenen Countdown, beim Wechsel zu Ghost und beim Zurückgehen die Bindung an die gewählte Zeit prüfen. Auf iOS die Lesbarkeit, den Abstand zur Abbruchtaste und die tatsächliche Wiederkehr getrennt bewerten.
+
+Für [0b885db5](https://github.com/Tokioace/Runnit/actions/runs/51937834976/job/160581372979) bestanden alle sechs Prüfungen und [3.179 Tests](https://github.com/Tokioace/Runnit/actions/runs/51937835015/job/160581372760). Die [Bilder](https://github.com/Tokioace/Runnit/actions/runs/51937834976/artifacts/17908516750) zeigen die projizierten Schatten bei 320 und 390 Pixeln. Der Sprung aus der Wiedergabe pausierte bei 5.785 ms am Anfang von 30–45 m. Bildzeiten und Bodenkontakt in Bewegung auf iPhones bleiben offen.
 
 Für [4fc24733](https://github.com/Tokioace/Runnit/actions/runs/51934492825/job/160570830829) bestanden alle sechs Prüfungen. Bei 5,250 s maßen die Konturen rund 68 bzw. 80 CSS-Pixel Höhe. Der Sprung zum Gewinn im ersten Abschnitt und der Widerruf bestanden im Browser. Für [e282db9a](https://github.com/Tokioace/Runnit/actions/runs/51931261524/job/160560590389) bestanden die Drehung bei ladendem Replay, Abbruch und Fokuserhalt.
 

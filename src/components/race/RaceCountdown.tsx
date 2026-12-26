@@ -1,5 +1,6 @@
 import { Volume2, VolumeX } from 'lucide-react';
 import RaceCrest from '../../street/ui/RaceCrest';
+import { SoloReference } from '../../street/ui/LiveSprint';
 import { trainingTime } from '../../lib/raceTimeDisplay';
 import Runner from '../../street/motion/Runner';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -20,9 +21,10 @@ function countdownSecond(startsAt: number, now: number): number {
 }
 
 type Props = { gpsUncertain?:boolean; gpsSignal?: React.ReactNode; startsAt: number; monotonicDeadline?: number; usesDeviceClock?: boolean; targetDistanceM: number; soundEnabled: boolean;
+  comparisonMs?: number;
   rivalName?:string; ghostTimeMs?:number; runnerId?:string; sprintMode?: 'solo' | 'ghost'; mode?: 'duel' | 'ghost'; wakeStatus: ScreenWakeLockStatus | 'idle'; onDone: () => boolean | 'defer'; onAbort: () => Promise<void> };
 
-export default function RaceCountdown({ rivalName, ghostTimeMs, gpsUncertain, gpsSignal, startsAt, monotonicDeadline, usesDeviceClock, targetDistanceM, soundEnabled, wakeStatus, onDone, onAbort, runnerId, sprintMode, mode = 'duel' }: Props) {
+export default function RaceCountdown({ rivalName, ghostTimeMs, comparisonMs, gpsUncertain, gpsSignal, startsAt, monotonicDeadline, usesDeviceClock, targetDistanceM, soundEnabled, wakeStatus, onDone, onAbort, runnerId, sprintMode, mode = 'duel' }: Props) {
   const [remaining, setRemaining] = useState(() => countdownSecond(monotonicDeadline ?? startsAt, monotonicDeadline === undefined ? Date.now() : performance.now()));
   const [checking, setChecking] = useState(false);
   const [confirmAbort, setConfirmAbort] = useState(false);
@@ -150,6 +152,7 @@ export default function RaceCountdown({ rivalName, ghostTimeMs, gpsUncertain, gp
           <h2>{runnerId?'AUF DIE PLÄTZE':'START YOUR ENGINES'}</h2>
           <div className="race-arcade-duel-tag">{sprintMode === 'solo' ? 'SOLO' : mode === 'ghost' ? 'GHOST RUN' : '1V1 DUELL'} <b>· {targetDistanceM} M</b>{gpsSignal}</div>
         </div>
+        {mode === 'ghost' && sprintMode === 'solo' && !paired && <SoloReference ms={comparisonMs}/>}
         <div className="race-arcade-count-center">
           <p className="race-arcade-caption text-center" role="status" data-caution={!checking && (gpsUncertain || warnClock) || undefined}>
             {warnClock && <span data-device-clock>Gerätezeit · Start kann abweichen</span>}

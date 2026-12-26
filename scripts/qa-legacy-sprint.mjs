@@ -618,6 +618,7 @@ async function inspectRun(page){
   const replay=page.locator('[data-sprint=finished] section.account-replay')
   const clock=replay.getByRole('slider',{name:'Zeit im Replay',exact:true})
   await clock.waitFor({timeout:13000})
+  assert.equal(await page.locator('.st-repeat-solo').count(),0,'A local-only 60 m run has no account time to select')
   assert.ok(await page.evaluate(()=>window.gpsRequests>0&&window.watches.size===0))
   const trace=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key)
   assert.ok(trace)

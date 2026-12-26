@@ -391,7 +391,7 @@ function ConnectedApp() {
             ? <StreetRoutesScreen key={raceSessionKey(auth.user)} userId={auth.user.id} beginAccountMutation={auth.beginAccountMutation} sessionSignal={auth.user.sessionSignal} />
             : <Navigate to={auth.user ? '/home' : routeLoginPath(location.search, location.hash)} replace />} />
           <Route path="/map" element={<MapScreen key={raceSessionKey(auth.user)} auth={auth} onRematch={openRematch} />} />
-          <Route path="/ghost-run" element={<GhostRunScreen key={raceSessionKey(auth.user)} auth={auth} comparison={solo.comparison} />} />
+          <Route path="/ghost-run" element={<GhostRunScreen key={raceSessionKey(auth.user)} auth={auth} comparison={solo.comparison} selectSolo={solo.select} />} />
           <Route path="/leaderboard" element={<>
             {menu.get('view') === 'records' || menu.get('classic') === '1'
               ? <LeaderboardScreen key={raceSessionKey(auth.user)} userId={auth.user?.id} displayName={auth.user?.displayName} sessionSignal={auth.user?.sessionSignal} />

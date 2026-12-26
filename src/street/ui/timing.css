@@ -202,6 +202,21 @@
   text-shadow:0 2px 0 #83b9e9,0 4px 3px #03386b,0 5px 12px #00102c;
 }
 .st-sprint-time[data-long=true] {font-size:min(19vw,11.8dvh,5.5rem)}
+/* The saved Solo time stays outside the changing countdown and live clock. */
+.st-solo-reference {
+  align-self:center;max-width:100%;padding:5px 14px;
+  text-align:center;color:#e1f6ff;overflow-wrap:anywhere;
+  font:italic 720 clamp(.88rem,3.8vw,1.08rem)/1.15 var(--aero-font);
+  background:var(--run-pane);box-shadow:var(--run-stroke);border-radius:15px 6px;
+}
+.st-solo-reference::before {
+  content:"";display:inline-block;width:12px;height:12px;transform:skewX(-10deg);
+  margin-right:7px;background:conic-gradient(#84edff 25%,transparent 0 50%,#84edff 0 75%,transparent 0) 0 0/8px 8px;
+}
+.st-solo-reference strong {
+  color:var(--aero-lime);font-weight:880;font-size:1.23em;font-variant-numeric:tabular-nums;
+  white-space:nowrap;
+}
 .dark .runnit-ghost-page[data-sprint=running] .runnit-ghost-top span:nth-child(2) {flex:0 1 168px}
 .dark .runnit-ghost-page[data-sprint=running] .runnit-ghost-back {display:none}
 .st-sprint-stats {
@@ -636,6 +651,9 @@
   .dark .runnit-ghost-page[data-sprint=running] .runnit-ghost-running>.st-sprint-versus {
     grid-area:6/1;font-size:.91rem;gap:5px;padding:8px
   }
+  .dark .runnit-ghost-page[data-sprint=running] .runnit-ghost-running>.st-solo-reference {grid-area:6/1}
+  .race-arcade-countdown .st-solo-reference {grid-area:2/1;align-self:end}
+  .st-solo-reference {justify-self:center;padding-inline:8px;font-size:.9rem}
   .dark [data-street-map] .race-arcade-live .race-arcade-topline span:first-child {min-width:0;flex:1}
   .dark [data-street-map] .race-arcade-live .race-arcade-topline span:last-child {white-space:nowrap;flex:none}
   .dark [data-street-map] .race-arcade-live .race-arcade-shell>.race-arcade-confirm {

@@ -5,7 +5,7 @@ import { forgetTrainingReceipt, rememberTrainingReceipt, trainingColumns } from 
 import { locationPermission } from '../lib/locationPermission';
 import { legacySprint60 } from '../lib/legacySprint60';
 import { inspectPendingFinish } from '../lib/pendingDuelFinish';
-import AccountSprintFinish from '../components/race/AccountSprintFinish';
+import AccountSprintFinish, { CompareTraining } from '../components/race/AccountSprintFinish';
 import AccountReplay from '../components/race/AccountReplay';
 import { useLocalGhost } from '../hooks/useLocalGhost';
 import { type SprintGhost, type SprintOpponent, keepSprintGhost, recordedSprint, replayOpponent, sprintDeltaSeconds } from '../lib/sprintGhost';
@@ -16,7 +16,7 @@ import Result from '../street/Result';
 import { sessionSignal as streetSession } from '../street/api';
 import { isSprintDistance, MIN_RUNOUT_M, requestedSprint, SPRINT_DISTANCES, type SprintDistance } from '../lib/sprintDistance.ts';
 import { comparisonClock, formatRaceSeconds, preciseTrainingPair, trainingTime } from '../lib/raceTimeDisplay';
-import type { SoloComparison } from '../hooks/useSoloComparison';
+import type { SelectSolo, SoloComparison } from '../hooks/useSoloComparison';
 import { raceMonotonicElapsedMs } from '../lib/raceClockIntegrity';
 import { formatRaceTime, hasUniqueOwnedHistoryRows, hasValidGhostHistoryMeasurements } from '../lib/runnerHistory';
 import { exportGhostDiagnostic, diagnosticExportMessage } from '../lib/ghostDiagnosticExport';
@@ -76,7 +76,10 @@ function SprintRunout({ target }: { target: SprintDistance }) {
   </span>;
 }
 
-export default function GhostRunScreen({ auth, shared, comparison }: { auth: UseSupabaseUserReturn, shared?:SprintGhost & {name:string,distance:number}, comparison?:SoloComparison }) {
+export default function GhostRunScreen({ auth, shared, comparison, selectSolo }: {
+  auth: UseSupabaseUserReturn, shared?:SprintGhost & {name:string,distance:number},
+  comparison?:SoloComparison, selectSolo?:SelectSolo
+}) {
   const { user, loading, beginAccountMutation } = auth;
   // Only presentation and the local training trace are shared with the web preview.
   // Never switch providers or replace a measurement while its URL is changing.
@@ -1380,10 +1383,13 @@ export default function GhostRunScreen({ auth, shared, comparison }: { auth: Use
                   <span className="sr-only"> · </span>
                   <strong>{trainingTime(solo.ms)}</strong>
                 </p>}
-                {street && mode === 'ghost' && <p className="st-reference" role="status">{needsGhost
-                    ? 'Noch kein Ghost für ' + target + ' m. Laufe die Strecke zuerst solo.'
-                    : rival ? (shared?'Ghost von '+shared.name+' · ':'Dein schnellster Ghost auf diesem Gerät · ') + trainingTime(rival.timeMs)
-                    : ''}</p>}
+                {street && mode === 'ghost' && (rival
+                  ? <p className="st-reference st-personal-time" role="status">
+                      <span><Flag size={16} aria-hidden/>{shared?'Ghost von '+shared.name:'Dein schnellster Ghost auf diesem Gerät'}</span>
+                      <span className="sr-only"> · </span>
+                      <strong>{trainingTime(rival.timeMs)}</strong>
+                    </p>
+                  : <p className="st-reference" role="status">Noch kein Ghost für {target} m. Laufe die Strecke zuerst solo.</p>)}
                 <section className="runnit-ghost-card">
                   {!street && <p className="runnit-ghost-kicker">01 // WÄHLE DEINE DISTANZ</p>}
                   <div className="runnit-ghost-targets" role="group" aria-label="Distanz">
@@ -1481,7 +1487,7 @@ export default function GhostRunScreen({ auth, shared, comparison }: { auth: Use
 
             {phase === 'running' && (
               <section className="runnit-ghost-card runnit-ghost-running">
-                {street ? <LiveSprint mode={label} elapsedMs={liveElapsedMs} target={target}
+                {street ? <LiveSprint mode={label} elapsedMs={liveElapsedMs} target={target} comparisonMs={solo?.ms}
                   gps={gpsState} speedPeak={speedPeak.current} steps={motionTraceRef.current.length ? stepCount : null}
                   imuGaps={motionGaps} rival={rival} deltaSeconds={deltaSeconds} /> : <>
                   <p className="runnit-ghost-kicker">LIVE // TRAINING</p>
@@ -1582,6 +1588,13 @@ export default function GhostRunScreen({ auth, shared, comparison }: { auth: Use
                   <AccountReplay userId={user.id} distance={target} ms={showSummary.elapsed_ms} mode={mode} run={recorded} preciseSolo={preciseSolo}
                     ghost={mode === 'ghost' && !shared && completeTrace
                       ? replayOpponent(user.id, target, user.sessionSignal, opponent) : undefined}/>}
+                {accountResult && savedToAccount && !shared && !interrupted && !showSummary.interrupted &&
+                  user.sessionSignal && !user.sessionSignal.aborted && showSummary.elapsed_ms !== null &&
+                  <CompareTraining distance={target} ms={showSummary.elapsed_ms} selectSolo={selectSolo}
+                    guardExit={event=>{
+                      if(!lifetime.current.isActive() || user.sessionSignal?.aborted)event.preventDefault();
+                      else guardFinishExit(event);
+                    }}/>}
                 {!stoppedReport && exportAction}
                 {!accountResult && <button type="button" className={stoppedReport ? 'race-arcade-primary' : 'runnit-ghost-secondary'}
                   onClick={reset} disabled={saveStatus === 'saving'}>{street ? 'NEUER SPRINT' : 'NEUER GHOST RUN'}</button>}
@@ -1611,7 +1624,7 @@ export default function GhostRunScreen({ auth, shared, comparison }: { auth: Use
       </div>
       {phase === 'countdown' && countdownAt !== null && (
         <RaceCountdown key={countdownAt} startsAt={countdownAt} monotonicDeadline={countdownClockRef.current?.deadline} targetDistanceM={target} wakeStatus={wakeStatus} mode="ghost" runnerId={street ? user?.id : undefined} sprintMode={street ? mode : undefined}
-          rivalName={rival ? shared?.name : undefined} ghostTimeMs={rival?.timeMs}
+          rivalName={rival ? shared?.name : undefined} ghostTimeMs={rival?.timeMs} comparisonMs={solo?.ms}
           soundEnabled={soundEnabled} onDone={beginRun} onAbort={async () => {
             if (phaseRef.current !== 'countdown' || countdownAtRef.current !== countdownAt) return;
             const atMs = Date.now();

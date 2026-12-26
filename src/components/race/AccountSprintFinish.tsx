@@ -1,7 +1,9 @@
 import { useEffect } from 'react';
-import { RotateCcw } from 'lucide-react';
-import type { SprintDistance } from '../../lib/sprintDistance';
-import { comparisonClock, comparisonSeconds, preciseTrainingPair } from '../../lib/raceTimeDisplay';
+import { ChevronsRight, RotateCcw } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import type { SelectSolo } from '../../hooks/useSoloComparison';
+import { isSprintDistance, type SprintDistance } from '../../lib/sprintDistance';
+import { comparisonClock, comparisonSeconds, preciseTrainingPair, trainingTime } from '../../lib/raceTimeDisplay';
 import { raceSoundAllowed, sharedRaceAudioContext } from '../../lib/arcadeRaceAudio';
 import { announce, announcerEnabled } from '../../street/motion/announcer';
 import { FinishHero, FinishMetrics, FinishPair } from '../../street/ui/FinishBoard';
@@ -14,6 +16,21 @@ type Props = {
   peakMps:number|null; steps:number|null; motionGaps:number; saving:boolean; savedToAccount:boolean; sound:boolean;
   guardExit:React.MouseEventHandler<HTMLAnchorElement>; reset:()=>void;
 };
+
+// Only the confirmed runner's own time can become a new Solo reference.
+// Preserve the free retry and use the same in-memory choice as history.
+export function CompareTraining({distance,ms,selectSolo,guardExit}:
+  Pick<Props,'distance'|'ms'|'guardExit'> & {selectSolo?:SelectSolo}) {
+  if(!selectSolo || !isSprintDistance(distance) || !Number.isSafeInteger(ms) || ms<=0)return null;
+  return <Link className="st-repeat-solo" to={'/races?mode=solo&distance='+distance}
+    onClick={event=>{
+      guardExit(event);
+      if(!event.defaultPrevented)selectSolo(event,distance,ms);
+    }}>
+    <span><small>Solo · {distance} m</small>Zeit vergleichen</span>
+    <strong>{trainingTime(ms)}</strong><ChevronsRight size={20} aria-hidden/>
+  </Link>;
+}
 
 // A completed training time is independent of account storage. A Ghost
 // comparison additionally requires an uninterrupted trace for this run.

@@ -162,14 +162,23 @@ async function checkHomeJourney(context,errors){
             labels.every(l=>l.left>=box.left-1 && l.right<=box.right+1 && l.bottom<=track.top-3) &&
             track.bottom+3<=action.top
         }),'Course, finish and runout must stay clear of sensor action at '+width)
-        assert.ok(await view.locator('.st-personal-time').evaluate(el=>{
+      }
+      if(['comparison-start','comparison-large','comparison-ghost','comparison-ghost-large'].includes(scene)){
+        const reference=view.locator('.st-reference.st-personal-time')
+        if(scene.startsWith('comparison-ghost')){
+          assert.equal(await reference.textContent(),'Dein schnellster Ghost auf diesem Gerät · 8,124 s')
+          assert.equal(await reference.locator('strong').textContent(),'8,124 s')
+        }
+        assert.ok(await reference.evaluate(el=>{
           const box=el.getBoundingClientRect()
           const label=el.firstElementChild.getBoundingClientRect()
           const value=el.querySelector('strong').getBoundingClientRect()
           return label.width>0 && label.right<=value.left && value.right<=box.right &&
             value.height>0 && value.top>=box.top && value.bottom<=box.bottom &&
             el.scrollWidth<=el.clientWidth
-        }),'Personal reference must fit beside its label at '+width)
+        }),scene+' reference must fit beside its label at '+width)
+      }
+      if(scene==='comparison-start'||scene==='comparison-large'){
         assert.ok(await view.getByRole('button',{name:/Sensoren freigeben/i}).evaluate(el=>{
           const r=el.getBoundingClientRect()
           return r.top>=0 && r.bottom<=innerHeight && el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
@@ -443,6 +452,12 @@ async function checkHomeJourney(context,errors){
     await modePicker.getByRole('button',{name:'Ghost',exact:true}).click()
     await lobby.filter({hasText:'Dein schnellster Ghost auf diesem Gerät · 8,124 s'}).waitFor()
     await capture('comparison-ghost',[[320,568]])
+    const largeGhost=await view.addStyleTag({content:'html{font-size:125% !important}'})
+    try{
+      await capture('comparison-ghost-large',[[320,568]])
+    }finally{
+      await largeGhost.evaluate(el=>el.remove())
+    }
     await modePicker.getByRole('button',{name:'Solo',exact:true}).click()
     assert.equal(await lobby.count(),0)
     await view.goBack()
@@ -981,8 +996,8 @@ const trainingFields=new Set([
   'steps_count','gps_accepted','gps_rejected','motion_samples','motion_gaps','max_speed_mps',
   'motion_permission','interrupted','source','max_accel_mps2'
 ])
-function validTraining(run){
-  return run?.user_id===owner.user.id && run.target_distance_m===100 && run.run_state==='finished' &&
+function validTraining(run,distance){
+  return run?.user_id===owner.user.id && run.target_distance_m===distance && run.run_state==='finished' &&
     Number.isSafeInteger(run.elapsed_ms) && run.elapsed_ms>0 && run.interrupted===false &&
     run.source==='ios-web-beta' && Object.entries(run).every(([field,value])=>
       trainingFields.has(field)&&typeof value!=='object')
@@ -1193,6 +1208,56 @@ async function inspectSavedTraining(page,training,seed,step){
   }
   const key='runnit:account:sprint:v1:'+owner.user.id+':100'
   const menu=origin+'/races?distance=100&mode=ghost'
+  const repeat=page.locator('.st-repeat-solo')
+  async function checkRepeat(mode,ms){
+    const viewport=page.viewportSize()
+    await repeat.waitFor()
+    assert.equal(await repeat.getAttribute('href'),'/races?mode=solo&distance=100')
+    assert.equal(await repeat.locator('strong').textContent(),trainingTime(ms))
+    await page.locator('[data-sprint=finished] section.account-replay .st-timeline').waitFor()
+    try{
+      for(const [width,height] of [[320,568],[390,844]]){
+        await page.setViewportSize({width,height})
+        // Keep the two real finish exits below (cup and Nochmal). Check
+        // touch actionability here without consuming the confirmed finish.
+        await repeat.evaluate(async el=>{
+          await document.fonts.ready
+          el.scrollIntoView({block:'center',behavior:'instant'})
+          await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
+        })
+        await repeat.tap({trial:true})
+        assert.ok(await repeat.evaluate(el=>{
+          const box=el.getBoundingClientRect(),value=el.querySelector('strong').getBoundingClientRect()
+          const replay=document.querySelector('section.account-replay .st-timeline').getBoundingClientRect()
+          return replay.bottom<=box.top+1 && box.width>=44 && box.height>=44 &&
+            box.left>=0 && box.right<=innerWidth+1 && box.top>=0 && box.bottom<=innerHeight+1 &&
+            value.width>0 && value.left>=box.left && value.right<=box.right &&
+            value.top>=box.top && value.bottom<=box.bottom && el.scrollWidth<=el.clientWidth+1 &&
+            [box.top+4,box.y+box.height/2,box.bottom-4].every(y=>el.contains(document.elementFromPoint(box.x+box.width/2,y)))
+        }),mode+' comparison link below replay at '+width)
+        if(mode==='solo')await captureGhost(page,'aero-repeat-solo-'+width)
+      }
+    }finally{await page.setViewportSize(viewport)}
+  }
+  async function checkSoloReference(phase){
+    const active=page.locator('[data-sprint='+phase+']')
+    await active.waitFor({timeout:15000})
+    assert.equal(await active.locator('.st-solo-reference strong').textContent(),'15,001 s')
+    assert.equal(await active.locator('.st-start-pair,.st-sprint-versus,.st-sprint-track[data-ghost=true]').count(),0)
+    if(phase==='running')assert.equal(await active.locator('.st-sprint-finish > div > div').count(),1)
+    assert.equal(await repeat.count(),0)
+    assert.ok(await active.locator('.race-arcade-danger-link').evaluate(async el=>{
+      await document.fonts.ready
+      await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
+      const box=el.getBoundingClientRect()
+      const target=el.closest('[data-sprint]').querySelector('.st-solo-reference')
+      const mark=target.getBoundingClientRect()
+      return mark.width>0 && mark.height>0 && mark.left>=0 && mark.right<=innerWidth+1 &&
+        mark.top>=0 && mark.bottom<=box.top && target.scrollWidth<=target.clientWidth+1 &&
+        box.top>=0 && box.bottom<=innerHeight+1 && !el.disabled &&
+        el.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2))
+    }),'Reference and abort action must be visible together during '+phase)
+  }
   await page.addInitScript(()=>{
     window.gpsRequests=0
     window.watches=new Set()
@@ -1300,7 +1365,7 @@ async function inspectSavedTraining(page,training,seed,step){
     await start.tap({timeout:11000})
   }
   await startSolo()
-  await page.locator('[data-sprint=countdown]').waitFor()
+  await checkSoloReference('countdown')
   step('App pause cancels solo countdown until sensors are released again')
   const requestsAtPause=await page.evaluate(()=>{
     const audio=document.createElement('audio')
@@ -1317,18 +1382,30 @@ async function inspectSavedTraining(page,training,seed,step){
   await page.evaluate(()=>document.dispatchEvent(new Event('resume')))
   await releaseSensors.waitFor()
   assert.deepEqual(await page.evaluate(()=>[window.gpsRequests,window.watches.size]),[requestsAtPause,0])
+  assert.equal(await page.locator('[data-sprint=idle] .st-personal-time strong').textContent(),'15,001 s')
+  assert.equal(await repeat.count(),0)
   assert.equal(training.posts,0)
   assert.equal(runs.length,0)
   await releaseSensors.tap()
   await startSolo()
-  await page.locator('[data-sprint=running]').waitFor({timeout:15000})
   // The write committed, but its acknowledgement was lost. Neither an
   // empty read nor a row with the same ID and wrong time confirms this run.
-  const mismatch=await page.waitForResponse(response=>{
-    const url=new URL(response.url())
-    return url.pathname==='/rest/v1/ghost_run_sessions' && url.searchParams.has('id') &&
-      response.ok() && training.reads>=2
-  },{timeout:24000})
+  // Arm readback before either screenshot, allowing for the countdown.
+  const [mismatch]=await Promise.all([
+    page.waitForResponse(response=>{
+      const url=new URL(response.url())
+      return url.pathname==='/rest/v1/ghost_run_sessions' && url.searchParams.has('id') &&
+        response.ok() && training.reads>=2
+    },{timeout:39000}),
+    (async()=>{
+      await checkSoloReference('countdown')
+      await captureGhost(page,'aero-solo-countdown-390')
+      await page.waitForFunction(()=>Number(document.querySelector('[data-sprint=running] [role=progressbar]')?.getAttribute('aria-valuenow'))>0,
+        null,{timeout:18000})
+      await checkSoloReference('running')
+      await captureGhost(page,'aero-solo-running-390')
+    })()
+  ])
   step('Solo readback with wrong finish time')
   await mismatch.finished()
   const saved=page.getByText(/Messzusammenfassung privat im Konto gespeichert/)
@@ -1344,6 +1421,7 @@ async function inspectSavedTraining(page,training,seed,step){
   assert.equal(await cupLink.count(),0)
   assert.equal(await page.locator('.st-save-pass').count(),0)
   assert.equal(await page.locator('section.account-replay').count(),0)
+  assert.equal(await repeat.count(),0)
   assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),null)
   assert.equal(training.posts,1)
   const receiptKey='runnit:training-receipts:v1:'+owner.user.id
@@ -1375,6 +1453,7 @@ async function inspectSavedTraining(page,training,seed,step){
   await offline.waitFor()
   await page.getByRole('status').filter({hasText:'Offline. RUNNIT prüft die Speicherung automatisch'}).waitFor()
   assert.ok(await offline.isDisabled())
+  assert.equal(await repeat.count(),0)
   assert.equal(await cupLink.count(),0)
   assert.equal(await page.locator('.st-save-pass').count(),0)
   assert.ok(await offline.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&getComputedStyle(el).opacity==='1'))
@@ -1396,6 +1475,7 @@ async function inspectSavedTraining(page,training,seed,step){
   assert.equal(training.posts,1)
   assert.equal(await saved.count(),0)
   assert.equal(await comparison.count(),0)
+  assert.equal(await repeat.count(),0)
   step('Solo readback resumed after pageshow without a second insert')
   // Focus or online events must not unlock an exact match before the tap.
   await retry.evaluate(el=>el.addEventListener('click',()=>{window.qaCheckSave=true},{capture:true,once:true}))
@@ -1435,6 +1515,7 @@ async function inspectSavedTraining(page,training,seed,step){
   assert.deepEqual(Object.keys(trace).sort(),['points','timeMs'])
   assert.ok(trace.points.length>2 && trace.points.every(p=>Object.keys(p).sort().join(',')==='m,ms'))
   assert.deepEqual(trace.points.at(-1),{m:100,ms})
+  await checkRepeat('solo',ms)
   await cupLink.tap()
   const cup=page.locator('.month-cup summary')
   await cup.waitFor()
@@ -1649,10 +1730,12 @@ async function inspectSavedTraining(page,training,seed,step){
   step('Ghost countdown and finish')
   await startGhost.tap()
   await page.locator('[data-sprint=countdown]').waitFor()
+  assert.equal(await page.locator('.st-solo-reference').count(),0)
   await seed.evaluate(([k,v])=>localStorage.setItem(k,v),[key,faster])
   const opponent=page.locator('[data-sprint=running] .st-sprint-versus span')
   await opponent.waitFor({timeout:15000})
   assert.equal(await opponent.textContent(),'Ghost · '+original)
+  assert.equal(await page.locator('.st-solo-reference').count(),0)
   await restore()
   await page.getByText(/Messzusammenfassung privat im Konto gespeichert/).waitFor({timeout:24000})
   assert.equal(training.posts,2)
@@ -1696,6 +1779,7 @@ async function inspectSavedTraining(page,training,seed,step){
     return canvas?.width===1&&canvas.height===1
   })
   await captureResult('ghost')
+  await checkRepeat('ghost',best)
   step('Ghost comparison and time card')
   await inspectGhostPair(page,best,ms)
   await page.emulateMedia({reducedMotion:'reduce'})
@@ -1704,6 +1788,7 @@ async function inspectSavedTraining(page,training,seed,step){
   step('New best time in the Ghost menu')
   await result.getByRole('button',{name:/Nochmal/i}).tap()
   await reference.filter({hasText:trainingTime(best)}).waitFor()
+  assert.equal(await repeat.count(),0)
   await page.goto(menu)
   assert.equal(await page.locator('#ghost-summary b').textContent(),trainingTime(best))
   await page.getByRole('button',{name:'Ghost-Replay ansehen',exact:true}).tap()
@@ -1739,6 +1824,42 @@ async function inspectSavedTraining(page,training,seed,step){
   await releaseSensors.waitFor()
   assert.equal(await card.count(),0)
   assert.equal(training.posts,2)
+
+  // The two 100 m results left via the cup and a free Ghost retry. Exercise
+  // the separate Solo comparison link with a fresh, shorter run in this account.
+  step('50 m finish to Solo reference without another save or GPS request')
+  await page.goto(origin+'/ghost-run?mode=solo&distance=50')
+  await releaseSensors.waitFor()
+  assert.equal(await page.locator('.st-personal-time').count(),0)
+  training.repeat50=true
+  await releaseSensors.tap()
+  await startSolo()
+  await page.locator('[data-sprint=running]').waitFor({timeout:15000})
+  assert.equal(await page.locator('.st-solo-reference').count(),0)
+  await repeat.waitFor({timeout:20000})
+  assert.equal(training.posts,3)
+  assert.equal(runs[0].target_distance_m,50)
+  const selected=trainingTime(runs[0].elapsed_ms)
+  assert.equal(await repeat.locator('strong').textContent(),selected)
+  const requests=await page.evaluate(()=>window.gpsRequests)
+  await repeat.tap()
+  const chosen=page.locator('#sr-solo-comparison')
+  await chosen.waitFor()
+  assert.equal(await chosen.textContent(),'Vergleich · '+selected)
+  assert.equal(new URL(page.url()).search,'?mode=solo&distance=50')
+  assert.equal(await page.evaluate(()=>history.state?.usr),null)
+  await page.locator('.sr-race-setup a.aero-cta').tap()
+  await releaseSensors.waitFor()
+  assert.equal(await page.locator('.st-personal-time strong').textContent(),selected)
+  assert.equal(new URL(page.url()).search,'?mode=solo&distance=50')
+  assert.equal(await page.evaluate(()=>history.state?.usr),null)
+  assert.deepEqual(await page.evaluate(()=>[window.gpsRequests,window.watches.size]),[requests,0])
+  await captureGhost(page,'aero-repeat-selected-50')
+  await page.goBack()
+  await page.locator('.sr-race-hero[data-mode=solo]').waitFor()
+  assert.equal(await chosen.count(),0)
+  assert.equal(training.posts,3)
+  console.log('Solo comparison after 50 m finish',selected,'unchanged GPS and write counts')
 }
 
 const browser = await chromium.launch({executablePath:process.env.STREET_QA_BROWSER,args:['--enable-unsafe-swiftshader']})
@@ -1791,8 +1912,9 @@ try {
         if(req.method()==='POST'){
           training.posts++
           const run=req.postDataJSON()
-          if(req.headers()['x-client-info']!=='runnit/sprint-60-v1'||training.posts>2||
-              !validTraining(run)||!run.id||runs.some(row=>row.id===run.id)){
+          const expected=training.repeat50 && training.posts===3 ? 50 : training.posts<=2 ? 100 : null
+          if(req.headers()['x-client-info']!=='runnit/sprint-60-v1'||!expected||
+              !validTraining(run,expected)||!run.id||runs.some(row=>row.id===run.id)){
             errors.push('Unexpected training summary')
             return route.abort()
           }
