@@ -18,6 +18,7 @@ body:has(.demo-dialog[open]) {overflow:hidden}
   font-size:clamp(7px,5.8cqi,10px);letter-spacing:.2em;
 }
 .sr-preview .demo-label {background:#072142e8;border:1px solid #9edfff;color:var(--aero-lime);box-shadow:var(--aero-rim);padding:8px 18px;border-radius:20px;letter-spacing:.03em}
+.demo-clock-row {display:contents}
 .sr-preview .demo-count,.sr-preview .demo-finish {margin-top:auto;margin-bottom:clamp(12px,4dvh,48px)}
 .sr-preview .demo-count {display:grid;justify-items:center;gap:6px}
 .sr-preview .demo-count .race-arcade-caption {text-transform:uppercase}
@@ -392,6 +393,53 @@ body:has(.demo-dialog[open]) {overflow:hidden}
   }
 }
 
+/* Keep the race in view. In landscape the label stays under the camera
+   and the timer stays in the information column. */
+@media (max-width:539px),(min-height:501px) {
+  .sr-preview .demo-clock-row {
+    display:flex;align-items:center;justify-content:space-between;
+    width:min(100%,460px);container-type:inline-size;
+    font-variant-numeric:tabular-nums;white-space:nowrap;
+  }
+  .dark .sr-preview[data-sprint=running] .demo-clock-row .demo-label {
+    flex:0 0 42%;position:relative;isolation:isolate;text-align:left;letter-spacing:0;
+    border:0;border-radius:0;padding:2px 0 3px 3.5%;
+    background:none;box-shadow:none;
+  }
+  .demo-clock-row .demo-label::before {
+    content:"";position:absolute;inset:0;z-index:-1;
+    border-radius:12px 4px;transform:skewX(-11deg);
+    background:linear-gradient(120deg,#005da5d9,#041b40ea 65%,#0d4f86dc),
+      linear-gradient(#1fbaff,#073371);
+    border:1px solid #8ce2ff;box-shadow:inset 0 2px 2px #e6ffff80,0 3px 7px #02133499;
+  }
+  .demo-clock-row .demo-label span {
+    display:block;color:#ddfaff;font:italic 780 min(4cqi,.86rem)/1.25 var(--aero-font);
+    letter-spacing:.045em;
+  }
+  .demo-clock-row .demo-label i {display:none}
+  .demo-clock-row .demo-label b {
+    display:block;font:italic 940 min(8.5cqi,4dvh,2.2rem)/1 var(--aero-font);
+    color:var(--aero-lime);text-shadow:0 2px #003353;
+  }
+  .demo-clock-row .demo-label b::after {
+    content:"";display:inline-block;width:.27em;height:.54em;vertical-align:.02em;
+    margin-left:.36em;transform:skewX(-24deg);
+    background:linear-gradient(#fff,#61ffff 45%,#008bd6 54%,#96ffff);
+    box-shadow:.37em 0 #53deff94,.74em 0 #53deff47;
+  }
+  .dark .sr-preview[data-sprint=running]:has(.demo-pacer) .demo-clock-row .runnit-ghost-timer {
+    font-size:min(14cqi,8dvh,3.8rem);padding-right:2%;line-height:1;
+    text-shadow:0 2px #0f80c5,0 3px #054173,0 4px 8px #000b22;
+  }
+  .demo-clock-row .runnit-ghost-timer small {color:#b4faff}
+  .demo-clock-row + .runnit-ghost-distance .demo-splits div:nth-child(2) {flex:1.43}
+  .demo-clock-row + .runnit-ghost-distance .demo-splits {
+    background:linear-gradient(#90deff3d,transparent 48%,#00133561 49%,transparent),var(--run-pane);
+    box-shadow:inset 0 1px 1px #e6ffff80,0 4px 9px #00102d7a;
+  }
+}
+
 /* A failed WebGL draw can still leave pixels in the canvas. Fully hide
    that surface before showing a saved outfit on the existing lane. */
 .sr-preview .demo-pacer:has(.demo-local-pacer){
@@ -453,7 +501,7 @@ body:has(.demo-dialog[open]) {overflow:hidden}
   filter:drop-shadow(1px 0 0 #b0ffff) drop-shadow(-1px 0 0 #67eeff) drop-shadow(-4px 1px 3px #0ef);
 }
 .demo-pacer[data-ice] [data-runner=ghost] :is(.st-compact-runner,.st-replay-runner){
-  filter:var(--demo-ice) drop-shadow(1px 1px 0 #002a78) drop-shadow(-1px -1px 0 #c3ffff) drop-shadow(-3px 1px 3px #0ef);
+  filter:var(--demo-ice) drop-shadow(-1px 0 0 #00225b) drop-shadow(1px 1px 0 #012158) drop-shadow(-2px 1px 2px #48f5ff);
 }
 /* Centre the two stationary poses on the blue lane surfaces. Move the
    contact square with each shoe and leave the split-screen camera alone. */

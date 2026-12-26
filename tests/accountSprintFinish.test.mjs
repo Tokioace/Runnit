@@ -193,15 +193,22 @@ test('a confirmed training links back to the same Solo distance without encoding
 })
 test('a confirmed rematch can keep the original target or take the new measurement',()=>{
   for(const distance of [50,60,100]){
-    for(const [comparisonMs,ms] of [[8011,8012],[8012,8011],[15001,12340]]){
+    for(const [comparisonMs,ms,previous,latest] of [
+      [8011,8012,'8,011 s','8,012 s'],[8012,8011,'8,012 s','8,011 s'],[15001,12340,'15,001 s','12,34 s']
+    ]){
       const choices=[]
       const props={distance,ms,comparisonMs,guardExit:e=>{if(e.blocked)e.preventDefault()},
         selectSolo:(_,d,time)=>choices.push([d,time])}
       const html=render(props,CompareTraining)
       assert.equal(html.match(/<a\b/g)?.length,2)
       assert.ok(html.includes('Nächstes Solo über '+distance+' m'))
-      assert.match(html,/Ziel behalten.*Neue Zeit/)
+      assert.ok(html.includes('<span>Ziel behalten</span><strong>'+previous+'</strong>'))
+      assert.ok(html.includes('<span>Letzte Zeit</span><strong>'+latest+'</strong>'))
       const links=CompareTraining(props).props.children.filter(child=>child.props.onClick)
+      assert.deepEqual(links.map(link=>link.props['aria-label']),[
+        'Ziel behalten '+previous+' für das nächste Solo über '+distance+' m',
+        'Letzte Zeit '+latest+' als Ziel für das nächste Solo über '+distance+' m',
+      ])
       for(const link of links){
         assert.equal(link.props.to,'/races?mode=solo&distance='+distance)
         link.props.onClick({blocked:true,preventDefault(){this.defaultPrevented=true}})
@@ -216,7 +223,7 @@ test('a tie or an invalid previous target leaves only the new measurement',()=>{
     const html=render({comparisonMs,ms:8012,selectSolo:()=>{}},CompareTraining)
     assert.equal(html.match(/<a\b/g)?.length,1)
     assert.match(html,/Zeit übernehmen.*8,012 s/)
-    assert.doesNotMatch(html,/Ziel behalten/)
+    assert.doesNotMatch(html,/st-next-solo|Ziel behalten|Letzte Zeit/)
   }
 })
 test('the pinned Ghost keeps its exact training time while the moving clock stays in centiseconds',()=>{

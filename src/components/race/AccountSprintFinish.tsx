@@ -28,13 +28,16 @@ export function CompareTraining({distance,ms,comparisonMs,selectSolo,guardExit}:
     if(!event.defaultPrevented)selectSolo(event,distance,target);
   };
   if(Number.isSafeInteger(comparisonMs) && comparisonMs>0 && comparisonMs!==ms){
+    const previous=trainingTime(comparisonMs), latest=trainingTime(ms);
     return <div className="st-next-solo" role="group" aria-label={'Nächstes Solo über '+distance+' m'}>
       <small aria-hidden="true">Nächstes Solo · {distance} m</small>
-      <Link className="st-repeat-solo" to={to} onClick={choose(comparisonMs)}>
-        <span>Ziel behalten</span><strong>{trainingTime(comparisonMs)}</strong>
+      <Link className="st-repeat-solo" to={to} onClick={choose(comparisonMs)}
+        aria-label={'Ziel behalten '+previous+' für das nächste Solo über '+distance+' m'}>
+        <span>Ziel behalten</span><strong>{previous}</strong>
       </Link>
-      <Link className="st-repeat-solo" to={to} onClick={choose(ms)}>
-        <span>Neue Zeit</span><strong>{trainingTime(ms)}</strong>
+      <Link className="st-repeat-solo" to={to} onClick={choose(ms)}
+        aria-label={'Letzte Zeit '+latest+' als Ziel für das nächste Solo über '+distance+' m'}>
+        <span>Letzte Zeit</span><strong>{latest}</strong>
       </Link>
     </div>;
   }

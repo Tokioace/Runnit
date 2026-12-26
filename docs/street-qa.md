@@ -1,5 +1,12 @@
 # Lokale Abnahme für Street Rivals
 
+## Demo-Uhr und Folgelauf
+
+1. Mit der regulären Offline-App in `scripts/qa-account-street.mjs` die Demo bei 340 ms sowie bei 4,92, 12,46 und 12,59 s betrachten. In Hochformat stehen die Distanz der Demo und die Zeit nebeneinander. Die Uhr bleibt der größte Wert. Messfeld, Titel und Zeit dürfen sich bei 320 Pixeln und 125 % Schrift nicht verdecken. Den schrägen Rand der Plakette und die Kontur des Ghosts vor der Bande mit den Bildern auf `1a260cce` vergleichen. Querformat, Zeitlupe, Arcade und Strecken behalten ihre Anordnung.
+2. In `aero-stadium-ghost-line` und `aero-stadium-ghost-line-zoe` stehen die Kameras bei 99 m. Eigenen Schuh und Ghost auf den Fersenblock und die beiden gebogenen Kerben am Vorfuß prüfen. Ein frei schwebendes Muster, eine Markierung auf dem Schaft oder ein flackernder Übergang wären Fehler. In `tests/comicOutfit.test.mjs` prüft der Schnitt durch die Dreiecke beider Füße die Lage des Gummis. Die Geräteprüfung bei normalem Tempo und in der Zeitlupe ist gesondert nötig.
+3. Nach einem bestätigten Vergleich mit Tab und Umschalt+Tab zwischen „Ziel behalten“ und „Letzte Zeit“ wechseln. Beide Namen müssen Zeit und Distanz enthalten. Im 50-m-Weg die Zeit vom Ergebnis bis zur Vorbereitung mit dem Original vergleichen. Die Aufnahme `aero-repeat-running-50` erfolgt nach einem frischen simulierten Fix. Beim folgenden Wechsel in den Hintergrund müssen Ortung und Versuch enden. Der erste Ghost bleibt erhalten.
+4. Im Workflow `street-browser.yml` bleiben die Aufnahmen der Creator-Ansichten bei der Offline-Prüfung im Archiv `street-studio-looks`. Die GLBs, der Katalog und die Replay-Köpfe entstehen im anderen bestehenden Job nach den Browserprüfungen in `street-studio-review`. Beide Archive gehören zum selben Lauf. Laufzeit des Hauptjobs mit den 34 min 51 s auf `1a260cce` vergleichen. Das ist keine Messung der App-Geschwindigkeit.
+
 ## Start in der Seitenansicht
 
 1. In der 50-m-Gastdemo nach dem Countdown die Uhr auf exakt 340 ms setzen. Der simulierte Weg ist rund 0,543 m, der Ghost etwa 0,061 m voraus. In `aero-stadium-first-340` müssen 0,5 m, 10,9 km/h, Rückstand 0,02 s und ein Fortschritt von 1 % zusammenpassen. Die übrigen Bilder pausieren in Echtzeit. Die auf Hundertstel angezeigte Uhr kann dabei gleich aussehen, während die Geschwindigkeit bereits abweicht.
@@ -14,7 +21,7 @@
 
 ## Zielwahl nach einem Vergleich
 
-1. Im regulären Konto ein Solo mit einer gespeicherten Vergleichszeit starten. Nach bestätigter Speicherung eines abweichenden Ergebnisses bei „Ziel behalten“ die ursprüngliche Zeit und bei „Neue Zeit“ die soeben gemessene Zeit prüfen. Beide führen zur gleichen Distanz. „Freies Solo“ löscht die Auswahl. Bei gleichen Zeiten nur eine Übernahme zeigen. Während einer offenen Bestätigung dürfen beide Zeiten nicht zur Übernahme angeboten werden.
+1. Im regulären Konto ein Solo mit einer gespeicherten Vergleichszeit starten. Nach bestätigter Speicherung eines abweichenden Ergebnisses bei „Ziel behalten“ die ursprüngliche Zeit und bei „Letzte Zeit“ die soeben gemessene Zeit prüfen. Beide führen zur gleichen Distanz. „Freies Solo“ löscht die Auswahl. Bei gleichen Zeiten nur eine Übernahme zeigen. Während einer offenen Bestätigung dürfen beide Zeiten nicht zur Übernahme angeboten werden.
 2. In `aero-repeat-solo-*` auf 320 und 390 Pixeln, auch auf 320 bei 125 % Schrift, Lesbarkeit und getrennte Trefferflächen prüfen. Die Tests in `tests/accountSprintFinish.test.mjs` prüfen für alle drei Distanzen auch Abstände von 1 ms und eine abgebrochene Navigation. Keine Zeit in der URL oder im Verlauf des Browsers ablegen.
 3. Nach der Übernahme einer bestätigten 50-m-Zeit den zweiten Lauf ohne Speicherung starten. Nach der ersten gemessenen Strecke die App in den Hintergrund schicken. Die Standortüberwachung muss sofort enden. Beim Wiederöffnen dürfen weder Zeitvergleich noch Wiederholung der abgebrochenen Messung als Replay erscheinen. Der gespeicherte Ghost bleibt erhalten. „Neuer Sprint“ darf keine Ortung starten. Die Browserprobe simuliert den Wechsel. Auf dem iPhone mit echter Ortung wiederholen.
 4. In beiden Aufnahmen der [Stadion-Demo](#gegenlicht-und-zeitkarte) die Unterschenkel gegen die blaue Bahn und die Schuhe im letzten Schritt mit dem Stand von `23dc7977` vergleichen. Die Spiegelung soll ihren vorherigen Farbverlauf behalten.

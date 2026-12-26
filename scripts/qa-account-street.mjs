@@ -315,7 +315,7 @@ async function checkHomeJourney(context,errors){
     assert.match(await view.locator('.demo-label').textContent(),/DEMO .*50 m/)
     await view.getByRole('button',{name:'Pause',exact:true}).tap()
     await view.getByRole('button',{name:'Fortsetzen',exact:true}).waitFor()
-    await capture('stadium',[[390,844],[320,568],[568,320],[844,390]])
+    await capture('stadium',[[390,844],[320,568],[440,956],[568,320],[844,390]])
     const sound=view.getByRole('button',{name:'Stadionton'})
     if(await sound.getAttribute('aria-pressed')==='true')await sound.tap()
     await view.getByRole('button',{name:'Fortsetzen',exact:true}).tap()
@@ -704,6 +704,33 @@ async function checkHomeJourney(context,errors){
   }finally{await view.close()}
 }
 
+async function checkSprintClock(page,distance){
+  await page.evaluate(()=>document.fonts.ready)
+  const layout=await page.locator('.demo-clock-row').evaluate(row=>{
+    const timer=row.querySelector('.runnit-ghost-timer')
+    const label=row.querySelector('.demo-label')
+    const board=row.nextElementSibling.getBoundingClientRect()
+    const clock=timer.getBoundingClientRect(), badge=label.getBoundingClientRect()
+    const title=row.closest('.sr-preview').querySelector('header').getBoundingClientRect()
+    const fits=node=>{
+      const line=document.createRange()
+      line.selectNodeContents(node)
+      const ink=line.getBoundingClientRect(), box=node.getBoundingClientRect()
+      return ink.height<1.6*parseFloat(getComputedStyle(node).fontSize) &&
+        ink.left>=box.left-1 && ink.right<=box.right+1
+    }
+    return {
+      metres:label.querySelector('b').textContent,
+      separate:title.bottom<=Math.min(clock.top,badge.top)+1 && badge.right+4<=clock.left &&
+        Math.max(badge.bottom,clock.bottom)<=board.top+1,
+      fits:clock.right<=innerWidth+1 &&
+        [timer,label.querySelector('span'),label.querySelector('b')].every(fits),
+      clear:board.bottom<innerHeight*.34,
+    }
+  })
+  assert.deepEqual(layout,{metres:distance+' m',separate:true,fits:true,clear:true})
+}
+
 // Skip the fictional clock only in this fresh guest context. The earlier
 // guest journey still plays a full race in real time and opens Reaction.
 async function checkDemoToSolo(context,errors){
@@ -745,7 +772,7 @@ async function checkDemoToSolo(context,errors){
         await page.locator('.demo-local-pacer img[data-ready]').nth(1).waitFor()
         for(const large of [false,true]){
           const style=large?await page.addStyleTag({content:'html{font-size:125%!important}'}):null
-          await page.evaluate(()=>document.fonts.ready)
+          await checkSprintClock(page,50)
           assert.ok(await splits.evaluateAll(nodes=>nodes.every(n=>{
             const label=n.querySelector('span')
             const value=document.createRange()
@@ -772,6 +799,7 @@ async function checkDemoToSolo(context,errors){
           await page.locator('.runnit-ghost-timer').filter({hasText:clock}).waitFor()
           assert.equal(await page.locator('.demo-splits>div:last-child span').textContent(),
             name==='chase'?'Rückstand':'Vorsprung')
+          await checkSprintClock(page,100)
           await runner.waitFor({timeout:15000})
           const gaps=await runner.evaluate(node=>{
             const gl=node.getContext('webgl2')
@@ -793,6 +821,24 @@ async function checkDemoToSolo(context,errors){
           console.log('Stadium sole clearance (mm)',clock,gaps.map(h=>Math.round(h*1000)))
           await captureGhost(page,'aero-stadium-ghost-'+name)
         }
+        // Change just the synthetic guest model, leaving the camera and
+        // clock at the same 99 m. Remove the fixture before signing in.
+        const key='runnit:street:v1:'+JSON.stringify([null,'runner'])
+        const saved=await page.evaluate(k=>localStorage.getItem(k),key)
+        const changeLook=value=>page.evaluate(([k,v])=>{
+          if(v===null)localStorage.removeItem(k)
+          else localStorage.setItem(k,v)
+          window.dispatchEvent(new Event('runnit:outfit'))
+        },[key,value])
+        try{
+          await changeLook(JSON.stringify(teamLook(1,false)))
+          const zoe=page.locator('.demo-pacer[data-stadium=true] > canvas[data-live=true][data-team=Zoe]')
+          await zoe.waitFor({timeout:15000})
+          assert.equal(await zoe.evaluate(node=>node.getContext('webgl2').getError()),0)
+          await page.locator('.runnit-ghost-timer').filter({hasText:'12,59'}).waitFor()
+          await captureGhost(page,'aero-stadium-ghost-line-zoe')
+        }finally{await changeLook(saved)}
+        await runner.waitFor({timeout:15000})
         await page.clock.fastForward(2410)
         await solo.waitFor()
         await page.clock.resume()
@@ -1564,8 +1610,15 @@ async function inspectSavedTraining(page,training,seed,step){
     assert.equal(await latest.locator('strong').textContent(),trainingTime(ms))
     if(pair){
       const options=page.getByRole('group',{name:'Nächstes Solo über 100 m'})
-      assert.equal(await options.getByRole('link',{name:/Ziel behalten/}).locator('strong').textContent(),'15,001 s')
-      assert.equal(await options.getByRole('link',{name:/Neue Zeit/}).locator('strong').textContent(),trainingTime(ms))
+      const prior=options.getByRole('link',{name:'Ziel behalten 15,001 s für das nächste Solo über 100 m',exact:true})
+      const current=options.getByRole('link',{name:'Letzte Zeit '+trainingTime(ms)+' als Ziel für das nächste Solo über 100 m',exact:true})
+      assert.equal(await prior.locator('strong').textContent(),'15,001 s')
+      assert.equal(await current.locator('strong').textContent(),trainingTime(ms))
+      await prior.focus()
+      await page.keyboard.press('Tab')
+      assert.ok(await current.evaluate(link=>document.activeElement===link))
+      await page.keyboard.press('Shift+Tab')
+      assert.ok(await prior.evaluate(link=>document.activeElement===link))
       assert.equal(await repeat.first().getAttribute('href'),await latest.getAttribute('href'))
       assert.equal(await page.getByRole('button',{name:/Freies Solo/i}).getAttribute('aria-description'),
         'Ohne Vergleichszeit vorbereiten')
@@ -2263,7 +2316,11 @@ async function inspectSavedTraining(page,training,seed,step){
   assert.equal(await page.locator('[data-sprint=finished] .st-verdict b').textContent(),selected)
   assert.equal(await page.locator('.runnit-ghost-finish .account-replay .st-cuts button:last-child span').textContent(),selected)
   assert.equal(await repeat.locator('strong').textContent(),selected)
-  await repeat.scrollIntoViewIfNeeded()
+  await repeat.evaluate(async el=>{
+    await document.fonts.ready
+    el.scrollIntoView({block:'center',behavior:'instant'})
+    await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
+  })
   await captureGhost(page,'aero-repeat-finish-50')
   const requests=await page.evaluate(()=>window.gpsRequests)
   // Inspect the private preview without sharing or downloading it.
@@ -2293,6 +2350,12 @@ async function inspectSavedTraining(page,training,seed,step){
   assert.equal(new URL(page.url()).search,'?mode=solo&distance=50')
   assert.equal(await page.evaluate(()=>history.state?.usr),null)
   assert.deepEqual(await page.evaluate(()=>[window.gpsRequests,window.watches.size]),[requests,0])
+  await releaseSensors.tap({trial:true})
+  assert.ok(await releaseSensors.evaluate(button=>{
+    const mark=document.querySelector('[data-sprint] .st-personal-time strong').getBoundingClientRect()
+    const box=button.getBoundingClientRect()
+    return mark.top>=0 && mark.bottom<=box.top && box.bottom<=innerHeight+1
+  }),'The selected time and sensor control must be visible together')
   await captureGhost(page,'aero-repeat-selected-50')
   // Interrupt the next attempt in motion. There must be no comparison
   // with a partial time or overwrite of the first confirmed Ghost.
@@ -2303,15 +2366,23 @@ async function inspectSavedTraining(page,training,seed,step){
   await releaseSensors.tap()
   await startSolo()
   const active=page.locator('[data-sprint=running]')
-  await page.waitForFunction(()=>Number(document.querySelector('[data-sprint=running] [role=progressbar]')?.getAttribute('aria-valuenow'))>0,
-    null,{timeout:18000})
+  await page.waitForFunction(()=>{
+    const live=document.querySelector('[data-sprint=running]')
+    const metres=Number(live?.querySelector('[role=progressbar]')?.getAttribute('aria-valuenow'))
+    return metres>=5 && metres<=20 && live.querySelector('[data-fresh=true]')
+  },null,{timeout:18000})
   assert.equal(await active.locator('.st-solo-reference strong').textContent(),selected)
-  const atPause=await page.evaluate(()=>{
+  await captureGhost(page,'aero-repeat-running-50')
+  const atPause=await page.evaluate(time=>{
+    const live=document.querySelector('[data-sprint=running]')
+    const metres=Number(live?.querySelector('[role=progressbar]')?.getAttribute('aria-valuenow'))
+    if(!(metres>0&&metres<50)||live.querySelector('.st-solo-reference strong')?.textContent!==time)
+      throw Error('Expected the original target in a moving follow-up Solo')
     if(!window.watches.size)throw Error('Missing watch during follow-up Solo')
     document.dispatchEvent(new Event('pause'))
     if(window.watches.size)throw Error('Live GPS watch after interrupting follow-up Solo')
     return window.gpsRequests
-  })
+  },selected)
   const stopped=page.locator('[data-sprint=stopped]')
   await stopped.waitFor()
   await page.evaluate(()=>document.dispatchEvent(new Event('resume')))

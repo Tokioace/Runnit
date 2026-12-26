@@ -4,6 +4,12 @@ Stand 26. Dezember 2026 · Einstieg und Kontoverlauf · Branch `experiment/runni
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Demo-Uhr und Folgelauf
+
+Auf den [Ausgangsbildern](https://github.com/Tokioace/Runnit/actions/runs/51989066804/artifacts/17928789279) nahm die Zeitanzeige im Hochformat auf 390 Pixeln eine eigene Zeile über den Messwerten ein. Jetzt teilen sich Distanz und Uhr die obere Zeile. Die beiden Läufer behalten ihre Simulationszeit und Position. In der 3D-Demo folgt das Sohlenprofil dem Gummi beider Schuhe. Die Kamera und die Spiegelung bleiben unverändert.
+
+Nach bestätigtem Solo-Vergleich geben „Ziel behalten“ und „Letzte Zeit“ gleichwertige Ziele vor. Die Farbe bewertet keine der beiden Zeiten als Rekord. „Freies Solo“ bleibt am selben Ort. Der erste [Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/51989066804/job/160742930471) belegte bereits, dass die App bei Unterbrechung des simulierten zweiten 50-m-Laufs die Ortung beendet und den ersten Ghost behält. Die [neue Prüfung](street-qa.md#demo-uhr-und-folgelauf) erfasst auch die Bewegung vor dem Abbruch. Ob Nutzer öfter wiederkommen, muss separat gemessen werden.
+
 ## Start in der Seitenansicht
 
 In der Vorschau mit reduzierter Bewegung hatten beide Läufer die gleichen Trikotfarben. Auf dem kleinen Display standen die Schuhe auf der weißen Markierung. Jetzt erhält der eigene simulierte Ghost eine blaue Tönung über den Helligkeitswerten der Figur. Das eigene Outfit, der Kontaktschatten und eigenständige Gegner bleiben davon ausgenommen. Die beiden festen Posen stehen im Hochformat etwas größer zwischen den Linien. Die simulierte Distanz bleibt dieselbe. Die [Startanzeige](street-qa.md#start-in-der-seitenansicht) zeigt bei den ersten Schritten Zehntelmeter und macht die Richtung des Zeitabstands lesbar.

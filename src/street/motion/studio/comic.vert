@@ -20,6 +20,7 @@ uniform mat3 trackView;
 uniform vec2 trackLens;
 uniform bool mirror;
 out float opacity;
+out float soleDown;
 #endif
 out vec3 n;
 out vec3 eye;
@@ -60,7 +61,11 @@ void main(){
   local=point/14500.;
   // The shoe panels are separate painted triangles. Retain their material
   // before applying the team palette, including the matching heel and lace.
-  shoePart=outfit.w>0. && tag==3 ? int(rgb.r*255.+.5) : -1;
+  shoePart=tag==3 ? int(rgb.r*255.+.5) : -1;
+#ifdef STADIUM
+  // The underside stays the underside even when the heel swings up.
+  soleDown=-norm.y;
+#endif
   if(tag==10){
     float lid=clamp(1.-pow(abs(abs(local.x)-.034)*61.,2.),0.,1.);
     local.y-=.0108*lid*closing;

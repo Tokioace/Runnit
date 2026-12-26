@@ -70,8 +70,21 @@
 }
 .st-next-solo .st-repeat-solo strong {font-size:min(1.26em,18cqi)}
 .st-next-solo .st-repeat-solo:first-of-type {border-radius:8px 19px}
-.st-next-solo .st-repeat-solo:first-of-type strong {color:#a8f8ff}
 .st-next-solo .st-repeat-solo span {font-size:.94em}
+.st-next-solo .st-repeat-solo::after {
+  content:"";position:absolute;inset:auto 19% 1px;height:3px;pointer-events:none;
+  transform:skewX(-32deg);
+  background:linear-gradient(90deg,var(--aero-lime),#faffcf 38%,var(--aero-lime) 77%,
+    transparent 77% 81%,var(--aero-lime) 81% 90%,transparent 90% 94%,var(--aero-lime) 94%);
+}
+/* Recolour only when both targets are present. Keep the retry and receipt hit areas fixed. */
+[data-sprint=finished]:has(.st-next-solo) .st-duo > .aero-cta {
+  color:white;border-color:#bdefff;text-shadow:0 1px 3px #03234b;
+  background:linear-gradient(170deg,#8adfff,#1263a5 34%,#063665 76%,#2995d0);
+}
+[data-sprint=finished]:has(.st-next-solo) .st-duo > .aero-cta:not(:focus-visible) {
+  box-shadow:var(--aero-rim);
+}
 .dark .account-fixes summary {line-height:1.25;padding:12px 0;cursor:pointer;color:#cff7ff}
 .dark .account-fixes p {text-align:left;font-size:.92rem;line-height:1.4}
 

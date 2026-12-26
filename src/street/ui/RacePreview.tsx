@@ -295,6 +295,8 @@ function Playback({distance,path,userId,exit,trial}:PreviewProps & {exit:()=>voi
   },[finished,photo,outcome,sound])
   const speed=distance*3600/runMs*(1-(1-fraction)**4*(1-6*fraction))
   const clock=seconds.toFixed(photo&&!finished?3:2).replace('.',',')
+  const sprintClock=phase==='running'&&!entry&&!trial&&!path&&!photo
+  const timer=<div className="runnit-ghost-timer">{clock}<small> s</small></div>
   function audioButton(){
     if(!sound)primeStadium()
     if(sound)trial?.stopGo()
@@ -311,7 +313,12 @@ function Playback({distance,path,userId,exit,trial}:PreviewProps & {exit:()=>voi
       <button className="aero-button" aria-label="Vorschau schließen"
         aria-description={guestDemo?'Zurück zu Home':undefined} onClick={exit}><X/></button>
     </header>
-    <div className="demo-label">{trial?'ARCADE · '+trial.ghost.name.toUpperCase():'DEMO · '+(path?'STREET ROUTES':photo&&!finished?'ZIEL · 0,25×':'SPRINT')} · {total} m</div>
+    {sprintClock?<div className="demo-clock-row">
+      <div className="demo-label">
+        <span>DEMO · SPRINT</span><i> · </i><b>{total} m</b>
+      </div>
+      {timer}
+    </div>:<div className="demo-label">{trial?'ARCADE · '+trial.ghost.name.toUpperCase():'DEMO · '+(path?'STREET ROUTES':photo&&!finished?'ZIEL · 0,25×':'SPRINT')} · {total} m</div>}
     {entry?<div className="demo-entry">
       <h1 className="aero-title">{full?'Sprint':'Zielsprint'}</h1>
       <p>{full?'Mit Arcade-Stimme gegen den Ghost':'Die letzten 20 Meter gegen den Ghost'}</p>
@@ -363,7 +370,7 @@ function Playback({distance,path,userId,exit,trial}:PreviewProps & {exit:()=>voi
         <div><span>Ghost</span><strong>{(seconds-gap).toFixed(2).replace('.',',')} s</strong><i style={{width:(seconds/(seconds-gap))*90+'%'}}/></div>
       </div>}
     </div>:<>
-      <div className="runnit-ghost-timer">{clock}<small> s</small></div>
+      {!sprintClock&&timer}
       <div className="runnit-ghost-distance">
         {path ? <>{Math.floor(total*progress)} / {total} m</> :
           <div className="demo-splits">

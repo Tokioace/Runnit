@@ -318,27 +318,22 @@ jobs:
           retention-days: 3
           if-no-files-found: error
           path: screens/realtime/*.png
-      - name: Export synthetic portraits and runner models outside the app
-        working-directory: candidate
-        env:
-          STREET_QA_BROWSER: /usr/bin/google-chrome
-          STREET_QA_PLAYWRIGHT: ${{ runner.temp }}/browser/node_modules/playwright-core
+      - name: Verify both Studio capture groups
+        shell: bash
         run: |
-          node scripts/ue5/export.mjs ../studio-review/models --coaches --studio-head
-          for coach in Zak Zoe; do
-            test -s "../studio-review/models/SK_Runnit_${coach}_Sprint.glb"
+          shopt -s failglob
+          for frame in screens/studio/*-cut-*.png screens/studio/coach-*.png; do
+            test -s "$frame"
           done
-          node scripts/street-studio-gallery.mjs --heads --replay-sheet ../studio-review/replay-heads.png
-          mkdir ../studio-review/kit
-          cp public/street/kit/{,f-}{face,hair,accessory,top,legs}-*.webp public/street/kit/city-*.webp ../studio-review/kit/
-          cp ../screens/studio/*-cut-*.png ../screens/studio/coach-*.png ../studio-review/
-      - name: Keep the generated catalogue and GLBs for visual inspection
+      - name: Keep Studio looks and coach captures for visual inspection
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: street-studio-review
+          name: street-studio-looks
           retention-days: 3
           if-no-files-found: error
-          path: studio-review/
+          path: |
+            screens/studio/*-cut-*.png
+            screens/studio/coach-*.png
 
   recovery:
     name: Offline email code and password recovery in Chromium
@@ -439,3 +434,25 @@ jobs:
             ${{ runner.temp }}/plans/check-in-return-offline-390.png
             ${{ runner.temp }}/plans/check-in-revoked-320.png
             ${{ runner.temp }}/plans/check-in-revoked-390.png
+      # The gallery regenerates public/street/kit. Keep it after every build and browser check.
+      - name: Export synthetic portraits and runner models outside the app
+        env:
+          STREET_QA_BROWSER: /usr/bin/google-chrome
+          STREET_QA_PLAYWRIGHT: ${{ runner.temp }}/browser/node_modules/playwright-core
+        run: |
+          review="$RUNNER_TEMP/studio-review"
+          node scripts/ue5/export.mjs "$review/models" --coaches --studio-head
+          for coach in Zak Zoe; do
+            test -s "$review/models/SK_Runnit_${coach}_Sprint.glb"
+          done
+          node scripts/street-studio-gallery.mjs --heads --replay-sheet "$review/replay-heads.png"
+          test -s "$review/replay-heads.png"
+          mkdir "$review/kit"
+          cp public/street/kit/{,f-}{face,hair,accessory,top,legs}-*.webp public/street/kit/city-*.webp "$review/kit/"
+      - name: Keep the generated catalogue and GLBs for visual inspection
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: street-studio-review
+          retention-days: 3
+          if-no-files-found: error
+          path: ${{ runner.temp }}/studio-review/

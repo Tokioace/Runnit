@@ -11,6 +11,7 @@ uniform float model;
 out vec4 pixel;
 #ifdef STADIUM
 in float opacity;
+in float soleDown;
 uniform bool ghost;
 #endif
 // Studio tailoring in centimetres on the undeformed RCB2 surface. Motion,
@@ -237,12 +238,17 @@ vec3 lower(vec3 p,int cut,vec3 cloth,vec3 trim,vec3 print){
   if(p.x<0.&&p.z>4.)c=mix(c,print,insignia(vec2(p.x+9.6,y-77.),5.2));
   return mix(c,navy,stripe(y-90.5,.71));
 }
+// Undo each last's turnout, ankle offset and scale from shoes.py.
+// The mirrored feet share a lateral axis and a heel-to-toe axis in cm.
+vec2 shoeAxes(vec3 p){
+  vec2 q=vec2(abs(p.x),p.z)-mix(vec2(17.36,-5.33),vec2(12.24,-3.8),model);
+  vec2 axis=mix(vec2(.328,.945),vec2(.194,.981),model);
+  return vec2(dot(q,vec2(axis.y,-axis.x)),dot(q,axis))/(1.-.046*model);
+}
 vec3 footwear(vec3 p,int cut,vec3 cloth,vec3 trim){
   bool lace=shoePart==244,foam=shoePart==190,panel=shoePart==22;
   bool rubber=shoePart==9;
   float y=p.y;
-  float along=dot(vec2(abs(p.x),p.z)-mix(vec2(17.36,-5.33),vec2(12.24,-3.8),model),
-                  mix(vec2(.328,.945),vec2(.194,.981),model))/(1.-.046*model);
   if(y>10.8){
     bool high=cut==2||cut==4||cut==6;
     vec3 sock=cut==5?navy:pearl;
@@ -264,7 +270,7 @@ vec3 footwear(vec3 p,int cut,vec3 cloth,vec3 trim){
   if(foam)return cap;
   if(!lace)return stitch;
   if(y<.1+.67*model)return cut==4?navy:pearl;
-  float sweep=along-.53*y;
+  float sweep=shoeAxes(p).y-.53*y;
   if(cut==4||cut==6)shell=binding(shell,stripe(abs(sweep-11.)-1.74,.61));
   return shell;
 }
@@ -401,6 +407,21 @@ void main(){
    float low=step(.75,opacity)*(tag==3 ? 1. : calf);
    vec3 outline=mix(vec3(.015,.16,.53),vec3(.44,.97,1.),low);
    pixel.rgb=mix(outline,glow,smoothstep(.09,.42,facing));
+ }
+ // Restrict tread to the rubber in the direct pass. Keep the silhouette,
+ // reflected light and each runner's own palette under the raised pads.
+ if(tag==3 && shoePart==9 && opacity>.75 && soleDown>.36){
+   vec2 foot=shoeAxes(local*100.);
+   float arc=.055*foot.x*foot.x;
+   float heel=max(abs(foot.x)-3.15,abs(foot.y+2.)-3.1+arc);
+   float forefoot=max(abs(foot.x)-4.55,abs(foot.y-12.)-7.3+arc);
+   // Two broad curved flex grooves across the ball of the foot.
+   float groove=.82-abs(abs(foot.y+arc-13.)-2.);
+   float pads=paint(max(min(heel,forefoot),groove));
+   float coverage=smoothstep(.36,.82,soleDown)*smoothstep(.23,.55,facing);
+   coverage*=1.-.65*smoothstep(.5,.85,aaWidth);
+   vec3 tread=mix(pixel.rgb*.48,mix(pixel.rgb,pearl,.19),pads);
+   pixel.rgb=mix(pixel.rgb,tread,coverage);
  }
  pixel.a=opacity;
 #endif
