@@ -6,6 +6,8 @@ Stand 26. Dezember 2026 · Einstieg und Kontoverlauf · Branch `experiment/runni
 
 ## Vom Demo-Ziel zum ersten Solo
 
+Auf [772b2806](https://github.com/Tokioace/Runnit/actions/runs/52009148304/job/160807165144) blieb die Demo beim Loslassen am Ziel offen. Die folgende Sammelprüfung für die vier Tasten bei 320 Pixeln schlug fehl. Welche Taste und welches Maß betroffen waren, ging aus dem Protokoll nicht hervor. Die Tasten ändern beim Drücken jetzt die Helligkeit und behalten ihre Größe. Die Browserprobe erfasst Platz und Treffer pro Taste nach dem Bildwechsel.
+
 Im [Browserlauf auf 187084ce](https://github.com/Tokioace/Runnit/actions/runs/52005549194/job/160795570502) blieb die Demo bei beiden simulierten Unterbrechungen bei 0,34 s stehen. Zwischen Schuhschatten und Fortschrittsbalken lagen auf 320 × 568 bei 100 % Schrift 38,08 CSS-Pixel, bei 125 % noch 18,80. In den [Zielbildern](https://github.com/Tokioace/Runnit/actions/runs/52005549194/artifacts/17935425519) führte die leuchtende Taste erneut in eine Simulation.
 
 Aus der Gastdemo führt jetzt die Haupttaste mit der gewählten Distanz zur Solo-Auswahl. Darunter bleiben Reaktion, Zeitlupe und Replay erreichbar. Wer kurz Ghost oder 1v1 anschaut und zum Solo zurückkehrt, behält den Einstieg. Die Anmeldung zeigt die Distanz. Ein Gast kann dort erkennbar zu Home zurückkehren. Die [Bedienprobe](street-qa.md#vom-demo-ziel-zum-ersten-solo) prüft den Weg mit einer simulierten Anmeldung. Ob dadurch mehr Menschen tatsächlich starten oder wiederkommen, ist offen.

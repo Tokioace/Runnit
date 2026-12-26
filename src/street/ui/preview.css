@@ -48,6 +48,10 @@ body:has(.demo-dialog[open]) {overflow:hidden}
 .sr-preview>footer[data-guest] .aero-button {
   min-width:0;padding:6px 3px;gap:4px;font-size:min(.95rem,6cqi);white-space:nowrap;
 }
+/* Keep the 44px targets full size while the touch ends over the new row. */
+.sr-preview>footer[data-guest] button:not(:disabled):active {
+  transform:none;filter:brightness(.9);
+}
 /* In landscape the controls occupy only the right column. */
 @container(max-width:350px) {
   .sr-preview>footer[data-guest] .aero-button svg {display:none}

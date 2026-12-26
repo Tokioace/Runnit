@@ -2,6 +2,8 @@
 
 ## Vom Demo-Ziel zum ersten Solo
 
+Bei `Guest finish` die vier gemessenen Tasten nach dem Loslassen und nach der Drehung kontrollieren. Breite und Höhe jeweils mindestens 44 CSS-Pixel, `edge` mindestens null, `overflowX` und `overflowY` höchstens ein Rundungspixel, `hit` im Mittelpunkt wahr. Auf dem Gerät zusätzlich die Rückmeldung beim Drücken und die Ränder der Taste prüfen.
+
 1. Bei 50 m „Zum Solo“ während des Laufs gedrückt halten. Erst nach Einblenden der Zieltafel loslassen. Die Demo muss im Ziel bleiben. Mit frischem Tipp „50 m selbst laufen“ wählen. „Reaktion“, „Zeitlupe“ und „Replay“ bleiben darunter. Bei 100 m und 125 % Schrift auf 320 × 568 und 568 × 320 jede Taste in der Mitte treffen können. In `aero-demo-large-100m-*` auf vollständige Wörter, das kleine m und den Abstand zur Zeitkarte achten.
 2. In der Rennwahl bei 50 m kurz 1v1 und bei 60 m Ghost wählen. Bei Rückkehr zu Solo muss „Für Solo anmelden“ vor den Übungen stehen. Für eine direkt geöffnete Solo-Adresse ohne Gastdemo bleibt die gewöhnliche Anmeldung erhalten.
 3. Vor Eingabe der Testdaten die Strecke auf `aero-demo-login-*` und „Als Gast zu Home“ prüfen. Im Anmeldeformular auch zwischen Anmelden und Registrieren wechseln. Nach der Anmeldung müssen Distanz und Auslauf stimmen. Den Weg mit VoiceOver und bei vergrößerter Schrift auf dem Gerät wiederholen.

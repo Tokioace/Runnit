@@ -764,6 +764,8 @@ async function checkGuestFinish(page,distance){
   await action.waitFor()
   const layout=await footer.evaluate(async el=>{
     await document.fonts.ready
+    // Measure the rendered frame after a touch release or viewport change.
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
     const buttons=[...el.querySelectorAll('button')]
     if(buttons.length!==4)return {count:buttons.length}
     const [solo,reaction,slow,replay]=buttons
@@ -776,16 +778,23 @@ async function checkGuestFinish(page,distance){
       secondary:[reaction.getAttribute('aria-label'),slow.textContent.trim(),replay.textContent.trim()],
       replayIcon:!!icon && (el.clientWidth<=350 || icon.getBoundingClientRect().width>0),
       separate:left.right<=middle.left && middle.right<=right.left,
-      fits:buttons.every((b,i)=>{
+      measurements:buttons.map((b,i)=>{
         const r=boxes[i]
-        return r.height>=44 && r.width>=44 && r.left>=0 && r.top>=0 && r.right<=innerWidth+1 &&
-          r.bottom<=innerHeight+1 && b.scrollWidth<=b.clientWidth+1 && b.scrollHeight<=b.clientHeight+1 &&
-          b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+        return {name:b.textContent.trim(),width:r.width,height:r.height,
+          edge:Math.min(r.left,r.top,innerWidth+1-r.right,innerHeight+1-r.bottom),
+          overflowX:b.scrollWidth-b.clientWidth,overflowY:b.scrollHeight-b.clientHeight,
+          hit:b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))}
       })
     }
   })
-  assert.deepEqual(layout,{primary:true,secondary:['Reaktion testen','Zeitlupe','Replay'],replayIcon:true,separate:true,fits:true},
-    'Guest finish at '+distance+' m, '+page.viewportSize().width+' px')
+  const {measurements,...controls}=layout
+  const label='Guest finish at '+distance+' m, '+page.viewportSize().width+' px'
+  assert.deepEqual(controls,{primary:true,secondary:['Reaktion testen','Zeitlupe','Replay'],replayIcon:true,separate:true},label)
+  console.log(label,JSON.stringify(measurements))
+  for(const m of measurements){
+    assert.ok(m.height>=44 && m.width>=44 && m.edge>=0 && m.overflowX<=1 && m.overflowY<=1 && m.hit,
+      label+' '+JSON.stringify(m))
+  }
   assert.ok(await footer.getByRole('button',{name:'Replay',exact:true}).isVisible())
   return action
 }
