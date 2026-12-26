@@ -1508,7 +1508,9 @@ export default function GhostRunScreen({ auth, shared, comparison }: { auth: Use
                     {showSummary.motion_gaps} {showSummary.motion_gaps === 1 ? 'Messlücke' : 'Messlücken'}
                   </> : 'Keine Schrittwerte verfügbar'}</p>
                 </details>}
-                {accountResult && !completeTrace && <p role="status">Kein vollständiger GPS-Verlauf für einen Ghost-Vergleich oder Replay.</p>}
+                {accountResult && !completeTrace && <p role="status">{solo && !saveToAccount
+                  ? 'GPS-Verlauf unvollständig. Kein Vergleich mit deiner gewählten Zeit und kein Replay.'
+                  : 'Kein vollständiger GPS-Verlauf für einen Ghost-Vergleich oder Replay.'}</p>}
                 {!streetResult && !accountResult && <>
                   {street ? <div className="st-stop-distance">
                     <span>Erfasste Distanz</span>

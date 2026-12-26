@@ -67,7 +67,7 @@ test('both race routes defer their modules, preserve account keys and share the 
     assert.ok(source.includes("const " + screen + " = lazy(() => import('./screens/" + screen + "'));"));
     assert.ok(!source.includes("import " + screen + " from"));
     const route = collectRoutes().find(r => r.get('path') === (screen === 'MapScreen' ? '/map' : '/ghost-run'));
-    const extra = screen==='MapScreen' ? ' onRematch={openRematch}' : '';
+    const extra = screen==='MapScreen' ? ' onRematch={openRematch}' : ' comparison={solo.comparison}';
     assert.equal(route.get('element'), "{<" + screen + " key={raceSessionKey(auth.user)} auth={auth}" + extra + " />}");
   }
   // A new route boundary may show its fallback rather than retaining the
@@ -78,6 +78,13 @@ test('both race routes defer their modules, preserve account keys and share the 
   const offsets = orderedStyles.map(style => source.indexOf(style));
   assert.ok(offsets[0] >= 0 && offsets[0] < offsets[1] && offsets[1] < offsets[2]);
 });
+
+test('the account sprint menu receives the same login-scoped comparison as the Solo lobby',()=>{
+  const menu=collectRoutes().find(route=>route.get('path')==='/races')
+  assert.ok(source.includes('const solo=useSoloComparison(auth.user);'))
+  assert.ok(menu.get('element').replace(/\s+/g,' ').includes(
+    '<AccountRaces key={raceSessionKey(auth.user)} userId={auth.user?.id} sessionSignal={auth.user?.sessionSignal} reportGhost={reportGhost} comparison={solo.comparison}/>'))
+})
 
 test('diagnostic and calibration routes load on demand without changing their route contracts', () => {
   const expected = [
@@ -134,7 +141,7 @@ test('secondary account views load on demand with their original account props a
       const element = route.get('element').replace(/\s+/g,' ');
       assert.ok(element.includes(original));
       assert.ok(element.includes(history
-        ? "<AccountHistory key={raceSessionKey(auth.user)} userId={auth.user.id} session={auth.user.sessionSignal}/>"
+        ? "<AccountHistory key={raceSessionKey(auth.user)} userId={auth.user.id} session={auth.user.sessionSignal} selectSolo={solo.select}/>"
         : "<AccountRankings key={raceSessionKey(auth.user)} userId={auth.user?.id} sessionSignal={auth.user?.sessionSignal}/>"));
       assert.ok(element.includes(history
         ? "auth.user?.sessionSignal && menu.get('view') !== 'week' && menu.get('classic') !== '1' ? <AccountHistory"

@@ -11,6 +11,10 @@
   background:linear-gradient(115deg,#0dbbff38,transparent 42%),var(--aero-glass);
 }
 .account-history .account-stats svg {color:var(--aero-cyan)}
+/* Leave room for a two-digit training time with millisecond precision. */
+.dark .account-history .st-result[data-long-training] .st-verdict :is(h2,b) {
+  font-size:clamp(1.45rem,9cqw,3.5rem);
+}
 .account-history .account-sprint-retry {
   display:flex;align-items:center;flex-wrap:wrap;gap:8px;
   padding:8px 10px;border-radius:18px;line-height:1.3;

@@ -325,7 +325,31 @@ async function checkHomeJourney(context,errors){
     await view.getByRole('link',{name:'Nochmal',exact:true}).click()
     await view.locator('.sr-race-hero[data-mode=solo]').waitFor()
     assert.equal(await flag.count(),0)
+    await view.goto(origin+'/stats?distance=50')
+    await filtered.first().click()
+    await view.getByRole('link',{name:'Nochmal',exact:true}).click()
+    await view.locator('.sr-race-setup a.aero-cta').click()
+    assert.equal(await lobby.textContent(),'Deine Vergleichszeit · 8,123 s')
+    const sprintMode=view.getByRole('group',{name:'Sprintmodus',exact:true})
+    await sprintMode.getByRole('button',{name:'Ghost',exact:true}).click()
+    await sprintMode.getByRole('button',{name:'Solo',exact:true}).click()
+    assert.equal(await lobby.count(),0)
     runs.splice(0,9)
+    // With just one result the history shortcut skips the detail screen.
+    // Reopening the same URL must never restore its measurement.
+    const previous=runs.splice(0,runs.length,{...runs[0],target_distance_m:60,observed_distance_m:60,
+      interrupted:false,elapsed_ms:9120})
+    await view.goto(origin+'/stats')
+    await view.getByRole('link',{name:'60 m erneut laufen'}).click()
+    assert.equal(await flag.textContent(),'Vergleich · 9,12 s')
+    await capture('comparison-60',[[390,844]])
+    await view.locator('.sr-race-setup a.aero-cta').click()
+    assert.equal(await lobby.textContent(),'Deine Vergleichszeit · 9,12 s')
+    await view.reload()
+    await view.locator('[data-sprint=idle]').waitFor()
+    assert.equal(await lobby.count(),0)
+    assert.equal(await view.evaluate(()=>window.locationChecks),0)
+    runs.splice(0,1,...previous)
     // On devices without the API, a custom look cannot be drawn. Keep
     // the mark instead of loading the rig or substituting another look.
     const models=[]
@@ -1020,6 +1044,19 @@ async function inspectSavedTraining(page,training,seed,step){
   await page.goto(origin+'/stats?distance=100')
   await page.locator('.account-history .st-row').click()
   await page.unroute(historyURL,earlier)
+  const originalSize=page.viewportSize()
+  for(const [width,height] of [[320,568],[390,844]]){
+    await page.setViewportSize({width,height})
+    const verdict=page.locator('.account-history .st-result .st-verdict')
+    assert.equal(await verdict.locator('b').textContent(),'15,001 s')
+    assert.ok(await verdict.evaluate(async el=>{
+      await document.fonts.ready
+      const h=el.querySelector('h2').getBoundingClientRect(), t=el.querySelector('b').getBoundingClientRect()
+      return h.right<=t.left && Math.max(h.top,t.top)<Math.min(h.bottom,t.bottom)
+    }),'Long training time should stay next to its label at '+width)
+    await captureGhost(page,'aero-selected-training-'+width)
+  }
+  await page.setViewportSize(originalSize)
   await page.getByRole('link',{name:'Nochmal',exact:true}).tap()
   await page.locator('.sr-race-setup a.aero-cta').tap()
   assert.equal(await page.locator('[data-sprint] .st-reference').textContent(),'Deine Vergleichszeit · 15,001 s')
@@ -1127,6 +1164,7 @@ async function inspectSavedTraining(page,training,seed,step){
   assert.equal(await page.evaluate(k=>localStorage.getItem(k),receiptKey),unfinished)
   assert.equal(training.posts,1)
   assert.equal(await saved.count(),0)
+  assert.equal(await comparison.count(),0)
   step('Solo readback resumed after pageshow without a second insert')
   // Focus or online events must not unlock an exact match before the tap.
   await retry.evaluate(el=>el.addEventListener('click',()=>{window.qaCheckSave=true},{capture:true,once:true}))

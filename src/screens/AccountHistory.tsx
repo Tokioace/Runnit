@@ -47,7 +47,7 @@ function HistoricalFinish({run,gap,retry}:{run:HistoryRun;gap:number;retry:React
   const winner=outcome==='won';
   const heading=winner?'Sieg':outcome==='lost'?'Niederlage':outcome==='tie'?'Gleichstand':'Deine Zeit';
   const focus=pair?.gap?pair.gap+(winner?' voraus':' zurück'):'';
-  return <section className="st-result">
+  return <section className="st-result" data-long-training={run.mode==='ghost' && time.length>=8 || undefined}>
     <FinishHero mode={mode(run)} distance={distance} label={archived(run)?'Archiv':'Gespeichert'}
       heading={heading} time={time} compared={opponentMs!==null} win={winner} focus={focus}/>
     <div className="st-classification">
