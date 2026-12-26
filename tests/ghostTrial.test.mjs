@@ -1,6 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {cutoff,duelFrame,exhibitionFrame,ghosts,reactionAt} from '../src/street/ui/ghostTrial.ts'
+import {cutoff,duelFrame,exhibitionFrame,ghosts,reactionAt,winMargin} from '../src/street/ui/ghostTrial.ts'
+
+test('a win after a loss compares the tap to the session best without claiming a first win',()=>{
+  assert.equal(winMargin(172,1,248,248),'172 ms vorn')
+  assert.equal(winMargin(220,2,200,200),'220 ms vorn · 2× in Folge')
+  assert.equal(winMargin(186,1,234,200),'186 ms vorn · 34 ms zur Bestzeit')
+  assert.equal(winMargin(221,1,199,199),'221 ms vorn')
+})
 
 test('finger challenge rejects false starts, normalizes Safari timestamps and times out',()=>{
   assert.equal(reactionAt(200,201),'early')

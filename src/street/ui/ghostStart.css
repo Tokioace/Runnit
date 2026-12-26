@@ -104,8 +104,11 @@
 .gt[data-step=early] .gt-lights i {color:var(--signal);box-shadow:0 0 11px currentColor,inset 0 0 8px currentColor}
 .gt-choice button {position:relative}
 .gt-choice button svg {position:absolute;top:-9px;right:6px;color:#edff5f;transform:rotate(12deg);filter:drop-shadow(0 1px 3px #00325d)}
-.gt-total {display:flex;align-items:center;justify-content:center;gap:6px}
-.gt-total svg {color:var(--aero-lime)}
+.gt-total {display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:2px 9px}
+.gt-medals,.gt-medals>span[aria-hidden] {display:inline-flex;align-items:center}
+.gt-medals {color:var(--aero-lime);gap:4px}
+.gt-medals svg[fill=none] {color:#b4d9fa}
+.gt-medals svg[fill=currentColor] {filter:drop-shadow(0 0 3px #beff2d88)}
 .dark .sr-preview[data-trial] .demo-verdict b {font-size:clamp(28px,9vw,46px)}
 @media(max-height:700px) {
   .gt-lights {bottom:calc(100% + 8px);padding:3px 8px}

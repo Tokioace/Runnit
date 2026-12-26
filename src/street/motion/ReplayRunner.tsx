@@ -1,7 +1,7 @@
 import './profileMarker.css'
 import {compactFrame,compactSheet} from './compactStride'
 import type {PairAssets} from './studio/athleteSource'
-import { useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import type { openTeamReplay } from './studio/teamReplay'
 import { releaseDetachedCanvas,type ReplayStart } from './replayClock'
 import { profileBody,type Look } from './settings'
@@ -27,7 +27,7 @@ function paint(scene:ReplayScene,ground:HTMLDivElement|null,m:number,distance:nu
 }
 
 type Props={
-  model:ReplayStart,pair?:PairAssets,compact:boolean,sheetOnly?:boolean,
+  model:ReplayStart,pair?:PairAssets,compact:boolean,sheetOnly?:boolean,stillLane?:'ghost'|'self',
   canvas:RefObject<HTMLCanvasElement>,
   look:Look,m:number,distance:number,ready:number
 }
@@ -38,7 +38,7 @@ export default function ReplayRunner(props:Props){
   const {look,compact,m}=props
   const src=useMemo(()=>compact?compactSheet(look):undefined,[compact,look])
   return <>
-    {src?<CompactRunner src={src} m={m}/>:!props.sheetOnly&&<ProfileRunner {...props}/>}
+    {src?<CompactRunner key={src} src={src} m={m} stillLane={props.stillLane}/>:!props.sheetOnly&&<ProfileRunner {...props}/>}
     <span className="st-profile-marker" aria-hidden="true"/>
   </>
 }
@@ -173,18 +173,28 @@ function ProfileRunner({model,canvas,look,m,distance,ready,pair,compact}:Props){
 }
 
 // No second clock or WebGL context for an exact sheet.
-export function CompactRunner({src,m}:{src:string,m:number}){
+export function CompactRunner({src,m,stillLane}:{src:string,m:number,stillLane?:'ghost'|'self'}){
+  // Two 384 px poses share one small asset. The matching 96-frame sheet
+  // remains the fallback if the high-resolution version is unavailable.
+  const [failed,fail]=useState(false)
+  const still=stillLane&&!failed
+  const file=still?src.replace(/\.webp$/,'-still.webp'):src
   const image=useRef<HTMLImageElement>(null)
   useLayoutEffect(()=>{
     const node=image.current!
     const timer=window.setTimeout(()=>{delete node.dataset.loading},1200)
     return ()=>window.clearTimeout(timer)
-  },[src])
-  const frame=compactFrame(m)
-  return <span key={src} className="st-compact-runner" aria-hidden>
-    <img alt="" ref={image} src={src} draggable={false} data-loading="true"
-      style={{left:-(frame%12)*100+'%',top:-Math.floor(frame/12)*100+'%'}}
+  },[file])
+  const frame=still?(stillLane==='ghost'?0:1):compactFrame(m)
+  return <span key={file} className="st-compact-runner" aria-hidden>
+    <img alt="" ref={image} src={file} draggable={false} data-loading="true"
+      style={{left:-(frame%12)*100+'%',top:-Math.floor(frame/12)*100+'%',
+        width:still?'200%':undefined,height:still?'100%':undefined}}
       onLoad={e=>{e.currentTarget.dataset.ready='true';delete e.currentTarget.dataset.loading}}
-      onError={e=>{delete e.currentTarget.dataset.loading;delete e.currentTarget.dataset.ready}}/>
+      onError={e=>{
+        delete e.currentTarget.dataset.loading
+        delete e.currentTarget.dataset.ready
+        if(still)fail(true)
+      }}/>
   </span>
 }

@@ -156,11 +156,16 @@ async function checkHomeJourney(context,errors){
         assert.deepEqual(lanes.map(l=>l.lane),['ghost','self'])
         assert.ok(lanes.every(l=>l.bottom>l.top))
         assert.ok(lanes[0].bottom<=lanes[1].top,'Overlapping stadium lanes at '+width)
+        const poses=view.locator('.demo-local-pacer img[data-ready]')
+        await poses.nth(1).waitFor()
+        assert.deepEqual(await poses.evaluateAll(images=>images.map(img=>[img.naturalWidth,img.naturalHeight,img.style.left])),
+          [[768,384,'0%'],[768,384,'-100%']])
         assert.ok(await view.locator('.sr-preview').evaluate(async el=>{
           const arena=new Image()
           arena.src='/street/intro-arena.webp'
           await arena.decode()
-          return ['::before','::after'].every(part=>getComputedStyle(el,part).backgroundImage.includes(arena.src))
+          return !getComputedStyle(el).backgroundImage.includes('live-track.webp')&&
+            ['::before','::after'].every(part=>getComputedStyle(el,part).backgroundImage.includes(arena.src))
         }))
       }
       await captureGhost(view,'aero-'+scene+'-'+width)
@@ -201,7 +206,7 @@ async function checkHomeJourney(context,errors){
     assert.match(await view.locator('.demo-label').textContent(),/DEMO .*50 m/)
     await view.getByRole('button',{name:'Pause',exact:true}).tap()
     await view.getByRole('button',{name:'Fortsetzen',exact:true}).waitFor()
-    await capture('stadium')
+    await capture('stadium',[[390,844],[320,568],[568,320],[844,390]])
     const sound=view.getByRole('button',{name:'Stadionton'})
     if(await sound.getAttribute('aria-pressed')==='true')await sound.tap()
     await view.getByRole('button',{name:'Fortsetzen',exact:true}).tap()
@@ -313,7 +318,8 @@ async function inspectStadium(page){
   const time=await timer.textContent()
   async function checkFallback(mode){
     await still.waitFor()
-    const sheet=preview.locator('.demo-pacer[data-substitute="'+mode+'"] .demo-local-pacer img[data-ready][src="/street/replay/zak-0.webp"]')
+    const file=mode==='still'?'zak-0-still.webp':'zak-0.webp'
+    const sheet=preview.locator('.demo-pacer[data-substitute="'+mode+'"] .demo-local-pacer img[data-ready][src="/street/replay/'+file+'"]')
     await sheet.nth(1).waitFor()
     assert.deepEqual(await sheet.evaluateAll(images=>images.map(img=>{
       const lane=img.closest('.demo-local-pacer')

@@ -7,6 +7,13 @@ export const ghosts=[
 ] as const
 export const cutoff=1600
 
+// A new streak can begin after a loss without a new record or a first win.
+export function winMargin(lead:number, streak:number, reaction:number, best:number) {
+  const margin=lead+' ms vorn'
+  if(streak>1)return margin+' · '+streak+'× in Folge'
+  return reaction>best?margin+' · '+(reaction-best)+' ms zur Bestzeit':margin
+}
+
 // Only City demo times enter this challenge. At the Pro reference latency
 // the simulated run reproduces the previous time. Each millisecond gained
 // on the tap saves exactly one millisecond at the finish.

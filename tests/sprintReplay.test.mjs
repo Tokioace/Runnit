@@ -455,6 +455,12 @@ test('compact runners use the current team sheets only for exact palettes and ne
       assert.equal(data.readUIntLE(24,3)+1,12*128)
       assert.equal(data.readUIntLE(27,3)+1,8*128)
       assert.ok(data.length<240000)
+      const poses=readFileSync(new URL('../public'+path.replace('.webp','-still.webp'),import.meta.url))
+      assert.equal(poses.toString('ascii',8,16),'WEBPVP8X')
+      assert.ok(poses[20]&16)
+      assert.equal(poses.readUIntLE(24,3)+1,2*384)
+      assert.equal(poses.readUIntLE(27,3)+1,384)
+      assert.ok(poses.length<48000)
       for(const field of Object.keys(choices).filter(field=>field!=='fabric')){
         assert.equal(compactSheet({...outfit,[field]:(outfit[field]+1)%choices[field].length}),undefined)
       }

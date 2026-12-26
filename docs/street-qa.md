@@ -1,5 +1,12 @@
 # Lokale Abnahme für Street Rivals
 
+## 100-m-Zeitlupe im Querformat
+
+1. Im [Reaktionstest](../scripts/street-qa-ghost-trial.mjs) über 100 m mit reduzierter Bewegung gegen Rookie bei 200 ms tippen. Bei gestoppter Uhr zum Ergebnis, „Zeitlupe“ und sofort „Pause“ wählen. Bei 11,350 s zeigt der Test 88 m und 220 ms Vorsprung. Bei 568 × 320 liegt „Du“ unten weiter rechts. Ghost und sein blauer Fortschrittsbalken stehen jeweils oben. Die Schuhe bleiben auf der Bahn und über den Balken. Im Hochformat muss die Uhr denselben Wert anzeigen.
+2. Auch bei einer Niederlage und bei Gleichstand die Positionen kontrollieren. Die Anzeige begrenzt den Abstand im Bild. Die Rechenwerte liegen in [duelFrame](../src/street/ui/ghostTrial.ts). Beim Spulen bleibt die schnellere Bahn auch nach dem Überqueren der Ziellinie vorne.
+3. Für die Standbilder wurden beide Teamfiguren mit je zwei Stoffen aus [openTeamReplay](../src/street/motion/studio/teamReplay.ts) mit 384 × 384 Pixeln gerendert. Pro Outfit stehen Ghost und eigener Runner in einem transparenten WebP nebeneinander. Die Posen stammen aus den Schritten bei 14,83 und 14,23 m, unabhängig von der Position im Rennen. Ohne die Datei müssen die passenden Bilder aus der 96er-Serie erscheinen. Ein eigenes Outfit darf nie versehentlich den Teamlook erhalten. Bei normaler Bewegung den Wechsel zur 3D-Kamera und die Zeitlupe prüfen.
+4. Zweimal gegen Rookie gewinnen, eine Niederlage und einen weiteren Rookie-Sieg auslösen. Eine Krone bleibt erhalten. Die Siegesserie beginnt neu. Der nächste Sieg darf keine Meldung über einen ersten Sieg auslösen. Gegen Pro und Elite weiterspielen und die drei Kronen mit der Ghost-Auswahl vergleichen.
+
 ## Check-in mit zweizeiligem Datum
 
 1. Im [privaten 60-m-Termin](../scripts/qa-account-plans.mjs) den Check-in und die abgelehnte Abfrage bei 320 × 568, 375 × 667, 390 × 844 und 440 × 956 prüfen. Die Schaltflächen müssen jeweils mindestens 44 × 44 Pixel groß sein und ohne Scrollen mindestens 8 Pixel Abstand zur unteren Navigation haben.

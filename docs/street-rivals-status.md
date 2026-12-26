@@ -4,6 +4,12 @@ Stand 26. Dezember 2026 · Einstieg und Kontoverlauf · Branch `experiment/runni
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## 100-m-Zeitlupe im Querformat
+
+Die Aufnahme bei 11,350 s zeigte seitlich laufende Figuren auf einem nach hinten fluchtenden Weg. In der [neuen Seitenansicht](street-qa.md#100-m-zeitlupe-im-querformat) haben beide Formate waagerechte Bahnen, Kontaktschatten und farblich zugeordnete Beschriftungen. Für 200 gegen 420 ms liegt die untere Figur sichtbar vorn. Die Position folgt auch bei reduzierter Bewegung dem simulierten Abstand. Die Kamera mit aktivem 3D-Modell bleibt separat.
+
+Die vier WebP-Dateien für die zwei Ruheposen pro Teamlook sind jeweils rund 34 bis 37 kB groß. Für Zak wurde die fehlende Datei im lokalen Browser nachgestellt. Beide Bahnen verwendeten die vorhandene Bildserie. Mit eigener Kleidung bleibt die Prüfung auf das genaue Outfit erhalten. Beim erneuten Sieg nach einer Niederlage zeigt die App den Abstand zur Sitzungsbestzeit, sofern die neue Reaktion langsamer war. Die drei Kronen zählen verschiedene besiegte Ghosts. Die lokalen Browserläufe mit und ohne reduzierte Bewegung nutzten simulierte Reaktionszeiten. Die Geräteabnahme und echte Wiederkehr sind offen.
+
 ## Privater Termin auf kleinen Bildschirmen
 
 Der [Browserlauf für 5792fc41](https://github.com/Tokioace/Runnit/actions/runs/51871795651/job/160370497759) meldete bei 320 × 568 nur 5,34 Pixel zwischen der letzten Taste und der Navigation. Mit zweizeiligem Datum war der Wert lokal reproduzierbar. Weniger Innenabstand in den beiden Infozeilen lässt 17,34 Pixel frei. Die Tasten bleiben mindestens 44 Pixel hoch. Die [Probe](street-qa.md#check-in-mit-zweizeiligem-datum) deckt beide Zustände und das abgelehnte Einchecken ab.

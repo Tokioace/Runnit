@@ -250,7 +250,10 @@ export function verifyStreetAssets(directory,source='public'){
    expected.add('voice/'+coach+'-'+clip+'.mp3');
   for(const part of ['body.webp','portrait.webp','comic.bin'])
    expected.add('athletes/'+id+'-'+part);
-  for(const fabric of [0,1])expected.add('replay/'+id+'-'+fabric+'.webp');
+  for(const fabric of [0,1]){
+   expected.add('replay/'+id+'-'+fabric+'.webp');
+   expected.add('replay/'+id+'-'+fabric+'-still.webp');
+  }
  }
  // Inspect and read the same open object. A link or named pipe cannot
  // substitute a different file or leave the build waiting for input.

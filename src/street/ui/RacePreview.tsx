@@ -15,7 +15,7 @@ import RouteTrace from '../RouteTrace'
 import { Celebration, primeStadium } from './Celebration'
 import GhostStart, { type Trial } from './GhostStart'
 import { cityMode } from '../city/mode'
-import { duelFrame, exhibitionFrame } from './ghostTrial'
+import { duelFrame, exhibitionFrame, ghosts, winMargin } from './ghostTrial'
 import { SprintNumber, Wordmark } from './Home'
 import './timing.css'
 import './preview.css'
@@ -48,12 +48,13 @@ function render(track:NonNullable<ReturnType<typeof openTrack>>,node:HTMLCanvasE
 // For a custom kit, use the same full profile pass as recorded runs.
 // An unavailable team device may only show a matching pre-rendered
 // sheet. Avoid reopening failed 3D contexts in a retry loop.
-function LocalPacer({look,meters,offset,ghost,distance,still,sheetOnly}:{sheetOnly:boolean,look:Look,meters:number,offset:number,ghost:boolean,distance:number,still:boolean}){
+function LocalPacer({look,meters,offset,ghost,distance,still,sheetOnly,stadium}:{sheetOnly:boolean,look:Look,meters:number,offset:number,ghost:boolean,distance:number,still:boolean,stadium:boolean}){
   const canvas=useRef<HTMLCanvasElement>(null)
   const [clock]=useState(()=>new ReplayStart())
   return <div className="demo-local-pacer" data-runner={ghost?'ghost':'self'}
     style={{transform:'translateX('+offset+'%)'}}>
     <ReplayRunner compact={still||sheetOnly} look={look} m={meters} ready={1}
+      stillLane={still&&stadium?(ghost?'ghost':'self'):undefined}
       model={clock} distance={distance} canvas={canvas} sheetOnly={sheetOnly}/>
   </div>
 }
@@ -166,15 +167,24 @@ function Pacer({userId,opponent,...frame}:DemoFrame & {userId?:string,opponent?:
   const sheetOnly=!opponent&&!cityMode&&substitute==='motion'
   const meters=Math.max(0,frame.distance-frame.remaining)
   const rival=Math.max(0,Math.min(frame.distance,meters+leadM))
-  // Limit the camera spread without changing either stride clock.
-  const gap=frame.stadium&&substitute==='motion'?18*Math.tanh((rival-meters)/2):0
+  // Keep the relative positions even in the still view and after one
+  // athlete crosses the line. Only the progress bars stop at the stripe.
+  const gap=frame.stadium?17.5*Math.tanh(leadM/1.7):0
+  // The reduced-motion poses come from opposite strides near foot contact.
+  // Their fixed samples never feed the clock or the lane positions.
+  const still=substitute==='still'
+  const backPose=frame.stadium?14.83:17
   return <div className="demo-pacer" data-stadium={frame.stadium} data-substitute={substitute??undefined} aria-hidden style={{
     transform:'translateX('+Math.round(approach*12)+'%) scale('+(1+.48*approach)+')',
   }}>
     <canvas ref={canvas}/>
-    {local&&look&&<LocalPacer sheetOnly={sheetOnly} ghost distance={frame.distance} still={substitute==='still'} look={opponent??look} offset={gap} meters={substitute==='still'?17:rival}/>}
+    {local&&look&&<LocalPacer sheetOnly={sheetOnly} ghost stadium={frame.stadium} distance={frame.distance} still={still} look={opponent??look} offset={gap} meters={still?backPose:rival}/>}
     {local&&!look&&<span className="st-profile-marker"/>}
-    {local&&look&&frame.stadium&&<LocalPacer sheetOnly={sheetOnly} ghost={false} distance={frame.distance} still={substitute==='still'} look={look} offset={-gap} meters={substitute==='still'?18:meters}/>}
+    {local&&look&&frame.stadium&&<>
+      <LocalPacer sheetOnly={sheetOnly} ghost={false} stadium distance={frame.distance} still={still} look={look} offset={-gap} meters={still?14.23:meters}/>
+      <span className="demo-lane-name" data-lane="ghost">Ghost</span>
+      <span className="demo-lane-name" data-lane="self">Du</span>
+    </>}
   </div>
 }
 
@@ -306,7 +316,7 @@ function Playback({distance,path,userId,exit,trial}:PreviewProps & {exit:()=>voi
           </>}
         </div>
         <p className="demo-margin">{won&&!guestDemo&&<Trophy size={19} aria-hidden/>}
-          {duel?(won?(-duel.delta)+' ms vorn · '+(trial.streak===1?'Erster Sieg':trial.streak+'× in Folge'):drawGame?'Auf die Millisekunde gleich!':duel.delta+' ms zurück · Ziel unter '+trial.ghost.ms+' ms')
+          {duel?(won?winMargin(-duel.delta,trial.streak,reaction,trial.best):drawGame?'Auf die Millisekunde gleich!':duel.delta+' ms zurück · Ziel unter '+trial.ghost.ms+' ms')
             :guestDemo?Math.abs(gap).toFixed(2).replace('.',',')+' s vor dem Ghost'
             :'Ghost geschlagen · '+Math.abs(gap).toFixed(2).replace('.',',')+' s vorn'}
         </p>
@@ -350,7 +360,14 @@ function Playback({distance,path,userId,exit,trial}:PreviewProps & {exit:()=>voi
       </div>
     </>}
     <footer data-guest={guestDemo&&finished||undefined}>
-      <p>{trial?finished?<span className="gt-total"><Crown size={17} fill="currentColor" aria-label="Ghosts geschlagen"/> {!challenge&&trial.crowns+'/3 · '}Sitzungsbestzeit {trial.best} ms</span>:photo?'Zielsprint · 0,25×':'Simulation · Gleiches Tempo ab dem Start':
+      <p>{trial?finished?<span className="gt-total">
+        {!challenge&&<span className="gt-medals">
+          <span aria-hidden="true">{ghosts.map(({name},i)=><Crown key={name} size={14} fill={i<trial.crowns?'currentColor':'none'}/>)}</span>
+          <span aria-hidden="true">{trial.crowns}/{ghosts.length} Ghosts</span>
+          <span className="sr-only">{trial.crowns} von {ghosts.length} Ghosts besiegt.</span>
+        </span>}
+        <span>Sitzungsbestzeit {trial.best} ms</span>
+      </span>:photo?'Zielsprint · 0,25×':'Simulation · Gleiches Tempo ab dem Start':
         (path?'Zeitraffer · ':'')+'Ohne GPS · Keine Wertung oder Speicherung'}</p>
       {finished&&trial&&<button className="aero-cta demo-slow" onClick={trial.retry}><RotateCcw/> Revanche</button>}
       {guestDemo&&finished&&<button key="challenge" className="aero-cta demo-slow" onClick={()=>{

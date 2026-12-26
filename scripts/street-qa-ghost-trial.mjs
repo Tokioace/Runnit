@@ -44,6 +44,9 @@ async function compact(state){
       const range=document.createRange()
       range.selectNodeContents(logo)
       const blocked=[...document.querySelectorAll('.gt button,.sr-preview button')].filter(n=>{
+        // The camera is intentionally unavailable for reduced motion.
+        if(n.matches('.demo-camera')&&matchMedia('(prefers-reduced-motion: reduce)').matches)
+          return getComputedStyle(n).display!=='none'
         const r=n.getBoundingClientRect()
         return r.height<44||r.width<44||r.y<0||r.right>innerWidth||r.left<0||r.bottom>innerHeight||
           !n.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
@@ -111,10 +114,29 @@ try{
   await shot('win')
   await compact('win')
   assert.match(await page.locator('.demo-margin').innerText(),/220 MS/i)
+  assert.equal(await page.locator('.gt-medals svg[fill=currentColor]').count(),1)
   await btn('Zeitlupe').click()
   await btn('Pause').click()
   await shot('slow')
   await compact('slow')
+  const reduced=await page.evaluate(()=>matchMedia('(prefers-reduced-motion: reduce)').matches)
+  try{
+    const timer=page.locator('.runnit-ghost-timer')
+    const pausedAt=await timer.textContent()
+    await page.emulateMedia({reducedMotion:'reduce'})
+    await page.setViewportSize({width:568,height:320})
+    const lanes=page.locator('.demo-pacer[data-substitute=still] .demo-local-pacer')
+    await lanes.locator('img[data-ready]').nth(1).waitFor()
+    const [ghost,self]=await lanes.evaluateAll(nodes=>nodes.map(el=>el.getBoundingClientRect().toJSON()))
+    const bars=await page.locator('.gt-split').boundingBox()
+    assert.ok(ghost.right<self.right&&ghost.bottom<=self.top&&self.bottom<=bars.y,
+      'Paused 220 ms lead must put the player ahead and both lanes above their bars')
+    assert.equal(await timer.textContent(),pausedAt)
+    await shot('slow-side')
+  }finally{
+    await page.setViewportSize({width:320,height:568})
+    await page.emulateMedia({reducedMotion:reduced?'reduce':'no-preference'})
+  }
   await btn('Fortsetzen').click()
   await page.clock.fastForward(6500)
   await btn('Revanche').waitFor()
@@ -148,6 +170,8 @@ try{
   await respond(180,true)
   await page.clock.fastForward(820)
   assert.match(await page.locator('.demo-margin').innerText(),/240 MS/i)
+  assert.match(await page.locator('.demo-margin').innerText(),/2× in Folge/i)
+  assert.equal(await page.locator('.gt-medals svg[fill=currentColor]').count(),1)
   await btn('Revanche').click()
   await step('ready')
   await pad.tap()
@@ -175,6 +199,16 @@ try{
   await btn('Revanche').waitFor()
   await btn('Ghost wählen').click()
   assert.equal(await page.locator('.gt-choice svg').count(),1)
+  // Winning again after a loss doesn't add a second crown for Rookie.
+  await page.locator('.gt-choice button').first().click()
+  await arm()
+  await respond(234)
+  await page.clock.fastForward(820)
+  assert.match(await page.locator('.demo-margin').innerText(),/186 ms vorn · 54 ms zur Bestzeit/i)
+  assert.equal(await page.locator('.gt-medals svg[fill=currentColor]').count(),1)
+  assert.match(await page.locator('.gt-total').textContent(),/Sitzungsbestzeit 180 ms/)
+  await compact('return-win')
+  await btn('Ghost wählen').click()
   assert.equal(requests.length,baseline)
   assert.equal(await page.evaluate(()=>window.reads),0)
   await btn('Zurück zur Auswahl').click()
