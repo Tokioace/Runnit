@@ -734,14 +734,28 @@ async function checkDemoToSolo(context,errors){
         await page.setViewportSize({width:390,height:844})
         await page.emulateMedia({reducedMotion:'no-preference'})
         const runner=page.locator('.demo-pacer[data-stadium=true] > canvas[data-live=true][data-team=Zak]')
-        for(const [step,clock,name] of [[7920,'4,92','chase'],[7670,'12,59','line']]){
+        for(const [step,clock,name] of [[7920,'4,92','chase'],[7540,'12,46','plant'],[130,'12,59','line']]){
           await page.clock.fastForward(step)
           await page.locator('.runnit-ghost-timer').filter({hasText:clock}).waitFor()
           await runner.waitFor({timeout:15000})
-          assert.ok(await runner.evaluate(node=>{
+          const gaps=await runner.evaluate(node=>{
             const gl=node.getContext('webgl2')
-            return node.width===480 && node.height===920 && gl && gl.getError()===gl.NO_ERROR
-          }),'Expected a portrait WebGL frame at '+clock)
+            if(node.width!==480 || node.height!==920 || !gl)return null
+            const track=gl.getParameter(gl.CURRENT_PROGRAM)
+            if(!track)return null
+            const heights=[19,24,33,38].map(i=>{
+              const slot=gl.getUniformLocation(track,'joints['+i+']')
+              if(!slot)throw Error('Missing stadium contact '+i)
+              return (gl.getUniform(track,slot)[1]-18)/190
+            })
+            return gl.getError()===gl.NO_ERROR?heights:null
+          })
+          assert.ok(gaps?.every(h=>Number.isFinite(h)&&h>=-.001),'Expected stadium contacts at '+clock)
+          // Grounded Ghost before toe-off, both feet clear 130 ms later.
+          if(name==='chase')assert.ok(gaps[0]>.1 && gaps[1]>.28 && gaps[2]<.01)
+          if(name==='plant')assert.ok(gaps[2]<.01 && gaps[3]>.28)
+          if(name==='line')assert.ok(gaps[1]<.09 && Math.min(gaps[2],gaps[3])>.15)
+          console.log('Stadium sole clearance (mm)',clock,gaps.map(h=>Math.round(h*1000)))
           await captureGhost(page,'aero-stadium-ghost-'+name)
         }
         await page.clock.fastForward(2410)

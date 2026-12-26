@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {comicModel} from '../src/street/motion/studio/comicModel.ts'
+import {stadiumContacts} from '../src/street/motion/introTrack.ts'
+import {exhibitionFrame} from '../src/street/ui/ghostTrial.ts'
 import {teamStride,teamWeights,teamPaletteSize,teamBindings} from '../src/street/motion/studio/teamStride.ts'
 
 // CPU mirror of the GPU skinning for measurement, including folded knees.
@@ -309,6 +311,48 @@ for(const [id,name] of ['zak','zoe'].entries()){
       const high=Math.max(...cycle.map(p=>p.lift))
       assert.ok(back>.035&&back<.095,'backswing '+back)
       assert.ok(high>-.03&&high<.035,'forward wrist '+high)
+    }
+  })
+
+  test(name+' anchors both stadium shadows to the rendered soles when the lead changes',()=>{
+    const palette=new Float32Array(teamPaletteSize)
+    const joints=new Float32Array(42*4)
+    const contacts=[stadiumContacts(joints,1),stadiumContacts(joints,2)]
+    for(const distance of [50,60,100]){
+      const duration=1250+distance*114
+      const samples=Array.from({length:97},(_,i)=>i/96)
+      // Seek back from the finish to the same frames as the browser.
+      if(distance===100)samples.push(4920/duration,12460/duration,12590/duration)
+      const ground=[0,0],air=[0,0]
+      for(const t of samples){
+        const {progress,lead}=exhibitionFrame(t,duration)
+        joints.fill(NaN)
+        for(const lane of [0,1]){
+          const root=56*(lane+1),offset=lane*distance*lead
+          joints[root]=offset*190
+          const {center}=teamStride(id,progress*distance+offset,distance,palette,1,'none',contacts[lane])
+          assert.equal(joints[root],Math.fround(offset*190))
+          for(const side of [0,1]){
+            const foot={}
+            const height=project(soles[side],palette,center,foot)
+            const slot=root+(side?20:40)
+            // Undo the floor shader's ankle offset. Test against the
+            // lowest skinned shoe vertex, independently of the rig solver.
+            const gap=(joints[slot+1]-18)/190
+            assert.ok(Math.abs(gap-height)<.003,'sole height at '+distance+' m, '+t)
+            if(height>.28)air[lane]++
+            if(height<.003){
+              ground[lane]++
+              const dx=joints[slot]+12-190*(offset+foot.z)
+              const dz=joints[slot+2]-(lane*172-190*foot.x)
+              // The touching vertex must be inside the contact ellipse.
+              assert.ok(Math.hypot(dx*3.2*.006,dz*2.1*.021)<.7,'patch misses sole at '+t)
+            }
+          }
+        }
+        assert.ok(Number.isNaN(joints[41*4]),'floor joint overwritten')
+      }
+      assert.ok([...air,...ground].every(n=>n>10))
     }
   })
 

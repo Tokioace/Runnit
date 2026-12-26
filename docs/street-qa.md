@@ -1,5 +1,11 @@
 # Lokale Abnahme für Street Rivals
 
+## Fußaufsatz in der 3D-Demo
+
+1. Mit `node tests/teamStride.test.mjs` für Zak und Zoe die tatsächlich verformten Sohlen gegen beide Schatten auf der Bahn prüfen. Über 50, 60 und 100 m sowie nach dem Zurückspringen im 100-m-Lauf muss der Höhenunterschied zum tiefsten Sohlenpunkt unter 3 mm im Modell liegen. Beim Aufsetzen muss der Punkt in der dunklen Kontaktfläche liegen. Das ist eine Modellprüfung. Sie sagt nichts über die Genauigkeit des GPS aus.
+2. In der 100-m-Gastdemo die vier Höhen aus dem aktiven WebGL-Programm lesen. In `aero-stadium-ghost-chase` bei 4,92 s ist der Ghost im Stütz, der Spieler in der Flugphase. In `aero-stadium-ghost-plant` bei 12,46 s berührt ein Schuh des Ghosts die Bahn. In `aero-stadium-ghost-line` bei 12,59 s sind beide Schuhe des Ghosts in der Luft. Die Spiegelung darf sichtbar bleiben. Die dunkle Kontaktfläche soll sich beim Abheben lösen.
+3. Auf dem iPhone die normale Wiedergabe und die verlangsamte Zielansicht in beiden Ausrichtungen prüfen. Schatten, Spiegelung und Wasserspritzer getrennt beurteilen. Die festen Browserzeitpunkte belegen keine Bildrate.
+
 ## Zielwahl nach einem Vergleich
 
 1. Im regulären Konto ein Solo mit einer gespeicherten Vergleichszeit starten. Nach bestätigter Speicherung eines abweichenden Ergebnisses bei „Ziel behalten“ die ursprüngliche Zeit und bei „Neue Zeit“ die soeben gemessene Zeit prüfen. Beide führen zur gleichen Distanz. „Freies Solo“ löscht die Auswahl. Bei gleichen Zeiten nur eine Übernahme zeigen. Während einer offenen Bestätigung dürfen beide Zeiten nicht zur Übernahme angeboten werden.

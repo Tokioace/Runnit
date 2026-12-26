@@ -1,4 +1,5 @@
 import type {TrackAthlete} from './studio/teamStadium';
+import type {SoleContact} from './studio/teamStride';
 import { paint as paintGarment } from './studio/garments.ts';
 import { filmPose, victoryPose, victoryArm, heelRecovery } from './introPose.ts';
 import { choices, hasVisor, initialLook, type Look } from './settings.ts';
@@ -1397,6 +1398,23 @@ function finishTravel(t:number){
   return 1180*t-780*Math.max(0,t-.425)**2+1200*Math.max(0,t-.866)**2;
 }
 
+const unitsPerMeter=190;
+const rivalLane=172;
+
+// The floor shader samples two ankle slots per lane. Match comic.vert
+// (+Z forward, +X across) and undo its 12-unit toe and 18-unit height
+// offsets. The root already holds the actual lead, even on a replay seek.
+export function stadiumContacts(joints:Float32Array,lane:1|2):SoleContact{
+  const root=4*14*lane;
+  const across=lane===2?rivalLane:0;
+  return (side,lateral,forward,clearance)=>{
+    const i=root+4*(side>0?5:10);
+    joints[i]=joints[root]+forward*unitsPerMeter-12;
+    joints[i+1]=18+clearance*unitsPerMeter;
+    joints[i+2]=across-lateral*unitsPerMeter;
+  };
+}
+
 function pose(joints:Float32Array,twist:Float32Array,n:number,t:number,shot:number,lead?:number,meters?:number) {
   const walk=shot===6;
   const finish=shot===5;
@@ -1645,11 +1663,11 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false,opponen
   const camera=uniform('camera'),focal=uniform('focal'),bones=uniform('joints');
   const finishCamera=uniform('finishCamera');
   const joints=new Float32Array(4*42);
+  const homeContacts=stadiumContacts(joints,1),ghostContacts=stadiumContacts(joints,2);
   const take=uniform('take'),angles=uniform('twist'),cadence=uniform('cadence');
   const twist=new Float32Array(2*42),phases=new Float32Array(3);
   const paint=(shot:number,seconds:number,preview?:{athlete?:TrackAthlete;distance:number;leadM:number;rivalElapsed:number;remaining:number;photo:boolean},film?:TrackAthlete)=>{
     // Use the same world scale for the finish stripe and both running lanes.
-    const unitsPerMeter=190
     const leadX=preview?preview.leadM*unitsPerMeter:0
     const t=shot===2?seconds-2:seconds;
     const walk=shot===6, finish=shot===5;
@@ -1660,8 +1678,8 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false,opponen
       phases[i]=pose(joints,twist,i,laneTime,shot,lead);
     }
     const filmMeters=finish?55.2+finishTravel(t)/unitsPerMeter:walk?62+t*204/unitsPerMeter:motionTime(t)*1370/unitsPerMeter;
-    const athlete=preview?preview.athlete?.step(preview.distance-preview.remaining,preview.distance):film?.step(filmMeters,60);
-    const rival=opponent?undefined:preview?.athlete?.step(Math.max(0,preview.distance-preview.remaining+preview.leadM),preview.distance,true);
+    const athlete=preview?preview.athlete?.step(preview.distance-preview.remaining,preview.distance,false,homeContacts):film?.step(filmMeters,60);
+    const rival=opponent?undefined:preview?.athlete?.step(Math.max(0,preview.distance-preview.remaining+preview.leadM),preview.distance,true,ghostContacts);
     if(athlete)phases[1]=athlete.phase;
     if(rival)phases[2]=rival.phase;
     gl.uniform2fv(angles,twist);
@@ -1745,7 +1763,7 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false,opponen
       gl.uniform1f(pass,reflection?1:2);
       // Never draw the film's legacy body, even for one failed pass.
       athlete?.draw(shotView,reflection);
-      rival?.draw(shotView,reflection,leadX,172);
+      rival?.draw(shotView,reflection,leadX,rivalLane);
     };
     runners(true);
     gl.clear(gl.DEPTH_BUFFER_BIT);

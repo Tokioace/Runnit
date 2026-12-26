@@ -2,7 +2,7 @@ import {hideShield} from './comicModel';
 import {visorStyle,type Look} from '../settings';
 import {athleteDevice} from './athleteDevice';
 import {bindTeam} from './teamReplay';
-import {teamStride,teamPaletteSize} from './teamStride';
+import {teamStride,teamPaletteSize,type SoleContact} from './teamStride';
 
 type Shot={eye:number[];view:number[];focus:number;aspect:number};
 export type TrackAthlete=NonNullable<Awaited<ReturnType<typeof openTrackAthlete>>>;
@@ -29,10 +29,10 @@ export async function openTrackAthlete(canvas:HTMLCanvasElement,look:Look,id:0|1
   }
   return {
     get live(){return !first&&!closed&&!signal.aborted;},
-    step(meters:number,total:number,rival=false){
+    step(meters:number,total:number,rival=false,contact?:SoleContact){
       if(closed||signal.aborted)return;
       const palette=poses[rival?1:0];
-      const {grip,rise,phase}=teamStride(id,meters,total,palette,1,'none');
+      const {grip,rise,phase}=teamStride(id,meters,total,palette,1,'none',contact);
       return {
         phase,
         draw(shot:Shot,reflection:boolean,x=0,lane=0){

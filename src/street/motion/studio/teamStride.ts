@@ -259,8 +259,10 @@ function laneMatrix(m:number,lead:number,eyeHeight:number,height:number,d:number
   return [scale,0,(-d*c-lead-phase)*scale,1,d*c/(s*height),0];
 }
 
+export type SoleContact=(side:number,lateral:number,forward:number,clearance:number)=>void;
+
 export function teamStride(id:0|1,meters:number,total:number,palette:Float32Array,ready=1,
-  overlays:'all'|'shadows'|'none'='all'){
+  overlays:'all'|'shadows'|'none'='all',contact?:SoleContact){
   const r=rigs[id];
   // The optional lead-in ends at set. Key push and acceleration to distance
   // so slowing, pausing and seeking never move an athlete off their trace.
@@ -423,6 +425,15 @@ export function teamStride(id:0|1,meters:number,total:number,palette:Float32Arra
   const curl=Math.min(1,meters/.63);
   const u=Math.max(0,3*curl-2);
   const grip=.73*(curl+u*u*(1-curl));
+  // Roll the contact patch from midfoot towards the toe as the heel
+  // rises. Both views use the same shoe and the same ground clearance.
+  function patch({end,c,sn}:typeof near){
+    return end[2]+(.054+.1*ease(0,.78,sn))*c-.097*sn;
+  }
+  if(contact){
+    contact(near.s,near.end[0],patch(near),near.y+rise);
+    contact(far.s,far.end[0],patch(far),far.y+rise);
+  }
   // The compact solo lane and the stadium draw their own ground. Keep
   // every joint and camera value identical without projecting overlays.
   if(overlays==='none')return {yaw,height,distance,rise,phase,grip,center:center-rise,lead,marks:[],shadows:[]};
@@ -431,9 +442,10 @@ export function teamStride(id:0|1,meters:number,total:number,palette:Float32Arra
     const scale=1/(height*(1-(c*(z-lead)-s*x)/distance));
     return {x:(c*x+s*(z-lead))*scale,y:center*scale,scale};
   }
-  function foot({end,c,sn,y}:typeof near){
+  function foot(leg:typeof near){
+    const {end,c,y}=leg;
     const air=ease(0,.28,y+rise);
-    const point=project(end[0],end[2]+(.054+.1*ease(0,.78,sn))*c-.097*sn);
+    const point=project(end[0],patch(leg));
     return {...point,angle:-.18*Math.cos(yaw),width:(.12+.19*Math.abs(c)+.11*air)*point.scale,
       height:(.07+.09*air)*point.scale,opacity:.94-.87*air};
   }

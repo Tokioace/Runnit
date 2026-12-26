@@ -4,6 +4,10 @@ Stand 26. Dezember 2026 · Einstieg und Kontoverlauf · Branch `experiment/runni
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Fußaufsatz in der 3D-Demo
+
+Vorher benutzte die Bahn für die Schatten die zeitgesteuerte Filmpose, während die beiden Läufer ihre Schritte aus der Distanz berechneten. Dadurch konnte der dunkle Fleck neben einem aufgesetzten Fuß stehen bleiben. In der 3D-Vorschau erhalten beide Bahnen jetzt aus derselben Pose wie der Schuh dessen Position und Bodenabstand. Der bestehende Zeichendurchgang bleibt erhalten. Das Intro, die Seitenansicht und das Konto-Replay verwenden weiter ihre eigenen Abläufe. Die [Prüfung](street-qa.md#fußaufsatz-in-der-3d-demo) trennt die Geometrie der Schuhe vom visuellen Eindruck und der Geräteleistung.
+
 ## Zielwahl nach einem Vergleich
 
 „Nochmal“ setzte beim Solo mit Vergleich die gewählte Zeit zurück. Die Taste heißt dort jetzt „Freies Solo“. Nach bestätigter Speicherung stehen bei zwei unterschiedlichen Zeiten das bisherige Ziel und die neu gemessene Zeit für die nächste Vorbereitung zur Wahl. Bei gleicher Zeit bleibt eine einzige Übernahme. Der Vergleich gehört zur aktiven Sitzung. Die Wahl löst keine Ortung oder erneute Speicherung aus. Ob mehr Läufer wiederkommen, ist offen.
