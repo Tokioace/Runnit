@@ -64,3 +64,17 @@ test('invalid stored values are never treated as recoverable races', () => {
     assert.doesNotThrow(() => forgetActiveDuelId('not-a-user-id', DUEL_A));
   });
 });
+
+test('a write-capable store must never replace an unreadable recovery hint',()=>{
+  let previous=DUEL_A;
+  let denied=true;
+  const storage={
+    getItem:()=>{if(denied)throw new Error('SecurityError');return previous},
+    setItem:(_key,value)=>{previous=value},
+  };
+  withWindow(storage,()=>{
+    rememberActiveDuelId(USER_A,DUEL_B);
+    denied=false;
+    assert.equal(readActiveDuelId(USER_A),DUEL_A);
+  });
+});

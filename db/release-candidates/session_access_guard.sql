@@ -80,6 +80,80 @@ BEGIN
  END IF;
 END
 $ghost_optional_acl$;
+-- Experiment only. Preserve 75 m rows verbatim. Keep the four-value
+-- history domain separate from the three-value INSERT and RPC contracts.
+-- Stop on an unexpected historical schema instead of assuming its ACLs.
+ALTER TABLE public.ghost_run_sessions
+  DROP CONSTRAINT ghost_run_sessions_target_distance_m_check,
+  ADD CONSTRAINT ghost_run_sessions_target_distance_m_check
+  CHECK (target_distance_m IN (50,60,75,100));
+CREATE POLICY runnit_active_distance ON public.ghost_run_sessions
+  AS RESTRICTIVE FOR INSERT TO authenticated
+  WITH CHECK (target_distance_m IN (50,60,100));
+-- Build 951 cannot construct a 60 m GPS sprint. This PostgREST hint is
+-- caller-controlled and ONLY negotiates compatibility. It cannot grant access,
+-- replace the live-session predicate or relax any existing ownership rules.
+CREATE OR REPLACE FUNCTION runnit_session_private.supports_sprint_60()
+RETURNS boolean LANGUAGE sql STABLE SECURITY INVOKER SET search_path='pg_catalog'
+AS $compat$
+ SELECT coalesce((nullif(current_setting('request.headers',true),'')::jsonb ->> 'x-client-info')
+                  = 'runnit/sprint-60-v1',false)
+$compat$;
+REVOKE ALL ON FUNCTION runnit_session_private.supports_sprint_60() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION runnit_session_private.supports_sprint_60() TO authenticated;
+
+-- A host-only unique index cannot serialize two joins on different rows,
+-- or the same account joining and hosting on separate devices. Both entry
+-- paths take the same transaction lock before checking BOTH roles. The
+-- definer must see existing matches even if the requesting build cannot.
+-- No caller-supplied identity and no access to another player's slot.
+CREATE OR REPLACE FUNCTION runnit_session_private.can_enter_duel()
+RETURNS boolean LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path='pg_catalog'
+AS $slot$
+DECLARE actor uuid := auth.uid();
+BEGIN
+ IF actor IS NULL OR NOT runnit_session_private.has_live_session() THEN RETURN false; END IF;
+ -- The SELECT after a wait must take a fresh snapshot. A repeatable-read
+ -- snapshot can predate the winning transaction, so never admit it here.
+ IF current_setting('transaction_isolation') <> 'read committed' THEN RETURN false; END IF;
+ PERFORM pg_advisory_xact_lock(hashtextextended('runnit:duel:' || actor::text,0));
+ -- VOLATILE takes a new snapshot here. Recheck both revocation and wall
+ -- time after contention, even when the previous slot owner rolled back.
+ IF NOT EXISTS (
+   SELECT 1 FROM auth.sessions s WHERE s.id=(auth.jwt()->>'session_id')::uuid
+   AND s.user_id=actor AND (s.not_after IS NULL OR s.not_after>clock_timestamp())
+ ) THEN
+   RAISE EXCEPTION 'Login required' USING ERRCODE = '42501';
+ END IF;
+ RETURN NOT EXISTS (
+   SELECT 1 FROM public.duels
+   WHERE status IN ('open','matched') AND (host_user_id=actor OR challenger_user_id=actor)
+ );
+END
+$slot$;
+REVOKE ALL ON FUNCTION runnit_session_private.can_enter_duel() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION runnit_session_private.can_enter_duel() TO authenticated;
+
+CREATE POLICY runnit_active_distance ON public.duels
+  AS RESTRICTIVE FOR INSERT TO authenticated
+  WITH CHECK (target_distance_m IN (50,60,100)
+    AND (target_distance_m <> 60 OR runnit_session_private.supports_sprint_60())
+    AND runnit_session_private.can_enter_duel());
+
+-- Older devices sharing the same account can recover a match without
+-- calling Join/Ready. Their history validator rejects an entire page if it
+-- contains even one 60 m training session. Never rewrite historical data.
+-- Headerless Realtime reads also fail closed for active 60 m events. The
+-- supported client has an independent, authenticated REST recovery poll.
+CREATE POLICY runnit_compatible_read ON public.duels
+  AS RESTRICTIVE FOR SELECT TO authenticated
+  USING (target_distance_m IS DISTINCT FROM 60 OR status NOT IN ('open','matched')
+    OR (SELECT runnit_session_private.supports_sprint_60()));
+CREATE POLICY runnit_compatible_read ON public.ghost_run_sessions
+  AS RESTRICTIVE FOR SELECT TO authenticated
+  USING (target_distance_m IS DISTINCT FROM 60
+    OR (SELECT runnit_session_private.supports_sprint_60()));
+
 -- Match the existing private History validator. Do not scan, alter or
 -- discard historical rows as part of this staged write-only restriction.
 ALTER TABLE public.ghost_run_sessions
@@ -189,6 +263,7 @@ CREATE OR REPLACE FUNCTION public.join_duel(duel_id uuid)
 AS $function$
 DECLARE
   v_duel public.duels;
+  v_session_end timestamptz;
 BEGIN
   IF NOT runnit_session_private.has_live_session() THEN
     RAISE EXCEPTION 'Login required' USING ERRCODE = '42501';
@@ -202,19 +277,39 @@ BEGIN
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Duel not found';
   END IF;
-  IF v_duel.status <> 'open' OR v_duel.expires_at <= statement_timestamp() THEN
+  IF v_duel.status <> 'open' OR v_duel.expires_at <= clock_timestamp()
+     OR v_duel.target_distance_m IS NULL OR v_duel.target_distance_m NOT IN (50,60,100) THEN
     RAISE EXCEPTION 'Challenge expired or unavailable'
       USING ERRCODE = '23514';
+  END IF;
+  IF v_duel.target_distance_m = 60 AND NOT runnit_session_private.supports_sprint_60() THEN
+    RAISE EXCEPTION 'Update RUNNIT for 60 m' USING ERRCODE = '23514';
   END IF;
   IF v_duel.host_user_id = auth.uid() THEN
     RAISE EXCEPTION 'Host cannot join own duel'
       USING ERRCODE = '42501';
   END IF;
 
+  IF NOT runnit_session_private.can_enter_duel() THEN
+    RAISE EXCEPTION 'Existing active duel' USING ERRCODE = '23514';
+  END IF;
+  -- Join lock guard. Never wait on an erasure or a session change while
+  -- holding the duel and actor locks. Pin the FK before the session.
+  PERFORM 1 FROM public.users u WHERE u.id = auth.uid() FOR KEY SHARE NOWAIT;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Login required' USING ERRCODE = '42501';
+  END IF;
+  SELECT s.not_after INTO v_session_end FROM auth.sessions s
+    WHERE s.id = (auth.jwt()->>'session_id')::uuid AND s.user_id = auth.uid()
+    FOR SHARE NOWAIT;
+  IF NOT FOUND OR v_session_end <= clock_timestamp() THEN
+    RAISE EXCEPTION 'Login required' USING ERRCODE = '42501';
+  END IF;
+  -- End Join lock guard.
   UPDATE public.duels
   SET challenger_user_id = auth.uid(), status = 'matched'
   WHERE id = duel_id AND status = 'open'
-    AND expires_at > statement_timestamp()
+    AND expires_at > clock_timestamp()
     AND challenger_user_id IS NULL
   RETURNING * INTO v_duel;
   IF NOT FOUND THEN
@@ -234,6 +329,8 @@ declare
   v_duel public.duels;
   v_actor uuid := auth.uid();
   v_is_host boolean;
+  v_session_end timestamptz;
+  v_decision_at timestamptz;
 begin
   if not runnit_session_private.has_live_session() then
     raise exception 'Login required' using errcode = '42501';
@@ -245,6 +342,20 @@ begin
   if not found then
     raise exception 'Duel not found' using errcode = 'P0002';
   end if;
+  -- Ready lock guard. The initial STABLE check predates any wait on
+  -- the duel. Recheck the same login, even for a retry of an existing
+  -- countdown. Do not wait on a concurrent session change or erasure.
+  select s.not_after into v_session_end from auth.sessions s
+    where s.id = (auth.jwt()->>'session_id')::uuid and s.user_id = v_actor
+    for share nowait;
+  if not found then
+    raise exception 'Login required' using errcode = '42501';
+  end if;
+  v_decision_at := clock_timestamp();
+  if v_session_end <= v_decision_at then
+    raise exception 'Login required' using errcode = '42501';
+  end if;
+  -- End Ready lock guard.
   if v_duel.status is distinct from 'matched' or v_duel.challenger_user_id is null then
     raise exception 'Duel not matched' using errcode = '23514';
   end if;
@@ -252,8 +363,14 @@ begin
      and v_actor is distinct from v_duel.challenger_user_id then
     raise exception 'Not a participant' using errcode = '42501';
   end if;
+  if v_duel.target_distance_m = 60 and not runnit_session_private.supports_sprint_60() then
+    raise exception 'Update RUNNIT for 60 m' using errcode = '23514';
+  end if;
   -- Ready and the chosen start time are immutable once scheduled.
   if v_duel.start_at is not null then return v_duel; end if;
+  if v_duel.target_distance_m is null or v_duel.target_distance_m not in (50,60,100) then
+    raise exception 'Distance archived' using errcode = '23514';
+  end if;
   v_is_host := v_actor = v_duel.host_user_id;
 
   update public.duels
@@ -261,7 +378,7 @@ begin
          challenger_ready = case when not v_is_host then true else challenger_ready end,
          start_at = case
            when (v_is_host or host_ready) and (not v_is_host or challenger_ready)
-             then statement_timestamp() + interval '10 seconds'
+             then v_decision_at + interval '10 seconds'
            else start_at
          end
    where id = p_duel_id and status = 'matched'
@@ -288,9 +405,42 @@ CREATE OR REPLACE FUNCTION public.submit_duel_result(
 LANGUAGE plpgsql SECURITY DEFINER
 SET search_path TO 'pg_catalog'
 AS $finish$
+DECLARE
+  v_duel public.duels;
+  v_actor uuid := auth.uid();
+  v_session_end timestamptz;
 BEGIN
   IF NOT runnit_session_private.has_live_session() THEN
     RAISE EXCEPTION 'Login required' USING ERRCODE='42501';
+  END IF;
+  -- Take the core's duel lock before checking current session and wall time.
+  -- The core reuses it for the original receipt or the single result write.
+  SELECT * INTO v_duel FROM public.duels WHERE id = p_duel_id FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Duel not found' USING ERRCODE='P0002';
+  END IF;
+  IF v_actor IS DISTINCT FROM v_duel.host_user_id
+     AND v_actor IS DISTINCT FROM v_duel.challenger_user_id THEN
+    RAISE EXCEPTION 'Not a duel participant' USING ERRCODE='42501';
+  END IF;
+  PERFORM 1 FROM public.users u WHERE u.id = v_actor FOR KEY SHARE NOWAIT;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Login required' USING ERRCODE='42501';
+  END IF;
+  SELECT s.not_after INTO v_session_end FROM auth.sessions s
+    WHERE s.id = (auth.jwt()->>'session_id')::uuid AND s.user_id = v_actor
+    FOR SHARE NOWAIT;
+  IF NOT FOUND OR v_session_end <= clock_timestamp() THEN
+    RAISE EXCEPTION 'Login required' USING ERRCODE='42501';
+  END IF;
+
+  IF NOT EXISTS(SELECT FROM public.duel_results WHERE duel_id=p_duel_id AND user_id=v_actor) THEN
+    IF v_duel.target_distance_m = 60 AND NOT runnit_session_private.supports_sprint_60() THEN
+      RAISE EXCEPTION 'Update RUNNIT for 60 m' USING ERRCODE='23514';
+    END IF;
+    IF v_duel.start_at <= clock_timestamp() - interval '4 hours' THEN
+      RAISE EXCEPTION 'Duel finish recovery window expired' USING ERRCODE='23514';
+    END IF;
   END IF;
   RETURN runnit_private.submit_duel_result_core(p_duel_id,p_time_ms,p_steps_count,
     p_step_length_m_avg,p_max_speed_mps,p_max_accel_mps2,p_distance_m,p_metrics_json);

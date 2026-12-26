@@ -1,24 +1,34 @@
 import { profilePerformance, isMissingGhostAccelerationRead, type Performance, type SpeedRow } from '../lib/profilePerformance';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
+import { Screen } from '../street/social/RankingUI';
+import { pendingConsentWrite, privacyReturn, withConsentWrite } from '../lib/rankingPrivacy';
+import '../street/ui/aero.css';
+import '../styles/rankingPrivacy.css';
 import {
-  Activity, ArrowLeft, Copy, Dna,
+  Activity, ArrowLeft, ChevronDown, Copy, Dna, Headphones,
   Dumbbell, Footprints, Gauge,
-  Pencil, Settings, ShieldCheck, Shirt,
+  Pencil, Settings, Shield, ShieldAlert, ShieldCheck, Shirt,
   Target, Trophy, UserRound, Zap,
 } from 'lucide-react';
-import BottomNav from '../components/ui/BottomNav';
+import Nav from '../street/ui/Nav';
+import Runner, { useSavedOutfit } from '../street/motion/Runner';
+import { choices } from '../street/motion/settings';
 import AccountDetailsPanel from '../components/profile/AccountDetailsPanel';
 import type { UseSupabaseUserReturn } from '../hooks/useSupabaseUser';
+import IosBuildInfo from '../components/ui/IosBuildInfo';
 import LegalLinks from '../components/legal/LegalLinks';
 import { confirmMutationIdentity } from '../lib/accountMutationGuard';
 import { withRequestDeadline } from '../lib/requestDeadline';
 import { subscribeVisibleRefresh } from '../lib/visibleRefresh';
 import { createStatsGoalRequests } from '../lib/statsGoalRequests';
-import { supabase } from '../lib/supabaseClient';
+import { accountRow } from '../lib/accountRow';
+import { accountAuthTransport, supabase } from '../lib/supabaseClient';
 import { useRunnerHistory } from '../hooks/useRunnerHistory';
 import { completeStatisticsEnabled } from '../lib/completeStatisticsMode';
 import { formatRaceTime, personalBest50, hasUniqueOwnedHistoryRows } from '../lib/runnerHistory';
+import '../styles/accountProfile.css';
+import { isSprintDistance, SPRINT_DISTANCES } from '../lib/sprintDistance';
 import { runnerMedals } from '../lib/runnerMedals';
 
 /**
@@ -124,6 +134,33 @@ const hubSections = [
 import AudioSettings from '../components/ui/AudioSettings';
 
 export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn }) {
+  const [query] = useSearchParams();
+  if (auth.user && query.get('classic') === '1' && query.get('privacy') === 'ranking') {
+    return <RankingPrivacy auth={auth} back={privacyReturn(query)}/>;
+  }
+  return <ProfileHub auth={auth}/>;
+}
+
+// Guests have a local outfit but no private measurement history.
+function GuestKit() {
+  const {saved} = useSavedOutfit();
+  if (!saved) return <p className="rp-hub-measurement-error" role="status">Gast-Look nicht verfügbar. Im Creator erneut laden.</p>;
+  const columns = [
+    [['hair', 'Haare'], ['top', 'Oberteil'], ['shoes', 'Schuhe']],
+    [['accessory', 'Extras'], ['build', 'Körper'], ['legs', 'Hose']],
+  ] as const;
+  return <>{columns.map((items, index) => (
+    <div key={index} className={'rp-hub-callouts rp-hub-callouts-' + (index ? 'right' : 'left')}>
+      {items.map(([field, label]) => (
+        <div key={field} className="rp-hub-callout">
+          <span>{label}</span><strong>{choices[field][saved[field]]}</strong>
+        </div>
+      ))}
+    </div>
+  ))}</>;
+}
+
+function ProfileHub({ auth }: { auth: UseSupabaseUserReturn }) {
   const { user, loading, signOut, updateDisplayName, changePassword, beginAccountMutation } = auth;
   const completeMode = completeStatisticsEnabled(import.meta.env.VITE_COMPLETE_STATISTICS_ENABLED, import.meta.env.VITE_HISTORY_PAIR_BATCH_ENABLED);
   const history = useRunnerHistory(user?.id, completeMode, user?.sessionSignal);
@@ -138,12 +175,7 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
   const [saving, setSaving] = useState(false);
-  const [optedIn, setOptedIn] = useState<boolean | null>(null);
-  const [consentLoading, setConsentLoading] = useState(Boolean(user?.id));
-  const [consentSaving, setConsentSaving] = useState(false);
-  const [consentError, setConsentError] = useState('');
-  const [consentRevision, setConsentRevision] = useState(0);
-  const consentRequests = useRef(createStatsGoalRequests());
+  const { optedIn, consentLoading, consentSaving, consentError, refreshConsent, saveConsent } = useRankingConsent(auth, pane);
   const profileRequests = useRef(createStatsGoalRequests());
 
   useLayoutEffect(() => {
@@ -177,10 +209,10 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
     void (async () => {
       const [identity, duels, initialGhosts] = await Promise.all([
         withRequestDeadline(() => supabase.auth.getUser(), 15000, controller.signal),
-        completeMode ? null : withRequestDeadline(signal => supabase.from('duel_results').select('duel_id,user_id,max_speed_mps,max_accel_mps2,step_length_m_avg,steps_count,time_ms,metrics_json')
-          .eq('user_id', user.id).order('created_at', { ascending: false }).order('duel_id', { ascending: false }).limit(200).abortSignal(signal), 15000, controller.signal),
+        completeMode ? null : withRequestDeadline(signal => supabase.from('duel_results').select('duel_id,user_id,max_speed_mps,max_accel_mps2,step_length_m_avg,steps_count,time_ms,metrics_json,duels!inner(target_distance_m)')
+          .eq('user_id', user.id).in('duels.target_distance_m', SPRINT_DISTANCES).order('created_at', { ascending: false }).order('duel_id', { ascending: false }).limit(200).abortSignal(signal), 15000, controller.signal),
         completeMode ? null : withRequestDeadline(signal => supabase.from('ghost_run_sessions').select('id,user_id,max_speed_mps,steps_count,elapsed_ms,observed_distance_m,motion_permission,target_distance_m,motion_samples,motion_gaps,interrupted,max_accel_mps2')
-          .eq('user_id', user.id).eq('run_state', 'finished').order('created_at', { ascending: false }).order('id', { ascending: false }).limit(200).abortSignal(signal), 15000, controller.signal),
+          .eq('user_id', user.id).eq('run_state', 'finished').in('target_distance_m', SPRINT_DISTANCES).order('created_at', { ascending: false }).order('id', { ascending: false }).limit(200).abortSignal(signal), 15000, controller.signal),
       ]);
       if (!active) return;
       if (!identity.error && identity.data.user?.id === user.id) {
@@ -196,7 +228,7 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
       // Older backends may not have the optional staged column yet.
       const ghosts = isMissingGhostAccelerationRead(initialGhosts.status, initialGhosts.error)
         ? await withRequestDeadline(signal => supabase.from('ghost_run_sessions').select('id,user_id,max_speed_mps,steps_count,elapsed_ms,observed_distance_m,motion_permission,target_distance_m,motion_samples,motion_gaps,interrupted')
-          .eq('user_id', user.id).eq('run_state', 'finished').order('created_at', { ascending: false }).order('id', { ascending: false }).limit(200).abortSignal(signal), 15000, controller.signal)
+          .eq('user_id', user.id).eq('run_state', 'finished').in('target_distance_m', SPRINT_DISTANCES).order('created_at', { ascending: false }).order('id', { ascending: false }).limit(200).abortSignal(signal), 15000, controller.signal)
         : initialGhosts;
       if (!active) return;
       // Use the same ownership and uniqueness contract as private runner history.
@@ -207,8 +239,11 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
         setPerformanceError(true);
         return;
       }
-      const duelRows = duels.data as SpeedRow[];
-      const ghostRows = ghosts.data as SpeedRow[];
+      // Use the configured target, never the measured GPS distance. Guard
+      // the bounded response too, before deriving any personal maxima.
+      const duelRows = duels.data.filter(({duels:target}) => target && typeof target === 'object' &&
+        'target_distance_m' in target && isSprintDistance(target.target_distance_m)) as SpeedRow[];
+      const ghostRows = ghosts.data.filter(row => isSprintDistance(row.target_distance_m)) as SpeedRow[];
       setPerformance(profilePerformance(duelRows, ghostRows));
     })().catch(() => {
       if (!active) return;
@@ -222,58 +257,29 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
     return () => { active = false; controller.abort(); };
   }, [user?.id]);
 
-  // Consent has its own read/write lifetime; recovery never reloads profile drafts.
-  useLayoutEffect(() => {
-    const gate = consentRequests.current;
-    gate.open();
-    setOptedIn(null); setConsentLoading(Boolean(user?.id)); setConsentSaving(false); setConsentError('');
-    return () => gate.close();
-  }, [user?.id]);
-  const refreshConsent = useCallback(() => {
-    if (consentRequests.current.canRefresh()) setConsentRevision(n => n + 1);
-  }, []);
-  useEffect(() => {
-    if (!user?.id) return;
-    const read = consentRequests.current.beginRead();
-    if (!read) return;
-    const controller = new AbortController();
-    setOptedIn(null); setConsentLoading(true); setConsentError('');
-    void (async () => {
-      const consent = await withRequestDeadline(signal => supabase.from('users').select('id,leaderboard_opt_in').eq('id', user.id).abortSignal(signal).maybeSingle(), 15000, controller.signal);
-      if (!read.current()) return;
-      if (consent.error || consent.data?.id !== user.id || typeof consent.data?.leaderboard_opt_in !== 'boolean') {
-        setConsentError('Datenschutz-Einstellung konnte nicht bestätigt werden. Bitte erneut laden.');
-      } else { setConsentError(''); setOptedIn(consent.data.leaderboard_opt_in); }
-    })().catch(() => {
-      if (read.current()) setConsentError('Datenschutz-Einstellung konnte nicht geladen werden.');
-    }).finally(() => {
-      if (read.current()) { read.finish(); setConsentLoading(false); }
-    });
-    return () => { read.finish(); controller.abort(); };
-  }, [user?.id, consentRevision]);
-  useEffect(() => {
-    if (!user?.id || pane !== 'privacy') return;
-    return subscribeVisibleRefresh(refreshConsent, window, document);
-  }, [user?.id, pane, refreshConsent]);
-
   const changePane = useCallback((next: Pane) => {
     // Closing remains possible even if the transport never settles.
     if (next !== null && !profileRequests.current.canRefresh()) return false;
     setPane(next);
     return true;
   }, []);
-  useEffect(() => {
-    if (!pane) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') changePane(null);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [pane, changePane]);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const modalOpen = pane !== null;
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current;
+    if (!modalOpen || !dialog) return;
+    dialog.showModal();
+    return () => dialog.close();
+  }, [modalOpen]);
+  useLayoutEffect(() => {
+    // Switching panes keeps the original opener for native focus restoration.
+    if (pane) closeRef.current?.focus();
+  }, [pane]);
 
-  const open = (next: Exclude<Pane, null>, initialDraft = profile) => {
+  const open = (next: Exclude<Pane, null>) => {
     if (!changePane(next)) return;
-    setDraft({ ...initialDraft });
+    setDraft({ ...profile });
     setError(null);
     setNotice('');
   };
@@ -296,9 +302,13 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
       });
       if (!write.current()) return false;
       assertCurrent();
-      const { data, error: saveError } = await supabase.auth.updateUser({
-        data: { runnit_profile_v1: next },
-      });
+      const { data, error: saveError } = await accountAuthTransport.run(user.id, user.sessionSignal, () => {
+        assertCurrent();
+        if (!write.current()) throw new Error('Profile form closed');
+      },
+        () => supabase.auth.updateUser({
+          data: { runnit_profile_v1: next },
+        }));
       if (!write.current()) return false;
       assertCurrent();
       if (saveError || data.user?.id !== user.id) throw saveError || new Error('profile');
@@ -316,34 +326,12 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
     event.preventDefault();
     await saveProfile(draft, true);
   }
-  async function saveConsent(next: boolean) {
-    if (!user?.id || consentSaving || consentLoading || optedIn === null) return;
-    const write = consentRequests.current.beginSave();
-    if (!write) return;
-    setConsentSaving(true); setConsentError('');
-    try {
-      const assertCurrent = beginAccountMutation();
-      const { data, error: updateError } = await supabase.from('users')
-        .update({ leaderboard_opt_in: next }).eq('id', user.id)
-        .select('id,leaderboard_opt_in').single();
-      if (!write.current()) return;
-      assertCurrent();
-      if (updateError || data?.id !== user.id || data?.leaderboard_opt_in !== next) throw updateError || new Error('not confirmed');
-      setOptedIn(next);
-    } catch {
-      if (write.current()) {
-        setOptedIn(null);
-        setConsentError('Speichern konnte nicht bestätigt werden. Bitte lade die Einstellung erneut.');
-      }
-    } finally { if (write.current()) { write.finish(); setConsentSaving(false); } }
-  }
   async function toggleGoal() {
     if (!profile.focus.trim()) { open('goals'); return; }
     await saveProfile({ ...profile, focusDone: !profile.focusDone });
   }
   const bmi = useMemo(() => bmiFor(profile), [profile]);
   const name = loading ? 'LADEN …' : user?.displayName || 'GAST';
-  const avatar = avatarImages[profile.avatar];
   const isGuest = !user;
   const copyRunnerId = async () => {
     if (!user?.id) return;
@@ -355,6 +343,9 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
     }
   };
   const historyAvailable = Boolean(user) && !history.loading && !history.error && (!completeMode || history.statisticsComplete);
+  const lastSprint = historyAvailable
+    ? history.ghostSessions.find(run => run.run_state === 'finished' && isSprintDistance(run.target_distance_m))
+    : null;
   const completedDuels = historyAvailable ? String(history.totals.completedDuels) : '—';
   const personalBest = historyAvailable ? personalBest50(history.totals) : {timeMs:null,mode:null};
   const best50 = formatRaceTime(personalBest.timeMs);
@@ -364,69 +355,68 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
   const strideLabel = formatMetric(displayedPerformance.stride, 'm', 2);
   const cadenceLabel = formatMetric(displayedPerformance.cadence, 'spm', 0);
   return (
-    <main className="rp-screen rp-hub">
+    <main className="rp-screen rp-hub" data-account={user ? "runner" : "guest"}>
       <div className="rp-background" aria-hidden="true" />
       <div className="rp-stage rp-hub-layout">
 
         <header className="rp-hub-topbar" aria-label="RUNNIT Profil">
-          <Link to="/home" className="rp-hub-top-action" aria-label="Zurück zu Home"><ArrowLeft aria-hidden="true" /></Link>
-          <img src="/runnit-metal-logo.svg" alt="RUNNIT" className="rp-hub-logo" />
-          <span className="rp-hub-heading">PROFIL</span>
+          <Link to="/profile" className="rp-hub-top-action" aria-label="Zurück zum Profil"><ArrowLeft aria-hidden="true" /></Link>
+          <img src="/street/wordmark.svg" alt="RUNNIT" className="rp-hub-logo" />
+          <span className="rp-hub-heading">{user ? 'Konto' : 'Profil'}</span>
           <button type="button" className="rp-hub-top-action" onClick={() => open('account')} aria-label="Kontoeinstellungen öffnen"><Settings aria-hidden="true" /></button>
         </header>
 
         <section className="rp-hub-identity" aria-label="Runner-Identität">
-          <img src={avatar} alt="Dein gewähltes Runner-Profilbild" className="rp-hub-avatar" />
+          <Runner userId={user?.id} portrait className="rp-hub-avatar" />
           <div className="rp-hub-identity-info">
             <strong className="rp-hub-name">{name}</strong>
             <span>{user ? 'ANGEMELDETER RUNNER' : 'GASTMODUS'}</span>
           </div>
-          <button type="button" className="rp-hub-icon-button" onClick={() => open('editor')} aria-label="Profilbild bearbeiten"><Pencil aria-hidden="true" /></button>
+          <Link to="/runner" className="rp-hub-icon-button" aria-label="Runner im Creator bearbeiten"><Shirt aria-hidden="true" /></Link>
         </section>
 
 
-        <section className="rp-hub-hero" aria-label="Runner-Scan mit sechs echten Leistungswerten">
-          <svg className="rp-hub-lines" viewBox="0 0 360 400" preserveAspectRatio="none"
-            focusable="false" aria-hidden="true">
-            <polyline points="89,77 121,77 159,113" />
-            <polyline points="89,192 128,192 157,222" />
-            <polyline points="89,315 125,315 157,318" />
-            <polyline points="271,77 239,77 204,113" />
-            <polyline points="271,192 234,192 207,222" />
-            <polyline points="271,315 239,315 204,318" />
-          </svg>
-          <svg className="rp-hub-anchors" viewBox="0 0 360 400" preserveAspectRatio="none"
-            focusable="false" aria-hidden="true">
-            {[[159,113],[157,222],[157,318],[204,113],[207,222],[204,318]].map(([cx,cy],index) =>
-              <circle key={index} cx={cx} cy={cy} r="3.2" />)}
-          </svg>
-          <div className="rp-hub-callouts rp-hub-callouts-left" aria-label="Leistung links">
-            <div className="rp-hub-callout"><Gauge aria-hidden="true" /><span>TOP-SPEED</span><strong>{speedLabel}</strong></div>
-            <div className="rp-hub-callout"><Footprints aria-hidden="true" /><span>SCHRITTLÄNGE</span><strong>{strideLabel}</strong></div>
-            <div className="rp-hub-callout"><Trophy aria-hidden="true" /><span>{personalBest.mode === 'ghost' ? 'GHOST 50 M' : personalBest.mode === 'duel' ? '1V1 50 M' : 'BESTZEIT 50 M'}</span><strong>{best50}</strong></div>
-          </div>
+        <section className="rp-hub-hero" aria-label={user ? 'Runner und Laufwerte' : 'Mein Gast-Look'}>
+          {user ? <>
+            <svg className="rp-hub-lines" viewBox="0 0 360 400" preserveAspectRatio="none"
+              focusable="false" aria-hidden="true">
+              <polyline points="89,77 121,77 159,113" />
+              <polyline points="89,192 128,192 157,222" />
+              <polyline points="89,315 125,315 157,318" />
+              <polyline points="271,77 239,77 204,113" />
+              <polyline points="271,192 234,192 207,222" />
+              <polyline points="271,315 239,315 204,318" />
+            </svg>
+            <svg className="rp-hub-anchors" viewBox="0 0 360 400" preserveAspectRatio="none"
+              focusable="false" aria-hidden="true">
+              {[[159,113],[157,222],[157,318],[204,113],[207,222],[204,318]].map(([cx,cy],index) =>
+                <circle key={index} cx={cx} cy={cy} r="3.2" />)}
+            </svg>
+            <div className="rp-hub-callouts rp-hub-callouts-left" aria-label="Leistung links">
+              <div className="rp-hub-callout"><Gauge aria-hidden="true" /><span>TOP-SPEED</span><strong>{speedLabel}</strong></div>
+              <div className="rp-hub-callout"><Footprints aria-hidden="true" /><span>SCHRITTLÄNGE</span><strong>{strideLabel}</strong></div>
+              <div className="rp-hub-callout"><Trophy aria-hidden="true" /><span>{personalBest.mode === 'ghost' ? 'GHOST 50 M' : personalBest.mode === 'duel' ? '1V1 50 M' : 'BESTZEIT 50 M'}</span><strong>{best50}</strong></div>
+            </div>
+          </> : <GuestKit/>}
           <div className="rp-hologram-wrap rp-hub-runner rp-art-mode rp-hub-runner-static">
             <div className="rp-hub-ring" aria-hidden="true" />
             <div className="rp-holo-stage rp-holo-stage-static">
               <div className="rp-holo-center rp-holo-center-static">
-                <img
-                  className="rp-runner-reference-art rp-runner-reference-art-static"
-                  src="/assets/runnit-reference-runner.webp"
-                  alt="Originaler RUNNIT-Runner mit braunen Haaren, blauer Sportbrille, dunklem Shirt, Shorts und Laufschuhen"
-                  draggable={false}
-                />
+                <Runner userId={user?.id} className="rp-account-runner" />
               </div>
               <div className="rp-scan-line" aria-hidden="true" />
             </div>
             <div className="rp-plinth" aria-hidden="true" />
           </div>
-          <div className="rp-hub-callouts rp-hub-callouts-right" aria-label="Leistung rechts">
-            <div className="rp-hub-callout"><Zap aria-hidden="true" /><span>TOP-BESCHL.</span><strong>{accelerationLabel}</strong></div>
-            <div className="rp-hub-callout"><Activity aria-hidden="true" /><span>SCHRITTFREQ.</span><strong>{cadenceLabel}</strong></div>
-            <div className="rp-hub-callout"><Target aria-hidden="true" /><span>DUELLE</span><strong>{completedDuels}</strong></div>
-          </div>
-          {(performanceError || history.error) && <p className="rp-hub-measurement-error" role="status">Einige Messwerte sind gerade nicht verfügbar.</p>}
-          <small className="rp-hub-beta">GEMESSENE WERTE · BETA</small>
+          {user && <>
+            <div className="rp-hub-callouts rp-hub-callouts-right" aria-label="Leistung rechts">
+              <div className="rp-hub-callout"><Zap aria-hidden="true" /><span>TOP-BESCHL.</span><strong>{accelerationLabel}</strong></div>
+              <div className="rp-hub-callout"><Activity aria-hidden="true" /><span>SCHRITTFREQ.</span><strong>{cadenceLabel}</strong></div>
+              <div className="rp-hub-callout"><Target aria-hidden="true" /><span>DUELLE</span><strong>{completedDuels}</strong></div>
+            </div>
+            {(performanceError || history.error) && <p className="rp-hub-measurement-error" role="status">Einige Messwerte sind gerade nicht verfügbar.</p>}
+            <small className="rp-hub-beta">GEMESSENE WERTE · BETA</small>
+          </>}
         </section>
 
 
@@ -464,6 +454,10 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
               </Link>
             </div>
           ) : <>
+            {lastSprint && <Link className="profile-recent-sprint" to="/stats?history=1">
+              <span>Letzter Sprint · {lastSprint.target_distance_m} m</span>
+              <strong>{formatRaceTime(lastSprint.elapsed_ms)} ›</strong>
+            </Link>}
             <div className="rp-hub-detail-head">
               <h2>RUNNER-ID</h2>
               <button type="button" onClick={() => open('account')}><Settings size={15} /> KONTO</button>
@@ -480,23 +474,20 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
             <button type="button" className="rp-hub-text-action" onClick={() => open('privacy')}><ShieldCheck size={15} /> RANGLISTEN-DATENSCHUTZ</button>
           </>)}
           {activeSection === 'style' && <>
-            <div className="rp-hub-detail-head"><h2>RUNNER STYLE</h2><span>DEIN LOOK</span></div>
+            {user && <div className="rp-hub-detail-head"><h2>RUNNER STYLE</h2><span>DEIN LOOK</span></div>}
             <div className="rp-hub-style-layout">
-              <div className="rp-hub-style-avatars" aria-label="Vorhandene Profilbilder">
-                {AVATARS.map(item =>
-                  <button key={item} type="button" onClick={() => open('editor', { ...profile, avatar: item })}
-                    aria-label={'Profilbild ' + avatarNames[item] + ' im Editor auswählen'}
-                    className={profile.avatar === item ? 'is-current' : ''}>
-                    <img src={avatarImages[item]} alt="" /><span>{avatarNames[item]}</span>
-                  </button>)}
-              </div>
               <div className="rp-hub-style-details">
-                <span>AKTUELLES OUTFIT</span><strong>RUNNIT ORIGINAL</strong>
-                <button type="button" onClick={() => open('equipment')}><Footprints size={15} /> AUSRÜSTUNG</button>
-                <small>SCHUHE: {profile.shoeType || 'Keine Angabe'}</small>
+                <Link to="/runner" className="aero-button rp-account-creator"><Shirt size={16} aria-hidden="true" /> Runner Creator</Link>
+                {user && <>
+                  <button type="button" onClick={() => open('equipment')}><Footprints size={15} /> AUSRÜSTUNG</button>
+                  <small>SCHUHE: {profile.shoeType || 'Keine Angabe'}</small>
+                  <button type="button" onClick={() => open('editor')}><Pencil size={15} /> Profilbild bearbeiten</button>
+                </>}
               </div>
             </div>
-            <p className="rp-hub-mininote">Das Original-Outfit ist aktuell fest. Profilbilder und Schuhdaten kannst du bearbeiten.</p>
+            <p className="rp-hub-mininote">{user
+              ? 'Dein Profilbild ist unabhängig vom Runner im Replay. Im Creator kannst du deinen Look im Konto sichern.'
+              : 'Dein Gast-Look bleibt auf diesem Gerät und ist von deinem Konto getrennt.'}</p>
           </>}
           {activeSection === 'dna' && <>
             <div className="rp-hub-detail-head"><h2>RUNNER-DNA</h2><button type="button" onClick={() => open('dna')}><Pencil size={15} /> BEARBEITEN</button></div>
@@ -536,31 +527,51 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
               <p className="rp-hub-mininote">Private Beta-Medaillen aus den letzten geladenen Läufen (bis zu 150 je Typ). Keine verifizierte Wettkampfwertung; bei gelöschten oder älteren Läufen können sie entfallen.</p>
             </>}
           </>}
-          {!user && activeSection !== 'identity' && <Link className="rp-login-inline rp-hub-login" to="/login?next=%2Fprofile">ANMELDEN, UM DEIN PROFIL ZU SPEICHERN</Link>}
+          {!user && activeSection !== 'identity' && activeSection !== 'style' && <Link className="rp-login-inline rp-hub-login" to="/login?next=%2Fprofile">ANMELDEN, UM DEIN PROFIL ZU SPEICHERN</Link>}
         </section>
       </div>
       {notice && <div className="rp-notice" role="status">{notice}</div>}
-      <BottomNav />
+      <Nav userId={user?.id} account />
 
-      {pane && <div className="rp-modal-backdrop" role="presentation"
+      <dialog ref={dialogRef} className="rp-modal-backdrop" aria-modal="true" aria-labelledby="rp-modal-title"
+        onKeyDown={event => {
+          if (event.key !== 'Tab' || event.defaultPrevented) return;
+          const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(
+            'a[href],button,input,textarea,select,summary,[tabindex]'
+          )).filter(el => el.tabIndex >= 0 && !el.matches(':disabled') && el.getClientRects().length);
+          const first = controls[0];
+          const last = controls[controls.length - 1];
+          if (event.target === (event.shiftKey ? first : last)) {
+            event.preventDefault();
+            (event.shiftKey ? last : first).focus();
+          }
+        }}
+        onCancel={event => { event.preventDefault(); changePane(null); }}
         onMouseDown={(event) => { if (event.target === event.currentTarget) changePane(null); }}>
-        <section className="rp-modal" role="dialog" aria-modal="true" aria-labelledby="rp-modal-title">
+        {pane && <section className="rp-modal">
           <div className="rp-modal-heading"><h2 id="rp-modal-title">{labelForPane[pane]}</h2>
-            <button type="button" className="rp-modal-secondary" aria-label="Dialog schließen" onClick={() => changePane(null)}>✕</button>
+            <button ref={closeRef} type="button" className="rp-modal-secondary" aria-label="Dialog schließen" onClick={() => changePane(null)}>✕</button>
           </div>
-          {pane === 'account' && <AudioSettings />}
+          <div className="rp-modal-scroll" key={pane} tabIndex={-1}>
+          {pane === 'account' && user &&
+            <button type="button" className="rp-modal-save rp-account-privacy" onClick={() => open('privacy')}>
+              <ShieldCheck size={17} /> RANGLISTEN-DATENSCHUTZ
+            </button>}
+          {pane === 'account' && <details className="rp-account-audio">
+            <summary><Headphones aria-hidden="true" size={20} />Musik &amp; Rennsignale<ChevronDown aria-hidden="true" size={20} /></summary>
+            <AudioSettings />
+          </details>}
           {pane === 'account' && (user ?
-            <><AccountDetailsPanel user={user} updateDisplayName={updateDisplayName}
-              changePassword={changePassword} signOut={signOut} />
-              <button type="button" className="rp-modal-save rp-account-privacy" onClick={() => open('privacy')}>
-                <ShieldCheck size={17} /> RANGLISTEN-DATENSCHUTZ
-              </button></> :
+            <AccountDetailsPanel user={user} updateDisplayName={updateDisplayName}
+              changePassword={changePassword} signOut={signOut} /> :
             <Link to="/login?next=%2Fprofile" className="rp-modal-save">ANMELDEN / REGISTRIEREN</Link>)}
+          {pane === 'account' && <IosBuildInfo />}
           {pane === 'privacy' && <div className="rp-modal-form">
             <p className="rp-mini-note">Körperdaten, Profil-Bio und persönliche Einstellungen bleiben in deinem Konto. Nur freigegebene Ranglistenleistungen können öffentlich angezeigt werden.</p>
             {user ? <label className="rp-privacy-switch">
-              <span>Ergebnisse in Ranglisten veröffentlichen{optedIn === null ? (consentLoading ? ' · Lädt …' : ' · Nicht bestätigt') : ''}</span>
+              <span>Ergebnisse in Ranglisten veröffentlichen{consentSaving ? ' · Speichert …' : optedIn === null ? (consentLoading ? ' · Lädt …' : ' · Nicht bestätigt') : ''}</span>
               <input type="checkbox" checked={optedIn === true} disabled={consentLoading || consentSaving || optedIn === null}
+                ref={input=>{if(input)input.indeterminate=input.disabled;}}
                 onChange={(event) => { void saveConsent(event.currentTarget.checked); }} />
             </label> : <Link to="/login?next=%2Fprofile" className="rp-modal-save">ZUM LOGIN</Link>}
             {consentError && <p role="alert" className="rp-modal-error">{consentError}</p>}
@@ -646,8 +657,123 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
             </form> : <div className="rp-modal-form"><p>Als Gast kannst du das Profil ansehen. Zum Speichern melde dich an.</p>
               <Link to="/login?next=%2Fprofile" className="rp-modal-save">ANMELDEN / REGISTRIEREN</Link>
             </div>)}
-        </section>
-      </div>}
+          </div>
+        </section>}
+      </dialog>
     </main>
   );
+}
+
+// Both entry points use the same verified consent, without loading history
+// or profile drafts on a direct visit from the leaderboard.
+function useRankingConsent({user, beginAccountMutation}:UseSupabaseUserReturn, pane:Pane) {
+  const [optedIn, setOptedIn] = useState<boolean | null>(null);
+  const [consentLoading, setConsentLoading] = useState(Boolean(user?.id));
+  const [consentSaving, setConsentSaving] = useState(false);
+  const [consentError, setConsentError] = useState('');
+  const [consentRevision, setConsentRevision] = useState(0);
+  const consentRequests = useRef(createStatsGoalRequests());
+  // Consent has its own read/write lifetime; recovery never reloads profile drafts.
+  useLayoutEffect(() => {
+    const gate = consentRequests.current;
+    gate.open();
+    setOptedIn(null); setConsentLoading(Boolean(user?.id)); setConsentSaving(false); setConsentError('');
+    const signal = user?.sessionSignal;
+    const retire = () => {
+      gate.close();
+      setOptedIn(null); setConsentLoading(false); setConsentSaving(false);
+      setConsentError('Sitzung beendet. Bitte melde dich erneut an.');
+    };
+    if (signal?.aborted) retire();
+    else signal?.addEventListener('abort', retire, {once:true});
+    return () => { signal?.removeEventListener('abort', retire); gate.close(); };
+  }, [user?.id, user?.sessionSignal]);
+  const refreshConsent = useCallback(() => {
+    if (consentRequests.current.canRefresh()) setConsentRevision(n => n + 1);
+  }, []);
+  // Both entry points read on opening. Retire a previous answer before paint,
+  // but leave an outstanding save in control of its own confirmation.
+  useLayoutEffect(() => {
+    if (!user?.id || pane !== 'privacy') return;
+    const read = consentRequests.current.beginRead();
+    if (!read) return;
+    const controller = new AbortController();
+    setOptedIn(null); setConsentLoading(true); setConsentError('');
+    void (async () => {
+      const pending = pendingConsentWrite(user.sessionSignal);
+      if (pending) {
+        await pending;
+        if (!read.current() || controller.signal.aborted || user.sessionSignal?.aborted) return;
+      }
+      const consent = await withRequestDeadline(signal => supabase.from('users').select('id,leaderboard_opt_in').eq('id', user.id).abortSignal(signal).maybeSingle(), 15000, controller.signal);
+      if (!read.current()) return;
+      if (consent.error || consent.data?.id !== user.id || typeof consent.data?.leaderboard_opt_in !== 'boolean') {
+        setConsentError('Datenschutz-Einstellung konnte nicht bestätigt werden. Bitte erneut laden.');
+      } else { setConsentError(''); setOptedIn(consent.data.leaderboard_opt_in); }
+    })().catch(() => {
+      if (read.current()) setConsentError('Datenschutz-Einstellung konnte nicht geladen werden.');
+    }).finally(() => {
+      if (read.current()) { read.finish(); setConsentLoading(false); }
+    });
+    return () => { read.finish(); controller.abort(); };
+  }, [user?.id, user?.sessionSignal, pane, consentRevision]);
+  useEffect(() => {
+    if (!user?.id || pane !== 'privacy') return;
+    return subscribeVisibleRefresh(refreshConsent, window, document);
+  }, [user?.id, pane, refreshConsent]);
+
+  async function saveConsent(next: boolean) {
+    if (!user?.id || consentSaving || consentLoading || optedIn === null) return;
+    const write = consentRequests.current.beginSave();
+    if (!write) return;
+    setConsentSaving(true); setConsentError('');
+    try {
+      const assertCurrent = beginAccountMutation();
+      const { data, error: updateError } = await withConsentWrite(user.sessionSignal, () => withRequestDeadline(async signal => {
+        const update = await accountRow(supabase, user.id, user.sessionSignal, signal);
+        assertCurrent();
+        if (!write.current()) throw new Error('Consent form closed');
+        return update({ leaderboard_opt_in: next }).select('id,leaderboard_opt_in').abortSignal(signal).single();
+      }, 15000, user.sessionSignal));
+      if (!write.current()) return;
+      assertCurrent();
+      if (updateError || data?.id !== user.id || data?.leaderboard_opt_in !== next) throw updateError || new Error('not confirmed');
+      setOptedIn(next);
+    } catch {
+      if (write.current()) {
+        setOptedIn(null);
+        setConsentError('Speichern konnte nicht bestätigt werden. Bitte lade die Einstellung erneut.');
+      }
+    } finally { if (write.current()) { write.finish(); setConsentSaving(false); } }
+  }
+  return { optedIn, consentLoading, consentSaving, consentError, refreshConsent, saveConsent };
+}
+
+function RankingPrivacy({auth,back}:{auth:UseSupabaseUserReturn;back:ReturnType<typeof privacyReturn>}) {
+  const { optedIn, consentLoading, consentSaving, consentError, refreshConsent, saveConsent } = useRankingConsent(auth, 'privacy');
+  const pending = consentLoading || consentSaving || optedIn === null;
+  const StatusIcon = consentError ? ShieldAlert : pending ? Shield : ShieldCheck;
+  return <Screen title="Freigaben" scene="standings" className="ranking-privacy" back={back.href}
+    caption={<span>Alle Distanzen</span>}>
+    <div className="soc-results" role="region" aria-label="Ranglistenfreigabe" tabIndex={0}>
+      <section className="aero-glass ranking-consent" aria-labelledby="ranking-consent-title"
+        data-state={consentError ? 'uncertain' : pending ? 'pending' : 'confirmed'}>
+        <h2 className="aero-title" id="ranking-consent-title"><StatusIcon aria-hidden size={24}/>Deine 1v1-Ergebnisse</h2>
+        <p>Mit deiner Freigabe können andere deinen Runner-Namen und deine Leistungen in öffentlichen Ranglisten sehen.</p>
+        <label>Ergebnisse veröffentlichen
+          <input type="checkbox" checked={optedIn === true} disabled={pending}
+            aria-describedby="ranking-consent-state" ref={input=>{if(input)input.indeterminate=pending;}}
+            onChange={event=>{ void saveConsent(event.currentTarget.checked); }}/>
+        </label>
+        <strong role="status" id="ranking-consent-state">{consentSaving ? 'Wird gespeichert …' : consentLoading ? 'Wird geprüft …' :
+          optedIn === null ? 'Freigabe nicht bestätigt' : optedIn ? 'Veröffentlichung erlaubt' : 'Privat'}</strong>
+        {consentError && <><p role="alert">{consentError}</p>
+          <button type="button" className="aero-button" disabled={consentLoading || consentSaving}
+            onClick={refreshConsent}>Erneut laden</button></>}
+        <p>Solo- und Ghost-Zeiten bleiben privat. Du kannst deine Freigabe hier jederzeit zurücknehmen.</p>
+        <Link className="aero-cta" to={back.href}>{back.label}</Link>
+        <LegalLinks/>
+      </section>
+    </div>
+  </Screen>;
 }

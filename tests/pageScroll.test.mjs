@@ -43,7 +43,8 @@ test('route scroll handling is installed once outside conditional App login/load
   const root = read('src/main.tsx');
   const app = read('src/App.tsx');
   const component = read('src/components/ui/RouteScrollToTop.tsx');
-  assert.match(root, /<BrowserRouter>\s*<RouteScrollToTop \/>\s*<App \/>/);
+  assert.equal(root.match(/<RouteScrollToTop /g)?.length, 1);
+  assert.match(root, /<BrowserRouter basename=\{cityMode \? '\/city' : '\/'\}>\s*<RouteScrollToTop \/>\s*<App \/>/);
   for (const route of ['/', '/map', '/profile', '/gps-lab', '/calibration', '/fusion-lab', '/sprint-lab', '/leaderboard']) {
     assert.ok(app.includes(`path="${route}"`), route);
   }

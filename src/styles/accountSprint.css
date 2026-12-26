@@ -1,0 +1,100 @@
+.dark [data-sprint] .st-reception + .runnit-ghost-status ~ button.runnit-ghost-secondary:not(.sr-demo-link + button) {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:10px;
+}
+
+/* Keep the scale independent of the label widths, including with larger text. */
+.st-course {
+  display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;
+  gap:5px 6px;padding-bottom:3px;line-height:1.12;font-variant-numeric:tabular-nums;
+}
+.st-course>span:nth-child(2) {font-weight:800}
+.st-course>span:nth-child(3) {color:#a4edff}
+.st-course-track {
+  flex:0 0 100%;display:grid;height:6px;border-radius:4px;
+  background:repeating-linear-gradient(115deg,#89eeff 0 3px,#165786 3px 6px);
+  box-shadow:0 0 0 1px #001632,inset 0 1px #ffffffa3;
+}
+.st-course-track>span {
+  position:relative;border-radius:4px 0 0 4px;
+  background:linear-gradient(transparent,#4e900033),linear-gradient(90deg,#8cffff,#caff24);
+  box-shadow:inset 0 1px #fff9,0 0 6px #66edff66;
+}
+.st-course-track>span::after {
+  content:"";position:absolute;right:-4px;top:-3px;width:8px;height:12px;
+  background:conic-gradient(white 25%,#001934 0 50%,white 0 75%,#001934 0) 0 0/8px 8px;
+  box-shadow:0 0 0 1px #001934;
+}
+#sprint-save {color:white}
+#sprint-save-effect {display:block;color:#bdeaff}
+
+.dark .runnit-ghost-finish .st-repeat-solo {
+  position:relative;isolation:isolate;overflow:hidden;
+  display:grid;align-items:center;grid-template-columns:minmax(0,1fr) auto auto;
+  gap:4px;min-height:58px;padding:8px 9px 8px 15px;border-radius:19px 8px;
+  color:white;text-decoration:none;text-shadow:0 2px 3px #001638;
+  border:1px solid #8fecff;box-shadow:var(--aero-rim);
+  background:linear-gradient(175deg,#ffffff38,transparent 42%),
+    linear-gradient(115deg,#0086c2,#04407a 55%,#001e43 56%,#032957 82%,#05759d);
+  font:italic 850 .98rem/1.15 var(--aero-font);
+}
+.st-repeat-solo::before {
+  content:"";position:absolute;inset:0 0 0 60%;z-index:-1;
+  background:conic-gradient(#d1faff29 25%,transparent 0 50%,#d1faff29 0 75%,transparent 0) 0 0/16px 16px;
+  transform-origin:right top;transform:skewX(-25deg);mask-image:linear-gradient(90deg,transparent,#000);
+}
+.st-repeat-solo small {
+  display:block;margin-bottom:2px;color:#c2f8ff;font-size:.8rem;letter-spacing:.015em;
+}
+.st-repeat-solo strong {
+  font-size:1.26em;font-weight:900;color:var(--aero-lime);font-variant-numeric:tabular-nums;white-space:nowrap;
+}
+.st-repeat-solo svg {color:var(--aero-cyan)}
+.st-repeat-solo:focus-visible {outline:2px solid white;outline-offset:1px}
+.st-repeat-solo:active {filter:brightness(1.15)}
+.st-repeat-solo span {overflow-wrap:anywhere;text-wrap:balance}
+@media (max-width:21em) {
+  .dark .runnit-ghost-finish .st-repeat-solo {padding-inline:9px 6px;font-size:.9rem}
+}
+.st-next-solo {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 8px;
+}
+.st-next-solo small {
+  grid-column:1/-1;color:#c2f8ff;font:italic 800 .85rem/1.2 var(--aero-font);
+}
+.dark .runnit-ghost-finish .st-next-solo .st-repeat-solo {
+  container-type:inline-size;grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center;
+  align-content:center;gap:2px;min-height:58px;padding:7px 4px;
+}
+.st-next-solo .st-repeat-solo strong {font-size:min(1.26em,18cqi)}
+.st-next-solo .st-repeat-solo:first-of-type {border-radius:8px 19px}
+.st-next-solo .st-repeat-solo:first-of-type strong {color:#a8f8ff}
+.st-next-solo .st-repeat-solo span {font-size:.94em}
+.dark .account-fixes summary {line-height:1.25;padding:12px 0;cursor:pointer;color:#cff7ff}
+.dark .account-fixes p {text-align:left;font-size:.92rem;line-height:1.4}
+
+/* At larger text sizes give the final two splits their own row. Keep
+   each measured value and its unit together in the inline replay. */
+@container (width < 17rem) {
+  .dark .runnit-ghost-finish .account-replay > .st-timeline > .st-cuts {
+    grid-template-columns:repeat(6,minmax(0,1fr));
+    & button {grid-column:span 2;padding-inline:0;container-type:inline-size}
+    & button:nth-last-child(-n+2) {grid-column:span 3}
+    & button span {white-space:nowrap;font-size:min(1em,21cqi)}
+  }
+}
+
+.dark .runnit-ghost-finish .aero-button[aria-busy]:disabled {
+  opacity:1;color:#d9faff;background:#082e4c;border-color:#76ccdf80;
+  box-shadow:inset 0 2px 6px #00182880;text-shadow:none;
+}
+
+/* Keep the verified summary in the footprint of the readback control. */
+.dark .runnit-ghost-finish .account-save-receipt {
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  min-height:48px;color:var(--aero-lime);font-weight:800;
+  background:linear-gradient(90deg,transparent,#043a56d9,transparent);
+  border-block:1px solid #87e8fa55;font-variant-numeric:tabular-nums;
+}

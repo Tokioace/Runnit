@@ -1,3 +1,4 @@
+import { isSprintDistance, type SprintDistance } from './sprintDistance.ts';
 import { raceCentiseconds } from './raceTimeDisplay.ts';
 import { calculateActivityTotals, currentLocalWeekStart, type ActivityTotals, isRecordedBy, type RaceHistoryItem, type StoredGhostSession } from './runnerHistory.ts';
 
@@ -5,14 +6,14 @@ type StatsDay = { key: string; label: string; sessions: number; measuredDistance
 type StatsOverview = {
   days: StatsDay[];
   completedDuels: number; wins: number; losses: number; ties: number;
-  ghostTrainings: number; soloTrainings: number;
+  ghostTrainings: number; soloTrainings: number; trainingDays: number;
   soloMeasuredDistanceM: number | null;
   totalRecordedDistanceM: number | null;
   weeklyMeasuredDistanceM: number | null;
   activeDaysThisWeek: number;
   currentStreak: number;
-  bestTimes: Record<50 | 75 | 100, number | null>;
-  ghostBestTimes: Record<50 | 75 | 100, number | null>;
+  bestTimes: Record<SprintDistance, number | null>;
+  ghostBestTimes: Record<SprintDistance, number | null>;
 };
 
 const finiteNonnegative = (v: number | null | undefined): v is number =>
@@ -41,9 +42,9 @@ export function calculateStatsOverview(
   totals: ActivityTotals = calculateActivityTotals(races, ghostSessions, currentLocalWeekStart(now), now.getTime())
 ): StatsOverview {
   const asOfMs = now.getTime();
-  const completed = races.filter(r=>r.completed && r.timeMs>0 && Number.isFinite(r.timeMs) &&
+  const completed = races.filter(r=>isSprintDistance(r.distanceM) && r.completed && r.timeMs>0 && Number.isFinite(r.timeMs) &&
     isRecordedBy(r.occurredAt, asOfMs));
-  const finishedGhosts = ghostSessions.filter(g=>g.run_state==='finished' &&
+  const finishedGhosts = ghostSessions.filter(g=>isSprintDistance(g.target_distance_m) && g.run_state==='finished' &&
     typeof g.elapsed_ms==='number' && Number.isFinite(g.elapsed_ms) && g.elapsed_ms>0 &&
     isRecordedBy(g.created_at, asOfMs));
 
@@ -58,6 +59,7 @@ export function calculateStatsOverview(
   const byKey = new Map(days.map(day=>[day.key,day]));
   const activeDates = new Set<string>();
   let totalDistance = 0, totalMeasurements = 0;
+  const trainingDates = new Set<string>();
   let soloDistance = 0, soloMeasurements = 0;
   const add = (stamp:string, distance:number|null|undefined) => {
     const key=dateKey(stamp);
@@ -74,6 +76,8 @@ export function calculateStatsOverview(
   completed.forEach(r=>add(r.occurredAt,r.measuredDistanceM));
   finishedGhosts.forEach(g=>{
     add(g.created_at,g.observed_distance_m);
+    const date = dateKey(g.created_at);
+    if(date)trainingDates.add(date);
     if(finiteNonnegative(g.observed_distance_m)){
       soloDistance+=g.observed_distance_m;
       soloMeasurements++;
@@ -96,18 +100,32 @@ export function calculateStatsOverview(
     ties:totals.ties,
     ghostTrainings:finishedGhosts.length,
     soloTrainings:finishedGhosts.length,
+    trainingDays:trainingDates.size,
     soloMeasuredDistanceM:soloMeasurements?soloDistance:null,
     totalRecordedDistanceM:totalMeasurements?totalDistance:null,
     weeklyMeasuredDistanceM:totals.weeklyDistanceM,
     activeDaysThisWeek:days.filter(d=>d.sessions>0).length,
     currentStreak:streak,
-    bestTimes:{50:totals.best50Ms,75:totals.best75Ms,100:totals.best100Ms},
+    bestTimes:{50:totals.best50Ms,60:totals.best60Ms,100:totals.best100Ms},
     ghostBestTimes: totals.ghostBestTimes,
   };
 }
 
 export function formatStatsDistance(distanceM: number|null|undefined): string {
   return finiteNonnegative(distanceM) ? (distanceM/1000).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})+' km' : '—';
+}
+export function weeklyGoalDisplay(distanceM: number|null, goalM: number|null) {
+  const distance=formatStatsDistance(distanceM);
+  if (!finiteNonnegative(distanceM) || !finiteNonnegative(goalM) || goalM===0)
+    return {distance, percent:null, remaining:null};
+  if (distanceM>=goalM) return {distance, percent:100, remaining:null};
+  const percent=Math.round(distanceM/goalM*100);
+  if (percent<100 && distance!==formatStatsDistance(goalM)) return {distance, percent, remaining:null};
+  // Both the percentage and the two-decimal km reading can round up
+  // before the finish. Count only whole metres crossed in this interval.
+  const gap=goalM-distanceM;
+  const remaining='Noch '+(Number.isInteger(gap)?'':'weniger als ')+Math.ceil(gap)+' m';
+  return {distance:Math.floor(distanceM).toLocaleString('de-DE')+' m', percent:99, remaining};
 }
 export function formatStatsTime(timeMs: number|null|undefined): string {
   if (!finiteNonnegative(timeMs) || timeMs===0) return '—';

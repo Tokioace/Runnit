@@ -7,7 +7,8 @@ test('ranking and profile updates synchronize the same real nickname',()=>{
  const code=read('src/hooks/useSupabaseUser.ts');
  const sql=read('supabase/migrations/20261118094751_sync_public_display_names_20261118.sql');
  assert.match(code,/supabase\.auth\.updateUser\(\{ data: \{ display_name: nickname \} \}\)/);
- assert.match(code,/\.update\(\{ username: nickname \}\)\.eq\('id', data\.user\.id\)/);
+ assert.match(code,/await accountRow\(supabase, data\.user\.id, user\.sessionSignal, signal\)/);
+ assert.match(code,/return update\(\{ username: nickname \}\)\.select\('id,username'\)/);
  assert.match(code,/synced\.error/);
  assert.match(sql,/FROM auth\.users AS a/);
  assert.match(sql,/p\.id = a\.id/);

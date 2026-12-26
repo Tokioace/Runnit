@@ -1,26 +1,45 @@
+import { raceForeground } from '../lib/raceForeground';
+import { locationPermission } from '../lib/locationPermission';
+import type { DuelRematch } from '../hooks/useDuelRematch';
+import { randomIndex } from '../lib/randomIndex';
+import { eventPath, type SprintPlan } from '../street/privatePlan';
+import { pendingTrace } from '../street/live/pendingTrace';
+import { sessionOwner, sessionSignal } from '../street/api';
+import { streetAuthPulse } from '../street/sessionPulse';
+import '../street/ui/timing.css';
+import LiveSprint from '../street/ui/LiveSprint';
+import { useSprintCheck } from '../hooks/useSprintCheck';
+import { legacySprint60 } from '../lib/legacySprint60';
+import { createDuelReplay } from '../lib/sprintGhost';
+import { useRaceCoach } from '../street/motion/useRaceCoach';
+import { duelMapEntry, isSprintDistance, requestedSprint, SPRINT_DISTANCES } from '../lib/sprintDistance.ts';
 import { formatRaceSeconds } from '../lib/raceTimeDisplay';
 import { createMeasurementLifetime } from '../lib/measurementLifetime';
-import { ghostFixOrder } from '../lib/ghostGpsReadiness';
+import { MAX_LIVE_FIX_AGE_MS } from '../lib/sprintGps';
+import { ghostFixOrder, inspectGhostGpsFix } from '../lib/ghostGpsReadiness';
 import { classifyDuelJoinError } from '../lib/duelJoinError';
 import { canReleaseUnconfirmedDuelHint } from '../lib/duelRecoveryHint';
-import { mergeDuelReadiness, clearReadyRequest, readyRequestView } from '../lib/duelReadiness';
-import { createDuelStartLatch, isDuelStartRecoverable } from '../lib/duelStartLatch';
+import { mergeDuelReadiness, clearReadyRequest, readyRequestView, readySessionFor } from '../lib/duelReadiness';
+import { createDuelStartLatch, duelStartWindowFor, isDuelStartRecoverable } from '../lib/duelStartLatch';
+import { bindDuelAccess, duelWriteAccess } from '../lib/duelWriteAccess';
 import { createDuelWriteGate } from '../lib/duelWriteGate';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import ArcadeMapLibreView from '../components/map/ArcadeMapLibreView';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { isOpenEventAvailable } from '../lib/duelExpiry.ts';
-import { LocateFixed } from 'lucide-react';
+import { Globe2, LocateFixed, LockKeyhole, MapPinOff, Play, RefreshCw } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
-import { fetchDuelClock, duelMonotonicDeadline, duelClockDiscontinuous } from '../lib/duelClock';
+import { fetchDuelClock, watchDuelClock, duelMonotonicDeadline, duelClockDiscontinuous } from '../lib/duelClock';
 import { raceMonotonicElapsedMs } from '../lib/raceClockIntegrity';
-import type { UseSupabaseUserReturn } from '../hooks/useSupabaseUser';
+import type { AuthUser, UseSupabaseUserReturn } from '../hooks/useSupabaseUser';
 import { createDuel } from '../db/createDuel';
 import { getNearbyDuels } from '../db/getNearbyDuels';
+import { watchNearbyList } from '../lib/nearbyListRefresh';
 import { joinDuel } from '../db/joinDuel';
 import { getTopGhostRuns } from '../db/getTopGhostRuns';
 import { submitDuelResult, type DuelMetrics } from '../db/submitDuelResult';
 import { readyForDuel } from '../db/readyForDuel';
+import Nav from '../street/ui/Nav';
+import '../street/challengeMap.css';
 import BottomNav from '../components/ui/BottomNav';
 import { BottomSheet } from '../components/ui/BottomSheet';
 import { LeaderboardSheet } from '../components/leaderboard/Sheet';
@@ -34,9 +53,9 @@ import { withRequestDeadline } from '../lib/requestDeadline';
 import { reconcileOpenRaces, removeRaceById, upsertRealtimeOpenRace, retainRaceSnapshot } from '../lib/reconcileOpenRaces';
 import { cancelHostedOpenDuel, cancelHostedDuelMessage, listHostedOpenDuels, type HostedOpenDuel } from '../db/cancelHostedDuel';
 import { abortMatchedDuel } from '../db/abortMatchedDuel';
-import { readActiveDuelId, rememberActiveDuelId, forgetActiveDuelId } from '../lib/activeDuelStorage';
+import { readActiveDuelId as storedDuelId, rememberActiveDuelId, forgetActiveDuelId } from '../lib/activeDuelStorage';
 import { LiveStepPeakCounter, raceStepTimestamps } from '../lib/liveStepPeaks';
-import { readPendingFinish, rememberPendingFinish, forgetPendingFinish, type PendingFinish } from '../lib/pendingDuelFinish.ts';
+import { inspectDuelRecovery, readPendingDuelId, readPendingFinish as storedFinish, rememberPendingFinish, forgetPendingFinish, type PendingFinish } from '../lib/pendingDuelFinish.ts';
 import { DuelMotionCapture, requestDuelMotionPermission, motionEventSample } from '../lib/duelMotionEvidence';
 import type { RhythmDiagnosticReader } from '../lib/rhythmRaceDiagnostic';
 import { createDuelGpsMeasurement, advanceDuelGpsMeasurement, duelGpsMetrics, resumeDuelGpsMeasurement, duelReferenceReport, type DuelReferenceReport } from '../lib/duelGpsMeasurement';
@@ -48,10 +67,35 @@ import { canHostAt, HOST_PLACEMENT_RADIUS_METERS, mapDistanceMeters, validMapPoi
 import type { HotspotTestCity } from '../lib/mapHotspotSignals';
 import ReadyLobby from '../components/race/ReadyLobby';
 import RaceCountdown, { ARCADE_COUNTDOWN_SECONDS } from '../components/race/RaceCountdown';
-import DuelFinishScreen from '../components/race/DuelFinishScreen';
+import DuelFinishScreen, { type FinishSubmissionError } from '../components/race/DuelFinishScreen';
 import { unlockRaceAudio, setRaceAudioMuted } from '../lib/arcadeRaceAudio';
 
 // Types
+const street = import.meta.env.MODE === 'street';
+
+async function requestDuelAccess(user: AuthUser) {
+  const login = street ? sessionSignal : user.sessionSignal;
+  if (!login || login.aborted) throw Object.assign(new Error('Bitte erneut anmelden.'), { code: '42501' });
+  const { data, error } = await withRequestDeadline(() => supabase.auth.getSession(), undefined, login);
+  const access = street ? { signal: login, preview: true as const } : duelWriteAccess(login, user.id, data.session);
+  if (error || login.aborted || data.session?.user.id !== user.id || !access) throw Object.assign(new Error('Bitte erneut anmelden.'), { code: '42501' });
+  return access;
+}
+
+// Even with storage disabled, reserve this document's outstanding finish
+// before discovery. The server must still confirm account, start and distance.
+function heldFinish(userId: string) {
+  return street && sessionOwner() === userId ? pendingTrace.hint(userId) : undefined;
+}
+function readActiveDuelId(userId: string) {
+  return (street ? heldFinish(userId)?.duelId : readPendingDuelId(userId)) ?? storedDuelId(userId);
+}
+function readPendingFinish(userId: string, duelId: string) {
+  const hint = heldFinish(userId);
+  return hint?.duelId === duelId ? hint : storedFinish(userId, duelId);
+}
+
+
 type Coordinates = {
   lat: number;
   lng: number;
@@ -74,6 +118,7 @@ type Player = {
 };
 
 type OpenRun = {
+  reservedPost?: number;
   id: string;
   hostUserId?: string;
   hostUsername: string;
@@ -81,7 +126,7 @@ type OpenRun = {
   location: Coordinates;
   createdAt?: string;
   expiresAt?: string;
-  targetDistanceM?: number;
+  targetDistanceM: number;
 };
 
 type CurrentUser = {
@@ -98,6 +143,7 @@ type MatchedDuelState = {
   hostReady: boolean;
   challengerReady: boolean;
   startAt: string | null;
+  awaitingSprintSupport?: boolean;
 };
 
 // German translations for Runnit
@@ -119,7 +165,7 @@ const de: TranslationDict = {
   'host.distanceLabel': 'Renndistanz',
   'host.selectDistance': 'Distanz wählen',
   'host.distance.50': '50 m Sprint',
-  'host.distance.75': '75 m Sprint',
+  'host.distance.60': '60 m Sprint',
   'host.distance.100': '100 m Sprint',
 };
 
@@ -135,22 +181,59 @@ function useI18n() {
 // report an out-of-date permission state after a setting changes.
 type LocationError = 'denied' | 'unavailable' | 'timeout' | null;
 
-function useUserLocation() {
+function useUserLocation(startSamplerActive = false, login?: AbortSignal) {
   const [coords, setCoords] = useState<Coordinates | null>(null);
   const [locationError, setLocationError] = useState<LocationError>(null);
   const [locating, setLocating] = useState(false);
+  const [lookup, setLookup] = useState(0);
   const [insecureContext, setInsecureContext] = useState(false);
   const [unsupported, setUnsupported] = useState(false);
   const watchIdRef = useRef<number | null>(null);
   const locationLifetime = useRef(createMeasurementLifetime());
   const latestFixMs = useRef<number | null>(null);
+  const [mapPin, setMapPin] = useState<Coordinates | null>(null);
+  const firstSampleAfter = useRef<number | null>(null);
+  const transientFailure = useRef(false);
+  const fallbackRead = useRef<symbol | null>(null);
+  // A GPS update can land between the countdown deadline and the first live
+  // render. Keep a short, newest-first window from this watch only.
+  const [recentFixes, setRecentFixes] = useState<Coordinates[]>([]);
+  useEffect(() => {
+    const clear = () => setRecentFixes([]);
+    document.addEventListener('visibilitychange', clear);
+    return () => document.removeEventListener('visibilitychange', clear);
+  }, []);
 
   const onSuccess = React.useCallback((pos: GeolocationPosition) => {
     const receivedAtMs = Date.now();
+    // A malformed browser timestamp cannot prove acquisition after resume.
+    // Keep waiting for a real fix and disqualify any prior start evidence.
+    if (street && (!Number.isFinite(pos.timestamp) || pos.timestamp > receivedAtMs)) {
+      setRecentFixes([]);
+      return;
+    }
     const order = ghostFixOrder(latestFixMs.current, {timestampMs: pos.timestamp}, receivedAtMs);
-    if (order.ignore) return;
+    if (order.ignore) {
+      // Chromium can deliver POSITION_UNAVAILABLE just before a successful
+      // callback whose acquisition predates that error by milliseconds.
+      // Only show a pin from this watch. Never advance the measurement
+      // watermark, refresh nearby offers, enable Ready or seed a start.
+      if (street && transientFailure.current && firstSampleAfter.current !== null &&
+          pos.timestamp >= firstSampleAfter.current && receivedAtMs - pos.timestamp <= 1000 &&
+          Number.isFinite(pos.coords.accuracy) && pos.coords.accuracy >= 0) {
+        setMapPin({
+          lat: pos.coords.latitude, lng: pos.coords.longitude,
+          accuracyMeters: pos.coords.accuracy, sampledAtMs: pos.timestamp,
+        });
+        firstSampleAfter.current = null;
+      }
+      return;
+    }
+    firstSampleAfter.current = null;
+    fallbackRead.current = null;
+    setMapPin(null);
     latestFixMs.current = order.timestampMs;
-    setCoords({
+    const fix = {
       lat: pos.coords.latitude,
       lng: pos.coords.longitude,
       accuracyMeters: pos.coords.accuracy,
@@ -159,13 +242,20 @@ function useUserLocation() {
       sampledAtMs: Number.isFinite(pos.timestamp) && Number.isFinite(receivedAtMs) &&
         pos.timestamp <= receivedAtMs ? pos.timestamp : undefined,
       receiptClockOffsetMs: receivedAtMs - performance.now(),
-    });
+    };
+    setCoords(fix);
+    setRecentFixes(previous => fix.sampledAtMs === undefined ? [] :
+      [fix, ...previous.filter(sample => receivedAtMs - (sample.sampledAtMs ?? 0) <= 3000).slice(0, 7)]);
     setLocationError(null);
     setLocating(false);
   }, []);
 
   const stopWatch = React.useCallback(() => {
     locationLifetime.current.close();
+    fallbackRead.current = null;
+    firstSampleAfter.current = null;
+    transientFailure.current = false;
+    setMapPin(null);
     const id = watchIdRef.current;
     watchIdRef.current = null;
     if (id !== null && navigator.geolocation) {
@@ -174,6 +264,12 @@ function useUserLocation() {
   }, []);
 
   const onError = React.useCallback((err: GeolocationPositionError) => {
+    setRecentFixes([]);
+    transientFailure.current = err.code === 2;
+    if (!transientFailure.current) {
+      fallbackRead.current = null;
+      setMapPin(null);
+    }
     const errorAtMs = Date.now();
     if (Number.isFinite(errorAtMs)) latestFixMs.current = Math.max(latestFixMs.current ?? -Infinity, errorAtMs);
     // Use numeric error codes documented by the Geolocation API; relying on
@@ -197,10 +293,11 @@ function useUserLocation() {
     setLocating(false);
   }, [stopWatch]);
 
-  const requestOnce = React.useCallback(() => {
-    if (typeof window === 'undefined') return;
+  const requestOnce = React.useCallback((fresh = false) => {
+    if (typeof window === 'undefined' || login?.aborted) return;
     // Retire the old watch even when the new request cannot access geolocation.
     stopWatch();
+    setRecentFixes([]);
     setUnsupported(!navigator.geolocation);
     setInsecureContext(!window.isSecureContext);
     if (!navigator.geolocation || !window.isSecureContext) {
@@ -216,16 +313,19 @@ function useUserLocation() {
     // ordering epoch. Otherwise keep the watermark across watch replacements.
     const nowMs = Date.now();
     if (latestFixMs.current !== null && latestFixMs.current > nowMs) latestFixMs.current = null;
+    if (street) firstSampleAfter.current = Math.max(nowMs, (latestFixMs.current ?? -Infinity) + 1);
+    if (fresh) latestFixMs.current = Math.max(latestFixMs.current ?? -Infinity, nowMs - 1);
     locationLifetime.current.open();
     const isLive = locationLifetime.current.capture();
     setLocationError(null);
+    setLookup(attempt => attempt + 1);
     setLocating(true);
     try {
       const id = navigator.geolocation.watchPosition(
         pos => { if (isLive()) onSuccess(pos); },
         err => { if (isLive()) onError(err); }, {
         enableHighAccuracy: true,
-        maximumAge: 3000,
+        maximumAge: fresh ? 0 : 3000,
         timeout: 20000,
       });
       if (isLive()) watchIdRef.current = id;
@@ -239,15 +339,120 @@ function useUserLocation() {
       setLocationError('unavailable');
       setLocating(false);
     }
-  }, [onSuccess, onError, stopWatch]);
+  }, [onSuccess, onError, stopWatch, login]);
 
-  React.useLayoutEffect(() => () => locationLifetime.current.close(), []);
   useEffect(() => {
-    requestOnce();
+    if (!street) requestOnce();
     return stopWatch;
   }, [requestOnce, stopWatch]);
+  const suspendLocation = React.useCallback(() => {
+    stopWatch();
+    setCoords(null);
+    setRecentFixes([]);
+    setLocating(false);
+  }, [stopWatch]);
 
-  return { coords, locationError, locating, requestOnce, insecureContext, unsupported };
+  // Auth can retire this login before the account-keyed screen unmounts.
+  React.useLayoutEffect(() => {
+    if (login?.aborted) suspendLocation();
+    else login?.addEventListener('abort', suspendLocation, { once: true });
+    return () => {
+      login?.removeEventListener('abort', suspendLocation);
+      locationLifetime.current.close();
+    };
+  }, [login, suspendLocation]);
+
+  // A stationary phone may send only the same cached position to a new
+  // watch. Ask once for uncached data if no usable response arrives.
+  useEffect(() => {
+    // A provisional pin can arrive while a cold-start read is pending.
+    // Keep that read alive. Only the start sampler takes ownership away.
+    if (startSamplerActive) fallbackRead.current = null;
+    // POSITION_UNAVAILABLE can be the only callback, even on a cold
+    // start. Retry once with the same watch. A provisional pin already
+    // owns a read and clears firstSampleAfter, so expiry isn't a retry.
+    const recoverLoss = street && locationError === 'unavailable' &&
+      (coords !== null || firstSampleAfter.current !== null) &&
+      !mapPin && !startSamplerActive && transientFailure.current && !fallbackRead.current;
+    if (!locating && !mapPin && !recoverLoss) return;
+    const isLive = locationLifetime.current.capture();
+    const watermark = latestFixMs.current;
+    let active = true;
+    const pending = () => active && isLive() && (latestFixMs.current === watermark ||
+      (recoverLoss && transientFailure.current));
+    // During a Street countdown, sampleStart owns the one-shot. An
+    // independent map fallback could overlap it after an early return.
+    // Keep pin expiry and the watch timeout in force in either case.
+    const retry = startSamplerActive || fallbackRead.current ? undefined : window.setTimeout(() => {
+      if (!pending() || document.visibilityState !== 'visible') return;
+      // A watch can report POSITION_UNAVAILABLE *during* the read. That
+      // updates the watermark and ends locating, but the same watch may
+      // still deliver an uncached fix acquired strictly after the error.
+      const read = Symbol();
+      const timeout = 7000;
+      const until = performance.now() + timeout;
+      if (street) fallbackRead.current = read;
+      const takePosition = (acquiredAt: number) => {
+        if (!street) return pending();
+        if (fallbackRead.current !== read) return false;
+        fallbackRead.current = null;
+        if (!isLive() || document.visibilityState !== 'visible' || performance.now() >= until) return false;
+        return pending() || (transientFailure.current && acquiredAt > (latestFixMs.current ?? Infinity));
+      };
+      try {
+        navigator.geolocation.getCurrentPosition(
+          pos => { if (takePosition(pos.timestamp)) onSuccess(pos); },
+          err => {
+            if (fallbackRead.current === read) fallbackRead.current = null;
+            // Permission applies to this watch even after a newer fix or
+            // a long permission prompt has invalidated the position read.
+            if (err.code === 1 && isLive()) onError(err);
+          },
+          { enableHighAccuracy: true, maximumAge: 0, timeout },
+        );
+      } catch {
+        if (fallbackRead.current === read) fallbackRead.current = null;
+      }
+    }, mapPin || recoverLoss ? 1000 : 5000);
+    if (recoverLoss) return () => { active = false; window.clearTimeout(retry); };
+    if (mapPin) {
+      const expiry = window.setTimeout(() => {
+        fallbackRead.current = null;
+        setMapPin(null);
+      }, Math.max(0, (mapPin.sampledAtMs ?? 0) + 20000 - Date.now()));
+      return () => { active = false; window.clearTimeout(retry); window.clearTimeout(expiry); };
+    }
+    // A cached duplicate counts as a browser response but cannot clear
+    // the ordering guard. Keep retry available even if the watch falls silent.
+    const deadline = window.setTimeout(() => {
+      if (!pending()) return;
+      setLocationError('timeout');
+      setLocating(false);
+    }, 20000);
+    return () => {
+      active = false;
+      window.clearTimeout(retry);
+      window.clearTimeout(deadline);
+    };
+  }, [locating, lookup, mapPin, onSuccess, onError, startSamplerActive, locationError, coords]);
+
+  // One uncached sample, still owned by the active watch. It cannot revive a
+  // retired permission, and a late callback cannot change the measured origin.
+  const sampleStart = React.useCallback(() => {
+    const isLive = locationLifetime.current.capture();
+    if (!isLive() || document.visibilityState !== 'visible') return;
+    let active = true;
+    try {
+      navigator.geolocation.getCurrentPosition(
+        pos => { if (active && isLive() && document.visibilityState === 'visible') onSuccess(pos); },
+        err => { if (active && isLive() && err.code === 1) onError(err); },
+        { enableHighAccuracy: true, maximumAge: 0, timeout: 2000 },
+      );
+    } catch { /* Leave the live watch and its real accuracy unchanged. */ }
+    return () => { active = false; };
+  }, [onSuccess, onError]);
+
+  return { coords, mapPin, recentFixes, sampleStart, locationError, locating, requestOnce, suspendLocation, insecureContext, unsupported };
 }
 
 // Utility: format seconds to 0.00s string
@@ -284,36 +489,87 @@ function colorForUsernameToHex(username: string): string {
   return colorToHex(hashStringToHsl(username || 'runner'));
 }
 
+function useStreetMapDialog(open: boolean, enabled=street) {
+  const panel = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const modal = panel.current;
+    if (!enabled || !open || !modal || !(modal instanceof HTMLDialogElement)) return;
+    if (!modal.open) modal.showModal();
+    return () => modal.close();
+  }, [open, enabled]);
+
+  return panel;
+}
+
 // Host Run Dialog
 function HostRunDialog({
+  sprintDraft,
+  streetLayout,
   open,
   onClose,
   onHost,
+  onReviewOpen,
   onDemo,
   defaultDistance,
+  plannedPeer,
+  onReviewPlan,
   selectedLocationDistance,
+  lastPosition,
+  gpsStatus,
+  refreshGps,
+  recovery,
 }: {
+  sprintDraft?: {session:AbortSignal; ready:()=>boolean};
+  streetLayout: boolean;
   open: boolean;
   onClose: () => void;
   onHost: (distanceMeters: number) => Promise<void>;
+  onReviewOpen: VoidFunction;
   onDemo: () => void;
   defaultDistance?: number;
+  plannedPeer?: string;
+  onReviewPlan?: VoidFunction;
   selectedLocationDistance?: number;
+  lastPosition?: boolean;
+  gpsStatus?: string;
+  refreshGps?: VoidFunction;
+  recovery?: { status: string; label: string; retry?: VoidFunction };
 }) {
   const { t } = useI18n();
   const [distance, setDistance] = useState<number>(defaultDistance ?? 50);
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
+  const panel = useStreetMapDialog(open, streetLayout);
+  const [checkSession, setCheckSession] = useState(false);
+  const [checkPlan, setCheckPlan] = useState(false);
+  const [checkOpen, setCheckOpen] = useState(false);
   const [hostError, setHostError] = useState<string | null>(null);
+  // A fast GPS fix can replace Retry with a public action under the finger.
+  // Don't turn the second half of a double tap into a published challenge.
+  const [retryAt, setRetryAt] = useState<number | null>(null);
+  useEffect(() => {
+    if (retryAt === null) return;
+    const timer = window.setTimeout(() => setRetryAt(null), 420);
+    return () => window.clearTimeout(timer);
+  }, [retryAt]);
 
   useEffect(() => {
     if (open) {
+      setCheckSession(false);
+      setCheckPlan(false);
+      setCheckOpen(false);
       setDistance(defaultDistance ?? 50);
       setHostError(null);
     }
   }, [open, defaultDistance]);
 
+  const unavailable = legacySprint60(distance);
+  const probeAllowed = !!(open && sprintDraft && !plannedPeer && !recovery && !checkSession && !checkPlan && !submitting);
+  const protectPublish = React.useCallback(() => setRetryAt(performance.now()), []);
+  const {phase, check} = useSprintCheck(probeAllowed && unavailable, sprintDraft?.session, protectPublish,
+    () => !!panel.current?.open && !submittingRef.current && !!sprintDraft?.ready());
   const submitHost = async () => {
+    if (unavailable) return;
     if (submittingRef.current) return;
     submittingRef.current = true;
     setSubmitting(true);
@@ -324,8 +580,21 @@ function HostRunDialog({
     } catch (error) {
       const code = typeof error === 'object' && error !== null && 'code' in error
         ? String(error.code) : '';
-      const message = error instanceof Error ? error.message.toLowerCase() : '';
-      if (code === '23505' || message.includes('aktives event') || message.includes('aktive challenge')) {
+      // PostgREST errors can be plain objects. Never print raw server details.
+      const message = typeof error === 'object' && error && 'message' in error
+        ? String(error.message).toLowerCase() : '';
+      if (!street && code === 'RUNNIT_HOST_UNCONFIRMED') {
+        setCheckOpen(true);
+        setHostError('Bestätigung fehlt. Dein Duell könnte bereits offen sein.');
+      } else if (street && (code === '401' || code === '403' || code === 'PGRST301')) {
+        setCheckSession(true);
+        setHostError('Testsitzung unterbrochen. Prüfe dein Konto, bevor du die Challenge erstellst.');
+      } else if (street && (code === '429' || code.startsWith('5') || message.includes('deadline'))) {
+        setHostError('Keine Bestätigung vom Testserver. Prüfe die Verbindung und deine offenen Rennen.');
+      } else if (plannedPeer && code==='400') {
+        setCheckPlan(true);
+        setHostError('Privater Start abgelehnt. Prüfe die Zusage im Chat.');
+      } else if (code === '23505' || message.includes('aktives event') || message.includes('aktive challenge')) {
         setHostError('Du hast bereits ein aktives Event. Beende oder storniere es, bevor du ein neues erstellst.');
       } else if (code === '42501' || message.includes('row-level security') || message.includes('permission denied')) {
         setHostError('Du hast derzeit keine Berechtigung, ein Rennen zu speichern. Bitte melde dich erneut an.');
@@ -334,7 +603,9 @@ function HostRunDialog({
       } else if (message.includes('network') || message.includes('fetch') || message.includes('timeout')) {
         setHostError('Keine Verbindung zur Datenbank. Bitte prüfe deine Internetverbindung und versuche es erneut.');
       } else {
-        setHostError('Das Rennen konnte nicht gespeichert werden. Bitte versuche es erneut.');
+        setHostError(street
+          ? 'Challenge nicht bestätigt. Prüfe unter „Liste“, ob schon ein Duell offen ist.'
+          : 'Das Rennen konnte nicht gespeichert werden. Bitte versuche es erneut.');
       }
     } finally {
       submittingRef.current = false;
@@ -343,47 +614,111 @@ function HostRunDialog({
   };
 
   if (!open) return null;
+  const Surface = streetLayout ? 'dialog' : 'section';
   return (
     <div className="runnit-host-setup-backdrop" role="presentation">
-      <section className="runnit-host-setup-panel" role="dialog" aria-modal="true" aria-labelledby="runnit-host-setup-title">
-        <header className="runnit-host-setup-top">
-          <span className="runnit-host-setup-eyebrow">RUNNIT // STREET CHALLENGE</span>
+      <Surface ref={panel} onCancel={event => {
+        event.preventDefault();
+        if (!submittingRef.current) onClose();
+      }} className="runnit-host-setup-panel" role="dialog" aria-modal="true" aria-labelledby="runnit-host-setup-title">
+        <header className="runnit-host-setup-top" data-match={(streetLayout && !plannedPeer && !hostError && !recovery) || undefined}>
+          <span className="runnit-host-setup-eyebrow" data-private={Boolean(plannedPeer)}>
+            {!streetLayout ? 'RUNNIT // STREET CHALLENGE' : plannedPeer
+              ? <><LockKeyhole size={14} aria-hidden/> Privat</>
+              : <><Globe2 size={14} aria-hidden/> Öffentlich</>}
+          </span>
           <button type="button" onClick={onClose} disabled={submitting}
             className="runnit-host-setup-close" aria-label="Rennen-Dialog schließen">✕</button>
           <h2 id="runnit-host-setup-title">1V1 <span>DUELL</span></h2>
-          <p>SETZE DEINE CHALLENGE</p>
+          {!streetLayout && <p>SETZE DEINE CHALLENGE</p>}
         </header>
-        {selectedLocationDistance !== undefined && (
-          <div className="runnit-host-setup-location">
+        {recovery && !checkSession && !submitting ? (
+          <div className="runnit-host-setup-location" data-last role="status">
             <span className="runnit-host-setup-beacon" aria-hidden="true" />
-            STARTPUNKT FIXIERT <span>· {Math.round(selectedLocationDistance)} M ENTFERNT</span>
+            {recovery.status}
+          </div>
+        ) : selectedLocationDistance !== undefined && (
+          <div className="runnit-host-setup-location" data-last={lastPosition || undefined}
+            tabIndex={streetLayout ? -1 : undefined}>
+            <span className="runnit-host-setup-beacon" aria-hidden="true" />
+            {streetLayout ? <>
+              <div>{lastPosition ? 'LETZTER GPS-PUNKT' : 'STARTPUNKT FIXIERT'}
+                <span className="st-pin-detail">{Math.round(selectedLocationDistance)} m entfernt</span>
+              </div>
+              {refreshGps && !checkSession && !checkPlan ?
+                <button type="button" className="st-pin-refresh" disabled={submitting}
+                  aria-label={gpsStatus+' · GPS aktualisieren'} onClick={event => {
+                    event.currentTarget.parentElement?.focus({preventScroll:true});
+                    setRetryAt(performance.now());
+                    refreshGps();
+                  }}>
+                  <RefreshCw size={16} aria-hidden/> GPS
+                </button> : <b role="status">{gpsStatus}</b>}
+            </> : <>STARTPUNKT FIXIERT <span>· {Math.round(selectedLocationDistance)} M ENTFERNT</span></>}
           </div>
         )}
         <div className="runnit-host-setup-section">
+          {plannedPeer ? <div className="st-private-sprint">
+            <span>Du vs. <bdi>{plannedPeer}</bdi></span>
+            <strong>{distance} m</strong>
+          </div> : <>
           <div className="runnit-host-setup-heading">
             <label id="runnit-host-distance-label">{t('host.distanceLabel').toUpperCase()}</label>
-            <small>01 / DISTANZ</small>
+            {!streetLayout && <small>01 / DISTANZ</small>}
           </div>
           <div className="runnit-host-setup-distances" role="group" aria-labelledby="runnit-host-distance-label">
-            {[50, 75, 100].map(value => (
-              <button type="button" key={value} disabled={submitting}
+            {SPRINT_DISTANCES.map(value => {
+              const trainingOnly = legacySprint60(value);
+              return <button type="button" key={value} disabled={submitting || checkOpen || (trainingOnly && !probeAllowed)}
                 aria-pressed={distance === value}
+                data-training-only={trainingOnly || undefined}
+                aria-label={trainingOnly ? '60 m · 1v1 nicht bestätigt' : undefined}
                 className={distance === value ? 'is-selected' : ''}
                 onClick={() => setDistance(value)}>
+                {trainingOnly && <LockKeyhole size={14} aria-hidden/>}
                 <strong>{value}</strong><span>M</span>
-              </button>
-            ))}
+              </button>;
+            })}
           </div>
-          <p className="runnit-host-setup-note">OFFENE CHALLENGE · 60 MINUTEN ZEIT FÜR EINEN GEGNER. NUR EIN AKTIVES EVENT PRO USER.</p>
+          </>}
+          {unavailable && <p role="status" id="runnit-training-only" className="runnit-host-setup-note">
+            {probeAllowed && phase==='checking' ? '60 m werden geprüft …' :
+              probeAllowed && phase==='offline' ? 'Offline · Verbinde dich und prüfe erneut.' :
+              probeAllowed && phase==='unconfirmed' ? '60 m sind weiterhin nicht bestätigt.' :
+              'Der Server hat 1v1 für 60 m noch nicht bestätigt.'}
+          </p>}
+          {!checkPlan && !checkOpen && !unavailable && <p className="runnit-host-setup-note">{plannedPeer
+            ? 'Nur ihr beide seht den Startpunkt. Max. 60 Min.':streetLayout
+            ? 'Startpunkt 60 Min. öffentlich sichtbar. Ein Duell pro Runner.'
+            : 'OFFENE CHALLENGE · 60 MINUTEN ZEIT FÜR EINEN GEGNER. NUR EIN AKTIVES EVENT PRO USER.'}</p>}
         </div>
         {hostError && <p role="alert" className="runnit-host-setup-error">{hostError}</p>}
+        {checkOpen ? <button type="button" key="review-open" className="runnit-host-setup-create"
+          onClick={onReviewOpen}>OFFENE RENNEN PRÜFEN</button> :
+        checkPlan && onReviewPlan ? <button type="button" key="review" className="runnit-host-setup-create"
+          onClick={onReviewPlan}>TERMIN PRÜFEN ›</button> :
+        checkSession ? <button type="button" className="runnit-host-setup-create"
+          onClick={() => plannedPeer?window.location.reload():window.location.replace('/map?distance=' + distance)}>KONTO PRÜFEN ›</button> :
+        recovery && !submitting ? <button type="button" key="recover" className="runnit-host-setup-create uppercase"
+          aria-label={recovery.label} disabled={!recovery.retry} onClick={() => {
+            setRetryAt(performance.now());
+            setHostError(null);
+            recovery.retry?.();
+          }}>{recovery.label}</button> :
+        unavailable && probeAllowed ? <button type="button" key="check60" className="runnit-host-setup-create"
+          data-training-only aria-describedby="runnit-training-only" disabled={phase==='checking' || retryAt!==null}
+          onClick={check}><RefreshCw size={17} aria-hidden/>60 m · Server prüfen</button> :
         <button type="button" className="runnit-host-setup-create" onClick={() => { void submitHost(); }}
-          disabled={submitting}>{submitting ? 'RENNEN WIRD GESPEICHERT …' : 'CHALLENGE ERSTELLEN  ›'}</button>
+          data-training-only={unavailable || undefined}
+          aria-describedby={unavailable ? 'runnit-training-only' : undefined}
+          disabled={submitting || retryAt !== null || (!street && streetLayout && lastPosition) || unavailable}>
+          {unavailable ? <><LockKeyhole size={16} aria-hidden/> 60 M · NICHT BESTÄTIGT</> :
+            submitting ? 'RENNEN WIRD GESPEICHERT …' : !street && streetLayout && lastPosition ? 'AKTUELLES GPS NÖTIG' : plannedPeer?'PRIVAT EINLADEN ›':'CHALLENGE ERSTELLEN  ›'}</button>}
         <div className="runnit-host-setup-bottom">
-          <button type="button" onClick={onClose} disabled={submitting}>ABBRECHEN</button>
-          <button type="button" onClick={onDemo} disabled={submitting}>SIMULATION TESTEN ↗</button>
+          <button type="button" onClick={onClose} disabled={submitting}>{checkOpen ? 'SCHLIESSEN' : 'ABBRECHEN'}</button>
+          {!streetLayout && <button type="button" onClick={onDemo} disabled={submitting}>SIMULATION TESTEN ↗</button>}
         </div>
-      </section>
+      </Surface>
     </div>
   );
 }
@@ -554,29 +889,101 @@ function AuthModal({
   );
 }
 
+function mapGpsQuality(coords: Coordinates | null, at: number) {
+  return inspectGhostGpsFix(coords ? {
+    latitude: coords.lat, longitude: coords.lng,
+    timestampMs: coords.sampledAtMs ?? NaN, accuracyM: coords.accuracyMeters ?? NaN,
+  } : null, at);
+}
+
+// A stationary phone can go silent without an error callback. Expire the
+// displayed accuracy once for both the map and its lobby, without GPS polling.
+function useDisplayedGps(coords: Coordinates | null) {
+  const [, update] = useState(0);
+  const fix = mapGpsQuality(coords, Date.now());
+  useEffect(() => {
+    if (!coords || fix.issue !== 'ready') return;
+    const timer = window.setTimeout(() => update(n => n + 1),
+      Math.max(0, (coords.sampledAtMs ?? 0) + MAX_LIVE_FIX_AGE_MS + 1 - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [coords, fix.issue]);
+  return fix;
+}
+
+function DuelGpsSignal({ fix, problem, retry }: {
+  fix: ReturnType<typeof mapGpsQuality>; problem: string | null; retry?: VoidFunction;
+}) {
+  const accuracy = fix.accuracyM === null ? '' : '± ' + Math.ceil(fix.accuracyM) + ' m';
+  const ready = !problem && fix.issue === 'ready';
+  const status = problem ?? (ready ? 'GPS ' + accuracy :
+    fix.issue === 'poor-accuracy' ? accuracy + ' · ungenau' :
+    fix.issue === 'stale' ? 'GPS veraltet' : 'GPS ausstehend');
+  if (!ready && retry) return <button type="button" className="st-duel-gps" data-ready="false"
+    aria-label="GPS erneut prüfen" aria-describedby="duel-gps-cause" onClick={retry}>
+    <b id="duel-gps-cause">{status}</b>
+    <em>↻ Erneut prüfen</em>
+  </button>;
+  return <span className="st-duel-gps" data-ready={ready}>{status}</span>;
+}
+
 // Main Screen
-export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
+export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { auth: UseSupabaseUserReturn; plan?: SprintPlan; onRematch?:(draft:DuelRematch)=>void; confirmedCity?: string }) {
   const navigate = useNavigate();
-  const { coords: userCoords, locationError, locating, requestOnce, insecureContext, unsupported } = useUserLocation();
+  const mapEntry = useLocation();
+  // Legacy links use the same presentation in place. Only the build mode
+  // controls the isolated preview's client and demo behavior.
+  const streetRace = true;
+  const [matchOverlay, setMatchOverlay] = useState<{ duelId: string; startsAt: number; targetDistanceM: number; measurementStartedAt?: number; monotonicDeadline: number; clockEpochOffsetMs: number; lobby?: MatchedDuelState; usesDeviceClock?: boolean } | null>(null);
+  const countdownDeadline = street && matchOverlay?.lobby ? matchOverlay.monotonicDeadline : null;
+  const { coords, mapPin, recentFixes, sampleStart, locationError, locating, requestOnce: locate, suspendLocation, insecureContext, unsupported } =
+    useUserLocation(countdownDeadline !== null, street ? sessionSignal : auth.user?.sessionSignal);
+  const [sessionProblem, setSessionProblem] = useState(false);
+  const [sessionChecking, setSessionChecking] = useState(false);
+  const retrySession = useRef<VoidFunction | null>(null);
+  const requestOnce = () => retrySession.current ? retrySession.current() : locate(street);
+  const userCoords = validMapPoint(coords) ? coords : null;
+  const provisional = street && !userCoords && locationError === 'unavailable' && validMapPoint(mapPin) ? mapPin : null;
+  const candidate = locationError || locating ? null : recentFixes[0] ?? null;
+  const displayedGps = useDisplayedGps(streetRace ? candidate : null);
+  const oldPin = Boolean(streetRace && userCoords && displayedGps.issue !== 'ready');
+  const locationProblem = sessionProblem ? 'Sitzung nicht bestätigt. Prüfe deine Verbindung und versuche es erneut.'
+    : insecureContext || unsupported ? locationPermission().unavailable
+    : locationError === 'denied' ? locationPermission().detail
+    : locationError === 'timeout' ? 'Kein neues GPS-Signal. Geh ins Freie und versuche es erneut.'
+    : provisional ? 'Start wartet auf aktuelles GPS.'
+    : locationError || coords && !userCoords ? 'Standort nicht verfügbar. Prüfe die Ortungsdienste und versuche es im Freien erneut.'
+    : null;
+  const accuracy = userCoords?.accuracyMeters;
+  const gpsStatus = sessionProblem ? 'GPS pausiert' : locating ? 'GPS wird gesucht …'
+    : provisional ? 'Kartenpunkt ± ' + Math.ceil(provisional.accuracyMeters!) + ' m'
+    : locationProblem ? userCoords ? 'Letzter Standort' : 'GPS nicht verfügbar'
+    : oldPin ? displayedGps.issue === 'poor-accuracy' ? 'GPS ungenau' : 'Letzter Standort'
+    : userCoords ? (accuracy != null && Number.isFinite(accuracy) && accuracy >= 0
+      ? 'GPS ± ' + Math.ceil(accuracy) + ' m' : 'Standort ermittelt')
+    : 'Noch kein Standort ermittelt';
+  const hostFix = useRef(candidate);
+  hostFix.current = candidate;
   const liveUserCoordsRef = useRef(userCoords);
   liveUserCoordsRef.current = userCoords;
   const { user: authUser, signIn, signUp, signOut } = auth;
+  const invited = Boolean(plan && plan.peer === authUser?.id);
 
-  // Neutral global overview when neither permission nor network IP lookup succeeds.
   // Do not suggest a real user location without a valid location fix.
   const defaultCenter = useMemo<Coordinates>(() => ({ lat: 22, lng: 0 }), []);
-  const [ipCoords, setIpCoords] = useState<Coordinates | null>(null);
   const [recenterTick, setRecenterTick] = useState(0);
-  const center = userCoords ?? ipCoords ?? defaultCenter;
-  const initialZoom = userCoords ? 14 : ipCoords ? 12 : 2;
+  const center = userCoords ?? defaultCenter;
+  const initialZoom = userCoords ? 14 : 2;
   // CARTO returns watermarked tiles without an API key (HTTP success), so
   // tileerror never fires. Use the OSM standard style for our small beta.
   const [tileRetryCount, setTileRetryCount] = useState(0);
   const [mapTilesUnavailable, setMapTilesUnavailable] = useState(false);
 
   const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
+  // No city is supplied by the current routes. Never infer one from a link or the map camera.
+  const cityName = confirmedCity?.trim() || null;
   const [ghostOpen, setGhostOpen] = useState(false);
   const [hostOpen, setHostOpen] = useState(false);
+  const [hostRecheck, setHostRecheck] = useState(0);
   const [hostLocation, setHostLocation] = useState<Coordinates | null>(null);
   const [raceNotice, setRaceNotice] = useState<string | null>(null);
   // Only genuine user actions create a notice; dismiss automatically so a
@@ -588,7 +995,6 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
   }, [raceNotice]);
   const [authOpen, setAuthOpen] = useState(false);
   const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
-  const [cityName, setCityName] = useState<string | null>(null);
 
   const [players, setPlayers] = useState<Player[]>([]);
   const [openRuns, setOpenRuns] = useState<OpenRun[]>([]);
@@ -596,7 +1002,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
   const [wideMapView, setWideMapView] = useState(false);
   // The synthetic load test is opt-in via ?hotspotDemo=1, off for all normal
   // visitors. No synthetic race/player/match is persisted or queried.
-  const hotspotTestAvailable = typeof window !== 'undefined' &&
+  const hotspotTestAvailable = !street && typeof window !== 'undefined' &&
     new URLSearchParams(window.location.search).get('hotspotDemo') === '1';
   const [hotspotDemoEnabled, setHotspotDemoEnabled] = useState(hotspotTestAvailable);
   // The map stays visible by default. An explicit chip opens this test-only HUD.
@@ -608,6 +1014,30 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
   const [arcadeMapView, setArcadeMapView] = useState<ArcadeMapView>(() =>
     typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('view') === 'list'
       ? 'list' : 'map');
+  const selectMapView = (view: ArcadeMapView) => {
+    setArcadeMapView(view);
+    // A cold list link is also the history entry restored by the demo.
+    // Keep its distance and any other navigation context on the way back.
+    const params = new URLSearchParams(mapEntry.search);
+    if (view === 'map' && params.get('view') === 'list') {
+      params.delete('view');
+      navigate({pathname: mapEntry.pathname, search: params.toString(), hash: mapEntry.hash},
+        {replace: true, state: mapEntry.state, preventScrollReset: true});
+    }
+  };
+  // The account list needs GPS and duel discovery, but no WebGL worker or tiles.
+  // Once opened, keep the same map mounted so list visits preserve its camera.
+  const [ArcadeMapLibreView, setMapRenderer] = useState<typeof import('../components/map/ArcadeMapLibreView').default>();
+  useEffect(() => {
+    if (ArcadeMapLibreView || mapTilesUnavailable || (!street && arcadeMapView === 'list')) return;
+    let active = true;
+    void import('../components/map/ArcadeMapLibreView').then(({ default: View }) => {
+      if (active) setMapRenderer(() => View);
+    }, () => {
+      if (active) setMapTilesUnavailable(true);
+    });
+    return () => { active = false; };
+  }, [ArcadeMapLibreView, arcadeMapView, mapTilesUnavailable]);
   const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
   // Own live lobby is visible even when its map popup is closed or GPS changes.
   const [hostedOpenDuels, setHostedOpenDuels] = useState<HostedOpenDuel[]>([]);
@@ -615,50 +1045,187 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
   const hostedCreationRevisionRef = useRef(0);
   const requestHostedDiscoveryRef = useRef<(() => void) | null>(null);
   const requestRegionalDiscoveryRef = useRef<(() => void) | null>(null);
+  const [loadingHosted, setLoadingHosted] = useState(true);
   const [hostedDuelsLoadError, setHostedDuelsLoadError] = useState(false);
+  // Empty initial arrays are not confirmation that a demo detour is safe.
+  // Reuse the two account-scoped reads already required by the map.
+  const [previewHostChecked, setPreviewHostChecked] = useState<string | null>(null);
+  const [previewMatchClear, setPreviewMatchClear] = useState<string | null>(null);
+  // Realtime can arrive during an older, empty discovery read and before
+  // React removes the Link. Invalidate only the detour, never a race read.
+  const previewRevisionRef = useRef(0);
   const [cancelConfirmation, setCancelConfirmation] = useState<HostedOpenDuel | null>(null);
+  const cancelPanel = useStreetMapDialog(Boolean(cancelConfirmation));
+  const CancelSurface = street ? 'dialog' : 'section';
+  const keepHostedRun = () => {
+    if (cancelHostedPendingRef.current) return;
+    setCancelConfirmation(null);
+    setCancelError(null);
+  };
   const [cancelError, setCancelError] = useState<string | null>(null);
   const [cancellingRunId, setCancellingRunId] = useState<string | null>(null);
   const cancelHostedPendingRef = useRef(false);
   const [, setLoadingGhosts] = useState(false);
   const [loadingDuels, setLoadingDuels] = useState(false);
+  const [discoveryFailed, setDiscoveryFailed] = useState(false);
   const [realtimeConnected, setRealtimeConnected] = useState(false);
   const discoveryLoadedRef = useRef(false);
-  const [discoveryCoords, setDiscoveryCoords] = useState<Coordinates | null>(null);
+  const [discoveryCoords, setDiscoveryCoords] = useState<(Coordinates & { lifetime?: AbortSignal }) | null>(null);
+  const hostedMarker = useRef<string>();
+  const markerIds = useRef<string[]>([]);
+  const offerRevision = useRef(0);
+  const nearbyFlight = useRef<AbortSignal | null>(null);
+  useEffect(() => {
+    if (!street) return;
+    hostedMarker.current = authUser ? hostedOpenDuels.find(run => run.hostUserId === authUser.id)?.id ??
+      openRuns.find(run => run.hostUserId === authUser.id)?.id : undefined;
+    markerIds.current = authUser ? [
+      ...openRuns.filter(run => run.hostUserId !== authUser.id).map(run => run.id),
+      ...regionalRuns.map(run => run.id),
+    ] : [];
+  }, [openRuns, regionalRuns, hostedOpenDuels, authUser?.id]);
+  const discoveryLifetime = useRef<AbortController | null>(null);
+  // Street's account may change in a different tab while this map sleeps.
+  // Retire GPS and nearby work immediately, before any queued callbacks.
+  // On return neither a cached fix nor a late account check may restart it.
+  useEffect(() => {
+    if (!street || !authUser) return;
+    let away = false;
+    const checking = createMeasurementLifetime();
+    let requireFresh = false;
+    const retry = () => {
+      requireFresh = true;
+      void resume();
+    };
+    const suspend = () => {
+      requireFresh = true;
+      checking.close();
+      // Keep GO audio and the start sampler suspended until the same
+      // account is confirmed on return, including a bfcache pagehide.
+      setSessionChecking(true);
+      retrySession.current = retry;
+      discoveryLifetime.current?.abort();
+      liveUserCoordsRef.current = null;
+      setDiscoveryCoords(null);
+      suspendLocation();
+    };
+    const activate = () => {
+      retrySession.current = null;
+      setSessionProblem(false);
+      discoveryLifetime.current = new AbortController();
+      locate(requireFresh);
+    };
+    const resume = async () => {
+      if (!retrySession.current || checking.isActive() || away || document.visibilityState !== 'visible') return;
+      checking.open();
+      setSessionChecking(true);
+      const current = checking.capture();
+      try {
+        const { data, error } = await supabase.auth.getSession();
+        if (!current() || document.visibilityState !== 'visible') return;
+        if (error || data.session?.user.id !== authUser.id) setSessionProblem(true);
+        else activate();
+      } catch {
+        if (current()) setSessionProblem(true);
+      } finally {
+        if (current()) {
+          checking.close();
+          setSessionChecking(false);
+        }
+      }
+    };
+    const onVisibility = () => document.visibilityState === 'visible' ? void resume() : suspend();
+    const hide = () => { away = true; suspend(); };
+    const restore = () => { away = false; void resume(); };
+    const accountChanged = (event: StorageEvent) => {
+      // Another visible window can log out without a visibility transition.
+      if (event.key !== streetAuthPulse) return;
+      suspend();
+      void resume();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', hide);
+    window.addEventListener('pageshow', restore);
+    window.addEventListener('online', resume);
+    window.addEventListener('storage', accountChanged);
+    // Returning via the dock can remount the map while the parent still
+    // has a runner from before an offline check. Verify the cookie again.
+    retrySession.current = retry;
+    if (document.visibilityState === 'visible') void resume();
+    else suspend();
+    return () => {
+      checking.close();
+      discoveryLifetime.current?.abort();
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', hide);
+      window.removeEventListener('pageshow', restore);
+      window.removeEventListener('online', resume);
+      window.removeEventListener('storage', accountChanged);
+    };
+  }, [authUser?.id, locate, suspendLocation]);
+
   const [discoveryRefreshTick, setDiscoveryRefreshTick] = useState(0);
-  const [finishSubmissionError, setFinishSubmissionError] = useState<string | null>(null);
+  const [finishSubmissionError, setFinishSubmissionError] = useState<FinishSubmissionError>(null);
+  const [unsavedFinishId, setUnsavedFinishId] = useState<string | null>(null);
   const latestFinishPayloadRef = useRef<PendingFinish | null>(null);
   const finishSubmittingRef = useRef<PendingFinish | null>(null);
   const duelWriteGate = useRef(createDuelWriteGate());
-  // App keys this screen by account. Retire the old instance synchronously
-  // during unmount, even before passive subscription cleanup runs.
+  // Auth may replace a login before React commits the next keyed instance.
+  // Fence late writes, recovery reads and Realtime synchronously on abort.
   const finishAccountRef = useRef<string | null>(authUser?.id ?? null);
   React.useLayoutEffect(() => {
     finishAccountRef.current = authUser?.id ?? null;
-    return () => { finishAccountRef.current = null; };
-  }, [authUser?.id]);
-  const [matchOverlay, setMatchOverlay] = useState<{ duelId: string; startsAt: number; targetDistanceM: number; measurementStartedAt?: number; monotonicDeadline: number; clockEpochOffsetMs: number; lobby?: MatchedDuelState } | null>(null);
+    const session = authUser?.sessionSignal;
+    const retire = () => { finishAccountRef.current = null; };
+    if (session?.aborted) retire();
+    else session?.addEventListener('abort', retire, {once:true});
+    return () => {
+      session?.removeEventListener('abort', retire);
+      retire();
+    };
+  }, [authUser?.id, authUser?.sessionSignal]);
   const lobbyClockRef = useRef<{ accountId: string; duelId: string; sample: NonNullable<Awaited<ReturnType<typeof fetchDuelClock>>> } | null>(null);
+  const [clockWarning, setClockWarning] = useState<{ accountId: string; duelId: string } | null>(null);
   const [matchedDuel, setMatchedDuel] = useState<MatchedDuelState | null>(null);
   const [dismissedMatchId, setDismissedMatchId] = useState<string | null>(null);
-  const [readyBusyDuelId, setReadyBusy] = useState<string | null>(null);
-  const [readyErrorForDuel, setReadyError] = useState<{ duelId: string; message: string } | null>(null);
+  const [readySession] = useState(() => readySessionFor(street ? undefined : authUser?.sessionSignal));
+  const { setReadyBusy, setReadyError } = readySession;
+  const { busy: readyBusyDuelId, error: readyErrorForDuel } = React.useSyncExternalStore(
+    readySession.subscribe, readySession.snapshot);
   const ownReady = matchedDuel !== null && (matchedDuel.hostUserId === authUser?.id
     ? matchedDuel.hostReady : matchedDuel.challengerReady);
-  const { busy: readyBusy, error: readyError } = readyRequestView(
+  const { busy: readyBusy, error: readyRequestError } = readyRequestView(
     matchedDuel?.id ?? null, ownReady, readyBusyDuelId, readyErrorForDuel);
+  // A slow list request can otherwise occupy the entire countdown. A
+  // local Ready attempt only affects where we read, never who is ready.
+  const readyLobbyId = !street && matchedDuel && matchedDuel.startAt === null &&
+    (ownReady || readyBusy || readyRequestError) ? matchedDuel.id : null;
   const [raceSoundEnabled, setRaceSoundEnabled] = useState(true);
-  useEffect(() => { setRaceAudioMuted(!raceSoundEnabled); }, [raceSoundEnabled]);
+  React.useLayoutEffect(() => { setRaceAudioMuted(!raceSoundEnabled); }, [raceSoundEnabled]);
+  React.useLayoutEffect(() => () => setRaceAudioMuted(false), []);
   const [matchedNames, setMatchedNames] = useState<Record<string, string>>({});
   const joiningRunRef = useRef<string | null>(null);
+  // Keep the tap lock while authorization is in progress. Once invalidated,
+  // even a new open offer with the same ID requires another deliberate tap.
+  const checkingOffer = useRef<OpenRun | null>(null);
   const hostingRunPendingRef = useRef(false);
   const matchStartHandledRef = useRef<string | null>(null);
   const duelStartLatch = useRef(createDuelStartLatch());
+  const [startWindow] = useState(() => duelStartWindowFor(street ? sessionSignal : authUser?.sessionSignal));
   // The account-keyed screen must reserve the saved duel before Realtime
   // or discovery can replace it. Storage is a recovery hint, not a server result.
   const [initialActiveDuelId] = useState(() => authUser ? readActiveDuelId(authUser.id) : null);
   const activeDuelIdRef = useRef<string | null>(initialActiveDuelId);
   const unconfirmedRecoveryHintRef = useRef<string | null>(initialActiveDuelId);
+  // Only a real account can recover a saved, still-unverified finish here.
+  // Never present its time as an accepted result or retry the write on tap.
+  const [recoveredFinishId, setRecoveredFinishId] = useState(() =>
+    !street && authUser && initialActiveDuelId && readPendingDuelId(authUser.id) === initialActiveDuelId
+      ? initialActiveDuelId : null);
+  const [finishHold, setFinishHold] = useState(() =>
+    !street && authUser ? inspectDuelRecovery(authUser.id).hold : null);
+  const [checkingFinish, setCheckingFinish] = useState(false);
+  const checkRecoveryRef = useRef<(() => Promise<void>) | null>(null);
   const recoveryRevisionRef = useRef(0);
   const requestMatchRecoveryRef = useRef<(() => void) | null>(null);
   // Ignore late Realtime/poll responses for duels confirmed as terminated.
@@ -668,12 +1235,115 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
   const knownNonOpenRunIdsRef = useRef<Set<string>>(new Set());
   // Completed results remain visible until closed, but their lobby is already retired.
   const completedDuelIdsRef = useRef<Set<string>>(new Set());
+  // A second tab can save a time between mount, discovery and a socket
+  // event. A pending finish outranks a bare hint, never a confirmed race.
+  const reserveStoredDuel = React.useCallback(() => {
+    if (street || !authUser || finishAccountRef.current !== authUser.id ||
+        activeDuelIdRef.current !== unconfirmedRecoveryHintRef.current) return;
+    // Keep the reservation through clock changes and unreadable storage.
+    const {pending, hint, hold} = inspectDuelRecovery(authUser.id);
+    setFinishHold(hold);
+    if (hold) return hold;
+    const id = pending ?? activeDuelIdRef.current ?? hint;
+    if (!id || endedDuelIdsRef.current.has(id)) return;
+    activeDuelIdRef.current = id;
+    unconfirmedRecoveryHintRef.current = id;
+    setRecoveredFinishId(pending);
+  }, [authUser?.id]);
   const [race, setRace] = useState<
     | { status: 'idle' }
     | { status: 'countdown'; duelId: string; startsAt: number; targetDistanceM: number }
     | { status: 'running'; duelId: string; startedAt: number; measurementStartedAt?: number; clockEpochOffsetMs: number; targetDistanceM: number }
     | { status: 'finished'; duelId: string; startedAt: number; endedAt: number; targetDistanceM: number; referenceReport?: DuelReferenceReport; rhythmDiagnosticReader?: RhythmDiagnosticReader }
   >({ status: 'idle' });
+  // Keep the exact check through GO. A stale list of open matches must
+  // not delay an opponent's abort or hide a missing acknowledgement.
+  const directDuelId = !street && (race.status === 'countdown' || race.status === 'running') &&
+    !race.duelId.startsWith('demo-run-') ? race.duelId : readyLobbyId;
+  const replayId = race.status === 'idle' ? null : race.duelId;
+  const replay = useMemo(() => streetRace && replayId ? createDuelReplay() : null, [streetRace, authUser?.id, replayId]);
+  const lastCandidate = useRef(candidate);
+  React.useLayoutEffect(() => { lastCandidate.current = candidate; }, [candidate]);
+  // A resumed watch can still be searching at GO. Its general five-second
+  // fallback is too late here. Only a blocked session or permission should
+  // suspend the countdown sampler, not the lack of a first location callback.
+  const startSampleBlocked = sessionChecking || sessionProblem || locationError === 'denied';
+  useEffect(() => {
+    if (countdownDeadline === null || startSampleBlocked) return;
+    // A stationary phone may stop reporting during the ten-second countdown.
+    // Ask once per foreground stretch, and only if the existing sample cannot
+    // qualify at GO. Never use the cached map pin across a visibility change.
+    let stop: (() => void) | undefined;
+    let timer: number;
+    const schedule = () => {
+      window.clearTimeout(timer);
+      stop?.();
+      if (document.visibilityState !== 'visible') return;
+      timer = window.setTimeout(() => {
+        const remaining = countdownDeadline - performance.now();
+        if (remaining <= 0 || retrySession.current || document.visibilityState !== 'visible' ||
+            mapGpsQuality(lastCandidate.current, Date.now() + remaining).issue === 'ready') return;
+        stop = sampleStart();
+      }, Math.max(0, countdownDeadline - performance.now() - 2100));
+    };
+    document.addEventListener('visibilitychange', schedule);
+    schedule();
+    return () => {
+      document.removeEventListener('visibilitychange', schedule);
+      window.clearTimeout(timer);
+      stop?.();
+    };
+  }, [countdownDeadline, sampleStart, startSampleBlocked]);
+  // The modal hides the map controls. Reuse the guarded fresh request here.
+  // During countdown the start sampler owns acquisition, so only show status.
+  const gpsProblem = sessionProblem ? 'GPS pausiert' : insecureContext ? 'HTTPS nötig'
+    : unsupported ? 'Kein GPS' : locating ? 'GPS-Suche …'
+    : locationError === 'denied' ? 'GPS gesperrt' : locationError === 'timeout' ? 'GPS-Zeitlimit'
+    : locationError ? 'Kein Signal' : null;
+  // Readiness is still an explicit server operation. While a fix can
+  // improve during countdown, a denied permission cannot be sampled at GO.
+  // A match from an older client can still be cancelled or have a stored
+  // finish recovered. It must not trigger a new Ready gesture or sensor prompt.
+  const archivedLobby = matchedDuel !== null && !isSprintDistance(matchedDuel.targetDistanceM);
+  const trainingOnly = matchedDuel !== null && legacySprint60(matchedDuel.targetDistanceM);
+  // A lost write can still have committed. Keep abort and navigation available
+  // while a new exact read checks whether another gesture would duplicate it.
+  const pendingReady = !street && readyRequestError && readyErrorForDuel?.check ? readyErrorForDuel : null;
+  const readyHold = archivedLobby ? 'Duell beenden'
+    : trainingOnly ? '1v1 nicht bestätigt'
+    : pendingReady ? 'Status wird geprüft'
+    : sessionChecking || sessionProblem ? 'Sitzung prüfen'
+    : insecureContext ? 'HTTPS erforderlich'
+    : unsupported ? 'Standort nicht verfügbar'
+    : locationError === 'denied' ? 'Standort gesperrt'
+    : locating ? 'GPS wird gesucht …' : undefined;
+  const gpsUncertain = !!gpsProblem || displayedGps.issue !== 'ready';
+  const readyHint = archivedLobby ? 'Dieses Duell kann nicht gestartet werden. Bitte Duell abbrechen.'
+    : trainingOnly ? '1v1 für 60 m ist noch nicht bestätigt. Server in der Rangliste prüfen.'
+    : sessionChecking ? 'Sitzung wird geprüft.'
+    : sessionProblem ? 'Oben erneut prüfen.'
+    : locationError === 'denied' ? 'Standort in den Einstellungen erlauben.'
+    : insecureContext || unsupported ? 'Standort nicht verfügbar.'
+    : locating ? 'Warte auf GPS.'
+    : gpsUncertain ? 'GPS am Start noch unsicher.' : undefined;
+  // The original lobby replaces the button label after an earlier Ready.
+  const readyError = !street && ownReady && archivedLobby ? readyHint : readyRequestError;
+  const gpsSignal = streetRace ? <DuelGpsSignal fix={displayedGps} problem={gpsProblem}
+    retry={!matchOverlay && !locating && !insecureContext && !unsupported
+      ? requestOnce : undefined}/> : null;
+  const lobbyHint = clockWarning && clockWarning.accountId === authUser?.id &&
+    clockWarning.duelId === matchedDuel?.id && matchedDuel.startAt === null && !archivedLobby && !trainingOnly
+    ? [readyHint, 'Ohne Zeitabgleich könnt ihr versetzt starten.'].filter(Boolean).join(' ')
+    : readyHint;
+  // The host modal hides the map's recovery controls. Keep the chosen point
+  // and distance through a wake-up check. Retrying must never submit a duel.
+  const hostRecovery = !streetRace || !hostOpen || userCoords ? undefined
+    : sessionChecking ? { status: 'GPS pausiert · Startpunkt bleibt gewählt', label: 'Sitzung wird geprüft …' }
+    : sessionProblem ? { status: 'Sitzung nicht bestätigt · GPS pausiert', label: 'Sitzung erneut prüfen', retry: requestOnce }
+    : (insecureContext || unsupported) && locationProblem ? { status: locationProblem, label: 'GPS nicht verfügbar' }
+    : locating ? { status: 'Startpunkt bleibt gewählt', label: 'GPS wird gesucht …' }
+    : { status: locationError === 'denied' ? locationPermission().short : 'Kein GPS-Signal · Geh ins Freie',
+        label: 'GPS erneut prüfen', retry: requestOnce };
   // Browser motion and GPS callbacks can be suspended when iOS locks the screen.
   // Keep it awake for the entire countdown and race, not just the step sampler.
   const wakeStatus = useScreenWakeLock(Boolean(matchOverlay) || race.status === 'countdown' || race.status === 'running');
@@ -693,6 +1363,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
   const clearLocalFinishState = React.useCallback((duelId: string) => {
     if (latestFinishPayloadRef.current?.duelId === duelId) latestFinishPayloadRef.current = null;
     setFinishSubmissionError(null);
+    setUnsavedFinishId(id => id === duelId ? null : id);
   }, []);
 
   const resetRaceForDuel = React.useCallback((duelId: string) => {
@@ -712,6 +1383,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     unconfirmedRecoveryHintRef.current = null;
     forgetActiveDuelId(authUser.id, duelId);
     forgetPendingFinish(authUser.id, duelId);
+    if (street) pendingTrace.discard(authUser.id, duelId);
     clearLocalFinishState(duelId);
     matchStartHandledRef.current = null;
     clearDuelLobbyOverlays(duelId);
@@ -721,8 +1393,10 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     setCancelError(null);
     setCancelConfirmation(previous => previous?.id === duelId ? null : previous);
     removeDuelFromLocalDiscovery(duelId);
+    // A recovered status also covers our own abort after a lost response.
+    // The row identifies neither the initiator nor a possible timeout.
     setRaceNotice(remote
-      ? 'Dein Gegner hat das Duell abgebrochen. Du kannst wieder ein Rennen starten.'
+      ? 'Duell abgebrochen. Du kannst ein neues Rennen starten.'
       : 'Duell für beide Spieler abgebrochen. Du kannst ein neues Rennen starten.');
     setDiscoveryRefreshTick(tick => tick + 1);
   }, [authUser?.id, removeDuelFromLocalDiscovery, clearDuelLobbyOverlays, clearLocalFinishState, resetRaceForDuel]);
@@ -735,6 +1409,9 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
         (row.host_user_id !== authUser.id && row.challenger_user_id !== authUser.id)) return;
     const active = activeDuelIdRef.current;
     if (active && active !== row.id) return;
+    const pending = latestFinishPayloadRef.current ?? readPendingFinish(authUser.id, row.id);
+    if (typeof row.start_at !== 'string' || !duelStartLatch.current.acceptsIdentity(row, pending) ||
+        !duelStartLatch.current.accept(row.id, row.start_at)) return;
     completedDuelIdsRef.current.add(row.id);
     knownNonOpenRunIdsRef.current.add(row.id);
     setRegionalRuns(previous => removeRaceById(previous, row.id));
@@ -742,14 +1419,14 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     unconfirmedRecoveryHintRef.current = null;
     recoveryRevisionRef.current += 1;
     activeDuelIdRef.current = row.id;
-    rememberActiveDuelId(authUser.id, row.id);
+    // Do not overwrite a separate unread result while restoring a time.
+    if (!pending || !storedDuelId(authUser.id)) rememberActiveDuelId(authUser.id, row.id);
     forgetPendingFinish(authUser.id, row.id);
     clearLocalFinishState(row.id);
     clearDuelLobbyOverlays(row.id);
     setDismissedMatchId(null);
-    const start = typeof row.start_at === 'string' ? Date.parse(row.start_at) : NaN;
-    const startedAt = Number.isFinite(start) ? start : Date.now();
-    const targetDistanceM = Number(row.target_distance_m) > 0 ? Number(row.target_distance_m) : 50;
+    const startedAt = Date.parse(row.start_at);
+    const targetDistanceM = row.target_distance_m;
     setRace(previous => previous.status === 'finished' && previous.duelId === row.id
       ? previous : { status: 'finished', duelId: row.id, startedAt,
         endedAt: Date.now(), targetDistanceM });
@@ -765,6 +1442,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     if (unconfirmedRecoveryHintRef.current === duelId) unconfirmedRecoveryHintRef.current = null;
     forgetActiveDuelId(authUser.id, duelId);
     forgetPendingFinish(authUser.id, duelId);
+    if (street) pendingTrace.discard(authUser.id, duelId);
     matchStartHandledRef.current = null;
     clearLocalFinishState(duelId);
     clearDuelLobbyOverlays(duelId);
@@ -772,6 +1450,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     resetRaceForDuel(duelId);
     removeDuelFromLocalDiscovery(duelId);
     setDiscoveryRefreshTick(tick => tick + 1);
+    return true;
   }, [authUser?.id, removeDuelFromLocalDiscovery, clearDuelLobbyOverlays, clearLocalFinishState, resetRaceForDuel]);
 
   // A DB-confirmed match is authoritative. Realtime, a join response and
@@ -791,17 +1470,20 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     const startAt = typeof row.start_at === 'string' ? row.start_at : null;
     if (startAt !== null && (row.host_ready !== true || row.challenger_ready !== true)) return;
     // Once a server start is observed, an older lobby row cannot reset it.
+    const priorFinish = latestFinishPayloadRef.current ?? readPendingFinish(authUser.id, row.id);
+    if (!duelStartLatch.current.acceptsIdentity(row, priorFinish)) return;
     if (!duelStartLatch.current.accept(row.id, startAt)) return;
     unconfirmedRecoveryHintRef.current = null;
     recoveryRevisionRef.current += 1;
     activeDuelIdRef.current = row.id;
-    rememberActiveDuelId(authUser.id, row.id);
+    // Do not overwrite a separate unread result while restoring a time.
+    if (!priorFinish || !storedDuelId(authUser.id)) rememberActiveDuelId(authUser.id, row.id);
     knownNonOpenRunIdsRef.current.add(row.id);
     setRegionalRuns(previous => removeRaceById(previous, row.id));
     removeDuelFromLocalDiscovery(row.id);
     setCancelConfirmation(previous => previous?.id === row.id ? null : previous);
     setSelectedRunId(previous => previous === row.id ? null : previous);
-    const targetDistanceM = Number(row.target_distance_m) > 0 ? Number(row.target_distance_m) : 50;
+    const targetDistanceM = row.target_distance_m;
     if (startAt) {
       const serverStart = Date.parse(startAt);
       const key = row.id + ':' + serverStart;
@@ -816,7 +1498,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
         matchStartHandledRef.current = key;
         setMatchedDuel(null);
         setMatchOverlay(null);
-        setFinishSubmissionError('Zielzeit lokal wiederhergestellt. Falls sie noch fehlt, erneut speichern.');
+        setFinishSubmissionError({ unconfirmed: true });
         setRace({ status: 'finished', duelId: row.id, startedAt: pending.startedAt,
           endedAt: pending.startedAt + pending.timeMs, targetDistanceM });
         return;
@@ -826,26 +1508,26 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
       const localNow = Date.now();
       const calibratedDeadline = calibration?.accountId === authUser.id && calibration.duelId === row.id
         ? duelMonotonicDeadline(calibration.sample, serverStart, monoNow) : null;
-      // Without a server sample, retain the existing local-wall assumption
-      // at admission, but do not let later clock corrections move GO.
-      const deadline = calibratedDeadline ?? (monoNow + (serverStart - localNow));
-      const measurementStartedAt = calibratedDeadline === null ? serverStart : localNow + (deadline - monoNow);
-      if (isDuelStartRecoverable(deadline, monoNow) &&
-          matchStartHandledRef.current !== key) {
+      const { deadline, measurementStartedAt, clockEpochOffsetMs, usesDeviceClock, eligible } =
+        startWindow.observe(row.id, serverStart, calibratedDeadline, localNow, monoNow);
+      if (eligible &&
+          matchStartHandledRef.current !== key && isSprintDistance(row.target_distance_m) && !legacySprint60(targetDistanceM)) {
         matchStartHandledRef.current = key;
         const startsAt = serverStart; // exact DB timestamp; late devices catch up instead of shifting GO
         setMatchedDuel(null);
-        setMatchOverlay({ duelId: row.id, startsAt, targetDistanceM, measurementStartedAt, monotonicDeadline: deadline, clockEpochOffsetMs: localNow - monoNow, lobby: {
+        setMatchOverlay({ duelId: row.id, startsAt, targetDistanceM, measurementStartedAt, monotonicDeadline: deadline, clockEpochOffsetMs, lobby: {
           id: row.id, hostUserId: row.host_user_id, challengerUserId: row.challenger_user_id,
           targetDistanceM, hostReady: row.host_ready === true, challengerReady: row.challenger_ready === true, startAt,
-        } });
+        }, usesDeviceClock });
         setRace({ status: 'countdown', duelId: row.id, startsAt, targetDistanceM });
       } else if (matchStartHandledRef.current !== key) {
         // Do not start an hours-old duel from a resumed Safari tab.
+        const awaitingSprintSupport = eligible && legacySprint60(targetDistanceM);
         setMatchedDuel(previous => mergeDuelReadiness(previous, {
           id: row.id, hostUserId: row.host_user_id,
           challengerUserId: row.challenger_user_id, targetDistanceM,
           hostReady: row.host_ready === true, challengerReady: row.challenger_ready === true, startAt,
+          awaitingSprintSupport,
         }));
       }
       return;
@@ -855,40 +1537,31 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
       challengerUserId: row.challenger_user_id, targetDistanceM,
       hostReady: row.host_ready === true, challengerReady: row.challenger_ready === true, startAt: null,
     }));
-  }, [authUser?.id, removeDuelFromLocalDiscovery]);
+  }, [authUser?.id, removeDuelFromLocalDiscovery, startWindow]);
 
   // Calibrate only while a confirmed, not-yet-started lobby is active.
   // Missing staged RPCs must not prevent Ready or existing race recovery.
   useEffect(() => {
-    if (!authUser || !matchedDuel || matchedDuel.startAt !== null) return;
-    const controller = new AbortController();
+    setClockWarning(null);
+    if (!authUser || authUser.sessionSignal?.aborted || !matchedDuel || matchedDuel.startAt !== null) return;
     const accountId = authUser.id;
     const duelId = matchedDuel.id;
-    let refreshing = false;
-    const refresh = async () => {
-      if (refreshing || controller.signal.aborted || document.visibilityState !== 'visible') return;
-      refreshing = true;
-      try {
-        const sample = await fetchDuelClock(supabase, controller.signal);
-        if (controller.signal.aborted || finishAccountRef.current !== accountId ||
-            activeDuelIdRef.current !== duelId) return;
-        if (sample) lobbyClockRef.current = { accountId, duelId, sample };
-      } finally {
-        refreshing = false;
+    return watchDuelClock(supabase, authUser.sessionSignal, sample => {
+      if (finishAccountRef.current !== accountId || activeDuelIdRef.current !== duelId) return;
+      if (sample) lobbyClockRef.current = { accountId, duelId, sample };
+      if (!street && isSprintDistance(matchedDuel.targetDistanceM)) {
+        // A failed refresh can still leave a usable previous sample.
+        // Apply the same freshness check used at countdown admission.
+        const last = lobbyClockRef.current;
+        const usable = last?.accountId === accountId && last.duelId === duelId &&
+          duelMonotonicDeadline(last.sample, last.sample.anchorServerMs, performance.now()) !== null;
+        setClockWarning(usable ? null : { accountId, duelId });
       }
-    };
-    void refresh();
-    const timer = window.setInterval(() => { void refresh(); }, 30000);
-    const onVisible = () => { void refresh(); };
-    document.addEventListener('visibilitychange', onVisible);
-    return () => {
-      controller.abort();
-      window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', onVisible);
+    }, () => {
       if (lobbyClockRef.current?.accountId === accountId &&
           lobbyClockRef.current.duelId === duelId) lobbyClockRef.current = null;
-    };
-  }, [authUser?.id, matchedDuel?.id, matchedDuel?.startAt]);
+    });
+  }, [authUser?.id, authUser?.sessionSignal, matchedDuel?.id, matchedDuel?.startAt]);
 
   // Display only profile nicknames (never email addresses). Names are optional:
   // the lobby still works when public.users is temporarily unavailable.
@@ -925,14 +1598,12 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     if (authUser) {
       // Use the account's editable nickname, not the private email address.
       setCurrentUser({ id: authUser.id, username: authUser.displayName });
+    } else if (street) {
+      setCurrentUser(null);
     } else {
       // Demo mode: create a demo user for testing
       const demoUserId = 'demo-user-' + Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
-      const sample = new Uint32Array(1);
-      do {
-        crypto.getRandomValues(sample);
-      } while (sample[0] >= 999 * Math.floor(4294967296 / 999));
-      const demoUsername = 'Runner' + Math.floor(sample[0] / Math.floor(4294967296 / 999)).toString().padStart(3, '0');
+      const demoUsername = 'Runner' + randomIndex(999).toString().padStart(3, '0');
       setCurrentUser({ id: demoUserId, username: demoUsername });
     }
   }, [authUser]);
@@ -946,9 +1617,14 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
       setLoadingGhosts(false);
       return;
     }
+    if (!ghostOpen || !cityName) {
+      setPlayers([]);
+      setLoadingGhosts(false);
+      return;
+    }
     let isActive = true;
     const controller = new AbortController();
-    const city = cityName || 'Berlin';
+    const city = cityName;
     setPlayers([]);
     void (async () => {
       if (!isActive) return;
@@ -962,7 +1638,9 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
         
         // If database has data, use it
         if (!error && Array.isArray(ghostRows) && ghostRows.length > 0) {
-          newPlayers = ghostRows.map((r: any, idx: number) => {
+          // The legacy city RPC omits the target. An unscoped time must
+          // never become a 100 m result or occupy a place in the ranking.
+          newPlayers = ghostRows.filter(r => isSprintDistance(r?.target_distance_m)).map((r: any, idx: number) => {
             const username: string = r.username || `runner${String(idx + 1).padStart(2, '0')}`;
             const lat = typeof r.user_lat === 'number' ? r.user_lat : center.lat;
             const lng = typeof r.user_lng === 'number' ? r.user_lng : center.lng;
@@ -971,7 +1649,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
               username,
               rank: idx + 1,
               bestTimeSeconds: (r.time_ms ?? 0) / 1000,
-              distanceMeters: 100,
+              distanceMeters: r.target_distance_m,
               location: { lat, lng },
               colorHex: colorForUsernameToHex(username),
               source: 'server-unverified',
@@ -993,97 +1671,44 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
       isActive = false;
       controller.abort();
     };
-  }, [cityName, authUser?.id]);
-
-  // Approximate IP fallback is display-only, never GPS evidence.
-  useEffect(() => {
-    if (userCoords || ipCoords || typeof window === 'undefined') return;
-    let cancelled = false;
-    const controller = new AbortController();
-    void (async () => {
-      try {
-        const json = await withRequestDeadline(async signal => {
-          const res = await fetch('https://ipapi.co/json/', { headers: { Accept: 'application/json' }, signal, credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store', redirect: 'error' });
-          if (!res.ok) throw new Error('IP lookup failed');
-          return await res.json();
-        }, 15000, controller.signal);
-        if (cancelled) return;
-        // Do not turn null, booleans or blank strings into zero coordinates.
-        const lat = typeof json?.latitude === 'number' || (typeof json?.latitude === 'string' && json.latitude.trim()) ? Number(json.latitude) : NaN;
-        const lng = typeof json?.longitude === 'number' || (typeof json?.longitude === 'string' && json.longitude.trim()) ? Number(json.longitude) : NaN;
-        if (validMapPoint({ lat, lng })) setIpCoords({ lat, lng });
-      } catch {
-        // Approximate location is optional.
-      }
-    })();
-    return () => { cancelled = true; controller.abort(); };
-  }, [Boolean(userCoords), Boolean(ipCoords)]);
-
-  // One city lookup for either location source. Keep the existing GPS throttle.
-  const lastGeocodeRef = useRef<{ lat: number; lng: number; source: 'gps' | 'ip'; at: number } | null>(null);
-  const cityCoords = userCoords ?? ipCoords;
-  const citySource = userCoords ? 'gps' : 'ip';
-  useEffect(() => {
-    if (!cityCoords) {
-      lastGeocodeRef.current = null;
-      setCityName(null);
-      return;
-    }
-    const { lat, lng } = cityCoords;
-    const previous = lastGeocodeRef.current;
-    const sameSource = previous?.source === citySource;
-    if (!sameSource) {
-      // A label from the other source must not survive a failed/retired lookup.
-      lastGeocodeRef.current = null;
-      setCityName(null);
-    }
-    if (previous && sameSource && citySource === 'gps') {
-      const distanceMoved = Math.hypot(lat - previous.lat, lng - previous.lng);
-      const timeElapsedMs = Date.now() - previous.at;
-      if (!(distanceMoved > 0.0045 || timeElapsedMs > 2 * 60 * 1000)) return;
-    }
-    let cancelled = false;
-    const controller = new AbortController();
-    void (async () => {
-      try {
-        // City display only: match the existing Photon lookup's three-decimal precision.
-        // Keep the original GPS coordinates for discovery, throttling and race measurement.
-        const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${encodeURIComponent(lat.toFixed(3))}&lon=${encodeURIComponent(lng.toFixed(3))}&zoom=10&addressdetails=1`;
-        const json = await withRequestDeadline(async signal => {
-          const res = await fetch(url, { headers: { Accept: 'application/json' }, signal, credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store', redirect: 'error' });
-          if (!res.ok) throw new Error('Reverse geocoding failed');
-          return await res.json();
-        }, 15000, controller.signal);
-        if (cancelled) return;
-        const addr = json?.address;
-        const detected = [addr?.city, addr?.town, addr?.village, addr?.municipality, addr?.county, addr?.state]
-          .find(value => typeof value === 'string' && value.trim().length > 0);
-        setCityName(typeof detected === 'string' ? detected : null);
-      } catch {
-        if (!cancelled) setCityName(null);
-      } finally {
-        if (!cancelled) lastGeocodeRef.current = { lat, lng, source: citySource, at: Date.now() };
-      }
-    })();
-    return () => { cancelled = true; controller.abort(); };
-  }, [citySource, cityCoords?.lat, cityCoords?.lng]);
+  }, [authUser?.id, ghostOpen, cityName]);
 
   // GPS can update every second. Nearby discovery should not flicker or
   // reload for ordinary sensor drift; Realtime handles urgent race changes.
   useEffect(() => {
-    if (!userCoords) { setDiscoveryCoords(null); return; }
+    const lifetime = discoveryLifetime.current?.signal;
+    if (!userCoords || lifetime?.aborted) { setDiscoveryCoords(null); return; }
     setDiscoveryCoords(previous => !previous ||
       haversineM(previous.lat, previous.lng, userCoords.lat, userCoords.lng) >= 100
-      ? { lat: userCoords.lat, lng: userCoords.lng } : previous);
+      ? { lat: userCoords.lat, lng: userCoords.lng, lifetime } : previous);
   }, [userCoords?.lat, userCoords?.lng]);
 
+  // Headerless Realtime cannot announce an open 60 m offer. Only the
+  // regular, compatible account list needs the shorter discovery cycle.
+  const listView = !street && !legacySprint60(60) && arcadeMapView === 'list' && !plan;
+  const lastNearbyRead = useRef(-Infinity);
+  const previousView = useRef(arcadeMapView);
+  const browsing = !hostOpen && !ghostOpen && !authOpen && !cancelConfirmation &&
+    !matchedDuel && !matchOverlay && race.status === 'idle';
   useEffect(() => {
-    if (!authUser) return;
+    const entering = previousView.current === 'map' && arcadeMapView === 'list';
+    previousView.current = arcadeMapView;
+    const session = authUser?.sessionSignal;
+    if (!listView || !browsing || !authUser || !session || !discoveryCoords) return;
+    return watchNearbyList(session, entering, () => lastNearbyRead.current,
+      () => finishAccountRef.current === authUser.id && !activeDuelIdRef.current &&
+        !joiningRunRef.current && !hostingRunPendingRef.current &&
+        (!nearbyFlight.current || nearbyFlight.current.aborted) &&
+        !!liveUserCoordsRef.current && mapGpsQuality(hostFix.current, Date.now()).issue === 'ready',
+      () => setDiscoveryRefreshTick(value => value + 1), window, document);
+  }, [arcadeMapView, listView, browsing, authUser?.id, authUser?.sessionSignal, discoveryCoords]);
+  useEffect(() => {
+    if (!authUser || listView) return;
     const id = window.setInterval(() => {
       if (document.visibilityState === 'visible') setDiscoveryRefreshTick(value => value + 1);
     }, 90_000);
     return () => window.clearInterval(id);
-  }, [authUser?.id]);
+  }, [authUser?.id, listView]);
 
   // Guests have an empty real challenge feed: protected user/duel data stays private.
   // Background refreshes never inject fabricated example races.
@@ -1094,35 +1719,55 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
       setLoadingDuels(false);
       return;
     }
-    if (!discoveryCoords) {
+    if (!discoveryCoords || discoveryCoords.lifetime?.aborted) {
       setLoadingDuels(false);
       return;
     }
     let isActive = true;
     const controller = new AbortController();
+    const revision = offerRevision.current;
+    authUser.sessionSignal?.addEventListener('abort', () => {
+      isActive = false;
+      controller.abort();
+    }, { once: true, signal: controller.signal });
+    nearbyFlight.current = controller.signal;
+    lastNearbyRead.current = performance.now();
+    discoveryCoords.lifetime?.addEventListener('abort', () => {
+      isActive = false;
+      controller.abort();
+    }, { once: true, signal: controller.signal });
     (async () => {
       if (!discoveryLoadedRef.current) setLoadingDuels(true);
+      let confirmed = false;
       try {
-        const { data, error } = await getNearbyDuels(supabase, { userLocation: discoveryCoords, radiusKm: 5 }, controller.signal);
+        // The RPC carries coordinates. Do not let a late SDK login replace
+        // this map's owner, including for the optional nickname request.
+        const access = await requestDuelAccess(authUser);
+        if (!isActive || finishAccountRef.current !== authUser.id) return;
+        const { data, error } = await getNearbyDuels(supabase, { userLocation: discoveryCoords, radiusKm: 5 }, controller.signal, access);
         if (!isActive || error || !Array.isArray(data)) return; // only a confirmed list may replace the feed
         if (finishAccountRef.current !== authUser.id) return;
 
         let mapped: OpenRun[] = [];
         if (data.length > 0) {
-          const hostIds = Array.from(new Set(data
-            .filter((d: any) => d.status === 'open' &&
-              !knownNonOpenRunIdsRef.current.has(d.id) &&
-              (typeof d.expires_at !== 'string' || isOpenEventAvailable(d.expires_at)))
+          // A radius describes discovery only. Keep an unsupported offer
+          // solely for its owner's cancellation, without fetching a nickname.
+          const offers = data.filter((d: any) => d?.status === 'open' &&
+            (isSprintDistance(d.target_distance_m) || d.host_user_id === authUser.id) &&
+            !knownNonOpenRunIdsRef.current.has(d.id) &&
+            (typeof d.expires_at !== 'string' || isOpenEventAvailable(d.expires_at)));
+          const hostIds = Array.from(new Set(offers
+            .filter((d: any) => isSprintDistance(d.target_distance_m))
             .map((d: any) => d.host_user_id).filter(Boolean)));
           // Nicknames are optional enrichment, not a prerequisite for
           // showing a server-confirmed open challenge.
           let hostUsers: Array<{ id: string; username: string }> = [];
           if (hostIds.length > 0) {
             try {
-              const { data: names, error: namesError } = await withRequestDeadline(signal => supabase
+              const { data: names, error: namesError } = await withRequestDeadline(signal => bindDuelAccess(supabase
                 .from('users')
                 .select('id, username')
-                .in('id', hostIds).abortSignal(signal), undefined, controller.signal);
+                .in('id', hostIds), access).abortSignal(signal), undefined, controller.signal);
               if (!namesError && Array.isArray(names)) hostUsers = names.filter(row =>
                 row && typeof row.id === 'string' && typeof row.username === 'string');
             } catch {
@@ -1131,62 +1776,77 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
           }
           if (!isActive || finishAccountRef.current !== authUser.id) return;
           const hostById = new Map<string, any>(hostUsers.map(u => [u.id, u]));
-          mapped = data
-            .filter((d: any) => d.status === 'open' &&
-              (typeof d.expires_at !== 'string' || isOpenEventAvailable(d.expires_at)))
+          mapped = offers
+            .filter((d: any) => typeof d.expires_at !== 'string' || isOpenEventAvailable(d.expires_at))
             .map((d: any) => {
               const location = parseGeographyPoint(d.location);
               if (!location) return null;
+              const target = isSprintDistance(d.target_distance_m) ? d.target_distance_m : 0;
               return {
                 id: d.id,
                 hostUserId: d.host_user_id,
-                hostUsername: hostById.get(d.host_user_id)?.username || 'host',
-                distanceMeters: d.target_distance_m || (d.max_distance_km ?? 0) * 1000 || 100,
+                reservedPost: street ? d.invitation?.post : undefined,
+                hostUsername: hostById.get(d.host_user_id)?.username.trim() || '',
+                distanceMeters: target,
                 location,
                 createdAt: d.created_at,
                 expiresAt: d.expires_at,
-                targetDistanceM: d.target_distance_m || undefined,
+                targetDistanceM: target,
               } as OpenRun;
             })
             .filter((run): run is OpenRun => run !== null);
         }
 
+        if (revision !== offerRevision.current) return;
+        confirmed = true;
         if (isActive && finishAccountRef.current === authUser.id) setOpenRuns(previous => retainRaceSnapshot(previous, reconcileOpenRaces(previous, mapped, authUser.id)
           .filter(run => !knownNonOpenRunIdsRef.current.has(run.id))));
       } catch {
         // Preserve the last confirmed event feed on transport rejection.
       } finally {
+        if (nearbyFlight.current === controller.signal) nearbyFlight.current = null;
         if (isActive) {
+          if (revision === offerRevision.current && finishAccountRef.current === authUser.id) {
+            setDiscoveryFailed(!confirmed);
+          }
           discoveryLoadedRef.current = true;
           setLoadingDuels(false);
         }
       }
     })();
     return () => { isActive = false; controller.abort(); };
-  }, [discoveryCoords?.lat, discoveryCoords?.lng, authUser?.id, discoveryRefreshTick]);
+  }, [discoveryCoords?.lat, discoveryCoords?.lng, discoveryCoords?.lifetime, authUser?.id, authUser?.sessionSignal, discoveryRefreshTick]);
 
   // A regional view must reflect real open challenges, not invented demo
   // accounts or private users. Existing authenticated RLS permits reading
-  // open races. We fetch only ID + geometry, never host identity.
+  // open races. Validate the target without fetching host identity.
   useEffect(() => {
-    if (!authUser || !wideMapView) {
+    if (!authUser || !wideMapView || plan) {
       setRegionalRuns([]);
       return;
     }
     let active = true;
     const regionalReadController = new AbortController();
     const regionalQueue = createDuelRecoveryQueue(async () => {
-      const { data, error } = await withRequestDeadline(signal => supabase
-        .from('duels')
-        .select('id, location, expires_at')
-        .eq('status', 'open')
-        .gt('expires_at', new Date().toISOString())
-        .limit(500).abortSignal(signal), undefined, regionalReadController.signal);
+      const revision = offerRevision.current;
+      const { data, error } = await withRequestDeadline(signal => {
+        // The isolated service validates targets before emitting anonymous
+        // pins. Supabase can both filter and return the target for validation.
+        const query = street
+          ? supabase.from('duels').select('id, location, expires_at')
+          : supabase.from('duels').select('id, location, expires_at, target_distance_m')
+              .in('target_distance_m', SPRINT_DISTANCES);
+        return query.eq('status', 'open')
+          .gt('expires_at', new Date().toISOString())
+          .limit(500).abortSignal(signal);
+      }, undefined, regionalReadController.signal);
+      if (revision !== offerRevision.current) return;
       if (!active || error || !Array.isArray(data)) return;
       if (finishAccountRef.current !== authUser.id) return;
       const regional = data.flatMap(row => {
-        if (knownNonOpenRunIdsRef.current.has(row.id)) return [];
+        if (!row || typeof row.id !== 'string' || knownNonOpenRunIdsRef.current.has(row.id)) return [];
         if (!isOpenEventAvailable(row.expires_at)) return [];
+        if ('target_distance_m' in row ? !isSprintDistance(row.target_distance_m) : !street) return [];
         const location = parseGeographyPoint(row.location);
         return location ? [{ id: row.id as string, location, expiresAt: row.expires_at as string }] : [];
       });
@@ -1213,13 +1873,14 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
         requestRegionalDiscoveryRef.current = null;
       }
     };
-  }, [authUser?.id, wideMapView]);
+  }, [authUser?.id, wideMapView, plan]);
 
   // Fetch only this authenticated host's open, unjoined lobbies. Keep the
   // cancellation action independent from the 5-km map search and Leaflet popup.
   useEffect(() => {
     if (!authUser) {
       setHostedOpenDuels([]);
+      setPreviewHostChecked(null);
       setHostedDuelsLoadError(false);
       setCancelConfirmation(null);
       return;
@@ -1230,6 +1891,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
       const hostedRevision = hostedCreationRevisionRef.current;
       const hostedReadCurrent = () => active && finishAccountRef.current === authUser.id &&
         hostedCreationRevisionRef.current === hostedRevision;
+      setLoadingHosted(true);
       await listHostedOpenDuels(supabase, authUser.id, hostedDiscoveryController.signal)
         .then(runs => {
           if (!hostedReadCurrent()) return;
@@ -1245,6 +1907,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
                 id: run.id,
                 hostUserId: authUser.id,
                 hostUsername: authUser.displayName,
+                reservedPost: run.reservedPost,
                 distanceMeters: run.distanceMeters,
                 location: run.location!,
                 createdAt: run.createdAt ?? undefined,
@@ -1255,10 +1918,14 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
             return retainRaceSnapshot(previous, [...restored, ...others]);
           });
           setHostedDuelsLoadError(false);
+          if (streetRace) setPreviewHostChecked(authUser.id);
         })
         .catch(() => {
           if (!hostedReadCurrent()) return;
           setHostedDuelsLoadError(true);
+        })
+        .finally(() => {
+          if (active && finishAccountRef.current === authUser.id) setLoadingHosted(false);
         });
     });
     requestHostedDiscoveryRef.current = hostedDiscoveryQueue.request;
@@ -1286,25 +1953,51 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
   useEffect(() => {
     if (!authUser) {
       setMatchedDuel(null);
+      setPreviewMatchClear(null);
       setDismissedMatchId(null);
       return;
     }
     let active = true;
     const recoveryController = new AbortController();
+    let firstRecovery = true;
     const queue = createDuelRecoveryQueue(async () => {
       const revision = recoveryRevisionRef.current;
+      const previewRead = previewRevisionRef.current;
       const current = () => isCurrentRecovery(active, finishAccountRef.current, authUser.id,
         recoveryRevisionRef.current, revision);
       if (!current()) return;
-      const { data, error } = await withRequestDeadline(signal => supabase.from('duels')
+      // A slow list can outlast the countdown on relaunch. Check the stored
+      // ID first, but only a saved finish may keep bypassing discovery.
+      const activeRace = activeDuelIdRef.current;
+      // Only a freshly readable hint may skip the list. A locked finish
+      // slot or clock conflict can hide a receipt for a different duel.
+      const stored = activeRace !== null && !street ? inspectDuelRecovery(authUser.id) : null;
+      const savedFinish = activeRace !== null && stored?.pending === activeRace;
+      const probeHint = firstRecovery && directDuelId === null && activeRace !== null &&
+        unconfirmedRecoveryHintRef.current === activeRace && stored?.hint === activeRace;
+      firstRecovery = false;
+      const direct = savedFinish || probeHint || (activeRace !== null &&
+        activeRace === directDuelId && unconfirmedRecoveryHintRef.current !== activeRace);
+      const { data: candidate, error } = direct ? { data: null, error: null }
+        : await withRequestDeadline(signal => supabase.from('duels')
         .select('id, status, host_user_id, challenger_user_id, target_distance_m, host_ready, challenger_ready, start_at')
         .eq('status', 'matched')
         .or(`host_user_id.eq.${authUser.id},challenger_user_id.eq.${authUser.id}`)
         .order('created_at', { ascending: false })
         .limit(1)
-        .abortSignal(signal).maybeSingle(), 15000, recoveryController.signal);
-      if (!current() || error) return;
+        .abortSignal(signal).maybeSingle(), 15000, recoveryController.signal)
+        .catch(() => ({ data: null, error: true }));
+      if (!current() || recoveryController.signal.aborted) return;
+      // Discovery can fail while the account's exact status is still readable.
+      // Never treat that failure as an empty list or accept a partial row.
+      const data = error ? null : candidate;
+      if (streetRace && (error || data)) {
+        previewRevisionRef.current++;
+        setPreviewMatchClear(null);
+      }
+      const recoveryBlocked = reserveStoredDuel();
       const activeBeforeRecovery = activeDuelIdRef.current;
+      if (recoveryBlocked) return;
       if (data && (!activeBeforeRecovery || data.id === activeBeforeRecovery) &&
           !endedDuelIdsRef.current.has(data.id) && !completedDuelIdsRef.current.has(data.id)) {
         applyMatchedDuel(data);
@@ -1319,15 +2012,26 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
       const activeId = activeDuelIdRef.current || readActiveDuelId(authUser.id);
       if (activeId) activeDuelIdRef.current = activeId;
       if (!activeId) {
+        if (error) return;
+        if (streetRace && !data && previewRead === previewRevisionRef.current) setPreviewMatchClear(authUser.id);
         setMatchedDuel(null);
         return;
       }
       const { data: latest, error: statusError } = await withRequestDeadline(signal => supabase.from('duels')
         .select('id, status, host_user_id, challenger_user_id, start_at, target_distance_m, host_ready, challenger_ready')
-        .abortSignal(signal).eq('id', activeId).maybeSingle(), 15000, recoveryController.signal);
+        .abortSignal(signal).eq('id', activeId).maybeSingle(), direct ? 3000 : 15000, recoveryController.signal);
+      // The clock or the saved finish can change during this second request.
+      // Never release the original hint while its receipt is suspended.
+      if (current() && reserveStoredDuel()) return;
       if (!current() || statusError || activeDuelIdRef.current !== activeId) return;
       // A different row cannot confirm the state of this active duel.
       if (latest && latest.id !== activeId) return;
+      // A missing hint can only yield after discovery and a second exact
+      // read. Use the same queue so logout and a new finish still take priority.
+      if (probeHint && activeId === activeRace && latest === null) {
+        queue.request();
+        return;
+      }
       // Absence alone is not a terminal result. A saved, never-confirmed hint
       // may yield to a different confirmed match only when no finish is at risk.
       if (latest === null &&
@@ -1347,14 +2051,32 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
       // Never infer termination from a missing row or a failed/RLS-hidden read.
       if (latest && (latest.host_user_id !== authUser.id && latest.challenger_user_id !== authUser.id)) return;
       if (latest?.status === 'abandoned') {
+        const pending = latestFinishPayloadRef.current ?? readPendingFinish(authUser.id, activeId);
+        if (!duelStartLatch.current.acceptsIdentity(latest, pending) ||
+            !duelStartLatch.current.accept(activeId, latest.start_at)) return;
         clearAbortedDuel(activeId, true);
       } else if (latest?.status === 'completed') {
         showCompletedDuel(latest);
       } else if (latest?.status === 'matched') {
         applyMatchedDuel(latest);
+        // Only the queue created after this failure may re-enable Ready.
+        // Never use discovery, a missing flag, or another runner's status.
+        if (direct && pendingReady?.check && latest.start_at === null &&
+            latest.id === pendingReady.duelId &&
+            latest.target_distance_m === pendingReady.check.targetDistanceM &&
+            latest.host_user_id === pendingReady.check.hostUserId &&
+            latest.challenger_user_id === pendingReady.check.challengerUserId &&
+            typeof latest.host_ready === 'boolean' && typeof latest.challenger_ready === 'boolean' &&
+            (latest.host_user_id === authUser.id ? latest.host_ready : latest.challenger_ready) === false) {
+          setReadyError(previous => previous === pendingReady
+            ? { duelId: activeId, message: 'Noch nicht bereit. Bitte erneut tippen.' } : previous);
+        }
       }
     });
     requestMatchRecoveryRef.current = queue.request;
+    checkRecoveryRef.current = queue.requestAndWait;
+    // A retired queue cannot release the new view's action on completion.
+    setCheckingFinish(false);
     const whenVisible = () => {
       if (document.visibilityState === 'visible') {
         queue.request();
@@ -1362,8 +2084,8 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
       }
     };
     queue.request();
-    const id = window.setInterval(() => { if (document.visibilityState === 'visible') queue.poll(); }, 4_000);
-    const stopVisibleRefresh = subscribeVisibleRefresh(whenVisible, window, document);
+    const stopVisibleRefresh = subscribeVisibleRefresh(whenVisible, window, document, { pageRestore: true });
+    const id = window.setInterval(() => { if (stopVisibleRefresh.canPoll()) queue.poll(); }, 4_000);
     return () => {
       active = false;
       queue.close();
@@ -1372,9 +2094,10 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
       stopVisibleRefresh();
       if (requestMatchRecoveryRef.current === queue.request) {
         requestMatchRecoveryRef.current = null;
+        checkRecoveryRef.current = null;
       }
     };
-  }, [authUser?.id, applyMatchedDuel, clearAbortedDuel, showCompletedDuel]);
+  }, [authUser?.id, directDuelId, pendingReady, applyMatchedDuel, clearAbortedDuel, showCompletedDuel, reserveStoredDuel]);
 
   // No Realtime subscription while exploring as an unauthenticated guest.
   // Realtime updates for duels
@@ -1382,6 +2105,28 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     if (!authUser) { setRealtimeConnected(false); return; }
     setRealtimeConnected(false);
     const lifetime = createDuelRealtimeLifetime();
+    // A changed global set does not necessarily mean a nearby race. Merge
+    // rapid notifications and never abort a slower discovery or name lookup.
+    let pending: number | undefined;
+    let lastRefresh = -Infinity;
+    const mayDiscover = () => lifetime.isActive() && finishAccountRef.current === authUser.id &&
+      !retrySession.current && discoveryLifetime.current?.signal.aborted === false &&
+      document.visibilityState === 'visible';
+    const refreshOffers = () => {
+      if (!mayDiscover() || pending !== undefined) return;
+      const wait = Math.max(0, lastRefresh + 6500 - performance.now());
+      const reading = nearbyFlight.current && !nearbyFlight.current.aborted;
+      if (wait > 0 || reading) {
+        pending = window.setTimeout(() => {
+          pending = undefined;
+          refreshOffers();
+        }, Math.max(wait, 500));
+        return;
+      }
+      lastRefresh = performance.now();
+      if (liveUserCoordsRef.current) setDiscoveryRefreshTick(tick => tick + 1);
+      requestRegionalDiscoveryRef.current?.();
+    };
     const channel = supabase
       .channel('duels-realtime')
       .on(
@@ -1391,8 +2136,29 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
           if (!lifetime.isActive()) return;
           const row: any = duelRealtimeRow(payload);
           if (finishAccountRef.current !== authUser.id) return;
+          if (street && payload?.streetDiscovery === true) {
+            // A withdrawn offer might have been hidden by a temporary block.
+            // Retire the marker immediately, but do not tombstone the ID.
+            const retired = new Set<string>(payload.retired);
+            if (checkingOffer.current && retired.has(checkingOffer.current.id)) checkingOffer.current = null;
+            if (retired.size) {
+              offerRevision.current++;
+              setOpenRuns(previous => previous.filter(run => !retired.has(run.id)));
+              setRegionalRuns(previous => previous.filter(run => !retired.has(run.id)));
+              setSelectedRunId(id => id && retired.has(id) ? null : id);
+            }
+            refreshOffers();
+            return;
+          }
           if (!row) return;
-
+          // Realtime can arrive before React commits the updated marker list.
+          const choice = checkingOffer.current;
+          if (choice && choice.id === row.id &&
+              (row.status !== 'open' || row.target_distance_m !== choice.targetDistanceM ||
+               row.host_user_id !== choice.hostUserId ||
+               (typeof row.expires_at === 'string' && !isOpenEventAvailable(row.expires_at)))) {
+            checkingOffer.current = null;
+          }
           if (payload.eventType === 'DELETE' || row.status !== 'open') {
             knownNonOpenRunIdsRef.current.add(row.id);
             setRegionalRuns(previous => removeRaceById(previous, row.id));
@@ -1405,6 +2171,8 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
           if (row.host_user_id === authUser.id && row.status === 'open' &&
               payload.eventType !== 'DELETE' && row.challenger_user_id == null &&
               typeof row.expires_at === 'string' && isOpenEventAvailable(row.expires_at)) {
+            previewRevisionRef.current++;
+            setPreviewHostChecked(null);
             hostedCreationRevisionRef.current += 1;
             requestHostedDiscoveryRef.current?.();
           }
@@ -1432,16 +2200,52 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
             setHostedOpenDuels(previous => removeRaceById(previous, row.id));
           }
 
+          // An incomplete open update invalidates an old pin without
+          // retiring the ID. A later complete notification can restore it.
+          if (row.status === 'open' && !isSprintDistance(row.target_distance_m)) {
+            offerRevision.current++;
+            setRegionalRuns(previous => removeRaceById(previous, row.id));
+            setSelectedRunId(id => id === row.id ? null : id);
+            // The revision also invalidates unrelated reads already in flight.
+            refreshOffers();
+          }
+
           // Do not invent a 3-second countdown when the database is only
           // matched. A real start_at is created after BOTH players confirm ready.
+          if (payload.eventType === 'INSERT' && row.status === 'matched' &&
+              (row.host_user_id === authUser.id || row.challenger_user_id === authUser.id)) {
+            previewRevisionRef.current++;
+            setPreviewMatchClear(null);
+            // A private pair enters directly without a public lobby. Always
+            // read the authorized row before showing the Ready controls.
+            requestMatchRecoveryRef.current?.();
+          }
+          if (payload.eventType === 'UPDATE' &&
+              (row.host_user_id === authUser.id || row.challenger_user_id === authUser.id) &&
+              (row.status === 'matched' || row.status === 'completed' || row.status === 'abandoned')) {
+            if (reserveStoredDuel()) return;
+          }
           if (payload.eventType === 'UPDATE' && row.status === 'matched') {
             applyMatchedDuel(row);
           }
           if (payload.eventType === 'UPDATE' && row.status === 'abandoned') {
-            clearAbortedDuel(row.id, true);
+            // A withdrawal can arrive before an older recovery read opens
+            // the lobby. Retire only this participant's ID, never clear a
+            // different race or overwrite an unread result.
+            if (activeDuelIdRef.current !== row.id &&
+                (row.host_user_id === authUser.id || row.challenger_user_id === authUser.id) &&
+                !completedDuelIdsRef.current.has(row.id)) {
+              endedDuelIdsRef.current.add(row.id);
+            }
+            // Realtime can be partial or stale. Only the exact authenticated
+            // read may clear the active duel and its pending finish.
+            if (activeDuelIdRef.current === row.id) requestMatchRecoveryRef.current?.();
           }
           if (payload.eventType === 'UPDATE' && row.status === 'completed') {
-            showCompletedDuel(row);
+            // An active or restored race can own the only local finish.
+            // Confirm its terminal status before consuming that receipt.
+            if (activeDuelIdRef.current === row.id) requestMatchRecoveryRef.current?.();
+            else if (activeDuelIdRef.current === null) showCompletedDuel(row);
           }
 
           setOpenRuns((prev) => {
@@ -1456,13 +2260,15 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
             if (typeof row.expires_at === 'string' && !isOpenEventAvailable(row.expires_at)) {
               return removeRaceById(prev, row.id);
             }
+            const target = isSprintDistance(row.target_distance_m) ? row.target_distance_m : 0;
+            const mine = row.host_user_id === authUser.id;
+            if (!target && !mine) return removeRaceById(prev, row.id);
             const location = parseGeographyPoint(row.location);
-            if (!location) return prev;
+            if (!location) return target ? prev : removeRaceById(prev, row.id);
             // A global open-duels feed must not inject distant events into
             // the local 5-km list. Use the latest GPS fix without rebuilding
             // the Realtime subscription on every geolocation update.
             const gps = liveUserCoordsRef.current;
-            const mine = row.host_user_id === authUser.id;
             if (!mine && (!gps ||
               haversineM(gps.lat, gps.lng, location.lat, location.lng) > 5_000)) {
               return removeRaceById(prev, row.id);
@@ -1470,12 +2276,13 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
             const updated: OpenRun = {
               id: row.id,
               hostUserId: row.host_user_id,
-              hostUsername: 'host',
-              distanceMeters: row.target_distance_m || (row.max_distance_km ?? 0) * 1000 || 100,
+              hostUsername: prev.find(run => run.id === row.id && run.hostUserId === row.host_user_id)?.hostUsername ?? '',
+              reservedPost: street ? row.invitation?.post : undefined,
+              distanceMeters: target,
               location,
               createdAt: row.created_at,
               expiresAt: row.expires_at,
-              targetDistanceM: row.target_distance_m || undefined,
+              targetDistanceM: target,
             };
             // Append new events without jumping the user's visible list.
             // Identical notifications retain the existing React state reference.
@@ -1497,11 +2304,18 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
           requestMatchRecoveryRef.current?.();
         }
       });
+    if (street && 'watchMarkers' in channel && typeof channel.watchMarkers === 'function') {
+      channel.watchMarkers(
+        () => mayDiscover() && liveUserCoordsRef.current ? markerIds.current : [],
+        () => lifetime.isActive() && finishAccountRef.current === authUser.id ? hostedMarker.current : undefined,
+      );
+    }
     return () => {
+      window.clearTimeout(pending);
       lifetime.close();
       void supabase.removeChannel(channel);
     };
-  }, [authUser?.id, applyMatchedDuel, clearAbortedDuel, showCompletedDuel]);
+  }, [authUser?.id, applyMatchedDuel, clearAbortedDuel, showCompletedDuel, reserveStoredDuel]);
 
   // The server is the authority for expiration. Client-side pruning only
   // keeps the map truthful until a cron/realtime update arrives, even after
@@ -1509,6 +2323,11 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
   useEffect(() => {
     const pruneExpired = () => {
       const now = Date.now();
+      // The lobby can outlive its eligibility even without another server read.
+      if (startWindow.expired(now, performance.now())) {
+        setMatchedDuel(previous => previous?.awaitingSprintSupport
+          ? { ...previous, awaitingSprintSupport: false } : previous);
+      }
       // Let an in-flight cancellation resolve; otherwise an expired event
       // must not leave a stale confirmation dialog covering the map.
       if (!cancelHostedPendingRef.current) {
@@ -1537,26 +2356,29 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
       window.clearInterval(interval);
       document.removeEventListener('visibilitychange', pruneExpired);
     };
-  }, []);
+  }, [startWindow]);
 
   // Guest restriction applies to every entry point, including handlers.
   // There is no local guest race creation or guest race countdown.
   const requireRaceAccount = (): boolean => {
     if (authUser) return true;
-    navigate('/login?next=%2Fmap');
+    navigate(duelMapEntry(requestedSprint(window.location.search),false));
     return false;
   };
 
   // A confirmed participant match reserves the local race flow regardless
   // of whether this account is the host or challenger. An unconfirmed
   // recovery hint alone does not prove that a match is still active.
-  const hasConfirmedOrJoiningDuel = () => joiningRunRef.current !== null ||
+  const awaitingFinish = () => !!authUser && (latestFinishPayloadRef.current?.userId === authUser.id ||
+    (street ? !!heldFinish(authUser.id) : inspectDuelRecovery(authUser.id).blocksOffer));
+  const hasConfirmedOrJoiningDuel = () => joiningRunRef.current !== null || awaitingFinish() ||
     (activeDuelIdRef.current !== null &&
       activeDuelIdRef.current !== unconfirmedRecoveryHintRef.current);
 
   const openHostRunAt = (point: Coordinates) => {
     if (!requireRaceAccount()) return;
     if (hostingRunPendingRef.current) return;
+    if (invited) return;
     setRaceNotice(null);
     if (race.status !== 'idle' || hasConfirmedOrJoiningDuel()) {
       setRaceNotice('Du hast bereits ein aktives Duell. Schließe es zuerst ab.');
@@ -1575,6 +2397,31 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     setHostOpen(true);
   };
 
+  // A lost insert response may be followed by a confirmed owner snapshot.
+  // The snapshot may also arrive while the POST is pending. Recheck on
+  // failure even if the next read retains the same hostedOpenDuels array.
+  // Never unlock a second write just because a feed message arrived.
+  React.useLayoutEffect(() => {
+    if (!streetRace || !hostOpen || !authUser) return;
+    // The server can pair us before the insert reply arrives. Retire the
+    // modal before it can cover Ready, GO or a restored result. The request
+    // still owns its write lock until it settles.
+    if (matchedDuel || matchOverlay || race.status !== 'idle') {
+      setHostOpen(false);
+      setHostLocation(null);
+      return;
+    }
+    if (hostingRunPendingRef.current) return;
+    const existing = hostedOpenDuels.find(run => run.hostUserId === authUser.id &&
+      run.expiresAt && isOpenEventAvailable(run.expiresAt) && !knownNonOpenRunIdsRef.current.has(run.id));
+    if (!existing) return;
+    setHostOpen(false);
+    setHostLocation(null);
+    setRaceNotice(null);
+    setSelectedRunId(existing.id);
+    setArcadeMapView('list');
+  }, [hostOpen, hostedOpenDuels, matchedDuel, matchOverlay, race.status, authUser, hostRecheck]);
+
   // A new duel is a lobby: it waits for a challenger before the countdown.
   // Only close the creation dialog after Supabase confirms the inserted row.
   const handleHostRun = async (distanceMeters: number) => {
@@ -1582,8 +2429,16 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     if (!authUser || finishAccountRef.current !== authUser.id) {
       throw new Error('Anmeldung erforderlich.');
     }
+    if (!isSprintDistance(distanceMeters)) throw new Error('Ungültige Sprintdistanz.');
+    if (legacySprint60(distanceMeters)) throw new Error('Der Server hat 1v1 für 60 m noch nicht bestätigt.');
     if (race.status !== 'idle' || hasConfirmedOrJoiningDuel()) {
       throw new Error('Du hast bereits ein aktives Event. Schließe zuerst dein Duell ab.');
+    }
+    if (!street && new URLSearchParams(window.location.search).has('private')) {
+      throw new Error('Ein privater Termin kann hier nicht öffentlich erstellt werden.');
+    }
+    if (!street && streetRace && mapGpsQuality(hostFix.current, Date.now()).issue !== 'ready') {
+      throw new Error('Aktualisiere GPS vor dem Erstellen.');
     }
     if (!userCoords || !hostLocation || !currentUser) {
       throw new Error('GPS-Standort oder gewählter Kartenpunkt nicht verfügbar.');
@@ -1592,6 +2447,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
       throw new Error('Der gewählte Punkt liegt jetzt außerhalb deines 500-m-Radars. Bitte wähle erneut einen Punkt.');
     }
 
+    let awaitingCreation = false;
     if (hostingRunPendingRef.current) throw new Error('Ein Event wird bereits gespeichert.');
     hostingRunPendingRef.current = true;
     try {
@@ -1617,18 +2473,32 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
         throw new Error('Du hast bereits ein aktives Event. Schließe zuerst dein Duell ab.');
       }
 
+      // Never downgrade a private link to the public insert, even if a
+      // previous client or a subsequent navigation lost its plan state.
+      if (street && (new URLSearchParams(window.location.search).has('private') !== Boolean(plan) ||
+        plan && (plan.host !== authUser.id || plan.distance !== distanceMeters))) {
+        throw new Error('Ungültiger Termin.');
+      }
+      const access = await requestDuelAccess(authUser);
+      if (finishAccountRef.current !== authUser.id) return;
+      if (hasConfirmedOrJoiningDuel()) throw new Error('Du hast bereits ein aktives Duell.');
       // GPS can change during the preflight. Do not submit a point that is
       // outside the placement radius of the latest observed position.
+      if (!street && streetRace && (document.hidden || mapGpsQuality(hostFix.current, Date.now()).issue !== 'ready')) {
+        throw new Error('GPS erneut prüfen und Startpunkt bestätigen.');
+      }
       const latestCoords = liveUserCoordsRef.current;
       if (!latestCoords || !canHostAt(latestCoords, hostLocation)) {
         throw new Error('Der gewählte Punkt liegt jetzt außerhalb deines 500-m-Radars. Bitte wähle erneut einen Punkt.');
       }
+      awaitingCreation = true;
       const { data, error } = await createDuel(supabase, {
         hostUserId: authUser.id,
         location: hostLocation,
         distanceKm: 1,
+        plan: street ? plan : undefined,
         targetDistanceM: distanceMeters,
-      });
+      }, access);
       if (finishAccountRef.current !== authUser.id) return;
       if (error) throw error;
       if (!data?.id || data.status !== 'open' || !data.expires_at) {
@@ -1638,6 +2508,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
       if (data.host_user_id !== authUser.id || data.target_distance_m !== distanceMeters) {
         throw new Error('Renn-Erstellung stimmt nicht mit dem angeforderten Event überein.');
       }
+      awaitingCreation = false;
 
       // Realtime may have already observed a match or terminal transition while
       // the create response was in flight. Never restore that event as open.
@@ -1656,6 +2527,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
         id: data.id,
         hostUserId: authUser.id,
         hostUsername: currentUser.username,
+        reservedPost: data.invitation?.post,
         distanceMeters,
         location: hostLocation,
         createdAt: data.created_at,
@@ -1665,19 +2537,36 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
       hostedCreationRevisionRef.current += 1;
       setOpenRuns(previous => [created, ...previous.filter(run => run.id !== created.id)]);
       setHostedOpenDuels(previous => [
-        { id: created.id, hostUserId: authUser.id, distanceMeters,
+        { id: created.id, hostUserId: authUser.id, distanceMeters, reservedPost: created.reservedPost,
           createdAt: created.createdAt ?? null, expiresAt: created.expiresAt,
           location: created.location },
         ...previous.filter(run => run.id !== created.id),
       ]);
       setHostedDuelsLoadError(false);
-      setRaceNotice(`Dein ${distanceMeters}-m-Event ist 60 Minuten offen. Sobald jemand beitritt, endet das Wartefenster.`);
+      if (streetRace) {
+        // Use the same confirmed card for a normal response and a recovered
+        // insert. A toast over the map would obscure the start marker.
+        setRaceNotice(null);
+        setSelectedRunId(created.id);
+        setArcadeMapView('list');
+      } else {
+        setRaceNotice(`Dein ${distanceMeters}-m-Event ist 60 Minuten offen. Sobald jemand beitritt, endet das Wartefenster.`);
+      }
     } catch (error) {
       // A failed response is not proof that the insert failed. Reconcile
       // owned events without retrying the write or claiming success.
       if (finishAccountRef.current === authUser.id) {
         hostedCreationRevisionRef.current += 1;
+        if (streetRace) setHostRecheck(hostedCreationRevisionRef.current);
         requestHostedDiscoveryRef.current?.();
+        // A timeout after dispatch can hide a committed insert. Keep the
+        // next action read-only, without masking explicit database refusals.
+        if (!street && streetRace && awaitingCreation) {
+          const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : '';
+          if (code !== '23505' && code !== '42501') {
+            throw Object.assign(new Error('Rennstatus unklar.'), {code: 'RUNNIT_HOST_UNCONFIRMED'});
+          }
+        }
       }
       throw error;
     } finally {
@@ -1710,7 +2599,13 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     setCancelError(null);
     setRaceNotice(null);
     try {
-      const result = await cancelHostedOpenDuel(supabase, run.id, authUser.id);
+      const access = await requestDuelAccess(authUser);
+      if (finishAccountRef.current !== authUser.id) return;
+      if (knownNonOpenRunIdsRef.current.has(run.id) || (run.expiresAt && !isOpenEventAvailable(run.expiresAt))) {
+        setCancelConfirmation(previous => previous?.id === run.id ? null : previous);
+        return;
+      }
+      const result = await cancelHostedOpenDuel(supabase, run.id, authUser.id, access);
       if (finishAccountRef.current !== authUser.id) return;
       const message = cancelHostedDuelMessage(result);
       if (result.status === 'cancelled') {
@@ -1770,7 +2665,18 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     }
   };
 
-  const sendFinishedTime = async (payload: PendingFinish) => {
+  // A local retry is independent of server acknowledgement. Never release
+  // the uncertain-write guard or start another RPC from this action.
+  const retryLocalFinish = (duelId: string) => {
+    const payload = latestFinishPayloadRef.current;
+    if (!payload || payload.duelId !== duelId || unsavedFinishId !== duelId ||
+        finishAccountRef.current !== payload.userId || activeDuelIdRef.current !== duelId ||
+        endedDuelIdsRef.current.has(duelId) || completedDuelIdsRef.current.has(duelId)) return;
+    if (rememberPendingFinish(payload)) setUnsavedFinishId(null);
+  };
+
+  const sendFinishedTime = async (payload: PendingFinish, canWrite = () => true) => {
+    if (!isSprintDistance(payload.targetDistanceM)) return;
     const stillCurrent = () => finishAccountRef.current === payload.userId &&
       latestFinishPayloadRef.current === payload &&
       activeDuelIdRef.current === payload.duelId &&
@@ -1787,14 +2693,21 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     finishSubmittingRef.current = payload;
     let writeAttempted = false;
     try {
-      const { data: sessionData, error: sessionError } = await withRequestDeadline(() => supabase.auth.getSession());
-      if (!stillCurrent()) return;
-      if (sessionError || sessionData.session?.user.id !== payload.userId) {
-        setFinishSubmissionError('Bitte erneut anmelden, bevor du deine Zielzeit speicherst.');
+      const login = street ? sessionSignal : authUser?.sessionSignal;
+      const { data: sessionData, error: sessionError } = await withRequestDeadline(() => supabase.auth.getSession(), undefined, login);
+      if (!stillCurrent() || login?.aborted) return;
+      // A manual retry can lose its receipt while auth is refreshing.
+      // Do not cancel the original automatic submission or an RPC already sent.
+      if (!canWrite()) return;
+      const access = street
+        ? { signal: sessionSignal, preview: true as const }
+        : duelWriteAccess(login, payload.userId, sessionData.session);
+      if (sessionError || sessionData.session?.user.id !== payload.userId || !access) {
+        setFinishSubmissionError('Anmeldung nicht bestätigt. Bitte prüfe deine Verbindung und versuche es erneut.');
         return;
       }
       writeAttempted = true;
-      const { error } = await submitDuelResult(supabase, payload.duelId, payload.timeMs, payload.metrics);
+      const { error } = await submitDuelResult(supabase, payload.duelId, payload.timeMs, payload.metrics, access);
       if (!stillCurrent()) return;
       // The other runner may already have finished. Read the authoritative
       // outcome immediately, including after a rejected acknowledgement.
@@ -1803,7 +2716,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
         if (error.code === '23514') {
           setFinishSubmissionError('Der Server hat die Messung nicht akzeptiert. Bitte Rennstatus prüfen.');
         } else {
-          setFinishSubmissionError('Zielzeit nicht gespeichert. Bitte erneut versuchen.');
+          setFinishSubmissionError({ unconfirmed: true });
         }
         return;
       }
@@ -1811,7 +2724,8 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
       // abandoned. A lost response/reload can safely retry the same payload.
       setFinishSubmissionError(null);
     } catch {
-      if (stillCurrent()) setFinishSubmissionError('Netzwerkfehler. Bitte Zielzeit erneut speichern.');
+      if (stillCurrent()) setFinishSubmissionError(writeAttempted
+        ? { unconfirmed: true } : 'Netzwerkfehler. Bitte Zielzeit erneut speichern.');
       if (writeAttempted && stillCurrent()) requestMatchRecoveryRef.current?.();
     } finally {
       if (finishSubmittingRef.current === payload) finishSubmittingRef.current = null;
@@ -1819,12 +2733,13 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     }
   };
 
-  const retryFinishedTime = async (duelId: string) => {
+  const retryFinishedTime = async (duelId: string, canWrite: () => boolean) => {
+    retryLocalFinish(duelId);
     const payload = latestFinishPayloadRef.current;
-    if (payload?.duelId === duelId) await sendFinishedTime(payload);
+    if (payload?.duelId === duelId) await sendFinishedTime(payload, canWrite);
   };
 
-  const confirmAbortMatchedDuel = async (duelId: string) => {
+  const confirmAbortMatchedDuel = async (duelId: string, canWrite = () => true) => {
     if (!authUser || !duelId || duelId.startsWith('demo-run-')) {
       throw new Error('Du musst angemeldet sein, um dieses Rennen abzubrechen.');
     }
@@ -1837,7 +2752,10 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     if (!releaseWrite) throw new Error('Für dieses Duell läuft bereits eine Änderung. Bitte erneut versuchen.');
     try {
       // Leave the countdown/race visible until Supabase confirms termination.
-      const confirmed = await abortMatchedDuel(supabase, duelId);
+      const access = await requestDuelAccess(authUser);
+      if (!stillCurrent()) return;
+      if (!canWrite()) return;
+      const confirmed = await abortMatchedDuel(supabase, duelId, access);
       if (finishAccountRef.current !== authUser.id) return;
       if (!stillCurrent()) return;
       if (confirmed.id !== duelId || confirmed.status !== 'abandoned') {
@@ -1846,8 +2764,13 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
       clearAbortedDuel(duelId, false);
     } catch (error) {
       // Realtime may already have retired this duel while the RPC was pending.
-      // A lost acknowledgement must trigger a read, not another abort write.
-      if (stillCurrent()) requestMatchRecoveryRef.current?.();
+      // Keep GPS and the abort button suspended until a read begun after
+      // the lost reply has settled. Allow for one older 3 s read in flight.
+      // Repeated reconnects must not keep the action locked indefinitely.
+      if (!stillCurrent()) return;
+      const check = directDuelId === duelId && checkRecoveryRef.current;
+      if (check) await withRequestDeadline(() => check(), 6500).catch(() => {});
+      else requestMatchRecoveryRef.current?.();
       if (stillCurrent()) throw error;
     } finally {
       releaseWrite();
@@ -1855,7 +2778,8 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
   };
 
   const confirmMatchReady = async () => {
-    if (!matchedDuel || !authUser || readyBusy || matchedDuel.startAt) return;
+    if (!matchedDuel || !authUser || readyBusy || matchedDuel.startAt ||
+        !isSprintDistance(matchedDuel.targetDistanceM) || legacySprint60(matchedDuel.targetDistanceM)) return;
     const mine = matchedDuel.hostUserId === authUser.id
       ? matchedDuel.hostReady : matchedDuel.challengerReady;
     if (mine) return;
@@ -1868,28 +2792,42 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     if (!releaseWrite) return;
     setReadyBusy(matchedDuel.id);
     setReadyError(null);
+    let attempted = false;
     try {
-      const { data, error } = await readyForDuel(supabase, matchedDuel.id);
+      const access = await requestDuelAccess(authUser);
+      if (!stillCurrent()) return;
+      attempted = true;
+      const { data, error } = await readyForDuel(supabase, matchedDuel.id, access);
       if (!stillCurrent()) return;
       if (error) throw error;
-      if (!data || data.id !== matchedDuel.id || data.status !== 'matched') {
+      if (!data || data.id !== matchedDuel.id || data.status !== 'matched' ||
+          typeof data.host_ready !== 'boolean' || typeof data.challenger_ready !== 'boolean' ||
+          (data.start_at !== null && (typeof data.start_at !== 'string' || !Number.isFinite(Date.parse(data.start_at)) ||
+            !data.host_ready || !data.challenger_ready))) {
         throw new Error('Der Server hat den Bereitschaftsstatus nicht bestätigt.');
       }
-      if (data.host_user_id !== matchedDuel.hostUserId ||
+      if (data.target_distance_m !== matchedDuel.targetDistanceM ||
+          data.host_user_id !== matchedDuel.hostUserId ||
           data.challenger_user_id !== matchedDuel.challengerUserId ||
           (authUser.id === matchedDuel.hostUserId ? data.host_ready !== true : data.challenger_ready !== true)) {
         throw new Error('Der Server hat die eigene Bereitschaft nicht eindeutig bestätigt.');
       }
       applyMatchedDuel(data);
-    } catch {
+    } catch (error) {
+      const permission = classifyDuelJoinError(error) === 'permission';
       if (stillCurrent()) setReadyError({ duelId: matchedDuel.id,
-        message: 'Bereitschaft konnte nicht gespeichert werden. Bitte erneut versuchen.' });
+        check: attempted && !permission ? matchedDuel : undefined,
+        message: permission ? 'Bitte prüfe deine Anmeldung, bevor du dich bereit meldest.'
+          : attempted ? 'Bereitschaft noch nicht bestätigt. Rennstatus wird geprüft.'
+          : 'Verbindung prüfen und erneut bereit melden.' });
       // The Ready write may already have committed despite a lost response.
       if (stillCurrent()) requestMatchRecoveryRef.current?.();
     } finally {
       releaseWrite();
       if (finishAccountRef.current === authUser.id) {
         setReadyBusy(previous => clearReadyRequest(previous, matchedDuel.id));
+      } else {
+        readySession.finishAway(matchedDuel, attempted);
       }
     }
   };
@@ -1899,7 +2837,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     if (!requireRaceAccount()) return;
     if (!currentUser || !authUser || joiningRunRef.current ||
         finishAccountRef.current !== authUser.id) return;
-    if (race.status !== 'idle' || (activeDuelIdRef.current !== null &&
+    if (race.status !== 'idle' || awaitingFinish() || (activeDuelIdRef.current !== null &&
         activeDuelIdRef.current !== unconfirmedRecoveryHintRef.current)) {
       setRaceNotice('Du hast bereits ein aktives Duell. Schließe es zuerst ab.');
       return;
@@ -1924,28 +2862,64 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
       return;
     }
 
+    if (!isSprintDistance(run.targetDistanceM) || run.targetDistanceM !== run.distanceMeters) {
+      setRaceNotice('Dieses Duell kann nicht gestartet werden.');
+      return;
+    }
+    if (!run.id.startsWith('demo-run-') && legacySprint60(run.targetDistanceM)) {
+      setRaceNotice('Der Server hat 1v1 für 60 m noch nicht bestätigt.');
+      return;
+    }
     // Signed-in runners may try explicitly labeled, non-scored sample races.
     if (run.id.startsWith('demo-run-')) {
+      if (street) return;
       const wallNow = Date.now();
       const monoNow = performance.now();
       const startsAt = wallNow + ARCADE_COUNTDOWN_SECONDS * 1000; // local demo only; real time is stored by server
-      setMatchOverlay({ duelId: run.id, startsAt, targetDistanceM: run.targetDistanceM || run.distanceMeters, monotonicDeadline: monoNow + ARCADE_COUNTDOWN_SECONDS * 1000, clockEpochOffsetMs: wallNow - monoNow });
-      setRace({ status: 'countdown', duelId: run.id, startsAt, targetDistanceM: run.targetDistanceM || run.distanceMeters });
+      setMatchOverlay({ duelId: run.id, startsAt, targetDistanceM: run.targetDistanceM, monotonicDeadline: monoNow + ARCADE_COUNTDOWN_SECONDS * 1000, clockEpochOffsetMs: wallNow - monoNow });
+      setRace({ status: 'countdown', duelId: run.id, startsAt, targetDistanceM: run.targetDistanceM });
       // Remove the run from open runs
       setOpenRuns(prev => removeRaceById(prev, run.id));
       return;
     }
     
+    // A finish can become readable during authorization or while the join
+    // response is in flight. Recover the older race first, without replaying
+    // the join or treating a lost response as proof that it was rejected.
+    const deferToFinish = () => {
+      if (!awaitingFinish()) return false;
+      reserveStoredDuel();
+      setRaceNotice(null);
+      requestMatchRecoveryRef.current?.();
+      return true;
+    };
     joiningRunRef.current = run.id;
+    checkingOffer.current = run;
     setRaceNotice('Beitritt wird geprüft …');
     try {
       // Inspect the RPC response, not just a Realtime event which iOS may miss.
-      const confirmed = await joinDuel(supabase, run.id);
+      const access = await requestDuelAccess(authUser);
+      if (finishAccountRef.current !== authUser.id || joiningRunRef.current !== run.id) return;
+      if (deferToFinish()) return;
+      if (checkingOffer.current !== run) {
+        setRaceNotice('Angebot geändert. Wähle dein Duell erneut.');
+        setDiscoveryRefreshTick(tick => tick + 1);
+        return;
+      }
+      checkingOffer.current = null;
+      if (knownNonOpenRunIdsRef.current.has(run.id) || (run.expiresAt && !isOpenEventAvailable(run.expiresAt))) {
+        setRaceNotice('Dieses Rennen ist bereits besetzt oder nicht mehr verfügbar.');
+        setDiscoveryRefreshTick(tick => tick + 1);
+        return;
+      }
+      if (activeDuelIdRef.current !== null && activeDuelIdRef.current !== unconfirmedRecoveryHintRef.current) return;
+      const confirmed = await joinDuel(supabase, run.id, access);
       if (finishAccountRef.current !== authUser.id) return;
+      if (deferToFinish()) return;
       if (confirmed.challenger_user_id !== authUser.id) {
         throw new Error('Beitritt nicht für dieses Konto bestätigt.');
       }
-      if (confirmed.host_user_id !== run.hostUserId || confirmed.target_distance_m !== (run.targetDistanceM ?? run.distanceMeters)) {
+      if (confirmed.host_user_id !== run.hostUserId || confirmed.target_distance_m !== run.targetDistanceM) {
         throw new Error('Beitritt stimmt nicht mit dem ausgewählten Event überein.');
       }
       applyMatchedDuel(confirmed);
@@ -1956,6 +2930,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
           endedDuelIdsRef.current.has(run.id) || completedDuelIdsRef.current.has(run.id) ||
           (activeDuelIdRef.current !== null &&
             activeDuelIdRef.current !== unconfirmedRecoveryHintRef.current)) return;
+      if (deferToFinish()) return;
       const kind = classifyDuelJoinError(e);
       if (kind === 'unavailable') {
         setOpenRuns(prev => removeRaceById(prev, run.id));
@@ -1969,6 +2944,11 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
         setRaceNotice('Dieses Rennen ist bereits besetzt oder nicht mehr verfügbar.');
       } else if (kind === 'permission') {
         setRaceNotice('Beitritt nicht erlaubt. Bitte prüfe deine Anmeldung.');
+      } else if (kind === 'active') {
+        setDiscoveryRefreshTick(tick => tick + 1);
+        setRaceNotice('Du hast schon ein offenes Rennen oder ein aktives Duell. Prüfe deine Rennen, auch auf anderen Geräten.');
+      } else if (kind === 'upgrade') {
+        setRaceNotice('Deine App wurde für 60-m-Duelle nicht erkannt. Prüfe, ob ein Update verfügbar ist.');
       } else {
         setDiscoveryRefreshTick(tick => tick + 1);
         setRaceNotice('Beitritt nicht bestätigt. Bitte überprüfe die Verbindung und den Rennstatus.');
@@ -1978,13 +2958,39 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
       if (kind !== 'permission') requestMatchRecoveryRef.current?.();
     } finally {
       joiningRunRef.current = null;
+      checkingOffer.current = null;
     }
   };
 
   // Both views use the exact same secure callbacks; the popup never bypasses
   // authentication, server confirmation or the existing cancel dialog.
+  const hasOpenOffer = Boolean(authUser && (
+    hostedOpenDuels.some(item => item.hostUserId === authUser.id) ||
+    openRuns.some(item => item.hostUserId === authUser.id)
+  ));
+  // Never label a pre-existing public pin as the private appointment.
+  // Show only the blocking offer until it is cancelled or expires.
+  const conflict = plan && openRuns.find(run => run.hostUserId === authUser?.id &&
+    (run.reservedPost !== plan.post || run.hostUserId !== plan.host));
+  // The host must still be able to cancel a blocking offer from a previous
+  // version. Never advertise that offer to another runner, including on rejoin.
+  const shownRuns = useMemo(() => conflict ? [conflict] : openRuns.filter(run =>
+    ((isSprintDistance(run.targetDistanceM) && run.targetDistanceM === run.distanceMeters) || (!!authUser && run.hostUserId === authUser.id)) &&
+    (!plan || (run.reservedPost === plan.post && run.hostUserId === plan.host))
+  ), [openRuns,plan,conflict,authUser?.id]);
+  React.useLayoutEffect(() => {
+    const choice = checkingOffer.current;
+    if (choice && (hasOpenOffer || !shownRuns.some(item =>
+      item.id === choice.id && item.hostUserId === choice.hostUserId &&
+      item.targetDistanceM === choice.targetDistanceM && item.reservedPost === choice.reservedPost &&
+      (!item.expiresAt || isOpenEventAvailable(item.expiresAt))))) checkingOffer.current = null;
+  }, [shownRuns, hasOpenOffer]);
   const joinArcadeRun = (id: string) => {
-    const run = openRuns.find((item) => item.id === id);
+    if (hasOpenOffer) {
+      setArcadeMapView('list');
+      return;
+    }
+    const run = shownRuns.find((item) => item.id === id);
     if (run) { void handleJoinRun(run); }
   };
   const cancelArcadeRun = (id: string) => {
@@ -2007,27 +3013,65 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     source: player.source,
   })), [players]);
 
-  const arcadeRuns: ArcadeMapEntry[] = useMemo(() => openRuns.map((run) => ({
+  const pending60 = legacySprint60(60);
+  // The list, pin popup and recovery control must agree on the next action.
+  const finishRecovery = authUser && race.status === 'idle' && !matchedDuel && !matchOverlay
+    ? finishHold ?? (recoveredFinishId && recoveredFinishId === unconfirmedRecoveryHintRef.current ? 'pending' : undefined)
+    : undefined;
+  const joinBlocked = finishRecovery === 'clock' ? 'Erst Uhrzeit prüfen'
+    : finishRecovery === 'unavailable' ? 'Erst Speicher prüfen'
+    : finishRecovery === 'pending' ? 'Erst Zielzeit prüfen'
+    : hasOpenOffer ? 'Erst dein Duell absagen' : undefined;
+  const arcadeRuns: ArcadeMapEntry[] = useMemo(() => shownRuns.map((run) => ({
+    reserved: Boolean(run.reservedPost),
     id: run.id,
     hostUsername: run.hostUsername,
-    distanceMeters: run.distanceMeters,
+    distanceMeters: run.targetDistanceM === run.distanceMeters ? run.distanceMeters : 0,
     distanceAwayMeters: userCoords ? haversineM(userCoords.lat, userCoords.lng, run.location.lat, run.location.lng) : null,
     isOwn: Boolean(authUser && (run.hostUserId === authUser.id || hostedOpenDuels.some(own => own.id === run.id))),
     isDemo: run.id.startsWith('demo-run-'),
+    joinBlocked,
+    trainingOnly: pending60 && !run.id.startsWith('demo-run-') && run.targetDistanceM === 60,
     expiresAt: run.expiresAt,
-  })), [openRuns, userCoords?.lat, userCoords?.lng, authUser?.id, hostedOpenDuels]);
-  const arcadeMapRuns = useMemo(() => openRuns.map((run, index) => ({
+  })), [pending60, joinBlocked, shownRuns, userCoords?.lat, userCoords?.lng, authUser?.id, hostedOpenDuels]);
+  const arcadeMapRuns = useMemo(() => shownRuns.map((run, index) => ({
     ...arcadeRuns[index],
     location: run.location,
-  })), [openRuns, arcadeRuns]);
+  })), [shownRuns, arcadeRuns]);
 
+  const idlePin = oldPin && !locating && !matchOverlay && !raceNotice && !matchedDuel && race.status === 'idle';
+  const canRefreshPin = idlePin && !locationProblem;
+  // The dialog covers the map's recovery action. A transient GPS error
+  // can leave the last pin in place without triggering hostRecovery.
+  const canRefreshDraft = idlePin && !sessionChecking && !sessionProblem && !insecureContext &&
+    !unsupported && locationError !== 'denied';
+  const previewRevision = previewRevisionRef.current;
+  const canLeaveMap = () => !!authUser && previewRevision === previewRevisionRef.current &&
+    finishAccountRef.current === authUser.id && !authUser.sessionSignal?.aborted &&
+    !hostingRunPendingRef.current && !activeDuelIdRef.current && !joiningRunRef.current && !awaitingFinish();
+  // The rankings page offers a manual server check. Keep drafts, private
+  // appointments and recovered races here. Recheck live refs on tap too.
+  const canReviewSprint = !street && legacySprint60(60) && authUser && browsing && arcadeMapView === 'list' &&
+    previewHostChecked === authUser.id && !hostedDuelsLoadError && previewMatchClear === authUser.id &&
+    !plan && !hostLocation && !hasOpenOffer && !recoveredFinishId && !finishHold
+    ? canLeaveMap : undefined;
+  // This is a separate, unranked playback. Never take a runner away
+  // from a private plan, open offer, lobby or interrupted session.
+  const previewDistance = streetRace && locationProblem && !provisional && !sessionProblem && !finishHold &&
+    authUser && previewHostChecked === authUser.id && !hostedDuelsLoadError &&
+    previewMatchClear === authUser.id && !activeDuelIdRef.current &&
+    !plan && !hasOpenOffer && !matchOverlay && !matchedDuel && !raceNotice && race.status === 'idle'
+    ? requestedSprint(window.location.search) : null;
   return (
-    <div className="runnit-map runnit-map-arcade relative h-[100dvh] w-full max-w-full overflow-hidden bg-[#090b13] text-white">
-      <ArcadeMapLibreView
+    <div data-street-map={streetRace || undefined} className="runnit-map runnit-map-arcade relative h-[100dvh] w-full max-w-full overflow-hidden bg-[#090b13] text-white">
+      {ArcadeMapLibreView && <ArcadeMapLibreView
+        streetMap={streetRace}
         initialCenter={center}
         initialZoom={initialZoom}
         userCoords={userCoords}
-        ipCoords={ipCoords}
+        displayPin={provisional}
+        pinWarning={oldPin ? displayedGps.issue === 'poor-accuracy' ? 'weak' : 'stale' : undefined}
+        ipCoords={null}
         recenterTick={recenterTick}
         retryTick={tileRetryCount}
         view={arcadeMapView}
@@ -2037,6 +3081,9 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
         hotspotFocus={hotspotFocus}
         onWideViewChange={setWideMapView}
         onCameraChange={setMapCamera}
+        canPickStart={Boolean(streetRace && !finishRecovery && !invited && authUser && !hostOpen && !hasOpenOffer && !matchedDuel &&
+          !mapTilesUnavailable && !locationProblem && !locating && !raceNotice &&
+          race.status === 'idle' && !wideMapView)}
         hostDialogOpen={hostOpen}
         hostLocation={hostLocation}
         runs={arcadeMapRuns}
@@ -2056,13 +3103,8 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
         onInvalidHostAt={setRaceNotice}
         onTilesLoaded={() => setMapTilesUnavailable(false)}
         onTilesError={() => setMapTilesUnavailable(true)}
-      />
+      />}
 
-      {arcadeMapView === 'list' && hostedDuelsLoadError && (
-        <p className="pointer-events-none absolute inset-x-4 bottom-36 z-[931] mx-auto max-w-sm rounded-lg border border-amber-300/30 bg-[#111827]/95 p-2 text-center text-xs text-amber-100">
-          Deine eigenen offenen Rennen konnten nicht aktualisiert werden. Bitte verbinde dich erneut.
-        </p>
-      )}
       {hotspotTestAvailable && arcadeMapView === 'map' && !hostOpen && (
         <section className={'runnit-hotspot-test-console' + (hotspotLabExpanded ? ' is-expanded' : '')}
           aria-label="Simulierter Community-Hotspot-Test">
@@ -2115,106 +3157,135 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
         </section>
       )}
 
-      {mapTilesUnavailable && (
-        <div role="alert" className="runnit-arcade-alert pointer-events-auto absolute inset-x-4 top-24 z-[950] mx-auto max-w-sm rounded-2xl border border-rose-300/40 bg-[#1a1321]/95 p-4 text-sm text-white shadow-xl backdrop-blur">
-          <p className="font-bold">Die Karte kann gerade nicht geladen werden.</p>
-          <p className="mt-2 text-xs leading-5 text-white/70">
-            Prüfe deine Internetverbindung. Der Vektorkartendienst konnte gerade keine Kartendaten liefern.
-          </p>
-          <div className="mt-3 flex gap-2">
-            <button type="button" onClick={() => { setMapTilesUnavailable(false); setTileRetryCount((count) => count + 1); }}
-              className="rounded-lg bg-white/15 px-3 py-2 text-xs font-bold text-white">Erneut versuchen</button>
-            <a href="/" className="rounded-lg border border-white/20 px-3 py-2 text-xs font-semibold text-white">Zur Startseite</a>
-          </div>
-        </div>
+      {arcadeMapView === 'map' && !hostOpen && (
+        <>
+          <span role="status" aria-atomic="true" tabIndex={-1}
+            style={{ top: canRefreshPin ? 'var(--runnit-map-tools-top)' : 'calc(var(--runnit-map-tools-top) + 6px)' }}
+            className={'absolute left-3 z-[930] max-w-[calc(100%-155px)] ' + (canRefreshPin ? 'pointer-events-auto'
+              : 'pointer-events-none flex min-h-9 items-center gap-2 rounded-xl border border-cyan-100/60 bg-[#092c55]/95 px-3 text-xs font-bold text-white shadow-md')}>
+            {canRefreshPin ? (
+              <button type="button" className="st-gps-refresh" onClick={event => {
+                // Refresh replaces the button. Keep keyboard focus on the
+                // persistent live region as the next sample arrives.
+                if (event.detail === 0) event.currentTarget.parentElement?.focus({ preventScroll: true });
+                requestOnce();
+              }} aria-label={gpsStatus + ' · GPS aktualisieren'}>
+                <RefreshCw size={17} aria-hidden />
+                <span><b>{gpsStatus}</b>GPS aktualisieren</span>
+              </button>
+            ) : <>
+              <span aria-hidden="true" className={'h-2 w-2 shrink-0 rounded-full ' +
+                (locationProblem || oldPin ? 'bg-amber-300' : locating || !userCoords ? 'bg-cyan-200' : 'bg-lime-300')} />
+              {gpsStatus}
+            </>}
+          </span>
+          {(locationProblem || mapTilesUnavailable) && (
+            <div className="contents runnit-map-alerts" data-provisional={provisional ? true : undefined}
+              data-preview={previewDistance || undefined} data-unlocated={!userCoords && !locating || undefined}>
+              {locationProblem && (
+                <div role="alert" style={{ top: 'calc(var(--runnit-map-tools-top) + 56px)' }}
+                  className="pointer-events-auto absolute inset-x-3 z-[950] mx-auto max-h-[34dvh] max-w-sm overflow-y-auto rounded-xl border border-cyan-300/60 bg-[#092c55]/95 p-3 text-sm text-white shadow-lg">
+                  <p>{locationProblem}</p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {(sessionProblem || !insecureContext && !unsupported) && (
+                      <button type="button" onClick={() => { requestOnce(); setRecenterTick(x => x + 1); }}
+                        className="min-h-11 rounded-xl bg-lime-300 px-4 text-xs font-extrabold text-[#092c55]">
+                        {sessionProblem ? 'Sitzung erneut prüfen' : provisional ? 'GPS prüfen' : 'Standort erneut prüfen'}
+                      </button>
+                    )}
+                    {window.self !== window.top && (
+                      <a className="flex min-h-11 items-center rounded-xl bg-white/15 px-3 text-xs font-bold" href={window.location.href}
+                        target="_blank" rel="noopener noreferrer">Direkt im Browser öffnen</a>
+                    )}
+                  </div>
+                </div>
+              )}
+              {previewDistance && (
+                <Link className="st-map-preview" to={'/demo?distance='+previewDistance+'&view=stadium'}
+                  onClick={event => { if (!canLeaveMap()) event.preventDefault(); }}
+                  state={{fromPicker:true,fromMap:true}}>
+                  <Play size={22} fill="currentColor" aria-hidden />
+                  <span>Rennvorschau<small>{previewDistance} m · Ohne GPS</small></span>
+                </Link>
+              )}
+              {mapTilesUnavailable && (
+                <div role="alert" style={{ bottom: 'calc(130px + env(safe-area-inset-bottom,0px))' }}
+                  className="runnit-tile-alert pointer-events-auto absolute inset-x-3 z-[940] mx-auto flex max-w-sm items-center justify-between gap-2 rounded-xl border border-cyan-300/60 bg-[#092c55]/95 px-3 py-1 text-xs text-white shadow-lg">
+                  <span>Kartendaten fehlen.</span>
+                  <button type="button" onClick={() => {
+                    setMapTilesUnavailable(false);
+                    if (ArcadeMapLibreView) setTileRetryCount(count => count + 1);
+                  }}
+                    className="min-h-11 px-2 font-bold text-lime-200">Karte neu laden</button>
+                </div>
+              )}
+            </div>
+          )}
+        </>
       )}
-      {!userCoords && !ipCoords && !locationError && !insecureContext && !unsupported && !locating && (
-        <div className="runnit-arcade-gps-prompt pointer-events-auto absolute inset-x-4 bottom-44 z-[950] mx-auto max-w-sm rounded-xl border border-white/20 bg-[#111827]/90 px-4 py-3 text-center text-xs leading-5 text-white/80 shadow-lg backdrop-blur">
-          <p className="font-semibold text-white">Noch kein Standort ermittelt</p>
-          <p className="mt-1">Du siehst die Weltübersicht. Für Herausforderungen in deiner Nähe kannst du deinen Standort aktivieren.</p>
-          <button type="button" onClick={() => { requestOnce(); setRecenterTick(x => x + 1); }} className="mt-2 rounded-lg bg-violet-500 px-3 py-2 font-bold text-white">Standort erneut suchen</button>
-        </div>
-      )}
-      {/* Background updates are silent; a fixed LIVE chip never shifts content. */}
-      {arcadeMapView === 'map' && wideMapView && !hotspotDemoEnabled && (
+      {/* An empty snapshot during GPS recovery doesn't establish that no duels exist. */}
+      {arcadeMapView === 'map' && wideMapView && !hotspotDemoEnabled && !sessionProblem && !mapTilesUnavailable &&
+        (!authUser || !locationProblem || regionalRuns.length > 0) && (
         <div className="runnit-community-map-legend" aria-label="Übersicht über echte offene Rennen">
           <span className="runnit-community-map-signal" aria-hidden="true" />
-          {!authUser ? 'NETWORK · LIVE-RENNEN NACH ANMELDUNG'
+          {!authUser ? 'Anmelden für Live-Rennen'
             : regionalRuns.length > 0
               ? `LIVE SIGNAL · ${regionalRuns.length} ${regionalRuns.length === 1 ? 'CHALLENGE' : 'CHALLENGES'}`
-              : 'NETWORK · KEINE LIVE-CHALLENGES'}
+              : 'Keine Duelle angezeigt'}
         </div>
       )}
 
       {/* KARTE stays unobstructed. LISTE contains the interactive run cards. */}
       <ArcadeMapChrome
+        street={streetRace}
+        finishRecovery={finishRecovery}
+        canReviewSprint={canReviewSprint}
+        listNotice={streetRace ? raceNotice : null}
         view={arcadeMapView}
-        onViewChange={setArcadeMapView}
+        onViewChange={selectMapView}
         cityName={cityName}
-        hasGps={Boolean(userCoords)}
+        hasGps={Boolean(userCoords && !locationProblem && !locating)}
+        lastPosition={oldPin}
+        awaitingGps={Boolean(provisional)}
         camera={mapCamera}
         entries={arcadeRuns}
+        privatePeer={conflict ? undefined : plan?.name}
+        conflicting={Boolean(conflict)}
+        invited={invited}
         selectedId={selectedRunId}
         onJoin={joinArcadeRun}
         onCancel={cancelArcadeRun}
-        loading={loadingDuels && !discoveryLoadedRef.current}
-        live={realtimeConnected}
+        // Both searches contribute to the first list. Keep a confirmed list
+        // steady on background reads, but lock a failed host read during retry.
+        loading={loadingDuels || Boolean(authUser && loadingHosted &&
+          (previewHostChecked !== authUser.id || hostedDuelsLoadError))}
+        retryHosted={hostedDuelsLoadError ? () => requestHostedDiscoveryRef.current?.() : undefined}
+        retryDiscovery={discoveryFailed && authUser && discoveryCoords && !discoveryCoords.lifetime?.aborted
+          ? () => {
+            if (loadingDuels || discoveryCoords.lifetime?.aborted) return;
+            setLoadingDuels(true);
+            setDiscoveryRefreshTick(tick => tick + 1);
+          } : undefined}
+        live={realtimeConnected && !discoveryFailed && !hostedDuelsLoadError}
       />
 
       {/* Map-only controls must not float over scrollable race cards. */}
       {arcadeMapView === 'map' && <div className="runnit-map-locate-slot pointer-events-auto absolute z-[950]">
         <button
-          onClick={() => { requestOnce(); setRecenterTick((x) => x + 1); }}
+          onClick={() => {
+            // Recentring must neither restart the first-fix timeout nor
+            // discard the active watch's usable samples on repeated taps.
+            if (!street || (!locating && (!userCoords || locationProblem || oldPin))) requestOnce();
+            setRecenterTick(x => x + 1);
+          }}
+          aria-busy={street && locating || undefined}
           className="flex h-12 w-12 items-center justify-center rounded-2xl border border-cyan-300/70 bg-[#10254f]/90 text-cyan-100 shadow-[0_12px_35px_rgba(0,0,0,.4)] backdrop-blur-xl transition hover:bg-violet-500/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
           aria-label="Meinen Standort anzeigen"
-          title="Standort suchen"
+          title={street && locating ? "GPS wird gesucht …" : "Standort suchen"}
         >
           <LocateFixed className="h-6 w-6" aria-hidden="true" />
         </button>
       </div>}
-
-      {/* Location notices */}
-      {insecureContext && (
-        <div className="pointer-events-auto absolute left-1/2 top-16 z-[950] -translate-x-1/2 rounded-lg bg-amber-600/90 px-4 py-2 text-sm text-white ring-1 ring-white/20">
-          <div className="flex items-center gap-3">
-            <span>Die Standortsuche benötigt eine sichere HTTPS-Verbindung. Bitte öffne Runnit über HTTPS und versuche es erneut.</span>
-            <button
-              onClick={() => { requestOnce(); setRecenterTick((x) => x + 1); }}
-              className="rounded-md bg-white/20 px-3 py-1 text-xs font-semibold hover:bg-white/30 focus:outline-none focus:ring-2 focus:ring-white/50"
-            >
-              Retry
-            </button>
-          </div>
-        </div>
-      )}
-      {unsupported && !insecureContext && (
-        <div className="pointer-events-auto absolute left-1/2 top-16 z-[950] -translate-x-1/2 rounded-lg bg-rose-600/90 px-4 py-2 text-sm text-white ring-1 ring-white/20">
-          <div className="flex items-center gap-3">
-            <span>Dieser Browser unterstützt keine Standortermittlung.</span>
-          </div>
-        </div>
-      )}
-      {!insecureContext && !unsupported && !userCoords && locationError && (
-        <div role="alert" className="runnit-arcade-alert pointer-events-auto absolute inset-x-4 top-28 z-[950] mx-auto max-w-sm rounded-2xl border border-rose-300/40 bg-[#201321]/95 p-4 text-sm text-white shadow-xl backdrop-blur">
-          <p className="font-extrabold">
-            {locationError === 'denied' ? 'Standortzugriff vom Gerät verweigert (GPS 1)' :
-              locationError === 'timeout' ? 'Standortsuche hat zu lange gedauert (GPS 3)' :
-              'Standort aktuell nicht verfügbar (GPS 2)'}
-          </p>
-          <p className="mt-2 text-xs leading-5 text-white/85">
-            {locationError === 'denied'
-              ? 'Selbst wenn Safari für diese Website „Erlauben“ zeigt: Prüfe auf dem iPhone unter Einstellungen → Datenschutz & Sicherheit → Ortungsdienste → Safari-Websites, ob der Zugriff beim Verwenden erlaubt und „Genauer Standort“ aktiviert ist.'
-              : locationError === 'timeout'
-                ? 'Safari hat innerhalb von 20 Sekunden keine GPS-Position erhalten. Prüfe WLAN/Mobilfunk und versuche es möglichst draußen erneut.'
-                : 'Die Ortungsdienste konnten keine Position liefern. Prüfe die Ortungsdienste des iPhones, deine Verbindung und versuche es erneut.'}
-          </p>
-          <button type="button" disabled={locating}
-            onClick={() => { requestOnce(); setRecenterTick((x) => x + 1); }}
-            className="mt-3 min-h-11 rounded-xl bg-violet-500 px-4 py-2 text-xs font-extrabold text-white disabled:opacity-60">
-            {locating ? 'Standort wird gesucht …' : 'Standort erneut prüfen'}
-          </button>
-        </div>
-      )}
 
       {/* Server-confirmed matched lobby: explicit readiness on both phones.
           A matched duel is not a running race until the server supplies start_at. */}
@@ -2222,23 +3293,28 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
         dismissedMatchId !== matchedDuel.id && (
         <ReadyLobby
           key={matchedDuel.id}
+          gpsSignal={gpsSignal}
+          readyHold={readyHold}
+          readyHint={lobbyHint}
+          runnerId={streetRace ? authUser?.id : undefined}
           hostName={matchedDuel.hostUserId === authUser?.id
             ? (authUser?.displayName || 'HOST')
-            : (matchedNames[matchedDuel.hostUserId] || 'HOST')}
+            : (matchedNames[matchedDuel.hostUserId] || (street ? 'Rivale' : 'HOST'))}
           challengerName={matchedDuel.challengerUserId === authUser?.id
             ? (authUser?.displayName || 'RUNNER')
-            : (matchedNames[matchedDuel.challengerUserId] || 'CHALLENGER')}
+            : (matchedNames[matchedDuel.challengerUserId] || (street ? 'Rivale' : 'CHALLENGER'))}
           hostReady={matchedDuel.hostReady}
           challengerReady={matchedDuel.challengerReady}
           isHost={matchedDuel.hostUserId === authUser?.id}
           targetDistanceM={matchedDuel.targetDistanceM}
           readyBusy={readyBusy}
           readyError={readyError}
-          startMissed={matchedDuel.startAt !== null}
+          startMissed={matchedDuel.startAt !== null && !matchedDuel.awaitingSprintSupport}
           soundEnabled={raceSoundEnabled}
           onReady={() => {
             // A restored lobby with a confirmed start cannot be made Ready again.
             if (matchedDuel.startAt !== null) return;
+            if (readyHold || (street && (retrySession.current || document.hidden))) return;
             // Unlock audio before the async Ready RPC (iOS user-gesture rule).
             if (raceSoundEnabled) unlockRaceAudio();
             // iOS requires the permission request to begin in this user gesture.
@@ -2259,21 +3335,34 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
       {matchedDuel && dismissedMatchId === matchedDuel.id && race.status === 'idle' && (
         <button type="button" onClick={() => setDismissedMatchId(null)}
           className="absolute inset-x-4 bottom-28 z-[1050] rounded-xl border border-cyan-300 bg-[#13204b] p-3 text-sm font-extrabold text-white shadow-xl">
-          DUELL GEFUNDEN · BEREITSCHAFT ÖFFNEN
+          {archivedLobby ? 'DUELL ÖFFNEN' : 'DUELL GEFUNDEN · BEREITSCHAFT ÖFFNEN'}
         </button>
       )}
 
-      {/* Server-synchronized countdown, never triggered before both READY. */}
+      {/* Keep the clock choice made at admission even after the lobby is gone. */}
       {matchOverlay && (
         <RaceCountdown
+          rivalName={streetRace && matchOverlay.lobby && authUser ?
+            matchedNames[matchOverlay.lobby.hostUserId === authUser.id
+              ? matchOverlay.lobby.challengerUserId : matchOverlay.lobby.hostUserId] || 'Rivale' : undefined}
+          gpsSignal={matchOverlay.lobby ? gpsSignal : null}
+          gpsUncertain={!!matchOverlay.lobby && streetRace && gpsUncertain}
+          runnerId={streetRace && matchOverlay.lobby ? authUser?.id : undefined}
           key={matchOverlay.duelId}
           wakeStatus={wakeStatus}
           startsAt={matchOverlay.measurementStartedAt ?? matchOverlay.startsAt}
           monotonicDeadline={matchOverlay.monotonicDeadline}
+          usesDeviceClock={!street && matchOverlay.usesDeviceClock}
           targetDistanceM={matchOverlay.targetDistanceM}
-          soundEnabled={raceSoundEnabled}
+          soundEnabled={raceSoundEnabled && !sessionChecking && !sessionProblem}
           onAbort={() => confirmAbortMatchedDuel(matchOverlay.duelId)}
           onDone={() => {
+            // Visibility events may reach the countdown before this parent
+            // has even begun checking the cookie. The ref closes that gap.
+            if (!raceForeground().visible()) return 'defer';
+            const unconfirmed = street && Boolean(retrySession.current);
+            if (unconfirmed && (sessionChecking || !sessionProblem) &&
+                isDuelStartRecoverable(matchOverlay.monotonicDeadline, performance.now())) return 'defer';
             if (!authUser) {
               setMatchOverlay(null);
               setRace({ status: 'idle' });
@@ -2293,11 +3382,12 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
               const handoffWall = Date.now();
               const handoffMono = performance.now();
               const clockChanged = duelClockDiscontinuous(matchOverlay.clockEpochOffsetMs, handoffWall, handoffMono);
-              if (clockChanged || !isDuelStartRecoverable(deadline, handoffMono)) {
+              if (clockChanged || !isDuelStartRecoverable(deadline, handoffMono) || unconfirmed ||
+                  (matchOverlay.lobby && startWindow.expired(handoffWall, handoffMono))) {
                 setRace({ status: 'idle' });
                 setMatchedDuel(matchOverlay.lobby ?? null);
                 setDismissedMatchId(null);
-                setRaceNotice(clockChanged ? 'Gerätezeit während Countdown verändert. Bitte das Duell abbrechen und neu starten.' : 'Rennstart verpasst. Bitte das Duell abbrechen und neu starten.');
+                setRaceNotice(unconfirmed && isDuelStartRecoverable(deadline, handoffMono) ? 'Sitzung zum Start nicht bestätigt. Bitte das Duell abbrechen und neu starten.' : clockChanged ? 'Gerätezeit während Countdown verändert. Bitte das Duell abbrechen und neu starten.' : 'Rennstart verpasst. Bitte das Duell abbrechen und neu starten.');
                 // Keep the confirmed match and handled-start key: no local
                 // abort, no automatic restart and no fabricated finish.
                 return false;
@@ -2316,7 +3406,15 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
       {race.status === 'running' && authUser && (
         <RaceOverlay
           key={race.duelId}
-          startFix={locationError || locating ? null : userCoords}
+          replay={replay}
+          streetRace={streetRace && !race.duelId.startsWith('demo-run-')}
+          runnerId={authUser.id}
+          audioEnabled={raceSoundEnabled}
+          // Never use a post-GO observation as the origin or skip a poor
+          // pre-GO fix. RaceOverlay still verifies clock, age and accuracy.
+          startFix={locationError || locating || !userCoords ? null : streetRace
+            ? recentFixes.find(fix => (fix.sampledAtMs ?? Infinity) <= (race.measurementStartedAt ?? race.startedAt)) ?? null
+            : userCoords}
           wakeStatus={wakeStatus}
           startedAt={race.measurementStartedAt ?? race.startedAt}
           clockEpochOffsetMs={race.clockEpochOffsetMs}
@@ -2339,7 +3437,11 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
                 measurementStartedAt: race.measurementStartedAt ?? race.startedAt,
                 targetDistanceM: race.targetDistanceM, metrics };
               latestFinishPayloadRef.current = payload;
-              rememberPendingFinish(payload);
+              if (street && sessionOwner() === payload.userId) {
+                pendingTrace.stage(payload, replay?.result, sessionSignal);
+              }
+              const saved = rememberPendingFinish(payload);
+              setUnsavedFinishId(saved || street ? null : payload.duelId);
               void sendFinishedTime(payload);
             }
           }}
@@ -2351,45 +3453,106 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
           key={race.duelId}
           supabase={supabase}
           duelId={race.duelId}
+          matchesStartedRace={duelStartLatch.current.matchesStartedRace}
           userId={authUser.id}
           targetDistanceM={race.targetDistanceM}
           isDemo={race.duelId.startsWith('demo-run-')}
+          streetRace={streetRace && !street}
+          audioEnabled={raceSoundEnabled}
           submissionError={finishSubmissionError}
+          onRetryLocal={unsavedFinishId === race.duelId ? () => retryLocalFinish(race.duelId) : undefined}
+          startedAt={race.startedAt}
+          replay={replay?.result}
+          replayIssue={replay?.issue}
           referenceReport={race.referenceReport}
           rhythmDiagnosticReader={race.rhythmDiagnosticReader}
-          onRetrySubmit={() => retryFinishedTime(race.duelId)}
-          onAbort={() => confirmAbortMatchedDuel(race.duelId)}
+          onRetrySubmit={canWrite => retryFinishedTime(race.duelId, canWrite)}
+          onAbort={canWrite => confirmAbortMatchedDuel(race.duelId, canWrite)}
+          rematchSession={onRematch ? authUser.sessionSignal : undefined}
+          onRematch={onRematch && (draft=>{
+            if(draft.session===authUser.sessionSignal && !draft.session.aborted && draft.userId===authUser.id &&
+               document.visibilityState==='visible' && closeCompletedDuel(race.duelId)) onRematch(draft);
+          })}
           onClose={() => closeCompletedDuel(race.duelId)}
         />
       )}
 
-      {raceNotice && (
+      {finishRecovery === 'clock' && (
+        <div className="race-arcade-resume" role="status" data-clock-hold>
+          <strong>Zielzeit lokal gesichert</strong>Automatische Uhrzeit am Gerät prüfen
+        </div>
+      )}
+      {authUser && finishRecovery === 'unavailable' && (
+        <button type="button" className="race-arcade-resume" disabled={checkingFinish}
+          onClick={() => {
+            if (checkingFinish || finishAccountRef.current !== authUser.id) return;
+            setRaceNotice(null);
+            const hold = reserveStoredDuel();
+            if (hold) {
+              if (hold === 'unavailable') {
+                setRaceNotice('Speicher noch nicht lesbar. Bitte später erneut prüfen.');
+              }
+              return;
+            }
+            requestMatchRecoveryRef.current?.();
+          }}>Speicher erneut prüfen</button>
+      )}
+      {authUser && recoveredFinishId && finishRecovery === 'pending' && (
+        <button type="button" className="race-arcade-resume" disabled={checkingFinish}
+          onClick={async () => {
+            const check = checkRecoveryRef.current;
+            if (!check || checkingFinish || finishAccountRef.current !== authUser.id ||
+                activeDuelIdRef.current !== recoveredFinishId) return;
+            setRaceNotice(null);
+            setCheckingFinish(true);
+            await check();
+            if (checkRecoveryRef.current !== check || finishAccountRef.current !== authUser.id) return;
+            setCheckingFinish(false);
+            if (unconfirmedRecoveryHintRef.current !== recoveredFinishId) return;
+            // The device can lock or its clock can change during the read.
+            const {pending, hold} = inspectDuelRecovery(authUser.id);
+            if (hold) {
+              setFinishHold(hold);
+              return;
+            }
+            if (pending && pending !== recoveredFinishId) {
+              reserveStoredDuel();
+              return;
+            }
+            if (!pending) {
+              setRecoveredFinishId(null);
+              setRaceNotice('Keine lokale Zielzeit mehr verfügbar.');
+            } else setRaceNotice('Rennstatus noch offen. Deine Zielzeit bleibt vorerst auf diesem Gerät.');
+          }}>{checkingFinish ? 'Prüfe Rennstatus …' : 'Zielzeit lokal · Prüfen'}</button>
+      )}
+
+      {raceNotice && (!streetRace || arcadeMapView !== 'list') && (
         <div role="status" className="runnit-arcade-race-notice pointer-events-none absolute inset-x-4 top-[calc(145px+env(safe-area-inset-top,0px))] z-[938] mx-auto max-w-sm rounded-xl border border-amber-300/25 bg-[#191827]/90 px-3 py-2 text-center text-xs leading-5 text-amber-100 shadow-lg">
           {raceNotice}
         </div>
       )}
 
-      {/* New Bottom Sheet for Leaderboards */}
-      <BottomSheet 
-        open={ghostOpen} 
-        onClose={() => setGhostOpen(false)} 
-        title={cityName || 'Leaderboard'}
-      >
-        <LeaderboardSheet 
-          city={cityName || 'Your City'} 
+      <BottomSheet open={ghostOpen} onClose={() => setGhostOpen(false)} title={cityName || 'Rangliste'}>
+        {authUser && cityName ? <LeaderboardSheet
+          city={cityName}
           entries={players.map(p => ({
             rank: p.rank,
             name: p.username,
             time: `${p.bestTimeSeconds.toFixed(2)}s`,
             distance: `${p.distanceMeters}m`,
             source: p.source
-          }))} 
-        />
+          }))}
+        /> : <Link className="aero-cta" to={'/leaderboard?distance='+(plan?.distance ?? requestedSprint(window.location.search))}>
+          Globale Rangliste öffnen
+        </Link>}
       </BottomSheet>
 
       {cancelConfirmation && (
         <div className="runnit-cancel-overlay">
-          <section role="dialog" aria-modal="true" aria-labelledby="cancel-hosted-title"
+          <CancelSurface ref={cancelPanel} onCancel={event => {
+            event.preventDefault();
+            keepHostedRun();
+          }} role="dialog" aria-modal="true" aria-labelledby="cancel-hosted-title"
             className="runnit-cancel-panel">
             <div className="runnit-cancel-header">
               <span>RUNNIT // RACE CONTROL</span>
@@ -2397,33 +3560,56 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
               <h2 id="cancel-hosted-title">Rennen wirklich absagen?</h2>
             </div>
             <div className="runnit-cancel-run-info">
-              <strong>1V1 DUELL · {cancelConfirmation.distanceMeters} M</strong>
+              <strong>{isSprintDistance(cancelConfirmation.distanceMeters)
+                ? '1V1 DUELL · '+cancelConfirmation.distanceMeters+' M' : 'OFFENES DUELL'}</strong>
               <span>WARTET AUF GEGNER</span>
             </div>
             <p className="runnit-cancel-explainer">
-              Absagen ist nur möglich, solange noch niemand beigetreten ist.
-              Danach verschwindet die offene Challenge von der Karte.
+              {street ? 'Dein Duell verschwindet von der Karte. Du kannst es nur absagen, solange du allein bist.' :
+                'Absagen ist nur möglich, solange noch niemand beigetreten ist. Danach verschwindet die offene Challenge von der Karte.'}
             </p>
             {cancelError && <p role="alert" className="runnit-cancel-error">{cancelError}</p>}
+            {street && <button type="button" disabled={Boolean(cancellingRunId)}
+              onClick={keepHostedRun} className="runnit-cancel-keep">NEIN, RENNEN BEHALTEN</button>}
             <button type="button" disabled={Boolean(cancellingRunId)}
               onClick={() => { void confirmCancelHostedRun(); }}
               className="runnit-cancel-confirm">
               {cancellingRunId ? 'ABSAGE WIRD BESTÄTIGT …' : 'JA, RENNEN ABSAGEN ›'}
             </button>
-            <button type="button" disabled={Boolean(cancellingRunId)}
-              onClick={() => { if (cancelHostedPendingRef.current) return; setCancelConfirmation(null); setCancelError(null); }}
-              className="runnit-cancel-keep">NEIN, RENNEN BEHALTEN</button>
-          </section>
+            {!street && <button type="button" disabled={Boolean(cancellingRunId)}
+              onClick={keepHostedRun} className="runnit-cancel-keep">NEIN, RENNEN BEHALTEN</button>}
+          </CancelSurface>
         </div>
       )}
 
       <HostRunDialog
+        sprintDraft={!street && pending60 && hostOpen && hostLocation && authUser?.sessionSignal &&
+          !plan && !invited && !sessionChecking && !sessionProblem && !hostedDuelsLoadError &&
+          previewHostChecked === authUser.id && previewMatchClear === authUser.id &&
+          !hasOpenOffer && !recoveredFinishId && !finishHold && !matchedDuel && !matchOverlay && race.status==='idle'
+          ? {session:authUser.sessionSignal, ready:()=>finishAccountRef.current === authUser.id &&
+              !hostingRunPendingRef.current && !hasConfirmedOrJoiningDuel()}
+          : undefined}
+        streetLayout={streetRace}
         open={hostOpen && Boolean(authUser)}
         onClose={() => { setHostOpen(false); setHostLocation(null); }}
         onHost={handleHostRun}
+        onReviewOpen={() => {
+          setHostOpen(false);
+          setHostLocation(null);
+          setArcadeMapView('list');
+          requestHostedDiscoveryRef.current?.();
+          requestMatchRecoveryRef.current?.();
+        }}
+        lastPosition={oldPin}
+        gpsStatus={streetRace ? gpsStatus : undefined}
+        refreshGps={canRefreshDraft ? requestOnce : undefined}
+        recovery={hostRecovery}
         selectedLocationDistance={hostLocation && userCoords ? mapDistanceMeters(userCoords, hostLocation) : undefined}
         onDemo={() => { setHostOpen(false); navigate('/sprint-lab'); }}
-        defaultDistance={50}
+        defaultDistance={plan?.distance??requestedSprint(window.location.search)}
+        plannedPeer={plan?.name}
+        onReviewPlan={plan?()=>navigate(eventPath({room:plan.room,id:plan.post}),{replace:true}):undefined}
       />
 
       <AuthModal
@@ -2444,12 +3630,14 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
       />
       
       {/* Bottom Navigation */}
-      <BottomNav />
+      {!street && (streetRace ? <Nav account userId={authUser?.id}/> : <BottomNav />)}
     </div>
   );
 }
 
-function RaceOverlay({ startedAt, clockEpochOffsetMs, targetDistanceM, startFix, wakeStatus, onFinish, onAbort }: { startedAt: number; clockEpochOffsetMs: number; targetDistanceM: number; startFix: Coordinates | null; wakeStatus: ScreenWakeLockStatus | 'idle'; onFinish: (endedAt: number, metrics?: DuelMetrics, referenceReport?: DuelReferenceReport | null, rhythmDiagnosticReader?: RhythmDiagnosticReader) => void; onAbort: () => Promise<void> }) {
+function RaceOverlay({ replay, streetRace, runnerId, audioEnabled, startedAt, clockEpochOffsetMs, targetDistanceM, startFix, wakeStatus, onFinish, onAbort }: {
+  streetRace: boolean; replay: ReturnType<typeof createDuelReplay> | null; runnerId: string; audioEnabled: boolean;
+  startedAt: number; clockEpochOffsetMs: number; targetDistanceM: number; startFix: Coordinates | null; wakeStatus: ScreenWakeLockStatus | 'idle'; onFinish: (endedAt: number, metrics?: DuelMetrics, referenceReport?: DuelReferenceReport | null, rhythmDiagnosticReader?: RhythmDiagnosticReader) => void; onAbort: () => Promise<void> }) {
   const clockInvalidNotice = 'Gerätezeit verändert. Bitte das Rennen abbrechen und neu starten.';
   // Carry the validated GO epoch through mount; do not silently recalibrate.
   const [timerAnchor] = useState(() => {
@@ -2463,7 +3651,7 @@ function RaceOverlay({ startedAt, clockEpochOffsetMs, targetDistanceM, startFix,
   const [elapsedMs, setElapsedMs] = useState(timerAnchor.elapsedMs);
   const [displayDistanceM, setDisplayDistanceM] = useState(0);
   const [gpsErrorNotice, setGpsErrorNotice] = useState<string | null>(timerAnchor.clockInvalid ? clockInvalidNotice : null);
-  const [maxSpeed, setMaxSpeed] = useState(0);
+  const [maxSpeed, setMaxSpeed] = useState<number | null>(null);
   // Compare the observed receipt epoch with GO; an inconsistent or missing
   // receipt clock cannot qualify the cached fix. The live watch still works.
   const [initialMeasurement] = useState(() => createDuelGpsMeasurement(targetDistanceM, startedAt,
@@ -2473,6 +3661,7 @@ function RaceOverlay({ startedAt, clockEpochOffsetMs, targetDistanceM, startFix,
     accuracyM: startFix.accuracyMeters ?? NaN,
     timestampMs: startFix.sampledAtMs ?? NaN,
   } : null));
+  // Both are pinned to this specific keyed race, including its GO epoch.
   const measurementRef = useRef(initialMeasurement);
   const finishCallbackRef = useRef(onFinish);
   finishCallbackRef.current = onFinish;
@@ -2528,10 +3717,12 @@ function RaceOverlay({ startedAt, clockEpochOffsetMs, targetDistanceM, startFix,
       setAbortError('Rennabbruch nicht bestätigt. Bitte Verbindung prüfen und erneut versuchen.');
     }
   };
+  const [gpsBlocked, setGpsBlocked] = useState(false);
   const watchIdRef = useRef<number | null>(null);
   // Shared by the existing GPS and IMU callbacks, including cached-page suspension.
   const pageHiddenRef = useRef(false);
   useEffect(() => {
+    if (gpsBlocked) return;
     const isLive = measurementLifetime.current.capture();
     const id = setInterval(() => {
       if (!isLive()) return;
@@ -2544,12 +3735,12 @@ function RaceOverlay({ startedAt, clockEpochOffsetMs, targetDistanceM, startFix,
       setElapsedMs(timerAnchor.elapsedMs + raceMonotonicElapsedMs(timerAnchor.monoMs, monoNow));
     }, 50);
     return () => clearInterval(id);
-  }, [timerAnchor]);
+  }, [timerAnchor, gpsBlocked]);
 
   // Use GPS fix timestamps, not callback arrival times. Keep measurement and
   // completion side effects outside React state updaters (which may be replayed).
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (gpsBlocked || typeof window === 'undefined') return;
     if (!('geolocation' in navigator)) {
       setGpsErrorNotice('GPS wird auf diesem Gerät nicht unterstützt.');
       return;
@@ -2571,7 +3762,8 @@ function RaceOverlay({ startedAt, clockEpochOffsetMs, targetDistanceM, startFix,
       measurementRef.current = next;
       if (next.sprint.lastDecision !== 'accepted') return;
       setGpsErrorNotice(null);
-      setMaxSpeed(next.sprint.maxSpeedMps);
+      if (next.sprint.previousSpeedMps !== null) setMaxSpeed(next.sprint.maxSpeedMps);
+      replay?.observe(next.sprint, next.recoveryEpisodes);
       const distance = next.sprint.distanceM;
       setDisplayDistanceM(previous => previous + 0.35 * (distance - previous));
       if (next.sprint.finishTimestampMs !== null) {
@@ -2585,7 +3777,16 @@ function RaceOverlay({ startedAt, clockEpochOffsetMs, targetDistanceM, startFix,
       }
     };
     const handleError = (error: GeolocationPositionError) => {
-      if (!active || !isLive() || finishedRef.current || clockInvalidRef.current) return;
+      if (!active || !isLive() || (finishedRef.current && !abortBusyRef.current)) return;
+      // Permission revocation ends this watch even in the background or
+      // during an unconfirmed abort. Retire queued fixes before React cleans up.
+      if (error.code === 1) {
+        active = false;
+        replay?.locationError(error.code);
+        setGpsBlocked(true);
+        return;
+      }
+      if (finishedRef.current || clockInvalidRef.current) return;
       if (pageHiddenRef.current || document.visibilityState !== 'visible') return;
       const errorAtMs = Date.now();
       if (measurementClockInvalid(errorAtMs, performance.now())) return;
@@ -2593,6 +3794,7 @@ function RaceOverlay({ startedAt, clockEpochOffsetMs, targetDistanceM, startFix,
       // A reported GPS outage invalidates any unconfirmed crossing. The
       // next accepted observation must be newer than the validated boundary.
       measurementRef.current = resumeDuelGpsMeasurement(measurementRef.current, errorAtMs);
+      replay?.locationError(error.code);
     };
     try {
       watchIdRef.current = navigator.geolocation.watchPosition(handle, handleError, {
@@ -2612,10 +3814,11 @@ function RaceOverlay({ startedAt, clockEpochOffsetMs, targetDistanceM, startFix,
         watchIdRef.current = null;
       }
     };
-  }, []);
+  }, [gpsBlocked]);
 
-  // Shared foreground peak detector; no extrapolation across iOS sensor suspensions.
-  useEffect(() => {
+  // Shared foreground peak detector. Set both sensor boundaries before GPS starts.
+  React.useLayoutEffect(() => {
+    if (gpsBlocked) return;
     let wasVisible = true;
     const isLive = measurementLifetime.current.capture();
     const handler = (event: DeviceMotionEvent) => {
@@ -2630,9 +3833,11 @@ function RaceOverlay({ startedAt, clockEpochOffsetMs, targetDistanceM, startFix,
       const updated = liveStepCounter.current.push(sample);
       if (updated !== null) setLiveStepCount(updated);
     };
+    const foreground = raceForeground();
     const onVisibilityChange = () => {
       if (!isLive() || (finishedRef.current && !abortBusyRef.current)) return;
-      const visible = !pageHiddenRef.current && document.visibilityState === 'visible';
+      const visible = foreground.visible();
+      pageHiddenRef.current = !visible;
       if (visible === wasVisible) return;
       wasVisible = visible;
       const monoNow = performance.now();
@@ -2641,78 +3846,83 @@ function RaceOverlay({ startedAt, clockEpochOffsetMs, targetDistanceM, startFix,
       // GPS acquisition uses wall time; do not interpolate or confirm across
       // either edge of a suspension. Reuse the existing outage recovery.
       measurementRef.current = resumeDuelGpsMeasurement(measurementRef.current, wallNow);
+      if (!visible) replay?.leaveForeground();
       // Use the fixed GO epoch, exactly as for IMU event timestamps.
       // Cut both edges of a background interval, even if it is brief.
       const boundary = motionEpoch + monoNow;
       liveStepCounter.current.resumeAfter(boundary);
       motionCapture.current.resumeAfter(boundary);
     };
-    // A cached page may be suspended without a corresponding visibility
-    // notification. Treat pagehide/pageshow as the same observation boundary.
-    const onPageHide = () => {
-      if (!isLive() || (finishedRef.current && !abortBusyRef.current)) return;
-      pageHiddenRef.current = true;
-      onVisibilityChange();
-    };
-    const onPageShow = () => {
-      if (!isLive() || (finishedRef.current && !abortBusyRef.current)) return;
-      pageHiddenRef.current = false;
-      onVisibilityChange();
-    };
-    window.addEventListener('pagehide', onPageHide);
-    window.addEventListener('pageshow', onPageShow);
-    document.addEventListener('visibilitychange', onVisibilityChange);
+    const unsubscribe = foreground.subscribe(onVisibilityChange);
     onVisibilityChange();
     window.addEventListener('devicemotion', handler, { passive: true });
     return () => {
-      document.removeEventListener('visibilitychange', onVisibilityChange);
-      window.removeEventListener('pagehide', onPageHide);
-      window.removeEventListener('pageshow', onPageShow);
+      unsubscribe();
       window.removeEventListener('devicemotion', handler);
     };
-  }, []);
+  }, [gpsBlocked]);
 
   // GPS remains authoritative for measured distance. Live steps are diagnostics.
   const seconds = formatRaceSeconds(elapsedMs);
   const gpsNotice = duelGpsLiveNotice(measurementRef.current.sprint, Date.now(), gpsErrorNotice);
+  const observed = measurementRef.current;
+  useRaceCoach({ userId: runnerId, active: streetRace && !gpsBlocked && !abortBusy && !clockInvalidRef.current,
+    remainingM: gpsNotice || observed.recoveryEpisodes || observed.sprint.observationGapCount
+      ? null : Math.max(0, targetDistanceM - observed.sprint.distanceM), audioEnabled });
   const progress = Math.max(0, Math.min(100, displayDistanceM / targetDistanceM * 100));
   return (
-    <div className="race-arcade-screen race-arcade-live">
+    <div className="race-arcade-screen race-arcade-live" data-location-blocked={gpsBlocked || undefined}>
       <div className="race-arcade-light race-arcade-light-a" aria-hidden="true" />
       <div className="race-arcade-light race-arcade-light-b" aria-hidden="true" />
       <div className="race-arcade-shell">
-        <div className="race-arcade-topline"><span>RUNNIT // LIVE RACE</span><span>● LIVE</span></div>
-        <div className="race-arcade-headline">
-          <h2>FULL SPEED!</h2>
-          <div className="race-arcade-duel-tag">1V1 DUELL <b>· {targetDistanceM} M</b></div>
-        </div>
-        <div className="race-arcade-live-panel">
-          <p className="race-arcade-eyebrow">LIVE TIMER</p>
-          <p className="race-arcade-live-big">{seconds}<span style={{ fontSize: '.38em', color: '#d0ff25' }}>s</span></p>
-          <p className="race-arcade-live-distance">{displayDistanceM.toFixed(1)} / {targetDistanceM} M</p>
-          <div className="race-arcade-live-meter" role="progressbar" aria-label="Gelaufene Distanz"
-            aria-valuemin={0} aria-valuemax={targetDistanceM}
-            aria-valuenow={Math.min(targetDistanceM, Math.round(displayDistanceM))}>
-            <span style={{ width: `${progress}%` }} />
+        {gpsBlocked ? (
+          <section className="duel-location-blocked" role="alert">
+            <MapPinOff aria-hidden size={42}/>
+            <strong>1V1 DUELL · {targetDistanceM} M</strong>
+            <h1>Messung gestoppt</h1>
+            <p>Der Standortzugriff wurde verweigert. Für diesen Lauf wird keine Zielzeit gesendet.</p>
+            <p>Brich das Duell ab und erlaube den Standortzugriff vor dem nächsten Start.</p>
+          </section>
+        ) : <>
+          <div className="race-arcade-topline"><span>RUNNIT // LIVE RACE</span><span>● LIVE</span></div>
+          {!streetRace && <div className="race-arcade-headline">
+            <h2>FULL SPEED!</h2>
+            <div className="race-arcade-duel-tag">1V1 DUELL <b>· {targetDistanceM} M</b></div>
+          </div>}
+          <div className="race-arcade-live-panel">
+            {streetRace ? <LiveSprint mode="1V1 DUELL" elapsedMs={elapsedMs} target={targetDistanceM}
+              gps={observed.sprint} gpsWarning={!!gpsNotice} speedPeak={maxSpeed}
+              steps={motionCapture.current.hasSamples ? liveStepCount : null} /> : <>
+              <p className="race-arcade-eyebrow">LIVE TIMER</p>
+              <p className="race-arcade-live-big">{seconds}<span style={{ fontSize: '.38em', color: '#d0ff25' }}>s</span></p>
+              <p className="race-arcade-live-distance">{displayDistanceM.toFixed(1)} / {targetDistanceM} M</p>
+              <div className="race-arcade-live-meter" role="progressbar" aria-label="Gelaufene Distanz"
+                aria-valuemin={0} aria-valuemax={targetDistanceM}
+                aria-valuenow={Math.min(targetDistanceM, Math.round(displayDistanceM))}>
+                <span style={{ width: `${progress}%` }} />
+              </div>
+              <div className="race-arcade-mini-stat">
+                <span>LIVE STEPS · EXPERIMENTELL</span><strong>{liveStepCount}</strong>
+              </div>
+              <div className="race-arcade-mini-stat">
+                <span>GPS MAX SPEED</span><strong>{(maxSpeed ?? 0).toFixed(1)} m/s</strong>
+              </div>
+            </>}
+            <p className="race-arcade-wake">{streetRace && !observed.usedPrestartFix
+              ? <>Kein GPS-Punkt am Start · Messung unsicher{gpsNotice ? ' · ' + gpsNotice : ''}</>
+              : <>GPS-Bewertung experimentell · nicht verifiziert{gpsNotice ? ' · ' + gpsNotice : ''}</>}</p>
           </div>
-          <div className="race-arcade-mini-stat">
-            <span>LIVE STEPS · EXPERIMENTELL</span><strong>{liveStepCount}</strong>
-          </div>
-          <div className="race-arcade-mini-stat">
-            <span>GPS MAX SPEED</span><strong>{maxSpeed.toFixed(1)} m/s</strong>
-          </div>
-          <p className="race-arcade-wake">GPS-Bewertung experimentell · nicht verifiziert{gpsNotice ? ' · ' + gpsNotice : ''}</p>
-        </div>
-        {wakeStatus !== 'idle' && <p className="race-arcade-wake">{screenWakeLockMessage(wakeStatus)}</p>}
+          {wakeStatus !== 'idle' && <p className="race-arcade-wake">{screenWakeLockMessage(wakeStatus)}</p>}
+        </>}
         {confirmAbort ? (
           <div className="race-arcade-confirm" role="alertdialog" aria-label="Rennen abbrechen">
             <p>RENNEN WIRKLICH ABBRECHEN? Beide Spieler werden zurück zur Karte geschickt. Der Lauf zählt nicht.</p>
             <div className="race-arcade-confirm-actions">
               <button type="button" disabled={abortBusy} onClick={() => setConfirmAbort(false)}>
-                NEIN, WEITER RENNEN
+                {gpsBlocked ? 'ZURÜCK' : street ? 'WEITERLAUFEN' : 'NEIN, WEITER RENNEN'}
               </button>
               <button type="button" disabled={abortBusy} onClick={() => { void doAbort(); }}>
-                {abortBusy ? 'WIRD ABGEBROCHEN…' : 'JA, FÜR BEIDE ABBRECHEN'}
+                {abortBusy ? 'WIRD ABGEBROCHEN…' : street ? 'FÜR BEIDE ABBRECHEN' : 'JA, FÜR BEIDE ABBRECHEN'}
               </button>
             </div>
             {abortError && <p role="alert" className="race-arcade-error">{abortError}</p>}

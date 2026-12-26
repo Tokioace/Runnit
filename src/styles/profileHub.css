@@ -323,7 +323,7 @@
 .rp-hub-badges-empty>svg{flex:none;width:37px;height:37px;color:#a2dcf2;filter:drop-shadow(0 0 6px #7ef4fc55)}
 .rp-hub-badges-empty strong{font-size:13px;font-weight:950;font-style:italic;color:#e4fbff}
 .rp-hub-badges-empty p{margin:5px 0 0;font-size:11px;line-height:1.4;color:#a9cbd7}
-.rp-hub-login{display:block;margin-top:6px;font-size:10px!important}
+.rp-hub-login{display:flex;align-items:center;margin-top:6px}
 .rp-hub button:focus-visible,.rp-hub a:focus-visible,.rp-hub [role=tabpanel]:focus-visible{
  outline:2px solid var(--hub-lime);outline-offset:2px
 }

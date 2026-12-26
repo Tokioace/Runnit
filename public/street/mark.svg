@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400" role="img" aria-label="RUNNIT">
+  <defs>
+    <linearGradient id="ocean" x2=".28" y2="1">
+      <stop stop-color="#98f6ff"/><stop offset=".23" stop-color="#0173cf"/><stop offset=".47" stop-color="#003e88"/>
+      <stop offset=".61" stop-color="#021333"/><stop offset=".87" stop-color="#003c80"/><stop offset="1" stop-color="#009ddf"/>
+    </linearGradient>
+    <linearGradient id="wave" x2=".2" y2="1">
+      <stop stop-color="#fff" stop-opacity=".85"/><stop offset=".56" stop-color="#00b6ff" stop-opacity=".03"/><stop offset="1" stop-color="#70eaff" stop-opacity=".22"/>
+    </linearGradient>
+    <linearGradient id="ice" x2=".13" y2="1">
+      <stop stop-color="#71a7d6"/><stop offset=".18" stop-color="white"/><stop offset=".32" stop-color="#e2f7ff"/>
+      <stop offset=".39" stop-color="#83abcf"/><stop offset=".46" stop-color="#dcf6ff"/><stop offset=".73" stop-color="#fff"/><stop offset="1" stop-color="#3793d9"/>
+    </linearGradient>
+    <linearGradient id="lime" x2=".5" y2="1">
+      <stop stop-color="white"/><stop offset=".27" stop-color="#ebff49"/><stop offset=".62" stop-color="#a9fa01"/><stop offset="1" stop-color="#ffff9d"/>
+    </linearGradient>
+    <radialGradient id="glint"><stop stop-color="white"/><stop offset=".1" stop-color="#8efaff"/><stop offset="1" stop-color="#09e9ff" stop-opacity="0"/></radialGradient>
+    <path id="r" d="M7 64Q100 36 201 36C267 36 215 110 126 116L284 209 87 132Q54 148 15 184L104 78 145 73 118 101C170 91 206 63 158 63Z"/>
+  </defs>
+  <path fill="url(#ocean)" d="M0 0H400V400H0Z"/>
+  <path fill="url(#wave)" d="M0 0H400V91C321 169 213 148 0 260Z"/>
+  <path d="M-20 354Q99 234 439 210Q76 255-20 392Z" fill="#038dc6"/>
+  <path d="M-20 365Q147 229 438 218Q72 248-20 397Z" fill="#4efaff"/>
+  <ellipse cx="92" cy="292" rx="123" ry="38" fill="url(#glint)" transform="rotate(-22 92 292)"/>
+  <path d="M65 131C210 49 302 59 326 113L293 119C279 71 203 71 65 131Z" fill="url(#lime)"/>
+  <g transform="translate(30 74) scale(1.11)" stroke-linejoin="round">
+    <use href="#r" fill="#00163f" stroke="#001032" stroke-width="14" y="7"/>
+    <use href="#r" fill="#1289de" stroke="#6defff" stroke-width="6" y="3"/>
+    <use href="#r" fill="url(#ice)" stroke="white" stroke-width="3"/>
+    <path d="M155 36L182 34 191 20 189 34 212 36 187 38 179 56 181 38Z" fill="white"/>
+  </g>
+  <path transform="translate(-231 95) scale(.716)" fill="url(#lime)" fill-rule="evenodd" stroke="#f2ffd2" stroke-width="3" d="M696 64H749L793 9 785 66 836 65 781 99 770 163 740 125 673 161 724 99Z M731 78H755L774 52 769 79 793 78 768 94 762 127 746 106 716 126 741 96Z"/>
+</svg>

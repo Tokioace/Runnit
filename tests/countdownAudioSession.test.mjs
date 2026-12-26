@@ -41,7 +41,7 @@ test('failed unlock is retryable without scheduling sound',async()=>{
 });
 test('countdown owns manual activation and closes its session on effect cleanup',()=>{
  const source=readFileSync(new URL('../src/components/race/RaceCountdown.tsx',import.meta.url),'utf8');
- assert.match(source,/createCountdownAudioSession\(\(\) => scheduleArcadeStartSfx\(startsAt, monotonicDeadline\), unlockRaceAudio\)/);
+ assert.match(source,/createCountdownAudioSession\(retry => scheduleArcadeStartSfx\(startsAt, monotonicDeadline, retry\), unlockRaceAudio\)/);
  assert.match(source,/void audioSession.current\?\.activate\(\)/);
  assert.match(source,/session.close\(handedOffStart.current === startsAt\)/);
  assert.doesNotMatch(source,/unlockRaceAudio\(\); scheduleArcadeStartSfx/);
@@ -97,4 +97,36 @@ test('an interrupted schedule can be replaced only while its original session is
  await session.activate();assert.equal(schedules,2);
  session.close();assert.equal(stops,1);
  await session.activate();assert.equal(schedules,2);
+});
+
+test('readiness follows the actual plan, including retirement and late unlock', async()=>{
+ let running=false,live=false;
+ const session=createCountdownAudioSession(()=>{
+  if(!running)return null;
+  live=true;
+  return Object.assign(()=>{live=false;},{isCurrent:()=>live});
+ },async()=>{running=true;return true;});
+ session.start();assert.equal(session.isArmed(),false);
+ running=true;session.start();assert.equal(session.isArmed(),true);
+ live=false;assert.equal(session.isArmed(),false);
+ await session.activate();assert.equal(session.isArmed(),true);
+ session.close(true);assert.equal(session.isArmed(),false);
+ session.start();assert.equal(session.isArmed(),false);
+});
+
+test('clock drift retires the old plan and permits one correction before READY only',async()=>{
+ for(const early of [false,true]){
+  let created=0,stopped=0,drift=false;
+  const session=createCountdownAudioSession(()=>{
+   created++;drift=false;
+   return Object.assign(()=>{stopped++;},{inSync:()=>!drift});
+  },async()=>true);
+  session.start();session.checkClock(true);assert.equal(created,1);
+  drift=true;session.checkClock(early);assert.equal(stopped,1);
+  assert.equal(session.isArmed(),early);
+  drift=true;session.checkClock(true);session.start();await session.activate();
+  assert.equal(created,early?2:1);assert.equal(stopped,created);
+  assert.equal(session.isArmed(),false);
+  session.close(true);assert.equal(stopped,created);
+ }
 });

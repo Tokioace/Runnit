@@ -63,7 +63,7 @@ test('best times are split by distance, not mixed with 75m and 100m',()=>{
  const stats=calculateActivityTotals(h,[],Date.parse('2026-11-16'));
  assert.equal(stats.best50Ms,42396);
  assert.equal(stats.best100Ms,71000);
- assert.equal(stats.best75Ms,null);
+ assert.equal('best75Ms' in stats,false);
  assert.equal(stats.wins,2);
 });
 

@@ -1,10 +1,17 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import {legacySprint60} from '../lib/legacySprint60';
+import { recordDestinations, recordPath, recordSelection, type RecordTab as PageTab } from '../lib/recordNavigation';
+import { SPRINT_DISTANCES } from '../lib/sprintDistance.ts';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { Link, useLocation } from 'react-router-dom';
-import { ArrowRight, BarChart3, Crown, Flame, Gauge, RefreshCw, ShieldAlert, Swords, Timer, Trophy, UserRound, Users, Zap } from 'lucide-react';
-import BottomNav from '../components/ui/BottomNav';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { BarChart3, RefreshCw, Swords, Trophy, Users } from 'lucide-react';
+import { boardClock, BoardRank, Screen, tiedTimes } from '../street/social/RankingUI';
+import RaceCrest from '../street/ui/RaceCrest';
+import Runner from '../street/motion/Runner';
+import { pendingConsentWrite, rankingPrivacy } from '../lib/rankingPrivacy';
+import '../street/ui/aero.css';
+import '../styles/accountRankings.css';
 import { useRunnerHistory } from '../hooks/useRunnerHistory';
-import { formatRaceTime } from '../lib/runnerHistory';
 import { summarizeRivals } from '../lib/competition';
 import { supabase } from '../lib/supabaseClient';
 import { assertLeaderboardRows, currentLeaderboardSnapshot } from '../lib/leaderboardSnapshot';
@@ -13,9 +20,7 @@ import { subscribeVisibleRefresh } from '../lib/visibleRefresh';
 import { rankingQuery, emptyRegionSelection, detectRankingRegion, browseRankingRegion, returnToCurrentRegion, type RankingScope } from '../lib/leaderboardRegion';
 import { createPhotonGeocoder, type RegionHit } from '../lib/rankingGeocoder';
 
-type PageTab = 'rivals' | 'ladder' | 'records';
 type Metric = 'times' | 'speed' | 'acceleration' | 'wins' | 'streak' | 'duels';
-type Distance = 50 | 75 | 100;
 const eloEnabled = import.meta.env.VITE_BETA_ELO_ENABLED === 'true';
 const regionsEnabled = import.meta.env.VITE_BETA_REGIONS_ENABLED === 'true';
 type EloRow = { rank_position:number; user_id:string; username:string; rating:number; races_count:number; wins_count:number; upset_wins:number };
@@ -23,21 +28,20 @@ type BoardRow = { rank_position:number; user_id:string; username:string; value:n
 type PublicRow = { rank_position:number; user_id:string; username:string; best_time_ms:number|null; races_count:number; wins_count:number };
 type RecordRow = { rank_position:number; user_id:string; username:string; metric_value:number|null; races_count:number; wins_count:number };
 const tabs = [
- { id:'rivals',label:'RIVALEN',Icon:Users },{ id:'ladder',label:'WERTUNG',Icon:BarChart3 },{ id:'records',label:'REKORDE',Icon:Trophy },
+ { id:'records',label:'Rekorde',Icon:Trophy },{ id:'ladder',label:'Wertung',Icon:BarChart3 },{ id:'rivals',label:'Rivalen',Icon:Users },
 ] as const;
 const metrics = [
- { id:'times',label:'BESTZEITEN',Icon:Timer },
- { id:'speed',label:'TOP SPEED',Icon:Gauge },
- { id:'acceleration',label:'BESCHLEUN.',Icon:Zap },
- { id:'wins',label:'SIEGE',Icon:Trophy },
- { id:'streak',label:'SIEGESSERIE',Icon:Flame },
- { id:'duels',label:'DUELLE',Icon:Swords },
+ { id:'times',label:'Bestzeiten' },
+ { id:'speed',label:'Top Speed' },
+ { id:'acceleration',label:'Beschleunigung' },
+ { id:'wins',label:'Siege' },
+ { id:'streak',label:'Siegesserie' },
+ { id:'duels',label:'Duelle' },
 ] as const;
 
 function metricLabel(metric:Metric):string { return metrics.find(m=>m.id===metric)?.label ?? 'REKORDE'; }
-function valueText(value:number,metric:Metric):string {
+function valueText(value:number,metric:Exclude<Metric,'times'>):string {
  if(!Number.isFinite(value))return '—';
- if(metric==='times')return formatRaceTime(value);
  if(metric==='speed')return (value*3.6).toFixed(1).replace('.',',')+' km/h';
  if(metric==='acceleration')return value.toFixed(2).replace('.',',')+' m/s²';
  return String(Math.round(value));
@@ -45,36 +49,55 @@ function valueText(value:number,metric:Metric):string {
 function countLabel(count:number,singular:string,plural:string):string {
  return String(count)+' '+(count===1?singular:plural);
 }
-function Avatar({large=false}:{large?:boolean}) {
- return <span className={'arena-avatar'+(large?' arena-avatar--large':'')}><UserRound aria-hidden="true"/></span>;
-}
-function SectionBar({icon,children}:{icon:ReactNode;children:ReactNode}) {
- return <div className="arena-section-bar"><span aria-hidden="true">{icon}</span><strong>{children}</strong><span className="arena-section-sky" aria-hidden="true"/></div>;
-}
-function Board({title,rows,metric,userId,loading,error,refresh,scopeLabel='GLOBAL'}:{scopeLabel?:string;title:string;rows:readonly BoardRow[];metric:Metric;userId?:string|null;loading:boolean;error:string|null;refresh:()=>void}) {
+function Board({title,rows,metric,userId,showTotals=true,regional=false,portraitOwner,loading,error,refresh,scopeLabel='GLOBAL'}:{showTotals?:boolean;regional?:boolean;scopeLabel?:string;title:string;rows:readonly BoardRow[];metric:Metric;userId?:string|null;portraitOwner?:string|null;loading:boolean;error:string|null;refresh:()=>void}) {
  const own=userId?rows.find(r=>r.user_id===userId):undefined;
- return <section className="arena-board arena-live-board" aria-label={'Echte Top 10: '+title} aria-busy={loading}>
-  <h2 className="arena-board-title"><BarChart3 aria-hidden="true"/> TOP 10 · {title} <em>{scopeLabel}</em></h2>
-  <div className="arena-board-head" aria-hidden="true"><span>#</span><span>SPIELER</span><span>DUELLE</span><span>WERT</span></div>
-  {loading?<p className="arena-live-message" role="status">ERGEBNISSE LADEN …</p>:
-   error?<div className="arena-live-message" role="alert"><p>{error}</p><button type="button" onClick={refresh}><RefreshCw size={15}/> NOCHMAL</button></div>:
-   rows.length===0?<p className="arena-live-message" role="status">Noch keine freigegebenen Ergebnisse in dieser Wertung.</p>:
-   <ol className="arena-board-list">{rows.filter(row=>row.rank_position<=10).slice(0,10).map(row=>
-    <li key={row.user_id} className={'arena-board-row'+(row.rank_position===1?' is-first':'')+(row.user_id===userId?' is-current':'')}>
-     <span className="arena-board-rank">{row.rank_position===1?<Crown aria-label="Platz 1"/>:'#'+row.rank_position}</span>
-     <Avatar/><strong className="arena-board-name" title={row.username}>{row.username}{row.user_id===userId?' · DU':''}</strong>
-     <span className="arena-board-level">{row.races_count}</span>
-     <strong className="arena-board-value">{valueText(row.value,metric)}</strong>
+ // The extra regional row can disprove an outright tenth place. Beyond
+ // the visible list a 951 personal time can lack either neighbour, so only
+ // report a confirmed tie or the time itself there.
+ const ownTimeOnly=!showTotals&&(regional||own?.rank_position===100);
+ const ties=tiedTimes(!showTotals&&metric==='times'?rows.map(row=>row.value):[]);
+ const format=metric==='times'?boardClock(rows.map(row=>({ms:row.value}))):(value:number)=>valueText(value,metric);
+ return <section className="aero-glass soc-league record-board" aria-label={'Top 10 · '+title} aria-busy={loading}>
+  <header><h2>{title}</h2><span className="soc-standing">{scopeLabel} · Top 10</span></header>
+  {loading?<p role="status">Ergebnisse laden …</p>:
+   error?<div role="alert"><p>{error}</p><button type="button" className="aero-button" onClick={refresh}><RefreshCw size={18} aria-hidden/>Erneut laden</button></div>:
+   rows.length===0?<p role="status">Noch keine freigegebenen Ergebnisse in dieser Wertung.</p>:
+   <ol>{rows.filter(row=>row.rank_position<=10).slice(0,10).map(row=>
+    <li key={row.user_id} className={'soc-row'+(row.user_id===userId?' soc-earned':'')}>
+     <div className="soc-line" data-rank={ties.has(row.value)?'tie':row.rank_position}>
+      <BoardRank rank={row.rank_position} tied={ties.has(row.value)}/>
+      {row===own && portraitOwner && portraitOwner===userId ? <Runner userId={portraitOwner} head className="soc-badge"/> :
+       <RaceCrest name={row.username} className="soc-badge"/>}
+      <div className="soc-grow"><b><bdi>{row.username}</bdi></b>
+       <small>{row.user_id===userId?'Du · ':''}{showTotals?countLabel(row.races_count,'Duell','Duelle'):
+        ties.has(row.value)?<span aria-hidden="true">Zeitgleich</span>:'Bestzeit'}</small>
+      </div>
+      <strong>{format(row.value)}</strong>
+     </div>
     </li>)}</ol>}
-  {!loading&&!error&&own&&own.rank_position>10&&<div className="arena-own-overflow">DEIN RANG <b>#{own.rank_position}</b> · {valueText(own.value,metric)}</div>}
+  {!loading&&!error&&own&&own.rank_position>10&&<p>{ties.has(own.value)?'Du · Zeitgleich':ownTimeOnly?'Deine Bestzeit':<>Dein Rang <b>#{own.rank_position}</b></>} · {format(own.value)}</p>}
  </section>;
 }
 
-export default function LeaderboardScreen({userId,displayName}:{userId?:string|null;displayName?:string|null}) {
+export default function LeaderboardScreen({userId:account,displayName,sessionSignal}:{userId?:string|null;displayName?:string|null;sessionSignal?:AbortSignal}) {
  const location = useLocation();
- const [tab,setTab]=useState<PageTab>(() => new URLSearchParams(location.search).get('tab') === 'records' ? 'records' : 'rivals');
- const [metric,setMetric]=useState<Metric>('times');
- const [distance,setDistance]=useState<Distance>(50);
+ const expired=useSyncExternalStore(stop=>{
+  sessionSignal?.addEventListener('abort',stop);
+  return ()=>sessionSignal?.removeEventListener('abort',stop);
+ },()=>!!sessionSignal?.aborted,()=>!!sessionSignal?.aborted);
+ const userId=expired?undefined:account;
+ // Only the current login can select a local wardrobe. A public row or
+ // display name never supplies the account used to read a portrait.
+ const portraitOwner=sessionSignal?userId:undefined;
+ const navigate=useNavigate();
+ const {tab,distance}=recordSelection(location.search);
+ const destinations=recordDestinations(tab,distance);
+ // The 951 server filters best times by distance, but its totals and
+ // cross-distance categories still include retired sprints.
+ const legacyTotals=legacySprint60(60);
+ const personalOnly=legacyTotals && tab==='ladder';
+ const [chosenMetric,setMetric]=useState<Metric>('times');
+ const metric=legacyTotals?'times':chosenMetric;
  const [board,setBoard]=useState<{key:string;rows:BoardRow[];error:string|null}|null>(null);
  const [consentResult,setConsentResult]=useState<{key:string;value:boolean|null}|null>(null);
  const [revision,setRevision]=useState(0);
@@ -100,12 +123,12 @@ export default function LeaderboardScreen({userId,displayName}:{userId?:string|n
  const [geocoder]=useState(()=>createPhotonGeocoder());
  const regionPending=useRef<AbortController|null>(null);
  const regionActive=useRef(false);
- const regional=regionsEnabled&&(tab==='records'||(tab==='ladder'&&eloEnabled));
+ const regional=!personalOnly&&regionsEnabled&&(tab==='records'||(tab==='ladder'&&eloEnabled));
  const query=rankingQuery(regionState,scope);
  const effectiveRegion=regionState.browsing??regionState.detected;
  const scopeLabel=!regional||scope==='global'?'GLOBAL':scope==='country'?(effectiveRegion?.countryName??'LAND'):effectiveRegion?.cityName??'STADT';
  const regionArgs=query?{p_scope:query.scope,p_country:query.scope==='global'?null:query.countryCode,p_city:query.scope==='city'?query.cityId:null}:null;
- const boardKey=JSON.stringify([userId??null,tab,metric,distance,revision,regional?query:null]);
+ const boardKey=JSON.stringify([userId??null,tab,metric,distance,revision,legacyTotals,regional?query:null]);
  useEffect(()=>{
   regionActive.current=true;
   return()=>{regionActive.current=false;regionPending.current?.abort();};
@@ -180,11 +203,11 @@ export default function LeaderboardScreen({userId,displayName}:{userId?:string|n
   return()=>document.removeEventListener('keydown',escape);
  },[regionOpen,closeRegion]);
  const regionControls=regional?<div>
-  <div className="arena-distance" role="group" aria-label="Ranglistenregion">
+  <div className="soc-tabs aero-glass" role="group" aria-label="Ranglistenregion">
    {(['city','country','global'] as const).map((item,i)=><button key={item} type="button" aria-pressed={scope===item} className={scope===item?'is-active':''} onClick={()=>{if(autoPending.current)autoAttempted.current=false;regionPending.current?.abort();setScope(item);setRegionOpen(false);setRegionHits([]);setRegionMessage('');}}>{['STADT','LAND','GLOBAL'][i]}</button>)}
   </div>
-  {scope!=='global'&&<div className="arena-scope-note">
-   <button type="button" aria-expanded={regionOpen} onClick={()=>{if(regionOpen)closeRegion();else setRegionOpen(true);}}>{scopeLabel} · ORT WÄHLEN ›</button>
+  {scope!=='global'&&<div className="record-region">
+   <button className="aero-button" type="button" aria-expanded={regionOpen} onClick={()=>{if(regionOpen)closeRegion();else setRegionOpen(true);}}>{scopeLabel} · ORT WÄHLEN ›</button>
    {autoRegion&&autoNeedsPermission&&<p className="text-xs text-white/70" role="status">Automatische Ortung nicht verfügbar. Über „Ort wählen“ und „Mein Standort“ erneut versuchen.</p>}
    {regionOpen&&createPortal(<div role="dialog" aria-modal="true" aria-label="Ort auswählen" className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/75 p-4 normal-case not-italic tracking-normal" onClick={closeRegion}><div className="w-full max-w-sm max-h-[70dvh] overflow-y-auto overscroll-contain rounded-2xl border border-cyan-300/60 bg-[#101629] p-4 space-y-3 text-left text-sm text-white" onClick={e=>e.stopPropagation()}><div className="flex items-center justify-between"><strong>Ort auswählen</strong><button type="button" aria-label="Schließen" onClick={closeRegion}>✕</button></div>
     <p className="text-xs text-white/70">Nur Anzeige. Deine Profilregion bleibt gleich.</p>
@@ -202,23 +225,26 @@ export default function LeaderboardScreen({userId,displayName}:{userId?:string|n
  const currentBoard=currentLeaderboardSnapshot(board,boardKey);
  const rows=currentBoard?.rows??[];
  const error=currentBoard?.error??null;
- const loading=tab!=='rivals'&&!currentBoard;
+ const skipBoard=personalOnly || (tab==='records' && metric==='times' && legacySprint60(distance));
+ const loading=tab!=='rivals'&&!skipBoard&&!currentBoard;
  const consent=currentLeaderboardSnapshot(consentResult,consentKey)?.value??null;
  const contentRef=useRef<HTMLDivElement>(null);
- const history=useRunnerHistory(userId);
+ const history=useRunnerHistory(tab==='records'?undefined:userId, false, sessionSignal);
  const rivals=useMemo(()=>summarizeRivals(history.races),[history.races]);
- const finished=useMemo(()=>history.races.filter(r=>r.completed).slice(0,5),[history.races]);
+ const finished=useMemo(()=>history.races.filter(r=>r.completed&&!r.archivedPersonal&&r.outcome!=='pending').slice(0,5),[history.races]);
  const currentName=displayName?.trim()||'DU';
  const refresh=useCallback(()=>setRevision(n=>n+1),[]);
  const resetScroll=()=>{if(contentRef.current)contentRef.current.scrollTop=0;};
 
  useEffect(()=>{
-  if(tab==='rivals'){setBoard(null);return;}
+  if(tab==='rivals'||skipBoard){setBoard(null);return;}
   let active=true;setBoard(null);
   if(regional&&!regionArgs){setBoard({key:boardKey,rows:[],error:'Bitte eine Stadt oder ein Land auswählen.'});return;}
   const controller=new AbortController();
   async function load(){
    try {
+    const pending=userId && pendingConsentWrite(sessionSignal);
+    if(pending){await pending;if(!active||sessionSignal?.aborted)return;}
     if(tab==='ladder'&&eloEnabled){
      const response=await withRequestDeadline(signal=>(regional?supabase.rpc('list_beta_runnit_regional_elo',{p_limit:10,...regionArgs}):supabase.rpc('list_beta_runnit_elo',{p_limit:10})).abortSignal(signal),15000,controller.signal);
      if(!active)return;
@@ -231,17 +257,23 @@ export default function LeaderboardScreen({userId,displayName}:{userId?:string|n
      if(active)setBoard({key:boardKey,rows:normalized.sort((a,b)=>a.rank_position-b.rank_position),error:null});
      return;
     }
+    // 951 breaks ties using mixed historic totals. Read one more result
+    // to compare the cutoff without granting the eleventh runner a place.
+    const lookAhead=regional&&legacyTotals&&metric==='times';
+    const recordLimit=regional?(lookAhead?11:10):100;
+    // The distance parameter is required even for cross-distance metrics.
     const response=await withRequestDeadline(signal=>(tab==='ladder'
      ?supabase.rpc('list_beta_duel_leaderboard',{p_target_distance_m:null,p_limit:100})
-     :regional?supabase.rpc('list_beta_runnit_regional_records',{p_metric:metric,p_distance_m:distance,p_limit:10,...regionArgs}):supabase.rpc('list_beta_runnit_records',{p_metric:metric,p_distance_m:distance,p_limit:100})).abortSignal(signal),15000,controller.signal);
+     :regional?supabase.rpc('list_beta_runnit_regional_records',{p_metric:metric,p_distance_m:metric==='times'?distance:50,p_limit:recordLimit,...regionArgs}):supabase.rpc('list_beta_runnit_records',{p_metric:metric,p_distance_m:metric==='times'?distance:50,p_limit:100})).abortSignal(signal),15000,controller.signal);
     if(!active)return;
     // Only a confirmed list can establish an empty public ranking.
     if(response.error||!Array.isArray(response.data))throw response.error||new Error('Invalid leaderboard response');
-    assertLeaderboardRows(response.data as (PublicRow|RecordRow)[],regional?10:100,regional?userId:undefined);
+    assertLeaderboardRows(response.data as (PublicRow|RecordRow)[],recordLimit,regional?userId:undefined);
     const normalized:BoardRow[]=tab==='ladder'
       ?(response.data as PublicRow[]).map(r=>({rank_position:r.rank_position,user_id:r.user_id,username:r.username,value:r.wins_count,races_count:r.races_count,wins_count:r.wins_count}))
       :(response.data as RecordRow[]).filter(r=>{
         const value=r.metric_value;
+        if(lookAhead&&!Number.isSafeInteger(value))throw new Error('Invalid regional time');
         if(value===null)return false;
         if(typeof value!=='number'||!Number.isFinite(value)||value<0||
           ((metric==='times'||metric==='speed'||metric==='acceleration')&&value===0)||
@@ -250,128 +282,128 @@ export default function LeaderboardScreen({userId,displayName}:{userId?:string|n
           (metric==='streak'&&(!Number.isSafeInteger(value)||value>r.wins_count)))throw new Error('Invalid record value');
         return true;
       }).map(r=>({rank_position:r.rank_position,user_id:r.user_id,username:r.username,value:r.metric_value!,races_count:r.races_count,wins_count:r.wins_count}));
+    normalized.sort((a,b)=>a.rank_position-b.rank_position);
+    if(lookAhead&&normalized.some((row,i)=>i>0&&row.value<normalized[i-1].value))throw new Error('Invalid regional order');
     if(active)setBoard({key:boardKey,rows:normalized,error:null});
    }catch{if(active)setBoard({key:boardKey,rows:[],error:'Wertung konnte nicht geladen werden.'});}
   }
   void load();return()=>{active=false;controller.abort();};
- },[tab,metric,distance,boardKey]);
+ },[tab,metric,distance,boardKey,sessionSignal,skipBoard]);
  useEffect(()=>{
   if(!userId){setConsentResult(null);return;}
   let active=true;setConsentResult(null);
   const controller=new AbortController();
   async function loadConsent(){
    try{
+    const pending=pendingConsentWrite(sessionSignal);
+    if(pending){await pending;if(!active||sessionSignal?.aborted)return;}
     const {data,error}=await withRequestDeadline(signal=>supabase.from('users').select('leaderboard_opt_in').eq('id',userId!).abortSignal(signal).maybeSingle(),15000,controller.signal);
     if(active)setConsentResult({key:consentKey,value:error||typeof data?.leaderboard_opt_in!=='boolean'?null:data.leaderboard_opt_in});
    }catch{if(active)setConsentResult({key:consentKey,value:null});}
   }
   void loadConsent();
   return()=>{active=false;controller.abort();};
- },[userId,consentKey]);
+ },[userId,consentKey,sessionSignal]);
  useEffect(()=>{
   return subscribeVisibleRefresh(refresh, window, document);
  },[userId,refresh]);
 
- const selectTab=(next:PageTab)=>{setTab(next);resetScroll();};
+ const selectTab=(next:PageTab)=>{
+  if(tab!==next)navigate(recordPath(next,distance),{replace:true});
+  resetScroll();
+ };
  const onKey=(e:KeyboardEvent<HTMLButtonElement>,i:number)=>{
   const index=e.key==='ArrowRight'?(i+1)%tabs.length:e.key==='ArrowLeft'?(i+tabs.length-1)%tabs.length:e.key==='Home'?0:e.key==='End'?tabs.length-1:-1;
   if(index<0)return;e.preventDefault();selectTab(tabs[index].id);
   e.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[index]?.focus();
  };
- const rival=rivals[0],champ=rows[0];
+ const rival=rivals[0];
  const ownLadderRow=tab==='ladder'&&userId&&consent===true?rows.find(r=>r.user_id===userId):undefined;
-
- return <main className="arena-screen runnit-competition runnit-legends" aria-label="RUNNIT Legends">
-  <div className="arena-stage">
-   <header className="arena-hero" aria-label="RUNNIT LEGENDS">
-    <span className="legends-hero-crown" aria-hidden="true"><Crown /></span>
-    <h1>LEGENDS</h1>
-    <p className="arena-hero-bottom"><span>RIVALEN</span> · <b>WERTUNG</b> · <em>REKORDE</em></p>
-   </header>
-   <nav className="arena-tabs" role="tablist" aria-label="Ranglistenbereiche">
+ const back='/leaderboard?distance='+distance;
+ const historyScope='Private Bilanz aus bis zu 150 geladenen Verlaufseinträgen.';
+ const historyNotice=history.loading?<p role="status">Duelle laden …</p>:history.error?
+   <div role="alert">{history.error}<button className="aero-button" onClick={history.refresh} type="button">Erneut laden</button></div>:null;
+ return <Screen title="Street Rankings" scene="standings" className="account-records" back={back}
+   caption={tab==='rivals'
+    ? <span className="ranking-period"><Users size={16} aria-hidden/>Duellbilanz</span>
+    : <Link to={back}><Swords size={16} aria-hidden/>Zeitvergleich</Link>}>
+   <nav className="soc-tabs aero-glass record-tabs" role="tablist" aria-label="Ranglistenbereiche">
     {tabs.map(({id,label,Icon},i)=><button key={id} role="tab" id={'competition-tab-'+id}
-      type="button" aria-selected={tab===id} aria-controls="competition-panel"
-      tabIndex={tab===id?0:-1} className={tab===id?'is-active':''}
-      onClick={()=>selectTab(id)} onKeyDown={e=>onKey(e,i)}><Icon aria-hidden="true"/><span>{label}</span></button>)}
+      type="button" aria-selected={tab===id} aria-controls="competition-panel" tabIndex={tab===id?0:-1}
+      onClick={()=>selectTab(id)} onKeyDown={e=>onKey(e,i)}><Icon size={17} aria-hidden/><span>{legacyTotals&&id==='ladder'?'Bilanz':label}</span></button>)}
    </nav>
-   <div ref={contentRef} className="arena-content" role="tabpanel" id="competition-panel" aria-labelledby={'competition-tab-'+tab}>
-    {tab==='rivals'?<div className="arena-rivals arena-panel-area">
-     <SectionBar icon={<Swords/>}>RIVALEN <em>// 1V1</em></SectionBar>
-     {!userId?<div className="arena-live-message"><Users size={30}/>
-       <p>Melde dich an, um echte Rivalen und eure Duellbilanz zu sehen.</p>
-       <Link to="/login?next=%2Fleaderboard">ANMELDEN <ArrowRight size={16}/></Link></div>:
-      history.loading?<div role="status" className="arena-live-message">DUELLE LADEN …</div>:
-      history.error?<div role="alert" className="arena-live-message">{history.error}<button onClick={history.refresh} type="button">NOCHMAL</button></div>:
-      <>
-       <section className="arena-showdown" aria-label="Deine meistgespielte Rivalität">
-        <span className="legends-showdown-art legends-showdown-art--left" aria-hidden="true"/>
-        <span className="legends-showdown-art legends-showdown-art--right" aria-hidden="true"/>
-        {rival?<div className="arena-showdown-people">
-         <div className="arena-showdown-person"><Avatar large/><strong>{currentName}</strong><span>{countLabel(rival.wins,'SIEG','SIEGE')}</span></div>
-         <div className="arena-versus"><strong>VS</strong><small>DUELL-BILANZ</small><b>{rival.wins} : {rival.losses}</b></div>
-         <div className="arena-showdown-person"><Avatar large/><strong>{rival.name}</strong><span>{countLabel(rival.losses,'SIEG','SIEGE')}</span></div>
-        </div>:<div className="arena-rivals-empty">Noch keine vollständig gespeicherten Duelle gegen andere Spieler.</div>}
-        <Link className="arena-rematch" to="/map">» NEUES DUELL</Link>
+   {tab==='records'&&!legacyTotals&&<label className="aero-glass record-picker">
+    <span>Kategorie</span>
+    <select value={metric} onChange={e=>{
+      const next=metrics.find(item=>item.id===e.target.value);
+      if(next){setMetric(next.id);resetScroll();}
+    }}>{metrics.map(({id,label})=><option key={id} value={id}>{label}</option>)}</select>
+   </label>}
+   <div ref={contentRef} className="soc-results" role="tabpanel" tabIndex={0} id="competition-panel" aria-labelledby={'competition-tab-'+tab}>
+    {tab==='rivals'?<>
+     {!userId?<section className="aero-glass">
+       <p>Melde dich an, um deine Rivalen und eure Duellbilanz zu sehen.</p>
+       <Link className="aero-cta" to={destinations.login}>Anmelden</Link></section>:
+      historyNotice??<>
+       <section className="aero-glass record-showdown" aria-label={rival?'Deine meistgespielte Rivalität':'1v1-Duell'}>
+        {rival?<div className="record-pair">
+         <div>{portraitOwner ? <Runner userId={portraitOwner} head className="soc-badge"/> :
+          <RaceCrest name={currentName} className="soc-badge"/>}<bdi>{currentName}</bdi><span>{countLabel(rival.wins,'Sieg','Siege')}</span></div>
+         <div><strong>VS</strong><b>{rival.wins} : {rival.losses}</b></div>
+         <div><RaceCrest name={rival.name} className="soc-badge"/><bdi>{rival.name}</bdi><span>{countLabel(rival.losses,'Sieg','Siege')}</span></div>
+        </div>:<p>Im geladenen Verlauf fehlt ein 1v1 mit beiden Zielzeiten.</p>}
+        <Link className="aero-cta" to={destinations.duel}><Swords aria-hidden size={18}/>Neues Duell</Link>
        </section>
-       <div className="arena-duel-grid">
-        <section className="arena-duel-panel"><h2><Users aria-hidden="true"/> DEINE RIVALEN</h2>
-         {rivals.length?rivals.slice(0,5).map(r=>
-          <div key={r.userId} className="arena-mini-row"><Avatar/><span title={r.name}>{r.name}</span><b>{r.wins}:{r.losses}</b></div>
-         ):<p className="arena-mini-empty">Keine Rivalen erfasst.</p>}
-        </section>
-        <section className="arena-duel-panel arena-duel-panel--magenta"><h2><Trophy aria-hidden="true"/> LETZTE DUELLE</h2>
-         {finished.length?finished.map(r=>
-          <div key={r.id} className="arena-mini-row">
-           <span title={r.opponentName||'Runner'}>{r.opponentName||'RUNNER'}</span>
-           <b>{r.outcome==='won'?'SIEG':r.outcome==='lost'?'NIED.':'REMIS'}</b>
-          </div>):<p className="arena-mini-empty">Noch keine Ergebnisse.</p>}
-        </section>
-       </div>
-       <div className="arena-self-strip" aria-label="Gespeicherte Duellbilanz">
-        <span className="legends-summary"><strong>{history.totals.completedDuels}</strong><small>DUELLE</small></span>
-        <span className="legends-summary"><strong>{history.totals.wins}</strong><small>SIEGE</small></span>
-        <span className="legends-summary"><strong>{history.totals.losses}</strong><small>NIED.</small></span>
-       </div>
+       {history.totals.completedDuels>0?<dl className="aero-glass record-totals" aria-label="Gespeicherte Duellbilanz">
+        <div><dt>Duelle</dt><dd>{history.totals.completedDuels}</dd></div>
+        <div><dt>Siege</dt><dd>{history.totals.wins}</dd></div>
+        <div><dt>Niederlagen</dt><dd>{history.totals.losses}</dd></div>
+       </dl>:<Link className="aero-button" to="/stats?history=1">Meine Rennen</Link>}
+       {!!rivals.length&&<section className="aero-glass soc-league">
+        <header><h2>Deine Rivalen</h2><Link to="/rivals" className="aero-button">Alle anzeigen</Link></header>
+        {rivals.slice(0,5).map(r=><div key={r.userId} className="soc-line">
+          <RaceCrest name={r.name} className="soc-badge"/><bdi className="soc-grow">{r.name}</bdi><strong>{r.wins} : {r.losses}</strong>
+        </div>)}
+       </section>}
+       {!!finished.length&&<section className="aero-glass soc-league">
+        <header><h2>Letzte Duelle</h2></header>
+        {finished.map(r=><div key={r.id} className="soc-line">
+         <bdi className="soc-grow">{r.opponentName||'Runner'}</bdi>
+         <strong>{r.outcome==='won'?'Sieg':r.outcome==='lost'?'Niederlage':'Remis'}</strong>
+        </div>)}
+       </section>}
       </>}
-    </div>:tab==='ladder'?<div className="arena-ladder arena-panel-area">
-     <SectionBar icon={<BarChart3/>}>RANGLISTE <em>{eloEnabled?'// ELO BETA':'// SIEGE'}</em></SectionBar>
-     {regionControls}<p className="arena-scope-note">{scopeLabel} · FREIGEGEBENE ERGEBNISSE</p>
-     <div className="arena-ladder-grid">
-      <Board title={eloEnabled?"ELO":"DUELLSIEGE"} rows={rows} metric="wins" userId={userId} loading={loading} error={error} refresh={refresh} scopeLabel={scopeLabel}/>
-      <aside className="arena-live-personal" aria-label="Deine Wettkampfbilanz">
-       <UserRound size={18} aria-hidden="true"/><strong>{userId?currentName:'GAST'}</strong>
-       <span>{userId?(countLabel(history.totals.wins,'SIEG','SIEGE')+' · '+countLabel(history.totals.completedDuels,'DUELL','DUELLE')):'ANMELDEN FÜR DEINE BILANZ'}</span>
-       {ownLadderRow&&<b>RANG #{ownLadderRow.rank_position}</b>}
-       {eloEnabled&&ownLadderRow&&<span>{ownLadderRow.value} ELO · {ownLadderRow.upset_wins} SIEGE GEGEN STÄRKERE</span>}
-       {userId&&consent===false&&<Link to="/profile">RANGLISTE FREIGEBEN ›</Link>}
-      </aside>
-     </div>
-    </div>:<div className="arena-legends arena-panel-area">
-     <SectionBar icon={<Trophy/>}>REKORDE <em>// BETA</em></SectionBar>
-     {regionControls}<div className="arena-metrics" role="group" aria-label="Rekordkategorie">
-      {metrics.map(({id,label,Icon})=><button type="button" key={id}
-       aria-pressed={metric===id} className={'arena-metric'+(metric===id?' is-active':'')}
-       onClick={()=>{setMetric(id);resetScroll();}}><Icon aria-hidden="true"/><span>{label}</span></button>)}
-     </div>
-     <div className="arena-champion" aria-label="Bester öffentlich freigegebener Datensatz">
-      {metric==='times'&&<div className="arena-distance" role="group" aria-label="Renndistanz">
-       {([50,75,100] as const).map(d=><button key={d} type="button" aria-pressed={distance===d}
-        className={distance===d?'is-active':''} onClick={()=>{setDistance(d);resetScroll();}}>{d} M</button>)}
-      </div>}
-      <div className="arena-champion-main">
-       <div className="arena-champion-avatar"><Crown aria-hidden="true"/><Avatar large/></div>
-       <div className="arena-champion-name"><strong>{loading?'WIRD GELADEN':champ?.username||'NOCH OFFEN'}</strong><span>{metricLabel(metric)}</span></div>
-       <strong className="arena-champion-score">{!loading&&champ?valueText(champ.value,metric):'—'}</strong>
-      </div>
-     </div>
-     <Board title={metricLabel(metric)+(metric==='times'?' · '+distance+' M':'')}
-      rows={rows} metric={metric} userId={userId} loading={loading} error={error} refresh={refresh} scopeLabel={scopeLabel}/>
-    </div>}
+    </>:tab==='ladder'?<>
+     {regionControls}
+     {!personalOnly&&<Board title={eloEnabled?'ELO':'Duellsiege'} rows={rows} metric="wins" userId={userId} portraitOwner={portraitOwner} loading={loading} error={error} refresh={refresh} scopeLabel={scopeLabel}/>}
+     <aside className="aero-glass record-personal" aria-label="Deine Wettkampfbilanz">
+      {userId?<><strong>Dein Verlauf · <bdi>{currentName}</bdi></strong>
+       {historyNotice??(history.totals.completedDuels>0 ? <>
+         <span>{countLabel(history.totals.wins,'Sieg','Siege')} · {countLabel(history.totals.completedDuels,'Duell','Duelle')}</span>
+         <small>{historyScope}</small>
+       </> : <small>Kein abgeschlossenes Duell im geladenen Verlauf (max. 150 Einträge).</small>)}
+       {ownLadderRow&&<b>Öffentlicher Rang #{ownLadderRow.rank_position}</b>}
+       {eloEnabled&&ownLadderRow&&<span>{ownLadderRow.value} ELO · {ownLadderRow.upset_wins} Siege gegen Stärkere</span>}
+       <Link className="aero-button" to="/stats?history=1">Meine Rennen</Link>
+       {consent===false&&<Link className="aero-button" to={rankingPrivacy(distance)}>Freigaben prüfen</Link>}
+      </>:<Link className="aero-button" to={destinations.login}>Für deine Bilanz anmelden</Link>}
+     </aside>
+    </>:<>
+     {regionControls}
+     {metric==='times'&&<div className="soc-tabs aero-glass" role="group" aria-label="Renndistanz">
+       {SPRINT_DISTANCES.map(d=><button key={d} type="button" aria-pressed={distance===d}
+        onClick={()=>{if(d!==distance)navigate(recordPath(tab,d),{replace:true});resetScroll();}}>{d} m</button>)}
+     </div>}
+     {skipBoard ? <div className="aero-glass soc-league">
+       <p role="status">Die 60-m-Rangliste wartet auf die Bestätigung des Servers.</p>
+       <Link className="aero-button" to="/leaderboard?distance=60">60 m · Serverstatus</Link>
+       <Link className="aero-cta" to="/races?distance=60&mode=solo">Zum 60-m-Training</Link>
+     </div> : <Board showTotals={!legacyTotals} regional={regional} title={metricLabel(metric)+(metric==='times'?' · '+distance+' m':'')}
+      rows={rows} metric={metric} userId={userId} portraitOwner={portraitOwner} loading={loading} error={error} refresh={refresh} scopeLabel={scopeLabel}/>}
+    </>}
+    {personalOnly ? null : tab==='rivals'
+     ? userId&&!historyNotice&&<p className="soc-note">{historyScope}</p>
+     : <p className="soc-note">Öffentliche Rangliste aus freigegebenen 1v1-Ergebnissen. Beta · Noch nicht manipulationssicher.</p>}
    </div>
-   <div className="arena-beta-note" role="note"><ShieldAlert size={12} aria-hidden="true"/>
-    BETA · DUELLE · NOCH NICHT MANIPULATIONSSICHER
-   </div>
-  </div>
-  <BottomNav/>
- </main>;
+ </Screen>;
 }

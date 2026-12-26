@@ -4,6 +4,7 @@ import { subscribeVisibleRefresh } from '../lib/visibleRefresh';
 import { withRequestDeadline } from '../lib/requestDeadline';
 import { supabase } from '../lib/supabaseClient';
 import { mapWithConcurrency } from '../lib/mapWithConcurrency';
+import { isSprintDistance, SPRINT_DISTANCES } from '../lib/sprintDistance';
 import { getHistoryPairBatch } from '../db/getHistoryPairBatch';
 import type { readCompleteRunnerStatistics } from '../db/readCompleteRunnerStatistics';
 import { isMissingGhostAccelerationRead } from '../lib/profilePerformance';
@@ -15,7 +16,9 @@ import {
 } from '../lib/runnerHistory';
 
 type CompleteStatistics = Pick<Awaited<ReturnType<typeof readCompleteRunnerStatistics>>, 'races' | 'ghostSessions' | 'performance'>;
+type TrainingFields = 'performance' | 'times';
 type HistoryState = {
+  trainingFields?: TrainingFields;
   completeMode?: boolean;
   sessionScope?: AbortSignal;
   completeStatistics?: CompleteStatistics;
@@ -31,9 +34,10 @@ const LOADING: HistoryState = { ...EMPTY, loading: true };
  * Opponent outcomes come from the authorized get_duel_results RPC.
  * A failed request stays visible as an error instead of becoming false zeroes. */
 // Explicit opt-in only. Current screens still use the bounded default.
-export function useRunnerHistory(userId: string | null | undefined, completeMode = false, sessionSignal?: AbortSignal) {
-  const sessionScope = completeMode ? sessionSignal : undefined;
-  const [state, setState] = useState<HistoryState>(() => userId ? { ...LOADING, ownerId: userId, completeMode, sessionScope } : EMPTY);
+export function useRunnerHistory(userId: string | null | undefined, completeMode = false, sessionSignal?: AbortSignal, trainingFields:TrainingFields = 'performance') {
+  // A fresh login to the same account must also retire bounded reads.
+  const sessionScope = sessionSignal;
+  const [state, setState] = useState<HistoryState>(() => userId ? { ...LOADING, ownerId: userId, completeMode, sessionScope, trainingFields } : EMPTY);
   const requestRefresh = useRef<(() => void) | null>(null);
   const [clockRevision, tickClock] = useState(0);
 
@@ -48,7 +52,7 @@ export function useRunnerHistory(userId: string | null | undefined, completeMode
     const controller = new AbortController();
     async function read() {
       if (!active) return;
-      setState(prev => ({ ...(prev.ownerId === userId && !completeMode && !prev.completeMode ? prev : EMPTY), ownerId: userId!, completeMode, sessionScope, loading: true, error: null }));
+      setState(prev => ({ ...(prev.ownerId === userId && prev.sessionScope === sessionScope && prev.trainingFields === trainingFields && !completeMode && !prev.completeMode ? prev : EMPTY), ownerId: userId!, completeMode, sessionScope, trainingFields, loading: true, error: null }));
       const batch = new AbortController();
       const retireBatch = () => batch.abort();
       controller.signal.addEventListener('abort', retireBatch, { once: true });
@@ -65,29 +69,35 @@ export function useRunnerHistory(userId: string | null | undefined, completeMode
           if (!active || batch.signal.aborted) return;
           if (result.ownerId !== userId) throw new Error('Contradictory complete statistics owner');
           setState({
-            ownerId: userId!, completeMode, sessionScope,
+            ownerId: userId!, completeMode, sessionScope, trainingFields,
             races: result.races.slice(0, 150), ghostSessions: result.ghostSessions.slice(0, 150),
             completeStatistics: { races: result.races, ghostSessions: result.ghostSessions, performance: result.performance },
             loading: false, error: null,
           });
           return;
         }
+        // Filter before limiting so hidden legacy rows cannot displace current results.
+        const readDuels = () => withRequestDeadline(signal => supabase.from('duel_results')
+            .select('duel_id,user_id,time_ms,steps_count,distance_m,created_at,max_speed_mps,max_accel_mps2,metrics_json,duels!inner(target_distance_m)')
+            .eq('user_id', userId).in('duels.target_distance_m', SPRINT_DISTANCES).order('created_at', { ascending: false }).order('duel_id', { ascending: false }).limit(150).abortSignal(signal), 15000, batch.signal);
+        // Home and personal results do not use Ghost acceleration. Ask
+        // directly for the shared 13 columns even on an older schema.
+        const readPerformance = () => withRequestDeadline(signal => supabase.from('ghost_run_sessions')
+            .select('id,user_id,created_at,target_distance_m,run_state,elapsed_ms,observed_distance_m,steps_count,motion_permission,motion_samples,max_speed_mps,motion_gaps,interrupted,max_accel_mps2')
+            .eq('user_id', userId).in('target_distance_m', SPRINT_DISTANCES).order('created_at', { ascending: false }).order('id', { ascending: false }).limit(150).abortSignal(signal), 15000, batch.signal);
+        const readTimes = () => withRequestDeadline(signal => supabase.from('ghost_run_sessions')
+            .select('id,user_id,created_at,target_distance_m,run_state,elapsed_ms,observed_distance_m,steps_count,motion_permission,motion_samples,max_speed_mps,motion_gaps,interrupted')
+            .eq('user_id', userId).in('target_distance_m', SPRINT_DISTANCES).order('created_at', { ascending: false }).order('id', { ascending: false }).limit(150).abortSignal(signal), 15000, batch.signal);
         const [ownResultResponse, initialGhostResponse] = await Promise.all([
-          withRequestDeadline(signal => supabase.from('duel_results')
-            .select('duel_id,user_id,time_ms,steps_count,distance_m,created_at,max_speed_mps,max_accel_mps2,metrics_json')
-            .eq('user_id', userId).order('created_at', { ascending: false }).order('duel_id', { ascending: false }).limit(150).abortSignal(signal), 15000, batch.signal),
-          withRequestDeadline(signal => supabase.from('ghost_run_sessions')
-            .select('id,user_id,created_at,target_distance_m,run_state,elapsed_ms,observed_distance_m,steps_count,motion_permission,motion_samples,max_speed_mps,max_accel_mps2')
-            .eq('user_id', userId).order('created_at', { ascending: false }).order('id', { ascending: false }).limit(150).abortSignal(signal), 15000, batch.signal),
+          readDuels(),
+          trainingFields==='times' ? readTimes() : readPerformance(),
         ]);
         if (!active) return;
         if (ownResultResponse.error) throw ownResultResponse.error;
-        // Keep history usable on backends without the staged optional column.
-        const ghostResponse = isMissingGhostAccelerationRead(initialGhostResponse.status, initialGhostResponse.error)
-          ? await withRequestDeadline(signal => supabase.from('ghost_run_sessions')
-            .select('id,user_id,created_at,target_distance_m,run_state,elapsed_ms,observed_distance_m,steps_count,motion_permission,motion_samples,max_speed_mps')
-            .eq('user_id', userId).order('created_at', { ascending: false }).order('id', { ascending: false }).limit(150).abortSignal(signal), 15000, batch.signal)
-          : initialGhostResponse;
+        // Only the richer query can fail because acceleration is absent.
+        const ghostResponse = trainingFields==='performance' &&
+          isMissingGhostAccelerationRead(initialGhostResponse.status, initialGhostResponse.error)
+          ? await readTimes() : initialGhostResponse;
         if (!active) return;
         if (ghostResponse.error) throw ghostResponse.error;
         if (!Array.isArray(ownResultResponse.data) || !Array.isArray(ghostResponse.data)) {
@@ -111,6 +121,9 @@ export function useRunnerHistory(userId: string | null | undefined, completeMode
           if (!hasRequestedDuelMetadata(response.data, ids, userId!)) throw new Error('Contradictory duel history response');
           duels = response.data as StoredDuel[];
         }
+        // Validate ownership before filtering. Never fetch the other runner's
+        // details for a distance which is no longer shown.
+        duels = duels.filter(duel => isSprintDistance(duel.target_distance_m));
         const completed = duels.filter(duel => duel.status === 'completed');
         const batched = import.meta.env.VITE_HISTORY_PAIR_BATCH_ENABLED === 'true'
           ? await getHistoryPairBatch(supabase, completed.map(duel => duel.id), batch.signal)
@@ -137,25 +150,25 @@ export function useRunnerHistory(userId: string | null | undefined, completeMode
         if (import.meta.env.VITE_ACCOUNT_DELETION_REQUESTS_ENABLED === 'true') {
           const response = await withRequestDeadline(signal => supabase.from('archived_personal_duel_times')
             .select('id,user_id,occurred_at,target_distance_m,time_ms,steps_count,distance_m')
-            .eq('user_id', userId).order('occurred_at', { ascending:false }).order('id', { ascending: false }).limit(150).abortSignal(signal), 15000, batch.signal);
+            .eq('user_id', userId).in('target_distance_m', SPRINT_DISTANCES).order('occurred_at', { ascending:false }).order('id', { ascending: false }).limit(150).abortSignal(signal), 15000, batch.signal);
           if (response.error) throw response.error;
           if (!active) return;
           if (!Array.isArray(response.data)) throw new Error('Invalid archived history response');
           if (!hasUniqueOwnedHistoryRows(response.data, 'id', userId!)) throw new Error('Contradictory archived history response');
-          archive = archivedPersonalTimes(response.data as StoredArchivedPersonalTime[]);
+          archive = archivedPersonalTimes(response.data as StoredArchivedPersonalTime[]).filter(row => isSprintDistance(row.distanceM));
         }
         if (active) setState({
-          ownerId: userId!, completeMode, sessionScope,
+          ownerId: userId!, completeMode, sessionScope, trainingFields,
           races: [...raceHistoryFromServer(userId!, own, duels, pairedResults), ...archive]
             .sort((a,b)=>Date.parse(b.occurredAt)-Date.parse(a.occurredAt)).slice(0,150),
-          ghostSessions: ghostResponse.data as StoredGhostSession[],
+          ghostSessions: (ghostResponse.data as StoredGhostSession[]).filter(row => isSprintDistance(row.target_distance_m)),
           loading: false, error: null,
         });
       } catch {
         // Stop remaining reads in this failed batch without retiring its successor.
         batch.abort();
         if (active) setState({
-          ownerId: userId!, completeMode, sessionScope,
+          ownerId: userId!, completeMode, sessionScope, trainingFields,
           races: [], ghostSessions: [], loading: false,
           error: completeMode ? 'Vollständige Statistik konnte nicht geladen werden. Bitte erneut versuchen.'
             : 'Deine gespeicherten Ergebnisse konnten nicht geladen werden. Bitte erneut versuchen.',
@@ -171,7 +184,7 @@ export function useRunnerHistory(userId: string | null | undefined, completeMode
       active = false;
       queue.close();
       controller.abort();
-      setState({ ...EMPTY, ownerId: userId!, completeMode, sessionScope,
+      setState({ ...EMPTY, ownerId: userId!, completeMode, sessionScope, trainingFields,
         error: 'Deine Sitzung hat sich geändert. Bitte erneut anmelden.' });
     };
     if (sessionScope?.aborted) retireSession();
@@ -179,7 +192,7 @@ export function useRunnerHistory(userId: string | null | undefined, completeMode
       sessionScope?.addEventListener('abort', retireSession, { once: true });
       void queue.refresh();
     }
-    const stopVisibleRefresh = subscribeVisibleRefresh(request, window, document);
+    const stopVisibleRefresh = subscribeVisibleRefresh(request, window, document, { pageRestore: true });
     return () => {
       active = false;
       queue.close();
@@ -188,7 +201,7 @@ export function useRunnerHistory(userId: string | null | undefined, completeMode
       sessionScope?.removeEventListener('abort', retireSession);
       stopVisibleRefresh();
     };
-  }, [userId, refresh, completeMode, sessionScope]);
+  }, [userId, refresh, completeMode, sessionScope, trainingFields]);
 
   // Calendar boundaries and clock corrections must update existing records
   // even when the screen stays open. This clock does not trigger network reads.
@@ -209,7 +222,7 @@ export function useRunnerHistory(userId: string | null | undefined, completeMode
 
   // Effects run after render. Never expose a previous account's history even
   // for the first render after a switch or while the new account is loading.
-  const visibleState = state.ownerId === (userId || null) && Boolean(state.completeMode) === completeMode && state.sessionScope === sessionScope ? state : userId ? LOADING : EMPTY;
+  const visibleState = state.ownerId === (userId || null) && Boolean(state.completeMode) === completeMode && state.sessionScope === sessionScope && state.trainingFields === trainingFields ? state : userId ? LOADING : EMPTY;
   const completeStatistics = visibleState.loading || visibleState.error ? undefined : visibleState.completeStatistics;
   const statisticsRaces = completeStatistics?.races ?? visibleState.races;
   const statisticsGhostSessions = completeStatistics?.ghostSessions ?? visibleState.ghostSessions;

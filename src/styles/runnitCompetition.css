@@ -166,7 +166,7 @@
 .arena-champion:has(.arena-distance) .arena-champion-score{padding:4px 1px}
 .arena-distance{
   position:absolute;z-index:2;top:2px;left:7px;right:7px;
-  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;height:26px;
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;height:26px;
 }
 .arena-distance button{
   border-radius:12px 3px 10px 3px;background:#0a2248;

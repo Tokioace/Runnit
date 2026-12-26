@@ -29,7 +29,7 @@ test('native forgotten-password guidance uses existing account OTP and guarded p
  const welcome=read('src/components/auth/WelcomeAuthScreen.tsx');
  assert.match(welcome,/nativeAuth \? 'Passwort vergessen\? E-Mail-Code verwenden' : 'Lieber ohne Passwort\? Anmeldelink oder Code verwenden'/);
  assert.match(welcome,/Profil → Konto → Passwort ändern/);
- assert.match(welcome,/Ohne Code oder gültiges Passwort kannst du dich in dieser iOS-Vorschau noch nicht anmelden/);
+ assert.match(welcome,/Für die App brauchst du den Code oder dein Passwort/);
  assert.match(welcome,/await verifyEmailOtp\(verificationEmail, otpCode\)/);
  assert.match(read('src/lib/authRedirect.ts'),/if \(isBundledIosLocation\(href\)\) return \{ shouldCreateUser: false \}/);
  const profile=read('src/screens/ProfileScreen.tsx');

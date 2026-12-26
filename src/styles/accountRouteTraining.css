@@ -1,0 +1,175 @@
+/* The run owns the full screen. Leave the home indicator clear. */
+.account-routes.rt-page[data-route-view=run] {
+  --aero-bottom:max(12px,env(safe-area-inset-bottom,0px));
+  padding-bottom:var(--aero-bottom);
+}
+.account-training .rt-stop {min-height:48px}
+.rt-run.account-training .rt-verify.rt-choice {
+  min-height:44px;gap:7px;padding-block:2px;line-height:1.17;
+}
+.account-training .rt-choice span {min-width:0;text-wrap:balance;overflow-wrap:anywhere}
+.account-training .rt-choice small {
+  flex:none;margin-left:auto;padding:3px 6px;border-radius:8px;letter-spacing:normal;
+  background:#001a36;color:#c2deed;font:italic 800 .78rem/1.2 var(--aero-font);
+}
+.account-training .rt-choice:has(:required:not(:checked)) {
+  border-color:var(--aero-cyan);
+  background:linear-gradient(110deg,#084f72,#042441);
+}
+.account-training .rt-choice:has(:required:not(:checked)) small {color:var(--aero-cyan)}
+.account-training .rt-choice:has(:checked) small {color:var(--aero-lime)}
+.rt-run.account-training .rt-verify.rt-opponent {gap:6px;line-height:1.15}
+.rt-opponent svg {flex:none}
+.rt-opponent span {min-width:0;text-wrap:balance}
+.rt-opponent strong {margin-left:auto;white-space:nowrap;font-variant-numeric:tabular-nums}
+@media (orientation:portrait) and (max-height:600px) {
+  .account-training[data-phase=idle] .rt-pregame:has(>.rt-brief-title) {
+    grid-template-columns:1fr;grid-template-rows:auto minmax(38px,1fr) auto;
+  }
+  .account-training[data-phase=idle] .rt-pregame .rt-brief-title {display:flex;gap:8px}
+  .account-training[data-phase=idle] .rt-pregame .rt-brief-title strong {font-size:1.25rem}
+  .account-training[data-phase=idle] .rt-brief-title+.rt-briefing {width:52%;background:none}
+}
+.account-training[data-phase=finished]>.rt-venue {min-height:60px}
+.account-training .rt-finish-summary {text-align:center;gap:12px}
+.rt-finish-course {
+  display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);align-items:center;
+  gap:10px;font-variant-numeric:tabular-nums;
+}
+.rt-finish-course>svg {
+  width:100%;height:clamp(84px,14dvh,146px);
+  background:
+    linear-gradient(148deg,#dcffff27,transparent 37%,#01193833),
+    linear-gradient(90deg,#a5eaff1c 1px,transparent 1px) center/22px 22px,
+    linear-gradient(#a5eaff1c 1px,transparent 1px) center/22px 22px,
+    radial-gradient(ellipse at 50% 52%,#0879a8,#023964 64%,#011b3d);
+
+  border-radius:15px;box-shadow:var(--aero-rim);
+}
+.rt-finish-course dl {display:grid;gap:9px;font-size:.93rem}
+.rt-finish-course dl>div,.rt-finish-course dt {display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.rt-finish-course dl>div {justify-content:space-between}
+.rt-finish-course dt svg {color:var(--aero-cyan)}
+.rt-finish-course dd {margin:0;font-weight:850;font-style:italic;color:var(--aero-lime)}
+.rt-finish-summary>p {line-height:1.26}
+.rt-finish-choice {
+  display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:8px;
+}
+.rt-finish-choice>:is(.aero-button,.aero-cta) {
+  min-width:0;min-height:44px;padding:2px 4px;
+  font-size:clamp(.89rem,4vw,1rem);line-height:1.06;text-wrap:balance;overflow-wrap:anywhere;
+}
+.rt-finish-choice>.aero-button {
+  background:linear-gradient(165deg,#347fac,#074979 44%,#032e5c 70%,#086893);
+}
+.rt-finish-choice>.rt-challenge {
+  flex-direction:column;gap:1px;
+  background:
+    conic-gradient(#07426920 25%,transparent 0 50%,#07426920 0 75%,transparent 0) right 8px center/12px 12px repeat-y,
+    var(--aero-press);
+}
+.rt-challenge>strong {
+  font-size:1.2em;font-weight:900;font-variant-numeric:tabular-nums;white-space:nowrap;
+}
+.rt-finish-actions {display:flex;gap:8px;flex-wrap:wrap}
+.rt-finish-actions>button {flex:1;min-height:44px;gap:5px;padding-inline:4px;font-size:clamp(.88rem,4vw,1rem)}
+.dark .account-training[data-phase=finished] .st-result .st-gap {
+  white-space:pre-line;text-align:right;line-height:1.2;
+}
+/* On short phones the artwork gets the space left after the controls,
+   not a fixed crop. Tall phones already allocate that space to the route. */
+@media (orientation:portrait) and (max-height:739px), (orientation:portrait) and (max-width:359px) {
+  .account-training[data-phase=finished] {min-height:var(--rt-safe-height)}
+  .account-training[data-phase=finished]>.st-result {flex:1 0 auto;max-height:82vw}
+  .dark .account-training[data-phase=finished]>.st-result>header {flex:1 0 auto}
+}
+/* Keep both hands inside the frame. On taller phones the verdict
+   sits below the tape and the route gets the remaining space. Only minimums
+   are set so zoom and long course names can still expand the document. */
+@media (orientation:portrait) {
+  .dark .account-training[data-phase=finished]>.st-result>header::before {
+    background:linear-gradient(155deg,#003d79a8,transparent 27%),
+      linear-gradient(transparent 43cqw,#031734 66cqw),
+      var(--finish) center top / 100% auto no-repeat,#031734;
+  }
+}
+@media (orientation:portrait) and (min-width:360px) and (min-height:740px) {
+  .account-training[data-phase=finished] {min-height:var(--rt-safe-height)}
+  .dark .account-training[data-phase=finished]>.st-result>header {
+    min-height:clamp(218px,min(36dvh,82cqw),368px);
+  }
+  .account-training[data-phase=finished]>.rt-finish-summary {
+    flex:1 0 auto;justify-content:space-evenly;gap:10px;
+    padding:clamp(12px,1.9dvh,20px) clamp(12px,4vw,21px);
+  }
+  .account-training[data-phase=finished] .rt-finish-course {
+    flex:1 0 auto;max-height:clamp(155px,22dvh,214px);
+    grid-template-columns:minmax(0,5fr) minmax(0,6fr);
+  }
+  .account-training[data-phase=finished] .rt-finish-course>svg {
+    height:100%;min-height:104px;
+    max-height:clamp(122px,17.5dvh,172px);align-self:center;
+  }
+  .account-training[data-phase=finished] .rt-finish-course dl {
+    font-size:1rem;gap:0;
+  }
+  .account-training[data-phase=finished] .rt-finish-course dl>div {
+    padding:9px 0;
+  }
+  .account-training[data-phase=finished] .rt-finish-course dl>div+div {
+    border-top:1px solid #9befff42;
+  }
+  .account-training[data-phase=finished] .rt-finish-summary>p {
+    text-wrap:balance;line-height:1.36;
+  }
+  .account-training[data-phase=finished] .rt-finish-summary>.aero-cta,
+  .account-training[data-phase=finished] .rt-finish-choice>*,
+  .account-training[data-phase=finished] .rt-finish-actions>button {
+    min-height:clamp(46px,6dvh,54px);
+  }
+}
+@media(max-height:650px),(max-width:359px) {
+  .account-training[data-phase=finished] {gap:6px}
+  .account-training[data-phase=finished]>.rt-venue {min-height:44px}
+  .account-training .rt-finish-summary {gap:6px;padding:9px}
+  .rt-finish-summary>p,.rt-finish-course dl {font-size:.86rem}
+  .rt-finish-course dl {gap:5px}
+  .rt-finish-course>svg {height:72px}
+}
+@media(orientation:landscape) and (max-height:520px) {
+  .rt-page[data-route-view=run]:has(.account-training[data-phase=finished]) .aero-wrap {width:min(100%,960px)}
+  .account-training[data-phase=finished] {
+    display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:8px 14px;
+    min-height:var(--rt-safe-height);grid-template-rows:auto 1fr;
+  }
+  .account-training[data-phase=finished]>.st-result {align-self:stretch}
+  .dark .account-training[data-phase=finished]>.st-result>header {flex:1 0 auto}
+  .account-training .rt-finish-summary {grid-area:1/2/3/3;align-self:stretch;justify-content:space-evenly}
+  .account-training .rt-finish-course>svg {height:clamp(72px,26dvh,140px)}
+  .account-training .st-result header {min-height:clamp(164px,56dvh,288px)}
+}
+
+/* Keep the opt-in and safety check in reach, including a second run with
+   a saved ghost. The preview art gives way first on short phone screens. */
+@media (orientation:portrait) and (min-height:640px) {
+  .account-training .rt-pregame {
+    --controls:554px;
+    min-height:clamp(158px,calc(100dvh - var(--controls) - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)),380px);
+  }
+  .account-training[data-best] .rt-pregame {--controls:620px}
+  .account-training .rt-pregame>.rt-briefing {max-height:clamp(55px,calc(100dvh - var(--controls) - 120px),206px)}
+}
+
+/* Before the start keep the course, briefing and confirmation together.
+   Extra controls and longer GPS notices can reclaim the spare space. */
+@media (orientation:portrait) {
+  .account-training:is([data-phase=idle],[data-phase=error],[data-phase=checking]) {
+    min-height:var(--rt-safe-height);
+  }
+  .account-training:is([data-phase=idle],[data-phase=error],[data-phase=checking])>.rt-pregame {
+    flex:2 0 auto;
+  }
+  .account-training:is([data-phase=idle],[data-phase=error])>.st-box {
+    flex:1 0 auto;justify-content:space-evenly;
+  }
+}

@@ -146,10 +146,17 @@ test('existing compact Ghost result keeps intrinsic widths and all terminal cont
  assert.match(screen,/showSummary \? ' runnit-ghost-result' : ''/);
  const finishStart=screen.indexOf('{showSummary && (');
  const finish=screen.slice(finishStart,screen.indexOf('{!isActive && !showSummary',finishStart));
- assert.match(finish,/onClick=\{exportJson\}/);
+ const download=screen.slice(screen.indexOf('const exportAction = ('),screen.indexOf('<main data-sprint='));
+ assert.match(download,/onClick=\{exportJson\}/);
+ assert.match(finish,/\{!stoppedReport && exportAction\}[\s\S]*?onClick=\{reset\}[\s\S]*?\{stoppedReport && exportAction\}/);
  assert.match(finish,/onClick=\{reset\}/);
  assert.match(finish,/onClick=\{guardFinishExit\}/);
- assert.match(finish,/saveStatus === 'error'[\s\S]*?saveSummary\(showSummary\)/);
+ assert.match(finish,/saveStatus === 'error'[\s\S]*?saveSummary\(showSummary, true\)/);
+ assert.match(finish,/saveStatus === 'saving' && saveCheck === 'retrying' &&\s*<button[^>]*disabled>/);
+ assert.match(screen,/setSaveStatus\('saved'\);\s*if \(retry\) setSaveCheck\('confirmed'\);/);
+ for(const destination of ['/profile','/map']){
+  assert.ok(finish.includes('to="'+destination+'" className="runnit-ghost-secondary" onClick={guardFinishExit}'));
+ }
  assert.match(screen,/<details className="runnit-ghost-safety"><summary>Sicherheit &amp; Messhinweise<\/summary>/);
  // Keep the existing vertical accessibility fallback; no forced clipping.
  assert.doesNotMatch(css,/overflow-y\s*:\s*(hidden|clip)/);

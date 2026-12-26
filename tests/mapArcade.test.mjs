@@ -8,7 +8,7 @@ test('MapLibre replaces only Leaflet rendering; secure race operations stay in M
   const map = read('src/screens/MapScreen.tsx');
   assert.match(map, /<ArcadeMapLibreView/);
   assert.doesNotMatch(map, /<MapContainer|<TileLayer|<MapBadgeMarker|<Popup/);
-  assert.match(map, /getNearbyDuels\(supabase, \{ userLocation: discoveryCoords, radiusKm: 5 \}, controller\.signal\)/);
+  assert.match(map, /getNearbyDuels\(supabase, \{ userLocation: discoveryCoords, radiusKm: 5 \}, controller\.signal, access\)/);
   assert.match(map, /onJoinRun=\{joinArcadeRun\}/);
   assert.match(map, /onCancelRun=\{cancelArcadeRun\}/);
   assert.match(map, /onGhostClick=\{\(\) => setGhostOpen\(true\)\}/);
@@ -22,7 +22,7 @@ test('MapLibre replaces only Leaflet rendering; secure race operations stay in M
 });
 
 test('new MapLibre vector renderer has usable iPhone worker, 3D buildings and bright roads', () => {
-  const ml = read('src/components/map/ArcadeMapLibreView.tsx');
+  const ml = read('src/components/map/ArcadeMapLibreView.tsx') + read('src/lib/mapDaylight.ts');
   const main = read('src/main.tsx');
   const css = read('src/styles/maplibreArcade.css');
   const pkg = JSON.parse(read('package.json'));
@@ -39,9 +39,9 @@ test('new MapLibre vector renderer has usable iPhone worker, 3D buildings and br
   assert.match(ml, /'source-layer': 'building'/);
   assert.match(ml, /PITCH_DEGREES = 46/);
   assert.match(ml, /BEARING_DEGREES = -13/);
-  assert.match(ml, /'#b9d8e9'/);
-  assert.match(ml, /'#779bb9'/);
-  assert.match(ml, /'#3d5c77'/);
+  assert.match(ml, /'#fffbe3'/);
+  assert.match(ml, /'#ffffff'/);
+  assert.match(ml, /'#74aed0'/);
   assert.match(ml, /aria-pressed=\{tilted\}/);
   assert.match(ml, /map\.setStyle\(STYLE_URL, \{ diff: false \}\)/);
   assert.match(main, /import '\.\/styles\/maplibreArcade\.css'/);
@@ -55,8 +55,10 @@ test('GPS radar and pins are based on actual geometry, not fake centroids', () =
   const ml = read('src/components/map/ArcadeMapLibreView.tsx');
   assert.match(ml, /radarPolygon\(userCoords\)/);
   assert.match(ml, /radiusMeters = 500/);
-  assert.match(ml, /userCoords && finiteCoords\(userCoords\)/);
-  assert.match(ml, /gpsMarkerRef\.current\.setLngLat\(\[userCoords\.lng, userCoords\.lat\]\)/);
+  assert.ok(ml.includes("const pin = userCoords ?? displayPin;"));
+  assert.ok(ml.includes("latestGpsRef.current = userCoords;"));
+  assert.match(ml, /pin && finiteCoords\(pin\)/);
+  assert.match(ml, /gpsMarkerRef\.current\.setLngLat\(\[pin\.lng, pin\.lat\]\)/);
   assert.match(ml, /person\.source === 'server-unverified'/);
   assert.match(ml, /if \(run\.isDemo\) addLine\('DEMO/);
   assert.match(ml, /document\.createElement\('div'\)/);

@@ -1,6 +1,7 @@
 """Offline tests for the actual disposable SQL bundle generator and verifier."""
 import importlib.util
 from pathlib import Path
+import shutil
 import tempfile
 import unittest
 
@@ -110,6 +111,63 @@ class PartialBetaRehearsalTest(unittest.TestCase):
             rehearsal.split_candidate("SELECT 1;-- boundary\nSELECT 2;-- boundary", "-- boundary")
         with self.assertRaisesRegex(ValueError, "must follow a statement"):
             rehearsal.split_candidate("SELECT -- boundary\n1;", "-- boundary")
+
+
+class PartialRematchTest(unittest.TestCase):
+    def setUp(self):
+        self.source = Path(__file__).resolve().parents[1] / "db/release-candidates"
+
+    def test_exact_candidates_run_only_between_rollback_boundaries(self):
+        script = rehearsal.partial_rehearsal(self.source)
+        probe = rehearsal.partial_rematch_probe(self.source)
+        self.assertEqual(script.count(probe), 1)
+        self.assertIn(r"\ir partial_beta_assertions.sql", script.split(probe)[0])
+        self.assertTrue(script.split(probe)[1].lstrip().startswith("ROLLBACK TO SAVEPOINT partial_delta;"))
+        self.assertIn("current_database()<>'runnit_schema_test'", probe)
+        self.assertIn("to_regclass('pg_temp.partial_rows_before') IS NULL", probe)
+        self.assertIn("partial-beta@example.invalid", probe)
+        self.assertNotIn("\nCOMMIT;", probe)
+        self.assertNotIn("rival_messages", probe)
+        self.assertNotIn("rival_reports", probe)
+        _, scope = probe.split("\nSAVEPOINT rematch_fixture;\n")
+        fixture, scope = scope.split("\nSAVEPOINT rematch_upgrade;\n")
+        upgrade, restored = scope.split("ROLLBACK TO SAVEPOINT rematch_upgrade;\n")
+        restored, clean = restored.split("ROLLBACK TO SAVEPOINT rematch_fixture;\n")
+        def expected(names):
+            return "".join("-- Rematch probe: " + name + "\n" +
+                           (self.source / name).read_text(encoding="utf-8").strip() + "\n" for name in names)
+        self.assertEqual(fixture.strip(), expected(("route_training_slots.sql", "partial_rematch_fixture.sql")).strip())
+        self.assertEqual(upgrade.strip(), expected(("rival_contacts.sql", "rival_duel_plans.sql",
+                         "rival_duel_start.sql", "partial_rematch_assertions.sql")).strip())
+        self.assertIn("public.route_training_slot(auth.uid(),'claim'", fixture)
+        self.assertIn("FROM rematch_before", restored)
+        self.assertIn("FROM rematch_base", clean)
+        self.assertIn("FROM partial_rows_before", clean)
+
+    def test_no_private_rematch_install_in_commit_or_archived_bundle(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bundle = Path(tmp) / "bundle"
+            rehearsal.generate(self.source, bundle)
+            for sql in [rehearsal.partial_rehearsal(self.source, commit=True),
+                        *(file.read_text() for file in bundle.iterdir())]:
+                for name in ("rematch_fixture", "route_training_slot", "rival_contacts",
+                             "rival_duel_plans", "rival_duel_start"):
+                    self.assertNotIn(name, sql)
+
+    def test_rejects_transaction_lines_and_psql_commands_in_probe_sources(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp)
+            for name in ("route_training_slots.sql", "partial_rematch_fixture.sql",
+                         *rehearsal.REMATCH_ORDER, "partial_rematch_assertions.sql"):
+                shutil.copyfile(self.source / name, source / name)
+            for path in source.iterdir():
+                original = path.read_text()
+                for extra in ("COMMIT;", "ROLLBACK;", r"\ir unreviewed.sql"):
+                    with self.subTest(path=path.name, extra=extra):
+                        path.write_text(original + "\n" + extra)
+                        with self.assertRaisesRegex(ValueError, "transaction|psql command"):
+                            rehearsal.partial_rematch_probe(source)
+                path.write_text(original)
 
 
 class PartialPreflightTest(unittest.TestCase):

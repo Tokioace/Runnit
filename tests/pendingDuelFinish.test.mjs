@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { parsePendingFinish, rememberPendingFinish, readPendingFinish, forgetPendingFinish, pruneRaceRecoveryStorage } from '../src/lib/pendingDuelFinish.ts';
+import { hasPendingDuelFinish, parsePendingFinish, rememberPendingFinish, readPendingFinish, readPendingDuelId, forgetPendingFinish, pruneRaceRecoveryStorage } from '../src/lib/pendingDuelFinish.ts';
 import { SPRINT_STEP_COUNTER_VERSION } from '../src/lib/liveStepPeaks.ts';
 const userId='00000000-0000-4000-8000-000000000011';
 const other='00000000-0000-4000-8000-000000000012';
@@ -24,16 +24,68 @@ test('storage is account scoped, and a late cleanup cannot erase a newer finish'
  globalThis.window={localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)}};
  try {
   assert.equal(rememberPendingFinish(payload),true);
+  assert.equal(hasPendingDuelFinish(userId),true);
+  assert.equal(hasPendingDuelFinish(other),false);
   const restored = readPendingFinish(userId,duelId);
   assert.equal(restored.timeMs,6000);
   assert.equal(restored.metrics.metricsJson.stepCounterVersion,SPRINT_STEP_COUNTER_VERSION);
   assert.equal(restored.metrics.metricsJson.verification,'unverified');
   assert.equal(readPendingFinish(other,duelId),null);
-  assert.equal(rememberPendingFinish({...payload,duelId:newer}),true);
+  assert.equal(rememberPendingFinish({...payload,duelId:newer}),false);
+  assert.equal(readPendingDuelId(userId),duelId);
+  // An older app can still replace the slot before late cleanup arrives.
+  store.set('runnit:pending-finish:v1:'+userId,JSON.stringify({...payload,duelId:newer}));
   forgetPendingFinish(userId,duelId);
   assert.equal(readPendingFinish(userId,newer).timeMs,6000);
   forgetPendingFinish(userId,newer); assert.equal(readPendingFinish(userId,newer),null);
  } finally { delete globalThis.window; }
+});
+test('a missing active key can recover only the signed-in runner’s pending duel ID without writing storage',()=>{
+ const prefix='runnit:pending-finish:v1:';
+ const sprint='runnit:pending-finish:v2:';
+ const localStart=Date.now()-10000;
+ const own={...payload,startedAt:localStart,targetDistanceM:75};
+ const store=new Map([[prefix+userId,JSON.stringify(own)]]);
+ const calls=[];
+ globalThis.window={localStorage:{
+  getItem:key=>{calls.push(key);return store.get(key)??null;},
+  setItem:()=>calls.push('write'), removeItem:()=>calls.push('delete'),
+ }};
+ try {
+  assert.equal(readPendingDuelId(userId),duelId);
+  assert.equal(readPendingDuelId(other),null);
+  assert.equal(readPendingDuelId('invalid'),null);
+  assert.deepEqual(calls,[prefix+userId,sprint+userId,prefix+other,sprint+other]);
+  // Another tab can replace a pending measurement while the status read is in flight.
+  for(const targetDistanceM of [50,60,100]){
+   store.set(prefix+userId,JSON.stringify({...own,duelId:newer,targetDistanceM,
+    startedAt:localStart-5*3600000,measurementStartedAt:localStart}));
+   assert.equal(readPendingFinish(userId,duelId),null);
+   assert.equal(readPendingDuelId(userId),newer);
+   assert.equal(readPendingFinish(userId,newer).targetDistanceM,targetDistanceM);
+  }
+  assert.ok(calls.every(key=>[prefix+userId,sprint+userId,prefix+other,sprint+other].includes(key)));
+ } finally {delete globalThis.window;}
+});
+test('a pending hint never deletes malformed, foreign or expired records or trusts partial IDs',()=>{
+ const now=Date.now();
+ let raw,reads=0,writes=0;
+ globalThis.window={localStorage:{
+  getItem:()=>{reads++;return raw;},setItem:()=>writes++,removeItem:()=>writes++,
+ }};
+ try {
+  const inputs=['{broken','null',null,...[
+   {duelId}, {...payload,userId:other}, {...payload,duelId:'not-a-uuid'}, {...payload,duelId:[duelId]},
+   {...payload,startedAt:now-4*3600000-1}, {...payload,measurementStartedAt:now+10000},
+   {...payload,targetDistanceM:'75'}, {...payload,timeMs:0},
+  ].map(value=>JSON.stringify(value))];
+  for(raw of inputs) assert.equal(readPendingDuelId(userId),null);
+  assert.equal(reads,2*inputs.length);
+  assert.equal(writes,0);
+  globalThis.window.localStorage.getItem=()=>{throw Error('denied');};
+  assert.equal(readPendingDuelId(userId),null);
+ } finally {delete globalThis.window;}
+ assert.equal(readPendingDuelId(userId),null);
 });
 test('startup and reads remove expired or malformed pending finishes without erasing valid accounts',()=>{
  const prefix='runnit:pending-finish:v1:';
@@ -97,7 +149,7 @@ test('private browsing / unavailable storage falls back safely',()=>{
 });
 test('integration saves before RPC, restores only matched server context and guards duplicate submissions',()=>{
  const s=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8');
- assert.match(s,/rememberPendingFinish\(payload\);\s*void sendFinishedTime\(payload\)/);
+ assert.match(s,/const saved = rememberPendingFinish\(payload\);\s*setUnsavedFinishId\(saved \|\| street \? null : payload.duelId\);\s*void sendFinishedTime\(payload\)/);
  assert.match(s,/serverStart === pending.startedAt/);
  assert.match(s,/sessionData.session\?\.user.id !== payload.userId/);
  assert.match(s,/if \(finishSubmittingRef.current\?\.duelId === payload.duelId \|\| !stillCurrent\(\)\) return;\s*const releaseWrite = duelWriteGate.current.tryAcquire\(payload.duelId\);/);
@@ -156,6 +208,7 @@ test('local epoch survives storage roundtrip without changing persisted server i
    assert.equal(restored.measurementStartedAt,localStart);
    assert.equal(restored.timeMs,candidate.timeMs);
    assert.equal(readPendingFinish(other,duelId),null);
+   forgetPendingFinish(userId,duelId);
   }
  }finally{delete globalThis.window;}
 });
@@ -164,7 +217,7 @@ test('live handoff records the actual GPS epoch while retry keeps canonical serv
  assert.match(source,/const timeMs = Math.max\(1, endedAt - \(race.measurementStartedAt \?\? race.startedAt\)\);/);
  assert.match(source,/timeMs: Math.round\(timeMs\), startedAt: race.startedAt,\s*measurementStartedAt: race.measurementStartedAt \?\? race.startedAt,/);
  assert.match(source,/serverStart === pending.startedAt &&\s*pending.targetDistanceM === targetDistanceM/);
- assert.match(source,/submitDuelResult\(supabase, payload.duelId, payload.timeMs, payload.metrics\)/);
+ assert.match(source,/submitDuelResult\(supabase, payload.duelId, payload.timeMs, payload.metrics, access\)/);
 });
 
 
@@ -179,4 +232,36 @@ test('recovery drops malformed step counts without discarding the measured time'
  const absent=parsePendingFinish({...payload,metrics:{stepsCount:25,stepLengthAvgM:2,metricsJson:{motionSamples:0}}},userId,duelId);
  assert.equal(absent.metrics.stepsCount,undefined);
  assert.equal(absent.metrics.stepLengthAvgM,undefined);
+});
+
+test('unavailable recovery storage blocks new route training',()=>{
+ globalThis.window={get localStorage(){throw new Error('disabled')}};
+ try { assert.equal(hasPendingDuelFinish(userId),true); }
+ finally { delete globalThis.window; }
+});
+
+test('Solo and Ghost stop for an unresolved own finish before sensors, after the read and at countdown and GO',()=>{
+ const src=readFileSync(new URL('../src/screens/GhostRunScreen.tsx',import.meta.url),'utf8')
+ const from=src.indexOf('const pendingDuel = () =>')
+ const prepare=src.indexOf('const prepare = async',from)
+ assert.ok(from>=0 && prepare>from)
+ const check=new Function('preview','user','inspectPendingFinish','setRecovery','failGpsPreparation',
+   src.slice(from,prepare)+'return pendingDuel()')
+ for(const preview of [false,true])for(const owner of [userId,other,null]){
+  for(const [state,recovery] of [['free',null],['pending','duel'],['unavailable','storage'],['clock','clock']]){
+   const calls=[]
+   const blocked=check(preview,owner&&{id:owner},id=>id===userId?state:'free',v=>calls.push(v),v=>calls.push(v))
+   assert.equal(blocked,!preview&&owner===userId&&state!=='free')
+   if(blocked){assert.equal(calls[0],recovery);assert.match(calls[1],/Zielzeit/)}
+   else assert.deepEqual(calls,[])
+  }
+ }
+ for(const [before,after] of [['const prepare = async','requestRaceMotionPermission()'],
+   ['const { data: activeDuels','const startWatch ='],['const startWatch =','navigator.geolocation.watchPosition('],
+   ['const beginCountdown =','nativePreparation.current?.prepare()'],['const beginRun =','primeGpsSprint(']]){
+   const start=src.indexOf(before,prepare)
+   const end=src.indexOf(after,start)
+   assert.ok(start>=0 && end>start)
+   assert.match(src.slice(start,end),/if \(pendingDuel\(\)\) return(?: false)?;/)
+ }
 });

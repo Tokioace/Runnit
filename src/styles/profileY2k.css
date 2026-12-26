@@ -72,6 +72,9 @@
 .rp-widget label input{accent-color:#61d6d8;width:11px;height:11px;flex-shrink:0}
 .rp-widget-empty{opacity:.75}
 .rp-dock-space{height:69px}
+dialog.rp-modal-backdrop:not([open]){display:none}
+dialog.rp-modal-backdrop::backdrop{background:transparent}
+dialog.rp-modal-backdrop{box-sizing:border-box;width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;color:inherit}
 .rp-modal-backdrop{position:fixed;inset:0;z-index:1005;background:#030b17d9;display:grid;place-items:center;padding:12px;backdrop-filter:blur(5px)}
 .rp-modal{width:min(96vw,480px);max-height:min(78dvh,650px);overflow:auto;overscroll-behavior:contain;border-radius:18px;border:1px solid #90d9dccc;background:linear-gradient(160deg,#14283a,#0b1628);color:white;padding:15px;box-shadow:0 12px 70px #000}
 .rp-modal-heading{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #84bdc566;padding-bottom:8px;margin-bottom:10px}

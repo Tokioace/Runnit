@@ -83,7 +83,7 @@ test('sign-in and registration reuse current real forms and protected redirects'
   assert.match(app, /APP_PATHS\.has\(next\)/);
 });
 
-test('installed PWA opens promotional launch at / with iOS safe viewport', () => {
+test('installed PWA retains the regular launch URL and iOS safe viewport', () => {
   const manifest = JSON.parse(read('public/manifest.webmanifest'));
   const html = read('index.html');
   assert.equal(manifest.start_url, '/');
@@ -91,6 +91,33 @@ test('installed PWA opens promotional launch at / with iOS safe viewport', () =>
   assert.equal(manifest.display, 'standalone');
   assert.match(html, /viewport-fit=cover/);
   assert.match(html, /rel="manifest"/);
+});
+
+test('regular installed web app has local Street icons and shortcuts to the account entry', () => {
+  const html = read('index.html');
+  const app = read('src/App.tsx');
+  const manifest = JSON.parse(read('public/manifest.webmanifest'));
+  const street = JSON.parse(read('public/street/app.webmanifest'));
+  assert.equal(manifest.id, '/');
+  assert.equal(manifest.short_name, 'RUNNIT');
+  assert.equal(manifest.lang, 'de');
+  assert.equal(manifest.theme_color, street.theme_color);
+  assert.equal(manifest.background_color, street.background_color);
+  assert.ok(html.includes('name="theme-color" content="' + manifest.theme_color + '"'));
+  assert.match(html, /rel="apple-touch-icon" sizes="180x180" href="\/street\/mark-180\.png"/);
+  assert.deepEqual(manifest.icons, [192,512].map(size => ({
+    src:'/street/mark-' + size + '.png', type:'image/png', sizes:size + 'x' + size,
+  })));
+  for (const size of [180,192,512]) {
+    const bytes = readFileSync(new URL('../public/street/mark-' + size + '.png',import.meta.url));
+    assert.equal(bytes.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
+    assert.equal(bytes.readUInt32BE(16),size);
+    assert.equal(bytes.readUInt32BE(20),size);
+  }
+  assert.deepEqual(manifest.shortcuts.map(item => item.url), ['/start?distance=60','/races','/routes']);
+  for (const {url} of manifest.shortcuts) {
+    assert.ok(app.includes('<Route path="' + url.split('?')[0] + '"'));
+  }
 });
 
 test('guest race creation and joining still require a real account', () => {

@@ -1,3 +1,4 @@
+import { isSprintDistance } from './sprintDistance.ts';
 import type { ProbeReport } from './nativeSensorProbe.ts';
 
 type NativeConsistency = Readonly<{
@@ -20,7 +21,7 @@ export function assessNativeConsistency(report:ProbeReport):NativeConsistency {
     });
   if(report.status!=='completed'||!s||s.invalid||s.finishMs===null||
       !Number.isFinite(s.finishMs)||s.finishMs<=0||s.finishMs>30000||
-      ![50,75,100].includes(s.targetM)||s.accepted<2||s.distanceM<s.targetM) {
+      !isSprintDistance(s.targetM)||s.accepted<2||s.distanceM<s.targetM) {
     return result('insufficient',['no-completed-sprint']);
   }
   const seconds=s.finishMs/1000;

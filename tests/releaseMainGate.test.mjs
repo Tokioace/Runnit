@@ -43,7 +43,7 @@ test('native preview preparation covers shared build inputs and both release tar
   const paths = [...trigger[1].matchAll(/^      - '([^']+)'$/gm)].map(match => match[1]);
   for (const path of [
     'native/ios-preview/**', '.github/workflows/ios-preview.yml',
-    'scripts/build-ios-preview.sh', 'scripts/build-native-preview-web.mjs', 'scripts/synthetic-test-target.mjs',
+    'scripts/build-ios-preview.sh', 'scripts/build-native-preview-web.mjs', 'scripts/check-ios-backend.mjs', 'scripts/synthetic-test-target.mjs',
     'scripts/verify-ios-project.py', 'scripts/smoke-ios-preview.sh', 'scripts/install-ios-vault.py',
     'src/**', 'public/**', 'index.html', 'package.json', 'package-lock.json',
     'vite.config.*', 'tsconfig*.json', 'tailwind.config.*', 'postcss.config.*'
@@ -116,7 +116,11 @@ test('branch pushes independently trigger all development validation checks', ()
   assert.equal(pushPaths[1], prPaths[1]);
   const archive = native.split('  testflight_archive:')[1];
   assert.ok(archive, 'signed archive job required');
-  assert.match(archive, /^    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs\/heads\/develop' && inputs.build_testflight && \(inputs.test_backend \|\| inputs.internal_beta\) && !inputs.build_simulator$/m);
+  const synthetic = '(inputs.test_backend && !inputs.internal_beta && !inputs.upload_testflight)';
+  const beta = "(inputs.internal_beta && !inputs.test_backend && (!inputs.upload_testflight || github.run_attempt == '1'))";
+  assert.equal(archive.match(/^    if: (.+)$/m)?.[1],
+    "github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/develop' && inputs.build_testflight && !inputs.build_simulator && " +
+    `(${synthetic} || ${beta})`);
   assert.match(archive, /^    needs: prepare$/m);
   const prepare = native.split('  simulator:')[0];
   const gate = prepare.indexOf('run: node scripts/build-native-preview-web.mjs --validate-dispatch');

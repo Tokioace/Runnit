@@ -1,0 +1,764 @@
+/* The turntable is painted at 84% of the locker image's height. */
+.aero-page.run-atelier {
+  --studio-rim:inset 0 1px 1px #efffff, inset 0 0 0 1px #8ae5ff87,
+    inset 0 4px 8px #9edeff44,inset 0 -3px 6px #19caff47,0 3px 9px #00164088;
+  --studio-blue:linear-gradient(170deg,#87d9ff55,#3488b744 14%,transparent 23%),
+    linear-gradient(132deg,#075093eb,#001432f2 68%,#073566eb);
+  background:radial-gradient(ellipse at 50% 45%,#01639e,#011d42 60%,#020d26);
+  padding-top:env(safe-area-inset-top,0px);
+  padding-inline:max(0px,env(safe-area-inset-left,0px)) max(0px,env(safe-area-inset-right,0px));
+}
+.run-atelier .aero-wrap { max-width:552px; }
+.run-atelier .kit-studio {
+  position:relative;
+  isolation:isolate;
+  --rail:clamp(54px,max(15.2vw,3.15rem),74px);
+  --edge:clamp(5px,2.1vw,12px);
+  --studio-title:clamp(18px,5.7vw,30px);
+  /* Clear the title, 46px model switch and its focus ring. */
+  --studio-start:calc(.5rem + 1.32 * var(--studio-title) + 3px + 46px + 8px);
+  min-height:max(465px,29rem);
+  height:min(850px,calc(100svh - env(safe-area-inset-top,0px) - var(--aero-bottom) - var(--studio-footer,5.4rem)));
+  --room-height:100%;
+  background:
+    linear-gradient(#001435bd,#09356f42 11%,transparent 22%,transparent calc(var(--room-height)*.82),
+      #02285988 calc(var(--room-height)*.91),#021b3e var(--room-height)),
+    url('/street/locker.webp') center top / 100% var(--room-height) no-repeat,
+    url('/street/blocks.webp') center / cover no-repeat;
+}
+.run-atelier header {
+  position:absolute; inset:.5rem var(--edge) auto;
+  padding:0; margin:0; z-index:2;
+}
+.run-atelier header h1 {
+  font:italic 900 var(--studio-title)/1.32 var(--aero-font);
+  background:linear-gradient(#fff 25%,#c7e8ff 48%,#74a4d5 50%,white 70%);
+  background-clip:text;
+  color:transparent;
+  -webkit-text-stroke:.36px white;
+  filter:drop-shadow(0 2px 0 #031438) drop-shadow(0 1px 4px #00143c);
+  transform:skew(-6deg);
+  padding-inline:4px;
+  letter-spacing:.015em;
+  text-align:center;
+}
+.run-atelier .kit-glass, .kit-options,.kit-samples,.kit-selector {
+  background:var(--studio-blue);
+  box-shadow:var(--studio-rim);
+  border:1px solid #bcf6fff0;
+  border-radius:17px;
+}
+.run-atelier .kit-glass { width:44px;height:44px; }
+.kit-preview {
+  position:absolute; inset:10% calc(var(--rail) + var(--edge) - 12px) 13.7%;
+  display:grid; place-items:end center; pointer-events:none;
+}
+.kit-render-panel {
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  width:min(184px,calc(100% - 34px));display:grid;justify-items:center;gap:10px;
+  padding:14px 7px;border:1px solid #b7f5ff;border-radius:24px;
+  background:var(--studio-blue);box-shadow:var(--studio-rim),0 0 22px #24d4ff66;
+}
+.kit-render-status {
+  display:grid;justify-items:center;gap:9px;color:#effcff;text-align:center;
+  font:italic 800 clamp(13px,3.8vw,16px)/1.18 var(--aero-font);
+}
+.kit-render-status span {
+  display:grid;place-items:center;width:48px;aspect-ratio:1;border-radius:50%;
+  background:radial-gradient(circle at 50% 80%,#0aa9cc,#003d83 40%,#021837 68%);
+  box-shadow:inset 0 2px 8px #01568a,0 0 14px #26d9ff66;
+}
+.kit-render-status span::before,.kit-render-status span::after {content:"";grid-area:1/1}
+.kit-render-status span::before {
+  width:100%;height:100%;border:2px solid #38bcfa;border-top-color:white;
+  border-right-color:var(--kit-accent);border-radius:50%;
+}
+.kit-render-status span::after {
+  width:5px;height:16px;transform:skew(-24deg);background:white;
+  box-shadow:-8px 0 #70eaff,8px 0 var(--kit-accent);
+}
+.run-atelier .kit-preview .kit-render-panel .kit-team-retry {
+  position:static;transform:none;pointer-events:auto;width:100%;min-width:0;min-height:44px;
+  padding:4px;color:var(--aero-navy);background:var(--aero-press);
+  font:italic 820 clamp(13px,3.7vw,15px)/1.15 var(--aero-font);
+}
+.kit-preview:has(.kit-render-panel) .kit-shadow,.run-atelier .kit-static {visibility:hidden}
+.kit-shadow {
+  position:absolute;bottom:.5%;left:5%;right:5%;height:4%;
+  border-radius:100%;
+  background:radial-gradient(#000c28ee,#032259ba 45%,#003e5f00 70%);
+  box-shadow:0 6px 15px #00aaff;
+}
+.kit-preview:not([data-frame="body"]) {
+  display:flex;
+  align-items:center;
+  padding-inline:10px;
+}
+.kit-preview:not([data-frame="body"],[data-frame="shoes"]) .kit-shadow { display:none; }
+.run-atelier .kit-options,.run-atelier .kit-gallery {
+  position:absolute;z-index:2;
+  top:46%; transform:translateY(-50%);
+  display:flex; flex-direction:column; align-items:center;
+  width:var(--rail);
+}
+.run-atelier .kit-options { left:var(--edge); padding:3px 2px; }
+.run-atelier .kit-options button {
+  position:relative;display:flex;flex-direction:column;
+  gap:2px;padding:3px 1px;width:100%;border-radius:11px;
+  min-height:clamp(44px,6.35svh,64px);
+  font:italic 730 clamp(11px,max(.67rem,2.95vw),14px)/1.22 var(--aero-font);
+  text-align:center;overflow-wrap:anywhere;
+}
+.kit-options button+button:before {
+  content:""; position:absolute; top:-.5px; left:10%; right:10%; height:1px;
+  background:linear-gradient(90deg,transparent,#9bd9ff99,transparent);
+}
+.kit-options button svg { width:clamp(21px,5.8vw,26px);height:auto; }
+.run-atelier .kit-options button[aria-pressed=true] {
+  box-shadow:inset 0 1px 1px white,0 1px 8px #c7ff0066,0 2px 3px #00142c;
+}
+.run-atelier .kit-gallery { right:var(--edge); gap:8px; }
+.kit-samples {
+  display:flex; flex-direction:column; width:100%;
+  gap:5px; padding:4px;
+}
+.run-atelier .kit-samples button {
+  position:relative; padding:0; width:100%; min-width:0;
+  border:1px solid #91dfff99; border-radius:12px;
+  background:radial-gradient(ellipse at 28% 20%,#51d3ff,#0a61aa 50%,#002253);
+  box-shadow:inset 0 1px 1px #fff9,inset 0 -4px 9px #0006; overflow:hidden;
+}
+.kit-samples .kit-piece { aspect-ratio:4/5; }
+.kit-samples .kit-colour { aspect-ratio:1.15; }
+.kit-samples .kit-colour span {
+  position:absolute; inset:0;
+  background-image:linear-gradient(164deg,#fff9,transparent 30%,#0002 50%,transparent 55%,#0005 100%);
+}
+.kit-samples .kit-piece span { position:absolute; inset:0; display:grid; place-items:center; grid-template: minmax(0,1fr) / minmax(0,1fr); }
+.kit-piece span img { height:100%;width:100%;object-fit:contain; }
+.run-atelier .kit-samples button[aria-pressed=true] {
+  border-color:#efffb8;
+  box-shadow:0 0 11px #c4ff00c9;
+  background:radial-gradient(#8bfffb,#0c699b 50%,#044e70);
+}
+.kit-samples button[aria-pressed=true]:after {
+  content:""; position:absolute; inset:0; border:2px solid var(--aero-lime); border-radius:11px;
+}
+.kit-samples button>svg {
+  position:absolute; right:0; bottom:0; padding:1px 0 0 2px;
+  background:var(--aero-lime); border-radius:8px 0 0 0; stroke-width:3;
+}
+.kit-selector {
+  position:absolute;z-index:2;
+  inset:auto 13% 0;border-radius:22px;
+  background:linear-gradient(175deg,#0c6a9cdb,#031f49f2 53%,#053579f0);
+}
+.kit-current,.kit-tabs { display:flex; justify-content:space-between;align-items:center;text-align:center; }
+.run-atelier .kit-tabs {
+  position:absolute; inset:auto 0 100%; justify-content:center;
+  gap:5px; color:#f8feff;
+  font:italic 800 .8rem/1.1 var(--aero-font);
+}
+.run-atelier .kit-tabs button {
+  padding:4px 15px; background:var(--studio-blue); border-radius:16px;
+  border:1px solid #bafaff;
+  margin-bottom:5px;
+}
+.run-atelier .kit-tabs button[aria-pressed=true] {
+  background:var(--aero-press); box-shadow:0 0 11px #99fa0060; border-color:white;
+  color:var(--aero-navy);
+}
+.kit-tabs span {
+  text-transform:uppercase; letter-spacing:.06em;
+  padding:3px 17px;
+  text-shadow:0 1px 3px #001;
+  background:linear-gradient(120deg,transparent 0 6%,#053469 7% 90%,transparent 91%),
+    linear-gradient(120deg,transparent 0 10%,#aeff0b 11% 95%,transparent 96%);
+  margin-bottom:-5px;
+}
+.kit-current strong { font:italic 850 clamp(16px,4.6vw,21px)/1.1 var(--aero-font); }
+.run-atelier .kit-current button { color:var(--aero-lime); }
+.kit-actions { margin:.48rem 5% 0; display:flex; align-items:center; gap:9px; }
+.run-atelier .kit-actions .aero-cta { margin:0; flex:1; text-transform:uppercase; font-style:italic; }
+.kit-actions button:disabled { opacity:.58; }
+.run-atelier p[role=status]{font-size:.77rem; color:#d5eeff;margin-inline:8px}
+.run-atelier .run-backup {
+  margin:auto;position:fixed;inset:0;padding:16px;width:min(95vw,410px);
+  max-height:90dvh;overflow:auto;background-color:#042449;text-align:left;
+}
+.run-atelier .run-backup::backdrop {background:#001125b8}
+.run-atelier .run-backup>.kit-glass {float:right}
+.run-atelier .run-backup h2 {margin:10px 0 16px}
+.run-atelier .run-backup p {font:500 .93rem/1.35 var(--aero-font)}
+.run-atelier .run-backup p[role=status] {min-height:1.35em}
+.run-backup .kit-backup-save {background:var(--aero-press);color:var(--aero-navy);border-color:#faffcd;box-shadow:var(--studio-rim)}
+.run-backup .kit-backup-clear {flex-basis:100%;background:transparent;border-color:transparent;color:#d5eeff}
+.run-backup button[aria-disabled=true] {cursor:progress;opacity:.72}
+.run-backup [aria-busy=true]+p[role=status] {color:var(--aero-lime)}
+.run-atelier .run-backup a {color:var(--aero-cyan)}
+.run-atelier .kit-actions {margin-inline:var(--edge,10px)}
+.run-atelier .kit-actions button.aero-cta {min-width:0;padding-inline:5px}
+/* Reserve two lines so a change from fitting to a save result never moves
+   the controls. The backup dialog has a separate status region. */
+.run-atelier .kit-actions+p[role=status] {
+  display:flex;align-items:center;justify-content:center;gap:5px;min-height:2.3em;
+  margin-top:4px;text-align:center;text-wrap:balance;
+  font:600 max(13px,.8125rem)/1.15 var(--aero-font);color:#e3f6ff;
+}
+.run-atelier .kit-actions+p svg {flex:none;color:var(--aero-cyan)}
+.run-atelier .kit-actions+p[data-notice=saved] svg {color:var(--aero-lime)}
+.run-atelier .kit-actions+p[data-notice=error] {color:#fff0cc}
+.run-atelier .kit-actions+p[data-notice=error] svg {color:#ffcc65}
+.run-atelier :is(a,button,summary):focus-visible{outline:2px solid white;outline-offset:2px}
+@media (max-height:745px) {
+  .run-atelier .kit-tabs:has(button) {position:static;inset:auto}
+  .run-atelier .kit-tabs button {margin:0; min-height:44px; padding:4px 10px}
+  .run-atelier .kit-studio:has(.kit-tabs button) .kit-preview[data-frame="body"] {bottom:21%}
+  .run-atelier .kit-studio:has(.kit-tabs button) .kit-selector {
+    background:transparent; border:none;box-shadow:none;
+    display:flex; flex-direction:column; align-items:center;
+  }
+  .run-atelier .kit-studio:has(.kit-tabs button) .kit-current {
+    margin-top:4px; background:var(--studio-blue); width:100%;
+    border:1px solid #bcf6fff0; box-shadow:var(--studio-rim); border-radius:20px;
+  }
+}
+@media (max-height:680px) {
+  .run-atelier .kit-options,.run-atelier .kit-gallery {top:50%}
+  .kit-selector{left:18%;right:18%}
+  .run-atelier .kit-tabs button{font-size:clamp(12px,3.8vw,15px);padding-inline:8px}
+  .run-atelier .kit-samples { gap:3px; }
+  .run-atelier .kit-piece { max-height:56px; }
+  .run-atelier .kit-colour {max-height:46px}
+}
+@media (max-height:610px) {
+  .run-atelier .kit-studio { min-height:max(416px,26rem); }
+  .run-atelier .kit-actions .aero-cta {font-size:clamp(14px,4.7vw,18px)}
+  .run-atelier p[role="status"] {margin:3px 4px 0; line-height:1.15;}
+  .run-atelier header { top:2px; }
+  .run-atelier .kit-options,.run-atelier .kit-gallery {top:53.8%;}
+  .run-atelier .kit-options {background:#001537dd}
+  .run-atelier .kit-tabs button {min-width:0}
+  .run-atelier .kit-actions {margin-top:5px}
+  .run-atelier .kit-samples {gap:2px}
+  .run-atelier .kit-piece {max-height:54px}
+}
+@media (min-height:746px) and (max-height:833px) {
+  .run-atelier .kit-studio:has(.kit-tabs button) .kit-preview[data-frame="body"] {bottom:16.5%}
+}
+@media (min-height:746px) and (min-width:541px) {
+  .run-atelier .kit-piece {max-height:65px}
+  .run-atelier .kit-samples {gap:3px}
+}
+@media (min-height:832px) {
+  .run-atelier .kit-tabs button {padding:4px 18px}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .kit-render-status:not([data-failed]) span::before {animation:kit-orbit 1.1s linear infinite}
+  @keyframes kit-orbit {to{transform:rotate(1turn)}}
+  .kit-options button,.kit-samples button{transition:box-shadow .16s ease, transform .15s ease-out}
+  .kit-options button:active,.kit-samples button:active{ transform:scale(.94) }
+}
+
+.kit-canvas {
+  position:absolute; inset:0 auto 0 50%; width:calc(100% + var(--rail)*1.5);
+  height:100%; transform:translateX(-50%); touch-action:pan-y;
+  pointer-events:auto; cursor:grab; user-select:none;
+}
+.kit-canvas:active {cursor:grabbing}
+.kit-canvas:focus-visible {outline:2px solid white;outline-offset:-2px;border-radius:22px}
+.kit-preview:not([data-frame="body"]) .kit-canvas {mask-image:linear-gradient(transparent,black 7% 84%,transparent)}
+.kit-preview:is([data-frame="portrait"],[data-frame="top"]) .kit-canvas {mask-image:linear-gradient(black 83%,transparent)}
+.kit-preview[data-frame="shoes"] .kit-canvas {mask-image:linear-gradient(transparent 8%,black 42%)}
+.run-atelier .kit-spin, .kit-static {
+  flex-direction:column; gap:0;
+  color:#e7fbff; font:italic 780 .76rem/1 var(--aero-font); text-shadow:0 1px 3px #001137;
+  border-radius:20px; padding:0 6px; background:radial-gradient(ellipse,#00356dda,transparent 71%);
+}
+
+.kit-studio:has(.kit-spin) .kit-shadow{
+  bottom:1.75%; height:5%;left:0;right:0;
+  background:radial-gradient(closest-side at 25% 52%,#011132bd,transparent),
+    radial-gradient(closest-side at 75% 55%,#010e29b5,transparent),
+    radial-gradient(closest-side,#001735e6,#052f5099 60%,transparent);
+}
+/* The turn control overlaps white sleeves and iridescent fabrics. Keep
+   the glass highlights, but give its white icon a solid dark base. */
+.run-atelier .kit-glass.kit-spin {
+  background:var(--studio-blue),#031932;
+  color:#fff;
+}
+.run-atelier .kit-glass.kit-spin:active{color:var(--aero-lime)}
+@media(max-height:754px) {
+  .run-atelier .kit-gallery{top:52%; gap:4px;}
+  .run-atelier .kit-gallery .kit-samples{gap:2px; padding:2px}
+  .run-atelier .kit-gallery .kit-piece{max-height:52px}
+  .run-atelier .kit-gallery .kit-colour{max-height:44px}
+}
+@media(max-height:610px) {
+  .run-atelier .kit-gallery{top:55%}
+}
+
+/* Split control beside the 3D view. Products scroll independently of the
+   stage, so the lens and the category column never move on selection. */
+.run-atelier header {align-items:flex-start;}
+.kit-heading {display:grid;justify-items:center;gap:3px}
+.run-atelier .kit-models {
+  display:flex;
+  border-radius:24px;
+  background:var(--studio-blue);
+  box-shadow:var(--studio-rim);
+  border:1px solid #b4eaff;
+}
+.run-atelier .kit-models button {
+  min-height:44px;
+  width:clamp(64px,18vw,82px);
+  border-radius:22px;
+  font:italic 780 .94rem var(--aero-font);
+}
+.run-atelier .kit-models button[aria-pressed=true] {
+  box-shadow:inset 0 1px 3px #fff;
+}
+.run-atelier .kit-gallery {top:48%;max-height:73%}
+.run-atelier .kit-samples {
+  position:relative;
+  min-height:0;
+  overflow:auto;
+  scrollbar-width:thin;
+  overscroll-behavior:contain;
+  scrollbar-color:#81e7ff transparent;
+  touch-action:pan-y;
+}
+.run-atelier .kit-samples button,.run-atelier .kit-gallery>.kit-glass {flex-shrink:0}
+/* The fixed slot consumes the space left by zoom and rotation. The rail
+   inside can then shrink to whole rows without moving its own controls. */
+.kit-sample-window {display:contents}
+.kit-sample-window[data-shirts] {
+  display:flex;align-items:center;width:100%;min-height:0;flex:1 1 100vh;
+}
+.run-atelier .kit-gallery .kit-samples[data-section="top"] {
+  height:var(--shirt-height,100%);max-height:100%;
+  padding-block:4px;gap:5px;scroll-padding-block:4px;
+  scroll-snap-type:y mandatory;scrollbar-width:none;
+}
+.run-atelier .kit-samples[data-section="top"] .kit-piece {
+  min-height:44px;scroll-snap-align:start;
+}
+.run-atelier .kit-preview {top:max(13%,var(--studio-start))}
+.run-atelier .kit-studio[data-styling] {--studio-start:85px}
+@media(max-height:745px){
+  .run-atelier .kit-studio {
+    --studio-title:clamp(17px,5vw,24px);
+    --studio-start:calc(4px + 1.32 * var(--studio-title) + 46px + 8px);
+  }
+  .run-atelier .kit-gallery {top:51%;max-height:76%}
+  .run-atelier .kit-studio[data-styling] {--studio-start:73px}
+  .run-atelier header {top:4px}
+  .run-atelier .kit-heading {gap:0}
+}
+@media(max-height:610px){
+  .run-atelier .kit-gallery {top:52%;max-height:78%}
+}
+
+/* Each local look shares the studio's rim light and platform perspective. */
+.run-atelier .kit-closet {flex-direction:column;gap:1px;color:#dcf7ff;font:italic 780 11px/1 var(--aero-font)}
+.run-atelier .kit-closet svg {color:var(--aero-lime)}
+.run-atelier .kit-actions {gap:clamp(4px,1.5vw,9px);margin-inline:2%}
+.run-atelier .kit-actions>.kit-glass {flex-shrink:0}
+@media(max-width:350px){
+  .run-atelier .kit-actions button.aero-cta {font-size:14px;gap:3px}
+  .run-atelier .kit-actions .aero-cta svg {display:none}
+}
+.run-atelier .kit-looks {
+  overflow:auto;position:fixed;inset:0;margin:auto;max-height:92dvh;
+  width:min(95vw,490px);padding:clamp(10px,3vw,16px);
+  color:white;text-align:left;
+  background:linear-gradient(163deg,#177fbe,#031c41 18%,#06487c 66%,#02142c);
+  border:1px solid #d5faff;border-radius:26px;box-shadow:var(--studio-rim);
+}
+.kit-looks::backdrop {background:#001125c9;backdrop-filter:blur(5px)}
+.kit-title,.kit-confirm {display:flex;align-items:center;gap:8px;justify-content:space-between}
+.run-atelier .kit-title h2 {margin:0}
+.run-atelier .kit-looks p {font:500 .9rem/1.35 var(--aero-font);margin:10px 0}
+/* Share the title space across all three lockers. The second row only
+   exists for saved looks, each action directly below its own number. */
+.kit-slots {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:7px}
+.run-atelier .kit-slot {
+  grid-row:1;width:100%;min-width:0;padding:4px;
+  flex-direction:column;gap:4px;
+  border-radius:17px;border:1px solid #7ccbf5;
+  background:linear-gradient(150deg,#336f99ce,transparent 30%),linear-gradient(#011933,#1678b9 59%,#012652 83%);
+  box-shadow:var(--studio-rim);
+}
+.run-atelier .kit-slot[aria-current] {border-color:var(--aero-lime);box-shadow:inset 0 0 0 1px var(--aero-lime),0 0 12px #baff004d}
+.kit-slot b {
+  font:italic 880 1rem/1 var(--aero-font);padding:4px 11px 4px 6px;align-self:start;display:flex;gap:6px;min-height:25px;
+  background:linear-gradient(115deg,#abedff 80%,transparent 82%);border-radius:11px 0;color:#001c38
+}
+.kit-slot[aria-current] b {background:linear-gradient(115deg,var(--aero-lime) 85%,transparent 87%)}
+.kit-stage {
+  position:relative;display:grid;place-items:center;isolation:isolate;width:100%;height:min(42vw,31dvh,240px);
+  background:radial-gradient(ellipse,#8eddffab,transparent 74%);
+}
+/* Anchor the platform to the foot line of the saved 176 × 376 render.
+   Slot titles and the removal control can vary independently in height. */
+.kit-stage:after {
+  content:"";position:absolute;inset:-6px 0 -12%;z-index:-1;
+  background:linear-gradient(#021a3b8c,#07497336 72%,#01214177),
+    url('/street/locker.webp') center / 100% 100% no-repeat;
+  mask-image:linear-gradient(transparent,black 16% 90%,transparent);
+  border-radius:12px;
+}
+.kit-stage img,.kit-stage .runner,.kit-stage svg:not(.lucide) {position:absolute;width:100%;height:100%;object-fit:contain}
+.run-atelier .kit-slot strong {font:italic 800 clamp(12px,3.55vw,16px)/1.1 var(--aero-font);margin-top:7px;min-height:2.2em;display:grid;align-content:center;flex:auto}
+.kit-stripes {width:56%;height:6px;transform:skew(-32deg);border-right:12px solid;box-shadow:0 0 0 1px #fff7;margin-bottom:5px}
+.run-atelier .kit-remove {
+  grid-row:2;justify-self:center;width:min(100%,66px);min-height:44px;gap:5px;
+  color:#dbf4ff;font:italic 800 .88rem/1 var(--aero-font);
+  background:linear-gradient(#011933,#074476);border:1px solid #7ccbf591;
+  border-top:0;border-radius:0 0 15px 15px;box-shadow:inset 0 -2px 4px #46c6ff44;
+}
+.run-atelier .kit-remove[aria-expanded=true] {background:#70204e;border-color:#ffb6d6;color:white}
+.run-atelier .kit-confirm {font:700 .88rem var(--aero-font)}
+.run-atelier .kit-confirm button {background:var(--studio-blue);box-shadow:var(--studio-rim);border-radius:16px}
+.run-atelier .kit-looks p[role=status]{font-size:.82rem;margin-bottom:0}
+.run-atelier .kit-title h2 {
+  font:italic 900 clamp(19px,5.4vw,27px)/1.2 var(--aero-font);
+  text-shadow:0 2px 0 #04477c;
+}
+.kit-title:before {
+  content:"";width:21px;height:20px;margin-left:4px;
+  transform:skew(-25deg);
+  background:linear-gradient(to right,#01cbff 15%,transparent 15% 28%,#7efcff 28% 52%,transparent 52% 64%,var(--aero-lime) 64%);
+}
+.kit-title .kit-glass {margin-left:auto}
+.kit-stripes:not([style]) {border-color:#5bd9ff;background:#05376d}
+.kit-preview[data-frame="body"] .kit-shadow:before {
+  content:"";position:absolute;inset:-10% -3% -37%;border-radius:100%;
+  border-bottom:2px solid var(--kit-accent);
+  border-top:1px solid var(--kit-accent);
+  filter:drop-shadow(0 1px 3px var(--kit-accent));
+  mask-image:linear-gradient(115deg,#000 22%,transparent 23% 26%,#000 27% 68%,transparent 69% 73%,#000 74%);
+}
+@media (max-height:590px) {
+  .run-atelier .kit-options {top:55%}
+}
+.run-atelier .kit-gallery .kit-face {container-type:inline-size;aspect-ratio:3/4.5;max-height:none}
+.kit-gallery .kit-face img {height:85%;align-self:start}
+.kit-face b {
+  position:absolute;bottom:0;left:-9%;right:-9%;transform:scaleX(.85);
+  background:#00183cde;color:white;
+  font:italic 730 clamp(10px,21cqi,13px)/1.55 var(--aero-font);
+}
+.kit-face[aria-pressed=true] b {color:var(--aero-lime)}
+.run-atelier .kit-samples .kit-face>svg {top:0;bottom:auto;border-radius:0 0 0 8px}
+.run-atelier .kit-samples:is([data-section="top"],[data-section="shoes"]) .kit-piece {aspect-ratio:1}
+.kit-samples:is([data-section="top"],[data-section="shoes"]) .kit-piece img[src^="data:"] {object-fit:cover}
+
+/* Project the selected shoe above the same turntable. The athlete and
+   saved portraits continue to use the normal lighting and camera. */
+.kit-studio:has(.kit-spin) .kit-preview[data-frame="shoes"] .kit-shadow {
+  height:10%; bottom:0;
+  background:radial-gradient(closest-side,#00122efa,#063e78d9 61%,#3ad9ff82 88%,#a7faff 93%,transparent 99%);
+  box-shadow:0 0 14px #50eeff66;
+}
+.kit-studio:has(.kit-spin) .kit-preview[data-frame="shoes"] .kit-shadow::before {
+  content:""; position:absolute; inset:-230% 2% 48%;
+  clip-path:polygon(0 0,100% 0,86% 100%,14% 100%);
+  background:linear-gradient(transparent,#50eeff24 82%,#90f9ff88),
+    linear-gradient(90deg,transparent 11%,#4fe0ff63 13%,transparent 17% 83%,#4fe0ff63 87%,transparent 89%);
+  mask-image:linear-gradient(transparent,#000);
+}
+@media (max-height:590px) {
+  .run-atelier .kit-studio { min-height:354px; }
+  .run-atelier .kit-options,.run-atelier .kit-gallery {
+    top:52px;bottom:2px;max-height:none;transform:none;
+  }
+  .run-atelier .kit-options {
+    overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin;
+    scrollbar-color:#81e7ff transparent;
+  }
+  .run-atelier .kit-options button {flex-shrink:0}
+  .run-atelier .kit-selector {inset-inline:calc(var(--edge) + var(--rail) + 2px)}
+  .run-atelier .kit-current strong {font-size:clamp(14px,4.2vw,17px)}
+  .run-atelier .kit-tabs button {padding-inline:6px}
+  .run-atelier .kit-preview:where([data-frame="body"]) {bottom:max(13.7%,59px)}
+  .run-atelier .kit-studio:has(.kit-tabs button) .kit-preview[data-frame="body"] {bottom:26%}
+}
+/* The stacked colour tabs lift the full-body preview. Move the painted
+   turntable with the shoes, leaving the controls and close-ups in place. */
+@media (orientation:portrait) and (max-height:833px) {
+  .run-atelier .kit-studio:has(.kit-tabs button):has(.kit-preview[data-frame="body"]) {
+    --room-height:96%;
+    @media (max-height:745px) {--room-height:91%}
+    @media (max-height:590px) {--room-height:85.5%}
+  }
+}
+/* Six 44px colours fit between zoom and rotation at 320 × 568.
+   Keep both rails scrollable when the available height shrinks. */
+@media (max-height:590px) and (orientation:portrait) {
+  /* The live notice uses the usual 8px gap above the dock. Keep its safe area. */
+  .aero-page.run-atelier {padding-bottom:var(--dock-height)}
+  .run-atelier .kit-studio {--studio-footer:4.375rem}
+  .run-atelier .kit-gallery {gap:3px}
+  .run-atelier .kit-actions {margin-top:4px}
+  .run-atelier .kit-actions+p[role=status] {margin-top:2px;line-height:14px;min-height:28px}
+  .run-atelier .kit-gallery .kit-samples:has(.kit-colour) {gap:1px}
+  .run-atelier .kit-options button {flex-grow:1}
+}
+.run-atelier .kit-fit {
+  position:absolute; z-index:1; top:max(var(--studio-start),16% + 24px); left:50%; transform:translateX(-50%);
+  display:flex; gap:4px; min-height:44px; padding:0 12px; white-space:nowrap;
+  border:1px solid #aff6ff; border-radius:24px;
+  background:var(--studio-blue); box-shadow:var(--studio-rim);
+  font:italic 780 .94rem var(--aero-font);
+}
+.run-atelier .kit-fit svg { color:var(--aero-lime); }
+@media (max-height:620px) {
+  .run-atelier .kit-fit {top:var(--studio-start)}
+}
+.run-atelier .kit-studio :is(.kit-options,.kit-samples) {
+  background:
+    linear-gradient(#023663 25%,transparent) top / 100% 32px local no-repeat,
+    linear-gradient(transparent,#012145 75%) bottom / 100% 32px local no-repeat,
+    radial-gradient(ellipse at 50% 0,#62eaffb5,transparent 71%) top / 100% 14px scroll no-repeat,
+    radial-gradient(ellipse at 50% 100%,#62eaffb5,transparent 71%) bottom / 100% 14px scroll no-repeat,
+    var(--studio-blue);
+}
+.run-atelier .kit-optics {
+  top:auto;bottom:calc(10% + 66px);
+  font-size:.87rem;background:linear-gradient(170deg,#075481ed,#011839ef);
+}
+.run-atelier .kit-optics[aria-pressed=true] {border-color:var(--aero-lime)}
+.run-atelier .kit-optics[aria-pressed=true] svg {color:currentColor}
+.kit-switch {
+  display:flex;align-items:center;width:33px;height:19px;padding:2px;margin-left:3px;
+  border-radius:12px;background:#031834;border:1px solid #8edbff;
+  box-shadow:inset 0 2px 4px #0009;
+}
+.kit-switch::after {
+  content:"";width:13px;height:13px;border-radius:50%;
+  background:linear-gradient(#fff,#74bcec);box-shadow:0 1px 3px #0008;
+}
+.kit-optics[aria-pressed=true] .kit-switch {background:var(--aero-lime);border-color:#eeffbd}
+.kit-optics[aria-pressed=true] .kit-switch::after {margin-left:auto;background:linear-gradient(#2477a8,#011530)}
+@media(max-height:640px) {
+  .run-atelier .kit-optics {bottom:100px}
+  .run-atelier .kit-studio:has(.kit-optics) .kit-preview {bottom:max(21%,100px)}
+}
+
+/* A landscape phone has room beside the turntable for the controls.
+   Keep the room in one column, with the two scrollable rails beside it.
+   Reserve the lower part of the second column for Save and its live status. */
+@media (min-width:550px) and (max-height:590px) and (orientation:landscape) {
+  .run-atelier .aero-wrap {
+    position:relative;
+    --deck:clamp(280px,42%,370px);
+    --inset:clamp(5px,1vw,12px);
+    width:100%; max-width:1040px;
+    min-height:216px;container:studio / size;
+    height:calc(100dvh - var(--aero-bottom) - env(safe-area-inset-top,0px));
+  }
+  [data-city] .run-atelier .aero-wrap {height:calc(100dvh - var(--aero-bottom) - env(safe-area-inset-top,0px) + 10px)}
+  .run-atelier .kit-studio {
+    --rail:clamp(56px,9vw,74px);
+    --edge:var(--inset);
+    min-height:0; height:100%;
+    display:grid;
+    grid-template-columns:minmax(0,1fr) var(--deck);
+    grid-template-rows:1fr minmax(94px,1fr) 76px;
+    background:
+      linear-gradient(90deg,transparent 85%,#021c40) left / calc(100% - var(--deck)) 100% no-repeat,
+      url('/street/locker.webp') left / calc(100% - var(--deck)) 100% no-repeat,
+      radial-gradient(ellipse at 92% 23%,#1377bb,#021c40 44%);
+  }
+  .run-atelier .kit-studio header,
+  .run-atelier .kit-studio .kit-selector {
+    position:relative;inset:auto;grid-column:2;align-self:center;
+    margin-inline:var(--inset);
+  }
+  .run-atelier .kit-studio header {grid-row:1;align-items:center;margin-block:0;gap:4px}
+  .run-atelier .kit-heading {min-width:0;gap:3px}
+  .run-atelier header h1 {font-size:clamp(15px,2.4vw,20px);white-space:nowrap;line-height:1.15}
+  .run-atelier .kit-models button {width:clamp(62px,10vw,83px)}
+  .run-atelier .kit-studio .kit-selector {grid-row:2}
+  .run-atelier .kit-tabs span {margin-bottom:2px;font-size:13px}
+  .run-atelier .kit-current strong {font-size:clamp(15px,2.2vw,18px)}
+  .run-atelier .kit-tabs button {padding-inline:13px}
+  .run-atelier .kit-options,.run-atelier .kit-gallery {top:var(--edge);bottom:var(--edge)}
+  .run-atelier .kit-options {
+    top:50%;bottom:auto;transform:translateY(-50%);
+    max-height:min(calc(100% - 2 * var(--edge)),calc(5 * var(--row) + 8px));
+    --row:clamp(44px,18cqh,53px);
+  }
+  .run-atelier .kit-options button {font-size:clamp(11px,1.8vw,14px);height:var(--row);gap:0;padding:1px}
+  .run-atelier .kit-options,.run-atelier .kit-samples {
+    mask-image:linear-gradient(transparent,#000 6px calc(100% - 6px),transparent);
+  }
+  .run-atelier .kit-studio .kit-face {max-height:clamp(68px,31cqh,95px)}
+  .run-atelier .kit-options button svg {width:22px}
+  .run-atelier .kit-gallery {right:calc(var(--edge) + var(--deck));justify-content:center}
+  .run-atelier .kit-preview,
+  .run-atelier .kit-studio:has(.kit-tabs button) .kit-preview[data-frame="body"] {
+    inset:3% calc(var(--rail) + var(--deck)) 13% var(--rail);
+  }
+  .run-atelier .kit-studio:has(.kit-optics) .kit-preview {bottom:46px}
+  .run-atelier .kit-studio .kit-fit {left:calc((100% - var(--deck)) / 2);top:3px}
+  .run-atelier .kit-studio .kit-optics {top:auto;bottom:2px}
+  .run-atelier .kit-actions, .run-atelier .kit-actions+p {
+    position:absolute;right:var(--inset);width:calc(var(--deck) - 2 * var(--inset));
+    bottom:30px;gap:4px;margin:0;
+  }
+  .run-atelier .kit-actions button.aero-cta {font-size:clamp(14px,2vw,17px);min-height:44px;line-height:1.05}
+  .run-atelier .kit-actions button.aero-cta svg {display:none}
+  .run-atelier .kit-actions+p[role=status] {bottom:0;margin:0;line-height:14px;min-height:28px}
+}
+@container studio (max-height:250px) {
+  .run-atelier .kit-studio header h1 {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+}
+@container studio (max-height:240px) {
+  .run-atelier .kit-options {max-height:calc(4 * var(--row) + 8px)}
+  .run-atelier .kit-current button {min-height:44px}
+  .run-atelier .kit-studio .kit-selector {top:2px}
+  .run-atelier .kit-actions {bottom:28px}
+}
+
+/* Same live runner, with a paint-sample rail in place of the part controls. */
+.run-atelier header .kit-collection {
+  display:flex;flex-direction:column;gap:0;padding:1px;
+  font:italic 800 12px/1.1 var(--aero-font);
+}
+.run-atelier header .kit-collection svg {color:var(--aero-lime,#cdff24)}
+.run-atelier [data-styling] :is(.kit-options,.kit-samples,.kit-zoom) {display:none}
+.run-atelier .kit-compare,.run-atelier .kit-actions .kit-cancel {
+  display:flex;align-items:center;justify-content:center;gap:6px;
+  border:1px solid #bafaff;border-radius:22px;background:var(--studio-blue);
+  box-shadow:var(--studio-rim);width:auto;padding-inline:14px;
+  font:italic 750 15px/1 var(--aero-font);
+}
+.run-atelier .kit-compare[aria-pressed=true] {background:var(--aero-press);color:var(--aero-navy)}
+.kit-sets {
+  position:absolute;z-index:2;left:var(--edge);top:50%;transform:translateY(-50%);
+  display:grid;gap:clamp(0px,1vh,10px);
+}
+.run-atelier .kit-sets button {
+  position:relative;isolation:isolate;width:var(--rail);min-height:44px;
+  height:clamp(44px,6.6svh,64px);padding:0 12px 0 0;
+  font:italic 900 clamp(17px,5vw,24px)/1 var(--aero-font);
+  text-shadow:0 1px 3px #00102a,0 0 3px #00102a;
+}
+.kit-sets button::before,.kit-sets button::after {
+  content:'';position:absolute;inset:3px;z-index:-1;
+  border-radius:12px 5px;transform:skew(-7deg);background:#95c7eb;
+}
+.kit-sets button::after {
+  inset:5px;border-radius:10px 4px;
+  background:linear-gradient(164deg,#fff8,transparent 46%,#0003 47%,transparent),
+    linear-gradient(90deg,transparent 63%,var(--trim) 64% 79%,transparent 80% 85%,var(--trim) 86%),
+    linear-gradient(90deg,#021633aa,transparent),var(--cloth);
+}
+.kit-sets button[aria-pressed=true]::before {background:#cdff24;box-shadow:0 0 0 2px #042c54,0 0 9px #70faff}
+.kit-sets button[aria-pressed=true] {transform:translateX(5px)}
+.run-atelier .kit-studio .kit-outfit {inset-inline:var(--edge)}
+.kit-outfit small {display:block;font:600 clamp(12px,3vw,15px)/1.35 var(--aero-font);color:#baeaff}
+.kit-outfit .kit-current {min-height:50px}
+@media (max-height:590px) {
+  .kit-sets {gap:0}
+}
+@media (min-width:550px) and (max-height:590px) and (orientation:landscape) {
+  .run-atelier .kit-studio .kit-outfit {inset-inline:auto}
+  .run-atelier .kit-sets {max-height:100%;overflow:auto;overscroll-behavior:contain;padding-right:7px}
+}
+.run-atelier .kit-sets button[aria-pressed] {color:white}
+.run-atelier .kit-sets button[aria-pressed=true]::before {inset:1px}
+.run-atelier [data-styling] .kit-gallery {justify-content:center}
+.run-atelier .kit-sets button[aria-pressed] {background:transparent;padding:0}
+.kit-sets button img {position:absolute;height:87%;max-width:85%;object-fit:contain;filter:drop-shadow(0 1px 2px #011534)}
+.kit-sets button span {position:absolute;bottom:2px;left:1px;font-size:12px;background:#011534e8;border-radius:4px;padding:2px}
+.run-atelier .kit-sets button[aria-pressed=true] span {color:var(--aero-navy);background:#cdff24;text-shadow:none}
+.kit-inspiration {display:grid;grid-template-columns:1fr 1fr minmax(44px,.72fr);gap:6px;margin-top:10px}
+.run-atelier .kit-inspiration button {
+  width:100%;min-width:44px;min-height:46px;overflow:hidden;gap:5px;padding:0 5px;
+  font:italic 850 15px/1 var(--aero-font);border-radius:15px;
+}
+.kit-inspiration img {height:44px;width:42px;object-fit:cover;object-position:top}
+.kit-inspiration strong {font:inherit}
+.kit-inspiration small {display:block;margin-top:3px;font-size:12px;color:var(--aero-lime)}
+.kit-inspiration .kit-hoodie small,.kit-inspiration .kit-hoodie svg {color:#aff2ff}
+.run-atelier .kit-inspiration .kit-mix {grid-area:1/3/3/4;height:auto;flex-direction:column}
+.run-atelier .kit-inspiration button:first-child {background:linear-gradient(125deg,#128cee,#021846 85%)}
+.run-atelier .kit-inspiration button:nth-child(2) {background:linear-gradient(125deg,#c12289,#290c44 85%)}
+/* In the single-column dialog, reserve both preset rows even with occupied slots. */
+@media (max-width:519px),(min-height:551px) {
+  .run-atelier .kit-looks .kit-stage {max-height:max(80px,calc(92dvh - 430px))}
+}
+@media (max-width:549px) and (max-height:590px) {
+  .run-atelier [data-styling] .kit-preview {bottom:18%}
+}
+
+/* Inspection rail stays outside the silhouette and opposite the outfits. */
+.run-atelier .kit-views {
+  background:var(--studio-blue);box-shadow:var(--studio-rim);
+  border-radius:17px;width:100%;padding:3px;
+}
+.run-atelier .kit-views button {
+  width:100%;min-height:44px;height:clamp(44px,6.6svh,64px);
+  flex-direction:column;gap:1px;border-radius:13px;
+  font:italic 730 clamp(12px,3vw,14px)/1 var(--aero-font);
+}
+.run-atelier .kit-views svg {width:23px;height:23px}
+.run-atelier .kit-views button[aria-pressed=true] {
+  background:var(--aero-press);color:var(--aero-navy);box-shadow:inset 0 1px 2px white;
+}
+.run-atelier [data-styling] .kit-gallery {
+  top:50%;bottom:auto;transform:translateY(-50%);
+}
+@media (max-width:549px) and (max-height:590px) {
+  .run-atelier [data-styling] .kit-preview[data-frame="body"] {bottom:15%}
+}
+
+/* The turntable is visible through the lockers, with the controls on
+   their own side of the glass when the phone is held horizontally. */
+.kit-stage img {filter:drop-shadow(0 2px 3px #031735)}
+.run-atelier .kit-looks .kit-slot strong {text-shadow:0 2px 2px #00132b}
+@media (max-height:550px) {
+  .run-atelier .kit-looks {padding:8px;max-height:96dvh}
+  .run-atelier .kit-looks p {font-size:13px;margin:5px 0}
+  .kit-inspiration {margin-top:4px}
+  .run-atelier .kit-looks .kit-slot strong {margin-top:2px;min-height:1.2em}
+}
+@media (min-width:520px) and (max-height:550px) {
+  .run-atelier .kit-looks[open] {
+    display:grid;width:min(95vw,750px);align-items:center;
+    grid-template-columns:clamp(190px,32vw,234px) minmax(0,1fr);
+    gap:2px 12px;grid-template-rows:auto 1fr auto 1fr;
+    background:linear-gradient(120deg,#0d598f 0%,#062040 36%,#0a5987 100%);
+  }
+  .kit-looks .kit-slots {grid-column:2;grid-row:1/5}
+  .run-atelier .kit-looks .kit-stage {height:clamp(115px,calc(92dvh - 150px),222px)}
+  .run-atelier .kit-looks .kit-title {gap:4px}
+  .run-atelier .kit-looks .kit-title:before {display:none}
+  .run-atelier .kit-looks .kit-title h2 {font-size:20px}
+  .run-atelier .kit-looks .kit-slot strong {font-size:clamp(12px,2.1vw,16px)}
+  .kit-inspiration {margin:0;gap:3px}
+  .run-atelier .kit-inspiration button {font-size:13px;gap:2px;padding:0}
+  .kit-inspiration img {width:30px;object-position:50% 10%}
+  .kit-inspiration .kit-hoodie svg {display:none}
+  .run-atelier .kit-looks .kit-confirm {gap:4px}
+  .run-atelier .kit-looks .kit-confirm button {min-width:44px}
+}
+
+.run-atelier .kit-pose {flex-direction:column;gap:0;font:italic 780 .76rem/1 var(--aero-font)}
+.run-atelier .kit-pose[aria-pressed=true] {background:var(--aero-lime);color:#031e3f}
+
+.kit-recover {
+  min-height:100dvh;display:grid;place-items:center;padding:calc(env(safe-area-inset-top) + 20px) 18px 110px;
+  color:white;background:linear-gradient(#00203880,#031938de),#031938 url('/street/locker.webp') center/cover
+}
+.kit-recover section {display:grid;gap:14px;max-width:360px;padding:22px}
+.kit-recover h1 {margin:0;font:italic 900 1.4rem var(--aero-font);text-transform:uppercase}
+.kit-recover p {margin:0;line-height:1.42}
+.kit-recover :is(button,a) {min-height:48px;display:flex;align-items:center;justify-content:center}
+
+.kit-index {font:italic 900 .9rem var(--aero-font);color:#c8f5ff}
+.kit-sets button>svg {position:absolute;filter:drop-shadow(0 1px 2px #011534)}

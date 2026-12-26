@@ -1,11 +1,18 @@
+import {legacySprint60} from '../src/lib/legacySprint60.ts';
+import { isSprintDistance } from '../src/lib/sprintDistance.ts';
+import { bindDuelAccess } from '../src/lib/duelWriteAccess.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+async function requestDuelAccess(authUser){
+ assert.equal(authUser.id,'runner');
+ return {signal:new AbortController().signal,preview:true};
+}
 const map=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8');
 test('host dialog acquires a synchronous submission guard before rendering the busy state',()=>{
  const dialog=map.slice(map.indexOf('function HostRunDialog('),map.indexOf('// Authentication modal'));
  assert.match(dialog,/const submittingRef = useRef\(false\);/);
- assert.match(dialog,/const submitHost = async \(\) => \{\s*if \(submittingRef.current\) return;\s*submittingRef.current = true;\s*setSubmitting\(true\);/);
+ assert.match(dialog,/const submitHost = async \(\) => \{\s*if \(unavailable\) return;\s*if \(submittingRef.current\) return;\s*submittingRef.current = true;\s*setSubmitting\(true\);/);
  assert.match(dialog,/await onHost\(distance\);\s*onClose\(\);/);
  assert.match(dialog,/finally \{\s*submittingRef.current = false;\s*setSubmitting\(false\);/);
 });
@@ -13,18 +20,20 @@ test('host creation checks the account before preflight and after each network b
  const host=map.slice(map.indexOf('const handleHostRun ='),map.indexOf('const handleCancelHostedRun ='));
  assert.match(host,/if \(!authUser \|\| finishAccountRef.current !== authUser.id\) \{/);
  assert.match(host,/await withRequestDeadline\(signal => supabase[\s\S]*?\.limit\(1\)\.abortSignal\(signal\)\);\s*if \(finishAccountRef.current !== authUser.id\) return;\s*if \(activeCheckError\)/);
- assert.match(host,/targetDistanceM: distanceMeters,\s*\}\);\s*if \(finishAccountRef.current !== authUser.id\) return;/);
+ assert.match(host,/const access = await requestDuelAccess\(authUser\);\s*if \(finishAccountRef.current !== authUser.id\) return;\s*if \(hasConfirmedOrJoiningDuel\(\)\) throw new Error/);
+ assert.ok(host.indexOf('await requestDuelAccess')<host.indexOf('const latestCoords'));
+ assert.match(host,/targetDistanceM: distanceMeters,\s*\}, access\);\s*if \(finishAccountRef.current !== authUser.id\) return;/);
 });
 test('latest GPS radius is rechecked after successful preflight before inserting the event',()=>{
  const host=map.slice(map.indexOf('const handleHostRun ='),map.indexOf('const handleCancelHostedRun ='));
- assert.match(host,/const latestCoords = liveUserCoordsRef.current;\s*if \(!latestCoords \|\| !canHostAt\(latestCoords, hostLocation\)\) \{[\s\S]*?throw new Error\([^)]*\);\s*\}\s*const \{ data, error \} = await createDuel/);
+ assert.match(host,/const latestCoords = liveUserCoordsRef.current;\s*if \(!latestCoords \|\| !canHostAt\(latestCoords, hostLocation\)\) \{[\s\S]*?throw new Error\([^)]*\);\s*\}\s*awaitingCreation = true;\s*const \{ data, error \} = await createDuel/);
  assert.ok(host.indexOf('if (activeHosted.length)')<host.indexOf('const latestCoords'));
  assert.match(map,/liveUserCoordsRef.current = userCoords;/);
 });
 
 test('confirmed participant matches and pending joins block host setup and submission',()=>{
  const setup=map.slice(map.indexOf('const hasConfirmedOrJoiningDuel ='),map.indexOf('const handleHostRun ='));
- assert.match(setup,/const hasConfirmedOrJoiningDuel = \(\) => joiningRunRef.current !== null \|\|\s*\(activeDuelIdRef.current !== null &&\s*activeDuelIdRef.current !== unconfirmedRecoveryHintRef.current\);/);
+ assert.match(setup,/const hasConfirmedOrJoiningDuel = \(\) => joiningRunRef.current !== null \|\| awaitingFinish\(\) \|\|\s*\(activeDuelIdRef.current !== null &&\s*activeDuelIdRef.current !== unconfirmedRecoveryHintRef.current\);/);
  assert.match(setup,/if \(race.status !== 'idle' \|\| hasConfirmedOrJoiningDuel\(\)\) \{[\s\S]*?return;\s*\}/);
  const host=map.slice(map.indexOf('const handleHostRun ='),map.indexOf('const handleCancelHostedRun ='));
  assert.match(host,/if \(race.status !== 'idle' \|\| hasConfirmedOrJoiningDuel\(\)\) \{\s*throw new Error/);
@@ -49,7 +58,7 @@ test('host creation owns a synchronous lock until all requests settle and joinin
 test('failed creation reconciles owned events without retrying or claiming success',()=>{
  const host=map.slice(map.indexOf('const handleHostRun ='),map.indexOf('const handleCancelHostedRun ='));
  const recovery=host.slice(host.lastIndexOf('} catch (error) {'));
- assert.match(recovery,/if \(finishAccountRef.current === authUser.id\) \{\s*hostedCreationRevisionRef.current \+= 1;\s*requestHostedDiscoveryRef.current\?\.\(\);\s*\}\s*throw error;\s*\} finally \{\s*hostingRunPendingRef.current = false;/);
+ assert.match(recovery,/if \(finishAccountRef.current === authUser.id\) \{\s*hostedCreationRevisionRef.current \+= 1;\s*if \(streetRace\) setHostRecheck\(hostedCreationRevisionRef.current\);\s*requestHostedDiscoveryRef.current\?\.\(\);[\s\S]*?if \(!street && streetRace && awaitingCreation\)[\s\S]*?RUNNIT_HOST_UNCONFIRMED[\s\S]*?\}\s*throw error;\s*\} finally \{\s*hostingRunPendingRef.current = false;/);
  assert.doesNotMatch(recovery,/createDuel\(|setOpenRuns\(|setHostedOpenDuels\(|setRaceNotice\(/);
  assert.equal((host.match(/await createDuel\(/g)??[]).length,1);
 });
@@ -59,12 +68,12 @@ test('host preflight and creation timeouts release the lock without publishing o
  const {toGeographyPoint}=await import('../src/lib/duelLocation.ts');
  const {canHostAt}=await import('../src/lib/mapHostPlacement.ts');
  const db=readFileSync(new URL('../src/db/createDuel.ts',import.meta.url),'utf8');
- const js=db.slice(db.indexOf('export async function')).replace('export async function createDuel(','async function createDuel(').replace('supabase: SupabaseClient','supabase').replace('}: CreateDuelParams','}');
- const bounded=fn=>withRequestDeadline(fn,25);
- const createDuel=new Function('withRequestDeadline','toGeographyPoint',js+'return createDuel;')(bounded,toGeographyPoint);
+ const js=db.slice(db.indexOf('export async function')).replace('export async function createDuel(','async function createDuel(').replace('supabase: SupabaseClient','supabase').replace('}: CreateDuelParams','}').replace('access: DuelWriteAccess','access');
+ const bounded=(fn,_timeout,parent)=>withRequestDeadline(fn,25,parent);
+ const createDuel=new Function('withRequestDeadline','toGeographyPoint','isSprintDistance','bindDuelAccess',js+'return createDuel;')(bounded,toGeographyPoint,isSprintDistance,bindDuelAccess);
  const host=map.slice(map.indexOf('const handleHostRun ='),map.indexOf('const handleCancelHostedRun =')).replace('(distanceMeters: number)','(distanceMeters)').replace('const created: OpenRun','const created');
- const setup=new Function('requireRaceAccount','authUser','finishAccountRef','race','hasConfirmedOrJoiningDuel','userCoords','hostLocation','currentUser','canHostAt','hostingRunPendingRef','supabase','withRequestDeadline','liveUserCoordsRef','createDuel','knownNonOpenRunIdsRef','setDiscoveryRefreshTick','setRaceNotice','isOpenEventAvailable','hostedCreationRevisionRef','setOpenRuns','setHostedOpenDuels','setHostedDuelsLoadError','requestHostedDiscoveryRef',host+'return handleHostRun;');
- for(const target of [50,75,100])for(const stalled of ['preflight','insert'])for(const retired of [false,true]){
+ const setup=new Function('isSprintDistance','legacySprint60','requestDuelAccess','requireRaceAccount','authUser','finishAccountRef','race','hasConfirmedOrJoiningDuel','userCoords','hostLocation','currentUser','canHostAt','hostingRunPendingRef','supabase','withRequestDeadline','liveUserCoordsRef','createDuel','knownNonOpenRunIdsRef','setDiscoveryRefreshTick','setRaceNotice','isOpenEventAvailable','hostedCreationRevisionRef','setOpenRuns','setHostedOpenDuels','setHostedDuelsLoadError','requestHostedDiscoveryRef','street','setSelectedRunId','setArcadeMapView','setHostRecheck','plan','window','streetRace','document','mapGpsQuality','hostFix',host+'return handleHostRun;').bind(null,isSprintDistance,legacySprint60,requestDuelAccess);
+ for(const target of [50,60,100])for(const stalled of ['preflight','insert'])for(const retired of [false,true]){
   const account={current:'runner'},lock={current:false},revision={current:0},calls=[],writes=[],published=[],recoveries=[],notices=[];
   const point={lat:48,lng:9};
   const row={id:'race',host_user_id:'runner',status:'open',target_distance_m:target,created_at:'2026-12-08T21:30:00Z',expires_at:'2026-12-08T22:30:00Z'};
@@ -85,7 +94,7 @@ test('host preflight and creation timeouts release the lock without publishing o
    const q={select:()=>q,eq:()=>q,in:()=>q,limit:()=>q,insert:args=>{kind='insert';writes.push(args);return q;},abortSignal:value=>{s=value;return q;},single:()=>query(kind,s),then:(resolve,reject)=>query(kind,s).then(resolve,reject)};
    return q;
   }};
-  const hostRun=setup(()=>true,{id:'runner'},account,{status:'idle'},()=>false,point,point,{username:'runner'},canHostAt,lock,supabase,bounded,{current:point},createDuel,{current:new Set()},()=>{},v=>notices.push(v),()=>true,revision,fn=>published.push(fn([])),fn=>published.push(fn([])),()=>{}, {current:()=>recoveries.push('read')});
+  const hostRun=setup(()=>true,{id:'runner'},account,{status:'idle'},()=>false,point,point,{username:'runner'},canHostAt,lock,supabase,bounded,{current:point},createDuel,{current:new Set()},()=>{},v=>notices.push(v),()=>true,revision,fn=>published.push(fn([])),fn=>published.push(fn([])),()=>{}, {current:()=>recoveries.push('read')},false,undefined,undefined,undefined,undefined,{location:{search:''}},false);
   const first=hostRun(target);
   await started;
   assert.equal(lock.current,true);assert.ok(signal instanceof AbortSignal);
@@ -120,12 +129,16 @@ test('host preflight, like Ghost preparation, requires a confirmed empty list be
  assert.match(ghost,/if \(duelsError \|\| !Array\.isArray\(activeDuels\)\)/);
  assert.match(host,/if \(!Array\.isArray\(activeHosted\)\) throw new Error/);
  assert.ok(host.indexOf('if (!Array.isArray(activeHosted))')<host.indexOf('await createDuel'));
- const setup=new Function('requireRaceAccount','authUser','finishAccountRef','race','hasConfirmedOrJoiningDuel','userCoords','hostLocation','currentUser','canHostAt','hostingRunPendingRef','supabase','withRequestDeadline','liveUserCoordsRef','createDuel','knownNonOpenRunIdsRef','setDiscoveryRefreshTick','setRaceNotice','isOpenEventAvailable','hostedCreationRevisionRef','setOpenRuns','setHostedOpenDuels','setHostedDuelsLoadError','requestHostedDiscoveryRef',host+'return handleHostRun;');
- for(const target of [50,75,100]){
+ const setup=new Function('isSprintDistance','legacySprint60','requestDuelAccess','requireRaceAccount','authUser','finishAccountRef','race','hasConfirmedOrJoiningDuel','userCoords','hostLocation','currentUser','canHostAt','hostingRunPendingRef','supabase','withRequestDeadline','liveUserCoordsRef','createDuel','knownNonOpenRunIdsRef','setDiscoveryRefreshTick','setRaceNotice','isOpenEventAvailable','hostedCreationRevisionRef','setOpenRuns','setHostedOpenDuels','setHostedDuelsLoadError','requestHostedDiscoveryRef','street','setSelectedRunId','setArcadeMapView','setHostRecheck','plan','window','streetRace','document','mapGpsQuality','hostFix',host+'return handleHostRun;').bind(null,isSprintDistance,legacySprint60,requestDuelAccess);
+ for(const preview of [true,false])for(const target of [50,60,100]){
   const lock={current:false},point={lat:48,lng:9},writes=[],published=[],recoveries=[];
   let data;
   const q={select:()=>q,eq:()=>q,in:()=>q,limit:()=>q,abortSignal:()=>Promise.resolve({data,error:null})};
-  const run=setup(()=>true,{id:'runner'},{current:'runner'},{status:'idle'},()=>false,point,point,{username:'runner'},()=>true,lock,{from:()=>q},withRequestDeadline,{current:point},async(_,args)=>{writes.push(args);return {data:{id:'race',status:'open',host_user_id:'runner',target_distance_m:target,expires_at:'2027-01-01T00:00:00Z'},error:null};},{current:new Set()},()=>{},()=>{},()=>true,{current:0},fn=>published.push(fn([])),fn=>published.push(fn([])),()=>{},{current:()=>recoveries.push('read')});
+  const selection=[],views=[],rechecks=[];
+  const location={search:''}, doc={hidden:false}, latest={current:point};
+  let validFixes=Infinity;
+  const inspect=fix=>({issue:fix===point && validFixes-->0?'ready':'stale'});
+  const run=setup(()=>true,{id:'runner'},{current:'runner'},{status:'idle'},()=>false,point,point,{username:'runner'},()=>true,lock,{from:()=>q},withRequestDeadline,{current:point},async(_,args,access)=>{assert.equal(access.preview,true);assert.equal(access.signal.aborted,false);writes.push(args);return {data:{id:'race',status:'open',host_user_id:'runner',target_distance_m:target,expires_at:'2027-01-01T00:00:00Z'},error:null};},{current:new Set()},()=>{},()=>{},()=>true,{current:0},fn=>published.push(fn([])),fn=>published.push(fn([])),()=>{},{current:()=>recoveries.push('read')},preview,id=>selection.push(id),view=>views.push(view),n=>rechecks.push(n),undefined,{location},true,doc,inspect,latest);
   for(const invalid of [null,undefined,{},false,0,'']){
    data=invalid;
    await assert.rejects(run(target),/Aktive Rennen konnten nicht geprüft werden/);
@@ -137,8 +150,29 @@ test('host preflight, like Ghost preparation, requires a confirmed empty list be
   await assert.rejects(run(target),/bereits ein aktives Event/);
   assert.equal(writes.length,0);
   assert.equal(recoveries.length,7);
+  assert.deepEqual(rechecks,[1,2,3,4,5,6,7]);
+  assert.deepEqual(selection,[]);
+  assert.deepEqual(views,[]);
   data=[];
+  if (!preview) {
+   location.search='?private=1';
+   await assert.rejects(run(target),/privater Termin/);
+   location.search='';
+   validFixes=0;
+   await assert.rejects(run(target),/Aktualisiere GPS/);
+   validFixes=1;
+   await assert.rejects(run(target),/GPS erneut prüfen/);
+   validFixes=Infinity;
+   doc.hidden=true;
+   await assert.rejects(run(target),/GPS erneut prüfen/);
+   doc.hidden=false;
+   assert.equal(writes.length,0);
+   assert.equal(lock.current,false);
+  }
   await run(target);
+  assert.equal(rechecks.length,preview?7:9);
+  assert.deepEqual(selection,['race']);
+  assert.deepEqual(views,['list']);
   assert.equal(writes.length,1);
   assert.equal(published.length,2);
   assert.equal(lock.current,false);

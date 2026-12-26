@@ -1,9 +1,10 @@
 import test from 'node:test';
+import {styleDaylight} from '../src/lib/mapDaylight.ts';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const source = readFileSync(
-  new URL('../src/components/map/ArcadeMapLibreView.tsx', import.meta.url), 'utf8',
+  new URL('../src/lib/mapDaylight.ts', import.meta.url), 'utf8',
 );
 
 const luminance = hex => {
@@ -13,15 +14,26 @@ const luminance = hex => {
   return linear[0] * 0.2126 + linear[1] * 0.7152 + linear[2] * 0.0722;
 };
 
+const palette=street=>{
+  const layers=[{type:'background',id:'land'},{type:'fill',id:'water',maxzoom:14}]
+  const colors={}
+  styleDaylight({
+    getStyle:()=>({layers}),getSource:()=>({}),getLayer:id=>id==='runnit-3d-buildings',
+    setLight(){},setPaintProperty(id,key,expression){
+      if(!['background-color','fill-color'].includes(key))return
+      colors[id]=new Map()
+      for(let i=3;i<expression.length;i+=2)colors[id].set(expression[i],expression[i+1])
+    },
+  },street)
+  return colors
+}
+
 test('world and Europe land are distinctly lighter than sea on the exact openmaptiles layers', () => {
-  assert.match(source, /layer\.type === 'background'/);
-  assert.match(source, /0, '#1c3e53', 2, '#1b3b51', 4, '#1b3c50'/);
-  assert.match(source, /layer\.type === 'fill' && name === 'water'/);
-  assert.match(source, /0, '#05101f', 2, '#061425', 4, '#071728'/);
-  const landWorld = luminance('#1b3b51');
-  const seaWorld = luminance('#061425');
-  const landEurope = luminance('#1b3c50');
-  const seaEurope = luminance('#071728');
+  const {land,water}=palette(false)
+  const landWorld = luminance(land.get(2));
+  const seaWorld = luminance(water.get(2));
+  const landEurope = luminance(land.get(4));
+  const seaEurope = luminance(water.get(4));
   assert.ok(landWorld > seaWorld * 3, 'world land needs materially brighter luminance');
   assert.ok(landEurope > seaEurope * 3, 'European coastlines need clear land/sea separation');
 });
@@ -48,10 +60,22 @@ test('distant relief and landuse overlays stop drowning out Greece and islands',
   assert.match(source, /3, 0\.012, 7, 0\.045, 10, 0\.14, 14, 0\.56/);
 });
 
-test('near-city colors and existing true race signals remain intact', () => {
-  assert.match(source, /13, '#10243d'/);
-  assert.match(source, /13, '#123852'/);
-  assert.match(source, /function syncDistantDots\(/);
-  assert.match(source, /installCommunityLayers\(map\)/);
+test('near-city colors and existing true race signals use daylight colors at street zoom', () => {
+  assert.match(source, /13, '#d4f1ed'/);
+  assert.match(source, /13, '#21b8f5'/);
+  const renderer = readFileSync(new URL('../src/components/map/ArcadeMapLibreView.tsx', import.meta.url), 'utf8');
+  assert.match(renderer, /function syncDistantDots\(/);
+  assert.match(renderer, /installCommunityLayers\(map\)/);
   assert.match(source, /map\.setPaintProperty\(layer\.id, 'line-opacity',/);
 });
+
+test('Street keeps distinct daylight land and water at every overview stop without changing the city palette',()=>{
+  const base=palette(false),street=palette(true)
+  for(const zoom of [0,2,4,7]){
+    const land=luminance(street.land.get(zoom)),sea=luminance(street.water.get(zoom))
+    assert.ok(land>.3&&sea>.05)
+    assert.ok((land+.05)/(sea+.05)>=3,'Low coast contrast at zoom '+zoom)
+  }
+  for(const zoom of [10,13])for(const kind of ['land','water'])
+    assert.equal(street[kind].get(zoom),base[kind].get(zoom))
+})

@@ -5,7 +5,7 @@ import PageFrame from '../components/ui/PageFrame';
 import type { UseSupabaseUserReturn } from '../hooks/useSupabaseUser';
 import { createMeasurementLifetime, measurementAccountCurrent } from '../lib/measurementLifetime';
 import { confirmMutationIdentity } from '../lib/accountMutationGuard';
-import { supabase } from '../lib/supabaseClient';
+import { accountAuthTransport, supabase } from '../lib/supabaseClient';
 import { LiveStepPeakCounter } from '../lib/liveStepPeaks';
 import {
   assessWalkingCalibration, makeWalkingCalibration, estimateWalkingStrideFromHeight,
@@ -229,9 +229,10 @@ export default function StrideCalibrationScreen({ auth }: { auth: UseSupabaseUse
       // Only these derived values, never raw GPS coordinates, are saved in
       // the current account's editable profile metadata. Not an auth/anti-cheat claim.
       assertCurrent();
-      const { data, error: saveError } = await supabase.auth.updateUser({
-        data: { walking_calibration: calibration },
-      });
+      const { data, error: saveError } = await accountAuthTransport.run(user.id, user.sessionSignal, assertCurrent,
+        () => supabase.auth.updateUser({
+          data: { walking_calibration: calibration },
+        }));
       assertCurrent();
       if (saveError || data.user?.id !== user.id) throw saveError || new Error('Konto nicht bestätigt.');
       setPhaseBoth('saved');

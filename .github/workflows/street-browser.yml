@@ -1,0 +1,441 @@
+name: Street browser checks
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/street-browser.yml'
+      - 'src/**'
+      - 'public/street/**'
+      - 'index.html'
+      - 'public/manifest.webmanifest'
+      - 'scripts/qa-city-replay.mjs'
+      - 'scripts/qa-personal-ghost.mjs'
+      - 'scripts/street-qa-browser.mjs'
+      - 'server/**'
+      - 'vite.street.ts'
+      - 'scripts/qa-route-training.mjs'
+      - 'scripts/qa-route-storage-retry.mjs'
+      - 'scripts/qa-inbox-unavailable.mjs'
+      - 'scripts/qa-street-sheets.mjs'
+      - 'scripts/qa-browser-session.mjs'
+      - 'scripts/qa-account-street.mjs'
+      - 'scripts/qa-training-progress.mjs'
+      - 'scripts/qa-legacy-sprint.mjs'
+      - 'scripts/synthetic-test-target.mjs'
+      - 'vite.config.ts'
+      - 'scripts/qa-account-login.mjs'
+      - 'scripts/qa-account-crew-chat.mjs'
+      - 'scripts/qa-account-studio.mjs'
+      - 'scripts/street-studio-gallery.mjs'
+      - 'scripts/ue5/**'
+      - 'scripts/qa-studio-images.mjs'
+      - 'scripts/qa-account-history.mjs'
+      - 'scripts/qa-account-calendar.mjs'
+      - 'scripts/qa-account-plans.mjs'
+      - 'scripts/qa-account-inbox.mjs'
+      - 'scripts/qa-account-rankings.mjs'
+      - 'scripts/qa-account-realtime.mjs'
+      - 'scripts/qa-account-upgrade-finish.mjs'
+      - 'scripts/qa-account-duel.mjs'
+      - 'scripts/qa-account-map.mjs'
+      - 'scripts/street-qa-district.mjs'
+      - 'scripts/qa-in-page-choice.mjs'
+      - 'scripts/qa-ios-session-upgrade.mjs'
+      - 'scripts/qa-ios-relogin.mjs'
+      - 'scripts/ios-*.ts'
+      - 'scripts/instrument-ios-951.py'
+      - 'scripts/build-ios-account-simulator.mjs'
+      - 'scripts/build-native-preview-web.mjs'
+      - 'scripts/check-ios-backend.mjs'
+      - 'package*.json'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: street-browser-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  offline:
+    name: Offline 951 upgrade and Street Routes in Chromium
+    if: github.event.repository.visibility == 'public'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          path: candidate
+          sparse-checkout: |
+            public
+            src
+            scripts
+            native/ios-preview
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: 42b5e79ab4439a0a3bd2f7c7eb74814665fe76c5
+          path: source-951
+          persist-credentials: false
+          sparse-checkout: |
+            public
+            src
+            scripts
+            native/ios-preview
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Set up isolated browser dependencies
+        run: |
+          npm install --prefix "$RUNNER_TEMP/browser" --ignore-scripts --no-fund --no-audit --no-save playwright-core@1.56.1
+          google-chrome --version
+      - name: Build pinned 951 with the synthetic account
+        shell: bash
+        run: |
+          test "$(git -C source-951 rev-parse HEAD)" = 42b5e79ab4439a0a3bd2f7c7eb74814665fe76c5
+          mkdir predecessor
+          git -C source-951 archive HEAD -- src public native/ios-preview scripts index.html package.json package-lock.json vite.config.ts tsconfig.json tailwind.config.js postcss.config.js | tar -xf - -C predecessor
+          cd predecessor
+          npm ci --ignore-scripts --no-fund --no-audit
+          # Keep the original GPS and account path for the interrupted race.
+          # The simulator instrumentation replaces the transport for its own test.
+          node scripts/build-native-preview-web.mjs
+          mv dist "$RUNNER_TEMP/finish-951"
+          python3 -B ../candidate/scripts/instrument-ios-951.py "$PWD"
+          node scripts/build-native-preview-web.mjs
+          python3 -B ../candidate/scripts/instrument-ios-951.py "$PWD" --verify-built-web
+      - name: Verify the candidate and its disposable browser bridge
+        working-directory: candidate
+        run: |
+          npm ci --ignore-scripts --no-fund --no-audit
+          echo '{"extends":"./tsconfig.json","include":["src","scripts/ios-account-run.ts"]}' > tsconfig.ios.json
+          node_modules/.bin/tsc -p tsconfig.ios.json
+          node --input-type=module <<'JS'
+          import { withAccountSimulator } from './scripts/build-ios-account-simulator.mjs'
+          import { execFileSync } from 'node:child_process'
+          withAccountSimulator(process.cwd(), () =>
+            execFileSync(process.execPath, ['scripts/build-native-preview-web.mjs'], {stdio:'inherit'}))
+          JS
+          mv dist "$RUNNER_TEMP/upgrade-web"
+          RUNNIT_QA_951_CONTRACT=true node scripts/build-native-preview-web.mjs
+          mv dist "$RUNNER_TEMP/legacy-web"
+          node scripts/build-native-preview-web.mjs
+      - name: Recover an interrupted finish from the original 951 client
+        working-directory: candidate
+        env:
+          STREET_QA_BROWSER: /usr/bin/google-chrome
+          STREET_QA_PLAYWRIGHT: ${{ runner.temp }}/browser/node_modules/playwright-core
+        run: node scripts/qa-account-upgrade-finish.mjs "$RUNNER_TEMP/finish-951" dist "$RUNNER_TEMP/finish-upgrade"
+      - name: Keep synthetic finish recovery views
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: street-951-finish-review
+          retention-days: 3
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/finish-upgrade/upgrade-solo-blocked.png
+            ${{ runner.temp }}/finish-upgrade/upgrade-unconfirmed.png
+            ${{ runner.temp }}/finish-upgrade/return-confirmed.png
+            ${{ runner.temp }}/finish-upgrade/upgrade-completed.png
+      - name: Verify 60 m activation in the regular beta build
+        working-directory: candidate
+        env:
+          STREET_QA_BROWSER: /usr/bin/google-chrome
+          STREET_QA_PLAYWRIGHT: ${{ runner.temp }}/browser/node_modules/playwright-core
+        run: |
+          node scripts/qa-legacy-sprint.mjs "$RUNNER_TEMP/legacy-web" ../screens/legacy
+          RUNNIT_QA_951_CONTRACT=true node scripts/qa-account-map.mjs "$RUNNER_TEMP/legacy-web" ../screens/legacy
+      - name: Keep synthetic activation screens independently of the race checks
+        if: success() || failure()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: street-activation-review
+          retention-days: 3
+          if-no-files-found: error
+          path: screens/legacy/*.png
+      - name: Compare both profile runners with the 60 m replay
+        working-directory: candidate
+        env:
+          STREET_QA_BROWSER: /usr/bin/google-chrome
+          STREET_QA_PLAYWRIGHT: ${{ runner.temp }}/browser/node_modules/playwright-core
+        run: |
+          RUNNIT_QA_951_CONTRACT=true STREET_QA_DUEL_60=1 STREET_QA_ACCOUNT_REPLAY_KIT=1 node scripts/qa-account-duel.mjs "$RUNNER_TEMP/legacy-web" ../screens/duel
+      - name: Keep synthetic runner comparisons
+        if: success() || failure()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: street-runners-review
+          retention-days: 3
+          if-no-files-found: error
+          path: |
+            screens/duel-profile-*.webp
+            screens/duel-expanded-*.webp
+            screens/duel-inline-*.webp
+            screens/duel/60-*failure.png
+            screens/duel/60-*replay-390.png
+            screens/duel/60-*visor-390.png
+            screens/duel/60-*modular-creator.png
+            screens/duel/60-*replay-320.png
+            screens/duel/60-save-local*.png
+      - name: Check the account path and the regular training build
+        working-directory: candidate
+        env:
+          STREET_QA_BROWSER: /usr/bin/google-chrome
+          STREET_QA_PLAYWRIGHT: ${{ runner.temp }}/browser/node_modules/playwright-core
+        run: |
+          node scripts/qa-ios-session-upgrade.mjs ../predecessor/dist "$RUNNER_TEMP/upgrade-web" ../screens/account dist
+          node scripts/qa-browser-session.mjs dist ../screens/sessions
+          STREET_QA_LOGIN_RETRY=1 node scripts/qa-account-login.mjs dist ../screens/login
+          node scripts/qa-route-training.mjs dist ../screens/training
+          node scripts/qa-account-street.mjs dist ../screens/menus
+      - name: Review protected sprint starts and private save confirmation
+        if: success() || failure()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: street-sprint-save-review
+          path: |
+            screens/aero-*.webp
+            screens/duel/60-save-unknown.png
+            screens/duel-profile-*.webp
+            screens/duel-expanded-*.webp
+            screens/ghost-clock-hold.webp
+            screens/ghost-save-unknown.webp
+            screens/ghost-save-confirmed.webp
+          retention-days: 3
+          if-no-files-found: warn
+      - name: Review private course recovery in the editor
+        if: success() || failure()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: street-route-save-review
+          path: screens/route-storage-*.webp
+          retention-days: 3
+          if-no-files-found: warn
+      - name: Check race history and statistics
+        working-directory: candidate
+        env:
+          STREET_QA_BROWSER: /usr/bin/google-chrome
+          STREET_QA_PLAYWRIGHT: ${{ runner.temp }}/browser/node_modules/playwright-core
+        run: |
+          node scripts/qa-account-history.mjs dist ../screens/history
+      - name: Check invitations, calendar recovery and account changes
+        working-directory: candidate
+        env:
+          STREET_QA_BROWSER: /usr/bin/google-chrome
+          STREET_QA_PLAYWRIGHT: ${{ runner.temp }}/browser/node_modules/playwright-core
+        run: node scripts/qa-account-calendar.mjs dist ../screens/calendar
+      - name: Compare Creator looks, profile recovery and face views
+        working-directory: candidate
+        env:
+          STREET_QA_BROWSER: /usr/bin/google-chrome
+          STREET_QA_PLAYWRIGHT: ${{ runner.temp }}/browser/node_modules/playwright-core
+        run: |
+          STREET_QA_STUDIO_FACE=1 node scripts/qa-account-studio.mjs dist ../screens/studio
+      - name: Check rankings, Realtime, interrupted duels and maps
+        working-directory: candidate
+        env:
+          STREET_QA_BROWSER: /usr/bin/google-chrome
+          STREET_QA_PLAYWRIGHT: ${{ runner.temp }}/browser/node_modules/playwright-core
+        run: |
+          node scripts/qa-account-rankings.mjs dist ../screens/rankings
+          node scripts/qa-account-inbox.mjs dist ../screens/inbox
+          node scripts/qa-account-realtime.mjs dist ../screens/realtime
+          STREET_QA_REPLAY_GAP=both node scripts/qa-account-duel.mjs dist ../screens/duel
+          node scripts/qa-account-map.mjs dist ../screens/map
+      - name: Keep a compact review of the saved finish and competing offer
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: street-finish-recovery-review
+          retention-days: 3
+          if-no-files-found: warn
+          path: |
+            screens/realtime/realtime-clock-hold-390.png
+            screens/realtime/realtime-pending-390.png
+            screens/realtime/realtime-recovery-offer-390.png
+            screens/realtime/realtime-recovery-offer-320.png
+            screens/realtime/realtime-clock-offer-390.png
+            screens/realtime/realtime-pending-320.png
+            screens/realtime/realtime-clock-hold-844.png
+      - name: Assemble the visual comparison sheets
+        working-directory: candidate
+        env:
+          STREET_QA_BROWSER: /usr/bin/google-chrome
+          STREET_QA_PLAYWRIGHT: ${{ runner.temp }}/browser/node_modules/playwright-core
+        run: |
+          node scripts/qa-street-sheets.mjs ../screens
+      - name: Keep synthetic browser captures for visual review
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: street-browser-review
+          retention-days: 3
+          if-no-files-found: error
+          path: |
+            screens/*.webp
+            screens/menus/races-*.png
+            screens/menus/dock-*.png
+            screens/history/dna-history-*.png
+            screens/rankings/rankings-loading-*.png
+            screens/rankings/rankings-error-*.png
+            screens/rankings/ranking-uncertain-*.png
+            screens/rankings/profile-finish-*.png
+            screens/inbox/inbox-filters-*.png
+            screens/studio/*-face.png
+            screens/studio/*-three-quarter.png
+            screens/studio/*-visor.png
+            screens/studio/deep-skin.png
+            screens/training/history-ghost-finish-*.png
+            screens/training/route-card-*.png
+      - name: Keep matched small and standard screens for art direction
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: street-design-review
+          retention-days: 3
+          if-no-files-found: error
+          path: |
+            screens/design/*.webp
+            screens/history/history-withdraw-*.png
+            screens/history/stats-empty-*.png
+            screens/history/stats-75-*.png
+            screens/sessions/logout-conflict-*.png
+            screens/duel/60-save-unknown.png
+            screens/duel/60-waiting.png
+            screens/duel/60-waiting-replay.png
+            screens/duel/60-replay-390.png
+            screens/duel/60-peer-replay-390.png
+            screens/duel/*-countdown*.png
+            screens/account/account-*.png
+            screens/studio/profile-390.png
+            screens/studio/creator-320.png
+            screens/studio/creator-second-320.png
+            screens/studio/creator-390.png
+            screens/studio/creator-second-390.png
+      - name: Keep full-resolution Realtime screens separate from the design sheets
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: street-realtime-review
+          retention-days: 3
+          if-no-files-found: error
+          path: screens/realtime/*.png
+      - name: Export synthetic portraits and runner models outside the app
+        working-directory: candidate
+        env:
+          STREET_QA_BROWSER: /usr/bin/google-chrome
+          STREET_QA_PLAYWRIGHT: ${{ runner.temp }}/browser/node_modules/playwright-core
+        run: |
+          node scripts/ue5/export.mjs ../studio-review/models --coaches --studio-head
+          for coach in Zak Zoe; do
+            test -s "../studio-review/models/SK_Runnit_${coach}_Sprint.glb"
+          done
+          node scripts/street-studio-gallery.mjs --heads --replay-sheet ../studio-review/replay-heads.png
+          mkdir ../studio-review/kit
+          cp public/street/kit/{,f-}{face,hair,accessory,top,legs}-*.webp public/street/kit/city-*.webp ../studio-review/kit/
+          cp ../screens/studio/*-cut-*.png ../screens/studio/coach-*.png ../studio-review/
+      - name: Keep the generated catalogue and GLBs for visual inspection
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: street-studio-review
+          retention-days: 3
+          if-no-files-found: error
+          path: studio-review/
+
+  recovery:
+    name: Offline email code and password recovery in Chromium
+    if: github.event.repository.visibility == 'public'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            public
+            server
+            src
+            scripts
+            native/ios-preview
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Build a separate offline candidate
+        run: |
+          npm ci --ignore-scripts --no-fund --no-audit
+          npm install --prefix "$RUNNER_TEMP/browser" --ignore-scripts --no-fund --no-audit --no-save playwright-core@1.56.1
+          node scripts/build-native-preview-web.mjs
+      - name: Check both login journeys without retaining account captures
+        env:
+          STREET_QA_BROWSER: /usr/bin/google-chrome
+          STREET_QA_PLAYWRIGHT: ${{ runner.temp }}/browser/node_modules/playwright-core
+        run: node scripts/qa-account-login.mjs dist "$RUNNER_TEMP/login"
+      - name: End a blocking 951 match without offering a new race
+        env:
+          STREET_QA_BROWSER: /usr/bin/google-chrome
+          STREET_QA_PLAYWRIGHT: ${{ runner.temp }}/browser/node_modules/playwright-core
+          STREET_QA_DUEL_RECOVERY: '1'
+        run: node scripts/qa-account-duel.mjs dist "$RUNNER_TEMP/duel-recovery"
+      - name: Check crew chat reconnects and revocation without retaining messages
+        env:
+          STREET_QA_BROWSER: /usr/bin/google-chrome
+          STREET_QA_PLAYWRIGHT: ${{ runner.temp }}/browser/node_modules/playwright-core
+        run: node scripts/qa-account-crew-chat.mjs dist "$RUNNER_TEMP/crew-chat"
+      - name: Keep only the synthetic guest appearance before sign-in
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: street-guest-review
+          retention-days: 3
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/login/web-guest-look-*.png
+            ${{ runner.temp }}/login/ios-sim-guest-look-*.png
+      - name: Check City profiles in the isolated Web build
+        env:
+          STREET_QA_BROWSER: /usr/bin/google-chrome
+          STREET_QA_PLAYWRIGHT: ${{ runner.temp }}/browser/node_modules/playwright-core
+        run: |
+          npm run build:street
+          node scripts/qa-city-replay.mjs .street-build "$RUNNER_TEMP/city-review"
+      - name: Keep only the fictional City comparison
+        if: success() || failure()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: street-city-review
+          retention-days: 3
+          if-no-files-found: error
+          path: ${{ runner.temp }}/city-review/*.png
+      - name: Check a personal Ghost against the original 60 m Solo on loopback
+        env:
+          STREET_QA_BROWSER: /usr/bin/google-chrome
+          STREET_QA_PLAYWRIGHT: ${{ runner.temp }}/browser/node_modules/playwright-core/index.mjs
+          STREET_QA_OUTPUT: ${{ runner.temp }}/personal-ghost
+        run: node scripts/qa-personal-ghost.mjs
+      - name: Keep only the synthetic personal Ghost comparison
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: street-ghost-review
+          retention-days: 3
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/personal-ghost/personal-ghost-30.png
+            ${{ runner.temp }}/personal-ghost/personal-ghost-inline.png
+      - name: Recover a private check-in after a lost arrival and a denied probe
+        env:
+          STREET_QA_BROWSER: /usr/bin/google-chrome
+          STREET_QA_PLAYWRIGHT: ${{ runner.temp }}/browser/node_modules/playwright-core
+        run: node scripts/qa-account-plans.mjs dist "$RUNNER_TEMP/plans"
+      - name: Keep only the synthetic check-in comparison
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: street-check-in-review
+          retention-days: 3
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/plans/check-in-320.png
+            ${{ runner.temp }}/plans/check-in-390.png
+            ${{ runner.temp }}/plans/check-in-denied-320.png
+            ${{ runner.temp }}/plans/check-in-denied-390.png
+            ${{ runner.temp }}/plans/check-in-return-offline-320.png
+            ${{ runner.temp }}/plans/check-in-return-offline-390.png
+            ${{ runner.temp }}/plans/check-in-revoked-320.png
+            ${{ runner.temp }}/plans/check-in-revoked-390.png

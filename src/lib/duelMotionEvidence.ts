@@ -1,4 +1,5 @@
 import { MAX_RACE_MOTION_SAMPLES, motionCaptureTruncatedAt, summarizeMotionWindow } from './motionGap.ts';
+import { withRequestDeadline } from './requestDeadline.ts';
 import { isValidAccelerationMagnitude } from './motionMagnitude.ts';
 import { analyzeSprintCadence, type SprintMotionSample } from './sprintCadence.ts';
 import { summarizeCapturedRhythm, type LocalRhythmDiagnostic, type RhythmDiagnosticReader } from './rhythmRaceDiagnostic.ts';
@@ -58,8 +59,11 @@ export async function requestRaceMotionPermission(): Promise<'granted' | 'denied
     const motion = DeviceMotionEvent as typeof DeviceMotionEvent & {
       requestPermission?: () => Promise<'granted' | 'denied'>;
     };
-    return typeof motion.requestPermission === 'function'
-      ? await motion.requestPermission() : 'granted';
+    if (typeof motion.requestPermission !== 'function') return 'granted';
+    // Keep the prompt in the tap handler. A lost OS dialog must not block
+    // the GPS preflight indefinitely or later grant this attempt access.
+    const permission = motion.requestPermission().catch(() => 'denied' as const);
+    return await withRequestDeadline(() => permission).catch(() => 'unavailable' as const);
   } catch { return 'denied'; }
 }
 
@@ -111,6 +115,8 @@ export class DuelMotionCapture {
   constructor(startedAtMs: number) {
     this.startedAtMs = startedAtMs;
   }
+
+  get hasSamples(): boolean { return this.samples.length > 0; }
 
   /** Keep previous samples but mark the explicit interruption as a gap. */
   resumeAfter(timestampMs: number): void {

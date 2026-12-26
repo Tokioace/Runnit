@@ -1,0 +1,669 @@
+/* Only the experiment's 1v1 map. The overlay, GPS and camera layers retain
+   their existing stacking contexts and gesture handling. */
+.dark [data-street-map] {font-family:var(--aero-font)}
+.dark [data-street-map] .runnit-arcade-map-header:before {
+  content:"";position:absolute;inset:calc(-7px - env(safe-area-inset-top,0px)) -10px -24px;
+  pointer-events:none;z-index:-1;
+  background:linear-gradient(180deg,#03294aed,#04305cc7 39%,#02365575 69%,transparent);
+}
+.dark [data-street-map] :is(.runnit-arcade-map-back,.runnit-gl-tilt-button,.runnit-map-locate-slot button) {
+  border-radius:50%;background:var(--aero-glass);box-shadow:var(--aero-rim);border:1px solid #d5faff;
+}
+.dark [data-street-map] .runnit-arcade-map-back {width:44px;height:44px}
+.dark [data-street-map] .runnit-arcade-map-heading-copy {line-height:1.04}
+.dark [data-street-map] .runnit-arcade-map-heading-copy>span {
+  font-size:clamp(10px,2.7vw,12px);letter-spacing:.13em;color:#bbf6ff;
+}
+.dark [data-street-map] .runnit-arcade-map-heading-copy h1 {
+  font-size:clamp(15px,4.82vw,24px);letter-spacing:-.02em;line-height:1.13;
+  overflow:hidden;text-overflow:ellipsis;text-shadow:0 2px 2px #011b35;
+}
+.dark [data-street-map] .runnit-arcade-map-heading-copy p {
+  margin-top:2px;font-size:clamp(12px,3vw,14px);color:#e2f5ff;font-weight:600;
+}
+.dark [data-street-map] .runnit-arcade-map-title-mark {
+  width:44px;height:44px;transform:none;color:transparent;text-shadow:none;
+  border-radius:50%;border:1px solid #aff1ff;box-shadow:var(--aero-rim);
+  background:url('/street/mark.svg') center / 100% auto no-repeat;
+}
+.dark [data-street-map] .runnit-arcade-map-switch {border-radius:29px;padding:3px}
+.dark [data-street-map] .runnit-arcade-map-switch button {min-height:44px;border-radius:26px;font-size:15px;font-weight:880}
+.dark [data-street-map] .runnit-arcade-map-switch button:not(.is-active) {background:transparent;border-color:transparent}
+.dark [data-street-map]>span[role=status] {font-size:13px;border-radius:20px;background:#03294df0}
+.dark [data-street-map] .st-gps-refresh {
+  min-height:48px;max-width:100%;display:flex;align-items:center;
+  padding:5px 12px 5px 10px;gap:7px;border-radius:25px;border:1px solid white;
+  background:var(--aero-press);color:var(--aero-navy);text-align:left;
+  box-shadow:var(--aero-rim),0 0 0 2px #03294d;text-shadow:none;
+  font:750 13px/1.25 var(--aero-font);touch-action:manipulation;
+}
+.dark [data-street-map] .st-gps-refresh b {display:block;color:#14385a;font-weight:650}
+.dark [data-street-map] .st-gps-refresh:active {filter:brightness(.91)}
+.dark [data-street-map] .st-gps-refresh:focus-visible {outline:3px solid white;outline-offset:2px}
+/* Keep MapLibre sized for the return to the map. The list replaces the
+   whole map, including its focusable controls, markers and credits. */
+.dark [data-street-map]:has(> .runnit-arcade-map-list) {
+  background:linear-gradient(155deg,#146898,#042c58 42%,#031e3f);
+}
+.dark [data-street-map]:has(> .runnit-arcade-map-list) > .runnit-gl-canvas {
+  visibility:hidden;
+}
+.dark [data-street-map] .runnit-arcade-map-list {
+  /* The Street shell already reserves the dock and bottom inset. */
+  display:flex;flex-direction:column;bottom:8px;
+  border-radius:25px;border-color:#c5edff;
+  background:linear-gradient(157deg,#044e84df,#021c37eb 45%,#021c37df 78%,#095281b0),
+     url('/street/deck.webp') center bottom/cover no-repeat;
+  box-shadow:var(--aero-rim);padding:17px 11px;
+}
+/* A single public offer leaves room for the sunlit bend below the card.
+   Keep the darker backdrop for scrolling lists, retries and host guidance. */
+@media (orientation:portrait) {
+  .dark [data-street-map] .runnit-arcade-map-list:has(.st-map-entries > .is-list-card:first-child + .st-offer-guide:last-child) {
+    background:linear-gradient(#044e84,#04234a 45%,#04234aa6 58%,#06326a14 79%),
+      url('/street/deck.webp') 88% bottom / auto max(50vw,55%) no-repeat,#04234a;
+  }
+  .dark [data-street-map] .st-map-entries > .is-list-card:first-child + .st-offer-guide:last-child {
+    background:linear-gradient(110deg,#042343f5,#07375ce6);
+    box-shadow:inset 0 1px #b2eeff88,inset 0 -1px #5fb4e688;
+    border-radius:15px 7px;
+  }
+}
+.dark [data-street-map] .runnit-arcade-map-list-heading {
+  flex:none;flex-wrap:wrap;font-size:clamp(.89rem,3.8vw,1.22rem);letter-spacing:-.01em;line-height:1.13
+}
+.dark [data-street-map] .runnit-arcade-map-list-heading h2 {font:inherit;overflow-wrap:anywhere}
+.dark [data-street-map] .runnit-arcade-map-list-heading small {font-size:.82rem}
+.dark [data-street-map] :is(.runnit-arcade-map-list-hint,.runnit-arcade-map-empty p) {
+  font-size:.94rem;line-height:1.32;color:#e3f7ff;
+}
+/* The announcement has a reserved position in the layout, even if a
+   runner has scrolled down to join a duel. Never cover the next action. */
+.dark [data-street-map] .st-list-status {flex:none}
+.dark [data-street-map] .st-list-status p {
+  margin:0;padding:8px 12px;border-block:1px solid #ffc96e90;
+  background:linear-gradient(112deg,#30233a,#151d39);color:#fff1c8;
+  font:650 .9rem/1.28 var(--aero-font);text-align:center;text-wrap:balance;overflow-wrap:anywhere
+}
+.dark [data-street-map] .st-map-entries {
+  display:block;flex:auto;min-height:44px;overflow-y:auto;overscroll-behavior:contain;
+  overflow-anchor:none;scrollbar-width:thin;
+}
+.dark [data-street-map] .st-map-entries:has(> .runnit-arcade-map-empty) {
+  display:flex;flex-direction:column;
+}
+.dark [data-street-map] .st-list-status:has(p)+.st-map-entries:not(:has(> .runnit-arcade-map-empty)) {padding-top:8px}
+/* Fit the artwork to the actual list between the map tools and the dock. */
+.dark [data-street-map] .runnit-arcade-map-list:has(.runnit-arcade-map-empty) {
+  container-type:size;padding:0;
+  inset-inline:max(10px,env(safe-area-inset-left)) max(10px,env(safe-area-inset-right));
+  background:var(--aero-glass);
+}
+.dark [data-street-map] .runnit-arcade-map-list:has(.runnit-arcade-map-empty) .runnit-arcade-map-list-heading {
+  margin:0;padding:12px;border-bottom:1px solid #95d7f094;
+}
+.dark [data-street-map] .runnit-arcade-map-empty {
+  flex:1 0 auto;gap:8px;padding:12px clamp(14px,5vw,32px);border-radius:0;
+  background:linear-gradient(#05548bbb,#04204aa6 32%,transparent 66%),
+    url('/street/duel-city.webp') center 87% / cover no-repeat,#04214a;
+  text-shadow:0 2px 3px #011b42;overflow-wrap:anywhere;
+}
+/* Leave the runners and their reflections unobstructed below the action. */
+.dark [data-street-map] .runnit-arcade-map-empty::before {content:"";flex:1}
+.dark [data-street-map] .runnit-arcade-map-empty::after {content:"";flex:4 0 clamp(98px,33cqw,180px)}
+.dark [data-street-map] .runnit-arcade-map-empty h2 {font:italic 900 clamp(1.34rem,7cqw,2rem)/1.08 var(--aero-font);color:white}
+.dark [data-street-map] .runnit-arcade-map-empty p {max-width:34ch;text-wrap:balance;font-size:1rem}
+/* Keep the same skyline when a search resolves, fails or retries.
+   The indicator carries no distance, location or simulated race pins. */
+.dark [data-street-map] .st-discovery-badge {
+  position:relative;display:grid;place-items:center;flex:none;
+  width:clamp(50px,10cqh,68px);aspect-ratio:1;border-radius:50%;
+  color:var(--aero-lime);border:1px solid #c1fbff;
+  background:radial-gradient(ellipse 75% 38% at 50% 7%,#e0ffff9e,transparent),
+    linear-gradient(#137ec3,#042658 54%,#074381);
+  box-shadow:var(--aero-rim),0 0 16px #2fbfff88;
+}
+.dark [data-street-map] .st-discovery-badge::before {
+  content:"";position:absolute;inset:3px;border-radius:50%;
+  border:2px solid transparent;border-top-color:currentColor;border-bottom-color:currentColor;
+  transform:rotate(-32deg);
+}
+.dark [data-street-map] .st-discovery-badge[data-state=retry] {color:#ffdc81}
+.dark [data-street-map] .st-discovery-badge[data-state=loading] {color:var(--aero-cyan)}
+@keyframes st-discover {to {transform:rotate(328deg)}}
+@media (prefers-reduced-motion:no-preference) {
+  .dark [data-street-map] .st-discovery-badge[data-state=loading]::before {animation:st-discover 1.4s linear infinite}
+}
+.dark [data-street-map] .runnit-arcade-map-empty:has(.st-discovery-badge) h2 {text-wrap:balance;text-transform:uppercase}
+.dark [data-street-map] .runnit-arcade-map-empty .aero-cta {width:min(100%,21rem);margin-top:5px}
+@container (max-height:430px) {
+  .dark [data-street-map] .runnit-arcade-map-empty {gap:5px}
+  .dark [data-street-map] .st-discovery-badge {display:none}
+}
+@container (min-aspect-ratio:6/5) {
+  .dark [data-street-map] .runnit-arcade-map-empty {
+    justify-content:center;padding:12px 53% 12px 12px;
+    background:linear-gradient(100deg,#06376b,#021b42 43%,transparent 65%),
+      url('/street/duel-city.webp') right 79% / 59% auto no-repeat,#04214a;
+  }
+  .dark [data-street-map] .runnit-arcade-map-empty::before,
+  .dark [data-street-map] .runnit-arcade-map-empty::after {content:none}
+  .dark [data-street-map] .runnit-arcade-map-empty h2 {font-size:clamp(1.2rem,4cqw,1.66rem)}
+}
+@container (max-height:230px) and (min-aspect-ratio:6/5) {
+  .dark [data-street-map] .runnit-arcade-map-list:has(.runnit-arcade-map-empty) .runnit-arcade-map-list-heading {padding-block:6px}
+  .dark [data-street-map] .st-list-status p {padding-block:5px}
+  .dark [data-street-map] .runnit-arcade-map-empty:has(h2) {
+    display:grid;grid-template-columns:minmax(0,1fr) 32%;align-content:center;
+    padding:8px 12px;gap:4px 12px;
+  }
+  .dark [data-street-map] .runnit-arcade-map-empty:has(h2) p {justify-self:center}
+  .dark [data-street-map] .runnit-arcade-map-empty:has(h2) button {grid-area:1/2/3/3;margin:0}
+  .dark [data-street-map] .runnit-arcade-map-empty[data-recovery]:has(h2) {
+    grid-template-columns:1fr;padding-right:42%;
+    background-image:linear-gradient(100deg,#06376b,#021b42 51%,transparent 72%),url('/street/duel-city.webp');
+  }
+}
+.dark [data-street-map] .is-list-card {
+  position:relative;display:grid;grid-template-columns:1fr auto;align-items:end;gap:4px;
+  padding:13px;border-radius:21px 8px;isolation:isolate;
+  background:linear-gradient(175deg,transparent 35%,#011730c9 65%,#032449 88%),
+    linear-gradient(103deg,#052e5c 4%,#013865e3 32%,#0835562e 75%),url('/street/blocks.webp') right 58%/cover;
+}
+.dark [data-street-map] .is-list-card.is-selected {border-color:var(--aero-lime)}
+.dark [data-street-map] .runnit-arcade-map-race-info {grid-column:1/-1}
+.dark [data-street-map] .runnit-arcade-map-race-title {
+  color:var(--aero-lime);font:italic 910 1rem/1.08 var(--aero-font);letter-spacing:.01em;text-shadow:0 2px 6px #002343;
+}
+.dark [data-street-map] .runnit-arcade-map-race-title strong {
+  display:block;color:white;font-size:clamp(2.35rem,11vw,3.8rem);letter-spacing:-.05em;line-height:1;
+}
+.dark [data-street-map] .runnit-arcade-map-race-title small {font-size:.66em}
+.dark [data-street-map] .runnit-arcade-map-race-info p {
+  margin-top:4px;font-size:.92rem;white-space:normal;overflow-wrap:anywhere;line-height:1.24;text-shadow:0 2px 3px #011525;
+}
+.dark [data-street-map] .runnit-arcade-map-race-info p svg {color:var(--aero-cyan);width:15px;height:15px}
+.dark [data-street-map] .is-list-card .runnit-open-countdown-list {
+  margin-top:10px;display:grid;justify-items:start;gap:1px!important;width:48%;min-height:44px;
+}
+.dark [data-street-map] .runnit-open-countdown-list > span {font:italic 720 .78rem var(--aero-font)}
+.dark [data-street-map] .runnit-open-countdown-list .runnit-open-countdown-inline {
+  font:italic 870 1.27rem/1.05 var(--aero-font);font-variant-numeric:tabular-nums;letter-spacing:0;
+}
+.dark [data-street-map] .is-list-card .runnit-arcade-own-tag {
+  position:absolute;right:9px;top:8px;max-width:48%;margin:0;padding:5px 8px;
+  border-radius:12px 4px;background:#021e40ed;color:var(--aero-lime);font-size:.72rem;
+}
+.dark [data-street-map] .is-list-card:has(.runnit-open-countdown-list) .runnit-arcade-map-race-actions {
+  position:absolute;bottom:12px;right:12px;width:47%;
+}
+.dark [data-street-map] .runnit-arcade-map-action {border-radius:18px 7px;font:italic 900 clamp(.87rem,4vw,1.15rem) var(--aero-font)}
+.dark [data-street-map] .runnit-arcade-map-action:not(.is-cancel) {background:var(--aero-press);box-shadow:0 1px 5px #002749,var(--aero-rim)}
+.dark [data-street-map] .runnit-arcade-map-action.is-cancel {
+  background:linear-gradient(170deg,#7c395e,#401d3d 58%,#7c2846);color:#fff3f5;box-shadow:inset 0 1px 4px #fbb6c69c;
+}
+.dark [data-street-map] .st-offer-guide {
+  display:flex;gap:9px;align-items:center;text-align:left;width:100%;padding:8px;
+  color:#d5efff;font-size:.86rem;line-height:1.25;
+}
+.dark [data-street-map] .st-offer-guide svg {color:var(--aero-lime);flex:none}
+.dark [data-street-map] .st-offer-guide b {display:block;color:white;font:italic 850 1rem var(--aero-font)}
+.dark [data-street-map] .st-offer-guide span {flex:1}
+.dark [data-street-map] .st-offer-guide[data-finish-note] {
+  overflow-wrap:anywhere;gap:10px;padding:10px 12px;
+}
+.dark [data-street-map] [data-finish-note] b {line-height:1.14;margin-bottom:3px}
+.dark [data-street-map] [data-finish-note=clock] svg {color:#ffdc81}
+@media(max-height:610px){
+  .dark [data-street-map] .runnit-arcade-map-list {padding:10px 8px}
+  .dark [data-street-map] .is-list-card {padding:9px}
+  .dark [data-street-map] .st-offer-guide[data-finish-note] {padding:6px 8px;gap:6px;font-size:.81rem}
+  .dark [data-street-map] [data-finish-note] b {font-size:.91rem}
+}
+.dark [data-street-map] .runnit-host-setup-panel {border:1px solid #b1edff;border-radius:24px;background:var(--aero-glass);box-shadow:var(--aero-rim)}
+.dark [data-street-map] .runnit-gl-canvas:not(.is-offline) .maplibregl-canvas-container::after {
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(176deg,#8feaffaa,transparent 41%,transparent 70%,#0024548f);
+}
+/* Keep both actions in one flow. The Street map already excludes the dock
+   and safe area, so size this against the actual map, never the window. */
+.dark [data-street-map] .runnit-map-alerts {
+  position:absolute;z-index:950;inset:calc(var(--runnit-map-tools-top) + 56px) 12px auto;
+  display:flex;flex-direction:column;max-width:24rem;margin:auto;
+  max-height:calc(100% - var(--runnit-map-tools-top) - 72px);
+  overflow:auto;overscroll-behavior:contain;border:1px solid #aff1ff;
+  color:#fff;background:var(--aero-glass);border-radius:19px;box-shadow:var(--aero-rim),0 6px 14px #0123457d;
+}
+.dark [data-street-map] .runnit-map-alerts:has(> .runnit-tile-alert:only-child) {top:auto;bottom:10px}
+.dark [data-street-map] .runnit-map-alerts > div {
+  position:static;flex:none;width:100%;max-height:none;overflow:visible;
+  background:none;border:none;box-shadow:none;border-radius:0;font-size:.88rem;line-height:1.28;
+}
+.dark [data-street-map] .runnit-map-alerts > div + div {border-top:1px solid #90defe6e;background:#00132e66}
+.dark [data-street-map] .runnit-map-alerts button {font:italic 850 .94rem var(--aero-font)}
+.dark [data-street-map] .runnit-map-alerts p + div button {
+  width:100%;background:var(--aero-press);color:var(--aero-navy);box-shadow:var(--aero-rim);border-radius:22px 10px;
+}
+.dark [data-street-map] .runnit-map-alerts .runnit-tile-alert button {color:var(--aero-lime);flex:none;padding:0 3px}
+.dark [data-street-map] .st-map-preview {
+  display:flex;align-items:center;gap:10px;flex:none;margin:0 10px 6px;min-height:60px;
+  padding:6px 12px;color:#fff;text-decoration:none;border:1px solid #abeaff;
+  background:linear-gradient(105deg,#022043 28%,#023466f5 51%,transparent 76%),
+    #00447d url('/street/skyline-sprint.webp') right top / 60% auto no-repeat;
+  border-radius:21px 10px;box-shadow:var(--aero-rim);font:italic 870 18px/1.1 var(--aero-font);
+}
+.dark [data-street-map] .st-map-preview svg {color:var(--aero-lime)}
+.dark [data-street-map] .st-map-preview small {
+  display:block;font:720 13px/1.3 var(--aero-font);color:#ccf2ff;margin-top:2px
+}
+.dark [data-street-map] .st-map-preview:focus-visible {outline:3px solid white;outline-offset:1px}
+/* Keep the real map exposed below the GPS notice. Only the unranked
+   preview carries runner art. Its gap replaces the previous bottom inset. */
+@media (orientation:portrait) {
+  .dark [data-street-map] .runnit-map-alerts[data-preview]:not(:has(.runnit-tile-alert)) {
+    gap:6px;border:0;border-radius:0;background:none;box-shadow:none;
+  }
+  .dark [data-street-map] .runnit-map-alerts[data-preview]:not(:has(.runnit-tile-alert)) > div {
+    border:1px solid #aff1ff;border-radius:19px;background:var(--aero-glass);box-shadow:var(--aero-rim);
+  }
+  .dark [data-street-map] .runnit-map-alerts[data-preview]:not(:has(.runnit-tile-alert)) .st-map-preview {
+    margin:0;outline-offset:-4px;
+  }
+}
+@media (orientation:portrait) and (min-height:700px) {
+  .dark [data-street-map] .runnit-map-alerts[data-unlocated]:not(:has(.runnit-tile-alert)) .st-map-preview {
+    min-height:clamp(98px,14dvh,120px);
+    padding-inline:16px;
+    background-size:100% 100%,auto 138%;
+  }
+  .dark [data-street-map] .runnit-map-alerts:has(.runnit-tile-alert) .st-map-preview {
+    min-height:clamp(88px,13dvh,118px);
+  }
+}
+@media (orientation:landscape) and (min-width:540px) and (max-height:430px) {
+  .dark [data-street-map] .runnit-map-alerts[data-preview] {
+    display:grid;max-width:620px;grid-template-columns:1.25fr 1fr;align-items:center;
+  }
+  .dark [data-street-map] .runnit-map-alerts[data-preview]>div:first-child {
+    grid-row:1/3;padding:5px 9px;line-height:1.17
+  }
+  .dark [data-street-map] .runnit-map-alerts[data-preview] p + div {margin-top:4px}
+  .dark [data-street-map] .runnit-map-alerts[data-preview] .st-map-preview {
+    margin:5px 6px 0;min-height:52px;font-size:16px
+  }
+  .dark [data-street-map] .runnit-map-alerts[data-preview] .runnit-tile-alert {
+    padding:0 8px;gap:3px;font-size:12px
+  }
+  .dark [data-street-map] .runnit-map-alerts[data-preview] .runnit-tile-alert button {font-size:13px}
+}
+@media (max-height:620px) {
+  .dark [data-street-map] .runnit-map-alerts > div {padding:8px 11px;font-size:.84rem}
+  .dark [data-street-map] .runnit-map-alerts > .runnit-tile-alert {padding-block:3px}
+}
+
+/* Keep the selected start point anchored to the map. A retry stays
+   available again as soon as the runner closes the selection. */
+.dark [data-street-map]:has(.runnit-gl-host-popup,.runnit-gl-race-popup) .runnit-map-alerts:has(> .runnit-tile-alert:only-child) {display:none}
+.dark [data-street-map] .runnit-gl-host-popup .maplibregl-popup-content {
+  border-radius:17px 7px;border:1px solid #aff1ff;background:var(--aero-glass);
+  box-shadow:var(--aero-rim),0 4px 12px #00254ba8;
+}
+.dark [data-street-map] .runnit-gl-host-popup .maplibregl-popup-close-button {
+  top:0;right:0;width:44px;height:44px;font:700 23px/1 var(--aero-font);color:white;
+}
+.dark [data-street-map] .runnit-gl-host-details strong {font:italic 900 16px/1.1 var(--aero-font);color:var(--aero-lime);text-shadow:none}
+.dark [data-street-map] .runnit-gl-host-details p {margin:7px 0 10px;font:750 11px/1.2 var(--aero-font);letter-spacing:0}
+.dark [data-street-map] .runnit-gl-host-cta {
+  min-height:44px;border-radius:20px 9px;background:var(--aero-press);box-shadow:var(--aero-rim);
+  font:italic 900 16px var(--aero-font);color:var(--aero-navy);
+}
+
+/* The native top layer keeps the real map and its single dock inert.
+   Keep the entire surface inside the visual viewport, even with an error. */
+.dark [data-street-map] .runnit-host-setup-backdrop {
+  background:none;backdrop-filter:none;padding:0;
+}
+.dark [data-street-map] dialog:is(.runnit-host-setup-panel,.runnit-cancel-panel) {
+  --side:max(12px,env(safe-area-inset-left),env(safe-area-inset-right));
+  position:fixed;inset:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  margin:auto;width:min(390px,calc(100% - 2 * var(--side)));
+  max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px);
+  padding:15px clamp(13px,4vw,20px) 9px;
+  -webkit-text-size-adjust:100%;
+}
+.dark [data-street-map] dialog:is(.runnit-host-setup-panel,.runnit-cancel-panel)::backdrop {
+  background:linear-gradient(170deg,#03152fc7,#083e5f91 55%,#02162eeb);
+  backdrop-filter:blur(6px);
+}
+.dark [data-street-map] .runnit-host-setup-close {
+  width:44px;height:44px;border-radius:50%;background:#06335e;
+}
+.dark [data-street-map] .runnit-host-setup-top {padding-right:46px;line-height:1.04}
+.dark [data-street-map] .runnit-host-setup-eyebrow {
+  display:flex;align-items:center;gap:5px;text-transform:uppercase;
+  color:#b5efff;letter-spacing:.06em;font-size:.77rem;
+}
+.dark [data-street-map] .runnit-host-setup-eyebrow[data-private=true] {color:var(--aero-lime)}
+.dark [data-street-map] .runnit-host-setup-top h2 {text-shadow:0 2px 3px #001c3d}
+.dark [data-street-map] .runnit-host-setup-top h2 span {text-shadow:inherit}
+@media (min-height:475px) {
+  /* Priority goes to the recovery action when GPS or saving fails. */
+  .dark [data-street-map] .runnit-host-setup-top[data-match] {
+    display:flex;align-items:center;justify-content:end;flex-direction:column;
+    margin:-14px calc(1px - clamp(13px,4vw,20px)) 0;
+    min-height:clamp(142px,22dvh,190px);padding:0 8px 6px;
+    background:linear-gradient(180deg,transparent 33%,#001f4399 65%,#03284af7),
+      url('/street/face-off.webp') center 37% / cover;
+    border-radius:23px 23px 0 0;
+  }
+  .dark [data-street-map] .runnit-host-setup-top[data-match] h2 {
+    margin-top:3px;font-size:clamp(2rem,10vw,2.7rem);word-spacing:.06em;
+  }
+  .dark [data-street-map] .runnit-host-setup-top[data-match] .runnit-host-setup-close {
+    top:7px;right:9px;background:#011d3bd9;
+  }
+  .dark [data-street-map] .runnit-host-setup-top[data-match] .runnit-host-setup-eyebrow {
+    text-shadow:0 1px 3px #001333; color:white;
+  }
+}
+.dark [data-street-map] .runnit-host-setup-location {
+  margin:13px 0;flex-wrap:wrap;row-gap:2px;white-space:normal;
+  font-size:.75rem;letter-spacing:0;border-radius:12px;padding:8px;justify-content:center;column-gap:5px;
+}
+.dark [data-street-map] .runnit-host-setup-location:has(.st-pin-detail) {
+  min-height:48px;padding:1px 5px 1px 8px;justify-content:start;line-height:1.2;
+  background:linear-gradient(105deg,#042047,#0b3f68);
+}
+.dark [data-street-map] .st-pin-detail {display:block;font-weight:650;font-size:.81rem}
+.dark [data-street-map] .runnit-host-setup-location b {
+  margin-left:auto;max-width:38%;padding-right:4px;text-align:right;color:white;
+}
+.dark [data-street-map] .st-pin-refresh {
+  display:flex;align-items:center;justify-content:center;gap:4px;margin-left:auto;
+  min-height:44px;min-width:60px;border-radius:12px 6px;
+  color:#e4ffff;font:italic 850 .82rem var(--aero-font);
+  background:linear-gradient(160deg,#2479a7,#052c59 61%,#105688);
+  box-shadow:inset 0 1px #beffff,inset 0 -1px #52cfee;
+}
+.dark [data-street-map] .st-pin-refresh:active {
+  background:var(--aero-press);color:var(--aero-navy);
+}
+.dark [data-street-map] .runnit-host-setup-distances button {
+  align-items:center;border-radius:17px 7px;min-height:60px;
+  background:linear-gradient(162deg,#4795c2,#094577 23%,#032654 61%,#031a40 64%,#095485);
+  box-shadow:inset 0 1px 1px #bdefff,inset 0 -2px 4px #4ccaff66;color:#edfcff;
+}
+.dark [data-street-map] .runnit-host-setup-distances button span {margin-top:9px}
+.dark [data-street-map] .runnit-host-setup-distances button.is-selected,
+.dark [data-street-map] .runnit-host-setup-create {background:var(--aero-press);color:var(--aero-navy)}
+.dark [data-street-map] .runnit-host-setup-create {border-radius:24px 12px;font-size:1rem}
+/* Selecting a distance for a server check does not unlock the duel.
+   Keep the same cool glass and lock until the server confirms it. */
+.runnit-host-setup-panel button[data-training-only]:disabled {
+  display:flex;align-items:center;justify-content:center;gap:3px;
+  cursor:not-allowed;opacity:1;color:#d4e4f2;border-color:#7896ac;
+  background:linear-gradient(165deg,#395670,#1f3954 47%,#12283e 50%,#274660);
+  box-shadow:inset 0 1px 1px #e4f7ff6b,inset 0 -2px 3px #01142688;
+}
+.runnit-host-setup-panel .runnit-host-setup-distances button[data-training-only][aria-pressed=true] {
+  color:#092b4a;border-color:#dbf5ff;
+  background:linear-gradient(170deg,#e1f3ff,#bacfe2 48%,#94b1c9 52%,#d1e6f4);
+  box-shadow:inset 0 1px #fff,inset 0 -2px 2px #4e708c;
+}
+.runnit-host-setup-panel button[data-training-only] strong {font-size:clamp(21px,6.6vw,27px)}
+.runnit-host-setup-panel .runnit-host-setup-create[data-training-only] {
+  display:flex;align-items:center;justify-content:center;gap:7px;
+}
+/* Checking availability keeps the draft private. Only publish in lime. */
+.runnit-host-setup-panel .runnit-host-setup-create[data-training-only]:enabled {
+  color:var(--aero-navy);border-color:#d6fbff;
+  background:linear-gradient(170deg,#f0ffff,#9feaff 46%,#56c7fa 52%,#a3edff);
+  box-shadow:inset 0 2px #fff,inset 0 -3px 4px #228acf66,0 0 15px #34c5ff70;
+}
+.dark [data-street-map] .runnit-host-setup-note,
+.dark [data-street-map] .runnit-host-setup-error {font-size:.87rem;line-height:1.26}
+.dark [data-street-map] .runnit-host-setup-bottom {margin-top:2px;justify-content:center}
+.dark [data-street-map] .runnit-host-setup-bottom button {min-height:44px;font-size:.81rem;color:#dbfaff}
+@media(max-height:600px){
+  .dark [data-street-map] .runnit-host-setup-location {margin:9px 0}
+  .dark [data-street-map] .runnit-host-setup-distances {margin:5px 0 7px}
+  .dark [data-street-map] .runnit-host-setup-distances button {min-height:48px}
+  .dark [data-street-map] .runnit-host-setup-note {margin:6px 0 10px}
+  .dark [data-street-map] .runnit-host-setup-create {min-height:46px}
+}
+
+/* A confirmed open duel stays visible until matched, cancelled or expired.
+   The expiry time comes from the same server-backed clock as the marker. */
+.dark [data-street-map] .is-list-card[data-waiting] {
+  --wait-gap:clamp(11px,3vw,18px);
+  padding:var(--wait-gap);
+  background:
+    linear-gradient(180deg,transparent 28%,#00234675 49%,#021531f5 75%,#052554),
+    linear-gradient(90deg,#001636 4%,#022855 36%,#052452e3 43%,transparent 68%),
+    url('/street/start-line.webp') right 26% / 57% auto no-repeat,
+    linear-gradient(120deg,#0d5179,#00224c);
+  border:1px solid #aff6ff;border-radius:22px 10px;
+  box-shadow:var(--aero-rim);
+}
+.dark [data-street-map] .st-host-label {
+  display:flex;align-items:center;width:fit-content;gap:4px;padding:4px 16px 4px 7px;
+  font:italic 870 clamp(12px,3.55vw,16px)/1 var(--aero-font);
+  text-transform:uppercase;letter-spacing:.025em;
+  color:var(--aero-navy);background:var(--aero-press);
+  clip-path:polygon(5% 0,100% 0,95% 100%,0 100%);
+}
+.dark [data-street-map] .st-host-label svg {stroke-width:3}
+.dark [data-street-map] [data-waiting] .runnit-arcade-map-race-title {
+  color:#b3edff;text-transform:uppercase;margin:9px 0 16px;
+}
+.dark [data-street-map] [data-waiting] .runnit-arcade-map-race-title strong {
+  margin-bottom:2px;letter-spacing:-.05em;text-transform:none;
+  font-size:clamp(2.8rem,13vw,4.7rem);font-variant-numeric:tabular-nums;
+}
+.dark [data-street-map] [data-waiting] .runnit-open-countdown-list {
+  border-top:1px solid #9af4ff61;padding-top:7px;margin-top:12px;
+}
+.dark [data-street-map] [data-waiting] .runnit-open-countdown-inline {
+  font-size:clamp(1.45rem,6vw,2.1rem);color:var(--aero-lime);
+}
+.dark [data-street-map] [data-waiting] .runnit-open-countdown-inline.is-urgent {color:#ffd55e}
+.dark [data-street-map] [data-waiting] .runnit-arcade-map-action.is-cancel {
+  background:var(--aero-glass);border:1px solid #93d6ff;box-shadow:var(--aero-rim);
+  color:#f3fbff;
+}
+@media (max-height:610px) {
+  .dark [data-street-map] .is-list-card[data-waiting] {--wait-gap:9px}
+  .dark [data-street-map] [data-waiting] .runnit-arcade-map-race-title {margin:5px 0 9px}
+}
+.dark [data-street-map] .st-host-next {
+  display:flex;align-items:flex-start;gap:12px;padding:12px 9px;
+  color:#e4f6ff;line-height:1.38;font-size:.95rem;text-shadow:0 2px 3px #011525;
+}
+.dark [data-street-map] .st-host-next svg {flex:none;color:var(--aero-cyan)}
+.dark [data-street-map] .st-host-next b {display:block;font:italic 870 1.22rem var(--aero-font);color:white;margin-bottom:4px}
+.dark [data-street-map] .st-host-blocked {
+  text-align:center;color:#cde9ff;font:bold italic .87rem/1.2 var(--aero-font);
+}
+.dark [data-street-map] .runnit-cancel-overlay {display:contents}
+.dark [data-street-map] .runnit-cancel-panel {
+  background:var(--aero-glass);border:1px solid #b1edff;border-radius:26px 12px;
+  box-shadow:var(--aero-rim);overscroll-behavior:contain;
+}
+.dark [data-street-map] .runnit-cancel-panel::before {background:linear-gradient(90deg,#95eeff,var(--aero-lime),transparent)}
+.dark [data-street-map] .runnit-cancel-warning {border-radius:50%;background:#06244a;color:#ffb6cc}
+.dark [data-street-map] .runnit-cancel-header>span:first-child,
+.dark [data-street-map] .runnit-cancel-run-info span {font:italic 800 .75rem var(--aero-font)}
+.dark [data-street-map] .runnit-cancel-run-info strong {font-size:1rem}
+.dark [data-street-map] :is(.runnit-cancel-explainer,.runnit-cancel-error) {color:white;font-size:.96rem;line-height:1.34}
+.dark [data-street-map] .runnit-cancel-panel button {
+  min-height:46px;font:italic 880 .98rem var(--aero-font);border-radius:24px;
+  background:#031b3b;color:#ffc2cb;box-shadow:none;margin:0 0 7px;
+}
+.dark [data-street-map] button.runnit-cancel-keep {color:#052141;background:var(--aero-press);box-shadow:var(--aero-rim)}
+@media(max-height:400px) and (orientation:landscape) {
+  .dark [data-street-map] dialog.runnit-cancel-panel[open] {
+    display:grid;grid-template-columns:1fr 1fr;width:min(620px,calc(100% - 2 * var(--side)));gap:6px 10px;
+  }
+  .dark [data-street-map] .runnit-cancel-panel :is(p,.runnit-cancel-header) {grid-column:1/-1;margin:0}
+  .dark [data-street-map] .runnit-cancel-run-info {display:none}
+}
+
+/* With a provisional pin keep the map centre free, even without tiles. */
+.dark [data-street-map] .runnit-map-alerts[data-provisional] {top:auto;bottom:8px}
+.dark [data-street-map] .runnit-map-alerts[data-provisional] > div {
+  padding:4px 10px;display:flex;align-items:center;justify-content:space-between;gap:8px
+}
+.dark [data-street-map] .runnit-map-alerts[data-provisional] p + div {margin:0;flex:none}
+.dark [data-street-map] .runnit-map-alerts[data-provisional] button {white-space:nowrap}
+.dark [data-street-map] .runnit-gl-marker.runnit-gl-gps[data-warning] {
+  border-color:#fff1b6;background:radial-gradient(at 35% 20%,#fff5bf,#ffa322 57%,#ad4c00);
+  box-shadow:0 0 0 2px #793907,0 0 0 10px #ffae2744,0 3px 11px #003363ad
+}
+.dark [data-street-map] .runnit-gl-marker.runnit-gl-gps[data-warning]::before {
+  content:"LETZTER PUNKT";white-space:nowrap;background:#573407;border-color:#ffe798;color:#fff4b5
+}
+.dark [data-street-map] .runnit-gl-marker.runnit-gl-gps[data-warning=weak]::before {content:"UNGENAU"}
+
+/* Same target as a long press, also reachable by keyboard. */
+.st-spot {
+  position:absolute;z-index:910;inset:auto 10px 12px;display:flex;gap:8px;
+  max-width:342px;margin:auto;justify-content:center;align-items:center;pointer-events:none;
+}
+.st-spot button {
+  pointer-events:auto;display:flex;align-items:center;justify-content:center;gap:9px;
+  background:var(--aero-press);color:var(--aero-navy);box-shadow:var(--aero-rim),0 5px 12px #0023438f;
+  border:1px solid #fff;border-radius:26px 13px;min-height:48px;padding:8px 17px;
+  font:italic 870 clamp(1rem,4.6vw,1.18rem)/1.1 var(--aero-font);
+}
+/* A weak or stale fix still permits planning. Make refreshing GPS the
+   primary action until the watch delivers a usable sample. */
+.dark [data-street-map]:has(.st-gps-refresh) .st-spot-pick[aria-disabled=false] {
+  background:var(--aero-silver);
+}
+.st-spot .st-spot-cancel,.st-spot button[aria-disabled=true] {
+  background:var(--aero-glass);color:#e1faff;cursor:default
+}
+.st-spot .st-spot-cancel {border-radius:50%;padding:0;width:48px;flex:none;cursor:pointer}
+.st-spot[data-active=true] .st-spot-pick {padding:7px;flex:1;min-height:55px;gap:2px}
+.st-spot small {display:block;font:normal 670 .83rem/1.3 var(--aero-font);margin-top:3px}
+.st-spot button:focus-visible {outline:3px solid white;outline-offset:3px}
+.st-aim {
+  position:absolute;top:50%;left:50%;width:40px;height:40px;border-radius:50%;z-index:905;
+  transform:translate(-50%,-50%);pointer-events:none;color:var(--aero-lime);
+  border:2px solid currentColor;box-shadow:inset 0 0 0 2px #002552,0 0 0 2px #002552
+}
+.st-aim[data-outside=true] {color:#ffd26e}
+.st-aim::before {
+  content:"";position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);
+  background:currentColor;box-shadow:0 0 0 2px #002552;border-radius:50%;width:8px;height:8px
+}
+.st-aim svg {position:absolute;bottom:50%;left:calc(50% - 4px);filter:drop-shadow(0 1px 2px #001d47);stroke:var(--aero-navy)}
+
+/* MapLibre's absolutely positioned credits need a real containing block.
+   The Street dock is already outside the map. */
+.dark [data-street-map] .maplibregl-control-container {position:absolute;inset:0;pointer-events:none}
+.dark [data-street-map] .maplibregl-ctrl-bottom-right {bottom:0;right:5px}
+.dark [data-street-map]:has(.st-spot,.runnit-tile-alert:only-child,.runnit-map-alerts[data-provisional]) .maplibregl-ctrl-bottom-right {bottom:72px}
+/* With GPS and tile errors together the retry is in the top panel.
+   Leave the credits below it, including when a partial map is loaded. */
+.dark [data-street-map]:where(:has(.maplibregl-ctrl-attrib-inner:not(:empty))) .runnit-map-alerts[data-preview] {
+  max-height:calc(100% - var(--runnit-map-tools-top) - 100px)
+}
+.dark [data-street-map] .maplibregl-ctrl-attrib {max-width:calc(100vw - 24px);font:500 11px/1.35 var(--aero-font)}
+@media (orientation:landscape) and (max-height:490px) {
+  .dark [data-street-map] {
+    --edge:max(10px,env(safe-area-inset-left),env(safe-area-inset-right));
+    --runnit-map-tools-top:calc(64px + env(safe-area-inset-top));
+    --runnit-map-tools-right:var(--edge);
+  }
+  .dark [data-street-map] .runnit-arcade-map-header {
+    left:var(--edge);right:var(--edge);display:flex;align-items:center;gap:12px;top:calc(3px + env(safe-area-inset-top))
+  }
+  .dark [data-street-map] .runnit-arcade-map-heading {flex:1;min-width:0}
+  .dark [data-street-map] .runnit-arcade-map-heading-copy h1 {font-size:clamp(15px,2.7vw,21px)}
+  .dark [data-street-map] .runnit-arcade-map-heading-copy p {font-size:12px}
+  .dark [data-street-map] .runnit-arcade-map-title-mark {display:none}
+  .dark [data-street-map] .runnit-arcade-map-switch {width:min(43%,320px);margin:0}
+  .dark [data-street-map] .runnit-arcade-map-list {top:var(--runnit-map-tools-top)}
+  .dark [data-street-map]>span[role=status] {left:var(--edge)}
+  .dark [data-street-map] .st-spot {bottom:6px;max-width:320px}
+  .dark [data-street-map] .maplibregl-ctrl-bottom-right {right:var(--edge)}
+  .dark [data-street-map] .maplibregl-ctrl-attrib {margin:0 0 2px}
+}
+
+.dark [data-street-map] .runnit-host-setup-location[data-last] {color:#ffe49e;border-color:#ffc678}
+.dark [data-street-map] [data-last] .runnit-host-setup-beacon {background:#ffc04e;box-shadow:none;animation:none}
+
+/* Keep both recovery and cancellation above Safari's lower toolbar. */
+@media(min-width:540px) and (max-height:430px) and (orientation:landscape) {
+  .dark [data-street-map] dialog.runnit-host-setup-panel[open] {
+    display:grid;grid-template-columns:1fr minmax(154px,32%);
+    width:min(580px,calc(100% - 2 * var(--side)));gap:7px 12px;
+    padding:11px 15px;
+  }
+  .dark [data-street-map] .runnit-host-setup-panel .runnit-host-setup-top {
+    grid-area:1 / 1 / 2 / -1;min-height:44px;
+  }
+  .dark [data-street-map] .runnit-host-setup-top h2 {margin-top:1px;font-size:30px}
+  .dark [data-street-map] .runnit-host-setup-panel .runnit-host-setup-location {
+    /* The positioned heading spans this same row. Its transparent
+       right side must not intercept taps on the GPS refresh control. */
+    position:relative;grid-area:1 / 1 / 2 / -1;justify-self:end;align-self:center;
+    width:48%;margin:0 52px 0 0;line-height:1.26;
+  }
+  .dark [data-street-map] .runnit-host-setup-section {grid-area:2 / 1 / 3 / -1}
+  .dark [data-street-map] .runnit-host-setup-note {margin:3px 0}
+  .dark [data-street-map] .runnit-host-setup-error {grid-column:1 / -1;margin:0}
+  .dark [data-street-map] .runnit-host-setup-create {grid-column:1}
+  .dark [data-street-map] .runnit-host-setup-bottom {grid-column:2;margin:0}
+}
+
+.dark [data-street-map] .st-private-sprint {
+  display:grid;align-content:center;min-height:110px;padding:12px 14px;
+  background:linear-gradient(98deg,#01183af2 4%,#001f49a6 44%,transparent 73%),
+    url('/street/blocks.webp') right 56% / cover;
+  border:1px solid #abeaffb0;border-radius:20px 8px;box-shadow:var(--aero-rim);
+  font:italic 780 1rem/1.17 var(--aero-font);text-shadow:0 2px 3px #011b42;
+}
+.dark [data-street-map] .st-private-sprint span {overflow-wrap:anywhere}
+.dark [data-street-map] .st-private-sprint bdi {color:var(--aero-lime)}
+.dark [data-street-map] .st-private-sprint strong {font-size:clamp(2.4rem,12vw,3.8rem);line-height:1;font-weight:940}
+@media (max-height:430px) {
+  .dark [data-street-map] .st-private-sprint {min-height:60px;padding:7px 12px}
+  .dark [data-street-map] .st-private-sprint strong {font-size:2rem}
+}
+
+/* The result stays mounted during a missing status read. Reserve its row
+   inside the map, which already ends above the dock and safe area. */
+.dark [data-street-map] > .race-arcade-resume {
+  position:absolute;bottom:8px;z-index:960;
+  border-radius:22px 10px;background:var(--aero-press);box-shadow:var(--aero-rim)
+}
+.dark [data-street-map] > .race-arcade-resume[data-clock-hold] {
+  display:grid;place-content:center;gap:2px;text-align:center;
+  padding:6px 8px;min-height:50px;color:#e2faff;border-color:#88edff;
+  background:linear-gradient(165deg,#0b5682,#052448 58%,#06395c);
+  font:650 .8rem/1.13 var(--aero-font,system-ui);text-transform:none
+}
+.dark [data-street-map] > [data-clock-hold] strong {
+  color:var(--aero-lime,#d6ff47);font:italic 900 .93rem/1.1 var(--aero-font,system-ui)
+}
+.dark [data-street-map]:has(> .race-arcade-resume) .runnit-map-alerts {
+  max-height:calc(100% - var(--runnit-map-tools-top) - 122px)
+}
+.dark [data-street-map]:has(> .race-arcade-resume) :is(.runnit-arcade-map-list,.runnit-map-alerts[data-provisional],.runnit-map-alerts:has(> .runnit-tile-alert:only-child)) {
+  bottom:66px
+}
+.dark [data-street-map]:has(> .race-arcade-resume) .maplibregl-ctrl-bottom-right {bottom:66px}
+.dark [data-street-map]:has(> .race-arcade-resume):has(.runnit-tile-alert) .maplibregl-ctrl-bottom-right {bottom:138px}
+
+.dark [data-street-map] .runnit-arcade-map-switch button:not(.is-active) .st-feed-warning {
+  color:#ffda69;stroke-width:2.6;
+}
+.dark [data-street-map] .runnit-arcade-map-switch .st-feed-label {
+  display:block;color:#ffdf89;font:750 .76rem/1.1 var(--aero-font);letter-spacing:normal;
+}
+.dark [data-street-map] .st-feed-retry {
+  display:grid;gap:8px;margin-block:8px;padding:12px;
+  background:#001f40dc;color:#fff4d1;border:1px solid #ffc96e;border-radius:16px;
+}

@@ -12,7 +12,7 @@ test('Home has the exact reference-led hierarchy without duplicate navigation bo
 });
 test('Home uses only persisted completed duels and no fake steps, calories or points', () => {
  const s=read('src/screens/DashboardScreen.tsx');
- assert.match(s,/useRunnerHistory\(userId\)/);
+ assert.match(s,/useRunnerHistory\(userId, false, sessionSignal, 'times'\)/);
  assert.match(s,/races\.find\(race => race\.completed\)/);
  assert.match(s,/totals\.completedDuels/);
  assert.match(s,/totals\.wins/);
@@ -33,7 +33,7 @@ test('The only primary CTA leads to the real map, and records opens the records 
  const board=read('src/screens/LeaderboardScreen.tsx');
  assert.match(s,/<Link to="\/map" className="runnit-showcase-cta"/);
  assert.match(s,/\/leaderboard\?tab=records/);
- assert.match(board,/new URLSearchParams\(location\.search\)\.get\('tab'\) === 'records'/);
+ assert.match(board,/recordSelection\(location\.search\)/);
  assert.match(s,/<BottomNav/);
  assert.match(read('src/components/ui/BottomNav.tsx'),/grid-cols-5/);
 });
@@ -47,13 +47,13 @@ test('The half-face hero is one decorative asset, with editable live DOM and saf
  assert.match(css,/safe-area-inset-bottom/);
  assert.match(s,/aria-expanded=\{messagesOpen\}/);
 });
-test('Stats still owns personal weekly steps, and five bottom navigation links remain', () => {
+test('Stats still owns personal weekly steps, and uses the shared account dock', () => {
  const home=read('src/screens/DashboardScreen.tsx');
  const stats=read('src/screens/StatsScreen.tsx');
  const app=read('src/App.tsx');
  assert.match(home,/LETZTES DUELL/);
- assert.match(stats,/DIESE <span>WOCHE/);
- assert.match(stats,/DUELL-<span>BILANZ/);
- assert.match(app,/<StatsScreen key=\{auth\.user\?\.id \?\? 'guest'\} userId=\{auth\.user\?\.id\}/);
+ assert.match(stats,/Diese Woche/i);
+ assert.match(stats,/Duellbilanz/i);
+ assert.match(app,/<StatsScreen key=\{raceSessionKey\(auth\.user\)\} userId=\{auth\.user\?\.id\}/);
  assert.doesNotMatch(home,/SCHRITTE|KALORIEN|runnit-game-activity/);
 });

@@ -31,9 +31,9 @@ test('ties, incomplete results, unknown users and non-completed duels are not de
 test('duel result screen fetches authoritative status/results on both devices and waits before dismissing', () => {
   const finish = read('src/components/race/DuelFinishScreen.tsx');
   assert.match(finish, /getDuelResults\(supabase, duelId, recoveryController\.signal\)/);
-  assert.match(finish, /\.select\('id, status, host_user_id, challenger_user_id'\)/);
+  assert.match(finish, /\.select\('id, status, host_user_id, challenger_user_id, target_distance_m, start_at'\)/);
   assert.match(finish, /window\.setInterval\(\(\) =>/);
-  assert.match(finish, /const stopVisibleRefresh = subscribeVisibleRefresh\(onVisible, window, document\)/);
+  assert.match(finish, /const stopVisibleRefresh = subscribeVisibleRefresh\(onVisible, window, document, \{\s*pageRestore: true,\s*onSuspend\(\)/);
   assert.match(finish, /const onVisible = \(\) => \{ if \(document.visibilityState === 'visible'\) void refresh\(true\); \};/);
   assert.match(finish, /active = false;\s*request.close\(\);\s*recoveryController.abort\(\);\s*window.clearInterval\(timer\);\s*stopVisibleRefresh\(\);/);
   const visible = read('src/lib/visibleRefresh.ts');
@@ -86,11 +86,13 @@ test('concurrent result submissions lock the duel, are idempotent and complete o
 test('failed finish submission has an explicit retry and does not score an unverified leaderboard win', () => {
   const map = read('src/screens/MapScreen.tsx');
   const finish = read('src/components/race/DuelFinishScreen.tsx');
-  assert.match(map, /setFinishSubmissionError\('Zielzeit nicht gespeichert\. Bitte erneut versuchen\.'/);
+  assert.doesNotMatch(map, /Zielzeit nicht gespeichert/);
+  assert.match(map, /setFinishSubmissionError\(\{ unconfirmed: true \}\)/);
+  assert.match(finish, /verifiedAttempt\.attempt === uncertain/);
   const retry = map.slice(map.indexOf('const retryFinishedTime ='), map.indexOf('const confirmAbortMatchedDuel ='));
-  assert.match(retry, /const retryFinishedTime = async \(duelId: string\) =>/);
-  assert.match(retry, /if \(payload\?\.duelId === duelId\) await sendFinishedTime\(payload\);/);
-  assert.match(map, /onRetrySubmit=\{\(\) => retryFinishedTime\(race.duelId\)\}/);
+  assert.match(retry, /const retryFinishedTime = async \(duelId: string, canWrite: \(\) => boolean\) =>/);
+  assert.match(retry, /if \(payload\?\.duelId === duelId\) await sendFinishedTime\(payload, canWrite\);/);
+  assert.match(map, /onRetrySubmit=\{canWrite => retryFinishedTime\(race.duelId, canWrite\)\}/);
   assert.match(finish, /ZIELZEIT ERNEUT SPEICHERN/);
   assert.match(finish, /nicht als verifizierte Ranglistenwertung/);
   assert.doesNotMatch(map, /source: 'local-unverified'/);

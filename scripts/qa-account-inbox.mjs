@@ -1,0 +1,322 @@
+// node scripts/qa-account-inbox.mjs dist /tmp/account-inbox
+// Regular offline web build, synthetic account. Intercept all HTTP and sockets.
+import assert from 'node:assert/strict'
+import { mkdir } from 'node:fs/promises'
+import { createRequire } from 'node:module'
+import { resolve, sep } from 'node:path'
+
+const [dist,output]=process.argv.slice(2)
+assert.ok(dist && output,'Expected offline preview dist and screenshot directory')
+await mkdir(output,{recursive:true})
+const root=resolve(dist)
+const origin='http://127.0.0.1:4173'
+const service='https://runnit-preview.invalid'
+const home='/home?distance=60&mode=solo'
+const contacts='/rivals?tab=contacts'
+const identity='10000000-0000-4000-8000-000000000001'
+const session_id='20000000-0000-4000-8000-000000000001'
+const payload=Buffer.from(JSON.stringify({sub:identity,session_id})).toString('base64url')
+const session={access_token:'header.'+payload+'.sig',refresh_token:'qa-refresh-inbox',
+  expires_at:Math.floor(Date.now()/1000)+3600,
+  user:{id:identity,user_metadata:{display_name:'AeroPilot'},app_metadata:{provider:'email'},aud:'authenticated'}}
+const uuid=n=>'30000000-0000-4000-8000-'+String(n).padStart(12,'0')
+const peer={id:uuid(1),name:'Skyline',version:uuid(2),state:'accepted'}
+const incoming={id:uuid(3),name:'NeonRush',version:uuid(4),state:'incoming'}
+const messages=[2,1].map(id=>({id,sender_id:peer.id,client_id:uuid(10+id),
+  sent_at:new Date(Date.UTC(2026,11,13,16,id)).toISOString(),
+  text:id===2?'Bis gleich am Stadion!':'Heute eine Runde?'}))
+const pair={p_user_id:identity,p_peer_id:peer.id,p_version:peer.version}
+const inbox='/rest/v1/rpc/rival_inbox'
+const {chromium}=createRequire(import.meta.url)(process.env.STREET_QA_PLAYWRIGHT || 'playwright')
+const browser=await chromium.launch({executablePath:process.env.STREET_QA_BROWSER,args:['--enable-unsafe-swiftshader']})
+try {
+  for(const [width,height] of [[390,844],[320,568]])await exercise(width,height)
+} finally { await browser.close() }
+
+async function exercise(width,height){
+  const context=await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true,deviceScaleFactor:1,
+    timezoneId:'UTC',reducedMotion:'reduce',serviceWorkers:'block'})
+  const errors=[], calls=[]
+  // Older incoming messages remain reachable behind a full page of the
+  // reader's own replies. Loading those replies must leave the badge alone.
+  const replies=Array.from({length:30},(_,i)=>({
+    id:32-i,sender_id:identity,client_id:uuid(43-i),
+    sent_at:new Date(Date.UTC(2026,11,13,16,32-i)).toISOString(),text:'Antwort '+(32-i)
+  }))
+  const older=width===320
+  let stage='home',reporting=false,acknowledged=false,seenAge
+  const page=await context.newPage()
+  page.setDefaultTimeout(10000)
+  page.on('pageerror',error=>errors.push(error.name))
+  await context.routeWebSocket('**/*',socket=>socket.close())
+  await context.route('**/*',async route=>{
+    const req=route.request(),url=new URL(req.url()),path=url.pathname
+    const send=json=>route.fulfill({json})
+    if(url.origin===origin && req.method()==='GET' && !path.startsWith('/api/')){
+      if(path==='/qa-session')return route.fulfill({contentType:'text/html',body:'<!doctype html><title>Fixture</title>'})
+      const file=resolve(root,req.isNavigationRequest()?'index.html':'.'+path)
+      if(file.startsWith(root+sep))return route.fulfill({path:file}).catch(()=>route.abort())
+    }
+    if(url.origin===service && req.headers().authorization==='Bearer '+session.access_token){
+      if(req.method()==='GET'){
+        if(path==='/auth/v1/user')return send(session.user)
+        if(path==='/rest/v1/users')return send([{id:identity,leaderboard_opt_in:false}])
+        if(path==='/rest/v1/duels' && url.searchParams.get('or')?.includes(identity))return send([])
+        if(['/rest/v1/ghost_run_sessions','/rest/v1/duel_results'].includes(path) &&
+          url.searchParams.get('user_id')==='eq.'+identity)return send([])
+      }
+      if(req.method()==='POST' && !url.search){
+        try {
+          const args=req.postDataJSON()
+          if(path==='/rest/v1/rpc/list_beta_runnit_records'){
+            assert.equal(args.p_metric,'times')
+            assert.ok([50,60,100].includes(args.p_distance_m))
+            return send([])
+          }
+          if(path==='/rest/v1/rpc/rival_contacts'){
+            assert.ok(stage==='contacts'||stage==='back')
+            assert.deepEqual(args,{p_user_id:identity,p_action:'list',p_peer_id:null,p_version:null})
+            calls.push(stage+':contacts')
+            return send({ok:true,contacts:[peer,incoming]})
+          }
+          if(path==='/rest/v1/rpc/rival_reporting_available'){
+            assert.equal(stage,'chat')
+            assert.deepEqual(args,{})
+            reporting=true
+            return send(true)
+          }
+          if(path==='/rest/v1/rpc/rival_messages'){
+            assert.ok(stage==='chat' && reporting)
+            if(older && args.p_before===null){
+              assert.deepEqual(args,{...pair,p_action:'list',p_before:null,p_text:null,p_client_id:null})
+              calls.push('chat:own')
+              return send({ok:true,messages:replies,more:true})
+            }
+            assert.deepEqual(args,{...pair,p_action:'list',p_before:older?3:null,p_text:null,p_client_id:null})
+            calls.push('chat:messages')
+            return send({ok:true,messages,more:false})
+          }
+          if(path===inbox){
+            if(args.p_action==='seen'){
+              assert.equal(stage,'chat')
+              assert.ok(!acknowledged && calls.includes('chat:messages'))
+              assert.deepEqual(args,{...pair,p_action:'seen',p_through:2})
+              seenAge=await page.evaluate(()=>window.inboxVisibleFor())
+              // Allow timer/render scheduling variance, never an immediate
+              // receipt on mount or on delivery of the RPC response.
+              assert.ok(seenAge>=1100,'Latest incoming message not visible for the reading delay')
+              acknowledged=true
+              calls.push('chat:seen')
+              return send({ok:true})
+            }
+            const action=stage==='home'||stage==='updated'?'summary':'list'
+            assert.notEqual(stage,'chat')
+            assert.deepEqual(args,{p_user_id:identity,p_action:action,p_peer_id:null,p_version:null,p_through:null})
+            if(action==='list')assert.ok(calls.includes(stage+':contacts'))
+            calls.push(stage+':'+action)
+            const unread=acknowledged?0:2
+            return send({ok:true,requests:1,plans:1,unread,
+              threads:action==='summary'?[]:[{peer_id:peer.id,version:peer.version,unread,plan:true}]})
+          }
+        } catch(error) {
+          errors.push(stage+' '+path+' '+error.name)
+          return route.fulfill({status:400,json:{message:'Unexpected inbox contract'}})
+        }
+      }
+    }
+    errors.push(stage+' unexpected '+req.method()+' '+req.resourceType())
+    return route.abort()
+  })
+
+  const privateFields=[identity,session_id,session.access_token,session.refresh_token,session.user.user_metadata.display_name,
+    peer.id,peer.version,peer.name,incoming.id,incoming.version,incoming.name,...messages.flatMap(m=>[m.text,m.client_id])]
+  await page.addInitScript(tokens=>{
+    // Audit even intermediate router entries. Only the non-identifying
+    // tab and chat flags belong in the URL. Keep no copy of visited states.
+    let leaked=false
+    function inspect(){
+      const entry=decodeURIComponent(location.href.replace(/\+/g,' '))+' '+JSON.stringify(history.state)
+      if(tokens.some(token=>entry.includes(token)))leaked=true
+    }
+    for(const method of ['pushState','replaceState']){
+      const original=history[method]
+      history[method]=function(...args){
+        const value=original.apply(this,args)
+        inspect()
+        return value
+      }
+    }
+    window.addEventListener('popstate',inspect)
+    window.inboxHistoryClean=()=>{inspect();return !leaked}
+    // Observe the actual rendered incoming text, including the log's own
+    // scroll clip. No app callbacks, component state or fake timers.
+    let since
+    function observe(){
+      const log=document.querySelector('.account-chat .soc-log')
+      const row=log?.querySelectorAll('.soc-post:not(.own) .soc-message')
+      const latest=row?.[row.length-1]
+      const box=latest?.getBoundingClientRect(),clip=log?.getBoundingClientRect()
+      const visible=!document.hidden && box && box.width>0 && box.height>0 &&
+        box.top>=Math.max(0,clip.top)-1 && box.bottom<=Math.min(innerHeight,clip.bottom)+1 &&
+        box.left>=0 && box.right<=innerWidth+1 && latest.checkVisibility()
+      if(visible)since??=performance.now()
+      else since=undefined
+    }
+    new MutationObserver(observe).observe(document,{childList:true,subtree:true})
+    window.addEventListener('scroll',observe,true)
+    document.addEventListener('visibilitychange',observe)
+    window.inboxVisibleFor=()=>{observe();return since===undefined?-1:performance.now()-since}
+  },privateFields)
+
+  const bell=n=>page.getByRole('link',{name:n+' neue Meldungen',exact:true})
+  const accepted=page.locator('.ar-contact[data-state=accepted]').filter({hasText:peer.name})
+  const pending=page.locator('.ar-contact[data-state=incoming]').filter({hasText:incoming.name})
+  const badge=accepted.locator('.ar-inbox')
+  const thread=page.locator('.account-chat')
+  const capture=async target=>{
+    await page.evaluate(async()=>{
+      await document.fonts.ready
+      await Promise.all([...document.images].filter(el=>el.currentSrc).map(el=>el.decode()))
+      await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
+    })
+    if(target)await target.scrollIntoViewIfNeeded()
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+    assert.ok(await page.evaluate(()=>window.inboxHistoryClean()))
+    if(stage!=='chat'){
+      const text=await page.locator('body').textContent()
+      assert.ok(messages.every(row=>!text.includes(row.text)))
+    }
+    assert.deepEqual(errors,[])
+    await page.screenshot({path:resolve(output,stage+'-'+width+'.png'),animations:'disabled'})
+  }
+  const checkHome=async count=>{
+    await page.goto(origin+home)
+    await page.locator('.sr-welcome h1').filter({hasText:'AeroPilot'}).waitFor()
+    await page.locator('.sr-board-body[aria-busy=false]').waitFor()
+    await bell(count).waitFor()
+    assert.equal(await bell(count).getAttribute('href'),contacts)
+    assert.equal(await bell(count).textContent(),String(count))
+    assert.ok(calls.includes(stage+':summary'))
+    await capture()
+  }
+  const checkList=async unread=>{
+    await badge.getByText('Termin',{exact:true}).waitFor()
+    assert.equal(page.url(),origin+contacts)
+    assert.ok(calls.includes(stage+':list'))
+    assert.equal(await badge.getByText('2 neu',{exact:true}).count(),unread?1:0)
+    if(!unread)assert.equal(await badge.locator('strong').count(),0)
+    await pending.getByRole('button',{name:/^Annehmen$/i}).waitFor()
+    assert.equal(await pending.locator('.ar-inbox').count(),0)
+    assert.equal(await pending.getByRole('button',{name:/^Chat$/i}).count(),0)
+    await capture(badge)
+  }
+  try {
+    await page.goto(origin+'/qa-session')
+    await page.evaluate(value=>localStorage.setItem('sb-runnit-preview-auth-token',JSON.stringify(value)),session)
+    await checkHome(4)
+    // A private count must disappear while disconnected. Neither an early
+    // network event nor a visible cached view authorizes a fresh read.
+    const summaries=()=>calls.filter(item=>item==='home:summary').length
+    const initial=summaries()
+    await page.evaluate(()=>{
+      Object.defineProperty(navigator,'onLine',{configurable:true,value:false})
+      window.dispatchEvent(new Event('offline'))
+    })
+    await page.getByRole('link',{name:'Meldungen',exact:true}).waitFor()
+    assert.equal(await bell(4).count(),0)
+    await page.evaluate(()=>{
+      document.dispatchEvent(new Event('pause'))
+      window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}))
+      delete navigator.onLine
+      window.dispatchEvent(new Event('online'))
+      document.dispatchEvent(new Event('visibilitychange'))
+      window.dispatchEvent(new Event('focus'))
+    })
+    const settle=()=>page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
+    await settle()
+    assert.equal(summaries(),initial)
+    await page.evaluate(()=>{
+      window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}))
+      window.dispatchEvent(new Event('online'))
+    })
+    await page.locator('dialog.runnit-session-check').waitFor({state:'hidden'})
+    await settle()
+    assert.equal(summaries(),initial)
+    assert.equal(await bell(4).count(),0)
+    await page.evaluate(()=>document.dispatchEvent(new Event('resume')))
+    await bell(4).waitFor()
+    await settle()
+    assert.equal(summaries(),initial+1)
+    assert.deepEqual(errors,[])
+    console.log('Inbox',width,'offline count cleared, one summary after session check and simulated Capacitor resume')
+    stage='contacts'
+    await bell(4).click()
+    await checkList(true)
+    assert.ok(!calls.includes('chat:messages') && !acknowledged)
+    // Changing the local view must not fetch a thread, mark messages read,
+    // send a reply to an invitation or persist a contact identifier.
+    const filter=page.getByRole('group',{name:'Postfach filtern'})
+    const choose=label=>filter.getByRole('button',{name:label,exact:true}).click()
+    await filter.scrollIntoViewIfNeeded()
+    assert.ok(await filter.locator('button').evaluateAll(nodes=>nodes.length===4 && nodes.every(el=>{
+      const r=el.getBoundingClientRect()
+      return r.width>=44 && r.height>=44 && el.scrollWidth<=el.clientWidth+1 &&
+        el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+    })), 'Inbox filters not reachable at '+width)
+    await page.screenshot({path:resolve(output,'inbox-filters-'+width+'.png'),animations:'disabled'})
+    const before=calls.slice()
+    await choose('Anfragen')
+    await pending.waitFor()
+    assert.equal(await accepted.count(),0)
+    await pending.getByRole('button',{name:'Annehmen',exact:true}).click()
+    assert.ok(await filter.getByRole('button',{name:'Alle'}).isDisabled())
+    await pending.getByRole('button',{name:'Abbrechen',exact:true}).click()
+    await choose('Termine')
+    await accepted.getByRole('button',{name:'Termin öffnen',exact:true}).waitFor()
+    assert.equal(await pending.count(),0)
+    await choose('Alle')
+    await pending.waitFor()
+    await choose('Ungelesen')
+    assert.equal(await pending.count(),0)
+    assert.equal(await filter.locator('[aria-pressed=true]').textContent(),'Ungelesen')
+    assert.equal(page.url(),origin+contacts)
+    assert.deepEqual(calls,before)
+    assert.ok(!acknowledged)
+    stage='chat'
+    const seen=page.waitForResponse(response=>response.url()===service+inbox &&
+      response.request().postDataJSON()?.p_action==='seen')
+    const [receipt]=await Promise.all([seen, (async()=>{
+      await accepted.getByRole('button',{name:/^Chat$/i}).click()
+      if(older){
+        const previous=thread.getByRole('button',{name:/Frühere Nachrichten/i})
+        await previous.waitFor()
+        await page.waitForTimeout(1500)
+        assert.ok(calls.includes('chat:own') && !acknowledged)
+        assert.equal(await thread.locator('.soc-post.own').count(),30)
+        await previous.click()
+      }
+      const posts=thread.locator('.soc-post:not(.own) .soc-message')
+      await posts.filter({hasText:messages[0].text}).waitFor()
+      assert.equal(page.url(),origin+contacts+'&chat=1')
+      assert.deepEqual(await posts.allTextContents(),messages.map(m=>m.text).reverse())
+      await posts.last().scrollIntoViewIfNeeded()
+    })()])
+    assert.deepEqual(errors,[])
+    assert.equal(receipt.status(),200)
+    await receipt.finished()
+    await capture()
+    assert.ok(acknowledged)
+    stage='back'
+    await thread.locator('a[href="'+contacts+'"]').first().click()
+    await checkList(false)
+    assert.equal(await filter.getByRole('button',{name:'Ungelesen'}).count(),0)
+    assert.equal(await page.evaluate(tokens=>[localStorage,sessionStorage].some(store=>
+      tokens.some(token=>JSON.stringify(store).includes(token))),
+      [peer.id,peer.version,peer.name,incoming.id,incoming.version,...messages.flatMap(m=>[m.text,m.client_id])]),false)
+    stage='updated'
+    await checkHome(2)
+    assert.equal(calls.filter(item=>item==='chat:seen').length,1)
+    assert.deepEqual(errors,[])
+    console.log('Inbox',width,'ok; one private acknowledgement after',Math.round(seenAge),'ms')
+  } finally { await context.close() }
+}

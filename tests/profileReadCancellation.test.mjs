@@ -1,3 +1,7 @@
+import {isSprintDistance, SPRINT_DISTANCES} from '../src/lib/sprintDistance.ts';
+import {accountRow} from '../src/lib/accountRow.ts';
+import {createAuthSessionLifetime} from '../src/lib/authSessionLifetime.ts';
+import { pendingConsentWrite, withConsentWrite } from '../src/lib/rankingPrivacy.ts';
 import {subscribeVisibleRefresh} from '../src/lib/visibleRefresh.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -31,7 +35,7 @@ test('optional Ghost acceleration fallback remains owner-scoped and abortable', 
   const effect = profileReadEffect();
   const queries = effect.split("supabase.from('ghost_run_sessions')").slice(1);
   assert.equal(queries.length,2);
-  for (const query of queries) assert.match(query,/\.eq\('user_id', user.id\)\.eq\('run_state', 'finished'\)\.order\('created_at', \{ ascending: false \}\)\.order\('id', \{ ascending: false \}\)\.limit\(200\)\.abortSignal\(signal\), 15000, controller\.signal\)/);
+  for (const query of queries) assert.match(query,/\.eq\('user_id', user.id\)\.eq\('run_state', 'finished'\)\.in\('target_distance_m', SPRINT_DISTANCES\)\.order\('created_at', \{ ascending: false \}\)\.order\('id', \{ ascending: false \}\)\.limit\(200\)\.abortSignal\(signal\), 15000, controller\.signal\)/);
   assert.match(effect,/if \(!active\) return;[\s\S]*const ghosts = isMissingGhostAccelerationRead\(initialGhosts.status, initialGhosts.error\)[\s\S]*: initialGhosts;\s*if \(!active\) return;/);
 });
 
@@ -51,6 +55,8 @@ test('both Ghost profile reads request existing motion completeness evidence', (
 test('profile requests existing duel motion evidence in the same owner-scoped query', () => {
  const query=source.split("supabase.from('duel_results')")[1].split(',\n')[0];
  assert.match(query,/metrics_json/);
+ assert.match(query,/duels!inner\(target_distance_m\)/);
+ assert.match(query,/\.in\('duels.target_distance_m', SPRINT_DISTANCES\).*\.limit\(200\)/);
  assert.match(query,/\.eq\('user_id', user.id\)/);
  assert.match(query,/\.abortSignal\(signal\), 15000, controller\.signal\)/);
 });
@@ -66,11 +72,11 @@ test('profile performance uses the same ownership and uniqueness checks as priva
  const start=effect.indexOf('if (duels.error || ghosts.error'),end=effect.indexOf('setPerformance(profilePerformance(duelRows, ghostRows));',start);
  assert.ok(start>=0&&end>start);
  const body=effect.slice(start,end+'setPerformance(profilePerformance(duelRows, ghostRows));'.length).replaceAll(' as SpeedRow[]','');
- const apply=new Function('duels','ghosts','user','hasUniqueOwnedHistoryRows','profilePerformance','setPerformanceError','setPerformance',body);
- const duel={duel_id:'d',user_id:'runner',max_speed_mps:8,max_accel_mps2:4};
- const ghost={id:'g',user_id:'runner',max_speed_mps:7,max_accel_mps2:5};
+ const apply=new Function('isSprintDistance','duels','ghosts','user','hasUniqueOwnedHistoryRows','profilePerformance','setPerformanceError','setPerformance',body);
+ const duel={duel_id:'d',user_id:'runner',duels:{target_distance_m:60},max_speed_mps:8,max_accel_mps2:4};
+ const ghost={id:'g',user_id:'runner',target_distance_m:100,max_speed_mps:7,max_accel_mps2:5};
  const response=data=>({data,error:null});
- const run=(d,g)=>{const changes=[];apply(d,g,{id:'runner'},hasUniqueOwnedHistoryRows,profilePerformance,e=>changes.push(['error',e]),v=>changes.push(['performance',v]));return changes;};
+ const run=(d,g)=>{const changes=[];apply(isSprintDistance,d,g,{id:'runner'},hasUniqueOwnedHistoryRows,profilePerformance,e=>changes.push(['error',e]),v=>changes.push(['performance',v]));return changes;};
  for(const [row,key] of [[duel,'duel_id'],[ghost,'id']]){
   for(const invalid of [null,undefined,{},false,'bad',[null],[{...row,user_id:'other'}],[{...row,[key]:''}],[row,row]]){
    const d=key==='duel_id'?invalid:[duel],g=key==='id'?invalid:[ghost];
@@ -80,6 +86,11 @@ test('profile performance uses the same ownership and uniqueness checks as priva
  assert.deepEqual(run({data:[],error:{code:'42501'}},response([])),[['error',true]]);
  assert.deepEqual(run(response([]),{data:[],error:{code:'42501'}}),[['error',true]]);
  assert.deepEqual(run(response([]),response([])),[['performance',{speed:null,acceleration:null,stride:null,cadence:null}]]);
+ for(const target of [75,null,undefined,'60']){
+   const oldDuel={...duel,duel_id:'old',duels:{target_distance_m:target},max_speed_mps:12};
+   const oldSolo={...ghost,id:'old',target_distance_m:target,max_accel_mps2:12};
+   assert.deepEqual(run(response([oldDuel,duel]),response([oldSolo,ghost])),run(response([duel]),response([ghost])));
+ }
  assert.deepEqual(run(response([duel]),response([ghost])),[['performance',{speed:8,acceleration:5,stride:null,cadence:null}]]);
 });
 
@@ -103,12 +114,12 @@ test('profile initial and fallback reads settle on timeout or rejection without 
    return Promise.resolve(row);
   };
   const query=(table,columns)=>{let signal;const kind=table==='ghost_run_sessions'&&!columns.includes('max_accel_mps2')?'fallback':table;
-   const q={eq:()=>q,order:()=>q,limit:()=>q,abortSignal:s=>{signal=s;return q;},maybeSingle:()=>transport(kind,signal),then:(yes,no)=>transport(kind,signal).then(yes,no)};return q;};
+   const q={eq:()=>q,in:()=>q,order:()=>q,limit:()=>q,abortSignal:s=>{signal=s;return q;},maybeSingle:()=>transport(kind,signal),then:(yes,no)=>transport(kind,signal).then(yes,no)};return q;};
   const supabase={auth:{getUser:()=>transport('identity',undefined)},from:table=>({select:columns=>query(table,columns)})};
   const set=name=>value=>updates.push([name,value]);
   const bounded=(fn,ms,parent)=>{assert.equal(ms,15000);return withRequestDeadline(fn,5,parent);};
-  new Function('useEffect','user','completeMode','EMPTY_PROFILE','EMPTY_PERFORMANCE','setProfile','setDraft','setPerformance','setPerformanceError','setOptedIn','setProfileLoading','setProfileReadError','setConsentLoading','setConsentError','supabase','withRequestDeadline','profileFromMetadata','isMissingGhostAccelerationRead','hasUniqueOwnedHistoryRows','profilePerformance',body)(
-   fn=>{cleanup=fn();},{id:'A'},false,{},{},set('profile'),set('draft'),set('performance'),set('performanceError'),set('optedIn'),set('profileLoading'),set('profileReadError'),set('consentLoading'),set('consentError'),supabase,bounded,()=>({loaded:true}),(_,e)=>e?.code==='missing',()=>true,()=>({valid:true}));
+  new Function('isSprintDistance','SPRINT_DISTANCES','useEffect','user','completeMode','EMPTY_PROFILE','EMPTY_PERFORMANCE','setProfile','setDraft','setPerformance','setPerformanceError','setOptedIn','setProfileLoading','setProfileReadError','setConsentLoading','setConsentError','supabase','withRequestDeadline','profileFromMetadata','isMissingGhostAccelerationRead','hasUniqueOwnedHistoryRows','profilePerformance',body)(
+   isSprintDistance,SPRINT_DISTANCES,fn=>{cleanup=fn();},{id:'A'},false,{},{},set('profile'),set('draft'),set('performance'),set('performanceError'),set('optedIn'),set('profileLoading'),set('profileReadError'),set('consentLoading'),set('consentError'),supabase,bounded,()=>({loaded:true}),(_,e)=>e?.code==='missing',()=>true,()=>({valid:true}));
   for(let i=0;i<30;i++)await Promise.resolve();
   if(stage==='retired')cleanup();
   const before=updates.slice();
@@ -156,7 +167,7 @@ test('profile consent accepts only a confirmed account Boolean and cannot turn u
 
 test('profile consent save confirms both owner and value and leaves uncertain responses unknown',async()=>{
  const start=source.indexOf('  async function saveConsent(');
- const end=source.indexOf('  async function toggleGoal',start);
+ const end=source.indexOf('  return { optedIn, consentLoading',start);
  assert.ok(start>=0&&end>start);
  const body=source.slice(start,end).replace('next: boolean','next');
  for(const [prior,data,error,expected] of [
@@ -171,11 +182,17 @@ test('profile consent save confirms both owner and value and leaves uncertain re
  ]){
   let value=prior,message='',saving=false;const calls=[];
   const gate=createStatsGoalRequests();gate.open();
-  const supabase={from:table=>({update:payload=>({eq:(key,id)=>({select:columns=>({single:async()=>{
-   calls.push({table,payload,key,id,columns});return {data,error};
-  }})})})})};
-  const save=new Function('user','consentSaving','consentLoading','optedIn','setConsentSaving','setConsentError','setOptedIn','beginAccountMutation','supabase','consentRequests',body+'\nreturn saveConsent;')(
-   {id:'A'},false,false,prior,v=>{saving=v;},v=>{message=v;},v=>{value=v;},()=>()=>{},supabase,{current:gate});
+  const session={user:{id:'A'},access_token:'h.'+Buffer.from(JSON.stringify({sub:'A',session_id:'00000000-0000-4000-8000-000000000001'})).toString('base64url')+'.s'};
+  const sessionSignal=createAuthSessionLifetime().update(session);
+  const supabase={auth:{getSession:async()=>({data:{session}})},from:table=>({update:payload=>({eq:(key,id)=>({
+   setHeader(header,value){
+    assert.equal(header,'Authorization');assert.equal(value,'Bearer '+session.access_token);return this;
+   },
+   select:columns=>({abortSignal:signal=>({single:async()=>{
+    calls.push({table,payload,key,id,columns});return {data,error};
+   }})})})})})};
+  const save=new Function('accountRow','withConsentWrite','user','consentSaving','consentLoading','optedIn','setConsentSaving','setConsentError','setOptedIn','beginAccountMutation','supabase','consentRequests','withRequestDeadline',body+'\nreturn saveConsent;')(
+   accountRow,withConsentWrite,{id:'A',sessionSignal},false,false,prior,v=>{saving=v;},v=>{message=v;},v=>{value=v;},()=>()=>{},supabase,{current:gate},withRequestDeadline);
   await save(!prior);
   assert.equal(value,expected);assert.equal(saving,false);
   assert.equal(calls.length,prior===null?0:1);
@@ -187,25 +204,47 @@ test('profile consent save confirms both owner and value and leaves uncertain re
 });
 
 
-test('consent-only recovery retires superseded reads and never touches profile drafts',async()=>{
- const start=source.indexOf('  useEffect(() => {\n    if (!user?.id) return;\n    const read = consentRequests.current.beginRead();');
+test('privacy loads on entry, clears stale consent before paint and never touches profile drafts',async()=>{
+ const start=source.indexOf("  useLayoutEffect(() => {\n    if (!user?.id || pane !== 'privacy') return;\n    const read = consentRequests.current.beginRead();");
  const end=source.indexOf('  useEffect(() => {',start+1);
  assert.ok(start>=0&&end>start);
  const body=source.slice(start,end);
  assert.doesNotMatch(body,/setProfile|setDraft|setPerformance|auth.getUser/);
- for(const scenario of ['success','timeout','retired','superseded','guest','saving']){
+ assert.ok(body.includes('[user?.id, user?.sessionSignal, pane, consentRevision]'));
+ assert.ok(source.includes("useRankingConsent(auth, 'privacy')"));
+ for(const scenario of ['success','timeout','retired','superseded','guest','saving','reopen']){
   const gate=createStatsGoalRequests();gate.open();
   const updates=[],calls=[],pending=[];
   const supabase={from:table=>({select:columns=>({eq:(key,id)=>({abortSignal:signal=>({maybeSingle:()=>{
    calls.push({table,columns,key,id,signal});return new Promise(resolve=>pending.push(resolve));
   }})})})})};
   const bounded=(fn,ms,parent)=>{assert.equal(ms,15000);return withRequestDeadline(fn,5,parent);};
-  const launch=()=>{let cleanup;new Function('useEffect','user','consentRequests','setOptedIn','setConsentLoading','setConsentError','supabase','withRequestDeadline','consentRevision',body)(
-   fn=>{cleanup=fn();},scenario==='guest'?null:{id:'A'},{current:gate},v=>updates.push(['value',v]),v=>updates.push(['loading',v]),v=>updates.push(['error',v]),supabase,bounded,0);return cleanup;};
+  const launch=(pane='privacy')=>{let cleanup;new Function('pendingConsentWrite','useLayoutEffect','user','consentRequests','setOptedIn','setConsentLoading','setConsentError','supabase','withRequestDeadline','consentRevision','pane',body)(
+   pendingConsentWrite,fn=>{cleanup=fn();},scenario==='guest'?null:{id:'A'},{current:gate},v=>updates.push(['value',v]),v=>updates.push(['loading',v]),v=>updates.push(['error',v]),supabase,bounded,0,pane);return cleanup;};
+  if(scenario==='reopen'){
+   launch(null);launch('account');
+   assert.equal(calls.length,0);
+  }
   let write;if(scenario==='saving')write=gate.beginSave();
   const cleanup=launch();
-  if(scenario==='guest'||scenario==='saving'){assert.equal(calls.length,0);assert.deepEqual(updates,[]);write?.finish();continue;}
+  if(scenario==='guest'||scenario==='saving'){assert.equal(calls.length,0);assert.deepEqual(updates,[]);if(write){assert.ok(write.current());write.finish();}continue;}
   assert.equal(calls.length,1);assert.equal(calls[0].id,'A');assert.equal(gate.beginSave(),null);
+  if(scenario==='reopen'){
+   pending[0]({data:{id:'A',leaderboard_opt_in:true},error:null});
+   await new Promise(resolve=>setImmediate(resolve));
+   assert.deepEqual(updates.slice(-2),[['value',true],['loading',false]]);
+   cleanup();launch(null);
+   assert.equal(calls.length,1);
+   const close=launch();
+   assert.equal(calls.length,2);
+   assert.deepEqual(updates.slice(-3),[['value',null],['loading',true],['error','']]);
+   assert.equal(gate.beginSave(),null);
+   pending[1]({data:{id:'A',leaderboard_opt_in:false},error:null});
+   await new Promise(resolve=>setImmediate(resolve));
+   assert.deepEqual(updates.slice(-2),[['value',false],['loading',false]]);
+   close();
+   continue;
+  }
   if(scenario==='success')pending[0]({data:{id:'A',leaderboard_opt_in:false},error:null});
   if(scenario==='retired'||scenario==='superseded')cleanup();
   let next;if(scenario==='superseded'){next=launch();pending[1]({data:{id:'A',leaderboard_opt_in:true},error:null});}
@@ -228,7 +267,7 @@ test('visible privacy recovery reuses guarded refresh and removes event listener
  assert.ok(source.slice(start,end).endsWith(terminator),'privacy recovery effect boundary');
  assert.ok(start>=0&&end>start);
  const refreshStart=source.indexOf('  const refreshConsent = useCallback');
- const refreshEnd=source.indexOf('  useEffect(',refreshStart);
+ const refreshEnd=source.indexOf('  useLayoutEffect(',refreshStart);
  const gate=createStatsGoalRequests();gate.open();let revision=0;
  const refresh=new Function('useCallback','consentRequests','setConsentRevision',source.slice(refreshStart,refreshEnd)+'\nreturn refreshConsent;')(
   fn=>fn,{current:gate},fn=>{revision=fn(revision);});
@@ -237,7 +276,7 @@ test('visible privacy recovery reuses guarded refresh and removes event listener
   const target=prefix=>({addEventListener:(name,fn)=>listeners.set(prefix+name,fn),removeEventListener:(name,fn)=>{assert.equal(listeners.get(prefix+name),fn);listeners.delete(prefix+name);}});
   const window=target('w:'),document={...target('d:'),visibilityState:'visible'};
   let cleanup;
-  new Function('useEffect','user','pane','window','document','refreshConsent','subscribeVisibleRefresh',source.slice(start,end))(fn=>{cleanup=fn();},user,pane,window,document,refresh,(fn,w,d)=>subscribeVisibleRefresh(fn,w,d,()=>100));
+  new Function('useEffect','user','pane','window','document','refreshConsent','subscribeVisibleRefresh',source.slice(start,end))(fn=>{cleanup=fn();},user,pane,window,document,refresh,(fn,w,d)=>subscribeVisibleRefresh(fn,w,d,{now:()=>100}));
   if(!user||pane!=='privacy'){assert.equal(listeners.size,0);continue;}
   assert.equal(listeners.size,3);
   listeners.get('w:focus')();listeners.get('d:visibilitychange')();assert.equal(revision,1);

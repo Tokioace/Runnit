@@ -46,7 +46,7 @@ INSERT INTO public.runner_ranking_regions(user_id,country_code,city_id,city_name
  FROM public.users u WHERE EXISTS(SELECT 1 FROM public.duel_results r WHERE r.user_id=u.id);
 DO $seed$
 BEGIN
- IF (SELECT count(*) FROM runnit_private.beta_eligible_duels())<>5310
+ IF (SELECT count(*) FROM runnit_private.beta_eligible_duels())<>3560
  OR (SELECT count(*) FROM public.duel_results)<>10620
  OR (SELECT count(*) FROM public.users WHERE leaderboard_opt_in)<>122
  OR (SELECT count(*) FROM public.runner_ranking_regions)<>123
@@ -124,4 +124,4 @@ BEGIN
 END
 $self$;
 RESET ROLE;
-\echo [ranking-scale-summary] 5310 eligible duels, 123 participants, 122 opted in; output caps, own rank, regional parity and opt-out verified
+\echo [ranking-scale-summary] 3560 eligible duels, 123 participants, 122 opted in; output caps, own rank, regional parity and opt-out verified
