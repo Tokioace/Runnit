@@ -7,11 +7,11 @@
 .dark .st-timeline .st-readout + .st-lane[data-pair] {
   --pair-header:47px;--frame:calc(142px + var(--pair-header));padding-top:var(--pair-header);
 }
-/* Keep the inline player short on its side. In portrait give the
-   same 192px canvases more room without scaling their track anchors. */
+/* Leave room for the shorter silhouette at knee drive. Scale the lane
+   and its shadow together, keeping the same 192px canvas and anchors. */
 @media (orientation:portrait) {
   .dark .st-timeline .st-readout + .st-lane[data-pair] {
-    --frame:calc(var(--pair-header) + clamp(168px,min(25dvh,51vw),198px));
+    --frame:calc(var(--pair-header) + clamp(174px,min(25dvh,53vw),206px));
   }
 }
 .dark .st-pair-row {

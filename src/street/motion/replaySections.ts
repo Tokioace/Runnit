@@ -67,8 +67,9 @@ export function pairedSections(own:ReturnType<typeof sectionTimes>,other:ReturnT
   if(own.length!==4||other.length!==4)return []
   return own.map((row,i)=>{
     const a=row.duration,b=other[i].duration
-    const delta=a===null||b===null?0:raceCentiseconds(a)-raceCentiseconds(b)
-    return {...row,other:b,faster:delta<0?'own':delta>0?'other':null}
+    // Compare the visible clocks. A missing split is distinct from a displayed tie.
+    const delta=a===null||b===null?null:raceCentiseconds(a)-raceCentiseconds(b)
+    return {...row,other:b,gapCs:delta===null?null:Math.abs(delta),faster:!delta?null:delta<0?'own':'other'}
   })
 }
 

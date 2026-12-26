@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Auf [d857ca90](https://github.com/Tokioace/Runnit/actions/runs/52013135047) bestanden 3.198 Tests. Die [Browserprobe](https://github.com/Tokioace/Runnit/actions/runs/52013135010/job/160819939650) erreichte über alle drei Distanzen die Solo-Vorbereitung, bei 60 m auch nach dem Formularwechsel. Im [Abschnittsvergleich](docs/street-qa.md#abschnittsvergleich-im-replay) die aktuelle Führung in Metern und den Zeitgewinn im markierten Intervall getrennt prüfen. Beim Drehen, Weiterlaufen und nach Widerruf auf die Zuordnung der zwei Spuren achten.
+
 Im [Durchlauf auf bdb76121](https://github.com/Tokioace/Runnit/actions/runs/52011228050/job/160813853536) bestanden die vier Tasten bei 50 und 60 m. Beim zusätzlichen Wechsel zur Registrierung und zurück wurde die 60-m-Vorbereitung innerhalb von acht Sekunden nicht erreicht. [Bei jedem Wechsel](docs/street-qa.md#vom-demo-ziel-zum-ersten-solo) die Distanz im neu gewählten Formular prüfen. Zugangsdaten nur im synthetischen Test verwenden.
 
 Im [Browserlauf auf 772b2806](https://github.com/Tokioace/Runnit/actions/runs/52009148304/job/160807165144) schlug nach dem Loslassen am 50-m-Ziel die gemeinsame Platzprüfung bei 320 Pixeln fehl. Die [Aufnahmen des getrennten Durchlaufs](https://github.com/Tokioace/Runnit/actions/runs/52009148304/artifacts/17935799167) zeigen vier Tasten. Maßgeblich sind die Einzelmaße und Treffertests aus der [Bedienprobe](docs/street-qa.md#vom-demo-ziel-zum-ersten-solo). Alle vier Tasten auch gedrückt in voller Größe halten.

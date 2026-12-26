@@ -519,6 +519,28 @@ function quarters(distance,durations){
   return sectionTimes(replaySplits(trace,distance,trace.at(-1).ms),trace)
 }
 
+test('section gaps subtract the two displayed times and reverse only the faster lane',()=>{
+  for(const distance of [50,60,100]){
+    const a=quarters(distance,[3004,3205,3103,3105])
+    const b=quarters(distance,[3005,3104,3096,3105])
+    // 3.00 vs 3.01 and 3.21 vs 3.10. The third pair both display 3.10.
+    const gaps=(own,other)=>pairedSections(own,other).map(({gapCs,faster})=>[gapCs,faster])
+    assert.deepEqual(gaps(a,b),[[1,'own'],[11,'other'],[0,null],[0,null]])
+    assert.deepEqual(gaps(b,a),[[1,'other'],[11,'own'],[0,null],[0,null]])
+  }
+})
+
+test('a missing section on either or both lanes leaves only that comparison open',()=>{
+  const own=quarters(60,[2500,2500,2500,2500])
+  const other=quarters(60,[2800,2800,2800,2800])
+  own[0].duration=null
+  other[1].duration=null
+  own[2].duration=null
+  other[2].duration=null
+  const rows=pairedSections(own,other)
+  assert.deepEqual(rows.map(({gapCs,faster})=>[gapCs,faster]),[[null,null],[null,null],[null,null],[30,'own']])
+})
+
 test('strongest gain compares displayed times and returns the start of the runner’s section',()=>{
   for(const [distance,label] of [[50,'12,5–25'],[60,'15–30'],[100,'25–50']]){
     const own=quarters(distance,[3000,3104,3000,3000])
@@ -564,10 +586,32 @@ test('two-lane theatre compares matching sections, not cumulative leads',t=>{
     const html=render(t,{mode,ghost:opponent,onGhostClose:()=>{}})
     assert.match(html,/Abschnittszeiten im Vergleich/)
     assert.equal(html.match(/data-faster="true"/g).length,4)
-    assert.ok(html.includes('0–15 Meter. Du 1,50 s, '+name+' 2,50 s. Du schneller.'))
-    assert.ok(html.includes('15–30 Meter. Du 2,50 s, '+name+' 2,00 s. '+name+' schneller.'))
-    assert.ok(html.includes('45–60 Meter. Du 1,50 s, '+name+' 1,80 s. Du schneller.'))
+    assert.ok(html.includes('aria-label="0–15 Meter. Du 1,50 s, '+name+' 2,50 s. Du 1,00 s schneller. Zum Abschnitt springen"'))
+    assert.ok(html.includes('aria-label="15–30 Meter. Du 2,50 s, '+name+' 2,00 s. '+name+' 0,50 s schneller. Zum Abschnitt springen"'))
+    assert.ok(html.includes('aria-label="45–60 Meter. Du 1,50 s, '+name+' 1,80 s. Du 0,30 s schneller. Zum Abschnitt springen"'))
     assert.doesNotMatch(html,/Schnellste Zeit/)
+  }
+})
+
+test('spoken gaps match the section labels across a rounding boundary from either side',t=>{
+  const trace=first=>[0,first,4000,6000,8000].map((ms,i)=>({ms,m:i*15}))
+  for(const [own,rival,expected] of [[2004,2005,'Du'],[2005,2004,'Rivale']]){
+    const html=render(t,{mode:'duel',points:trace(own),ms:8000,ghost:{timeMs:8000,points:trace(rival)},onGhostClose:()=>{}})
+    assert.ok(html.includes(expected+' 0,01 s schneller. Zum Abschnitt springen'))
+    assert.ok(html.includes('15–30 Meter. Du 2,00 s, Rivale 2,00 s. Zeitgleich. Zum Abschnitt springen'))
+  }
+})
+
+test('the active comparison follows the runner’s split even when the other lane is behind',t=>{
+  for(const [current,label,summary] of [
+    [1499,'0–15','Du 1,00 s schneller'],
+    [1500,'15–30','Rivale 0,50 s schneller'],
+    [7500,'45–60','Du 0,30 s schneller']
+  ]){
+    const html=render(t,{mode:'duel',ghost:opponent,ownTime:{current},onGhostClose:()=>{}})
+    assert.ok(html.includes(label+' m <strong>'+summary+'</strong>'))
+    const active=html.match(/<button[^>]*aria-current="step"[^>]*>/g)
+    assert.ok(active.some(tag=>tag.includes('aria-label="'+label+' Meter.')))
   }
 })
 
@@ -576,12 +620,14 @@ test('interpolated sections never award a tie or a missing measurement',t=>{
   const html=render(t,{mode:'ghost',ghost:sparse,onGhostClose:()=>{}})
   assert.doesNotMatch(render(t,{mode:'ghost',ghost:sparse}),/st-gain/)
   assert.equal(html.match(/Vergleich offen\. Zu wenige Messpunkte/g)?.length,2)
+  assert.ok(html.includes('0–15 m <strong>Teilzeit fehlt</strong>'))
   assert.ok(html.includes('45–60 Meter. Du 1,50 s, Ghost ohne Teilzeit. Vergleich offen. Zu wenige Messpunkte.'))
   assert.ok(html.includes('0–15 Meter. Du 1,50 s, Ghost ohne Teilzeit. Vergleich offen. Zu wenige Messpunkte.'))
   assert.match(html,/<button[^>]+aria-label="0–15 Meter[^>]*><span>0–15 m<\/span><b data-faster="false">1,50 s<\/b><b data-faster="false">Lücke<\/b>/)
   const close=structuredClone(opponent)
   close.points[2].ms=1503
   const tied=render(t,{mode:'duel',ghost:close,onGhostClose:()=>{}})
+  assert.ok(tied.includes('0–15 m <strong>Zeitgleich</strong>'))
   assert.ok(tied.includes('0–15 Meter. Du 1,50 s, Rivale 1,50 s. Zeitgleich.'))
   assert.doesNotMatch(render(t,{mode:'duel',onGhostClose:()=>{}}),/st-pair-times/)
 })

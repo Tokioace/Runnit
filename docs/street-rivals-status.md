@@ -4,7 +4,15 @@ Stand 26. Dezember 2026 · Einstieg und Kontoverlauf · Branch `experiment/runni
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Abschnittsvergleich im Replay
+
+Bei 5,25 s in der [bisherigen Browseraufnahme](https://github.com/Tokioace/Runnit/actions/runs/52013135010/artifacts/17938111468) lag Zak 4,7 m vorn. Für 15–30 m brauchte er 2,90 s und sein Rivale 1,58 s. Die Zeile über den Teilzeiten nennt jetzt den Abschnitt und den Zeitgewinn. Der Abstand in Metern bleibt bei der Uhr. Das schmale Hochformat ordnet die Namen jedem Spaltenpaar zu.
+
+Der [Vergleich](street-qa.md#abschnittsvergleich-im-replay) verwendet die beiden sichtbaren Hundertstelwerte. Gleichstand und fehlende Messpunkte bleiben getrennt. Die Auswahl folgt dem eigenen Lauf. Das verändert weder die gespeicherten Zeiten noch die Wertung. Lesbarkeit und Bedienung auf echten Geräten sowie die Wirkung auf spätere Trainings sind offen.
+
 ## Vom Demo-Ziel zum ersten Solo
+
+Der [Browserlauf auf d857ca90](https://github.com/Tokioace/Runnit/actions/runs/52013135010/job/160819939650) erreichte nach simulierter Anmeldung für 50, 60 und 100 m die passende Vorbereitung ohne GPS. Bei 60 m wurde von der Anmeldung zur Registrierung und zurück gewechselt. Die Hauptaktion und die drei Wiedergabetasten blieben auch nach der Drehung bei großer Schrift erreichbar.
 
 In der [Einzelmessung auf bdb76121](https://github.com/Tokioace/Runnit/actions/runs/52011228050/job/160813853536) blieb die Haupttaste bei 48 Pixeln, alle drei weiteren Tasten bei 44 Pixeln. Bei 50 m auf 320 Pixeln mit beiden Schriftgrößen und bei 60 m auf 390 Pixeln gab es an den Tasten keinen Überlauf. Die 50-m-Vorbereitung wurde erreicht. Bei 60 m blieb die erwartete Weiterleitung nach dem Formularwechsel aus. Beide Formulare zeigen dieselbe Distanz. Die Probe wartet jetzt auf den jeweils benannten Bereich und prüft die Testantwort vor der Weiterleitung.
 

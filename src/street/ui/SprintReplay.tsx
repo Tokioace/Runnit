@@ -196,6 +196,16 @@ function ReplayTimeline({points,distance,ms,ghost,rivalLook,externalGhost,userId
     ?pairedSections(sections,sectionTimes(replaySplits(ghost.points,distance,ghost.timeMs),ghost.points))
     :[],[pair,ghost,distance,sections])
   const gain=useMemo(()=>strongestGain(paired),[paired])
+  const rivalLabel=mode==='duel'?'Rivale':'Ghost'
+  // The section compares two complete recorded intervals, even if the
+  // runner with the faster split is still behind on the playback clock.
+  const comparisons=useMemo(()=>paired.map(row=>{
+    const {duration,other,gapCs,faster}=row
+    const lead=gapCs===null?'Teilzeit fehlt':!gapCs?'Zeitgleich':
+      (faster==='own'?'Du':rivalLabel)+' '+formatRaceTime(gapCs*10)+' schneller'
+    return {...row,lead,a:duration===null?null:formatRaceTime(duration),b:other===null?null:formatRaceTime(other)}
+  }),[paired,rivalLabel])
+  const currentSection=comparisons.find((row,i)=>elapsed>=row.from&&(elapsed<row.to||i===3))
   const sectors=useMemo(()=>{
     if(paired.length)return []
     const rows=sections.flatMap(row=>row.duration===null?[]:[{...row,duration:row.duration}])
@@ -221,7 +231,6 @@ function ReplayTimeline({points,distance,ms,ghost,rivalLook,externalGhost,userId
   const frame=pair?.at(elapsed)
   const course=onCourse?courseReplayFrame(points,stops,elapsed):null
   const m=course?.m??frame?.ownM??launch?.metersAt(elapsed)??atTime(points,elapsed)
-  const rivalLabel=mode==='duel'?'Rivale':'Ghost'
   const progress=lanePosition(m,distance,elapsed>=ms)
   const position=pair&&frame?comparisonLabel(pair,frame,elapsed,rivalLabel):canExpand?progress.label:course?.label??replayDistance(m)
   const spokenPosition=canExpand&&!pair?progress.spoken:position
@@ -343,14 +352,15 @@ function ReplayTimeline({points,distance,ms,ghost,rivalLook,externalGhost,userId
         <div role="status" className="sr-only">{stamp<0&&loading?'3D-Start wird geladen.':''}</div>
         <div className="st-clock" data-set={stamp<0} data-pair={!!pair} data-long={longClock??undefined}><b>{clockTime}</b><span>{stamp<0?(loading?'3D lädt …':ready<.45?'Startposition':'Fertig'):position}</span></div>
         {controls}
-        {paired.some(row=>row.duration!==null||row.other!==null)&&
+        {currentSection&&comparisons.some(row=>row.a||row.b)&&
           <section className="st-sectors st-pair-times" aria-label="Abschnittszeiten im Vergleich">
-            <div><h3>Abschnitt</h3><span>Du</span><span>{rivalLabel}</span></div>
-            {paired.map(({label,from,to,duration,other,faster},i)=>{
-              const a=duration===null?null:replayTime(duration)
-              const b=other===null?null:replayTime(other)
-              const lead=faster==='own'?'Du schneller':faster?rivalLabel+' schneller':duration===null||other===null?'Vergleich offen. Zu wenige Messpunkte':'Zeitgleich'
-              return <button type="button" key={label} aria-current={elapsed>=from&&(elapsed<to||i===3)?'step':undefined}
+            <h3 className="st-pair-insight">{currentSection.label} m <strong>{currentSection.lead}</strong></h3>
+            <div><small>Abschnitt</small><span>Du</span><span>{rivalLabel}</span>
+              <i aria-hidden>Du</i><i aria-hidden>{rivalLabel}</i></div>
+            {comparisons.map(row=>{
+              const {label,from,a,b,faster}=row
+              const lead=row.gapCs===null?'Vergleich offen. Zu wenige Messpunkte':row.lead
+              return <button type="button" key={label} aria-current={row===currentSection?'step':undefined}
                 aria-label={label+' Meter. Du '+(a??'ohne Teilzeit')+', '+rivalLabel+' '+(b??'ohne Teilzeit')+'. '+lead+'. Zum Abschnitt springen'}
                 onClick={()=>jump(from)}>
                 <span>{label} m</span>

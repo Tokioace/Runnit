@@ -1487,14 +1487,48 @@ function sharedDuelReplay(duel,results,output){
     assert.deepEqual(await comparison.locator('div span').allTextContents(),['Du','Rivale'])
     assert.equal(await rows.count(),4)
     await inspectReplayControls(theater)
-    for(const [laneIndex,id] of ids.entries()){
-      for(const [i,{cs}] of quarters(id).entries()){
+    const sections=ids.map(quarters)
+    for(const [laneIndex,track] of sections.entries()){
+      for(const [i,{cs}] of track.entries()){
         const expected=(cs/100).toFixed(2).replace('.',',')+' s'
         assert.equal(await rows.nth(i).locator('b').nth(laneIndex).textContent(),expected)
       }
     }
-    assert.ok(await comparison.evaluate(el=>[...el.querySelectorAll('button,b')].every(cell=>
-      cell.scrollWidth<=cell.clientWidth+1&&cell.getBoundingClientRect().right<=el.getBoundingClientRect().right)))
+    async function checkSections(ms){
+      const i=sections[0].findLastIndex(row=>row.from<=ms)
+      const {label,cs}=sections[0][i],delta=sections[1][i].cs-cs
+      assert.notEqual(delta,0)
+      assert.equal(await rows.nth(i).getAttribute('aria-current'),'step')
+      assert.equal(await comparison.locator('.st-pair-insight').textContent(),
+        label+' '+(delta>0?'Du':'Rivale')+' '+(Math.abs(delta)/100).toFixed(2).replace('.',',')+' s schneller')
+      await comparison.evaluate(async panel=>{
+        await document.fonts.ready
+        const box=panel.getBoundingClientRect(),range=document.createRange()
+        const header=panel.querySelector('.st-pair-insight')
+        const names=[...panel.querySelectorAll('div > *')].filter(node=>node.getClientRects().length)
+        const compactGrid=innerHeight<=620&&innerWidth<=innerHeight
+        const expected=compactGrid?'Du Rivale Du Rivale':'Abschnitt Du Rivale'
+        if(names.map(node=>node.textContent).join(' ')!==expected||
+          [header,...names].some(node=>node.scrollWidth>node.clientWidth+1))
+          throw Error('Missing or clipped section labels at '+innerWidth)
+        for(const row of panel.querySelectorAll('button')){
+          const r=row.getBoundingClientRect()
+          if(r.height<44||r.left<box.left||r.right>box.right||row.scrollWidth>row.clientWidth+1||
+            !row.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)))
+            throw Error('Unreachable section at '+innerWidth+': '+row.textContent)
+          for(const cell of row.querySelectorAll('span,b')){
+            range.selectNodeContents(cell)
+            if(cell.firstElementChild?.matches('svg'))range.setStartAfter(cell.firstElementChild)
+            const bounds=cell.getBoundingClientRect(),text=range.getBoundingClientRect()
+            // React can render the distance and unit in separate text nodes.
+            if(!text.width||bounds.left<r.left-1||bounds.right>r.right+1||
+              [...range.getClientRects()].some(line=>line.top>text.top+1)||
+              text.left<bounds.left-1||text.right>bounds.right+1||cell.scrollWidth>cell.clientWidth+1)
+              throw Error('Clipped section at '+innerWidth+': '+cell.textContent)
+          }
+        }
+      })
+    }
     // Locate the interpolated crossover independently of the bookmark.
     // The host is behind at 5.25 s and clearly ahead at 7.6 s.
     const delta=t=>atTime(runs.get(host).points,t)-atTime(runs.get(peer).points,t)
@@ -1632,6 +1666,7 @@ function sharedDuelReplay(duel,results,output){
       assert.equal(Number(await clock.inputValue()),t)
       const positions=await Promise.all(sides.map(side=>side.evaluate(el=>Number(el.dataset.m))))
       assert.ok(positions.every((m,i)=>Math.abs(m-atTime(runs.get(ids[i]).points,t))<.001))
+      if(t===chase)await checkSections(t)
       if(t===passMs){
         assert.ok(Math.abs(positions[0]-positions[1])<.01)
         assert.equal(await theater.locator('.st-clock span').textContent(),'Gleichauf')
@@ -1653,8 +1688,9 @@ function sharedDuelReplay(duel,results,output){
               await checkPassHeader()
               assert.equal((await pausedPass()).ms,passMs)
               await review(page,'duel-expanded-pass-'+width+'-large')
+              await checkSections(passMs)
               const labels=await theater.evaluate(dialog=>{
-                const names=dialog.querySelectorAll('.st-pair-label strong,.st-pair-times h3')
+                const names=dialog.querySelectorAll('.st-pair-label strong,.st-pair-insight')
                 return Array.from(names,node=>{
                   const range=document.createRange()
                   range.selectNodeContents(node.firstChild)
