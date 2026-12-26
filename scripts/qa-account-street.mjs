@@ -761,6 +761,7 @@ async function inspectGhostMenu(menu,seed){
       return failures
     })
     assert.deepEqual(blocked,[],'Ghost controls at 125% font size, width '+width+': '+JSON.stringify(blocked))
+    await checkReactionTest(menu,60)
   }
   await type.evaluate(el=>el.remove())
   await menu.setViewportSize({width:390,height:844})
@@ -794,8 +795,28 @@ async function inspectGhostMenu(menu,seed){
       replayDelay=Promise.withResolvers()
       try{
         await open.tap()
-        await menu.getByRole('button',{name:'Laden abbrechen',exact:true}).tap()
+        const cancel=menu.getByRole('button',{name:'Laden abbrechen',exact:true})
+        await cancel.waitFor()
+        const largeText=await menu.addStyleTag({content:'html{font-size:125% !important}'})
+        await menu.setViewportSize({width:568,height:320})
+        await menu.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
+        await captureGhost(menu,'aero-cancel-large-568')
+        assert.ok(await cancel.evaluate(el=>{
+          const dock=document.querySelector('.aero-base').getBoundingClientRect().top
+          const r=el.getBoundingClientRect()
+          const start=document.querySelector('.sr-race-setup .aero-cta').getBoundingClientRect()
+          const badge=el.querySelector('strong').getBoundingClientRect()
+          return r.top>=0 && r.height>=44 && r.bottom<=dock && start.bottom<=dock &&
+            el.scrollWidth<=el.clientWidth && badge.right<=r.right &&
+            el.contains(document.elementFromPoint(badge.left+badge.width/2,badge.top+badge.height/2))
+        }),'Replay cancellation hidden after rotation')
+        await cancel.tap()
+        await open.waitFor()
+        assert.ok(await open.evaluate(el=>document.activeElement===el),'Lost replay focus on cancellation')
         assert.equal(await dialog.count(),0)
+        await largeText.evaluate(el=>el.remove())
+        await menu.setViewportSize({width,height})
+        console.log('Rotated pending Ghost, cancelled at large type and retained replay focus')
       }finally{
         replayDelay.resolve()
         replayDelay=undefined

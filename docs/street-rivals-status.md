@@ -14,6 +14,8 @@ Der Hinweis belegt im Menü den Platz des Logos. Die Kopfzeile kann bei größer
 
 Bei 568 × 320 mit vergrößerter Schrift verdeckte die Navigation im [ersten Querbild mit Coach](https://github.com/Tokioace/Runnit/actions/runs/51925086871/artifacts/17903442940) fast die gesamte Vorbereitung. Bei gespeichertem Ghost rücken Reaktionstest und Vorschau auf kurzen Querbildschirmen unter die Distanzwahl. Die freie Bahnlänge steht neben ihnen. Der [Test](street-qa.md#sprintvorbereitung) prüft auch die Bedienflächen und den Umbruch der Ghost-Bezeichnung.
 
+Auf den [kleinen und breiten Querbildern bei 11b5dfd1](https://github.com/Tokioace/Runnit/actions/runs/51928557607/artifacts/17904694888) bleiben die Vorbereitung und die Distanzwahl vollständig sichtbar. Das Blitzsymbol hatte im Querformat noch 15 statt 16 Pixel Breite. Die Größenprüfung gilt nun auch für die große Schrift. Beim Wechsel ins Querformat während des Ladens muss das längere „Abbrechen“ neben der lokalen Zeit Platz finden.
+
 ## Folgelauf auf Home
 
 Home und „Meine Läufe“ fragen die 13 auf beiden Serverständen vorhandenen Trainingsfelder direkt ab. In der [simulierten Kontositzung](../tests/runnerHistoryScope.test.mjs) reicht dafür eine Trainingsabfrage. Die Ansicht mit Beschleunigung benötigt zwei, wenn das optionale Feld fehlt. Beide Wege liefern dieselben Zeiten und Unterbrechungsmerkmale. Ladezeiten auf iPhones sind offen.
