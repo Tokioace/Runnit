@@ -4,7 +4,7 @@ import { duelComparison, formatRaceSeconds } from '../src/lib/raceTimeDisplay.ts
 import { decodeGhost } from '../src/lib/sprintGhost.ts'
 import { atTime } from '../src/street/geometry.ts'
 import { inboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
-import { parseLook,visorStyle } from '../src/street/motion/settings.ts'
+import { isRunnerImage,parseLook,visorStyle } from '../src/street/motion/settings.ts'
 import { comicModel } from '../src/street/motion/studio/comicModel.ts'
 import { createHash } from 'node:crypto'
 import { teamLook,teamColors } from '../src/street/motion/studio/teamLook.ts'
@@ -1196,9 +1196,15 @@ function sharedDuelReplay(duel,results,output){
       img.src=art.body
       await img.decode()
       if(img.naturalWidth!==352||img.naturalHeight!==752)return null
-      return art.look
+      return {look:art.look,body:art.body}
     },actor)
-    assert.deepEqual(saved,sharedLook(actor))
+    assert.deepEqual(saved?.look,sharedLook(actor))
+    // Keep the synthetic source separate from the scaled, recompressed
+    // screenshot. Never export storage keys, session details or traces.
+    const prefix='data:image/webp;base64,'
+    assert.ok(isRunnerImage(saved.body)&&saved.body.startsWith(prefix))
+    await writeFile(resolve(output,'../duel-profile-source-'+name.toLowerCase()+'.webp'),
+      Buffer.from(saved.body.slice(prefix.length),'base64'))
     await review(page,'duel-profile-'+name.toLowerCase())
   }
   // Use the two existing guest visits. At 5.25 s the upper lane is

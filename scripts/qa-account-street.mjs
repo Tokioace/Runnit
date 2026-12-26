@@ -134,6 +134,21 @@ async function checkHomeJourney(context,errors){
         await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
       })
       assert.ok(await view.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Overflow on '+scene+' '+width)
+      if(scene==='stadium'){
+        const lanes=await view.locator('.demo-local-pacer').evaluateAll(nodes=>nodes.map(el=>{
+          const box=el.getBoundingClientRect()
+          return {top:box.top,bottom:box.bottom,lane:el.dataset.runner}
+        }))
+        assert.deepEqual(lanes.map(l=>l.lane),['ghost','self'])
+        assert.ok(lanes.every(l=>l.bottom>l.top))
+        assert.ok(lanes[0].bottom<=lanes[1].top,'Overlapping stadium lanes at '+width)
+        assert.ok(await view.locator('.sr-preview').evaluate(async el=>{
+          const arena=new Image()
+          arena.src='/street/intro-arena.webp'
+          await arena.decode()
+          return ['::before','::after'].every(part=>getComputedStyle(el,part).backgroundImage.includes(arena.src))
+        }))
+      }
       await captureGhost(view,'aero-'+scene+'-'+width)
     }
     await view.setViewportSize({width:390,height:844})

@@ -76,7 +76,7 @@ test('Account projection excludes interrupted training, archived duels and pendi
     {...ghost,id:'two',created_at:stamp(5),run_state:'stopped',elapsed_ms:null},
     {...ghost,id:'three',created_at:stamp(6),run_state:'finished',interrupted:true,elapsed_ms:7900},
   ],now);
-  assert.equal(profile.records[60],7900,'Do not erase a historical time from the profile')
+  assert.equal(profile.records[60],7900,'Do not erase a historical time from the profile');
   const snapshot = structuredClone(profile);
   const state = monthCup(profile.recent,60,now);
   assert.deepEqual(state.dates,[1,4]);

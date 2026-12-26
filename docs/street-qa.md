@@ -15,6 +15,14 @@ Die automatischen Prüfungen in `qa-account-street.mjs` verwenden ausschließlic
 3. Ein alter Eintrag mit Zielzeit und gleichzeitiger Unterbrechung bleibt im Verlauf, löst aber weder eine neue Zielflagge noch einen Pokaltag aus. Die vorhandenen XP bleiben erhalten.
 4. Die Startseite mit eigener Kleidung, ohne gespeichertes Porträt und ohne WebGL2-API laden. Das Ersatzzeichen muss erscheinen. Kein Modell darf abgerufen werden. Vorhandene Bilder und die beiden Standardporträts bleiben nutzbar. Die Browserprobe simuliert die fehlende API, sie misst keine Ladezeit auf dem iPhone.
 
+## Stadion und Profilbilder
+
+Auf der Startseite ohne Anmeldung die Stadion-Demo wählen. Bei reduzierter Bewegung muss die Kulisse zum Stadion passen. Auf 320 und 390 Pixeln die Demo pausieren und die beiden getrennten Bahnen, die Zeit und die Rückkehr zur gewählten Distanz kontrollieren. Auf dem iPhone zusätzlich den Wechsel zwischen 3D und der statischen Ansicht prüfen.
+
+Die isolierte 60-m-Probe legt für Zak und Zoe jeweils das originale WebP der fiktiven Figur aus dem Creator und ein Bildschirmfoto ab. Die Bildquelle muss mit dem im Profil gezeigten Bild übereinstimmen und 352 × 752 Pixel haben. Bei unscharfen Kanten zuerst die Quelle mit dem verkleinerten Bildschirmfoto vergleichen. Keine echten Konten verwenden.
+
+**Vorschlag für eine freiwillige Nutzerprobe.** 20 Personen sehen die Startseite erstmals auf dem iPhone. Nach 30 Sekunden bewerten sie den ersten Eindruck von 1 bis 5. Festhalten, wie viele ohne Hilfe die Demo finden. Erst am achten Tag anonym nach einer freiwilligen Rückkehr an Tag sieben fragen. Auch Profil oder Demo zählen. Keine Erinnerung, keine neue Telemetrie und kein vorgeschriebener Lauf. Jeweils die Zahl der Wertungen ab 4, der selbstständigen Einstiege und der gemeldeten Rückkehrer bezogen auf alle Teilnehmenden berichten. Fehlende Antworten getrennt nennen. Diese Probe liefert einen ersten Hinweis auf die Nutzung, keinen Nachweis für eine bestimmte Ursache.
+
 ## Neues Konto nach der Wiederherstellung
 
 Auf der isolierten PostgreSQL-17-Instanz prüft `test_sprint_new_runner.sql` nach dem letzten Neustart die Profilanlage durch den Auth-Dienst. Das neue Testkonto hat keinen Anzeigenamen. Es erhält einen neutralen Namen und nimmt nicht automatisch an der Rangliste teil. Die zwei übernommenen Laufverläufe bleiben privat.

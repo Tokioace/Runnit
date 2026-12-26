@@ -392,12 +392,38 @@ body:has(.demo-dialog[open]) {overflow:hidden}
   width:min(98vw,480px);height:min(37dvh,80vw);left:50%;top:36%;
   transform:translateX(-50%)!important;aspect-ratio:auto;
 }
-.demo-pacer[data-stadium=true] .demo-local-pacer{height:61%;top:40%}
+.demo-pacer[data-stadium=true] .demo-local-pacer{height:49%;top:51%}
 .demo-pacer[data-stadium=true] .demo-local-pacer[data-runner=ghost]{
   top:0;opacity:.82;filter:drop-shadow(0 0 4px #00d9ff)
 }
 .demo-pacer[data-stadium=true]:has(.demo-local-pacer)::before,
 .demo-pacer[data-stadium=true]:has(.demo-local-pacer)+.demo-road{display:none}
+/* Keep the static and low-power camera on the actual blue track. The
+   skyline occupies the top 71% of the same original used in the replay.
+   Split it at the rail so both sets of shoes land below the horizon. */
+@media (max-width:539px),(min-height:501px){
+  .dark .sr-preview[data-sprint=running]:has(.demo-pacer[data-stadium=true] .demo-local-pacer){
+    --arena-width:max(125%,94dvh);
+    background:#031835;
+  }
+  .sr-preview:has(.demo-pacer[data-stadium=true] .demo-local-pacer)::before,
+  .sr-preview:has(.demo-pacer[data-stadium=true] .demo-local-pacer)::after{
+    content:"";position:absolute;inset-inline:0;z-index:-2;pointer-events:none;
+  }
+  .sr-preview:has(.demo-pacer[data-stadium=true] .demo-local-pacer)::before{
+    inset-block:0 55%;
+    background:linear-gradient(#001331ed,#002453a6 53%,transparent 87%),
+      url('/street/intro-arena.webp') center top / var(--arena-width) 141%;
+  }
+  .sr-preview:has(.demo-pacer[data-stadium=true] .demo-local-pacer)::after{
+    inset-block:calc(45% - 1px) 15%;
+    background:linear-gradient(transparent 38%,#012f6559 68%,#031835 100%),
+      url('/street/intro-arena.webp') center bottom / var(--arena-width) 345%;
+  }
+  .sr-preview .demo-pacer[data-stadium=true]:has(.demo-local-pacer){
+    height:min(39dvh,88vw);top:34%;
+  }
+}
 @media (min-width:540px) and (max-height:500px){
   .sr-preview .demo-pacer[data-stadium=true]:has(.demo-local-pacer){
     width:41vw;height:min(62dvh,35vw);left:21vw;top:14%

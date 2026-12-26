@@ -6,6 +6,8 @@ Stand 25. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-
 
 ## Stadion-Demo und Monatspokal
 
+Bei reduzierter Bewegung zeigt die Demo im Hochformat zwei getrennte Bahnen vor der Stadionkulisse. Die [Bildkontrolle](street-qa.md#stadion-und-profilbilder) vergleicht bei beiden Testkonten das gespeicherte Bild mit der verkleinerten Profilansicht. Die Aufnahmen zur ersten Überarbeitung von Einstieg, Ziel und Pokal stammen aus [d178b310](https://github.com/Tokioace/Runnit/actions/runs/51866081813).
+
 Gäste können über Home eine [Stadion-Demo](street-qa.md#stadion-demo-und-monatspokal) in der gewählten Distanz öffnen. Im Konto markieren Zielflaggen eigene Bestzeiten. Der private Monatspokal zählt pro Distanz bis zu drei verschiedene lokale Lauftage aus dem geladenen Verlauf. Wiederholungen am selben Tag ändern nur die mögliche Bestzeit. Der Pokal vergibt keine XP und ändert keine Rangliste. Die Darstellung auf echten Geräten und die langfristige Nutzung sind noch offen.
 
 Der [Zieleinlauf](street-qa.md#monatspokal-nach-dem-solo-ziel) führt nach bestätigter privater Solo-Speicherung direkt zum Monatspokal in Runner DNA. Die Bestätigung zeigt einen Haken. Ein zusätzlicher Lauftag wird dort nicht vorweggenommen. Bei fehlender WebGL2-API lädt die Porträtansicht für einen eigenen Look ohne Bild kein 3D-Modell. Ein zeitlicher Vorteil auf dem iPhone wurde noch nicht gemessen.
