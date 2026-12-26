@@ -4,6 +4,7 @@ import { Crown, Trophy, Volume2, VolumeX, Clapperboard, Camera, Pause, Play, Rot
 import { raceSoundAllowed, sharedRaceAudioContext } from '../../lib/arcadeRaceAudio'
 import { startCall, announce } from '../motion/announcer'
 import { requestedSprint } from '../../lib/sprintDistance'
+import { raceForeground } from '../../lib/raceForeground'
 import type { Point } from '../geometry'
 import type { TrackAthlete } from '../motion/studio/teamStadium'
 import { profileLook, matchesArt, type Look } from '../motion/settings'
@@ -238,11 +239,23 @@ function Playback({distance,path,userId,exit,trial}:PreviewProps & {exit:()=>voi
   const end=3000+runMs+reaction
   // A paused scrub can inspect the precise finish frame without leaving the film.
   const finished=time>=end&&!(photo&&paused)
-  const offerSolo=finished&&!trial&&!path&&(guestDemo||(state?.fromPicker===true&&state.fromSoloPicker===true))
+  const offerSolo=guestDemo||(finished&&!trial&&!path&&state?.fromPicker===true&&state.fromSoloPicker===true)
   const counting=time<3000
+  const countdownVoice=useRef<()=>void>()
   useLayoutEffect(()=>{
     if(paused||finished||entry)return
+    const foreground=raceForeground()
+    // Capacitor can suspend a still-visible WebView. Drop this clock
+    // immediately, even when pause and resume arrive in the same task.
+    const interrupt=()=>{
+      if(foreground.visible())return
+      cancelAnimationFrame(frame)
+      countdownVoice.current?.()
+      countdownVoice.current=undefined
+      pause(true)
+    }
     let frame=0
+    if(!foreground.visible())return interrupt()
     const start=performance.now()
     const offset=position.current
     let last=start
@@ -255,17 +268,17 @@ function Playback({distance,path,userId,exit,trial}:PreviewProps & {exit:()=>voi
       }
       if(next<end)frame=requestAnimationFrame(tick)
     }
-    const hide=()=>{if(document.hidden)pause(true)}
-    document.addEventListener('visibilitychange',hide)
+    const unsubscribe=foreground.subscribe(interrupt)
     frame=requestAnimationFrame(tick)
-    return ()=>{cancelAnimationFrame(frame);document.removeEventListener('visibilitychange',hide)}
+    return ()=>{cancelAnimationFrame(frame);unsubscribe()}
   },[paused,finished,end,photo,entry])
   useEffect(()=>{
-    if(entry||paused||!sound||finished||photo||position.current>=3000)return
+    if(entry||paused||!sound||finished||photo||position.current>=3000||!raceForeground().visible())return
     const ctx=sharedRaceAudioContext()
     if(!ctx)return
     const goAt=ctx.currentTime+(3000-position.current)/1000
-    return startCall(ctx,goAt,full&&position.current===0)
+    countdownVoice.current=startCall(ctx,goAt,full&&position.current===0)
+    return ()=>{countdownVoice.current?.();countdownVoice.current=undefined}
   },[entry,paused,sound,finished,photo,full])
   const clipDuration=1500
   const finishClip=end-clipDuration
@@ -297,6 +310,14 @@ function Playback({distance,path,userId,exit,trial}:PreviewProps & {exit:()=>voi
   const clock=seconds.toFixed(photo&&!finished?3:2).replace('.',',')
   const sprintClock=phase==='running'&&!entry&&!trial&&!path&&!photo
   const timer=<div className="runnit-ghost-timer">{clock}<small> s</small></div>
+  const progressBar=<div className={trial?"sr-only":"runnit-ghost-progress"} role="progressbar" aria-label="Vorschau" aria-valuenow={Math.floor(progress*100)}>
+    <span style={{width:progress*100+'%'}}/>
+  </div>
+  const range=<>
+    {!trial&&<div className="demo-ends"><span>{path?'Start':'0 m'}</span>
+      <span>{path?'Ziel':total+' m'}</span></div>}
+    {progressBar}
+  </>
   function audioButton(){
     if(!sound)primeStadium()
     if(sound)trial?.stopGo()
@@ -396,13 +417,9 @@ function Playback({distance,path,userId,exit,trial}:PreviewProps & {exit:()=>voi
         <span>Du</span><div><i style={{width:progress*100+'%'}}/></div>
         <span>{challenge?.ghost.name??'Ghost'}</span><div><i style={{width:duel.rival*100+'%'}}/></div>
       </div>}
-      {!trial&&<div className="demo-ends"><span>{path?'Start':'0 m'}</span>
-        <span>{path?'Ziel':total+' m'}</span></div>}
-      <div className={trial?"sr-only":"runnit-ghost-progress"} role="progressbar" aria-label="Vorschau" aria-valuenow={Math.floor(progress*100)}>
-        <span style={{width:progress*100+'%'}}/>
-      </div>
+      {sprintClock?<div className="demo-range">{range}</div>:range}
     </>}
-    <footer data-guest={guestDemo&&finished||undefined}>
+    <footer data-guest={guestDemo&&finished||undefined} data-guest-solo={guestDemo&&!finished||undefined}>
       <p>{trial?finished?<span className="gt-total">
         {!challenge&&<span className="gt-medals">
           <span aria-hidden="true">{ghosts.map(({name},i)=><Crown key={name} size={14} fill={i<trial.crowns?'currentColor':'none'}/>)}</span>
@@ -422,9 +439,10 @@ function Playback({distance,path,userId,exit,trial}:PreviewProps & {exit:()=>voi
       {/* A press begun on Pause must not activate Replay on release after the finish. */}
       {!entry&&!(trial&&finished)&&(finished?<button key="replay" className={path?'aero-cta':'aero-button'} onClick={()=>seek(0,false)}><RotateCcw/>{guestDemo?'Replay':'Nochmal ansehen'}</button>
         :<button key="pause" className="aero-button" onClick={()=>{trial?.stopGo();pause(!paused)}}>{paused?<><Play/>Fortsetzen</>:<><Pause/>Pause</>}</button>)}
-      {/* Guest Home has no picker to return to. Carry only the public distance,
-          never the demo clock. A new key keeps an earlier exit press separate. */}
-      {offerSolo?<button key="solo" className="aero-button" aria-label={'Zum Solo über '+distance+' m'}
+      {/* Only carry the distance. A press on the running layout must
+          not follow the button when the finish controls replace it. */}
+      {offerSolo?<button key={finished?'solo':'solo-preview'} className="aero-button" aria-label={'Zum Solo über '+distance+' m'}
+        aria-description={guestDemo?'Öffnet die Rennwahl. Zum Laufen ist eine Anmeldung nötig.':undefined}
         onClick={guestDemo?()=>go('/races?mode=solo&distance='+distance,{replace:true,state:{fromDemoSolo:true}}):exit}>
         Zum Solo
       </button>:trial&&!finished&&!photo?<button className="aero-button" onClick={()=>{trial.stopGo();seek(end,false)}}>

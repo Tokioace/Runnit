@@ -50,7 +50,8 @@
 .dark button.st-pair-label * {pointer-events:none}
 .dark button.st-pair-label strong {
   display:flex;align-items:center;gap:3px;margin:0 0 2px -4px;padding:2px 5px;
-  border-radius:9px;font-size:.78rem;
+  /* The flag shares the fixed-width lane button with the full word. */
+  border-radius:9px;font-size:min(.78rem,18.75cqw);white-space:nowrap;
   background:linear-gradient(#3171a9,#06315c 55%,#0a416f);
   box-shadow:inset 0 0 0 1px #98defbb3,0 1px 3px #011439;
 }

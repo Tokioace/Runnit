@@ -305,6 +305,18 @@ async function checkHomeJourney(context,errors){
         await view.getByRole('button',{name:'Vorschau schließen'}).tap()
         await view.locator('.sr-distances button[aria-pressed=true][aria-label="'+d+' Meter"]').waitFor()
       }
+      if(d===60){
+        await view.locator('.sr-demo').tap()
+        await view.getByRole('button',{name:'Pause',exact:true}).tap()
+        await view.getByRole('button',{name:'Fortsetzen',exact:true}).waitFor()
+        await view.getByRole('button',{name:'Zum Solo über 60 m',exact:true}).press('Enter')
+        await view.locator('.sr-race-hero[data-mode=solo]').getByRole('button',{name:'60 m',exact:true,pressed:true}).waitFor()
+        assert.equal(view.url(),origin+'/races?mode=solo&distance=60')
+        assert.equal(await view.locator('#sr-solo-comparison').count(),0)
+        assert.equal(await view.evaluate(()=>window.locationChecks),0)
+        await view.getByRole('link',{name:'Zur Startseite',exact:true}).tap()
+        await view.locator('.sr-distances button[aria-pressed=true][aria-label="60 Meter"]').waitFor()
+      }
     }
     assert.equal(await view.locator('.sr-cup,[data-finished]').count(),0)
     await view.locator('.sr-demo').click()
@@ -315,6 +327,10 @@ async function checkHomeJourney(context,errors){
     assert.match(await view.locator('.demo-label').textContent(),/DEMO .*50 m/)
     await view.getByRole('button',{name:'Pause',exact:true}).tap()
     await view.getByRole('button',{name:'Fortsetzen',exact:true}).waitFor()
+    assert.equal(await view.getByRole('button',{name:'Vorschau schließen',exact:true}).getAttribute('aria-description'),'Zurück zu Home')
+    assert.equal(await view.getByRole('button',{name:'Zurück zu Home',exact:true}).count(),0)
+    assert.ok(await view.getByRole('button',{name:'Zum Solo über 50 m',exact:true}).isVisible())
+    assert.equal(await view.evaluate(()=>window.locationChecks),0)
     await capture('stadium',[[390,844],[320,568],[440,956],[568,320],[844,390]])
     const sound=view.getByRole('button',{name:'Stadionton'})
     if(await sound.getAttribute('aria-pressed')==='true')await sound.tap()
@@ -328,6 +344,15 @@ async function checkHomeJourney(context,errors){
     assert.match(await view.locator('.gt-tag').textContent(),/50 m · Ohne GPS/)
     assert.equal(await sound.getAttribute('aria-pressed'),'false')
     await capture('reaction')
+    await view.locator('.gt-pad').tap()
+    await view.locator('.gt[data-step=ready]').waitFor()
+    await view.evaluate(()=>{
+      document.dispatchEvent(new Event('pause'))
+      document.dispatchEvent(new Event('resume'))
+    })
+    await view.locator('.gt[data-step=paused]').waitFor()
+    assert.ok(await view.getByText('Start unterbrochen. Versuch es noch einmal.').isVisible())
+    assert.equal(await view.locator('.gt-choice svg').count(),0)
     await view.getByRole('button',{name:'Zurück zu Home'}).tap()
     await view.locator('.sr-distances button[aria-pressed=true][aria-label="50 Meter"]').waitFor()
     assert.equal(await view.evaluate(()=>window.locationChecks),0)
@@ -761,15 +786,33 @@ async function checkDemoToSolo(context,errors){
     }
     await page.locator('.sr-demo').tap()
     const solo=page.getByRole('button',{name:'Zum Solo über '+distance+' m',exact:true})
+    const finished=page.locator('.sr-preview[data-sprint=finished]')
     const finish=async()=>{
       await page.locator('.demo-count').waitFor()
       if(distance===50){
         await page.clock.fastForward(3340)
         await page.locator('.runnit-ghost-timer').filter({hasText:'0,34'}).waitFor()
         const splits=page.locator('.demo-splits>div')
-        assert.deepEqual(await splits.allTextContents(),['Distanz0,5 m','Tempo10,9 km/h','Rückstand0,02 s'])
-        assert.equal(await page.getByRole('progressbar',{name:'Vorschau'}).getAttribute('aria-valuenow'),'1')
+        async function checkFirstStep(){
+          assert.ok((await page.locator('.runnit-ghost-timer').textContent()).includes('0,34'))
+          assert.deepEqual(await splits.allTextContents(),['Distanz0,5 m','Tempo10,9 km/h','Rückstand0,02 s'])
+          assert.equal(await page.getByRole('progressbar',{name:'Vorschau'}).getAttribute('aria-valuenow'),'1')
+          assert.equal(await finished.count(),0)
+          assert.equal(await page.evaluate(()=>window.locationChecks),0)
+          assert.ok(await solo.isVisible())
+        }
+        await checkFirstStep()
         await page.locator('.demo-local-pacer img[data-ready]').nth(1).waitFor()
+        // Capacitor can suspend the app while WebKit still reports visible.
+        // Neither the native resume nor a page restore should restart the demo.
+        const resume=page.getByRole('button',{name:'Fortsetzen',exact:true})
+        await page.evaluate(()=>{
+          document.dispatchEvent(new Event('pause'))
+          document.dispatchEvent(new Event('resume'))
+        })
+        await resume.waitFor()
+        await page.clock.fastForward(8000)
+        await checkFirstStep()
         for(const large of [false,true]){
           const style=large?await page.addStyleTag({content:'html{font-size:125%!important}'}):null
           await checkSprintClock(page,50)
@@ -784,16 +827,36 @@ async function checkDemoToSolo(context,errors){
           })),'Each sprint label and value fits on one line at '+(large?125:100)+'%')
           const gap=await page.locator('.demo-local-pacer[data-runner=self] .st-compact-contact i').evaluate(foot=>{
             const shadow=foot.getBoundingClientRect()
-            const track=foot.closest('.sr-preview').querySelector('.runnit-ghost-progress').getBoundingClientRect()
-            return shadow.height>0 && track.height>0 ? track.top-shadow.bottom : -1
+            const range=foot.closest('.sr-preview').querySelector('.demo-range')
+            const [a,b]=[...range.querySelectorAll('.demo-ends span')].map(n=>n.getBoundingClientRect())
+            const track=range.querySelector('.runnit-ghost-progress').getBoundingClientRect()
+            const middle=track.top+track.height/2
+            return shadow.height>0 && track.width>160 && track.height>0 && a.right<track.left && b.left>track.right &&
+              [a,b].every(box=>box.top<middle&&box.bottom>middle) ? Math.min(a.top,b.top,track.top)-shadow.bottom : -1
           })
           assert.ok(gap>=5,'Keep the shoe shadow above the 50 m bar at '+(large?125:100)+'% ('+gap+'px)')
           console.log('50 m shoe shadow to progress bar (px)',large?125:100,gap)
+          assert.ok(await resume.evaluate(el=>[el,el.nextElementSibling].every(node=>{
+            const {height,bottom}=node.getBoundingClientRect()
+            return height>=44 && bottom<=innerHeight+1 && node.scrollWidth<=node.clientWidth+1
+          })))
           await captureGhost(page,'aero-stadium-first-340'+(large?'-large':''))
           if(style)await style.evaluate(node=>node.remove())
         }
+        await resume.tap()
+        await page.getByRole('button',{name:'Pause',exact:true}).waitFor()
+        await page.evaluate(()=>{
+          window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}))
+          window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}))
+        })
+        await resume.waitFor()
         await page.clock.fastForward(8000)
-        await solo.waitFor()
+        await checkFirstStep()
+        console.log('50 m guest demo held 0.34 s through simulated app pause and page restore without GPS')
+        await resume.tap()
+        await page.getByRole('button',{name:'Pause',exact:true}).waitFor()
+        await page.clock.fastForward(8000)
+        await finished.waitFor()
         await page.clock.resume()
       }else if(distance===100){
         // Freeze the chase in front of the bright horizon, then the
@@ -847,11 +910,12 @@ async function checkDemoToSolo(context,errors){
         }finally{await changeLook(saved)}
         await runner.waitFor({timeout:15000})
         await page.clock.fastForward(2410)
-        await solo.waitFor()
+        await finished.waitFor()
         await page.clock.resume()
         await page.emulateMedia({reducedMotion:'reduce'})
         await page.setViewportSize({width,height})
       }else await page.clock.fastForward(18000)
+      await finished.waitFor()
       await solo.waitFor()
       if(width===320){
         const style=await page.addStyleTag({content:'html{font-size:125%!important}'})

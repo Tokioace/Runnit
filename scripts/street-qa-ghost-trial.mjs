@@ -97,6 +97,13 @@ try{
   await page.evaluate(()=>window.dispatchEvent(new Event('blur')))
   await step('paused')
   await arm()
+  await page.evaluate(()=>{
+    document.dispatchEvent(new Event('pause'))
+    document.dispatchEvent(new Event('resume'))
+  })
+  await page.clock.fastForward(3000)
+  await step('paused')
+  await arm()
   await page.clock.fastForward(2190)
   await step('go')
   await page.clock.fastForward(2010)

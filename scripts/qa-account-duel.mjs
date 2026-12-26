@@ -1653,6 +1653,20 @@ function sharedDuelReplay(duel,results,output){
               await checkPassHeader()
               assert.equal((await pausedPass()).ms,passMs)
               await review(page,'duel-expanded-pass-'+width+'-large')
+              const labels=await theater.evaluate(dialog=>{
+                const names=dialog.querySelectorAll('.st-pair-label strong,.st-pair-times h3')
+                return Array.from(names,node=>{
+                  const range=document.createRange()
+                  range.selectNodeContents(node.firstChild)
+                  const text=range.getBoundingClientRect()
+                  const bounds=(node.closest('button')??node).getBoundingClientRect()
+                  const right=(node.querySelector('svg')??node).getBoundingClientRect().right
+                  return range.getClientRects().length===1 && text.left>=bounds.left-1 &&
+                    Math.max(text.right,right)<=bounds.right+1 && node.scrollWidth<=node.clientWidth+1
+                })
+              })
+              assert.deepEqual(labels,[true,true,true],'Both lane names and the split heading must fit on one line')
+              if(width===320)await inspectReplayControls(theater)
             }
           }finally{
             await large.evaluate(node=>node.remove())

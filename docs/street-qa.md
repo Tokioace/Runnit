@@ -1,5 +1,12 @@
 # Lokale Abnahme für Street Rivals
 
+## Gastdemo nach App-Wechsel
+
+1. Auf Home als Gast 50 m auswählen. Die Stadion-Demo in der Seitenansicht bei 0,34 s unterbrechen. In der Browserprobe erst die beiden Ereignisse `pause` und `resume` ohne Sichtbarkeitswechsel auslösen, nach manuellem Fortsetzen die wiederhergestellte Seite über `pagehide` und `pageshow` simulieren. Nach jeweils acht weiteren Sekunden müssen Zeit, Distanz und Rückstand unverändert sein. Kein Ergebnis, kein Standortzugriff. Erst nach „Fortsetzen“ darf der Film weiterlaufen.
+2. In `aero-stadium-first-340` und `aero-stadium-first-340-large` auf 320 × 568 zwischen Schuhschatten und gesamter Skala mindestens fünf CSS-Pixel prüfen. Beide Meterangaben neben dem Balken und beide Tasten innerhalb des Bilds halten. Bei 60 m aus der Pause mit Enter „Zum Solo“ wählen. Es folgt die Rennwahl über 60 m ohne Vergleichszeit. Der Pfeil führt zu derselben Distanz auf Home. Das X der Demo führt direkt dorthin.
+3. Die Demo über 50, 60 und 100 m zu Ende spielen. Nach „Zum Solo“ und simulierter Anmeldung die Distanz in der Vorbereitung bestätigen. Im Reaktionstest bei „Ready“ die App wechseln. Bei Rückkehr muss der Start unterbrochen sein, ohne neue Bestzeit oder Krone. Auf dem iPhone auch den Ton nach Unterbrechung während der Ansage und direkt nach „Go“ prüfen.
+4. Bei 125 % Schrift den Gleichstand im 60-m-Replay in beiden Ausrichtungen prüfen. Beide Bahnnamen und „Abschnitt“ müssen mit allen Buchstaben auf einer Zeile stehen. Im Hochformat muss der Zeitregler bei Vierteltempo mindestens 88 CSS-Pixel breit bleiben.
+
 ## Überholszene im Replay
 
 1. Das freigegebene 60-m-Duell aus beiden Perspektiven öffnen. „Überholszene“ und „0,25×“ müssen gemeinsam sichtbar sein. Mit Umschalt-Tab von „Replay schließen“ zur Szene wechseln. Mit Enter starten, pausieren und die Fokusfolge zurück zu „Replay schließen“ prüfen. Im Ghost-Vergleich ohne Führungswechsel muss die Taste fehlen.

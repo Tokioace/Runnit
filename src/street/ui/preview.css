@@ -18,7 +18,7 @@ body:has(.demo-dialog[open]) {overflow:hidden}
   font-size:clamp(7px,5.8cqi,10px);letter-spacing:.2em;
 }
 .sr-preview .demo-label {background:#072142e8;border:1px solid #9edfff;color:var(--aero-lime);box-shadow:var(--aero-rim);padding:8px 18px;border-radius:20px;letter-spacing:.03em}
-.demo-clock-row {display:contents}
+.demo-clock-row,.demo-range {display:contents}
 .sr-preview .demo-count,.sr-preview .demo-finish {margin-top:auto;margin-bottom:clamp(12px,4dvh,48px)}
 .sr-preview .demo-count {display:grid;justify-items:center;gap:6px}
 .sr-preview .demo-count .race-arcade-caption {text-transform:uppercase}
@@ -361,6 +361,17 @@ body:has(.demo-dialog[open]) {overflow:hidden}
     gap:6px 0;padding-inline:12px
   }
   .sr-preview[data-sprint=running]:has(.demo-pacer)>:not(.demo-pacer,.demo-road) {grid-column:1/-1}
+  /* Leave the shoe and its shadow above the entire distance scale. */
+  .sr-preview .demo-range {
+    display:grid;grid-template-columns:max-content minmax(0,1fr) max-content;
+    width:min(100%,450px);align-items:center;gap:8px;
+  }
+  .demo-range .demo-ends {display:contents;white-space:nowrap}
+  .demo-range .demo-ends span:last-child {grid-area:1/3}
+  .demo-range .runnit-ghost-progress {grid-area:1/2}
+  .sr-preview>footer[data-guest-solo] button {
+    flex:1 1 auto;min-height:44px;padding-inline:6px;gap:5px;white-space:nowrap;
+  }
   .sr-preview[data-sprint=running]:has(.demo-pacer) .demo-label {
     grid-column:1;align-self:center;font-size:.81rem;padding:4px 8px;line-height:1.12;text-wrap:balance
   }

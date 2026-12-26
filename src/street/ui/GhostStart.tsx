@@ -1,4 +1,5 @@
 import { randomIndex } from '../../lib/randomIndex';
+import { raceForeground } from '../../lib/raceForeground'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ChevronLeft, Crown, Flame, Hand, RotateCcw, Volume2, VolumeX, Zap, Trophy } from 'lucide-react'
 import { sharedRaceAudioContext, raceSoundAllowed } from '../../lib/arcadeRaceAudio'
@@ -46,21 +47,20 @@ export default function GhostStart({userId,distance,exit,children,rematch,rival,
     gate.current=undefined
   }
   useEffect(()=>{
+    const foreground=raceForeground()
     function interrupted(){
+      stopGo()
       if(!gate.current)return
       retire()
       set('paused')
     }
-    const hide=()=>{if(document.hidden)interrupted()}
+    const unsubscribe=foreground.subscribe(()=>{if(!foreground.visible())interrupted()})
     window.addEventListener('blur',interrupted)
-    window.addEventListener('pagehide',interrupted)
-    document.addEventListener('visibilitychange',hide)
     return ()=>{
+      unsubscribe()
       retire()
       stopGo()
       window.removeEventListener('blur',interrupted)
-      window.removeEventListener('pagehide',interrupted)
-      document.removeEventListener('visibilitychange',hide)
     }
   },[])
   // The target time schedules audio. Only the committed green frame may
@@ -78,7 +78,7 @@ export default function GhostStart({userId,distance,exit,children,rematch,rival,
     if(readPref(userId,'pulse')==='on')pulse(32)
   },[phase,userId])
   function arm(){
-    if(document.hidden||gate.current)return
+    if(!raceForeground().visible()||gate.current)return
     stopGo()
     run(undefined)
     set('ready')

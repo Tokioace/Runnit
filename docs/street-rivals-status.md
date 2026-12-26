@@ -4,6 +4,14 @@ Stand 26. Dezember 2026 · Einstieg und Kontoverlauf · Branch `experiment/runni
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Gastdemo nach App-Wechsel
+
+Im [Browserlauf auf 2cf41291](https://github.com/Tokioace/Runnit/actions/runs/52002609828/job/160786165884) betrug der Abstand vom Schuhschatten zum Balken bei 125 % Schrift 6,67 CSS-Pixel. Die Meterangaben reichten noch in den Bereich des Schuhs. Im separaten 50-m-Folgelauf mit 7,179 s Vergleichszeit blieben nach Abbruch der erste Ghost und die Anzahl der Schreibversuche erhalten. Die Ortung stoppte.
+
+In der [Gastdemo auf 2cf41291](https://github.com/Tokioace/Runnit/actions/runs/52002609828/artifacts/17934217056) führten X und „Zurück zu Home“ zum selben Ziel. „Zum Solo“ öffnet jetzt auch beim Countdown, im Lauf und aus der Pause die Rennwahl mit der gewählten Distanz. Die simulierte Zeit bleibt in der Demo. Das X führt zum Startbildschirm. Die Unterbrechung der App hält die Vorschau bis zum bewussten Fortsetzen an und bricht einen laufenden Reaktionsstart ab.
+
+Auf kleinen Hochformaten stehen Start und Ziel neben dem Balken. Im [60-m-Replay auf 2cf41291](https://github.com/Tokioace/Runnit/actions/runs/52002609828/artifacts/17933592088) passten Uhr und beide Positionen beim Wechsel auf 568 × 320 zusammen. Bei 125 % Schrift brachen „Rivale“ und „Abschnitt“ mitten im Wort um. Die [neue Prüfung](street-qa.md#gastdemo-nach-app-wechsel) berücksichtigt die tatsächliche Textbreite, die Flagge und den Platz für den Zeitregler. Auf dem iPhone bleiben die Wirkung bei großer Schrift, der Ton und der App-Wechsel zu prüfen.
+
 ## Überholszene im Replay
 
 Im [60-m-Duell auf a3e5d94b](https://github.com/Tokioace/Runnit/actions/runs/51997870777/artifacts/17932565323) stand beim Zwischenstand „Du +4,9 m“ die Taste „Überholen“. Die neue Beschriftung „Überholszene“ mit Wiedergabesymbol und „0,25×“ erklärt, was der Tipp öffnet. Beide Perspektiven verwenden weiter denselben geschätzten Führungswechsel. Die [Bedienprüfung](street-qa.md#überholszene-im-replay) vergleicht Uhr, Laufpositionen und Tempo vor und nach dem Wechsel.

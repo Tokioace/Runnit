@@ -445,7 +445,7 @@ export function SprintMenu({userId,sessionSignal,preview,reportSprint,comparison
   return <main className="aero-page sr-races" data-city={cityMode || undefined}>
     <div className="aero-wrap">
       <header>
-        <Link to={preview?'/':'/home'} className="aero-glass" aria-label="Zur Startseite"><ArrowLeft aria-hidden /></Link>
+        <Link to={preview?'/':fromDemoSolo?'/home?distance='+distance:'/home'} className="aero-glass" aria-label="Zur Startseite"><ArrowLeft aria-hidden /></Link>
         <h1 className="sr-only">Rennen</h1>
         <div className="sr-coach-slot" ref={coachSlot}/>
         <Wordmark />

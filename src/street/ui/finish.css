@@ -653,12 +653,12 @@ body:has(.st-theater[open]) {overflow:hidden}
   }
   .dark .st-theater .st-transport button {min-height:48px}
   .dark .st-theater .st-transport input+button {
-    font:800 .9375rem/1 var(--aero-font);font-variant-numeric:tabular-nums;
+    font:800 min(.9375rem,4.8vw)/1 var(--aero-font);font-variant-numeric:tabular-nums;
   }
   .dark .st-theater .st-transport .st-slo {
-    min-width:clamp(50px,14vw,58px);font-size:.9375rem;
+    min-width:clamp(50px,14vw,58px);font-size:min(.9375rem,4.8vw);
   }
-  .dark .st-theater .st-transport .st-slo small {font-size:.8125rem}
+  .dark .st-theater .st-transport .st-slo small {font-size:min(.8125rem,4.25vw)}
 }
 @media(min-width:550px) and (orientation:landscape){
   .dark .st-theater .st-timeline {
@@ -1037,6 +1037,8 @@ body:has(.st-theater[open]) {overflow:hidden}
   background:linear-gradient(160deg,#688e3c88,#134446a8);
 }
 @container(max-width:236px){
+  /* Keep the last letter of ABSCHNITT in its column in landscape. */
+  .dark .st-theater .st-pair-times h3 {font-size:min(.94em,6.1cqw);white-space:nowrap}
   .dark .st-theater .st-pair-times b svg {width:10px}
   .dark .st-theater .st-pair-times b {gap:1px}
 }
