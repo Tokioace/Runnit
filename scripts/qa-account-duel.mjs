@@ -191,8 +191,9 @@ async function pressDuringReplay(page,{x,y},touch){
 // Read each silhouette in its own WebGL draw. Reading a paused canvas on
 // the next frame is invalid when preserveDrawingBuffer is false.
 async function inspectPairPixels(time,ms,stress=false){
-  await time.evaluate(async(input,{ms,stress})=>{
-    const lane=input.closest('dialog').querySelector('.st-lane[data-pair]')
+  const metrics=await time.evaluate(async(input,{ms,stress})=>{
+    const inline=input.closest('.st-timeline.aero-glass')
+    const lane=(inline||input.closest('dialog')).querySelector('.st-lane[data-pair]')
     const runners=[...lane.querySelectorAll('canvas.st-replay-runner[data-live=true]')]
     function fail(reason){throw Error(lane.dataset.pair+' '+innerWidth+'px '+ms+'ms: '+reason)}
     if(runners.length!==2||input.valueAsNumber===ms)fail('Expected two runners and a new seek')
@@ -214,31 +215,44 @@ async function inspectPairPixels(time,ms,stress=false){
       await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
     }finally{for(const gl of contexts)delete gl.drawElements}
     if(frames.size!==2||input.valueAsNumber!==ms)fail('Both runners must redraw on the same seek')
-    const track=lane.querySelector('.st-pair-track').getBoundingClientRect()
+    const shared=lane.querySelector('.st-pair-track').getBoundingClientRect()
     const [top,bottom]=[...lane.querySelectorAll('.st-pair-bar')].map(b=>b.getBoundingClientRect())
+    const heights=[]
     function verify(zoom){
       const occupied=new Set()
       for(const [i,node] of runners.entries()){
         const side=node.closest('[data-side]').dataset.side
+        // In the compact view each distance bar is below its runner.
+        // In the theatre the bars frame a single shared stadium.
+        const track=inline?node.closest('.st-pair-track').getBoundingClientRect():shared
+        const ceiling=inline?track.top:top.bottom
+        const floor=inline&&i===0?top.top:bottom.top
         const rect=node.getBoundingClientRect()
         const scale=new DOMMatrix(getComputedStyle(node.closest('.st-pacer')).transform).a
         if(!node.checkVisibility({checkOpacity:true,checkVisibilityCSS:true})||
           !rect.width||!rect.height||Math.abs(scale-zoom)>.001)fail(side+' hidden or wrong zoom '+scale)
         const {w,h,rgba}=frames.get(node)
-        let solid=0
+        let solid=0,minY=h,maxY=-1
         for(let j=0;j<w*h;j++){
           if(rgba[4*j+3]<128)continue
           const x=j%w,y=h-1-Math.floor(j/w)
           const u=rect.left+(x+.5)*rect.width/w,v=rect.top+(y+.5)*rect.height/h
-          if(!x||!y||x===w-1||y===h-1||u<track.left||u>=track.right||v<top.bottom||v>=bottom.top)
+          if(!x||!y||x===w-1||y===h-1||u<track.left||u>=track.right||v<ceiling||v>=floor)
             fail(side+' clipped at '+u+','+v+' zoom '+zoom)
           const key=Math.floor(v)*innerWidth+Math.floor(u)
           if(!i)occupied.add(key)
           else if(occupied.has(key))fail('Overlapping silhouettes at '+u+','+v+' zoom '+zoom)
+          if(inline){minY=Math.min(minY,y);maxY=Math.max(maxY,y)}
           solid++
         }
         if(solid<w*h*.01)fail(side+' missing silhouette')
+        if(inline)heights.push({side,track:track.height,visible:(maxY-minY+1)*rect.height/h})
       }
+    }
+    if(inline){
+      verify(1)
+      const visible=heights.map(row=>row.visible)
+      return {width:innerWidth,ms,minVisible:Math.min(...visible),maxVisible:Math.max(...visible),lanes:heights}
     }
     const initial=lane.style.getPropertyValue('--pair-zoom')
     verify(Number(initial))
@@ -250,6 +264,7 @@ async function inspectPairPixels(time,ms,stress=false){
       finally{lane.style.setProperty('--pair-zoom',initial)}
     }
   },{ms,stress})
+  if(metrics)console.log('Inline duel heights (CSS px)',JSON.stringify(metrics))
 }
 
 // At a paused chase frame, check the arithmetic a viewer can actually see.
@@ -1215,11 +1230,21 @@ function sharedDuelReplay(duel,results,output){
     const width=page.viewportSize().width
     assert.equal(width,compact?320:390)
     const clock=page.getByRole('slider',{name:'Zeit im Replay',exact:true})
-    await clock.evaluate((input,t)=>{
-      input.valueAsNumber=t
-      input.dispatchEvent(new Event('input',{bubbles:true}))
-    },pursuitMs)
-    await lane.scrollIntoViewIfNeeded()
+    // The restored 320px session is already paused at this instant.
+    // Seek from the start so the real player paints both silhouettes again.
+    if(Number(await clock.inputValue())===pursuitMs)await clock.press('Home')
+    await clock.evaluate(async input=>{
+      await document.fonts.ready
+      input.closest('.st-timeline').scrollIntoView({block:'center',behavior:'instant'})
+    })
+    await inspectPairPixels(clock,pursuitMs)
+    assert.ok(await lane.evaluate(el=>{
+      const panel=el.closest('.st-timeline')
+      const box=panel.getBoundingClientRect()
+      return box.top>=0&&box.bottom<=innerHeight&&box.left>=0&&box.right<=innerWidth&&
+        [box.top+2,box.bottom-2].every(y=>panel.contains(document.elementFromPoint(box.left+box.width/2,y)))
+    }),'Entire inline replay must be visible at '+width)
+    await review(page,'duel-inline-chase-'+width)
     assert.equal(await lane.getByRole('button').count(),2)
     assert.ok(await lane.evaluate(async el=>{
       await document.fonts.ready
@@ -1256,6 +1281,16 @@ function sharedDuelReplay(duel,results,output){
       assert.equal(Number(await clock.inputValue()),runs.get(id).timeMs)
       assert.equal(await jump.getAttribute('aria-current'),'time')
     }
+    // This runner leads the first quarter and loses the duel. The
+    // section gain must send the clock to its start, not the finish.
+    const gain=page.locator('.st-timeline.aero-glass .st-gain')
+    assert.equal(await gain.locator('b').textContent(),'0–15 m')
+    assert.match(await gain.locator('strong').textContent(),/^Du \d+,\d{2} s schneller$/)
+    assert.ok(await gain.evaluate(el=>el.getBoundingClientRect().height>=44&&el.scrollWidth<=el.clientWidth+1))
+    await gain.click()
+    assert.equal(await clock.inputValue(),'0')
+    assert.ok(await button(page,'Replay starten').isVisible())
+    console.log('Inline section gain at',width,await gain.innerText())
     await clock.press('Home')
     assert.equal(await clock.inputValue(),'0')
   }
@@ -1567,7 +1602,7 @@ function sharedDuelReplay(duel,results,output){
   async function localOnly(actor){
     const page=clients.get(actor)
     await page.locator(pair).waitFor({state:'detached'})
-    assert.equal(await page.locator('dialog[open].st-theater,[data-side=rival]').count(),0)
+    assert.equal(await page.locator('dialog[open].st-theater,[data-side=rival],.st-gain').count(),0)
     const local=page.locator('section.account-replay').getByRole('slider',{name:'Zeit im Replay'})
     const ms=results.get(actor).time_ms
     const time=duelComparison(ms,results.get(actor===host?peer:host).time_ms).mine

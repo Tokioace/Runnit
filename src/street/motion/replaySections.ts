@@ -71,3 +71,24 @@ export function pairedSections(own:ReturnType<typeof sectionTimes>,other:ReturnT
     return {...row,other:b,faster:delta<0?'own':delta>0?'other':null}
   })
 }
+
+// Compare the two displayed section times. A gap or a shared best gain
+// leaves no single section to highlight in the compact replay.
+export function strongestGain(rows:ReturnType<typeof pairedSections>){
+  if(rows.length!==4)return null
+  let best:{from:number,label:string,gainCs:number}|null=null
+  let tied=false
+  for(const row of rows){
+    if(!row)return null
+    const {duration,other,from,label}=row
+    if(duration===null||other===null||duration<=0||other<=0||
+      !Number.isSafeInteger(duration)||!Number.isSafeInteger(other))return null
+    const gainCs=raceCentiseconds(other)-raceCentiseconds(duration)
+    if(gainCs<=0)continue
+    if(!best||gainCs>best.gainCs){
+      best={from,label,gainCs}
+      tied=false
+    }else if(gainCs===best.gainCs)tied=true
+  }
+  return tied?null:best
+}

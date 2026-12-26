@@ -31,6 +31,7 @@ const hooks=registerHooks({
 const {default:Replay,comparisonLabel}=await import('../src/street/ui/SprintReplay.tsx')
 const {default:PairLane,replayRival}=await import('../src/street/ui/PairLane.tsx')
 const {replayComparison}=await import('../src/street/motion/replayComparison.ts')
+const {replaySplits,sectionTimes,pairedSections,strongestGain}=await import('../src/street/motion/replaySections.ts')
 const {teamLook,teamModel,initialLook,choices,saveLook,getLook}=await import('../src/street/motion/settings.ts')
 hooks.deregister()
 
@@ -485,6 +486,47 @@ test('compact runners use the current team sheets only for exact palettes and ne
   assert.doesNotMatch(render(t,{mode:'ghost',onGhostClose:()=>{}}),/st-compact-runner/)
 })
 
+function quarters(distance,durations){
+  const trace=[{ms:0,m:0}]
+  durations.forEach((dt,i)=>trace.push({ms:trace[i].ms+dt,m:distance*(i+1)/4}))
+  return sectionTimes(replaySplits(trace,distance,trace.at(-1).ms),trace)
+}
+
+test('strongest gain compares displayed times and returns the start of the runner’s section',()=>{
+  for(const [distance,label] of [[50,'12,5–25'],[60,'15–30'],[100,'25–50']]){
+    const own=quarters(distance,[3000,3104,3000,3000])
+    const pair=times=>pairedSections(own,quarters(distance,times))
+    // 3.21 − 3.10 = 0.11. Rounding the raw 101 ms difference would tie the third section.
+    assert.deepEqual(strongestGain(pair([2800,3205,3100,2980])),{from:3000,label,gainCs:11})
+    assert.equal(strongestGain(pair([2800,3205,3106,2980])),null)
+    assert.equal(strongestGain(pair([3004,3000,3000,2980])),null)
+    assert.deepEqual(strongestGain(pair([3100,3200,3000,3200])),{from:9104,label:own[3].label,gainCs:20})
+  }
+})
+
+test('strongest gain requires four complete pairs of positive millisecond durations',()=>{
+  const rows=pairedSections(quarters(60,[2000,2000,2000,2000]),quarters(60,[2100,2000,2000,2000]))
+  assert.deepEqual(strongestGain(rows),{from:0,label:'0–15',gainCs:10})
+  assert.equal(strongestGain(rows.slice(0,3)),null)
+  assert.equal(strongestGain([...rows,rows[3]]),null)
+  for(const field of ['duration','other'])for(const bad of [null,0,-1,1.5,NaN,Infinity,Number.MAX_SAFE_INTEGER+1]){
+    const incomplete=rows.map((row,i)=>i===3?{...row,[field]:bad}:row)
+    assert.equal(strongestGain(incomplete),null)
+  }
+})
+
+test('compact section gain lives only as long as both complete tracks are available',t=>{
+  for(const mode of ['duel','ghost']){
+    const html=render(t,{mode,ghost:opponent})
+    assert.match(html,/class="st-gain"[^>]*><span><b>0–15 m<\/b> <strong>Du 1,00 s schneller<\/strong>/)
+    assert.equal((html.match(/class="st-gain"/g)||[]).length,1)
+    assert.doesNotMatch(render(t,{mode}),/st-gain/)
+    assert.doesNotMatch(render(t,{mode,ghost:opponent,onGhostClose:()=>{}}),/st-gain/)
+    assert.doesNotMatch(render(t,{mode,ghost:{timeMs:7500,points}}),/st-gain/)
+  }
+  assert.doesNotMatch(render(t,{mode:'solo',ghost:opponent}),/st-gain/)
+})
+
 test('two-lane theatre compares matching sections, not cumulative leads',t=>{
   for(const [mode,name] of [['ghost','Ghost'],['duel','Rivale']]){
     const html=render(t,{mode,ghost:opponent,onGhostClose:()=>{}})
@@ -500,6 +542,7 @@ test('two-lane theatre compares matching sections, not cumulative leads',t=>{
 test('interpolated sections never award a tie or a missing measurement',t=>{
   const sparse={timeMs:8200,points:[{ms:0,m:0},{ms:2250,m:19},{ms:4250,m:31},{ms:6250,m:43},{ms:8200,m:60}]}
   const html=render(t,{mode:'ghost',ghost:sparse,onGhostClose:()=>{}})
+  assert.doesNotMatch(render(t,{mode:'ghost',ghost:sparse}),/st-gain/)
   assert.equal(html.match(/Vergleich offen\. Zu wenige Messpunkte/g)?.length,2)
   assert.ok(html.includes('45–60 Meter. Du 1,50 s, Ghost ohne Teilzeit. Vergleich offen. Zu wenige Messpunkte.'))
   assert.ok(html.includes('0–15 Meter. Du 1,50 s, Ghost ohne Teilzeit. Vergleich offen. Zu wenige Messpunkte.'))

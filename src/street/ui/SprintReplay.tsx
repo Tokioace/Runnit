@@ -3,7 +3,7 @@ import { ChevronsRight, Flag, Maximize2, X, Pause, Play } from 'lucide-react'
 import { ReplayStart, nextReplaySpeed, replaySpeed, watchReplay, type ReplayRate } from '../motion/replayClock'
 import { replayLaunch } from '../motion/replayLaunch'
 import { replayComparison } from '../motion/replayComparison'
-import { courseReplayFrame, courseStops, crossing, replayDistance, replaySplits, sectionTimes, pairedSections } from '../motion/replaySections'
+import { courseReplayFrame, courseStops, crossing, replayDistance, replaySplits, sectionTimes, pairedSections, strongestGain } from '../motion/replaySections'
 import PairLane, {laneMetres, lanePosition} from './PairLane.tsx'
 import ReplayRunner from '../motion/ReplayRunner'
 import RouteTrace from '../RouteTrace'
@@ -195,6 +195,7 @@ function ReplayTimeline({points,distance,ms,ghost,rivalLook,externalGhost,userId
   const paired=useMemo(()=>pair&&ghost
     ?pairedSections(sections,sectionTimes(replaySplits(ghost.points,distance,ghost.timeMs),ghost.points))
     :[],[pair,ghost,distance,sections])
+  const gain=useMemo(()=>strongestGain(paired),[paired])
   const sectors=useMemo(()=>{
     if(paired.length)return []
     const rows=sections.flatMap(row=>row.duration===null?[]:[{...row,duration:row.duration}])
@@ -301,6 +302,12 @@ function ReplayTimeline({points,distance,ms,ghost,rivalLook,externalGhost,userId
       <button className="st-slo" aria-label="Zielsprint in Zeitlupe" aria-description={finishHint} title={finishHint}
         onClick={()=>slowMotion('finish')}>Ziel<small>0,25×</small></button>
     </div>
+    {!expanded&&gain&&<button type="button" className="st-gain"
+      aria-description={'Dein größter Zeitgewinn gegenüber dem '+(mode==='duel'?'Rivalen':'Ghost')+'. Zum Abschnittsanfang springen und pausieren.'}
+      onClick={()=>jump(gain.from)}>
+      <span><b>{gain.label} m</b> <strong>Du {formatRaceTime(gain.gainCs*10)} schneller</strong></span>
+      <ChevronsRight size={19} aria-hidden/>
+    </button>}
     <span className="st-reconstruction">{onCourse?'Rekonstruktion':'Illustration'} · Zwischenwerte interpoliert{pair&&(mode==='duel'||externalGhost)&&!rivalLook?' · Look des Rivalen privat':''}</span>
   </>
   return <>

@@ -5,14 +5,26 @@
 /* Keep the 44px expand target (including its 3px bottom overhang)
    above both finish buttons and the distance slider. */
 .dark .st-timeline .st-readout + .st-lane[data-pair] {
-  --pair-header:47px;--frame:calc(141px + var(--pair-header));padding-top:var(--pair-header);
+  --pair-header:47px;--frame:calc(142px + var(--pair-header));padding-top:var(--pair-header);
+}
+/* Keep the inline player short on its side. In portrait give the
+   same 192px canvases more room without scaling their track anchors. */
+@media (orientation:portrait) {
+  .dark .st-timeline .st-readout + .st-lane[data-pair] {
+    --frame:calc(var(--pair-header) + clamp(168px,min(25dvh,51vw),198px));
+  }
 }
 .dark .st-pair-row {
   position:relative;display:grid;grid-template-columns:var(--label) 1fr;min-height:0;
   --tone:var(--aero-lime);background:linear-gradient(0deg,#022759de,#0770a531 45%,transparent);
 }
 .dark .st-pair-row[data-side=rival] {
-  --tone:#75faff;border-bottom:1px solid #abf7ffba;
+  --tone:#75faff;
+}
+/* A layout border would shorten one track and offset both its
+   hip and its finish marker relative to the other lane. */
+.dark .st-readout + .st-lane[data-pair] [data-side=rival] {
+  box-shadow:inset 0 -1px #abf7ffba;
 }
 .dark [data-pair=ghost] [data-side=rival] :is(.st-replay-runner,.st-compact-runner) {
   opacity:.77;filter:drop-shadow(0 0 3px #58eaff);
@@ -65,7 +77,7 @@
 }
 .dark .st-pair-track {position:relative;min-width:0;container-type:size}
 .dark .st-lane[data-pair] .st-pair-track :is(.st-pacer,.st-pair-line) {
-  position:absolute;inset:0 min(38cqh,24cqw);pointer-events:none;
+  position:absolute;inset:0 min(42cqh,25cqw);pointer-events:none;
 }
 /* Use the athletes' origin and inset. The flag only appears at the first
    finish, when the camera locks and both lanes share a finish plane. */
@@ -80,6 +92,20 @@
   background:#01133bc9;box-shadow:0 1px 1px #d8ffff85;
 }
 .dark .st-pair-bar i {display:block;height:100%;background:var(--tone);box-shadow:0 0 6px var(--tone);border-radius:inherit}
+.dark .st-gain {
+  display:flex;align-items:center;
+  width:100%;min-height:44px;margin:2px 0 5px;padding:5px 9px;gap:2px 6px;
+  border-radius:15px 7px;border:1px solid #74cef5;color:white;
+  background:linear-gradient(170deg,#357caa,#063769 36%,#042343 70%,#096579);
+  box-shadow:inset 0 1px 1px #e1faffaa,inset 0 -2px 5px #00ecff38;
+  font:italic 790 .91rem/1.2 var(--aero-font);font-variant-numeric:tabular-nums;
+}
+.dark .st-gain span {flex:1;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:2px 6px}
+.dark .st-gain b {white-space:nowrap}
+.dark .st-gain strong {color:var(--aero-lime);font-weight:840}
+.dark .st-gain svg {color:var(--aero-cyan);flex:none}
+.dark .st-gain:active {filter:brightness(1.2)}
+.dark .st-gain:focus-visible {outline:2px solid white;outline-offset:1px}
 .dark .st-lane[data-pair] input {
   position:absolute;inset:var(--pair-header,0px) 14px 0 var(--label);width:calc(100% - var(--label) - 14px);
   height:calc(100% - var(--pair-header,0px));opacity:0;margin:0;cursor:ew-resize;touch-action:pan-y;

@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Das [kompakte Replay](docs/street-qa.md#kompaktes-replay-mit-abschnittsgewinn) nach der beidseitigen Freigabe mit beiden Profilen ansehen. Bei 320 und 390 Pixeln die Bahnen und den Sprung zum stärksten Abschnitt prüfen. Nach Widerruf darf der Abschnittsgewinn nicht mehr sichtbar sein. Für [e282db9a](https://github.com/Tokioace/Runnit/actions/runs/51931261524/job/160560590389) bestanden alle sechs Prüfungen einschließlich Drehung bei ladendem Replay, Abbruch und Fokuserhalt.
+
 Im [Browserlauf zu ffe508e1](https://github.com/Tokioace/Runnit/actions/runs/51925086871/job/160541161136) bestand der Wechsel von der verzögerten Ghost-Ansage zur Streckenansage. Die [Bilder mit 125 % Schrift](https://github.com/Tokioace/Runnit/actions/runs/51925086871/artifacts/17903442940) zeigten im kleinen Querformat die verdeckte Hauptaktion. Bei der [Nachprüfung von 568 × 320](https://github.com/Tokioace/Runnit/actions/runs/51928557607/artifacts/17904694888) waren alle geprüften Ziele über der Navigation erreichbar. Beim Drehen während des Ladens „Abbrechen“ sowie den Fokus auf der Replay-Taste prüfen.
 
 Für [88f3dbc0](https://github.com/Tokioace/Runnit/actions/runs/51920568947/job/160526574684) bestanden alle sechs Workflows einschließlich [3.175 automatischer Tests](https://github.com/Tokioace/Runnit/actions/runs/51920568992/job/160526574446). Der Browser prüfte den Distanzwechsel ohne Standortanfrage. Die [Aufnahmen](https://github.com/Tokioace/Runnit/actions/runs/51920568947/artifacts/17901464778) zeigen die Auslaufmarkierung bei 50 und 100 m.

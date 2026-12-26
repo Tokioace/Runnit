@@ -1,5 +1,11 @@
 # Lokale Abnahme für Street Rivals
 
+## Kompaktes Replay mit Abschnittsgewinn
+
+1. Im geteilten 60-m-Replay die Bilder `duel-inline-chase-320` und `duel-inline-chase-390` mit beiden Profilen vergleichen. Der Browser prüft beim Sprung auf 5,250 Sekunden die im WebGL-Bild gezeichneten Konturen beider Läufer und misst deren Höhe. Die Füße müssen über der jeweiligen Fortschrittsanzeige bleiben. Der gemeinsame Zieleinlauf behält eine durchgehende Ziellinie.
+2. Nach einer Niederlage mit schnellerem ersten Viertel die hervorgehobene Teilstrecke antippen. Das Replay pausiert am Anfang des Abschnitts. Die ausgewiesene Differenz muss den beiden angezeigten Abschnittszeiten im Vollbild entsprechen. Für 50, 60 und 100 m auch einen mittleren Abschnitt, Gleichstand auf Hundertstel und eine Messlücke prüfen.
+3. Ohne positiven Gewinn, bei geteiltem Höchstwert, nach Widerruf oder fehlender zweiter Spur darf der Sprung nicht angeboten werden. Auf zwei echten iPhones zusätzlich das Zurückziehen der Freigabe, große Schrift, VoiceOver, Hintergrundwechsel und Wiedergabe unter Last prüfen.
+
 ## Sprintvorbereitung
 
 1. Im Konto „Solo vorbereiten“ öffnen. Zwischen 50, 60 und 100 m wechseln. Das Menü nennt mindestens 70, 80 und 120 m freie Bahn. Die Ziellinie vor der Sensorfreigabe folgt dem Verhältnis von Sprint zu Gesamtstrecke. Anzeige, Beschriftung und Speicherauswahl bei 320 und 390 Pixeln, 125 % Schrift und quer prüfen. Mit VoiceOver sollen Strecke und Auslauf ohne dekorative Elemente verständlich sein.

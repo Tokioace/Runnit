@@ -4,6 +4,12 @@ Stand 26. Dezember 2026 · Einstieg und Kontoverlauf · Branch `experiment/runni
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Kompaktes Replay mit Abschnittsgewinn
+
+Im [Ergebnis von e282db9a](https://github.com/Tokioace/Runnit/actions/runs/51931261524/artifacts/17906445372) teilten sich die beiden Läufer 141 Pixel Höhe. Im Hochformat erhalten sie jetzt je 84 bis 99 Pixel. Die kleinen Modelle verwenden weiterhin je 192 × 192 Bildpunkte. Beide Bahnen haben dieselbe Höhe und denselben horizontalen Bezug für Läufer und Ziellinie.
+
+Ein Läufer kann ein Duell verlieren und im ersten Abschnitt schneller gewesen sein. Unter der Wiedergabe führt ein Knopf zum Anfang des Abschnitts mit dem größten eigenen Zeitgewinn. Grundlage sind die vier Paare angezeigter Teilzeiten. Bei Lücken, fehlendem Gewinn oder mehreren gleich hohen Gewinnen entfällt die Auswahl. Die Zeiten sind interpoliert. Wertung und Speicherung bleiben unverändert. Lokal bestanden 38 Replay-Tests, TypeScript und beide Builds. [Browser- und Geräteprüfung](street-qa.md#kompaktes-replay-mit-abschnittsgewinn) sowie die Wirkung auf Folgeläufe getrennt prüfen.
+
 ## Sprintvorbereitung
 
 Das Rennmenü nennt die benötigte Gesamtlänge. Vor der Sensorfreigabe trennt eine Ziellinie die Sprintdistanz vom Auslauf. Die Anzeige und die Laufbahnsuche verwenden denselben Mindestwert von 20 m. Ob vor Ort mehr Platz zum Bremsen nötig ist, muss der Läufer selbst prüfen.
