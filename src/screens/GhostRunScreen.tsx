@@ -1587,7 +1587,7 @@ export default function GhostRunScreen({ auth, shared, comparison, selectSolo }:
                 {saveStatus === 'error' && <button type="button" className="race-arcade-danger-link" onClick={() => { void saveSummary(showSummary, true); }}>SPEICHERN ERNEUT VERSUCHEN</button>}
                 {accountResult && savedToAccount && !shared && !interrupted && !showSummary.interrupted &&
                   user.sessionSignal && !user.sessionSignal.aborted && showSummary.elapsed_ms !== null &&
-                  <CompareTraining distance={target} ms={showSummary.elapsed_ms} selectSolo={selectSolo}
+                  <CompareTraining distance={target} ms={showSummary.elapsed_ms} comparisonMs={solo?.ms} selectSolo={selectSolo}
                     guardExit={event=>{
                       if(!lifetime.current.isActive() || user.sessionSignal?.aborted)event.preventDefault();
                       else guardFinishExit(event);

@@ -1,5 +1,12 @@
 # Lokale Abnahme für Street Rivals
 
+## Zielwahl nach einem Vergleich
+
+1. Im regulären Konto ein Solo mit einer gespeicherten Vergleichszeit starten. Nach bestätigter Speicherung eines abweichenden Ergebnisses bei „Ziel behalten“ die ursprüngliche Zeit und bei „Neue Zeit“ die soeben gemessene Zeit prüfen. Beide führen zur gleichen Distanz. „Freies Solo“ löscht die Auswahl. Bei gleichen Zeiten nur eine Übernahme zeigen. Während einer offenen Bestätigung dürfen beide Zeiten nicht zur Übernahme angeboten werden.
+2. In `aero-repeat-solo-*` auf 320 und 390 Pixeln, auch auf 320 bei 125 % Schrift, Lesbarkeit und getrennte Trefferflächen prüfen. Die Tests in `tests/accountSprintFinish.test.mjs` prüfen für alle drei Distanzen auch Abstände von 1 ms und eine abgebrochene Navigation. Keine Zeit in der URL oder im Verlauf des Browsers ablegen.
+3. Nach der Übernahme einer bestätigten 50-m-Zeit den zweiten Lauf ohne Speicherung starten. Nach der ersten gemessenen Strecke die App in den Hintergrund schicken. Die Standortüberwachung muss sofort enden. Beim Wiederöffnen dürfen weder Zeitvergleich noch Wiederholung der abgebrochenen Messung als Replay erscheinen. Der gespeicherte Ghost bleibt erhalten. „Neuer Sprint“ darf keine Ortung starten. Die Browserprobe simuliert den Wechsel. Auf dem iPhone mit echter Ortung wiederholen.
+4. In beiden Aufnahmen der [Stadion-Demo](#gegenlicht-und-zeitkarte) die Unterschenkel gegen die blaue Bahn und die Schuhe im letzten Schritt mit dem Stand von `23dc7977` vergleichen. Die Spiegelung soll ihren vorherigen Farbverlauf behalten.
+
 ## Gegenlicht und Zeitkarte
 
 1. Bei der 100-m-Gastdemo im regulären Offline-Build während des Countdowns von Querformat auf 390 × 844 wechseln. Im Artefakt `street-sprint-save-review` die Aufnahmen `aero-stadium-ghost-chase.webp` bei 4,92 s und `aero-stadium-ghost-line.webp` bei 12,59 s ansehen. Mit der Verfolgung und dem letzten Schritt bei gleicher Kameraposition vergleichen. Kopf, Schultern und Arm müssen vor den Wolken erkennbar bleiben. Der eigene Runner behält seine Farben. Der Test verlangt das aktive 3D-Modell und einen fehlerfreien WebGL-Kontext. Die Uhr läuft schrittweise, daraus keine Bildrate ableiten.

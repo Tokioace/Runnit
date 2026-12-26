@@ -19,14 +19,26 @@ type Props = {
 
 // Only the confirmed runner's own time can become a new Solo reference.
 // Preserve the free retry and use the same in-memory choice as history.
-export function CompareTraining({distance,ms,selectSolo,guardExit}:
-  Pick<Props,'distance'|'ms'|'guardExit'> & {selectSolo?:SelectSolo}) {
+export function CompareTraining({distance,ms,comparisonMs,selectSolo,guardExit}:
+  Pick<Props,'distance'|'ms'|'comparisonMs'|'guardExit'> & {selectSolo?:SelectSolo}) {
   if(!selectSolo || !isSprintDistance(distance) || !Number.isSafeInteger(ms) || ms<=0)return null;
-  return <Link className="st-repeat-solo" to={'/races?mode=solo&distance='+distance}
-    onClick={event=>{
-      guardExit(event);
-      if(!event.defaultPrevented)selectSolo(event,distance,ms);
-    }}>
+  const to='/races?mode=solo&distance='+distance;
+  const choose=(target:number)=>(event:React.MouseEvent<HTMLAnchorElement>)=>{
+    guardExit(event);
+    if(!event.defaultPrevented)selectSolo(event,distance,target);
+  };
+  if(Number.isSafeInteger(comparisonMs) && comparisonMs>0 && comparisonMs!==ms){
+    return <div className="st-next-solo" role="group" aria-label={'Nächstes Solo über '+distance+' m'}>
+      <small aria-hidden="true">Nächstes Solo · {distance} m</small>
+      <Link className="st-repeat-solo" to={to} onClick={choose(comparisonMs)}>
+        <span>Ziel behalten</span><strong>{trainingTime(comparisonMs)}</strong>
+      </Link>
+      <Link className="st-repeat-solo" to={to} onClick={choose(ms)}>
+        <span>Neue Zeit</span><strong>{trainingTime(ms)}</strong>
+      </Link>
+    </div>;
+  }
+  return <Link className="st-repeat-solo" to={to} onClick={choose(ms)}>
     <span><small>Nächstes Solo · {distance} m</small>Zeit übernehmen</span>
     <strong>{trainingTime(ms)}</strong><ChevronsRight size={20} aria-hidden/>
   </Link>;
@@ -86,8 +98,9 @@ export default function AccountSprintFinish({userId,mode,distance,ms,completeTra
       <div className="st-duo">
         {!interrupted && <ResultCard training event={mode.toUpperCase()+'  /  '+distance+' M'}
           art={mode==='solo'?'skyline-sprint':opponent!==null && !win?'duel':'finish'} time={time(ms)}/>}
-        <button type="button" className="aero-cta" disabled={saving} onClick={reset}>
-          <RotateCcw size={16}/>Nochmal
+        <button type="button" className="aero-cta" disabled={saving} onClick={reset}
+          aria-description={reference!==null?'Ohne Vergleichszeit vorbereiten':undefined}>
+          <RotateCcw size={16} aria-hidden/>{reference!==null?'Freies Solo':'Nochmal'}
         </button>
       </div>
     </section>

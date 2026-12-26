@@ -395,7 +395,12 @@ void main(){
    // Keep the cyan highlight inside the silhouette. The old additive
    // white rim disappeared into the sky, especially on the trailing arm.
    vec3 glow=ice+.28*pixel.rgb+aqua*.18*(1.-facing);
-   pixel.rgb=mix(vec3(.015,.16,.53),glow,smoothstep(.09,.42,facing));
+   // Below the knee the backdrop is usually the dark track. Anchor
+   // the bright edge to the moving limb and leave reflections alone.
+   float calf=tag==1&&abs(local.x)<.22 ? 1.-smoothstep(.26,.44,local.y) : 0.;
+   float low=step(.75,opacity)*(tag==3 ? 1. : calf);
+   vec3 outline=mix(vec3(.015,.16,.53),vec3(.44,.97,1.),low);
+   pixel.rgb=mix(outline,glow,smoothstep(.09,.42,facing));
  }
  pixel.a=opacity;
 #endif

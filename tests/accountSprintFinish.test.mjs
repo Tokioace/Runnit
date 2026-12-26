@@ -86,6 +86,8 @@ test('a saved Solo compares to the chosen training without a race verdict or a s
     ]){
       const html=render({distance,ms,comparisonMs,savedToAccount:true})
       assert.ok(html.includes('class="st-gap">'+expected+'</span>'))
+      assert.match(html,/Ohne Vergleichszeit vorbereiten/)
+      assert.match(html,/Freies Solo/)
       assert.doesNotMatch(html,/st-race-pair|Sieg!|Niederlage|Gleichstand|Ghost/)
       if(ms%10)assert.match(html,/Im Ziel<\/h2><b>8,01[12] s/)
     }
@@ -188,6 +190,34 @@ test('a confirmed training links back to the same Solo distance without encoding
   assert.doesNotMatch(link({distance:75}),/<a\b/)
   for(const ms of [undefined,null,0,-1,1.5,NaN,Infinity,Number.MAX_SAFE_INTEGER+1])
     assert.doesNotMatch(link({ms}),/<a\b/)
+})
+test('a confirmed rematch can keep the original target or take the new measurement',()=>{
+  for(const distance of [50,60,100]){
+    for(const [comparisonMs,ms] of [[8011,8012],[8012,8011],[15001,12340]]){
+      const choices=[]
+      const props={distance,ms,comparisonMs,guardExit:e=>{if(e.blocked)e.preventDefault()},
+        selectSolo:(_,d,time)=>choices.push([d,time])}
+      const html=render(props,CompareTraining)
+      assert.equal(html.match(/<a\b/g)?.length,2)
+      assert.ok(html.includes('Nächstes Solo über '+distance+' m'))
+      assert.match(html,/Ziel behalten.*Neue Zeit/)
+      const links=CompareTraining(props).props.children.filter(child=>child.props.onClick)
+      for(const link of links){
+        assert.equal(link.props.to,'/races?mode=solo&distance='+distance)
+        link.props.onClick({blocked:true,preventDefault(){this.defaultPrevented=true}})
+        link.props.onClick({defaultPrevented:false})
+      }
+      assert.deepEqual(choices,[[distance,comparisonMs],[distance,ms]])
+    }
+  }
+})
+test('a tie or an invalid previous target leaves only the new measurement',()=>{
+  for(const comparisonMs of [8012,0,-1,1.5,NaN,Infinity,undefined]){
+    const html=render({comparisonMs,ms:8012,selectSolo:()=>{}},CompareTraining)
+    assert.equal(html.match(/<a\b/g)?.length,1)
+    assert.match(html,/Zeit übernehmen.*8,012 s/)
+    assert.doesNotMatch(html,/Ziel behalten/)
+  }
 })
 test('the pinned Ghost keeps its exact training time while the moving clock stays in centiseconds',()=>{
   for(const [timeMs,label] of [[8120,'8,12 s'],[8123,'8,123 s'],[8124,'8,124 s']]){

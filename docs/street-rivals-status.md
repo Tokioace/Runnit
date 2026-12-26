@@ -4,6 +4,12 @@ Stand 26. Dezember 2026 · Einstieg und Kontoverlauf · Branch `experiment/runni
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Zielwahl nach einem Vergleich
+
+„Nochmal“ setzte beim Solo mit Vergleich die gewählte Zeit zurück. Die Taste heißt dort jetzt „Freies Solo“. Nach bestätigter Speicherung stehen bei zwei unterschiedlichen Zeiten das bisherige Ziel und die neu gemessene Zeit für die nächste Vorbereitung zur Wahl. Bei gleicher Zeit bleibt eine einzige Übernahme. Der Vergleich gehört zur aktiven Sitzung. Die Wahl löst keine Ortung oder erneute Speicherung aus. Ob mehr Läufer wiederkommen, ist offen.
+
+Der Ghost behält am Horizont seine blaue Kontur. An Waden und Schuhen wird der Rand zur Bahn hin heller. Die [Prüfung](street-qa.md#zielwahl-nach-einem-vergleich) vergleicht die gleichen beiden Positionen im 100-m-Lauf und den Hintergrundwechsel während eines zweiten 50-m-Laufs.
+
 ## Gegenlicht und Zeitkarte
 
 Im simulierten 100-m-Sprint waren die hellen Ränder des Ghosts vor den Wolken kaum zu erkennen. Der aktive Stadion-Shader färbt den Rand in Kobaltblau und behält den hellen Cyan-Ton innen. Er nutzt die vorhandene Blickrichtung pro Fläche ohne einen weiteren Zeichendurchgang. Die [Bildprüfung](street-qa.md#gegenlicht-und-zeitkarte) umfasst die Verfolgung und den Zieleinlauf. Eine Aussage zur iPhone-Leistung ist daraus nicht möglich.
