@@ -615,10 +615,14 @@ test('only an expanded pair with a sustained change of lead offers the slow pass
   for(const mode of ['ghost','duel']){
     const props={mode,points:a,ms:10000,ghost:{timeMs:10000,points:b}}
     const expanded={...props,onGhostClose:()=>{}}
-    const label='aria-label="Überholen in Zeitlupe"'
-    const html=render(t,expanded)
-    assert.equal(html.split(label).length,2)
-    assert.ok(html.includes('geschätzten Führungswechsel'))
+    const label='aria-label="Überholszene in Zeitlupe"'
+    for(const pair of [expanded,{...expanded,points:b,ghost:{timeMs:10000,points:a}}]){
+      const html=render(t,pair)
+      assert.equal(html.split(label).length,2)
+      const scene=html.match(/<button[^>]*aria-label="Überholszene in Zeitlupe"[^>]*>.*?<\/button>/)?.[0]
+      assert.match(scene,/aria-description="Zum ersten geschätzten Führungswechsel im Replay. Vierteltempo."/)
+      assert.match(scene,/>Überholszene<span aria-hidden="true"><svg.*?<\/svg>0,25×<\/span>/)
+    }
     assert.ok(!render(t,props).includes(label))
     assert.ok(!render(t,{...expanded,points:b}).includes(label))
     assert.ok(!render(t,{...expanded,mode:'solo'}).includes(label))

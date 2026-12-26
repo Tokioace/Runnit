@@ -144,18 +144,24 @@
 /* Keep the transport and both lanes stationary when a pass is available. */
 .dark .st-cut-title:has(.st-pass) {container-type:inline-size}
 .dark .st-cut-title .st-pass {
-  display:flex;align-items:center;justify-content:center;gap:2px;min-height:44px;
-  margin-left:auto;padding:0 10px 0 6px;border-radius:22px;flex-shrink:0;
-  color:var(--aero-lime);font:italic 870 .84rem/1.1 var(--aero-font);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:44px;
+  margin-left:auto;padding:2px 10px;border-radius:17px;flex-shrink:0;
+  color:white;font:italic 870 clamp(12px,4.45cqw,.84rem)/1.1 var(--aero-font);
+  letter-spacing:-.02em;white-space:nowrap;
   text-shadow:0 2px 2px #00133e;
+}
+.dark .st-cut-title .st-pass span {
+  display:flex;align-items:center;gap:4px;color:var(--aero-lime);
+  font-size:max(12px,.9em);letter-spacing:normal;font-variant-numeric:tabular-nums;
 }
 .dark .st-cut-title .st-pass:active {filter:brightness(1.2)}
 .dark .st-cut-title .st-pass:focus-visible {outline:2px solid white;outline-offset:2px}
+@container (width < 410px) {
+  .dark .st-theater .st-cut-title:has(.st-pass) h2 {font-size:6.1cqw}
+}
 @container (width < 340px) {
-  .dark .st-cut-title:has(.st-pass) h2 {font-size:clamp(.94rem,6.1cqw,1.25rem)}
   .dark .st-cut-title:has(.st-pass) small {font-size:.7rem;letter-spacing:.04em}
-  .dark .st-cut-title .st-pass {padding-inline:7px;font-size:.8rem}
-  .dark .st-cut-title .st-pass svg {display:none}
+  .dark .st-cut-title .st-pass {padding-inline:5px}
 }
 
 /* The readout still seeks the finish. Each track below the finger seeks
@@ -234,9 +240,9 @@
 @media (min-width:550px) and (orientation:landscape) and (max-height:405px) {
   .dark .st-theater .st-cut-title:has(.st-pass) {gap:4px}
   .dark .st-theater .st-cut-title:has(.st-pass) small {
-    display:block;font-size:.69rem;line-height:1.05;letter-spacing:.03em;
+    display:block;font-size:min(.69rem,4.7cqw);line-height:1.05;letter-spacing:.03em;
   }
   .dark .st-theater .st-cut-title:has(.st-pass) h2 {
-    font-size:clamp(.94rem,6.6cqw,1.15rem);line-height:1;
+    font-size:min(6.1cqw,1.15rem);line-height:1;
   }
 }

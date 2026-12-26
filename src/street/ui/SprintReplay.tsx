@@ -333,9 +333,10 @@ function ReplayTimeline({points,distance,ms,ghost,rivalLook,externalGhost,userId
         <div className="st-cut-title">
           <div><small>{label} · {distance} m</small><h2>{onGhostClose?'Ghost-Replay':'Sprint Replay'}</h2></div>
           {pair?.passMs!=null&&<button type="button" className="st-pass aero-glass"
-            aria-label="Überholen in Zeitlupe" aria-description="Zum ersten geschätzten Führungswechsel im Replay. Vierteltempo."
+            aria-label="Überholszene in Zeitlupe" aria-description="Zum ersten geschätzten Führungswechsel im Replay. Vierteltempo."
             title="Geschätzter Führungswechsel in Zeitlupe" onClick={()=>slowMotion('pass')}>
-            <ChevronsRight size={17} aria-hidden/>Überholen
+            Überholszene
+            <span aria-hidden><Play size={12} fill="currentColor"/>0,25×</span>
           </button>}
           <button type="button" aria-label="Replay schließen" className="st-close aero-glass" onClick={()=>theater.current?.close()}><X/></button>
         </div>

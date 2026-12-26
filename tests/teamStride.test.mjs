@@ -15,7 +15,7 @@ function smooth(a,b,x){
 // Do not infer motion or distance from the runner's illustrated anatomy.
 function project(points,palette,center,contact){
   let low=Infinity
-  for(const [px,y,pz,i,j,weight,panel] of points){
+  for(const [px,y,pz,i,j,weight,panel,model=0] of points){
     const dot=palette[i]*palette[j]+palette[i+1]*palette[j+1]+palette[i+2]*palette[j+2]+palette[i+3]*palette[j+3]
     // Same angle-driven correction as comic.vert, using the uploaded
     // signed byte. A non-hip point has no panel data.
@@ -28,7 +28,7 @@ function project(points,palette,center,contact){
     const a=q(0),d=q(1),c=q(2),w=q(3)
     const dy=(a*d+c*w)*x-(a*a+c*c)*y+(d*c-a*w)*z+w*q(5)-d*q(7)+c*q(4)-a*q(6)
     const scale=2/(a*a+d*d+c*c+w*w)
-    const height=.89-center+y+scale*dy
+    const height=.89-center+y+scale*dy+.026*model*fold
     if(height>=low)continue
     low=height
     if(contact){
@@ -60,7 +60,7 @@ for(const [id,name] of ['zak','zoe'].entries()){
       assert.ok([1,2].includes(vertices[i+12]))
       assert.ok(bound.subarray(5*k+4,5*k+15).every(v=>v===0))
       assert.ok(bound[5*k+3]>0)
-      point.push(bound[5*k+3])
+      point.push(bound[5*k+3],id)
     }
     const tag=vertices[i+12]
     if(tag===3&&x>0&&z<-.04&&y>.14)collar.push(point)
@@ -566,6 +566,25 @@ for(const [id,name] of ['zak','zoe'].entries()){
       }
       const {center}=teamStride(id,0,100,palette)
       for(const p of panel)assert.equal(project([p],palette,center),project([p.slice(0,6)],palette,center))
+    }
+  })
+
+  test(name+' fits the lower hem to each raised leg without lifting it at the start',()=>{
+    const palette=new Float32Array(teamPaletteSize)
+    const {progress,lead}=exhibitionFrame(12590/12650,12650)
+    for(const side of [-1,1]){
+      const panel=shorts.filter(([x,y])=>y>=.74&&y<.79&&x*side>.055&&x*side<.15)
+      assert.ok(panel.length>=8)
+      // Keep the original hip compression to isolate the vertical displacement.
+      const unlifted=panel.map(p=>p.slice(0,7))
+      const lift=meters=>{
+        const {center}=teamStride(id,meters,100,palette)
+        return project(panel,palette,center)-project(unlifted,palette,center)
+      }
+      assert.equal(lift(0),0)
+      const correction=lift((side<0?progress+lead:progress)*100)
+      if(name==='zoe')assert.ok(correction>.015&&correction<=.026001)
+      else assert.equal(correction,0)
     }
   })
 

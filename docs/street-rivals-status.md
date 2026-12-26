@@ -4,6 +4,12 @@ Stand 26. Dezember 2026 · Einstieg und Kontoverlauf · Branch `experiment/runni
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Überholszene im Replay
+
+Im [60-m-Duell auf a3e5d94b](https://github.com/Tokioace/Runnit/actions/runs/51997870777/artifacts/17932565323) stand beim Zwischenstand „Du +4,9 m“ die Taste „Überholen“. Die neue Beschriftung „Überholszene“ mit Wiedergabesymbol und „0,25×“ erklärt, was der Tipp öffnet. Beide Perspektiven verwenden weiter denselben geschätzten Führungswechsel. Die [Bedienprüfung](street-qa.md#überholszene-im-replay) vergleicht Uhr, Laufpositionen und Tempo vor und nach dem Wechsel.
+
+Bei 12,59 s im 12,65-s-Lauf hing der Saum des oberen Ghosts bei Zoe tiefer als bei Zak. Die Korrektur folgt der vorhandenen Hüftbeugung nach der Gelenkrotation. Im Modellvergleich liegt die Unterkante des geprüften Stoffabschnitts je nach Bein 18 oder 25 mm höher. Diese Werte betreffen ausschließlich die Geometrie der Illustration. Alle drei Shader-Varianten ließen sich lokal mit OpenGL ES 3.2 verbinden. Der iPhone-Test bleibt offen.
+
 ## Kniehub und Abstand zur Anzeige
 
 Auf [ef72534a](https://github.com/Tokioace/Runnit/actions/runs/51994155045/job/160759028838) übernahm der simulierte Folgelauf 7,146 s. Bei Unterbrechung endete die Ortung, der erste Ghost blieb erhalten und es kam kein weiterer Schreibversuch hinzu. In der [50-m-Aufnahme](https://github.com/Tokioace/Runnit/actions/runs/51994155045/artifacts/17930636955) bei großer Schrift kam der untere Schuh dem Balken zu nahe. Bei kurzen, schmalen Hochformaten können beide festen Posen jetzt bis zu 1,75 % der Höhe nach oben rücken.

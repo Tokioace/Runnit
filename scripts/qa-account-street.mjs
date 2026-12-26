@@ -1539,7 +1539,7 @@ async function inspectGhostDialog(page,best,ms,stopCounting){
   assert.deepEqual(await summary.locator('div span').allTextContents(),['Du','Ghost'])
   assert.equal(await summary.locator('button b').count(),8)
   // A faster run throughout is not an overtake.
-  assert.equal(await theater.getByRole('button',{name:'Überholen in Zeitlupe'}).count(),0)
+  assert.equal(await theater.getByRole('button',{name:'Überholszene in Zeitlupe',exact:true}).count(),0)
   await captureGhost(page,'ghost-pair')
   await summary.locator('button').nth(2).tap()
   const sectionTime=await time.inputValue()

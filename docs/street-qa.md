@@ -1,5 +1,12 @@
 # Lokale Abnahme für Street Rivals
 
+## Überholszene im Replay
+
+1. Das freigegebene 60-m-Duell aus beiden Perspektiven öffnen. „Überholszene“ und „0,25×“ müssen gemeinsam sichtbar sein. Mit Umschalt-Tab von „Replay schließen“ zur Szene wechseln. Mit Enter starten, pausieren und die Fokusfolge zurück zu „Replay schließen“ prüfen. Im Ghost-Vergleich ohne Führungswechsel muss die Taste fehlen.
+2. Der Einstieg liegt 750 ms vor dem ersten geschätzten Führungswechsel dieses Duells. Beim erneuten Tipp in der laufenden Szene wieder dort beginnen. Nach dem Wechsel pausieren. Uhr, Positionen, Abstände und Führung müssen zueinander passen. Beim Sprung direkt auf den Wechsel steht „Gleichauf“.
+3. Die Aufnahmen `duel-expanded-pass-320-large` und `duel-expanded-pass-568-large` bei 125 % Schrift ansehen. Beide Tasten müssen mindestens 44 × 44 CSS-Pixel groß sein und an ihren seitlichen Rändern das richtige Ziel treffen. Beim Drehen sollen Zeitpunkt und Tempo erhalten bleiben. Auf dem iPhone mit VoiceOver, Dynamic Type und echter Drehung wiederholen.
+4. Bei Zoe die Unterkante der Shorts mit der [vorherigen Zielgeraden](https://github.com/Tokioace/Runnit/actions/runs/51997870777/artifacts/17932408061) vergleichen. Der Modelltest isoliert die Höhenänderung beim Kniehub auf beiden Seiten. Bei Zak und am Start beider Modelle muss sie null bleiben.
+
 ## Kniehub und Abstand zur Anzeige
 
 1. In der 50-m-Gastdemo mit reduzierter Bewegung bei 340 ms und 320 × 568 die Bilder `aero-stadium-first-340` und `aero-stadium-first-340-large` prüfen. Der Kontaktpunkt muss der Sohle folgen. Zwischen Unterkante seines Schattens und Fortschritt sollen bei beiden Schriftgrößen mindestens fünf CSS-Pixel frei bleiben. Mit 390 × 844 und im Querformat Positionen mit dem [bisherigen Lauf](https://github.com/Tokioace/Runnit/actions/runs/51994155045/artifacts/17930636955) vergleichen.

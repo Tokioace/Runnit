@@ -1499,14 +1499,50 @@ function sharedDuelReplay(duel,results,output){
     // The host is behind at 5.25 s and clearly ahead at 7.6 s.
     const delta=t=>atTime(runs.get(host).points,t)-atTime(runs.get(peer).points,t)
     const nearest=nearestPassTicks(delta,chase,7600)
-    const pass=theater.getByRole('button',{name:'Überholen in Zeitlupe',exact:true})
+    const pass=button(theater,'Überholszene in Zeitlupe')
+    const close=button(theater,'Replay schließen')
+    const tempo=button(theater,'Wiedergabetempo')
     await pass.waitFor({timeout:5000})
-    assert.ok(await pass.evaluate(el=>{
-      const r=el.getBoundingClientRect(),title=el.previousElementSibling,close=el.nextElementSibling
-      return r.height>=44&&r.width>=44&&r.left>=title.getBoundingClientRect().right&&
-        r.right<=close.getBoundingClientRect().left&&close.getBoundingClientRect().right<=innerWidth&&
-        title.scrollWidth<=title.clientWidth+1&&el.scrollWidth<=el.clientWidth+1
-    }),'Overtake shortcut fits between the heading and close button')
+    async function checkPassHeader(){
+      assert.ok(await pass.evaluate(async el=>{
+        await document.fonts.ready
+        const title=el.previousElementSibling,close=el.nextElementSibling
+        const badge=el.querySelector('span'),r=el.getBoundingClientRect()
+        if(badge?.textContent!=='0,25×'||!badge.checkVisibility({checkOpacity:true,checkVisibilityCSS:true}))return false
+        const rate=badge.getBoundingClientRect()
+        if(rate.width<=0||rate.left<r.left||rate.right>r.right||rate.top<r.top||rate.bottom>r.bottom)return false
+        return r.left>=title.getBoundingClientRect().right&&r.right<=close.getBoundingClientRect().left&&
+          title.scrollWidth<=title.clientWidth+1&&[el,close].every(node=>{
+            const box=node.getBoundingClientRect()
+            return box.height>=44&&box.width>=44&&box.right<=innerWidth&&node.scrollWidth<=node.clientWidth+1&&
+              node.scrollHeight<=node.clientHeight+1&&[box.left+4,box.right-4].every(x=>
+                node.contains(document.elementFromPoint(x,box.top+box.height/2)))
+          })
+      }),'Overtake and close must fit beside the title and remain separately tappable')
+    }
+    async function pausedPass(){
+      await button(theater,'Replay starten').waitFor()
+      const [held,painted]=await theater.evaluate(async dialog=>{
+        const frame=()=>({
+          ms:dialog.querySelector('input[aria-label="Zeit im Replay"]').valueAsNumber,
+          clock:dialog.querySelector('.st-clock').textContent,
+          positions:['own','rival'].map(side=>Number(dialog.querySelector('[data-side='+side+']').dataset.m))
+        })
+        const held=frame()
+        await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
+        return [held,frame()]
+      })
+      assert.deepEqual(painted,held,'Pause must hold the overtake clock and both athletes')
+      assert.equal(await tempo.textContent(),'0,25×')
+      return held
+    }
+    await checkPassHeader()
+    const keyboard=actor===host
+    if(keyboard){
+      await close.focus()
+      await page.keyboard.press('Shift+Tab')
+      assert.ok(await pass.evaluate(el=>el===document.activeElement))
+    }
     // Pause on the first committed UI change before frame rate affects
     // the clock. A restart from either perspective uses the same stamp.
     await pass.evaluate(el=>{
@@ -1514,17 +1550,27 @@ function sharedDuelReplay(duel,results,output){
       const observer=new MutationObserver(()=>{
         const pause=dialog.querySelector('button[aria-label="Pause"]')
         if(!pause)return
+        clearTimeout(deadline)
         observer.disconnect()
         pause.click()
       })
+      const deadline=setTimeout(()=>observer.disconnect(),9000)
       observer.observe(dialog,{subtree:true,attributes:true,attributeFilter:['aria-label']})
     })
-    await pass.click()
-    await button(theater,'Replay starten').waitFor()
-    const passMs=Number(await clock.inputValue())+750
+    if(keyboard)await page.keyboard.press('Enter')
+    else await pass.click()
+    const start=await pausedPass()
+    const passMs=start.ms+750
     assert.ok(nearest.includes(passMs),'Overtake '+passMs+' ms must match '+nearest.join(' or ')+' ms')
     sharedPassMs??=passMs
     assert.equal(passMs,sharedPassMs,'Both perspectives and the compact player must agree exactly')
+    assert.ok(start.positions.every((m,i)=>Math.abs(m-atTime(runs.get(ids[i]).points,start.ms))<.001))
+    await inspectLiveLead(theater,sides,start.positions,'Rivale')
+    if(keyboard){
+      assert.ok(await pass.evaluate(el=>el===document.activeElement))
+      await page.keyboard.press('Tab')
+      assert.ok(await close.evaluate(el=>el===document.activeElement))
+    }
     if(compact){
       // Restart the cut while it is actually playing. Let the app clock,
       // not a slider seek, carry both runners past the crossover.
@@ -1535,12 +1581,17 @@ function sharedDuelReplay(duel,results,output){
       },target,{timeout:10000})
       await progress(passMs-540)
       await button(theater,'Pause').waitFor()
-      assert.equal(await pass.evaluate(el=>new Promise(resolve=>{
+      assert.equal(await pass.evaluate(el=>new Promise((resolve,reject)=>{
         const bar=el.closest('dialog').querySelector('input[aria-label="Zeit im Replay"]')
         const observer=new MutationObserver(()=>{
+          clearTimeout(deadline)
           observer.disconnect()
           resolve(Number(bar.value))
         })
+        const deadline=setTimeout(()=>{
+          observer.disconnect()
+          reject(new Error('Restart did not commit a new overtake time'))
+        },9000)
         observer.observe(bar,{attributes:true,attributeFilter:['aria-valuetext']})
         el.click()
       })),passMs-750)
@@ -1554,15 +1605,22 @@ function sharedDuelReplay(duel,results,output){
         pause.click()
         return true
       },passMs+200,{timeout:12000})
-      await button(theater,'Replay starten').waitFor()
-      assert.ok(Number(await clock.inputValue())>=passMs+200)
-      const after=await Promise.all(sides.map(side=>side.evaluate(el=>Number(el.dataset.m))))
-      assert.ok(after[1]>after[0],'The guest must see the host go ahead in continuous playback')
+      const after=await pausedPass()
+      assert.ok(after.ms>=passMs+200)
+      assert.ok(after.positions[1]>after.positions[0],'The guest must see the host go ahead in continuous playback')
+      // Continuous playback uses fractional milliseconds. The range snaps
+      // to a whole tick, so compare the displayed lead to the rendered lanes.
+      await inspectLiveLead(theater,sides,after.positions,'Rivale')
     }
-    assert.equal(await button(theater,'Wiedergabetempo').textContent(),'0,25×')
-    await button(theater,'Wiedergabetempo').click()
-    assert.equal(await button(theater,'Wiedergabetempo').textContent(),'1×')
-    if(!compact)await inspectFinishJumps(theater,runs.get(ids[0]).timeMs,runs.get(ids[1]).timeMs,'duel')
+    async function resetTempo(){
+      assert.equal(await tempo.textContent(),'0,25×')
+      await tempo.click()
+      assert.equal(await tempo.textContent(),'1×')
+    }
+    if(!compact){
+      await resetTempo()
+      await inspectFinishJumps(theater,runs.get(ids[0]).timeMs,runs.get(ids[1]).timeMs,'duel')
+    }
     let finishView
     for(const t of [passMs,first,Math.round((first+last)/2),last,7600,chase]){
       if(t===passMs)await inspectPairPixels(clock,t)
@@ -1585,6 +1643,23 @@ function sharedDuelReplay(duel,results,output){
             bars[0].top<track.top+track.height*.1 &&
             bars[1].top>track.top+track.height*.9
         }),'A pass must align both runners with the two distance bars outside the shared race')
+        if(compact){
+          const viewport=page.viewportSize()
+          const large=await page.addStyleTag({content:'html{font-size:125% !important}'})
+          try{
+            for(const [width,height] of [[320,568],[568,320]]){
+              if(width!==viewport.width)await page.setViewportSize({width,height})
+              assert.deepEqual(await page.evaluate(()=>[innerWidth,innerHeight,getComputedStyle(document.documentElement).fontSize]),[width,height,'20px'])
+              await checkPassHeader()
+              assert.equal((await pausedPass()).ms,passMs)
+              await review(page,'duel-expanded-pass-'+width+'-large')
+            }
+          }finally{
+            await large.evaluate(node=>node.remove())
+            await page.setViewportSize(viewport)
+          }
+          await resetTempo()
+        }
       }
       if(t===passMs||t===chase){
         assert.ok(await lane.evaluate(el=>{

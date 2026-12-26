@@ -43,6 +43,7 @@ void pose(inout vec3 p,inout vec3 normal){
   // IDENTITY_POSE
   vec4 a=bones[i],b=bones[j];
   float alignment=dot(a,b);
+  float lift=0.;
   // Dual-quaternion skinning can balloon the back of the shorts during
   // a high knee drive. Ease the panel in only as the hip actually folds.
   if(i==0 && supportOffset.x>0.){
@@ -50,6 +51,8 @@ void pose(inout vec3 p,inout vec3 normal){
     // in the starting crouch. The root rotates about X in model space.
     float angle=1.-abs(alignment);
     float fold=smoothstep(.04,.4,angle)*(1.-smoothstep(.41,.70,abs(a.x)))*supportOffset.x/127.;
+    // Take up the deeper fold in Zoe's hem vertically after rotation.
+    lift=.026*model*fold;
     t*=1.-.4*fold*smoothstep(.716,.825,p.y);
     vec2 scale=vec2(1.)-vec2(.11,.23)*fold;
     p.xz*=scale;
@@ -63,6 +66,7 @@ void pose(inout vec3 p,inout vec3 normal){
   q*=k;
   d*=k;
   p+=2.*(cross(q.xyz,cross(q.xyz,p)+q.w*p)+q.w*d.xyz-d.w*q.xyz+cross(q.xyz,d.xyz));
+  p.y+=lift;
   normal+=2.*cross(q.xyz,cross(q.xyz,normal)+q.w*normal);
 }
 #endif
