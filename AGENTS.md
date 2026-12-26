@@ -14,7 +14,9 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
-Das [kompakte Replay](docs/street-qa.md#kompaktes-replay-mit-abschnittsgewinn) nach der beidseitigen Freigabe mit beiden Profilen ansehen. Bei 320 und 390 Pixeln die Bahnen und den Sprung zum stärksten Abschnitt prüfen. Nach Widerruf darf der Abschnittsgewinn nicht mehr sichtbar sein. Für [e282db9a](https://github.com/Tokioace/Runnit/actions/runs/51931261524/job/160560590389) bestanden alle sechs Prüfungen einschließlich Drehung bei ladendem Replay, Abbruch und Fokuserhalt.
+Im [kompakten Replay](docs/street-qa.md#kompaktes-replay-mit-abschnittsgewinn) die projizierten Schatten beider Modelle bei 320 und 390 Pixeln prüfen. Auf der Siegerseite aus der Wiedergabe in den späteren Abschnitt springen. Der Anfang muss markiert sein und die Uhr dort pausieren. Nach Widerruf darf der Abschnittsgewinn nicht mehr sichtbar sein. Auf echten iPhones Bildzeiten und Bodenkontakt in Bewegung prüfen.
+
+Für [4fc24733](https://github.com/Tokioace/Runnit/actions/runs/51934492825/job/160570830829) bestanden alle sechs Prüfungen. Bei 5,250 s maßen die Konturen rund 68 bzw. 80 CSS-Pixel Höhe. Der Sprung zum Gewinn im ersten Abschnitt und der Widerruf bestanden im Browser. Für [e282db9a](https://github.com/Tokioace/Runnit/actions/runs/51931261524/job/160560590389) bestanden die Drehung bei ladendem Replay, Abbruch und Fokuserhalt.
 
 Im [Browserlauf zu ffe508e1](https://github.com/Tokioace/Runnit/actions/runs/51925086871/job/160541161136) bestand der Wechsel von der verzögerten Ghost-Ansage zur Streckenansage. Die [Bilder mit 125 % Schrift](https://github.com/Tokioace/Runnit/actions/runs/51925086871/artifacts/17903442940) zeigten im kleinen Querformat die verdeckte Hauptaktion. Bei der [Nachprüfung von 568 × 320](https://github.com/Tokioace/Runnit/actions/runs/51928557607/artifacts/17904694888) waren alle geprüften Ziele über der Navigation erreichbar. Beim Drehen während des Ladens „Abbrechen“ sowie den Fokus auf der Replay-Taste prüfen.
 

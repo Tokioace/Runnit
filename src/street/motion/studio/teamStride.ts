@@ -423,7 +423,7 @@ export function teamStride(id:0|1,meters:number,total:number,palette:Float32Arra
   const curl=Math.min(1,meters/.63);
   const u=Math.max(0,3*curl-2);
   const grip=.73*(curl+u*u*(1-curl));
-  // The compact lane and the stadium draw their own ground. Keep
+  // The compact solo lane and the stadium draw their own ground. Keep
   // every joint and camera value identical without projecting overlays.
   if(overlays==='none')return {yaw,height,distance,rise,phase,grip,center:center-rise,lead,marks:[],shadows:[]};
   const c=Math.cos(yaw),s=Math.sin(yaw);

@@ -978,21 +978,22 @@ body:has(.st-theater[open]) {overflow:hidden}
   transform:none!important;
 }
 .st-theater .st-replay-runner[data-live],
-.st-theater .st-replay-ground:has(+.st-replay-runner[data-live]) {visibility:visible}
-/* A custom look uses the same profile mesh in the small lane. Keep
-   the compact track's ground treatment and a single centered shadow. */
-.dark .st-pacer .st-replay-runner[data-mini] {
+.dark .st-pacer .st-replay-ground:has(+.st-replay-runner[data-live]) {visibility:visible}
+/* Project both soles into the same square as the compact pair's mesh.
+   The solo lane and the baked poses retain their single soft shadow. */
+.dark .st-pacer :is(.st-replay-runner,.st-replay-ground)[data-mini] {
   position:absolute;left:0;bottom:3%;transform:translateX(-50%);
   width:auto;height:99%;max-width:none;aspect-ratio:1;pointer-events:none;
-  visibility:hidden;filter:drop-shadow(0 1px 1px #00102cda);
+  visibility:hidden;
 }
+.dark .st-pacer .st-replay-runner[data-mini] {filter:drop-shadow(0 1px 1px #00102cda)}
 .dark .st-pacer .st-replay-runner[data-mini][data-live] {visibility:visible}
-.dark .st-theater .st-pacer:has(.st-replay-runner[data-live])::before {content:none}
-.st-theater .st-replay-ground i {
+.dark .st-pacer:has(.st-replay-ground + .st-replay-runner[data-live])::before {content:none}
+.st-pacer .st-replay-ground i {
   position:absolute;inset:0;
   background:radial-gradient(ellipse closest-side,#000425 12%,#000827ad 45%,transparent);
 }
-.st-theater .st-replay-ground i:first-child {
+.st-pacer .st-replay-ground i:first-child {
   background:radial-gradient(ellipse closest-side,#000625,#00103c80 53%,transparent);
 }
 .st-theater .st-replay-runner {

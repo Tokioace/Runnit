@@ -135,15 +135,25 @@ test('an unshared look gets only a disclosed timing marker without a substitute 
   assert.match(privateLane,/Look des Rivalen privat/)
   const anonymous=privateLane.split('data-side="rival"')[1].split('data-side="own"')[0]
   assert.match(anonymous,/st-profile-marker/)
-  assert.doesNotMatch(anonymous,/<canvas|<img|class="stride"/)
+  assert.doesNotMatch(anonymous,/<canvas|<img|class="stride"|st-replay-ground/)
   const custom={...teamLook(1,false),skin:1,tint:4,accessory:7}
   for(const opened of [false,true]){
     const html=render(t,{mode:'duel',ghost:opponent,rivalLook:custom,onGhostClose:opened?()=>{}:undefined})
     assert.doesNotMatch(html,/data-private|Look des Rivalen privat|zoe-1.webp/)
     assert.equal(html.match(/<canvas /g)?.length,opened?2:1)
+    assert.equal(html.match(/class="st-replay-ground"[^>]*><i><\/i><i><\/i><i><\/i><\/div><canvas /g)?.length,opened?2:1)
     assert.equal(html.includes('data-mini="true"'),!opened)
     assert.match(html,/data-side="rival".*?st-replay-runner/)
   }
+})
+
+test('only live mesh candidates in a pair request ground projections in compact mode',t=>{
+  const custom={...teamLook(1,false),skin:1,tint:4,accessory:7}
+  const duel=render(t,{mode:'duel',ghost:opponent,rivalLook:custom})
+  assert.match(duel,/class="st-replay-ground" data-mini="true"/)
+  assert.doesNotMatch(duel,/st-replay-marks/)
+  assert.doesNotMatch(render(t,{mode:'duel',ghost:opponent,rivalLook:teamLook(1,false)}),/st-replay-ground/)
+  assert.doesNotMatch(render(t,{mode:'solo'}),/st-replay-ground/)
 })
 
 test('a lost duel check and fresh comparison mount paused at the same local timestamp',t=>{
@@ -518,7 +528,12 @@ test('strongest gain requires four complete pairs of positive millisecond durati
 test('compact section gain lives only as long as both complete tracks are available',t=>{
   for(const mode of ['duel','ghost']){
     const html=render(t,{mode,ghost:opponent})
-    assert.match(html,/class="st-gain"[^>]*><span><b>0–15 m<\/b> <strong>Du 1,00 s schneller<\/strong>/)
+    assert.match(html,/class="st-gain"[^>]*aria-current="time"[^>]*>.*?<b>0–15 m<\/b> <small>Hinspringen<\/small>.*?<strong>Du 1,00 s schneller<\/strong>/)
+    if(mode==='duel'){
+      const later=render(t,{mode,ghost:opponent,ownTime:{current:5250}})
+      assert.match(later,/class="st-gain"/)
+      assert.doesNotMatch(later,/class="st-gain"[^>]*aria-current/)
+    }
     assert.equal((html.match(/class="st-gain"/g)||[]).length,1)
     assert.doesNotMatch(render(t,{mode}),/st-gain/)
     assert.doesNotMatch(render(t,{mode,ghost:opponent,onGhostClose:()=>{}}),/st-gain/)

@@ -116,7 +116,7 @@ function ProfileRunner({model,canvas,look,m,distance,ready,pair,compact}:Props){
         const {openTeamReplay}=await import('./studio/teamReplay')
         if(token!==generation)return
         node.width=node.height=compact?192:pair?288:448
-        const current=await openTeamReplay(node,look,team,active.signal,marks.current,pair,compact)
+        const current=await openTeamReplay(node,look,team,active.signal,marks.current,pair,!!ground.current)
         if(token!==generation){current?.close();return}
         if(!current)return failed()
         scene=current
@@ -167,7 +167,7 @@ function ProfileRunner({model,canvas,look,m,distance,ready,pair,compact}:Props){
     {!compact&&!pair&&<svg className="st-replay-marks" viewBox="-0.5 -0.5 1 1" aria-hidden focusable="false">
       <path ref={marks} d={stripes} fill="none" stroke="#adf0ff" strokeWidth="1.5" vectorEffect="non-scaling-stroke"/>
     </svg>}
-    {!compact&&<div className="st-replay-ground" ref={ground} aria-hidden><i/><i/><i/></div>}
+    {(!compact||pair)&&<div className="st-replay-ground" data-mini={compact||undefined} ref={ground} aria-hidden><i/><i/><i/></div>}
     <canvas className="st-replay-runner" data-mini={compact||undefined} data-loading="true" ref={canvas} aria-hidden/>
   </>
 }

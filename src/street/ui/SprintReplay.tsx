@@ -303,9 +303,11 @@ function ReplayTimeline({points,distance,ms,ghost,rivalLook,externalGhost,userId
         onClick={()=>slowMotion('finish')}>Ziel<small>0,25×</small></button>
     </div>
     {!expanded&&gain&&<button type="button" className="st-gain"
+      aria-current={!playing&&stamp===gain.from?'time':undefined}
       aria-description={'Dein größter Zeitgewinn gegenüber dem '+(mode==='duel'?'Rivalen':'Ghost')+'. Zum Abschnittsanfang springen und pausieren.'}
       onClick={()=>jump(gain.from)}>
-      <span><b>{gain.label} m</b> <strong>Du {formatRaceTime(gain.gainCs*10)} schneller</strong></span>
+      <span><span><b>{gain.label} m</b> <small>Hinspringen</small></span>
+        <strong>Du {formatRaceTime(gain.gainCs*10)} schneller</strong></span>
       <ChevronsRight size={19} aria-hidden/>
     </button>}
     <span className="st-reconstruction">{onCourse?'Rekonstruktion':'Illustration'} · Zwischenwerte interpoliert{pair&&(mode==='duel'||externalGhost)&&!rivalLook?' · Look des Rivalen privat':''}</span>

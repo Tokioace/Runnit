@@ -100,10 +100,13 @@
   box-shadow:inset 0 1px 1px #e1faffaa,inset 0 -2px 5px #00ecff38;
   font:italic 790 .91rem/1.2 var(--aero-font);font-variant-numeric:tabular-nums;
 }
-.dark .st-gain span {flex:1;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:2px 6px}
+.dark .st-gain > span {flex:1;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:2px 6px}
+.dark .st-gain span span {display:grid;justify-items:start}
 .dark .st-gain b {white-space:nowrap}
+.dark .st-gain small {color:#cbf6ff;font:700 .71rem/1.2 var(--aero-font)}
 .dark .st-gain strong {color:var(--aero-lime);font-weight:840}
 .dark .st-gain svg {color:var(--aero-cyan);flex:none}
+.dark .st-gain[aria-current] {border-color:var(--aero-lime);box-shadow:inset 3px 0 0 var(--aero-lime),var(--aero-rim)}
 .dark .st-gain:active {filter:brightness(1.2)}
 .dark .st-gain:focus-visible {outline:2px solid white;outline-offset:1px}
 .dark .st-lane[data-pair] input {

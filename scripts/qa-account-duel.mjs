@@ -231,6 +231,15 @@ async function inspectPairPixels(time,ms,stress=false){
         const scale=new DOMMatrix(getComputedStyle(node.closest('.st-pacer')).transform).a
         if(!node.checkVisibility({checkOpacity:true,checkVisibilityCSS:true})||
           !rect.width||!rect.height||Math.abs(scale-zoom)>.001)fail(side+' hidden or wrong zoom '+scale)
+        const ground=node.previousElementSibling
+        if(!ground?.matches('.st-replay-ground')||!ground.checkVisibility({checkOpacity:true,checkVisibilityCSS:true}))
+          fail(side+' missing ground shadow')
+        const box=ground.getBoundingClientRect()
+        if(['left','top','width','height'].some(key=>Math.abs(box[key]-rect[key])>.1))
+          fail(side+' ground and runner are misaligned')
+        if(ground.children.length!==3||![...ground.children].every(layer=>
+          layer.matches('i')&&layer.style.transform&&Number(layer.style.opacity)>0&&
+          layer.checkVisibility({checkOpacity:true,checkVisibilityCSS:true})))fail(side+' missing contact shadows')
         const {w,h,rgba}=frames.get(node)
         let solid=0,minY=h,maxY=-1
         for(let j=0;j<w*h;j++){
@@ -264,7 +273,12 @@ async function inspectPairPixels(time,ms,stress=false){
       finally{lane.style.setProperty('--pair-zoom',initial)}
     }
   },{ms,stress})
-  if(metrics)console.log('Inline duel heights (CSS px)',JSON.stringify(metrics))
+  if(metrics){
+    console.log('Inline duel heights (CSS px)',JSON.stringify(metrics))
+    const minimum={320:60,390:72}[metrics.width]
+    for(const {side,visible} of metrics.lanes)assert.ok(visible>=minimum,
+      side+' runner at '+metrics.width+'px is '+visible+' CSS px tall, expected at least '+minimum)
+  }
 }
 
 // At a paused chase frame, check the arithmetic a viewer can actually see.
@@ -1151,13 +1165,19 @@ function sharedDuelReplay(duel,results,output){
   async function assertPairKits(lane,actor,size){
     if(size===192)await lane.scrollIntoViewIfNeeded()
     assert.equal(await lane.locator('.st-replay-marks').count(),0)
-    assert.equal(await lane.locator('.st-replay-ground').count(),size===192?0:2)
+    assert.equal(await lane.locator('.st-replay-ground').count(),2)
     const sides=['own','rival'].map(side=>lane.locator('[data-side='+side+']'))
     await Promise.all(sides.map(async(side,i)=>{
       const model=actor===host?1-i:i
       const canvas=side.locator('canvas[data-live=true][data-team="'+(model?'Zoe':'Zak')+'"]')
       await canvas.waitFor({timeout:15000})
       const paint=await canvas.evaluate(node=>{
+        const ground=node.previousElementSibling
+        const box=node.getBoundingClientRect(),shadow=ground?.getBoundingClientRect()
+        if(!ground?.matches('.st-replay-ground')||ground.querySelectorAll(':scope > i').length!==3||
+          !ground.checkVisibility({checkOpacity:true,checkVisibilityCSS:true})||
+          ['left','top','width','height'].some(key=>Math.abs(box[key]-shadow[key])>.1))
+          throw Error('Missing or misaligned ground shadow for '+node.dataset.team)
         const gl=node.getContext('webgl2')
         const program=gl.getParameter(gl.CURRENT_PROGRAM)
         const uniform=name=>gl.getUniform(program,gl.getUniformLocation(program,name))
@@ -1289,10 +1309,67 @@ function sharedDuelReplay(duel,results,output){
     assert.ok(await gain.evaluate(el=>el.getBoundingClientRect().height>=44&&el.scrollWidth<=el.clientWidth+1))
     await gain.click()
     assert.equal(await clock.inputValue(),'0')
+    assert.equal(await gain.getAttribute('aria-current'),'time')
     assert.ok(await button(page,'Replay starten').isVisible())
     console.log('Inline section gain at',width,await gain.innerText())
     await clock.press('Home')
     assert.equal(await clock.inputValue(),'0')
+  }
+  // Reconstruct quarter times independently from the submitted observations.
+  // Use the same rounded display units to check both the shortcut and table.
+  function quarters(id){
+    const {timeMs,points}=runs.get(id)
+    let previous=0
+    return [15,30,45,60].map(target=>{
+      let lo=0,hi=timeMs
+      for(let step=0;step<40;step++){
+        const mid=(hi+lo)/2
+        if(atTime(points,mid)<target)lo=mid
+        else hi=mid
+      }
+      const stamp=target===60?timeMs:Math.round(hi)
+      const row={from:previous,cs:Math.round((stamp-previous)/10),label:(target-15)+'–'+target+' m'}
+      previous=stamp
+      return row
+    })
+  }
+  async function inspectMovingGain(page){
+    const rival=quarters(peer)
+    const [best,next]=quarters(host).map((row,i)=>({...row,gain:rival[i].cs-row.cs}))
+      .sort((a,b)=>b.gain-a.gain)
+    assert.ok(best.from>0&&best.gain>0&&best.gain>next.gain,'Host must have one later strongest gain')
+    const panel=page.locator('.st-timeline.aero-glass')
+    const gain=panel.locator('.st-gain')
+    const clock=panel.getByRole('slider',{name:'Zeit im Replay',exact:true})
+    assert.equal(await gain.locator('b').textContent(),best.label)
+    assert.equal(await gain.locator('strong').textContent(),'Du '+(best.gain/100).toFixed(2).replace('.',',')+' s schneller')
+    await clock.press('Home')
+    assert.equal(await clock.inputValue(),'0')
+    await panel.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
+    // Click on the first moving frame inside the page. Another protocol
+    // round trip could consume the whole race on a busy software renderer.
+    await button(panel,'Replay starten').click()
+    await page.waitForFunction(()=>{
+      const panel=document.querySelector('.st-timeline.aero-glass')
+      const time=panel?.querySelector('.st-transport input')
+      if(!time||!time.valueAsNumber)return false
+      const gain=panel.querySelector('.st-gain')
+      const r=gain.getBoundingClientRect()
+      if(!panel.querySelector('button[aria-label="Pause"]')||gain.disabled||
+        !gain.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)))
+        throw Error('Section jump unavailable during playback')
+      gain.click()
+      return true
+    },null,{timeout:10000})
+    await button(panel,'Replay starten').waitFor()
+    await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
+    assert.ok(Math.abs(Number(await clock.inputValue())-best.from)<=1,'Replay must pause at '+best.from+' ms')
+    assert.equal(await gain.getAttribute('aria-current'),'time')
+    console.log('Inline moving section gain',best)
+    await review(page,'duel-inline-gain-zoe')
+    await clock.press('Home')
+    assert.equal(await clock.inputValue(),'0')
+    assert.equal(await gain.getAttribute('aria-current'),null)
   }
   async function inspect(actor,compact=false){
     const page=clients.get(actor)
@@ -1306,7 +1383,10 @@ function sharedDuelReplay(duel,results,output){
     await checkPanel(page)
     await checkDuelArt(page.locator('.st-result'),results.get(actor).time_ms<results.get(actor===host?peer:host).time_ms)
     assert.deepEqual(await page.evaluate(()=>window.qaFinishFrames),[])
-    if(actor===host)await review(page,'duel-inline-'+name)
+    if(actor===host){
+      await review(page,'duel-inline-'+name)
+      await inspectMovingGain(page)
+    }
     if(actor===peer)await inspectInlineFlags(page,lane,compact)
     await page.emulateMedia({reducedMotion:'no-preference'})
     assert.equal(await page.evaluate(()=>window.teamDraws),undefined)
@@ -1399,22 +1479,9 @@ function sharedDuelReplay(duel,results,output){
     assert.equal(await rows.count(),4)
     await inspectReplayControls(theater)
     for(const [laneIndex,id] of ids.entries()){
-      const {timeMs,points}=runs.get(id)
-      // Independent interpolation by searching recorded time. Compare
-      // section durations for both clients, never cumulative timestamps.
-      let previous=0
-      for(let i=0;i<4;i++){
-        let lo=0,hi=timeMs
-        const target=(i+1)*15
-        for(let step=0;step<40;step++){
-          const mid=(hi+lo)/2
-          if(atTime(points,mid)<target)lo=mid
-          else hi=mid
-        }
-        const stamp=i===3?timeMs:Math.round(hi)
-        const expected=(Math.round((stamp-previous)/10)/100).toFixed(2).replace('.',',')+' s'
+      for(const [i,{cs}] of quarters(id).entries()){
+        const expected=(cs/100).toFixed(2).replace('.',',')+' s'
         assert.equal(await rows.nth(i).locator('b').nth(laneIndex).textContent(),expected)
-        previous=stamp
       }
     }
     assert.ok(await comparison.evaluate(el=>[...el.querySelectorAll('button,b')].every(cell=>
