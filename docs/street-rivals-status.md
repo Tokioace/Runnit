@@ -4,6 +4,14 @@ Stand 26. Dezember 2026 · Einstieg und Kontoverlauf · Branch `experiment/runni
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Solo-Vergleich aus dem Verlauf
+
+„Nochmal“ übernimmt die Zeit des gewählten, ohne Unterbrechung gespeicherten Trainings für einen Solo-Versuch derselben Distanz. Die Zielflagge trägt die Zeit über der Chromzahl. Ein vorhandener Ghost bleibt separat abrufbar. Die [Auswahl](../src/hooks/useSoloComparison.ts) gilt nur für den direkten Weg in der laufenden Anmeldung. Die Navigation enthält weder Lauf-ID noch Zeit.
+
+Im Ziel zeigt der [GPS-Vergleich](../src/components/race/AccountSprintFinish.tsx) den Abstand zur gewählten Zeit nach bestätigtem Speichern. Wer die Speicherung ausschaltet, erhält den lokalen Vergleich bei vollständiger Spur. Ein abgebrochener Versuch, ein unklarer Schreibstatus oder ein Distanzwechsel erzeugen keinen Vergleich. Die Messwerte ändern weder Wertung noch Pokaltage. Tausendstel unterscheiden gespeicherte Werte und sagen nichts über die Genauigkeit des GPS aus.
+
+TypeScript, 125 gezielte Tests und beide Vite-Builds im Arbeitsspeicher bestanden lokal. [Bild- und Geräteprüfung](street-qa.md#solo-vergleich-aus-dem-verlauf), echte Wiederkehr und sportlicher Fortschritt sind gesondert zu belegen.
+
 ## 100-m-Zeitlupe im Querformat
 
 Die Aufnahme bei 11,350 s zeigte seitlich laufende Figuren auf einem nach hinten fluchtenden Weg. In der [neuen Seitenansicht](street-qa.md#100-m-zeitlupe-im-querformat) haben beide Formate waagerechte Bahnen, Kontaktschatten und farblich zugeordnete Beschriftungen. Für 200 gegen 420 ms liegt die untere Figur sichtbar vorn. Die Position folgt auch bei reduzierter Bewegung dem simulierten Abstand. Die Kamera mit aktivem 3D-Modell bleibt separat.

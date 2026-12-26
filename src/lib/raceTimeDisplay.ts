@@ -44,6 +44,16 @@ export function comparisonClock(precise: boolean) {
   return (ms: number) => (precise ? (ms / 1000).toFixed(3) : formatRaceSeconds(ms)).replace('.', ',') + ' s';
 }
 
+// A selected training can differ from another saved run by a single
+// millisecond. Carry the measured value, never a parsed label.
+export function trainingTime(ms:number) {
+  return comparisonClock(ms%10!==0)(ms);
+}
+
+export function preciseTrainingPair(ms:number,reference?:number) {
+  return Number.isSafeInteger(reference) && reference>0 && (ms%10!==0 || reference%10!==0);
+}
+
 export function comparisonSeconds(mine: number, rival: number | null, gapInMs = false) {
   return comparisonClock(preciseComparison(mine, rival, gapInMs));
 }

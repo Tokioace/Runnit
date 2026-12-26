@@ -7,7 +7,7 @@ import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ChartNoAxesCombined, ChevronRight, Flag, History, Play, RotateCcw, Timer } from 'lucide-react';
 import { useRunnerHistory } from '../hooks/useRunnerHistory';
-import { duelComparison, formatRaceClock } from '../lib/raceTimeDisplay';
+import { duelComparison, formatRaceClock, trainingTime } from '../lib/raceTimeDisplay';
 import { rememberedCourses } from '../lib/accountRouteHistory';
 import { km } from '../street/courseUnits';
 import { accountHistory, type HistoryRun } from '../lib/accountHistory';
@@ -22,7 +22,8 @@ import ResultCard from '../street/ui/ResultCard';
 import '../street/street.css';
 import '../styles/accountHistory.css';
 
-type Props={userId:string;session:AbortSignal};
+type Props={userId:string;session:AbortSignal;
+  selectSolo?:(event:React.MouseEvent<HTMLAnchorElement>,distance:HistoryRun['distance'],ms:number)=>void};
 const mode=(run:HistoryRun)=>run.mode==='duel'?'1v1':run.mode==='archive'?'Eigenzeit':'Training';
 const archived=(run:HistoryRun)=>run.mode==='archive';
 const stamp=(run:HistoryRun)=>new Date(run.created).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'});
@@ -37,12 +38,12 @@ function next(run:HistoryRun){
 
 // Only the confirmed measurements survive a historical read. No derived
 // trace, simulated opponent, inferred peak speed or new result submission.
-function HistoricalFinish({run,gap}:{run:HistoryRun;gap:number}){
+function HistoricalFinish({run,gap,retry}:{run:HistoryRun;gap:number;retry:React.MouseEventHandler<HTMLAnchorElement>}){
   const {opponentMs,ms,distance,outcome}=run;
   // A complete pair keeps the live finish precision on reopening and export,
   // independent of which other runs happen to be in the loaded list.
   const pair=opponentMs===null?null:duelComparison(ms,opponentMs);
-  const time=pair?.mine??comparisonTime(ms,gap);
+  const time=pair?.mine??(run.mode==='ghost' ? trainingTime(ms) : comparisonTime(ms,gap));
   const winner=outcome==='won';
   const heading=winner?'Sieg':outcome==='lost'?'Niederlage':outcome==='tie'?'Gleichstand':'Deine Zeit';
   const focus=pair?.gap?pair.gap+(winner?' voraus':' zurück'):'';
@@ -59,22 +60,22 @@ function HistoricalFinish({run,gap}:{run:HistoryRun;gap:number}){
       {archived(run)?<Link className="aero-button" to="/profile">Profil</Link>:
         run.mode==='duel'?<ResultCard duel event={'1V1  /  '+distance+' M'} art="duel" time={time}/>:
         <ResultCard training event={'TRAINING  /  '+distance+' M'} art="finish" time={time}/>}
-      <Link className="aero-cta" to={next(run)}><RotateCcw size={16}/>
+      <Link className="aero-cta" to={next(run)} onClick={retry}><RotateCcw size={16}/>
         {run.mode==='duel'&&legacySprint60(distance)?'Distanz wählen':run.mode==='duel'?'Neues 1v1':'Nochmal'}</Link>
     </div>
   </section>;
 }
 
-export default function AccountHistory({userId,session}:Props){
+export default function AccountHistory({userId,session,selectSolo}:Props){
   const expired=useSyncExternalStore(stop=>{
     session.addEventListener('abort',stop);
     return ()=>session.removeEventListener('abort',stop);
   },()=>session.aborted,()=>session.aborted);
   if(!userId||expired)return <main className="aero-page"><p role="alert">Bitte erneut anmelden.</p></main>;
-  return <PersonalRuns userId={userId} session={session}/>;
+  return <PersonalRuns userId={userId} session={session} selectSolo={selectSolo}/>;
 }
 
-function PersonalRuns({userId,session}:Props){
+function PersonalRuns({userId,session,selectSolo}:Props){
   const {races,ghostSessions,now,loading,error,refresh}=useRunnerHistory(userId,false,session);
   const [query,change]=useSearchParams();
   const {state}=useLocation();
@@ -86,6 +87,11 @@ function PersonalRuns({userId,session}:Props){
   const [selection,choose]=useState<{session:AbortSignal;key:string}|null>();
   const key=selection===undefined&&hint?hint.mode+':'+hint.id:selection?.session===session?selection.key:null;
   const ready=!loading&&!error;
+  const retry=(run:HistoryRun)=>(event:React.MouseEvent<HTMLAnchorElement>)=>{
+    if(ready && !session.aborted && run.mode==='ghost' && !legacySprint60(run.distance) &&
+      ghostSessions.some(row=>row.id===run.id && row.interrupted===false))
+      selectSolo?.(event,run.distance,run.ms);
+  };
   const selected=ready&&key?visible.find(row=>rowKey(row)===key):undefined;
   // Training is optional and session-only. A missing sprint list must
   // neither hide these entries nor turn them into ranked results.
@@ -121,6 +127,7 @@ function PersonalRuns({userId,session}:Props){
     return diff&&(!listedGap||diff<listedGap)?diff:listedGap;
   };
   const time=(row:HistoryRun)=>{
+    if(row.mode==='ghost')return trainingTime(row.ms);
     const separation=gap(row);
     // Keep distinct entries legible, including personal finishes closer
     // together than the difference to the opponent in either duel.
@@ -199,7 +206,7 @@ function PersonalRuns({userId,session}:Props){
       {selection===undefined&&query.get('history')==='1'&&state?.historyTicket===null&&
         <p role="status">Direktauswahl nicht verfügbar.{visible.length>0?' Wähle einen Lauf aus der Liste.':''}</p>}
       {key&&!selected&&<p role="status">Der Lauf ist nicht mehr in der aktuellen Liste.</p>}
-      {selected&&<HistoricalFinish key={rowKey(selected)} run={selected} gap={gap(selected)}/>}
+      {selected&&<HistoricalFinish key={rowKey(selected)} run={selected} gap={gap(selected)} retry={retry(selected)}/>}
     </>}
     {/* Keep session training reachable from a distance filter while sprint reads are pending or failed. */}
     {(routes||courses.length>0||error||(ready&&runs.length>0))&&<div className="aero-glass st-filters" role="group" aria-label="Läufe anzeigen">
@@ -242,7 +249,7 @@ function PersonalRuns({userId,session}:Props){
               <ChevronRight size={16}/>
             </>}
           </button>)}
-          {feature&&<Link className="aero-cta" to={next(feature)}><RotateCcw size={19} aria-hidden/>
+          {feature&&<Link className="aero-cta" to={next(feature)} onClick={retry(feature)}><RotateCcw size={19} aria-hidden/>
             {feature.mode==='duel'&&legacySprint60(feature.distance)?'Distanz für 1v1 wählen':feature.mode==='duel'?'Neues 1v1 · '+feature.distance+' m':feature.distance+' m erneut laufen'}
             <ChevronRight size={18} aria-hidden/>
           </Link>}

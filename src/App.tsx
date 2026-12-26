@@ -33,6 +33,7 @@ import { AUTH_CALLBACK_PATH, isNativeAuthRuntime } from './lib/authRedirect';
 import { hasPendingWebRegistration, forgetWebRegistration } from './lib/pendingRegistration';
 import { maybeRunPreviewSmoke } from './lib/nativePreviewSmoke';
 import { raceSessionKey } from './lib/authSessionLifetime';
+import { useSoloComparison } from './hooks/useSoloComparison';
 import { useSupabaseUser } from './hooks/useSupabaseUser';
 import LegalScreen from './screens/LegalScreen';
 import { legalPages } from './lib/legalPages';
@@ -179,6 +180,7 @@ function ConnectedApp() {
   const [readyRoute, setReadyRoute] = useState<string|null>(null);
   const [ghostReady, reportGhost] = useState<boolean>();
   const auth = useSupabaseUser();
+  const solo=useSoloComparison(auth.user);
   // Resolve in parallel with auth. Do not mount a race until the contract
   // has been checked. A retry is only available before a race starts.
   const [sprintChecked, setSprintChecked] = useState(() => !legacySprint60(60));
@@ -369,12 +371,12 @@ function ConnectedApp() {
           <Route path="/home" element={<DashboardScreen key={raceSessionKey(auth.user)} displayName={auth.user?.displayName} userId={auth.user?.id} sessionSignal={auth.user?.sessionSignal} />} />
           <Route path="/stats" element={<>
             {auth.user?.sessionSignal && menu.get('view') !== 'week' && menu.get('classic') !== '1'
-              ? <AccountHistory key={raceSessionKey(auth.user)} userId={auth.user.id} session={auth.user.sessionSignal}/>
+              ? <AccountHistory key={raceSessionKey(auth.user)} userId={auth.user.id} session={auth.user.sessionSignal} selectSolo={solo.select}/>
               : <StatsScreen key={raceSessionKey(auth.user)} userId={auth.user?.id} sessionSignal={auth.user?.sessionSignal} />}
             <Nav userId={auth.user?.id} account/>
           </>} />
           <Route path="/races" element={<>
-            <AccountRaces key={raceSessionKey(auth.user)} userId={auth.user?.id} sessionSignal={auth.user?.sessionSignal} reportGhost={reportGhost}/>
+            <AccountRaces key={raceSessionKey(auth.user)} userId={auth.user?.id} sessionSignal={auth.user?.sessionSignal} reportGhost={reportGhost} comparison={solo.comparison}/>
             <Nav userId={auth.user?.id} account/>
           </>} />
           <Route path="/rivals" element={auth.user ? <>
@@ -388,7 +390,7 @@ function ConnectedApp() {
             ? <StreetRoutesScreen key={raceSessionKey(auth.user)} userId={auth.user.id} beginAccountMutation={auth.beginAccountMutation} sessionSignal={auth.user.sessionSignal} />
             : <Navigate to={auth.user ? '/home' : routeLoginPath(location.search, location.hash)} replace />} />
           <Route path="/map" element={<MapScreen key={raceSessionKey(auth.user)} auth={auth} onRematch={openRematch} />} />
-          <Route path="/ghost-run" element={<GhostRunScreen key={raceSessionKey(auth.user)} auth={auth} />} />
+          <Route path="/ghost-run" element={<GhostRunScreen key={raceSessionKey(auth.user)} auth={auth} comparison={solo.comparison} />} />
           <Route path="/leaderboard" element={<>
             {menu.get('view') === 'records' || menu.get('classic') === '1'
               ? <LeaderboardScreen key={raceSessionKey(auth.user)} userId={auth.user?.id} displayName={auth.user?.displayName} sessionSignal={auth.user?.sessionSignal} />

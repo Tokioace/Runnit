@@ -15,7 +15,8 @@ import { useRaceCoach } from '../street/motion/useRaceCoach';
 import Result from '../street/Result';
 import { sessionSignal as streetSession } from '../street/api';
 import { isSprintDistance, requestedSprint, SPRINT_DISTANCES, type SprintDistance } from '../lib/sprintDistance.ts';
-import { formatRaceSeconds } from '../lib/raceTimeDisplay';
+import { comparisonClock, formatRaceSeconds, preciseTrainingPair, trainingTime } from '../lib/raceTimeDisplay';
+import type { SoloComparison } from '../hooks/useSoloComparison';
 import { raceMonotonicElapsedMs } from '../lib/raceClockIntegrity';
 import { formatRaceTime, hasUniqueOwnedHistoryRows, hasValidGhostHistoryMeasurements } from '../lib/runnerHistory';
 import { exportGhostDiagnostic, diagnosticExportMessage } from '../lib/ghostDiagnosticExport';
@@ -63,7 +64,7 @@ const preview = import.meta.env.MODE === 'street';
 const GPS_OPTIONS: PositionOptions = { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 };
 const MAX_GPS_SAMPLES = 3000;
 
-export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUserReturn, shared?:SprintGhost & {name:string,distance:number} }) {
+export default function GhostRunScreen({ auth, shared, comparison }: { auth: UseSupabaseUserReturn, shared?:SprintGhost & {name:string,distance:number}, comparison?:SoloComparison }) {
   const { user, loading, beginAccountMutation } = auth;
   // Only presentation and the local training trace are shared with the web preview.
   // Never switch providers or replace a measurement while its URL is changing.
@@ -84,6 +85,8 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
   const rival = street && user && mode === 'ghost' ? shared ?? (pinned ? prior : local.run) : null;
   const needsGhost = mode === 'ghost' && !rival;
   const localOnly = !preview && legacySprint60(target);
+  const solo=!preview && !shared && street && !localOnly && mode==='solo' && comparison?.distance===target
+    ? comparison : undefined;
   const [keepLocal, setKeepLocal] = useState(false);
   const [storageFailed, setStorageFailed] = useState(false);
   const [notice, setNotice] = useState(street ? 'Bitte wähle eine freie Strecke mit Platz zum Auslaufen.' : 'Ghost Run: allein laufen und echte Sensordaten sammeln.');
@@ -1190,6 +1193,7 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
   const reset = () => {
     if (savePendingRef.current || phaseRef.current === 'running' || phaseRef.current === 'countdown') return;
     if ((uncertainSaveRef.current !== null || saveStatus === 'error') && !window.confirm('Die Speicherung ist nicht bestätigt. Möchtest du wirklich einen neuen Lauf beginnen? Exportiere bei Bedarf zuerst die Diagnose.')) return;
+    comparison?.clear();
     uncertainSaveRef.current = null;
     stopGps(); readyRef.current = null; activeRef.current = null;
     nativeTerminal.current?.retireOrientation();
@@ -1305,6 +1309,7 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
   const accountResult = !preview && street && finished && summary?.elapsed_ms !== null;
   const savedToAccount = saveStatus === 'saved' && !localOnly;
   const soloReceipt = accountResult && savedToAccount && mode === 'solo' && !interrupted && !summary?.interrupted;
+  const preciseSolo=soloReceipt && preciseTrainingPair(summary.elapsed_ms,solo?.ms);
   const completeTrace = !!recorded && recorded.timeMs === summary?.elapsed_ms && !interrupted && !summary?.interrupted;
   const stoppedReport = street && phase === 'stopped';
   const exportAction = (
@@ -1347,6 +1352,7 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
           <>
             {!isActive && !showSummary && (
               <>
+                {solo && <p className="st-reference" role="status">Deine Vergleichszeit · {trainingTime(solo.ms)}</p>}
                 {street && mode === 'ghost' && <p className="st-reference" role="status">{needsGhost
                     ? 'Noch kein Ghost für ' + target + ' m. Laufe die Strecke zuerst solo.'
                     : rival ? (shared?'Ghost von '+shared.name+' · ':'Dein schnellster Ghost auf diesem Gerät · ') + formatRaceTime(rival.timeMs)
@@ -1355,7 +1361,10 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
                   {!street && <p className="runnit-ghost-kicker">01 // WÄHLE DEINE DISTANZ</p>}
                   <div className="runnit-ghost-targets" role="group" aria-label="Distanz">
                     {SPRINT_DISTANCES.map(meters => (
-                      <button type="button" key={meters} onClick={() => setTarget(meters)}
+                      <button type="button" key={meters} onClick={() => {
+                        if(meters!==target)comparison?.clear();
+                        setTarget(meters);
+                      }}
                         className={target === meters ? 'selected' : ''}
                         disabled={phase === 'acquiring'||Boolean(shared&&shared.distance!==meters)} aria-pressed={target === meters}>
                         {meters}<small>M</small>
@@ -1364,7 +1373,7 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
                   </div>
                   {street && <div className="sprint-mode" role="group" aria-label="Sprintmodus">
                     <button className="runnit-ghost-secondary" aria-pressed={mode === 'solo'} onClick={() => setMode('solo')}>Solo</button>
-                    <button className="runnit-ghost-secondary" aria-pressed={mode === 'ghost'} onClick={() => setMode('ghost')}>Ghost</button>
+                    <button className="runnit-ghost-secondary" aria-pressed={mode === 'ghost'} onClick={() => {comparison?.clear();setMode('ghost');}}>Ghost</button>
                   </div>}
                   {localOnly && saveOption}
                   {street ? <dl className="st-reception" aria-label="Sensor-Check">
@@ -1481,6 +1490,7 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
             )}
             {accountResult && summary?.elapsed_ms != null && (
               <AccountSprintFinish userId={user.id} mode={mode} distance={target} ms={summary.elapsed_ms}
+                comparisonMs={solo?.ms} withoutSave={!saveToAccount && saveStatus==='idle'}
                 ghostMs={rival?.timeMs} completeTrace={completeTrace} interrupted={interrupted || !!summary.interrupted}
                 peakMps={speedPeak.current === null ? null : summary.max_speed_mps}
                 steps={summary.motion_samples ? summary.steps_count : null} motionGaps={summary.motion_gaps}
@@ -1531,13 +1541,14 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
                 {saveStatus === 'saved' && saveCheck === 'confirmed' &&
                   <div className="account-save-receipt">
                     <CheckCircle2 size={20} aria-hidden/>
-                    {target} m · {showSummary.elapsed_ms === null ? 'Abgebrochen' : formatRaceTime(showSummary.elapsed_ms)}
+                    {target} m · {showSummary.elapsed_ms === null ? 'Abgebrochen' : preciseSolo
+                      ? comparisonClock(true)(showSummary.elapsed_ms) : formatRaceTime(showSummary.elapsed_ms)}
                   </div>}
                 {saveStatus === 'error' && <button type="button" className="race-arcade-danger-link" onClick={() => { void saveSummary(showSummary); }}>SPEICHERN ERNEUT VERSUCHEN</button>}
                 {accountResult && saveStatus !== 'saving' &&
                   <Link className="race-arcade-primary" to="/profile" onClick={guardFinishExit}>MEIN PROFIL »</Link>}
                 {accountResult && user && recorded && !interrupted && (localOnly || saveStatus === 'saved') && showSummary.elapsed_ms !== null &&
-                  <AccountReplay userId={user.id} distance={target} ms={showSummary.elapsed_ms} mode={mode} run={recorded}
+                  <AccountReplay userId={user.id} distance={target} ms={showSummary.elapsed_ms} mode={mode} run={recorded} preciseSolo={preciseSolo}
                     ghost={mode === 'ghost' && !shared && completeTrace
                       ? replayOpponent(user.id, target, user.sessionSignal, opponent) : undefined}/>}
                 {!stoppedReport && exportAction}

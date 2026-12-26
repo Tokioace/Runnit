@@ -41,6 +41,11 @@
 }
 .sr-races h2 { font-size:1.04rem; color:var(--aero-lime); text-shadow:0 2px 3px #001032; }
 .sr-race-hero h2 { text-shadow:none; }
+#sr-solo-comparison span {font-variant-numeric:tabular-nums;white-space:nowrap;text-transform:none}
+@media (max-width:360px) {
+  #sr-solo-comparison {padding-right:1.92em}
+  #sr-solo-comparison::before {right:1.5em}
+}
 .sr-race-hero .sr-speedtype { width:47%; }
 .sr-race-hero .sr-race-picks { margin-top:auto; width:100%; }
 .sr-race-setup,.sr-loc,.sr-loc-detail { display:grid; gap:9px; padding:var(--race-gap); grid-template-columns:minmax(0,1fr); }

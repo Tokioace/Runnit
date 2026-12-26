@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { RotateCcw } from 'lucide-react';
 import type { SprintDistance } from '../../lib/sprintDistance';
-import { comparisonSeconds } from '../../lib/raceTimeDisplay';
+import { comparisonClock, comparisonSeconds, preciseTrainingPair } from '../../lib/raceTimeDisplay';
 import { raceSoundAllowed, sharedRaceAudioContext } from '../../lib/arcadeRaceAudio';
 import { announce, announcerEnabled } from '../../street/motion/announcer';
 import { FinishHero, FinishMetrics, FinishPair } from '../../street/ui/FinishBoard';
@@ -10,14 +10,14 @@ import ResultCard from '../../street/ui/ResultCard';
 
 type Props = {
   userId:string; mode:'solo'|'ghost'; distance:SprintDistance; ms:number;
-  completeTrace:boolean; ghostMs?:number; interrupted:boolean;
+  completeTrace:boolean; ghostMs?:number; comparisonMs?:number; withoutSave?:boolean; interrupted:boolean;
   peakMps:number|null; steps:number|null; motionGaps:number; saving:boolean; savedToAccount:boolean; sound:boolean;
   guardExit:React.MouseEventHandler<HTMLAnchorElement>; reset:()=>void;
 };
 
 // A completed training time is independent of account storage. A Ghost
 // comparison additionally requires an uninterrupted trace for this run.
-export default function AccountSprintFinish({userId,mode,distance,ms,completeTrace,ghostMs,
+export default function AccountSprintFinish({userId,mode,distance,ms,completeTrace,ghostMs,comparisonMs,withoutSave,
   interrupted,peakMps,steps,motionGaps,saving,savedToAccount,sound,guardExit,reset}:Props) {
   const opponent=mode==='ghost' && !interrupted && completeTrace &&
     Number.isSafeInteger(ghostMs) && ghostMs>0 ? ghostMs : null;
@@ -25,9 +25,14 @@ export default function AccountSprintFinish({userId,mode,distance,ms,completeTra
   const win=opponent!==null && ms<opponent;
   const kind=interrupted ? undefined : win ? 'win' : opponent===null ? 'finish' : undefined;
   const heading=opponent===null ? 'Im Ziel' : win ? 'Sieg!' : delta ? 'Niederlage' : 'Gleichstand';
-  const time=comparisonSeconds(ms,opponent);
+  const reference=mode==='solo' && (savedToAccount || (withoutSave && completeTrace)) && !saving && !interrupted &&
+    Number.isSafeInteger(comparisonMs) && comparisonMs>0 && Number.isSafeInteger(ms) && ms>0 ? comparisonMs : null;
+  const time=reference===null ? comparisonSeconds(ms,opponent) : comparisonClock(preciseTrainingPair(ms,reference));
+  const change=reference===null ? 0 : Math.abs(ms-reference);
   const margin=delta<10 ? delta+' ms' : time(delta);
-  const focus=opponent===null ? '' : !delta ? 'Auf die Millisekunde gleich' :
+  const focus=reference!==null ? (change===0 ? 'Gleiche Messzeit wie im gewählten Lauf' :
+    'GPS · '+(change<10 ? change+' ms' : time(change))+(ms<reference?' unter ':' über ')+time(reference)) :
+    opponent===null ? '' : !delta ? 'Auf die Millisekunde gleich' :
     margin+(win?' Vorsprung':' Rückstand');
   const peak=peakMps!==null && Number.isFinite(peakMps) && peakMps>0;
   // Partial counts remain in the sensor details. A motion gap does not invalidate GPS.

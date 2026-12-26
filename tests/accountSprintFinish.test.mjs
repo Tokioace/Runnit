@@ -73,6 +73,33 @@ test('Solo, Ghost and 1v1 use static result art without reading or rendering a p
   assert.equal(render({distance:75,opponent:'Rival',opponentMs:8100},Duel),'')
   assert.deepEqual(reads.filter(key=>/runner(Art)?"/.test(key)),[])
 })
+test('a saved Solo compares to the chosen training without a race verdict or a second runner',()=>{
+  for(const distance of [50,60,100]){
+    for(const [ms,comparisonMs,expected] of [
+      [8010,8190,'GPS · 0,18 s unter 8,19 s'],
+      [8010,8010,'Gleiche Messzeit wie im gewählten Lauf'],
+      [8012,8011,'GPS · 1 ms über 8,011 s'],
+      [8011,8012,'GPS · 1 ms unter 8,012 s'],
+      [8011,8000,'GPS · 0,011 s über 8,000 s'],
+    ]){
+      const html=render({distance,ms,comparisonMs,savedToAccount:true})
+      assert.ok(html.includes('class="st-gap">'+expected+'</span>'))
+      assert.doesNotMatch(html,/st-race-pair|Sieg!|Niederlage|Gleichstand|Ghost/)
+      if(ms%10)assert.match(html,/Im Ziel<\/h2><b>8,01[12] s/)
+    }
+  }
+})
+test('opting out of saving still allows a local comparison with a complete trace',()=>{
+  const local={comparisonMs:8900,savedToAccount:false,withoutSave:true}
+  assert.match(render(local),/GPS · 0,888 s unter 8,900 s/)
+  for(const change of [{interrupted:true},{completeTrace:false},{saving:true},{mode:'ghost'}])
+    assert.doesNotMatch(render({...local,...change}),/class="st-gap"/)
+})
+test('only an uninterrupted, confirmed Solo gets this comparison when saving',()=>{
+  for(const change of [{interrupted:true},{savedToAccount:false},{saving:true},{mode:'ghost'},
+    {comparisonMs:0},{comparisonMs:1.5},{comparisonMs:NaN},{comparisonMs:Infinity}])
+    assert.doesNotMatch(render({comparisonMs:8900,savedToAccount:true,...change}),/class="st-gap"/)
+})
 test('regular Solo uses Street finish art and links to the same distance without naming a rank or account',()=>{
   for(const distance of [50,60,100]){
     const html=render({distance,ghostMs:7000})

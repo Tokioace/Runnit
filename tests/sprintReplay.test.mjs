@@ -613,6 +613,18 @@ test('a public route never reads a runner preference, including on incomplete pa
   assert.ok(reads.length)
 })
 
+test('an exact Solo reference or local replay keeps the final split precise without inventing a second lane',t=>{
+  for(const mode of ['solo','ghost']){
+    const ms=8123
+    const own={mode,points:[...points.slice(0,-1),{ms,m:60}],ms}
+    const html=render(t,{...own,preciseTraining:true})
+    assert.ok(html.includes('<small>60 m</small><span>8,123 s</span>'))
+    assert.doesNotMatch(html,/st-pair-row|st-pair-times|Gleichauf|Rivale/)
+    assert.ok(render(t,own).includes('<small>60 m</small><span>8,12 s</span>'))
+    assert.ok(render(t,{...own,mode:'duel',preciseTraining:true}).includes('<small>60 m</small><span>8,12 s</span>'))
+  }
+})
+
 test('a confirmed close duel keeps its finish precision with no shared trace or after revocation',t=>{
   for(const [ms,rivalMs,mine,other] of [[8004,8015,'8,004','8,015'],[8015,8004,'8,015','8,004'],
     [10004,11015,'10,004','11,015'],[11015,10004,'11,015','10,004']]){

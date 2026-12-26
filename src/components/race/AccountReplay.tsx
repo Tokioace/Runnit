@@ -14,16 +14,18 @@ type Props = {
   ghost?: SprintGhost;
   rivalLook?: Look;
   rivalMs?: number;
+  preciseSolo?:boolean;
   ownTime?: {current:number};
 };
 
 // The confirmed run owns the timeline. A peer or Ghost supplies only the comparison lane.
-export default function AccountReplay({userId, distance, ms, mode, run, ghost, rivalLook, rivalMs, ownTime}: Props) {
+export default function AccountReplay({userId, distance, ms, mode, run, ghost, rivalLook, rivalMs, ownTime, preciseSolo}: Props) {
   const trace = useMemo(() => decodeGhost(distance, run), [distance, run]);
   if (!trace || trace.timeMs !== ms) return null;
   // Start paused, including after a fresh check of a shared replay.
   return <section className="account-replay" aria-label="Rennwiederholung">
     <ReplayPanel key={userId} userId={userId} distance={distance} ms={ms} mode={mode} points={trace.points} ownTime={ownTime}
+      preciseTraining={mode === 'solo' && preciseSolo}
       preciseFinish={mode === 'duel' && preciseDuelFinish(ms, rivalMs)}
       ghost={mode === 'solo' ? undefined : ghost} rivalLook={mode === 'duel' && ghost ? rivalLook : undefined}/>
   </section>;

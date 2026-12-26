@@ -27,6 +27,7 @@ export type SprintReplayProps = {
   rivalLook?:Look
   ownTime?:{current:number}
   preciseFinish?:boolean
+  preciseTraining?:boolean
   externalGhost?:boolean
   path?:Point[]
   mode?:'solo'|'ghost'|'duel'|'route'
@@ -97,7 +98,7 @@ export default function SprintReplay(props:SprintReplayProps){
   return <ReplayTimeline {...props}/>
 }
 
-function ReplayTimeline({points,distance,ms,ghost,rivalLook,externalGhost,userId,path,mode,label='RUNNIT',onGhostClose,ownTime,preciseFinish}:SprintReplayProps){
+function ReplayTimeline({points,distance,ms,ghost,rivalLook,externalGhost,userId,path,mode,label='RUNNIT',onGhostClose,ownTime,preciseFinish,preciseTraining}:SprintReplayProps){
   // The set animation is a visual lead-in only. Never pass negative
   // time to the trace, controls, split selection or race clock.
   const leadIn=780
@@ -181,8 +182,9 @@ function ReplayTimeline({points,distance,ms,ghost,rivalLook,externalGhost,userId
   // the runner's finish split. A few milliseconds can decide the result.
   // The result can remain confirmed after sharing ends. Retain the
   // precision alone, never the other runner's track or longer duration.
+  const exact=mode==='duel' ? preciseFinish : (mode==='solo'||mode==='ghost') && preciseTraining
   const pairTime=pair ? comparisonClock(preciseDuelFinish(pair.firstFinishMs,duration))
-    : mode==='duel'&&preciseFinish ? comparisonClock(true) : null
+    : exact ? comparisonClock(true) : null
   // Reserve a stable width through the finish, even across 9,999 → 10,000.
   const longClock=pairTime&&pairTime(duration).length>=8
   const clockTime=pairTime&&elapsed>0?pairTime(elapsed):replayTime(elapsed)

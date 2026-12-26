@@ -1,5 +1,12 @@
 # Lokale Abnahme für Street Rivals
 
+## Solo-Vergleich aus dem Verlauf
+
+1. In der [Kontoprobe](../scripts/qa-account-street.mjs) über den Monatspokal ein 50-m-Training mit 8,123 s öffnen. „Nochmal“ antippen. Die Flagge muss 8,123 s zeigen, der lokale Ghost daneben 8,124 s. In den Aufnahmen `aero-comparison-*` bei 320, 390, 440 und im Querformat die Lesbarkeit der Flagge, den Runner und den Startknopf kontrollieren.
+2. Dieselbe Distanz und Solo erneut antippen. Die Auswahl bleibt erhalten. Nach „Solo starten“ muss die Vergleichszeit vor der Sensorfreigabe sichtbar sein. Zurückgehen oder die Distanz wechseln und zurückwechseln. Die Zeit muss verschwinden. Über 60 und 100 m auch mit nur einem Training wiederholen. Den lokalen 60-m-Ersatzweg, unterbrochene Trainings und alte Einträge ohne Unterbrechungsstatus ohne Vergleich öffnen.
+3. Beim synthetischen 100-m-Lauf 15,001 s vorgeben. Bei abweichender Speicherantwort keinen Abstand anzeigen. Nach exakter Bestätigung Ziel, Beleg und letzte Zwischenzeit prüfen. Über „Nochmal“ neu beginnen. Ohne Speicherung darf nur die vollständige lokale Aufzeichnung den Abstand liefern. Den Moduswechsel und eine erneute Anmeldung desselben Kontos auf dem iPhone prüfen.
+4. Den Betrag aus den gespeicherten Millisekunden bestimmen. Ein Abstand von 1 ms darf keinen Gleichstand und keine 1v1-Wertung erzeugen. Auf einem realen Gerät zusätzlich VoiceOver, größere Schrift und die GPS-Aufzeichnung im Freien prüfen.
+
 ## 100-m-Zeitlupe im Querformat
 
 1. Im [Reaktionstest](../scripts/street-qa-ghost-trial.mjs) über 100 m mit reduzierter Bewegung gegen Rookie bei 200 ms tippen. Bei gestoppter Uhr zum Ergebnis, „Zeitlupe“ und sofort „Pause“ wählen. Bei 11,350 s zeigt der Test 88 m und 220 ms Vorsprung. Bei 568 × 320 liegt „Du“ unten weiter rechts. Ghost und sein blauer Fortschrittsbalken stehen jeweils oben. Die Schuhe bleiben auf der Bahn und über den Balken. Im Hochformat muss die Uhr denselben Wert anzeigen.

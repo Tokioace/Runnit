@@ -265,7 +265,7 @@ async function checkHomeJourney(context,errors){
     // The cup must reopen that sprint and keep the distance for the next run.
     const sameDay=Math.floor(now/86400000)*86400000
     const at=new Date(Math.max(sameDay,now-9000)).toISOString()
-    runs.unshift({...runs[0],id:'10000000-0000-4000-8000-000000000020',created_at:at})
+    runs.unshift({...runs[0],id:'10000000-0000-4000-8000-000000000020',created_at:at,interrupted:false,elapsed_ms:8123})
     for(let i=0;i<8;i++)runs.unshift({...runs[0],id:'10000000-0000-4000-8000-00000000003'+i,
       target_distance_m:100,observed_distance_m:100,elapsed_ms:14720+i,
       created_at:new Date(Math.max(sameDay,now-7000+i*1000)).toISOString()})
@@ -276,12 +276,55 @@ async function checkHomeJourney(context,errors){
     await filtered.first().waitFor()
     assert.equal(await filtered.count(),3)
     assert.ok((await filtered.allTextContents()).every(t=>t.includes('50 m')))
+    assert.match(await filtered.first().textContent(),/8,123 s/)
     await filtered.first().click()
+    assert.equal(await view.locator('.account-history .st-result .st-verdict b').textContent(),'8,123 s')
+    const localKey='runnit:account:sprint:v1:'+owner.user.id+':50'
+    await view.evaluate(k=>localStorage.setItem(k,JSON.stringify({timeMs:8124,
+      points:[0,1,2,3,4].map(i=>({ms:i*2031,m:i*12.5}))})),localKey)
     await view.getByRole('link',{name:'Nochmal',exact:true}).click()
     await view.locator('.sr-race-hero[data-mode=solo]').waitFor()
     assert.equal(await view.locator('.sr-race-setup a.aero-cta').getAttribute('href'),'/ghost-run?mode=solo&distance=50')
     assert.equal(new URL(view.url()).searchParams.get('distance'),'50')
+    const flag=view.locator('#sr-solo-comparison')
+    assert.equal(await flag.textContent(),'Vergleich · 8,123 s')
+    assert.equal(await view.locator('#ghost-summary b').textContent(),'8,124 s')
+    await capture('comparison',[[320,568],[390,844],[440,956],[844,390]])
+    await view.getByRole('group',{name:'Sprintdistanz'}).getByRole('button',{name:'50 m',exact:true}).click()
+    await view.getByRole('group',{name:'Rennmodus'}).getByRole('button',{name:'Solo',exact:true}).click()
+    assert.equal(await flag.textContent(),'Vergleich · 8,123 s')
+    assert.equal(await view.evaluate(()=>history.state?.usr),null)
+    await view.locator('.sr-race-setup a.aero-cta').click()
+    const lobby=view.locator('[data-sprint] .st-reference')
+    assert.equal(await lobby.textContent(),'Deine Vergleichszeit · 8,123 s')
+    await capture('comparison-start')
+    assert.equal(new URL(view.url()).search,'?mode=solo&distance=50')
+    assert.equal(await view.evaluate(()=>history.state?.usr),null)
+    await view.goBack()
+    await view.locator('.sr-race-hero[data-mode=solo]').waitFor()
+    assert.equal(await flag.count(),0)
+    await view.goBack()
+    await filtered.first().click()
+    await view.getByRole('link',{name:'Nochmal',exact:true}).click()
+    await view.locator('.sr-race-setup a.aero-cta').click()
+    assert.equal(await lobby.textContent(),'Deine Vergleichszeit · 8,123 s')
+    const lobbyDistance=view.getByRole('group',{name:'Distanz',exact:true})
+    await lobbyDistance.getByRole('button',{name:/100/}).click()
+    await lobbyDistance.getByRole('button',{name:/50/}).click()
+    assert.equal(await lobby.count(),0)
+    await view.goBack()
+    await view.locator('.sr-race-hero[data-mode=solo]').waitFor()
+    assert.equal(await flag.count(),0)
     assert.equal(await view.evaluate(()=>window.locationChecks),0)
+    assert.equal(await view.evaluate(k=>JSON.parse(localStorage.getItem(k)).timeMs,localKey),8124)
+    await view.evaluate(k=>localStorage.removeItem(k),localKey)
+    // A training without reliable interruption evidence can be opened and
+    // repeated. It must not supply a reference to the next sprint.
+    await view.goto(origin+'/stats?distance=50')
+    await filtered.nth(1).click()
+    await view.getByRole('link',{name:'Nochmal',exact:true}).click()
+    await view.locator('.sr-race-hero[data-mode=solo]').waitFor()
+    assert.equal(await flag.count(),0)
     runs.splice(0,9)
     // On devices without the API, a custom look cannot be drawn. Keep
     // the mark instead of loading the rig or substituting another look.
@@ -962,7 +1005,24 @@ async function inspectSavedTraining(page,training,seed,step){
   await captureGhost(page,'ghost-clock-hold')
   step('Solo start after pending finish cleared')
   await seed.evaluate(k=>localStorage.removeItem(k),pendingKey)
-  await page.reload()
+  // Only the history request sees the earlier measurement. The existing
+  // sensor and readback checks still begin with no local Ghost or new write.
+  const historyURL=/^https:\/\/runnit-preview\.invalid\/rest\/v1\/ghost_run_sessions\?/
+  const earlier=route=>{
+    const req=route.request(),params=new URL(req.url()).searchParams
+    if(req.method()!=='GET'||params.has('id')||params.get('user_id')!=='eq.'+owner.user.id||
+      req.headers().authorization!=='Bearer '+owner.access_token)return route.fallback()
+    return route.fulfill({json:[{id:'10000000-0000-4000-8000-000000000093',user_id:owner.user.id,
+      run_state:'finished',target_distance_m:100,observed_distance_m:100,steps_count:56,
+      elapsed_ms:15001,interrupted:false,created_at:new Date(Date.now()-86400000).toISOString()}]})
+  }
+  await page.route(historyURL,earlier)
+  await page.goto(origin+'/stats?distance=100')
+  await page.locator('.account-history .st-row').click()
+  await page.unroute(historyURL,earlier)
+  await page.getByRole('link',{name:'Nochmal',exact:true}).tap()
+  await page.locator('.sr-race-setup a.aero-cta').tap()
+  assert.equal(await page.locator('[data-sprint] .st-reference').textContent(),'Deine Vergleichszeit · 15,001 s')
   await releaseSensors.tap()
   const start=page.getByRole('button',{name:/Solo starten/i})
   const gps=page.getByRole('button',{name:/GPS aktivieren/i})
@@ -1010,6 +1070,8 @@ async function inspectSavedTraining(page,training,seed,step){
   await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
   await page.getByText(/Speicherstatus unklar/).waitFor()
   assert.equal(await saved.count(),0)
+  const comparison=page.locator('[data-sprint=finished] .st-result .st-gap')
+  assert.equal(await comparison.count(),0)
   const cupLink=page.locator('.st-metrics:has(.st-finish-cup)')
   assert.equal(await cupLink.count(),0)
   assert.equal(await page.locator('.st-save-pass').count(),0)
@@ -1085,6 +1147,12 @@ async function inspectSavedTraining(page,training,seed,step){
   assert.ok(await page.locator('.st-save-pass[role=status]').isVisible())
   assert.equal(await page.evaluate(k=>localStorage.getItem(k),receiptKey),null)
   step('Solo confirmed after retry')
+  const measured=runs[0].elapsed_ms
+  const gap=Math.abs(15001-measured)
+  const secondsExact=ms=>(ms/1000).toFixed(3).replace('.',',')+' s'
+  assert.equal(await comparison.textContent(),gap===0?'Gleiche Messzeit wie im gewählten Lauf':
+    'GPS · '+(gap<10?gap+' ms':secondsExact(gap))+(measured<15001?' unter ':' über ')+'15,001 s')
+  assert.ok((await page.locator('.account-save-receipt').textContent()).includes(secondsExact(measured)))
   await captureGhost(page,'ghost-save-confirmed')
   await captureResult('solo')
   assert.ok(training.reads>=3&&training.reads>before)

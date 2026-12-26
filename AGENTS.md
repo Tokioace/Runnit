@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Den [Solo-Vergleich aus dem Verlauf](docs/street-qa.md#solo-vergleich-aus-dem-verlauf) auf iOS mit einem zweiten gespeicherten Ghost testen. Beim Wechsel der Anmeldung darf die Auswahl nicht zurückkehren. Der Offline-Browserlauf von [35e77397](https://github.com/Tokioace/Runnit/actions/runs/51874665514) bestätigt den bisherigen 100-m-Reaktionstest. Für den neuen Vergleich sind die Checks des aktuellen PR-Stands maßgeblich.
+
 Die [100-m-Zeitlupe im Querformat](docs/street-qa.md#100-m-zeitlupe-im-querformat) bei 11,350 s zusätzlich auf einem iPhone ansehen. Am selben Zeitpunkt zwischen Hoch- und Querformat wechseln. Die echte 3D-Kamera, beide Laufposen ohne Bewegung und ein eigenes Outfit vergleichen. Die rote Prüfung des kompakten Check-ins ist im [Folgelauf](https://github.com/Tokioace/Runnit/actions/runs/51872592436/job/160373186412) behoben.
 
 Den [Check-in mit zweizeiligem Datum](docs/street-qa.md#check-in-mit-zweizeiligem-datum) bei 320 × 568 auf dem iPhone und mit größerer Schrift prüfen. Für [5792fc41](https://github.com/Tokioace/Runnit/actions/runs/51871795663) hat die isolierte 951-Probe die Trainings, Duelle und privaten Pokaltage beider Testkonten bestätigt.

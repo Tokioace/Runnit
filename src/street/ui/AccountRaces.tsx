@@ -9,6 +9,8 @@ import { SprintNumber, Wordmark } from './Home';
 import { useLocalGhost } from '../../hooks/useLocalGhost'
 import { removeAccountGhost, sameSprintGhost, type SprintGhost, type SprintOpponent } from '../../lib/sprintGhost'
 import { formatRaceTime } from '../../lib/runnerHistory'
+import { trainingTime } from '../../lib/raceTimeDisplay'
+import type { SoloComparison } from '../../hooks/useSoloComparison'
 import { streetAuthPulse } from '../sessionPulse';
 import SprintPicker from './SprintPicker';
 import { type SprintDistance as Distance } from '../../lib/sprintDistance';
@@ -224,9 +226,9 @@ function Locations({distance,userId,action,sessionSignal}: {distance:Distance;us
   </section>;
 }
 
-function GhostReplayEntry({run,userId,distance,session,verify,refresh,hint}:{
+function GhostReplayEntry({run,userId,distance,session,verify,refresh,hint,comparing}:{
   run:SprintGhost|null;userId:string;distance:Distance;session:AbortSignal;verify:()=>boolean
-  refresh:()=>void;hint:React.ReactNode
+  refresh:()=>void;hint:React.ReactNode;comparing:boolean
 }){
   const trigger=useRef<HTMLButtonElement>(null)
   const dialog=useRef<HTMLDialogElement>(null)
@@ -305,6 +307,7 @@ function GhostReplayEntry({run,userId,distance,session,verify,refresh,hint}:{
   if(!run)return <p ref={notice} role="status" tabIndex={-1} aria-live="polite"><span>
     {removal==='removed'?'Lokaler Ghost entfernt. Deine Rekorde bleiben erhalten.':message??hint}
   </span></p>
+  const localLabel=comparing ? trainingTime(run.timeMs) : formatRaceTime(run.timeMs)
   return <>
     <div className="sr-ghost-actions">
       <button ref={trigger} type="button" className="sr-ghost-replay" aria-haspopup="dialog"
@@ -317,7 +320,7 @@ function GhostReplayEntry({run,userId,distance,session,verify,refresh,hint}:{
           select(run)
         }}>
         <Ghost aria-hidden size={18}/>
-        <span id="ghost-summary">{hint===null?'Ghost · nur lokal':'Lokaler Ghost'} <b>{formatRaceTime(run.timeMs)}</b></span>
+        <span id="ghost-summary">{hint===null?'Ghost · nur lokal':'Lokaler Ghost'} <b>{localLabel}</b></span>
         <strong>{loading?<><X aria-hidden size={15}/>Abbrechen</>:<><Play aria-hidden size={14} fill="currentColor"/>Replay</>}</strong>
       </button>
       <button type="button" className="sr-ghost-remove aero-glass" disabled={loading}
@@ -336,7 +339,7 @@ function GhostReplayEntry({run,userId,distance,session,verify,refresh,hint}:{
     <dialog ref={dialog} className="sr-ghost-confirm" aria-labelledby="ghost-confirm-title"
       aria-describedby="ghost-confirm-detail" onClose={event=>{if(!event.currentTarget.open)pending.current=null}}>
       <h3 id="ghost-confirm-title">Ghost von diesem Gerät entfernen?</h3>
-      <p id="ghost-confirm-detail"><b><Ghost size={18} aria-hidden/>{distance} m · {formatRaceTime(run.timeMs)}</b>
+      <p id="ghost-confirm-detail"><b><Ghost size={18} aria-hidden/>{distance} m · {localLabel}</b>
         Deine Rekorde und Statistiken bleiben erhalten. Diese lokale Spur kannst du danach nicht wiederherstellen.</p>
       <div>
         <button type="button" className="aero-button" onClick={()=>dialog.current?.close()}>Abbrechen</button>
@@ -346,7 +349,7 @@ function GhostReplayEntry({run,userId,distance,session,verify,refresh,hint}:{
     {message&&<p role="alert">{message}</p>}
     {failed&&<p role="status">Replay konnte nicht geladen werden. Bitte erneut versuchen.</p>}
     {current&&Player&&<Player mode="ghost" label="Auf diesem Gerät" userId={userId} distance={distance}
-      points={current.points} ms={current.timeMs} onGhostClose={()=>select(null)}/>}
+      preciseTraining={comparing && current.timeMs%10!==0} points={current.points} ms={current.timeMs} onGhostClose={()=>select(null)}/>}
   </>
 }
 
@@ -364,6 +367,7 @@ export function practiceActions({userId, distance, mode, start}:SprintChoice) {
 }
 
 export type SprintMenuProps = {
+  comparison?:SoloComparison;
   userId?:string;sessionSignal?:AbortSignal;reportGhost?:(ready:boolean|undefined)=>void;
 };
 
@@ -372,7 +376,7 @@ export default function AccountRaces(props:SprintMenuProps) {
   return <SprintMenu key={raceSessionKey(session)} {...props}/>;
 }
 
-export function SprintMenu({userId,sessionSignal,preview,reportGhost}:SprintMenuProps & {preview?:Preview}) {
+export function SprintMenu({userId,sessionSignal,preview,reportGhost,comparison}:SprintMenuProps & {preview?:Preview}) {
   const cityMode=!!preview?.cityTarget;
   const [params, setParams] = useSearchParams();
   const {distance,mode:selected}=sprintSelection(params.toString(),sprintMenuDistance);
@@ -399,6 +403,7 @@ export function SprintMenu({userId,sessionSignal,preview,reportGhost}:SprintMenu
   const live = mode.id==='live';
   const [activated,activate] = useState(false);
   const localOnly = !preview && !activated && legacySprint60(distance);
+  const solo=!preview && !localOnly && mode.id==='solo' && comparison?.distance===distance ? comparison : undefined;
   const {phase,check} = useSprintCheck(localOnly && live, sessionSignal, activate);
   const checking = phase === 'checking';
   const duelHint = checking ? 'Prüfe 60 m für dein Duell …' :
@@ -413,13 +418,14 @@ export function SprintMenu({userId,sessionSignal,preview,reportGhost}:SprintMenu
   const href = description?.href ?? (live ? map : '/ghost-run?mode='+(firstSolo?'solo':mode.id)+'&distance='+distance);
   const label = description?.label ?? (live ? 'Zur Duellkarte' : firstSolo ? 'Solo für Ghost starten' : mode.name+' starten');
   const hint = description?.hint ?? (firstSolo ? 'Speichere zuerst einen Solo-Lauf als Ghost.' :
-    !live && localTime ? <><Ghost size={17} aria-hidden/>Ghost auf diesem Gerät <b>{formatRaceTime(localTime)}</b></> : mode.hint);
+    !live && localTime ? <><Ghost size={17} aria-hidden/>Ghost auf diesem Gerät <b>{formatRaceTime(localTime)}</b></> :
+    solo ? 'Schlag deine Zeit aus dem gewählten Training.' : mode.hint);
   const start = localOnly && live ?
     <button type="button" className="aero-cta" aria-describedby="sr-local-sprint"
       aria-busy={checking} disabled={checking || phase === 'offline'} onClick={check}>
       <RefreshCw size={18} aria-hidden/> {checking ? 'Wird geprüft …' : phase === 'offline' ? 'Warte auf Netz' : 'Serverstatus prüfen'}
     </button> : <Link className={userId||live?'aero-cta':'sr-demo-link'} to={userId ? href : '/login?next='+encodeURIComponent(href)}
-    aria-describedby={localOnly?'sr-local-sprint':undefined}>
+    onClick={solo?.start} aria-describedby={localOnly?'sr-local-sprint':solo?'sr-solo-comparison':undefined}>
     <Play size={18} fill="currentColor" aria-hidden /> {userId ? label : 'Zum Rennen anmelden'} <ChevronsRight aria-hidden />
   </Link>;
   return <main className="aero-page sr-races" data-city={cityMode || undefined}>
@@ -439,21 +445,27 @@ export function SprintMenu({userId,sessionSignal,preview,reportGhost}:SprintMenu
         <section className="aero-glass sr-race-card">
           <div className="sr-race-hero" data-mode={mode.id}>
             <img className="sr-mode-art" key={mode.id} alt="" src={'/street/'+mode.art+'.webp'}/>
-            <h2 className="aero-title">{mode.title}</h2>
+            <h2 className="aero-title" id={solo?'sr-solo-comparison':undefined}>
+              {solo ? <>Vergleich · <span>{trainingTime(solo.ms)}</span></> : mode.title}
+            </h2>
             <SprintNumber distance={distance}/>
-            <SprintPicker distance={distance} select={d => setParams({distance:String(d),mode:mode.id},{replace:true,preventScrollReset:true,state:{inPageChoice:true}})}/>
+            <SprintPicker distance={distance} select={d => {
+              if(!solo || d!==distance)setParams({distance:String(d),mode:mode.id},{replace:true,preventScrollReset:true,state:{inPageChoice:true}});
+            }}/>
           </div>
           <div className="sr-race-setup">
             <h2 className="sr-only">Rennmodus</h2>
             <div className="sr-race-picks" role="group" aria-label="Rennmodus">
-              {modes.map(m => <button key={m.id} aria-pressed={mode===m} onClick={() => setParams({distance:String(distance),mode:m.id},{replace:true,preventScrollReset:true,state:{inPageChoice:true}})}>
+              {modes.map(m => <button key={m.id} aria-pressed={mode===m} onClick={() => {
+                if(!solo || mode!==m)setParams({distance:String(distance),mode:m.id},{replace:true,preventScrollReset:true,state:{inPageChoice:true}});
+              }}>
                 <m.icon size={24} aria-hidden />{m.name}
               </button>)}
             </div>
             {localOnly && <p id="sr-local-sprint" role="status" aria-live="polite"><span>{localHint}</span></p>}
             {!preview && !live && userId && sessionSignal && !sessionSignal.aborted ?
               <GhostReplayEntry key={raceSessionKey({id:userId,sessionSignal})+mode.id+distance}
-                userId={userId} session={sessionSignal} distance={distance} run={run} verify={verify} refresh={refresh} hint={localOnly?null:hint}/> :
+                userId={userId} session={sessionSignal} distance={distance} run={run} verify={verify} refresh={refresh} comparing={!!solo} hint={localOnly?null:hint}/> :
               !localOnly && <p aria-live="polite"><span>{hint}</span></p>}
             {preview ? preview.actions({...choice,start}) : practiceActions({...choice,start})}
             <p><ShieldCheck size={18} aria-hidden /> {cityMode?'Simulation · Ohne GPS und Wertung':'Prüfe Bahn und Auslauf vor dem Start.'}</p>
