@@ -1,5 +1,5 @@
 import './profileMarker.css'
-import {compactFrame,compactSheet} from './compactStride'
+import {compactContact,compactFrame,compactSheet} from './compactStride'
 import type {PairAssets} from './studio/athleteSource'
 import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import type { openTeamReplay } from './studio/teamReplay'
@@ -38,7 +38,7 @@ export default function ReplayRunner(props:Props){
   const {look,compact,m}=props
   const src=useMemo(()=>compact?compactSheet(look):undefined,[compact,look])
   return <>
-    {src?<CompactRunner key={src} src={src} m={m} stillLane={props.stillLane}/>:!props.sheetOnly&&<ProfileRunner {...props}/>}
+    {src?<CompactRunner key={src} src={src} m={m} stillLane={props.stillLane} sheetOnly={props.sheetOnly}/>:!props.sheetOnly&&<ProfileRunner {...props}/>}
     <span className="st-profile-marker" aria-hidden="true"/>
   </>
 }
@@ -173,7 +173,7 @@ function ProfileRunner({model,canvas,look,m,distance,ready,pair,compact}:Props){
 }
 
 // No second clock or WebGL context for an exact sheet.
-export function CompactRunner({src,m,stillLane}:{src:string,m:number,stillLane?:'ghost'|'self'}){
+export function CompactRunner({src,m,stillLane,sheetOnly}:{src:string}&Pick<Props,'m'|'stillLane'|'sheetOnly'>){
   // Two 384 px poses share one small asset. The matching 96-frame sheet
   // remains the fallback if the high-resolution version is unavailable.
   const [failed,fail]=useState(false)
@@ -186,15 +186,21 @@ export function CompactRunner({src,m,stillLane}:{src:string,m:number,stillLane?:
     return ()=>window.clearTimeout(timer)
   },[file])
   const frame=still?(stillLane==='ghost'?0:1):compactFrame(m)
-  return <span key={file} className="st-compact-runner" aria-hidden>
-    <img alt="" ref={image} src={file} draggable={false} data-loading="true"
-      style={{left:-(frame%12)*100+'%',top:-Math.floor(frame/12)*100+'%',
-        width:still?'200%':undefined,height:still?'100%':undefined}}
-      onLoad={e=>{e.currentTarget.dataset.ready='true';delete e.currentTarget.dataset.loading}}
-      onError={e=>{
-        delete e.currentTarget.dataset.loading
-        delete e.currentTarget.dataset.ready
-        if(still)fail(true)
-      }}/>
-  </span>
+  const sole=(stillLane||sheetOnly)?compactContact(frame,still?stillLane:undefined):undefined
+  return <>
+    {sole&&<span className="st-compact-contact" aria-hidden>
+      <i style={{left:sole[0]*100/128+'%',top:sole[1]*100/128+'%'}}/>
+    </span>}
+    <span key={file} className="st-compact-runner" aria-hidden>
+      <img alt="" ref={image} src={file} draggable={false} data-loading="true"
+        style={{left:-(frame%12)*100+'%',top:-Math.floor(frame/12)*100+'%',
+          width:still?'200%':undefined,height:still?'100%':undefined}}
+        onLoad={e=>{e.currentTarget.dataset.ready='true';delete e.currentTarget.dataset.loading}}
+        onError={e=>{
+          delete e.currentTarget.dataset.loading
+          delete e.currentTarget.dataset.ready
+          if(still)fail(true)
+        }}/>
+    </span>
+  </>
 }

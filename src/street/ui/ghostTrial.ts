@@ -52,6 +52,18 @@ export function exhibitionFrame(fraction:number,runMs:number){
   }
 }
 
+// The side camera compresses large leads so neither runner leaves the
+// picture. Between runners interpolate the stripe in that same space.
+// Beyond them scroll at the usual 2 m per 41% of the lane width.
+export function stadiumPositions(leadM:number,remaining:number){
+  const gap=17.5*Math.tanh(leadM/1.7)
+  const near=Math.abs(leadM)/2
+  const line=remaining-leadM/2
+  const offset=Math.abs(line)<near ? line*Math.abs(gap)/near
+    : Math.sign(line)*(Math.abs(gap)+(Math.abs(line)-near)*35/1.7)
+  return {gap,offset}
+}
+
 export function duelFrame(elapsed:number,runMs:number,you:number,ghost:number){
   const u=Math.min(1,Math.max(0,(elapsed-you)/runMs))
   const v=Math.max(0,(elapsed-ghost)/runMs)

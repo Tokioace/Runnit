@@ -1,6 +1,19 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {cutoff,duelFrame,exhibitionFrame,ghosts,reactionAt,winMargin} from '../src/street/ui/ghostTrial.ts'
+import {cutoff,duelFrame,exhibitionFrame,ghosts,reactionAt,stadiumPositions,winMargin} from '../src/street/ui/ghostTrial.ts'
+
+test('side camera crosses the line at each finish even with compressed or reversed gaps',()=>{
+  for(const lead of [-9,-2,-.01,0,.01,2,9]){
+    const {gap,offset}=stadiumPositions(lead,0)
+    assert.ok(Math.abs(offset+gap)<1e-9)
+    assert.ok(Math.abs(stadiumPositions(lead,lead).offset-gap)<1e-9)
+    assert.ok(Math.abs(gap)<17.5)
+    for(const m of [-1,-.001,.001,1]){
+      assert.equal(Math.sign(stadiumPositions(lead,m).offset+gap),Math.sign(m))
+      assert.equal(Math.sign(stadiumPositions(lead,lead+m).offset-gap),Math.sign(m))
+    }
+  }
+})
 
 test('a win after a loss compares the tap to the session best without claiming a first win',()=>{
   assert.equal(winMargin(172,1,248,248),'172 ms vorn')

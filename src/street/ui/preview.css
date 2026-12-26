@@ -400,7 +400,7 @@ body:has(.demo-dialog[open]) {overflow:hidden}
 }
 .demo-pacer:has(.demo-local-pacer)>canvas:not([data-live]){opacity:0;background:none}
 .demo-local-pacer{position:absolute;inset:0;pointer-events:none}
-.demo-local-pacer :is(.st-compact-runner,.st-replay-runner){
+.demo-local-pacer :is(.st-compact-runner,.st-replay-runner,.st-compact-contact){
   position:absolute;left:50%;height:100%;aspect-ratio:1;bottom:0;transform:translateX(-50%);overflow:hidden;
 }
 .demo-local-pacer .st-profile-marker{left:50%}
@@ -412,6 +412,15 @@ body:has(.demo-dialog[open]) {overflow:hidden}
   position:absolute;width:1200%;height:800%;max-width:none;max-height:none;visibility:hidden
 }
 .demo-local-pacer .st-compact-runner img[data-ready]{visibility:visible}
+/* Follow the same square on rotation, outside the Ghost's cyan filter. */
+.demo-local-pacer .st-compact-contact{display:none}
+.demo-pacer[data-stadium=true] .st-compact-contact:has(+.st-compact-runner img[data-ready]){
+  display:block
+}
+.demo-local-pacer .st-compact-contact i{
+  position:absolute;transform:translate(-50%,-50%);width:22%;height:4.5%;
+  background:radial-gradient(ellipse closest-side,#00051e 16%,#000824b0 47%,transparent)
+}
 
 /* Two side views, anchored at the same horizontal point on a tie. */
 .sr-preview .demo-pacer[data-stadium=true]:has(.demo-local-pacer){
@@ -424,18 +433,32 @@ body:has(.demo-dialog[open]) {overflow:hidden}
 .demo-pacer[data-stadium=true] .demo-local-pacer[data-runner=ghost]{
   --tone:#69faff;top:0;height:47%;
 }
+.demo-lane-paint,.demo-lane-paint>*{position:absolute;inset:0;pointer-events:none}
+.demo-lane-paint{overflow:hidden;mask-image:linear-gradient(90deg,transparent,#000 9% 91%,transparent)}
+.demo-lane-paint i::before,.demo-lane-paint i::after{
+  content:"";position:absolute;left:50%;top:46%;width:2.5%;height:1.35%;
+  transform:skew(-28deg);background:#c1f3ffc9
+}
+.demo-lane-paint i::after{top:98.5%}
+.demo-lane-paint i:first-child::before,.demo-lane-paint i:first-child::after{width:5%;background:white}
+.demo-lane-paint b::before{
+  content:"";position:absolute;left:50%;top:27%;bottom:0;
+  width:6px;border-inline:2px solid white;transform:translateX(-50%);
+  background:#2778cd99;box-shadow:0 0 5px #43eaff
+}
+@media (prefers-reduced-motion:reduce){.demo-lane-paint{display:none}}
 .demo-pacer[data-stadium=true] .demo-local-pacer :is(.st-compact-runner,.st-replay-runner){
   filter:drop-shadow(0 1px 1px #001c4f);
 }
 .demo-pacer[data-stadium=true] [data-runner=ghost] :is(.st-compact-runner,.st-replay-runner){
   filter:drop-shadow(1px 0 0 #b0ffff) drop-shadow(-1px 0 0 #67eeff) drop-shadow(-4px 1px 3px #0ef);
 }
-.demo-pacer[data-stadium=true] .demo-local-pacer::before{
+.demo-pacer[data-stadium=true] .demo-local-pacer:where(:has(img[data-ready],canvas[data-live]))::before{
   content:"";position:absolute;left:50%;bottom:1%;transform:translateX(-50%);
   height:12%;aspect-ratio:7;
-  background:radial-gradient(ellipse,#001233ee 6%,#001d5da8 43%,transparent 71%);
+  background:radial-gradient(ellipse,#001233b0 6%,#001d5d75 43%,transparent 71%);
 }
-.demo-pacer[data-stadium=true] .demo-local-pacer::after{
+.demo-pacer[data-stadium=true] .demo-local-pacer:where(:has(img[data-ready],canvas[data-live]))::after{
   content:"";position:absolute;bottom:6%;right:56%;width:32%;height:3px;
   background:linear-gradient(90deg,transparent,var(--tone));border-radius:100%;
 }
@@ -492,7 +515,7 @@ body:has(.demo-dialog[open]) {overflow:hidden}
     width:40vw;height:min(61dvh,44vw);left:22.5vw;
     bottom:max(calc(17dvh + 41px),calc(82px + env(safe-area-inset-bottom)));top:auto
   }
-  .demo-pacer[data-stadium=true] .demo-local-pacer :is(.st-compact-runner,.st-replay-runner){
+  .demo-pacer[data-stadium=true] .demo-local-pacer :is(.st-compact-runner,.st-replay-runner,.st-compact-contact){
     height:113%;bottom:-2%
   }
   .demo-lane-name{left:-3%;font-size:clamp(.65rem,1.45vw,.84rem)}

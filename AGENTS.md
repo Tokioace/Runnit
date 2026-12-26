@@ -14,6 +14,10 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Bei der [Stadion-Demo](docs/street-qa.md#von-der-stadion-demo-zum-solo) den Weg vom Ziel ins Solo für 50, 60 und 100 m prüfen. Gast-Anmeldung bleibt eine eigene Wahl. Bei der Seitenansicht die Kontaktschatten mit dem Schuh, das Anhalten der Bahnmarkierungen und die Ziellinie prüfen. Die 100-m-Sequenzen mit vorgegebener Browserzeit belegen keine Bildrate auf einem iPhone.
+
+Für [5ceada8d](https://github.com/Tokioace/Runnit/actions/runs/51953790850/job/160631467408) bestanden alle sechs Workflows und [3.185 Tests](https://github.com/Tokioace/Runnit/actions/runs/51953790824/job/160631359697). Die [Bilder](https://github.com/Tokioace/Runnit/actions/runs/51953790850/artifacts/17915400199) zeigten die Ghost-Zeit und den freien Runner bei 320 und 390 Pixeln. Die damaligen Verzögerungstests nutzten die Maus. Die aktuelle Prüfung ergänzt Touch-Beginn, Abbruch und Enter in Chromium. Auf iOS mit VoiceOver wiederholen.
+
 Beim [Solo-Einstieg](docs/street-qa.md#einstieg-bei-langsamer-verbindung) das Eintreffen und die Aktualisierung einer Zeit zwischen Drücken und Loslassen prüfen. Im kompakten Replay auf 320 und 390 Pixeln die Geschwindigkeiten und den Fokusrahmen am Zeitregler prüfen. Vor der Übertragung ist `runnit/street-v8` mit dem [Zeitstempel privater Strecken](docs/street-qa.md#zeitstempel-privater-strecken) erforderlich. Der lesende Abgleich am 26.12.2026 um 13:09 UTC ergab auf RUNNIT-BETA 0/16 Signaturen.
 
 Beim [Folgelauf auf eigener Strecke](docs/street-qa.md#folgelauf-auf-eigener-strecke) die gespeicherte Zeit und den freien Neustart vergleichen. Die neue Wahl darf weder GPS starten noch einen Platz reservieren. Im Editor die fehlende Speicherfunktion und eine verlorene Bestätigung getrennt prüfen. Auf iOS große Schrift und VoiceOver sowie die tatsächliche Wiederkehr gesondert bewerten.

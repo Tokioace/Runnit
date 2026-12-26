@@ -1,10 +1,18 @@
 # Lokale Abnahme für Street Rivals
 
+## Von der Stadion-Demo zum Solo
+
+1. Als Gast bei gewähltem 1v1 die Stadion-Demo öffnen. Für 50, 60 und 100 m am Ziel „Zum Solo“ wählen. Das X bleibt der Weg zu Home. „Reaktion testen“ bleibt ohne Anmeldung erreichbar. Der Weg ins Solo darf keine Demozeit als Vergleich übernehmen und keinen Standort anfordern.
+2. In der Solo-Auswahl die hervorgehobene Anmeldung und die freie Bahn inklusive Auslauf prüfen. Bei 60 m die aktive Distanz und Solo erneut wählen, zu 100 m und wieder zurück wechseln. Aus Vorschau und „Zum Solo“ muss die Anmeldung erreichbar bleiben. Erst der Tipp auf „Zum Rennen anmelden“ öffnet den Login mit dem Ziel der jeweiligen Solo-Vorbereitung. Browserbilder siehe `aero-demo-finish-*` und `aero-demo-solo-*`.
+3. Bei reduzierter Bewegung die Mitte des Kontaktschattens mit der unteren sichtbaren Schuhkante auf 320, 390, 568 und 844 Pixeln vergleichen. Die erlaubte Abweichung beträgt je Achse zwei CSS-Pixel. Beim Drehen müssen sich Bild und Schatten gemeinsam skalieren.
+4. Bei fehlendem 3D-Modell mit aktivierter Bewegung die beiden Bahnen prüfen. In der Flugphase verschwindet der kleine Kontaktschatten. Die Bodenmarken halten mit der Pause an. Bei Vorsprung, Gleichstand und Rückstand die Ziellinie prüfen. Am Gerät zusätzlich das Umschalten bei reduzierter Bewegung und die Bildzeiten beobachten.
+
 ## Einstieg bei langsamer Verbindung
 
 1. Die erste Antwort für die eigenen Sprintzeiten zurückhalten. Auf Home im Solo-Modus die Distanz wechseln. Bei 50, 60 und 100 m im regulären Build „Zeiten laden …“ und „Freies Solo“ prüfen. Das Rivalenporträt soll sichtbar bleiben. Bei 320 und 390 Pixeln `aero-home-pending-*` mit `aero-home-*` vergleichen. Im reinen 60-m-Gerätemodus gibt es keinen Verlauf aus dem Konto.
 2. Bei 50 m die freie Taste gedrückt halten, die Antwort mit der Zeit von 7,536 s freigeben und erst dann loslassen. Im Rennmenü darf keine Vergleichszeit stehen. Nach erneuter Wahl von Home „Vergleichen“ antippen. Erst diese Wahl übernimmt 7,536 s. Beide Wege dürfen keinen Standort anfordern. Auf iOS mit Touch und VoiceOver wiederholen.
 3. „Vergleichen“ bei 7,536 s drücken und die Antwort bei der Rückkehr ins Netz auf 7,537 s ändern. Beim Loslassen darf der neue Wert nicht übernommen werden. Als Gegenprobe bei unveränderter Zeit den Vergleich bis zur Vorbereitung öffnen.
+4. Beide Verzögerungsfälle in Chromium mit Maus und Touch prüfen. Nach Touch-Abbruch auf Home bleiben. Erst Enter wählt die sichtbaren 7,537 s aus. Die Touch-Ereignisse im Browser ersetzen keinen Gerätetest.
 
 ## Lesbarkeit der Geschwindigkeiten
 

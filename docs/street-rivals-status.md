@@ -4,6 +4,12 @@ Stand 26. Dezember 2026 · Einstieg und Kontoverlauf · Branch `experiment/runni
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Von der Stadion-Demo zum Solo
+
+Am Ziel einer Demo von der Gast-Startseite führt „Zum Solo“ zur Vorbereitung über die gewählte Distanz. Das X führt zu Home. Auch nach einer vorherigen 1v1-Auswahl bleibt es beim Solo. Die Anmeldung ist eine eigene Entscheidung. Simulation und echte Laufzeiten bleiben getrennt. Die Auswahl überlebt eine erneute Vorschau und eine Änderung der Distanz im Solo-Menü. Die [Bedienprobe](street-qa.md#von-der-stadion-demo-zum-solo) prüft den Anmeldeweg bis zur Übergabe des Ziels.
+
+In der Seitenansicht folgen Bodenmarkierungen und Ziellinie der simulierten Strecke. Die Ziellinie berücksichtigt den verkürzt dargestellten Abstand. Bei reduzierter Bewegung stehen die Markierungen still bzw. entfallen. Der Schuhschatten folgt den Stützphasen der beiden vorberechneten Modelle. Die separate 3D-Kamera behält die eigenen Schatten. Der lokale Vergleich umfasste für Zak und Zoe je 96 Phasen. Der Browser prüfte die beiden festen Posen auf vier Bildschirmgrößen. Echte Bildzeiten und Wiederkehr sind offen.
+
 ## Einstieg bei langsamer Verbindung
 
 Der Solo-Einstieg bleibt bedienbar, während das Konto die Sprintzeiten lädt. Das Rivalenporträt ist von Anfang an sichtbar. Wenn die Zeit zwischen Drücken und Loslassen eintrifft, bleibt ein auf „Freies Solo“ begonnener Tipp ein freier Lauf. Erst die ausdrückliche Wahl von „Vergleichen“ übernimmt die gemerkte Zeit. Die [Bedienprobe](street-qa.md#einstieg-bei-langsamer-verbindung) prüft den Wechsel mit einer verzögerten Antwort.

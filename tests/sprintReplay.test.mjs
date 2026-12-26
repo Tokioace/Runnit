@@ -452,6 +452,23 @@ test('every modular cut requests the full profile path in both lanes, including 
   }
 })
 
+test('stadium contact shadows appear only during a shared planted step of both runners',async()=>{
+  const {compactContact,compactFrame}=await import('../src/street/motion/compactStride.ts')
+  const {teamStride,teamPaletteSize}=await import('../src/street/motion/studio/teamStride.ts')
+  const palette=new Float32Array(teamPaletteSize)
+  for(let i=0;i<96;i++){
+    const m=i<16?i/8:i<64?2+(i-16)/4:14+(i-64)*3.8/32
+    const planted=[0,1].every(id=>teamStride(id,m,100,palette).shadows.slice(1)
+      .some(s=>s.opacity>=.94-1e-5))
+    const point=compactContact(compactFrame(m))
+    assert.equal(!!point,planted,'contact in cell '+i)
+    if(point)assert.ok(point[0]>0&&point[0]<128&&point[1]>100&&point[1]<128)
+  }
+  assert.equal(compactContact(68),undefined)
+  assert.notDeepEqual(compactContact(68,'ghost'),compactContact(68,'self'))
+  assert.deepEqual(compactContact(68,'self'),compactContact(0,'self'))
+})
+
 test('compact runners use the current team sheets only for exact palettes and never need a second clock',async t=>{
   const {compactFrame,compactSheet}=await import('../src/street/motion/compactStride.ts')
   for(const [id,name] of ['zak','zoe'].entries()){

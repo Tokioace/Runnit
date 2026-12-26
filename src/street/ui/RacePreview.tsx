@@ -15,7 +15,7 @@ import RouteTrace from '../RouteTrace'
 import { Celebration, primeStadium } from './Celebration'
 import GhostStart, { type Trial } from './GhostStart'
 import { cityMode } from '../city/mode'
-import { duelFrame, exhibitionFrame, ghosts, winMargin } from './ghostTrial'
+import { duelFrame, exhibitionFrame, ghosts, stadiumPositions, winMargin } from './ghostTrial'
 import { SprintNumber, Wordmark } from './Home'
 import './timing.css'
 import './preview.css'
@@ -56,6 +56,17 @@ function LocalPacer({look,meters,offset,ghost,distance,still,sheetOnly,stadium}:
     <ReplayRunner compact={still||sheetOnly} look={look} m={meters} ready={1}
       stillLane={still&&stadium?(ghost?'ghost':'self'):undefined}
       model={clock} distance={distance} canvas={canvas} sheetOnly={sheetOnly}/>
+  </div>
+}
+// Recycle a ten-metre strip. The poses, paint and line all use the
+// playback distance, so a pause or a seek never leaves motion running.
+function LanePaint({center,finish}:{center:number,finish:number}){
+  return <div className="demo-lane-paint">
+    {[0,2,4,6,8].map(m=>{
+      const ahead=(m-center%10+15)%10-5
+      return <i key={m} style={{transform:'translateX('+ahead*35/1.7+'%)'}}/>
+    })}
+    {Math.abs(finish)<60&&<b style={{transform:'translateX('+finish+'%)'}}/>}
   </div>
 }
 function Pacer({userId,opponent,...frame}:DemoFrame & {userId?:string,opponent?:Look}) {
@@ -169,7 +180,7 @@ function Pacer({userId,opponent,...frame}:DemoFrame & {userId?:string,opponent?:
   const rival=Math.max(0,Math.min(frame.distance,meters+leadM))
   // Keep the relative positions even in the still view and after one
   // athlete crosses the line. Only the progress bars stop at the stripe.
-  const gap=frame.stadium?17.5*Math.tanh(leadM/1.7):0
+  const {gap,offset}=stadiumPositions(frame.stadium?leadM:0,frame.remaining)
   // The reduced-motion poses come from opposite strides near foot contact.
   // Their fixed samples never feed the clock or the lane positions.
   const still=substitute==='still'
@@ -178,6 +189,7 @@ function Pacer({userId,opponent,...frame}:DemoFrame & {userId?:string,opponent?:
     transform:'translateX('+Math.round(approach*12)+'%) scale('+(1+.48*approach)+')',
   }}>
     <canvas ref={canvas}/>
+    {look&&frame.stadium&&substitute==='motion'&&<LanePaint center={meters+leadM/2} finish={offset}/>}
     {local&&look&&<LocalPacer sheetOnly={sheetOnly} ghost stadium={frame.stadium} distance={frame.distance} still={still} look={opponent??look} offset={gap} meters={still?backPose:rival}/>}
     {local&&!look&&<span className="st-profile-marker"/>}
     {local&&look&&frame.stadium&&<>
@@ -209,6 +221,7 @@ function Playback({distance,path,userId,exit,trial}:PreviewProps & {exit:()=>voi
   const end=3000+runMs+reaction
   // A paused scrub can inspect the precise finish frame without leaving the film.
   const finished=time>=end&&!(photo&&paused)
+  const offerSolo=finished&&!trial&&!path&&(guestDemo||(state?.fromPicker===true&&state.fromSoloPicker===true))
   const counting=time<3000
   useLayoutEffect(()=>{
     if(paused||finished||entry)return
@@ -278,7 +291,8 @@ function Playback({distance,path,userId,exit,trial}:PreviewProps & {exit:()=>voi
         onClick={audioButton}>{sound?<Volume2 size={19}/>:<VolumeX size={19}/>}</button>
       {!path&&!finished&&<button className="aero-button demo-camera" aria-label="3D-Kamera" aria-pressed={stadium}
         onClick={()=>setStadium(value=>!value)}><Camera size={18}/>3D</button>}
-      <button className="aero-button" aria-label="Vorschau schließen" onClick={exit}><X/></button>
+      <button className="aero-button" aria-label="Vorschau schließen"
+        aria-description={guestDemo?'Zurück zu Home':undefined} onClick={exit}><X/></button>
     </header>
     <div className="demo-label">{trial?'ARCADE · '+trial.ghost.name.toUpperCase():'DEMO · '+(path?'STREET ROUTES':photo&&!finished?'ZIEL · 0,25×':'SPRINT')} · {total} m</div>
     {entry?<div className="demo-entry">
@@ -379,9 +393,14 @@ function Playback({distance,path,userId,exit,trial}:PreviewProps & {exit:()=>voi
       {/* A press begun on Pause must not activate Replay on release after the finish. */}
       {!entry&&!(trial&&finished)&&(finished?<button key="replay" className={path?'aero-cta':'aero-button'} onClick={()=>seek(0,false)}><RotateCcw/>{guestDemo?'Replay':'Nochmal ansehen'}</button>
         :<button key="pause" className="aero-button" onClick={()=>{trial?.stopGo();pause(!paused)}}>{paused?<><Play/>Fortsetzen</>:<><Pause/>Pause</>}</button>)}
-      {trial&&!finished&&!photo?<button className="aero-button" onClick={()=>{trial.stopGo();seek(end,false)}}>
+      {/* Guest Home has no picker to return to. Carry only the public distance,
+          never the demo clock. A new key keeps an earlier exit press separate. */}
+      {offerSolo?<button key="solo" className="aero-button" aria-label={'Zum Solo über '+distance+' m'}
+        onClick={guestDemo?()=>go('/races?mode=solo&distance='+distance,{replace:true,state:{fromDemoSolo:true}}):exit}>
+        Zum Solo
+      </button>:trial&&!finished&&!photo?<button className="aero-button" onClick={()=>{trial.stopGo();seek(end,false)}}>
         Zum Ergebnis
-      </button>:<button className="aero-button" onClick={trial&&!challenge?trial.choose:exit}>{trial?.rival?(state?.fromChat?'Zum Chat':state?.fromMap?'Zur Karte':state?.fromSetup?'Zur Rennwahl':trial.rival.ranking?'Zur Rangliste':'Zum Profil'):trial?.rematch?'Zum Verlauf':trial?'Ghost wählen':guestDemo&&finished?'Home':state?.fromGuestHome?'Zurück zu Home':state?.fromMap?'Zur Karte':'Zurück zur Auswahl'}</button>}
+      </button>:<button className="aero-button" onClick={trial&&!challenge?trial.choose:exit}>{trial?.rival?(state?.fromChat?'Zum Chat':state?.fromMap?'Zur Karte':state?.fromSetup?'Zur Rennwahl':trial.rival.ranking?'Zur Rangliste':'Zum Profil'):trial?.rematch?'Zum Verlauf':trial?'Ghost wählen':state?.fromGuestHome?'Zurück zu Home':state?.fromMap?'Zur Karte':'Zurück zur Auswahl'}</button>}
     </footer>
   </section>
 }

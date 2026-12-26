@@ -210,6 +210,7 @@ async function checkHomeJourney(context,errors){
         ),'Guest finish controls at '+width)
       }
       if(scene==='stadium'){
+        assert.equal(await view.locator('.demo-lane-paint').count(),0)
         const lanes=await view.locator('.demo-local-pacer').evaluateAll(nodes=>nodes.map(el=>{
           const box=el.getBoundingClientRect()
           return {top:box.top,bottom:box.bottom,lane:el.dataset.runner}
@@ -221,6 +222,28 @@ async function checkHomeJourney(context,errors){
         await poses.nth(1).waitFor()
         assert.deepEqual(await poses.evaluateAll(images=>images.map(img=>[img.naturalWidth,img.naturalHeight,img.style.left])),
           [[768,384,'0%'],[768,384,'-100%']])
+        // The pavement contact is relative to the square pose, not the
+        // width of the track. Check the actual opaque sole in each crop.
+        const offsets=await poses.evaluateAll(images=>images.map(img=>{
+          const box=img.parentElement.getBoundingClientRect()
+          const foot=img.closest('.demo-local-pacer').querySelector('.st-compact-contact i').getBoundingClientRect()
+          const canvas=document.createElement('canvas')
+          canvas.width=canvas.height=img.naturalHeight
+          const ctx=canvas.getContext('2d')
+          const size=canvas.width
+          ctx.drawImage(img,img.style.left==='0%'?0:size,0,size,size,0,0,size,size)
+          const pixels=ctx.getImageData(0,0,size,size).data
+          const x=(foot.x+foot.width/2-box.x)/box.width*size
+          const y=(foot.y+foot.height/2-box.y)/box.height*size
+          for(let row=size-1;row>=0;row--){
+            const sole=[]
+            for(let col=0;col<size;col++)if(pixels[(row*size+col)*4+3]>=128)sole.push(col+.5)
+            if(sole.length)return {dx:Math.min(...sole.map(v=>Math.abs(v-x)))*box.width/size,
+              dy:Math.abs(row+1-y)*box.height/size,visible:foot.width>0&&foot.height>0}
+          }
+        }))
+        assert.ok(offsets.length===2&&offsets.every(o=>o?.visible&&o.dx<=2&&o.dy<=2),
+          'Stadium shoe contact at '+width+' '+JSON.stringify(offsets))
         assert.ok(await view.locator('.sr-preview').evaluate(async el=>{
           const arena=new Image()
           arena.src='/street/intro-arena.webp'
@@ -301,7 +324,7 @@ async function checkHomeJourney(context,errors){
     }))
     const timeFields='id,user_id,created_at,target_distance_m,run_state,elapsed_ms,observed_distance_m,steps_count,motion_permission,motion_samples,max_speed_mps,motion_gaps,interrupted'
     const reads=[]
-    const firstHistory=Promise.withResolvers()
+    let firstHistory
     await view.route(/^https:\/\/runnit-preview\.invalid\/rest\/v1\/ghost_run_sessions\?/,async route=>{
       const req=route.request()
       const q=new URL(req.url()).searchParams
@@ -320,34 +343,66 @@ async function checkHomeJourney(context,errors){
     const home=origin+'/home?distance=50&mode=solo'
     const compare=view.locator('.sr-compare')
     const headline=view.locator('.sr-event-title h2')
-    try{
-      await Promise.all([
-        view.waitForRequest(req=>req.method()==='GET'&&new URL(req.url()).pathname==='/rest/v1/ghost_run_sessions'),
-        view.goto(home)
-      ])
-      for(const distance of [50,60,100,50]){
-        if(await picker(distance).getAttribute('aria-pressed')!=='true')await picker(distance).click()
-        assert.equal(await headline.textContent(),'Zeiten laden …')
-        assert.equal((await soloAction.innerText()).trim().toLowerCase(),'freies solo')
-        assert.equal(await soloAction.getAttribute('href'),'/races?distance='+distance+'&mode=solo')
-        assert.equal(await compare.count(),0)
+    // Playwright tap() releases immediately. Split Chromium's touch gesture
+    // around the intercepted response, keeping the original contact point.
+    async function hold(button,input,during,release='touchEnd'){
+      if(input==='mouse'){
+        await button.hover()
+        await view.mouse.down()
+        try{await during()}finally{await view.mouse.up()}
+        return
       }
-      await capture('home-pending',[[320,568],[390,844]])
-      // A single press that began on Free Solo cannot silently select a
-      // personal reference when the account response lands before release.
-      await soloAction.hover()
-      await view.mouse.down()
+      await button.scrollIntoViewIfNeeded()
+      const point=await button.evaluate(el=>{
+        const r=el.getBoundingClientRect()
+        window.soloGesture=[]
+        for(const type of ['pointerdown','pointerup','pointercancel','click']){
+          el.addEventListener(type,event=>window.soloGesture.push([type,event.pointerType]),{once:true})
+        }
+        return {x:r.x+r.width/2,y:r.y+r.height/2,id:1}
+      })
+      const touch=await context.newCDPSession(view)
       try{
-        firstHistory.resolve(true)
-        await compare.waitFor()
-        assert.equal(await headline.textContent(),'Zuletzt · 7,536 s')
-      }finally{await view.mouse.up()}
+        await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]})
+        try{
+          await view.waitForFunction(()=>window.soloGesture.length>0)
+          assert.deepEqual(await view.evaluate(()=>window.soloGesture),[['pointerdown','touch']])
+          await during()
+        }finally{await touch.send('Input.dispatchTouchEvent',{type:release,touchPoints:[]})}
+      }finally{await touch.detach()}
+    }
+    async function assertFreeSolo(){
       await view.locator('.sr-race-hero[data-mode=solo]').waitFor()
       assert.equal(await view.locator('#sr-solo-comparison').count(),0)
       assert.equal(await view.locator('.sr-race-setup a.aero-cta').getAttribute('href'),'/ghost-run?mode=solo&distance=50')
       assert.equal(await view.evaluate(()=>window.locationChecks),0)
-      assert.deepEqual(reads,[timeFields])
-    }finally{firstHistory.resolve(false)}
+    }
+    for(const input of ['mouse','touch']){
+      firstHistory=Promise.withResolvers()
+      reads.length=0
+      try{
+        await Promise.all([
+          view.waitForRequest(req=>req.method()==='GET'&&new URL(req.url()).pathname==='/rest/v1/ghost_run_sessions'),
+          view.goto(home)
+        ])
+        for(const distance of [50,60,100,50]){
+          if(await picker(distance).getAttribute('aria-pressed')!=='true')await picker(distance).click()
+          assert.equal(await headline.textContent(),'Zeiten laden …')
+          assert.equal((await soloAction.innerText()).trim().toLowerCase(),'freies solo')
+          assert.equal(await soloAction.getAttribute('href'),'/races?distance='+distance+'&mode=solo')
+          assert.equal(await compare.count(),0)
+        }
+        if(input==='mouse')await capture('home-pending',[[320,568],[390,844]])
+        // The account response must not convert a free press to a comparison.
+        await hold(soloAction,input,async()=>{
+          firstHistory.resolve(true)
+          await compare.waitFor()
+          assert.equal(await headline.textContent(),'Zuletzt · 7,536 s')
+        })
+        await assertFreeSolo()
+        assert.deepEqual(reads,[timeFields])
+      }finally{firstHistory.resolve(false)}
+    }
     reads.length=0
     await view.goto(home)
     await view.locator('.sr-cup').waitFor()
@@ -361,21 +416,33 @@ async function checkHomeJourney(context,errors){
     await capture('home',[[390,844],[320,568],[440,956],[568,320],[844,390]])
     // Even a one-millisecond change while pressing an existing target
     // must not silently replace the selected time after a reconnect.
-    await compare.hover()
-    await view.mouse.down()
-    try{
-      runs[0].elapsed_ms=7537
-      await view.evaluate(()=>window.dispatchEvent(new Event('online')))
-      await headline.filter({hasText:'7,537 s'}).waitFor()
-      await view.locator('dialog.runnit-session-check').waitFor({state:'hidden'})
-    }finally{await view.mouse.up()}
-    await view.locator('.sr-race-hero[data-mode=solo]').waitFor()
-    assert.equal(await view.locator('#sr-solo-comparison').count(),0)
-    assert.equal(await view.evaluate(()=>window.locationChecks),0)
-    runs[0].elapsed_ms=7536
-    await view.goto(home)
-    await headline.filter({hasText:'7,536 s'}).waitFor()
-    console.log('Home Solo: free press and changed reference stayed unselected through history refresh')
+    for(const input of ['mouse','touch']){
+      await hold(compare,input,async()=>{
+        runs[0].elapsed_ms=7537
+        await view.evaluate(()=>window.dispatchEvent(new Event('online')))
+        await headline.filter({hasText:'7,537 s'}).waitFor()
+        await view.locator('dialog.runnit-session-check').waitFor({state:'hidden'})
+      })
+      await assertFreeSolo()
+      if(input==='touch'){
+        await view.goto(home)
+        await headline.filter({hasText:'7,537 s'}).waitFor()
+        await hold(compare,input,async()=>{},'touchCancel')
+        await view.waitForFunction(()=>window.soloGesture.length>1)
+        assert.deepEqual(await view.evaluate(()=>window.soloGesture),[['pointerdown','touch'],['pointercancel','touch']])
+        assert.equal(view.url(),home)
+        assert.equal(await view.evaluate(()=>window.locationChecks),0)
+        // A cancelled gesture must leave explicit keyboard activation intact.
+        await compare.press('Enter')
+        assert.equal(await view.locator('#sr-solo-comparison').textContent(),'Vergleich · 7,537 s')
+        assert.equal(await view.locator('.sr-race-setup a.aero-cta').getAttribute('href'),'/ghost-run?mode=solo&distance=50')
+        assert.equal(await view.evaluate(()=>window.locationChecks),0)
+      }
+      runs[0].elapsed_ms=7536
+      await view.goto(home)
+      await headline.filter({hasText:'7,536 s'}).waitFor()
+    }
+    console.log('Home Solo: mouse and touch stayed free through history refresh, cancelled touch stayed on Home, Enter chose 7,537 s without GPS')
     for(const distance of [100,60]){
       await picker(distance).click()
       assert.equal(await compare.count(),0)
@@ -579,6 +646,64 @@ async function checkHomeJourney(context,errors){
   }finally{await view.close()}
 }
 
+// Skip the fictional clock only in this fresh guest context. The earlier
+// guest journey still plays a full race in real time and opens Reaction.
+async function checkDemoToSolo(context,errors){
+  const page=await context.newPage()
+  page.on('pageerror',err=>errors.push(err.message))
+  page.setDefaultTimeout(8000)
+  await page.clock.install()
+  await page.addInitScript(()=>{
+    window.locationChecks=0
+    navigator.geolocation.getCurrentPosition=navigator.geolocation.watchPosition=()=>++window.locationChecks
+  })
+  await page.route('https://runnit-preview.invalid/rest/v1/rpc/list_beta_runnit_records',route=>
+    route.fulfill({json:[]}))
+  for(const [distance,width,height] of [[50,320,568],[60,390,844],[100,844,390]]){
+    await page.setViewportSize({width,height})
+    await page.goto(origin+'/home?mode=live&distance='+distance)
+    await page.locator('.sr-demo').tap()
+    const solo=page.getByRole('button',{name:'Zum Solo über '+distance+' m',exact:true})
+    const finish=async()=>{
+      await page.locator('.demo-count').waitFor()
+      await page.clock.fastForward(18000)
+      await solo.waitFor()
+      assert.equal(await page.evaluate(()=>window.locationChecks),0)
+      await solo.tap()
+      await page.locator('.sr-race-hero[data-mode=solo]').waitFor()
+      const url=new URL(page.url())
+      assert.equal(url.pathname,'/races')
+      assert.deepEqual([...url.searchParams].sort(),[['distance',String(distance)],['mode','solo']])
+      assert.equal(await page.locator('#sr-solo-comparison').count(),0)
+    }
+    await finish()
+    const login=page.getByRole('link',{name:'Zum Rennen anmelden'})
+    const destination='/ghost-run?mode=solo&distance='+distance
+    assert.equal(await login.getAttribute('href'),'/login?next='+encodeURIComponent(destination))
+    assert.ok(await login.evaluate(el=>el.matches('.sr-race-setup>a.aero-cta')&&
+      el.nextElementSibling?.matches('.sr-practice')&&el.getBoundingClientRect().height>=44&&el.scrollWidth<=el.clientWidth+1))
+    await page.evaluate(()=>document.fonts.ready)
+    await captureGhost(page,'aero-demo-solo-'+width)
+    if(distance===60){
+      await page.locator('.sr-race-hero button[aria-pressed=true]').tap()
+      await page.locator('.sr-race-setup button[aria-pressed=true]').tap()
+      await page.locator('.sr-race-hero button').filter({hasText:'100 m'}).tap()
+      assert.equal(await login.getAttribute('href'),'/login?next='+encodeURIComponent('/ghost-run?mode=solo&distance=100'))
+      await page.locator('.sr-race-hero button').filter({hasText:'60 m'}).tap()
+      assert.ok(await login.evaluate(el=>el.classList.contains('aero-cta')))
+      await page.getByRole('link',{name:'Rennvorschau ohne GPS'}).tap()
+      await finish()
+      assert.equal(await page.locator('.sr-practice .aero-cta').count(),0)
+    }
+    assert.equal(await page.evaluate(k=>localStorage.getItem(k),sessionKey),null)
+    assert.equal(await page.evaluate(()=>window.locationChecks),0)
+    await login.tap()
+    await page.waitForURL(url=>url.pathname==='/login'&&url.searchParams.get('next')===destination)
+    assert.equal(await page.evaluate(()=>window.locationChecks),0)
+  }
+  console.log('Guest demo: 50/60/100 m Solo selected from 1v1, login target preserved, no comparison or GPS')
+}
+
 // One paused, unscored frame for both captures. Keep the same camera,
 // progress and account through the unavailable asset and GPU restart.
 async function inspectStadium(page){
@@ -623,11 +748,16 @@ async function inspectStadium(page){
     // athlete after the failed response has reached the canvas.
     await page.waitForTimeout(1050)
     await checkFallback('motion')
+    const paint=stadium.locator('.demo-lane-paint i')
+    const stripePositions=()=>paint.evaluateAll(nodes=>nodes.map(n=>n.style.transform))
+    const frozen=await stripePositions()
+    assert.equal(frozen.length,5)
     const response=page.waitForResponse(origin+path)
     gate.resolve()
     assert.equal((await response).status(),404)
     await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))))
     await checkFallback('motion')
+    assert.deepEqual(await stripePositions(),frozen)
     await captureGhost(page,'stadium-before')
   }finally{
     gate.resolve()
@@ -2116,6 +2246,12 @@ try {
     await journey.route('**/*',serveOffline)
     await checkHomeJourney(journey,errors)
   }finally{await journey.close()}
+  const demo=await browser.newContext(options)
+  try{
+    await demo.routeWebSocket('**/*',socket=>socket.close())
+    await demo.route('**/*',serveOffline)
+    await checkDemoToSolo(demo,errors)
+  }finally{await demo.close()}
   const page=await context.newPage()
   page.on('pageerror',err=>errors.push(err.message))
   page.setDefaultTimeout(7500)
