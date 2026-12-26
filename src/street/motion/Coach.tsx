@@ -1,5 +1,6 @@
 import { ArrowLeft, ArrowRight, ChevronRight, Ghost, Route, UserRound, UsersRound, Zap, RotateCcw, Vibrate, Volume2, VolumeX, X } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
 import type { SprintGuidance } from '../ui/AccountRaces';
 import Mascot from './Mascot';
@@ -206,12 +207,16 @@ function Guide({ userId, hintsReady = true, sprint }: CoachProps) {
     return () => { clearTimeout(timer); if (cancel) cancel(); else finished(); };
   }, [clip, audio, userId, coach, repeat]);
 
-  if (step === null) return hint && hint === tipKey && allowTip ?
-    <aside className="run-tip aero-glass" role="status" data-view={pathname}>
+  if (step === null) {
+    if (!hint || hint !== tipKey || !allowTip) return null;
+    const tip = <aside className="run-tip aero-glass" role="status" data-view={pathname}>
       <Mascot name={coach} className="run-tip-coach" pointing/>
       {contextual[cueKey]}
       <button aria-label="Hinweis schließen" onClick={()=>hintVoice.current?.dismiss()}><X size={18}/></button>
-    </aside> : null;
+    </aside>;
+    // Large text can grow the race header without covering the controls below.
+    return menu ? createPortal(tip,menu.slot) : tip;
+  }
   const [, title, text] = steps[step];
   const example = !!TourSocial && !userId && (step===6 || step===7);
   return <dialog ref={dialog} className="run-coach" data-welcome={step===0} data-modes={step===1||example||undefined} onCancel={e => {e.preventDefault(); move(-1);}} aria-label="Tutorial">

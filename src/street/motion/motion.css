@@ -34,19 +34,15 @@
 }
 .run-tip {border-radius:42px;width:min(78vw,440px);padding-left:16px;inset-inline-start:min(11vw,70px);
   bottom:auto;top:calc(60px + env(safe-area-inset-top,0px));font-size:clamp(.84rem,3.8vw,1rem);line-height:1.2}
-/* Brief guidance replaces the decorative wordmark, keeping the race
-   selectors and both navigation buttons accessible throughout. */
-.run-tip:is([data-view="/races"],[data-view="/routes"]) {
+.run-tip[data-view="/routes"] {
   top:max(2px,env(safe-area-inset-top,0px));width:min(calc(100vw - 172px),400px);
   padding:2px 3px 2px 10px;inset-inline-start:42px;font-size:clamp(.8rem,3.52vw,.94rem);
 }
-.run-tip:is([data-view="/races"],[data-view="/routes"]) .run-tip-coach {width:40px;height:100%;top:0;bottom:auto}
-.dark:has(.run-tip[data-view="/routes"]) .rt-titlebar img,
-.dark:has(.run-tip[data-view="/races"]) .sr-races .sr-wordmark {visibility:hidden}
+.run-tip[data-view="/routes"] .run-tip-coach {width:40px;height:100%;top:0;bottom:auto}
+.dark:has(.run-tip[data-view="/routes"]) .rt-titlebar img {visibility:hidden}
 @media(max-width:370px){
-  .run-tip:is([data-view="/races"],[data-view="/routes"]) {width:calc(100vw - 156px);font-size:.77rem;inset-inline-start:36px}
-  .run-tip:is([data-view="/races"],[data-view="/routes"]) .run-tip-coach {width:32px}
-  .run-tip[data-view="/races"] {padding-inline:6px 0}
+  .run-tip[data-view="/routes"] {width:calc(100vw - 156px);font-size:.77rem;inset-inline-start:36px}
+  .run-tip[data-view="/routes"] .run-tip-coach {width:32px}
 }
 .run-tip::before {
   content:'';position:absolute;right:99%;top:12%;width:11px;height:11px;border-radius:50%;

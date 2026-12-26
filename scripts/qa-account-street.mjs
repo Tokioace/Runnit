@@ -670,6 +670,15 @@ async function inspectGhostMenu(menu,seed){
   await menu.addInitScript(()=>{
     window.gpsRequests=0
     navigator.geolocation.getCurrentPosition=navigator.geolocation.watchPosition=()=>++window.gpsRequests
+    window.courseClips=[]
+    const start=AudioBufferSourceNode.prototype.start
+    AudioBufferSourceNode.prototype.start=function(...args){
+      const result=start.apply(this,args)
+      if(this.buffer?.duration>1 && !args.length && this.context.state==='running' &&
+        document.querySelector('.sr-coach-slot')?.textContent.includes('prüfe die Strecke vor Ort'))
+        window.courseClips.push(this.buffer.duration)
+      return result
+    }
   })
   console.log('Checking Ghost ownership')
   await store(foreign)
@@ -679,18 +688,63 @@ async function inspectGhostMenu(menu,seed){
   const tip=menu.locator('.run-tip[data-view="/races"]')
   const missing=tip.filter({hasText:'Ein Ghost braucht eine passende Aufzeichnung.'})
   const ready=tip.filter({hasText:'Wähle eine Distanz und prüfe die Strecke vor Ort.'})
-  await menu.goto(origin+'/races?distance=60&mode=ghost')
-  await menu.getByText('Zum Solo-Lauf').waitFor()
-  assert.equal(await open.count(),0,'Another account’s Ghost must stay private')
-  await missing.waitFor()
-  await store(mine)
-  await open.waitFor()
-  await ready.waitFor()
+  // Audio was enabled in the tutorial. Keep the old clip pending past
+  // its timeout, then deliver a matching trace from a second window.
+  const pending=Promise.withResolvers(),release=Promise.withResolvers()
+  const voice=/\/street\/voice\/(Zak|Zoe)-ghost\.mp3$/
+  const hold=async route=>{
+    pending.resolve()
+    await release.promise
+    await route.fallback().catch(()=>{}) // Superseded fetch may already be cancelled.
+  }
+  await menu.route(voice,hold)
+  try{
+    await menu.goto(origin+'/races?distance=60&mode=ghost')
+    await menu.getByText('Zum Solo-Lauf').waitFor()
+    assert.equal(await open.count(),0,'Another account’s Ghost must stay private')
+    await missing.waitFor()
+    await Promise.race([pending.promise,missing.waitFor({state:'hidden'})])
+    assert.ok(await missing.isVisible())
+    // Use the app's real tap handler to unlock audio on this page, too.
+    await choose('Ghost')
+    await menu.waitForTimeout(4650)
+    assert.ok(await missing.isVisible(),'Pending voice lost its hint')
+    const [clip]=await Promise.all([menu.waitForRequest(/\/street\/voice\/(Zak|Zoe)-races\.mp3$/),store(mine)])
+    await open.waitFor()
+    await ready.waitFor()
+    await menu.waitForFunction(()=>window.courseClips.length>0)
+    const durations=await menu.evaluate(()=>window.courseClips)
+    assert.equal(durations.length,1)
+    assert.ok(Math.abs(durations[0]-(clip.url().endsWith('Zak-races.mp3')?2.31:2.61))<.1)
+  }finally{
+    release.resolve()
+    await menu.unroute(voice,hold)
+  }
   await seed.evaluate(id=>localStorage.removeItem(id),mine)
   await missing.waitFor()
   await store(mine)
   await open.waitFor()
   await ready.waitFor()
+  const type=await menu.addStyleTag({content:'html{font-size:125% !important}'})
+  for(const [width,height] of [[320,568],[568,320]]){
+    await menu.setViewportSize({width,height})
+    assert.ok(await ready.evaluate(async el=>{
+      await document.fonts.ready
+      const box=el.getBoundingClientRect()
+      const coach=el.querySelector('.run-tip-coach').getBoundingClientRect()
+      const [back,map]=Array.from(document.querySelectorAll('.sr-races header a'),a=>a.getBoundingClientRect())
+      const row=document.querySelector('.sr-race-tabs').getBoundingClientRect()
+      const card=document.querySelector('.sr-race-card').getBoundingClientRect()
+      const close=el.querySelector('button').getBoundingClientRect()
+      return box.height>0 && box.top>=0 && box.bottom<=card.top && coach.left>=back.right &&
+        box.right<=map.left && (box.bottom<=row.top || box.right<=row.left) &&
+        close.width>=44 && close.height>=44 && el.scrollWidth<=el.clientWidth+1
+    }),'Large coach text overlapped the race controls at '+width)
+    await captureGhost(menu,'aero-coach-large-'+width)
+  }
+  await type.evaluate(el=>el.remove())
+  await menu.setViewportSize({width:390,height:844})
+  console.log('Coach switched from pending Ghost to course guidance, large text and controls clear')
   await seed.evaluate(ids=>{
     window.ghostChanges=0
     window.addEventListener('storage',e=>{if(e.key===null||ids.includes(e.key))window.ghostChanges++})
@@ -2359,11 +2413,11 @@ try {
   const cues=await tour.evaluate(async()=>{
     const ctx=new OfflineAudioContext(1,1,24000)
     return Promise.all(['Zak','Zoe'].map(async name=>{
-      const response=await fetch('/street/voice/'+name+'-solo.mp3')
+      const response=await fetch('/street/voice/'+name+'-races.mp3')
       return (await ctx.decodeAudioData(await response.arrayBuffer())).duration
     }))
   })
-  assert.ok(cues.every((duration,i)=>Math.abs(duration-[2.38,2.346][i])<.1))
+  assert.ok(cues.every((duration,i)=>Math.abs(duration-[2.31,2.61][i])<.1))
   await tap('Tutorial überspringen')
   await lesson.waitFor({state:'hidden'})
   await tour.evaluate(id=>localStorage.removeItem('runnit:street:v1:'+JSON.stringify([id,'tip:/rivals'])),owner.user.id)

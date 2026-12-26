@@ -10,6 +10,8 @@ Das Rennmenü nennt die benötigte Gesamtlänge. Vor der Sensorfreigabe trennt e
 
 Die Hinweise von Zak und Zoe richten sich nach dem ausgewählten Modus und der tatsächlich verfügbaren Aufzeichnung. Bei Solo und vorhandenem Ghost geht es zuerst um die Strecke. Das Menü fordert keine Standortfreigabe an. Beim Speichern bleiben die private Zeit im Konto und der beste Ghost auf dem Gerät getrennt. Ohne 60-m-Freigabe gilt weiterhin die ausdrückliche lokale Wahl.
 
+Der Hinweis belegt im Menü den Platz des Logos. Die Kopfzeile kann bei größerer Schrift mitwachsen. In den [Browseraufnahmen zu 88f3dbc0](https://github.com/Tokioace/Runnit/actions/runs/51920568947/artifacts/17900849070) stimmen die grünen und blauen Testoutfits mit dem beidseitig freigegebenen 60-m-Replay überein. Bei 5,250 s liegen aus beiden Perspektiven 5,6 m zwischen den Läufern. Der Test verwendet synthetische Spuren.
+
 ## Folgelauf auf Home
 
 Home und „Meine Läufe“ fragen die 13 auf beiden Serverständen vorhandenen Trainingsfelder direkt ab. In der [simulierten Kontositzung](../tests/runnerHistoryScope.test.mjs) reicht dafür eine Trainingsabfrage. Die Ansicht mit Beschleunigung benötigt zwei, wenn das optionale Feld fehlt. Beide Wege liefern dieselben Zeiten und Unterbrechungsmerkmale. Ladezeiten auf iPhones sind offen.

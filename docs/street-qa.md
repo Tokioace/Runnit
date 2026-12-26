@@ -6,6 +6,8 @@
 2. „Privat im Konto speichern“ aus- und wieder einschalten. Die Auswirkung unter dem Namen wechselt, kein vorzeitiger Standortzugriff. Bei lokalem 60-m-Lauf auf 951 darf es nur die separate lokale Wahl geben. Nach der Sensorfreigabe müssen Status und Fehler den Streckenhinweis ersetzen. Die Skizze ist keine Freigabe der Laufbahn.
 3. Bei aktiven Hinweisen mit gespeicherter Ghost-Auswahl ohne Modus im Link zurückkehren. Erst ohne Aufzeichnung prüfen, dann auf eine Distanz mit Ghost wechseln. Eine verspätete erste Ansage darf die zweite nicht beenden. In Solo beim Wechsel der Distanz keine doppelte Ansage. Bei gesperrtem 60-m-Duell keine Aufforderung zum Öffnen.
 
+4. Beim ersten Ghost-Hinweis den Abruf der Stimme länger als 4,5 s verzögern. Im Rennmenü erneut Ghost antippen, dann eine passende Spur bereitstellen. Die alte Aufnahme darf die neue weder abbrechen noch den Hinweis schließen. In `aero-coach-large-320` und `aero-coach-large-568` bei 125 % Schrift auf die Abstände zwischen Coach, Zurück, Karte und Rennarten achten. Auf dem iPhone die komplette Wiedergabe sowie den Stummschalter prüfen.
+
 ## Folgelauf auf Home
 
 1. Als Gast „Dein Sprint“ und die Demo öffnen. Mit Testkonto am nächsten lokalen Tag in Solo 50 m die letzte gespeicherte Zeit und „Vergleichen“ prüfen. Bei Ghost, 1v1, einer anderen Distanz ohne passende Zeit und bei ausschließlich lokalen 60 m bleibt der normale Einstieg.

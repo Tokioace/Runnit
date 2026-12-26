@@ -367,7 +367,7 @@ export function practiceActions({userId, distance, mode, start}:SprintChoice) {
 
 export type SprintGuidance = {
   userId:string; sessionSignal?:AbortSignal;
-  mode:typeof modes[number]['id']; ready:boolean;
+  mode:typeof modes[number]['id']; ready:boolean; slot:HTMLDivElement;
 };
 
 export type SprintMenuProps = {
@@ -403,9 +403,11 @@ export function SprintMenu({userId,sessionSignal,preview,reportSprint,comparison
   // the distance must not restart the same lesson or its recording.
   const ready = live ? !localOnly : !firstSolo;
   const reportable = !cityMode && !previewOnly && !sessionSignal?.aborted;
+  const coachSlot = useRef<HTMLDivElement>(null);
   useLayoutEffect(()=>{
-    if(!reportSprint || !userId || !reportable)return;
-    reportSprint({userId,sessionSignal,mode:mode.id,ready});
+    const slot = coachSlot.current;
+    if(!slot || !reportSprint || !userId || !reportable)return;
+    reportSprint({userId,sessionSignal,mode:mode.id,ready,slot});
     return ()=>reportSprint(undefined);
   },[reportSprint,userId,sessionSignal,reportable,mode.id,ready]);
   const solo=!preview && !localOnly && mode.id==='solo' && comparison?.distance===distance ? comparison : undefined;
@@ -441,6 +443,7 @@ export function SprintMenu({userId,sessionSignal,preview,reportSprint,comparison
       <header>
         <Link to={preview?'/':'/home'} className="aero-glass" aria-label="Zur Startseite"><ArrowLeft aria-hidden /></Link>
         <h1 className="sr-only">Rennen</h1>
+        <div className="sr-coach-slot" ref={coachSlot}/>
         <Wordmark />
         {localOnly ? <span aria-hidden style={{width:44}}/> :
           <Link to={userId?map:'/login?next='+encodeURIComponent(map)} className="aero-glass" aria-label="Duellkarte öffnen"><MapIcon aria-hidden /></Link>}

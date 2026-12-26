@@ -10,6 +10,22 @@
 .sr-races :is(header,h2,.sr-race-alt,.sr-race-tabs > *) { display:flex; align-items:center; gap:8px; }
 .sr-races header { justify-content:space-between; margin-bottom:var(--race-gap); }
 .sr-races header a { display:grid; place-items:center; width:44px; height:44px; border-radius:15px; }
+.sr-coach-slot:empty,.sr-coach-slot:not(:empty)+.sr-wordmark {display:none}
+.sr-races header:has(.sr-coach-slot:not(:empty)) {gap:4px}
+.sr-coach-slot {
+  --coach-width:clamp(32px,10vw,40px);
+  flex:1;min-width:0;max-width:440px;padding-inline-start:var(--coach-width);
+}
+.sr-coach-slot .run-tip {
+  position:relative;inset:auto;width:100%;padding:3px 0 3px 7px;
+  font-size:clamp(.8rem,3.52vw,.94rem);line-height:1.12;z-index:auto;
+}
+.sr-coach-slot .run-tip .run-tip-coach {
+  width:var(--coach-width);height:100%;top:0;bottom:auto;
+}
+@media (max-width:370px) {
+  .sr-coach-slot .run-tip {font-size:.77rem}
+}
 .sr-races .sr-wordmark { width:min(55%,250px); }
 .sr-races .sr-wordmark span { font-size:clamp(7px,1.85vw,9px); }
 .sr-race-layout { display:grid; gap:var(--race-gap); align-items:start; grid-template-columns:minmax(0,1fr); }
@@ -270,14 +286,11 @@ body:has(.sr-search[open]) {overflow:hidden}
     --console:clamp(256px,var(--race-width)*.49,430px);
   }
   .sr-races[data-city] {--console:clamp(280px,var(--race-width)*.49,430px)}
-  /* The coach temporarily shares the wordmark slot between Back and Map. */
-  .dark .run-tip[data-view="/races"] {
-    --side:calc(var(--race-width) - var(--console) - 5px);
-    inset-inline:calc(var(--edge-l) + max(0px,(100vw - 994px)/2) + 77px) auto;
-    width:calc(var(--side) - 123px);font-size:.78rem;line-height:1.1;
+  .sr-coach-slot {--coach-width:31px}
+  .sr-coach-slot .run-tip {
+    font-size:.78rem;line-height:1.1;
     padding:1px 0 1px 7px;border-radius:20px;
   }
-  .dark .run-tip[data-view="/races"] .run-tip-coach {width:31px}
   .sr-races .aero-wrap {
     display:grid;max-width:970px;width:100%;column-gap:5px;
     grid-template-columns:minmax(0,1fr) var(--console);
@@ -319,7 +332,6 @@ body:has(.sr-search[open]) {overflow:hidden}
 
 @media (max-width:440px) {
   .sr-races:not([data-city]) .aero-wrap>header {min-height:59px}
-  .dark .run-tip[data-view="/races"] {top:max(6px,env(safe-area-inset-top,0px));line-height:1.12;padding-block:3px}
 }
 
 .sr-lane-key {
@@ -416,7 +428,6 @@ body:has(.sr-ghost-confirm[open]) {overflow:hidden}
 @media (orientation:portrait) and (max-height:595px) {
   .sr-races.aero-page:has(.sr-ghost-actions,#sr-local-sprint) {--race-gap:4px}
   .sr-races:not([data-city]):has(.sr-ghost-actions,#sr-local-sprint) .aero-wrap>header {min-height:54px;margin-bottom:2px}
-  .dark:has(.sr-ghost-actions,#sr-local-sprint) .run-tip[data-view="/races"] {top:max(2px,env(safe-area-inset-top,0px))}
   .sr-races:has(.sr-ghost-actions,#sr-local-sprint) .sr-race-tabs {padding-block:1px}
   .sr-race-card:has(.sr-ghost-actions,#sr-local-sprint) .sr-race-hero {min-height:111px;padding-top:5px}
   .sr-race-card:has(.sr-ghost-actions,#sr-local-sprint) + .sr-loc {padding-block:4px}

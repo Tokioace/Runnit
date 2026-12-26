@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Für [88f3dbc0](https://github.com/Tokioace/Runnit/actions/runs/51920568947/job/160526574684) bestanden alle sechs Workflows einschließlich [3.175 automatischer Tests](https://github.com/Tokioace/Runnit/actions/runs/51920568992/job/160526574446). Der Browser prüfte den Distanzwechsel ohne Standortanfrage. Die [Aufnahmen](https://github.com/Tokioace/Runnit/actions/runs/51920568947/artifacts/17901464778) zeigen die Auslaufmarkierung bei 50 und 100 m. Die mitwachsende Kopfzeile bei 125 % Schrift und der Wechsel der Ansage bei verzögerter erster Aufnahme folgen im nächsten Lauf.
+
 Bei der [Sprintvorbereitung](docs/street-qa.md#sprintvorbereitung) die freie Bahn, den Abstand zum Ziel und die Speicherwahl vor der Sensorfreigabe auf dem iPhone prüfen. Mit gespeichertem Ghost, ohne Ghost und mit verzögertem Ton wiederholen. Die [Home-Probe bei c169455f](https://github.com/Tokioace/Runnit/actions/runs/51913921773/job/160517248624) bestätigte die korrigierte Trefferfläche des X an allen vier Rändern im Browser.
 
 Bei der Wiederanmeldung nach 951 die Trainingszeiten auf Home und in „Meine Läufe“ mit Runner DNA vergleichen. Die ersten beiden Ansichten fragen die 13 gemeinsamen Felder direkt ab. Anzahl der Abfragen und Laufzeit auf dem iPhone getrennt messen. Personenbezogene Antworten und Anmeldedaten nicht protokollieren.
