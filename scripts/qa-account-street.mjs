@@ -670,6 +670,19 @@ async function inspectGhostMenu(menu,seed){
   await menu.addInitScript(()=>{
     window.gpsRequests=0
     navigator.geolocation.getCurrentPosition=navigator.geolocation.watchPosition=()=>++window.gpsRequests
+    // Hold just the first Ghost fetch in the page. Handing an aborted
+    // Playwright route back to the offline server can fulfill it twice.
+    const fetch=window.fetch.bind(window)
+    window.fetch=(input,options)=>{
+      const signal=options?.signal
+      if(!window.ghostVoice && signal && /\/street\/voice\/(Zak|Zoe)-ghost\.mp3$/.test(input)){
+        window.ghostVoice=signal
+        return new Promise((_,reject)=>{
+          signal.addEventListener('abort',()=>reject(signal.reason),{once:true})
+        })
+      }
+      return fetch(input,options)
+    }
     window.courseClips=[]
     const start=AudioBufferSourceNode.prototype.start
     AudioBufferSourceNode.prototype.start=function(...args){
@@ -690,36 +703,23 @@ async function inspectGhostMenu(menu,seed){
   const ready=tip.filter({hasText:'Wähle eine Distanz und prüfe die Strecke vor Ort.'})
   // Audio was enabled in the tutorial. Keep the old clip pending past
   // its timeout, then deliver a matching trace from a second window.
-  const pending=Promise.withResolvers(),release=Promise.withResolvers()
-  const voice=/\/street\/voice\/(Zak|Zoe)-ghost\.mp3$/
-  const hold=async route=>{
-    pending.resolve()
-    await release.promise
-    await route.fallback().catch(()=>{}) // Superseded fetch may already be cancelled.
-  }
-  await menu.route(voice,hold)
-  try{
-    await menu.goto(origin+'/races?distance=60&mode=ghost')
-    await menu.getByText('Zum Solo-Lauf').waitFor()
-    assert.equal(await open.count(),0,'Another account’s Ghost must stay private')
-    await missing.waitFor()
-    await Promise.race([pending.promise,missing.waitFor({state:'hidden'})])
-    assert.ok(await missing.isVisible())
-    // Use the app's real tap handler to unlock audio on this page, too.
-    await choose('Ghost')
-    await menu.waitForTimeout(4650)
-    assert.ok(await missing.isVisible(),'Pending voice lost its hint')
-    const [clip]=await Promise.all([menu.waitForRequest(/\/street\/voice\/(Zak|Zoe)-races\.mp3$/),store(mine)])
-    await open.waitFor()
-    await ready.waitFor()
-    await menu.waitForFunction(()=>window.courseClips.length>0)
-    const durations=await menu.evaluate(()=>window.courseClips)
-    assert.equal(durations.length,1)
-    assert.ok(Math.abs(durations[0]-(clip.url().endsWith('Zak-races.mp3')?2.31:2.61))<.1)
-  }finally{
-    release.resolve()
-    await menu.unroute(voice,hold)
-  }
+  await menu.goto(origin+'/races?distance=60&mode=ghost')
+  await menu.getByText('Zum Solo-Lauf').waitFor()
+  assert.equal(await open.count(),0,'Another account’s Ghost must stay private')
+  await missing.waitFor()
+  await menu.waitForFunction(()=>!!window.ghostVoice)
+  await choose('Ghost')
+  await menu.waitForTimeout(4650)
+  assert.ok(await missing.isVisible(),'Pending voice lost its hint')
+  assert.equal(await menu.evaluate(()=>window.ghostVoice.aborted),false)
+  const [clip]=await Promise.all([menu.waitForRequest(/\/street\/voice\/(Zak|Zoe)-races\.mp3$/),store(mine)])
+  await open.waitFor()
+  await ready.waitFor()
+  await menu.waitForFunction(()=>window.courseClips.length>0)
+  assert.equal(await menu.evaluate(()=>window.ghostVoice.aborted),true)
+  const durations=await menu.evaluate(()=>window.courseClips)
+  assert.equal(durations.length,1)
+  assert.ok(Math.abs(durations[0]-(clip.url().endsWith('Zak-races.mp3')?2.31:2.61))<.1)
   await seed.evaluate(id=>localStorage.removeItem(id),mine)
   await missing.waitFor()
   await store(mine)
