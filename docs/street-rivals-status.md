@@ -6,6 +6,8 @@ Stand 26. Dezember 2026 · Einstieg und Kontoverlauf · Branch `experiment/runni
 
 ## Abschnittsvergleich im Replay
 
+In der [Überholszene auf c1675378](https://github.com/Tokioace/Runnit/actions/runs/52020387097/artifacts/17939894350) wurde die Differenz bei 568 × 320 mit 125 % Schrift am rechten Rand abgeschnitten. Die Schrift der Vergleichszeile richtet sich jetzt nach dem verfügbaren Platz in der Spalte. Bei geringer Höhe werden die Zwischenräume kleiner. Die Tasten behalten ihre Mindesthöhe von 44 CSS-Pixeln.
+
 Bei 5,25 s in der [bisherigen Browseraufnahme](https://github.com/Tokioace/Runnit/actions/runs/52013135010/artifacts/17938111468) lag Zak 4,7 m vorn. Für 15–30 m brauchte er 2,90 s und sein Rivale 1,58 s. Die Zeile über den Teilzeiten nennt jetzt den Abschnitt und den Zeitgewinn. Der Abstand in Metern bleibt bei der Uhr. Das schmale Hochformat ordnet die Namen jedem Spaltenpaar zu.
 
 Der [Vergleich](street-qa.md#abschnittsvergleich-im-replay) verwendet die beiden sichtbaren Hundertstelwerte. Gleichstand und fehlende Messpunkte bleiben getrennt. Die Auswahl folgt dem eigenen Lauf. Das verändert weder die gespeicherten Zeiten noch die Wertung. Lesbarkeit und Bedienung auf echten Geräten sowie die Wirkung auf spätere Trainings sind offen.

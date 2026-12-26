@@ -689,7 +689,7 @@ body:has(.st-theater[open]) {overflow:hidden}
     font-size:clamp(.8rem,2.2vw,1rem);grid-template-columns:5.7em 1fr 5em;gap:3px;
   }
   .dark .st-theater .st-sectors>div {gap:3px}
-  .dark .st-theater .st-sectors h3 {font-size:clamp(.8rem,2.3vw,1rem)}
+  .dark .st-theater .st-sectors>div h3 {font-size:clamp(.8rem,2.3vw,1rem)}
   .dark .st-theater .st-sectors>div span {font-size:.77rem}
 }
 
@@ -1027,9 +1027,9 @@ body:has(.st-theater[open]) {overflow:hidden}
 .dark .st-theater .st-pair-insight {
   grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:4px;
   padding:3px 7px;margin-bottom:4px;border-radius:10px 4px;
-  background:linear-gradient(105deg,#087db9,#0a508a 46%,#062d58);
+  background:linear-gradient(105deg,#04689e,#0a508a 46%,#062d58);
   box-shadow:inset 0 1px #a1f6ff94,inset 0 -1px #298bd4;
-  font:italic 820 clamp(.875rem,4.7cqw,1.06rem)/1.25 var(--aero-font);
+  font:italic 820 min(5.4cqw,clamp(.875rem,4.7cqw,1.06rem))/1.25 var(--aero-font);
   font-variant-numeric:tabular-nums;text-transform:none;white-space:nowrap;color:#adf5ff;
 }
 .dark .st-theater .st-pair-insight strong {color:white;font-weight:800}
@@ -1052,9 +1052,19 @@ body:has(.st-theater[open]) {overflow:hidden}
 @container(max-width:236px){
   /* Keep the last letter of ABSCHNITT in its column in landscape. */
   .dark .st-theater .st-pair-times>div small {font-size:min(.94em,6.1cqw);white-space:nowrap}
-  .dark .st-theater .st-pair-insight {font-size:5.8cqw;padding:2px 4px;margin-bottom:1px}
+  /* Fit 37,5–50 m and a three-digit gap in the short landscape panel. */
+  .dark .st-theater .st-pair-insight {
+    font-size:5.6cqw;line-height:1.16;letter-spacing:-.015em;
+    padding:2px 1.5cqw;gap:1cqw;margin-bottom:1px;
+  }
+  .dark .st-theater .st-pair-times button span {font-size:min(1em,6.6cqw);white-space:nowrap}
   .dark .st-theater .st-pair-times b svg {width:10px}
   .dark .st-theater .st-pair-times b {gap:1px}
+}
+@media(min-width:550px) and (orientation:landscape) and (max-height:340px){
+  /* Keep all five jump targets on screen without reducing their hit area. */
+  .dark .st-theater .st-timeline:has(.st-pair-times) {row-gap:2px}
+  .dark .st-theater .st-pair-times {padding-block:1px}
 }
 @media(orientation:portrait){
   .dark .st-theater .st-pair-times button {font-size:clamp(.875rem,4.7cqw,1.04rem)}

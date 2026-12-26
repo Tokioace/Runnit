@@ -17,6 +17,8 @@ Bei `Guest finish` die vier gemessenen Tasten nach dem Loslassen und nach der Dr
 
 ## Abschnittsvergleich im Replay
 
+In der [Aufnahme auf c1675378](https://github.com/Tokioace/Runnit/actions/runs/52020387097/artifacts/17939894350) endet „Rivale 1,77 s schneller“ rechts außerhalb des Bildes. In `duel-expanded-pass-568-large` zusätzlich den Abstand der letzten Tastenreihe zum unteren Rand kontrollieren. Die Browserprobe misst auch „37,5–50 m“ mit „Rivale 120,08 s schneller“ in einer unsichtbaren Kopie der Überschrift. Diese Werte dienen nur der Platzprüfung.
+
 1. Im simulierten 60-m-Duell bei 5,25 s die [bisherigen Bilder](https://github.com/Tokioace/Runnit/actions/runs/52013135010/artifacts/17938111468) und die neue Anzeige bei derselben Breite vergleichen. Der Abstand in Metern gehört zum Zeitpunkt. Die Differenz in Sekunden gehört zum ganzen markierten Abschnitt. Von beiden Konten aus die Werte anhand der jeweiligen Teilzeiten prüfen.
 2. Bei 320 × 568 die Zuordnung „Du“ links und „Rivale“ rechts für beide Spaltenpaare prüfen, im Ghost-Lauf entsprechend „Ghost“. Jede Taste muss mindestens 44 CSS-Pixel hoch sein und beim Antippen am eigenen Abschnittsanfang pausieren. Bei 125 % Schrift zwischen 320 × 568 und 568 × 320 drehen. Alle acht Zeiten, vier Distanzen und die Differenz müssen lesbar bleiben. Die aktuelle Markierung darf beim Pausieren nicht verspringen.
 3. Über 50, 60 und 100 m gleiche Anzeigen, die Rundungsgrenze und fehlende Werte pro Bahn prüfen. Bei fehlendem Messpunkt muss der Vergleich offenbleiben. Nach Widerruf die andere Zeit und den Vergleich entfernen. Auf dem iPhone mit VoiceOver die Zuordnung der beiden Zeiten und die Aktion zum Springen kontrollieren.

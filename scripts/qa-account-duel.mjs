@@ -1508,9 +1508,32 @@ function sharedDuelReplay(duel,results,output){
         const names=[...panel.querySelectorAll('div > *')].filter(node=>node.getClientRects().length)
         const compactGrid=innerHeight<=620&&innerWidth<=innerHeight
         const expected=compactGrid?'Du Rivale Du Rivale':'Abschnitt Du Rivale'
-        if(names.map(node=>node.textContent).join(' ')!==expected||
-          [header,...names].some(node=>node.scrollWidth>node.clientWidth+1))
-          throw Error('Missing or clipped section labels at '+innerWidth)
+        const titles=names.map(node=>node.textContent).join(' ')
+        if(titles!==expected)throw Error('Unexpected section labels at '+innerWidth+': '+titles)
+        for(const label of [header,...names]){
+          if(label.scrollWidth>label.clientWidth+1)
+            throw Error('Clipped '+label.textContent+' at '+innerWidth+': '+label.scrollWidth+' of '+label.clientWidth)
+        }
+        if(innerWidth===568&&innerHeight===320){
+          const player=panel.closest('.st-timeline')
+          for(const node of player.querySelectorAll('.st-cuts button,.st-reconstruction')){
+            const r=node.getBoundingClientRect()
+            if(r.bottom>innerHeight+1||r.top<0)throw Error('Outside landscape replay at '+r.bottom+': '+node.textContent)
+          }
+        }
+        // Cover the decimal quarters of a 50 m replay with the longest
+        // label format. Never replace the live split or insert a fake time.
+        const probe=header.cloneNode(false)
+        probe.setAttribute('aria-hidden','true')
+        Object.assign(probe.style,{position:'absolute',visibility:'hidden',width:header.getBoundingClientRect().width+'px'})
+        const text=document.createElement('strong')
+        text.textContent='Rivale 120,08 s schneller'
+        probe.append('37,5–50 m ',text)
+        header.after(probe)
+        try{
+          if(probe.scrollWidth>probe.clientWidth+1||probe.offsetHeight>header.offsetHeight+1)
+            throw Error('Long split label at '+innerWidth+' needs '+probe.scrollWidth+' of '+probe.clientWidth)
+        }finally{probe.remove()}
         for(const row of panel.querySelectorAll('button')){
           const r=row.getBoundingClientRect()
           if(r.height<44||r.left<box.left||r.right>box.right||row.scrollWidth>row.clientWidth+1||
