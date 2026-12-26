@@ -8,7 +8,6 @@ import { X, RefreshCw, ArrowLeft, ChevronRight, ChevronsRight, Crosshair, Ghost,
 import { SprintNumber, Wordmark } from './Home';
 import { useLocalGhost } from '../../hooks/useLocalGhost'
 import { removeAccountGhost, sameSprintGhost, type SprintGhost, type SprintOpponent } from '../../lib/sprintGhost'
-import { formatRaceTime } from '../../lib/runnerHistory'
 import { trainingTime } from '../../lib/raceTimeDisplay'
 import type { SoloComparison } from '../../hooks/useSoloComparison'
 import { streetAuthPulse } from '../sessionPulse';
@@ -226,9 +225,9 @@ function Locations({distance,userId,action,sessionSignal}: {distance:Distance;us
   </section>;
 }
 
-function GhostReplayEntry({run,userId,distance,session,verify,refresh,hint,comparing}:{
+function GhostReplayEntry({run,userId,distance,session,verify,refresh,hint}:{
   run:SprintGhost|null;userId:string;distance:Distance;session:AbortSignal;verify:()=>boolean
-  refresh:()=>void;hint:React.ReactNode;comparing:boolean
+  refresh:()=>void;hint:React.ReactNode
 }){
   const trigger=useRef<HTMLButtonElement>(null)
   const dialog=useRef<HTMLDialogElement>(null)
@@ -307,7 +306,7 @@ function GhostReplayEntry({run,userId,distance,session,verify,refresh,hint,compa
   if(!run)return <p ref={notice} role="status" tabIndex={-1} aria-live="polite"><span>
     {removal==='removed'?'Lokaler Ghost entfernt. Deine Rekorde bleiben erhalten.':message??hint}
   </span></p>
-  const localLabel=comparing ? trainingTime(run.timeMs) : formatRaceTime(run.timeMs)
+  const localLabel=trainingTime(run.timeMs)
   return <>
     <div className="sr-ghost-actions">
       <button ref={trigger} type="button" className="sr-ghost-replay" aria-haspopup="dialog"
@@ -349,7 +348,7 @@ function GhostReplayEntry({run,userId,distance,session,verify,refresh,hint,compa
     {message&&<p role="alert">{message}</p>}
     {failed&&<p role="status">Replay konnte nicht geladen werden. Bitte erneut versuchen.</p>}
     {current&&Player&&<Player mode="ghost" label="Auf diesem Gerät" userId={userId} distance={distance}
-      preciseTraining={comparing && current.timeMs%10!==0} points={current.points} ms={current.timeMs} onGhostClose={()=>select(null)}/>}
+      preciseTraining={current.timeMs%10!==0} points={current.points} ms={current.timeMs} onGhostClose={()=>select(null)}/>}
   </>
 }
 
@@ -418,7 +417,7 @@ export function SprintMenu({userId,sessionSignal,preview,reportGhost,comparison}
   const href = description?.href ?? (live ? map : '/ghost-run?mode='+(firstSolo?'solo':mode.id)+'&distance='+distance);
   const label = description?.label ?? (live ? 'Zur Duellkarte' : firstSolo ? 'Solo für Ghost starten' : mode.name+' starten');
   const hint = description?.hint ?? (firstSolo ? 'Speichere zuerst einen Solo-Lauf als Ghost.' :
-    !live && localTime ? <><Ghost size={17} aria-hidden/>Ghost auf diesem Gerät <b>{formatRaceTime(localTime)}</b></> :
+    !live && localTime ? <><Ghost size={17} aria-hidden/>Ghost auf diesem Gerät <b>{trainingTime(localTime)}</b></> :
     solo ? 'Schlag deine Zeit aus dem gewählten Training.' : mode.hint);
   const start = localOnly && live ?
     <button type="button" className="aero-cta" aria-describedby="sr-local-sprint"
@@ -465,7 +464,7 @@ export function SprintMenu({userId,sessionSignal,preview,reportGhost,comparison}
             {localOnly && <p id="sr-local-sprint" role="status" aria-live="polite"><span>{localHint}</span></p>}
             {!preview && !live && userId && sessionSignal && !sessionSignal.aborted ?
               <GhostReplayEntry key={raceSessionKey({id:userId,sessionSignal})+mode.id+distance}
-                userId={userId} session={sessionSignal} distance={distance} run={run} verify={verify} refresh={refresh} comparing={!!solo} hint={localOnly?null:hint}/> :
+                userId={userId} session={sessionSignal} distance={distance} run={run} verify={verify} refresh={refresh} hint={localOnly?null:hint}/> :
               !localOnly && <p aria-live="polite"><span>{hint}</span></p>}
             {preview ? preview.actions({...choice,start}) : practiceActions({...choice,start})}
             <p><ShieldCheck size={18} aria-hidden /> {cityMode?'Simulation · Ohne GPS und Wertung':'Prüfe Bahn und Auslauf vor dem Start.'}</p>

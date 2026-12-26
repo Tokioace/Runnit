@@ -31,6 +31,7 @@ const hooks=registerHooks({
 })
 const {default:Finish}=await import('../src/components/race/AccountSprintFinish.tsx')
 const {default:Duel}=await import('../src/components/race/AccountDuelFinish.tsx')
+const {default:LiveSprint}=await import('../src/street/ui/LiveSprint.tsx')
 hooks.deregister()
 const render=(props,Component=Finish)=>{
   const old=globalThis.matchMedia
@@ -133,6 +134,16 @@ test('unconfirmed, pending, interrupted and Ghost finishes keep the standard DNA
     assert.ok(html.includes('href="/dna?distance=60"'))
     assert.match(html,/finish-helix\.webp/)
     assert.doesNotMatch(html,/st-finish-cup|Monatspokal/)
+  }
+})
+test('the pinned Ghost keeps its exact training time while the moving clock stays in centiseconds',()=>{
+  for(const [timeMs,label] of [[8120,'8,12 s'],[8123,'8,123 s'],[8124,'8,124 s']]){
+    const rival={timeMs,points:[{ms:0,m:0},{ms:timeMs,m:50}]}
+    const html=renderToStaticMarkup(h(LiveSprint,{mode:'GHOST',target:50,elapsedMs:6234,
+      gps:null,speedPeak:null,steps:null,rival,deltaSeconds:1}))
+    assert.ok(html.includes('Ghost · '+label))
+    assert.ok(html.includes('0:06,23'))
+    assert.ok(!html.includes('s vorn')&&!html.includes('s zurück'))
   }
 })
 test('Ghost finish distinguishes ties and sub-centisecond leads, and awards no win on a draw',()=>{

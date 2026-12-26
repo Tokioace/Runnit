@@ -12,7 +12,9 @@ Im Ziel zeigt der [GPS-Vergleich](../src/components/race/AccountSprintFinish.tsx
 
 Die [Qualitätsprüfung bei 83b19219](https://github.com/Tokioace/Runnit/actions/runs/51902426245/job/160468750244) bestand alle 3167 Tests. Die [synthetischen Ansichten](https://github.com/Tokioace/Runnit/actions/runs/51902426281/artifacts/17894424875) zeigten die 100-m-Zeit von 15,001 s bei 320 und 390 Pixeln neben dem Titel. In der Startansicht fehlte die visuelle Gewichtung der Vergleichszeit. Die letzten Messungen zeigten 14.73s für 14,727 s.
 
-Die gewählte Zeit steht jetzt größer in Lime neben der Beschriftung. Letzte Messungen und wiedergefundene Speicherbelege verwenden dasselbe Format wie der Verlauf. Die Auswahl bleibt unabhängig von der Reihenfolge der Messungen. TypeScript, 154 gezielte Tests und beide Vite-Builds im Arbeitsspeicher bestanden lokal. [Bild- und Geräteprüfung](street-qa.md#solo-vergleich-aus-dem-verlauf), echte Wiederkehr und sportlicher Fortschritt sind gesondert zu belegen.
+Die gewählte Zeit steht jetzt größer in Lime neben der Beschriftung. Letzte Messungen und wiedergefundene Speicherbelege verwenden dasselbe Format wie der Verlauf. Auf den [Aufnahmen bei 7a7a45b4](https://github.com/Tokioace/Runnit/actions/runs/51905154304/artifacts/17896311331) blieb die 50-m-Zeit bei 320 Pixeln mit 125 % Schrift lesbar. Im Querformat waren 14,727 und 14,726 s in der Liste unterscheidbar. Die [Qualitätsprüfung](https://github.com/Tokioace/Runnit/actions/runs/51905154325/job/160477440981) bestand 3168 Tests.
+
+Beim Wechsel auf Ghost rundete die Startansicht den gespeicherten Wert noch auf 8,12 s. Die feste Zeit des Ghosts verwendet jetzt auch nach dem Wechsel, im Countdown, neben der laufenden Uhr und im lokalen Einzelreplay die gespeicherten Stellen. Die laufende Uhr, der GPS-Abstand und die Wettkampfwertung bleiben unverändert. TypeScript, 197 gezielte Tests und beide Vite-Builds im Arbeitsspeicher bestanden lokal. [Bild- und Geräteprüfung](street-qa.md#solo-vergleich-aus-dem-verlauf), echte Wiederkehr und sportlicher Fortschritt sind gesondert zu belegen.
 
 ## 100-m-Zeitlupe im Querformat
 

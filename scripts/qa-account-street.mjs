@@ -1,6 +1,6 @@
 // node scripts/qa-account-street.mjs dist /tmp/account-street
 // Production entry, synthetic sessions, intercepted HTTP only. No live map or routing service.
-import { comparisonSeconds, formatRaceSeconds, trainingTime } from '../src/lib/raceTimeDisplay.ts'
+import { comparisonSeconds, trainingTime } from '../src/lib/raceTimeDisplay.ts'
 import { teamLook } from '../src/street/motion/studio/teamLook.ts'
 import { inspectFinishJumps, inspectLiveLead } from './qa-account-duel.mjs'
 import { createDistrict } from './street-qa-district.mjs'
@@ -332,6 +332,14 @@ async function checkHomeJourney(context,errors){
     const lobbyDistance=view.getByRole('group',{name:'Distanz',exact:true})
     await lobbyDistance.getByRole('button',{name:/100/}).click()
     await lobbyDistance.getByRole('button',{name:/50/}).click()
+    assert.equal(await lobby.count(),0)
+    // The personal comparison expired on distance change. The other
+    // saved time still identifies the local Ghost down to the millisecond.
+    const modePicker=view.getByRole('group',{name:'Sprintmodus',exact:true})
+    await modePicker.getByRole('button',{name:'Ghost',exact:true}).click()
+    await lobby.filter({hasText:'Dein schnellster Ghost auf diesem Gerät · 8,124 s'}).waitFor()
+    await capture('comparison-ghost',[[320,568]])
+    await modePicker.getByRole('button',{name:'Solo',exact:true}).click()
     assert.equal(await lobby.count(),0)
     await view.goBack()
     await view.locator('.sr-race-hero[data-mode=solo]').waitFor()
@@ -1367,8 +1375,7 @@ async function inspectSavedTraining(page,training,seed,step){
   const reference=idle.locator('.st-reference')
   const sensors=idle.getByRole('button',{name:/Sensoren freigeben/i})
   const fallback=idle.getByRole('button',{name:/Zum Solo-Lauf/i})
-  const seconds=time=>formatRaceSeconds(time).replace('.',',')+' s'
-  const original=seconds(ms)
+  const original=trainingTime(ms)
   await reference.filter({hasText:original}).waitFor()
   await sensors.waitFor()
   const foreign='runnit:account:sprint:v1:'+account(2,'NeonRush').user.id+':100'
@@ -1494,9 +1501,9 @@ async function inspectSavedTraining(page,training,seed,step){
   // Only the next race and its replay should target the new personal best.
   step('New best time in the Ghost menu')
   await result.getByRole('button',{name:/Nochmal/i}).tap()
-  await reference.filter({hasText:seconds(best)}).waitFor()
+  await reference.filter({hasText:trainingTime(best)}).waitFor()
   await page.goto(menu)
-  assert.equal(await page.locator('#ghost-summary b').textContent(),seconds(best))
+  assert.equal(await page.locator('#ghost-summary b').textContent(),trainingTime(best))
   await page.getByRole('button',{name:'Ghost-Replay ansehen',exact:true}).tap()
   await dialog.locator('.st-cuts button').last().tap()
   assert.equal(Number(await clock.inputValue()),best)

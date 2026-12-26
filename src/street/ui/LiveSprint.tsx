@@ -1,5 +1,5 @@
 import { Flag, Footprints, Gauge, Milestone, Satellite, Signal } from 'lucide-react'
-import { formatRaceClock, formatRaceSeconds } from '../../lib/raceTimeDisplay'
+import { formatRaceClock, formatRaceSeconds, trainingTime } from '../../lib/raceTimeDisplay'
 import { isFreshLiveGpsFix, type GpsSprintState } from '../../lib/sprintGps'
 import type { SprintGhost } from '../../lib/sprintGhost'
 import { atTime } from '../geometry'
@@ -48,7 +48,7 @@ export default function LiveSprint({mode, elapsedMs, target, gps, gpsWarning, sp
     </dl>
     <div className="st-sprint-track" data-ghost={!!rival} aria-hidden />
     {rival && <div className="st-sprint-versus">
-      <span>Ghost · {time(rival.timeMs)} s</span>
+      <span>Ghost · {trainingTime(rival.timeMs)}</span>
       <strong>{!compare ? '—' : Math.abs(deltaSeconds) < .005 ? 'Gleichauf' :
         time(Math.abs(deltaSeconds) * 1000) + (deltaSeconds > 0 ? ' s zurück' : ' s vorn')}</strong>
     </div>}

@@ -7,7 +7,7 @@ import { createRequire } from 'node:module'
 import { resolve, sep } from 'node:path'
 import { inboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
 import { decodeGhost, ghostKey } from '../src/lib/sprintGhost.ts'
-import { formatRaceSeconds } from '../src/lib/raceTimeDisplay.ts'
+import { formatRaceSeconds, trainingTime } from '../src/lib/raceTimeDisplay.ts'
 
 const { chromium }=createRequire(import.meta.url)(process.env.STREET_QA_PLAYWRIGHT || 'playwright')
 const [dist,output]=process.argv.slice(2)
@@ -634,7 +634,7 @@ async function inspectRun(page){
   for(const size of sizes){
     await page.setViewportSize(size)
     await page.getByRole('button',{name:'Ghost-Replay ansehen',exact:true}).waitFor()
-    assert.equal(await page.locator('#ghost-summary b').textContent(),formatRaceSeconds(trace.timeMs).replace('.',',')+' s')
+    assert.equal(await page.locator('#ghost-summary b').textContent(),trainingTime(trace.timeMs))
     assert.equal(await page.getByRole('link',{name:'Ghost starten',exact:true}).getAttribute('href'),'/ghost-run?mode=ghost&distance=60')
     await capture(page,'saved-ghost')
     await checkLocation(page,'saved-ghost')

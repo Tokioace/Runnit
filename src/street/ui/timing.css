@@ -765,7 +765,7 @@
 .st-start-rival {flex:1 1 auto;display:flex;flex-direction:column;justify-content:center;min-width:0;text-align:right}
 .st-start-rival bdi {padding-inline:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .st-start-rival:has(strong) bdi {font-size:.875rem;letter-spacing:.02em;color:#d4f7ff}
-.st-start-rival strong {padding-inline:3px;font-size:1.13em;color:#d4ff43;font-variant-numeric:tabular-nums}
+.st-start-rival strong {padding-inline:3px;font-size:1.13em;color:#d4ff43;font-variant-numeric:tabular-nums;white-space:nowrap}
 .dark :is([data-sprint],[data-street-map]) [data-paired] .race-arcade-count-center {padding-bottom:4px}
 @media (max-height:680px) and (orientation:portrait) {
   .st-start-pair {--badge:36px}

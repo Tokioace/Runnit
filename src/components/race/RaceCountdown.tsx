@@ -1,6 +1,6 @@
 import { Volume2, VolumeX } from 'lucide-react';
 import RaceCrest from '../../street/ui/RaceCrest';
-import { formatRaceSeconds } from '../../lib/raceTimeDisplay';
+import { trainingTime } from '../../lib/raceTimeDisplay';
 import Runner from '../../street/motion/Runner';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createMeasurementLifetime } from '../../lib/measurementLifetime';
@@ -170,7 +170,7 @@ export default function RaceCountdown({ rivalName, ghostTimeMs, gpsUncertain, gp
           <b>Du</b><i>VS</i>
           <div className="st-start-rival">
             <bdi dir={rivalName && /^Runner[a-zA-Z0-9]{5,}$/.test(rivalName) ? 'rtl' : 'auto'}>{rivalName || 'Dein Ghost'}</bdi>
-            {ghostTimeMs && <strong>{formatRaceSeconds(ghostTimeMs).replace('.',',')} s</strong>}
+            {ghostTimeMs && <strong>{trainingTime(ghostTimeMs)}</strong>}
           </div>
           {rivalName ? <RaceCrest name={rivalName}/> :
             <Runner userId={runnerId} className="st-start-ghost" portrait renderMissing={false}/>}

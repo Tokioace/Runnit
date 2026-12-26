@@ -1359,7 +1359,7 @@ export default function GhostRunScreen({ auth, shared, comparison }: { auth: Use
                 </p>}
                 {street && mode === 'ghost' && <p className="st-reference" role="status">{needsGhost
                     ? 'Noch kein Ghost für ' + target + ' m. Laufe die Strecke zuerst solo.'
-                    : rival ? (shared?'Ghost von '+shared.name+' · ':'Dein schnellster Ghost auf diesem Gerät · ') + formatRaceTime(rival.timeMs)
+                    : rival ? (shared?'Ghost von '+shared.name+' · ':'Dein schnellster Ghost auf diesem Gerät · ') + trainingTime(rival.timeMs)
                     : ''}</p>}
                 <section className="runnit-ghost-card">
                   {!street && <p className="runnit-ghost-kicker">01 // WÄHLE DEINE DISTANZ</p>}

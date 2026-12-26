@@ -8,6 +8,7 @@
 4. Den Betrag aus den gespeicherten Millisekunden bestimmen. Ein Abstand von 1 ms darf keinen Gleichstand und keine 1v1-Wertung erzeugen. Auf einem realen Gerät zusätzlich VoiceOver, größere Schrift und die GPS-Aufzeichnung im Freien prüfen.
 5. Vor der Sensorfreigabe die Aufnahmen `aero-comparison-start-*` bei 320, 390 und 844 Pixeln mit `aero-comparison-large-320` bei 125 % Schriftgröße vergleichen. Die gewählte Zeit bleibt rechts neben dem Text, die Sensorfreigabe bleibt erreichbar. In der Liste stehen auch andere Distanzen. Die neuere 100-m-Messung zeigt 14,727 s. Sie ersetzt den gewählten 50-m-Lauf nicht.
 6. Die [Verlaufsprobe](../scripts/qa-account-history.mjs) unterbricht die Bestätigung eines 60-m-Trainings. Nach der erneuten Prüfung muss im Beleg 8,123 s stehen. Der zweite Lauf mit 8,124 s bleibt unterscheidbar.
+7. Nach dem Distanzwechsel zurück zu 50 m im Startbildschirm auf Ghost wechseln. In `aero-comparison-ghost-320` muss 8,124 s statt der verworfenen 8,123 s stehen. Beim Zurückschalten auf Solo bleibt die persönliche Vorgabe leer. Auf dem iPhone die feste Ghost-Zeit auch während des Countdowns, im Sprint und am letzten Punkt des lokalen Ghost-Replays prüfen. Die laufende Uhr behält Hundertstel. Bei fehlendem GPS darf kein Live-Vorsprung erscheinen.
 
 ## 100-m-Zeitlupe im Querformat
 
