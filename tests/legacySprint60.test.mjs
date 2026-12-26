@@ -66,7 +66,7 @@ test('the compile-time switch affects exactly 60 m and defaults off without Vite
 const ghost=readFileSync(new URL('../src/screens/GhostRunScreen.tsx',import.meta.url),'utf8')
 
 test('the 951 account never receives a 60 m finish or interruption, independent of the normal account preference',async()=>{
-  const start = ghost.indexOf('const saveSummary = useCallback(async (item: DiagnosticSummary) => {')
+  const start = ghost.indexOf('const saveSummary = useCallback(async (item: DiagnosticSummary, retry = false) => {')
   const end = ghost.indexOf('if (!ownsGhostSaveReport',start)
   assert.ok(start>0 && end>start)
   const admission=new Function('preview','legacySprint60','item','saveEnabledRef','user','savedRef','lifetime',

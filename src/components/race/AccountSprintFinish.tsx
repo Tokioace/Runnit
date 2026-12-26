@@ -27,7 +27,7 @@ export function CompareTraining({distance,ms,selectSolo,guardExit}:
       guardExit(event);
       if(!event.defaultPrevented)selectSolo(event,distance,ms);
     }}>
-    <span><small>Solo · {distance} m</small>Zeit vergleichen</span>
+    <span><small>Nächstes Solo · {distance} m</small>Zeit übernehmen</span>
     <strong>{trainingTime(ms)}</strong><ChevronsRight size={20} aria-hidden/>
   </Link>;
 }

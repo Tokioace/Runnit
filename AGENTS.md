@@ -14,7 +14,9 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
-Den [Solo-Vergleich nach dem Ziel](docs/street-qa.md#solo-vergleich-nach-dem-ziel) im Konto prüfen. „Zeit vergleichen“ muss die eigene bestätigte Zeit in die Auswahl und bis zum Ziel übernehmen. „Nochmal“ bleibt frei. Bei einem abgebrochenen Countdown, beim Wechsel zu Ghost und beim Zurückgehen die Bindung an die gewählte Zeit prüfen. Auf iOS die Lesbarkeit, den Abstand zur Abbruchtaste und die tatsächliche Wiederkehr getrennt bewerten.
+Beim [Solo-Vergleich nach dem Ziel](docs/street-qa.md#solo-vergleich-nach-dem-ziel) die Anordnung vor dem Replay und den Doppeltipp nach einer abgelehnten Speicherung prüfen. „Zeit übernehmen“ muss die eigene bestätigte Zeit in die Auswahl und bis zum Ziel übernehmen. „Nochmal“ bleibt frei. Auf iOS die Bedienung mit großer Schrift, die Lesbarkeit und die tatsächliche Wiederkehr getrennt bewerten.
+
+Für [b6860353](https://github.com/Tokioace/Runnit/actions/runs/51942373093/job/160595603848) bestanden alle sechs Prüfungen und [3.182 Tests](https://github.com/Tokioace/Runnit/actions/runs/51942373077/job/160595603083). Der synthetische 50-m-Lauf übernahm 7,154 s in die Vorbereitung ohne zusätzliche GPS-Anfrage oder Speicherung. Das 100-m-Solo zeigte 15,001 s als Vergleich im Countdown und im Lauf. Die Folgeprobe wiederholt die 50-m-Speicherung ausdrücklich erst nach einer eindeutigen Ablehnung.
 
 Für [0b885db5](https://github.com/Tokioace/Runnit/actions/runs/51937834976/job/160581372979) bestanden alle sechs Prüfungen und [3.179 Tests](https://github.com/Tokioace/Runnit/actions/runs/51937835015/job/160581372760). Die [Bilder](https://github.com/Tokioace/Runnit/actions/runs/51937834976/artifacts/17908516750) zeigen die projizierten Schatten bei 320 und 390 Pixeln. Der Sprung aus der Wiedergabe pausierte bei 5.785 ms am Anfang von 30–45 m. Bildzeiten und Bodenkontakt in Bewegung auf iPhones bleiben offen.
 

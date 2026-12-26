@@ -169,6 +169,7 @@ test('a confirmed training links back to the same Solo distance without encoding
     const html=link({distance})
     assert.match(html,/<a [^>]*class="[^"]*st-repeat-solo[^"]*"/)
     assert.ok(html.includes('href="/races?mode=solo&amp;distance='+distance+'"'))
+    assert.ok(html.includes('Nächstes Solo · '+distance+' m</small>Zeit übernehmen'))
     assert.match(html,/15,123 s/)
     assert.doesNotMatch(html,/private-owner/)
   }

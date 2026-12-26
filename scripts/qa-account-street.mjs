@@ -1213,11 +1213,14 @@ async function inspectSavedTraining(page,training,seed,step){
     const viewport=page.viewportSize()
     await repeat.waitFor()
     assert.equal(await repeat.getAttribute('href'),'/races?mode=solo&distance=100')
+    assert.equal(await repeat.locator('small').textContent(),'Nächstes Solo · 100 m')
     assert.equal(await repeat.locator('strong').textContent(),trainingTime(ms))
     await page.locator('[data-sprint=finished] section.account-replay .st-timeline').waitFor()
+    let enlarged
     try{
-      for(const [width,height] of [[320,568],[390,844]]){
+      for(const [width,height,large] of [[320,568],[390,844],[320,568,true]]){
         await page.setViewportSize({width,height})
+        if(large)enlarged=await page.addStyleTag({content:'html{font-size:125% !important}'})
         // Keep the two real finish exits below (cup and Nochmal). Check
         // touch actionability here without consuming the confirmed finish.
         await repeat.evaluate(async el=>{
@@ -1228,16 +1231,29 @@ async function inspectSavedTraining(page,training,seed,step){
         await repeat.tap({trial:true})
         assert.ok(await repeat.evaluate(el=>{
           const box=el.getBoundingClientRect(),value=el.querySelector('strong').getBoundingClientRect()
-          const replay=document.querySelector('section.account-replay .st-timeline').getBoundingClientRect()
-          return replay.bottom<=box.top+1 && box.width>=44 && box.height>=44 &&
+          const finish=el.closest('.runnit-ghost-finish')
+          const replay=finish.querySelector('section.account-replay .st-timeline').getBoundingClientRect()
+          const profile=finish.querySelector('a[href="/profile"]'),map=finish.querySelector('a[href="/map"]')
+          const a=profile.getBoundingClientRect(),b=map.getBoundingClientRect()
+          return box.bottom<=replay.top+1 && replay.bottom<=a.top+1 &&
+            a.top===b.top && a.right<=b.left && a.height>=44 && b.height>=44 &&
+            [profile,map].every(link=>link.scrollWidth<=link.clientWidth+1) &&
+            box.width>=44 && box.height>=44 &&
             box.left>=0 && box.right<=innerWidth+1 && box.top>=0 && box.bottom<=innerHeight+1 &&
             value.width>0 && value.left>=box.left && value.right<=box.right &&
             value.top>=box.top && value.bottom<=box.bottom && el.scrollWidth<=el.clientWidth+1 &&
             [box.top+4,box.y+box.height/2,box.bottom-4].every(y=>el.contains(document.elementFromPoint(box.x+box.width/2,y)))
-        }),mode+' comparison link below replay at '+width)
-        if(mode==='solo')await captureGhost(page,'aero-repeat-solo-'+width)
+        }),mode+' comparison link before replay and paired exits at '+width+(large?' with large text':''))
+        if(mode==='solo')await captureGhost(page,'aero-repeat-solo-'+(large?'large-':'')+width)
+        const exits=page.locator('.runnit-ghost-finish a.runnit-ghost-secondary')
+        assert.equal(await exits.count(),2)
+        for(const exit of await exits.all())await exit.tap({trial:true})
+        if(mode==='solo' && large)await captureGhost(page,'aero-repeat-exits-large-320')
       }
-    }finally{await page.setViewportSize(viewport)}
+    }finally{
+      if(enlarged)await enlarged.evaluate(el=>el.remove())
+      await page.setViewportSize(viewport)
+    }
   }
   async function checkSoloReference(phase){
     const active=page.locator('[data-sprint='+phase+']')
@@ -1836,11 +1852,32 @@ async function inspectSavedTraining(page,training,seed,step){
   await startSolo()
   await page.locator('[data-sprint=running]').waitFor({timeout:15000})
   assert.equal(await page.locator('.st-solo-reference').count(),0)
-  await repeat.waitFor({timeout:20000})
+  // A definitive rejection allows an explicit retry with the same run ID.
+  // The second tap must hit a passive receipt, never the next Solo.
+  const resubmit=page.getByRole('button',{name:/Speichern erneut versuchen/i})
+  await resubmit.waitFor({timeout:20000})
   assert.equal(training.posts,3)
+  assert.equal(runs.length,2)
+  assert.equal(await repeat.count(),0)
+  await resubmit.tap({trial:true})
+  const retryPoint=await resubmit.evaluate(el=>{
+    const box=el.getBoundingClientRect()
+    return [box.x+box.width/2,box.y+box.height/2]
+  })
+  await page.touchscreen.tap(...retryPoint)
+  await repeat.waitFor()
+  assert.ok(await page.evaluate(([x,y])=>!!document.elementFromPoint(x,y)?.closest('.account-save-receipt'),retryPoint))
+  await page.touchscreen.tap(...retryPoint)
+  assert.equal(new URL(page.url()).pathname,'/ghost-run')
+  assert.equal(training.posts,4)
+  assert.equal(runs.length,3)
+  assert.equal(runs[0].id,training.rejected.id)
   assert.equal(runs[0].target_distance_m,50)
   const selected=trainingTime(runs[0].elapsed_ms)
+  assert.equal(await page.locator('.account-save-receipt').textContent(),'50 m · '+selected)
   assert.equal(await repeat.locator('strong').textContent(),selected)
+  await repeat.scrollIntoViewIfNeeded()
+  await captureGhost(page,'aero-repeat-finish-50')
   const requests=await page.evaluate(()=>window.gpsRequests)
   await repeat.tap()
   const chosen=page.locator('#sr-solo-comparison')
@@ -1858,7 +1895,8 @@ async function inspectSavedTraining(page,training,seed,step){
   await page.goBack()
   await page.locator('.sr-race-hero[data-mode=solo]').waitFor()
   assert.equal(await chosen.count(),0)
-  assert.equal(training.posts,3)
+  assert.equal(training.posts,4)
+  assert.equal(runs.length,3)
   console.log('Solo comparison after 50 m finish',selected,'unchanged GPS and write counts')
 }
 
@@ -1912,12 +1950,17 @@ try {
         if(req.method()==='POST'){
           training.posts++
           const run=req.postDataJSON()
-          const expected=training.repeat50 && training.posts===3 ? 50 : training.posts<=2 ? 100 : null
+          const expected=training.posts<=2 ? 100 : training.repeat50 && training.posts<=4 ? 50 : null
           if(req.headers()['x-client-info']!=='runnit/sprint-60-v1'||!expected||
               !validTraining(run,expected)||!run.id||runs.some(row=>row.id===run.id)){
             errors.push('Unexpected training summary')
             return route.abort()
           }
+          if(training.posts===3){
+            training.rejected=run
+            return route.fulfill({status:400,json:{code:'23514',message:'Rejected before insert'}})
+          }
+          if(training.posts===4)assert.deepEqual(run,training.rejected)
           runs.unshift({...run,created_at:new Date().toISOString()})
           // Without the REST guard the SDK returns a 200 without an error.
           if(training.posts===1)return route.fulfill({status:404,json:[]})

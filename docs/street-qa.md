@@ -2,10 +2,11 @@
 
 ## Solo-Vergleich nach dem Ziel
 
-1. Im bestätigten Ergebnis eines 50-m-Solos „Zeit vergleichen“ antippen. Im Rennmenü und in der Vorbereitung die eigene Zeit abgleichen. Der Wechsel darf weder den Standort abfragen noch erneut speichern. Nach der Rückkehr ins Menü muss die Auswahl erloschen sein. Die Bilder `aero-repeat-solo-*` zeigen die Taste bei 320 und 390 Pixeln für 100 m, `aero-repeat-selected-50` die Übergabe nach 50 m.
+1. Im bestätigten Ergebnis eines 50-m-Solos „Zeit übernehmen“ antippen. Im Rennmenü und in der Vorbereitung die eigene Zeit abgleichen. Der Wechsel darf weder den Standort abfragen noch erneut speichern. Nach der Rückkehr ins Menü muss die Auswahl erloschen sein. In `aero-repeat-solo-*` bei 320 und 390 Pixeln prüfen, ob „Nächstes Solo“ vor dem Replay steht. Für 50 m die Zeit in `aero-repeat-finish-50` mit `aero-repeat-selected-50` vergleichen.
 2. Den gespeicherten 100-m-Lauf mit 15,001 s wählen. Im Countdown die App unterbrechen, die Sensoren neu freigeben und bis ins Ziel laufen. `aero-solo-countdown-390` und `aero-solo-running-390` müssen dieselbe Zeit und eine erreichbare Abbruchtaste zeigen. Beim Laufen den Blick auf der Strecke lassen. Die Ansicht im Test durch eine zweite Person prüfen lassen.
 3. Nach verlorener Bestätigung, bei falscher Rückmeldung oder offline die Taste ausblenden. Nach erfolgreicher Prüfung genau eine Speicherung bestätigen. Den Monatspokal über das Ergebnis öffnen. Nach dem Ghost-Lauf „Nochmal“ antippen und den besten lokalen Ghost prüfen. Bei lokalem 60-m-Lauf ohne Kontoeintrag darf kein Solo-Zeitlink erscheinen.
 4. Mit 125 % Schrift bei 320 Pixeln den lokalen Ghost und die persönliche Vergleichszeit anhand der letzten Stelle unterscheiden. Auf dem Gerät zusätzlich mit VoiceOver, im Querformat und nach einer Neuanmeldung prüfen.
+5. In der isolierten 50-m-Probe die erste Speicherung vor dem Einfügen ablehnen. Erst auf „Speichern erneut versuchen“ darf dieselbe Anfrage mit derselben Lauf-ID wiederholt werden. Nach der Bestätigung nochmals an dieselbe Stelle tippen. Dort muss der Beleg bleiben, der nächste Lauf darf sich nicht öffnen. Genau einen 50-m-Eintrag prüfen. „Mein Profil“ und „Zur Karte“ auch mit 125 % Schrift getrennt antippen.
 
 ## Kompaktes Replay mit Abschnittsgewinn
 

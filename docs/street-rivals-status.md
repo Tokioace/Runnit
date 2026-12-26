@@ -6,6 +6,8 @@ Stand 26. Dezember 2026 · Einstieg und Kontoverlauf · Branch `experiment/runni
 
 ## Solo-Vergleich nach dem Ziel
 
+Auf den [ersten Bildern des Ergebnisses](https://github.com/Tokioace/Runnit/actions/runs/51942373093/artifacts/17910118098) stand der nächste Vergleich unter dem Replay. Bei 390 × 844 war die Aktion erst nach dem Scrollen sichtbar. „Nächstes Solo“ mit „Zeit übernehmen“ steht jetzt direkt nach der Bestätigung. Profil und Karte teilen sich die letzte Zeile. Beim erneuten Speichern nach einer eindeutigen Ablehnung bleibt die Fläche für den Beleg reserviert. Bei unklarer Antwort bleibt es bei der Prüfung der vorhandenen Messung.
+
 Nach der Bestätigung eines eigenen, ununterbrochenen Solo- oder Ghost-Trainings lässt sich dessen Zeit für einen Solo-Vergleich wählen. Der Weg führt über das Rennmenü. Die Zeit bleibt in der laufenden Sitzung und steht weder in der Adresse noch im Navigationsverlauf. Eine reine Zeit erzeugt keine zweite Bahn. Der Countdown und die Laufansicht trennen den Vergleich von der laufenden Uhr. „Nochmal“ bleibt ein Neustart ohne übernommene Solo-Zeit.
 
 Bei einem lokalen Ghost steht die Zeit jetzt neben der Herkunft. Der bisherige Umbruch erschwerte bei 320 Pixeln den Vergleich von 8,123 und 8,124 s. Lokal bestanden 326 gezielte Tests, TypeScript und beide Builds. Die [Bedienprobe](street-qa.md#solo-vergleich-nach-dem-ziel) verwendet synthetische Daten. Die Wirkung auf spätere Besuche muss mit freiwilligen Nutzern geprüft werden.

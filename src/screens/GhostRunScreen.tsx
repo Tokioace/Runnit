@@ -18,7 +18,7 @@ import { isSprintDistance, MIN_RUNOUT_M, requestedSprint, SPRINT_DISTANCES, type
 import { comparisonClock, formatRaceSeconds, preciseTrainingPair, trainingTime } from '../lib/raceTimeDisplay';
 import type { SelectSolo, SoloComparison } from '../hooks/useSoloComparison';
 import { raceMonotonicElapsedMs } from '../lib/raceClockIntegrity';
-import { formatRaceTime, hasUniqueOwnedHistoryRows, hasValidGhostHistoryMeasurements } from '../lib/runnerHistory';
+import { hasUniqueOwnedHistoryRows, hasValidGhostHistoryMeasurements } from '../lib/runnerHistory';
 import { exportGhostDiagnostic, diagnosticExportMessage } from '../lib/ghostDiagnosticExport';
 import { ghostNativeDiagnostic } from '../lib/ghostNativeDiagnostic';
 import { createGhostNativePreparation, type NativeTerminalResult } from '../lib/ghostNativePreparation';
@@ -149,7 +149,7 @@ export default function GhostRunScreen({ auth, shared, comparison, selectSolo }:
   const verifySaveRef = useRef<(() => Promise<void>) | null>(null);
   const readbackRef = useRef<ReturnType<typeof watchTrainingReadback>>();
   const [saveOffline, setSaveOffline] = useState(false);
-  const [saveCheck, setSaveCheck] = useState<'idle'|'checking'|'confirmed'>('idle');
+  const [saveCheck, setSaveCheck] = useState<'idle'|'checking'|'retrying'|'confirmed'>('idle');
   const checkingSave = saveCheck === 'checking';
   const [motionGaps, setMotionGaps] = useState(0);
   const phaseRef = useRef<Phase>('idle');
@@ -253,7 +253,7 @@ export default function GhostRunScreen({ auth, shared, comparison, selectSolo }:
     if (street) rememberOptions();
   };
 
-  const saveSummary = useCallback(async (item: DiagnosticSummary) => {
+  const saveSummary = useCallback(async (item: DiagnosticSummary, retry = false) => {
     if (!preview && legacySprint60(item.target_distance_m)) return;
     if (!saveEnabledRef.current || !user?.id || savedRef.current || !lifetime.current.isActive()) return;
     if (!ownsGhostSaveReport(terminalReportRef.current, item, phaseRef.current)) return;
@@ -275,7 +275,7 @@ export default function GhostRunScreen({ auth, shared, comparison, selectSolo }:
       ? { ...legacyPayload, max_accel_mps2: acceleration } : legacyPayload;
     savedRef.current = true; // suppress duplicate callbacks for this run
     savePendingRef.current = true;
-    setSaveCheck('idle');
+    setSaveCheck(retry ? 'retrying' : 'idle');
     setSaveStatus('saving');
     setSavedMessage('');
     const current = () => measurementAccountCurrent(isLive, assertAccount);
@@ -336,6 +336,7 @@ export default function GhostRunScreen({ auth, shared, comparison, selectSolo }:
       setSavedMessage('Privates Speichern fehlgeschlagen. Du kannst erneut speichern oder JSON exportieren.');
     } else {
       setSaveStatus('saved');
+      if (retry) setSaveCheck('confirmed');
       setSavedMessage('Messzusammenfassung privat im Konto gespeichert. Keine Ranglistenwertung.');
       void refreshSaved().catch(() => {});
     }
@@ -1574,20 +1575,16 @@ export default function GhostRunScreen({ auth, shared, comparison, selectSolo }:
                     onClick={() => { void verifySaveRef.current?.(); }}>
                     {saveOffline ? <><WifiOff size={18} aria-hidden/>Warte auf Verbindung …</> : checkingSave ? 'Prüfe Speicherstatus …' : 'Speicherstatus prüfen'}
                   </button>}
-                {/* A second tap must not land on the profile or export action. */}
+                {/* A second tap must land on a passive receipt, never on the next run. */}
+                {saveStatus === 'saving' && saveCheck === 'retrying' &&
+                  <button type="button" className="race-arcade-danger-link" disabled>WIRD GESPEICHERT …</button>}
                 {saveStatus === 'saved' && saveCheck === 'confirmed' &&
                   <div className="account-save-receipt">
                     <CheckCircle2 size={20} aria-hidden/>
                     {target} m · {showSummary.elapsed_ms === null ? 'Abgebrochen' : preciseSolo
-                      ? comparisonClock(true)(showSummary.elapsed_ms) : formatRaceTime(showSummary.elapsed_ms)}
+                      ? comparisonClock(true)(showSummary.elapsed_ms) : trainingTime(showSummary.elapsed_ms)}
                   </div>}
-                {saveStatus === 'error' && <button type="button" className="race-arcade-danger-link" onClick={() => { void saveSummary(showSummary); }}>SPEICHERN ERNEUT VERSUCHEN</button>}
-                {accountResult && saveStatus !== 'saving' &&
-                  <Link className="race-arcade-primary" to="/profile" onClick={guardFinishExit}>MEIN PROFIL »</Link>}
-                {accountResult && user && recorded && !interrupted && (localOnly || saveStatus === 'saved') && showSummary.elapsed_ms !== null &&
-                  <AccountReplay userId={user.id} distance={target} ms={showSummary.elapsed_ms} mode={mode} run={recorded} preciseSolo={preciseSolo}
-                    ghost={mode === 'ghost' && !shared && completeTrace
-                      ? replayOpponent(user.id, target, user.sessionSignal, opponent) : undefined}/>}
+                {saveStatus === 'error' && <button type="button" className="race-arcade-danger-link" onClick={() => { void saveSummary(showSummary, true); }}>SPEICHERN ERNEUT VERSUCHEN</button>}
                 {accountResult && savedToAccount && !shared && !interrupted && !showSummary.interrupted &&
                   user.sessionSignal && !user.sessionSignal.aborted && showSummary.elapsed_ms !== null &&
                   <CompareTraining distance={target} ms={showSummary.elapsed_ms} selectSolo={selectSolo}
@@ -1595,12 +1592,18 @@ export default function GhostRunScreen({ auth, shared, comparison, selectSolo }:
                       if(!lifetime.current.isActive() || user.sessionSignal?.aborted)event.preventDefault();
                       else guardFinishExit(event);
                     }}/>}
+                {accountResult && user && recorded && !interrupted && (localOnly || saveStatus === 'saved') && showSummary.elapsed_ms !== null &&
+                  <AccountReplay userId={user.id} distance={target} ms={showSummary.elapsed_ms} mode={mode} run={recorded} preciseSolo={preciseSolo}
+                    ghost={mode === 'ghost' && !shared && completeTrace
+                      ? replayOpponent(user.id, target, user.sessionSignal, opponent) : undefined}/>}
                 {!stoppedReport && exportAction}
                 {!accountResult && <button type="button" className={stoppedReport ? 'race-arcade-primary' : 'runnit-ghost-secondary'}
                   onClick={reset} disabled={saveStatus === 'saving'}>{street ? 'NEUER SPRINT' : 'NEUER GHOST RUN'}</button>}
                 {stoppedReport && exportAction}
+                {accountResult && saveStatus !== 'saving' &&
+                  <Link to="/profile" className="runnit-ghost-secondary" onClick={guardFinishExit}>MEIN PROFIL</Link>}
                 {saveStatus === 'saving' ? <button type="button" className="runnit-ghost-secondary" disabled>SPEICHERUNG LÄUFT …</button>
-                  : <Link to="/map" className={accountResult ? "runnit-ghost-secondary account-map" : "runnit-ghost-secondary"} onClick={guardFinishExit}>ZUR KARTE</Link>}
+                  : <Link to="/map" className="runnit-ghost-secondary" onClick={guardFinishExit}>ZUR KARTE</Link>}
               </section>
             )}
 

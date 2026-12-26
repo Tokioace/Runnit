@@ -4,16 +4,6 @@
   justify-content:center;
   gap:10px;
 }
-.dark [data-sprint=finished] .runnit-ghost-finish a[href="/profile"] {
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  background:var(--aero-press);
-  color:var(--aero-navy);
-  font-size:1.04rem;
-  text-shadow:none;
-  min-height:48px;
-}
 
 /* Keep the scale independent of the label widths, including with larger text. */
 .st-course {
@@ -40,7 +30,6 @@
 #sprint-save {color:white}
 #sprint-save-effect {display:block;color:#bdeaff}
 
-.dark [data-sprint=finished] .runnit-ghost-finish>.account-map {grid-column:1/-1}
 .dark .runnit-ghost-finish .st-repeat-solo {
   position:relative;isolation:isolate;overflow:hidden;
   display:grid;align-items:center;grid-template-columns:minmax(0,1fr) auto auto;
@@ -57,7 +46,7 @@
   transform-origin:right top;transform:skewX(-25deg);mask-image:linear-gradient(90deg,transparent,#000);
 }
 .st-repeat-solo small {
-  display:block;margin-bottom:2px;color:#c2f8ff;font-size:.78rem;letter-spacing:.04em;text-transform:uppercase;
+  display:block;margin-bottom:2px;color:#c2f8ff;font-size:.8rem;letter-spacing:.015em;
 }
 .st-repeat-solo strong {
   font-size:1.26em;font-weight:900;color:var(--aero-lime);font-variant-numeric:tabular-nums;white-space:nowrap;
@@ -65,7 +54,7 @@
 .st-repeat-solo svg {color:var(--aero-cyan)}
 .st-repeat-solo:focus-visible {outline:2px solid white;outline-offset:1px}
 .st-repeat-solo:active {filter:brightness(1.15)}
-.st-repeat-solo span {overflow-wrap:anywhere}
+.st-repeat-solo span {overflow-wrap:anywhere;text-wrap:balance}
 @media (max-width:21em) {
   .dark .runnit-ghost-finish .st-repeat-solo {padding-inline:9px 6px;font-size:.9rem}
 }
