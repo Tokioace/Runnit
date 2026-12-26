@@ -4,6 +4,10 @@ Stand 26. Dezember 2026 · Einstieg und Kontoverlauf · Branch `experiment/runni
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Privater Termin auf kleinen Bildschirmen
+
+Der [Browserlauf für 5792fc41](https://github.com/Tokioace/Runnit/actions/runs/51871795651/job/160370497759) meldete bei 320 × 568 nur 5,34 Pixel zwischen der letzten Taste und der Navigation. Mit zweizeiligem Datum war der Wert lokal reproduzierbar. Weniger Innenabstand in den beiden Infozeilen lässt 17,34 Pixel frei. Die Tasten bleiben mindestens 44 Pixel hoch. Die [Probe](street-qa.md#check-in-mit-zweizeiligem-datum) deckt beide Zustände und das abgelehnte Einchecken ab.
+
 ## Stadion-Demo und Monatspokal
 
 Der [Gastweg](street-qa.md#vom-demo-ziel-zum-ghost) verbindet das Demo-Ziel mit dem Reaktionsduell. In den früheren Aufnahmen bei 320 und 390 Pixeln stand das Sekundenzeichen allein in der nächsten Zeile. Jetzt trägt das Zielband die gewählte Distanz, die Vergleichstafel zeigt die simulierten Zeiten. Beim Reaktionstest wird nur auf Grün getippt. Der Lauf bleibt simuliert. Die Stummschaltung der Vorschau und die Distanz bleiben beim Wechsel erhalten. Der lokale Browsertest erreichte das Ziel und die Rückkehr über 50, 60 und 100 m.

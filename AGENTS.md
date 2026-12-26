@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Den [Check-in mit zweizeiligem Datum](docs/street-qa.md#check-in-mit-zweizeiligem-datum) bei 320 × 568 auf dem iPhone und mit größerer Schrift prüfen. Für [5792fc41](https://github.com/Tokioace/Runnit/actions/runs/51871795663) hat die isolierte 951-Probe die Trainings, Duelle und privaten Pokaltage beider Testkonten bestätigt.
+
 Den [Weg vom Demo-Ziel zum Ghost](docs/street-qa.md#vom-demo-ziel-zum-ghost) mit VoiceOver, reduzierter Bewegung und Stummschaltung auf iPhones prüfen. Beim Monatspokal nach acht neueren Läufen über andere Distanzen die passende Zeit öffnen. Die kombinierte 951-Probe mit zwei Testkonten prüft die Ansicht nach dem Widerruf von Replays. Die echte Übernahme bleibt offen.
 
 Die [Stadionansicht bei reduzierter Bewegung](docs/street-qa.md#stadion-und-profilbilder) unter [41aeab6f](https://github.com/Tokioace/Runnit/actions/runs/51868510299) zeigte getrennte Bahnen. Beide Profilbilder wurden mit den 352 × 752 Pixel großen Quellen verglichen. Die freiwillige Probe zum ersten Eindruck und zur Wiederkehr ist offen.

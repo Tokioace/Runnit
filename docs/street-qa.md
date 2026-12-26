@@ -1,5 +1,10 @@
 # Lokale Abnahme für Street Rivals
 
+## Check-in mit zweizeiligem Datum
+
+1. Im [privaten 60-m-Termin](../scripts/qa-account-plans.mjs) den Check-in und die abgelehnte Abfrage bei 320 × 568, 375 × 667, 390 × 844 und 440 × 956 prüfen. Die Schaltflächen müssen jeweils mindestens 44 × 44 Pixel groß sein und ohne Scrollen mindestens 8 Pixel Abstand zur unteren Navigation haben.
+2. Bei 320 Pixeln zusätzlich nur die Datumsbreite auf 10 em begrenzen, zwei Textzeilen bestätigen, erneut messen und die Begrenzung aufheben. Die lokale Uhrzeit kann bei unveränderter Schriftbreite unterschiedlich viel Platz brauchen. Auf dem iPhone mit größerer Schrift außerdem alle Aktionen durch Scrollen erreichen und mit VoiceOver prüfen.
+
 ## Vom Demo-Ziel zum Ghost
 
 1. Auf Home als Gast 50, 60 und 100 m wählen. Die Stadion-Demo öffnen und mit stummgeschaltetem Ton beenden. Am Ziel müssen Distanz und „Demo-Ziel“ auch bei 320 Pixeln in eine Zeile passen. Die 50-m-Tafel zeigt 6,95 s und 7,18 s. Der simulierte Vorsprung beträgt 0,23 s. Zeitlupe, Replay und Home bleiben erreichbar.

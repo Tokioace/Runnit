@@ -181,15 +181,32 @@ try {
       })
       if(checkButtons){
         const dock=await page.locator('.aero-dock').boundingBox()
-        const controls=await panel.locator('.plan-check button').evaluateAll(buttons=>buttons.map(button=>{
+        const measure=()=>panel.locator('.plan-check button').evaluateAll(buttons=>buttons.map(button=>{
           const {x,y,width,height,bottom}=button.getBoundingClientRect()
           return {x,y,width,height,bottom}
         }))
-        assert.equal(controls.length,scene==='check-in'?2:3)
-        const last=controls.at(-1)
-        console.log(scene,width,'last button bottom',last.bottom,'dock top',dock.y)
-        assert.ok(controls.every(rect=>rect.width>=44&&rect.height>=44&&rect.x>=0&&rect.y>=0&&
-          rect.x+rect.width<=width&&rect.bottom+8<=dock.y),'Check-in controls must clear the dock without scrolling')
+        const check=async label=>{
+          const controls=await measure()
+          assert.equal(controls.length,scene==='check-in'?2:3)
+          console.log(scene,width,label,'last button bottom',controls.at(-1).bottom,'dock top',dock.y)
+          assert.ok(controls.every(rect=>rect.width>=44&&rect.height>=44&&rect.x>=0&&rect.y>=0&&
+            rect.x+rect.width<=width&&rect.bottom+8<=dock.y),'Check-in controls must clear the dock without scrolling')
+        }
+        await check('local date')
+        if(width===320){
+          // Exercise the long-date layout even if today's weekday, month and clock fit.
+          const time=panel.locator('.plan-slot time')
+          try {
+            const lines=await time.evaluate(el=>{
+              el.style.maxInlineSize='10em'
+              return Math.round(el.getBoundingClientRect().height/parseFloat(getComputedStyle(el).lineHeight))
+            })
+            assert.equal(lines,2)
+            await check('two-line date')
+          } finally {
+            await time.evaluate(el=>el.style.removeProperty('max-inline-size'))
+          }
+        }
       }else if(target)await target.scrollIntoViewIfNeeded()
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
       if(scene==='check-in-return-offline'||scene==='plans-uncertain'){
