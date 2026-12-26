@@ -889,6 +889,7 @@ body:has(.st-theater[open]) {overflow:hidden}
   .dark .st-history:has(.st-keepsake) .st-ledger {display:contents}
   .dark .st-history:has(.st-keepsake) .st-stack {grid-template-rows:1fr auto auto}
   .dark .st-history:has(.st-keepsake) .st-ledger .aero-cta {font-size:clamp(.9rem,2.7vw,1.1rem);padding-inline:6px}
+  .account-history .st-ledger > .aero-cta[aria-describedby="history-feature-time"] {grid-area:3/2/4/3}
   .dark .st-ledger .st-row:has(.st-keepsake) {grid-area:1/2/3/3}
   .dark .st-history:has(.st-keepsake) .st-history-head {align-self:start}
   .dark .st-history:has(.st-keepsake) .st-history-head h1 {font-size:1.26rem}

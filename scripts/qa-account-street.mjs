@@ -195,6 +195,21 @@ async function checkHomeJourney(context,errors){
           return r.top>=0 && r.bottom<=innerHeight && el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
         }),'Sensor choice must stay visible at '+width)
       }
+      if(scene==='history-retry'){
+        const layout=await view.getByRole('link',{name:'Zeit übernehmen',exact:true}).evaluate(link=>{
+          const button=link.getBoundingClientRect()
+          const card=document.querySelector('#history-feature-time').closest('button').getBoundingClientRect()
+          const dock=document.querySelector('.aero-base').getBoundingClientRect()
+          const x=button.left+button.width/2
+          return {left:button.left-card.left,right:button.right-card.right,
+            gap:button.top-card.bottom,space:dock.top-button.bottom,height:button.height,
+            visible:button.bottom<=innerHeight+1 && link.scrollWidth<=link.clientWidth+1 &&
+              [button.top+3,button.bottom-3].every(y=>link.contains(document.elementFromPoint(x,y)))}
+        })
+        assert.ok(Math.abs(layout.left)<=1&&Math.abs(layout.right)<=1&&layout.gap>=4&&layout.gap<=13&&
+          layout.space>=3&&layout.height>=43.99&&layout.visible,
+          'Time must be selectable below its card at '+width+' '+JSON.stringify(layout))
+      }
       if(scene==='demo-finish'){
         assert.ok(await view.locator('.demo-verdict h1').evaluate(title=>{
           const box=title.getBoundingClientRect()
@@ -641,7 +656,8 @@ async function checkHomeJourney(context,errors){
       assert.equal(await view.locator('#history-feature-time b').textContent(),label)
       assert.equal(await take.getAttribute('aria-describedby'),'history-feature-time')
       if(d===100){
-        await capture('history-retry',[[320,568],[390,844],[844,390]])
+        await capture('history-retry',[[320,568],[390,844],[568,320],[844,390]])
+        await view.setViewportSize({width:568,height:320})
         await filtered.tap()
         await view.getByRole('button',{name:'Zurück zum Verlauf'}).tap()
         await take.waitFor()
@@ -651,6 +667,7 @@ async function checkHomeJourney(context,errors){
       assert.equal(new URL(view.url()).search,'?mode=solo&distance='+d)
       assert.equal(await view.evaluate(()=>history.state?.usr),null)
       assert.equal(await view.evaluate(()=>window.locationChecks),0)
+      if(d===100)await view.setViewportSize({width:390,height:844})
     }
     runs.pop()
     delete runs[0].interrupted
@@ -703,11 +720,36 @@ async function checkDemoToSolo(context,errors){
   for(const [distance,width,height] of [[50,320,568],[60,390,844],[100,844,390]]){
     await page.setViewportSize({width,height})
     await page.goto(origin+'/home?mode=live&distance='+distance)
+    if(distance===100){
+      await page.locator('.sr-demo').waitFor()
+      await page.clock.pauseAt(new Date(await page.evaluate(()=>Date.now()+1000)))
+    }
     await page.locator('.sr-demo').tap()
     const solo=page.getByRole('button',{name:'Zum Solo über '+distance+' m',exact:true})
     const finish=async()=>{
       await page.locator('.demo-count').waitFor()
-      await page.clock.fastForward(18000)
+      if(distance===100){
+        // Freeze the chase in front of the bright horizon, then the
+        // overtake. Require the actual team mesh, not a loading pose.
+        await page.setViewportSize({width:390,height:844})
+        await page.emulateMedia({reducedMotion:'no-preference'})
+        const runner=page.locator('.demo-pacer[data-stadium=true] > canvas[data-live=true][data-team=Zak]')
+        for(const [step,clock,name] of [[7920,'4,92','chase'],[7670,'12,59','line']]){
+          await page.clock.fastForward(step)
+          await page.locator('.runnit-ghost-timer').filter({hasText:clock}).waitFor()
+          await runner.waitFor({timeout:15000})
+          assert.ok(await runner.evaluate(node=>{
+            const gl=node.getContext('webgl2')
+            return node.width===480 && node.height===920 && gl && gl.getError()===gl.NO_ERROR
+          }),'Expected a portrait WebGL frame at '+clock)
+          await captureGhost(page,'aero-stadium-ghost-'+name)
+        }
+        await page.clock.fastForward(2410)
+        await solo.waitFor()
+        await page.clock.resume()
+        await page.emulateMedia({reducedMotion:'reduce'})
+        await page.setViewportSize({width,height})
+      }else await page.clock.fastForward(18000)
       await solo.waitFor()
       if(width===320){
         const style=await page.addStyleTag({content:'html{font-size:125%!important}'})

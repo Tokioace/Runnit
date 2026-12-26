@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Den [3D-Ghost im Gegenlicht und die Zeitkarte quer](docs/street-qa.md#gegenlicht-und-zeitkarte) am aktuellen Stand prüfen. Die [Browserprobe zu 59896efd](https://github.com/Tokioace/Runnit/actions/runs/51974718554/job/160697443054) bestätigte den Weg von der Gastdemo über die simulierte Anmeldung bis zur Vorbereitung, die Übernahme der drei Distanzen und den Abbruch einer Berührung. Die [Aufnahmen](https://github.com/Tokioace/Runnit/actions/runs/51974718554/artifacts/17923597012) zeigten die Zeit rechts und die Taste links. Bei der neuen Anordnung die Abstände zur Navigation und die Bedienung im kleinen Querformat prüfen. Auf dem Gerät bleiben Bildzeiten, VoiceOver, Orientierung und Ortung offen.
+
 Bei [genau einer Trainingszeit im Distanzfilter](docs/street-qa.md#einzelne-zeit-im-distanzfilter) den direkten Weg von Home über „Zeit übernehmen“ für 50, 60 und 100 m prüfen. Auf 320 und 390 Pixeln und im Querformat den Abstand zwischen Karte, Starttaste und Navigation kontrollieren. Bei der bewegten Seitenansicht die Ziellinie frei von Streckenmarkierungen halten. Der lesende Abgleich am 26.12.2026 um 15:32 UTC ergab für RUNNIT-BETA weiterhin 0 der 16 benötigten Signaturen.
 
 Der [Browserlauf auf 2cb15d47](https://github.com/Tokioace/Runnit/actions/runs/51968574744/job/160677968123) las beim Wechsel auf 100 m unmittelbar nach dem Tipp noch das Ziel über 60 m. Vor dem Abgleich die sichtbar ausgewählte Distanz abwarten. Die Offline-Probe prüft auch die Rückkehr von der simulierten Anmeldung bis zur Sensorvorbereitung. Auf 320 Pixeln mit größerer Schrift alle vier Tasten am Demo-Ziel prüfen.

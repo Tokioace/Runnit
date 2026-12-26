@@ -1,5 +1,10 @@
 # Lokale Abnahme für Street Rivals
 
+## Gegenlicht und Zeitkarte
+
+1. Bei der 100-m-Gastdemo im regulären Offline-Build während des Countdowns von Querformat auf 390 × 844 wechseln. Im Artefakt `street-sprint-save-review` die Aufnahmen `aero-stadium-ghost-chase.webp` bei 4,92 s und `aero-stadium-ghost-line.webp` bei 12,59 s ansehen. Mit der Verfolgung und dem letzten Schritt bei gleicher Kameraposition vergleichen. Kopf, Schultern und Arm müssen vor den Wolken erkennbar bleiben. Der eigene Runner behält seine Farben. Der Test verlangt das aktive 3D-Modell und einen fehlerfreien WebGL-Kontext. Die Uhr läuft schrittweise, daraus keine Bildrate ableiten.
+2. Für `aero-history-retry-*` bei 320 × 568, 390 × 844, 568 × 320 und 844 × 390 die linke und rechte Kante der Karte mit der Taste vergleichen. Die Taste muss mindestens 44 Pixel hoch sein. Oben und unten muss sie auf Berührung reagieren. Die Navigation darf sie nicht überdecken. Bei 568 × 320 Ergebnis öffnen, zurückkehren und 15,001 s als 100-m-Vergleich übernehmen. Auf einem iPhone mit seitlichen Sicherheitsabständen und VoiceOver wiederholen.
+
 ## Einzelne Zeit im Distanzfilter
 
 1. Auf Home „Bestzeit“ öffnen. Für 50, 60 und 100 m jeweils ein bestätigtes Training ohne Unterbrechung und einen Lauf über eine andere Distanz verwenden. „Zeit übernehmen“ muss die gezeigte Zeit mit 7,536 s, 9,12 s bzw. 15,001 s in der Solo-Auswahl anzeigen. Es darf keine Standortanfrage geben.

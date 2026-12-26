@@ -392,7 +392,10 @@ void main(){
  pixel.rgb+=vec3(.08,.39,.57)*rim+.027*vec3(.12,.7,1.);
  if(ghost){
    vec3 ice=mix(vec3(.015,.19,.61),vec3(.09,.71,.96),clamp(.41+.49*lit,0.,1.));
-   pixel.rgb=ice+.34*pixel.rgb+vec3(.8,1.,1.)*pow(1.-facing,1.8);
+   // Keep the cyan highlight inside the silhouette. The old additive
+   // white rim disappeared into the sky, especially on the trailing arm.
+   vec3 glow=ice+.28*pixel.rgb+aqua*.18*(1.-facing);
+   pixel.rgb=mix(vec3(.015,.16,.53),glow,smoothstep(.09,.42,facing));
  }
  pixel.a=opacity;
 #endif

@@ -4,6 +4,12 @@ Stand 26. Dezember 2026 · Einstieg und Kontoverlauf · Branch `experiment/runni
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Gegenlicht und Zeitkarte
+
+Im simulierten 100-m-Sprint waren die hellen Ränder des Ghosts vor den Wolken kaum zu erkennen. Der aktive Stadion-Shader färbt den Rand in Kobaltblau und behält den hellen Cyan-Ton innen. Er nutzt die vorhandene Blickrichtung pro Fläche ohne einen weiteren Zeichendurchgang. Die [Bildprüfung](street-qa.md#gegenlicht-und-zeitkarte) umfasst die Verfolgung und den Zieleinlauf. Eine Aussage zur iPhone-Leistung ist daraus nicht möglich.
+
+Im Querformat sitzt „Zeit übernehmen“ direkt unter der zugehörigen Trainingszeit. Karte und Taste teilen sich eine Spalte. Die Distanzfilter bleiben links. Auf [59896efd](https://github.com/Tokioace/Runnit/actions/runs/51974718554/job/160697443054) war die Zeit bei 50, 60 und 100 m bereits korrekt, die Zuordnung im Querformat war noch schwächer. Die Aktion bleibt auf die bestätigte Einzelzeit begrenzt.
+
 ## Einzelne Zeit im Distanzfilter
 
 Die Bestzeit auf Home öffnet den Verlauf für diese Distanz. Bei genau einem geladenen Training mit gesichertem Unterbrechungsstatus führt „Zeit übernehmen“ direkt in die Solo-Auswahl. Die Ergebniskarte öffnet weiter die Details. Wird ein anderer Lauf geladen, wechselt auch das Bedienelement für die Übernahme. Das Konto und die Zeit bleiben außerhalb der URL. Die [Bedienprobe](street-qa.md#einzelne-zeit-im-distanzfilter) prüft andere Distanzen im selben Konto und einen fehlenden Unterbrechungsstatus. Eine höhere Wiederkehr ist nicht belegt.
