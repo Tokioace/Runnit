@@ -1,6 +1,24 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {cutoff,duelFrame,exhibitionFrame,ghosts,reactionAt,stadiumPositions,winMargin} from '../src/street/ui/ghostTrial.ts'
+import {cutoff,demoDistance,duelFrame,exhibitionFrame,ghosts,reactionAt,stadiumPositions,winMargin} from '../src/street/ui/ghostTrial.ts'
+
+test('the first strides register before one metre without announcing a finish early',()=>{
+  assert.equal(demoDistance(0),'0 m')
+  assert.equal(demoDistance(.099),'< 0,1 m')
+  assert.equal(demoDistance(.1),'0,1 m')
+  const frame=exhibitionFrame(340/6950,6950)
+  assert.equal(demoDistance(frame.progress*50),'0,5 m')
+  assert.equal(frame.ahead,false)
+  assert.equal(frame.label,'−0,02 s')
+  assert.equal(demoDistance(.999),'0,9 m')
+  assert.equal(demoDistance(1),'1,0 m')
+  assert.equal(demoDistance(9.999),'9,9 m')
+  assert.equal(demoDistance(10),'10 m')
+  for(const m of [50,60,100]){
+    assert.equal(demoDistance(m-.001),(m-1)+' m')
+    assert.equal(demoDistance(m),m+' m')
+  }
+})
 
 test('side camera crosses the line at each finish even with compressed or reversed gaps',()=>{
   for(const lead of [-9,-2,-.01,0,.01,2,9]){

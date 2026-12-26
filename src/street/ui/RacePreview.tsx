@@ -1,4 +1,4 @@
-import { lazy, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { lazy, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Crown, Trophy, Volume2, VolumeX, Clapperboard, Camera, Pause, Play, RotateCcw, X, Zap } from 'lucide-react'
 import { raceSoundAllowed, sharedRaceAudioContext } from '../../lib/arcadeRaceAudio'
@@ -15,7 +15,7 @@ import RouteTrace from '../RouteTrace'
 import { Celebration, primeStadium } from './Celebration'
 import GhostStart, { type Trial } from './GhostStart'
 import { cityMode } from '../city/mode'
-import { duelFrame, exhibitionFrame, ghosts, stadiumPositions, winMargin } from './ghostTrial'
+import { demoDistance, duelFrame, exhibitionFrame, ghosts, stadiumPositions, winMargin } from './ghostTrial'
 import { SprintNumber, Wordmark } from './Home'
 import './timing.css'
 import './preview.css'
@@ -72,6 +72,7 @@ function LanePaint({center,finish,distance}:{center:number,finish:number,distanc
   </div>
 }
 function Pacer({userId,opponent,...frame}:DemoFrame & {userId?:string,opponent?:Look}) {
+  const iceId=useId()
   const {leadM}=frame
   const canvas=useRef<HTMLCanvasElement>(null)
   const track=useRef<ReturnType<typeof openTrack>>(null)
@@ -187,10 +188,24 @@ function Pacer({userId,opponent,...frame}:DemoFrame & {userId?:string,opponent?:
   // Their fixed samples never feed the clock or the lane positions.
   const still=substitute==='still'
   const backPose=frame.stadium?14.83:17
-  return <div className="demo-pacer" data-stadium={frame.stadium} data-substitute={substitute??undefined} aria-hidden style={{
+  const ice=local&&look&&frame.stadium&&!opponent&&!cityMode
+  return <div className="demo-pacer" data-stadium={frame.stadium} data-substitute={substitute??undefined}
+    data-ice={ice||undefined} aria-hidden style={{
     transform:'translateX('+Math.round(approach*12)+'%) scale('+(1+.48*approach)+')',
-  }}>
+    '--demo-ice':ice?'url("#'+iceId+'")':undefined,
+  } as React.CSSProperties}>
     <canvas ref={canvas}/>
+    {/* Apply the stadium's blue palette to the simulated double only.
+        Preserve luminance detail, alpha, the runner's own kit and the floor. */}
+    {ice&&<svg width="0" height="0" style={{position:'absolute'}} focusable="false">
+      <defs><filter id={iceId} colorInterpolationFilters="sRGB">
+        <feColorMatrix type="matrix" values="
+          .27 .90 .09 0 -.13
+          .23 .77 .08 0  .25
+          .14 .46 .05 0  .64
+           0   0   0  1   0"/>
+      </filter></defs>
+    </svg>}
     {look&&frame.stadium&&substitute==='motion'&&<LanePaint center={meters+leadM/2} finish={offset} distance={frame.distance}/>}
     {local&&look&&<LocalPacer sheetOnly={sheetOnly} ghost stadium={frame.stadium} distance={frame.distance} still={still} look={opponent??look} offset={gap} meters={still?backPose:rival}/>}
     {local&&!look&&<span className="st-profile-marker"/>}
@@ -352,9 +367,14 @@ function Playback({distance,path,userId,exit,trial}:PreviewProps & {exit:()=>voi
       <div className="runnit-ghost-distance">
         {path ? <>{Math.floor(total*progress)} / {total} m</> :
           <div className="demo-splits">
-            <div><span>Distanz</span>{Math.floor(total*progress)} m</div>
+            <div><span>Distanz</span>{demoDistance(total*progress)}</div>
             {trial?<div><span>Dein Start</span>{reaction} ms</div>:<div><span>Tempo</span>{speed.toFixed(1).replace('.',',')} km/h</div>}
-            <div><span>Zum Ghost</span><b data-lead={'ahead' in frame?frame.ahead:drawGame?undefined:won}>{'label' in frame?frame.label:drawGame?'Gleich':(won?'+':'−')+Math.abs(frame.delta)+' ms'}</b></div>
+            {'label' in frame?<div>
+              <span>{frame.ahead===undefined?'Zum Ghost':frame.ahead?'Vorsprung':'Rückstand'}</span>
+              <b data-lead={frame.ahead}>{frame.label.replace(/^[+−]/,'')}</b>
+            </div>:<div><span>Zum Ghost</span>
+              <b data-lead={drawGame?undefined:won}>{drawGame?'Gleich':(won?'+':'−')+Math.abs(frame.delta)+' ms'}</b>
+            </div>}
           </div>}
       </div>
       {!path&&<Pacer key={userId} distance={distance} opponent={challenge?.look} photo={photo} remaining={distance*(1-progress)} stadium={stadium} elapsed={seconds-reaction/1000} rivalElapsed={trial?Math.max(0,seconds-trial.ghost.ms/1000):seconds} leadM={lead*distance} userId={userId}/>}

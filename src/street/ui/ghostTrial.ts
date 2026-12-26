@@ -34,6 +34,15 @@ export function reactionAt(stamp:number,line:number){
 }
 const progress=(t:number)=>t>=1?t:t*(1-(1-t)**5)
 
+// A sprinter is already moving well before the first metre. Truncate
+// only the readout, never the distance used to position either runner.
+export function demoDistance(metres:number){
+  if(metres<=0)return '0 m'
+  if(metres<.1)return '< 0,1 m'
+  if(metres<10)return (Math.floor(metres*10)/10).toFixed(1).replace('.',',')+' m'
+  return Math.floor(metres)+' m'
+}
+
 // Exhibition only. At a given marker, the second runner arrives earlier
 // by split seconds. Invert that same clock to place them on the track.
 const split=(p:number)=>.59*Math.sin(Math.PI*p)-.23*p

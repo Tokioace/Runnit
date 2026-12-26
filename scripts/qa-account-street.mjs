@@ -237,6 +237,11 @@ async function checkHomeJourney(context,errors){
         await poses.nth(1).waitFor()
         assert.deepEqual(await poses.evaluateAll(images=>images.map(img=>[img.naturalWidth,img.naturalHeight,img.style.left])),
           [[768,384,'0%'],[768,384,'-100%']])
+        assert.ok(await poses.evaluateAll(([ghost,self])=>{
+          const runner=img=>getComputedStyle(img.parentElement).filter
+          const matrix=ghost.closest('.demo-pacer').querySelector('filter feColorMatrix')
+          return matrix && runner(ghost).includes(matrix.parentElement.id) && !runner(self).includes('url(')
+        }),'Only the simulated Ghost gets a blue tint at '+width)
         // The pavement contact is relative to the square pose, not the
         // width of the track. Check the actual opaque sole in each crop.
         const offsets=await poses.evaluateAll(images=>images.map(img=>{
@@ -254,11 +259,14 @@ async function checkHomeJourney(context,errors){
             const sole=[]
             for(let col=0;col<size;col++)if(pixels[(row*size+col)*4+3]>=128)sole.push(col+.5)
             if(sole.length)return {dx:Math.min(...sole.map(v=>Math.abs(v-x)))*box.width/size,
-              dy:Math.abs(row+1-y)*box.height/size,visible:foot.width>0&&foot.height>0}
+              dy:Math.abs(row+1-y)*box.height/size,visible:foot.width>0&&foot.height>0,
+              baseline:(foot.y+foot.height/2)/innerHeight}
           }
         }))
         assert.ok(offsets.length===2&&offsets.every(o=>o?.visible&&o.dx<=2&&o.dy<=2),
           'Stadium shoe contact at '+width+' '+JSON.stringify(offsets))
+        if(width<height)assert.ok(offsets[0].baseline>.53 && offsets[0].baseline<.57 &&
+          offsets[1].baseline>.72 && offsets[1].baseline<.76,'Soles inside the blue lanes at '+width)
         assert.ok(await view.locator('.sr-preview').evaluate(async el=>{
           const arena=new Image()
           arena.src='/street/intro-arena.webp'
@@ -720,7 +728,7 @@ async function checkDemoToSolo(context,errors){
   for(const [distance,width,height] of [[50,320,568],[60,390,844],[100,844,390]]){
     await page.setViewportSize({width,height})
     await page.goto(origin+'/home?mode=live&distance='+distance)
-    if(distance===100){
+    if(distance===50||distance===100){
       await page.locator('.sr-demo').waitFor()
       await page.clock.pauseAt(new Date(await page.evaluate(()=>Date.now()+1000)))
     }
@@ -728,7 +736,32 @@ async function checkDemoToSolo(context,errors){
     const solo=page.getByRole('button',{name:'Zum Solo über '+distance+' m',exact:true})
     const finish=async()=>{
       await page.locator('.demo-count').waitFor()
-      if(distance===100){
+      if(distance===50){
+        await page.clock.fastForward(3340)
+        await page.locator('.runnit-ghost-timer').filter({hasText:'0,34'}).waitFor()
+        const splits=page.locator('.demo-splits>div')
+        assert.deepEqual(await splits.allTextContents(),['Distanz0,5 m','Tempo10,9 km/h','Rückstand0,02 s'])
+        assert.equal(await page.getByRole('progressbar',{name:'Vorschau'}).getAttribute('aria-valuenow'),'1')
+        await page.locator('.demo-local-pacer img[data-ready]').nth(1).waitFor()
+        for(const large of [false,true]){
+          const style=large?await page.addStyleTag({content:'html{font-size:125%!important}'}):null
+          await page.evaluate(()=>document.fonts.ready)
+          assert.ok(await splits.evaluateAll(nodes=>nodes.every(n=>{
+            const label=n.querySelector('span')
+            const value=document.createRange()
+            value.selectNodeContents(n)
+            value.setStartAfter(label)
+            return n.scrollWidth<=n.clientWidth+1 &&
+              label.clientHeight<=parseFloat(getComputedStyle(label).lineHeight)+1 &&
+              value.getBoundingClientRect().height<=1.6*parseFloat(getComputedStyle(n).fontSize)
+          })),'Each sprint label and value fits on one line at '+(large?125:100)+'%')
+          await captureGhost(page,'aero-stadium-first-340'+(large?'-large':''))
+          if(style)await style.evaluate(node=>node.remove())
+        }
+        await page.clock.fastForward(8000)
+        await solo.waitFor()
+        await page.clock.resume()
+      }else if(distance===100){
         // Freeze the chase in front of the bright horizon, then the
         // overtake. Require the actual team mesh, not a loading pose.
         await page.setViewportSize({width:390,height:844})
@@ -737,6 +770,8 @@ async function checkDemoToSolo(context,errors){
         for(const [step,clock,name] of [[7920,'4,92','chase'],[7540,'12,46','plant'],[130,'12,59','line']]){
           await page.clock.fastForward(step)
           await page.locator('.runnit-ghost-timer').filter({hasText:clock}).waitFor()
+          assert.equal(await page.locator('.demo-splits>div:last-child span').textContent(),
+            name==='chase'?'Rückstand':'Vorsprung')
           await runner.waitFor({timeout:15000})
           const gaps=await runner.evaluate(node=>{
             const gl=node.getContext('webgl2')

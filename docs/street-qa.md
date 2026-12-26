@@ -1,5 +1,11 @@
 # Lokale Abnahme für Street Rivals
 
+## Start in der Seitenansicht
+
+1. In der 50-m-Gastdemo nach dem Countdown die Uhr auf exakt 340 ms setzen. Der simulierte Weg ist rund 0,543 m, der Ghost etwa 0,061 m voraus. In `aero-stadium-first-340` müssen 0,5 m, 10,9 km/h, Rückstand 0,02 s und ein Fortschritt von 1 % zusammenpassen. Die übrigen Bilder pausieren in Echtzeit. Die auf Hundertstel angezeigte Uhr kann dabei gleich aussehen, während die Geschwindigkeit bereits abweicht.
+2. Bei reduzierter Bewegung in `aero-stadium-390` und `aero-stadium-320` den blauen Ghost oben und das eigene Trikot unten unterscheiden. Die Schuhe sollen auf blauem Boden stehen. Die Schatten bleiben bei den Sohlen. Die festen Posen behalten den simulierten Abstand. Im Querformat auf 568 und 844 Pixeln beide Bahnen neben der Uhr prüfen.
+3. Vor dem ersten Zehntelmeter „< 0,1 m“ zeigen. Ab zehn Metern und am Ziel zählen ganze absolvierte Meter. Bei Gleichstand entfällt die Richtungsangabe. In der 100-m-Demo bei 4,92 s Rückstand und bei 12,46 s sowie 12,59 s Vorsprung prüfen. Die Reaktionszeit im Arcade-Modus bleibt in Millisekunden.
+
 ## Fußaufsatz in der 3D-Demo
 
 1. Mit `node tests/teamStride.test.mjs` für Zak und Zoe die tatsächlich verformten Sohlen gegen beide Schatten auf der Bahn prüfen. Über 50, 60 und 100 m sowie nach dem Zurückspringen im 100-m-Lauf muss der Höhenunterschied zum tiefsten Sohlenpunkt unter 3 mm im Modell liegen. Beim Aufsetzen muss der Punkt in der dunklen Kontaktfläche liegen. Das ist eine Modellprüfung. Sie sagt nichts über die Genauigkeit des GPS aus.

@@ -4,6 +4,10 @@ Stand 26. Dezember 2026 · Einstieg und Kontoverlauf · Branch `experiment/runni
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Start in der Seitenansicht
+
+In der Vorschau mit reduzierter Bewegung hatten beide Läufer die gleichen Trikotfarben. Auf dem kleinen Display standen die Schuhe auf der weißen Markierung. Jetzt erhält der eigene simulierte Ghost eine blaue Tönung über den Helligkeitswerten der Figur. Das eigene Outfit, der Kontaktschatten und eigenständige Gegner bleiben davon ausgenommen. Die beiden festen Posen stehen im Hochformat etwas größer zwischen den Linien. Die simulierte Distanz bleibt dieselbe. Die [Startanzeige](street-qa.md#start-in-der-seitenansicht) zeigt bei den ersten Schritten Zehntelmeter und macht die Richtung des Zeitabstands lesbar.
+
 ## Fußaufsatz in der 3D-Demo
 
 Vorher benutzte die Bahn für die Schatten die zeitgesteuerte Filmpose, während die beiden Läufer ihre Schritte aus der Distanz berechneten. Dadurch konnte der dunkle Fleck neben einem aufgesetzten Fuß stehen bleiben. In der 3D-Vorschau erhalten beide Bahnen jetzt aus derselben Pose wie der Schuh dessen Position und Bodenabstand. Der bestehende Zeichendurchgang bleibt erhalten. Das Intro, die Seitenansicht und das Konto-Replay verwenden weiter ihre eigenen Abläufe. Die [Prüfung](street-qa.md#fußaufsatz-in-der-3d-demo) trennt die Geometrie der Schuhe vom visuellen Eindruck und der Geräteleistung.

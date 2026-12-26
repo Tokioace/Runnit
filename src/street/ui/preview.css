@@ -452,6 +452,20 @@ body:has(.demo-dialog[open]) {overflow:hidden}
 .demo-pacer[data-stadium=true] [data-runner=ghost] :is(.st-compact-runner,.st-replay-runner){
   filter:drop-shadow(1px 0 0 #b0ffff) drop-shadow(-1px 0 0 #67eeff) drop-shadow(-4px 1px 3px #0ef);
 }
+.demo-pacer[data-ice] [data-runner=ghost] :is(.st-compact-runner,.st-replay-runner){
+  filter:var(--demo-ice) drop-shadow(1px 1px 0 #002a78) drop-shadow(-1px -1px 0 #c3ffff) drop-shadow(-3px 1px 3px #0ef);
+}
+/* Centre the two stationary poses on the blue lane surfaces. Move the
+   contact square with each shoe and leave the split-screen camera alone. */
+@media (max-width:539px), (min-height:501px){
+  .sr-preview:not([data-trial])[data-photo=false] .demo-pacer[data-ice][data-substitute=still]{
+    top:38.5%;
+  }
+  .sr-preview:not([data-trial])[data-photo=false] .demo-pacer[data-ice][data-substitute=still]
+    .demo-local-pacer :is(.st-compact-runner,.st-replay-runner,.st-compact-contact){
+    height:109%;bottom:-1.2%
+  }
+}
 .demo-pacer[data-stadium=true] .demo-local-pacer:where(:has(img[data-ready],canvas[data-live]))::before{
   content:"";position:absolute;left:50%;bottom:1%;transform:translateX(-50%);
   height:12%;aspect-ratio:7;
