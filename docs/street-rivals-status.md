@@ -6,6 +6,8 @@ Stand 26. Dezember 2026 · Einstieg und Kontoverlauf · Branch `experiment/runni
 
 ## Vom Demo-Ziel zum ersten Solo
 
+In der [Einzelmessung auf bdb76121](https://github.com/Tokioace/Runnit/actions/runs/52011228050/job/160813853536) blieb die Haupttaste bei 48 Pixeln, alle drei weiteren Tasten bei 44 Pixeln. Bei 50 m auf 320 Pixeln mit beiden Schriftgrößen und bei 60 m auf 390 Pixeln gab es an den Tasten keinen Überlauf. Die 50-m-Vorbereitung wurde erreicht. Bei 60 m blieb die erwartete Weiterleitung nach dem Formularwechsel aus. Beide Formulare zeigen dieselbe Distanz. Die Probe wartet jetzt auf den jeweils benannten Bereich und prüft die Testantwort vor der Weiterleitung.
+
 Auf [772b2806](https://github.com/Tokioace/Runnit/actions/runs/52009148304/job/160807165144) blieb die Demo beim Loslassen am Ziel offen. Die folgende Sammelprüfung für die vier Tasten bei 320 Pixeln schlug fehl. Welche Taste und welches Maß betroffen waren, ging aus dem Protokoll nicht hervor. Die Tasten ändern beim Drücken jetzt die Helligkeit und behalten ihre Größe. Die Browserprobe erfasst Platz und Treffer pro Taste nach dem Bildwechsel.
 
 Im [Browserlauf auf 187084ce](https://github.com/Tokioace/Runnit/actions/runs/52005549194/job/160795570502) blieb die Demo bei beiden simulierten Unterbrechungen bei 0,34 s stehen. Zwischen Schuhschatten und Fortschrittsbalken lagen auf 320 × 568 bei 100 % Schrift 38,08 CSS-Pixel, bei 125 % noch 18,80. In den [Zielbildern](https://github.com/Tokioace/Runnit/actions/runs/52005549194/artifacts/17935425519) führte die leuchtende Taste erneut in eine Simulation.

@@ -822,6 +822,8 @@ async function checkDemoToSolo(context,errors){
   })
   const login=page.getByRole('link',{name:'Für Solo anmelden',exact:true})
   const genericLogin=page.getByRole('link',{name:'Zum Rennen anmelden',exact:true})
+  const signIn=page.getByRole('region',{name:'Bei RUNNIT anmelden',exact:true})
+  const signUp=page.getByRole('region',{name:'Konto registrieren',exact:true})
   for(const [distance,width,height] of [[50,320,568],[60,390,844],[100,844,390]]){
     await page.setViewportSize({width,height})
     await page.goto(origin+'/home?mode=live&distance='+distance)
@@ -1038,20 +1040,29 @@ async function checkDemoToSolo(context,errors){
     assert.equal(await page.evaluate(()=>window.locationChecks),0)
     await login.tap()
     await page.waitForURL(url=>url.pathname==='/login'&&url.searchParams.get('next')===destination)
-    await page.getByRole('button',{name:'Als Gast zu Home',exact:true}).waitFor()
-    await page.getByText('Solo · '+distance+' m',{exact:true}).waitFor()
+    await signIn.getByRole('button',{name:'Als Gast zu Home',exact:true}).waitFor()
+    await signIn.getByText('Solo · '+distance+' m',{exact:true}).waitFor()
     await page.evaluate(()=>document.fonts.ready)
     await captureGhost(page,'aero-demo-login-'+width)
     if(distance===60){
-      for(const [name,path] of [['Jetzt registrieren','/register'],['Jetzt anmelden','/login']]){
+      // Both forms show the same distance. The URL can already be new while
+      // the previous form still owns the email and password fields.
+      for(const [name,path,form] of [['Jetzt registrieren','/register',signUp],['Jetzt anmelden','/login',signIn]]){
         await page.getByRole('link',{name,exact:true}).tap()
         await page.waitForURL(url=>url.pathname===path&&url.searchParams.get('next')===destination)
-        await page.getByText('Solo · 60 m',{exact:true}).waitFor()
+        await form.getByText('Solo · 60 m',{exact:true}).waitFor()
+        assert.equal(await form.locator('input[name=nickname]').count(),Number(form===signUp))
       }
     }
-    await page.locator('input[type=email]').fill(fixture)
-    await page.locator('input[type=password]').fill(testPassword)
-    await page.getByRole('button',{name:'Anmelden',exact:true}).tap()
+    const submit=signIn.getByRole('button',{name:'Anmelden',exact:true})
+    await signIn.locator('#account-email').fill(fixture)
+    await signIn.locator('#account-password').fill(testPassword)
+    assert.ok(await submit.evaluate(el=>!el.disabled&&el.form?.checkValidity()),'Solo sign-in form not ready')
+    const [response]=await Promise.all([
+      page.waitForResponse(r=>r.request().method()==='POST'&&r.url()==='https://runnit-preview.invalid/auth/v1/token?grant_type=password'),
+      submit.tap()
+    ])
+    assert.equal(response.status(),200)
     await page.waitForURL(origin+destination)
     await page.getByRole('group',{name:'Distanz',exact:true}).getByRole('button',
       {name:new RegExp('^'+distance+' *m$','i'),pressed:true}).waitFor()

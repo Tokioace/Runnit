@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Im [Durchlauf auf bdb76121](https://github.com/Tokioace/Runnit/actions/runs/52011228050/job/160813853536) bestanden die vier Tasten bei 50 und 60 m. Beim zusätzlichen Wechsel zur Registrierung und zurück wurde die 60-m-Vorbereitung innerhalb von acht Sekunden nicht erreicht. [Bei jedem Wechsel](docs/street-qa.md#vom-demo-ziel-zum-ersten-solo) die Distanz im neu gewählten Formular prüfen. Zugangsdaten nur im synthetischen Test verwenden.
+
 Im [Browserlauf auf 772b2806](https://github.com/Tokioace/Runnit/actions/runs/52009148304/job/160807165144) schlug nach dem Loslassen am 50-m-Ziel die gemeinsame Platzprüfung bei 320 Pixeln fehl. Die [Aufnahmen des getrennten Durchlaufs](https://github.com/Tokioace/Runnit/actions/runs/52009148304/artifacts/17935799167) zeigen vier Tasten. Maßgeblich sind die Einzelmaße und Treffertests aus der [Bedienprobe](docs/street-qa.md#vom-demo-ziel-zum-ersten-solo). Alle vier Tasten auch gedrückt in voller Größe halten.
 
 Auf [187084ce](https://github.com/Tokioace/Runnit/actions/runs/52005549264) bestanden 3.198 Tests. Die [Aufnahmen vom Ziel und von der Rennwahl](https://github.com/Tokioace/Runnit/actions/runs/52005549194/artifacts/17935425519) zeigen „Reaktion testen“ vor dem ersten eigenen Lauf. Beim [Weg vom Demo-Ziel zum ersten Solo](docs/street-qa.md#vom-demo-ziel-zum-ersten-solo) den Finger über den Zieleinlauf hinweg auf der Taste lassen. Dann die gewählte Distanz über die Anmeldung bis in die Vorbereitung verfolgen. Demozeit, GPS und Kontoeintrag getrennt prüfen. Auf dem iPhone zusätzlich den Fokuswechsel bei VoiceOver und die Lesbarkeit im Querformat prüfen.
