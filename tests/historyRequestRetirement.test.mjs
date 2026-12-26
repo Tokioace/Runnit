@@ -38,7 +38,7 @@ test('retired history workers cannot start new reads',async()=>{
 });
 test('history initializes signed-in accounts as loading and guards staged reads',()=>{
  const s=readFileSync(new URL('../src/hooks/useRunnerHistory.ts',import.meta.url),'utf8');
- assert.ok(s.includes('useState<HistoryState>(() => userId ? { ...LOADING, ownerId: userId, completeMode, sessionScope } : EMPTY)'));
+ assert.ok(s.includes('useState<HistoryState>(() => userId ? { ...LOADING, ownerId: userId, completeMode, sessionScope, trainingFields } : EMPTY)'));
  assert.ok(s.includes("if (!active) throw new Error('Retired history request')"));
  assert.ok(s.includes("if (response.error) throw response.error;"));
  assert.ok(s.includes('if (!active) return;\n        if (ownResultResponse.error)'));
@@ -128,10 +128,10 @@ test('history uses one queue per account and retires its public refresh callback
  const s=readFileSync(new URL('../src/hooks/useRunnerHistory.ts',import.meta.url),'utf8');
  assert.match(s,/const requestRefresh = useRef<\(\(\) => void\) \| null>\(null\);/);
  assert.match(s,/const refresh = useCallback\(\(\) => requestRefresh.current\?\.\(\), \[\]\);/);
- assert.match(s,/async function read\(\) \{\s*if \(!active\) return;\s*setState\(prev => \(\{ \.\.\.\(prev.ownerId === userId && prev.sessionScope === sessionScope && !completeMode && !prev.completeMode \? prev : EMPTY\), ownerId: userId!, completeMode, sessionScope, loading: true, error: null \}\)\);/);
+ assert.match(s,/async function read\(\) \{\s*if \(!active\) return;\s*setState\(prev => \(\{ \.\.\.\(prev.ownerId === userId && prev.sessionScope === sessionScope && prev.trainingFields === trainingFields && !completeMode && !prev.completeMode \? prev : EMPTY\), ownerId: userId!, completeMode, sessionScope, trainingFields, loading: true, error: null \}\)\);/);
  assert.match(s,/const queue = createFinishRefresh\(read, \(\) => \{\}\);\s*const request = \(\) => \{ void queue.refresh\(true\); \};\s*requestRefresh.current = request;[\s\S]*?sessionScope\?\.addEventListener\('abort', retireSession, \{ once: true \}\);\s*void queue.refresh\(\);/);
  assert.match(s,/active = false;\s*queue.close\(\);\s*controller.abort\(\);\s*if \(requestRefresh.current === request\) requestRefresh.current = null;/);
- assert.match(s,/\}, \[userId, refresh, completeMode, sessionScope\]\);/);
+ assert.match(s,/\}, \[userId, refresh, completeMode, sessionScope, trainingFields\]\);/);
  assert.doesNotMatch(s,/reload\(n => n \+ 1\)/);
 });
 
@@ -153,8 +153,8 @@ test('account switches hide old personal history before effects or requests sett
  assert.ok(gate);assert.ok(update);
  const EMPTY={ownerId:null,races:[],ghostSessions:[],loading:false,error:null};
  const LOADING={...EMPTY,loading:true};
- const select=new Function('state','userId','EMPTY','LOADING','completeMode','sessionScope','return '+gate[1]);
- const start=new Function('prev','userId','EMPTY','completeMode','sessionScope','return ('+update[1].replace('userId!','userId')+')');
+ const select=new Function('state','userId','EMPTY','LOADING','completeMode','sessionScope','trainingFields','return '+gate[1]);
+ const start=new Function('prev','userId','EMPTY','completeMode','sessionScope','trainingFields','return ('+update[1].replace('userId!','userId')+')');
  const a={ownerId:'a',races:[{id:'private-a'}],ghostSessions:[{id:'ghost-a'}],loading:false,error:'old error'};
  assert.strictEqual(select(a,'a',EMPTY,LOADING,false),a);
  for(const user of ['b',null,undefined,'']){
@@ -184,6 +184,8 @@ test('account switches hide old personal history before effects or requests sett
  const oldSession=new AbortController(), newSession=new AbortController();
  const bounded={...a,completeMode:false,sessionScope:oldSession.signal};
  assert.strictEqual(select(bounded,'a',EMPTY,LOADING,false,newSession.signal),LOADING);
+ assert.strictEqual(select({...bounded,trainingFields:'times'},'a',EMPTY,LOADING,false,oldSession.signal,'performance'),LOADING);
+ assert.deepEqual(start({...bounded,trainingFields:'performance'},'a',EMPTY,false,oldSession.signal,'times').ghostSessions,[]);
  const loading=start(bounded,'a',EMPTY,false,newSession.signal);
  assert.deepEqual(loading.races,[]);
  assert.deepEqual(loading.ghostSessions,[]);

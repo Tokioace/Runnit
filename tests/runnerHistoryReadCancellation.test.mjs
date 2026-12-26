@@ -15,9 +15,10 @@ test('all six history query paths including legacy Ghost fallback share the effe
  assert.match(source,/controller.signal.addEventListener\('abort', retireBatch, \{ once: true \}\)/);
  assert.match(source,/catch \{\s*\/\/[^\n]*\n\s*batch.abort\(\);/);
  assert.match(source,/finally \{\s*controller.signal.removeEventListener\('abort', retireBatch\);/);
- const fallback=source.slice(source.indexOf('const ghostResponse = isMissingGhostAccelerationRead'),source.indexOf('if (ghostResponse.error)'));
+ const fallback=source.slice(source.indexOf('const readTimes ='),source.indexOf('if (ghostResponse.error)'));
  assert.match(fallback,/\.eq\('user_id', userId\)\.in\('target_distance_m', SPRINT_DISTANCES\)\.order\('created_at', \{ ascending: false \}\)\.order\('id', \{ ascending: false \}\)\.limit\(150\)\.abortSignal\(signal\), 15000, batch.signal\)/);
- assert.match(fallback,/: initialGhostResponse;\s*if \(!active\) return;/);
+ assert.match(fallback,/trainingFields==='times' \? readTimes\(\) : readPerformance\(\)/);
+ assert.match(fallback,/trainingFields==='performance' &&\s*isMissingGhostAccelerationRead\(initialGhostResponse.status, initialGhostResponse.error\)\s*\? await readTimes\(\) : initialGhostResponse;\s*if \(!active\) return;/);
  assert.match(source,/active = false;\s*queue.close\(\);\s*controller.abort\(\);/);
  assert.ok(source.includes("if (!active) throw new Error('Retired history request')"));
 });
@@ -62,10 +63,10 @@ test('actual history effect releases stalled stages and cancels only the failed 
    ? transport('batch',signal).then(response=>({...response,data:args.p_duel_ids.map(duel_id=>({duel_id,results:[]}))}))
    : transport('paired',signal)})};
   const bounded=(fn,ms,parent)=>{assert.equal(ms,15000);return withRequestDeadline(fn,5,parent);};
-  new Function('SPRINT_DISTANCES','isSprintDistance','useEffect','userId','EMPTY','setState','completeMode','sessionScope','readCompleteRunnerStatisticsMock','supabase','withRequestDeadline','createFinishRefresh','subscribeVisibleRefresh','mapWithConcurrency','getHistoryPairBatch','batchEnabled','isMissingGhostAccelerationRead','hasUniqueOwnedHistoryRows','hasRequestedDuelMetadata','hasValidGhostHistoryMeasurements','raceHistoryFromServer','archivedPersonalTimes','requestRefresh','refresh','window','document',body)(
+  new Function('SPRINT_DISTANCES','isSprintDistance','useEffect','userId','EMPTY','setState','completeMode','sessionScope','readCompleteRunnerStatisticsMock','supabase','withRequestDeadline','createFinishRefresh','subscribeVisibleRefresh','mapWithConcurrency','getHistoryPairBatch','batchEnabled','isMissingGhostAccelerationRead','hasUniqueOwnedHistoryRows','hasRequestedDuelMetadata','hasValidGhostHistoryMeasurements','raceHistoryFromServer','archivedPersonalTimes','requestRefresh','refresh','window','document','trainingFields',body)(
    SPRINT_DISTANCES,isSprintDistance,fn=>{cleanup=fn();},'A',EMPTY,update=>{state=typeof update==='function'?update(state):update;if(state.loading)reads++;updates.push({...state});},false,undefined,()=>assert.fail('complete read must remain disabled'),supabase,bounded,createFinishRefresh,subscribeVisibleRefresh,mapWithConcurrency,
    (client,ids,signal)=>getHistoryPairBatch({rpc:(name,args)=>({abortSignal:()=>bounded(child=>client.rpc(name,args).abortSignal(child),15000,signal)})},ids,signal),batchEnabled,
-   (_,error)=>error?.code==='missing',()=>true,()=>true,()=>true,()=>[],()=>[],requestRefresh,()=>requestRefresh.current?.(),window,document);
+   (_,error)=>error?.code==='missing',()=>true,()=>true,()=>true,()=>[],()=>[],requestRefresh,()=>requestRefresh.current?.(),window,document,'performance');
   for(let i=0;i<60&&!stalled;i++)await Promise.resolve();
   assert.ok(stalled,stage);assert.equal(reads,1);
   requestRefresh.current();requestRefresh.current();
@@ -126,8 +127,8 @@ test('complete history mode reuses the actual queue, keeps bounded lists and fai
    assert.equal(owner,'A');assert.equal(options.includeArchive,true);signal=options.signal;reads++;
    return new Promise(resolve=>{release=resolve;});
   };
-  const launch=new Function('useEffect','userId','EMPTY','setState','completeMode','sessionScope','readCompleteRunnerStatisticsMock','supabase','createFinishRefresh','subscribeVisibleRefresh','requestRefresh','refresh','window','document',body);
-  launch(fn=>{cleanup=fn();},'A',EMPTY,update=>{state=typeof update==='function'?update(state):update;updates.push(state);},true,stage==='missing-session'?undefined:session.signal,readCompleteRunnerStatisticsMock,{from(){assert.fail('legacy reads must not run');}},createFinishRefresh,subscribeVisibleRefresh,requestRefresh,()=>requestRefresh.current?.(),target,target);
+  const launch=new Function('useEffect','userId','EMPTY','setState','completeMode','sessionScope','readCompleteRunnerStatisticsMock','supabase','createFinishRefresh','subscribeVisibleRefresh','requestRefresh','refresh','window','document','trainingFields',body);
+  launch(fn=>{cleanup=fn();},'A',EMPTY,update=>{state=typeof update==='function'?update(state):update;updates.push(state);},true,stage==='missing-session'?undefined:session.signal,readCompleteRunnerStatisticsMock,{from(){assert.fail('legacy reads must not run');}},createFinishRefresh,subscribeVisibleRefresh,requestRefresh,()=>requestRefresh.current?.(),target,target,'performance');
   for(let i=0;i<20&&!release;i++)await Promise.resolve();
   if(stage==='missing-session'){
    assert.equal(reads,0);assert.equal(state.loading,false);assert.match(state.error,/Vollständige Statistik/);cleanup();continue;

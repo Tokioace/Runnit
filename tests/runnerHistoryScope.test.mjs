@@ -55,9 +55,9 @@ function mount(t) {
   const exports = {};
   load(exports, name => name === 'react' ? hooks : name === '../lib/supabaseClient' ? {supabase} :
     dependencies.get(name) ?? assert.fail('Unexpected dependency: ' + name), window, document, {});
-  function render(session) {
+  function render(session, fields) {
     index = 0;
-    const view = exports.useRunnerHistory('owner', false, session.signal);
+    const view = exports.useRunnerHistory('owner', false, session.signal, fields);
     for (const effect of effects.splice(0)) effect();
     return view; // The pre-effect render, before any state updates from this commit.
   }
@@ -100,6 +100,83 @@ function empty(view, loading) {
   assert.equal(view.totals.recordedSessions, 0);
   assert.equal(view.totals.ghostBestTimes[60], null);
 }
+
+const timeColumns = 'id,user_id,created_at,target_distance_m,run_state,elapsed_ms,observed_distance_m,steps_count,motion_permission,motion_samples,max_speed_mps,motion_gaps,interrupted';
+const performanceColumns = timeColumns + ',max_accel_mps2';
+const missingAcceleration = {status:400, error:{code:'42703', message:'column ghost_run_sessions.max_accel_mps2 does not exist'}};
+const training = [false, true].map((interrupted, i)=>({
+  id:'training-'+i, user_id:'owner', created_at, target_distance_m:60, run_state:'finished',
+  elapsed_ms:8123+i, observed_distance_m:60, steps_count:42, motion_permission:'granted',
+  motion_samples:300, max_speed_mps:9, motion_gaps:0, interrupted,
+}));
+
+test('time-only history preserves the same training measurements in one read as the two-read performance fallback', async t=>{
+  const {render, requests}=mount(t);
+  const session=new AbortController();
+  render(session);
+  requests[0].resolve({data:[]});
+  requests[1].resolve(missingAcceleration);
+  await setImmediate();
+  assert.equal(requests[2].table,'ghost_run_sessions');
+  requests[2].resolve({data:training});
+  await setImmediate();
+  const full=render(session);
+  assert.equal(full.error,null);
+  assert.deepEqual(full.ghostSessions,training);
+  const columns=()=>requests.filter(row=>row.table==='ghost_run_sessions').map(row=>row.options.columns);
+  assert.deepEqual(columns(),[performanceColumns,timeColumns]);
+
+  const start=requests.length;
+  empty(render(session,'times'),true); // No previous selection even before the new effect commits.
+  assert.deepEqual(requests.slice(start).map(row=>row.table),['duel_results','ghost_run_sessions']);
+  requests[start].resolve({data:[]});
+  requests[start+1].resolve({data:training});
+  await setImmediate();
+  const times=render(session,'times');
+  assert.equal(times.loading,false);
+  assert.equal(times.error,null);
+  assert.deepEqual(times.ghostSessions,full.ghostSessions);
+  assert.deepEqual(times.totals.ghostBestTimes,full.totals.ghostBestTimes);
+  assert.deepEqual(columns(),[performanceColumns,timeColumns,timeColumns]);
+});
+
+test('switching from times to performance cancels the stale read and loads acceleration', async t=>{
+  const {render, requests}=mount(t);
+  const session=new AbortController();
+  render(session,'times');
+  const stale=requests.slice();
+  assert.equal(stale[1].options.columns,timeColumns);
+  render(session,'performance');
+  assert.ok(stale.every(row=>row.signal.aborted));
+  assert.equal(requests.length,4);
+  assert.equal(requests[3].options.columns,performanceColumns);
+  const current=[{...training[0],max_accel_mps2:3.2}];
+  requests[2].resolve({data:[]});
+  requests[3].resolve({data:current});
+  await setImmediate();
+  stale[0].resolve({data:[]});
+  stale[1].resolve({data:training});
+  await setImmediate();
+  assert.deepEqual(render(session).ghostSessions,current);
+  assert.equal(requests.length,4);
+});
+
+test('training reads surface access errors and never retry an already reduced selection', async t=>{
+  const denied={status:403,error:{code:'42501',message:'permission denied for table ghost_run_sessions'}};
+  for(const [fields,failure] of [['performance',denied],['times',denied],['times',missingAcceleration]]){
+    const {render, requests}=mount(t);
+    const session=new AbortController();
+    render(session,fields);
+    requests[0].resolve({data:[]});
+    requests[1].resolve(failure);
+    await setImmediate();
+    const view=render(session,fields);
+    assert.equal(requests.length,2);
+    assert.equal(view.loading,false);
+    assert.match(view.error,/nicht geladen/);
+    assert.deepEqual(view.ghostSessions,[]);
+  }
+});
 
 test('restoring the history view refreshes once and never revives a retired login', async t => {
   const screen = mount(t);

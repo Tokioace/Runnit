@@ -18,7 +18,9 @@ test('951 re-login fixture enforces a fresh session and keeps raw 951 data out o
   const headers={apikey:'preview-not-a-real-key','x-client-info':'runnit/sprint-60-v1'}
   const request=(path,body)=>({url:()=>'https://runnit-preview.invalid'+path,headers:()=>headers,method:()=>body?'POST':'GET',
     postDataJSON:()=>body,postData:()=>body?JSON.stringify(body):null})
-  const q=new URLSearchParams({select:'id,user_id,created_at,target_distance_m,run_state,elapsed_ms,observed_distance_m,steps_count,motion_permission,motion_samples,max_speed_mps,motion_gaps,interrupted,max_accel_mps2',
+  const training='id,user_id,created_at,target_distance_m,run_state,elapsed_ms,observed_distance_m,steps_count,motion_permission,motion_samples,max_speed_mps,motion_gaps,interrupted'
+  const performance=training+',max_accel_mps2'
+  const q=new URLSearchParams({select:performance,
     order:'created_at.desc,id.desc',limit:'150',target_distance_m:'in.(50,60,100)',user_id:'eq.'+id})
   const profile=()=>account.respond(request('/rest/v1/ghost_run_sessions?'+q))
   const goalPath='/rest/v1/runner_stats_preferences?select=user_id,weekly_distance_goal_m&user_id=eq.'+id
@@ -39,10 +41,23 @@ test('951 re-login fixture enforces a fresh session and keeps raw 951 data out o
   q.set('target_distance_m','in.(50,60,75,100)')
   await assert.rejects(profile)
   q.set('target_distance_m','in.(50,60,100)')
+  for(const select of [training+',*',training.replace('motion_gaps,interrupted','interrupted,motion_gaps'),
+    training.replace('motion_gaps,interrupted','max_accel_mps2')]){
+    q.set('select',select)
+    await assert.rejects(profile)
+  }
+  q.set('select',training)
+  const {json:times}=await profile()
+  q.set('select',performance)
   const {json:runs}=await profile()
   assert.deepEqual(runs.map(r=>[r.target_distance_m,r.elapsed_ms]),[[60,8120],[75,12340]])
+  for(const run of runs){
+    assert.deepEqual(Object.keys(run),performance.split(','))
+    assert.equal(run.max_accel_mps2,2)
+  }
+  assert.deepEqual(times,runs.map(row=>Object.fromEntries(training.split(',').map(name=>[name,row[name]]))))
   const asOf=new Date('2026-09-12T12:00:00Z')
-  assert.deepEqual(accountHistory([],runs,asOf.getTime()).map(r=>[r.distance,r.ms]),[[60,8120]])
+  assert.deepEqual(accountHistory([],times,asOf.getTime()).map(r=>[r.distance,r.ms]),[[60,8120]])
   assert.deepEqual(accountSprintProfile([],runs,asOf.getTime()),accountSprintProfile([],[runs[0]],asOf.getTime()))
   const stats=calculateStatsOverview([],runs,asOf)
   assert.deepEqual(stats,calculateStatsOverview([],[runs[0]],asOf))
@@ -57,7 +72,7 @@ test('951 re-login fixture enforces a fresh session and keeps raw 951 data out o
   assert.deepEqual((await goal()).json,[{user_id:id,weekly_distance_goal_m:3000}])
   const consent=await account.respond(request('/rest/v1/users?id=eq.'+id+'&select=id,leaderboard_opt_in'))
   assert.deepEqual(JSON.parse(consent.body),[{id,leaderboard_opt_in:false}])
-  assert.deepEqual(account.counts(),{profiles:1,consents:1,goals:1})
+  assert.deepEqual(account.counts(),{profiles:2,consents:1,goals:1})
 
   for(const scenario of ['refreshed once','recovered after HTTP 500','denied'])await t.test('expired session '+scenario,async t=>{
     const rejected=scenario==='denied',interrupted=scenario==='recovered after HTTP 500'
@@ -119,9 +134,9 @@ test('951 re-login fixture enforces a fresh session and keeps raw 951 data out o
             assert.ok(vault.get(key)===saved)
             assert.equal(calls.length,before)
           })
-          const result=await sdk.from('ghost_run_sessions').select(q.get('select')).eq('user_id',id).in('target_distance_m',[50,60,100])
+          const result=await sdk.from('ghost_run_sessions').select(start===0?training:performance).eq('user_id',id).in('target_distance_m',[50,60,100])
             .order('created_at',{ascending:false}).order('id',{ascending:false}).limit(150)
-          assert.deepEqual(result.data?.map(row=>row.elapsed_ms),[8120,12340])
+          assert.deepEqual(result.data,start===0?times:runs)
         }
       }finally{await sdk.auth.stopAutoRefresh()}
     }

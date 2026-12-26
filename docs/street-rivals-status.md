@@ -6,6 +6,8 @@ Stand 26. Dezember 2026 · Einstieg und Kontoverlauf · Branch `experiment/runni
 
 ## Folgelauf auf Home
 
+Home und „Meine Läufe“ fragen die 13 auf beiden Serverständen vorhandenen Trainingsfelder direkt ab. In der [simulierten Kontositzung](../tests/runnerHistoryScope.test.mjs) reicht dafür eine Trainingsabfrage. Die Ansicht mit Beschleunigung benötigt zwei, wenn das optionale Feld fehlt. Beide Wege liefern dieselben Zeiten und Unterbrechungsmerkmale. Ladezeiten auf iPhones sind offen.
+
 An einem neuen Lauftag kann „Vergleichen“ die letzte gespeicherte Trainingszeit der gewählten Distanz ins Rennmenü übernehmen. Die karierte Fahne zeigt die Zeit, das X entfernt sie für den nächsten Start. Bestzeit, lokaler Ghost und 1v1-Wertung bleiben getrennt. Das Angebot nutzt ausschließlich den bereits geladenen Kontoverlauf. Es entfällt bei einem heutigen Versuch auf einer aktiven Sprintdistanz, auch bei gespeichertem Abbruch oder offener Duellwertung. Ungespeicherte Läufe sind in dieser Ansicht unbekannt. Die tatsächliche Wiederkehr ist noch nicht gemessen.
 
 ## Solo-Vergleich aus dem Verlauf

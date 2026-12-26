@@ -14,6 +14,10 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Die [erste Home-Probe](https://github.com/Tokioace/Runnit/actions/runs/51912661485/job/160501298064) trennte letzte Zeit und Bestzeit. Bei 320 Pixeln mit gespeichertem Ghost war die Trefferfläche zum Entfernen des Vergleichs zu klein. Nach der Korrektur alle vier Ränder sowie die Zeitzeile im kurzen Querformat prüfen.
+
+Bei der Wiederanmeldung nach 951 die Trainingszeiten auf Home und in „Meine Läufe“ mit Runner DNA vergleichen. Die ersten beiden Ansichten fragen die 13 gemeinsamen Felder direkt ab. Anzahl der Abfragen und Laufzeit auf dem iPhone getrennt messen. Personenbezogene Antworten und Anmeldedaten nicht protokollieren.
+
 Den [Einstieg über Home](docs/street-qa.md#folgelauf-auf-home) auf dem iPhone mit VoiceOver und großer Schrift prüfen. Bei „Vergleichen“ im Rennmenü die Zeit entfernen und einen freien Solo-Lauf vorbereiten. Nach Tageswechsel die im Konto gespeicherte Zeit erneut öffnen. Ein abgebrochener Versuch darf keinen Pokaltag auslösen.
 
 Den [Solo-Vergleich aus dem Verlauf](docs/street-qa.md#solo-vergleich-aus-dem-verlauf) auf iOS mit einem zweiten gespeicherten Ghost testen. Beim Wechsel der Anmeldung darf die Auswahl nicht zurückkehren. Die [Kontoprobe bei 7a7a45b4](https://github.com/Tokioace/Runnit/actions/runs/51905154304/job/160477441068) trennte 8,123 und 8,124 s. Bei 320 Pixeln und 125 % Schrift blieb die Sensorfreigabe erreichbar. CodeQL meldete nach Korrektur des Navigationstests keinen neuen Hinweis. Beim Umschalten auf Ghost die feste Zeit in Auswahl, Startansicht, Countdown, laufendem Sprint und lokalem Replay vergleichen. Den Sensortest im Freien separat durchführen.

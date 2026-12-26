@@ -91,19 +91,22 @@ function prepareSources(root,files) {
       username:'NeonRush',metric_value:8420,races_count:1,wins_count:1}]);
   }
 `+lookup)
-  // The candidate reads motion coverage with its history. Keep 951's pinned query intact.
-  const history='motion_permission,motion_samples,max_speed_mps,max_accel_mps2'
-  if(fixture.after.split(history).length!==2)throw Error('Unexpected account history projection')
-  fixture.after=fixture.after.replace(history,'motion_permission,motion_samples,max_speed_mps,motion_gaps,interrupted,max_accel_mps2')
   // Only the candidate uses filtered lists. Preserve the unfiltered six-row
   // SDK probe so a hidden legacy row must still be readable by its owner.
   const active="'in.(50,60,100)'"
+  // Replace only the pinned 951 history read in the disposable candidate.
+  // Home and history omit acceleration. The profile still requests it.
+  const base='id,user_id,created_at,target_distance_m,run_state,elapsed_ms,observed_distance_m,steps_count,motion_permission,motion_samples,max_speed_mps'
+  const history="matches(query,{user_id,order,limit:'150',select:'"+base+",max_accel_mps2'})"
+  if(fixture.after.split(history).length!==2)throw Error('Unexpected account history projection')
+  const training=base+',motion_gaps,interrupted'
+  const projections=JSON.stringify([training,training+',max_accel_mps2'])
   const recent="matches(query,{user_id,order,limit:'6',select:'id,user_id,created_at,target_distance_m,run_state,elapsed_ms,steps_count,observed_distance_m'})"
   fixture.after=fixture.after
     .replace("limit:'150',select:'duel_id","limit:'150','duels.target_distance_m':"+active+",select:'duel_id")
     .replace("limit:'200',select:'duel_id","limit:'200','duels.target_distance_m':"+active+",select:'duel_id")
     .replaceAll("metrics_json'})","metrics_json,duels!inner(target_distance_m)'})")
-    .replace("limit:'150',select:'id,user_id","limit:'150',target_distance_m:"+active+",select:'id,user_id")
+    .replace(history,projections+".some(select=>matches(query,{user_id,order,limit:'150',target_distance_m:"+active+",select}))")
     .replace("limit:'200',run_state:","limit:'200',target_distance_m:"+active+",run_state:")
     .replace(recent,recent+'||'+recent.replace("limit:'6'","limit:'6',target_distance_m:"+active))
   if(fixture.after.split(active).length!==6 || fixture.after.split('duels!inner(target_distance_m)').length!==3)

@@ -12,7 +12,7 @@ test('Home has the exact reference-led hierarchy without duplicate navigation bo
 });
 test('Home uses only persisted completed duels and no fake steps, calories or points', () => {
  const s=read('src/screens/DashboardScreen.tsx');
- assert.match(s,/useRunnerHistory\(userId, false, sessionSignal\)/);
+ assert.match(s,/useRunnerHistory\(userId, false, sessionSignal, 'times'\)/);
  assert.match(s,/races\.find\(race => race\.completed\)/);
  assert.match(s,/totals\.completedDuels/);
  assert.match(s,/totals\.wins/);

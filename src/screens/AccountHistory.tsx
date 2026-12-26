@@ -77,7 +77,7 @@ export default function AccountHistory({userId,session,selectSolo}:Props){
 }
 
 function PersonalRuns({userId,session,selectSolo}:Props){
-  const {races,ghostSessions,now,loading,error,refresh}=useRunnerHistory(userId,false,session);
+  const {races,ghostSessions,now,loading,error,refresh}=useRunnerHistory(userId,false,session,'times');
   const [query,change]=useSearchParams();
   const {state}=useLocation();
   const distance=SPRINT_DISTANCES.find(d=>String(d)===query.get('distance'));

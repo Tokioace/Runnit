@@ -5,6 +5,7 @@
 1. Als Gast „Dein Sprint“ und die Demo öffnen. Mit Testkonto am nächsten lokalen Tag in Solo 50 m die letzte gespeicherte Zeit und „Vergleichen“ prüfen. Bei Ghost, 1v1, einer anderen Distanz ohne passende Zeit und bei ausschließlich lokalen 60 m bleibt der normale Einstieg.
 2. Aus Home im Rennmenü mit dem X die Zeit entfernen und ohne Vergleich bis zur Sensorfreigabe gehen. Auf iOS mit VoiceOver sowie bei großer Schrift wiederholen. Die Aufnahmen `aero-home-*` und `aero-comparison-*` zeigen die Auswahl in beiden Ausrichtungen. Bei kurzem Querformat steht die Zeit im Knopf.
 3. Nach einem heutigen vollständigen Sprint auf derselben Distanz „Heute im Ziel“ prüfen. Ein heutiger gespeicherter Abbruch oder eine offene Duellwertung auf einer anderen Sprintdistanz unterdrücken die Empfehlung ebenfalls und bleiben ohne Pokaltag. Über den Verlauf bleibt die bewusste Wahl möglich.
+4. Im isolierten Einstieg nach der Anmeldung für Home und „Meine Läufe“ jeweils eine Abfrage von `ghost_run_sessions` mit 13 Feldern prüfen. Runner DNA darf zusätzlich `max_accel_mps2` anfordern. Nur beim exakt fehlenden Beschleunigungsfeld ist die kürzere Wiederholung erlaubt. Nach einem Kontowechsel weder alte Messwerte noch eine offene Vergleichszeit zeigen.
 
 ## Solo-Vergleich aus dem Verlauf
 

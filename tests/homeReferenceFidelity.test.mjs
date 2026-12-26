@@ -35,7 +35,7 @@ test('compact sections fit on a normal mobile screen',()=>{
  assert.match(css,/@media \(max-height:740px\)/);
 });
 test('real race data and five-tab navigation are preserved',()=>{
- assert.match(screen,/useRunnerHistory\(userId, false, sessionSignal\)/);
+ assert.match(screen,/useRunnerHistory\(userId, false, sessionSignal, 'times'\)/);
  assert.match(screen,/races\.find\(race => race\.completed\)/);
  assert.match(screen,/totals\.best50Ms/);
  assert.match(screen,/<BottomNav\s*\/>/);

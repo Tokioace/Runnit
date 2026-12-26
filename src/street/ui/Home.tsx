@@ -399,7 +399,7 @@ export function HomeView({userId,name,sessionSignal,snapshot,failed,refresh,load
                 target ? <Link to={'/races?mode=solo&distance='+distance} className="aero-cta sr-compare"
                   aria-label={'Vergleichen mit deiner letzten gespeicherten Trainingszeit über '+distance+' m, '+time}
                   onClick={event=>{selectSolo(event,distance,target);letsRace(event)}}>
-                  Vergleichen <span aria-hidden>{time}</span><ChevronsRight size={18} aria-hidden />
+                  Vergleichen <span aria-hidden>Zuletzt {time}</span><ChevronsRight size={18} aria-hidden />
                 </Link> :
                 <Link to={'/races?'+race} onClick={letsRace} className="aero-cta"><Play size={16} fill="currentColor" aria-hidden /> Zum Rennen <ChevronsRight size={18} aria-hidden /></Link>}
             </div>

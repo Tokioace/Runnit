@@ -79,16 +79,26 @@ test('full 60 m rankings and fresh owner consent require separate authenticated 
       body:JSON.stringify({p_limit:limit,p_metric:'times',p_distance_m:distance})
     })
   const client=await load(candidate)
-  const select=read('src/hooks/useRunnerHistory.ts').match(/from\('ghost_run_sessions'\)\s*\.select\('([^']+)'\)/)[1]
+  const training='id,user_id,created_at,target_distance_m,run_state,elapsed_ms,observed_distance_m,steps_count,motion_permission,motion_samples,max_speed_mps,motion_gaps,interrupted'
+  const projections=Array.from(read('src/hooks/useRunnerHistory.ts').matchAll(/from\('ghost_run_sessions'\)\s*\.select\('([^']+)'\)/g),m=>m[1])
+  assert.deepEqual(projections,[training+',max_accel_mps2',training])
   const history=new URL('https://runnit-preview.invalid/rest/v1/ghost_run_sessions')
-  history.search=new URLSearchParams({select,user_id:'eq.00000000-0000-4000-8000-000000000953',
-    order:'created_at.desc,id.desc',limit:'150',target_distance_m:'in.(50,60,100)'})
-  const response=await client.offlineFetch(history,{headers:{apikey:key,authorization:'Bearer '+access_token,
-    'X-Client-Info':'runnit/sprint-60-v1'}})
-  const runs=await response.json()
-  assert.deepEqual(runs.map(r=>[r.target_distance_m,r.elapsed_ms,r.motion_gaps,r.interrupted]),[
-    [60,8120,0,false],[75,12340,0,false]
-  ])
+  const fetchHistory=(select,extra={})=>{
+    history.search=new URLSearchParams({select,user_id:'eq.00000000-0000-4000-8000-000000000953',
+      order:'created_at.desc,id.desc',limit:'150',target_distance_m:'in.(50,60,100)',...extra})
+    return client.offlineFetch(history,{headers:{apikey:key,authorization:'Bearer '+access_token,
+      'X-Client-Info':'runnit/sprint-60-v1'}})
+  }
+  for(const select of projections){
+    const runs=await (await fetchHistory(select)).json()
+    assert.deepEqual(runs.map(r=>[r.target_distance_m,r.elapsed_ms,r.motion_gaps,r.interrupted]),[
+      [60,8120,0,false],[75,12340,0,false]
+    ])
+    for(const row of runs){
+      assert.deepEqual(Object.keys(row),select.split(','))
+      assert.equal(row.max_accel_mps2,select===training?undefined:2)
+    }
+  }
   assert.equal(client.hasFullBoard(),false)
   const preview=await (await request(client,3)).json()
   assert.equal(preview[0].username,'NeonRush')
@@ -121,6 +131,13 @@ test('full 60 m rankings and fresh owner consent require separate authenticated 
     await assert.rejects(request(isolated,limit,distance,bearer))
     assert.equal(isolated.hasFullBoard(),false)
     assert.throws(isolated.assertOfflineAccount)
+  }
+  for(const select of [training+',*',training.replace('motion_gaps,interrupted','interrupted,motion_gaps'),
+    training.replace('motion_gaps,interrupted','max_accel_mps2')]){
+    await assert.rejects(fetchHistory(select))
+  }
+  for(const extra of [{limit:'200'},{target_distance_m:'in.(50,60,75,100)'},{run_state:'eq.finished'}]){
+    await assert.rejects(fetchHistory(training,extra))
   }
   writeFileSync(join(root,'scripts',fixture),read('scripts/'+fixture)+'\n')
   assert.throws(()=>withAccountSimulator(root,()=>{}),/Unexpected account simulator source/)

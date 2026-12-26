@@ -135,15 +135,22 @@ async function checkHomeJourney(context,errors){
       })
       assert.ok(await view.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Overflow on '+scene+' '+width)
       if(scene==='home'||scene==='comparison'){
+        await captureGhost(view,'aero-'+scene+'-'+width)
         const button=view.locator(scene==='home'?'.sr-compare':'.sr-clear-time')
-        assert.ok(await button.evaluate(el=>{
+        const hit=await button.evaluate(el=>{
           const box=el.getBoundingClientRect()
-          return box.height>=43.99 && box.width>=43.99 && box.bottom<=innerHeight+1 &&
-            box.left>=0 && box.right<=innerWidth+1 && el.scrollWidth<=el.clientWidth+1 &&
-            el.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2)) &&
-            (!el.classList.contains('sr-clear-time') || [box.top+1,box.bottom-1].every(y=>
-              el.contains(document.elementFromPoint(box.x+box.width/2,y))))
-        }),'Comparison control at '+scene+' '+width)
+          const x=box.x+box.width/2, y=box.y+box.height/2
+          const points=[[x,y]]
+          if(el.classList.contains('sr-clear-time'))
+            points.push([x,box.top+1],[x,box.bottom-1],[box.left+1,y],[box.right-1,y])
+          return {width:box.width,height:box.height,
+            visible:box.top>=0&&box.bottom<=innerHeight+1&&box.left>=0&&box.right<=innerWidth+1,
+            fits:el.scrollWidth<=el.clientWidth+1,
+            blocked:points.filter(([px,py])=>!el.contains(document.elementFromPoint(px,py)))}
+        })
+        assert.ok(hit.height>=43.99 && hit.width>=43.99 && hit.visible && hit.fits && !hit.blocked.length,
+          'Comparison control at '+scene+' '+width+' '+JSON.stringify(hit))
+        continue
       }
       if(scene==='comparison-start'||scene==='comparison-large'){
         assert.ok(await view.locator('.st-personal-time').evaluate(el=>{
@@ -263,16 +270,26 @@ async function checkHomeJourney(context,errors){
       run_state:'finished',elapsed_ms:n===1?7536:7423,target_distance_m:50,observed_distance_m:50,
       steps_count:31,max_speed_mps:9.4,max_accel_mps2:3.4,created_at:new Date(now-n*86400000).toISOString()
     }))
+    const timeFields='id,user_id,created_at,target_distance_m,run_state,elapsed_ms,observed_distance_m,steps_count,motion_permission,motion_samples,max_speed_mps,motion_gaps,interrupted'
+    const reads=[]
     await view.route(/^https:\/\/runnit-preview\.invalid\/rest\/v1\/ghost_run_sessions\?/,route=>{
       const req=route.request()
+      const q=new URL(req.url()).searchParams
       if(req.method()==='GET'&&req.headers().authorization==='Bearer '+owner.access_token&&
-        new URL(req.url()).searchParams.get('user_id')==='eq.'+owner.user.id)return route.fulfill({json:runs})
+        q.get('user_id')==='eq.'+owner.user.id){
+        if(q.get('limit')==='150'){
+          reads.push(q.get('select'))
+          if(q.get('select')===timeFields)return route.fulfill({json:runs.map(({max_accel_mps2,...run})=>run)})
+        }
+        return route.fulfill({json:runs})
+      }
       return route.fallback()
     })
     runs[0].interrupted=false
     const home=origin+'/home?distance=50&mode=solo'
     await view.goto(home)
     await view.locator('.sr-cup').waitFor()
+    assert.deepEqual(reads,[timeFields],'Home should read the common training fields directly')
     const days=Math.min(2,new Date(now).getUTCDate()-1)
     assert.ok((await view.locator('.sr-cup').textContent()).includes(days+'/3'))
     assert.equal(await view.locator('.sr-distances [data-finished]').getAttribute('aria-label'),'50 Meter')
@@ -403,8 +420,10 @@ async function checkHomeJourney(context,errors){
     await view.evaluate(k=>localStorage.removeItem(k),localKey)
     // A training without reliable interruption evidence can be opened and
     // repeated. It must not supply a reference to the next sprint.
+    reads.length=0
     await view.goto(origin+'/stats?distance=50')
     await filtered.nth(1).click()
+    assert.deepEqual(reads,[timeFields],'Personal results should read the common training fields directly')
     await view.getByRole('link',{name:'Nochmal',exact:true}).click()
     await view.locator('.sr-race-hero[data-mode=solo]').waitFor()
     assert.equal(await flag.count(),0)

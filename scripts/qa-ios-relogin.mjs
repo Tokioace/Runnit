@@ -31,9 +31,19 @@ function checkHistoryRead(req,url,duels=false){
   assert.equal(q.get('limit'),'150')
   assert.equal(q.size,5)
   assert.equal(q.get(duels?'duels.target_distance_m':'target_distance_m'),'in.(50,60,100)')
-  assert.equal(q.get('select'),duels?
-    'duel_id,user_id,time_ms,steps_count,distance_m,created_at,max_speed_mps,max_accel_mps2,metrics_json,duels!inner(target_distance_m)':
-    'id,user_id,created_at,target_distance_m,run_state,elapsed_ms,observed_distance_m,steps_count,motion_permission,motion_samples,max_speed_mps,motion_gaps,interrupted,max_accel_mps2')
+  if(duels){
+    assert.equal(q.get('select'),'duel_id,user_id,time_ms,steps_count,distance_m,created_at,max_speed_mps,max_accel_mps2,metrics_json,duels!inner(target_distance_m)')
+    return
+  }
+  const training='id,user_id,created_at,target_distance_m,run_state,elapsed_ms,observed_distance_m,steps_count,motion_permission,motion_samples,max_speed_mps,motion_gaps,interrupted'
+  const select=q.get('select')
+  assert.ok(select===training || select===training+',max_accel_mps2')
+  return select.split(',')
+}
+
+function trainingRows(req,url,runs){
+  const columns=checkHistoryRead(req,url)
+  return runs.map(row=>Object.fromEntries(columns.map(name=>[name,row[name]])))
 }
 
 // Separate from the simulator transport. Advance only the new WebView clock,
@@ -83,9 +93,9 @@ function afterPause(original,runs,rejected,outages){
       return {json:[]}
     }
     assert.equal(url.pathname,'/rest/v1/ghost_run_sessions')
-    checkHistoryRead(req,url)
+    const json=trainingRows(req,url,runs)
     profiles++
-    return {json:runs}
+    return {json}
   }
   function stored(raw){
     const value=JSON.parse(raw??'null')
@@ -149,9 +159,9 @@ export async function reloginAccount(original){
       return {json:[]}
     }
     if(path==='/rest/v1/ghost_run_sessions'){
-      checkHistoryRead(req,url)
+      const json=trainingRows(req,url,runs)
       profiles++
-      return {json:runs}
+      return {json}
     }
     const reply=await offlineFetch(req.url(),{method:req.method(),headers:h,body:req.postData()})
     if(path==='/rest/v1/users'&&reply.ok)consents++
