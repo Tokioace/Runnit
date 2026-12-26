@@ -27,7 +27,7 @@ body:has(.demo-dialog[open]) {overflow:hidden}
 .sr-preview>footer p {width:100%;font-size:.87rem;color:white;text-shadow:0 2px 3px #011525}
 .sr-preview>footer button {flex:1 1 124px;padding:7px 10px}
 .sr-preview>footer svg {width:18px;flex-shrink:0}
-/* Leave room for the Solo shortcut next to both film controls. */
+/* One full-width Solo action above the three demo controls. */
 .dark .sr-preview[data-sprint=finished] .demo-verdict[data-guest] {
   container-type:inline-size;gap:6px;padding:12px 10px 24px;
 }
@@ -37,13 +37,19 @@ body:has(.demo-dialog[open]) {overflow:hidden}
 .demo-verdict[data-guest] .sr-speedtype {width:43%}
 .demo-verdict[data-guest] .sr-speedtype svg {margin-left:auto}
 .dark .sr-preview[data-sprint=finished]>footer[data-guest] {
-  display:grid;grid-template-columns:1.17fr .93fr 1fr;gap:7px;
+  display:grid;container-type:inline-size;grid-template-columns:1.08fr 1.02fr .9fr;
 }
 .sr-preview>footer[data-guest] :is(p,.demo-slow) {grid-column:1/-1}
-.sr-preview>footer[data-guest] .aero-button {
-  min-width:0;padding:6px 3px;gap:4px;font-size:clamp(.88rem,3.8vw,1rem);overflow-wrap:anywhere;
+.sr-preview>footer[data-guest] .demo-solo {
+  font-size:min(1.08rem,7cqi);gap:.35em;white-space:nowrap;
 }
-@media(max-width:360px) {
+.demo-solo span span {text-transform:none}
+.sr-preview>footer .demo-solo svg {width:1.1em;height:1.1em;stroke-width:3}
+.sr-preview>footer[data-guest] .aero-button {
+  min-width:0;padding:6px 3px;gap:4px;font-size:min(.95rem,6cqi);white-space:nowrap;
+}
+/* In landscape the controls occupy only the right column. */
+@container(max-width:350px) {
   .sr-preview>footer[data-guest] .aero-button svg {display:none}
 }
 .dark .sr-preview .runnit-ghost-timer,.dark .sr-preview .runnit-ghost-distance {order:0}
@@ -320,6 +326,10 @@ body:has(.demo-dialog[open]) {overflow:hidden}
   .sr-preview[data-photo=true] .gt-split {position:absolute;left:3vw;bottom:calc(42px + env(safe-area-inset-bottom));width:38vw}
   .dark .sr-preview[data-sprint=finished] {column-gap:18px}
   .sr-preview[data-sprint=finished] .demo-verdict h1 {font-size:1.76rem}
+  .sr-preview[data-sprint=finished] .demo-finish:has(.demo-verdict[data-guest]) {margin-top:0}
+  .dark .sr-preview[data-sprint=finished] .demo-verdict[data-guest] {padding-block:6px 18px}
+  .dark .sr-preview[data-sprint=finished] .demo-verdict[data-guest] h1 {font-size:min(1.4rem,9.5cqi)}
+  .sr-preview .demo-verdict[data-guest]~.demo-board {font-size:1rem;padding-block:3px}
   .sr-preview[data-trial=loss][data-sprint=finished] .demo-finish {margin-top:0}
   .sr-preview[data-trial=loss][data-sprint=finished] .demo-verdict h1 {font-size:1.42rem}
   .sr-preview[data-sprint=finished] .demo-verdict::before {left:-7px}

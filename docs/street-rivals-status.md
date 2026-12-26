@@ -4,6 +4,12 @@ Stand 26. Dezember 2026 · Einstieg und Kontoverlauf · Branch `experiment/runni
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Vom Demo-Ziel zum ersten Solo
+
+Im [Browserlauf auf 187084ce](https://github.com/Tokioace/Runnit/actions/runs/52005549194/job/160795570502) blieb die Demo bei beiden simulierten Unterbrechungen bei 0,34 s stehen. Zwischen Schuhschatten und Fortschrittsbalken lagen auf 320 × 568 bei 100 % Schrift 38,08 CSS-Pixel, bei 125 % noch 18,80. In den [Zielbildern](https://github.com/Tokioace/Runnit/actions/runs/52005549194/artifacts/17935425519) führte die leuchtende Taste erneut in eine Simulation.
+
+Aus der Gastdemo führt jetzt die Haupttaste mit der gewählten Distanz zur Solo-Auswahl. Darunter bleiben Reaktion, Zeitlupe und Replay erreichbar. Wer kurz Ghost oder 1v1 anschaut und zum Solo zurückkehrt, behält den Einstieg. Die Anmeldung zeigt die Distanz. Ein Gast kann dort erkennbar zu Home zurückkehren. Die [Bedienprobe](street-qa.md#vom-demo-ziel-zum-ersten-solo) prüft den Weg mit einer simulierten Anmeldung. Ob dadurch mehr Menschen tatsächlich starten oder wiederkommen, ist offen.
+
 ## Gastdemo nach App-Wechsel
 
 Im [Browserlauf auf 2cf41291](https://github.com/Tokioace/Runnit/actions/runs/52002609828/job/160786165884) betrug der Abstand vom Schuhschatten zum Balken bei 125 % Schrift 6,67 CSS-Pixel. Die Meterangaben reichten noch in den Bereich des Schuhs. Im separaten 50-m-Folgelauf mit 7,179 s Vergleichszeit blieben nach Abbruch der erste Ghost und die Anzahl der Schreibversuche erhalten. Die Ortung stoppte.
@@ -60,7 +66,7 @@ Im 100-m-Lauf war in der Seitenansicht direkt hinter dem weißen Zielstrich noch
 
 Im [Browserlauf auf 2cb15d47](https://github.com/Tokioace/Runnit/actions/runs/51968574744/job/160677968123) erschien beim Wechsel von 60 auf 100 m noch der alte Anmeldelink. Nach dem sichtbaren Wechsel des Distanzschalters müssen Tastenauswahl und Ziel übereinstimmen. Lokal erreichte eine simulierte Anmeldung über alle drei Distanzen die jeweilige Sprintvorbereitung ohne GPS-Abfrage. Für „Zum Solo“ steht bei vergrößerter Schrift etwas mehr Platz zur Verfügung.
 
-Am Ziel einer Demo von der Gast-Startseite führt „Zum Solo“ zur Vorbereitung über die gewählte Distanz. Das X führt zu Home. Auch nach einer vorherigen 1v1-Auswahl bleibt es beim Solo. Die Anmeldung ist eine eigene Entscheidung. Simulation und echte Laufzeiten bleiben getrennt. Die Auswahl überlebt eine erneute Vorschau und eine Änderung der Distanz im Solo-Menü. Die [Bedienprobe](street-qa.md#von-der-stadion-demo-zum-solo) prüft den Anmeldeweg bis zur Übergabe des Ziels.
+Das X der Gastdemo führt zu Home. Auch nach einer vorherigen 1v1-Auswahl bleibt es beim Solo. Die Anmeldung ist eine eigene Entscheidung. Simulation und echte Laufzeiten bleiben getrennt. Die Auswahl überlebt eine erneute Vorschau und eine Änderung der Distanz im Solo-Menü. Die [Bedienprobe](street-qa.md#von-der-stadion-demo-zum-solo) prüft den Anmeldeweg bis zur Übergabe des Ziels.
 
 In der Seitenansicht folgen Bodenmarkierungen und Ziellinie der simulierten Strecke. Die Ziellinie berücksichtigt den verkürzt dargestellten Abstand. Bei reduzierter Bewegung stehen die Markierungen still bzw. entfallen. Der Schuhschatten folgt den Stützphasen der beiden vorberechneten Modelle. Die separate 3D-Kamera behält die eigenen Schatten. Der lokale Vergleich umfasste für Zak und Zoe je 96 Phasen. Der Browser prüfte die beiden festen Posen auf vier Bildschirmgrößen. Echte Bildzeiten und Wiederkehr sind offen.
 

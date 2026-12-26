@@ -391,7 +391,11 @@ export function SprintMenu({userId,sessionSignal,preview,reportSprint,comparison
   // should affect Home. A manual selection replaces this history state.
   const {state}=useLocation();
   const previewOnly=state?.tourPreview===true;
-  const fromDemoSolo=!preview && !userId && mode.id==='solo' && state?.fromDemoSolo===true;
+  // Keep the guest's entry point while exploring modes. Only Solo uses its invitation.
+  const fromGuestDemo=!preview && !userId && state?.fromDemoSolo===true;
+  const fromDemoSolo=fromGuestDemo && mode.id==='solo';
+  const pickerNavigation={replace:true,preventScrollReset:true,
+    state:fromGuestDemo?{inPageChoice:true,fromDemoSolo:true}:{inPageChoice:true}};
   useEffect(()=>{
     if(!previewOnly)rememberSprint('distance='+distance+'&mode='+mode.id);
   },[distance,mode.id,previewOnly]);
@@ -430,7 +434,8 @@ export function SprintMenu({userId,sessionSignal,preview,reportSprint,comparison
   const prepare = !preview && !live && !!userId;
   const label = prepare ? (firstSolo ? 'Zum Solo-Lauf' : mode.name+' vorbereiten')
     : description?.label ?? (live ? 'Zur Duellkarte' : firstSolo ? 'Solo für Ghost starten' : mode.name+' starten');
-  const hint = description?.hint ?? (firstSolo ? 'Speichere zuerst einen Solo-Lauf als Ghost.' :
+  const hint = description?.hint ?? (fromDemoSolo ? 'Mach deine erste Zeit zum nächsten Ziel.' :
+    firstSolo ? 'Speichere zuerst einen Solo-Lauf als Ghost.' :
     !live && localTime ? <><Ghost size={17} aria-hidden/>Ghost auf diesem Gerät <b>{trainingTime(localTime)}</b></> :
     solo ? 'Vergleiche dein Ergebnis im Ziel.' : mode.hint);
   const start = localOnly && live ?
@@ -438,9 +443,9 @@ export function SprintMenu({userId,sessionSignal,preview,reportSprint,comparison
       aria-busy={checking} disabled={checking || phase === 'offline'} onClick={check}>
       <RefreshCw size={18} aria-hidden/> {checking ? 'Wird geprüft …' : phase === 'offline' ? 'Warte auf Netz' : 'Serverstatus prüfen'}
     </button> : <Link className={userId||live||fromDemoSolo?'aero-cta':'sr-demo-link'} to={userId ? href : '/login?next='+encodeURIComponent(href)}
-    onClick={solo?.start} aria-describedby={localOnly?'sr-local-sprint':solo?'sr-solo-comparison':undefined}>
+    onClick={solo?.start} aria-describedby={localOnly?'sr-local-sprint':solo?'sr-solo-comparison':fromDemoSolo?'sr-demo-goal':undefined}>
     {prepare ? <Crosshair size={18} aria-hidden /> : <Play size={18} fill="currentColor" aria-hidden />}
-    {userId ? label : 'Zum Rennen anmelden'} <ChevronsRight aria-hidden />
+    {userId ? label : fromDemoSolo ? 'Für Solo anmelden' : 'Zum Rennen anmelden'} <ChevronsRight aria-hidden />
   </Link>;
   return <main className="aero-page sr-races" data-city={cityMode || undefined}>
     <div className="aero-wrap">
@@ -470,15 +475,14 @@ export function SprintMenu({userId,sessionSignal,preview,reportSprint,comparison
             </h2>
             <SprintNumber distance={distance}/>
             <SprintPicker distance={distance} select={d => {
-              if(!(solo||fromDemoSolo) || d!==distance)setParams({distance:String(d),mode:mode.id},
-                {replace:true,preventScrollReset:true,state:fromDemoSolo?{inPageChoice:true,fromDemoSolo:true}:{inPageChoice:true}});
+              if(!(solo||fromDemoSolo) || d!==distance)setParams({distance:String(d),mode:mode.id},pickerNavigation);
             }}/>
           </div>
           <div className="sr-race-setup">
             <h2 className="sr-only">Rennmodus</h2>
             <div className="sr-race-picks" role="group" aria-label="Rennmodus">
               {modes.map(m => <button key={m.id} aria-pressed={mode===m} onClick={() => {
-                if(!(solo||fromDemoSolo) || mode!==m)setParams({distance:String(distance),mode:m.id},{replace:true,preventScrollReset:true,state:{inPageChoice:true}});
+                if(!(solo||fromDemoSolo) || mode!==m)setParams({distance:String(distance),mode:m.id},pickerNavigation);
               }}>
                 <m.icon size={24} aria-hidden />{m.name}
               </button>)}
@@ -487,7 +491,7 @@ export function SprintMenu({userId,sessionSignal,preview,reportSprint,comparison
             {!preview && !live && userId && sessionSignal && !sessionSignal.aborted ?
               <GhostReplayEntry key={raceSessionKey({id:userId,sessionSignal})+mode.id+distance}
                 userId={userId} session={sessionSignal} distance={distance} run={run} verify={verify} refresh={refresh} hint={localOnly?null:hint}/> :
-              !localOnly && <p aria-live="polite"><span>{hint}</span></p>}
+              !localOnly && <p id={fromDemoSolo?'sr-demo-goal':undefined} aria-live="polite"><span>{hint}</span></p>}
             {preview ? preview.actions({...choice,start}) : practiceActions({...choice,start},fromDemoSolo)}
             <p><ShieldCheck size={18} aria-hidden /> {cityMode ? 'Simulation · Ohne GPS und Wertung'
               : 'Mindestens '+(distance+MIN_RUNOUT_M)+' m freie Bahn einplanen.'}</p>

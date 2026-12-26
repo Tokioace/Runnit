@@ -1,10 +1,16 @@
 # Lokale Abnahme für Street Rivals
 
+## Vom Demo-Ziel zum ersten Solo
+
+1. Bei 50 m „Zum Solo“ während des Laufs gedrückt halten. Erst nach Einblenden der Zieltafel loslassen. Die Demo muss im Ziel bleiben. Mit frischem Tipp „50 m selbst laufen“ wählen. „Reaktion“, „Zeitlupe“ und „Replay“ bleiben darunter. Bei 100 m und 125 % Schrift auf 320 × 568 und 568 × 320 jede Taste in der Mitte treffen können. In `aero-demo-large-100m-*` auf vollständige Wörter, das kleine m und den Abstand zur Zeitkarte achten.
+2. In der Rennwahl bei 50 m kurz 1v1 und bei 60 m Ghost wählen. Bei Rückkehr zu Solo muss „Für Solo anmelden“ vor den Übungen stehen. Für eine direkt geöffnete Solo-Adresse ohne Gastdemo bleibt die gewöhnliche Anmeldung erhalten.
+3. Vor Eingabe der Testdaten die Strecke auf `aero-demo-login-*` und „Als Gast zu Home“ prüfen. Im Anmeldeformular auch zwischen Anmelden und Registrieren wechseln. Nach der Anmeldung müssen Distanz und Auslauf stimmen. Den Weg mit VoiceOver und bei vergrößerter Schrift auf dem Gerät wiederholen.
+
 ## Gastdemo nach App-Wechsel
 
 1. Auf Home als Gast 50 m auswählen. Die Stadion-Demo in der Seitenansicht bei 0,34 s unterbrechen. In der Browserprobe erst die beiden Ereignisse `pause` und `resume` ohne Sichtbarkeitswechsel auslösen, nach manuellem Fortsetzen die wiederhergestellte Seite über `pagehide` und `pageshow` simulieren. Nach jeweils acht weiteren Sekunden müssen Zeit, Distanz und Rückstand unverändert sein. Kein Ergebnis, kein Standortzugriff. Erst nach „Fortsetzen“ darf der Film weiterlaufen.
 2. In `aero-stadium-first-340` und `aero-stadium-first-340-large` auf 320 × 568 zwischen Schuhschatten und gesamter Skala mindestens fünf CSS-Pixel prüfen. Beide Meterangaben neben dem Balken und beide Tasten innerhalb des Bilds halten. Bei 60 m aus der Pause mit Enter „Zum Solo“ wählen. Es folgt die Rennwahl über 60 m ohne Vergleichszeit. Der Pfeil führt zu derselben Distanz auf Home. Das X der Demo führt direkt dorthin.
-3. Die Demo über 50, 60 und 100 m zu Ende spielen. Nach „Zum Solo“ und simulierter Anmeldung die Distanz in der Vorbereitung bestätigen. Im Reaktionstest bei „Ready“ die App wechseln. Bei Rückkehr muss der Start unterbrochen sein, ohne neue Bestzeit oder Krone. Auf dem iPhone auch den Ton nach Unterbrechung während der Ansage und direkt nach „Go“ prüfen.
+3. Die Demo über 50, 60 und 100 m zu Ende spielen. Nach der Wahl des eigenen Laufs und simulierter Anmeldung die Distanz in der Vorbereitung bestätigen. Im Reaktionstest bei „Ready“ die App wechseln. Bei Rückkehr muss der Start unterbrochen sein, ohne neue Bestzeit oder Krone. Auf dem iPhone auch den Ton nach Unterbrechung während der Ansage und direkt nach „Go“ prüfen.
 4. Bei 125 % Schrift den Gleichstand im 60-m-Replay in beiden Ausrichtungen prüfen. Beide Bahnnamen und „Abschnitt“ müssen mit allen Buchstaben auf einer Zeile stehen. Im Hochformat muss der Zeitregler bei Vierteltempo mindestens 88 CSS-Pixel breit bleiben.
 
 ## Überholszene im Replay
@@ -61,8 +67,8 @@
 
 Die Offline-Probe wartet nach dem Wechsel auf 100 m und zurück auf den jeweiligen aktiven Distanzschalter. Den Link jeweils im selben Zustand prüfen. Mit der abgefangenen Testanmeldung müssen 50, 60 und 100 m die richtige Vorbereitung mit 70, 80 bzw. 120 m freier Bahn erreichen. Bei 125 % Schrift in `aero-demo-large-320` alle vier Tasten auf Sichtbarkeit prüfen.
 
-1. Als Gast bei gewähltem 1v1 die Stadion-Demo öffnen. Für 50, 60 und 100 m am Ziel „Zum Solo“ wählen. Das X bleibt der Weg zu Home. „Reaktion testen“ bleibt ohne Anmeldung erreichbar. Der Weg ins Solo darf keine Demozeit als Vergleich übernehmen und keinen Standort anfordern.
-2. In der Solo-Auswahl die hervorgehobene Anmeldung und die freie Bahn inklusive Auslauf prüfen. Bei 60 m die aktive Distanz und Solo erneut wählen, zu 100 m und wieder zurück wechseln. Aus Vorschau und „Zum Solo“ muss die Anmeldung erreichbar bleiben. Erst der Tipp auf „Zum Rennen anmelden“ öffnet den Login mit dem Ziel der jeweiligen Solo-Vorbereitung. Browserbilder siehe `aero-demo-finish-*` und `aero-demo-solo-*`.
+1. Als Gast bei gewähltem 1v1 die Stadion-Demo öffnen. Für 50, 60 und 100 m am Ziel „selbst laufen“ wählen. Das X bleibt der Weg zu Home. „Reaktion“ bleibt ohne Anmeldung erreichbar. Der Weg ins Solo darf keine Demozeit als Vergleich übernehmen und keinen Standort anfordern.
+2. In der Solo-Auswahl die hervorgehobene Anmeldung und die freie Bahn inklusive Auslauf prüfen. Bei 60 m die aktive Distanz und Solo erneut wählen, zu 100 m und wieder zurück wechseln. Aus Vorschau und „Zum Solo“ muss die Anmeldung erreichbar bleiben. Erst der Tipp auf „Für Solo anmelden“ öffnet den Login mit dem Ziel der jeweiligen Solo-Vorbereitung. Browserbilder siehe `aero-demo-finish-*` und `aero-demo-solo-*`.
 3. Bei reduzierter Bewegung die Mitte des Kontaktschattens mit der unteren sichtbaren Schuhkante auf 320, 390, 568 und 844 Pixeln vergleichen. Die erlaubte Abweichung beträgt je Achse zwei CSS-Pixel. Beim Drehen müssen sich Bild und Schatten gemeinsam skalieren.
 4. Bei fehlendem 3D-Modell mit aktivierter Bewegung die beiden Bahnen prüfen. In der Flugphase verschwindet der kleine Kontaktschatten. Die Bodenmarken halten mit der Pause an. Bei Vorsprung, Gleichstand und Rückstand die Ziellinie prüfen. Am Gerät zusätzlich das Umschalten bei reduzierter Bewegung und die Bildzeiten beobachten.
 

@@ -1,6 +1,6 @@
 import { lazy, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { Crown, Trophy, Volume2, VolumeX, Clapperboard, Camera, Pause, Play, RotateCcw, X, Zap } from 'lucide-react'
+import { ChevronsRight, Crown, Trophy, Volume2, VolumeX, Clapperboard, Camera, Pause, Play, RotateCcw, X, Zap } from 'lucide-react'
 import { raceSoundAllowed, sharedRaceAudioContext } from '../../lib/arcadeRaceAudio'
 import { startCall, announce } from '../motion/announcer'
 import { requestedSprint } from '../../lib/sprintDistance'
@@ -239,7 +239,9 @@ function Playback({distance,path,userId,exit,trial}:PreviewProps & {exit:()=>voi
   const end=3000+runMs+reaction
   // A paused scrub can inspect the precise finish frame without leaving the film.
   const finished=time>=end&&!(photo&&paused)
-  const offerSolo=guestDemo||(finished&&!trial&&!path&&state?.fromPicker===true&&state.fromSoloPicker===true)
+  const pressedAtFinish=useRef<boolean>()
+  const guestFinish=guestDemo&&finished
+  const returnToSolo=finished&&!trial&&!path&&state?.fromPicker===true&&state.fromSoloPicker===true
   const counting=time<3000
   const countdownVoice=useRef<()=>void>()
   useLayoutEffect(()=>{
@@ -324,7 +326,19 @@ function Playback({distance,path,userId,exit,trial}:PreviewProps & {exit:()=>voi
     if(trial)trial.mute(!sound)
     else enable(!sound)
   }
-  return <section onPointerDown={()=>{if(sound&&!finished)primeStadium()}} className="sr-preview" data-trial={outcome} data-sprint={phase} data-paused={paused} data-photo={photo&&!finished} aria-label={trial?"Ghost-Duell":"Rennvorschau"}>
+  // Only the distance crosses into the picker. Replace the control at
+  // the finish so a finger held over the old layout can't select it.
+  const soloButton=(guestDemo||returnToSolo)&&<button key={finished?'solo':'solo-preview'}
+    className={guestFinish?'aero-cta demo-slow demo-solo':'aero-button'}
+    aria-label={guestFinish?undefined:'Zum Solo über '+distance+' m'}
+    aria-description={guestDemo?'Öffnet die Rennwahl. Zum Laufen ist eine Anmeldung nötig.':undefined}
+    onClick={guestDemo?()=>go('/races?mode=solo&distance='+distance,{replace:true,state:{fromDemoSolo:true}}):exit}>
+    {guestFinish?<><span>{distance} <span>m</span> selbst laufen</span><ChevronsRight aria-hidden/></>:'Zum Solo'}
+  </button>
+  return <section onPointerDown={event=>{
+    if(event.isPrimary)pressedAtFinish.current=finished
+    if(sound&&!finished)primeStadium()
+  }} className="sr-preview" data-trial={outcome} data-sprint={phase} data-paused={paused} data-photo={photo&&!finished} aria-label={trial?"Ghost-Duell":"Rennvorschau"}>
     <header>
       <Wordmark/>
       <button className="aero-button demo-sound" aria-label="Stadionton" aria-pressed={sound} disabled={!soundAllowed}
@@ -419,7 +433,16 @@ function Playback({distance,path,userId,exit,trial}:PreviewProps & {exit:()=>voi
       </div>}
       {sprintClock?<div className="demo-range">{range}</div>:range}
     </>}
-    <footer data-guest={guestDemo&&finished||undefined} data-guest-solo={guestDemo&&!finished||undefined}>
+    <footer data-guest={guestFinish||undefined} data-guest-solo={guestDemo&&!finished||undefined}
+      onClickCapture={event=>{
+        // A touch release can be retargeted to a different button under the finger.
+        // Keyboard and assistive activation have no preceding pointer press.
+        if(event.detail>0&&finished&&pressedAtFinish.current===false){
+          event.preventDefault()
+          event.stopPropagation()
+        }
+        pressedAtFinish.current=undefined
+      }}>
       <p>{trial?finished?<span className="gt-total">
         {!challenge&&<span className="gt-medals">
           <span aria-hidden="true">{ghosts.map(({name},i)=><Crown key={name} size={14} fill={i<trial.crowns?'currentColor':'none'}/>)}</span>
@@ -430,24 +453,20 @@ function Playback({distance,path,userId,exit,trial}:PreviewProps & {exit:()=>voi
       </span>:photo?'Zielsprint · 0,25×':'Simulation · Gleiches Tempo ab dem Start':
         (path?'Zeitraffer · ':'')+'Ohne GPS · Keine Wertung oder Speicherung'}</p>
       {finished&&trial&&<button className="aero-cta demo-slow" onClick={trial.retry}><RotateCcw/> Revanche</button>}
-      {guestDemo&&finished&&<button key="challenge" className="aero-cta demo-slow" onClick={()=>{
+      {guestFinish&&soloButton}
+      {guestFinish&&<button key="challenge" className="aero-button" aria-label="Reaktion testen" onClick={()=>{
         go('/demo?distance='+distance+'&duel=1',{replace:true,state:{fromGuestHome:true,demoMuted:!sound}})
-      }}><Zap fill="currentColor" aria-hidden/>Reaktion testen</button>}
+      }}><Zap fill="currentColor" aria-hidden/>Reaktion</button>}
       {finished&&!path&&<button className={trial||guestDemo?'aero-button':'aero-cta demo-slow'} onClick={()=>{setStadium(true);seek(finishClip,true)}}>
         <Clapperboard/> {trial||guestDemo?'Zeitlupe':'Zielsprint in Zeitlupe'}
       </button>}
       {/* A press begun on Pause must not activate Replay on release after the finish. */}
       {!entry&&!(trial&&finished)&&(finished?<button key="replay" className={path?'aero-cta':'aero-button'} onClick={()=>seek(0,false)}><RotateCcw/>{guestDemo?'Replay':'Nochmal ansehen'}</button>
         :<button key="pause" className="aero-button" onClick={()=>{trial?.stopGo();pause(!paused)}}>{paused?<><Play/>Fortsetzen</>:<><Pause/>Pause</>}</button>)}
-      {/* Only carry the distance. A press on the running layout must
-          not follow the button when the finish controls replace it. */}
-      {offerSolo?<button key={finished?'solo':'solo-preview'} className="aero-button" aria-label={'Zum Solo über '+distance+' m'}
-        aria-description={guestDemo?'Öffnet die Rennwahl. Zum Laufen ist eine Anmeldung nötig.':undefined}
-        onClick={guestDemo?()=>go('/races?mode=solo&distance='+distance,{replace:true,state:{fromDemoSolo:true}}):exit}>
-        Zum Solo
-      </button>:trial&&!finished&&!photo?<button className="aero-button" onClick={()=>{trial.stopGo();seek(end,false)}}>
+      {!guestFinish&&soloButton}
+      {!soloButton&&(trial&&!finished&&!photo?<button className="aero-button" onClick={()=>{trial.stopGo();seek(end,false)}}>
         Zum Ergebnis
-      </button>:<button className="aero-button" onClick={trial&&!challenge?trial.choose:exit}>{trial?.rival?(state?.fromChat?'Zum Chat':state?.fromMap?'Zur Karte':state?.fromSetup?'Zur Rennwahl':trial.rival.ranking?'Zur Rangliste':'Zum Profil'):trial?.rematch?'Zum Verlauf':trial?'Ghost wählen':state?.fromGuestHome?'Zurück zu Home':state?.fromMap?'Zur Karte':'Zurück zur Auswahl'}</button>}
+      </button>:<button className="aero-button" onClick={trial&&!challenge?trial.choose:exit}>{trial?.rival?(state?.fromChat?'Zum Chat':state?.fromMap?'Zur Karte':state?.fromSetup?'Zur Rennwahl':trial.rival.ranking?'Zur Rangliste':'Zum Profil'):trial?.rematch?'Zum Verlauf':trial?'Ghost wählen':state?.fromGuestHome?'Zurück zu Home':state?.fromMap?'Zur Karte':'Zurück zur Auswahl'}</button>)}
     </footer>
   </section>
 }

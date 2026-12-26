@@ -119,6 +119,36 @@ async function captureGhost(page,name){
   }finally{await session.detach()}
 }
 
+// Split a real Chromium gesture around a history response or finish frame.
+// A normal tap() would release immediately, before the layout changes.
+async function hold(button,input,during,release='touchEnd'){
+  const view=button.page()
+  if(input==='mouse'){
+    await button.hover()
+    await view.mouse.down()
+    try{await during()}finally{await view.mouse.up()}
+    return
+  }
+  await button.scrollIntoViewIfNeeded()
+  const point=await button.evaluate(el=>{
+    const r=el.getBoundingClientRect()
+    window.soloGesture=[]
+    for(const type of ['pointerdown','pointerup','pointercancel','click']){
+      el.addEventListener(type,event=>window.soloGesture.push([type,event.pointerType]),{once:true})
+    }
+    return {x:r.x+r.width/2,y:r.y+r.height/2,id:1}
+  })
+  const touch=await view.context().newCDPSession(view)
+  try{
+    await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]})
+    try{
+      // No animation-frame polling while the demo clock is paused.
+      assert.deepEqual(await view.evaluate(()=>window.soloGesture),[['pointerdown','touch']])
+      await during()
+    }finally{await touch.send('Input.dispatchTouchEvent',{type:release,touchPoints:[]})}
+  }finally{await touch.detach()}
+}
+
 // Same offline application and intercepted account as the other checks.
 // The guest can sample the stadium without requesting any sensor or login.
 async function checkHomeJourney(context,errors){
@@ -391,34 +421,6 @@ async function checkHomeJourney(context,errors){
     const home=origin+'/home?distance=50&mode=solo'
     const compare=view.locator('.sr-compare')
     const headline=view.locator('.sr-event-title h2')
-    // Playwright tap() releases immediately. Split Chromium's touch gesture
-    // around the intercepted response, keeping the original contact point.
-    async function hold(button,input,during,release='touchEnd'){
-      if(input==='mouse'){
-        await button.hover()
-        await view.mouse.down()
-        try{await during()}finally{await view.mouse.up()}
-        return
-      }
-      await button.scrollIntoViewIfNeeded()
-      const point=await button.evaluate(el=>{
-        const r=el.getBoundingClientRect()
-        window.soloGesture=[]
-        for(const type of ['pointerdown','pointerup','pointercancel','click']){
-          el.addEventListener(type,event=>window.soloGesture.push([type,event.pointerType]),{once:true})
-        }
-        return {x:r.x+r.width/2,y:r.y+r.height/2,id:1}
-      })
-      const touch=await context.newCDPSession(view)
-      try{
-        await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]})
-        try{
-          await view.waitForFunction(()=>window.soloGesture.length>0)
-          assert.deepEqual(await view.evaluate(()=>window.soloGesture),[['pointerdown','touch']])
-          await during()
-        }finally{await touch.send('Input.dispatchTouchEvent',{type:release,touchPoints:[]})}
-      }finally{await touch.detach()}
-    }
     async function assertFreeSolo(){
       await view.locator('.sr-race-hero[data-mode=solo]').waitFor()
       assert.equal(await view.locator('#sr-solo-comparison').count(),0)
@@ -756,6 +758,38 @@ async function checkSprintClock(page,distance){
   assert.deepEqual(layout,{metres:distance+' m',separate:true,fits:true,clear:true})
 }
 
+async function checkGuestFinish(page,distance){
+  const footer=page.locator('footer[data-guest]')
+  const action=footer.getByRole('button',{name:distance+' m selbst laufen',exact:true})
+  await action.waitFor()
+  const layout=await footer.evaluate(async el=>{
+    await document.fonts.ready
+    const buttons=[...el.querySelectorAll('button')]
+    if(buttons.length!==4)return {count:buttons.length}
+    const [solo,reaction,slow,replay]=buttons
+    const boxes=buttons.map(b=>b.getBoundingClientRect())
+    const [main,left,middle,right]=boxes
+    const icon=replay.querySelector('svg')
+    return {
+      primary:solo.matches('.aero-cta.demo-slow.demo-solo') && main.left<=left.left+1 &&
+        main.right>=right.right-1 && boxes.slice(1).every(r=>r.top>=main.bottom),
+      secondary:[reaction.getAttribute('aria-label'),slow.textContent.trim(),replay.textContent.trim()],
+      replayIcon:!!icon && (el.clientWidth<=350 || icon.getBoundingClientRect().width>0),
+      separate:left.right<=middle.left && middle.right<=right.left,
+      fits:buttons.every((b,i)=>{
+        const r=boxes[i]
+        return r.height>=44 && r.width>=44 && r.left>=0 && r.top>=0 && r.right<=innerWidth+1 &&
+          r.bottom<=innerHeight+1 && b.scrollWidth<=b.clientWidth+1 && b.scrollHeight<=b.clientHeight+1 &&
+          b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+      })
+    }
+  })
+  assert.deepEqual(layout,{primary:true,secondary:['Reaktion testen','Zeitlupe','Replay'],replayIcon:true,separate:true,fits:true},
+    'Guest finish at '+distance+' m, '+page.viewportSize().width+' px')
+  assert.ok(await footer.getByRole('button',{name:'Replay',exact:true}).isVisible())
+  return action
+}
+
 // Skip the fictional clock only in this fresh guest context. The earlier
 // guest journey still plays a full race in real time and opens Reaction.
 async function checkDemoToSolo(context,errors){
@@ -777,6 +811,8 @@ async function checkDemoToSolo(context,errors){
       return route.fallback()
     return route.fulfill({json:{...owner,expires_in:3600,token_type:'bearer',user:{...owner.user,email:fixture}}})
   })
+  const login=page.getByRole('link',{name:'Für Solo anmelden',exact:true})
+  const genericLogin=page.getByRole('link',{name:'Zum Rennen anmelden',exact:true})
   for(const [distance,width,height] of [[50,320,568],[60,390,844],[100,844,390]]){
     await page.setViewportSize({width,height})
     await page.goto(origin+'/home?mode=live&distance='+distance)
@@ -787,8 +823,9 @@ async function checkDemoToSolo(context,errors){
     await page.locator('.sr-demo').tap()
     const solo=page.getByRole('button',{name:'Zum Solo über '+distance+' m',exact:true})
     const finished=page.locator('.sr-preview[data-sprint=finished]')
-    const finish=async()=>{
+    const finish=async(fromPicker=false)=>{
       await page.locator('.demo-count').waitFor()
+      if(!fromPicker)await solo.waitFor()
       if(distance===50){
         await page.clock.fastForward(3340)
         await page.locator('.runnit-ghost-timer').filter({hasText:'0,34'}).waitFor()
@@ -855,9 +892,19 @@ async function checkDemoToSolo(context,errors){
         console.log('50 m guest demo held 0.34 s through simulated app pause and page restore without GPS')
         await resume.tap()
         await page.getByRole('button',{name:'Pause',exact:true}).waitFor()
-        await page.clock.fastForward(8000)
-        await finished.waitFor()
+        // The finger stays on the old Solo shortcut as the result replaces it.
+        // No result control may take over this press at its former coordinates.
+        await hold(solo,'touch',async()=>{
+          await page.clock.fastForward(8000)
+          await finished.waitFor()
+          await finished.evaluate(el=>el.addEventListener('click',event=>{
+            if(event.target.closest('button'))window.soloGesture.push(['finish-click',event.pointerType])
+          },{capture:true,once:true}))
+        })
         await page.clock.resume()
+        assert.equal(await page.evaluate(()=>window.soloGesture.some(([type])=>type.endsWith('click'))),false)
+        assert.equal(new URL(page.url()).pathname,'/demo')
+        assert.ok(await finished.isVisible())
       }else if(distance===100){
         // Freeze the chase in front of the bright horizon, then the
         // overtake. Require the actual team mesh, not a loading pose.
@@ -916,17 +963,23 @@ async function checkDemoToSolo(context,errors){
         await page.setViewportSize({width,height})
       }else await page.clock.fastForward(18000)
       await finished.waitFor()
-      await solo.waitFor()
-      if(width===320){
+      const action=fromPicker?solo:await checkGuestFinish(page,distance)
+      if(distance===50||distance===100){
         const style=await page.addStyleTag({content:'html{font-size:125%!important}'})
-        await page.evaluate(()=>document.fonts.ready)
-        await captureGhost(page,'aero-demo-large-'+width)
-        assert.ok(await page.locator('footer[data-guest] button').evaluateAll(buttons=>
-          buttons.length===4&&buttons.every(b=>b.scrollWidth<=b.clientWidth+1&&b.getBoundingClientRect().bottom<=innerHeight+1)))
-        await style.evaluate(el=>el.remove())
+        try{
+          for(const [w,h] of distance===50?[[320,568]]:[[320,568],[568,320]]){
+            await page.setViewportSize({width:w,height:h})
+            assert.deepEqual(await page.evaluate(()=>[innerWidth,innerHeight,getComputedStyle(document.documentElement).fontSize]),[w,h,'20px'])
+            await checkGuestFinish(page,distance)
+            await captureGhost(page,distance===50?'aero-demo-large-320':'aero-demo-large-100m-'+w)
+          }
+        }finally{
+          await style.evaluate(el=>el.remove())
+          await page.setViewportSize({width,height})
+        }
       }
       assert.equal(await page.evaluate(()=>window.locationChecks),0)
-      await solo.tap()
+      await action.tap()
       await page.locator('.sr-race-hero[data-mode=solo]').waitFor()
       const url=new URL(page.url())
       assert.equal(url.pathname,'/races')
@@ -934,13 +987,26 @@ async function checkDemoToSolo(context,errors){
       assert.equal(await page.locator('#sr-solo-comparison').count(),0)
     }
     await finish()
-    const login=page.getByRole('link',{name:'Zum Rennen anmelden'})
     const destination='/ghost-run?mode=solo&distance='+distance
-    assert.equal(await login.getAttribute('href'),'/login?next='+encodeURIComponent(destination))
-    assert.ok(await login.evaluate(el=>el.matches('.sr-race-setup>a.aero-cta')&&
-      el.nextElementSibling?.matches('.sr-practice')&&el.getBoundingClientRect().height>=44&&el.scrollWidth<=el.clientWidth+1))
-    await page.evaluate(()=>document.fonts.ready)
+    async function checkLogin(){
+      assert.equal(await login.getAttribute('href'),'/login?next='+encodeURIComponent(destination))
+      await page.evaluate(()=>document.fonts.ready)
+      assert.ok(await login.evaluate(el=>el.matches('.sr-race-setup>a.aero-cta')&&
+        el.nextElementSibling?.matches('.sr-practice')&&el.getBoundingClientRect().height>=44&&el.scrollWidth<=el.clientWidth+1))
+    }
+    await checkLogin()
     await captureGhost(page,'aero-demo-solo-'+width)
+    if(distance!==100){
+      const modes=page.getByRole('group',{name:'Rennmodus'})
+      const duel=distance===50
+      await modes.getByRole('button',{name:duel?'1v1':'Ghost',exact:true}).tap()
+      await page.locator('.sr-race-hero[data-mode='+(duel?'live':'ghost')+']').waitFor()
+      assert.equal(await login.count(),0)
+      assert.equal(await genericLogin.getAttribute('href'),
+        '/login?next='+encodeURIComponent(duel?'/map?distance=50':'/ghost-run?mode=ghost&distance=60'))
+      await modes.getByRole('button',{name:'Solo',exact:true}).tap()
+      await checkLogin()
+    }
     if(distance===60){
       await page.locator('.sr-race-hero button[aria-pressed=true]').tap()
       await page.locator('.sr-race-setup button[aria-pressed=true]').tap()
@@ -955,13 +1021,25 @@ async function checkDemoToSolo(context,errors){
         assert.ok(await login.evaluate(el=>el.classList.contains('aero-cta')))
       }
       await page.getByRole('link',{name:'Rennvorschau ohne GPS'}).tap()
-      await finish()
+      await finish(true)
+      await checkLogin()
       assert.equal(await page.locator('.sr-practice .aero-cta').count(),0)
     }
     assert.equal(await page.evaluate(k=>localStorage.getItem(k),sessionKey),null)
     assert.equal(await page.evaluate(()=>window.locationChecks),0)
     await login.tap()
     await page.waitForURL(url=>url.pathname==='/login'&&url.searchParams.get('next')===destination)
+    await page.getByRole('button',{name:'Als Gast zu Home',exact:true}).waitFor()
+    await page.getByText('Solo · '+distance+' m',{exact:true}).waitFor()
+    await page.evaluate(()=>document.fonts.ready)
+    await captureGhost(page,'aero-demo-login-'+width)
+    if(distance===60){
+      for(const [name,path] of [['Jetzt registrieren','/register'],['Jetzt anmelden','/login']]){
+        await page.getByRole('link',{name,exact:true}).tap()
+        await page.waitForURL(url=>url.pathname===path&&url.searchParams.get('next')===destination)
+        await page.getByText('Solo · 60 m',{exact:true}).waitFor()
+      }
+    }
     await page.locator('input[type=email]').fill(fixture)
     await page.locator('input[type=password]').fill(testPassword)
     await page.getByRole('button',{name:'Anmelden',exact:true}).tap()
@@ -974,6 +1052,11 @@ async function checkDemoToSolo(context,errors){
     assert.equal(await page.evaluate(()=>window.locationChecks),0)
     await page.evaluate(k=>localStorage.removeItem(k),sessionKey)
   }
+  // The public Solo URL alone must not imply the guest accepted a demo invitation.
+  await page.goto(origin+'/races?mode=solo&distance=100')
+  await genericLogin.waitFor()
+  assert.equal(await login.count(),0)
+  assert.equal(await page.evaluate(()=>window.locationChecks),0)
   console.log('Guest demo: 50/60/100 m Solo selected from 1v1, simulated login reached matching preparation, no comparison or GPS')
 }
 

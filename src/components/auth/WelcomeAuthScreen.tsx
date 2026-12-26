@@ -59,6 +59,7 @@ function authErrorMessage(error: unknown): string {
 
 export default function WelcomeAuthScreen({ signInWithProvider, sendMagicLink, verifyEmailOtp, signIn, signUp, resendSignupConfirmation, loadError, retrySession, onContinueAsGuest, returnPath, initialMode = 'signin' }: Props) {
   const nativeAuth = isNativeAuthRuntime();
+  const soloDistance = returnPath?.match(/^\/ghost-run\?mode=solo&distance=(50|60|100)$/)?.[1];
   const [emailMode, setEmailMode] = useState<EmailMode>('password');
   const resuming = emailMode === 'resume-code';
   const confirming = emailMode === 'confirm-signup' || (resuming && initialMode === 'signup');
@@ -192,7 +193,7 @@ export default function WelcomeAuthScreen({ signInWithProvider, sendMagicLink, v
         </Link>
         <img className="st-brand" src="/street/wordmark.svg" alt="RUNNIT"/>
         <section aria-label={initialMode === 'signup' ? 'Konto registrieren' : 'Bei RUNNIT anmelden'} className="aero-glass st-box">
-          <small>RUNNIT · STREET RIVALS</small>
+          <small>{soloDistance ? `Solo · ${soloDistance} m` : 'RUNNIT · STREET RIVALS'}</small>
           <h1 id="account-page-title" className="aero-title">
             {initialMode === 'signup' ? 'REGISTRIEREN.' : 'ANMELDEN.'}
           </h1>
@@ -353,7 +354,7 @@ export default function WelcomeAuthScreen({ signInWithProvider, sendMagicLink, v
             )}
           </div>}
           <button type="button" className="aero-button" onClick={onContinueAsGuest} disabled={Boolean(pending)}>
-            Als Gast fortfahren
+            {soloDistance ? 'Als Gast zu Home' : 'Als Gast fortfahren'}
           </button>
           <p>Für echte Rennen brauchst du ein Konto.</p>
         </section>
