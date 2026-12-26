@@ -60,3 +60,33 @@ export function accountSprintProfile(races: readonly RaceHistoryItem[], ghosts: 
     duelsByDistance:{50:metrics[50].balance,60:metrics[60].balance,100:metrics[100].balance},
     dna:{speed,acceleration,...tally(duels)}};
 }
+
+// useRunnerHistory already checks ownership, measurement bounds and unique
+// IDs. Include stops and pending results in the daily pause, never in XP.
+// A tied timestamp cannot establish which measurement came last.
+export function homeTraining(races:readonly RaceHistoryItem[], ghosts:readonly StoredGhostSession[], now:number) {
+  const midnight=new Date(now).setHours(0,0,0,0);
+  const targets:Partial<Record<SprintDistance,number>>={};
+  const latest:Partial<Record<SprintDistance,number>>={};
+  if(!Number.isFinite(midnight))return targets;
+  for(const row of races){
+    if(row.archivedPersonal || !isSprintDistance(row.distanceM))continue;
+    const at=Date.parse(row.occurredAt);
+    if(!Number.isFinite(at) || at>=midnight)return {};
+    latest[row.distanceM]=Math.max(latest[row.distanceM]??0,at);
+  }
+  for(const row of ghosts){
+    const d=row.target_distance_m;
+    if(!isSprintDistance(d))continue;
+    const at=Date.parse(row.created_at);
+    if(!Number.isFinite(at) || at>=midnight)return {};
+    const previous=latest[d]??0;
+    if(at<previous)continue;
+    latest[d]=at;
+    if(at>previous && row.run_state==='finished' && row.interrupted===false &&
+       row.id?.trim() && row.id===row.id.trim() && Number.isSafeInteger(row.elapsed_ms) && row.elapsed_ms>0)
+      targets[d]=row.elapsed_ms;
+    else delete targets[d];
+  }
+  return targets;
+}

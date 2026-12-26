@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom';
 import type { SprintDistance } from '../lib/sprintDistance';
 
 type Target = { distance:SprintDistance; ms:number };
+export type SelectSolo = (event:MouseEvent<HTMLAnchorElement>,distance:SprintDistance,ms:number)=>void;
 type Choice = Target & {
   userId:string; session:AbortSignal; page:'/races'|'/ghost-run'; key?:string;
 };
@@ -37,7 +38,7 @@ export function useSoloComparison(user?:{id:string;sessionSignal?:AbortSignal}|n
     return ()=>session?.removeEventListener('abort',clear);
   },[session]);
 
-  const select=(event:MouseEvent<HTMLAnchorElement>,distance:SprintDistance,ms:number)=>{
+  const select:SelectSolo=(event,distance,ms)=>{
     if(!id || !session || session.aborted || !followsLink(event))return;
     choose({distance,ms,userId:id,session,page:'/races'});
   };

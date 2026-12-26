@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { accountSprintProfile } from '../src/lib/accountSprintProfile.ts'
+import { accountSprintProfile, homeTraining } from '../src/lib/accountSprintProfile.ts'
 
 const now = Date.parse('2026-03-10T12:00Z')
 const day = 86400000
@@ -8,6 +8,46 @@ function solo(id,elapsed_ms,daysAgo,target_distance_m=60){
   return {id,created_at:new Date(now-daysAgo*day).toISOString(),target_distance_m,elapsed_ms,run_state:'finished'}
 }
 const race = {id:'duel',completed:true,outcome:'won',occurredAt:new Date(now).toISOString(),timeMs:8200,distanceM:60}
+test('Home offers the latest measured training per distance, not a faster record',()=>{
+  const runs=[50,60,100,75].flatMap(d=>[
+    {...solo('best'+d,7000+d,2,d),interrupted:false},
+    {...solo('last'+d,7536+d,1,d),interrupted:false},
+  ])
+  const targets={50:7586,60:7596,100:7636}
+  assert.deepEqual(homeTraining([],runs,now),targets)
+  assert.deepEqual(homeTraining([],runs.reverse(),now),targets)
+  assert.deepEqual(homeTraining([],runs,NaN),{})
+  assert.deepEqual(homeTraining([{...race,distanceM:75}],runs,now),targets)
+})
+test('Home never fills a gap in the evidence with an older training or a duel',()=>{
+  const older={...solo('best',7541,2),interrupted:false}
+  const current={...solo('last',7777,1),interrupted:false}
+  for(const change of [{interrupted:true},{interrupted:undefined},{interrupted:null},{interrupted:'false'},
+      {run_state:'stopped'},{elapsed_ms:0},{elapsed_ms:0.5},{elapsed_ms:NaN},{id:''},{id:' x '},
+      {created_at:'invalid'},{created_at:older.created_at},{created_at:new Date(now+1).toISOString()}]){
+    assert.deepEqual(homeTraining([],[older,{...current,...change}],now),{})
+    assert.deepEqual(homeTraining([],[{...current,...change},older],now),{})
+  }
+  const duel={...race,occurredAt:current.created_at}
+  assert.deepEqual(homeTraining([duel],[older],now),{})
+  assert.deepEqual(homeTraining([duel],[current],now),{})
+  assert.deepEqual(homeTraining([{...duel,distanceM:100}],[current],now),{60:7777})
+})
+test('a local day matters across distances, even for stopped training and pending duels',()=>{
+  const midnight=new Date(2026,2,29,0,0,0).getTime()
+  const row={...solo('solo',7536,1,50),created_at:new Date(midnight-1).toISOString(),interrupted:false}
+  assert.deepEqual(homeTraining([],[row],midnight-1),{})
+  assert.deepEqual(homeTraining([],[row],midnight),{50:7536})
+  const today=new Date(midnight).toISOString()
+  for(const distance of [50,60,100]){
+    const first={...row,id:'new',target_distance_m:distance,created_at:today}
+    assert.deepEqual(homeTraining([],[row,first],midnight),{})
+    assert.deepEqual(homeTraining([],[row,{...first,run_state:'stopped',elapsed_ms:null}],midnight),{})
+    for(const completed of [true,false]){
+      assert.deepEqual(homeTraining([{...race,distanceM:distance,occurredAt:today,completed}],[row],midnight),{})
+    }
+  }
+})
 test('active balances and DNA count only matching completed sprints',()=>{
   const data = accountSprintProfile([
     race, {...race,id:'draw',outcome:'tie'}, {...race,id:'loss',distanceM:50,outcome:'lost'},

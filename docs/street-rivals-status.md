@@ -4,6 +4,10 @@ Stand 26. Dezember 2026 · Einstieg und Kontoverlauf · Branch `experiment/runni
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Folgelauf auf Home
+
+An einem neuen Lauftag kann „Vergleichen“ die letzte gespeicherte Trainingszeit der gewählten Distanz ins Rennmenü übernehmen. Die karierte Fahne zeigt die Zeit, das X entfernt sie für den nächsten Start. Bestzeit, lokaler Ghost und 1v1-Wertung bleiben getrennt. Das Angebot nutzt ausschließlich den bereits geladenen Kontoverlauf. Es entfällt bei einem heutigen Versuch auf einer aktiven Sprintdistanz, auch bei gespeichertem Abbruch oder offener Duellwertung. Ungespeicherte Läufe sind in dieser Ansicht unbekannt. Die tatsächliche Wiederkehr ist noch nicht gemessen.
+
 ## Solo-Vergleich aus dem Verlauf
 
 „Nochmal“ übernimmt die Zeit des gewählten, ohne Unterbrechung gespeicherten Trainings für einen Solo-Versuch derselben Distanz. Die Zielflagge trägt die Zeit über der Chromzahl. Ein vorhandener Ghost bleibt separat abrufbar. Die [Auswahl](../src/hooks/useSoloComparison.ts) gilt nur für den direkten Weg in der laufenden Anmeldung. Die Navigation enthält weder Lauf-ID noch Zeit.

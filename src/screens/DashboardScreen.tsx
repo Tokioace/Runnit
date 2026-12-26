@@ -2,7 +2,7 @@ import { useRivalInbox } from '../hooks/useRivalInbox';
 import { SPRINT_DISTANCES } from '../lib/sprintDistance.ts';
 import { useMemo, useState } from 'react';
 import { HomeView } from '../street/ui/Home';
-import { accountSprintProfile } from '../lib/accountSprintProfile';
+import { accountSprintProfile, homeTraining } from '../lib/accountSprintProfile';
 import { createHomeStandingsLoader } from '../db/homeStandings';
 import { supabase } from '../lib/supabaseClient';
 import Nav from '../street/ui/Nav';
@@ -10,6 +10,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { Bell, Play, UserRound, X, ChevronRight, Flag, RefreshCw, Swords, Target, Timer, Trophy, Zap } from 'lucide-react';
 import BottomNav from '../components/ui/BottomNav';
 import { useRunnerHistory } from '../hooks/useRunnerHistory';
+import type { SelectSolo } from '../hooks/useSoloComparison';
 import { formatRaceTime } from '../lib/runnerHistory';
 import { nextWinMilestone } from '../lib/homeMilestones';
 import '../styles/homeShowcase.css';
@@ -18,7 +19,7 @@ import '../street/ui/home.css';
 import '../street/street.css';
 import '../street/motion/motion.css';
 
-type DashboardProps = { displayName?: string | null; userId?: string | null; sessionSignal?: AbortSignal };
+type DashboardProps = { displayName?: string | null; userId?: string | null; sessionSignal?: AbortSignal; selectSolo?: SelectSolo };
 
 
 const formatDate = (date: string) => {
@@ -26,7 +27,7 @@ const formatDate = (date: string) => {
   return Number.isFinite(parsed.getTime()) ? parsed.toLocaleDateString('de-DE') : '—';
 };
 
-export default function DashboardScreen({ displayName, userId, sessionSignal }: DashboardProps) {
+export default function DashboardScreen({ displayName, userId, sessionSignal, selectSolo }: DashboardProps) {
   const accountStandings = useMemo(() => createHomeStandingsLoader(supabase),[]);
   const { races, totals, ghostSessions, now, loading, error, refresh } = useRunnerHistory(userId, false, sessionSignal);
 
@@ -38,7 +39,10 @@ export default function DashboardScreen({ displayName, userId, sessionSignal }: 
   const [params] = useSearchParams();
   const inbox=useRivalInbox(userId ?? undefined,sessionSignal,'summary',params.get('classic')!=='1');
   const alerts=inbox ? inbox.requests+inbox.plans+inbox.unread : undefined;
-  const snapshot = useMemo(() => ready ? {nowMs:now.getTime(),profile:accountSprintProfile(races,ghostSessions,now.getTime(),sessionSignal)} : undefined,
+  const snapshot = useMemo(() => ready ? {
+    nowMs:now.getTime(),profile:accountSprintProfile(races,ghostSessions,now.getTime(),sessionSignal),
+    training:homeTraining(races,ghostSessions,now.getTime()),
+  } : undefined,
     [ready,races,ghostSessions,now,sessionSignal]);
   const wins = ready ? totals.wins : null;
   const duels = ready ? totals.completedDuels : null;
@@ -162,7 +166,7 @@ export default function DashboardScreen({ displayName, userId, sessionSignal }: 
 
   return <>
     <HomeView key={userId ?? 'guest'} userId={userId ?? undefined} name={name} account snapshot={snapshot} accountAlerts={alerts}
-      failed={!!error} refresh={refresh} load={accountStandings} sessionSignal={sessionSignal}/>
+      failed={!!error} refresh={refresh} load={accountStandings} sessionSignal={sessionSignal} selectSolo={selectSolo}/>
     <Nav userId={userId ?? undefined} account/>
   </>;
 }

@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Den [Einstieg über Home](docs/street-qa.md#folgelauf-auf-home) auf dem iPhone mit VoiceOver und großer Schrift prüfen. Bei „Vergleichen“ im Rennmenü die Zeit entfernen und einen freien Solo-Lauf vorbereiten. Nach Tageswechsel die im Konto gespeicherte Zeit erneut öffnen. Ein abgebrochener Versuch darf keinen Pokaltag auslösen.
+
 Den [Solo-Vergleich aus dem Verlauf](docs/street-qa.md#solo-vergleich-aus-dem-verlauf) auf iOS mit einem zweiten gespeicherten Ghost testen. Beim Wechsel der Anmeldung darf die Auswahl nicht zurückkehren. Die [Kontoprobe bei 7a7a45b4](https://github.com/Tokioace/Runnit/actions/runs/51905154304/job/160477441068) trennte 8,123 und 8,124 s. Bei 320 Pixeln und 125 % Schrift blieb die Sensorfreigabe erreichbar. CodeQL meldete nach Korrektur des Navigationstests keinen neuen Hinweis. Beim Umschalten auf Ghost die feste Zeit in Auswahl, Startansicht, Countdown, laufendem Sprint und lokalem Replay vergleichen. Den Sensortest im Freien separat durchführen.
 
 Die [100-m-Zeitlupe im Querformat](docs/street-qa.md#100-m-zeitlupe-im-querformat) bei 11,350 s zusätzlich auf einem iPhone ansehen. Am selben Zeitpunkt zwischen Hoch- und Querformat wechseln. Die echte 3D-Kamera, beide Laufposen ohne Bewegung und ein eigenes Outfit vergleichen. Die rote Prüfung des kompakten Check-ins ist im [Folgelauf](https://github.com/Tokioace/Runnit/actions/runs/51872592436/job/160373186412) behoben.

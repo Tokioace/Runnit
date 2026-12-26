@@ -2,6 +2,8 @@ import { legacySprint60 } from '../../lib/legacySprint60';
 import { useLocalGhost } from '../../hooks/useLocalGhost';
 import { Ghost, Trophy } from 'lucide-react';
 import { monthCup } from '../../lib/monthCup';
+import { trainingTime } from '../../lib/raceTimeDisplay';
+import type { SelectSolo } from '../../hooks/useSoloComparison';
 import { km } from '../courseUnits';
 import { letsRace } from '../motion/announcer'
 import { disciplines, sprintSelection, rememberSprint } from './sprintSelection';
@@ -41,7 +43,7 @@ export type ProfileSnapshot = {
 };
 type Score = {id:string; name:string; ms:number; rank:number};
 type Board = {scores:Score[]; mine?:Score; sharedTimeMs?:number};
-type Snapshot = { profile?: ProfileSnapshot; inbox?: Inbox; nowMs?: number };
+type Snapshot = { profile?: ProfileSnapshot; inbox?: Inbox; nowMs?: number; training?:Partial<Record<SprintDistance,number>> };
 
 
 export function useSnapshot(userId?: string, includeInbox = true) {
@@ -105,9 +107,9 @@ export function Wordmark() {
 
 // Ten divisions over 100 m. This only reflects the selected distance,
 // never a runner's speed, a race in progress or a result.
-function SprintRail({ distance }: { distance: SprintDistance }) {
+function SprintRail({ distance, title, time }: { distance: SprintDistance; title:string; time?:string }) {
   return <div className="sr-event-title">
-    <h2 className="aero-title">Nächstes Rennen</h2>
+    <h2 className="aero-title">{time ? <>Zuletzt · <span>{time}</span></> : title}</h2>
     <span className="sr-rail" aria-hidden="true" data-meters={distance}>
       <svg viewBox="0 0 124 30" preserveAspectRatio="none" fill="none">
         <g transform="translate(9 21) skewY(-7)">
@@ -194,7 +196,7 @@ function TrainingBoard({userId,sessionSignal}:HomeProps){
     </Link>
     <div className="sr-board-body">
       <Link className="sr-best-local" to={'/races?distance=60&mode='+(run?'ghost':'solo')}>
-        <strong>{run ? formatRaceTime(run.timeMs) : 'Solo starten'}</strong>
+        <strong>{run ? trainingTime(run.timeMs) : 'Solo starten'}</strong>
         <span>{run ? 'Dein Ghost auf diesem Gerät' : '60 m ohne Kontoeintrag'}</span>
       </Link>
       <Link className="sr-local-duel" to="/leaderboard?distance=60"><span>1v1 · 60 m prüfen</span><ChevronRight aria-hidden/></Link>
@@ -293,8 +295,9 @@ function Dashboard(props: HomeProps) {
   return <HomeView {...props} {...state} load={previewBoard}/>;
 }
 
-export function HomeView({userId,name,sessionSignal,snapshot,failed,refresh,load,account=false,accountAlerts}:HomeProps & {
+export function HomeView({userId,name,sessionSignal,snapshot,failed,refresh,load,account=false,accountAlerts,selectSolo}:HomeProps & {
   snapshot?:Snapshot; failed:boolean; refresh:()=>void; load:BoardLoader; account?:boolean; accountAlerts?:number;
+  selectSolo?:SelectSolo;
 }) {
   const guest = account && !userId;
   const { profile, inbox } = guest ? {} : snapshot ?? {};
@@ -322,6 +325,11 @@ export function HomeView({userId,name,sessionSignal,snapshot,failed,refresh,load
   const dna = account ? '/dna?distance='+distance : userId ? profilePath(userId)+'?distance='+distance : '/runner';
   const cup = account && userId && !localOnly && !failed && !sessionSignal?.aborted &&
     profile && Number.isFinite(snapshot?.nowMs) ? monthCup(profile.recent,distance,snapshot.nowMs) : null;
+  const target = cup && selectSolo && sessionSignal && mode.id==='solo'
+    ? snapshot.training?.[distance] : undefined;
+  const title = mode.id!=='solo' ? 'Nächstes Rennen' : cup?.today ? 'Heute im Ziel' : 'Dein Sprint';
+  const time = target ? trainingTime(target) : undefined;
+  const personalTime = (ms:number) => account ? trainingTime(ms) : formatRaceTime(ms);
   return (
     <main className="sr-home" aria-busy={pending}>
       <div className="sr-stage">
@@ -361,7 +369,7 @@ export function HomeView({userId,name,sessionSignal,snapshot,failed,refresh,load
         {failed && <div role="alert" className="aero-glass sr-error">Daten nicht verfügbar. <button className="aero-button" onClick={refresh}>Erneut laden</button></div>}
         <div className="sr-panels">
           <section aria-label="Sprint" className="aero-glass sr-sprint" data-discipline={mode.id}>
-            <SprintRail distance={distance}/>
+            <SprintRail distance={distance} title={title} time={time}/>
             <div className="sr-event">
               <SprintNumber distance={distance}/>
               <span aria-hidden className="sr-discipline">{mode.name} <ChevronDown size={17} aria-hidden /></span>
@@ -381,13 +389,18 @@ export function HomeView({userId,name,sessionSignal,snapshot,failed,refresh,load
                     run => run.distance===m && run.ms===record && !run.interrupted && !run.routeId &&
                       (run.mode==='duel' || run.mode==='ghost')));
                   return <button key={m} aria-label={m+' Meter'} aria-pressed={distance===m}
-                    aria-description={earned ? 'Deine Bestzeit: '+formatRaceTime(record) : undefined}
+                    aria-description={earned ? 'Deine Bestzeit: '+personalTime(record) : undefined}
                     data-finished={earned || undefined}
                     onClick={() => choose({ distance: m, mode })}>{m}<small> m</small></button>;
                 })}
               </div>
               {localOnly && mode.id==='live' ?
                 <Link to="/leaderboard?distance=60" className="aero-cta">1v1 prüfen <ChevronsRight size={18} aria-hidden /></Link> :
+                target ? <Link to={'/races?mode=solo&distance='+distance} className="aero-cta sr-compare"
+                  aria-label={'Vergleichen mit deiner letzten gespeicherten Trainingszeit über '+distance+' m, '+time}
+                  onClick={event=>{selectSolo(event,distance,target);letsRace(event)}}>
+                  Vergleichen <span aria-hidden>{time}</span><ChevronsRight size={18} aria-hidden />
+                </Link> :
                 <Link to={'/races?'+race} onClick={letsRace} className="aero-cta"><Play size={16} fill="currentColor" aria-hidden /> Zum Rennen <ChevronsRight size={18} aria-hidden /></Link>}
             </div>
           </section>
@@ -405,7 +418,7 @@ export function HomeView({userId,name,sessionSignal,snapshot,failed,refresh,load
             state={userId ? {fromHome:true} : undefined}>
             <h2>{userId && !best ? <><Timer aria-hidden />Deine Läufe</> :
               <><Crown fill="currentColor" aria-hidden />{userId ? 'Bestzeit' : 'Rekorde'}</>}</h2>
-            <strong data-record={!!best}>{best ? formatRaceTime(best) : distance+' m'}</strong>
+            <strong data-record={!!best}>{best ? personalTime(best) : distance+' m'}</strong>
             <p>{best ? distance+' m · Sprint' : userId ? 'Zum Verlauf' : 'Zur Rangliste'}
               {!best && <ChevronRight aria-hidden />}
             </p>
@@ -427,7 +440,7 @@ export function HomeView({userId,name,sessionSignal,snapshot,failed,refresh,load
               {userId && <span>{distance} m</span>}
             </p>
             <strong>{speed ? (speed*3.6).toFixed(1).replace('.',',')+' km/h'
-              : last ? formatRaceTime(last.ms) : userId ? 'Ansehen' : 'Erstellen'}
+              : last ? personalTime(last.ms) : userId ? 'Ansehen' : 'Erstellen'}
               {!speed && !last && <ChevronRight aria-hidden />}
             </strong>
             {balance && balance.duels>0 && <small><Crown size={13} aria-hidden />

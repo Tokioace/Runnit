@@ -7,7 +7,7 @@ import { createRequire } from 'node:module'
 import { resolve, sep } from 'node:path'
 import { inboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
 import { decodeGhost, ghostKey } from '../src/lib/sprintGhost.ts'
-import { formatRaceSeconds, trainingTime } from '../src/lib/raceTimeDisplay.ts'
+import { trainingTime } from '../src/lib/raceTimeDisplay.ts'
 
 const { chromium }=createRequire(import.meta.url)(process.env.STREET_QA_PLAYWRIGHT || 'playwright')
 const [dist,output]=process.argv.slice(2)
@@ -351,7 +351,7 @@ async function inspectTrainingBoard(page,withGhost){
   assert.equal(await choice.getAttribute('href'),'/races?distance=60&mode='+mode)
   if(withGhost){
     const trace=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key)
-    assert.equal(await choice.locator('strong').textContent(),formatRaceSeconds(trace.timeMs).replace('.',',')+' s')
+    assert.equal(await choice.locator('strong').textContent(),trainingTime(trace.timeMs))
   }else{
     assert.match(await choice.textContent(),/ohne Kontoeintrag/)
   }

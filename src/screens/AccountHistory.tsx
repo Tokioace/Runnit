@@ -8,6 +8,7 @@ import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ChartNoAxesCombined, ChevronRight, Flag, History, Play, RotateCcw, Timer } from 'lucide-react';
 import { useRunnerHistory } from '../hooks/useRunnerHistory';
 import { duelComparison, formatRaceClock, trainingTime } from '../lib/raceTimeDisplay';
+import type { SelectSolo } from '../hooks/useSoloComparison';
 import { rememberedCourses } from '../lib/accountRouteHistory';
 import { km } from '../street/courseUnits';
 import { accountHistory, type HistoryRun } from '../lib/accountHistory';
@@ -23,7 +24,7 @@ import '../street/street.css';
 import '../styles/accountHistory.css';
 
 type Props={userId:string;session:AbortSignal;
-  selectSolo?:(event:React.MouseEvent<HTMLAnchorElement>,distance:HistoryRun['distance'],ms:number)=>void};
+  selectSolo?:SelectSolo};
 const mode=(run:HistoryRun)=>run.mode==='duel'?'1v1':run.mode==='archive'?'Eigenzeit':'Training';
 const archived=(run:HistoryRun)=>run.mode==='archive';
 const stamp=(run:HistoryRun)=>new Date(run.created).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'});

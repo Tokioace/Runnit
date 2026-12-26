@@ -134,6 +134,17 @@ async function checkHomeJourney(context,errors){
         await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
       })
       assert.ok(await view.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Overflow on '+scene+' '+width)
+      if(scene==='home'||scene==='comparison'){
+        const button=view.locator(scene==='home'?'.sr-compare':'.sr-clear-time')
+        assert.ok(await button.evaluate(el=>{
+          const box=el.getBoundingClientRect()
+          return box.height>=43.99 && box.width>=43.99 && box.bottom<=innerHeight+1 &&
+            box.left>=0 && box.right<=innerWidth+1 && el.scrollWidth<=el.clientWidth+1 &&
+            el.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2)) &&
+            (!el.classList.contains('sr-clear-time') || [box.top+1,box.bottom-1].every(y=>
+              el.contains(document.elementFromPoint(box.x+box.width/2,y))))
+        }),'Comparison control at '+scene+' '+width)
+      }
       if(scene==='comparison-start'||scene==='comparison-large'){
         assert.ok(await view.locator('.st-personal-time').evaluate(el=>{
           const box=el.getBoundingClientRect()
@@ -199,6 +210,8 @@ async function checkHomeJourney(context,errors){
     })
     await view.goto(origin+'/home?distance=100')
     await view.locator('.sr-board-body[aria-busy=false]').waitFor()
+    assert.equal(await view.locator('.sr-event-title h2').textContent(),'Dein Sprint')
+    assert.equal(await view.locator('.sr-compare').count(),0)
     await capture('guest')
     const picker=m=>view.getByRole('button',{name:m+' Meter',exact:true})
     for(const d of [100,60,50]){
@@ -247,7 +260,7 @@ async function checkHomeJourney(context,errors){
     await view.clock.setFixedTime(new Date(now))
     const runs=[1,2].map(n=>({
       id:'10000000-0000-4000-8000-00000000001'+n,user_id:owner.user.id,
-      run_state:'finished',elapsed_ms:7423+113*n,target_distance_m:50,observed_distance_m:50,
+      run_state:'finished',elapsed_ms:n===1?7536:7423,target_distance_m:50,observed_distance_m:50,
       steps_count:31,max_speed_mps:9.4,max_accel_mps2:3.4,created_at:new Date(now-n*86400000).toISOString()
     }))
     await view.route(/^https:\/\/runnit-preview\.invalid\/rest\/v1\/ghost_run_sessions\?/,route=>{
@@ -256,13 +269,48 @@ async function checkHomeJourney(context,errors){
         new URL(req.url()).searchParams.get('user_id')==='eq.'+owner.user.id)return route.fulfill({json:runs})
       return route.fallback()
     })
-    await view.goto(origin+'/home?distance=50&mode=solo')
+    runs[0].interrupted=false
+    const home=origin+'/home?distance=50&mode=solo'
+    await view.goto(home)
     await view.locator('.sr-cup').waitFor()
     const days=Math.min(2,new Date(now).getUTCDate()-1)
     assert.ok((await view.locator('.sr-cup').textContent()).includes(days+'/3'))
     assert.equal(await view.locator('.sr-distances [data-finished]').getAttribute('aria-label'),'50 Meter')
     assert.equal(await view.locator('.sr-demo').count(),0)
-    await capture('home',[[390,844],[320,568],[440,956],[844,390]])
+    const compare=view.locator('.sr-compare')
+    const headline=view.locator('.sr-event-title h2')
+    assert.equal(await headline.textContent(),'Zuletzt · 7,536 s')
+    assert.equal(await view.locator('.sr-records strong').textContent(),'7,423 s')
+    await capture('home',[[390,844],[320,568],[440,956],[568,320],[844,390]])
+    for(const distance of [100,60]){
+      await picker(distance).click()
+      assert.equal(await compare.count(),0)
+    }
+    await picker(50).click()
+    const discipline=view.locator('.sr-event select')
+    for(const mode of ['ghost','live']){
+      await discipline.selectOption(mode)
+      assert.equal(await compare.count(),0)
+    }
+    await discipline.selectOption('solo')
+    assert.equal(await compare.getAttribute('href'),'/races?mode=solo&distance=50')
+    await compare.tap()
+    assert.equal(await view.locator('#sr-solo-comparison').textContent(),'Vergleich · 7,536 s')
+    assert.equal(new URL(view.url()).search,'?mode=solo&distance=50')
+    assert.equal(await view.evaluate(()=>history.state?.usr),null)
+    await view.getByRole('button',{name:'Vergleich entfernen'}).tap()
+    assert.equal(await view.locator('#sr-solo-comparison').count(),0)
+    assert.equal(await view.locator('.sr-race-hero h2').textContent(),'Solo Run')
+    await view.locator('.sr-race-setup a.aero-cta').click()
+    await view.locator('[data-sprint]').waitFor()
+    assert.equal(await view.locator('[data-sprint] .st-reference').count(),0)
+    assert.equal(await view.evaluate(()=>window.locationChecks),0)
+    // A historical training with an unknown interruption status remains
+    // available in history, but cannot be suggested for a new comparison.
+    delete runs[0].interrupted
+    await view.goto(home)
+    await view.locator('.sr-cup').waitFor()
+    assert.equal(await compare.count(),0)
     await view.locator('.sr-dna').click()
     const summary=view.locator('.month-cup summary')
     await summary.waitFor()
@@ -283,6 +331,12 @@ async function checkHomeJourney(context,errors){
     for(let i=0;i<8;i++)runs.unshift({...runs[0],id:'10000000-0000-4000-8000-00000000003'+i,
       target_distance_m:100,observed_distance_m:100,elapsed_ms:14720+i,
       created_at:new Date(Math.max(sameDay,now-7000+i*1000)).toISOString()})
+    await view.goto(home)
+    await view.locator('.sr-cup').waitFor()
+    assert.equal(await headline.textContent(),'Heute im Ziel')
+    assert.equal(await compare.count(),0)
+    assert.equal(await view.locator('.sr-sprint .aero-cta').getAttribute('href'),'/races?distance=50&mode=solo')
+    await capture('today',[[390,844]])
     await view.goto(origin+'/dna?distance=50')
     await summary.click()
     await view.getByRole('link',{name:'Meine Läufe · 50 m'}).click()

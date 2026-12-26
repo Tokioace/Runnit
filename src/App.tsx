@@ -368,7 +368,7 @@ function ConnectedApp() {
         <RouteReady onReady={setReadyRoute}/>
         <Routes>
           <Route path="/" element={<HomeScreen isSignedIn={Boolean(auth.user)} guestAccess={guestAccess} onStart={enterApp} onContinueAsGuest={enterGuestMode} />} />
-          <Route path="/home" element={<DashboardScreen key={raceSessionKey(auth.user)} displayName={auth.user?.displayName} userId={auth.user?.id} sessionSignal={auth.user?.sessionSignal} />} />
+          <Route path="/home" element={<DashboardScreen key={raceSessionKey(auth.user)} displayName={auth.user?.displayName} userId={auth.user?.id} sessionSignal={auth.user?.sessionSignal} selectSolo={solo.select} />} />
           <Route path="/stats" element={<>
             {auth.user?.sessionSignal && menu.get('view') !== 'week' && menu.get('classic') !== '1'
               ? <AccountHistory key={raceSessionKey(auth.user)} userId={auth.user.id} session={auth.user.sessionSignal} selectSolo={solo.select}/>

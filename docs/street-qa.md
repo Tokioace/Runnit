@@ -1,5 +1,11 @@
 # Lokale Abnahme für Street Rivals
 
+## Folgelauf auf Home
+
+1. Als Gast „Dein Sprint“ und die Demo öffnen. Mit Testkonto am nächsten lokalen Tag in Solo 50 m die letzte gespeicherte Zeit und „Vergleichen“ prüfen. Bei Ghost, 1v1, einer anderen Distanz ohne passende Zeit und bei ausschließlich lokalen 60 m bleibt der normale Einstieg.
+2. Aus Home im Rennmenü mit dem X die Zeit entfernen und ohne Vergleich bis zur Sensorfreigabe gehen. Auf iOS mit VoiceOver sowie bei großer Schrift wiederholen. Die Aufnahmen `aero-home-*` und `aero-comparison-*` zeigen die Auswahl in beiden Ausrichtungen. Bei kurzem Querformat steht die Zeit im Knopf.
+3. Nach einem heutigen vollständigen Sprint auf derselben Distanz „Heute im Ziel“ prüfen. Ein heutiger gespeicherter Abbruch oder eine offene Duellwertung auf einer anderen Sprintdistanz unterdrücken die Empfehlung ebenfalls und bleiben ohne Pokaltag. Über den Verlauf bleibt die bewusste Wahl möglich.
+
 ## Solo-Vergleich aus dem Verlauf
 
 1. In der [Kontoprobe](../scripts/qa-account-street.mjs) über den Monatspokal ein 50-m-Training mit 8,123 s öffnen. „Nochmal“ antippen. Die Flagge muss 8,123 s zeigen, der lokale Ghost daneben 8,124 s. In den Aufnahmen `aero-comparison-*` bei 320, 390, 440 und im Querformat die Lesbarkeit der Flagge, den Runner und den Startknopf kontrollieren.

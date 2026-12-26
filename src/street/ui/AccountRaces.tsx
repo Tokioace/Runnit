@@ -418,7 +418,7 @@ export function SprintMenu({userId,sessionSignal,preview,reportGhost,comparison}
   const label = description?.label ?? (live ? 'Zur Duellkarte' : firstSolo ? 'Solo für Ghost starten' : mode.name+' starten');
   const hint = description?.hint ?? (firstSolo ? 'Speichere zuerst einen Solo-Lauf als Ghost.' :
     !live && localTime ? <><Ghost size={17} aria-hidden/>Ghost auf diesem Gerät <b>{trainingTime(localTime)}</b></> :
-    solo ? 'Schlag deine Zeit aus dem gewählten Training.' : mode.hint);
+    solo ? 'Vergleiche dein Ergebnis im Ziel.' : mode.hint);
   const start = localOnly && live ?
     <button type="button" className="aero-cta" aria-describedby="sr-local-sprint"
       aria-busy={checking} disabled={checking || phase === 'offline'} onClick={check}>
@@ -444,8 +444,13 @@ export function SprintMenu({userId,sessionSignal,preview,reportGhost,comparison}
         <section className="aero-glass sr-race-card">
           <div className="sr-race-hero" data-mode={mode.id}>
             <img className="sr-mode-art" key={mode.id} alt="" src={'/street/'+mode.art+'.webp'}/>
-            <h2 className="aero-title" id={solo?'sr-solo-comparison':undefined}>
-              {solo ? <>Vergleich · <span>{trainingTime(solo.ms)}</span></> : mode.title}
+            <h2 className="aero-title">
+              {solo ? <>
+                <span id="sr-solo-comparison">Vergleich · <span>{trainingTime(solo.ms)}</span></span>
+                <button type="button" className="sr-clear-time" onClick={solo.clear} aria-label="Vergleich entfernen">
+                  <X size={20} strokeWidth={3} aria-hidden/>
+                </button>
+              </> : mode.title}
             </h2>
             <SprintNumber distance={distance}/>
             <SprintPicker distance={distance} select={d => {
