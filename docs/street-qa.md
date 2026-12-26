@@ -1,5 +1,12 @@
 # Lokale Abnahme für Street Rivals
 
+## Vom Demo-Ziel zum Ghost
+
+1. Auf Home als Gast 50, 60 und 100 m wählen. Die Stadion-Demo öffnen und mit stummgeschaltetem Ton beenden. Am Ziel müssen Distanz und „Demo-Ziel“ auch bei 320 Pixeln in eine Zeile passen. Die 50-m-Tafel zeigt 6,95 s und 7,18 s. Der simulierte Vorsprung beträgt 0,23 s. Zeitlupe, Replay und Home bleiben erreichbar.
+2. „Reaktion testen“ öffnet die Auswahl im Ghost-Duell, ohne den Start auszulösen. Der Ton bleibt aus. Bei Effektlautstärke null muss der Schalter in beiden Ansichten ausgeschaltet und gesperrt bleiben. Erst nach „Duell starten“ bei Grün tippen. Erfasst wird die Fingerreaktion. Die Demo erzeugt keine Laufzeit im Konto. Über die Ghost-Auswahl zu Home zurückkehren. Distanz, Standortabfragen und Anmeldung kontrollieren.
+3. Im Testkonto heute 50 m speichern. Danach acht neuere 100-m-Zeiten laden. Unter Runner DNA den 50-m-Pokal aufklappen. „Meine Läufe · 50 m“ muss die passenden Ergebnisse anzeigen. Die erste Zeit öffnen und über „Nochmal“ bis zur Solo-Auswahl gehen. Keine Sensorfreigabe oder automatische Messung auslösen.
+4. Im vorhandenen isolierten 951-Test die Ausgabe `[training-profile-http]` prüfen. Nur die bestätigte fehlende Beschleunigungsspalte erlaubt die zweite Lesefassung. Vier aktive Trainings für Konto A und keines für Konto B mit jeweils drei Duellen vergleichen. Persönliche Rekorde und Pokaltage müssen zum Verlauf passen. Fremde, nicht angemeldete und abgelaufene Sitzungen dürfen keine fremden Trainings lesen. Kein Zugriff auf produktive Konten.
+
 ## Stadion-Demo und Monatspokal
 
 1. Als Gast auf Home 100, 60 und 50 m auswählen. Die Stadion-Demo muss jeweils die passende Distanz anbieten. Ohne GPS und ohne Konto zur Vorschau wechseln. Nach dem Schließen ist dieselbe Distanz aktiv. Keine Bestzeit, kein Pokal und kein erfasster Lauf.

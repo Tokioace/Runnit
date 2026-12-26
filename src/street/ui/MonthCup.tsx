@@ -74,7 +74,7 @@ export default function MonthCup({recent, distance, nowMs}: Props) {
       </>}
       <p className="mc-scope">Nur geladene Läufe · Ortszeit dieses Geräts</p>
       {cup.today || cup.earned || !cup.possible
-        ? <Link className="aero-button" to={'/dna?distance='+distance+'&tab=history'}>Meine Läufe<ChevronRight size={17} aria-hidden/></Link>
+        ? <Link className="aero-button" to={'/stats?distance='+distance}>Meine Läufe · {distance} m<ChevronRight size={17} aria-hidden/></Link>
         : <Link className="aero-button" to={'/races?distance='+distance+'&mode=solo'}>Solo wählen · {distance} m<ChevronRight size={17} aria-hidden/></Link>}
     </div>
   </details>;

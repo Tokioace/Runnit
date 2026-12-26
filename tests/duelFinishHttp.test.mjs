@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {checkDuelFinishes,checkWithdrawnHistory} from '../scripts/qa-duel-finish-http.mjs';
+import {checkTrainingProfiles} from '../scripts/qa-training-profile-http.mjs';
 
 const id=crypto.randomUUID(),runner=n=>'runner-'+n;
 const archive='30000000-0000-4000-8000-000000000075';
@@ -121,8 +122,53 @@ test('reopened histories join by duel ID even when individual results and batche
       }
       return {status:200,data};
     }
-    await checkWithdrawnHistory({call,check:assert.ok,modern:'new',runner,a:'a',b:'b',stale:'stale',sprints:cases});
+    return checkWithdrawnHistory({call,check:assert.ok,modern:'new',runner,a:'a',b:'b',stale:'stale',sprints:cases});
   }
-  await reopen(false);
+  const personalRaces=await reopen(false);
+  for(const [lane,races] of [...personalRaces.values()].entries()){
+    assert.equal(races.length,3);
+    for(const r of cases)assert.equal(races.find(it=>it.id===r.id).timeMs,r.times[lane]);
+  }
   await assert.rejects(reopen(true),/private sprint totals/);
+});
+
+test('951 training fallback joins the owner history only for an exact missing acceleration column',async()=>{
+  const stamp=new Date(Date.now()-60000).toISOString();
+  const stored=[50,60,60,75,100].map((distance,i)=>({
+    id:crypto.randomUUID(),distance,elapsed:[8100,9001,9700,12340,16100][i]
+  }));
+  const personalRaces=new Map([0,1].map(lane=>[runner(71+lane),cases.map(r=>({
+    id:r.id,distanceM:r.distance,timeMs:r.times[lane],opponentUserId:runner(72-lane),
+    opponentTimeMs:r.times[1-lane],completed:true,occurredAt:stamp,
+    outcome:r.times[lane]<r.times[1-lane]?'won':'lost'
+  }))]));
+  const rows=stored.filter(r=>r.distance!==75).map(r=>({
+    id:r.id,user_id:runner(71),created_at:stamp,target_distance_m:r.distance,run_state:'finished',
+    elapsed_ms:r.elapsed,observed_distance_m:r.distance,steps_count:30,motion_permission:'granted',
+    motion_samples:100,motion_gaps:0,max_speed_mps:8,interrupted:false
+  }));
+  async function run(change){
+    const calls=[];
+    async function call(path,token,client,body){
+      assert.equal(body,undefined);
+      assert.equal(client,'new');
+      const {pathname,searchParams:q}=new URL(path,'http://fixture.invalid');
+      assert.equal(pathname,'/ghost_run_sessions');
+      assert.equal(q.get('target_distance_m'),'in.(50,60,100)');
+      assert.equal(q.get('order'),'created_at.desc,id.desc');
+      assert.equal(q.get('limit'),'150');
+      calls.push(token);
+      const response=q.get('select').includes('max_accel_mps2')?
+        {status:400,data:{code:'42703',message:'column ghost_run_sessions.max_accel_mps2 does not exist'}}:
+        {status:200,data:token==='a'&&q.get('user_id')==='eq.'+runner(71)?structuredClone(rows):[]};
+      change?.(token,response);
+      return response;
+    }
+    await checkTrainingProfiles({call,check:assert.ok,modern:'new',runner,a:'a',b:'b',stale:'stale',stored,personalRaces});
+    assert.deepEqual(calls,['a','a','b','b','b',undefined,'stale']);
+  }
+  await run();
+  await assert.rejects(run((_,r)=>{if(r.status===400)r.data.message='column ghost_run_sessions.user_id missing';}),/optional training column/);
+  await assert.rejects(run((_,r)=>{if(r.data.length)r.data[1].user_id=runner(72);}),/filtered training history/);
+  await assert.rejects(run((t,r)=>{if(t==='stale')r.data=rows;}),/private training history denied/);
 });

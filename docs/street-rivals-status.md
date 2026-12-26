@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 25. Dezember 2026 · Kontenerhalt und Replay · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 26. Dezember 2026 · Einstieg und Kontoverlauf · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
 ## Stadion-Demo und Monatspokal
+
+Der [Gastweg](street-qa.md#vom-demo-ziel-zum-ghost) verbindet das Demo-Ziel mit dem Reaktionsduell. In den früheren Aufnahmen bei 320 und 390 Pixeln stand das Sekundenzeichen allein in der nächsten Zeile. Jetzt trägt das Zielband die gewählte Distanz, die Vergleichstafel zeigt die simulierten Zeiten. Beim Reaktionstest wird nur auf Grün getippt. Der Lauf bleibt simuliert. Die Stummschaltung der Vorschau und die Distanz bleiben beim Wechsel erhalten. Der lokale Browsertest erreichte das Ziel und die Rückkehr über 50, 60 und 100 m.
+
+„Meine Läufe“ führt vom Pokal in den nach Distanz gefilterten Kontoverlauf. In der Browserprobe blieb der letzte 50-m-Lauf nach acht neueren 100-m-Zeiten erreichbar. „Nochmal“ führte zur Solo-Auswahl über 50 m. Die isolierte Datenbankprobe prüft die gemeinsame Ansicht von bestätigten Trainings und Duellen nach dem Widerruf der Replay-Freigaben. Der Nachweis für echte Geräte und RUNNIT-BETA steht aus.
 
 Bei reduzierter Bewegung zeigt die Demo im Hochformat zwei getrennte Bahnen vor der Stadionkulisse. Die [Bildkontrolle](street-qa.md#stadion-und-profilbilder) vergleicht bei beiden Testkonten das gespeicherte Bild mit der verkleinerten Profilansicht. Die Aufnahmen zur ersten Überarbeitung von Einstieg, Ziel und Pokal stammen aus [d178b310](https://github.com/Tokioace/Runnit/actions/runs/51866081813).
 

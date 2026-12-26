@@ -54,7 +54,7 @@ test('Private month cup reflects the loaded sprint distance and links only to pl
   assert.match(html,/Monatspokal/);
   assert.match(html,/3 von 3 Tagen/);
   assert.match(html,/Monatsbestzeit<\/b> 11,75 s/);
-  assert.match(html,/href="\/dna\?distance=100&amp;tab=history"/);
+  assert.match(html,/href="\/stats\?distance=100"[^>]*>Meine Läufe · 100 m/);
   assert.equal((html.match(/data-lit="true"/g)||[]).length,3);
   const other = render('distance=50',{ghostSessions});
   assert.match(other,/0 von 3 Tagen/);
@@ -66,6 +66,23 @@ test('Private month cup reflects the loaded sprint distance and links only to pl
   assert.doesNotMatch(pause,/mode=solo/);
   for (const [history, props] of [[{loading:true},{}],[{error:'Offline'},{}],[{},{sessionSignal:AbortSignal.abort()}]]) {
     assert.doesNotMatch(render('distance=100',{ghostSessions,...history},props),/Monatspokal|11,75 s/);
+  }
+});
+
+test('The cup keeps the sprint distance in history after a run and at the end of an empty month',()=>{
+  const end = new Date(2026,2,31,12);
+  for (const distance of [50,60,100]) {
+    const query = 'distance='+distance;
+    const afterRun = render(query,{ghostSessions:[solo('today',0,8123,distance)]});
+    const empty = render(query,{now:end});
+    assert.match(afterRun,/1 von 3 Tagen/);
+    assert.match(empty,/0 von 3 Tagen/);
+    assert.match(empty,/Am 1\. startet die nächste Runde/);
+    for (const html of [afterRun,empty]) {
+      assert.ok(html.includes('href="/stats?'+query+'"'));
+      assert.ok(html.includes('Meine Läufe · '+distance+' m'));
+      assert.doesNotMatch(html,/href="\/dna\?[^"]*tab=history"[^>]*>Meine Läufe/);
+    }
   }
 });
 

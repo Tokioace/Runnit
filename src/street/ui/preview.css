@@ -26,6 +26,26 @@ body:has(.demo-dialog[open]) {overflow:hidden}
 .sr-preview>footer p {width:100%;font-size:.87rem;color:white;text-shadow:0 2px 3px #011525}
 .sr-preview>footer button {flex:1 1 124px;padding:7px 10px}
 .sr-preview>footer svg {width:18px;flex-shrink:0}
+/* The exhibition offers one playable next step. Keep the two film controls
+   and Home together even on a compact phone. */
+.dark .sr-preview[data-sprint=finished] .demo-verdict[data-guest] {
+  container-type:inline-size;gap:6px;padding:12px 10px 24px;
+}
+.dark .sr-preview[data-sprint=finished] .demo-verdict[data-guest] h1 {
+  font-size:clamp(1.5rem,9.5cqi,2.65rem);white-space:nowrap;line-height:1.15;
+}
+.demo-verdict[data-guest] .sr-speedtype {width:43%}
+.demo-verdict[data-guest] .sr-speedtype svg {margin-left:auto}
+.dark .sr-preview[data-sprint=finished]>footer[data-guest] {
+  display:grid;grid-template-columns:1.2fr 1fr .85fr;gap:7px;
+}
+.sr-preview>footer[data-guest] :is(p,.demo-slow) {grid-column:1/-1}
+.sr-preview>footer[data-guest] .aero-button {
+  min-width:0;padding:6px 3px;gap:4px;font-size:clamp(.88rem,3.8vw,1rem);overflow-wrap:anywhere;
+}
+@media(max-width:360px) {
+  .sr-preview>footer[data-guest] .aero-button svg {display:none}
+}
 .dark .sr-preview .runnit-ghost-timer,.dark .sr-preview .runnit-ghost-distance {order:0}
 .sr-preview .runnit-ghost-progress {width:min(100%,455px);background:#002547}
 .sr-preview .runnit-ghost-progress span {display:block;height:100%}
@@ -359,6 +379,12 @@ body:has(.demo-dialog[open]) {overflow:hidden}
   .sr-preview[data-sprint=finished] .demo-finish>.sr-roar {bottom:calc(100% + 6px)}
 }
 @media (max-width:539px),(min-height:501px) {
+  /* Keep the runner below the label and fade out before the artwork ends. */
+  .dark .sr-preview[data-sprint=finished]:has(.demo-verdict[data-guest]) {
+    --photo-top:var(--finish-start,max(0px,calc(122px - 12dvh)));
+    background:linear-gradient(#032151 var(--photo-top),transparent 25%,transparent 41%,#002047 calc(58% + var(--photo-top)),#001634 81%,#012857),
+      url('/street/finish.webp') center var(--photo-top) / auto 58% no-repeat,#012143;
+  }
   /* Street Routes has a short finish caption in place of the timing board. */
   .dark .sr-preview[data-sprint=finished]:has(.demo-finish>h1) {
     --finish-start:max(0px,calc(96px - 15dvh));

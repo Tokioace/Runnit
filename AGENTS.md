@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 25.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals`
+Stand 26.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals`
 
 ## Jetzt einsteigen
 
@@ -14,7 +14,9 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
-Die [Stadionansicht bei reduzierter Bewegung](docs/street-qa.md#stadion-und-profilbilder) und die beiden Profilbilder in ihrer gespeicherten Auflösung mit den Bildschirmaufnahmen vergleichen. Läufer und Ghost müssen auf getrennten Bahnen bleiben. Die freiwillige Probe zum ersten Eindruck und zur Wiederkehr ist offen.
+Den [Weg vom Demo-Ziel zum Ghost](docs/street-qa.md#vom-demo-ziel-zum-ghost) mit VoiceOver, reduzierter Bewegung und Stummschaltung auf iPhones prüfen. Beim Monatspokal nach acht neueren Läufen über andere Distanzen die passende Zeit öffnen. Die kombinierte 951-Probe mit zwei Testkonten prüft die Ansicht nach dem Widerruf von Replays. Die echte Übernahme bleibt offen.
+
+Die [Stadionansicht bei reduzierter Bewegung](docs/street-qa.md#stadion-und-profilbilder) unter [41aeab6f](https://github.com/Tokioace/Runnit/actions/runs/51868510299) zeigte getrennte Bahnen. Beide Profilbilder wurden mit den 352 × 752 Pixel großen Quellen verglichen. Die freiwillige Probe zum ersten Eindruck und zur Wiederkehr ist offen.
 
 Den [Monatspokal nach dem Solo-Ziel](docs/street-qa.md#monatspokal-nach-dem-solo-ziel) im Konto über 50, 60 und 100 m prüfen. Unbestätigte Zeiten dürfen keinen Pokalfortschritt suggerieren. Bei fehlender WebGL2-API bleiben vorhandene Porträts erhalten. Für einen individuellen Look ohne Bild das Ersatzzeichen und die ausbleibende Modellsuche kontrollieren.
 

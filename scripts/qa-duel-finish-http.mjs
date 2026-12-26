@@ -85,6 +85,7 @@ export async function checkDuelFinishes({call,check,modern,legacy,runner,a,b,sta
 // reads individual pairs. Check the staged batch against the same history
 // independently, without enabling that path in the app.
 export async function checkWithdrawnHistory({call,check,modern,runner,a,b,stale,sprints}){
+  const personalRaces=new Map();
   const ids=sprints.map(r=>r.id);
   const fields='duel_id,user_id,time_ms,steps_count,distance_m,created_at,max_speed_mps,max_accel_mps2,metrics_json,duels!inner(target_distance_m)';
   const ownPath=user=>'/duel_results?select='+fields+'&user_id=eq.'+user+
@@ -112,6 +113,7 @@ export async function checkWithdrawnHistory({call,check,modern,runner,a,b,stale,
     const batch=await getHistoryPairBatch(client,ids,AbortSignal.timeout(5000));
     for(const pairs of [singles,batch]){
       const races=raceHistoryFromServer(owner,own.data,meta.data,pairs);
+      if(pairs===singles)personalRaces.set(owner,races);
       const now=Date.now();
       const rows=accountHistory(races,[],now);
       const totals=calculateActivityTotals(races,[],currentLocalWeekStart(new Date(now)),now);
@@ -133,4 +135,5 @@ export async function checkWithdrawnHistory({call,check,modern,runner,a,b,stale,
     }
   }
   console.log('[history-http] 50/60/100 m verdicts, wins and best times retained for both runners after withdrawal, 10/1/10 ms gaps, single and batch reads, private rows isolated');
+  return personalRaces;
 }

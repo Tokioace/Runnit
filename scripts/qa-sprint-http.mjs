@@ -1,6 +1,7 @@
 // Loopback PostgREST contract only. The JWT key lives for this synthetic
 // container and is unrelated to any hosted API. No email, password or user input.
 import {checkTrainingReceipts} from './qa-training-http.mjs';
+import {checkTrainingProfiles} from './qa-training-profile-http.mjs';
 import {isGhostAccelerationColumnMissing} from '../src/lib/ghostSaveResponse.ts';
 import {checkRivalInbox} from './qa-rival-inbox-http.mjs';
 import {checkReplay} from './qa-replay-http.mjs';
@@ -161,6 +162,8 @@ const sprints=await checkDuelFinishes({call,check,modern,legacy,runner,a,b,stale
 console.log('[duel-http] archived 951 pair and 50/60/100 m finishes verified for both runners, guest and inactive session excluded');
 for(const {id,distance,times} of sprints)await checkReplay({call,check,modern,runner,a,b,duelId:id,distance,times});
 await checkRivalInbox({call,check,modern,runner,a,b,stale});
-await checkWithdrawnHistory({call,check,modern,runner,a,b,stale,sprints});
+const personalRaces=await checkWithdrawnHistory({call,check,modern,runner,a,b,stale,sprints});
+await checkTrainingProfiles({call,check,modern,runner,a,b,stale,stored,personalRaces});
+console.log('[training-profile-http] 951 optional read fallback, four active trainings for the owner, none for the peer, combined 50/60/100 m history and private cup days verified');
 await checkRouteAdmission({call,check,modern,owner:a,refreshed:syntheticSession(71,71,180),userId:runner(71)});
 console.log('[route-slot-http] lost claim retired, stale release denied, 60 m duel and training mutually exclusive');

@@ -1,6 +1,6 @@
 import { lazy, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { Crown, Trophy, Volume2, VolumeX, Clapperboard, Camera, Pause, Play, RotateCcw, X } from 'lucide-react'
+import { Crown, Trophy, Volume2, VolumeX, Clapperboard, Camera, Pause, Play, RotateCcw, X, Zap } from 'lucide-react'
 import { raceSoundAllowed, sharedRaceAudioContext } from '../../lib/arcadeRaceAudio'
 import { startCall, announce } from '../motion/announcer'
 import { requestedSprint } from '../../lib/sprintDistance'
@@ -16,7 +16,7 @@ import { Celebration, primeStadium } from './Celebration'
 import GhostStart, { type Trial } from './GhostStart'
 import { cityMode } from '../city/mode'
 import { duelFrame, exhibitionFrame } from './ghostTrial'
-import { Wordmark } from './Home'
+import { SprintNumber, Wordmark } from './Home'
 import './timing.css'
 import './preview.css'
 
@@ -181,11 +181,14 @@ function Pacer({userId,opponent,...frame}:DemoFrame & {userId?:string,opponent?:
 // Cosmetic clock only. The preview has no sensor, race, ticket or persistence API.
 function Playback({distance,path,userId,exit,trial}:PreviewProps & {exit:()=>void;trial?:Trial}) {
   const {search,state}=useLocation()
+  const go=useNavigate()
+  const guestDemo=!trial&&!path&&state?.fromGuestHome===true
   const [stadium,setStadium]=useState(()=>!!trial||new URLSearchParams(search).get('view')==='stadium')
   const full=!trial&&!path&&new URLSearchParams(search).get('start')==='1'
   const [entry,enter]=useState(()=>full||(!trial&&!path&&new URLSearchParams(search).get('finale')==='1'))
-  const [localSound,enable]=useState(true)
-  const sound=trial?.sound??localSound
+  const [localSound,enable]=useState(raceSoundAllowed)
+  const soundAllowed=raceSoundAllowed()
+  const sound=soundAllowed&&(trial?.sound??localSound)
   const [photo,closeUp]=useState(false)
   const [paused,pause]=useState(false)
   const reaction=trial?.ms??0
@@ -261,7 +264,7 @@ function Playback({distance,path,userId,exit,trial}:PreviewProps & {exit:()=>voi
   return <section onPointerDown={()=>{if(sound&&!finished)primeStadium()}} className="sr-preview" data-trial={outcome} data-sprint={phase} data-paused={paused} data-photo={photo&&!finished} aria-label={trial?"Ghost-Duell":"Rennvorschau"}>
     <header>
       <Wordmark/>
-      <button className="aero-button demo-sound" aria-label="Stadionton" aria-pressed={sound}
+      <button className="aero-button demo-sound" aria-label="Stadionton" aria-pressed={sound} disabled={!soundAllowed}
         onClick={audioButton}>{sound?<Volume2 size={19}/>:<VolumeX size={19}/>}</button>
       {!path&&!finished&&<button className="aero-button demo-camera" aria-label="3D-Kamera" aria-pressed={stadium}
         onClick={()=>setStadium(value=>!value)}><Camera size={18}/>3D</button>}
@@ -292,12 +295,19 @@ function Playback({distance,path,userId,exit,trial}:PreviewProps & {exit:()=>voi
     </div>:finished?<div className="demo-finish" data-victory={!path&&won}>
       {won&&<Celebration preview kind={path?'finish':'win'} userId={userId} sound={sound} auto={!photo} repeatable/>}
       {path?<><h1 className="aero-title">Im Ziel!</h1><p>Vorschau beendet · {total} m</p></>:<>
-        <div className="demo-verdict" role="status">{won&&<Crown size={37} fill="currentColor" aria-hidden/>}
-          <h1 className="aero-title">{!trial && state?.fromGuestHome ? 'Demo-Ziel' : won?'Sieg!':drawGame?'Remis':'Ghost siegt'}</h1>
-          <b>{trial?reaction:clock}<em>{trial?' ms':' s'}</em></b>
+        <div className="demo-verdict" role="status" data-guest={guestDemo||undefined}>
+          {guestDemo?<><h1 className="aero-title">Demo-Ziel</h1>
+            <SprintNumber distance={total}/>
+            <span className="sr-only">Demozeit {clock} Sekunden</span>
+          </>:<>
+            {won&&<Crown size={37} fill="currentColor" aria-hidden/>}
+            <h1 className="aero-title">{won?'Sieg!':drawGame?'Remis':'Ghost siegt'}</h1>
+            <b>{trial?reaction:clock}<em>{trial?' ms':' s'}</em></b>
+          </>}
         </div>
-        <p className="demo-margin">{won&&<Trophy size={19} aria-hidden/>}
+        <p className="demo-margin">{won&&!guestDemo&&<Trophy size={19} aria-hidden/>}
           {duel?(won?(-duel.delta)+' ms vorn · '+(trial.streak===1?'Erster Sieg':trial.streak+'× in Folge'):drawGame?'Auf die Millisekunde gleich!':duel.delta+' ms zurück · Ziel unter '+trial.ghost.ms+' ms')
+            :guestDemo?Math.abs(gap).toFixed(2).replace('.',',')+' s vor dem Ghost'
             :'Ghost geschlagen · '+Math.abs(gap).toFixed(2).replace('.',',')+' s vorn'}
         </p>
       </>}
@@ -308,7 +318,7 @@ function Playback({distance,path,userId,exit,trial}:PreviewProps & {exit:()=>voi
         <div><span>Dein Start</span><strong>{reaction} ms</strong><i style={{width:90*Math.min(reaction,trial.ghost.ms)/reaction+'%'}}/></div>
         <div><span>{trial.ghost.name} · Ghost</span><strong>{trial.ghost.ms} ms</strong><i style={{width:90*Math.min(reaction,trial.ghost.ms)/trial.ghost.ms+'%'}}/></div>
       </div>:!path&&<div className="demo-board aero-glass">
-        <div><span>Deine Demozeit</span><strong>{clock} s</strong><i/></div>
+        <div><span>{guestDemo?'Demozeit':'Deine Demozeit'}</span><strong>{clock} s</strong><i/></div>
         <div><span>Ghost</span><strong>{(seconds-gap).toFixed(2).replace('.',',')} s</strong><i style={{width:(seconds/(seconds-gap))*90+'%'}}/></div>
       </div>}
     </div>:<>
@@ -339,19 +349,22 @@ function Playback({distance,path,userId,exit,trial}:PreviewProps & {exit:()=>voi
         <span style={{width:progress*100+'%'}}/>
       </div>
     </>}
-    <footer>
+    <footer data-guest={guestDemo&&finished||undefined}>
       <p>{trial?finished?<span className="gt-total"><Crown size={17} fill="currentColor" aria-label="Ghosts geschlagen"/> {!challenge&&trial.crowns+'/3 · '}Sitzungsbestzeit {trial.best} ms</span>:photo?'Zielsprint · 0,25×':'Simulation · Gleiches Tempo ab dem Start':
         (path?'Zeitraffer · ':'')+'Ohne GPS · Keine Wertung oder Speicherung'}</p>
       {finished&&trial&&<button className="aero-cta demo-slow" onClick={trial.retry}><RotateCcw/> Revanche</button>}
-      {finished&&!path&&<button className={trial?'aero-button':'aero-cta demo-slow'} onClick={()=>{setStadium(true);seek(finishClip,true)}}>
-        <Clapperboard/> {trial?'Zeitlupe':'Zielsprint in Zeitlupe'}
+      {guestDemo&&finished&&<button key="challenge" className="aero-cta demo-slow" onClick={()=>{
+        go('/demo?distance='+distance+'&duel=1',{replace:true,state:{fromGuestHome:true,demoMuted:!sound}})
+      }}><Zap fill="currentColor" aria-hidden/>Reaktion testen</button>}
+      {finished&&!path&&<button className={trial||guestDemo?'aero-button':'aero-cta demo-slow'} onClick={()=>{setStadium(true);seek(finishClip,true)}}>
+        <Clapperboard/> {trial||guestDemo?'Zeitlupe':'Zielsprint in Zeitlupe'}
       </button>}
       {/* A press begun on Pause must not activate Replay on release after the finish. */}
-      {!entry&&!(trial&&finished)&&(finished?<button key="replay" className={path?'aero-cta':'aero-button'} onClick={()=>seek(0,false)}><RotateCcw/>Nochmal ansehen</button>
+      {!entry&&!(trial&&finished)&&(finished?<button key="replay" className={path?'aero-cta':'aero-button'} onClick={()=>seek(0,false)}><RotateCcw/>{guestDemo?'Replay':'Nochmal ansehen'}</button>
         :<button key="pause" className="aero-button" onClick={()=>{trial?.stopGo();pause(!paused)}}>{paused?<><Play/>Fortsetzen</>:<><Pause/>Pause</>}</button>)}
       {trial&&!finished&&!photo?<button className="aero-button" onClick={()=>{trial.stopGo();seek(end,false)}}>
         Zum Ergebnis
-      </button>:<button className="aero-button" onClick={trial&&!challenge?trial.choose:exit}>{trial?.rival?(state?.fromChat?'Zum Chat':state?.fromMap?'Zur Karte':state?.fromSetup?'Zur Rennwahl':trial.rival.ranking?'Zur Rangliste':'Zum Profil'):trial?.rematch?'Zum Verlauf':trial?'Ghost wählen':state?.fromGuestHome?'Zurück zu Home':state?.fromMap?'Zur Karte':'Zurück zur Auswahl'}</button>}
+      </button>:<button className="aero-button" onClick={trial&&!challenge?trial.choose:exit}>{trial?.rival?(state?.fromChat?'Zum Chat':state?.fromMap?'Zur Karte':state?.fromSetup?'Zur Rennwahl':trial.rival.ranking?'Zur Rangliste':'Zum Profil'):trial?.rematch?'Zum Verlauf':trial?'Ghost wählen':guestDemo&&finished?'Home':state?.fromGuestHome?'Zurück zu Home':state?.fromMap?'Zur Karte':'Zurück zur Auswahl'}</button>}
     </footer>
   </section>
 }
@@ -365,7 +378,7 @@ export default function RacePreview({userId}:{userId?:string}){
   const props={distance,userId,exit}
   const Start=cityMode&&(state?.cityRival||state?.rematch)?CityStart:GhostStart
   if(new URLSearchParams(search).get('duel')==='1')return <main>
-    <Start key={distance} {...props}>{trial=><Playback {...props} trial={trial}/>}</Start>
+    <Start key={distance} {...props} guestReturn={state?.fromGuestHome===true} muted={state?.demoMuted===true}>{trial=><Playback {...props} trial={trial}/>}</Start>
   </main>
   return <main><Playback key={distance} {...props}/></main>
 }

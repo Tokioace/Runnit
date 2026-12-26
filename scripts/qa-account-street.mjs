@@ -134,6 +134,20 @@ async function checkHomeJourney(context,errors){
         await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
       })
       assert.ok(await view.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Overflow on '+scene+' '+width)
+      if(scene==='demo-finish'){
+        assert.ok(await view.locator('.demo-verdict h1').evaluate(title=>{
+          const box=title.getBoundingClientRect()
+          const digits=title.nextElementSibling.getBoundingClientRect()
+          return box.height<parseFloat(getComputedStyle(title).lineHeight)*1.5&&box.right<=digits.left+1
+        }),'Guest finish heading and distance at '+width)
+        assert.ok(await view.locator('footer[data-guest] button').evaluateAll(buttons=>
+          buttons.length===4&&buttons.every(button=>{
+            const box=button.getBoundingClientRect()
+            return box.height>=44&&box.bottom<=innerHeight+1&&
+              button.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2))
+          })
+        ),'Guest finish controls at '+width)
+      }
       if(scene==='stadium'){
         const lanes=await view.locator('.demo-local-pacer').evaluateAll(nodes=>nodes.map(el=>{
           const box=el.getBoundingClientRect()
@@ -171,6 +185,12 @@ async function checkHomeJourney(context,errors){
     for(const d of [100,60,50]){
       await picker(d).click()
       assert.equal(await view.locator('.sr-demo').getAttribute('href'),'/demo?distance='+d+'&view=stadium')
+      if(d!==50){
+        await view.locator('.sr-demo').tap()
+        assert.equal(await view.locator('.demo-label').textContent(),'DEMO · SPRINT · '+d+' m')
+        await view.getByRole('button',{name:'Vorschau schließen'}).tap()
+        await view.locator('.sr-distances button[aria-pressed=true][aria-label="'+d+' Meter"]').waitFor()
+      }
     }
     assert.equal(await view.locator('.sr-cup,[data-finished]').count(),0)
     await view.locator('.sr-demo').click()
@@ -182,7 +202,19 @@ async function checkHomeJourney(context,errors){
     await view.getByRole('button',{name:'Pause',exact:true}).tap()
     await view.getByRole('button',{name:'Fortsetzen',exact:true}).waitFor()
     await capture('stadium')
-    await view.getByRole('button',{name:'Vorschau schließen'}).click()
+    const sound=view.getByRole('button',{name:'Stadionton'})
+    if(await sound.getAttribute('aria-pressed')==='true')await sound.tap()
+    await view.getByRole('button',{name:'Fortsetzen',exact:true}).tap()
+    await view.locator('.sr-preview[data-sprint=finished]').waitFor()
+    assert.equal(await view.locator('.demo-verdict .sr-speedtype').textContent(),'50 m')
+    assert.deepEqual(await view.locator('.demo-board strong').allTextContents(),['6,95 s','7,18 s'])
+    await capture('demo-finish',[[320,568],[390,844],[440,956],[844,390]])
+    await view.getByRole('button',{name:'Reaktion testen'}).tap()
+    await view.locator('.gt[data-step=idle]').waitFor()
+    assert.match(await view.locator('.gt-tag').textContent(),/50 m · Ohne GPS/)
+    assert.equal(await sound.getAttribute('aria-pressed'),'false')
+    await capture('reaction')
+    await view.getByRole('button',{name:'Zurück zu Home'}).tap()
     await view.locator('.sr-distances button[aria-pressed=true][aria-label="50 Meter"]').waitFor()
     assert.equal(await view.evaluate(()=>window.locationChecks),0)
     assert.equal(await view.evaluate(k=>localStorage.getItem(k)===null,sessionKey),true)
@@ -224,6 +256,28 @@ async function checkHomeJourney(context,errors){
     await view.locator('.st-plinth .st-me image').waitFor()
     await view.locator('.st-identity-band').waitFor()
     await capture('profile')
+    // Hide the latest 50 m behind eight newer results over another distance.
+    // The cup must reopen that sprint and keep the distance for the next run.
+    const sameDay=Math.floor(now/86400000)*86400000
+    const at=new Date(Math.max(sameDay,now-9000)).toISOString()
+    runs.unshift({...runs[0],id:'10000000-0000-4000-8000-000000000020',created_at:at})
+    for(let i=0;i<8;i++)runs.unshift({...runs[0],id:'10000000-0000-4000-8000-00000000003'+i,
+      target_distance_m:100,observed_distance_m:100,elapsed_ms:14720+i,
+      created_at:new Date(Math.max(sameDay,now-7000+i*1000)).toISOString()})
+    await view.goto(origin+'/dna?distance=50')
+    await summary.click()
+    await view.getByRole('link',{name:'Meine Läufe · 50 m'}).click()
+    const filtered=view.locator('.account-history .st-row')
+    await filtered.first().waitFor()
+    assert.equal(await filtered.count(),3)
+    assert.ok((await filtered.allTextContents()).every(t=>t.includes('50 m')))
+    await filtered.first().click()
+    await view.getByRole('link',{name:'Nochmal',exact:true}).click()
+    await view.locator('.sr-race-hero[data-mode=solo]').waitFor()
+    assert.equal(await view.locator('.sr-race-setup a.aero-cta').getAttribute('href'),'/ghost-run?mode=solo&distance=50')
+    assert.equal(new URL(view.url()).searchParams.get('distance'),'50')
+    assert.equal(await view.evaluate(()=>window.locationChecks),0)
+    runs.splice(0,9)
     // On devices without the API, a custom look cannot be drawn. Keep
     // the mark instead of loading the rig or substituting another look.
     const models=[]

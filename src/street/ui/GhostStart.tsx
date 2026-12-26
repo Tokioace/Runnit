@@ -20,15 +20,15 @@ export type Trial=Attempt & {
   ghost:{name:string;ms:number}; rematch?:Rematch; rival?:Rival; sound:boolean; mute:(value:boolean)=>void
   retry:()=>void; choose:()=>void; stopGo:()=>void; crowns:number
 }
-type Props={rematch?:Rematch;rival?:Rival;userId?:string;distance:number;exit:()=>void;children:(trial:Trial)=>ReactNode}
+type Props={rematch?:Rematch;rival?:Rival;userId?:string;distance:number;exit:()=>void;children:(trial:Trial)=>ReactNode;guestReturn?:boolean;muted?:boolean}
 const labels={
   idle:'Ghost-Duell',ready:'Ready',set:'Set',go:'Go!',
   early:'Fehlstart',late:'Zu spät',paused:'Pause',lag:'Pause',
 }
 
-export default function GhostStart({userId,distance,exit,children,rematch,rival}:Props){
+export default function GhostStart({userId,distance,exit,children,rematch,rival,guestReturn,muted}:Props){
   const [level,pick]=useState(0)
-  const [sound,enable]=useState(raceSoundAllowed)
+  const [sound,enable]=useState(()=>!muted&&raceSoundAllowed())
   const [phase,set]=useState<Phase>('idle')
   const [attempt,run]=useState<Attempt>()
   const [best,save]=useState(0)
@@ -148,7 +148,7 @@ export default function GhostStart({userId,distance,exit,children,rematch,rival}
     <div className="gt-scene" aria-hidden="true"><div/><i/></div>
     <div className="gt-bay">
       <header>
-        <button className="aero-glass" onClick={exit} aria-label="Zurück zur Auswahl"><ChevronLeft/></button>
+        <button className="aero-glass" onClick={exit} aria-label={guestReturn?'Zurück zu Home':'Zurück zur Auswahl'}><ChevronLeft/></button>
         <Wordmark/>
         <button className="aero-glass" aria-label="Stadionton" aria-pressed={sound}
           disabled={!raceSoundAllowed()} onClick={()=>{
