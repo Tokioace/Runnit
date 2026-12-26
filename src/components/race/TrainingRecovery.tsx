@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { supabase } from '../../lib/supabaseClient';
-import { formatRaceTime } from '../../lib/runnerHistory';
+import { trainingTime } from '../../lib/raceTimeDisplay';
 import { trainingColumns } from '../../lib/trainingReceipt';
 import { watchTrainingReceipts } from '../../lib/trainingRecovery';
 
@@ -19,7 +19,7 @@ export default function TrainingRecovery({userId,session,onConfirmed}:Props){
     ({remaining,checking,offline,confirmed})=>{
       setStatus({remaining,checking,offline});
       if(confirmed.length){
-        const labels=confirmed.map(row=>row.distance+' m · '+formatRaceTime(row.elapsedMs));
+        const labels=confirmed.map(row=>row.distance+' m · '+trainingTime(row.elapsedMs));
         setResults(previous=>previous.concat(labels));
         onConfirmed();
       }

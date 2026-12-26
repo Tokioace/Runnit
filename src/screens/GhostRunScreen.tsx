@@ -1352,7 +1352,11 @@ export default function GhostRunScreen({ auth, shared, comparison }: { auth: Use
           <>
             {!isActive && !showSummary && (
               <>
-                {solo && <p className="st-reference" role="status">Deine Vergleichszeit · {trainingTime(solo.ms)}</p>}
+                {solo && <p className="st-reference st-personal-time" role="status">
+                  <span><Flag size={16} aria-hidden/>Deine Vergleichszeit</span>
+                  <span className="sr-only"> · </span>
+                  <strong>{trainingTime(solo.ms)}</strong>
+                </p>}
                 {street && mode === 'ghost' && <p className="st-reference" role="status">{needsGhost
                     ? 'Noch kein Ghost für ' + target + ' m. Laufe die Strecke zuerst solo.'
                     : rival ? (shared?'Ghost von '+shared.name+' · ':'Dein schnellster Ghost auf diesem Gerät · ') + formatRaceTime(rival.timeMs)
@@ -1570,7 +1574,7 @@ export default function GhostRunScreen({ auth, shared, comparison }: { auth: Use
                 {savedRuns.map(run => (
                   <div key={run.id} className="runnit-ghost-metric">
                     <span><Timer size={15} className="inline mr-1" /> {run.target_distance_m} M · {run.run_state === 'finished' ? 'ZIEL' : 'ABGEBROCHEN'}</span>
-                    <strong>{run.elapsed_ms ? formatRaceSeconds(run.elapsed_ms)+'s' : '—'}</strong>
+                    <strong>{run.elapsed_ms ? trainingTime(run.elapsed_ms) : '—'}</strong>
                   </div>
                 ))}
               </section>

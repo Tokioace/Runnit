@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { formatRaceClock, formatRaceSeconds, raceCentiseconds, routeGhostGap } from '../src/lib/raceTimeDisplay.ts';
+import { formatRaceClock, formatRaceSeconds, raceCentiseconds, routeGhostGap, trainingTime } from '../src/lib/raceTimeDisplay.ts';
 import { formatRaceTime } from '../src/lib/runnerHistory.ts';
 import { formatStatsTime } from '../src/lib/statsDashboard.ts';
 
@@ -23,10 +23,18 @@ test('both race modes use the shared formatter in live and terminal displays',()
  const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
  const ghost=read('src/screens/GhostRunScreen.tsx');
  assert.ok(ghost.includes('formatRaceSeconds(showSummary.elapsed_ms)'));
- assert.ok(ghost.includes('formatRaceSeconds(run.elapsed_ms)'));
+ assert.ok(ghost.includes('trainingTime(run.elapsed_ms)'));
  assert.ok(ghost.includes('formatRaceSeconds(Math.max(0,elapsedMs ?? 0))'));
  assert.ok(read('src/components/race/DuelFinishScreen.tsx').includes('formatRaceSeconds(ms as number)'));
  assert.ok(read('src/screens/MapScreen.tsx').includes('formatRaceSeconds(elapsedMs)'));
+});
+
+test('history, the start console and recovered training receipts can show adjacent saved times',()=>{
+  assert.equal(trainingTime(8120),'8,12 s');
+  assert.equal(trainingTime(8123),'8,123 s');
+  assert.equal(trainingTime(8124),'8,124 s');
+  assert.equal(trainingTime(14727),'14,727 s');
+  assert.equal(trainingTime(120001),'120,001 s');
 });
 
 test('route standings and live clocks round once at whole minute boundaries',()=>{

@@ -92,6 +92,19 @@
   background:linear-gradient(116deg,#0d487be8,#011d3fde);box-shadow:var(--run-stroke);border-radius:17px 9px
 }
 .dark [data-sprint] .st-reference {color:#ebffab;font-weight:720;overflow-wrap:anywhere}
+.dark [data-sprint] .st-personal-time {
+  justify-content:space-between;gap:6px;color:#f2fbff;
+  background:linear-gradient(110deg,#07649edb,#023063f5 46%,#001a3df5 74%,#024474ed)
+}
+.st-personal-time>span:first-child {display:flex;align-items:center;gap:6px;min-width:0}
+.st-personal-time svg {flex:none;color:#cbff16}
+.st-personal-time>strong {
+  flex:none;white-space:nowrap;font:italic 880 1.46em/1.08 var(--aero-font);
+  color:#d3ff30;font-variant-numeric:tabular-nums;text-shadow:0 2px 3px #00142c
+}
+@media (max-width:21em),(orientation:landscape) and (max-width:43em) {
+  .st-personal-time svg {display:none}
+}
 .dark [data-sprint] .runnit-ghost-wrap:has(.st-reception)>.runnit-ghost-card:not(:has(.st-reception)) {order:2}
 @media (max-height:610px) and (orientation:portrait) {
   .dark .runnit-ghost-page[data-sprint]:has(.st-reception) {--mast:clamp(50px,calc(100dvh - 460px),95px)}

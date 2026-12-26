@@ -6,6 +6,8 @@
 2. Dieselbe Distanz und Solo erneut antippen. Die Auswahl bleibt erhalten. Nach „Solo starten“ muss die Vergleichszeit vor der Sensorfreigabe sichtbar sein. Zurückgehen oder die Distanz wechseln und zurückwechseln. Die Zeit muss verschwinden. Über 60 und 100 m auch mit nur einem Training wiederholen. Den lokalen 60-m-Ersatzweg, unterbrochene Trainings und alte Einträge ohne Unterbrechungsstatus ohne Vergleich öffnen.
 3. Beim synthetischen 100-m-Lauf 15,001 s vorgeben. Bei abweichender Speicherantwort keinen Abstand anzeigen. Nach exakter Bestätigung Ziel, Beleg und letzte Zwischenzeit prüfen. Über „Nochmal“ neu beginnen. Ohne Speicherung darf nur die vollständige lokale Aufzeichnung den Abstand liefern. Den Moduswechsel und eine erneute Anmeldung desselben Kontos auf dem iPhone prüfen.
 4. Den Betrag aus den gespeicherten Millisekunden bestimmen. Ein Abstand von 1 ms darf keinen Gleichstand und keine 1v1-Wertung erzeugen. Auf einem realen Gerät zusätzlich VoiceOver, größere Schrift und die GPS-Aufzeichnung im Freien prüfen.
+5. Vor der Sensorfreigabe die Aufnahmen `aero-comparison-start-*` bei 320, 390 und 844 Pixeln mit `aero-comparison-large-320` bei 125 % Schriftgröße vergleichen. Die gewählte Zeit bleibt rechts neben dem Text, die Sensorfreigabe bleibt erreichbar. In der Liste stehen auch andere Distanzen. Die neuere 100-m-Messung zeigt 14,727 s. Sie ersetzt den gewählten 50-m-Lauf nicht.
+6. Die [Verlaufsprobe](../scripts/qa-account-history.mjs) unterbricht die Bestätigung eines 60-m-Trainings. Nach der erneuten Prüfung muss im Beleg 8,123 s stehen. Der zweite Lauf mit 8,124 s bleibt unterscheidbar.
 
 ## 100-m-Zeitlupe im Querformat
 

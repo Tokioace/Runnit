@@ -346,7 +346,7 @@ try{
       delete navigator.onLine
       window.dispatchEvent(new Event('online'))
     })
-    await card.getByText('Privat gespeichert · 60 m · 8,12 s',{exact:true}).waitFor()
+    await card.getByText('Privat gespeichert · 60 m · 8,123 s',{exact:true}).waitFor()
     await rows.first().waitFor()
     assert.equal(receiptReads,before+1)
     assert.equal(await marker(),null)

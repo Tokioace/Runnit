@@ -14,7 +14,7 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
-Den [Solo-Vergleich aus dem Verlauf](docs/street-qa.md#solo-vergleich-aus-dem-verlauf) auf iOS mit einem zweiten gespeicherten Ghost testen. Beim Wechsel der Anmeldung darf die Auswahl nicht zurückkehren. [4f8e154c](https://github.com/Tokioace/Runnit/actions/runs/51901909273) traf zwei veraltete Erwartungen an die Navigation. Die zwölf lokalen Prüfungen der drei Übergaben und der bisherigen Routen bestehen nach Anpassung. Für die Freigabe sind die Checks des aktuellen PR-Stands maßgeblich.
+Den [Solo-Vergleich aus dem Verlauf](docs/street-qa.md#solo-vergleich-aus-dem-verlauf) auf iOS mit einem zweiten gespeicherten Ghost testen. Beim Wechsel der Anmeldung darf die Auswahl nicht zurückkehren. Die [Kontoprobe bei 83b19219](https://github.com/Tokioace/Runnit/actions/runs/51902426281/job/160468850409) trennte 8,123 und 8,124 s. Die Startansicht darunter rundete die letzten Messungen noch anders. Die überarbeitete Anzeige bei 320 Pixeln mit größerer Schrift und nach verspäteter Speicherbestätigung prüfen. Den Hinweis zur automatischen Semikolonsetzung im Navigationstest mit der neuen CodeQL-Auswertung abgleichen.
 
 Die [100-m-Zeitlupe im Querformat](docs/street-qa.md#100-m-zeitlupe-im-querformat) bei 11,350 s zusätzlich auf einem iPhone ansehen. Am selben Zeitpunkt zwischen Hoch- und Querformat wechseln. Die echte 3D-Kamera, beide Laufposen ohne Bewegung und ein eigenes Outfit vergleichen. Die rote Prüfung des kompakten Check-ins ist im [Folgelauf](https://github.com/Tokioace/Runnit/actions/runs/51872592436/job/160373186412) behoben.
 

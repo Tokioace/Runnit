@@ -1,6 +1,6 @@
 // node scripts/qa-account-street.mjs dist /tmp/account-street
 // Production entry, synthetic sessions, intercepted HTTP only. No live map or routing service.
-import { comparisonSeconds, formatRaceSeconds } from '../src/lib/raceTimeDisplay.ts'
+import { comparisonSeconds, formatRaceSeconds, trainingTime } from '../src/lib/raceTimeDisplay.ts'
 import { teamLook } from '../src/street/motion/studio/teamLook.ts'
 import { inspectFinishJumps, inspectLiveLead } from './qa-account-duel.mjs'
 import { createDistrict } from './street-qa-district.mjs'
@@ -134,6 +134,20 @@ async function checkHomeJourney(context,errors){
         await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
       })
       assert.ok(await view.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Overflow on '+scene+' '+width)
+      if(scene==='comparison-start'||scene==='comparison-large'){
+        assert.ok(await view.locator('.st-personal-time').evaluate(el=>{
+          const box=el.getBoundingClientRect()
+          const label=el.firstElementChild.getBoundingClientRect()
+          const value=el.querySelector('strong').getBoundingClientRect()
+          return label.width>0 && label.right<=value.left && value.right<=box.right &&
+            value.height>0 && value.top>=box.top && value.bottom<=box.bottom &&
+            el.scrollWidth<=el.clientWidth
+        }),'Personal reference must fit beside its label at '+width)
+        assert.ok(await view.getByRole('button',{name:/Sensoren freigeben/i}).evaluate(el=>{
+          const r=el.getBoundingClientRect()
+          return r.top>=0 && r.bottom<=innerHeight && el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+        }),'Sensor choice must stay visible at '+width)
+      }
       if(scene==='demo-finish'){
         assert.ok(await view.locator('.demo-verdict h1').evaluate(title=>{
           const box=title.getBoundingClientRect()
@@ -297,7 +311,14 @@ async function checkHomeJourney(context,errors){
     await view.locator('.sr-race-setup a.aero-cta').click()
     const lobby=view.locator('[data-sprint] .st-reference')
     assert.equal(await lobby.textContent(),'Deine Vergleichszeit · 8,123 s')
-    await capture('comparison-start')
+    await view.locator('.runnit-ghost-metric strong').filter({hasText:'14,727 s'}).first().waitFor()
+    await capture('comparison-start',[[390,844],[320,568],[844,390]])
+    const enlarged=await view.addStyleTag({content:'html{font-size:125% !important}'})
+    try{
+      await capture('comparison-large',[[320,568]])
+    }finally{
+      await enlarged.evaluate(el=>el.remove())
+    }
     assert.equal(new URL(view.url()).search,'?mode=solo&distance=50')
     assert.equal(await view.evaluate(()=>history.state?.usr),null)
     await view.goBack()
@@ -1500,7 +1521,7 @@ async function inspectSavedTraining(page,training,seed,step){
   assert.equal(await page.evaluate(k=>localStorage.getItem(k),receiptKey),unfinished)
   await page.evaluate(()=>{window.qaCheckSave=true})
   await reviewEarlier.tap()
-  await card.getByText('Privat gespeichert · 100 m · '+seconds(ms),{exact:true}).waitFor()
+  await card.getByText('Privat gespeichert · 100 m · '+trainingTime(ms),{exact:true}).waitFor()
   assert.equal(await page.evaluate(k=>localStorage.getItem(k),receiptKey),null)
   assert.ok(await page.evaluate(([k,v])=>localStorage.getItem(k)===v,[key,fastest]))
   assert.equal(await page.evaluate(()=>window.gpsRequests),0)

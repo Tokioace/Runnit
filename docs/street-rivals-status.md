@@ -10,7 +10,9 @@ Stand 26. Dezember 2026 · Einstieg und Kontoverlauf · Branch `experiment/runni
 
 Im Ziel zeigt der [GPS-Vergleich](../src/components/race/AccountSprintFinish.tsx) den Abstand zur gewählten Zeit nach bestätigtem Speichern. Wer die Speicherung ausschaltet, erhält den lokalen Vergleich bei vollständiger Spur. Ein abgebrochener Versuch, ein unklarer Schreibstatus oder ein Distanzwechsel erzeugen keinen Vergleich. Die Messwerte ändern weder Wertung noch Pokaltage. Tausendstel unterscheiden gespeicherte Werte und sagen nichts über die Genauigkeit des GPS aus.
 
-TypeScript, 125 gezielte Tests und beide Vite-Builds im Arbeitsspeicher bestanden lokal. [Bild- und Geräteprüfung](street-qa.md#solo-vergleich-aus-dem-verlauf), echte Wiederkehr und sportlicher Fortschritt sind gesondert zu belegen.
+Die [Qualitätsprüfung bei 83b19219](https://github.com/Tokioace/Runnit/actions/runs/51902426245/job/160468750244) bestand alle 3167 Tests. Die [synthetischen Ansichten](https://github.com/Tokioace/Runnit/actions/runs/51902426281/artifacts/17894424875) zeigten die 100-m-Zeit von 15,001 s bei 320 und 390 Pixeln neben dem Titel. In der Startansicht fehlte die visuelle Gewichtung der Vergleichszeit. Die letzten Messungen zeigten 14.73s für 14,727 s.
+
+Die gewählte Zeit steht jetzt größer in Lime neben der Beschriftung. Letzte Messungen und wiedergefundene Speicherbelege verwenden dasselbe Format wie der Verlauf. Die Auswahl bleibt unabhängig von der Reihenfolge der Messungen. TypeScript, 154 gezielte Tests und beide Vite-Builds im Arbeitsspeicher bestanden lokal. [Bild- und Geräteprüfung](street-qa.md#solo-vergleich-aus-dem-verlauf), echte Wiederkehr und sportlicher Fortschritt sind gesondert zu belegen.
 
 ## 100-m-Zeitlupe im Querformat
 
