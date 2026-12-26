@@ -1,6 +1,7 @@
 import { ArrowLeft, ArrowRight, ChevronRight, Ghost, Route, UserRound, UsersRound, Zap, RotateCcw, Vibrate, Volume2, VolumeX, X } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import type { SprintGuidance } from '../ui/AccountRaces';
 import Mascot from './Mascot';
 import { readPref, writePref, type Identity } from './settings';
 import { useCoachSettings } from './useCoachSettings';
@@ -57,27 +58,26 @@ const contextual: Record<string, string> = {
   '/leaderboard':'Vergleiche Zeiten über dieselbe Distanz.',
 };
 
-type CoachProps = Identity & { hintsReady?: boolean; ghostReady?: boolean };
+type CoachProps = Identity & { hintsReady?: boolean; sprint?: SprintGuidance };
 export default function Coach(props: CoachProps) {
   return <Guide key={props.userId} {...props} />;
 }
 
 type HintVoice = {key:string; playing:boolean; dismiss:VoidFunction; onEnd?:VoidFunction};
 
-function Guide({ userId, hintsReady = true, ghostReady }: CoachProps) {
+function Guide({ userId, hintsReady = true, sprint }: CoachProps) {
   const { pathname, search } = useLocation();
   const go = useNavigate();
   const home = import.meta.env.MODE==='street' ? '/' : '/home';
   const welcome = pathname===home && !search;
-  const mode = new URLSearchParams(search).get('mode');
-  const tipKey = pathname === '/races' && mode ? '/races?mode=' + mode : pathname;
-  // Wait for the matching menu, including a lazy first visit. A ready Ghost
-  // uses the same GPS line and recording as Solo, but keeps its own seen flag.
-  const ghostTip = tipKey === '/races?mode=ghost';
-  const allowTip = hintsReady && (!search || pathname === '/races') && (!ghostTip || ghostReady !== undefined);
+  // The committed menu knows the saved mode, validated Ghost and duel
+  // availability. Keep separate lesson keys even when two modes share audio.
+  const menu = pathname==='/races' && sprint?.userId===userId && !sprint?.sessionSignal?.aborted ? sprint : undefined;
+  const tipKey = menu ? '/races?mode='+menu.mode : pathname;
+  const allowTip = hintsReady && (pathname==='/races' ? !!menu && (menu.mode!=='live' || menu.ready) : !search);
   // Regular contacts are previous opponents. Only the standalone Street
   // directory has a lookup by name. Reuse a matching recorded hint here.
-  const cueKey = ghostTip && ghostReady ? '/races?mode=solo'
+  const cueKey = menu?.mode==='solo' || (menu?.mode==='ghost' && menu.ready) ? '/races'
     : import.meta.env.MODE!=='street' && tipKey==='/rivals' ? '/leaderboard' : tipKey;
   const [step, setStep] = useState<number | null>(null);
   const { coach, audio, haptic, hapticLabel, notice, store, chooseCoach, toggleAudio, toggleHaptics } = useCoachSettings(userId);
@@ -135,12 +135,12 @@ function Guide({ userId, hintsReady = true, ghostReady }: CoachProps) {
     }
   }, [pathname, search, userId]);
 
-  // A new sprint distance is still the same lesson. Preserve both the
-  // original timeout and its audio owner until the mode really changes.
+  // Retire the previous dismissal callback before cancelling its audio.
+  // A different recording gets a new timeout, a distance change alone does not.
   useEffect(() => {
     showHint('');
     if (inTour.current || !userId) return;
-    if (allowTip && Object.prototype.hasOwnProperty.call(contextual, tipKey) && !readPref(userId, 'tip:' + tipKey)) {
+    if (allowTip && Object.prototype.hasOwnProperty.call(contextual, cueKey) && !readPref(userId, 'tip:' + tipKey)) {
       showHint(tipKey);
       // Mark a hint seen only once it has actually been displayed.
       const dismiss = () => {
@@ -167,7 +167,7 @@ function Guide({ userId, hintsReady = true, ghostReady }: CoachProps) {
       }
       return release;
     }
-  }, [tipKey, allowTip, userId]);
+  }, [tipKey, cueKey, allowTip, userId]);
 
   const open = step !== null;
   useEffect(() => {

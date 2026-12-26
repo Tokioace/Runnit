@@ -14,7 +14,7 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
-Die [erste Home-Probe](https://github.com/Tokioace/Runnit/actions/runs/51912661485/job/160501298064) trennte letzte Zeit und Bestzeit. Bei 320 Pixeln mit gespeichertem Ghost war die Trefferfläche zum Entfernen des Vergleichs zu klein. Nach der Korrektur alle vier Ränder sowie die Zeitzeile im kurzen Querformat prüfen.
+Bei der [Sprintvorbereitung](docs/street-qa.md#sprintvorbereitung) die freie Bahn, den Abstand zum Ziel und die Speicherwahl vor der Sensorfreigabe auf dem iPhone prüfen. Mit gespeichertem Ghost, ohne Ghost und mit verzögertem Ton wiederholen. Die [Home-Probe bei c169455f](https://github.com/Tokioace/Runnit/actions/runs/51913921773/job/160517248624) bestätigte die korrigierte Trefferfläche des X an allen vier Rändern im Browser.
 
 Bei der Wiederanmeldung nach 951 die Trainingszeiten auf Home und in „Meine Läufe“ mit Runner DNA vergleichen. Die ersten beiden Ansichten fragen die 13 gemeinsamen Felder direkt ab. Anzahl der Abfragen und Laufzeit auf dem iPhone getrennt messen. Personenbezogene Antworten und Anmeldedaten nicht protokollieren.
 

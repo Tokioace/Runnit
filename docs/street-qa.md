@@ -1,5 +1,11 @@
 # Lokale Abnahme für Street Rivals
 
+## Sprintvorbereitung
+
+1. Im Konto „Solo vorbereiten“ öffnen. Zwischen 50, 60 und 100 m wechseln. Das Menü nennt mindestens 70, 80 und 120 m freie Bahn. Die Ziellinie vor der Sensorfreigabe folgt dem Verhältnis von Sprint zu Gesamtstrecke. Anzeige, Beschriftung und Speicherauswahl bei 320 und 390 Pixeln, 125 % Schrift und quer prüfen. Mit VoiceOver sollen Strecke und Auslauf ohne dekorative Elemente verständlich sein.
+2. „Privat im Konto speichern“ aus- und wieder einschalten. Die Auswirkung unter dem Namen wechselt, kein vorzeitiger Standortzugriff. Bei lokalem 60-m-Lauf auf 951 darf es nur die separate lokale Wahl geben. Nach der Sensorfreigabe müssen Status und Fehler den Streckenhinweis ersetzen. Die Skizze ist keine Freigabe der Laufbahn.
+3. Bei aktiven Hinweisen mit gespeicherter Ghost-Auswahl ohne Modus im Link zurückkehren. Erst ohne Aufzeichnung prüfen, dann auf eine Distanz mit Ghost wechseln. Eine verspätete erste Ansage darf die zweite nicht beenden. In Solo beim Wechsel der Distanz keine doppelte Ansage. Bei gesperrtem 60-m-Duell keine Aufforderung zum Öffnen.
+
 ## Folgelauf auf Home
 
 1. Als Gast „Dein Sprint“ und die Demo öffnen. Mit Testkonto am nächsten lokalen Tag in Solo 50 m die letzte gespeicherte Zeit und „Vergleichen“ prüfen. Bei Ghost, 1v1, einer anderen Distanz ohne passende Zeit und bei ausschließlich lokalen 60 m bleibt der normale Einstieg.
@@ -10,7 +16,7 @@
 ## Solo-Vergleich aus dem Verlauf
 
 1. In der [Kontoprobe](../scripts/qa-account-street.mjs) über den Monatspokal ein 50-m-Training mit 8,123 s öffnen. „Nochmal“ antippen. Die Flagge muss 8,123 s zeigen, der lokale Ghost daneben 8,124 s. In den Aufnahmen `aero-comparison-*` bei 320, 390, 440 und im Querformat die Lesbarkeit der Flagge, den Runner und den Startknopf kontrollieren.
-2. Dieselbe Distanz und Solo erneut antippen. Die Auswahl bleibt erhalten. Nach „Solo starten“ muss die Vergleichszeit vor der Sensorfreigabe sichtbar sein. Zurückgehen oder die Distanz wechseln und zurückwechseln. Die Zeit muss verschwinden. Über 60 und 100 m auch mit nur einem Training wiederholen. Den lokalen 60-m-Ersatzweg, unterbrochene Trainings und alte Einträge ohne Unterbrechungsstatus ohne Vergleich öffnen.
+2. Dieselbe Distanz und Solo erneut antippen. Die Auswahl bleibt erhalten. Nach „Solo vorbereiten“ muss die Vergleichszeit vor der Sensorfreigabe sichtbar sein. Zurückgehen oder die Distanz wechseln und zurückwechseln. Die Zeit muss verschwinden. Über 60 und 100 m auch mit nur einem Training wiederholen. Den lokalen 60-m-Ersatzweg, unterbrochene Trainings und alte Einträge ohne Unterbrechungsstatus ohne Vergleich öffnen.
 3. Beim synthetischen 100-m-Lauf 15,001 s vorgeben. Bei abweichender Speicherantwort keinen Abstand anzeigen. Nach exakter Bestätigung Ziel, Beleg und letzte Zwischenzeit prüfen. Über „Nochmal“ neu beginnen. Ohne Speicherung darf nur die vollständige lokale Aufzeichnung den Abstand liefern. Den Moduswechsel und eine erneute Anmeldung desselben Kontos auf dem iPhone prüfen.
 4. Den Betrag aus den gespeicherten Millisekunden bestimmen. Ein Abstand von 1 ms darf keinen Gleichstand und keine 1v1-Wertung erzeugen. Auf einem realen Gerät zusätzlich VoiceOver, größere Schrift und die GPS-Aufzeichnung im Freien prüfen.
 5. Vor der Sensorfreigabe die Aufnahmen `aero-comparison-start-*` bei 320, 390 und 844 Pixeln mit `aero-comparison-large-320` bei 125 % Schriftgröße vergleichen. Die gewählte Zeit bleibt rechts neben dem Text, die Sensorfreigabe bleibt erreichbar. In der Liste stehen auch andere Distanzen. Die neuere 100-m-Messung zeigt 14,727 s. Sie ersetzt den gewählten 50-m-Lauf nicht.

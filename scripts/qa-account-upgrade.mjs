@@ -385,7 +385,7 @@ try {
     await capture('home-'+width)
     const fallback=await raceMenu('ghost')
     assert.equal(await fallback.getAttribute('href'),'/ghost-run?mode=solo&distance='+meters)
-    await page.getByText('Solo für Ghost starten').waitFor()
+    await page.getByText('Zum Solo-Lauf').waitFor()
     await capture('ghost-'+width)
     await page.getByRole('link',{name:'Zur Startseite'}).click()
     await page.locator('.sr-home[aria-busy=false]').waitFor()

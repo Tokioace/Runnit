@@ -172,6 +172,7 @@ async function inspectMenu(page,mode){
     assert.equal(await page.locator('.sr-races a[href="/map?distance=60"]').count(),0)
     if(mode==='live'){
       assert.equal(await hint.textContent(),'Der Server hat das 60-m-Duell noch nicht bestätigt.')
+      assert.equal(await page.locator('.run-tip[data-view="/races"]').count(),0)
       assert.equal(await action.getAttribute('type'),'button')
       assert.equal(await action.getAttribute('aria-describedby'),'sr-local-sprint')
       assert.match(await action.textContent(),/Serverstatus prüfen/i)
@@ -188,10 +189,12 @@ async function inspectMenu(page,mode){
       document.getElementById(el.getAttribute('aria-describedby'))?.textContent)
     assert.match(notice,/60 m \+ 20 m Auslauf.*OSM Overpass/)
     await capture(page,'menu-'+mode)
+    assert.match(await page.locator('.sr-race-setup>p:last-child').textContent(),/80 m freie Bahn/)
     await checkLocation(page,'menu-'+mode)
     for(const meters of [50,100]){
       await selectDistance(picker,meters)
       assert.ok((await location.locator(':scope > p').textContent()).startsWith(meters+' m + 20 m Auslauf.'))
+      assert.ok((await page.locator('.sr-race-setup>p:last-child').textContent()).includes((meters+20)+' m freie Bahn'))
       assert.equal(await hint.count(),0)
       assert.equal(await action.getAttribute('href'),(mode==='live'?'/map?distance=':'/ghost-run?mode=solo&distance=')+meters)
     }
@@ -635,7 +638,7 @@ async function inspectRun(page){
     await page.setViewportSize(size)
     await page.getByRole('button',{name:'Ghost-Replay ansehen',exact:true}).waitFor()
     assert.equal(await page.locator('#ghost-summary b').textContent(),trainingTime(trace.timeMs))
-    assert.equal(await page.getByRole('link',{name:'Ghost starten',exact:true}).getAttribute('href'),'/ghost-run?mode=ghost&distance=60')
+    assert.equal(await page.getByRole('link',{name:'Ghost vorbereiten',exact:true}).getAttribute('href'),'/ghost-run?mode=ghost&distance=60')
     await capture(page,'saved-ghost')
     await checkLocation(page,'saved-ghost')
     // Check the browser accessibility tree too. A visually compact summary

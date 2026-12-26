@@ -1,6 +1,7 @@
 import { sprintRouteRedirect } from './lib/sprintNavigation';
 import { isRecordLoginTarget } from './lib/recordNavigation';
 import type { DuelRematch } from './hooks/useDuelRematch';
+import type { SprintGuidance } from './street/ui/AccountRaces';
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, RotateCcw } from 'lucide-react';
@@ -178,7 +179,7 @@ export default function App() {
 
 function ConnectedApp() {
   const [readyRoute, setReadyRoute] = useState<string|null>(null);
-  const [ghostReady, reportGhost] = useState<boolean>();
+  const [sprint, reportSprint] = useState<SprintGuidance>();
   const auth = useSupabaseUser();
   const solo=useSoloComparison(auth.user);
   // Resolve in parallel with auth. Do not mount a race until the contract
@@ -376,7 +377,7 @@ function ConnectedApp() {
             <Nav userId={auth.user?.id} account/>
           </>} />
           <Route path="/races" element={<>
-            <AccountRaces key={raceSessionKey(auth.user)} userId={auth.user?.id} sessionSignal={auth.user?.sessionSignal} reportGhost={reportGhost} comparison={solo.comparison}/>
+            <AccountRaces key={raceSessionKey(auth.user)} userId={auth.user?.id} sessionSignal={auth.user?.sessionSignal} reportSprint={reportSprint} comparison={solo.comparison}/>
             <Nav userId={auth.user?.id} account/>
           </>} />
           <Route path="/rivals" element={auth.user ? <>
@@ -429,7 +430,7 @@ function ConnectedApp() {
       </Suspense>
       </PortraitProvider>
       {!(location.pathname==='/routes' && new URLSearchParams(location.search).has('run')) && ['/races','/coach','/home','/routes','/rivals','/leaderboard','/profile','/runner'].includes(location.pathname) &&
-        <Suspense fallback={null}><Coach hintsReady={readyRoute===location.pathname} ghostReady={ghostReady} key={raceSessionKey(auth.user)} userId={auth.user?.id}/></Suspense>}
+        <Suspense fallback={null}><Coach hintsReady={readyRoute===location.pathname} sprint={sprint} key={raceSessionKey(auth.user)} userId={auth.user?.id}/></Suspense>}
     </div>
   );
 }

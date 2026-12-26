@@ -153,6 +153,15 @@ async function checkHomeJourney(context,errors){
         continue
       }
       if(scene==='comparison-start'||scene==='comparison-large'){
+        assert.ok(await view.locator('.st-course').evaluate(el=>{
+          const box=el.getBoundingClientRect()
+          const track=el.querySelector('.st-course-track').getBoundingClientRect()
+          const labels=[...el.children].slice(1,3).map(n=>n.getBoundingClientRect())
+          const action=document.querySelector('[data-sprint] .race-arcade-primary').getBoundingClientRect()
+          return el.scrollWidth<=el.clientWidth+1 && track.width>0 && track.height>0 &&
+            labels.every(l=>l.left>=box.left-1 && l.right<=box.right+1 && l.bottom<=track.top-3) &&
+            track.bottom+3<=action.top
+        }),'Course, finish and runout must stay clear of sensor action at '+width)
         assert.ok(await view.locator('.st-personal-time').evaluate(el=>{
           const box=el.getBoundingClientRect()
           const label=el.firstElementChild.getBoundingClientRect()
@@ -318,9 +327,33 @@ async function checkHomeJourney(context,errors){
     await view.getByRole('button',{name:'Vergleich entfernen'}).tap()
     assert.equal(await view.locator('#sr-solo-comparison').count(),0)
     assert.equal(await view.locator('.sr-race-hero h2').textContent(),'Solo Run')
-    await view.locator('.sr-race-setup a.aero-cta').click()
+    assert.match(await view.locator('.sr-race-setup>p:last-child').textContent(),/70 m freie Bahn/)
+    await view.getByRole('link',{name:'Solo vorbereiten',exact:true}).click()
     await view.locator('[data-sprint]').waitFor()
     assert.equal(await view.locator('[data-sprint] .st-reference').count(),0)
+    const optIn=view.getByRole('checkbox',{name:'Privat im Konto speichern',exact:true})
+    const effect=view.locator('#sprint-save-effect')
+    assert.equal(await optIn.getAttribute('aria-describedby'),'sprint-save-effect')
+    assert.ok(await optIn.isChecked())
+    assert.match(await effect.textContent(),/nur auf diesem Gerät/)
+    await optIn.uncheck()
+    assert.match(await effect.textContent(),/Kein Eintrag und kein neuer Ghost/)
+    const distances=view.getByRole('group',{name:'Distanz',exact:true})
+    for(const d of [50,100,60,50]){
+      const name=new RegExp('^'+d+'\\s*m$','i')
+      await distances.getByRole('button',{name}).click()
+      await distances.getByRole('button',{name,pressed:true}).waitFor()
+      const course=view.locator('.st-course')
+      assert.ok((await course.textContent()).includes('Mindestens '+(d+20)+' m freie Bahn'))
+      assert.ok((await course.innerText()).includes(d+' m Sprint'))
+      assert.match(await course.innerText(),/Mind\. 20 m Auslauf/)
+      const ratio=await course.locator('.st-course-track').evaluate(el=>
+        el.firstElementChild.getBoundingClientRect().width/el.getBoundingClientRect().width)
+      assert.ok(Math.abs(ratio-d/(d+20))<0.001,'Finish placement at '+d+' m')
+      assert.equal(await optIn.isChecked(),false)
+      if(d===100)await capture('runout-100',[[390,844]])
+    }
+    await optIn.check()
     assert.equal(await view.evaluate(()=>window.locationChecks),0)
     // A historical training with an unknown interruption status remains
     // available in history, but cannot be suggested for a new comparison.
@@ -645,9 +678,9 @@ async function inspectGhostMenu(menu,seed){
   await seed.evaluate(id=>localStorage.removeItem('runnit:street:v1:'+JSON.stringify([id,'tip:/races?mode=ghost'])),owner.user.id)
   const tip=menu.locator('.run-tip[data-view="/races"]')
   const missing=tip.filter({hasText:'Ein Ghost braucht eine passende Aufzeichnung.'})
-  const ready=tip.filter({hasText:'Warte auf guten GPS-Empfang.'})
+  const ready=tip.filter({hasText:'Wähle eine Distanz und prüfe die Strecke vor Ort.'})
   await menu.goto(origin+'/races?distance=60&mode=ghost')
-  await menu.getByText('Solo für Ghost starten').waitFor()
+  await menu.getByText('Zum Solo-Lauf').waitFor()
   assert.equal(await open.count(),0,'Another account’s Ghost must stay private')
   await missing.waitFor()
   await store(mine)
@@ -770,7 +803,7 @@ async function inspectGhostMenu(menu,seed){
     },[mine,remove])
     await dialog.waitFor({state:'hidden'})
     if(remove){
-      await menu.getByText('Solo für Ghost starten').waitFor()
+      await menu.getByText('Zum Solo-Lauf').waitFor()
       await store(mine)
     }else await open.and(menu.locator(':focus')).waitFor()
     await open.tap()
@@ -778,7 +811,7 @@ async function inspectGhostMenu(menu,seed){
   }
   await seed.evaluate(ids=>ids.forEach(id=>localStorage.removeItem(id)),[mine,foreign])
   await dialog.waitFor({state:'hidden'})
-  await menu.getByText('Solo für Ghost starten').waitFor()
+  await menu.getByText('Zum Solo-Lauf').waitFor()
   assert.equal(await open.count(),0)
   await inspectGhostRemoval(menu,seed,mine,foreign,trace)
 }
@@ -833,14 +866,14 @@ async function inspectGhostRemoval(menu,seed,mine,foreign,trace){
     await begin()
     await confirm.tap()
     await menu.getByText('Lokaler Ghost entfernt. Deine Rekorde bleiben erhalten.',{exact:true}).waitFor()
-    await menu.getByText('Solo für Ghost starten').waitFor()
+    await menu.getByText('Zum Solo-Lauf').waitFor()
     assert.equal(await remove.count(),0)
     assert.deepEqual(await snapshot(),{...original,[mine]:null})
     assert.equal(await menu.evaluate(()=>window.gpsRequests),0)
     assert.deepEqual(writes,[])
   }finally{menu.off('request',observe)}
   await menu.reload()
-  await menu.getByText('Solo für Ghost starten').waitFor()
+  await menu.getByText('Zum Solo-Lauf').waitFor()
   assert.equal(await remove.count(),0)
   assert.deepEqual(await snapshot(),{...original,[mine]:null})
   await seed.evaluate(keys=>keys.forEach(k=>localStorage.removeItem(k)),keys)
@@ -1090,7 +1123,7 @@ async function inspectSavedTraining(page,training,seed,step){
     }})
   })
   await page.goto(menu)
-  const solo=page.getByRole('link',{name:'Solo für Ghost starten',exact:true})
+  const solo=page.getByRole('link',{name:'Zum Solo-Lauf',exact:true})
   await solo.waitFor()
   assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),null)
   assert.equal(await solo.getAttribute('href'),'/ghost-run?mode=solo&distance=100')
@@ -1167,6 +1200,7 @@ async function inspectSavedTraining(page,training,seed,step){
   const gps=page.getByRole('button',{name:/GPS aktivieren/i})
   const startSolo=async()=>{
     await start.or(gps).waitFor({timeout:11000})
+    assert.equal(await page.locator('.st-course').count(),0,'Active checks must replace the planning strip')
     if(await gps.isVisible())await gps.tap()
     await start.tap({timeout:11000})
   }
@@ -1440,7 +1474,7 @@ async function inspectSavedTraining(page,training,seed,step){
 
   // The race screen must keep its local reference current until arming.
   step('Ghost replacement and recovery before start')
-  const race=page.getByRole('link',{name:'Ghost starten',exact:true})
+  const race=page.getByRole('link',{name:'Ghost vorbereiten',exact:true})
   assert.equal(await race.getAttribute('href'),'/ghost-run?mode=ghost&distance=100')
   await checkReactionTest(page,100)
   await race.tap()
@@ -2010,7 +2044,7 @@ try {
   assert.deepEqual(loadedTab,loadingTab,'The race target moved during the module handoff')
   await page.emulateMedia({reducedMotion:'reduce'})
   await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{}})
-  assert.match(await soloHint.innerText(),/Warte auf guten GPS-Empfang/)
+  assert.match(await soloHint.innerText(),/Wähle eine Distanz und prüfe die Strecke vor Ort/)
   assert.equal(await seen(),null)
   for(const [width,height] of [[320,568],[390,844]]){
     await page.setViewportSize({width,height})

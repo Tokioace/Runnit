@@ -2,6 +2,8 @@
  * recovery records retain their original target; never convert 75 into 60. */
 export const SPRINT_DISTANCES = [50, 60, 100] as const;
 export type SprintDistance = typeof SPRINT_DISTANCES[number];
+// Planning minimum shared by the map and preflight. Always check the actual lane.
+export const MIN_RUNOUT_M = 20;
 export const RECORDED_DISTANCES = [...SPRINT_DISTANCES, 75] as const;
 export type RecordedDistance = typeof RECORDED_DISTANCES[number];
 

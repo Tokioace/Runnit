@@ -4,6 +4,12 @@ Stand 26. Dezember 2026 · Einstieg und Kontoverlauf · Branch `experiment/runni
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Sprintvorbereitung
+
+Das Rennmenü nennt die benötigte Gesamtlänge. Vor der Sensorfreigabe trennt eine Ziellinie die Sprintdistanz vom Auslauf. Die Anzeige und die Laufbahnsuche verwenden denselben Mindestwert von 20 m. Ob vor Ort mehr Platz zum Bremsen nötig ist, muss der Läufer selbst prüfen.
+
+Die Hinweise von Zak und Zoe richten sich nach dem ausgewählten Modus und der tatsächlich verfügbaren Aufzeichnung. Bei Solo und vorhandenem Ghost geht es zuerst um die Strecke. Das Menü fordert keine Standortfreigabe an. Beim Speichern bleiben die private Zeit im Konto und der beste Ghost auf dem Gerät getrennt. Ohne 60-m-Freigabe gilt weiterhin die ausdrückliche lokale Wahl.
+
 ## Folgelauf auf Home
 
 Home und „Meine Läufe“ fragen die 13 auf beiden Serverständen vorhandenen Trainingsfelder direkt ab. In der [simulierten Kontositzung](../tests/runnerHistoryScope.test.mjs) reicht dafür eine Trainingsabfrage. Die Ansicht mit Beschleunigung benötigt zwei, wenn das optionale Feld fehlt. Beide Wege liefern dieselben Zeiten und Unterbrechungsmerkmale. Ladezeiten auf iPhones sind offen.

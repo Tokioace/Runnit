@@ -28,7 +28,7 @@ const modes = [
   { id:'solo', name:'Solo', icon:UserRound, art:'skyline-sprint', title:'Solo Run', hint:'Lauf auf Zeit. Setze deine Bestmarke.' },
   { id:'ghost', name:'Ghost', icon:Ghost, art:'ghost-trace', title:'Ghost Run', hint:'Miss dich mit deiner besten Zeit.' },
   { id:'live', name:'1v1', icon:UsersRound, art:'duel', title:'1v1 Duell', hint:'Finde oder erstelle ein Duell auf der Karte.' },
-];
+] as const;
 
 function awayLabel(meters:number){
   return meters<50?'unter 50 m':meters<1000?'ca. '+Math.round(meters/10)*10+' m':
@@ -365,9 +365,14 @@ export function practiceActions({userId, distance, mode, start}:SprintChoice) {
   return userId ? <>{start}{preview}</> : <>{preview}{start}</>;
 }
 
+export type SprintGuidance = {
+  userId:string; sessionSignal?:AbortSignal;
+  mode:typeof modes[number]['id']; ready:boolean;
+};
+
 export type SprintMenuProps = {
   comparison?:SoloComparison;
-  userId?:string;sessionSignal?:AbortSignal;reportGhost?:(ready:boolean|undefined)=>void;
+  userId?:string;sessionSignal?:AbortSignal;reportSprint?:(choice:SprintGuidance|undefined)=>void;
 };
 
 export default function AccountRaces(props:SprintMenuProps) {
@@ -375,7 +380,7 @@ export default function AccountRaces(props:SprintMenuProps) {
   return <SprintMenu key={raceSessionKey(session)} {...props}/>;
 }
 
-export function SprintMenu({userId,sessionSignal,preview,reportGhost,comparison}:SprintMenuProps & {preview?:Preview}) {
+export function SprintMenu({userId,sessionSignal,preview,reportSprint,comparison}:SprintMenuProps & {preview?:Preview}) {
   const cityMode=!!preview?.cityTarget;
   const [params, setParams] = useSearchParams();
   const {distance,mode:selected}=sprintSelection(params.toString(),sprintMenuDistance);
@@ -389,19 +394,20 @@ export function SprintMenu({userId,sessionSignal,preview,reportGhost,comparison}
 
   const map = '/map?distance='+distance;
   const {run,verify,refresh} = useLocalGhost(cityMode ? undefined : userId,distance,preview?'street':'account',sessionSignal);
-  // The coach shares the menu's validated decision, never a second storage
-  // read. Preserve the same cue on distance changes with equal availability.
-  const ghostReady = mode.id==='ghost' && userId && !cityMode && !sessionSignal?.aborted ? !!run : undefined;
-  useLayoutEffect(()=>{
-    if(ghostReady===undefined||!reportGhost)return;
-    reportGhost(ghostReady);
-    return ()=>reportGhost(undefined);
-  },[ghostReady,reportGhost,userId,sessionSignal]);
   const localTime = run?.timeMs;
   const firstSolo = !cityMode && !!userId && mode.id==='ghost' && !localTime;
   const live = mode.id==='live';
   const [activated,activate] = useState(false);
   const localOnly = !preview && !activated && legacySprint60(distance);
+  // Report the actual selection, including a restored mode. Changing just
+  // the distance must not restart the same lesson or its recording.
+  const ready = live ? !localOnly : !firstSolo;
+  const reportable = !cityMode && !previewOnly && !sessionSignal?.aborted;
+  useLayoutEffect(()=>{
+    if(!reportSprint || !userId || !reportable)return;
+    reportSprint({userId,sessionSignal,mode:mode.id,ready});
+    return ()=>reportSprint(undefined);
+  },[reportSprint,userId,sessionSignal,reportable,mode.id,ready]);
   const solo=!preview && !localOnly && mode.id==='solo' && comparison?.distance===distance ? comparison : undefined;
   const {phase,check} = useSprintCheck(localOnly && live, sessionSignal, activate);
   const checking = phase === 'checking';
@@ -415,7 +421,9 @@ export function SprintMenu({userId,sessionSignal,preview,reportGhost,comparison}
   const choice = {userId,mode,distance};
   const description = preview?.describe(choice);
   const href = description?.href ?? (live ? map : '/ghost-run?mode='+(firstSolo?'solo':mode.id)+'&distance='+distance);
-  const label = description?.label ?? (live ? 'Zur Duellkarte' : firstSolo ? 'Solo für Ghost starten' : mode.name+' starten');
+  const prepare = !preview && !live && !!userId;
+  const label = prepare ? (firstSolo ? 'Zum Solo-Lauf' : mode.name+' vorbereiten')
+    : description?.label ?? (live ? 'Zur Duellkarte' : firstSolo ? 'Solo für Ghost starten' : mode.name+' starten');
   const hint = description?.hint ?? (firstSolo ? 'Speichere zuerst einen Solo-Lauf als Ghost.' :
     !live && localTime ? <><Ghost size={17} aria-hidden/>Ghost auf diesem Gerät <b>{trainingTime(localTime)}</b></> :
     solo ? 'Vergleiche dein Ergebnis im Ziel.' : mode.hint);
@@ -425,7 +433,8 @@ export function SprintMenu({userId,sessionSignal,preview,reportGhost,comparison}
       <RefreshCw size={18} aria-hidden/> {checking ? 'Wird geprüft …' : phase === 'offline' ? 'Warte auf Netz' : 'Serverstatus prüfen'}
     </button> : <Link className={userId||live?'aero-cta':'sr-demo-link'} to={userId ? href : '/login?next='+encodeURIComponent(href)}
     onClick={solo?.start} aria-describedby={localOnly?'sr-local-sprint':solo?'sr-solo-comparison':undefined}>
-    <Play size={18} fill="currentColor" aria-hidden /> {userId ? label : 'Zum Rennen anmelden'} <ChevronsRight aria-hidden />
+    {prepare ? <Crosshair size={18} aria-hidden /> : <Play size={18} fill="currentColor" aria-hidden />}
+    {userId ? label : 'Zum Rennen anmelden'} <ChevronsRight aria-hidden />
   </Link>;
   return <main className="aero-page sr-races" data-city={cityMode || undefined}>
     <div className="aero-wrap">
@@ -472,7 +481,8 @@ export function SprintMenu({userId,sessionSignal,preview,reportGhost,comparison}
                 userId={userId} session={sessionSignal} distance={distance} run={run} verify={verify} refresh={refresh} hint={localOnly?null:hint}/> :
               !localOnly && <p aria-live="polite"><span>{hint}</span></p>}
             {preview ? preview.actions({...choice,start}) : practiceActions({...choice,start})}
-            <p><ShieldCheck size={18} aria-hidden /> {cityMode?'Simulation · Ohne GPS und Wertung':'Prüfe Bahn und Auslauf vor dem Start.'}</p>
+            <p><ShieldCheck size={18} aria-hidden /> {cityMode ? 'Simulation · Ohne GPS und Wertung'
+              : 'Mindestens '+(distance+MIN_RUNOUT_M)+' m freie Bahn einplanen.'}</p>
           </div>
         </section>
         {preview?.cityTarget ? preview.cityTarget(distance) :

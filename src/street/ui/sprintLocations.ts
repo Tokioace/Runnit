@@ -1,6 +1,7 @@
 import { meters, validPoint, type Point } from '../geometry.ts';
 import { withRequestDeadline } from '../../lib/requestDeadline.ts';
-import { isSprintDistance, type SprintDistance as Distance } from '../../lib/sprintDistance.ts';
+import { isSprintDistance, MIN_RUNOUT_M, type SprintDistance as Distance } from '../../lib/sprintDistance.ts';
+export { MIN_RUNOUT_M };
 
 export type Track = {
   id: number; name: string; surface: string; start: Point; end: Point;
@@ -14,7 +15,6 @@ const surfaces = new Map([
 const radius = 3500;
 
 // This is a map filter, not a guarantee of a safe braking distance.
-export const MIN_RUNOUT_M = 20;
 export function hasSprintRunout(length: number, distance: Distance) {
   return isSprintDistance(distance) && Number.isFinite(length) && length <= 500 &&
     length >= distance + MIN_RUNOUT_M;

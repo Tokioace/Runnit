@@ -14,7 +14,7 @@ import LiveSprint from '../street/ui/LiveSprint';
 import { useRaceCoach } from '../street/motion/useRaceCoach';
 import Result from '../street/Result';
 import { sessionSignal as streetSession } from '../street/api';
-import { isSprintDistance, requestedSprint, SPRINT_DISTANCES, type SprintDistance } from '../lib/sprintDistance.ts';
+import { isSprintDistance, MIN_RUNOUT_M, requestedSprint, SPRINT_DISTANCES, type SprintDistance } from '../lib/sprintDistance.ts';
 import { comparisonClock, formatRaceSeconds, preciseTrainingPair, trainingTime } from '../lib/raceTimeDisplay';
 import type { SoloComparison } from '../hooks/useSoloComparison';
 import { raceMonotonicElapsedMs } from '../lib/raceClockIntegrity';
@@ -64,6 +64,18 @@ const preview = import.meta.env.MODE === 'street';
 const GPS_OPTIONS: PositionOptions = { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 };
 const MAX_GPS_SAMPLES = 3000;
 
+function SprintRunout({ target }: { target: SprintDistance }) {
+  const total = target + MIN_RUNOUT_M;
+  return <span className="st-course">
+    <span className="sr-only">Mindestens {total} m freie Bahn einplanen. </span>
+    <span>{target} m Sprint</span>
+    <span>Mind. {MIN_RUNOUT_M} m Auslauf</span>
+    <span className="st-course-track" aria-hidden="true" style={{gridTemplateColumns:target+'fr '+MIN_RUNOUT_M+'fr'}}>
+      <span/>
+    </span>
+  </span>;
+}
+
 export default function GhostRunScreen({ auth, shared, comparison }: { auth: UseSupabaseUserReturn, shared?:SprintGhost & {name:string,distance:number}, comparison?:SoloComparison }) {
   const { user, loading, beginAccountMutation } = auth;
   // Only presentation and the local training trace are shared with the web preview.
@@ -89,7 +101,8 @@ export default function GhostRunScreen({ auth, shared, comparison }: { auth: Use
     ? comparison : undefined;
   const [keepLocal, setKeepLocal] = useState(false);
   const [storageFailed, setStorageFailed] = useState(false);
-  const [notice, setNotice] = useState(street ? 'Bitte wähle eine freie Strecke mit Platz zum Auslaufen.' : 'Ghost Run: allein laufen und echte Sensordaten sammeln.');
+  const [notice, setNotice] = useState(!street ? 'Ghost Run: allein laufen und echte Sensordaten sammeln.'
+    : preview ? 'Bitte wähle eine freie Strecke mit Platz zum Auslaufen.' : '');
   const [accuracyM, setAccuracyM] = useState<number | null>(null);
   const [fixTimestampMs, setFixTimestampMs] = useState<number | null>(null);
   const [fixIssue, setFixIssue] = useState<GhostGpsFixIssue>('missing');
@@ -1220,7 +1233,8 @@ export default function GhostRunScreen({ auth, shared, comparison }: { auth: Use
     setOpponent(null);
     setStorageFailed(false);
     setKeepLocal(false);
-    setCurrentPhase('idle'); setNotice(street ? 'Bereit für deinen nächsten Sprint.' : 'Bereit für deinen nächsten Ghost Run.');
+    setCurrentPhase('idle');
+    setNotice(!street ? 'Bereit für deinen nächsten Ghost Run.' : preview ? 'Bereit für deinen nächsten Sprint.' : '');
   };
   // Keep the terminal screen alive until the pending write has settled.
   // An uncertain/failed write can still be discarded explicitly by the runner.
@@ -1298,6 +1312,15 @@ export default function GhostRunScreen({ auth, shared, comparison }: { auth: Use
         <span>Besten 60-m-Ghost nur auf diesem Gerät behalten.</span>
       </label>}
     </div>
+  ) : street && !preview ? (
+    <label className="runnit-ghost-optin">
+      <input type="checkbox" checked={saveToAccount} aria-labelledby="sprint-save" aria-describedby="sprint-save-effect"
+        onChange={event => changeSavePreference(event.target.checked)} />
+      <span>
+        <strong id="sprint-save">Privat im Konto speichern</strong>
+        <span id="sprint-save-effect">{saveToAccount ? 'Bester Ghost nur auf diesem Gerät.' : 'Kein Eintrag und kein neuer Ghost.'}</span>
+      </span>
+    </label>
   ) : (
     <label className="runnit-ghost-optin">
       <input type="checkbox" checked={saveToAccount} onChange={event => changeSavePreference(event.target.checked)} />
@@ -1402,8 +1425,10 @@ export default function GhostRunScreen({ auth, shared, comparison }: { auth: Use
                   )}
                   <div className="runnit-ghost-metric"><span>BEWEGUNGSSENSOR</span><strong>{motionPermission.toUpperCase()}</strong></div>
                   </>}
-                  {street && <p className="runnit-ghost-status" role="status">{searching && searchSeconds >= 7
-                    ? 'Noch kein GPS-Signal. Geh ins Freie und prüfe „Genauer Standort“ in den Ortungsdiensten.' : notice}</p>}
+                  {street && <p className="runnit-ghost-status" role="status">{!preview && phase === 'idle' && !notice && !recovery
+                    ? <SprintRunout target={target}/>
+                    : searching && searchSeconds >= 7
+                      ? 'Noch kein GPS-Signal. Geh ins Freie und prüfe „Genauer Standort“ in den Ortungsdiensten.' : notice}</p>}
                   {street && needsGhost && !recovery && phase !== 'checking' ? (
                     <button className="race-arcade-primary" type="button" onClick={() => setMode('solo')}>
                       ZUM SOLO-LAUF »

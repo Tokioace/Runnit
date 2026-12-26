@@ -10,7 +10,7 @@ const errors=[]
 async function check(manual,sprintMode){
   const switchDistance=!!sprintMode
   const ghost=sprintMode==='ghost'
-  const clip='/street/voice/Zoe-'+(switchDistance?'solo':'rivals')+'.mp3'
+  const clip='/street/voice/Zoe-'+(switchDistance?'races':'rivals')+'.mp3'
   const page=await browser.newPage({baseURL:origin,isMobile:true,hasTouch:true,viewport:{width:390,height:844},
     serviceWorkers:'block',reducedMotion:'reduce'})
   page.setDefaultTimeout(11000)
@@ -43,6 +43,7 @@ async function check(manual,sprintMode){
     return route.abort()
   })
   await page.addInitScript(ghost=>{
+    if(ghost)sessionStorage.setItem('runnit.home.sprint','distance=60&mode=ghost')
     if(ghost)localStorage.setItem('runnit:street:sprint:v1:qa:100',JSON.stringify({
       timeMs:12000,points:Array.from({length:13},(_,i)=>({ms:i*1000,m:i*100/12}))
     }))
@@ -75,15 +76,21 @@ async function check(manual,sprintMode){
   },ghost)
   const hint=page.locator('.run-tip')
   try{
-    await page.goto(switchDistance?'/races?distance=60&mode='+sprintMode:'/rivals')
+    // No mode in the URL on a return visit. Trust the menu's saved choice.
+    await page.goto(ghost?'/races':switchDistance?'/races?distance=60&mode=solo':'/rivals')
     await hint.waitFor()
     if(ghost){
+      await page.locator('.sr-race-hero[data-mode=ghost]').waitFor()
       assert.match(await hint.innerText(),/passende Aufzeichnung/)
       await Promise.race([pendingGhost.promise,hint.waitFor({state:'detached'})])
       assert.equal(ghostRequests,1)
+      // Keep the first download pending until its 4.5 s timer is waiting
+      // for narration to finish. Cancelling it must not dismiss the next cue.
+      await page.waitForTimeout(4650)
+      assert.ok(await hint.isVisible())
     }
     if(switchDistance)await page.locator('.sr-race-card').getByRole('button',{name:'100 m',exact:true}).tap()
-    if(ghost)await hint.filter({hasText:'Warte auf guten GPS-Empfang.'}).waitFor()
+    if(switchDistance)await hint.filter({hasText:'Wähle eine Distanz und prüfe die Strecke vor Ort.'}).waitFor()
   }finally{releaseGhost.resolve()}
   await page.waitForFunction(()=>window.lines.length>0)
   if(manual)await hint.getByRole('button',{name:'Hinweis schließen'}).tap()
@@ -93,10 +100,10 @@ async function check(manual,sprintMode){
   console.log(manual?'Manual dismissal':switchDistance?sprintMode+' 60 → 100 m':'2 s delayed Zoe hint',lines)
   assert.equal(requests,1)
   assert.equal(lines.length,1)
-  if(ghost)assert.deepEqual(await page.evaluate(()=>['ghost','solo'].map(mode=>
-    localStorage.getItem('runnit:street:v1:'+JSON.stringify(['qa','tip:/races?mode='+mode])))),['seen',null])
+  if(switchDistance)assert.deepEqual(await page.evaluate(()=>['ghost','solo'].map(mode=>
+    localStorage.getItem('runnit:street:v1:'+JSON.stringify(['qa','tip:/races?mode='+mode])))),ghost?['seen',null]:[null,'seen'])
   const line=lines[0]
-  const expected=switchDistance?2.346:3.1
+  const expected=switchDistance?2.61:3.1
   assert.ok(Math.abs(line.duration-expected)<.14,'Expected the bundled Zoe clip')
   assert.notEqual(line.hidden,null)
   // An ended event is also dispatched after stop(). Check the earliest

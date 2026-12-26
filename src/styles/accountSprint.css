@@ -15,6 +15,31 @@
   min-height:48px;
 }
 
+/* Keep the scale independent of the label widths, including with larger text. */
+.st-course {
+  display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;
+  gap:5px 6px;padding-bottom:3px;line-height:1.12;font-variant-numeric:tabular-nums;
+}
+.st-course>span:nth-child(2) {font-weight:800}
+.st-course>span:nth-child(3) {color:#a4edff}
+.st-course-track {
+  flex:0 0 100%;display:grid;height:6px;border-radius:4px;
+  background:repeating-linear-gradient(115deg,#89eeff 0 3px,#165786 3px 6px);
+  box-shadow:0 0 0 1px #001632,inset 0 1px #ffffffa3;
+}
+.st-course-track>span {
+  position:relative;border-radius:4px 0 0 4px;
+  background:linear-gradient(transparent,#4e900033),linear-gradient(90deg,#8cffff,#caff24);
+  box-shadow:inset 0 1px #fff9,0 0 6px #66edff66;
+}
+.st-course-track>span::after {
+  content:"";position:absolute;right:-4px;top:-3px;width:8px;height:12px;
+  background:conic-gradient(white 25%,#001934 0 50%,white 0 75%,#001934 0) 0 0/8px 8px;
+  box-shadow:0 0 0 1px #001934;
+}
+#sprint-save {color:white}
+#sprint-save-effect {display:block;color:#bdeaff}
+
 .dark [data-sprint=finished] .runnit-ghost-finish>.account-map {grid-column:1/-1}
 .dark .account-fixes summary {line-height:1.25;padding:12px 0;cursor:pointer;color:#cff7ff}
 .dark .account-fixes p {text-align:left;font-size:.92rem;line-height:1.4}

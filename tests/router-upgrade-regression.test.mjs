@@ -83,7 +83,7 @@ test('the account sprint menu receives the same login-scoped comparison as the S
   const menu = collectRoutes().find(route => route.get('path') === '/races');
   assert.ok(source.includes('const solo=useSoloComparison(auth.user);'));
   assert.ok(menu.get('element').replace(/\s+/g,' ').includes(
-    '<AccountRaces key={raceSessionKey(auth.user)} userId={auth.user?.id} sessionSignal={auth.user?.sessionSignal} reportGhost={reportGhost} comparison={solo.comparison}/>'));
+    '<AccountRaces key={raceSessionKey(auth.user)} userId={auth.user?.id} sessionSignal={auth.user?.sessionSignal} reportSprint={reportSprint} comparison={solo.comparison}/>'));
 });
 
 test('diagnostic and calibration routes load on demand without changing their route contracts', () => {

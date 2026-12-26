@@ -46,6 +46,7 @@
 @media(max-width:370px){
   .run-tip:is([data-view="/races"],[data-view="/routes"]) {width:calc(100vw - 156px);font-size:.77rem;inset-inline-start:36px}
   .run-tip:is([data-view="/races"],[data-view="/routes"]) .run-tip-coach {width:32px}
+  .run-tip[data-view="/races"] {padding-inline:6px 0}
 }
 .run-tip::before {
   content:'';position:absolute;right:99%;top:12%;width:11px;height:11px;border-radius:50%;

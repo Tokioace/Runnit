@@ -42,8 +42,8 @@ function SaveTrack({userId,track,distance,mapped}:TrackActionProps) {
   </> : null;
 }
 
-export default function Races({userId,reportGhost}:Pick<SprintMenuProps,'userId'|'reportGhost'>) {
-  return <SprintMenu userId={userId} reportGhost={reportGhost} preview={{
+export default function Races({userId,reportSprint}:Pick<SprintMenuProps,'userId'|'reportSprint'>) {
+  return <SprintMenu userId={userId} reportSprint={reportSprint} preview={{
     trackAction:SaveTrack,
     actions:choice => cityMode ? <>{choice.start}<Link className="sr-demo-link" to={'/start?distance='+choice.distance}>Reaktionsstart trainieren</Link></> : practiceActions(choice),
     cityTarget:cityMode ? distance => <Suspense fallback={<div className="sr-city-targets" role="status">Rangliste wird geladen …</div>}><CityTarget distance={distance}/></Suspense> : undefined,
