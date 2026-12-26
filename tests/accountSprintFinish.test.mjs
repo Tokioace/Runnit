@@ -117,6 +117,17 @@ test('regular Solo uses Street finish art and links to the same distance without
     assert.doesNotMatch(html,/private-owner|Web-Beta|Demo|Rangliste|Bestzeit|st-race-pair|community-profile/)
   }
 })
+test('first confirmed Solo and the next reference agree before any earlier run is selected',()=>{
+  for(const distance of [50,60,100]){
+    for(const [ms,shown] of [[7159,'7,159 s'],[7160,'7,16 s'],[9999,'9,999 s'],[10001,'10,001 s']]){
+      const html=render({distance,ms,savedToAccount:true})
+      const link=render({distance,ms,selectSolo:()=>{}},CompareTraining)
+      assert.ok(html.includes('Im Ziel</h2><b>'+shown+'</b>'))
+      assert.ok(link.includes('<strong>'+shown+'</strong>'))
+      assert.doesNotMatch(html,/class="st-gap"/)
+    }
+  }
+})
 test('confirmed Solo points to the monthly cup on the same DNA link without awarding progress',()=>{
   for(const distance of [50,60,100]){
     const html=render({distance,savedToAccount:true})

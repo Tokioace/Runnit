@@ -50,8 +50,10 @@ export function trainingTime(ms:number) {
   return comparisonClock(ms%10!==0)(ms);
 }
 
-export function preciseTrainingPair(ms:number,reference?:number) {
-  return Number.isSafeInteger(reference) && reference>0 && (ms%10!==0 || reference%10!==0);
+// A confirmed Solo is itself selectable for a later run, including the
+// first Solo with no previous reference. Never round away its last digit.
+export function preciseTrainingTime(ms:number,reference?:number) {
+  return ms%10!==0 || (Number.isSafeInteger(reference) && reference>0 && reference%10!==0);
 }
 
 export function comparisonSeconds(mine: number, rival: number | null, gapInMs = false) {

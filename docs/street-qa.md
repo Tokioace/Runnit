@@ -7,6 +7,7 @@
 3. Nach verlorener Bestätigung, bei falscher Rückmeldung oder offline die Taste ausblenden. Nach erfolgreicher Prüfung genau eine Speicherung bestätigen. Den Monatspokal über das Ergebnis öffnen. Nach dem Ghost-Lauf „Nochmal“ antippen und den besten lokalen Ghost prüfen. Bei lokalem 60-m-Lauf ohne Kontoeintrag darf kein Solo-Zeitlink erscheinen.
 4. Mit 125 % Schrift bei 320 Pixeln den lokalen Ghost und die persönliche Vergleichszeit anhand der letzten Stelle unterscheiden. Auf dem Gerät zusätzlich mit VoiceOver, im Querformat und nach einer Neuanmeldung prüfen.
 5. In der isolierten 50-m-Probe die erste Speicherung vor dem Einfügen ablehnen. Erst auf „Speichern erneut versuchen“ darf dieselbe Anfrage mit derselben Lauf-ID wiederholt werden. Nach der Bestätigung nochmals an dieselbe Stelle tippen. Dort muss der Beleg bleiben, der nächste Lauf darf sich nicht öffnen. Genau einen 50-m-Eintrag prüfen. „Mein Profil“ und „Zur Karte“ auch mit 125 % Schrift getrennt antippen.
+6. Beim ersten gespeicherten Solo ohne Vergleich dieselbe Zeit in Zielkopf, Zeitkarte, letztem Replay-Abschnitt, Beleg und nächster Vorbereitung prüfen. Bei 320 Pixeln und 125 % Schrift müssen im eingebetteten Replay alle fünf Zeiten samt Einheit jeweils in einer Zeile stehen. Im Vollbild die letzte Taste antippen und die Ansage der Zielzeit mit der Anzeige vergleichen.
 
 ## Kompaktes Replay mit Abschnittsgewinn
 

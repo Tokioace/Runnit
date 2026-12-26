@@ -297,7 +297,7 @@ try {
     const ms=row.elapsed_ms
     const solo=writes[0].elapsed_ms
     const difference=mode==='ghost'?ms-solo:0
-    const precise=difference!==0 && (Math.abs(difference)<10 ||
+    const precise=mode==='solo' ? ms%10!==0 : difference!==0 && (Math.abs(difference)<10 ||
       Math.abs(Math.round(ms/10)-Math.round(solo/10))!==Math.round(Math.abs(difference)/10))
     const clock=value=>(precise
       ? (value/1000).toFixed(3) : (Math.round(value/10)/100).toFixed(2)).replace('.',',')+' s'
@@ -371,6 +371,7 @@ try {
     assert.equal(diagnostic.target_distance_m,distance)
     assert.ok(diagnostic.gps.some(sample=>sample.decision==='accepted'))
     assert.doesNotMatch(JSON.stringify(diagnostic),/latitude|longitude|user_id|AeroPilot/i)
+    if(mode==='solo')return clock(ms)
   }
   await page.goto(origin+'/home')
   await page.locator('.sr-home[aria-busy=false]').waitFor()
@@ -447,9 +448,9 @@ try {
     assert.equal(confirmed,1)
     const saved=writes.length
     assert.equal(saved,mode==='solo'?1:2)
-    await inspectFinish(mode,row)
+    const soloTime=await inspectFinish(mode,row)
     assert.equal(writes.length,saved,'Preview and export must not resubmit the run')
-    await inspectAccountReplay(page,row.elapsed_ms,distance,name=>capture(mode+'-'+name))
+    await inspectAccountReplay(page,row.elapsed_ms,distance,name=>capture(mode+'-'+name),false,undefined,undefined,soloTime)
     assert.equal(writes.length,saved,'Playback must not resubmit a training run')
     assert.equal(confirmed,1)
     assert.deepEqual(errors,[])

@@ -1244,6 +1244,17 @@ async function inspectSavedTraining(page,training,seed,step){
             value.top>=box.top && value.bottom<=box.bottom && el.scrollWidth<=el.clientWidth+1 &&
             [box.top+4,box.y+box.height/2,box.bottom-4].every(y=>el.contains(document.elementFromPoint(box.x+box.width/2,y)))
         }),mode+' comparison link before replay and paired exits at '+width+(large?' with large text':''))
+        if(large){
+          const splits=page.locator('.runnit-ghost-finish .account-replay .st-cuts button')
+          assert.equal(await splits.count(),5)
+          assert.ok(await splits.evaluateAll(buttons=>buttons.every(button=>{
+            const time=button.querySelector('span')
+            const box=button.getBoundingClientRect()
+            const line=time.getBoundingClientRect()
+            return time.getClientRects().length===1 && line.left>=box.left-1 && line.right<=box.right+1 &&
+              box.height>=44 && parseFloat(getComputedStyle(time).fontSize)>=14
+          })),'Split times and units must stay together at 125%')
+        }
         if(mode==='solo')await captureGhost(page,'aero-repeat-solo-'+(large?'large-':'')+width)
         const exits=page.locator('.runnit-ghost-finish a.runnit-ghost-secondary')
         assert.equal(await exits.count(),2)
@@ -1875,10 +1886,27 @@ async function inspectSavedTraining(page,training,seed,step){
   assert.equal(runs[0].target_distance_m,50)
   const selected=trainingTime(runs[0].elapsed_ms)
   assert.equal(await page.locator('.account-save-receipt').textContent(),'50 m · '+selected)
+  assert.equal(await page.locator('[data-sprint=finished] .st-verdict b').textContent(),selected)
+  assert.equal(await page.locator('.runnit-ghost-finish .account-replay .st-cuts button:last-child span').textContent(),selected)
   assert.equal(await repeat.locator('strong').textContent(),selected)
   await repeat.scrollIntoViewIfNeeded()
   await captureGhost(page,'aero-repeat-finish-50')
   const requests=await page.evaluate(()=>window.gpsRequests)
+  // Inspect the private preview without sharing or downloading it.
+  await result.getByRole('button',{name:'Karte teilen',exact:true}).tap()
+  const timeCard=page.getByRole('dialog',{name:'Deine Zeitkarte',exact:true})
+  assert.ok((await timeCard.locator('img').getAttribute('alt')).includes(selected))
+  await timeCard.getByRole('button',{name:'Zeitkarte schließen'}).tap()
+  await timeCard.waitFor({state:'hidden'})
+  await page.getByRole('button',{name:'Replay vergrößern'}).tap()
+  const full=page.getByRole('dialog',{name:'Sprint-Replay',exact:true})
+  await full.locator('.st-cuts button').last().tap()
+  assert.equal(await full.locator('.st-clock b').textContent(),selected)
+  assert.equal(await full.getByRole('slider',{name:'Zeit im Replay',exact:true}).getAttribute('aria-valuetext'),
+    selected+' · 50,0 m')
+  await full.getByRole('button',{name:'Replay schließen'}).tap()
+  await full.waitFor({state:'hidden'})
+  step('50 m result, private card and replay clock match '+selected)
   await repeat.tap()
   const chosen=page.locator('#sr-solo-comparison')
   await chosen.waitFor()

@@ -15,7 +15,7 @@ import { useRaceCoach } from '../street/motion/useRaceCoach';
 import Result from '../street/Result';
 import { sessionSignal as streetSession } from '../street/api';
 import { isSprintDistance, MIN_RUNOUT_M, requestedSprint, SPRINT_DISTANCES, type SprintDistance } from '../lib/sprintDistance.ts';
-import { comparisonClock, formatRaceSeconds, preciseTrainingPair, trainingTime } from '../lib/raceTimeDisplay';
+import { comparisonClock, formatRaceSeconds, preciseTrainingTime, trainingTime } from '../lib/raceTimeDisplay';
 import type { SelectSolo, SoloComparison } from '../hooks/useSoloComparison';
 import { raceMonotonicElapsedMs } from '../lib/raceClockIntegrity';
 import { hasUniqueOwnedHistoryRows, hasValidGhostHistoryMeasurements } from '../lib/runnerHistory';
@@ -1336,13 +1336,13 @@ export default function GhostRunScreen({ auth, shared, comparison, selectSolo }:
   const accountResult = !preview && street && finished && summary?.elapsed_ms !== null;
   const savedToAccount = saveStatus === 'saved' && !localOnly;
   const soloReceipt = accountResult && savedToAccount && mode === 'solo' && !interrupted && !summary?.interrupted;
-  const preciseSolo=soloReceipt && preciseTrainingPair(summary.elapsed_ms,solo?.ms);
+  const preciseSolo=soloReceipt && preciseTrainingTime(summary.elapsed_ms,solo?.ms);
   const completeTrace = !!recorded && recorded.timeMs === summary?.elapsed_ms && !interrupted && !summary?.interrupted;
   const stoppedReport = street && phase === 'stopped';
   const exportAction = (
     <button type="button" className={stoppedReport ? 'runnit-ghost-secondary' : 'race-arcade-primary'}
       aria-label="DIAGNOSE EXPORTIEREN" disabled={exportPending} aria-busy={exportPending} onClick={exportJson}>
-      <Download size={18} className="inline mr-2" />{stoppedReport ? 'DIAGNOSE' : 'DIAGNOSE EXPORTIEREN »'}
+      <Download size={18} className="inline mr-2" />{stoppedReport ? 'DIAGNOSE' : 'DIAGNOSE EXPORTIEREN'}
     </button>
   );
 

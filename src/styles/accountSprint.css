@@ -61,6 +61,17 @@
 .dark .account-fixes summary {line-height:1.25;padding:12px 0;cursor:pointer;color:#cff7ff}
 .dark .account-fixes p {text-align:left;font-size:.92rem;line-height:1.4}
 
+/* At larger text sizes give the final two splits their own row. Keep
+   each measured value and its unit together in the inline replay. */
+@container (width < 17rem) {
+  .dark .runnit-ghost-finish .account-replay > .st-timeline > .st-cuts {
+    grid-template-columns:repeat(6,minmax(0,1fr));
+    & button {grid-column:span 2;padding-inline:0;container-type:inline-size}
+    & button:nth-last-child(-n+2) {grid-column:span 3}
+    & button span {white-space:nowrap;font-size:min(1em,21cqi)}
+  }
+}
+
 .dark .runnit-ghost-finish .aero-button[aria-busy]:disabled {
   opacity:1;color:#d9faff;background:#082e4c;border-color:#76ccdf80;
   box-shadow:inset 0 2px 6px #00182880;text-shadow:none;

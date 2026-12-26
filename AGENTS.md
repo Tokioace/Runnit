@@ -14,7 +14,9 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
-Beim [Solo-Vergleich nach dem Ziel](docs/street-qa.md#solo-vergleich-nach-dem-ziel) die Anordnung vor dem Replay und den Doppeltipp nach einer abgelehnten Speicherung prüfen. „Zeit übernehmen“ muss die eigene bestätigte Zeit in die Auswahl und bis zum Ziel übernehmen. „Nochmal“ bleibt frei. Auf iOS die Bedienung mit großer Schrift, die Lesbarkeit und die tatsächliche Wiederkehr getrennt bewerten.
+Beim [Solo-Vergleich nach dem Ziel](docs/street-qa.md#solo-vergleich-nach-dem-ziel) auch ohne vorherige Vergleichszeit den Zielkopf, die Zeitkarte, das kleine und große Replay sowie die nächste Vorbereitung auf identische Zielzeiten prüfen. Auf iOS die Bedienung mit großer Schrift, VoiceOver und die tatsächliche Wiederkehr getrennt bewerten.
+
+Die [Browserprobe zu 205dffd2](https://github.com/Tokioace/Runnit/actions/runs/51944734986/job/160603023640) prüfte nach der abgelehnten 50-m-Speicherung die Wiederholung und einen zweiten Tipp auf den passiven Beleg. Bei 320 × 568 war „Zeit übernehmen“ vor dem Replay sichtbar. Die [Bilder](https://github.com/Tokioace/Runnit/actions/runs/51944734986/artifacts/17910878363) zeigten bei großer Schrift einen Umbruch vor der Einheit und eine zu kleine Zielzeit.
 
 Für [b6860353](https://github.com/Tokioace/Runnit/actions/runs/51942373093/job/160595603848) bestanden alle sechs Prüfungen und [3.182 Tests](https://github.com/Tokioace/Runnit/actions/runs/51942373077/job/160595603083). Der synthetische 50-m-Lauf übernahm 7,154 s in die Vorbereitung ohne zusätzliche GPS-Anfrage oder Speicherung. Das 100-m-Solo zeigte 15,001 s als Vergleich im Countdown und im Lauf. Die Folgeprobe wiederholt die 50-m-Speicherung ausdrücklich erst nach einer eindeutigen Ablehnung.
 

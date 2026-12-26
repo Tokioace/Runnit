@@ -3,7 +3,7 @@ import { ChevronsRight, RotateCcw } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { SelectSolo } from '../../hooks/useSoloComparison';
 import { isSprintDistance, type SprintDistance } from '../../lib/sprintDistance';
-import { comparisonClock, comparisonSeconds, preciseTrainingPair, trainingTime } from '../../lib/raceTimeDisplay';
+import { comparisonClock, comparisonSeconds, preciseTrainingTime, trainingTime } from '../../lib/raceTimeDisplay';
 import { raceSoundAllowed, sharedRaceAudioContext } from '../../lib/arcadeRaceAudio';
 import { announce, announcerEnabled } from '../../street/motion/announcer';
 import { FinishHero, FinishMetrics, FinishPair } from '../../street/ui/FinishBoard';
@@ -44,7 +44,9 @@ export default function AccountSprintFinish({userId,mode,distance,ms,completeTra
   const heading=opponent===null ? 'Im Ziel' : win ? 'Sieg!' : delta ? 'Niederlage' : 'Gleichstand';
   const reference=mode==='solo' && (savedToAccount || (withoutSave && completeTrace)) && !saving && !interrupted &&
     Number.isSafeInteger(comparisonMs) && comparisonMs>0 && Number.isSafeInteger(ms) && ms>0 ? comparisonMs : null;
-  const time=reference===null ? comparisonSeconds(ms,opponent) : comparisonClock(preciseTrainingPair(ms,reference));
+  const confirmedSolo=mode==='solo' && savedToAccount && !saving && !interrupted;
+  const time=confirmedSolo || reference!==null
+    ? comparisonClock(preciseTrainingTime(ms,reference ?? undefined)) : comparisonSeconds(ms,opponent);
   const change=reference===null ? 0 : Math.abs(ms-reference);
   const margin=delta<10 ? delta+' ms' : time(delta);
   const focus=reference!==null ? (change===0 ? 'Gleiche Messzeit wie im gewählten Lauf' :
@@ -78,7 +80,7 @@ export default function AccountSprintFinish({userId,mode,distance,ms,completeTra
         {opponent!==null && <FinishPair ms={ms} opponentMs={opponent} opponent="Ghost"
           label="Du vs. Ghost" finishTime={time}/>}
         <FinishMetrics profile={'/dna?distance='+distance} onExit={guardExit} peak={peak}
-          cup={savedToAccount && !saving && mode==='solo' && !interrupted}
+          cup={confirmedSolo}
           speed={peak ? peakMps*3.6 : null} steps={totalSteps}/>
       </div>
       <div className="st-duo">
