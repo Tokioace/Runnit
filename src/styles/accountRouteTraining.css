@@ -18,6 +18,18 @@
 }
 .account-training .rt-choice:has(:required:not(:checked)) small {color:var(--aero-cyan)}
 .account-training .rt-choice:has(:checked) small {color:var(--aero-lime)}
+.rt-run.account-training .rt-verify.rt-opponent {gap:6px;line-height:1.15}
+.rt-opponent svg {flex:none}
+.rt-opponent span {min-width:0;text-wrap:balance}
+.rt-opponent strong {margin-left:auto;white-space:nowrap;font-variant-numeric:tabular-nums}
+@media (orientation:portrait) and (max-height:600px) {
+  .account-training[data-phase=idle] .rt-pregame:has(>.rt-brief-title) {
+    grid-template-columns:1fr;grid-template-rows:auto minmax(38px,1fr) auto;
+  }
+  .account-training[data-phase=idle] .rt-pregame .rt-brief-title {display:flex;gap:8px}
+  .account-training[data-phase=idle] .rt-pregame .rt-brief-title strong {font-size:1.25rem}
+  .account-training[data-phase=idle] .rt-brief-title+.rt-briefing {width:52%;background:none}
+}
 .account-training[data-phase=finished]>.rt-venue {min-height:60px}
 .account-training .rt-finish-summary {text-align:center;gap:12px}
 .rt-finish-course {

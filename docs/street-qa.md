@@ -1,9 +1,23 @@
 # Lokale Abnahme für Street Rivals
 
+## Einstieg bei langsamer Verbindung
+
+1. Die erste Antwort für die eigenen Sprintzeiten zurückhalten. Auf Home im Solo-Modus die Distanz wechseln. Bei 50, 60 und 100 m im regulären Build „Zeiten laden …“ und „Freies Solo“ prüfen. Das Rivalenporträt soll sichtbar bleiben. Bei 320 und 390 Pixeln `aero-home-pending-*` mit `aero-home-*` vergleichen. Im reinen 60-m-Gerätemodus gibt es keinen Verlauf aus dem Konto.
+2. Bei 50 m die freie Taste gedrückt halten, die Antwort mit der Zeit von 7,536 s freigeben und erst dann loslassen. Im Rennmenü darf keine Vergleichszeit stehen. Nach erneuter Wahl von Home „Vergleichen“ antippen. Erst diese Wahl übernimmt 7,536 s. Beide Wege dürfen keinen Standort anfordern. Auf iOS mit Touch und VoiceOver wiederholen.
+3. „Vergleichen“ bei 7,536 s drücken und die Antwort bei der Rückkehr ins Netz auf 7,537 s ändern. Beim Loslassen darf der neue Wert nicht übernommen werden. Als Gegenprobe bei unveränderter Zeit den Vergleich bis zur Vorbereitung öffnen.
+
+## Lesbarkeit der Geschwindigkeiten
+
+Im kompakten 60-m-Replay bei 5,250 s beide Geschwindigkeiten auf 320 und 390 Pixeln prüfen. In `duel-inline-chase-*` muss die Angabe mit Einheit in eine Zeile passen und mindestens 12 CSS-Pixel groß sein. Der Hinweis zum Aufholen steht unter der Geschwindigkeit. Der sichtbare Tastaturfokus soll innerhalb der 44 Pixel hohen Zeitleiste bleiben.
+
+## Zeitstempel privater Strecken
+
+Nur im [isolierten Wiederherstellungstest](../db/release-candidates/test_sprint_restored_upgrade.sql) bei allen 16 installierten Funktionen vier Änderungen einzeln prüfen und jeweils zurückrollen. Fehlender Standardwert, `now()`, erlaubtes NULL und eine generierte Spalte müssen die Kennung unterdrücken. Mit der Originalspalte und nach dem Neustart `runnit/street-v8` erwarten. Vorbereitung mit Upload, Prüfung vor Übertragung und der Anmeldetest müssen `runnit/street-v7` ablehnen.
+
 ## Folgelauf auf eigener Strecke
 
 1. Die Streckenzeit von 18,00 s für diese Sitzung merken. Den Ghost wählen und den nächsten Lauf mit 10,80 s ohne Speichern abschließen. Im Ziel muss „Ghost fordern“ weiter 18,00 s zeigen. Ohne gemerkte Zeit bleibt „Zur Strecke“ allein in der ersten Zeile.
-2. „Ghost fordern“ öffnet die Vorbereitung mit der gemerkten Zeit. Sicherheitsprüfung und Speichern müssen leer bleiben, der Start gesperrt. GPS und Reservierung dürfen sich dabei nicht ändern. „Noch einmal“ bereitet ein freies Training vor. In `aero-route-rematch-*` bei 320 und 390 Pixeln die Zeiten und die Erreichbarkeit der Tasten vergleichen. Auf dem Gerät auch VoiceOver und große Schrift prüfen.
+2. „Ghost fordern“ öffnet die Vorbereitung mit der gemerkten Zeit. Sicherheitsprüfung und Speichern müssen leer bleiben, der Start gesperrt. GPS und Reservierung dürfen sich dabei nicht ändern. „Ohne Ghost“ bereitet ein freies Training vor. Auf kurzen Displays muss die Streckenlinie links vom Runner bleiben. Die Ghost-Zeit braucht eine eigene Spalte ohne Umbruch. In `aero-route-rematch-*` bei 320 und 390 Pixeln die Zeiten und die Erreichbarkeit der Tasten vergleichen. Auf dem Gerät auch VoiceOver und große Schrift prüfen.
 3. Bei lesbarer Tabelle und eindeutig fehlendem `save_private_course` im Editor bleiben. Name und zweite Wegalternative müssen auch nach Rückkehr ins Netz erhalten sein. Erst „Nur vorübergehend behalten“ öffnet den Entwurf. `route-storage-missing-save.webp` auf den Hinweis zum Verlust prüfen. Bei unklarer Bestätigung stattdessen die identische Version im Konto nachlesen und keine zweite Schreibanfrage auslösen.
 
 ## Solo-Vergleich nach dem Ziel
@@ -117,7 +131,7 @@ Die Probe erzeugt keine E-Mail, keine echte Sitzung und keine Freigabe für Nach
 
 ## Kontaktsperre vor dem Upload
 
-1. Nur im [isolierten 951-Test](../db/release-candidates/test_sprint_restored_upgrade.sql) die fünf Trigger einzeln abschalten. Auch eine verengte Bedingung, ein fehlendes Ereignis, eine wirkungslose Funktion, ein zusätzliches Ausführungsrecht, deaktivierte Zeilensicherheit und ein freigegebenes Textfeld müssen die Kennung jeweils zurückhalten. Nach jeder Abweichung die Änderung zurückrollen. Zuletzt als Gast erneut `runnit/street-v7` erwarten.
+1. Nur im [isolierten 951-Test](../db/release-candidates/test_sprint_restored_upgrade.sql) die fünf Trigger einzeln abschalten. Auch eine verengte Bedingung, ein fehlendes Ereignis, eine wirkungslose Funktion, ein zusätzliches Ausführungsrecht, deaktivierte Zeilensicherheit und ein freigegebenes Textfeld müssen die Kennung jeweils zurückhalten. Nach jeder Abweichung die Änderung zurückrollen. Zuletzt als Gast erneut `runnit/street-v8` erwarten.
 2. Die Vorbereitung, die Prüfung des signierten Pakets und der getrennte Anmeldetest müssen die ältere Kennung `runnit/street-v6` ablehnen. Der Katalogabgleich erteilt keine Freigabe zur Übertragung.
 3. Nach der genehmigten Serverintegration mit zwei Testkonten einen Kontakt samt Nachricht, Einladung, Termin und Check-in anlegen. Beim Sperren dürfen weder eine frühere Ankunft noch die alte Einladung wiederverwendbar bleiben. Nach einer neuen Kontaktannahme muss der bisherige Direktchat leer sein. Auf beiden iPhones Profil und bestehende Zielzeiten vor und nach der Sperre vergleichen.
 
@@ -190,7 +204,7 @@ Die Probe erzeugt keine E-Mail, keine echte Sitzung und keine Freigabe für Nach
 ## Duellergebnisse vor dem Upload
 
 1. Die [lesende Abfrage](../db/release-candidates/duel_result_preflight.sql) prüft die einzige Signatur, Rückgabespalten, Funktionsinhalt, Eigentümer, Suchpfad und Rechte. Sie ruft keine Ergebnisse ab. Eine bestehende Ausführungsberechtigung für `service_role` ohne Weitergaberecht ist zulässig.
-2. Nur in der [isolierten Wiederherstellungsprobe](../db/release-candidates/test_sprint_restored_upgrade.sql) die Ergebnisfunktion umbenennen, den Kontozugriff entziehen, Gastzugriff oder Weitergabe erlauben, den Ausführungskontext ändern, eine zweite Signatur hinzufügen und den Funktionsinhalt ändern. Jeweils als Gast eine leere Antwort prüfen und die einzelne Änderung zurückrollen. Anschließend und nach dem Neustart muss wieder `runnit/street-v7` erscheinen.
+2. Nur in der [isolierten Wiederherstellungsprobe](../db/release-candidates/test_sprint_restored_upgrade.sql) die Ergebnisfunktion umbenennen, den Kontozugriff entziehen, Gastzugriff oder Weitergabe erlauben, den Ausführungskontext ändern, eine zweite Signatur hinzufügen und den Funktionsinhalt ändern. Jeweils als Gast eine leere Antwort prüfen und die einzelne Änderung zurückrollen. Anschließend und nach dem Neustart muss wieder `runnit/street-v8` erscheinen.
 3. Bei der Vorbereitung, vor dem Upload und vor der Anmeldung im gehosteten Test die frühere Antwort `runnit/street-v5` ablehnen. Mit zwei angemeldeten Teilnehmern danach beide Zeiten im Ziel und nach dem erneuten Öffnen des Verlaufs prüfen. Die privaten Messwerte des Gegners dürfen dabei nicht erscheinen.
 
 ## Rückkehr zum ausgewählten Lauf
@@ -319,7 +333,7 @@ Die Fehleranzeige muss den erreichten Zustand wiedergeben. Bei Zeitüberschreitu
 
 ## Gemeinsamer Startschutz
 
-1. Im [isolierten 951-Test](../db/release-candidates/test_sprint_restored_upgrade.sql) als `anon` die Kennung `runnit/street-v7` prüfen. Alle 16 öffentlichen Funktionen bleiben vorhanden. Jeweils nur einen Fehler simulieren und sofort zurückrollen.
+1. Im [isolierten 951-Test](../db/release-candidates/test_sprint_restored_upgrade.sql) als `anon` die Kennung `runnit/street-v8` prüfen. Alle 16 öffentlichen Funktionen bleiben vorhanden. Jeweils nur einen Fehler simulieren und sofort zurückrollen.
 2. Tabelle oder Ablaufspalte umbenennen, Leserecht auf die Bindung vergeben oder RLS abschalten. In jedem Fall muss die Kennung ausbleiben. Dasselbe gilt bei entzogenem Ausführungsrecht, falscher Volatilität der Sperrfunktion, fehlender Zulassungsbedingung oder veralteter Implementierung von `can_enter_duel`. Nach Rücknahme und Neustart die Kennung erneut prüfen.
 3. Im simulierten Upload vor dem Build und nach der Signierung sowie im Anmeldetest vor der Passwortübermittlung die frühere Kennung ablehnen. Bei einer Abweichung keine neue Sitzung anlegen.
 4. Nach freigegebener Umstellung auf zwei iPhones mit demselben Testkonto Training und 1v1 gleichzeitig starten. Nur eine Reservierung darf gelingen. Nach Freigabe den anderen Start erneut versuchen. Geräteprüfung offen.
@@ -509,7 +523,7 @@ In der isolierten PostgREST-Probe müssen Gäste abgewiesen werden. Für zwei Te
 
 ## Zugriff auf private Strecken
 
-Im [isolierten 951-Test](../db/release-candidates/test_sprint_restored_upgrade.sql) bleiben alle 16 Funktionen installiert. Getrennt prüfen, ob die anonyme Upload-Abfrage bei fehlender Tabelle, fehlender Punktespalte, abgeschalteter RLS, entfallener Sitzungsbedingung, zusätzlicher Regel, fehlendem Leserecht, Spaltenzugriff für Gäste, geerbtem Schreibrecht und entzogener Sitzungsprüfung jeweils keine Kennung liefert. Jede Abweichung im Test sofort zurückrollen. Danach und nach dem Neustart muss wieder `runnit/street-v7` erscheinen.
+Im [isolierten 951-Test](../db/release-candidates/test_sprint_restored_upgrade.sql) bleiben alle 16 Funktionen installiert. Getrennt prüfen, ob die anonyme Upload-Abfrage bei fehlender Tabelle, fehlender Punktespalte, abgeschalteter RLS, entfallener Sitzungsbedingung, zusätzlicher Regel, fehlendem Leserecht, Spaltenzugriff für Gäste, geerbtem Schreibrecht und entzogener Sitzungsprüfung jeweils keine Kennung liefert. Jede Abweichung im Test sofort zurückrollen. Danach und nach dem Neustart muss wieder `runnit/street-v8` erscheinen.
 
 Die simulierte Anmeldung und der geprüfte iOS-Export müssen ältere Antworten ablehnen. Auf dem freigegebenen Ziel separat mit zwei Konten prüfen, ob der Ersteller die private Strecke nach dem Neustart wiederfindet und das andere Konto die Strecke nicht sieht.
 

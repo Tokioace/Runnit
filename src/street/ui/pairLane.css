@@ -62,7 +62,10 @@
 .dark button.st-pair-label:focus-visible strong {outline:2px solid white;outline-offset:1px}
 .dark .st-pair-label b {color:white;font:bold .91rem/1.4 var(--aero-font)}
 .dark .st-pair-pace {position:relative}
-.dark .st-pair-label small {display:block;font:700 .68rem/1.35 var(--aero-font);color:#ccf8ff;min-height:1.35em}
+.dark .st-pair-label small {
+  display:block;font:750 clamp(.75rem,17cqw,.85rem)/1.18 var(--aero-font);
+  color:#dcf9ff;min-height:1.18em;font-variant-numeric:tabular-nums;
+}
 /* Keep the pace in place while the cue appears below it. On shorter
    rows use tighter line spacing for all four lines, even before a chase. */
 .dark .st-pair-cue {

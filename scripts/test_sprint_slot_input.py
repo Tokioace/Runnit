@@ -133,7 +133,7 @@ class SprintInputTest(unittest.TestCase):
         self.assertIn(sha256(sql.encode()).hexdigest(), report)
         body = generate(inventory).split('$street$')[1]
         self.assertIn(re.sub(r'(?m)^\s*--[^\n]*', '', report).strip()[:-1], body)
-        self.assertIn("AND clock_ready AND results_ready THEN 'runnit/street-v7'", body)
+        self.assertIn("AND clock_ready AND results_ready THEN 'runnit/street-v8'", body)
         self.assertNotIn('public.get_duel_results(', body)
         for extra in ('SELECT 1;', '$street$', '$install$', r'\ir other.sql'):
             with self.assertRaises(ValueError):

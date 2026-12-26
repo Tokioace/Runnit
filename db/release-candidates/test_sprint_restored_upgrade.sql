@@ -52,7 +52,7 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE EXECUTE ON FUNCTIONS FROM servi
 SET LOCAL ROLE anon;
 DO $available$
 BEGIN
- IF public.runnit_street_capability() IS DISTINCT FROM 'runnit/street-v7'
+ IF public.runnit_street_capability() IS DISTINCT FROM 'runnit/street-v8'
  THEN RAISE EXCEPTION 'No anonymous Street capability'; END IF;
 END
 $available$;
@@ -110,7 +110,7 @@ RELEASE SAVEPOINT contact_cleanup;
 SET LOCAL ROLE anon;
 DO $cleanup_restored$
 BEGIN
- IF public.runnit_street_capability() IS DISTINCT FROM 'runnit/street-v7'
+ IF public.runnit_street_capability() IS DISTINCT FROM 'runnit/street-v8'
  THEN RAISE EXCEPTION 'Street capability missing after contact cleanup recovery'; END IF;
 END
 $cleanup_restored$;
@@ -355,6 +355,36 @@ $check$;
 ROLLBACK TO SAVEPOINT course_access;
 RELEASE SAVEPOINT course_access;
 \echo [street-upload] rejected nine private course access changes with all 16 RPCs installed
+-- The write RPC omits created_at. Keep every other part of the course
+-- contract intact and exercise the upload gate without writing a route.
+CREATE FUNCTION pg_temp.check_course_timestamp(fault text) RETURNS void LANGUAGE plpgsql AS $check$
+BEGIN
+ SET LOCAL ROLE anon;
+ IF public.runnit_street_capability() IS NOT NULL
+ THEN RAISE EXCEPTION 'Private course timestamp drift went undetected: %',fault; END IF;
+ RESET ROLE;
+END
+$check$;
+SAVEPOINT course_timestamp;
+ALTER TABLE public.private_courses ALTER COLUMN created_at DROP DEFAULT;
+SELECT pg_temp.check_course_timestamp('missing default');
+ROLLBACK TO SAVEPOINT course_timestamp;
+ALTER TABLE public.private_courses ALTER COLUMN created_at SET DEFAULT now();
+SELECT pg_temp.check_course_timestamp('transaction timestamp');
+ROLLBACK TO SAVEPOINT course_timestamp;
+ALTER TABLE public.private_courses ALTER COLUMN created_at DROP NOT NULL;
+SELECT pg_temp.check_course_timestamp('nullable timestamp');
+ROLLBACK TO SAVEPOINT course_timestamp;
+-- PostgreSQL 17 requires replacing an ordinary column to make it generated.
+ALTER TABLE public.private_courses DROP COLUMN created_at;
+ALTER TABLE public.private_courses ADD COLUMN created_at timestamptz
+ GENERATED ALWAYS AS ('2000-01-01 00:00:00+00'::timestamptz) STORED NOT NULL;
+CREATE INDEX private_courses_owner_recent_idx ON public.private_courses(user_id,created_at DESC,id);
+SELECT pg_temp.check_course_timestamp('generated timestamp');
+ROLLBACK TO SAVEPOINT course_timestamp;
+RELEASE SAVEPOINT course_timestamp;
+DROP FUNCTION pg_temp.check_course_timestamp(text);
+\echo [street-upload] rejected four private course timestamp changes with all 16 RPCs installed
 SAVEPOINT unsafe_calendar;
 GRANT EXECUTE ON FUNCTION public.rival_calendar(uuid) TO anon;
 SET LOCAL ROLE anon;
@@ -397,7 +427,7 @@ RELEASE SAVEPOINT stale_body;
 SET LOCAL ROLE anon;
 DO $recovered$
 BEGIN
- IF public.runnit_street_capability() IS DISTINCT FROM 'runnit/street-v7'
+ IF public.runnit_street_capability() IS DISTINCT FROM 'runnit/street-v8'
  THEN RAISE EXCEPTION 'Street capability unavailable after restoring reviewed implementations'; END IF;
 END
 $recovered$;

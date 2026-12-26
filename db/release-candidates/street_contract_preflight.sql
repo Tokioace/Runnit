@@ -258,6 +258,15 @@ WITH expected(fn, signature, arguments, result_type, defaults, body_hash, delega
             AND NOT EXISTS (SELECT FROM pg_catalog.aclexplode(c.relacl) a
                            WHERE a.grantee<>c.relowner AND
                              (a.grantee<>app.oid OR a.privilege_type<>'SELECT' OR a.is_grantable))
+            -- save_private_course omits created_at. Verify the ordinary column
+            -- and its default without evaluating the expression or reading rows.
+            AND EXISTS (
+              SELECT FROM pg_catalog.pg_attribute stamp
+              JOIN pg_catalog.pg_attrdef ad ON ad.adrelid=stamp.attrelid AND ad.adnum=stamp.attnum
+              WHERE stamp.attrelid=c.oid AND stamp.attname='created_at'
+                AND stamp.attnum>0 AND NOT stamp.attisdropped AND stamp.attnotnull
+                AND stamp.attgenerated='' AND stamp.attidentity='' AND stamp.atthasdef
+                AND pg_catalog.pg_get_expr(ad.adbin,ad.adrelid)='clock_timestamp()')
             AND (SELECT count(*)=7 AND bool_and(col.attacl IS NULL AND col.atttypid=
                     CASE col.attname
                       WHEN 'user_id' THEN 'uuid'::regtype WHEN 'id' THEN 'uuid'::regtype

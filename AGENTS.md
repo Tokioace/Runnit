@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Beim [Solo-Einstieg](docs/street-qa.md#einstieg-bei-langsamer-verbindung) das Eintreffen und die Aktualisierung einer Zeit zwischen Drücken und Loslassen prüfen. Im kompakten Replay auf 320 und 390 Pixeln die Geschwindigkeiten und den Fokusrahmen am Zeitregler prüfen. Vor der Übertragung ist `runnit/street-v8` mit dem [Zeitstempel privater Strecken](docs/street-qa.md#zeitstempel-privater-strecken) erforderlich. Der lesende Abgleich am 26.12.2026 um 13:09 UTC ergab auf RUNNIT-BETA 0/16 Signaturen.
+
 Beim [Folgelauf auf eigener Strecke](docs/street-qa.md#folgelauf-auf-eigener-strecke) die gespeicherte Zeit und den freien Neustart vergleichen. Die neue Wahl darf weder GPS starten noch einen Platz reservieren. Im Editor die fehlende Speicherfunktion und eine verlorene Bestätigung getrennt prüfen. Auf iOS große Schrift und VoiceOver sowie die tatsächliche Wiederkehr gesondert bewerten.
 
 Bei [84565313](https://github.com/Tokioace/Runnit/actions/runs/51948317935/job/160614252204) bestanden alle sechs Prüfungen und [3.183 Tests](https://github.com/Tokioace/Runnit/actions/runs/51948317959/job/160614252154). Im 50-m-Test stimmten Ziel, Zeitkarte, beide Replays und nächste Vorbereitung mit 7,17 s überein. Die [Aufnahmen](https://github.com/Tokioace/Runnit/actions/runs/51948317935/artifacts/17912168355) decken auch die fünf Abschnitte des 100-m-Ergebnisses mit großer Schrift ab.
@@ -56,7 +58,7 @@ Den [Duellabbruch bei Netzverlust](docs/street-qa.md#duellabbruch-bei-netzverlus
 
 Die [Zielzeit nach dem App-Wechsel](docs/street-qa.md#zielzeit-nach-dem-app-wechsel) bei unterbrochener Bestätigung auf zwei iPhones prüfen. Eine alte leere Antwort darf nach der Rückkehr kein zweites Senden freigeben. Bestätigte Zeiten erhalten und im Serverprotokoll genau eine Übermittlung des ersten Laufs nachweisen.
 
-Vor der Übertragung die [Kontaktsperre](docs/street-qa.md#kontaktsperre-vor-dem-upload) prüfen. Die Kennung `runnit/street-v7` verlangt zusätzlich die fünf Auslöser für Nachrichten, Termine, Check-in und Crews. Auf zwei iPhones beim Entfernen und erneuten Hinzufügen eines Kontakts das Verhalten beider Konten prüfen. Keine echten Kontakte für die isolierte Probe verwenden.
+Vor der Übertragung die [Kontaktsperre](docs/street-qa.md#kontaktsperre-vor-dem-upload) prüfen. Die Kennung `runnit/street-v8` verlangt zusätzlich die fünf Auslöser für Nachrichten, Termine, Check-in und Crews. Auf zwei iPhones beim Entfernen und erneuten Hinzufügen eines Kontakts das Verhalten beider Konten prüfen. Keine echten Kontakte für die isolierte Probe verwenden.
 
 Bei [Sprint und Duell beim App-Wechsel](docs/street-qa.md#sprint-und-duell-beim-app-wechsel) auf zwei iPhones die Unterbrechung im Countdown und kurz vor dem Ziel prüfen. Solo erfordert einen neuen Start. Im Duell bleibt die gemeinsame Startzeit erhalten. Verspätete Sensordaten dürfen keine Zielzeit erzeugen.
 
@@ -122,7 +124,7 @@ Bei [verzögerter Anmeldung nach dem Update](docs/street-qa.md#verzögerte-anmel
 
 Bei [Trainingsplatz und Sitzungswechsel](docs/street-qa.md#trainingsplatz-und-sitzungswechsel) die automatische Erneuerung einer Anmeldung und den Wechsel zu einem neuen Login getrennt prüfen. Vor der Geräteprüfung müssen auf dem freigegebenen Ziel die Serverfunktionen für die gemeinsame Sperre vorhanden sein.
 
-Beim [gemeinsamen Startschutz](docs/street-qa.md#gemeinsamer-startschutz) die Reservierung für Training und die 1v1-Zulassung zusammen prüfen. Die Kennung `runnit/street-v7` setzt beides voraus. Auf RUNNIT-BETA fehlten am 24.12. um 21:54 UTC alle 16 geprüften Street-Signaturen. Vor der freigegebenen Umstellung Sicherung und Wiederherstellung privat prüfen. Keine echten Konten im Testbetrieb verwenden.
+Beim [gemeinsamen Startschutz](docs/street-qa.md#gemeinsamer-startschutz) die Reservierung für Training und die 1v1-Zulassung zusammen prüfen. Die Kennung `runnit/street-v8` setzt beides voraus. Auf RUNNIT-BETA fehlten am 24.12. um 21:54 UTC alle 16 geprüften Street-Signaturen. Vor der freigegebenen Umstellung Sicherung und Wiederherstellung privat prüfen. Keine echten Konten im Testbetrieb verwenden.
 
 Bei [Streckenfreigaben im iOS-Paket](docs/street-qa.md#streckenfreigaben-im-ios-paket) das ausgelieferte JavaScript prüfen. Das Teilen ist weiter auf den Offline- und synthetischen Testbetrieb beschränkt. Der [Browsertest zu eb88ba76](https://github.com/Tokioace/Runnit/actions/runs/51664909770/job/159702877673) schloss nach Netzverlust offene Bestätigungen und verweigerte eine zurückgezogene Version.
 

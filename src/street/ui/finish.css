@@ -529,6 +529,9 @@ body:has(.st-theater[open]) {overflow:hidden}
 .dark .st-transport input[type=range] {
   appearance:none;-webkit-appearance:none;background:linear-gradient(#e9ff9b,#9cfa12) no-repeat left center,linear-gradient(#001838,#0b325f) no-repeat left center;
 }
+.dark .st-transport input[type=range]:focus-visible {
+  outline:2px solid #d2faff;outline-offset:-3px;border-radius:18px;
+}
 .dark .st-transport input[type=range]::-webkit-slider-thumb {
   appearance:none;-webkit-appearance:none;width:21px;height:21px;border-radius:50%;border:2px solid white;
   background:radial-gradient(circle at 32% 28%,white,#a9ecff 25%,#0785e7 56%,#052955);box-shadow:0 2px 4px #011b44;

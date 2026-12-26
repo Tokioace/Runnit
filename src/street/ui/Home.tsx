@@ -7,7 +7,7 @@ import type { SelectSolo } from '../../hooks/useSoloComparison';
 import { km } from '../courseUnits';
 import { letsRace } from '../motion/announcer'
 import { disciplines, sprintSelection, rememberSprint } from './sprintSelection';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { rankingSelection } from '../../lib/rankingSelection';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Bell, ChartNoAxesColumnIncreasing, ChevronDown, ChevronRight, ChevronsRight, Crown, Dna, LockKeyhole, MapPin, Play, Timer, UserRoundPlus, Zap } from 'lucide-react';
@@ -327,7 +327,11 @@ export function HomeView({userId,name,sessionSignal,snapshot,failed,refresh,load
     profile && Number.isFinite(snapshot?.nowMs) ? monthCup(profile.recent,distance,snapshot.nowMs) : null;
   const target = cup && selectSolo && sessionSignal && mode.id==='solo'
     ? snapshot.training?.[distance] : undefined;
-  const title = mode.id!=='solo' ? 'Nächstes Rennen' : cup?.today ? 'Heute im Ziel' : 'Dein Sprint';
+  const loadingTime = account && pending && !localOnly && mode.id==='solo' && !!selectSolo && !!sessionSignal;
+  const title = mode.id!=='solo' ? 'Nächstes Rennen' : loadingTime ? 'Zeiten laden …' : cup?.today ? 'Heute im Ziel' : 'Dein Sprint';
+  // History can arrive or refresh during a press. Never select a time
+  // the runner didn't see at touch-down. Keyboard activation uses the label in focus.
+  const pressed = useRef<{distance:SprintDistance; target?:number}>();
   const time = target ? trainingTime(target) : undefined;
   const personalTime = (ms:number) => account ? trainingTime(ms) : formatRaceTime(ms);
   return (
@@ -396,16 +400,30 @@ export function HomeView({userId,name,sessionSignal,snapshot,failed,refresh,load
               </div>
               {localOnly && mode.id==='live' ?
                 <Link to="/leaderboard?distance=60" className="aero-cta">1v1 prüfen <ChevronsRight size={18} aria-hidden /></Link> :
-                target ? <Link to={'/races?mode=solo&distance='+distance} className="aero-cta sr-compare"
-                  aria-label={'Vergleichen mit deiner letzten gespeicherten Trainingszeit über '+distance+' m, '+time}
-                  onClick={event=>{selectSolo(event,distance,target);letsRace(event)}}>
-                  Vergleichen <span aria-hidden>Zuletzt {time}</span><ChevronsRight size={18} aria-hidden />
-                </Link> :
-                <Link to={'/races?'+race} onClick={letsRace} className="aero-cta"><Play size={16} fill="currentColor" aria-hidden /> Zum Rennen <ChevronsRight size={18} aria-hidden /></Link>}
+                <Link to={target?'/races?mode=solo&distance='+distance:'/races?'+race}
+                  className={target?'aero-cta sr-compare':loadingTime?'aero-cta sr-free':'aero-cta'}
+                  aria-label={target?'Vergleichen mit deiner letzten gespeicherten Trainingszeit über '+distance+' m, '+time:undefined}
+                  onPointerDown={event=>{
+                    if(event.isPrimary)pressed.current={distance,target};
+                  }}
+                  onPointerCancel={()=>{pressed.current=undefined}}
+                  onClick={event=>{
+                    const from=pressed.current;
+                    pressed.current=undefined;
+                    if (target && (event.detail===0 || (from?.distance===distance && from.target===target))) {
+                      selectSolo(event,distance,target);
+                    }
+                    letsRace(event);
+                  }}>
+                  {target ? <>Vergleichen <span aria-hidden>Zuletzt {time}</span></> :
+                    loadingTime ? <>Freies Solo<span aria-hidden>Zeiten laden …</span></> :
+                    <><Play size={16} fill="currentColor" aria-hidden /> Zum Rennen</>}
+                  <ChevronsRight size={18} aria-hidden />
+                </Link>}
             </div>
           </section>
           <Link className="aero-glass sr-tile sr-rivals" to={next ? eventPath(next) : rivals}
-            data-art={pending ? 'loading' : next?.privateDuel ? 'pair' : next ? 'crew' : takeover ? 'record' : 'rivals'} aria-busy={pending}>
+            data-art={pending && !account ? 'loading' : next?.privateDuel ? 'pair' : next ? 'crew' : takeover ? 'record' : 'rivals'} aria-busy={pending}>
             <h2>{next?.privateDuel?<LockKeyhole aria-hidden />:<Zap fill="currentColor" aria-hidden />}{next ? (next.privateDuel?'Privat 1v1':'Crew-Event') : takeover?'Rekord-Alarm':'Rivalen'}{next?.distance ? <span>{next.distance} m</span> : null}</h2>
             {!next && takeover && <Badge name={takeover.name}/>}
             <strong>{next ? next.title : takeover ? takeover.name : alerts ? (account && alerts>99?'99+':alerts)+' neu' : guest ? 'Duelle' : 'Deine Crew'}</strong>

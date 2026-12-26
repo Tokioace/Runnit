@@ -4,9 +4,23 @@ Stand 26. Dezember 2026 · Einstieg und Kontoverlauf · Branch `experiment/runni
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Einstieg bei langsamer Verbindung
+
+Der Solo-Einstieg bleibt bedienbar, während das Konto die Sprintzeiten lädt. Das Rivalenporträt ist von Anfang an sichtbar. Wenn die Zeit zwischen Drücken und Loslassen eintrifft, bleibt ein auf „Freies Solo“ begonnener Tipp ein freier Lauf. Erst die ausdrückliche Wahl von „Vergleichen“ übernimmt die gemerkte Zeit. Die [Bedienprobe](street-qa.md#einstieg-bei-langsamer-verbindung) prüft den Wechsel mit einer verzögerten Antwort.
+
+Auch ein Wechsel zwischen zwei verschiedenen Vergleichszeiten während des Tippens führt ins freie Solo. Beim [60-m-Replay von b21d99bc](https://github.com/Tokioace/Runnit/actions/runs/51951805770/artifacts/17913742002) waren die Geschwindigkeiten auf 320 Pixeln sehr klein und der Fokusrahmen berührte die Nachbartasten. Die Geschwindigkeiten nutzen jetzt die Breite der jeweiligen Beschriftung. Der Fokusrahmen liegt innerhalb des Zeitreglers. [Sichtprüfung](street-qa.md#lesbarkeit-der-geschwindigkeiten).
+
+## Zeitstempel privater Strecken
+
+`save_private_course` überlässt den Erstellungszeitpunkt der Datenbank. Deshalb verlangt `runnit/street-v8` für `private_courses.created_at` zusätzlich eine reguläre Spalte mit `NOT NULL DEFAULT clock_timestamp()`. Die [vier Gegenproben](street-qa.md#zeitstempel-privater-strecken) laufen ausschließlich in der isolierten Datenbank. Lokal bestanden 573 ausgewählte Tests, 27 Prüfungen des SQL-Generators, TypeScript und beide Builds.
+
+Die [isolierte Datenbankprobe von b21d99bc](https://github.com/Tokioace/Runnit/actions/runs/51951805787/job/160625160146) prüfte 16 Street-Aufrufe mit einem neuen privaten Testprofil und 13 unveränderte Relationen nach dem Zurückrollen. Auf RUNNIT-BETA ergab die lesende Katalogabfrage am 26.12.2026 um 13:09 UTC weiterhin 0 von 16 erwarteten Signaturen. Auch die private Streckentabelle und die drei Funktionen zur Bestätigung von Sprint, Street und Replay fehlten. Die Serverinstallation bleibt offen.
+
 ## Folgelauf auf eigener Strecke
 
-„Ghost fordern“ bereitet einen Vergleich mit der in dieser Sitzung gemerkten Bestzeit derselben Streckenversion vor. Die Zielzeit steht direkt auf der Taste. „Noch einmal“ lässt den Vergleich frei. Beide Wege verlangen eine neue Sicherheitsbestätigung. Das Merken der Spur bleibt freiwillig.
+Die [Aufnahmen von b21d99bc](https://github.com/Tokioace/Runnit/actions/runs/51951805770/artifacts/17914381772) zeigten die Ghost-Zeit auf 390 Pixeln allein in einer zweiten Zeile und auf 320 Pixeln eine dunkle Skizze vor dem Oberkörper des Läufers. Die Zeit steht jetzt neben der kürzeren Beschriftung, die Skizze auf kleinen Geräten links unter der Distanz.
+
+„Ghost fordern“ bereitet einen Vergleich mit der in dieser Sitzung gemerkten Bestzeit derselben Streckenversion vor. Die Zielzeit steht direkt auf der Taste. „Ohne Ghost“ öffnet das freie Training. Beide Wege verlangen eine neue Sicherheitsbestätigung. Das Merken der Spur bleibt freiwillig.
 
 Ist nur die Speicherfunktion eindeutig nicht verfügbar, bleiben Name und gewählter Weg im Editor. Der Nutzer kann die Strecke bewusst bis zum Neustart oder Abmelden behalten. Bei ungewisser Serverantwort bleibt der bestehende Abgleich mit der eigenen Version erhalten. Lokal bestanden TypeScript, 511 ausgewählte Tests und beide Builds. Die [Bedienprobe](street-qa.md#folgelauf-auf-eigener-strecke) verwendet synthetische Antworten. Die Anbindung an die Beta und die Wirkung auf spätere Läufe sind separat zu prüfen.
 

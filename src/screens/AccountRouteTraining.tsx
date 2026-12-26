@@ -51,6 +51,7 @@ const duelError = 'Prüfe zuerst dein Duell und den letzten Zieleinlauf auf der 
 export default function AccountRouteTraining({course, visit, userId, sessionSignal, beginAccountMutation, verifyAccess, reviewOnReturn}: Props) {
   const storageLabel = useId();
   const optional = useId();
+  const ghostTime = useId();
   const [remember, setRemember] = useState(false);
   const [recorded, setRecorded] = useState(false);
   const [challenge, setChallenge] = useState(false);
@@ -349,7 +350,7 @@ export default function AccountRouteTraining({course, visit, userId, sessionSign
           </button>
         </div>}
       <div className="rt-finish-actions">
-        <button type="button" className="aero-button" onClick={()=>reset()}><RotateCcw size={18}/> Noch einmal</button>
+        <button type="button" className="aero-button" onClick={()=>reset()}><RotateCcw size={18} aria-hidden/>{nextGhost===undefined?'Noch einmal':'Ohne Ghost'}</button>
         <ResultCard route training event="Street Routes · GPS" time={formatRaceClock(state.elapsedMs)} art="finish"/>
       </div>
     </div>
@@ -405,9 +406,11 @@ export default function AccountRouteTraining({course, visit, userId, sessionSign
           <h2 className="rt-format"><Play size={22}/>{opponent?'Ghost-Training':'Solo-Training'}</h2>}
         <p className="rt-signal"><b>Automatischer GPS-Start bei A.</b> Display anlassen, Blick auf den Weg.</p>
         <p>Dein Konto wird für das Training reserviert. Keine Rangwertung.</p>
-        {best && <label className="rt-verify">
-          <input type="checkbox" checked={challenge} onChange={e=>setChallenge(e.target.checked)} aria-label="Gegen meinen Ghost laufen"/>
-          <Ghost size={17} aria-hidden/> Gegen meinen Ghost laufen · {formatRaceClock(best.ms)}
+        {best && <label className="rt-verify rt-opponent">
+          <input type="checkbox" checked={challenge} onChange={e=>setChallenge(e.target.checked)}
+            aria-label="Gegen meinen Ghost laufen" aria-describedby={ghostTime}/>
+          <Ghost size={17} aria-hidden/> <span>Gegen meinen Ghost</span>
+          <strong id={ghostTime}>{formatRaceClock(best.ms)}</strong>
         </label>}
         <label className="rt-verify rt-choice">
           <input type="checkbox" checked={remember} onChange={e=>setRemember(e.target.checked)}

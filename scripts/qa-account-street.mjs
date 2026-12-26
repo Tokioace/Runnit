@@ -125,6 +125,7 @@ async function checkHomeJourney(context,errors){
   const view=await context.newPage()
   view.setDefaultTimeout(12000)
   view.on('pageerror',e=>errors.push(e.message))
+  const soloAction=view.locator('.sr-action .aero-cta.sr-free')
   const capture=async (scene,sizes=[[390,844],[320,568]])=>{
     for(const [width,height] of sizes){
       await view.setViewportSize({width,height})
@@ -134,9 +135,19 @@ async function checkHomeJourney(context,errors){
         await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
       })
       assert.ok(await view.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Overflow on '+scene+' '+width)
-      if(scene==='home'||scene==='comparison'){
+      if(scene==='home-pending'){
+        assert.ok(await view.locator('.sr-rivals').evaluate(async el=>{
+          const image=new Image()
+          image.src='/street/face-off.webp'
+          await image.decode()
+          const art=getComputedStyle(el,'::before')
+          return el.dataset.art==='rivals' && el.checkVisibility() && art.backgroundImage.includes(image.src) &&
+            art.visibility==='visible' && Number(art.opacity)>0 && parseFloat(art.width)>0 && parseFloat(art.height)>0
+        }),'Missing rivals artwork during history load at '+width)
+      }
+      if(scene==='home'||scene==='home-pending'||scene==='comparison'){
         await captureGhost(view,'aero-'+scene+'-'+width)
-        const button=view.locator(scene==='home'?'.sr-compare':'.sr-clear-time')
+        const button=scene==='home-pending'?soloAction:view.locator(scene==='home'?'.sr-compare':'.sr-clear-time')
         const hit=await button.evaluate(el=>{
           const box=el.getBoundingClientRect()
           const x=box.x+box.width/2, y=box.y+box.height/2
@@ -290,13 +301,15 @@ async function checkHomeJourney(context,errors){
     }))
     const timeFields='id,user_id,created_at,target_distance_m,run_state,elapsed_ms,observed_distance_m,steps_count,motion_permission,motion_samples,max_speed_mps,motion_gaps,interrupted'
     const reads=[]
-    await view.route(/^https:\/\/runnit-preview\.invalid\/rest\/v1\/ghost_run_sessions\?/,route=>{
+    const firstHistory=Promise.withResolvers()
+    await view.route(/^https:\/\/runnit-preview\.invalid\/rest\/v1\/ghost_run_sessions\?/,async route=>{
       const req=route.request()
       const q=new URL(req.url()).searchParams
       if(req.method()==='GET'&&req.headers().authorization==='Bearer '+owner.access_token&&
         q.get('user_id')==='eq.'+owner.user.id){
         if(q.get('limit')==='150'){
           reads.push(q.get('select'))
+          if(reads.length===1 && !(await firstHistory.promise))return route.abort()
           if(q.get('select')===timeFields)return route.fulfill({json:runs.map(({max_accel_mps2,...run})=>run)})
         }
         return route.fulfill({json:runs})
@@ -305,6 +318,37 @@ async function checkHomeJourney(context,errors){
     })
     runs[0].interrupted=false
     const home=origin+'/home?distance=50&mode=solo'
+    const compare=view.locator('.sr-compare')
+    const headline=view.locator('.sr-event-title h2')
+    try{
+      await Promise.all([
+        view.waitForRequest(req=>req.method()==='GET'&&new URL(req.url()).pathname==='/rest/v1/ghost_run_sessions'),
+        view.goto(home)
+      ])
+      for(const distance of [50,60,100,50]){
+        if(await picker(distance).getAttribute('aria-pressed')!=='true')await picker(distance).click()
+        assert.equal(await headline.textContent(),'Zeiten laden …')
+        assert.equal((await soloAction.innerText()).trim().toLowerCase(),'freies solo')
+        assert.equal(await soloAction.getAttribute('href'),'/races?distance='+distance+'&mode=solo')
+        assert.equal(await compare.count(),0)
+      }
+      await capture('home-pending',[[320,568],[390,844]])
+      // A single press that began on Free Solo cannot silently select a
+      // personal reference when the account response lands before release.
+      await soloAction.hover()
+      await view.mouse.down()
+      try{
+        firstHistory.resolve(true)
+        await compare.waitFor()
+        assert.equal(await headline.textContent(),'Zuletzt · 7,536 s')
+      }finally{await view.mouse.up()}
+      await view.locator('.sr-race-hero[data-mode=solo]').waitFor()
+      assert.equal(await view.locator('#sr-solo-comparison').count(),0)
+      assert.equal(await view.locator('.sr-race-setup a.aero-cta').getAttribute('href'),'/ghost-run?mode=solo&distance=50')
+      assert.equal(await view.evaluate(()=>window.locationChecks),0)
+      assert.deepEqual(reads,[timeFields])
+    }finally{firstHistory.resolve(false)}
+    reads.length=0
     await view.goto(home)
     await view.locator('.sr-cup').waitFor()
     assert.deepEqual(reads,[timeFields],'Home should read the common training fields directly')
@@ -312,11 +356,26 @@ async function checkHomeJourney(context,errors){
     assert.ok((await view.locator('.sr-cup').textContent()).includes(days+'/3'))
     assert.equal(await view.locator('.sr-distances [data-finished]').getAttribute('aria-label'),'50 Meter')
     assert.equal(await view.locator('.sr-demo').count(),0)
-    const compare=view.locator('.sr-compare')
-    const headline=view.locator('.sr-event-title h2')
     assert.equal(await headline.textContent(),'Zuletzt · 7,536 s')
     assert.equal(await view.locator('.sr-records strong').textContent(),'7,423 s')
     await capture('home',[[390,844],[320,568],[440,956],[568,320],[844,390]])
+    // Even a one-millisecond change while pressing an existing target
+    // must not silently replace the selected time after a reconnect.
+    await compare.hover()
+    await view.mouse.down()
+    try{
+      runs[0].elapsed_ms=7537
+      await view.evaluate(()=>window.dispatchEvent(new Event('online')))
+      await headline.filter({hasText:'7,537 s'}).waitFor()
+      await view.locator('dialog.runnit-session-check').waitFor({state:'hidden'})
+    }finally{await view.mouse.up()}
+    await view.locator('.sr-race-hero[data-mode=solo]').waitFor()
+    assert.equal(await view.locator('#sr-solo-comparison').count(),0)
+    assert.equal(await view.evaluate(()=>window.locationChecks),0)
+    runs[0].elapsed_ms=7536
+    await view.goto(home)
+    await headline.filter({hasText:'7,536 s'}).waitFor()
+    console.log('Home Solo: free press and changed reference stayed unselected through history refresh')
     for(const distance of [100,60]){
       await picker(distance).click()
       assert.equal(await compare.count(),0)

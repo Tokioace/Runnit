@@ -56,7 +56,9 @@ export default function RouteEditor({course,userId,sessionSignal,saveLocal,saveR
     return ()=>{sessionSignal?.removeEventListener('abort',retire);cancel()}
   },[sessionSignal])
   useLayoutEffect(()=>{
-    if(accountStorage&&!busy&&(writeUnavailable||error&&visibility==='private'))summary.current?.querySelector('.rt-commit')?.scrollIntoView({block:'nearest'})
+    if (accountStorage && !busy && (writeUnavailable || (error && visibility==='private'))) {
+      summary.current?.querySelector('.rt-commit')?.scrollIntoView({block:'nearest'})
+    }
   },[error,accountStorage,busy,visibility,writeUnavailable])
   // Switching the drawing tool is a preview, never an edit. Keep the
   // requested waypoints and all returned alternatives until a real change.
@@ -162,7 +164,7 @@ export default function RouteEditor({course,userId,sessionSignal,saveLocal,saveR
       if(!c.signal.aborted)navigate(start?{run:data.id}:{id:data.id},{replace:true})
     }catch(e){
       if(!c.signal.aborted){
-        if(visibility==='private'&&accountStorage&&e instanceof PrivateCourseWriteUnavailable){
+        if (visibility==='private' && accountStorage && (e instanceof PrivateCourseWriteUnavailable)) {
           // Remain in this editor. Keeping a temporary draft takes a new tap.
           share('device');disablePrivateWrite(true)
           lock(false);saving.current=undefined

@@ -336,7 +336,7 @@ try {
       const compared=name==='history-ghost-finish'
       assert.equal(await hero.locator('.st-gap').textContent(),compared?'7,20 s schneller als dein Ghost\nGPS-Schätzung':'GPS-Schätzung')
       assert.equal(await panel.locator('.rt-comparison').count(),compared?1:0)
-      const actions=[back,button('Noch einmal'),button('Zeitkarte')]
+      const actions=[back,button(history?'Ohne Ghost':'Noch einmal'),button('Zeitkarte')]
       assert.equal(await challenge.count(),history?1:0,'Only a retained trace can offer a rematch')
       if(history){
         assert.equal(await challenge.locator('span').textContent(),'Ghost fordern')
@@ -1190,6 +1190,17 @@ try {
       assert.equal(await panel.locator('.st-result').count(),0)
       assert.equal((await calls()).watch,1)
     }
+    if(scenario==='history'){
+      const before=await calls()
+      await button('Ohne Ghost').tap()
+      await phase('idle')
+      assert.equal(await panel.locator('.rt-format').textContent(),'Solo-Training')
+      assert.equal(await ghost.isChecked(),false)
+      assert.equal(await safety.isChecked(),false)
+      assert.equal(await remember.isChecked(),false)
+      assert.ok(await start.isDisabled())
+      assert.deepEqual(await calls(),before)
+    }
     await detail()
     assert.deepEqual(checks,expected,'Unexpected slot request after leaving training')
     if(history){
@@ -1402,7 +1413,7 @@ try {
       await phase('idle')
       assert.equal(await panel.locator('.rt-format').textContent(),'Ghost-Training')
       assert.ok(await ghost.isChecked())
-      assert.match(await ghost.evaluate(el=>el.closest('label').textContent),/0:18,00/)
+      assert.equal(await ghost.evaluate(el=>document.getElementById(el.getAttribute('aria-describedby')).textContent),'0:18,00')
       assert.equal(await safety.isChecked(),false)
       assert.equal(await remember.isChecked(),false)
       assert.ok(await start.isDisabled())
@@ -1410,12 +1421,17 @@ try {
         await page.setViewportSize({width,height})
         await captureWebp('aero-route-rematch-selected-'+width)
         assert.ok(await ghost.evaluate(el=>{
-          const box=el.closest('label').getBoundingClientRect()
-          return box.top>=0 && box.bottom<=innerHeight && box.left>=0 && box.right<=innerWidth
+          const row=el.closest('label'),box=row.getBoundingClientRect()
+          const title=row.querySelector('span').getBoundingClientRect(),time=row.querySelector('strong').getBoundingClientRect()
+          const map=document.querySelector('.rt-pregame .rt-briefing').getBoundingClientRect()
+          return box.top>=0 && box.bottom<=innerHeight && box.left>=0 && box.right<=innerWidth &&
+            title.right<=time.left && time.right<=box.right && time.top>=box.top && time.bottom<=box.bottom &&
+            map.width>0 && map.height>=34 && map.right<=innerWidth*.63
         }),'Preselected Ghost clipped at '+width)
       }
       assert.deepEqual(await calls(),beforeRematch,'Ghost selection started GPS')
       assert.deepEqual(checks,admission,'Ghost selection started another admission')
+      console.log('Route training: free retry and 18.00 s Ghost retained after unsaved 10.80 s, no automatic GPS or admission')
       await detail()
       await explorer(true)
       await openReplay()

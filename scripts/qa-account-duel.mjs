@@ -1273,15 +1273,24 @@ function sharedDuelReplay(duel,results,output){
       return slider.top>=top-.1&&[...el.querySelectorAll('.st-pair-label')].every(button=>{
         const row=button.getBoundingClientRect(),badge=button.querySelector('strong').getBoundingClientRect()
         const icon=button.querySelector('strong svg'),flag=icon.getBoundingClientRect()
+        const speed=button.querySelector('.st-pair-pace small'),pace=speed.getBoundingClientRect()
         const cue=button.querySelector('.st-pair-cue')?.getBoundingClientRect()
         return row.width>=44&&row.height>=44&&row.top>=top-.1&&row.right<=slider.left+.1&&
+          parseFloat(getComputedStyle(speed).fontSize)>=12&&pace.right<=row.right&&
+          pace.height<1.5*parseFloat(getComputedStyle(speed).fontSize)&&speed.scrollWidth<=speed.clientWidth+1&&
           badge.left>=row.left&&badge.right<=row.right&&badge.top>=row.top&&badge.bottom<=button.querySelector('b').getBoundingClientRect().top+.1&&
           icon.checkVisibility({checkOpacity:true,checkVisibilityCSS:true})&&flag.width>=12&&flag.height>=12&&
           document.elementFromPoint(flag.x+flag.width/2,flag.y+flag.height/2)===button&&
-          (!cue||cue.top>=button.querySelector('small').getBoundingClientRect().bottom-.1&&cue.bottom<=row.bottom&&cue.right<=row.right)
+          (!cue||cue.top>=pace.bottom-.1&&cue.bottom<=row.bottom&&cue.right<=row.right)
       })
     }),'Inline flags and pursuit must fit between the expand control and the track at '+width)
     assert.ok(await lane.locator('[data-side=rival] .st-pair-cue').isVisible())
+    assert.ok(await clock.evaluate(el=>{
+      if(!el.matches(':focus-visible'))return true
+      const style=getComputedStyle(el)
+      return parseFloat(style.outlineWidth)>=2 && parseFloat(style.outlineOffset)<=-2 &&
+        parseFloat(style.borderTopLeftRadius)>=12
+    }),'Keep the keyboard focus ring inside the replay slider')
     const finish=button(page,'Zielsprint in Zeitlupe')
     assert.match(await finish.getAttribute('aria-description'),/1,5 Sekunden vor den ersten Zieleinlauf.*Vierteltempo/)
     assert.ok(await finish.evaluate(el=>{
