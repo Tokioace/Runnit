@@ -26,8 +26,7 @@ body:has(.demo-dialog[open]) {overflow:hidden}
 .sr-preview>footer p {width:100%;font-size:.87rem;color:white;text-shadow:0 2px 3px #011525}
 .sr-preview>footer button {flex:1 1 124px;padding:7px 10px}
 .sr-preview>footer svg {width:18px;flex-shrink:0}
-/* The exhibition offers one playable next step. Keep the two film controls
-   and Home together even on a compact phone. */
+/* Leave room for the Solo shortcut next to both film controls. */
 .dark .sr-preview[data-sprint=finished] .demo-verdict[data-guest] {
   container-type:inline-size;gap:6px;padding:12px 10px 24px;
 }
@@ -37,7 +36,7 @@ body:has(.demo-dialog[open]) {overflow:hidden}
 .demo-verdict[data-guest] .sr-speedtype {width:43%}
 .demo-verdict[data-guest] .sr-speedtype svg {margin-left:auto}
 .dark .sr-preview[data-sprint=finished]>footer[data-guest] {
-  display:grid;grid-template-columns:1.2fr 1fr .85fr;gap:7px;
+  display:grid;grid-template-columns:1.17fr .93fr 1fr;gap:7px;
 }
 .sr-preview>footer[data-guest] :is(p,.demo-slow) {grid-column:1/-1}
 .sr-preview>footer[data-guest] .aero-button {

@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Der [Browserlauf auf 2cb15d47](https://github.com/Tokioace/Runnit/actions/runs/51968574744/job/160677968123) las beim Wechsel auf 100 m unmittelbar nach dem Tipp noch das Ziel über 60 m. Vor dem Abgleich die sichtbar ausgewählte Distanz abwarten. Die Offline-Probe prüft auch die Rückkehr von der simulierten Anmeldung bis zur Sensorvorbereitung. Auf 320 Pixeln mit größerer Schrift alle vier Tasten am Demo-Ziel prüfen.
+
 Bei der [Stadion-Demo](docs/street-qa.md#von-der-stadion-demo-zum-solo) den Weg vom Ziel ins Solo für 50, 60 und 100 m prüfen. Gast-Anmeldung bleibt eine eigene Wahl. Bei der Seitenansicht die Kontaktschatten mit dem Schuh, das Anhalten der Bahnmarkierungen und die Ziellinie prüfen. Die 100-m-Sequenzen mit vorgegebener Browserzeit belegen keine Bildrate auf einem iPhone.
 
 Für [5ceada8d](https://github.com/Tokioace/Runnit/actions/runs/51953790850/job/160631467408) bestanden alle sechs Workflows und [3.185 Tests](https://github.com/Tokioace/Runnit/actions/runs/51953790824/job/160631359697). Die [Bilder](https://github.com/Tokioace/Runnit/actions/runs/51953790850/artifacts/17915400199) zeigten die Ghost-Zeit und den freien Runner bei 320 und 390 Pixeln. Die damaligen Verzögerungstests nutzten die Maus. Die aktuelle Prüfung ergänzt Touch-Beginn, Abbruch und Enter in Chromium. Auf iOS mit VoiceOver wiederholen.

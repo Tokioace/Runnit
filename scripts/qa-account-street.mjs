@@ -659,6 +659,14 @@ async function checkDemoToSolo(context,errors){
   })
   await page.route('https://runnit-preview.invalid/rest/v1/rpc/list_beta_runnit_records',route=>
     route.fulfill({json:[]}))
+  const fixture='athlete@example.invalid'
+  const testPassword='Offline-Test-123456'
+  await page.route('https://runnit-preview.invalid/auth/v1/token?grant_type=password',route=>{
+    const req=route.request()
+    if(req.method()!=='POST'||req.postDataJSON().email!==fixture||req.postDataJSON().password!==testPassword)
+      return route.fallback()
+    return route.fulfill({json:{...owner,expires_in:3600,token_type:'bearer',user:{...owner.user,email:fixture}}})
+  })
   for(const [distance,width,height] of [[50,320,568],[60,390,844],[100,844,390]]){
     await page.setViewportSize({width,height})
     await page.goto(origin+'/home?mode=live&distance='+distance)
@@ -668,6 +676,14 @@ async function checkDemoToSolo(context,errors){
       await page.locator('.demo-count').waitFor()
       await page.clock.fastForward(18000)
       await solo.waitFor()
+      if(width===320){
+        const style=await page.addStyleTag({content:'html{font-size:125%!important}'})
+        await page.evaluate(()=>document.fonts.ready)
+        await captureGhost(page,'aero-demo-large-'+width)
+        assert.ok(await page.locator('footer[data-guest] button').evaluateAll(buttons=>
+          buttons.length===4&&buttons.every(b=>b.scrollWidth<=b.clientWidth+1&&b.getBoundingClientRect().bottom<=innerHeight+1)))
+        await style.evaluate(el=>el.remove())
+      }
       assert.equal(await page.evaluate(()=>window.locationChecks),0)
       await solo.tap()
       await page.locator('.sr-race-hero[data-mode=solo]').waitFor()
@@ -687,10 +703,16 @@ async function checkDemoToSolo(context,errors){
     if(distance===60){
       await page.locator('.sr-race-hero button[aria-pressed=true]').tap()
       await page.locator('.sr-race-setup button[aria-pressed=true]').tap()
-      await page.locator('.sr-race-hero button').filter({hasText:'100 m'}).tap()
-      assert.equal(await login.getAttribute('href'),'/login?next='+encodeURIComponent('/ghost-run?mode=solo&distance=100'))
-      await page.locator('.sr-race-hero button').filter({hasText:'60 m'}).tap()
-      assert.ok(await login.evaluate(el=>el.classList.contains('aero-cta')))
+      // Router navigation can finish after tap() returns. Require both
+      // the pressed distance and its corresponding login link in each UI.
+      const picker=page.getByRole('group',{name:'Sprintdistanz'})
+      for(const d of [100,60]){
+        const choice={name:new RegExp('^'+d+'\\s*m$','i')}
+        await picker.getByRole('button',choice).tap()
+        await picker.getByRole('button',{...choice,pressed:true}).waitFor()
+        assert.equal(await login.getAttribute('href'),'/login?next='+encodeURIComponent('/ghost-run?mode=solo&distance='+d))
+        assert.ok(await login.evaluate(el=>el.classList.contains('aero-cta')))
+      }
       await page.getByRole('link',{name:'Rennvorschau ohne GPS'}).tap()
       await finish()
       assert.equal(await page.locator('.sr-practice .aero-cta').count(),0)
@@ -699,9 +721,19 @@ async function checkDemoToSolo(context,errors){
     assert.equal(await page.evaluate(()=>window.locationChecks),0)
     await login.tap()
     await page.waitForURL(url=>url.pathname==='/login'&&url.searchParams.get('next')===destination)
+    await page.locator('input[type=email]').fill(fixture)
+    await page.locator('input[type=password]').fill(testPassword)
+    await page.getByRole('button',{name:'Anmelden',exact:true}).tap()
+    await page.waitForURL(origin+destination)
+    await page.getByRole('group',{name:'Distanz',exact:true}).getByRole('button',
+      {name:new RegExp('^'+distance+' *m$','i'),pressed:true}).waitFor()
+    const course=page.locator('[data-sprint] .st-course')
+    assert.ok((await course.textContent()).includes('Mindestens '+(distance+20)+' m freie Bahn'))
+    assert.equal(await page.locator('[data-sprint] .st-reference').count(),0)
     assert.equal(await page.evaluate(()=>window.locationChecks),0)
+    await page.evaluate(k=>localStorage.removeItem(k),sessionKey)
   }
-  console.log('Guest demo: 50/60/100 m Solo selected from 1v1, login target preserved, no comparison or GPS')
+  console.log('Guest demo: 50/60/100 m Solo selected from 1v1, simulated login reached matching preparation, no comparison or GPS')
 }
 
 // One paused, unscored frame for both captures. Keep the same camera,

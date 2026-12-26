@@ -6,6 +6,8 @@ Stand 26. Dezember 2026 · Einstieg und Kontoverlauf · Branch `experiment/runni
 
 ## Von der Stadion-Demo zum Solo
 
+Im [Browserlauf auf 2cb15d47](https://github.com/Tokioace/Runnit/actions/runs/51968574744/job/160677968123) erschien beim Wechsel von 60 auf 100 m noch der alte Anmeldelink. Nach dem sichtbaren Wechsel des Distanzschalters müssen Tastenauswahl und Ziel übereinstimmen. Lokal erreichte eine simulierte Anmeldung über alle drei Distanzen die jeweilige Sprintvorbereitung ohne GPS-Abfrage. Für „Zum Solo“ steht bei vergrößerter Schrift etwas mehr Platz zur Verfügung.
+
 Am Ziel einer Demo von der Gast-Startseite führt „Zum Solo“ zur Vorbereitung über die gewählte Distanz. Das X führt zu Home. Auch nach einer vorherigen 1v1-Auswahl bleibt es beim Solo. Die Anmeldung ist eine eigene Entscheidung. Simulation und echte Laufzeiten bleiben getrennt. Die Auswahl überlebt eine erneute Vorschau und eine Änderung der Distanz im Solo-Menü. Die [Bedienprobe](street-qa.md#von-der-stadion-demo-zum-solo) prüft den Anmeldeweg bis zur Übergabe des Ziels.
 
 In der Seitenansicht folgen Bodenmarkierungen und Ziellinie der simulierten Strecke. Die Ziellinie berücksichtigt den verkürzt dargestellten Abstand. Bei reduzierter Bewegung stehen die Markierungen still bzw. entfallen. Der Schuhschatten folgt den Stützphasen der beiden vorberechneten Modelle. Die separate 3D-Kamera behält die eigenen Schatten. Der lokale Vergleich umfasste für Zak und Zoe je 96 Phasen. Der Browser prüfte die beiden festen Posen auf vier Bildschirmgrößen. Echte Bildzeiten und Wiederkehr sind offen.

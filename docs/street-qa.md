@@ -2,6 +2,8 @@
 
 ## Von der Stadion-Demo zum Solo
 
+Die Offline-Probe wartet nach dem Wechsel auf 100 m und zurück auf den jeweiligen aktiven Distanzschalter. Den Link jeweils im selben Zustand prüfen. Mit der abgefangenen Testanmeldung müssen 50, 60 und 100 m die richtige Vorbereitung mit 70, 80 bzw. 120 m freier Bahn erreichen. Bei 125 % Schrift in `aero-demo-large-320` alle vier Tasten auf Sichtbarkeit prüfen.
+
 1. Als Gast bei gewähltem 1v1 die Stadion-Demo öffnen. Für 50, 60 und 100 m am Ziel „Zum Solo“ wählen. Das X bleibt der Weg zu Home. „Reaktion testen“ bleibt ohne Anmeldung erreichbar. Der Weg ins Solo darf keine Demozeit als Vergleich übernehmen und keinen Standort anfordern.
 2. In der Solo-Auswahl die hervorgehobene Anmeldung und die freie Bahn inklusive Auslauf prüfen. Bei 60 m die aktive Distanz und Solo erneut wählen, zu 100 m und wieder zurück wechseln. Aus Vorschau und „Zum Solo“ muss die Anmeldung erreichbar bleiben. Erst der Tipp auf „Zum Rennen anmelden“ öffnet den Login mit dem Ziel der jeweiligen Solo-Vorbereitung. Browserbilder siehe `aero-demo-finish-*` und `aero-demo-solo-*`.
 3. Bei reduzierter Bewegung die Mitte des Kontaktschattens mit der unteren sichtbaren Schuhkante auf 320, 390, 568 und 844 Pixeln vergleichen. Die erlaubte Abweichung beträgt je Achse zwei CSS-Pixel. Beim Drehen müssen sich Bild und Schatten gemeinsam skalieren.
