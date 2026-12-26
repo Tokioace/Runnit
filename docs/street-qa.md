@@ -1,5 +1,11 @@
 # Lokale Abnahme für Street Rivals
 
+## Einzelne Zeit im Distanzfilter
+
+1. Auf Home „Bestzeit“ öffnen. Für 50, 60 und 100 m jeweils ein bestätigtes Training ohne Unterbrechung und einen Lauf über eine andere Distanz verwenden. „Zeit übernehmen“ muss die gezeigte Zeit mit 7,536 s, 9,12 s bzw. 15,001 s in der Solo-Auswahl anzeigen. Es darf keine Standortanfrage geben.
+2. In `aero-history-retry-*` die Ergebniskarte, die Zeit und die Taste bei 320, 390 und 844 Pixeln prüfen. Die Karte öffnet die Details. Beim Zurückkehren muss die Zeit wieder zur Auswahl stehen. Die Schnellwahl im Kopf soll die Karte nicht doppeln.
+3. Bei fehlendem Unterbrechungsstatus bleibt der Eintrag lesbar. „Zeit übernehmen“ darf dann im Distanzfilter nicht erscheinen. Bei mehreren Läufen bleibt die Liste mit dem bisherigen Vergleich erhalten.
+
 ## Von der Stadion-Demo zum Solo
 
 Die Offline-Probe wartet nach dem Wechsel auf 100 m und zurück auf den jeweiligen aktiven Distanzschalter. Den Link jeweils im selben Zustand prüfen. Mit der abgefangenen Testanmeldung müssen 50, 60 und 100 m die richtige Vorbereitung mit 70, 80 bzw. 120 m freier Bahn erreichen. Bei 125 % Schrift in `aero-demo-large-320` alle vier Tasten auf Sichtbarkeit prüfen.

@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Bei [genau einer Trainingszeit im Distanzfilter](docs/street-qa.md#einzelne-zeit-im-distanzfilter) den direkten Weg von Home über „Zeit übernehmen“ für 50, 60 und 100 m prüfen. Auf 320 und 390 Pixeln und im Querformat den Abstand zwischen Karte, Starttaste und Navigation kontrollieren. Bei der bewegten Seitenansicht die Ziellinie frei von Streckenmarkierungen halten. Der lesende Abgleich am 26.12.2026 um 15:32 UTC ergab für RUNNIT-BETA weiterhin 0 der 16 benötigten Signaturen.
+
 Der [Browserlauf auf 2cb15d47](https://github.com/Tokioace/Runnit/actions/runs/51968574744/job/160677968123) las beim Wechsel auf 100 m unmittelbar nach dem Tipp noch das Ziel über 60 m. Vor dem Abgleich die sichtbar ausgewählte Distanz abwarten. Die Offline-Probe prüft auch die Rückkehr von der simulierten Anmeldung bis zur Sensorvorbereitung. Auf 320 Pixeln mit größerer Schrift alle vier Tasten am Demo-Ziel prüfen.
 
 Bei der [Stadion-Demo](docs/street-qa.md#von-der-stadion-demo-zum-solo) den Weg vom Ziel ins Solo für 50, 60 und 100 m prüfen. Gast-Anmeldung bleibt eine eigene Wahl. Bei der Seitenansicht die Kontaktschatten mit dem Schuh, das Anhalten der Bahnmarkierungen und die Ziellinie prüfen. Die 100-m-Sequenzen mit vorgegebener Browserzeit belegen keine Bildrate auf einem iPhone.

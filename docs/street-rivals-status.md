@@ -4,6 +4,12 @@ Stand 26. Dezember 2026 · Einstieg und Kontoverlauf · Branch `experiment/runni
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Einzelne Zeit im Distanzfilter
+
+Die Bestzeit auf Home öffnet den Verlauf für diese Distanz. Bei genau einem geladenen Training mit gesichertem Unterbrechungsstatus führt „Zeit übernehmen“ direkt in die Solo-Auswahl. Die Ergebniskarte öffnet weiter die Details. Wird ein anderer Lauf geladen, wechselt auch das Bedienelement für die Übernahme. Das Konto und die Zeit bleiben außerhalb der URL. Die [Bedienprobe](street-qa.md#einzelne-zeit-im-distanzfilter) prüft andere Distanzen im selben Konto und einen fehlenden Unterbrechungsstatus. Eine höhere Wiederkehr ist nicht belegt.
+
+Im 100-m-Lauf war in der Seitenansicht direkt hinter dem weißen Zielstrich noch eine helle Bodenmarkierung sichtbar. Die wiederkehrenden Markierungen enden jetzt vor der Linie. Die 3D-Ansicht hat eine eigene Kamera und eine eigene Ziellinie.
+
 ## Von der Stadion-Demo zum Solo
 
 Im [Browserlauf auf 2cb15d47](https://github.com/Tokioace/Runnit/actions/runs/51968574744/job/160677968123) erschien beim Wechsel von 60 auf 100 m noch der alte Anmeldelink. Nach dem sichtbaren Wechsel des Distanzschalters müssen Tastenauswahl und Ziel übereinstimmen. Lokal erreichte eine simulierte Anmeldung über alle drei Distanzen die jeweilige Sprintvorbereitung ohne GPS-Abfrage. Für „Zum Solo“ steht bei vergrößerter Schrift etwas mehr Platz zur Verfügung.

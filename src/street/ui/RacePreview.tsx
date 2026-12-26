@@ -60,10 +60,12 @@ function LocalPacer({look,meters,offset,ghost,distance,still,sheetOnly,stadium}:
 }
 // Recycle a ten-metre strip. The poses, paint and line all use the
 // playback distance, so a pause or a seek never leaves motion running.
-function LanePaint({center,finish}:{center:number,finish:number}){
+function LanePaint({center,finish,distance}:{center:number,finish:number,distance:number}){
   return <div className="demo-lane-paint">
     {[0,2,4,6,8].map(m=>{
       const ahead=(m-center%10+15)%10-5
+      // Leave the finish stripe on its own and keep the runout clear.
+      if(Math.round(center+ahead)>=distance)return null
       return <i key={m} style={{transform:'translateX('+ahead*35/1.7+'%)'}}/>
     })}
     {Math.abs(finish)<60&&<b style={{transform:'translateX('+finish+'%)'}}/>}
@@ -189,7 +191,7 @@ function Pacer({userId,opponent,...frame}:DemoFrame & {userId?:string,opponent?:
     transform:'translateX('+Math.round(approach*12)+'%) scale('+(1+.48*approach)+')',
   }}>
     <canvas ref={canvas}/>
-    {look&&frame.stadium&&substitute==='motion'&&<LanePaint center={meters+leadM/2} finish={offset}/>}
+    {look&&frame.stadium&&substitute==='motion'&&<LanePaint center={meters+leadM/2} finish={offset} distance={frame.distance}/>}
     {local&&look&&<LocalPacer sheetOnly={sheetOnly} ghost stadium={frame.stadium} distance={frame.distance} still={still} look={opponent??look} offset={gap} meters={still?backPose:rival}/>}
     {local&&!look&&<span className="st-profile-marker"/>}
     {local&&look&&frame.stadium&&<>

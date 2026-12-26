@@ -625,6 +625,39 @@ async function checkHomeJourney(context,errors){
     await view.locator('[data-sprint=idle]').waitFor()
     assert.equal(await lobby.count(),0)
     assert.equal(await view.evaluate(()=>window.locationChecks),0)
+    // A single eligible time *within* the selected distance may be
+    // carried over even when the account has results at other distances.
+    runs.push({...runs[0],id:'10000000-0000-4000-8000-000000000088',
+      target_distance_m:100,observed_distance_m:100,elapsed_ms:15001})
+    const take=view.getByRole('link',{name:'Zeit übernehmen',exact:true})
+    for(const [d,label] of [[60,'9,12 s'],[100,'15,001 s'],[50,'7,536 s']]){
+      if(d===50)Object.assign(runs[0],{target_distance_m:50,observed_distance_m:50,elapsed_ms:7536})
+      await view.goto(origin+'/home?mode=solo&distance='+d)
+      await view.locator('.sr-records strong').filter({hasText:label}).waitFor()
+      await view.locator('.sr-records').tap()
+      await take.waitFor()
+      assert.equal(await filtered.count(),1)
+      assert.equal(await view.locator('.account-history .st-quickest').count(),0)
+      assert.equal(await view.locator('#history-feature-time b').textContent(),label)
+      assert.equal(await take.getAttribute('aria-describedby'),'history-feature-time')
+      if(d===100){
+        await capture('history-retry',[[320,568],[390,844],[844,390]])
+        await filtered.tap()
+        await view.getByRole('button',{name:'Zurück zum Verlauf'}).tap()
+        await take.waitFor()
+      }
+      await take.tap()
+      assert.equal(await flag.textContent(),'Vergleich · '+label)
+      assert.equal(new URL(view.url()).search,'?mode=solo&distance='+d)
+      assert.equal(await view.evaluate(()=>history.state?.usr),null)
+      assert.equal(await view.evaluate(()=>window.locationChecks),0)
+    }
+    runs.pop()
+    delete runs[0].interrupted
+    await view.goto(origin+'/stats?distance=50')
+    await filtered.first().waitFor()
+    assert.equal(await take.count(),0)
+    console.log('Distance history: 50/60/100 m single training selected, interruption evidence required, no GPS')
     runs.splice(0,1,...previous)
     // On devices without the API, a custom look cannot be drawn. Keep
     // the mark instead of loading the rig or substituting another look.

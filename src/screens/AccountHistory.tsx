@@ -88,10 +88,11 @@ function PersonalRuns({userId,session,selectSolo}:Props){
   const [selection,choose]=useState<{session:AbortSignal;key:string}|null>();
   const key=selection===undefined&&hint?hint.mode+':'+hint.id:selection?.session===session?selection.key:null;
   const ready=!loading&&!error;
+  const canCompare=(run:HistoryRun)=>ready && !session.aborted && !!selectSolo &&
+    run.mode==='ghost' && !legacySprint60(run.distance) &&
+    ghostSessions.some(row=>row.id===run.id && row.interrupted===false);
   const retry=(run:HistoryRun)=>(event:React.MouseEvent<HTMLAnchorElement>)=>{
-    if(ready && !session.aborted && run.mode==='ghost' && !legacySprint60(run.distance) &&
-      ghostSessions.some(row=>row.id===run.id && row.interrupted===false))
-      selectSolo?.(event,run.distance,run.ms);
+    if(canCompare(run))selectSolo?.(event,run.distance,run.ms);
   };
   const selected=ready&&key?visible.find(row=>rowKey(row)===key):undefined;
   // Training is optional and session-only. A missing sprint list must
@@ -111,7 +112,10 @@ function PersonalRuns({userId,session,selectSolo}:Props){
   }
   const choice=distance?distance+' m':routes?'Routen':'Alle';
   const options=['Alle',...SPRINT_DISTANCES.map(d=>d+' m'),'Routen'];
-  const feature=!selected&&!distance&&!routes&&runs.length===1?runs[0]:undefined;
+  // A single filtered training is a suggested comparison, never a claim
+  // that this is the only run outside the bounded history window.
+  const single=!selected&&!routes&&visible.length===1?visible[0]:undefined;
+  const feature=single&&(!distance||canCompare(single))?single:undefined;
   // Loaded windows are bounded. Never claim an all-time PB or compare
   // unrelated distances, removed opponents or unconfirmed performances.
   const comparable=distance?visible.filter(row=>row.mode!=='archive'):[];
@@ -154,7 +158,7 @@ function PersonalRuns({userId,session,selectSolo}:Props){
   // The minute clock rebuilds every row. Focus only when a detail becomes
   // visible or is explicitly opened, including another tap on the same row.
   const selectedKey=selected&&rowKey(selected);
-  const quickKey=!selected&&fastest?rowKey(fastest):null;
+  const quickKey=!selected&&!feature&&fastest?rowKey(fastest):null;
   useLayoutEffect(()=>{
     if(selectedKey){
       exit.current?.focus({preventScroll:true});
@@ -193,7 +197,7 @@ function PersonalRuns({userId,session,selectSolo}:Props){
         <Link className="aero-glass" to={state?.fromHome?'/home':'/profile'} aria-label={state?.fromHome?'Home':'Profil'}><ArrowLeft/></Link>}
       <div><small><History size={17} aria-hidden/>{choice==='Alle'?'Verlauf':choice}</small><h1>Meine Rennen</h1></div>
       {selected?<time dateTime={new Date(selected.created).toISOString()}>{stamp(selected)}</time>:
-        ready&&fastest&&<button ref={quick} className="st-quickest" onClick={e=>open(fastest,e.currentTarget)}
+        ready&&quickKey&&fastest&&<button ref={quick} className="st-quickest" onClick={e=>open(fastest,e.currentTarget)}
           aria-label={'Schnellsten Lauf der Liste öffnen, '+time(fastest)}>
           <span><Timer size={16} aria-hidden/>Beste Zeit der Liste</span><strong>{time(fastest)}<Play size={16} fill="currentColor"/></strong>
         </button>}
@@ -239,7 +243,7 @@ function PersonalRuns({userId,session,selectSolo}:Props){
             onClick={e=>open(row,e.currentTarget)}>
             {feature?<span className="st-keepsake" data-mode={row.mode==='duel'?'duel':'solo'}>
               <small><Flag size={14} aria-hidden/>{status(row)}</small>
-              <span className="st-verdict"><em>{row.distance} m · {mode(row)}</em><b>{time(row)}</b></span>
+              <span className="st-verdict" id="history-feature-time"><em>{row.distance} m · {mode(row)}</em><b>{time(row)}</b></span>
               <span className="st-stamp"><time dateTime={new Date(row.created).toISOString()}>{stamp(row)}</time>
                 Ergebnis öffnen<ChevronRight size={18} aria-hidden/></span>
             </span>:<>
@@ -250,8 +254,9 @@ function PersonalRuns({userId,session,selectSolo}:Props){
               <ChevronRight size={16}/>
             </>}
           </button>)}
-          {feature&&<Link className="aero-cta" to={next(feature)} onClick={retry(feature)}><RotateCcw size={19} aria-hidden/>
-            {feature.mode==='duel'&&legacySprint60(feature.distance)?'Distanz für 1v1 wählen':feature.mode==='duel'?'Neues 1v1 · '+feature.distance+' m':feature.distance+' m erneut laufen'}
+          {feature&&<Link key={rowKey(feature)+':'+feature.ms+':'+feature.distance} className="aero-cta"
+            aria-describedby={distance?'history-feature-time':undefined} to={next(feature)} onClick={retry(feature)}><RotateCcw size={19} aria-hidden/>
+            {distance?'Zeit übernehmen':feature.mode==='duel'&&legacySprint60(feature.distance)?'Distanz für 1v1 wählen':feature.mode==='duel'?'Neues 1v1 · '+feature.distance+' m':feature.distance+' m erneut laufen'}
             <ChevronRight size={18} aria-hidden/>
           </Link>}
         </section>}
