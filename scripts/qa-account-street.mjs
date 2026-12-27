@@ -1172,6 +1172,12 @@ async function checkDemoToSolo(context,errors){
       await captureGhost(page,'aero-ghost-login-large-320')
     }
   }
+  for(const suffix of ['&runner=fixture','#invite']){
+    await page.goto(origin+'/ghost-run?mode=solo&distance=60'+suffix)
+    const prompt=page.locator('.runnit-ghost-card')
+    assert.equal(await prompt.locator('a[href^="/login"]').getAttribute('href'),'/login?next=%2Fghost-run')
+    assert.equal(await prompt.getByRole('group',{name:'Distanz'}).count(),0)
+  }
   await page.goto(origin+'/login?next='+encodeURIComponent('/ghost-run?mode=solo&distance=60&start=1'))
   await signIn.getByRole('button',{name:'Als Gast fortfahren',exact:true}).waitFor()
   assert.equal(await signIn.locator('.auth-sprint-flag').count(),0)
@@ -2166,6 +2172,27 @@ async function inspectSavedTraining(page,training,seed,step){
   assert.equal(receipt.id,runs[0].id)
   assert.match(receipt.digest,/^[0-9a-f]{64}$/)
   await captureGhost(page,'ghost-save-unknown')
+  // The preparation may pass a sprint choice to Home. A pending receipt
+  // belongs to this result and must survive declining the exit instead.
+  const leave=page.locator('[data-sprint=finished] .runnit-ghost-back')
+  assert.equal(await leave.getAttribute('href'),'/home')
+  const resultURL=page.url()
+  const [question]=await Promise.all([
+    page.waitForEvent('dialog').then(async dialog=>{
+      const details=[dialog.type(),dialog.message()]
+      await dialog.dismiss()
+      return details
+    }),
+    leave.tap()
+  ])
+  assert.equal(question[0],'confirm')
+  assert.match(question[1],/Speicherung ist nicht bestätigt/)
+  assert.equal(page.url(),resultURL)
+  await retry.waitFor()
+  assert.equal(await page.evaluate(k=>localStorage.getItem(k),receiptKey),unfinished)
+  assert.equal(training.posts,1)
+  await retry.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
+  step('Declined Home exit kept the unconfirmed receipt and did not repeat the save')
   // An early online event can arrive while a suspended page still reports
   // visible. The exact confirmation must wait for pageshow, even on a tap.
   const readsAtHide=training.reads

@@ -26,7 +26,8 @@ test('finish navigation protects the pending write and warns before abandoning u
  assert.match(guard,/if \(savePendingRef.current\) \{\s*event.preventDefault\(\);\s*return;/);
  assert.match(guard,/uncertainSaveRef.current !== null \|\| saveStatus === 'error'/);
  assert.match(guard,/window.confirm/);
- assert.match(source,/to="\/home"[^>]*onClick=\{guardFinishExit\}/);
+ assert.match(source,/const preparation = street && !preview && !shared && phase === 'idle';/);
+ assert.match(source,/to=\{preparation \? sprintHomePath\(target, mode\) : '\/home'\}[^>]*onClick=\{guardFinishExit\}/);
  assert.match(source,/to="\/map"[^>]*onClick=\{guardFinishExit\}/);
  const reset=source.slice(source.indexOf('const reset ='),source.indexOf('const guardFinishExit ='));
  assert.match(reset,/window.confirm/);

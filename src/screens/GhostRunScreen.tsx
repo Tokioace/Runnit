@@ -29,7 +29,7 @@ import { isGhostAccelerationColumnMissing, isUncertainGhostSave, isGhostSaveConf
 import { createLatestRead } from '../lib/latestRead';
 import { withRequestDeadline } from '../lib/requestDeadline';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Activity, LocateFixed, Volume2, VolumeX, ArrowLeft, CheckCircle2, Download, Flag, Footprints, Gauge, PauseCircle, CircleStop, Play, ShieldCheck, Timer, WifiOff } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
 import type { UseSupabaseUserReturn } from '../hooks/useSupabaseUser';
@@ -74,6 +74,23 @@ function SprintRunout({ target }: { target: SprintDistance }) {
       <span/>
     </span>
   </span>;
+}
+
+// The account boundary decides whether this prompt is mounted. Route data
+// can only select one of the public labels and its matching training link.
+function SprintSignIn({allowChoice}: {allowChoice: boolean}) {
+  const {pathname, search, hash} = useLocation();
+  const choice = allowChoice ? sprintLoginChoice(pathname + search + hash) : null;
+  const target = choice ? '/ghost-run?mode=' + choice.mode + '&distance=' + choice.distance : '/ghost-run';
+  return (
+    <section className="runnit-ghost-card">
+      <h2>ANMELDUNG ERFORDERLICH</h2>
+      <p>{choice
+        ? `Für dein ${choice.mode === 'solo' ? 'Solo' : 'Ghost-Rennen'} über ${choice.distance} m brauchst du ein Konto.`
+        : 'Für dein Training brauchst du ein Konto.'}</p>
+      <Link className="race-arcade-primary" to={'/login?next=' + encodeURIComponent(target)}>ANMELDEN »</Link>
+    </section>
+  );
 }
 
 export default function GhostRunScreen({ auth, shared, comparison, selectSolo }: {
@@ -1333,12 +1350,6 @@ export default function GhostRunScreen({ auth, shared, comparison, selectSolo }:
   );
   const label = mode === 'ghost' ? 'GHOST' : 'SOLO';
   const preparation = street && !preview && !shared && phase === 'idle';
-  // Only the public picker is portable. Keep shared Ghosts, results and
-  // account-specific comparisons out of the next screen and login URL.
-  const guestChoice = !user && preparation && !window.location.hash
-    ? sprintLoginChoice('/ghost-run' + window.location.search) : null;
-  const loginTarget = guestChoice
-    ? '/ghost-run?mode=' + guestChoice.mode + '&distance=' + guestChoice.distance : '/ghost-run';
   const streetResult = preview && finished && summary?.elapsed_ms !== null;
   const accountResult = !preview && street && finished && summary?.elapsed_ms !== null;
   const savedToAccount = saveStatus === 'saved' && !localOnly;
@@ -1378,13 +1389,7 @@ export default function GhostRunScreen({ auth, shared, comparison, selectSolo }:
         </div>
 
         {loading ? <p role="status">Anmeldung wird geprüft …</p> : !user ? (
-          <section className="runnit-ghost-card">
-            <h2>ANMELDUNG ERFORDERLICH</h2>
-            <p>{guestChoice
-              ? `Für dein ${guestChoice.mode === 'solo' ? 'Solo' : 'Ghost-Rennen'} über ${guestChoice.distance} m brauchst du ein Konto.`
-              : 'Für dein Training brauchst du ein Konto.'}</p>
-            <Link className="race-arcade-primary" to={'/login?next=' + encodeURIComponent(loginTarget)}>ANMELDEN »</Link>
-          </section>
+          <SprintSignIn allowChoice={!preview && !shared} />
         ) : (
           <>
             {!isActive && !showSummary && (
