@@ -20,7 +20,7 @@ struct RunnitSprintEstimator {
     private var beyond = 0
 
     init?(targetM: Int, anchorSeconds: Double) {
-        guard [50, 75, 100].contains(targetM), anchorSeconds.isFinite,
+        guard [50, 60, 100].contains(targetM), anchorSeconds.isFinite,
               anchorSeconds >= -3, anchorSeconds <= 0 else { return nil }
         self.targetM = Double(targetM)
         self.previousSeconds = anchorSeconds
@@ -113,7 +113,7 @@ struct RunnitOrientationTrace: Encodable {
 
     // The estimator stores Double metres; the export filename contract uses Int.
     static func localGhostTarget(_ nativeTarget: Double, filename: String) -> Int? {
-        guard let target = Int(exactly: nativeTarget), [50, 75, 100].contains(target),
+        guard let target = Int(exactly: nativeTarget), [50, 60, 100].contains(target),
               filename == "runnit-ghost-run-\(target)m.json" else { return nil }
         return target
     }
@@ -751,7 +751,7 @@ struct RunnitFusionCrossing {
         let start = before.time - go
         let end = after.time - go
         let d0 = before.distanceM, d1 = after.distanceM
-        guard [50, 75, 100].contains(targetM), go.isFinite,
+        guard [50, 60, 100].contains(targetM), go.isFinite,
               start.isFinite, end.isFinite, start >= 0, end <= 30,
               dt > 0, dt <= 0.25, d0.isFinite, d1.isFinite,
               d0 < target, d1 >= target, d1 > d0,

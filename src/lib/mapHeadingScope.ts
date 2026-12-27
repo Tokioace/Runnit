@@ -14,12 +14,14 @@ export function mapHeadingForCamera(
   cityName: string | null,
   hasGps: boolean,
   view: 'map' | 'list',
+  lastPosition = false,
+  awaitingGps = false,
 ): MapHeading {
   const nearby = {
     title: 'RENNEN IN DEINER NÄHE',
-    subtitle: hasGps
+    subtitle: awaitingGps ? 'Warte auf aktuelles GPS' : lastPosition ? 'Ab letztem GPS-Punkt' : hasGps
       ? cityName || 'GPS-Standort ermittelt'
-      : 'Standort für genaue Entfernungen aktivieren',
+      : 'GPS für Entfernungen aktivieren',
   };
   // The list is explicitly nearby-only, regardless of how far the map was
   // previously zoomed or panned.

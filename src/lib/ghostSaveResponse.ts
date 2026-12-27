@@ -1,9 +1,11 @@
 /** A lost or ambiguous response cannot prove that a private insert failed.
  * Only an ordinary, explicit client rejection is eligible for blind retry.
  * This is a conservative client policy, not server-side idempotency. */
-export function isUncertainGhostSave(status: number, error: unknown): boolean {
+export function isUncertainGhostSave(status: number, error: unknown, data: unknown): boolean {
   if (!Number.isInteger(status)) return true;
-  if (!error) return status < 200 || status >= 300;
+  // PostgREST JS maps empty 404s to 204 and array 404s to 200.
+  // A minimal INSERT has just one definitive receipt, 201 with no row.
+  if (!error) return status !== 201 || error !== null || data !== null;
   // Timeouts, client-closed requests, gateway errors and unexpected responses
   // do not establish whether the upstream transaction committed.
   return status < 400 || status >= 500 || status === 408 || status === 499;

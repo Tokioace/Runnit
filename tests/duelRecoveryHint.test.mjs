@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {canReleaseUnconfirmedDuelHint} from '../src/lib/duelRecoveryHint.ts';
-const input={activeId:'old',hintId:'old',candidate:{id:'new',status:'matched',host_user_id:'host',challenger_user_id:'runner',start_at:null,host_ready:false,challenger_ready:false},userId:'runner',candidateRetired:false,hasPendingFinish:false};
+const input={activeId:'old',hintId:'old',candidate:{id:'new',target_distance_m:60,status:'matched',host_user_id:'host',challenger_user_id:'runner',start_at:null,host_ready:false,challenger_ready:false},userId:'runner',candidateRetired:false,hasPendingFinish:false};
 test('a missing unconfirmed hint can yield only to another confirmed participant match',()=>{
  assert.equal(canReleaseUnconfirmedDuelHint(input),true);
  for(const candidate of [null,{...input.candidate,id:'old'},{...input.candidate,status:'completed'},{...input.candidate,id:''},{...input.candidate,challenger_user_id:'stranger'}]){
@@ -31,7 +31,7 @@ test('a replacement match must have coherent participants and any scheduled star
  const c=input.candidate;
  const ready={...c,start_at:'2026-11-27T19:00:00Z',host_ready:true,challenger_ready:true};
  assert.equal(canReleaseUnconfirmedDuelHint({...input,candidate:ready}),true);
- for(const patch of [{host_user_id:'runner'},{host_user_id:null},{host_user_id:''},{host_user_id:42},{start_at:undefined},{start_at:42},{start_at:'invalid'},{start_at:''},{host_ready:false},{challenger_ready:false},{host_ready:'true'},{challenger_ready:1}]){
+ for(const patch of [{target_distance_m:null},{target_distance_m:0},{target_distance_m:'60'},{target_distance_m:undefined},{host_user_id:'runner'},{host_user_id:null},{host_user_id:''},{host_user_id:42},{start_at:undefined},{start_at:42},{start_at:'invalid'},{start_at:''},{host_ready:false},{challenger_ready:false},{host_ready:'true'},{challenger_ready:1}]){
   assert.equal(canReleaseUnconfirmedDuelHint({...input,candidate:{...ready,...patch}}),false);
  }
  const map=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8');

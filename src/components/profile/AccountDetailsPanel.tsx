@@ -1,10 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
-import { CheckCircle2, LogOut, Mail, Pencil, Save, ShieldAlert, UserRound } from 'lucide-react';
+import { CheckCircle2, LogOut, Mail, Pencil, Save, ShieldAlert } from 'lucide-react';
+import Runner from '../../street/motion/Runner';
 import type { AuthUser, UseSupabaseUserReturn } from '../../hooks/useSupabaseUser';
 import { getAccountDisplayNameError } from '../../lib/accountProfile';
 import AccountDeletionPanel from './AccountDeletionPanel';
 import RankingRegionPanel from './RankingRegionPanel';
 import { createMeasurementLifetime } from '../../lib/measurementLifetime';
+import { raceSessionKey } from '../../lib/authSessionLifetime';
 
 type Props = {
   user: AuthUser;
@@ -125,29 +127,25 @@ export default function AccountDetailsPanel({ user, updateDisplayName, changePas
   const busy = pending || passwordPending;
   return (
     <section aria-label="Dein Runnit-Konto" className="overflow-hidden rounded-[28px] border border-violet-300/20 bg-gradient-to-br from-violet-500/20 via-[#171529] to-cyan-500/[0.075] p-5 shadow-[0_15px_50px_rgba(0,0,0,.18)]">
-      <div className="flex items-center gap-4">
-        <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-[20px] border border-violet-300/30 bg-violet-400/15">
-          <UserRound className="h-8 w-8 text-violet-200" aria-hidden="true" />
+      <div className="rp-login-card">
+        <div className="rp-login-portrait" aria-hidden="true">
+          <Runner userId={user.id} portrait />
         </div>
-        <div className="min-w-0 flex-1">
-          <p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-emerald-300">ANGEMELDETES KONTO</p>
-          <h2 className="mt-1 truncate text-2xl font-black tracking-tight">{user.displayName}</h2>
-          <p className="mt-1 text-[11px] text-white/50">Anzeigename · nicht identitätsgeprüft</p>
+        <div className="min-w-0">
+          <p>Angemeldet als</p>
+          <h2>{user.displayName || 'Runner'}</h2>
+          <small>Anzeigename · nicht identitätsgeprüft</small>
         </div>
       </div>
 
-      <div className="mt-6 space-y-3 border-t border-white/10 pt-5">
-        <div className="flex items-start gap-3">
-          <Mail className="mt-0.5 h-5 w-5 shrink-0 text-cyan-200" aria-hidden="true" />
-          <div className="min-w-0">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-white/45">E-Mail (nur in deinem Profil)</p>
-            <p className="mt-1 break-all text-sm font-semibold text-white/90">{user.email || 'Keine E-Mail-Adresse verfügbar'}</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2.5 text-xs leading-5">
-          {user.emailConfirmed
-            ? <><CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-300" aria-hidden="true" /><span className="text-emerald-200">E-Mail-Adresse bestätigt</span></>
-            : <><ShieldAlert className="h-4 w-4 shrink-0 text-amber-300" aria-hidden="true" /><span className="text-amber-200">E-Mail-Adresse noch nicht bestätigt</span></>}
+      <div className="rp-login-email">
+        <Mail size={18} aria-hidden="true" />
+        <div className="min-w-0">
+          <p>E-Mail · nur für dich</p>
+          <strong>{user.email || 'Keine E-Mail-Adresse verfügbar'}</strong>
+          {user.email && (user.emailConfirmed
+            ? <small><CheckCircle2 size={16} aria-hidden="true" />E-Mail-Adresse bestätigt</small>
+            : <small data-unconfirmed><ShieldAlert size={16} aria-hidden="true" />E-Mail-Adresse noch nicht bestätigt</small>)}
         </div>
       </div>
 
@@ -207,7 +205,7 @@ export default function AccountDetailsPanel({ user, updateDisplayName, changePas
       {error && <p role="alert" className="mt-4 rounded-xl border border-rose-300/25 bg-rose-300/10 p-3 text-xs text-rose-200">{error}</p>}
       {confirmLogout ? (
         <div className="mt-6 rounded-2xl border border-amber-300/25 bg-amber-300/[0.07] p-4">
-          <p className="text-xs leading-5 text-amber-100">Wirklich abmelden? Dadurch wird die gespeicherte Anmeldung beendet. Beim nächsten Besuch musst du dich erneut per E-Mail anmelden.</p>
+          <p className="text-xs leading-5 text-amber-100">Überall abmelden? Du musst dich auf allen Geräten neu anmelden. Streckenentwürfe, Zeiten und Ghosts, die nur für diese Sitzung gelten, gehen verloren.</p>
           <div className="mt-3 grid grid-cols-2 gap-2">
             <button type="button" disabled={busy} onClick={() => setConfirmLogout(false)}
               className="min-h-12 rounded-xl border border-white/20 bg-white/10 px-3 text-sm font-bold text-white">Angemeldet bleiben</button>
@@ -224,7 +222,8 @@ export default function AccountDetailsPanel({ user, updateDisplayName, changePas
         </button>
       )}
       {import.meta.env.VITE_BETA_REGIONS_ENABLED === 'true' && <RankingRegionPanel key={user.id} userId={user.id} />}
-      {import.meta.env.VITE_ACCOUNT_DELETION_REQUESTS_ENABLED === 'true' && <AccountDeletionPanel key={user.id} userId={user.id} />}
+      {import.meta.env.VITE_ACCOUNT_DELETION_REQUESTS_ENABLED === 'true' && user.sessionSignal &&
+        <AccountDeletionPanel key={raceSessionKey(user)} userId={user.id} session={user.sessionSignal} />}
     </section>
   );
 }

@@ -8,9 +8,12 @@ Status: offen. CI ist kein Gerätebeleg. Keine Produktionsänderungen.
 - Vermessene gerade Strecke, unabhängige Zeitmessung mit gemeinsamem GO und Ziellinie; Referenzunsicherheit dokumentieren.
 
 ## Funktionale Matrix
+
+Aktive Sprints sind 50, 60 und 100 m. Die Prüfung historischer Daten erfolgt mit bereits gespeicherten Läufen und Exporten. Bei einem Upgrade müssen Distanz und Messwerte erhalten bleiben. Ein historischer Lauf darf keine Startoption erzeugen.
+
 | Fall | Erwartung |
 | --- | --- |
-| 50, 75, 100 m | Countdown, GO, Lauf, Abschluss, Export; Ziel korrekt |
+| 50, 60, 100 m | Countdown, GO, Lauf, Abschluss, Export; Ziel korrekt |
 | GPS vor GO fehlt | Kein ungültiger Start; erneute Vorbereitung möglich |
 | Standort verweigert oder reduziert | Kein unerwarteter nativer Dialog im Countdown; keine verifizierte Fusion |
 | Abbruch während Countdown/GO/Lauf | Kein alter nativer Lauf im Folgelauf |
@@ -103,7 +106,7 @@ separat; die Ergebnisse sind ausschließlich diagnostisch.
 ### V12.1-Preflight für die native Offline-Auswertung
 
 `nativePreflight` weist die native Terminalfensterprüfung separat aus:
-gültiges Ziel 50/75/100 m, terminaler nativer Status, gültiger Startoffset,
+gültiges Ziel 50/60/100 m oder ein archivierter 75-m-Export, terminaler nativer Status, gültiger Startoffset,
 nicht invalider Sprint und native Spurdauer höchstens Probezeit minus
 Arm-Offset plus 0,001 ms. Kein Abgleich mit Web-Elapsed, keine Gleichsetzung
 eines abgeschlossenen Probevorgangs mit einem erfolgreichen Rennfinish.
@@ -162,7 +165,7 @@ node --experimental-strip-types scripts/summarize-gps-field-trials.mjs --plan du
 node --experimental-strip-types scripts/summarize-gps-field-trials.mjs --duel --rhythm private-duel-plan.json
 ```
 
-30–50 vorab geplante Versuche je Abnahmemodus, mindestens zehn je 50/75/100 m.
+30–50 vorab geplante Versuche je Abnahmemodus, mindestens zehn je 50/60/100 m.
 Innerhalb jeder Distanz langsames Laufen und Sprinten sowie unterschiedliche
 Hand-/Taschenpositionen vorab verteilen; nicht nur erfolgreiche Exporte
 auswählen. Ghost und Solo im Ghost-Plan lokal kennzeichnen; für 1v1 beide
@@ -243,3 +246,41 @@ node --experimental-strip-types scripts/summarize-rhythm-short-trials.mjs privat
 ```
 
 Die Slots behalten beide getrennten Referenzfelder (web/native), Status und den vorhandenen lokalen Ghost-Export als report. not-run, failed-no-export, failed-invalid-export oder captured; bei nicht erfasstem Export report null. Der Bericht verwendet den vorhandenen V8- und Transition-Replay, den korrigierten nativen Pfad und den bestehenden Bewegungskontext. Fehler nur auf paarweise vollständigen Spuren mit unabhängiger Referenz; alle Versuche bleiben im Nenner, Kalibrierung/Validierung und Nullkontrollen/Gehversuche getrennt. Nur lokale diagnostische Aggregation; keine offiziellen Werte, kein zusätzlicher Sensorlistener, keine Änderung der regulären 30–50 Distanzversuche oder Release-Freigabe.
+
+Ab V314 darf derselbe gestoppte Lauf im Kurzplan nur einmal vorkommen. Bei identischem exaktem ISO-Zeitstempel aus dem Ghost-Export und identischen Webdaten weist das Werkzeug den gesamten Plan zurück. Das gilt auch zwischen Kalibrierung und Validierung und nach einer späteren nativen Antwort. Für jeden Versuch nur eine Exportfassung verwenden. Fehlversuche im ursprünglichen Slot behalten. Ein gleicher Zeitstempel allein genügt nicht. Bei alten Exporten ohne präzise Zeitangabe kann das Werkzeug die Unabhängigkeit nicht feststellen. Die Kurzdiagnose zählt weiterhin nicht als Abnahmenachweis.
+
+## V318 · Anfangslücke beim gestoppten Ghost
+
+In den Web-Aufzeichnungen ab Build 951 laufen die Zeitstempel ab GO. Bei gestoppten Läufen kann die überlieferte Lückenzahl nur die Abstände zwischen Messpunkten enthalten. Die lokale Diagnose und die private Wiedergabe prüfen deshalb zusätzlich den ersten gültigen Messpunkt im Verhältnis zu GO. Abstände über 250 ms ergeben einen unvollständigen Ausschnitt. Bei 250 ms bleibt der Anfang gültig. Eine bereits gemeldete Lücke wird nicht erneut addiert. Nach dem letzten Messpunkt wird keine Dauer geraten.
+
+Im synthetischen Kurzversuch gingen zuvor sowohl 251 ms als auch 2.600 ms ohne Anfangsdaten als vollständiger Versuch mit Fehler null ein. Beide Varianten erhalten jetzt in Basis- und Kandidatenauswertung keine Paarung und keinen numerischen Fehler. Ein ungültiger Zeitstempel bleibt ein fehlerhafter Export. Die native Uhr, die Rennauswertung und die gespeicherten Berichte bleiben unverändert. Kein Ersatz für die Geräteversuche U09 und U10.
+
+## V325 · Widersprüchliche Referenzdaten
+
+Bei einem Abbruch durch Hintergrundwechsel, Verlassen der Seite, Uhrsprung oder GPS-Fehler stoppt der aktuelle Ghost-Einstieg ohne bestätigte Zielzeit. Ein Export mit `interrupted: true` und `run_state: "finished"` widerspricht diesem Ablauf. Die lokale Feldanalyse lehnt diese Kombination vor der Berechnung aller Kennzahlen ab. Das Original privat aufbewahren. Falls sich der Versuch nicht korrekt zuordnen lässt, bleibt er als `failed-invalid-export` mit `report: null` im Plan. Regulär gestoppte Läufe zählen weiterhin mit oder ohne Unterbrechung als Versuche.
+
+Auch für die optionale Rhythmusanalyse muss die zugrunde liegende Bewegungsaufzeichnung vollständig sein. Eine zusammengefasste Kandidatenzahl kann widersprechende Angaben zu Sensorberechtigung, Lücken oder abgeschnittener Spur nicht ersetzen. Wie bei der Erfassung gelten maximal 30.000 Beobachtungen pro Modus und für die vollständige 1v1-Auswertung mindestens zehn. Eine unbekannte alte Zählerversion allein schließt die separate Rhythmusauswertung nicht aus. Fehlende Schrittdaten lassen unabhängig gültige GPS- und Zeitvergleiche bestehen.
+
+Die Änderung betrifft ausschließlich die lokale Auswertung. Die drei Regressionstests arbeiten mit synthetischen Berichten. Die 30–50 realen Referenzsprints, ein signierter Gerätevergleich und die Abnahme der Messgenauigkeit stehen weiterhin aus.
+
+## V367 · Zu kurze Kontrollen
+
+Ein einzelnes Sample oder ein Abschnitt von 2.499 ms bei null beobachteten Schritten konnte zuvor als fehlerfreie Kontrolle erscheinen. Die Auswertung der Kurzversuche verlangt nun eine tatsächliche Entscheidung beider Verfahren pro Zeitbasis. Die bestehende Mindestdauer von 2.500 ms gilt ab Abschnittsbeginn. Auch ein als inaktiv bewerteter Abschnitt ist eine Entscheidung.
+
+Fehlt diese Entscheidung, bleiben die Fehlerwerte leer und der Versuch zählt als nicht auswertbar. Ein ausdrücklicher Widerspruch bei der Web-Sensorfreigabe entwertet die Web-Auswertung. Eine unabhängig gültige native Aufzeichnung bleibt erhalten. Die Grenzfälle wurden mit synthetischen Daten geprüft. Keine Änderung der Live-Schritterkennung oder der Wettkampfwertung.
+
+## V386 · Native Kurzversuche mit widersprüchlicher Spur
+
+Im synthetischen Test lieferte eine Spur mit 151 gespeicherten Messwerten trotz einer Sprintzusammenfassung mit 225 Werten und einer Lücke einen absoluten Zählfehler von null. Vor der Korrektur scheiterten drei neue Regressionstests. Die lokale [Auswertung](../scripts/replay-rhythm-diagnostics.mjs) trennt nun die gesamte native Aufzeichnung von ihrem Sprintfenster.
+
+- `motionSamples` enthält auch die Vorbereitung und darf größer als die Anzahl der gespeicherten Werte sein. Die optionale Zusammenfassung `motionAnalysis` für das Sprintfenster muss dagegen zur Zahl der Werte in der Orientierungsspur passen. Bei widersprüchlichen Angaben ist die native Beobachtung nicht auswertbar. Eine gemeldete Sprintlücke ergibt höchstens einen Teilbefund ohne Fehlerwert.
+- Für den nativen Status `stopped` muss die Dauer der Spur zur Zeit zwischen dem nativen Start und dem Stopp passen. Es gilt dieselbe Rundungstoleranz von 0,001 ms wie in Swift. Bei `completed` kann die Spur am früheren nativen Ziel enden. Bei gestopptem Weblauf kann diese Zielzeit im Export ausgeblendet sein. Dann müssen die vorhandenen Angaben zu Distanz und bestätigten GPS-Punkten einen Zieleinlauf erlauben. Die Web-Zeitachse bleibt getrennt.
+- Im [Kurzplan](../scripts/summarize-rhythm-short-trials.mjs) unterscheidet `nativeTraceStatus` bei erfassten Berichten unter anderem eine ausstehende Antwort, eine vorhandene terminale Sprintzusammenfassung ohne Orientierungsspur und widersprüchliche Sensordaten. Die Ausgabe enthält dafür nur feste Bezeichnungen.
+
+Die vier fehlenden Spuren aus der früheren Testreihe lassen sich damit nicht nachträglich erklären. Eine abgeschlossene Messung kann ihre Zusammenfassung behalten, nachdem die App beim Verlassen des Vordergrunds die private Spur gelöscht hat. Die historischen Einzeldateien wurden hier nicht erneut ausgewertet. Erfassung, Schutzregeln, Schrittzählung und Wertung in der App bleiben unverändert. Die Tests verwenden ausschließlich künstliche Daten.
+
+## V390 · Plausibilität der Web-Bewegungsspur
+
+Bei einem Ghost-Bericht mit `motion` prüft die lokale Auswertung zusätzlich die Anzahl der Proben, streng steigende relative Zeitstempel, Anfang, Ende und Lücken des ausgewerteten Fensters. Eine leere Spur bei positivem Zähler, mehr als 250 ms ohne Probe oder eine ausgewiesene Kürzung im Zielfenster schließen die beiden Schrittvergleiche aus. Bei der letzten Probe wird die Rundung der Web-Zielzeit auf Millisekunden berücksichtigt. Der Vergleich zählt eine fehlende Messung nie als null Schritte.
+
+Ein gültiges GPS-Ergebnis und der Umfang der geplanten Versuchsreihe bleiben erhalten. Altberichte ohne `motion` werden weiterhin nach den bisherigen Summen geprüft. Die Offline-Prüfung verändert keine Erfassung, Schrittschwelle oder Serverwertung. Auch eine plausible Spur belegt weder die richtige Schrittzahl noch die Unabhängigkeit der Referenzmessung.

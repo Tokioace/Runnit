@@ -1,0 +1,529 @@
+/* Portrait art and the moving track have separate lens treatments. */
+.run-film {
+  position:fixed; z-index:1000; inset:0; isolation:isolate; overflow:hidden;
+  color:white; background:#031b3b;
+  font:italic 900 1.1rem var(--aero-font); text-transform:uppercase;
+}
+.run-frame {
+  position:absolute; inset:0; z-index:0; width:100%;margin:auto;overflow:hidden;
+  container-type:size; background:radial-gradient(ellipse at 32% 54%,#016db7,#001432 60%,#000913);
+  box-shadow:0 0 80px #0111329c;
+}
+.run-frame:after {
+  content:""; position:absolute; inset:0; pointer-events:none; z-index:6;
+  background:linear-gradient(180deg,#01276f66,transparent 11%,transparent 86%,#00368680);
+}
+.run-film[data-paused=true] :is(*,*:before,*:after) { animation-play-state:paused!important }
+.run-skip.aero-button,.run-start.aero-cta,.run-music.aero-button {
+  position:absolute; z-index:8; right:max(14px,env(safe-area-inset-right)); top:max(14px,env(safe-area-inset-top));
+  width:auto; gap:7px; padding:6px 14px; display:flex;
+  border-radius:30px; background:linear-gradient(170deg,#7ccff9b0,#033981e6 50%,#024995af);
+  box-shadow:0 3px 14px #00266e85,inset 0 1px 5px #edffffce;
+}
+.run-music.aero-button { left:max(14px,env(safe-area-inset-left)); right:auto; width:44px; padding:0; }
+.run-start.aero-cta {
+  color:#031e43; text-transform:uppercase; text-shadow:0 1px 0 #f6ffc3; top:auto;
+  bottom:max(8%,calc(env(safe-area-inset-bottom) + 10px)); right:0; left:0; margin:auto;
+  width:min(78%,510px,54dvh); min-width:min(100%,224px); min-height:clamp(50px,7dvh,74px);
+  font:italic 950 clamp(1.05rem,6.1vw,2rem)/1.08 var(--aero-font); letter-spacing:.03em;
+  background:linear-gradient(175deg, #f8ffea 0%, #d8ff3b 21%,#c9ff00 45%,#adf000 48%,#b1fd00 77%,#e0ff35);
+  border-radius:17px; border:2px solid #fff; transform:skewX(-19deg);
+  box-shadow:0 -1px 0 1px #0e468f,0 5px 0 #215498,0 7px 0 #9cffff,0 9px 3px #001c5bd6,0 0 18px #98fcff,
+    inset 0 0 7px white,inset 0 -3px 0 #65aa2b,inset 0 4px 0 #fff8;
+  animation:film-cta .4s ease-out both;
+}
+.run-start.aero-cta::before,.run-start.aero-cta::after {
+  content:""; position:absolute; top:19%; height:67%; width:2%; right:103%;
+  background:linear-gradient(white,#5fddff 50%,#1facff 53%,white);
+  box-shadow:-10px 0 0 #c6ff00, -20px 0 0 #91fff8;
+}
+.run-start.aero-cta::after { left:103%; box-shadow:10px 0 0 #c6ff00,20px 0 0 #91fff8; }
+.run-start.aero-cta svg { width:.95em; height:.95em; stroke-width:3; flex-shrink:0 }
+.run-start.aero-cta:active { transform:skewX(-19deg) translateY(3px) }
+.run-film button:focus-visible { outline:3px solid white; outline-offset:4px; }
+@keyframes film-cta { from{opacity:0;transform:translateY(50%) skewX(-19deg)} }
+
+/* Optical scan and chrome lockup. */
+.run-brand {
+  position:absolute; bottom:max(21%,calc(env(safe-area-inset-bottom) + 84px)); width:96%; left:2%;
+  transform:rotate(-4deg); animation:film-wordmark .64s .22s cubic-bezier(.18,.83,.14,1.08) both;
+}
+.run-logo {
+  width:100%; position:relative; filter:drop-shadow(0 3px 0 #052858) drop-shadow(0 4px 5px #00194b) drop-shadow(0 0 6px #7ceeff);
+}
+.run-brand span {
+  display:block; font-size:clamp(11px,3.5cqw,20px); font-weight:800; letter-spacing:.31em;
+  text-shadow:0 2px 0 #032766,0 0 8px #002158; margin:1cqw auto 0; text-align:center; transform:rotate(4deg);
+}
+.run-spark {
+  position:absolute; width:26cqw; aspect-ratio:1; top:26%; left:92%; transform:translate(-50%,-50%);
+  background:radial-gradient(circle,#fff 2%,#76fcffaa 6%,transparent 53%);
+  animation:film-spark 1s .75s both; mix-blend-mode:screen; z-index:3;
+}
+.run-spark:before,.run-spark:after,.run-scan {
+  content:""; position:absolute; inset:44% -39%;
+  background:radial-gradient(ellipse,#fff 6%,#72eaff99 32%,transparent 67%);
+}
+.run-spark:after { transform:rotate(-72deg) scaleX(.55); }
+.run-sigil {
+  position:absolute; width:70%; top:50%; left:15%;
+  transform:translateY(-56%) rotate(-5deg);
+  filter:drop-shadow(0 6px 0 #05275e) drop-shadow(0 0 8px #2ce5ff);
+  animation:film-laser 2s both;
+}
+.run-scan {
+  inset:53% -45% 34%;
+  animation:film-scan 1.86s both; z-index:1; mix-blend-mode:screen;
+}
+.run-brand:before {
+  content:""; position:absolute; inset:0; z-index:1;
+  background:linear-gradient(112deg,transparent 41%,#c6fbff99 48%,white 50%,transparent 54%) 110% 0 / 230% 100% no-repeat;
+  mask:url('/street/wordmark.svg') top center / 100% auto no-repeat;
+  animation:film-polish .84s .63s both;
+}
+@keyframes film-polish { to{background-position:-10% 0} }
+@keyframes film-scan {
+  from{transform:translate(-78%,38%) scale(.25)}
+  39%{transform:translate(-16%,-14%) scale(1.24)}
+  85%{transform:translate(28%,-35%) scale(.8)}
+  to{transform:translate(100%,14%) scale(.3)}
+}
+@keyframes film-wordmark {
+  from{transform:perspective(68cqw) translate3d(12%,-90%,16cqw) rotateX(-68deg) rotateZ(-19deg);opacity:0}
+  /* The lockup lands with the title call 520 ms after the cut. */
+  47%{transform:perspective(68cqw) translate3d(0,4%,-3cqw) rotateX(7deg) rotateZ(-4deg);opacity:1}
+  70%{transform:perspective(68cqw) translate3d(0,-1%,1.1cqw) rotateX(-2deg) rotateZ(-4deg)}
+}
+@keyframes film-laser {
+  from{clip-path:inset(0 100% 0 0);opacity:0;transform:translateY(-43%) rotate(9deg) scale(.74)}
+  39%{clip-path:inset(-50% -10%);opacity:1}
+  87%{transform:translateY(-56%) scale(1.05) rotate(-5deg);opacity:1}
+  to{transform:translateY(-56%) scale(2.34) rotate(-8deg);opacity:0}
+}
+@keyframes film-spark { from{opacity:0;transform:translate(-340%,-15%) scale(.3)} 64%{opacity:1} }
+
+/* Purpose-composed portraits. Do not mix the legacy SVG character crops
+   into these frames. */
+.run-print,.run-camera,.run-coast,.run-camera canvas {
+  position:absolute; inset:0; width:100%; height:100%;
+}
+.run-print { background:center /cover no-repeat; }
+.shot-1 .run-print { background-image:url('/street/intro-cast.webp'); background-position:50% 12%; animation:film-pair 2s both }
+.run-cast {
+  position:absolute; top:57%; width:100%; display:flex; justify-content:space-between;
+  transform:rotate(-7deg); font-size:12cqw; letter-spacing:-.03em;
+}
+.run-cast b {
+  padding:0 10% 1% 5%; line-height:1.04; font-weight:950; text-shadow:0 .45cqw #092669;
+  clip-path:polygon(0 0,100% 0,80% 100%,0 100%);
+  background:linear-gradient(115deg,#0755c9 5%,#044388 61%,#15ceff 72%,#fcfffc 77%,#063578 77% 79%,#b9ff00 79% 84%,#063578 84% 86%,#fff 86%);
+  animation:film-tag .36s .2s both;
+}
+.run-cast b+b {
+  padding:0 6% 1% 12%; animation-name:film-tag-r; animation-delay:.38s;
+  clip-path:polygon(19% 0,100% 0,100% 100%,0 100%);
+  background:linear-gradient(115deg,#fff 13%,#063578 13% 15%,#b9ff00 15% 20%,#063578 20% 22%,#fff 22%,#ff27cd 26%,#721358 40%,#031338);
+}
+@keyframes film-tag { from{transform:translateX(-110%)} }
+@keyframes film-tag-r { from{transform:translateX(110%)} }
+@keyframes film-pair { from{transform:scale(1.4) translateY(11%)} 36%{transform:scale(1)} to{transform:scale(1.08)} }
+.shot-2 .run-print { background-image:url('/street/intro-marks.webp'); animation:film-on-line 2s both }
+.shot-2 .run-camera[data-fallback=true] { visibility:hidden; }
+.run-lights {
+  position:absolute; top:14%; inset-inline:0; display:flex; justify-content:center;
+  transform:skewX(-24deg); gap:2cqw;
+}
+.run-lights i {
+  background:var(--aero-lime); width:15%; height:1.6cqh; border:1px solid white;
+  box-shadow:0 2px 2px #001f58,0 0 12px #caff27,inset 0 2px 3px #fff9;
+  animation:film-light .16s .3s both;
+}
+.run-lights i+i { animation-delay:.84s; }
+.run-lights i+i+i { animation-delay:1.38s; }
+@keyframes film-light { from{background:#05336c; box-shadow:none} }
+@keyframes film-on-line {
+  from{transform:scale(1.8);transform-origin:50% 78%}
+  58%,92%{transform:scale(1)}
+  to{transform:scale(1.16); transform-origin:50% 37%}
+}
+
+/* Orbit from track level into a broadside follow. */
+.run-coast {
+  inset:0; width:100%; height:100%;
+  background:#0583ee url('/street/intro-flight.webp') 50% 50% /cover;
+  animation:film-city 2s linear both;
+}
+.shot-2 .run-coast { animation:none }
+.run-streaks {
+  position:absolute; inset:15% -100% 24%; opacity:.65;
+  background:
+    linear-gradient(90deg, transparent,#fffe,transparent) 28% 80% /18% 1px,
+    linear-gradient(90deg, transparent,#eefe,transparent) 83% 92% /23% 2px,
+    linear-gradient(90deg, transparent,#a8ff18,transparent) 52% 98% /12% 4px,
+    linear-gradient(90deg, transparent,#ddfe,transparent) 13% 64% /26% 1px,
+    linear-gradient(90deg, transparent,#85ffff,transparent) 75% 88% /30% 4px;
+  background-repeat:no-repeat; animation:film-motion .43s linear infinite both;
+}
+.shot-2 .run-streaks { display:none }
+.run-near { inset:62% -120% 2%; transform:scale(1.3); opacity:.92; animation-duration:.28s; }
+@keyframes film-motion { from{transform:translateX(36%)} to{transform:translateX(-36%)} }
+@keyframes film-city { from{transform:translate(1%,3%) scale(1.11)} 55%{transform:rotate(5deg) scale(1.15)} to{transform:translate(-5%,-3%) scale(1.14)} }
+/* Reduced-cost silhouette cut if WebGL2 is unavailable. */
+.run-shadowplay {
+  position:absolute; inset:0; transform:rotate(-9deg) scale(1.1);
+  animation:film-follow 2s both;
+}
+.run-shadowplay>div { position:absolute; width:64%; left:31%; bottom:36% }
+.run-shadowplay>div+div { width:73%; left:3%; bottom:21% }
+.run-shadowplay>div+div+div { width:83%; left:-20%; bottom:6% }
+.run-shadowplay .stride {
+  display:block; width:100%; overflow:visible; filter:brightness(.23) saturate(.6) drop-shadow(0 -2px 2px #fff);
+  -webkit-box-reflect:below -11% linear-gradient(transparent 77%,#fff5);
+}
+@keyframes film-follow { from{transform:rotate(-4deg) translateX(-6%)} to{transform:rotate(-14deg) translateX(9%) scale(1.35)} }
+
+.shot-4 .run-print { background-image:url('/street/intro-duel.webp'); animation:film-duel 1s both }
+.shot-4 .run-spark { left:51%; top:34%; width:36%; animation:film-duel-spark .9s both }
+@keyframes film-duel {
+  from{transform:scale(1.24) rotate(-5deg)}
+  43%{transform:scale(1)}
+  86%{transform:scale(1.05)}
+  to{transform:scale(1.38) rotate(-9deg)}
+}
+.shot-4 .run-print:after {
+  content:""; position:absolute; inset:-10% -30%;
+  transform:rotate(14deg);
+  background:linear-gradient(90deg,transparent 49%,#fff 49.9% 50.1%,transparent 51%),
+    linear-gradient(90deg,transparent 46%,#54dfff88 49%,#fff 50%,#e15bffa6 51%,transparent 54%);
+  mix-blend-mode:screen;
+  animation:film-split 1s both;
+}
+@keyframes film-split {
+  from{opacity:0;clip-path:inset(0 0 100%)}
+  31%{opacity:1;clip-path:inset(0)}
+  73%{opacity:.5}
+  to{opacity:0;clip-path:inset(100% 0 0)}
+}
+@keyframes film-duel-spark { from{transform:translate(-212%,-130%);opacity:0} 35%{opacity:1} to{transform:translate(176%,-87%);opacity:0} }
+
+/* The two halves of the ribbon tear apart at the apex of the push-in. */
+:is(.shot-5,.shot-6) .run-print { background-image:url('/street/intro-finish.webp'); background-position:50% 22%; animation:film-finish 3s both }
+.run-tape {
+  position:absolute; width:140%; height:9cqw; left:-20%; top:61%;
+  transform:rotate(-7deg); animation:film-tape .65s both ease-in;
+}
+.run-tape i {
+  position:absolute; width:50%; height:100%; left:0;
+  background:linear-gradient(175deg,#fff9,#fff1 44%,#03134333 49%,#fff8 80%),
+    repeating-conic-gradient(#fff 0 25%,#03275b 25% 50%) 0 0/9cqw 9cqw;
+  clip-path:polygon(0 0,100% 0,90% 62%,100% 100%,0 100%);
+  animation:film-snap .65s .57s both;
+}
+.run-tape i+i { left:50%; transform:scaleX(-1); animation-name:film-snap2 }
+.run-confetti { position:absolute; inset:0; }
+.run-confetti i {
+  position:absolute; width:1.5cqw; height:3.3cqw; background:linear-gradient(60deg,#fff,#baff00);
+  animation:film-confetti 1.36s calc(var(--burst,.49s) + var(--stagger)) both;
+}
+.run-confetti i:nth-child(odd) { background:#7befff }
+@keyframes film-finish {
+  from{transform:scale(1.22) rotate(-4deg) translateY(4%)}
+  26%{transform:scale(1)}
+  to{transform:scale(1.08) translateY(2%)}
+}
+@keyframes film-tape { from{transform:scale(1.7) rotate(5deg) translateY(66%)} }
+@keyframes film-snap { to{transform:translate(-130%,120%) rotate(-26deg)} }
+@keyframes film-snap2 { to{transform:translate(130%,-200%) rotate(-30deg) scaleX(-1)} }
+@keyframes film-confetti { from{opacity:0;transform:translate(5cqw,14cqh) rotate(60deg)} 35%{opacity:1} to{opacity:0;transform:translate(-17cqw,-18cqh) rotate(420deg)} }
+.run-flare {
+  position:absolute; inset:-65%; background:radial-gradient(ellipse,#fff 30%,#58e2ff 53%,transparent 68%);
+  animation:film-flare 3s both;
+}
+@keyframes film-flare { 0%,63%{transform:scale(.24);opacity:0} 87%{opacity:.9} to{transform:scale(1.5);opacity:1} }
+
+/* Hero. Keep expressions, hands and the runner in the middle clear of the
+   wordmark. All motion stops when the CTA has landed. */
+.shot-7 .run-frame { background:#e9ffff }
+:is(.shot-7,.shot-8) .run-print {
+  background-image:linear-gradient(transparent 52%,#031d4799 70%,#00254880 92%,transparent),url('/street/intro-hero.webp');
+  background-position:50% 29%;
+  animation:film-hero 1.2s both;
+}
+.run-arc {
+  position:absolute; width:156%; left:-32%; height:37%; bottom:calc(var(--run-action) + clamp(50px,7dvh,74px) + 7dvh);
+  border-bottom:1.2cqw solid #ceff35; border-radius:50%; transform:rotate(-14deg);
+  box-shadow:0 1cqw 2cqw #08bbff,inset 0 -1cqw 1cqw #fff;
+  mask-image:linear-gradient(transparent 66%,black 90%);
+  animation:film-arc 1.05s both;
+}
+@keyframes film-arc { from{transform:translateY(-56%) rotate(9deg);opacity:0} }
+@keyframes film-hero { from{transform:scale(1.18);opacity:.2} 46%{opacity:1} }
+@media (min-aspect-ratio:68/100) {
+  .run-film { background:linear-gradient(#001738be,#002457d9),url('/street/intro-arena.webp') center /cover }
+  .run-start.aero-cta { bottom:max(5%,env(safe-area-inset-bottom)) }
+  .run-brand span { margin-top:1cqw }
+}
+@media (max-height:430px) {
+  .run-start.aero-cta { font-size:clamp(16px,5.6dvh,23px) }
+  .run-brand span { display:none }
+}
+@media (prefers-reduced-motion:reduce) {
+  .run-film *,.run-film *:after,.run-film *:before { animation:none !important }
+  .run-glints { display:none }
+}
+
+/* The scan traces a long-exposure orbit above the empty coastal boulevard. */
+.run-avenue {
+  position:absolute; inset:0;
+  background:linear-gradient(180deg,#00030c 12%,#011635e6 41%,#001742cf 55%,#011032e6 69%,#000819 94%),
+    url('/street/intro-flight.webp') center /cover;
+  animation:film-avenue 2s both;
+}
+.run-orbit {
+  position:absolute; width:100%; top:50%; transform:translateY(-56%);
+  stroke:#c5ff36; stroke-width:2.5; stroke-linecap:round;
+  scale:1 1.13;
+  filter:drop-shadow(0 1px 5px #b6ff23);
+}
+.run-orbit path { stroke-dasharray:.84 1.1; animation:film-trace 1.86s ease-in-out both; }
+.run-orbit path+path { stroke:#98f9ff; animation-delay:.12s; stroke-width:1.75; }
+@keyframes film-avenue { from{opacity:0} 35%{opacity:.55} to{opacity:.8;transform:scale(1.33)} }
+@keyframes film-trace {
+  from{stroke-dashoffset:.85;opacity:.1}
+  47%{stroke-dashoffset:.04;opacity:1}
+  80%{stroke-dashoffset:-.25;opacity:.88}
+  to{stroke-dashoffset:-1;opacity:0}
+}
+
+/* Cut from the outstretched hand into the low tracking shot of the shoes. */
+.shot-2 .run-camera[data-fallback=false]~.run-print { animation:film-on-line 1.66s both,film-cutaway .10s 1.53s both }
+.shot-2 .run-camera[data-fallback=false]~.run-lights { animation:film-cutaway .14s 1.53s both }
+.shot-4 .run-camera { display:none }
+.shot-3 .run-coast { animation:film-follow-city 2s linear both }
+.run-sun {
+  position:absolute; top:51%; left:-4%; width:108%; height:24%; opacity:.72;
+  background:radial-gradient(ellipse,#fff 0%,#5ed8ff66 14%,transparent 55%);
+  mix-blend-mode:screen; pointer-events:none;
+}
+.shot-3 .run-sun { animation:film-sun 2s ease-in both }
+@keyframes film-follow-city {
+  from{transform:translateY(12%) scale(1.28);background-position:49% 50%}
+  48%{transform:translateY(3%) scale(1.14) rotate(6deg);background-position:57% 50%}
+  to{transform:scale(1.1);background-position:97% 50%}
+}
+@keyframes film-sun { to{transform:translate(-87%,-45%);opacity:0} }
+@keyframes film-cutaway { to{opacity:0} }
+/* From the judges' overhead camera down to the tape, then a short walk
+   towards the lens in backlight. The no-GPU path retains the keyframes. */
+.shot-5 .run-camera[data-fallback=false]~.run-print {
+  animation:film-winning-dip .89s 1.08s both,film-photo .078s 1.08s both;
+}
+/* WebGL tears the real ribbon. Keep the 2D ribbon exclusively for fallback. */
+.shot-5 .run-camera[data-fallback=false]~.run-tape { display:none }
+.shot-5 .run-camera[data-fallback=false]~.run-confetti { --burst:.965s }
+.shot-5 .run-camera[data-fallback=false]~.run-confetti i { animation-duration:.86s }
+/* Let the lens follow the vanishing point as the crane dives, then catch
+   a thin horizontal glint off the tape. No additional flash frame. */
+.shot-5 .run-camera[data-fallback=false] .run-coast {
+  animation:film-dolly 1.17s both;
+}
+.shot-5 .run-camera[data-fallback=false] .run-sun {
+  top:39%;height:13%;opacity:0;
+  background:radial-gradient(ellipse,#efffff 2%,#70e8ff99 11%,transparent 62%);
+  animation:film-tape-light .34s .82s both;
+}
+.shot-5 .run-camera[data-fallback=false] .run-streaks { display:none }
+@keyframes film-dolly {
+  from{transform:translateY(-13%) rotate(-7deg) scale(1.48)}
+  64%{transform:translateY(3%) scale(1.12)}
+  to{transform:translateY(7%) scale(1.24)}
+}
+@keyframes film-tape-light {
+  from{transform:scale(.12,.2);opacity:0}
+  54%{transform:scale(.96,.25);opacity:.48}
+  to{transform:scale(1.6,.6);opacity:0}
+}
+@keyframes film-winning-dip {
+  from{transform:scale(1.065) translateY(3%)}
+  42%{transform:scale(1.09) translateY(2%) rotate(-2deg)}
+  to{transform:scale(1.13) rotate(1deg)}
+}
+.shot-5 .run-camera[data-fallback=false]~.run-flare { animation:film-white-out .21s 1.79s both }
+.shot-6 .run-tape,.shot-6 .run-confetti,
+.shot-6 .run-camera[data-fallback=false]~.run-print,
+.shot-6 .run-streaks { display:none }
+.shot-6 .run-camera[data-fallback=false]~.run-flare {
+  animation:film-walk 1s both;
+  background:#e4ffff;
+}
+.shot-6 .run-sun {display:none}
+.shot-6 .run-coast { animation:none;transform:scale(1.12) translateY(-4%) }
+.shot-6 .run-coast::after {
+  content:"";position:absolute;inset:0;
+  background:radial-gradient(ellipse at 50% 59%,#fff 4%,#e0fdffdc 14%,#96eaff61 32%,transparent 56%);
+}
+@keyframes film-photo { from{opacity:0} }
+@keyframes film-white-out { from{opacity:0} to{opacity:1} }
+@keyframes film-walk { from,to{opacity:1} 20%,75%{opacity:.08} }
+.run-glints { position:absolute; inset:0; }
+.run-glints i {
+  position:absolute; width:8cqw; aspect-ratio:1;
+  background:radial-gradient(ellipse 4% 50%,white,transparent),radial-gradient(ellipse 50% 4%,white,transparent),radial-gradient(circle,#fff,#49d5ff70 20%,transparent 60%);
+  animation:film-glint .77s both;
+}
+@keyframes film-glint {
+  from{opacity:0;transform:translate(-45%,95%) scale(.1)}
+  30%{opacity:.97}
+  to{opacity:0;transform:translate(24%,-180%) rotate(71deg)}
+}
+
+.run-listen.aero-button {
+  position:absolute;z-index:8;bottom:max(7%,env(safe-area-inset-bottom));inset-inline:0;margin-inline:auto;
+  width:fit-content;background:var(--aero-glass);border-radius:26px;
+}
+/* Final storyboard. Keep the mark above the new direct-entry controls,
+   including the home indicator inset when launched standalone. */
+.run-film {
+  --run-foot:max(1dvh,env(safe-area-inset-bottom));
+  --run-jump:clamp(54px,7.8dvh,78px);
+  --run-action:calc(var(--run-foot) + var(--run-jump) + 22px);
+}
+.run-start.aero-cta {bottom:var(--run-action)}
+.run-brand {bottom:calc(var(--run-action) + clamp(50px,7dvh,74px) + 2.8dvh)}
+.shot-8 .run-frame:after {
+  background:linear-gradient(180deg,#01276f66,transparent 11%,transparent 73%,#00368680 84%,#001839ef);
+}
+.run-shortcuts {
+  position:absolute;z-index:8;bottom:var(--run-foot);inset-inline:0;margin:auto;display:grid;
+  grid-template-columns:1fr 1.32fr 1fr 1fr;width:min(96%,510px,64dvh);
+}
+.run-shortcuts a {
+  display:flex;flex-direction:column;justify-content:center;align-items:center;
+  gap:4px;min-height:var(--run-jump);color:white;
+  font:italic 780 clamp(.68rem,3.2vw,.91rem)/1.08 var(--aero-font);
+  text-shadow:0 2px 3px #00132d;
+}
+.run-shortcuts a svg {
+  background:var(--aero-glass);border:1px solid #d5faff;border-radius:50%;
+  box-shadow:var(--aero-rim);width:clamp(34px,5.3dvh,52px);height:auto;padding:7px;
+}
+.run-shortcuts a:is(:active,:focus-visible,:hover) svg {color:var(--aero-navy);background:var(--aero-press)}
+@media(max-height:520px) {
+  .run-brand span {display:none}
+}
+/* The final lockup has its own composition on square and compact screens.
+   Keep the faces above the action and blend the edges into the same arena. */
+@media (min-aspect-ratio:68/100) and (max-aspect-ratio:6/5) {
+  :is(.shot-7,.shot-8) .run-frame {
+    width:100%;background:transparent;box-shadow:none;
+  }
+  :is(.shot-7,.shot-8) .run-print {
+    margin:auto;width:min(100%,99dvh);background-position:50% 2%;
+    mask-image:linear-gradient(90deg,transparent,#000 13% 87%,transparent);
+  }
+  .run-brand {
+    width:min(92%,65dvh);left:50%;translate:-50% 0;
+    bottom:calc(var(--run-action) + clamp(50px,7dvh,74px) + 3.8dvh);
+  }
+  .run-brand span {font-size:clamp(11px,2.2dvh,19px)}
+  .run-arc {width:125%;left:-10%;bottom:calc(var(--run-action) + clamp(50px,7dvh,74px) + 11.6dvh);opacity:.72}
+  .run-start.aero-cta {width:min(80%,60dvh,540px);font-size:clamp(16px,3.78dvh,32px);white-space:nowrap}
+  .run-shortcuts {width:min(95%,max(305px,76dvh),560px)}
+  .run-shortcuts a {font-size:clamp(11px,2.1dvh,15px)}
+}
+@media (max-height:520px) and (max-aspect-ratio:6/5) {
+  .run-film {--run-jump:48px;--run-action:calc(var(--run-foot) + 63px)}
+  .run-shortcuts {width:min(95%,max(305px,76dvh),480px)}
+  .run-shortcuts a {flex-direction:column;font-size:clamp(10.5px,3.06vw,12px);white-space:nowrap}
+  .run-shortcuts a svg {width:29px;padding:4px}
+  .run-brand {width:min(91%,59dvh);left:50%;translate:-50% 0}
+}
+@media(max-height:520px) and (max-width:559px) and (min-aspect-ratio:6/5) {
+  .run-brand {width:min(80%,58dvh);left:50%;translate:-50% 0}
+  .run-shortcuts {width:min(95%,480px);grid-template-columns:1fr 1.6fr 1fr 1fr}
+  .run-shortcuts a {flex-direction:row;font-size:.72rem}
+  .run-shortcuts a svg {width:23px;padding:2px}
+  .run-film {--run-jump:44px;--run-action:calc(var(--run-foot) + 55px)}
+}
+
+/* A portrait crop becomes a shoulder shot in landscape. The race ends at
+   the left edge of the lockup and the controls keep the right-hand lane. */
+@media(min-aspect-ratio:6/5) and (min-width:560px) {
+  :is(.shot-7,.shot-8) .run-frame {
+    width:100%;background:linear-gradient(167deg,transparent 35%,#0154a840 56%,#00173c99);
+  }
+  :is(.shot-7,.shot-8) .run-print {
+    margin:0;width:51%;background-position:50% 16%;
+    mask-image:linear-gradient(91deg,#000 78%,transparent 97%);
+  }
+  .run-brand {left:46%;width:51%;bottom:46%;translate:none}
+  .run-brand span {display:block;font-size:clamp(10px,1.7vw,21px)}
+  .run-start.aero-cta {
+    left:43%;width:min(40vw,590px);bottom:26%;min-height:clamp(46px,12dvh,82px);
+    font-size:clamp(16px,min(3vw,6.3dvh),34px);white-space:nowrap;
+  }
+  .run-shortcuts {
+    left:43%;width:min(50%,610px);bottom:max(4%,env(safe-area-inset-bottom));
+    grid-template-columns:1fr 1.4fr 1fr 1fr;
+  }
+  .run-shortcuts a {flex-direction:column;font-size:clamp(.65rem,1.6vw,1.05rem)}
+  .run-shortcuts a svg {width:clamp(28px,8.6dvh,52px);padding:5px}
+  .run-arc {
+    width:88%;left:5%;bottom:47%;transform:rotate(-14deg);opacity:.65;
+    mask-image:linear-gradient(90deg,transparent 33%,#000 47%,#000 76%,transparent 99%);
+  }
+}
+
+/* Use the full lens for tracking shots. Compose the portrait illustrations
+   separately so a wide field of view never stretches the athletes. */
+@media (min-aspect-ratio:68/100) {
+  .run-frame {box-shadow:none}
+  .shot-0 .run-sigil {width:min(70%,65dvh);left:50%;translate:-50% 0}
+  .shot-0 .run-orbit {width:min(100%,94dvh);left:50%;translate:-50% 0}
+  :is(.shot-1,.shot-4) .run-frame {
+    background:linear-gradient(112deg,#014c96aa,transparent 42%,#03265255 70%,#29106099),
+      url('/street/intro-flight.webp') center /cover;
+  }
+  .shot-1 .run-print,.shot-4 .run-print {
+    width:min(100%,155dvh);margin:auto;
+    mask-image:linear-gradient(90deg,transparent,black 16% 84%,transparent);
+  }
+  .shot-1 .run-cast {top:62%;font-size:min(10cqw,12dvh);transform:rotate(-4deg)}
+  .shot-1 .run-print {background-position:50% 11%}
+  .shot-2 .run-print {background-position:50% 39%}
+  .run-lights {inset-inline:25%;top:10%;gap:1cqw}
+  .run-lights i {width:17%}
+  .shot-4 .run-print {background-position:50% 33%}
+  .shot-4 .run-spark {width:28dvh;top:40%}
+  .shot-5 .run-print,.shot-6 .run-print {background-position:50% 22%}
+  .run-confetti i {width:min(1cqw,1dvh);height:min(2.2cqw,2.4dvh)}
+  .run-shadowplay {inset:0;margin:auto;width:min(100%,142dvh);animation:film-wide-follow 2s both}
+  .run-shadowplay>div {width:min(44%,64dvh);left:55%;bottom:12%}
+  .run-shadowplay>div+div {width:min(49%,71dvh);left:26%;bottom:11%}
+  .run-shadowplay>div+div+div {width:min(53%,76dvh);left:-6%;bottom:9%}
+  .run-shadowplay .stride {filter:brightness(.5) saturate(.85) drop-shadow(0 -2px 2px #bdefff)}
+  @keyframes film-wide-follow {
+    from{transform:rotate(-4deg) translateX(-8%)}
+    to{transform:rotate(-3deg) translateX(5%) scale(1.06)}
+  }
+  .run-tape {height:7dvh}
+  .run-tape i {background-size:auto,7dvh 7dvh}
+}
+@media (min-aspect-ratio:6/5) {
+  :is(.shot-2,.shot-5,.shot-6) .run-frame {background:#07518c url('/street/intro-arena.webp') center /cover}
+  :is(.shot-2,.shot-5,.shot-6) .run-print {
+    width:min(100%,130dvh);margin:auto;
+    mask-image:linear-gradient(90deg,transparent,black 13% 87%,transparent);
+  }
+  .shot-2 .run-print {background-position:50% 35%;mask-image:linear-gradient(90deg,transparent,black 7% 93%,transparent)}
+  .shot-2 .run-lights {top:9%;inset-inline:33%}
+  .shot-4 .run-print {width:min(100%,194dvh);background-position:50% 31%;mask-image:linear-gradient(90deg,transparent,#000 13% 87%,transparent)}
+  .shot-4 .run-print:after {inset:-28% -30%}
+  .shot-5 .run-print,.shot-6 .run-print {background-position:50% 20%}
+  .shot-1 .run-cast {top:70%;transform:rotate(-2deg);font-size:min(9cqw,11dvh)}
+  .shot-1 .run-cast b {padding:0 6% 1% 4%}
+  .shot-1 .run-cast b+b {padding:0 4% 1% 7%}
+  .shot-1 .run-print {background-position:50% 13%}
+  .shot-2 .run-coast {background-position:50% 20%}
+  .run-film:not(.shot-1) .run-listen.aero-button {margin-left:max(12px,env(safe-area-inset-left))}
+}

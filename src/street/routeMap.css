@@ -1,0 +1,137 @@
+.rt-view {min-width:0}
+.rt-map {
+  /* Focusing a map control must not scroll the WebGL surface inside its frame. */
+  position:relative; isolation:isolate; overflow:clip;
+  height:clamp(262px,42dvh,460px);
+  background:radial-gradient(ellipse at 50% 25%,#087eac,#063763 90%);
+}
+.rt-map .rt-surface {height:100%;font-family:var(--aero-font)}
+.rt-map .maplibregl-ctrl-scale {font:700 .72rem/1.35 var(--aero-font); color:#002446; background:#f6ffffda; border-color:#002446}
+.rt-map[data-map=unsupported] .rt-surface {display:none}
+.rt-map>svg {position:absolute;inset:55px 0 32px;width:100%;height:calc(100% - 87px)}
+.rt-no-gl {position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:35px;font-weight:700}
+.rt-map-tools, .rt-locate, .rt-state {
+  position:absolute; z-index:3; border:1px solid #fff9; color:white; border-radius:16px;
+  background:linear-gradient(165deg,#195586ef,#002c56f5 75%);
+  box-shadow:inset 0 1px #e4ffffaf,0 2px 6px #002b4b66;
+  font:italic 780 .93rem/1.1 var(--aero-font);
+}
+.rt-map-tools {display:grid;right:9px;top:10px}
+.rt-map-tools button {display:grid;place-items:center; width:44px; height:44px; border-radius:14px}
+.rt-map-tools button[aria-pressed=true] {background:var(--aero-press);color:#082543}
+.rt-map-tools button+button {border-top:1px solid #fff3}
+.rt-locate {
+  top:10px; left:9px; display:flex; align-items:center; gap:7px; padding:0 12px; min-height:44px;
+  background:linear-gradient(158deg,#329ae5,#0053b1 74%); text-shadow:0 1px 3px #00295c;
+}
+.rt-map-tools button:active, .rt-locate:active {background:#001f40}
+.rt-state {bottom:8px;right:10px;font:650 .78rem/1.2 var(--aero-font);padding:5px 10px;pointer-events:none}
+.rt-attribution {font-size:clamp(.65rem,2.95vw,.78rem);color:#d2f3ff;text-align:right;line-height:1.75;padding:2px 3px}
+.rt-attribution a {text-decoration:underline;text-underline-offset:2px}
+.rt-retry {display:flex;align-items:center;justify-content:space-between;gap:8px;color:#ceefff;font-size:.84rem;line-height:1.2}
+.rt-retry button {min-height:44px;font-weight:700;display:flex;align-items:center;gap:5px;flex-shrink:0;color:var(--aero-cyan)}
+.rt-manual summary {min-height:44px;padding:10px 0;font-weight:600;cursor:pointer}
+.rt-pin {
+  display:grid;place-items:center;min-width:28px;height:28px;padding:0 4px;
+  background:linear-gradient(162deg,#fff,#bcecff);border:2px solid #003864;border-radius:20px;
+  font:italic 850 14px/1 var(--aero-font);color:#022a51;filter:drop-shadow(0 2px 2px #00284e7d);
+}
+.rt-pin.is-start,.rt-pin.is-end {min-width:36px;height:36px;font-size:18px;border:3px solid white;z-index:1}
+.rt-pin.is-start {background:var(--aero-press)}
+.rt-pin.is-end {background:linear-gradient(144deg,#119fea,#0043ad);color:#fff}
+.rt-pin::after {content:"";position:absolute;top:100%;border:5px solid transparent;border-top-color:#003864}
+.rt-pin.is-start::after,.rt-pin.is-end::after {border-top-color:white;border-width:7px}
+.rt-pin::before {content:"";position:absolute;inset:-6px}
+.rt-position {
+  pointer-events:none;z-index:2;width:22px;height:22px;display:grid;place-items:center;
+  border:3px solid white;border-radius:100%;background:radial-gradient(at 34% 26%,#81edff,#0068ff 54%,#003195);
+  box-shadow:0 0 0 2px #004a95,0 0 0 10px #00aaff47,0 3px 11px #003363ad;
+  font:italic 900 0/1 var(--aero-font);color:white;
+}
+
+.rt-plot-hint {
+  position:absolute; inset:24% 22% 19% 10%; pointer-events:none; display:grid;place-items:center;
+  text-align:center; font:italic 780 clamp(1rem,4.4vw,1.3rem)/1.2 var(--aero-font);
+  text-shadow:0 2px 3px #003357;
+}
+
+/* Keep both the manual and routed paths legible on bright building roofs. */
+.rt-map:after {
+  content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+  box-shadow:inset 0 1px 1px #d6faff,inset 0 0 32px #042c4d75;
+}
+.rt-pin.is-start,.rt-pin.is-end {
+  color:var(--aero-lime);background:radial-gradient(ellipse at 38% -20%,#61839b,#021d36 67%);
+  border:2px solid currentColor;box-shadow:0 1px 3px #001c3d,0 0 0 2px #022141b0;
+  filter:drop-shadow(0 2px 3px #04254d80);
+}
+.rt-pin.is-start::after,.rt-pin.is-end::after {border-top-color:currentColor}
+.rt-pin.is-end {color:#fff}
+.rt-pin.is-end::before {
+  inset:1px auto auto 95%;width:17px;height:13px;border:1px solid #fff;
+  background:repeating-conic-gradient(#fff 0 25%,#001f3c 25% 50%) 0 0/8px 8px;transform:skewY(-13deg);
+  pointer-events:none;
+}
+.rt-page .rt-map {height:clamp(226px,30dvh,350px);border-radius:23px}
+.rt-page[data-route-view=detail] .rt-map {height:clamp(224px,29dvh,310px)}
+.rt-page .rt-view {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 10px}
+.rt-page .rt-view>:is(.rt-map,.rt-attribution,.rt-retry,.st-note,.rt-manual[open]) {flex-basis:100%;min-width:0}
+.rt-page .rt-view .aero-button {padding-inline:10px;font-size:.94rem}
+.rt-page .rt-manual {font-size:.91rem;flex:1 0 140px}
+.rt-page .rt-manual input {min-height:44px;font-variant-numeric:tabular-nums}
+.rt-page .rt-manual input::placeholder {color:#b1d3e8;opacity:1}
+.rt-page .rt-manual input[aria-invalid=true] {border-color:#ffd87c}
+.rt-page .rt-manual p[role=status] {color:#ffe6a3;border-left:3px solid #ffd87c;padding-left:9px}
+.rt-page .rt-manual summary {display:flex;gap:7px;line-height:1.15;align-items:center;padding:5px 8px;color:#edffff}
+.rt-page .rt-manual summary::-webkit-details-marker {display:none}
+.rt-page .rt-manual summary:before {content:"";height:8px;width:8px;flex-shrink:0;border-bottom:2px solid var(--aero-cyan);border-right:2px solid var(--aero-cyan);transform:rotate(-45deg)}
+.rt-page .rt-manual[open] summary:before {transform:rotate(45deg)}
+.rt-page .rt-attribution {font-size:.74rem;line-height:1.35}
+.rt-page .rt-map-tools {border-radius:17px;box-shadow:var(--aero-rim)}
+.rt-page .rt-locate {background:linear-gradient(168deg,#437eabee,#00274ef0 74%);box-shadow:var(--aero-rim)}
+
+.rt-map[data-map=mapped] .maplibregl-canvas-container::after {
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(172deg,#acf6ff6e,transparent 36%,transparent 68%,#00254f47);
+}
+
+/* Keep map credit and offline recovery visible alongside coordinate entry. */
+.rt-page .rt-editor .rt-view:not([data-position],:has(.rt-manual[open])) {
+  grid-template-columns:minmax(0,1fr) 44px;
+}
+.rt-page .rt-editor .rt-view:not([data-position],:has(.rt-manual[open]))>:is(.rt-attribution,.rt-retry) {
+  grid-column:1;align-self:center;text-align:left;
+}
+.rt-page .rt-editor .rt-view:not([data-position],:has(.rt-manual[open])) .rt-manual {
+  grid-column:2;grid-row:2;min-width:0;
+}
+.rt-page .rt-manual summary {position:relative}
+.rt-page .rt-manual summary svg {flex:none;color:var(--aero-cyan)}
+.rt-page .rt-manual summary:before {display:none}
+.rt-page .rt-manual[open] summary:before {display:block}
+.rt-page .rt-editor .rt-view:not([data-position],:has(.rt-manual[open])) summary {
+  justify-content:center;border-radius:16px;background:var(--aero-glass);box-shadow:var(--aero-rim);
+}
+.rt-page .rt-editor .rt-view:not([data-position],:has(.rt-manual[open])) summary span {
+  position:absolute;inset:0;overflow:hidden;text-indent:-100vw;white-space:nowrap;
+}
+.rt-editor .rt-retry button {color:#dcfcff}
+.rt-editor .rt-pin:not(.is-start,.is-end) {
+  background:linear-gradient(160deg,#fff,#bcecff);border:2px solid #073956;
+  box-shadow:0 0 0 1px #efffff,inset 0 2px 3px #fff;
+}
+
+.rt-track-finish,.rt-runout {
+  pointer-events:none;border:2px solid #001b3c;width:10px;height:10px;
+  background:white;box-shadow:0 0 0 1px white,0 1px 5px #00234d;border-radius:50%;
+}
+.rt-runout {background:#ffce42;width:10px;height:10px}
+.rt-track-finish::before {
+  content:attr(data-label);position:absolute;display:grid;place-items:center;
+  top:50%;left:50%;transform:translate(-50%,calc(-100% - 9px));
+  width:29px;height:29px;font:italic 870 17px/1 var(--aero-font);color:white;
+  border-radius:50%;border:2px solid white;box-shadow:0 0 0 2px #001c3d;
+  background:radial-gradient(ellipse at 38% -20%,#61839b,#021d36 67%);
+}
+.rt-track-finish[data-side=left]::before {transform:translate(calc(-100% - 9px),-50%)}
+.rt-track-finish[data-side=right]::before {transform:translate(9px,-50%)}

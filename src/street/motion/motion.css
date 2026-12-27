@@ -1,0 +1,421 @@
+.run-kit header,.run-kit a,.run-kit button,.run-coach button,.run-coach footer,.run-coach header,.run-names {
+  display:flex; align-items:center; justify-content:center; gap:6px; min-height:44px;
+}
+.run-kit a,.run-kit button,.run-coach button { min-width:44px; font-weight:700; }
+.run-kit header { justify-content:space-between; margin-bottom:12px }
+.run-kit header h1,.run-coach h2 {
+  font:italic 900 clamp(1.05rem,5vw,1.55rem)/1.1 var(--aero-font);
+  text-transform:uppercase;
+}
+.run-names button {
+  padding:4px 8px; font-size:.94rem; border-radius:14px; overflow-wrap:anywhere;
+}
+.run-names button { border:1px solid #97c5eb8a; flex:1 0 auto; max-width:100% }
+.run-kit button[aria-pressed=true],.run-coach button[aria-pressed=true] {
+  background:var(--aero-press); color:var(--aero-navy);
+}
+.run-coach,.run-tip {
+  position:fixed; top:auto; bottom:max(10px,env(safe-area-inset-bottom)); width:min(550px,96vw); max-width:none;
+  margin:0 auto; inset-inline:0; color:white; background:transparent; padding:0; overflow:visible;
+  font:500 1rem/1.35 var(--aero-font);
+}
+.run-tip button{pointer-events:auto;display:grid;place-items:center;min-width:44px;min-height:44px}
+.run-tip {pointer-events:none;display:flex;align-items:center;justify-content:space-between;padding:4px 4px 4px 12px;z-index:999;bottom:var(--aero-bottom);background:var(--aero-glass)}
+.run-tip,.run-coach section {
+  --foam:radial-gradient(ellipse 61% 21% at 28% -8%,#fff 38%,#9ce5ff4d 62%,transparent 84%) padding-box,
+    radial-gradient(ellipse 7% 53% at 103% 53%,#eca6ff9e,transparent 95%) padding-box,
+    radial-gradient(ellipse 9% 51% at -3% 60%,#70e1ff95,transparent 87%) padding-box,
+    radial-gradient(ellipse 70% 50% at 70% 122%,#81e2d977,transparent 70%) padding-box,
+    linear-gradient(172deg,#1064a9ea,#02305be8 27%,#021c38f5 75%,#02395cea) padding-box,
+    conic-gradient(from 25deg,#b0eeff,#b9a2ff,#4eeaf8,#fff,#a9f77f,#7dfcff,#a485ee,#fff,#b0eeff) border-box;
+  background:var(--foam);
+  border:2px solid transparent;
+  box-shadow:inset 0 0 13px #52dfff60,inset 0 2px 6px #fff9,inset 0 -3px 4px #72ffff6b,0 9px 22px #001a4a73;
+}
+.run-tip {border-radius:42px;width:min(78vw,440px);padding-left:16px;inset-inline-start:min(11vw,70px);
+  bottom:auto;top:calc(60px + env(safe-area-inset-top,0px));font-size:clamp(.84rem,3.8vw,1rem);line-height:1.2}
+.run-tip[data-view="/routes"] {
+  top:max(2px,env(safe-area-inset-top,0px));width:min(calc(100vw - 172px),400px);
+  padding:2px 3px 2px 10px;inset-inline-start:42px;font-size:clamp(.8rem,3.52vw,.94rem);
+}
+.run-tip[data-view="/routes"] .run-tip-coach {width:40px;height:100%;top:0;bottom:auto}
+.dark:has(.run-tip[data-view="/routes"]) .rt-titlebar img {visibility:hidden}
+@media(max-width:370px){
+  .run-tip[data-view="/routes"] {width:calc(100vw - 156px);font-size:.77rem;inset-inline-start:36px}
+  .run-tip[data-view="/routes"] .run-tip-coach {width:32px}
+}
+.run-tip::before {
+  content:'';position:absolute;right:99%;top:12%;width:11px;height:11px;border-radius:50%;
+  background:radial-gradient(circle at 30% 23%,#fff 3%,#ffffffa6 9%,transparent 34%),#1673aab3;
+  box-shadow:inset 1px 1px 2px #fff,0 2px 4px #0519429c;
+}
+.run-tip .run-tip-coach {
+  position:absolute;right:99%;bottom:0;width:clamp(42px,13vw,73px);pointer-events:none;
+  mask-image:linear-gradient(black 84%,transparent);
+}
+.run-coach {border:0;max-height:none;bottom:max(9px,env(safe-area-inset-bottom))}
+.run-coach::backdrop {background:linear-gradient(transparent 25%,#02468755 62%,#001a36df)}
+.tour-stage {
+  --bead:radial-gradient(circle at 30% 22%,white 2%,#fff9 10%,transparent 23%),
+    radial-gradient(circle at 60% 82%,#52ffc757,transparent 45%),
+    radial-gradient(circle at center,#036fa422 26%,#55daffc9 58%,#eac1ff 69%,#fff 72%);
+  position:relative;width:min(100%,560px);margin-inline:auto;
+}
+.tour-cast {position:absolute;inset:0;pointer-events:none}
+.run-coach .run-guide {
+  position:absolute;width:52%;left:-13%;bottom:-1%;
+  mask-image:linear-gradient(black 88%,transparent);filter:drop-shadow(0 1px 5px #0e588c);
+}
+.run-coach section {
+  position:relative;display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;grid-template-columns:minmax(0,1fr);
+  margin-left:38%;max-height:min(65dvh,calc(100dvh - 20px - env(safe-area-inset-bottom)));
+  padding:12px clamp(16px,4.7vw,27px) 25px;overflow-wrap:anywhere;isolation:isolate;
+  border-radius:48% 49% 45% 45% / 27% 28% 30% 31%;
+  background:radial-gradient(ellipse 29% 56% at 113% 57%,#d1a1ffac,transparent 73%) padding-box,
+    radial-gradient(ellipse 32% 65% at -16% 54%,#37fdffaf,transparent 76%) padding-box,
+    radial-gradient(ellipse 34% 10% at 57% 102%,#a7feffbc,transparent) padding-box,
+    radial-gradient(ellipse 46% 6% at 47% 0%,#b5faff80,transparent) padding-box,
+    linear-gradient(172deg,#095987e0,#042f59ee 27%,#021b36f2 73%,#044e70e8) padding-box,
+    conic-gradient(from 25deg,#f7feff,#79ffff,#e5b7ff,#cbdcff,#70f5fb,#fff,#9fffd1,#f6bdff,#fff,#52e5ff,#fff) border-box;
+  box-shadow:inset 0 0 16px #2beaff66,inset 0 2px 6px #fff9,inset 0 -3px 4px #72ffff6b,0 12px 25px #00194199;
+  font-size:clamp(1rem,4.3vw,1.18rem);
+}
+.tour-trail,.tour-trail::before,.tour-trail::after,.tour-spark,.tour-spark::before,.tour-spark::after {
+  pointer-events:none;content:'';position:absolute;border-radius:50%;
+}
+.tour-trail,.tour-trail::before,.tour-trail::after {
+  width:clamp(18px,6vw,32px);aspect-ratio:1;background:var(--bead);
+  box-shadow:inset 1px 1px 2px #fff,0 2px 5px #02254d80;
+}
+.tour-trail {left:32%;bottom:min(51vw,290px,82%)}
+.tour-trail::before {width:68%;right:110%;top:9%}
+.tour-trail::after {width:36%;right:186%;top:36%}
+.tour-spark {
+  width:25%;height:4%;top:1%;right:24%;transform:rotate(12deg);
+  background:radial-gradient(ellipse,#fffd 4%,#e0ffff66 42%,transparent 70%);z-index:-1;
+}
+.tour-spark::before {width:44%;height:175%;top:244%;right:227%;background:radial-gradient(ellipse,#fff9,transparent 71%);transform:rotate(31deg) scaleX(.35)}
+.tour-spark::after {width:43%;height:150%;top:86%;right:202%;background:radial-gradient(ellipse,#ecfdffb8,transparent 71%);transform:rotate(-47deg) scaleY(.42)}
+.run-coach section>div[tabindex] {overflow-y:auto;overscroll-behavior:contain}
+.run-coach section>div button:focus-visible {outline-offset:-3px}
+.run-coach header strong {
+  margin-right:auto;font:italic 900 1.12em/1 var(--aero-font);text-transform:uppercase;
+  color:var(--aero-navy);background:var(--aero-press);padding:.32em .8em;
+  border-radius:15px 6px;transform:skew(-10deg);box-shadow:0 2px 3px #00183f80,inset 0 1px 2px #fff;
+}
+.run-coach header {gap:0;flex-wrap:wrap;justify-content:center;margin-inline:10%}
+.run-coach h2 {margin:3px 0 6px;text-align:center;font-size:1.24em}
+.run-coach p {font-style:italic;font-weight:580;line-height:1.3;text-wrap:pretty}
+.run-coach button {border-radius:24px;min-height:44px}
+.run-coach button:focus-visible {outline:2px solid white;outline-offset:1px}
+.run-coach .aero-cta {flex:1;font-size:1.05em;min-height:48px;padding-inline:5px;white-space:normal}
+.tour-audio {display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px;margin:8px 0}
+.run-coach .tour-listen {font-size:.92em;color:#d4fcff;padding-inline:5px;flex:1;overflow-wrap:normal}
+.tour-audio button,.run-coach .run-names button:not([aria-pressed=true]),.run-coach footer button:first-child:not(.aero-cta) {
+  border:1px solid #83d9ff94;background:linear-gradient(165deg,#51c0ff38,#00539138 54%,#00295273);
+  box-shadow:inset 0 1px 1px #bdefff80,0 3px 7px #00183361;
+}
+.tour-audio button[aria-pressed=true] {background:var(--aero-press)}
+.run-coach footer {margin-inline:4%}
+.run-names {margin-top:10px}
+.run-coach .run-names button {font-size:1.02em;font-weight:850;font-style:italic;min-height:48px}
+.run-coach small {display:block;margin-top:6px;color:#d5efff}
+.tour-progress {display:flex;align-items:center;justify-content:center;gap:4px;margin:2px auto 10px;width:89%;max-width:215px}
+.tour-progress i {height:6px;border-radius:4px;background:#88bddd6b;flex:1}
+.tour-progress [data-on=true] {background:var(--aero-lime)}
+.tour-progress span {font:italic 750 .88rem/1 var(--aero-font);margin-left:.5em}
+/* The first coach scene paints to the window edges. Only the controls
+   respect the safe area. Keep the dialog anchored while Safari resizes. */
+html:has(.run-coach[data-welcome=true][open]),
+body:has(.run-coach[data-welcome=true][open]) {
+  overflow:hidden;overscroll-behavior:none;
+}
+.run-coach[data-welcome=true]::backdrop {
+  background:linear-gradient(#0754a2,#092c5a);
+}
+.run-coach[data-welcome=true] {
+  margin:0;max-width:none;max-height:none;inset:0;overflow:hidden;
+  width:100%;height:100%;height:100dvh;
+  -webkit-text-size-adjust:100%;
+  background:linear-gradient(#00306073,transparent 19%,transparent 56%,#032247d8 100%),
+    url('/street/intro-arena.webp') 97% 0/cover no-repeat,#03548c;
+}
+.tour-lane {
+  position:absolute;bottom:0;left:0;width:100%;pointer-events:none;
+  filter:drop-shadow(0 1px 5px #43fcffab);
+}
+.tour-logo {
+  display:block;position:absolute;top:max(2dvh,env(safe-area-inset-top));width:min(75vw,325px);left:50%;
+  transform:translateX(-50%);filter:drop-shadow(0 4px 5px #011b42);z-index:1;
+}
+.run-coach[data-welcome=true] .tour-stage {
+  padding-inline:env(safe-area-inset-left) env(safe-area-inset-right);
+  height:100%;display:grid;grid-template-rows:minmax(0,1fr) auto;
+  padding-bottom:max(4dvh,env(safe-area-inset-bottom));
+}
+.run-coach[data-welcome=true] .tour-cast {position:relative}
+.run-coach[data-welcome=true] .run-guide {
+  width:118%;top:max(12dvh,calc(env(safe-area-inset-top) + 60px));left:-40%;bottom:auto;
+  mask-image:linear-gradient(black 87%,transparent);
+}
+.run-coach[data-welcome=true] section {
+  margin-inline:35% 2%;max-height:calc(57dvh - env(safe-area-inset-bottom));
+  border-radius:49% 49% 42% 42% / 24% 26% 25% 25%;
+}
+.run-coach[data-welcome=true] .tour-trail {
+  left:56%;bottom:0;width:clamp(32px,10vw,62px);
+}
+.run-coach[data-welcome=true] .tour-trail::before {right:78%;top:-74%}
+.run-coach[data-welcome=true] .tour-trail::after {right:135%;top:-120%}
+.run-coach[data-welcome=true] .run-guide[aria-label="Zak"] {width:112%;left:-27%;top:16dvh}
+@media(max-width:411px) {
+  .run-coach section {padding-inline:13px}
+  .run-coach header strong {padding-inline:.64em}
+  .run-coach .tour-listen {font-size:.88rem;padding-inline:3px;gap:3px}
+}
+@media(max-height:730px),(max-width:350px) {
+  .run-coach section {padding-block:7px 17px;font-size:1rem}
+  .run-coach[data-welcome=true] section {max-height:calc(61dvh - env(safe-area-inset-bottom))}
+  .run-coach[data-welcome=true] .run-guide {width:103%;left:-35%;top:12dvh}
+  .run-coach[data-welcome=true] .run-guide[aria-label="Zak"] {width:99%;left:-24%;top:13dvh}
+  .run-coach[data-welcome=true] .tour-stage {padding-bottom:max(1dvh,env(safe-area-inset-bottom))}
+  .run-coach h2 {font-size:1.12em;margin:0 0 3px}
+  .run-coach p {line-height:1.24}
+  .run-coach .run-names,.tour-audio {margin:4px 0}
+  .run-coach .run-names button,.run-coach .aero-cta {min-height:44px}
+  .run-coach footer {margin:0 3%}
+}
+@media(max-width:349px) {
+  .run-coach section {margin-left:37%;padding-inline:11px}
+  .run-coach[data-welcome=true] section {margin-inline-start:32%}
+  .run-coach p {font-size:.96rem}
+  .run-coach .tour-listen {font-size:.85rem}
+  .run-coach .tour-audio:has(> :nth-child(3)) .tour-listen svg {display:none}
+}
+@media(min-height:461px) and (max-height:740px) {
+  .run-coach[data-welcome=true] section {
+    margin-inline:31% 2%;
+    max-height:calc(71dvh - env(safe-area-inset-bottom));
+    padding:6px 12px 14px;
+  }
+  .run-coach[data-welcome=true] .tour-progress {margin-bottom:5px}
+  .run-coach[data-welcome=true] .tour-audio {margin:3px 0}
+  .run-coach[data-welcome=true] .run-guide[aria-label="Zak"] {top:max(13dvh,calc(48px + env(safe-area-inset-top)))}
+}
+@media(max-height:460px) {
+  .run-coach section,.run-coach[data-welcome=true] section {margin-inline:38% 1%;max-height:calc(100dvh - 16px - env(safe-area-inset-bottom))}
+  .run-coach[data-welcome=true] .tour-stage {display:block;height:auto;top:50%;transform:translateY(-50%)}
+  .run-coach[data-welcome=true] .tour-cast {position:absolute}
+  .run-coach[data-welcome=true] .tour-trail {left:35%;bottom:58%;width:20px}
+  .tour-lane {display:none}
+  .run-coach[data-welcome=true] .tour-logo {
+    left:calc(env(safe-area-inset-left) + 2vw);top:3dvh;transform:none;
+    width:min(32vw,48dvh);
+  }
+  .run-coach[data-welcome=true] .run-guide[aria-label] {
+    top:16dvh;left:-4%;width:min(42%,61dvh)
+  }
+}
+@media(min-width:550px) and (max-height:360px) {
+  /* Put the coach and audio controls on one line. Keep each tap target
+     intact and leave the message scrollable for enlarged text or errors. */
+  .run-coach[data-welcome=true] section>div[tabindex] {
+    display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;
+    align-items:center;
+  }
+  .run-coach[data-welcome=true] :is(h2,p,small) {grid-column:1/-1}
+  .run-coach[data-welcome=true] .tour-listen {font-size:0;width:44px}
+  .run-coach[data-welcome=true] .tour-audio {flex-wrap:nowrap}
+  .run-coach[data-welcome=true] .tour-progress {margin-bottom:5px}
+}
+@media(prefers-reduced-motion:no-preference) {
+  .run-coach .run-guide,.run-coach section {animation:run-guide var(--aero-motion)}
+  .run-coach .tour-spark {animation:tour-drift 5s ease-in-out alternate infinite}
+  @keyframes tour-drift {to{transform:translate(-85%,-8%) rotate(-5deg);opacity:.6}}
+  @keyframes run-guide {from{opacity:0;transform:translateY(12px)}}
+}
+.run-prefs { padding:10px 14px; font:600 1rem/1.3 var(--aero-font); overflow-wrap:anywhere; }
+.run-prefs h2,.run-prefs .run-names button,.run-prefs>label,.run-prefs .rp-privacy-switch,.run-replay {
+  display:flex; align-items:center; gap:8px; min-height:44px;
+}
+.run-prefs h2 { font-size:1.13rem; }
+.run-prefs .run-names { margin:8px 0 12px; }
+.run-prefs .run-names button {
+  min-width:0; flex:1; justify-content:center; font-weight:800; padding:0 6px; background:#00224480;
+}
+.run-prefs .run-names svg { width:min(46%,69px); margin-top:-4px }
+.run-prefs .run-names button {align-items:center; padding:0 6px 0 0;}
+.run-prefs button[aria-pressed=true] { color:var(--aero-navy); background:var(--aero-press); }
+.run-prefs>label,.run-prefs .rp-privacy-switch {
+  justify-content:space-between; border:0; border-top:1px solid #cae9ff44; border-radius:0; padding:5px 0;
+  font-size:1rem;
+}
+.run-prefs p { margin:0 0 10px; font-size:.88rem; color:#d5efff; }
+.run-prefs .rp-modal-form { display:block; min-width:0; }
+.run-prefs .rp-modal-form label:not(.rp-privacy-switch) { display:grid; gap:0; font-size:.94rem; }
+.run-prefs input { accent-color:var(--aero-lime); }
+.run-prefs input[type=checkbox] { appearance:none;width:49px; min-height:28px;height:28px;flex:none;
+  background:radial-gradient(circle at 13px 50%,white 0%,#d1efff 21%,#6598bd 38%,transparent 40%),#00112a;
+  border:1px solid #5491b5;border-radius:20px;box-shadow:inset 0 2px 6px #0006;cursor:pointer;
+}
+.run-prefs input[type=checkbox]:checked {
+  background:radial-gradient(circle at calc(100% - 13px) 50%,white 0%,#f8ffda 23%,#bddc7f 38%,transparent 40%),var(--aero-press);
+  border-color:#efffb1; }
+.run-prefs input[type=range] { padding:0; min-height:44px; width:100%; }
+.run-replay { flex-wrap:wrap; margin-top:10px; }
+.run-replay a { flex:1 0 auto; padding:8px 12px; }
+.run-backup div{display:flex;flex-wrap:wrap;gap:6px;padding:10px 0}
+.run-backup button{flex:1 1 7rem;border-radius:12px;background:#023e74;border:1px solid #6be4ff;font-size:.88rem}
+/* Keep the coach inside the visible header and clear of Back. */
+.run-tip:is([data-view="/rivals"],[data-view="/leaderboard"]) {
+  --side:max(12px,env(safe-area-inset-left,0px));
+  position:absolute; margin:0;
+  top:max(2px,env(safe-area-inset-top,0px));
+  inset-inline-start:max(calc(var(--side) + 88px),50% - 190px);
+  width:min(calc(100% - var(--side) - max(94px,env(safe-area-inset-right,0px) + 88px)),408px);
+  padding:1px 1px 1px 12px;line-height:1.13;
+  font-size:clamp(.8rem,3.54vw,.94rem)
+}
+.run-tip:is([data-view="/rivals"],[data-view="/leaderboard"]) .run-tip-coach {
+  width:38px;top:0;bottom:auto;
+}
+.dark:has(.run-tip[data-view="/rivals"]) .soc-rivals::after {
+  background:linear-gradient(var(--soc-wash) 7px,transparent 42px,transparent 68%,var(--soc-wash)),
+    var(--soc-art) center 7px / cover no-repeat,var(--soc-wash);
+}
+.dark:has(.run-tip[data-view="/leaderboard"]) .soc-standings .soc-head>div {align-self:end}
+.dark:has(.run-tip[data-view="/leaderboard"]) .soc-standings .soc-head h1 {
+  width:max-content;font-size:clamp(1.08rem,5.5vw,2rem);white-space:nowrap
+}
+@media (max-height:690px), (max-width:359px) {
+  /* On shorter layouts the bubble temporarily occupies the title row. */
+  .soc-standings .soc .soc-head h1 {display:flex;align-items:center;min-height:44px}
+  .dark:has(.run-tip[data-view="/leaderboard"]) .soc-standings .soc-head h1 {
+    opacity:0;font-size:inherit;width:100%;white-space:normal;
+  }
+}
+@media (max-height:460px) and (min-width:540px) {
+  .run-tip[data-view="/leaderboard"] {
+    inset-inline-start:max(calc(var(--side) + 88px),50% - 392px);
+    width:min(calc(46vw - var(--side) - 102px),340px);font-size:.77rem;
+  }
+  .soc-standings .soc .soc-head h1 {min-height:52px}
+}
+.run-soundcheck summary {padding:12px 4px;cursor:pointer;color:var(--aero-lime);font-style:italic}
+.run-soundcheck>div {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding-bottom:8px}
+.run-soundcheck button.aero-button {min-height:44px;font-size:.92rem;padding:6px;line-height:1.15;text-wrap:balance}
+
+.run-prefs .rp-privacy-switch:has(.run-disc) {
+  padding:6px 11px 6px 7px;border-radius:20px;margin-block:6px;
+  background:linear-gradient(103deg,#00163885,#012240f2 54%,#01609b88),url('/street/bay-crew.webp') center 40%/cover;
+  box-shadow:var(--aero-rim);border:1px solid #78ccf6;
+}
+.run-disc {display:flex;align-items:center;gap:10px;font:italic 780 1rem/1.1 var(--aero-font)}
+.run-disc b,.run-disc small {display:block}
+.run-disc small {font-size:.77rem;letter-spacing:.02em;color:#acf4ff;margin-top:3px;font-variant-numeric:tabular-nums}
+.run-disc i {
+  display:block;flex:none;width:46px;aspect-ratio:1;border:1px solid white;border-radius:50%;
+  box-shadow:0 2px 6px #0007,inset 0 0 5px white;
+  background:radial-gradient(circle,#092a52 10%,#b4e8fb 11% 14%,#baff16 15% 28%,#032a54 30% 36%,transparent 38%),
+    repeating-radial-gradient(circle,transparent 0 2px,#ffffff59 3px),
+    conic-gradient(#479ada,#fff,#84f5ff,#3969a0,#96a6fa,#fff,#a9fef8,#448dd3,#479ada);
+}
+@media(prefers-reduced-motion:no-preference) {
+ .run-disc[data-spinning=true] i {animation:disc-play 1.875s linear infinite}
+ @keyframes disc-play {to{transform:rotate(360deg)}}
+}
+
+.run-timbres {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:2px 0 7px}
+.run-timbres .aero-button {min-width:0;font-size:.95rem;padding:4px}
+
+/* The second shot is the chapter selector. The cast stays anchored to the
+   speech bubble while the rows share the space left above it. */
+.run-coach[data-modes] {
+  margin:0;inset:0;width:100%;height:100dvh;overflow:auto;overscroll-behavior:contain;
+  background:linear-gradient(180deg,#001328e8 0%,#014a73c4 41%,#003a6166 73%,#001f47d1),
+    url('/street/intro-arena.webp') center / cover no-repeat,#00254b;
+}
+.run-coach[data-modes] .tour-stage {
+  display:grid;grid-template-rows:minmax(170px,1fr) auto;gap:8px;
+  height:100%;padding:max(9px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right))
+    max(9px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));
+}
+.run-coach[data-modes] .tour-cast {grid-row:2;overflow:clip}
+.run-coach[data-modes] .run-guide {bottom:0}
+.run-coach[data-modes] section {grid-row:2}
+.tour-modes {
+  position:relative;z-index:1;align-self:center;max-height:510px;
+  display:grid;height:100%;grid-template-rows:48px repeat(5,minmax(44px,1fr));
+  gap:clamp(4px,.9dvh,9px);padding-inline:3%;
+}
+.tour-modes>div:first-child {
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  font:italic 940 clamp(1.02rem,5vw,1.56rem)/1 var(--aero-font);
+  text-transform:uppercase; text-shadow:0 2px 3px #001c3d;
+}
+.tour-modes img {width:43%;max-height:100%}
+.run-coach .tour-discipline {
+  --signal:#aeff23;--image:url('/street/spikes.webp');--optics:75% 62%;
+  position:relative;isolation:isolate;overflow:hidden;
+  display:flex;align-items:center;justify-content:start;gap:3%;
+  padding:0 2% 0 5%;border-radius:26px 13px 26px 13px;
+  font:italic 870 clamp(1.08rem,5.1vw,1.55rem)/1.1 var(--aero-font);
+  border:1px solid #bcefff;text-shadow:0 2px 3px #00162d;
+  background:linear-gradient(105deg,#09417a,#001a3b 52%,#1687ba);
+  box-shadow:inset 0 1px 5px #fff5,0 4px 8px #001429aa;
+}
+.run-coach .tour-discipline::before,.run-coach .tour-discipline::after {
+  content:"";position:absolute;inset:0;z-index:-1;
+}
+.run-coach .tour-discipline::before {
+  left:34%;background:var(--image) var(--optics)/cover no-repeat;
+  mask-image:linear-gradient(100deg,transparent 1%,black 58%);
+}
+.run-coach .tour-discipline::after {
+  background:linear-gradient(175deg,#defaff63,transparent 25%,transparent 80%,#5ed2ff38),
+    linear-gradient(90deg,transparent 82%,#01162da8);
+  box-shadow:inset 0 1px 1px white,inset 0 -2px 5px #aee4fc70;
+}
+.tour-discipline>svg:first-child {color:var(--signal);filter:drop-shadow(0 1px 4px #001633)}
+.tour-discipline>svg:last-child {margin-left:auto;filter:drop-shadow(0 1px 3px #001c35)}
+.tour-discipline span {text-align:left}
+.run-coach .tour-discipline small {font:italic 600 .87rem/1.1 var(--aero-font);margin-top:3px;color:#dcfcff}
+.run-coach .tour-discipline[aria-current] {border-color:var(--signal);color:var(--signal);box-shadow:0 0 8px #9ffd565e,inset 2px 0 0 var(--signal)}
+.run-coach .tour-discipline[data-lesson="2"] {--signal:#6fffa0;--image:url('/street/courses.webp');--optics:80% 14%}
+.run-coach .tour-discipline[data-lesson="3"] {--signal:#77eaff;--image:url('/street/skyline-sprint.webp');--optics:80% 2%}
+.run-coach .tour-discipline[data-lesson="4"] {--signal:#66cfff;--image:url('/street/ghost-trace.webp');--optics:60% 0%}
+.run-coach .tour-discipline[data-lesson="5"] {--signal:#ff91ed;--image:url('/street/face-off.webp');--optics:60% 47%}
+@media (max-height:695px) and (max-width:539px), (min-height:461px) and (max-height:695px) {
+  .tour-modes {grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(26px,36px) repeat(3,minmax(44px,1fr));padding-inline:1%;gap:4px}
+  .tour-modes>:is(div:first-child,[aria-current]) {grid-column:1/-1}
+  .run-coach .tour-discipline {font-size:clamp(.9rem,4.2vw,1.1rem);padding-left:6px;border-radius:17px 8px}
+  .tour-discipline>svg {width:19px}
+  .run-coach .tour-discipline small,.tour-discipline>svg:last-child {display:none}
+  .run-coach .tour-discipline::before {opacity:.55}
+}
+@media (max-height:460px) and (min-width:540px) {
+  .run-coach[data-modes] .tour-stage {
+    width:min(100%,925px);grid-template-columns:17% minmax(0,1.1fr) minmax(232px,1fr);
+    gap:4px;grid-template-rows:minmax(0,1fr);align-items:center;
+  }
+  .run-coach[data-modes] .tour-cast {position:relative;grid-area:1 / 1;align-self:stretch;overflow:visible}
+  .run-coach[data-modes] .run-guide {height:auto;max-width:none;bottom:0;left:-42%;width:min(157%,69dvh)}
+  .run-coach[data-modes] .tour-trail {display:none}
+  .run-coach[data-modes] section {grid-area:1 / 3;margin:0;max-height:100%}
+  .tour-modes {grid-area:1 / 2;grid-template-rows:35px repeat(5,minmax(44px,1fr));gap:4px;padding-inline:0}
+  .tour-modes>div:first-child {font-size:clamp(.85rem,2.4vw,1.15rem)}
+  .tour-modes img {width:39%}
+  .run-coach .tour-discipline {font-size:1rem}
+  .run-coach .tour-discipline small,.tour-discipline>svg:last-child {display:none}
+  .tour-discipline>svg:first-child {width:21px}
+}
+@media (max-height:530px) and (max-width:539px) {
+  .run-coach[data-modes] .tour-stage {padding-block:max(5px,env(safe-area-inset-top)) max(5px,env(safe-area-inset-bottom));gap:4px}
+  .run-coach[data-modes] section {max-height:calc(100dvh - 185px)}
+}
+
+@media (min-width:540px) and (max-height:350px) {
+  .run-coach[data-modes] section {padding-block:4px 8px}
+  .run-coach[data-modes] .tour-audio {margin:3px 0 0}
+  .run-coach[data-modes] .tour-progress {margin-bottom:5px}
+}

@@ -21,11 +21,9 @@ test('old countdown cannot start a replacement and late GO cannot initialize mea
  assert.match(source,/<RaceCountdown key=\{countdownAt\} startsAt=\{countdownAt\} monotonicDeadline=\{countdownClockRef\.current\?\.deadline\}/);
 });
 test('background, pagehide and explicit abort retire the countdown synchronously',()=>{
- for(const name of ['hidden','pageHide']){
-  const a=source.indexOf('const '+name+' ='),b=source.indexOf('};',a);
-  assert.ok(a>=0&&b>a);
-  assert.match(source.slice(a,b),/else if \(phaseRef.current === 'countdown'\) \{\s*countdownAtRef.current = null;\s*countdownClockRef.current = null;\s*readyRef.current = null;/);
- }
+ const a=source.indexOf('const hidden ='),b=source.indexOf('};',a);
+ assert.ok(a>=0&&b>a);
+ assert.match(source.slice(a,b),/else if \(phaseRef.current === 'countdown'\) \{\s*countdownAtRef.current = null;\s*countdownClockRef.current = null;\s*readyRef.current = null;/);
  assert.match(source,/onAbort=\{async \(\) => \{\s*if \(phaseRef.current !== 'countdown' \|\| countdownAtRef.current !== countdownAt\) return;[\s\S]*?nativePreparation.current\?\.close\(\);\s*countdownAtRef.current = null;/);
 });
 

@@ -8,10 +8,10 @@ export function createAccountMutationGuard() {
     setAccount(next: string | null) {
       if (next !== account) { account = next; revision += 1; }
     },
-    begin(expected: string | null) {
+    begin(expected: string | null, session?: AbortSignal) {
       const captured = revision;
       const assertCurrent = () => {
-        if (!expected || account !== expected || revision !== captured) {
+        if (!expected || session?.aborted || account !== expected || revision !== captured) {
           throw new Error('Dein Konto hat sich geändert. Bitte öffne die Einstellungen erneut.');
         }
       };

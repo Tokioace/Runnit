@@ -69,7 +69,7 @@ test('live overlay uses the shared measurement and completes outside the state u
   assert.doesNotMatch(overlay,/setAcceptedDistanceM/);
 });
 
-for (const target of [50, 75, 100]) {
+for (const target of [50, 60, 100]) {
   test('Ghost and duel share identical live GPS decisions over ' + target + ' m', () => {
     const anchor = fix(0,0);
     let ghost = primeGpsSprint(createGpsSprint(target,start),anchor);
@@ -126,7 +126,7 @@ test('explicit duel interruption keeps its own boundary and resets acceleration 
 });
 
 test('local duel reference snapshot reuses actual GPS finish and never contains coordinates or identities',()=>{
- for(const target of [50,75,100]){
+ for(const target of [50,60,100]){
   let s=createDuelGpsMeasurement(target,start,fix(0,0));
   assert.equal(duelReferenceReport(s),null);
   const t=Math.ceil(target/10)*1000;

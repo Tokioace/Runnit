@@ -111,7 +111,7 @@ RUNNIT soll wie ein hochwertiges, urbanes Wettkampf-Spiel aus den frühen 2000er
 **Bottom Sheet** mit 85–90% max. Viewporthöhe, eigener Scrollbereich, sichtbarer Schließen-/Abbrechen-Aktion.
 - Oberste 56 px: „RENNEN VERANSTALTEN“ / Schließen.
 - Darunter zwei große Modi: 1v1 DUELL (Cyan) und GHOST-RUN (Magenta). Nicht verfügbaren Ghost-Modus als „IN ENTWICKLUNG“ eindeutig deaktivieren.
-- Nächste Zeile Distanz: 50 / 75 / 100 m oder validierte, unterstützte Distanzen; Auswahl als großes Segment.
+- Große Auswahl für 50, 60 und 100 m. Freie Strecken werden separat in Street Routes geplant.
 - Danach Start-/Zielkonzept, Sichtbarkeit/Radius, ungefähre Ortsangabe, GPS-Qualität, Teilnehmerlimit, Geräteberechtigungen und kurze Fair-Play-Hinweise.
 - Am Fuß fixiert: große Aktion „RENNEN ERSTELLEN“. Abbrechen ist immer möglich; vor Löschung offener Events Bestätigung anzeigen.
 - Gästen bei echtem Erstellen/Beitreten klaren Account-Gate mit Rückkehr in denselben Vorgang anbieten. Kein Eingabeverlust bei Login.
@@ -161,7 +161,7 @@ RUNNIT soll wie ein hochwertiges, urbanes Wettkampf-Spiel aus den frühen 2000er
 ### 12. Screen 09 — RANGLISTE (/leaderboard)
 - Oben: großer Gold-Pokal auf Navy-Skyline-Band; Titel „RANGLISTE“.
 - Darunter: drei große Segmente, **🏙 / Landesflagge / 🌐** mit Screenreader-Namen Stadt / Land / Welt; ohne lange sichtbare Tab-Texte. Aktives Segment Lime.
-- Zweite Filterzeile: Distanz 50/75/100 m (sofern verifizierte Disziplinen) und Zeitraum Saison / Gesamt.
+- In der zweiten Zeile die Sprintdistanz von 50, 60 oder 100 m und den Zeitraum wählen. Die gewählte Distanz während einer Serverprüfung beibehalten.
 - Oberer Mittelteil: 1.–3.-Platz-Podium mit kleinen Avataren; echte Punkte/Zeiten und bekannte Stadt nur nach datenschutzkonformer Freigabe.
 - Rest: scrollende nummerierte Platzierungsliste, eigene Zeile highlighted in Cyan/Lime, klare Sortierregeln (z. B. schnellste verifizierte Zeit je Distanz und Saison); keine gemischten Distanzen oder ungeprüften Ergebnisse.
 - Bei fehlender Datenbasis: exklusiv markierter DEMO-MODUS oder seriöser Leerzustand. Derzeit zeigt die vorhandene Seite fiktive Demo-Daten; **noch keine offiziellen Platzierungen**.
@@ -203,7 +203,7 @@ RUNNIT soll wie ein hochwertiges, urbanes Wettkampf-Spiel aus den frühen 2000er
 
 ### 17. Screen 14 — Sprint-Arena-Demo (/sprint-lab)
 - Übernimmt Live-Rennen-Layout exakt als **animierte Designvorschau** (zwei Bahnen, Richtung Ziel, Start/Ziel-Legende außerhalb der Figur, Timer/Finish).
-- Moduswahl 50/75/100 m, Tempo-Szenarien, START DEMO / RESET, künstlicher Gegner klar als „RIVAL · SIM“.
+- Sprintauswahl für 50, 60 und 100 m, Tempo-Szenarien, START DEMO / RESET, künstlicher Gegner klar als „RIVAL · SIM“.
 - Niedrigerer Bereich: Sprintkadenz-Entwicklung / Technikstatus als getrenntes Laborpanel; nicht mit der Rennanzeige vermengen.
 - Demo-Resultate niemals speichern wie echte Siegerzeiten.
 

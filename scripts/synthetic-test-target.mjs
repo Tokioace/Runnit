@@ -5,3 +5,18 @@ export const MIXED_BETA_REF='jyimbfnrqszduomisvfj';
 export function isSyntheticTestProjectRef(ref){
  return typeof ref==='string'&&/^[a-z0-9]{20}$/.test(ref)&&ref!==PRODUCTION_REF&&ref!==MIXED_BETA_REF;
 }
+
+// Require the server capability check on the mixed project's URL.
+// The flag selects a guarded boot, not a permanent distance restriction.
+// The isolated browser rehearsal uses a reserved offline URL and fake key.
+export function legacySprintBuild(system,config){
+ const url=config.VITE_SUPABASE_URL;
+ if(system.RUNNIT_QA_951_CONTRACT==='true'){
+  if(url!=='https://runnit-preview.invalid'||config.VITE_SUPABASE_ANON_KEY!=='preview-not-a-real-key'||
+     ![undefined,'offline'].includes(system.RUNNIT_NATIVE_BACKEND_MODE)||system.RUNNIT_EXTERNAL_BETA==='true')
+   throw Error('Legacy sprint rehearsal requires the isolated offline preview');
+  return true;
+ }
+ if(!url)return false;
+ return new URL(url).hostname.replace(/\.$/,'')===MIXED_BETA_REF+'.supabase.co';
+}

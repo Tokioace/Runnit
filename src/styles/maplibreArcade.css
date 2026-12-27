@@ -368,3 +368,25 @@
   box-shadow:0 0 11px #ff913e40;
 }
 .runnit-map-arcade .runnit-gl-run-expiry.is-urgent>time{color:#ffd09d}
+
+.runnit-map-arcade .runnit-gl-canvas.is-offline {
+  background:radial-gradient(ellipse at 50% 25%,#087eac,#063763 90%);
+}
+.runnit-map-arcade .runnit-gl-marker-shell.is-gps { display:grid;place-items:center;pointer-events:none!important; }
+.runnit-map-arcade .runnit-gl-marker.runnit-gl-gps {
+  pointer-events:none!important;
+  background:radial-gradient(at 34% 26%,#81edff,#0068ff 54%,#003195);
+  box-shadow:0 0 0 2px #004a95,0 0 0 10px #00aaff47,0 3px 11px #003363ad;
+}
+.rt-map::before, .runnit-map-arcade .runnit-gl-canvas.is-offline::before {
+  content:""; position:absolute; inset:-30%; pointer-events:none;
+  background:linear-gradient(90deg,#8feaff2e 1px,transparent 1px) 50% 50% / 32px 32px,
+    linear-gradient(#8feaff2e 1px,transparent 1px) 50% 50% / 32px 32px;
+  transform:perspective(480px) rotateX(46deg) rotateZ(-13deg);
+  mask-image:linear-gradient(transparent 2%,black 55%,transparent 93%);
+}
+.rt-position::after, .runnit-map-arcade .runnit-gl-marker.runnit-gl-gps::before {
+  content:"DU"; position:absolute; top:calc(100% + 8px); left:50%; transform:translateX(-50%);
+  padding:4px 8px; font:italic 850 12px/1 var(--aero-font,system-ui);letter-spacing:.04em;
+  border-radius:12px; background:#003c89;color:white; border:1px solid #fff; box-shadow:0 2px 5px #00336363;
+}

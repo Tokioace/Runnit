@@ -1,0 +1,22 @@
+{
+  "id": "/",
+  "name": "RUNNIT Street Rivals",
+  "short_name": "RUNNIT",
+  "lang": "de",
+  "description": "Reaktionsstart, Sprints und Street Routes mit deiner Crew.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#031e3f",
+  "theme_color": "#031e3f",
+  "icons":[
+    {"src":"/street/mark-192.png","type":"image/png","sizes":"192x192"},
+    {"src":"/street/mark-512.png","type":"image/png","sizes":"512x512"}
+  ],
+  "shortcuts":[
+    {"name":"Reaktionsstart","url":"/start?distance=60"},
+    {"name":"Sprint","url":"/races"},
+    {"name":"Street Routes","url":"/routes"}
+  ]
+}

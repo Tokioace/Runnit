@@ -1,0 +1,10 @@
+/* Keep measured position while the matching local model is unavailable.
+   A marker has no identity, clothing, sex or implied running posture. */
+.st-profile-marker {
+  position:absolute;left:0;bottom:10%;transform:translateX(-50%);
+  width:17px;height:17px;border-radius:50%;border:2px solid #fff;
+  background:var(--tone,#baff00);box-shadow:0 0 0 2px #013056,0 0 10px #92eaff;
+  pointer-events:none
+}
+.st-replay-runner[data-live]+.st-profile-marker,
+.st-compact-runner:has(img[data-ready])+.st-profile-marker {display:none}

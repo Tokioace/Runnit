@@ -41,7 +41,7 @@ test('duel settings are a compact arcade choice rather than an old dropdown', ()
   const dialog = screen.slice(screen.indexOf('function HostRunDialog('), screen.indexOf('// Authentication modal'));
   assert.match(dialog, /role="dialog" aria-modal="true"/);
   assert.match(dialog, /runnit-host-setup-panel/);
-  assert.match(dialog, /\[50, 75, 100\]\.map\(value =>/);
+  assert.match(dialog, /SPRINT_DISTANCES\.map\(value =>/);
   assert.match(dialog, /aria-pressed=\{distance === value\}/);
   assert.match(dialog, /await onHost\(distance\);\s*onClose\(\);/);
   assert.match(dialog, /disabled=\{submitting\}/);

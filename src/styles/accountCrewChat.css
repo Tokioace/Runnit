@@ -1,0 +1,7 @@
+.account-crew-chat .crew-chat-tools {justify-content:space-between;flex-wrap:nowrap}
+.account-crew-chat .crew-chat-tools button {min-height:44px;padding-inline:10px}
+.account-crew-chat .crew-chat-info {display:block;font-size:.81rem;line-height:1.25;margin-top:7px;color:#fff;background:rgba(4,29,65,.83);border-radius:10px;padding:5px 8px}
+@media (max-width:370px),(max-height:540px) {
+  .account-crew-chat .crew-chat-tools button span {display:none}
+  .account-crew-chat .crew-chat-tools button {min-width:44px}
+}

@@ -1,45 +1,60 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import postcss from 'postcss';
 
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
-const styles = read('src/styles/runnitCompetition.css');
+const styles = read('src/styles/accountRankings.css');
+const shared = read('src/street/social/social.css');
 const screen = read('src/screens/LeaderboardScreen.tsx');
-const fixes = styles.slice(styles.lastIndexOf('iPhone real-data layout review'));
 
-test('one visible player cannot stretch into a full-height leaderboard tile', () => {
-  assert.match(fixes, /\.runnit-competition \.arena-live-board \{[\s\S]*?flex: 0 1 auto;/);
-  assert.match(fixes, /\.runnit-competition \.arena-board-row,[\s\S]*?flex: 0 0 clamp\(29px, 3\.7dvh, 34px\);/);
-  assert.match(fixes, /\.runnit-competition \.arena-board-list \{[\s\S]*?overflow-y: auto;/);
+test('results use content-sized rows inside a scrollable street panel', () => {
+  assert.match(shared, /\.soc-results \{[^}]*overflow:auto;[^}]*align-content:start;/);
   assert.match(screen, /rows\.filter\(row=>row\.rank_position<=10\)\.slice\(0,10\)/);
+  assert.match(screen, /className="soc-results" role="tabpanel" tabIndex=\{0\}/);
+  assert.match(styles, /\.record-board \.soc-grow b \{[^}]*text-overflow:ellipsis/);
 });
 
-test('real rival panels are content-sized rather than half-screen blank cards', () => {
-  assert.match(fixes, /\.arena-rivals \.arena-duel-grid \{[\s\S]*?flex: 0 1 auto;[\s\S]*?min-height: 0;/);
-  assert.match(fixes, /\.arena-rivals \.arena-duel-panel \{[\s\S]*?min-height: 70px;/);
-  assert.match(fixes, /\.arena-rivals \.arena-mini-row \{[\s\S]*?flex: 0 0 24px;/);
+test('compact public and private ranking notes wrap inside the scrolling results in either orientation', () => {
+  const compact = new Set();
+  postcss.parse(styles).walkRules(/\.soc-results > \.soc-note$/, rule => {
+    if (rule.parent.params?.replaceAll(' ', '') !== '(max-height:690px)') return;
+    rule.walkDecls('padding', decl => {
+      if (parseFloat(decl.value) <= 4) {
+        for (const selector of rule.selector.match(/\.account-\w+/g) ?? []) compact.add(selector);
+      }
+    });
+  });
+  assert.deepEqual(compact, new Set(['.account-rankings', '.account-records']));
+  assert.match(screen, /<p className="soc-note">\{historyScope\}<\/p>/);
+  assert.match(screen, /<p className="soc-note">Öffentliche Rangliste .*Noch nicht manipulationssicher/);
+});
+
+test('rival summaries show recorded races and skip empty rows', () => {
   assert.match(screen, /summarizeRivals\(history\.races\)/);
+  assert.match(screen, /!!rivals.length&&<section/);
+  assert.match(screen, /!!finished.length&&<section/);
+  assert.match(screen, /!r.archivedPersonal&&r.outcome!=='pending'/);
 });
 
-test('the new-duel button and 50m champion have dedicated non-overlapping room', () => {
-  assert.match(fixes, /\.arena-rivals \.arena-showdown \{[\s\S]*?flex: 0 0 clamp\(162px, 20\.5dvh, 180px\);/);
-  assert.match(fixes, /\.arena-rematch \{[\s\S]*?margin-top: 6px;/);
-  assert.match(fixes, /\.arena-champion:has\(\.arena-distance\) \{[\s\S]*?flex: 0 0 clamp\(97px, 12dvh, 108px\);/);
-  assert.match(fixes, /\.arena-champion:has\(\.arena-distance\) \.arena-champion-main \{[\s\S]*?padding-top: 28px;/);
-  assert.match(screen, /\(\[50,75,100\] as const\)/);
+test('duels and records offer only current sprints', () => {
+  assert.match(screen, /className="aero-cta" to=\{destinations\.duel\}/);
+  assert.match(screen, /SPRINT_DISTANCES\.map/);
+  assert.doesNotMatch(screen, /Archiv|RECORDED_DISTANCES/);
+  assert.doesNotMatch(screen, /\/map\?distance=/);
 });
 
-test('the existing Supabase data sources and bottom navigation are unchanged', () => {
+test('the existing Supabase data sources are shared with Street navigation', () => {
   assert.match(screen, /list_beta_duel_leaderboard/);
   assert.match(screen, /list_beta_runnit_records/);
-  assert.match(screen, /<BottomNav\/>/);
-  assert.match(read('src/components/ui/BottomNav.tsx'), /grid-cols-5/);
+  assert.doesNotMatch(screen, /<BottomNav/);
+  assert.match(read('src/street/ui/Nav.tsx'), /aero-dock/);
 });
 
 test('single race and win use the correct singular German labels', () => {
   assert.match(screen, /function countLabel\(count:number,singular:string,plural:string\)/);
   assert.match(screen, /count===1\?singular:plural/);
-  assert.match(screen, /countLabel\(history\.totals\.completedDuels,'DUELL','DUELLE'\)/);
-  assert.match(screen, /countLabel\(history\.totals\.wins,'SIEG','SIEGE'\)/);
-  assert.match(screen, /countLabel\(rival\.wins,'SIEG','SIEGE'\)/);
+  assert.match(screen, /countLabel\(history\.totals\.completedDuels,'Duell','Duelle'\)/);
+  assert.match(screen, /countLabel\(history\.totals\.wins,'Sieg','Siege'\)/);
+  assert.match(screen, /countLabel\(rival\.wins,'Sieg','Siege'\)/);
 });

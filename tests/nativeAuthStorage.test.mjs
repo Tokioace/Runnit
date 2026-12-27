@@ -18,16 +18,33 @@ test('native storage uses vault for write, read and removal without browser fall
  await adapter.removeItem(key);assert.equal(await adapter.getItem(key),null);
  assert.deepEqual(calls,['readSession','writeSession','readSession','removeSession','readSession']);
 });
-test('no native bridge means memory only; errors from a real bridge are not hidden',async()=>{
- const volatile=createNativeAuthStorage();
- await volatile.setItem(key,'test');
- assert.equal(await volatile.getItem(key),'test');
- assert.equal(await createNativeAuthStorage().getItem(key),null);
+test('slow vault writes and removals wait for acknowledgement past the read deadline',async t=>{
+ t.mock.timers.enable({apis:['setTimeout']});
+ for(const method of ['writeSession','removeSession']){
+  const pending=Promise.withResolvers();
+  const adapter=createNativeAuthStorage({nativePromise:(_plugin,call)=>{
+   assert.equal(call,method);
+   return pending.promise;
+  }});
+  const operation=method==='writeSession'?adapter.setItem(key,'synthetic-session'):adapter.removeItem(key);
+  const result=operation.then(()=>'acknowledged',()=>'failed');
+  t.mock.timers.tick(16000);
+  assert.equal(await Promise.race([result,new Promise(resolve=>setImmediate(()=>resolve('pending')))]),'pending');
+  pending.resolve({});
+  assert.equal(await result,'acknowledged');
+ }
+});
+test('missing and failing bridges cannot acknowledge a read, write or removal',async()=>{
+ const absent=createNativeAuthStorage();
+ const unavailable=/Native session storage unavailable/;
+ await assert.rejects(absent.getItem(key),unavailable);
+ await assert.rejects(absent.setItem(key,'do-not-cache'),unavailable);
+ await assert.rejects(absent.removeItem(key),unavailable);
  const bad=createNativeAuthStorage({nativePromise:async()=>{throw new Error('secret-details');}});
  await assert.rejects(bad.getItem(key),/Native session storage unavailable/);
  await assert.rejects(bad.setItem(key,'x'),/Native session storage unavailable/);
  await assert.rejects(bad.removeItem(key),/Native session storage unavailable/);
- await assert.rejects(volatile.setItem('unrelated-key','x'),/Unsupported/);
+ await assert.rejects(absent.setItem('unrelated-key','x'),/Unsupported/);
 });
 test('native legacy cleanup touches only SDK auth keys and never imports them',()=>{
  const keys=['theme','sb-project-auth-token','runnit:guest-mode','sb-project-auth-token-code-verifier','other'];
@@ -62,7 +79,7 @@ test('native storage rejects malformed bridge payloads rather than coercing them
 });
 
 
-test('vault byte limits agree for ASCII and multibyte UTF-8 including memory-only fallback',async()=>{
+test('vault byte limits agree for ASCII and multibyte UTF-8 before contacting the bridge',async()=>{
  const max='é'.repeat(131072),tooLarge=max+'é';
  let writes=0;
  const native=createNativeAuthStorage({nativePromise:async(plugin,method)=>{
@@ -73,8 +90,23 @@ test('vault byte limits agree for ASCII and multibyte UTF-8 including memory-onl
  await assert.rejects(native.setItem(key,tooLarge),/Invalid native session value/);
  assert.equal(writes,1);
  await assert.rejects(native.getItem(key),/Invalid native session response/);
- const memory=createNativeAuthStorage();
- await memory.setItem(key,max);
- await assert.rejects(memory.setItem(key,tooLarge),/Invalid native session value/);
- assert.equal(await memory.getItem(key),max);
+ await assert.rejects(createNativeAuthStorage().setItem(key,tooLarge),/Invalid native session value/);
+});
+
+test('native cleanup survives Web Storage reordering when keys disappear',()=>{
+  const keys=['theme','runnit:music-volume-v2',key,key+'-user',key+'-code-verifier'];
+  const valuesRead=[];
+  const storage={
+    get length(){return keys.length;},
+    key:i=>keys[i]??null,
+    getItem:k=>valuesRead.push(k),
+    removeItem:k=>{
+      const i=keys.indexOf(k);
+      if(i>=0)keys.splice(i,1);
+      keys.reverse();
+    },
+  };
+  purgeLegacyNativeAuth(storage);
+  assert.deepEqual(keys.sort(),['runnit:music-volume-v2','theme']);
+  assert.deepEqual(valuesRead,[]);
 });

@@ -1,0 +1,30 @@
+.st-card {
+  position:fixed;inset:0;margin:auto;max-width:94vw;max-height:94dvh;
+  width:min(440px,calc(94dvh - 132px));padding:10px;
+  color:white;background:linear-gradient(145deg,#126398,#022047 32%,#031635 75%,#064e75);
+  border:1px solid #bdfaff;border-radius:26px;box-shadow:var(--aero-rim);
+  font-family:var(--aero-font);overscroll-behavior:contain;text-transform:none;
+}
+.st-card[open] {display:grid;grid-template-columns:minmax(0,1fr);gap:7px}
+.st-card::backdrop {background:#001534cf;backdrop-filter:blur(7px)}
+.st-card-name,.st-card-actions {display:flex;align-items:center;gap:6px;justify-content:space-between}
+.st-card-name button {display:grid;place-items:center;min-width:44px;min-height:44px;border-radius:16px}
+.st-card-name h3 {font:italic 900 clamp(18px,5.6vw,24px)/1 var(--aero-font);text-transform:uppercase;margin-left:4px}
+.st-card img {width:100%;height:auto;aspect-ratio:1;border:1px solid #9deafa;border-radius:16px}
+.st-card p {margin:0;text-align:center;color:#dbf5ff;font-size:.88rem}
+.st-card-actions > * {flex:1;min-height:44px;padding:4px;font-size:.95rem;gap:5px}
+@media (orientation:landscape) and (max-height:580px) {
+  .st-card[open] {
+    width:min(94vw,700px);grid-template-columns:min(46%,calc(94dvh - 24px)) minmax(0,1fr);
+    gap:6px 12px;align-items:center;
+  }
+  .st-card img {grid-column:1;grid-row:1/4}
+  .st-card-actions {flex-direction:column}
+  .st-card-actions > * {width:100%}
+  .st-card-name h3 {font-size:clamp(17px,3.4vw,23px)}
+}
+
+@media(max-width:360px) {
+  .st-card-actions > * {font-size:.87rem}
+  .st-card-actions > a {flex:1.55}
+}

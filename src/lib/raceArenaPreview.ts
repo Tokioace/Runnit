@@ -1,8 +1,9 @@
+import { type SprintDistance, isSprintDistance } from './sprintDistance.ts';
 /**
  * Deterministic, synthetic 1-v-1 HUD preview. No GPS, IMU, user identity,
  * network, real race state or leaderboard. All speeds are invented demo values.
  */
-export type DemoRaceMeters = 50 | 75 | 100;
+export type DemoRaceMeters = SprintDistance;
 export type DemoRaceScenario = 'balanced' | 'chase' | 'fast-rival';
 type DemoRaceSnapshot = Readonly<{
   targetMeters: DemoRaceMeters;
@@ -56,7 +57,7 @@ export function demoRaceSnapshot(input: {
   elapsedMs: number;
 }): DemoRaceSnapshot {
   const { targetMeters, scenario, elapsedMs } = input;
-  if (![50, 75, 100].includes(targetMeters) || !(scenario in SPEEDS) ||
+  if (!isSprintDistance(targetMeters) || !(scenario in SPEEDS) ||
     !Number.isFinite(elapsedMs)) throw new Error('Unsupported demo race configuration');
   const safeElapsedMs = Math.max(0, elapsedMs);
   const [youSpeed, rivalSpeed] = SPEEDS[scenario];

@@ -1,0 +1,149 @@
+.account-routes.aero-page{padding-bottom:calc(90px + env(safe-area-inset-bottom,0px))}
+.account-routes .rt-retention{padding:4px 8px;font-size:.9rem;text-align:center;line-height:1.35;color:#f3fbff;text-shadow:0 1px 3px #001834;background:#01274edb;border-radius:12px}
+.account-routes .rt-draft-note strong{color:#ffeb9c}
+.account-routes .rt-course span{min-width:0;overflow-wrap:anywhere}
+.account-routes .rt-course:focus{outline:2px solid var(--aero-lime);outline-offset:2px;border-radius:16px}
+/* A single private result has room for the local sketch and a clear destination. */
+.account-routes .rt-course[data-single]{
+  display:grid;grid-template-columns:43% minmax(0,1fr);gap:12px;
+  min-height:clamp(116px,calc(26dvh - 84px),174px);padding:8px;
+  background:linear-gradient(117deg,#126da2bd,#02224bf2 55%,#063e6ee8);
+}
+.account-routes .rt-course[data-single] .rt-sketch{width:100%;max-width:none;aspect-ratio:auto;height:100%;min-height:80px}
+.account-routes .rt-course[data-single]>span{margin:0;font-size:clamp(1.12rem,5.1vw,1.5rem)}
+.account-routes .rt-course[data-single] small{line-height:1.35}
+.account-routes .rt-course[data-single] strong{display:flex;align-items:center;gap:4px;margin-top:7px;font-size:1rem}
+.account-routes .rt-course[data-single] strong svg{width:20px;height:20px;padding:0;color:inherit;border:0;background:none}
+@media(max-height:740px),(max-width:354px){
+  .account-routes .rt-course[data-single]{grid-template-columns:34% minmax(0,1fr);min-height:0;padding:5px;gap:8px}
+  .account-routes .rt-course[data-single] :is(small,strong){margin-top:2px}
+}
+.account-routes .rt-directory p{line-height:1.35}
+.account-routes .rt-older{display:grid;gap:8px}
+.account-routes .rt-older button{width:100%;min-height:46px;white-space:normal}
+.account-routes .rt-titlebar>svg{margin:8px}
+.account-routes .rt-editor .rt-commit:has(>button:only-child){grid-template-columns:1fr}
+/* Local sketches need a discoverable coordinate action before map consent. */
+.account-routes .rt-view:has([data-map=sketch]) .rt-retry{padding:7px 10px;background:#011d3bd6;border-radius:12px;line-height:1.28}
+.account-routes .rt-retry button{border:1px solid #6cdfff99;padding:6px 9px;border-radius:12px;background:#005791}
+/* Let the map consent button wrap so the full disclosure and elevation
+   control fit above the dock on a 320 × 568 phone. */
+@media(max-width:350px) and (orientation:portrait) {
+  .account-routes[data-route-view=detail] .rt-view:has([data-map=sketch]) .rt-retry {
+    padding:6px 8px;overflow-wrap:anywhere;
+  }
+  .account-routes[data-route-view=detail] .rt-view:has([data-map=sketch]) .rt-retry button {
+    width:min(4.125rem,32%);min-width:44px;padding-inline:4px;
+    align-self:stretch;justify-content:center;text-align:center;white-space:normal;
+  }
+}
+.account-routes .rt-editor .rt-view:has([data-map=sketch]):not([data-position],:has(.rt-manual[open])) .rt-retry{grid-column:1/-1}
+.account-routes .rt-editor .rt-view:has([data-map=sketch]):not([data-position],:has(.rt-manual[open])) .rt-manual{grid-area:3/1/4/-1}
+.account-routes .rt-editor .rt-view:has([data-map=sketch]):not([data-position],:has(.rt-manual[open])) summary span{position:static;text-indent:0;white-space:normal}
+.account-routes .rt-editor .rt-view:has([data-map=sketch]) summary{min-height:44px}
+.account-routes :is(button,a,summary,input){scroll-margin-block:12px calc(88px + env(safe-area-inset-bottom,0px))}
+@media(min-width:650px) and (orientation:landscape) {
+  .account-routes.rt-page[data-route-view=detail] .aero-wrap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:min(960px,100%);align-items:center}
+  .account-routes.rt-page[data-route-view=detail] .aero-wrap>*{grid-column:2}
+  .account-routes.rt-page[data-route-view=detail] .aero-wrap>.rt-view{display:flex;grid-area:1/1/7/2}
+  .account-routes.rt-page[data-route-view=detail] .rt-view .rt-map{height:clamp(170px,48dvh,350px)}
+  .account-routes.rt-page[data-route-view=detail] .rt-titlebar{grid-template-columns:44px minmax(0,1fr) 44px}
+}
+
+.account-routes .rt-editor[data-step="2"] .rt-view:has([data-map=sketch]){grid-template-rows:minmax(160px,1fr)}
+.account-routes.rt-page[data-route-view=detail] .rt-view .rt-map[data-map=sketch]{height:clamp(170px,calc(100dvh - 475px),425px)}
+/* Keep the controls in a single row above the projected route, including
+   when the location button changes to the measured accuracy. */
+@media(max-height:740px) {
+  .account-routes .rt-draft-note{font-size:.875rem;line-height:1.2}
+  .account-routes[data-route-view=detail] .rt-map[data-map=sketch] {
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto minmax(0,1fr);
+    align-items:center;padding:6px 8px 0;column-gap:4px;
+    & .rt-surface{position:absolute;inset:0}
+    & .rt-locate{position:static;justify-self:start}
+    & .rt-state{position:static;justify-self:end;text-align:center}
+    & > svg{position:static;grid-area:2/1/3/-1;height:100%}
+    & :is([data-pin="A"],[data-pin="B"]) text{font-size:18px;transform:translateY(2px)}
+  }
+}
+@media(min-width:540px) and (max-height:530px) and (orientation:landscape) {
+  .account-routes.rt-page[data-route-view=detail] .aero-wrap>.rt-draft-note{grid-column:2}
+}
+@media(orientation:landscape) and (max-height:530px) {
+  .account-routes.rt-page[data-route-view=detail] .rt-view .rt-map[data-map=sketch],
+  .account-routes.rt-page .rt-editor .rt-view .rt-map[data-map=sketch]{height:clamp(145px,43dvh,225px)}
+  .account-routes.rt-page .rt-editor .rt-view:has([data-map=sketch]){grid-template-rows:auto;}
+}
+/* Keep the additional explicit storage choice and save button together. */
+@media(orientation:portrait) and (max-height:900px) {
+  .account-routes .rt-editor .rt-summary:has(.rt-storage){gap:4px;padding-block:7px}
+  .account-routes .rt-editor .rt-summary:has(.rt-storage) p{font-size:.875rem;line-height:1.2}
+}
+.account-routes .rt-disconnected{margin-top:clamp(2rem,22svh,12rem);text-align:center}
+.account-routes.rt-page[data-route-view=detail] .aero-wrap>.rt-disconnected{grid-column:1/-1;justify-self:center;max-width:28rem}
+.account-routes .rt-disconnected h1{display:flex;align-items:center;justify-content:center;gap:10px}
+.account-routes .rt-disconnected h1 svg{color:var(--aero-lime)}
+.account-routes .rt-sharing{display:grid;gap:10px;line-height:1.35}
+.account-routes .rt-sharing strong{display:flex;align-items:center;justify-content:center;gap:8px}
+.account-routes .rt-sharing strong svg{flex:none;color:#ceff39}
+.account-routes .rt-sharing p{margin:0;font-size:.96rem}
+.account-routes :is(.rt-sharing button,.rt-sharing a,.rt-discover){min-height:46px;text-align:center}
+
+.account-routes .rt-share-list{display:grid;gap:7px;min-width:0}
+.account-routes .rt-share-list button{min-height:44px}
+.account-routes .rt-share-list .rt-course{grid-template-columns:24px minmax(0,1fr)}
+
+/* Keep the entire owner action above the fixed dock in portrait. The
+   underlying sketch keeps the same projection in both publication states. */
+@media(orientation:portrait){
+  .account-routes.rt-page[data-route-view=detail][data-can-share] .rt-view .rt-map[data-map=sketch]{
+    height:clamp(150px,calc(100dvh - 541px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)),420px)
+  }
+  .account-routes .rt-manage{min-height:46px}
+}
+
+.account-routes .rt-invite summary{display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;cursor:pointer;
+  color:#e7ff8b;font-weight:850;background:#03264bd9;border-radius:16px;border:1px solid #80d5ff99}
+.account-routes .rt-invite form{display:grid;gap:8px;margin:8px 0}
+.account-routes .rt-code{display:block;box-sizing:border-box;width:100%;min-width:0;min-height:60px;word-break:break-all;resize:vertical;padding:7px 12px;border:1px solid #80d5ff;
+  color:white;background:#001833;border-radius:13px;font:normal 1rem/1.2 monospace;text-transform:none}
+.account-routes .rt-code::placeholder{color:#cbebff}
+
+/* In landscape the wordmark (or coach) needs a full row of its own.
+   Keep discovery with the search column and the race switch with the hero. */
+@media(min-width:550px) and (max-height:590px) and (orientation:landscape){
+  .account-routes.rt-page[data-route-view=directory]{background-size:auto,cover,auto}
+  .account-routes.rt-page[data-route-view=directory] .aero-wrap{
+    padding-top:52px;grid-template-rows:auto auto auto auto;row-gap:4px;
+  }
+  .account-routes .rt-hero{position:static;grid-area:1/1/3/2;min-height:0}
+  .account-routes .rt-hero > .rt-titlebar{position:absolute;inset:0 0 auto}
+  .account-routes .rt-hero-art{left:0;top:18px;width:46%;height:clamp(142px,47dvh,228px);object-position:55% 27%}
+  .account-routes .rt-sign{margin-top:7px}
+  .account-routes .rt-modes{grid-area:3/1}
+  .account-routes .rt-actions{grid-area:4/1}
+  .account-routes .rt-discover{grid-area:1/2}
+  .account-routes .rt-directory{grid-area:2/2/5/3}
+  .account-routes .rt-directory .rt-heading{font-size:1.1rem}
+  .account-routes .rt-directory .rt-search button{min-height:44px}
+  .account-routes .rt-directory .rt-course[data-single] .rt-sketch{min-height:68px}
+  .account-routes .rt-directory .rt-course[data-single]>span{font-size:1.05rem}
+}
+
+.account-routes .rt-exit {
+  margin:auto;width:min(22rem,calc(100% - 28px));max-height:calc(100dvh - 28px);
+  padding:16px;border:1px solid var(--rt-edge);border-radius:22px;color:#fff;
+  background:var(--rt-ocean);box-shadow:var(--aero-rim),0 16px 48px #0008;
+}
+.account-routes .rt-exit::backdrop{background:#00152fbd;backdrop-filter:blur(4px)}
+.account-routes .rt-exit h2{display:flex;align-items:center;gap:8px;font-size:1.1rem;font-weight:900;font-style:italic}
+.account-routes .rt-exit svg{color:var(--aero-lime);flex:none}
+.account-routes .rt-exit p{margin:10px 0 6px;line-height:1.4;color:#e3f5ff}
+.account-routes .rt-exit button{width:100%;min-height:46px;margin-top:9px;scroll-margin:4px}
+
+.account-routes .rt-unavailable h2 {justify-content:center}
+.account-routes .rt-unavailable .st-row {flex-wrap:wrap}
+.account-routes .rt-unavailable .st-row strong {color:var(--aero-lime)}
+.account-routes .rt-unavailable button {min-height:44px;white-space:normal;overflow-wrap:anywhere}
+.account-routes .rt-unavailable [role=group] button:last-child {color:#ffe3a5;border-color:#ffc65d;background:#092c50}
+.account-routes .aero-wrap>.rt-retention[role=status] {margin-top:0}

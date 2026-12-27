@@ -1,3 +1,4 @@
+import {raceForeground} from '../src/lib/raceForeground.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -38,13 +39,11 @@ test('background and pagehide retire preparation and clear the watch before retu
  assert.ok(a>=0&&b>a);
  assert.match(source.slice(a,b),/preparationLifetime.current.close\(\);\s*preparingRef.current = false;\s*stopGps\(\);\s*readyRef.current = null;/);
  assert.match(source.slice(a,b),/setCurrentPhase\('idle'\);/);
- for(const name of ['hidden','pageHide']){
-  const start=source.indexOf('const '+name+' =',b),end=source.indexOf('};',start);
-  assert.ok(start>=0&&end>start);
-  const block=source.slice(start,end);
-  assert.match(block,/else if \(preparingRef.current \|\| phaseRef.current === 'acquiring' \|\| phaseRef.current === 'ready'\) \{\s*retirePreparation\(/);
-  assert.match(block,/else if \(phaseRef.current === 'countdown'\) \{[\s\S]*?retirePreparation\(/);
- }
+ const end=source.indexOf('};',b);
+ assert.ok(end>b);
+ const block=source.slice(b,end);
+ assert.match(block,/else if \(preparingRef.current \|\| phaseRef.current === 'acquiring' \|\| phaseRef.current === 'ready'\) \{\s*retirePreparation\(/);
+ assert.match(block,/else if \(phaseRef.current === 'countdown'\) \{[\s\S]*?retirePreparation\(/);
  const stopStart=source.indexOf('const stopGps =');
  const stopEnd=source.indexOf('const refreshSaved =',stopStart);
  assert.ok(stopStart>=0&&stopEnd>stopStart);
@@ -57,32 +56,35 @@ test('retired Ghost background handlers cannot interrupt replacement preparation
  const end=source.indexOf('  useLayoutEffect(() => {\n    lifetime.current.open();',start);
  assert.ok(start>=0&&end>start);
  const block=source.slice(start,end).replace('(message: string)','(message)');
- const setup=new Function('useLayoutEffect','lifetime','preparationLifetime','preparingRef','stopGps','readyRef','setFixTimestampMs','setFixIssue','setAccuracyM','setCurrentPhase','setNotice','document','window','phaseRef','interruptedRef','setInterrupted','stopRun','countdownAtRef','countdownClockRef','setCountdownAt',block);
- for(const phase of ['idle','acquiring','ready','countdown','running','finished']){
-  for(const event of ['visibilitychange','pagehide']){
+ const setup=new Function('useLayoutEffect','lifetime','preparationLifetime','preparingRef','stopGps','readyRef','setFixTimestampMs','setFixIssue','setAccuracyM','setCurrentPhase','setNotice','document','window','phaseRef','interruptedRef','setInterrupted','stopRun','countdownAtRef','countdownClockRef','setCountdownAt','raceForeground',block);
+ for(const phase of ['idle','confirm-gps','acquiring','ready','countdown','running','finished']){
+  for(const event of ['visibilitychange','pagehide','pause','resume']){
    const life=createMeasurementLifetime(),preparation=createMeasurementLifetime();
    life.open();preparation.open();
    const currentPhase={current:phase},preparing={current:phase==='idle'},interrupted={current:false};
    const anchor={current:{timestampMs:1000}},countdown={current:1234},clock={current:{wall:1000,mono:100}};
-   const changes=[],listeners=new Map();
-   const add=(name,fn)=>listeners.set(name,fn);
-   const remove=(name,fn)=>{if(listeners.get(name)===fn)listeners.delete(name);};
-   const doc={visibilityState:'hidden',addEventListener:add,removeEventListener:remove};
-   const win={addEventListener:add,removeEventListener:remove};
+   const changes=[],doc=Object.assign(new EventTarget(),{visibilityState:'visible'}),win=new EventTarget();
+   const foreground=raceForeground(doc,win);
+   let handler;
+   const observe=()=>({visible:foreground.visible,subscribe:fn=>{
+     handler=fn;
+     const stop=foreground.subscribe(fn);
+     return ()=>{stop();handler=null};
+   }});
    const mount=()=>{
     let cleanup;
     setup(fn=>{cleanup=fn();},{current:life},{current:preparation},preparing,
       ()=>changes.push('stopGps'),anchor,()=>changes.push('timestamp'),()=>changes.push('issue'),()=>changes.push('accuracy'),
       value=>{currentPhase.current=value;changes.push(value);},()=>changes.push('notice'),doc,win,currentPhase,interrupted,
-      value=>changes.push(['interrupted',value]),value=>{currentPhase.current=value;changes.push(value);},countdown,clock,()=>changes.push('countdown'));
+      value=>changes.push(['interrupted',value]),value=>{currentPhase.current=value;changes.push(value);},countdown,clock,()=>changes.push('countdown'),observe);
     return cleanup;
    };
-   const cleanup=mount(),retired=listeners.get(event);
+   const cleanup=mount(),retired=handler;
    assert.equal(typeof retired,'function');
-   cleanup();assert.equal(listeners.size,0);
+   cleanup();assert.equal(handler,null);
    life.close();life.open();
-   const cleanupNext=mount(),current=listeners.get(event);
-   retired();
+   const cleanupNext=mount(),current=handler;
+   doc.visibilityState='hidden';retired();doc.visibilityState='visible';
    assert.deepEqual(changes,[]);
    assert.equal(currentPhase.current,phase);
    assert.equal(anchor.current.timestampMs,1000);
@@ -92,7 +94,7 @@ test('retired Ghost background handlers cannot interrupt replacement preparation
    if(event==='visibilitychange'){
     doc.visibilityState='visible';current();assert.deepEqual(changes,[]);doc.visibilityState='hidden';
    }
-   current();
+   (event==='pagehide'?win:doc).dispatchEvent(new Event(event));
    if(phase==='running'){
     assert.equal(interrupted.current,true);
     assert.deepEqual(changes,[['interrupted',true],'stopped']);
@@ -107,8 +109,8 @@ test('retired Ghost background handlers cannot interrupt replacement preparation
     if(phase==='countdown'){assert.equal(countdown.current,null);assert.equal(clock.current,null);}
    }
    changes.length=0;
-   life.close();current();assert.deepEqual(changes,[]);
-   cleanupNext();assert.equal(listeners.size,0);
+   life.close();doc.visibilityState='hidden';current();assert.deepEqual(changes,[]);
+   cleanupNext();assert.equal(handler,null);
   }
  }
 });

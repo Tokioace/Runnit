@@ -62,18 +62,12 @@ test('six record categories rely on opt-in paired duel server RPC only',()=>{
  assert.match(sql,/TO anon, authenticated/);
  assert.doesNotMatch(sql,/random\(\)|fake_data|example_runs/);
 });
-test('fixed screen is the old visual layout with untouched five-item bottom navigation',()=>{
+test('extended rankings use the Street results panel and preserve real 1v1 records',()=>{
  const screen=read('src/screens/LeaderboardScreen.tsx');
- const css=read('src/styles/runnitCompetition.css');
- const dock=read('src/components/ui/BottomNav.tsx');
- assert.match(screen,/arena-showdown/);
- assert.match(screen,/arena-ladder-grid/);
- assert.match(screen,/arena-champion/);
- assert.match(screen,/arena-metrics/);
- assert.match(css,/height:100dvh/);
- assert.match(css,/arena-board-list/);
- assert.match(css,/runnit-arena-reference-runner.svg/);
- assert.match(screen,/NOCH NICHT MANIPULATIONSSICHER/);
- assert.match(dock,/grid-cols-5/);
- assert.doesNotMatch(screen,/SpeedKaze|AeroFox|NightRunner|RATING 1250|DESIGNVORSCHAU/);
+ const css=read('src/styles/accountRankings.css');
+ for(const part of ['record-showdown','record-personal','record-picker','record-board','soc-results'])
+  assert.ok(screen.includes(part),part);
+ assert.match(css,/grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
+ assert.match(screen,/noch nicht manipulationssicher/i);
+ assert.doesNotMatch(screen,/SpeedKaze|AeroFox|NightRunner|RATING 1250|DESIGNVORSCHAU|runnit-legends|arena-screen/);
 });

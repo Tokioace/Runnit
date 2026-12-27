@@ -28,7 +28,7 @@ for first in ready abort; do
 SET ROLE authenticated;
 SELECT set_config('test.actor','$host',false) AS actor \\gset
 INSERT INTO public.duels(host_user_id,location,max_distance_km,target_distance_m,status)
- VALUES (auth.uid(),'fixture',1,75,'open') RETURNING id;
+ VALUES (auth.uid(),'fixture',1,60,'open') RETURNING id;
 SQL
 )"
   [[ "$race" =~ ^[0-9a-f-]{36}$ ]]
@@ -64,14 +64,14 @@ sql <<'SQL'
 SET ROLE authenticated;
 SELECT set_config('test.actor','00000000-0000-4000-8000-000000000011',false);
 INSERT INTO public.duels(host_user_id,location,max_distance_km,target_distance_m,status)
- VALUES (auth.uid(),'fixture',1,75,'open') RETURNING id AS second_id \gset
+ VALUES (auth.uid(),'fixture',1,60,'open') RETURNING id AS second_id \gset
 SELECT set_config('test.actor','00000000-0000-4000-8000-000000000012',false);
 SELECT public.join_duel(:'second_id');
 SELECT public.abort_duel(:'second_id');
 RESET ROLE;
 DO $check$
 BEGIN
- IF NOT EXISTS (SELECT 1 FROM public.duels WHERE status='abandoned' AND target_distance_m=75) THEN
+ IF NOT EXISTS (SELECT 1 FROM public.duels WHERE status='abandoned' AND target_distance_m=60) THEN
    RAISE EXCEPTION 'abort did not persist';
  END IF;
 END

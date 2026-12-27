@@ -34,7 +34,7 @@ test('native diagnostic poll cannot read a replacement sprint after retirement o
  const {createMeasurementLifetime}=await import('../src/lib/measurementLifetime.ts');
  const block=source.slice(source.indexOf('// Shadow measurement only:'),source.indexOf('  useEffect(() => {',source.indexOf('}, [phase]);',source.indexOf('// Shadow measurement only:'))));
  const setup=new Function('useEffect','phase','nativePreparation','gpsLifetime','phaseRef','document','window',block);
- for(const target of [50,75,100]){
+ for(const target of [50,60,100]){
   for(const retire of ['generation','cleanup','owner']){
    const lifetime=createMeasurementLifetime();lifetime.open();
    const reads=[],old={read:()=>reads.push('old-'+target)},next={read:()=>reads.push('new-'+target)};

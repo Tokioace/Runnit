@@ -1,7 +1,9 @@
 // Private local diagnostics only. No raw trace, filename, GPS, or identity in output.
+import { isRecordedDistance } from '../src/lib/sprintDistance.ts';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { replayRhythmPrefix } from '../src/lib/rhythmStream.ts';
+import { stoppedGhostGapCount } from '../src/lib/rhythmRaceDiagnostic.ts';
 import { MAX_RACE_MOTION_SAMPLES, motionWindowGapCount } from '../src/lib/motionGap.ts';
 import { validateNativeOrientationTrace } from './summarize-gps-field-trials.mjs';
 import { referenceMotion } from './rhythm-reference-orientation.mjs';
@@ -67,16 +69,34 @@ function localReplay(motion,cutoff,timeOrigin,reportedGapCount=0,mode='v8'){
       edgeRejections:edgeRejections.sort((a,b)=>a.offsetMs-b.offsetMs)}};
 }
 
-/** V12.1 terminal association on the native arm clock alone. A completed
- * probe does not imply a native or Web finish. A short retained duration
- * is allowed; do not extend it to the full probe duration. */
+/** Compare on the native arm clock alone. A stopped probe ends at stop.
+ * A completed probe can end its trace at an earlier native crossing, even
+ * when ghostNativeDiagnostic hides that finish for a stopped Web run. */
 export function matchesNativeWindow(report,trace){
   const d=report.native_diagnostic,s=d?.sprint,target=report.target_distance_m;
-  if(![50,75,100].includes(target)||d?.diagnostic_only!==true||
+  if(!isRecordedDistance(target)||d?.diagnostic_only!==true||
     !['completed','stopped'].includes(d.status)||!s||s.targetM!==target||s.invalid!==false)return false;
   const elapsed=d.elapsedMs,arm=s.startOffsetMs;
-  return Number.isFinite(elapsed)&&Number.isFinite(arm)&&
-    0<=arm&&arm<=elapsed&&elapsed<=30000&&trace.duration_ms<=elapsed-arm+0.001;
+  const duration=trace.duration_ms,epsilonMs=0.001;
+  if(!Number.isFinite(elapsed)||!Number.isFinite(arm)||arm<0||arm>elapsed||elapsed>30000||
+     !Number.isFinite(duration)||duration<0||duration>elapsed-arm+epsilonMs)return false;
+  if(s.finishMs==null&&Math.abs(duration-(elapsed-arm))<=epsilonMs)return true;
+  // A shorter snapshot requires a possible crossing. Older diagnostics
+  // may omit distance or fix counts. Never manufacture either value.
+  if(d.status!=='completed'||
+     (Object.hasOwn(s,'distanceM')&&(!Number.isFinite(s.distanceM)||s.distanceM<target))||
+     (Object.hasOwn(s,'accepted')&&(!count(s.accepted)||s.accepted<2)))return false;
+  return s.finishMs==null||(Number.isFinite(s.finishMs)&&s.finishMs>0&&Math.abs(duration-s.finishMs)<=epsilonMs);
+}
+
+// The whole probe includes preparation. Only the optional sprint summary
+// covers the exact same retained samples as the orientation snapshot.
+function matchesNativeCapture(d,trace){
+  if(Object.hasOwn(d,'motionAvailable')&&d.motionAvailable!==true)return false;
+  if(Object.hasOwn(d,'motionSamples')&&(!count(d.motionSamples)||d.motionSamples<trace.retained_samples))return false;
+  if(!Object.hasOwn(d,'motionAnalysis'))return true;
+  const m=d.motionAnalysis;
+  return m?.window==='sprint'&&m.samples===trace.retained_samples&&count(m.gaps)&&m.gaps<=m.samples;
 }
 
 /** This is an analysis of retained samples, not a race validation or independent
@@ -96,6 +116,11 @@ export function replayGhostRhythm(report,mode='v8',includeNativeMotionContext=fa
   const web=report.interrupted?unavailable(webOrigin,'explicit-interruption-without-boundaries'):
     report.diagnostics.motionTraceTruncated?unavailable(webOrigin,'truncated-trace'):
     localReplay(report.motion,report.elapsed_ms??report.motion.at(-1)?.t_ms??0,webOrigin,report.motion_gaps,mode);
+  if(report.run_state==='stopped'&&web.status!=='unavailable'){
+    web.gapCount=stoppedGhostGapCount(report.motion[0].t_ms,web.finishedAtOffsetMs,
+      web.sampleCount,web.gapCount,report.motion_gaps);
+    if(web.gapCount>0)web.status='partial';
+  }
   const trace=report.native_orientation_trace;
   const nativeOrigin='native_arm';
   let native=unavailable(nativeOrigin,report.native_diagnostic_pending===true?'pending':'not-exported');
@@ -109,6 +134,10 @@ export function replayGhostRhythm(report,mode='v8',includeNativeMotionContext=fa
       native=unavailable(nativeOrigin,'invalid-native-window');
       nativeCorrected=native;
       nativePreflight={status:'invalid-native-window'};
+    }else if(!matchesNativeCapture(report.native_diagnostic,trace)){
+      native=unavailable(nativeOrigin,'inconsistent-native-capture');
+      nativeCorrected=native;
+      nativePreflight={status:'inconsistent-native-capture'};
     }else if(trace.truncated||trace.missing_orientation_samples>0||trace.motion.length<2){
       const reason=trace.truncated?'truncated-trace':trace.missing_orientation_samples>0?'missing-native-samples':'insufficient-native-samples';
       native=unavailable(nativeOrigin,reason);
@@ -117,12 +146,16 @@ export function replayGhostRhythm(report,mode='v8',includeNativeMotionContext=fa
     }else{
       const first=trace.motion[0].t_ms,last=trace.motion[trace.motion.length-1].t_ms;
       const edgeGapCount=motionWindowGapCount(0,trace.duration_ms,first,last,trace.motion.length,0);
+      // A reported sprint gap is evidence of missing coverage. It can
+      // overlap a gap already visible in the trace, so never sum the two.
+      const sprintGaps=report.native_diagnostic.motionAnalysis?.gaps??0;
+      const reportedGaps=Math.max(edgeGapCount,sprintGaps);
       try{
-        native=localReplay(trace.motion,trace.duration_ms,nativeOrigin,edgeGapCount,mode);
+        native=localReplay(trace.motion,trace.duration_ms,nativeOrigin,reportedGaps,mode);
         nativePreflight={status:native.status==='partial'?'diagnostic-with-gaps':'diagnostic-only',
           durationMs:trace.duration_ms,sampleCount:trace.motion.length,
           leadingUnobservedMs:first,trailingUnobservedMs:trace.duration_ms-last,
-          edgeGapCount,internalGapCount:native.gapCount};
+          edgeGapCount,internalGapCount:native.gapCount,...(sprintGaps?{reportedSprintGaps:sprintGaps}:{})};
       }catch{
         native=unavailable(nativeOrigin,'invalid-native-motion');
         nativePreflight={status:'invalid-motion'};
@@ -133,7 +166,7 @@ export function replayGhostRhythm(report,mode='v8',includeNativeMotionContext=fa
         attitudeStatus='invalid-attitude';
         if(corrected!==null){
           try {
-            nativeCorrected=localReplay(corrected,trace.duration_ms,nativeOrigin,edgeGapCount,mode);
+            nativeCorrected=localReplay(corrected,trace.duration_ms,nativeOrigin,reportedGaps,mode);
             attitudeStatus='diagnostic-only';
           } catch {
             nativeCorrected=unavailable(nativeOrigin,'invalid-corrected-motion');

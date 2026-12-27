@@ -1,0 +1,25 @@
+.ios-build-info {
+  border-top:1px solid #aff1ff4f;
+  margin-top:10px;
+  color:#c8edff;
+  font:650 .88rem/1.35 var(--aero-font);
+  text-align:center;
+}
+.ios-build-info summary {
+  min-height:44px;
+  padding:12px 4px;
+  cursor:pointer;
+}
+.ios-build-info summary:focus-visible {outline:2px solid #7bfaff;outline-offset:-2px}
+.ios-build-info code {
+  display:block;
+  padding:8px;
+  color:#fff;
+  background:#001533c9;
+  border-radius:12px 6px;
+  font:500 .875rem/1.45 ui-monospace,monospace;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  -webkit-user-select:all;
+  user-select:all;
+}

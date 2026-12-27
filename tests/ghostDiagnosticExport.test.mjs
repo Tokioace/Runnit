@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { exportGhostDiagnostic, exportRaceDiagnostic } from '../src/lib/ghostDiagnosticExport.ts';
+import { exportGhostDiagnostic, exportRaceDiagnostic, diagnosticExportMessage } from '../src/lib/ghostDiagnosticExport.ts';
 
 test('native diagnostic export passes exact JSON and filename to share bridge', async () => {
   const calls = [];
@@ -12,7 +12,7 @@ test('native diagnostic export passes exact JSON and filename to share bridge', 
 
 test('native failure never silently falls back to unsupported browser download', async () => {
   const win = { Capacitor: { isNativePlatform: () => true, nativePromise: async () => { throw new Error('unavailable'); } } };
-  await assert.rejects(exportGhostDiagnostic(win, '{}', 75), /unavailable/);
+  await assert.rejects(exportGhostDiagnostic(win, '{}', 60), /unavailable/);
   await assert.rejects(exportGhostDiagnostic({ Capacitor: { isNativePlatform: () => true } }, '{}', 100), /Native export unavailable/);
 });
 
@@ -32,8 +32,8 @@ test('native export recognizes the same bridge as native diagnostics when platfo
   for (const platform of [{}, {getPlatform: () => 'ios'}, {isNativePlatform: () => true}]) {
     const calls = [];
     const win = { Capacitor: {...platform, nativePromise: async (...args) => calls.push(args)} };
-    await exportGhostDiagnostic(win, '{"steps":20}', 75);
-    assert.deepEqual(calls, [['RunnitSensorProbe','shareDiagnostic',{json:'{"steps":20}',filename:'runnit-ghost-run-75m.json'}]]);
+    await exportGhostDiagnostic(win, '{"steps":20}', 60);
+    assert.deepEqual(calls, [['RunnitSensorProbe','shareDiagnostic',{json:'{"steps":20}',filename:'runnit-ghost-run-60m.json'}]]);
   }
   await assert.rejects(exportGhostDiagnostic({Capacitor:{getPlatform:()=> 'ios'}},'{}',50),/Native export unavailable/);
 });
@@ -55,7 +55,7 @@ test('terminal export ignores repeated taps and releases its lock after success 
  const action=source.slice(source.indexOf('const exportJson ='),source.indexOf('const reset ='));
  assert.match(action,/if \(!summary \|\| exportPendingRef.current \|\| !lifetime.current.isActive\(\)\) return;/);
  assert.match(action,/exportPendingRef.current = true;\s*setExportPending\(true\);\s*try \{\s*await exportGhostDiagnostic/);
- assert.match(action,/catch \{\s*if \(isLive\(\) && terminalReportRef.current === terminal\)/);
+ assert.match(action,/catch \(error\) \{\s*if \(isLive\(\) && terminalReportRef.current === terminal\)/);
  assert.match(action,/finally \{[\s\S]*?if \(isLive\(\) && terminalReportRef.current === terminal\) \{\s*exportPendingRef.current = false;\s*setExportPending\(false\);/);
  assert.match(source,/disabled=\{exportPending\} aria-busy=\{exportPending\} onClick=\{exportJson\}/);
 });
@@ -64,11 +64,49 @@ test('native share rejects inactive or transitioning presentation before writing
  const source=readFileSync(new URL('../native/ios-preview/RunnitSensorProbe.swift',import.meta.url),'utf8');
  const action=source.slice(source.indexOf('func shareDiagnostic'),source.indexOf('func previewPing'));
  const guard=action.slice(action.indexOf('DispatchQueue.main.async'),action.indexOf('let directory'));
- for(const condition of ['UIApplication.shared.applicationState == .active','window.windowScene?.activationState == .foregroundActive','!presenter.isBeingPresented','!presenter.isBeingDismissed','presenter.transitionCoordinator == nil','presenter.presentedViewController == nil'])
+ for(const condition of ['UIApplication.shared.applicationState == .active','window.isKeyWindow','window.windowScene?.activationState == .foregroundActive','!presenter.isBeingPresented','!presenter.isBeingDismissed','presenter.transitionCoordinator == nil','presenter.presentedViewController == nil'])
   assert.ok(guard.includes(condition),condition);
  assert.match(guard,/call.reject\("Share sheet unavailable"\)\s*return/);
  assert.match(action,/data.write\(to: file, options: \[.atomic, .completeFileProtection\]\)/);
- assert.match(action,/activity.completionWithItemsHandler = \{[\s\S]*?removeItem\(at: directory\)[\s\S]*?call.resolve\(\)/);
+});
+
+test('native diagnostic share cleans up a refused presentation and ignores stale UIKit completions',()=>{
+ const source=readFileSync(new URL('../native/ios-preview/RunnitSensorProbe.swift',import.meta.url),'utf8');
+ const finish=source.slice(source.indexOf('private static func finishDiagnosticShare'),source.indexOf('func shareDiagnostic'));
+ const share=source.slice(source.indexOf('func shareDiagnostic'),source.indexOf('func previewPing'));
+ const ordered=(text,...steps)=>{
+  let at=0;
+  for(const step of steps){
+   const next=text.indexOf(step,at);
+   assert.ok(next>=0,step);
+   at=next+step.length;
+  }
+ };
+ assert.ok(source.includes('@MainActor private static weak var activeDiagnosticCall: CAPPluginCall?'));
+ ordered(finish,'guard activeDiagnosticCall === call else { return }','clearDiagnosticDirectory(directory)',
+  'activeDiagnosticCall = nil','guard removed else','RUNNIT_DIAGNOSTIC_CLEANUP','return','call.reject(failure)','else { call.resolve() }');
+ ordered(share,'DispatchQueue.main.async','guard Self.activeDiagnosticCall == nil,',
+  'call.reject("Share sheet unavailable")','return','!Self.clearDiagnosticDirectory(pending)',
+  'RUNNIT_DIAGNOSTIC_CLEANUP','return','Self.activeDiagnosticCall = call',
+  'createDirectory(at: directory','try data.write','catch {',
+  'Self.finishDiagnosticShare(call, directory: directory, failure: "Could not prepare diagnostic file")','return',
+  'activity.completionWithItemsHandler = {','DispatchQueue.main.async',
+  'Self.finishDiagnosticShare(call, directory: directory, failure: error == nil ? nil : "Diagnostic sharing failed")',
+  'presenter.present(activity, animated: true)','if activity.presentingViewController == nil {',
+  'activity.completionWithItemsHandler = nil',
+  'Self.finishDiagnosticShare(call, directory: directory, failure: "Share sheet unavailable")');
+ assert.doesNotMatch(share,/asyncAfter|scheduledTimer|call\.resolve\(|activeDiagnosticCall = nil/);
+});
+
+test('failed cleanup blocks another file and never reflects native paths to the runner',()=>{
+ const source=readFileSync(new URL('../native/ios-preview/RunnitSensorProbe.swift',import.meta.url),'utf8');
+ const cleanup=source.slice(source.indexOf('private static func clearDiagnosticDirectory'),source.indexOf('private static func finishDiagnosticShare'));
+ assert.match(cleanup,/try FileManager.default.removeItem[\s\S]*?fileNoSuchFile[\s\S]*?pendingDiagnosticCleanup = directory\s*return false/);
+ assert.match(cleanup,/pendingDiagnosticCleanup = nil\s*return true/);
+ const message=diagnosticExportMessage({code:'RUNNIT_DIAGNOSTIC_CLEANUP',message:'private-path'});
+ assert.match(message,/schon geteilt/);
+ assert.doesNotMatch(message,/private-path|erneut versuchen/);
+ assert.match(diagnosticExportMessage(null),/erneut versuchen/);
 });
 
 test('native diagnostic files are scoped to one process-cleaned export namespace',()=>{
@@ -82,16 +120,17 @@ test('native diagnostic files are scoped to one process-cleaned export namespace
  const share=source.slice(source.indexOf('func shareDiagnostic'),source.indexOf('func previewPing'));
  assert.match(share,/guard let root = Self\.diagnosticExportRoot else \{\s*call\.reject\("Could not prepare diagnostic file"\)\s*return\s*\}\s*let directory = root\.appendingPathComponent\(UUID\(\)\.uuidString, isDirectory: true\)/);
  assert.doesNotMatch(share,/temporaryDirectory/);
- assert.equal((share.match(/removeItem\(at: directory\)/g)||[]).length,2);
+ assert.equal((source.match(/removeItem\(at: directory\)/g)||[]).length,1);
  assert.match(share,/data\.write\(to: file, options: \[.atomic, .completeFileProtection\]\)/);
 });
 test('shared diagnostic exporter preserves Ghost alias and uses allowlisted duel filenames on web and native', async () => {
  assert.equal(exportGhostDiagnostic,exportRaceDiagnostic);
  const nativeSource=readFileSync(new URL('../native/ios-preview/RunnitSensorProbe.swift',import.meta.url),'utf8');
  const share=nativeSource.slice(nativeSource.indexOf('func shareDiagnostic'),nativeSource.indexOf('func previewPing'));
- const allowed=[...share.matchAll(/"runnit-(?:ghost|duel)-run-(?:50|75|100)m\.json"/g)].map(m=>m[0].slice(1,-1));
+ const allowed=[...share.matchAll(/"runnit-(?:ghost|duel)-run-(?:50|60|75|100)m\.json"/g)].map(m=>m[0].slice(1,-1));
  assert.equal(allowed.length,6);
- for(const target of [50,75,100]){
+ assert.doesNotMatch(share,/run-75m/);
+ for(const target of [50,60,100]){
   const json=JSON.stringify({schema:'runnit-duel-diagnostic-v1',targetMeters:target});
   const filename='runnit-duel-run-'+target+'m.json';
   assert.ok(allowed.includes(filename));
@@ -113,12 +152,12 @@ test('duel export is confined to the live local report and has its own lifecycle
  const source=readFileSync(new URL('../src/components/race/DuelFinishScreen.tsx',import.meta.url),'utf8');
  const map=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8');
  assert.match(map,/referenceReport=\{race.referenceReport\}/);
- assert.match(source,/const canExportDiagnostic = !isDemo && status !== 'unavailable' && referenceReport\?\.targetMeters === targetDistanceM;/);
+ assert.match(source,/const canExportDiagnostic = activeSprint && !isDemo && status !== 'unavailable' && referenceReport\?\.targetMeters === targetDistanceM;/);
  assert.match(source,/return \(\) => lifetime.close\(\);\s*\}, \[duelId, userId, referenceReport, rhythmDiagnosticReader\]\);/);
  const action=source.slice(source.indexOf('const exportJson ='),source.indexOf('const retrySubmission ='));
  assert.match(action,/if \(!canExportDiagnostic \|\| !referenceReport \|\| exportPendingRef.current \|\| !exportLifetime.current.isActive\(\)\) return;/);
  assert.match(action,/exportPendingRef.current = true;\s*setExportPending\(true\);\s*try \{\s*const report = rhythmDiagnosticReader \? \{ \.\.\.referenceReport, rhythm_diagnostic: rhythmDiagnosticReader\(\) \} : referenceReport;\s*await exportRaceDiagnostic\(window, JSON.stringify\(report\), targetDistanceM, 'duel'\);/);
- assert.match(action,/catch \{\s*if \(isLive\(\)\) window.alert/);
+ assert.match(action,/catch \(error\) \{\s*if \(isLive\(\)\) window.alert/);
  assert.match(action,/finally \{\s*if \(isLive\(\)\) \{\s*exportPendingRef.current = false;\s*setExportPending\(false\);/);
  assert.match(source,/\{canExportDiagnostic && \(\s*<button[^>]+disabled=\{exportPending\} aria-busy=\{exportPending\} onClick=\{exportJson\}/);
  assert.doesNotMatch(action,/supabase|localStorage|onRetrySubmit|onAbort/);
@@ -127,7 +166,7 @@ test('duel export action locks synchronously and ignores late completion after o
  const {createMeasurementLifetime}=await import('../src/lib/measurementLifetime.ts');
  const source=readFileSync(new URL('../src/components/race/DuelFinishScreen.tsx',import.meta.url),'utf8');
  const action=source.slice(source.indexOf('const exportJson ='),source.indexOf('const retrySubmission ='));
- const factory=new Function('canExportDiagnostic','referenceReport','exportPendingRef','exportLifetime','setExportPending','exportRaceDiagnostic','window','targetDistanceM','rhythmDiagnosticReader',action+'return exportJson;');
+ const factory=new Function('diagnosticExportMessage','canExportDiagnostic','referenceReport','exportPendingRef','exportLifetime','setExportPending','exportRaceDiagnostic','window','targetDistanceM','rhythmDiagnosticReader',action+'return exportJson;').bind(null,diagnosticExportMessage);
  for(const retire of [false,true]){
   const lifetime=createMeasurementLifetime();lifetime.open();
   const lock={current:false},states=[],calls=[],alerts=[];
@@ -150,17 +189,49 @@ test('duel export action locks synchronously and ignores late completion after o
  }
 });
 
+function ghostExportFactory(source){
+ const action=source.slice(source.indexOf('const exportJson ='),source.indexOf('const reset ='));
+ return new Function('diagnosticExportMessage','summary','exportPendingRef','lifetime','terminalReportRef','activeRef','phaseRef','ghostTraceDiagnostics','gpsTraceOmittedRef','firstMotionOmittedMsRef','motionTraceRef','nativeTerminal','ghostNativeDiagnostic','gpsTraceRef','setExportPending','exportGhostDiagnostic','window','ghostRhythmDiagnostic',action+'return exportJson;').bind(null,diagnosticExportMessage);
+}
+
+test('refused early share permits a second export of the same Ghost after the terminal reply',async()=>{
+ const {createMeasurementLifetime}=await import('../src/lib/measurementLifetime.ts');
+ const factory=ghostExportFactory(readFileSync(new URL('../src/screens/GhostRunScreen.tsx',import.meta.url),'utf8'));
+ const life=createMeasurementLifetime(); life.open();
+ const summary={target_distance_m:60,elapsed_ms:10000};
+ const terminal={current:{summary,recordedAt:'2026-12-08T20:00:00Z'}};
+ const native={current:{pending:true,report:null}},lock={current:false},states=[],calls=[],alerts=[];
+ const win={alert:message=>alerts.push(message),Capacitor:{nativePromise:async(plugin,method,options)=>{
+  calls.push({plugin,method,options});
+  if(calls.length===1)throw Error('Share sheet unavailable');
+ }}};
+ const run=factory(summary,lock,{current:life},terminal,{current:{}},{current:'finished'},()=>({}),
+  {current:0},{current:null},{current:[]},native,()=>null,{current:[]},v=>states.push(v),
+  exportGhostDiagnostic,win,()=>({diagnosticOnly:true}));
+ await run();
+ assert.equal(lock.current,false);
+ assert.equal(alerts.length,1);
+ const runId='00000000-0000-4000-8000-000000000001';
+ native.current={pending:false,report:{runId,status:'completed',sprint:{targetM:60}}};
+ await run();
+ assert.deepEqual(states,[true,false,true,false]);
+ assert.equal(alerts.length,1);
+ assert.deepEqual(calls.map(({plugin,method,options})=>[plugin,method,JSON.parse(options.json).native_diagnostic_pending,options.nativeRunId]),[
+  ['RunnitSensorProbe','shareDiagnostic',true,undefined],
+  ['RunnitSensorProbe','shareDiagnostic',false,runId]
+ ]);
+});
+
 test('Ghost export lock belongs to the terminal run, not a delayed share from a discarded result', async () => {
  const {createMeasurementLifetime}=await import('../src/lib/measurementLifetime.ts');
  const source=readFileSync(new URL('../src/screens/GhostRunScreen.tsx',import.meta.url),'utf8');
- const action=source.slice(source.indexOf('const exportJson ='),source.indexOf('const reset ='));
  const reset=source.slice(source.indexOf('const reset ='),source.indexOf('const guardFinishExit ='));
- const layout=source.slice(source.indexOf('useLayoutEffect(() => {\n    lifetime.current.open();'),source.indexOf('}, [stopGps]);'));
+ const layout=source.slice(source.indexOf('useLayoutEffect(() => {\n    lifetime.current.open();'),source.indexOf('}, [stopGps, user?.sessionSignal]);'));
  assert.match(reset,/terminalReportRef.current = null;/);
  assert.match(reset,/exportPendingRef.current = false;\s*setExportPending\(false\);/);
  assert.match(layout,/lifetime.current.open\(\);[\s\S]*?exportPendingRef.current = false;\s*setExportPending\(false\);/);
- const factory=new Function('summary','exportPendingRef','lifetime','terminalReportRef','activeRef','phaseRef','ghostTraceDiagnostics','gpsTraceOmittedRef','firstMotionOmittedMsRef','motionTraceRef','nativeTerminal','ghostNativeDiagnostic','gpsTraceRef','setExportPending','exportGhostDiagnostic','window','ghostRhythmDiagnostic',action+'return exportJson;');
- for(const target of [50,75,100]) for(const reopen of [false,true]) for(const fail of [false,true]){
+ const factory=ghostExportFactory(source);
+ for(const target of [50,60,100]) for(const reopen of [false,true]) for(const fail of [false,true]){
   const life=createMeasurementLifetime(); life.open();
   const lock={current:false}, terminal={current:null}, states=[], alerts=[], pending=[];
   const setBusy=v=>states.push(v);
@@ -221,4 +292,14 @@ test('native orientation retirement is ID scoped and terminal screen retirement 
  assert.match(stop,/id == self\.runID[\s\S]*?let discardOrientation = call\.getString\("orientationTrace"\) == "discard"[\s\S]*?if discardOrientation \{ self\.orientationRequested = false \}[\s\S]*?self\.finish\("stopped"\)[\s\S]*?if discardOrientation \{ self\.finalOrientation = nil \}/);
  const screen=readFileSync(new URL('../src/screens/GhostRunScreen.tsx',import.meta.url),'utf8');
  assert.equal((screen.match(/nativeTerminal\.current\?\.retireOrientation\(\);\s*nativeTerminal\.current = null;/g)||[]).length,3);
+});
+
+test('retired targets cannot trigger native or browser sharing',async()=>{
+  let shares=0;
+  for(const mode of ['ghost','duel']){
+    for(const win of [{Capacitor:{nativePromise:async()=>shares++}},{document:{createElement:()=>shares++}}]){
+      await assert.rejects(exportRaceDiagnostic(win,'{}',75,mode),/Invalid diagnostic distance/);
+    }
+  }
+  assert.equal(shares,0);
 });

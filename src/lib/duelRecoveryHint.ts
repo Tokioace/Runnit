@@ -1,5 +1,7 @@
+import { isRecordedDistance } from './sprintDistance.ts';
 type MatchCandidate = {
   id: string;
+  target_distance_m: number;
   status: string;
   host_user_id: string | null;
   challenger_user_id: string | null;
@@ -21,7 +23,7 @@ export function canReleaseUnconfirmedDuelHint(input: {
   const {activeId, hintId, candidate, userId, candidateRetired, hasPendingFinish} = input;
   return activeId === hintId && !hasPendingFinish && !candidateRetired &&
     !!candidate && typeof candidate.id === 'string' && !!candidate.id &&
-    candidate.id !== activeId && candidate.status === 'matched' &&
+    candidate.id !== activeId && candidate.status === 'matched' && isRecordedDistance(candidate.target_distance_m) &&
     (candidate.host_user_id === userId || candidate.challenger_user_id === userId) &&
     typeof candidate.host_user_id === 'string' && !!candidate.host_user_id.trim() &&
     typeof candidate.challenger_user_id === 'string' && !!candidate.challenger_user_id.trim() &&

@@ -93,8 +93,233 @@ The operator confirmed that existing beta runs include at least one duel with an
 
 Generate the partial-install read-only preflight with `python3 scripts/build-release-rehearsal.py --partial-preflight-output /tmp/runnit-partial-preflight.sql`. It reuses the original aggregate preflight query, adjusts only the expected installed prerequisite counts, and adds a live-open-lobby check. Actual beta read-only result: zero orphan profiles, matched duels, unexpired open events, duplicate result groups, incomplete result links, nonparticipant results and orphan results; expected six baseline protected tables, nine RPC signatures, three Auth session columns, two enabled lifecycle triggers, existing FK and six baseline session policies; partial_preflight_pass=true. No individual row values or identities were returned. This is a point-in-time invariant check, not a maintenance lock or backup. The same assertion runs in both disposable partial paths, again under locks on the committed path, and must reject a synthetic active lobby without changing the existing fixture. New CI must verify this. Continue using the separate nine-table session-policy and catalog checks; this aggregate gate does not prove exact definitions.
 
-**Backup and restore blocker:** the connected organization reports Free; Supabase documents automatic daily backups for paid plans, not Free. The available connector has no database backup listing/export/restore-point action; its restore_project action unpauses a project and must not be used as a backup restore. No backup or recoverability has been verified. See https://supabase.com/kb/faqs/platform/free-plan-backups and https://supabase.com/docs/guides/platform/backups. Before live schema changes:
+**Recovery evidence, 24 December 2026.** The owner has moved to Pro. The RUNNIT-BETA dashboard shows a scheduled physical backup dated 23 December 2026 at 23:10:11 UTC. Supabase Support confirmed that a listed backup does not establish recoverability. The current plan keeps PostgreSQL 17 and changes application objects only. A failed version upgrade's recovery procedure does not cover an application migration. Do not restore over the existing project for verification. No extra hosted project is authorized.
+
+The read-only check at 01:49 UTC found no unresolved duels, Storage buckets, object entries or pending multipart entries. The minutely task for stale duels was active. Include this task and HTTPS writers in the pause plan. Direct database network restrictions alone leave HTTP services reachable. Recheck after draining in-flight requests. A logical restore tests the operator export only. See [database backups](https://supabase.com/docs/guides/platform/backups) and [Storage objects](https://supabase.com/docs/guides/storage/management/download-objects).
+
+Before live schema changes follow these steps.
 1. Establish an approved maintenance window, stop new races/writes, independently confirm the beta endpoint and re-run preflight/fingerprint. Preserve real account, race, profile and diagnostics data.
 2. On a trusted operator-controlled machine use the installed Supabase CLI version's documented dump and restore procedure (https://supabase.com/docs/reference/cli/introduction and https://supabase.com/docs/guides/platform/migrating-within-supabase). A schema-only dump is insufficient; capture necessary data, roles/grants, Auth records and app schema, separately verify managed-schema/config/Storage coverage where used. Do not transmit credentials or data through chat, logs, GitHub or public CI artifacts. Store encrypted with restricted access and a recorded checksum; record scope, timestamp, recovery target and retention.
 3. Prove the recovery procedure on a separately approved restricted recovery environment; never overwrite RUNNIT-BETA or production to test restore. Recovery copies containing real data are not synthetic test environments. Validate restored counts, constraints, auth relationships and data/ACL fidelity without exporting raw identities to logs. Confirm operator approval and any costs before provisioning or paid features. No confirmed restore means no live migration.
 4. Only after backup/restore and maintenance approval prepare/review the target-specific data-preserving delta and authorize its execution separately. Use bounded locks, recheck invariants inside the transaction, verify preserved records and postconditions, roll back on failure. Never delete existing data, drop duplicate indexes opportunistically, install the test-only erasure gate or use CI-only guards as hosted authorization. Separate mixed-data migration acceptance from synthetic-only Auth/REST/RPC/Realtime tests; R03 remains open.
+
+### Transaction boundary for the sprint and duel slot upgrade
+
+Run `python3 -B scripts/test_sprint_slot_upgrade.py` offline to check the review and synthetic SQL outputs. The generator leaves transaction ownership with the caller. Both outputs require an explicit transaction, set local timeouts and record its transaction ID in a local setting. Autocommit loses that setting before the guarded statement and raises SQLSTATE `25P01`. The guards, locks, RPC replacements, constraint, policies and grants share one PostgreSQL statement. Even a client that continues after a failed check cannot apply subsequent DDL separately.
+
+Use the synthetic output only for the savepoint rehearsal with six stub bodies. The separate restored copy now uses the original pinned contract as extended in V395. `test_upgrade_sprint_slots.sql` includes it inside a savepoint, checks the original transaction ID and verifies restoration of local settings, catalog state and synthetic rows after rollback. This rehearsal does not authorize a hosted rollout.
+
+### Legacy sprint inventory and transition
+
+Run `sprint_slot_input_preflight.sql` as a read-only catalog query against the intended 951 baseline. Expect one row of 18 true values. The checks include all nine pinned procedure bodies, effective access, the original Ghost constraint, triggers, index and nine restrictive session policies. They do not prove recoverability or a safe maintenance window. The guarded transaction repeats its own checks under lock.
+
+The two legacy records functions each contain one spaced and one compact list. The legacy submit function and both Elo readers each have one compact list. The distance leaderboard has two. Both replacements and the inverse verification in `sprint_transition_preflight.sql` require the exact reviewed counts and digests. Never normalize a body to make a mismatch pass.
+
+For the disposable fixture, run `python3 -B scripts/test_sprint_slot_input.py` and place the output of `python3 -B scripts/test_sprint_slot_input.py --print-fixture` alongside the existing generated upgrade as `sprint_slot_input_fixture.sql` in the test container. The unmodified query must reject the six synthetic bodies. The test-specific copy changes only those six digests and verifies the catalog before, during and after the rollback rehearsal. The generated fixture must stay out of deployment bundles.
+
+### V369 · Unresolved races during the legacy transition
+
+The separately run inventory can go stale. After acquiring the exclusive table locks the generated candidate now refuses a filtered view of duels and any nonterminal or unknown state. The disposable fixture inserts an open archival-distance lobby and a matched 50 m race in separate savepoints after the input check. Each execution must return SQLSTATE `RN951` and leave the fixture snapshot and transaction marker unchanged. The fixture then rolls back its own inserts and continues the existing preservation test. No test creates a lobby on a hosted project. The maintenance window, write stop and recovery proof are still required.
+
+## V380 · Restoring the synthetic 951 account history
+
+The existing networkless PostGIS job runs `test_sprint_restore.sh` after the transition preflight has rolled back. It creates a separate copy of the empty rehearsal database. Both the upgrade probe and the restore probe load `test_seed_951.sql`. Only the disposable copy commits the synthetic accounts and their history. The generated upgrade SQL remains separate.
+
+The test streams a custom-format dump into a second database created from template0 in the same PostgreSQL 17 cluster. It compares the ordered account, session, profile, training, goal, duel and result rows, RLS flags, policies, table grants and column grants before and after the restore. It also checks the Realtime publication, private training visibility, two results one millisecond apart and rejection of an account paired with the other runner's session. Both databases disappear with the job container. Neither the dump nor the rows are published.
+
+The cluster already has the simulated database roles and PostGIS binaries. This test does not exercise disaster recovery of a hosted project, real Auth credentials, Keychain, storage objects or recovery to a different cluster. The backup, recovery and maintenance requirements for the hosted project remain open.
+
+[The V380 PostGIS 17 job](https://github.com/Tokioace/Runnit/actions/runs/50103700068/job/154481799670) passed the isolated dump and restore check with the synthetic 951 history. Both databases shared the disposable cluster and its roles. A hosted recovery drill remains outstanding.
+
+## V383 · Reconnecting after upgrading a restored copy
+
+The V380 restore check still compares the synthetic source and its copy before any upgrade. The second stage now runs the generated fixture and the same Street and replay candidates as the rollback test, in one transaction on `runnit_951_restored`. The disposable database name, synthetic seed, schema marker, transaction marker and test-only account checks are required. The source database stays at the simulated 951 state. The SQL generated for review retains its existing digest pins. No test RPC bodies are installed on a real project.
+
+The job compares digests of the seven original sets of rows after commit. A fresh authenticated connection then records a 60 m training session in 9.001 s. Two more connections simulate the legacy and current HTTP client headers at the SQL boundary. Both must find the historical 75 m training session in 12.340 s and the weekly 3 km goal. Only the current client should also see the new session. For each client, both accounts must discover their shared race from their own result, find its metadata and recover both finish times via individual and batched reads. The second runner must not see the first runner's training or goal. Finally the original 951 source is checked against its initial fingerprint again.
+
+The database connections use simulated claims on one isolated cluster. They do not prove hosted backups, PostgREST header propagation, a real sign-in, a Keychain upgrade, or two-device acceptance.
+
+[The V383 disposable PostgreSQL 17 run](https://github.com/Tokioace/Runnit/actions/runs/50111142296/job/154508121919) completed the restore, reconnect and mixed-client checks. The archived rehearsal manifest, install and rollback files were verified against commit `54f8e5a57a0bae172376953d11cdad2f9cdf2c5a`.
+
+## V391 · Paired 60 m finish on the restored copy
+
+V391 used four small guard probes in the rollback branch. V395 adds both Elo readers. On the separate disposable source, `test_sprint_inline_951.sql` replaces these probes before the dump with four verbatim function bodies from [the Git archive](https://github.com/Tokioace/Runnit/tree/26f8e91fb0ccf81095501cf7af7ef8f83ef7a227/db/release-candidates). Python compares each SHA-256 with the generator pins. The restored database must pass all 16 original input checks before running the unmodified generated upgrade and the Street candidates inside the guarded transaction. The 16 transition checks and the original row fingerprints must pass after commit.
+
+`test_sprint_duel.sh` uses separate simulated sessions for create, join, both Ready calls, a rejected early submission and two overlapping finishes after the server countdown. The test observes both RPCs waiting on locks before release. At 60 m, the expected times are 9,001 and 9,002 ms. GPS overshoot of 61.4 and 60.3 m must leave the race category unchanged. A retry of the second submission claiming 8,600 ms must return the original time. Check both accounts with both client headers in fresh connections. Check the 60 m and archived 75 m boards, opt-in and withdrawal from both accounts and as a guest. Revert consent changes.
+
+All inputs other than the archived logic are local test fixtures. The simulator still includes candidate RPCs such as the batched history read absent from the hosted target. This checks selected SQL paths in a disposable database. Auth, network transport, device timing, hosted recovery and operator approval remain separate.
+
+## V392 · From the old single-result read to the paired replay
+
+The [V391 job](https://github.com/Tokioace/Runnit/actions/runs/50133284954/job/154586041269) passed both unmodified catalog checks, the overlapping 60 m finish test and all five ranking consent states. That restored copy already had the batch history function. The earlier rehearsal did not establish the transition from a single-result reader.
+
+For V392 the isolated source must lack the server clock, batch history and paired replay. Before upgrading, check the archived pair via `get_duel_results` and reject a mismatched session. The restore job installs the batch reader, clock and paired replay in the same transaction as the sprint and Street candidates. `--print-clock` validates the standalone wrapper and body hash, reuses the clock statements under the outer transaction and includes both original read-only catalog probes. Require both catalog probes to match before committing. Two separate authenticated connections sample the clock after commit. This does not measure phone latency or GPS accuracy.
+
+The completed sprint feeds a separate replay consent test using synthetic relative positions. Refuse sharing without recent cleanup, reject a trace with the other participant's time or a finish beyond 60 m, check both perspectives after mutual consent and require access to end for both on revocation. No scheduler is installed. Ranking consent and replay consent are independent.
+
+`test_sprint_client_history.sql` sends just the four synthetic history projections over a pipe to `scripts/qa-sprint-client-history.mjs`. No payload artifact. The two original TypeScript files come from [951](https://github.com/Tokioace/Runnit/tree/42b5e79ab4439a0a3bd2f7c7eb74814665fe76c5/src/lib) with SHA-256 checks before import. Both decoders must keep 60 m and 75 m duel times, outcomes and GPS measurements separate. Only the new decoder has a 60 m best-time field and can accept the additional 60 m training session. The legacy client uses single results and the current client exercises the batch path. This tests the history functions with SQL responses. Actual HTTP headers, login and Keychain persistence on two phones remain open.
+
+
+## V395 · Global and regional Elo for the 60 m transition
+
+The earlier inventory missed two independent filters in the original public Elo functions. Both evaluate the race inline. A correct finish and time board did not establish that the same duel counted for Elo. The two additional archived bodies come from `beta_elo.sql` and `regional_elo.sql` at the same Git revision as V391. Each has one compact distance list. Preserve anonymous access to the public readers and deny it on the submit path. The number of lists in a function cannot determine its permissions.
+
+The expanded catalog check returned all 18 expected **input** values on RUNNIT-BETA on 17 December 2026. This identifies the pre-upgrade state. The isolated restore requires those same 18 values, applies the guarded candidate and checks all 16 transition conditions. The fresh-schema path must also verify the private Elo implementation, its scope validator and both public readers.
+
+On the restored fixture, A wins the archived race and the new 60 m duel by one millisecond each. With K = 32 the first win transfers 16 points and the second 15. Expect 1,031 and 969 points, two races per account and zero upsets. A failed attempt to replace a finish must have no scoring effect. The test uses two fictional cities in the same country and checks country, city, wrong country, global results and the own-rank exception beyond a one-row cutoff. Run all five visibility combinations as both users and a guest, then roll back the temporary region choices.
+
+## V396
+
+The restored fixture exercises mixed clients with the 951 capability absent on the host for 50 m and on the challenger for 100 m. Check nearby discovery, joining, both Ready calls, one shared ten-second countdown and idempotent recovery before rolling back each probe.
+
+For the committed 60 m lobby use separate connections at open, challenger ready and countdown. Both participants must see the same committed row with the modern header. Older and headerless requests must neither discover the lobby nor join or schedule it. This probes PostgreSQL policies and functions directly. The header signals compatibility only. Device, HTTP and Realtime delivery still require separate evidence.
+
+## V397
+
+After acquiring the duel row, Join and Ready validate the original session again. A conflicting session lock can return 55P03. Check the existing session and profile privileges before any rollout. There are no new grants. Only the second valid Ready schedules a start, relative to the decision time.
+
+In a separate disposable clone, test_ready_wait.sh observes a real row wait through pg_blocking_pids. Invalidate one synthetic session, expire another, then retry with the live session. Both denials must leave the challenger alone ready. Bound the scheduled start by server timestamps on either side of the lock release and the successful RPC, plus ten seconds. Read and retry as both runners. These checks do not measure the first frame of a countdown on either phone.
+
+## V398
+
+The mixed-server upgrade now checks the complete output digest of the pinned inline submission function. Verify VOLATILE semantics. After acquiring the row, recheck the live session. Return an existing receipt unchanged before applying the new 60 m header requirement and four-hour cutoff to first submissions. Keep the statement timestamp for the prestart check. Test both deadlines with real lock contention in a disposable clone. Only newly seeded synthetic races use backdated starts.
+
+Create public.runnit_sprint_capability() last inside the same guarded transaction, with no replacement, table reads or elevated privileges. Require one scalar SQL function, pinned body and grants limited to the owner plus anon and authenticated. A positive result identifies a compatible deployment. It grants no user access. A missing, conflicting or modified function fails the corresponding rollout check. The read-only input and transition checks retain 18 and 16 columns respectively. Only the five inline ranking readers still use reverse distance substitutions for digest comparison.
+
+The existing mixed-data backup, restore and maintenance conditions still apply. A passing rehearsal on synthetic records does not prove recoverability of the hosted accounts.
+
+The hosted read-only ACL check on 17 December still reported DELETE on public.duels for authenticated. Model the grant only in the synthetic seed. Revoke that table privilege during upgrade and fail on residual effective DELETE rights. Verify restored grants after rollback. This changes no records. Existing cancellation uses an UPDATE on status and the checked abandon RPC.
+
+### V400
+
+After an approved logical restore, while the source and recovery target are quiescent, a trusted operator can compare the inventories with `bash scripts/verify-sprint-restore.sh`. Use a private workstation with PostgreSQL 17 client tools and a reviewed checkout. Independently verify two different clusters and configure the fixed libpq services `runnit_beta_source` and `runnit_beta_recovery` in a private user service file outside the checkout. Use verified hosts and root certificates or protected local Unix sockets. The wrapper requests TLS with hostname verification for network connections, ignores inherited connection parameters, takes no arguments and never prompts. Use a protected credential file or local authentication. No credentials, raw snapshots, identifiers or digests belong in chat, repository or CI.
+
+Use the reviewed postgres operator context on both clusters. Each connection needs unfiltered access to tables, catalogs and the cluster identifier. The read-only queries compare the source twice around the recovery read. Any error, unresolved duel, changing inventory, different digest or identical cluster identifier stops the check. Comparison includes public and Auth table rows, column types and defaults, constraints, table and column grants, RLS flags and policies. Since V464 the wrapper also requires all 18 pinned 951 catalog checks on every connection. It runs the input query in a read-only READ COMMITTED transaction, rolls it back, then reads the inventory under REPEATABLE READ on that connection. A missing, false, null or extra field stops the comparison even if the inventories match. Use the wrapper before the upgrade only. A successful upgrade intentionally changes the 951 contract. The tool cannot prove endpoint provenance or a continuous write pause. It neither creates a backup nor restores one. It does not verify all roles, indexes, sequences, functions, managed configuration, Storage objects or operational sign-in. Complete the existing backup, independent restore, maintenance and authorization checks before any hosted change.
+
+In disposable CI only, the two fixture databases share one PostgreSQL cluster. Compare the SQL inventories directly, then change just a millisecond, a grant and a session successively in a third disposable clone. Each change must alter the digest. The operator wrapper must reject that same-cluster setup. Its offline tests substitute a local executable and never connect to a database.
+
+## V428
+
+The input query and the locked upgrade now require the same PostgreSQL 17 index definition as the transition check. Uniqueness must cover the host of both open and matched duels. Neither guard trigger may restrict its updates to individual columns or take arguments. The isolated fixture substitutes an open-only unique index with the original name, a cancellation trigger restricted to the Ready flag and an unexpected lifecycle argument. For each change both catalog reports must reject the altered protection and the upgrade must refuse the transaction before changing any application objects. Roll back each case and confirm the original protection.
+
+Use the same reviewed inventory revision on both clusters. The V400 wrapper now includes public, Auth and the two RUNNIT private schemas. It compares application functions and procedures, owners, schema and execution grants, non-internal triggers and their activation, indexes and sequence parameters, dependencies and allocation state. Compare the last value and called flag separately. Sequence state can change outside the repeatable-read snapshot, so the external write pause must cover the full comparison. The inventory never advances a sequence.
+
+Only the disposable drift copy changes the synthetic session privileges, trigger, index and sequence. Compare each step to the preceding state. Returning the same digest after any change fails the job. Extension routines are excluded from application routine checks. Extension names, versions and installation schemas are recorded for the selected namespaces. Role membership, default privileges, managed services, extension routine grants, Storage objects and the sign-in and device checks still need independent verification. Keep private credentials, all inventories and digests outside the repository and logs as in V400.
+
+## V442
+
+A read-only inventory now rejects a missing INSERT or UPDATE stream for public.duels, partial columns, filtered rows, a missing or expanded replica identity and unexpected published tables in the four checked schemas. The primary key is the single id column. The recovery digest includes publication ownership, partition routing and optional DELETE and TRUNCATE settings. Comparing matching digests alone could previously miss two equally incomplete streams.
+
+The negative probes change only the disposable drift copy. They must raise RN442 and restore the preceding digest after each change. The full upgraded test copy is inspected again before the rollback-only checks. This verifies publication metadata. WebSocket delivery, RLS visibility to each participant, a real recovery exercise and the maintenance window still need independent evidence.
+
+## V458
+
+The restore comparison now checks PostgREST access on each database before comparing the two digests. The authenticator must have LOGIN, nonzero connection capacity, effective CONNECT and permission to assume both anon and authenticated. Superuser and BYPASSRLS are rejected. The database must allow connections and have a nonzero connection limit. The digest includes direct and PUBLIC CONNECT grants, their grantors and grant options, independent of the database name.
+
+A local PostgreSQL 17 container with no network used empty fixture tables and the actual inventory SQL. The negative controls rejected a missing role, NOLOGIN, missing role memberships, a zero connection limit, BYPASSRLS and loss of effective CONNECT. The digest changed with direct grants, grant options and PUBLIC access, then matched again after restoring the original grants. The earlier container creation attempt ran out of disk before the test began. The retry completed after temporary build cleanup. No real backup, login credentials, user data or hosted writes were involved. This test does not verify passwords, connection pooling or the availability of the HTTP endpoint.
+
+## V465
+
+The existing post-upgrade role requirement now applies before the change as well. Neither anon nor authenticated may be a superuser or bypass row-level security. The read-only inventory rejects an unsafe client role with RNCON. The ninth of the 18 input flags includes both roles and the existing nine policy checks. The installer repeats the check under lock and raises RNRLS before replacing any sprint function.
+
+The two negative controls belong exclusively to the networkless disposable PostgreSQL cluster. Each fixture role temporarily receives BYPASSRLS on its own. Expect all three checks to refuse it, reset the role, then require a clean comparison. Never run this test script against a hosted project. The hosted input query on 18 December at 22:45 UTC returned 18 true flags without modifying roles or reading application rows. A separate recovery exercise is still required.
+
+## V484 · Current sprints and 951 receipts
+
+The candidate only admits 50, 60 and 100 m for a first finish. Both the fresh RPC and the narrowly generated 951 upgrade still authenticate the caller, lock the correct duel, verify participation and return the caller’s existing result before checking eligibility for a new one. The installer continues to reject unresolved races. Never switch while a real runner has a pending finish. The input digests and historical fixture are unchanged.
+
+Run the fresh invalid-target control and the upgraded receipt control only inside the disposable CI jobs. Each uses a rollback to keep the stale matched row out of later cases. The restored test asks both simulated clients for the unchanged owner receipt. A retired match alone must yield neither an opponent nor permission to send a request. After the paired 60 m finish each runner should see exactly one eligible opponent. A separate mixed fixture checks that the later retired race does not change contact ordering and that both original times survive removal of the other synthetic account.
+
+The read-only Street catalog query also verifies the private opponent selector and rejects extra or delegable grants on the 16 public functions. Its result describes an installation, never a deployment approval. The contact candidate is for an absent schema only. If a target already has a different selector, stop for a separate upgrade review preserving existing account blocks and contact state. Do not reinstall over live tables.
+
+## V487 · Independent PostgreSQL cluster in CI
+
+After the existing disposable restore and drift controls, the same networkless PostGIS container starts a second PG17 cluster from an empty directory. Only the local postgres account connects over a private Unix socket. The job creates the four synthetic roles explicitly. A database dump alone does not recreate role membership. The test streams the custom dump directly into an empty database on the new cluster. The job must stop the temporary server and remove the disposable container and volume. Never upload the database, raw output, identifiers or fingerprints.
+
+Require 18 passing input checks on each read, a stable source, different system identifiers, identical inventories and matching account checks before upgrading the copy. Then require all 16 transition checks, unchanged history across seven relations and a final unchanged source inventory. A failed transfer must stop before any upgrade. The old in-cluster restore still exercises negative controls, client reconnects and the competing writes.
+
+This rehearsal uses synthetic sessions and records. The separate operator verification for the approved backup of RUNNIT-BETA, independent recovery host, verified TLS and paused writes remains outstanding. Do not copy real data into CI.
+
+## V492 · Reopen the recovered cluster after a committed run
+
+Run only as part of the disposable PostgreSQL 17 job, with its network disabled. Both restores now commit the same synthetic 60 m training session. On the independent cluster, check the seven-relation fingerprint changes, restart only the private instance, check the server start time changed and confirm the committed fingerprint survived. Use its explicit private socket on every call. The first cluster has a database with the same name.
+
+Open fresh connections for both client versions, then exercise the 50 and 100 m mixed-client starts with rollback. In a separate rollback-only transaction check all three supported boards, reject the retired sprint in training, lobby creation and all three ranking functions, then require a successful 60 m training insert and a 60 m lobby. Check the retired lobby before creating a valid one so the one-active-duel policy cannot mask a bad target check. Require all 16 transition checks again. Compare the recovered fingerprint and the initial source inventory once more. This tests a clean restart of a synthetic database. Recovery from an independent backup of RUNNIT-BETA and live device tests remain separate.
+
+## V494
+
+On 19 December the read-only RUNNIT-BETA catalog showed table-wide INSERT for authenticated on public.ghost_run_sessions, including created_at with its now() default. This can let a client influence ordering in history. No account rows were queried to establish the grant. No evidence of misuse is implied.
+
+The isolated 951 fixture now reproduces the table permission. Under the existing transaction and table lock the upgrade narrows that grant to the same diagnostic fields as the fresh client, including the optional acceleration measurement only when present. A partially granted client receives no extra columns. Before advertising support, the candidate rejects missing base columns, a changed timestamp default, remaining broad or delegable access, anonymous writes and client updates. No stored time is rewritten. The postflight uses the same predicate within active_distance_policies and retains 16 output fields.
+
+In disposable PostgreSQL only, require rollback of both data and permissions after an inherited timestamp privilege. Test the normal transition and rollback too. After the independent restart send a full 50 m training record with the legacy header and a 60 m record with the new header. An explicit storage time must fail, while the corresponding ordinary records must receive the transaction timestamp. Roll those probes back. These checks do not authorize a hosted migration or replace an independently verified backup, a write pause or device validation.
+
+## V497
+
+The second of the 18 read-only input flags, session_schema_acl, now also checks effective client access to duels and ghost_run_sessions. The known 951 baseline may still have the direct authenticated DELETE on duels and table INSERT on ghost_run_sessions. Neither privilege may be delegable. A training table grant must not mask a second column grant. The alternative is the existing restricted field list. If the check fails, inspect the grants, private session schema and training timestamp definition on the independent copy. Do not expand permissions to satisfy the report.
+
+After taking the locks, the installer checks both contracts before it creates the capability. It uses the same final checks as the 16-field transition report. Require authenticated users to retain read and delete privileges for their own training under RLS. Reject anonymous table and column grants, delegated access and unexpected client control over duel or training fields. Exercise the twelve negative controls and their rollback only in the disposable database. The 19 December catalog check on RUNNIT-BETA confirmed the legacy input. The hosted upgrade and recovery verification are still outstanding.
+
+## V503 · Gateway role recovery
+
+The 21 December read-only RUNNIT-BETA catalog check confirmed the original 18 input conditions and three explicit PostgREST memberships. The gateway may assume anon, authenticated and service_role, but does not inherit their privileges or administer those roles. The recovery inventory now checks that separation and compares the direct memberships by name, grantor and options. A database-only backup cannot supply those memberships. Recreate them only on the approved independent recovery system via its operators. Do not change hosted roles to make the check pass.
+
+The disposable PostgreSQL 17 fixtures exercise a missing service membership, unwanted inheritance, denied role switching and administrative authority. A passing catalog check on the source alone cannot confirm a backup, a write pause, a working restore or the 60 m rollout.
+
+## V504
+
+The independent PG17 recovery now checks all 16 Street signatures after each restart. Two synthetic accounts save a private route, verify isolation, share it, revoke the link and delete the original. The second account retains its own route with the same private ID. This probe rolls back before the next history comparison.
+
+The same 60 m race drill runs on both disposable restores. The host and guest requests switch session authorization to the gateway and then select the authenticated role. On the independent cluster the duel runs after the first restart. The test commits both finishes under contention, retries the slower finish, and checks consent for rankings and replay. A second restart must preserve the resulting history. Both clients read the completed pairing for each account over fresh connections. The source inventory must still match.
+
+All writes are confined to synthetic fixtures. No HTTP gateway, hosted data recovery, real user login or device measurement is implied.
+
+## V507
+
+The synthetic 60 m finish is now the starting point for a private rematch on the second PG17 cluster. Two restored sessions request and accept a contact, reject the retired target, agree on 60 m and retry the same acceptance. Commit the appointment only on the disposable copy. After a third restart require both calendars to agree on the host, contact version, plan, revision, distance and exact slot. A session belonging to the other runner must reveal no calendar.
+
+In a subtransaction cancel the appointment. A late probe and check-in must fail and the guest must see an empty calendar and plan. Undo the cancellation for the separate admission test. Require a legacy client to be denied, both current clients to recover the same private match without a location or automatic start, and no active appointment to remain. Roll back the match and compare the seven original history relations and source inventory. These checks use simulated login claims, never real records.
+
+## V510
+
+After the private rematch check, the independent synthetic cluster finishes two additional races using the gateway role and both client headers. The older client hosts 50 m and joins 100 m. Use separate committed statements, wait out the actual server countdown and synthetic race duration, and submit the host first. Faster retries must return the original receipt IDs, times and measured distances. The primary restored database remains unchanged for the separate 951 client test.
+
+Restart only the isolated copy a fourth time. Both accounts must see only their own three current results directly and the correct pair for each race through the history RPC. Check private rankings first. Temporarily opt in both accounts and check each distance and the combined board. The archived results must not count. Roll back consent and compare the seven relations with their pre-restart fingerprint. Recheck the unchanged original inventory. This exercises PostgreSQL directly, without a hosted gateway, field measurements or real user data.
+
+## V513
+
+Check the Auth service independently of the PostgREST connection. The read-only inventory requires the 951 service role to be able to log in, connect, use the Auth schema and refresh sequence, and access its four account and session tables as owner with RLS enabled. A missing permission, forced owner policy or privileged bypass fails the check. Keep both services offline during the private restore comparison. Do not copy credentials into test logs.
+
+The disposable fixture links two synthetic identities to sessions and revocation flags without storing any tokens. Read both chains as the Auth role after restore. Compare thirteen relations through the upgrade and restarts. On the disposable copies, test disabled login, exhausted connection limit, missing database, schema, sequence and table privileges, and different RLS settings. Changing an identity provider or a single revocation flag must change the inventory. Verify real Auth renewal separately after authorized recovery.
+
+## V519
+
+Under the existing write pause, the read-only 951 inventory checks the serial default and ownership of the Auth refresh ID sequence. Its next allocation must exceed all stored IDs and fit within the noncycling sequence. Two matching inventories can otherwise share the same collision. Stop on RNAUT and investigate the source and the restore separately. The verifier never reserves an ID or repairs the counter.
+
+Only the networkless synthetic cluster runs test_sprint_auth_rotation.sql. After the three sprint distances, the Auth role revokes one fixture row and inserts its replacement with a generated ID. Verify the other account and twelve unaffected relations across that write, then all thirteen relations, sequence position, links and standings across a further restart. No Auth endpoint or actual refresh credentials are involved.
+
+## Linked source selection
+
+Run `bash scripts/verify-sprint-restore.sh --check-link` on the private operator machine to compare the existing local CLI link with the same RUNNIT-BETA reference used by the native build. No CLI, Docker or network request is made by this check. The linked reader independently checks the project before and after the pinned read-only queries and requires exactly the 18 named checks. It stops on mismatched, missing or duplicate fields. No project reference or server response belongs in logs. Operators using the separate libpq service path must still verify both endpoints independently.
+
+Only an approved recovery comparison with writes paused can establish that the saved export matches the source at the chosen point. A local link check is independent of that evidence.
+
+## Account links after restore
+
+A valid session reference can still belong to a different user. For every session-bound refresh record except explicitly revoked ones, compare the account text with the canonical session owner UUID, ignoring letter case. Missing or malformed owners stop the inventory with RNAUT even if the source and restore agree. A null revocation flag does not exempt a record. Historical rows without sessions and revoked records still contribute to the inventory digest.
+
+The 951 comparison requires four validated foreign keys. Profiles, identities and sessions must reference an Auth user. Each non-null refresh session ID must reference a session. Check the original column nullability, immediate enforcement, cascade on deletion and the two internal triggers on each side in PostgreSQL 17. Re-enabling a trigger after an interrupted import does not validate the imported rows. The private read-only comparison therefore checks the four relationships against stored rows too. It reports RNAUT without disclosing identifiers. Stop on failure and investigate each side independently. Do not repair or delete records as part of this check.
+
+The disposable fixture disables triggers and introduces an orphan for each link, then restores enforcement before checking for rejection. It also checks an incorrect deletion action, nullable session owner and an allowed legacy refresh row without a session. Only the fixture changes its schema. The hosted catalog check covers structure alone. Existing accounts, actual session renewal and the backup still require separate verification.
+
+## Runner history links after restore
+
+The two foreign keys on a finish can resolve even when the runner did not take part in that duel. Require a recorded finish to identify a duel and one of its participants. Verify that at least one valid, immediate, unconditional unique index covers exactly those two keys in either order. The original 951 migrations can leave two such indexes. Leave both intact. A missing opponent or an unrecorded finish alone does not invalidate the remaining participant's time.
+
+The read-only inventory also checks ten 951 links for duel participants, results, ghost runs and sessions, archived times, regional rankings, statistics preferences and deletion requests. A missing challenger may legitimately be null. Deleting a challenger must retain the duel and clear that reference. An existing reference must always resolve, even after an import with triggers disabled.
+
+Check source and restored data independently during the write pause. Stop on RNHIS (STOP_LAUFVERLAUF) and investigate privately. Never run the fault injections against either real database. Only the disposable fixture exercises nine schema changes, ten orphaned references with triggers re-enabled and a valid legacy ghost run with a null user ID. Recheck the inventory after rollback.
+
+## Account visibility across recovery
+
+The 951 fixture carries one historical Ghost run, one personal archive entry, one ranking region and one deletion request. Compare their values alongside the other nine relations through the upgrade and restarts. On the disposable drift copy only, change one value in each table independently, verify that the history fingerprint changes and roll back. Verify the two owners and both crossed sessions through the authenticated role before the upgrade and after racing. The historical leaderboard must omit account IDs and coordinates. No erasure worker runs in this drill.

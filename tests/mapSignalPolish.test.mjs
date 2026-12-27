@@ -58,7 +58,7 @@ test('mini-host label is clearly proximity, NOT a preselected race distance', ()
 
 test('country GPS stays visible as a separate blue location, while real races keep their signals', () => {
   const layers = read('src/lib/mapCommunityLayers.ts');
-  const map = read('src/components/map/ArcadeMapLibreView.tsx');
+  const map = read('src/lib/mapDaylight.ts');
   assert.match(layers,/COMMUNITY_SINGLE_SIGNAL_RING/);
   assert.match(layers,/COMMUNITY_SINGLE_HALO_LAYER/);
   assert.match(layers,/COMMUNITY_GPS_AURA_LAYER/);
@@ -78,7 +78,7 @@ test('own open race uses smaller mobile popup without weakening cancellation che
   assert.match(map,/run\.isOwn \? 'DEIN 1V1' : '1v1 DUELL'/);
   assert.match(css,/is-own-popup/);
   assert.match(screen,/result\.status === 'cancelled'/);
-  assert.match(screen,/cancelHostedOpenDuel\(supabase, run\.id, authUser\.id\)/);
+  assert.match(screen,/cancelHostedOpenDuel\(supabase, run\.id, authUser\.id, access\)/);
   assert.match(screen,/runnit-cancel-panel/);
   assert.match(screen,/aria-modal="true" aria-labelledby="cancel-hosted-title"/);
   assert.match(arcadeCss,/runnit-cancel-confirm/);

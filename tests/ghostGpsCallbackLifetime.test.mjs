@@ -66,5 +66,5 @@ test('hidden pre-GO GPS callbacks cannot update readiness or retire preparation 
  const map=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8');
  const overlay=map.slice(map.indexOf('function RaceOverlay('),map.indexOf('// Haversine distance in meters'));
  assert.match(overlay,/if \(pageHiddenRef.current \|\| document.visibilityState !== 'visible'\) return;\s*const receivedAtMs = Date.now\(\);/);
- assert.match(overlay,/const handleError = \(error: GeolocationPositionError\) => \{\s*if \(!active \|\| !isLive\(\) \|\| finishedRef.current \|\| clockInvalidRef.current\) return;\s*if \(pageHiddenRef.current \|\| document.visibilityState !== 'visible'\) return;/);
+ assert.match(overlay,/const handleError = \(error: GeolocationPositionError\) => \{\s*if \(!active \|\| !isLive\(\) \|\| \(finishedRef.current && !abortBusyRef.current\)\) return;[\s\S]*?if \(finishedRef.current \|\| clockInvalidRef.current\) return;\s*if \(pageHiddenRef.current \|\| document.visibilityState !== 'visible'\) return;/);
 });

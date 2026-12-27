@@ -115,7 +115,7 @@ test('native terminal window requires matching supported target and valid native
  d.native_orientation_trace=t;
  d.native_diagnostic.elapsedMs=t.duration_ms+3000;
  d.native_diagnostic.sprint.startOffsetMs=3000;
- for(const target of [50,75,100]){
+ for(const target of [50,60,75,100]){
    d.target_distance_m=target;d.native_diagnostic.sprint.targetM=target;
    assert.equal(matchesNativeWindow(d,t),true);
    assert.equal(replayGhostRhythm(d).nativePreflight.status,'diagnostic-only');
@@ -186,4 +186,18 @@ test('native preflight rejects sparse traces and preserves Web results on invali
  assert.equal(out.nativePreflight.status,'invalid-motion');
  assert.equal(out.native.reason,'invalid-native-motion');
  assert.deepEqual(out.web,baseline);
+});
+test('stopped Web GO edge uses retained timestamps without shifting native or inventing a stop time',()=>{
+ const rows=trace('periodic',251).filter(s=>s.timestampMs<2000||s.timestampMs>3000);
+ const d=ghost(rows);
+ d.native_orientation_trace=native(trace('periodic'));
+ for(const mode of ['v8','adaptive-activity-v1','adaptive-transition-v1']){
+  for(const reported of [0,1,2]){
+   const result=replayGhostRhythm({...d,motion_gaps:reported},mode);
+   assert.equal(result.web.status,'partial');assert.equal(result.web.gapCount,2);
+   assert.equal(result.web.finishedAtOffsetMs,rows.at(-1).timestampMs);
+   assert.equal(result.native.status,'observed-prefix');
+   assert.equal(result.nativeCorrected.status,'observed-prefix');
+  }
+ }
 });

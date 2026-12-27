@@ -48,7 +48,7 @@ test('profile and dashboard use complete aggregates without enlarging visible hi
  assert.match(stats,/useRunnerHistory\(userId,completeMode,sessionSignal\)/);
  assert.match(stats,/calculateStatsOverview\(statisticsRaces,statisticsGhostSessions,now,totals\)/);
  assert.match(stats,/performanceHistory\(races,ghostSessions,now.getTime\(\)\)/);
- assert.match(stats,/\.\.\.races.map/);
- assert.match(stats,/\.\.\.ghostSessions.map/);
+ assert.match(stats,/\.\.\.races\.filter\(r=>isSprintDistance\(r.distanceM\)\)\.map/);
+ assert.match(stats,/\.\.\.ghostSessions\.filter\(g=>isSprintDistance\(g.target_distance_m\)\)\.map/);
  assert.match(stats,/allEntries.slice\(0,historyLimit\)/);
 });

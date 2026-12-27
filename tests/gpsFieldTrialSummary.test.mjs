@@ -1,17 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { compareDuelTrials } from '../scripts/compare-duel-trials.mjs';
 import { summarizeFieldTrials, createFieldTrialPlan } from '../scripts/summarize-gps-field-trials.mjs';
 import {readFileSync} from 'node:fs';
 import {createExperimentalRunReport,compareWithReferenceSeconds,gpsFieldObservationMs} from '../src/lib/gpsField.ts';
 import {syntheticPoint,gpsGapDiagnostics,observedGpsAcceleration,peakSpeedPositionContext} from '../src/lib/sprintGps.ts';
 import {createDuelGpsMeasurement,advanceDuelGpsMeasurement,duelReferenceReport} from '../src/lib/duelGpsMeasurement.ts';
-import {ghostSummary,ghostTraceDiagnostics} from '../src/lib/ghostRunSummary.ts';
+import {ghostFinishMotion,ghostSummary,ghostTraceDiagnostics} from '../src/lib/ghostRunSummary.ts';
 import {ghostRhythmDiagnostic} from '../src/lib/rhythmRaceDiagnostic.ts';
 import {ghostNativeDiagnostic} from '../src/lib/ghostNativeDiagnostic.ts';
 
 
 function plan() {
- return Array.from({length:30},(_,i)=>({id:'T'+String(i+1).padStart(2,'0'),distanceMeters:[50,75,100][Math.floor(i/10)],outcome:'not-run',report:null}));
+ return Array.from({length:30},(_,i)=>({id:'T'+String(i+1).padStart(2,'0'),distanceMeters:[50,60,100][Math.floor(i/10)],outcome:'not-run',report:null}));
 }
 function finished(distance,duration=10,reference=9) {
  return {schema:'runnit-gps-field-v1',source:'device-gps',eligibility:'not-eligible',
@@ -31,7 +32,7 @@ test('includes aborted and missing-export attempts in denominator and distinguis
  const trials=plan();
  attach(trials[0],finished(50,10,9));
  attach(trials[1],finished(50,8,9));
- attach(trials[2],finished(50,10,null));
+ attach(trials[2],{...finished(50,10,null),acceptedSamples:13});
  attach(trials[3],{...finished(50),finished:false,stopReason:'background',durationSeconds:null,referenceSeconds:null,differenceSeconds:null,finishTimingMethod:null,crossingIntervalMs:null});
  trials[4].outcome='failed-no-export';
  const g=summarizeFieldTrials(trials).distances[0];
@@ -44,8 +45,46 @@ test('rejects duplicate IDs and unbalanced or incomplete plans',()=>{
  const trials=plan();trials[1].id=trials[0].id;
  assert.throws(()=>summarizeFieldTrials(trials),/repeated trial/);
  assert.throws(()=>summarizeFieldTrials(plan().slice(1)),/30–50/);
- const other=plan();other[0].distanceMeters=75;
+ const other=plan();other[0].distanceMeters=60;
+ const mixed=plan();mixed[10].distanceMeters=75;
+ assert.throws(()=>summarizeFieldTrials(mixed),/Invalid trial distance/);
  assert.throws(()=>summarizeFieldTrials(other),/ten slots/);
+});
+test('three browser finishes cannot fill 30 slots, even after changing the external timing references',()=>{
+ const trials=createFieldTrialPlan('browser');
+ for(const t of trials){
+  const seconds=t.distanceMeters/5;
+  attach(t,finished(t.distanceMeters,seconds,seconds));
+ }
+ const summary=summarizeFieldTrials(trials);
+ assert.equal(summary.acceptance,'not-assessed');
+ assert.deepEqual(summary.coverage,{planned:30,attempted:30,timedWithReference:0,withoutTimingComparison:30,notRun:0});
+ for(const g of summary.distances){
+  assert.deepEqual([g.identicalReports,g.referencesWithoutReport,g.attempted],[10,10,10]);
+  assert.deepEqual([g.finished,g.compared,g.unevaluableRate,g.meanAbsoluteErrorSeconds],[0,0,1,null]);
+ }
+ // Each adjacent pair has its own measured sample count. The second copy
+ // differs only by the reference and object order, including nested keys.
+ for(const [i,t] of trials.entries()){
+  const seconds=t.distanceMeters/5;
+  const interval={startOffsetMs:1000,endOffsetMs:2000,durationMs:1000,startAccuracyM:3,endAccuracyM:4};
+  const reverse=obj=>Object.fromEntries(Object.entries(obj).reverse());
+  const report={...finished(t.distanceMeters,seconds,seconds+(i%2)/4),acceptedSamples:12+Math.floor(i/2),
+    peakSpeedInterval:i%2?reverse(interval):interval};
+  attach(t,i%2?reverse(report):report);
+ }
+ assert.deepEqual(summarizeFieldTrials(trials.toReversed()),summary);
+ // A missing reference does not turn the copy into a second device run.
+ Object.assign(trials[1].report,{referenceSeconds:null,differenceSeconds:null});
+ const ambiguous=summarizeFieldTrials(trials).distances[0];
+ assert.deepEqual([ambiguous.identicalReports,ambiguous.referencesWithoutReport,ambiguous.compared],[10,9,0]);
+ // A real tie with distinct measured data is still evaluable.
+ trials[1].report.peakSpeedInterval.endAccuracyM++;
+ const distinct=summarizeFieldTrials(trials).distances[0];
+ assert.deepEqual([distinct.identicalReports,distinct.finished,distinct.withoutReference,distinct.compared],[8,2,1,1]);
+ // Ambiguous copies still require complete and consistent references.
+ trials[3].report.differenceSeconds=99;
+ assert.throws(()=>summarizeFieldTrials(trials),/Inconsistent reference difference/);
 });
 test('rejects simulated, mismatched, contradictory or coordinate-containing reports',()=>{
  for(const changes of [{source:'simulation'},{targetMeters:100},{eligibility:'verified'},{differenceSeconds:8},{latitude:50},{durationSeconds:-1},{stopReason:'manual'}]){
@@ -112,7 +151,7 @@ test('clock-interrupted trials remain unsuccessful attempted runs',()=>{
 test('absolute time error median and nearest-rank p95 preserve signs only in the signed mean',()=>{
  const trials=plan();
  for(const [i,error] of [3,-1,0,-2].entries())attach(trials[i],finished(50,10+error,10));
- attach(trials[4],finished(50,10,null));
+ attach(trials[4],{...finished(50,10,null),acceptedSamples:13});
  trials[5].outcome='failed-no-export';
  const g=summarizeFieldTrials(trials).distances[0];
  assert.equal(g.compared,4);
@@ -153,6 +192,57 @@ function ghostReport(distance,elapsed=10000) {
   native_diagnostic_pending:false,native_diagnostic:{sprint:{finishMs:1}},gps:[],motion:[]
  };
 }
+test('one Ghost cannot fill two trial slots by exporting before and after the native reply',()=>{
+ for(const distance of [50,60,75,100]){
+  const trials=ghostPlan();
+  if(distance===75)for(const slot of trials)if(slot.distanceMeters===60)slot.distanceMeters=75;
+  const [first,second]=trials.filter(t=>t.distanceMeters===distance);
+  const early={...ghostReport(distance),recorded_at:'2026-01-03T11:15:17.431Z',
+   native_diagnostic_pending:true,native_diagnostic:null,native_orientation_trace:null,
+   gps:[{t_ms:1000,east_m:1.04,north_m:2.81}],motion:[{t_ms:23,magnitude:4.05}]};
+  attach(first,early);first.referenceSeconds=10;
+  attach(second,structuredClone(early));second.referenceSeconds=11;
+  const reject=()=>assert.throws(()=>summarizeFieldTrials(trials,'ghost'),{message:'Repeated Ghost capture'});
+  reject();
+  const late=Object.fromEntries(Object.entries(structuredClone(early)).reverse());
+  late.gps=[{north_m:2.81,east_m:1.04,t_ms:1000}];
+  late.native_diagnostic_pending=false;
+  late.native_diagnostic={status:'completed',sprint:{targetM:distance}};
+  late.native_orientation_trace=nativeOrientationTrace();
+  attach(second,late);
+  reject();
+  // A failed attempt still belongs in the plan after removing the wrong file.
+  second.outcome='failed-invalid-export';second.report=null;
+  const result=summarizeFieldTrials(trials,'ghost');
+  assert.equal(result.coverage.attempted,2);
+  assert.equal(result.coverage.timedWithReference,1);
+  assert.equal(result.distances.find(g=>g.distance===distance).invalidExport,1);
+  assert.doesNotMatch(JSON.stringify(result),/recorded_at|2026-01-03|east_m|north_m|magnitude/);
+ }
+});
+
+test('parallel Ghost captures, adjacent timestamps and older unlabelled exports stay independent',()=>{
+ const trials=ghostPlan();
+ const capture={...ghostReport(50),recorded_at:'2026-01-03T11:15:17.431Z',
+  gps:[{t_ms:1000,east_m:1.04}],motion:[{t_ms:23,magnitude:4.05}]};
+ const older=ghostReport(50);
+ delete older.recorded_at;
+ const reports=[capture,
+  {...capture,gps:[{t_ms:1000,east_m:1.05}]},
+  {...capture,motion:[{t_ms:24,magnitude:4.05}]},
+  {...capture,recorded_at:'2026-01-03T11:15:17.432Z'},
+  older,structuredClone(older)];
+ for(const [index,report] of reports.entries()){
+  attach(trials[index],report);
+  trials[index].referenceSeconds=10;
+ }
+ const result=summarizeFieldTrials(trials,'ghost');
+ assert.equal(result.coverage.timedWithReference,reports.length);
+ assert.doesNotMatch(JSON.stringify(result),/recorded_at|2026-01-03|east_m|magnitude/);
+ attach(trials[6],structuredClone(reports[1]));
+ assert.throws(()=>summarizeFieldTrials(trials,'ghost'),{message:'Repeated Ghost capture'});
+});
+
 test('Ghost uses the same error distribution in seconds without mixing native measurements or browser trials',()=>{
  const trials=ghostPlan(),browser=plan();
  for(const [i,t] of trials.entries()){
@@ -211,6 +301,45 @@ function duelReport(distance,duration=10) {
   maxSpeedMps:8,finished:true,observationMs:duration*1000+1000,crossingIntervalMs:1000,gpsObservationGapCount:0,
   gpsLongestObservationGapMs:null,finishTimingMethod:'interpolated',recoveryEpisodes:0};
 }
+for(const mode of ['browser','ghost','duel']){
+ test(mode+' only accepts GPS crossing brackets and speeds in the live evaluator range',()=>{
+  const rows=createFieldTrialPlan(mode);
+  const report=mode==='browser'?finished(60):mode==='ghost'?ghostReport(60):duelReport(60);
+  attach(rows[10],report);
+  const timing=mode==='ghost'?report.diagnostics:report;
+  const speed=mode==='ghost'?'max_speed_mps':'maxSpeedMps';
+  report[speed]=12;
+  for(const ms of [200,200.125,3000]){
+   timing.crossingIntervalMs=ms;
+   assert.equal(summarizeFieldTrials(rows,mode).distances[1].finished,1);
+  }
+  for(const ms of [1,199.999,3000.001,'200']){
+   timing.crossingIntervalMs=ms;
+   assert.throws(()=>summarizeFieldTrials(rows,mode),/Inconsistent finish timing/);
+  }
+  timing.crossingIntervalMs=1000;
+  report[speed]=12.0001;
+  assert.throws(()=>summarizeFieldTrials(rows,mode),/Invalid measurement aggregates/);
+ });
+}
+
+test('a copied 60 m recording with an impossible crossing interval cannot count as a measured tie',()=>{
+ const start=1700000000000;
+ let duel=createDuelGpsMeasurement(60,start,syntheticPoint(0,start));
+ for(let i=1;i<=11;i++){
+  const stamp=start+i*1000;
+  duel=advanceDuelGpsMeasurement(duel,syntheticPoint(i*6.1,stamp),stamp);
+ }
+ const a=createFieldTrialPlan('duel');
+ attach(a[10],duelReferenceReport(duel));
+ a[10].referenceSeconds=10;
+ const b=structuredClone(a);
+ assert.equal(compareDuelTrials(a,b).distances[1].identicalReports,1);
+ b[10].report.crossingIntervalMs=1;
+ assert.throws(()=>compareDuelTrials(a,b),/Inconsistent finish timing/);
+ assert.throws(()=>compareDuelTrials(b,a),/Inconsistent finish timing/);
+});
+
 test('duel reference mode keeps explicit recovery separate from silent GPS gaps and shares all attempt accounting',()=>{
  const trials=ghostPlan();
  attach(trials[0],duelReport(50,9));trials[0].referenceSeconds=10;
@@ -246,11 +375,19 @@ test('duel reference mode rejects absent recovery evidence, wrong mode, unfinish
 const referencePerformance=(steps=30)=>({steps,
  speedInterval:{startOffsetMs:1000,endOffsetMs:2000,valueMps:7},
  accelerationInterval:{startOffsetMs:1000,middleOffsetMs:2000,endOffsetMs:3000,valueMps2:2}});
+function webMotion(samples=100,duration=10000,steps=30){
+ return Array.from({length:samples},(_,i)=>{
+  const t_ms=(i+1)*duration/samples;
+  const az=Number((5+4*Math.sin(2*Math.PI*3*t_ms/1000)).toFixed(2));
+  return {t_ms,ax:0,ay:0,az,magnitude:az,steps:Math.floor(steps*t_ms/duration)};
+ });
+}
 function performanceReport(mode,patch={}){
  const evidence={stepCounterVersion:'live-peak-sprint-v1',peakSpeedInterval:{startOffsetMs:1000,endOffsetMs:2000},
   peakAccelerationInterval:{startOffsetMs:1000,middleOffsetMs:2000,endOffsetMs:3000},maxAccelMps2:0};
  if(mode==='ghost'){
   const r=ghostReport(50);
+  r.motion=webMotion();
   Object.assign(r.diagnostics,evidence,{motionTraceTruncated:false},patch);
   return r;
  }
@@ -261,7 +398,7 @@ test('both race modes compare independent step counts and exactly matched GPS su
   const trials=ghostPlan();
   attach(trials[0],performanceReport(mode));trials[0].referencePerformance=referencePerformance(32);
   const zero=performanceReport(mode);
-  if(mode==='ghost')zero.steps_count=0;else zero.performance.stepsCount=0;
+  if(mode==='ghost'){zero.steps_count=0;zero.motion=webMotion(100,10000,0);}else zero.performance.stepsCount=0;
   attach(trials[1],zero);trials[1].referencePerformance=referencePerformance(0);
   trials[2].outcome='failed-no-export';trials[2].referencePerformance=referencePerformance();
   const p=summarizeFieldTrials(trials,mode).distances[0].performance;
@@ -279,7 +416,8 @@ test('legacy, missing motion, absent acceleration and unmatched or out-of-race s
   attach(trials[0],r);trials[0].referencePerformance=referencePerformance();
   const outside=performanceReport(mode,{peakSpeedInterval:{startOffsetMs:9000,endOffsetMs:11000}});
   attach(trials[1],outside);trials[1].referencePerformance={...referencePerformance(),speedInterval:{startOffsetMs:9000,endOffsetMs:11000,valueMps:8}};
-  attach(trials[2],mode==='ghost'?ghostReport(50):duelReport(50));trials[2].referencePerformance=referencePerformance();
+  // The legacy report must represent a separate GPS observation.
+  attach(trials[2],mode==='ghost'?ghostReport(50):{...duelReport(50),acceptedSamples:13});trials[2].referencePerformance=referencePerformance();
   const g=summarizeFieldTrials(trials,mode).distances[0].performance;
   assert.equal(g.steps.compared,1);assert.equal(g.speedInterval.compared,1);assert.equal(g.accelerationInterval.compared,1);
   const mismatch=ghostPlan();attach(mismatch[0],performanceReport(mode));
@@ -308,6 +446,30 @@ test('duel reference support ending at the reported millisecond finish is not lo
  assert.equal(summarizeFieldTrials(trials,'duel').distances[0].performance.speedInterval.compared,1);
 });
 
+test('duel timing accepts exported milliseconds and preserves finer external references in both readers',()=>{
+ const a=createFieldTrialPlan('duel'),b=createFieldTrialPlan('duel');
+ const start=1700000000000;
+ let duel=createDuelGpsMeasurement(60,start,syntheticPoint(0,start));
+ for(let i=1;i<=10;i++){
+  const stamp=start+1001*i;
+  duel=advanceDuelGpsMeasurement(duel,syntheticPoint(i*7.5,stamp),stamp);
+ }
+ const exported=JSON.parse(JSON.stringify(duelReferenceReport(duel)));
+ assert.equal(exported.durationSeconds,8.008);
+ assert.ok(!Number.isInteger(exported.durationSeconds*1000));
+ attach(a[10],exported);a[10].referenceSeconds=8.0081;
+ attach(b[10],duelReport(60,8.008));b[10].referenceSeconds=8.0084;
+ assert.equal(summarizeFieldTrials(a,'duel').distances[1].meanSignedErrorSeconds,8.008-8.0081);
+ const pair=compareDuelTrials(a,b).distances[1].continuous;
+ assert.equal(pair.deviceTieOnly,1);
+ assert.equal(pair.maxAbsoluteGapErrorMs,0.3);
+ for(const durationSeconds of [8.0081,8.0079,0.0004]){
+  a[10].report.durationSeconds=durationSeconds;
+  assert.throws(()=>summarizeFieldTrials(a,'duel'),/millisecond precision/);
+  assert.throws(()=>compareDuelTrials(b,a),/millisecond precision/);
+ }
+});
+
 test('current browser peak diagnostic additions remain compatible with historical minimal reports',()=>{
  const trials=plan();
  const basic=finished(50);
@@ -318,7 +480,12 @@ test('current browser peak diagnostic additions remain compatible with historica
   maxAccelMps2:0,
   peakAccelerationInterval:{startOffsetMs:1000,middleOffsetMs:2000,endOffsetMs:3000,previousSpeedMps:8,currentSpeedMps:8}};
  attach(trials[0],basic);attach(trials[1],current);
- assert.equal(summarizeFieldTrials(trials).distances[0].compared,2);
+ // Each projection remains valid by itself. Shared evidence alone is ambiguous.
+ for(const report of [basic,current]){
+  const single=plan();attach(single[0],report);
+  assert.equal(summarizeFieldTrials(single).distances[0].compared,1);
+ }
+ assert.equal(summarizeFieldTrials(trials).distances[0].identicalReports,2);
  for(const patch of [
   {peakSpeedInterval:{...current.peakSpeedInterval,latitude:0}},
   {peakSpeedPositionContext:{...current.peakSpeedPositionContext,neighboringIntervals:{before:{durationMs:1000,speedMps:5,longitude:0},after:null}}},
@@ -329,7 +496,33 @@ test('current browser peak diagnostic additions remain compatible with historica
   assert.throws(()=>summarizeFieldTrials(trials));
  }
  attach(trials[1],{...basic,peakSpeedInterval:null,peakSpeedPositionContext:null,maxAccelMps2:null,peakAccelerationInterval:null});
+ assert.equal(summarizeFieldTrials(trials).distances[0].identicalReports,2);
+ trials[1].report.acceptedSamples++;
  assert.equal(summarizeFieldTrials(trials).distances[0].compared,2);
+});
+test('a short browser export cannot add a second sprint or resolve two different peak measurements',()=>{
+ const trials=createFieldTrialPlan('browser');
+ for(const i of [0,10,20]){
+  const m=trials[i].distanceMeters, seconds=m/5;
+  attach(trials[i],{...finished(m,seconds,seconds),maxAccelMps2:2});
+  attach(trials[i+1],finished(m,seconds,seconds));
+ }
+ const result=summarizeFieldTrials(trials);
+ assert.deepEqual(result.coverage,{planned:30,attempted:6,timedWithReference:0,withoutTimingComparison:6,notRun:24});
+ for(const g of result.distances){
+  assert.deepEqual([g.identicalReports,g.referencesWithoutReport,g.meanAbsoluteErrorSeconds],[2,2,null]);
+ }
+ assert.deepEqual(summarizeFieldTrials(trials.toReversed()),result);
+ // Independent observations with the same time remain comparable.
+ for(const i of [1,11,21])trials[i].report.maxAccelMps2=3;
+ assert.equal(summarizeFieldTrials(trials).coverage.timedWithReference,6);
+ // A third, shorter report with a corrected reference matches either 60 m finish.
+ attach(trials[12],finished(60,12,12.25));
+ const g=summarizeFieldTrials(trials).distances[1];
+ assert.deepEqual([g.identicalReports,g.attempted,g.compared,g.referencesWithoutReport],[3,3,0,3]);
+ assert.deepEqual(summarizeFieldTrials(trials.toReversed()).distances[1],g);
+ trials[12].report.differenceSeconds=0;
+ assert.throws(()=>summarizeFieldTrials(trials),/Inconsistent reference difference/);
 });
 test('all modes reject missing or earlier GPS observation at a claimed finish',()=>{
  for(const mode of ['browser','ghost','duel']){
@@ -366,19 +559,42 @@ function browserExport(state,referenceValue){
   comparison:compareWithReferenceSeconds(report,referenceValue),referenceValue,
  });
 }
-function ghostExport(state){
+function ghostExport(state,native=null,recordedAt='local-test',motion,omitted=null){
  const finished=state.finishTimestampMs!==null;
- const summary=ghostSummary(state,0,0,0,'unavailable',false,finished);
+ const trace=motion?.trace??[];
+ const summary=ghostSummary(state,motion?.steps??0,trace.length,motion?.gaps??0,motion?'granted':'unavailable',false,finished);
  return exportedObject('src/screens/GhostRunScreen.tsx','const exportJson =','const report = {',{
-  summary,state,terminal:{recordedAt:'local-test'},ghostTraceDiagnostics,ghostNativeDiagnostic,ghostRhythmDiagnostic,
-  gpsTraceOmittedRef:{current:0},firstMotionOmittedMsRef:{current:null},motionTraceRef:{current:[]},
-  nativeTerminal:{current:null},phaseRef:{current:finished?'finished':'stopped'},gpsTraceRef:{current:[]},
+  summary,state,terminal:{recordedAt},ghostTraceDiagnostics,ghostNativeDiagnostic,ghostRhythmDiagnostic,
+  gpsTraceOmittedRef:{current:0},firstMotionOmittedMsRef:{current:omitted},motionTraceRef:{current:trace},
+  nativeTerminal:{current:native},phaseRef:{current:finished?'finished':'stopped'},gpsTraceRef:{current:[]},
  });
 }
+test('the same screen capture exported before and after the native reply fills only one trial',()=>{
+ const start=1700000000000;
+ let duel=createDuelGpsMeasurement(50,start,syntheticPoint(0,start));
+ for(let step=1;step<=11;step++){
+   const stamp=start+step*1000;
+   duel=advanceDuelGpsMeasurement(duel,syntheticPoint(step*5,stamp),stamp);
+ }
+ const state=duel.sprint;
+ assert.notEqual(state.finishTimestampMs,null);
+ const recordedAt=new Date(state.finishTimestampMs).toISOString();
+ const first=ghostExport(state,{pending:true},recordedAt);
+ const last=ghostExport(state,{pending:false,report:{status:'completed',elapsedMs:11000,
+   sprint:{targetM:50,startOffsetMs:0,finishMs:10000,distanceM:50,accepted:10}}},recordedAt);
+ assert.equal(first.native_diagnostic_pending,true);
+ assert.equal(first.native_diagnostic,null);
+ assert.equal(last.native_diagnostic_pending,false);
+ assert.equal(last.native_diagnostic.sprint.finishMs,10000);
+ const trials=ghostPlan();
+ attach(trials[0],first);trials[0].referenceSeconds=10;
+ attach(trials[1],last);trials[1].referenceSeconds=10;
+ assert.throws(()=>summarizeFieldTrials(trials,'ghost'),{message:'Repeated Ghost capture'});
+});
 test('real screen export projections and duel helper are accepted for all distances, including silent GPS gaps',()=>{
  const start=1700000000000;
  const manifests={browser:plan(),ghost:ghostPlan(),duel:ghostPlan()};
- for(const [index,target] of [50,75,100].entries()){
+ for(const [index,target] of [50,60,100].entries()){
   for(const [offset,gap] of [false,true].entries()){
    let duel=createDuelGpsMeasurement(target,start,syntheticPoint(0,start));
    let time=0;
@@ -520,8 +736,8 @@ function nativeOrientationTrace(){
   missing_orientation_samples:1,truncated:false,motion:[row,{...row,t_ms:12000,attitude_t_ms:12000}]};
 }
 test('Ghost orientation is optional and cannot change Web timing or performance comparisons',()=>{
- for(const distance of [50,75,100]){
-  const slot=[50,75,100].indexOf(distance)*10;
+ for(const distance of [50,60,100]){
+  const slot=[50,60,100].indexOf(distance)*10;
   const trials=ghostPlan(),report=performanceReport('ghost');
   report.target_distance_m=distance;report.observed_distance_m=distance+3;
   attach(trials[slot],report);trials[slot].referenceSeconds=9;
@@ -605,7 +821,9 @@ test('opt-in rhythm comparison pairs only matched reference counts on the same c
   attach(trials[0],make(31));ref(0,32); // legacy -2, rhythm -1
   attach(trials[1],make(33));ref(1,30); // legacy 0, rhythm +3
   attach(trials[2],make(34));ref(2,32); // absolute tie, opposite sign
-  attach(trials[3],performanceReport(mode));ref(3,30); // legacy only
+  const legacy=performanceReport(mode);
+  if(mode==='duel')legacy.acceptedSamples=13; // distinct from the rhythm-enabled captures
+  attach(trials[3],legacy);ref(3,30); // legacy only
   attach(trials[4],make(29,{sampleCount:99}));ref(4,30); // mismatched capture
   attach(trials[5],make(29,{status:'partial',gapCount:1}));ref(5,30);
   const old=make(29);
@@ -633,6 +851,7 @@ test('opt-in rhythm comparison pairs only matched reference counts on the same c
 });
 test('paired comparison treats observed zero as data and unfinished or missing captures as unavailable',()=>{
  const trials=ghostPlan(),r=performanceReport('ghost');
+ r.motion=webMotion(100,10000,0);
  r.steps_count=0;r.rhythm_diagnostic={version:'v8-rhythm-diagnostic-v1',diagnosticOnly:true,timeOrigin:'web_go',
   status:'observed-prefix',reason:null,candidateCount:0,harmonicCandidateCount:0,sampleCount:100,
   gapCount:0,minFrequencyHz:null,maxFrequencyHz:null};
@@ -645,4 +864,348 @@ test('paired comparison treats observed zero as data and unfinished or missing c
  assert.equal(out.legacy.meanAbsoluteErrorSteps,0);assert.equal(out.rhythm.meanAbsoluteErrorSteps,0);
  assert.throws(()=>summarizeFieldTrials(plan(),'browser',true),/Rhythm comparison requires/);
  assert.throws(()=>summarizeFieldTrials(trials,'ghost','true'),/Rhythm comparison requires/);
+});
+
+test('current trial plans and archived records stay distinct in every measurement mode',()=>{
+ for(const mode of ['browser','ghost','duel']){
+  for(const middle of [60,75]){
+   const trials=createFieldTrialPlan(mode)
+   assert.deepEqual([...new Set(trials.map(t=>t.distanceMeters))],[50,60,100])
+   for(const t of trials)if(t.distanceMeters===60)t.distanceMeters=middle
+   attach(trials[10],mode==='browser'?finished(middle,12,11):mode==='ghost'?ghostReport(middle,12000):duelReport(middle,12))
+   if(mode!=='browser')trials[10].referenceSeconds=11
+   trials[11].outcome='failed-no-export'
+   const result=summarizeFieldTrials(trials,mode)
+   assert.equal(result.distanceSet,middle===60?'active-50-60-100':'archive-50-75-100')
+   assert.equal(result.acceptance,'not-assessed')
+   assert.deepEqual(result.coverage,{planned:30,attempted:2,timedWithReference:1,withoutTimingComparison:1,notRun:28})
+   assert.equal(result.distances[1].distance,middle)
+   assert.equal(result.distances[1].compared,1)
+   trials[11].distanceMeters=middle===60?75:60
+   assert.throws(()=>summarizeFieldTrials(trials,mode),/Invalid trial distance/)
+  }
+ }
+});
+
+test('interrupted Ghost finishes cannot contribute timing or performance references',()=>{
+ const trials=ghostPlan(),first=trials[0];
+ attach(first,{...performanceReport('ghost'),interrupted:true});
+ for(const rhythm of [false,true]){
+  first.referenceSeconds=null;
+  delete first.referencePerformance;
+  assert.throws(()=>summarizeFieldTrials(trials,'ghost',rhythm),/Invalid Ghost finish status/);
+  first.referenceSeconds=10;
+  first.referencePerformance=referencePerformance(30);
+  assert.throws(()=>summarizeFieldTrials(trials,'ghost',rhythm),/Invalid Ghost finish status/);
+ }
+ first.outcome='failed-invalid-export';
+ first.report=null;
+ for(const [i,interrupted] of [true,false].entries()){
+  const stopped={...ghostReport(50),run_state:'stopped',interrupted,elapsed_ms:null};
+  Object.assign(stopped.diagnostics,{crossingIntervalMs:null,finishTimingMethod:null});
+  attach(trials[i+1],stopped);
+ }
+ const g=summarizeFieldTrials(trials,'ghost',true).distances[0];
+ assert.equal(g.attempted,3);
+ assert.equal(g.unfinished,2);
+ assert.equal(g.invalidExport,1);
+ assert.equal(g.compared,0);
+ assert.equal(g.performance.steps.compared,0);
+ assert.equal(g.rhythmComparison.neither,1);
+});
+
+test('rhythm cannot restore missing motion evidence from a contradictory aggregate',()=>{
+ for(const mode of ['ghost','duel']){
+  const trials=ghostPlan();
+  const cases=mode==='ghost'?[r=>r.motion_gaps=1,r=>r.motion_permission='denied',
+     r=>r.diagnostics.motionTraceTruncated=true]:
+    [r=>r.performance.motionGapCount=1,r=>r.performance.motionEvidence='incomplete'];
+  for(const [i,alter] of cases.entries()){
+   const report=performanceReport(mode);
+   report.rhythm_diagnostic={version:'v8-rhythm-diagnostic-v1',diagnosticOnly:true,timeOrigin:'web_go',
+    status:'observed-prefix',reason:null,candidateCount:30,harmonicCandidateCount:0,
+    sampleCount:100,gapCount:0,minFrequencyHz:1.5,maxFrequencyHz:1.5};
+   alter(report);
+   attach(trials[i],report);
+   trials[i].referenceSeconds=10;
+   trials[i].referencePerformance=referencePerformance(30);
+  }
+  const g=summarizeFieldTrials(trials,mode,true).distances[0];
+  assert.equal(g.compared,cases.length);
+  assert.equal(g.rhythmComparison.neither,cases.length);
+  assert.equal(g.rhythmComparison.rhythmOnly,0);
+  assert.equal(g.performance.speedInterval.compared,cases.length);
+ }
+});
+
+test('screen export pairs the retained Web finish prefix and ignores only omissions after the finish',()=>{
+ const start=1700000000000;
+ let duel=createDuelGpsMeasurement(50,start,syntheticPoint(0,start));
+ for(let i=1;i<=11;i++){
+  const stamp=start+i*1000;
+  duel=advanceDuelGpsMeasurement(duel,syntheticPoint(i*5,stamp),stamp);
+ }
+ const state=duel.sprint,cutoff=state.finishTimestampMs-start;
+ const samples=webMotion(550,11000,33);
+ const peaks=Array.from({length:33},(_,i)=>start+(i+1)*1000/3);
+ for(const omitted of [null,cutoff+1,cutoff]){
+  const capture=ghostFinishMotion(samples,peaks,start,state.finishTimestampMs,omitted);
+  const report=ghostExport(state,null,new Date(start+11000).toISOString(),capture,omitted);
+  assert.ok(report.motion_samples>0&&report.motion_samples<samples.length);
+  assert.equal(report.motion_samples,report.motion.length);
+  assert.ok(report.motion.at(-1).t_ms<=cutoff);
+  const truncated=omitted===cutoff;
+  assert.equal(report.diagnostics.motionTraceTruncated,truncated);
+  const trials=ghostPlan();
+  attach(trials[0],report);
+  trials[0].referenceSeconds=10;
+  trials[0].referencePerformance=referencePerformance(30);
+  const g=summarizeFieldTrials(trials,'ghost',true).distances[0];
+  assert.equal(g.compared,1);
+  assert.equal(g.performance.steps.compared,truncated?0:1);
+  assert.equal(g.rhythmComparison.paired,truncated?0:1);
+ }
+});
+
+test('inconsistent Web motion excludes both step counts without losing references or GPS comparisons',()=>{
+ const report=performanceReport('ghost');
+ report.rhythm_diagnostic=ghostRhythmDiagnostic(report.motion,report.elapsed_ms,null,false,0);
+ function check(change,expected){
+  const trials=ghostPlan(),r=structuredClone(report);
+  change(r);
+  attach(trials[0],r);
+  trials[0].referenceSeconds=10;
+  trials[0].referencePerformance=referencePerformance(30);
+  for(const rhythm of [false,true]){
+   const g=summarizeFieldTrials(trials,'ghost',rhythm).distances[0];
+   assert.equal(g.compared,1);
+   assert.equal(g.performance.speedInterval.compared,1);
+   assert.equal(g.performance.accelerationInterval.compared,1);
+   assert.equal(g.performance.steps.providedReferences,1);
+   assert.equal(g.performance.steps.compared,expected,String(change));
+   if(rhythm){
+    const c=g.rhythmComparison;
+    assert.deepEqual([c.paired,c.neither,c.legacyOnly,c.rhythmOnly],[expected,1-expected,0,0],String(change));
+   }
+  }
+ }
+ for(const change of [
+  r=>{delete r.motion;}, // legacy aggregate only
+  r=>r.motion.forEach((s,i)=>s.t_ms=i===0?250:500+(i-1)*96),
+  r=>r.motion=webMotion(100,9750),
+  r=>r.motion.at(-1).t_ms=10000.49, // rounded finish, retained fractional sample
+  r=>r.motion=webMotion(100,9749.5),
+ ])check(change,1);
+ for(const change of [
+  r=>r.motion=null,r=>r.motion=[],r=>r.motion={length:100},r=>r.motion.pop(),
+  r=>r.motion.push({...r.motion.at(-1)}),r=>r.motion[1]=null,
+  r=>r.motion[0].t_ms=-1,r=>r.motion[1].t_ms='200',r=>r.motion[1].t_ms=100,
+  r=>r.motion[1].t_ms=99,r=>r.motion.at(-1).t_ms=10000.5,
+  r=>r.motion.forEach((s,i)=>s.t_ms=251+i*97),
+  r=>r.motion.forEach((s,i)=>s.t_ms=(i+1)*95+(i>=50?500:0)),
+  r=>r.motion=webMotion(100,9749.49),
+  r=>r.diagnostics.motionTraceFirstOmittedMs=9999,
+ ])check(change,0);
+});
+
+test('step comparisons respect the capture limits without dropping independent GPS results',()=>{
+ for(const mode of ['ghost','duel']){
+  const trials=ghostPlan();
+  const minimum=mode==='duel'?10:1;
+  for(const [i,n] of [minimum-1,minimum,30000,30001].entries()){
+   const report=performanceReport(mode);
+   // Exercise the aggregate bounds independently of the trace window.
+   if(mode==='ghost'){delete report.motion;report.motion_samples=n;}
+   else report.performance.motionSamples=n;
+   attach(trials[i],report);
+   trials[i].referencePerformance=referencePerformance(30);
+   trials[i].referenceSeconds=10;
+  }
+  const g=summarizeFieldTrials(trials,mode).distances[0];
+  assert.equal(g.performance.steps.compared,2);
+  assert.equal(g.compared,4);
+  assert.equal(g.performance.speedInterval.compared,4);
+ }
+});
+
+test('two-device timing pairs match by slot and separate gaps, reversals and ties',()=>{
+ const a=createFieldTrialPlan('duel'),b=createFieldTrialPlan('duel');
+ function pair(i,x,y,r,s,extra={}){
+  attach(a[i],{...duelReport(50,x),acceptedSamples:12+2*i}); a[i].referenceSeconds=r;
+  attach(b[i],{...duelReport(50,y),acceptedSamples:13+2*i,...extra}); b[i].referenceSeconds=s;
+ }
+ pair(0,8.12,8.123,8.120,8.121);
+ pair(1,8.123,8.12,8.120,8.121);
+ pair(2,8,8,8,8);
+ pair(3,8,8,8,8.001);
+ pair(4,8.001,8,8,8);
+ pair(5,8,9,10,9,{recoveryEpisodes:1});
+ pair(6,9,10,9,10,{gpsObservationGapCount:1,gpsLongestObservationGapMs:4100});
+ pair(7,8,9,null,9);
+ a[8].outcome='failed-no-export';
+ a[9].outcome='failed-invalid-export'; b[9].outcome='failed-no-export';
+ const report=compareDuelTrials(a,b.reverse());
+ assert.equal(report.acceptance,'not-assessed');
+ const [group,empty]=report.distances;
+ assert.deepEqual(group.continuous,{compared:5,sameOrder:1,reversed:1,bothTied:1,deviceTieOnly:1,referenceTieOnly:1,
+  meanAbsoluteGapErrorMs:1.6,maxAbsoluteGapErrorMs:4});
+ assert.equal(group.gapOrRecovery.compared,2);
+ assert.equal(group.gapOrRecovery.reversed,1);
+ assert.equal(group.gapOrRecovery.maxAbsoluteGapErrorMs,2000);
+ assert.deepEqual([group.missingReference,group.oneSideOnly,group.incompleteReports],[1,1,1]);
+ assert.equal(empty.notRun,10);
+ assert.equal(empty.continuous.meanAbsoluteGapErrorMs,null);
+ assert.deepEqual(report,compareDuelTrials(b,a));
+ assert.doesNotMatch(JSON.stringify(report),/T01|durationSeconds|acceptedSamples|referenceSeconds|8\.123/);
+});
+
+test('two-device diagnostics reject mismatched or invalid plans and never score a duplicate export',()=>{
+ const a=createFieldTrialPlan('duel');
+ attach(a[0],duelReport(50,9)); a[0].referenceSeconds=9;
+ const b=structuredClone(a);
+ assert.equal(compareDuelTrials(a,b).distances[0].identicalReports,1);
+ assert.equal(compareDuelTrials(a,b).distances[0].continuous.compared,0);
+ b[0].report.privateData='must never be included';
+ assert.throws(()=>compareDuelTrials(a,b));
+ assert.throws(()=>compareDuelTrials(b,a));
+ const wrong=createFieldTrialPlan('duel');
+ ;[wrong[0].id,wrong[10].id]=[wrong[10].id,wrong[0].id];
+ assert.throws(()=>compareDuelTrials(a,wrong),/Incompatible slots/);
+ assert.throws(()=>compareDuelTrials(a,createFieldTrialPlan('duel',[11,10,10])),/Incompatible plans/);
+ for(const slot of wrong)if(slot.distanceMeters===60)slot.distanceMeters=75;
+ assert.throws(()=>compareDuelTrials(a,wrong),/Incompatible plans/);
+});
+
+test('copying a duel to another slot cannot inflate the number of timing comparisons',()=>{
+ const a=createFieldTrialPlan('duel'),b=createFieldTrialPlan('duel');
+ for(const i of [0,1]){
+  attach(a[i],duelReport(50,9)); a[i].referenceSeconds=11;
+  attach(b[i],duelReport(50,10)); b[i].referenceSeconds=10;
+ }
+ const result=compareDuelTrials(a,b).distances[0];
+ assert.equal(result.identicalReports,2);
+ assert.equal(result.continuous.compared,0);
+ b[1].report.acceptedSamples++;
+ assert.equal(compareDuelTrials(a,b).distances[0].identicalReports,2);
+ a[1].report.acceptedSamples++;
+ assert.equal(compareDuelTrials(a,b).distances[0].continuous.reversed,2);
+ b[0].report=structuredClone(a[1].report);
+ assert.equal(compareDuelTrials(a,b).distances[0].identicalReports,2);
+});
+
+test('reordered copies are ambiguous in single and paired duel plans, even with separate references',()=>{
+ const a=createFieldTrialPlan('duel'),b=createFieldTrialPlan('duel');
+ const report={...performanceReport('duel'),rhythm_diagnostic:{
+  version:'v8-rhythm-diagnostic-v1',diagnosticOnly:true,timeOrigin:'web_go',
+  status:'observed-prefix',reason:null,candidateCount:30,harmonicCandidateCount:0,
+  sampleCount:100,gapCount:0,minFrequencyHz:1.5,maxFrequencyHz:1.5}};
+ const reverse=object=>Object.fromEntries(Object.entries(object).reverse());
+ const copy=reverse(report);
+ copy.performance=reverse(report.performance);
+ attach(a[0],report);
+ attach(a[1],copy);
+ attach(a[2],{...report,acceptedSamples:13}); // same time, distinct evidence
+ for(const i of [0,1,2]){
+  a[i].referenceSeconds=8+i;
+  a[i].referencePerformance=referencePerformance(28+i);
+  attach(b[i],duelReport(50,11+i));b[i].referenceSeconds=11+i;
+ }
+ const result=summarizeFieldTrials(a,'duel',true);
+ assert.deepEqual(result.coverage,{planned:30,attempted:3,timedWithReference:1,withoutTimingComparison:2,notRun:27});
+ const g=result.distances[0];
+ assert.deepEqual([g.identicalReports,g.invalidExport,g.referencesWithoutReport],[2,0,2]);
+ assert.deepEqual([g.finished,g.interpolated,g.stopReasons.finish,g.meanAbsoluteErrorSeconds],[1,1,1,0]);
+ assert.equal(g.unconfirmedFinishRate,2/3);
+ assert.equal(g.unevaluableRate,2/3);
+ for(const metric of Object.values(g.performance)){
+  assert.equal(metric.providedReferences,3);
+  assert.equal(metric.compared,1);
+ }
+ assert.equal(g.rhythmComparison.paired,1);
+ assert.equal(g.rhythmComparison.neither,2);
+ const pairs=compareDuelTrials(a,b).distances[0];
+ assert.equal(pairs.identicalReports,2);
+ assert.equal(pairs.continuous.compared,1);
+ assert.deepEqual(summarizeFieldTrials(a.reverse(),'duel',true),result);
+ // A duplicate must still pass every validation check.
+ report.unexpected=copy.unexpected=true;
+ assert.throws(()=>summarizeFieldTrials(a,'duel'),/Incompatible duel/);
+ assert.throws(()=>compareDuelTrials(a,b),/Incompatible duel/);
+});
+
+test('an optional diagnostic or an older export projection cannot certify a second 60 m lane',()=>{
+ const start=1700000000000;
+ let duel=createDuelGpsMeasurement(60,start,syntheticPoint(0,start));
+ for(let i=1;i<=11;i++){
+  const stamp=start+1000*i;
+  duel=advanceDuelGpsMeasurement(duel,syntheticPoint(i*6,stamp),stamp);
+ }
+ const full=JSON.parse(JSON.stringify(duelReferenceReport(duel)));
+ full.rhythm_diagnostic=ghostRhythmDiagnostic([],null,null,false,0);
+ const a=createFieldTrialPlan('duel');
+ attach(a[10],full);a[10].referenceSeconds=10;
+ for(const omit of [
+  row=>delete row.rhythm_diagnostic,
+  row=>delete row.performance,
+  row=>delete row.performance.peakSpeedPositionContext,
+  row=>{
+   const {startOffsetMs,endOffsetMs}=row.performance.peakSpeedInterval;
+   row.performance.peakSpeedInterval={startOffsetMs,endOffsetMs};
+  },
+  row=>{
+   const {startOffsetMs,middleOffsetMs,endOffsetMs}=row.performance.peakAccelerationInterval;
+   row.performance.peakAccelerationInterval={startOffsetMs,middleOffsetMs,endOffsetMs};
+  },
+ ]){
+  const b=structuredClone(a);
+  omit(b[10].report);
+  assert.notDeepEqual(a,b);
+  assert.equal(summarizeFieldTrials(b,'duel').distances[1].finished,1);
+  const pair=compareDuelTrials(a,b).distances[1];
+  assert.equal(pair.identicalReports,1);
+  assert.equal(pair.continuous.bothTied,0);
+  assert.equal(pair.continuous.meanAbsoluteGapErrorMs,null);
+  assert.deepEqual(pair,compareDuelTrials(b,a).distances[1]);
+  const single=structuredClone(a);
+  attach(single[11],b[10].report);single[11].referenceSeconds=11;
+  const group=summarizeFieldTrials(single,'duel').distances[1];
+  assert.deepEqual([group.identicalReports,group.compared,group.referencesWithoutReport],[2,0,2]);
+ }
+});
+
+test('distinct measured details preserve a real tie unless a third ambiguous projection overlaps',()=>{
+ const a=createFieldTrialPlan('duel'),b=createFieldTrialPlan('duel');
+ for(const [plan,samples] of [[a,100],[b,101]]){
+  attach(plan[0],performanceReport('duel',{motionSamples:samples}));
+  plan[0].referenceSeconds=10;
+ }
+ assert.equal(compareDuelTrials(a,b).distances[0].continuous.bothTied,1);
+ attach(b[1],duelReport(50));
+ attach(a[1],duelReport(50,11));
+ const group=compareDuelTrials(a,b).distances[0];
+ assert.deepEqual([group.identicalReports,group.continuous.compared],[2,0]);
+});
+
+test('both duel readers reject private and malformed nested interval fields, even in ambiguous copies',()=>{
+ const a=createFieldTrialPlan('duel');
+ const speed={startOffsetMs:1000,endOffsetMs:2000,durationMs:1000,startAccuracyM:3,endAccuracyM:4};
+ const accel={startOffsetMs:1000,middleOffsetMs:2000,endOffsetMs:3000,previousSpeedMps:7,currentSpeedMps:8};
+ attach(a[0],performanceReport('duel',{peakSpeedInterval:speed,peakAccelerationInterval:accel}));
+ a[0].referenceSeconds=10;
+ for(const patch of [
+  {peakSpeedInterval:{...speed,latitude:0}},
+  {peakSpeedInterval:{...speed,startAccuracyM:-1}},
+  {peakSpeedInterval:{...speed,durationMs:0}},
+  {peakSpeedInterval:{startOffsetMs:1000,endOffsetMs:2000,userId:'synthetic'}},
+  {peakAccelerationInterval:{...accel,longitude:0}},
+  {peakAccelerationInterval:{...accel,previousSpeedMps:'synthetic'}},
+  {peakAccelerationInterval:{...accel,currentSpeedMps:-1}},
+  {peakAccelerationInterval:{startOffsetMs:1000,middleOffsetMs:2000,endOffsetMs:3000,raw:[0,0]}},
+ ]){
+  const b=structuredClone(a);
+  Object.assign(b[0].report.performance,patch);
+  assert.throws(()=>summarizeFieldTrials(b,'duel'),/Invalid duel performance evidence/);
+  assert.throws(()=>compareDuelTrials(a,b),/Invalid duel performance evidence/);
+  assert.throws(()=>compareDuelTrials(b,a),/Invalid duel performance evidence/);
+ }
 });

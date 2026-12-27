@@ -19,7 +19,7 @@ test('terminal export cannot use a previous run snapshot after a new start or sc
  const a=source.indexOf('const beginRun ='),b=source.indexOf('useEffect(() =>',a);
  assert.ok(a>=0&&b>a);
  assert.match(source.slice(a,b),/activeRef.current = first;\s*nativeTerminal\.current\?\.retireOrientation\(\);\s*nativeTerminal.current = null;\s*terminalReportRef.current = null;/);
- const c=source.indexOf('useLayoutEffect(() => {\n    lifetime.current.open();'),d=source.indexOf('}, [stopGps]);',c);
+ const c=source.indexOf('useLayoutEffect(() => {\n    lifetime.current.open();'),d=source.indexOf('}, [stopGps, user?.sessionSignal]);',c);
  assert.ok(c>=0&&d>c);
  assert.match(source.slice(c,d),/activeRef.current = null;\s*nativeTerminal\.current\?\.retireOrientation\(\);\s*nativeTerminal.current = null;\s*terminalReportRef.current = null;/);
 });

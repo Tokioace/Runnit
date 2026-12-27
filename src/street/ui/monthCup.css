@@ -1,0 +1,59 @@
+.account-dna .month-cup {
+  border-color:#a1eaff;
+  background:
+    radial-gradient(ellipse 32% 5px at 24% 0,#e5ffff,transparent),
+    radial-gradient(ellipse 38% 89px at 12% 55px,#009edcca,transparent),
+    linear-gradient(126deg,#54b9e8 0,#054472 20%,#032750 50%,#003665 89%,#087bb0);
+  overflow-wrap:anywhere;
+}
+.month-cup[data-earned] {border-color:var(--aero-lime)}
+.account-dna .month-cup > summary {
+  cursor:pointer;
+  display:grid;
+  grid-template-columns:clamp(62px,20vw,90px) minmax(0,1fr) 20px;
+  align-items:center;
+  gap:clamp(4px,2vw,13px);
+  padding:10px 8px;
+  border-radius:inherit;
+  text-decoration:none;
+  list-style:none;
+}
+.month-cup > summary::-webkit-details-marker {display:none}
+.month-cup summary:focus-visible {outline:3px solid var(--aero-lime);outline-offset:-3px}
+.mc-trophy {width:100%;height:auto;filter:drop-shadow(0 3px 3px #002056)}
+.mc-info {display:grid;gap:3px;line-height:1.15;text-shadow:0 1px 3px #001c3d}
+.mc-info strong {font:italic 940 clamp(1.19rem,5.7vw,1.65rem)/1 var(--aero-font);letter-spacing:-.02em}
+.mc-season {color:#b4f7ff;font-size:.81rem;font-weight:770}
+.mc-hint {font-size:.87rem;font-weight:620;text-wrap:pretty}
+.mc-track {display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;margin-block:2px}
+.mc-track b {font-size:.81rem;color:var(--aero-lime);font-variant-numeric:tabular-nums}
+.mc-track > span {display:flex;gap:3px;flex:1 0 52px;max-width:138px;transform:skewX(-20deg)}
+.mc-track i {
+  flex:1;height:9px;border-radius:2px;
+  background:linear-gradient(#001631,#00629b);border:1px solid #6ab3d7;
+}
+.mc-track i[data-lit] {background:var(--aero-press);border-color:#efffb4}
+.mc-chevron {color:var(--aero-cyan)}
+.month-cup[open] .mc-chevron {transform:rotate(180deg)}
+.mc-story {
+  padding:8px 14px 14px;
+  font-size:.94rem;
+  border-radius:0 0 var(--aero-radius) var(--aero-radius);
+  border-top:1px solid #6ddfff66;
+  background:#001b40cd;
+}
+.mc-story p b {margin-right:5px;color:#a6eeff}
+.mc-story h3 {margin-top:10px;font-weight:850;font-style:italic}
+.mc-story li {
+  display:flex;align-items:center;gap:6px;flex-wrap:wrap;
+  padding-block:6px;border-bottom:1px solid #6ddfff44;
+}
+.mc-story li svg {color:var(--aero-lime)}
+.mc-story li b {margin-left:auto;font-variant-numeric:tabular-nums}
+.mc-scope {font-size:.84rem;color:#c6ebff}
+.mc-story a {margin-top:5px;width:100%}
+@media (prefers-reduced-motion:no-preference) {
+  .mc-chevron {transition:transform var(--aero-motion)}
+  .month-cup[open] .mc-trophy {animation:mc-lift 420ms ease-out}
+  @keyframes mc-lift {50% {transform:translateY(-4px) rotate(-5deg)}}
+}

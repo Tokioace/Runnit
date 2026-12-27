@@ -1,13 +1,13 @@
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { getMusicPreferences, setMusicPreferences } from '../../lib/backgroundMusic';
 import { getEffectsVolume, setEffectsVolume } from '../../lib/arcadeRaceAudio';
 
-export default function AudioSettings() {
+export default function AudioSettings({track}: {track?:ReactNode} = {}) {
   const [music, setMusic] = useState(getMusicPreferences);
   const [effects, setEffects] = useState(getEffectsVolume);
   const update = (next: typeof music) => { setMusic(next); setMusicPreferences(next); };
   return <div className="rp-modal-form">
-    <label className="rp-privacy-switch"><span>Sound · Hintergrundmusik {music.enabled ? 'ON' : 'OFF'}</span>
+    <label className="rp-privacy-switch">{track??<span>Sound · Hintergrundmusik {music.enabled ? 'ON' : 'OFF'}</span>}
       <input type="checkbox" aria-label="Hintergrundmusik" checked={music.enabled} onChange={event => update({ ...music, enabled: event.currentTarget.checked })} />
     </label>
     {music.enabled && <label>Musiklautstärke · {Math.round(music.volume * 100)} %

@@ -8,6 +8,7 @@ export function createDuelRecoveryQueue(task:()=>Promise<void>){
  const queue = createFinishRefresh(task, () => {});
  return {
   request:()=>{void queue.refresh(true);},
+  requestAndWait:queue.refreshAndWait,
   poll:()=>{void queue.refresh();},
   close:queue.close,
  };

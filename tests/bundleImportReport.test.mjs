@@ -1,10 +1,53 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { summarizeBundle, assertDeferredScreens } from '../scripts/bundle-import-report.mjs';
+import { readFileSync } from 'node:fs';
+import { summarizeBundle, assertDeferredScreens, assertRunnerBundle, runnerWorkerPlugins } from '../scripts/bundle-import-report.mjs';
 
 const chunk = (fileName, options = {}) => ({
   type: 'chunk', fileName, code: 'abc', isEntry: false,
   imports: [], dynamicImports: [], modules: {}, ...options,
+});
+
+const motion = '/private/build/src/street/motion/';
+const moduleChunk = (id, renderedLength = 1) =>
+  chunk('lazy.js', { modules: { [id]: { renderedLength } } });
+const runners = {
+  creator: moduleChunk(motion + 'studio/athleteView.ts'),
+  replay: moduleChunk('C:\\work\\src\\street\\motion\\studio\\teamReplay.ts?import'),
+};
+
+test('regular and isolated app builds require executable RCB2 Creator and replay modules', () => {
+  for (const config of ['vite.config.ts', 'vite.street.ts']) {
+    const source = readFileSync(new URL('../' + config, import.meta.url), 'utf8');
+    assert.match(source, /generateBundle\([^)]*\)\s*\{[^}]*assertRunnerBundle\(bundle\)/);
+    assert.match(source, /worker:\s*\{\s*plugins:\s*runnerWorkerPlugins\s*\}/);
+  }
+  assert.doesNotThrow(() => assertRunnerBundle(runners));
+  for (const [part, name] of [['creator', 'athleteView'], ['replay', 'teamReplay']]) {
+    const id = motion + 'studio/' + name + '.ts';
+    for (const replacement of [
+      chunk('empty.js'), moduleChunk(id, 0), moduleChunk(id + '?raw'), moduleChunk(id + '?url'),
+    ]) {
+      assert.throws(() => assertRunnerBundle({ ...runners, [part]: replacement }),
+        { message: 'Missing RCB2 runner module: studio/' + name + '.ts' });
+    }
+  }
+});
+
+test('neither a lazy chunk nor a separately built worker can restore a legacy body', () => {
+  const [worker] = runnerWorkerPlugins();
+  assert.doesNotThrow(() => worker.generateBundle({}, { sound: moduleChunk(motion + 'stadiumWorker.ts') }));
+  for (const name of [
+    'studio/renderer.ts', 'studio/mesh.ts', 'studio/profileReplay.ts',
+    'studio/profileStadium.ts', 'studio/replayHead.ts', 'Sprinter.tsx',
+  ]) {
+    const id = (motion + name).replaceAll('/', '\\') + '?private';
+    const legacy = moduleChunk(id);
+    const error = { message: 'Legacy runner in app bundle: ' + name };
+    assert.throws(() => assertRunnerBundle({ ...runners, legacy }), error);
+    assert.throws(() => worker.generateBundle({}, { legacy }), error);
+    assert.doesNotThrow(() => assertRunnerBundle({ ...runners, removed: moduleChunk(id, 0) }));
+  }
 });
 
 test('bundle report counts the transitive static entry closure once, including cycles', () => {

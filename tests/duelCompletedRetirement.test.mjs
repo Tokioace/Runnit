@@ -12,7 +12,7 @@ test('confirmed completion retires matched transitions even before the result is
 test('Ready checks account, active duel and terminal state before and after the RPC',()=>{
  const ready=map.slice(map.indexOf('const confirmMatchReady ='),map.indexOf('// Joining and starting races'));
  assert.match(ready,/finishAccountRef.current === authUser.id &&\s*activeDuelIdRef.current === matchedDuel.id &&\s*!endedDuelIdsRef.current.has\(matchedDuel.id\) &&\s*!completedDuelIdsRef.current.has\(matchedDuel.id\)/);
- assert.match(ready,/if \(!stillCurrent\(\)\) return;[\s\S]*await readyForDuel\(supabase, matchedDuel.id\);\s*if \(!stillCurrent\(\)\) return;/);
+ assert.match(ready,/if \(!stillCurrent\(\)\) return;[\s\S]*await requestDuelAccess\(authUser\);\s*if \(!stillCurrent\(\)\) return;\s*attempted = true;\s*const \{ data, error \} = await readyForDuel\(supabase, matchedDuel\.id, access\);\s*if \(!stillCurrent\(\)\) return;/);
  assert.match(ready,/if \(stillCurrent\(\)\) setReadyError/);
 });
 test('Ready shares the local write gate and always releases it',()=>{

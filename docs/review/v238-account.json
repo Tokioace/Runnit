@@ -1,0 +1,30 @@
+{
+  "schema": "runnit-ios-account-v2",
+  "commit": "b2404a5a091fef53baf32c284d491473cafdb923",
+  "mode": "offline",
+  "sourceCommit": "42b5e79ab4439a0a3bd2f7c7eb74814665fe76c5",
+  "sessionFrom951": true,
+  "archive75": true,
+  "sessionRestored": true,
+  "logout": true,
+  "screens": [
+    {
+      "surface": "account-home",
+      "width": 1206,
+      "height": 2622,
+      "sha256": "b375fa8de4435105305cbbe3e59b17ae0c395cdaa3cec6be550131ee094646d6"
+    },
+    {
+      "surface": "account-sprint",
+      "width": 1206,
+      "height": 2622,
+      "sha256": "0d2d7c05af1de541a4235c0d17fda16c0b61de8f1d726fe8e303b06033b66e85"
+    },
+    {
+      "surface": "account-profile",
+      "width": 1206,
+      "height": 2622,
+      "sha256": "6840624a50e09845c6f8be7a263289d91ab56d167cdb5c3b2aa9f9ad7a9bd8d9"
+    }
+  ]
+}

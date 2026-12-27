@@ -30,6 +30,7 @@ export function removeRaceById<T extends IdentifiedRace>(previous: T[], id: stri
  * Null and undefined deliberately remain distinct for nullable fields. */
 type DiscoveryRaceSnapshot = IdentifiedRace & {
   hostUsername?: string;
+  reservedPost?: number;
   distanceMeters?: number;
   location?: { lat: number; lng: number } | null;
   createdAt?: string | null;
@@ -42,6 +43,7 @@ function sameRaceSnapshot(old: DiscoveryRaceSnapshot, updated: DiscoveryRaceSnap
   return old.id === updated.id &&
     old.hostUserId === updated.hostUserId &&
     old.hostUsername === updated.hostUsername &&
+    old.reservedPost === updated.reservedPost &&
     Object.is(old.distanceMeters, updated.distanceMeters) &&
     (old.location === updated.location || (!!old.location && !!updated.location &&
       Object.is(old.location.lat, updated.location.lat) &&

@@ -51,7 +51,7 @@ test('save checks original measurement and server identity, reset cannot race a 
  assert.match(save,/const isCurrent = measurementCurrent.current/);
  assert.match(save,/confirmMutationIdentity\(user.id, assertCurrent/);
  assert.match(save,/supabase.auth.getUser\(\)/);
- assert.match(save,/assertCurrent\(\);\s*const \{ data, error: saveError \} = await supabase.auth.updateUser/);
+ assert.match(save,/assertCurrent\(\);\s*const \{ data, error: saveError \} = await accountAuthTransport\.run\(user\.id, user\.sessionSignal, assertCurrent,\s*\(\) => supabase\.auth\.updateUser/);
  assert.match(save,/assertCurrent\(\);\s*if \(saveError \|\| data.user\?\.id !== user.id\)/);
  assert.match(s,/const reset = \(\) => \{\s*if \(!lifetime.current.isActive\(\) \|\| pendingRef.current\) return/);
 });

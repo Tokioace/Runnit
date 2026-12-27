@@ -36,8 +36,8 @@ test('optional lobby nickname errors, malformed rows and retired requests cannot
  const retired=setup({data:[{id:'host',username:'Host'}],error:null});
  await retired.read(false);assert.deepEqual(retired.published,[{}]);
  assert.ok(source.includes('}, [matchedDuel?.id, matchedDuel?.hostUserId, matchedDuel?.challengerUserId, authUser?.id]);'));
- assert.ok(source.includes("matchedNames[matchedDuel.hostUserId] || 'HOST'"));
- assert.ok(source.includes("matchedNames[matchedDuel.challengerUserId] || 'CHALLENGER'"));
+ assert.ok(source.includes("matchedNames[matchedDuel.hostUserId] || (street ? 'Rivale' : 'HOST')"));
+ assert.ok(source.includes("matchedNames[matchedDuel.challengerUserId] || (street ? 'Rivale' : 'CHALLENGER')"));
 });
 
 test('stalled lobby nickname reads settle on timeout or retirement without publishing late names',async()=>{

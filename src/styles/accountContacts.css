@@ -1,0 +1,25 @@
+.account-contacts {padding-bottom:calc(90px + env(safe-area-inset-bottom,0px))}
+.account-contacts .ar-contact {padding:10px 0;border-top:1px solid #96ddff66}
+.account-contacts .ar-contact .soc-line {border:0;padding:0 0 8px}
+.account-contacts .ar-contact .sr-crest {width:46px;aspect-ratio:1;flex:none;border:1px solid var(--team);border-radius:50%}
+.account-contacts .ar-contact bdi {font-weight:850;font-style:italic;font-size:1.1rem;overflow-wrap:anywhere}
+.account-contacts .ar-contact .soc-grow small {display:block;white-space:normal}
+.account-contacts .ar-contact[data-state=incoming] small {color:var(--aero-lime)}
+.account-contacts .ar-contact .soc-tools {display:flex;flex-wrap:wrap;gap:6px}
+.account-contacts .ar-contact .soc-tools button {min-height:44px;flex:1 1 auto;padding-inline:10px;font-size:.91rem}
+.account-contacts .ar-contact [role=group] p {margin-bottom:10px;font-size:.96rem;line-height:1.35}
+.account-contacts .ar-contact-list button:disabled {opacity:.6}
+.account-contacts .ar-inbox {display:grid;justify-items:end;gap:4px;flex:none;font-size:.84rem;font-weight:850;font-style:italic}
+.account-contacts .ar-inbox strong {padding:3px 9px;border-radius:12px 5px;background:var(--aero-press);color:#03182e}
+.account-contacts .ar-inbox span {color:var(--aero-lime)}
+
+/* Keep four inbox filters in balanced pairs on narrow screens. */
+.account-contacts .ar-contact-list .soc-tabs {
+  margin:8px 0 12px;
+}
+.account-contacts .ar-contact-list .soc-tabs button {min-width:44px}
+@media (max-width:380px) {
+  .account-contacts .ar-contact-list .soc-tabs:has(> :nth-child(4)) {
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+}

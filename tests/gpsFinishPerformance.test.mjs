@@ -146,7 +146,7 @@ test('stationary adjacent speed is measured zero, not missing evidence',()=>{
 
 test('both race modes share the GPS acceleration support window; IMU context stays local', async()=>{
  const {DuelMotionCapture}=await import('../src/lib/duelMotionEvidence.ts');
- for(const target of [50,75,100]){
+ for(const target of [50,60,100]){
   let ghost=createGpsSprint(target,start),duel=createDuelGpsMeasurement(target,start,null);
   for(const [m,t] of [[0,0],[2,1000],[11,2000],[20,3000]]){
    const sample=fix(m,t);
@@ -173,7 +173,7 @@ test('both race modes share the GPS acceleration support window; IMU context sta
 });
 
 test('Ghost and duel export identical local peak uncertainty and neighbors for all distances',()=>{
- for(const target of [50,75,100]){
+ for(const target of [50,60,100]){
   for(const accuracy of [1,6]){
    let ghost=createGpsSprint(target,start), duel=createDuelGpsMeasurement(target,start,null);
    const apply=(m,t)=>{
@@ -202,7 +202,7 @@ test('Ghost terminal summary preserves the shared peak speed without double roun
  const {performanceHistory}=await import('../src/lib/performanceHistory.ts');
  const {matchesGhostSave}=await import('../src/lib/ghostSaveResponse.ts');
  const at='2026-11-20T10:00:00Z', now=Date.parse('2026-11-28T00:00:00Z');
- for(const target of [50,75,100]){
+ for(const target of [50,60,100]){
   let ghost=createGpsSprint(target,start), duel=createDuelGpsMeasurement(target,start,null);
   const apply=(m,t)=>{
    const sample=fix(m,t);

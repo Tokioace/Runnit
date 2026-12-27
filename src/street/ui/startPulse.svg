@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 88" fill="none">
+  <defs>
+    <linearGradient id="tape">
+      <stop stop-color="#1f83ff" stop-opacity="0"/>
+      <stop offset=".18" stop-color="#28f1ff"/>
+      <stop offset=".32" stop-color="#c1fbff"/>
+      <stop offset=".5" stop-color="#2f86ff" stop-opacity="0"/>
+      <stop offset=".75" stop-color="#d3fbff"/>
+      <stop offset=".93" stop-color="#1cb7ff"/>
+      <stop offset="1" stop-color="#2e6aff" stop-opacity="0"/>
+    </linearGradient>
+    <path id="signal" d="M0 45h32l7-1 6 3 4-6 4 9 2-17 3 26 5-51 4 67 5-39 3 20 3-10 3-4 3 3h7l4-16 3 36 4-53 4 62 4-37 4 12 4-6 5 4 3-4 8 2h138l7-5 5 8 7-14 3 21 5-43 5 64 6-37 5 10 5-7 5 3h7l4-10 3 20 3-13 3 2 4-36 4 66 6-50 3 35 4-20 5 8 6-2h49"/>
+  </defs>
+  <g stroke="url(#tape)" stroke-linejoin="round">
+    <path d="M0 45h420" stroke-width="8" opacity=".2"/>
+    <use href="#signal" stroke-width="5" opacity=".18"/>
+    <use href="#signal" stroke-width="1.7"/>
+    <path d="M0 45h420"/>
+  </g>
+</svg>

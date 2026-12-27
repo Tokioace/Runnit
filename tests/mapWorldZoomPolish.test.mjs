@@ -30,7 +30,19 @@ test('local list keeps its truthful nearby title, even after distant map zoom', 
   assert.deepEqual(mapHeadingForCamera(camera(1.8, 35.7, 139.7), 'Backnang', true, 'list'),
     {title:'RENNEN IN DEINER NÄHE', subtitle:'Backnang'});
   assert.equal(mapHeadingForCamera(camera(17), null, false, 'list').subtitle,
-    'Standort für genaue Entfernungen aktivieren');
+    'GPS für Entfernungen aktivieren');
+});
+
+test('a silent watch keeps the last known map position distinct from a current fix', () => {
+  for (const [zoom,view] of [[16,'map'],[2,'list']])
+    assert.equal(mapHeadingForCamera(camera(zoom),'Backnang',true,view,true).subtitle,
+      'Ab letztem GPS-Punkt');
+  assert.equal(mapHeadingForCamera(camera(2),'Backnang',true,'map',true).subtitle,'Weltübersicht');
+});
+
+test('a provisional location preserves the scale of the heading during a pan', () => {
+  assert.equal(mapHeadingForCamera(camera(16),null,false,'map',false,true).subtitle,'Warte auf aktuelles GPS');
+  assert.equal(mapHeadingForCamera(camera(2),null,false,'map',false,true).subtitle,'Weltübersicht');
 });
 
 test('camera events update the heading without reinitializing MapLibre on every gesture', () => {
@@ -42,13 +54,15 @@ test('camera events update the heading without reinitializing MapLibre on every 
   assert.match(map, /callbacks\.current\.onCameraChange\(\{ zoom: map\.getZoom\(\), lat: center\.lat, lng: center\.lng \}\)/);
   assert.match(screen, /onCameraChange=\{setMapCamera\}/);
   assert.match(screen, /camera=\{mapCamera\}/);
-  assert.match(chrome, /const heading = mapHeadingForCamera\(camera, cityName, hasGps, view\)/);
-  assert.match(chrome, /<h1>\{heading\.title\}<\/h1>/);
-  assert.match(chrome, /<p>\{heading\.subtitle\}<\/p>/);
+  assert.match(chrome, /const heading = mapHeadingForCamera\(camera, cityName, hasGps, view, lastPosition, awaitingGps\)/);
+  assert.match(chrome, /const title=conflicting\?.*privatePeer\?'Privates Duell':heading\.title;/);
+  assert.match(chrome, /const subtitle=conflicting\?.*privatePeer\?'Mit '\+privatePeer:heading\.subtitle;/);
+  assert.match(chrome, /<h1>\{title\}<\/h1>/);
+  assert.match(chrome, /<p>\{subtitle\}<\/p>/);
 });
 
 test('world border glow is dimmer than regional border emphasis', () => {
-  const map = read('src/components/map/ArcadeMapLibreView.tsx');
+  const map = read('src/lib/mapDaylight.ts');
   assert.match(map, /name === 'boundary_2'/);
   assert.match(map, /0, 0\.65, 2, 0\.9, 4, 1\.25, 7, 1\.65/);
   assert.match(map, /0, 0\.34, 2, 0\.48, 4, 0\.66, 7, 0\.88/);
@@ -59,7 +73,7 @@ test('world border glow is dimmer than regional border emphasis', () => {
 });
 
 test('far-away landcover and roads lose contrast without harming street zoom', () => {
-  const map = read('src/components/map/ArcadeMapLibreView.tsx');
+  const map = read('src/lib/mapDaylight.ts');
   assert.match(map, /name === 'natural_earth'/);
   assert.match(map, /0, 0\.035, 3, 0\.03, 6, 0\.01/);
   assert.match(map, /name === 'park_outline'/);

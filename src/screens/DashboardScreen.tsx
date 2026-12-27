@@ -1,40 +1,62 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Bell, ChevronRight, Flag, Play, RefreshCw, Swords, Target, Timer, Trophy, UserRound, X, Zap } from 'lucide-react';
+import { useRivalInbox } from '../hooks/useRivalInbox';
+import { SPRINT_DISTANCES } from '../lib/sprintDistance.ts';
+import { useMemo, useState } from 'react';
+import { HomeView } from '../street/ui/Home';
+import { accountSprintProfile, homeTraining } from '../lib/accountSprintProfile';
+import { createHomeStandingsLoader } from '../db/homeStandings';
+import { supabase } from '../lib/supabaseClient';
+import Nav from '../street/ui/Nav';
+import { Link, useSearchParams } from 'react-router-dom';
+import { Bell, Play, UserRound, X, ChevronRight, Flag, RefreshCw, Swords, Target, Timer, Trophy, Zap } from 'lucide-react';
 import BottomNav from '../components/ui/BottomNav';
 import { useRunnerHistory } from '../hooks/useRunnerHistory';
+import type { SelectSolo } from '../hooks/useSoloComparison';
 import { formatRaceTime } from '../lib/runnerHistory';
 import { nextWinMilestone } from '../lib/homeMilestones';
 import '../styles/homeShowcase.css';
+import '../street/ui/aero.css';
+import '../street/ui/home.css';
+import '../street/street.css';
+import '../street/motion/motion.css';
 
-type DashboardProps = { displayName?: string | null; userId?: string | null };
+type DashboardProps = { displayName?: string | null; userId?: string | null; sessionSignal?: AbortSignal; selectSolo?: SelectSolo };
 
-const RECORD_DISTANCES = [50, 75, 100] as const;
+
 const formatDate = (date: string) => {
   const parsed = new Date(date);
   return Number.isFinite(parsed.getTime()) ? parsed.toLocaleDateString('de-DE') : '—';
 };
 
-export default function DashboardScreen({ displayName, userId }: DashboardProps) {
-  const { races, totals, loading, error, refresh } = useRunnerHistory(userId);
+export default function DashboardScreen({ displayName, userId, sessionSignal, selectSolo }: DashboardProps) {
+  const accountStandings = useMemo(() => createHomeStandingsLoader(supabase),[]);
+  const { races, totals, ghostSessions, now, loading, error, refresh } = useRunnerHistory(userId, false, sessionSignal, 'times');
+
   const [messagesOpen, setMessagesOpen] = useState(false);
-  const name = displayName?.trim() || (userId ? 'RUNNER' : 'GAST');
+  const name = userId ? displayName?.trim() || 'RUNNER' : 'GAST';
   const ready = Boolean(userId) && !loading && !error;
   const completed = races.find(race => race.completed) ?? null;
-  const pendingCount = races.filter(race => !race.completed).length;
+  const pendingCount = races.filter(race => !race.completed && !race.archivedPersonal).length;
+  const [params] = useSearchParams();
+  const inbox=useRivalInbox(userId ?? undefined,sessionSignal,'summary',params.get('classic')!=='1');
+  const alerts=inbox ? inbox.requests+inbox.plans+inbox.unread : undefined;
+  const snapshot = useMemo(() => ready ? {
+    nowMs:now.getTime(),profile:accountSprintProfile(races,ghostSessions,now.getTime(),sessionSignal),
+    training:homeTraining(races,ghostSessions,now.getTime()),
+  } : undefined,
+    [ready,races,ghostSessions,now,sessionSignal]);
   const wins = ready ? totals.wins : null;
   const duels = ready ? totals.completedDuels : null;
   const milestone = nextWinMilestone(totals.wins);
   const bestTimes = {
     50: ready ? totals.best50Ms : null,
-    75: ready ? totals.best75Ms : null,
+    60: ready ? totals.best60Ms : null,
     100: ready ? totals.best100Ms : null,
   };
   const outcome = completed?.outcome === 'won' ? 'SIEG'
     : completed?.outcome === 'lost' ? 'NIEDERLAGE'
       : completed?.outcome === 'tie' ? 'REMIS' : 'ABGESCHLOSSEN';
 
-  return (
+  if (params.get('classic') === '1') return (
     <main className="runnit-game-home runnit-showcase-home min-h-[100dvh] w-full overflow-x-clip text-white">
       <div className="runnit-showcase-stage">
         <header className="runnit-showcase-hero" aria-label="RUNNIT Home">
@@ -127,7 +149,7 @@ export default function DashboardScreen({ displayName, userId }: DashboardProps)
             <Link to="/leaderboard?tab=records">ALLE REKORDE <span aria-hidden="true">»</span></Link>
           </div>
           <div className="runnit-showcase-record-grid">
-            {RECORD_DISTANCES.map(distance => (
+            {SPRINT_DISTANCES.map(distance => (
               <Link to="/leaderboard?tab=records" key={distance} className={'runnit-showcase-record ' + (bestTimes[distance] != null ? 'has-record' : '')}
                 aria-label={distance + ' Meter Bestzeit: ' + formatRaceTime(bestTimes[distance])}>
                 <small>{distance} M</small>
@@ -141,4 +163,10 @@ export default function DashboardScreen({ displayName, userId }: DashboardProps)
       <BottomNav />
     </main>
   );
+
+  return <>
+    <HomeView key={userId ?? 'guest'} userId={userId ?? undefined} name={name} account snapshot={snapshot} accountAlerts={alerts}
+      failed={!!error} refresh={refresh} load={accountStandings} sessionSignal={sessionSignal} selectSolo={selectSolo}/>
+    <Nav userId={userId ?? undefined} account/>
+  </>;
 }

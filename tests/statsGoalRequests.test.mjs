@@ -131,7 +131,7 @@ test('goal recovery reuses guarded refresh on visible focus, reconnect and visib
   const target=prefix=>({addEventListener:(name,fn)=>listeners.set(prefix+name,fn),removeEventListener:(name,fn)=>{assert.equal(listeners.get(prefix+name),fn);listeners.delete(prefix+name);}});
   const window=target('w:'),document={...target('d:'),visibilityState:'visible'};
   let cleanup;
-  new Function('useEffect','userId','window','document','refresh','subscribeVisibleRefresh',src.slice(start,end))(fn=>{cleanup=fn();},userId,window,document,refresh,(fn,w,d)=>subscribeVisibleRefresh(fn,w,d,()=>100));
+  new Function('useEffect','userId','window','document','refresh','subscribeVisibleRefresh',src.slice(start,end))(fn=>{cleanup=fn();},userId,window,document,refresh,(fn,w,d)=>subscribeVisibleRefresh(fn,w,d,{now:()=>100}));
   if(!userId){assert.equal(listeners.size,0);assert.equal(cleanup,undefined);continue;}
   assert.deepEqual([...listeners.keys()],['w:focus','w:online','d:visibilitychange']);
   listeners.get('w:focus')();listeners.get('d:visibilitychange')();assert.equal(revision,1);

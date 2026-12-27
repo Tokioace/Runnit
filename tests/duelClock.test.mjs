@@ -1,7 +1,8 @@
 import test from 'node:test';
+import { duelStartWindowFor } from '../src/lib/duelStartLatch.ts';
 import { raceMonotonicElapsedMs } from '../src/lib/raceClockIntegrity.ts';
 import assert from 'node:assert/strict';
-import { estimateDuelClock, duelServerNow, sampleDuelClock, requestDuelClock, fetchDuelClock, duelMonotonicDeadline, duelClockDiscontinuous } from '../src/lib/duelClock.ts';
+import { estimateDuelClock, duelServerNow, sampleDuelClock, requestDuelClock, fetchDuelClock, watchDuelClock, duelMonotonicDeadline, duelClockDiscontinuous } from '../src/lib/duelClock.ts';
 
 test('independent monotonic origins converge on the same server clock', () => {
   const epoch = 1800000000000;
@@ -112,15 +113,147 @@ test('deadline conversion rejects stale calibration and preserves missed starts'
   assert.equal(duelMonotonicDeadline(sample, 101000, 2010), 1010);
 });
 
-test('lobby calibration is scoped to account and duel and cancels on cleanup', async () => {
+// Exercise the actual MapScreen effect with the normal RPC adapter and a
+// frozen monotonic clock, including transports that ignore cancellation.
+const flush = () => new Promise(resolve => setImmediate(resolve));
+async function lobbyClock(t) {
   const {readFileSync} = await import('node:fs');
+  const {isSprintDistance} = await import('../src/lib/sprintDistance.ts');
   const source = readFileSync(new URL('../src/screens/MapScreen.tsx', import.meta.url), 'utf8');
   const block = source.slice(source.indexOf('// Calibrate only while'), source.indexOf('// Display only profile nicknames'));
-  assert.match(block, /matchedDuel.startAt !== null/);
-  assert.match(block, /fetchDuelClock\(supabase, controller.signal\)/);
-  assert.match(block, /finishAccountRef.current !== accountId/);
-  assert.match(block, /activeDuelIdRef.current !== duelId/);
-  assert.match(block, /controller.abort\(\)/);
+  const bind = new Function('useEffect', 'authUser', 'matchedDuel', 'watchDuelClock', 'supabase',
+    'finishAccountRef', 'activeDuelIdRef', 'lobbyClockRef', 'setClockWarning', 'street',
+    'isSprintDistance', 'duelMonotonicDeadline', block);
+  t.mock.method(performance, 'now', () => 1000);
+  t.mock.timers.enable({apis:['setInterval']});
+  globalThis.window = Object.assign(new EventTarget(), {setInterval, clearInterval});
+  globalThis.document = Object.assign(new EventTarget(), {visibilityState:'visible'});
+  t.after(() => { delete globalThis.window; delete globalThis.document; });
+  const session = new AbortController();
+  const f = {
+    session, clock:{current:null}, account:{current:'a'}, duel:{current:'d'}, calls:[], warnings:[],
+    reply:async () => ({data:1800000000000, error:null}),
+    visible(state) {
+      document.visibilityState = state;
+      document.dispatchEvent(new Event('visibilitychange'));
+    },
+    page(name) { window.dispatchEvent(new Event(name)); },
+  };
+  const client = {rpc:() => ({abortSignal(signal) { f.calls.push(signal); return f.reply(); }})};
+  const mount = startAt => bind(effect => { f.close = effect(); }, {id:'a', sessionSignal:session.signal},
+    {id:'d', startAt, targetDistanceM:60}, watchDuelClock, client, f.account, f.duel, f.clock,
+    warning => f.warnings.push(warning), false, isSprintDistance, duelMonotonicDeadline);
+  mount('2026-01-01T00:00:00Z');
+  assert.equal(f.close, undefined);
+  f.warnings.length = 0;
+  mount(null);
+  await flush();
+  assert.equal(f.calls.length, 3);
+  assert.equal(f.clock.current.sample.anchorServerMs, 1800000000000);
+  return f;
+}
+
+test('pagehide retires a partial calibration until pageshow, even if visibility stays visible', async t => {
+  const f = await lobbyClock(t);
+  const old = Promise.withResolvers(), fresh = Promise.withResolvers();
+  f.reply = () => f.calls.length === 4 ? {data:1800000000010} : old.promise;
+  t.mock.timers.tick(30000);
+  await flush();
+  assert.equal(f.calls.length, 5);
+  f.page('pagehide');
+  assert.equal(f.calls.at(-1).aborted, true);
+  assert.equal(f.clock.current, null);
+  f.visible('visible');
+  t.mock.timers.tick(30000);
+  await flush();
+  assert.equal(f.calls.length, 5);
+  f.reply = () => fresh.promise;
+  f.page('pageshow');
+  f.visible('visible');
+  old.resolve({data:1800000000011});
+  await flush();
+  t.mock.timers.tick(30000);
+  await flush();
+  assert.equal(f.calls.length, 6);
+  assert.equal(f.clock.current, null);
+  assert.deepEqual(f.warnings, [null,null]);
+  fresh.resolve({data:1800000900000});
+  await flush();
+  assert.equal(f.calls.length, 8);
+  assert.equal(f.clock.current.sample.anchorServerMs, 1800000900000);
+  f.close();
+  assert.equal(f.clock.current, null);
+  f.page('pageshow');
+  f.visible('visible');
+  t.mock.timers.tick(30000);
+  await flush();
+  assert.equal(f.calls.length, 8);
+});
+
+test('failed polling preserves a fresh clock, but hidden pages must recalibrate before reuse', async t => {
+  const f = await lobbyClock(t);
+  const prior = f.clock.current;
+  f.reply = async () => ({data:null, error:'offline'});
+  t.mock.timers.tick(30000);
+  await flush();
+  assert.equal(f.clock.current, prior);
+  assert.equal(f.warnings.at(-1), null);
+  const delayed = Promise.withResolvers();
+  f.reply = () => delayed.promise;
+  f.visible('visible');
+  await flush();
+  f.visible('hidden');
+  assert.equal(f.calls.at(-1).aborted, true);
+  assert.equal(f.clock.current, null);
+  f.page('pagehide');
+  f.page('pageshow');
+  await flush();
+  assert.equal(f.calls.length, 7);
+  f.reply = async () => ({data:null, error:'offline'});
+  f.visible('visible');
+  await flush();
+  assert.deepEqual(f.warnings.at(-1), {accountId:'a', duelId:'d'});
+  delayed.resolve({data:1800000000001});
+  await flush();
+  assert.equal(f.clock.current, null);
+  f.reply = async () => ({data:1800000900000});
+  f.visible('visible');
+  await flush();
+  assert.equal(f.warnings.at(-1), null);
+  assert.equal(f.clock.current.sample.anchorServerMs, 1800000900000);
+  f.close();
+});
+
+test('account, duel and login changes retire lobby clock results', async t => {
+  const f = await lobbyClock(t);
+  f.visible('hidden');
+  f.account.current = 'other';
+  f.visible('visible');
+  await flush();
+  f.account.current = 'a';
+  f.duel.current = 'other';
+  t.mock.timers.tick(30000);
+  await flush();
+  assert.equal(f.clock.current, null);
+  f.duel.current = 'd';
+  const delayed = Promise.withResolvers();
+  f.reply = () => delayed.promise;
+  t.mock.timers.tick(30000);
+  await flush();
+  f.session.abort();
+  assert.equal(f.calls.at(-1).aborted, true);
+  delayed.resolve({data:1800000000001});
+  f.page('pageshow');
+  t.mock.timers.tick(30000);
+  await flush();
+  assert.equal(f.calls.length, 10);
+  assert.deepEqual(f.warnings, [null,null]);
+  assert.equal(f.clock.current, null);
+  // React cleanup of the retired session must not clear its replacement.
+  const replacement = {accountId:'a', duelId:'d', sample:estimateDuelClock(0,0,1800000900000)};
+  f.clock.current = replacement;
+  f.close();
+  assert.equal(f.clock.current, replacement);
 });
 
 test('duel measurement epoch is separate from persisted server start', async () => {
@@ -136,19 +269,9 @@ test('calibrated countdown and measurement share the same local start', async ()
   const {readFileSync} = await import('node:fs');
   const source = readFileSync(new URL('../src/screens/MapScreen.tsx', import.meta.url), 'utf8');
   assert.ok(source.includes('calibration.duelId === row.id'));
-  assert.ok(source.includes('calibratedDeadline === null ? serverStart : localNow + (deadline - monoNow)'));
+  assert.ok(source.includes('startWindow.observe(row.id, serverStart, calibratedDeadline, localNow, monoNow)'));
   assert.ok(source.includes('startsAt={matchOverlay.measurementStartedAt ?? matchOverlay.startsAt}'));
   assert.ok(source.includes('startedAt: race.startsAt, measurementStartedAt: handoffWall + (deadline - handoffMono)'));
-});
-
-test('lobby refresh avoids overlapping requests and cleans up timer and visibility listener', async () => {
-  const {readFileSync} = await import('node:fs');
-  const source = readFileSync(new URL('../src/screens/MapScreen.tsx', import.meta.url), 'utf8');
-  const block = source.slice(source.indexOf('// Calibrate only while'), source.indexOf('// Display only profile nicknames'));
-  assert.match(block, /if \(refreshing \|\| controller.signal.aborted/);
-  assert.match(block, /if \(sample\) lobbyClockRef.current/);
-  assert.match(block, /window.clearInterval\(timer\)/);
-  assert.match(block, /document.removeEventListener\('visibilitychange', onVisible\)/);
 });
 
 test('calibrated countdown uses monotonic deadline and preserves legacy fallback', async () => {
@@ -162,7 +285,7 @@ test('calibrated countdown uses monotonic deadline and preserves legacy fallback
 test('GO recovery uses monotonic time for calibrated and fallback deadlines', async () => {
  const {readFileSync} = await import('node:fs');
  const source = readFileSync(new URL('../src/screens/MapScreen.tsx', import.meta.url), 'utf8');
- assert.ok(source.includes('const deadline = calibratedDeadline ?? (monoNow + (serverStart - localNow))'));
+ assert.ok(source.includes('startWindow.expired(handoffWall, handoffMono)'));
  assert.ok(source.includes('isDuelStartRecoverable(deadline, handoffMono)'));
 });
 
@@ -264,7 +387,7 @@ test('both race modes check clock integrity during sensor silence using existing
 test('duel GO rejects countdown clock jumps before either calibrated or fallback handoff', async () => {
   const {readFileSync} = await import('node:fs');
   const map = readFileSync(new URL('../src/screens/MapScreen.tsx', import.meta.url), 'utf8');
-  assert.ok(map.includes('clockEpochOffsetMs: localNow - monoNow'));
+  assert.ok(map.includes('monotonicDeadline: deadline, clockEpochOffsetMs, lobby:'));
   assert.ok(map.includes('clockEpochOffsetMs: wallNow - monoNow'));
   const handoff = map.slice(map.indexOf('const handoffWall = Date.now()'), map.indexOf('{race.status === \'running\' && authUser'));
   assert.ok(handoff.includes('const clockChanged = duelClockDiscontinuous(matchOverlay.clockEpochOffsetMs, handoffWall, handoffMono)'));
@@ -325,7 +448,7 @@ test('Ghost existing timer uses one monotonic observation for guard and live dis
   const body=source.slice(timerStart+marker.length,timerEnd);
   const tick=new Function('isGpsLive','phaseRef','Date','performance','monotonicStartRef','stopAtDurationLimit','setLiveElapsedMs','raceMonotonicElapsedMs',body);
   const wall=1800000000000, start=5000;
-  for(const distance of [50,75,100]){
+  for(const distance of [50,60,100]){
     let live=true, phase='running', updates=[], stopped=0;
     const startRef={current:start};
     for(const [delta,drift] of [[100,0],[175,1000],[250,-100],[325,250],[400,1001]]){
@@ -358,23 +481,73 @@ test('Ghost existing timer uses one monotonic observation for guard and live dis
   assert.ok(source.includes('ghostSummary(state, finalSteps,'));
 });
 
-test('calibrated, missing and stale server calibration keep a fixed GO across small wall corrections', async () => {
+async function mapDuelClockSteps() {
  const {readFileSync}=await import('node:fs');
  const {isDuelStartRecoverable}=await import('../src/lib/duelStartLatch.ts');
  const source=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8');
  const start=source.indexOf('const calibratedDeadline =');
- const end=source.indexOf('if (isDuelStartRecoverable(deadline, monoNow)',start);
+ const end=source.indexOf('if (eligible &&',start);
  assert.ok(start>=0&&end>start);
- const admit=new Function('calibration','authUser','row','serverStart','monoNow','localNow','duelMonotonicDeadline',source.slice(start,end)+'return {deadline,measurementStartedAt};');
+ const admission=new Function('startWindow','calibration','authUser','row','serverStart','monoNow','localNow','duelMonotonicDeadline',source.slice(start,end)+'return {calibratedDeadline,deadline,measurementStartedAt};');
+ const admit=(...args)=>admission(duelStartWindowFor(),...args);
  const goStart=source.indexOf('const deadline = matchOverlay.monotonicDeadline;');
  const goEnd=source.indexOf('return true;',goStart);
  assert.ok(goStart>=0&&goEnd>goStart);
- const go=new Function('matchOverlay','Date','performance','duelClockDiscontinuous','isDuelStartRecoverable','setRace','setMatchedDuel','setDismissedMatchId','setRaceNotice','race',source.slice(goStart,goEnd)+'return true;');
+ const handoff=new Function('startWindow','matchOverlay','Date','performance','duelClockDiscontinuous','isDuelStartRecoverable','setRace','setMatchedDuel','setDismissedMatchId','setRaceNotice','race','unconfirmed',source.slice(goStart,goEnd)+'return true;');
+ const go=(...args)=>handoff(duelStartWindowFor(),...args);
+ return {source,admit,go,isDuelStartRecoverable};
+}
+
+test('Street 1v1 reaches the same GO on skewed phones only with a valid RPC calibration', async () => {
+ const {admit,go,isDuelStartRecoverable}=await mapDuelClockSteps();
+ const epoch=1800000000000,serverStart=epoch+5000;
+ async function phone(id,origin,skew,offline){
+  // Simulated elapsed time is independent of each phone's two clocks.
+  // Only the middle request has symmetric transit and the shortest RTT.
+  let elapsed=0;
+  const transit=[[30,90],[10,10],[80,20]],calls=[];
+  const mono=()=>origin+elapsed,wall=()=>epoch+elapsed+skew;
+  const client={rpc(name){
+   calls.push(name);
+   return {async abortSignal(){
+    const [outward,back]=transit.shift();
+    const data=epoch+elapsed+outward;
+    elapsed+=outward+back;
+    if(offline)throw Error('offline');
+    return {data,error:null};
+   }};
+  }};
+  const sample=await fetchDuelClock(client,undefined,mono);
+  assert.deepEqual(calls,Array(3).fill('duel_server_clock'));
+  if(offline)assert.equal(sample,null);
+  else assert.equal(sample.uncertaintyMs,10);
+  const calibration=sample && {accountId:id,duelId:'d',sample};
+  const {calibratedDeadline,deadline,measurementStartedAt}=admit(
+   calibration,{id},{id:'d'},serverStart,mono(),wall(),duelMonotonicDeadline);
+  assert.equal(calibratedDeadline,offline?null:origin+5000);
+  assert.equal(measurementStartedAt,offline?serverStart:serverStart+skew);
+  const overlay={monotonicDeadline:deadline,clockEpochOffsetMs:wall()-mono()};
+  elapsed=deadline-origin;
+  let race;
+  assert.ok(go(overlay,{now:wall},{now:mono},duelClockDiscontinuous,isDuelStartRecoverable,
+   value=>{race=value},()=>{},()=>{},()=>{},{duelId:'d',startsAt:serverStart,targetDistanceM:60},false));
+  assert.equal(race.startedAt,serverStart);
+  assert.equal(race.measurementStartedAt,wall());
+  return epoch+elapsed;
+ }
+ const starts=offline=>Promise.all([phone('a',100,1500,offline),phone('b',90000,-2200,offline)]);
+ assert.deepEqual(await starts(false),[serverStart,serverStart]);
+ // A monotonic countdown alone cannot correct an existing wall-clock offset.
+ assert.deepEqual(await starts(true),[serverStart-1500,serverStart+2200]);
+});
+
+test('calibrated, missing and stale server calibration keep a fixed GO across small wall corrections', async () => {
+ const {source,admit,go,isDuelStartRecoverable}=await mapDuelClockSteps();
  const server=1800000000000, mono=1000, wall=server-30000;
  const serverStart=server+10000;
  const matching={accountId:'u',duelId:'d',sample:estimateDuelClock(mono,mono,server)};
  const stale={...matching,sample:estimateDuelClock(0,0,server-60001)};
- for(const distance of [50,75,100]){
+ for(const distance of [50,60,100]){
   for(const [sample,expected] of [[matching,11000],[null,41000],[{...matching,duelId:'other'},41000],[stale,41000]]){
    const initialMono=sample===stale?60001:mono;
    const projected=admit(sample,{id:'u'},{id:'d'},serverStart,initialMono,wall,duelMonotonicDeadline);
@@ -383,11 +556,11 @@ test('calibrated, missing and stale server calibration keep a fixed GO across sm
    assert.equal(projected.measurementStartedAt,wall+(deadline-initialMono));
    const overlay={monotonicDeadline:deadline,clockEpochOffsetMs:wall-initialMono,lobby:{id:'d'}};
    for(const delay of [0,250,9999,10000]){
-    for(const drift of [-251,-250,0,250,251]){
+    for(const unconfirmed of [false,true])for(const drift of [-251,-250,0,250,251]){
      let result=null,restored=null;
      const handoffMono=deadline+delay, handoffWall=wall+(handoffMono-initialMono)+drift;
-     const ok=go(overlay,{now:()=>handoffWall},{now:()=>handoffMono},duelClockDiscontinuous,isDuelStartRecoverable,v=>{result=v},v=>{restored=v},()=>{},()=>{},{duelId:'d',startsAt:serverStart,targetDistanceM:distance});
-     const accepted=delay<10000&&Math.abs(drift)<=250;
+     const ok=go(overlay,{now:()=>handoffWall},{now:()=>handoffMono},duelClockDiscontinuous,isDuelStartRecoverable,v=>{result=v},v=>{restored=v},()=>{},()=>{},{duelId:'d',startsAt:serverStart,targetDistanceM:distance},unconfirmed);
+     const accepted=!unconfirmed&&delay<10000&&Math.abs(drift)<=250;
      assert.equal(ok,accepted);
      if(accepted){
       assert.equal(result.startedAt,serverStart);

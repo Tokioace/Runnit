@@ -27,6 +27,9 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
     private var startedWall = Date.distantPast
     private var elapsed = 0.0
     private var status = "idle"
+    // Read on the same queue that starts and retires capture. The feedback
+    // bridge must drop even a result pulse while native motion is active.
+    @MainActor var isCollectingSamples: Bool { status == "running" }
     private var fixes = 0
     private var rejected = 0
     private var accuracy: Double?
@@ -245,11 +248,40 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
         latestGoodFix = nil; latestFixTimestamp = nil; sprintAnchor = nil; sprintPrevious = nil
         sprintStart = nil; sprintUptime = nil
     }
+    // Ghost and duel share one presentation slot across bridge instances.
+    // Only the owning call may clean up and settle, even if UIKit replies late.
+    @MainActor private static weak var activeDiagnosticCall: CAPPluginCall?
+    @MainActor private static var pendingDiagnosticCleanup: URL?
+    @MainActor private static func clearDiagnosticDirectory(_ directory: URL) -> Bool {
+        do {
+            try FileManager.default.removeItem(at: directory)
+        } catch let error as CocoaError where error.code == .fileNoSuchFile {
+            // iOS may already have removed this temporary directory.
+        } catch {
+            pendingDiagnosticCleanup = directory
+            return false
+        }
+        pendingDiagnosticCleanup = nil
+        return true
+    }
+
+    @MainActor private static func finishDiagnosticShare(_ call: CAPPluginCall, directory: URL, failure: String?) {
+        guard activeDiagnosticCall === call else { return }
+        let removed = clearDiagnosticDirectory(directory)
+        activeDiagnosticCall = nil
+        guard removed else {
+            call.reject("Diagnostic cleanup pending", "RUNNIT_DIAGNOSTIC_CLEANUP")
+            return
+        }
+        if let failure = failure { call.reject(failure) }
+        else { call.resolve() }
+    }
+
     // User-initiated local file sharing; no network or sensor state changes.
     @objc public func shareDiagnostic(_ call: CAPPluginCall) {
         guard let json = call.getString("json"), let filename = call.getString("filename"),
-              ["runnit-ghost-run-50m.json", "runnit-ghost-run-75m.json", "runnit-ghost-run-100m.json",
-               "runnit-duel-run-50m.json", "runnit-duel-run-75m.json", "runnit-duel-run-100m.json"].contains(filename),
+              ["runnit-ghost-run-50m.json", "runnit-ghost-run-60m.json", "runnit-ghost-run-100m.json",
+               "runnit-duel-run-50m.json", "runnit-duel-run-60m.json", "runnit-duel-run-100m.json"].contains(filename),
               let data = json.data(using: .utf8), !data.isEmpty, data.count <= 16 * 1024 * 1024 else {
             call.reject("Invalid diagnostic file")
             return
@@ -258,14 +290,19 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
             // UIKit can decline presentation during a transition without
             // invoking the activity completion handler. Reject before writing
             // a temporary file so the caller can release its export lock.
-            guard UIApplication.shared.applicationState == .active,
+            guard Self.activeDiagnosticCall == nil,
+                  UIApplication.shared.applicationState == .active,
                   let presenter = self.bridge?.viewController,
                   let window = presenter.viewIfLoaded?.window,
-                  window.windowScene?.activationState == .foregroundActive,
+                  window.isKeyWindow, window.windowScene?.activationState == .foregroundActive,
                   !presenter.isBeingPresented, !presenter.isBeingDismissed,
                   presenter.transitionCoordinator == nil,
                   presenter.presentedViewController == nil else {
                 call.reject("Share sheet unavailable")
+                return
+            }
+            if let pending = Self.pendingDiagnosticCleanup, !Self.clearDiagnosticDirectory(pending) {
+                call.reject("Diagnostic cleanup pending", "RUNNIT_DIAGNOSTIC_CLEANUP")
                 return
             }
             guard let root = Self.diagnosticExportRoot else {
@@ -302,12 +339,12 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
                 if let augmented = try? JSONSerialization.data(withJSONObject: payload),
                    augmented.count <= 16 * 1024 * 1024 { data = augmented }
             }
+            Self.activeDiagnosticCall = call
             do {
                 try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true, attributes: nil)
                 try data.write(to: file, options: [.atomic, .completeFileProtection])
             } catch {
-                try? FileManager.default.removeItem(at: directory)
-                call.reject("Could not prepare diagnostic file")
+                Self.finishDiagnosticShare(call, directory: directory, failure: "Could not prepare diagnostic file")
                 return
             }
             let activity = UIActivityViewController(activityItems: [file], applicationActivities: nil)
@@ -317,11 +354,17 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
                 popover.permittedArrowDirections = []
             }
             activity.completionWithItemsHandler = { _, _, _, error in
-                try? FileManager.default.removeItem(at: directory)
-                if error != nil { call.reject("Diagnostic sharing failed") }
-                else { call.resolve() }
+                DispatchQueue.main.async {
+                    Self.finishDiagnosticShare(call, directory: directory, failure: error == nil ? nil : "Diagnostic sharing failed")
+                }
             }
             presenter.present(activity, animated: true)
+            // A refused presentation has no completion callback. A visible
+            // sheet, including a slow share, remains owned until completion.
+            if activity.presentingViewController == nil {
+                activity.completionWithItemsHandler = nil
+                Self.finishDiagnosticShare(call, directory: directory, failure: "Share sheet unavailable")
+            }
         }
     }
 
@@ -329,6 +372,20 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
         RunnitPreviewSmoke.trace("sensor ping")
         guard RunnitPreviewSmoke.nonce() != nil else { call.reject("Preview smoke disabled"); return }
         // Intentionally do not access CLLocationManager or motion permissions.
+        #if DEBUG && targetEnvironment(simulator)
+        if let mode = RunnitPreviewSmoke.accountMode {
+            DispatchQueue.main.async {
+                guard RunnitPreviewSmoke.localPage(self.bridge?.webView?.url) != nil
+                else { call.reject("Local preview required"); return }
+                call.resolve(["ready": false, "account": mode])
+            }
+            return
+        }
+        #endif
+        if RunnitPreviewSmoke.upgrade951 {
+            call.resolve(["ready": true, "upgrade951": true])
+            return
+        }
         call.resolve(["ready": true])
     }
 
@@ -339,7 +396,20 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
             }
             guard self.status != "running" else { call.reject("Probe already running"); return }
             self.gps.delegate = self
-            switch self.gps.authorizationStatus {
+            let authorization = self.gps.authorizationStatus
+            #if DEBUG && targetEnvironment(simulator)
+            // The offline CI action must take the ordinary denial branch.
+            // Check the same snapshot the switch consumes, before any request
+            // or capture. Undetermined, restricted and granted all fail.
+            if RunnitPreviewSmoke.checkDenial {
+                guard RunnitPreviewSmoke.denialStage == .armed, authorization == .denied,
+                      self.bridge?.webView?.url?.absoluteString == "capacitor://localhost/native-sensors",
+                      self.runID == nil, call.getString("permissionMode") == nil
+                else { call.reject("Expected simulator denial"); return }
+                RunnitPreviewSmoke.denialStage = .observed
+            }
+            #endif
+            switch authorization {
             case .notDetermined:
                 if call.getString("permissionMode") == "passive" {
                     call.resolve(["status": "permission-denied"]); return

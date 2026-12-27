@@ -2,6 +2,7 @@
 import {readFileSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
 import {replayGhostRhythm} from './replay-rhythm-diagnostics.mjs';
+import {checkGhostCapture} from './summarize-gps-field-trials.mjs';
 const conditions=['still','hand-rotation','rhythmic-hand','pocket-still','slow-walk','normal-walk','tempo-change','walk-stop-restart'];
 const phases=['calibration','validation'];
 const clocks=['web','native'];
@@ -16,20 +17,35 @@ export function createShortRhythmPlan(){
 // An independently observed zero is evidence, an absent reference is not.
 // For positive contacts the observer must cover that exact clock's full
 // observed prefix; the native window may end before the Web capture.
-function countContext(replay){
- return replay.status==='observed-prefix'||replay.status==='partial'?
-  {status:replay.status,candidates:replay.candidateCount}: {status:'unavailable',candidates:null};
+function countContext(replay,permitted){
+ // A gap-free prefix can end before the detector evaluates any segment.
+ // Use its own decisions so an evaluated, inactive segment still counts.
+ const evaluated=replay.status==='observed-prefix'&&
+  Object.entries(replay.activityAudit.counts).some(([reason,n])=>reason!=='short-segment'&&n>0);
+ if(permitted&&(replay.status==='partial'||evaluated))
+  return {status:replay.status,candidates:replay.candidateCount};
+ return {status:'unavailable',candidates:null};
 }
-function pair(base,next,reference){
- const a=countContext(base),b=countContext(next);
+function pair(base,next,reference,permitted=true){
+ const a=countContext(base,permitted),b=countContext(next,permitted);
  const complete=a.status==='observed-prefix'&&b.status==='observed-prefix'&&reference!==null;
  return {reference,baseline:a,candidate:b,paired:complete,
   baselineError:complete?a.candidates-reference:null,candidateError:complete?b.candidates-reference:null};
 }
+// Describe only what the export contains. A terminal aggregate cannot
+// explain why a local orientation trace was not attached.
+function nativeTraceStatus(report,replay){
+ const d=report.native_diagnostic;
+ if(report.native_orientation_trace==null&&report.native_diagnostic_pending===false&&
+    d?.diagnostic_only===true&&d.sprint?.targetM===report.target_distance_m&&
+    (d.status==='completed'||d.status==='stopped')&&d.motionAnalysis?.window==='sprint')
+  return 'terminal-summary-without-trace';
+ return replay.nativeCorrected.reason??replay.nativePreflight.status;
+}
 export function summarizeShortRhythmTrials(trials){
  const plan=createShortRhythmPlan();
  requireThat(Array.isArray(trials)&&trials.length===plan.length);
- const seen=new Set(),results=[];
+ const seen=new Set(),captures=new Map(),results=[];
  for(const slot of trials){
   requireThat(keys(slot,['id','phase','condition','outcome','reference','report'])&&!seen.has(slot.id));
   const spec=plan.find(p=>p.id===slot.id);
@@ -48,16 +64,25 @@ export function summarizeShortRhythmTrials(trials){
   }
   // Reject wrong target or a finished race: screening uses a stopped 50m
   // Ghost capture, never counts toward the independent distance field plan.
+  let baseline,candidate;
   try{
    requireThat(slot.report?.run_state==='stopped'&&slot.report.target_distance_m===50);
-   const baseline=replayGhostRhythm(slot.report);
-   const candidate=replayGhostRhythm(slot.report,'adaptive-transition-v1',true);
-   results.push({...info,reference:slot.reference,web:pair(baseline.web,candidate.web,slot.reference.web),
-    native:pair(baseline.nativeCorrected,candidate.nativeCorrected,slot.reference.native),
-    nativeMotionContext:candidate.nativeMotionContext});
+   baseline=replayGhostRhythm(slot.report);
+   candidate=replayGhostRhythm(slot.report,'adaptive-transition-v1',true);
   }catch{
    results.push({...info,outcome:'failed-invalid-export',reference:slot.reference,web:null,native:null,nativeMotionContext:null});
+   continue;
   }
+  // Reject the whole plan on reuse. Input order must never decide
+  // whether the shared capture counts as calibration or validation.
+  checkGhostCapture(captures,slot.report);
+  // Older exports can omit Web permission. An explicit denial applies
+  // only to the Web capture, independently of native Core Motion.
+  const webPermitted=!Object.hasOwn(slot.report,'motion_permission')||slot.report.motion_permission==='granted';
+  results.push({...info,reference:slot.reference,web:pair(baseline.web,candidate.web,slot.reference.web,webPermitted),
+   native:pair(baseline.nativeCorrected,candidate.nativeCorrected,slot.reference.native),
+   nativeTraceStatus:nativeTraceStatus(slot.report,candidate),
+   nativeMotionContext:candidate.nativeMotionContext});
  }
  results.sort((a,b)=>a.id.localeCompare(b.id));
  const groups=phases.flatMap(phase=>[true,false].map(control=>{

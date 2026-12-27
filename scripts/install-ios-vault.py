@@ -8,9 +8,14 @@ def install(scene: Path, plugin: Path, sensor: Path | None = None, estimator: Pa
     expected = "window?.rootViewController = CAPBridgeViewController()"
     # Some template versions spell the optional property without optional chaining.
     candidates = (expected, "window.rootViewController = CAPBridgeViewController()")
-    matches = [item for item in candidates if source.count(item) == 1]
-    if len(matches) != 1 or "RunnitBridgeViewController" in source:
+    matches = [item for item in candidates if item in source]
+    window = "    var window: UIWindow?\n"
+    if (len(matches) != 1 or source.count(matches[0]) != 1 or "RunnitBridgeViewController" in source or
+            source.count(window) != 1 or source.count("class SceneDelegate: UIResponder, UIWindowSceneDelegate {") != 1 or
+            any(name in source for name in ("sceneWillResignActive", "sceneDidEnterBackground",
+                                            "sceneDidBecomeActive", "runnitSnapshotCover"))):
         raise ValueError("Unexpected Capacitor scene template; review before compiling")
+    source = source.replace(window, window + "    private weak var runnitSnapshotCover: UILabel?\n")
     replacement = matches[0].replace("CAPBridgeViewController()", "RunnitBridgeViewController()")
     extra = "\n\n" + sensor.read_text() if sensor else ""
     if estimator:

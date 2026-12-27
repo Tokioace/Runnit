@@ -1,0 +1,82 @@
+/* Legal pages use document scrolling and have no fixed account dock. */
+.aero-page.account-legal {
+  padding-bottom:calc(18px + env(safe-area-inset-bottom,0px));
+  background:linear-gradient(#10669f,#053565 48%,var(--aero-navy)) top / 100% 420px no-repeat,
+    var(--aero-navy);
+}
+.account-legal article {
+  width:min(100%,42rem);
+  margin-inline:auto;
+  overflow-wrap:anywhere;
+}
+.account-legal .legal-home {
+  display:flex;
+  align-items:center;
+  gap:12px;
+  width:fit-content;
+  max-width:100%;
+  min-height:44px;
+  margin-bottom:12px;
+  border-radius:16px;
+}
+.account-legal .legal-home svg {
+  flex:none;
+  width:44px;
+  height:44px;
+  padding:10px;
+  border-radius:16px 10px;
+}
+.account-legal .legal-home img {
+  width:min(50vw,178px);
+  min-width:0;
+  filter:drop-shadow(0 3px 3px #01142ed1);
+}
+.account-legal .legal-document {
+  padding:clamp(16px,5vw,32px);
+  background:linear-gradient(155deg,#115988,transparent 245px),#031d3c;
+}
+.account-legal header {
+  font-size:.9rem;
+  line-height:1.4;
+  color:#d5efff;
+}
+.account-legal header p:first-child {
+  color:var(--aero-cyan);
+  font-weight:750;
+  letter-spacing:.04em;
+}
+.account-legal h1 {
+  margin-block:8px;
+  font:italic 870 clamp(1.375rem,6.8vw,2rem)/1.14 var(--aero-font);
+  color:white;
+}
+.account-legal section,
+.account-legal nav {
+  margin-top:1.25rem;
+  padding-top:1.25rem;
+  border-top:1px solid #98d7fc55;
+}
+.account-legal h2 {
+  margin-bottom:.5rem;
+  font:750 1.125rem/1.3 var(--aero-font);
+}
+.account-legal section p {
+  white-space:pre-wrap;
+  color:#e7f5ff;
+  font-size:1rem;
+  line-height:1.6;
+}
+.account-legal nav {
+  gap:4px 16px;
+  font:700 .95rem/1.3 var(--aero-font);
+}
+.account-legal nav a {
+  min-height:44px;
+  max-width:100%;
+  color:var(--aero-cyan);
+  justify-content:center;
+}
+.account-legal a {scroll-margin-block:12px}
+@media (max-width:34rem) {
+  .account-legal nav {flex-direction:column}
+}

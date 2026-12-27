@@ -9,12 +9,15 @@ const host = 'd7c19625-40ac-4c53-a52f-b0657a412b8e';
 const duel = '1c4ee7a1-3af8-498c-969a-fbb79d9b0a51';
 const secondDuel = '76241b76-1a99-4d73-863c-28b0f60e0a13';
 
+const previewAccess = () => ({signal:new AbortController().signal,preview:true});
+
 function updateClient(result) {
   const calls = [];
   const query = {
     eq(key, value) { calls.push(['eq', key, value]); return this; },
     is(key, value) { calls.push(['is', key, value]); return this; },
     select(columns) { calls.push(['select', columns]); return this; },
+    setHeader(name, value) { calls.push(['header', name, value]); return this; },
     abortSignal(signal) { assert.ok(signal instanceof AbortSignal); return Promise.resolve(result); },
   };
   return {
@@ -30,7 +33,7 @@ function updateClient(result) {
 
 test('host cancellation changes only status on one open unjoined owned row', async () => {
   const client = updateClient({ data: [{ id: duel, status: 'cancelled' }], error: null });
-  const result = await cancelHostedOpenDuel(client, duel, host);
+  const result = await cancelHostedOpenDuel(client, duel, host, previewAccess());
   assert.deepEqual(result, { status: 'cancelled' });
   assert.deepEqual(client.calls, [
     ['from', 'duels'], ['update', { status: 'cancelled' }],
@@ -40,34 +43,47 @@ test('host cancellation changes only status on one open unjoined owned row', asy
   assert.match(cancelHostedDuelMessage(result), /erfolgreich abgesagt/);
 });
 
+test('host cancellation pins its own login and cannot start again after retirement', async () => {
+  const login = new AbortController();
+  const access = { signal: login.signal, token: 'fixture-host' };
+  const client = updateClient({ data: [{ id: duel, status: 'cancelled' }], error: null });
+  const result = await cancelHostedOpenDuel(client, duel, host, access);
+  assert.equal(result.status, 'cancelled');
+  assert.deepEqual(client.calls.filter(([kind]) => kind === 'header'), [['header', 'Authorization', 'Bearer fixture-host']]);
+  login.abort();
+  const count = client.calls.length;
+  assert.equal((await cancelHostedOpenDuel(client, duel, host, access)).status, 'not-cancelled');
+  assert.equal(client.calls.length, count);
+});
+
 test('zero-row response never counts as a successful cancellation', async () => {
   const client = updateClient({ data: [], error: null });
-  const result = await cancelHostedOpenDuel(client, duel, host);
+  const result = await cancelHostedOpenDuel(client, duel, host, previewAccess());
   assert.deepEqual(result, { status: 'not-cancelled', reason: 'not-open-or-forbidden' });
   assert.match(cancelHostedDuelMessage(result), /nicht abgesagt/);
 });
 
 test('returned cancellation must match requested id and status', async () => {
-  assert.equal((await cancelHostedOpenDuel(updateClient({ data: [{ id: secondDuel, status: 'cancelled' }], error: null }), duel, host)).status, 'not-cancelled');
-  assert.equal((await cancelHostedOpenDuel(updateClient({ data: [{ id: duel, status: 'open' }], error: null }), duel, host)).status, 'not-cancelled');
+  assert.equal((await cancelHostedOpenDuel(updateClient({ data: [{ id: secondDuel, status: 'cancelled' }], error: null }), duel, host, previewAccess())).status, 'not-cancelled');
+  assert.equal((await cancelHostedOpenDuel(updateClient({ data: [{ id: duel, status: 'open' }], error: null }), duel, host, previewAccess())).status, 'not-cancelled');
 });
 
 test('server permissions and network failures must keep duel visible to user', async () => {
-  const forbidden = await cancelHostedOpenDuel(updateClient({ data: null, error: { code: '42501', message: 'Forbidden' } }), duel, host);
+  const forbidden = await cancelHostedOpenDuel(updateClient({ data: null, error: { code: '42501', message: 'Forbidden' } }), duel, host, previewAccess());
   assert.deepEqual(forbidden, { status: 'not-cancelled', reason: 'permission' });
-  const other = await cancelHostedOpenDuel(updateClient({ data: null, error: { code: 'XX000', message: 'Error' } }), duel, host);
+  const other = await cancelHostedOpenDuel(updateClient({ data: null, error: { code: 'XX000', message: 'Error' } }), duel, host, previewAccess());
   assert.equal(other.reason, 'server');
   const failure = await cancelHostedOpenDuel({
     from() { throw new Error('Failed to fetch'); },
-  }, duel, host);
+  }, duel, host, previewAccess());
   assert.equal(failure.reason, 'network');
   assert.match(cancelHostedDuelMessage(failure), /Absage nicht bestätigt/);
 });
 
 test('rejects invalid ids before a database call', async () => {
   const invalid = { from() { throw new Error('Must not be called'); } };
-  assert.equal((await cancelHostedOpenDuel(invalid, 'demo-run-1', host)).status, 'not-cancelled');
-  assert.equal((await cancelHostedOpenDuel(invalid, duel, '')).status, 'not-cancelled');
+  assert.equal((await cancelHostedOpenDuel(invalid, 'demo-run-1', host, previewAccess())).status, 'not-cancelled');
+  assert.equal((await cancelHostedOpenDuel(invalid, duel, '', previewAccess())).status, 'not-cancelled');
 });
 
 test('own open-lobby query requires host ownership and no challenger', async () => {
@@ -102,7 +118,7 @@ test('map offers visible hosted cancellation, explicit confirmation and accessib
   assert.match(map, /setOpenRuns\(previous => \{/);
   assert.match(map, /location: run\.location!/);
   assert.match(map, /listHostedOpenDuels\(supabase, authUser\.id, hostedDiscoveryController\.signal\)/);
-  assert.match(map, /cancelHostedOpenDuel\(supabase, run\.id, authUser\.id\)/);
+  assert.match(map, /cancelHostedOpenDuel\(supabase, run\.id, authUser\.id, access\)/);
   assert.match(map, /result\.status === 'cancelled'/);
   assert.match(map, /aria-modal="true"/);
   assert.match(map, /Rennen wirklich absagen\?/);

@@ -2,44 +2,89 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
+import { registerHooks } from 'node:module';
+import { createElement as h } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { StaticRouter } from 'react-router-dom';
+import ts from 'typescript';
+import { teamLook } from '../src/street/motion/settings.ts';
+
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 
-test('runner is a right-facing vector with separate animated arms and legs, not a platform emoji', () => {
-  const runner = read('src/components/ui/AnimatedRunner.tsx');
-  const screen = read('src/screens/SprintArenaLabScreen.tsx');
-  assert.match(runner, /viewBox="0 0 48 48"/);
-  assert.match(runner, /circle cx="34" cy="11\.2"/); // Visible eye on the right of the head
-  assert.match(runner, /runnit-sprint-arm--front/);
-  assert.match(runner, /runnit-sprint-arm--back/);
-  assert.match(runner, /runnit-sprint-leg--front/);
-  assert.match(runner, /runnit-sprint-leg--back/);
-  assert.match(runner, /moving \? 'runnit-sprint-runner--moving' : ''/);
-  assert.match(screen, /<AnimatedRunner moving=\{moving\} rival=\{rival\}/);
-  assert.doesNotMatch(screen, /🏃/);
+const root = new URL('../src/', import.meta.url);
+const hooks = registerHooks({
+  resolve(specifier, context, next) {
+    if (context.parentURL?.startsWith(root.href) && specifier.startsWith('.') && !/\.tsx?$/.test(specifier)) {
+      specifier += /\/(PageFrame|BottomNav|AnimatedRunner|Runner)$/.test(specifier) ? '.tsx' : '.ts';
+    }
+    return next(specifier, context);
+  },
+  load(url, context, next) {
+    if (!url.startsWith(root.href) || !url.endsWith('.tsx')) return next(url, context);
+    return { format:'module', shortCircuit:true, source:ts.transpileModule(readFileSync(new URL(url),'utf8'),{
+      compilerOptions:{target:ts.ScriptTarget.ES2022, module:ts.ModuleKind.ESNext, jsx:ts.JsxEmit.ReactJSX},
+    }).outputText };
+  },
+});
+const { default: Lab } = await import('../src/screens/SprintArenaLabScreen.tsx');
+const { default: Marker } = await import('../src/components/ui/AnimatedRunner.tsx');
+hooks.deregister();
+
+test('the lab shows the active profile in exactly one lane, including local guest looks', t => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  const storage = new Map();
+  Object.defineProperty(globalThis, 'localStorage', { configurable:true, value:{getItem:key=>storage.get(key) ?? null} });
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, 'localStorage', original);
+    else delete globalThis.localStorage;
+  });
+  const key = id => 'runnit:street:v1:' + JSON.stringify([id, 'runner']);
+  const render = userId => renderToStaticMarkup(h(StaticRouter, {location:'/sprint-lab'}, h(Lab, {userId})));
+  storage.set(key('private-lab-owner'), JSON.stringify(teamLook(1,false)));
+  storage.set(key(null), JSON.stringify(teamLook(0,false)));
+  for (const [id, name] of [['private-lab-owner', 'zoe'], [undefined, 'zak']]) {
+    const html = render(id);
+    const rival = html.indexOf('aria-label="RIVAL · SIM:');
+    assert.ok(rival > 0);
+    assert.deepEqual(html.match(/\/street\/athletes\/\w+-portrait\.webp/g), ['/street/athletes/' + name + '-portrait.webp']);
+    assert.match(html.slice(0, rival), /data-view="portrait"/);
+    assert.doesNotMatch(html.slice(rival), /data-view="portrait"/);
+    assert.doesNotMatch(html, /private-lab-owner|runnit-sprint-(?:arm|leg)|🏃/);
+  }
+  // A customized owner must not inherit the guest portrait or the team defaults.
+  const look = { ...teamLook(1,false), top:8, legs:7 };
+  const portrait = 'data:image/webp;base64,AAAA';
+  storage.set(key('private-lab-owner'), JSON.stringify(look));
+  const art = 'runnit:street:v1:' + JSON.stringify(['private-lab-owner','runnerArt']);
+  storage.set(art, JSON.stringify({look,portrait}));
+  assert.ok(!render('private-lab-owner').includes(portrait), 'Do not accept a pre-RCB2 portrait of the same outfit');
+  storage.set(art, JSON.stringify({rig:'rcb2',look,portrait}));
+  const custom = render('private-lab-owner');
+  assert.equal(custom.split(portrait).length, 2);
+  assert.doesNotMatch(custom, /\/street\/athletes\//);
+  assert.ok(!render().includes(portrait));
+  storage.set(key('private-lab-owner'), '{');
+  const unavailable = render('private-lab-owner');
+  assert.match(unavailable, /data-unavailable="true"/);
+  assert.doesNotMatch(unavailable, /\/street\/athletes\//);
 });
 
-test('both runners animate only while their own simulated race is in progress', () => {
+test('a simulated rival never mounts a portrait, even with an owner passed by mistake', () => {
+  const rival = renderToStaticMarkup(h(Marker, { moving:true, rival:true, userId:'private-lab-owner' }));
+  assert.match(rival, /aria-hidden="true"/);
+  assert.match(rival, /chevrons-right/);
+  assert.doesNotMatch(rival, /data-view=|private-lab-owner|<image/);
+});
+
+test('motion-safe highlights stop separately at each simulated finish', () => {
   const screen = read('src/screens/SprintArenaLabScreen.tsx');
   assert.ok(screen.includes('moving={isRunning && !race.youFinished}'));
   assert.ok(screen.includes('moving={isRunning && !race.rivalFinished}'));
-  assert.match(screen, /<RaceTrackLane title="YOU"/);
-  assert.match(screen, /<RaceTrackLane title="RIVAL · SIM"/);
-  const runner = read('src/components/ui/AnimatedRunner.tsx');
-  assert.ok(runner.includes("aria-hidden=\"true\""));
-  assert.ok(runner.includes("rival ? '#e879f9' : '#67e8f9'"));
-});
-
-test('limbs alternate and stop under reduced-motion preference', () => {
-  const css = read('src/index.css');
-  assert.match(css, /@keyframes runnit-sprint-swing-forward/);
-  assert.match(css, /@keyframes runnit-sprint-swing-back/);
-  assert.match(css, /@keyframes runnit-sprint-bob/);
-  assert.match(css, /runnit-sprint-runner--moving \.runnit-sprint-arm--front/);
-  assert.match(css, /runnit-sprint-runner--moving \.runnit-sprint-leg--front/);
-  assert.match(css, /runnit-sprint-runner--moving \.runnit-sprint-arm--back/);
-  assert.match(css, /runnit-sprint-runner--moving \.runnit-sprint-leg--back/);
-  assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
-  assert.match(css, /animation: none !important/);
+  assert.match(screen, /motion-reduce:transition-none/);
+  for (const rival of [false,true]) {
+    assert.match(renderToStaticMarkup(h(Marker, {moving:true,rival})), /motion-safe:animate-pulse/);
+    assert.doesNotMatch(renderToStaticMarkup(h(Marker, {moving:false,rival})), /animate-pulse/);
+  }
 });
 
 test('ZIEL is outside the clipped race track, independent of the runner and checkered stripe', () => {

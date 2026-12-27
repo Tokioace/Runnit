@@ -9,5 +9,5 @@ test('ghost screen shares private history validation and preserves previous snap
  const valid=rows=>hasUniqueOwnedHistoryRows(rows,'id','u')&&hasValidGhostHistoryMeasurements(rows);
  assert.equal(valid([row]),true);
  assert.equal(valid([{...row,run_state:'stopped',elapsed_ms:null}]),true);
- for(const rows of [[row,row],[{...row,user_id:'other'}],[{...row,elapsed_ms:0}],[{...row,steps_count:-1}],[{...row,observed_distance_m:10000}],[{...row,target_distance_m:60}],[{...row,created_at:'invalid'}]])assert.equal(valid(rows),false);
+ for(const rows of [[row,row],[{...row,user_id:'other'}],[{...row,elapsed_ms:0}],[{...row,steps_count:-1}],[{...row,observed_distance_m:10000}],[{...row,target_distance_m:65}],[{...row,created_at:'invalid'}]])assert.equal(valid(rows),false);
 });

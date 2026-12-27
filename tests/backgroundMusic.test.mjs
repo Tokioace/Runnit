@@ -47,7 +47,7 @@ test('profile gear opens sound settings and music slider is visible only when en
   const profile=read('src/screens/ProfileScreen.tsx');
   const settings=read('src/components/ui/AudioSettings.tsx');
   assert.match(profile,/onClick=\{\(\) => open\('account'\)\} aria-label="Kontoeinstellungen öffnen"/);
-  assert.match(profile,/pane === 'account' && <AudioSettings \/>/);
+  assert.match(profile,/pane === 'account' && <details className="rp-account-audio">\s*<summary>[^\n]+<\/summary>\s*<AudioSettings \/>\s*<\/details>/);
   assert.match(settings,/checked=\{music.enabled\}/);
   assert.match(settings,/music.enabled && <label>Musiklautstärke/);
   assert.match(settings,/step="1" value=\{Math.round\(music.volume \* 100\)\}/);
@@ -97,6 +97,33 @@ function musicHarness(deferred=false) {
  return {api,doc,win,players,contexts,get ambientCalls(){return ambientCalls;}};
 }
 const settleMusic=async()=>{for(let i=0;i<8;i++)await Promise.resolve();};
+
+test('cold launch and intro suppress menu playback until Home, while a race keeps priority',async()=>{
+ const app=read('src/App.tsx');
+ const phase=new Function('location','opening','auth','useRaceMusic',
+  app.slice(app.indexOf('const signedIn ='),app.indexOf('useEffect(() => streetSound')).replace('useRaceMusic(', 'return useRaceMusic('));
+ const music=(pathname,current=true,loadError=false)=>phase(new URL(pathname,'https://test.invalid'),{current},{loadError},value=>value);
+ for(const path of ['/home','/races','/?classic=1','/#recovery']) assert.equal(music(path),'menu');
+ assert.equal(music('/',false),'menu');
+ assert.equal(music('/',true,true),'menu');
+ const h=musicHarness(),shell=Symbol(),race=Symbol();
+ // The shell sets the phase in a layout effect before the passive music mount.
+ h.api.setRaceMusicPhase(shell,music('/'));
+ const unmount=h.api.mountBackgroundMusic();
+ h.api.setRaceMusicPhase(shell,music('/intro',false));
+ h.doc.fire('touchend');
+ h.win.fire('pageshow');
+ assert.equal(h.players.length,0);
+ h.api.setRaceMusicPhase(shell,music('/home',false));
+ await settleMusic();
+ assert.equal(h.players.length,1);
+ assert.equal(h.players[0].plays,1);
+ h.api.setRaceMusicPhase(race,'running');
+ h.doc.fire('click');
+ assert.equal(h.players[0].paused,true);
+ assert.equal(h.players[0].plays,1);
+ unmount();
+});
 
 test('menu return, foreground and preference enable resume suspended audio without another tap',async()=>{
  const h=musicHarness(),unmount=h.api.mountBackgroundMusic();await settleMusic();

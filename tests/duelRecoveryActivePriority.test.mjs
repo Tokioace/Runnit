@@ -11,12 +11,12 @@ test('matched realtime and join transitions cannot replace another active duel',
 });
 test('recovery checks the current duel when a different or retired matched row is returned',()=>{
  const recover=map.slice(map.indexOf('const queue = createDuelRecoveryQueue'),map.indexOf('const whenVisible ='));
- assert.match(recover,/if \(!current\(\) \|\| error\) return;\s*const activeBeforeRecovery = activeDuelIdRef.current;/);
+ assert.match(recover,/const data = error \? null : candidate;[\s\S]*?reserveStoredDuel\(\);\s*const activeBeforeRecovery = activeDuelIdRef.current;/);
  assert.match(recover,/if \(data && \(!activeBeforeRecovery \|\| data.id === activeBeforeRecovery\) &&\s*!endedDuelIdsRef.current.has\(data.id\) && !completedDuelIdsRef.current.has\(data.id\)\) \{\s*applyMatchedDuel\(data\);\s*(?:\/\/[^\n]*\n\s*)*if \(!current\(\)\) return;\s*\}/);
  assert.match(recover,/const activeId = activeDuelIdRef.current \|\| readActiveDuelId\(authUser.id\)/);
  assert.match(recover,/\.eq\('id', activeId\).maybeSingle\(\)/);
  assert.match(recover,/if \(!current\(\) \|\| statusError \|\| activeDuelIdRef.current !== activeId\) return;/);
- assert.match(recover,/if \(latest\?\.status === 'abandoned'\) \{\s*clearAbortedDuel\(activeId, true\);\s*\} else if \(latest\?\.status === 'completed'\) \{\s*showCompletedDuel\(latest\);/);
+ assert.match(recover,/if \(latest\?\.status === 'abandoned'\) \{[\s\S]*?!duelStartLatch.current.acceptsIdentity\(latest, pending\)[\s\S]*?!duelStartLatch.current.accept\(activeId, latest.start_at\)\) return;\s*clearAbortedDuel\(activeId, true\);\s*\} else if \(latest\?\.status === 'completed'\) \{\s*showCompletedDuel\(latest\);/);
 });
 test('the completed overlay remains recoverable until the local close clears its active ID',()=>{
  const close=map.slice(map.indexOf('const closeCompletedDuel ='),map.indexOf('const applyMatchedDuel ='));

@@ -1,0 +1,101 @@
+// Reproducible, fictional WebGL fixture shared by the Street map tests.
+// A test may intercept a failing resource first, then delegate the rest.
+import assert from 'node:assert/strict'
+import {GeoJSONVT} from '@maplibre/geojson-vt'
+import {fromGeojsonVt} from '@maplibre/vt-pbf'
+
+function district(center){
+  const xy=([x,y])=>[center.longitude+x/(111195*Math.cos(center.latitude*Math.PI/180)),center.latitude+y/111195]
+  const layers={}
+  let id=0,seed=2206
+  const rand=()=>((seed=seed*16807%2147483647)/2147483647)
+  function feature(layer,points,properties={},area=true){
+    const coords=points.map(xy)
+    const geometry=area?{type:'Polygon',coordinates:[[...coords,coords[0]]]}:{type:'LineString',coordinates:coords}
+    ;(layers[layer]??=[]).push({type:'Feature',id:++id,geometry,properties})
+  }
+  const road=(kind,points)=>feature('transportation',points,{class:kind},false)
+  const box=(x,y,w,h)=>[[x,y],[x+w,y],[x+w,y+h],[x,y+h]]
+  const river=y=>-84+32*Math.sin(y/96)
+  const bank=offset=>Array.from({length:201},(_,i)=>[river(i*12-1000)+offset,i*12-1000])
+  feature('landuse',box(-1000,-1000,2000,2400),{class:'residential'})
+  feature('water',[...bank(-17),...bank(17).reverse()],{class:'river'})
+  for(const d of [-24,24])road('path',bank(d))
+  for(let i=-9;i<=9;i++){
+    const x=i*102
+    if(i!==-1)road(i===0?'primary':'minor',[[x,-1000],[x,1400]])
+    for(let j=-10;j<=14;j++){
+      const y=j*90-26
+      if(i===0&&j%3===0)road('primary',[[-1000,y],[1000,y]])
+      else if(i===0)for(const d of [-1,1])road('minor',[[d*1000,y],[river(y)+d*23,y]])
+      if(i===-1||i===-2)continue
+      if((i===0&&j===1)||rand()<.09){
+        feature('park',box(x+8,y+7,86,76))
+        road('path',[[x,y+20],[x+38,y+24],[x+73,y+72],[x+102,y+60]])
+        continue
+      }
+      for(let k=0;k<3;k++)for(let m=0;m<2;m++){
+        const w=17+rand()*9,h=20+rand()*11
+        const base=x+10+k*28+rand()*2, south=y+10+m*37+rand()*2
+        const footprint=box(base,south,w,h)
+        if(rand()<.4)footprint.splice(2,1,[base+w,south+h*.52],[base+w*.54,south+h*.52],[base+w*.54,south+h])
+        feature('building',footprint,{render_height:Math.floor(8+rand()**3*47),render_min_height:0})
+      }
+    }
+  }
+  return Object.entries(layers).map(([name,features])=>[name,new GeoJSONVT({type:'FeatureCollection',features},{maxZoom:16})])
+}
+const fill=(id,layer)=>({id,type:'fill',source:'openmaptiles','source-layer':layer})
+const roads=(kind,width)=>[true,false].map(casing=>({
+  id:'road_'+kind+(casing?'_case':''),type:'line',source:'openmaptiles','source-layer':'transportation',
+  filter:['==',['get','class'],kind],layout:{'line-join':'round','line-cap':'round'},
+  paint:{'line-width':['interpolate',['exponential',2],['zoom'],13,1,16,width+(casing?2:0)]}
+}))
+
+// A fictional coastline for the no-fix camera (zoom 2). The local district
+// covers only a few city blocks and is invisible at that scale. Never add
+// a runner, location marker or GPS fix to represent this reference view.
+function overviewWater(){
+  const coast=[[-75,77],[-30,77],[-28,66],[-18,60],[-20,53],[-29,45],[-18,40],
+    [-10,42],[-12,34],[-6,30],[3,33],[12,27],[24,32],[17,39],[25,44],
+    [40,35],[35,22],[22,20],[12,12],[0,9],[-6,14],[-20,12],[-14,1],
+    [-6,-5],[2,-3],[8,-13],[21,-16],[26,-26],[12,-34],[5,-32],
+    [-2,-44],[12,-58],[-15,-67],[-75,-67],[-75,77]]
+  return new GeoJSONVT({type:'Feature',properties:{class:'ocean'},
+    geometry:{type:'Polygon',coordinates:[coast]}},{maxZoom:5})
+}
+
+export function createDistrict(origin,center,{overview=false}={}){
+  assert.match(origin,/^http:\/\/127\.0\.0\.1:\d+$/)
+  const indexes=district(center)
+  const world=overview?overviewWater():null
+  const style={version:8,name:'QA district',sources:{
+    openmaptiles:{type:'vector',attribution:'RUNNIT · Synthetische Vektorkarte',tiles:[origin+'/qa/{z}/{x}/{y}.pbf'],minzoom:overview?0:13,maxzoom:16}
+  },layers:[{id:'background',type:'background'},fill('landuse_residential','landuse'),fill('park','park'),
+    fill('water','water'),fill('building','building'),...roads('path',2),...roads('minor',6),...roads('primary',11)]}
+  const fixture={style,tiles:0,buildings:0,coasts:0,handle}
+  function handle(route){
+    const url=new URL(route.request().url())
+    if(url.href==='https://tiles.openfreemap.org/styles/liberty')
+      return route.fulfill({json:style,headers:{'access-control-allow-origin':origin}})
+    if(url.origin!==origin)return route.abort()
+    const tile=url.pathname.match(/^\/qa\/(\d+)\/(\d+)\/(\d+)\.pbf$/)
+    if(tile){
+      const layers={}
+      if(world&&Number(tile[1])<=5){
+        const water=world.getTile(...tile.slice(1).map(Number))
+        if(water){
+          layers.water=water
+          fixture.coasts+=water.features.length
+        }
+      }else if(Number(tile[1])>=13)for(const [name,index] of indexes){
+        const part=index.getTile(...tile.slice(1).map(Number))
+        if(part)layers[name]=part
+      }
+      fixture.tiles++
+      fixture.buildings+=layers.building?.features.length??0
+      return route.fulfill({contentType:'application/x-protobuf',body:Buffer.from(fromGeojsonVt(layers,{version:2,extent:4096}))})
+    }
+  }
+  return fixture
+}

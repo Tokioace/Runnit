@@ -20,7 +20,7 @@ test('distinct account routes select the intended form without remount ambiguity
   assert.match(app, /get\('mode'\) === 'signup' \? 'signup' : 'signin'/);
   assert.match(app, /if \(auth\.user && accountPage\)/);
   assert.match(app, /if \(!auth\.user && accountPage\)/);
-  assert.match(app, /key=\{accountMode\}/);
+  assert.ok(app.includes("key={accountMode + ':' + location.key}"));
   assert.match(app, /initialMode=\{accountMode\}/);
 });
 
@@ -29,9 +29,13 @@ test('account page labels reflect the user intent and prioritize password form',
   assert.match(welcome, /'REGISTRIEREN\.'/);
   assert.match(welcome, /'ANMELDEN\.'/);
   assert.match(welcome, /initialMode === 'signup' \? 'Konto registrieren' : 'Bei RUNNIT anmelden'/);
-  assert.match(welcome, /useState<EmailMode>\('password'\)/);
-  assert.match(welcome, /<AccountAuthPanel signIn=\{signIn\} signUp=\{signUp\} initialMode=\{initialMode\} hideModeSwitch \/>/);
-  assert.match(welcome, /to=\{initialMode === 'signin' \? '\/register' : '\/login'\}/);
+  assert.ok(welcome.includes("nativeAuth && sprint ? sprintCodeAt : undefined"));
+  assert.ok(welcome.includes("useState<EmailMode>(restoredAt ? 'resume-code' : 'password')"));
+  assert.match(welcome, /<AccountAuthPanel signIn=\{signIn\} signUp=\{signUp\} initialMode=\{initialMode\} hideModeSwitch\s+retrySession=\{loadError && initialMode === 'signin' && !pending \? retrySession : undefined\}\s+onConfirmation=\{nativeAuth && initialMode === 'signup' \? confirmSignup : undefined\} \/>/);
+  assert.ok(read('src/components/profile/AccountAuthPanel.tsx').includes("retrySession && mode === 'signin' && !pending && !email && !password"));
+  assert.match(welcome, /pathname:initialMode === 'signin' \? '\/register' : '\/login'/);
+  assert.ok(welcome.includes("'?next='+encodeURIComponent(returnPath)"));
+  assert.ok(read('src/App.tsx').includes('returnPath={safeLoginReturnPath(location.search)}'));
   assert.doesNotMatch(welcome, /Konto erstellen oder anmelden/);
 });
 

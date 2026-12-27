@@ -72,6 +72,60 @@ export function fetchDuelClock(
   );
 }
 
+/** A WebView can pause performance.now() while asleep. Neither a cached
+ * calibration nor a partially completed set of samples survives that gap. */
+export function watchDuelClock(
+  client: Parameters<typeof fetchDuelClock>[0],
+  session: AbortSignal | undefined,
+  onSample: (sample: ReturnType<typeof estimateDuelClock>) => void,
+  invalidate: () => void,
+) {
+  let away = false;
+  let closed = false;
+  let timer: number | undefined;
+  let pending: AbortController | undefined;
+  const suspend = () => {
+    window.clearInterval(timer);
+    timer = undefined;
+    pending?.abort();
+    pending = undefined;
+    invalidate();
+  };
+  const refresh = async () => {
+    if (closed || session?.aborted) return;
+    if (away || document.visibilityState !== 'visible') return suspend();
+    if (pending) return;
+    if (timer === undefined) timer = window.setInterval(refresh, 30000);
+    const controller = new AbortController();
+    pending = controller;
+    try {
+      const sample = await fetchDuelClock(client, controller.signal);
+      if (pending !== controller) return;
+      if (document.visibilityState !== 'visible') return suspend();
+      onSample(sample);
+    } finally {
+      if (pending === controller) pending = undefined;
+    }
+  };
+  const hide = () => { away = true; suspend(); };
+  const show = () => { away = false; void refresh(); };
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    session?.removeEventListener('abort', close);
+    document.removeEventListener('visibilitychange', refresh);
+    window.removeEventListener('pagehide', hide);
+    window.removeEventListener('pageshow', show);
+    suspend();
+  };
+  session?.addEventListener('abort', close, { once: true });
+  document.addEventListener('visibilitychange', refresh);
+  window.addEventListener('pagehide', hide);
+  window.addEventListener('pageshow', show);
+  void refresh();
+  return close;
+}
+
 /** Translate a server deadline to the device's monotonic timeline.
  * Keep the original epoch separately for persistence and server validation.
  */

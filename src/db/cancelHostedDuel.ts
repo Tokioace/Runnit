@@ -1,3 +1,4 @@
+import { bindDuelAccess, type DuelWriteAccess } from '../lib/duelWriteAccess.ts';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { parseGeographyPoint, type GeoCoordinates } from '../lib/duelLocation.ts';
 import { isOpenEventAvailable } from '../lib/duelExpiry.ts';
@@ -7,6 +8,7 @@ import { withRequestDeadline } from '../lib/requestDeadline.ts';
 export type HostedOpenDuel = Readonly<{
   id: string;
   hostUserId: string;
+  reservedPost?: number;
   distanceMeters: number;
   createdAt: string | null;
   expiresAt?: string | null;
@@ -43,10 +45,13 @@ export async function listHostedOpenDuels(client: DuelClient, hostUserId: string
       id: row.id,
       hostUserId: row.host_user_id,
       distanceMeters: Number.isFinite(row.target_distance_m) && row.target_distance_m > 0
-        ? row.target_distance_m : 100,
+        ? row.target_distance_m : 0,
       createdAt: typeof row.created_at === 'string' ? row.created_at : null,
       ...(typeof row.expires_at === 'string' ? { expiresAt: row.expires_at } : {}),
       location: parseGeographyPoint(row.location),
+      // Only the isolated Street transport can return an invitation.
+      ...('invitation' in row && row.invitation && typeof row.invitation==='object' &&
+        'post' in row.invitation && typeof row.invitation.post==='number' ? {reservedPost:row.invitation.post}:{}),
     }));
 }
 
@@ -56,17 +61,17 @@ export async function listHostedOpenDuels(client: DuelClient, hostUserId: string
  * Never remove a race from UI on zero rows or an error.
  */
 export async function cancelHostedOpenDuel(
-  client: DuelClient, duelId: string, hostUserId: string,
+  client: DuelClient, duelId: string, hostUserId: string, access: DuelWriteAccess,
 ): Promise<CancelHostedDuelResult> {
   if (!isUuid(duelId) || !isUuid(hostUserId)) return { status: 'not-cancelled', reason: 'not-open-or-forbidden' };
   try {
-    const { data, error } = await withRequestDeadline(signal => client.from('duels')
+    const { data, error } = await withRequestDeadline(signal => bindDuelAccess(client.from('duels')
       .update({ status: 'cancelled' })
       .eq('id', duelId)
       .eq('host_user_id', hostUserId)
       .eq('status', 'open')
       .is('challenger_user_id', null)
-      .select('id, status').abortSignal(signal));
+      .select('id, status'), access).abortSignal(signal), undefined, access.signal);
     if (error) {
       const code = typeof error.code === 'string' ? error.code : '';
       return { status: 'not-cancelled', reason: code === '42501' || code === 'PGRST301'

@@ -32,8 +32,10 @@ export async function runAuthSmoke(config,request=fetch,now=Date.now){
  requireThat(/^sb_publishable_[A-Za-z0-9_-]{16,128}$/.test(key),'Publishable key required');
  validateAccounts(accounts);
  const live=new Map();
- async function call(path,{token,method='GET',body}={}){
+ const modern='runnit/sprint-60-v1';
+ async function call(path,{token,method='GET',body,clientInfo}={}){
   const headers={apikey:key,accept:'application/json'};
+  if(clientInfo)headers['x-client-info']=clientInfo;
   if(token)headers.authorization='Bearer '+token;
   if(body!==undefined)headers['content-type']='application/json';
   try{return await request(url+path,{method,headers,redirect:'error',cache:'no-store',signal:AbortSignal.timeout(10000),...(body===undefined?{}:{body:JSON.stringify(body)})});}
@@ -93,35 +95,91 @@ export async function runAuthSmoke(config,request=fetch,now=Date.now){
   requireThat(Array.isArray(data),'Unexpected row response');return data;
  }
  function own(data,id,column){requireThat(data.length===1&&data[0]?.[column]===id,'Own fixture row missing');}
- async function denied(path,token){
-  const response=await call(path,{token});
+ async function privilegeRejection(response,label){
+  let error;
+  try{error=await response.json();}catch{throw Error('Invalid '+label+' permission rejection');}
+  requireThat(error?.code==='42501',label+' privilege rejection not established');
+ }
+ async function denied(path,token,clientInfo){
+  const response=await call(path,{token,clientInfo});
   // Do not treat network failures, missing tables, 5xx, or invalid JSON as denial.
-  if(response.status===401||response.status===403)return;
+  if(response.status===401||response.status===403)return privilegeRejection(response,'Protected read');
   const data=await json(response,'Denied read');
-  requireThat(Array.isArray(data)&&data.length===0,'Protected data visible');
+  requireThat(response.status===200&&Array.isArray(data)&&data.length===0,'Protected data visible or denial incomplete');
  }
  // Column-level access is a different boundary from row-level isolation.
  // A 200 with [] is not evidence that a restricted column grant is absent.
  async function deniedProfileColumn(column,id,token){
   const response=await call('/rest/v1/users?select='+column+'&id=eq.'+id,{token});
   requireThat(response.status===403&&!response.ok,'Restricted profile column not explicitly denied');
-  let error;
-  try{error=await response.json();}catch{throw Error('Invalid profile permission rejection');}
-  requireThat(error?.code==='42501','Profile column privilege rejection not established');
+  await privilegeRejection(response,'Profile column');
+ }
+ // Match the app's public version discovery before sending any login data.
+ for(const [name,expected] of [['sprint',modern],['street','runnit/street-v8']]){
+  const response=await call('/rest/v1/rpc/runnit_'+name+'_capability',{method:'POST',body:{},clientInfo:modern});
+  requireThat(response.status===200&&await json(response,name+' capability')===expected,name+' capability mismatch');
  }
  const [a,b]=accounts;
+ // Pin one finished result per distance across clients and sessions. Keep
+ // negative checks broad: even a stopped or different run must be hidden.
+ const activeDistances=[50,60,100];
+ const runs=new Map();
+ const ghosts='/rest/v1/ghost_run_sessions?user_id=eq.'+a.id+'&limit=1&select=user_id,target_distance_m';
+ async function ghostHistory(token,clientInfo){
+  for(const distance of activeDistances){
+   const hidden=distance===60&&clientInfo!==modern;
+   const prior=runs.get(distance);
+   const target='&target_distance_m=eq.'+distance;
+   const path=hidden?ghosts+target:ghosts+',id,run_state,elapsed_ms'+target+
+     '&run_state=eq.finished'+(prior?'&id=eq.'+prior.id:'&order=id.asc');
+   const response=await call(path,{token,clientInfo});
+   const data=await json(response,'Ghost history');
+   requireThat(response.status===200&&Array.isArray(data),'Unexpected Ghost history response');
+   if(hidden){
+    requireThat(data.length===0,'Legacy history includes unsupported distance');
+    continue;
+   }
+   const row=data[0];
+   requireThat(data.length===1&&row?.user_id===a.id&&row.target_distance_m===distance&&
+     typeof row.id==='string'&&UUID.test(row.id)&&row.run_state==='finished'&&
+     Number.isSafeInteger(row.elapsed_ms)&&row.elapsed_ms>0&&row.elapsed_ms<=3600000&&
+     Object.keys(row).length===5,'Missing or unexpected Ghost finish');
+   if(prior){
+    requireThat(row.id===prior.id&&row.elapsed_ms===prior.ms,'Ghost finish changed');
+   }else{
+    requireThat(!Array.from(runs.values()).some(run=>run.id.toLowerCase()===row.id.toLowerCase()),'Duplicate Ghost finish');
+    runs.set(distance,{id:row.id,ms:row.elapsed_ms});
+   }
+  }
+ }
+ // Pin one synthetic course for every session. Never request names or geometry.
+ const courses='/rest/v1/private_courses?select=user_id,id&user_id=eq.'+a.id+'&limit=1';
+ async function ownCourse(token,expected){
+  const path=courses+(expected?'&id=eq.'+expected:'&order=id.asc');
+  const response=await call(path,{token,clientInfo:modern});
+  const data=await json(response,'Private course');
+  requireThat(response.status===200&&Array.isArray(data)&&data.length===1&&
+    data[0]?.user_id===a.id&&typeof data[0].id==='string'&&UUID.test(data[0].id)&&
+    Object.keys(data[0]).length===2&&(!expected||data[0].id===expected),'Missing or unexpected private course');
+  return data[0].id;
+ }
+ async function deniedGhosts(token){
+  const path=ghosts+'&target_distance_m=in.('+activeDistances.join(',')+')';
+  for(const header of [undefined,modern,'supabase-js-web/legacy'])await denied(path,token,header);
+ }
  let report;
  try{
   const first=await login(a),second=await login(a),peer=await login(b);
   requireThat(new Set([first.id,second.id,peer.id]).size===3,'Independent sessions required');
   const refreshed=await rotate(first,a);
   const tokenA=refreshed.token,tokenA2=second.token,tokenB=peer.token;
-  own(await rows('users',tokenA,'id=eq.'+a.id),a.id,'id');
-  own(await rows('users',tokenB,'id=eq.'+b.id),b.id,'id');
-  // The privacy contract grants authenticated SELECT only on id and username.
-  // Check a public nickname read as positive control, then explicitly test
-  // each restricted column and the wildcard on both known synthetic profiles.
+  // Mirror the profile screen's own consent read. Only request the public
+  // nickname and ID from the other account before the column denial checks.
   for(const [actor,peerAccount,token] of [[a,b,tokenA],[b,a,tokenB]]){
+   const profile=await json(await call('/rest/v1/users?select=id,leaderboard_opt_in&id=eq.'+actor.id,{token}),'Own profile read');
+   requireThat(Array.isArray(profile),'Unexpected row response');
+   own(profile,actor.id,'id');
+   requireThat(typeof profile[0].leaderboard_opt_in==='boolean'&&Object.keys(profile[0]).length===2,'Unexpected ranking consent');
    const data=await json(await call('/rest/v1/users?select=id,username&id=eq.'+peerAccount.id,{token}),'Public nickname read');
    requireThat(Array.isArray(data),'Unexpected nickname response');
    own(data,peerAccount.id,'id');
@@ -140,12 +198,23 @@ export async function runAuthSmoke(config,request=fetch,now=Date.now){
   await denied(prefs+b.id,tokenA);
   await denied(prefs+a.id,tokenB);
   await denied(prefs+a.id,undefined);
+  await ghostHistory(tokenA);
+  await ghostHistory(tokenA,modern);
+  await ghostHistory(tokenA,'supabase-js-web/legacy');
+  const courseId=await ownCourse(tokenA);
+  const protectedCourse=courses+'&id=eq.'+courseId;
+  await denied(protectedCourse,tokenB,modern);
+  await denied(protectedCourse,undefined,modern);
+  await deniedGhosts(tokenB);
+  await deniedGhosts(undefined);
   // Both token generations must actually be usable immediately before logout.
   // Otherwise an already-invalid token could give a false revocation result.
   for(const current of [first,refreshed]){
    requireUnexpired(current);
    own(await rows('runner_stats_preferences',current.token,'user_id=eq.'+a.id),a.id,'user_id');
    own(await rows('users',current.token,'id=eq.'+a.id),a.id,'id');
+   await ghostHistory(current.token,modern);
+   await ownCourse(current.token,courseId);
    requireUnexpired(current);
   }
   await logout(refreshed);
@@ -154,6 +223,8 @@ export async function runAuthSmoke(config,request=fetch,now=Date.now){
   for(const current of [first,refreshed]){
    requireUnexpired(current);
    await denied(prefs+a.id,current.token);
+   await deniedGhosts(current.token);
+   await denied(protectedCourse,current.token,modern);
    await denied('/rest/v1/users?select=id&id=eq.'+a.id,current.token);
    requireUnexpired(current);
   }
@@ -162,9 +233,12 @@ export async function runAuthSmoke(config,request=fetch,now=Date.now){
   own(await rows('runner_stats_preferences',tokenB,'user_id=eq.'+b.id),b.id,'user_id');
   const secondRefreshed=await rotate(second,a);
   own(await rows('runner_stats_preferences',secondRefreshed.token,'user_id=eq.'+a.id),a.id,'user_id');
+  await ghostHistory(secondRefreshed.token,modern);
+  await ownCourse(secondRefreshed.token,courseId);
   await logout(secondRefreshed);await logout(peer);
-  report={passwordSignIn:true,privateOwnRows:true,crossAccountDenied:true,guestDenied:true,
-   publicNicknameReadable:true,privateProfileColumnsDenied:true,guestProfileDenied:true,
+  report={privateCourseIsolation:true,privateCourseRetained:true,sprintFinishesRetained:true,
+   sprintCapability:true,streetCapability:true,sprintHistoryCompatibility:true,privateGhostIsolation:true,passwordSignIn:true,privateOwnRows:true,crossAccountDenied:true,guestDenied:true,
+   ownLeaderboardConsentReadable:true,publicNicknameReadable:true,privateProfileColumnsDenied:true,guestProfileDenied:true,
    revokedBearerDenied:true,revocationBeforeTokenExpiry:true,independentSessionRetained:true,localLogout:true,
    refreshRotation:true,revokedRefreshDenied:true,independentRefreshRetained:true};
  }finally{
@@ -178,5 +252,5 @@ export async function runAuthSmoke(config,request=fetch,now=Date.now){
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  // Fixed, non-sensitive error messages; never log response bodies or credentials.
  try{console.log(JSON.stringify(await runAuthSmoke(readConfig(process.env))));}
- catch{console.error('Auth API smoke failed; verify synthetic fixtures, RLS, logout and connectivity.');process.exitCode=1;}
+ catch{console.error('Auth API smoke failed; verify capabilities, synthetic fixtures, RLS, logout and connectivity.');process.exitCode=1;}
 }

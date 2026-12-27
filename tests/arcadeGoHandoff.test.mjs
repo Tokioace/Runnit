@@ -55,6 +55,22 @@ test('GO handoff preserves only the bounded tones in the chosen clock domain; ab
   ctx.nodes=[];ctx.state='running';mono=NaN;
   assert.equal(scheduleArcadeStartSfx(103000,13000),null);
   assert.equal(ctx.nodes.length,0);
+  // A fast audio clock may have played the 5-second beep already.
+  ctx.nodes=[];ctx.state='running';ctx.currentTime=20;mono=3000;
+  const aligned=createCountdownAudioSession(retry=>scheduleArcadeStartSfx(103000,13000,retry),async()=>true);
+  aligned.start();const planned=ctx.nodes.length;
+  mono=8000;ctx.currentTime=25.2;aligned.checkClock(true);
+  assert.equal(ctx.nodes.length-planned,6,'only 4,3,2,1 and the two GO oscillators');
+  assert.equal(ctx.nodes[planned].at,26.2);
+  assert.ok(ctx.nodes.slice(0,planned).every(n=>n.stops.length===2));
+  aligned.close();
+  // Late resolution inside the initial 80 ms grace must not revive GO.
+  ctx.nodes=[];ctx.state='suspended';mono=11500;
+  const late=createCountdownAudioSession(retry=>scheduleArcadeStartSfx(103000,13000,retry),async()=>true);
+  late.start();const activation=late.activate();
+  mono=13020;ctx.state='running';await activation;
+  assert.equal(late.isArmed(),false);assert.equal(ctx.nodes.length,0);
+  late.close();
   // Both modes use this same scheduler/session; interrupt a live countdown,
   // then unlock again with the original deadline, not the frozen audio clock.
   for(const interrupted of ['suspended','interrupted','closed']){

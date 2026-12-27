@@ -37,15 +37,30 @@ try {
   const saved = localStorage.getItem('runnit:sfx-volume');
   if (saved !== null && Number.isFinite(Number(saved))) effectsVolume = Math.max(0, Math.min(1, Number(saved)));
 } catch { /* Storage is optional. */ }
+export function raceSoundAllowed() { return !isMuted && effectsVolume > 0; }
 export function getEffectsVolume() { return effectsVolume; }
+// Long-lived Street voices and crowd previews can already be scheduled
+// when the slider moves. Observers do not create or unlock any audio.
+const effectsListeners = new Set<(volume: number) => void>();
+export function observeEffectsVolume(listener: (volume: number) => void) {
+  effectsListeners.add(listener);
+  return () => { effectsListeners.delete(listener); };
+}
+function notifyEffectsVolume() {
+  for (const listener of effectsListeners) {
+    try { listener(isMuted ? 0 : effectsVolume); } catch { /* Optional audio may have been retired. */ }
+  }
+}
 export function setEffectsVolume(value: number) {
   if (!Number.isFinite(value)) return;
   effectsVolume = Math.max(0, Math.min(1, value));
   try { localStorage.setItem('runnit:sfx-volume', String(effectsVolume)); } catch {}
+  notifyEffectsVolume();
 }
 
 export function setRaceAudioMuted(muted: boolean) {
   isMuted = muted;
+  notifyEffectsVolume();
 }
 
 /** Call synchronously from the user's tap (iOS Safari gesture policy). */
@@ -61,6 +76,15 @@ export async function unlockRaceAudio(): Promise<boolean> {
 
 type Stop = () => void;
 
+// Optional audio layer owned by the Street client. It only receives the
+// existing Web Audio deadline and cannot move GO or the race handoff.
+type StartVoice = (ctx: AudioContext, goAt: number, words: 0 | 1 | 2) => Stop | undefined;
+let startVoice: StartVoice | undefined;
+export function registerStartVoice(voice: StartVoice) {
+  startVoice = voice;
+  return () => { if (startVoice === voice) startVoice = undefined; };
+}
+
 /** A paused audio clock must not replay old race sounds after recovery. */
 function watchAudioInterruption(ctx: AudioContext, retire: Stop): Stop {
   const onStateChange = () => { if (ctx.state !== 'running') retire(); };
@@ -69,16 +93,16 @@ function watchAudioInterruption(ctx: AudioContext, retire: Stop): Stop {
 }
 
 function tone(ctx: AudioContext, at: number, duration: number, startHz: number, endHz: number,
-  level = 0.14, wave: OscillatorType = 'sawtooth', onEnded?: Stop): Stop {
+  level = 0.14, wave: OscillatorType = 'sawtooth', onEnded?: Stop, finishBus?: GainNode): Stop {
   const oscillator = ctx.createOscillator();
   const gain = ctx.createGain();
   oscillator.type = wave;
   oscillator.frequency.setValueAtTime(startHz, at);
   oscillator.frequency.exponentialRampToValueAtTime(Math.max(1, endHz), at + duration);
   gain.gain.setValueAtTime(0.0001, at);
-  gain.gain.exponentialRampToValueAtTime(Math.max(0.0001, level * effectsVolume), at + Math.min(0.018, duration / 3));
+  gain.gain.exponentialRampToValueAtTime(Math.max(0.0001, level * (finishBus ? 1 : effectsVolume)), at + Math.min(0.018, duration / 3));
   gain.gain.exponentialRampToValueAtTime(0.0001, at + duration);
-  oscillator.connect(gain).connect(ctx.destination);
+  oscillator.connect(gain).connect(finishBus ?? ctx.destination);
   oscillator.start(at);
   try {
     oscillator.stop(at + duration + 0.01);
@@ -92,7 +116,7 @@ function tone(ctx: AudioContext, at: number, duration: number, startHz: number, 
 }
 
 /** Ten warning beeps, then one long green-light GO sound. */
-export function scheduleArcadeStartSfx(startsAt: number, monotonicDeadline?: number): CountdownAudioStop | null {
+export function scheduleArcadeStartSfx(startsAt: number, monotonicDeadline?: number, retry = false): CountdownAudioStop | null {
   const deadline = monotonicDeadline ?? startsAt;
   // Scheduling and cleanup must agree on the same clock domain. Retain the
   // wall-clock fallback for legacy callers without a monotonic deadline.
@@ -102,27 +126,49 @@ export function scheduleArcadeStartSfx(startsAt: number, monotonicDeadline?: num
   if (!ctx || ctx.state !== 'running') return null;
   const warnings: Stop[] = [];
   const go: Stop[] = [];
-  let goAt: number | null = null;
+  // One clock sample for the entire plan. Building warning nodes takes
+  // time and must not push the start signal past the original deadline.
+  const audioNow = ctx.currentTime;
   const secondsUntilStart = (deadline - now()) / 1000;
-  if (!Number.isFinite(secondsUntilStart)) return null;
+  const goAt = audioNow + Math.max(0, secondsUntilStart);
+  let words: 0 | 1 | 2 = 0;
+  // Once GO is outside the scheduler's grace window there is no plan.
+  // Never publish an empty stop handle as an armed start signal.
+  if (!Number.isFinite(secondsUntilStart) || secondsUntilStart < -0.08 || (retry && secondsUntilStart <= 0)) return null;
   try {
     for (const [remaining, frequency] of [[10, 460], [9, 480], [8, 500], [7, 520], [6, 540], [5, 560], [4, 580], [3, 620], [2, 720], [1, 820]] as const) {
       const delay = secondsUntilStart - remaining;
+      // A replacement plan can land on the very beat already played by
+      // the old clock. Leave that boundary silent and use the next beat.
       if (delay < -0.08) continue;
-      const at = ctx.currentTime + Math.max(0, delay);
+      if (retry && delay <= 0.15) continue;
+      const at = audioNow + Math.max(0, delay);
+      if (at < ctx.currentTime - 0.08) continue;
+      if (words === 0 && (remaining === 1 || remaining === 2)) words = remaining;
       warnings.push(tone(ctx, at, 0.16, frequency, frequency * 1.05, remaining > 3 ? 0.12 : 0.16, 'square'));
     }
-    if (secondsUntilStart >= -0.08) {
-      const at = ctx.currentTime + Math.max(0, secondsUntilStart);
-      goAt = at;
-      go.push(tone(ctx, at, 0.65, 950, 1450, 0.18, 'sawtooth'));
-      go.push(tone(ctx, at + 0.025, 0.6, 475, 725, 0.09, 'triangle'));
+    if (goAt < ctx.currentTime - 0.08 || (retry && goAt <= ctx.currentTime)) {
+      warnings.forEach(stop => stop());
+      return null;
     }
+    go.push(tone(ctx, goAt, 0.65, 950, 1450, 0.18, 'sawtooth'));
+    go.push(tone(ctx, goAt + 0.025, 0.6, 475, 725, 0.09, 'triangle'));
   } catch {
     [...warnings, ...go].forEach(stop => stop());
     return null;
   }
+  if (startVoice) {
+    try {
+      const stop = startVoice(ctx, goAt, words);
+      if (stop) go.push(stop);
+    } catch { /* The warning tones and GO remain independent. */ }
+  }
   let current = true;
+  const inSync = () => {
+    const drift = (ctx.currentTime - goAt) * 1000 - (now() - deadline);
+    // Predict the existing handoff limits at the nominal GO instant.
+    return drift >= -80 && drift <= 150;
+  };
   const retire: CountdownAudioStop = (preserveGo = false) => {
     if (!current) return;
     current = false;
@@ -131,7 +177,7 @@ export function scheduleArcadeStartSfx(startsAt: number, monotonicDeadline?: num
     const elapsed = now() - deadline;
     // Only an explicit successful handoff may let the bounded GO sound finish.
     // Do not leave a suspended or substantially delayed audio clock armed.
-    const audioElapsed = goAt === null ? NaN : (ctx.currentTime - goAt) * 1000;
+    const audioElapsed = (ctx.currentTime - goAt) * 1000;
     const onTime = elapsed >= 0 && elapsed <= 700 && audioElapsed >= -80 &&
       Math.abs(audioElapsed - elapsed) <= 150;
     if (!preserveGo || isMuted || ctx.state !== 'running' || !onTime) {
@@ -139,26 +185,34 @@ export function scheduleArcadeStartSfx(startsAt: number, monotonicDeadline?: num
     }
   };
   retire.isCurrent = () => current;
+  retire.inSync = inSync;
   const removeInterruption = watchAudioInterruption(ctx, retire);
   return retire;
 }
 
 /** Sharp finish chime plus a short synthetic crowd-shaped noise swell. */
 export function playArcadeFinishSfx(): void {
+  if (typeof document !== 'undefined' && document.hidden) return;
   const ctx = audio();
   if (!ctx || ctx.state !== 'running') return;
   const now = ctx.currentTime + 0.01;
   const chimes: Stop[] = [];
   let remaining = 0;
-  let removeInterruption: Stop = () => {};
-  const ended = () => { if (--remaining === 0) removeInterruption(); };
+  let bus: GainNode | undefined;
+  let release: Stop = () => {};
+  const ended = () => { if (--remaining === 0) release(); };
   try {
-    chimes.push(tone(ctx, now, 0.65, 1100, 1900, 0.19, 'square', ended));
+    // A single fader follows the effects slider without rewriting the envelopes.
+    bus = ctx.createGain();
+    bus.gain.value = effectsVolume;
+    bus.connect(ctx.destination);
+    chimes.push(tone(ctx, now, 0.65, 1100, 1900, 0.19, 'square', ended, bus));
     remaining++;
-    chimes.push(tone(ctx, now + 0.14, 0.8, 760, 1300, 0.10, 'triangle', ended));
+    chimes.push(tone(ctx, now + 0.14, 0.8, 760, 1300, 0.10, 'triangle', ended, bus));
     remaining++;
   } catch {
     chimes.forEach(stop => stop());
+    bus?.disconnect?.();
     return; // Optional audio must never interrupt the result or its persistence.
   }
   let stopNoise: Stop | undefined;
@@ -184,9 +238,9 @@ export function playArcadeFinishSfx(): void {
     filter.Q.value = 0.7;
     const volume = ctx.createGain();
     volume.gain.setValueAtTime(0.0001, now + 0.12);
-    volume.gain.linearRampToValueAtTime(0.20 * effectsVolume, now + 0.52);
+    volume.gain.linearRampToValueAtTime(0.20, now + 0.52);
     volume.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-    noise.connect(filter).connect(volume).connect(ctx.destination);
+    noise.connect(filter).connect(volume).connect(bus);
     noise.start(now + 0.12);
     try {
       noise.stop(now + duration + 0.01);
@@ -200,9 +254,25 @@ export function playArcadeFinishSfx(): void {
   } catch { /* Silent fallback on unavailable audio hardware. */ }
   // Even if optional crowd noise failed, the chimes still have a lifetime.
   // Do not resume or replay a finish sound after an interruption.
-  removeInterruption = watchAudioInterruption(ctx, () => {
-    removeInterruption();
+  const retire = () => {
+    release();
     chimes.forEach(stop => stop());
     stopNoise?.();
+  };
+  const hidden = () => { if (document.hidden) retire(); };
+  const removeInterruption = watchAudioInterruption(ctx, retire);
+  const unsubscribe = observeEffectsVolume(volume => {
+    if (!volume) retire();
+    else if (bus) bus.gain.value = volume;
   });
+  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', hidden);
+  window.addEventListener?.('pagehide', retire);
+  release = () => {
+    release = () => {};
+    removeInterruption();
+    unsubscribe();
+    if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', hidden);
+    window.removeEventListener?.('pagehide', retire);
+    bus?.disconnect?.();
+  };
 }

@@ -1,3 +1,4 @@
+import {raceForeground} from '../src/lib/raceForeground.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -104,8 +105,8 @@ test('short background intervals retire queued IMU samples and preserve pre-inte
   const finishedRef = {current:false}, abortBusyRef = {current:false};
   const doc = {visibilityState:'hidden'};
   const visibility = new Function('document','performance','Date','isLive','finishedRef','abortBusyRef',
-    'motionEpoch','measurementClockInvalid','liveStepCounter','motionCapture','pageHiddenRef','measurementRef','resumeDuelGpsMeasurement',
-    'let wasVisible = true; return () => {'+effect.slice(from,to)+'};')(
+    'motionEpoch','measurementClockInvalid','liveStepCounter','motionCapture','pageHiddenRef','measurementRef','resumeDuelGpsMeasurement','replay',
+    'const foreground={visible:()=>document.visibilityState==="visible"}; let wasVisible = true; return () => {'+effect.slice(from,to)+'};')(
       doc,{now:()=>mono},{now:()=>start+mono},()=>live,finishedRef,abortBusyRef,
       start,()=>false,{current:steps},{current:c},{current:false},{current:createDuelGpsMeasurement(50,start,null)},resumeDuelGpsMeasurement);
   visibility();
@@ -123,8 +124,8 @@ test('short background intervals retire queued IMU samples and preserve pre-inte
   // Retired session cannot change capture boundaries.
   live=false; mono=1140; doc.visibilityState='hidden'; visibility();
   assert.equal(push(1130,0.35),true);
-  assert.match(effect,/document.addEventListener\('visibilitychange', onVisibilityChange\);\s*onVisibilityChange\(\);/);
-  assert.match(effect,/document.removeEventListener\('visibilitychange', onVisibilityChange\)/);
+  assert.ok(effect.includes('foreground.subscribe(onVisibilityChange)'));
+  assert.ok(effect.includes('unsubscribe()'));
   assert.match(effect,/if \(document.visibilityState !== 'visible'\) return;/);
   const ghost=readFileSync(new URL('../src/screens/GhostRunScreen.tsx',import.meta.url),'utf8');
   assert.ok(ghost.includes("document.visibilityState !== 'visible' || monoStart === null"));
@@ -172,7 +173,7 @@ test('duel page suspension shares the visibility boundary without accepting cach
   const overlay = source.slice(source.indexOf('function RaceOverlay('));
   const effect = overlay.slice(overlay.indexOf('// Shared foreground peak detector'),overlay.indexOf('// GPS remains authoritative'));
   const from = effect.indexOf('let wasVisible = true;');
-  const to = effect.lastIndexOf('}, []);');
+  const to = effect.lastIndexOf('}, [gpsBlocked]);');
   assert.ok(from >= 0 && to > from);
   const target = () => {
     const listeners = new Map();
@@ -188,12 +189,12 @@ test('duel page suspension shares the visibility boundary without accepting cach
   const boundaries=[];
   let mono=0, live=true;
   const setup=new Function('document','window','performance','Date','measurementLifetime','finishedRef','abortBusyRef',
-    'motionEpoch','measurementClockInvalid','motionEventSample','motionCapture','liveStepCounter','setLiveStepCount','pageHiddenRef','measurementRef','resumeDuelGpsMeasurement',
+    'motionEpoch','measurementClockInvalid','motionEventSample','motionCapture','liveStepCounter','setLiveStepCount','pageHiddenRef','measurementRef','resumeDuelGpsMeasurement','replay','raceForeground',
     effect.slice(from,to).replace('event: DeviceMotionEvent','event'));
   const cleanup=setup(doc,win,{now:()=>mono},{now:()=>start+mono},{current:{capture:()=>()=>live}},
     {current:false},{current:false},start,()=>false,motionEventSample,{current:c},
     {current:{push:s=>steps.push(s),resumeAfter:t=>{boundaries.push(t);steps.resumeAfter(t);}}},()=>{},
-    {current:false},{current:createDuelGpsMeasurement(50,start,null)},resumeDuelGpsMeasurement);
+    {current:false},{current:createDuelGpsMeasurement(50,start,null)},resumeDuelGpsMeasurement,null,()=>raceForeground(doc,win));
   const motion=t=>win.emit('devicemotion',{timeStamp:t,acceleration:{x:1,y:0,z:0}});
   // Establish continuous coverage from GO before testing page suspension.
   for (let t=0;t<=1000;t+=100) { mono=t; motion(t); }
@@ -226,14 +227,19 @@ test('duel page suspension shares the visibility boundary without accepting cach
   live=false; mono=1180; win.emit('pagehide');
   assert.equal(boundaries.length,4);
   cleanup();
-  assert.equal(doc.listeners.size,0);
-  assert.equal(win.listeners.size,0);
+  // The WebView keeps its own visibility observer. No retired measurement
+  // or motion listener may be attached to it.
+  live=true; win.emit('pageshow');win.emit('pagehide');
+  assert.equal(boundaries.length,4);
+  assert.equal(win.listeners.has('devicemotion'),false);
   const ghost=readFileSync(new URL('../src/screens/GhostRunScreen.tsx',import.meta.url),'utf8');
-  assert.match(ghost,/window.addEventListener\('pagehide', pageHide\)/);
+  assert.ok(ghost.includes('foreground.subscribe(hidden)'));
 });
 
-test('actual duel GPS watch shares both foreground edges with IMU and cannot finish from cached fixes', async () => {
+for(const pause of ['pagehide','pause','resume'])test('actual duel GPS watch rejects cached finishes after '+pause, async () => {
   const { syntheticPoint } = await import('../src/lib/sprintGps.ts');
+  const { createDuelReplay } = await import('../src/lib/sprintGhost.ts');
+  const replay = createDuelReplay();
   const source = readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8');
   const overlay = source.slice(source.indexOf('function RaceOverlay('));
   const gps = overlay.slice(overlay.indexOf('// Use GPS fix timestamps'),overlay.indexOf('// Shared foreground peak detector'));
@@ -241,7 +247,7 @@ test('actual duel GPS watch shares both foreground edges with IMU and cannot fin
   const target = () => {
     const listeners = new Map();
     return {addEventListener:(n,f)=>listeners.set(n,f),removeEventListener:n=>listeners.delete(n),
-      emit:n=>listeners.get(n)?.(),listeners};
+      emit(n){listeners.get(n)?.({target:this,type:n})},listeners};
   };
   const doc = {...target(),visibilityState:'visible'}, win = target();
   const fix=(m,t)=>syntheticPoint(m,start+t,3);
@@ -253,10 +259,10 @@ test('actual duel GPS watch shares both foreground edges with IMU and cannot fin
   let mono=6100,live=true,watch,cleared=0,finishes=0;
   const measurementRef={current:state},pageHiddenRef={current:false},finishedRef={current:false};
   const ctx={
-    document:doc,window:win,Date:{now:()=>start+mono},performance:{now:()=>mono},
+    document:doc,window:win,raceForeground:()=>raceForeground(doc,win),Date:{now:()=>start+mono},performance:{now:()=>mono},
     measurementLifetime:{current:{capture:()=>()=>live}},finishedRef,pageHiddenRef,
     abortBusyRef:{current:false},clockInvalidRef:{current:false},measurementClockInvalid:()=>false,
-    measurementRef,advanceDuelGpsMeasurement,resumeDuelGpsMeasurement,watchIdRef:{current:null},
+    measurementRef,replay,advanceDuelGpsMeasurement,resumeDuelGpsMeasurement,watchIdRef:{current:null},
     navigator:{geolocation:{watchPosition(success,error){watch={success,error};return 1;},clearWatch(){cleared++;}}},
     motionEpoch:start,motionEventSample,motionCapture:{current:new DuelMotionCapture(start)},
     liveStepCounter:{current:{resumeAfter(){},timestampsMs:[]}},setLiveStepCount(){},
@@ -265,13 +271,23 @@ test('actual duel GPS watch shares both foreground edges with IMU and cannot fin
     finishCallbackRef:{current(){finishes++;}}
   };
   const run=body=>new Function(...Object.keys(ctx),body)(...Object.values(ctx));
-  const stopGps=run(gps.slice(gps.indexOf('let active = true;'),gps.lastIndexOf('}, []);'))
+  const stopGps=run(gps.slice(gps.indexOf('let active = true;'),gps.lastIndexOf('}, [gpsBlocked]);'))
     .replace('pos: GeolocationPosition','pos').replace('error: GeolocationPositionError','error'));
-  const stopMotion=run(motion.slice(motion.indexOf('let wasVisible = true;'),motion.lastIndexOf('}, []);'))
+  const stopMotion=run(motion.slice(motion.indexOf('let wasVisible = true;'),motion.lastIndexOf('}, [gpsBlocked]);'))
     .replace('event: DeviceMotionEvent','event'));
   const observe=(m,t)=>{const p=fix(m,t);watch.success({timestamp:p.timestampMs,coords:{
     latitude:p.latitude,longitude:p.longitude,accuracy:p.accuracyM}});};
-  win.emit('pagehide'); // No visibilitychange yet.
+  if(pause==='pagehide')win.emit('pagehide');
+  else doc.emit(pause);
+  if(pause==='resume'){
+    assert.equal(measurementRef.current.sprint.crossingTimestampMs,null);
+    assert.equal(measurementRef.current.resumeAfterMs,start+6100);
+    assert.equal(pageHiddenRef.current,false);
+    observe(54,6100);
+    assert.equal(finishes,0);
+    doc.emit('pause');
+  }
+  assert.equal(replay.issue,'background');
   assert.equal(pageHiddenRef.current,true);
   assert.equal(measurementRef.current.resumeAfterMs,start+6100);
   assert.equal(measurementRef.current.sprint.crossingTimestampMs,null);
@@ -281,9 +297,16 @@ test('actual duel GPS watch shares both foreground edges with IMU and cannot fin
   assert.equal(measurementRef.current,hidden);
   assert.equal(finishes,0);
   doc.visibilityState='hidden';doc.emit('visibilitychange');
+  if(pause!=='pagehide')win.emit('pagehide');
   mono=6300;win.emit('pageshow'); // Still hidden.
   observe(54,6300);assert.equal(measurementRef.current,hidden);
   mono=6400;doc.visibilityState='visible';doc.emit('visibilitychange');
+  if(pause!=='pagehide'){
+    observe(54,6400);
+    assert.equal(measurementRef.current,hidden);
+    assert.equal(pageHiddenRef.current,true);
+    doc.emit('resume');
+  }
   assert.equal(measurementRef.current.resumeAfterMs,start+6400);
   assert.equal(measurementRef.current.recoveryEpisodes,1);
   mono=6500;doc.emit('visibilitychange'); // Duplicate does not extend cutoff.
@@ -297,13 +320,14 @@ test('actual duel GPS watch shares both foreground edges with IMU and cannot fin
   assert.equal(finishes,0);
   mono=7500;observe(60,7500);
   assert.equal(finishes,1);
+  assert.equal(replay.result,null); // the outage invalidated any replay
+  assert.equal(replay.issue,'background'); // ignored GPS errors while hidden
   const completed=measurementRef.current;
   mono=7600;win.emit('pagehide');observe(62,7600);
   assert.equal(measurementRef.current,completed);
   live=false;stopGps();stopMotion();
   assert.equal(cleared,1);
-  assert.equal(doc.listeners.size,0);
-  assert.equal(win.listeners.size,0);
+  assert.equal(win.listeners.has('devicemotion'),false);
   observe(63,7700);assert.equal(finishes,1);
 });
 
@@ -379,4 +403,16 @@ test('shared race acquisition retains one signed vector without exposing it in d
   assert.doesNotMatch(JSON.stringify(duelReferenceReport(state,0,evidence)),/"(?:ax|ay|az|timestampMs|accelerationMagnitudeMps2)"/);
   const ghost=readFileSync(new URL('../src/screens/GhostRunScreen.tsx',import.meta.url),'utf8');
   assert.match(ghost,/ax: safeNumber\(sample\.ax\), ay: safeNumber\(sample\.ay\), az: safeNumber\(sample\.az\)/);
+});
+test('live step availability requires a retained measurement, including at rest',()=>{
+  const c=new DuelMotionCapture(start);
+  assert.equal(c.hasSamples,false);
+  assert.equal(c.push({timestampMs:start-1, accelerationMagnitudeMps2:0}),false);
+  assert.equal(c.push({timestampMs:start, accelerationMagnitudeMps2:NaN}),false);
+  assert.equal(c.hasSamples,false);
+  assert.equal(c.push({timestampMs:start+10, accelerationMagnitudeMps2:0}),true);
+  assert.equal(c.hasSamples,true);
+  c.resumeAfter(start+500);
+  assert.equal(c.hasSamples,true);
+  assert.equal(new DuelMotionCapture(start+1000).hasSamples,false);
 });

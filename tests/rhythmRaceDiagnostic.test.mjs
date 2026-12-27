@@ -74,3 +74,21 @@ test('manual share is the only computation boundary and payload remains aggregat
  assert.match(share,/rhythm_diagnostic: rhythmDiagnosticReader\(\)/);
  assert.doesNotMatch(share,/supabase|localStorage|sessionStorage/);
 });
+test('stopped Ghost counts late Web GO acquisition once alongside internal gaps',()=>{
+ const rows=raw(trace(251));
+ const late=ghostRhythmDiagnostic(rows,null,null,false,0);
+ assert.equal(late.status,'partial');assert.equal(late.gapCount,1);
+ assert.equal(late.sampleCount,rows.length);
+ assert.ok(isLocalRhythmDiagnostic(late));
+ assert.deepEqual(ghostRhythmDiagnostic(rows,null,null,false,1),late);
+ const gap=rows.filter(s=>s.t_ms<2200||s.t_ms>3200);
+ for(const reported of [0,1,2]){
+  const both=ghostRhythmDiagnostic(gap,null,null,false,reported);
+  assert.equal(both.gapCount,2);assert.equal(both.status,'partial');
+ }
+ assert.equal(ghostRhythmDiagnostic(raw(trace(250)),null,null,false,0).status,'observed-prefix');
+ for(const t_ms of [-1,NaN,null,'251']){
+  const broken=ghostRhythmDiagnostic([{...rows[0],t_ms},...rows.slice(1)],null,null,false,0);
+  assert.equal(broken.status,'unavailable');assert.equal(broken.gapCount,null);
+ }
+});

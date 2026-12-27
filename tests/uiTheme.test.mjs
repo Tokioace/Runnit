@@ -20,15 +20,16 @@ test('main secondary pages share the same visual shell without modifying the app
   const gpsLab = read('src/screens/GpsLabScreen.tsx');
   assert.match(gpsLab, /import PageFrame from/);
   assert.match(gpsLab, /<PageFrame/);
-  // Leaderboard now has its own user-reference Y2K shell and existing BottomNav.
+  // The records panel shares the Street shell and the route owns its dock.
   const leaderboard = read('src/screens/LeaderboardScreen.tsx');
-  assert.match(leaderboard, /arena-screen runnit-competition/);
-  assert.match(leaderboard, /<BottomNav/);
+  assert.match(leaderboard, /<Screen title="Street Rankings"/);
+  assert.doesNotMatch(leaderboard, /<BottomNav|runnit-legends/);
   assert.doesNotMatch(leaderboard, /<PageFrame/);
   // Profile now has its own reference-based Arcade shell, like Home/Stats.
   const profile = read('src/screens/ProfileScreen.tsx');
   assert.match(profile, /className="rp-screen rp-hub"/);
-  assert.match(profile, /<BottomNav/);
+  assert.doesNotMatch(profile, /<BottomNav/);
+  assert.ok(profile.includes('<Nav userId={user?.id} account />'));
   const home = read('src/screens/HomeScreen.tsx');
   assert.match(home, /RUNNIT – Challenge/);
 });
@@ -45,7 +46,8 @@ test('revised map keeps keyless OSM vector tiles, map state and real GPS control
   const map = read('src/screens/MapScreen.tsx');
   assert.match(map, /<ArcadeMapLibreView/);
   const vector = read('src/components/map/ArcadeMapLibreView.tsx');
-  assert.equal(getMapLibreStyleUrls(vector).STYLE_URL, 'https://tiles.openfreemap.org/styles/liberty');
+  assert.match(vector, /styleDaylight\(map\)/);
+  assert.equal(getMapLibreStyleUrls(read('src/lib/mapDaylight.ts')).STYLE_URL, 'https://tiles.openfreemap.org/styles/liberty');
   assert.match(map, /watchPosition/);
   assert.match(map, /<RaceOverlay/);
   assert.match(map, /submitDuelResult/);
@@ -57,7 +59,7 @@ test('revised map keeps keyless OSM vector tiles, map state and real GPS control
 });
 
 test('Rankings explicitly disclose beta status and use confirmed opt-in RPC', () => {
-  const s=read('src/screens/LeaderboardScreen.tsx');const profile=read('src/screens/ProfileScreen.tsx');assert.match(s,/list_beta_duel_leaderboard/);assert.match(s,/NOCH NICHT MANIPULATIONSSICHER/);assert.match(profile,/leaderboard_opt_in/);assert.doesNotMatch(s,/source: 'demo'|showcase/);
+  const s=read('src/screens/LeaderboardScreen.tsx');const profile=read('src/screens/ProfileScreen.tsx');assert.match(s,/list_beta_duel_leaderboard/);assert.match(s,/NOCH NICHT MANIPULATIONSSICHER/i);assert.match(profile,/leaderboard_opt_in/);assert.doesNotMatch(s,/source: 'demo'|showcase/);
 });
 
 test('GPS lab separates opt-in walking sensors from synthetic race simulations', () => {
@@ -66,7 +68,7 @@ test('GPS lab separates opt-in walking sensors from synthetic race simulations',
   assert.match(source, /Zwei klar getrennte Testbereiche/);
   assert.match(source, /Sprint-Szenarien darunter verwenden ausschließlich künstliche Daten/);
   assert.match(source, /REAL DATA LAB/);
-  assert.match(source, /<WalkingLab\s*\/>/);
+  assert.match(source, /<WalkingLab walkingCalibration=\{walkingCalibration\}\s*\/>/);
   assert.match(source, /watchPosition\s*\(/);
   assert.match(source, /clearWatch\s*\(/);
   assert.match(source, /requestPermission\s*\(/);

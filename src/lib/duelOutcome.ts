@@ -16,7 +16,7 @@ export function validateDuelResultRows<T extends DuelTime>(
   for (const row of rows) {
     if (!row || typeof row !== 'object' ||
         (row.user_id !== hostId && row.user_id !== challengerId) ||
-        !Number.isFinite(row.time_ms) || row.time_ms <= 0 ||
+        !Number.isSafeInteger(row.time_ms) || row.time_ms <= 0 ||
         seen.has(row.user_id)) return null;
     seen.add(row.user_id);
     valid.push(row);
@@ -27,7 +27,7 @@ export function validateDuelResultRows<T extends DuelTime>(
 export function determineDuelOutcome(rows: DuelTime[], userId: string, status: string): DuelOutcome {
   if (status !== 'completed' || rows.length !== 2 ||
       rows[0].user_id === rows[1].user_id) return 'pending';
-  if (!rows.every(row => Number.isFinite(row.time_ms) && row.time_ms > 0)) return 'pending';
+  if (!rows.every(row => Number.isSafeInteger(row.time_ms) && row.time_ms > 0)) return 'pending';
   const mine = rows.find(row => row.user_id === userId);
   const other = rows.find(row => row.user_id !== userId);
   if (!mine || !other) return 'pending';

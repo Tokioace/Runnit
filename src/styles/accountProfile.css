@@ -1,0 +1,230 @@
+/* Keep the account details in the page scroll, above the Street dock. */
+.rp-hub[data-account] {
+  height:auto; min-height:100dvh; overflow:visible;
+  font-family:var(--aero-font); background:var(--aero-navy);
+}
+.rp-hub[data-account] .rp-background {background:linear-gradient(#0b528d,#061f41 64%,#031630)}
+.rp-hub[data-account] .rp-hub-layout {
+  container-type:inline-size; grid-template-rows:none; height:auto; overflow:visible;
+  gap:8px; padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right))
+    var(--aero-bottom) max(8px,env(safe-area-inset-left));
+}
+.rp-hub[data-account] .rp-hub-layout :is(a,button,[role=tabpanel]) {scroll-margin-bottom:var(--aero-bottom)}
+.rp-hub[data-account] :is(.rp-hub-identity,.rp-hub-detail,.rp-hub-tabs,.rp-hub-top-action,.rp-hub-icon-button) {
+  background:var(--aero-glass);
+  box-shadow:var(--aero-rim);
+  border:1px solid #ace4ffb0;
+  border-radius:18px 10px;
+}
+.rp-hub[data-account] :is(.rp-hub-top-action,.rp-hub-icon-button) {width:44px;height:44px}
+.rp-hub[data-account] :is(.rp-hub-top-action,.rp-hub-icon-button) svg {width:21px;height:21px}
+.rp-hub[data-account] .rp-hub-heading {font-size:1.1rem}
+.rp-hub[data-account] .rp-hub-avatar {height:clamp(48px,14vw,62px)}
+.rp-hub[data-account] .rp-hub-name {white-space:normal;overflow-wrap:anywhere;line-height:1.12}
+.rp-hub[data-account] .rp-hub-identity-info>span {font-size:.75rem;letter-spacing:.04em}
+
+/* Anchor the feet to the platform in the locker art. The six metrics size
+   the first row. Status and error messages always get their own space. */
+.rp-hub[data-account] .rp-hub-hero {
+  display:grid; grid-template-columns:32.5% 1fr 32.5%;
+  grid-template-rows:minmax(clamp(220px,min(81vw,37dvh),395px),auto) auto auto;
+  z-index:-1; overflow:visible;
+}
+.rp-hub[data-account] .rp-hub-hero::before {
+  grid-area:1/1/2/-1; inset:-47% -8px -14%; z-index:-1;
+  border:0; border-radius:0; box-shadow:none;
+  background:linear-gradient(#00224599,transparent 39%),url('/street/locker.webp') center / 100% 100% no-repeat;
+  mask-image:linear-gradient(transparent,#000 14%,#000 89%,transparent);
+}
+.rp-hub[data-account] :is(.rp-hub-lines,.rp-hub-anchors,.rp-hub-runner) {grid-area:1/1/2/-1}
+.rp-hub[data-account] .rp-hub-runner {bottom:10%}
+.rp-hub[data-account] .rp-account-runner {height:100%;width:100%;filter:drop-shadow(0 3px 4px #001c3daa)}
+.rp-hub[data-account] :is(.rp-plinth,.rp-scan-line,.rp-hub-ring) {display:none}
+.rp-hub[data-account] .rp-hub-callouts {position:relative;grid-row:1;width:auto;padding:clamp(12px,4dvh,28px) 0}
+.rp-hub[data-account] .rp-hub-callouts-right {grid-column:3}
+.rp-hub[data-account] .rp-hub-callout {
+  padding:7px 5px; border-radius:13px 5px;
+  background:linear-gradient(155deg,#15547df2,#031e3fef 60%,#003060ce);
+  box-shadow:inset 0 1px 1px #bafaffb0,0 2px 6px #00234e77;
+}
+.rp-hub[data-account] .rp-hub-callout span {font-size:clamp(.7rem,3vw,.84rem);color:#c3f6ff;font-weight:800}
+.rp-hub[data-account] .rp-hub-callout strong {
+  font-size:clamp(1rem,4.7vw,1.35rem);white-space:normal;overflow-wrap:anywhere;
+}
+.rp-hub[data-account] :is(.rp-hub-beta,.rp-hub-measurement-error) {
+  position:static; grid-column:1/-1; font-size:.8rem; letter-spacing:.03em; color:white;
+}
+.rp-hub[data-account] .rp-hub-tabs {grid-template-columns:1.24fr .91fr .8fr 1.17fr .97fr}
+.rp-hub[data-account] .rp-hub-tabs button {
+  height:auto; min-height:48px; border-radius:14px 7px; color:white;
+  font-size:clamp(.78rem,3.55vw,.92rem); line-height:1.15; font-weight:850; overflow-wrap:anywhere;
+}
+.rp-hub[data-account] .rp-hub-tabs [aria-selected=true] {
+  background:var(--aero-press);
+  color:var(--aero-navy);
+  text-shadow:none;
+}
+.rp-hub[data-account] .rp-hub-tabs [aria-selected=true] svg { color:inherit; }
+.rp-hub[data-account] .rp-hub-detail {
+  overflow:visible; font-size:.95rem; padding:10px 12px; overflow-wrap:anywhere;
+}
+.rp-hub[data-account] .rp-hub-detail :is(button,.rp-hub-detail-actions a,.rp-account-creator,.rp-hub-guest-login,.rp-hub-login) {
+  min-width:44px; min-height:44px; border-radius:13px 7px;
+  font-size:.85rem; font-weight:800; line-height:1.2;
+}
+.rp-hub[data-account] .rp-hub-text-action {width:100%;margin-top:5px}
+.rp-hub[data-account] :is(.rp-hub-detail-head,.rp-hub-id-strip,.profile-recent-sprint) {flex-wrap:wrap}
+.rp-hub[data-account] .rp-hub-detail :is(span,small,.rp-hub-mininote) {
+  white-space:normal; font-size:.81rem; line-height:1.3;
+}
+.rp-hub[data-account] .rp-hub-detail :is(p:not(.rp-hub-mininote),strong,label,.rp-hub-id-strip span,.profile-recent-sprint span) {
+  font-size:.95rem; line-height:1.35; white-space:normal;
+}
+.rp-hub[data-account] .rp-hub-detail-copy label {min-height:44px}
+.rp-hub[data-account] .rp-hub-detail .profile-recent-sprint strong {font-size:1.28rem}
+.rp-hub[data-account] .rp-hub-data-grid {grid-template-columns:repeat(auto-fit,minmax(min(100%,7rem),1fr))}
+.rp-hub[data-account] .rp-hub-style-layout {grid-template-columns:minmax(0,1fr)}
+.rp-hub[data-account] .rp-hub-style-avatars img {max-height:none}
+@container (max-width:22rem) {
+  .rp-hub[data-account] .rp-hub-callout svg {display:none}
+  .rp-hub[data-account] .rp-hub-callout span {grid-column:1/-1}
+}
+@container (max-width:18rem) {
+  .rp-hub[data-account] .rp-hub-tabs {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .rp-hub[data-account] .rp-hub-medals {grid-template-columns:minmax(0,1fr)}
+}
+/* An unsynced guest owns a look, not six measured values. */
+.rp-hub[data-account=guest] .rp-hub-callout span {
+  grid-column:1/-1; text-transform:uppercase; letter-spacing:.06em;
+}
+.rp-hub[data-account=guest] .rp-hub-callout strong {font-size:clamp(.86rem,3.9vw,1.12rem)}
+.rp-hub[data-account=guest] .rp-hub-callouts {padding-block:clamp(5px,1.6dvh,22px)}
+.rp-hub[data-account=guest] .rp-account-creator {background:var(--aero-press);color:var(--aero-navy);text-shadow:none}
+@media (orientation:portrait) {
+  .rp-hub[data-account=guest] .rp-hub-hero {
+    grid-template-rows:minmax(clamp(178px,min(108vw,100dvh - 412px),490px),auto) auto;
+  }
+}
+@media (orientation:portrait) and (max-height:650px) {
+  .rp-hub[data-account=guest] .rp-hub-layout {gap:5px}
+  .rp-hub[data-account=guest] .rp-hub-callout {padding:4px 5px}
+  .rp-hub[data-account=guest] .rp-hub-detail {padding:7px 9px}
+}
+/* The account panel can grow without stretching the podium or moving
+   the last two measurements behind the dock. Both columns scroll together. */
+@media (orientation:landscape) and (min-width:640px) {
+  .rp-hub[data-account] .rp-hub-layout {
+    max-width:1020px; grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:16px;
+  }
+  .rp-hub[data-account] .rp-hub-avatar {height:44px}
+  .rp-hub[data-account] .rp-hub-name {font-size:1.35rem}
+  .rp-hub[data-account] .rp-hub-hero {
+    grid-area:2/1/4/2; align-self:start;
+    grid-template-rows:minmax(clamp(194px,calc(100dvh - var(--aero-bottom) - 89px),380px),auto) auto auto;
+  }
+  .rp-hub[data-account] .rp-hub-callouts {padding-block:12px}
+  .rp-hub[data-account] .rp-hub-callout span {font-size:clamp(.72rem,1.6cqi,.84rem)}
+  .rp-hub[data-account] .rp-hub-callout strong {font-size:clamp(1rem,2.45cqi,1.3rem)}
+  .rp-hub[data-account] .rp-hub-tabs button {font-size:clamp(.78rem,1.8cqi,.92rem)}
+  @container (max-width:44rem) {
+    .rp-hub[data-account] .rp-hub-callout svg {display:none}
+    .rp-hub[data-account] .rp-hub-callout span {grid-column:1/-1}
+  }
+  @container (max-width:38rem) {
+    .rp-hub[data-account] .rp-hub-tabs {grid-template-columns:repeat(3,minmax(0,1fr))}
+    .rp-hub[data-account] .rp-hub-medals {grid-template-columns:minmax(0,1fr)}
+  }
+}
+.rp-hub[data-account] .rp-modal-backdrop {
+  padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right))
+    max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));
+  grid-template:minmax(0,1fr) / minmax(0,1fr);
+}
+.rp-hub[data-account] .rp-modal {
+  width:min(100%,480px);max-height:100%;overflow-wrap:anywhere;
+  display:grid;grid-template: auto minmax(0,1fr) / minmax(0,1fr);
+  overflow:hidden;padding:0;
+  background:var(--aero-glass),var(--aero-navy);box-shadow:var(--aero-rim);
+}
+/* Only the form scrolls. Its heading never covers the focused field. */
+.rp-hub[data-account] .rp-modal-heading {padding:10px 15px 8px;margin:0;gap:6px}
+.rp-hub[data-account] .rp-modal-heading h2 {line-height:1.16;font-size:clamp(1rem,5vw,1.25rem)}
+.rp-hub[data-account] .rp-modal-scroll {
+  min-height:0;overflow:auto;overscroll-behavior:contain;
+  padding:10px 15px 15px;scroll-padding-block:8px;
+}
+.rp-hub[data-account] .rp-modal-scroll>section button {
+  font:750 .91rem/1.26 var(--aero-font);padding:7px 10px;
+}
+.rp-hub[data-account] .rp-modal-scroll .rp-login-email + button {
+  background:var(--aero-glass);border-color:#8ad6ffb0;color:white;
+}
+.rp-hub[data-account] .rp-modal-scroll>section {margin-top:12px;padding:12px;background:#021e42bb;border-color:#70d4f677}
+.rp-hub[data-account] .rp-modal-scroll>section p {font-size:.86rem}
+.rp-hub[data-account] .rp-modal-scroll>section .grid-cols-2 {grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr))}
+.rp-hub[data-account] .rp-modal :is(button,.rp-modal-secondary,.rp-modal-save) {min-height:44px;min-width:44px}
+.rp-hub[data-account] .rp-modal :is(label,.rp-mini-note,.rp-modal-error,.rp-avatar-grid button) {font-size:.9rem}
+.rp-hub[data-account] .rp-modal :is(input,textarea,select) {min-width:0;font-size:max(16px,1rem)}
+.rp-hub[data-account] .rp-modal .rp-privacy-switch {display:flex}
+.rp-hub[data-account] .rp-modal .rp-privacy-switch input {width:24px;min-height:24px;flex:none;accent-color:var(--aero-lime)}
+.rp-hub[data-account] .rp-modal-save,
+.rp-hub[data-account] .rp-modal form:has(input[autocomplete="new-password"]) button[type=submit] {
+  display:flex;align-items:center;justify-content:center;gap:6px;width:100%;
+  background:var(--aero-press);color:var(--aero-navy);font-weight:850;
+}
+.rp-hub[data-account] .rp-account-privacy {margin-bottom:12px}
+.rp-hub[data-account] .rp-notice {font-size:.9rem;max-width:90%;width:max-content;overflow-wrap:anywhere}
+.profile-recent-sprint {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  min-height:44px;
+  margin-bottom:6px;
+  border-bottom:1px solid #ace4ff5c;
+  font:italic 780 clamp(.85rem,3.8vw,1.1rem)/1.2 var(--aero-font);
+}
+.profile-recent-sprint strong {
+  color:var(--aero-lime);
+  font-size:1.25em;
+  font-variant-numeric:tabular-nums;
+}
+
+/* Account controls keep the same order with a hardware keyboard or touch. */
+.rp-account-audio {
+  border-radius:17px;border:1px solid #8cc9ee;background:#04284e;
+  color:#edfbff;box-shadow:inset 0 1px 5px #8cd8ff54;
+}
+.rp-account-audio summary {
+  display:flex;align-items:center;gap:9px;min-height:46px;padding:7px 12px;
+  list-style:none;cursor:pointer;background:var(--aero-glass);border-radius:16px;
+  font:750 .94rem/1.2 var(--aero-font);
+}
+.rp-account-audio summary::-webkit-details-marker {display:none}
+.rp-account-audio summary:focus-visible {outline:3px solid var(--aero-lime);outline-offset:2px}
+.rp-account-audio summary svg {flex:none;color:#b9f4ff}
+.rp-account-audio summary svg:last-child {margin-left:auto}
+.rp-account-audio[open] summary svg:last-child {transform:rotate(180deg)}
+.rp-account-audio .rp-modal-form {padding:4px 12px 12px}
+.rp-login-card {
+  display:grid;grid-template-columns:clamp(62px,19vw,84px) 1fr;gap:12px;align-items:center;
+  text-align:left;padding-block:2px 12px;overflow-wrap:anywhere;
+}
+.rp-login-portrait {
+  aspect-ratio:1;border:1px solid #baf5ff;border-radius:22px 10px;overflow:hidden;
+  box-shadow:var(--aero-rim);background:radial-gradient(ellipse at 76% 32%,#8bfdff,#06659f 55%,#032548);
+}
+.rp-login-portrait svg {display:block;width:100%;height:100%}
+.rp-hub[data-account] .rp-modal :is(.rp-login-card,.rp-login-email) p {
+  margin:0;color:#a6eaff;font:800 .73rem/1.35 var(--aero-font);
+  text-transform:uppercase;letter-spacing:.07em;
+}
+.rp-login-card h2 {margin:3px 0;color:white;font:italic 900 1.3rem/1.12 var(--aero-font)}
+.rp-login-card small,.rp-login-email small {display:block;color:#c9e6f4;font:550 .77rem/1.38 var(--aero-font)}
+.rp-login-email {
+  display:flex;align-items:flex-start;gap:9px;border-top:1px solid #94d8ff47;
+  padding-top:12px;text-align:left;color:#b9f4ff;
+}
+.rp-login-email svg {flex:none}
+.rp-login-email strong {display:block;color:#fff;overflow-wrap:anywhere;font-size:.9rem;line-height:1.4}
+.rp-login-email small {display:flex;align-items:center;gap:5px;margin-top:5px;color:#93ffd6}
+.rp-login-email small[data-unconfirmed] {color:#ffe598}

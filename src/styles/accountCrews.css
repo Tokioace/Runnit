@@ -1,0 +1,7 @@
+.account-crews .crew-entry {width:100%;text-align:left}
+.account-crews .crew-entry small {color:var(--aero-lime)}
+.account-crews .crew-runner button {min-height:44px;font-size:.94rem;flex:none}
+.account-crews .soc-grow,.account-crews bdi {min-width:0;overflow-wrap:anywhere}
+.account-crews .soc-tools > button {flex:auto}
+.account-crews .soc-tools > input {flex:1 1 125px;min-width:120px}
+.account-crews .soc-note {margin-top:8px}
