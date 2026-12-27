@@ -1,5 +1,12 @@
 # Lokale Abnahme für Street Rivals
 
+## Rückkehr aus der Sprintanmeldung
+
+1. Aus der Gast-Demo 50, 60 und 100 m jeweils zum Solo wechseln. Die Zielflagge im Formular muss die richtige Distanz zeigen. Bei 50 m den oberen Home-Pfeil, bei 60 m die Gasttaste wählen. Home muss dieselbe Solo-Distanz zeigen. Einmal zurück führt zur Rennwahl. Vor der Anmeldung darf kein Konto entstehen.
+2. Bei 60 m von der Anmeldung zur Registrierung und zurück wechseln. Nach erfolgreicher Anmeldung einmal zurückgehen. Die Rennwahl muss direkt erscheinen. Wieder in die Vorbereitung wechseln. Bei den drei Läufen von 50 auf 60 m, von 60 auf 100 m und von 100 auf 50 m Ghost wechseln. Den Pfeil zu Home antippen. Dort die aktive Distanz, den Modus und das nächste Rennziel prüfen. Keine neue Anmeldung, GPS-Anforderung oder Speicherung auslösen.
+3. Ohne Sitzung je eine öffentliche Solo- und Ghost-Vorbereitung öffnen. Die Anmeldekarte und das Formular müssen zusammenpassen. Bei 320 × 568 und 125 % Schrift auf 100 m und die Zielflagge achten. Zusätzliche Parameter oder private Angaben dürfen kein Sprintziel im Formular erzeugen.
+4. Auf dem iPhone die Rückkehr mit Tastatur, VoiceOver, Anmeldecode und echtem Konto separat prüfen. Der Browsertest deckt die simulierte Passwortanmeldung ab. Die Wiederkehr an einem späteren Tag bleibt offen.
+
 ## Vom Ziel zum nächsten Solo
 
 1. Nach dem ersten privat gespeicherten Solo „Freies Solo“ und „Zeit übernehmen“ vergleichen. Die erste Wahl öffnet die Vorbereitung ohne Vergleich. Die zweite führt mit der eigenen Messzeit zum selben Sprint. In `aero-first-solo-320` müssen beide Tasten ohne Scrollen erreichbar sein. Bei ausstehender Speicherung darf kein Ziel erscheinen.

@@ -14,7 +14,7 @@ import LiveSprint from '../street/ui/LiveSprint';
 import { useRaceCoach } from '../street/motion/useRaceCoach';
 import Result from '../street/Result';
 import { sessionSignal as streetSession } from '../street/api';
-import { isSprintDistance, MIN_RUNOUT_M, requestedSprint, SPRINT_DISTANCES, type SprintDistance } from '../lib/sprintDistance.ts';
+import { isSprintDistance, MIN_RUNOUT_M, requestedSprint, SPRINT_DISTANCES, sprintHomePath, sprintLoginChoice, type SprintDistance } from '../lib/sprintDistance.ts';
 import { comparisonClock, formatRaceSeconds, preciseTrainingTime, trainingTime } from '../lib/raceTimeDisplay';
 import type { SelectSolo, SoloComparison } from '../hooks/useSoloComparison';
 import { raceMonotonicElapsedMs } from '../lib/raceClockIntegrity';
@@ -1332,6 +1332,13 @@ export default function GhostRunScreen({ auth, shared, comparison, selectSolo }:
     </label>
   );
   const label = mode === 'ghost' ? 'GHOST' : 'SOLO';
+  const preparation = street && !preview && !shared && phase === 'idle';
+  // Only the public picker is portable. Keep shared Ghosts, results and
+  // account-specific comparisons out of the next screen and login URL.
+  const guestChoice = !user && preparation && !window.location.hash
+    ? sprintLoginChoice('/ghost-run' + window.location.search) : null;
+  const loginTarget = guestChoice
+    ? '/ghost-run?mode=' + guestChoice.mode + '&distance=' + guestChoice.distance : '/ghost-run';
   const streetResult = preview && finished && summary?.elapsed_ms !== null;
   const accountResult = !preview && street && finished && summary?.elapsed_ms !== null;
   const savedToAccount = saveStatus === 'saved' && !localOnly;
@@ -1354,7 +1361,7 @@ export default function GhostRunScreen({ auth, shared, comparison, selectSolo }:
           {isActive
             ? <span className="runnit-ghost-back" aria-label="Lauf aktiv, Zurück erst nach Abbruch"><Flag size={19} /></span>
             : saveStatus === 'saving' ? <span className="runnit-ghost-back" aria-label="Speicherung läuft"><Flag size={19} /></span>
-            : <Link to="/home" className="runnit-ghost-back" aria-label="Zur Startseite" onClick={guardFinishExit}><ArrowLeft size={20} /></Link>}
+            : <Link to={preparation ? sprintHomePath(target, mode) : '/home'} className="runnit-ghost-back" aria-label="Zur Startseite" onClick={guardFinishExit}><ArrowLeft size={20} /></Link>}
           <span>{street ? 'RUNNIT // SPRINT' : 'RUNNIT // SOLO LAB'}</span>
           <span className="runnit-ghost-beta">{street ? phase === 'running' ? 'LIVE' : label : 'GHOST BETA'}</span>
         </header>
@@ -1373,8 +1380,10 @@ export default function GhostRunScreen({ auth, shared, comparison, selectSolo }:
         {loading ? <p role="status">Anmeldung wird geprüft …</p> : !user ? (
           <section className="runnit-ghost-card">
             <h2>ANMELDUNG ERFORDERLICH</h2>
-            <p>Ghost-Runs erfassen persönliche Trainingsdaten und benötigen dein Konto.</p>
-            <Link className="race-arcade-primary" to="/login?next=%2Fghost-run">ANMELDEN »</Link>
+            <p>{guestChoice
+              ? `Für dein ${guestChoice.mode === 'solo' ? 'Solo' : 'Ghost-Rennen'} über ${guestChoice.distance} m brauchst du ein Konto.`
+              : 'Für dein Training brauchst du ein Konto.'}</p>
+            <Link className="race-arcade-primary" to={'/login?next=' + encodeURIComponent(loginTarget)}>ANMELDEN »</Link>
           </section>
         ) : (
           <>

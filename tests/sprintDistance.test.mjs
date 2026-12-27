@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isSprintDistance, isRecordedDistance, requestedSprint, SPRINT_DISTANCES } from '../src/lib/sprintDistance.ts';
+import { isSprintDistance, isRecordedDistance, requestedSprint, SPRINT_DISTANCES,
+  sprintHomePath, sprintLoginChoice } from '../src/lib/sprintDistance.ts';
 import { createGpsSprint } from '../src/lib/sprintGps.ts';
 import { calculateActivityTotals, hasValidGhostHistoryMeasurements } from '../src/lib/runnerHistory.ts';
 import { createGhostNativePreparation } from '../src/lib/ghostNativePreparation.ts';
@@ -25,6 +26,31 @@ test('strict active distances, 75 only as history, query cannot arm unsupported 
   assert.equal(await native.arm(75),null);
   assert.equal(armCount,0);
   native.close();
+});
+
+test('login keeps the selected Solo or Ghost distance on return to Home', () => {
+  for (const mode of ['solo', 'ghost']) {
+    for (const distance of SPRINT_DISTANCES) {
+      const home = `/home?distance=${distance}&mode=${mode}`;
+      assert.equal(sprintHomePath(distance, mode), home);
+      assert.deepEqual(sprintLoginChoice(`/ghost-run?mode=${mode}&distance=${distance}`), { mode, distance, home });
+    }
+  }
+});
+
+test('login only accepts an exact sprint path and Home never inherits foreign data', () => {
+  const solo = '/ghost-run?mode=solo&distance=60';
+  for (const path of [
+    undefined, '', '/home', '/ghost-run?mode=solo', '/ghost-run?distance=60&mode=solo',
+    '/ghost-run?mode=ghost&distance=050', '/ghost-run?mode=solo&distance=75',
+    '/ghost-run?mode=duel&distance=60', 'https://example.org' + solo,
+    solo + '&distance=100', solo + '&mode=ghost', solo + '&start=1',
+    solo + '&runner=other', solo + '&lat=1&lng=2', solo + '#invite'
+  ]) assert.equal(sprintLoginChoice(path), null, String(path));
+  for (const [distance, mode] of [
+    [75, 'solo'], ['60', 'ghost'], ['50&runner=other', 'solo'],
+    [60, 'duel'], [100, 'ghost&start=1'], [50, undefined]
+  ]) assert.equal(sprintHomePath(distance, mode), '/home');
 });
 
 test('legacy storage cannot contribute to current private or paired totals',()=>{

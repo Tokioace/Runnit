@@ -6,6 +6,30 @@
   flex-direction:column;
   gap:10px;
 }
+/* Keep the original .73rem × 1.5 label row. Skew the flag, not the distance. */
+.account-login .st-box > small.auth-sprint-flag {
+  --flag-height:1.095rem;
+  position:relative;
+  isolation:isolate;
+  align-self:flex-start;
+  margin-inline-start:.36em;
+  padding-inline:.8em 3.25em;
+  font:italic 900 .875rem/var(--flag-height) var(--aero-font);
+  letter-spacing:.01em;
+  text-transform:none;
+  white-space:nowrap;
+  color:var(--aero-navy);
+}
+.account-login .auth-sprint-flag::before {
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:-1;
+  transform:skewX(-18deg);
+  background:
+    linear-gradient(#e8ff48,#b9fd05) left / calc(100% - 2 * var(--flag-height)) 100% no-repeat,
+    repeating-conic-gradient(#10315a 0 25%,#cbfa13 0 50%) right / var(--flag-height) 100% repeat-x;
+}
 .account-login .auth-restore {
   display:grid;
   gap:6px;

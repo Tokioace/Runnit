@@ -824,6 +824,21 @@ async function checkDemoToSolo(context,errors){
   const genericLogin=page.getByRole('link',{name:'Zum Rennen anmelden',exact:true})
   const signIn=page.getByRole('region',{name:'Bei RUNNIT anmelden',exact:true})
   const signUp=page.getByRole('region',{name:'Konto registrieren',exact:true})
+  async function checkFlag(form,mode,meters){
+    const flag=form.locator('.auth-sprint-flag')
+    await flag.waitFor()
+    await page.evaluate(()=>document.fonts.ready)
+    assert.equal((await flag.textContent()).trim(),mode+' · '+meters+' m')
+    assert.ok(await flag.evaluate(el=>{
+      const style=getComputedStyle(el)
+      const root=parseFloat(getComputedStyle(document.documentElement).fontSize)
+      const box=el.getBoundingClientRect()
+      return parseFloat(style.fontSize)>=root*.875 && style.textTransform==='none' &&
+        getComputedStyle(el,'::before').backgroundImage.includes('gradient') &&
+        box.left>4 && box.right<innerWidth-4 && box.bottom<=el.nextElementSibling.getBoundingClientRect().top &&
+        el.scrollWidth<=el.clientWidth+1
+    }),'Sprint flag must fit above the form title')
+  }
   for(const [distance,width,height] of [[50,320,568],[60,390,844],[100,844,390]]){
     await page.setViewportSize({width,height})
     await page.goto(origin+'/home?mode=live&distance='+distance)
@@ -1038,19 +1053,43 @@ async function checkDemoToSolo(context,errors){
     }
     assert.equal(await page.evaluate(k=>localStorage.getItem(k),sessionKey),null)
     assert.equal(await page.evaluate(()=>window.locationChecks),0)
-    await login.tap()
-    await page.waitForURL(url=>url.pathname==='/login'&&url.searchParams.get('next')===destination)
-    await signIn.getByRole('button',{name:'Als Gast zu Home',exact:true}).waitFor()
-    await signIn.getByText('Solo · '+distance+' m',{exact:true}).waitFor()
-    await page.evaluate(()=>document.fonts.ready)
+    const guestHome=signIn.getByRole('button',{name:'Als Gast zu Home',exact:true})
+    async function openLogin(){
+      await login.tap()
+      await page.waitForURL(url=>url.pathname==='/login'&&url.searchParams.get('next')===destination)
+      await guestHome.waitFor()
+      await checkFlag(signIn,'Solo',distance)
+    }
+    await openLogin()
     await captureGhost(page,'aero-demo-login-'+width)
+    if(distance!==100){
+      // Leaving a login must not put the abandoned form back between
+      // Home and the previous picker. Exercise both exits without a session.
+      const home='/home?distance='+distance+'&mode=solo'
+      const back=page.locator('.account-login .st-back')
+      assert.equal(await back.getAttribute('href'),home)
+      if(distance===50)await back.tap()
+      else await guestHome.tap()
+      await page.waitForURL(origin+home)
+      await page.locator('.sr-demo').waitFor()
+      if(distance===60)assert.equal(await page.evaluate(()=>sessionStorage.getItem('runnit:guest-mode')),'1')
+      const panel=page.locator('.sr-home .sr-sprint')
+      await panel.getByRole('button',{name:distance+' Meter',exact:true,pressed:true}).waitFor()
+      assert.equal(await panel.locator('.sr-event select').inputValue(),'solo')
+      assert.equal(await page.evaluate(k=>localStorage.getItem(k),sessionKey),null)
+      assert.equal(await page.evaluate(()=>window.locationChecks),0)
+      await page.goBack()
+      await checkLogin()
+      await openLogin()
+    }
     if(distance===60){
       // Both forms show the same distance. The URL can already be new while
       // the previous form still owns the email and password fields.
       for(const [name,path,form] of [['Jetzt registrieren','/register',signUp],['Jetzt anmelden','/login',signIn]]){
         await page.getByRole('link',{name,exact:true}).tap()
         await page.waitForURL(url=>url.pathname===path&&url.searchParams.get('next')===destination)
-        await form.getByText('Solo · 60 m',{exact:true}).waitFor()
+        await checkFlag(form,'Solo',60)
+        if(form===signUp)await captureGhost(page,'aero-demo-signup-390')
         assert.equal(await form.locator('input[name=nickname]').count(),Number(form===signUp))
       }
     }
@@ -1070,13 +1109,75 @@ async function checkDemoToSolo(context,errors){
     assert.ok((await course.textContent()).includes('Mindestens '+(distance+20)+' m freie Bahn'))
     assert.equal(await page.locator('[data-sprint] .st-reference').count(),0)
     assert.equal(await page.evaluate(()=>window.locationChecks),0)
+    const unexpected=[]
+    const watch=req=>{
+      const path=new URL(req.url()).pathname
+      if(req.method()==='POST' && (path==='/auth/v1/token'||path==='/rest/v1/ghost_run_sessions'))unexpected.push(path)
+    }
+    page.on('request',watch)
+    if(distance===60){
+      // Switching between both forms must not leave another login in the way.
+      await page.goBack()
+      await page.locator('.sr-race-hero[data-mode=solo]').getByRole('button',{name:'60 m',exact:true,pressed:true}).waitFor()
+      assert.equal(await login.or(genericLogin).count(),0)
+      assert.equal(await page.locator('#sr-solo-comparison').count(),0)
+      const prepare=page.getByRole('link',{name:'Solo vorbereiten',exact:true})
+      assert.equal(await prepare.getAttribute('href'),destination)
+      await prepare.tap()
+      await page.waitForURL(origin+destination)
+      await course.waitFor()
+      assert.ok((await course.textContent()).includes('Mindestens 80 m freie Bahn'))
+      assert.equal(await page.locator('[data-sprint] .st-reference').count(),0)
+    }
+    const idle=page.locator('[data-sprint=idle]')
+    const meters=distance===50?60:distance===60?100:50
+    const mode=distance===100?'ghost':'solo'
+    const options=idle.getByRole('group',{name:'Distanz',exact:true})
+    const choice={name:new RegExp('^'+meters+' *m$','i')}
+    await options.getByRole('button',choice).tap()
+    await options.getByRole('button',{...choice,pressed:true}).waitFor()
+    const modes=idle.getByRole('group',{name:'Sprintmodus',exact:true})
+    if(mode==='ghost')await modes.getByRole('button',{name:'Ghost',exact:true}).tap()
+    await modes.getByRole('button',{name:mode==='ghost'?'Ghost':'Solo',pressed:true,exact:true}).waitFor()
+    assert.equal(await idle.locator('.st-personal-time').count(),0)
+    const selection='?distance='+meters+'&mode='+mode
+    await idle.getByRole('link',{name:'Zur Startseite',exact:true}).tap()
+    await page.waitForURL(origin+'/home'+selection)
+    const sprint=page.locator('.sr-home[aria-busy=false] .sr-sprint')
+    await sprint.getByRole('button',{name:meters+' Meter',exact:true,pressed:true}).waitFor()
+    assert.equal(await sprint.locator('.sr-event select').inputValue(),mode)
+    assert.equal(await sprint.getByRole('link',{name:'Zum Rennen',exact:true}).getAttribute('href'),'/races'+selection)
+    assert.equal(await page.locator('.sr-demo,.sr-compare').count(),0)
+    assert.equal(await page.evaluate(()=>window.locationChecks),0)
+    page.off('request',watch)
+    assert.deepEqual(unexpected,[])
     await page.evaluate(k=>localStorage.removeItem(k),sessionKey)
   }
   // The public Solo URL alone must not imply the guest accepted a demo invitation.
   await page.goto(origin+'/races?mode=solo&distance=100')
   await genericLogin.waitFor()
   assert.equal(await login.count(),0)
+  // A signed-out direct visit may restore public training choices only.
+  for(const target of ['/ghost-run?mode=ghost&distance=100','/ghost-run?mode=solo&distance=60']){
+    await page.goto(origin+target)
+    const start=page.locator('.runnit-ghost-card a[href^="/login"]')
+    assert.equal(await start.getAttribute('href'),'/login?next='+encodeURIComponent(target))
+    await start.tap()
+    const ghost=target.includes('mode=ghost')
+    await checkFlag(signIn,ghost?'Ghost':'Solo',ghost?100:60)
+    if(ghost){
+      await page.setViewportSize({width:320,height:568})
+      await page.addStyleTag({content:'html{font-size:125%!important}'})
+      await checkFlag(signIn,'Ghost',100)
+      await captureGhost(page,'aero-ghost-login-large-320')
+    }
+  }
+  await page.goto(origin+'/login?next='+encodeURIComponent('/ghost-run?mode=solo&distance=60&start=1'))
+  await signIn.getByRole('button',{name:'Als Gast fortfahren',exact:true}).waitFor()
+  assert.equal(await signIn.locator('.auth-sprint-flag').count(),0)
+  assert.equal(await page.locator('.account-login .st-back').getAttribute('href'),'/')
   assert.equal(await page.evaluate(()=>window.locationChecks),0)
+  console.log('Sprint return: both guest exits, form switch and Home after distance and mode changes passed')
   console.log('Guest demo: 50/60/100 m Solo selected from 1v1, simulated login reached matching preparation, no comparison or GPS')
 }
 

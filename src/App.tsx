@@ -7,6 +7,7 @@ import { Link } from 'react-router-dom';
 import { ArrowLeft, RotateCcw } from 'lucide-react';
 import { Wordmark } from './street/ui/Home';
 import { legacySprint60, resolveSprintContract } from './lib/legacySprint60';
+import { sprintLoginChoice } from './lib/sprintDistance';
 import { startNativeAccount } from './lib/nativeAccountStartup';
 import { supabase, ensureAccountClient } from './lib/supabaseClient';
 import { launchDestination } from './lib/launchDestination';
@@ -239,12 +240,15 @@ function ConnectedApp() {
     window.scrollTo(0, 0);
   }, [location.pathname]);
 
+  const accountPage = location.pathname === '/login' || location.pathname === '/register';
   const enterGuestMode = () => {
     // This is only a browsing preference. It never creates an Auth user.
     try { window.sessionStorage.setItem(GUEST_SESSION_KEY, '1'); } catch { /* Safari can restrict storage. */ }
     forgetWebRegistration();
     setGuestAccess(true);
-    navigate('/home');
+    const sprint = accountPage ? sprintLoginChoice(safeLoginReturnPath(location.search)) : null;
+    if (sprint) navigate(sprint.home, { replace: true });
+    else navigate('/home');
   };
 
   const enterApp = () => {
@@ -323,7 +327,6 @@ function ConnectedApp() {
 
   // Dedicated routes for the two intents. Keep the previous
   // /login?mode=signup link supported for existing bookmarks.
-  const accountPage = location.pathname === '/login' || location.pathname === '/register';
   const accountMode = location.pathname === '/register' ||
     new URLSearchParams(location.search).get('mode') === 'signup' ? 'signup' : 'signin';
 

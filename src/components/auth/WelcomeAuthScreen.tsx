@@ -11,6 +11,7 @@ import { isNativeAuthRuntime, type SocialProvider } from '../../lib/authRedirect
 import AccountAuthPanel from '../profile/AccountAuthPanel';
 import { Link } from 'react-router-dom';
 import { forgetWebRegistration } from '../../lib/pendingRegistration';
+import { sprintLoginChoice } from '../../lib/sprintDistance';
 import '../../styles/accountLogin.css';
 import { createMeasurementLifetime } from '../../lib/measurementLifetime';
 
@@ -59,7 +60,7 @@ function authErrorMessage(error: unknown): string {
 
 export default function WelcomeAuthScreen({ signInWithProvider, sendMagicLink, verifyEmailOtp, signIn, signUp, resendSignupConfirmation, loadError, retrySession, onContinueAsGuest, returnPath, initialMode = 'signin' }: Props) {
   const nativeAuth = isNativeAuthRuntime();
-  const soloDistance = returnPath?.match(/^\/ghost-run\?mode=solo&distance=(50|60|100)$/)?.[1];
+  const sprint = sprintLoginChoice(returnPath);
   const [emailMode, setEmailMode] = useState<EmailMode>('password');
   const resuming = emailMode === 'resume-code';
   const confirming = emailMode === 'confirm-signup' || (resuming && initialMode === 'signup');
@@ -188,12 +189,14 @@ export default function WelcomeAuthScreen({ signInWithProvider, sendMagicLink, v
   return (
     <main className="runnit-native-auth-safe aero-page st-login account-login">
       <div className="aero-wrap">
-        <Link to="/" onClick={forgetWebRegistration} className="aero-glass st-back">
+        <Link to={sprint?.home ?? '/'} replace={!!sprint} onClick={forgetWebRegistration} className="aero-glass st-back">
           <ArrowLeft size={18} aria-hidden/> Home
         </Link>
         <img className="st-brand" src="/street/wordmark.svg" alt="RUNNIT"/>
         <section aria-label={initialMode === 'signup' ? 'Konto registrieren' : 'Bei RUNNIT anmelden'} className="aero-glass st-box">
-          <small>{soloDistance ? `Solo · ${soloDistance} m` : 'RUNNIT · STREET RIVALS'}</small>
+          <small className={sprint ? 'auth-sprint-flag' : undefined}>
+            {sprint ? `${sprint.mode === 'solo' ? 'Solo' : 'Ghost'} · ${sprint.distance} m` : 'RUNNIT · STREET RIVALS'}
+          </small>
           <h1 id="account-page-title" className="aero-title">
             {initialMode === 'signup' ? 'REGISTRIEREN.' : 'ANMELDEN.'}
           </h1>
@@ -335,7 +338,7 @@ export default function WelcomeAuthScreen({ signInWithProvider, sendMagicLink, v
           {notice && <p role="status">{notice}</p>}
           <Link to={{pathname:initialMode === 'signin' ? '/register' : '/login',
             search:returnPath && returnPath!=='/home' ? '?next='+encodeURIComponent(returnPath) : ''}} onClick={initialMode === 'signup' ? forgetWebRegistration : undefined}
-            className="st-switch">
+            replace={!!sprint} className="st-switch">
             {initialMode === 'signin' ? 'Jetzt registrieren' : 'Jetzt anmelden'}
           </Link>
           {emailMode === 'password' && <div className="auth-alternatives">
@@ -354,7 +357,7 @@ export default function WelcomeAuthScreen({ signInWithProvider, sendMagicLink, v
             )}
           </div>}
           <button type="button" className="aero-button" onClick={onContinueAsGuest} disabled={Boolean(pending)}>
-            {soloDistance ? 'Als Gast zu Home' : 'Als Gast fortfahren'}
+            {sprint ? 'Als Gast zu Home' : 'Als Gast fortfahren'}
           </button>
           <p>Für echte Rennen brauchst du ein Konto.</p>
         </section>

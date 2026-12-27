@@ -4,6 +4,10 @@ Stand 27. Dezember 2026 · Einstieg und Kontoverlauf · Branch `experiment/runni
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Rückkehr aus der Sprintanmeldung
+
+Die [Bilder von 5dedfd26](https://github.com/Tokioace/Runnit/actions/runs/52050393586/artifacts/17953475009) zeigten die Solo-Distanz beim Anmelden nur klein über dem Titel. Die Zielflagge zeigt jetzt auch im Formular den gewählten Sprint. Der Wechsel zwischen Anmeldung und Registrierung ersetzt bei einem solchen Sprint das alte Formular im Verlauf. Beide Wege zu Home aus dem Formular und der Pfeil aus der inaktiven Vorbereitung übergeben nur Modus und Distanz. Einladungen, persönliche Zeiten und Messwerte bleiben außen vor. Die [Bedienprobe](street-qa.md#rückkehr-aus-der-sprintanmeldung) verwendet simulierte Konten.
+
 ## Vom Ziel zum nächsten Solo
 
 Auf a4a683db blieben im [ersten Durchlauf](https://github.com/Tokioace/Runnit/actions/runs/52040079623/job/160906501788) bei 320 × 568 noch 14,3 CSS-Pixel unter beiden Zeitzielen. Nach einem simulierten zweiten 50-m-Lauf mit 6,432 s gelangte das ursprüngliche Ziel von 7,148 s ohne zusätzliche Speicherung und GPS-Anforderung in die Vorbereitung. Im [zweiten Durchlauf](https://github.com/Tokioace/Runnit/actions/runs/52040079623/job/160918721656) ergab dieselbe Prüfung 7,179 s als beibehaltenes Ziel nach 6,431 s. Die Gesamtprüfungen endeten nach 35 Minuten beim Kartenbild beziehungsweise im Duelltest. Für den gesamten Browserjob gelten jetzt 50 Minuten. Die einzelnen Prüfungen und ihre Abbruchbedingungen bleiben unverändert.
