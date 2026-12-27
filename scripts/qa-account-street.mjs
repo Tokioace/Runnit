@@ -829,15 +829,21 @@ async function checkDemoToSolo(context,errors){
     await flag.waitFor()
     await page.evaluate(()=>document.fonts.ready)
     assert.equal((await flag.textContent()).trim(),mode+' · '+meters+' m')
-    assert.ok(await flag.evaluate(el=>{
+    const measurements=await flag.evaluate(el=>{
       const style=getComputedStyle(el)
       const root=parseFloat(getComputedStyle(document.documentElement).fontSize)
       const box=el.getBoundingClientRect()
-      return parseFloat(style.fontSize)>=root*.875 && style.textTransform==='none' &&
-        getComputedStyle(el,'::before').backgroundImage.includes('gradient') &&
-        box.left>4 && box.right<innerWidth-4 && box.bottom<=el.nextElementSibling.getBoundingClientRect().top &&
-        el.scrollWidth<=el.clientWidth+1
-    }),'Sprint flag must fit above the form title')
+      return {screen:innerWidth,root,font:parseFloat(style.fontSize),transform:style.textTransform,
+        gradient:getComputedStyle(el,'::before').backgroundImage.includes('gradient'),
+        edge:Math.min(box.left,innerWidth-box.right),gap:el.nextElementSibling.getBoundingClientRect().top-box.bottom,
+        overflow:el.scrollWidth-el.clientWidth}
+    })
+    console.log('Sprint flag',mode,meters,JSON.stringify(measurements))
+    assert.ok(measurements.font>=measurements.root*.875)
+    assert.equal(measurements.transform,'none')
+    assert.ok(measurements.gradient)
+    assert.ok(measurements.edge>4 && measurements.gap>=0 && measurements.overflow<=1,
+      'Sprint flag must fit above the form title')
   }
   for(const [distance,width,height] of [[50,320,568],[60,390,844],[100,844,390]]){
     await page.setViewportSize({width,height})
@@ -1054,14 +1060,17 @@ async function checkDemoToSolo(context,errors){
     assert.equal(await page.evaluate(k=>localStorage.getItem(k),sessionKey),null)
     assert.equal(await page.evaluate(()=>window.locationChecks),0)
     const guestHome=signIn.getByRole('button',{name:'Als Gast zu Home',exact:true})
-    async function openLogin(){
+    async function openLogin(capture=false){
       await login.tap()
       await page.waitForURL(url=>url.pathname==='/login'&&url.searchParams.get('next')===destination)
       await guestHome.waitFor()
+      if(capture){
+        await page.evaluate(()=>document.fonts.ready)
+        await captureGhost(page,'aero-demo-login-'+width)
+      }
       await checkFlag(signIn,'Solo',distance)
     }
-    await openLogin()
-    await captureGhost(page,'aero-demo-login-'+width)
+    await openLogin(true)
     if(distance!==100){
       // Leaving a login must not put the abandoned form back between
       // Home and the previous picker. Exercise both exits without a session.
