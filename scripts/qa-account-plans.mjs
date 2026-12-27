@@ -176,7 +176,9 @@ try {
   page.setDefaultTimeout(7500)
   async function capture(scene,target){
     const checkButtons=scene==='check-in'||scene==='check-in-denied'
-    const sizes=checkButtons?[[440,956],[375,667],[390,844],[320,568]]:[[390,844],[320,568]]
+    const summaries={'plans-outgoing':2,'plans-accepted':1,'plans-four':4}
+    const slotCount=summaries[scene]
+    const sizes=checkButtons||slotCount?[[440,956],[375,667],[390,844],[320,568]]:[[390,844],[320,568]]
     for(const [width,height] of sizes){
       await page.setViewportSize({width,height})
       await page.evaluate(async()=>{
@@ -185,32 +187,42 @@ try {
         await Promise.all([...document.images].filter(el=>el.currentSrc).map(el=>el.decode()))
         await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))
       })
-      if(checkButtons){
+      if(checkButtons||slotCount){
         const dock=await page.locator('.aero-dock').boundingBox()
-        const measure=()=>panel.locator('.plan-check button').evaluateAll(buttons=>buttons.map(button=>{
-          const {x,y,width,height,bottom}=button.getBoundingClientRect()
-          return {x,y,width,height,bottom}
-        }))
+        const targets=checkButtons?panel.locator('.plan-check button'):calendar
         const check=async label=>{
-          const controls=await measure()
-          assert.equal(controls.length,scene==='check-in'?2:3)
+          const controls=await targets.evaluateAll(buttons=>buttons.map(button=>{
+            const {x,y,width,height,bottom}=button.getBoundingClientRect()
+            const hit=button.contains(document.elementFromPoint(x+width/2,y+height/2))
+            return {x,y,width,height,bottom,hit}
+          }))
+          assert.equal(controls.length,slotCount?1:scene==='check-in'?2:3)
           console.log(scene,width,label,'last button bottom',controls.at(-1).bottom,'dock top',dock.y)
-          assert.ok(controls.every(rect=>rect.width>=44&&rect.height>=44&&rect.x>=0&&rect.y>=0&&
-            rect.x+rect.width<=width&&rect.bottom+8<=dock.y),'Check-in controls must clear the dock without scrolling')
+          assert.ok(controls.every(rect=>rect.hit&&rect.width>=44&&rect.height>=44&&rect.x>=0&&rect.y>=0&&
+            rect.x+rect.width<=width&&rect.bottom+8<=dock.y),scene+' controls must clear the dock without scrolling')
+          if(slotCount && slotCount<=2){
+            const privacy=panel.locator('.plan-privacy')
+            const note=await privacy.boundingBox()
+            const hint=await privacy.locator('span').boundingBox()
+            const clearance=dock.y-note.y-note.height
+            console.log(scene,width,label,'notice clearance',clearance)
+            assert.ok(note.height>hint.height&&hint.height>0&&clearance>=8,'Incomplete check-in notice in '+scene)
+          }
         }
         await check('local date')
-        if(width===320){
+        const times=panel.locator('.plan-slot time')
+        assert.equal(await times.count(),slotCount||1)
+        if(width===320 && slotCount!==4){
           // Exercise the long-date layout even if today's weekday, month and clock fit.
-          const time=panel.locator('.plan-slot time')
           try {
-            const lines=await time.evaluate(el=>{
+            const lines=await times.evaluateAll(nodes=>nodes.map(el=>{
               el.style.maxInlineSize='10em'
               return Math.round(el.getBoundingClientRect().height/parseFloat(getComputedStyle(el).lineHeight))
-            })
-            assert.equal(lines,2)
+            }))
+            assert.ok(lines.every(n=>n===2))
             await check('two-line date')
           } finally {
-            await time.evaluate(el=>el.style.removeProperty('max-inline-size'))
+            await times.evaluateAll(nodes=>nodes.forEach(el=>el.style.removeProperty('max-inline-size')))
           }
         }
       }else if(target)await target.scrollIntoViewIfNeeded()
@@ -340,6 +352,16 @@ try {
   assert.deepEqual(arrivals,[])
   assert.equal(await accept.count(),0)
   await capture('plans-outgoing')
+  await noStoredPlan()
+  // A new invitation with all four options is already on the server.
+  // Measure its calendar link before any click can scroll the view.
+  const more=[slots[1]+day,slots[1]+2*day]
+  plan={...plan,id:version(),revision:version(),slots:[...slots,...more]}
+  privateTokens.push(plan.id,plan.revision,...more.map(String),...more.map(local))
+  await button('Aktualisieren').click()
+  await panel.locator('.plan-slot').nth(3).waitFor()
+  await capture('plans-four')
+  assert.deepEqual(actions,['list','list','propose','list'])
   await noStoredPlan()
   await revoke('Zurückziehen','cancel')
 

@@ -6,9 +6,13 @@ Stand 27. Dezember 2026 · Einstieg und Kontoverlauf · Branch `experiment/runni
 
 ## Von der Revanche zum Check-in
 
+Die [Aufnahme der verschickten Anfrage auf 9356a67b](https://github.com/Tokioace/Runnit/actions/runs/52033056608/artifacts/17944299209) zeigte auf 320 × 568 nur den Anfang der Standortinformation. Einladung und Zusage nutzen auf niedrigen Bildschirmen jetzt den kompakten Kopf des Check-ins. Die Schrift der Startzeiten bleibt gleich groß. Die [Browserprobe](street-qa.md#von-der-revanche-zum-check-in) kontrolliert den Kalenderlink auch bei vier Vorschlägen.
+
 Auf [32c2e47f](https://github.com/Tokioace/Runnit/actions/runs/52022802832/artifacts/17942305328) lag der Hinweis auf das Check-in-Fenster bei 320 × 568 unter der ersten Ansicht. Der Planer zeigt die eigene Zeit jetzt unter dem Rivalennamen. Die deutsche Anzeige für Datum und Ortszeit überlässt beim Bearbeiten dem System die Eingabe. Die Vorschau nennt die gewählten Termine chronologisch mit Zeitzone.
 
 Bei eigener offener Anfrage oder früher Zusage führt „Zu meinen Terminen“ zur Übersicht. Innerhalb des Zeitfensters führt der Weg zum Check-in. Beim Öffnen der Details zählt die neu geladene Vereinbarung. Die [Bedienprobe](street-qa.md#von-der-revanche-zum-check-in) verwendet zwei simulierte Konten. Die native Datumswahl, VoiceOver und die tatsächliche Rückkehr zu einem Folgelauf sind separat zu prüfen.
+
+Am 27.12.2026 um 00:55 UTC waren in RUNNIT-BETA laut lesender Katalogabfrage 0 der 16 erwarteten Street-Signaturen vorhanden. Auch die drei Versionsfunktionen für Sprint, Street und Replay fehlten. Der [isolierte Lauf auf 9356a67b](https://github.com/Tokioace/Runnit/actions/runs/52033056622/job/160883875271) prüfte die Umstellung von 0 auf 16, die Rücknahme und die Wiederaufnahme eines 60-m-Termins nach verlorener Antwort. Die gehostete Umstellung steht aus.
 
 ## Eigene Zeit bei der Revanche
 

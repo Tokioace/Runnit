@@ -427,6 +427,8 @@ jobs:
           if-no-files-found: error
           path: |
             ${{ runner.temp }}/plans/plans-outgoing-320.png
+            ${{ runner.temp }}/plans/plans-four-320.png
+            ${{ runner.temp }}/plans/plans-accepted-320.png
             ${{ runner.temp }}/plans/plans-accepted-390.png
             ${{ runner.temp }}/plans/check-in-320.png
             ${{ runner.temp }}/plans/check-in-390.png

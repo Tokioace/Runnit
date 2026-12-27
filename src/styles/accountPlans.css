@@ -77,21 +77,22 @@
   .account-plans .plan-duel-time {padding:0;background:none;box-shadow:none}
 }
 @media(max-height:700px) and (orientation:portrait) {
-  /* Keep the complete check-in above the dock on compact screens.
-     Larger text and long contact names can still expand the page. */
-  .account-plans:has(.plan-check) .soc-head {min-height:0}
-  .account-plans:has(.plan-check) .soc-head > div {margin-top:clamp(60px,calc(30dvh - 106px),28vw);gap:3px}
-  .account-plans:has(.plan-check) .soc-head h1 {font-size:1.9rem}
-  .account-plans .plan-board:has(.plan-check) {gap:5px}
-  .account-plans .plan-board:has(.plan-check) :is(.plan-track,.plan-slot) {padding-block:6px}
+  /* Keep the same heading and slot spacing from invitation to check-in.
+     Larger text, extra proposals and long names can still expand the page. */
+  .account-plans:has(.plan-track) .soc-head {min-height:0}
+  .account-plans:has(.plan-track) .soc-head > div {margin-top:clamp(60px,calc(30dvh - 106px),28vw);gap:3px}
+  .account-plans:has(.plan-track) .soc-head h1 {font-size:1.9rem}
+  .account-plans .plan-board:has(.plan-track) {gap:5px}
+  .account-plans .plan-board:has(.plan-track) :is(.plan-track,.plan-slot) {padding-block:6px}
+  .account-plans .plan-board:has(.plan-track) > p {margin-block:0;text-wrap:pretty}
+  .account-plans .plan-board > a.aero-cta {margin-top:0}
   .account-plans .plan-board .plan-check {gap:6px}
   .account-plans .plan-check p {margin-block:0}
 }
 @media(max-height:600px) and (orientation:portrait) {
-  /* A localized date and zone can take two lines. Keep the space for
-     them in the two read-only rows above the check-in actions. */
-  .account-plans .plan-board:has(.plan-check) :is(.plan-track,.plan-slot) {padding-block:3px}
-  .account-plans .plan-board:has(.plan-check) time {text-wrap:pretty}
+  /* Reserve room for a second line in each localized date and zone. */
+  .account-plans .plan-board:has(.plan-track) :is(.plan-track,.plan-slot) {padding-block:3px}
+  .account-plans .plan-board .plan-slot time {text-wrap:pretty}
 }
 .account-plans .plan-refresh[hidden] {display:none}
 .account-plans .plan-check {display:grid;gap:10px;text-align:left}

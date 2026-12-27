@@ -14,6 +14,10 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Bei der [Terminanfrage mit zwei Vorschlägen](https://github.com/Tokioace/Runnit/actions/runs/52033056608/artifacts/17944299209) auf 9356a67b verdeckte die Navigation bei 320 × 568 den Hinweis zum Check-in. [Kalenderlink und beide Hinweise](docs/street-qa.md#von-der-revanche-zum-check-in) vor dem ersten Scrollen kontrollieren. Auf dem iPhone anschließend Datumsauswahl und Rückkehr in die App prüfen.
+
+Der rein lesende Abgleich auf RUNNIT-BETA am 27.12.2026 um 00:55 UTC ergab 0 von 16 Street-Signaturen. Die Versionsfunktionen für Sprint, Street und Replay fehlten ebenfalls. Der [isolierte Datenbanktest](https://github.com/Tokioace/Runnit/actions/runs/52033056622/job/160883875271) bestätigte alle 16 nach der simulierten Umstellung. Ein echter Upload bleibt offen.
+
 Auf [32c2e47f](https://github.com/Tokioace/Runnit/actions/runs/52022802826) bestanden 3.203 Tests und der [Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/52022802832/job/160850928150) mit beiden Duellzeiten. In der [Revanche-Ansicht](https://github.com/Tokioace/Runnit/actions/runs/52022802832/artifacts/17942305328) bei 320 × 568 lag der Check-in-Hinweis hinter der Navigation. Den [Weg zum Termin](docs/street-qa.md#von-der-revanche-zum-check-in) einschließlich Distanzwechsel, deutscher Ortszeit und erneutem Laden der Zusage kontrollieren. Auf dem iPhone die native Eingabe und die Rückkehr aus dem Hintergrund prüfen.
 
 Im [Browserlauf auf a12d8d23](https://github.com/Tokioace/Runnit/actions/runs/52021490303/job/160846675619) bestand Schritt 12 mit beiden Profil-Runnern und dem Drehwechsel bei 125 % Schrift. Als Nächstes die [langen Teilzeiten](docs/street-qa.md#abschnittsvergleich-im-replay) und den Übergang vom 60-m-Ergebnis in die [private Revanche](docs/street-qa.md#eigene-zeit-bei-der-revanche) kontrollieren. Nur die eigene Zeit der gewählten Distanz anzeigen. Keine automatische Terminwahl oder Anfrage.
