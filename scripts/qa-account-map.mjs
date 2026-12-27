@@ -3,10 +3,10 @@
 // Offline production entry. Use the same fictional district and sensor sequence
 // for both builds. No device position, external tiles or live account service.
 import assert from 'node:assert/strict'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { resolve, sep } from 'node:path'
-import { captureFinishLayout as captureStaticLayout } from './qa-training-progress.mjs'
+import { captureFinishLayout as captureStaticLayout, watchBrowserProgress } from './qa-training-progress.mjs'
 
 const center={latitude:48.761,longitude:10.237}
 const style='https://tiles.openfreemap.org/styles/liberty'
@@ -988,11 +988,12 @@ async function main(){
     page.on('pageerror',err=>errors.push(err.name))
     const fixStyles=new Map()
     const lockedStyles=new Map()
-    const capture=async scene=>{
+    const capture=scene=>watchBrowserProgress('map',scene,async step=>{
       const list=scene==='map-list'||scene==='map-retry'
       const sizes=[[390,844],[320,568]]
       if(list)sizes.push([844,390])
       for(const [width,height] of sizes){
+        if(list)step(scene+' '+width+' resize')
         await page.setViewportSize({width,height})
         await page.evaluate(async()=>{
           await document.fonts.ready
@@ -1082,7 +1083,8 @@ async function main(){
             (b.y+b.height+c.y)/2),'Map gestures are blocked at '+width)
           assert.equal(await page.locator('.runnit-community-map-legend').count(),0)
         }
-        const screenshot=()=>page.screenshot({path:resolve(output,scene+'-'+width+'.png'),animations:'disabled'})
+        const path=resolve(output,scene+'-'+width+'.png')
+        const screenshot=()=>page.screenshot({path,animations:'disabled'})
         if(list){
           // Only repeat a static list frame. The same state and action must
           // still be visible and reachable before Chromium gets another try.
@@ -1108,17 +1110,33 @@ async function main(){
             assert.ok(rect,scene+' action obscured at '+width)
             return rect
           }
-          let before
-          const png=await captureStaticLayout(async()=>{before=await checkList(true)},screenshot,
-            ()=>console.log('Retry list screenshot',scene,width,height))
+          // After a compositor timeout, avoid Playwright's screenshot queue.
+          // Only capture the same checked viewport, including the mounted map.
+          let before,retry=false
+          const png=await captureStaticLayout(async()=>{
+            step(scene+' '+width+(retry?' recheck':' check'))
+            before=await checkList(true)
+          },async()=>{
+            step(scene+' '+width+(retry?' Chromium capture':' screenshot'))
+            if(!retry)return screenshot()
+            const session=await context.newCDPSession(page)
+            try{
+              const {data}=await session.send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false})
+              const frame=Buffer.from(data,'base64')
+              await writeFile(path,frame)
+              return frame
+            }finally{await session.detach()}
+          },()=>{retry=true})
+          step(scene+' '+width+' compare')
           assert.deepEqual(await checkList(false),before,scene+' action moved during capture at '+width)
           assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],[width,height])
         }else await screenshot()
         assert.deepEqual(errors,[])
       }
+      if(list)step(scene+' restore portrait')
       await page.setViewportSize({width:390,height:844})
       console.log(scene,'ok')
-    }
+    })
     try {
       await captureMapStates(page,origin,capture,undefined,legacy,delays)
       if(!legacy)await checkGuestDuel(page,origin,capture,session)
@@ -1131,7 +1149,7 @@ async function main(){
       }
       assert.ok(nearby>0,'Missing intercepted duel discovery')
     } catch (error) {
-      await page.screenshot({path:resolve(output,'map-failure.png')}).catch(()=>{})
+      if(error.code!=='BROWSER_STALLED')await page.screenshot({path:resolve(output,'map-failure.png'),timeout:5000}).catch(()=>{})
       console.error(errors)
       throw error
     }

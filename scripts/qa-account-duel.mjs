@@ -2265,9 +2265,11 @@ async function exerciseDuels(browser,root,output) {
   const both=gaps==='both'
   assert.ok(!both||!paired60,'Select either the isolated 60 m duel or the interrupted 100 m duel')
   const recoveryOnly=process.env.STREET_QA_DUEL_RECOVERY==='1'
-  const distances=paired60?[60]:both?[100,60]:!accepted?[100]:recoveryOnly?[75,60]:[75,50,60,100]
+  const distances=paired60?[60]:both?[100,60]:!accepted?[100,50]:recoveryOnly?[75,60]:[75,50,60,100]
   for (const distance of distances) {
-    const paired = paired60 || distance === 100
+    const paired = paired60 || distance === 100 || (!accepted && distance === 50)
+    const denyLocation=distance===50 && !paired
+    const deviceClock=paired && !paired60
     const results = new Map()
     const peerPrimed=paired60?Promise.withResolvers():null
     const hostConfirmed=paired60?Promise.withResolvers():null
@@ -2313,11 +2315,11 @@ async function exerciseDuels(browser,root,output) {
       const beforeCommit=paired60&&actor===host?Promise.withResolvers():null
       const failRead=beforeCommit?Promise.withResolvers():null
       const confirmTime=beforeCommit?Promise.withResolvers():null
-      // At 100 m the host sees the missing RPC in the lobby. The guest
+      // At 50 and 100 m the host sees the missing RPC in the lobby. The guest
       // enters countdown with a request still pending. Both use device time.
       // At 60 m both clocks recover before Ready.
-      const lateClock=distance===100 && actor===peer ? Promise.withResolvers() : null
-      let clockMissing=paired || distance===50,clockFailures=0,clockSamples=0
+      const lateClock=deviceClock && actor===peer ? Promise.withResolvers() : null
+      let clockMissing=paired || denyLocation,clockFailures=0,clockSamples=0
       // Both reconnect and BFCache return revalidate the contact and replay.
       // Their two authenticated reads can interleave before either RPC.
       let verified=0
@@ -2337,7 +2339,7 @@ async function exerciseDuels(browser,root,output) {
       const interrupt=paired && (both || (actor===peer && gaps==='1'))
       // Allow time for the first runner's lost response and subsequent
       // authenticated read before the shorter race is complete.
-      const speed=actor===host?8:paired60?5:6
+      const speed=actor===host?8:distance<=60?5:6
       // Separate local Creator choices for the two synthetic accounts. Neither
       // the replay nor the duel API may replace them with a shared default.
       const kit=actor===host?{model:1,top:8,hair:5,accent:0,fabric:2,accessory:7,face:1,skin:5,shoes:2,legs:7}
@@ -2412,7 +2414,7 @@ async function exerciseDuels(browser,root,output) {
             clearInterval(id)
           }
         }})
-      },[user,token,distance===50,speed,interrupt?(actor===host?2:3):null,shared?sharedLook(actor):replayKit?kit:null,shared?(actor===host?'chaser':'leader'):null])
+      },[user,token,denyLocation,speed,interrupt?(actor===host?2:3):null,shared?sharedLook(actor):replayKit?kit:null,shared?(actor===host?'chaser':'leader'):null])
       await page.route('**/*',async route=>{
         const req=route.request(), url=new URL(req.url()), path=url.pathname
         if (url.origin===origin && !path.startsWith('/api/')) {
@@ -2703,7 +2705,7 @@ async function exerciseDuels(browser,root,output) {
         if(checkActivation)assert.equal(probes,1)
         if(paired)assert.equal(await page.locator('#arcade-lobby-title b').textContent(),'1v1 · '+distance+' m')
         if (distance!==75) await page.locator('.race-arcade-lobby').getByText(names[actor===host?peer:host]).first().waitFor()
-        if (distance===50) await page.locator('.race-arcade-primary').filter({hasText:/Standort gesperrt/i}).waitFor()
+        if (denyLocation) await page.locator('.race-arcade-primary').filter({hasText:/Standort gesperrt/i}).waitFor()
         const lobby=page.locator('.race-arcade-lobby')
         if(missedReturn){
           await checkMissedReturn(page,lobby,duel,actor)
@@ -2716,7 +2718,7 @@ async function exerciseDuels(browser,root,output) {
         if(clockMissing && !lateClock){
           await notice.waitFor()
           assert.ok(clockFailures>=3 && clockSamples===0,JSON.stringify({distance,clockFailures,clockSamples}))
-          if(distance===50)assert.match(await notice.innerText(),/Standort in den Einstellungen erlauben/i)
+          if(denyLocation)assert.match(await notice.innerText(),/Standort in den Einstellungen erlauben/i)
           else await lobby.locator('.race-arcade-primary').click({trial:true})
           assert.ok(await lobby.locator('.race-arcade-danger-link').isEnabled())
           assert.deepEqual(mutations,[])
@@ -2758,7 +2760,7 @@ async function exerciseDuels(browser,root,output) {
           await reopen.click()
           await verifyReview()
           await review.getByRole('button',{name:/^Duell für beide abbrechen$/i}).click()
-        } else if (distance===50) {
+        } else if (denyLocation) {
           assert.ok(await page.locator('.race-arcade-lobby .race-arcade-primary').isDisabled())
           await page.locator('.race-arcade-lobby .race-arcade-danger-link').click()
         } else {
@@ -2801,7 +2803,7 @@ async function exerciseDuels(browser,root,output) {
                 button.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
             }),'Countdown abort is obscured')
             const warning=countdown.locator('[data-device-clock]')
-            if(distance===100){
+            if(deviceClock){
               assert.ok(clockFailures>0 && clockSamples===0)
               await warning.waitFor()
               assert.equal(await warning.innerText(),'Gerätezeit · Start kann abweichen')
@@ -3161,6 +3163,7 @@ async function exerciseDuels(browser,root,output) {
             // second account's own confirmed finish as a private Solo target.
             const toSolo=!accepted && actor===peer
             const phoneSizes=[[320,568],[390,844]]
+            const soloTag=distance===50?'50-':''
             if(toSolo){
               for(const [width,height] of phoneSizes){
                 await page.setViewportSize({width,height})
@@ -3174,7 +3177,7 @@ async function exerciseDuels(browser,root,output) {
                     time.width>0 && time.height>0 && time.left>=box.left && time.right<=box.right && time.top>=box.top && time.bottom<=box.bottom &&
                     el.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2))
                 }),'Solo goal clipped or obscured at '+width)
-                await saveDuelView(page,output,'aero-duel-solo-goal-'+width)
+                await saveDuelView(page,output,'aero-duel-solo-goal-'+soloTag+width)
               }
               await page.evaluate(()=>{
                 window.qaSoloGps=0
@@ -3314,7 +3317,20 @@ async function exerciseDuels(browser,root,output) {
               for(const [width,height] of phoneSizes){
                 await page.setViewportSize({width,height})
                 await idle.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
-                await saveDuelView(page,output,'aero-duel-solo-ready-'+width)
+                const distances=idle.getByRole('group',{name:'Distanz',exact:true})
+                const modes=idle.getByRole('group',{name:'Sprintmodus',exact:true})
+                const left=await distances.boundingBox(),right=await modes.boundingBox()
+                if(width===320)assert.ok(right.x-left.x-left.width>=12,'Keep distance and mode apart')
+                for(const [group,count] of [[distances,3],[modes,2]]){
+                  const choices=group.getByRole('button')
+                  assert.equal(await choices.count(),count)
+                  assert.ok(await choices.evaluateAll(items=>items.every(el=>{
+                    const r=el.getBoundingClientRect()
+                    return r.width>=44 && r.height>=44 && el.scrollWidth<=el.clientWidth+1 &&
+                      el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+                  })),'Sprint choice obscured at '+width)
+                }
+                await saveDuelView(page,output,'aero-duel-solo-ready-'+soloTag+width)
               }
               assert.equal(await idle.locator('.st-signal').first().textContent(),'Inaktiv')
               assert.equal(await page.evaluate(()=>window.qaSoloGps),0)

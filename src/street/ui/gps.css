@@ -70,9 +70,16 @@
   .dark [data-sprint] .st-reception svg {display:none}
 }
 @media(max-height:750px) {
-  .dark [data-sprint] .runnit-ghost-card:has(.st-reception) {gap:5px;padding:8px;grid-template-columns:minmax(0,1.44fr) minmax(0,1fr)}
+  .dark [data-sprint] .runnit-ghost-card:has(.st-reception) {gap:5px 15px;padding:8px;grid-template-columns:minmax(0,1.44fr) minmax(0,1fr)}
   .dark [data-sprint] .runnit-ghost-card:has(.st-reception)>:is(.runnit-ghost-targets,.sprint-mode) {grid-column:auto}
-  .dark [data-sprint] .sprint-mode {gap:4px;align-items:center}
+  .dark [data-sprint] .sprint-mode {position:relative;gap:4px;align-items:center}
+  .dark [data-sprint] .runnit-ghost-targets + .sprint-mode::before {
+    content:"";position:absolute;inset:4px auto 4px -8px;width:1px;pointer-events:none;
+    background:linear-gradient(transparent,#9ceaff 25% 75%,transparent)
+  }
+  .dark [data-sprint] .sprint-mode .runnit-ghost-secondary[aria-pressed=true] {
+    color:#012747;background:linear-gradient(175deg,#e6ffff,#7ff6ff 48%,#3cdaef 52%,#bbffff)
+  }
   .dark [data-sprint] .sprint-mode .runnit-ghost-secondary {font-size:.87rem;padding:3px}
   .dark [data-sprint] .runnit-ghost-card .runnit-ghost-targets button {font-size:clamp(15px,4.7vw,21px)}
   .dark [data-sprint] .st-reception {padding-block:6px}

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {captureFinishLayout,watchTrainingProgress} from '../scripts/qa-training-progress.mjs'
+import {captureFinishLayout,watchBrowserProgress,watchTrainingProgress} from '../scripts/qa-training-progress.mjs'
 
 test('only a screenshot timeout rechecks the finish layout and takes one more frame',async()=>{
   const calls=[]
@@ -48,6 +48,27 @@ test('a stalled browser call fails from Node at its last training milestone',asy
   await failed
   assert.deepEqual(labels,['[training] 100 m Solo to Ghost','[training] 100 m replay'])
   assert.throws(()=>advance('late'),/already stopped/)
+})
+
+test('a map stuck in the second layout check reports its view and never takes an unchecked frame',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']})
+  let checks=0,frames=0
+  const waiting=Promise.withResolvers()
+  const stalled=watchBrowserProgress('map','map-retry',step=>captureFinishLayout(async()=>{
+    if(++checks===2){
+      step('map-retry 844 recheck')
+      waiting.resolve()
+      await new Promise(()=>{})
+    }
+  },async()=>{
+    frames++
+    throw Object.assign(Error('blocked'),{name:'TimeoutError'})
+  },()=>{}),()=>{})
+  await waiting.promise
+  const failed=assert.rejects(stalled,{code:'BROWSER_STALLED',message:/map-retry 844 recheck/})
+  t.mock.timers.tick(180000)
+  await failed
+  assert.deepEqual([checks,frames],[2,1])
 })
 
 test('normal completion and existing failures close the timer and preserve the original result',async t=>{

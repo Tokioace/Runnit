@@ -386,7 +386,7 @@ jobs:
           STREET_QA_PLAYWRIGHT: ${{ runner.temp }}/browser/node_modules/playwright-core
           STREET_QA_DUEL_RECOVERY: '1'
         run: node scripts/qa-account-duel.mjs dist "$RUNNER_TEMP/duel-recovery"
-      - name: Take a confirmed duel time into Solo without a rematch contact
+      - name: Take confirmed 50 m and 100 m duel times into Solo without a rematch contact
         env:
           STREET_QA_BROWSER: /usr/bin/google-chrome
           STREET_QA_PLAYWRIGHT: ${{ runner.temp }}/browser/node_modules/playwright-core
@@ -404,6 +404,10 @@ jobs:
             ${{ runner.temp }}/aero-duel-solo-goal-390.webp
             ${{ runner.temp }}/aero-duel-solo-ready-320.webp
             ${{ runner.temp }}/aero-duel-solo-ready-390.webp
+            ${{ runner.temp }}/aero-duel-solo-goal-50-320.webp
+            ${{ runner.temp }}/aero-duel-solo-goal-50-390.webp
+            ${{ runner.temp }}/aero-duel-solo-ready-50-320.webp
+            ${{ runner.temp }}/aero-duel-solo-ready-50-390.webp
       - name: Check crew chat reconnects and revocation without retaining messages
         env:
           STREET_QA_BROWSER: /usr/bin/google-chrome
