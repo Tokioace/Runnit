@@ -255,6 +255,22 @@ test('the pass excludes the launch, a synthetic finish supporting the lead, and 
   expectPass(60,passLane(60,fading),b,null)
 })
 
+test('a delayed launch excludes an eased crossing but preserves the next supported pass',()=>{
+  const hold=[[0,0],[500,0],[1000,0],[1500,0],[2000,0]]
+  const a=[...hold,[2500,4],[3000,7],[3500,8.5],[4000,10.5]]
+  const b=[...hold,[2500,2.5],[3000,6],[3500,10.5],[4000,14.5]]
+  const ahead=run(...a,[4500,12.5],[6500,26],[8500,40],[10000,50])
+  const behind=run(...b,[4500,18.5],[6500,32],[8500,46],[9100,50])
+  // The raw lanes meet at 3167 ms, but the rendered launch still has a leader.
+  assert.equal(replayComparison(50,ahead,behind).at(3167).leader,'own')
+  expectPass(50,ahead,behind,null)
+  // The longer launch ends at 4000 ms. The next 500 ms establish the lead.
+  const comeback=run(...a,[4500,15.5],[5000,20.5],[5500,25.5],[7500,37.5],[9500,50])
+  const fading=run(...b,[4500,16.5],[5000,18.5],[5500,21.5],[7500,34],[9500,46],[10200,50])
+  expectPass(50,comeback,fading,4667)
+  assert.equal(replayComparison(50,comeback,fading).at(4667).leader,null)
+})
+
 test('a pass needs forward fixes at most 600 ms apart and at most 12 m/s on both lanes',()=>{
   const a=passLane(60,fading)
   for(const gap of [600,601]){

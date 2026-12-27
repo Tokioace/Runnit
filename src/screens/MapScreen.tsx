@@ -1,5 +1,6 @@
 import { raceForeground } from '../lib/raceForeground';
 import { locationPermission } from '../lib/locationPermission';
+import { followsLink, type SelectSolo } from '../hooks/useSoloComparison';
 import type { DuelRematch } from '../hooks/useDuelRematch';
 import { randomIndex } from '../lib/randomIndex';
 import { eventPath, type SprintPlan } from '../street/privatePlan';
@@ -927,7 +928,7 @@ function DuelGpsSignal({ fix, problem, retry }: {
 }
 
 // Main Screen
-export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { auth: UseSupabaseUserReturn; plan?: SprintPlan; onRematch?:(draft:DuelRematch)=>void; confirmedCity?: string }) {
+export default function MapScreen({ auth, plan, onRematch, selectSolo, confirmedCity }: { auth: UseSupabaseUserReturn; plan?: SprintPlan; selectSolo?: SelectSolo; onRematch?:(draft:DuelRematch)=>void; confirmedCity?: string }) {
   const navigate = useNavigate();
   const mapEntry = useLocation();
   // Legacy links use the same presentation in place. Only the build mode
@@ -3468,6 +3469,18 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
           rhythmDiagnosticReader={race.rhythmDiagnosticReader}
           onRetrySubmit={canWrite => retryFinishedTime(race.duelId, canWrite)}
           onAbort={canWrite => confirmAbortMatchedDuel(race.duelId, canWrite)}
+          selectSolo={selectSolo && authUser.sessionSignal && !authUser.sessionSignal.aborted ?
+            (event, distance, ms) => {
+              // Retire this result exactly once. Never leave another match
+              // or carry a goal across accounts, backgrounding or a new tab.
+              if (!followsLink(event) || !authUser.sessionSignal || authUser.sessionSignal.aborted ||
+                  !raceForeground().visible() || distance !== race.targetDistanceM ||
+                  legacySprint60(distance) || !closeCompletedDuel(race.duelId)) {
+                event.preventDefault();
+                return;
+              }
+              selectSolo(event, distance, ms);
+            } : undefined}
           rematchSession={onRematch ? authUser.sessionSignal : undefined}
           onRematch={onRematch && (draft=>{
             if(draft.session===authUser.sessionSignal && !draft.session.aborted && draft.userId===authUser.id &&

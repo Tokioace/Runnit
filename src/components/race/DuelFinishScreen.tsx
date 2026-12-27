@@ -11,7 +11,8 @@ import Result from '../../street/Result';
 import { pendingTrace } from '../../street/live/pendingTrace';
 import { sessionOwner } from '../../street/api';
 import DuelReceipt from '../../street/live/DuelReceipt';
-import AccountDuelFinish from './AccountDuelFinish';
+import type { SelectSolo } from '../../hooks/useSoloComparison';
+import AccountDuelFinish, { DuelSoloGoal } from './AccountDuelFinish';
 import { duelComparison, formatRaceSeconds } from '../../lib/raceTimeDisplay';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { createMeasurementLifetime } from '../../lib/measurementLifetime';
@@ -66,6 +67,7 @@ type Props = {
   onClose: () => void;
   matchesStartedRace: ReturnType<typeof createDuelStartLatch>['matchesStartedRace'];
   rematchSession?: AbortSignal;
+  selectSolo?: SelectSolo;
   onRematch?: (draft:DuelRematch)=>void;
 };
 
@@ -85,7 +87,7 @@ function displayTime(ms: number | null | undefined) {
 
 export default function DuelFinishScreen({
   supabase, duelId, userId, targetDistanceM, isDemo, streetRace, audioEnabled, submissionError, referenceReport, rhythmDiagnosticReader,
-  onRetryLocal, onRetrySubmit, onAbort, onClose, matchesStartedRace, rematchSession, onRematch, startedAt, replay: liveReplay, replayIssue,
+  onRetryLocal, onRetrySubmit, onAbort, onClose, matchesStartedRace, rematchSession, onRematch, selectSolo, startedAt, replay: liveReplay, replayIssue,
 }: Props) {
   const [status, setStatus] = useState<Status>(isDemo ? 'completed' : 'loading');
   const [confirmedTarget, setConfirmedTarget] = useState<number>();
@@ -635,6 +637,9 @@ export default function DuelFinishScreen({
               userId={userId} distance={targetDistanceM} ms={ownReplay.timeMs} rivalMs={pair ? other.time_ms : undefined} run={ownReplay}/> :
             <AccountReplay userId={userId} distance={targetDistanceM} ms={ownReplay.timeMs} mode="duel" run={ownReplay}
               rivalMs={pair ? other.time_ms : undefined}/>
+        )}
+        {pair && mine && !legacySprint60(targetDistanceM) && (
+          <DuelSoloGoal distance={targetDistanceM} ms={mine.time_ms} selectSolo={selectSolo}/>
         )}
         {canExportDiagnostic && (
           <button type="button" className="race-arcade-link" disabled={exportPending} aria-busy={exportPending} onClick={exportJson}>

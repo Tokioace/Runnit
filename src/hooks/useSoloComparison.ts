@@ -12,7 +12,7 @@ export type SoloComparison = Target & {
   clear:()=>void;
 };
 
-function followsLink(event:MouseEvent<HTMLAnchorElement>) {
+export function followsLink(event:MouseEvent<HTMLAnchorElement>) {
   return !event.defaultPrevented && event.button===0 && !event.ctrlKey && !event.metaKey &&
     !event.altKey && !event.shiftKey;
 }

@@ -97,6 +97,7 @@
 }
 .dark .st-pair-bar i {display:block;height:100%;background:var(--tone);box-shadow:0 0 6px var(--tone);border-radius:inherit}
 .dark .st-gain {
+  --tone:var(--aero-lime);
   display:flex;align-items:center;
   width:100%;min-height:44px;margin:2px 0 5px;padding:5px 9px;gap:2px 6px;
   border-radius:15px 7px;border:1px solid #74cef5;color:white;
@@ -108,9 +109,14 @@
 .dark .st-gain span span {display:grid;justify-items:start}
 .dark .st-gain b {white-space:nowrap}
 .dark .st-gain small {color:#cbf6ff;font:700 .71rem/1.2 var(--aero-font)}
-.dark .st-gain strong {color:var(--aero-lime);font-weight:840}
+.dark .st-gain[data-training-focus] {--tone:var(--aero-cyan)}
+.dark .st-gain[data-training-focus] small {color:var(--tone)}
+@container (width < 20rem) {
+  .dark .st-gain[data-training-focus] span span {display:flex;align-items:baseline;gap:0 8px;flex-wrap:wrap}
+}
+.dark .st-gain strong {color:var(--tone);font-weight:840}
 .dark .st-gain svg {color:var(--aero-cyan);flex:none}
-.dark .st-gain[aria-current] {border-color:var(--aero-lime);box-shadow:inset 3px 0 0 var(--aero-lime),var(--aero-rim)}
+.dark .st-gain[aria-current] {border-color:var(--tone);box-shadow:inset 3px 0 0 var(--tone),var(--aero-rim)}
 .dark .st-gain:active {filter:brightness(1.2)}
 .dark .st-gain:focus-visible {outline:2px solid white;outline-offset:1px}
 .dark .st-lane[data-pair] input {

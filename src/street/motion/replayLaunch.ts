@@ -38,7 +38,9 @@ export function replayLaunch(points:readonly Progress[]){
   function ease(u:number,from:number,to:number){
     return u*u*(2-u)+u*(1-u)*(from*(1-u)+(1-to)*u)
   }
+  const last=segments[segments.length-1]
   return {
+    endMs:last.ms+last.duration,
     metersAt(ms:number){
       for(const s of segments){
         if(ms<=s.ms)return

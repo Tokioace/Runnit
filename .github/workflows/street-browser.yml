@@ -386,6 +386,24 @@ jobs:
           STREET_QA_PLAYWRIGHT: ${{ runner.temp }}/browser/node_modules/playwright-core
           STREET_QA_DUEL_RECOVERY: '1'
         run: node scripts/qa-account-duel.mjs dist "$RUNNER_TEMP/duel-recovery"
+      - name: Take a confirmed duel time into Solo without a rematch contact
+        env:
+          STREET_QA_BROWSER: /usr/bin/google-chrome
+          STREET_QA_PLAYWRIGHT: ${{ runner.temp }}/browser/node_modules/playwright-core
+          STREET_QA_REMATCH_BLOCKED: '1'
+        run: node scripts/qa-account-duel.mjs dist "$RUNNER_TEMP/duel-solo"
+      - name: Keep the synthetic Solo goal and preparation
+        if: success() || failure()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: street-duel-solo
+          retention-days: 3
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/aero-duel-solo-goal-320.webp
+            ${{ runner.temp }}/aero-duel-solo-goal-390.webp
+            ${{ runner.temp }}/aero-duel-solo-ready-320.webp
+            ${{ runner.temp }}/aero-duel-solo-ready-390.webp
       - name: Check crew chat reconnects and revocation without retaining messages
         env:
           STREET_QA_BROWSER: /usr/bin/google-chrome

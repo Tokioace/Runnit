@@ -30,7 +30,7 @@ const hooks=registerHooks({
   },
 })
 const {default:Finish,CompareTraining}=await import('../src/components/race/AccountSprintFinish.tsx')
-const {default:Duel}=await import('../src/components/race/AccountDuelFinish.tsx')
+const {default:Duel,DuelSoloGoal}=await import('../src/components/race/AccountDuelFinish.tsx')
 const {default:LiveSprint}=await import('../src/street/ui/LiveSprint.tsx')
 const {default:Countdown}=await import('../src/components/race/RaceCountdown.tsx')
 hooks.deregister()
@@ -349,4 +349,24 @@ test('private rematch replaces the map action only on an active sprint with a ve
       assert.doesNotMatch(html,/Zur Karte|plan=|peer=|rematch=/)
     }
   }
+})
+
+test('a confirmed duel can supply only my exact measurement to a new Solo',()=>{
+  assert.equal(typeof DuelSoloGoal,'function')
+  const calls=[]
+  const selectSolo=(_,distance,ms)=>calls.push([distance,ms])
+  for(const distance of [50,60,100]){
+    const props={distance,selectSolo,ms:8012,opponentMs:6900,opponent:'OtherRunner'}
+    const html=render(props,DuelSoloGoal)
+    assert.ok(html.includes('href="/races?mode=solo&amp;distance='+distance+'"'))
+    assert.match(html,/<strong>8,012 s<\/strong>/)
+    assert.doesNotMatch(html,/6900|6,90|OtherRunner|private-owner|8012|duelId/)
+    DuelSoloGoal(props).props.onClick({})
+    assert.deepEqual(calls.pop(),[distance,8012])
+  }
+  for(const ms of [0,NaN,-1,1234.5,Infinity,Number.MAX_SAFE_INTEGER+1]){
+    assert.equal(render({ms,selectSolo},DuelSoloGoal),'')
+  }
+  assert.equal(render({distance:75,selectSolo},DuelSoloGoal),'')
+  assert.equal(render({},DuelSoloGoal),'')
 })

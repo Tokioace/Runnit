@@ -57,7 +57,7 @@ function lane(distance:number,run:SprintGhost){
   // the first observed crossing. No second clock and no time rescaling.
   const timeAt=(m:number)=>Number.isFinite(m)
     ? launch?.timeAt(m) ?? crossing(points,distance,timeMs,m) : null
-  return {timeMs,sample,meters,points,nextPoint,timeAt}
+  return {timeMs,sample,meters,points,nextPoint,timeAt,launchEndMs:launch?.endMs??0}
 }
 
 type Lane=NonNullable<ReturnType<typeof lane>>
@@ -93,7 +93,9 @@ function firstPass(a:Lane,b:Lane){
     const dt=points[i].ms-points[i-1].ms,dm=points[i].m-points[i-1].m
     return dt<=maxGapMs&&dm>0&&dm<=12*dt/1000+epsilonM
   }
-  let t=Math.max(2500,a.points[1].ms,b.points[1].ms)
+  // A stationary hold can delay either eased launch past 2.5 s from GO.
+  // Only use raw crossings once both displayed lanes follow the fixes.
+  let t=Math.ceil(Math.max(2500,a.points[1].ms,b.points[1].ms,a.launchEndMs,b.launchEndMs))
   const end=Math.min(a.points[a.points.length-2].ms,b.points[b.points.length-2].ms)
   if(end<=t)return null
   let i=a.nextPoint(t+1),j=b.nextPoint(t+1)

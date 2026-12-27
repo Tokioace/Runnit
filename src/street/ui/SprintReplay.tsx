@@ -201,7 +201,9 @@ function ReplayTimeline({points,distance,ms,ghost,rivalLook,externalGhost,userId
   const paired=useMemo(()=>pair&&ghost
     ?pairedSections(sections,sectionTimes(replaySplits(ghost.points,distance,ghost.timeMs),ghost.points))
     :[],[pair,ghost,distance,sections])
-  const gain=useMemo(()=>strongestGain(paired),[paired])
+  const trainingFocus=useMemo(()=>mode==='duel'&&pair?.winner==='rival'
+    ?strongestGain(paired,'other'):null,[mode,pair,paired])
+  const gain=useMemo(()=>trainingFocus??strongestGain(paired),[trainingFocus,paired])
   const rivalLabel=mode==='duel'?'Rivale':'Ghost'
   // The section compares two complete recorded intervals, even if the
   // runner with the faster split is still behind on the playback clock.
@@ -319,12 +321,13 @@ function ReplayTimeline({points,distance,ms,ghost,rivalLook,externalGhost,userId
       <button className="st-slo" aria-label="Zielsprint in Zeitlupe" aria-description={finishHint} title={finishHint}
         onClick={()=>slowMotion('finish')}>Ziel<small>0,25×</small></button>
     </div>
-    {!expanded&&gain&&<button type="button" className="st-gain"
+    {!expanded&&gain&&<button type="button" className="st-gain" data-training-focus={trainingFocus?true:undefined}
       aria-current={!playing&&stamp===gain.from?'time':undefined}
-      aria-description={'Dein größter Zeitgewinn gegenüber dem '+(mode==='duel'?'Rivalen':'Ghost')+'. Zum Abschnittsanfang springen und pausieren.'}
+      aria-description={trainingFocus?'Hier hat der Rivale am meisten Zeit gewonnen. Zu deinem Abschnittsanfang springen und pausieren.':
+        'Dein größter Zeitgewinn gegenüber dem '+(mode==='duel'?'Rivalen':'Ghost')+'. Zum Abschnittsanfang springen und pausieren.'}
       onClick={()=>jump(gain.from)}>
-      <span><span><b>{gain.label} m</b> <small>Hinspringen</small></span>
-        <strong>Du {formatRaceTime(gain.gainCs*10)} schneller</strong></span>
+      <span><span><b>{gain.label} m</b> <small>{trainingFocus?'Trainingsfokus':'Hinspringen'}</small></span>
+        <strong>{trainingFocus?'Rivale':'Du'} {formatRaceTime(gain.gainCs*10)} schneller</strong></span>
       <ChevronsRight size={19} aria-hidden/>
     </button>}
     <span className="st-reconstruction">{onCourse?'Rekonstruktion':'Illustration'} · Zwischenwerte interpoliert{pair&&(mode==='duel'||externalGhost)&&!rivalLook?' · Look des Rivalen privat':''}</span>

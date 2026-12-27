@@ -1,5 +1,7 @@
-import { MapPin, RotateCcw } from 'lucide-react';
-import { duelComparison } from '../../lib/raceTimeDisplay';
+import { Link } from 'react-router-dom';
+import type { SelectSolo } from '../../hooks/useSoloComparison';
+import { ChevronsRight, MapPin, RotateCcw } from 'lucide-react';
+import { duelComparison, trainingTime } from '../../lib/raceTimeDisplay';
 import { isSprintDistance } from '../../lib/sprintDistance';
 import { FinishHero, FinishMetrics, FinishPair } from '../../street/ui/FinishBoard';
 import { Celebration } from '../../street/ui/Celebration';
@@ -9,6 +11,17 @@ type Props = {
   userId:string; distance:number; ms:number; opponentMs:number; opponent:string;
   peakMps?:number|null; steps?:number|null; sound:boolean; onClose:()=>void; onRematch?:()=>void;
 };
+
+// Only take the runner's own confirmed time into the existing Solo flow.
+// The address carries the public mode and distance, never a result or ID.
+export function DuelSoloGoal({distance,ms,selectSolo}:Pick<Props,'distance'|'ms'> & {selectSolo?:SelectSolo}) {
+  if(!selectSolo || !isSprintDistance(distance) || !Number.isSafeInteger(ms) || ms<=0)return null;
+  return <Link className="st-repeat-solo duel-solo-goal" replace to={'/races?mode=solo&distance='+distance}
+    onClick={event=>selectSolo(event,distance,ms)}>
+    <span><small>Solo · {distance} m</small>Meine Zeit schlagen</span>
+    <strong>{trainingTime(ms)}</strong><ChevronsRight size={20} aria-hidden/>
+  </Link>;
+}
 
 // Mounted only for a complete, validated server pair. Neither the export
 // nor the artwork receives an opponent ID, raw trace or location.

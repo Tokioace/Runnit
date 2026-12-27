@@ -1,6 +1,6 @@
 // Recovered 1v1 on the normal entry. Intercept all HTTP and WebSocket traffic.
 // Use a synthetic PostgREST peer and server clock, not the Street preview API.
-import { duelComparison, formatRaceSeconds } from '../src/lib/raceTimeDisplay.ts'
+import { duelComparison, formatRaceSeconds, trainingTime } from '../src/lib/raceTimeDisplay.ts'
 import { decodeGhost } from '../src/lib/sprintGhost.ts'
 import { atTime } from '../src/street/geometry.ts'
 import { inboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
@@ -1322,17 +1322,23 @@ function sharedDuelReplay(duel,results,output){
       assert.equal(Number(await clock.inputValue()),runs.get(id).timeMs)
       assert.equal(await jump.getAttribute('aria-current'),'time')
     }
-    // This runner leads the first quarter and loses the duel. The
-    // section gain must send the clock to its start, not the finish.
-    const gain=page.locator('.st-timeline.aero-glass .st-gain')
-    assert.equal(await gain.locator('b').textContent(),'0–15 m')
-    assert.match(await gain.locator('strong').textContent(),/^Du \d+,\d{2} s schneller$/)
+    // The runner leads early but loses. Use the biggest measured deficit,
+    // seeking this runner's clock, even though the other lane is faster.
+    const winner=quarters(host)
+    const [focus,next]=quarters(peer).map((row,i)=>({...row,loss:row.cs-winner[i].cs}))
+      .sort((x,y)=>y.loss-x.loss)
+    assert.ok(focus.from>0&&focus.loss>0&&focus.loss>next.loss)
+    const gain=page.locator('.st-timeline.aero-glass .st-gain[data-training-focus=true]')
+    assert.equal(await gain.locator('b').textContent(),focus.label)
+    assert.equal(await gain.locator('small').textContent(),'Trainingsfokus')
+    assert.equal(await gain.locator('strong').textContent(),'Rivale '+(focus.loss/100).toFixed(2).replace('.',',')+' s schneller')
     assert.ok(await gain.evaluate(el=>el.getBoundingClientRect().height>=44&&el.scrollWidth<=el.clientWidth+1))
     await gain.click()
-    assert.equal(await clock.inputValue(),'0')
+    assert.equal(Number(await clock.inputValue()),focus.from)
     assert.equal(await gain.getAttribute('aria-current'),'time')
     assert.ok(await button(page,'Replay starten').isVisible())
-    console.log('Inline section gain at',width,await gain.innerText())
+    await review(page,'duel-inline-focus-'+width)
+    console.log('Inline training focus at',width,focus)
     await clock.press('Home')
     assert.equal(await clock.inputValue(),'0')
   }
@@ -2428,6 +2434,9 @@ async function exerciseDuels(browser,root,output) {
           }
           if(shared && (ranking||fitting) && path===inboxRPC)
             return unavailableInbox(route,{user,access_token:token},'summary',failures)
+          if(!accepted && actor===peer && duel.status==='completed' &&
+             path==='/rest/v1/ghost_run_sessions' && req.method()==='GET' &&
+             url.searchParams.get('user_id')==='eq.'+actor)return route.fulfill({json:[]})
           if (ranking && req.method()==='GET') {
             if(path==='/rest/v1/users' && url.searchParams.get('id')==='eq.'+actor)
               return route.fulfill({json:[{id:actor,leaderboard_opt_in:actor===host}]})
@@ -3005,7 +3014,7 @@ async function exerciseDuels(browser,root,output) {
                 waitingReplay.resolve()
                 await finish.getByText(/RENNEN ABGESCHLOSSEN. Die vollständigen Ergebnisse/).waitFor({timeout:15000})
                 await checkReplay()
-                assert.equal(await finish.locator('.duel-pair-controls,.st-result').count(),0)
+                assert.equal(await finish.locator('.duel-pair-controls,.st-result,.duel-solo-goal').count(),0)
                 finalRead.resolve()
               }
             }
@@ -3044,6 +3053,17 @@ async function exerciseDuels(browser,root,output) {
             assert.doesNotMatch(await result.locator('.st-metrics').textContent(),/km\/h|Schritte/)
             assert.equal(await finish.locator('.race-arcade-result-vs,.race-arcade-primary').count(),0)
             if(!interrupt)await finish.getByRole('button',{name:'Replay starten'}).waitFor()
+            const soloGoal=finish.locator('a.duel-solo-goal')
+            const soloQuery='?mode=solo&distance='+distance
+            const ownGoal=trainingTime(mine)
+            assert.equal(await finish.locator('.duel-solo-goal').count(),1)
+            assert.equal(await result.locator('.duel-solo-goal').count(),0)
+            assert.ok(await soloGoal.isVisible())
+            assert.ok(await soloGoal.getAttribute('href')==='/races'+soloQuery,'Solo link must carry only mode and distance')
+            assert.equal(await soloGoal.locator('strong').textContent(),ownGoal)
+            if(!interrupt)assert.ok(await finish.evaluate(el=>
+              el.querySelector('section.account-replay')?.compareDocumentPosition(el.querySelector('.duel-solo-goal')) &
+                Node.DOCUMENT_POSITION_FOLLOWING),'Solo goal must follow the replay')
             await checkDuelArt(result,mine<rival)
             if(shared){
               assert.ok(await page.evaluate(id=>!!JSON.parse(localStorage.getItem('runnit:street:v1:'+JSON.stringify([id,'runnerArt'])))?.portrait,actor))
@@ -3137,7 +3157,38 @@ async function exerciseDuels(browser,root,output) {
               })
               planning=true
             }
-            await action.click()
+            // With the contact revoked, keep the host's map exit and use the
+            // second account's own confirmed finish as a private Solo target.
+            const toSolo=!accepted && actor===peer
+            const phoneSizes=[[320,568],[390,844]]
+            if(toSolo){
+              for(const [width,height] of phoneSizes){
+                await page.setViewportSize({width,height})
+                assert.ok(await soloGoal.evaluate(async el=>{
+                  await document.fonts.ready
+                  el.scrollIntoView({block:'center',behavior:'instant'})
+                  await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
+                  const box=el.getBoundingClientRect()
+                  const time=el.querySelector('strong').getBoundingClientRect()
+                  return box.height>=44 && box.top>=0 && box.bottom<=innerHeight && box.left>=0 && box.right<=innerWidth &&
+                    time.width>0 && time.height>0 && time.left>=box.left && time.right<=box.right && time.top>=box.top && time.bottom<=box.bottom &&
+                    el.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2))
+                }),'Solo goal clipped or obscured at '+width)
+                await saveDuelView(page,output,'aero-duel-solo-goal-'+width)
+              }
+              await page.evaluate(()=>{
+                window.qaSoloGps=0
+                for(const method of ['getCurrentPosition','watchPosition']){
+                  const geo=navigator.geolocation,original=geo[method]
+                  geo[method]=function(...args){
+                    window.qaSoloGps++
+                    return original.apply(this,args)
+                  }
+                }
+              })
+              if(touch)await soloGoal.tap()
+              else await soloGoal.click()
+            }else await action.click()
             await finish.waitFor({state:'hidden'})
             if(paired)assert.deepEqual(await page.evaluate(id=>[
               localStorage.getItem('runnit:active-duel:v1:'+id),
@@ -3241,6 +3292,33 @@ async function exerciseDuels(browser,root,output) {
               assert.ok(!JSON.stringify(navigation).includes(pair.mine),'Private time must stay out of navigation')
               assert.deepEqual(reads.filter(step=>step==='plans'),['plans'])
             }else assert.equal(await page.locator('.account-plans').count(),0)
+            if(toSolo){
+              const selected=page.locator('#sr-solo-comparison')
+              await selected.waitFor()
+              assert.ok(page.url()===origin+'/races'+soloQuery,'Unexpected Solo menu URL')
+              assert.ok(await page.evaluate(()=>history.state?.usr===null),'Unexpected Solo menu history state')
+              assert.equal(await selected.textContent(),'Vergleich · '+ownGoal)
+              const prepare=page.locator('.sr-race-setup a.aero-cta')
+              assert.ok(await prepare.getAttribute('href')==='/ghost-run'+soloQuery,'Unexpected Solo preparation link')
+              if(touch)await prepare.tap()
+              else await prepare.click()
+              const idle=page.locator('[data-sprint=idle]')
+              await idle.getByRole('button',{name:/Sensoren freigeben/i}).waitFor()
+              assert.ok(page.url()===origin+'/ghost-run'+soloQuery,'Unexpected Solo preparation URL')
+              assert.ok(await page.evaluate(()=>history.state?.usr===null),'Unexpected Solo preparation history state')
+              assert.equal(await idle.locator('.st-personal-time strong').textContent(),ownGoal)
+              assert.equal(await idle.getByRole('group',{name:'Distanz',exact:true})
+                .getByRole('button',{name:new RegExp('^'+distance+' *m$','i'),pressed:true}).count(),1)
+              assert.equal(await idle.getByRole('group',{name:'Sprintmodus',exact:true})
+                .getByRole('button',{name:'Solo',exact:true,pressed:true}).count(),1)
+              for(const [width,height] of phoneSizes){
+                await page.setViewportSize({width,height})
+                await idle.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
+                await saveDuelView(page,output,'aero-duel-solo-ready-'+width)
+              }
+              assert.equal(await idle.locator('.st-signal').first().textContent(),'Inaktiv')
+              assert.equal(await page.evaluate(()=>window.qaSoloGps),0)
+            }
             if(paired60 && accepted){
               ranking=true
               await page.goto(origin+'/leaderboard?distance=60&all=1')

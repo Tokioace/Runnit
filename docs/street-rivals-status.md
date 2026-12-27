@@ -4,6 +4,12 @@ Stand 27. Dezember 2026 · Einstieg und Kontoverlauf · Branch `experiment/runni
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Vom Duell zum eigenen Solo
+
+Nach einem bestätigten Duell kann die eigene Zeit als Ziel für ein Solo über dieselbe Distanz dienen. „Meine Zeit schlagen“ steht unter der Wiederholung oder bei fehlender Spur unter dem Hinweis. Der Weg führt über die Rennwahl zur Vorbereitung. Revanche und Karte bleiben erreichbar. Der Vergleich braucht keinen bestätigten Kontakt. Er verwendet die eigene gemessene Zeit in Millisekunden, bleibt in der aktuellen Sitzung und startet weder GPS noch eine Messung.
+
+Im gemeinsam freigegebenen Replay zeigt „Trainingsfokus“ nach einer Niederlage den Abschnitt mit dem größten eindeutigen Zeitverlust. Die Taste springt auf der eigenen Uhr zum Abschnittsbeginn. Sie benennt keinen Grund für den Rückstand. Bei uneindeutigem Verlust kann der bisherige eigene Zeitgewinn erscheinen. Bei lückenhaften Daten entfällt die Taste. Die Überholszene berücksichtigt die Startanimation beider Spuren auch nach einem verzögerten Antritt. [Prüfung](street-qa.md#vom-duell-zum-eigenen-solo) und echte Trainingswirkung getrennt bewerten.
+
 ## Nach Mail zum gewählten Sprint zurückkehren
 
 Die kompakte Ansicht zeigt das Logo neben der Rückkehrtaste. Die beiden Visiere bleiben darunter. Die Überschrift behält den programmatischen Fokus für die Sprachausgabe. Beim Wechsel mit der Tabulatortaste soll der sichtbare Fokusrahmen im Adressfeld erscheinen. Für eine Anmeldung ohne Code steht die Passworttaste unmittelbar unter dem Hinweis. Der Wechsel löscht den Entwurf.

@@ -365,18 +365,19 @@
   /* Keep the photograph beside the comparison. A long GPS explanation
      must not stretch the navigation row and displace the action buttons. */
   .dark .race-arcade-finish[data-verdict][data-podium] .race-arcade-shell:has(> .duel-result-note) {
-    grid-template-rows:44px 1fr auto auto auto;
+    grid-template-rows:44px 1fr auto auto auto auto;
     align-content:stretch;row-gap:6px;
     min-height:calc(100dvh - 18px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));
     & .st-result {display:contents}
-    & .st-result header {grid-area:2/1/6/2;align-self:stretch;container-type:inline-size}
+    & .st-result header {grid-area:2/1/7/2;align-self:stretch;container-type:inline-size}
     & .st-classification {grid-area:1/2/3/3;align-self:stretch;container-type:inline-size}
     & .st-race-pair+.st-metrics {display:flex;gap:9px}
     & .st-metrics .st-dna {margin-right:auto}
     & .st-metrics>svg {display:block;margin-left:0}
     & .st-duo {grid-area:3/2;align-self:center}
     & .duel-result-note {grid-area:4/2}
-    & .race-arcade-link {grid-area:5/2}
+    & .duel-solo-goal {grid-area:5/2}
+    & .race-arcade-link {grid-area:6/2}
   }
 }
 

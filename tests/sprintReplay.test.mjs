@@ -564,6 +564,47 @@ test('strongest gain requires four complete pairs of positive millisecond durati
   }
 })
 
+test('a lost duel highlights the largest displayed rival gain on the viewer’s own clock',t=>{
+  for(const [distance,label] of [[50,'25–37,5'],[60,'30–45'],[100,'50–75']]){
+    // Keep an observation halfway through each quarter, including long starts.
+    const trace=times=>times.flatMap((ms,i)=>i===0?[{ms,m:0}]:[
+      {ms:(ms+times[i-1])/2,m:distance*(i-.5)/4},{ms,m:distance*i/4}
+    ])
+    const points=trace([0,2680,5580,8930,12180])
+    const ghost={timeMs:9030,points:trace([0,4290,5870,7450,9030])}
+    const props={distance,mode:'duel',points,ms:12180,ghost}
+    const html=render(t,{...props,ownTime:{current:5580}})
+    assert.equal(html.match(/class="st-gain"/g)?.length,1)
+    assert.match(html,/class="st-gain" data-training-focus="true" aria-current="time"/)
+    assert.ok(html.includes('<b>'+label+' m</b> <small>Trainingsfokus</small>'))
+    assert.ok(html.includes('<strong>Rivale 1,77 s schneller</strong>'))
+    assert.ok(html.includes('Zu deinem Abschnittsanfang springen und pausieren.'))
+    assert.doesNotMatch(render(t,{...props,ownTime:{current:5870}}),/class="st-gain"[^>]*aria-current/)
+    assert.doesNotMatch(render(t,{...props,ghost:undefined}),/st-gain|Trainingsfokus|Rivale/)
+    assert.doesNotMatch(render(t,{...props,onGhostClose:()=>{}}),/st-gain|Trainingsfokus/)
+    const training=render(t,{...props,mode:'ghost'})
+    assert.doesNotMatch(training,/data-training-focus|Trainingsfokus/)
+    assert.match(training,/<strong>Du 1,61 s schneller<\/strong>/)
+  }
+})
+
+test('a shared largest loss, draw or win keeps a unique own gain and missing splits remove the shortcut',t=>{
+  const trace=times=>times.map((ms,i)=>({ms,m:i*15}))
+  const own={mode:'duel',points:trace([0,2000,4000,6000,8000]),ms:8000}
+  for(const times of [
+    [0,2300,3800,5304,7304], // Different raw losses, both displayed as 0.50 s.
+    [0,2300,4000,6000,8000],
+    [0,2300,4100,6100,8100]
+  ]){
+    const html=render(t,{...own,ghost:{timeMs:times.at(-1),points:trace(times)}})
+    assert.doesNotMatch(html,/data-training-focus|Trainingsfokus/)
+    assert.match(html,/<b>0–15 m<\/b> <small>Hinspringen<\/small>.*?<strong>Du 0,30 s schneller<\/strong>/)
+  }
+  const sparse={timeMs:7500,points:[{ms:0,m:0},{ms:2250,m:19},{ms:4250,m:31},{ms:6250,m:43},{ms:7500,m:60}]}
+  assert.doesNotMatch(render(t,{...own,ghost:sparse}),/st-gain|Trainingsfokus/)
+  assert.doesNotMatch(render(t,{...own,ghost:{timeMs:7000,points:trace([0,1500,3000,5000,7000])}}),/st-gain/)
+})
+
 test('compact section gain lives only as long as both complete tracks are available',t=>{
   for(const mode of ['duel','ghost']){
     const html=render(t,{mode,ghost:opponent})
