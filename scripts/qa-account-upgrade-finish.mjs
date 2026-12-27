@@ -6,13 +6,11 @@ import assert from 'node:assert/strict'
 import {mkdir,readFile} from 'node:fs/promises'
 import {createRequire} from 'node:module'
 import {resolve,sep} from 'node:path'
+import {rehearseDeviceWeb} from './qa-device-web.mjs'
 
 const [previous,candidate,output]=process.argv.slice(2)
 assert(previous && candidate && output,'Expected 951 dist, candidate dist and screenshot directory')
-const oldRoot=resolve(previous), newRoot=resolve(candidate)
-assert.notEqual(await readFile(resolve(oldRoot,'index.html'),'utf8'),
-  await readFile(resolve(newRoot,'index.html'),'utf8'),'Pass distinct offline builds')
-await mkdir(output,{recursive:true})
+const oldRoot=resolve(previous)
 const {chromium}=createRequire(import.meta.url)(process.env.STREET_QA_PLAYWRIGHT || 'playwright')
 const origin='http://127.0.0.1:4173'
 const backend='https://runnit-preview.invalid'
@@ -24,15 +22,29 @@ function account(n,display_name){
   return {access_token:'header.'+payload+'.sig',refresh_token:'fixture-'+n,
     expires_at:Math.floor(Date.now()/1000)+3600,user:{id,user_metadata:{display_name},aud:'authenticated',app_metadata:{provider:'email'}}}
 }
-const owner=account(1,'AeroPilot'), peer=account(2,'NeonRush'), stranger=account(3,'NorthWing')
-const duel={id:'20000000-0000-4000-8000-000000000001',host_user_id:owner.user.id,challenger_user_id:peer.user.id,
-  target_distance_m:75,status:'matched',host_ready:false,challenger_ready:true,start_at:null}
-const pendingKey='runnit:pending-finish:v1:'+owner.user.id
-const sprint60Key='runnit:pending-finish:v2:'+owner.user.id
-const activeKey='runnit:active-duel:v1:'+owner.user.id
-const writes=[], failures=[], results=[]
 const browser=await chromium.launch({executablePath:process.env.STREET_QA_BROWSER})
 try {
+  await checkRecovery(resolve(candidate),output,false)
+  // Repeat with a fresh 951 race and the device startup check. No simulator
+  // hooks, account request forms, sharing or real backend in this build.
+  await rehearseDeviceWeb(async(root,endpoint)=>{
+    assert.equal(endpoint,backend)
+    await checkRecovery(root,resolve(output,'device'),true)
+  },{account:false})
+} finally { await browser.close() }
+
+async function checkRecovery(newRoot,output,guarded){
+  assert.notEqual(await readFile(resolve(oldRoot,'index.html'),'utf8'),
+    await readFile(resolve(newRoot,'index.html'),'utf8'),'Pass distinct offline builds')
+  await mkdir(output,{recursive:true})
+  const owner=account(1,'AeroPilot'), peer=account(2,'NeonRush'), stranger=account(3,'NorthWing')
+  const duel={id:'20000000-0000-4000-8000-000000000001',host_user_id:owner.user.id,challenger_user_id:peer.user.id,
+    target_distance_m:75,status:'matched',host_ready:false,challenger_ready:true,start_at:null}
+  const pendingKey='runnit:pending-finish:v1:'+owner.user.id
+  const sprint60Key='runnit:pending-finish:v2:'+owner.user.id
+  const activeKey='runnit:active-duel:v1:'+owner.user.id
+  const writes=[], failures=[], results=[]
+  const probes=[]
   const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block',reducedMotion:'reduce'})
   await context.routeWebSocket('**/*',socket=>socket.close())
   let page
@@ -79,6 +91,18 @@ try {
       // Third-party map tiles and geocoding never leave the browser.
       if(url.origin!==backend)return route.abort()
       if(req.headers().authorization!=='Bearer '+session.access_token)return unexpected()
+      if(p==='/rest/v1/rpc/runnit_sprint_capability'){
+        const contract='runnit/sprint-60-v1'
+        if(!guarded || old || probes.includes(stage) || req.method()!=='POST' || url.search ||
+          req.postData()!=='{}' || req.headers().apikey!=='preview-not-a-real-key' ||
+          req.headers()['x-client-info']!==contract)return unexpected()
+        probes.push(stage)
+        // The first launch cannot establish the new sprint contract. Recovery
+        // of a pending 75 m receipt must work before and after the switch.
+        return stage==='guard'
+          ? route.fulfill({status:404,json:{code:'PGRST202',message:'Function not found'}})
+          : route.fulfill({json:contract})
+      }
       const mine=session===owner
       if(req.method()==='GET'){
         if(p==='/auth/v1/user')return route.fulfill({json:session.user})
@@ -297,6 +321,9 @@ try {
   assert.equal(await storage(pendingKey),null)
   assert.equal(await storage(sprint60Key),null)
   assert.deepEqual(writes,['/rest/v1/rpc/ready_for_duel','/rest/v1/rpc/submit_duel_result'])
+  assert.deepEqual(probes,guarded?['guard','other','return','restart']:[])
   assert.deepEqual(failures,[])
+  await context.close()
+  if(guarded)console.log('951 recovery with four session-scoped sprint checks, first unavailable, then confirmed')
   console.log('951 → candidate: one 75 m finish, lost response, solo guard, authenticated recovery, account isolation, completion and restart passed')
-} finally { await browser.close() }
+}

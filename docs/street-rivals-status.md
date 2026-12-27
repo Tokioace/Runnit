@@ -4,6 +4,12 @@ Stand 27. Dezember 2026 · Einstieg und Kontoverlauf · Branch `experiment/runni
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Update von 951 mit offener Zielzeit
+
+Der [iOS-Simulator](https://github.com/Tokioace/Runnit/actions/runs/52178903666/job/161351789690) übernahm auf `798b3ca4` die Testsitzung und das 75-m-Archiv. [Profil und Home](https://github.com/Tokioace/Runnit/actions/runs/52178903666/artifacts/18004112719) zeigten dieselbe 60-m-Zeit von 8,12 s. Im Sprintmenü blieb der lokale Ghost mit 8,00 s getrennt. Der [zweite Bildsatz](https://github.com/Tokioace/Runnit/actions/runs/52178903666/artifacts/18004771932) enthält unter anderem die Meldung bei verweigertem Standortzugriff.
+
+Der [Browsertest](street-qa.md#anzeige-der-zielbestätigung-aus-951) wiederholt den Wechsel bei ausgebliebener Zielantwort jetzt auch ohne Simulatorfunktionen und ohne die optionalen Kontoaktionen. Dabei fehlt zunächst die Serverbestätigung für 60 m. Beim erneuten Start mit einem anderen Konto und bei der Rückkehr liegt sie vor. Weiter offen sind die Signaturprüfung und der Konten- und Laufvergleich beim Update auf dem iPhone.
+
 ## Kontolöschung auf RUNNIT-TEST
 
 Der [Serverversuch mit einer privaten Strecke](runnit-test-erasure-receipt.md) bestätigte das Entfernen eines eigens angelegten Testkontos. Die bisherige Sitzung konnte das Kontrollduell danach nicht mehr lesen. Der zweite Abschluss wurde abgewiesen. Die Bestätigung blieb im Testbetrieb simuliert. Beide bestehenden Testkonten, drei Sprintzeiten und die ursprüngliche Strecke blieben unverändert. Die Street-Prüfung ergab wieder 16 von 16. Die App bleibt für reguläre Löschanträge gesperrt.

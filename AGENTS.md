@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Der [Simulatorlauf 1480](https://github.com/Tokioace/Runnit/actions/runs/52178903666) auf `798b3ca4` bestätigte das Offline-Update aus 951 einschließlich Testsitzung, 75-m-Archiv und Abmeldung. Die neun Aufnahmen aus den beiden Diagnosepaketen wurden geprüft. [Wiederaufnahme nach verlorener Zielantwort](docs/street-qa.md#anzeige-der-zielbestätigung-aus-951) zusätzlich mit der 60-m-Serverabfrage prüfen. Für den signierten Test auf dem iPhone müssen die bisherige Installation, das Konto und die gespeicherten Läufe erhalten bleiben. Der Simulatorlauf belegt weder die Signatur noch die Verteilung von 1.1.
+
 Für [RUNNIT-TEST](docs/runnit-test-erasure-receipt.md) meldet die unveränderte Street-Prüfung nach Schritt 106 wieder 16 von 16 und `runnit/street-v8`. Beim Entfernen eines Wegwerfkontos sank die Zahl seiner privaten Strecken von eins auf null. Die Bestätigung wurde simuliert. Keine direkten Leserechte auf `private_courses` vergeben. Die Test-SQL ist im Testprojekt bereits umgesetzt. Die Freigabe für echte Konten und der Nachweis auf dem iPhone bleiben offen.
 
 Im [persönlichen 60-m-Replay](https://github.com/Tokioace/Runnit/actions/runs/52082098319/artifacts/17964928102) auf `04eb1662` trugen beide Figuren dieselben Farben. Den [persönlichen Ghost](docs/street-qa.md#persönlicher-ghost-im-replay) bei 30 m und im Ziel prüfen. Die obere Figur soll mit dem Eisblau der Sprint-Demo vor der hellen Bande erkennbar sein. Die eigene Bahn und geteilte Looks behalten ihre Farben.

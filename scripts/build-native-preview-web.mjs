@@ -289,12 +289,13 @@ export function verifyStreetAssets(directory,source='public'){
 }
 // Exercise the regular packaging and verification path with a disposable
 // offline target. No CLI switch, signing inputs, hosted target or .env file.
-export function buildOfflineAccountReview(directory,pages){
+export function buildOfflineDeviceReview(directory,pages){
  if(readdirSync('.').some(file=>/^\.env(?:\.production)?(?:\.local)?$/.test(file)))
   throw Error('Use a clean fixture checkout without local build configuration');
- const config={...previewEnvironment({}),VITE_SHARED_COURSES_TEST:'false',VITE_IOS_PREVIEW_SMOKE:'false',
+ const config={...previewEnvironment({}),VITE_SHARED_COURSES_TEST:'false',VITE_IOS_PREVIEW_SMOKE:'false'};
+ if(pages!==null)Object.assign(config,{
   VITE_LEGAL_PAGES_ENABLED:'true',VITE_APPROVED_LEGAL_PAGES_JSON:JSON.stringify(pages),
-  VITE_ACCOUNT_DELETION_REQUESTS_ENABLED:'true'};
+  VITE_ACCOUNT_DELETION_REQUESTS_ENABLED:'true'});
  buildWeb(config,{PATH:process.env.PATH,NODE_ENV:'production',RUNNIT_QA_951_CONTRACT:'true',...config},
   directory,{rehearsal:true});
  return config.VITE_SUPABASE_URL;

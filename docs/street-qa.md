@@ -702,6 +702,10 @@ In `tests/replayClock.test.mjs` eine Bildverzögerung von 1 780 ms mit fertiger 
 
 ## Anzeige der Zielbestätigung aus 951
 
+Der Befehl `node scripts/qa-account-upgrade-finish.mjs /tmp/web951 dist /tmp/upgrade-finish` führt denselben Fall in zwei getrennten Browserkontexten aus. In jedem erzeugt nur 951 das Rennen und meldet das Ziel genau einmal. Im zweiten Durchgang baut der Test den regulären Einstieg mit der Serverabfrage für 60 m, ohne Simulatorcode, Test-Rechtstexte, Löschanträge oder geteilte Strecken. Das Ziel bleibt `runnit-preview.invalid`.
+
+Beim ersten Start nach dem Wechsel antwortet die simulierte Funktion `runnit_sprint_capability` mit HTTP 404. Trotzdem muss der alte 75-m-Beleg die Solo-Vorbereitung sperren und direkt zum Duell führen. Beim Kontowechsel, bei der Rückkehr und beim Neustart antwortet der Testserver jeweils mit `runnit/sprint-60-v1`. Je Start ist genau eine Abfrage mit der zugehörigen Sitzung erforderlich. Das zweite Konto darf das Ergebnis weder lesen noch entfernen. Die zusätzlichen Aufnahmen liegen lokal unter `device/` im Ausgabeverzeichnis.
+
 Bei einer verlorenen Antwort muss „Bestätigung offen“ sichtbar sein. Erst mit der eigenen Serverzeit wechselt die Überschrift zu „Im Ziel“. Dann im Test die zweite Zielzeit liefern, während der Duellstatus noch `matched` lautet. „Ergebnis ausstehend“ und „Beide Zeiten gespeichert“ müssen zusammen erscheinen. Der lokale Beleg bleibt erhalten, ein Abbruch ist gesperrt. Erst nach `completed` und beiden bestätigten Zeiten erscheint „Duell abgeschlossen“.
 
 `scripts/qa-account-upgrade-finish.mjs` prüft bei 320, 390 und 440 Pixeln die Trennung von Symbol und Überschrift sowie die Erreichbarkeit aller sichtbaren Aktionen vor und nach der Bestätigung. Die alte Distanz, Platzierungen und neue Sendeversuche bleiben ausgeschlossen.

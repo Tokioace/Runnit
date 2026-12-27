@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {mkdtemp, readdir, rm, writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {resolve,sep} from 'node:path'
-import {buildOfflineAccountReview} from './build-native-preview-web.mjs'
+import {buildOfflineDeviceReview} from './build-native-preview-web.mjs'
 import {inboxRPC,unavailableInbox} from './qa-inbox-unavailable.mjs'
 
 const origin='http://127.0.0.1:4173'
@@ -14,10 +14,10 @@ const pages={version:'QA 1',...Object.fromEntries(Object.entries(titles).map(([k
     {heading:'Darstellung',body:'<strong>Text</strong>\n'+'Referenz'.repeat(11)}]
 }]))}
 
-export async function rehearseDeviceWeb(check){
+export async function rehearseDeviceWeb(check,{account=true}={}){
   const root=await mkdtemp(resolve(tmpdir(),'runnit-web-fixture-'))
   try{
-    const backend=buildOfflineAccountReview(root,pages)
+    const backend=buildOfflineDeviceReview(root,account ? pages : null)
     assert.ok(!(await readdir(root)).includes('runnit-build.json'))
     await check(root,backend)
   }finally{await rm(root,{recursive:true,force:true})}
