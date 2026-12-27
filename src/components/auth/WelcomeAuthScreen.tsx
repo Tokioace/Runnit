@@ -12,13 +12,14 @@ import { isNativeAuthRuntime, type SocialProvider } from '../../lib/authRedirect
 import AccountAuthPanel from '../profile/AccountAuthPanel';
 import { Link } from 'react-router-dom';
 import { forgetWebRegistration } from '../../lib/pendingRegistration';
+import { clearSprintCode, rememberSprintCode, sprintCodeStorage } from '../../lib/sprintCodeReturn';
 import { sprintLoginChoice } from '../../lib/sprintDistance';
 import '../../styles/accountLogin.css';
 import { createMeasurementLifetime } from '../../lib/measurementLifetime';
 
 type Props = Pick<UseSupabaseUserReturn,
   'signInWithProvider' | 'sendMagicLink' | 'verifyEmailOtp' | 'signIn' | 'signUp' | 'resendSignupConfirmation' | 'loadError' | 'retrySession'
-> & { onContinueAsGuest: () => void; returnPath?: string; initialMode?: 'signin' | 'signup' };
+> & { onContinueAsGuest: () => void; returnPath?: string; sprintCodeAt?: number; initialMode?: 'signin' | 'signup' };
 
 type EmailMode = 'resume-code' | 'confirm-signup' | 'hidden' | 'magic-link' | 'password';
 
@@ -59,10 +60,11 @@ function authErrorMessage(error: unknown): string {
   return 'Anmeldung konnte nicht gestartet werden. Bitte versuche es erneut oder nutze E-Mail.';
 }
 
-export default function WelcomeAuthScreen({ signInWithProvider, sendMagicLink, verifyEmailOtp, signIn, signUp, resendSignupConfirmation, loadError, retrySession, onContinueAsGuest, returnPath, initialMode = 'signin' }: Props) {
+export default function WelcomeAuthScreen({ signInWithProvider, sendMagicLink, verifyEmailOtp, signIn, signUp, resendSignupConfirmation, loadError, retrySession, onContinueAsGuest, returnPath, sprintCodeAt, initialMode = 'signin' }: Props) {
   const nativeAuth = isNativeAuthRuntime();
   const sprint = sprintLoginChoice(returnPath);
-  const [emailMode, setEmailMode] = useState<EmailMode>('password');
+  const [restoredAt] = useState(() => nativeAuth && sprint ? sprintCodeAt : undefined);
+  const [emailMode, setEmailMode] = useState<EmailMode>(restoredAt ? 'resume-code' : 'password');
   const resuming = emailMode === 'resume-code';
   const confirming = emailMode === 'confirm-signup' || (resuming && initialMode === 'signup');
   const resumeAddress = useRef<HTMLInputElement>(null);
@@ -87,12 +89,27 @@ export default function WelcomeAuthScreen({ signInWithProvider, sendMagicLink, v
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [emailResendCooldown, setRemainingSeconds] = useState(0);
-  const resendAt = useRef(0);
+  const resendAt = useRef(restoredAt ? restoredAt + 60_000 : 0);
+  const [emailResendCooldown, setRemainingSeconds] = useState(() =>
+    Math.max(0, Math.ceil((resendAt.current - Date.now()) / 1000)));
   const startEmailCooldown = () => {
-    resendAt.current = Date.now() + 60_000;
+    const now = Date.now();
+    resendAt.current = now + 60_000;
     setRemainingSeconds(60);
+    if (nativeAuth && sprint && returnPath) {
+      const { pathname, search, hash } = window.location;
+      const account = initialMode === 'signin' ? '/login' : '/register';
+      if (pathname === account && search === '?next=' + encodeURIComponent(returnPath) && !hash) {
+        rememberSprintCode(sprintCodeStorage(), initialMode, returnPath, now);
+      }
+    }
   };
+  useLayoutEffect(() => {
+    if (nativeAuth && (emailMode === 'password' ||
+        (emailMode === 'magic-link' && requestedEmail && !verificationEmail))) {
+      clearSprintCode(sprintCodeStorage());
+    }
+  }, [emailMode, nativeAuth, requestedEmail, verificationEmail]);
   const lifetime = useRef(createMeasurementLifetime());
   const submitting = useRef(false);
   useLayoutEffect(() => {
@@ -209,16 +226,23 @@ export default function WelcomeAuthScreen({ signInWithProvider, sendMagicLink, v
   return (
     <main className="runnit-native-auth-safe aero-page st-login account-login" data-code-entry={enteringCode || undefined}>
       <div className="aero-wrap">
-        <Link to={sprint?.home ?? '/'} replace={!!sprint} onClick={forgetWebRegistration} className="aero-glass st-back">
-          <ArrowLeft size={18} aria-hidden/> Home
-        </Link>
+        {resuming && restoredAt ? (
+          <button type="button" onClick={onContinueAsGuest} disabled={Boolean(pending)}
+            className="aero-glass st-back" aria-label="Als Gast zu Home">
+            <ArrowLeft size={18} aria-hidden/> Als Gast
+          </button>
+        ) : (
+          <Link to={sprint?.home ?? '/'} replace={!!sprint} onClick={forgetWebRegistration} className="aero-glass st-back">
+            <ArrowLeft size={18} aria-hidden/> Home
+          </Link>
+        )}
         <img className="st-brand" src="/street/wordmark.svg" alt="RUNNIT"/>
         <section aria-label={initialMode === 'signup' ? 'Konto registrieren' : 'Bei RUNNIT anmelden'} className="aero-glass st-box">
           <small className={sprint ? 'auth-sprint-flag' : undefined}>
             {sprint ? `${sprint.mode === 'solo' ? 'Solo' : 'Ghost'} · ${sprint.distance} m` : 'RUNNIT · STREET RIVALS'}
           </small>
           <h1 id="account-page-title" className="aero-title" ref={codeTitle} tabIndex={enteringCode ? -1 : undefined}>
-            {enteringCode ? (confirming ? 'E-Mail bestätigen' : 'E-Mail-Code') : initialMode === 'signup' ? 'REGISTRIEREN.' : 'ANMELDEN.'}
+            {enteringCode ? (confirming ? 'E-Mail bestätigen' : restoredAt && resuming ? 'Weiter mit Code' : 'E-Mail-Code') : initialMode === 'signup' ? 'REGISTRIEREN.' : 'ANMELDEN.'}
           </h1>
           {emailMode === 'password' ? (
             <AccountAuthPanel signIn={signIn} signUp={signUp} initialMode={initialMode} hideModeSwitch
@@ -285,7 +309,9 @@ export default function WelcomeAuthScreen({ signInWithProvider, sendMagicLink, v
                 <form id="welcome-code" onSubmit={event => { void submitOtpCode(event); }} className="auth-form">
                   {resuming && (
                     <>
-                      <label htmlFor="resume-email" className="text-xs font-bold">E-Mail-Adresse</label>
+                      <label htmlFor="resume-email" className="text-xs font-bold">
+                        {restoredAt ? 'E-Mail-Adresse zum Code' : 'E-Mail-Adresse'}
+                      </label>
                       <input id="resume-email" ref={resumeAddress} type="email" inputMode="email" autoComplete="email"
                         autoCapitalize="none" spellCheck={false} required disabled={Boolean(pending)}
                         placeholder="name@beispiel.de" value={email}
@@ -390,9 +416,11 @@ export default function WelcomeAuthScreen({ signInWithProvider, sendMagicLink, v
               </button>
             )}
           </div>}
-          <button type="button" className="aero-button" onClick={onContinueAsGuest} disabled={Boolean(pending)}>
-            {sprint ? 'Als Gast zu Home' : 'Als Gast fortfahren'}
-          </button>
+          {!(resuming && restoredAt) && (
+            <button type="button" className="aero-button" onClick={onContinueAsGuest} disabled={Boolean(pending)}>
+              {sprint ? 'Als Gast zu Home' : 'Als Gast fortfahren'}
+            </button>
+          )}
           <p>Für echte Rennen brauchst du ein Konto.</p>
         </section>
         <footer className="auth-footer">

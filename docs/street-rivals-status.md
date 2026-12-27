@@ -4,11 +4,17 @@ Stand 27. Dezember 2026 · Einstieg und Kontoverlauf · Branch `experiment/runni
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Nach Mail zum gewählten Sprint zurückkehren
+
+Wenn iOS die App während des Wechsels zu Mail beendet, kann ein Start über das App-Symbol einmalig das leere Codeformular anzeigen. Dafür merkt sich die iOS-App nach erfolgreicher Anforderung bis zu zehn Minuten lang den Zeitpunkt, Anmeldung oder Registrierung, Solo oder Ghost und 50, 60 oder 100 m. Diese Frist betrifft nur die Wiederaufnahme. Für den Code gilt die Frist des Anbieters. Die Adresse und die Ziffern müssen erneut eingegeben werden.
+
+Eine vorhandene Sitzung hat Vorrang. Bei einem Lesefehler bleibt die Sitzungsprüfung sichtbar. Wer als Gast abbricht, behält die Sprintauswahl auf Home. [Bedienprobe und offene Geräteprüfung](street-qa.md#anmeldung-nach-dem-wechsel-zu-mail) getrennt auswerten.
+
 ## Code eingeben und das Solo vorbereiten
 
 Die [leeren Formulare auf 4d505ca0](https://github.com/Tokioace/Runnit/actions/runs/52058758248/artifacts/17955124690) zeigen die ganze Bestätigungstaste. Bei großer Schrift auf 320 × 568 fehlt im ersten Bild die Anweisung zur Rückkehr aus Mail. Deshalb folgt die Passwortanmeldung bei einer Registrierung jetzt unmittelbar auf den Hinweis für eine E-Mail ohne Code. Die App öffnet damit nur das passende Anmeldeformular. Eine Bestätigung oder Sitzung im Browser wird nicht als Anmeldung in der App gewertet.
 
-Im [Browserlauf auf d06113d5](https://github.com/Tokioace/Runnit/actions/runs/52056048452/job/160957995875) erreichte die simulierte Passwortanmeldung 50, 60 und 100 m. In der App weicht die Anforderung nach dem Versand jetzt der Codeeingabe. Die Adresse bleibt korrigierbar. Das Feld für die sechs Ziffern und die primäre Taste stehen vor den Hilfetexten. Der [Weg mit einem abgelehnten Code und Neuladen](street-qa.md#anmeldung-nach-dem-wechsel-zu-mail) verwendet ein simuliertes Konto und dieselbe öffentliche Sprintadresse. Bei einem Kaltstart ohne diese Adresse ist die Wiederaufnahme des Sprints offen. Kontodaten und Ziffern werden dafür nicht zwischengespeichert.
+Im [Browserlauf auf d06113d5](https://github.com/Tokioace/Runnit/actions/runs/52056048452/job/160957995875) erreichte die simulierte Passwortanmeldung 50, 60 und 100 m. In der App weicht die Anforderung nach dem Versand jetzt der Codeeingabe. Die Adresse bleibt korrigierbar. Das Feld für die sechs Ziffern und die primäre Taste stehen vor den Hilfetexten. Der [Weg mit einem abgelehnten Code und Neuladen](street-qa.md#anmeldung-nach-dem-wechsel-zu-mail) verwendet ein simuliertes Konto und dieselbe öffentliche Sprintadresse. Dieser frühere Lauf deckte den Start ohne die vorige Adresse noch nicht ab. Kontodaten und Ziffern werden dafür nicht zwischengespeichert.
 
 ## Rückkehr aus der Sprintanmeldung
 

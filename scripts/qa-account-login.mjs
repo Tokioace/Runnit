@@ -21,6 +21,7 @@ const backend = 'https://runnit-preview.invalid'
 const sessionKey = 'sb-runnit-preview-auth-token'
 const smokeKey = 'sb-runnit-preview-smoke-auth-token'
 const smokeValue = 'synthetic-simulator-smoke-v1'
+const sprintKey = 'runnit:sprint-code-v1'
 const pendingKey = 'runnit:pending-registration-v1'
 const email = 'aeropilot@example.invalid'
 const password = 'Test-Only-42'
@@ -265,12 +266,21 @@ try {
         smoke=undefined
       }
     }
-    const loggedOut=async()=>{
-      assert.equal(await storage(sessionKey)===null,true)
+    const loggedOut=async(view=page)=>{
+      assert.equal(await view.evaluate(key=>localStorage.getItem(key)===null,sessionKey),true)
       assert.equal(vault.size,0)
-      assert.equal(await page.evaluate(secrets=>[localStorage,sessionStorage].every(store=>
-        Object.values(store).every(value=>secrets.every(secret=>!value.includes(secret)))) ,
-        [email,password,otp,session.access_token,session.refresh_token]),true,'Unexpected persistent account data')
+      assert.ok(await view.evaluate(([sprintKey,...secrets])=>[localStorage,sessionStorage].every(store=>
+        Object.entries(store).every(([key,value])=>{
+          // A millisecond timestamp can coincidentally contain the six test digits.
+          if(store===localStorage && key===sprintKey){
+            try{
+              const [at,intent]=JSON.parse(value)
+              return Number.isSafeInteger(at) && at>0 && at<=Date.now() && ['signin','signup'].includes(intent) &&
+                value===JSON.stringify([at,intent,'solo',60])
+            }catch{return false}
+          }
+          return secrets.every(secret=>!value.includes(secret))
+        })),[sprintKey,email,password,otp,session.access_token,session.refresh_token]),'Unexpected persistent account data')
     }
     const signedIn=async()=>{
       await page.waitForURL(origin+'/home')
@@ -324,11 +334,12 @@ try {
       // A failed refresh must not trigger guest smoke or mutate the session.
       const expired=JSON.stringify({...session,expires_at:1})
       vault.set(sessionKey,expired)
-      await page.addInitScript(()=>{
+      await page.addInitScript(key=>{
         const now=Date.now
         window.retryClock=0
         Date.now=()=>now()+window.retryClock
-      })
+        if(location.pathname==='/')localStorage.setItem(key,JSON.stringify([now(),'signin','ghost',50]))
+      },sprintKey)
       await page.goto(origin)
       await page.getByRole('alert').waitFor()
       const retry=button('Erneut versuchen')
@@ -337,6 +348,7 @@ try {
       assert.ok(failedRefreshes>0)
       assert.equal(vaultWrites,0)
       assert.equal(vault.get(sessionKey),expired)
+      assert.ok(await storage(sprintKey)!==null)
       assert.equal(await storage(sessionKey),null)
       assert.equal(await page.evaluate(()=>sessionStorage.getItem('runnit:guest-mode')),null)
       for(const [width,height] of [[320,568],[440,956],[844,390],[390,844]]){
@@ -356,6 +368,7 @@ try {
       await retry.evaluate(el=>el.addEventListener('click',()=>{window.retryClicked=true},{once:true,capture:true}))
       await retry.click()
       await signedIn()
+      assert.ok(await storage(sprintKey)===null)
       await page.setViewportSize({width:320,height:568})
       await page.goto(origin+'/profile?classic=1')
       await button('Kontoeinstellungen öffnen').click()
@@ -397,13 +410,13 @@ try {
 
     // Check the actual viewport after the tap. Never scroll to the input to
     // make a clipped primary button pass, and never record a filled form.
-    async function checkCodeStep(emptySprint=false){
-      await page.locator('[data-code-entry] #welcome-otp').waitFor()
-      await page.evaluate(async()=>{
+    async function checkCodeStep(scene=null,view=page){
+      await view.locator('[data-code-entry] #welcome-otp').waitFor()
+      await view.evaluate(async()=>{
         await document.fonts.ready
         await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
       })
-      const layout=await page.evaluate(()=>{
+      const layout=await view.evaluate(()=>{
         const main=document.querySelector('[data-code-entry]')
         const flag=main.querySelector('.auth-sprint-flag')||main.querySelector('small')
         const address=main.querySelector('input[type=email]')
@@ -422,20 +435,28 @@ try {
           primary:main.querySelectorAll('.aero-cta').length}
       })
       console.log('Code entry layout',JSON.stringify(layout))
-      if(emptySprint){
-        await loggedOut()
-        const clean=await page.evaluate(secrets=>{
+      if(scene){
+        await loggedOut(view)
+        const clean=await view.evaluate(secrets=>{
           const inputs=[...document.querySelectorAll('input')]
           return inputs.length===2 && inputs[0].id==='resume-email' && inputs[1].id==='welcome-otp' &&
             inputs.every(field=>!field.value && !field.defaultValue) &&
             !secrets.some(secret=>document.body.innerText.includes(secret))
         },[email,otp,password,user.user_metadata.display_name,user.id])
         assert.ok(clean,'Only the empty public code form may be captured')
-        assert.equal(await page.locator('.auth-sprint-flag').textContent(),'Solo · 60 m')
+        assert.equal(await view.locator('.auth-sprint-flag').textContent(),'Solo · 60 m')
         assert.ok(layout.width!==320 || layout.root>=20)
-        await page.screenshot({path:resolve(output,'blank-code-'+layout.width+'.png'),animations:'disabled'})
-        assert.ok(layout.fallbackFits && layout.fallbackGap>=0,
-          'The link-only return and password action must fit below the code action')
+        await view.screenshot({path:resolve(output,scene+'-'+layout.width+'.png'),animations:'disabled'})
+        if(scene==='blank-code'){
+          assert.ok(layout.fallbackFits && layout.fallbackGap>=0,
+            'The link-only return and password action must fit below the code action')
+        }else{
+          assert.ok(await view.getByRole('button',{name:'Als Gast zu Home',exact:true}).evaluate(el=>{
+            const b=el.getBoundingClientRect()
+            return b.height>=44 && b.top>=0 && b.bottom<=innerHeight && b.left>=0 && b.right<=innerWidth &&
+              getComputedStyle(el).backgroundImage!=='none'
+          }),'The glass guest exit must be visible without scrolling')
+        }
       }
       assert.ok(layout.fits && layout.top>=0 && layout.gap>=0 && layout.primary===1,
         'The entire code form through its only primary action must fit on first view')
@@ -723,6 +744,7 @@ try {
     await button(native?'E-Mail-Code senden':'Anmeldelink senden').click()
     const code=page.locator('#welcome-otp')
     await code.waitFor()
+    assert.ok(await storage(sprintKey)===null)
     assert.equal(await code.getAttribute('autocomplete'),'one-time-code')
     if(native){
       await checkCodeStep()
@@ -803,8 +825,12 @@ try {
     assert.equal(await storage('runnit:street:v1:'+JSON.stringify([user.id,'coach'])),null)
     // A restored account can also land on Home from '/'. It is not a guest smoke.
     if(native){
+      await page.evaluate(key=>localStorage.setItem(key,JSON.stringify([Date.now(),'signup','ghost',100])),sprintKey)
+      const previousCalls=[...calls]
       await page.goto(origin)
       await signedIn()
+      assert.ok(await storage(sprintKey)===null)
+      assert.deepEqual(calls,previousCalls)
     }
 
     // The member's tutorial covers Home after the first OTP sign-in.
@@ -906,6 +932,8 @@ try {
       const confirmSignup=button('Bestätigen und anmelden')
       await confirmSignup.waitFor()
       await checkSignupSprint()
+      assert.ok(await page.evaluate(key=>
+        JSON.parse(localStorage.getItem(key)??'[]').slice(1).join(',')==='signup,solo,60',sprintKey))
       assert.equal(await code.inputValue(),'')
       await code.fill('000000')
       await confirmSignup.click()
@@ -917,15 +945,16 @@ try {
       // Reload the same public URL. A cold launch at / is a different case.
       await page.reload()
       await checkSignupSprint()
+      assert.ok(await storage(sprintKey)===null)
       const resume=page.locator('#resume-email')
       await page.setViewportSize({width:320,height:568})
       const enlarged=await page.addStyleTag({content:'html{font-size:125%!important}'})
       await button('Ich habe schon einen E-Mail-Code').tap()
-      await checkCodeStep(true)
+      await checkCodeStep('blank-code')
       await enlarged.evaluate(el=>el.remove())
       for(const [width,height] of [[844,390],[390,844]]){
         await page.setViewportSize({width,height})
-        await checkCodeStep(true)
+        await checkCodeStep('blank-code')
       }
       await resume.fill(email)
       await code.fill(otp)
@@ -992,6 +1021,90 @@ try {
       assert.equal(vaultWrites,writesBeforeReturn)
       assert.deepEqual(calls,[...beforeResend,'resend'])
       console.log('Confirmation link: empty password form preserved 60 m Solo without mail, vault write or GPS')
+
+      // Close the requesting document. A fresh launch at / must recover
+      // only the public sprint choice, without relying on the old URL.
+      await button('Passwort vergessen? E-Mail-Code verwenden').tap()
+      await page.locator('#welcome-email').fill(email)
+      assert.ok(await storage(sprintKey)===null)
+      const since=await page.evaluate(()=>Date.now())
+      await button('E-Mail-Code senden').tap()
+      await code.fill(otp)
+      const requested=[...beforeResend,'resend','request']
+      assert.deepEqual(calls,requested)
+      await loggedOut()
+      assert.ok(await page.evaluate(([key,start])=>{
+        const raw=localStorage.getItem(key)
+        let at
+        try{at=JSON.parse(raw)?.[0]}catch{return false}
+        return Number.isSafeInteger(at)&&at>=start&&at<=Date.now()&&raw===JSON.stringify([at,'signin','solo',60])
+      },[sprintKey,since]),'Expected only a recent public 60 m Solo choice')
+      assert.equal(await page.evaluate(()=>window.signupGpsRequests),0)
+      await page.close()
+      const cold=await context.newPage()
+      cold.setDefaultTimeout(12000)
+      cold.on('pageerror',error=>errors.push(error.name))
+      const observeLaunch=()=>{
+        window.freshRoot=location.pathname==='/'&&!location.search&&!location.hash&&sessionStorage.length===0
+        window.gpsRequests=0
+        navigator.geolocation.getCurrentPosition=navigator.geolocation.watchPosition=()=>++window.gpsRequests
+      }
+      await cold.addInitScript(observeLaunch)
+      await cold.goto(origin+'/')
+      await cold.waitForURL(origin+'/login?next='+encodeURIComponent(sprintPath))
+      await cold.getByRole('heading',{name:/^Weiter mit Code$/i}).waitFor()
+      await cold.getByText('Solo · 60 m',{exact:true}).waitFor()
+      const coldEmail=cold.locator('#resume-email'),coldCode=cold.locator('#welcome-otp')
+      const verify=cold.getByRole('button',{name:'Mit Code anmelden',exact:true})
+      assert.ok(await coldEmail.inputValue()==='' && await coldCode.inputValue()==='' && await verify.isDisabled())
+      assert.ok(await cold.evaluate(key=>window.freshRoot&&window.gpsRequests===0&&localStorage.getItem(key)===null,sprintKey))
+      assert.equal(vault.size,0)
+      assert.equal(vaultWrites,writesBeforeReturn)
+      assert.deepEqual(calls,requested)
+      await checkCodeStep('blank-cold',cold)
+      await cold.setViewportSize({width:320,height:568})
+      const large=await cold.addStyleTag({content:'html{font-size:125%!important}'})
+      await checkCodeStep('blank-cold',cold)
+      await large.evaluate(el=>el.remove())
+      await cold.setViewportSize({width:390,height:844})
+      await coldEmail.fill(email)
+      await coldCode.fill(otp)
+      assert.deepEqual(calls,requested)
+      await verify.tap()
+      await cold.waitForURL(origin+sprintPath)
+      const ready=cold.locator('[data-sprint=idle]')
+      await ready.getByRole('button',{name:/^60 *m$/i,pressed:true}).waitFor()
+      await ready.getByRole('button',{name:'Solo',exact:true,pressed:true}).waitFor()
+      assert.match(await ready.locator('.st-course').textContent(),/Mindestens 80 m freie Bahn/)
+      assert.equal(await ready.locator('.st-reference').count(),0)
+      assert.equal(await cold.evaluate(()=>window.gpsRequests),0)
+      assert.deepEqual(calls,[...requested,'verify'])
+      assert.ok(vaultWrites>writesBeforeReturn && vault.has(sessionKey))
+      console.log('Cold root: one code request, empty 60 m Solo form, explicit verification and idle preparation without GPS')
+
+      // A separate synthetic launch can still decline signup and keep Ghost.
+      await cold.evaluate(key=>localStorage.setItem(key,JSON.stringify([Date.now(),'signup','ghost',100])),sprintKey)
+      await cold.close()
+      vault.clear()
+      const leave=await context.newPage()
+      leave.setDefaultTimeout(12000)
+      leave.on('pageerror',error=>errors.push(error.name))
+      await leave.addInitScript(observeLaunch)
+      await leave.goto(origin)
+      await leave.waitForURL(origin+'/register?next='+encodeURIComponent('/ghost-run?mode=ghost&distance=100'))
+      await leave.getByText('Ghost · 100 m',{exact:true}).waitFor()
+      await leave.locator('#resume-email').fill(email)
+      assert.ok(await leave.getByRole('button',{name:/Erneut senden in/}).isDisabled())
+      await leave.getByRole('button',{name:'Als Gast zu Home',exact:true}).tap()
+      await leave.waitForURL(origin+'/home?distance=100&mode=ghost')
+      const selection=leave.locator('.sr-home[aria-busy=false] .sr-sprint')
+      await selection.getByRole('button',{name:'100 Meter',exact:true,pressed:true}).waitFor()
+      assert.equal(await selection.locator('.sr-event select').inputValue(),'ghost')
+      assert.ok(await leave.evaluate(key=>window.freshRoot && window.gpsRequests===0 &&
+        sessionStorage.getItem('runnit:guest-mode')==='1' && localStorage.getItem(key)===null,sprintKey))
+      await loggedOut(leave)
+      assert.deepEqual(calls,[...requested,'verify'])
+      console.log('Cold signup: resend wait preserved, guest exit to 100 m Ghost without another request')
     }
     await context.close()
     assert.deepEqual(surfaces,native?['intro','home','home']:[])

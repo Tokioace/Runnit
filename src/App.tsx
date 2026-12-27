@@ -7,6 +7,7 @@ import { Link } from 'react-router-dom';
 import { ArrowLeft, RotateCcw } from 'lucide-react';
 import { Wordmark } from './street/ui/Home';
 import { legacySprint60, resolveSprintContract } from './lib/legacySprint60';
+import { clearSprintCode, freshSprintCode, readSprintCode, sprintCodeStorage } from './lib/sprintCodeReturn';
 import { sprintLoginChoice } from './lib/sprintDistance';
 import { startNativeAccount } from './lib/nativeAccountStartup';
 import { supabase, ensureAccountClient } from './lib/supabaseClient';
@@ -241,6 +242,25 @@ function ConnectedApp() {
   }, [location.pathname]);
 
   const accountPage = location.pathname === '/login' || location.pathname === '/register';
+  // Only a cold, clean launch can resume a code step. Keep the snapshot
+  // through a failed vault read. No history state or credentials are restored.
+  const [mailSprint, setMailSprint] = useState(() =>
+    opening.current && isNativeAuthRuntime() ? readSprintCode(sprintCodeStorage()) : null);
+  const codeReturn = !auth.user && !auth.loading && !auth.loadError && mailSprint &&
+    freshSprintCode(mailSprint.issuedAt) ? mailSprint : null;
+  const openingCode = pendingLaunch && codeReturn;
+  const accountEntry = accountPage ? location.key : null;
+  const holdForRetry = !auth.user && auth.loadError && opening.current &&
+    location.pathname === '/' && !location.search && !location.hash;
+  useLayoutEffect(() => {
+    if (!isNativeAuthRuntime() || auth.loading) return;
+    if (openingCode || holdForRetry) return;
+    // Consume once on arrival, or retire the hint on success, cancellation
+    // or another account route. Closing the app itself is not cancellation.
+    clearSprintCode(sprintCodeStorage());
+    setMailSprint(null);
+  }, [openingCode, holdForRetry, accountEntry, auth.loading, auth.user?.id]);
+
   const enterGuestMode = () => {
     // This is only a browsing preference. It never creates an Auth user.
     try { window.sessionStorage.setItem(GUEST_SESSION_KEY, '1'); } catch { /* Safari can restrict storage. */ }
@@ -279,10 +299,10 @@ function ConnectedApp() {
     // A static Vite condition removes the entire simulator module from signed
     // bundles. A runtime check inside the module alone would still ship it.
     if (import.meta.env.VITE_IOS_PREVIEW_SMOKE === 'true' && opening.current && !auth.loading && !auth.user && !auth.loadError && location.pathname === '/' &&
-        !location.search && !location.hash && !hasPendingWebRegistration()) {
+        !location.search && !location.hash && !hasPendingWebRegistration() && !openingCode) {
       maybeRunPreviewSmoke(import.meta.env.VITE_IOS_PREVIEW_SMOKE);
     }
-  }, [auth.loading, auth.user, auth.loadError, location.pathname, location.search, location.hash]);
+  }, [auth.loading, auth.user, auth.loadError, location.pathname, location.search, location.hash, openingCode]);
 
   // Public legal pages must work without a completed authentication request.
   if (legalPages && (location.pathname === '/privacy' || location.pathname === '/terms' || location.pathname === '/imprint')) {
@@ -330,6 +350,8 @@ function ConnectedApp() {
   const accountMode = location.pathname === '/register' ||
     new URLSearchParams(location.search).get('mode') === 'signup' ? 'signup' : 'signin';
 
+  if (openingCode) return <Navigate to={openingCode.path} replace />;
+
   // Never redirect native callbacks, account-recovery URLs or pending registrations.
   const destination = launchDestination(location, {
     loadError:auth.loadError, opening:opening.current, playIntro:shouldPlayIntro,
@@ -344,8 +366,10 @@ function ConnectedApp() {
   if (!auth.user && accountPage) {
     return (
       <WelcomeAuthScreen
-        key={accountMode}
+        key={accountMode + ':' + location.key}
         initialMode={accountMode}
+        sprintCodeAt={codeReturn && codeReturn.path === location.pathname + location.search + location.hash
+          ? codeReturn.issuedAt : undefined}
         returnPath={safeLoginReturnPath(location.search)}
         signInWithProvider={auth.signInWithProvider}
         sendMagicLink={auth.sendMagicLink}
