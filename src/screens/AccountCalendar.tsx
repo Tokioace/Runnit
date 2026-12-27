@@ -12,9 +12,6 @@ import AccountPlans from './AccountPlans';
 import '../styles/accountCalendar.css';
 
 type Props={userId:string;session:AbortSignal};
-const date=new Intl.DateTimeFormat('de-DE',{day:'2-digit',month:'2-digit'});
-const clock=new Intl.DateTimeFormat('de-DE',{hour:'2-digit',minute:'2-digit'});
-const longDate=new Intl.DateTimeFormat('de-DE',{dateStyle:'long',timeStyle:'long'});
 const hour=3600000;
 const groups=[
   {title:'Zugesagt',Icon:CalendarCheck},
@@ -122,6 +119,11 @@ function Directory({userId,session,open}:Props & {open:(peer:RivalContact)=>void
     return ()=>window.clearTimeout(id);
   },[entries,now]);
   if(session.aborted)return null;
+  // A foreground refresh can follow a device time-zone change. Share one
+  // set of current local formatters across the entire visible calendar.
+  const date=new Intl.DateTimeFormat('de-DE',{day:'2-digit',month:'2-digit'});
+  const clock=new Intl.DateTimeFormat('de-DE',{hour:'2-digit',minute:'2-digit'});
+  const longDate=new Intl.DateTimeFormat('de-DE',{dateStyle:'long',timeStyle:'long'});
   const schedule=(entries??[]).flatMap(entry=>{
     const time=nextTime(entry,now);
     if(time===undefined)return [];

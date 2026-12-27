@@ -419,13 +419,15 @@ jobs:
           STREET_QA_BROWSER: /usr/bin/google-chrome
           STREET_QA_PLAYWRIGHT: ${{ runner.temp }}/browser/node_modules/playwright-core
         run: node scripts/qa-account-plans.mjs dist "$RUNNER_TEMP/plans"
-      - name: Keep only the synthetic check-in comparison
+      - name: Keep the synthetic appointment and check-in comparison
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: street-check-in-review
           retention-days: 3
           if-no-files-found: error
           path: |
+            ${{ runner.temp }}/plans/plans-outgoing-320.png
+            ${{ runner.temp }}/plans/plans-accepted-390.png
             ${{ runner.temp }}/plans/check-in-320.png
             ${{ runner.temp }}/plans/check-in-390.png
             ${{ runner.temp }}/plans/check-in-denied-320.png

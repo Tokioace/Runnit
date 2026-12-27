@@ -1,5 +1,11 @@
 # Lokale Abnahme für Street Rivals
 
+## Von der Revanche zum Check-in
+
+1. Die [Ansicht auf 32c2e47f](https://github.com/Tokioace/Runnit/actions/runs/52022802832/artifacts/17942305328) mit `aero-duel-rematch-320`, `-390` und `-440` vergleichen. Bei normaler Schrift mindestens 8 CSS-Pixel Platz zwischen der zweiten Hinweiszeile und der Navigation lassen. Bei 125 % Schrift müssen alle Bedienelemente nach dem Scrollen einzeln erreichbar bleiben.
+2. Im leeren Feld „Datum und Uhrzeit wählen“ prüfen. Auf dem iPhone das Feld antippen, die Uhrzeit vor Ort wählen und die Anzeige nach dem Schließen mit dem System vergleichen. Bei 23:59 Uhr und beim nächsten Tageswechsel die Sortierung und Zeitzone kontrollieren. In Berlin am 28.03.2027 darf 02:30 Uhr keinen Vorschlag ergeben. Bei Offline-Rückkehr den sichtbaren Entwurf neu prüfen, bei Kontowechsel auch die Datumsvorschau verwerfen.
+3. Bei ausgehender Anfrage und bestätigtem späterem Termin „Zu meinen Terminen“ öffnen. Eine zwischenzeitlich neu vereinbarte Startzeit muss beim Öffnen der Details nachgeladen werden. Den Kalenderaufruf, das Öffnen der Details und die aktive Ankunft getrennt zählen. Ohne Tipp auf „Ich bin vor Ort“ keine Ankunft. Erst bei weniger als einer Stunde Abstand „Zum Check-in“ zeigen. Bei unbestätigter Zusage und abgelaufenen Terminen keinen Check-in anbieten.
+
 ## Eigene Zeit bei der Revanche
 
 1. Mit zwei Testkonten die Zeit auf der 60-m-Zieltafel ablesen und „Revanche“ antippen. Bei beiden muss „Deine Zeit im Duell“ genau die jeweils eigene Anzeige einschließlich der letzten Stelle wiedergeben. Auf 320, 390 und 440 Pixeln die Aufnahmen `aero-duel-rematch-*` auf lesbare Ziffern, Abstand zum Dock und die leere Zeitwahl prüfen.

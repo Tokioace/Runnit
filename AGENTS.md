@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 26.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals`
+Stand 27.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals`
 
 ## Jetzt einsteigen
 
@@ -13,6 +13,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 - Vor der nächsten Änderung den offenen Entwurf samt Annotationen prüfen. Gescheiterte Checks zuerst im selben Zweig korrigieren. Bei grünem Stand sofort den folgenden Integrationsschritt im Zweig umsetzen.
 
 ## Nächster verbindlicher Schritt
+
+Auf [32c2e47f](https://github.com/Tokioace/Runnit/actions/runs/52022802826) bestanden 3.203 Tests und der [Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/52022802832/job/160850928150) mit beiden Duellzeiten. In der [Revanche-Ansicht](https://github.com/Tokioace/Runnit/actions/runs/52022802832/artifacts/17942305328) bei 320 × 568 lag der Check-in-Hinweis hinter der Navigation. Den [Weg zum Termin](docs/street-qa.md#von-der-revanche-zum-check-in) einschließlich Distanzwechsel, deutscher Ortszeit und erneutem Laden der Zusage kontrollieren. Auf dem iPhone die native Eingabe und die Rückkehr aus dem Hintergrund prüfen.
 
 Im [Browserlauf auf a12d8d23](https://github.com/Tokioace/Runnit/actions/runs/52021490303/job/160846675619) bestand Schritt 12 mit beiden Profil-Runnern und dem Drehwechsel bei 125 % Schrift. Als Nächstes die [langen Teilzeiten](docs/street-qa.md#abschnittsvergleich-im-replay) und den Übergang vom 60-m-Ergebnis in die [private Revanche](docs/street-qa.md#eigene-zeit-bei-der-revanche) kontrollieren. Nur die eigene Zeit der gewählten Distanz anzeigen. Keine automatische Terminwahl oder Anfrage.
 

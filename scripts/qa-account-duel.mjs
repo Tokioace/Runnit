@@ -3162,7 +3162,15 @@ async function exerciseDuels(browser,root,output) {
                 try{
                   for(const [width,height] of actor===host?[[390,844],[440,956]]:[[320,568]]){
                     await page.setViewportSize({width,height})
-                    await reference.scrollIntoViewIfNeeded()
+                    const gap=await planner.evaluate(async node=>{
+                      scrollTo(0,0)
+                      await document.fonts.ready
+                      await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
+                      const dock=document.querySelector('.aero-dock').getBoundingClientRect()
+                      const note=node.querySelector('.plan-privacy span').getBoundingClientRect()
+                      return note.height>0?dock.top-note.bottom:-1
+                    })
+                    assert.ok(gap>=8,'Check-in hint clears the dock by only '+gap+'px at '+width)
                     assert.ok(await reference.evaluate(async node=>{
                       await document.fonts.ready
                       const box=node.getBoundingClientRect()
@@ -3175,6 +3183,48 @@ async function exerciseDuels(browser,root,output) {
                         })
                     }),'Unreadable personal time in the rematch planner at '+width)
                     await saveDuelView(page,output,'aero-duel-rematch-'+width)
+                    console.log('Rematch 60 m at '+width+'px: check-in hint clears dock by '+gap+'px')
+                    if(width===320){
+                      const input=planner.getByLabel('Termin 1',{exact:true})
+                      const label=planner.locator('.plan-picker > span')
+                      const large=await page.addStyleTag({content:'html{font-size:125% !important}'})
+                      try{
+                        assert.equal(await label.textContent(),'Datum und Uhrzeit wählen')
+                        await input.focus()
+                        assert.ok(await label.isHidden())
+                        const [value,display,instant]=await page.evaluate(()=>{
+                          const d=new Date()
+                          d.setDate(d.getDate()+2)
+                          d.setHours(18,5,0,0)
+                          const date=d.toLocaleDateString('de-DE',{year:'numeric',month:'2-digit',day:'2-digit'})
+                          return [date.split('.').reverse().join('-')+'T18:05',date+' · 18:05 Uhr',d.toISOString()]
+                        })
+                        await input.fill(value)
+                        await input.blur()
+                        await label.waitFor()
+                        assert.equal(await label.textContent(),display)
+                        assert.equal(await planner.locator('.plan-preview time').getAttribute('datetime'),instant)
+                        assert.ok(await planner.evaluate(async node=>{
+                          await document.fonts.ready
+                          if(document.documentElement.scrollWidth>innerWidth+1)return false
+                          for(const text of node.querySelectorAll('.plan-picker > span,.plan-duel-time > *')){
+                            if(text.scrollWidth>text.clientWidth+1||text.scrollHeight>text.clientHeight+1)return false
+                          }
+                          for(const el of node.querySelectorAll('.plan-board :is(button,a,input)')){
+                            el.scrollIntoView({block:'center',behavior:'instant'})
+                            const r=el.getBoundingClientRect()
+                            if(r.width<44||r.height<44||r.left<0||r.right>innerWidth+1||
+                              !el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)))return false
+                          }
+                          return true
+                        }),'A large-type planner control is clipped or unreachable')
+                        await input.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
+                        await saveDuelView(page,output,'aero-duel-rematch-320-large')
+                        await input.fill('')
+                        await input.blur()
+                        assert.equal(await planner.locator('.plan-preview').count(),0)
+                      }finally{await large.evaluate(style=>style.remove())}
+                    }
                   }
                 }finally{await page.setViewportSize(viewport)}
               }

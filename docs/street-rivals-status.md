@@ -1,8 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 26. Dezember 2026 · Einstieg und Kontoverlauf · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 27. Dezember 2026 · Einstieg und Kontoverlauf · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
+
+## Von der Revanche zum Check-in
+
+Auf [32c2e47f](https://github.com/Tokioace/Runnit/actions/runs/52022802832/artifacts/17942305328) lag der Hinweis auf das Check-in-Fenster bei 320 × 568 unter der ersten Ansicht. Der Planer zeigt die eigene Zeit jetzt unter dem Rivalennamen. Die deutsche Anzeige für Datum und Ortszeit überlässt beim Bearbeiten dem System die Eingabe. Die Vorschau nennt die gewählten Termine chronologisch mit Zeitzone.
+
+Bei eigener offener Anfrage oder früher Zusage führt „Zu meinen Terminen“ zur Übersicht. Innerhalb des Zeitfensters führt der Weg zum Check-in. Beim Öffnen der Details zählt die neu geladene Vereinbarung. Die [Bedienprobe](street-qa.md#von-der-revanche-zum-check-in) verwendet zwei simulierte Konten. Die native Datumswahl, VoiceOver und die tatsächliche Rückkehr zu einem Folgelauf sind separat zu prüfen.
 
 ## Eigene Zeit bei der Revanche
 

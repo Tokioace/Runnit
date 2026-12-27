@@ -30,7 +30,7 @@ const hooks=registerHooks({
 })
 const {default:Screen,ContactList}=await import('../src/screens/AccountContacts.tsx')
 const {ChatLog,ReportForm}=await import('../src/screens/AccountChat.tsx')
-const {proposalTimes,PlanSlots,watchPlanBoundary}=await import('../src/screens/AccountPlans.tsx')
+const {appointmentLabel,proposalTimes,PlanSlots,watchPlanBoundary}=await import('../src/screens/AccountPlans.tsx')
 hooks.deregister()
 
 const available={id:'private-id',name:'Twilight',version:null,state:'available'}
@@ -137,6 +137,29 @@ test('appointment inputs are distinct future instants, never normalized invalid 
  for(const bad of [[],[''],[values[1],values[1]],['2026-12-14T12:00'],['2027-02-29T12:00'],
   ['2027-01-01T12:00Z'],['2028-01-01T18:00'],[...values,'2027-01-03T12:00']])
   assert.equal(proposalTimes(bad,now),null)
+})
+
+test('Berlin proposals skip the missing spring hour and preserve local midnight',()=>{
+  const previous=process.env.TZ
+  try {
+    process.env.TZ='Europe/Berlin'
+    const now=Date.UTC(2027,2,27,20)
+    assert.equal(proposalTimes(['2027-03-28T02:30'],now),null)
+    assert.deepEqual(proposalTimes(['2027-03-29T00:00','2027-03-28T23:59','2027-03-28T03:00','2027-03-28T01:59'],now),[
+      Date.UTC(2027,2,28,0,59),Date.UTC(2027,2,28,1,0),Date.UTC(2027,2,28,21,59),Date.UTC(2027,2,28,22,0)
+    ])
+  } finally {
+    if(previous===undefined)delete process.env.TZ
+    else process.env.TZ=previous
+  }
+})
+
+test('the German appointment label preserves the native local date and minute',()=>{
+  assert.equal(appointmentLabel(''),'Datum und Uhrzeit wählen')
+  assert.equal(appointmentLabel('2027-03-29T18:05'),'29.03.2027 · 18:05 Uhr')
+  assert.equal(appointmentLabel('2027-03-29T00:00'),'29.03.2027 · 00:00 Uhr')
+  for(const value of ['2027-03-29','2027-03-29T18:05:30','2027-03-29T18:05Z','29.03.2027 18:05'])
+    assert.equal(appointmentLabel(value),null)
 })
 
 test('60 m invitation retires only the elapsed option and ignores a delayed tap without sending',t=>{

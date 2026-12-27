@@ -16,8 +16,33 @@ type Props={
   userId:string;session:AbortSignal;peer:RivalContact;fromCalendar?:boolean;
   initialDistance?:SprintDistance;ownDuelTime?:string;
 };
-const format=new Intl.DateTimeFormat('de-DE',{weekday:'short',day:'2-digit',month:'short',year:'numeric',
-  hour:'2-digit',minute:'2-digit',timeZoneName:'short'});
+// Resolve the device zone when displaying a proposal, also after a trip.
+const formatTime=(ms:number)=>new Date(ms).toLocaleString('de-DE',{
+  weekday:'short',day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',timeZoneName:'short'
+});
+
+// Show the local wall time as entered. Resolving it to an instant (and
+// rejecting a skipped hour) belongs exclusively to proposalTimes.
+export function appointmentLabel(value:string) {
+  if(!value)return 'Datum und Uhrzeit wählen';
+  const parts=/^(\d{4})-(\d\d)-(\d\d)T(\d\d:\d\d)$/.exec(value);
+  return parts?`${parts[3]}.${parts[2]}.${parts[1]} · ${parts[4]} Uhr`:null;
+}
+
+function AppointmentField({index,value,disabled,change}:{
+  index:number;value:string;disabled:boolean;change:(value:string)=>void;
+}) {
+  const [partial,setPartial]=useState(false);
+  const label=appointmentLabel(value);
+  return <div className="plan-picker">
+    <input type="datetime-local" required disabled={disabled} value={value} aria-label={'Termin '+(index+1)}
+      onBlur={e=>setPartial(e.currentTarget.validity.badInput)}
+      onChange={e=>change(e.currentTarget.value)}/>
+    {label && (value||!partial) && <span aria-hidden="true">
+      {label}<CalendarClock size={19}/>
+    </span>}
+  </div>;
+}
 
 // Reject nonexistent local times (including the spring clock change).
 export function proposalTimes(values:string[],now:number):number[]|null {
@@ -47,7 +72,7 @@ export function PlanSlots({plan,now,mine,disabled,tick,request}:{
   tick:(at:number)=>void;request:(command:RivalPlanCommand)=>void;
 }) {
   return (plan.slot===null?plan.slots:[plan.slot]).map(time=><div className="plan-slot aero-glass" key={time}>
-    <time dateTime={new Date(time).toISOString()}>{format.format(time)}</time>
+    <time dateTime={new Date(time).toISOString()}>{formatTime(time)}</time>
     {plan.slot!==null?<Check size={22} aria-label="Zugesagt"/>:time<=now?<span>Abgelaufen</span>:!mine &&
       <button className="aero-cta" disabled={disabled} onClick={()=>{
         // A throttled timer may not have redrawn the option before this tap.
@@ -171,15 +196,22 @@ export default function AccountPlans({userId,session,peer,fromCalendar,initialDi
   const closing=plan?.slot?'Absagen':mine?'Zurückziehen':'Ablehnen';
   const times=proposalTimes(slots,now);
   const elapsed=plan && (plan.slot ? plan.slot+3600000 : plan.slots[plan.slots.length-1])<=now;
+  const slot=plan?.slot;
+  const inWindow=!!slot && Math.abs(slot-now)<3600000;
+  const rematch=plan===null && !!ownDuelTime;
   return <Screen title="1v1 planen" scene="rivals" className="account-plans" back={fromCalendar?"/rivals?tab=calendar":"/rivals?tab=contacts"}
     caption={<span><LockKeyhole size={16} aria-hidden/>Privater Termin</span>}>
     <section ref={board} className="aero-glass plan-board" aria-busy={busy}>
-      <header>
+      <header className={rematch?'plan-rematch':undefined}>
         <h2><CalendarClock size={22} aria-hidden/>{plan===undefined?'Termin':<bdi>{peer.name}</bdi>}</h2>
         <button className="aero-button plan-refresh" disabled={offline || busy || (checkIn && !elapsed)} aria-label={error?'Status neu prüfen':'Aktualisieren'}
           hidden={offline || (checkIn && !elapsed)} onClick={()=>void request()}>
           <RefreshCw size={16} aria-hidden/>{error?'Status neu prüfen':<span>Aktualisieren</span>}
         </button>
+        {rematch && !blocked && distance===initialDistance && <div className="soc-target plan-duel-time">
+          <span>Deine Zeit im Duell</span>
+          <strong>{ownDuelTime}</strong>
+        </div>}
       </header>
       {offline && <p role="status">Offline. Sobald du wieder online bist, prüfen wir den Termin. Dein Check-in wird nicht automatisch wiederholt.</p>}
       {busy && probe!=='checking' && <p role="status">Termin wird geprüft …</p>}
@@ -197,19 +229,16 @@ export default function AccountPlans({userId,session,peer,fromCalendar,initialDi
             aria-pressed={m===distance} onClick={()=>{if(m!==distance){markProbe('idle');select(m);}}}>{m} m</button>)}
         </div>
         {blocked ? serverStatus : <>
-        {ownDuelTime && distance===initialDistance && <div className="soc-target plan-duel-time">
-          <span>Deine Zeit im Duell</span>
-          <strong>{ownDuelTime}</strong>
-        </div>}
         <p>Bis zu vier Startzeiten in deiner Ortszeit.</p>
         {slots.map((value,i)=><div className="plan-input" key={i}>
-          <input type="datetime-local" required disabled={busy} value={value} aria-label={'Termin '+(i+1)}
-            onChange={e=>edit(slots.map((old,j)=>i===j?e.target.value:old))}/>
+          <AppointmentField index={i} value={value} disabled={busy}
+            change={next=>edit(slots.map((old,j)=>i===j?next:old))}/>
           {slots.length>1 && <button type="button" disabled={busy} className="aero-button"
             aria-label={'Termin '+(i+1)+' entfernen'} onClick={()=>edit(slots.filter((_,j)=>j!==i))}><X size={18}/></button>}
         </div>)}
         {!times && slots.every(Boolean) && <p role="alert">Wähle unterschiedliche Startzeiten innerhalb der nächsten 366 Tage.</p>}
-        {times && <small>{times.map(value=>format.format(value)).join(' · ')}</small>}
+        {times && <small className="plan-preview">{times.map(value=>
+          <time key={value} dateTime={new Date(value).toISOString()}>{formatTime(value)}</time>)}</small>}
         <div className="soc-tools">
           {slots.length<4 && <button type="button" className="aero-button" disabled={busy}
             onClick={()=>edit([...slots,''])}>+ Termin</button>}
@@ -225,9 +254,15 @@ export default function AccountPlans({userId,session,peer,fromCalendar,initialDi
         {serverStatus}
         {checkIn && !blocked && view.current ? <AccountDuelCheckIn key={plan.revision} view={view.current} userId={userId} session={session} peer={peer}
           plan={plan} close={returnToPlan}/> : <>
-        {plan.slot && !blocked && !confirm && (Math.abs(plan.slot-now)<3600000 ?
-          <button className="aero-cta" disabled={busy} onClick={()=>enter(true)}>Zum Check-in</button> :
-          <p>Check-in ab {format.format(plan.slot-3600000)}</p>)}
+        {slot && !blocked && !confirm && (inWindow ?
+          <button className="aero-cta" disabled={busy} onClick={()=>{
+            const at=Date.now();
+            if(Math.abs(slot-at)>=3600000){tick(at);return;}
+            enter(true);
+          }}>Zum Check-in</button> :
+          <p>Check-in ab {formatTime(slot-3600000)}</p>)}
+        {!fromCalendar && !blocked && !confirm && !busy && !inWindow && (mine||!!slot) &&
+          <Link className="aero-cta" to="/rivals?tab=calendar">Zu meinen Terminen</Link>}
         {confirm ? <div className="soc-tools">
           <button className="aero-button" disabled={busy} onClick={()=>ask(false)}>Abbrechen</button>
           <button className="aero-cta" disabled={busy}

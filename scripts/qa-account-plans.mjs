@@ -41,6 +41,7 @@ const local=ms=>new Date(ms).toISOString().slice(0,16) // Browser timezone is UT
 let viewer=owner, plan=null, expected, held, pendingProbe
 const actions=[],privateTokens=[wave.name,wave.id,wave.version,...slots.map(String),...slots.map(local)]
 const arrivals=[]
+let calendarPlan
 const duelId=version()
 let attempt, delayed, revoked, generation=1, paired=false
 async function checkIn(route,args){
@@ -155,6 +156,11 @@ try {
             return route.fulfill({json:{ok:true,contacts:viewer===owner?[wave,pending]:[other]}})
           }
           if(path===plans)return await reply(route,args)
+          if(path==='/rest/v1/rpc/rival_calendar'){
+            assert.ok(viewer===owner&&calendarPlan&&plan===calendarPlan)
+            assert.deepEqual(args,{p_user_id:owner.user.id})
+            return route.fulfill({json:{ok:true,entries:[{peer_id:wave.id,version:wave.version,plan}]}})
+          }
           if(path==='/rest/v1/rpc/rival_duel_start')return await checkIn(route,args)
         }catch(error){
           errors.push(error.message)
@@ -246,6 +252,18 @@ try {
   const inputs=panel.locator('input[type=datetime-local]')
   const accept=panel.locator('.plan-slot button').filter({hasText:/Zusagen/i})
   const confirm=button('Bestätigen')
+  const calendar=panel.getByRole('link',{name:/^Zu meinen Terminen$/i})
+  const checkCalendar=async visible=>{
+    if(!visible){
+      assert.equal(await calendar.count(),0)
+      return
+    }
+    await calendar.waitFor()
+    assert.equal(await calendar.getAttribute('href'),'/rivals?tab=calendar')
+    // Check the actual target without leaving this isolated planner fixture.
+    await calendar.click({trial:true})
+    assert.equal(await button('Zum Check-in').count(),0)
+  }
   const chooseAccount=async session=>{
     await page.evaluate(([key,value])=>localStorage.setItem(key,JSON.stringify(value)),[sessionKey,session])
     viewer=session
@@ -260,6 +278,7 @@ try {
     const start=actions.length
     await button(label).click()
     await confirm.waitFor()
+    await checkCalendar(false)
     assert.equal(actions.length,start)
     expected=action
     await confirm.click()
@@ -276,11 +295,24 @@ try {
   await open(wave).click()
   await inputs.first().waitFor()
   assert.equal(await inputs.count(),1)
+  assert.equal(await panel.locator('.plan-picker span').textContent(),'Datum und Uhrzeit wählen')
+  assert.equal(await panel.locator('.plan-preview').count(),0)
+  await checkCalendar(false)
   await capture('plans-empty')
   await button('60 m').click()
   await inputs.first().fill(local(slots[0]))
   await panel.getByRole('button',{name:/Termin hinzufügen|^\+?\s*Termin$/i}).click()
   await inputs.nth(1).fill(local(slots[1]))
+  await inputs.nth(1).blur()
+  const verifySlots=async()=>{
+    assert.deepEqual(await panel.locator('.plan-picker span').allTextContents(),slots.map(ms=>{
+      const [day,clock]=local(ms).split('T')
+      return day.split('-').reverse().join('.')+' · '+clock+' Uhr'
+    }))
+    assert.deepEqual(await panel.locator('.plan-preview time').evaluateAll(nodes=>nodes.map(el=>el.dateTime)),
+      slots.map(ms=>new Date(ms).toISOString()))
+  }
+  await verifySlots()
   await capture('plans-form')
   assert.deepEqual(actions,['list'])
   await page.evaluate(()=>{
@@ -289,6 +321,7 @@ try {
   })
   await panel.getByRole('status').filter({hasText:'Offline.'}).waitFor()
   assert.equal(await inputs.count(),0)
+  assert.equal(await panel.locator('.plan-preview,.plan-picker').count(),0)
   await noStoredPlan()
   await page.evaluate(()=>{
     delete navigator.onLine
@@ -297,11 +330,14 @@ try {
   })
   await inputs.nth(1).waitFor()
   assert.deepEqual(await inputs.evaluateAll(nodes=>nodes.map(el=>el.value)),slots.map(local))
+  await verifySlots()
   assert.deepEqual(actions,['list','list'])
   expected='propose'
   await button('Anfrage senden').click()
   await button('Zurückziehen').waitFor()
+  await checkCalendar(true)
   assert.deepEqual(actions,['list','list','propose'])
+  assert.deepEqual(arrivals,[])
   assert.equal(await accept.count(),0)
   await capture('plans-outgoing')
   await noStoredPlan()
@@ -315,6 +351,7 @@ try {
   await accept.nth(1).waitFor()
   assert.equal(await accept.count(),2)
   assert.equal(await button('Zurückziehen').count(),0)
+  await checkCalendar(false)
   await capture('plans-incoming')
   await page.evaluate(()=>{
     Object.defineProperty(document,'visibilityState',{configurable:true,value:'hidden'})
@@ -344,12 +381,15 @@ try {
   expected='accept'
   await accept.nth(1).click()
   await button('Status neu prüfen').waitFor()
+  await checkCalendar(false)
   assert.equal(await accept.count(),0)
   await capture('plans-uncertain')
   assert.deepEqual(actions.slice(start),['accept'])
   await button('Status neu prüfen').click()
   await button('Absagen').waitFor()
+  await checkCalendar(true)
   assert.deepEqual(actions.slice(start),['accept','list'])
+  assert.deepEqual(arrivals,[])
   assert.equal(plan.slot,slots[1])
   assert.equal(await accept.count(),0)
   await capture('plans-accepted')
@@ -358,6 +398,7 @@ try {
   assert.equal(agreed.length,1)
   await button('Absagen').click()
   await confirm.waitFor()
+  await checkCalendar(false)
   await page.evaluate(()=>{
     window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}))
     window.dispatchEvent(new Event('online'))
@@ -365,6 +406,7 @@ try {
   })
   await panel.locator('.plan-slot').first().waitFor({state:'detached'})
   assert.equal(await confirm.count(),0)
+  await checkCalendar(false)
   assert.deepEqual(actions.slice(start),['accept','list'])
   await page.evaluate(()=>{
     window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}))
@@ -373,6 +415,7 @@ try {
   })
   await button('Absagen').waitFor()
   assert.equal(await confirm.count(),0)
+  await checkCalendar(true)
   assert.deepEqual(await panel.locator('.plan-slot').allTextContents(),agreed)
   assert.deepEqual(actions.slice(start),['accept','list','list'])
   console.log('Private appointment restored from one fresh read, no repeated acceptance or cancellation')
@@ -386,6 +429,7 @@ try {
     privateTokens.push(plan.id,plan.revision,String(slot))
     await button('Aktualisieren').click()
     await button('Zum Check-in').waitFor()
+    await checkCalendar(false)
   }
   // The host cancels while this appointment is on screen. A denied probe
   // cannot tell us why. Never restore the cached slot while rereading it.
@@ -406,6 +450,7 @@ try {
   }
   await button('Status neu prüfen').waitFor()
   held=undefined
+  await checkCalendar(false)
   assert.equal(await panel.locator('.plan-slot, .plan-track, .plan-check, form').count(),0)
   assert.deepEqual(actions.slice(beforeReturn),['list'])
   await capture('check-in-return-offline')
@@ -473,6 +518,7 @@ try {
   await loadAccepted()
   await button('Zum Check-in').click()
   await button('Ich bin vor Ort').waitFor()
+  await checkCalendar(false)
   assert.deepEqual(arrivals,['probe'])
   await capture('check-in',button('Ich bin vor Ort'))
   await button('Ich bin vor Ort').click()
@@ -564,9 +610,34 @@ try {
   await button('Aktualisieren').click()
   await panel.locator('.plan-board[aria-busy="false"] .plan-track strong').filter({hasText:'100 m'}).waitFor()
   await button('Absagen').waitFor()
+  await checkCalendar(true)
+  // Follow the saved appointment back to its calendar. A new agreement
+  // supersedes it while the calendar is open. Detail must read it again.
+  calendarPlan=plan
+  const beforeOpen=actions.length,previousArrivals=arrivals.slice()
+  await calendar.click()
+  await page.waitForURL(origin+'/rivals?tab=calendar')
+  const card=page.locator('button.calendar-event').filter({hasText:wave.name})
+  await card.waitFor()
+  assert.equal(await card.locator('time').getAttribute('datetime'),new Date(plan.slot).toISOString())
+  assert.equal(await card.locator('time strong').textContent(),local(plan.slot).slice(-5))
+  const imminent=Math.floor(Date.now()/60000)*60000+1800000
+  plan={id:version(),revision:version(),host_id:wave.id,distance:60,slots:[imminent],slot:imminent}
+  privateTokens.push(plan.id,plan.revision,String(imminent))
+  await card.click()
+  await button('Zum Check-in').waitFor()
+  assert.equal(await panel.locator('.plan-track strong').textContent(),'1v1 · 60 m')
+  assert.equal(await panel.locator('.plan-slot time').getAttribute('datetime'),new Date(imminent).toISOString())
+  assert.ok((await panel.locator('.plan-slot time').textContent()).includes(local(imminent).slice(-5)))
+  assert.deepEqual(actions.slice(beforeOpen),['list'])
+  assert.deepEqual(arrivals,previousArrivals)
+  await checkCalendar(false)
+  await noStoredPlan()
+  console.log('Calendar returned to a freshly read 60 m check-in, no automatic arrival')
   await chooseAccount(second)
   await open(other).click()
   await inputs.first().waitFor()
+  await checkCalendar(false)
   assert.doesNotMatch(await panel.textContent(),/WaveRunner|Skyline/)
   assert.equal(await button('Absagen').count()+await accept.count(),0)
   await noStoredPlan()
