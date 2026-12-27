@@ -6,6 +6,8 @@ Stand 27. Dezember 2026 · Einstieg und Kontoverlauf · Branch `experiment/runni
 
 ## Nach Mail zum gewählten Sprint zurückkehren
 
+Die kompakte Ansicht zeigt das Logo neben der Rückkehrtaste. Die beiden Visiere bleiben darunter. Die Überschrift behält den programmatischen Fokus für die Sprachausgabe. Beim Wechsel mit der Tabulatortaste soll der sichtbare Fokusrahmen im Adressfeld erscheinen. Für eine Anmeldung ohne Code steht die Passworttaste unmittelbar unter dem Hinweis. Der Wechsel löscht den Entwurf.
+
 Wenn iOS die App während des Wechsels zu Mail beendet, kann ein Start über das App-Symbol einmalig das leere Codeformular anzeigen. Dafür merkt sich die iOS-App nach erfolgreicher Anforderung bis zu zehn Minuten lang den Zeitpunkt, Anmeldung oder Registrierung, Solo oder Ghost und 50, 60 oder 100 m. Diese Frist betrifft nur die Wiederaufnahme. Für den Code gilt die Frist des Anbieters. Die Adresse und die Ziffern müssen erneut eingegeben werden.
 
 Eine vorhandene Sitzung hat Vorrang. Bei einem Lesefehler bleibt die Sitzungsprüfung sichtbar. Wer als Gast abbricht, behält die Sprintauswahl auf Home. [Bedienprobe und offene Geräteprüfung](street-qa.md#anmeldung-nach-dem-wechsel-zu-mail) getrennt auswerten.

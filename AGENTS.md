@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Auf [aa2cb2fa](https://github.com/Tokioace/Runnit/actions/runs/52062448804/job/160978374417) gelangen im simulierten Neustart 60 m Solo und der Gastwechsel zu 100 m Ghost. Auf den [leeren Formularen](https://github.com/Tokioace/Runnit/actions/runs/52062448804/artifacts/17956913439) verdeckte bei 320 Pixeln die Gasttaste das Visier. Der Fokusrand am Titel berührte die Flagge. Die neue Kopfzeile, den Tastaturfokus im ersten Feld und den [Passwortwechsel bei 50 m](docs/street-qa.md#anmeldung-nach-dem-wechsel-zu-mail) prüfen.
+
 Der [Browserlauf auf 9f64a810](https://github.com/Tokioace/Runnit/actions/runs/52059205786/job/160968127112) zeigt den [Passwortweg nach einer Link-Mail](https://github.com/Tokioace/Runnit/actions/runs/52059205786/artifacts/17955163189) auch bei großer Schrift. Auf 320 × 568 blieben unten 31 CSS-Pixel frei. Jetzt den [Neustart nach dem Mailversand](docs/street-qa.md#anmeldung-nach-dem-wechsel-zu-mail) ohne die vorige Adresse mit 60 m Solo, Gastabbruch bei 100 m Ghost und bestehender Sitzung prüfen. Echte Mail, Schlüsselbund und Prozessende auf dem iPhone separat belegen.
 
 Im [Codeschritt auf 4d505ca0](https://github.com/Tokioace/Runnit/actions/runs/52058758248/artifacts/17955124690) war die Bestätigungstaste bei 320 × 568 und 125 % Schrift sichtbar. Die Rückkehranweisung für Post ohne Code stand unter dem ersten Ausschnitt. Im [Mail-Ablauf](docs/street-qa.md#anmeldung-nach-dem-wechsel-zu-mail) den Passwortweg direkt unter dem Hinweis prüfen. Die 60-m-Auswahl und der Schutz vor erneutem Versand müssen bei beiden Wegen bestehen bleiben.

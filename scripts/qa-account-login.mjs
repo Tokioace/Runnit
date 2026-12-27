@@ -423,8 +423,8 @@ try {
         const code=main.querySelector('#welcome-otp')
         const submit=main.querySelector('#welcome-code .aero-cta')
         const boxes=[flag,address,code,submit].map(element=>element.getBoundingClientRect())
-        const hint=main.querySelector('.auth-link-return p')?.getBoundingClientRect()
-        const link=main.querySelector('.auth-link-return a')?.getBoundingClientRect()
+        const hint=main.querySelector('.auth-link-return p,.auth-code-hint')?.getBoundingClientRect()
+        const link=main.querySelector('.auth-link-return a,.auth-code-hint + .auth-code-password')?.getBoundingClientRect()
         return {width:innerWidth,root:parseFloat(getComputedStyle(document.documentElement).fontSize),
           top:boxes[0].top,gap:innerHeight-boxes[3].bottom,
           fits:document.documentElement.scrollWidth<=innerWidth&&boxes.every((b,i)=>
@@ -447,10 +447,17 @@ try {
         assert.equal(await view.locator('.auth-sprint-flag').textContent(),'Solo · 60 m')
         assert.ok(layout.width!==320 || layout.root>=20)
         await view.screenshot({path:resolve(output,scene+'-'+layout.width+'.png'),animations:'disabled'})
-        if(scene==='blank-code'){
-          assert.ok(layout.fallbackFits && layout.fallbackGap>=0,
-            'The link-only return and password action must fit below the code action')
-        }else{
+        assert.ok(layout.fallbackFits && layout.fallbackGap>=0,
+          'The link-only return and password action must fit below the code action')
+        if(layout.width===320){
+          assert.ok(await view.evaluate(()=>{
+            const back=document.querySelector('.st-back').getBoundingClientRect()
+            const logo=document.querySelector('.st-brand').getBoundingClientRect()
+            return back.right+8<=logo.left && logo.right<=innerWidth && logo.width>=110 &&
+              logo.top>=0 && Math.abs((back.top+back.bottom)-(logo.top+logo.bottom))<2
+          }),'Exit and logo should share the header above the artwork')
+        }
+        if(scene==='blank-cold'){
           assert.ok(await view.getByRole('button',{name:'Als Gast zu Home',exact:true}).evaluate(el=>{
             const b=el.getBoundingClientRect()
             return b.height>=44 && b.top>=0 && b.bottom<=innerHeight && b.left>=0 && b.right<=innerWidth &&
@@ -1065,7 +1072,18 @@ try {
       await cold.setViewportSize({width:320,height:568})
       const large=await cold.addStyleTag({content:'html{font-size:125%!important}'})
       await checkCodeStep('blank-cold',cold)
+      assert.ok(await cold.locator('#account-page-title').evaluate(el=>
+        document.activeElement===el && getComputedStyle(el).boxShadow==='none'))
+      await cold.keyboard.press('Tab')
+      assert.ok(await coldEmail.evaluate(el=>document.activeElement===el && el.matches(':focus-visible') &&
+        parseFloat(getComputedStyle(el).outlineWidth)>=2),'Keyboard focus on the first input must remain visible')
+      assert.ok(await coldEmail.evaluate(el=>parseFloat(getComputedStyle(el).fontSize)>=20))
+      await cold.keyboard.press('Tab')
+      assert.ok(await coldCode.evaluate(el=>document.activeElement===el && parseFloat(getComputedStyle(el).fontSize)>=27))
+      await coldCode.blur()
       await large.evaluate(el=>el.remove())
+      await cold.setViewportSize({width:844,height:390})
+      await checkCodeStep('blank-cold',cold)
       await cold.setViewportSize({width:390,height:844})
       await coldEmail.fill(email)
       await coldCode.fill(otp)
@@ -1105,6 +1123,29 @@ try {
       await loggedOut(leave)
       assert.deepEqual(calls,[...requested,'verify'])
       console.log('Cold signup: resend wait preserved, guest exit to 100 m Ghost without another request')
+
+      // No code in Mail. The fallback must not reuse the abandoned draft.
+      await leave.evaluate(key=>localStorage.setItem(key,JSON.stringify([Date.now(),'signin','solo',50])),sprintKey)
+      await leave.close()
+      const fallback=await context.newPage()
+      fallback.setDefaultTimeout(12000)
+      fallback.on('pageerror',error=>errors.push(error.name))
+      await fallback.addInitScript(observeLaunch)
+      await fallback.goto(origin)
+      const signIn50=origin+'/login?next='+encodeURIComponent('/ghost-run?mode=solo&distance=50')
+      await fallback.waitForURL(signIn50)
+      await fallback.locator('#resume-email').fill(email)
+      await fallback.locator('#welcome-otp').fill(otp)
+      await fallback.getByRole('button',{name:'Mit Passwort anmelden',exact:true}).tap()
+      await fallback.locator('#account-password').waitFor()
+      assert.equal(await fallback.locator('.auth-sprint-flag').textContent(),'Solo · 50 m')
+      assert.equal(fallback.url(),signIn50)
+      assert.ok(await fallback.locator('#account-email').inputValue()==='' &&
+        await fallback.locator('#account-password').inputValue()==='' && await fallback.locator('#welcome-otp').count()===0)
+      assert.ok(await fallback.evaluate(key=>window.freshRoot && window.gpsRequests===0 && localStorage.getItem(key)===null,sprintKey))
+      await loggedOut(fallback)
+      assert.deepEqual(calls,[...requested,'verify'])
+      console.log('Cold password: 50 m Solo retained, draft cleared, no new request')
     }
     await context.close()
     assert.deepEqual(surfaces,native?['intro','home','home']:[])

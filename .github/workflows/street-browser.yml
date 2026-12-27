@@ -379,6 +379,7 @@ jobs:
             ${{ runner.temp }}/login/blank-code-844.png
             ${{ runner.temp }}/login/blank-cold-320.png
             ${{ runner.temp }}/login/blank-cold-390.png
+            ${{ runner.temp }}/login/blank-cold-844.png
       - name: End a blocking 951 match without offering a new race
         env:
           STREET_QA_BROWSER: /usr/bin/google-chrome

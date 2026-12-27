@@ -67,6 +67,7 @@ export default function WelcomeAuthScreen({ signInWithProvider, sendMagicLink, v
   const [emailMode, setEmailMode] = useState<EmailMode>(restoredAt ? 'resume-code' : 'password');
   const resuming = emailMode === 'resume-code';
   const confirming = emailMode === 'confirm-signup' || (resuming && initialMode === 'signup');
+  const resumedLogin = resuming && !confirming && !!restoredAt;
   const resumeAddress = useRef<HTMLInputElement>(null);
   const [email, setEmail] = useState('');
   // Keep the last successful recipient in this mounted form only. Editing
@@ -362,6 +363,8 @@ export default function WelcomeAuthScreen({ signInWithProvider, sendMagicLink, v
                       <p>Nur ein Link? Öffne ihn und kehre zu RUNNIT zurück.</p>
                       {changeForm}
                     </div>
+                  ) : resumedLogin ? (
+                    <p className="auth-code-hint">Nur ein Link? Melde dich hier mit Passwort an.</p>
                   ) : (
                     <p className="text-[11px] leading-5 text-white/55">{nativeAuth
                       ? 'Nur ein Link in der E-Mail? Damit meldest du dich im Browser an. Für die App brauchst du den Code oder dein Passwort.'
@@ -375,12 +378,8 @@ export default function WelcomeAuthScreen({ signInWithProvider, sendMagicLink, v
                         ? `Erneut senden in ${emailResendCooldown} s` : 'Bestätigung erneut senden'}
                     </button>
                   )}
-                  {resuming && !confirming && (
-                    <button type="button" className="auth-code-secondary min-h-11 text-sm font-bold text-cyan-200" disabled={Boolean(pending)}
-                      onClick={openEmail}>Neuen Code anfordern</button>
-                  )}
                   {enteringCode && (
-                    <button type="button" className="auth-code-secondary min-h-11 text-sm font-bold text-cyan-200" disabled={Boolean(pending)}
+                    <button type="button" className="auth-code-secondary auth-code-password min-h-11 text-sm font-bold text-cyan-200" disabled={Boolean(pending)}
                       onClick={() => {
                         if (submitting.current) return;
                         if (confirming || resuming) {
@@ -389,7 +388,13 @@ export default function WelcomeAuthScreen({ signInWithProvider, sendMagicLink, v
                         }
                         switchEmailMode('password');
                       }}>
-                      {confirming ? 'Erneut registrieren' : 'Zur Anmeldung mit Passwort'}
+                      {confirming ? 'Erneut registrieren' : resumedLogin ? 'Mit Passwort anmelden' : 'Zur Anmeldung mit Passwort'}
+                    </button>
+                  )}
+                  {resuming && !confirming && (
+                    <button type="button" className="auth-code-secondary min-h-11 text-sm font-bold text-cyan-200"
+                      disabled={Boolean(pending) || emailResendCooldown > 0} onClick={openEmail}>
+                      {emailResendCooldown > 0 ? `Neuer Code in ${emailResendCooldown} s` : 'Neuen Code anfordern'}
                     </button>
                   )}
                 </form>
