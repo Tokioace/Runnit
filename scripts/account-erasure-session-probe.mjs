@@ -13,7 +13,9 @@ export function createErasureSessionProbe(admin,{url,ref,userId,controlDuelId,pu
     throw new Error('Expected authenticated synthetic session');
   const fresh=()=>{if(claims.exp*1000-now()<30000) throw new Error('Test token expires too soon; session denial not verified');};
   const request=async path=>{
-    try { return await projectFetch(url+path,{headers:{apikey:publishableKey,Authorization:'Bearer '+accessToken},signal:AbortSignal.timeout(10000)}); }
+    const headers={apikey:publishableKey,Authorization:'Bearer '+accessToken};
+    if(path.startsWith('/rest/v1/')) headers['X-Client-Info']='runnit/sprint-60-v1';
+    try { return await projectFetch(url+path,{headers,signal:AbortSignal.timeout(10000)}); }
     catch {throw new Error('Test session request failed');}
   };
   const json=async response=>{try{return await response.json();}catch{throw new Error('Invalid test session response');}};
@@ -24,12 +26,17 @@ export function createErasureSessionProbe(admin,{url,ref,userId,controlDuelId,pu
       throw new Error('Independent open synthetic control duel unavailable');
     return row.host_user_id;
   };
-  const path='/rest/v1/duels?select=id&id=eq.'+controlDuelId;
-  let host=null;
+  // The server fixes expires_at at creation. An expired open row may still
+  // be visible to the admin while RLS hides it from ordinary sessions.
+  const path='/rest/v1/duels?select=id,expires_at&id=eq.'+controlDuelId;
+  const requireLiveControl=expires=>{
+    if(!Number.isFinite(expires)||expires-now()<30000) throw new Error('Control duel too close to expiry');
+  };
+  let baseline=null;
   return {
     async before(){
       // Never retain a previous successful baseline across a failed preflight.
-      host=null;
+      baseline=null;
       fresh();
       const identity=await request('/auth/v1/user');
       if(identity.status!==200 || (await json(identity))?.id!==userId) throw new Error('Test token identity not verified');
@@ -37,15 +44,25 @@ export function createErasureSessionProbe(admin,{url,ref,userId,controlDuelId,pu
       const response=await request(path);
       const rows=response.status===200?await json(response):null;
       if(!Array.isArray(rows) || rows.length!==1 || rows[0]?.id!==controlDuelId) throw new Error('Control duel must be visible before erasure');
+      const expiry=rows[0].expires_at;
+      const expires=typeof expiry==='string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(expiry) ? Date.parse(expiry) : NaN;
+      requireLiveControl(expires);
       fresh();
-      host=candidateHost;
+      baseline={host:candidateHost,expires};
+    },
+    assertFresh(){
+      if(!baseline) throw new Error('Session probe requires successful preflight');
+      fresh();
+      requireLiveControl(baseline.expires);
+      return true;
     },
     async after(){
-      if(!host) throw new Error('Session probe requires successful preflight');
-      const expectedHost=host;
+      if(!baseline) throw new Error('Session probe requires successful preflight');
+      const {host:expectedHost,expires}=baseline;
       // Consume the baseline once, including when a post-deletion check fails.
-      host=null;
+      baseline=null;
       fresh();
+      requireLiveControl(expires);
       // Require a specific Auth denial as well as independent PostgREST denial.
       // A generic gateway error or missing endpoint is not revocation evidence.
       const identity=await request('/auth/v1/user');
@@ -58,8 +75,12 @@ export function createErasureSessionProbe(admin,{url,ref,userId,controlDuelId,pu
       if(response.status===200){
         const rows=await json(response);
         if(!Array.isArray(rows) || rows.length!==0) throw new Error('Revoked session can still read control duel');
-      }else if(response.status!==401 && response.status!==403) throw new Error('Revoked session denial not verified');
+      }else if(response.status===401 || response.status===403){
+        const reason=await json(response);
+        if(reason?.code!=='42501') throw new Error('Control duel privilege denial not established');
+      }else throw new Error('Revoked session denial not verified');
       if(await control()!==expectedHost) throw new Error('Control duel changed; session denial not verified');
+      requireLiveControl(expires);
       fresh();
     }
   };

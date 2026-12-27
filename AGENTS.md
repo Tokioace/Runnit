@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Für [RUNNIT-TEST](docs/runnit-test-erasure-receipt.md) meldet die unveränderte Street-Prüfung nach Schritt 106 wieder 16 von 16 und `runnit/street-v8`. Beim Entfernen eines Wegwerfkontos sank die Zahl seiner privaten Strecken von eins auf null. Die Bestätigung wurde simuliert. Keine direkten Leserechte auf `private_courses` vergeben. Die Test-SQL ist im Testprojekt bereits umgesetzt. Die Freigabe für echte Konten und der Nachweis auf dem iPhone bleiben offen.
+
 Im [persönlichen 60-m-Replay](https://github.com/Tokioace/Runnit/actions/runs/52082098319/artifacts/17964928102) auf `04eb1662` trugen beide Figuren dieselben Farben. Den [persönlichen Ghost](docs/street-qa.md#persönlicher-ghost-im-replay) bei 30 m und im Ziel prüfen. Die obere Figur soll mit dem Eisblau der Sprint-Demo vor der hellen Bande erkennbar sein. Die eigene Bahn und geteilte Looks behalten ihre Farben.
 
 Auf `04eb1662` maß die Zurücktaste bei [fünf Layoutproben](https://github.com/Tokioace/Runnit/actions/runs/52082098319/job/161041162768) jeweils 44 × 44 CSS-Pixel. Bei 320 × 568 und 125 % Schrift blieben rund 8,6 Pixel unter den Filtern. Im [100-m-Folgelauf](https://github.com/Tokioace/Runnit/actions/runs/52082098319/artifacts/17966235901) fehlte bis zur Speicherbestätigung das gewählte Ziel. Jetzt den [offenen Vergleich](docs/street-qa.md#offener-vergleich-im-solo) vor und nach dem erneuten Lesen des Belegs prüfen. Die Ziele für den Folgelauf erst nach der Bestätigung anbieten.

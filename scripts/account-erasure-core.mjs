@@ -1,6 +1,7 @@
 // Server/operator-only module. No browser import, credentials, or real network in tests.
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 import {isSyntheticTestProjectRef} from './synthetic-test-target.mjs';
+import {receiptProject} from './account-erasure-notice.mjs';
 const TABLES = ['users','ghost_runs','ghost_run_sessions','duel_results',
   'runner_stats_preferences','account_deletion_requests','archived_personal_duel_times','runner_ranking_regions'];
 
@@ -26,7 +27,7 @@ function assertResult(result, message) {
   if (!result || result.error) throw new Error(message);
   return result.data;
 }
-async function counts(client, userId) {
+async function counts(client, userId, ref) {
   const list = await Promise.all(TABLES.map(async table => {
     const result = await client.from(table).select(table === 'users' ? 'id' : 'user_id', {count:'exact',head:true})
       .eq(table === 'users' ? 'id' : 'user_id', userId);
@@ -34,12 +35,20 @@ async function counts(client, userId) {
       throw new Error('Cannot verify ' + table);
     return [table,result.count];
   }));
+  // Only the designated rehearsal has the restricted counting RPC. Never
+  // request a table grant or skip its check when the RPC is unavailable.
+  if (ref===receiptProject) {
+    const result = await client.rpc('runnit_test_course_count',{p_subject:userId});
+    const count = assertResult(result,'Cannot verify private_courses');
+    if (!Number.isSafeInteger(count) || count<0) throw new Error('Cannot verify private_courses');
+    list.push(['private_courses',count]);
+  }
   const duels = await client.from('duels').select('id',{count:'exact',head:true})
     .or('host_user_id.eq.'+userId+',challenger_user_id.eq.'+userId);
   if (duels.error || !Number.isSafeInteger(duels.count) || duels.count < 0) throw new Error('Cannot verify duels');
   return Object.fromEntries([...list,['duels',duels.count]]);
 }
-export async function processTestErasure(client, {url,ref,userId,syntheticOnly,expectedEmail,execute=false,confirmation='',sessionProbe}) {
+export async function processTestErasure(client, {url,ref,userId,syntheticOnly,expectedEmail,execute=false,confirmation='',sessionProbe,receipt}) {
   validateTestTarget(url,ref,userId);
   if (syntheticOnly !== 'synthetic-only' || typeof expectedEmail !== 'string' ||
       !/^runnit-test-[a-z0-9._+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(expectedEmail))
@@ -58,7 +67,7 @@ export async function processTestErasure(client, {url,ref,userId,syntheticOnly,e
     .eq('user_id',userId).maybeSingle(),'Cannot verify request');
   if (!request || request.user_id !== userId || !Number.isFinite(Date.parse(request.requested_at)))
     throw new Error('No confirmed deletion request');
-  const before = await counts(client,userId);
+  const before = await counts(client,userId,ref);
   if (before.users !== 1 || before.account_deletion_requests !== 1) throw new Error('Unexpected account state');
   const active = await client.from('duels').select('id',{count:'exact',head:true})
     .or('host_user_id.eq.'+userId+',challenger_user_id.eq.'+userId).eq('status','matched');
@@ -71,12 +80,31 @@ export async function processTestErasure(client, {url,ref,userId,syntheticOnly,e
   if (!sessionProbe || typeof sessionProbe.before!=='function' || typeof sessionProbe.after!=='function') throw new Error('Stale-session probe required for erasure rehearsal');
   await sessionProbe.before();
   if (!execute) return {status:'dry-run',counts:before};
+  if (ref===receiptProject) {
+    if(typeof receipt?.prepare!=='function'||typeof receipt?.complete!=='function')
+      throw Error('Missing mandatory test receipt service');
+    if(typeof sessionProbe.assertFresh!=='function') throw Error('Missing session freshness check');
+    await receipt.prepare();
+    // Preparation includes network I/O. Recheck both deadlines before deletion.
+    if(sessionProbe.assertFresh()!==true) throw Error('Session freshness not verified');
+  }
   const deleted = await client.auth.admin.deleteUser(userId,false);
   if (deleted.error) throw new Error('Auth deletion not confirmed; inspect request before retrying');
   const afterAuth = await client.auth.admin.getUserById(userId);
   if (!afterAuth.error || afterAuth.error.status !== 404) throw new Error('Auth absence not verified');
-  const after = await counts(client,userId);
+  const after = await counts(client,userId,ref);
   if (Object.values(after).some(n=>n!==0)) throw new Error('Residual data detected; do not confirm completion');
   await sessionProbe.after();
-  return {status:'verified-test-erasure',counts:after,notificationRequired:true,controlDuelSessionDenied:true};
+  const result={status:'verified-test-erasure',counts:after,notificationRequired:true,controlDuelSessionDenied:true};
+  if (ref===receiptProject) {
+    // Deletion has already succeeded. An unknown mail outcome must not retry deletion.
+    let notice='review';
+    try {
+      const state=await receipt.complete();
+      if(state==='accepted'||state==='simulated')notice=state;
+    } catch { /* only the redacted review status is returned */ }
+    result.notice=notice;
+    result.notificationRequired=notice!=='accepted';
+  }
+  return result;
 }

@@ -4,6 +4,10 @@ Stand 27. Dezember 2026 · Einstieg und Kontoverlauf · Branch `experiment/runni
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Kontolöschung auf RUNNIT-TEST
+
+Der [Serverversuch mit einer privaten Strecke](runnit-test-erasure-receipt.md) bestätigte das Entfernen eines eigens angelegten Testkontos. Die bisherige Sitzung konnte das Kontrollduell danach nicht mehr lesen. Der zweite Abschluss wurde abgewiesen. Die Bestätigung blieb im Testbetrieb simuliert. Beide bestehenden Testkonten, drei Sprintzeiten und die ursprüngliche Strecke blieben unverändert. Die Street-Prüfung ergab wieder 16 von 16. Die App bleibt für reguläre Löschanträge gesperrt.
+
 ## Persönlicher Ghost im Replay
 
 Die [bisherigen Ansichten](https://github.com/Tokioace/Runnit/actions/runs/52082098319/artifacts/17964928102) zeigten zweimal das eigene Profil mit sehr ähnlicher Trikotfarbe. Im großen und kleinen Replay erhält die persönliche Vergleichsfigur jetzt dieselbe eisblaue Schattierung wie in der Stadion-Demo. Eine dunkle Kontur soll vor der hellen Bande helfen. Der Effekt greift direkt an der Figur. Laufdaten, Standpunkte, Schatten und gespeicherte Outfits bleiben unverändert. [Prüfung](street-qa.md#persönlicher-ghost-im-replay) mit dem eigenen Ghost, dem 1v1 und einem geteilten Look.
