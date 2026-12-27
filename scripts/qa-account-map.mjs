@@ -995,6 +995,19 @@ async function main(){
       for(const [width,height] of sizes){
         if(list)step(scene+' '+width+' resize')
         await page.setViewportSize({width,height})
+        if(list && width>height){
+          // The viewport can rotate before MapLibre's throttled resize
+          // has updated the backing buffer. Keep the real hidden canvas.
+          await page.waitForFunction(()=>{
+            const canvas=document.querySelector('.runnit-gl-canvas .maplibregl-canvas')
+            return canvas && canvas.clientWidth>0 && canvas.clientHeight>0 &&
+              Math.abs(canvas.width-canvas.clientWidth*devicePixelRatio)<=1 &&
+              Math.abs(canvas.height-canvas.clientHeight*devicePixelRatio)<=1 &&
+              getComputedStyle(canvas).visibility==='hidden'
+          },null,{timeout:5000})
+          // Let one synthetic position tick pass in the rotated layout.
+          await page.waitForTimeout(500)
+        }
         await page.evaluate(async()=>{
           await document.fonts.ready
           await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))
@@ -1132,12 +1145,16 @@ async function main(){
                 timer=setTimeout(()=>reject(Object.assign(Error('Map frame timed out'),{name:'TimeoutError'})),15000)
               })
               const {data}=await Promise.race([
-                session.send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false}),timeout
+                session.send('Page.captureScreenshot',{format:'png',fromSurface:width<=height,captureBeyondViewport:false}),timeout
               ])
               const frame=Buffer.from(data,'base64')
               await writeFile(path,frame)
               return frame
-            }finally{clearTimeout(timer);await session.detach()}
+            }finally{
+              clearTimeout(timer)
+              step(scene+' '+width+' detach')
+              await session.detach()
+            }
           },()=>{retry=true})
           step(scene+' '+width+' compare')
           assert.deepEqual(await checkList(false),before,scene+' action moved during capture at '+width)
