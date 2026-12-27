@@ -1110,22 +1110,34 @@ async function main(){
             assert.ok(rect,scene+' action obscured at '+width)
             return rect
           }
-          // After a compositor timeout, avoid Playwright's screenshot queue.
-          // Only capture the same checked viewport, including the mounted map.
+          // The page stopped responding during a landscape screenshot.
+          // Capture the reduced-motion viewport directly, without changing
+          // animations on the hidden WebGL map.
           let before,retry=false
           const png=await captureStaticLayout(async()=>{
             step(scene+' '+width+(retry?' recheck':' check'))
             before=await checkList(true)
+            if(!retry){
+              // Scrolling the action into view can schedule another paint.
+              await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))))
+              assert.deepEqual(await checkList(false),before,scene+' moved before capture at '+width)
+            }
           },async()=>{
-            step(scene+' '+width+(retry?' Chromium capture':' screenshot'))
-            if(!retry)return screenshot()
+            step(scene+' '+width+(retry?' retry screenshot':' Chromium capture'))
+            if(retry)return page.screenshot({path,animations:'allow'})
             const session=await context.newCDPSession(page)
+            let timer
             try{
-              const {data}=await session.send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false})
+              const timeout=new Promise((_,reject)=>{
+                timer=setTimeout(()=>reject(Object.assign(Error('Map frame timed out'),{name:'TimeoutError'})),15000)
+              })
+              const {data}=await Promise.race([
+                session.send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false}),timeout
+              ])
               const frame=Buffer.from(data,'base64')
               await writeFile(path,frame)
               return frame
-            }finally{await session.detach()}
+            }finally{clearTimeout(timer);await session.detach()}
           },()=>{retry=true})
           step(scene+' '+width+' compare')
           assert.deepEqual(await checkList(false),before,scene+' action moved during capture at '+width)

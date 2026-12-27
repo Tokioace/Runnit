@@ -123,6 +123,21 @@ jobs:
           RUNNIT_QA_951_CONTRACT=true node scripts/build-native-preview-web.mjs
           mv dist "$RUNNER_TEMP/legacy-web"
           node scripts/build-native-preview-web.mjs
+      - name: Check the map, landscape list and recovery after a failed search
+        working-directory: candidate
+        env:
+          STREET_QA_BROWSER: /usr/bin/google-chrome
+          STREET_QA_PLAYWRIGHT: ${{ runner.temp }}/browser/node_modules/playwright-core
+        run: node scripts/qa-account-map.mjs dist ../screens/map
+      - name: Keep the two synthetic landscape list views
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: street-map-landscape
+          retention-days: 3
+          if-no-files-found: error
+          path: |
+            screens/map/map-list-844.png
+            screens/map/map-retry-844.png
       - name: Recover an interrupted finish from the original 951 client
         working-directory: candidate
         env:
@@ -234,7 +249,7 @@ jobs:
           STREET_QA_PLAYWRIGHT: ${{ runner.temp }}/browser/node_modules/playwright-core
         run: |
           STREET_QA_STUDIO_FACE=1 node scripts/qa-account-studio.mjs dist ../screens/studio
-      - name: Check rankings, Realtime, interrupted duels and maps
+      - name: Check rankings, Realtime and interrupted duels
         working-directory: candidate
         env:
           STREET_QA_BROWSER: /usr/bin/google-chrome
@@ -244,7 +259,6 @@ jobs:
           node scripts/qa-account-inbox.mjs dist ../screens/inbox
           node scripts/qa-account-realtime.mjs dist ../screens/realtime
           STREET_QA_REPLAY_GAP=both node scripts/qa-account-duel.mjs dist ../screens/duel
-          node scripts/qa-account-map.mjs dist ../screens/map
       - name: Keep a compact review of the saved finish and competing offer
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6

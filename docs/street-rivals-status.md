@@ -6,6 +6,8 @@ Stand 27. Dezember 2026 · Einstieg und Kontoverlauf · Branch `experiment/runni
 
 ## Vom Duell zum eigenen Solo
 
+Die [beiden bestätigten Duelle über 50 und 100 m](https://github.com/Tokioace/Runnit/actions/runs/52073536752/artifacts/17961792052) führten im Browser zur eigenen Vergleichszeit. Auf 320 × 568 blieben 15 Pixel zwischen den Gruppen. Die getrennte Prüfung der fehlgeschlagenen Kartensuche im Querformat ist noch offen.
+
 Bei der [Browserprobe mit zwei simulierten Konten](https://github.com/Tokioace/Runnit/actions/runs/52066038179/job/160989758759) sprang der Trainingsfokus bei 320 und 390 Pixeln zum Beginn des Abschnitts 30–45 m bei 5,487 s. Der Rivale war in diesem Abschnitt 1,77 s schneller. Die [100-m-Probe](https://github.com/Tokioace/Runnit/actions/runs/52066038179/job/160989759053) übernahm die eigene Zeit von 16,809 s. In der kompakten Vorbereitung trennt jetzt eine Linie die Distanz vom türkis markierten Sprintmodus. Den Wechsel zusätzlich über 50 m prüfen.
 
 Nach einem bestätigten Duell kann die eigene Zeit als Ziel für ein Solo über dieselbe Distanz dienen. „Meine Zeit schlagen“ steht unter der Wiederholung oder bei fehlender Spur unter dem Hinweis. Der Weg führt über die Rennwahl zur Vorbereitung. Revanche und Karte bleiben erreichbar. Der Vergleich braucht keinen bestätigten Kontakt. Er verwendet die eigene gemessene Zeit in Millisekunden, bleibt in der aktuellen Sitzung und startet weder GPS noch eine Messung.
