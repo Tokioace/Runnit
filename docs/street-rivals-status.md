@@ -4,6 +4,10 @@ Stand 27. Dezember 2026 · Einstieg und Kontoverlauf · Branch `experiment/runni
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Code eingeben und das Solo vorbereiten
+
+Im [Browserlauf auf d06113d5](https://github.com/Tokioace/Runnit/actions/runs/52056048452/job/160957995875) erreichte die simulierte Passwortanmeldung 50, 60 und 100 m. In der App weicht die Anforderung nach dem Versand jetzt der Codeeingabe. Die Adresse bleibt korrigierbar. Das Feld für die sechs Ziffern und die primäre Taste stehen vor den Hilfetexten. Der [Weg mit einem abgelehnten Code und Neuladen](street-qa.md#anmeldung-nach-dem-wechsel-zu-mail) verwendet ein simuliertes Konto und dieselbe öffentliche Sprintadresse. Bei einem Kaltstart ohne diese Adresse ist die Wiederaufnahme des Sprints offen. Kontodaten und Ziffern werden dafür nicht zwischengespeichert.
+
 ## Rückkehr aus der Sprintanmeldung
 
 Die [Bilder von 5dedfd26](https://github.com/Tokioace/Runnit/actions/runs/52050393586/artifacts/17953475009) zeigten die Solo-Distanz beim Anmelden nur klein über dem Titel. Die Zielflagge zeigt jetzt auch im Formular den gewählten Sprint. Der Wechsel zwischen Anmeldung und Registrierung ersetzt bei einem solchen Sprint das alte Formular im Verlauf. Beide Wege zu Home aus dem Formular und der Pfeil aus der inaktiven Vorbereitung übergeben nur Modus und Distanz. Einladungen, persönliche Zeiten und Messwerte bleiben außen vor. Die [Bedienprobe](street-qa.md#rückkehr-aus-der-sprintanmeldung) verwendet simulierte Konten.

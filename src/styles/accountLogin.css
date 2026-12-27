@@ -29,6 +29,38 @@
     linear-gradient(#e8ff48,#b9fd05) left / calc(100% - 2 * var(--flag-height)) 100% no-repeat,
     repeating-conic-gradient(#10315a 0 25%,#cbfa13 0 50%) right / var(--flag-height) 100% repeat-x;
 }
+/* Leave 10px between fields for both the original and resumed code forms. */
+.account-login[data-code-entry] .auth-form { gap:5px; }
+.account-login[data-code-entry] .auth-form input + label { margin-top:5px; }
+.account-login[data-code-entry] .auth-form label {
+  color:#d8f6ff;
+  font:700 .88rem/1.2 var(--aero-font);
+}
+.account-login[data-code-entry] .auth-form input {
+  min-width:0;
+  min-height:48px;
+  margin-top:0;
+  padding:8px 12px;
+  font-size:max(16px,1rem);
+  line-height:1.2;
+}
+.account-login[data-code-entry] #welcome-otp {
+  min-height:52px;
+  font-size:1.375rem;
+  font-variant-numeric:tabular-nums;
+  letter-spacing:.2em;
+  text-align:center;
+  text-indent:.2em;
+  border-color:#7bfaff;
+}
+.account-login[data-code-entry] .auth-form input::placeholder { color:#a1bdd5; }
+.account-login[data-code-entry] .auth-form input:focus-visible { outline:2px solid var(--aero-cyan);outline-offset:1px; }
+.account-login[data-code-entry] .auth-code-secondary {
+  min-height:44px;
+  font:700 .88rem/1.25 var(--aero-font);
+  color:var(--aero-cyan);
+}
+.account-login[data-code-entry] .auth-code-secondary:disabled { color:#b5cbe0; }
 .account-login .auth-restore {
   display:grid;
   gap:6px;

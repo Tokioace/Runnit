@@ -395,6 +395,45 @@ try {
       await page.setViewportSize({width:390,height:844})
     }
 
+    // Check the actual viewport after the tap. Never scroll to the input to
+    // make a clipped primary button pass, and never record a filled form.
+    async function checkCodeStep(emptySprint=false){
+      await page.locator('[data-code-entry] #welcome-otp').waitFor()
+      await page.evaluate(async()=>{
+        await document.fonts.ready
+        await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
+      })
+      const layout=await page.evaluate(()=>{
+        const main=document.querySelector('[data-code-entry]')
+        const flag=main.querySelector('.auth-sprint-flag')||main.querySelector('small')
+        const address=main.querySelector('input[type=email]')
+        const code=main.querySelector('#welcome-otp')
+        const submit=main.querySelector('#welcome-code .aero-cta')
+        const boxes=[flag,address,code,submit].map(element=>element.getBoundingClientRect())
+        return {width:innerWidth,root:parseFloat(getComputedStyle(document.documentElement).fontSize),
+          top:boxes[0].top,gap:innerHeight-boxes[3].bottom,
+          fits:document.documentElement.scrollWidth<=innerWidth&&boxes.every((b,i)=>
+            b.width>0 && b.left>=0 && b.right<=innerWidth+1 && (!i||(b.height>=44 && boxes[i-1].bottom<=b.top))),
+          primary:main.querySelectorAll('.aero-cta').length}
+      })
+      console.log('Code entry layout',JSON.stringify(layout))
+      if(emptySprint){
+        await loggedOut()
+        const clean=await page.evaluate(secrets=>{
+          const inputs=[...document.querySelectorAll('input')]
+          return inputs.length===2 && inputs[0].id==='resume-email' && inputs[1].id==='welcome-otp' &&
+            inputs.every(field=>!field.value && !field.defaultValue) &&
+            !secrets.some(secret=>document.body.innerText.includes(secret))
+        },[email,otp,password,user.user_metadata.display_name,user.id])
+        assert.ok(clean,'Only the empty public code form may be captured')
+        assert.equal(await page.locator('.auth-sprint-flag').textContent(),'Solo · 60 m')
+        assert.ok(layout.width!==320 || layout.root>=20)
+        await page.screenshot({path:resolve(output,'blank-code-'+layout.width+'.png'),animations:'disabled'})
+      }
+      assert.ok(layout.fits && layout.top>=0 && layout.gap>=0 && layout.primary===1,
+        'The entire code form through its only primary action must fit on first view')
+    }
+
     async function capture(scene,focus) {
       const screens=[[390,844],[320,568],[440,956],[844,390]]
       if(scene==='guest-look')screens.push([667,375])
@@ -678,6 +717,15 @@ try {
     const code=page.locator('#welcome-otp')
     await code.waitFor()
     assert.equal(await code.getAttribute('autocomplete'),'one-time-code')
+    if(native){
+      await checkCodeStep()
+      // The editable recipient belongs to verification here. Enter on it
+      // must not dispatch a second email while the code is still missing.
+      assert.equal(await page.locator('#welcome-email').evaluate(el=>el.form.id),'welcome-code')
+      assert.equal(await page.getByRole('button',{name:/Erneut senden in/}).evaluate(el=>el.form.id),'welcome-request')
+      await page.locator('#welcome-email').press('Enter')
+      assert.deepEqual(calls,['password','signup','request'])
+    }
     assert.ok(await page.getByRole('button',{name:/Erneut senden in/}).isDisabled())
     // Editing an address retires the digits but not the original request.
     // The existing code must still work when returning to its recipient.
@@ -831,31 +879,69 @@ try {
       // A fresh synthetic signup confirms in the app with its first email.
       vault.clear()
       activeSession=session
-      await page.goto(origin+'/register')
+      const sprintPath='/ghost-run?mode=solo&distance=60'
+      const signupUrl=origin+'/register?next='+encodeURIComponent(sprintPath)
+      await page.addInitScript(()=>{
+        window.signupGpsRequests=0
+        navigator.geolocation.getCurrentPosition=navigator.geolocation.watchPosition=()=>++window.signupGpsRequests
+      })
+      async function checkSignupSprint(){
+        await page.getByText('Solo · 60 m',{exact:true}).waitFor()
+        assert.ok(page.url()===signupUrl,'The public sprint must be the only registration destination')
+        assert.equal(await page.evaluate(()=>window.signupGpsRequests),0)
+      }
+      await page.goto(signupUrl)
+      await checkSignupSprint()
       await nickname.fill('AeroPilot')
       await emailBox.fill(email)
       await fillPassword(pass,password)
       await button('Konto erstellen').click()
       const confirmSignup=button('Bestätigen und anmelden')
       await confirmSignup.waitFor()
+      await checkSignupSprint()
       assert.equal(await code.inputValue(),'')
       await code.fill('000000')
       await confirmSignup.click()
       await page.getByRole('alert').filter({hasText:'ungültig oder abgelaufen'}).waitFor()
+      await checkSignupSprint()
       await loggedOut()
+      const denied=['password','signup','request','verify','update','password','signup','denied']
+      assert.deepEqual(calls,denied)
+      // Reload the same public URL. A cold launch at / is a different case.
       await page.reload()
-      await button('Ich habe schon einen E-Mail-Code').click()
+      await checkSignupSprint()
       const resume=page.locator('#resume-email')
-      assert.equal(await resume.inputValue(),'')
-      assert.equal(await code.inputValue(),'')
+      await page.setViewportSize({width:320,height:568})
+      const enlarged=await page.addStyleTag({content:'html{font-size:125%!important}'})
+      await button('Ich habe schon einen E-Mail-Code').tap()
+      await checkCodeStep(true)
+      await enlarged.evaluate(el=>el.remove())
+      for(const [width,height] of [[844,390],[390,844]]){
+        await page.setViewportSize({width,height})
+        await checkCodeStep(true)
+      }
       await resume.fill(email)
       await code.fill(otp)
+      await checkSignupSprint()
+      await loggedOut()
+      assert.deepEqual(calls,denied)
       await confirmSignup.click()
+      await page.waitForURL(origin+sprintPath)
+      const idle=page.locator('[data-sprint=idle]')
+      await idle.getByRole('group',{name:'Distanz',exact:true}).getByRole('button',{name:/^60 *m$/i,pressed:true}).waitFor()
+      await idle.getByRole('group',{name:'Sprintmodus',exact:true}).getByRole('button',{name:'Solo',exact:true,pressed:true}).waitFor()
+      assert.match(await idle.locator('.st-course').textContent(),/Mindestens 80 m freie Bahn/)
+      assert.equal(await idle.locator('.st-reference').count(),0)
+      assert.ok(await idle.getByRole('button',{name:/Sensoren freigeben/i}).isEnabled())
+      assert.equal(await page.evaluate(()=>window.signupGpsRequests),0)
+      const beforeResend=[...denied,'verify']
+      assert.deepEqual(calls,beforeResend)
+      console.log('Signup code: after denial and same-URL reload, 60 m Solo ready without resend or GPS')
+      await page.goto(origin+'/home')
       await signedIn()
       await page.reload()
       await signedIn()
       await checkPasswordStorage()
-      const beforeResend=['password','signup','request','verify','update','password','signup','denied','verify']
       assert.deepEqual(calls,beforeResend)
       // Only a deliberate tap can send another confirmation. No password,
       // second signup or redirect should be present in that request.

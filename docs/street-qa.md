@@ -754,6 +754,8 @@ Im 100-m-Training die gerenderten Solo- und Ghost-Zielbilder bei 320 × 568 und 
 
 ## Anmeldung nach dem Wechsel zu Mail
 
+In der simulierten iOS-Variante 60 m Solo wählen, die Registrierung starten und einen abgelehnten Code prüfen. Dieselbe URL neu laden und „Ich habe schon einen E-Mail-Code“ wählen. Beide Felder müssen leer sein. Die öffentliche Sprintwahl bleibt sichtbar. Vor dem ersten Scrollen die Zielflagge, Adresse, Codefeld und Bestätigungstaste bei 320 × 568 mit 125 % Schrift, 844 × 390 und 390 × 844 prüfen. Nur diese drei leeren Ansichten dürfen als Bilder des Codeschritts in die CI-Artefakte. Nach gültiger Bestätigung müssen Solo, 60 m und mindestens 80 m freie Bahn erscheinen. Kein neuer Versand, kein gespeicherter Lauf und keine GPS-Anforderung. Ein echter App-Neustart auf der Startseite ist separat zu prüfen.
+
 `scripts/qa-account-login.mjs` prüft mit abgefangenen Anfragen und simuliertem Schlüsselbund die Wiederaufnahme bei Passwortregistrierung und Anmeldung. Ein Neuladen ersetzt dabei den Prozesswechsel. Der echte iOS-Test steht aus.
 
 1. Im freigegebenen Testkonto einen Code anfordern. Beim Wechsel zu Mail die App beenden. RUNNIT öffnen, „Ich habe schon einen E-Mail-Code“ wählen. Es darf keine weitere Mail ausgelöst werden. Die App darf keine früheren Eingaben wiederherstellen.
