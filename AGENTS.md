@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Die [erste Browserprobe](https://github.com/Tokioace/Runnit/actions/runs/52040079623/job/160906501788) und der [zweite Versuch](https://github.com/Tokioace/Runnit/actions/runs/52040079623/job/160918721656) auf a4a683db erreichten auf 320 × 568 jeweils 14,3 CSS-Pixel Abstand unter den beiden Zeitzielen. Beide übernahmen nach dem zweiten 50-m-Lauf das bisherige Ziel. Das gemeinsame Zeitlimit von 35 Minuten endete bei unterschiedlichen Prüfungen. Den vollständigen Lauf einschließlich Duell, Karte und Bildübersichten mit dem neuen Limit von 50 Minuten prüfen. Einzelne Testgrenzen bleiben bestehen.
+
 Bei [f16e2c85](https://github.com/Tokioace/Runnit/actions/runs/52036745010/job/160895862873) blieben mit zwei zweizeiligen Terminen 32,3 CSS-Pixel bis zur Navigation. Die [Solo-Zielansicht](https://github.com/Tokioace/Runnit/actions/runs/52036745010/artifacts/17947865206) schnitt bei 320 × 568 beide Ziele unten an. Den [Weg zum nächsten Solo](docs/street-qa.md#vom-ziel-zum-nächsten-solo) bis zur Vorbereitung und die beiden Ghost-Zielzeiten im Replay prüfen. Die reale Folgelaufquote und die Messgenauigkeit auf iPhones bleiben offen.
 
 Bei der [Terminanfrage mit zwei Vorschlägen](https://github.com/Tokioace/Runnit/actions/runs/52033056608/artifacts/17944299209) auf 9356a67b verdeckte die Navigation bei 320 × 568 den Hinweis zum Check-in. [Kalenderlink und beide Hinweise](docs/street-qa.md#von-der-revanche-zum-check-in) vor dem ersten Scrollen kontrollieren. Auf dem iPhone anschließend Datumsauswahl und Rückkehr in die App prüfen.

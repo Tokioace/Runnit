@@ -61,7 +61,9 @@ jobs:
     name: Offline 951 upgrade and Street Routes in Chromium
     if: github.event.repository.visibility == 'public'
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    # Two runs on a4a683db took up to 34 min before the last browser
+    # scenarios even started. Keep the individual test timeouts intact.
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
