@@ -130,6 +130,7 @@ jobs:
           python3 -B scripts/build-street-capability.py > "$RUNNER_TEMP/street_upload_capability.sql"
           docker cp "$RUNNER_TEMP/street_upload_capability.sql" "$DB_CONTAINER:/tmp/db/release-candidates/street_upload_capability.sql"
           bash db/release-candidates/test_sprint_transition_preflight.sh "$DB_CONTAINER"
+          bash scripts/test-sprint-cli-package.sh "$DB_CONTAINER"
           set -o pipefail
           for client in legacy current; do
             for runner in 71 72; do
