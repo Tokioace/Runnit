@@ -8,9 +8,21 @@
 4. Auf dem iPhone die Rückkehr mit Tastatur, VoiceOver, Anmeldecode und echtem Konto separat prüfen. Der Browsertest deckt die simulierte Passwortanmeldung ab. Die Wiederkehr an einem späteren Tag bleibt offen.
 5. Bei einer unbestätigten Speicherung nach dem Zieleinlauf den Pfeil zu Home wählen und die Rückfrage ablehnen. Die Zielansicht und derselbe Beleg müssen erhalten bleiben. Es darf kein zweiter Speichervorgang beginnen.
 
+## Persönlicher Ghost im Replay
+
+1. Im synthetischen 60-m-Solo die private Bestzeit als Ghost laufen lassen. Im großen Replay bei der 30-m-Marke beide Bahnen prüfen. Die persönliche Vergleichsfigur oben muss eisblau mit dunkler Kontur erscheinen. Eigenes Trikot, Bodenschatten, Bahn, Tempo und Beschriftungen müssen erhalten bleiben.
+2. Beide Zielzeitpunkte antippen. In die kleine Ansicht wechseln und zum eigenen Zieleinlauf springen. `personal-ghost-30.png` und `personal-ghost-inline.png` mit den vorherigen Aufnahmen in gleicher Größe vergleichen. Bei Übereinstimmung der Positionen dürfen die Bahnen im Bild nicht ineinanderlaufen.
+3. Beim 1v1 sowie bei fremden Ghosts darf der Filter auch bei identischer Kleidung nicht greifen. Fehlt ein verfügbarer Look, bleibt die neutrale Markierung. Auf echten iPhones noch Kontrast in Bewegung und Bildrate prüfen.
+
+## Offener Vergleich im Solo
+
+1. Mit einem simulierten Konto über 100 m das Ziel 15,001 s wählen und die private Speicherung aktivieren. Bei fehlender Antwort und bei einem Beleg mit falscher Zeit müssen die volle eigene Messzeit, „Ziel 15,001 s“ und „Vergleich offen“ zusammen sichtbar sein. Vor der Bestätigung dürfen weder Zeitvorteil noch neue Zielauswahl erscheinen.
+2. Bei 320 × 568, dort auch mit 125 % Schrift, und 390 × 844 die Zeile unter der Zielzeit prüfen. Abbruch der Rückkehr zu Home und Netzwechsel dürfen den Beleg nicht verlieren. „Speicherstatus prüfen“ antippen. Nach passender Antwort muss dieselbe Messzeit mit dem korrekten Vergleich erscheinen. Ein zweiter Tipp auf dieselbe Stelle trifft den passiven Beleg. Genau eine Übertragung des Laufs zulassen.
+3. Über 50, 60 und 100 m außerdem die Grenzfälle für Millisekunden, gleiche Zeiten und ungültige Zielwerte prüfen. Bei einem abgebrochenen Lauf, einem Ghost oder einem Solo ohne Ziel darf kein offener Vergleich erscheinen. Am iPhone die Ansage, den Netzwechsel und die Bedienung mit großer Schrift gesondert prüfen.
+
 ## Vom Ziel zum nächsten Solo
 
-1. Nach dem ersten privat gespeicherten Solo „Freies Solo“ und „Zeit übernehmen“ vergleichen. Die erste Wahl öffnet die Vorbereitung ohne Vergleich. Die zweite führt mit der eigenen Messzeit zum selben Sprint. In `aero-first-solo-320` müssen beide Tasten ohne Scrollen erreichbar sein. Bei ausstehender Speicherung darf kein Ziel erscheinen.
+1. Nach dem ersten privat gespeicherten Solo „Freies Solo“ und „Zeit übernehmen“ vergleichen. Die erste Wahl öffnet die Vorbereitung ohne Vergleich. Die zweite führt mit der eigenen Messzeit zum selben Sprint. In `aero-first-solo-320` müssen beide Tasten ohne Scrollen erreichbar sein. Bei ausstehender Speicherung darf keine neue Zielauswahl erscheinen.
 2. Auf 320 × 568 und 390 × 844 bei der bestätigten 100-m-Messung die Unterkante der zwei Ziele vor dem Scrollen prüfen. Mindestens 8 CSS-Pixel zum Rand lassen. Bei 125 % Schrift beide Ziele einzeln erreichen. Ein zweiter Tipp auf die Position der Speicherprüfung muss den passiven Beleg treffen. Bei direkter Bestätigung ohne Beleg die Überschrift über den Tasten prüfen.
 3. Nach dem unterbrochenen Folgelauf die einzelne 50-m-Zeit aus dem Verlauf übernehmen. Einen zweiten Lauf mit abweichender Messzeit speichern, „Ziel behalten“ antippen und die ursprüngliche Zeit in Rennwahl und Vorbereitung prüfen. Die Auswahl darf weder GPS anfordern noch einen weiteren Lauf schreiben. Keine Zeit in Adresse oder Navigationszustand.
 4. Beim privaten Ghost-Lauf die selbst gemessene Zeit in Zieltafel, Zeitkarte, Replay und nächstem Solo vergleichen. In der großen Ansicht zu beiden Zieleinläufen springen. Uhr, Regler und jeweilige Bahn müssen übereinstimmen. Bei 8,011 s gegen 9,122 s ergibt sich 1,111 s Vorsprung. Das 1v1 behält seine eigene Rundung. Die reale Bedienung mit VoiceOver und die Sensorprüfung bleiben Geräteaufgaben.

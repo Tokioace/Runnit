@@ -1541,7 +1541,7 @@ export default function GhostRunScreen({ auth, shared, comparison, selectSolo }:
             )}
             {accountResult && summary?.elapsed_ms != null && (
               <AccountSprintFinish userId={user.id} mode={mode} distance={target} ms={summary.elapsed_ms}
-                comparisonMs={solo?.ms} withoutSave={!saveToAccount && saveStatus==='idle'}
+                comparisonMs={solo?.ms} comparisonPending={saveStatus==='unknown'} withoutSave={!saveToAccount && saveStatus==='idle'}
                 ghostMs={rival?.timeMs} privateGhost={privateGhost} completeTrace={completeTrace} interrupted={interrupted || !!summary.interrupted}
                 peakMps={speedPeak.current === null ? null : summary.max_speed_mps}
                 steps={summary.motion_samples ? summary.steps_count : null} motionGaps={summary.motion_gaps}

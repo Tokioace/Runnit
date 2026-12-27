@@ -926,6 +926,21 @@ body:has(.st-theater[open]) {overflow:hidden}
 .dark .st-result .st-recovery button {flex:none;min-height:44px;padding:6px 10px;font-size:.86rem;width:auto;gap:5px}
 
 .dark .runnit-ghost-page[data-sprint=finished] .st-event-mode {display:none}
+/* Match the confirmed gap's line box while the Solo target is pending. */
+.dark .runnit-ghost-page[data-sprint=finished] .st-verdict > .st-pending-target {
+  display:flex;flex:0 0 100%;justify-content:flex-end;flex-wrap:wrap;gap:2px .55em;
+  padding-right:4px;color:#e2faff;text-transform:none;text-shadow:0 1px 3px #001022;
+  font:italic 780 clamp(.85rem,4cqw,1.1rem)/1.08 var(--aero-font);
+  background:linear-gradient(110deg,transparent,#002448a6 42%,#00244880 94%,transparent);
+  & > span {white-space:nowrap}
+  & > span + span {
+    position:relative;padding-left:.7em;color:#91f5ff;
+    &::before {
+      content:"";position:absolute;left:0;top:10%;height:80%;width:2px;
+      transform:skewX(-18deg);background:linear-gradient(#efffff,#55d5ff);
+    }
+  }
+}
 /* Live sprint results. Reclaim the wordmark row for the image without
    moving the result actions or changing history, demo and interrupted runs. */
 @media (orientation:portrait) {

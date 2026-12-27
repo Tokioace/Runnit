@@ -2137,6 +2137,19 @@ async function inspectSavedTraining(page,training,seed,step){
   assert.equal(runs.length,0)
   await releaseSensors.tap()
   await startSolo()
+  const verdict=page.locator('[data-sprint=finished] .st-result .st-verdict')
+  const pending=verdict.locator('.st-pending-target')
+  const comparison=page.locator('[data-sprint=finished] .st-result .st-gap')
+  const secondsExact=ms=>(ms/1000).toFixed(3).replace('.',',')+' s'
+  async function checkOpenGoal(){
+    assert.deepEqual(await pending.locator(':scope > span').allTextContents(),['Ziel 15,001 s','Vergleich offen'])
+    assert.equal(await comparison.count(),0)
+    assert.equal(await repeat.count(),0)
+    assert.equal(await page.locator('.st-next-solo,.account-save-receipt').count(),0)
+  }
+  // Hold just the acknowledgement of the existing write until the saving
+  // state has rendered. A fast local response can otherwise skip this frame.
+  training.firstWrite=Promise.withResolvers()
   // The write committed, but its acknowledgement was lost. Neither an
   // empty read nor a row with the same ID and wrong time confirms this run.
   // Arm readback before either screenshot, allowing for the countdown.
@@ -2153,7 +2166,9 @@ async function inspectSavedTraining(page,training,seed,step){
         null,{timeout:18000})
       await checkSoloReference('running')
       await captureGhost(page,'aero-solo-running-390')
-    })()
+      await page.getByText('Speichere private Zusammenfassung …',{exact:true}).waitFor({timeout:20000})
+      await checkOpenGoal()
+    })().finally(()=>training.firstWrite.resolve())
   ])
   step('Solo readback with wrong finish time')
   await mismatch.finished()
@@ -2164,8 +2179,7 @@ async function inspectSavedTraining(page,training,seed,step){
   await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
   await page.getByText(/Speicherstatus unklar/).waitFor()
   assert.equal(await saved.count(),0)
-  const comparison=page.locator('[data-sprint=finished] .st-result .st-gap')
-  assert.equal(await comparison.count(),0)
+  await checkOpenGoal()
   const cupLink=page.locator('.st-metrics:has(.st-finish-cup)')
   assert.equal(await cupLink.count(),0)
   assert.equal(await page.locator('.st-save-pass').count(),0)
@@ -2181,6 +2195,47 @@ async function inspectSavedTraining(page,training,seed,step){
   assert.equal(receipt.id,runs[0].id)
   assert.match(receipt.digest,/^[0-9a-f]{64}$/)
   await captureGhost(page,'ghost-save-unknown')
+  async function captureGoal(label,width,height){
+    const confirmed=label==='confirmed'
+    step('Solo comparison '+label)
+    let enlarged
+    try{
+      await page.setViewportSize({width,height})
+      if(label==='large')enlarged=await page.addStyleTag({content:'html{font-size:125% !important}'})
+      if(confirmed)assert.equal(await pending.count(),0)
+      else await checkOpenGoal()
+      assert.equal(await verdict.locator('b').textContent(),secondsExact(runs[0].elapsed_ms))
+      const target=confirmed?page.locator('.account-save-receipt'):retry
+      const layout=await target.evaluate(async el=>{
+        await document.fonts.ready
+        const header=document.querySelector('[data-sprint=finished] header.st-victory')
+        header.scrollIntoView({block:'start',behavior:'instant'})
+        el.scrollIntoView({block:'nearest',behavior:'instant'})
+        await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
+        const box=node=>node.getBoundingClientRect()
+        const title=box(header.querySelector('.st-verdict h2')),time=box(header.querySelector('.st-verdict b'))
+        const line=header.querySelector('.st-pending-target,.st-gap')
+        const row=box(line),button=box(el)
+        const visible=b=>b.width>0 && b.height>0 && b.top>=0 && b.bottom<=innerHeight+1 && b.left>=0 && b.right<=innerWidth+1
+        const parts=[...line.children].map(box)
+        const fits=[title,time,row,button].every(visible) && title.right<=time.left &&
+          Math.max(title.bottom,time.bottom)<=row.top+1 && row.bottom<=box(header).bottom &&
+          line.scrollWidth<=line.clientWidth+1 && parts.every(b=>visible(b) && b.left>=row.left-1 &&
+            b.right<=row.right+1 && b.top>=row.top-1 && b.bottom<=row.bottom+1) &&
+          button.width>=44 && button.height>=44 && el.scrollWidth<=el.clientWidth+1 &&
+          el.contains(document.elementFromPoint(button.x+button.width/2,button.y+button.height/2))
+        return {fits,boxes:[title,time,row,...parts,button].map(({x,y,width,height})=>[x,y,width,height])}
+      })
+      await captureGhost(page,'aero-open-goal-'+label)
+      assert.ok(layout.fits,'Goal and save control at '+label+' '+JSON.stringify(layout.boxes))
+    }finally{
+      if(enlarged)await enlarged.evaluate(el=>el.remove())
+      await page.setViewportSize(originalSize)
+    }
+  }
+  await captureGoal('320',320,568)
+  await captureGoal('large',320,568)
+  await captureGoal('390',390,844)
   // The preparation may pass a sprint choice to Home. A pending receipt
   // belongs to this result and must survive declining the exit instead.
   const leave=page.locator('[data-sprint=finished] .runnit-ghost-back')
@@ -2223,6 +2278,7 @@ async function inspectSavedTraining(page,training,seed,step){
   await offline.waitFor()
   await page.getByRole('status').filter({hasText:'Offline. RUNNIT prüft die Speicherung automatisch'}).waitFor()
   assert.ok(await offline.isDisabled())
+  await checkOpenGoal()
   assert.equal(await repeat.count(),0)
   assert.equal(await cupLink.count(),0)
   assert.equal(await page.locator('.st-save-pass').count(),0)
@@ -2244,23 +2300,28 @@ async function inspectSavedTraining(page,training,seed,step){
   assert.equal(await page.evaluate(k=>localStorage.getItem(k),receiptKey),unfinished)
   assert.equal(training.posts,1)
   assert.equal(await saved.count(),0)
-  assert.equal(await comparison.count(),0)
-  assert.equal(await repeat.count(),0)
+  await checkOpenGoal()
   step('Solo readback resumed after pageshow without a second insert')
   // Focus or online events must not unlock an exact match before the tap.
   await retry.evaluate(el=>el.addEventListener('click',()=>{window.qaCheckSave=true},{capture:true,once:true}))
   const before=training.reads
   const point=await retry.evaluate(el=>{
     const r=el.getBoundingClientRect()
+    if(!el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)))throw Error('Save retry obscured')
     return [r.left+r.width/2,r.top+r.height/2]
   })
   await page.touchscreen.tap(...point)
   await saved.waitFor()
   await page.locator('.account-save-receipt').waitFor()
   // The same tap after a fast reply must not open another screen.
-  assert.ok(await page.evaluate(([x,y])=>!!document.elementFromPoint(x,y)?.closest('.account-save-receipt'),point))
+  assert.ok(await page.evaluate(([x,y])=>{
+    const hit=document.elementFromPoint(x,y)
+    return !!hit?.closest('.account-save-receipt') && !hit.closest('a,button,[role=button]')
+  },point))
   await page.touchscreen.tap(...point)
   await saved.waitFor()
+  assert.equal(await pending.count(),0)
+  assert.equal(await comparison.count(),1)
   assert.equal(new URL(page.url()).pathname,'/ghost-run')
   assert.equal(await cupLink.getAttribute('href'),'/dna?distance=100')
   assert.ok(await page.locator('.st-save-pass[role=status]').isVisible())
@@ -2268,11 +2329,11 @@ async function inspectSavedTraining(page,training,seed,step){
   step('Solo confirmed after retry')
   const measured=runs[0].elapsed_ms
   const gap=Math.abs(15001-measured)
-  const secondsExact=ms=>(ms/1000).toFixed(3).replace('.',',')+' s'
   assert.equal(await comparison.textContent(),gap===0?'Gleiche Messzeit wie im gewählten Lauf':
     'GPS · '+(gap<10?gap+' ms':secondsExact(gap))+(measured<15001?' unter ':' über ')+'15,001 s')
   assert.ok((await page.locator('.account-save-receipt').textContent()).includes(secondsExact(measured)))
   await captureGhost(page,'ghost-save-confirmed')
+  await captureGoal('confirmed',320,568)
   await captureResult('solo')
   assert.ok(training.reads>=3&&training.reads>before)
   assert.equal(training.posts,1)
@@ -2845,7 +2906,10 @@ try {
           if(training.posts===4)assert.deepEqual(run,training.rejected)
           runs.unshift({...run,created_at:new Date().toISOString()})
           // Without the REST guard the SDK returns a 200 without an error.
-          if(training.posts===1)return route.fulfill({status:404,json:[]})
+          if(training.posts===1){
+            await training.firstWrite.promise
+            return route.fulfill({status:404,json:[]})
+          }
           return route.fulfill({status:201,body:''})
         }
         if(req.method()==='GET'&&url.searchParams.has('id')){

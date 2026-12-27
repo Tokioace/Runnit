@@ -1,13 +1,27 @@
 import './profileMarker.css'
 import {compactContact,compactFrame,compactSheet} from './compactStride'
 import type {PairAssets} from './studio/athleteSource'
-import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { memo, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import type { openTeamReplay } from './studio/teamReplay'
 import { releaseDetachedCanvas,type ReplayStart } from './replayClock'
 import { profileBody,type Look } from './settings'
 
 type Track=NonNullable<Awaited<ReturnType<typeof openTeamReplay>>>
 type ReplayScene={close:Track['close'];paint:(m:number,distance:number,ready:number)=>ReturnType<Track['paint']>}
+
+// A personal Ghost has the same kit as the runner. Give just that silhouette
+// the stadium's ice palette while retaining its shading and alpha.
+export const GhostIceFilter=memo(function GhostIceFilter({id}:{id:string}){
+  return <svg width="0" height="0" style={{position:'absolute'}} aria-hidden focusable="false">
+    <defs><filter id={id} colorInterpolationFilters="sRGB">
+      <feColorMatrix type="matrix" values="
+        .27 .90 .09 0 -.13
+        .23 .77 .08 0  .25
+        .14 .46 .05 0  .64
+         0   0   0  1   0"/>
+    </filter></defs>
+  </svg>
+})
 
 // Normalized ground coordinates, centered on the replay camera.
 // Extra marks extend beyond the clipped lane even in landscape.

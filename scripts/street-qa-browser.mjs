@@ -429,6 +429,19 @@ async function syntheticSprint(first, second, shareSolo=false) {
       await first.waitForFunction(offset=>window.announcer.some(line=>line.offset===offset),winGhost?5.1477:6.9856)
     }
     if(personalGhost){
+      async function checkIce(panel){
+        const lane=panel.locator('.st-lane[data-pair=ghost][data-ice=true]')
+        // The compact view can use a baked pose instead of a live canvas.
+        const runner=':is(canvas.st-replay-runner[data-live=true],.st-compact-runner:has(img[data-ready=true]))'
+        await lane.locator(runner).nth(1).waitFor({timeout:20000})
+        assert.ok(await lane.evaluate((el,runner)=>{
+          const matrix=el.querySelector('svg filter feColorMatrix')
+          const filter=side=>getComputedStyle(el.querySelector('[data-side='+side+'] '+runner)).filter
+          const ghost=filter('rival'),own=filter('own')
+          return matrix?.parentElement.id && ghost.includes('url(') && ghost.includes('#'+matrix.parentElement.id) &&
+            ghost.includes('drop-shadow(') && !own.includes('url(')
+        },runner),'Only the personal Ghost should have the ice filter and outline')
+      }
       // The new PB must chase the original Solo, even after the record changes.
       await first.waitForFunction(()=>document.querySelector('.st-record')!==null)
       assert.deepEqual(attachments.map(data=>data.mode),['solo','ghost'])
@@ -449,6 +462,7 @@ async function syntheticSprint(first, second, shareSolo=false) {
       const meters=async side=>Number(await theater.locator('[data-side='+side+']').getAttribute('data-m'))
       assert.ok(Math.abs(await meters('own')-30)<.01)
       assert.ok(await meters('rival')<29)
+      await checkIce(theater)
       await first.screenshot({path:join(output,'personal-ghost-30.png')})
       for(const [label,time] of [['Du',ghostRun.ms],['Ghost',soloRun.ms]]){
         await theater.getByRole('button',{name:label+' – zum Zieleinlauf springen',exact:true}).click()
@@ -474,6 +488,7 @@ async function syntheticSprint(first, second, shareSolo=false) {
         assert.equal(await smallClock.inputValue(),String(time))
         assert.equal(await target.getAttribute('aria-current'),'time')
       }
+      await checkIce(inline)
       await inline.screenshot({path:join(output,'personal-ghost-inline.png'),animations:'disabled'})
     }
     await first.screenshot({path:join(output,'Ghost-finish.png')})

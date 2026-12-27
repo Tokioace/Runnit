@@ -1,10 +1,10 @@
 import type {PairAssets} from '../motion/studio/athleteSource'
-import {useMemo, useRef, type CSSProperties, type KeyboardEvent} from 'react'
+import {useId, useMemo, useRef, type CSSProperties, type KeyboardEvent} from 'react'
 import {Flag} from 'lucide-react'
 import {duelComparison,trainingTime} from '../../lib/raceTimeDisplay'
 import type {ReplayStart} from '../motion/replayClock'
 import type {replayComparison} from '../motion/replayComparison'
-import ReplayRunner from '../motion/ReplayRunner'
+import ReplayRunner, { GhostIceFilter } from '../motion/ReplayRunner'
 import {type Look} from '../motion/settings'
 import './pairLane.css'
 
@@ -75,6 +75,8 @@ function view(distance:number,pair:Pair,frame:Props['frame']){
 export default function PairLane({model,ready,expanded,outfit,rivalLook:shared,externalGhost,distance,goTo,jumpToTime,mode,pair,frame,elapsed,ownMs,rivalMs,training}:Props){
   const assets=useMemo<PairAssets>(()=>new Map(),[pair,expanded])
   const rivalLook=replayRival(mode,outfit,shared,externalGhost)
+  const iceId=useId()
+  const ice=mode==='ghost'&&!externalGhost&&!!rivalLook
   const positions=view(distance,pair,frame)
   // Keep the silhouettes apart through a pass. Ease into a wider
   // vertical separation as the gap closes and before the finish camera
@@ -99,8 +101,12 @@ export default function PairLane({model,ready,expanded,outfit,rivalLook:shared,e
     {side:'rival',label:mode==='ghost'?'Ghost':'Rivale',m:frame.rivalM,speed:frame.rivalSpeedMps,position:positions.rival,finish:rivalMs,time:times.rival},
     {side:'own',label:'Du',m:frame.ownM,speed:frame.ownSpeedMps,position:positions.own,finish:ownMs,time:times.mine}
   ] as const
-  return <div className="st-lane" data-pair={mode} style={expanded?{'--pair-zoom':zoom.toFixed(3)} as CSSProperties:undefined}>
+  return <div className="st-lane" data-pair={mode} data-ice={ice||undefined} style={{
+    '--pair-zoom':expanded?zoom.toFixed(3):undefined,
+    '--ghost-ice':ice?'url("#'+iceId+'")':undefined,
+  } as CSSProperties}>
     <div className="st-stadium" style={{transform:'translateX('+(-positions.middle/distance*18)+'%)'}}/>
+    {ice&&<GhostIceFilter id={iceId}/>}
     {lanes.map(lane=>{
       const arrived=elapsed>=lane.finish
       const poseM=!arrived&&frame.finishRemainingM!==null?distance-frame.finishRemainingM:lane.m

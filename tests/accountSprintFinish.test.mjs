@@ -94,6 +94,39 @@ test('a saved Solo compares to the chosen training without a race verdict or a s
     }
   }
 })
+test('a pending Solo keeps the chosen target under the precise finish time without declaring a result',()=>{
+  for(const [distance,ms,comparisonMs,own,target] of [
+    [50,9014,9015,'9,014 s','9,015 s'],
+    [60,9020,9015,'9,020 s','9,015 s'],
+    [100,12560,12560,'12,56 s','12,56 s'],
+    [100,12561,12560,'12,561 s','12,56 s'],
+  ]){
+    const props={distance,ms,comparisonMs}
+    const confirmed=render({...props,savedToAccount:true})
+    assert.ok(confirmed.includes('Im Ziel</h2><b>'+own+'</b>'))
+    for(const state of [{saving:true},{comparisonPending:true}]){
+      const html=render({...props,savedToAccount:false,...state})
+      const verdict=html.match(/<div class="st-verdict"[^>]*>(.*?)<\/div>/)?.[1]
+      assert.ok(verdict?.includes('<b>'+own+'</b><span class="st-pending-target"><span>Ziel '+target+
+        '</span><span>Vergleich offen</span></span>'))
+      assert.doesNotMatch(html,/st-gap|st-race-pair|data-confirmed-solo|Bestzeit|Sieg!|Niederlage|Gleichstand|Gleiche Messzeit|Ziel geschlagen/)
+    }
+  }
+})
+test('the pending target requires an eligible Solo with valid clocks and an unresolved account save',()=>{
+  const props={ms:9014,comparisonMs:9015,savedToAccount:false}
+  const invalid=[undefined,0,-1,1.5,NaN,Infinity,Number.MAX_SAFE_INTEGER+1]
+  for(const state of [{saving:true},{comparisonPending:true}]){
+    for(const change of [{mode:'ghost',ghostMs:8004},{interrupted:true},{distance:75},
+      {savedToAccount:true},{withoutSave:true},...invalid.map(ms=>({ms})),...invalid.map(comparisonMs=>({comparisonMs}))]){
+      assert.doesNotMatch(render({...props,...state,...change}),/st-pending-target|Vergleich offen/)
+    }
+  }
+  assert.doesNotMatch(render(props),/st-pending-target|Vergleich offen|st-gap/)
+  const confirmed=render({...props,savedToAccount:true})
+  assert.doesNotMatch(confirmed,/st-pending-target|Vergleich offen/)
+  assert.match(confirmed,/GPS · 1 ms unter 9,015 s/)
+})
 test('opting out of saving still allows a local comparison with a complete trace',()=>{
   const local={comparisonMs:8900,savedToAccount:false,withoutSave:true}
   assert.match(render(local),/GPS · 0,888 s unter 8,900 s/)

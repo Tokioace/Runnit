@@ -129,6 +129,32 @@ test('both runners remain exactly as selected, even with matching models and pal
   }
 })
 
+test('only a personal Ghost with a runner gets the ice filter in either replay view',t=>{
+  t.mock.method(console,'error',warning=>assert.match(warning,/useLayoutEffect does nothing on the server/))
+  const own={timeMs:7500,points}
+  const pair=replayComparison(60,own,opponent)
+  const standard=teamLook(0,false)
+  const custom={...teamLook(1,false),skin:1,tint:4,accessory:7}
+  for(const expanded of [false,true]){
+    const draw=props=>renderToStaticMarkup(h(PairLane,{mode:'ghost',pair,frame:pair.at(4000),elapsed:4000,
+      distance:60,ownMs:own.timeMs,rivalMs:opponent.timeMs,expanded,...props}))
+    for(const props of [{outfit:standard},{outfit:custom,externalGhost:false,rivalLook:standard}]){
+      const html=draw(props)
+      assert.equal(html.match(/data-ice="true"/g)?.length,1)
+      assert.equal(html.match(/<feColorMatrix\b/g)?.length,1)
+      const [ghost,self]=html.split('data-side="rival"')[1].split('data-side="own"')
+      assert.match(ghost,!expanded&&props.outfit===standard?/class="st-compact-runner"/:/class="st-replay-runner"/)
+      assert.doesNotMatch(self,/data-ice|<feColorMatrix\b/)
+    }
+    // A shared look can even match the viewer's. Identity comes from the race mode.
+    for(const rivalLook of [undefined,standard,custom]){
+      for(const props of [{mode:'duel',outfit:standard},{externalGhost:true,outfit:standard},{outfit:undefined}]){
+        assert.doesNotMatch(draw({...props,rivalLook}),/data-ice|<feColorMatrix\b/)
+      }
+    }
+  }
+})
+
 test('an unshared look gets only a disclosed timing marker without a substitute avatar',t=>{
   const privateLane=render(t,{mode:'duel',ghost:opponent})
   assert.match(privateLane,/data-side="rival" data-private="true"/)

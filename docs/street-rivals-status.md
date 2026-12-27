@@ -4,6 +4,14 @@ Stand 27. Dezember 2026 · Einstieg und Kontoverlauf · Branch `experiment/runni
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Persönlicher Ghost im Replay
+
+Die [bisherigen Ansichten](https://github.com/Tokioace/Runnit/actions/runs/52082098319/artifacts/17964928102) zeigten zweimal das eigene Profil mit sehr ähnlicher Trikotfarbe. Im großen und kleinen Replay erhält die persönliche Vergleichsfigur jetzt dieselbe eisblaue Schattierung wie in der Stadion-Demo. Eine dunkle Kontur soll vor der hellen Bande helfen. Der Effekt greift direkt an der Figur. Laufdaten, Standpunkte, Schatten und gespeicherte Outfits bleiben unverändert. [Prüfung](street-qa.md#persönlicher-ghost-im-replay) mit dem eigenen Ghost, dem 1v1 und einem geteilten Look.
+
+## Offener Vergleich im Solo
+
+Im [100-m-Test mit unterbrochener Speicherbestätigung](https://github.com/Tokioace/Runnit/actions/runs/52082098319/artifacts/17966235901) zeigte die Uhr zunächst 12,45 s und nach der Bestätigung 12,453 s. Das Ziel von 15,001 s erschien erst nach der Bestätigung wieder. Im Ergebnis bleibt die Zeit jetzt mit derselben Genauigkeit wie im späteren Vergleich sichtbar. Solange die Antwort aussteht oder unklar ist, steht unter der Messzeit das gewählte Ziel mit „Vergleich offen“. Der Unterschied und die Wahl des nächsten Ziels folgen erst nach Bestätigung. Der freiwillige Verzicht auf Kontospeicherung mit vollständiger Spur bleibt ein eigenständiger lokaler Vergleich. [Bedienprobe](street-qa.md#offener-vergleich-im-solo)
+
 ## Gespeichertes Duell als Solo-Ziel
 
 Die [erste Probe](https://github.com/Tokioace/Runnit/actions/runs/52081666208/job/161039691615) bestand über alle drei Distanzen. In den [Aufnahmen](https://github.com/Tokioace/Runnit/actions/runs/52081666208/artifacts/17965335261) blieben die eigenen 9,015 s statt der gegnerischen 8,004 s bis zur Vorbereitung erhalten. Bei 125 % Schrift braucht der Zurückpfeil seinen vollen Platz. Auf kurzen Hochformaten kann das Zielfoto jetzt etwas Höhe für die Distanzfilter freigeben.

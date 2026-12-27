@@ -11,15 +11,17 @@ import './finish.css'
 // where the athlete may navigate, and whether the celebration may play.
 type Hero = {
   mode:string; distance:number; label:string; time:string; heading:string; headingId?:string;
-  win:boolean; compared:boolean; focus:string; place?:number|null; children?:ReactNode
+  win:boolean; compared:boolean; focus:string; pendingTarget?:string; place?:number|null; children?:ReactNode
 }
-export function FinishHero({mode,distance,label,time,heading,headingId,win,compared,focus,place,children}:Hero) {
+export function FinishHero({mode,distance,label,time,heading,headingId,win,compared,focus,pendingTarget,place,children}:Hero) {
   return <header data-place={place??undefined} className={win||!compared?'st-victory':'st-chase'}>
     <small><Flag size={15} aria-hidden/><span><span className="st-event-mode">{mode} · </span>{km(distance)} · {label}</span></small>
     {children}
     <div className="st-verdict" role="status" aria-atomic="true">
       <h2 id={headingId}>{heading}</h2><b>{time}</b>
-      {focus&&<span className="st-gap">{place&&<strong>{place}. Platz · 1v1</strong>}
+      {pendingTarget ? <span className="st-pending-target">
+        <span>Ziel {pendingTarget}</span><span>Vergleich offen</span>
+      </span> : focus&&<span className="st-gap">{place&&<strong>{place}. Platz · 1v1</strong>}
         {win&&<Trophy size={15} aria-hidden/>}{focus}</span>}
     </div>
   </header>

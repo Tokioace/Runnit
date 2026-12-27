@@ -13,7 +13,7 @@ import ResultCard from '../../street/ui/ResultCard';
 type Props = {
   userId:string; mode:'solo'|'ghost'; distance:SprintDistance; ms:number;
   completeTrace:boolean; ghostMs?:number; comparisonMs?:number; withoutSave?:boolean; interrupted:boolean;
-  privateGhost?:boolean;
+  privateGhost?:boolean; comparisonPending?:boolean;
   peakMps:number|null; steps:number|null; motionGaps:number; saving:boolean; savedToAccount:boolean; sound:boolean;
   guardExit:React.MouseEventHandler<HTMLAnchorElement>; reset:()=>void;
 };
@@ -50,7 +50,7 @@ export function CompareTraining({distance,ms,comparisonMs,selectSolo,guardExit}:
 
 // A completed training time is independent of account storage. A Ghost
 // comparison additionally requires an uninterrupted trace for this run.
-export default function AccountSprintFinish({userId,mode,distance,ms,completeTrace,ghostMs,comparisonMs,withoutSave,privateGhost,
+export default function AccountSprintFinish({userId,mode,distance,ms,completeTrace,ghostMs,comparisonMs,comparisonPending,withoutSave,privateGhost,
   interrupted,peakMps,steps,motionGaps,saving,savedToAccount,sound,guardExit,reset}:Props) {
   const opponent=mode==='ghost' && !interrupted && completeTrace &&
     Number.isSafeInteger(ghostMs) && ghostMs>0 ? ghostMs : null;
@@ -58,15 +58,18 @@ export default function AccountSprintFinish({userId,mode,distance,ms,completeTra
   const win=opponent!==null && ms<opponent;
   const kind=interrupted ? undefined : win ? 'win' : opponent===null ? 'finish' : undefined;
   const heading=opponent===null ? 'Im Ziel' : win ? 'Sieg!' : delta ? 'Niederlage' : 'Gleichstand';
-  const reference=mode==='solo' && (savedToAccount || (withoutSave && completeTrace)) && !saving && !interrupted &&
+  // A missing receipt can hide the comparison, but the chosen goal is still known.
+  const goal=mode==='solo' && !interrupted && isSprintDistance(distance) &&
     Number.isSafeInteger(comparisonMs) && comparisonMs>0 && Number.isSafeInteger(ms) && ms>0 ? comparisonMs : null;
+  const pending=!savedToAccount && !withoutSave && (saving || comparisonPending) ? goal : null;
+  const reference=!saving && (savedToAccount || (withoutSave && completeTrace)) ? goal : null;
   const confirmedSolo=mode==='solo' && savedToAccount && !saving && !interrupted;
   const freeSolo=confirmedSolo || reference!==null;
   // A confirmed Ghost can become the next Solo target. Display the same
   // saved measurement on the result, on the card and on that target.
   const time=privateGhost && mode==='ghost' && savedToAccount && !saving && !interrupted
-    ? trainingTime : freeSolo
-    ? comparisonClock(preciseTrainingTime(ms,reference ?? undefined)) : comparisonSeconds(ms,opponent);
+    ? trainingTime : freeSolo || pending!==null
+    ? comparisonClock(preciseTrainingTime(ms,goal ?? undefined)) : comparisonSeconds(ms,opponent);
   const change=reference===null ? 0 : Math.abs(ms-reference);
   const margin=delta<10 ? delta+' ms' : time(delta);
   const focus=reference!==null ? (change===0 ? 'Gleiche Messzeit wie im gewählten Lauf' :
@@ -93,6 +96,7 @@ export default function AccountSprintFinish({userId,mode,distance,ms,completeTra
   return <div>
     <section className="st-result" data-podium={kind} data-confirmed-solo={confirmedSolo||undefined}>
       <FinishHero mode={mode==='ghost'?'Ghost':'Solo'} distance={distance} label="Training"
+        pendingTarget={pending===null ? undefined : trainingTime(pending)}
         heading={heading} time={time(ms)} focus={focus} win={win} compared={opponent!==null}>
         {kind && <Celebration kind={kind} userId={userId} repeatable race sound={sound}/>}
       </FinishHero>

@@ -10,7 +10,7 @@ import type { TrackAthlete } from '../motion/studio/teamStadium'
 import { profileLook, matchesArt, type Look } from '../motion/settings'
 import { openTrack } from '../motion/introTrack'
 import Runner from '../motion/Runner'
-import ReplayRunner from '../motion/ReplayRunner'
+import ReplayRunner, { GhostIceFilter } from '../motion/ReplayRunner'
 import { ReplayStart } from '../motion/replayClock'
 import RouteTrace from '../RouteTrace'
 import { Celebration, primeStadium } from './Celebration'
@@ -196,17 +196,7 @@ function Pacer({userId,opponent,...frame}:DemoFrame & {userId?:string,opponent?:
     '--demo-ice':ice?'url("#'+iceId+'")':undefined,
   } as React.CSSProperties}>
     <canvas ref={canvas}/>
-    {/* Apply the stadium's blue palette to the simulated double only.
-        Preserve luminance detail, alpha, the runner's own kit and the floor. */}
-    {ice&&<svg width="0" height="0" style={{position:'absolute'}} focusable="false">
-      <defs><filter id={iceId} colorInterpolationFilters="sRGB">
-        <feColorMatrix type="matrix" values="
-          .27 .90 .09 0 -.13
-          .23 .77 .08 0  .25
-          .14 .46 .05 0  .64
-           0   0   0  1   0"/>
-      </filter></defs>
-    </svg>}
+    {ice&&<GhostIceFilter id={iceId}/>}
     {look&&frame.stadium&&substitute==='motion'&&<LanePaint center={meters+leadM/2} finish={offset} distance={frame.distance}/>}
     {local&&look&&<LocalPacer sheetOnly={sheetOnly} ghost stadium={frame.stadium} distance={frame.distance} still={still} look={opponent??look} offset={gap} meters={still?backPose:rival}/>}
     {local&&!look&&<span className="st-profile-marker"/>}
