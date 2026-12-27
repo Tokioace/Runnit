@@ -767,6 +767,37 @@ test('an exact Solo reference or local replay keeps the final split precise with
   }
 })
 
+test('a confirmed Ghost keeps both training times and the exact final gap without changing duels',t=>{
+  const run=timeMs=>({timeMs,points:[0,12,24,36,48,60].map(m=>({ms:Math.round(timeMs*m/60),m}))})
+  for(const [ms,rivalMs,mine,theirs,lead] of [
+    [8011,8122,'8,011 s','8,122 s','Du +111 ms'],
+    [8011,9122,'8,011 s','9,122 s','Du +1,111 s'],
+    [9122,8011,'9,122 s','8,011 s','Ghost +1,111 s'],
+    [8000,8011,'8,00 s','8,011 s','Du +11 ms'],
+    [8011,9011,'8,011 s','9,011 s','Du +1,00 s'],
+    [8011,8011,'8,011 s','8,011 s','Zeitgleich']
+  ]){
+    const own=run(ms),ghost=run(rivalMs)
+    const props={mode:'ghost',ms,points:own.points,ghost,preciseTraining:true}
+    const html=render(t,props)
+    assert.ok(html.includes('<small>60 m</small><span>'+mine+'</span>'))
+    assert.ok(html.includes('title="Du · Zieleinlauf bei '+mine+'"'))
+    assert.ok(html.includes('title="Ghost · Zieleinlauf bei '+theirs+'"'))
+    const pair=replayComparison(60,own,ghost)
+    const elapsed=pair.durationMs,frame=pair.at(elapsed)
+    const lanes=renderToStaticMarkup(h(PairLane,{mode:'ghost',training:true,pair,frame,elapsed,
+      expanded:false,distance:60,ownMs:ms,rivalMs}))
+    assert.deepEqual([...lanes.matchAll(/<b>([^<]+)<\/b>/g)].map(m=>m[1]),[theirs,mine])
+    assert.equal(comparisonLabel(pair,frame,elapsed,'Ghost',true),lead)
+    if(ms===8011&&rivalMs===9122){
+      const duel=render(t,{...props,mode:'duel'})
+      assert.ok(duel.includes('<small>60 m</small><span>8,01 s</span>'))
+      assert.ok(duel.includes('title="Rivale · Zieleinlauf bei 9,12 s"'))
+      assert.equal(comparisonLabel(pair,frame,elapsed,'Rivale'),'Du +1,11 s')
+    }
+  }
+})
+
 test('a confirmed close duel keeps its finish precision with no shared trace or after revocation',t=>{
   for(const [ms,rivalMs,mine,other] of [[8004,8015,'8,004','8,015'],[8015,8004,'8,015','8,004'],
     [10004,11015,'10,004','11,015'],[11015,10004,'11,015','10,004']]){

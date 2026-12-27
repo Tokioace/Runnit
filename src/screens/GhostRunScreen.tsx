@@ -1337,6 +1337,7 @@ export default function GhostRunScreen({ auth, shared, comparison, selectSolo }:
   const savedToAccount = saveStatus === 'saved' && !localOnly;
   const soloReceipt = accountResult && savedToAccount && mode === 'solo' && !interrupted && !summary?.interrupted;
   const preciseSolo=soloReceipt && preciseTrainingTime(summary.elapsed_ms,solo?.ms);
+  const privateGhost=accountResult && savedToAccount && mode==='ghost' && !shared && !interrupted && !summary?.interrupted;
   const completeTrace = !!recorded && recorded.timeMs === summary?.elapsed_ms && !interrupted && !summary?.interrupted;
   const stoppedReport = street && phase === 'stopped';
   const exportAction = (
@@ -1527,7 +1528,7 @@ export default function GhostRunScreen({ auth, shared, comparison, selectSolo }:
             {accountResult && summary?.elapsed_ms != null && (
               <AccountSprintFinish userId={user.id} mode={mode} distance={target} ms={summary.elapsed_ms}
                 comparisonMs={solo?.ms} withoutSave={!saveToAccount && saveStatus==='idle'}
-                ghostMs={rival?.timeMs} completeTrace={completeTrace} interrupted={interrupted || !!summary.interrupted}
+                ghostMs={rival?.timeMs} privateGhost={privateGhost} completeTrace={completeTrace} interrupted={interrupted || !!summary.interrupted}
                 peakMps={speedPeak.current === null ? null : summary.max_speed_mps}
                 steps={summary.motion_samples ? summary.steps_count : null} motionGaps={summary.motion_gaps}
                 savedToAccount={savedToAccount} saving={saveStatus==='saving'} sound={soundEnabled} guardExit={guardFinishExit} reset={reset}/>
@@ -1583,6 +1584,7 @@ export default function GhostRunScreen({ auth, shared, comparison, selectSolo }:
                     <CheckCircle2 size={20} aria-hidden/>
                     {target} m · {showSummary.elapsed_ms === null ? 'Abgebrochen' : preciseSolo
                       ? comparisonClock(true)(showSummary.elapsed_ms) : trainingTime(showSummary.elapsed_ms)}
+                    {soloReceipt && solo && solo.ms!==showSummary.elapsed_ms && <small aria-hidden="true">Nächstes Solo</small>}
                   </div>}
                 {saveStatus === 'error' && <button type="button" className="race-arcade-danger-link" onClick={() => { void saveSummary(showSummary, true); }}>SPEICHERN ERNEUT VERSUCHEN</button>}
                 {accountResult && savedToAccount && !shared && !interrupted && !showSummary.interrupted &&
@@ -1593,7 +1595,8 @@ export default function GhostRunScreen({ auth, shared, comparison, selectSolo }:
                       else guardFinishExit(event);
                     }}/>}
                 {accountResult && user && recorded && !interrupted && (localOnly || saveStatus === 'saved') && showSummary.elapsed_ms !== null &&
-                  <AccountReplay userId={user.id} distance={target} ms={showSummary.elapsed_ms} mode={mode} run={recorded} preciseSolo={preciseSolo}
+                  <AccountReplay userId={user.id} distance={target} ms={showSummary.elapsed_ms} mode={mode} run={recorded}
+                    preciseSolo={preciseSolo} privateGhost={privateGhost}
                     ghost={mode === 'ghost' && !shared && completeTrace
                       ? replayOpponent(user.id, target, user.sessionSignal, opponent) : undefined}/>}
                 {!stoppedReport && exportAction}

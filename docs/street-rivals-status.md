@@ -4,6 +4,12 @@ Stand 27. Dezember 2026 · Einstieg und Kontoverlauf · Branch `experiment/runni
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Vom Ziel zum nächsten Solo
+
+In den [Aufnahmen von f16e2c85](https://github.com/Tokioace/Runnit/actions/runs/52036745010/artifacts/17947865206) war nach der ersten bestätigten Solo-Zeit „Nochmal“ grün hervorgehoben. Diese Taste löschte den Vergleich. Sie heißt jetzt „Freies Solo“. „Zeit übernehmen“ wird als Hauptaktion hervorgehoben, wenn genau ein Ziel verfügbar ist. Bei zwei verschiedenen Zeiten bleiben beide gleichwertig. Im kurzen Hochformat steht die Überschrift beim vorhandenen Speicherbeleg. Der Beleg bleibt gegen Doppeltipps geschützt.
+
+Beim Wechsel vom bestätigten privaten Ghost-Lauf zum Solo konnte die Zieltafel 8,01 s zeigen, obwohl der Vergleich 8,011 s übernahm. Die Zieltafel, die Zeitkarte und beide Zieleinläufe im Replay zeigen die gespeicherten Trainingszeiten jetzt mit den bedeutenden Nachkommastellen. Diese Anzeige sagt nichts über die Genauigkeit der Ortung aus. Die [Bedienprobe](street-qa.md#vom-ziel-zum-nächsten-solo) arbeitet mit simulierten Läufen. Ob sich die Nutzung dadurch ändert, bleibt offen.
+
 ## Von der Revanche zum Check-in
 
 Die [Aufnahme der verschickten Anfrage auf 9356a67b](https://github.com/Tokioace/Runnit/actions/runs/52033056608/artifacts/17944299209) zeigte auf 320 × 568 nur den Anfang der Standortinformation. Einladung und Zusage nutzen auf niedrigen Bildschirmen jetzt den kompakten Kopf des Check-ins. Die Schrift der Startzeiten bleibt gleich groß. Die [Browserprobe](street-qa.md#von-der-revanche-zum-check-in) kontrolliert den Kalenderlink auch bei vier Vorschlägen.

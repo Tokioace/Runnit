@@ -372,7 +372,8 @@ export async function inspectFinishJumps(theater,ownMs,rivalMs,mode){
   const touch=await page.evaluate(()=>navigator.maxTouchPoints>0)
   const times=[ownMs,rivalMs]
   const names=['Du',mode==='ghost'?'Ghost':'Rivale']
-  const display=duelComparison(ownMs,rivalMs)
+  const exact=t=>(t/1000).toFixed(t%10?3:2).replace('.',',')+' s'
+  const display=mode==='ghost'?{mine:exact(ownMs),rival:exact(rivalMs)}:duelComparison(ownMs,rivalMs)
   assert.notEqual(ownMs,rivalMs)
   assert.equal(await lane.getByRole('button').count(),2)
   try{
@@ -494,6 +495,10 @@ export async function inspectFinishJumps(theater,ownMs,rivalMs,mode){
         assert.equal(Number(await time.inputValue()),times[i])
         assert.equal(await jump.getAttribute('aria-current'),'time')
         assert.equal(await theater.locator('.st-clock b').textContent(),i?display.rival:display.mine)
+        if(mode==='ghost'){
+          assert.equal(await jump.locator('b').textContent(),exact(times[i]))
+          assert.ok((await time.getAttribute('aria-valuetext')).startsWith(exact(times[i])+' · '))
+        }
         for(const [j,side] of ['own','rival'].entries()){
           const row=lane.locator('[data-side='+side+']')
           const m=Number(await row.getAttribute('data-m'))

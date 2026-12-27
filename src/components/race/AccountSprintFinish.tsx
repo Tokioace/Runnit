@@ -13,6 +13,7 @@ import ResultCard from '../../street/ui/ResultCard';
 type Props = {
   userId:string; mode:'solo'|'ghost'; distance:SprintDistance; ms:number;
   completeTrace:boolean; ghostMs?:number; comparisonMs?:number; withoutSave?:boolean; interrupted:boolean;
+  privateGhost?:boolean;
   peakMps:number|null; steps:number|null; motionGaps:number; saving:boolean; savedToAccount:boolean; sound:boolean;
   guardExit:React.MouseEventHandler<HTMLAnchorElement>; reset:()=>void;
 };
@@ -49,7 +50,7 @@ export function CompareTraining({distance,ms,comparisonMs,selectSolo,guardExit}:
 
 // A completed training time is independent of account storage. A Ghost
 // comparison additionally requires an uninterrupted trace for this run.
-export default function AccountSprintFinish({userId,mode,distance,ms,completeTrace,ghostMs,comparisonMs,withoutSave,
+export default function AccountSprintFinish({userId,mode,distance,ms,completeTrace,ghostMs,comparisonMs,withoutSave,privateGhost,
   interrupted,peakMps,steps,motionGaps,saving,savedToAccount,sound,guardExit,reset}:Props) {
   const opponent=mode==='ghost' && !interrupted && completeTrace &&
     Number.isSafeInteger(ghostMs) && ghostMs>0 ? ghostMs : null;
@@ -60,7 +61,11 @@ export default function AccountSprintFinish({userId,mode,distance,ms,completeTra
   const reference=mode==='solo' && (savedToAccount || (withoutSave && completeTrace)) && !saving && !interrupted &&
     Number.isSafeInteger(comparisonMs) && comparisonMs>0 && Number.isSafeInteger(ms) && ms>0 ? comparisonMs : null;
   const confirmedSolo=mode==='solo' && savedToAccount && !saving && !interrupted;
-  const time=confirmedSolo || reference!==null
+  const freeSolo=confirmedSolo || reference!==null;
+  // A confirmed Ghost can become the next Solo target. Display the same
+  // saved measurement on the result, on the card and on that target.
+  const time=privateGhost && mode==='ghost' && savedToAccount && !saving && !interrupted
+    ? trainingTime : freeSolo
     ? comparisonClock(preciseTrainingTime(ms,reference ?? undefined)) : comparisonSeconds(ms,opponent);
   const change=reference===null ? 0 : Math.abs(ms-reference);
   const margin=delta<10 ? delta+' ms' : time(delta);
@@ -86,7 +91,7 @@ export default function AccountSprintFinish({userId,mode,distance,ms,completeTra
   },[opponent,win,sound,delta]);
 
   return <div>
-    <section className="st-result" data-podium={kind}>
+    <section className="st-result" data-podium={kind} data-confirmed-solo={confirmedSolo||undefined}>
       <FinishHero mode={mode==='ghost'?'Ghost':'Solo'} distance={distance} label="Training"
         heading={heading} time={time(ms)} focus={focus} win={win} compared={opponent!==null}>
         {kind && <Celebration kind={kind} userId={userId} repeatable race sound={sound}/>}
@@ -102,8 +107,8 @@ export default function AccountSprintFinish({userId,mode,distance,ms,completeTra
         {!interrupted && <ResultCard training event={mode.toUpperCase()+'  /  '+distance+' M'}
           art={mode==='solo'?'skyline-sprint':opponent!==null && !win?'duel':'finish'} time={time(ms)}/>}
         <button type="button" className="aero-cta" disabled={saving} onClick={reset}
-          aria-description={reference!==null?'Ohne Vergleichszeit vorbereiten':undefined}>
-          <RotateCcw size={16} aria-hidden/>{reference!==null?'Freies Solo':'Nochmal'}
+          aria-description={freeSolo?'Ohne Vergleichszeit vorbereiten':undefined}>
+          <RotateCcw size={16} aria-hidden/>{freeSolo?'Freies Solo':'Nochmal'}
         </button>
       </div>
     </section>

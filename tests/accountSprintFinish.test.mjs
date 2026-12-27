@@ -124,6 +124,9 @@ test('first confirmed Solo and the next reference agree before any earlier run i
     for(const [ms,shown] of [[7159,'7,159 s'],[7160,'7,16 s'],[9999,'9,999 s'],[10001,'10,001 s']]){
       const html=render({distance,ms,savedToAccount:true})
       const link=render({distance,ms,selectSolo:()=>{}},CompareTraining)
+      assert.match(html,/data-confirmed-solo="true"/)
+      assert.match(html,/aria-description="Ohne Vergleichszeit vorbereiten"[^>]*>.*Freies Solo/)
+      assert.doesNotMatch(html,/Nochmal/)
       assert.ok(html.includes('Im Ziel</h2><b>'+shown+'</b>'))
       assert.ok(link.includes('<strong>'+shown+'</strong>'))
       assert.doesNotMatch(html,/class="st-gap"/)
@@ -235,6 +238,27 @@ test('the pinned Ghost keeps its exact training time while the moving clock stay
     assert.doesNotMatch(html,/st-solo-reference|8,999 s/)
     assert.ok(html.includes('0:06,23'))
     assert.ok(!html.includes('s vorn')&&!html.includes('s zurück'))
+  }
+})
+test('only confirmed private Ghost finishes carry the exact measurement to the next Solo',()=>{
+  for(const [ms,ghostMs,own,rival,gap] of [
+    [8011,8122,'8,011 s','8,122 s','0,111 s Vorsprung'],
+    [8011,9122,'8,011 s','9,122 s','1,111 s Vorsprung'],
+    [9122,8011,'9,122 s','8,011 s','1,111 s Rückstand'],
+    [8000,8011,'8,00 s','8,011 s','0,011 s Vorsprung'],
+    [8011,8011,'8,011 s','8,011 s','Auf die Millisekunde gleich']
+  ]){
+    const props={mode:'ghost',ms,ghostMs,savedToAccount:true,privateGhost:true}
+    const html=render(props)
+    assert.ok(html.includes('</h2><b>'+own+'</b>'))
+    assert.ok(html.includes('<b>'+rival+'</b>')&&html.includes(gap))
+    assert.match(html,/Nochmal/)
+    assert.doesNotMatch(html,/data-confirmed-solo|Freies Solo/)
+    assert.ok(render({ms,selectSolo:()=>{}},CompareTraining).includes('<strong>'+own+'</strong>'))
+  }
+  for(const change of [{privateGhost:false},{savedToAccount:false},{saving:true},{interrupted:true}]){
+    const html=render({mode:'ghost',ms:8011,ghostMs:9122,savedToAccount:true,privateGhost:true,...change})
+    assert.ok(html.includes('</h2><b>8,01 s</b>'))
   }
 })
 test('Ghost finish distinguishes ties and sub-centisecond leads, and awards no win on a draw',()=>{

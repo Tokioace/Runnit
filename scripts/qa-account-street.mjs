@@ -1,6 +1,6 @@
 // node scripts/qa-account-street.mjs dist /tmp/account-street
 // Production entry, synthetic sessions, intercepted HTTP only. No live map or routing service.
-import { comparisonSeconds, trainingTime } from '../src/lib/raceTimeDisplay.ts'
+import { trainingTime } from '../src/lib/raceTimeDisplay.ts'
 import { teamLook } from '../src/street/motion/studio/teamLook.ts'
 import { inspectFinishJumps, inspectLiveLead } from './qa-account-duel.mjs'
 import { createDistrict } from './street-qa-district.mjs'
@@ -1570,7 +1570,7 @@ function validTraining(run,distance){
 
 // The share dialog covers both live lanes without hiding the document.
 // Observe their actual WebGL draws, not the card encoder or the confetti.
-async function inspectCardPause(page,panel){
+async function inspectCardPause(page,panel,finishTime){
   const play=panel.getByRole('button',{name:'Replay starten',exact:true})
   const card=page.getByRole('dialog',{name:'Deine Zeitkarte',exact:true})
   const share=page.locator('[data-sprint=finished] .st-result').getByRole('button',{name:'Karte teilen',exact:true})
@@ -1620,6 +1620,7 @@ async function inspectCardPause(page,panel){
     const frozen=await read()
     assert.ok(frozen.live&&!frozen.playing&&frozen.time>0&&frozen.time<frozen.end)
     await card.locator('img').waitFor()
+    assert.ok((await card.locator('img').getAttribute('alt')).includes(finishTime))
     await page.waitForTimeout(500)
     assert.deepEqual(await read(),frozen,'Replay advanced behind the time card')
     await card.getByRole('button',{name:'Zeitkarte schließen'}).tap()
@@ -1648,7 +1649,7 @@ async function inspectGhostPair(page,best,ms){
   await panel.scrollIntoViewIfNeeded()
   await small.nth(1).waitFor({timeout:15000})
   await verifyGhostProfiles(small,192)
-  await inspectCardPause(page,panel)
+  await inspectCardPause(page,panel,trainingTime(best))
   const requests=[]
   const monitor=req=>{
     const path=new URL(req.url()).pathname
@@ -1767,6 +1768,10 @@ async function inspectSavedTraining(page,training,seed,step){
           const stats=result.locator('.st-metrics:has(.st-finish-cup)')
           assert.ok(await stats.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.getBoundingClientRect().right<=innerWidth))
           await captureGhost(page,'aero-finish-'+width)
+          // No automatic tap or scroll before measuring the first view.
+          const clearance=await repeat.last().evaluate(el=>innerHeight-el.getBoundingClientRect().bottom)
+          step('Solo targets at '+width+'px clear the first view by '+clearance+'px')
+          assert.ok(clearance>=8,'Both comparison targets should fit below the receipt')
         }
       }
     }finally{await page.setViewportSize(viewport)}
@@ -2373,8 +2378,9 @@ async function inspectSavedTraining(page,training,seed,step){
   await page.waitForFunction(([k,t])=>JSON.parse(localStorage.getItem(k))?.timeMs===t,[key,best])
   assert.equal(await page.evaluate(()=>window.watches.size),0)
   const result=page.locator('[data-sprint=finished] .st-result')
-  const time=comparisonSeconds(best,ms)
+  const time=t=>(t/1000).toFixed(t%10?3:2).replace('.',',')+' s'
   assert.equal(await result.locator('.st-verdict h2').textContent(),'Sieg!')
+  assert.equal(await result.locator('.st-verdict b').textContent(),time(best))
   assert.deepEqual(await result.locator('.st-split b').allTextContents(),[time(best),time(ms)])
   // Keep the celebration behind the result and entirely inside the photo.
   const confetti=result.locator('header > canvas.sr-confetti[data-event=win]')
@@ -2408,6 +2414,9 @@ async function inspectSavedTraining(page,training,seed,step){
   })
   await captureResult('ghost')
   await checkRepeat('ghost',best)
+  assert.equal(await page.locator('.account-replay .st-cuts button:last-child span').textContent(),time(best))
+  assert.equal(await repeat.locator('strong').textContent(),time(best))
+  step('Ghost result, split and next Solo show '+time(best))
   step('Ghost comparison and time card')
   await inspectGhostPair(page,best,ms)
   await page.emulateMedia({reducedMotion:'reduce'})
@@ -2490,6 +2499,27 @@ async function inspectSavedTraining(page,training,seed,step){
   assert.equal(await page.locator('[data-sprint=finished] .st-verdict b').textContent(),selected)
   assert.equal(await page.locator('.runnit-ghost-finish .account-replay .st-cuts button:last-child span').textContent(),selected)
   assert.equal(await repeat.locator('strong').textContent(),selected)
+  const free=result.getByRole('button',{name:/^Freies Solo$/i})
+  assert.equal(await free.getAttribute('aria-description'),'Ohne Vergleichszeit vorbereiten')
+  assert.equal(await result.getByRole('button',{name:/^Nochmal$/i}).count(),0)
+  await free.tap({trial:true})
+  const firstViewport=page.viewportSize()
+  try{
+    await page.setViewportSize({width:320,height:568})
+    await result.locator('header').evaluate(async el=>{
+      el.scrollIntoView({block:'start',behavior:'instant'})
+      await document.fonts.ready
+      await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
+    })
+    await captureGhost(page,'aero-first-solo-320')
+    for(const action of [free,repeat]){
+      assert.ok(await action.evaluate(el=>{
+        const b=el.getBoundingClientRect()
+        return b.width>=44 && b.height>=44 && b.top>=0 && b.bottom+8<=innerHeight &&
+          el.scrollWidth<=el.clientWidth+1 && el.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))
+      }),'Both the free Solo and the measured target must be directly reachable')
+    }
+  }finally{await page.setViewportSize(firstViewport)}
   await repeat.evaluate(async el=>{
     await document.fonts.ready
     el.scrollIntoView({block:'center',behavior:'instant'})
@@ -2573,6 +2603,46 @@ async function inspectSavedTraining(page,training,seed,step){
   assert.equal(training.posts,4)
   assert.equal(runs.length,3)
   console.log('Solo comparison after 50 m finish',selected,'interrupted during run, original Ghost kept, GPS stopped, no extra write')
+
+  // Reopen only the saved 50 m result. Neither deliberate choice should
+  // copy a time into navigation state, acquire GPS or submit a new result.
+  step('Keep the original 50 m target after a different confirmed Solo')
+  async function carryOriginal50(link,posts,gpsCount){
+    async function checkIdle(path){
+      assert.equal(page.url(),origin+path+'?mode=solo&distance=50')
+      assert.deepEqual(await page.evaluate(()=>[history.state?.usr,window.gpsRequests,window.watches.size]),[null,gpsCount,0])
+      assert.equal(training.posts,posts)
+    }
+    await link.tap()
+    assert.equal(await chosen.textContent(),'Vergleich · '+selected)
+    await checkIdle('/races')
+    await page.locator('.sr-race-setup a.aero-cta').tap()
+    await releaseSensors.waitFor()
+    assert.equal(await page.locator('[data-sprint=idle] .st-personal-time strong').textContent(),selected)
+    await checkIdle('/ghost-run')
+  }
+  await page.goto(origin+'/stats?distance=50')
+  assert.equal(await page.locator('#history-feature-time b').textContent(),selected)
+  await carryOriginal50(page.getByRole('link',{name:'Zeit übernehmen',exact:true}),4,0)
+  await page.evaluate(()=>{window.ghostSpeed=11})
+  await page.getByRole('checkbox',{name:'Privat im Konto speichern'}).check()
+  await releaseSensors.tap()
+  await startSolo()
+  await active.waitFor({timeout:15000})
+  assert.equal(await active.locator('.st-solo-reference strong').textContent(),selected)
+  training.keepTarget50=true
+  const next50=page.getByRole('group',{name:'Nächstes Solo über 50 m'})
+  await next50.waitFor({timeout:20000})
+  assert.equal(training.posts,5)
+  assert.equal(runs.length,4)
+  const latest50=trainingTime(runs[0].elapsed_ms)
+  assert.notEqual(latest50,selected)
+  assert.deepEqual(await next50.locator('a strong').allTextContents(),[selected,latest50])
+  assert.equal(await page.locator('.account-save-receipt').count(),0)
+  await captureGhost(page,'aero-next-solo-50')
+  const keep50=next50.getByRole('link',{name:'Ziel behalten '+selected+' für das nächste Solo über 50 m',exact:true})
+  await carryOriginal50(keep50,5,await page.evaluate(()=>window.gpsRequests))
+  step('Kept '+selected+' instead of '+latest50+' through 50 m preparation')
 }
 
 const browser = await chromium.launch({executablePath:process.env.STREET_QA_BROWSER,args:['--enable-unsafe-swiftshader']})
@@ -2625,7 +2695,7 @@ try {
         if(req.method()==='POST'){
           training.posts++
           const run=req.postDataJSON()
-          const expected=training.posts<=2 ? 100 : training.repeat50 && training.posts<=4 ? 50 : null
+          const expected=training.posts<=2 ? 100 : training.repeat50 && training.posts<=(training.keepTarget50?5:4) ? 50 : null
           if(req.headers()['x-client-info']!=='runnit/sprint-60-v1'||!expected||
               !validTraining(run,expected)||!run.id||runs.some(row=>row.id===run.id)){
             errors.push('Unexpected training summary')

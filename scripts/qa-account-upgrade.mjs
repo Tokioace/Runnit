@@ -297,10 +297,7 @@ try {
     const ms=row.elapsed_ms
     const solo=writes[0].elapsed_ms
     const difference=mode==='ghost'?ms-solo:0
-    const precise=mode==='solo' ? ms%10!==0 : difference!==0 && (Math.abs(difference)<10 ||
-      Math.abs(Math.round(ms/10)-Math.round(solo/10))!==Math.round(Math.abs(difference)/10))
-    const clock=value=>(precise
-      ? (value/1000).toFixed(3) : (Math.round(value/10)/100).toFixed(2)).replace('.',',')+' s'
+    const clock=value=>(value/1000).toFixed(value%10?3:2).replace('.',',')+' s'
     const verdict=mode==='solo'?'Im Ziel':difference<0?'Sieg!':difference>0?'Niederlage':'Gleichstand'
     const badge=page.locator('[data-sprint=finished] .runnit-ghost-top .runnit-ghost-beta')
     assert.ok(await badge.isVisible())
@@ -371,7 +368,7 @@ try {
     assert.equal(diagnostic.target_distance_m,distance)
     assert.ok(diagnostic.gps.some(sample=>sample.decision==='accepted'))
     assert.doesNotMatch(JSON.stringify(diagnostic),/latitude|longitude|user_id|AeroPilot/i)
-    if(mode==='solo')return clock(ms)
+    return clock(ms)
   }
   await page.goto(origin+'/home')
   await page.locator('.sr-home[aria-busy=false]').waitFor()
@@ -448,15 +445,15 @@ try {
     assert.equal(confirmed,1)
     const saved=writes.length
     assert.equal(saved,mode==='solo'?1:2)
-    const soloTime=await inspectFinish(mode,row)
+    const finishTime=await inspectFinish(mode,row)
     assert.equal(writes.length,saved,'Preview and export must not resubmit the run')
-    await inspectAccountReplay(page,row.elapsed_ms,distance,name=>capture(mode+'-'+name),false,undefined,undefined,soloTime)
+    await inspectAccountReplay(page,row.elapsed_ms,distance,name=>capture(mode+'-'+name),false,undefined,undefined,finishTime)
     assert.equal(writes.length,saved,'Playback must not resubmit a training run')
     assert.equal(confirmed,1)
     assert.deepEqual(errors,[])
     const profile=page.locator('.runnit-ghost-finish a[href="/profile"]')
     await profile.waitFor()
-    const again=page.getByRole('button',{name:/^Nochmal$/i})
+    const again=page.getByRole('button',{name:mode==='solo'?/^Freies Solo$/i:/^Nochmal$/i})
     await again.waitFor()
     if(mode==='solo')await profile.click()
     else {

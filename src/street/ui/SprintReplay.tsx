@@ -10,7 +10,7 @@ import RouteTrace from '../RouteTrace'
 import { atTime, type Progress, type Point } from '../geometry'
 import { formatRaceTime } from '../../lib/runnerHistory'
 import { isSprintDistance } from '../../lib/sprintDistance'
-import { comparisonClock, preciseDuelFinish, duelComparison, raceCentiseconds, formatRaceClock } from '../../lib/raceTimeDisplay'
+import { comparisonClock, preciseDuelFinish, duelComparison, raceCentiseconds, formatRaceClock, trainingTime, preciseTrainingTime } from '../../lib/raceTimeDisplay'
 import type { SprintGhost } from '../../lib/sprintGhost'
 import { matchesArt, profileLook, type Look } from '../motion/settings'
 import './timing.css'
@@ -73,12 +73,13 @@ function SprintLane({outfit,m,distance,progress,goTo,expanded,follow,ready,model
 const tempo=(value:number)=>String(value).replace('.',',')+'×'
 
 type Pair=NonNullable<ReturnType<typeof replayComparison>>
-export function comparisonLabel(pair:Pair,frame:ReturnType<Pair['at']>,elapsed:number,rival:string){
+export function comparisonLabel(pair:Pair,frame:ReturnType<Pair['at']>,elapsed:number,rival:string,training=false){
   // Keep the live gap in metres until both recorded finishes have passed.
   // Near the line a sub-decimetre gap must not turn a finish into a tie.
   if(elapsed>=pair.durationMs){
     if(!pair.winner)return 'Zeitgleich'
-    const {gap}=duelComparison(pair.firstFinishMs,pair.durationMs)
+    const delta=pair.durationMs-pair.firstFinishMs
+    const gap=training && delta>=1000?trainingTime(delta):duelComparison(pair.firstFinishMs,pair.durationMs).gap
     return (pair.winner==='own'?'Du':rival)+' +'+gap
   }
   if(elapsed>=pair.firstFinishMs&&pair.winner&&!frame.leader)
@@ -182,12 +183,17 @@ function ReplayTimeline({points,distance,ms,ghost,rivalLook,externalGhost,userId
   // the runner's finish split. A few milliseconds can decide the result.
   // The result can remain confirmed after sharing ends. Retain the
   // precision alone, never the other runner's track or longer duration.
-  const exact=mode==='duel' ? preciseFinish : (mode==='solo'||mode==='ghost') && preciseTraining
-  const pairTime=pair ? comparisonClock(preciseDuelFinish(pair.firstFinishMs,duration))
+  const trainingGhost=mode==='ghost' && !!preciseTraining
+  const exact=mode==='duel' ? preciseFinish : mode==='solo' && preciseTraining
+  const pairTime=trainingGhost ? comparisonClock(preciseTrainingTime(duration,firstFinishMs))
+    : pair ? comparisonClock(preciseDuelFinish(pair.firstFinishMs,duration))
     : exact ? comparisonClock(true) : null
   // Reserve a stable width through the finish, even across 9,999 → 10,000.
   const longClock=pairTime&&pairTime(duration).length>=8
-  const clockTime=pairTime&&elapsed>0?pairTime(elapsed):replayTime(elapsed)
+  // Keep the moving clock stable. At either recorded finish show exactly
+  // the value on that runner's time card, including significant milliseconds.
+  const clockTime=trainingGhost && (elapsed===firstFinishMs || elapsed===duration)
+    ? trainingTime(elapsed) : pairTime&&elapsed>0?pairTime(elapsed):replayTime(elapsed)
   const launch=useMemo(()=>canExpand&&points?replayLaunch(points):undefined,[canExpand,points])
   const stops=useMemo(()=>onCourse&&points?courseStops(points,distance,ms):[],[onCourse,points,distance,ms])
   const splits=useMemo(()=>onCourse||!points||points.length<2?[]:replaySplits(points,distance,ms),[onCourse,points,distance,ms])
@@ -232,7 +238,7 @@ function ReplayTimeline({points,distance,ms,ghost,rivalLook,externalGhost,userId
   const course=onCourse?courseReplayFrame(points,stops,elapsed):null
   const m=course?.m??frame?.ownM??launch?.metersAt(elapsed)??atTime(points,elapsed)
   const progress=lanePosition(m,distance,elapsed>=ms)
-  const position=pair&&frame?comparisonLabel(pair,frame,elapsed,rivalLabel):canExpand?progress.label:course?.label??replayDistance(m)
+  const position=pair&&frame?comparisonLabel(pair,frame,elapsed,rivalLabel,trainingGhost):canExpand?progress.label:course?.label??replayDistance(m)
   const spokenPosition=canExpand&&!pair?progress.spoken:position
   const jump=(time:number)=>{
     toggle(false)
@@ -285,13 +291,14 @@ function ReplayTimeline({points,distance,ms,ghost,rivalLook,externalGhost,userId
         </button>)}
       </div>}
     </>:<>
-      {pair&&frame&&ghost?<PairLane externalGhost={externalGhost} rivalLook={rivalLook} frame={frame} model={model} ready={ready} expanded={expanded>0} outfit={outfit} distance={distance}
+      {pair&&frame&&ghost?<PairLane training={trainingGhost} externalGhost={externalGhost} rivalLook={rivalLook} frame={frame} model={model} ready={ready} expanded={expanded>0} outfit={outfit} distance={distance}
         goTo={jumpDistance} jumpToTime={jump} mode={mode==='duel'?'duel':'ghost'} pair={pair} elapsed={elapsed} ownMs={ms} rivalMs={ghost.timeMs}/>:
         <SprintLane model={model} ready={ready} follow={canExpand&&!expanded} expanded={expanded>0} outfit={outfit} m={m} distance={distance} progress={progress} goTo={jumpDistance}/>}
       <div className="st-cuts" aria-label="Zur Zwischenzeit springen" role="group">
         {splits.map((split,index)=>{
           const next=splits[index+1]
-          const time=pairTime&&split.m===distance?pairTime(split.time):replayTime(split.time)
+          const time=pairTime&&split.m===distance
+            ? (trainingGhost?trainingTime(split.time):pairTime(split.time)) : replayTime(split.time)
           return <button key={index} onClick={()=>jump(split.time)} data-time-chars={time.length}
             aria-current={elapsed>=split.time&&(!next||elapsed<next.time)?'step':undefined}>
             <small>{String(split.m).replace('.',',')} m</small>

@@ -1,7 +1,7 @@
 import type {PairAssets} from '../motion/studio/athleteSource'
 import {useMemo, useRef, type CSSProperties, type KeyboardEvent} from 'react'
 import {Flag} from 'lucide-react'
-import {duelComparison} from '../../lib/raceTimeDisplay'
+import {duelComparison,trainingTime} from '../../lib/raceTimeDisplay'
 import type {ReplayStart} from '../motion/replayClock'
 import type {replayComparison} from '../motion/replayComparison'
 import ReplayRunner from '../motion/ReplayRunner'
@@ -20,6 +20,7 @@ type Props={
   goTo:(m:number)=>void
   jumpToTime:(ms:number)=>void
   mode:'ghost'|'duel'
+  training?:boolean
   pair:Pair
   frame:ReturnType<Pair['at']>
   elapsed:number
@@ -71,7 +72,7 @@ function view(distance:number,pair:Pair,frame:Props['frame']){
   return {middle,own:pair.winner==='own'?line:behind,rival:pair.winner==='rival'?line:behind}
 }
 
-export default function PairLane({model,ready,expanded,outfit,rivalLook:shared,externalGhost,distance,goTo,jumpToTime,mode,pair,frame,elapsed,ownMs,rivalMs}:Props){
+export default function PairLane({model,ready,expanded,outfit,rivalLook:shared,externalGhost,distance,goTo,jumpToTime,mode,pair,frame,elapsed,ownMs,rivalMs,training}:Props){
   const assets=useMemo<PairAssets>(()=>new Map(),[pair,expanded])
   const rivalLook=replayRival(mode,outfit,shared,externalGhost)
   const positions=view(distance,pair,frame)
@@ -82,7 +83,9 @@ export default function PairLane({model,ready,expanded,outfit,rivalLook:shared,e
     Math.max(0,distance-Math.max(frame.ownM,frame.rivalM))/8):0
   const zoom=1+.17*space*space*(3-2*space)
   const finishX=pair.winner==='rival'?positions.rival:positions.own
-  const times=duelComparison(ownMs,rivalMs)
+  const times=mode==='ghost' && training
+    ? {mine:trainingTime(ownMs),rival:trainingTime(rivalMs)}
+    : duelComparison(ownMs,rivalMs)
   const own=lanePosition(frame.ownM,distance,elapsed>=ownMs)
   const rival=lanePosition(frame.rivalM,distance,elapsed>=rivalMs)
   // A finished lane stays at max while the other runner is still moving.

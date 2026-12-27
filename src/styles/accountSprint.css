@@ -77,13 +77,19 @@
   background:linear-gradient(90deg,var(--aero-lime),#faffcf 38%,var(--aero-lime) 77%,
     transparent 77% 81%,var(--aero-lime) 81% 90%,transparent 90% 94%,var(--aero-lime) 94%);
 }
-/* Recolour only when both targets are present. Keep the retry and receipt hit areas fixed. */
-[data-sprint=finished]:has(.st-next-solo) .st-duo > .aero-cta {
+/* Give a single Solo target the primary action colour. Paired targets stay equal. */
+[data-sprint=finished]:has(.st-result[data-confirmed-solo="true"]) .runnit-ghost-finish > .st-repeat-solo {
+  color:var(--aero-navy);font-weight:900;border-color:#faffcd;
+  background:var(--aero-press);text-shadow:0 1px 1px #fff8;
+  & :is(small,strong,svg) {color:inherit}
+  &:not(:focus-visible) {
+    box-shadow:inset 0 1px 1px white,inset 0 -3px 4px #63ad07b3,0 2px 3px #09193285,0 0 13px #b6ff1755;
+  }
+}
+[data-sprint=finished]:has(.st-repeat-solo) .st-result[data-confirmed-solo="true"] .st-duo > .aero-cta {
   color:white;border-color:#bdefff;text-shadow:0 1px 3px #03234b;
   background:linear-gradient(170deg,#8adfff,#1263a5 34%,#063665 76%,#2995d0);
-}
-[data-sprint=finished]:has(.st-next-solo) .st-duo > .aero-cta:not(:focus-visible) {
-  box-shadow:var(--aero-rim);
+  &:not(:focus-visible) {box-shadow:var(--aero-rim)}
 }
 .dark .account-fixes summary {line-height:1.25;padding:12px 0;cursor:pointer;color:#cff7ff}
 .dark .account-fixes p {text-align:left;font-size:.92rem;line-height:1.4}
@@ -110,4 +116,16 @@
   min-height:48px;color:var(--aero-lime);font-weight:800;
   background:linear-gradient(90deg,transparent,#043a56d9,transparent);
   border-block:1px solid #87e8fa55;font-variant-numeric:tabular-nums;
+}
+.account-save-receipt > small {display:none}
+/* Reuse the passive receipt's second line without shrinking either target. */
+@media (max-height:600px) and (orientation:portrait) {
+  .dark .runnit-ghost-finish .account-save-receipt:has(> small):has(+ .st-next-solo) {
+    flex-wrap:wrap;align-content:center;row-gap:1px;
+    & > small {
+      display:block;flex-basis:100%;text-align:center;
+      color:#c2f8ff;font:italic 800 .85rem/1.2 var(--aero-font);
+    }
+    & + .st-next-solo > small {display:none}
+  }
 }

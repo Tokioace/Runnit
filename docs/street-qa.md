@@ -1,5 +1,12 @@
 # Lokale Abnahme für Street Rivals
 
+## Vom Ziel zum nächsten Solo
+
+1. Nach dem ersten privat gespeicherten Solo „Freies Solo“ und „Zeit übernehmen“ vergleichen. Die erste Wahl öffnet die Vorbereitung ohne Vergleich. Die zweite führt mit der eigenen Messzeit zum selben Sprint. In `aero-first-solo-320` müssen beide Tasten ohne Scrollen erreichbar sein. Bei ausstehender Speicherung darf kein Ziel erscheinen.
+2. Auf 320 × 568 und 390 × 844 bei der bestätigten 100-m-Messung die Unterkante der zwei Ziele vor dem Scrollen prüfen. Mindestens 8 CSS-Pixel zum Rand lassen. Bei 125 % Schrift beide Ziele einzeln erreichen. Ein zweiter Tipp auf die Position der Speicherprüfung muss den passiven Beleg treffen. Bei direkter Bestätigung ohne Beleg die Überschrift über den Tasten prüfen.
+3. Nach dem unterbrochenen Folgelauf die einzelne 50-m-Zeit aus dem Verlauf übernehmen. Einen zweiten Lauf mit abweichender Messzeit speichern, „Ziel behalten“ antippen und die ursprüngliche Zeit in Rennwahl und Vorbereitung prüfen. Die Auswahl darf weder GPS anfordern noch einen weiteren Lauf schreiben. Keine Zeit in Adresse oder Navigationszustand.
+4. Beim privaten Ghost-Lauf die selbst gemessene Zeit in Zieltafel, Zeitkarte, Replay und nächstem Solo vergleichen. In der großen Ansicht zu beiden Zieleinläufen springen. Uhr, Regler und jeweilige Bahn müssen übereinstimmen. Bei 8,011 s gegen 9,122 s ergibt sich 1,111 s Vorsprung. Das 1v1 behält seine eigene Rundung. Die reale Bedienung mit VoiceOver und die Sensorprüfung bleiben Geräteaufgaben.
+
 ## Von der Revanche zum Check-in
 
 1. Die [Ansicht auf 32c2e47f](https://github.com/Tokioace/Runnit/actions/runs/52022802832/artifacts/17942305328) mit `aero-duel-rematch-320`, `-390` und `-440` vergleichen. Bei normaler Schrift mindestens 8 CSS-Pixel Platz zwischen der zweiten Hinweiszeile und der Navigation lassen. Bei 125 % Schrift müssen alle Bedienelemente nach dem Scrollen einzeln erreichbar bleiben.
