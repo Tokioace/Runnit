@@ -755,7 +755,7 @@ Im 100-m-Training die gerenderten Solo- und Ghost-Zielbilder bei 320 × 568 und 
 ## Gespeichertes Duell als Solo-Ziel
 
 1. Mit einem simulierten Konto für 50, 60 und 100 m jeweils den Verlauf frisch öffnen. Ein vollständiges 1v1 ohne freigegebene Spur wählen. Bei 9,015 s gegen 8,004 s muss „Meine Zeit schlagen“ 9,015 s anbieten. „Neues 1v1“ führt weiter zur Karte derselben Distanz.
-2. Die Taste bei 390 × 844, 844 × 390 und 320 × 568 sowie dort mit 125 % Schrift prüfen. Sie muss nach natürlichem Scrollen oberhalb der Navigation erreichbar sein. In der Rennwahl und Vorbereitung dieselbe Distanz, Solo und die eigene Zeit prüfen. Sensoren müssen inaktiv bleiben. Keine neuen Schreibvorgänge, keine Kennung oder Zeit in Adresse oder Navigationszustand.
+2. Vor jedem Scrollen bei 390 × 844, 440 × 956, 844 × 390 und 320 × 568 sowie dort mit 125 % Schrift prüfen. Der Zurückpfeil und alle fünf Filter brauchen jeweils mindestens 44 × 44 CSS-Pixel. Zwischen Filterleiste und Navigation mindestens vier Pixel frei halten. Die Solo-Taste muss mit der vollständigen Zeit sichtbar sein. In der Rennwahl und Vorbereitung dieselbe Distanz, Solo und die eigene Zeit prüfen. Sensoren müssen inaktiv bleiben. Keine neuen Schreibvorgänge, keine Kennung oder Zeit in Adresse oder Navigationszustand.
 3. Zweimal zurückgehen. In der Rennwahl muss das Vergleichsziel abgelaufen sein. Danach muss der ursprüngliche Verlauf erreichbar sein. Beim erneuten Laden, einer fremden Zeile oder einer archivierten Einzelzeit darf keine Duellzeit angeboten werden.
 4. Die Aufnahmen von `scripts/qa-account-history.mjs` im Artefakt `street-history-solo` auswerten. Auf dem iPhone mit echtem Konto das Wiederöffnen am Folgetag und einen Folgelauf separat prüfen.
 

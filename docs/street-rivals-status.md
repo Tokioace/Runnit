@@ -6,6 +6,8 @@ Stand 27. Dezember 2026 · Einstieg und Kontoverlauf · Branch `experiment/runni
 
 ## Gespeichertes Duell als Solo-Ziel
 
+Die [erste Probe](https://github.com/Tokioace/Runnit/actions/runs/52081666208/job/161039691615) bestand über alle drei Distanzen. In den [Aufnahmen](https://github.com/Tokioace/Runnit/actions/runs/52081666208/artifacts/17965335261) blieben die eigenen 9,015 s statt der gegnerischen 8,004 s bis zur Vorbereitung erhalten. Bei 125 % Schrift braucht der Zurückpfeil seinen vollen Platz. Auf kurzen Hochformaten kann das Zielfoto jetzt etwas Höhe für die Distanzfilter freigeben.
+
 Im angemeldeten Konto führt „Meine Rennen“ auch nach dem erneuten Öffnen eines vollständigen 1v1 über „Meine Zeit schlagen“ zum Solo. Die eigene Zeit bleibt auf die aktuelle Auswahl beschränkt. Die Taste braucht keine geteilte Laufspur. Bei einer archivierten Einzelzeit, während des Ladens, nach einem Lesefehler oder bei gesperrter Distanz fehlt sie. „Neues 1v1“ bleibt erreichbar. [Bedienprobe mit simuliertem Konto](street-qa.md#gespeichertes-duell-als-solo-ziel) und tatsächliche Wiederkehr an einem anderen Tag getrennt bewerten.
 
 ## Vom Duell zum eigenen Solo

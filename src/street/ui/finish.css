@@ -287,6 +287,7 @@
   text-shadow:0 2px 4px #00112a;
 }
 .dark .st-history-head :is(a,button) { width:44px; height:44px; display:grid; place-items:center; border-radius:16px; }
+.dark .account-history .st-history-head > button.aero-glass { flex-shrink:0; }
 .dark .st-history-head h1 { font-size:clamp(1.78rem,9.3vw,3rem); text-transform:uppercase; }
 .dark .st-history-head small { display:flex; align-items:center; gap:5px; font-size:.87rem; text-transform:uppercase; }
 .dark .st-history:has(.st-result) .st-history-head { min-height:0; flex-direction:row; justify-content:flex-start; gap:12px; }
@@ -361,6 +362,12 @@
   .dark .st-result { gap:5px; }
   .dark .st-result header { min-height:clamp(152px,25dvh,176px); }
   .dark .st-result .st-timeline { padding-block:5px; }
+}
+@media (orientation:portrait) and (max-height:600px) {
+  /* Let the photo give up space to enlarged labels before the dock covers a filter. */
+  .dark .account-history .st-result:has(> .duel-solo-goal) > header {
+    min-height:clamp(134px,calc(100dvh - var(--aero-bottom) - 18rem),152px);
+  }
 }
 @media (max-height:540px) {
   .dark .st-result header { min-height:134px; }

@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Auf `55469d5a` gelang der [Wechsel vom gespeicherten Duell zum Solo](https://github.com/Tokioace/Runnit/actions/runs/52081666208/job/161039691615) über 50, 60 und 100 m und zurück. Bei [320 × 568 und 125 % Schrift](https://github.com/Tokioace/Runnit/actions/runs/52081666208/artifacts/17965335261) erschien der Zurückpfeil schmal und die Navigation verdeckte den Filterrand. Nach der Korrektur die Größe der Taste und den Abstand der Filter vor jedem Scrollen in allen fünf Ansichten prüfen.
+
 Auf `b3d4dc85` bestanden im [Kartentest](https://github.com/Tokioace/Runnit/actions/runs/52076955501/job/161024460757) die Listen vor und nach dem Suchfehler bei 844 × 390 samt erneuter Suche. Die [beiden Bilder](https://github.com/Tokioace/Runnit/actions/runs/52076955501/artifacts/17962777566) gehören zu diesem Stand. Jetzt ein [gespeichertes Duell als Solo-Ziel](docs/street-qa.md#gespeichertes-duell-als-solo-ziel) über 50, 60 und 100 m ohne Replay öffnen, die eigene Zeit prüfen und zur Liste zurückkehren. Echte Wiederkehr und Messung am Gerät bleiben offen.
 
 Die [Aufnahme auf 33f6b804](https://github.com/Tokioace/Runnit/actions/runs/52073536752/job/161013662731) bestätigte die erreichbare Schaltfläche vor dem Bildschirmfoto. Bei `map-retry 844 recheck` griff nach 180 s die Zeitgrenze. Beide Listen jetzt direkt im Chromium-Fenster ohne Eingriff in Animationen aufnehmen. Zustand, Abmessungen, Trefffläche und erneute Suche prüfen. Die [50- und 100-m-Wechsel](https://github.com/Tokioace/Runnit/actions/runs/52073536752/job/161013662347) bestanden bei 15 Pixeln Gruppenabstand.

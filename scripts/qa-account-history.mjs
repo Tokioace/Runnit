@@ -486,7 +486,7 @@ try{
   async function captureSoloGoal(goal){
     const initial=await page.evaluate(()=>document.documentElement.style.fontSize)
     try{
-      for(const [width,height,large] of [[390,844],[844,390],[320,568],[320,568,true]]){
+      for(const [width,height,large] of [[390,844],[440,956],[844,390],[320,568],[320,568,true]]){
         await page.setViewportSize({width,height})
         await page.evaluate(async size=>{
           document.documentElement.style.fontSize=size
@@ -494,13 +494,28 @@ try{
           await document.fonts.ready
         },large?'125%':initial)
         await frame()
-        // Keep the finish in view, scrolling only enough to reach the link above the dock.
-        await goal.evaluate(el=>{
-          const dock=document.querySelector('.aero-base').getBoundingClientRect().top
-          scrollBy({top:Math.max(0,el.getBoundingClientRect().bottom-dock+8),behavior:'instant'})
-        })
-        await frame()
         const label=large?'large':width
+        // Check the initial view. Auto-scrolling to a target would conceal a clipped filter.
+        const back=await close.evaluate(el=>{
+          const b=el.getBoundingClientRect()
+          const title=el.parentElement.querySelector('h1').getBoundingClientRect()
+          const stamp=el.parentElement.querySelector('time').getBoundingClientRect()
+          return {width:b.width,height:b.height,clear:scrollY===0&&b.left>=0&&b.top>=0&&
+            b.right<=title.left&&title.right<=stamp.left&&stamp.right<=innerWidth&&
+            el.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))}
+        })
+        const clearance=await filters.evaluate(el=>{
+          const dock=document.querySelector('.aero-base').getBoundingClientRect().top
+          return dock-el.getBoundingClientRect().bottom
+        })
+        console.log('History Solo layout',label,'back',back.width,back.height,'dock gap',clearance)
+        assert.ok(back.clear&&back.width>=44&&back.height>=44,'History back target at '+label)
+        assert.ok(clearance>=4,'History filter under dock at '+label)
+        assert.ok(await filters.locator('button').evaluateAll(items=>items.length===5&&items.every(el=>{
+          const b=el.getBoundingClientRect()
+          return b.width>=44&&b.height>=44&&[b.top+3,b.bottom-3].every(y=>
+            el.contains(document.elementFromPoint(b.x+b.width/2,y)))
+        })),'History filter touch area at '+label)
         assert.ok(await goal.evaluate(el=>{
           const b=el.getBoundingClientRect()
           const dock=document.querySelector('.aero-base').getBoundingClientRect().top
