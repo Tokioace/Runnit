@@ -30,7 +30,8 @@ const hooks=registerHooks({
   },
 })
 const {default:Finish,CompareTraining}=await import('../src/components/race/AccountSprintFinish.tsx')
-const {default:Duel,DuelSoloGoal}=await import('../src/components/race/AccountDuelFinish.tsx')
+const {default:Duel}=await import('../src/components/race/AccountDuelFinish.tsx')
+const {DuelSoloGoal}=await import('../src/street/ui/FinishBoard.tsx')
 const {default:LiveSprint}=await import('../src/street/ui/LiveSprint.tsx')
 const {default:Countdown}=await import('../src/components/race/RaceCountdown.tsx')
 hooks.deregister()
@@ -361,7 +362,14 @@ test('a confirmed duel can supply only my exact measurement to a new Solo',()=>{
     assert.ok(html.includes('href="/races?mode=solo&amp;distance='+distance+'"'))
     assert.match(html,/<strong>8,012 s<\/strong>/)
     assert.doesNotMatch(html,/6900|6,90|OtherRunner|private-owner|8012|duelId/)
-    DuelSoloGoal(props).props.onClick({})
+    const entry=DuelSoloGoal(props).props
+    assert.equal(entry.replace,false)
+    assert.equal(entry.state,undefined)
+    const live=DuelSoloGoal({...props,replace:true}).props
+    assert.equal(live.replace,true)
+    assert.equal(live.to,entry.to)
+    assert.equal(live.state,undefined)
+    entry.onClick({})
     assert.deepEqual(calls.pop(),[distance,8012])
   }
   for(const ms of [0,NaN,-1,1234.5,Infinity,Number.MAX_SAFE_INTEGER+1]){

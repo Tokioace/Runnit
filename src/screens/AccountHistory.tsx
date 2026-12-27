@@ -17,7 +17,7 @@ import { isSprintDistance, SPRINT_DISTANCES } from '../lib/sprintDistance';
 import { closestTimeGap } from '../street/resultPrecision';
 import { boardMargin, comparisonTime } from '../street/social/RankingUI';
 import FormGraph from '../street/social/FormGraph';
-import { FinishHero, FinishMetrics, FinishPair } from '../street/ui/FinishBoard';
+import { DuelSoloGoal, FinishHero, FinishMetrics, FinishPair } from '../street/ui/FinishBoard';
 import FirstRun from '../street/ui/FirstRun';
 import ResultCard from '../street/ui/ResultCard';
 import '../street/street.css';
@@ -39,7 +39,9 @@ function next(run:HistoryRun){
 
 // Only the confirmed measurements survive a historical read. No derived
 // trace, simulated opponent, inferred peak speed or new result submission.
-function HistoricalFinish({run,gap,retry}:{run:HistoryRun;gap:number;retry:React.MouseEventHandler<HTMLAnchorElement>}){
+function HistoricalFinish({run,gap,retry,selectSolo}:{
+  run:HistoryRun;gap:number;retry:React.MouseEventHandler<HTMLAnchorElement>;selectSolo?:SelectSolo
+}){
   const {opponentMs,ms,distance,outcome}=run;
   // A complete pair keeps the live finish precision on reopening and export,
   // independent of which other runs happen to be in the loaded list.
@@ -64,6 +66,8 @@ function HistoricalFinish({run,gap,retry}:{run:HistoryRun;gap:number;retry:React
       <Link className="aero-cta" to={next(run)} onClick={retry}><RotateCcw size={16}/>
         {run.mode==='duel'&&legacySprint60(distance)?'Distanz wählen':run.mode==='duel'?'Neues 1v1':'Nochmal'}</Link>
     </div>
+    {run.mode==='duel' && pair && !legacySprint60(distance) &&
+      <DuelSoloGoal distance={distance} ms={ms} selectSolo={selectSolo}/>}
   </section>;
 }
 
@@ -211,7 +215,8 @@ function PersonalRuns({userId,session,selectSolo}:Props){
       {selection===undefined&&query.get('history')==='1'&&state?.historyTicket===null&&
         <p role="status">Direktauswahl nicht verfügbar.{visible.length>0?' Wähle einen Lauf aus der Liste.':''}</p>}
       {key&&!selected&&<p role="status">Der Lauf ist nicht mehr in der aktuellen Liste.</p>}
-      {selected&&<HistoricalFinish key={rowKey(selected)} run={selected} gap={gap(selected)} retry={retry(selected)}/>}
+      {selected&&<HistoricalFinish key={rowKey(selected)} run={selected} gap={gap(selected)}
+        retry={retry(selected)} selectSolo={selectSolo}/>}
     </>}
     {/* Keep session training reachable from a distance filter while sprint reads are pending or failed. */}
     {(routes||courses.length>0||error||(ready&&runs.length>0))&&<div className="aero-glass st-filters" role="group" aria-label="Läufe anzeigen">

@@ -4,9 +4,13 @@ Stand 27. Dezember 2026 · Einstieg und Kontoverlauf · Branch `experiment/runni
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Gespeichertes Duell als Solo-Ziel
+
+Im angemeldeten Konto führt „Meine Rennen“ auch nach dem erneuten Öffnen eines vollständigen 1v1 über „Meine Zeit schlagen“ zum Solo. Die eigene Zeit bleibt auf die aktuelle Auswahl beschränkt. Die Taste braucht keine geteilte Laufspur. Bei einer archivierten Einzelzeit, während des Ladens, nach einem Lesefehler oder bei gesperrter Distanz fehlt sie. „Neues 1v1“ bleibt erreichbar. [Bedienprobe mit simuliertem Konto](street-qa.md#gespeichertes-duell-als-solo-ziel) und tatsächliche Wiederkehr an einem anderen Tag getrennt bewerten.
+
 ## Vom Duell zum eigenen Solo
 
-Die [beiden bestätigten Duelle über 50 und 100 m](https://github.com/Tokioace/Runnit/actions/runs/52073536752/artifacts/17961792052) führten im Browser zur eigenen Vergleichszeit. Auf 320 × 568 blieben 15 Pixel zwischen den Gruppen. Die getrennte Prüfung der fehlgeschlagenen Kartensuche im Querformat ist noch offen.
+Die [beiden bestätigten Duelle über 50 und 100 m](https://github.com/Tokioace/Runnit/actions/runs/52073536752/artifacts/17961792052) führten im Browser zur eigenen Vergleichszeit. Auf 320 × 568 blieben 15 Pixel zwischen den Gruppen. Die [getrennte Prüfung der Kartensuche](https://github.com/Tokioace/Runnit/actions/runs/52076955501/job/161024460757) einschließlich Fehler und Wiederholung im Querformat bestand auf `b3d4dc85`.
 
 Bei der [Browserprobe mit zwei simulierten Konten](https://github.com/Tokioace/Runnit/actions/runs/52066038179/job/160989758759) sprang der Trainingsfokus bei 320 und 390 Pixeln zum Beginn des Abschnitts 30–45 m bei 5,487 s. Der Rivale war in diesem Abschnitt 1,77 s schneller. Die [100-m-Probe](https://github.com/Tokioace/Runnit/actions/runs/52066038179/job/160989759053) übernahm die eigene Zeit von 16,809 s. In der kompakten Vorbereitung trennt jetzt eine Linie die Distanz vom türkis markierten Sprintmodus. Den Wechsel zusätzlich über 50 m prüfen.
 

@@ -46,6 +46,48 @@ test('duels require a complete pair and the exact millisecond outcome, at an act
   }
 });
 
+test('reloading a duel without a trace keeps each participant’s exact Solo reference in either pair order', () => {
+  for (const [distance, hostMs, guestMs] of [[50, 7111, 7112], [60, 8004, 9015], [100, 12987, 12999]]) {
+    const metadata = {id, status:'completed', target_distance_m:distance, host_user_id:'host', challenger_user_id:'guest'};
+    const host = {user_id:'host', time_ms:hostMs};
+    const guest = {user_id:'guest', time_ms:guestMs};
+    const tiedGuest = {...guest, time_ms:hostMs};
+    for (const [mine, rival, outcome] of [[host, guest, 'won'], [guest, host, 'lost'], [tiedGuest, host, 'tie']]) {
+      const result = {...mine, duel_id:id, created_at:at(-200), distance_m:null, steps_count:null};
+      for (const pair of [[mine,rival], [rival,mine]]) {
+        const races = raceHistoryFromServer(mine.user_id, [result], [metadata], new Map([[id,pair]]));
+        assert.deepEqual(accountHistory(races, [], now), [{
+          id, mode:'duel', distance, ms:mine.time_ms, opponentMs:rival.time_ms,
+          outcome, created:now-200, steps:null,
+        }]);
+      }
+    }
+  }
+});
+
+test('a same-ID archive or training cannot stand in for a missing or inconsistent server pair', () => {
+  const mine = {user_id:'owner', time_ms:9015};
+  const rival = {user_id:'peer', time_ms:8004};
+  const result = {...mine, duel_id:id, created_at:at(-200)};
+  const metadata = {id, status:'completed', target_distance_m:60, host_user_id:'peer', challenger_user_id:'owner'};
+  const pair = [rival,mine];
+  const personal = [{...archive, distanceM:60}];
+  const training = [{...ghost, target_distance_m:60, observed_distance_m:60}];
+  const expected = accountHistory(personal, training, now);
+  assert.deepEqual(expected.map(row=>row.mode), ['ghost','archive']);
+  for (const [own, duelRow, rows] of [
+    [result, metadata, [rival]], [result, metadata, [mine,mine]],
+    [result, metadata, [rival,{...mine, time_ms:9014}]],
+    [result, metadata, [mine,{...rival, user_id:'stranger'}]],
+    [{...result, ...rival}, metadata, pair],
+    [result, {...metadata, status:'matched'}, pair],
+    [result, {...metadata, target_distance_m:75}, pair],
+  ]) {
+    const races = raceHistoryFromServer('owner', [own], [duelRow], new Map([[id,rows]]));
+    assert.deepEqual(accountHistory([...races, ...personal], training, now), expected);
+  }
+});
+
 test('personal archives never expose a comparison or become paired results', () => {
   const decorated = {...archive, opponentName:'sensitive', opponentUserId:'private', stepsCount:0};
   assert.deepEqual(accountHistory([decorated], [], now), [

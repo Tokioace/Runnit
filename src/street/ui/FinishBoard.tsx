@@ -1,6 +1,9 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { ChevronRight, Crown, Flag, Timer, Trophy } from 'lucide-react'
+import { ChevronRight, ChevronsRight, Crown, Flag, Timer, Trophy } from 'lucide-react'
+import type { SelectSolo } from '../../hooks/useSoloComparison'
+import { trainingTime } from '../../lib/raceTimeDisplay'
+import { isSprintDistance } from '../../lib/sprintDistance'
 import { km } from '../courseUnits'
 import './finish.css'
 
@@ -20,6 +23,18 @@ export function FinishHero({mode,distance,label,time,heading,headingId,win,compa
         {win&&<Trophy size={15} aria-hidden/>}{focus}</span>}
     </div>
   </header>
+}
+
+// Both entries take only the runner's own time. Replace an ended live race,
+// but leave the history available through Back. No IDs or times in the URL.
+type SoloGoal = { distance:number; ms:number; selectSolo?:SelectSolo; replace?:boolean }
+export function DuelSoloGoal({distance,ms,selectSolo,replace=false}:SoloGoal) {
+  if(!selectSolo || !isSprintDistance(distance) || !Number.isSafeInteger(ms) || ms<=0)return null
+  return <Link className="st-repeat-solo duel-solo-goal" replace={replace} to={'/races?mode=solo&distance='+distance}
+    onClick={event=>selectSolo(event,distance,ms)}>
+    <span><small>Solo · {distance} m</small>Meine Zeit schlagen</span>
+    <strong>{trainingTime(ms)}</strong><ChevronsRight size={20} aria-hidden/>
+  </Link>
 }
 
 type Pair = {

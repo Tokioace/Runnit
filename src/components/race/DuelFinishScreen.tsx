@@ -12,7 +12,8 @@ import { pendingTrace } from '../../street/live/pendingTrace';
 import { sessionOwner } from '../../street/api';
 import DuelReceipt from '../../street/live/DuelReceipt';
 import type { SelectSolo } from '../../hooks/useSoloComparison';
-import AccountDuelFinish, { DuelSoloGoal } from './AccountDuelFinish';
+import AccountDuelFinish from './AccountDuelFinish';
+import { DuelSoloGoal } from '../../street/ui/FinishBoard';
 import { duelComparison, formatRaceSeconds } from '../../lib/raceTimeDisplay';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { createMeasurementLifetime } from '../../lib/measurementLifetime';
@@ -639,7 +640,7 @@ export default function DuelFinishScreen({
               rivalMs={pair ? other.time_ms : undefined}/>
         )}
         {pair && mine && !legacySprint60(targetDistanceM) && (
-          <DuelSoloGoal distance={targetDistanceM} ms={mine.time_ms} selectSolo={selectSolo}/>
+          <DuelSoloGoal replace distance={targetDistanceM} ms={mine.time_ms} selectSolo={selectSolo}/>
         )}
         {canExportDiagnostic && (
           <button type="button" className="race-arcade-link" disabled={exportPending} aria-busy={exportPending} onClick={exportJson}>

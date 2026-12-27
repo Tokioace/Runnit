@@ -58,6 +58,8 @@ try{
       history[method]=(...args)=>{
         const target=JSON.stringify([args[0],args[2]])
         if(ids.some(id=>target.includes(id)))window.historyIdentityLeak=true
+        if(window.soloRoutes && (args[0]?.usr!=null ||
+          !window.soloRoutes.includes(new URL(args[2]??location.href,location.href).href)))window.historyIdentityLeak=true
         return apply(...args)
       }
     }
@@ -86,10 +88,11 @@ try{
         return route.fulfill({json:{state:'closed',mine:null,peer:null}})
       }
       if(path==='/rest/v1/duels'&&req.method()==='GET'&&q.get('id')==='in.('+duelId+')')
-        return route.fulfill({json:[{id:duelId,status:'completed',target_distance_m:60,host_user_id:owner.user.id,
+        return route.fulfill({json:[{id:duelId,status:'completed',target_distance_m:duel.distance??60,host_user_id:owner.user.id,
           challenger_user_id:second.user.id,created_at:mixed[0].created_at}]})
       if(path==='/rest/v1/rpc/get_duel_results'&&req.method()==='POST'){
         assert.deepEqual(req.postDataJSON(),{p_duel_id:duelId})
+        if(duel.hold)await duel.hold
         return route.fulfill({json:[{user_id:owner.user.id,time_ms:duel.ms},{user_id:second.user.id,time_ms:duel.other}]})
       }
     }
@@ -107,6 +110,8 @@ try{
         return route.fulfill({json:viewer.user})
       }
       if(q.get('user_id')==='eq.'+viewer.user.id){
+        if(duel?.distance&&viewer===owner&&path==='/rest/v1/ghost_run_sessions'&&q.get('limit')==='6'&&
+          q.get('target_distance_m')==='in.(50,60,100)')return route.fulfill({json:[]})
         if(path==='/rest/v1/ghost_run_sessions'&&q.get('id')==='eq.'+receiptRun.id&&
           q.get('select')===trainingColumns(true)&&q.size===3&&viewer===owner){
           receiptReads++
@@ -121,8 +126,11 @@ try{
         if(q.get('limit')==='150'&&!q.has('id')&&!q.has('duel_id')){
           if(path==='/rest/v1/duel_results'||path==='/rest/v1/archived_personal_duel_times'){
             reads.push(path)
+            if(duel?.archived)return route.fulfill({json:path==='/rest/v1/duel_results'?[]:[{
+              id:duelId,user_id:owner.user.id,occurred_at:mixed[0].created_at,target_distance_m:60,
+              time_ms:duel.ms,steps_count:29,distance_m:60}]})
             if(duel&&path==='/rest/v1/duel_results')return route.fulfill({json:[{duel_id:duelId,
-              user_id:owner.user.id,time_ms:duel.ms,steps_count:29,distance_m:60,created_at:duel.created_at??mixed[0].created_at}]})
+              user_id:owner.user.id,time_ms:duel.ms,steps_count:29,distance_m:duel.distance??60,created_at:duel.created_at??mixed[0].created_at}]})
             return route.fulfill({json:[]})
           }
           if(path==='/rest/v1/ghost_run_sessions'){
@@ -475,6 +483,124 @@ try{
     assert.equal(await scope.locator('a[href*="distance=75"]').count(),0)
     assert.equal(await scope.getByRole('button',{name:/\b75\s*m\b/i}).count(),0)
   }
+  async function captureSoloGoal(goal){
+    const initial=await page.evaluate(()=>document.documentElement.style.fontSize)
+    try{
+      for(const [width,height,large] of [[390,844],[844,390],[320,568],[320,568,true]]){
+        await page.setViewportSize({width,height})
+        await page.evaluate(async size=>{
+          document.documentElement.style.fontSize=size
+          scrollTo(0,0)
+          await document.fonts.ready
+        },large?'125%':initial)
+        await frame()
+        // Keep the finish in view, scrolling only enough to reach the link above the dock.
+        await goal.evaluate(el=>{
+          const dock=document.querySelector('.aero-base').getBoundingClientRect().top
+          scrollBy({top:Math.max(0,el.getBoundingClientRect().bottom-dock+8),behavior:'instant'})
+        })
+        await frame()
+        const label=large?'large':width
+        assert.ok(await goal.evaluate(el=>{
+          const b=el.getBoundingClientRect()
+          const dock=document.querySelector('.aero-base').getBoundingClientRect().top
+          const time=el.querySelector('strong').getBoundingClientRect()
+          return document.documentElement.scrollWidth<=innerWidth&&el.scrollWidth<=el.clientWidth&&
+            b.top>=0&&b.bottom<=dock&&b.left>=0&&b.right<=innerWidth&&b.height>=44&&
+            el.previousElementSibling.getBoundingClientRect().bottom<=b.top+1&&
+            time.width>0&&time.left>=b.left&&time.right<=b.right&&time.top>=b.top&&time.bottom<=b.bottom&&
+            el.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))
+        }),'History Solo goal clipped or obscured at '+label)
+        await page.screenshot({path:resolve(output,'history-solo-'+label+'.png'),animations:'disabled'})
+      }
+    }finally{
+      await page.evaluate(size=>{document.documentElement.style.fontSize=size},initial)
+      await frame()
+    }
+  }
+  async function checkHistorySolo(){
+    // Each cold visit has only the server pair. No live duel, local replay or shared track.
+    const goal=result.locator('.st-duo + a.duel-solo-goal')
+    const prepare=page.locator('.sr-race-setup a.aero-cta')
+    async function checkRoute(url,initialEntry=false){
+      assert.ok(page.url()===url,'Unexpected history Solo route')
+      // A direct visit can have just a routing index, without a usr field.
+      assert.ok(await page.evaluate(initial=>history.state?.usr===null||
+        (initial&&history.state?.usr===undefined),initialEntry),'Private Solo navigation state')
+      assert.equal(await page.evaluate(()=>window.soloGps),0)
+      await privacy()
+    }
+    for(const distance of [50,60,100]){
+      duel={ms:9015,other:8004,distance}
+      const historyUrl=origin+'/stats?distance='+distance
+      const query='?mode=solo&distance='+distance
+      const menu='/races'+query,ready='/ghost-run'+query
+      await page.setViewportSize({width:320,height:568})
+      await page.goto(historyUrl)
+      await page.evaluate(routes=>{
+        window.soloRoutes=routes
+        window.soloGps=0
+        Object.defineProperty(navigator,'geolocation',{value:{
+          getCurrentPosition(){window.soloGps++},
+          watchPosition(){window.soloGps++;return 1},
+          clearWatch(){}
+        }})
+      },[historyUrl,origin+menu,origin+ready])
+      await rows.first().tap()
+      await goal.waitFor()
+      if(distance===50){
+        const response=Promise.withResolvers()
+        duel.hold=response.promise
+        try{
+          await page.evaluate(()=>window.dispatchEvent(new Event('online')))
+          await ledger.getByText('Läufe werden geladen …',{exact:true}).waitFor()
+          assert.equal(await ledger.locator('.duel-solo-goal').count(),0)
+        }finally{response.resolve()}
+        await goal.waitFor()
+      }
+      assert.deepEqual(await result.locator('.st-split b').allTextContents(),['9,015 s','8,004 s'])
+      assert.equal(await goal.locator('strong').textContent(),'9,015 s')
+      assert.ok(await goal.getAttribute('href')===menu,'Unexpected Solo target link')
+      assert.ok(await result.locator('.st-duo a.aero-cta').getAttribute('href')==='/map?distance='+distance)
+      if(distance===60)await captureSoloGoal(goal)
+      await goal.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
+      await goal.tap()
+      const selected=page.locator('#sr-solo-comparison')
+      await selected.waitFor()
+      assert.equal(await selected.textContent(),'Vergleich · 9,015 s')
+      assert.ok(await prepare.getAttribute('href')===ready,'Unexpected Solo preparation link')
+      await checkRoute(origin+menu)
+      await prepare.tap()
+      const idle=page.locator('[data-sprint=idle]')
+      await idle.getByRole('button',{name:/Sensoren freigeben/i}).waitFor()
+      assert.equal(await idle.locator('.st-personal-time strong').textContent(),'9,015 s')
+      assert.equal(await idle.getByRole('group',{name:'Distanz',exact:true})
+        .getByRole('button',{name:new RegExp('^'+distance+' *m$','i'),pressed:true}).count(),1)
+      assert.equal(await idle.getByRole('button',{name:'Solo',exact:true,pressed:true}).count(),1)
+      assert.equal(await idle.locator('.st-signal').first().textContent(),'Inaktiv')
+      await frame()
+      await checkRoute(origin+ready)
+      if(distance===60)await page.screenshot({path:resolve(output,'history-solo-ready.png'),animations:'disabled'})
+      // Browser Back expires the handoff. A fresh selection is allowed from the list.
+      await page.goBack()
+      await prepare.waitFor()
+      assert.equal(await selected.count(),0)
+      await checkRoute(origin+menu)
+      await page.goBack()
+      await rows.first().waitFor()
+      await checkRoute(historyUrl,true)
+    }
+    await page.setViewportSize({width:390,height:844})
+    if(reads.includes('/rest/v1/archived_personal_duel_times')){
+      duel={archived:true,ms:9015}
+      await page.goto(origin+'/stats?distance=60')
+      await rows.first().tap()
+      await result.waitFor()
+      assert.equal(await ledger.locator('.duel-solo-goal').count(),0)
+      await privacy()
+    }
+    console.log('History to private Solo target and back passed at 50, 60 and 100 m')
+  }
   async function checkWithdrawal(){
     // Reopen a recent duel after losing the in-memory finish and its tracks.
     // The older historical fixtures test rendering, not a live sharing window.
@@ -559,6 +685,7 @@ try{
     await page.evaluate(()=>window.dispatchEvent(new Event('online')))
     await ledger.getByRole('alert').waitFor()
     assert.equal(await rows.count()+await result.count(),0)
+    assert.equal(await ledger.locator('.duel-solo-goal').count(),0)
     await retry.waitFor()
     // The closed confirmation dialog repeats the timestamp. Verify only
     // the visible label belonging to the single retry, outside the dialog.
@@ -963,6 +1090,7 @@ try{
       await privacy()
     }
     await checkWithdrawal()
+    await checkHistorySolo()
     duel=null
     runs=mixed
 
@@ -971,6 +1099,7 @@ try{
     await page.goto(origin+'/stats')
     await ledger.getByRole('alert').waitFor()
     assert.equal(await rows.count()+await result.count()+await debut.count(),0)
+    assert.equal(await ledger.locator('.duel-solo-goal').count(),0)
     await privacy()
     foreign=false
     await login(second)

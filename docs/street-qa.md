@@ -752,6 +752,13 @@ Im 100-m-Training die gerenderten Solo- und Ghost-Zielbilder bei 320 × 568 und 
 - Bei einer simulierten Speichergrenze das erste Schreiben der Bilder ablehnen. Nur die Ganzkörperaufnahme wird aus demselben Stand verkleinert. Das geänderte Visier und die übrigen Einstellungen müssen nach dem Neuladen erhalten bleiben. Scheitert auch die kleinere Fassung, keine alte Aufnahme löschen oder einem anderen Outfit zuordnen.
 - Auf dem iPhone nach einem Update ein altes Bild prüfen, den Look erneut speichern und den Maßstab bei 320, 390 und 440 Pixeln vergleichen. Speicherverbrauch und Rückkehr nach einer Unterbrechung auf dem Gerät separat messen.
 
+## Gespeichertes Duell als Solo-Ziel
+
+1. Mit einem simulierten Konto für 50, 60 und 100 m jeweils den Verlauf frisch öffnen. Ein vollständiges 1v1 ohne freigegebene Spur wählen. Bei 9,015 s gegen 8,004 s muss „Meine Zeit schlagen“ 9,015 s anbieten. „Neues 1v1“ führt weiter zur Karte derselben Distanz.
+2. Die Taste bei 390 × 844, 844 × 390 und 320 × 568 sowie dort mit 125 % Schrift prüfen. Sie muss nach natürlichem Scrollen oberhalb der Navigation erreichbar sein. In der Rennwahl und Vorbereitung dieselbe Distanz, Solo und die eigene Zeit prüfen. Sensoren müssen inaktiv bleiben. Keine neuen Schreibvorgänge, keine Kennung oder Zeit in Adresse oder Navigationszustand.
+3. Zweimal zurückgehen. In der Rennwahl muss das Vergleichsziel abgelaufen sein. Danach muss der ursprüngliche Verlauf erreichbar sein. Beim erneuten Laden, einer fremden Zeile oder einer archivierten Einzelzeit darf keine Duellzeit angeboten werden.
+4. Die Aufnahmen von `scripts/qa-account-history.mjs` im Artefakt `street-history-solo` auswerten. Auf dem iPhone mit echtem Konto das Wiederöffnen am Folgetag und einen Folgelauf separat prüfen.
+
 ## Vom Duell zum eigenen Solo
 
 Die [Browserprobe auf 33f6b804](https://github.com/Tokioace/Runnit/actions/runs/52073536752/job/161013662347) bestätigte beide Duelle über 50 und 100 m. Die kompakte Ansicht trennte die Auswahlgruppen um 15 CSS-Pixel. Die [gemeinsame Wiederholung](https://github.com/Tokioace/Runnit/actions/runs/52073536752/job/161013662731) sprang bei 320 und 390 Pixeln zum Beginn des Abschnitts 30–45 m bei 5,437 s. Der Kartentest desselben Auftrags blieb nach dem ersten Aufnahmeversuch bei der erneuten Prüfung der Ansicht hängen.

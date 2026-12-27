@@ -123,6 +123,23 @@ jobs:
           RUNNIT_QA_951_CONTRACT=true node scripts/build-native-preview-web.mjs
           mv dist "$RUNNER_TEMP/legacy-web"
           node scripts/build-native-preview-web.mjs
+      - name: Check race history and statistics
+        working-directory: candidate
+        env:
+          STREET_QA_BROWSER: /usr/bin/google-chrome
+          STREET_QA_PLAYWRIGHT: ${{ runner.temp }}/browser/node_modules/playwright-core
+        run: node scripts/qa-account-history.mjs dist ../screens/history
+      - name: Keep the simulated history and Solo comparison
+        if: success() || failure()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: street-history-solo
+          retention-days: 3
+          if-no-files-found: warn
+          path: |
+            screens/history/history-solo-*.png
+            screens/history/history-duel-390.png
+            screens/history/history-duel-320.png
       - name: Check the map, landscape list and recovery after a failed search
         working-directory: candidate
         env:
@@ -229,13 +246,6 @@ jobs:
           path: screens/route-storage-*.webp
           retention-days: 3
           if-no-files-found: warn
-      - name: Check race history and statistics
-        working-directory: candidate
-        env:
-          STREET_QA_BROWSER: /usr/bin/google-chrome
-          STREET_QA_PLAYWRIGHT: ${{ runner.temp }}/browser/node_modules/playwright-core
-        run: |
-          node scripts/qa-account-history.mjs dist ../screens/history
       - name: Check invitations, calendar recovery and account changes
         working-directory: candidate
         env:
