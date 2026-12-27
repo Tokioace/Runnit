@@ -3320,7 +3320,12 @@ async function exerciseDuels(browser,root,output) {
                 const distances=idle.getByRole('group',{name:'Distanz',exact:true})
                 const modes=idle.getByRole('group',{name:'Sprintmodus',exact:true})
                 const left=await distances.boundingBox(),right=await modes.boundingBox()
-                if(width===320)assert.ok(right.x-left.x-left.width>=12,'Keep distance and mode apart')
+                await saveDuelView(page,output,'aero-duel-solo-ready-'+soloTag+width)
+                if(width===320){
+                  const gap=right.x-left.x-left.width
+                  console.log('Solo choices',distance,'m at',width,'px, group gap',gap)
+                  assert.ok(gap>=12,'Keep distance and mode apart')
+                }
                 for(const [group,count] of [[distances,3],[modes,2]]){
                   const choices=group.getByRole('button')
                   assert.equal(await choices.count(),count)
@@ -3330,7 +3335,6 @@ async function exerciseDuels(browser,root,output) {
                       el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
                   })),'Sprint choice obscured at '+width)
                 }
-                await saveDuelView(page,output,'aero-duel-solo-ready-'+soloTag+width)
               }
               assert.equal(await idle.locator('.st-signal').first().textContent(),'Inaktiv')
               assert.equal(await page.evaluate(()=>window.qaSoloGps),0)
