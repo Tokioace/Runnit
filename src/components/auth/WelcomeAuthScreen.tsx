@@ -125,6 +125,15 @@ export default function WelcomeAuthScreen({ signInWithProvider, sendMagicLink, v
     switchEmailMode('confirm-signup');
   };
 
+  const changeForm = (
+    <Link to={{pathname:initialMode === 'signin' ? '/register' : '/login',
+      search:returnPath && returnPath!=='/home' ? '?next='+encodeURIComponent(returnPath) : ''}}
+      onClick={initialMode === 'signup' ? forgetWebRegistration : undefined}
+      replace={!!sprint} className="st-switch">
+      {confirming ? 'Mit Passwort anmelden' : initialMode === 'signin' ? 'Jetzt registrieren' : 'Jetzt anmelden'}
+    </Link>
+  );
+
   // All non-password auth actions share one synchronous dispatch gate.
   // An SDK request already dispatched may still emit an authoritative Auth
   // event, but its retired form must not publish stale feedback.
@@ -322,9 +331,16 @@ export default function WelcomeAuthScreen({ signInWithProvider, sendMagicLink, v
                       {pending === 'email' ? 'E-Mail wird angefordert …' : emailResendCooldown > 0 ? `Erneut senden in ${emailResendCooldown} s` : 'Neuen Code senden'}
                     </button>
                   )}
-                  <p className="text-[11px] leading-5 text-white/55">{confirming
-                    ? 'Nur ein Link in der E-Mail? Bestätige damit deine Adresse. Kehre zu RUNNIT zurück und wähle „Jetzt anmelden“ für die Anmeldung mit Passwort.'
-                    : nativeAuth ? 'Nur ein Link in der E-Mail? Damit meldest du dich im Browser an. Für die App brauchst du den Code oder dein Passwort.' : 'Kein Code in der E-Mail? Öffne den Link in diesem Browser. Dein Passwort änderst du danach unter Profil → Konto → Passwort ändern.'}</p>
+                  {confirming ? (
+                    <div className="auth-link-return">
+                      <p>Nur ein Link? Öffne ihn und kehre zu RUNNIT zurück.</p>
+                      {changeForm}
+                    </div>
+                  ) : (
+                    <p className="text-[11px] leading-5 text-white/55">{nativeAuth
+                      ? 'Nur ein Link in der E-Mail? Damit meldest du dich im Browser an. Für die App brauchst du den Code oder dein Passwort.'
+                      : 'Kein Code in der E-Mail? Öffne den Link in diesem Browser. Dein Passwort änderst du danach unter Profil → Konto → Passwort ändern.'}</p>
+                  )}
                   {confirming && (
                     <button type="button" className="auth-code-secondary min-h-11 text-sm font-bold text-cyan-200 disabled:opacity-60"
                       disabled={Boolean(pending) || emailResendCooldown > 0 || !verificationEmail}
@@ -358,11 +374,7 @@ export default function WelcomeAuthScreen({ signInWithProvider, sendMagicLink, v
           {loadError && (emailMode !== 'password' || initialMode !== 'signin') && <p role="status">Der bisherige Kontostatus konnte nicht geladen werden. Versuche deine Anmeldung erneut.</p>}
           {!enteringCode && error && <p role="alert">{error}</p>}
           {!enteringCode && notice && <p role="status">{notice}</p>}
-          <Link to={{pathname:initialMode === 'signin' ? '/register' : '/login',
-            search:returnPath && returnPath!=='/home' ? '?next='+encodeURIComponent(returnPath) : ''}} onClick={initialMode === 'signup' ? forgetWebRegistration : undefined}
-            replace={!!sprint} className="st-switch">
-            {initialMode === 'signin' ? 'Jetzt registrieren' : 'Jetzt anmelden'}
-          </Link>
+          {!confirming && changeForm}
           {emailMode === 'password' && <div className="auth-alternatives">
             {initialMode === 'signin' && (
               <button type="button" disabled={Boolean(pending)} onClick={openEmail}>

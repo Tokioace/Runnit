@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Im [Codeschritt auf 4d505ca0](https://github.com/Tokioace/Runnit/actions/runs/52058758248/artifacts/17955124690) war die Bestätigungstaste bei 320 × 568 und 125 % Schrift sichtbar. Die Rückkehranweisung für Post ohne Code stand unter dem ersten Ausschnitt. Im [Mail-Ablauf](docs/street-qa.md#anmeldung-nach-dem-wechsel-zu-mail) den Passwortweg direkt unter dem Hinweis prüfen. Die 60-m-Auswahl und der Schutz vor erneutem Versand müssen bei beiden Wegen bestehen bleiben.
+
 Der [Browserlauf auf d06113d5](https://github.com/Tokioace/Runnit/actions/runs/52056048452/job/160957995875) bestand für beide Gastwege und alle drei Solo-Distanzen mit simulierter Passwortanmeldung. Die 100-m-Flagge blieb bei 320 × 568 und 125 % Schrift mit 6 CSS-Pixeln Abstand zum Titel lesbar. Als Nächstes den [Code nach dem Wechsel zu Mail](docs/street-qa.md#anmeldung-nach-dem-wechsel-zu-mail) bis zur 60-m-Vorbereitung prüfen. Neuladen mit gleichem Ziel und iPhone-Kaltstart auseinanderhalten. RUNNIT-BETA lieferte am 27.12.2026 um 04:37 UTC beim lesenden Abgleich weiterhin 0 von 16 Street-Signaturen.
 
 Der [volle Browserlauf auf 5dedfd26](https://github.com/Tokioace/Runnit/actions/runs/52050393586/job/160939816435) bestand einschließlich Duell, Karte und Bildübersichten. Bei der [Rückkehr aus der Sprintanmeldung](docs/street-qa.md#rückkehr-aus-der-sprintanmeldung) jetzt beide Gastwege, den Formularwechsel und die Auswahl in der Vorbereitung über 50, 60 und 100 m prüfen. Den Rückweg auf dem iPhone und nach einer echten Anmeldung getrennt nachweisen. Der lesende Abgleich von RUNNIT-BETA am 27.12.2026 um 03:52 UTC ergab weiterhin 0 von 16 Street-Signaturen.

@@ -6,6 +6,8 @@ Stand 27. Dezember 2026 · Einstieg und Kontoverlauf · Branch `experiment/runni
 
 ## Code eingeben und das Solo vorbereiten
 
+Die [leeren Formulare auf 4d505ca0](https://github.com/Tokioace/Runnit/actions/runs/52058758248/artifacts/17955124690) zeigen die ganze Bestätigungstaste. Bei großer Schrift auf 320 × 568 fehlt im ersten Bild die Anweisung zur Rückkehr aus Mail. Deshalb folgt die Passwortanmeldung bei einer Registrierung jetzt unmittelbar auf den Hinweis für eine E-Mail ohne Code. Die App öffnet damit nur das passende Anmeldeformular. Eine Bestätigung oder Sitzung im Browser wird nicht als Anmeldung in der App gewertet.
+
 Im [Browserlauf auf d06113d5](https://github.com/Tokioace/Runnit/actions/runs/52056048452/job/160957995875) erreichte die simulierte Passwortanmeldung 50, 60 und 100 m. In der App weicht die Anforderung nach dem Versand jetzt der Codeeingabe. Die Adresse bleibt korrigierbar. Das Feld für die sechs Ziffern und die primäre Taste stehen vor den Hilfetexten. Der [Weg mit einem abgelehnten Code und Neuladen](street-qa.md#anmeldung-nach-dem-wechsel-zu-mail) verwendet ein simuliertes Konto und dieselbe öffentliche Sprintadresse. Bei einem Kaltstart ohne diese Adresse ist die Wiederaufnahme des Sprints offen. Kontodaten und Ziffern werden dafür nicht zwischengespeichert.
 
 ## Rückkehr aus der Sprintanmeldung

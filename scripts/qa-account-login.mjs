@@ -410,10 +410,15 @@ try {
         const code=main.querySelector('#welcome-otp')
         const submit=main.querySelector('#welcome-code .aero-cta')
         const boxes=[flag,address,code,submit].map(element=>element.getBoundingClientRect())
+        const hint=main.querySelector('.auth-link-return p')?.getBoundingClientRect()
+        const link=main.querySelector('.auth-link-return a')?.getBoundingClientRect()
         return {width:innerWidth,root:parseFloat(getComputedStyle(document.documentElement).fontSize),
           top:boxes[0].top,gap:innerHeight-boxes[3].bottom,
           fits:document.documentElement.scrollWidth<=innerWidth&&boxes.every((b,i)=>
             b.width>0 && b.left>=0 && b.right<=innerWidth+1 && (!i||(b.height>=44 && boxes[i-1].bottom<=b.top))),
+          fallbackGap:link ? innerHeight-link.bottom : null,
+          fallbackFits:!!(link && hint && hint.top>=boxes[3].bottom && hint.bottom<=link.top+1 &&
+            link.height>=44 && hint.left>=0 && link.left>=0 && Math.max(hint.right,link.right)<=innerWidth+1),
           primary:main.querySelectorAll('.aero-cta').length}
       })
       console.log('Code entry layout',JSON.stringify(layout))
@@ -429,6 +434,8 @@ try {
         assert.equal(await page.locator('.auth-sprint-flag').textContent(),'Solo · 60 m')
         assert.ok(layout.width!==320 || layout.root>=20)
         await page.screenshot({path:resolve(output,'blank-code-'+layout.width+'.png'),animations:'disabled'})
+        assert.ok(layout.fallbackFits && layout.fallbackGap>=0,
+          'The link-only return and password action must fit below the code action')
       }
       assert.ok(layout.fits && layout.top>=0 && layout.gap>=0 && layout.primary===1,
         'The entire code form through its only primary action must fit on first view')
@@ -961,6 +968,30 @@ try {
       assert.ok(await page.getByRole('button',{name:/Erneut senden in/}).isDisabled())
       await loggedOut()
       assert.deepEqual(calls,[...beforeResend,'resend'])
+      // A confirmation email with only a link can lead back to password
+      // sign-in. Opening that form must not request another code.
+      const writesBeforeReturn=vaultWrites
+      await page.goto(signupUrl)
+      await button('Ich habe schon einen E-Mail-Code').tap()
+      await checkSignupSprint()
+      const toPassword=page.getByRole('link',{name:'Mit Passwort anmelden',exact:true})
+      assert.ok(await toPassword.evaluate(link=>!!link.closest('.auth-link-return')))
+      // A switch must discard even a filled draft, without submitting it.
+      await resume.fill(email)
+      await code.fill(otp)
+      assert.ok(await confirmSignup.isEnabled())
+      await toPassword.tap()
+      await page.waitForURL(origin+'/login?next='+encodeURIComponent(sprintPath))
+      const loginForm=page.getByRole('region',{name:'Bei RUNNIT anmelden',exact:true})
+      await loginForm.getByText('Solo · 60 m',{exact:true}).waitFor()
+      await loginForm.getByRole('button',{name:'Anmelden',exact:true}).waitFor()
+      assert.ok(await emailBox.inputValue()==='' && await pass.inputValue()==='','Expected an empty password form')
+      assert.equal(await code.count(),0)
+      assert.equal(await page.evaluate(()=>window.signupGpsRequests),0)
+      await loggedOut()
+      assert.equal(vaultWrites,writesBeforeReturn)
+      assert.deepEqual(calls,[...beforeResend,'resend'])
+      console.log('Confirmation link: empty password form preserved 60 m Solo without mail, vault write or GPS')
     }
     await context.close()
     assert.deepEqual(surfaces,native?['intro','home','home']:[])

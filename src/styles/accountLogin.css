@@ -61,6 +61,26 @@
   color:var(--aero-cyan);
 }
 .account-login[data-code-entry] .auth-code-secondary:disabled { color:#b5cbe0; }
+.account-login[data-code-entry] .auth-link-return p {
+  text-align:center;
+  text-wrap:balance;
+  line-height:1.22;
+}
+.account-login[data-code-entry] .auth-link-return > .st-switch {
+  min-height:44px;
+  margin:0;
+  text-align:center;
+}
+/* Keep the password route visible below the confirmation button at 125%. */
+@media (max-height:600px) and (orientation:portrait) {
+  .account-login[data-code-entry]:has(.auth-link-return) .st-brand { margin-top:30px; }
+  .account-login[data-code-entry]:has(.auth-link-return) .st-box h1 {
+    font-size:clamp(1.2rem,8.25vw,1.55rem);
+  }
+  .account-login[data-code-entry] #welcome-code:has(.auth-link-return) > .aero-cta {
+    padding-inline:.45em;
+  }
+}
 .account-login .auth-restore {
   display:grid;
   gap:6px;
