@@ -1,7 +1,7 @@
-import { lazy, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { lazy, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { ChevronsRight, Crown, Trophy, Volume2, VolumeX, Clapperboard, Camera, Pause, Play, RotateCcw, X, Zap } from 'lucide-react'
-import { raceSoundAllowed, sharedRaceAudioContext } from '../../lib/arcadeRaceAudio'
+import { observeEffectsVolume, raceSoundAllowed, sharedRaceAudioContext } from '../../lib/arcadeRaceAudio'
 import { startCall, announce } from '../motion/announcer'
 import { requestedSprint } from '../../lib/sprintDistance'
 import { raceForeground } from '../../lib/raceForeground'
@@ -216,8 +216,10 @@ function Playback({distance,path,userId,exit,trial}:PreviewProps & {exit:()=>voi
   const [stadium,setStadium]=useState(()=>!!trial||new URLSearchParams(search).get('view')==='stadium')
   const full=!trial&&!path&&new URLSearchParams(search).get('start')==='1'
   const [entry,enter]=useState(()=>full||(!trial&&!path&&new URLSearchParams(search).get('finale')==='1'))
-  const [localSound,enable]=useState(raceSoundAllowed)
-  const soundAllowed=raceSoundAllowed()
+  // The outgoing sprint releases its own mute during layout cleanup, after
+  // this first render. Never save that transient mute as a preview choice.
+  const [localSound,enable]=useState(true)
+  const soundAllowed=useSyncExternalStore(observeEffectsVolume,raceSoundAllowed)
   const sound=soundAllowed&&(trial?.sound??localSound)
   const [photo,closeUp]=useState(false)
   const [paused,pause]=useState(false)

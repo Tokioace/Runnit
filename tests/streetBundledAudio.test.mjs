@@ -88,8 +88,11 @@ test('only a readable statusless response for the exact bundled MP3 can reach th
     await assert.rejects(decodeStreetAudio(ctx, 'slipstream'), /unavailable/)
   }
   result = response
-  location.href = 'https://localhost/intro'
-  await assert.rejects(decodeStreetAudio(ctx, 'slipstream'), /unavailable/)
+  for (const href of ['https://localhost/intro', 'capacitor://localhost.example/intro',
+    'capacitor://localhost:9000/', 'capacitor://localhost@other/']) {
+    location.href = href
+    await assert.rejects(decodeStreetAudio(ctx, 'slipstream'), /unavailable/)
+  }
 })
 
 test('web requests keep their abort signal and skip the range header, partial and empty files fail closed', async t => {

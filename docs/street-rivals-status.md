@@ -10,6 +10,8 @@ Nach [PR #916](https://github.com/Tokioace/Runnit/pull/916) gelangen [Export 148
 
 Der [lokale Dateidienst von Capacitor 8.6.2](https://github.com/ionic-team/capacitor/blob/8.6.2/ios/Capacitor/Capacitor/WebViewAssetHandler.swift) liefert Medien ohne Bereichsanfrage als einfache URLResponse. Der bisherige Decoder verwarf Antworten ohne erfolgreichen HTTP-Status. Die neue iOS-Anfrage fordert die gesamte Datei ab Byte null an und prüft Teillieferungen vor dem Dekodieren. Die Starttaste gibt bei aktivierten Tastentönen zusätzlich zum Stadionjubel einen Bestätigungston aus. Der Menüplayer und die Startzeit bleiben unverändert.
 
+Beim Übergang vom stummen Solo zur Vorschau konnte der erste Renderdurchlauf die Stummschaltung des alten Bildschirms als eigene Wahl speichern. Die Vorschau und der Ghost-Start berücksichtigen die aktuelle Tonfreigabe getrennt von ihrer lokalen Einstellung. Die bestehende Entscheidung im Solo bleibt erhalten.
+
 Der genaue Antwortstatus auf dem betroffenen Gerät wurde nicht aufgezeichnet. Die [Hörprobe auf dem iPhone](street-qa.md#ton-nach-dem-testflight-update) steht für den korrigierten Stand aus.
 
 ## Signaturprüfung nach der Integration
