@@ -4,6 +4,12 @@ Stand 28. Dezember 2026 · Audio nach dem internen Update · `develop`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Internes Update nach 1490
+
+Beim Warten auf Start A zeigt die App Entfernung und Richtung aus dem letzten gültigen GPS-Punkt. Die Darstellung ist zunächst nach Norden ausgerichtet. Erst nach Antippen und bei zuverlässiger absoluter Ausrichtung zeigt sie einen Drehhinweis. Die Startregel bleibt unverändert. Simulierte Tests ersetzen keine Kompassprüfung am Gerät.
+
+Beim manuellen Diagnoseexport bleiben die Ergebnisaktionen bis zum Ende des Teilens gesperrt. Der Bericht mit 282 Schritten bei einem langsamen 100-m-Lauf lässt keinen festen Korrekturfaktor zu. Die Messdetails kennzeichnen die Schätzung. Vor einer Anpassung die gezählten Bodenkontakte mit einer unabhängigen Beobachtung vergleichen.
+
 ## Audio nach TestFlight 1.1 (1490)
 
 Nach [PR #916](https://github.com/Tokioace/Runnit/pull/916) gelangen [Export 1489](https://github.com/Tokioace/Runnit/actions/runs/52230639066) und [Upload 1490](https://github.com/Tokioace/Runnit/actions/runs/52231558113) auf `bf4be25b`. Das Update auf einem iPhone erhielt laut Rückmeldung die Daten. Menümusik, Intro-Effekte und normale Klicks waren hörbar. Es fehlten Intro-Musik, Sprecher, Countdown-Ansagen und die Rückmeldung der Starttaste.
@@ -26,6 +32,12 @@ Der [iOS-Simulator](https://github.com/Tokioace/Runnit/actions/runs/52178903666/
 
 Der [Browsertest](street-qa.md#anzeige-der-zielbestätigung-aus-951) wiederholt den Wechsel bei ausgebliebener Zielantwort jetzt auch ohne Simulatorfunktionen und ohne die optionalen Kontoaktionen. Dabei fehlt zunächst die Serverbestätigung für 60 m. Beim erneuten Start mit einem anderen Konto und bei der Rückkehr liegt sie vor. Weiter offen sind die Signaturprüfung und der Konten- und Laufvergleich beim Update auf dem iPhone.
 
+## Diagnose nach einem langen Solo
+
+Der gemeldete iPhone-Absturz trat beim Antippen von „Diagnose exportieren“ nach einem 100-m-Training auf. TestFlight-Feedback wurde laut Tester gesendet. Der Apple-Absturzbericht liegt hier noch nicht vor. Verlauf, Wochenansicht und lokaler Ghost zeigten den Lauf auch nach dem Neustart.
+
+Der Änderungsvorschlag bereitet die lokale Datei außerhalb des iOS-Hauptthreads vor und prüft vor dem Öffnen des Teilen-Dialogs erneut den aktiven Bildschirm und den Lauf. Bei Fehlern bleibt der Hinweis auf dem Ergebnisbildschirm. Der [Regressionstest](street-qa.md#export-nach-langem-solo) deckt die Wiederholung im Webcode ab. Ob der Absturz damit auf dem iPhone behoben ist, bleibt zu prüfen.
+
 ## Kontolöschung auf RUNNIT-TEST
 
 Der [Serverversuch mit einer privaten Strecke](runnit-test-erasure-receipt.md) bestätigte das Entfernen eines eigens angelegten Testkontos. Die bisherige Sitzung konnte das Kontrollduell danach nicht mehr lesen. Der zweite Abschluss wurde abgewiesen. Die Bestätigung blieb im Testbetrieb simuliert. Beide bestehenden Testkonten, drei Sprintzeiten und die ursprüngliche Strecke blieben unverändert. Die Street-Prüfung ergab wieder 16 von 16. Die App bleibt für reguläre Löschanträge gesperrt.
@@ -43,6 +55,12 @@ Im [100-m-Test mit unterbrochener Speicherbestätigung](https://github.com/Tokio
 Die [erste Probe](https://github.com/Tokioace/Runnit/actions/runs/52081666208/job/161039691615) bestand über alle drei Distanzen. In den [Aufnahmen](https://github.com/Tokioace/Runnit/actions/runs/52081666208/artifacts/17965335261) blieben die eigenen 9,015 s statt der gegnerischen 8,004 s bis zur Vorbereitung erhalten. Bei 125 % Schrift braucht der Zurückpfeil seinen vollen Platz. Auf kurzen Hochformaten kann das Zielfoto jetzt etwas Höhe für die Distanzfilter freigeben.
 
 Im angemeldeten Konto führt „Meine Rennen“ auch nach dem erneuten Öffnen eines vollständigen 1v1 über „Meine Zeit schlagen“ zum Solo. Die eigene Zeit bleibt auf die aktuelle Auswahl beschränkt. Die Taste braucht keine geteilte Laufspur. Bei einer archivierten Einzelzeit, während des Ladens, nach einem Lesefehler oder bei gesperrter Distanz fehlt sie. „Neues 1v1“ bleibt erreichbar. [Bedienprobe mit simuliertem Konto](street-qa.md#gespeichertes-duell-als-solo-ziel) und tatsächliche Wiederkehr an einem anderen Tag getrennt bewerten.
+
+## Absage über Karte und Liste
+
+Im regulären Build auf Basis von `bf4be25b` verdeckten Karte und Liste die Rückfrage beim Absagen eines offenen 1v1. Beide Ansichten öffnen jetzt denselben modalen Dialog. Die Regeln für Kontoinhaber, offene Rennen und Serverbestätigung bleiben erhalten.
+
+Die [Touchprobe](street-qa.md#offenes-duell-absagen) mit einem synthetischen 100-m-Duell bestätigte die Erreichbarkeit beider Tasten bei 320 × 568, 390 × 844, 440 × 956, 568 × 320 und 844 × 390. Behalten, Absagen, abgelehnte Änderung und erneuter Versuch wurden in Chromium geprüft. Die iPhone-Prüfung steht aus.
 
 ## Vom Duell zum eigenen Solo
 

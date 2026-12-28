@@ -83,11 +83,31 @@ test('pre-admission, future, stale, inaccurate and superseded fixes cannot relea
   assert.equal(run.snapshot().elapsedMs,0);
 });
 
+test('only fresh fixes outside the automatic start radius expose guidance and no position',()=>{
+  const run = begin();
+  const waiting = run.fix({...sample(1,32.6),accuracyM:5},clock(1));
+  assert.equal(waiting.phase,'waiting');
+  assert.deepEqual(waiting.approach,{distanceM:33,bearingDeg:270,radiusM:8});
+  assert.ok(Object.isFrozen(waiting.approach));
+  assert.equal(waiting.distanceM,0);
+  assert.equal(waiting.elapsedMs,null);
+  assert.equal(run.fix({...sample(2,31),accuracyM:25},clock(2)).approach,undefined);
+  assert.equal(run.fix(sample(3,-10),clock(3)).approach.bearingDeg,90);
+  const start = run.fix({...sample(4,-7.9),accuracyM:5},clock(4));
+  assert.equal(start.phase,'running');
+  assert.equal(start.elapsedMs,0);
+  assert.equal(start.approach,undefined);
+  const cancelled=begin();
+  cancelled.fix(sample(10,32.6),clock(10));
+  assert.equal(cancelled.stop().approach,undefined);
+});
+
 test('waiting times out even without callbacks and a stale start cannot release later',()=>{
   const run = begin();
   run.fix(sample(100,50),clock(100));
   const stale = run.tick(clock(4000));
   assert.equal(stale.accuracyM,null);
+  assert.equal(stale.approach,undefined);
   assert.equal(stale.fixAgeMs,3900);
   assert.equal(run.tick(clock(44999)).phase,'waiting');
   const stopped = run.fix(sample(45000),clock(45000));

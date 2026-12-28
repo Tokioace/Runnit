@@ -545,7 +545,9 @@ function exportedObject(path,anchor,marker,bindings) {
  const source=readFileSync(new URL('../'+path,import.meta.url),'utf8');
  const start=source.indexOf(anchor);
  const from=source.indexOf(marker,start);
- const end=source.indexOf('\n    };',from);
+ const indent=source.slice(source.lastIndexOf('\n',from)+1,from);
+ assert.match(indent,/^[ \t]*$/);
+ const end=source.indexOf('\n'+indent+'};',from);
  assert.ok(start>=0&&from>start&&end>from);
  const expression=source.slice(from+marker.length-1,end)+'\n}';
  // Evaluate the actual screen's data projection, not a copied fixture or UI.

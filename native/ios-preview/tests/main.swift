@@ -1078,5 +1078,28 @@ do {
     for i in 0...3000 { full.push(time:Double(i)/200,magnitude:5,orientation:attitude) }
     check(full.orientationTrace(from:0,through:14,trueNorth:true)?.truncated == false, "later omission cannot truncate earlier finish")
     check(full.orientationTrace(from:0,through:15,trueNorth:true)?.truncated == true, "omission at cutoff is explicit")
+
+    // A long Solo can outlive the 30 s probe. Match the native arm window,
+    // preserve the full web trace and never attach to a different snapshot.
+    let snapshot = RunnitDiagnosticAttachment(trace: full.orientationTrace(from: 0, through: 15, trueNorth: true)!,
+        target: 100, status: "completed", elapsedMs: 30000, armOffsetMs: 1000)
+    let diagnostic: [String: Any] = ["status": "completed", "diagnostic_only": true, "elapsedMs": 30000,
+        "sprint": ["targetM": 100, "startOffsetMs": 1000]]
+    var report: [String: Any] = ["schema": "runnit-ghost-diagnostic-v1", "target_distance_m": 100,
+        "elapsed_ms": 78000, "native_diagnostic_pending": false, "native_diagnostic": diagnostic,
+        "native_orientation_trace": NSNull(), "motion": (0..<4680).map { ["t_ms": Double($0) * 1000 / 60] }]
+    let original = try JSONSerialization.data(withJSONObject: report)
+    let output = snapshot.addingOrientation(to: original)
+    let result = try JSONSerialization.jsonObject(with: output) as! [String: Any]
+    let attached = result["native_orientation_trace"] as? [String: Any]
+    check(result["elapsed_ms"] as? Int == 78000 && (result["motion"] as? [Any])?.count == 4680, "web trace intact")
+    check((attached?["motion"] as? [Any])?.count == 3000, "only the captured native prefix is attached")
+    report["native_diagnostic_pending"] = true
+    let pending = try JSONSerialization.data(withJSONObject: report)
+    check(snapshot.addingOrientation(to: pending) == pending, "pending export unchanged")
+    report["native_diagnostic_pending"] = false
+    report["target_distance_m"] = 60
+    let other = try JSONSerialization.data(withJSONObject: report)
+    check(snapshot.addingOrientation(to: other) == other, "different sprint unchanged")
 }
 print("Swift orientation export synthetic tests passed")

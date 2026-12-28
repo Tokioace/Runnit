@@ -5,7 +5,8 @@ const source=readFileSync(new URL('../src/screens/GhostRunScreen.tsx',import.met
 test('Ghost Run cannot reset during a pending save, including before React renders',()=>{
  const reset=source.slice(source.indexOf('const reset ='),source.indexOf('const elapsedMs ='));
  assert.match(reset,/if \(savePendingRef.current \|\| phaseRef.current === 'running' \|\| phaseRef.current === 'countdown'\) return;/);
- assert.match(source,/onClick=\{reset\} disabled=\{saveStatus === 'saving'\}/);
+ assert.match(source,/onClick=\{reset\} disabled=\{exportPending \|\| saveStatus === 'saving'\}/);
+ assert.match(reset,/if \(exportPendingRef.current\) return;/);
  const save=source.slice(source.indexOf('const saveSummary'),source.indexOf('const stopRun'));
  assert.match(save,/savedRef.current = true;[^\n]*\n\s*savePendingRef.current = true;/);
  assert.match(save,/if \(!measurementAccountCurrent\(isLive, assertAccount\)\) return;\s*savePendingRef.current = false;/);

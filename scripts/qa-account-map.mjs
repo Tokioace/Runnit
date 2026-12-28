@@ -484,6 +484,7 @@ async function checkHostRecovery(page,origin,capture,session){
   const owner=session.user.id
   const table=url=>url.origin===backend && url.pathname==='/rest/v1/duels'
   const attempts=[]
+  const cancellations=[]
   let owned,online=false
   // Retire only the two local fixtures from the preceding join scenario.
   await page.evaluate(id=>{
@@ -502,6 +503,16 @@ async function checkHostRecovery(page,origin,capture,session){
       owned={...input,id:'40000000-0000-4000-8000-000000000010',
         created_at:new Date().toISOString(),expires_at:new Date(Date.now()+3600000).toISOString()}
       return route.fulfill({status:503,json:{message:'unconfirmed fixture'}})
+    }
+    if(owned && request.method()==='PATCH'){
+      cancellations.push(request.postDataJSON())
+      assert.equal(params.get('id'),'eq.'+owned.id)
+      assert.equal(params.get('host_user_id'),'eq.'+owner)
+      assert.equal(params.get('status'),'eq.open')
+      assert.equal(params.get('challenger_user_id'),'is.null')
+      const id=owned.id
+      owned=undefined
+      return route.fulfill({json:[{id,status:'cancelled'}]})
     }
     if(owned && request.method()==='GET' && params.get('status')==='eq.open' &&
        params.get('host_user_id')==='eq.'+owner && params.get('challenger_user_id')==='is.null'){
@@ -536,6 +547,34 @@ async function checkHostRecovery(page,origin,capture,session){
     await card.getByRole('button',{name:/Absagen/i}).waitFor()
     assert.equal(await card.count(),1)
     await capture('host-restored')
+    // Both entry points must put the confirmation above the regular app's
+    // map/list layers. Merely finding the confirmation text missed this bug.
+    const dialog=page.getByRole('dialog',{name:'Rennen wirklich absagen?'})
+    const checkConfirmation=async()=>{
+      await dialog.waitFor()
+      assert.ok(await dialog.evaluate(el=>el.matches(':modal') &&
+        el.querySelector('.runnit-cancel-keep')===document.activeElement &&
+        [...el.querySelectorAll('button')].every(button=>{
+          const box=button.getBoundingClientRect()
+          return button.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2))
+        })))
+      assert.deepEqual(cancellations,[])
+    }
+    await card.getByRole('button',{name:/Absagen/i}).tap()
+    await checkConfirmation()
+    await dialog.getByRole('button',{name:/Rennen behalten/i}).tap()
+    await dialog.waitFor({state:'detached'})
+    await card.waitFor()
+    await page.getByRole('button',{name:'KARTE',exact:true}).tap()
+    const marker=page.locator('.runnit-gl-run.is-own')
+    await marker.tap({timeout:30000})
+    await page.locator('.runnit-gl-run-cta.is-cancel').tap()
+    await checkConfirmation()
+    await dialog.getByRole('button',{name:/Ja, Rennen absagen/i}).tap()
+    await dialog.waitFor({state:'detached'})
+    await page.getByText('Dein Rennen wurde erfolgreich abgesagt.',{exact:true}).waitFor()
+    await marker.waitFor({state:'detached'})
+    assert.deepEqual(cancellations,[{status:'cancelled'}])
     assert.deepEqual(attempts,[100])
     console.log('100 m public host recovered after lost response and failed owner read. One insert only.')
   }finally{

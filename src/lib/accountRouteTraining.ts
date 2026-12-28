@@ -2,6 +2,7 @@ import { routeIssue } from '../street/footRoute.ts';
 import { meters, routeTracker, validPoint, type Point } from '../street/geometry.ts';
 import { duelClockDiscontinuous } from './duelClock.ts';
 import { ghostFixOrder } from './ghostGpsReadiness.ts';
+import { bearingToStart } from './routeStartGuide.ts';
 import { isFreshLiveGpsFix, MAX_ACCURACY_M, MAX_LIVE_FIX_AGE_MS, type GpsSample } from './sprintGps.ts';
 
 export type RouteTrainingClock = Readonly<{wallMs:number; monoMs:number; visible:boolean}>;
@@ -14,6 +15,7 @@ export type RouteTrainingState = Readonly<{
   returnLimitM?:number;
   elapsedMs:number|null;
   accuracyM:number|null;
+  approach?:Readonly<{distanceM:number; bearingDeg:number; radiusM:number}>;
   fixAgeMs:number|null;
   eligibility:'not-eligible';
 }>;
@@ -87,7 +89,7 @@ export function createAccountRouteTraining(points:Point[], start:Admission) {
     if (displayedAt !== null) {
       const fixAgeMs = wallMs-displayedAt;
       state = Object.freeze({...state, fixAgeMs, ...(fixAgeMs > MAX_LIVE_FIX_AGE_MS
-        ? {notice:'Position veraltet. Warte auf GPS …', accuracyM:null} : {})});
+        ? {notice:'Position veraltet. Warte auf GPS …', accuracyM:null, approach:undefined} : {})});
     }
     return state;
   }
@@ -108,14 +110,16 @@ export function createAccountRouteTraining(points:Point[], start:Admission) {
       displayedAt = current ? timestampMs : null;
       const notice = current && accuracyM > MAX_ACCURACY_M
         ? 'Benötigt ± '+MAX_ACCURACY_M+' m oder besser.' : 'Warte auf eine aktuelle GPS-Position.';
-      state = Object.freeze({...state, notice, fixAgeMs, accuracyM:null});
+      state = Object.freeze({...state, notice, fixAgeMs, accuracyM:null, approach:undefined});
       return state;
     }
     if (firstTimestamp === null) {
       const away = meters(point, origin);
-      if (away > accuracyM+3) {
+      const radiusM = accuracyM+3;
+      if (away > radiusM) {
         displayedAt = timestampMs;
-        state = Object.freeze({...state, notice:'Noch '+Math.ceil(away)+' m bis Start A.', accuracyM, fixAgeMs});
+        const approach = Object.freeze({distanceM:Math.ceil(away), bearingDeg:bearingToStart(point,origin), radiusM});
+        state = Object.freeze({...state, approach, notice:'Noch '+approach.distanceM+' m bis Start A.', accuracyM, fixAgeMs});
         return state;
       }
       firstTimestamp = timestampMs;

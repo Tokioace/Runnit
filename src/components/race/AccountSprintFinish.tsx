@@ -14,7 +14,7 @@ type Props = {
   userId:string; mode:'solo'|'ghost'; distance:SprintDistance; ms:number;
   completeTrace:boolean; ghostMs?:number; comparisonMs?:number; withoutSave?:boolean; interrupted:boolean;
   privateGhost?:boolean; comparisonPending?:boolean;
-  peakMps:number|null; steps:number|null; motionGaps:number; saving:boolean; savedToAccount:boolean; sound:boolean;
+  peakMps:number|null; steps:number|null; motionGaps:number; saving:boolean; exporting?:boolean; savedToAccount:boolean; sound:boolean;
   guardExit:React.MouseEventHandler<HTMLAnchorElement>; reset:()=>void;
 };
 
@@ -51,7 +51,7 @@ export function CompareTraining({distance,ms,comparisonMs,selectSolo,guardExit}:
 // A completed training time is independent of account storage. A Ghost
 // comparison additionally requires an uninterrupted trace for this run.
 export default function AccountSprintFinish({userId,mode,distance,ms,completeTrace,ghostMs,comparisonMs,comparisonPending,withoutSave,privateGhost,
-  interrupted,peakMps,steps,motionGaps,saving,savedToAccount,sound,guardExit,reset}:Props) {
+  interrupted,peakMps,steps,motionGaps,saving,exporting,savedToAccount,sound,guardExit,reset}:Props) {
   const opponent=mode==='ghost' && !interrupted && completeTrace &&
     Number.isSafeInteger(ghostMs) && ghostMs>0 ? ghostMs : null;
   const delta=opponent===null ? 0 : Math.abs(ms-opponent);
@@ -110,7 +110,7 @@ export default function AccountSprintFinish({userId,mode,distance,ms,completeTra
       <div className="st-duo">
         {!interrupted && <ResultCard training event={mode.toUpperCase()+'  /  '+distance+' M'}
           art={mode==='solo'?'skyline-sprint':opponent!==null && !win?'duel':'finish'} time={time(ms)}/>}
-        <button type="button" className="aero-cta" disabled={saving} onClick={reset}
+        <button type="button" className="aero-cta" disabled={saving || exporting} onClick={reset}
           aria-description={freeSolo?'Ohne Vergleichszeit vorbereiten':undefined}>
           <RotateCcw size={16} aria-hidden/>{freeSolo?'Freies Solo':'Nochmal'}
         </button>

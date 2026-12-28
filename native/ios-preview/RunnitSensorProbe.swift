@@ -90,12 +90,14 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
         observer = NotificationCenter.default.addObserver(forName: UIApplication.willResignActiveNotification,
             object: nil, queue: .main) { [weak self] _ in
                 self?.finish("interrupted"); self?.finalOrientation = nil
+                self?.diagnosticGeneration = UUID()
             }
         // UIScene can deactivate without the legacy application callback.
         // Conservative: stop for any scene deactivation, never continue capture.
         sceneObserver = NotificationCenter.default.addObserver(forName: UIScene.willDeactivateNotification,
             object: nil, queue: .main) { [weak self] _ in
                 self?.finish("interrupted"); self?.finalOrientation = nil
+                self?.diagnosticGeneration = UUID()
             }
     }
     deinit {
@@ -248,6 +250,20 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
         latestGoodFix = nil; latestFixTimestamp = nil; sprintAnchor = nil; sprintPrevious = nil
         sprintStart = nil; sprintUptime = nil
     }
+    // A quick background/foreground round trip also retires a file still being prepared.
+    private var diagnosticGeneration = UUID()
+
+    @MainActor private func diagnosticPresenter() -> UIViewController? {
+        guard UIApplication.shared.applicationState == .active,
+              let presenter = bridge?.viewController,
+              let window = presenter.viewIfLoaded?.window,
+              window.isKeyWindow, window.windowScene?.activationState == .foregroundActive,
+              !presenter.isBeingPresented, !presenter.isBeingDismissed,
+              presenter.transitionCoordinator == nil,
+              presenter.presentedViewController == nil else { return nil }
+        return presenter
+    }
+
     // Ghost and duel share one presentation slot across bridge instances.
     // Only the owning call may clean up and settle, even if UIKit replies late.
     @MainActor private static weak var activeDiagnosticCall: CAPPluginCall?
@@ -287,17 +303,9 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
             return
         }
         DispatchQueue.main.async {
-            // UIKit can decline presentation during a transition without
-            // invoking the activity completion handler. Reject before writing
-            // a temporary file so the caller can release its export lock.
             guard Self.activeDiagnosticCall == nil,
-                  UIApplication.shared.applicationState == .active,
-                  let presenter = self.bridge?.viewController,
-                  let window = presenter.viewIfLoaded?.window,
-                  window.isKeyWindow, window.windowScene?.activationState == .foregroundActive,
-                  !presenter.isBeingPresented, !presenter.isBeingDismissed,
-                  presenter.transitionCoordinator == nil,
-                  presenter.presentedViewController == nil else {
+                  let presenter = self.diagnosticPresenter(),
+                  let page = self.bridge?.webView?.url else {
                 call.reject("Share sheet unavailable")
                 return
             }
@@ -311,60 +319,67 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
             }
             let directory = root.appendingPathComponent(UUID().uuidString, isDirectory: true)
             let file = directory.appendingPathComponent(filename)
-            var data = data
-            // Never send the raw native trace through report()/readProbe().
-            // Attach only the current terminal run to the matching local Ghost
-            // export. Legacy, pending, retired or unrelated exports stay intact.
+            let generation = self.diagnosticGeneration
+            let runID = self.runID
+            let attachment: RunnitDiagnosticAttachment?
             if let id = call.getString("nativeRunId"), id == self.runID,
                self.status == "completed" || self.status == "stopped",
                let nativeTarget = self.sprint?.targetM,
                let target = RunnitOrientationTrace.localGhostTarget(nativeTarget, filename: filename),
-               let trace = self.finalOrientation,
-               let object = try? JSONSerialization.jsonObject(with: data),
-               var payload = object as? [String: Any],
-               payload["schema"] as? String == "runnit-ghost-diagnostic-v1",
-               payload["target_distance_m"] as? Int == target,
-               payload["native_diagnostic_pending"] as? Bool == false,
-               let diagnostic = payload["native_diagnostic"] as? [String: Any],
-               let sprint = diagnostic["sprint"] as? [String: Any],
-               sprint["targetM"] as? Int == target,
-               diagnostic["diagnostic_only"] as? Bool == true,
-               trace.matchesTerminalWindow(status: self.status,
-                   elapsedMs: min(30000, max(0, self.elapsed * 1000)), armOffsetMs: self.sprintStartOffsetMs,
-                   reportedStatus: diagnostic["status"] as? String, reportedElapsedMs: diagnostic["elapsedMs"] as? Double,
-                   reportedArmOffsetMs: sprint["startOffsetMs"] as? Double),
-               let encoded = try? JSONEncoder().encode(trace),
-               let localTrace = try? JSONSerialization.jsonObject(with: encoded) {
-                payload["native_orientation_trace"] = localTrace
-                if let augmented = try? JSONSerialization.data(withJSONObject: payload),
-                   augmented.count <= 16 * 1024 * 1024 { data = augmented }
+               let trace = self.finalOrientation {
+                attachment = RunnitDiagnosticAttachment(trace: trace, target: target, status: self.status,
+                    elapsedMs: min(30000, max(0, self.elapsed * 1000)), armOffsetMs: self.sprintStartOffsetMs)
+            } else {
+                attachment = nil
             }
+
+            // Reserve before leaving main. Only immutable snapshots enter the encoder.
             Self.activeDiagnosticCall = call
-            do {
-                try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true, attributes: nil)
-                try data.write(to: file, options: [.atomic, .completeFileProtection])
-            } catch {
-                Self.finishDiagnosticShare(call, directory: directory, failure: "Could not prepare diagnostic file")
-                return
-            }
-            let activity = UIActivityViewController(activityItems: [file], applicationActivities: nil)
-            if let popover = activity.popoverPresentationController {
-                popover.sourceView = presenter.view
-                popover.sourceRect = CGRect(x: presenter.view.bounds.midX, y: presenter.view.bounds.midY, width: 1, height: 1)
-                popover.permittedArrowDirections = []
-            }
-            activity.completionWithItemsHandler = { _, _, _, error in
+            DispatchQueue.global(qos: .userInitiated).async {
+                do {
+                    try autoreleasepool {
+                        let output = attachment?.addingOrientation(to: data) ?? data
+                        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true, attributes: nil)
+                        try output.write(to: file, options: [.atomic, .completeFileProtection])
+                    }
+                } catch {
+                    DispatchQueue.main.async {
+                        Self.finishDiagnosticShare(call, directory: directory, failure: "Could not prepare diagnostic file")
+                    }
+                    return
+                }
                 DispatchQueue.main.async {
-                    Self.finishDiagnosticShare(call, directory: directory, failure: error == nil ? nil : "Diagnostic sharing failed")
+                    guard Self.activeDiagnosticCall === call,
+                          generation == self.diagnosticGeneration, self.runID == runID,
+                          attachment == nil || self.finalOrientation != nil,
+                          self.bridge?.webView?.url == page, self.diagnosticPresenter() === presenter else {
+                        Self.finishDiagnosticShare(call, directory: directory, failure: "Share sheet unavailable")
+                        return
+                    }
+                    self.presentDiagnostic(file, directory: directory, presenter: presenter, call: call)
                 }
             }
-            presenter.present(activity, animated: true)
-            // A refused presentation has no completion callback. A visible
-            // sheet, including a slow share, remains owned until completion.
-            if activity.presentingViewController == nil {
-                activity.completionWithItemsHandler = nil
-                Self.finishDiagnosticShare(call, directory: directory, failure: "Share sheet unavailable")
+        }
+    }
+
+    @MainActor private func presentDiagnostic(_ file: URL, directory: URL, presenter: UIViewController, call: CAPPluginCall) {
+        let activity = UIActivityViewController(activityItems: [file], applicationActivities: nil)
+        if let popover = activity.popoverPresentationController {
+            popover.sourceView = presenter.view
+            popover.sourceRect = CGRect(x: presenter.view.bounds.midX, y: presenter.view.bounds.midY, width: 1, height: 1)
+            popover.permittedArrowDirections = []
+        }
+        activity.completionWithItemsHandler = { _, _, _, error in
+            DispatchQueue.main.async {
+                Self.finishDiagnosticShare(call, directory: directory, failure: error == nil ? nil : "Diagnostic sharing failed")
             }
+        }
+        presenter.present(activity, animated: true)
+        // A refused presentation has no completion callback. A visible
+        // sheet, including a slow share, remains owned until completion.
+        if activity.presentingViewController == nil {
+            activity.completionWithItemsHandler = nil
+            Self.finishDiagnosticShare(call, directory: directory, failure: "Share sheet unavailable")
         }
     }
 

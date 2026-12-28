@@ -970,6 +970,11 @@ try {
       await phase('waiting')
       await fix(3)
       await panel.getByText(/bis Start A/).waitFor()
+      const guide=panel.locator('.rt-start-guide')
+      await guide.getByText('A liegt im Westen',{exact:true}).waitFor()
+      assert.equal(await guide.locator('.rt-brief-title strong').innerText(),'28 m')
+      assert.equal(await guide.locator('.rt-start-dial').count(),1)
+      assert.equal(await guide.locator('.rt-briefing').count(),0)
       if (['finish','permission','late-denial','lost'].includes(scenario)) {
         if(scenario==='finish')await capture('waiting')
         await page.clock.fastForward(2100)
@@ -980,6 +985,7 @@ try {
         // pending. A stationary runner at A needs the next scheduled read.
         await page.evaluate(()=>window.failWatch(0,2))
         await panel.getByText(/GPS kurzzeitig nicht verfügbar/).waitFor()
+        assert.equal(await guide.locator('.rt-start-dial').count(),0)
         await page.clock.fastForward(2100)
         assert.equal((await calls()).single,2,'Old provider blocked a fresh GPS read')
         await page.evaluate(()=>{
@@ -997,6 +1003,7 @@ try {
         await fix(0)
       }
       await phase('running')
+      assert.equal(await guide.count(),0)
       if (completes) {
         if(!history)await page.evaluate(()=>window.failSingle(0,3))
         await phase('running')

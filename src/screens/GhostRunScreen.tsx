@@ -153,6 +153,7 @@ export default function GhostRunScreen({ auth, shared, comparison, selectSolo }:
   const [summary, setSummary] = useState<DiagnosticSummary | null>(null);
   const exportPendingRef = useRef(false);
   const [exportPending, setExportPending] = useState(false);
+  const [exportError, setExportError] = useState('');
   const terminalReportRef = useRef<{ summary: DiagnosticSummary; recordedAt: string } | null>(null);
   const [interrupted, setInterrupted] = useState(false);
   const [saveToAccount, setSaveToAccount] = useState(() => !street || window.history.state?.sprintNoSave !== true);
@@ -1074,6 +1075,7 @@ export default function GhostRunScreen({ auth, shared, comparison, selectSolo }:
     preparingRef.current = false;
     exportPendingRef.current = false;
     setExportPending(false);
+    setExportError('');
     const session = user?.sessionSignal;
     const readback = readbackRef.current = watchTrainingReadback(window, document);
     const retire = () => {
@@ -1185,35 +1187,36 @@ export default function GhostRunScreen({ auth, shared, comparison, selectSolo }:
     if (!terminal || terminal.summary !== summary) return;
     const state = activeRef.current;
     if (!state || (phaseRef.current !== 'finished' && phaseRef.current !== 'stopped')) return;
-    // Export has no absolute GPS positions, user ID, email, or device identifier.
-    // The native run ID is an ephemeral bridge selector only, never JSON content.
-    const nativeReport = nativeTerminal.current?.pending === false ? nativeTerminal.current.report : null;
-    const nativeRunId = nativeReport && nativeReport.sprint?.targetM === summary.target_distance_m &&
-      (nativeReport.status === 'completed' || nativeReport.status === 'stopped') ? nativeReport.runId : undefined;
-    const report = {
-      schema: 'runnit-ghost-diagnostic-v1',
-      note: 'Experimentelle Messung, weder offizieller Rekord noch Anti-Cheat-Nachweis.',
-      raw_location_included: false,
-      ...summary,
-      recorded_at: terminal.recordedAt,
-      diagnostics: ghostTraceDiagnostics(state, gpsTraceOmittedRef.current, firstMotionOmittedMsRef.current, motionTraceRef.current),
-      rhythm_diagnostic: ghostRhythmDiagnostic(motionTraceRef.current,
-        summary.run_state === 'finished' && state.finishTimestampMs !== null ? state.finishTimestampMs - state.startedAtMs : null,
-        firstMotionOmittedMsRef.current, summary.interrupted, summary.motion_gaps),
-      native_diagnostic_pending: nativeTerminal.current?.pending === true,
-      native_orientation_trace: null,
-      native_diagnostic: ghostNativeDiagnostic(nativeTerminal.current?.report, summary.target_distance_m, phaseRef.current === 'finished', summary.elapsed_ms, nativeTerminal.current?.armTiming),
-      gps: gpsTraceRef.current.map(fix => ({ ...fix, distance_m: safeNumber(fix.distance_m) })),
-      motion: motionTraceRef.current,
-    };
     const isLive = lifetime.current.capture();
+    setExportError('');
     exportPendingRef.current = true;
     setExportPending(true);
     try {
+      // Export has no absolute GPS positions, user ID, email, or device identifier.
+      // The native run ID is an ephemeral bridge selector only, never JSON content.
+      const nativeReport = nativeTerminal.current?.pending === false ? nativeTerminal.current.report : null;
+      const nativeRunId = nativeReport && nativeReport.sprint?.targetM === summary.target_distance_m &&
+        (nativeReport.status === 'completed' || nativeReport.status === 'stopped') ? nativeReport.runId : undefined;
+      const report = {
+        schema: 'runnit-ghost-diagnostic-v1',
+        note: 'Experimentelle Messung, weder offizieller Rekord noch Anti-Cheat-Nachweis.',
+        raw_location_included: false,
+        ...summary,
+        recorded_at: terminal.recordedAt,
+        diagnostics: ghostTraceDiagnostics(state, gpsTraceOmittedRef.current, firstMotionOmittedMsRef.current, motionTraceRef.current),
+        rhythm_diagnostic: ghostRhythmDiagnostic(motionTraceRef.current,
+          summary.run_state === 'finished' && state.finishTimestampMs !== null ? state.finishTimestampMs - state.startedAtMs : null,
+          firstMotionOmittedMsRef.current, summary.interrupted, summary.motion_gaps),
+        native_diagnostic_pending: nativeTerminal.current?.pending === true,
+        native_orientation_trace: null,
+        native_diagnostic: ghostNativeDiagnostic(nativeTerminal.current?.report, summary.target_distance_m, phaseRef.current === 'finished', summary.elapsed_ms, nativeTerminal.current?.armTiming),
+        gps: gpsTraceRef.current.map(fix => ({ ...fix, distance_m: safeNumber(fix.distance_m) })),
+        motion: motionTraceRef.current,
+      };
       await exportGhostDiagnostic(window, JSON.stringify(report), summary.target_distance_m, 'ghost', nativeRunId);
     } catch (error) {
       if (isLive() && terminalReportRef.current === terminal) {
-        window.alert(diagnosticExportMessage(error));
+        setExportError(diagnosticExportMessage(error));
       }
     } finally {
       // Like the duel export lifetime, only the owning result may release its lock.
@@ -1226,6 +1229,7 @@ export default function GhostRunScreen({ auth, shared, comparison, selectSolo }:
 
   const reset = () => {
     if (savePendingRef.current || phaseRef.current === 'running' || phaseRef.current === 'countdown') return;
+    if (exportPendingRef.current) return;
     if ((uncertainSaveRef.current !== null || saveStatus === 'error') && !window.confirm('Die Speicherung ist nicht bestätigt. Möchtest du wirklich einen neuen Lauf beginnen? Exportiere bei Bedarf zuerst die Diagnose.')) return;
     comparison?.clear();
     uncertainSaveRef.current = null;
@@ -1250,6 +1254,7 @@ export default function GhostRunScreen({ auth, shared, comparison, selectSolo }:
     setAccuracyM(null); setSavedMessage(''); setSaveStatus('idle'); setMotionGaps(0);
     exportPendingRef.current = false;
     setExportPending(false);
+    setExportError('');
     if (street) window.scrollTo(0, 0);
     setOpponent(null);
     setStorageFailed(false);
@@ -1359,14 +1364,22 @@ export default function GhostRunScreen({ auth, shared, comparison, selectSolo }:
   const completeTrace = !!recorded && recorded.timeMs === summary?.elapsed_ms && !interrupted && !summary?.interrupted;
   const stoppedReport = street && phase === 'stopped';
   const exportAction = (
-    <button type="button" className={stoppedReport ? 'runnit-ghost-secondary' : 'race-arcade-primary'}
-      aria-label="DIAGNOSE EXPORTIEREN" disabled={exportPending} aria-busy={exportPending} onClick={exportJson}>
-      <Download size={18} className="inline mr-2" />{stoppedReport ? 'DIAGNOSE' : 'DIAGNOSE EXPORTIEREN'}
-    </button>
+    <>
+      <button type="button" className={stoppedReport ? 'runnit-ghost-secondary' : 'race-arcade-primary'}
+        aria-label="DIAGNOSE EXPORTIEREN" disabled={exportPending} aria-busy={exportPending} onClick={exportJson}>
+        <Download size={18} className="inline mr-2" />{stoppedReport ? 'DIAGNOSE' : 'DIAGNOSE EXPORTIEREN'}
+      </button>
+      {exportError && <p className="runnit-ghost-alert" role="alert">{exportError}</p>}
+    </>
   );
 
   return (
-    <main data-sprint={street ? phase : undefined} className={`runnit-ghost-page${showSummary ? ' runnit-ghost-result' : ''}`}>
+    <main onClickCapture={event => {
+        if (exportPendingRef.current) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+      }} data-sprint={street ? phase : undefined} className={`runnit-ghost-page${showSummary ? ' runnit-ghost-result' : ''}`}>
       <div className="runnit-ghost-wrap">
         <header className="runnit-ghost-top">
           {isActive
@@ -1545,17 +1558,17 @@ export default function GhostRunScreen({ auth, shared, comparison, selectSolo }:
                 ghostMs={rival?.timeMs} privateGhost={privateGhost} completeTrace={completeTrace} interrupted={interrupted || !!summary.interrupted}
                 peakMps={speedPeak.current === null ? null : summary.max_speed_mps}
                 steps={summary.motion_samples ? summary.steps_count : null} motionGaps={summary.motion_gaps}
-                savedToAccount={savedToAccount} saving={saveStatus==='saving'} sound={soundEnabled} guardExit={guardFinishExit} reset={reset}/>
+                savedToAccount={savedToAccount} saving={saveStatus==='saving'} sound={soundEnabled} guardExit={guardFinishExit} reset={reset} exporting={exportPending}/>
             )}
             {showSummary && (
               <section className="runnit-ghost-card runnit-ghost-finish">
                 {streetResult && !recorded && <p role="status">GPS-Verlauf unvollständig oder uneindeutig. Kein Ghost-Vergleich oder Replay.</p>}
                 {storageFailed && <p role="alert">Ghost konnte nicht auf diesem Gerät gespeichert werden.</p>}
                 {accountResult && <details className="account-fixes">
-                  <summary>GPS und Bewegung{showSummary.motion_gaps > 0 && ' · Schrittzählung unvollständig'}</summary>
+                  <summary>GPS und Bewegung{showSummary.motion_gaps > 0 ? ' · Schrittzählung unvollständig' : showSummary.motion_samples > 0 ? ' · Schritte geschätzt' : ''}</summary>
                   <p>{showSummary.gps_accepted} GPS-Messpunkte akzeptiert · {showSummary.gps_rejected} verworfen</p>
                   <p>{showSummary.motion_samples ? <>
-                    {showSummary.steps_count} {showSummary.steps_count === 1 ? 'Schritt' : 'Schritte'} erfasst ·{' '}
+                    {showSummary.steps_count} {showSummary.steps_count === 1 ? 'Schritt' : 'Schritte'} geschätzt ·{' '}
                     {showSummary.motion_gaps} {showSummary.motion_gaps === 1 ? 'Messlücke' : 'Messlücken'}
                   </> : 'Keine Schrittwerte verfügbar'}</p>
                 </details>}
@@ -1615,7 +1628,7 @@ export default function GhostRunScreen({ auth, shared, comparison, selectSolo }:
                       ? replayOpponent(user.id, target, user.sessionSignal, opponent) : undefined}/>}
                 {!stoppedReport && exportAction}
                 {!accountResult && <button type="button" className={stoppedReport ? 'race-arcade-primary' : 'runnit-ghost-secondary'}
-                  onClick={reset} disabled={saveStatus === 'saving'}>{street ? 'NEUER SPRINT' : 'NEUER GHOST RUN'}</button>}
+                  onClick={reset} disabled={exportPending || saveStatus === 'saving'}>{street ? 'NEUER SPRINT' : 'NEUER GHOST RUN'}</button>}
                 {stoppedReport && exportAction}
                 {accountResult && saveStatus !== 'saving' &&
                   <Link to="/profile" className="runnit-ghost-secondary" onClick={guardFinishExit}>MEIN PROFIL</Link>}

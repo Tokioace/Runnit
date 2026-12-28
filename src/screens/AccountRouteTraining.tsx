@@ -26,6 +26,7 @@ import RouteTrace from '../street/RouteTrace';
 import ResultCard from '../street/ui/ResultCard';
 import { FinishHero } from '../street/ui/FinishBoard';
 import { CoursePreview } from '../street/ui/RacePreview';
+import RouteStartGuide from './RouteStartGuide';
 import '../styles/accountRouteTraining.css';
 
 type Props = {
@@ -199,7 +200,7 @@ export default function AccountRouteTraining({course, visit, userId, sessionSign
       if (next.phase === 'stopped') return reset(next.notice);
       if (next.phase === 'running') setStarted(true);
       display(interruptedAt !== undefined && next.phase === 'waiting'
-        ? {...next, accuracyM:null, fixAgeMs:null, notice:'GPS kurzzeitig nicht verfügbar. Warte auf neuen Standort bei A …'}
+        ? {...next, accuracyM:null, fixAgeMs:null, approach:undefined, notice:'GPS kurzzeitig nicht verfügbar. Warte auf neuen Standort bei A …'}
         : next);
       if (next.phase === 'finished') {
         attempt.abort();
@@ -362,7 +363,8 @@ export default function AccountRouteTraining({course, visit, userId, sessionSign
       <span className="rt-self"><Runner userId={userId} portrait/></span>
       <RouteTitle name={course.name} kicker={'STREET ROUTES · '+(running ? metres.total : km(course.meters))}/>
     </header>
-    {!running && !done && <div className="rt-pregame aero-glass">
+    {phase==='waiting' ? <RouteStartGuide approach={gps ? state?.approach : undefined}/> :
+    !running && !done && <div className="rt-pregame aero-glass">
       {failure ? <div className="rt-gps">
         <b><Satellite size={18} aria-hidden/>{previewOnly?'Nur Vorschau':started?'Lauf gestoppt':'Nicht gestartet'}</b>
         <p role="status">{failure}</p>
@@ -390,12 +392,14 @@ export default function AccountRouteTraining({course, visit, userId, sessionSign
         </strong>}
         <small className="rt-screen" role="status">{routeLiveHint(gps,state.turnPending,wake==='held')}</small>
       </> : busy ? <>
-        <p className="rt-consent">Privates Training · Automatischer Start bei A</p>
+        <p className="rt-consent">{state?.approach
+          ? 'Autostart bei ca. '+Math.round(state.approach.radiusM)+' m Abstand zu A.'
+          : 'Privates Training · Automatischer Start bei A'}</p>
         <div className={'rt-gps '+(gps?'ready':'')}>
           <b><Satellite size={18} aria-hidden/>{checking?'Startprüfung':gps?'GPS ± '+Math.ceil(state.accuracyM)+' m':'GPS · Suche …'}
             {state?.fixAgeMs != null && <small>{(state.fixAgeMs/1000).toFixed(1)+' s alt'}</small>}
           </b>
-          <p role="status">{checking?'Prüfe Konto und laufende Duelle …':state?.notice}</p>
+          <p role="status" className={state?.approach?'sr-only':undefined}>{checking?'Prüfe Konto und laufende Duelle …':state?.notice}</p>
         </div>
       </> : previewOnly ? <>
         <h2 className="rt-format"><Play size={22}/>Strecke erkunden</h2>
