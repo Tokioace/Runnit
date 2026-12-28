@@ -1,8 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 27. Dezember 2026 · Einstieg und Kontoverlauf · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 28. Dezember 2026 · Exportprüfung der internen Beta · `develop`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
+
+## Signaturprüfung nach der Integration
+
+[PR #914](https://github.com/Tokioace/Runnit/pull/914) wurde mit `3ff19894` in `develop` integriert. Der [Testlauf](https://github.com/Tokioace/Runnit/actions/runs/52189034454/job/161384106371) bestand mit 3.245 von 3.245 Tests. Beim [internen Export 1483](https://github.com/Tokioace/Runnit/actions/runs/52189551450/job/161397427643) erstellte Xcode das Archiv und die IPA. Beim Einlesen der Signaturdaten brach die Prüfung ab. Der Upload war deaktiviert.
+
+Die Prüfung fordert die signierten Berechtigungen jetzt ausdrücklich als XML an. Unlesbare Daten stoppen den Vorgang mit einer Angabe zur betroffenen Quelle. Die Regeln für Profil, Signatur, App-Kennung und Schlüsselbund bleiben bestehen. Der erneute Export und ein Update auf einem iPhone mit vorhandener Sitzung sind getrennt nachzuweisen.
 
 ## Update von 951 mit offener Zielzeit
 

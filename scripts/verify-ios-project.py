@@ -358,15 +358,16 @@ def _read_signing_tool(label, *command):
     except (OSError, subprocess.SubprocessError):
         raise ValueError(label + " failed") from None
 
-def _read_signing_plist(data):
+def _read_signing_plist(data, source):
+    error = "Invalid signing metadata in " + source
     try:
         value = plistlib.loads(data)
     except Exception:
         # XML and binary decoders raise different errors, including errors
         # that repeat offending data. Never forward their raw messages.
-        raise ValueError("Invalid signing metadata") from None
+        raise ValueError(error) from None
     if not isinstance(value, dict):
-        raise ValueError("Invalid signing metadata")
+        raise ValueError(error)
     return value
 
 def _utc_now():
@@ -386,14 +387,18 @@ def _verify_distribution_app(app: Path, team: str, version: str, build: str, pre
         raise ValueError("Expected an extracted signed iPhone app with an embedded profile")
     verify = ("/usr/bin/codesign", "--verify", "--strict", "--all-architectures")
     _read_signing_tool("Bundle signature check", *verify, "--deep", str(app))
-    info = _read_signing_plist(info_path.read_bytes())
+    info = _read_signing_plist(info_path.read_bytes(), "Info.plist")
     if (info.get("CFBundleShortVersionString") != version or info.get("CFBundleVersion") != build
             or info.get("CFBundlePackageType") != "APPL" or info.get("CFBundleSupportedPlatforms") != ["iPhoneOS"]):
         raise ValueError("Expected the selected iPhone release")
-    ent = _read_signing_plist(_read_signing_tool("Reading signed entitlements", "/usr/bin/codesign",
-                                        "--display", "--entitlements", "-", str(app)))
-    profile = _read_signing_plist(_read_signing_tool("Decoding distribution profile", "/usr/bin/security",
-                                            "cms", "-D", "-i", str(mobile)))
+    # Request a plist explicitly. Modern codesign can otherwise print a human-readable tree.
+    ent = _read_signing_plist(
+        _read_signing_tool("Reading signed entitlements", "/usr/bin/codesign",
+                           "--display", "--entitlements", "-", "--xml", str(app)),
+        "signed entitlements")
+    profile = _read_signing_plist(
+        _read_signing_tool("Decoding distribution profile", "/usr/bin/security", "cms", "-D", "-i", str(mobile)),
+        "distribution profile")
     app_id = ent.get("application-identifier")
     verify_signed_access(info, ent, profile, team, app_id if previous_app_id is None else previous_app_id)
     allowed = profile["Entitlements"]

@@ -365,6 +365,7 @@ class HistoricalExportTest(unittest.TestCase):
         self.mobile.write_bytes(b"synthetic profile")
         self.write_info()
         self.fail_step = None
+        self.tool_outputs = {}
         self.calls = []
         self.stdout = io.StringIO()
         for mock in (patch.object(verifier.sys, "platform", "darwin"),
@@ -388,10 +389,12 @@ class HistoricalExportTest(unittest.TestCase):
             raise subprocess.CalledProcessError(1, command, stderr=self.app_id.encode())
         output = b""
         if "--display" in command:
-            output = plistlib.dumps(self.ent)
+            # Recent codesign versions default to a human-readable description.
+            output = (plistlib.dumps(self.ent) if "--xml" in command else
+                      b"[Dict]\n\t[Key] application-identifier\n\t[Value]\n\t\t[String] " + self.app_id.encode())
         elif "cms" in command:
             output = plistlib.dumps(self.profile, fmt=self.profile_format)
-        return subprocess.CompletedProcess(command, 0, output)
+        return subprocess.CompletedProcess(command, 0, self.tool_outputs.get(command[1], output))
 
     def cli(self, *extra):
         verifier.check_951_cli([str(self.app), self.team, *extra])
@@ -411,7 +414,7 @@ class HistoricalExportTest(unittest.TestCase):
         verify = ("/usr/bin/codesign", "--verify", "--strict", "--all-architectures")
         self.assertEqual(len(self.calls), 4)
         self.assertEqual(self.calls[0], (*verify, "--deep", str(self.app)))
-        self.assertEqual(self.calls[1], ("/usr/bin/codesign", "--display", "--entitlements", "-", str(self.app)))
+        self.assertEqual(self.calls[1], ("/usr/bin/codesign", "--display", "--entitlements", "-", "--xml", str(self.app)))
         self.assertEqual(self.calls[2], ("/usr/bin/security", "cms", "-D", "-i", str(self.mobile)))
         self.assertEqual(self.calls[3][:-2], verify)
         self.assertEqual(self.calls[3][-1], str(self.app))
@@ -441,6 +444,15 @@ class HistoricalExportTest(unittest.TestCase):
                 with self.subTest(upload=upload, value=value):
                     with self.assertRaisesRegex(ValueError, "signed TestFlight entitlement"):
                         self.candidate(signed_beta=value, UPLOAD_TESTFLIGHT=upload)
+        self.assertEqual(self.stdout.getvalue(), "")
+
+    def test_candidate_rejects_unreadable_tool_output_without_disclosing_it(self):
+        for action, source in (("--display", "signed entitlements"), ("cms", "distribution profile")):
+            for damaged in (b"", b"[Dict]\n\t[String] " + self.app_id.encode(), plistlib.dumps([self.app_id])):
+                with self.subTest(source=source), patch.dict(self.tool_outputs, {action: damaged}):
+                    with self.assertRaises(ValueError) as failure:
+                        self.candidate(UPLOAD_TESTFLIGHT="false")
+                    self.assertEqual(str(failure.exception), "Invalid signing metadata in " + source)
         self.assertEqual(self.stdout.getvalue(), "")
 
     def test_candidate_accepts_creation_instant_but_rejects_expiration_instant(self):

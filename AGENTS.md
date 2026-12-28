@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 27.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals`
+Stand 28.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) in `develop` integriert · Exportprüfung 1.1
 
 ## Jetzt einsteigen
 
@@ -8,11 +8,13 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 - Die ursprüngliche [verbindliche Produktvision](https://github.com/Tokioace/Runnit/blob/791291a45eaebbe094c0743c5c52087537871a88/RUNNIT-MASTER-PROMPT.md) aus `docs/runnit-next-gen-master-prompt` vollständig lesen. Ergänzend gilt der [Entwicklungsauftrag](docs/next-gen-master-prompt.md). Die damalige Beschränkung auf eine Webkopie ist durch den Auftrag zur Integration in die bestehende iOS-App überholt.
 - Letzter bestätigter Apple-Upload [Workflow 951](https://github.com/Tokioace/Runnit/actions/runs/48654038078) von `42b5e79a`, RUNNIT 1.0 (951), `app.runnit.ios`. Das Uploadprotokoll allein belegt keine aktuelle Verfügbarkeit für eine Testergruppe.
-- GitHub-Basis `develop` bei `e9da9682` (#913), `main` bei `0b03b406`. Beide vor Arbeit erneut abgleichen. Keine direkte Übernahme von main über einen alten Checkout. #888 und #465 kollidieren mit develop. Vorhandene Orientierungsexporte (#890, #891, #899) und das Layout aus #466 vor jeder Übernahme prüfen. Keine alte Änderung blind erneut anwenden. Alle fünf lokalen Art-Stränge sind patchgleich in der gemeinsamen Historie enthalten.
+- GitHub-Basis `develop` bei `3ff19894` (#914), `main` bei `0b03b406`. Beide vor Arbeit erneut abgleichen. Keine direkte Übernahme von main über einen alten Checkout. #888 und #465 kollidieren mit develop. Vorhandene Orientierungsexporte (#890, #891, #899) und das Layout aus #466 vor jeder Übernahme prüfen. Keine alte Änderung blind erneut anwenden. Alle fünf lokalen Art-Stränge sind patchgleich in der gemeinsamen Historie enthalten.
 - V172 Webcode `ab542e0b`, iOS-Vorbereitung `d7d1773f`. [CI 962](https://github.com/Tokioace/Runnit/actions/runs/49171097358) hat ein Offline-Projekt erzeugt und synthetische Swift-Tests ausgeführt. Kein IPA, kein Apple-Upload. Die CodeQL-Befunde dieses Zwischenstands wurden in `b6be9a71` und `cdd9649b` nachbearbeitet. In [CI 963](https://github.com/Tokioace/Runnit/actions/runs/49171893646) waren Projektvorbereitung und synthetische Swift-Tests erneut erfolgreich. Der aktuelle PR-Head und seine Checks sind maßgeblich.
 - Vor der nächsten Änderung den offenen Entwurf samt Annotationen prüfen. Gescheiterte Checks zuerst im selben Zweig korrigieren. Bei grünem Stand sofort den folgenden Integrationsschritt im Zweig umsetzen.
 
 ## Nächster verbindlicher Schritt
+
+[Export 1483](https://github.com/Tokioace/Runnit/actions/runs/52189551450/job/161397427643) erreichte auf `3ff19894` die Prüfung der signierten IPA. Nach erfolgreichem Archiv und Export stoppte sie mit `Invalid signing metadata`. Die Berechtigungen als XML anfordern und den Abgleich mit 951 auf dem geprüften neuen `develop`-Commit wiederholen. Die aktuelle Freigabe umfasst die interne Exportprobe mit deaktiviertem Upload. Build 951, die Testgruppen und `main` unverändert lassen.
 
 Der [Simulatorlauf 1480](https://github.com/Tokioace/Runnit/actions/runs/52178903666) auf `798b3ca4` bestätigte das Offline-Update aus 951 einschließlich Testsitzung, 75-m-Archiv und Abmeldung. Die neun Aufnahmen aus den beiden Diagnosepaketen wurden geprüft. [Wiederaufnahme nach verlorener Zielantwort](docs/street-qa.md#anzeige-der-zielbestätigung-aus-951) zusätzlich mit der 60-m-Serverabfrage prüfen. Für den signierten Test auf dem iPhone müssen die bisherige Installation, das Konto und die gespeicherten Läufe erhalten bleiben. Der Simulatorlauf belegt weder die Signatur noch die Verteilung von 1.1.
 
@@ -636,7 +638,7 @@ Seit 15.12.2026 gilt die neue Vorgabe des Eigentümers. Maßstab sind der Master
 
 ## Freigabeweg
 
-Nur eine primäre TestFlight-Version. Der Nutzer hat das kontrollierte Update bis main und TestFlight bei nachgewiesener Sicherheit ausdrücklich beauftragt. PR #914 bleibt bis zur vollständigen Integration und Abnahme Entwurf. Keine Schutzregel umgehen. Exakten SHA, offene PRs, CI und Risiken vor Übernahme neu prüfen. TypeScript, beide Web-Builds, vollständige Tests, Audit, CodeQL samt Ergebnisprüfung, SQL, Schema, native Projektvorbereitung, Swift und gezielte Browserprüfungen müssen zum jeweiligen Stand passen.
+Nur eine primäre TestFlight-Version. PR #914 ist für die interne Exportprobe vor der Geräteabnahme in `develop` integriert. Die Freigabe für einen Apple-Upload steht aus. Keine Schutzregel umgehen. Exakten SHA, offene PRs, CI und Risiken vor Übernahme neu prüfen. TypeScript, beide Web-Builds, vollständige Tests, Audit, CodeQL samt Ergebnisprüfung, SQL, Schema, native Projektvorbereitung, Swift und gezielte Browserprüfungen müssen zum jeweiligen Stand passen.
 
 Die bestehende [iOS-Pipeline](.github/workflows/ios-preview.yml) verlangt für einen verbundenen signierten Build den manuell ausgewählten, geprüften **develop**-SHA. Bestehende App Store Connect App, Team, Signierung, Bundle-ID, Keychain, Hostname und Datenbasis erhalten. Version 1.1 kommt aus `scripts/verify-ios-project.py`. Maßgeblich für den signierten Build ist eine frische Workflow-Laufnummer oberhalb 951 und aller inzwischen hochgeladenen Builds. 952 ist nur die lokale Offline-Vorgabe. Vor einem neuen Lauf die letzte Apple-Nummer und den passenden internen Beta-Modus prüfen. Kein kostenpflichtiger Runner ohne gedeckte Freigabe.
 
