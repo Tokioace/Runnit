@@ -8,7 +8,7 @@ Stand 28. Dezember 2026 · Exportprüfung der internen Beta · `develop`
 
 [PR #914](https://github.com/Tokioace/Runnit/pull/914) wurde mit `3ff19894` in `develop` integriert. Der [Testlauf](https://github.com/Tokioace/Runnit/actions/runs/52189034454/job/161384106371) bestand mit 3.245 von 3.245 Tests. Beim [internen Export 1483](https://github.com/Tokioace/Runnit/actions/runs/52189551450/job/161397427643) erstellte Xcode das Archiv und die IPA. Beim Einlesen der Signaturdaten brach die Prüfung ab. Der Upload war deaktiviert.
 
-Die Prüfung fordert die signierten Berechtigungen jetzt ausdrücklich als XML an. Unlesbare Daten stoppen den Vorgang mit einer Angabe zur betroffenen Quelle. Die Regeln für Profil, Signatur, App-Kennung und Schlüsselbund bleiben bestehen. Der erneute Export und ein Update auf einem iPhone mit vorhandener Sitzung sind getrennt nachzuweisen.
+Nach [PR #915](https://github.com/Tokioace/Runnit/pull/915) konnte [Export 1486](https://github.com/Tokioace/Runnit/actions/runs/52229436771/job/161513982581) die Berechtigungen als XML lesen. Die App-Kennung stimmte mit der hinterlegten Kennung von 951 überein. Die abschließende Prüfung von Signatur und Profil schlug fehl. Laut [Apples Grammatik](https://github.com/apple-oss-distributions/Security/blob/main/OSX/libsecurity_codesigning/requirements.grammar) benötigt der Schlüssel `application-identifier` wegen des Bindestrichs Anführungszeichen. Die Signaturregeln bleiben bestehen. Der erneute Export und ein Update auf einem iPhone mit vorhandener Sitzung sind getrennt nachzuweisen.
 
 ## Update von 951 mit offener Zielzeit
 

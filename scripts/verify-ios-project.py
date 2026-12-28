@@ -427,12 +427,14 @@ def _verify_distribution_app(app: Path, team: str, version: str, build: str, pre
     # Apply the app-specific requirement only to the main signer. Nested code
     # has its own identifiers. Apple requirements use SHA-1 for certificate
     # references, independently of the signature's code digest algorithm.
+    # Apple's requirement grammar only accepts unquoted keys made of dotted
+    # identifiers and numbers. The hyphen in application-identifier needs quotes.
     signers = " or ".join('certificate leaf = H"' + hashlib.sha1(cert).hexdigest() + '"' for cert in certs)
     requirement = ('anchor apple generic and identifier "app.runnit.ios"'
                    ' and certificate 1[field.1.2.840.113635.100.6.2.1] exists'
                    ' and certificate leaf[field.1.2.840.113635.100.6.1.4] exists'
                    f' and certificate leaf[subject.OU] = "{team}"'
-                   f' and entitlement[application-identifier] = "{app_id}" and ({signers})')
+                   f' and entitlement["application-identifier"] = "{app_id}" and ({signers})')
     _read_signing_tool("Apple distribution signer and profile match", *verify, "-R=" + requirement, str(app))
     return app_id
 
