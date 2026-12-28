@@ -241,7 +241,7 @@ export function verifyPreviewBundle(directory,config,{externalBeta=false,interna
 // Static files have no import graph. Runtime-selected kits, voices
 // and replay strips can otherwise disappear before Capacitor takes its copy.
 export function verifyStreetAssets(directory,source='public'){
- const expected=new Set(['voice/arcade-en.mp3','murr-rush.mp3']);
+ const expected=new Set(['voice/arcade-en.mp3','slipstream.mp3','terraces.mp3','murr-rush.mp3']);
  for(const name of ['AlexJ','ElenaR','JonasM','LeoB','MaiS','NiaK','TimK'])
   expected.add('kit/city-'+name+'.webp');
  for(const coach of ['Zak','Zoe']){

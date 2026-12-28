@@ -1,5 +1,11 @@
 # Lokale Abnahme für Street Rivals
 
+## Ton nach dem TestFlight-Update
+
+1. Für den automatischen Vergleich `tests/streetBundledAudio.test.mjs` sowie im lokalen Browser `scripts/street-qa-opening.mjs`, `scripts/street-qa-intro-audio.mjs` und `scripts/street-qa-announcer.mjs` verwenden. Der Test der iOS-Antworten bildet den Dateidienst nach.
+2. Auf dem iPhone nach dem Update mit eingeschalteten Tönen und normaler Bewegung das Intro einmal vollständig abspielen. Bei gesperrtem Ton „Ton aktivieren“ antippen. Musik und Effekte müssen parallel hörbar sein. „RUNNIT“ muss einmal beim Logo erklingen. „Start your run“ soll einen Bestätigungston und Stadionjubel auslösen. Im Menü darf nur die Menümusik weiterlaufen, sobald der Jubel endet.
+3. Sprint öffnen und „Let’s Race“ prüfen. Im Demolauf „Ready“, „Set“ und „Go“ im Sekundentakt mit der Anzeige vergleichen. Abbrechen oder die App verlassen darf keine verspätete Ansage auslösen. Gespeicherte Schalter für Musik, Sprecher und Tastentöne sowie die iPhone-Stummschaltung respektieren. Ein Browserprotokoll ersetzt die Hörprobe auf dem Gerät nicht.
+
 ## Rückkehr aus der Sprintanmeldung
 
 1. Aus der Gast-Demo 50, 60 und 100 m jeweils zum Solo wechseln. Die Zielflagge im Formular muss die richtige Distanz zeigen. Bei 50 m den oberen Home-Pfeil, bei 60 m die Gasttaste wählen. Home muss dieselbe Solo-Distanz zeigen. Einmal zurück führt zur Rennwahl. Vor der Anmeldung darf kein Konto entstehen.

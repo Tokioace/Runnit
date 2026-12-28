@@ -58,7 +58,7 @@ try{
   await page.locator('.run-start').tap()
   await page.waitForFunction(()=>window.sounds.some(s=>s.type==='crowd'))
   const entered=await read()
-  assert.deepEqual(entered.slice(first.length).map(s=>s.type),['crowd'])
+  assert.deepEqual(entered.slice(first.length).map(s=>s.type),['hit','crowd'])
   assert.ok(entered.find(s=>s.type==='music').stopped)
   await page.locator('.city-toggle').tap()
   await page.locator('.city-switch a').nth(1).tap()
@@ -105,6 +105,12 @@ try{
   await page.goto('/city/intro')
   await page.locator('.run-start').tap()
   await page.waitForFunction(()=>window.sounds.some(s=>s.type==='crowd'))
+  assert.deepEqual((await read()).map(s=>s.type),['hit','crowd'])
+  // A deliberately muted button still leaves the independently controlled crowd.
+  await page.addInitScript(()=>localStorage.setItem('runnit:street:v1:[null,"buttons"]','off'))
+  await page.goto('/city/intro')
+  await page.locator('.run-start').tap()
+  await page.waitForFunction(()=>window.sounds.some(s=>s.type==='crowd'))
   assert.deepEqual((await read()).map(s=>s.type),['crowd'])
   await page.addInitScript(()=>localStorage.setItem('runnit:sfx-volume','0'))
   await page.goto('/city/intro')
@@ -113,5 +119,5 @@ try{
   await page.waitForTimeout(650)
   assert.deepEqual(await read(),[])
   assert.deepEqual(errors,[])
-  console.log('PASS continuous score, voiced logo, crowd without click, three menu timbres, mute, resume and skip')
+  console.log('PASS continuous score, voiced logo, start confirmation and crowd, three menu timbres, mute, resume and skip')
 }finally{await browser.close()}

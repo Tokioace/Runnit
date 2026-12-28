@@ -1,14 +1,22 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 28. Dezember 2026 · Exportprüfung der internen Beta · `develop`
+Stand 28. Dezember 2026 · Audio nach dem internen Update · `develop`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
+
+## Audio nach TestFlight 1.1 (1490)
+
+Nach [PR #916](https://github.com/Tokioace/Runnit/pull/916) gelangen [Export 1489](https://github.com/Tokioace/Runnit/actions/runs/52230639066) und [Upload 1490](https://github.com/Tokioace/Runnit/actions/runs/52231558113) auf `bf4be25b`. Das Update auf einem iPhone erhielt laut Rückmeldung die Daten. Menümusik, Intro-Effekte und normale Klicks waren hörbar. Es fehlten Intro-Musik, Sprecher, Countdown-Ansagen und die Rückmeldung der Starttaste.
+
+Der [lokale Dateidienst von Capacitor 8.6.2](https://github.com/ionic-team/capacitor/blob/8.6.2/ios/Capacitor/Capacitor/WebViewAssetHandler.swift) liefert Medien ohne Bereichsanfrage als einfache URLResponse. Der bisherige Decoder verwarf Antworten ohne erfolgreichen HTTP-Status. Die neue iOS-Anfrage fordert die gesamte Datei ab Byte null an und prüft Teillieferungen vor dem Dekodieren. Die Starttaste gibt bei aktivierten Tastentönen zusätzlich zum Stadionjubel einen Bestätigungston aus. Der Menüplayer und die Startzeit bleiben unverändert.
+
+Der genaue Antwortstatus auf dem betroffenen Gerät wurde nicht aufgezeichnet. Die [Hörprobe auf dem iPhone](street-qa.md#ton-nach-dem-testflight-update) steht für den korrigierten Stand aus.
 
 ## Signaturprüfung nach der Integration
 
 [PR #914](https://github.com/Tokioace/Runnit/pull/914) wurde mit `3ff19894` in `develop` integriert. Der [Testlauf](https://github.com/Tokioace/Runnit/actions/runs/52189034454/job/161384106371) bestand mit 3.245 von 3.245 Tests. Beim [internen Export 1483](https://github.com/Tokioace/Runnit/actions/runs/52189551450/job/161397427643) erstellte Xcode das Archiv und die IPA. Beim Einlesen der Signaturdaten brach die Prüfung ab. Der Upload war deaktiviert.
 
-Nach [PR #915](https://github.com/Tokioace/Runnit/pull/915) konnte [Export 1486](https://github.com/Tokioace/Runnit/actions/runs/52229436771/job/161513982581) die Berechtigungen als XML lesen. Die App-Kennung stimmte mit der hinterlegten Kennung von 951 überein. Die abschließende Prüfung von Signatur und Profil schlug fehl. Laut [Apples Grammatik](https://github.com/apple-oss-distributions/Security/blob/main/OSX/libsecurity_codesigning/requirements.grammar) benötigt der Schlüssel `application-identifier` wegen des Bindestrichs Anführungszeichen. Die Signaturregeln bleiben bestehen. Der erneute Export und ein Update auf einem iPhone mit vorhandener Sitzung sind getrennt nachzuweisen.
+Nach [PR #915](https://github.com/Tokioace/Runnit/pull/915) konnte [Export 1486](https://github.com/Tokioace/Runnit/actions/runs/52229436771/job/161513982581) die Berechtigungen als XML lesen. Die App-Kennung stimmte mit der hinterlegten Kennung von 951 überein. Die abschließende Prüfung von Signatur und Profil schlug fehl. Laut [Apples Grammatik](https://github.com/apple-oss-distributions/Security/blob/main/OSX/libsecurity_codesigning/requirements.grammar) benötigt der Schlüssel `application-identifier` wegen des Bindestrichs Anführungszeichen. Die Signaturregeln bleiben bestehen. Die nachfolgenden Nachweise stehen oben.
 
 ## Update von 951 mit offener Zielzeit
 

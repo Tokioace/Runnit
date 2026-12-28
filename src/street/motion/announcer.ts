@@ -1,5 +1,6 @@
 import { getEffectsVolume, observeEffectsVolume, raceSoundAllowed, registerStartVoice, sharedRaceAudioContext } from '../../lib/arcadeRaceAudio'
 import { readPref, writePref } from './settings'
+import { decodeStreetAudio } from './bundledAudio.ts'
 
 // One locally produced mono reel. Offsets and lengths in seconds, separated
 // by silence. Every outcome uses the same URL, including losses and records.
@@ -30,10 +31,7 @@ export function toggleAnnouncer(on:boolean){
   return writePref(undefined,'announcer',on?'on':'off')
 }
 function load(ctx:AudioContext){
-  return reel??=fetch('/street/voice/arcade-en.mp3').then(async response=>{
-    if(!response.ok)throw Error('Missing announcer')
-    return ctx.decodeAudioData(await response.arrayBuffer())
-  }).catch(error=>{reel=undefined;throw error})
+  return reel??=decodeStreetAudio(ctx,'voice/arcade-en').catch(error=>{reel=undefined;throw error})
 }
 export function warmAnnouncer(){
   if(!enabled||!raceSoundAllowed())return
