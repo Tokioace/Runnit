@@ -423,7 +423,7 @@ class HistoricalExportTest(unittest.TestCase):
         for part in ('certificate 1[field.1.2.840.113635.100.6.2.1] exists',
                      'certificate leaf[field.1.2.840.113635.100.6.1.4] exists',
                      f'certificate leaf[subject.OU] = "{self.team}"',
-                     f'entitlement[application-identifier] = "{self.app_id}"',
+                     f'entitlement["application-identifier"] = "{self.app_id}"',
                      'certificate leaf = H"a9993e364706816aba3e25717850c26c9cd0d89d"'):
             self.assertIn(part, requirement)
 
@@ -497,7 +497,7 @@ class HistoricalExportTest(unittest.TestCase):
         self.assertNotIn("--deep", self.calls[-1])
         requirement = self.calls[-1][-2]
         self.assertIn('certificate leaf = H"a9993e364706816aba3e25717850c26c9cd0d89d" or certificate leaf = H"', requirement)
-        self.assertIn('entitlement[application-identifier] = "' + self.app_id + '"', requirement)
+        self.assertIn(f'entitlement["application-identifier"] = "{self.app_id}"', requirement)
         self.assertEqual(self.stdout.getvalue(), "")
 
     def test_candidate_rejects_unrelated_or_incomplete_distribution_profiles(self):
