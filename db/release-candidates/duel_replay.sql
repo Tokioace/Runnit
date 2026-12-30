@@ -99,7 +99,7 @@ AS $validate$
 DECLARE point jsonb; pos numeric; stamp numeric; previous_ms integer:=0; i integer:=0; n integer;
  -- Frozen zero-based Creator indices: model, face, skin, hair, tint, build,
  -- top, legs, shoes, accessory, accent, fabric. No identity or media fields.
- sizes constant integer[]:=ARRAY[2,3,6,7,6,3,9,8,7,8,6,6];
+ sizes constant integer[]:=ARRAY[2,9,6,10,6,3,9,8,7,8,6,6];
  outfit jsonb:=body->'look';
 BEGIN
  IF body IS NULL OR target IS NULL OR target NOT IN (50,60,100)
