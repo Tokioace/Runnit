@@ -877,7 +877,7 @@ async function exercise(width,height){
       const posts=thread.locator('.soc-post:not(.own) .soc-message')
       await posts.filter({hasText:messages[0].text}).waitFor()
       assert.equal(page.url(),origin+contacts+'&chat=1')
-      assert.deepEqual(await posts.allTextContents(),messages.map(m=>m.text).reverse())
+      assert.deepEqual(await posts.locator('.chat-body').allTextContents(),messages.map(m=>m.text).reverse())
       await posts.last().scrollIntoViewIfNeeded()
     })()])
     assert.deepEqual(errors,[])

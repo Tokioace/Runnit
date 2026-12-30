@@ -1,97 +1,50 @@
 import {useEffect, type RefObject} from 'react';
 
-// Move only the message rows. Native vertical scrolling and pinch zoom
-// still belong to the browser. No component updates on pointer movement.
+// Only an uninterrupted hold on an incoming message opens the report form.
+// Keep native panning, pinch zoom and the explicit confirmation in the form.
 export function useChatGestures(root:RefObject<HTMLDivElement>,hasPosts:boolean) {
   useEffect(()=>{
     const list=root.current?.closest<HTMLElement>('.soc-log');
     if(!list || !hasPosts)return;
-    let drag:{id:number;x:number;y:number;active:boolean}|undefined;
-    let hold:number|undefined;
-    const cancelHold=()=>{
-      clearTimeout(hold);
-      hold=undefined;
-    };
+    let press:{id:number;x:number;y:number;timer:number}|undefined;
     const reset=()=>{
-      cancelHold();
-      drag=undefined;
-      list.removeAttribute('data-peeking');
-      list.style.removeProperty('--time-pull');
+      clearTimeout(press?.timer);
+      press=undefined;
     };
     const start=(event:PointerEvent)=>{
-      if(!event.isPrimary || event.button!==0){reset();return;}
-      cancelHold();
+      reset();
+      if(!event.isPrimary || event.button!==0)return;
       const target=event.target as Element;
-      if(target.closest('button:not(.chat-sender), a'))return;
-      const {clientX:x,clientY:y}=event;
-      drag={id:event.pointerId,x,y,active:false};
+      if(target.closest('button,a'))return;
       const text=target.closest('.soc-message');
       const avatar=text?.closest('.chat-line')?.querySelector<HTMLButtonElement>('.chat-avatar');
       if(!text || !avatar)return;
+      const {clientX:x,clientY:y}=event;
       // Use the current sender control, even across a refresh. A removed row,
-      // changed permissions or an overlay must invalidate a pending hold.
-      hold=window.setTimeout(()=>{
+      // changed permissions or an overlay invalidates a pending hold.
+      const timer=window.setTimeout(()=>{
         if(avatar.isConnected && !document.hidden && document.hasFocus() &&
            text.contains(document.elementFromPoint(x,y)))avatar.click();
       },550);
+      press={id:event.pointerId,x,y,timer};
     };
     const move=(event:PointerEvent)=>{
-      if(!drag || event.pointerId!==drag.id)return;
-      const dx=drag.x-event.clientX;
-      if(!drag.active){
-        const dy=Math.abs(drag.y-event.clientY);
-        if(Math.max(Math.abs(dx),dy)<7)return;
-        cancelHold();
-        if(Math.abs(dx)<dy*1.25){reset();return;}
-        list.setPointerCapture(event.pointerId);
-        list.setAttribute('data-peeking','');
-        drag.active=true;
-      }
-      list.style.setProperty('--time-pull',Math.max(0,dx-6)+'px');
-    };
-    const end=(event:PointerEvent)=>{
-      if(drag?.id===event.pointerId)reset();
-    };
-    const lost=(event:PointerEvent)=>{
-      // Touch transfers implicit capture from the text to the scroller.
-      if(event.target===list)end(event);
+      if(press && press.id===event.pointerId && Math.hypot(press.x-event.clientX,press.y-event.clientY)>=7)reset();
     };
     const menu=(event:MouseEvent)=>{
       if((event.target as Element).closest('.chat-line:has(.chat-avatar) .soc-message'))event.preventDefault();
     };
-    const press=(event:KeyboardEvent)=>{
-      if(event.target===list && event.key==='ArrowLeft'){
-        event.preventDefault();
-        list.style.setProperty('--time-pull','var(--time-width)');
-      }
-    };
-    const release=(event:KeyboardEvent)=>{if(event.key==='ArrowLeft')reset();};
-    list.addEventListener('contextmenu',menu);
-    list.addEventListener('pointerleave',cancelHold);
-    window.addEventListener('scroll',cancelHold,true);
-    list.addEventListener('pointerdown',start);
-    list.addEventListener('pointermove',move);
-    list.addEventListener('lostpointercapture',lost);
-    window.addEventListener('pointerup',end);
-    window.addEventListener('pointercancel',end);
-    list.addEventListener('keydown',press);
-    window.addEventListener('keyup',release);
-    window.addEventListener('blur',reset);
-    document.addEventListener('visibilitychange',reset);
-    return ()=>{
-      list.removeEventListener('contextmenu',menu);
-      list.removeEventListener('pointerleave',cancelHold);
-      window.removeEventListener('scroll',cancelHold,true);
-      list.removeEventListener('pointerdown',start);
-      list.removeEventListener('pointermove',move);
-      list.removeEventListener('lostpointercapture',lost);
-      window.removeEventListener('pointerup',end);
-      window.removeEventListener('pointercancel',end);
-      list.removeEventListener('keydown',press);
-      window.removeEventListener('keyup',release);
-      window.removeEventListener('blur',reset);
-      document.removeEventListener('visibilitychange',reset);
-      reset();
-    };
+    const listener=new AbortController();
+    const options={signal:listener.signal};
+    list.addEventListener('contextmenu',menu,options);
+    list.addEventListener('pointerdown',start,options);
+    list.addEventListener('pointermove',move,options);
+    list.addEventListener('pointerleave',reset,options);
+    window.addEventListener('scroll',reset,{...options,capture:true});
+    window.addEventListener('pointerup',reset,options);
+    window.addEventListener('pointercancel',reset,options);
+    window.addEventListener('blur',reset,options);
+    document.addEventListener('visibilitychange',reset,options);
+    return ()=>{listener.abort();reset();};
   },[root,hasPosts]);
 }

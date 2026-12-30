@@ -229,7 +229,7 @@ export default function AccountCrewChat({crew,session,userId,back,checkChat,from
       target&&author?<AccountReport group={{name:author.name,at:target.sent_at}} busy={busy} text={target.text} cancel={()=>{choose(undefined);void refresh()}}
         submit={reason=>void refresh({message:target,reason})}/>:
       page&&<section className="aero-glass soc-conversation">
-        <div ref={log} className="soc-log" role="log" tabIndex={0} aria-keyshortcuts="ArrowLeft" aria-label="Nachrichten" onScroll={e=>{
+        <div ref={log} className="soc-log" role="log" aria-label="Nachrichten" onScroll={e=>{
           const el=e.currentTarget;
           follow.current=el.scrollHeight-el.scrollTop-el.clientHeight<24;
         }}>

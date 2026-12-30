@@ -41,7 +41,10 @@ const latest='Treffen wir uns vor dem Nordtor?'
 const replies=['Klar, ich bin dabei!','Dann um 18 Uhr?','Ja, das passt. 🏃']
 function append(text,sender_id=peer.id,client_id=uuid(100+history.length)){
   const id=history.length+1
-  const sent_at=new Date(receiptsOnly?Date.UTC(2026,10,id<=13?8:10,16,id):Date.UTC(2026,11,13,16,id)).toISOString()
+  const date=new Date()
+  const midnight=Date.UTC(date.getUTCFullYear(),date.getUTCMonth(),date.getUTCDate())
+  const day=id>=14?Math.max(midnight,date.getTime()-(16-id)*60000):midnight+(16*60+id)*60000
+  const sent_at=new Date(receiptsOnly?day-(id<=11?8:id<=13?1:0)*86400000:Date.UTC(2026,11,13,16,id)).toISOString()
   const item={id,sender_id,client_id,text,sent_at}
   history.push(item)
   return item
@@ -77,7 +80,7 @@ async function visibleIncoming(frame){
     if(posts.length!==texts.length || document.visibilityState!=='visible' || !document.hasFocus())return -1
     return posts.findIndex((post,i)=>{
       const box=post.getBoundingClientRect()
-      return post.textContent===texts[i] &&
+      return post.querySelector('.chat-body').textContent===texts[i] &&
         post.contains(document.elementFromPoint(box.left+box.width/2,box.bottom-Math.min(8,box.height/2)))
     })
   },incomingPage.map(row=>row.text))
@@ -356,7 +359,10 @@ async function run(){
     assert.equal(check.glitches,0,'Read receipt vanished or regressed during automatic polling')
     await expectState('read')
     assert.equal(await posts.locator('.ar-author').count(),0)
-    assert.deepEqual(await posts.locator('.chat-day').allTextContents(),['So., 8. Nov. 2026','Di., 10. Nov. 2026'])
+    const days=await posts.locator('.chat-day').allTextContents()
+    assert.equal(days.length,3)
+    assert.match(days[0],/\d{4}$/)
+    assert.deepEqual(days.slice(1),['Gestern','Heute'])
     for(const [width,height] of [[390,844],[320,568]]){
       await page.setViewportSize({width,height})
       await checkChatTimes(page,output,'private')
@@ -424,7 +430,7 @@ async function run(){
   await message(latest).waitFor()
   assert.equal((await cursor).status(),404)
   assert.equal(await posts.count(),30)
-  assert.deepEqual(await posts.locator('.soc-message').allTextContents(),history.slice(-30).map(item=>item.text))
+  assert.deepEqual(await posts.locator('.chat-body').allTextContents(),history.slice(-30).map(item=>item.text))
   assert.deepEqual(await posts.evaluateAll(rows=>rows.map(row=>
     row.querySelectorAll('button[aria-label="Nachricht melden"]').length)),
     history.slice(-30).map(item=>item.sender_id===me?0:1))

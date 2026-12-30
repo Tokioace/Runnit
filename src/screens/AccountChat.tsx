@@ -1,10 +1,11 @@
+import {chatDate,chatTime} from '../lib/chatDate';
 import {useChatGestures} from '../hooks/useChatGestures';
 import {useChatReceipts} from '../hooks/useChatReceipts';
 import {receiptState,type Receipt} from '../db/chatReceipts';
 import AccountReport from './AccountReport';
 import { markRivalSeen, RivalInboxUnavailable } from '../db/rivalInbox';
 import { playBubbleSound } from '../street/motion/bubbleSound';
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowDown, Clock3, Check, CheckCheck, Flag, LockKeyhole, MessageSquare, Send } from 'lucide-react';
 import type { RivalCrew } from '../db/rivalCrews';
@@ -22,9 +23,6 @@ type Props = {userId:string; session:AbortSignal; peer:RivalContact; fromLobby?:
 type Outbound = Readonly<{clientId:string; text:string}>;
 type Page = {messages:RivalMessage[]; more:boolean};
 type View = 'loading'|'ready'|'offline'|'uncertain'|'lost'|'missing'|'hidden'|'report'|'sendingReport'|'reported'|'reportUnknown';
-const stamp = new Intl.DateTimeFormat('de-DE',{hour:'2-digit',minute:'2-digit'});
-const calendarDay = new Intl.DateTimeFormat('de-DE',{weekday:'short',day:'numeric',month:'short',year:'numeric'});
-
 type Target=Pick<RivalMessage,'sender_id'|'client_id'>;
 type Submission={target:Target; reason:RivalReportReason};
 type ReportFormProps={message:RivalMessage; cancel:()=>void; submit:(reason:RivalReportReason)=>void};
@@ -38,7 +36,7 @@ function DeliveryMark({waiting,counts,group}:{waiting:boolean;counts?:Receipt;gr
   const label={pending:'Wird gesendet',sent:'Gesendet',delivered:group?'Allen zugestellt':'Zugestellt',
     read:group?'Von allen gelesen':'Gelesen'}[state];
   return <span className="chat-receipt" data-state={state} role="img" aria-label={label}>
-    <Icon aria-hidden size={19} strokeWidth={state==='read'?3:2.55}/>
+    <Icon aria-hidden size={16} strokeWidth={state==='read'?2.8:2.4}/>
   </span>;
 }
 
@@ -48,6 +46,7 @@ export function ChatLog(props:Conversation) {
   const {messages,userId,peer,crew,report,session,pending}=props;
   const portrait=useId();
   const root=useRef<HTMLDivElement>(null);
+  const queuedAt=useMemo(()=>new Date(),[pending?.clientId]);
   const statuses=useChatReceipts(userId,session,props,messages,root);
   const queued=pending && !messages.some(m=>m.sender_id===userId&&m.client_id===pending.clientId)?pending:undefined;
   useLayoutEffect(()=>{
@@ -60,7 +59,9 @@ export function ChatLog(props:Conversation) {
   </div>;
   const posts:(RivalMessage|Outbound)[]=messages.slice().reverse();
   if(queued)posts.push(queued);
+  const today=new Date();
   let previousDay:string|undefined;
+  let previousSender:string|undefined;
   return <div ref={root} className="chat-posts">
     <svg width="0" height="0" aria-hidden className="soc-symbols">
       <defs><symbol id={portrait} viewBox="0 0 40 40"><Runner userId={userId} head/></symbol></defs>
@@ -70,32 +71,35 @@ export function ChatLog(props:Conversation) {
       const mine=waiting || message.sender_id===userId;
       const author=peer ?? (!waiting && crew.members.find(m=>m.id===message.sender_id && m.state!=='invited') || undefined);
       if(!mine && author?.id!==message.sender_id)return null;
-      // The visible date and time share the device's time zone. A pending
-      // send has no server timestamp yet and cannot start a second day.
-      const sent=waiting?undefined:new Date(message.sent_at);
-      const day=sent && calendarDay.format(sent);
-      const startsDay=day && day!==previousDay;
+      const sent=waiting?queuedAt:new Date(message.sent_at);
+      const day=chatDate(sent,today);
+      const sender=mine?userId:message.sender_id;
+      const startsDay=day!==previousDay;
+      const grouped=!startsDay && sender===previousSender;
+      previousSender=sender;
       previousDay=day;
       const key=waiting?message.clientId:mine?message.client_id:message.id;
       const openReport=!mine && report?()=>report(message):undefined;
       const name=author?.name ?? 'Runner';
       const crest=!mine && <RaceCrest className="soc-badge" name={name}/>;
-      return <article className={mine?'soc-post own':'soc-post'} key={key}>
+      return <article className={mine?'soc-post own':'soc-post'} data-grouped={grouped || undefined} key={key}>
         {startsDay && <div className="chat-day" role="separator" aria-label={day}><span>{day}</span></div>}
         <div className="chat-line">
           {openReport?<button type="button" className="chat-sender chat-avatar"
             aria-label="Nachricht melden" onClick={openReport}>{crest}</button>:crest}
-          <div className="chat-copy">
-            {crew && <div className="ar-author">{openReport?
+          <div className="soc-text soc-message">
+            {crew && !mine && !grouped && <div className="ar-author">{openReport?
               <button type="button" className="chat-sender" aria-label={'Nachricht von '+name+' melden'} onClick={openReport}>
                 <bdi>{name}</bdi>
-              </button>:<bdi>{mine?'Du':name}</bdi>}</div>}
-            <div className="soc-text soc-message" dir="auto">{message.text}{mine &&
-              <DeliveryMark group={!!crew} waiting={waiting} counts={waiting?undefined:statuses?.get(message.id)}/>}</div>
+              </button>:<bdi>{name}</bdi>}</div>}
+            <span className="chat-body" dir="auto">{message.text}</span>
+            <span className="chat-meta">
+              <time dateTime={waiting?sent.toISOString():message.sent_at}>{chatTime(sent)}</time>
+              {mine && <DeliveryMark group={!!crew} waiting={waiting} counts={waiting?undefined:statuses?.get(message.id)}/>}
+            </span>
           </div>
           {mine && <svg className="soc-badge" aria-hidden viewBox="0 0 40 40"><use href={'#'+portrait}/></svg>}
         </div>
-        {!waiting && <time dateTime={message.sent_at}>{stamp.format(sent)}</time>}
       </article>;
     })}
   </div>;
@@ -419,7 +423,7 @@ export default function AccountChat({userId,session,peer,fromLobby}:Props) {
       <button className="aero-button" disabled={busy} onClick={()=>void reload()}>{view==='uncertain'?'Status neu prüfen':'Neu laden'}</button>
     </section>}
     {view==='ready' && page && <section className="aero-glass soc-conversation">
-      <div ref={log} className="soc-log" role="log" tabIndex={0} aria-keyshortcuts="ArrowLeft" aria-label="Nachrichten" onScroll={event=>{
+      <div ref={log} className="soc-log" role="log" aria-label="Nachrichten" onScroll={event=>{
         const el=event.currentTarget;
         follow.current=el.scrollHeight-el.scrollTop-el.clientHeight<24;
         if(follow.current) mark(false);

@@ -2,8 +2,7 @@
   font-size:.91rem;line-height:1.35;color:#b4edff;margin-bottom:3px;
   font-style:italic;font-weight:850;overflow-wrap:anywhere;text-shadow:0 1px 3px #00234d;
 }
-.account-chat .own .ar-author {text-align:right;color:#dbff83}
-.account-chat .soc-message {overflow-wrap:anywhere;unicode-bidi:plaintext}
+.account-chat .soc-message {overflow-wrap:anywhere}
 .account-chat .ar-retry {display:flex;flex-wrap:wrap;gap:6px}
 .account-chat .ar-retry p {width:100%}
 .account-chat .ar-retry button {min-height:44px;flex:1 1 auto}
@@ -18,13 +17,11 @@
   -webkit-touch-callout:none;-webkit-user-select:none;user-select:none;
 }
 
-.account-chat .soc-log {
-  --time-width:3.25rem;
-  --shift:min(var(--time-pull,0px),var(--time-width));
-  touch-action:pan-y pinch-zoom;
-  overflow-x:hidden;
-}
-.account-chat .soc-log .soc-post {width:100%;padding:0;display:block}
+.account-chat .soc-log {overflow-x:hidden}
+.account-chat .soc-log .soc-post {width:100%;padding:0;display:block;margin-bottom:8px}
+.account-chat .soc-log .soc-post[data-grouped] {margin-top:-5px}
+.account-chat .soc-post[data-grouped] .soc-message {border-radius:16px}
+.account-chat .soc-post[data-grouped] .soc-message::before {display:none}
 .account-chat .chat-day {
   display:flex;align-items:center;justify-content:center;gap:10px;
   padding:6px 6px 13px;color:#e3f8ff;text-align:center;
@@ -39,34 +36,34 @@
   content:"";height:1px;flex:1;background:linear-gradient(90deg,transparent,#9eefff88);
 }
 .account-chat .chat-day::after {transform:scaleX(-1)}
-/* Keep enough space next to each participant, even on a small screen.
-   Sliding must not rewrap the text or clip the start of a long line. */
 .account-chat .chat-line {
   display:flex;align-items:flex-end;gap:6px;width:fit-content;
-  max-width:calc(100% - var(--time-width));
+  max-width:93%;
 }
-.account-chat .own .chat-line {
-  margin-left:auto;
-  transform:translateX(calc(-1 * var(--shift)));
-}
-.account-chat .chat-copy {min-width:0}
+.account-chat .own .chat-line {margin-left:auto}
 .account-chat .soc-post .soc-badge {position:static;flex:none;width:33px;height:37px}
-.account-chat .own .soc-message {position:relative;padding-right:36px}
-.account-chat .chat-receipt {
-  position:absolute;right:9px;bottom:7px;display:grid;place-items:center;
-  width:20px;height:20px;color:#465842;pointer-events:none;
+.account-chat .own:has(+ .own[data-grouped]) .soc-badge {visibility:hidden}
+.account-chat .soc-post .soc-message {
+  position:relative;min-width:0;padding:7px 10px 6px;line-height:1.32;
+  white-space:normal;unicode-bidi:isolate;
 }
+.account-chat .chat-body {white-space:pre-wrap;unicode-bidi:plaintext}
+/* Reserve space only on the last line. The time and status can wrap
+   together below a long final word, but never cover the message. */
+.account-chat .chat-meta,.account-chat .soc-message::after {
+  font:550 .72rem/1.1 var(--aero-font);font-variant-numeric:tabular-nums;
+  letter-spacing:0;white-space:nowrap;direction:ltr;
+}
+.account-chat .soc-message::after {
+  content:"00:00";display:inline-block;visibility:hidden;padding-left:9px;
+}
+.account-chat .own .soc-message::after {padding-right:19px}
+.account-chat .chat-meta {
+  display:flex;align-items:center;gap:3px;position:absolute;bottom:5px;right:9px;
+  color:#c1e3ff;pointer-events:none;
+}
+.account-chat .own .chat-meta {color:#465842}
+.account-chat .soc-post .chat-meta time {font:inherit;font-variant-numeric:tabular-nums;color:inherit}
+.account-chat .chat-receipt {display:grid;place-items:center;width:16px;height:16px}
 .account-chat .chat-receipt[data-state=read] {color:#0456d9}
-.account-chat .chat-receipt[data-state=pending] svg {width:16px;height:16px}
-.account-chat .soc-post time {
-  position:absolute;bottom:0;right:0;display:grid;place-items:center;
-  height:36px;width:var(--time-width);color:#e2f6ff;font-size:.82rem;
-  font-variant-numeric:tabular-nums;font-weight:650;pointer-events:none;
-  text-shadow:0 1px 4px #001c3d;
-  clip-path:inset(0 0 0 calc(100% - var(--shift)));
-}
-.account-chat .soc-log[data-peeking] {user-select:none;-webkit-user-select:none}
-@media (prefers-reduced-motion:no-preference) {
-  .account-chat .soc-log:not([data-peeking]) .chat-line {transition:transform .21s cubic-bezier(.2,.8,.25,1)}
-  .account-chat .soc-log:not([data-peeking]) .soc-post time {transition:clip-path .21s cubic-bezier(.2,.8,.25,1)}
-}
+.account-chat .chat-receipt[data-state=pending] svg {width:14px;height:14px}

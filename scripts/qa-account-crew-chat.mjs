@@ -273,7 +273,7 @@ async function exerciseLobby(page){
     window.crewVisibleFor=texts=>{
       observe()
       return texts.map(text=>{
-        const row=[...visible.keys()].find(el=>el.textContent===text)
+        const row=[...visible.keys()].find(el=>el.querySelector('.chat-body').textContent===text)
         return row?performance.now()-visible.get(row):-1
       })
     }
@@ -284,7 +284,7 @@ async function exerciseLobby(page){
   const thread=page.locator('.account-crew-chat')
   const exit=thread.getByRole('button',{name:'Zur Lobby',exact:true})
   const header=thread.locator('[aria-label="Zurück"]')
-  const posts=thread.locator('.soc-post .soc-message')
+  const posts=thread.locator('.soc-post .chat-body')
   const check=async()=>{
     assert.ok(await page.evaluate(()=>window.cleanCrewHistory()),'Crew metadata in URL or history state')
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Horizontal overflow')
@@ -398,7 +398,7 @@ async function exerciseLobby(page){
     polling=aero
     await checkChatTimes(page,output,'crew')
     polling=undefined
-    if(width===390 && process.argv.includes('--time-film')){
+    if(width===390){
       assert.ok(calls.slice(at).includes('crew-refresh'))
       assert.equal(await mark.count(),1)
     }
@@ -456,7 +456,7 @@ async function run(browser){
   const start=button('Crew-Chat',panel)
   const back=button('Alle Crews')
   const posts=thread.locator('.soc-post')
-  const texts=posts.locator('.soc-message')
+  const texts=posts.locator('.chat-body')
   const message=text=>texts.filter({hasText:text})
   const input=thread.getByLabel('Nachricht',{exact:true})
   const send=button('Senden')
@@ -551,8 +551,9 @@ async function run(browser){
     const visible=history.slice(-30)
     assert.deepEqual(await texts.allTextContents(),visible.map(row=>row.text))
     const members=roster()[0].members
-    assert.deepEqual(await posts.locator('.ar-author bdi').allTextContents(),visible.map(row=>
-      row.sender_id===viewer.user.id?'Du':members.find(m=>m.id===row.sender_id).name))
+    assert.deepEqual(await posts.locator('.ar-author bdi').allTextContents(),visible.filter((row,i)=>
+      row.sender_id!==viewer.user.id && visible[i-1]?.sender_id!==row.sender_id)
+      .map(row=>members.find(m=>m.id===row.sender_id).name))
     assert.deepEqual(await posts.evaluateAll(items=>items.map(item=>
       item.querySelectorAll('button[aria-label="Nachricht melden"]').length)),
       visible.map(row=>row.sender_id===viewer.user.id?0:1))
@@ -736,7 +737,7 @@ async function run(browser){
 
     // Access is withdrawn at the server while the thread is visible.
     await input.fill(draft)
-    await review('name')
+    await review()
     revoked=true
     await recheck('online',latest.id)
     await alert.waitFor()
@@ -757,7 +758,7 @@ async function run(browser){
     latest=append(peer.id,'Treffen wir uns morgen?',uuid(301))
     await login(runner)
     await open()
-    await review()
+    await review('name')
     await recheck('online',latest.id)
     assert.equal(await reason.inputValue(),'abuse')
     assert.equal(await thread.locator('blockquote').textContent(),latest.text)
