@@ -4,6 +4,7 @@ import {mapNight} from './mapSolar.ts'
 import {lightMapDetails} from './mapTwilight.ts'
 
 export const DETAIL_SOURCE='runnit-osm-details'
+export const PLAN_TREES='runnit-osm-trees'
 const current=new WeakMap<GLMap,Feature[]>()
 const none:Feature[]=[]
 export const mapDetails=(map:GLMap)=>current.get(map)??none
@@ -17,7 +18,8 @@ export function installLanes(map:GLMap,source:string,before?:string,extra=false)
   const service=['service','living_street','alley','driveway','parking_aisle']
   const foot:Expr=['any',fields('class',path),fields('highway',path),fields('subclass',path)]
   const minor:Expr=['any',fields('class',service),fields('highway',service),fields('service',service)]
-  const restricted:Expr=['any',fields('access',['private','no','customers','delivery','permit','destination','residents','agricultural','forestry','emergency','limited']),fields('foot',['private','no']),
+  const limits=['private','no','customers','delivery','permit','destination','residents','agricultural','forestry','emergency','limited','discouraged','use_sidepath']
+  const restricted:Expr=['any',fields('access',limits),fields('foot',limits),
     fields('service',['driveway','parking_aisle'])]
   const filter:Expr=['all',['==',['geometry-type'],'LineString'],['any',foot,minor],
     ['!',fields('brunnel',['tunnel','bridge'])],['==',['coalesce',['get','tunnel'],'no'],'no'],
@@ -32,6 +34,13 @@ export function installLanes(map:GLMap,source:string,before?:string,extra=false)
         'line-color':edge?'#117797':['case',restricted,'#7399b5',foot,'#deff96','#acfaff'],
         'line-opacity':['interpolate',['linear'],['zoom'],15.3,0,16.3,.96]}},before)
   }
+  // Crossbars distinguish mapped steps from a flat path. Restricted ways
+  // keep their separate dashed marking. The bars are not a stair count.
+  const steps=prefix+'-steps'
+  if(!map.getLayer(steps))map.addLayer({id:steps,type:'line',source,...(extra?{}:{'source-layer':'transportation'}),
+    filter:['all',filter,['!',restricted],['any',fields('class',['steps']),fields('subclass',['steps']),fields('highway',['steps'])]],
+    minzoom:17,paint:{'line-width':['interpolate',['linear'],['zoom'],17,2,18,4,20,10],
+      'line-color':'#107890','line-dasharray':[.27,.85],'line-opacity':.88}},before)
   const driveway=prefix+'-restricted'
   if(!map.getLayer(driveway))map.addLayer({id:driveway,type:'line',source,...(extra?{}:{'source-layer':'transportation'}),
     filter:['all',filter,restricted],minzoom:17,
@@ -54,6 +63,16 @@ export function paintDetails(map:GLMap,features:Feature[]){
       ['==',['get','landuse'],'allotments'],['==',['get','natural'],'scrub']]],
     paint:{'fill-color':['case',['==',['get','natural'],'scrub'],'#078565','#55bd66'],
       'fill-outline-color':'#82eed2','fill-opacity':.75}},road??'runnit-skyline')
+  // Use only surveyed points. Keep the 2D canopy below streets and
+  // building outlines and hide it when the skyline draws the 3D plant.
+  const shrub:Expr=['==',['get','natural'],'shrub']
+  map.addLayer({id:PLAN_TREES,type:'circle',source:DETAIL_SOURCE,minzoom:16,
+    layout:{visibility:map.getPitch()>0?'none':'visible'},
+    filter:['all',['==',['geometry-type'],'Point'],['in',['get','natural'],['literal',['tree','shrub']]]],
+    paint:{'circle-radius':['interpolate',['exponential',1.6],['zoom'],16,['case',shrub,1,1.8],
+        18,['case',shrub,2.1,4.6],20,['case',shrub,4,9]],
+      'circle-color':['case',shrub,'#83de36','#009768'],'circle-stroke-width':.85,
+      'circle-stroke-color':'#caff88','circle-opacity':.96}},road??'runnit-skyline')
   installLanes(map,DETAIL_SOURCE,'runnit-skyline',true)
   map.addLayer({id:'runnit-osm-fence',type:'line',source:DETAIL_SOURCE,minzoom:15.5,
     filter:['all',['==',['geometry-type'],'LineString'],['has','barrier']],

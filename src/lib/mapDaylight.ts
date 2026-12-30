@@ -3,7 +3,7 @@ import { skylineLayer, SKYLINE_ID } from './mapSkyline.ts';
 import { installStreetNames, isStreetName } from './mapStreetNames.ts';
 import { registerFinish } from './mapSurfaces.ts';
 import { installGreenAreas } from './mapVegetation.ts';
-import { installLanes } from './mapDetailLayers.ts';
+import { installLanes, PLAN_TREES } from './mapDetailLayers.ts';
 import { installTwilight, streetSky } from './mapTwilight.ts';
 export { isStreetName } from './mapStreetNames.ts';
 
@@ -17,6 +17,7 @@ export const PITCH_DEGREES = 46;
 export const BEARING_DEGREES = -13;
 
 export function syncBuildings(map: GLMap) {
+  if(map.getLayer(PLAN_TREES))map.setLayoutProperty(PLAN_TREES,'visibility',map.getPitch()>0?'none':'visible');
   if (map.getLayer(SITES)) {
     // Keep the vector polygons queryable in 3D, without painting rectangles
     // under the skyline. A flat plan is useful again in the 2D view.

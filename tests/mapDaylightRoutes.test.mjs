@@ -1,6 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { styleDaylight, syncBuildings } from '../src/lib/mapDaylight.ts'
+import { installLanes, paintDetails } from '../src/lib/mapDetailLayers.ts'
+import { featureFilter, validateStyleMin } from '@maplibre/maplibre-gl-style-spec'
 import { routePins } from '../src/street/mapPins.ts'
 
 test('pending pins are independent from a routed curve and use snapped ends once available', () => {
@@ -99,6 +101,54 @@ test('Street replaces Liberty roofs, walls and outlines with a single skyline an
     assert.notEqual(map.getLayer('road-main').layout?.visibility,'none')
     assert.notEqual(map.getLayer('street-labels').layout?.visibility,'none')
     assert.equal(map.getLayer('runnit-skyline'),skyline)
+  }
+})
+
+test('a mapped tree or shrub stays on the 2D plan and leaves its place to the 3D model when tilted',()=>{
+  let pitch=0
+  const layers=new Map([['runnit-skyline',{}],['runnit-tower-sites',{}]])
+  const data=[]
+  const map={
+    getStyle:()=>({layers:[]}),getPitch:()=>pitch,getLayer:id=>layers.get(id),
+    getSource:()=>data.length?{setData:value=>data.push(value)}:undefined,
+    addSource:(_id,{data:value})=>data.push(value),addLayer:l=>layers.set(l.id,l),
+    setLayoutProperty(id,key,value){layers.get(id).layout[key]=value},
+    setPaintProperty(){},
+  }
+  const tree={type:'Feature',properties:{natural:'tree'},geometry:{type:'Point',coordinates:[7.4135,43.7322]}}
+  paintDetails(map,[tree])
+  const plan=layers.get('runnit-osm-trees')
+  assert.equal(plan?.type,'circle')
+  assert.equal(plan.source,'runnit-osm-details')
+  assert.equal(plan.layout.visibility,'visible')
+  assert.ok(JSON.stringify(plan.filter).includes('shrub'))
+  for(pitch of [50,0]){
+    syncBuildings(map)
+    assert.equal(plan.layout.visibility,pitch?'none':'visible')
+  }
+  assert.deepEqual(data[0].features,[tree])
+  paintDetails(map,[])
+  assert.deepEqual(data[1].features,[])
+})
+
+test('only mapped stairs get crossbars and restricted paths keep separate markings',()=>{
+  const layers=[]
+  const map={getLayer:id=>layers.find(l=>l.id===id),addLayer:l=>layers.push(l)}
+  installLanes(map,'tiles')
+  installLanes(map,'local',undefined,true)
+  const sources={tiles:{type:'vector',tiles:[]},local:{type:'geojson',data:{type:'FeatureCollection',features:[]}}}
+  assert.deepEqual(validateStyleMin({version:8,sources,layers}).map(e=>e.message),[])
+  for(const [prefix,properties] of [['runnit-lane',{class:'path',subclass:'steps'}],['runnit-osm-lane',{highway:'steps'}]]){
+    const filter=name=>featureFilter(map.getLayer(prefix+'-'+name).filter,'filter').filter
+    const steps=filter('steps'),limited=filter('restricted')
+    const check=(tags,type=2)=>[steps,limited].map(fn=>fn({zoom:18},{type,properties:tags}))
+    assert.deepEqual(check(properties),[true,false])
+    assert.deepEqual(check({highway:'footway'}),[false,false])
+    for(const restriction of [{access:'private'},{foot:'permit'},{foot:'customers'},{service:'driveway'}])
+      assert.deepEqual(check({...properties,...restriction}),[false,true])
+    for(const special of [{bridge:'yes'},{tunnel:'building_passage'},{brunnel:'tunnel'}])
+      assert.deepEqual(check({...properties,...special}),[false,false])
+    assert.deepEqual(check(properties,3),[false,false])
   }
 })
 

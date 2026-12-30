@@ -20,6 +20,11 @@ export function lightMapDetails(map:GLMap,level:number){
   map.setPaintProperty('runnit-osm-garden','fill-color',['case',['==',['get','natural'],'scrub'],
     tint('#078565','#063e48',level),tint('#55bd66','#086353',level)])
   map.setPaintProperty('runnit-osm-garden','fill-outline-color',tint('#82eed2','#53b0a7',level))
+  if(map.getLayer('runnit-osm-trees')){
+    map.setPaintProperty('runnit-osm-trees','circle-color',['case',['==',['get','natural'],'shrub'],
+      tint('#83de36','#50c56e',level),tint('#009768','#008680',level)])
+    map.setPaintProperty('runnit-osm-trees','circle-stroke-color',tint('#caff88','#72f7df',level))
+  }
   map.setPaintProperty('runnit-osm-plan','fill-color',tint('#92dced','#294c91',level))
   map.setPaintProperty('runnit-osm-lane-edge','line-color',tint('#117797','#008dc4',level))
 }
