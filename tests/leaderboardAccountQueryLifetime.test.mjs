@@ -199,6 +199,38 @@ test('switching to unpaged records cannot promote a slower time or a lower score
  await assert.rejects(query('records','times',true,[...Array(100).fill(7000),6900]),/order/);
 });
 
+test('global and regional ELO reject inverted ratings before publishing podium or recording rank changes',async()=>{
+ const src=read('src/screens/LeaderboardScreen.tsx');
+ const start=src.indexOf("if(tab==='ladder'&&eloEnabled){");
+ const end=src.indexOf('\n    }',start);
+ assert.ok(start>=0&&end>start);
+ const body=src.slice(src.indexOf('{',start)+1,end).replace('const normalized:BoardRow[]','const normalized').replaceAll(' as EloRow[]','');
+ const load=compileRecordRead('supabase','assertLeaderboardRows','setBoard','regional',
+  "const active=true,controller={},userId='me',regionArgs={p_scope:'city'},"+
+  "boardKey='board',withRequestDeadline=fn=>fn({});return async()=>{"+body+"}");
+ const row=(rank_position,user_id,rating)=>({rank_position,user_id,username:user_id,rating,
+  races_count:Math.max(3,20-rank_position),wins_count:2,upset_wins:0});
+ for(const regional of [false,true]){
+  const boards=[];
+  const query=data=>load({rpc:name=>{
+   assert.equal(name,regional?'list_beta_runnit_regional_elo':'list_beta_runnit_elo');
+   return {abortSignal:async()=>({data,error:null})};
+  }},assertLeaderboardRows,board=>boards.push(board),regional)();
+  // Tied points keep the server's places even with unordered transport rows.
+  const tied=[row(2,'me',1500),row(1,'rival',1500)];
+  await query(tied);
+  assert.deepEqual(boards[0].rows.map(r=>r.user_id),['rival','me']);
+  await assert.rejects(query([row(1,'me',1490),row(2,'rival',1500)]),/order/);
+  const top=Array.from({length:10},(_,i)=>row(i+1,'r'+i,1600-i));
+  await assert.rejects(query([...top,row(280,'me',1592)]),/order/);
+  assert.equal(boards.length,1);
+  await query(tied);
+  assert.equal(boards[1].changes.size,0);
+  await query([...top,row(280,'me',1591)]);
+  assert.equal(boards[2].changes.get('me'),2-280);
+ }
+});
+
 test('record response uses the SQL value contract without changing measurement eligibility',async()=>{
  const src=read('src/screens/LeaderboardScreen.tsx');
  const body=rankingRead(src);

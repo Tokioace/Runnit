@@ -356,8 +356,10 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
       if(!Number.isSafeInteger(r.rating)||!Number.isSafeInteger(r.upset_wins)||r.upset_wins<0||r.upset_wins>r.wins_count)throw new Error('Invalid ELO row');
       return {rank_position:r.rank_position,user_id:r.user_id,username:r.username,value:r.rating,races_count:r.races_count,wins_count:r.wins_count,upset_wins:r.upset_wins};
      });
+     normalized.sort((a,b)=>a.rank_position-b.rank_position);
+     if(normalized.some((row,i)=>i>0&&row.value>normalized[i-1].value))throw new Error('Invalid ELO order');
      const changes=recordMovement(normalized,'elo',regional?regionArgs:undefined,userId,sessionSignal);
-     setBoard({key:boardKey,rows:normalized.sort((a,b)=>a.rank_position-b.rank_position),error:null,changes});
+     setBoard({key:boardKey,rows:normalized,error:null,changes});
      return;
     }
     // The reviewed paging contract includes the five distance-independent
