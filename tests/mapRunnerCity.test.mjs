@@ -4,6 +4,7 @@ import {MercatorCoordinate} from 'maplibre-gl'
 import {mapStride,runnerYaw} from '../src/lib/mapRunnerMotion.ts'
 import {SKYLINE_ID,skylineLayer,attachSkylineRunner,skylineView} from '../src/lib/mapSkyline.ts'
 import {cityLot,blockInstances,stride,gardenEdge} from '../src/lib/mapBlocks.ts'
+import {buildings,buildingIndex} from '../src/lib/mapArchitecture.ts'
 import {mapRunnerPose} from '../src/components/map/mapRunnerPose.ts'
 import {teamPaletteSize} from '../src/street/motion/studio/teamStride.ts'
 import {screenHeading} from '../src/lib/routeStartGuide.ts'
@@ -80,13 +81,13 @@ test('adjacent buildings share exact ground vertices, and every wall meets the n
   const lots=[1,21].map(x=>cityLot([box(x,2,20,19)],origin))
   assert.ok(lots.every(lot=>lot.convex))
   const edges=lots.map(lot=>{
-    const {data,walls,roofs}=blockInstances([lot])
+    const {data,walls,roofs,crowns}=blockInstances([lot])
     assert.ok(walls>4 && roofs>0)
-    assert.equal(data.length,(walls+roofs)*stride)
+    assert.equal(data.length,(walls+roofs+crowns)*stride)
     assert.ok(data.every(Number.isFinite))
     const segments=rows(data,0,walls)
     for(const [i,row] of segments.entries()){
-      assert.equal(row[7],0)
+      assert.ok(row[7]>=.1 && row[7]<=1)
       assert.deepEqual(row.slice(10,12),segments[(i+1)%walls].slice(8,10))
     }
     return segments.filter(r=>r[8]===21 && r[10]===21).map(r=>r.slice(8,12))
@@ -97,12 +98,15 @@ test('adjacent buildings share exact ground vertices, and every wall meets the n
   assert.equal(edges[0].at(-1)[3],21)
 })
 
+const notch=ring([[1,1],[31,1],[31,11],[11,11],[11,31],[1,31],[1,1]])
+const courtyard=[box(1,1,30,30),box(8,8,12,16).reverse()]
+const windings=polygon=>[polygon,polygon.map(r=>r.toReversed())]
+
 test('roofs preserve the entire L-shaped notch and courtyard in either winding',()=>{
-  const notch=ring([[1,1],[31,1],[31,11],[11,11],[11,31],[1,31],[1,1]])
   for(const [polygon,expectedArea,edges] of [
     [[notch],30*30-20*20,6],
-    [[box(1,1,30,30),box(8,8,12,16).reverse()],30*30-12*16,8],
-  ])for(const shape of [polygon,polygon.map(r=>r.toReversed())]){
+    [courtyard,30*30-12*16,8],
+  ])for(const shape of windings(polygon)){
     const lot=cityLot(shape,origin)
     assert.equal(lot.convex,false)
     const {data,walls,roofs}=blockInstances([lot])
@@ -110,11 +114,138 @@ test('roofs preserve the entire L-shaped notch and courtyard in either winding',
     let area=0
     for(const row of rows(data,walls,roofs)){
       assert.equal(row[6],0)
-      assert.equal(row[7],1)
+      assert.equal(row[7],data[7])
       const [x,y,a,b,u,v]=row.slice(8,14)
       area+=Math.abs((a-x)*(v-y)-(b-y)*(u-x))/2
     }
     assert.ok(Math.abs(area-expectedArea)<.001, 'Unexpected roof area '+area)
+  }
+})
+
+// Independently intersect each edge with the rotated footprint, padded by
+// one centimetre. Testing a circle of radius max(rx,ry) would reject narrow
+// tilted domes, while using an ellipse for a fin would miss its corners.
+function checkClearance(lot,part){
+  const [,,,,x,y,shape,,rx,ry,,,c,s]=part
+  const project=([u,v])=>[(u-x)*c+(v-y)*s,(v-y)*c-(u-x)*s]
+  const w=rx+.01,h=ry+.01
+  for(const [index,boundary] of lot.rings.entries()){
+    let inside=false
+    for(let i=0;i<boundary.length;i++){
+      const a=boundary[i],b=boundary[(i+1)%boundary.length]
+      if((a[1]>y)!==(b[1]>y) && x<a[0]+(b[0]-a[0])*(y-a[1])/(b[1]-a[1]))inside=!inside
+      const [u,v]=project(a),[p,q]=project(b)
+      if(shape===4){
+        // Separating axes of the fin's rectangle and the boundary segment.
+        const alongX=Math.min(u,p)>w || Math.max(u,p)<-w
+        const alongY=Math.min(v,q)>h || Math.max(v,q)<-h
+        const cross=Math.abs(u*q-v*p)
+        assert.ok(alongX || alongY || cross>w*Math.abs(q-v)+h*Math.abs(p-u),'fin reaches boundary')
+      }else{
+        // Scale the ellipse to a unit circle, then use the closest point
+        // on the finite segment, including both endpoints of a concave edge.
+        const ax=u/w,ay=v/h,dx=(p-u)/w,dy=(q-v)/h
+        const t=Math.max(0,Math.min(1,-(ax*dx+ay*dy)/(dx*dx+dy*dy)))
+        assert.ok(Math.hypot(ax+t*dx,ay+t*dy)>1,'roof detail reaches boundary')
+      }
+    }
+    assert.equal(inside,index===0,'detail centre must be on the roof and outside each courtyard')
+  }
+}
+
+const seeds=[0,1,0x7fffffff,0x80000000,0xda761e9b,0xffffffff]
+
+test('all twelve families keep seeded geometry stable and every crown on its parcel',()=>{
+  assert.equal(stride,20)
+  assert.deepEqual(buildings.map(([name])=>name),[
+    'SAIL','BIOSPHERE','TERRACES','OBSERVATORY','MARINA','TWIN',
+    'ATRIUM','GARDEN','ARCADE','CRYSTAL','LAGOON','ORBIT',
+  ])
+  assert.equal(buildingIndex(1),11)
+  const greenery=[]
+  gardenEdge(box(40,40,9,9),origin,false,greenery)
+  assert.ok(greenery.length>0)
+  const treeData=new Float32Array(greenery)
+  for(const polygon of [[box(1,1,23,17)],[notch],courtyard])for(const shape of windings(polygon)){
+    const site=cityLot(shape,origin)
+    for(const [i,[name,multiplier]] of buildings.entries()){
+      assert.ok(multiplier>0)
+      assert.equal(buildingIndex(i/12),i)
+      assert.equal(buildingIndex((i+1)/12-1e-7),i)
+      const variants=Array.from({length:4},()=>new Set())
+      for(const seed of seeds){
+        const lot={...site,design:(i+.5)/12,seed}
+        const packed=blockInstances([lot],greenery)
+        assert.deepEqual(packed,blockInstances([lot],greenery))
+        const {data,walls,roofs,trees,crowns}=packed
+        assert.ok(data.every(Number.isFinite))
+        assert.ok(Number.isInteger(crowns) && crowns>=0 && crowns<=8)
+        assert.equal(data.length,(walls+roofs+trees+crowns)*stride)
+        assert.deepEqual(data.slice((walls+roofs)*stride,(walls+roofs+trees)*stride),treeData)
+        const deck=data[7],profile=data.slice(16,20)
+        assert.ok(deck>=.1 && deck<=1)
+        if(name==='SAIL' || name==='CRYSTAL'){
+          assert.equal(crowns,0)
+          assert.ok(deck>=.9)
+        }
+        profile.forEach((value,k)=>variants[k].add(value))
+        for(let j=0;j<walls+roofs;j++){
+          assert.equal(data[j*stride+7],deck)
+          assert.deepEqual(data.subarray(j*stride+16,j*stride+20),profile)
+        }
+        for(const part of rows(data,walls+roofs+trees,crowns)){
+          const [,,,,,,kind,finish,rx,ry,low,high,c,s]=part
+          assert.deepEqual(part.slice(0,4),[...lot.centre,lot.height,lot.design].map(Math.fround))
+          assert.deepEqual(part.slice(16),Array.from(profile))
+          assert.ok(Number.isInteger(kind) && kind>=0 && kind<6)
+          assert.ok(Number.isInteger(finish) && finish>=0 && finish<8)
+          assert.ok(rx>0 && ry>0 && low>=0 && low<high && high<=1)
+          assert.ok(Math.abs(Math.hypot(c,s)-1)<1e-6)
+          checkClearance(lot,part)
+        }
+      }
+      assert.ok(variants.every(values=>values.size>1),name+' must vary all four shader traits')
+    }
+  }
+})
+
+test('changing only the seed varies the building and ornament geometry within families',()=>{
+  const lot=cityLot([box(1,1,24,24)],origin)
+  // Compare only samples from one family at a time. Varying the family
+  // while keeping twelve fixed templates would otherwise pass this check.
+  const features={
+    deck:({data})=>data[7],
+    count:({crowns})=>crowns,
+    heights:(_,part)=>part.slice(10,12),
+    radii:(_,part)=>part.slice(8,10),
+    position:(_,part)=>part.slice(4,6),
+    material:(_,part)=>part[7],
+  }
+  const varied=new Set()
+  for(const i of buildings.keys()){
+    const seen=new Map(Object.keys(features).map(name=>[name,new Set()]))
+    for(let n=0;n<32;n++){
+      const seed=Math.imul(n+1,0x9e3779b9)>>>0
+      const packed=blockInstances([{...lot,design:(i+.5)/12,seed}])
+      const {data,walls,roofs,crowns}=packed
+      if(!crowns)continue
+      const first=data.subarray((walls+roofs)*stride)
+      for(const [name,value] of Object.entries(features)){
+        const samples=seen.get(name)
+        samples.add(String(value(packed,first)))
+        if(samples.size>1)varied.add(name)
+      }
+    }
+  }
+  assert.deepEqual(varied,new Set(Object.keys(features)))
+})
+
+test('small lots still get walls and a roof, without overhanging ornaments',()=>{
+  const tiny=cityLot([box(1,1,3,3)],origin)
+  for(const i of buildings.keys())for(const seed of seeds){
+    const {walls,roofs,crowns}=blockInstances([{...tiny,design:(i+.5)/12,seed}])
+    assert.ok(walls>0 && roofs>0)
+    assert.equal(crowns,0)
   }
 })
 
@@ -132,9 +263,9 @@ test('park trees stay inside, riverbank trees outside, and garden instances stay
   for(const water of [false,true])for(const shape of [park,park.toReversed()]){
     const out=[]
     gardenEdge(shape,origin,water,out)
-    const {data,walls,roofs,trees}=blockInstances([cityLot([box(1,1,3,3)],origin)],out)
+    const {data,walls,roofs,trees,crowns}=blockInstances([cityLot([box(1,1,3,3)],origin)],out)
     assert.ok(trees>0)
-    assert.equal(data.length,(walls+roofs+trees)*stride)
+    assert.equal(data.length,(walls+roofs+trees+crowns)*stride)
     for(const [x,y,r] of rows(data,walls+roofs,trees)){
       assert.ok(r>0)
       // An evenly spaced tree can land exactly on the adjoining edge.
@@ -157,12 +288,16 @@ test('equal village footprints have a repeatable skyline independent of the came
     const ring=[[-1,-1],[1,-1],[1,1],[-1,1],[-1,-1]].map(([x,y])=>[9+i*.0004+x*.00009,47+y*.00006])
     const site=cityLot([ring],origin)
     const again=cityLot([ring],panned)
+    assert.ok(Number.isInteger(site.seed) && site.seed>=0 && site.seed<=0xffffffff)
+    assert.equal(site.seed,again.seed)
     assert.equal(site.design,again.design)
     assert.ok(Math.abs(site.height-again.height)<.1)
     heights.add(Math.round(site.height))
-    shapes.add([.20,.41,.60,.81,1].findIndex(t=>site.design<t))
+    assert.ok(site.design>=0 && site.design<1 && site.height>0 && site.height<=78)
+    assert.equal(buildingIndex(site.design),buildingIndex(Math.fround(site.design)))
+    shapes.add(buildingIndex(site.design))
   }
-  assert.equal(shapes.size,5)
+  assert.equal(shapes.size,12)
   assert.ok(heights.size>15)
 })
 

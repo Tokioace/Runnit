@@ -1,3 +1,4 @@
+import { architecture, crownMaterial, crownVertex, crownVertices, envelopeVertex } from './mapArchitectureShader.ts';
 import { MercatorCoordinate, type Map as GLMap, type CustomLayerInterface, type MapSourceDataEvent } from 'maplibre-gl';
 import { cityLot, gardenEdge, blockInstances, stride } from './mapBlocks.ts';
 
@@ -26,7 +27,7 @@ export function skylineView(map:GLMap){
   const width=canvas.clientWidth, height=canvas.clientHeight;
   const entry=runners.get(map);
   const position=entry && map.project(entry.point);
-  const scale=entry?.node.clientWidth || Math.max(75,Math.min(142,height*.17));
+  const scale=entry?.node.parentElement?.clientWidth || entry?.node.clientWidth || Math.max(75,Math.min(142,height*.17));
   if(!position || !Number.isFinite(position.x+position.y))
     return {width,height,scale,x:-1e5,y:-1e5};
   return {width,height,scale,x:position.x-width*.5,y:height*.5-position.y};
@@ -42,6 +43,8 @@ layout(location=0) in vec4 site;
 layout(location=1) in vec4 extent;
 layout(location=2) in vec4 edge;
 layout(location=3) in vec4 extra;
+layout(location=4) in vec4 traits;
+flat out vec3 palette;
 uniform mat4 matrix;
 uniform float growth;
 uniform vec4 view;
@@ -64,6 +67,9 @@ out vec3 world;
 out vec2 uv;
 flat out float design;
 flat out float facade;
+${architecture}
+${crownVertex}
+${envelopeVertex}
 void main(){
   if(pass==3){
     float angle=6.2831853*float((gl_VertexID/2)%10)/9.;
@@ -79,41 +85,7 @@ void main(){
     design=site.w;
     return;
   }
-  bool roof=pass==1;
-  bool shadow=pass==2;
-  float t=roof?1.:float(gl_VertexID/2)/${levels-1}.;
-  float right=float(gl_VertexID%2);
-  vec2 ground=roof && gl_VertexID==2 ? extra.xy:mix(edge.xy,edge.zw,right);
-  design=site.w;
-  vec2 n=(ground-site.xy)/extent.xy;
-  float curve=0., lean=0., slope=0.;
-  // The continuous envelope runs all the way from pavement to roof.
-  if(design<.20){
-    curve=.18*t+.55*pow(t,3.);
-    lean=.72; slope=.36;
-  }else if(design<.41){
-    curve=.10*t+.29*pow(t,6.);
-    slope=.09;
-  }else if(design<.60){
-    curve=.25*smoothstep(.33,.4,t)+.24*smoothstep(.6,.67,t)+.22*smoothstep(.86,.93,t);
-    lean=-.38;
-  }else if(design<.81){
-    curve=.16*sin(t*3.14159)+.12*t*t;
-    slope=-.30;
-  }else{
-    curve=.43*sin(t*3.12)+.06*t;
-    slope=.09;
-  }
-  float roundness=smoothstep(.0,.32,t)*(.42+.48*design);
-  vec2 pos=ground-site.xy;
-  // Rounding is clipped to the original ray from the interior point.
-  float bulge=max(0.,1.-.49/max(.0001,length(n)));
-  pos*=1.-roundness*bulge*extent.z;
-  // The accent lean comes from the lot's own geometry. Interpolate
-  // towards its centroid, never translate into the next house.
-  pos*=1.-curve*extent.z*clamp(1.-lean*n.x,.55,1.35);
   vec4 base=matrix*vec4(site.xy,0.,1.);
-  vec4 foot=matrix*vec4(site.xy+pos,0.,1.);
   vec2 delta=(screenAt(base)-view.zw)/athlete;
   // Lower whole lots towards the feet and in the foreground. Preserve the
   // footprint. A narrow street must never move or widen under a GPS fix.
@@ -123,7 +95,19 @@ void main(){
   float height=site.z*growth*foreground*room;
   float cap=riseLimit(base,athlete*.46);
   height=height*cap/sqrt(height*height+cap*cap);
-  float rise=t*min(height*(1.+slope*n.x),riseLimit(foot,athlete*.48));
+  design=site.w;
+  palette=traits.yzw;
+  if(pass==4){crown(height);return;}
+  bool roof=pass==1;
+  bool shadow=pass==2;
+  float t=roof?1.:float(gl_VertexID/2)/${levels-1}.;
+  float right=float(gl_VertexID%2);
+  vec2 ground=roof && gl_VertexID==2 ? extra.xy:mix(edge.xy,edge.zw,right);
+  vec2 n=(ground-site.xy)/extent.xy;
+  vec3 form=envelope(building(design),n,t,fract(design*271.));
+  vec2 pos=(ground-site.xy)*mix(vec2(1.),form.xy,extent.z);
+  vec4 foot=matrix*vec4(site.xy+pos,0.,1.);
+  float rise=t*extent.w*min(height*form.z,riseLimit(foot,athlete*.48));
   world=vec3(site.xy+pos,rise);
   if(shadow)world=vec3(ground+vec2(.23,.18)*height,.07);
   gl_Position=matrix*vec4(world,1.);
@@ -137,6 +121,7 @@ precision highp float;
 in vec3 local;
 in vec3 world;
 in vec2 uv;
+flat in vec3 palette;
 flat in float design;
 flat in float facade;
 uniform highp int pass;
@@ -152,6 +137,10 @@ vec4 scene(vec3 paint){
   float y=p.y-clamp(p.y,0.,.15);
   float clearance=length(vec2(p.x,y*1.60));
   float a=.08+.92*smoothstep(.278,.455,clearance);
+  if(pass==3){
+    float silhouette=length(vec2(p.x,p.y-clamp(p.y,.1,.76)));
+    a*=smoothstep(.16,.29,silhouette);
+  }
   return vec4(mix(vec3(.33,.86,.98),paint,a)*a,a);
 }
 float seam(float x,float width){
@@ -160,6 +149,8 @@ float seam(float x,float width){
   return (1.-smoothstep(max(.0,width-spread*.45),width+spread*.55,gap))*
     (1.-smoothstep(.42,.95,spread));
 }
+${architecture}
+${crownMaterial}
 void main(){
   if(pass==3){
     float light=clamp(.17+local.z*.82+dot(local.xy,vec2(-.34,.10)),0.,1.);
@@ -169,93 +160,143 @@ void main(){
     return;
   }
   if(pass==2){color=scene(vec3(.03,.25,.52))*.26;return;}
-  vec3 white=vec3(.97,1.,1.);
+  vec3 normal=normalize(cross(dFdx(world),dFdy(world)));
+  if(pass==4){color=scene(glassCrown(normal));return;}
   float t=local.z;
-  float k=fract(design*17.);
-  vec3 deep=k<.25?vec3(.018,.15,.55):k<.60?vec3(.014,.23,.47):
-    k<.86?vec3(.085,.15,.52):vec3(.03,.33,.41);
-  vec3 sky=k<.25?vec3(.15,.83,1.):k<.60?vec3(.04,.93,.95):
-    k<.86?vec3(.26,.65,1.):vec3(.035,.91,.74);
-  vec3 accent=k<.4?vec3(.76,.99,.13):k<.83?vec3(.12,.98,1.):vec3(1.,.80,.12);
-  float d=length(local.xy);
+  int kind=building(design);
+  int skin=int(palette.x);
+  int deck=int(palette.y);
+  float k=palette.z;
+  float sun=daylight(normal);
+  vec3 deep=mix(vec3(.016,.095,.34),vec3(.01,.29,.34),k);
+  vec3 sky=mix(vec3(.12,.57,1.),vec3(.06,.91,.80),k);
+  if(k<.12){deep=vec3(.112,.075,.36);sky=vec3(.54,.55,.98);}
+  if(k>.88){deep=vec3(.028,.22,.33);sky=vec3(.54,.91,.99);}
+  float tint=float((skin>>4)&31)/31.;
+  vec3 accent=tint<.18?vec3(1.,.51,.19):tint<.43?vec3(.63,.98,.12):
+    tint<.81?lagoon:vec3(.66,.32,.94);
+  vec3 shell=mix(vec3(.29,.55,.75),porcelain,sun);
+  vec2 p=local.xy;
+  float d=length(p);
+  float density=max(fwidth(p.x),fwidth(p.y));
+  float detail=1.-smoothstep(.052,.15,density);
   if(pass==1){
-    // Roof gardens, chrome rims and inset pools reflect the same sky.
-    vec2 p=local.xy;
-    vec3 porcelain=mix(vec3(.40,.64,.85),white,clamp(.69-p.y*.88-p.x*.51,0.,1.));
-    vec3 surface=porcelain;
-    float grid=max(seam(p.x*7.,.032),seam(p.y*6.,.028));
+    // Parametric roof plans. Vary bay spacing, skylight position, planting,
+    // ridge orientation and the sun-facing reflection independently.
+    if((deck&8)>0)p=p.yx;
+    if((deck&16)>0)p.x=-p.x;
     float border=max(abs(p.x),abs(p.y));
-    float scale=max(fwidth(p.x),fwidth(p.y));
-    float detail=1.-smoothstep(.06,.13,scale);
-    float ribs=seam((p.x+p.y*.27)*11.,.095);
-    float beam=seam(p.y*5.,.04);
+    float angle=atan(p.y,p.x+.00001);
+    float count=3.+float((deck>>5)&7);
+    float shift=float((deck>>8)&15)/15.;
+    float split=mix(.19,.42,shift);
+    float grid=max(seam(p.x*count,.03),seam(p.y*(count+2.),.025));
+    float ribs=seam((p.x+p.y*.23)*count,.068);
+    float stripe=seam((p.y-p.x*.19)*count,.035);
+    float spokes=seam(angle*count*.15915494,.066);
+    vec3 surface=mix(shell,porcelain,.22);
+    surface-=.18*detail*grid;
+    vec3 steel=mix(ink,porcelain,.42+.38*p.y);
     vec3 canopy=mix(deep,sky,clamp(.45-.62*p.y+.22*sin(p.x*12.+p.y*4.),0.,1.));
-    canopy=mix(canopy,white,(.42*ribs+.26*beam)*detail);
-    // Glazed skylights on terraces, solar panels on angular wings, and a
-    // bright surround. All marks are clipped by the actual roof triangles.
-    if(facade<.5 || design>.60){
-      surface=mix(porcelain,vec3(.19,.42,.65),.37*grid*detail);
-      if(border<.413)surface=mix(deep,sky,.18);
-      if(border<.39)surface=canopy;
-      if(border<.36 && abs(p.x)<.033)surface=white;
-      if(border>.416 && border<.447)surface=accent;
-      if(abs(p.y-.3)<.055 && abs(p.x)<.37)surface=porcelain;
+    canopy=mix(canopy,porcelain,(.32*ribs+.19*stripe)*detail);
+    vec3 lawn=mix(vec3(.03,.46,.20),vec3(.72,.93,.12),.51+.33*p.x-.21*p.y+.19*grid);
+    float water=sin(21.*p.y+sin(14.*p.x))*sin(43.*p.y+17.*p.x);
+    vec3 pool=mix(vec3(.02,.36,.83),lagoon,.42-.6*p.x)+.21*water*detail;
+    int plan=deck&7;
+    if(kind==GARDEN||kind==TERRACES)plan=0;
+    if(kind==LAGOON)plan=1;
+    if(kind==BIOSPHERE)plan=3;
+    if(plan==0){
+      if(border<.425)surface=lawn;
+      if(abs(p.x+.14)<.07||abs(p.y-.20)<.04)surface=porcelain;
+      if(length(p-vec2(.17,-.11))<.173)surface=pool;
+    }else if(plan==1){
+      float inlet=length(vec2(p.x*1.12,p.y+.10*sin(p.x*6.)));
+      if(inlet<.385)surface=ink;
+      if(inlet<.351)surface=pool;
+      if(inlet>.38&&inlet<.423&&p.y<.32)surface=accent;
+    }else if(plan==2){
+      if(border<.42 && abs(p.x)>.04)surface=canopy;
+      if(abs(p.y)<.045)surface=steel;
+      if(abs(p.x-.34)<.024)surface=accent;
+    }else if(plan==3){
+      if(d<split+.085)surface=steel;
+      if(d<split)surface=mix(canopy,porcelain,spokes*.57*detail);
+      if(d>split+.015 && d<split+.048)surface=accent;
+    }else if(plan==4){
+      if(border<.44)surface=canopy;
+      if(abs(p.x-p.y)<.09||abs(p.x+p.y)<.055)surface=shell;
+    }else if(plan==5){
+      if(abs(p.y)<.35 && border<.42)surface=mix(deep,canopy,.6);
+      if(abs(p.y)<.32 && border<.42)surface=mix(surface,porcelain,.90*seam(p.x*count,.12));
+    }else if(plan==6){
+      if(p.x<.18&&p.y<.32&&border<.41)surface=lawn;
+      if(abs(p.x-.29)<.12 && abs(p.y)<.4)surface=canopy;
     }else{
-      float rim=design<.41?.33:.24;
-      float aa=max(.008,scale*.6);
-      float lens=1.-smoothstep(rim-aa,rim+aa,d);
-      float deck=1.-smoothstep(.04-aa,.04+aa,abs(d-rim-.079));
-      surface=mix(porcelain,accent,.65*deck);
-      surface=mix(surface,deep,1.-smoothstep(rim+.03-aa,rim+.03+aa,d));
-      surface=mix(surface,canopy+vec3(.38)*pow(max(0.,1.-abs(p.x+p.y*.55+.08)),22.),lens);
+      if(border<.415)surface=mix(steel,deep,.41);
+      if(border<.35)surface=porcelain;
+      if(border<split*.82)surface=canopy;
     }
-    color=scene(surface);
+    color=scene(mix(mix(sky,porcelain,.54),surface,.45+.55*detail));
     return;
   }
-  vec3 normal=normalize(cross(dFdx(world),dFdy(world)));
-  float sun=clamp(dot(normal,normalize(vec3(-.72,.38,.59)))*.5+.5,0.,1.);
   float flank=abs(uv.y*2.-1.);
   float tilt=local.x+local.y;
   float glint=pow(max(0.,1.-abs(uv.y-.18-.27*t)),14.);
   float shine=pow(max(0.,1.-abs(uv.y-.81+.32*t)),28.);
   float horizon=smoothstep(.15,.86,t);
-  vec3 glass=mix(deep,sky,clamp(.02+.39*sun+.34*horizon+.12*sin(tilt*7.+t*9.),0.,1.));
-  glass+=vec3(.10,.24,.31)*smoothstep(.42,.51,t+.22*tilt)-.08*smoothstep(.58,.8,t+.22*tilt);
-  glass+=vec3(.54,.55,.49)*glint+.72*shine;
-  vec3 shell=mix(vec3(.35,.62,.81),white,sqrt(sun))+.23*glint+.10*horizon;
-  float story=t*floor(3.+design*4.);
-  float pane=uv.x*.42;
-  float mullion=seam(pane,.045);
-  float floorLight=seam(story,.055);
+  vec3 glass=mix(deep,sky,clamp(.06+.31*sun+.34*horizon+.11*sin(tilt*7.+t*9.),0.,1.));
+  glass+=vec3(.10,.18,.26)*smoothstep(.42,.51,t+.22*tilt)-.08*smoothstep(.58,.8,t+.22*tilt);
+  glass+=(vec3(.35,.38,.45)*glint+.35*shine)*(.44+.56*detail);
+  shell+=.14*glint+.09*horizon;
+  float floors=2.+float((skin>>9)&7);
+  float story=t*floors;
+  float pane=uv.x*(.22+.042*float((skin>>12)&7));
+  float mullion=seam(pane,.055);
+  float floorLight=seam(story,.066);
   float gasket=max(seam(pane-.075,.047),seam(story+.077,.037));
-  glass=mix(glass,deep,.59*gasket);
-  glass=mix(glass,shell,.69*max(mullion,floorLight));
+  glass=mix(glass,deep,.47*gasket);
+  glass=mix(glass,shell,.56*max(mullion,floorLight));
   vec3 paint=glass;
-  if(design<.20){
-    // Broad white flying ribs frame a swept-back asymmetric glass sail.
-    if(flank>.75-.17*sin(5.*t)||abs(uv.y-.82+.57*t)<.055)paint=shell;
-    if(abs(uv.y-.82+.57*t)<.012)paint=accent;
-  }else if(design<.41){
-    // White horizontal ribbons wrap the full perimeter of low pavilions.
-    if(fract(t*3.8)>.66)paint=shell;
+  int cladding=skin&7;
+  if(kind==SAIL)cladding=0;
+  if(kind==TERRACES)cladding=2;
+  if(kind==CRYSTAL)cladding=5;
+  float bend=float((skin>>6)&7)*.034+.1;
+  float a=abs(uv.y-.5-.32*cos(4.2*t+.45));
+  float wave=abs(uv.y-.46-bend*sin(t*5.+tilt*2.));
+  float shellBand=seam(story*.5,.16);
+  if(cladding==0){
+    if(flank>.75-.17*sin(5.*t)||a<.084)paint=shell;
+    if(a<.018)paint=accent;
+  }else if(cladding==1){
+    paint=mix(glass,shell,shellBand);
     if(t>.80&&t<.87)paint=accent;
-  }else if(design<.60){
-    float ledge=fract(t*3.7);
+  }else if(cladding==2){
+    float ledge=fract(t*3.75);
     if(ledge>.78||flank>.88)paint=shell;
-    if(ledge>.10&&ledge<.21)paint=mix(vec3(.17,.60,.15),accent,sun);
-  }else if(design<.81){
-    float wave=sin(t*5.+tilt*2.);
-    if(abs(uv.y-.46-.29*wave)<.08||flank>.84)paint=shell;
-    if(abs(uv.y-.46-.29*wave)<.016)paint=accent;
+    if(ledge>.08&&ledge<.27)paint=mix(vec3(.02,.39,.17),vec3(.59,.98,.06),sun);
+  }else if(cladding==3){
+    if(wave<.084||flank>.84)paint=shell;
+    if(wave<.018)paint=accent;
+  }else if(cladding==4){
+    paint=mix(shell,glass,smoothstep(.15,.28,flank));
+    if(flank<.062)paint=accent;
+  }else if(cladding==5){
+    paint=mix(deep,glass,.59);
+    if(abs(flank-.53+.31*t)<.055||flank>.90)paint=shell;
+    if(abs(flank-.40+.31*t)<.027)paint=lagoon;
+  }else if(cladding==6){
+    paint=mix(glass,shell,.83*seam(pane*.39+.21*t,.14));
+    if(t<.12||t>.87)paint=deep;
   }else{
-    if(t>.68&&t<.77||flank>.90||t<.22&&flank>.45)paint=shell;
+    if(t>.65&&t<.77||flank>.90||t<.22&&flank>.45)paint=shell;
     if(t>.78&&t<.825)paint=accent;
   }
-  if(t>.938 || (t>.08 && t<.123))paint=shell;
-  if(t>.91&&t<.938)paint=accent;
-  paint*=mix(vec3(.46,.69,.87),white,smoothstep(0.,6.,world.z));
-  if(t>.895 && t<.91)paint=deep;
-  color=scene(paint);
+  if(t>.94 || (t>.08 && t<.123))paint=shell;
+  if(t>.91&&t<.94&&(skin&8)>0)paint=accent;
+  paint*=mix(vec3(.52,.73,.85),porcelain,smoothstep(.0,.42,t));
+  color=scene(mix(mix(deep,sky,.3+.44*sun),paint,.46+.54*detail));
 }`;
 
 function towerDevice(gl:WebGL2RenderingContext) {
@@ -273,7 +314,7 @@ function towerDevice(gl:WebGL2RenderingContext) {
   gl.linkProgram(program);
   if(!gl.getProgramParameter(program,gl.LINK_STATUS)){dispose();return;}
   function bind(first:number) {
-    for(let i=0;i<4;i++){
+    for(let i=0;i<stride/4;i++){
       gl.enableVertexAttribArray(i);
       gl.vertexAttribPointer(i,4,gl.FLOAT,false,4*stride,4*(stride*first+i*4));
       gl.vertexAttribDivisor(i,1);
@@ -306,6 +347,11 @@ function towerDevice(gl:WebGL2RenderingContext) {
       bind(blocks.walls+blocks.roofs);
       gl.uniform1i(pass,3);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,100,blocks.trees);
+    }
+    if(blocks.crowns){
+      bind(blocks.walls+blocks.roofs+blocks.trees);
+      gl.uniform1i(pass,4);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,crownVertices,blocks.crowns);
     }
     gl.bindBuffer(gl.ARRAY_BUFFER,null);
     gl.bindVertexArray(null);

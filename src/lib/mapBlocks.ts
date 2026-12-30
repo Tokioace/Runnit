@@ -1,8 +1,10 @@
 import { MercatorCoordinate } from 'maplibre-gl';
+import { buildings, buildingIndex, buildCrown, mixParcel, massing } from './mapArchitecture.ts';
 import earcut from 'earcut';
 
 type XY = readonly [number,number];
 type Lot = {
+  seed:number;
   rings: XY[][];
   centre: XY;
   width:number;
@@ -60,23 +62,29 @@ export function cityLot(polygon:number[][][], origin:MercatorCoordinate): Lot | 
   const centre:XY=[cx/outer.length,cy/outer.length];
   const hash=Math.imul(Math.round((origin.x+centre[0]*unit)*1e8),73856093)^
     Math.imul(Math.round((origin.y+centre[1]*unit)*1e8),19349663);
-  const design=(hash>>>0)/4294967296;
-  const variation=((hash>>>10)&255)/255;
+  // Mix the spatial grid so regularly spaced row houses do not repeat a
+  // short sequence along a street. Leave enough precision for float GLSL.
+  const seed=mixParcel(hash);
+  const design=(seed>>>12)/1048576;
+  const variation=(seed&4095)/4095;
   const scale=Math.min(1,Math.sqrt(Math.abs(area)/2)/17);
-  const height=Math.min(83,(9+scale*(10+25*variation))*(design<.2?1.77:design<.41?.66:design>.81?1.37:1));
-  return {rings,centre,width,depth,convex,design,height};
+  const [,multiplier]=buildings[buildingIndex(design)];
+  const height=Math.min(78,(8+scale*(8+20*variation))*multiplier);
+  return {rings,centre,width,depth,convex,design,height,seed};
 }
 
-export const stride=16;
+export const stride=20;
 // One instance per straight edge or roof triangle. The same loft function in
 // the shader closes the shell on the triangulated roof without a second model.
 export function blockInstances(lots:Lot[],trees:number[]=[]){
-  const walls:number[]=[], roofs:number[]=[];
+  const walls:number[]=[], roofs:number[]=[], crowns:number[]=[];
   for(const lot of lots) {
     if(walls.length>stride*15000)break;
     const {rings,centre,width,depth,design,height,convex}=lot;
     const coords:number[]=[], holes:number[]=[];
-    const head=[...centre,height,design,width,depth,Number(convex)];
+    const plan=massing(lot.seed,design);
+    const {deck,traits}=plan;
+    const head=[...centre,height,design,width,depth,Number(convex),deck];
     for(const ring of rings) {
       if(coords.length)holes.push(coords.length/2);
       let distance=0;
@@ -91,21 +99,23 @@ export function blockInstances(lots:Lot[],trees:number[]=[]){
         for(let k=0;k<steps;k++){
           const start=at(k),end=k+1===steps?b:at(k+1);
           coords.push(...start);
-          walls.push(...head,0,...start,...end,distance,size/steps,k/steps,(k+1)/steps);
+          walls.push(...head,...start,...end,distance,size/steps,k/steps,(k+1)/steps,...traits);
           distance+=size/steps;
         }
       }
     }
     const indices=earcut(coords,holes);
+    buildCrown(lot,coords,indices,crowns,plan);
     for(let i=0;i<indices.length;i+=3){
       const xy=(k:number)=>[coords[2*k],coords[2*k+1]];
-      roofs.push(...head,1,...xy(indices[i]),...xy(indices[i+1]),...xy(indices[i+2]),0,0);
+      roofs.push(...head,...xy(indices[i]),...xy(indices[i+1]),...xy(indices[i+2]),0,0,...traits);
     }
   }
-  const data=new Float32Array(walls.length+roofs.length+trees.length);
+  const data=new Float32Array(walls.length+roofs.length+trees.length+crowns.length);
   data.set(walls); data.set(roofs,walls.length);
   data.set(trees,walls.length+roofs.length);
-  return {data,trees:trees.length/stride,walls:walls.length/stride,roofs:roofs.length/stride};
+  data.set(crowns,walls.length+roofs.length+trees.length);
+  return {data,crowns:crowns.length/stride,trees:trees.length/stride,walls:walls.length/stride,roofs:roofs.length/stride};
 }
 
 // Small ornamental trees along the edge of actual parks and riverbanks.
@@ -136,7 +146,7 @@ export function gardenEdge(ring:number[][], origin:MercatorCoordinate, water:boo
       if(u*u+v*v>320*320)continue;
       const tone=((i*19+Math.round(next)*43)%97)/97;
       const radius=(water?1.8:2.4)+tone*1.25;
-      out.push(u,v,radius,tone,0,0,0,0,0,0,0,0,0,0,0,0);
+      out.push(u,v,radius,tone,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0);
     }
     next-=length;
   }
