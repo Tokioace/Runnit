@@ -592,6 +592,10 @@ try {
   // Another board entry for the same distance must not inherit this pick.
   await page.locator('.aero-dock a[href="/leaderboard"]').click()
   await page.waitForURL(origin+'/leaderboard')
+  // The URL changes before React commits the new visit. The previous
+  // board already has the same NeonRush button, so it cannot signal that
+  // the old comparison has been removed.
+  await match.waitFor({state:'detached'})
   await neonChoice.waitFor()
   assert.equal(await match.count(),0)
   await neonChoice.click()

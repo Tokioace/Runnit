@@ -1758,7 +1758,7 @@ async function inspectCardPause(page,panel,finishTime){
   }
 }
 
-async function inspectGhostPair(page,best,ms){
+async function inspectGhostPair(page,best,ms,step){
   // Both inline lanes must have already drawn the profile visor before
   // measuring the separate, shared request for the enlarged race.
   const panel=page.locator('[data-sprint=finished] section.account-replay')
@@ -1766,7 +1766,9 @@ async function inspectGhostPair(page,best,ms){
   await panel.scrollIntoViewIfNeeded()
   await small.nth(1).waitFor({timeout:15000})
   await verifyGhostProfiles(small,192)
+  step('Both inline Ghost runners verified, open time card')
   await inspectCardPause(page,panel,trainingTime(best))
+  step('Time card pause verified, compare both runners in full screen')
   const requests=[]
   const monitor=req=>{
     const path=new URL(req.url()).pathname
@@ -2590,7 +2592,7 @@ async function inspectSavedTraining(page,training,seed,step){
   assert.equal(await repeat.locator('strong').textContent(),time(best))
   step('Ghost result, split and next Solo show '+time(best))
   step('Ghost comparison and time card')
-  await inspectGhostPair(page,best,ms)
+  await inspectGhostPair(page,best,ms,step)
   await page.emulateMedia({reducedMotion:'reduce'})
   await confetti.waitFor({state:'detached'})
   // Only the next race and its replay should target the new personal best.
