@@ -24,10 +24,15 @@ export function mapStride(fixes:ViewerGpsFix[], sensor:Reading | undefined, now:
   if(speed!=null&&(!Number.isFinite(speed)||speed<.8||speed>13))return;
   if(speed!=null&&heading!=null&&Number.isFinite(heading)&&heading>=0&&heading<360)
     return {speed,course:heading,expires};
-  for(const previous of fixes.slice(1).reverse()){
+  // MapScreen supplies newest first. Extend the interval only when the
+  // latest leg is inconclusive, so a turn takes precedence over an old leg.
+  for(let i=1;i<fixes.length;i++){
+    const previous=fixes[i];
     const seconds=(timestamp-(previous.sampledAtMs??NaN))/1000;
     if(seconds<.5||!fresh(previous,now))continue;
     const distance=mapDistanceMeters(previous,fix);
+    // A repeated position cannot give us a new course or inferred speed.
+    if(distance===0)break;
     const pace=distance/seconds;
     if(distance<=Math.max(3,previous.accuracyMeters!+fix.accuracyMeters!)||pace<.8||pace>13)continue;
     return {speed:speed??pace,course:bearingToStart([previous.lng,previous.lat],[fix.lng,fix.lat]),expires};

@@ -27,6 +27,30 @@ test('GPS animation ignores invalid fixes, reported standstill, jitter and impla
     assert.equal(mapStride(fixes,empty,now),undefined)
 })
 
+test('a change of direction uses the most recent reliable leg, including on a rotated map',()=>{
+  const turn=[sample(5),sample(10,1000),sample(0,2000)]
+  const west=mapStride(turn,empty,now)
+  assert.equal(west.course,270)
+  assert.ok(Math.abs(west.speed-5)<.01)
+  assert.equal(runnerYaw(west.course,90),0)
+  assert.equal(runnerYaw(west.course,-90),-Math.PI)
+  assert.deepEqual(mapStride(turn,{speed:2,heading:null},now),
+    {speed:2,course:270,expires:now+MAX_LIVE_FIX_AGE_MS})
+  assert.equal(mapStride(turn,{speed:2,heading:175},now).course,175)
+})
+
+test('a repeated position stops inferred motion, but small moving steps can still accumulate',()=>{
+  const stopped=[sample(8),sample(8,1000),sample(0,2000)]
+  assert.equal(mapStride(stopped,empty,now),undefined)
+  assert.deepEqual(mapStride(stopped,{speed:1.5,heading:null},now),
+    {speed:1.5,course:null,expires:now+MAX_LIVE_FIX_AGE_MS})
+  const walking=[sample(6),sample(3,1000),sample(0,2000)]
+  const east=mapStride(walking,empty,now)
+  assert.equal(east.course,90)
+  assert.ok(Math.abs(east.speed-3)<.01)
+  assert.equal(mapStride(walking,empty,now+1100),undefined)
+})
+
 test('only a valid course or separated fixes face the moving Runner, with an acquisition deadline',()=>{
   const pair=[sample(8),sample(0,2000)]
   const before=structuredClone(pair)
