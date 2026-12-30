@@ -1,6 +1,8 @@
 import type { ExpressionSpecification, Map as GLMap } from 'maplibre-gl';
 import { skylineLayer, SKYLINE_ID } from './mapSkyline.ts';
+import { installStreetNames, isStreetName } from './mapStreetNames.ts';
 import { registerFinish } from './mapSurfaces.ts';
+export { isStreetName } from './mapStreetNames.ts';
 
 export const STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty';
 const BUILDING_TILES = 'https://tiles.openfreemap.org/planet';
@@ -25,6 +27,10 @@ export function syncBuildings(map: GLMap) {
 
 /** Preserve Liberty’s roads, paths, boundaries and labels. Fade into daylight at city zoom. */
 export function styleDaylight(map: GLMap, street = import.meta.env?.MODE === 'street') {
+  if (street) map.setSky({
+    'sky-color':'#0584ef','horizon-color':'#ceffff','fog-color':'#b3f4ff',
+    'horizon-fog-blend':.18,'sky-horizon-blend':.32,'fog-ground-blend':.58
+  });
   // Garden courtyards and glass use the same local light.
   map.setLight(street
     ? { anchor: 'viewport', color: '#fffef9', intensity: 0.56, position: [1.45, 235, 47] }
@@ -200,6 +206,9 @@ export function styleDaylight(map: GLMap, street = import.meta.env?.MODE === 'st
           ['interpolate', ['linear'], ['zoom'], 2, '#102b39', 8, '#113743', 13, '#74d776']);
       } else if (layer.type === 'line' && /waterway/.test(name)) {
         map.setPaintProperty(layer.id, 'line-color', '#21b8f5');
+      } else if (street && layer.type === 'symbol' && layer['source-layer'] === 'transportation_name') {
+        // Street labels are placed together after the building layer.
+        continue;
       } else if (layer.type === 'symbol' && /label|place|road|transportation|water/.test(name)) {
         map.setPaintProperty(layer.id, 'text-color', ['interpolate', ['linear'], ['zoom'], 9, '#bed6e9', 12, '#173e62']);
         map.setPaintProperty(layer.id, 'text-halo-color', ['interpolate', ['linear'], ['zoom'], 9, '#081a30', 12, '#f8ffff']);
@@ -251,6 +260,7 @@ export function styleDaylight(map: GLMap, street = import.meta.env?.MODE === 'st
         'fill-opacity':map.getPitch()>0 ? 0 : .76, 'fill-opacity-transition':{duration:0,delay:0}},
     },before);
     map.addLayer(skylineLayer(map,SITES,source),before);
+    installStreetNames(map,layers.filter(isStreetName));
     return;
   }
   if (!map.getLayer(BUILDING_LAYER_ID)) {

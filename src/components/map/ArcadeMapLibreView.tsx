@@ -406,10 +406,6 @@ export default function ArcadeMapLibreView({
       if (mapRef.current !== map) return;
       try {
         const offline = styleArcadeMap(map, streetMap);
-        if (streetMap && !offline) map.setSky({
-          'sky-color':'#0584ef','horizon-color':'#ceffff','fog-color':'#b3f4ff',
-          'horizon-fog-blend':.18,'sky-horizon-blend':.32,'fog-ground-blend':.58
-        });
         syncRadar(map, latestGpsRef.current);
         syncDistantDots(map, livePlayersRef.current, liveRunsRef.current, latestGpsRef.current, liveRegionalRef.current);
         syncHotspotTestLayers(map, hotspotEnabledRef.current);

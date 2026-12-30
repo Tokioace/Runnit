@@ -66,7 +66,7 @@ test('Street replaces Liberty roofs, walls and outlines with a single skyline an
   ]
   let pitch=46
   const map={
-    getStyle:()=>({layers:layers.slice()}), setLight(){},
+    getStyle:()=>({layers:layers.slice()}), setLight(){},setSky(){},
     getSource:id=>id==='openmaptiles'?{}:undefined,
     getLayer:id=>layers.find(layer=>layer.id===id),
     getPitch:()=>pitch,
