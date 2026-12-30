@@ -402,6 +402,7 @@ test('tracking fixes while flat, zoomed out or without a skyline never requests 
   const map={
     getLayer:id=>present && id===SKYLINE_ID,
     getPitch:()=>pitch,getZoom:()=>zoom,
+    getRenderWorldCopies:()=>false,
     getCanvas:()=>({clientWidth:320,clientHeight:568}),
     project:()=>({x:100,y:284}),
     triggerRepaint(){assert.fail('unnecessary city frame')},
@@ -425,6 +426,7 @@ test('building clearance follows the actual projected fix and the current model 
   const map={
     getCanvas:()=>({clientWidth:390,clientHeight:844}),
     getLayer:id=>id===SKYLINE_ID,getPitch:()=>46,getZoom:()=>16,
+    getRenderWorldCopies:()=>true,getCenter:()=>({lng:10.237}),
     project:point=>{assert.deepEqual(point,coords);return camera},
     triggerRepaint:()=>renders++,
   }
@@ -447,4 +449,29 @@ test('building clearance follows the actual projected fix and the current model 
   detach()
   assert.deepEqual(skylineView(map),idle)
   assert.equal(renders,3)
+})
+
+for(const direction of [1,-1])test('building clearance follows the nearest world across '+direction*180+'° without moving GPS',()=>{
+  const fix=Object.freeze([direction*179.9999,48.761])
+  let center=-fix[0], copies=true
+  const world=512*2**16
+  const map={
+    getCanvas:()=>({clientWidth:390,clientHeight:844}),
+    getLayer:id=>id===SKYLINE_ID,getPitch:()=>46,getZoom:()=>16,triggerRepaint(){},
+    getRenderWorldCopies:()=>copies,getCenter:()=>({lng:center}),
+    project(point){
+      assert.equal(point[1],fix[1])
+      const x=MercatorCoordinate.fromLngLat(point).x-MercatorCoordinate.fromLngLat([center,fix[1]]).x
+      return {x:195+x*world,y:422}
+    }
+  }
+  const release=attachSkylineRunner(map,fix,{clientWidth:142})
+  const offset=direction*.0002/360*world
+  assert.ok(Math.abs(skylineView(map).x+offset)<1e-6,'Clearance missed the displayed marker')
+  copies=false
+  assert.ok(Math.abs(skylineView(map).x-(direction*world-offset))<1e-6,'Single-world map wrapped the fix')
+  copies=true
+  center=fix[0]
+  assert.equal(skylineView(map).x,0,'Camera return should use the original fix')
+  release()
 })

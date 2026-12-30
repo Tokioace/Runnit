@@ -71,10 +71,11 @@ function scene(t,{compact=true,landscape=false,instant=false,tilt=68}={}){
   const doc=Object.assign(new EventTarget(),{hidden:false,querySelector:()=>null})
   t.after(()=>{delete globalThis.document;delete globalThis.window})
   globalThis.document=doc
-  globalThis.window={matchMedia:query=>({matches:query.includes('landscape')?landscape:compact})}
+  globalThis.window=Object.assign(new EventTarget(),{matchMedia:query=>({matches:query.includes('landscape')?landscape:compact})})
   const classes=new Set()
   const button={classList:{add:name=>classes.add(name),remove:name=>classes.delete(name)}}
-  const flights=[],listeners=new Set()
+  const flights=[],listeners=new Set(),resizes=new Set()
+  const events={moveend:listeners,resize:resizes}
   const start={lng:10.237,lat:48.761}
   const container={clientWidth:landscape?(compact?568:844):(compact?390:980),
     clientHeight:landscape?330:800,getBoundingClientRect:()=>({top:0})}
@@ -92,8 +93,9 @@ function scene(t,{compact=true,landscape=false,instant=false,tilt=68}={}){
     stop(){stops++;fire()},
     getCenter:()=>center,getZoom:()=>zoom,getPitch:()=>pitch,getBearing:()=>bearing,
     getMaxZoom:()=>22,getContainer:()=>container,
-    on(name,listener){assert.equal(name,'moveend');listeners.add(listener)},
-    off(name,listener){assert.equal(name,'moveend');listeners.delete(listener)},
+    resize(){for(const listener of [...resizes])listener()},
+    on(name,listener){events[name].add(listener)},
+    off(name,listener){events[name].delete(listener)},
     project:p=>Array.isArray(p)?new Point(here.x,here.y):new Point(
       container.clientWidth/2+(p.lng-center.lng)*1e5,container.clientHeight/2+(center.lat-p.lat)*1e5),
     flyTo(opts){
@@ -106,17 +108,78 @@ function scene(t,{compact=true,landscape=false,instant=false,tilt=68}={}){
   const camera=createEventCamera(map)
   const arrivals=[]
   const visit=(point=[10.24,48.76])=>camera.visit(point,button,back=>arrivals.push(back))
-  return {camera,visit,flights,arrivals,classes,listeners,start,land,interrupt:fire,doc,get stops(){return stops},
+  return {camera,visit,flights,arrivals,classes,listeners,resizes,start,land,interrupt:fire,doc,get stops(){return stops},
     pan(){here.x+=50;center={...center,lng:center.lng-.0005}},
     turn(){bearing+=42},
-    resize(width,height){
+    resize(width,height,viewportFirst=false){
       here.x+=(width-container.clientWidth)/2
       here.y+=(height-container.clientHeight)/2
       container.clientWidth=width
       container.clientHeight=height
-      fire()
+      landscape=width>height && height<=490
+      compact=width<=650
+      // MapLibre sends only resize if an animation is in progress.
+      if(viewportFirst)window.dispatchEvent(new Event('resize'))
+      else map.resize()
+      if(!camera.flying)fire()
     }}
 }
+
+test('a rotation during an event flight retargets the same beacon and keeps the original return point',t=>{
+  const s=scene(t)
+  s.visit()
+  const [delayed]=s.listeners
+  s.resize(844,310)
+  assert.equal(s.flights.length,2)
+  assert.deepEqual(s.flights[1].center,s.flights[0].center)
+  assert.equal(s.flights[1].zoom,s.flights[0].zoom)
+  assert.ok(Math.abs(s.flights[1].offset[0]-844*.13)<.1)
+  assert.ok(s.flights[1].duration<=s.flights[0].duration)
+  assert.ok(s.classes.has('is-approaching'))
+  delayed()
+  assert.equal(s.arrivals.length,0)
+  s.resize(844,310)
+  assert.equal(s.flights.length,2)
+  s.land()
+  assert.equal(s.resizes.size,0)
+  assert.equal(s.arrivals.length,1)
+  s.arrivals[0]()
+  s.resize(390,800)
+  assert.equal(s.flights.length,4)
+  assert.equal(s.flights.at(-1).center,s.start)
+  assert.equal(s.flights.at(-1).offset,undefined)
+  s.land()
+  assert.equal(s.resizes.size,0)
+  assert.equal(s.listeners.size,0)
+  assert.equal(s.arrivals.length,1)
+})
+
+test('the viewport resize may precede the last animation frame and the map resize observer',t=>{
+  const s=scene(t)
+  s.visit()
+  s.resize(844,310,true)
+  assert.equal(s.flights.length,2)
+  const [offset]=s.flights[1].offset
+  assert.ok(Math.abs(offset-844*.13)<.1)
+  s.land()
+  s.resize(390,800,true)
+  assert.equal(s.flights.length,2)
+  assert.equal(s.arrivals.length,1)
+})
+
+test('pause during a resized approach prevents late arrival and camera restarts',t=>{
+  const s=scene(t,{landscape:true})
+  s.visit()
+  s.resize(390,800)
+  assert.equal(s.flights.at(-1).offset[0],0)
+  s.doc.dispatchEvent(new Event('pause'))
+  s.resize(844,310)
+  s.land()
+  assert.equal(s.flights.length,2)
+  assert.equal(s.arrivals.length,0)
+  assert.equal(s.resizes.size,0)
+  assert.equal(s.classes.size,0)
+})
 
 test('closing after a phone rotation returns to the runner unless the user moved the camera',t=>{
   for(const action of ['resize','turn','pan']){

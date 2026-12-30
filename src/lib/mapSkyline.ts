@@ -36,7 +36,14 @@ export function skylineView(map:GLMap){
   const canvas=map.getCanvas();
   const width=canvas.clientWidth, height=canvas.clientHeight;
   const entry=runners.get(map);
-  const position=entry && map.project(entry.point);
+  // MapLibre wraps the marker before projecting it. Match its nearest
+  // world at street zoom without changing the registered GPS fix.
+  let point=entry?.point;
+  if(point && map.getRenderWorldCopies()){
+    const delta=map.getCenter().lng-point[0];
+    if(Math.abs(delta)>180)point=[point[0]+360*Math.round(delta/360),point[1]];
+  }
+  const position=point && map.project(point);
   const scale=entry?.node.parentElement?.clientWidth || entry?.node.clientWidth || Math.max(75,Math.min(142,height*.17));
   if(!position || !Number.isFinite(position.x+position.y))
     return {width,height,scale,x:-1e5,y:-1e5};

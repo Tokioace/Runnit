@@ -156,7 +156,10 @@ export default function MapRunner({map,anchor,location,userId,stride,warning,com
       if(controller.signal.aborted){opened?.close();return;}
       device=opened;
       schedule();
-    }).catch(release);
+    }).catch(()=>{
+      // A retired load can reject after the new look has already drawn.
+      if(!controller.signal.aborted)release();
+    });
     return ()=>{
       wake.current=undefined;
       reduced.removeEventListener('change',schedule);
