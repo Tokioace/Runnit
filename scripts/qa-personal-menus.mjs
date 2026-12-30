@@ -654,12 +654,12 @@ try {
         watchPosition(success){
           setTimeout(()=>send(success),0)
           const timer=setInterval(()=>send(success),1000)
-          if(turning)window.qaTrack=steps=>{
+          if(turning)window.qaTrack=(steps,lastGap=1000)=>{
             clearInterval(timer)
             window.qaAngle=null
             const now=Date.now()
             steps.forEach((north,i)=>success({
-              timestamp:now-(steps.length-i-1)*1000,
+              timestamp:now-(i===steps.length-2?lastGap:(steps.length-i-1)*1000),
               coords:{...position,latitude:position.latitude+north/111195,accuracy:1,
                 heading:null,speed:null,altitude:null,altitudeAccuracy:null}
             }))
@@ -815,14 +815,15 @@ try {
       // Hold the observation time for readback on software WebGL. Only the
       // wall clock is fixed. Each next track starts with the old fixes expired.
       let time=await page.evaluate(()=>Date.now())
-      for(const [name,steps,angle] of [
+      for(const [name,steps,angle,lastGap] of [
         ['north',[0,10],(180+BEARING_DEGREES)*Math.PI/180],
         ['turn',[0,10,5],BEARING_DEGREES*Math.PI/180],
         ['stand',[0,8,8],-.34],
+        ['quick-stop',[0,8,8],-.34,250],
       ]){
         time+=4000
         await page.clock.setFixedTime(new Date(time))
-        await page.evaluate(track=>window.qaTrack(track),steps)
+        await page.evaluate(({steps,lastGap})=>window.qaTrack(steps,lastGap),{steps,lastGap})
         await page.waitForFunction(a=>window.qaAngle!=null && Math.abs(window.qaAngle-a)<.001,angle,{timeout:6000})
         await capture(name)
         const rendered=await page.evaluate(()=>window.qaAngle)

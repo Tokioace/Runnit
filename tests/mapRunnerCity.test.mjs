@@ -51,6 +51,19 @@ test('a repeated position stops inferred motion, but small moving steps can stil
   assert.equal(mapStride(walking,empty,now+1100),undefined)
 })
 
+test('a quick identical fix stops an old inferred stride without discarding real short steps',()=>{
+  for(const gap of [250,499,500]){
+    const paused=[sample(8),sample(8,gap),sample(0,2000)]
+    assert.equal(mapStride(paused,empty,now),undefined)
+    assert.deepEqual(mapStride(paused,{speed:1.5,heading:null},now),
+      {speed:1.5,course:null,expires:now+MAX_LIVE_FIX_AGE_MS})
+    const moving=[sample(4,0,1),sample(4-gap*.002,gap,1),sample(0,2000,1)]
+    const step=mapStride(moving,empty,now)
+    assert.equal(step.course,90)
+    assert.ok(Math.abs(step.speed-2)<.01)
+  }
+})
+
 test('only a valid course or separated fixes face the moving Runner, with an acquisition deadline',()=>{
   const pair=[sample(8),sample(0,2000)]
   const before=structuredClone(pair)

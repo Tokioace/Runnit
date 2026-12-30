@@ -29,10 +29,12 @@ export function mapStride(fixes:ViewerGpsFix[], sensor:Reading | undefined, now:
   for(let i=1;i<fixes.length;i++){
     const previous=fixes[i];
     const seconds=(timestamp-(previous.sampledAtMs??NaN))/1000;
-    if(seconds<.5||!fresh(previous,now))continue;
+    if(seconds<=0||!fresh(previous,now))continue;
     const distance=mapDistanceMeters(previous,fix);
-    // A repeated position cannot give us a new course or inferred speed.
+    // A repeated fix stops inference even if the interval is too short
+    // for estimating pace. Only distinct steps can accumulate.
     if(distance===0)break;
+    if(seconds<.5)continue;
     const pace=distance/seconds;
     if(distance<=Math.max(3,previous.accuracyMeters!+fix.accuracyMeters!)||pace<.8||pace>13)continue;
     return {speed:speed??pace,course:bearingToStart([previous.lng,previous.lat],[fix.lng,fix.lat]),expires};
