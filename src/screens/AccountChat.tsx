@@ -1,4 +1,5 @@
 import {chatDate,chatTime} from '../lib/chatDate';
+import {visibleChatText} from '../lib/chatVisibility';
 import {useChatGestures} from '../hooks/useChatGestures';
 import {useChatReceipts} from '../hooks/useChatReceipts';
 import {receiptState,type Receipt} from '../db/chatReceipts';
@@ -263,7 +264,7 @@ export default function AccountChat({userId,session,peer,fromLobby}:Props) {
     const list=log.current;
     if(!list || view!=='ready' || !page || busy || pending.current || session.aborted || missingInbox.current)return;
     const messages=page.messages.filter(item=>item.sender_id===peer.id);
-    const posts=Array.from(list.querySelectorAll<HTMLElement>('.soc-post:not(.own) .soc-message')).reverse();
+    const posts=Array.from(list.querySelectorAll<HTMLElement>('.soc-post:not(.own) .chat-body')).reverse();
     if(!messages.length || messages.length!==posts.length)return;
     const controller=new AbortController();
     let timer:number|undefined;
@@ -277,9 +278,7 @@ export default function AccountChat({userId,session,peer,fromLobby}:Props) {
       return messages.find((item,index)=>{
         const text=posts[index];
         if(item.id<=lastSeen.current || !text.isConnected || !list.contains(text))return false;
-        const box=text.getBoundingClientRect();
-        const x=box.left+box.width/2, y=box.bottom-Math.min(8,box.height/2);
-        return box.height>0 && box.width>0 && text.contains(document.elementFromPoint(x,y));
+        return visibleChatText(text);
       });
     };
     const schedule=()=>{

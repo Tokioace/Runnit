@@ -3,6 +3,7 @@ import {chatReceipts,crewInbox,type ChatTarget,type CrewCount,type Receipt} from
 import type {RivalMessage} from '../db/rivalMessages.ts';
 import {supabase} from '../lib/supabaseClient.ts';
 import {subscribeContactRefresh} from '../lib/contactRefresh.ts';
+import {visibleChatText} from '../lib/chatVisibility.ts';
 
 export function useCrewInbox(userId:string,session?:AbortSignal){
   const [snapshot,show]=useState<{session:AbortSignal;counts:Map<string,CrewCount>}>();
@@ -61,7 +62,7 @@ export function useChatReceipts(userId:string,session:AbortSignal|undefined,thre
       incoming.filter(m=>previous.ids.has(m.id)).map(m=>m.id):[]);
     seen.current={session,target,ids:acknowledged};
     const observed=new Set(acknowledged);
-    const texts=Array.from(list.querySelectorAll<HTMLElement>('.soc-post:not(.own) .soc-message')).reverse();
+    const texts=Array.from(list.querySelectorAll<HTMLElement>('.soc-post:not(.own) .chat-body')).reverse();
     let frame=0,stopped=false,sending=false;
     const since=new Map<number,number>();
     const pending=new Set<number>();
@@ -94,9 +95,7 @@ export function useChatReceipts(userId:string,session:AbortSignal|undefined,thre
       for(let i=0;i<incoming.length;i++){
         const m=incoming[i],el=texts[i];
         if(observed.has(m.id) || !el.isConnected || !list.contains(el))continue;
-        const r=el.getBoundingClientRect();
-        const x=r.left+r.width/2,y=r.bottom-Math.min(8,r.height/2);
-        if(!r.width || !r.height || !el.contains(document.elementFromPoint(x,y))){
+        if(!visibleChatText(el)){
           since.delete(m.id);
           continue;
         }
@@ -114,6 +113,10 @@ export function useChatReceipts(userId:string,session:AbortSignal|undefined,thre
       if(!frame && active())frame=requestAnimationFrame(check);
     }
     function blur(){since.clear();}
+    function visibility(){
+      if(document.hidden)blur();
+      else schedule();
+    }
     function stop(){
       stopped=true;
       controller.abort();
@@ -123,6 +126,7 @@ export function useChatReceipts(userId:string,session:AbortSignal|undefined,thre
     window.addEventListener('scroll',schedule,true);
     window.addEventListener('focus',schedule);
     window.addEventListener('blur',blur);
+    document.addEventListener('visibilitychange',visibility);
     window.addEventListener('resize',schedule);
     window.addEventListener('offline',stop);
     window.addEventListener('pagehide',stop);
@@ -136,6 +140,7 @@ export function useChatReceipts(userId:string,session:AbortSignal|undefined,thre
       window.removeEventListener('offline',stop);
       window.removeEventListener('resize',schedule);
       window.removeEventListener('blur',blur);
+      document.removeEventListener('visibilitychange',visibility);
       window.removeEventListener('focus',schedule);
       window.removeEventListener('scroll',schedule,true);
     };

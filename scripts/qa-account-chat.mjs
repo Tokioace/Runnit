@@ -1,5 +1,5 @@
 import {checkChatTimes,holdToReport} from './qa-chat-times.mjs'
-// node scripts/qa-account-chat.mjs dist /tmp/account-chat [--audio|--receipts]
+// node scripts/qa-account-chat.mjs dist /tmp/account-chat [--audio|--receipts|--clip]
 // Production entry, synthetic sessions, intercepted HTTP only. No live services.
 import { inboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
 import assert from 'node:assert/strict'
@@ -11,7 +11,8 @@ const { chromium } = createRequire(import.meta.url)(process.env.STREET_QA_PLAYWR
 const [dist, output] = process.argv.slice(2)
 const audioOnly=process.argv.includes('--audio')
 const receiptsOnly=process.argv.includes('--receipts')
-assert.ok(!(audioOnly&&receiptsOnly),'Choose one chat scenario')
+const clipOnly=process.argv.includes('--clip')
+assert.ok([audioOnly,receiptsOnly,clipOnly].filter(Boolean).length<=1,'Choose one chat scenario')
 assert.ok(dist && output, 'Expected offline preview dist and screenshot directory')
 await mkdir(output, {recursive:true})
 const root = resolve(dist)
@@ -36,7 +37,7 @@ const receiptRPC='/rest/v1/rpc/rival_chat_receipts'
 const receipts=[]
 let openedAt,confirm='sent',holdReceipt
 const sends=[],reads=[],history=[],reports=[]
-const first='Freitag am Stadion?'
+const first=clipOnly?'Sprint um 18 Uhr?\nTreffpunkt am Stadiontor.':'Freitag am Stadion?'
 const latest='Treffen wir uns vor dem Nordtor?'
 const replies=['Klar, ich bin dabei!','Dann um 18 Uhr?','Ja, das passt. 🏃']
 function append(text,sender_id=peer.id,client_id=uuid(100+history.length)){
@@ -50,7 +51,11 @@ function append(text,sender_id=peer.id,client_id=uuid(100+history.length)){
   return item
 }
 append(first)
-if(receiptsOnly){
+if(clipOnly){
+  // Only the first item is incoming. Enough own replies below it let the
+  // log clip its text naturally without another incoming post in view.
+  for(let i=1;i<=21;i++)append('Runde '+i+' geschafft!',me)
+}else if(receiptsOnly){
   // The first incoming row is loaded but offscreen. Two recent ones
   // are fully readable so a single "through" cursor is insufficient.
   for(let i=1;i<=8;i++)append('Training '+i+' geschafft!',me)
@@ -66,7 +71,7 @@ if(receiptsOnly){
   append('Gute Idee!',me)
   append('Danach starten wir mit 60 m.',me)
 }
-append(latest)
+if(!clipOnly)append(latest)
 
 let fault,hold,holdSend,denied=false,reporting=false,gateReady,expectedReport
 const blocked={...peer,version:uuid(5),state:'blocked'}
@@ -120,12 +125,12 @@ async function chatReceipts(route,args){
   const {p_sent,p_received,p_read}=args
   assert.equal(gateReady,true,'Receipts before chat authorization')
   assert.deepEqual(args,{p_user_id:me,p_peer_id:peer.id,p_revision:peer.version,p_crew_id:null,p_sent,p_received,p_read})
-  if(!receiptsOnly)return route.fulfill({status:404,json:{code:'PGRST202',message:'Missing rival_chat_receipts'}})
+  if(!receiptsOnly&&!clipOnly)return route.fulfill({status:404,json:{code:'PGRST202',message:'Missing rival_chat_receipts'}})
   const sorted=ids=>[...ids].sort((a,b)=>a-b)
   const idsFor=user=>history.filter(row=>row.sender_id===user).map(row=>row.id)
   assert.deepEqual(sorted(p_sent),idsFor(me))
   assert.deepEqual(sorted(p_received),idsFor(peer.id))
-  assert.ok(p_read.every(id=>id!==history[0].id&&p_received.includes(id)),'Marked a hidden or outgoing message as read')
+  assert.ok(p_read.every(id=>(clipOnly||id!==history[0].id)&&p_received.includes(id)),'Marked a hidden or outgoing message as read')
   receipts.push({read:sorted(p_read),ms:performance.now()-openedAt,state:confirm})
   const statuses=p_sent.map(id=>{
     const state=id===history.at(-1).id?confirm:'read'
@@ -247,6 +252,84 @@ async function run(){
   await page.goto(origin+'/rivals?tab=contacts')
   await openChat(peer).waitFor()
   assert.equal(await openChat(pending).count(),0)
+  if(clipOnly){
+    const marks=[]
+    const kind=req=>{
+      const path=new URL(req.url()).pathname
+      if(path===receiptRPC && req.postDataJSON().p_read?.length)return 'read'
+      if(path===inboxRPC && req.postDataJSON().p_action==='seen')return 'seen'
+    }
+    page.on('request',req=>{
+      const type=kind(req)
+      if(type)marks.push({type,at:performance.now(),ids:type==='read'?
+        req.postDataJSON().p_read:[req.postDataJSON().p_through]})
+    })
+    reporting=true
+    await enter()
+    const incoming=thread.locator('.soc-post:not(.own) .soc-message')
+    await incoming.waitFor()
+    await page.evaluate(()=>document.fonts.ready)
+    // Find a genuine wrap of the reserved time slot across mobile widths.
+    // Do not change the styles, text nodes, hit testing or browser timers.
+    let width
+    for(let w=320;w<=432;w+=8){
+      await page.setViewportSize({width:w,height:700})
+      const gap=await incoming.evaluate(el=>el.getBoundingClientRect().bottom-
+        el.querySelector('.chat-body').getBoundingClientRect().bottom)
+      if(gap>=21){width=w;break}
+    }
+    assert.ok(width,'No mobile width placed the timestamp below the incoming text')
+    const clipped=()=>incoming.evaluate(el=>{
+      const log=el.closest('.soc-log')
+      const edge=log.getBoundingClientRect().top+log.clientTop
+      const box=el.getBoundingClientRect()
+      const text=el.querySelector('.chat-body').getBoundingClientRect()
+      const time=el.querySelector('.chat-meta').getBoundingClientRect()
+      // Reproduce the old false-positive sample at the bottom of the bubble.
+      return text.bottom<=edge && time.bottom>edge &&
+        el.contains(document.elementFromPoint(box.left+box.width/2,box.bottom-8))
+    })
+    await incoming.evaluate(el=>{
+      const log=el.closest('.soc-log')
+      const edge=log.getBoundingClientRect().top+log.clientTop
+      log.scrollTop+=el.getBoundingClientRect().bottom-edge-19
+    })
+    assert.ok(await clipped(),'Expected only the timestamp and lower edge in view')
+    await page.waitForTimeout(1450)
+    assert.ok(await clipped(),'Clipped text moved during the dwell')
+    assert.deepEqual(errors,[])
+    assert.ok(receipts.length && receipts.every(call=>!call.read.length))
+    assert.deepEqual(marks,[],'Timestamp alone advanced a receipt or the private inbox cursor')
+    await page.screenshot({path:resolve(output,'chat-clipped-time-'+width+'.png')})
+    const start=performance.now()
+    const [read,seen]=await Promise.all([
+      page.waitForResponse(res=>kind(res.request())==='read'),
+      page.waitForResponse(res=>kind(res.request())==='seen'),
+      incoming.evaluate(el=>{
+        el.scrollIntoView({block:'center',behavior:'instant'})
+        const body=el.querySelector('.chat-body')
+        const log=el.closest('.soc-log').getBoundingClientRect()
+        const box=body.getBoundingClientRect()
+        if(box.top<log.top || box.bottom>log.bottom ||
+          ![...body.getClientRects()].some(r=>r.width>0 &&
+            body.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))))
+          throw Error('Incoming text was not revealed')
+      })
+    ])
+    assert.equal(read.status(),200)
+    assert.equal(seen.status(),404) // Existing legacy inbox fixture validates the request.
+    assert.deepEqual(marks.map(mark=>mark.type).sort(),['read','seen'])
+    for(const mark of marks){
+      assert.deepEqual(mark.ids,[history[0].id])
+      assert.ok(mark.at-start>=1200,mark.type+' counted time before the text was visible')
+    }
+    await page.screenshot({path:resolve(output,'chat-revealed-text-'+width+'.png')})
+    await context.close()
+    assert.deepEqual(errors,[])
+    console.log('Private clipping OK',width,'timestamp only for 1450 ms, after reveal',
+      marks.map(mark=>mark.type+' '+Math.round(mark.at-start)+' ms'))
+    return
+  }
   // With the optional inbox RPC missing there is no unread projection.
   // An ordinary accepted contact can still be chosen explicitly. The
   // reporting gate, private messages and receipts must stay idle until then.
