@@ -544,6 +544,43 @@ test('holding and releasing over the cross dismisses the orb and resets the next
   assert.deepEqual(sounds,['dismiss'])
 })
 
+test('a saved bubble five pixels from the cross can be dropped on it after a long hold',t=>{
+  t.mock.timers.enable({apis:['setTimeout']})
+  const {handlers,touch,click,render,session,routes,sounds}=mount(t,{unread:2})
+  // Park the bubble at (150,581) in the 300 x 600 travel area. This is a
+  // normal drag. Only after a hold does the cross appear at (150,586).
+  handlers.onPointerDown(touch())
+  handlers.onPointerMove(touch(75,131))
+  handlers.onPointerUp(touch(75,131))
+  click()
+  assert.equal(entry.isChatDismissed(session.signal),false)
+  const parked=render('/races')
+  assert.equal(parked.style.left,'50%')
+  assert.ok(Math.abs(parseFloat(parked.style.top)*6-581)<.01)
+  for(const stop of ['hold','drift','tremor','cancel']){
+    parked.onPointerDown(touch())
+    if(stop==='drift')parked.onPointerMove(touch(0,5))
+    t.mock.timers.tick(positions.holdToDismissMs)
+    if(stop==='cancel'){
+      parked.onPointerMove(touch(0,5))
+      parked.onPointerCancel(touch(0,5))
+    }
+    parked.onPointerUp(stop==='drift'?touch(0,5):stop==='tremor'?touch(.5,1):touch())
+    click()
+    assert.equal(entry.isChatDismissed(session.signal),false)
+    assert.deepEqual(sounds,[])
+  }
+  parked.onPointerDown(touch())
+  t.mock.timers.tick(positions.holdToDismissMs)
+  parked.onPointerMove(touch(0,5))
+  parked.onPointerUp(touch(0,5))
+  click()
+  assert.equal(entry.isChatDismissed(session.signal),true)
+  assert.deepEqual(positions.chatPosition('owner',session.signal),positions.chatSpawn)
+  assert.deepEqual(routes,[])
+  assert.deepEqual(sounds,['dismiss'])
+})
+
 test('keyboard dismissal plays the same single pop without opening chat',t=>{
   const {handlers,click,session,routes,sounds}=mount(t,{unread:0})
   handlers.onKeyDown({key:'Delete',preventDefault(){}})

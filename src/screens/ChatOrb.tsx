@@ -13,7 +13,7 @@ import Runner from '../street/motion/Runner';
 import '../styles/chatOrb.css';
 
 type Props={userId:string;session:AbortSignal};
-type Gesture={id:number;start:ChatPoint;preferred:ChatPoint;x:number;y:number;drag:boolean;armed:boolean;timer?:ReturnType<typeof setTimeout>};
+type Gesture={id:number;start:ChatPoint;preferred:ChatPoint;x:number;y:number;drag:boolean;armed:boolean;beforeHold?:ChatPoint;timer?:ReturnType<typeof setTimeout>};
 
 // These screens can enter a race or a crew conversation without navigating.
 // Retire inbox polling too, including while the live GPS engine is running.
@@ -237,15 +237,20 @@ export function ChatOrb({userId,session,inbox,eventPanel,mapTools,nav}:Props & {
     const g=gesture.current;
     if(!g || g.id!==event.pointerId || !area.current)return;
     const dx=event.clientX-g.x,dy=event.clientY-g.y;
-    if(!g.drag && Math.hypot(dx,dy)<8)return;
+    // A parked bubble can be closer to the cross than the tap threshold.
+    // Still require movement after holding, and a drop inside the target.
+    const short=!g.drag && Math.hypot(dx,dy)<8;
+    if(short && !g.armed){g.beforeHold={x:dx,y:dy};return;}
+    if(short && Math.hypot(dx-(g.beforeHold?.x??0),dy-(g.beforeHold?.y??0))<3)return;
+    const box=area.current.getBoundingClientRect();
+    const over=g.armed && insideChatTarget(g.start,box,dx,dy);
+    if(short && !over)return;
     // Moving immediately is a regular drag, even if it lasts several seconds.
     clearTimeout(g.timer);
     g.drag=true;
     suppress.current=true;
     show(false);
-    const box=area.current.getBoundingClientRect();
     const next=moveChat(g.start,dx,dy,box);
-    const over=g.armed && insideChatTarget(g.start,box,dx,dy);
     if(over && finished){dismiss(true);return;}
     if(g.armed && !finished)setTarget(over?'over':'ready');
     move(next);
