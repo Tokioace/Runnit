@@ -22,6 +22,22 @@ Ziel bleibt eine vollständig geprüfte App vor dem externen TestFlight. Die fol
 
 - Die Karte behält die gewählte Veranstaltungsgruppe auch bei einem später eintreffenden GPS-Standort. Der Runner lädt sein Outfit nach Rückkehr in die App oder einer reinen Porträtänderung nicht erneut (`1367e8c4`, `eba5d7de`).
 
+### Ortsvergleich mit historischen Kartendaten
+
+Die blauen Ovale an der Rue Basse waren automatisch gezeichnete Dachpools. `26ecbade` entfernte sie einschließlich der Nachtbeleuchtung. Kartierte Schwimmbäder bleiben eigene Modelle. Dem Eigentümer war das anschließende Raster aus Oberlichtern zu generisch.
+
+`2f1b79b8` passt auf geeigneten langen Häusern fünf räumliche Formen ein. Es gibt gestufte Terrassen mit Kuppeln, gefaltete Segel, einen Wintergarten mit Bögen, versetzte Glasflügel und einen seitlichen Pavillon. Der Aufbau orientiert sich am nutzbaren Flügel und wahrt die Grenzen von Innenhöfen und Gassen. Die eigene Höhe bleibt an die Sichtbarkeit des Runners gekoppelt. Die Schatten auf dem Dach sind angenähert. Kleine oder ungeeignete Flächen behalten ihren bisherigen Entwurf. Die Dachgestaltung ist eine freie Interpretation. Die Bildabnahme der neuen Silhouetten ist offen.
+
+`29c823c1` zeigt nach Zustimmung kartierte Bäume und Sträucher auch in 2D. In 3D fallen die zusätzlichen Kreise weg. Querstriche kennzeichnen Treppen ab Zoom 17, die Striche geben keine Stufenzahl an. Für eingeschränkt zugängliche Wege bleibt die eigene gestrichelte Markierung. `fb37c3be` findet Platz für Straßennamen entlang mehrerer kurzer Teilstücke, sofern sie zusammenhängend und im Bild nahezu gerade sind. Die Prüfung verändert keine Wegpunkte und überspringt keine Lücken.
+
+`be5e5a1e` ermöglicht den [lokalen Vergleich](street-qa.md#persönlicher-runner-und-chat-im-lokalen-designzweig) mit [© OpenStreetMap-Mitwirkende](https://www.openstreetmap.org/copyright), Monaco im Juli 2012. Die Browserprüfung nutzt simuliertes GPS, lokal erzeugte Vektorkacheln und eine lokale Antwort auf die Detailabfrage. Sie vergleicht die Baumpositionen vor der Kachelerstellung mit dem historischen Ausschnitt. Die Auswahl enthält keine vollständige Küste und keine Auswertung von Relationen. Fehlende Objekte wie etwa ein privater Zaun bleiben offen. Eine aktuelle Prüfung der Anbieter und der Vergleich an einer bekannten Gasse auf dem iPhone stehen aus.
+
+Im Creator lädt `767cbe0f` bei Modellwechsel und Rückkehr in die App ausstehende Vorschauen erneut. In der Rangliste weist `9d541098` widersprüchlich sortierte ältere Serverantworten vor der Medaillenvergabe zurück. `6ef25170` und `97d39e05` erlauben nach langem Halten auch einen sehr kurzen Zug der Blase auf das Kreuz. Ein Pixel Zittern genügt dafür nicht.
+
+Bei `2f1b79b8` bestanden 3.684 Node-Tests, die Typprüfung, der Street-Build und die Prüfung des lokalen Offline-Pakets mit Podest und Ortswahl. 81 iOS-Paketprüfungen bestanden, zwei Swift-Prüfungen wurden mangels Compiler ausgelassen. In der Altstadt stimmten bei Tag und Nacht 45 Baumpositionen in beiden Ansichten vor der Kachelerstellung mit der Quelle überein. Am Boulevard du Jardin Exotique waren es auf dem vorherigen Stand `26ecbade` 162. Dort bestanden auch der Wechsel zwischen Stadt, Land und globaler Liste mit Testdaten sowie der Ablauf vom Creator über das Podest und die Chat-Lobby zur Karte. Der Test der kurzen Ziehgeste bestand bei 320 und 390 Pixel Breite. Die neuen Ansichten sind nicht Bestandteil des auf dem iPhone geprüften Builds 1500.
+
+Im Streckeneditor von `2f1b79b8` bestanden der Tageslauf über die Rundungsgrenze und der Nachtlauf im schmalen Format. Die synthetische Gasse mit Garage, Garten, Zaun und Baum blieb beim Setzen von A und B und im flachen Plan geladen. Pro Lauf gab es eine einzige simulierte Detailabfrage. Der Entzug der Zustimmung leerte die Zusatzdaten.
+
 ### Streckeneditor und persönliche Ansichten
 
 Im Streckeneditor verschwanden bereits geladene Gassen, Gärten und Garagen beim Zoomen. Mit `bfba0076` bleiben die Stadtdetails auf derselben Karte erhalten. Stadtkarte und Editor können den zuletzt geladenen Ausschnitt bis zum Ende der einminütigen Anfragesperre in derselben Anmeldung erneut verwenden. Der Widerruf, ein Kontowechsel oder eine abgelaufene Frist verhindern die Wiederverwendung. Im kompakten Editor passen Straßennamen auch oberhalb der Start- und Zielmarken.
