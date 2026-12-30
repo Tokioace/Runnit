@@ -96,15 +96,15 @@ export function catalogueKey(field:keyof Look,index:number,model:number) {
 export function parseLook(data: unknown): Look {
   const clean = { ...initialLook };
   if (!data || typeof data !== 'object') return clean;
+  // Set model defaults before validating individual IDs. Explicit legacy
+  // combinations, including zero IDs, still override both defaults.
+  if ('model' in data && data.model === 1) {
+    clean.face = secondLook.face;
+    clean.hair = secondLook.hair;
+  }
   for (const key of Object.keys(choices) as (keyof Look)[]) {
     const n = (data as Look)[key];
     if (Number.isInteger(n) && n >= 0 && n < choices[key].length) clean[key] = n;
-  }
-  // Partial profiles can specify the second model without both identity
-  // fields. Preserve explicit legacy combinations, including zero IDs.
-  if (clean.model === 1) {
-    if (!('face' in data)) clean.face = secondLook.face;
-    if (!('hair' in data)) clean.hair = secondLook.hair;
   }
   return clean;
 }

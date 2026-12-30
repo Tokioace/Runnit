@@ -53,7 +53,7 @@ test('old mixed looks survive preview, clothing edits and round trips without an
   }
 })
 
-test('restoring partial profiles uses the selected model only for missing face and hair',t=>{
+function storedProfile(t){
   const original=Object.getOwnPropertyDescriptor(globalThis,'localStorage')
   let raw
   Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:()=>raw}})
@@ -61,6 +61,11 @@ test('restoring partial profiles uses the selected model only for missing face a
     if(original)Object.defineProperty(globalThis,'localStorage',original)
     else delete globalThis.localStorage
   })
+  return look=>{raw=JSON.stringify(look)}
+}
+
+test('restoring partial profiles uses the selected model only for missing face and hair',t=>{
+  const store=storedProfile(t)
   for(const [saved,face,hair] of [
     [{model:1,skin:3},1,5],
     [{model:1,hair:9},1,9],
@@ -69,7 +74,7 @@ test('restoring partial profiles uses the selected model only for missing face a
     [{model:1,face:0,hair:0},0,0],
     [{hair:2},0,2],
   ]){
-    raw=JSON.stringify(saved)
+    store(saved)
     const expected={...initialLook,...saved,face,hair}
     const look=profileLook('owner')
     assert.deepEqual(look,expected)
@@ -77,8 +82,23 @@ test('restoring partial profiles uses the selected model only for missing face a
     const switched=editCreator({look},creatorModel({look},1-look.model))
     assert.deepEqual(creatorModel(switched,look.model),expected)
   }
-  raw=JSON.stringify({model:1,face:99})
-  assert.equal(profileLook('owner'),undefined)
+})
+
+test('invalid face and hair IDs use model defaults only in the tolerant parser, never to confirm a damaged profile',t=>{
+  const store=storedProfile(t)
+  for(const model of [0,1]){
+    const defaults=teamLook(model,false)
+    for(const field of ['face','hair']){
+      for(const value of [null,NaN,-1,choices[field].length,0.5,'0']){
+        const saved={...initialLook,model,face:6,hair:9,[field]:value}
+        const expected={...saved,[field]:defaults[field]}
+        assert.deepEqual(parseLook(saved),expected)
+        store(saved) // JSON serializes NaN as null
+        assert.deepEqual(getLook('owner'),expected)
+        assert.equal(profileLook('owner'),undefined)
+      }
+    }
+  }
 })
 
 test('random identities stay on the selected model and can reach every available face and hairstyle',()=>{
