@@ -2,6 +2,28 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {newChatPreview,requestChat,takeChat,cancelChatEntry,dismissChat,isChatDismissed} from '../src/lib/chatEntry.ts'
 
+test('reading elsewhere can offset a new message with the same preview, even while the orb is dismissed',()=>{
+  const {signal}=new AbortController()
+  let sounds=0
+  const show=(unread,latestUs,preview)=>newChatPreview(signal,{unread,latestUs,preview},()=>sounds++)
+  assert.equal(show(2,100,'Bereit?'),true)
+  dismissChat(signal)
+  assert.equal(show(2,100,'Bereit?'),false)
+  assert.equal(show(2,100,'Anderer Vorschautext'),false)
+  assert.equal(isChatDismissed(signal),true)
+  assert.equal(show(2,101,'Bereit?'),true)
+  assert.equal(isChatDismissed(signal),false)
+  assert.equal(sounds,1)
+  dismissChat(signal)
+  assert.equal(show(1,98),false)
+  assert.equal(show(0,0),false)
+  assert.equal(show(2,101),false)
+  assert.equal(isChatDismissed(signal),true)
+  assert.equal(show(1,102),false) // private text disabled, count decreased
+  assert.equal(isChatDismissed(signal),false)
+  assert.equal(sounds,2)
+})
+
 test('dismissing survives remounts, reconnects and reads, then only a new incoming count restores it',()=>{
   const first=new AbortController(),second=new AbortController()
   const session=first.signal

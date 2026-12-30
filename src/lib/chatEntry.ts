@@ -2,8 +2,10 @@ import type { RivalInbox } from '../db/rivalInbox.ts';
 import type { RivalContact } from '../db/rivalContacts.ts';
 
 // Route changes and temporary loss of visibility can remount the bubble.
-// Compare counts within this login only. Never cache a preview or a peer.
-const lastUnread=new WeakMap<AbortSignal,number>();
+// Compare the newest incoming server time within this login only. A read
+// on another device can offset an arrival between polls. Retain neither
+// a preview nor a peer, and never move the watermark back on reads.
+const lastUnread=new WeakMap<AbortSignal,{count:number;latestUs?:number}>();
 const dismissed=new WeakSet<AbortSignal>();
 export function isChatDismissed(session:AbortSignal){
   return !session.aborted && dismissed.has(session);
@@ -17,13 +19,16 @@ export function newChatPreview(session:AbortSignal,inbox?:RivalInbox,arrival?:()
   if(!inbox || session.aborted)return false;
   const previous=lastUnread.get(session);
   if(previous===undefined)session.addEventListener('abort',()=>lastUnread.delete(session),{once:true});
-  lastUnread.set(session,inbox.unread);
+  const latestUs=inbox.latestUs===undefined?previous?.latestUs:Math.max(previous?.latestUs??0,inbox.latestUs);
+  lastUnread.set(session,{count:inbox.unread,latestUs});
+  const incoming=!!previous && inbox.unread>0 && (previous.latestUs!==undefined && inbox.latestUs!==undefined
+    ? inbox.latestUs>previous.latestUs : inbox.unread>previous.count);
   // The initial count is a baseline. Never ring for old unread mail on login.
-  if(previous!==undefined && inbox.unread>previous){
+  if(incoming){
     dismissed.delete(session);
     arrival?.();
   }
-  return !!inbox.preview && inbox.unread>(previous??0);
+  return !!inbox.preview && (incoming || (!previous && inbox.unread>0));
 }
 
 // A URL alone (e.g. a shared or restored link) must never open or

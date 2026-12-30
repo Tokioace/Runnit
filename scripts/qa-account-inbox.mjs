@@ -6,13 +6,14 @@ import { createRequire } from 'node:module'
 import { resolve, sep } from 'node:path'
 
 const [dist,output]=process.argv.slice(2)
-const dismissal=process.argv.includes('--dismiss')
+const replace=process.argv.includes('--replace')
+const dismissal=replace || process.argv.includes('--dismiss')
 const gestures=process.argv.includes('--gestures')
 const soap=dismissal || process.argv.includes('--soap')
 const reconnect=soap && process.argv.includes('--reconnect')
 const recovery=process.argv.includes('--recovery')
 const bubble=soap||recovery||gestures||process.argv.includes('--bubble')
-const summary=bubble?'preview':'summary'
+const summary=bubble?'activity_preview':'activity'
 assert.ok(dist && output,'Expected offline preview dist and screenshot directory')
 await mkdir(output,{recursive:true})
 const root=resolve(dist)
@@ -136,9 +137,12 @@ async function exercise(width,height){
             assert.deepEqual(args,{p_user_id:identity,p_action:action,p_peer_id:null,p_version:null,p_through:null})
             if(action==='list')assert.ok(calls.includes(stage+':contacts'))
             calls.push(stage+':'+action)
-            const unread=acknowledged?0:soap?Number(arrived):2
+            // In the replacement case the previous message was read on
+            // another device. Its successor has identical text and count.
+            const unread=acknowledged?0:soap?Number(arrived||replace):2
             return send({ok:true,requests:1,plans:1,unread,
-              ...(action==='preview'?{preview:unread?messages[0].text:null}:{}),
+              ...(action!=='list'?{latest_us:unread?1798560000000000+Number(arrived):null}:{}),
+              ...(action==='activity_preview'?{preview:unread?messages[0].text:null}:{}),
               threads:action!=='list'?[]:[{peer_id:peer.id,version:peer.version,unread,plan:true}]})
           }
         } catch(error) {
@@ -347,7 +351,7 @@ async function exercise(width,height){
       return
     }
     if(soap){
-      await checkHome(2)
+      await checkHome(replace?3:2)
       if(reconnect){
         const level=await page.locator('.sr-welcome').getByText(/Level .*XP/).elementHandle()
         const response=page.waitForResponse(r=>r.url().startsWith(service+'/rest/v1/ghost_run_sessions?'))
@@ -361,7 +365,7 @@ async function exercise(width,height){
       await orb.waitFor()
       await page.evaluate(()=>document.fonts.ready)
       await page.waitForTimeout(650)
-      assert.equal(await orb.locator('strong').count(),0)
+      assert.equal(await orb.locator('strong').count(),Number(replace))
       if(dismissal){
         await assertSpawn(orb)
         const f=await finger(orb)
@@ -488,7 +492,7 @@ async function exercise(width,height){
     }
     // A private count must disappear while disconnected. Neither an early
     // network event nor a visible cached view authorizes a fresh read.
-    const summaries=()=>calls.filter(item=>item==='home:summary').length
+    const summaries=()=>calls.filter(item=>item==='home:'+summary).length
     const initial=summaries()
     await page.evaluate(()=>{
       Object.defineProperty(navigator,'onLine',{configurable:true,value:false})

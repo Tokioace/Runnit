@@ -265,6 +265,43 @@ test('timeouts bound both a stalled identity proof and a transport ignoring canc
   }
 });
 
+test('the notification clock is opt-in, cannot include peers and never counts as a receipt',async()=>{
+  const f=fixture()
+  const read=mode=>rivalInbox(f.client,f.scope,mode,true)
+  const data={...summary,ok:true,latest_us:1798560000000001}
+  f.answer=reply(data)
+  assert.deepEqual(await read('summary'),{...summary,latestUs:data.latest_us})
+  assert.deepEqual(f.calls[0].args,{p_user_id:owner,p_action:'activity',p_peer_id:null,p_version:null,p_through:null})
+  f.answer=reply({...data,preview:'Sprint?'})
+  assert.equal((await read('preview')).preview,'Sprint?')
+  assert.equal(f.calls[1].args.p_action,'activity_preview')
+  for(const change of [{preview:'Sprint?'},{threads:[thread]},{sender:peer.id},{unread:0},
+    ...[undefined,null,0,-1,.1,2**53,'1'].map(latest_us=>({latest_us}))]){
+    f.answer=reply({...data,...change})
+    await assert.rejects(read('summary'),generic)
+    assert.equal(f.calls.at(-1).args.p_action,'activity')
+  }
+  f.answer=reply({...data,latest_us:null,unread:0})
+  assert.equal((await read('summary')).latestUs,0)
+  f.answer=reply({ok:true,...list})
+  assert.deepEqual(await read('list'),list)
+  assert.equal(f.calls.at(-1).args.p_action,'list')
+})
+
+test('legacy inbox falls back once per session on an explicit unknown action only',async()=>{
+  const f=fixture()
+  const read=()=>rivalInbox(f.client,f.scope,'summary',true)
+  const replies=[reply({ok:false}),reply({...summary,ok:true}),reply({...summary,ok:true})]
+  Object.defineProperty(f,'answer',{get:()=>replies.shift()})
+  assert.deepEqual(await read(),summary)
+  assert.deepEqual(await read(),summary)
+  assert.deepEqual(f.calls.map(c=>c.args.p_action),['activity','summary','summary'])
+  const other=fixture()
+  other.answer={status:403,error:{code:'42501'},data:null}
+  await assert.rejects(rivalInbox(other.client,other.scope,'summary',true),generic)
+  assert.deepEqual(other.calls.map(c=>c.args.p_action),['activity'])
+})
+
 test('the separate in-app preview accepts only bounded text and an unread count',async()=>{
   const f=fixture();
   const data={...summary,ok:true,preview:'Noch 50 m?'};

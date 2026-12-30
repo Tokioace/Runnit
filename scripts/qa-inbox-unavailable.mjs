@@ -14,6 +14,7 @@ export async function unavailableInbox(route, session, mode, errors, visibleInco
     // The global bubble can request counts alongside the contacts list.
     // It may not fetch previews, message content or a read receipt here.
     if (mode==='list' && args.p_action==='summary') expected.p_action='summary'
+    if ((mode==='list'||mode==='summary') && args.p_action==='activity') expected.p_action='activity'
     if (args.p_action==='seen' && mode==='list' && visibleIncoming) {
       const {peer,through} = await visibleIncoming(req.frame())
       Object.assign(expected,{p_action:'seen',p_peer_id:peer.id,p_version:peer.version,p_through:through})

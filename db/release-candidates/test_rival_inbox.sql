@@ -71,7 +71,16 @@ BEGIN
 END
 $login$;
 CREATE FUNCTION inbox_fixture.expect_inbox(expected jsonb) RETURNS void LANGUAGE plpgsql SECURITY INVOKER AS $expect$
+DECLARE activity jsonb; counts jsonb:=jsonb_set(expected,'{threads}','[]');
 BEGIN
+ activity:=public.rival_inbox(auth.uid(),'activity',NULL,NULL,NULL);
+ IF (activity-'latest_us') IS DISTINCT FROM counts
+ OR jsonb_typeof(activity->'latest_us') IS DISTINCT FROM
+    (CASE WHEN expected->>'unread'='0' THEN 'null' ELSE 'number' END)
+ OR public.rival_inbox(auth.uid(),'activity_preview',NULL,NULL,NULL)
+    IS DISTINCT FROM (public.rival_inbox(auth.uid(),'preview',NULL,NULL,NULL)
+      ||jsonb_build_object('latest_us',activity->'latest_us'))
+ THEN RAISE EXCEPTION 'Unexpected activity metadata or inconsistent preview'; END IF;
  IF public.rival_inbox(auth.uid(),'summary',NULL,NULL,NULL) IS DISTINCT FROM jsonb_set(expected,'{threads}','[]')
  OR public.rival_inbox(auth.uid(),'list',NULL,NULL,NULL) IS DISTINCT FROM expected
  OR (expected->>'unread'='0' AND public.rival_inbox(auth.uid(),'preview',NULL,NULL,NULL)
@@ -149,6 +158,25 @@ BEGIN
  PERFORM inbox_fixture.login('a');
 END
 $messages$;
+SAVEPOINT replacement;
+DO $replacement$
+DECLARE a uuid:=auth.uid(); b uuid:=current_setting('test.b')::uuid;
+ vb uuid:=current_setting('test.version_b')::uuid;
+ before_read jsonb; after_send jsonb;
+BEGIN
+ before_read:=public.rival_inbox(a,'activity_preview',NULL,NULL,NULL);
+ PERFORM public.rival_inbox(a,'seen',b,vb,1);
+ PERFORM inbox_fixture.login('b');
+ PERFORM public.rival_messages(b,'send',a,vb,gen_random_uuid(),'Other contact',NULL);
+ PERFORM inbox_fixture.login('a');
+ after_send:=public.rival_inbox(a,'activity_preview',NULL,NULL,NULL);
+ IF (after_send-'latest_us') IS DISTINCT FROM (before_read-'latest_us')
+ OR ((after_send->>'latest_us')::bigint>(before_read->>'latest_us')::bigint) IS NOT TRUE
+ OR public.rival_inbox(a,'activity',NULL,NULL,NULL) IS DISTINCT FROM (after_send-'preview')
+ THEN RAISE EXCEPTION 'Replacement at identical count and preview was lost'; END IF;
+END
+$replacement$;
+ROLLBACK TO replacement;
 DO $reject$
 DECLARE a uuid:=auth.uid(); b uuid:=current_setting('test.b')::uuid; d uuid:=current_setting('test.d')::uuid;
  vb uuid:=current_setting('test.version_b')::uuid; denied jsonb:=current_setting('test.denied')::jsonb;
@@ -158,6 +186,8 @@ BEGIN
   RAISE EXCEPTION 'Spoofed owner read inbox';
  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  IF public.rival_inbox(a,'list',b,NULL,NULL) IS DISTINCT FROM denied
+ OR public.rival_inbox(a,'activity',b,NULL,NULL) IS DISTINCT FROM denied
+ OR public.rival_inbox(a,'activity_preview',NULL,NULL,1) IS DISTINCT FROM denied
  OR public.rival_inbox(a,'summary',NULL,vb,NULL) IS DISTINCT FROM denied
  OR public.rival_inbox(a,'summary',NULL,NULL,1) IS DISTINCT FROM denied
  OR public.rival_inbox(a,'read',NULL,NULL,NULL) IS DISTINCT FROM denied

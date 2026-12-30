@@ -39,7 +39,7 @@ export function useRivalInbox(userId:string|undefined,session:AbortSignal|undefi
         const request=previews()?'preview':mode;
         let data:RivalInbox;
         try {
-          data=await rivalInbox(supabase,scope,request);
+          data=await rivalInbox(supabase,scope,request,mode==='summary');
         } catch(error) {
           // Existing servers can refuse this optional projection.
           if(request!=='preview' || !(error instanceof RivalInboxDenied) || !current()) throw error;

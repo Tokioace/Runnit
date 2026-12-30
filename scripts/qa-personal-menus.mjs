@@ -48,8 +48,9 @@ try {
       }
       if(req.method()==='POST' && path.startsWith('/rest/v1/rpc/')){
         const args=req.postDataJSON()
-        if(path.endsWith('/rival_inbox') && ['summary','preview'].includes(args.p_action) && args.p_user_id===sub)
-          return send({ok:true,requests:0,plans:0,unread:1,threads:[],...(args.p_action==='preview'?{preview:'Bereit für 60 m?'}:{})})
+        if(path.endsWith('/rival_inbox') && ['activity','activity_preview'].includes(args.p_action) && args.p_user_id===sub)
+          return send({ok:true,requests:0,plans:0,unread:1,latest_us:1798560000000000,threads:[],
+            ...(args.p_action==='activity_preview'?{preview:'Bereit für 60 m?'}:{})})
         if(path.endsWith('/list_beta_runnit_records'))return send([])
         if(path.endsWith('/list_runnit_sprint_page')){
           offsets.push(args.p_offset)
