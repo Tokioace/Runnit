@@ -5,7 +5,7 @@ import { registerHooks } from 'node:module'
 import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import ts from 'typescript'
-import { initialLook, teamLook, rememberLookArt, coachLooks } from '../src/street/motion/settings.ts'
+import { initialLook, teamLook, rememberLookArt, saveLook, coachLooks } from '../src/street/motion/settings.ts'
 
 const source=new URL('../src/street/motion/Runner.tsx',import.meta.url)
 const hooks=registerHooks({
@@ -83,6 +83,42 @@ test('profile renders matching local images across the single-model upgrade with
     put('runnerArt',{...art,look})
     assert.doesNotMatch(render(),/<image /)
   }
+})
+
+test('the first outfit notification already gives read-only menus the matching Creator portrait',t=>{
+  const storage=new Map()
+  const page=new EventTarget()
+  const device={
+    getItem:key=>storage.get(key)??null,
+    setItem:(key,value)=>storage.set(key,value)
+  }
+  for(const [key,value] of Object.entries({window:page,localStorage:device})){
+    const original=Object.getOwnPropertyDescriptor(globalThis,key)
+    Object.defineProperty(globalThis,key,{configurable:true,value})
+    t.after(()=>original?Object.defineProperty(globalThis,key,original):delete globalThis[key])
+  }
+  const render=userId=>renderToStaticMarkup(h(Runner,{userId,portrait:true,imageOnly:true}))
+  const seen=[]
+  page.addEventListener('runnit:outfit',()=>seen.push(render('owner')))
+  const first='data:image/webp;base64,AAAA',second='data:image/webp;base64,BBBB'
+  for(const [look,src] of [[coachLooks.Zak,first],[coachLooks.Zoe,second]]){
+    const remember=()=>rememberLookArt('owner',look,true,()=>({body:src,head:src,portrait:src}))
+    assert.equal(saveLook('owner',look,remember),true)
+  }
+  assert.equal(seen.length,2)
+  assert.ok(seen[0].includes(first))
+  assert.ok(seen[1].includes(second))
+  assert.ok(!render('other').includes(second))
+
+  // An optional capture can fail after the preference was saved.
+  assert.equal(saveLook('owner',coachLooks.Zak,()=>{throw Error('lost context')}),true)
+  assert.equal(seen.length,3)
+  assert.equal(seen[2],'')
+  device.setItem=()=>{throw Error('storage full')}
+  let captured=false
+  assert.equal(saveLook('owner',coachLooks.Zoe,()=>{captured=true}),false)
+  assert.equal(captured,false)
+  assert.equal(seen.length,3)
 })
 
 test('an explicit save during a portrait outage preserves only the matching complete owner cache',t=>{

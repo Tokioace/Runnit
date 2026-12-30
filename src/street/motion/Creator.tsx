@@ -368,8 +368,10 @@ function Editor({ userId, service, initial }: Props & {initial:Look}) {
           notify({kind:'preview',text:title+' · Vorschau'});
         }}/>
         <button className="aero-cta" disabled={teamLoading} aria-busy={teamLoading} onClick={() => {
-          if(!saveLook(userId,look)){notify({kind:'error',text:'Nicht gespeichert. Prüfe den Gerätespeicher.'});return;}
-          studio.current?.remember();
+          if(!saveLook(userId,look,()=>studio.current?.remember())){
+            notify({kind:'error',text:'Nicht gespeichert. Prüfe den Gerätespeicher.'});
+            return;
+          }
           notify({kind:'saved',text:cityMode?'Für diese Demo übernommen.':'Auf diesem Gerät gespeichert.'});
         }}>
           Look speichern <Check strokeWidth={3} size={22}/>

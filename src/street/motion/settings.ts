@@ -158,10 +158,13 @@ export function getLook(userId?: string) {
   } catch { /* Leave unreadable preferences untouched. */ }
   return teamLook(0, false);
 }
-export function saveLook(userId: string | undefined, look: Look) {
-  const saved = writePref(userId, 'runner', JSON.stringify(parseLook(look)));
-  if (saved) window.dispatchEvent(new Event('runnit:outfit'));
-  return saved;
+export function saveLook(userId: string | undefined, look: Look, rememberArt?: () => void) {
+  if (!writePref(userId, 'runner', JSON.stringify(parseLook(look)))) return false;
+  // The studio verifies the saved look before exporting. Synchronous menu
+  // listeners need both records by the time they receive this single event.
+  try { rememberArt?.(); } catch { /* The outfit survives a failed capture. */ }
+  window.dispatchEvent(new Event('runnit:outfit'));
+  return true;
 }
 const fields=Object.keys(choices) as (keyof Look)[];
 export function matchesArt(kit:Look, cached:Partial<Look>|undefined, stored:string|null){
