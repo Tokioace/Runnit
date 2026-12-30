@@ -221,6 +221,23 @@ test('the complete board keeps the 280th place, the exact next target and all ro
   assert.doesNotMatch(show('expired'),/Ziel #279|Direkter Zeitvergleich/)
 })
 
+test('10,000 places keep a continuous range, the direct target and a distant comparison without mounting every row',()=>{
+  const rows=Array.from({length:10000},(_,i)=>({id:'private-'+i,name:'Run'+(i+1),rank:i+1,ms:7000+i}))
+  const show=chosen=>render(h(RankedResults,{
+    board:{scores:rows,mine:rows[7999],total:rows.length},distance:60,compare:()=>{},chosen,
+  }))
+  const html=show()
+  const mounted=[...html.matchAll(/data-rank="(\d+)"/g)].map(m=>Number(m[1]))
+  assert.ok(mounted.length<150)
+  assert.deepEqual(mounted.slice(0,4).sort((a,b)=>a-b),[1,2,3,4])
+  assert.deepEqual(mounted.slice(-2),[9999,10000])
+  assert.ok(mounted.includes(7999) && mounted.includes(8000))
+  assert.match(html,/Run7999.*Ziel #7999.*Dein Rang <strong>#8000<\/strong>/)
+  assert.equal(new Set(mounted).size,mounted.length)
+  assert.doesNotMatch(html,/Run5000|private-/)
+  assert.match(show(rows[4999].id),/Run5000.*3,00 s zurück.*10000 Runner/)
+})
+
 test('only consecutive confirmed placements from the same distance and sign-in can move',()=>{
   const auth=new AbortController()
   const moved=scores.map((s,i)=>({...s,rank:[2,1,3][i]}))

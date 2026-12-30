@@ -182,6 +182,55 @@ function Versus() {
   </svg>;
 }
 
+// Only the fully verified list is windowed. Keep the podium, both ends of
+// the scroll range, the jump target and the focused row mounted at all times.
+const buffer=16;
+function useRankingRows(scores:PublicStandings['scores'],start:number,ownRank?:number) {
+  const list=useRef<HTMLElement>(null);
+  const large=scores.length>300;
+  const [view,setView]=useState({first:0,last:buffer*2,height:51,focus:0});
+  useEffect(()=>{
+    if(!large)return;
+    const section=list.current;
+    const panel=section?.closest<HTMLElement>('.soc-results');
+    const row=section?.querySelector<HTMLElement>(':scope > .soc-row');
+    if(!panel || !row)return;
+    function measure(){
+      // These rows use a single line. Measure the actual size again on
+      // font, orientation and container changes instead of assuming 51px.
+      const {top,height}=row.getBoundingClientRect();
+      if(!height)return;
+      const y=Math.max(0,(panel.getBoundingClientRect().top-top)/height);
+      const first=start+(Math.floor(y/buffer)-1)*buffer;
+      const last=start+(Math.ceil((y+panel.clientHeight/height)/buffer)+1)*buffer;
+      const focused=document.activeElement?.closest('.soc-row');
+      const focus=focused && section.contains(focused)
+        ? Number(focused.querySelector<HTMLElement>('[data-rank]')?.dataset.rank)||0 : 0;
+      setView(v=>v.first===first && v.last===last && v.height===height && v.focus===focus
+        ? v : {first,last,height,focus});
+    }
+    measure();
+    const resize=new ResizeObserver(measure);
+    resize.observe(row);
+    resize.observe(panel);
+    panel.addEventListener('scroll',measure,{passive:true});
+    return ()=>{resize.disconnect();panel.removeEventListener('scroll',measure);};
+  },[large,scores,start]);
+  const rows:Array<PublicStandings['scores'][number]|{offset:number;height:number}>=large?[]:scores.slice(start);
+  if(!large)return {list,rows};
+  const ranges=[[start,start+buffer],[view.first,view.last],[scores.length-buffer,scores.length]];
+  if(ownRank)ranges.push([ownRank-buffer,ownRank+buffer]);
+  if(view.focus)ranges.push([view.focus-1,view.focus]);
+  let next=start;
+  for(const [from,to] of ranges.sort((a,b)=>a[0]-b[0])){
+    if(from>=scores.length)break;
+    if(from>next)rows.push({offset:next,height:(from-next)*view.height});
+    next=Math.max(next,from);
+    while(next<to && next<scores.length)rows.push(scores[next++]);
+  }
+  return {list,rows};
+}
+
 // Both sides must be listed together in this exact response. Home supplies an
 // optional ID, never a time, rank or fallback when an opt-in has disappeared.
 export function RankedResults({board,distance,chosen,compare,signedIn=!!board.mine,changes,region,regionArgs,sessionSignal,suspended}:{
@@ -200,6 +249,7 @@ export function RankedResults({board,distance,chosen,compare,signedIn=!!board.mi
   // Never pick a medallist from a group with an ambiguous position.
   const boundary=scores.slice(0,3).findIndex(s=>ties.has(s.ms));
   const leaders=useMemo(()=>scores.slice(0,boundary<0?3:boundary),[scores,boundary]);
+  const {list,rows}=useRankingRows(scores,leaders.length,mine?.rank);
   const ahead=mine && mine.rank>3 && mine!==cutoff && !ties.has(mine.ms)
     ? scores.find(s=>s.rank===mine.rank-1 && !ties.has(s.ms)) : undefined;
   const rival=chosen===null ? undefined : rankedOpponent(board,chosen??ahead?.id);
@@ -230,7 +280,7 @@ export function RankedResults({board,distance,chosen,compare,signedIn=!!board.mi
         <Link to={map} className="aero-cta"><Flag size={19} aria-hidden/>Duell finden</Link>
       </div>
     </section>}
-    <section className={'aero-glass soc-league'+(scores.length?' ranking-board':'')}>
+    <section ref={list} className={'aero-glass soc-league'+(scores.length?' ranking-board':'')}>
       <header>
         <h2><Globe2 size={20} aria-hidden/> {region||'Global'} · {distance} m</h2>
         {mine && (mine.rank>3 ? <button className="soc-standing" type="button" onClick={()=>{
@@ -245,7 +295,8 @@ export function RankedResults({board,distance,chosen,compare,signedIn=!!board.mi
       </div>}
       {leaders.length>0 && <LivePodium leaders={leaders} mine={mine} rival={rival} changes={changes} time={time} compare={compare}
         distance={distance} region={regionArgs} session={sessionSignal} suspended={suspended}/>}
-      {scores.slice(leaders.length).map(s=><div key={s.id} ref={s===mine?ownRow:undefined} tabIndex={s===mine?-1:undefined}
+      {rows.map(s=>'offset' in s ? <div key={'gap-'+s.offset} aria-hidden="true" style={{height:s.height}}/> :
+        <div key={s.id} ref={s===mine?ownRow:undefined} tabIndex={s===mine?-1:undefined}
         className={'soc-row'+(s===mine?' soc-earned':'')}>
         <div className="soc-line" data-rank={s===cutoff?'cutoff':ties.has(s.ms)?'tie':s.rank}>
           {s===cutoff ? <span className="soc-rank" role="img" aria-label="Top 100">–</span> :
