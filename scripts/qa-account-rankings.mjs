@@ -150,6 +150,13 @@ try {
         assert.ok(await board.locator('.soc-results > .soc-note').evaluate(note=>
           note.getBoundingClientRect().bottom<=note.closest('.soc-results').getBoundingClientRect().bottom+1),
           'Three-runner note clipped at '+width+' in '+scene)
+        assert.ok(await board.locator('.ranking-podium').evaluate(podium=>{
+          const times=Array.from(podium.querySelectorAll('.podium-plinth strong'))
+          const panel=podium.closest('.soc-results')
+          const limit=Math.min(panel.getBoundingClientRect().bottom,panel.querySelector('.soc-note').getBoundingClientRect().top,
+            podium.closest('.ranking-board').getBoundingClientRect().bottom)
+          return times.length===3&&times.every(t=>t.getBoundingClientRect().bottom<=limit+1)
+        }),'Clipped podium time at '+width+' in '+scene)
         assert.ok(await board.locator('.soc-caption a').evaluate(el=>{
           const box=el.getBoundingClientRect()
           return box.height>=44 && el.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2))
@@ -289,6 +296,19 @@ try {
     if(athlete){
       assert.equal(await mine.count(),1)
       assert.equal(await mine.locator('[data-rank]').getAttribute('data-rank'),String(rank))
+      if(container===board){
+        // The podium uses the full Creator capture. A WebGL salute can
+        // overlay it, while the comparison retains the same account's head.
+        const body='svg.podium-runner[data-view="body"] image'
+        assert.equal(await mine.locator(body).getAttribute('href'),'/street/athletes/'+athlete+'-body.webp')
+        assert.equal(await match.locator(head).getAttribute('href'),portrait(athlete))
+        assert.equal(await lines.locator(body).count(),1)
+        assert.equal(await lines.locator(head).count(),0)
+        const others=container.locator('.soc-row:not(.soc-earned)')
+        assert.equal(await others.locator('.podium-runner,.podium-champion').count(),0)
+        assert.equal(await others.locator('.sr-crest').count(),await others.count())
+        return
+      }
       assert.equal(await mine.locator(head).getAttribute('href'),portrait(athlete))
     }else assert.equal(await mine.count(),0)
     assert.equal(await lines.locator(head).count(),athlete?1:0)

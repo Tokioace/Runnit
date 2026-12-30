@@ -1,3 +1,4 @@
+.account-rankings .soc-results:has(.ranking-board) {grid-auto-rows:max-content}
 .account-rankings .soc .ranking-board {
   background:linear-gradient(115deg,#073566fa,#041d3df5 60%,#064783ee);
   padding:0 10px 6px;
@@ -240,7 +241,7 @@
   .ranking-podium .soc-versus svg {width:20px;height:20px;top:calc(var(--runner) - 21px)}
 }
 @media (orientation:landscape) {
-  .ranking-podium {--figure:clamp(94px,32dvh,173px)}
+  .ranking-podium {--figure:clamp(80px,calc(100dvh - 298px),173px)}
 }
 @container standings (max-width:335px) {
   .ranking-board > .soc-row .soc-line {gap:3px}
@@ -271,7 +272,7 @@
    for the actual event. The coach owns the title area while the tip is open. */
 @media (orientation:portrait) and (min-height:691px) {
   body:not(:has(.run-tip[data-view="/leaderboard"])) .account-rankings {
-    &::after {height:calc(var(--soc-canvas)*.39 + env(safe-area-inset-top,0px))}
+    &::after {height:calc(var(--soc-canvas)*.39 + env(safe-area-inset-top,0px));background-position:center top}
     & .soc-head {min-height:clamp(80px,21vw,107px)}
     & .soc-head h1 {width:max-content;max-width:100%;font-size:clamp(1.24rem,6.44vw,2rem)}
     & .soc-head .soc-caption {margin-top:3px}
@@ -299,4 +300,11 @@
     }
     .ranking-podium:has(+ .soc-row) {--figure:clamp(94px,34cqw,136px)}
   }
+}
+.ranking-board > header:has(button.soc-standing) h2 {font-size:clamp(.9rem,4cqw,1.14rem);gap:4px}
+.ranking-board > header button.soc-standing {padding-inline:6px;gap:4px}
+@container standings (max-width:345px) {
+  .ranking-board > header:has(button.soc-standing) h2 svg {display:none}
+  .ranking-board > header button.soc-standing {padding-inline:4px;gap:3px}
+  .ranking-board > header button.soc-standing strong {font-size:1.05rem}
 }
