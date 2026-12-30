@@ -9,6 +9,7 @@ import { encodePodiumLook } from '../src/db/sprintPages.ts'
 
 const savedLook=process.argv.includes('--look')
 const medals=process.argv.includes('--medals')
+const comparisonReturn=process.argv.includes('--return')
 const scrollbar=process.argv.includes('--scrollbar')
 const pinned=process.argv.includes('--pinned')
 const regions=process.argv.includes('--regions')
@@ -179,7 +180,76 @@ try {
     if(avoid.length)await unobstructed(...avoid)
     else await near(x,y)
   }
-  if(scrollbar){
+  if(comparisonReturn){
+    total=1000
+    own=280
+    const panel=page.locator('.soc-results')
+    const stage=page.locator('.ranking-podium')
+    const self=page.locator('.ranking-self')
+    const match=page.locator('.ranking-match')
+    const close=page.getByRole('button',{name:'Vergleich schließen'})
+    const target=rank=>'.soc-row [data-rank="'+rank+'"] + button'
+    const compare=async(rank,label)=>{
+      const selector=target(rank)
+      await unobstructed(selector)
+      const before=await panel.evaluate(el=>el.scrollTop)
+      const top=(await stage.boundingBox()).y
+      const bottom=(await self.boundingBox()).y
+      const button=page.locator(selector)
+      const name=await button.getAttribute('aria-label')
+      await capture(label+'-list')
+      // A real finger does not scroll sticky elements into view before tapping.
+      const bounds=await button.boundingBox()
+      await page.touchscreen.tap(bounds.x+bounds.width/2,bounds.y+bounds.height/2)
+      await match.waitFor()
+      assert.equal(await match.locator('bdi').last().textContent(),name.replace(/^Mit | vergleichen$/g,''))
+      await page.waitForTimeout(250)
+      await capture(label+'-comparison')
+      const clocksFit=()=>match.locator('.ranking-side strong').evaluateAll(nodes=>nodes.length===2 && nodes.every(el=>{
+        const text=document.createRange()
+        text.selectNodeContents(el)
+        const box=text.getBoundingClientRect()
+        const side=el.closest('.ranking-side').getBoundingClientRect()
+        return text.getClientRects().length===1 && box.left>=side.left-1 && box.right<=side.right+1
+      }))
+      assert.ok(await clocksFit(),'Split or clipped clock in '+label)
+      if(label==='middle'){
+        for(const [width,height] of [[320,568],[375,812],[440,956],[844,390],[390,844]]){
+          await page.setViewportSize({width,height})
+          await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
+          assert.ok(await clocksFit(),'Split or clipped clock at '+width)
+        }
+      }
+      await close.tap()
+      await match.waitFor({state:'detached'})
+      await capture(label+'-return')
+      const after=await panel.evaluate(el=>el.scrollTop)
+      console.log(label,'picked',rank,'offset before',before,'after',after)
+      assert.ok(Math.abs(before-after)<=1,'Lost scroll position after closing comparison')
+      await unobstructed(selector)
+      assert.ok(await button.evaluate(el=>el===document.activeElement),'Comparison lost keyboard focus')
+      assert.ok(Math.abs((await stage.boundingBox()).y-top)<=1)
+      assert.ok(Math.abs((await self.boundingBox()).y-bottom)<=1)
+    }
+    await page.goto(origin+'/leaderboard?distance=60')
+    await self.getByText('#280').waitFor()
+    if(!pinned)await page.locator('.podium-pose').nth(2).waitFor({timeout:75000})
+    await page.locator('.chat-orb-hint').waitFor({state:'hidden'})
+    await panel.evaluate(el=>el.scrollTop=494*44)
+    await compare(502,'middle')
+    await compare(1,'winner')
+    await self.tap()
+    await compare(279,'ahead')
+    await panel.evaluate(el=>el.scrollTop=el.scrollHeight)
+    await compare(1000,'end')
+    await page.locator(more).tap()
+    await page.getByRole('link',{name:'Rekorde',exact:true}).tap()
+    await page.locator('.account-records .ranking-self').getByText('#280').waitFor()
+    await panel.evaluate(el=>el.scrollTop=494*44)
+    await compare(502,'records')
+    assert.deepEqual(errors,[])
+    console.log('Return from comparison OK at distant places, from the podium and next to personal rank.')
+  }else if(scrollbar){
     const panel=page.locator('.soc-results')
     const rail=page.getByRole('scrollbar')
     const grip=rail.locator('.ranking-thumb')

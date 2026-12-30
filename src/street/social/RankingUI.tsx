@@ -11,7 +11,7 @@ export function comparisonTime(ms:number,gap:number) {
   return gap>0&&gap<10 ? thousandths(ms) : sec(ms);
 }
 export const sec=(ms?:number)=>ms ? formatRaceSeconds(ms).replace('.',',')+' s' : '–';
-export const boardMargin=(gap:number)=>gap%10===0?sec(gap):gap+' ms';
+export const boardMargin=(gap:number)=>gap%10===0 ? sec(gap) : gap<1000 ? gap+' ms' : thousandths(gap);
 // A tie on the clock should never hide the reason for different places.
 // Check the two neighbours on the sorted board, including equal-time groups.
 export function boardClock(scores:{ms:number}[]){

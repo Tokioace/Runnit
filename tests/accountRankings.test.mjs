@@ -248,6 +248,7 @@ test('10,000 places keep a continuous range, the direct target and a distant com
   assert.equal(new Set(mounted).size,mounted.length)
   assert.doesNotMatch(html,/Run5000|private-/)
   assert.match(show(rows[4999].id),/Run5000.*3,00 s zurück.*10000 Runner/)
+  assert.match(show(rows[4998].id),/Run4999.*3,001 s zurück.*10000 Runner/)
 })
 
 test('only consecutive confirmed placements from the same distance and sign-in can move',()=>{

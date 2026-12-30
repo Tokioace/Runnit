@@ -5,7 +5,7 @@ import { rankingMovement } from '../lib/rankingMovement';
 import { RankingPodium, RankChange } from './RankingPodium.tsx';
 import { rankingSelection, selectedRival } from '../lib/rankingSelection';
 import { rankingPrivacy } from '../lib/rankingPrivacy';
-import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps } from 'react';
+import { useEffect, useLayoutEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { LocateFixed, ArrowUpToLine, CalendarDays, ChevronRight, Ellipsis, Flag, Ghost, Globe2, LockKeyhole, MapPin, RefreshCw, Swords, Trophy, UserRound } from 'lucide-react';
 import { createAccountRankingsLoader, rankedOpponent, type PublicStandings } from '../db/homeStandings';
@@ -230,12 +230,18 @@ function Versus() {
   </svg>;
 }
 
+const useBeforePaint=typeof window==='undefined'?useEffect:useLayoutEffect;
+
 // Only the fully verified list is windowed. Keep the podium, both ends of
 // the scroll range, the jump target and the focused row mounted at all times.
 const buffer=16;
-function useRankingRows(scores:PublicStandings['scores'],start:number,ownRank?:number) {
+function useRankingRows(scores:PublicStandings['scores'],start:number,ownRank:number|undefined,comparing:boolean) {
   const list=useRef<HTMLElement>(null);
   const large=scores.length>300;
+  // A comparison scrolls to the top. Retain the previous window so its
+  // controls and the rows behind a fixed podium are ready on the way back.
+  const [origin,setOrigin]=useState<{first:number;last:number;offset:number}>();
+  const returning=useRef<HTMLButtonElement|null>(null);
   const [view,setView]=useState({first:0,last:buffer*2,height:44,focus:0});
   useEffect(()=>{
     if(!large)return;
@@ -264,9 +270,43 @@ function useRankingRows(scores:PublicStandings['scores'],start:number,ownRank?:n
     panel.addEventListener('scroll',measure,{passive:true});
     return ()=>{resize.disconnect();panel.removeEventListener('scroll',measure);};
   },[large,scores,start]);
+  const remember=()=>{
+    const section=list.current;
+    const panel=section?.closest<HTMLElement>('.soc-results');
+    if(!panel || !section)return;
+    // Switching the opponent from the open comparison keeps the original
+    // position. A new pick further down the field establishes a new one.
+    if(comparing && panel.scrollTop===0 && origin)return;
+    const first=section.querySelector<HTMLElement>(':scope > .soc-row');
+    const crown=section.querySelector<HTMLElement>('.ranking-crown');
+    const offset=comparing && first && crown
+      ? Math.max(0,crown.getBoundingClientRect().bottom-first.getBoundingClientRect().top)
+      : panel.scrollTop;
+    setOrigin({first:view.first,last:view.last,offset});
+  };
+  const restore=()=>{
+    returning.current=list.current?.querySelector<HTMLButtonElement>('.soc-versus[aria-pressed="true"]')??null;
+  };
+  useBeforePaint(()=>{
+    const target=returning.current;
+    if(comparing || !target)return;
+    returning.current=null;
+    const panel=target.closest<HTMLElement>('.soc-results');
+    if(!panel || !list.current?.contains(target))return;
+    if(origin){
+      panel.scrollTop=origin.offset;
+      // Restore the original window before releasing the temporary range.
+      if(large)setView(current=>({...current,first:origin.first,last:origin.last}));
+      setOrigin(undefined);
+    }
+    target.focus({preventScroll:true});
+    // A rotation may have shortened the visible field during comparison.
+    if(!target.closest('.ranking-crown'))target.scrollIntoView({block:'nearest'});
+  },[comparing,origin,large]);
   const rows:Array<PublicStandings['scores'][number]|{offset:number;height:number}>=large?[]:scores.slice(start);
-  if(!large)return {list,rows};
+  if(!large)return {list,rows,remember,restore};
   const ranges=[[start,start+buffer],[view.first,view.last],[scores.length-buffer,scores.length]];
+  if(origin)ranges.push([origin.first,origin.last]);
   if(ownRank)ranges.push([ownRank-buffer,ownRank+buffer]);
   if(view.focus)ranges.push([view.focus-1,view.focus]);
   let next=start;
@@ -276,7 +316,7 @@ function useRankingRows(scores:PublicStandings['scores'],start:number,ownRank?:n
     next=Math.max(next,from);
     while(next<to && next<scores.length)rows.push(scores[next++]);
   }
-  return {list,rows};
+  return {list,rows,remember,restore};
 }
 
 // Both sides must be listed together in this exact response. Home supplies an
@@ -298,10 +338,11 @@ export function RankedResults({board,distance,chosen,compare,closeComparison,sig
   // Never pick a medallist from a group with an ambiguous position.
   const boundary=scores.slice(0,3).findIndex(s=>ties.has(s.ms));
   const leaders=useMemo(()=>scores.slice(0,boundary<0?3:boundary),[scores,boundary]);
-  const {list,rows}=useRankingRows(scores,leaders.length,mine?.rank);
   const ahead=mine && mine.rank>3 && mine!==cutoff && !ties.has(mine.ms)
     ? scores.find(s=>s.rank===mine.rank-1 && !ties.has(s.ms)) : undefined;
   const rival=chosen ? rankedOpponent(board,chosen) : undefined;
+  const {list,rows,remember,restore}=useRankingRows(scores,leaders.length,mine?.rank,!!rival);
+  const select=(id:string)=>{remember();compare(id);};
   const delta = mine && rival ? mine.ms-rival.ms : 0;
   const gap = Math.abs(delta);
   const time=(s:PublicStandings['scores'][number])=>clock(s.ms,s===mine||s===rival?gap:0);
@@ -326,7 +367,7 @@ export function RankedResults({board,distance,chosen,compare,closeComparison,sig
     <section ref={list} className={'aero-glass soc-league'+(scores.length?' ranking-board':'')}>
       {leaders.length ? <div className="ranking-crown">
         {heading}
-        <LivePodium leaders={leaders} mine={mine} rival={rival} changes={changes} time={time} compare={compare}
+        <LivePodium leaders={leaders} mine={mine} rival={rival} changes={changes} time={time} compare={select}
         distance={distance} region={regionArgs} session={sessionSignal} suspended={suspended}/>
       </div> : heading}
       {!scores.length && <div className="soc-unclaimed">
@@ -352,10 +393,8 @@ export function RankedResults({board,distance,chosen,compare,closeComparison,sig
             <strong>{delta===0?'Gleichstand':boardMargin(gap)+(delta>0?' zurück':' vorn')}</strong>
           </div>
           {closeComparison && <button className="aero-cta" type="button" onClick={()=>{
-            const target=list.current?.querySelector<HTMLButtonElement>('.soc-versus[aria-pressed="true"]');
+            restore();
             closeComparison();
-            target?.focus({preventScroll:true});
-            target?.scrollIntoView({block:'nearest'});
           }}>Vergleich schließen</button>}
         </div>
       </section>}
@@ -379,7 +418,7 @@ export function RankedResults({board,distance,chosen,compare,closeComparison,sig
           panel?.scrollTo(0,0);
         }}><ArrowUpToLine size={19} aria-hidden/></button>}
         {mine && s!==mine && <button type="button" className="soc-versus" aria-label={'Mit '+s.name+' vergleichen'}
-          aria-pressed={s===rival} onClick={()=>compare(s.id)}><Swords size={19} aria-hidden/></button>}
+          aria-pressed={s===rival} onClick={()=>select(s.id)}><Swords size={19} aria-hidden/></button>}
       </div>)}
       {scores.length>0 && info}
     </section>
