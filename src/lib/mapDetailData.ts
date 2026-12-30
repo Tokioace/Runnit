@@ -73,6 +73,43 @@ function properties(tags:Record<string,unknown>){
 const same=(a:Point,b:Point)=>a[0]===b[0] && a[1]===b[1];
 const cross=(a:Point,b:Point,c:Point)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
 
+// Parametric clipping keeps the measured line up to the box edge. Never
+// link two visible runs through a gap, or cross the world at the date line.
+function clipWay(points:Point[],[south,west,north,east]:number[]):Point[][]{
+  const runs:Point[][]=[];
+  const min=[west,south],max=[east,north];
+  let run:Point[]|undefined;
+  for(let i=1;i<points.length;i++){
+    const a=points[i-1],b=points[i];
+    if(Math.abs(b[0]-a[0])>180){run=undefined;continue;}
+    let start=0,end=1;
+    for(let axis=0;axis<2;axis++){
+      const step=b[axis]-a[axis];
+      if(step===0){
+        if(a[axis]<min[axis]||a[axis]>max[axis])end=0;
+        continue;
+      }
+      const u=(min[axis]-a[axis])/step,v=(max[axis]-a[axis])/step;
+      start=Math.max(start,Math.min(u,v));
+      end=Math.min(end,Math.max(u,v));
+    }
+    if(start>=end){run=undefined;continue;}
+    const at=(t:number):Point=>[
+      Math.max(west,Math.min(east,a[0]+t*(b[0]-a[0]))),
+      Math.max(south,Math.min(north,a[1]+t*(b[1]-a[1])))
+    ];
+    const first=start===0?a:at(start),last=end===1?b:at(end);
+    if(same(first,last)){run=undefined;continue;}
+    if(!run||start>0){
+      run=[first];
+      runs.push(run);
+    }
+    run.push(last);
+    if(end<1)run=undefined;
+  }
+  return runs;
+}
+
 // Keep only simple closed outer rings. Cap the quadratic crossing check.
 function ring(points:Point[]){
   const n=points.length-1;
@@ -125,13 +162,8 @@ function features(data:{elements?:Element[];remark?:unknown},[south,west,north,e
       if(row.tags.area!=='no' && points.every(inside) && ring(points))
         result.push({type:'Feature',properties:p,geometry:{type:'Polygon',coordinates:[points]}});
     }else if((p.highway||p.barrier) && row.tags.area!=='yes'){
-      // Overpass can return a whole way far beyond the requested box. Keep
-      // contiguous runs only, without drawing a shortcut across a gap.
-      for(let i=0;i<points.length;i++){
-        const start=i;
-        while(i<points.length && inside(points[i]))i++;
-        if(i-start>=2)result.push({type:'Feature',properties:p,geometry:{type:'LineString',coordinates:points.slice(start,i)}});
-      }
+      for(const coordinates of clipWay(points,[south,west,north,east]))
+        result.push({type:'Feature',properties:p,geometry:{type:'LineString',coordinates}});
     }
   }
   if(result.length>maxElements)throw Error('Zu viele Kartendaten');

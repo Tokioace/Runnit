@@ -105,7 +105,34 @@ test('invalid, unclosed, degenerate, self-crossing or off-cell geometry is never
     ...bad.map((geometry,i)=>way(10+i,{building:'church'},geometry)),
     way(50,{barrier:'hedge'},[a,b,away,c,d]),way(50,{barrier:'hedge'},[a,b,away,c,d])]);
   const rows=await read();
-  assert.deepEqual(rows.map(row=>row.geometry.coordinates),[[[a.lon,a.lat],[b.lon,b.lat]],[[c.lon,c.lat],[d.lon,d.lat]]]);
+  // Both clipped ends meet the northern limit, with no synthetic
+  // segment along that limit or shortcut from b to c across the gap.
+  assert.equal(rows.length,2);
+  const [leaving,returning]=rows.map(row=>row.geometry.coordinates);
+  assert.deepEqual(leaving.slice(0,-1),[[a.lon,a.lat],[b.lon,b.lat]]);
+  assert.deepEqual(returning.slice(1),[[c.lon,c.lat],[d.lon,d.lat]]);
+  for(const [x,y] of [leaving.at(-1),returning[0]]){
+    assert.ok(x>b.lon && x<away.lon);
+    assert.equal(y,48.7665);
+  }
+});
+
+test('preserve the in-box part of a crossing alley and fence, even with no interior vertex',async t=>{
+  const west={lat:a.lat,lon:10.23},east={lat:a.lat,lon:10.25};
+  respond(t,[
+    way(1,{highway:'service',service:'alley'},[west,a]),
+    way(2,{barrier:'fence'},[east,west]),
+    way(3,{barrier:'wall'},[west,{...west,lat:b.lat+.003}]),
+    way(4,{highway:'path'},[{...east,lon:179},{...west,lon:-179}]),
+    way(5,{highway:'path'},[west,{...a,lon:10.2335}])
+  ]);
+  const rows=await read();
+  assert.deepEqual(rows.map(row=>row.geometry.coordinates),[
+    [[10.2335,a.lat],[a.lon,a.lat]],
+    [[10.2465,a.lat],[10.2335,a.lat]]
+  ]);
+  assert.equal(rows[0].properties.service,'alley');
+  assert.equal(rows[1].properties.barrier,'fence');
 });
 
 test('discard failed, malformed, partial and oversized responses even without a content length',async t=>{
