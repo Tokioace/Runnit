@@ -7,6 +7,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { resolve, sep } from 'node:path'
 import { captureFinishLayout as captureStaticLayout, watchBrowserProgress } from './qa-training-progress.mjs'
+import { isInboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
 
 const center={latitude:48.761,longitude:10.237}
 const style='https://tiles.openfreemap.org/styles/liberty'
@@ -84,6 +85,8 @@ export async function captureMapStates(page,origin,capture,factory,legacy=false,
          !['rpc/street_duel_feed','rpc/get_duels_nearby','rpc/get_top_ghost_runs'].includes(data.path)))mutations.push(action)
     }
     if(legacy && url.origin===backend && url.pathname==='/rest/v1/rpc/runnit_sprint_capability' && req.method()==='POST')return
+    // Both account handlers validate the exact read-only inbox payloads.
+    if(!factory && url.origin===backend && isInboxRPC(url.pathname) && req.method()==='POST')return
     if(url.origin===backend && !['/rest/v1/rpc/get_duels_nearby','/rest/v1/rpc/get_top_ghost_runs',
       '/rest/v1/rpc/duel_server_clock'].includes(url.pathname))mutations.push(req.method())
   }
@@ -607,6 +610,7 @@ async function checkPairDuringCreation(host,origin,root,output,session){
     const req=route.request(),url=new URL(req.url()),q=url.searchParams
     const send=json=>route.fulfill({json})
     const owner=account===session
+    if(isInboxRPC(url.pathname))return unavailableInbox(route,account,'summary',errors)
     if(req.headers().authorization!=='Bearer '+account.access_token){
       errors.push('Wrong account '+url.pathname)
       return route.abort()
@@ -969,6 +973,7 @@ async function main(){
         if(file.startsWith(root+sep))return route.fulfill({path:file}).catch(()=>route.abort())
       }
       if(url.origin===backend && req.headers().authorization==='Bearer '+session.access_token){
+        if(isInboxRPC(path))return unavailableInbox(route,session,'summary',errors)
         if(req.method()==='GET'){
           if(path==='/auth/v1/user')return route.fulfill({json:session.user})
           if(path==='/rest/v1/users'){

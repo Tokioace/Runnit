@@ -2,6 +2,7 @@
 // Regular app, synthetic accounts and history. All requests intercepted locally,
 // including the simulated weekly goal change and replay withdrawal.
 import { checkInPageChoices } from './qa-in-page-choice.mjs'
+import { isInboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
 import assert from 'node:assert/strict'
 import { access, mkdir } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
@@ -67,6 +68,7 @@ try{
   await context.routeWebSocket('**/*',socket=>socket.close())
   await context.route('**/*',async route=>{
     const req=route.request(),target=new URL(req.url()),path=target.pathname,q=target.searchParams
+    if(isInboxRPC(path))return unavailableInbox(route,viewer,'summary',errors)
     if(req.method()==='GET'&&target.origin===origin&&!path.startsWith('/api/')){
       const file=resolve(root,req.isNavigationRequest()?'index.html':'.'+path)
       if(file.startsWith(root+sep))return route.fulfill({path:file}).catch(async()=>{

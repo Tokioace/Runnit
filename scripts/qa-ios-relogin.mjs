@@ -6,6 +6,7 @@ import {resolve} from 'node:path'
 import {getOfflineSession,offlineFetch,assertOfflineAccount} from './ios-offline-account.ts'
 import {candidateHistory} from './ios-candidate-transport.ts'
 import {settleStudioImages} from './qa-studio-images.mjs'
+import {isInboxRPC,unavailableInbox} from './qa-inbox-unavailable.mjs'
 
 const backend='https://runnit-preview.invalid'
 const owner='00000000-0000-4000-8000-000000000953'
@@ -103,6 +104,7 @@ function afterPause(original,runs,rejected,outages){
       value.refresh_token===next.refresh_token && value.expires_at===next.expires_at && value.user?.id===owner
   }
   return {respond,stored,clock:new Date(iat*1000),counts:()=>({refreshes,profiles,duels,interruptions}),
+    inboxSession:()=>!loggedOut && !rejected && refreshes===1 ? next : undefined,
     endSession(){
       assert.ok(!loggedOut && !rejected && refreshes===1 && profiles>0)
       loggedOut=true
@@ -168,6 +170,7 @@ export async function reloginAccount(original){
     return {status:reply.status,contentType:'application/json',body:await reply.text()}
   }
   return {respond,stored:raw=>JSON.parse(raw??'null')?.access_token===next.access_token,
+    inboxSession:()=>login ? session : undefined,
     afterPause:(rejected,outages=[])=>afterPause(original,runs,rejected,outages),
     counts:()=>({profiles,consents,goals})}
 }
@@ -233,6 +236,14 @@ async function regularPage({ctx,root,vault,key,origin,serve,account,failures,lat
   await page.route('**/*',async route=>{
     const url=new URL(route.request().url())
     if(url.origin===origin)return serve(root,route,()=>failures.push('unexpected local request'))
+    if(isInboxRPC(url.pathname)){
+      const headers=route.request().headers()
+      if(headers.apikey!==publicKey || headers['x-client-info']!=='runnit/sprint-60-v1'){
+        failures.push('unexpected inbox client')
+        return route.abort()
+      }
+      return unavailableInbox(route,account.inboxSession(),'summary',failures)
+    }
     let reply
     try{reply=await account.respond(route.request())}
     catch{failures.push('unexpected API request');return route.abort()}
