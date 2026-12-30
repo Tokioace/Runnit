@@ -7,7 +7,7 @@ import sys
 ORIGINAL = "d903b58efc38437af7d7c402db6f950344f28264bb0c3818d0157415eba4c760"
 CLIENT = "c02f8edc070630545baa046d9a3c4c9f3bdd9041bd570c7d10a5d30469cc4a90"
 HTML = "4d6415d082cfa9b9ff935f477b2b4e7765870c742cb8971301ec527ffdb1b590"
-TRANSPORT = "33a137c74924add136f3b4de389f33a89412f6cdb53e865d684d9e62f01973f1"
+TRANSPORT = "9678b114a304602bd828b6d947d79f7d56a4c242060ba73bf1c9c96bc264c97b"
 ORIGIN = "'self' capacitor://localhost"
 POLICY = "; ".join([
     "default-src 'none'", "connect-src " + ORIGIN, "script-src " + ORIGIN,

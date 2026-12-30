@@ -69,7 +69,7 @@ function prepareSources(root,files) {
     file.original=readFileSync(fd)
     const before=file.original.toString('utf8')
     const fixture=name==='scripts/ios-offline-account.ts'
-    if(fixture && createHash('sha256').update(file.original).digest('hex')!=='33a137c74924add136f3b4de389f33a89412f6cdb53e865d684d9e62f01973f1')
+    if(fixture && createHash('sha256').update(file.original).digest('hex')!=='9678b114a304602bd828b6d947d79f7d56a4c242060ba73bf1c9c96bc264c97b')
       throw Error('Unexpected account simulator source')
     if(before.split(match).length!==2 || (!fixture && before.includes('ios-offline-account')) ||
        before.includes('ios-account-run') || before.includes('ios-candidate-transport') || before.includes('Content-Security-Policy'))
