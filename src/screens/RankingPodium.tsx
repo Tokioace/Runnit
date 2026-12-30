@@ -2,7 +2,7 @@ import { useEffect, useId, useState } from 'react';
 import { ArrowDown, ArrowUp, Camera, LockKeyhole, Swords } from 'lucide-react';
 import type { PublicStandings } from '../db/homeStandings';
 import Runner, { useSavedOutfit } from '../street/motion/Runner';
-import { isRunnerImage, profileBody, type Look } from '../street/motion/settings';
+import { isRunnerImage, matchesArt, profileBody, type Look } from '../street/motion/settings';
 import { Laurel, PodiumDeck, PodiumSky } from './PodiumStage.tsx';
 import { BoardRank } from '../street/social/RankingUI';
 import RaceCrest from '../street/ui/RaceCrest';
@@ -22,7 +22,7 @@ export function RankChange({delta}:{delta?:number}) {
 
 // Keep a verified local still or the crest visible while the pose loads.
 // Never retain a pose across changes of rank, appearance or sharing.
-function Figure({score,look}:{score:Score;look?:Look}){
+function Figure({score,look,local=false}:{score:Score;look?:Look;local?:boolean}){
   const {rank}=score;
   const [pose,setPose]=useState<{look:Look;rank:number;src?:string}>();
   useEffect(()=>{
@@ -38,7 +38,7 @@ function Figure({score,look}:{score:Score;look?:Look}){
   },[look,rank]);
   const current=pose && pose.look===look && pose.rank===rank ? pose : undefined;
   return <>
-    <Runner {...(score.look?{look:score.look}:{userId:score.id})} className="podium-runner"
+    <Runner {...(local?{userId:score.id}:{look})} className="podium-runner"
       renderMissing={!!current&&!current.src}/>
     {current?.src && <img className={'podium-pose'+(rank===1?' podium-champion':'')}
       data-model={profileBody(current.look)} src={current.src}
@@ -47,9 +47,12 @@ function Figure({score,look}:{score:Score;look?:Look}){
   </>;
 }
 
-function PrivateFigure({score}:{score:Score}) {
+function OwnerFigure({score}:{score:Score}) {
   const {saved}=useSavedOutfit(score.id);
-  return <Figure score={score} look={saved}/>;
+  // The published pose still wins. Only an identical saved outfit may
+  // supply the owner's verified Creator image while 3D is unavailable.
+  const local=!score.look || matchesArt(score.look,saved,null);
+  return <Figure score={score} look={score.look??saved} local={local}/>;
 }
 
 function Trophy() {
@@ -151,7 +154,7 @@ export function RankingPodium({leaders,mine,rival,time,changes,compare}:Props) {
       {leaders.map(score=><div key={score.id} className={'soc-row podium-place'+(score===mine?' soc-earned':'')} data-place={score.rank}>
         <div className="soc-line" data-rank={score.rank}>
           <div className="podium-figure">
-            {score.look ? <Figure score={score} look={score.look}/> : score===mine && <PrivateFigure score={score}/>}
+            {score===mine ? <OwnerFigure score={score}/> : score.look && <Figure score={score} look={score.look}/>}
             <RaceCrest name={score.name} className="podium-crest"/>
             {score.rank===1 && <Trophy/>}
             <Medal rank={score.rank}/>
