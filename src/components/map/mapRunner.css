@@ -1,4 +1,4 @@
-/* The ring is the exact coordinate. The figure, its contact shadow and the
+/* The contact point is the GPS coordinate. The figure, its shadow and the
    directional view do not intercept taps on a lane or an overlapping flag. */
 .runnit-map-arcade .runnit-gl-marker-shell.is-gps:has(.map-athlete) {
   z-index:17;
@@ -13,25 +13,24 @@
   position:absolute;display:block;left:50%;top:50%;
   width:clamp(86px,17dvh,142px);aspect-ratio:1;
   transform:translate(-50%,-93.5%);pointer-events:none;
-  filter:drop-shadow(0 2px 2px #0029546e);
 }
 .map-athlete::before {
-  content:"";position:absolute;inset:auto 26% -2% 26%;height:17%;
-  border-radius:50%;border:2px solid #fff;
-  background:radial-gradient(ellipse,#062258c4,#004bbb94 48%,#55f9ff 60%,#0765c9 69%);
-  box-shadow:0 0 0 2px #095887,0 0 0 5px #a0fffb85,0 4px 11px #073e6899;
+  content:"";position:absolute;inset:88.5% 31% auto;height:10%;
+  border-radius:50%;
+  background:radial-gradient(ellipse,#091f3657,#13394b2e 44%,transparent 72%);
 }
-.map-athlete canvas,.map-athlete svg {
-  position:absolute;inset:0;width:100%;height:100%;
-  filter:drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(1px 3px 2px #0222479c);
+/* 352 / 256, with the ground plane one original square below the top. */
+.map-athlete canvas {
+  position:absolute;left:50%;top:-6.5%;width:137.5%;height:137.5%;
+  max-width:none;transform:translateX(-50%);
 }
 .map-athlete:not([data-live]) canvas {visibility:hidden}
-.map-athlete svg {height:91%;top:4%}
+.map-athlete svg {position:absolute;left:0;width:100%;height:91%;top:4%}
 .map-athlete svg[data-unavailable] {height:36%;top:50%}
 /* Keep the silhouette opaque over roofs. The amber base, freshness label
    and muted kit still distinguish the last known point from live GPS. */
-[data-warning] .map-athlete {filter:saturate(.6) drop-shadow(0 2px 2px #0029546e)}
-[data-warning] .map-athlete::before {background:#fbb74266;box-shadow:0 0 0 2px #9b5505}
+[data-warning] .map-athlete {filter:saturate(.6)}
+[data-warning] .map-athlete::before {background:#fbb74266;box-shadow:0 0 0 1px #9b5505}
 .runnit-map-arcade .map-compass {
   position:absolute;z-index:920;right:var(--runnit-map-tools-right);top:calc(var(--runnit-map-tools-top) + 56px);
   display:grid;place-items:center;width:48px;height:48px;border-radius:50%;

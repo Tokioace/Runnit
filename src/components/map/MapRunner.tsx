@@ -6,6 +6,7 @@ import { attachSkylineRunner } from '../../lib/mapSkyline';
 import { runnerYaw, type MapStride } from '../../lib/mapRunnerMotion';
 import { screenHeading } from '../../lib/routeStartGuide';
 import Runner, { useSavedOutfit } from '../../street/motion/Runner';
+import { mapCanvasSize } from './mapSun';
 import './mapRunner.css';
 
 type Props={
@@ -115,12 +116,13 @@ export default function MapRunner({map,anchor,location,userId,stride,warning,com
       if(!device||!visible||document.hidden||controller.signal.aborted)return;
       const step=movement.current;
       const running=step&&Date.now()<=step.expires?step:undefined;
-      const yaw=runnerYaw(heading.current??running?.course??null,map.getBearing());
+      const bearing=map.getBearing();
+      const yaw=runnerYaw(heading.current??running?.course??null,bearing);
       const dt=Math.max(0,Math.min(.1,(now-last)/1000));
       last=now;
       if(running)cycle=(cycle+dt*Math.min(2.55,.65+running.speed*.25))%1;
       try{
-        device.draw(yaw,cycle,!reduced.matches&&running?running.speed:0,reduced.matches?0:Math.sin(now*.00195));
+        device.draw(yaw,cycle,!reduced.matches&&running?running.speed:0,reduced.matches?0:Math.sin(now*.00195),bearing,map.getPitch());
       }catch{release();return;}
       show(true);
       if(!reduced.matches)timer=window.setTimeout(schedule,running?26:110);
@@ -145,6 +147,8 @@ export default function MapRunner({map,anchor,location,userId,stride,warning,com
     node.addEventListener('webglcontextlost',lost);
     node.addEventListener('webglcontextrestored',restore);
     map.on('rotate',schedule);
+    map.on('pitch',schedule);
+    map.on('resize',schedule);
     void import('./mapAthlete').then(async({openMapAthlete})=>{
       if(controller.signal.aborted)return;
       const opened=await openMapAthlete(node!,saved,controller.signal);
@@ -160,6 +164,8 @@ export default function MapRunner({map,anchor,location,userId,stride,warning,com
       node.removeEventListener('webglcontextrestored',restore);
       observer?.disconnect();
       map.off('rotate',schedule);
+      map.off('pitch',schedule);
+      map.off('resize',schedule);
       release();
     };
   },[map,saved,version]);
@@ -170,7 +176,7 @@ export default function MapRunner({map,anchor,location,userId,stride,warning,com
   return <>
     {createPortal(<span className="map-athlete" data-live={drawn||undefined} aria-hidden="true">
       {!drawn&&<Runner userId={userId} renderMissing={false}/>}
-      <canvas ref={canvas} width="256" height="256"/>
+      <canvas ref={canvas} width={mapCanvasSize} height={mapCanvasSize}/>
     </span>,anchor)}
     {compass&&!warning&&typeof window.DeviceOrientationEvent==='function'&&
       <button type="button" className="map-compass" onClick={toggleCompass}

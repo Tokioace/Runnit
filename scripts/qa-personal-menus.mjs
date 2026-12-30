@@ -134,13 +134,15 @@ try {
   }
   if(alley){
     const {createDistrict}=await import('./street-qa-district.mjs')
+    const {crownVertices}=await import('../src/lib/mapArchitectureShader.ts')
+    const {mapCanvasSize}=await import('../src/components/map/mapSun.ts')
     const center={latitude:48.761,longitude:10.237,accuracy:3}
     const district=createDistrict(origin,center,{alley:true})
     navigationOnly=true
     await context.route('https://tiles.openfreemap.org/styles/liberty',r=>district.handle(r))
     await context.route(origin+'/qa/**',r=>district.handle(r))
     await context.route(service+'/rest/v1/rpc/get_duels_nearby',r=>r.fulfill({json:[]}))
-    await page.addInitScript(position=>{
+    await page.addInitScript(({position,crownVertices})=>{
       const send=success=>success({timestamp:Date.now(),coords:{...position,heading:null,speed:null,altitude:null,altitudeAccuracy:null}})
       Object.defineProperty(navigator,'geolocation',{value:{
         getCurrentPosition:send,
@@ -151,15 +153,30 @@ try {
         clearWatch(id){clearInterval(id)}
       }})
       window.qaDraws=0
+      window.qaCrowns=0
+      window.qaRunnerPasses=0
       const draw=WebGL2RenderingContext.prototype.drawArraysInstanced
       WebGL2RenderingContext.prototype.drawArraysInstanced=function(mode,start,count,instances){
         if(mode===this.TRIANGLE_STRIP && count===32 && instances>0)window.qaDraws++
+        if(mode===this.TRIANGLE_STRIP && count===crownVertices && instances>0)window.qaCrowns++
         return draw.call(this,mode,start,count,instances)
       }
-    },center)
+      const mesh=WebGL2RenderingContext.prototype.drawElements
+      WebGL2RenderingContext.prototype.drawElements=function(...args){
+        if(window.qaRunnerPasses!==3 && this.canvas.closest?.('.map-athlete') && args[1]>0){
+          const program=this.getParameter(this.CURRENT_PROGRAM)
+          const shadow=this.getUniformLocation(program,'mapShadow')
+          if(shadow)window.qaRunnerPasses|=this.getUniform(program,shadow)?2:1
+        }
+        return mesh.apply(this,args)
+      }
+    },{position:center,crownVertices})
     await page.goto(origin+'/map')
     await page.locator('.map-athlete[data-live]').waitFor()
-    await page.waitForFunction(()=>window.qaDraws>0)
+    await page.waitForFunction(()=>window.qaDraws>0 && window.qaCrowns>0 && window.qaRunnerPasses===3)
+    const athlete=page.locator('.map-athlete[data-live] canvas')
+    assert.deepEqual(await athlete.evaluate(el=>[el.width,el.height]),[mapCanvasSize,mapCanvasSize])
+    assert.doesNotMatch(await athlete.evaluate(el=>getComputedStyle(el).filter+getComputedStyle(el.parentElement).filter),/drop-shadow/)
     assert.ok(district.buildings>0)
     await page.locator('.chat-orb-hint').waitFor({state:'hidden'})
     await page.locator('.runnit-gl-gps:not([data-warning])').waitFor()
@@ -191,7 +208,7 @@ try {
     await page.locator('.map-athlete[data-live]').waitFor()
     await capture('compact')
     assert.deepEqual(errors,[])
-    console.log('Offline app OK: 4 m lane, runner, rotation, 2D, 3D and compact layout')
+    console.log('Offline app OK: 4 m lane, roof meshes, runner and shadow, rotation, 2D, 3D and compact layout')
   }else try{
     await page.goto(origin+'/home?distance=60&mode=solo')
     await orb.locator('strong').waitFor()

@@ -26,7 +26,7 @@ function reflectionEnd(indices:Uint32Array,vertices:Uint8Array,start:number){
 }
 
 export async function athleteDevice(canvas:HTMLCanvasElement,id:0|1,signal:AbortSignal,
-  weights?:(vertices:Uint8Array,id:0|1)=>Uint8Array,pair?:PairAssets,stadium=false){
+  weights?:(vertices:Uint8Array,id:0|1)=>Uint8Array,pair?:PairAssets,stadium=false,mapView=false){
   const source=await athleteSource(id,signal,weights,pair);
   if(!source||signal.aborted)return;
   const {vertices,indices,firstIndex,bindings}=source;
@@ -57,7 +57,8 @@ export async function athleteDevice(canvas:HTMLCanvasElement,id:0|1,signal:Abort
     for(const [type,source] of [[gl.VERTEX_SHADER,sourceCode],[gl.FRAGMENT_SHADER,fragment]] as const){
       const shader=gl.createShader(type);
       if(!shader)throw Error('Missing shader');
-      gl.shaderSource(shader,stadium?source.replace('#version 300 es','#version 300 es\n#define STADIUM'):source);
+      const mode=stadium?'STADIUM':mapView?'MAP_VIEW':'';
+      gl.shaderSource(shader,mode?source.replace('#version 300 es','#version 300 es\n#define '+mode):source);
       gl.compileShader(shader);
       gl.attachShader(program,shader);
       gl.deleteShader(shader);
