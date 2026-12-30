@@ -42,12 +42,14 @@ export function towerSite(rings: number[][][], origin: MercatorCoordinate) {
   // a single default building height. Architecture is purely illustrative.
   const hash=Math.imul(Math.round(lon*1e6),73856093)^Math.imul(Math.round(lat*1e6),19349663);
   const design=(hash>>>0)/4294967296;
-  const height=Math.min(88, 8+radius*1.65+(13+radius*3)*design*design);
+  const variation=((hash>>>12)&255)/255;
+  const factor=design < .26 ? 1.48 : design < .53 ? 1.31 : design < .75 ? .74 : 1;
+  const height=Math.min(90, factor*(9+radius*1.9+(11+radius*2.15)*variation));
   return {x:(worldX-Math.round(worldX))/unit,y:(center.y-origin.y)/unit,radius,height,design};
 }
 
-// One instanced draw. A lathed glass shaft, two cantilevered garden decks,
-// a slanted crown and a stepped skylight. Each pair is [radius, elevation].
+// The same draw call lofts four independent silhouettes. Each cross-section
+// is [radius, elevation]. Keep every vertex inside the inscribed circle.
 const vertex = `#version 300 es
 precision highp float;
 layout(location=0) in vec4 site;
@@ -56,25 +58,52 @@ uniform mat4 matrix;
 uniform float growth;
 out vec3 local;
 out vec3 detail;
-const vec2 profile[${levels}]=vec2[](
-  vec2(.93,0.),vec2(.93,.12),vec2(.8,.17),vec2(.76,.42),
-  vec2(.98,.44),vec2(.98,.47),vec2(.75,.47),vec2(.69,.77),
-  vec2(.90,.79),vec2(.90,.82),vec2(.66,.82),vec2(.62,.965),
-  vec2(.64,1.),vec2(.49,1.),vec2(.43,1.025),vec2(0.,1.025));
+const vec2 deco[${levels}]=vec2[](
+  vec2(.99,0.), vec2(.99,.16), vec2(.88,.16), vec2(.88,.49),
+  vec2(.87,.51),vec2(.73,.51), vec2(.73,.67), vec2(.59,.68),
+  vec2(.59,.78),vec2(.39,.8),  vec2(.39,.85), vec2(.27,.875),
+  vec2(.23,.91),vec2(.06,.91), vec2(.05,.98), vec2(0.,1.05));
+const vec2 sail[${levels}]=vec2[](
+  vec2(.92,0.), vec2(.97,.15), vec2(.98,.24), vec2(.96,.30),
+  vec2(.93,.38),vec2(.87,.47), vec2(.78,.56), vec2(.66,.65),
+  vec2(.54,.72),vec2(.42,.79), vec2(.30,.85), vec2(.22,.9),
+  vec2(.16,.93),vec2(.11,.96), vec2(.06,.99), vec2(0.,1.04));
+const vec2 terraces[${levels}]=vec2[](
+  vec2(.99,0.), vec2(.99,.30), vec2(.99,.33), vec2(.86,.33),
+  vec2(.84,.58),vec2(.87,.61), vec2(.68,.61), vec2(.66,.81),
+  vec2(.70,.84),vec2(.54,.84), vec2(.53,.96), vec2(.56,1.),
+  vec2(.36,1.), vec2(.25,1.04),vec2(.17,1.06),vec2(0.,1.06));
+const vec2 pearl[${levels}]=vec2[](
+  vec2(.9,0.),  vec2(.94,.18), vec2(.73,.26), vec2(.67,.5),
+  vec2(.74,.72),vec2(.95,.75), vec2(.96,.77), vec2(.86,.77),
+  vec2(.86,.9), vec2(.9,.91),  vec2(.90,.94), vec2(.61,.95),
+  vec2(.56,.98),vec2(.44,1.),  vec2(.29,1.02),vec2(0.,1.03));
 void main(){
   int i=gl_VertexID/(${2*(facets+1)});
+  int ring=i+gl_VertexID%2;
   float turn=float((gl_VertexID/2)%${facets+1})/${facets}.;
   float angle=6.2831853*turn;
   vec2 direction=vec2(cos(angle),sin(angle));
-  vec2 section=profile[i+gl_VertexID%2];
+  vec2 section=design<.26 ? deco[ring] : design<.53 ? sail[ring] :
+    design<.75 ? terraces[ring] : pearl[ring];
   float h=section.y;
-  // Three silhouettes: a flared pearl, a swept fin and a narrowing sail.
-  float curve=design<.36 ? .10*sin(h*5.) : design<.71 ? .12*h : -.085*h;
-  float tilt=design<.36 ? .02 : design<.71 ? .075 : .13;
-  vec2 offset=direction*min(1.,section.x*(1.+curve));
-  float rise=site.w*(h+tilt*offset.x*smoothstep(.35,1.,h))*growth;
+  vec2 offset=direction*section.x;
+  if(design<.26||design>=.53&&design<.75){
+    // Chamfered corners, set back step by step above the streets.
+    vec2 block=clamp(direction*1.6,-1.,1.);
+    offset=section.x*mix(direction,block*.70,.87);
+    if(design>=.53)offset+=vec2(.42,-.22)*(1.-section.x);
+  }else if(design<.53){
+    // Curved profile sweeps towards a narrow, off-centre apex.
+    float signX=design<.395?1.:-1.;
+    offset.y*=.67;
+    offset.x+=signX*.93*(1.-section.x);
+  }else{
+    h+=.14*offset.x*smoothstep(.22,.86,h);
+  }
+  float rise=site.w*h*growth;
   gl_Position=matrix*vec4(site.xy+site.z*offset, rise,1.);
-  local=vec3(offset,rise);
+  local=vec3(direction,rise);
   detail=vec3(turn,float(i),design);
 }`;
 
@@ -89,26 +118,41 @@ void main(){
   float sun=clamp(dot(n,vec2(-.76,.65))*.5+.5,0.,1.);
   float glint=pow(max(0.,dot(n,vec2(-.48,.878))),28.);
   float rim=pow(abs(n.x),6.);
-  float radial=length(local.xy);
-  vec3 shell=mix(vec3(.39,.66,.85),vec3(1.,1.,.98),sqrt(sun));
-  vec3 lit=shell+glint*.35+rim*.09;
-  if(i==2. || i==6. || i==10. || i==13. || i==14.){
-    float cell=fract(detail.x*24.);
-    float floorY=fract(local.z*.31);
-    float sheen=smoothstep(.26,.65,floorY)*.18;
-    vec3 glass=mix(vec3(.012,.22,.52),vec3(.09,.85,1.),sun*.68+sheen);
-    glass+=vec3(.25,.33,.31)*rim+vec3(.55,.53,.42)*glint;
-    // Fins and continuous sky reflections behind the horizontal spandrels.
-    float bands=step(.87,floorY)+step(.925,cell);
-    float fin=step(.895,fract(detail.x*4.+.016*local.z*(variant-.36)));
-    lit=mix(glass,shell,min(1.,bands*.51+fin));
-    if(i==14.)lit=mix(vec3(.025,.43,.75),vec3(.76,1.,1.),radial*1.95);
-  }else if(i==5. || i==9.){
-    lit=mix(vec3(.19,.62,.22),vec3(.84,1.,.12),radial*sun+.21);
-  }else if(i==12.){
-    lit=vec3(.99,1.,1.);
-  }else if(i==3. || i==7.){
-    lit*=vec3(.52,.73,.92);
+  vec3 shell=mix(vec3(.39,.65,.82),vec3(1.,1.,.98),sqrt(sun));
+  shell+=glint*.35+rim*.09;
+  float floorY=fract(local.z*.285);
+  float reflection=.20*smoothstep(.25,.55,floorY)+.09*sin(.24*local.z+n.x);
+  vec3 glass=mix(vec3(.012,.18,.46),vec3(.11,.85,1.),sun*.68+reflection);
+  glass+=vec3(.23,.31,.32)*rim+vec3(.63,.62,.56)*glint;
+  float mullion=step(.93,fract(detail.x*24.));
+  float floorLine=step(.88,floorY);
+  glass=mix(glass,shell,.41*max(mullion,floorLine));
+  vec3 lit=shell;
+  if(variant<.26){
+    // Chrome ribs rise continuously through the set-backs to the mast.
+    if(i==2.||i==5.||i==7.||i==9.){
+      float ribs=step(.50,fract(detail.x*12.+.25));
+      lit=mix(glass,shell,ribs);
+    }else if(i==4.||i==6.||i==8.)lit=vec3(.78,.96,1.);
+    else if(i==12.)lit=vec3(.14,.81,.97);
+  }else if(variant<.53){
+    // Two white flying buttresses envelope a single deep-blue sail.
+    float wing=abs(n.x-.17*sin(local.z*.09));
+    if(i<11.&&wing<.76)lit=glass;
+    if(i<9.&&abs(n.x)<.069)lit=mix(shell,vec3(.2,.94,1.),.52);
+  }else if(variant<.75){
+    // Layered garden terraces with a small skylight on the upper deck.
+    if(i==0.||i==3.||i==6.||i==9.)lit=mix(glass,shell,step(.81,fract(4.*detail.x)));
+    else if(i==2.||i==5.||i==8.)lit=mix(vec3(.16,.55,.24),vec3(.76,.97,.31),sun);
+    else if(i>=12.)lit=vec3(.05,.66,.92)+.24*glint;
+  }else{
+    // Helical fins and an observation deck under the slanted glass lens.
+    if(i==2.||i==3.||i==7.||i>=11.){
+      float fin=step(.84,fract(detail.x*4.+.022*local.z));
+      lit=i>=11.?mix(vec3(.025,.43,.75),vec3(.76,1.,1.),(14.-i)*.32):
+        mix(glass,shell,fin);
+    }else if(i==6.)lit=vec3(.65,.98,.18);
+    else if(i==4.)lit*=vec3(.52,.73,.92);
   }
   color=vec4(lit,1.);
 }`;

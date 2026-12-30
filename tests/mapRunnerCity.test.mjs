@@ -80,6 +80,23 @@ test('only genuine footprint interiors get a skyline, excluding courtyards and g
     .map(v=>v.map(n=>n*.0001))],origin),undefined)
 })
 
+test('equal village footprints have a repeatable skyline independent of the camera',()=>{
+  const origin=MercatorCoordinate.fromLngLat([9,47])
+  const panned=MercatorCoordinate.fromLngLat([9.01,47.02])
+  const heights=new Set(), shapes=new Set()
+  for(let i=0;i<80;i++){
+    const ring=[[-1,-1],[1,-1],[1,1],[-1,1],[-1,-1]].map(([x,y])=>[9+i*.0004+x*.00009,47+y*.00006])
+    const site=towerSite([ring],origin)
+    const again=towerSite([ring],panned)
+    assert.equal(site.design,again.design)
+    assert.ok(Math.abs(site.height-again.height)<.1)
+    heights.add(Math.round(site.height))
+    shapes.add([.26,.53,.75,1].findIndex(t=>site.design<t))
+  }
+  assert.equal(shapes.size,4)
+  assert.ok(heights.size>15)
+})
+
 test('tilt and style teardown stop skyline work, repeated idle does not start a render loop',()=>{
   const listeners=new Map()
   let pitch=0,render=0, owner={}

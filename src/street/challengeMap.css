@@ -10,9 +10,13 @@
   border-radius:50%;background:var(--aero-glass);box-shadow:var(--aero-rim);border:1px solid #d5faff;
 }
 .dark [data-street-map] .runnit-arcade-map-back {width:44px;height:44px}
+/* Keep the title and switch within their measured rail even when the
+   browser's default h1 and paragraph margins have not been reset yet. */
 .dark [data-street-map] .runnit-arcade-map-heading-copy {line-height:1.04}
+.dark [data-street-map] .runnit-arcade-map-heading-copy :is(h1,p) {margin:0}
+.dark [data-street-map] .runnit-arcade-map-header * {box-sizing:border-box}
 .dark [data-street-map] .runnit-arcade-map-heading-copy>span {
-  font-size:clamp(10px,2.7vw,12px);letter-spacing:.13em;color:#bbf6ff;
+  display:block;font-size:clamp(10px,2.7vw,12px);letter-spacing:.13em;color:#bbf6ff;
 }
 .dark [data-street-map] .runnit-arcade-map-heading-copy h1 {
   font-size:clamp(15px,4.82vw,24px);letter-spacing:-.02em;line-height:1.13;
