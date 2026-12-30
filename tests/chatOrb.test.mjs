@@ -142,6 +142,29 @@ test('A/B editor clears coordinate entry and map tools without rewriting a resti
   }
 })
 
+test('a wide route reserves its start pin even in the usual left bubble slot',()=>{
+  const area={left:12,top:12,width:314,height:703},diameter=52
+  const course={left:12,right:378,top:151,bottom:377}
+  const tools=[
+    {left:21,right:109,top:161,bottom:206},
+    {left:323,right:369,top:161,bottom:339},
+    {left:12,right:378,top:380,bottom:398},
+    {left:198,right:378,top:403,bottom:451},
+  ]
+  const pick=mapTools=>positions.clearChatCorner(positions.chatSpawn,{area,diameter,course,mapTools})
+  const original=pick(tools)
+  for(const bottom of [274,312]){
+    const pin={left:38,right:84,top:230,bottom}
+    const adjusted=pick([...tools,pin])
+    assert.notDeepEqual(adjusted,original)
+    const x=area.left+adjusted.x*area.width,y=area.top+adjusted.y*area.height
+    assert.ok(x>=course.left && x+diameter<=course.right && y>=course.top && y+diameter<=course.bottom)
+    for(const box of [...tools,pin])
+      assert.ok(x-4>=box.right || x+diameter+5<=box.left || y-6>=box.bottom || y+diameter+4<=box.top)
+    assert.deepEqual(pick(tools),original)
+  }
+})
+
 test('Home keeps Crew and the map clear without replacing the saved position',()=>{
   const area={left:12,top:12,width:314,height:702}
   const corner={area,diameter:52,crew:{left:334,top:16,right:381,bottom:60},

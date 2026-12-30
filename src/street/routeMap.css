@@ -8,7 +8,8 @@
 .rt-map .rt-surface {height:100%;font-family:var(--aero-font)}
 .rt-map .maplibregl-ctrl-scale {font:700 .72rem/1.35 var(--aero-font); color:#002446; background:#f6ffffda; border-color:#002446}
 .rt-map[data-map=unsupported] .rt-surface {display:none}
-.rt-map>svg {position:absolute;inset:55px 0 32px;width:100%;height:calc(100% - 87px)}
+.rt-map>svg {position:absolute;pointer-events:none;inset:55px 0 32px;width:100%;height:calc(100% - 87px)}
+.rt-map>.rt-directions {inset:0;height:100%}
 .rt-no-gl {position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:35px;font-weight:700}
 .rt-map-tools, .rt-locate, .rt-state {
   position:absolute; z-index:3; border:1px solid #fff9; color:white; border-radius:16px;

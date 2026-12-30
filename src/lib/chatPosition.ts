@@ -90,9 +90,13 @@ export function clearChatCorner(point:ChatPoint,corner?:ChatCorner):ChatPoint {
       const edge=Math.min(right,Math.max(area.left,course.left+9));
       const first=Math.max(area.top,course.top+10);
       const last=Math.min(area.top+area.height,course.bottom-diameter-28);
-      const slots=[first,...mapTools.map(box=>box.bottom+12)].sort((a,b)=>a-b);
+      const slots=[first,last,...mapTools.map(box=>box.bottom+12)].sort((a,b)=>a-b);
       for(const top of slots)if(top>=first && top<=last && clear(edge,top))
         return moveChat(point,edge-x,top-y,area);
+      // When A or B fills that margin, try the gap next to the zoom tools.
+      const inset=Math.min(right,course.right-66-diameter);
+      for(const top of slots)if(inset>=area.left && top>=first && top<=last && clear(inset,top))
+        return moveChat(point,inset-x,top-y,area);
       // After scrolling the whole map offscreen, keep inputs and save
       // controls reachable using a gap on either side of the visible form.
       for(const left of point.x<.5?[area.left,right]:[right,area.left])

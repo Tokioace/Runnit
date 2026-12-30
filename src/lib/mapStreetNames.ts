@@ -2,7 +2,8 @@ import type {LayerSpecification, Map as GLMap, MapSourceDataEvent} from 'maplibr
 
 type XY = {x:number;y:number};
 type Rect = {left:number;top:number;right:number;bottom:number};
-type Placement = XY & {name:string; angle:number; score:number; box:Rect};
+type Placement = XY & {name:string; angle:number; score:number; box:Rect; section:string; kept:boolean};
+type Anchor = XY & {section:string};
 type StreetLayer = Extract<LayerSpecification,{type:'symbol'}>;
 
 // Liberty also uses transportation_name for route shields. Their icons,
@@ -21,7 +22,7 @@ const angleOf=(dx:number,dy:number)=>Math.atan2(dx<0?-dy:dy,Math.abs(dx));
 export function selectStreetNames(options:Placement[],reserved:Rect[],limit:number){
   const chosen=new Map<string,Placement>();
   const occupied=reserved.slice();
-  for(const item of options.sort((a,b)=>a.score-b.score)){
+  for(const item of options.sort((a,b)=>Number(b.kept)-Number(a.kept)||a.score-b.score)){
     const key=item.name.normalize('NFC').toLowerCase();
     if(chosen.has(key) || occupied.some(box=>overlaps(box,item.box)))continue;
     chosen.set(key,item);
@@ -33,7 +34,8 @@ export function selectStreetNames(options:Placement[],reserved:Rect[],limit:numb
 
 // Work in screen pixels. A projected line can extend far past the screen
 // edges, so test several centres on the visible part instead of its midpoint.
-function candidates(out:Placement[],points:XY[],name:string,length:number,area:Rect,penalty:number){
+function candidates(out:Placement[],points:XY[],name:string,length:number,area:Rect,penalty:number,
+  source:string,line:number[][],anchor?:Anchor){
   const cx=area.right/2,cy=(area.top+area.bottom)/2;
   const compact=area.bottom-area.top<240;
   const padX=compact?2:10,padY=compact?2:13;
@@ -46,14 +48,26 @@ function candidates(out:Placement[],points:XY[],name:string,length:number,area:R
     const h=(Math.abs(dy)*length+Math.abs(dx)*15)/d/2;
     const mid=((cx-a.x)*dx+(cy-a.y)*dy)/d;
     const radius=length/2;
+    const section=source+'|'+line[i-1]+'|'+line[i];
+    function offer(x:number,y:number,side:number,kept=false){
+      if(x-w<area.left||y-h<area.top||x+w>area.right||y+h>area.bottom)return;
+      out.push({name,x,y,angle,section,kept,box:{left:x-w-padX,right:x+w+padX,top:y-h-padY,bottom:y+h+padY},
+        score:Math.hypot(x-cx,y-cy)+penalty+Math.abs(angle)*10+Math.abs(side)*20});
+    }
+    // Keep an existing world anchor only on the same tile segment. Pitch
+    // can shorten it even when the user has only panned a few pixels.
+    if(anchor?.section===section){
+      const rx=anchor.x-a.x,ry=anchor.y-a.y;
+      const along=(rx*dx+ry*dy)/d,side=(ry*dx-rx*dy)/d;
+      if(along>=radius-.01 && along<=d-radius+.01 && Math.abs(side)<=(compact?12:1))
+        offer(anchor.x,anchor.y,side,true);
+    }
     // On a very short planning canvas the two handles, locate control
     // and chat orb can occupy the entire centre line. Try the kerb last.
     for(const side of compact?[0,11,-11]:[0])for(const delta of compact?[0,-1,1,-2,2,-3,3,-4,4,-5,5]:[0,-1,1,-2,2]){
       const t=Math.max(radius,Math.min(d-radius,mid+delta*(compact?20:length*.65+35)))/d;
       const x=a.x+dx*t-side*dy/d,y=a.y+dy*t+side*dx/d;
-      if(x-w<area.left||y-h<area.top||x+w>area.right||y+h>area.bottom)continue;
-      out.push({name,x,y,angle,box:{left:x-w-padX,right:x+w+padX,top:y-h-padY,bottom:y+h+padY},
-        score:Math.hypot(x-cx,y-cy)+penalty+Math.abs(angle)*10+Math.abs(side)*20});
+      offer(x,y,side);
     }
   }
 }
@@ -83,7 +97,8 @@ export function installStreetNames(map:GLMap,layers:StreetLayer[]) {
   host.setAttribute('aria-hidden','true');
   map.getCanvas().after(host);
   let dirty=true;
-  const labels=new Map<string,{node:HTMLSpanElement;point:ReturnType<GLMap['unproject']>;along:ReturnType<GLMap['unproject']>}>();
+  const labels=new Map<string,Anchor & {node:HTMLSpanElement;point:ReturnType<GLMap['unproject']>;along:ReturnType<GLMap['unproject']>}>();
+  let camera='';
   function projectLabels(){
     for(const {node,point,along} of labels.values()){
       const p=map.project(point),q=map.project(along);
@@ -105,7 +120,15 @@ export function installStreetNames(map:GLMap,layers:StreetLayer[]) {
     const lng=map.getCenter().lng;
     const copies=map.getRenderWorldCopies();
     const lengths=new Map<string,number>();
-    for(const {properties,geometry,layer} of roads){
+    const view=[width,height,map.getZoom(),map.getBearing(),map.getPitch()].join('/');
+    const anchors=new Map<string,Anchor>();
+    if(camera===view)for(const [name,label] of labels){
+      const {x,y}=map.project(label.point);
+      // Measure from the original placement, not the last moveend.
+      if(Math.hypot(x-label.x,y-label.y)<=48)anchors.set(name,{x,y,section:label.section});
+    }
+    camera=view;
+    for(const {properties,geometry,layer,id} of roads){
       const raw=properties['name:nonlatin'] && properties['name:latin']
         ? properties['name:latin']+' '+properties['name:nonlatin'] : properties.name_en??properties.name;
       if(typeof raw!=='string')continue;
@@ -117,7 +140,8 @@ export function installStreetNames(map:GLMap,layers:StreetLayer[]) {
       const lines=geometry.type==='LineString'?[geometry.coordinates]:geometry.type==='MultiLineString'?geometry.coordinates:[];
       for(const line of lines){
         const points=line.map(([x,y])=>map.project([copies?x+360*Math.round((lng-x)/360):x,y]));
-        candidates(options,points,name,length,area,layer.id.endsWith('-path')?75:layer.id.endsWith('-major')?0:30);
+        candidates(options,points,name,length,area,layer.id.endsWith('-path')?75:layer.id.endsWith('-major')?0:30,
+          layer.id+'|'+id,line,anchors.get(name));
       }
     }
     const root=surface.closest('.rt-map,.runnit-map-arcade')??surface;
@@ -136,17 +160,20 @@ export function installStreetNames(map:GLMap,layers:StreetLayer[]) {
       node.remove();labels.delete(name);
     }
     for(const item of selected){
+      if(item.kept)continue;
       const {x,y,name,angle}=item;
       const node=labels.get(name)?.node??document.createElement('span');
       if(!node.parentNode){node.textContent=name;host.append(node);}
-      labels.set(name,{node,point:map.unproject([x,y]),along:map.unproject([x+16*Math.cos(angle),y+16*Math.sin(angle)])});
+      labels.set(name,{node,x,y,section:item.section,point:map.unproject([x,y]),along:map.unproject([x+16*Math.cos(angle),y+16*Math.sin(angle)])});
     }
     projectLabels();
     dirty=false;
   }
   const invalidate=(e:MapSourceDataEvent)=>{if(e.sourceId===layers[0].source)dirty=true;};
+  const overlay=()=>{dirty=true;refresh();};
   const reset=()=>{if(!map.getLayer(ids[0]))retire();};
   function retire(){
+    document.removeEventListener('runnit:map-overlay',overlay);
     host.remove();
     labels.clear();
     map.off('move',move);map.off('idle',refresh);map.off('moveend',refresh);
@@ -154,6 +181,7 @@ export function installStreetNames(map:GLMap,layers:StreetLayer[]) {
     mounted.delete(map);
   }
   mounted.set(map,retire);
+  document.addEventListener('runnit:map-overlay',overlay);
   map.on('move',move);map.on('idle',refresh);map.on('moveend',refresh);
   map.on('sourcedata',invalidate);map.on('style.load',reset);map.on('remove',retire);
 }

@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Compass } from 'lucide-react';
 import type { Map as GLMap } from 'maplibre-gl';
 import { attachSkylineRunner } from '../../lib/mapSkyline';
+import { attachGpsCircle } from '../../lib/mapGpsCircle';
 import { runnerYaw, type MapStride } from '../../lib/mapRunnerMotion';
 import { screenHeading } from '../../lib/routeStartGuide';
 import Runner, { useSavedOutfit } from '../../street/motion/Runner';
@@ -13,6 +14,7 @@ type Props={
   map:GLMap;
   anchor:HTMLElement;
   location:{lat:number;lng:number};
+  accuracyMeters?:number;
   userId:string;
   stride?:MapStride;
   warning?:boolean;
@@ -20,13 +22,16 @@ type Props={
 };
 type Access='off'|'asking'|'enabled'|'denied';
 
-export default function MapRunner({map,anchor,location,userId,stride,warning,compass}:Props){
+export default function MapRunner({map,anchor,location,accuracyMeters,userId,stride,warning,compass}:Props){
   // The fallback Runner subscribes to portrait changes separately.
   const {saved}=useSavedOutfit(userId,'map');
   const canvas=useRef<HTMLCanvasElement>(null);
   // Only the rendering layer receives the marker anchor. GPS and routing
   // continue to use the original fix, even when it falls inside a building.
   const {lng,lat}=location;
+  useEffect(()=>{
+    if(!warning && accuracyMeters!=null)return attachGpsCircle(map,lng,lat,accuracyMeters);
+  },[map,lng,lat,accuracyMeters,warning]);
   useEffect(()=>{
     const node=canvas.current;
     if(node)return attachSkylineRunner(map,[lng,lat],node);

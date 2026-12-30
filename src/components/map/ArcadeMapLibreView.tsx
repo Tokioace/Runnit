@@ -1327,6 +1327,7 @@ export default function ArcadeMapLibreView({
       <div ref={atmosphereRef} className={'runnit-gl-distance-atmosphere' + (view === 'list' ? ' is-hidden' : '')} aria-hidden="true" />
       {runnerId && runnerAnchor && userCoords && !displayPin && view==='map' && ready && mapRef.current &&
         <MapRunner key={runnerId} userId={runnerId} map={mapRef.current} anchor={runnerAnchor} location={userCoords}
+          accuracyMeters={userCoords.accuracyMeters}
           compass={mapped && !popupVisible && !hostPreview} warning={!!pinWarning} stride={stride}/>}
       {streetMap && view === 'map' && ready && mapped && canPickStart &&
         userCoords && mapRef.current && !hostPreview && !popupVisible &&

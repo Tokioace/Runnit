@@ -19,7 +19,7 @@ const code=ts.transpileModule(source,{fileName:'RouteMap.tsx',compilerOptions:{
 function editor({layers=[],sketch=false}={}){
   const exports={},runner=Symbol(),session=new AbortController(),events={},gps=[],markers=new Set()
   const buttons=new Map(),timers=new Map(),state=[],refs=[],effects=[]
-  let live,i,j,k,dirty
+  let live,directions,i,j,k,dirty
   const window=Object.assign(new EventTarget(),{
     setTimeout(fn,delay){timers.set(fn,delay);return fn},clearTimeout:fn=>timers.delete(fn)
   })
@@ -49,6 +49,7 @@ function editor({layers=[],sketch=false}={}){
   function jsx(type,props){
     if(props.className==='rt-surface')props.ref.current={}
     if(type===runner)live=props
+    if(type?.name==='MapDirections')directions=props.points
     if(type==='button')buttons.set(props['aria-label']??props.children,props.onClick)
   }
   function effect(start,deps){
@@ -82,7 +83,7 @@ function editor({layers=[],sketch=false}={}){
     let turns=0
     do {
       assert.ok(++turns<10)
-      dirty=false;i=j=k=0;live=undefined
+      dirty=false;i=j=k=0;live=undefined;directions=undefined
       exports.default(props)
       for(const effect of effects)if(effect.start){
         effect.stop?.()
@@ -97,8 +98,28 @@ function editor({layers=[],sketch=false}={}){
     gps.at(-1)({coords:{longitude:13.003,latitude:52,accuracy},timestamp})
     return render()
   }
-  return {render,locate,events,buttons,timers,markers,gps,session}
+  return {render,locate,events,buttons,timers,markers,gps,session,props,directions:()=>directions}
 }
+
+test('only the selected path can mount direction marks, never stops, a pending walk, alternative or runout',()=>{
+  const app=editor()
+  app.render()
+  app.events['style.load']()
+  const path=[[13,52],[13.001,52.001],[13.002,52]]
+  app.props.alternatives=[path.toReversed()]
+  app.render()
+  assert.equal(app.directions(),undefined)
+  app.props.points=path
+  app.render()
+  assert.equal(app.directions(),path)
+  app.props.points=[]
+  app.render()
+  assert.equal(app.directions(),undefined)
+  app.props.points=path
+  app.props.runout=[13.003,52]
+  app.render()
+  assert.equal(app.directions(),undefined)
+})
 
 test('only an explicit fresh fix creates a course runner and all waypoint handles stay draggable',()=>{
   const app=editor()
@@ -106,6 +127,7 @@ test('only an explicit fresh fix creates a course runner and all waypoint handle
   assert.equal(app.gps.length,0)
   assert.equal(app.locate(100000-OWN_GPS_MAX_FIX_AGE_MS-1),undefined)
   const runner=app.locate(100000,MAX_ACCURACY_M+1)
+  assert.equal(runner.accuracyMeters,MAX_ACCURACY_M+1)
   assert.equal(runner.userId,'owner')
   assert.ok(runner.warning)
   assert.ok(!runner.stride && !runner.compass)
@@ -127,10 +149,11 @@ test('only an explicit fresh fix creates a course runner and all waypoint handle
 test('local sketch needs no renderer even at a valid GPS point and session end retires it',()=>{
   const app=editor({sketch:true})
   app.render()
-  assert.equal(app.locate(),undefined)
+  assert.equal(app.locate(100000,4.2),undefined)
   assert.equal(app.markers.size,0)
   app.buttons.get('Karte laden')()
   assert.equal(app.render().warning,false)
+  assert.equal(app.render().accuracyMeters,4.2)
   app.session.abort()
   assert.equal(app.render(),undefined)
   assert.equal(app.gps.length,1)

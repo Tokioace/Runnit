@@ -34,6 +34,7 @@ export function MenuChatOrb({userId,session}:Props) {
         '.runnit-arcade-map-header,.runnit-map-locate-slot button,.runnit-gl-tilt-button,.map-compass,.st-gps-refresh')]:
         pathname==='/routes'?[...document.querySelectorAll(
           '.rt-editor :is(.rt-titlebar,.rt-switch,.rt-map-tools,.rt-locate,.rt-attribution,.rt-retry,.rt-manual,'+
+          '.rt-map .rt-pin,.rt-map .rt-position,.rt-map .map-athlete,'+
           '.rt-view>.aero-button,.rt-tools,.rt-choices,.rt-name,.rt-storage,.rt-commit,.rt-summary>.aero-cta)')]:[];
       setMapTools(current=>current.length===tools.length && current.every((el,i)=>el===tools[i])?current:tools);
     };
@@ -91,6 +92,17 @@ export function ChatOrb({userId,session,inbox,eventPanel,mapTools,nav}:Props & {
   // Submenus can share this button across navigation. A captured pointer
   // from the previous screen must not open a thread or save a drag here.
   useLayoutEffect(()=>{cancelGesture();},[pathname,search]);
+  // Chrome can consume the next tap as a fling stop after a fast drag.
+  // Cancel only movement owned by the bubble. A tap still opens the lobby.
+  useEffect(()=>{
+    const root=area.current;
+    if(!root || expired)return;
+    const dragging=(event:TouchEvent)=>{
+      if(gesture.current?.drag && event.cancelable && event.touches.length===1)event.preventDefault();
+    };
+    root.addEventListener('touchmove',dragging,{passive:false});
+    return ()=>root.removeEventListener('touchmove',dragging);
+  },[expired]);
   useLayoutEffect(()=>{
     const root=area.current,orb=root?.querySelector('.chat-orb');
     const crew=document.querySelector('.sr-bar .sr-icon:last-child');
@@ -108,7 +120,12 @@ export function ChatOrb({userId,session,inbox,eventPanel,mapTools,nav}:Props & {
       eventPanel:eventPanel?.getBoundingClientRect(),
       course:course?.getBoundingClientRect(),
       mapTools:mapTools?.filter(el=>el.getClientRects().length && getComputedStyle(el).visibility!=='hidden')
-        .map(el=>el.getBoundingClientRect()),
+        .map(el=>{
+          const box=el.getBoundingClientRect();
+          // Pseudo-elements extend beyond the handle, as does the unread badge.
+          if(!course || !el.matches('.rt-pin'))return box;
+          return {left:box.left-6,top:box.top-6,right:box.right+(el.matches('.is-end')?20:6),bottom:box.bottom+10};
+        }),
       crew:crew?.getBoundingClientRect(),map:map?.getBoundingClientRect(),
       socialTitle:socialTitle?.getBoundingClientRect(),
       rail:rail?.getBoundingClientRect(),ranking:!!ranking,
@@ -119,16 +136,22 @@ export function ChatOrb({userId,session,inbox,eventPanel,mapTools,nav}:Props & {
     measure();
     const observer=new ResizeObserver(measure);
     for(const element of [root,crew,socialTitle,map,course,ranking,rail,header,gallery,sets,eventPanel,...(mapTools??[])])if(element)observer.observe(element);
-    // Let inertial scrolling finish. MapLibre pans move markers, never the
-    // fixed tool boxes, so they do not need a frame-by-frame measurement.
+    // Let inertial scrolling and marker translations settle. A pan changes
+    // MapLibre transforms without triggering a ResizeObserver notification.
     let timer:number|undefined;
     const settle=()=>{
       window.clearTimeout(timer);
       timer=window.setTimeout(measure,120);
     };
-    if(course)document.addEventListener('scroll',settle,{capture:true,passive:true});
+    const markers=course?new MutationObserver(settle):null;
+    if(course){
+      document.addEventListener('scroll',settle,{capture:true,passive:true});
+      for(const pin of course.querySelectorAll('.rt-pin,.rt-position'))
+        markers?.observe(pin,{attributes:true,attributeFilter:['style','transform']});
+    }
     return ()=>{
       observer.disconnect();
+      markers?.disconnect();
       if(course){
         document.removeEventListener('scroll',settle,true);
         window.clearTimeout(timer);
@@ -181,11 +204,18 @@ export function ChatOrb({userId,session,inbox,eventPanel,mapTools,nav}:Props & {
     show(false);
     notifyArrival();
   },[session,latest]);
+  const dragging=!!gesture.current?.drag;
+  const displayed=dragging ? point : clearChatCorner(point,corner);
+  const {x,y}=displayed;
+  // Re-evaluate the visible map once on drop, including after an automatic
+  // move away from a pin. Never run street placement on each pointer move.
+  useEffect(()=>{
+    if(!dragging && (pathname==='/routes' || pathname==='/map'))
+      document.dispatchEvent(new Event('runnit:map-overlay'));
+  },[pathname,x,y,dragging,hidden,expired]);
   if(expired || session.aborted)return null;
   const {requests=0,plans=0}=inbox??{};
   const label=unread===1?'1 neue Nachricht':unread+' neue Nachrichten';
-  const displayed=gesture.current?.drag ? point : clearChatCorner(point,corner);
-  const {x,y}=displayed;
   const dismiss=(animate:boolean)=>{
     suppress.current=true;
     dismissChat(session);

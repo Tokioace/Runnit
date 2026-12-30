@@ -12,6 +12,7 @@ import { MAX_ACCURACY_M } from '../lib/sprintGps'
 import { parseRouteCoordinates, validPoint, type Point } from './geometry'
 import { finishCaption, routePins } from './mapPins'
 import { sketchPins } from './sketchPins'
+import { routeDirections } from './routeDirections'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import './routeMap.css'
 
@@ -50,6 +51,59 @@ function frame(map: GLMap, {points, stops = points, runout, alternatives}: Props
       {left:tilted?60:40, right:106, top:tilted?76:99, bottom:tilted?24:42}})
 }
 
+function Chevrons({marks}:{marks:ReturnType<typeof routeDirections>}) {
+  return <g aria-hidden="true" fill="#004557" stroke="#f4ffe4" strokeWidth="1.25" strokeLinejoin="round">
+    {marks.map(({x,y,angle},i)=><path key={i} className="rt-direction" transform={`translate(${x} ${y}) rotate(${angle})`}
+      d="M-5 -6 L5 0 L-5 6 L-2 0 Z"/>)}
+  </g>
+}
+
+// MapLibre symbol collisions cannot see our HTML handles or street names.
+// Measure them after the map settles, never during a pan or every frame.
+function MapDirections({map,points,stops,position}:{map:GLMap,points:Point[],stops:Point[],position?:Position}) {
+  const [marks,setMarks]=useState<ReturnType<typeof routeDirections>>([])
+  useLayoutEffect(()=>{
+    let frame:number
+    const clear=()=>{cancelAnimationFrame(frame);setMarks([])}
+    function draw(){
+      if(map.isMoving()||!map.getLayer('run'))return
+      const {left,top,width,height}=map.getCanvas().getBoundingClientRect()
+      const root=map.getContainer().parentElement!
+      const labels=[...root.querySelectorAll('.rt-pin,.rt-locate,.rt-map-tools,.rt-position,.map-athlete,.runnit-street-names span,.rt-state,.maplibregl-ctrl-scale')]
+      const orb=document.querySelector('.chat-orb')
+      if(orb)labels.push(orb)
+      const occupied=labels.map(el=>{
+        const r=el.getBoundingClientRect()
+        const gps=el.classList.contains('rt-position')
+        const inset=gps?-8:el.classList.contains('map-athlete')?r.width*.25:0
+        const extra=gps?32:6
+        return {left:r.left-left+inset,top:r.top-top,right:r.right-left-inset,bottom:r.bottom-top+extra}
+      })
+      // Crowded walking stops still have a four-pixel dot when their
+      // draggable handle has been culled at this zoom.
+      if(stops!==points && stops.length>3)for(const stop of stops.slice(1,-1)){
+        const {x,y}=map.project(stop)
+        occupied.push({left:x-5,right:x+5,top:y-5,bottom:y+5})
+      }
+      const arrows=routeDirections(points.map(p=>map.project(p)),width,height,occupied)
+      // Suppress arrows if the actual line hasn't painted yet, or falls
+      // behind the horizon in a pitched, zoomed-in view.
+      setMarks(arrows.filter(({x,y})=>map.queryRenderedFeatures([x,y],{layers:['run']}).length))
+    }
+    const schedule=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(draw)}
+    clear()
+    schedule()
+    document.addEventListener('runnit:map-overlay',schedule)
+    map.on('movestart',clear);map.on('moveend',schedule);map.on('idle',schedule)
+    return ()=>{
+      document.removeEventListener('runnit:map-overlay',schedule)
+      cancelAnimationFrame(frame)
+      map.off('movestart',clear);map.off('moveend',schedule);map.off('idle',schedule)
+    }
+  },[map,points,stops,position])
+  return marks.length?<svg className="rt-directions" aria-hidden="true"><Chevrons marks={marks}/></svg>:null
+}
+
 // Keep real route, waypoint and position geometry visible on browsers
 // without WebGL2. No streets, distances or other features are inferred.
 function LocalPlot({points, pins, position, runout, alternatives}: {
@@ -70,11 +124,18 @@ function LocalPlot({points, pins, position, runout, alternatives}: {
     return [150 + k*(x-(left+right)/2), 90 + k*(y-(top+bottom)/2)]
   }
   const marks=sketchPins(pins,project)
+  const occupied=marks.map(({cx,cy})=>({left:cx-14,right:cx+14,top:cy-14,bottom:cy+14}))
+  if(position){
+    const [x,y]=project(position.point)
+    occupied.push({left:x-13,right:x+13,top:y-8,bottom:y+25})
+  }
+  const directions=runout?[]:routeDirections(points.map(p=>{const [x,y]=project(p);return {x,y}}),300,180,occupied)
   return <svg viewBox="0 0 300 180" role="img" aria-label="Streckenskizze ohne Straßen">
     {alternatives?.map((path,i)=><polyline key={i} stroke="#8beaff" strokeWidth="3" strokeDasharray="5 4"
       fill="none" points={path.map(p => project(p).join(',')).join(' ')}/>)}
     {points.length > 1 && <polyline stroke="#caff17" fill="none" strokeWidth="4"
       strokeLinejoin="round" points={points.map(p => project(p).join(',')).join(' ')}/>}
+    <Chevrons marks={directions}/>
     {runout && <g>
       <polyline stroke="#ffce42" strokeWidth="4" strokeDasharray="4 3"
         points={[points[points.length-1],runout].map(p => project(p).join(',')).join(' ')}/>
@@ -546,7 +607,7 @@ export default function RouteMap(props: Props) {
         !Number.isFinite(age) || timestamp < resumeAt.current || age < 0 || age > OWN_GPS_MAX_FIX_AGE_MS) return fail()
       positioned.current = true
       setOverview(false)
-      locateAt({point, accuracy:Math.ceil(coords.accuracy), sampledAt:timestamp})
+      locateAt({point, accuracy:coords.accuracy, sampledAt:timestamp})
       fitted.current = false
       map.current?.jumpTo({center:point, zoom:17})
       wait(false)
@@ -560,11 +621,14 @@ export default function RouteMap(props: Props) {
       {status === 'offline' && !stops.length && !positioned.current && editable &&
         <p className="rt-plot-hint">Wähle deinen Standort oder gib die Koordinaten für Start A ein.</p>}
       {!supported && <LocalPlot alternatives={alternatives} points={points} pins={pins} position={showLocation ? position : undefined} runout={runout}/>}
+      {supported && !contextLost && !runout && points.length>1 && !!styleRevision && map.current &&
+        <MapDirections map={map.current} points={points} stops={stops} position={position}/>}
       {/* Only the explicitly requested fix owns a runner. No stride, heading
           or sensor access is inferred from route stops or the camera centre. */}
       {supported && !contextLost && !sessionSignal?.aborted && props.userId && showLocation && position &&
         runnerAnchor?.fix===position && runnerAnchor.map===map.current &&
         <MapRunner key={props.userId} userId={props.userId} map={runnerAnchor.map} anchor={runnerAnchor.node}
+          accuracyMeters={position.accuracy}
           location={{lng:position.point[0],lat:position.point[1]}} warning={position.accuracy>MAX_ACCURACY_M}/>}
       {supported && <div className="rt-map-tools">
         <button type="button" aria-label={tilted ? 'In 2D anzeigen' : 'In 3D anzeigen'} aria-pressed={tilted}
@@ -577,7 +641,7 @@ export default function RouteMap(props: Props) {
           onClick={() => {fitted.current=true;if (map.current) frame(map.current, props)}}><Maximize size={17}/></button>}
       </div>}
       {showLocation && <button className="rt-locate" type="button" disabled={busy} onClick={locate} aria-label="Standort zentrieren">
-        <LocateFixed size={20}/>{busy ? 'Suche …' : position ? '± '+position.accuracy+' m' : 'Standort'}
+        <LocateFixed size={20}/>{busy ? 'Suche …' : position ? '± '+Math.ceil(position.accuracy)+' m' : 'Standort'}
       </button>}
       {status !== 'mapped' ? <div className="rt-state" role="status">
         {sketch ? 'Lokale Skizze' : status === 'loading' ? 'Karte lädt …' : status === 'partial' ? 'Karte lückenhaft' : status === 'empty' ? 'Keine Wege sichtbar' : status === 'offline' ? 'Ohne Kartendaten' : '3D nicht verfügbar'}

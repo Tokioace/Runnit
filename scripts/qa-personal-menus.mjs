@@ -27,6 +27,7 @@ const eventGroup=eventFlight && process.argv.includes('--group')
 const ownEvent=eventFlight && process.argv.includes('--own')
 const still=eventFlight && process.argv.includes('--still')
 const editorMap=process.argv.includes('--editor-map')
+const guidance=process.argv.includes('--guidance')
 const portrait=(eventFlight||editorMap) && process.argv.includes('--compact')?{width:320,height:568}:
   eventFlight && process.argv.includes('--large')?{width:440,height:956}:{width:390,height:844}
 const wide=eventFlight && process.argv.includes('--landscape')
@@ -216,6 +217,20 @@ try {
     console.log(tag,keys)
     assert.equal(new Set(keys).size,keys.length,'Duplicate street names')
     assert.ok(visible.every(item=>item.size<=12 && item.events==='none'))
+  }
+  const checkCircle=async(tag,marker)=>{
+    if(!guidance)return
+    const circle=page.locator('.map-gps-circle path:first-child')
+    await circle.waitFor({timeout:5000})
+    assert.equal(await circle.count(),1)
+    const box=await circle.boundingBox(),pin=await page.locator(marker).boundingBox()
+    const dx=Math.abs(box.x+box.width/2-pin.x-pin.width/2)
+    const dy=Math.abs(box.y+box.height/2-pin.y-pin.height/2)
+    console.log(tag,'GPS area',box.width,box.height,dx,dy)
+    assert.ok(box.width>=8 && box.height>0 && dx<2 && dy<box.height*.16+2)
+    assert.equal(await circle.evaluate(el=>getComputedStyle(el).pointerEvents),'none')
+    if(tag==='flat')assert.ok(Math.abs(box.width-box.height)<1)
+    if(tag==='alley')assert.ok(box.height<box.width*.8)
   }
   const reachable=async target=>assert.ok(await target.evaluate(el=>{
     const b=el.getBoundingClientRect()
@@ -1088,7 +1103,7 @@ try {
     console.log('Podium 390, 320, 440 and private looks OK')
   }else if(editorMap){
     const {createDistrict}=await import('./street-qa-district.mjs')
-    const center={latitude:48.761,longitude:10.237,accuracy:3}
+    const center={latitude:48.761,longitude:10.237,accuracy:guidance?12:3}
     const district=createDistrict(origin,center,{labels:true})
     navigationOnly=true
     await context.route('https://tiles.openfreemap.org/styles/liberty',r=>district.handle(r))
@@ -1116,11 +1131,12 @@ try {
     await capture('editor')
     await checkNames('editor')
     await page.locator('.rt-position .map-athlete[data-live]').waitFor({timeout:8000})
+    await checkCircle('editor','.rt-position')
     assert.ok(district.buildings>0)
     const size=await canvas.boundingBox()
-    await canvas.tap({position:{x:size.width*.22,y:size.height*.72}})
+    await canvas.tap({position:{x:size.width*(guidance ? .105 : .22),y:size.height*.72}})
     await page.locator('.rt-pin.is-start').waitFor()
-    await canvas.tap({position:{x:size.width*.71,y:size.height*.35}})
+    await canvas.tap({position:{x:size.width*(guidance ? .88 : .71),y:size.height*(guidance ? .72 : .35)}})
     await page.locator('.rt-pin.is-end').waitFor()
     const pins=page.locator('.rt-pin.is-start,.rt-pin.is-end')
     const checkPins=async()=>{
@@ -1131,8 +1147,37 @@ try {
     await capture('editor-ab')
     await checkNames('editor-ab')
     await checkPins()
+    if(guidance){
+      const direction=async()=>{
+        const arrows=page.locator('.rt-directions .rt-direction')
+        await arrows.first().waitFor({timeout:5000})
+        const marks=await arrows.evaluateAll(items=>items.map(p=>p.getCTM().a))
+        assert.ok(marks.length>=1 && marks.length<=3)
+        return marks
+      }
+      assert.ok((await direction()).every(x=>x>.9))
+      await capture('hin')
+      await press('Richtung umkehren')
+      await page.waitForTimeout(600)
+      assert.ok((await direction()).every(x=>x<-.9))
+      await capture('zurueck')
+      await checkPins()
+      // Move the bubble onto the only arrow without touching the map.
+      // The mark must shift to another free section or yield to the bubble.
+      const arrow=await page.locator('.rt-directions .rt-direction').first().boundingBox()
+      await drag(arrow.x+arrow.width/2,arrow.y+arrow.height/2)
+      const bubble=await orb.boundingBox()
+      for(const path of await page.locator('.rt-directions .rt-direction').all()){
+        const r=await path.boundingBox()
+        assert.ok(r.x+r.width<=bubble.x || r.x>=bubble.x+bubble.width ||
+          r.y+r.height<=bubble.y || r.y>=bubble.y+bubble.height,'Arrow still behind bubble')
+      }
+      await checkNames('orb-drop')
+      await checkPins()
+    }
+    // The first tap straight after dragging must still reach the control.
     await press('In 2D anzeigen')
-    await page.getByLabel('In 3D anzeigen').waitFor()
+    await page.getByLabel('In 3D anzeigen').waitFor({timeout:8000})
     await mapped()
     await capture('editor-flat')
     await checkNames('editor-flat')
@@ -1157,7 +1202,7 @@ try {
     const {createDistrict}=await import('./street-qa-district.mjs')
     const {crownVertices}=await import('../src/lib/mapArchitectureShader.ts')
     const {mapCanvasSize}=await import('../src/components/map/mapSun.ts')
-    const center={latitude:48.761,longitude:10.237,accuracy:3}
+    const center={latitude:48.761,longitude:10.237,accuracy:guidance?12:3}
     const district=createDistrict(origin,center,{alley:!streetNames,labels:streetNames})
     navigationOnly=true
     await context.route('https://tiles.openfreemap.org/styles/liberty',r=>district.handle(r))
@@ -1504,6 +1549,7 @@ try {
     }else{
       await checkNames('3D')
       await capture('alley')
+      await checkCircle('alley','.runnit-gl-gps')
       const ring=page.locator('.runnit-gl-gps')
       const position=async()=>ring.evaluate(el=>{
         const r=el.getBoundingClientRect()
@@ -1522,10 +1568,29 @@ try {
       assert.ok(Math.hypot(after[0]-before[0],after[1]-before[1])<3,'GPS marker moved during rotation')
       await checkNames('rotated')
       await capture('rotated')
+      await checkCircle('rotated','.runnit-gl-gps')
       await page.getByLabel('Zur flachen 2D-Karte wechseln').click()
       await page.getByLabel('Zur schrägen 3D-Karte wechseln').waitFor()
       await checkNames('2D')
       await capture('flat')
+      await checkCircle('flat','.runnit-gl-gps')
+      if(guidance){
+        const streetPositions=()=>page.locator('.runnit-street-names span').evaluateAll(nodes=>
+          Object.fromEntries(nodes.map(el=>[el.textContent,el.getBoundingClientRect().x])))
+        const names=await streetPositions(),[start]=await position()
+        await page.mouse.move(115,511)
+        await page.mouse.down()
+        await page.mouse.move(127,511,{steps:4})
+        await page.waitForTimeout(300)
+        await page.mouse.up()
+        await page.waitForTimeout(700)
+        const moved=await streetPositions(),delta=(await position())[0]-start
+        const stable=Object.keys(names).filter(key=>Math.abs(moved[key]-names[key]-delta)<1)
+        console.log('Pan',delta,'px, stable labels',stable)
+        assert.ok(delta>=8 && delta<20 && stable.length>=2)
+        await checkNames('pan')
+        await capture('pan')
+      }
       const draws=await page.evaluate(()=>window.qaDraws)
       await page.getByLabel('Zur schrägen 3D-Karte wechseln').click()
       await page.waitForFunction(n=>window.qaDraws>n,draws)
