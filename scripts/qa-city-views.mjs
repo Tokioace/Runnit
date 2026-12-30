@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {resolve} from 'node:path'
+import {yardSurvey} from './qa-city-blocks.mjs'
 
 // Offsets in metres east/north from the GPS fix in street-qa-district.
 const views=[
@@ -19,6 +20,15 @@ const views=[
 ]
 
 export async function cityViews(page,out){
+  const yards=process.argv.includes('--details')
+  let queries=0
+  if(yards)await page.route('https://overpass-api.de/api/interpreter',route=>{
+    ++queries
+    const request=route.request()
+    assert.equal(request.method(),'POST')
+    assert.match(new URLSearchParams(request.postData()).get('data'),/bbox:48\.7535,10\.2235,48\.7665,10\.2365/)
+    return route.fulfill({json:yardSurvey()})
+  })
   const probe=await page.locator('.map-weather-switch').evaluateHandle(button=>{
     const key=Object.keys(button).find(k=>k.startsWith('__reactFiber$'))
     for(let node=button[key];node;node=node.return){
@@ -35,6 +45,7 @@ export async function cityViews(page,out){
         if(state.counting && instances>0 && (mode===this.TRIANGLES&&count===3||mode===this.TRIANGLE_STRIP)){
           const program=this.getParameter(this.CURRENT_PROGRAM)
           const pass=program && this.getUniformLocation(program,'pass')
+          if(pass && this.getUniform(program,pass)===3)state.trees=instances
           if(pass && this.getUniform(program,pass)===4)state.crowns=instances
           if(pass && this.getUniform(program,pass)===5){
             state.draws++
@@ -62,14 +73,31 @@ export async function cityViews(page,out){
     await page.waitForTimeout(300)
     await page.mouse.up()
     const limit=process.argv.includes('--short-places')?2:process.argv.includes('--full-places')?views.length:5
-    for(const [name,x,y,zoom,pitch,bearing] of views.slice(0,limit)){
+    const cameras=yards?[['before',-302,65,17.92,51,-11],['yards',-302,65,17.92,51,-11],['lane',-305,61,18.42,54,23],['off',-302,65,17.92,51,-11]]:views.slice(0,limit)
+    let before
+    for(const [name,x,y,zoom,pitch,bearing] of cameras){
       const center=[10.237+x/(111195*Math.cos(48.761*Math.PI/180)),48.761+y/111195]
+      if(name==='yards'){
+        assert.equal(queries,0)
+        await page.locator('.map-weather-switch').tap()
+        await page.getByRole('button',{name:'Stadtdetails einschalten'}).click()
+        await page.waitForFunction(s=>s.map.getLayer('runnit-osm-garden')!=null,probe,{timeout:25000})
+      }
+      if(name==='off'){
+        assert.equal(queries,1)
+        const tags=await probe.evaluate(({map})=>map.querySourceFeatures('runnit-osm-details')
+          .flatMap(f=>Object.values(f.properties)))
+        for(const tag of ['garage','hedge','fence','garden','alley','tree','shrub'])assert.ok(tags.includes(tag),tag)
+        await page.locator('.map-weather-switch').tap()
+        await page.getByRole('button',{name:'Stadtdetails ausschalten'}).click()
+        await page.waitForFunction(s=>!s.map.querySourceFeatures('runnit-osm-details').length,probe)
+      }
       await probe.evaluate((s,camera)=>{
         s.ready=false
         s.map.jumpTo(camera)
         // Skyline refreshes its buffers on idle. Only observe the next frame.
         s.map.once('idle',()=>{
-          s.draws=s.instances=s.crowns=0
+          s.draws=s.instances=s.crowns=s.trees=0
           s.counting=true
           s.map.once('idle',()=>{s.counting=false;s.ready=true})
           s.map.triggerRepaint()
@@ -77,19 +105,29 @@ export async function cityViews(page,out){
       },{center,zoom,pitch,bearing})
       await page.waitForFunction(s=>s.ready,probe,{timeout:45000,polling:150})
       const metrics=await probe.evaluate((s,target)=>({
-        draws:s.draws,triangleInstances:s.instances,crowns:s.crowns,errors:s.errors,
+        draws:s.draws,triangleInstances:s.instances,crowns:s.crowns,trees:s.trees,errors:s.errors,
         offset:s.map.getCenter().distanceTo({lng:target[0],lat:target[1]}),
         zoom:s.map.getZoom(),pitch:s.map.getPitch(),bearing:s.map.getBearing()
       }),center)
       console.log('City view',name,metrics)
       assert.deepEqual(metrics.errors,[])
+      if(name==='before')before=metrics
+      if(name==='yards'){
+        assert.ok(metrics.trees>before.trees)
+        assert.ok(metrics.triangleInstances>before.triangleInstances)
+      }
+      if(name==='off'){
+        assert.equal(metrics.trees,before.trees)
+        assert.equal(metrics.triangleInstances,before.triangleInstances)
+        assert.equal(queries,1)
+      }
       assert.ok(metrics.offset<2 && Math.abs(metrics.zoom-zoom)<0.01 && Math.abs(metrics.pitch-pitch)<0.1 &&
         Math.abs(metrics.bearing-bearing)<0.1,'Camera moved away from '+name)
       await page.screenshot({path:resolve(out,'city-'+name+'.jpg'),quality:96})
       assert.equal(await page.locator('.runnit-map-alerts:visible').count(),0)
       if(['homes','houses','centre','church'].includes(name))
         assert.ok(metrics.crowns>0,'Missing glass crowns in '+name)
-      if(name!=='homes'&&name!=='houses')
+      if(!['homes','houses','before'].includes(name))
         assert.ok(metrics.triangleInstances>0,'Missing landmark triangle draw in '+name)
     }
   }finally{

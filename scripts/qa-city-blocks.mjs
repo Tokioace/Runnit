@@ -20,6 +20,8 @@ export function cityBlocks(center) {
   const park=(...args)=>site('park',{},...args)
   const building=(x,y,w,d,h,angle=0)=>site('building',{render_height:h,render_min_height:0},x,y,w,d,angle)
   const poi=(kind,subclass,name,x,y)=>add('poi',{class:kind,subclass,name},'Point',xy([x,y]))
+  const tree=(x,y,diameter,leaf_type='broadleaved')=>add('poi',{
+    class:'natural',subclass:'tree',diameter_crown:diameter,leaf_type},'Point',xy([x,y]))
   function road(kind,name,...path){
     const points=path.map(xy)
     add('transportation',{class:kind},'LineString',points)
@@ -41,6 +43,19 @@ export function cityBlocks(center) {
   poi('town_hall','townhall','Rathaus am Markt',42,10)
   park(-42,6,66,42)
   park(41,-12,59,12)
+  // Individual survey points in this fictional fixture. The app must
+  // not create a ring around the church or a row along the river.
+  tree(-69,18,6)
+  tree(-70,-9,7,'needleleaved')
+  tree(-58,-10,5)
+  tree(-23,-10,6)
+  tree(21,-12,6)
+  tree(54,-13,7)
+  tree(64,-12,5,'needleleaved')
+  land('garden',-42,-144,59,28)
+  tree(-60,-143,7)
+  tree(-37,-141,8)
+  tree(-23,-148,5)
   function homes(x,y,cols,rows){
     land('residential',x,y,cols*22,rows*29)
     for(let i=0;i<cols;i++)for(let j=0;j<rows;j++){
@@ -77,6 +92,14 @@ export function cityBlocks(center) {
   wood(-196,83,52,146)
   wood(-196,330,52,92)
   wood(-436,388,269,192)
+  tree(-173,58,8)
+  tree(-192,94,6,'needleleaved')
+  tree(-207,107,9)
+  tree(-201,141,7,'needleleaved')
+  tree(-218,-90,8,'needleleaved')
+  tree(-217,-133,7)
+  tree(-174,-153,6)
+  tree(-158,-148,7,'needleleaved')
   for(const x of [-302,-407,-512]){
     homes(x,65,4,5)
     homes(x,-84,4,2)
@@ -147,4 +170,37 @@ export function cityBlocks(center) {
   homes(282,-458,7,4)
   wood(474,-444,123,128)
   return layers
+}
+
+// Simulated survey, returned through the intercepted Overpass POST only.
+// Fixed field observations sit between the plots of our fictional village.
+export function yardSurvey(){
+  const elements=[]
+  const ll=([x,y])=>({lon:10.237+x/(111195*Math.cos(48.761*Math.PI/180)),lat:48.761+y/111195})
+  const tree=(x,y,n)=>elements.push({type:'node',id:elements.length+1,...ll([x,y]),
+    tags:{natural:'tree',leaf_type:n?'needleleaved':'broadleaved',diameter_crown:n?'4':'6'}})
+  const way=(tags,...points)=>elements.push({type:'way',id:elements.length+1,tags,geometry:points.map(ll)})
+  const box=(tags,x,y,w,d)=>way(tags,[x,y],[x+w,y],[x+w,y+d],[x,y+d],[x,y])
+  way({highway:'service',service:'alley'},[-302,23],[-302,109])
+  way({highway:'footway'},[-351,50],[-333,50],[-312,49],[-269,50],[-252,50])
+  way({highway:'footway'},[-324,23],[-324,109])
+  way({highway:'service',service:'alley'},[-355,79],[-253,79])
+  for(const [x,y] of [[-342,44],[-320,44],[-297,44],[-341,72],[-322,72],[-276,72],[-298,87],[-277,87]]){
+    box({leisure:'garden'},x,y,13,4)
+    way({barrier:'hedge'},[x,y],[x+13,y],[x+13,y+4])
+    tree(x+3,y+1)
+    tree(x+10,y+2,1)
+    elements.push({type:'node',id:elements.length+1,...ll([x+6,y+2]),tags:{natural:'shrub',diameter_crown:'2.2'}})
+  }
+  for(const [x,y] of [[-342,53],[-320,53],[-297,53],[-275,53],[-340,82],[-319,82],[-296,72]]){
+    box({building:'garage'},x,y,6,4)
+    way({highway:'service',service:'driveway',access:'private'},[x+3,y+2],[x+3,y>70?79:50])
+    way({barrier:'fence'},[x+7,y-1],[x+14,y-1],[x+14,y+5])
+    tree(x+11,y+2)
+  }
+  way({barrier:'wall'},[-325,53],[-325,75])
+  way({barrier:'fence'},[-281,52],[-281,75])
+  way({barrier:'hedge'},[-346,25],[-346,48])
+  way({barrier:'fence'},[-303.7,51],[-303.7,78])
+  return {elements}
 }
